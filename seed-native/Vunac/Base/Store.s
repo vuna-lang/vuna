@@ -30,10 +30,14 @@
 .section .text
 .globl vuna_Vunac_x46_Base_x46_Store_x46_storeMagic
 vuna_Vunac_x46_Base_x46_Store_x46_storeMagic:
+  mov rax, 2274
+  mov [rip + rt_alloc_owner], rax
   lea rax, [rip + .Llit_0]
   ret
 .globl vuna_Vunac_x46_Base_x46_Store_x46_frameHeader
 vuna_Vunac_x46_Base_x46_Store_x46_frameHeader:
+  mov rax, 2275
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -93,6 +97,8 @@ vuna_Vunac_x46_Base_x46_Store_x46_frameHeader:
   ret
 .globl vuna_Vunac_x46_Base_x46_Store_x46_storeEncode
 vuna_Vunac_x46_Base_x46_Store_x46_storeEncode:
+  mov rax, 2276
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -126,6 +132,8 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeEncode:
   jmp rt_str_concat
 .globl vuna_Vunac_x46_Base_x46_Store_x46_storeObjectTag
 vuna_Vunac_x46_Base_x46_Store_x46_storeObjectTag:
+  mov rax, 2277
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -144,6 +152,8 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeObjectTag:
   jmp rt_str_concat
 .globl vuna_Vunac_x46_Base_x46_Store_x46_headerFields
 vuna_Vunac_x46_Base_x46_Store_x46_headerFields:
+  mov rax, 2278
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 288
@@ -275,6 +285,8 @@ vuna_Vunac_x46_Base_x46_Store_x46_headerFields:
   ret
 .globl vuna_Vunac_x46_Base_x46_Store_x46_breakFirstNewline
 vuna_Vunac_x46_Base_x46_Store_x46_breakFirstNewline:
+  mov rax, 2279
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push r13
@@ -354,6 +366,8 @@ vuna_Vunac_x46_Base_x46_Store_x46_breakFirstNewline:
   ret
 .globl vuna_Vunac_x46_Base_x46_Store_x46_frameSplit
 vuna_Vunac_x46_Base_x46_Store_x46_frameSplit:
+  mov rax, 2280
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -451,6 +465,8 @@ vuna_Vunac_x46_Base_x46_Store_x46_frameSplit:
   ret
 .globl vuna_Vunac_x46_Base_x46_Store_x46_headerOk
 vuna_Vunac_x46_Base_x46_Store_x46_headerOk:
+  mov rax, 2281
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -538,6 +554,8 @@ vuna_Vunac_x46_Base_x46_Store_x46_headerOk:
   ret
 .globl vuna_Vunac_x46_Base_x46_Store_x46_headerDigestOf
 vuna_Vunac_x46_Base_x46_Store_x46_headerDigestOf:
+  mov rax, 2282
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -586,6 +604,8 @@ vuna_Vunac_x46_Base_x46_Store_x46_headerDigestOf:
   ret
 .globl vuna_Vunac_x46_Base_x46_Store_x46_storeHeaderOfRaw
 vuna_Vunac_x46_Base_x46_Store_x46_storeHeaderOfRaw:
+  mov rax, 2283
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 208
@@ -1055,6 +1075,8 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeReadHeaderEff_lam76:
   ret
 .globl vuna_Vunac_x46_Base_x46_Store_x46_storeReadHeaderEff
 vuna_Vunac_x46_Base_x46_Store_x46_storeReadHeaderEff:
+  mov rax, 2284
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1117,6 +1139,8 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeDecode_lam89:
   ret
 .globl vuna_Vunac_x46_Base_x46_Store_x46_storeDecode
 vuna_Vunac_x46_Base_x46_Store_x46_storeDecode:
+  mov rax, 2285
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 192
@@ -1569,6 +1593,8 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam106:
   ret
 .globl vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff
 vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff:
+  mov rax, 2286
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1624,6 +1650,8 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff:
   ret
 .globl vuna_Vunac_x46_Base_x46_Store_x46_storeDropPastSlash
 vuna_Vunac_x46_Base_x46_Store_x46_storeDropPastSlash:
+  mov rax, 2287
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1672,6 +1700,8 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeDropPastSlash:
   ret
 .globl vuna_Vunac_x46_Base_x46_Store_x46_storeParentOf
 vuna_Vunac_x46_Base_x46_Store_x46_storeParentOf:
+  mov rax, 2288
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 192
@@ -1789,6 +1819,8 @@ vuna_gv_Vunac_x46_Base_x46_Store_x46_storeParentOf:
   jmp vuna_Vunac_x46_Base_x46_Store_x46_storeParentOf
 .globl vuna_Vunac_x46_Base_x46_Store_x46_storeParentPathOf
 vuna_Vunac_x46_Base_x46_Store_x46_storeParentPathOf:
+  mov rax, 2289
+  mov [rip + rt_alloc_owner], rax
   lea rax, [rip + vuna_static_vuna_gv_Vunac_x46_Base_x46_Store_x46_storeParentOf_1]
   ret
 .globl vuna_gv_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff

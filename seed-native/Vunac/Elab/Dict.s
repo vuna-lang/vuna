@@ -207,6 +207,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_isDictFamily_lam1:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_isDictFamily
 vuna_Vunac_x46_Elab_x46_Dict_x46_isDictFamily:
+  mov rax, 3147
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -233,6 +235,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_isDictFamily:
   jmp vuna_Base_x46_Data_x46_List_x46_memName
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_isDictValue
 vuna_Vunac_x46_Elab_x46_Dict_x46_isDictValue:
+  mov rax, 3148
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -276,6 +280,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_isDictValue:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_isDictDomain
 vuna_Vunac_x46_Elab_x46_Dict_x46_isDictDomain:
+  mov rax, 3149
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -297,10 +303,14 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_isDictDomain:
   jmp vuna_Vunac_x46_Elab_x46_Dict_x46_isDictValue
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_instDepthBound
 vuna_Vunac_x46_Elab_x46_Dict_x46_instDepthBound:
+  mov rax, 3150
+  mov [rip + rt_alloc_owner], rax
   mov rax, 16
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_findClass
 vuna_Vunac_x46_Elab_x46_Dict_x46_findClass:
+  mov rax, 3151
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -371,6 +381,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_findClass:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_famOfClass
 vuna_Vunac_x46_Elab_x46_Dict_x46_famOfClass:
+  mov rax, 3152
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -425,6 +437,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_famOfClass:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_anyViaClassFam
 vuna_Vunac_x46_Elab_x46_Dict_x46_anyViaClassFam:
+  mov rax, 3153
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -511,6 +525,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_anyViaClassFam:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_viaAllowsFam
 vuna_Vunac_x46_Elab_x46_Dict_x46_viaAllowsFam:
+  mov rax, 3154
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -537,6 +553,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_viaAllowsFam:
   jmp vuna_Vunac_x46_Elab_x46_Dict_x46_anyViaClassFam
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_applyDataPis
 vuna_Vunac_x46_Elab_x46_Dict_x46_applyDataPis:
+  mov rax, 3155
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -637,6 +655,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_applyDataPis:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_viaFieldType
 vuna_Vunac_x46_Elab_x46_Dict_x46_viaFieldType:
+  mov rax, 3156
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 256
@@ -756,6 +776,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_viaFieldType:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_viaWrapperShape
 vuna_Vunac_x46_Elab_x46_Dict_x46_viaWrapperShape:
+  mov rax, 3157
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -816,6 +838,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_viaWrapperShape:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_viaWrapperData
 vuna_Vunac_x46_Elab_x46_Dict_x46_viaWrapperData:
+  mov rax, 3158
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -873,6 +897,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_viaWrapperData:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_viaWrapperOf
 vuna_Vunac_x46_Elab_x46_Dict_x46_viaWrapperOf:
+  mov rax, 3159
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -922,6 +948,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_viaWrapperOf:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_anyViaWrapper
 vuna_Vunac_x46_Elab_x46_Dict_x46_anyViaWrapper:
+  mov rax, 3160
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -993,6 +1021,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_anyViaWrapper:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_viaCandidateExists
 vuna_Vunac_x46_Elab_x46_Dict_x46_viaCandidateExists:
+  mov rax, 3161
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1040,6 +1070,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_viaCandidateExists:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_replaceAt
 vuna_Vunac_x46_Elab_x46_Dict_x46_replaceAt:
+  mov rax, 3162
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -1133,6 +1165,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_replaceAt:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_specificInstances
 vuna_Vunac_x46_Elab_x46_Dict_x46_specificInstances:
+  mov rax, 3163
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1198,6 +1232,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_specificInstances:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_blanketInstances
 vuna_Vunac_x46_Elab_x46_Dict_x46_blanketInstances:
+  mov rax, 3164
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1265,6 +1301,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_blanketInstances:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_showResolvedValue
 vuna_Vunac_x46_Elab_x46_Dict_x46_showResolvedValue:
+  mov rax, 3165
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1301,6 +1339,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_showResolvedValue:
   jmp vuna_Vunac_x46_Core_x46_Term_x46_showTerm
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_exhaustedInstance
 vuna_Vunac_x46_Elab_x46_Dict_x46_exhaustedInstance:
+  mov rax, 3166
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1335,6 +1375,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_exhaustedInstance:
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_localDictLookupGo
 vuna_Vunac_x46_Elab_x46_Dict_x46_localDictLookupGo:
+  mov rax, 3167
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -1577,6 +1619,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_localDictLookupGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_localDictLookupExact
 vuna_Vunac_x46_Elab_x46_Dict_x46_localDictLookupExact:
+  mov rax, 3168
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -1624,6 +1668,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_localDictLookupExact:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_localDictLookup
 vuna_Vunac_x46_Elab_x46_Dict_x46_localDictLookup:
+  mov rax, 3169
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1643,6 +1689,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_localDictLookup:
   jmp vuna_Vunac_x46_Elab_x46_Dict_x46_localDictLookupExact
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_findLocalDictBinderGo
 vuna_Vunac_x46_Elab_x46_Dict_x46_findLocalDictBinderGo:
+  mov rax, 3170
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -1845,6 +1893,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_findLocalDictBinderGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_findLocalDictBinder
 vuna_Vunac_x46_Elab_x46_Dict_x46_findLocalDictBinder:
+  mov rax, 3171
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1876,6 +1926,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_findLocalDictBinder:
   jmp vuna_Vunac_x46_Elab_x46_Dict_x46_findLocalDictBinderGo
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_valueDictFamily
 vuna_Vunac_x46_Elab_x46_Dict_x46_valueDictFamily:
+  mov rax, 3172
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1915,6 +1967,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_valueDictFamily:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_searchCandidates
 vuna_Vunac_x46_Elab_x46_Dict_x46_searchCandidates:
+  mov rax, 3173
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1949,6 +2003,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_searchCandidates:
   jmp vuna_Vunac_x46_Elab_x46_Types_x46_ecInstsFamily
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_termTypeNameOf
 vuna_Vunac_x46_Elab_x46_Dict_x46_termTypeNameOf:
+  mov rax, 3174
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1974,6 +2030,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_termTypeNameOf:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_instHeadArgTypeName
 vuna_Vunac_x46_Elab_x46_Dict_x46_instHeadArgTypeName:
+  mov rax, 3175
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -2028,6 +2086,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_instHeadArgTypeName:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_hasSpecificInterpInstanceGo
 vuna_Vunac_x46_Elab_x46_Dict_x46_hasSpecificInterpInstanceGo:
+  mov rax, 3176
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -2097,6 +2157,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_hasSpecificInterpInstanceGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_hasSpecificInterpInstance
 vuna_Vunac_x46_Elab_x46_Dict_x46_hasSpecificInterpInstance:
+  mov rax, 3177
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -2123,6 +2185,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_hasSpecificInterpInstance:
   jmp vuna_Vunac_x46_Elab_x46_Dict_x46_hasSpecificInterpInstanceGo
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_isMonoInst
 vuna_Vunac_x46_Elab_x46_Dict_x46_isMonoInst:
+  mov rax, 3178
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -2159,6 +2223,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_isMonoInst:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_allInstancesMono
 vuna_Vunac_x46_Elab_x46_Dict_x46_allInstancesMono:
+  mov rax, 3179
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -2206,6 +2272,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_allInstancesMono:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_allocMetaAt
 vuna_Vunac_x46_Elab_x46_Dict_x46_allocMetaAt:
+  mov rax, 3180
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -2248,6 +2316,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_allocMetaAt:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_termMetaId
 vuna_Vunac_x46_Elab_x46_Dict_x46_termMetaId:
+  mov rax, 3181
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -2273,6 +2343,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_termMetaId:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_allocTeleMetas
 vuna_Vunac_x46_Elab_x46_Dict_x46_allocTeleMetas:
+  mov rax, 3182
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 192
@@ -2391,6 +2463,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_allocTeleMetas:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_solveTeleMetas
 vuna_Vunac_x46_Elab_x46_Dict_x46_solveTeleMetas:
+  mov rax, 3183
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -2524,6 +2598,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_solveTeleMetas:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_instOutOfFuelDiag
 vuna_Vunac_x46_Elab_x46_Dict_x46_instOutOfFuelDiag:
+  mov rax, 3184
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -2556,18 +2632,26 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_instOutOfFuelDiag:
   jmp rt_str_eq
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_memberDomName
 vuna_Vunac_x46_Elab_x46_Dict_x46_memberDomName:
+  mov rax, 3185
+  mov [rip + rt_alloc_owner], rax
   mov rax, [rip + rt_caf_Vunac_x46_Base_x46_Intrinsics_x46_effMemberFamilyName]
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_hereCtorName
 vuna_Vunac_x46_Elab_x46_Dict_x46_hereCtorName:
+  mov rax, 3186
+  mov [rip + rt_alloc_owner], rax
   mov rax, [rip + rt_caf_Vunac_x46_Base_x46_Intrinsics_x46_effMemberHereCtor]
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_thereCtorName
 vuna_Vunac_x46_Elab_x46_Dict_x46_thereCtorName:
+  mov rax, 3187
+  mov [rip + rt_alloc_owner], rax
   mov rax, [rip + rt_caf_Vunac_x46_Base_x46_Intrinsics_x46_effMemberThereCtor]
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_isMemberDomain
 vuna_Vunac_x46_Elab_x46_Dict_x46_isMemberDomain:
+  mov rax, 3188
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -2653,6 +2737,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_isMemberDomain:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_solveLocalDictGoalsGo
 vuna_Vunac_x46_Elab_x46_Dict_x46_solveLocalDictGoalsGo:
+  mov rax, 3189
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 544
@@ -3002,6 +3088,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_solveLocalDictGoalsGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_solveLocalDictGoals
 vuna_Vunac_x46_Elab_x46_Dict_x46_solveLocalDictGoals:
+  mov rax, 3190
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -3044,6 +3132,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_solveLocalDictGoals:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_memberSpine
 vuna_Vunac_x46_Elab_x46_Dict_x46_memberSpine:
+  mov rax, 3191
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -3142,6 +3232,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_memberSpine:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_ctorValue
 vuna_Vunac_x46_Elab_x46_Dict_x46_ctorValue:
+  mov rax, 3192
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -3204,6 +3296,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_ctorValue:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_memberProbe
 vuna_Vunac_x46_Elab_x46_Dict_x46_memberProbe:
+  mov rax, 3193
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -3245,6 +3339,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_memberProbe:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_memberNameText
 vuna_Vunac_x46_Elab_x46_Dict_x46_memberNameText:
+  mov rax, 3194
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -3276,6 +3372,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_memberNameText:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_labelCandHeadArgs
 vuna_Vunac_x46_Elab_x46_Dict_x46_labelCandHeadArgs:
+  mov rax, 3195
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -3334,6 +3432,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_labelCandHeadArgs:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_rowLabelCandText
 vuna_Vunac_x46_Elab_x46_Dict_x46_rowLabelCandText:
+  mov rax, 3196
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -3391,6 +3491,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_rowLabelCandText:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_labelCandName
 vuna_Vunac_x46_Elab_x46_Dict_x46_labelCandName:
+  mov rax, 3197
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -3419,6 +3521,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_labelCandName:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_labelCandFull
 vuna_Vunac_x46_Elab_x46_Dict_x46_labelCandFull:
+  mov rax, 3198
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -3447,6 +3551,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_labelCandFull:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_labelCandIdx
 vuna_Vunac_x46_Elab_x46_Dict_x46_labelCandIdx:
+  mov rax, 3199
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -3473,6 +3579,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_labelCandIdx:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_labelCandText
 vuna_Vunac_x46_Elab_x46_Dict_x46_labelCandText:
+  mov rax, 3200
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -3557,6 +3665,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_labelCandText:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_labelCandFullText
 vuna_Vunac_x46_Elab_x46_Dict_x46_labelCandFullText:
+  mov rax, 3201
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -3673,6 +3783,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_labelCandFullText:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_namesAllDistinct
 vuna_Vunac_x46_Elab_x46_Dict_x46_namesAllDistinct:
+  mov rax, 3202
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -3732,6 +3844,8 @@ vuna_gv_Vunac_x46_Elab_x46_Dict_x46_labelCandFull:
   jmp vuna_Vunac_x46_Elab_x46_Dict_x46_labelCandFull
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_labelCandTexts
 vuna_Vunac_x46_Elab_x46_Dict_x46_labelCandTexts:
+  mov rax, 3203
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -3771,6 +3885,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_labelCandTexts:
   jmp vuna_Base_x46_Data_x46_List_x46_map
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_labelScan
 vuna_Vunac_x46_Elab_x46_Dict_x46_labelScan:
+  mov rax, 3204
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push r13
@@ -4402,6 +4518,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_memberProofAtLabel_lam367:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_memberProofAtLabel
 vuna_Vunac_x46_Elab_x46_Dict_x46_memberProofAtLabel:
+  mov rax, 3205
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 288
@@ -4602,6 +4720,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_memberProofAtLabel:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_memberLookupRowLabel
 vuna_Vunac_x46_Elab_x46_Dict_x46_memberLookupRowLabel:
+  mov rax, 3206
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -4884,6 +5004,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_memberLookupRowLabel:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_memberLookup
 vuna_Vunac_x46_Elab_x46_Dict_x46_memberLookup:
+  mov rax, 3207
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -4947,6 +5069,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_memberLookup:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_ctxMemberProofUnifyGo
 vuna_Vunac_x46_Elab_x46_Dict_x46_ctxMemberProofUnifyGo:
+  mov rax, 3208
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -5193,6 +5317,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_ctxMemberProofUnifyGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_ctxMemberProofUnify
 vuna_Vunac_x46_Elab_x46_Dict_x46_ctxMemberProofUnify:
+  mov rax, 3209
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -5223,6 +5349,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_ctxMemberProofUnify:
   jmp vuna_Vunac_x46_Elab_x46_Dict_x46_ctxMemberProofUnifyGo
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_solveRowMeta
 vuna_Vunac_x46_Elab_x46_Dict_x46_solveRowMeta:
+  mov rax, 3210
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -5305,6 +5433,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_solveRowMeta:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_pendingBucket
 vuna_Vunac_x46_Elab_x46_Dict_x46_pendingBucket:
+  mov rax, 3211
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -5344,6 +5474,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_pendingBucket:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_dictSolvedAt
 vuna_Vunac_x46_Elab_x46_Dict_x46_dictSolvedAt:
+  mov rax, 3212
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -5431,6 +5563,8 @@ vuna_gv_Vunac_x46_Elab_x46_Dict_x46_dictSolvedAt:
   jmp vuna_Vunac_x46_Elab_x46_Dict_x46_dictSolvedAt
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_substDictTerm
 vuna_Vunac_x46_Elab_x46_Dict_x46_substDictTerm:
+  mov rax, 3213
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -5474,6 +5608,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_substDictTerm:
   jmp vuna_Vunac_x46_Core_x46_Term_x46_substMetas
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_joinRestInstNames
 vuna_Vunac_x46_Elab_x46_Dict_x46_joinRestInstNames:
+  mov rax, 3214
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -5529,6 +5665,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_joinRestInstNames:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_joinInstNames
 vuna_Vunac_x46_Elab_x46_Dict_x46_joinInstNames:
+  mov rax, 3215
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -5573,6 +5711,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_joinInstNames:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_ctorParamKindsFuel
 vuna_Vunac_x46_Elab_x46_Dict_x46_ctorParamKindsFuel:
+  mov rax, 3216
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -5712,6 +5852,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_ctorParamKindsFuel:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_ctorParamKinds
 vuna_Vunac_x46_Elab_x46_Dict_x46_ctorParamKinds:
+  mov rax, 3217
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -5732,6 +5874,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_ctorParamKinds:
   jmp vuna_Vunac_x46_Elab_x46_Dict_x46_ctorParamKindsFuel
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_dictFamilyNameOf
 vuna_Vunac_x46_Elab_x46_Dict_x46_dictFamilyNameOf:
+  mov rax, 3218
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -5783,6 +5927,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_dictFamilyNameOf:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_dictArgKinds
 vuna_Vunac_x46_Elab_x46_Dict_x46_dictArgKinds:
+  mov rax, 3219
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 192
@@ -5898,6 +6044,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_dictArgKinds:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_dictArgKind
 vuna_Vunac_x46_Elab_x46_Dict_x46_dictArgKind:
+  mov rax, 3220
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -5949,6 +6097,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_dictArgKind:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_neutralHeadOrSelf
 vuna_Vunac_x46_Elab_x46_Dict_x46_neutralHeadOrSelf:
+  mov rax, 3221
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -6021,6 +6171,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_neutralHeadOrSelf:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_argHeadMatchesKind
 vuna_Vunac_x46_Elab_x46_Dict_x46_argHeadMatchesKind:
+  mov rax, 3222
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 256
@@ -6144,6 +6296,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_argHeadMatchesKind:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_dictClassArgs
 vuna_Vunac_x46_Elab_x46_Dict_x46_dictClassArgs:
+  mov rax, 3223
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -6184,6 +6338,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_dictClassArgs:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_dictClassArg
 vuna_Vunac_x46_Elab_x46_Dict_x46_dictClassArg:
+  mov rax, 3224
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -6230,6 +6386,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_dictClassArg:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_missingInstance
 vuna_Vunac_x46_Elab_x46_Dict_x46_missingInstance:
+  mov rax, 3225
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -6326,6 +6484,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_missingInstance:
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedInterpGoalGo
 vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedInterpGoalGo:
+  mov rax, 3226
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 224
@@ -6481,6 +6641,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedInterpGoalGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedInterpGoal
 vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedInterpGoal:
+  mov rax, 3227
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -6500,6 +6662,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedInterpGoal:
   jmp vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedInterpGoalGo
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_valueHasRigidNVar
 vuna_Vunac_x46_Elab_x46_Dict_x46_valueHasRigidNVar:
+  mov rax, 3228
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -6865,6 +7029,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_valueHasRigidNVar:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_anyValueHasRigidNVar
 vuna_Vunac_x46_Elab_x46_Dict_x46_anyValueHasRigidNVar:
+  mov rax, 3229
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -6924,6 +7090,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_anyValueHasRigidNVar:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_isRigidClassArg
 vuna_Vunac_x46_Elab_x46_Dict_x46_isRigidClassArg:
+  mov rax, 3230
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -6940,6 +7108,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_isRigidClassArg:
   jmp vuna_Vunac_x46_Elab_x46_Dict_x46_valueHasRigidNVar
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_anyRigidClassArg
 vuna_Vunac_x46_Elab_x46_Dict_x46_anyRigidClassArg:
+  mov rax, 3231
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -6993,6 +7163,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_anyRigidClassArg:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_isRigidDictArg
 vuna_Vunac_x46_Elab_x46_Dict_x46_isRigidDictArg:
+  mov rax, 3232
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -7014,6 +7186,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_isRigidDictArg:
   jmp vuna_Vunac_x46_Elab_x46_Dict_x46_anyRigidClassArg
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_rigidSearchFast
 vuna_Vunac_x46_Elab_x46_Dict_x46_rigidSearchFast:
+  mov rax, 3233
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -7042,18 +7216,26 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_rigidSearchFast:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_eqClassName
 vuna_Vunac_x46_Elab_x46_Dict_x46_eqClassName:
+  mov rax, 3234
+  mov [rip + rt_alloc_owner], rax
   mov rax, [rip + rt_caf_Vunac_x46_Base_x46_Intrinsics_x46_eqClassName]
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_ordClassName
 vuna_Vunac_x46_Elab_x46_Dict_x46_ordClassName:
+  mov rax, 3235
+  mov [rip + rt_alloc_owner], rax
   mov rax, [rip + rt_caf_Vunac_x46_Base_x46_Intrinsics_x46_ordClassName]
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_numClassName
 vuna_Vunac_x46_Elab_x46_Dict_x46_numClassName:
+  mov rax, 3236
+  mov [rip + rt_alloc_owner], rax
   mov rax, [rip + rt_caf_Vunac_x46_Base_x46_Intrinsics_x46_numClassName]
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_classHasProjection
 vuna_Vunac_x46_Elab_x46_Dict_x46_classHasProjection:
+  mov rax, 3237
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -7111,6 +7293,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_classHasProjection:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_findEqClass
 vuna_Vunac_x46_Elab_x46_Dict_x46_findEqClass:
+  mov rax, 3238
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -7167,6 +7351,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_findEqClass:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_findOrdClass
 vuna_Vunac_x46_Elab_x46_Dict_x46_findOrdClass:
+  mov rax, 3239
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -7223,6 +7409,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_findOrdClass:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_methodShortOf
 vuna_Vunac_x46_Elab_x46_Dict_x46_methodShortOf:
+  mov rax, 3240
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -7236,6 +7424,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_methodShortOf:
   jmp vuna_Vunac_x46_Base_x46_Loc_x46_lastSeg
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_builtinOpShort
 vuna_Vunac_x46_Elab_x46_Dict_x46_builtinOpShort:
+  mov rax, 3241
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -7256,6 +7446,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_builtinOpShort:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_builtinOpName
 vuna_Vunac_x46_Elab_x46_Dict_x46_builtinOpName:
+  mov rax, 3242
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -7276,6 +7468,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_builtinOpName:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_builtinOpRuntime
 vuna_Vunac_x46_Elab_x46_Dict_x46_builtinOpRuntime:
+  mov rax, 3243
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -7294,6 +7488,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_builtinOpRuntime:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_eqMethodOps
 vuna_Vunac_x46_Elab_x46_Dict_x46_eqMethodOps:
+  mov rax, 3244
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -7355,6 +7551,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_eqMethodOps:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_ordMethodOps
 vuna_Vunac_x46_Elab_x46_Dict_x46_ordMethodOps:
+  mov rax, 3245
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 240
@@ -7466,6 +7664,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_ordMethodOps:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_numMethodOps
 vuna_Vunac_x46_Elab_x46_Dict_x46_numMethodOps:
+  mov rax, 3246
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 240
@@ -7577,6 +7777,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_numMethodOps:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_lookupBuiltinOpShort
 vuna_Vunac_x46_Elab_x46_Dict_x46_lookupBuiltinOpShort:
+  mov rax, 3247
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -7647,6 +7849,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_lookupBuiltinOpShort:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_lookupBuiltinOpProjection
 vuna_Vunac_x46_Elab_x46_Dict_x46_lookupBuiltinOpProjection:
+  mov rax, 3248
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -7729,6 +7933,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_lookupBuiltinOpProjection:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_builtinOpOf
 vuna_Vunac_x46_Elab_x46_Dict_x46_builtinOpOf:
+  mov rax, 3249
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -7784,6 +7990,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_builtinOpOf:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_isEqMethod
 vuna_Vunac_x46_Elab_x46_Dict_x46_isEqMethod:
+  mov rax, 3250
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -7821,6 +8029,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_isEqMethod:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_isCmpMethod
 vuna_Vunac_x46_Elab_x46_Dict_x46_isCmpMethod:
+  mov rax, 3251
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -7858,6 +8068,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_isCmpMethod:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_numMethodOpName
 vuna_Vunac_x46_Elab_x46_Dict_x46_numMethodOpName:
+  mov rax, 3252
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -7906,6 +8118,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_numMethodOpName:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_projectionFor
 vuna_Vunac_x46_Elab_x46_Dict_x46_projectionFor:
+  mov rax, 3253
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -7928,6 +8142,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_projectionFor:
   jmp vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_classMethodProjection
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_deferEqDict
 vuna_Vunac_x46_Elab_x46_Dict_x46_deferEqDict:
+  mov rax, 3254
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 448
@@ -8127,6 +8343,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_deferEqDict:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_cmpTypeTag
 vuna_Vunac_x46_Elab_x46_Dict_x46_cmpTypeTag:
+  mov rax, 3255
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -8222,6 +8440,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_cmpTypeTag:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_cmpRuntimeName
 vuna_Vunac_x46_Elab_x46_Dict_x46_cmpRuntimeName:
+  mov rax, 3256
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 240
@@ -8359,6 +8579,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_cmpRuntimeName:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_anyUnsolvedMetaArg
 vuna_Vunac_x46_Elab_x46_Dict_x46_anyUnsolvedMetaArg:
+  mov rax, 3257
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -8419,6 +8641,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_anyUnsolvedMetaArg:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_dictArgUnsolvedMeta
 vuna_Vunac_x46_Elab_x46_Dict_x46_dictArgUnsolvedMeta:
+  mov rax, 3258
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -8440,6 +8664,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_dictArgUnsolvedMeta:
   jmp vuna_Vunac_x46_Elab_x46_Dict_x46_anyUnsolvedMetaArg
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_boolShortCircuit
 vuna_Vunac_x46_Elab_x46_Dict_x46_boolShortCircuit:
+  mov rax, 3259
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -8523,6 +8749,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_boolShortCircuit:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedMemberGoalGo
 vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedMemberGoalGo:
+  mov rax, 3260
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -8642,6 +8870,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedMemberGoalGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedMemberGoal
 vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedMemberGoal:
+  mov rax, 3261
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -8661,6 +8891,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedMemberGoal:
   jmp vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedMemberGoalGo
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_isLeftoverDictGoal
 vuna_Vunac_x46_Elab_x46_Dict_x46_isLeftoverDictGoal:
+  mov rax, 3262
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -8716,6 +8948,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_isLeftoverDictGoal:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedDictGoalGo
 vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedDictGoalGo:
+  mov rax, 3263
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -8836,6 +9070,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedDictGoalGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedDictGoal
 vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedDictGoal:
+  mov rax, 3264
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -8855,6 +9091,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedDictGoal:
   jmp vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedDictGoalGo
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedInterpSpanGo
 vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedInterpSpanGo:
+  mov rax, 3265
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -8967,6 +9205,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedInterpSpanGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedInterpGoalSpan
 vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedInterpGoalSpan:
+  mov rax, 3266
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -8986,6 +9226,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedInterpGoalSpan:
   jmp vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedInterpSpanGo
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedMemberSpanGo
 vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedMemberSpanGo:
+  mov rax, 3267
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -9088,6 +9330,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedMemberSpanGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedMemberGoalSpan
 vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedMemberGoalSpan:
+  mov rax, 3268
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -9107,6 +9351,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedMemberGoalSpan:
   jmp vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedMemberSpanGo
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedDictSpanGo
 vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedDictSpanGo:
+  mov rax, 3269
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -9213,6 +9459,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedDictSpanGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedDictGoalSpan
 vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedDictGoalSpan:
+  mov rax, 3270
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -9232,6 +9480,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedDictGoalSpan:
   jmp vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedDictSpanGo
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedDictGoalMetaGo
 vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedDictGoalMetaGo:
+  mov rax, 3271
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -9347,6 +9597,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedDictGoalMetaGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedDictGoalMeta
 vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedDictGoalMeta:
+  mov rax, 3272
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -9366,6 +9618,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedDictGoalMeta:
   jmp vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedDictGoalMetaGo
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_memberWeakenProof
 vuna_Vunac_x46_Elab_x46_Dict_x46_memberWeakenProof:
+  mov rax, 3273
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 512
@@ -9679,6 +9933,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_memberWeakenProof:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_ctxMemberWeakenGo
 vuna_Vunac_x46_Elab_x46_Dict_x46_ctxMemberWeakenGo:
+  mov rax, 3274
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -10045,6 +10301,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_ctxMemberWeakenGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_ctxMemberWeaken
 vuna_Vunac_x46_Elab_x46_Dict_x46_ctxMemberWeaken:
+  mov rax, 3275
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -10075,6 +10333,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_ctxMemberWeaken:
   jmp vuna_Vunac_x46_Elab_x46_Dict_x46_ctxMemberWeakenGo
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_instMatchInst
 vuna_Vunac_x46_Elab_x46_Dict_x46_instMatchInst:
+  mov rax, 3276
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -10116,6 +10376,8 @@ vuna_gv_Vunac_x46_Elab_x46_Dict_x46_instMatchInst:
   jmp vuna_Vunac_x46_Elab_x46_Dict_x46_instMatchInst
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_finishInstanceSearch
 vuna_Vunac_x46_Elab_x46_Dict_x46_finishInstanceSearch:
+  mov rax, 3277
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 320
@@ -10279,6 +10541,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_finishInstanceSearch:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_searchInstFuel
 vuna_Vunac_x46_Elab_x46_Dict_x46_searchInstFuel:
+  mov rax, 3278
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -10809,6 +11073,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_searchInstFuel:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_tryViaDict
 vuna_Vunac_x46_Elab_x46_Dict_x46_tryViaDict:
+  mov rax, 3279
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 240
@@ -10970,6 +11236,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_tryViaArgs_lam858:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_tryViaArgs
 vuna_Vunac_x46_Elab_x46_Dict_x46_tryViaArgs:
+  mov rax, 3280
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -11170,6 +11438,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_tryViaArgs:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_matchInstances
 vuna_Vunac_x46_Elab_x46_Dict_x46_matchInstances:
+  mov rax, 3281
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -11493,6 +11763,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_matchInstances:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_scanInstances
 vuna_Vunac_x46_Elab_x46_Dict_x46_scanInstances:
+  mov rax, 3282
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -11873,6 +12145,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_tryMatchInst_lam909:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_tryMatchInst
 vuna_Vunac_x46_Elab_x46_Dict_x46_tryMatchInst:
+  mov rax, 3283
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -12400,6 +12674,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_tryMatchInst:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_solveDictCtxs
 vuna_Vunac_x46_Elab_x46_Dict_x46_solveDictCtxs:
+  mov rax, 3284
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -12563,6 +12839,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_solveDictCtxs:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_searchInstanceIn
 vuna_Vunac_x46_Elab_x46_Dict_x46_searchInstanceIn:
+  mov rax, 3285
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -12585,6 +12863,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_searchInstanceIn:
   jmp vuna_Vunac_x46_Elab_x46_Dict_x46_searchInstFuel
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_searchInstance
 vuna_Vunac_x46_Elab_x46_Dict_x46_searchInstance:
+  mov rax, 3286
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -12613,6 +12893,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_searchInstance:
   jmp vuna_Vunac_x46_Elab_x46_Dict_x46_searchInstanceIn
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_resolveRowGoalsCtxGo
 vuna_Vunac_x46_Elab_x46_Dict_x46_resolveRowGoalsCtxGo:
+  mov rax, 3287
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 1184
@@ -13371,6 +13653,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_resolveRowGoalsCtxGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_resolveRowGoalsCtx
 vuna_Vunac_x46_Elab_x46_Dict_x46_resolveRowGoalsCtx:
+  mov rax, 3288
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -13404,6 +13688,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_resolveRowGoalsCtx:
   jmp vuna_Vunac_x46_Elab_x46_Dict_x46_resolveRowGoalsCtxGo
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_tryResolveDictGoal
 vuna_Vunac_x46_Elab_x46_Dict_x46_tryResolveDictGoal:
+  mov rax, 3289
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -13685,6 +13971,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_tryResolveDictGoal:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_resolveDictGoalsFuel
 vuna_Vunac_x46_Elab_x46_Dict_x46_resolveDictGoalsFuel:
+  mov rax, 3290
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -14075,6 +14363,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_resolveDictGoalsFuel:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_resolveDictGoals
 vuna_Vunac_x46_Elab_x46_Dict_x46_resolveDictGoals:
+  mov rax, 3291
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -14242,6 +14532,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_specializeEqTy_lam1041:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_specializeEqTy
 vuna_Vunac_x46_Elab_x46_Dict_x46_specializeEqTy:
+  mov rax, 3292
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 880
@@ -14824,6 +15116,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_specializeCmpTy_lam1063:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_specializeCmpTy
 vuna_Vunac_x46_Elab_x46_Dict_x46_specializeCmpTy:
+  mov rax, 3293
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 944
@@ -15332,6 +15626,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_specializeCmpTy:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedDictGoalExhaustedGo
 vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedDictGoalExhaustedGo:
+  mov rax, 3294
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 320
@@ -15556,6 +15852,8 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedDictGoalExhaustedGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedDictGoalExhausted
 vuna_Vunac_x46_Elab_x46_Dict_x46_firstUnsolvedDictGoalExhausted:
+  mov rax, 3295
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48

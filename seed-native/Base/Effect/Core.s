@@ -52,6 +52,8 @@ vuna_Base_x46_Effect_x46_Core_x46_pushCleanup_lam1:
   ret
 .globl vuna_Base_x46_Effect_x46_Core_x46_pushCleanup
 vuna_Base_x46_Effect_x46_Core_x46_pushCleanup:
+  mov rax, 464
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -95,6 +97,8 @@ vuna_Base_x46_Effect_x46_Core_x46_popCleanup_lam2:
   ret
 .globl vuna_Base_x46_Effect_x46_Core_x46_popCleanup
 vuna_Base_x46_Effect_x46_Core_x46_popCleanup:
+  mov rax, 465
+  mov [rip + rt_alloc_owner], rax
   lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Core_x46_popCleanup_lam2_2]
   ret
 .globl vuna_Base_x46_Effect_x46_Core_x46_bracket_lam5
@@ -995,6 +999,8 @@ vuna_Base_x46_Effect_x46_Core_x46_bracket_lam41:
   ret
 .globl vuna_Base_x46_Effect_x46_Core_x46_bracket
 vuna_Base_x46_Effect_x46_Core_x46_bracket:
+  mov rax, 466
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1228,6 +1234,8 @@ vuna_Base_x46_Effect_x46_Core_x46_finally_lam48:
   ret
 .globl vuna_Base_x46_Effect_x46_Core_x46_finally
 vuna_Base_x46_Effect_x46_Core_x46_finally:
+  mov rax, 467
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -1255,10 +1263,14 @@ vuna_Base_x46_Effect_x46_Core_x46_finally:
   ret
 .globl vuna_Base_x46_Effect_x46_Core_x46_usedSmallLimit
 vuna_Base_x46_Effect_x46_Core_x46_usedSmallLimit:
+  mov rax, 468
+  mov [rip + rt_alloc_owner], rax
   mov rax, 8
   ret
 .globl vuna_Base_x46_Effect_x46_Core_x46_emptySt
 vuna_Base_x46_Effect_x46_Core_x46_emptySt:
+  mov rax, 469
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1320,6 +1332,8 @@ vuna_Base_x46_Effect_x46_Core_x46_emptySt:
   ret
 .globl vuna_Base_x46_Effect_x46_Core_x46_frameKey
 vuna_Base_x46_Effect_x46_Core_x46_frameKey:
+  mov rax, 470
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -1354,6 +1368,8 @@ vuna_Base_x46_Effect_x46_Core_x46_frameKey:
   ret
 .globl vuna_Base_x46_Effect_x46_Core_x46_frameName
 vuna_Base_x46_Effect_x46_Core_x46_frameName:
+  mov rax, 471
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -1388,6 +1404,8 @@ vuna_Base_x46_Effect_x46_Core_x46_frameName:
   ret
 .globl vuna_Base_x46_Effect_x46_Core_x46_frameRet
 vuna_Base_x46_Effect_x46_Core_x46_frameRet:
+  mov rax, 472
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -1422,6 +1440,8 @@ vuna_Base_x46_Effect_x46_Core_x46_frameRet:
   ret
 .globl vuna_Base_x46_Effect_x46_Core_x46_frameOpH
 vuna_Base_x46_Effect_x46_Core_x46_frameOpH:
+  mov rax, 473
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -1456,6 +1476,8 @@ vuna_Base_x46_Effect_x46_Core_x46_frameOpH:
   ret
 .globl vuna_Base_x46_Effect_x46_Core_x46_frameKOuter
 vuna_Base_x46_Effect_x46_Core_x46_frameKOuter:
+  mov rax, 474
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -1490,6 +1512,8 @@ vuna_Base_x46_Effect_x46_Core_x46_frameKOuter:
   ret
 .globl vuna_Base_x46_Effect_x46_Core_x46_frameCleanDepth
 vuna_Base_x46_Effect_x46_Core_x46_frameCleanDepth:
+  mov rax, 475
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -1524,6 +1548,8 @@ vuna_Base_x46_Effect_x46_Core_x46_frameCleanDepth:
   ret
 .globl vuna_Base_x46_Effect_x46_Core_x46_usedEpochSmall
 vuna_Base_x46_Effect_x46_Core_x46_usedEpochSmall:
+  mov rax, 476
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push r13
@@ -1605,6 +1631,8 @@ vuna_Base_x46_Effect_x46_Core_x46_usedEpochSmall:
   ret
 .globl vuna_Base_x46_Effect_x46_Core_x46_usedEpoch
 vuna_Base_x46_Effect_x46_Core_x46_usedEpoch:
+  mov rax, 477
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -1656,7 +1684,7 @@ vuna_Base_x46_Effect_x46_Core_x46_usedEpoch:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_Int]
   mov rsi, [rbp-24]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9321
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9332
   mov qword ptr [rbp-112], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -1693,10 +1721,14 @@ vuna_Base_x46_Effect_x46_Core_x46_usedEpoch:
   ret
 .globl vuna_Base_x46_Effect_x46_Core_x46_tailSlot
 vuna_Base_x46_Effect_x46_Core_x46_tailSlot:
+  mov rax, 478
+  mov [rip + rt_alloc_owner], rax
   mov rax, -1
   ret
 .globl vuna_Base_x46_Effect_x46_Core_x46_markUsedSmall
 vuna_Base_x46_Effect_x46_Core_x46_markUsedSmall:
+  mov rax, 479
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -1888,6 +1920,8 @@ vuna_Base_x46_Effect_x46_Core_x46_markUsedSmall:
   ret
 .globl vuna_Base_x46_Effect_x46_Core_x46_usedLen
 vuna_Base_x46_Effect_x46_Core_x46_usedLen:
+  mov rax, 480
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1950,6 +1984,8 @@ vuna_Base_x46_Effect_x46_Core_x46_usedLen:
   ret
 .globl vuna_Base_x46_Effect_x46_Core_x46_markUsed
 vuna_Base_x46_Effect_x46_Core_x46_markUsed:
+  mov rax, 481
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push r13
@@ -2038,7 +2074,7 @@ vuna_Base_x46_Effect_x46_Core_x46_markUsed:
   je .L114
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_Int]
   mov rsi, [rbp-168]
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9322
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9333
   mov qword ptr [rbp-208], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -2073,7 +2109,7 @@ vuna_Base_x46_Effect_x46_Core_x46_markUsed:
   mov rsi, r12
   mov rdx, rbx
   mov rcx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9323
+  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9334
   mov qword ptr [rbp-248], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -2098,6 +2134,8 @@ vuna_Base_x46_Effect_x46_Core_x46_markUsed:
   ret
 .globl vuna_Base_x46_Effect_x46_Core_x46_prependFree
 vuna_Base_x46_Effect_x46_Core_x46_prependFree:
+  mov rax, 482
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -2124,6 +2162,8 @@ vuna_Base_x46_Effect_x46_Core_x46_prependFree:
   ret
 .globl vuna_Base_x46_Effect_x46_Core_x46_samePrompt
 vuna_Base_x46_Effect_x46_Core_x46_samePrompt:
+  mov rax, 483
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 224
@@ -2182,6 +2222,8 @@ vuna_Base_x46_Effect_x46_Core_x46_samePrompt:
   jmp rt_eq_int
 .globl vuna_Base_x46_Effect_x46_Core_x46_inChain
 vuna_Base_x46_Effect_x46_Core_x46_inChain:
+  mov rax, 484
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -2341,6 +2383,8 @@ vuna_Base_x46_Effect_x46_Core_x46_inChain:
   ret
 .globl vuna_Base_x46_Effect_x46_Core_x46_reinstallIfMissing
 vuna_Base_x46_Effect_x46_Core_x46_reinstallIfMissing:
+  mov rax, 485
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 224
@@ -2449,6 +2493,8 @@ vuna_Base_x46_Effect_x46_Core_x46_reinstallIfMissing:
   ret
 .globl vuna_Base_x46_Effect_x46_Core_x46_findFrame
 vuna_Base_x46_Effect_x46_Core_x46_findFrame:
+  mov rax, 486
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push r13
@@ -2641,6 +2687,8 @@ vuna_Base_x46_Effect_x46_Core_x46_findFrame:
   ret
 .globl vuna_Base_x46_Effect_x46_Core_x46_removeFrame
 vuna_Base_x46_Effect_x46_Core_x46_removeFrame:
+  mov rax, 487
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 640
@@ -2936,6 +2984,8 @@ vuna_Base_x46_Effect_x46_Core_x46_removeFrame:
   ret
 .globl vuna_Base_x46_Effect_x46_Core_x46_dropCleanups
 vuna_Base_x46_Effect_x46_Core_x46_dropCleanups:
+  mov rax, 488
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push r13
@@ -3087,6 +3137,8 @@ vuna_gv_Base_x46_Effect_x46_Core_x46_frameKOuter:
   jmp vuna_Base_x46_Effect_x46_Core_x46_frameKOuter
 .globl vuna_Base_x46_Effect_x46_Core_x46_finish
 vuna_Base_x46_Effect_x46_Core_x46_finish:
+  mov rax, 489
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 320
@@ -3237,6 +3289,8 @@ vuna_Base_x46_Effect_x46_Core_x46_finish:
   ret
 .globl vuna_Base_x46_Effect_x46_Core_x46_unwind
 vuna_Base_x46_Effect_x46_Core_x46_unwind:
+  mov rax, 490
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 528
@@ -3572,6 +3626,8 @@ vuna_Base_x46_Effect_x46_Core_x46_machineScoped_lam220:
   ret
 .globl vuna_Base_x46_Effect_x46_Core_x46_machineScoped
 vuna_Base_x46_Effect_x46_Core_x46_machineScoped:
+  mov rax, 491
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 432
@@ -3848,6 +3904,8 @@ vuna_Base_x46_Effect_x46_Core_x46_machineScoped:
   ret
 .globl vuna_Base_x46_Effect_x46_Core_x46_runGo
 vuna_Base_x46_Effect_x46_Core_x46_runGo:
+  mov rax, 492
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -4446,6 +4504,8 @@ vuna_Base_x46_Effect_x46_Core_x46_step_lam293:
   ret
 .globl vuna_Base_x46_Effect_x46_Core_x46_step
 vuna_Base_x46_Effect_x46_Core_x46_step:
+  mov rax, 493
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push r13
@@ -6587,6 +6647,8 @@ vuna_Base_x46_Effect_x46_Core_x46_step:
   ret
 .globl vuna_Base_x46_Effect_x46_Core_x46_machineRun
 vuna_Base_x46_Effect_x46_Core_x46_machineRun:
+  mov rax, 494
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -6608,6 +6670,8 @@ vuna_Base_x46_Effect_x46_Core_x46_machineRun:
   jmp vuna_Base_x46_Effect_x46_Core_x46_runGo
 .globl vuna_Base_x46_Effect_x46_Core_x46_runDetached
 vuna_Base_x46_Effect_x46_Core_x46_runDetached:
+  mov rax, 495
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 208

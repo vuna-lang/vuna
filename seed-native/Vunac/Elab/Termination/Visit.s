@@ -56,6 +56,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_blindSitesOf_lam1:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_blindSitesOf
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_blindSitesOf:
+  mov rax, 3905
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -90,6 +92,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_blindSitesOf:
   jmp vuna_Base_x46_Data_x46_List_x46_map
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_emptyWalkAcc
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_emptyWalkAcc:
+  mov rax, 3906
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -126,6 +130,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_emptyWalkAcc:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkAccOfPos
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkAccOfPos:
+  mov rax, 3907
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -166,6 +172,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkAccOfPos:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkAccOfSites
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkAccOfSites:
+  mov rax, 3908
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -204,6 +212,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkAccOfSites:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_strCfg
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_strCfg:
+  mov rax, 3909
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -235,7 +245,7 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_strCfg:
   mov qword ptr [rbp-128], rax
   mov rdi, [rbp-120]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9308
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9319
   mov qword ptr [rbp-136], rax
   mov rdi, 64
   call rt_alloc_fast
@@ -270,6 +280,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_strCfg:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_siteCfg
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_siteCfg:
+  mov rax, 3910
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -303,7 +315,7 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_siteCfg:
   mov qword ptr [rbp-128], rax
   mov rdi, [rbp-120]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9308
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9319
   mov qword ptr [rbp-136], rax
   mov rdi, 64
   call rt_alloc_fast
@@ -338,6 +350,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_siteCfg:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_posCfg
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_posCfg:
+  mov rax, 3911
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -398,6 +412,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_posCfg:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_strictSizes
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_strictSizes:
+  mov rax, 3912
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -423,6 +439,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_strictSizes:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_exhausted
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_exhausted:
+  mov rax, 3913
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -566,6 +584,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_exhausted:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_extendSizesVarOnly
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_extendSizesVarOnly:
+  mov rax, 3914
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -607,6 +627,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_extendSizesVarOnly:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_sizesAfterCase
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_sizesAfterCase:
+  mov rax, 3915
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -647,6 +669,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_sizesAfterCase:
   jmp vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_extendSizesVarOnly
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_sizesAfterBind
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_sizesAfterBind:
+  mov rax, 3916
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -682,6 +706,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_sizesAfterBind:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_sizesAfterBinds
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_sizesAfterBinds:
+  mov rax, 3917
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -717,6 +743,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_sizesAfterBinds:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_sizesAfterDoBind
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_sizesAfterDoBind:
+  mov rax, 3918
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -756,6 +784,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_sizesAfterDoBind:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_addEdgeAcc
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_addEdgeAcc:
+  mov rax, 3919
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 224
@@ -859,6 +889,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_addEdgeAcc:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_pushSiteAcc
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_pushSiteAcc:
+  mov rax, 3920
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 240
@@ -965,6 +997,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_pushSiteAcc:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkVar
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkVar:
+  mov rax, 3921
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -1105,6 +1139,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkVar:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_hintEdgeAcc
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_hintEdgeAcc:
+  mov rax, 3922
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -1167,6 +1203,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_hintEdgeAcc:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_posMarkCalleeGo
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_posMarkCalleeGo:
+  mov rax, 3923
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -1394,6 +1432,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_posMarkCalleeGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_posMarkCallee
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_posMarkCallee:
+  mov rax, 3924
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -1442,6 +1482,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_posMarkCallee:
   jmp vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_posMarkCalleeGo
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walk
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walk:
+  mov rax, 3925
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -2121,6 +2163,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walk:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkArgs
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkArgs:
+  mov rax, 3926
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -2229,6 +2273,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkArgs:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkFields
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkFields:
+  mov rax, 3927
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -2343,6 +2389,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkFields:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkAlts
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkAlts:
+  mov rax, 3928
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -2475,6 +2523,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkAlts:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkBinds
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkBinds:
+  mov rax, 3929
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -2586,6 +2636,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkBinds:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkBinding
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkBinding:
+  mov rax, 3930
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -2806,6 +2858,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkBinding:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkExprs
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkExprs:
+  mov rax, 3931
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -2907,6 +2961,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkExprs:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkClauses
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkClauses:
+  mov rax, 3932
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -3010,6 +3066,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkClauses:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkStmts
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkStmts:
+  mov rax, 3933
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -3256,6 +3314,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkStmts:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkCall
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkCall:
+  mov rax, 3934
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -3384,6 +3444,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkCall:
   jmp vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkGroupOrHof
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkPosApp
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkPosApp:
+  mov rax, 3935
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -3652,6 +3714,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkPosApp:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkGroupOrHof
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkGroupOrHof:
+  mov rax, 3936
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -4083,6 +4147,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkGroupOrHof:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkGroupCall
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkGroupCall:
+  mov rax, 3937
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -4410,6 +4476,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkGroupCall:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkPlainApp
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkPlainApp:
+  mov rax, 3938
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -4502,6 +4570,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkPlainApp:
   jmp vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkArgs
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkEAppMap
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkEAppMap:
+  mov rax, 3939
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -5563,6 +5633,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkEAppMap:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkMapPartialInline
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkMapPartialInline:
+  mov rax, 3940
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -5925,6 +5997,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkMapPartialInline:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_aliasNameOf
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_aliasNameOf:
+  mov rax, 3941
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -5938,6 +6012,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_aliasNameOf:
   jmp vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_lookupAlias
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_lookupAlias:
+  mov rax, 3942
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -6035,6 +6111,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_dropAliases_lam267:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_dropAliases
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_dropAliases:
+  mov rax, 3943
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -6090,6 +6168,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_dropAliases:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_aliasOf
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_aliasOf:
+  mov rax, 3944
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -6169,6 +6249,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_aliasOf:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_inlArgsF
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_inlArgsF:
+  mov rax, 3945
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -6264,6 +6346,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_inlArgsF:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_inlFieldsF
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_inlFieldsF:
+  mov rax, 3946
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 208
@@ -6384,6 +6468,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_inlFieldsF:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_inlPartsF
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_inlPartsF:
+  mov rax, 3947
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -6569,6 +6655,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_inlPartsF:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_inlBindsF
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_inlBindsF:
+  mov rax, 3948
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -6933,6 +7021,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_inlBindsF:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_inlBindingF
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_inlBindingF:
+  mov rax, 3949
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -7194,6 +7284,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_inlBindingF:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_inlExprsF
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_inlExprsF:
+  mov rax, 3950
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -7289,6 +7381,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_inlExprsF:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_inlAltsF
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_inlAltsF:
+  mov rax, 3951
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 240
@@ -7430,6 +7524,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_inlAltsF:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_inlClausesF
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_inlClausesF:
+  mov rax, 3952
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 256
@@ -7586,6 +7682,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_inlClausesF:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_inlStmtsF
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_inlStmtsF:
+  mov rax, 3953
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -7915,6 +8013,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_inlStmtsF:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_inlGoF
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_inlGoF:
+  mov rax, 3954
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -8884,6 +8984,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_inlGoF:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_inlineAliases
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_inlineAliases:
+  mov rax, 3955
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -8910,6 +9012,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_inlineAliases:
   jmp vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_inlGoF
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_strClause
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_strClause:
+  mov rax, 3956
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 192
@@ -8983,6 +9087,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_strClause:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_siteCollectClauses
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_siteCollectClauses:
+  mov rax, 3957
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 208
@@ -9089,6 +9195,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_siteCollectClauses:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_siteCollectGo
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_siteCollectGo:
+  mov rax, 3958
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 192
@@ -9188,6 +9296,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_siteCollectGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_siteCollect
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_siteCollect:
+  mov rax, 3959
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -9227,6 +9337,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_siteCollect:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_posWalk
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_posWalk:
+  mov rax, 3960
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -9291,6 +9403,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_posWalk:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_posScanClauses
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_posScanClauses:
+  mov rax, 3961
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -9379,6 +9493,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_posScanClauses:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_posScanNamesGo
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_posScanNamesGo:
+  mov rax, 3962
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -9461,6 +9577,8 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_posScanNamesGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_posScanNames
 vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_posScanNames:
+  mov rax, 3963
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96

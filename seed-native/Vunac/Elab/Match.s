@@ -30,6 +30,8 @@
 .section .text
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_allVarPats
 vuna_Vunac_x46_Elab_x46_Match_x46_allVarPats:
+  mov rax, 3296
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 192
@@ -170,6 +172,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_allVarPats:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_isPIntPat
 vuna_Vunac_x46_Elab_x46_Match_x46_isPIntPat:
+  mov rax, 3297
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -283,6 +287,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_isPIntPat:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_allPIntFirstCol
 vuna_Vunac_x46_Elab_x46_Match_x46_allPIntFirstCol:
+  mov rax, 3298
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -362,6 +368,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_allPIntFirstCol:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_firstPIntHasZero
 vuna_Vunac_x46_Elab_x46_Match_x46_firstPIntHasZero:
+  mov rax, 3299
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 400
@@ -673,6 +681,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_firstPIntHasZero:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_clauseArityTooMany
 vuna_Vunac_x46_Elab_x46_Match_x46_clauseArityTooMany:
+  mov rax, 3300
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -744,6 +754,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_clauseArityTooMany:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_clauseHeadSpan
 vuna_Vunac_x46_Elab_x46_Match_x46_clauseHeadSpan:
+  mov rax, 3301
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -783,6 +795,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_clauseHeadSpan:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_stripAsPat
 vuna_Vunac_x46_Elab_x46_Match_x46_stripAsPat:
+  mov rax, 3302
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -816,6 +830,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_stripAsPat:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_reachableGo
 vuna_Vunac_x46_Elab_x46_Match_x46_reachableGo:
+  mov rax, 3303
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -945,6 +961,8 @@ vuna_gv_Vunac_x46_Elab_x46_Match_x46_stripAsPat:
   jmp vuna_Vunac_x46_Elab_x46_Match_x46_stripAsPat
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_matrixOf
 vuna_Vunac_x46_Elab_x46_Match_x46_matrixOf:
+  mov rax, 3304
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -990,6 +1008,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_matrixOf:
   jmp vuna_Base_x46_Data_x46_List_x46_map
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_checkReachableWith
 vuna_Vunac_x46_Elab_x46_Match_x46_checkReachableWith:
+  mov rax, 3305
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -1044,6 +1064,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_checkReachableWith:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_arityOf
 vuna_Vunac_x46_Elab_x46_Match_x46_arityOf:
+  mov rax, 3306
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1097,6 +1119,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_arityOf:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_paramNamesGo
 vuna_Vunac_x46_Elab_x46_Match_x46_paramNamesGo:
+  mov rax, 3307
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -1156,6 +1180,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_paramNamesGo:
   jmp vuna_Base_x46_Data_x46_List_x46_reverse
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_paramNames
 vuna_Vunac_x46_Elab_x46_Match_x46_paramNames:
+  mov rax, 3308
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1176,6 +1202,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_paramNames:
   jmp vuna_Vunac_x46_Elab_x46_Match_x46_paramNamesGo
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_wrapLambdas
 vuna_Vunac_x46_Elab_x46_Match_x46_wrapLambdas:
+  mov rax, 3309
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -1276,6 +1304,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_wrapLambdas:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_litPatMatches
 vuna_Vunac_x46_Elab_x46_Match_x46_litPatMatches:
+  mov rax, 3310
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -1482,6 +1512,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_litPatMatches:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_litPatExpr
 vuna_Vunac_x46_Elab_x46_Match_x46_litPatExpr:
+  mov rax, 3311
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 208
@@ -1593,6 +1625,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_litPatExpr:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_hasAsHead
 vuna_Vunac_x46_Elab_x46_Match_x46_hasAsHead:
+  mov rax, 3312
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -1679,6 +1713,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_hasAsHead:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_innerOfHead
 vuna_Vunac_x46_Elab_x46_Match_x46_innerOfHead:
+  mov rax, 3313
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1707,6 +1743,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_innerOfHead:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_firstPatSpan
 vuna_Vunac_x46_Elab_x46_Match_x46_firstPatSpan:
+  mov rax, 3314
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 240
@@ -1821,6 +1859,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_firstPatSpan:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_familyOfCtor
 vuna_Vunac_x46_Elab_x46_Match_x46_familyOfCtor:
+  mov rax, 3315
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -1918,6 +1958,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_familyOfCtor:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_anyIn
 vuna_Vunac_x46_Elab_x46_Match_x46_anyIn:
+  mov rax, 3316
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1995,6 +2037,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_anyIn:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_uniqueTargetFamilyGo
 vuna_Vunac_x46_Elab_x46_Match_x46_uniqueTargetFamilyGo:
+  mov rax, 3317
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -2110,6 +2154,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_uniqueTargetFamilyGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_uniqueTargetFamily
 vuna_Vunac_x46_Elab_x46_Match_x46_uniqueTargetFamily:
+  mov rax, 3318
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -2132,6 +2178,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_uniqueTargetFamily:
   jmp vuna_Vunac_x46_Elab_x46_Match_x46_uniqueTargetFamilyGo
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_overloadFamily
 vuna_Vunac_x46_Elab_x46_Match_x46_overloadFamily:
+  mov rax, 3319
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -2222,6 +2270,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_overloadFamily:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_familyOfHead
 vuna_Vunac_x46_Elab_x46_Match_x46_familyOfHead:
+  mov rax, 3320
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 224
@@ -2351,6 +2401,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_familyOfHead:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_canonHeads
 vuna_Vunac_x46_Elab_x46_Match_x46_canonHeads:
+  mov rax, 3321
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -2479,6 +2531,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_canonHeads:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_familyCoverVerdict
 vuna_Vunac_x46_Elab_x46_Match_x46_familyCoverVerdict:
+  mov rax, 3322
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -2593,6 +2647,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_familyCoverVerdict:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_anyNeedsReachHead
 vuna_Vunac_x46_Elab_x46_Match_x46_anyNeedsReachHead:
+  mov rax, 3323
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -2646,6 +2702,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_anyNeedsReachHead:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_isCatchAllHead
 vuna_Vunac_x46_Elab_x46_Match_x46_isCatchAllHead:
+  mov rax, 3324
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -2703,6 +2761,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_isCatchAllHead:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_anyCatchAllHead
 vuna_Vunac_x46_Elab_x46_Match_x46_anyCatchAllHead:
+  mov rax, 3325
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -2785,6 +2845,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_anyCatchAllHead:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_hasCtorHead
 vuna_Vunac_x46_Elab_x46_Match_x46_hasCtorHead:
+  mov rax, 3326
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -2877,6 +2939,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_hasCtorHead:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_allCtorHeads
 vuna_Vunac_x46_Elab_x46_Match_x46_allCtorHeads:
+  mov rax, 3327
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -2966,6 +3030,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_allCtorHeads:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_isWildPat
 vuna_Vunac_x46_Elab_x46_Match_x46_isWildPat:
+  mov rax, 3328
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -2992,6 +3058,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_isWildPat:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_allWildPats
 vuna_Vunac_x46_Elab_x46_Match_x46_allWildPats:
+  mov rax, 3329
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -3039,6 +3107,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_allWildPats:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_firstPats
 vuna_Vunac_x46_Elab_x46_Match_x46_firstPats:
+  mov rax, 3330
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -3079,6 +3149,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_firstPats:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_irrefutablePat
 vuna_Vunac_x46_Elab_x46_Match_x46_irrefutablePat:
+  mov rax, 3331
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -3136,6 +3208,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_irrefutablePat:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_allIrrefutablePats
 vuna_Vunac_x46_Elab_x46_Match_x46_allIrrefutablePats:
+  mov rax, 3332
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -3183,6 +3257,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_allIrrefutablePats:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_pruneRows
 vuna_Vunac_x46_Elab_x46_Match_x46_pruneRows:
+  mov rax, 3333
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -3266,6 +3342,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_pruneRows:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_allEmptyPats
 vuna_Vunac_x46_Elab_x46_Match_x46_allEmptyPats:
+  mov rax, 3334
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -3323,6 +3401,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_allEmptyPats:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_bodyOfFirst
 vuna_Vunac_x46_Elab_x46_Match_x46_bodyOfFirst:
+  mov rax, 3335
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -3408,6 +3488,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_bodyOfFirst:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_isVarPatD
 vuna_Vunac_x46_Elab_x46_Match_x46_isVarPatD:
+  mov rax, 3336
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -3421,6 +3503,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_isVarPatD:
   jmp vuna_Vunac_x46_Elab_x46_Coverage_x46_patIsBinder
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_allVarHeads
 vuna_Vunac_x46_Elab_x46_Match_x46_allVarHeads:
+  mov rax, 3337
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -3500,6 +3584,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_allVarHeads:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_stripFirstCol
 vuna_Vunac_x46_Elab_x46_Match_x46_stripFirstCol:
+  mov rax, 3338
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -3639,6 +3725,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_patNamesOf_lam382:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_patNamesOf
 vuna_Vunac_x46_Elab_x46_Match_x46_patNamesOf:
+  mov rax, 3339
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -3812,6 +3900,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_patNamesOf:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_bindNames
 vuna_Vunac_x46_Elab_x46_Match_x46_bindNames:
+  mov rax, 3340
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -3896,6 +3986,8 @@ vuna_gv_Vunac_x46_Elab_x46_Match_x46_renameFieldValueF:
   jmp vuna_Vunac_x46_Elab_x46_Match_x46_renameFieldValueF
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_renameExprF
 vuna_Vunac_x46_Elab_x46_Match_x46_renameExprF:
+  mov rax, 3341
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -4995,6 +5087,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_renameExprF:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_renameInterpPartsF
 vuna_Vunac_x46_Elab_x46_Match_x46_renameInterpPartsF:
+  mov rax, 3342
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -5180,6 +5274,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_renameInterpPartsF:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_renameExprUnlessF
 vuna_Vunac_x46_Elab_x46_Match_x46_renameExprUnlessF:
+  mov rax, 3343
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -5236,6 +5332,8 @@ vuna_gv_Vunac_x46_Elab_x46_Match_x46_renameLocalClauseF:
   jmp vuna_Vunac_x46_Elab_x46_Match_x46_renameLocalClauseF
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_renameBindF
 vuna_Vunac_x46_Elab_x46_Match_x46_renameBindF:
+  mov rax, 3344
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -5503,6 +5601,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_renameBindF:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_renameFieldValueF
 vuna_Vunac_x46_Elab_x46_Match_x46_renameFieldValueF:
+  mov rax, 3345
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -5559,6 +5659,8 @@ vuna_gv_Vunac_x46_Elab_x46_Match_x46_patNamesOf:
   jmp vuna_Vunac_x46_Elab_x46_Match_x46_patNamesOf
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_renameLocalClauseF
 vuna_Vunac_x46_Elab_x46_Match_x46_renameLocalClauseF:
+  mov rax, 3346
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -5651,6 +5753,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_renameLocalClauseF:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_renameAltF
 vuna_Vunac_x46_Elab_x46_Match_x46_renameAltF:
+  mov rax, 3347
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -5728,6 +5832,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_renameAltF:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_renameExpr
 vuna_Vunac_x46_Elab_x46_Match_x46_renameExpr:
+  mov rax, 3348
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -5755,6 +5861,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_renameExpr:
   jmp vuna_Vunac_x46_Elab_x46_Match_x46_renameExprF
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_literalBranchBody
 vuna_Vunac_x46_Elab_x46_Match_x46_literalBranchBody:
+  mov rax, 3349
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -5788,6 +5896,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_literalBranchBody:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_filterLitBranch
 vuna_Vunac_x46_Elab_x46_Match_x46_filterLitBranch:
+  mov rax, 3350
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 192
@@ -5925,6 +6035,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_filterLitBranch:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_litBranchClauses
 vuna_Vunac_x46_Elab_x46_Match_x46_litBranchClauses:
+  mov rax, 3351
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -5951,6 +6063,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_litBranchClauses:
   jmp vuna_Vunac_x46_Elab_x46_Match_x46_filterLitBranch
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_renameAsHead
 vuna_Vunac_x46_Elab_x46_Match_x46_renameAsHead:
+  mov rax, 3352
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -6000,6 +6114,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_renameAsHead:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_asInnerClause
 vuna_Vunac_x46_Elab_x46_Match_x46_asInnerClause:
+  mov rax, 3353
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -6076,6 +6192,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_asInnerClause:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_prepColumn
 vuna_Vunac_x46_Elab_x46_Match_x46_prepColumn:
+  mov rax, 3354
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -6568,6 +6686,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_prepColumn:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_prepVarColumn
 vuna_Vunac_x46_Elab_x46_Match_x46_prepVarColumn:
+  mov rax, 3355
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -6590,6 +6710,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_prepVarColumn:
   jmp vuna_Vunac_x46_Elab_x46_Match_x46_prepColumn
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_natPatHeadName
 vuna_Vunac_x46_Elab_x46_Match_x46_natPatHeadName:
+  mov rax, 3356
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -6655,6 +6777,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_natPatHeadName:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_ctorHeadSpan
 vuna_Vunac_x46_Elab_x46_Match_x46_ctorHeadSpan:
+  mov rax, 3357
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 272
@@ -6925,6 +7049,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_ctorHeadSpan:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_ctorSubPatCount
 vuna_Vunac_x46_Elab_x46_Match_x46_ctorSubPatCount:
+  mov rax, 3358
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 272
@@ -7183,6 +7309,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_ctorSubPatCount:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_subNamesForGoGo
 vuna_Vunac_x46_Elab_x46_Match_x46_subNamesForGoGo:
+  mov rax, 3359
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -7262,6 +7390,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_subNamesForGoGo:
   jmp vuna_Base_x46_Data_x46_List_x46_reverse
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_subNamesForGo
 vuna_Vunac_x46_Elab_x46_Match_x46_subNamesForGo:
+  mov rax, 3360
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -7292,6 +7422,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_subNamesForGo:
   jmp vuna_Vunac_x46_Elab_x46_Match_x46_subNamesForGoGo
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_subNamesFor
 vuna_Vunac_x46_Elab_x46_Match_x46_subNamesFor:
+  mov rax, 3361
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -7317,6 +7449,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_subNamesFor:
   jmp vuna_Vunac_x46_Elab_x46_Match_x46_subNamesForGo
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_addNameDistinct
 vuna_Vunac_x46_Elab_x46_Match_x46_addNameDistinct:
+  mov rax, 3362
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -7416,6 +7550,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_addNameDistinct:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_column0Heads
 vuna_Vunac_x46_Elab_x46_Match_x46_column0Heads:
+  mov rax, 3363
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -7518,6 +7654,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_column0Heads:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_needsReachOracle
 vuna_Vunac_x46_Elab_x46_Match_x46_needsReachOracle:
+  mov rax, 3364
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -7547,6 +7685,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_needsReachOracle:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_natPatHeads
 vuna_Vunac_x46_Elab_x46_Match_x46_natPatHeads:
+  mov rax, 3365
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -7651,6 +7791,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_natPatHeads:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_ctorHeads
 vuna_Vunac_x46_Elab_x46_Match_x46_ctorHeads:
+  mov rax, 3366
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -7752,6 +7894,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_ctorHeads:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_matrixHeads
 vuna_Vunac_x46_Elab_x46_Match_x46_matrixHeads:
+  mov rax, 3367
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -7797,6 +7941,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_matrixHeads:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_clausesForCtor
 vuna_Vunac_x46_Elab_x46_Match_x46_clausesForCtor:
+  mov rax, 3368
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 560
@@ -8317,6 +8463,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_clausesForCtor:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_filterFallback
 vuna_Vunac_x46_Elab_x46_Match_x46_filterFallback:
+  mov rax, 3369
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -8416,6 +8564,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_filterFallback:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_prepFallbacks
 vuna_Vunac_x46_Elab_x46_Match_x46_prepFallbacks:
+  mov rax, 3370
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -8438,6 +8588,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_prepFallbacks:
   jmp vuna_Vunac_x46_Elab_x46_Match_x46_prepColumn
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_litAltExpr
 vuna_Vunac_x46_Elab_x46_Match_x46_litAltExpr:
+  mov rax, 3371
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -10040,6 +10192,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_litAltExprGo_lam738:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_litAltExprGo
 vuna_Vunac_x46_Elab_x46_Match_x46_litAltExprGo:
+  mov rax, 3372
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -10663,6 +10817,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_litAltExprGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_buildColumnExpr
 vuna_Vunac_x46_Elab_x46_Match_x46_buildColumnExpr:
+  mov rax, 3373
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -11029,6 +11185,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_asColumn_lam766:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_asColumn
 vuna_Vunac_x46_Elab_x46_Match_x46_asColumn:
+  mov rax, 3374
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 208
@@ -11391,6 +11549,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_ctorColumn_lam770:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_ctorColumn
 vuna_Vunac_x46_Elab_x46_Match_x46_ctorColumn:
+  mov rax, 3375
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -11487,6 +11647,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_ctorColumn:
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_ctorAltList
 vuna_Vunac_x46_Elab_x46_Match_x46_ctorAltList:
+  mov rax, 3376
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -11842,6 +12004,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_ctorAltListGo_lam783:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_ctorAltListGo
 vuna_Vunac_x46_Elab_x46_Match_x46_ctorAltListGo:
+  mov rax, 3377
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -12174,6 +12338,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_fallbackAltList_lam794:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_fallbackAltList
 vuna_Vunac_x46_Elab_x46_Match_x46_fallbackAltList:
+  mov rax, 3378
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -12353,6 +12519,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_multiToExprWith_lam802:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_multiToExprWith
 vuna_Vunac_x46_Elab_x46_Match_x46_multiToExprWith:
+  mov rax, 3379
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -12452,6 +12620,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_multiToExprWith:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_multiToExpr
 vuna_Vunac_x46_Elab_x46_Match_x46_multiToExpr:
+  mov rax, 3380
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -12474,6 +12644,8 @@ vuna_Vunac_x46_Elab_x46_Match_x46_multiToExpr:
   jmp vuna_Vunac_x46_Elab_x46_Match_x46_multiToExprWith
 .globl vuna_Vunac_x46_Elab_x46_Match_x46_multiToCaseExpr
 vuna_Vunac_x46_Elab_x46_Match_x46_multiToCaseExpr:
+  mov rax, 3381
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176

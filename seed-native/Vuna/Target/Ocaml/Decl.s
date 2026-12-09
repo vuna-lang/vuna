@@ -213,6 +213,8 @@
 .section .text
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ctorShortName
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ctorShortName:
+  mov rax, 4740
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -226,6 +228,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ctorShortName:
   jmp vuna_Vunac_x46_Base_x46_Loc_x46_lastSeg
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_isAsciiAlphaNum
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_isAsciiAlphaNum:
+  mov rax, 4741
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -280,6 +284,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_isAsciiAlphaNum:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_sanitizeChar
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_sanitizeChar:
+  mov rax, 4742
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -457,6 +463,8 @@ vuna_gv_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_sanitizeChar:
   jmp vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_sanitizeChar
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_sanitizeName
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_sanitizeName:
+  mov rax, 4743
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -479,6 +487,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_sanitizeName:
   jmp rt_strPack
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlPad3
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlPad3:
+  mov rax, 4744
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -533,6 +543,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlPad3:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlEscapeChar
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlEscapeChar:
+  mov rax, 4745
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -747,6 +759,8 @@ vuna_gv_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlEscapeChar:
   jmp vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlEscapeChar
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlString
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlString:
+  mov rax, 4746
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -780,6 +794,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlString:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_localName
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_localName:
+  mov rax, 4747
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -799,6 +815,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_localName:
   jmp vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_valueName
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_valueName:
+  mov rax, 4748
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -821,6 +839,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_valueName:
   jmp rt_str_concat
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_boolText
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_boolText:
+  mov rax, 4749
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -840,6 +860,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_boolText:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_typeName
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_typeName:
+  mov rax, 4750
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -862,6 +884,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_typeName:
   jmp rt_str_concat
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ctorOcamlName
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ctorOcamlName:
+  mov rax, 4751
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -899,6 +923,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ctorOcamlName:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_recordFieldLabel
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_recordFieldLabel:
+  mov rax, 4752
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -933,6 +959,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_recordFieldLabel:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_unitTblOf
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_unitTblOf:
+  mov rax, 4753
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -949,16 +977,18 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_unitTblOf:
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-40]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9308
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9319
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-24]
   mov rsi, [rbp-32]
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9306
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9317
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_unitOfTbl
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_unitOfTbl:
+  mov rax, 4754
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -969,7 +999,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_unitOfTbl:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-24]
   mov rdx, [rbp-16]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9319
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9330
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -994,6 +1024,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_unitOfTbl:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_qualPrefix
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_qualPrefix:
+  mov rax, 4755
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -1072,6 +1104,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_qualPrefix:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_qualValueText
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_qualValueText:
+  mov rax, 4756
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1102,6 +1136,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_qualValueText:
   jmp vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_qualPrefix
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_qualCtorText
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_qualCtorText:
+  mov rax, 4757
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1134,6 +1170,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_qualCtorText:
   jmp vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_qualPrefix
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_qualTypeText
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_qualTypeText:
+  mov rax, 4758
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1164,6 +1202,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_qualTypeText:
   jmp vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_qualPrefix
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
+  mov rax, 4759
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 1360
@@ -1791,6 +1831,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlBinderName
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlBinderName:
+  mov rax, 4760
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1822,6 +1864,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlBinderName:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_irBinderText
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_irBinderText:
+  mov rax, 4761
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -1910,6 +1954,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_irBinderText:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_qualFamOf
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_qualFamOf:
+  mov rax, 4762
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -1928,6 +1974,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_qualFamOf:
   jmp vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_toOTy
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_toOTy:
+  mov rax, 4763
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -2161,6 +2209,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_toOTy:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_irTyText
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_irTyText:
+  mov rax, 4764
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -2206,6 +2256,8 @@ vuna_gv_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_toOTy:
   jmp vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_toOTy
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_toOCtor
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_toOCtor:
+  mov rax, 4765
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -2246,6 +2298,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_toOCtor:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_recordFieldsOf
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_recordFieldsOf:
+  mov rax, 4766
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -2363,6 +2417,8 @@ vuna_gv_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_toOCtor:
   jmp vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_toOCtor
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_toODecl
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_toODecl:
+  mov rax, 4767
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -2614,6 +2670,8 @@ vuna_gv_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_toODecl:
   jmp vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_toODecl
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_irTypeDeclsText
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_irTypeDeclsText:
+  mov rax, 4768
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -2683,6 +2741,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_irTypeDeclsText:
   jmp vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_renderDecls
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_irTyGlobalNames
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_irTyGlobalNames:
+  mov rax, 4769
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -2838,6 +2898,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_irTyGlobalNames:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_irTyDepsGo
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_irTyDepsGo:
+  mov rax, 4770
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -2961,6 +3023,8 @@ vuna_gv_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_irTyGlobalNames:
   jmp vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_irTyGlobalNames
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_irTyDeclDeps
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_irTyDeclDeps:
+  mov rax, 4771
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64

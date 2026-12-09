@@ -27,6 +27,8 @@
 .section .text
 .globl vuna_Vunac_x46_Base_x46_Walk_x46_walkFuelExhausted
 vuna_Vunac_x46_Base_x46_Walk_x46_walkFuelExhausted:
+  mov rax, 6254
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -288,6 +290,8 @@ vuna_Vunac_x46_Base_x46_Walk_x46_pathExistsDir_lam8:
   ret
 .globl vuna_Vunac_x46_Base_x46_Walk_x46_pathExistsDir
 vuna_Vunac_x46_Base_x46_Walk_x46_pathExistsDir:
+  mov rax, 6255
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -721,6 +725,8 @@ vuna_Vunac_x46_Base_x46_Walk_x46_concatMapEff_lam36:
   ret
 .globl vuna_Vunac_x46_Base_x46_Walk_x46_concatMapEff
 vuna_Vunac_x46_Base_x46_Walk_x46_concatMapEff:
+  mov rax, 6256
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -1468,6 +1474,8 @@ vuna_Vunac_x46_Base_x46_Walk_x46_collectGo_lam38:
   ret
 .globl vuna_Vunac_x46_Base_x46_Walk_x46_collectGo
 vuna_Vunac_x46_Base_x46_Walk_x46_collectGo:
+  mov rax, 6257
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -2524,6 +2532,8 @@ vuna_Vunac_x46_Base_x46_Walk_x46_walkName_lam61:
   ret
 .globl vuna_Vunac_x46_Base_x46_Walk_x46_walkName
 vuna_Vunac_x46_Base_x46_Walk_x46_walkName:
+  mov rax, 6258
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -3215,6 +3225,8 @@ vuna_Vunac_x46_Base_x46_Walk_x46_collectFilesEff_lam131:
   ret
 .globl vuna_Vunac_x46_Base_x46_Walk_x46_collectFilesEff
 vuna_Vunac_x46_Base_x46_Walk_x46_collectFilesEff:
+  mov rax, 6259
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -3528,6 +3540,8 @@ vuna_Vunac_x46_Base_x46_Walk_x46_mapEff_lam138:
   ret
 .globl vuna_Vunac_x46_Base_x46_Walk_x46_mapEff
 vuna_Vunac_x46_Base_x46_Walk_x46_mapEff:
+  mov rax, 6260
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32

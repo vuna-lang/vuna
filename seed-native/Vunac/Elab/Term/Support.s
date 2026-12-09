@@ -36,6 +36,8 @@
 .section .text
 .globl vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_fieldSelectorOf
 vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_fieldSelectorOf:
+  mov rax, 3382
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -97,6 +99,8 @@ vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_fieldSelectorOf:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_isFieldSelectorName
 vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_isFieldSelectorName:
+  mov rax, 3383
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -110,6 +114,8 @@ vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_isFieldSelectorName:
   jmp vuna_Vunac_x46_Frontend_x46_Reserved_x46_isFieldSelText
 .globl vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_fieldMetaOf
 vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_fieldMetaOf:
+  mov rax, 3384
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -181,6 +187,8 @@ vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_fieldMetaOf:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_recordTypeAppGo
 vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_recordTypeAppGo:
+  mov rax, 3385
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -292,6 +300,8 @@ vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_recordTypeAppGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_recordTypeApp
 vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_recordTypeApp:
+  mov rax, 3386
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -338,6 +348,8 @@ vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_recordTypeApp:
   jmp vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_recordTypeAppGo
 .globl vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_selectorPiTail
 vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_selectorPiTail:
+  mov rax, 3387
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 224
@@ -468,6 +480,8 @@ vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_selectorPiTail:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_selectorType
 vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_selectorType:
+  mov rax, 3388
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -491,6 +505,8 @@ vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_selectorType:
   jmp vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_selectorPiTail
 .globl vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_selectorParamLams
 vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_selectorParamLams:
+  mov rax, 3389
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -577,6 +593,8 @@ vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_selectorParamLams:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_selectorTerm
 vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_selectorTerm:
+  mov rax, 3390
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 288
@@ -710,6 +728,8 @@ vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_selectorTerm:
   jmp vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_selectorParamLams
 .globl vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_elabFieldSelector
 vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_elabFieldSelector:
+  mov rax, 3391
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 416
@@ -969,6 +989,8 @@ vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_elabFieldSelector:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_allImplicitPrefix
 vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_allImplicitPrefix:
+  mov rax, 3392
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1015,6 +1037,8 @@ vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_allImplicitPrefix:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_instantiateAllImplicitFuel
 vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_instantiateAllImplicitFuel:
+  mov rax, 3393
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -1237,6 +1261,8 @@ vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_instantiateAllImplicitFuel:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_instantiateAllImplicit
 vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_instantiateAllImplicit:
+  mov rax, 3394
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1259,6 +1285,8 @@ vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_instantiateAllImplicit:
   jmp vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_instantiateAllImplicitFuel
 .globl vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_inferVarRef
 vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_inferVarRef:
+  mov rax, 3395
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 528
@@ -1530,6 +1558,8 @@ vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_inferVarRef:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_whereBindingName
 vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_whereBindingName:
+  mov rax, 3396
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1557,6 +1587,8 @@ vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_whereBindingName:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_checkWhereSigs
 vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_checkWhereSigs:
+  mov rax, 3397
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 192
@@ -1680,6 +1712,8 @@ vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_checkWhereSigs:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_checkBindingSigs
 vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_checkBindingSigs:
+  mov rax, 3398
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1711,6 +1745,8 @@ vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_checkBindingSigs:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_withEffectLabels
 vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_withEffectLabels:
+  mov rax, 3399
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112

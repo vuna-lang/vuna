@@ -33,14 +33,20 @@
 .section .text
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_runtimeUnit
 vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_runtimeUnit:
+  mov rax, 4881
+  mov [rip + rt_alloc_owner], rax
   lea rax, [rip + .Llit_0]
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_deflocsUnit
 vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_deflocsUnit:
+  mov rax, 4882
+  mov [rip + rt_alloc_owner], rax
   lea rax, [rip + .Llit_1]
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_genTypePart
 vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_genTypePart:
+  mov rax, 4883
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -76,6 +82,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_genTypePart:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_addDep
 vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_addDep:
+  mov rax, 4884
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -137,6 +145,8 @@ vuna_gv_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_addDep:
   jmp vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_addDep
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_uniqueDeps
 vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_uniqueDeps:
+  mov rax, 4885
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -158,6 +168,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_uniqueDeps:
   jmp vuna_Base_x46_Data_x46_List_x46_foldl
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_genUnitText
 vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_genUnitText:
+  mov rax, 4886
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -205,6 +217,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_genUnitText:
   jmp rt_strConcatMany
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_openHeader
 vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_openHeader:
+  mov rax, 4887
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -244,6 +258,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_openHeader:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_listBridgeFor
 vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_listBridgeFor:
+  mov rax, 4888
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -274,6 +290,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_listBridgeFor:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_typeRefDeps
 vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_typeRefDeps:
+  mov rax, 4889
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -624,6 +642,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_genUnitPartsWith_lam28:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_genUnitPartsWith
 vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_genUnitPartsWith:
+  mov rax, 4890
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -695,6 +715,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_genUnitPartsWith:
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_unitPartsDeps
 vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_unitPartsDeps:
+  mov rax, 4891
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64

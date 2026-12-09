@@ -12,6 +12,8 @@
 .section .text
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Emit_x46_findModuleIface
 vuna_Vunac_x46_Driver_x46_Dt_x46_Emit_x46_findModuleIface:
+  mov rax, 6849
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -82,6 +84,8 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Emit_x46_findModuleIface:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Emit_x46_ownersOfModule
 vuna_Vunac_x46_Driver_x46_Dt_x46_Emit_x46_ownersOfModule:
+  mov rax, 6850
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -146,6 +150,8 @@ vuna_gv_Vunac_x46_Driver_x46_Dt_x46_Emit_x46_ownersOfModule:
   jmp vuna_Vunac_x46_Driver_x46_Dt_x46_Emit_x46_ownersOfModule
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Emit_x46_unitOwnersOfModules
 vuna_Vunac_x46_Driver_x46_Dt_x46_Emit_x46_unitOwnersOfModules:
+  mov rax, 6851
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -712,6 +718,8 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Emit_x46_splitGenerate_lam16:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Emit_x46_splitGenerate
 vuna_Vunac_x46_Driver_x46_Dt_x46_Emit_x46_splitGenerate:
+  mov rax, 6852
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -1035,6 +1043,8 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Emit_x46_dtSplitPartsOursWith_lam38:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Emit_x46_dtSplitPartsOursWith
 vuna_Vunac_x46_Driver_x46_Dt_x46_Emit_x46_dtSplitPartsOursWith:
+  mov rax, 6853
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 688
@@ -2283,6 +2293,8 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Emit_x46_dtSplitProjectWithIfaces_lam74:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Emit_x46_dtSplitProjectWithIfaces
 vuna_Vunac_x46_Driver_x46_Dt_x46_Emit_x46_dtSplitProjectWithIfaces:
+  mov rax, 6854
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -2984,6 +2996,8 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Emit_x46_dtSplitProjectParts_lam104:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Emit_x46_dtSplitProjectParts
 vuna_Vunac_x46_Driver_x46_Dt_x46_Emit_x46_dtSplitProjectParts:
+  mov rax, 6855
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160

@@ -648,34 +648,50 @@
 .section .text
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtRuntime
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtRuntime:
+  mov rax, 4803
+  mov [rip + rt_alloc_owner], rax
   lea rax, [rip + .Llit_0]
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtEffRuntimeHead
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtEffRuntimeHead:
+  mov rax, 4804
+  mov [rip + rt_alloc_owner], rax
   lea rax, [rip + .Llit_1]
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtEffRuntimeFull
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtEffRuntimeFull:
+  mov rax, 4805
+  mov [rip + rt_alloc_owner], rax
   lea rax, [rip + .Llit_2]
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtEffScopedRuntime
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtEffScopedRuntime:
+  mov rax, 4806
+  mov [rip + rt_alloc_owner], rax
   lea rax, [rip + .Llit_3]
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtEffBracketRuntime
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtEffBracketRuntime:
+  mov rax, 4807
+  mov [rip + rt_alloc_owner], rax
   lea rax, [rip + .Llit_4]
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtEffRuntimeTail
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtEffRuntimeTail:
+  mov rax, 4808
+  mov [rip + rt_alloc_owner], rax
   lea rax, [rip + .Llit_5]
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtPrimRuntime
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtPrimRuntime:
+  mov rax, 4809
+  mov [rip + rt_alloc_owner], rax
   lea rax, [rip + .Llit_6]
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtStrHelperNames
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtStrHelperNames:
+  mov rax, 4810
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -764,6 +780,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtStrHelperNames:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtArrHelperNames
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtArrHelperNames:
+  mov rax, 4811
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 256
@@ -885,6 +903,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtArrHelperNames:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtBufHelperNames
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtBufHelperNames:
+  mov rax, 4812
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 224
@@ -995,26 +1015,38 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtBufHelperNames:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtArrRuntime
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtArrRuntime:
+  mov rax, 4813
+  mov [rip + rt_alloc_owner], rax
   lea rax, [rip + .Llit_33]
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtBufRuntime
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtBufRuntime:
+  mov rax, 4814
+  mov [rip + rt_alloc_owner], rax
   lea rax, [rip + .Llit_34]
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtStrRuntime
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtStrRuntime:
+  mov rax, 4815
+  mov [rip + rt_alloc_owner], rax
   lea rax, [rip + .Llit_35]
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtSchedRuntime
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtSchedRuntime:
+  mov rax, 4816
+  mov [rip + rt_alloc_owner], rax
   lea rax, [rip + .Llit_36]
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtThreadRuntime
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtThreadRuntime:
+  mov rax, 4817
+  mov [rip + rt_alloc_owner], rax
   lea rax, [rip + .Llit_37]
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtHostRuntime
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtHostRuntime:
+  mov rax, 4818
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -1030,6 +1062,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtHostRuntime:
   jmp rt_str_concat
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtReporterRuntimeWith
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtReporterRuntimeWith:
+  mov rax, 4819
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -1060,18 +1094,26 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtReporterRuntimeWith:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtFloatRuntime
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtFloatRuntime:
+  mov rax, 4820
+  mov [rip + rt_alloc_owner], rax
   lea rax, [rip + .Llit_43]
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtLogRuntime
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtLogRuntime:
+  mov rax, 4821
+  mov [rip + rt_alloc_owner], rax
   lea rax, [rip + .Llit_44]
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtObsRuntime
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtObsRuntime:
+  mov rax, 4822
+  mov [rip + rt_alloc_owner], rax
   lea rax, [rip + .Llit_45]
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_inlineText
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_inlineText:
+  mov rax, 4823
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 5712
@@ -4804,10 +4846,14 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_inlineText:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtDefLocsRefRuntime
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtDefLocsRefRuntime:
+  mov rax, 4824
+  mov [rip + rt_alloc_owner], rax
   lea rax, [rip + .Llit_141]
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtRuntimeWith
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtRuntimeWith:
+  mov rax, 4825
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -5030,6 +5076,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtRuntimeWith:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtDefLocsUnit
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtDefLocsUnit:
+  mov rax, 4826
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -5070,6 +5118,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtDefLocsUnit:
   jmp rt_str_concat
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtListBridge
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtListBridge:
+  mov rax, 4827
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -5265,12 +5315,14 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_sortLocRows_lam426:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Core_x46__x60__x61__x36_s9336
+  jmp vuna_Core_x46__x60__x61__x36_s9347
   mov rsp, rbp
   pop rbp
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_sortLocRows
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_sortLocRows:
+  mov rax, 4828
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -5289,6 +5341,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_sortLocRows:
   jmp vuna_Base_x46_Data_x46_Sort_x46_sortBy
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_locRowOf
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_locRowOf:
+  mov rax, 4829
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -5409,6 +5463,8 @@ vuna_gv_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_locRowOf:
   jmp vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_locRowOf
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtDefLocTable
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtDefLocTable:
+  mov rax, 4830
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -5463,6 +5519,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_dtDefLocTable:
   jmp vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlString
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_mkGenStWith
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_mkGenStWith:
+  mov rax, 4831
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -5500,6 +5558,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_mkGenStWith:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_gsAddDep
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_gsAddDep:
+  mov rax, 4832
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -5589,6 +5649,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_gsAddDep:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genValueRef
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genValueRef:
+  mov rax, 4833
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -5633,6 +5695,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genValueRef:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genCtorRef
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genCtorRef:
+  mov rax, 4834
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -5681,6 +5745,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genCtorRef:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_gsDepOfFamily
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_gsDepOfFamily:
+  mov rax, 4835
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -5744,6 +5810,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_gsDepOfFamily:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_recordLabelOf
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_recordLabelOf:
+  mov rax, 4836
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -5814,6 +5882,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_recordLabelOf:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_bridgeUnitOf
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_bridgeUnitOf:
+  mov rax, 4837
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -5867,6 +5937,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_bridgeUnitOf:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_replaceAll
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_replaceAll:
+  mov rax, 4838
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -5889,6 +5961,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_replaceAll:
   jmp vuna_Base_x46_Data_x46_String_x46_join
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_qualifyBridgeNames
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_qualifyBridgeNames:
+  mov rax, 4839
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -5960,6 +6034,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_qualifyBridgeNames:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_qualifyBridgeText
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_qualifyBridgeText:
+  mov rax, 4840
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -5991,6 +6067,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_qualifyBridgeText:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genBridgeRef
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genBridgeRef:
+  mov rax, 4841
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -6023,6 +6101,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genBridgeRef:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_ocamlLitText
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_ocamlLitText:
+  mov rax, 4842
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -6069,6 +6149,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_ocamlLitText:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_isEffThunkAlt
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_isEffThunkAlt:
+  mov rax, 4843
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -6120,6 +6202,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_isEffThunkAlt:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_ioParamNames
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_ioParamNames:
+  mov rax, 4844
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -6175,6 +6259,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_ioParamNames:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_takeNames
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_takeNames:
+  mov rax, 4845
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -6245,6 +6331,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_takeNames:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_effThunkText
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_effThunkText:
+  mov rax, 4846
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -6333,6 +6421,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_effThunkText:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genRecordFields
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genRecordFields:
+  mov rax, 4847
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 368
@@ -6573,6 +6663,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genRecordFields:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_nonErasedBinderText
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_nonErasedBinderText:
+  mov rax, 4848
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -6620,6 +6712,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_gsWithTyDeps_lam511:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_gsWithTyDeps
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_gsWithTyDeps:
+  mov rax, 4849
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -6743,6 +6837,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genLamParams_lam521:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genLamParams
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genLamParams:
+  mov rax, 4850
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 224
@@ -7008,6 +7104,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genLamParamsUnannotated_lam527:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genLamParamsUnannotated
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genLamParamsUnannotated:
+  mov rax, 4851
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -7043,6 +7141,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genLamParamsUnannotated:
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_hasCatchAll
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_hasCatchAll:
+  mov rax, 4852
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -7106,6 +7206,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_hasCatchAll:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_recordPatFields
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_recordPatFields:
+  mov rax, 4853
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 208
@@ -7242,6 +7344,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_recordPatFields:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_termOrImpossible
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_termOrImpossible:
+  mov rax, 4854
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -7524,6 +7628,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genRtLocTerm_lam552:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genRtLocTerm
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genRtLocTerm:
+  mov rax, 4855
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -7568,6 +7674,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genRtLocTerm:
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIr
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIr:
+  mov rax, 4856
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -7692,6 +7800,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genAppNode_lam561:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genAppNode
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genAppNode:
+  mov rax, 4857
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -7853,6 +7963,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genCaseDefault_lam564:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genCaseDefault
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genCaseDefault:
+  mov rax, 4858
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -9947,6 +10059,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode_lam703:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
+  mov rax, 4859
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 2048
@@ -11646,6 +11760,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrArgs_lam715:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrArgs
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrArgs:
+  mov rax, 4860
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -11901,6 +12017,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genAssignedFields_lam722:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genAssignedFields
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genAssignedFields:
+  mov rax, 4861
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -12111,6 +12229,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genArms_lam729:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genArms
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genArms:
+  mov rax, 4862
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -12546,6 +12666,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genArm_lam735:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genArm
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genArm:
+  mov rax, 4863
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -13017,6 +13139,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genNatBranches_lam748:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genNatBranches
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genNatBranches:
+  mov rax, 4864
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -13375,6 +13499,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genNatAlt_lam770:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genNatAlt
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genNatAlt:
+  mov rax, 4865
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -13475,6 +13601,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genNatAlt:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_anyDefMentions
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_anyDefMentions:
+  mov rax, 4866
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -13559,6 +13687,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_anyDefMentions:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_groupReallyRec
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_groupReallyRec:
+  mov rax, 4867
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -13598,6 +13728,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_groupReallyRec:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_bindKeywordOf
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_bindKeywordOf:
+  mov rax, 4868
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -13627,6 +13759,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_bindKeywordOf:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_lineDirectiveOf
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_lineDirectiveOf:
+  mov rax, 4869
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -13818,6 +13952,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genDef_lam817:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genDef
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genDef:
+  mov rax, 4870
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -14044,6 +14180,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroupDefs_lam823:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroupDefs
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroupDefs:
+  mov rax, 4871
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -14138,6 +14276,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroupDefs:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_renderDefOf
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_renderDefOf:
+  mov rax, 4872
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -14178,6 +14318,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_renderDefOf:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_bindFirstOf
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_bindFirstOf:
+  mov rax, 4873
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -14215,6 +14357,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_bindFirstOf:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_bindAndOf
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_bindAndOf:
+  mov rax, 4874
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -14254,6 +14398,8 @@ vuna_gv_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_bindAndOf:
   jmp vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_bindAndOf
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_bindGroupOf
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_bindGroupOf:
+  mov rax, 4875
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -14385,6 +14531,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroup_lam840:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroup
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroup:
+  mov rax, 4876
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -14525,6 +14673,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroups_lam844:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroups
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroups:
+  mov rax, 4877
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -14613,6 +14763,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroups:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_foldHandlers
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_foldHandlers:
+  mov rax, 4878
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -14708,6 +14860,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_foldHandlers:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_hookText
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_hookText:
+  mov rax, 4879
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -15027,6 +15181,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genEntryHook_lam863:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genEntryHook
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genEntryHook:
+  mov rax, 4880
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80

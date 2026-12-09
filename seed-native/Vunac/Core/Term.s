@@ -99,6 +99,8 @@
 .section .text
 .globl vuna_Vunac_x46_Core_x46_Term_x46_rigIsErased
 vuna_Vunac_x46_Core_x46_Term_x46_rigIsErased:
+  mov rax, 497
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -144,6 +146,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_rigIsErased:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_rigIsLinear
 vuna_Vunac_x46_Core_x46_Term_x46_rigIsLinear:
+  mov rax, 498
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -166,6 +170,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_rigIsLinear:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_rigIsAtMost1
 vuna_Vunac_x46_Core_x46_Term_x46_rigIsAtMost1:
+  mov rax, 499
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -188,6 +194,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_rigIsAtMost1:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_rigOfBinder
 vuna_Vunac_x46_Core_x46_Term_x46_rigOfBinder:
+  mov rax, 500
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -219,6 +227,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_rigOfBinder:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_rigAdd
 vuna_Vunac_x46_Core_x46_Term_x46_rigAdd:
+  mov rax, 501
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -285,6 +295,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_rigAdd:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_rigScale
 vuna_Vunac_x46_Core_x46_Term_x46_rigScale:
+  mov rax, 502
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -394,6 +406,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_rigScale:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_rigJoin
 vuna_Vunac_x46_Core_x46_Term_x46_rigJoin:
+  mov rax, 503
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -506,6 +520,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_rigJoin:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_rigFits
 vuna_Vunac_x46_Core_x46_Term_x46_rigFits:
+  mov rax, 504
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -592,6 +608,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_noArgRigs_lam84:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_noArgRigs
 vuna_Vunac_x46_Core_x46_Term_x46_noArgRigs:
+  mov rax, 505
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -609,6 +627,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_noArgRigs:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_levelToInt
 vuna_Vunac_x46_Core_x46_Term_x46_levelToInt:
+  mov rax, 506
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -621,10 +641,14 @@ vuna_Vunac_x46_Core_x46_Term_x46_levelToInt:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_levelZero
 vuna_Vunac_x46_Core_x46_Term_x46_levelZero:
+  mov rax, 507
+  mov [rip + rt_alloc_owner], rax
   mov rax, 0
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_levelSucc
 vuna_Vunac_x46_Core_x46_Term_x46_levelSucc:
+  mov rax, 508
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -640,6 +664,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_levelSucc:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_levelMax
 vuna_Vunac_x46_Core_x46_Term_x46_levelMax:
+  mov rax, 509
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -659,6 +685,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_levelMax:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_levelOfInt
 vuna_Vunac_x46_Core_x46_Term_x46_levelOfInt:
+  mov rax, 510
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -671,6 +699,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_levelOfInt:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_levelEq
 vuna_Vunac_x46_Core_x46_Term_x46_levelEq:
+  mov rax, 511
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -685,6 +715,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_levelEq:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_levelLt
 vuna_Vunac_x46_Core_x46_Term_x46_levelLt:
+  mov rax, 512
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -699,6 +731,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_levelLt:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_binderNameOf
 vuna_Vunac_x46_Core_x46_Term_x46_binderNameOf:
+  mov rax, 513
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -719,6 +753,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_binderNameOf:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_binderRigOf
 vuna_Vunac_x46_Core_x46_Term_x46_binderRigOf:
+  mov rax, 514
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -739,6 +775,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_binderRigOf:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_binderSpanOf
 vuna_Vunac_x46_Core_x46_Term_x46_binderSpanOf:
+  mov rax, 515
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -757,6 +795,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_binderSpanOf:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_binderPair
 vuna_Vunac_x46_Core_x46_Term_x46_binderPair:
+  mov rax, 516
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -795,6 +835,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_binderPair:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_binderPairs
 vuna_Vunac_x46_Core_x46_Term_x46_binderPairs:
+  mov rax, 517
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -813,6 +855,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_binderPairs:
   jmp vuna_Base_x46_Data_x46_List_x46_map
 .globl vuna_Vunac_x46_Core_x46_Term_x46_binderOfPair
 vuna_Vunac_x46_Core_x46_Term_x46_binderOfPair:
+  mov rax, 518
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -847,6 +891,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_binderOfPair:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_bindersOfPairs
 vuna_Vunac_x46_Core_x46_Term_x46_bindersOfPairs:
+  mov rax, 519
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -865,10 +911,14 @@ vuna_Vunac_x46_Core_x46_Term_x46_bindersOfPairs:
   jmp vuna_Base_x46_Data_x46_List_x46_map
 .globl vuna_Vunac_x46_Core_x46_Term_x46_defaultFuel
 vuna_Vunac_x46_Core_x46_Term_x46_defaultFuel:
+  mov rax, 520
+  mov [rip + rt_alloc_owner], rax
   mov rax, 512
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_flattenTermAppGo
 vuna_Vunac_x46_Core_x46_Term_x46_flattenTermAppGo:
+  mov rax, 521
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 208
@@ -990,6 +1040,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_flattenTermAppGo:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_flattenTermApp
 vuna_Vunac_x46_Core_x46_Term_x46_flattenTermApp:
+  mov rax, 522
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -1008,6 +1060,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_flattenTermApp:
   jmp vuna_Vunac_x46_Core_x46_Term_x46_flattenTermAppGo
 .globl vuna_Vunac_x46_Core_x46_Term_x46_spineOfType
 vuna_Vunac_x46_Core_x46_Term_x46_spineOfType:
+  mov rax, 523
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -1176,6 +1230,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_spineOfType:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_resultSpine
 vuna_Vunac_x46_Core_x46_Term_x46_resultSpine:
+  mov rax, 524
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1211,10 +1267,14 @@ vuna_Vunac_x46_Core_x46_Term_x46_resultSpine:
   jmp vuna_Vunac_x46_Core_x46_Term_x46_spineOfType
 .globl vuna_Vunac_x46_Core_x46_Term_x46_termSizeCap
 vuna_Vunac_x46_Core_x46_Term_x46_termSizeCap:
+  mov rax, 525
+  mov [rip + rt_alloc_owner], rax
   mov rax, 1000000
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_termSizeArgTerms
 vuna_Vunac_x46_Core_x46_Term_x46_termSizeArgTerms:
+  mov rax, 526
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1279,6 +1339,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_termSizeArgTerms:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_metaLookup
 vuna_Vunac_x46_Core_x46_Term_x46_metaLookup:
+  mov rax, 527
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -1292,9 +1354,11 @@ vuna_Vunac_x46_Core_x46_Term_x46_metaLookup:
   mov rdx, [rbp-24]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9321
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9332
 .globl vuna_Vunac_x46_Core_x46_Term_x46_solsEmpty
 vuna_Vunac_x46_Core_x46_Term_x46_solsEmpty:
+  mov rax, 528
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1305,7 +1369,7 @@ vuna_Vunac_x46_Core_x46_Term_x46_solsEmpty:
   mov qword ptr [rbp-24], rax
   mov rdi, [rbp-16]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9322
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9333
   mov qword ptr [rbp-32], rax
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-40], rax
@@ -1326,6 +1390,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_solsEmpty:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_solsOf
 vuna_Vunac_x46_Core_x46_Term_x46_solsOf:
+  mov rax, 529
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1355,6 +1421,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_solsOf:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_depthInRuns
 vuna_Vunac_x46_Core_x46_Term_x46_depthInRuns:
+  mov rax, 530
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -1425,6 +1493,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_depthInRuns:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_solsDepthAt
 vuna_Vunac_x46_Core_x46_Term_x46_solsDepthAt:
+  mov rax, 531
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1447,6 +1517,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_solsDepthAt:
   jmp vuna_Vunac_x46_Core_x46_Term_x46_depthInRuns
 .globl vuna_Vunac_x46_Core_x46_Term_x46_solsLookup
 vuna_Vunac_x46_Core_x46_Term_x46_solsLookup:
+  mov rax, 532
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1466,9 +1538,11 @@ vuna_Vunac_x46_Core_x46_Term_x46_solsLookup:
   mov rdx, [rbp-40]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9321
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9332
 .globl vuna_Vunac_x46_Core_x46_Term_x46_solsCons
 vuna_Vunac_x46_Core_x46_Term_x46_solsCons:
+  mov rax, 533
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -1490,7 +1564,7 @@ vuna_Vunac_x46_Core_x46_Term_x46_solsCons:
   mov rsi, [rbp-16]
   mov rdx, [rbp-24]
   mov rcx, [rbp-48]
-  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9323
+  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9334
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-80], rax
@@ -1533,10 +1607,14 @@ vuna_Vunac_x46_Core_x46_Term_x46_solsCons:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_metaScanBound
 vuna_Vunac_x46_Core_x46_Term_x46_metaScanBound:
+  mov rax, 534
+  mov [rip + rt_alloc_owner], rax
   mov rax, 262144
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_termGlobalNameAt
 vuna_Vunac_x46_Core_x46_Term_x46_termGlobalNameAt:
+  mov rax, 535
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -1597,6 +1675,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_termGlobalNameAt:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_defLookup
 vuna_Vunac_x46_Core_x46_Term_x46_defLookup:
+  mov rax, 536
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -1610,9 +1690,11 @@ vuna_Vunac_x46_Core_x46_Term_x46_defLookup:
   mov rdx, [rbp-24]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9319
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9330
 .globl vuna_Vunac_x46_Core_x46_Term_x46_metaAt
 vuna_Vunac_x46_Core_x46_Term_x46_metaAt:
+  mov rax, 537
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1644,6 +1726,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_metaAt:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_lamMarkOf
 vuna_Vunac_x46_Core_x46_Term_x46_lamMarkOf:
+  mov rax, 538
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1682,6 +1766,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_lamMarkOf:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_lamBinderTyOf
 vuna_Vunac_x46_Core_x46_Term_x46_lamBinderTyOf:
+  mov rax, 539
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -1766,6 +1852,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_lamBinderTyOf:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_lamResultTyOf
 vuna_Vunac_x46_Core_x46_Term_x46_lamResultTyOf:
+  mov rax, 540
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -1848,6 +1936,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_lamResultTyOf:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_lamTyOf
 vuna_Vunac_x46_Core_x46_Term_x46_lamTyOf:
+  mov rax, 541
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -1925,6 +2015,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_lamTyOf:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_markLamLinear
 vuna_Vunac_x46_Core_x46_Term_x46_markLamLinear:
+  mov rax, 542
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 272
@@ -2060,6 +2152,8 @@ vuna_gv_Vunac_x46_Core_x46_Term_x46_substMetasAlt:
   jmp vuna_Vunac_x46_Core_x46_Term_x46_substMetasAlt
 .globl vuna_Vunac_x46_Core_x46_Term_x46_substMetasFuel
 vuna_Vunac_x46_Core_x46_Term_x46_substMetasFuel:
+  mov rax, 543
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -3031,6 +3125,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_substMetasFuel:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_substMetasArgs
 vuna_Vunac_x46_Core_x46_Term_x46_substMetasArgs:
+  mov rax, 544
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -3122,6 +3218,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_substMetasArgs:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_substMetasSlot
 vuna_Vunac_x46_Core_x46_Term_x46_substMetasSlot:
+  mov rax, 545
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 256
@@ -3292,6 +3390,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_substMetasSlot:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_substMetasAlt
 vuna_Vunac_x46_Core_x46_Term_x46_substMetasAlt:
+  mov rax, 546
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -3369,10 +3469,14 @@ vuna_Vunac_x46_Core_x46_Term_x46_substMetasAlt:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_substMetasFuelMax
 vuna_Vunac_x46_Core_x46_Term_x46_substMetasFuelMax:
+  mov rax, 547
+  mov [rip + rt_alloc_owner], rax
   mov rax, 1000000
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_freeVarAt
 vuna_Vunac_x46_Core_x46_Term_x46_freeVarAt:
+  mov rax, 548
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -3404,6 +3508,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_freeVarAt:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_negativeVarAt
 vuna_Vunac_x46_Core_x46_Term_x46_negativeVarAt:
+  mov rax, 549
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -3436,6 +3542,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_negativeVarAt:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_isTypeValue
 vuna_Vunac_x46_Core_x46_Term_x46_isTypeValue:
+  mov rax, 550
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -3462,6 +3570,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_isTypeValue:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_typeLevelOf
 vuna_Vunac_x46_Core_x46_Term_x46_typeLevelOf:
+  mov rax, 551
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -3495,6 +3605,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_typeLevelOf:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_showBinders
 vuna_Vunac_x46_Core_x46_Term_x46_showBinders:
+  mov rax, 552
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -3557,6 +3669,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_showBinders:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_showCoreChars
 vuna_Vunac_x46_Core_x46_Term_x46_showCoreChars:
+  mov rax, 553
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -3715,6 +3829,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_showCoreChars:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_showCoreString
 vuna_Vunac_x46_Core_x46_Term_x46_showCoreString:
+  mov rax, 554
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -3742,6 +3858,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_showCoreString:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_argRigsFor
 vuna_Vunac_x46_Core_x46_Term_x46_argRigsFor:
+  mov rax, 555
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -3758,6 +3876,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_argRigsFor:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_caseAltName
 vuna_Vunac_x46_Core_x46_Term_x46_caseAltName:
+  mov rax, 556
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -3778,6 +3898,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_caseAltName:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_caseAltBinders
 vuna_Vunac_x46_Core_x46_Term_x46_caseAltBinders:
+  mov rax, 557
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -3798,6 +3920,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_caseAltBinders:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_caseAltBody
 vuna_Vunac_x46_Core_x46_Term_x46_caseAltBody:
+  mov rax, 558
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -3816,6 +3940,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_caseAltBody:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_termSizeAltTerms
 vuna_Vunac_x46_Core_x46_Term_x46_termSizeAltTerms:
+  mov rax, 559
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -3881,6 +4007,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_termSizeAltTerms:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_termAllChildren
 vuna_Vunac_x46_Core_x46_Term_x46_termAllChildren:
+  mov rax, 560
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -4372,6 +4500,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_termAllChildren:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_termSizeGo
 vuna_Vunac_x46_Core_x46_Term_x46_termSizeGo:
+  mov rax, 561
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -4445,6 +4575,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_termSizeGo:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_termSize
 vuna_Vunac_x46_Core_x46_Term_x46_termSize:
+  mov rax, 562
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -4474,6 +4606,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_termSize:
   jmp vuna_Vunac_x46_Core_x46_Term_x46_termSizeGo
 .globl vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain
 vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain:
+  mov rax, 563
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 528
@@ -4901,6 +5035,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_foldTermArgs
 vuna_Vunac_x46_Core_x46_Term_x46_foldTermArgs:
+  mov rax, 564
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -4960,6 +5096,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_foldTermArgs:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_foldTermAlts
 vuna_Vunac_x46_Core_x46_Term_x46_foldTermAlts:
+  mov rax, 565
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -5025,6 +5163,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_foldTermAlts:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_termHasUnsolvedMetaFuel
 vuna_Vunac_x46_Core_x46_Term_x46_termHasUnsolvedMetaFuel:
+  mov rax, 566
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -5102,7 +5242,7 @@ vuna_Vunac_x46_Core_x46_Term_x46_termHasUnsolvedMetaFuel:
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov qword ptr [rbp-72], 0
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9321
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9332
   mov qword ptr [rbp-96], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -5630,6 +5770,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_termHasUnsolvedMetaFuel:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_termHasUnsolvedMetaMaybeFuel
 vuna_Vunac_x46_Core_x46_Term_x46_termHasUnsolvedMetaMaybeFuel:
+  mov rax, 567
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -5673,6 +5815,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_termHasUnsolvedMetaMaybeFuel:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_termHasUnsolvedMetaArgsFuel
 vuna_Vunac_x46_Core_x46_Term_x46_termHasUnsolvedMetaArgsFuel:
+  mov rax, 568
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -5754,6 +5898,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_termHasUnsolvedMetaArgsFuel:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_termHasUnsolvedMetaAltsFuel
 vuna_Vunac_x46_Core_x46_Term_x46_termHasUnsolvedMetaAltsFuel:
+  mov rax, 569
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -5837,6 +5983,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_termHasUnsolvedMetaAltsFuel:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_termGlobalNames
 vuna_Vunac_x46_Core_x46_Term_x46_termGlobalNames:
+  mov rax, 570
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -5850,7 +5998,7 @@ vuna_Vunac_x46_Core_x46_Term_x46_termGlobalNames:
   mov qword ptr [rbp-32], rax
   mov rdi, [rbp-24]
   mov rsi, rax
-  call vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain_x36_s9324
+  call vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain_x36_s9335
   mov qword ptr [rbp-40], rax
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-48], rax
@@ -5861,6 +6009,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_termGlobalNames:
   jmp vuna_Base_x46_Data_x46_List_x46_reverseOnto
 .globl vuna_Vunac_x46_Core_x46_Term_x46_termAnyScoped
 vuna_Vunac_x46_Core_x46_Term_x46_termAnyScoped:
+  mov rax, 571
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -5918,6 +6068,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_termAnyScoped:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_termAnyScopedKids
 vuna_Vunac_x46_Core_x46_Term_x46_termAnyScopedKids:
+  mov rax, 572
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -6536,6 +6688,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_termAnyScopedKids:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_termAnyScopedSlot
 vuna_Vunac_x46_Core_x46_Term_x46_termAnyScopedSlot:
+  mov rax, 573
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -6610,6 +6764,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_termAnyScopedSlot:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_termAnyScopedMaybe
 vuna_Vunac_x46_Core_x46_Term_x46_termAnyScopedMaybe:
+  mov rax, 574
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -6653,6 +6809,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_termAnyScopedMaybe:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_termAnyScopedArgs
 vuna_Vunac_x46_Core_x46_Term_x46_termAnyScopedArgs:
+  mov rax, 575
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -6720,6 +6878,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_termAnyScopedArgs:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_termAnyScopedAlts
 vuna_Vunac_x46_Core_x46_Term_x46_termAnyScopedAlts:
+  mov rax, 576
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -6822,6 +6982,8 @@ vuna_gv_Vunac_x46_Core_x46_Term_x46_metaAt:
   jmp vuna_Vunac_x46_Core_x46_Term_x46_metaAt
 .globl vuna_Vunac_x46_Core_x46_Term_x46_hasMeta
 vuna_Vunac_x46_Core_x46_Term_x46_hasMeta:
+  mov rax, 577
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -7376,6 +7538,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_mapTermScoped_lam681:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_mapTermScoped
 vuna_Vunac_x46_Core_x46_Term_x46_mapTermScoped:
+  mov rax, 578
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push r13
@@ -9627,6 +9791,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_mapTermScoped:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_shift
 vuna_Vunac_x46_Core_x46_Term_x46_shift:
+  mov rax, 579
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -9657,6 +9823,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_shift:
   jmp vuna_Vunac_x46_Core_x46_Term_x46_mapTermScoped
 .globl vuna_Vunac_x46_Core_x46_Term_x46_substVarAt
 vuna_Vunac_x46_Core_x46_Term_x46_substVarAt:
+  mov rax, 580
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -9690,6 +9858,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_substVarAt:
   jmp vuna_Vunac_x46_Core_x46_Term_x46_mapTermScoped
 .globl vuna_Vunac_x46_Core_x46_Term_x46_substMetasFuelFor
 vuna_Vunac_x46_Core_x46_Term_x46_substMetasFuelFor:
+  mov rax, 581
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -9743,6 +9913,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_substMetasFuelFor:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_substMetas
 vuna_Vunac_x46_Core_x46_Term_x46_substMetas:
+  mov rax, 582
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -9827,6 +9999,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_substMetaVarGo_lam717:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_substMetaVarGo
 vuna_Vunac_x46_Core_x46_Term_x46_substMetaVarGo:
+  mov rax, 583
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -9865,6 +10039,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_substMetaVarGo:
   jmp vuna_Vunac_x46_Core_x46_Term_x46_substMetas
 .globl vuna_Vunac_x46_Core_x46_Term_x46_substMetaVar
 vuna_Vunac_x46_Core_x46_Term_x46_substMetaVar:
+  mov rax, 584
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -9885,6 +10061,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_substMetaVar:
   jmp vuna_Vunac_x46_Core_x46_Term_x46_substMetaVarGo
 .globl vuna_Vunac_x46_Core_x46_Term_x46_insertDictBinderGo
 vuna_Vunac_x46_Core_x46_Term_x46_insertDictBinderGo:
+  mov rax, 585
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 336
@@ -10082,6 +10260,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_insertDictBinderGo:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_insertDictBinder
 vuna_Vunac_x46_Core_x46_Term_x46_insertDictBinder:
+  mov rax, 586
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -10102,6 +10282,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_insertDictBinder:
   jmp vuna_Vunac_x46_Core_x46_Term_x46_insertDictBinderGo
 .globl vuna_Vunac_x46_Core_x46_Term_x46_insertImplicitBinderGo
 vuna_Vunac_x46_Core_x46_Term_x46_insertImplicitBinderGo:
+  mov rax, 587
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 352
@@ -10302,6 +10484,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_insertImplicitBinderGo:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_insertImplicitBinder
 vuna_Vunac_x46_Core_x46_Term_x46_insertImplicitBinder:
+  mov rax, 588
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -10324,6 +10508,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_insertImplicitBinder:
   jmp vuna_Vunac_x46_Core_x46_Term_x46_insertImplicitBinderGo
 .globl vuna_Vunac_x46_Core_x46_Term_x46_hasFreeTermVar
 vuna_Vunac_x46_Core_x46_Term_x46_hasFreeTermVar:
+  mov rax, 589
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -10336,9 +10522,11 @@ vuna_Vunac_x46_Core_x46_Term_x46_hasFreeTermVar:
   mov rsi, [rbp-24]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vunac_x46_Core_x46_Term_x46_termAnyScoped_x36_s9325
+  jmp vuna_Vunac_x46_Core_x46_Term_x46_termAnyScoped_x36_s9336
 .globl vuna_Vunac_x46_Core_x46_Term_x46_hasNegativeVar
 vuna_Vunac_x46_Core_x46_Term_x46_hasNegativeVar:
+  mov rax, 590
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -10350,9 +10538,11 @@ vuna_Vunac_x46_Core_x46_Term_x46_hasNegativeVar:
   mov rsi, [rbp-16]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vunac_x46_Core_x46_Term_x46_termAnyScoped_x36_s9326
+  jmp vuna_Vunac_x46_Core_x46_Term_x46_termAnyScoped_x36_s9337
 .globl vuna_Vunac_x46_Core_x46_Term_x46_showTerm
 vuna_Vunac_x46_Core_x46_Term_x46_showTerm:
+  mov rax, 591
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -11097,6 +11287,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_showTerm:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_showArgTerms
 vuna_Vunac_x46_Core_x46_Term_x46_showArgTerms:
+  mov rax, 592
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -11160,6 +11352,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_showArgTerms:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_recordAppShow
 vuna_Vunac_x46_Core_x46_Term_x46_recordAppShow:
+  mov rax, 593
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -11237,6 +11431,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_recordAppShow:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_showCoreAlts
 vuna_Vunac_x46_Core_x46_Term_x46_showCoreAlts:
+  mov rax, 594
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 192
@@ -11356,6 +11552,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_showCoreAlts:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_hasUnsolvedMetaValueFuel
 vuna_Vunac_x46_Core_x46_Term_x46_hasUnsolvedMetaValueFuel:
+  mov rax, 595
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -11420,7 +11618,7 @@ vuna_Vunac_x46_Core_x46_Term_x46_hasUnsolvedMetaValueFuel:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_Int]
   mov rsi, [rbp-56]
   mov rdx, [rbp-80]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9321
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9332
   mov qword ptr [rbp-104], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -11877,6 +12075,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_hasUnsolvedMetaValueFuel:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_hasUnsolvedMetaListFuel
 vuna_Vunac_x46_Core_x46_Term_x46_hasUnsolvedMetaListFuel:
+  mov rax, 596
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -11952,6 +12152,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_hasUnsolvedMetaListFuel:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_hasUnsolvedMetaCaseAltsFuel
 vuna_Vunac_x46_Core_x46_Term_x46_hasUnsolvedMetaCaseAltsFuel:
+  mov rax, 597
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -12035,6 +12237,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_hasUnsolvedMetaCaseAltsFuel:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_hasUnsolvedMetaCloFuel
 vuna_Vunac_x46_Core_x46_Term_x46_hasUnsolvedMetaCloFuel:
+  mov rax, 598
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -12108,6 +12312,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_hasUnsolvedMetaCloFuel:
   ret
 .globl vuna_Vunac_x46_Core_x46_Term_x46_hasUnsolvedMetaValue
 vuna_Vunac_x46_Core_x46_Term_x46_hasUnsolvedMetaValue:
+  mov rax, 599
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -12124,6 +12330,8 @@ vuna_Vunac_x46_Core_x46_Term_x46_hasUnsolvedMetaValue:
   jmp vuna_Vunac_x46_Core_x46_Term_x46_hasUnsolvedMetaValueFuel
 .globl vuna_Vunac_x46_Core_x46_Term_x46_solsList
 vuna_Vunac_x46_Core_x46_Term_x46_solsList:
+  mov rax, 600
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -12159,8 +12367,10 @@ vuna_gv_Vunac_x46_Core_x46_Term_x46_termGlobalNameAt:
   mov rdi, rsi
   mov rsi, rdx
   jmp vuna_Vunac_x46_Core_x46_Term_x46_termGlobalNameAt
-.globl vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain_x36_s9324
-vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain_x36_s9324:
+.globl vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain_x36_s9335
+vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain_x36_s9335:
+  mov rax, 9244
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 528
@@ -12315,7 +12525,7 @@ vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain_x36_s9324:
   mov rdi, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rsi, [rbp-168]
-  call vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain_x36_s9324
+  call vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain_x36_s9335
   mov qword ptr [rbp-16], rax
   mov rax, [rbp-176]
   mov qword ptr [rbp-24], rax
@@ -12353,7 +12563,7 @@ vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain_x36_s9324:
   mov rdi, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rsi, [rbp-224]
-  call vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain_x36_s9324
+  call vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain_x36_s9335
   mov qword ptr [rbp-16], rax
   mov rax, [rbp-232]
   mov qword ptr [rbp-24], rax
@@ -12449,7 +12659,7 @@ vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain_x36_s9324:
   mov qword ptr [rbp-32], 0
   mov rsi, [rbp-376]
   mov qword ptr [rbp-376], 0
-  call vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain_x36_s9324
+  call vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain_x36_s9335
   mov qword ptr [rbp-400], rax
   mov rax, [rbp-384]
   mov qword ptr [rbp-384], 0
@@ -12496,7 +12706,7 @@ vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain_x36_s9324:
   mov rdi, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rsi, [rbp-456]
-  call vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain_x36_s9324
+  call vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain_x36_s9335
   mov qword ptr [rbp-16], rax
   mov rax, [rbp-488]
   mov qword ptr [rbp-24], rax
@@ -12516,13 +12726,13 @@ vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain_x36_s9324:
   mov rdi, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rsi, [rbp-496]
-  call vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain_x36_s9324
+  call vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain_x36_s9335
   mov qword ptr [rbp-520], rax
   mov rax, [rbp-504]
   mov qword ptr [rbp-528], rax
   mov rdi, [rbp-520]
   mov rsi, rax
-  call vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain_x36_s9324
+  call vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain_x36_s9335
   mov qword ptr [rbp-16], rax
   mov rax, [rbp-512]
   mov qword ptr [rbp-24], rax
@@ -12556,8 +12766,10 @@ vuna_gv_Vunac_x46_Core_x46_Term_x46_freeVarAt:
   mov rdi, rsi
   mov rsi, rdx
   jmp vuna_Vunac_x46_Core_x46_Term_x46_freeVarAt
-.globl vuna_Vunac_x46_Core_x46_Term_x46_termAnyScoped_x36_s9325
-vuna_Vunac_x46_Core_x46_Term_x46_termAnyScoped_x36_s9325:
+.globl vuna_Vunac_x46_Core_x46_Term_x46_termAnyScoped_x36_s9336
+vuna_Vunac_x46_Core_x46_Term_x46_termAnyScoped_x36_s9336:
+  mov rax, 9245
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -12596,8 +12808,10 @@ vuna_gv_Vunac_x46_Core_x46_Term_x46_negativeVarAt:
   mov rdi, rsi
   mov rsi, rdx
   jmp vuna_Vunac_x46_Core_x46_Term_x46_negativeVarAt
-.globl vuna_Vunac_x46_Core_x46_Term_x46_termAnyScoped_x36_s9326
-vuna_Vunac_x46_Core_x46_Term_x46_termAnyScoped_x36_s9326:
+.globl vuna_Vunac_x46_Core_x46_Term_x46_termAnyScoped_x36_s9337
+vuna_Vunac_x46_Core_x46_Term_x46_termAnyScoped_x36_s9337:
+  mov rax, 9246
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48

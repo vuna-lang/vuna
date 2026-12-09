@@ -128,159 +128,168 @@ let v_nativeMemSlackBytes = 268435456
 let v_nativeStackTopLabel = "rt_stack_top"
 
 # 221 "app/Vuna/Target/Native/Abi.vuna"
-let v_nativeGcForceMajorLabel = "rt_gc_force_major"
+let v_allocSitePtrLabel = "rt_alloc_sites_ptr"
 
 # 225 "app/Vuna/Target/Native/Abi.vuna"
+let v_allocOwnerLabel = "rt_alloc_owner"
+
+# 229 "app/Vuna/Target/Native/Abi.vuna"
+let v_allocCountsLabel = "rt_alloc_counts"
+
+# 233 "app/Vuna/Target/Native/Abi.vuna"
+let v_nativeGcForceMajorLabel = "rt_gc_force_major"
+
+# 237 "app/Vuna/Target/Native/Abi.vuna"
 let v_nativeThreadCountLabel = "rt_thread_count"
 
-# 232 "app/Vuna/Target/Native/Abi.vuna"
+# 244 "app/Vuna/Target/Native/Abi.vuna"
 let v_nativeTcbSelfOff = 0
 
-# 235 "app/Vuna/Target/Native/Abi.vuna"
+# 247 "app/Vuna/Target/Native/Abi.vuna"
 let v_nativeTcbStackTopOff = 8
 
-# 238 "app/Vuna/Target/Native/Abi.vuna"
+# 250 "app/Vuna/Target/Native/Abi.vuna"
 let v_nativeTcbSavedRspOff = 16
 
-# 242 "app/Vuna/Target/Native/Abi.vuna"
+# 254 "app/Vuna/Target/Native/Abi.vuna"
 let v_nativeTcbStateOff = 24
 
-# 247 "app/Vuna/Target/Native/Abi.vuna"
+# 259 "app/Vuna/Target/Native/Abi.vuna"
 let v_nativeTcbHostStatusOff = 32
 
-# 253 "app/Vuna/Target/Native/Abi.vuna"
+# 265 "app/Vuna/Target/Native/Abi.vuna"
 let v_nativeTcbScratchOff = 40
 
-# 259 "app/Vuna/Target/Native/Abi.vuna"
+# 271 "app/Vuna/Target/Native/Abi.vuna"
 let v_nativeTcbCleanupOff = 48
 
-# 263 "app/Vuna/Target/Native/Abi.vuna"
+# 275 "app/Vuna/Target/Native/Abi.vuna"
 let v_nativeTcbIdOff = 56
 
-# 269 "app/Vuna/Target/Native/Abi.vuna"
+# 281 "app/Vuna/Target/Native/Abi.vuna"
 let v_nativeTcbMagicOff = 64
 
-# 272 "app/Vuna/Target/Native/Abi.vuna"
+# 284 "app/Vuna/Target/Native/Abi.vuna"
 let v_nativeTcbMagic = 1413697057
 
-# 279 "app/Vuna/Target/Native/Abi.vuna"
+# 291 "app/Vuna/Target/Native/Abi.vuna"
 let v_nativeTcbRetiredOff = 72
 
-# 291 "app/Vuna/Target/Native/Abi.vuna"
+# 303 "app/Vuna/Target/Native/Abi.vuna"
 let v_scratchPathOff = 0
 
-# 295 "app/Vuna/Target/Native/Abi.vuna"
+# 307 "app/Vuna/Target/Native/Abi.vuna"
 let v_scratchPath2Off = (v_scratchPathOff + Vuna_dTarget_dNative_dPal.v_pathMaxBytes)
 
-# 299 "app/Vuna/Target/Native/Abi.vuna"
+# 311 "app/Vuna/Target/Native/Abi.vuna"
 let v_scratchStatOff = (v_scratchPath2Off + Vuna_dTarget_dNative_dPal.v_pathMaxBytes)
 
-# 303 "app/Vuna/Target/Native/Abi.vuna"
+# 315 "app/Vuna/Target/Native/Abi.vuna"
 let v_scratchDirBufOff = (v_scratchStatOff + Vuna_dTarget_dNative_dPal.v_statBufBytes)
 
-# 308 "app/Vuna/Target/Native/Abi.vuna"
+# 320 "app/Vuna/Target/Native/Abi.vuna"
 let v_dirNamesPointersCap = 32768
 
-# 311 "app/Vuna/Target/Native/Abi.vuna"
+# 323 "app/Vuna/Target/Native/Abi.vuna"
 let v_dirNamesPointersBytes = 262144
 
-# 314 "app/Vuna/Target/Native/Abi.vuna"
+# 326 "app/Vuna/Target/Native/Abi.vuna"
 let v_dirNamesArenaBytes = 2097152
 
-# 317 "app/Vuna/Target/Native/Abi.vuna"
+# 329 "app/Vuna/Target/Native/Abi.vuna"
 let v_dirNamesRegionBytes = 2359296
 
-# 320 "app/Vuna/Target/Native/Abi.vuna"
+# 332 "app/Vuna/Target/Native/Abi.vuna"
 let v_scratchDirNamesOff = (v_scratchDirBufOff + 32768)
 
-# 325 "app/Vuna/Target/Native/Abi.vuna"
+# 337 "app/Vuna/Target/Native/Abi.vuna"
 let v_scratchCmdOff = (v_scratchDirNamesOff + v_dirNamesRegionBytes)
 
-# 330 "app/Vuna/Target/Native/Abi.vuna"
+# 342 "app/Vuna/Target/Native/Abi.vuna"
 let v_scratchPipeOff = (v_scratchCmdOff + 65536)
 
-# 334 "app/Vuna/Target/Native/Abi.vuna"
+# 346 "app/Vuna/Target/Native/Abi.vuna"
 let v_scratchPipe2Off = (v_scratchPipeOff + 8)
 
-# 337 "app/Vuna/Target/Native/Abi.vuna"
+# 349 "app/Vuna/Target/Native/Abi.vuna"
 let v_scratchSpawnArgvOff = (v_scratchPipeOff + Vuna_dTarget_dNative_dPal.v_pathMaxBytes)
 
-# 340 "app/Vuna/Target/Native/Abi.vuna"
+# 352 "app/Vuna/Target/Native/Abi.vuna"
 let v_scratchSpawnBufOff = (v_scratchSpawnArgvOff + 2048)
 
-# 343 "app/Vuna/Target/Native/Abi.vuna"
+# 355 "app/Vuna/Target/Native/Abi.vuna"
 let v_scratchShArgvOff = (v_scratchSpawnBufOff + 65536)
 
-# 347 "app/Vuna/Target/Native/Abi.vuna"
+# 359 "app/Vuna/Target/Native/Abi.vuna"
 let v_scratchReadOff = (v_scratchShArgvOff + 32)
 
-# 351 "app/Vuna/Target/Native/Abi.vuna"
+# 363 "app/Vuna/Target/Native/Abi.vuna"
 let v_scratchTsOff = (v_scratchReadOff + 8388608)
 
-# 354 "app/Vuna/Target/Native/Abi.vuna"
+# 366 "app/Vuna/Target/Native/Abi.vuna"
 let v_scratchTermiosOff = (v_scratchTsOff + Vuna_dTarget_dNative_dPal.v_timespecBytes)
 
-# 358 "app/Vuna/Target/Native/Abi.vuna"
+# 370 "app/Vuna/Target/Native/Abi.vuna"
 let v_scratchWinsizeOff = (v_scratchTermiosOff + Vuna_dTarget_dNative_dPal.v_termiosBytes)
 
-# 361 "app/Vuna/Target/Native/Abi.vuna"
+# 373 "app/Vuna/Target/Native/Abi.vuna"
 let v_scratchPollOff = (v_scratchWinsizeOff + Vuna_dTarget_dNative_dPal.v_winsizeBytes)
 
-# 364 "app/Vuna/Target/Native/Abi.vuna"
+# 376 "app/Vuna/Target/Native/Abi.vuna"
 let v_scratchPtyOff = (v_scratchPollOff + Vuna_dTarget_dNative_dPal.v_pollfdBytes)
 
-# 368 "app/Vuna/Target/Native/Abi.vuna"
+# 380 "app/Vuna/Target/Native/Abi.vuna"
 let v_scratchAffinityOff = (v_scratchPtyOff + 8)
 
-# 372 "app/Vuna/Target/Native/Abi.vuna"
+# 384 "app/Vuna/Target/Native/Abi.vuna"
 let v_scratchEnvChildOff = (v_scratchAffinityOff + Vuna_dTarget_dNative_dPal.v_cpuSetBytes)
 
-# 376 "app/Vuna/Target/Native/Abi.vuna"
+# 388 "app/Vuna/Target/Native/Abi.vuna"
 let v_scratchBytes = (v_scratchEnvChildOff + 8192)
 
-# 380 "app/Vuna/Target/Native/Abi.vuna"
+# 392 "app/Vuna/Target/Native/Abi.vuna"
 let v_nativeMainTcbLabel = "rt_main_tcb"
 
-# 386 "app/Vuna/Target/Native/Abi.vuna"
+# 398 "app/Vuna/Target/Native/Abi.vuna"
 let v_threadSlots = 4096
 
-# 390 "app/Vuna/Target/Native/Abi.vuna"
+# 402 "app/Vuna/Target/Native/Abi.vuna"
 let v_nativeThreadTabLabel = "rt_thread_tab"
 
-# 394 "app/Vuna/Target/Native/Abi.vuna"
+# 406 "app/Vuna/Target/Native/Abi.vuna"
 let v_nativeLiveThreadsLabel = "rt_live_threads"
 
-# 398 "app/Vuna/Target/Native/Abi.vuna"
+# 410 "app/Vuna/Target/Native/Abi.vuna"
 let v_nativeParkedLabel = "rt_parked_threads"
 
-# 404 "app/Vuna/Target/Native/Abi.vuna"
+# 416 "app/Vuna/Target/Native/Abi.vuna"
 let v_nativeThreadHiLabel = "rt_thread_hi"
 
-# 408 "app/Vuna/Target/Native/Abi.vuna"
+# 420 "app/Vuna/Target/Native/Abi.vuna"
 let v_nativeThreadEventLabel = "rt_thread_event"
 
-# 412 "app/Vuna/Target/Native/Abi.vuna"
+# 424 "app/Vuna/Target/Native/Abi.vuna"
 let v_nativeGcRequestedLabel = "rt_gc_requested"
 
-# 416 "app/Vuna/Target/Native/Abi.vuna"
+# 428 "app/Vuna/Target/Native/Abi.vuna"
 let v_nativeGcEpochLabel = "rt_gc_epoch"
 
-# 421 "app/Vuna/Target/Native/Abi.vuna"
+# 433 "app/Vuna/Target/Native/Abi.vuna"
 let v_nativeCafBeginLabel = "rt_caf_begin"
 
-# 424 "app/Vuna/Target/Native/Abi.vuna"
+# 436 "app/Vuna/Target/Native/Abi.vuna"
 let v_nativeCafEndLabel = "rt_caf_end"
 
-# 441 "app/Vuna/Target/Native/Abi.vuna"
+# 453 "app/Vuna/Target/Native/Abi.vuna"
 let v_nativePrologueOf = (fun (frame : int) (holes : int Core.t_List) -> ((B_dData_dList.v_append (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_IPush (Vuna_dTarget_dNative_dModel.C_Reg_Rbp)), (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_IMov ((Vuna_dTarget_dNative_dModel.C_Operand_OpReg (Vuna_dTarget_dNative_dModel.C_Reg_Rbp)), (Vuna_dTarget_dNative_dModel.C_Operand_OpReg (Vuna_dTarget_dNative_dModel.C_Reg_Rsp)))), Core.C_List_Nil))))) ((B_dData_dList.v_append (if (frame = 0) then Core.C_List_Nil else (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_IBinReg ("sub", Vuna_dTarget_dNative_dModel.C_Reg_Rsp, (Vuna_dTarget_dNative_dModel.C_Operand_OpImm (frame)))), Core.C_List_Nil)))) (if (frame = 0) then Core.C_List_Nil else (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_IMov ((Vuna_dTarget_dNative_dModel.C_Operand_OpMem (Vuna_dTarget_dNative_dModel.C_Reg_Rbp, v_nativeDescriptorOff)), (Vuna_dTarget_dNative_dModel.C_Operand_OpImm (0)))), ((B_dData_dList.v_map (fun (off : int) -> (Vuna_dTarget_dNative_dModel.C_Instr_IMov ((Vuna_dTarget_dNative_dModel.C_Operand_OpMem (Vuna_dTarget_dNative_dModel.C_Reg_Rbp, (0 - off))), (Vuna_dTarget_dNative_dModel.C_Operand_OpImm (0)))))) holes)))))))
 
-# 436 "app/Vuna/Target/Native/Abi.vuna"
+# 448 "app/Vuna/Target/Native/Abi.vuna"
 let v_nativePrologue = (fun (frame : int) -> ((v_nativePrologueOf frame) Core.C_List_Nil))
 
-# 448 "app/Vuna/Target/Native/Abi.vuna"
+# 460 "app/Vuna/Target/Native/Abi.vuna"
 let v_nativeEpilogue = (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_IMov ((Vuna_dTarget_dNative_dModel.C_Operand_OpReg (Vuna_dTarget_dNative_dModel.C_Reg_Rsp)), (Vuna_dTarget_dNative_dModel.C_Operand_OpReg (Vuna_dTarget_dNative_dModel.C_Reg_Rbp)))), (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_IPop (Vuna_dTarget_dNative_dModel.C_Reg_Rbp)), (Core.C_List__x58__x58_ (Vuna_dTarget_dNative_dModel.C_Instr_IRet, Core.C_List_Nil))))))
 
-# 452 "app/Vuna/Target/Native/Abi.vuna"
+# 464 "app/Vuna/Target/Native/Abi.vuna"
 let[@tail_mod_cons] rec v_mapRetTo = (fun (mc0 : string) (mc1 : Vuna_dTarget_dNative_dModel.t_Instr Core.t_List) -> (match mc1 with
   | Core.C_List__x58__x58_ (dtb__0, dtb__1) -> (match dtb__0 with
   | Vuna_dTarget_dNative_dModel.C_Instr_IRet -> (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_IJmp (mc0)), ((v_mapRetTo mc0) dtb__1)))
@@ -290,50 +299,50 @@ let[@tail_mod_cons] rec v_mapRetTo = (fun (mc0 : string) (mc1 : Vuna_dTarget_dNa
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 479 "app/Vuna/Target/Native/Abi.vuna"
+# 491 "app/Vuna/Target/Native/Abi.vuna"
 let v_isNativeNameChar = (fun (c : int) -> (if (if (if (if (c >= 48) then (c <= 57) else false) then true else (if (c >= 65) then (c <= 90) else false)) then true else (if (c >= 97) then (c <= 122) else false)) then true else (c = 95)))
 
-# 482 "app/Vuna/Target/Native/Abi.vuna"
+# 494 "app/Vuna/Target/Native/Abi.vuna"
 let v_nativeNameChar = (fun (c : int) -> (if (v_isNativeNameChar c) then (Core.dtp_pack (Core.C_List__x58__x58_ (c, Core.C_List_Nil))) else (String.concat "" ["_x"; (string_of_int c); "_"])))
 
-# 486 "app/Vuna/Target/Native/Abi.vuna"
+# 498 "app/Vuna/Target/Native/Abi.vuna"
 let v_nativeName = (fun (name : string) -> (Core.dtp_pack ((B_dData_dList.v_concatMap (fun (c : int) -> (Core.dtp_unpack (v_nativeNameChar c)))) (Core.dtp_unpack name))))
 
-# 428 "app/Vuna/Target/Native/Abi.vuna"
+# 440 "app/Vuna/Target/Native/Abi.vuna"
 let v_nativeCafCellLabel = (fun (name : string) -> ("rt_caf_" ^ (v_nativeName name)))
 
-# 490 "app/Vuna/Target/Native/Abi.vuna"
+# 502 "app/Vuna/Target/Native/Abi.vuna"
 let v_nativeFuncLabel = (fun (name : string) -> ("vuna_" ^ (v_nativeName name)))
 
-# 494 "app/Vuna/Target/Native/Abi.vuna"
+# 506 "app/Vuna/Target/Native/Abi.vuna"
 let v_nativeRtLabel = (fun (name : string) -> ("rt_" ^ (v_nativeName name)))
 
-# 460 "app/Vuna/Target/Native/Abi.vuna"
+# 472 "app/Vuna/Target/Native/Abi.vuna"
 let v_rtFunc = (fun (name : string) (frame : int) (body : Vuna_dTarget_dNative_dModel.t_Instr Core.t_List) -> (let endLabel = ((v_nativeRtLabel name) ^ "_end") in (let actual = (frame + 8) in { Vuna_dTarget_dNative_dModel.f_NativeFunc_nfLabel = (v_nativeRtLabel name); Vuna_dTarget_dNative_dModel.f_NativeFunc_nfFrame = actual; Vuna_dTarget_dNative_dModel.f_NativeFunc_nfBody = ((B_dData_dList.v_append (v_nativePrologue actual)) ((B_dData_dList.v_append ((v_mapRetTo endLabel) body)) ((B_dData_dList.v_append (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ILabel (endLabel)), Core.C_List_Nil))) v_nativeEpilogue))); Vuna_dTarget_dNative_dModel.f_NativeFunc_nfModule = v_nativeRuntimeModule })))
 
-# 473 "app/Vuna/Target/Native/Abi.vuna"
+# 485 "app/Vuna/Target/Native/Abi.vuna"
 let v_rtRawFunc = (fun (name : string) (body : Vuna_dTarget_dNative_dModel.t_Instr Core.t_List) -> { Vuna_dTarget_dNative_dModel.f_NativeFunc_nfLabel = (v_nativeRtLabel name); Vuna_dTarget_dNative_dModel.f_NativeFunc_nfFrame = 0; Vuna_dTarget_dNative_dModel.f_NativeFunc_nfBody = body; Vuna_dTarget_dNative_dModel.f_NativeFunc_nfModule = v_nativeRuntimeModule })
 
-# 498 "app/Vuna/Target/Native/Abi.vuna"
+# 510 "app/Vuna/Target/Native/Abi.vuna"
 let v_nativeGlobalValueLabel = (fun (name : string) -> ("vuna_gv_" ^ (v_nativeName name)))
 
-# 502 "app/Vuna/Target/Native/Abi.vuna"
+# 514 "app/Vuna/Target/Native/Abi.vuna"
 let v_nativeRtValueLabel = (fun (sym : string) -> ("rt_gv_" ^ (v_nativeName sym)))
 
-# 507 "app/Vuna/Target/Native/Abi.vuna"
+# 519 "app/Vuna/Target/Native/Abi.vuna"
 let v_nativeAllocClassLabel = (fun (cls : int) -> (v_nativeRtLabel ("alloc" ^ (string_of_int cls))))
 
-# 511 "app/Vuna/Target/Native/Abi.vuna"
+# 523 "app/Vuna/Target/Native/Abi.vuna"
 let v_nativeEntryLabel = "_start"
 
-# 516 "app/Vuna/Target/Native/Abi.vuna"
+# 528 "app/Vuna/Target/Native/Abi.vuna"
 let v_nativeJumpLabel = (fun (n : int) -> (".L" ^ (string_of_int n)))
 
-# 520 "app/Vuna/Target/Native/Abi.vuna"
+# 532 "app/Vuna/Target/Native/Abi.vuna"
 let v_nativeDataLabel = (fun (name : string) -> ("rt_data_" ^ (v_nativeName name)))
 
-# 524 "app/Vuna/Target/Native/Abi.vuna"
+# 536 "app/Vuna/Target/Native/Abi.vuna"
 let v_nativeStrLitLabel = (fun (n : int) -> (".Llit_" ^ (string_of_int n)))
 
-# 528 "app/Vuna/Target/Native/Abi.vuna"
+# 540 "app/Vuna/Target/Native/Abi.vuna"
 let v_nativeFloatLitLabel = (fun (n : int) -> (".Lflt_" ^ (string_of_int n)))

@@ -39,6 +39,8 @@
 .section .text
 .globl vuna_Vunac_x46_Loader_x46_Fixity_x46_tableOf
 vuna_Vunac_x46_Loader_x46_Fixity_x46_tableOf:
+  mov rax, 5486
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -67,6 +69,8 @@ vuna_Vunac_x46_Loader_x46_Fixity_x46_tableOf:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Fixity_x46_builtinFixityDecls
 vuna_Vunac_x46_Loader_x46_Fixity_x46_builtinFixityDecls:
+  mov rax, 5487
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 208
@@ -177,6 +181,8 @@ vuna_Vunac_x46_Loader_x46_Fixity_x46_builtinFixityDecls:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Fixity_x46_fixityOpOf
 vuna_Vunac_x46_Loader_x46_Fixity_x46_fixityOpOf:
+  mov rax, 5488
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -197,6 +203,8 @@ vuna_gv_Vunac_x46_Loader_x46_Fixity_x46_fixityOpOf:
   jmp vuna_Vunac_x46_Loader_x46_Fixity_x46_fixityOpOf
 .globl vuna_Vunac_x46_Loader_x46_Fixity_x46_builtinFixityOps
 vuna_Vunac_x46_Loader_x46_Fixity_x46_builtinFixityOps:
+  mov rax, 5489
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -212,6 +220,8 @@ vuna_Vunac_x46_Loader_x46_Fixity_x46_builtinFixityOps:
   jmp vuna_Base_x46_Data_x46_List_x46_map
 .globl vuna_Vunac_x46_Loader_x46_Fixity_x46_withFixitySpan
 vuna_Vunac_x46_Loader_x46_Fixity_x46_withFixitySpan:
+  mov rax, 5490
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -287,6 +297,8 @@ vuna_Vunac_x46_Loader_x46_Fixity_x46_checkUniqueFixitiesGo_lam18:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Fixity_x46_checkUniqueFixitiesGo
 vuna_Vunac_x46_Loader_x46_Fixity_x46_checkUniqueFixitiesGo:
+  mov rax, 5491
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 416
@@ -408,7 +420,7 @@ vuna_Vunac_x46_Loader_x46_Fixity_x46_checkUniqueFixitiesGo:
   mov qword ptr [rbp-192], 0
   mov rdx, rax
   mov qword ptr [rbp-200], 0
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9319
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9330
   mov qword ptr [rbp-208], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -570,6 +582,8 @@ vuna_Vunac_x46_Loader_x46_Fixity_x46_checkUniqueFixitiesGo:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Fixity_x46_checkUniqueFixities
 vuna_Vunac_x46_Loader_x46_Fixity_x46_checkUniqueFixities:
+  mov rax, 5492
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -585,7 +599,7 @@ vuna_Vunac_x46_Loader_x46_Fixity_x46_checkUniqueFixities:
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-32]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9308
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9319
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-24]
   mov rsi, rax
@@ -594,6 +608,8 @@ vuna_Vunac_x46_Loader_x46_Fixity_x46_checkUniqueFixities:
   jmp vuna_Vunac_x46_Loader_x46_Fixity_x46_checkUniqueFixitiesGo
 .globl vuna_Vunac_x46_Loader_x46_Fixity_x46_lookupDecl
 vuna_Vunac_x46_Loader_x46_Fixity_x46_lookupDecl:
+  mov rax, 5493
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -665,6 +681,8 @@ vuna_Vunac_x46_Loader_x46_Fixity_x46_lookupDecl:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Fixity_x46_lookupFixityDecl
 vuna_Vunac_x46_Loader_x46_Fixity_x46_lookupFixityDecl:
+  mov rax, 5494
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -718,6 +736,8 @@ vuna_Vunac_x46_Loader_x46_Fixity_x46_lookupFixityDecl:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Fixity_x46_lookupFixity
 vuna_Vunac_x46_Loader_x46_Fixity_x46_lookupFixity:
+  mov rax, 5495
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -779,6 +799,8 @@ vuna_Vunac_x46_Loader_x46_Fixity_x46_lookupFixity:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Fixity_x46_unknownFixityMsg
 vuna_Vunac_x46_Loader_x46_Fixity_x46_unknownFixityMsg:
+  mov rax, 5496
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -813,6 +835,8 @@ vuna_Vunac_x46_Loader_x46_Fixity_x46_unknownFixityMsg:
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Resolve_x46_rnMsg
 .globl vuna_Vunac_x46_Loader_x46_Fixity_x46_fixityOf
 vuna_Vunac_x46_Loader_x46_Fixity_x46_fixityOf:
+  mov rax, 5497
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 224
@@ -944,6 +968,8 @@ vuna_Vunac_x46_Loader_x46_Fixity_x46_fixityOf:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Fixity_x46_chainBacktick
 vuna_Vunac_x46_Loader_x46_Fixity_x46_chainBacktick:
+  mov rax, 5498
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -970,6 +996,8 @@ vuna_Vunac_x46_Loader_x46_Fixity_x46_chainBacktick:
   jmp vuna_Vunac_x46_Frontend_x46_Cst_x46_backtickOfFacts
 .globl vuna_Vunac_x46_Loader_x46_Fixity_x46_isChainNode
 vuna_Vunac_x46_Loader_x46_Fixity_x46_isChainNode:
+  mov rax, 5499
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 224
@@ -1092,10 +1120,14 @@ vuna_Vunac_x46_Loader_x46_Fixity_x46_isChainNode:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Fixity_x46_fixityFuel
 vuna_Vunac_x46_Loader_x46_Fixity_x46_fixityFuel:
+  mov rax, 5500
+  mov [rip + rt_alloc_owner], rax
   mov rax, 1073741824
   ret
 .globl vuna_Vunac_x46_Loader_x46_Fixity_x46_foldApps
 vuna_Vunac_x46_Loader_x46_Fixity_x46_foldApps:
+  mov rax, 5501
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -1173,6 +1205,8 @@ vuna_Vunac_x46_Loader_x46_Fixity_x46_foldApps:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Fixity_x46_reorderPatternF
 vuna_Vunac_x46_Loader_x46_Fixity_x46_reorderPatternF:
+  mov rax, 5502
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1234,6 +1268,8 @@ vuna_Vunac_x46_Loader_x46_Fixity_x46_reorderPatternF:
   jmp vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPat
 .globl vuna_Vunac_x46_Loader_x46_Fixity_x46_renameMode
 vuna_Vunac_x46_Loader_x46_Fixity_x46_renameMode:
+  mov rax, 5503
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1254,6 +1290,8 @@ vuna_Vunac_x46_Loader_x46_Fixity_x46_renameMode:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Fixity_x46_infixTerm
 vuna_Vunac_x46_Loader_x46_Fixity_x46_infixTerm:
+  mov rax, 5504
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 368
@@ -1512,6 +1550,8 @@ vuna_Vunac_x46_Loader_x46_Fixity_x46_climb_lam98:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Fixity_x46_climb
 vuna_Vunac_x46_Loader_x46_Fixity_x46_climb:
+  mov rax, 5505
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -2146,6 +2186,8 @@ vuna_Vunac_x46_Loader_x46_Fixity_x46_collectChainF_lam131:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Fixity_x46_collectChainF
 vuna_Vunac_x46_Loader_x46_Fixity_x46_collectChainF:
+  mov rax, 5506
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -2564,6 +2606,8 @@ vuna_Vunac_x46_Loader_x46_Fixity_x46_chainOperandF_lam137:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Fixity_x46_chainOperandF
 vuna_Vunac_x46_Loader_x46_Fixity_x46_chainOperandF:
+  mov rax, 5507
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -2792,6 +2836,8 @@ vuna_Vunac_x46_Loader_x46_Fixity_x46_reorderChainF_lam141:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Fixity_x46_reorderChainF
 vuna_Vunac_x46_Loader_x46_Fixity_x46_reorderChainF:
+  mov rax, 5508
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -2956,6 +3002,8 @@ vuna_Vunac_x46_Loader_x46_Fixity_x46_reorderNonChainF_lam169:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Fixity_x46_reorderNonChainF
 vuna_Vunac_x46_Loader_x46_Fixity_x46_reorderNonChainF:
+  mov rax, 5509
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -3434,6 +3482,8 @@ vuna_Vunac_x46_Loader_x46_Fixity_x46_reorderNonChainF:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Fixity_x46_reorderAppF
 vuna_Vunac_x46_Loader_x46_Fixity_x46_reorderAppF:
+  mov rax, 5510
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -3563,6 +3613,8 @@ vuna_Vunac_x46_Loader_x46_Fixity_x46_reorderAppF:
   jmp vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExprPat
 .globl vuna_Vunac_x46_Loader_x46_Fixity_x46_reorderSectionApplyF
 vuna_Vunac_x46_Loader_x46_Fixity_x46_reorderSectionApplyF:
+  mov rax, 5511
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -4708,6 +4760,8 @@ vuna_Vunac_x46_Loader_x46_Fixity_x46_applySectionLeftF_lam217:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Fixity_x46_applySectionLeftF
 vuna_Vunac_x46_Loader_x46_Fixity_x46_applySectionLeftF:
+  mov rax, 5512
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -5149,6 +5203,8 @@ vuna_Vunac_x46_Loader_x46_Fixity_x46_applySectionRightF_lam228:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Fixity_x46_applySectionRightF
 vuna_Vunac_x46_Loader_x46_Fixity_x46_applySectionRightF:
+  mov rax, 5513
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -5271,6 +5327,8 @@ vuna_Vunac_x46_Loader_x46_Fixity_x46_applySectionRightF:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Fixity_x46_reorderExprF
 vuna_Vunac_x46_Loader_x46_Fixity_x46_reorderExprF:
+  mov rax, 5514
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -5566,6 +5624,8 @@ vuna_Vunac_x46_Loader_x46_Fixity_x46_reorderExprF:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Fixity_x46_reorderExpr
 vuna_Vunac_x46_Loader_x46_Fixity_x46_reorderExpr:
+  mov rax, 5515
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -5628,6 +5688,8 @@ vuna_Vunac_x46_Loader_x46_Fixity_x46_reorderClassParamF_lam267:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Fixity_x46_reorderClassParamF
 vuna_Vunac_x46_Loader_x46_Fixity_x46_reorderClassParamF:
+  mov rax, 5516
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -5749,6 +5811,8 @@ vuna_Vunac_x46_Loader_x46_Fixity_x46_reorderInstanceMethodDeclF_lam288:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Fixity_x46_reorderInstanceMethodDeclF
 vuna_Vunac_x46_Loader_x46_Fixity_x46_reorderInstanceMethodDeclF:
+  mov rax, 5517
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -6129,6 +6193,8 @@ vuna_gv_Vunac_x46_Loader_x46_Fixity_x46_reorderClassParamF:
   jmp vuna_Vunac_x46_Loader_x46_Fixity_x46_reorderClassParamF
 .globl vuna_Vunac_x46_Loader_x46_Fixity_x46_reorderDeclF
 vuna_Vunac_x46_Loader_x46_Fixity_x46_reorderDeclF:
+  mov rax, 5518
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -6287,6 +6353,8 @@ vuna_gv_Vunac_x46_Loader_x46_Fixity_x46_reorderDeclF:
   jmp vuna_Vunac_x46_Loader_x46_Fixity_x46_reorderDeclF
 .globl vuna_Vunac_x46_Loader_x46_Fixity_x46_reorderProgram
 vuna_Vunac_x46_Loader_x46_Fixity_x46_reorderProgram:
+  mov rax, 5519
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64

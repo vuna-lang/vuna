@@ -12,6 +12,8 @@
 .section .text
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_operandSlotOff
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_operandSlotOff:
+  mov rax, 7804
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -64,6 +66,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_operandSlotOff:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_maybeToList
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_maybeToList:
+  mov rax, 7805
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -107,6 +111,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_maybeToList:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_withDefault
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_withDefault:
+  mov rax, 7806
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -139,6 +145,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_withDefault:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_oneSorted
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_oneSorted:
+  mov rax, 7807
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -182,6 +190,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_oneSorted:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_instrSlotWrites
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_instrSlotWrites:
+  mov rax, 7808
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -274,6 +284,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_instrSlotWrites:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_twoSorted
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_twoSorted:
+  mov rax, 7809
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -383,6 +395,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_twoSorted:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_instrSlotReads
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_instrSlotReads:
+  mov rax, 7810
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -590,6 +604,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_instrSlotReads:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_memInt
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_memInt:
+  mov rax, 7811
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -650,6 +666,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_memInt:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_mergeUnion
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_mergeUnion:
+  mov rax, 7812
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -814,6 +832,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_mergeUnion:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_mergeDiff
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_mergeDiff:
+  mov rax, 7813
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -950,6 +970,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_mergeDiff:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_blkInstrs
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_blkInstrs:
+  mov rax, 7814
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -963,6 +985,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_blkInstrs:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_isTerminator
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_isTerminator:
+  mov rax, 7815
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -1026,6 +1050,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_isTerminator:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_blocksOf
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_blocksOf:
+  mov rax, 7816
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 208
@@ -1178,6 +1204,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_blocksOf:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_blockFrom
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_blockFrom:
+  mov rax, 7817
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 240
@@ -1349,6 +1377,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_blockFrom:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_lastOf
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_lastOf:
+  mov rax, 7818
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1411,6 +1441,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_lastOf:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_blockLast
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_blockLast:
+  mov rax, 7819
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -1427,6 +1459,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_blockLast:
   jmp vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_lastOf
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_atIdx
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_atIdx:
+  mov rax, 7820
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -1493,6 +1527,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_atIdx:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_zipIdxFrom
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_zipIdxFrom:
+  mov rax, 7821
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -1575,6 +1611,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_zipIdxFrom:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_labelIndexOf
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_labelIndexOf:
+  mov rax, 7822
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -1646,6 +1684,8 @@ vuna_gv_Vuna_x46_Target_x46_Native_x46_Live_x46_labelIndexOf:
   jmp vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_labelIndexOf
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_labelMapOf
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_labelMapOf:
+  mov rax, 7823
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1668,9 +1708,11 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_labelMapOf:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9308
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9319
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_instrTableTarget
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_instrTableTarget:
+  mov rax, 7824
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1691,7 +1733,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_instrTableTarget:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, rax
   mov rdx, [rbp-16]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9319
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9330
   mov qword ptr [rbp-56], rax
   mov rdi, rax
   mov rsp, rbp
@@ -1729,6 +1771,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_blockTableTargets_lam158:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_blockTableTargets
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_blockTableTargets:
+  mov rax, 7825
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1782,6 +1826,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_tableTargetsOf_lam160:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_tableTargetsOf
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_tableTargetsOf:
+  mov rax, 7826
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1810,6 +1856,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_tableTargetsOf:
   jmp vuna_Base_x46_Data_x46_List_x46_foldl
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_succIndices
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_succIndices:
+  mov rax, 7827
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -1844,7 +1892,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_succIndices:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, rax
   mov rdx, [rbp-16]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9319
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9330
   mov qword ptr [rbp-112], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_maybeToList
@@ -1905,7 +1953,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_succIndices:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, rax
   mov rdx, [rbp-16]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9319
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9330
   mov qword ptr [rbp-184], rax
   mov rdi, rax
   mov rsp, rbp
@@ -2050,6 +2098,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_hasBackwardEdge_lam175:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_hasBackwardEdge
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_hasBackwardEdge:
+  mov rax, 7828
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -2112,6 +2162,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_blockUses_lam184:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_blockUses
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_blockUses:
+  mov rax, 7829
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -2156,6 +2208,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_blockDefs_lam186:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_blockDefs
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_blockDefs:
+  mov rax, 7830
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -2190,7 +2244,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_succLive_lam188:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_Int]
   mov rsi, rdx
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9321
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9332
   mov qword ptr [rbp-40], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -2219,6 +2273,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_succLive_lam188:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_succLive
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_succLive:
+  mov rax, 7831
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -2315,7 +2371,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_liveStep_lam194:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_Int]
   mov rsi, [rbp-64]
   mov rdx, [rbp-80]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9321
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9332
   mov qword ptr [rbp-160], rax
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-168], rax
@@ -2343,7 +2399,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_liveStep_lam194:
   mov rsi, [rbp-64]
   mov rdx, [rbp-152]
   mov rcx, [rbp-80]
-  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9323
+  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9334
   mov qword ptr [rbp-208], rax
   mov rax, 1
   mov qword ptr [rbp-216], rax
@@ -2362,6 +2418,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_liveStep_lam194:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_liveStep
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_liveStep:
+  mov rax, 7832
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -2418,6 +2476,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_liveStep:
   jmp vuna_Base_x46_Data_x46_List_x46_foldl
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_liveFix
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_liveFix:
+  mov rax, 7833
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -2513,6 +2573,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_scanUsesBeforeDef_lam205:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_scanUsesBeforeDef
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_scanUsesBeforeDef:
+  mov rax, 7834
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -2597,6 +2659,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_scanUsesBeforeDef:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_blockUsesBeforeDef
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_blockUsesBeforeDef:
+  mov rax, 7835
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -2636,6 +2700,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_backTargets_lam210:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_backTargets
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_backTargets:
+  mov rax, 7836
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -2667,6 +2733,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_backTargets:
   jmp vuna_Base_x46_Data_x46_List_x46_filter
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_nubInts
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_nubInts:
+  mov rax, 7837
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -2761,6 +2829,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_loopHeaders_lam219:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_loopHeaders
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_loopHeaders:
+  mov rax, 7838
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -2840,7 +2910,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_loopCarriedSlots_lam226:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_Int]
   mov rsi, rdx
   mov rdx, [rbp-16]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9321
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9332
   mov qword ptr [rbp-48], rax
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-56], rax
@@ -2856,6 +2926,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_loopCarriedSlots_lam226:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_loopCarriedSlots
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_loopCarriedSlots:
+  mov rax, 7839
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 256
@@ -2902,7 +2974,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_loopCarriedSlots:
   mov qword ptr [rbp-120], rax
   mov rdi, [rbp-96]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9322
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9333
   mov qword ptr [rbp-128], rax
   mov rdi, [rbp-24]
   mov rsi, [rbp-32]
@@ -2976,6 +3048,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_loopCarriedSlots:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_isPtrCls
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_isPtrCls:
+  mov rax, 7840
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -3036,6 +3110,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_ptrMapOf_lam233:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_ptrMapOf
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_ptrMapOf:
+  mov rax, 7841
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -3057,9 +3133,11 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_ptrMapOf:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9322
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9333
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_clearSlot
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_clearSlot:
+  mov rax, 7842
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -3106,6 +3184,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_clearSlot:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_teardownOrRet
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_teardownOrRet:
+  mov rax, 7843
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -3183,6 +3263,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_teardownOrRet:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_isApplyCall
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_isApplyCall:
+  mov rax, 7844
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -3273,6 +3355,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_blockHasApply_lam256:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_blockHasApply
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_blockHasApply:
+  mov rax, 7845
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -3308,7 +3392,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_dyingPoints_lam262:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_Int]
   mov rdx, [rbp-16]
   mov qword ptr [rbp-16], 0
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9321
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9332
   mov qword ptr [rbp-40], rax
   mov rax, 1
   mov qword ptr [rbp-48], rax
@@ -3335,6 +3419,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_dyingPoints_lam262:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_dyingPoints
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_dyingPoints:
+  mov rax, 7846
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 192
@@ -3468,6 +3554,8 @@ vuna_gv_Vuna_x46_Target_x46_Native_x46_Live_x46_clearSlot:
   jmp vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_clearSlot
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_emitClears
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_emitClears:
+  mov rax, 7847
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 320
@@ -3681,6 +3769,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_emitClears:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_emitBlock
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_emitBlock:
+  mov rax, 7848
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -3779,6 +3869,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_neverReadOffs_lam292:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_neverReadOffs
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_neverReadOffs:
+  mov rax, 7849
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -3814,6 +3906,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_neverReadOffs:
   jmp vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_mergeDiff
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_isDeadStore
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_isDeadStore:
+  mov rax, 7850
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -3890,6 +3984,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_dropDeadStores_lam303:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_dropDeadStores
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_dropDeadStores:
+  mov rax, 7851
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -3960,6 +4056,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_dropDeadStores:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_frameReused
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_frameReused:
+  mov rax, 7852
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -3992,6 +4090,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_frameReused:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_absOffsets
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_absOffsets:
+  mov rax, 7853
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -4060,6 +4160,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_absOffsets:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_holesDown
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_holesDown:
+  mov rax, 7854
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -4150,6 +4252,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_unwrittenSlots_lam322:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_unwrittenSlots
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_unwrittenSlots:
+  mov rax, 7855
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -4224,6 +4328,8 @@ vuna_gv_Vuna_x46_Target_x46_Native_x46_Live_x46_emitBlock:
   jmp vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_emitBlock
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_clearDeadSlots
 vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_clearDeadSlots:
+  mov rax, 7856
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 304
@@ -4294,7 +4400,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_clearDeadSlots:
   mov qword ptr [rbp-152], rax
   mov rdi, [rbp-128]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9322
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9333
   mov qword ptr [rbp-160], rax
   mov rdi, [rbp-24]
   call vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_ptrMapOf

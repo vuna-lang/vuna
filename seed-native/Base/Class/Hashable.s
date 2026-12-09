@@ -2,6 +2,8 @@
 .section .text
 .globl vuna_Base_x46_Class_x46_Hashable_x46_hash
 vuna_Base_x46_Class_x46_Hashable_x46_hash:
+  mov rax, 72
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -50,6 +52,8 @@ vuna_Base_x46_Class_x46_Hashable_x46_hash:
   ret
 .globl vuna_Base_x46_Class_x46_Hashable_x46__hashMix
 vuna_Base_x46_Class_x46_Hashable_x46__hashMix:
+  mov rax, 86
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96

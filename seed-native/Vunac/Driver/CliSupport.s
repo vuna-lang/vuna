@@ -51,6 +51,8 @@
 .section .text
 .globl vuna_Vunac_x46_Driver_x46_CliSupport_x46_dashFlag
 vuna_Vunac_x46_Driver_x46_CliSupport_x46_dashFlag:
+  mov rax, 5853
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -69,6 +71,8 @@ vuna_Vunac_x46_Driver_x46_CliSupport_x46_dashFlag:
   jmp rt_str_concat
 .globl vuna_Vunac_x46_Driver_x46_CliSupport_x46_removedFlagHint
 vuna_Vunac_x46_Driver_x46_CliSupport_x46_removedFlagHint:
+  mov rax, 5854
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 336

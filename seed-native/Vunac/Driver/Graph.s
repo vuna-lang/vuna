@@ -9,6 +9,8 @@
 .section .text
 .globl vuna_Vunac_x46_Driver_x46_Graph_x46_sourceKeyOf
 vuna_Vunac_x46_Driver_x46_Graph_x46_sourceKeyOf:
+  mov rax, 5463
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -80,6 +82,8 @@ vuna_Vunac_x46_Driver_x46_Graph_x46_sourceKeyOf:
   jmp vuna_Vunac_x46_Loader_x46_ContentAddress_x46_addrOf
 .globl vuna_Vunac_x46_Driver_x46_Graph_x46_sourceNodeOf
 vuna_Vunac_x46_Driver_x46_Graph_x46_sourceNodeOf:
+  mov rax, 5464
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -120,6 +124,8 @@ vuna_gv_Vunac_x46_Driver_x46_Graph_x46_sourceNodeOf:
   jmp vuna_Vunac_x46_Driver_x46_Graph_x46_sourceNodeOf
 .globl vuna_Vunac_x46_Driver_x46_Graph_x46_sourceNodesOf
 vuna_Vunac_x46_Driver_x46_Graph_x46_sourceNodesOf:
+  mov rax, 5465
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -138,6 +144,8 @@ vuna_Vunac_x46_Driver_x46_Graph_x46_sourceNodesOf:
   jmp vuna_Base_x46_Data_x46_List_x46_map
 .globl vuna_Vunac_x46_Driver_x46_Graph_x46_findMod
 vuna_Vunac_x46_Driver_x46_Graph_x46_findMod:
+  mov rax, 5466
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -209,6 +217,8 @@ vuna_Vunac_x46_Driver_x46_Graph_x46_findMod:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Graph_x46_ifaceDepKey
 vuna_Vunac_x46_Driver_x46_Graph_x46_ifaceDepKey:
+  mov rax, 5467
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -258,6 +268,8 @@ vuna_gv_Vunac_x46_Driver_x46_Graph_x46_ifaceDepKey:
   jmp vuna_Vunac_x46_Driver_x46_Graph_x46_ifaceDepKey
 .globl vuna_Vunac_x46_Driver_x46_Graph_x46_ifaceNodeOf
 vuna_Vunac_x46_Driver_x46_Graph_x46_ifaceNodeOf:
+  mov rax, 5468
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 192
@@ -363,6 +375,8 @@ vuna_gv_Vunac_x46_Driver_x46_Graph_x46_ifaceNodeOf:
   jmp vuna_Vunac_x46_Driver_x46_Graph_x46_ifaceNodeOf
 .globl vuna_Vunac_x46_Driver_x46_Graph_x46_ifaceNodesOf
 vuna_Vunac_x46_Driver_x46_Graph_x46_ifaceNodesOf:
+  mov rax, 5469
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -402,6 +416,8 @@ vuna_Vunac_x46_Driver_x46_Graph_x46_ifaceNodesOf:
   jmp vuna_Base_x46_Data_x46_List_x46_map
 .globl vuna_Vunac_x46_Driver_x46_Graph_x46_ifaceGraphOf
 vuna_Vunac_x46_Driver_x46_Graph_x46_ifaceGraphOf:
+  mov rax, 5470
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -422,6 +438,8 @@ vuna_Vunac_x46_Driver_x46_Graph_x46_ifaceGraphOf:
   jmp vuna_Base_x46_Data_x46_List_x46_append
 .globl vuna_Vunac_x46_Driver_x46_Graph_x46_sumDeps
 vuna_Vunac_x46_Driver_x46_Graph_x46_sumDeps:
+  mov rax, 5471
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -482,6 +500,8 @@ vuna_Vunac_x46_Driver_x46_Graph_x46_sumDeps:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Graph_x46_isExternalKey
 vuna_Vunac_x46_Driver_x46_Graph_x46_isExternalKey:
+  mov rax, 5472
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -500,6 +520,8 @@ vuna_Vunac_x46_Driver_x46_Graph_x46_isExternalKey:
   jmp vuna_Base_x46_Data_x46_String_x46_startsWith
 .globl vuna_Vunac_x46_Driver_x46_Graph_x46_countExternalDeps
 vuna_Vunac_x46_Driver_x46_Graph_x46_countExternalDeps:
+  mov rax, 5473
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -625,6 +647,8 @@ vuna_Vunac_x46_Driver_x46_Graph_x46_countExternalDeps:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Graph_x46_extKey
 vuna_Vunac_x46_Driver_x46_Graph_x46_extKey:
+  mov rax, 5474
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -642,6 +666,8 @@ vuna_gv_Vunac_x46_Driver_x46_Graph_x46_extKey:
   jmp vuna_Vunac_x46_Driver_x46_Graph_x46_extKey
 .globl vuna_Vunac_x46_Driver_x46_Graph_x46_countExternal
 vuna_Vunac_x46_Driver_x46_Graph_x46_countExternal:
+  mov rax, 5475
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -732,6 +758,8 @@ vuna_Vunac_x46_Driver_x46_Graph_x46_countExternal:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Graph_x46_graphStats
 vuna_Vunac_x46_Driver_x46_Graph_x46_graphStats:
+  mov rax, 5476
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -770,6 +798,8 @@ vuna_Vunac_x46_Driver_x46_Graph_x46_graphStats:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Graph_x46_gnKey
 vuna_Vunac_x46_Driver_x46_Graph_x46_gnKey:
+  mov rax, 5477
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -791,6 +821,8 @@ vuna_Vunac_x46_Driver_x46_Graph_x46_gnKey:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Graph_x46_gnDeps
 vuna_Vunac_x46_Driver_x46_Graph_x46_gnDeps:
+  mov rax, 5478
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -820,6 +852,8 @@ vuna_gv_Vunac_x46_Driver_x46_Graph_x46_gnDeps:
   jmp vuna_Vunac_x46_Driver_x46_Graph_x46_gnDeps
 .globl vuna_Vunac_x46_Driver_x46_Graph_x46_graphLayers
 vuna_Vunac_x46_Driver_x46_Graph_x46_graphLayers:
+  mov rax, 5479
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48

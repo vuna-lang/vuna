@@ -12,6 +12,8 @@
 .section .text
 .globl vuna_Vunac_x46_Loader_x46_Layers_x46_isLayerPrefix
 vuna_Vunac_x46_Loader_x46_Layers_x46_isLayerPrefix:
+  mov rax, 6261
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -48,6 +50,8 @@ vuna_Vunac_x46_Loader_x46_Layers_x46_isLayerPrefix:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Layers_x46_usesOfLayer
 vuna_Vunac_x46_Loader_x46_Layers_x46_usesOfLayer:
+  mov rax, 6262
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -113,6 +117,8 @@ vuna_Vunac_x46_Loader_x46_Layers_x46_usesOfLayer:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Layers_x46_closureGo
 vuna_Vunac_x46_Loader_x46_Layers_x46_closureGo:
+  mov rax, 6263
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -235,6 +241,8 @@ vuna_Vunac_x46_Loader_x46_Layers_x46_closureGo:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Layers_x46_usesTotal
 vuna_Vunac_x46_Loader_x46_Layers_x46_usesTotal:
+  mov rax, 6264
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -295,6 +303,8 @@ vuna_Vunac_x46_Loader_x46_Layers_x46_usesTotal:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Layers_x46_closureBound
 vuna_Vunac_x46_Loader_x46_Layers_x46_closureBound:
+  mov rax, 6265
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -323,6 +333,8 @@ vuna_Vunac_x46_Loader_x46_Layers_x46_closureBound:
   jmp rt_add
 .globl vuna_Vunac_x46_Loader_x46_Layers_x46_allowedByRow
 vuna_Vunac_x46_Loader_x46_Layers_x46_allowedByRow:
+  mov rax, 6266
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -369,6 +381,8 @@ vuna_Vunac_x46_Loader_x46_Layers_x46_allowedByRow:
   jmp vuna_Vunac_x46_Loader_x46_Layers_x46_closureGo
 .globl vuna_Vunac_x46_Loader_x46_Layers_x46_covered
 vuna_Vunac_x46_Loader_x46_Layers_x46_covered:
+  mov rax, 6267
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -465,6 +479,8 @@ vuna_Vunac_x46_Loader_x46_Layers_x46_importAllowed_lam36:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Layers_x46_importAllowed
 vuna_Vunac_x46_Loader_x46_Layers_x46_importAllowed:
+  mov rax, 6268
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -545,6 +561,8 @@ vuna_Vunac_x46_Loader_x46_Layers_x46_importAllowed:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Layers_x46_layerMatches
 vuna_Vunac_x46_Loader_x46_Layers_x46_layerMatches:
+  mov rax, 6269
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -572,6 +590,8 @@ vuna_gv_Vunac_x46_Loader_x46_Layers_x46_layerMatches:
   jmp vuna_Vunac_x46_Loader_x46_Layers_x46_layerMatches
 .globl vuna_Vunac_x46_Loader_x46_Layers_x46_matchingLayers
 vuna_Vunac_x46_Loader_x46_Layers_x46_matchingLayers:
+  mov rax, 6270
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -612,6 +632,8 @@ vuna_Vunac_x46_Loader_x46_Layers_x46_matchingLayers:
   jmp vuna_Base_x46_Data_x46_List_x46_filter
 .globl vuna_Vunac_x46_Loader_x46_Layers_x46_labelBest
 vuna_Vunac_x46_Loader_x46_Layers_x46_labelBest:
+  mov rax, 6271
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -687,6 +709,8 @@ vuna_Vunac_x46_Loader_x46_Layers_x46_labelBest:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Layers_x46_labelOf
 vuna_Vunac_x46_Loader_x46_Layers_x46_labelOf:
+  mov rax, 6272
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -730,6 +754,8 @@ vuna_Vunac_x46_Loader_x46_Layers_x46_labelOf:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Layers_x46_layersOfRoot
 vuna_Vunac_x46_Loader_x46_Layers_x46_layersOfRoot:
+  mov rax, 6273
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -788,6 +814,8 @@ vuna_Vunac_x46_Loader_x46_Layers_x46_layersOfRoot:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Layers_x46_withImportSpan
 vuna_Vunac_x46_Loader_x46_Layers_x46_withImportSpan:
+  mov rax, 6274
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1122,6 +1150,8 @@ vuna_Vunac_x46_Loader_x46_Layers_x46_checkImports_lam85:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Layers_x46_checkImports
 vuna_Vunac_x46_Loader_x46_Layers_x46_checkImports:
+  mov rax, 6275
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 320
@@ -1401,6 +1431,8 @@ vuna_Vunac_x46_Loader_x46_Layers_x46_checkImports:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Layers_x46_checkModules
 vuna_Vunac_x46_Loader_x46_Layers_x46_checkModules:
+  mov rax, 6276
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 272
@@ -1566,6 +1598,8 @@ vuna_Vunac_x46_Loader_x46_Layers_x46_checkModules:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Layers_x46_checkProjectLayers
 vuna_Vunac_x46_Loader_x46_Layers_x46_checkProjectLayers:
+  mov rax, 6277
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80

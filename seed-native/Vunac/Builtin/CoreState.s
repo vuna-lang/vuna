@@ -9,10 +9,14 @@
 .section .text
 .globl vuna_Vunac_x46_Builtin_x46_CoreState_x46_coreStateSrcDigest
 vuna_Vunac_x46_Builtin_x46_CoreState_x46_coreStateSrcDigest:
+  mov rax, 6759
+  mov [rip + rt_alloc_owner], rax
   lea rax, [rip + .Llit_0]
   ret
 .globl vuna_Vunac_x46_Builtin_x46_CoreState_x46_coreStatePayload
 vuna_Vunac_x46_Builtin_x46_CoreState_x46_coreStatePayload:
+  mov rax, 6760
+  mov [rip + rt_alloc_owner], rax
   lea rax, [rip + .Llit_1]
   ret
 .section .note.GNU-stack,"",@progbits

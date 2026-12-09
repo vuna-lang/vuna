@@ -2,6 +2,8 @@
 .section .text
 .globl vuna_Vunac_x46_Frontend_x46_Budget_x46_linearFuel
 vuna_Vunac_x46_Frontend_x46_Budget_x46_linearFuel:
+  mov rax, 1835
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32

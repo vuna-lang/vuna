@@ -9,6 +9,8 @@
 .section .text
 .globl vuna_Vunac_x46_Base_x46_Capabilities_x46_wasmCapabilityOf
 vuna_Vunac_x46_Base_x46_Capabilities_x46_wasmCapabilityOf:
+  mov rax, 8941
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -83,6 +85,8 @@ vuna_Vunac_x46_Base_x46_Capabilities_x46_wasmCapabilityOf:
   ret
 .globl vuna_Vunac_x46_Base_x46_Capabilities_x46_nativeCapabilityOf
 vuna_Vunac_x46_Base_x46_Capabilities_x46_nativeCapabilityOf:
+  mov rax, 8942
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -149,6 +153,8 @@ vuna_Vunac_x46_Base_x46_Capabilities_x46_nativeCapabilityOf:
   ret
 .globl vuna_Vunac_x46_Base_x46_Capabilities_x46_targetCapabilityOf
 vuna_Vunac_x46_Base_x46_Capabilities_x46_targetCapabilityOf:
+  mov rax, 8943
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -192,6 +198,8 @@ vuna_Vunac_x46_Base_x46_Capabilities_x46_targetCapabilityOf:
   ret
 .globl vuna_Vunac_x46_Base_x46_Capabilities_x46_capabilityOf
 vuna_Vunac_x46_Base_x46_Capabilities_x46_capabilityOf:
+  mov rax, 8944
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -230,6 +238,8 @@ vuna_Vunac_x46_Base_x46_Capabilities_x46_capabilityOf:
   ret
 .globl vuna_Vunac_x46_Base_x46_Capabilities_x46_isUnavailable
 vuna_Vunac_x46_Base_x46_Capabilities_x46_isUnavailable:
+  mov rax, 8945
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -258,6 +268,8 @@ vuna_Vunac_x46_Base_x46_Capabilities_x46_isUnavailable:
   ret
 .globl vuna_Vunac_x46_Base_x46_Capabilities_x46_rowCapabilityWarnings
 vuna_Vunac_x46_Base_x46_Capabilities_x46_rowCapabilityWarnings:
+  mov rax, 8946
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96

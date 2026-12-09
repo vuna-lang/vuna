@@ -6,6 +6,8 @@
 .section .text
 .globl vuna_Vunac_x46_Builtin_x46_builtinModuleNames
 vuna_Vunac_x46_Builtin_x46_builtinModuleNames:
+  mov rax, 6496
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -28,6 +30,8 @@ vuna_Vunac_x46_Builtin_x46_builtinModuleNames:
   ret
 .globl vuna_Vunac_x46_Builtin_x46_isBuiltinModule
 vuna_Vunac_x46_Builtin_x46_isBuiltinModule:
+  mov rax, 6497
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16

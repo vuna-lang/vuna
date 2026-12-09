@@ -6,10 +6,14 @@
 .section .text
 .globl vuna_Vunac_x46_Loader_x46_ContentAddress_x46_addrSchema
 vuna_Vunac_x46_Loader_x46_ContentAddress_x46_addrSchema:
+  mov rax, 5416
+  mov [rip + rt_alloc_owner], rax
   lea rax, [rip + .Llit_0]
   ret
 .globl vuna_Vunac_x46_Loader_x46_ContentAddress_x46_hashHex
 vuna_Vunac_x46_Loader_x46_ContentAddress_x46_hashHex:
+  mov rax, 5417
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -26,6 +30,8 @@ vuna_Vunac_x46_Loader_x46_ContentAddress_x46_hashHex:
   jmp vuna_Vunac_x46_Base_x46_Hash_x46_digestHex
 .globl vuna_Vunac_x46_Loader_x46_ContentAddress_x46_addrOf
 vuna_Vunac_x46_Loader_x46_ContentAddress_x46_addrOf:
+  mov rax, 5418
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -80,6 +86,8 @@ vuna_Vunac_x46_Loader_x46_ContentAddress_x46_addrOf:
   jmp vuna_Vunac_x46_Loader_x46_ContentAddress_x46_hashHex
 .globl vuna_Vunac_x46_Loader_x46_ContentAddress_x46_importNameOf
 vuna_Vunac_x46_Loader_x46_ContentAddress_x46_importNameOf:
+  mov rax, 5419
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -101,6 +109,8 @@ vuna_Vunac_x46_Loader_x46_ContentAddress_x46_importNameOf:
   ret
 .globl vuna_Vunac_x46_Loader_x46_ContentAddress_x46_exportItemDep
 vuna_Vunac_x46_Loader_x46_ContentAddress_x46_exportItemDep:
+  mov rax, 5420
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -164,6 +174,8 @@ vuna_Vunac_x46_Loader_x46_ContentAddress_x46_exportItemDep:
   ret
 .globl vuna_Vunac_x46_Loader_x46_ContentAddress_x46_dedupNames
 vuna_Vunac_x46_Loader_x46_ContentAddress_x46_dedupNames:
+  mov rax, 5421
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -237,6 +249,8 @@ vuna_gv_Vunac_x46_Loader_x46_ContentAddress_x46_exportItemDep:
   jmp vuna_Vunac_x46_Loader_x46_ContentAddress_x46_exportItemDep
 .globl vuna_Vunac_x46_Loader_x46_ContentAddress_x46_importNamesOfHeader
 vuna_Vunac_x46_Loader_x46_ContentAddress_x46_importNamesOfHeader:
+  mov rax, 5422
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80

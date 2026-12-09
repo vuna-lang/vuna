@@ -126,6 +126,8 @@
 .section .text
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_firstMissingDep
 vuna_Vuna_x46_Ir_x46_Validate_x46_firstMissingDep:
+  mov rax, 4912
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -232,6 +234,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_firstMissingDep:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_firstUnorderedDepGo
 vuna_Vuna_x46_Ir_x46_Validate_x46_firstUnorderedDepGo:
+  mov rax, 4913
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -324,6 +328,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_firstUnorderedDepGo:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_firstUnorderedDep
 vuna_Vuna_x46_Ir_x46_Validate_x46_firstUnorderedDep:
+  mov rax, 4914
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -375,6 +381,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkGroupOrderGo_lam22:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_checkGroupOrderGo
 vuna_Vuna_x46_Ir_x46_Validate_x46_checkGroupOrderGo:
+  mov rax, 4915
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -502,6 +510,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkGroupOrderGo:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_checkGroupOrder
 vuna_Vuna_x46_Ir_x46_Validate_x46_checkGroupOrder:
+  mov rax, 4916
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -517,7 +527,7 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkGroupOrder:
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-40]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9308
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9319
   mov qword ptr [rbp-56], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-64], rax
@@ -529,6 +539,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkGroupOrder:
   jmp vuna_Vuna_x46_Ir_x46_Validate_x46_checkGroupOrderGo
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_irSaturatedArity
 vuna_Vuna_x46_Ir_x46_Validate_x46_irSaturatedArity:
+  mov rax, 4917
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -574,6 +586,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_irSaturatedArity:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_checkSymbolRefs
 vuna_Vuna_x46_Ir_x46_Validate_x46_checkSymbolRefs:
+  mov rax, 4918
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -709,6 +723,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkSymbolRefs:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_maybeRunMain
 vuna_Vuna_x46_Ir_x46_Validate_x46_maybeRunMain:
+  mov rax, 4919
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -752,6 +768,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_maybeRunMain:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_targetSymbols
 vuna_Vuna_x46_Ir_x46_Validate_x46_targetSymbols:
+  mov rax, 4920
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 256
@@ -862,6 +880,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_targetSymbols:
   jmp vuna_Base_x46_Data_x46_List_x46_append
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_firstUnsupported
 vuna_Vuna_x46_Ir_x46_Validate_x46_firstUnsupported:
+  mov rax, 4921
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -931,6 +951,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_firstUnsupported:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_validateTarget
 vuna_Vuna_x46_Ir_x46_Validate_x46_validateTarget:
+  mov rax, 4922
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -1004,6 +1026,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_validateTarget:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_irTyArrowArity
 vuna_Vuna_x46_Ir_x46_Validate_x46_irTyArrowArity:
+  mov rax, 4923
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1043,6 +1067,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_irTyArrowArity:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_checkDefArityVsSig
 vuna_Vuna_x46_Ir_x46_Validate_x46_checkDefArityVsSig:
+  mov rax, 4924
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -1183,6 +1209,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkDefArityVsSig:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_countKeptFlags
 vuna_Vuna_x46_Ir_x46_Validate_x46_countKeptFlags:
+  mov rax, 4925
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1237,6 +1265,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_countKeptFlags:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_checkCtorArity
 vuna_Vuna_x46_Ir_x46_Validate_x46_checkCtorArity:
+  mov rax, 4926
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 192
@@ -1394,6 +1424,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkCtorArity:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_anyErasedBinder
 vuna_Vuna_x46_Ir_x46_Validate_x46_anyErasedBinder:
+  mov rax, 4927
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1445,6 +1477,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_anyErasedBinder:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_memBinderId
 vuna_Vuna_x46_Ir_x46_Validate_x46_memBinderId:
+  mov rax, 4928
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -1520,6 +1554,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_memBinderId:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_checkBinderIds
 vuna_Vuna_x46_Ir_x46_Validate_x46_checkBinderIds:
+  mov rax, 4929
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -1619,6 +1655,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkBinderIds:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_tyDeclArityOf
 vuna_Vuna_x46_Ir_x46_Validate_x46_tyDeclArityOf:
+  mov rax, 4930
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 208
@@ -1781,6 +1819,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_tyDeclArityOf:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_listLength
 vuna_Vuna_x46_Ir_x46_Validate_x46_listLength:
+  mov rax, 4931
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1853,6 +1893,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkTyArityIn_lam160:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_checkTyArityIn
 vuna_Vuna_x46_Ir_x46_Validate_x46_checkTyArityIn:
+  mov rax, 4932
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 368
@@ -2293,6 +2335,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkTyArityListIn_lam190:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_checkTyArityListIn
 vuna_Vuna_x46_Ir_x46_Validate_x46_checkTyArityListIn:
+  mov rax, 4933
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -2374,6 +2418,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkTyArityListIn:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_checkTyArity
 vuna_Vuna_x46_Ir_x46_Validate_x46_checkTyArity:
+  mov rax, 4934
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -2396,6 +2442,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkTyArity:
   jmp vuna_Vuna_x46_Ir_x46_Validate_x46_checkTyArityIn
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_checkDefTy
 vuna_Vuna_x46_Ir_x46_Validate_x46_checkDefTy:
+  mov rax, 4935
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -2511,6 +2559,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkAppTy_lam206:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_checkAppTy
 vuna_Vuna_x46_Ir_x46_Validate_x46_checkAppTy:
+  mov rax, 4936
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -2577,6 +2627,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkAppTy:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_checkIrTyM
 vuna_Vuna_x46_Ir_x46_Validate_x46_checkIrTyM:
+  mov rax, 4937
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -2623,6 +2675,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkIrTyM:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_checkNodeTy
 vuna_Vuna_x46_Ir_x46_Validate_x46_checkNodeTy:
+  mov rax, 4938
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -2696,6 +2750,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkBinderTysList_lam232:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_checkBinderTysList
 vuna_Vuna_x46_Ir_x46_Validate_x46_checkBinderTysList:
+  mov rax, 4939
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -2864,6 +2920,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkBinderTysOf_lam236:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_checkBinderTysOf
 vuna_Vuna_x46_Ir_x46_Validate_x46_checkBinderTysOf:
+  mov rax, 4940
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -2918,6 +2976,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkAltBinderTys_lam240:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_checkAltBinderTys
 vuna_Vuna_x46_Ir_x46_Validate_x46_checkAltBinderTys:
+  mov rax, 4941
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -3001,6 +3061,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkAltBinderTys:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_checkAltBinderTysM
 vuna_Vuna_x46_Ir_x46_Validate_x46_checkAltBinderTysM:
+  mov rax, 4942
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -3052,6 +3114,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkAltBinderTysM:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_checkTyArityList
 vuna_Vuna_x46_Ir_x46_Validate_x46_checkTyArityList:
+  mov rax, 4943
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -3074,6 +3138,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkTyArityList:
   jmp vuna_Vuna_x46_Ir_x46_Validate_x46_checkTyArityListIn
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_checkTyArityListM
 vuna_Vuna_x46_Ir_x46_Validate_x46_checkTyArityListM:
+  mov rax, 4944
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -3222,6 +3288,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkCtorTys_lam255:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_checkCtorTys
 vuna_Vuna_x46_Ir_x46_Validate_x46_checkCtorTys:
+  mov rax, 4945
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -3472,6 +3540,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkNodeBinderTys_lam294:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_checkNodeBinderTys
 vuna_Vuna_x46_Ir_x46_Validate_x46_checkNodeBinderTys:
+  mov rax, 4946
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 560
@@ -3922,6 +3992,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkBinderTysWork_lam302:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_checkBinderTysWork
 vuna_Vuna_x46_Ir_x46_Validate_x46_checkBinderTysWork:
+  mov rax, 4947
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -4217,6 +4289,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkBinderTys_lam306:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_checkBinderTys
 vuna_Vuna_x46_Ir_x46_Validate_x46_checkBinderTys:
+  mov rax, 4948
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -4337,6 +4411,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkDeclCtorSlots_lam318:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_checkDeclCtorSlots
 vuna_Vuna_x46_Ir_x46_Validate_x46_checkDeclCtorSlots:
+  mov rax, 4949
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -4447,6 +4523,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkDeclCtorSlots:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_checkDeclSlots
 vuna_Vuna_x46_Ir_x46_Validate_x46_checkDeclSlots:
+  mov rax, 4950
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -4577,6 +4655,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_validateTyDeclsGo_lam331:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_validateTyDeclsGo
 vuna_Vuna_x46_Ir_x46_Validate_x46_validateTyDeclsGo:
+  mov rax, 4951
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -4653,6 +4733,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_validateTyDeclsGo:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_validateTyDecls
 vuna_Vuna_x46_Ir_x46_Validate_x46_validateTyDecls:
+  mov rax, 4952
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -4667,6 +4749,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_validateTyDecls:
   jmp vuna_Vuna_x46_Ir_x46_Validate_x46_validateTyDeclsGo
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_scopedFuelOf
 vuna_Vuna_x46_Ir_x46_Validate_x46_scopedFuelOf:
+  mov rax, 4953
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -4692,6 +4776,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_scopedFuelOf:
   jmp rt_add
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_maybeAlts
 vuna_Vuna_x46_Ir_x46_Validate_x46_maybeAlts:
+  mov rax, 4954
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -4735,6 +4821,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_maybeAlts:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_altWork
 vuna_Vuna_x46_Ir_x46_Validate_x46_altWork:
+  mov rax, 4955
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -4919,6 +5007,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_scopedChildren_lam392:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_scopedChildren
 vuna_Vuna_x46_Ir_x46_Validate_x46_scopedChildren:
+  mov rax, 4956
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -5634,10 +5724,14 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_scopedChildren:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_sameBinder
 vuna_Vuna_x46_Ir_x46_Validate_x46_sameBinder:
+  mov rax, 4957
+  mov [rip + rt_alloc_owner], rax
   lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Ir_x46_Model_x46_sameBinderId_2]
   ret
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_memBinder
 vuna_Vuna_x46_Ir_x46_Validate_x46_memBinder:
+  mov rax, 4958
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -5691,6 +5785,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_memBinder:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_checkScopedWork
 vuna_Vuna_x46_Ir_x46_Validate_x46_checkScopedWork:
+  mov rax, 4959
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -5844,6 +5940,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkScopedDefs_lam420:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_checkScopedDefs
 vuna_Vuna_x46_Ir_x46_Validate_x46_checkScopedDefs:
+  mov rax, 4960
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 192
@@ -5980,6 +6078,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkScopedDefs:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_checkScopedUnit
 vuna_Vuna_x46_Ir_x46_Validate_x46_checkScopedUnit:
+  mov rax, 4961
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -6214,6 +6314,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_validateUnit_lam425:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_validateUnit
 vuna_Vuna_x46_Ir_x46_Validate_x46_validateUnit:
+  mov rax, 4962
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -6271,6 +6373,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_validateUnit:
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_validateProgram
 vuna_Vuna_x46_Ir_x46_Validate_x46_validateProgram:
+  mov rax, 4963
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -6389,6 +6493,8 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_validateScopedDefs_lam438:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_validateScopedDefs
 vuna_Vuna_x46_Ir_x46_Validate_x46_validateScopedDefs:
+  mov rax, 4964
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
