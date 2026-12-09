@@ -24,5 +24,6 @@ plugin-kit	1
 repl	5
 target-ocaml	118
 target-wasm	289
+target-llvm	95
 toolchain	19
 toolkit	15

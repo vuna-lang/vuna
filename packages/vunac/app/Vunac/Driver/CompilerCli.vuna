@@ -48,7 +48,7 @@ import Base.Effect.Tty as EffTty
 
 -- | CLI 辅助：compilerUsageLines（参数/退出码约定见 tooling.md）。
 export compilerUsageLines : String -> String
-compilerUsageLines prog = """  ${prog} compile [--no-print] [--release] [--opt N] [--target ocaml|wasm|native] (<entry.vuna> | <package-dir>) <out-dir>
+compilerUsageLines prog = """  ${prog} compile [--no-print] [--release] [--opt N] [--target ocaml|wasm|native|llvm] (<entry.vuna> | <package-dir>) <out-dir>
   ${prog} check [--release] [--continue-on-error] [--fix] [--lib|--app|--tests|--all] (<file.vuna> | <package-dir>)
   <file.vuna>            带 module 头时按库模块检查（包上下文），否则按入口文件
   --lib                  检查库面（[export].modules；无 [export] 的入口包检查 lib/ 全部模块；默认；纯入口包无 lib 时默认回退 --app）
@@ -57,7 +57,7 @@ compilerUsageLines prog = """  ${prog} compile [--no-print] [--release] [--opt N
   --all                  等价于 --lib --app --tests；多个 scope flag 可叠加
   --fix                  应用可安全自动修复的 warning suggestion（当前：未使用 import）
   ${prog} build [--release] [--continue-on-error] [--opt N] (<file.vuna> | <package-dir>)
-  ${prog} pack [--release] [--no-compile] [--opt N] [--out DIR] [--package NAME] [--entry FILE] [--target ocaml|wasm|native] [--wasm-opt N] [DIR]
+  ${prog} pack [--release] [--no-compile] [--opt N] [--out DIR] [--package NAME] [--entry FILE] [--target ocaml|wasm|native|llvm] [--wasm-opt N] [DIR]
   --no-print             编译生成的程序不打印 main 结果（默认打印）
   --release              发布构建：拒绝 assert / todo 等调试专用构造
   --opt N                vuna 侧 IR 优化级别（0–3，默认 2；O2 = 既有链）
@@ -848,7 +848,7 @@ compileParse prog printResult entry outDir args o =
 
 -- | `--target` 的合法取值（未知目标必须是参数错误，不得静默回落到 OCaml）。
 isKnownTarget : String -> Bool
-isKnownTarget t = t == "ocaml" || t == "wasm" || t == "native"
+isKnownTarget t = t == "ocaml" || t == "wasm" || t == "native" || t == "llvm"
 
 compileFinish : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> Bool -> Maybe String -> Maybe String -> CliOpts -> Eff r (Int, CliOpts)
 compileFinish prog printResult Nothing outDir o = withOpts o (usageErr prog)
@@ -1876,17 +1876,43 @@ buildOutDir : Bool -> Maybe String -> Package -> String
 buildOutDir multiOut (Just out) pkg = if multiOut then "${out}/${packageName pkg}" else out
 buildOutDir _ Nothing pkg = "${packageDir pkg}/.output"
 
--- | native / wasm 的 build：`compileBackend` 产后端文件集与 build.sh；非 `--no-compile`
+-- | LLVM 产物的 `build.sh`：`clang` 把程序 IR 与运行期 C 一起编成可执行文件。
+llvmBuildScript : String -> String
+llvmBuildScript name =
+  "#!/bin/sh\nset -eu\ncd \"$(dirname \"$0\")\"\nclang -Wno-override-module -O2 -o \"bin/${name}\" main.ll runtime.c\n"
+
+-- | 后端目标的产物路径：wasm 是 `.wat`/`.wasm`，native 与 llvm 是 `bin/<name>`。
+backendWrittenPath : String -> String -> String
+backendWrittenPath target outDir =
+  if target == "wasm" then "${outDir}/main.wat" else "${outDir}/build.sh"
+
+backendArtifactPath : String -> String -> String -> String
+backendArtifactPath target outDir name =
+  if target == "wasm" then "${outDir}/main.wasm" else "${outDir}/bin/${name}"
+
+backendNeedsBinDir : String -> Bool
+backendNeedsBinDir target = target == "native" || target == "llvm"
+
+backendBuildScript : String -> String -> List String -> Int -> String
+backendBuildScript "native" name files _ = nativeBuildScript name files
+backendBuildScript "wasm" _ _ optLevel = wasmBuildScript optLevel
+backendBuildScript _ name _ _ = llvmBuildScript name
+
+backendBuildFailedMsg : String -> Int -> String
+backendBuildFailedMsg "native" c = "native link failed: cc exited ${strFromInt c}\n"
+backendBuildFailedMsg "wasm" c = "wasm assembly failed: build.sh exited ${strFromInt c}\n"
+backendBuildFailedMsg _ c = "llvm link failed: clang exited ${strFromInt c}\n"
+
+-- | native / wasm / llvm 的 build：`compileBackend` 产后端文件集与 build.sh；非 `--no-compile`
 -- 时跑 build.sh 链接 / 汇编，再统一消费告警。
 buildBackendOne : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> Bool -> Bool -> Maybe String -> Package -> CliOpts -> Eff r (Int, CliOpts)
 buildBackendOne ctx target entry noCompile multiOut outM pkg o =
   let
     name = packageName pkg
-    isNative = target == "native"
     outDir = buildOutDir multiOut outM pkg
     scriptPath = "${outDir}/build.sh"
-    writtenPath = if isNative then scriptPath else "${outDir}/main.wat"
-    artifactPath = if isNative then "${outDir}/bin/${name}" else "${outDir}/main.wasm"
+    writtenPath = backendWrittenPath target outDir
+    artifactPath = backendArtifactPath target outDir name
   in do
     r <- compileBackendWith (cliOptLevel o) ctx target entry True outDir
     case r of
@@ -1894,7 +1920,7 @@ buildBackendOne ctx target entry noCompile multiOut outM pkg o =
       OkC p =>
         let
           files = firstOf p
-          scriptBytes = if isNative then nativeBuildScript name files else wasmBuildScript o.optWasmOpt
+          scriptBytes = backendBuildScript target name files o.optWasmOpt
         in do
           bid <- buildIdForEff (packageContext pkg)
           _ <- fsWriteFile "${outDir}/build-id" "${bid}\n"
@@ -1906,7 +1932,7 @@ buildBackendOne ctx target entry noCompile multiOut outM pkg o =
                 pure 0
             else
               do
-                _ <- if isNative then ensureDirPath "${outDir}/bin" else pure 0
+                _ <- if backendNeedsBinDir target then ensureDirPath "${outDir}/bin" else pure 0
                 c <- childRunIn outDir ["sh", "build.sh"]
                 if c == 0 then
                   do
@@ -1914,7 +1940,7 @@ buildBackendOne ctx target entry noCompile multiOut outM pkg o =
                     pure 0
                 else
                   do
-                    _ <- consolePrint (if isNative then "native link failed: cc exited ${strFromInt c}\n" else "wasm assembly failed: build.sh exited ${strFromInt c}\n")
+                    _ <- consolePrint (backendBuildFailedMsg target c)
                     pure 1
           if code == 0 then finishWarningsDir (secondOf p) o outDir 0 else pure (1, o)
 
@@ -1992,6 +2018,7 @@ buildOneGo noCompile multiOut outM entryM pkg o =
             case o.optTarget of
               "wasm" => buildBackendOne ctx "wasm" entry noCompile multiOut outM pkg o
               "native" => buildBackendOne ctx "native" entry noCompile multiOut outM pkg o
+              "llvm" => buildBackendOne ctx "llvm" entry noCompile multiOut outM pkg o
               _ => buildOcamlOne ctx entry noCompile multiOut outM pkg o
     else
       withOpts o (printErr "no such entry file: ${entry}")

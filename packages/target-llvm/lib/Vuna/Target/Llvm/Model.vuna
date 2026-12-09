@@ -1,0 +1,126 @@
+-- | LLVM 后端的数据模型：封闭的错误类型、族形状表与发射状态。
+--
+-- 产物是文本 LLVM IR（`.ll`）加一份 C 运行期（`runtime.c`）；汇编与链接交给 `clang`。
+-- 值表示与 OCaml 参考实现一致：Int/Nat/Bool 是 63-bit 打标整数，其余值是指向
+-- `[8 字节头][字段…]` 堆块的指针。本模块不 import Core / Elab / Intrinsics。
+module Vuna.Target.Llvm.Model where
+
+import Base
+import Base.Data.List as List
+import Base.Data.Maybe as Maybe
+import Base.Data.Result as Result
+import Base.Data.String as String
+import Vuna.Ir.Model
+
+-- | 后端的可预期失败：目标能力限制 / 不支持的输入。
+export data LlvmErr(..) : Type where
+  LlvmUnsupported : String -> LlvmErr
+  LlvmInternal : String -> LlvmErr
+
+export llvmErrText : LlvmErr -> String
+llvmErrText (LlvmUnsupported msg) = msg
+llvmErrText (LlvmInternal msg) = "internal llvm backend error: " ++ msg
+
+-- | 变体构造子的运行时形状。
+export record CtorShape(..) where
+  csTag : Int
+  csArity : Int
+
+-- | 一个数据族的运行时形状：变体记构造子表，record 记字段名到下标。
+export record FamShape(..) where
+  fsName : String
+  fsCtors : List (String, CtorShape)
+  fsFields : List (String, Int)
+  fsSize : Int
+
+count : List a -> Int
+count [] = 0
+count (_ :: xs) = 1 + count xs
+
+indexedMap : (Int -> a -> b) -> List a -> List b
+indexedMap f xs = map2From 0 f xs
+
+map2From : Int -> (Int -> a -> b) -> List a -> List b
+map2From _ _ [] = []
+map2From i f (x :: xs) = f i x :: map2From (i + 1) f xs
+
+variantShape : String -> List (String, List IrTy) -> FamShape
+variantShape name ctors =
+  FamShape name (indexedMap (\i => \c => (firstOf c, CtorShape i (count (secondOf c)))) ctors) [] 0
+
+recordShape : String -> List (Int, String) -> List IrTy -> FamShape
+recordShape name fields tys =
+  FamShape name [] (map (\f => (secondOf f, firstOf f)) fields) (count tys)
+
+-- | 本单元的数据族形状表。
+export famShapesOf : List IrTyDecl -> List FamShape
+famShapesOf [] = []
+famShapesOf (d :: rest) =
+  case d of
+    IrVariantDecl name _ ctors => variantShape name ctors :: famShapesOf rest
+    IrRecordDecl name _ fields tys => recordShape name fields tys :: famShapesOf rest
+    IrUnboxedDecl _ _ _ => famShapesOf rest
+
+export famShapeOf : String -> List FamShape -> Maybe FamShape
+famShapeOf name [] = Nothing
+famShapeOf name (f :: rest) = if f.fsName == name then Just f else famShapeOf name rest
+
+-- | record 字段名 → 下标。
+export fieldIndexOf : String -> FamShape -> Maybe Int
+fieldIndexOf field f = List.lookupPair field f.fsFields
+
+-- | 变体构造子 → 形状。
+export ctorShapeOf : String -> FamShape -> Maybe CtorShape
+ctorShapeOf ctor f = List.lookupPair ctor f.fsCtors
+
+-- ---------------------------------------------------------------
+-- 发射状态
+-- ---------------------------------------------------------------
+--
+-- 反例：箭头函数没有任何逃逸状态；这里只把「全局命名计数 + 已生成的函数文本 +
+-- 字符串常量池」放在状态里，作用域（可见 binder）作为参数显式传入。
+export record LlState(..) where
+  -- | 下一个可用编号（临时值 / 基本块 / lambda 函数）。
+  lsNext : Int
+  -- | 已生成的顶层函数文本（lambda 代码函数），渲染时按逆序接在 init 函数之后。
+  lsFuncs : List String
+  -- | 字符串常量池：每个条目的文本是一整行 `@.str.N = …`。
+  lsStrs : List String
+  lsStrNext : Int
+  -- | 已引用的 C 运行期符号声明（整行 `declare …`），渲染时去重输出。
+  lsDecls : List String
+
+export emptyLlState : LlState
+emptyLlState = LlState 0 [] [] 0 []
+
+export freshId : LlState -> (Int, LlState)
+freshId st = (st.lsNext, { st | lsNext = st.lsNext + 1 })
+
+-- | 一次表达式发射的结果：按序的指令行、结果 SSA 操作数、更新后的状态。
+export record Emitted(..) where
+  emLines : List String
+  emVal : String
+  emState : LlState
+
+-- | case 的一个已识别变体分支：目标标签、分支体与运行时 tag。
+export record CaseArm(..) where
+  armLabel : String
+  armAlt : IrAlt
+  armTag : Int
+
+export emitPure : List String -> String -> LlState -> Emitted
+emitPure lines v st = Emitted lines v st
+
+export bindE : Result Emitted -> (List String -> String -> LlState -> Result a) -> Result a
+bindE (Err e) _ = Err e
+bindE (Ok em) k = k em.emLines em.emVal em.emState
+
+export tmpName : String -> Int -> String
+tmpName prefix n = "%" ++ prefix ++ strFromInt n
+
+export blockName : Int -> String
+blockName n = "L" ++ strFromInt n
+
+-- | 打标：`(n << 1) | 1`（63-bit Int / Nat / Bool 的共同表示）。
+export taggedConst : Int -> String
+taggedConst n = strFromInt ((n * 2) + 1)
