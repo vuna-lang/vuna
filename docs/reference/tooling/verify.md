@@ -42,7 +42,7 @@ profile 是一组预算内的选择规则，不是检查清单：
 
 预算由 planner 强制：选定条目累计的 `estimatedSeconds` 超出 profile 预算时，planner 把放不下的
 检查移入 `deferred[]`，并标注承接它下一个 profile。`main` 保底覆盖全部 `fast` + `standard`，
-`nightly` 覆盖全部；`pr` 的 `slow` 只取样本，未被选中的 `slow` 由 `main` / `nightly` 承接。
+`nightly` 覆盖全部；`pr` 的 `slow` 只取 `sample = true` 的样本（当前 registry 未登记样本），其余 `slow` 由 `main` / `nightly` 承接。
 
 ## registry v2 单条示例
 
