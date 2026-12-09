@@ -71,20 +71,20 @@ nix run .#vuna-run-tests -- --only <owner/family>   # 按 owner/family 跑原生
 ## CI 口径（PR）
 
 ```console
-nix develop .#check -c vuna-dev checks run --group pr                   # 快速检查：fmt + lint + 自检
-nix run .#vuna-dev -- checks plan type:bug pkg:compiler  # 预览 PR 会选的增量检查
-nix run .#vuna-dev -- checks plan type:bug pkg:compiler | sed 's/^check://' | xargs nix develop .#check -c vuna-dev checks run
-nix develop .#check-native -c vuna-dev checks run --group deep                 # 完整便宜门禁（静态 / 诊断 / 增长 / seed-selfhost）
-nix develop .#check -c vuna-dev checks run --group suite                # ocaml suite（fast + integration + e2e）
+nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main                   # 快速检查：fmt + lint + 自检
+nix run .#vuna-dev -- verify plan --label type:bug --label pkg:compiler  # 预览 PR 会选的增量检查
+nix run .#vuna-dev -- verify plan --label type:bug --label pkg:compiler | sed 's/^check://' | xargs nix develop .#check -c vuna-dev verify run
+nix develop .#check-native -c vuna-dev verify run --profile nightly                 # 完整便宜门禁（静态 / 诊断 / 增长 / seed-selfhost）
+nix develop .#check -c vuna-dev verify run --profile nightly                # ocaml suite（fast + integration + e2e）
 nix run .#vuna-run-tests             # 全量 suite（本地 runner）
-nix run .#vuna-dev -- checks plan --list    # 查看登记与分组
+nix run .#vuna-dev -- verify list    # 查看登记与分组
 ```
 
-- GitHub 上 PR 的**必需检查是 `pr / run` 与 `gates / run`**；`gates` 按 `type` + `pkg` /
+- GitHub 上 PR 的**必需检查是 `verify / gate`**；`gates` 按 `type` + `pkg` /
   `area` 自动选择检查（计划里的完整 gate / e2e 由 `suite` matrix 按 shard 并行，
-  `gates / run` 收齐结论），标签由 `pr-triage` 维护（技能 `vuna-pr`）。
-- `deep` / `suite` / `browser` 标签仍可手动强制整组；`backends` / `native` 只在定时 /
-  手动（以及本地 `nix develop .#check -c vuna-dev checks run --group backends` / `nix run .#ci -- native`）跑。
+  `verify / gate` 收齐结论），标签由 `pr-triage` 维护（技能 `vuna-pr`）。
+- `main` / `nightly` profile 标签仍可手动强制整组；`backends` / `native` 只在定时 /
+  手动（以及本地 `nix develop .#check -c vuna-dev verify run --check vuna-tests-wasm --check vuna-tests-native` / `nix run .#vuna-dev -- verify run --check vuna-native-conformance`）跑。
 - 清单、分组与选择规则见
   [`docs/reference/tooling/testing-gates.md`](../../docs/reference/tooling/testing-gates.md) 与
   [`docs/reference/process/github.md`](../../docs/reference/process/github.md)。

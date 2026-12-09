@@ -139,7 +139,7 @@ vuna-dev obs run|summarize|validate|convert
 ```
 
 **为什么这样分组**：顶层只放「用户在自己项目上会跑的命令」。conformance suite 的
-family / tier / matrix 词汇、`VUNA_OBS` 自采样、错误码枚举文档生成都只对 vuna 仓库成立，
+family / cost / matrix 词汇、`VUNA_OBS` 自采样、错误码枚举文档生成都只对 vuna 仓库成立，
 放进 `dev` 后产品帮助只有十几行。边界由 `checks/lib/product-boundary.sh` 守卫：
 产品侧模块不得 import `Vuna.Dev.Cli`，顶层分发表是唯一同时接两侧的地方。
 
@@ -154,7 +154,7 @@ family / tier / matrix 词汇、`VUNA_OBS` 自采样、错误码枚举文档生�
 | `--jobs auto\|N` | 并行度（`test`；未给出时用 `[test].jobs`，`auto` 强制探测） |
 | `--timeout SECS` | 单个 case 预算的上限（`test`；更紧的 family `timeout` 仍生效） |
 | `--shard i/N` | 把选中 case 按耗时均分成 N 份、只跑第 i 份（`test`；CI 并行分片） |
-| `--filter` / `--select` / `--ignore` / `--only` / `--tier` / `--matrix` / `--backend` | 可重复筛选（按命令声明） |
+| `--filter` / `--select` / `--ignore` / `--only` / `--cost` / `--matrix` / `--backend` | 可重复筛选（按命令声明） |
 | `--lib` / `--app` / `--tests` / `--all` | `check` 的检查面（默认 `--lib`；多个可叠加，`--all` = 三者全开） |
 | `--release` | 发布构建；只对构建类命令合法 |
 | `--explain` | 逐模块输出 `hit` / `stale:<原因>`（`check` / `build` / `pack`；文本格式） |

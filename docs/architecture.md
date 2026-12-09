@@ -332,7 +332,7 @@ seed 闭包时再加 `checks.seed-selfhost`。默认先跑小范围，合并前�
 | 文档 | `checks.vuna-docs-lint` + `check:context-budget` |
 
 ```console
-nix run .#vuna-run-tests -- --area toolchain --tier fast
+nix run .#vuna-run-tests -- --area toolchain --cost fast
 nix run .#vuna-run-tests -- --only <owner/family>
 ```
 

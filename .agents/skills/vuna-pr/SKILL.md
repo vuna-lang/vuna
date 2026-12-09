@@ -27,7 +27,7 @@ In progress。
 git fetch origin
 git rebase origin/main      # 可选：只为整理历史；不要求追上最新 main
 git rebase -i origin/main
-nix develop .#check -c vuna-dev checks run --group pr
+nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main
 ```
 
 - 不留 `fixup!` / `squash!` / `WIP`；分支线性：`git rev-list --merges origin/main..HEAD` 无输出。
@@ -48,15 +48,15 @@ scripts/github/pr.sh open --body-file /tmp/opencode/pr-body.md [--issue N | --no
 ## 3. 门禁：自动计划
 
 ```console
-nix run .#vuna-dev -- checks plan type:bug pkg:compiler   # 本 PR 会跑什么
+nix run .#vuna-dev -- verify plan --label type:bug --label pkg:compiler   # 本 PR 会跑什么
 gh pr checks <n>
 scripts/github/pr.sh wait <n>
 ```
 
-- 必需检查是 `pr / run` 与 `gates / run`；`pr-triage` 自动维护 type / pkg / area。
-- 不手工加 `deep` / `suite`；需要强制整组时才加标签并 `gh workflow run gates.yml --ref <branch>`。
+- 必需检查是 `verify / gate`；`pr-triage` 自动维护 type / pkg / area。
+- 不手工加 `main` / `nightly` profile；需要强制整组时才加标签并 `gh workflow run verify.yml --ref <branch>`。
 - `backend` / `native` 不进 PR 门禁；改后端时本地跑
-  `nix develop .#check -c vuna-dev checks run --group backends` / `nix run .#ci -- native`，
+  `nix develop .#check -c vuna-dev verify run --check vuna-tests-wasm --check vuna-tests-native` / `nix run .#vuna-dev -- verify run --check vuna-native-conformance`，
   并在 PR 描述里写清。
 
 ## 4. 更新 PR
@@ -84,7 +84,7 @@ scripts/github/pr.sh wait <n>
 - hold 用 `blocked` / `needs-info` 或 draft；解除后重新 arm。
 - 队列移除先看原因：冲突才 rebase，检查失败就修，超时重新 arm。
 - `CLEAN` 但不入队：GitHub 回归，用 `merge-queue.sh sweep` / `enqueue`；
-  `BLOCKED` + Expected：`gh workflow run gates.yml --ref <branch>`。
+  `BLOCKED` + Expected：`gh workflow run verify.yml --ref <branch>`。
 - 合并后主仓 `git pull --ff-only`，再按技能 `worktree` teardown。
 
 ## 6. 阶段流水线
@@ -118,6 +118,6 @@ ruleset 没有 bypass。CI 自身坏了导致无法合并时：确认不是代�
 - 分支 → main
 - 提交：<sha> <subject> …
 - 标签：type / pkg / area / 手动 gate
-- 门禁：pr / run 绿；gates / run 绿或失败原因
+- 门禁：verify / gate 绿；verify / gate 绿或失败原因
 - 状态：auto-merge 已 arm / 队列 position N / 已合并 <sha> / 已 hold（原因）
 ```

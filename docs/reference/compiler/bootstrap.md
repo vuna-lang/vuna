@@ -86,13 +86,13 @@ vuna 模块对应一个 OCaml 模块（`.ml`），外加共享 runtime 模块、
 # 前提：当前 seed 能编译当前源码（否则先按「旧种子能编译新源码」规则把源码落到旧语法）
 nix build .#vunac-ocaml --out-link result-compiler  # 固定二进制：out-link 可能指向旧产物
 sh nix/seed/rotate.sh ./result-compiler/bin/vunac   # 生成 → TCB + fixed point 校验 → 替换 seed-ocaml/
-nix develop .#check -c vuna-dev checks run seed-selfhost
+nix develop .#check -c vuna-dev verify run seed-selfhost
 git diff seed-ocaml/                            # 确认变化可解释（文件集 + 路径/代码变化）
 
 # 同一 PR 继续轮换 native 种子
 nix build .#vunac-ocaml-with-native --out-link result-compiler
 sh nix/seed/rotate-native.sh ./result-compiler/bin/vunac
-nix develop .#check-native -c vuna-dev checks run seed-native-selfhost
+nix develop .#check-native -c vuna-dev verify run seed-native-selfhost
 git diff seed-native/
 
 git add seed-ocaml/ nix/seed/files.txt nix/seed/rotation.txt \

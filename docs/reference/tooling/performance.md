@@ -40,7 +40,7 @@ IR 视图见 [debugging.md](debugging.md)；门禁分组见 [testing-gates.md](t
   `wasm`，各测墙钟、CPU（user+sys）、峰值 RSS，三者在同一次运行里由 `bench/lib/timestat` 采出；
   每个后端对两个对照组各给一套比值（`wall` / `cpu` / `rss`）。
 - 常用 flag：`--target ocaml|native|wasm|all|both`、`--runs N`、`--warmup N`、`--only <name>`
-  （可重复）、`--tier t<N>`、`--check`（对基线）、`--json FILE`、`--c-ref off`、`--wasm-opt`。
+  （可重复）、`--cost t<N>`、`--check`（对基线）、`--json FILE`、`--c-ref off`、`--wasm-opt`。
 - JSON 口径字段：`meta.loadavg` / `meta.nproc` / `meta.node` / `meta.wasm_host_runner` /
   `meta.node_startup_ms` / `meta.node_rss_kb` / `meta.stack_policy`；每个用例的
   `default_stack_ok`（8 MiB soft limit 下能否正常退出，探针不参与计时）、`run_ok` +
