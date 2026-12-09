@@ -49,13 +49,15 @@ tupleArityOfInt _ = Nothing
 export maxTupleArity : Int
 maxTupleArity = 8
 
--- | arity 对应的元组族全名。元组是库声明（`Base.Data.Tuple.TupleN`），
---   族名是语言与库之间的唯一契约点；解析期与 IR 都按这个全名识别。
+-- | arity 对应的元组族全名。元组是库声明（`Base.Data.Tuple.TupleN` 的 record），
+--   族名同时是构造子的 canonical 名；解析期与 IR 都按这个全名识别。
+--   元组糖（表达式 / 类型 / 模式）归一成这个限定名再解析，所以用户自定义的同名
+--   `TupleN` 不会捕获糖。
 export tupleFamilyName : TupleArity -> String
 tupleFamilyName a = "Base.Data.Tuple.Tuple${strFromInt (tupleArityInt a)}"
 
--- | 元组构造子的源码短名（`Tuple2` …）。parser 归一后按普通名字解析，经 Core / Base 重导出
---   可见；族全名只用于 IR / 派生判定（`tupleFamilyName`）。
+-- | 元组构造子的源码短名（`Tuple2` …），只用于展示 / 显式写出时按普通名字解析；
+--   糖不走短名（见 `tupleFamilyName`）。
 export tupleCtorName : TupleArity -> String
 tupleCtorName a = "Tuple${strFromInt (tupleArityInt a)}"
 

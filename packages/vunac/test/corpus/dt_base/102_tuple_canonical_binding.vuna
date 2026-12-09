@@ -1,0 +1,19 @@
+import Base
+
+-- 元组糖绑定 canonical 族：用户自定义的同名 `Tuple2` 不会捕获 `(a, b)`。
+-- 显式 `Tuple2` 仍按普通名字解析，指向本地 record。
+record Tuple2 a b where
+  my0 : a
+  my1 : b
+
+userTuple : Tuple2 Int String
+userTuple = Tuple2 { my0 = 7, my1 = "u" }
+
+canonical : (Int, String)
+canonical = (1, "a")
+
+takeCanonical : (Int, String) -> Int
+takeCanonical (n, _) = n
+
+main : Int
+main = takeCanonical canonical + userTuple.my0

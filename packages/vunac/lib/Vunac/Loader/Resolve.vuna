@@ -543,58 +543,77 @@ ctorFamilyHits tbl ((m, rest) :: more) fam base =
         ctorFamilyHits tbl more fam base
     _ => ctorFamilyHits tbl more fam base
 
+-- | open 导入条目的 target 里是否有给定的 canonical 名。
+exportsTarget : List (String, ExportEntry) -> String -> Bool
+exportsTarget [] _ = False
+exportsTarget ((_, e) :: rest) target = e.target == target || exportsTarget rest target
+
+-- | 元组糖的 canonical 构造子解析：只有 open 导入确实导出 `tupleFamilyName a`
+--   时才认，用户自定义的同名 `TupleN` 不会捕获糖。
+resolveTupleSugar : Namespaces -> TupleArity -> Check String
+resolveTupleSugar ns a =
+  Vunac.Base.Check.bind
+    (modulesExportingCtorFromIdx ns.nsOpenIdx (tupleCtorName a))
+    (\pairs => if exportsTarget pairs (tupleFamilyName a) then OkC (tupleFamilyName a) else rnNoLoc1 (UnknownConstructor (tupleCtorName a)) (tupleCtorName a))
+
 resolveCtorDotted : List Module -> String -> String -> Namespaces -> List Import -> String -> Check String
 resolveCtorDotted modules label prefix ns imports name =
-  Vunac.Base.Check.bind (resolvePathPrefixes ns.nsModuleTbl imports (splitOnDot name)) (
-      \ps =>
-        if isEmptyPaths ps then
-          resolveFamilyQualifiedCtor modules label prefix ns imports name
-        else
-          Vunac.Base.Check.bind (ctorEntryHits ns.nsModuleTbl ps (memberLabel name ps)) (
-              \hits =>
-                if notEmptyList hits then
-                  uniqueCtorTarget label (memberLabel name ps) (map secondOf hits)
-                else
-                  Vunac.Base.Check.bind (ctorFamilyHits ns.nsModuleTbl ps (memberLabel name ps) (lastSegmentOf name)) (
-                      \familyHits =>
-                        case familyHits of
-                          [] => rnNoLoc2 (ValueNotExported (memberLabel name ps) (firstModuleOf name ps)) (memberLabel name ps) (firstModuleOf name ps)
-                          _ => Vunac.Base.Check.bind (unifyEntryPairs label "constructor" (lastSegmentOf name) familyHits) (\p => OkC (secondOf p).target)
-                    )
-            )
-    )
+  case tupleArityOfFamily name of
+    Just a => resolveTupleSugar ns a
+    Nothing =>
+      Vunac.Base.Check.bind (resolvePathPrefixes ns.nsModuleTbl imports (splitOnDot name)) (
+          \ps =>
+            if isEmptyPaths ps then
+              resolveFamilyQualifiedCtor modules label prefix ns imports name
+            else
+              Vunac.Base.Check.bind (ctorEntryHits ns.nsModuleTbl ps (memberLabel name ps)) (
+                  \hits =>
+                    if notEmptyList hits then
+                      uniqueCtorTarget label (memberLabel name ps) (map secondOf hits)
+                    else
+                      Vunac.Base.Check.bind (ctorFamilyHits ns.nsModuleTbl ps (memberLabel name ps) (lastSegmentOf name)) (
+                          \familyHits =>
+                            case familyHits of
+                              [] => rnNoLoc2 (ValueNotExported (memberLabel name ps) (firstModuleOf name ps)) (memberLabel name ps) (firstModuleOf name ps)
+                              _ => Vunac.Base.Check.bind (unifyEntryPairs label "constructor" (lastSegmentOf name) familyHits) (\p => OkC (secondOf p).target)
+                        )
+                )
+        )
 
 -- 带点表达式的解析：先按「最长可解析模块前缀」尝试限定名/限定值+字段链，
 -- 否则按「变量/顶层名 + 字段链」处理。`p.x`、`M.point.x`、`Vunac.Frontend.Parser.parseSource` 都走这里。
 resolveDottedExpr : List Module -> String -> String -> Namespaces -> List Import -> List String -> String -> NodeRef -> Check Expr
 resolveDottedExpr modules label prefix ns imports scope name sp =
-  let
-    segs = splitOnDot name
-  in case segs of
-    [] => icInternal "empty dotted name"
-    head :: rest =>
-      if memName head scope then
-        OkC (foldFieldChain (EVar head sp) rest sp)
-      else
-        Vunac.Base.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveQualifiedPath ns.nsModuleTbl label imports segs (length segs) sp)) (
-            \q =>
-              case q of
-                Just e => OkC e
-                Nothing =>
-                  if HashMap.member head ns.nsValueSet then
-                    OkC (foldFieldChain (EVar (mangleEntryValue ns.nsEntryModule prefix head) sp) rest sp)
-                  else if isBuiltinName head then
-                    OkC (foldFieldChain (EVar head sp) rest sp)
-                  else if startsUpperName head then
-                    case resolveCtorDotted modules label prefix ns imports name of
-                      OkC t => OkC (EVar t sp)
-                      ErrC _ =>
-                        case dottedFieldSelector prefix ns head rest sp of
-                          Just e => OkC e
-                          Nothing => onErrDiag (withFallbackSpan (nodeRefSpan sp)) (rnNoLoc1 (ModuleNotImported head) head)
-                  else
-                    Vunac.Base.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveGlobal modules label prefix ns imports scope head)) (\n => OkC (foldFieldChain (EVar n sp) rest sp))
-          )
+  case tupleArityOfFamily name of
+    Just a => Vunac.Base.Check.bind (resolveTupleSugar ns a) (\t => OkC (EVar t sp))
+    Nothing =>
+      let
+        segs = splitOnDot name
+      in case segs of
+        [] => icInternal "empty dotted name"
+        head :: rest =>
+          if memName head scope then
+            OkC (foldFieldChain (EVar head sp) rest sp)
+          else
+            Vunac.Base.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveQualifiedPath ns.nsModuleTbl label imports segs (length segs) sp)) (
+                \q =>
+                  case q of
+                    Just e => OkC e
+                    Nothing =>
+                      if HashMap.member head ns.nsValueSet then
+                        OkC (foldFieldChain (EVar (mangleEntryValue ns.nsEntryModule prefix head) sp) rest sp)
+                      else if isBuiltinName head then
+                        OkC (foldFieldChain (EVar head sp) rest sp)
+                      else if startsUpperName head then
+                        case resolveCtorDotted modules label prefix ns imports name of
+                          OkC t => OkC (EVar t sp)
+                          ErrC _ =>
+                            case dottedFieldSelector prefix ns head rest sp of
+                              Just e => OkC e
+                              Nothing => onErrDiag (withFallbackSpan (nodeRefSpan sp)) (rnNoLoc1 (ModuleNotImported head) head)
+                      else
+                        Vunac.Base.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveGlobal modules label prefix ns imports scope head)) (\n => OkC (foldFieldChain (EVar n sp) rest sp))
+              )
 
 -- | 模块前缀解析失败后的字段选择器回退：`head` 是类型命名空间里的名字时，
 -- `R.f`（及 `R.f.g`）合成 `@vuna@select@<记录 canonical 名>@<字段>` 再拼字段链。
@@ -849,7 +868,7 @@ resolvePatAlg _fuel modules label prefix ns imports =
         \parts =>
           \sp =>
             case classify name of
-              Just (RsTuple a) => Vunac.Base.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtor modules label prefix ns imports (tupleCtorName a))) (\name2 => OkC (PCon name2 (map firstOf parts) sp, concatMap secondOf parts))
+              Just (RsTuple a) => Vunac.Base.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtor modules label prefix ns imports (tupleFamilyName a))) (\name2 => OkC (PCon name2 (map firstOf parts) sp, concatMap secondOf parts))
               Just RsTupleUnit => Vunac.Base.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtor modules label prefix ns imports "MkUnit")) (\name2 => OkC (PCon name2 [] sp, []))
               _ => if isMacroRefName name then OkC (PCon (macroRefTarget name) (map firstOf parts) sp, concatMap secondOf parts) else if isInternalSyntaxName name then if isAllowedInternalName ns prefix name then OkC (PCon name (map firstOf parts) sp, concatMap secondOf parts) else onErrDiag (withFallbackSpan (nodeRefSpan sp)) (rnNoLoc1 (UnknownConstructor name) name) else Vunac.Base.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtor modules label prefix ns imports name)) (\name2 => OkC (PCon name2 (map firstOf parts) sp, concatMap secondOf parts))
     )
@@ -1077,7 +1096,7 @@ normalizeSyntaxNames (EVar name sp) =
     _ => Nothing
 normalizeSyntaxNames (EApp (EVar name sp) args asp) =
   case classify name of
-    Just (RsTuple a) => Just (EApp (EVar (tupleCtorName a) sp) args asp)
+    Just (RsTuple a) => Just (EApp (EVar (tupleFamilyName a) sp) args asp)
     _ => Nothing
 normalizeSyntaxNames _ = Nothing
 
@@ -1364,22 +1383,25 @@ resolveNonLowerTypeName modules label prefix ns imports name =
 -- | 限定名（`M.T` / `Family.Ctor`）的类型位置解析。
 resolveDottedTypeName : List Module -> String -> String -> Namespaces -> List Import -> String -> Check String
 resolveDottedTypeName modules label prefix ns imports name =
-  Vunac.Base.Check.bind (resolvePathPrefixes ns.nsModuleTbl imports (splitOnDot name)) (
-      \ps =>
-        if isEmptyPaths ps then
-          resolveFamilyQualifiedCtor modules label prefix ns imports name
-        else
-          Vunac.Base.Check.bind (entryHits pickTypeEntries ns.nsModuleTbl ps (memberLabel name ps)) (
-              \hits =>
-                case hits of
-                  [] =>
-                    case resolveCtorDotted modules label prefix ns imports name of
-                      -- 依赖类型索引里的限定构造子（`Base.Effect.Core.Row.Nil`）：类型查找失败后退化到构造子命名空间。
-                      OkC t => OkC t
-                      ErrC _ => rnNoLoc2 (TypeNotExported (memberLabel name ps) (firstModuleOf name ps)) (memberLabel name ps) (firstModuleOf name ps)
-                  _ => Vunac.Base.Check.bind (unifyEntryPairs label "type" (memberLabel name ps) hits) (\p => OkC (secondOf p).target)
-            )
-    )
+  case tupleArityOfFamily name of
+    Just a => resolveTupleSugar ns a
+    Nothing =>
+      Vunac.Base.Check.bind (resolvePathPrefixes ns.nsModuleTbl imports (splitOnDot name)) (
+          \ps =>
+            if isEmptyPaths ps then
+              resolveFamilyQualifiedCtor modules label prefix ns imports name
+            else
+              Vunac.Base.Check.bind (entryHits pickTypeEntries ns.nsModuleTbl ps (memberLabel name ps)) (
+                  \hits =>
+                    case hits of
+                      [] =>
+                        case resolveCtorDotted modules label prefix ns imports name of
+                          -- 依赖类型索引里的限定构造子（`Base.Effect.Core.Row.Nil`）：类型查找失败后退化到构造子命名空间。
+                          OkC t => OkC t
+                          ErrC _ => rnNoLoc2 (TypeNotExported (memberLabel name ps) (firstModuleOf name ps)) (memberLabel name ps) (firstModuleOf name ps)
+                      _ => Vunac.Base.Check.bind (unifyEntryPairs label "type" (memberLabel name ps) hits) (\p => OkC (secondOf p).target)
+                )
+        )
 
 -- 类型位置的点号名（`r.size` / `Sized.size` / `M.T`）。
 --
@@ -1458,7 +1480,7 @@ normalizeTypeSyntaxNames (EVar name sp) =
     _ => Nothing
 normalizeTypeSyntaxNames (EApp (EVar name sp) args asp) =
   case classify name of
-    Just (RsTuple a) => Just (EApp (EVar (tupleCtorName a) sp) args asp)
+    Just (RsTuple a) => Just (EApp (EVar (tupleFamilyName a) sp) args asp)
     _ => Nothing
 normalizeTypeSyntaxNames _ = Nothing
 
