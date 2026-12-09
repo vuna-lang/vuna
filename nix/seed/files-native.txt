@@ -105,6 +105,7 @@ Vunac/Core/NatView.s
 Vunac/Core/Term.s
 Vunac/Driver/BuiltinState.s
 Vunac/Driver/Cache.s
+Vunac/Driver/CheckPolicy.s
 Vunac/Driver/CliSupport.s
 Vunac/Driver/Compile.s
 Vunac/Driver/Compile/BuildMeta.s
@@ -158,6 +159,7 @@ Vunac/Elab/Termination/Visit.s
 Vunac/Elab/Types.s
 Vunac/Elab/Usage.s
 Vunac/Frontend/Ast.s
+Vunac/Frontend/AstView.s
 Vunac/Frontend/AstWalk.s
 Vunac/Frontend/AstWeight.s
 Vunac/Frontend/Budget.s
