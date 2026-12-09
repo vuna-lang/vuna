@@ -1,0 +1,5 @@
+[package]
+name = "effret"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"

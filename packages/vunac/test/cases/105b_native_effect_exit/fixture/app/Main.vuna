@@ -1,0 +1,7 @@
+import Base.Effect.Core as Eff
+import Base.Effect.Process
+
+main : Eff [ProcessOp] Int
+main = do
+  _ <- selfExit 3
+  pure 0

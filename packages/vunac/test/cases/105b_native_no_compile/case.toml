@@ -1,0 +1,25 @@
+[case]
+id = "steps_native/105b_native_no_compile"
+cost = "slow"
+matrix = "effect-native"
+areas = ["tests"]
+requires = ["cc"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "native", "--no-compile", "--out", "$TMPDIR/out", "$WORK"]
+merge = true
+exit = 0
+file-exists = ["$TMPDIR/out/Main.s", "$TMPDIR/out/runtime.s", "$TMPDIR/out/build.sh"]
+file-absent = ["$TMPDIR/out/bin/nc"]
+
+[[observe]]
+exec = ["sh", "-c", "cd \"$TMPDIR/out\" && sh build.sh >/dev/null && ./bin/nc"]
+merge = true
+exit = 0
+out-equals = "\"n7\""
