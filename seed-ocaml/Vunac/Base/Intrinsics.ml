@@ -184,7 +184,7 @@ let rec v_builtinEffectExistsRest = (fun (mc0 : string) (mc1 : t_BuiltinEffect C
 let v_isBuiltinEffectTag = (fun (tag : string) -> ((v_builtinEffectExistsRest tag) v_builtinEffects))
 
 # 413 "Vunac/Base/Intrinsics.vuna"
-let v_hostTargetNames = (Core.C_List__x58__x58_ ("ocaml", (Core.C_List__x58__x58_ ("native", (Core.C_List__x58__x58_ ("wasm", (Core.C_List__x58__x58_ ("llvm", Core.C_List_Nil))))))))
+let v_hostTargetNames = (Core.C_List__x58__x58_ ("ocaml", (Core.C_List__x58__x58_ ("native", (Core.C_List__x58__x58_ ("wasm", Core.C_List_Nil))))))
 
 # 440 "Vunac/Base/Intrinsics.vuna"
 let v_unknownHostSupport = { f_HostSupport_hsTag = ""; f_HostSupport_hsOcaml = "none"; f_HostSupport_hsNative = "none"; f_HostSupport_hsWasm = "none" }

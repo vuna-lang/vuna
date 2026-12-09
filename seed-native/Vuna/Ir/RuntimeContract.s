@@ -57,9 +57,6 @@
 .Llit_18:
   .quad 4
   .ascii "wasm"
-.Llit_19:
-  .quad 4
-  .ascii "llvm"
 .section .text
 .globl vuna_Vuna_x46_Ir_x46_RuntimeContract_x46_irRtNatSucc
 vuna_Vuna_x46_Ir_x46_RuntimeContract_x46_irRtNatSucc:
@@ -859,7 +856,7 @@ vuna_Vuna_x46_Ir_x46_RuntimeContract_x46_irRtAllTargets:
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
-  sub rsp, 112
+  sub rsp, 80
   mov qword ptr [rbp-8], 0
   lea rax, [rip + .Llit_16]
   mov qword ptr [rbp-16], rax
@@ -867,44 +864,33 @@ vuna_Vuna_x46_Ir_x46_RuntimeContract_x46_irRtAllTargets:
   mov qword ptr [rbp-24], rax
   lea rax, [rip + .Llit_18]
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + .Llit_19]
-  mov qword ptr [rbp-40], rax
   lea rax, [rip + rt_zero_ctor]
+  mov qword ptr [rbp-40], rax
+  call rt_alloc32
   mov qword ptr [rbp-48], rax
-  call rt_alloc32
-  mov qword ptr [rbp-56], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 1
-  mov rax, [rbp-40]
-  mov qword ptr [rdx+8], rax
-  mov rax, [rbp-48]
-  mov qword ptr [rdx+16], rax
-  mov qword ptr [rbp-64], rdx
-  call rt_alloc32
-  mov qword ptr [rbp-72], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-32]
   mov qword ptr [rdx+8], rax
-  mov rax, [rbp-64]
+  mov rax, [rbp-40]
   mov qword ptr [rdx+16], rax
-  mov qword ptr [rbp-80], rdx
+  mov qword ptr [rbp-56], rdx
   call rt_alloc32
-  mov qword ptr [rbp-88], rax
+  mov qword ptr [rbp-64], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-24]
   mov qword ptr [rdx+8], rax
-  mov rax, [rbp-80]
+  mov rax, [rbp-56]
   mov qword ptr [rdx+16], rax
-  mov qword ptr [rbp-96], rdx
+  mov qword ptr [rbp-72], rdx
   call rt_alloc32
-  mov qword ptr [rbp-104], rax
+  mov qword ptr [rbp-80], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-16]
   mov qword ptr [rdx+8], rax
-  mov rax, [rbp-96]
+  mov rax, [rbp-72]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov rsp, rbp

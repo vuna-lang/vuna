@@ -1926,8 +1926,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_nativeAuditLines:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_nativeAuditEnrich_lam151
-vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_nativeAuditEnrich_lam151:
+.globl vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_nativeAuditEnrich_lam153
+vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_nativeAuditEnrich_lam153:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -1952,6 +1952,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_nativeAuditEnrich_lam151:
 vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_nativeAuditEnrich:
   mov rax, 7615
   mov [rip + rt_alloc_owner], rax
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -1963,17 +1965,23 @@ vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_nativeAuditEnrich:
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 1
+  mov rbx, rax
+  cmp rbx, 2
   jne .L145
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov rax, [rbp-16]
   jmp .L146
   .L145:
-  cmp qword ptr [rbp-40], 0
+  cmp rbx, 1
   jne .L147
   .L145x:
+  mov rax, [rbp-16]
+  jmp .L148
+  .L147:
+  test rbx, rbx
+  jne .L149
+  .L147x:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-56], rax
@@ -1992,10 +2000,10 @@ vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_nativeAuditEnrich:
   mov rsi, rax
   call rt_eq_int
   test rax, rax
-  je .L149
+  je .L151
   mov rax, [rbp-16]
-  jmp .L150
-  .L149:
+  jmp .L152
+  .L151:
   mov rax, [rbp-56]
   mov qword ptr [rbp-96], rax
   lea rax, [rip + .Llit_18]
@@ -2003,7 +2011,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_nativeAuditEnrich:
   mov rdi, [rbp-96]
   call rt_str_concat
   mov qword ptr [rbp-96], rax
-  lea rax, [rip + vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_nativeAuditEnrich_lam151_2]
+  lea rax, [rip + vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_nativeAuditEnrich_lam153_2]
   mov qword ptr [rbp-104], rax
   lea rax, [rip + .Llit_6]
   mov qword ptr [rbp-112], rax
@@ -2026,13 +2034,16 @@ vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_nativeAuditEnrich:
   mov rax, [rbp-128]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  .L150:
-  jmp .L148
-  .L147:
+  .L152:
+  jmp .L150
+  .L149:
   call rt_trap_impossible
+  .L150:
   .L148:
   .L146:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .section .note.GNU-stack,"",@progbits
