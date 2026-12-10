@@ -1,0 +1,21 @@
+[case]
+id = "steps_native/33_split_layout"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "compile", "$VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/05_entry_data", "$TMPDIR/d"]
+merge = true
+exit = 0
+file-exists = ["$TMPDIR/d/Main.ml"]
+
+[[observe]]
+exec = ["$VUNA", "compile", "$VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/06_entry_class", "$TMPDIR/c"]
+merge = true
+exit = 0
+file-exists = ["$TMPDIR/c/Main.ml"]

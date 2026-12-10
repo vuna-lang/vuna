@@ -1,0 +1,17 @@
+[case]
+id = "steps_native/33_runtime_str"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" compile \"$WORK\" \"$TMPDIR/out\" && grep -q dt_show_string \"$TMPDIR/out/Vuna_runtime.ml\""]
+merge = true
+exit = 0
