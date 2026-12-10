@@ -1,0 +1,12 @@
+[case]
+id = "vuna-test-ledger"
+cost = "fast"
+tags = ["kind:static", "always"]
+weight = 10
+requires = ["vuna-dev"]
+description = "认领账本 / 文档数字 / 切片下限一致性"
+
+[[observe]]
+exec = ["sh", "checks/vuna-test-ledger.sh", "$OUT"]
+merge = true
+exit = 0

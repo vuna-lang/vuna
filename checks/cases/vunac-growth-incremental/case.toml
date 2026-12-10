@@ -1,0 +1,12 @@
+[case]
+id = "vunac-growth-incremental"
+cost = "standard"
+tags = ["kind:perf", "area:compiler-core", "type:perf", "only:nightly"]
+weight = 120
+requires = ["vuna", "exec-path"]
+description = "包路径增量 check 的增长率"
+
+[[observe]]
+exec = ["sh", "checks/compiler-growth-pkg.sh", "$OUT"]
+merge = true
+exit = 0

@@ -1,0 +1,12 @@
+[case]
+id = "vuna-native-codegen-budget"
+cost = "standard"
+tags = ["kind:perf", "area:codegen-native", "type:perf", "only:nightly"]
+weight = 60
+requires = ["vuna", "exec-path"]
+description = "native / OCaml codegen 比值预算"
+
+[[observe]]
+exec = ["sh", "checks/native-codegen-budget.sh", "$OUT"]
+merge = true
+exit = 0

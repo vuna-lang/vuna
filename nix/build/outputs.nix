@@ -41,73 +41,25 @@ let
         dev = packages.vuna-dev;
         execPath = lib.concatMapStringsSep ":" (p: "${p}/bin") automationPlugins;
       };
-      # `checks/registry.toml` 与 `checks/cases/` 是 check 的登记来源；选择由
-      # `vuna-dev verify plan` 计算。求值期只校验 registry 结构：脚本/包二选一、
-      # kind/cost 合法、trigger 非空、area 在词表内、package 存在，以及 check-ledger
-      # 的覆盖关系；case 条目由 `vuna-dev verify validate` 校验。
-      registry = builtins.fromTOML (builtins.readFile ../../checks/registry.toml);
-      registryNames = builtins.attrNames registry.checks;
-      areas = registry.meta.areas;
-      validKinds = [
-        "static"
-        "test"
-        "bootstrap"
-        "perf"
-        "artifact"
-        "backend"
-        "package"
-        "build"
-      ];
-      validCosts = [
-        "fast"
-        "standard"
-        "slow"
-      ];
-      specProblems = lib.concatLists (
-        map (
-          n:
-          let
-            c = registry.checks.${n};
-            hasScript = c ? script;
-            hasPackage = c ? package;
-            trig = c.triggers or { };
-            trigAreas = trig.areas or [ ];
-            typeList = trig.types or [ ];
-            triggered = (trig.always or false) || trigAreas != [ ] || typeList != [ ] || (trig.seed or false);
-          in
-          (if !(builtins.elem (c.kind or "") validKinds) then [ "${n}: 未知 kind" ] else [ ])
-          ++ (if !(builtins.elem (c.cost or "") validCosts) then [ "${n}: 未知 cost" ] else [ ])
-          ++ (if hasScript == hasPackage then [ "${n}: 必须且只能有 script 或 package" ] else [ ])
-          ++ (if triggered then [ ] else [ "${n}: 没有 triggers" ])
-          ++ (map (a: "${n}: 未知 area ${a}") (builtins.filter (a: !(builtins.elem a areas)) trigAreas))
-          ++ (
-            if hasPackage && !(builtins.elem c.package (builtins.attrNames packages)) then
-              [ "${n}: 未知 package ${c.package}" ]
-            else
-              [ ]
-          )
-        ) registryNames
-      );
-
-      # check 账本：每个 check 必须有一行唯一理由，且不能留已删除的 check。
-      checkLedgerLines = builtins.filter (line: line != "" && !(lib.hasPrefix "#" line)) (
-        lib.splitString "\n" (builtins.readFile ../../checks/data/check-ledger.tsv)
-      );
-      checkLedgerNames = map (line: builtins.head (lib.splitString "\t" line)) checkLedgerLines;
-      missingReasons = builtins.filter (n: !(builtins.elem n checkLedgerNames)) registryNames;
-      staleReasons = builtins.filter (n: !(builtins.elem n registryNames)) checkLedgerNames;
-      registryError =
-        if specProblems != [ ] then
-          "${toString specProblems}"
-        else if missingReasons != [ ] then
-          "check-ledger.tsv 缺少理由：${toString missingReasons}"
-        else if staleReasons != [ ] then
-          "check-ledger.tsv 有已删除的 check：${toString staleReasons}"
+      # check 登记：`checks/meta.toml` 放 area 词表，`checks/cases/<name>/case.toml`
+      # 是每条检查的声明。求值期只确认 case 目录完整；字段合法性由
+      # `vuna-dev verify validate` 校验。
+      meta = builtins.fromTOML (builtins.readFile ../../checks/meta.toml);
+      areas = meta.meta.areas;
+      caseRoot = ../../checks/cases;
+      caseEntries = builtins.readDir caseRoot;
+      caseDirs = builtins.filter (n: caseEntries.${n} == "directory") (builtins.attrNames caseEntries);
+      missingCases = builtins.filter (n: !(builtins.pathExists (caseRoot + "/${n}/case.toml"))) caseDirs;
+      checksError =
+        if !(builtins.pathExists caseRoot) then
+          "checks/cases 不存在"
+        else if missingCases != [ ] then
+          "case 目录缺少 case.toml：${toString missingCases}"
         else
           null;
     in
-    if registryError != null then
-      throw "checks: ${registryError}"
+    if checksError != null then
+      throw "checks: ${checksError}"
     else
       let
         # 门禁环境：`vuna-dev checks` 需要的二进制与工具都在 PATH / 环境变量里。

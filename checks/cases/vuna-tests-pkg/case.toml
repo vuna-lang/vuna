@@ -1,0 +1,13 @@
+[case]
+id = "vuna-tests-pkg"
+cost = "standard"
+tags = ["kind:test", "always", "only:nightly", "shard"]
+weight = 300
+requires = ["vuna", "seed"]
+env = { VUNA_TEST_COSTS = "fast standard", VUNA_TEST_MIN_CASES = "120" }
+description = "包内 typed / sidecar 测试（按耗时自动分片）"
+
+[[observe]]
+exec = ["sh", "checks/vuna-pkg-tests.sh", "$OUT"]
+merge = true
+exit = 0

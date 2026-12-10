@@ -1,0 +1,12 @@
+[case]
+id = "vuna-single-pass"
+cost = "fast"
+tags = ["kind:static", "always"]
+weight = 30
+requires = ["vuna", "exec-path"]
+description = "带导出面的包一遍精化"
+
+[[observe]]
+exec = ["sh", "checks/vuna-single-pass.sh", "$OUT"]
+merge = true
+exit = 0

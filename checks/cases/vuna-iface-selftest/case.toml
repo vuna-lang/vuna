@@ -1,0 +1,12 @@
+[case]
+id = "vuna-iface-selftest"
+cost = "fast"
+tags = ["kind:static", "always"]
+weight = 30
+requires = ["vuna", "exec-path"]
+description = "接口载荷哈希自证"
+
+[[observe]]
+exec = ["sh", "checks/vuna-iface-selftest.sh", "$OUT"]
+merge = true
+exit = 0
