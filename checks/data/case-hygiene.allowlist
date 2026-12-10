@@ -17,7 +17,6 @@ packages/cli/test/cases/33_package_split
 packages/cli/test/cases/35_goal_lsp
 packages/cli/test/cases/39_context
 packages/cli/test/cases/40_search
-packages/cli/test/cases/41_workspace_build
 packages/cli/test/cases/42_repl_multi
 packages/cli/test/cases/42_repl_test_ws
 packages/cli/test/cases/44a_summary
