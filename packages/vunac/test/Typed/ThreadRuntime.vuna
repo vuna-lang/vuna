@@ -153,4 +153,4 @@ expectationProblems : (String, Int, String) -> List String
 expectationProblems (name, arity, label) =
   append
     (problem (name ++ " known") (irRtIsKnown name))
-    (append (problem (name ++ " native") (supportsByName "native" name)) (append (problem (name ++ " ocaml") (supportsByName "ocaml" name)) (append (problem (name ++ " wasm") (wasmExpectation name)) (append (problem (name ++ " label") (targetByName name == Just label)) (problem (name ++ " arity") (valueArityByName name == arity))))))
+    (append (problem (name ++ " native") (supportsByName "native" name)) (append (problem (name ++ " wasm") (wasmExpectation name)) (append (problem (name ++ " label") (targetByName name == Just label)) (problem (name ++ " arity") (valueArityByName name == arity)))))

@@ -1,5 +1,5 @@
 -- 契约能力（`irRtTargets` / `irRtSupports`）的闭合性：
---   * ocaml 是全集；机器符号三个后端都实现；
+--   * native 支持全部普通契约符号；机器符号只属于 native；
 --   * wasm 的调度子集支持，同步原语拒绝；
 --   * 支持类覆盖全部契约符号（`rtTargetSupportOf` 按构造子穷尽，编译期保证）。
 module Typed.ContractTargets where
@@ -25,10 +25,10 @@ reportProblems (p :: rest) =
 problems : List String
 problems =
   append
-    (concatMap ocamlProblems (append irRtContractSyms irRtMachineSyms))
-    (append (concatMap nativeOnlyProblems irRtMachineSyms) (append (concatMap wasmSeqProblems irRtWasmSeqThreadSyms) (append (concatMap wasmSyncProblems syncSyms) (append (concatMap wasmStdinProblems stdinSyms) (concatMap nativeStdinProblems stdinSyms)))))
+    (concatMap nativeProblems (append irRtContractSyms irRtMachineSyms))
+    (append (concatMap nativeOnlyProblems irRtMachineSyms) (append (concatMap noneProblems noneSyms) (append (concatMap wasmSeqProblems irRtWasmSeqThreadSyms) (append (concatMap wasmSyncProblems syncSyms) (append (concatMap wasmStdinProblems stdinSyms) (concatMap nativeStdinProblems stdinSyms))))))
 
--- `@ir@d@*` 只属于 native：ocaml / wasm 必须拒绝，native 必须接受。
+-- `@ir@d@*` 只属于 native：wasm 必须拒绝，native 必须接受。
 nativeOnly : IrRtSym -> Bool
 nativeOnly (RtM RtIrDPerform) = True
 nativeOnly (RtM RtIrDHandle) = True
@@ -44,15 +44,25 @@ nativeOnlyProblems sym =
   if nativeOnly sym then
     append
       (if irRtSupports "native" sym then [] else ["native must support " ++ irRtSymText sym])
-      (append (if irRtSupports "ocaml" sym then ["ocaml must reject " ++ irRtSymText sym] else []) (if irRtSupports "wasm" sym then ["wasm must reject " ++ irRtSymText sym] else []))
+      (if irRtSupports "wasm" sym then ["wasm must reject " ++ irRtSymText sym] else [])
   else
     []
 
-ocamlProblems : IrRtSym -> List String
-ocamlProblems sym =
-  if nativeOnly sym then
+-- native / wasm 都不实现的契约符号（向量平坦转换、float 渲染、OCaml 位置标注）。
+noneSyms : List IrRtSym
+noneSyms = map RtC [RtPrimVecToArray, RtPrimVecFromArray, RtStrFromFloat, RtIrAt]
+
+noneProblems : IrRtSym -> List String
+noneProblems sym =
+  append
+    (if irRtSupports "native" sym then ["native must reject " ++ irRtSymText sym] else [])
+    (if irRtSupports "wasm" sym then ["wasm must reject " ++ irRtSymText sym] else [])
+
+nativeProblems : IrRtSym -> List String
+nativeProblems sym =
+  if nativeOnly sym || memName (irRtSymText sym) (map irRtSymText noneSyms) then
     []
-  else if irRtSupports "ocaml" sym then [] else ["ocaml must support " ++ irRtSymText sym]
+  else if irRtSupports "native" sym then [] else ["native must support " ++ irRtSymText sym]
 
 wasmSeqProblems : IrRtSym -> List String
 wasmSeqProblems sym =
@@ -76,7 +86,7 @@ wasmStdinProblems : IrRtSym -> List String
 wasmStdinProblems sym =
   if irRtSupports "wasm" sym then [] else ["wasm must accept (trap) " ++ irRtSymText sym]
 
--- 入口 show float 由各后端的 `Module` 特化，能力上三个后端都接受。
+-- 入口 show float 由各后端的 `Module` 特化，能力上两个后端都接受。
 showFloatSyms : List IrRtSym
 showFloatSyms = [RtC RtIrShowFloat]
 

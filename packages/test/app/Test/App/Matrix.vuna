@@ -11,13 +11,11 @@ import Base.Data.String
 
 -- | 矩阵分类的合法取值（第一个是缺省值）。
 export classes : List String
-classes =
-  ["tool", "pure", "pure-ocaml", "pure-cross", "effect-common", "effect-native", "effect-wasm"]
+classes = ["tool", "pure", "pure-cross", "effect-common", "effect-native", "effect-wasm"]
 
 -- | 分类 → 层次标签（`pure` / `effect` / `tool`）。
 export layerOf : String -> String
 layerOf "pure" = "pure"
-layerOf "pure-ocaml" = "pure"
 layerOf "pure-cross" = "pure"
 layerOf "effect-common" = "effect"
 layerOf "effect-native" = "effect"
@@ -26,7 +24,6 @@ layerOf _ = "tool"
 
 -- | 分类 → 该用例要执行的目标（native 为默认；wasm 只覆盖受限子集）。
 export targetsOf : String -> List String
-targetsOf "pure-ocaml" = ["ocaml"]
 targetsOf "pure-cross" = ["native", "wasm"]
 targetsOf "effect-common" = ["native", "wasm"]
 targetsOf "effect-native" = ["native"]

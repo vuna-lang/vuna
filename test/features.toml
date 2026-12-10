@@ -24,7 +24,6 @@ cases = [
 cases = [
   "compiler/dt/",
   "compiler/dt_base/",
-  "compiler/dt_ocaml/",
   "compiler/dt_err/",
   "compiler/classes_files/",
   "compiler/classes_dirs/",
@@ -62,7 +61,7 @@ cases = [
   "compiler/type_modules/",
 ]
 
-[feature.codegen-ocaml]
+[feature.codegen]
 cases = [
   "compiler/pure_cross/",
   "compiler/run/",

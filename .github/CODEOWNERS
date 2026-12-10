@@ -18,7 +18,6 @@
 
 # 后端
 /docs/reference/backends/ @running-grass
-/packages/target-ocaml/ @running-grass
 /packages/target-wasm/ @running-grass
 
 # 工具链、测试、构建

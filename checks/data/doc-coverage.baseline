@@ -22,7 +22,6 @@ ir	662
 lint	69
 plugin-kit	1
 repl	5
-target-ocaml	118
 target-wasm	289
 toolchain	19
 toolkit	15

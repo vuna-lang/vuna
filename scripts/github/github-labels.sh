@@ -69,7 +69,7 @@ bug=type:bug
 重构=type:refactor
 性能=type:perf
 编译器前端=area:compiler-frontend,pkg:compiler
-编译器后端=area:codegen-ocaml,pkg:target-ocaml
+编译器后端=area:codegen-native,pkg:compiler
 工具链=pkg:toolchain
 EOF
 }

@@ -5,7 +5,6 @@ areas = [
   "compiler-frontend-load",
   "compiler-core",
   "ir",
-  "codegen-ocaml",
   "codegen-native",
   "codegen-wasm",
   "base",
