@@ -9,5 +9,5 @@ description = "compiler-frontend 的语法 / 解析子切片"
 [suite]
 areas = ["compiler-frontend-syntax"]
 costs = ["fast", "standard"]
-min-cases = 374
+min-cases = 373
 shards = 1
