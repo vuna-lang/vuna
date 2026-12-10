@@ -248,7 +248,14 @@ scratchFreeAfter r (i :: rest) =
     False
   else if instrWritesReg r i then
     True
-  else if blockBoundary i then True else scratchFreeAfter r rest
+  else
+    case i of
+      -- 条件跳转的 fall-through 仍会读 `r`；标签可能被别处跳入。两者都不能
+      -- 当作活跃区间结束，否则折叠会删掉仍被后继指令使用的 scratch 拷贝。
+      IJcc _ _ => False
+      ILabel _ => False
+      -- vuna-check: disable-next-line UN_CatchAllHidesCtor
+      _ => if blockBoundary i then True else scratchFreeAfter r rest
 
 scratchFoldPass : List Instr -> List Instr
 scratchFoldPass [] = []
