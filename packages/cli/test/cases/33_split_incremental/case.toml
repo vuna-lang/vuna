@@ -9,7 +9,7 @@ isolation = "private"
 timeout = 300
 
 [[observe]]
-exec = ["$VUNA", "compile", "--target", "ocaml", "$VUNA_SUITE_ROOT/packages/cli/test/cases/packages/01_workspace", "$TMPDIR/d"]
+exec = ["$VUNA", "compile", "$VUNA_SUITE_ROOT/packages/cli/test/cases/packages/01_workspace", "$TMPDIR/d"]
 merge = true
 exit = 0
 
@@ -17,9 +17,16 @@ exit = 0
 exec = ["sh", "-c", "cd \"$TMPDIR/d\" && sh build.sh bin/prog 2>&1"]
 merge = true
 exit = 0
+out-contains = ["compiled 6 of 6"]
 
 [[observe]]
-exec = ["sh", "-c", "printf '\\n(* incremental probe *)\\n' >>\"$TMPDIR/d/Vuna/Hello.ml\""]
+exec = ["sh", "-c", "cd \"$TMPDIR/d\" && sh build.sh bin/prog 2>&1"]
+merge = true
+exit = 0
+out-contains = ["compiled 0 of 6"]
+
+[[observe]]
+exec = ["sh", "-c", "printf '\\n# incremental probe\\n' >>\"$TMPDIR/d/Vuna/Hello.s\""]
 merge = true
 exit = 0
 
@@ -27,19 +34,10 @@ exit = 0
 exec = ["sh", "-c", "cd \"$TMPDIR/d\" && sh build.sh bin/prog 2>&1"]
 merge = true
 exit = 0
+out-contains = ["compiled 1 of 6"]
 
 [[observe]]
-exec = ["sh", "-c", "! grep -qE '(^|[^A-Za-z0-9_.])v_hello' \"$TMPDIR/d/Main.ml\""]
+exec = ["sh", "-c", "cd \"$TMPDIR/d\" && ./bin/prog"]
 merge = true
 exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "! grep -qE '(^|[^A-Za-z0-9_.])C_DepTag_DepTagA' \"$TMPDIR/d/Main.ml\""]
-merge = true
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "grep -E '^Vuna_dHello( |$)' \"$TMPDIR/d/build.sh\""]
-merge = true
-exit = 0
-out-equals = "Vuna_dHello Vuna/Hello.ml Vuna_runtime"
+out-equals-file = "$VUNA_SUITE_ROOT/packages/cli/test/cases/packages/01_workspace/expected.out"

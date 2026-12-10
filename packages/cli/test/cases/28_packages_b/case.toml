@@ -17,11 +17,11 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" pack --target ocaml \"$TMPDIR/pkgs/08_module_scope\" 2>&1"]
+exec = ["sh", "-c", "\"$VUNA\" pack \"$TMPDIR/pkgs/08_module_scope\" 2>&1"]
 merge = true
 timeout = 300
 exit = 0
-file-exists = ["$TMPDIR/pkgs/08_module_scope/.output/Main.ml", "$TMPDIR/pkgs/08_module_scope/.output/build.sh"]
+file-exists = ["$TMPDIR/pkgs/08_module_scope/.output/Main.s", "$TMPDIR/pkgs/08_module_scope/.output/build.sh"]
 
 [[observe]]
 exec = ["sh", "-c", "bin=; for b in \"$TMPDIR/pkgs/08_module_scope\"/.output/bin/*; do if [ -x \"$b\" ]; then bin=$b; fi; done; [ -n \"$bin\" ] || exit 3; \"$bin\" 2>&1"]
@@ -50,11 +50,11 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" pack --target ocaml \"$TMPDIR/pkgs/10_prim_io\" 2>&1"]
+exec = ["sh", "-c", "\"$VUNA\" pack \"$TMPDIR/pkgs/10_prim_io\" 2>&1"]
 merge = true
 timeout = 300
 exit = 0
-file-exists = ["$TMPDIR/pkgs/10_prim_io/.output/Main.ml", "$TMPDIR/pkgs/10_prim_io/.output/build.sh"]
+file-exists = ["$TMPDIR/pkgs/10_prim_io/.output/Main.s", "$TMPDIR/pkgs/10_prim_io/.output/build.sh"]
 
 [[observe]]
 exec = ["sh", "-c", "bin=; for b in \"$TMPDIR/pkgs/10_prim_io\"/.output/bin/*; do if [ -x \"$b\" ]; then bin=$b; fi; done; [ -n \"$bin\" ] || exit 3; \"$bin\" 2>&1"]
@@ -83,11 +83,11 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" pack --target ocaml \"$TMPDIR/pkgs/11_run_args\" 2>&1"]
+exec = ["sh", "-c", "\"$VUNA\" pack \"$TMPDIR/pkgs/11_run_args\" 2>&1"]
 merge = true
 timeout = 300
 exit = 0
-file-exists = ["$TMPDIR/pkgs/11_run_args/.output/Main.ml", "$TMPDIR/pkgs/11_run_args/.output/build.sh"]
+file-exists = ["$TMPDIR/pkgs/11_run_args/.output/Main.s", "$TMPDIR/pkgs/11_run_args/.output/build.sh"]
 
 [[observe]]
 exec = ["sh", "-c", "bin=; for b in \"$TMPDIR/pkgs/11_run_args\"/.output/bin/*; do if [ -x \"$b\" ]; then bin=$b; fi; done; [ -n \"$bin\" ] || exit 3; \"$bin\" 2>&1"]
@@ -116,11 +116,11 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" pack --target ocaml \"$TMPDIR/pkgs/13_eff_main\" 2>&1"]
+exec = ["sh", "-c", "\"$VUNA\" pack \"$TMPDIR/pkgs/13_eff_main\" 2>&1"]
 merge = true
 timeout = 300
 exit = 0
-file-exists = ["$TMPDIR/pkgs/13_eff_main/.output/Main.ml", "$TMPDIR/pkgs/13_eff_main/.output/build.sh"]
+file-exists = ["$TMPDIR/pkgs/13_eff_main/.output/Main.s", "$TMPDIR/pkgs/13_eff_main/.output/build.sh"]
 
 [[observe]]
 exec = ["sh", "-c", "bin=; for b in \"$TMPDIR/pkgs/13_eff_main\"/.output/bin/*; do if [ -x \"$b\" ]; then bin=$b; fi; done; [ -n \"$bin\" ] || exit 3; \"$bin\" 2>&1"]

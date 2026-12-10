@@ -1,0 +1,37 @@
+[case]
+id = "steps_native/107_obs_artifact_paths"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "VUNA_PKG_STATE=\"$TMPDIR/state-a\" \"$VUNA\" compile \"$WORK\" \"$TMPDIR/a\""]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "VUNA_PKG_STATE=\"$TMPDIR/state-b\" \"$VUNA\" compile \"$WORK\" \"$TMPDIR/b\""]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "test -f \"$TMPDIR/a/Main.s\" && test -f \"$TMPDIR/a/build.sh\" && ! grep -rqE '(/home/|/tmp/|/nix/store)/' --include='*.s' \"$TMPDIR/a\""]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "diff -r \"$TMPDIR/a\" \"$TMPDIR/b\""]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "cd \"$TMPDIR/a\" && sh build.sh prog >/dev/null 2>&1 && ./prog"]
+merge = true
+exit = 0
+out-equals = "1"
