@@ -21,8 +21,6 @@
 .section .text
 .globl vuna_Vunac_x46_Elab_x46_Records_x46_recordFieldPairs
 vuna_Vunac_x46_Elab_x46_Records_x46_recordFieldPairs:
-  mov rax, 2989
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -101,8 +99,6 @@ vuna_Vunac_x46_Elab_x46_Records_x46_recordFieldPairs:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Records_x46_recordFieldNames
 vuna_Vunac_x46_Elab_x46_Records_x46_recordFieldNames:
-  mov rax, 2990
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -162,8 +158,6 @@ vuna_Vunac_x46_Elab_x46_Records_x46_recordFieldNames:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Records_x46_lookupRecord
 vuna_Vunac_x46_Elab_x46_Records_x46_lookupRecord:
-  mov rax, 2991
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -235,8 +229,6 @@ vuna_Vunac_x46_Elab_x46_Records_x46_lookupRecord:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Records_x46_lookupProvided
 vuna_Vunac_x46_Elab_x46_Records_x46_lookupProvided:
-  mov rax, 2992
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -308,8 +300,6 @@ vuna_Vunac_x46_Elab_x46_Records_x46_lookupProvided:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Records_x46_hasDuplicateFieldNames
 vuna_Vunac_x46_Elab_x46_Records_x46_hasDuplicateFieldNames:
-  mov rax, 2993
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -379,8 +369,6 @@ vuna_Vunac_x46_Elab_x46_Records_x46_hasDuplicateFieldNames:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Records_x46_missingFieldMsg
 vuna_Vunac_x46_Elab_x46_Records_x46_missingFieldMsg:
-  mov rax, 2994
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -422,8 +410,6 @@ vuna_Vunac_x46_Elab_x46_Records_x46_missingFieldMsg:
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_CatalogSupport_x46_withDiagSpan
 .globl vuna_Vunac_x46_Elab_x46_Records_x46_unknownFieldMsg
 vuna_Vunac_x46_Elab_x46_Records_x46_unknownFieldMsg:
-  mov rax, 2995
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -465,8 +451,6 @@ vuna_Vunac_x46_Elab_x46_Records_x46_unknownFieldMsg:
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_CatalogSupport_x46_withDiagSpan
 .globl vuna_Vunac_x46_Elab_x46_Records_x46_duplicateFieldMsg
 vuna_Vunac_x46_Elab_x46_Records_x46_duplicateFieldMsg:
-  mov rax, 2996
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -493,8 +477,6 @@ vuna_Vunac_x46_Elab_x46_Records_x46_duplicateFieldMsg:
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_CatalogSupport_x46_withDiagSpan
 .globl vuna_Vunac_x46_Elab_x46_Records_x46_hasUnknownFields
 vuna_Vunac_x46_Elab_x46_Records_x46_hasUnknownFields:
-  mov rax, 2997
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -553,8 +535,6 @@ vuna_Vunac_x46_Elab_x46_Records_x46_hasUnknownFields:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Records_x46_firstUnknownFieldMsg
 vuna_Vunac_x46_Elab_x46_Records_x46_firstUnknownFieldMsg:
-  mov rax, 2998
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -629,8 +609,6 @@ vuna_Vunac_x46_Elab_x46_Records_x46_firstUnknownFieldMsg:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Records_x46_recordFieldsOf
 vuna_Vunac_x46_Elab_x46_Records_x46_recordFieldsOf:
-  mov rax, 2999
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -743,8 +721,6 @@ vuna_Vunac_x46_Elab_x46_Records_x46_recordParamVarExprs_lam56:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Records_x46_recordParamVarExprs
 vuna_Vunac_x46_Elab_x46_Records_x46_recordParamVarExprs:
-  mov rax, 3000
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -770,8 +746,6 @@ vuna_Vunac_x46_Elab_x46_Records_x46_recordParamVarExprs:
   jmp vuna_Base_x46_Data_x46_List_x46_map
 .globl vuna_Vunac_x46_Elab_x46_Records_x46_recordRetType
 vuna_Vunac_x46_Elab_x46_Records_x46_recordRetType:
-  mov rax, 3001
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -821,8 +795,6 @@ vuna_Vunac_x46_Elab_x46_Records_x46_recordRetType:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Records_x46_recordArrowTypeGo
 vuna_Vunac_x46_Elab_x46_Records_x46_recordArrowTypeGo:
-  mov rax, 3002
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -929,8 +901,6 @@ vuna_Vunac_x46_Elab_x46_Records_x46_recordArrowTypeGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Records_x46_recordArrowType
 vuna_Vunac_x46_Elab_x46_Records_x46_recordArrowType:
-  mov rax, 3003
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -949,8 +919,6 @@ vuna_Vunac_x46_Elab_x46_Records_x46_recordArrowType:
   jmp vuna_Vunac_x46_Elab_x46_Records_x46_recordArrowTypeGo
 .globl vuna_Vunac_x46_Elab_x46_Records_x46_recordParamPis
 vuna_Vunac_x46_Elab_x46_Records_x46_recordParamPis:
-  mov rax, 3004
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -1050,8 +1018,6 @@ vuna_Vunac_x46_Elab_x46_Records_x46_recordParamPis:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Records_x46_recordCtorType
 vuna_Vunac_x46_Elab_x46_Records_x46_recordCtorType:
-  mov rax, 3005
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1271,8 +1237,6 @@ vuna_Vunac_x46_Elab_x46_Records_x46_desugarPatternFuel_lam98:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Records_x46_desugarPatternFuel
 vuna_Vunac_x46_Elab_x46_Records_x46_desugarPatternFuel:
-  mov rax, 3006
-  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push r13
@@ -1958,8 +1922,6 @@ vuna_Vunac_x46_Elab_x46_Records_x46_desugarRecordPatternFieldsFuel_lam111:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Records_x46_desugarRecordPatternFieldsFuel
 vuna_Vunac_x46_Elab_x46_Records_x46_desugarRecordPatternFieldsFuel:
-  mov rax, 3007
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -2153,8 +2115,6 @@ vuna_Vunac_x46_Elab_x46_Records_x46_desugarRecordPatternFieldsFuel:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Records_x46_desugarPattern
 vuna_Vunac_x46_Elab_x46_Records_x46_desugarPattern:
-  mov rax, 3008
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -2179,8 +2139,6 @@ vuna_Vunac_x46_Elab_x46_Records_x46_desugarPattern:
   jmp vuna_Vunac_x46_Elab_x46_Records_x46_desugarPatternFuel
 .globl vuna_Vunac_x46_Elab_x46_Records_x46_recordInstancePatsFrom
 vuna_Vunac_x46_Elab_x46_Records_x46_recordInstancePatsFrom:
-  mov rax, 3009
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -2252,8 +2210,6 @@ vuna_Vunac_x46_Elab_x46_Records_x46_recordInstancePatsFrom:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Records_x46_recordInstancePats
 vuna_Vunac_x46_Elab_x46_Records_x46_recordInstancePats:
-  mov rax, 3010
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -2293,8 +2249,6 @@ vuna_Vunac_x46_Elab_x46_Records_x46_hasFieldInstanceDecl_lam121:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Records_x46_hasFieldInstanceDecl
 vuna_Vunac_x46_Elab_x46_Records_x46_hasFieldInstanceDecl:
-  mov rax, 3011
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 800
@@ -2678,8 +2632,6 @@ vuna_Vunac_x46_Elab_x46_Records_x46_hasFieldInstanceDecl:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Records_x46_recordHasFieldInstancesGo
 vuna_Vunac_x46_Elab_x46_Records_x46_recordHasFieldInstancesGo:
-  mov rax, 3012
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 240
@@ -2807,8 +2759,6 @@ vuna_Vunac_x46_Elab_x46_Records_x46_recordHasFieldInstancesGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Records_x46_recordHasFieldInstancesOf
 vuna_Vunac_x46_Elab_x46_Records_x46_recordHasFieldInstancesOf:
-  mov rax, 3013
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -2875,8 +2825,6 @@ vuna_Vunac_x46_Elab_x46_Records_x46_recordHasFieldInstancesOf:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Records_x46_recordHasFieldInstances
 vuna_Vunac_x46_Elab_x46_Records_x46_recordHasFieldInstances:
-  mov rax, 3014
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -2926,8 +2874,6 @@ vuna_Vunac_x46_Elab_x46_Records_x46_recordHasFieldInstances:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Records_x46_ctorName
 vuna_Vunac_x46_Elab_x46_Records_x46_ctorName:
-  mov rax, 3015
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -2941,8 +2887,6 @@ vuna_Vunac_x46_Elab_x46_Records_x46_ctorName:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Records_x46_recordsOfDecls
 vuna_Vunac_x46_Elab_x46_Records_x46_recordsOfDecls:
-  mov rax, 3016
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 208
@@ -3072,8 +3016,6 @@ vuna_Vunac_x46_Elab_x46_Records_x46_recordsOfDecls:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Records_x46_expandCaseAsGo
 vuna_Vunac_x46_Elab_x46_Records_x46_expandCaseAsGo:
-  mov rax, 3017
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 272
@@ -3215,8 +3157,6 @@ vuna_Vunac_x46_Elab_x46_Records_x46_expandCaseAsGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Records_x46_expandCaseAs
 vuna_Vunac_x46_Elab_x46_Records_x46_expandCaseAs:
-  mov rax, 3018
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -4388,8 +4328,6 @@ vuna_Vunac_x46_Elab_x46_Records_x46_desugarExprFuel_lam213:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Records_x46_desugarExprFuel
 vuna_Vunac_x46_Elab_x46_Records_x46_desugarExprFuel:
-  mov rax, 3019
-  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push r13
@@ -5545,8 +5483,6 @@ vuna_Vunac_x46_Elab_x46_Records_x46_desugarDoStmtFuel_lam231:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Records_x46_desugarDoStmtFuel
 vuna_Vunac_x46_Elab_x46_Records_x46_desugarDoStmtFuel:
-  mov rax, 3020
-  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -5867,8 +5803,6 @@ vuna_Vunac_x46_Elab_x46_Records_x46_desugarRecordValuesFuel_lam241:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Records_x46_desugarRecordValuesFuel
 vuna_Vunac_x46_Elab_x46_Records_x46_desugarRecordValuesFuel:
-  mov rax, 3021
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -6092,8 +6026,6 @@ vuna_Vunac_x46_Elab_x46_Records_x46_desugarFieldValueFuel_lam250:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Records_x46_desugarFieldValueFuel
 vuna_Vunac_x46_Elab_x46_Records_x46_desugarFieldValueFuel:
-  mov rax, 3022
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -6355,8 +6287,6 @@ vuna_Vunac_x46_Elab_x46_Records_x46_desugarBindFuel_lam254:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Records_x46_desugarBindFuel
 vuna_Vunac_x46_Elab_x46_Records_x46_desugarBindFuel:
-  mov rax, 3023
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -6495,8 +6425,6 @@ vuna_Vunac_x46_Elab_x46_Records_x46_desugarBindingValueFuel_lam265:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Records_x46_desugarBindingValueFuel
 vuna_Vunac_x46_Elab_x46_Records_x46_desugarBindingValueFuel:
-  mov rax, 3024
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -6743,8 +6671,6 @@ vuna_Vunac_x46_Elab_x46_Records_x46_desugarBindingSigFuel_lam270:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Records_x46_desugarBindingSigFuel
 vuna_Vunac_x46_Elab_x46_Records_x46_desugarBindingSigFuel:
-  mov rax, 3025
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -6978,8 +6904,6 @@ vuna_Vunac_x46_Elab_x46_Records_x46_desugarLocalClauseFuel_lam279:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Records_x46_desugarLocalClauseFuel
 vuna_Vunac_x46_Elab_x46_Records_x46_desugarLocalClauseFuel:
-  mov rax, 3026
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -7191,8 +7115,6 @@ vuna_Vunac_x46_Elab_x46_Records_x46_desugarAltFuel_lam284:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Records_x46_desugarAltFuel
 vuna_Vunac_x46_Elab_x46_Records_x46_desugarAltFuel:
-  mov rax, 3027
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -7263,8 +7185,6 @@ vuna_Vunac_x46_Elab_x46_Records_x46_desugarAltFuel:
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
 .globl vuna_Vunac_x46_Elab_x46_Records_x46_desugarExpr
 vuna_Vunac_x46_Elab_x46_Records_x46_desugarExpr:
-  mov rax, 3028
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -7464,8 +7384,6 @@ vuna_Vunac_x46_Elab_x46_Records_x46_desugarRecordDecl_lam304:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Records_x46_desugarRecordDecl
 vuna_Vunac_x46_Elab_x46_Records_x46_desugarRecordDecl:
-  mov rax, 3029
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -7817,8 +7735,6 @@ vuna_gv_Vunac_x46_Elab_x46_Records_x46_desugarRecordDecl:
   jmp vuna_Vunac_x46_Elab_x46_Records_x46_desugarRecordDecl
 .globl vuna_Vunac_x46_Elab_x46_Records_x46_desugarRecords
 vuna_Vunac_x46_Elab_x46_Records_x46_desugarRecords:
-  mov rax, 3030
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -7892,8 +7808,6 @@ vuna_Vunac_x46_Elab_x46_Records_x46_prepareDeclsWithRecords_lam313:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Records_x46_prepareDeclsWithRecords
 vuna_Vunac_x46_Elab_x46_Records_x46_prepareDeclsWithRecords:
-  mov rax, 3031
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -7931,8 +7845,6 @@ vuna_Vunac_x46_Elab_x46_Records_x46_prepareDeclsWithRecords:
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
 .globl vuna_Vunac_x46_Elab_x46_Records_x46_prepareDeclsWith
 vuna_Vunac_x46_Elab_x46_Records_x46_prepareDeclsWith:
-  mov rax, 3032
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -7953,8 +7865,6 @@ vuna_Vunac_x46_Elab_x46_Records_x46_prepareDeclsWith:
   jmp vuna_Vunac_x46_Elab_x46_Records_x46_prepareDeclsWithRecords
 .globl vuna_Vunac_x46_Elab_x46_Records_x46_prepareDecls
 vuna_Vunac_x46_Elab_x46_Records_x46_prepareDecls:
-  mov rax, 3033
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32

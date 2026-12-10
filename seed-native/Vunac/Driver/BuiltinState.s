@@ -6,8 +6,6 @@
 .section .text
 .globl vuna_Vunac_x46_Driver_x46_BuiltinState_x46_builtinIfaceNames
 vuna_Vunac_x46_Driver_x46_BuiltinState_x46_builtinIfaceNames:
-  mov rax, 6449
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -30,8 +28,6 @@ vuna_Vunac_x46_Driver_x46_BuiltinState_x46_builtinIfaceNames:
   ret
 .globl vuna_Vunac_x46_Driver_x46_BuiltinState_x46_builtinIfaces
 vuna_Vunac_x46_Driver_x46_BuiltinState_x46_builtinIfaces:
-  mov rax, 6450
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -74,8 +70,6 @@ vuna_Vunac_x46_Driver_x46_BuiltinState_x46_builtinIfaces:
   ret
 .globl vuna_Vunac_x46_Driver_x46_BuiltinState_x46_packageOwnsBuiltin
 vuna_Vunac_x46_Driver_x46_BuiltinState_x46_packageOwnsBuiltin:
-  mov rax, 6451
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -139,8 +133,6 @@ vuna_Vunac_x46_Driver_x46_BuiltinState_x46_packageOwnsBuiltin:
   ret
 .globl vuna_Vunac_x46_Driver_x46_BuiltinState_x46_builtinIfacesFor
 vuna_Vunac_x46_Driver_x46_BuiltinState_x46_builtinIfacesFor:
-  mov rax, 6452
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -162,8 +154,6 @@ vuna_Vunac_x46_Driver_x46_BuiltinState_x46_builtinIfacesFor:
   ret
 .globl vuna_Vunac_x46_Driver_x46_BuiltinState_x46_builtinModulesFor
 vuna_Vunac_x46_Driver_x46_BuiltinState_x46_builtinModulesFor:
-  mov rax, 6453
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -180,8 +170,6 @@ vuna_Vunac_x46_Driver_x46_BuiltinState_x46_builtinModulesFor:
   jmp vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_modulesOfIfaces
 .globl vuna_Vunac_x46_Driver_x46_BuiltinState_x46_isBuiltinName
 vuna_Vunac_x46_Driver_x46_BuiltinState_x46_isBuiltinName:
-  mov rax, 6454
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -216,8 +204,6 @@ vuna_Vunac_x46_Driver_x46_BuiltinState_x46_withBuiltinIfaces_lam21:
   ret
 .globl vuna_Vunac_x46_Driver_x46_BuiltinState_x46_withBuiltinIfaces
 vuna_Vunac_x46_Driver_x46_BuiltinState_x46_withBuiltinIfaces:
-  mov rax, 6455
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -271,8 +257,6 @@ vuna_Vunac_x46_Driver_x46_BuiltinState_x46_withBuiltinModules_lam25:
   ret
 .globl vuna_Vunac_x46_Driver_x46_BuiltinState_x46_withBuiltinModules
 vuna_Vunac_x46_Driver_x46_BuiltinState_x46_withBuiltinModules:
-  mov rax, 6456
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64

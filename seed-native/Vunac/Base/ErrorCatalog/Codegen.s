@@ -75,8 +75,6 @@
 .section .text
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Codegen_x46_cgCodeText
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Codegen_x46_cgCodeText:
-  mov rax, 1322
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -91,8 +89,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Codegen_x46_cgCodeText:
   jmp vuna_Core_x46_show
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Codegen_x46_cgCodeOf
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Codegen_x46_cgCodeOf:
-  mov rax, 1323
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -258,8 +254,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Codegen_x46_cgCodeOf:
   ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Codegen_x46_cgTemplate
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Codegen_x46_cgTemplate:
-  mov rax, 1324
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -361,8 +355,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Codegen_x46_cgTemplate:
   ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Codegen_x46_cgDesc
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Codegen_x46_cgDesc:
-  mov rax, 1325
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -464,8 +456,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Codegen_x46_cgDesc:
   ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Codegen_x46_allCgCodes
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Codegen_x46_allCgCodes:
-  mov rax, 1326
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -505,8 +495,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Codegen_x46_cgAll_lam76:
   ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Codegen_x46_cgAll
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Codegen_x46_cgAll:
-  mov rax, 1327
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -522,8 +510,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Codegen_x46_cgAll:
   jmp vuna_Base_x46_Data_x46_List_x46_map
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Codegen_x46_cgMsg
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Codegen_x46_cgMsg:
-  mov rax, 1328
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -568,8 +554,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Codegen_x46_cgMsg:
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_CatalogSupport_x46_mkDiag
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Codegen_x46_cgErr
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Codegen_x46_cgErr:
-  mov rax, 1329
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -595,8 +579,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Codegen_x46_cgErr:
   ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Codegen_x46_cgErr0
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Codegen_x46_cgErr0:
-  mov rax, 1330
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -615,8 +597,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Codegen_x46_cgErr0:
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Codegen_x46_cgErr
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Codegen_x46_cgErr1
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Codegen_x46_cgErr1:
-  mov rax, 1331
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -644,8 +624,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Codegen_x46_cgErr1:
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Codegen_x46_cgErr
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Codegen_x46_cgErr2
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Codegen_x46_cgErr2:
-  mov rax, 1332
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -683,8 +661,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Codegen_x46_cgErr2:
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Codegen_x46_cgErr
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Codegen_x46_cgErrDefAt
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Codegen_x46_cgErrDefAt:
-  mov rax, 1333
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80

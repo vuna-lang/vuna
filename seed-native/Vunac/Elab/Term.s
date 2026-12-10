@@ -2,8 +2,6 @@
 .section .text
 .globl vuna_Vunac_x46_Elab_x46_Term_x46_checkE
 vuna_Vunac_x46_Elab_x46_Term_x46_checkE:
-  mov rax, 3763
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -39,8 +37,6 @@ vuna_Vunac_x46_Elab_x46_Term_x46_checkE:
   jmp vuna_Vunac_x46_Elab_x46_Term_x46_Impl_x46_checkEFuel
 .globl vuna_Vunac_x46_Elab_x46_Term_x46_checkType
 vuna_Vunac_x46_Elab_x46_Term_x46_checkType:
-  mov rax, 3764
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -72,8 +68,6 @@ vuna_Vunac_x46_Elab_x46_Term_x46_checkType:
   jmp vuna_Vunac_x46_Elab_x46_Term_x46_Impl_x46_checkTypeFuel
 .globl vuna_Vunac_x46_Elab_x46_Term_x46_resolveOverFunPats
 vuna_Vunac_x46_Elab_x46_Term_x46_resolveOverFunPats:
-  mov rax, 3765
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48

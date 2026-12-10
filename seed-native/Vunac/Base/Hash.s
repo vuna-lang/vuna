@@ -6,8 +6,6 @@
 .section .text
 .globl vuna_Vunac_x46_Base_x46_Hash_x46_digestInt
 vuna_Vunac_x46_Base_x46_Hash_x46_digestInt:
-  mov rax, 1004
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -28,8 +26,6 @@ vuna_Vunac_x46_Base_x46_Hash_x46_digestInt:
   jmp vuna_Base_x46_Data_x46_Bits_x46_band
 .globl vuna_Vunac_x46_Base_x46_Hash_x46_shaInit
 vuna_Vunac_x46_Base_x46_Hash_x46_shaInit:
-  mov rax, 1005
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 208
@@ -129,8 +125,6 @@ vuna_Vunac_x46_Base_x46_Hash_x46_shaInit:
   ret
 .globl vuna_Vunac_x46_Base_x46_Hash_x46_shaK
 vuna_Vunac_x46_Base_x46_Hash_x46_shaK:
-  mov rax, 1006
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 1552
@@ -846,8 +840,6 @@ vuna_Vunac_x46_Base_x46_Hash_x46_shaK:
   ret
 .globl vuna_Vunac_x46_Base_x46_Hash_x46_shaK0
 vuna_Vunac_x46_Base_x46_Hash_x46_shaK0:
-  mov rax, 1007
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -859,8 +851,6 @@ vuna_Vunac_x46_Base_x46_Hash_x46_shaK0:
   jmp vuna_Base_x46_Data_x46_List_x46_take
 .globl vuna_Vunac_x46_Base_x46_Hash_x46_shaK1
 vuna_Vunac_x46_Base_x46_Hash_x46_shaK1:
-  mov rax, 1008
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -878,8 +868,6 @@ vuna_Vunac_x46_Base_x46_Hash_x46_shaK1:
   jmp vuna_Base_x46_Data_x46_List_x46_take
 .globl vuna_Vunac_x46_Base_x46_Hash_x46_shaK2
 vuna_Vunac_x46_Base_x46_Hash_x46_shaK2:
-  mov rax, 1009
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -897,8 +885,6 @@ vuna_Vunac_x46_Base_x46_Hash_x46_shaK2:
   jmp vuna_Base_x46_Data_x46_List_x46_take
 .globl vuna_Vunac_x46_Base_x46_Hash_x46_shaK3
 vuna_Vunac_x46_Base_x46_Hash_x46_shaK3:
-  mov rax, 1010
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -916,8 +902,6 @@ vuna_Vunac_x46_Base_x46_Hash_x46_shaK3:
   jmp vuna_Base_x46_Data_x46_List_x46_take
 .globl vuna_Vunac_x46_Base_x46_Hash_x46_rotrC
 vuna_Vunac_x46_Base_x46_Hash_x46_rotrC:
-  mov rax, 1011
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -942,8 +926,6 @@ vuna_Vunac_x46_Base_x46_Hash_x46_rotrC:
   jmp vuna_Base_x46_Data_x46_Bits_x46_bor
 .globl vuna_Vunac_x46_Base_x46_Hash_x46_sigma0Small
 vuna_Vunac_x46_Base_x46_Hash_x46_sigma0Small:
-  mov rax, 1012
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -979,8 +961,6 @@ vuna_Vunac_x46_Base_x46_Hash_x46_sigma0Small:
   jmp vuna_Base_x46_Data_x46_Bits_x46_bxor
 .globl vuna_Vunac_x46_Base_x46_Hash_x46_sigma1Small
 vuna_Vunac_x46_Base_x46_Hash_x46_sigma1Small:
-  mov rax, 1013
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -1016,8 +996,6 @@ vuna_Vunac_x46_Base_x46_Hash_x46_sigma1Small:
   jmp vuna_Base_x46_Data_x46_Bits_x46_bxor
 .globl vuna_Vunac_x46_Base_x46_Hash_x46_bigSigma0
 vuna_Vunac_x46_Base_x46_Hash_x46_bigSigma0:
-  mov rax, 1014
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -1054,8 +1032,6 @@ vuna_Vunac_x46_Base_x46_Hash_x46_bigSigma0:
   jmp vuna_Base_x46_Data_x46_Bits_x46_bxor
 .globl vuna_Vunac_x46_Base_x46_Hash_x46_bigSigma1
 vuna_Vunac_x46_Base_x46_Hash_x46_bigSigma1:
-  mov rax, 1015
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -1092,8 +1068,6 @@ vuna_Vunac_x46_Base_x46_Hash_x46_bigSigma1:
   jmp vuna_Base_x46_Data_x46_Bits_x46_bxor
 .globl vuna_Vunac_x46_Base_x46_Hash_x46_expand16
 vuna_Vunac_x46_Base_x46_Hash_x46_expand16:
-  mov rax, 1016
-  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push r13
@@ -1857,8 +1831,6 @@ vuna_Vunac_x46_Base_x46_Hash_x46_expand16:
   ret
 .globl vuna_Vunac_x46_Base_x46_Hash_x46_ch32
 vuna_Vunac_x46_Base_x46_Hash_x46_ch32:
-  mov rax, 1017
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1887,8 +1859,6 @@ vuna_Vunac_x46_Base_x46_Hash_x46_ch32:
   jmp vuna_Base_x46_Data_x46_Bits_x46_bxor
 .globl vuna_Vunac_x46_Base_x46_Hash_x46_maj32
 vuna_Vunac_x46_Base_x46_Hash_x46_maj32:
-  mov rax, 1018
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1920,8 +1890,6 @@ vuna_Vunac_x46_Base_x46_Hash_x46_maj32:
   jmp vuna_Base_x46_Data_x46_Bits_x46_bxor
 .globl vuna_Vunac_x46_Base_x46_Hash_x46_rounds16
 vuna_Vunac_x46_Base_x46_Hash_x46_rounds16:
-  mov rax, 1019
-  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push r13
@@ -2289,8 +2257,6 @@ vuna_Vunac_x46_Base_x46_Hash_x46_rounds16:
   ret
 .globl vuna_Vunac_x46_Base_x46_Hash_x46_rounds16Next
 vuna_Vunac_x46_Base_x46_Hash_x46_rounds16Next:
-  mov rax, 1020
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 368
@@ -2451,8 +2417,6 @@ vuna_Vunac_x46_Base_x46_Hash_x46_rounds16Next:
   ret
 .globl vuna_Vunac_x46_Base_x46_Hash_x46_compress
 vuna_Vunac_x46_Base_x46_Hash_x46_compress:
-  mov rax, 1021
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 416
@@ -2637,8 +2601,6 @@ vuna_Vunac_x46_Base_x46_Hash_x46_compress:
   ret
 .globl vuna_Vunac_x46_Base_x46_Hash_x46_zipAdd
 vuna_Vunac_x46_Base_x46_Hash_x46_zipAdd:
-  mov rax, 1022
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 736
@@ -2983,8 +2945,6 @@ vuna_Vunac_x46_Base_x46_Hash_x46_zipAdd:
   ret
 .globl vuna_Vunac_x46_Base_x46_Hash_x46_paddedLen
 vuna_Vunac_x46_Base_x46_Hash_x46_paddedLen:
-  mov rax, 1023
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -3031,8 +2991,6 @@ vuna_Vunac_x46_Base_x46_Hash_x46_paddedLen:
   ret
 .globl vuna_Vunac_x46_Base_x46_Hash_x46_paddedByte
 vuna_Vunac_x46_Base_x46_Hash_x46_paddedByte:
-  mov rax, 1024
-  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -3121,8 +3079,6 @@ vuna_Vunac_x46_Base_x46_Hash_x46_paddedByte:
   ret
 .globl vuna_Vunac_x46_Base_x46_Hash_x46_wordAtString
 vuna_Vunac_x46_Base_x46_Hash_x46_wordAtString:
-  mov rax, 1025
-  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push r13
@@ -3229,8 +3185,6 @@ vuna_Vunac_x46_Base_x46_Hash_x46_wordAtString:
   jmp vuna_Base_x46_Data_x46_Bits_x46_bor
 .globl vuna_Vunac_x46_Base_x46_Hash_x46_chunkWordsString
 vuna_Vunac_x46_Base_x46_Hash_x46_chunkWordsString:
-  mov rax, 1026
-  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push r13
@@ -3511,8 +3465,6 @@ vuna_Vunac_x46_Base_x46_Hash_x46_chunkWordsString:
   ret
 .globl vuna_Vunac_x46_Base_x46_Hash_x46_blocksGo
 vuna_Vunac_x46_Base_x46_Hash_x46_blocksGo:
-  mov rax, 1027
-  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push r13
@@ -3590,8 +3542,6 @@ vuna_Vunac_x46_Base_x46_Hash_x46_blocksGo:
   ret
 .globl vuna_Vunac_x46_Base_x46_Hash_x46_sha256OfString
 vuna_Vunac_x46_Base_x46_Hash_x46_sha256OfString:
-  mov rax, 1028
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -3630,8 +3580,6 @@ vuna_Vunac_x46_Base_x46_Hash_x46_sha256OfString:
   jmp vuna_Vunac_x46_Base_x46_Hash_x46_blocksGo
 .globl vuna_Vunac_x46_Base_x46_Hash_x46_digestOfString
 vuna_Vunac_x46_Base_x46_Hash_x46_digestOfString:
-  mov rax, 1029
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -3645,8 +3593,6 @@ vuna_Vunac_x46_Base_x46_Hash_x46_digestOfString:
   jmp vuna_Vunac_x46_Base_x46_Hash_x46_sha256OfString
 .globl vuna_Vunac_x46_Base_x46_Hash_x46_digestIntOf
 vuna_Vunac_x46_Base_x46_Hash_x46_digestIntOf:
-  mov rax, 1030
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -3663,8 +3609,6 @@ vuna_Vunac_x46_Base_x46_Hash_x46_digestIntOf:
   jmp vuna_Vunac_x46_Base_x46_Hash_x46_digestInt
 .globl vuna_Vunac_x46_Base_x46_Hash_x46_prehashGo
 vuna_Vunac_x46_Base_x46_Hash_x46_prehashGo:
-  mov rax, 1031
-  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push r13
@@ -3799,8 +3743,6 @@ vuna_Vunac_x46_Base_x46_Hash_x46_prehashGo:
   ret
 .globl vuna_Vunac_x46_Base_x46_Hash_x46_prehashOfString
 vuna_Vunac_x46_Base_x46_Hash_x46_prehashOfString:
-  mov rax, 1032
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -3837,8 +3779,6 @@ vuna_Vunac_x46_Base_x46_Hash_x46_prehashOfString:
   ret
 .globl vuna_Vunac_x46_Base_x46_Hash_x46_contentKey
 vuna_Vunac_x46_Base_x46_Hash_x46_contentKey:
-  mov rax, 1033
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -3855,8 +3795,6 @@ vuna_Vunac_x46_Base_x46_Hash_x46_contentKey:
   jmp vuna_Vunac_x46_Base_x46_Hash_x46_digestIntOf
 .globl vuna_Vunac_x46_Base_x46_Hash_x46_digitAt
 vuna_Vunac_x46_Base_x46_Hash_x46_digitAt:
-  mov rax, 1034
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -3878,8 +3816,6 @@ vuna_Vunac_x46_Base_x46_Hash_x46_digitAt:
   jmp vuna_Base_x46_Data_x46_Bits_x46_band
 .globl vuna_Vunac_x46_Base_x46_Hash_x46_hexDigit
 vuna_Vunac_x46_Base_x46_Hash_x46_hexDigit:
-  mov rax, 1035
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -3923,8 +3859,6 @@ vuna_Vunac_x46_Base_x46_Hash_x46_hexDigit:
   jmp rt_strPack
 .globl vuna_Vunac_x46_Base_x46_Hash_x46_hex8
 vuna_Vunac_x46_Base_x46_Hash_x46_hex8:
-  mov rax, 1036
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -4076,8 +4010,6 @@ vuna_gv_Vunac_x46_Base_x46_Hash_x46_hex8:
   jmp vuna_Vunac_x46_Base_x46_Hash_x46_hex8
 .globl vuna_Vunac_x46_Base_x46_Hash_x46_digestHex
 vuna_Vunac_x46_Base_x46_Hash_x46_digestHex:
-  mov rax, 1037
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -4099,8 +4031,6 @@ vuna_Vunac_x46_Base_x46_Hash_x46_digestHex:
   jmp rt_strConcatMany
 .globl vuna_Vunac_x46_Base_x46_Hash_x46_contentAddress
 vuna_Vunac_x46_Base_x46_Hash_x46_contentAddress:
-  mov rax, 1038
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -4120,8 +4050,6 @@ vuna_Vunac_x46_Base_x46_Hash_x46_contentAddress:
   jmp vuna_Vunac_x46_Base_x46_Hash_x46_digestHex
 .globl vuna_Vunac_x46_Base_x46_Hash_x46_contentKeyAndAddress
 vuna_Vunac_x46_Base_x46_Hash_x46_contentKeyAndAddress:
-  mov rax, 1039
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64

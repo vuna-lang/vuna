@@ -21,8 +21,6 @@
 .section .text
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Internal_x46_icCodeText
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Internal_x46_icCodeText:
-  mov rax, 230
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -51,8 +49,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Internal_x46_icCodeText:
   ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Internal_x46_icTemplate
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Internal_x46_icTemplate:
-  mov rax, 231
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -81,8 +77,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Internal_x46_icTemplate:
   ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Internal_x46_icDesc
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Internal_x46_icDesc:
-  mov rax, 232
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -111,14 +105,10 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Internal_x46_icDesc:
   ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Internal_x46_allIcCodes
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Internal_x46_allIcCodes:
-  mov rax, 233
-  mov [rip + rt_alloc_owner], rax
   mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9048]
   ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Internal_x46_icAll
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Internal_x46_icAll:
-  mov rax, 234
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16

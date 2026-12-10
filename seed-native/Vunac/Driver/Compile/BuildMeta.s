@@ -96,20 +96,14 @@
 .section .text
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_metaSchema
 vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_metaSchema:
-  mov rax, 6553
-  mov [rip + rt_alloc_owner], rax
   mov rax, 3
   ret
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_metaFileName
 vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_metaFileName:
-  mov rax, 6554
-  mov [rip + rt_alloc_owner], rax
   lea rax, [rip + .Llit_0]
   ret
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_closurePairOf
 vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_closurePairOf:
-  mov rax, 6555
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -344,8 +338,6 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_rootSources_lam5:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_rootSources
 vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_rootSources:
-  mov rax, 6556
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -400,14 +392,10 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_rootSources:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_closureDomain
 vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_closureDomain:
-  mov rax, 6557
-  mov [rip + rt_alloc_owner], rax
   lea rax, [rip + .Llit_1]
   ret
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_closureKeyOf
 vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_closureKeyOf:
-  mov rax, 6558
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -673,8 +661,6 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_rootHash_lam21:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_rootHash
 vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_rootHash:
-  mov rax, 6559
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -880,8 +866,6 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_entrySource_lam30:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_entrySource
 vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_entrySource:
-  mov rax, 6560
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -939,8 +923,6 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_ownRootsOf_lam37:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_ownRootsOf
 vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_ownRootsOf:
-  mov rax, 6561
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1296,8 +1278,6 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_contextSources_lam50:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_contextSources
 vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_contextSources:
-  mov rax, 6562
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1803,8 +1783,6 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_dependencyHashes_lam74:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_dependencyHashes
 vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_dependencyHashes:
-  mov rax, 6563
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -1872,8 +1850,6 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_dependencyHashes:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_compilerClosureModule
 vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_compilerClosureModule:
-  mov rax, 6564
-  mov [rip + rt_alloc_owner], rax
   lea rax, [rip + .Llit_3]
   ret
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_manifestIdentityOf_lam84
@@ -2268,8 +2244,6 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_manifestIdentityOf_lam93:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_manifestIdentityOf
 vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_manifestIdentityOf:
-  mov rax, 6565
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -2629,8 +2603,6 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_depRootIdentityEff_lam106:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_depRootIdentityEff
 vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_depRootIdentityEff:
-  mov rax, 6566
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -2710,8 +2682,6 @@ vuna_gv_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_depRootIdentityEff:
   jmp vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_depRootIdentityEff
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_depIdentitiesEff
 vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_depIdentitiesEff:
-  mov rax, 6567
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -2789,8 +2759,6 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_depIdentitiesEff:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_pairText
 vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_pairText:
-  mov rax, 6568
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -2817,8 +2785,6 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_pairText:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_depIdentitiesHash
 vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_depIdentitiesHash:
-  mov rax, 6569
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -3205,8 +3171,6 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_buildIdForEff_lam136:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_buildIdForEff
 vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_buildIdForEff:
-  mov rax, 6570
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -3284,8 +3248,6 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_buildIdForEff:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_metaPairText
 vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_metaPairText:
-  mov rax, 6571
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -3326,8 +3288,6 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_metaPairText:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_joinJsonList
 vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_joinJsonList:
-  mov rax, 6572
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -4076,8 +4036,6 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_buildMetaText_lam169:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_buildMetaText
 vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_buildMetaText:
-  mov rax, 6573
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -4141,8 +4099,6 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_buildMetaText:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_metaPathOf
 vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_metaPathOf:
-  mov rax, 6574
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -4477,8 +4433,6 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_writeBuildMeta_lam186:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_writeBuildMeta
 vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_writeBuildMeta:
-  mov rax, 6575
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -5297,8 +5251,6 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_metaUpToDate_lam224:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_metaUpToDate
 vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_metaUpToDate:
-  mov rax, 6576
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112

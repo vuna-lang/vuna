@@ -31,8 +31,6 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Materialize_x46_preloadKeepOf_lam1:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Materialize_x46_preloadKeepOf
 vuna_Vunac_x46_Driver_x46_Dt_x46_Materialize_x46_preloadKeepOf:
-  mov rax, 6462
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -108,8 +106,6 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Materialize_x46_materializedDeps_lam4:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Materialize_x46_materializedDeps
 vuna_Vunac_x46_Driver_x46_Dt_x46_Materialize_x46_materializedDeps:
-  mov rax, 6463
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -202,8 +198,6 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Materialize_x46_materializedOwn_lam7:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Materialize_x46_materializedOwn
 vuna_Vunac_x46_Driver_x46_Dt_x46_Materialize_x46_materializedOwn:
-  mov rax, 6464
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112

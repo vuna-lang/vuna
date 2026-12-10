@@ -132,8 +132,6 @@
 .section .text
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_classShortName
 vuna_Vunac_x46_Elab_x46_Derive_x46_classShortName:
-  mov rax, 4749
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -147,20 +145,14 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_classShortName:
   jmp vuna_Vunac_x46_Base_x46_Loc_x46_lastSeg
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_showEqClassName
 vuna_Vunac_x46_Elab_x46_Derive_x46_showEqClassName:
-  mov rax, 4750
-  mov [rip + rt_alloc_owner], rax
   mov rax, [rip + rt_caf_Vunac_x46_Base_x46_Intrinsics_x46_eqClassName]
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_showOrdClassName
 vuna_Vunac_x46_Elab_x46_Derive_x46_showOrdClassName:
-  mov rax, 4751
-  mov [rip + rt_alloc_owner], rax
   mov rax, [rip + rt_caf_Vunac_x46_Base_x46_Intrinsics_x46_ordClassName]
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_classMethodGlobal
 vuna_Vunac_x46_Elab_x46_Derive_x46_classMethodGlobal:
-  mov rax, 4752
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -199,8 +191,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_classMethodGlobal:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_anyClassHasMethod
 vuna_Vunac_x46_Elab_x46_Derive_x46_anyClassHasMethod:
-  mov rax, 4753
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -308,8 +298,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_anyClassHasMethod:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_classMethodOf
 vuna_Vunac_x46_Elab_x46_Derive_x46_classMethodOf:
-  mov rax, 4754
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -345,8 +333,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_classMethodOf:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_recordCtorOf
 vuna_Vunac_x46_Elab_x46_Derive_x46_recordCtorOf:
-  mov rax, 4755
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -404,8 +390,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_recordCtorOf:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_exprMentionsName
 vuna_Vunac_x46_Elab_x46_Derive_x46_exprMentionsName:
-  mov rax, 4756
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -506,8 +490,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_exprMentionsName:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_anyExprMentions
 vuna_Vunac_x46_Elab_x46_Derive_x46_anyExprMentions:
-  mov rax, 4757
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -561,8 +543,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_anyExprMentions:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_anyCtorMentions
 vuna_Vunac_x46_Elab_x46_Derive_x46_anyCtorMentions:
-  mov rax, 4758
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -626,8 +606,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_anyCtorMentions:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_deriveCtxParams
 vuna_Vunac_x46_Elab_x46_Derive_x46_deriveCtxParams:
-  mov rax, 4759
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -700,8 +678,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_deriveCtxParams:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_enumErr
 vuna_Vunac_x46_Elab_x46_Derive_x46_enumErr:
-  mov rax, 4760
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -734,8 +710,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_enumErr:
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_anyCtorNonNullary
 vuna_Vunac_x46_Elab_x46_Derive_x46_anyCtorNonNullary:
-  mov rax, 4761
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -795,8 +769,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_anyCtorNonNullary:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_ctorEnumList
 vuna_Vunac_x46_Elab_x46_Derive_x46_ctorEnumList:
-  mov rax, 4762
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 272
@@ -966,8 +938,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_ctorEnumList:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_deriveEnumerate
 vuna_Vunac_x46_Elab_x46_Derive_x46_deriveEnumerate:
-  mov rax, 4763
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 208
@@ -1085,8 +1055,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_deriveEnumerate:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_deriveFieldTypes
 vuna_Vunac_x46_Elab_x46_Derive_x46_deriveFieldTypes:
-  mov rax, 4764
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 288
@@ -1254,8 +1222,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_deriveFieldTypes:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_deriveFieldTypeName
 vuna_Vunac_x46_Elab_x46_Derive_x46_deriveFieldTypeName:
-  mov rax, 4765
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -1310,8 +1276,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_deriveFieldTypeName:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_deriveWrapperCtor
 vuna_Vunac_x46_Elab_x46_Derive_x46_deriveWrapperCtor:
-  mov rax, 4766
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -1646,8 +1610,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_deriveWrapperCtor:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_deriveWrapper
 vuna_Vunac_x46_Elab_x46_Derive_x46_deriveWrapper:
-  mov rax, 4767
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 192
@@ -1766,8 +1728,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_applyTypeParams_lam116:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_applyTypeParams
 vuna_Vunac_x46_Elab_x46_Derive_x46_applyTypeParams:
-  mov rax, 4768
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -1824,8 +1784,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_applyTypeParams:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_instHead
 vuna_Vunac_x46_Elab_x46_Derive_x46_instHead:
-  mov rax, 4769
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -1903,8 +1861,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_instHead:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_showOne
 vuna_Vunac_x46_Elab_x46_Derive_x46_showOne:
-  mov rax, 4770
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -1972,8 +1928,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_showOne:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_showFields
 vuna_Vunac_x46_Elab_x46_Derive_x46_showFields:
-  mov rax, 4771
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 464
@@ -2291,8 +2245,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_showFields:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_showCtor
 vuna_Vunac_x46_Elab_x46_Derive_x46_showCtor:
-  mov rax, 4772
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 224
@@ -2409,8 +2361,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_showCtor:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_tupleShowElems
 vuna_Vunac_x46_Elab_x46_Derive_x46_tupleShowElems:
-  mov rax, 4773
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 464
@@ -2728,8 +2678,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_tupleShowElems:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_tupleShowFields
 vuna_Vunac_x46_Elab_x46_Derive_x46_tupleShowFields:
-  mov rax, 4774
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 208
@@ -2832,8 +2780,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_tupleShowFields:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_hashFields
 vuna_Vunac_x46_Elab_x46_Derive_x46_hashFields:
-  mov rax, 4775
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 304
@@ -2996,8 +2942,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_hashFields:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_varNamesAtGo
 vuna_Vunac_x46_Elab_x46_Derive_x46_varNamesAtGo:
-  mov rax, 4776
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -3065,8 +3009,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_varNamesAtGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_varNamesAt
 vuna_Vunac_x46_Elab_x46_Derive_x46_varNamesAt:
-  mov rax, 4777
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -3094,8 +3036,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_varNamesAt:
   jmp vuna_Vunac_x46_Elab_x46_Derive_x46_varNamesAtGo
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_varNames
 vuna_Vunac_x46_Elab_x46_Derive_x46_varNames:
-  mov rax, 4778
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -3138,8 +3078,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_showAlts_lam152:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_showAlts
 vuna_Vunac_x46_Elab_x46_Derive_x46_showAlts:
-  mov rax, 4779
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 256
@@ -3290,8 +3228,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_showAlts:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_showBody
 vuna_Vunac_x46_Elab_x46_Derive_x46_showBody:
-  mov rax, 4780
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -3364,8 +3300,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_tupleShowAlts_lam159:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_tupleShowAlts
 vuna_Vunac_x46_Elab_x46_Derive_x46_tupleShowAlts:
-  mov rax, 4781
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 256
@@ -3480,8 +3414,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_tupleShowAlts:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_tupleShowBody
 vuna_Vunac_x46_Elab_x46_Derive_x46_tupleShowBody:
-  mov rax, 4782
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -3557,8 +3489,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_hashAlts_lam166:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_hashAlts
 vuna_Vunac_x46_Elab_x46_Derive_x46_hashAlts:
-  mov rax, 4783
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 384
@@ -3768,8 +3698,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_hashAlts:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_hashBody
 vuna_Vunac_x46_Elab_x46_Derive_x46_hashBody:
-  mov rax, 4784
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -3821,8 +3749,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_hashBody:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_gtBody
 vuna_Vunac_x46_Elab_x46_Derive_x46_gtBody:
-  mov rax, 4785
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -3911,8 +3837,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_gtBody:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_geBody
 vuna_Vunac_x46_Elab_x46_Derive_x46_geBody:
-  mov rax, 4786
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -4001,8 +3925,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_geBody:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_boolTrue
 vuna_Vunac_x46_Elab_x46_Derive_x46_boolTrue:
-  mov rax, 4787
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -4028,8 +3950,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_boolTrue:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_boolFalse
 vuna_Vunac_x46_Elab_x46_Derive_x46_boolFalse:
-  mov rax, 4788
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -4055,8 +3975,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_boolFalse:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_conjFields
 vuna_Vunac_x46_Elab_x46_Derive_x46_conjFields:
-  mov rax, 4789
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 528
@@ -4430,8 +4348,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_eqInner_lam184:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_eqInner
 vuna_Vunac_x46_Elab_x46_Derive_x46_eqInner:
-  mov rax, 4790
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -4589,8 +4505,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_eqAlt_lam186:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_eqAlt
 vuna_Vunac_x46_Elab_x46_Derive_x46_eqAlt:
-  mov rax, 4791
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 256
@@ -4723,8 +4637,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_eqBody_lam188:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_eqBody
 vuna_Vunac_x46_Elab_x46_Derive_x46_eqBody:
-  mov rax, 4792
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -4782,8 +4694,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_eqBody:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_neqBody
 vuna_Vunac_x46_Elab_x46_Derive_x46_neqBody:
-  mov rax, 4793
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 224
@@ -4896,8 +4806,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_neqBody:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_ltFields
 vuna_Vunac_x46_Elab_x46_Derive_x46_ltFields:
-  mov rax, 4794
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 1040
@@ -5612,8 +5520,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_ordInnerGo_lam202:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_ordInnerGo
 vuna_Vunac_x46_Elab_x46_Derive_x46_ordInnerGo:
-  mov rax, 4795
-  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -5838,8 +5744,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_ordInnerGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_ordInner
 vuna_Vunac_x46_Elab_x46_Derive_x46_ordInner:
-  mov rax, 4796
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -5888,8 +5792,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_ordAlts_lam213:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_ordAlts
 vuna_Vunac_x46_Elab_x46_Derive_x46_ordAlts:
-  mov rax, 4797
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 416
@@ -6122,8 +6024,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_ordAlts:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_ordBody
 vuna_Vunac_x46_Elab_x46_Derive_x46_ordBody:
-  mov rax, 4798
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -6174,8 +6074,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_ordBody:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_leBody
 vuna_Vunac_x46_Elab_x46_Derive_x46_leBody:
-  mov rax, 4799
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 480
@@ -6486,8 +6384,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_deriveInstance_lam219:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_deriveInstance
 vuna_Vunac_x46_Elab_x46_Derive_x46_deriveInstance:
-  mov rax, 4800
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 2352
@@ -7694,8 +7590,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_derivingsForGo_lam245:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_derivingsForGo
 vuna_Vunac_x46_Elab_x46_Derive_x46_derivingsForGo:
-  mov rax, 4801
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -7826,8 +7720,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_derivingsForGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_derivingsFor
 vuna_Vunac_x46_Elab_x46_Derive_x46_derivingsFor:
-  mov rax, 4802
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -7868,8 +7760,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_derivingsFor:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_recordDerivingsFor
 vuna_Vunac_x46_Elab_x46_Derive_x46_recordDerivingsFor:
-  mov rax, 4803
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -8051,8 +7941,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_collectDerivings_lam267:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_collectDerivings
 vuna_Vunac_x46_Elab_x46_Derive_x46_collectDerivings:
-  mov rax, 4804
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 480
@@ -8419,8 +8307,6 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_expandDerivings_lam282:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Derive_x46_expandDerivings
 vuna_Vunac_x46_Elab_x46_Derive_x46_expandDerivings:
-  mov rax, 4805
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48

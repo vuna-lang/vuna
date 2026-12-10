@@ -30,8 +30,6 @@
 .section .text
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Load_x46_targetSubject
 vuna_Vunac_x46_Driver_x46_Dt_x46_Load_x46_targetSubject:
-  mov rax, 6465
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -87,8 +85,6 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Load_x46_targetSubject:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Load_x46_targetSubjectKind
 vuna_Vunac_x46_Driver_x46_Dt_x46_Load_x46_targetSubjectKind:
-  mov rax, 6466
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -410,8 +406,6 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Load_x46_dtLoad_lam31:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Load_x46_dtLoad
 vuna_Vunac_x46_Driver_x46_Dt_x46_Load_x46_dtLoad:
-  mov rax, 6467
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -1112,8 +1106,6 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Load_x46_dtLoadParts_lam65:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Load_x46_dtLoadParts
 vuna_Vunac_x46_Driver_x46_Dt_x46_Load_x46_dtLoadParts:
-  mov rax, 6468
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1802,8 +1794,6 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Load_x46_dtLoadTargetPartsIncremental_lam99:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Load_x46_dtLoadTargetPartsIncremental
 vuna_Vunac_x46_Driver_x46_Dt_x46_Load_x46_dtLoadTargetPartsIncremental:
-  mov rax, 6469
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -2525,8 +2515,6 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Load_x46_dtLoadTargetPartsWithIfaces_lam133:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Load_x46_dtLoadTargetPartsWithIfaces
 vuna_Vunac_x46_Driver_x46_Dt_x46_Load_x46_dtLoadTargetPartsWithIfaces:
-  mov rax, 6470
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112

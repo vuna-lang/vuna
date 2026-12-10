@@ -9,8 +9,6 @@
 .section .text
 .globl vuna_Vunac_x46_Elab_x46_InstCoherence_x46_classMarkOfKeyGo
 vuna_Vunac_x46_Elab_x46_InstCoherence_x46_classMarkOfKeyGo:
-  mov rax, 5279
-  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -83,8 +81,6 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_classMarkOfKeyGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_InstCoherence_x46_classMarkOfKey
 vuna_Vunac_x46_Elab_x46_InstCoherence_x46_classMarkOfKey:
-  mov rax, 5280
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -107,8 +103,6 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_classMarkOfKey:
   jmp vuna_Vunac_x46_Elab_x46_InstCoherence_x46_classMarkOfKeyGo
 .globl vuna_Vunac_x46_Elab_x46_InstCoherence_x46_instKeyHasClass
 vuna_Vunac_x46_Elab_x46_InstCoherence_x46_instKeyHasClass:
-  mov rax, 5281
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -131,8 +125,6 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_instKeyHasClass:
   jmp vuna_Base_x46_Data_x46_String_x46_startsWith
 .globl vuna_Vunac_x46_Elab_x46_InstCoherence_x46_teleAlphaEnvGo
 vuna_Vunac_x46_Elab_x46_InstCoherence_x46_teleAlphaEnvGo:
-  mov rax, 5282
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -213,8 +205,6 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_teleAlphaEnvGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_InstCoherence_x46_teleAlphaEnv
 vuna_Vunac_x46_Elab_x46_InstCoherence_x46_teleAlphaEnv:
-  mov rax, 5283
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -229,8 +219,6 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_teleAlphaEnv:
   jmp vuna_Vunac_x46_Elab_x46_InstCoherence_x46_teleAlphaEnvGo
 .globl vuna_Vunac_x46_Elab_x46_InstCoherence_x46_headsAlphaEqual
 vuna_Vunac_x46_Elab_x46_InstCoherence_x46_headsAlphaEqual:
-  mov rax, 5284
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -299,8 +287,6 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_headsAlphaEqual:
   ret
 .globl vuna_Vunac_x46_Elab_x46_InstCoherence_x46_anyInstanceExact
 vuna_Vunac_x46_Elab_x46_InstCoherence_x46_anyInstanceExact:
-  mov rax, 5285
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -405,8 +391,6 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_anyInstanceExact:
   ret
 .globl vuna_Vunac_x46_Elab_x46_InstCoherence_x46_instanceExactQuiet
 vuna_Vunac_x46_Elab_x46_InstCoherence_x46_instanceExactQuiet:
-  mov rax, 5286
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -460,8 +444,6 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_instanceExactQuiet:
   ret
 .globl vuna_Vunac_x46_Elab_x46_InstCoherence_x46_instanceKey
 vuna_Vunac_x46_Elab_x46_InstCoherence_x46_instanceKey:
-  mov rax, 5287
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -528,8 +510,6 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_instanceKey:
   ret
 .globl vuna_Vunac_x46_Elab_x46_InstCoherence_x46_teleGlobalEnvGo
 vuna_Vunac_x46_Elab_x46_InstCoherence_x46_teleGlobalEnvGo:
-  mov rax, 5288
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -605,8 +585,6 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_teleGlobalEnvGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_InstCoherence_x46_teleGlobalEnv
 vuna_Vunac_x46_Elab_x46_InstCoherence_x46_teleGlobalEnv:
-  mov rax, 5289
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -644,8 +622,6 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_headsOverlapOne_lam36:
   ret
 .globl vuna_Vunac_x46_Elab_x46_InstCoherence_x46_headsOverlapOne
 vuna_Vunac_x46_Elab_x46_InstCoherence_x46_headsOverlapOne:
-  mov rax, 5290
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 288
@@ -773,8 +749,6 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_headsOverlapOne:
   ret
 .globl vuna_Vunac_x46_Elab_x46_InstCoherence_x46_headsOverlap
 vuna_Vunac_x46_Elab_x46_InstCoherence_x46_headsOverlap:
-  mov rax, 5291
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -839,8 +813,6 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_headsOverlap:
   ret
 .globl vuna_Vunac_x46_Elab_x46_InstCoherence_x46_anyInstanceOverlap
 vuna_Vunac_x46_Elab_x46_InstCoherence_x46_anyInstanceOverlap:
-  mov rax, 5292
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -1271,8 +1243,6 @@ vuna_gv_Vunac_x46_Elab_x46_InstCoherence_x46_instKeyHasClass:
   jmp vuna_Vunac_x46_Elab_x46_InstCoherence_x46_instKeyHasClass
 .globl vuna_Vunac_x46_Elab_x46_InstCoherence_x46_findInstanceClash
 vuna_Vunac_x46_Elab_x46_InstCoherence_x46_findInstanceClash:
-  mov rax, 5293
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 336

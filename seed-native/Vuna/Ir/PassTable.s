@@ -126,8 +126,6 @@
 .section .text
 .globl vuna_Vuna_x46_Ir_x46_PassTable_x46_optLevelOfInt
 vuna_Vuna_x46_Ir_x46_PassTable_x46_optLevelOfInt:
-  mov rax, 1521
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -210,8 +208,6 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_optLevelOfInt:
   ret
 .globl vuna_Vuna_x46_Ir_x46_PassTable_x46_defaultOptConfig
 vuna_Vuna_x46_Ir_x46_PassTable_x46_defaultOptConfig:
-  mov rax, 1522
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -268,8 +264,6 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_defaultOptConfig:
   ret
 .globl vuna_Vuna_x46_Ir_x46_PassTable_x46_passEventName
 vuna_Vuna_x46_Ir_x46_PassTable_x46_passEventName:
-  mov rax, 1523
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -288,8 +282,6 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_passEventName:
   jmp rt_str_concat
 .globl vuna_Vuna_x46_Ir_x46_PassTable_x46_passSpan
 vuna_Vuna_x46_Ir_x46_PassTable_x46_passSpan:
-  mov rax, 1524
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -315,8 +307,6 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_passSpan:
   jmp vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsPure
 .globl vuna_Vuna_x46_Ir_x46_PassTable_x46_irCps
 vuna_Vuna_x46_Ir_x46_PassTable_x46_irCps:
-  mov rax, 1525
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -376,8 +366,6 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_irCps:
   ret
 .globl vuna_Vuna_x46_Ir_x46_PassTable_x46_irMachineHandlers
 vuna_Vuna_x46_Ir_x46_PassTable_x46_irMachineHandlers:
-  mov rax, 1526
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -437,8 +425,6 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_irMachineHandlers:
   ret
 .globl vuna_Vuna_x46_Ir_x46_PassTable_x46_irMachineMark
 vuna_Vuna_x46_Ir_x46_PassTable_x46_irMachineMark:
-  mov rax, 1527
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -498,8 +484,6 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_irMachineMark:
   ret
 .globl vuna_Vuna_x46_Ir_x46_PassTable_x46_irMachineApply
 vuna_Vuna_x46_Ir_x46_PassTable_x46_irMachineApply:
-  mov rax, 1528
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -559,8 +543,6 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_irMachineApply:
   ret
 .globl vuna_Vuna_x46_Ir_x46_PassTable_x46_irMachineSteps
 vuna_Vuna_x46_Ir_x46_PassTable_x46_irMachineSteps:
-  mov rax, 1529
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -620,8 +602,6 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_irMachineSteps:
   ret
 .globl vuna_Vuna_x46_Ir_x46_PassTable_x46_irTailAnnotate
 vuna_Vuna_x46_Ir_x46_PassTable_x46_irTailAnnotate:
-  mov rax, 1530
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -681,8 +661,6 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_irTailAnnotate:
   ret
 .globl vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeCps
 vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeCps:
-  mov rax, 1531
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -742,8 +720,6 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeCps:
   ret
 .globl vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeIrSimplify
 vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeIrSimplify:
-  mov rax, 1532
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -800,8 +776,6 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeIrSimplify:
   ret
 .globl vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeIrSimplifyAgain
 vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeIrSimplifyAgain:
-  mov rax, 1533
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -858,8 +832,6 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeIrSimplifyAgain:
   ret
 .globl vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeSpecialize
 vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeSpecialize:
-  mov rax, 1534
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -919,8 +891,6 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeSpecialize:
   ret
 .globl vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeLsr
 vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeLsr:
-  mov rax, 1535
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -977,8 +947,6 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeLsr:
   ret
 .globl vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeInline
 vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeInline:
-  mov rax, 1536
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1038,8 +1006,6 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeInline:
   ret
 .globl vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeInlineAgain
 vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeInlineAgain:
-  mov rax, 1537
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1099,8 +1065,6 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeInlineAgain:
   ret
 .globl vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeDevirt
 vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeDevirt:
-  mov rax, 1538
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1160,8 +1124,6 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeDevirt:
   ret
 .globl vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeLetFloat
 vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeLetFloat:
-  mov rax, 1539
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1218,8 +1180,6 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeLetFloat:
   ret
 .globl vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeCse
 vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeCse:
-  mov rax, 1540
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1276,8 +1236,6 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeCse:
   ret
 .globl vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeInlineTail
 vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeInlineTail:
-  mov rax, 1541
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1337,8 +1295,6 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeInlineTail:
   ret
 .globl vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeSimplify
 vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeSimplify:
-  mov rax, 1542
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1395,8 +1351,6 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeSimplify:
   ret
 .globl vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeMergeTailIf
 vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeMergeTailIf:
-  mov rax, 1543
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1453,8 +1407,6 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeMergeTailIf:
   ret
 .globl vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeAlias
 vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeAlias:
-  mov rax, 1544
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1514,8 +1466,6 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeAlias:
   ret
 .globl vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeFoldNatSums
 vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeFoldNatSums:
-  mov rax, 1545
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1575,8 +1525,6 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeFoldNatSums:
   ret
 .globl vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeFoldAffine
 vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeFoldAffine:
-  mov rax, 1546
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1636,8 +1584,6 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeFoldAffine:
   ret
 .globl vuna_Vuna_x46_Ir_x46_PassTable_x46_nativePrune
 vuna_Vuna_x46_Ir_x46_PassTable_x46_nativePrune:
-  mov rax, 1547
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1697,8 +1643,6 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_nativePrune:
   ret
 .globl vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeAliasAgain
 vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeAliasAgain:
-  mov rax, 1548
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1758,8 +1702,6 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeAliasAgain:
   ret
 .globl vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeFloatLets
 vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeFloatLets:
-  mov rax, 1549
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1816,8 +1758,6 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeFloatLets:
   ret
 .globl vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeReach
 vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeReach:
-  mov rax, 1550
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1877,8 +1817,6 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeReach:
   ret
 .globl vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeParams
 vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeParams:
-  mov rax, 1551
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1938,8 +1876,6 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeParams:
   ret
 .globl vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeValidate
 vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeValidate:
-  mov rax, 1552
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1999,8 +1935,6 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeValidate:
   ret
 .globl vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeEmit
 vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeEmit:
-  mov rax, 1553
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -2060,8 +1994,6 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeEmit:
   ret
 .globl vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeInit
 vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeInit:
-  mov rax, 1554
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -2121,8 +2053,6 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeInit:
   ret
 .globl vuna_Vuna_x46_Ir_x46_PassTable_x46_checkPassAfter
 vuna_Vuna_x46_Ir_x46_PassTable_x46_checkPassAfter:
-  mov rax, 1555
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -2215,8 +2145,6 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_checkPassAfter:
   ret
 .globl vuna_Vuna_x46_Ir_x46_PassTable_x46_checkPassBefore
 vuna_Vuna_x46_Ir_x46_PassTable_x46_checkPassBefore:
-  mov rax, 1556
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -2309,8 +2237,6 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_checkPassBefore:
   ret
 .globl vuna_Vuna_x46_Ir_x46_PassTable_x46_checkHeadBefore
 vuna_Vuna_x46_Ir_x46_PassTable_x46_checkHeadBefore:
-  mov rax, 1557
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -2364,8 +2290,6 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_checkHeadBefore:
   ret
 .globl vuna_Vuna_x46_Ir_x46_PassTable_x46_checkAfterAll
 vuna_Vuna_x46_Ir_x46_PassTable_x46_checkAfterAll:
-  mov rax, 1558
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -2461,8 +2385,6 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_checkAfterAll:
   ret
 .globl vuna_Vuna_x46_Ir_x46_PassTable_x46_takeLast
 vuna_Vuna_x46_Ir_x46_PassTable_x46_takeLast:
-  mov rax, 1559
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -2483,8 +2405,6 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_takeLast:
   jmp vuna_Base_x46_Data_x46_List_x46_take
 .globl vuna_Vuna_x46_Ir_x46_PassTable_x46_selectStages
 vuna_Vuna_x46_Ir_x46_PassTable_x46_selectStages:
-  mov rax, 1560
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80

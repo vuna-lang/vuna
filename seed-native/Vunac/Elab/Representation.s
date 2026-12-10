@@ -24,8 +24,6 @@ vuna_Vunac_x46_Elab_x46_Representation_x46_ctorKeepFlags_lam1:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Representation_x46_ctorKeepFlags
 vuna_Vunac_x46_Elab_x46_Representation_x46_ctorKeepFlags:
-  mov rax, 2724
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -45,8 +43,6 @@ vuna_Vunac_x46_Elab_x46_Representation_x46_ctorKeepFlags:
   jmp vuna_Base_x46_Data_x46_List_x46_map
 .globl vuna_Vunac_x46_Elab_x46_Representation_x46_keptIndicesGo
 vuna_Vunac_x46_Elab_x46_Representation_x46_keptIndicesGo:
-  mov rax, 2725
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -128,8 +124,6 @@ vuna_Vunac_x46_Elab_x46_Representation_x46_keptIndicesGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Representation_x46_keptIndices
 vuna_Vunac_x46_Elab_x46_Representation_x46_keptIndices:
-  mov rax, 2726
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -144,8 +138,6 @@ vuna_Vunac_x46_Elab_x46_Representation_x46_keptIndices:
   jmp vuna_Vunac_x46_Elab_x46_Representation_x46_keptIndicesGo
 .globl vuna_Vunac_x46_Elab_x46_Representation_x46_isSpecialUnboxFamily
 vuna_Vunac_x46_Elab_x46_Representation_x46_isSpecialUnboxFamily:
-  mov rax, 2727
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -170,8 +162,6 @@ vuna_Vunac_x46_Elab_x46_Representation_x46_isSpecialUnboxFamily:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Representation_x46_findDtData
 vuna_Vunac_x46_Elab_x46_Representation_x46_findDtData:
-  mov rax, 2728
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -242,8 +232,6 @@ vuna_Vunac_x46_Elab_x46_Representation_x46_findDtData:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Representation_x46_knownTypeHead
 vuna_Vunac_x46_Elab_x46_Representation_x46_knownTypeHead:
-  mov rax, 2729
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -316,8 +304,6 @@ vuna_Vunac_x46_Elab_x46_Representation_x46_knownTypeHead:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Representation_x46_termAppHeadRepresentable
 vuna_Vunac_x46_Elab_x46_Representation_x46_termAppHeadRepresentable:
-  mov rax, 2730
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -371,8 +357,6 @@ vuna_Vunac_x46_Elab_x46_Representation_x46_termAppHeadRepresentable:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Representation_x46_termRepresentable
 vuna_Vunac_x46_Elab_x46_Representation_x46_termRepresentable:
-  mov rax, 2731
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -491,8 +475,6 @@ vuna_Vunac_x46_Elab_x46_Representation_x46_termRepresentable:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Representation_x46_ctorFieldDomainTermGo
 vuna_Vunac_x46_Elab_x46_Representation_x46_ctorFieldDomainTermGo:
-  mov rax, 2732
-  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -568,8 +550,6 @@ vuna_Vunac_x46_Elab_x46_Representation_x46_ctorFieldDomainTermGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Representation_x46_ctorFieldDomainTerm
 vuna_Vunac_x46_Elab_x46_Representation_x46_ctorFieldDomainTerm:
-  mov rax, 2733
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -593,8 +573,6 @@ vuna_Vunac_x46_Elab_x46_Representation_x46_ctorFieldDomainTerm:
   jmp vuna_Vunac_x46_Elab_x46_Representation_x46_ctorFieldDomainTermGo
 .globl vuna_Vunac_x46_Elab_x46_Representation_x46_substFamArgsGo
 vuna_Vunac_x46_Elab_x46_Representation_x46_substFamArgsGo:
-  mov rax, 2734
-  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -665,8 +643,6 @@ vuna_Vunac_x46_Elab_x46_Representation_x46_substFamArgsGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Representation_x46_substFamArgs
 vuna_Vunac_x46_Elab_x46_Representation_x46_substFamArgs:
-  mov rax, 2735
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -685,8 +661,6 @@ vuna_Vunac_x46_Elab_x46_Representation_x46_substFamArgs:
   jmp vuna_Vunac_x46_Elab_x46_Representation_x46_substFamArgsGo
 .globl vuna_Vunac_x46_Elab_x46_Representation_x46_termIsFunctionFuel
 vuna_Vunac_x46_Elab_x46_Representation_x46_termIsFunctionFuel:
-  mov rax, 2736
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 192
@@ -785,8 +759,6 @@ vuna_Vunac_x46_Elab_x46_Representation_x46_termIsFunctionFuel:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Representation_x46_termIsFunctionHead
 vuna_Vunac_x46_Elab_x46_Representation_x46_termIsFunctionHead:
-  mov rax, 2737
-  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -1022,8 +994,6 @@ vuna_Vunac_x46_Elab_x46_Representation_x46_termIsFunctionHead:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Representation_x46_termIsFunction
 vuna_Vunac_x46_Elab_x46_Representation_x46_termIsFunction:
-  mov rax, 2738
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1049,8 +1019,6 @@ vuna_Vunac_x46_Elab_x46_Representation_x46_termIsFunction:
   jmp vuna_Vunac_x46_Elab_x46_Representation_x46_termIsFunctionFuel
 .globl vuna_Vunac_x46_Elab_x46_Representation_x46_unboxedCandidateOfData
 vuna_Vunac_x46_Elab_x46_Representation_x46_unboxedCandidateOfData:
-  mov rax, 2739
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -1248,8 +1216,6 @@ vuna_gv_Vunac_x46_Elab_x46_Representation_x46_unboxedCandidateOfData:
   jmp vuna_Vunac_x46_Elab_x46_Representation_x46_unboxedCandidateOfData
 .globl vuna_Vunac_x46_Elab_x46_Representation_x46_unboxedCandidates
 vuna_Vunac_x46_Elab_x46_Representation_x46_unboxedCandidates:
-  mov rax, 2740
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1289,8 +1255,6 @@ vuna_Vunac_x46_Elab_x46_Representation_x46_unboxedCandidates:
   jmp vuna_Base_x46_Data_x46_List_x46_concatMap
 .globl vuna_Vunac_x46_Elab_x46_Representation_x46_lookupNeighbors
 vuna_Vunac_x46_Elab_x46_Representation_x46_lookupNeighbors:
-  mov rax, 2741
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1349,8 +1313,6 @@ vuna_Vunac_x46_Elab_x46_Representation_x46_lookupNeighbors:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Representation_x46_reachesBackTo
 vuna_Vunac_x46_Elab_x46_Representation_x46_reachesBackTo:
-  mov rax, 2742
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -1527,8 +1489,6 @@ vuna_Vunac_x46_Elab_x46_Representation_x46_reachesBackTo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Representation_x46_anyReachBack
 vuna_Vunac_x46_Elab_x46_Representation_x46_anyReachBack:
-  mov rax, 2743
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -1652,8 +1612,6 @@ vuna_Vunac_x46_Elab_x46_Representation_x46_anyReachBack:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Representation_x46_unboxedInfoName
 vuna_Vunac_x46_Elab_x46_Representation_x46_unboxedInfoName:
-  mov rax, 2744
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1674,8 +1632,6 @@ vuna_Vunac_x46_Elab_x46_Representation_x46_unboxedInfoName:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Representation_x46_lookupUnboxedInfo
 vuna_Vunac_x46_Elab_x46_Representation_x46_lookupUnboxedInfo:
-  mov rax, 2745
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -1763,8 +1719,6 @@ vuna_Vunac_x46_Elab_x46_Representation_x46_lookupUnboxedInfo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Representation_x46_unboxedCandName
 vuna_Vunac_x46_Elab_x46_Representation_x46_unboxedCandName:
-  mov rax, 2746
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1789,8 +1743,6 @@ vuna_gv_Vunac_x46_Elab_x46_Representation_x46_unboxedCandName:
   jmp vuna_Vunac_x46_Elab_x46_Representation_x46_unboxedCandName
 .globl vuna_Vunac_x46_Elab_x46_Representation_x46_candidateNames
 vuna_Vunac_x46_Elab_x46_Representation_x46_candidateNames:
-  mov rax, 2747
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -1809,8 +1761,6 @@ vuna_Vunac_x46_Elab_x46_Representation_x46_candidateNames:
   jmp vuna_Base_x46_Data_x46_List_x46_map
 .globl vuna_Vunac_x46_Elab_x46_Representation_x46_unboxedCandCtor
 vuna_Vunac_x46_Elab_x46_Representation_x46_unboxedCandCtor:
-  mov rax, 2748
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1831,8 +1781,6 @@ vuna_Vunac_x46_Elab_x46_Representation_x46_unboxedCandCtor:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Representation_x46_unboxedCandIndex
 vuna_Vunac_x46_Elab_x46_Representation_x46_unboxedCandIndex:
-  mov rax, 2749
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1869,8 +1817,6 @@ vuna_Vunac_x46_Elab_x46_Representation_x46_candidateRefs_lam176:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Representation_x46_candidateRefs
 vuna_Vunac_x46_Elab_x46_Representation_x46_candidateRefs:
-  mov rax, 2750
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1961,8 +1907,6 @@ vuna_Vunac_x46_Elab_x46_Representation_x46_candidateEdges_lam180:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Representation_x46_candidateEdges
 vuna_Vunac_x46_Elab_x46_Representation_x46_candidateEdges:
-  mov rax, 2751
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -2072,8 +2016,6 @@ vuna_Vunac_x46_Elab_x46_Representation_x46_unboxedInfoOf_lam183:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Representation_x46_unboxedInfoOf
 vuna_Vunac_x46_Elab_x46_Representation_x46_unboxedInfoOf:
-  mov rax, 2752
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -2134,8 +2076,6 @@ vuna_gv_Vunac_x46_Elab_x46_Representation_x46_unboxedInfoName:
   jmp vuna_Vunac_x46_Elab_x46_Representation_x46_unboxedInfoName
 .globl vuna_Vunac_x46_Elab_x46_Representation_x46_unboxedFamilySet
 vuna_Vunac_x46_Elab_x46_Representation_x46_unboxedFamilySet:
-  mov rax, 2753
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32

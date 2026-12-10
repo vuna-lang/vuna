@@ -174,8 +174,6 @@
 .section .text
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_binderErasedOf
 vuna_Vunac_x46_Lowering_x46_Program_x46_binderErasedOf:
-  mov rax, 6273
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -192,8 +190,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_binderErasedOf:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_lowerBudgetFor
 vuna_Vunac_x46_Lowering_x46_Program_x46_lowerBudgetFor:
-  mov rax, 6274
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -211,8 +207,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_lowerBudgetFor:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_justTy
 vuna_Vunac_x46_Lowering_x46_Program_x46_justTy:
-  mov rax, 6275
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -265,8 +259,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_justTy:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_runtimeBinderAt
 vuna_Vunac_x46_Lowering_x46_Program_x46_runtimeBinderAt:
-  mov rax, 6276
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -344,8 +336,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_runtimeBinderAt:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_runtimePairGo
 vuna_Vunac_x46_Lowering_x46_Program_x46_runtimePairGo:
-  mov rax, 6277
-  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -440,8 +430,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_runtimePairGo:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_runtimeIndexInPairs
 vuna_Vunac_x46_Lowering_x46_Program_x46_runtimeIndexInPairs:
-  mov rax, 6278
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -458,8 +446,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_runtimeIndexInPairs:
   jmp vuna_Vunac_x46_Lowering_x46_Program_x46_runtimePairGo
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_recordFieldNameAt
 vuna_Vunac_x46_Lowering_x46_Program_x46_recordFieldNameAt:
-  mov rax, 6279
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -539,8 +525,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_recordFieldNameAt:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_recordTermAsAppIn
 vuna_Vunac_x46_Lowering_x46_Program_x46_recordTermAsAppIn:
-  mov rax, 6280
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -614,8 +598,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_recordTermAsAppIn:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_finOfNatSuccIr
 vuna_Vunac_x46_Lowering_x46_Program_x46_finOfNatSuccIr:
-  mov rax, 6281
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 432
@@ -838,8 +820,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_finOfNatSuccIr:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_lowerBridgeGuard
 vuna_Vunac_x46_Lowering_x46_Program_x46_lowerBridgeGuard:
-  mov rax, 6282
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -908,8 +888,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_lowerBridgeGuard:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_effUnitTyIn
 vuna_Vunac_x46_Lowering_x46_Program_x46_effUnitTyIn:
-  mov rax, 6283
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -932,8 +910,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_effUnitTyIn:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_lowerIntrinsicRef
 vuna_Vunac_x46_Lowering_x46_Program_x46_lowerIntrinsicRef:
-  mov rax, 6284
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -1026,8 +1002,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_lowerIntrinsicRef:
   jmp vuna_Vunac_x46_Lowering_x46_Program_x46_lowerBridgeGuard
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_lowerGlobalRef
 vuna_Vunac_x46_Lowering_x46_Program_x46_lowerGlobalRef:
-  mov rax, 6285
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 544
@@ -1391,8 +1365,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_lowerGlobalRef:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_collectLamChainIn
 vuna_Vunac_x46_Lowering_x46_Program_x46_collectLamChainIn:
-  mov rax, 6286
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 272
@@ -1551,8 +1523,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_collectLamChainIn:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_countRuntimeParams
 vuna_Vunac_x46_Lowering_x46_Program_x46_countRuntimeParams:
-  mov rax, 6287
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1613,8 +1583,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_countRuntimeParams:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_sigArrowTys
 vuna_Vunac_x46_Lowering_x46_Program_x46_sigArrowTys:
-  mov rax, 6288
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -1723,8 +1691,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_sigArrowTys:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_headGlobalOf
 vuna_Vunac_x46_Lowering_x46_Program_x46_headGlobalOf:
-  mov rax, 6289
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -1807,8 +1773,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_headGlobalOf:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_effResultTyOf
 vuna_Vunac_x46_Lowering_x46_Program_x46_effResultTyOf:
-  mov rax, 6290
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -1886,8 +1850,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_effResultTyOf:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_binderOfParam
 vuna_Vunac_x46_Lowering_x46_Program_x46_binderOfParam:
-  mov rax, 6291
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -1966,8 +1928,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_binderOfParam:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_bindersOfParamsHint
 vuna_Vunac_x46_Lowering_x46_Program_x46_bindersOfParamsHint:
-  mov rax, 6292
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -2259,8 +2219,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_bindersOfParamsHint:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_peelLams
 vuna_Vunac_x46_Lowering_x46_Program_x46_peelLams:
-  mov rax, 6293
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -2297,8 +2255,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_peelLams:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_stripEraseHead
 vuna_Vunac_x46_Lowering_x46_Program_x46_stripEraseHead:
-  mov rax, 6294
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -2405,8 +2361,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_stripEraseHead:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_conHeadOf
 vuna_Vunac_x46_Lowering_x46_Program_x46_conHeadOf:
-  mov rax, 6295
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -2467,8 +2421,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_conHeadOf:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_appHeadVarIdx
 vuna_Vunac_x46_Lowering_x46_Program_x46_appHeadVarIdx:
-  mov rax, 6296
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -2573,8 +2525,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_appHeadVarIdx:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_projFieldOf
 vuna_Vunac_x46_Lowering_x46_Program_x46_projFieldOf:
-  mov rax, 6297
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -2733,8 +2683,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_projFieldOf:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_nthTerm
 vuna_Vunac_x46_Lowering_x46_Program_x46_nthTerm:
-  mov rax, 6298
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -2808,8 +2756,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_nthTerm:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_foldAppTerm
 vuna_Vunac_x46_Lowering_x46_Program_x46_foldAppTerm:
-  mov rax, 6299
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -2877,8 +2823,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_foldAppTerm:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_isEffBuilder
 vuna_Vunac_x46_Lowering_x46_Program_x46_isEffBuilder:
-  mov rax, 6300
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -2922,8 +2866,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_isEffBuilder:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_dictFieldOf
 vuna_Vunac_x46_Lowering_x46_Program_x46_dictFieldOf:
-  mov rax, 6301
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -3041,8 +2983,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_dictFieldOf:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_runtimeArg
 vuna_Vunac_x46_Lowering_x46_Program_x46_runtimeArg:
-  mov rax, 6302
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -3062,8 +3002,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_runtimeArg:
   jmp vuna_Core_x46_not
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_discardHelperIn
 vuna_Vunac_x46_Lowering_x46_Program_x46_discardHelperIn:
-  mov rax, 6303
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -3154,8 +3092,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_discardHelperIn:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_dictNameOf
 vuna_Vunac_x46_Lowering_x46_Program_x46_dictNameOf:
-  mov rax, 6304
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -3226,8 +3162,6 @@ vuna_gv_Vunac_x46_Lowering_x46_Program_x46_runtimeArg:
   jmp vuna_Vunac_x46_Lowering_x46_Program_x46_runtimeArg
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_effFieldAppIn
 vuna_Vunac_x46_Lowering_x46_Program_x46_effFieldAppIn:
-  mov rax, 6305
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 288
@@ -3387,8 +3321,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_effFieldAppIn:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_irAppArgs
 vuna_Vunac_x46_Lowering_x46_Program_x46_irAppArgs:
-  mov rax, 6306
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -3475,8 +3407,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_irAppArgs:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_wrapRtLocIfRaises
 vuna_Vunac_x46_Lowering_x46_Program_x46_wrapRtLocIfRaises:
-  mov rax, 6307
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 224
@@ -3600,8 +3530,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_wrapRtLocIfRaises:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_appTyOf
 vuna_Vunac_x46_Lowering_x46_Program_x46_appTyOf:
-  mov rax, 6308
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -3667,8 +3595,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_appTyOf:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_appTyOfIr
 vuna_Vunac_x46_Lowering_x46_Program_x46_appTyOfIr:
-  mov rax, 6309
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -3730,8 +3656,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_appTyOfIr:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_justAppTy
 vuna_Vunac_x46_Lowering_x46_Program_x46_justAppTy:
-  mov rax, 6310
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -3798,8 +3722,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_justAppTy:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_appTyFrom
 vuna_Vunac_x46_Lowering_x46_Program_x46_appTyFrom:
-  mov rax, 6311
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -3848,8 +3770,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_appTyFrom:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_irHeadRtSym
 vuna_Vunac_x46_Lowering_x46_Program_x46_irHeadRtSym:
-  mov rax, 6312
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -3920,8 +3840,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_irHeadRtSym:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_wrapAppLocIfRaises
 vuna_Vunac_x46_Lowering_x46_Program_x46_wrapAppLocIfRaises:
-  mov rax, 6313
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -3962,8 +3880,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_wrapAppLocIfRaises:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_concatLeavesGo
 vuna_Vunac_x46_Lowering_x46_Program_x46_concatLeavesGo:
-  mov rax, 6314
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 368
@@ -4198,8 +4114,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_concatLeavesGo:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_concatLeavesIn
 vuna_Vunac_x46_Lowering_x46_Program_x46_concatLeavesIn:
-  mov rax, 6315
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -4218,8 +4132,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_concatLeavesIn:
   jmp vuna_Vunac_x46_Lowering_x46_Program_x46_concatLeavesGo
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_flattenConcatChainIn
 vuna_Vunac_x46_Lowering_x46_Program_x46_flattenConcatChainIn:
-  mov rax, 6316
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 192
@@ -4329,8 +4241,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_flattenConcatChainIn:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_allRuntimeArgs
 vuna_Vunac_x46_Lowering_x46_Program_x46_allRuntimeArgs:
-  mov rax, 6317
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -4388,8 +4298,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_allRuntimeArgs:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_flattenIntrinsicAppIn
 vuna_Vunac_x46_Lowering_x46_Program_x46_flattenIntrinsicAppIn:
-  mov rax, 6318
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -4486,8 +4394,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_flattenIntrinsicAppIn:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_inlineArityMatchesIn
 vuna_Vunac_x46_Lowering_x46_Program_x46_inlineArityMatchesIn:
-  mov rax, 6319
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -4583,8 +4489,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_alignCtorArgsFull_lam352:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_alignCtorArgsFull
 vuna_Vunac_x46_Lowering_x46_Program_x46_alignCtorArgsFull:
-  mov rax, 6320
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 240
@@ -4870,8 +4774,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_alignCtorArgsKept_lam368:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_alignCtorArgsKept
 vuna_Vunac_x46_Lowering_x46_Program_x46_alignCtorArgsKept:
-  mov rax, 6321
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -4985,8 +4887,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_alignCtorArgsKept:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_alignCtorArgs
 vuna_Vunac_x46_Lowering_x46_Program_x46_alignCtorArgs:
-  mov rax, 6322
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -5064,8 +4964,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_alignCtorArgs:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_ctorArgIr
 vuna_Vunac_x46_Lowering_x46_Program_x46_ctorArgIr:
-  mov rax, 6323
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -5118,8 +5016,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_ctorArgIr:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_ctorOpaqueKeptFlags
 vuna_Vunac_x46_Lowering_x46_Program_x46_ctorOpaqueKeptFlags:
-  mov rax, 6324
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -5214,8 +5110,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_ctorOpaqueKeptFlags:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_vecOp1
 vuna_Vunac_x46_Lowering_x46_Program_x46_vecOp1:
-  mov rax, 6325
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -5282,8 +5176,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_vecOp1:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_vecOp2
 vuna_Vunac_x46_Lowering_x46_Program_x46_vecOp2:
-  mov rax, 6326
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -5345,8 +5237,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_vecOp2:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_vecOp3
 vuna_Vunac_x46_Lowering_x46_Program_x46_vecOp3:
-  mov rax, 6327
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -5410,8 +5300,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_vecOp3:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_lowerConAppFinish
 vuna_Vunac_x46_Lowering_x46_Program_x46_lowerConAppFinish:
-  mov rax, 6328
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 848
@@ -5867,8 +5755,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_lowerConAppFinish:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_aeEnvOf
 vuna_Vunac_x46_Lowering_x46_Program_x46_aeEnvOf:
-  mov rax, 6329
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -5889,8 +5775,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_aeEnvOf:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_aePatsOf
 vuna_Vunac_x46_Lowering_x46_Program_x46_aePatsOf:
-  mov rax, 6330
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -5911,8 +5795,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_aePatsOf:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_aeStOf
 vuna_Vunac_x46_Lowering_x46_Program_x46_aeStOf:
-  mov rax, 6331
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -5931,8 +5813,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_aeStOf:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_altEnvGo
 vuna_Vunac_x46_Lowering_x46_Program_x46_altEnvGo:
-  mov rax, 6332
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 272
@@ -6095,8 +5975,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_altEnvGo:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_altEnvIn
 vuna_Vunac_x46_Lowering_x46_Program_x46_altEnvIn:
-  mov rax, 6333
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -6123,8 +6001,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_altEnvIn:
   jmp vuna_Vunac_x46_Lowering_x46_Program_x46_altEnvGo
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_altEnvFullIn
 vuna_Vunac_x46_Lowering_x46_Program_x46_altEnvFullIn:
-  mov rax, 6334
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 416
@@ -6424,8 +6300,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_altEnvFullIn:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_altEnvKeptIn
 vuna_Vunac_x46_Lowering_x46_Program_x46_altEnvKeptIn:
-  mov rax, 6335
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 288
@@ -6600,8 +6474,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_altEnvKeptIn:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_altEnvCheckedIn
 vuna_Vunac_x46_Lowering_x46_Program_x46_altEnvCheckedIn:
-  mov rax, 6336
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 224
@@ -6709,8 +6581,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_altEnvCheckedIn:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_binderWithTy
 vuna_Vunac_x46_Lowering_x46_Program_x46_binderWithTy:
-  mov rax, 6337
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -6793,8 +6663,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_binderWithTy:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_typedPats
 vuna_Vunac_x46_Lowering_x46_Program_x46_typedPats:
-  mov rax, 6338
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -6916,8 +6784,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_typedPatsAll_lam475:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_typedPatsAll
 vuna_Vunac_x46_Lowering_x46_Program_x46_typedPatsAll:
-  mov rax, 6339
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -6943,8 +6809,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_typedPatsAll:
   jmp vuna_Base_x46_Data_x46_List_x46_map
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_armTyTblOf
 vuna_Vunac_x46_Lowering_x46_Program_x46_armTyTblOf:
-  mov rax, 6340
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -7065,8 +6929,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_armTyTblOf:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_lookupArmTy
 vuna_Vunac_x46_Lowering_x46_Program_x46_lookupArmTy:
-  mov rax, 6341
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -7139,8 +7001,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_lookupArmTy:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_retagArmBinder
 vuna_Vunac_x46_Lowering_x46_Program_x46_retagArmBinder:
-  mov rax, 6342
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -7207,8 +7067,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_retagArmBinder:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_retagArmEnv
 vuna_Vunac_x46_Lowering_x46_Program_x46_retagArmEnv:
-  mov rax, 6343
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -7269,8 +7127,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_retagArmEnv:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_retagAltEnv
 vuna_Vunac_x46_Lowering_x46_Program_x46_retagAltEnv:
-  mov rax, 6344
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -7314,8 +7170,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_retagAltEnv:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_allCatchAll
 vuna_Vunac_x46_Lowering_x46_Program_x46_allCatchAll:
-  mov rax, 6345
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -7369,8 +7223,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_allCatchAll:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_lowerUnboxedCaseAlt
 vuna_Vunac_x46_Lowering_x46_Program_x46_lowerUnboxedCaseAlt:
-  mov rax, 6346
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 224
@@ -7500,8 +7352,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_lowerUnboxedCaseAlt:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_armResultTyOf
 vuna_Vunac_x46_Lowering_x46_Program_x46_armResultTyOf:
-  mov rax, 6347
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 224
@@ -7621,8 +7471,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_armResultTyOf:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_isNatCtorName
 vuna_Vunac_x46_Lowering_x46_Program_x46_isNatCtorName:
-  mov rax, 6348
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -7668,8 +7516,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_isNatCtorName:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_natCaseAllCtors
 vuna_Vunac_x46_Lowering_x46_Program_x46_natCaseAllCtors:
-  mov rax, 6349
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -7737,8 +7583,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_natCaseAllCtors:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_natCaseHasCtor
 vuna_Vunac_x46_Lowering_x46_Program_x46_natCaseHasCtor:
-  mov rax, 6350
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -7792,8 +7636,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_natCaseHasCtor:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_natCaseApplies
 vuna_Vunac_x46_Lowering_x46_Program_x46_natCaseApplies:
-  mov rax, 6351
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -7825,8 +7667,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_natCaseApplies:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_findAltBy
 vuna_Vunac_x46_Lowering_x46_Program_x46_findAltBy:
-  mov rax, 6352
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -7897,8 +7737,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_findAltBy:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_firstAltOf
 vuna_Vunac_x46_Lowering_x46_Program_x46_firstAltOf:
-  mov rax, 6353
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -7940,8 +7778,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_firstAltOf:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_findCatchAllAlt
 vuna_Vunac_x46_Lowering_x46_Program_x46_findCatchAllAlt:
-  mov rax, 6354
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -8008,8 +7844,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_findCatchAllAlt:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_isFlatVecScrutTy
 vuna_Vunac_x46_Lowering_x46_Program_x46_isFlatVecScrutTy:
-  mov rax, 6355
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -8066,8 +7900,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_isFlatVecScrutTy:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_anyVecArm
 vuna_Vunac_x46_Lowering_x46_Program_x46_anyVecArm:
-  mov rax, 6356
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -8148,8 +7980,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_anyVecArm:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_flatVecArms
 vuna_Vunac_x46_Lowering_x46_Program_x46_flatVecArms:
-  mov rax, 6357
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -8178,8 +8008,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_flatVecArms:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_hasAlt
 vuna_Vunac_x46_Lowering_x46_Program_x46_hasAlt:
-  mov rax, 6358
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -8212,8 +8040,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_hasAlt:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_findFlatVecAlt
 vuna_Vunac_x46_Lowering_x46_Program_x46_findFlatVecAlt:
-  mov rax, 6359
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -8314,8 +8140,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_findFlatVecAlt:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_findFlatVecCatchAll
 vuna_Vunac_x46_Lowering_x46_Program_x46_findFlatVecCatchAll:
-  mov rax, 6360
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -8729,8 +8553,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_lowerFlatVecCase_lam648:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_lowerFlatVecCase
 vuna_Vunac_x46_Lowering_x46_Program_x46_lowerFlatVecCase:
-  mov rax, 6361
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 272
@@ -8911,8 +8733,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_lowerFlatVecCase:
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_isUnboxedScrutTy
 vuna_Vunac_x46_Lowering_x46_Program_x46_isUnboxedScrutTy:
-  mov rax, 6362
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -8969,8 +8789,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_isUnboxedScrutTy:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_recordProjVarIn
 vuna_Vunac_x46_Lowering_x46_Program_x46_recordProjVarIn:
-  mov rax, 6363
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -8990,8 +8808,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_recordProjVarIn:
   jmp rt_str_concat
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_projBindersIn
 vuna_Vunac_x46_Lowering_x46_Program_x46_projBindersIn:
-  mov rax, 6364
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -9078,8 +8894,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_projBindersIn:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_lookupRtLabelIn
 vuna_Vunac_x46_Lowering_x46_Program_x46_lookupRtLabelIn:
-  mov rax, 6365
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -9152,8 +8966,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_lookupRtLabelIn:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_lookupRtPosIn
 vuna_Vunac_x46_Lowering_x46_Program_x46_lookupRtPosIn:
-  mov rax, 6366
-  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -9286,8 +9098,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_lookupRtPositionsIn_lam695:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_lookupRtPositionsIn
 vuna_Vunac_x46_Lowering_x46_Program_x46_lookupRtPositionsIn:
-  mov rax, 6367
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -9416,8 +9226,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_lookupRtPositionsIn:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_nthOpqArgIn
 vuna_Vunac_x46_Lowering_x46_Program_x46_nthOpqArgIn:
-  mov rax, 6368
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -9520,8 +9328,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_nthOpqArgIn:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_eraseTele
 vuna_Vunac_x46_Lowering_x46_Program_x46_eraseTele:
-  mov rax, 6369
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -9539,8 +9345,6 @@ vuna_gv_Vunac_x46_Lowering_x46_Program_x46_eraseTele:
   jmp vuna_Vunac_x46_Lowering_x46_Program_x46_eraseTele
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_recordAltBindersIn
 vuna_Vunac_x46_Lowering_x46_Program_x46_recordAltBindersIn:
-  mov rax, 6370
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -10189,8 +9993,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_lowerTermFuel_lam764:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_lowerTermFuel
 vuna_Vunac_x46_Lowering_x46_Program_x46_lowerTermFuel:
-  mov rax, 6371
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -11388,8 +11190,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_lowerTermFuel:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_lowerLamFuel
 vuna_Vunac_x46_Lowering_x46_Program_x46_lowerLamFuel:
-  mov rax, 6372
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 240
@@ -11638,8 +11438,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_lowerLamChainFuel_lam795:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_lowerLamChainFuel
 vuna_Vunac_x46_Lowering_x46_Program_x46_lowerLamChainFuel:
-  mov rax, 6373
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 352
@@ -11902,8 +11700,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_lowerAppFuel_lam816:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_lowerAppFuel
 vuna_Vunac_x46_Lowering_x46_Program_x46_lowerAppFuel:
-  mov rax, 6374
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -12454,8 +12250,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_lowerPlainAppFuel_lam836:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_lowerPlainAppFuel
 vuna_Vunac_x46_Lowering_x46_Program_x46_lowerPlainAppFuel:
-  mov rax, 6375
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -13258,8 +13052,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_lowerAppFallbackFuel_lam840:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_lowerAppFallbackFuel
 vuna_Vunac_x46_Lowering_x46_Program_x46_lowerAppFallbackFuel:
-  mov rax, 6376
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -13491,8 +13283,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_lowerInlineArgsFuel_lam859:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_lowerInlineArgsFuel
 vuna_Vunac_x46_Lowering_x46_Program_x46_lowerInlineArgsFuel:
-  mov rax, 6377
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -13798,8 +13588,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_lowerTermsFuel_lam870:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_lowerTermsFuel
 vuna_Vunac_x46_Lowering_x46_Program_x46_lowerTermsFuel:
-  mov rax, 6378
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -14129,8 +13917,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_lowerConArgsFuel_lam883:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_lowerConArgsFuel
 vuna_Vunac_x46_Lowering_x46_Program_x46_lowerConArgsFuel:
-  mov rax, 6379
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -14393,8 +14179,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_lowerConArgsFuel:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_lowerConAppFuel
 vuna_Vunac_x46_Lowering_x46_Program_x46_lowerConAppFuel:
-  mov rax, 6380
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 224
@@ -14916,8 +14700,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_lowerConAppNonChainFuel_lam955:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_lowerConAppNonChainFuel
 vuna_Vunac_x46_Lowering_x46_Program_x46_lowerConAppNonChainFuel:
-  mov rax, 6381
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -15620,8 +15402,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_lowerConAppNonChainFuel:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_lowerArmBodyFuel
 vuna_Vunac_x46_Lowering_x46_Program_x46_lowerArmBodyFuel:
-  mov rax, 6382
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -16035,8 +15815,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_lowerUnboxedCaseFuel_lam967:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_lowerUnboxedCaseFuel
 vuna_Vunac_x46_Lowering_x46_Program_x46_lowerUnboxedCaseFuel:
-  mov rax, 6383
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -16643,8 +16421,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_lowerArmFuel_lam983:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_lowerArmFuel
 vuna_Vunac_x46_Lowering_x46_Program_x46_lowerArmFuel:
-  mov rax, 6384
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -17091,8 +16867,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_lowerArmsFuel_lam995:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_lowerArmsFuel
 vuna_Vunac_x46_Lowering_x46_Program_x46_lowerArmsFuel:
-  mov rax, 6385
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -17329,8 +17103,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_lowerNatAltFuel_lam1010:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_lowerNatAltFuel
 vuna_Vunac_x46_Lowering_x46_Program_x46_lowerNatAltFuel:
-  mov rax, 6386
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 272
@@ -17921,8 +17693,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_lowerNatCaseFuel_lam1016:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_lowerNatCaseFuel
 vuna_Vunac_x46_Lowering_x46_Program_x46_lowerNatCaseFuel:
-  mov rax, 6387
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -18554,8 +18324,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_lowerCaseFuel_lam1025:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_lowerCaseFuel
 vuna_Vunac_x46_Lowering_x46_Program_x46_lowerCaseFuel:
-  mov rax, 6388
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -18676,8 +18444,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_lowerCaseFuel:
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_lowerProjAsCaseFuel
 vuna_Vunac_x46_Lowering_x46_Program_x46_lowerProjAsCaseFuel:
-  mov rax, 6389
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 368
@@ -19404,8 +19170,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_lowerRecordUpdateFuel_lam1055:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_lowerRecordUpdateFuel
 vuna_Vunac_x46_Lowering_x46_Program_x46_lowerRecordUpdateFuel:
-  mov rax, 6390
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -19786,8 +19550,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_lowerRecordUpdateArgsFuel_lam1103:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_lowerRecordUpdateArgsFuel
 vuna_Vunac_x46_Lowering_x46_Program_x46_lowerRecordUpdateArgsFuel:
-  mov rax, 6391
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 320
@@ -20211,8 +19973,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_lowerUpdFieldsFuel_lam1117:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_lowerUpdFieldsFuel
 vuna_Vunac_x46_Lowering_x46_Program_x46_lowerUpdFieldsFuel:
-  mov rax, 6392
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -20423,8 +20183,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_lowerUpdFieldsFuel:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_lowerTerm
 vuna_Vunac_x46_Lowering_x46_Program_x46_lowerTerm:
-  mov rax, 6393
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -20458,8 +20216,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_lowerTerm:
   jmp vuna_Vunac_x46_Lowering_x46_Program_x46_lowerTermFuel
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_lowerDefBodyTerm
 vuna_Vunac_x46_Lowering_x46_Program_x46_lowerDefBodyTerm:
-  mov rax, 6394
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 368
@@ -20635,8 +20391,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_lowerDefBodyTerm:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_runtimeArityIn
 vuna_Vunac_x46_Lowering_x46_Program_x46_runtimeArityIn:
-  mov rax, 6395
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -20692,8 +20446,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_runtimeArityIn:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_recursiveValueAllowedIn
 vuna_Vunac_x46_Lowering_x46_Program_x46_recursiveValueAllowedIn:
-  mov rax, 6396
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -20754,8 +20506,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_recursiveValueAllowedIn:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_initGuardOf
 vuna_Vunac_x46_Lowering_x46_Program_x46_initGuardOf:
-  mov rax, 6397
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -20815,8 +20565,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_initGuardOf:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_lowerDef
 vuna_Vunac_x46_Lowering_x46_Program_x46_lowerDef:
-  mov rax, 6398
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 512
@@ -21182,8 +20930,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_lowerDefs_lam1172:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_lowerDefs
 vuna_Vunac_x46_Lowering_x46_Program_x46_lowerDefs:
-  mov rax, 6399
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -21432,8 +21178,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_prepareProgram_lam1179:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_prepareProgram
 vuna_Vunac_x46_Lowering_x46_Program_x46_prepareProgram:
-  mov rax, 6400
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 224
@@ -21538,8 +21282,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_prepareProgram:
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_tblLookup
 vuna_Vunac_x46_Lowering_x46_Program_x46_tblLookup:
-  mov rax, 6401
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -21556,8 +21298,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_tblLookup:
   jmp vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9063
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_recOkOfTbl
 vuna_Vunac_x46_Lowering_x46_Program_x46_recOkOfTbl:
-  mov rax, 6402
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -21618,8 +21358,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_recOkOfTbl:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_spanOfTbl
 vuna_Vunac_x46_Lowering_x46_Program_x46_spanOfTbl:
-  mov rax, 6403
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -21658,8 +21396,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_spanOfTbl:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_mapMaybeDef
 vuna_Vunac_x46_Lowering_x46_Program_x46_mapMaybeDef:
-  mov rax, 6404
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -21936,8 +21672,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_appendGroups_lam1209:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_appendGroups
 vuna_Vunac_x46_Lowering_x46_Program_x46_appendGroups:
-  mov rax, 6405
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -22085,8 +21819,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_bridgingIntrinsicNames_lam1214:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_bridgingIntrinsicNames
 vuna_Vunac_x46_Lowering_x46_Program_x46_bridgingIntrinsicNames:
-  mov rax, 6406
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -22105,8 +21837,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_bridgingIntrinsicNames:
   jmp vuna_Base_x46_Data_x46_List_x46_map_x36_s9060
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_checkListBridgeDefs
 vuna_Vunac_x46_Lowering_x46_Program_x46_checkListBridgeDefs:
-  mov rax, 6407
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 224
@@ -22260,8 +21990,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_checkListBridgeDefs:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_checkListBridgeGuard
 vuna_Vunac_x46_Lowering_x46_Program_x46_checkListBridgeGuard:
-  mov rax, 6408
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -22303,8 +22031,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_checkListBridgeGuard:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_ivarBound
 vuna_Vunac_x46_Lowering_x46_Program_x46_ivarBound:
-  mov rax, 6409
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 272
@@ -22716,8 +22442,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_intrinsicWithUnboundIvar_lam1293:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_intrinsicWithUnboundIvar
 vuna_Vunac_x46_Lowering_x46_Program_x46_intrinsicWithUnboundIvar:
-  mov rax, 6410
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -22739,8 +22463,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_intrinsicWithUnboundIvar:
   jmp vuna_Base_x46_Data_x46_List_x46_map_x36_s9060
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_firstOfList
 vuna_Vunac_x46_Lowering_x46_Program_x46_firstOfList:
-  mov rax, 6411
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -22801,8 +22523,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_checkRuntimeContract_lam1299:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_checkRuntimeContract
 vuna_Vunac_x46_Lowering_x46_Program_x46_checkRuntimeContract:
-  mov rax, 6412
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -22917,8 +22637,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_checkProgramOf_lam1307:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_checkProgramOf
 vuna_Vunac_x46_Lowering_x46_Program_x46_checkProgramOf:
-  mov rax, 6413
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -22938,8 +22656,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_checkProgramOf:
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_adjOfDef
 vuna_Vunac_x46_Lowering_x46_Program_x46_adjOfDef:
-  mov rax, 6414
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -23040,8 +22756,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_groupDefs_lam1316:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_groupDefs
 vuna_Vunac_x46_Lowering_x46_Program_x46_groupDefs:
-  mov rax, 6415
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 192
@@ -23201,8 +22915,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_checkRecursiveValueGuard_lam1325:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_checkRecursiveValueGuard
 vuna_Vunac_x46_Lowering_x46_Program_x46_checkRecursiveValueGuard:
-  mov rax, 6416
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -23469,8 +23181,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_checkProgramCodegenOf_lam1328:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_checkProgramCodegenOf
 vuna_Vunac_x46_Lowering_x46_Program_x46_checkProgramCodegenOf:
-  mov rax, 6417
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -23511,8 +23221,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_checkProgramCodegenOf:
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_groupOfPair
 vuna_Vunac_x46_Lowering_x46_Program_x46_groupOfPair:
-  mov rax, 6418
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -23544,8 +23252,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_groupOfPair:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_partitionRuntimeDefs
 vuna_Vunac_x46_Lowering_x46_Program_x46_partitionRuntimeDefs:
-  mov rax, 6419
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -23705,8 +23411,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_lowerUnitPrepared_lam1335:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_lowerUnitPrepared
 vuna_Vunac_x46_Lowering_x46_Program_x46_lowerUnitPrepared:
-  mov rax, 6420
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -23799,8 +23503,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_lowerUnitAfterChecks_lam1339:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_lowerUnitAfterChecks
 vuna_Vunac_x46_Lowering_x46_Program_x46_lowerUnitAfterChecks:
-  mov rax, 6421
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -24208,8 +23910,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_lowerProgramOf_lam1342:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_lowerProgramOf
 vuna_Vunac_x46_Lowering_x46_Program_x46_lowerProgramOf:
-  mov rax, 6422
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -24317,8 +24017,6 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_lowerProgramCheckedOf_lam1350:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Program_x46_lowerProgramCheckedOf
 vuna_Vunac_x46_Lowering_x46_Program_x46_lowerProgramCheckedOf:
-  mov rax, 6423
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48

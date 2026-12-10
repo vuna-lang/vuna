@@ -48,20 +48,14 @@
 .section .text
 .globl vuna_Base_x46_Data_x46_Float_x46_intToFloat
 vuna_Base_x46_Data_x46_Float_x46_intToFloat:
-  mov rax, 137
-  mov [rip + rt_alloc_owner], rax
   lea rax, [rip + vuna_static_rt_gv_floatFromInt_1]
   ret
 .globl vuna_Base_x46_Data_x46_Float_x46_floatToIntTrunc
 vuna_Base_x46_Data_x46_Float_x46_floatToIntTrunc:
-  mov rax, 138
-  mov [rip + rt_alloc_owner], rax
   lea rax, [rip + vuna_static_rt_gv_intFromFloat_1]
   ret
 .globl vuna_Base_x46_Data_x46_Float_x46_normStep
 vuna_Base_x46_Data_x46_Float_x46_normStep:
-  mov rax, 139
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -158,8 +152,6 @@ vuna_Base_x46_Data_x46_Float_x46_normStep:
   ret
 .globl vuna_Base_x46_Data_x46_Float_x46_digStep
 vuna_Base_x46_Data_x46_Float_x46_digStep:
-  mov rax, 140
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -230,8 +222,6 @@ vuna_Base_x46_Data_x46_Float_x46_digStep:
   ret
 .globl vuna_Base_x46_Data_x46_Float_x46_carryRev
 vuna_Base_x46_Data_x46_Float_x46_carryRev:
-  mov rax, 141
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -355,8 +345,6 @@ vuna_Base_x46_Data_x46_Float_x46_carryRev:
   ret
 .globl vuna_Base_x46_Data_x46_Float_x46_trimZerosRev
 vuna_Base_x46_Data_x46_Float_x46_trimZerosRev:
-  mov rax, 142
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -418,8 +406,6 @@ vuna_Base_x46_Data_x46_Float_x46_trimZerosRev:
   ret
 .globl vuna_Base_x46_Data_x46_Float_x46_dsLen
 vuna_Base_x46_Data_x46_Float_x46_dsLen:
-  mov rax, 143
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -466,8 +452,6 @@ vuna_Base_x46_Data_x46_Float_x46_dsLen:
   ret
 .globl vuna_Base_x46_Data_x46_Float_x46_expSuffix
 vuna_Base_x46_Data_x46_Float_x46_expSuffix:
-  mov rax, 144
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -522,8 +506,6 @@ vuna_Base_x46_Data_x46_Float_x46_expSuffix:
   jmp rt_str_concat
 .globl vuna_Base_x46_Data_x46_Float_x46_expForm
 vuna_Base_x46_Data_x46_Float_x46_expForm:
-  mov rax, 145
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -611,8 +593,6 @@ vuna_Base_x46_Data_x46_Float_x46_expForm:
   ret
 .globl vuna_Base_x46_Data_x46_Float_x46_fixedForm
 vuna_Base_x46_Data_x46_Float_x46_fixedForm:
-  mov rax, 146
-  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push r13
@@ -753,8 +733,6 @@ vuna_Base_x46_Data_x46_Float_x46_fixedForm:
   ret
 .globl vuna_Base_x46_Data_x46_Float_x46_floatRender
 vuna_Base_x46_Data_x46_Float_x46_floatRender:
-  mov rax, 147
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 800

@@ -138,8 +138,6 @@
 .section .text
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr:
-  mov rax, 611
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 736
@@ -737,284 +735,190 @@ vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_atFdCwd
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_atFdCwd:
-  mov rax, 612
-  mov [rip + rt_alloc_owner], rax
   mov rax, -100
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_openWriteCreateTrunc
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_openWriteCreateTrunc:
-  mov rax, 613
-  mov [rip + rt_alloc_owner], rax
   mov rax, 577
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_openObsAppend
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_openObsAppend:
-  mov rax, 614
-  mov [rip + rt_alloc_owner], rax
   mov rax, 525377
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_oCloexec
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_oCloexec:
-  mov rax, 615
-  mov [rip + rt_alloc_owner], rax
   mov rax, 524288
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_seekSet
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_seekSet:
-  mov rax, 616
-  mov [rip + rt_alloc_owner], rax
   mov rax, 0
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_mmapProtReadWrite
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_mmapProtReadWrite:
-  mov rax, 617
-  mov [rip + rt_alloc_owner], rax
   mov rax, 3
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_mmapFlagsAnonNoReserve
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_mmapFlagsAnonNoReserve:
-  mov rax, 618
-  mov [rip + rt_alloc_owner], rax
   mov rax, 16418
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_protNone
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_protNone:
-  mov rax, 619
-  mov [rip + rt_alloc_owner], rax
   mov rax, 0
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_futexWaitPrivate
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_futexWaitPrivate:
-  mov rax, 620
-  mov [rip + rt_alloc_owner], rax
   mov rax, 128
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_futexWakePrivate
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_futexWakePrivate:
-  mov rax, 621
-  mov [rip + rt_alloc_owner], rax
   mov rax, 129
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_cloneThreadFlags
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_cloneThreadFlags:
-  mov rax, 622
-  mov [rip + rt_alloc_owner], rax
   mov rax, 855808
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_archSetFs
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_archSetFs:
-  mov rax, 623
-  mov [rip + rt_alloc_owner], rax
   mov rax, 4098
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_modeFileDefault
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_modeFileDefault:
-  mov rax, 624
-  mov [rip + rt_alloc_owner], rax
   mov rax, 438
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_modeDirDefault
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_modeDirDefault:
-  mov rax, 625
-  mov [rip + rt_alloc_owner], rax
   mov rax, 493
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_atSymlinkNofollow
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_atSymlinkNofollow:
-  mov rax, 626
-  mov [rip + rt_alloc_owner], rax
   mov rax, 256
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_ioctlTcgets
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_ioctlTcgets:
-  mov rax, 627
-  mov [rip + rt_alloc_owner], rax
   mov rax, 21505
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_ioctlSptlck
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_ioctlSptlck:
-  mov rax, 628
-  mov [rip + rt_alloc_owner], rax
   mov rax, 1074025521
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_ioctlGptn
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_ioctlGptn:
-  mov rax, 629
-  mov [rip + rt_alloc_owner], rax
   mov rax, 2147767344
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_ioctlSctty
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_ioctlSctty:
-  mov rax, 630
-  mov [rip + rt_alloc_owner], rax
   mov rax, 21518
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_ioctlSwinsz
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_ioctlSwinsz:
-  mov rax, 631
-  mov [rip + rt_alloc_owner], rax
   mov rax, 21524
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_openPtmx
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_openPtmx:
-  mov rax, 632
-  mov [rip + rt_alloc_owner], rax
   mov rax, 258
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_pollIn
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_pollIn:
-  mov rax, 633
-  mov [rip + rt_alloc_owner], rax
   mov rax, 1
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_winsizeBytes
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_winsizeBytes:
-  mov rax, 634
-  mov [rip + rt_alloc_owner], rax
   mov rax, 8
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_pollfdBytes
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_pollfdBytes:
-  mov rax, 635
-  mov [rip + rt_alloc_owner], rax
   mov rax, 8
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_statBufBytes
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_statBufBytes:
-  mov rax, 636
-  mov [rip + rt_alloc_owner], rax
   mov rax, 256
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_statOffMode
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_statOffMode:
-  mov rax, 637
-  mov [rip + rt_alloc_owner], rax
   mov rax, 24
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_statOffSize
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_statOffSize:
-  mov rax, 638
-  mov [rip + rt_alloc_owner], rax
   mov rax, 48
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_statOffMtime
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_statOffMtime:
-  mov rax, 639
-  mov [rip + rt_alloc_owner], rax
   mov rax, 88
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_statModeTypeMask
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_statModeTypeMask:
-  mov rax, 640
-  mov [rip + rt_alloc_owner], rax
   mov rax, 61440
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_statModeDir
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_statModeDir:
-  mov rax, 641
-  mov [rip + rt_alloc_owner], rax
   mov rax, 16384
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_pathMaxBytes
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_pathMaxBytes:
-  mov rax, 642
-  mov [rip + rt_alloc_owner], rax
   mov rax, 4096
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_pathMaxUsable
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_pathMaxUsable:
-  mov rax, 643
-  mov [rip + rt_alloc_owner], rax
   mov rax, 4095
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_cpuSetBytes
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_cpuSetBytes:
-  mov rax, 644
-  mov [rip + rt_alloc_owner], rax
   mov rax, 128
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_itimerBytes
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_itimerBytes:
-  mov rax, 645
-  mov [rip + rt_alloc_owner], rax
   mov rax, 32
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sigActBytes
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sigActBytes:
-  mov rax, 646
-  mov [rip + rt_alloc_owner], rax
   mov rax, 32
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_timespecBytes
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_timespecBytes:
-  mov rax, 647
-  mov [rip + rt_alloc_owner], rax
   mov rax, 16
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_termiosBytes
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_termiosBytes:
-  mov rax, 648
-  mov [rip + rt_alloc_owner], rax
   mov rax, 64
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_errnoEperm
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_errnoEperm:
-  mov rax, 649
-  mov [rip + rt_alloc_owner], rax
   mov rax, 1
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_errnoEnoent
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_errnoEnoent:
-  mov rax, 650
-  mov [rip + rt_alloc_owner], rax
   mov rax, 2
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_errnoEacces
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_errnoEacces:
-  mov rax, 651
-  mov [rip + rt_alloc_owner], rax
   mov rax, 13
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_errnoEexist
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_errnoEexist:
-  mov rax, 652
-  mov [rip + rt_alloc_owner], rax
   mov rax, 17
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_errnoEnotdir
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_errnoEnotdir:
-  mov rax, 653
-  mov [rip + rt_alloc_owner], rax
   mov rax, 20
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_errnoEinval
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_errnoEinval:
-  mov rax, 654
-  mov [rip + rt_alloc_owner], rax
   mov rax, 22
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_errnoEisdir
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_errnoEisdir:
-  mov rax, 655
-  mov [rip + rt_alloc_owner], rax
   mov rax, 21
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_errnoEio
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_errnoEio:
-  mov rax, 656
-  mov [rip + rt_alloc_owner], rax
   mov rax, 5
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_errnoEnospc
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_errnoEnospc:
-  mov rax, 657
-  mov [rip + rt_alloc_owner], rax
   mov rax, 28
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_hostCodeOfErrno
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_hostCodeOfErrno:
-  mov rax, 658
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 352
@@ -1180,14 +1084,10 @@ vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_hostCodeOfErrno:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_hostCodeOther
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_hostCodeOther:
-  mov rax, 659
-  mov [rip + rt_alloc_owner], rax
   mov rax, 9
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_hostCodeTooMany
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_hostCodeTooMany:
-  mov rax, 660
-  mov [rip + rt_alloc_owner], rax
   mov rax, 10
   ret
 .section .note.GNU-stack,"",@progbits

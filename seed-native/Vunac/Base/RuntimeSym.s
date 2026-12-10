@@ -612,8 +612,6 @@
 .section .text
 .globl vuna_Vunac_x46_Base_x46_RuntimeSym_x46_irRtContractSymText
 vuna_Vunac_x46_Base_x46_RuntimeSym_x46_irRtContractSymText:
-  mov rax, 292
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -2052,14 +2050,10 @@ vuna_Vunac_x46_Base_x46_RuntimeSym_x46_irRtContractSymText:
   ret
 .globl vuna_Vunac_x46_Base_x46_RuntimeSym_x46_irRtContractAllSyms
 vuna_Vunac_x46_Base_x46_RuntimeSym_x46_irRtContractAllSyms:
-  mov rax, 293
-  mov [rip + rt_alloc_owner], rax
   mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9053]
   ret
 .globl vuna_Vunac_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf
 vuna_Vunac_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
-  mov rax, 294
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp

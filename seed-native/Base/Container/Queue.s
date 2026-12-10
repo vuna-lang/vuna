@@ -2,8 +2,6 @@
 .section .text
 .globl vuna_Base_x46_Container_x46_Queue_x46_revOnto
 vuna_Base_x46_Container_x46_Queue_x46_revOnto:
-  mov rax, 1827
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -57,8 +55,6 @@ vuna_Base_x46_Container_x46_Queue_x46_revOnto:
   ret
 .globl vuna_Base_x46_Container_x46_Queue_x46_appendLists
 vuna_Base_x46_Container_x46_Queue_x46_appendLists:
-  mov rax, 1828
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -84,8 +80,6 @@ vuna_Base_x46_Container_x46_Queue_x46_appendLists:
   jmp vuna_Base_x46_Container_x46_Queue_x46_revOnto
 .globl vuna_Base_x46_Container_x46_Queue_x46_lenIntGo
 vuna_Base_x46_Container_x46_Queue_x46_lenIntGo:
-  mov rax, 1829
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -133,8 +127,6 @@ vuna_Base_x46_Container_x46_Queue_x46_lenIntGo:
   ret
 .globl vuna_Base_x46_Container_x46_Queue_x46_lenInt
 vuna_Base_x46_Container_x46_Queue_x46_lenInt:
-  mov rax, 1830
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -149,8 +141,6 @@ vuna_Base_x46_Container_x46_Queue_x46_lenInt:
   jmp vuna_Base_x46_Container_x46_Queue_x46_lenIntGo
 .globl vuna_Base_x46_Container_x46_Queue_x46_empty
 vuna_Base_x46_Container_x46_Queue_x46_empty:
-  mov rax, 1831
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -176,8 +166,6 @@ vuna_Base_x46_Container_x46_Queue_x46_empty:
   ret
 .globl vuna_Base_x46_Container_x46_Queue_x46_push
 vuna_Base_x46_Container_x46_Queue_x46_push:
-  mov rax, 1832
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -229,8 +217,6 @@ vuna_Base_x46_Container_x46_Queue_x46_push:
   ret
 .globl vuna_Base_x46_Container_x46_Queue_x46_pushAll
 vuna_Base_x46_Container_x46_Queue_x46_pushAll:
-  mov rax, 1833
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -276,8 +262,6 @@ vuna_Base_x46_Container_x46_Queue_x46_pushAll:
   ret
 .globl vuna_Base_x46_Container_x46_Queue_x46_pop
 vuna_Base_x46_Container_x46_Queue_x46_pop:
-  mov rax, 1834
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 256
@@ -420,8 +404,6 @@ vuna_Base_x46_Container_x46_Queue_x46_pop:
   ret
 .globl vuna_Base_x46_Container_x46_Queue_x46_size
 vuna_Base_x46_Container_x46_Queue_x46_size:
-  mov rax, 1835
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -443,8 +425,6 @@ vuna_Base_x46_Container_x46_Queue_x46_size:
   ret
 .globl vuna_Base_x46_Container_x46_Queue_x46_fromList
 vuna_Base_x46_Container_x46_Queue_x46_fromList:
-  mov rax, 1836
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -473,8 +453,6 @@ vuna_Base_x46_Container_x46_Queue_x46_fromList:
   ret
 .globl vuna_Base_x46_Container_x46_Queue_x46_toList
 vuna_Base_x46_Container_x46_Queue_x46_toList:
-  mov rax, 1837
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64

@@ -2,8 +2,6 @@
 .section .text
 .globl vuna_Vunac_x46_Core_x46_NatView_x46_natCtorView
 vuna_Vunac_x46_Core_x46_NatView_x46_natCtorView:
-  mov rax, 2359
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -92,8 +90,6 @@ vuna_Vunac_x46_Core_x46_NatView_x46_natCtorView:
   ret
 .globl vuna_Vunac_x46_Core_x46_NatView_x46_isNatSuccHead
 vuna_Vunac_x46_Core_x46_NatView_x46_isNatSuccHead:
-  mov rax, 2360
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -166,8 +162,6 @@ vuna_Vunac_x46_Core_x46_NatView_x46_isNatSuccHead:
   ret
 .globl vuna_Vunac_x46_Core_x46_NatView_x46_natView
 vuna_Vunac_x46_Core_x46_NatView_x46_natView:
-  mov rax, 2361
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -320,8 +314,6 @@ vuna_Vunac_x46_Core_x46_NatView_x46_natView:
   ret
 .globl vuna_Vunac_x46_Core_x46_NatView_x46_natCtorOf
 vuna_Vunac_x46_Core_x46_NatView_x46_natCtorOf:
-  mov rax, 2362
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -416,14 +408,10 @@ vuna_Vunac_x46_Core_x46_NatView_x46_natCtorOf:
   ret
 .globl vuna_Vunac_x46_Core_x46_NatView_x46_natLiteralMax
 vuna_Vunac_x46_Core_x46_NatView_x46_natLiteralMax:
-  mov rax, 2363
-  mov [rip + rt_alloc_owner], rax
   mov rax, 4611686018427387903
   ret
 .globl vuna_Vunac_x46_Core_x46_NatView_x46_natLiteralNext
 vuna_Vunac_x46_Core_x46_NatView_x46_natLiteralNext:
-  mov rax, 2364
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -450,8 +438,6 @@ vuna_Vunac_x46_Core_x46_NatView_x46_natLiteralNext:
   ret
 .globl vuna_Vunac_x46_Core_x46_NatView_x46_natTermGo
 vuna_Vunac_x46_Core_x46_NatView_x46_natTermGo:
-  mov rax, 2365
-  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -800,8 +786,6 @@ vuna_Vunac_x46_Core_x46_NatView_x46_natTermGo:
   ret
 .globl vuna_Vunac_x46_Core_x46_NatView_x46_natTermArgs
 vuna_Vunac_x46_Core_x46_NatView_x46_natTermArgs:
-  mov rax, 2366
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -934,8 +918,6 @@ vuna_Vunac_x46_Core_x46_NatView_x46_natTermArgs:
   ret
 .globl vuna_Vunac_x46_Core_x46_NatView_x46_natTermValue
 vuna_Vunac_x46_Core_x46_NatView_x46_natTermValue:
-  mov rax, 2367
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
