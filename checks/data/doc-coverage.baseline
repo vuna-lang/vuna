@@ -14,12 +14,12 @@
 #
 # 格式：<包名>\t<缺失数>（包名 = `packages/` 下的目录名）。
 base	45
-vunac	4020
+vunac	3918
 compiler-base	231
-dev	51
+dev	13
 fmt	32
 ir	662
-lint	69
+lint	54
 plugin-kit	1
 repl	5
 target-wasm	289

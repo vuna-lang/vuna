@@ -97,10 +97,10 @@ scripts/github/pr.sh wait <n>
 
 ## 7. seed 轮换 PR
 
-- 改 seed 闭包：同一 PR 内先 `nix/seed/rotate.sh`（`seed-ocaml/`），再
-  `nix/seed/rotate-native.sh`（`seed-native/`）；各自独立 `chore(seed): ...`，PR 加 `seed`。
-- 合并前两个种子与源码的 `diff` 都应为空。
-- `seed-ocaml/` 冲突：abort → rebase 非 seed 提交 → 重新轮换；不要手选冲突两侧。
+- 改 seed 闭包：同一 PR 内轮换 `nix/seed/rotate-native.sh`（`seed-native/`）；独立成
+  `chore(seed): ...` 提交，PR 加 `seed`。
+- 合并前种子与源码的 `diff` 应为空。
+- `seed-native/` 冲突：abort → rebase 非 seed 提交 → 重新轮换；不要手选冲突两侧。
 - 命令见 [`bootstrap.md`](../../../docs/reference/compiler/bootstrap.md)「种子轮换流程」。
 
 ## 8. break-glass

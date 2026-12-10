@@ -137,13 +137,11 @@ git -C <MAIN_ROOT> pull --ff-only
 
 ## 7. seed 轮换
 
-- **改动 seed 闭包的 PR 必须在同一个 PR 内轮换两个种子**：先 `seed-native/`
-  （`nix/seed/rotate.sh`），再 `seed-native/`（`nix/seed/rotate-native.sh`）。seed 闭包是
-  `packages/{vunac,base,compiler-base,ir}/` 的源码；native 运行时的源码在
-  `packages/vunac/lib/Vuna/Target/Native/`，改动它时两个种子都会产生 diff。只改工具链、
-  文档或夹具不轮换。
-- 两个轮换都独立成 `chore(seed): ...` 提交（可以合并成一条），PR 加 `seed` 标签并优先合并。
-- 合并前两个种子与当前源码的 `diff` 都应为空；滞后不是可接受的常态。
+- **改动 seed 闭包的 PR 必须在同一个 PR 内轮换 `seed-native/`**
+  （`nix/seed/rotate-native.sh`）。seed 闭包是 `packages/{vunac,base,compiler-base,ir}/` 的源码，
+  包含 `packages/vunac/lib/Vuna/Target/Native/`；只改工具链、文档或夹具不轮换。
+- 轮换独立成 `chore(seed): ...` 提交，PR 加 `seed` 标签并优先合并。
+- 合并前种子与当前源码的 `diff` 应为空；滞后不是可接受的常态。
 - rebase 到最新 `origin/main` 时如果 `seed-native/` 冲突：abort，先 rebase 非 seed 提交，
   再重新轮换两个种子（命令见 [`bootstrap.md`](../compiler/bootstrap.md)「种子轮换流程」）。
 - 合并用 rebase，保证 `chore(seed)` 独立落库；其他打开的 PR 不需要跟着 rebase。

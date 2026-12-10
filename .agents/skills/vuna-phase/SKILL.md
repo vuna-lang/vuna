@@ -139,7 +139,7 @@ phase <N>：<一句话目标>
 | --- | --- |
 | PR 冲突（`mergeable=CONFLICTING` / `mergeStateStatus=DIRTY`） | 创建该 PR 的 worker 在它的 worktree 里 `git rebase origin/main` → 按语义解决（双方改动都保留）→ `git add` → `git rebase --continue` → 跑 `fmt` + `check .` + 该 area 的 suite → commit；orchestrator `push --force-with-lease` 并重新 arm。要整体还原用 `--abort`。 |
 | worker 已结束或 worktree 已 teardown | orchestrator 或新 subagent 拿 PR 描述 + 冲突文件清单接手；禁止靠猜，禁止 `-X ours` / `-X theirs`。 |
-| `seed-ocaml/` 冲突 | 不参与语义合并：abort → 先 rebase 非 seed 提交 → `nix build .#vuna --out-link result && sh nix/seed/rotate.sh ./result/bin/vuna` → 独立 `chore(seed):` 提交。 |
+| `seed-native/` 冲突 | 不参与语义合并：abort → 先 rebase 非 seed 提交 → `nix build .#vunac-native --out-link result-compiler && sh nix/seed/rotate-native.sh ./result-compiler/bin/vunac` → 独立 `chore(seed):` 提交。 |
 | 已冻结的 phase 要改代码 | 已入队先 dequeue；改完重新整理、`push --force-with-lease`、重新 arm。有硬依赖的下一 phase 等它合并。 |
 | 队列把 PR 移出 | 看原因：冲突才动分支；检查失败就修；超时重新 arm。 |
 | PR 一直 `BEHIND` | 正常，不动分支；队列会在最新 `main` 上重新验证。 |
