@@ -100,22 +100,26 @@ exit = 0
 
 ## 本地与 CI
 
-本地与 CI 走同一条 `verify` 路径：plan 与 run 对同一 profile 产出同一计划，CI 只额外传入
+本地入口是 `vuna test --profile <name>`：它等价于 `vuna-dev verify run --profile <name>`，
+`--plan` 则转发给 `verify plan`。计划和执行仍由 verify 计算，`--all` 由 preset 隐含；
+需要 `VUNA_DEV`（devShell / CI 已设置）。
+
+CI 仍直接调用 `vuna-dev verify`：plan 与 run 对同一 profile 产出同一计划，CI 只额外传入
 `--shard i/N`；分片是执行层参数，不改变计划内容。
 
 | 场景 | 命令 |
 | --- | --- |
-| 本地快循环 | `vuna-dev verify run --profile edit --host` |
-| 本地提交前 | `vuna-dev verify run --profile precommit --host` |
-| 本地只看计划 | `nix develop .#check -c vuna-dev verify plan --profile pr` |
+| 本地快循环 | `vuna test --profile edit --host` |
+| 本地提交前 | `vuna test --profile precommit --host` |
+| 本地只看计划 | `vuna test --profile pr --plan` |
 | CI PR 门禁 | `vuna-dev verify run --profile pr --check <ref>` |
 | CI 合并队列 | `vuna-dev verify run --profile merge` |
 | CI 定时全量 | `vuna-dev verify run --profile nightly --check <ref>` |
 
 ```console
-nix develop .#check -c vuna-dev verify plan --profile edit
-nix develop .#check -c vuna-dev verify run --profile edit --host
-nix develop .#check -c vuna-dev verify run --profile pr
+nix develop .#check -c vuna test --profile edit
+nix develop .#check -c vuna test --profile pr --plan --json
+nix develop .#check -c vuna test --profile pr --changed origin/main
 ```
 
 ## 环境边界

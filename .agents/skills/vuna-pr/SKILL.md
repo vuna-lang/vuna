@@ -27,7 +27,7 @@ In progress。
 git fetch origin
 git rebase origin/main      # 可选：只为整理历史；不要求追上最新 main
 git rebase -i origin/main
-nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main
+nix develop .#check -c vuna test --profile pr --changed origin/main
 ```
 
 - 不留 `fixup!` / `squash!` / `WIP`；分支线性：`git rev-list --merges origin/main..HEAD` 无输出。

@@ -153,8 +153,8 @@ sh nix/seed/rotate.sh ./result-compiler/bin/vunac   # 改 seed 闭包时轮换 o
 sh nix/seed/rotate-native.sh ./result-compiler/bin/vunac  # 轮换 seed-native（需要带 native 插件的编译器）
 nix run .#vuna -- deps prune --dry-run      # 只报项目内未引用的包对象（不带 --dry-run 才真删）
                                           # 另有 deps clean 清整族；编译器包状态在 <pkg>/.vuna
-nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main  # push / PR 的最小门禁（fmt + lint + 自检）
-nix develop .#check-native -c vuna-dev verify run --profile nightly  # 本地完整便宜门禁（含 native 自举）
+nix develop .#check -c vuna test --profile pr --changed origin/main  # push / PR 的最小门禁（fmt + lint + 自检）
+nix develop .#check-native -c vuna test --profile nightly  # 本地完整便宜门禁（含 native 自举）
 nix run .#vuna-dev -- verify list         # 门禁登记：名字 / kind / cost
 nix develop .#check -c vuna-dev verify validate        # 登记表 ↔ 脚本 ↔ 能力名一致性
 git config core.hooksPath .githooks       # 启用 pre-commit / pre-push（devShell/direnv 自动设置）
