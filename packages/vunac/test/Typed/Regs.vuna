@@ -127,6 +127,33 @@ patternBody =
 patternPlan : RegPlan
 patternPlan = promoteLoops [(0, NClsScalar), (1, NClsScalar)] patternBody
 
+-- | 条件跳转的 fall-through 仍读 scratch：折叠不能把 `mov R11, R12` 删掉，
+--   否则后面的上界检查会读到过期寄存器。
+branchScratchBody : List Instr
+branchScratchBody =
+  [
+    IMov (OpReg R11) (OpReg R12),
+    ITest R11 R11,
+    IJcc "jl" ".Ltrap",
+    ICmp (OpMem Rax 0) (OpReg R11),
+    ILabel ".Ltrap"
+  ]
+
+branchScratchPlan : RegPlan
+branchScratchPlan = promoteLoops [] branchScratchBody
+
+-- | `R11` 的每次读都必须先有写；折叠删掉定义后会立刻在这里暴露。
+scratchDefinedBeforeUse : List Instr -> Bool
+scratchDefinedBeforeUse instrs = scratchDefinedGo False instrs
+
+scratchDefinedGo : Bool -> List Instr -> Bool
+scratchDefinedGo defined (i :: rest) =
+  if instrReadsReg R11 i && not defined then
+    False
+  else
+    scratchDefinedGo (defined || instrWritesReg R11 i) rest
+scratchDefinedGo _ [] = True
+
 -- | 链之后还要读 `rax`（`add rax, rbx`）：链不能改向，首条 `mov rax, rbx` 必须保留——
 --   改向之后 `rax` 里是上一段留下的值。
 liveChainBody : List Instr
@@ -266,7 +293,7 @@ problems : List String
 problems =
   concatMap
     (\s => if s == "" then [] else [s])
-    [check "loop keeps two registers" True (length loopPlan.rpSaved == 2), check "first register is rbx" True (firstSavedIsRbx loopPlan.rpSaved), check "scalar slots promoted" False (mentionsOff (nativeSlotOff 0) loopPlan.rpBody), check "second scalar promoted" False (mentionsOff (nativeSlotOff 1) loopPlan.rpBody), check "pointer slot stays" True (mentionsOff (nativeSlotOff 2) loopPlan.rpBody), check "temp slot stays" True (mentionsOff (nativeSlotOff 3) loopPlan.rpBody), check "tail call restores" True (tailRestored loopPlan.rpBody), check "straight line untouched" True (mentionsOff (nativeSlotOff 0) straightPlan.rpBody), check "straight line saves nothing" True (length straightPlan.rpSaved == 0), check "odd count pads" True (hasPad (prologueOf slimPlan.rpSaved)), check "odd count unpads" True (hasUnpad (epilogueOf slimPlan.rpSaved)), check "even count no pad" False (hasPad (prologueOf loopPlan.rpSaved)), check "epilogue pops both" True (epiloguePops loopPlan.rpSaved), check "five slots promoted" True (length fivePlan.rpSaved == 5), check "r15 used" True (savedHasR15 fivePlan.rpSaved), check "five slots leave frame" True (allSlotsGone fivePlan.rpBody), check "stack args promote" True (length stackArgPlan.rpSaved == 1), check "stack arg old offset gone" False (mentionsPos 16 stackArgPlan.rpBody), check "stack arg offset shifted" True (mentionsPos 32 stackArgPlan.rpBody), check "rax chain coalesced" False (usesRax patternPlan.rpBody), check "live rax keeps chain" True (hasRaxFromRbx liveChainPlan.rpBody), check "loop const hoisted" True (beforeLabel isBigConst ".L" hoistPlan.rpBody), check "setcc writes slot reg" True (hasSetccRbx setccPlan.rpBody), check "setcc copy removed" False (hasMovRbxRax setccPlan.rpBody), check "nested folds keep distinct temps" True (spillPathSound R12 R9 foldedBody), check "nested folds second temp sound" True (spillPathSound Rbx Rax foldedBody), check "redundant test dropped" False (hasRedundantTest (dropRedundantTests testGuardBody)), check "kept test stays" True (mentionsTest (dropRedundantTests keptTestBody)), check "cache drops same-reg reload" True (length (cacheSlotLoads cacheHitBody) == 2), check "cache moves cross-reg reload" True (secondIsR10FromRdx (cacheSlotLoads cacheMoveBody)), check "cache killed by call" True (length (cacheSlotLoads cacheCallKillBody) == 3), check "cache kept across call" True (length (cacheSlotLoads cacheCallKeepBody) == 2)]
+    [check "loop keeps two registers" True (length loopPlan.rpSaved == 2), check "first register is rbx" True (firstSavedIsRbx loopPlan.rpSaved), check "scalar slots promoted" False (mentionsOff (nativeSlotOff 0) loopPlan.rpBody), check "second scalar promoted" False (mentionsOff (nativeSlotOff 1) loopPlan.rpBody), check "pointer slot stays" True (mentionsOff (nativeSlotOff 2) loopPlan.rpBody), check "temp slot stays" True (mentionsOff (nativeSlotOff 3) loopPlan.rpBody), check "tail call restores" True (tailRestored loopPlan.rpBody), check "straight line untouched" True (mentionsOff (nativeSlotOff 0) straightPlan.rpBody), check "straight line saves nothing" True (length straightPlan.rpSaved == 0), check "odd count pads" True (hasPad (prologueOf slimPlan.rpSaved)), check "odd count unpads" True (hasUnpad (epilogueOf slimPlan.rpSaved)), check "even count no pad" False (hasPad (prologueOf loopPlan.rpSaved)), check "epilogue pops both" True (epiloguePops loopPlan.rpSaved), check "five slots promoted" True (length fivePlan.rpSaved == 5), check "r15 used" True (savedHasR15 fivePlan.rpSaved), check "five slots leave frame" True (allSlotsGone fivePlan.rpBody), check "stack args promote" True (length stackArgPlan.rpSaved == 1), check "stack arg old offset gone" False (mentionsPos 16 stackArgPlan.rpBody), check "stack arg offset shifted" True (mentionsPos 32 stackArgPlan.rpBody), check "rax chain coalesced" False (usesRax patternPlan.rpBody), check "live rax keeps chain" True (hasRaxFromRbx liveChainPlan.rpBody), check "loop const hoisted" True (beforeLabel isBigConst ".L" hoistPlan.rpBody), check "setcc writes slot reg" True (hasSetccRbx setccPlan.rpBody), check "setcc copy removed" False (hasMovRbxRax setccPlan.rpBody), check "branch fallthrough keeps scratch def" True (scratchDefinedBeforeUse branchScratchPlan.rpBody), check "nested folds keep distinct temps" True (spillPathSound R12 R9 foldedBody), check "nested folds second temp sound" True (spillPathSound Rbx Rax foldedBody), check "redundant test dropped" False (hasRedundantTest (dropRedundantTests testGuardBody)), check "kept test stays" True (mentionsTest (dropRedundantTests keptTestBody)), check "cache drops same-reg reload" True (length (cacheSlotLoads cacheHitBody) == 2), check "cache moves cross-reg reload" True (secondIsR10FromRdx (cacheSlotLoads cacheMoveBody)), check "cache killed by call" True (length (cacheSlotLoads cacheCallKillBody) == 3), check "cache kept across call" True (length (cacheSlotLoads cacheCallKeepBody) == 2)]
 
 check : String -> Bool -> Bool -> String
 check label want got = if want == got then "" else label ++ ": drifted"
