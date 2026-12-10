@@ -633,7 +633,11 @@ summaryCheckPartsAt raw fuel wantWarnings ctx mods target =
         do
           -- `ownCleanInfo` 只需要包上下文；此前这里传 `depStateKeyTable ctx`，那个函数内部
           -- 会跑一整遍 `ifaceModsEff`（整闭包源扫描 + 地址表），一次 check 要跑 6 次以上——纯死计算。
-          clean <- ownCleanModulesWith ctx mods
+          --
+          -- 干净模块要按 target 的可见根过滤：摘要闭包按 `contextScanRoots` 扫描（含本包
+          -- app 根），但 `TargetModules`（--lib）的 loader 根只有 `contextAllRoots`；预置
+          -- app 模块的 state 会让 loader 按名字回源并报 `LD_ModuleNotFound`。
+          clean <- ownCleanModulesWithScoped ctx mods target
           case clean of
             Just clean2 =>
               do
@@ -885,6 +889,31 @@ explainPackageEff pkg = explainContextEff (packageContext pkg)
 -- | 同 `ownCleanInfo`，闭包由调用方传入（复用摘要路径的那次扫描）。
 export ownCleanModulesWith : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> List ClosureMod -> Eff r (Maybe (List ModuleState))
 ownCleanModulesWith ctx mods = ownCleanInfoWith ctx mods
+
+-- | 干净模块预置的可见根：`[export].modules` 组成的 lib 面只认 `contextAllRoots`；
+-- 入口面（`TargetEntry*`）还要本包 `app/` 根。
+targetCleanRoots : PackageContext -> CheckTarget -> List Root
+targetCleanRoots ctx (TargetModules _) = contextAllRoots ctx
+targetCleanRoots ctx (TargetEntry _) = contextScanRoots ctx
+targetCleanRoots ctx (TargetEntryNoExports _) = contextScanRoots ctx
+
+-- | 路径是否落在某个模块根下（目录边界不能只比前缀，`lib` 与 `library` 不同根）。
+pathUnderRoots : List Root -> String -> Bool
+pathUnderRoots [] _ = False
+pathUnderRoots (r :: rest) path =
+  let
+    dir = rootDir r
+  in if path == dir || startsWith "${dir}/" path then True else pathUnderRoots rest path
+
+-- | `filter` 的命名谓词：闭包模块的源路径是否在给定模块根下。
+underTargetRoots : List Root -> ClosureMod -> Bool
+underTargetRoots roots m = pathUnderRoots roots m.cmPath
+
+-- | 摘要闭包按 `contextScanRoots` 收集，但 `TargetModules` 的可见根不含本包 app：
+-- 干净模块表必须先投影到 target 的根，再交给增量装载。
+ownCleanModulesWithScoped : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> List ClosureMod -> CheckTarget -> Eff r (Maybe (List ModuleState))
+ownCleanModulesWithScoped ctx mods target =
+  ownCleanInfoWith ctx (filter (underTargetRoots (targetCleanRoots ctx target)) mods)
 
 -- 载荷自证（`VUNA_IFACE_SELFTEST=1`）：复用前用载荷重算哈希，与记录的 `msIfaceHash`
 -- 比对。默认关闭——热路径只做 schema / 编译器指纹 / 环境指纹这些 O(1) 门；CI 打开

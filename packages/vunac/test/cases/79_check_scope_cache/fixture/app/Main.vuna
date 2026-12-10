@@ -1,0 +1,5 @@
+import M
+import Helper
+
+main : Int
+main = bump answer
