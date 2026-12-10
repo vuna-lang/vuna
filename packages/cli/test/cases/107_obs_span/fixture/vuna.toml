@@ -1,0 +1,6 @@
+[package]
+name = "obsapp"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"
+vuna-obs = "../../../../../../packages/obs"

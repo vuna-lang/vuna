@@ -1,0 +1,50 @@
+[case]
+id = "steps_native/107_obs_sample"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+requires-env = ["VUNA_DEV"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "ocaml", "--out", "$TMPDIR/sam-out", "$WORK"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "VUNA_OBS=3 VUNA_OBS_DIR=\"$TMPDIR/sam-trace\" \"$TMPDIR/sam-out/bin/sam\" >/dev/null"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "grep -c \"vuna[.]sample[.]cpu\" \"$TMPDIR\"/sam-trace/*.jsonl"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "grep -c \"vuna[.]sample[.]mem\" \"$TMPDIR\"/sam-trace/*.jsonl"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA_DEV\" obs validate \"$TMPDIR\"/sam-trace/*.jsonl"]
+merge = true
+exit = 0
+out-contains = ["verified"]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA_DEV\" obs summarize \"$TMPDIR\"/sam-trace/*.jsonl"]
+merge = true
+exit = 0
+out-contains = ["samples:cpu"]
+
+[[observe]]
+exec = ["sh", "-c", "t=$(find \"$TMPDIR/sam-trace\" -name \"*.jsonl\" | head -1); r=$(grep -h \"vuna[.]counter[.]mem[.]rss_bytes\" \"$t\" | grep -o \"\\\"value\\\":[0-9]*\" | tail -1 | cut -d: -f2); p=$(grep -h \"vuna[.]counter[.]mem[.]peak_rss_bytes\" \"$t\" | grep -o \"\\\"value\\\":[0-9]*\" | tail -1 | cut -d: -f2); test -n \"$r\" && test \"$r\" -gt 0 && test -n \"$p\" && test \"$p\" -ge \"$r\" && echo \"rss $r peak $p\""]
+merge = true
+exit = 0
+out-contains = ["rss"]

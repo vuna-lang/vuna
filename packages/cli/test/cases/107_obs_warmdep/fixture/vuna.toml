@@ -1,0 +1,5 @@
+[package]
+name = "warmdep"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"

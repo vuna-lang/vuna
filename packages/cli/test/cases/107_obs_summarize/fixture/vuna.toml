@@ -1,0 +1,5 @@
+[package]
+name = "mac"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"

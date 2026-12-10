@@ -1,0 +1,32 @@
+[case]
+id = "steps_native/107_obs_convert_speedscope"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+requires-env = ["VUNA_DEV"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "ocaml", "--out", "$TMPDIR/sam-out", "$WORK"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "VUNA_OBS=3 VUNA_OBS_DIR=\"$TMPDIR/sam-trace\" \"$TMPDIR/sam-out/bin/sam\" >/dev/null"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA_DEV\" obs convert --to speedscope --out \"$TMPDIR/a.speedscope.json\" \"$TMPDIR\"/sam-trace/*.jsonl"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "grep -q \"speedscope.app\" \"$TMPDIR/a.speedscope.json\""]
+merge = true
+exit = 0
