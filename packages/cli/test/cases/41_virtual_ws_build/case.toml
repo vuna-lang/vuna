@@ -1,0 +1,32 @@
+[case]
+id = "steps_native/41_virtual_ws_build"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "check", "$VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m40_virtual_ws"]
+merge = true
+exit = 0
+out-not-contains = ["[PKG_"]
+
+[[observe]]
+exec = ["$VUNA", "pack", "--out", "$TMPDIR/vws", "$VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m40_virtual_ws"]
+merge = true
+exit = 0
+out-contains = ["skipped (library): wmlib"]
+
+[[observe]]
+exec = ["$TMPDIR/vws/wmapp/bin/wmapp"]
+merge = true
+exit = 0
+out-contains = ["hello from wmapp"]
+
+[[observe]]
+exec = ["$VUNA", "run", "$VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m40_virtual_ws", "--"]
+merge = true
+exit = 0
+out-contains = ["hello from wmapp"]

@@ -1,0 +1,32 @@
+[case]
+id = "steps_native/41_ws_build"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--out", "$TMPDIR/ws1", "$VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m30_ws_build"]
+merge = true
+exit = 0
+out-contains = ["skipped (library): member"]
+
+[[observe]]
+exec = ["$TMPDIR/ws1/ws-build/bin/ws-build"]
+merge = true
+exit = 0
+out-equals = "\"hello from member\""
+
+[[observe]]
+exec = ["$VUNA", "pack", "--out", "$TMPDIR/ws1", "$VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m30_ws_build"]
+merge = true
+exit = 0
+out-contains = ["up to date:"]
+
+[[observe]]
+exec = ["$VUNA", "pack", "--package", "member", "--out", "$TMPDIR/ws-pkg", "$VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m30_ws_build"]
+merge = true
+exit = 0
+out-contains = ["skipped (library): member"]
