@@ -705,7 +705,7 @@
 .section .text
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcCodeText
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcCodeText:
-  mov rax, 1333
+  mov rax, 1334
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -721,7 +721,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcCodeText:
   jmp vuna_Core_x46_show
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcCodeOf
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcCodeOf:
-  mov rax, 1334
+  mov rax, 1335
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -2173,7 +2173,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcCodeOf:
   ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcCode
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcCode:
-  mov rax, 1335
+  mov rax, 1336
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2191,7 +2191,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcCode:
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcCodeText
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcTemplate
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcTemplate:
-  mov rax, 1336
+  mov rax, 1337
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -3015,7 +3015,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcTemplate:
   ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcDesc
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcDesc:
-  mov rax, 1337
+  mov rax, 1338
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -3839,7 +3839,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcDesc:
   ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_allTcCodes
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_allTcCodes:
-  mov rax, 1338
+  mov rax, 1339
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3880,7 +3880,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcAll_lam695:
   ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcAll
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcAll:
-  mov rax, 1339
+  mov rax, 1340
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3897,7 +3897,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcAll:
   jmp vuna_Base_x46_Data_x46_List_x46_map
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcMsg
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcMsg:
-  mov rax, 1340
+  mov rax, 1341
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3943,7 +3943,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcMsg:
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_CatalogSupport_x46_mkDiag
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr:
-  mov rax, 1341
+  mov rax, 1342
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3976,7 +3976,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr:
   ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr0
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr0:
-  mov rax, 1342
+  mov rax, 1343
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -4000,7 +4000,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr0:
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1:
-  mov rax, 1343
+  mov rax, 1344
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -4033,7 +4033,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1:
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr2
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr2:
-  mov rax, 1344
+  mov rax, 1345
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -4076,7 +4076,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr2:
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr0NoLoc
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr0NoLoc:
-  mov rax, 1345
+  mov rax, 1346
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -4105,7 +4105,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr0NoLoc:
   ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1NoLoc
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1NoLoc:
-  mov rax, 1346
+  mov rax, 1347
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -4144,7 +4144,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1NoLoc:
   ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr2NoLoc
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr2NoLoc:
-  mov rax, 1347
+  mov rax, 1348
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -4193,7 +4193,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr2NoLoc:
   ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcTypeMismatch
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcTypeMismatch:
-  mov rax, 1348
+  mov rax, 1349
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -4361,7 +4361,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcTypeMismatch:
   ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcTypeMismatchNoLoc
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcTypeMismatchNoLoc:
-  mov rax, 1349
+  mov rax, 1350
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -4522,7 +4522,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcTypeMismatchNoLoc:
   ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr3
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr3:
-  mov rax, 1350
+  mov rax, 1351
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -4575,7 +4575,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr3:
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_coverageCandidate
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_coverageCandidate:
-  mov rax, 1351
+  mov rax, 1352
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -4623,7 +4623,7 @@ vuna_gv_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_coverageCandidate:
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_coverageCandidate
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcCoverageMissing
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcCoverageMissing:
-  mov rax, 1352
+  mov rax, 1353
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp

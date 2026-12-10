@@ -2,19 +2,19 @@
 .section .text
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_contentTag
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_contentTag:
-  mov rax, 1966
+  mov rax, 1967
   mov [rip + rt_alloc_owner], rax
   mov rax, 1
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_identityTag
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_identityTag:
-  mov rax, 1967
+  mov rax, 1968
   mov [rip + rt_alloc_owner], rax
   mov rax, 2
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encFile
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encFile:
-  mov rax, 1968
+  mov rax, 1969
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -51,7 +51,7 @@ vuna_gv_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encFile:
   jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encFile
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encFiles
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encFiles:
-  mov rax, 1969
+  mov rax, 1970
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -85,7 +85,7 @@ vuna_gv_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encFiles:
   jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encFiles
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encPackageContent
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encPackageContent:
-  mov rax, 1970
+  mov rax, 1971
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -105,7 +105,7 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encPackageContent:
   jmp vuna_Vunac_x46_Base_x46_Encoding_x46_encTop
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_hashFile
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_hashFile:
-  mov rax, 1971
+  mov rax, 1972
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -144,7 +144,7 @@ vuna_gv_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_hashFile:
   jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_hashFile
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_identityOfSource
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_identityOfSource:
-  mov rax, 1972
+  mov rax, 1973
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -199,7 +199,7 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_identityOfSource:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encStrPair
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encStrPair:
-  mov rax, 1973
+  mov rax, 1974
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -232,7 +232,7 @@ vuna_gv_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encStrPair:
   jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encStrPair
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encIdentity
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encIdentity:
-  mov rax, 1974
+  mov rax, 1975
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -302,7 +302,7 @@ vuna_gv_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encIdentity:
   jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encIdentity
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encPackageIdentity
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encPackageIdentity:
-  mov rax, 1975
+  mov rax, 1976
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp

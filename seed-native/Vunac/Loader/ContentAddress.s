@@ -6,13 +6,13 @@
 .section .text
 .globl vuna_Vunac_x46_Loader_x46_ContentAddress_x46_addrSchema
 vuna_Vunac_x46_Loader_x46_ContentAddress_x46_addrSchema:
-  mov rax, 1154
+  mov rax, 1155
   mov [rip + rt_alloc_owner], rax
   lea rax, [rip + .Llit_0]
   ret
 .globl vuna_Vunac_x46_Loader_x46_ContentAddress_x46_hashHex
 vuna_Vunac_x46_Loader_x46_ContentAddress_x46_hashHex:
-  mov rax, 1155
+  mov rax, 1156
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -30,7 +30,7 @@ vuna_Vunac_x46_Loader_x46_ContentAddress_x46_hashHex:
   jmp vuna_Vunac_x46_Base_x46_Hash_x46_digestHex
 .globl vuna_Vunac_x46_Loader_x46_ContentAddress_x46_addrOf
 vuna_Vunac_x46_Loader_x46_ContentAddress_x46_addrOf:
-  mov rax, 1156
+  mov rax, 1157
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -53,7 +53,7 @@ vuna_Vunac_x46_Loader_x46_ContentAddress_x46_addrOf:
   mov rax, rdx
   mov qword ptr [rbp-48], rax
   mov rdi, rax
-  call vuna_Vunac_x46_Base_x46_Encoding_x46_encTop_x36_s9071
+  call vuna_Vunac_x46_Base_x46_Encoding_x46_encTop_x36_s9081
   mov qword ptr [rbp-56], rax
   mov rdi, rax
   mov rsp, rbp
@@ -61,7 +61,7 @@ vuna_Vunac_x46_Loader_x46_ContentAddress_x46_addrOf:
   jmp vuna_Vunac_x46_Loader_x46_ContentAddress_x46_hashHex
 .globl vuna_Vunac_x46_Loader_x46_ContentAddress_x46_importNameOf
 vuna_Vunac_x46_Loader_x46_ContentAddress_x46_importNameOf:
-  mov rax, 1157
+  mov rax, 1158
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -84,7 +84,7 @@ vuna_Vunac_x46_Loader_x46_ContentAddress_x46_importNameOf:
   ret
 .globl vuna_Vunac_x46_Loader_x46_ContentAddress_x46_exportItemDep
 vuna_Vunac_x46_Loader_x46_ContentAddress_x46_exportItemDep:
-  mov rax, 1158
+  mov rax, 1159
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -149,7 +149,7 @@ vuna_Vunac_x46_Loader_x46_ContentAddress_x46_exportItemDep:
   ret
 .globl vuna_Vunac_x46_Loader_x46_ContentAddress_x46_dedupNames
 vuna_Vunac_x46_Loader_x46_ContentAddress_x46_dedupNames:
-  mov rax, 1159
+  mov rax, 1160
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -220,7 +220,7 @@ vuna_gv_Vunac_x46_Loader_x46_ContentAddress_x46_importNameOf:
   jmp vuna_Vunac_x46_Loader_x46_ContentAddress_x46_importNameOf
 .globl vuna_Vunac_x46_Loader_x46_ContentAddress_x46_importNamesOfHeader
 vuna_Vunac_x46_Loader_x46_ContentAddress_x46_importNamesOfHeader:
-  mov rax, 1160
+  mov rax, 1161
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -238,7 +238,7 @@ vuna_Vunac_x46_Loader_x46_ContentAddress_x46_importNamesOfHeader:
   call vuna_Base_x46_Data_x46_List_x46_map
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-24]
-  call vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9072
+  call vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9082
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-48]
   mov rsi, rax

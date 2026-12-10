@@ -42,7 +42,7 @@
 .section .text
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_skipSourceDir
 vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_skipSourceDir:
-  mov rax, 2001
+  mov rax, 2002
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -62,7 +62,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_skipSourceDir:
   jmp vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirIn
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_normalizeHash
 vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_normalizeHash:
-  mov rax, 2002
+  mov rax, 2003
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -93,7 +93,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_normalizeHash:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_verifyHash
 vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_verifyHash:
-  mov rax, 2003
+  mov rax, 2004
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -116,7 +116,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_verifyHash:
   jmp rt_str_eq
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_pkgSourceDepth
 vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_pkgSourceDepth:
-  mov rax, 2004
+  mov rax, 2005
   mov [rip + rt_alloc_owner], rax
   mov rax, 4096
   ret
@@ -489,7 +489,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_readManifestFile_lam18:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_readManifestFile
 vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_readManifestFile:
-  mov rax, 2005
+  mov rax, 2006
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1105,11 +1105,9 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_collectDirFiles_lam34:
   mov rax, [rdi+64]
   mov qword ptr [rbp-64], rax
   mov qword ptr [rbp-72], rsi
-  mov qword ptr [rbp-64], 0
   test rax, rax
   je .L35
   mov rax, rsi
-  mov qword ptr [rbp-72], 0
   jmp .L36
   .L35:
   mov rax, 0
@@ -1374,7 +1372,6 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_collectDirFiles_lam30:
   mov qword ptr [rbp-56], 0
   mov qword ptr [rdx+56], rax
   mov rax, [rbp-64]
-  mov qword ptr [rbp-64], 0
   mov qword ptr [rdx+64], rax
   mov rax, rdx
   mov qword ptr [rbp-80], 0
@@ -1528,7 +1525,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_collectDirFiles_lam61:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_collectDirFiles
 vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_collectDirFiles:
-  mov rax, 2006
+  mov rax, 2007
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2262,7 +2259,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_collectNames_lam100:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_collectNames
 vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_collectNames:
-  mov rax, 2007
+  mov rax, 2008
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -3126,7 +3123,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_walkName_lam136:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_walkName
 vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_walkName:
-  mov rax, 2008
+  mov rax, 2009
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3325,7 +3322,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_walkName:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_filePathLe
 vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_filePathLe:
-  mov rax, 2009
+  mov rax, 2010
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3357,7 +3354,7 @@ vuna_gv_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_filePathLe:
   jmp vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_filePathLe
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_sortByPath
 vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_sortByPath:
-  mov rax, 2010
+  mov rax, 2011
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -4639,7 +4636,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageFilesEff_lam197:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageFilesEff
 vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageFilesEff:
-  mov rax, 2011
+  mov rax, 2012
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -4687,7 +4684,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageFilesEff:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageNameOf
 vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageNameOf:
-  mov rax, 2012
+  mov rax, 2013
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -4723,7 +4720,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageNameOf:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_exportsOf
 vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_exportsOf:
-  mov rax, 2013
+  mov rax, 2014
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -4759,7 +4756,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_exportsOf:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_depKeyOf
 vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_depKeyOf:
-  mov rax, 2014
+  mov rax, 2015
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -5108,7 +5105,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageSourceEff_lam230:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageSourceEff
 vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageSourceEff:
-  mov rax, 2015
+  mov rax, 2016
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -5151,7 +5148,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageSourceEff:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_contentHashOf
 vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_contentHashOf:
-  mov rax, 2016
+  mov rax, 2017
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -5174,7 +5171,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_contentHashOf:
   jmp vuna_Vunac_x46_Base_x46_Hash_x46_contentAddress
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_identityHashOf
 vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_identityHashOf:
-  mov rax, 2017
+  mov rax, 2018
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp

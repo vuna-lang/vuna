@@ -192,7 +192,7 @@
 .section .text
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_idsOf
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_idsOf:
-  mov rax, 7880
+  mov rax, 7882
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -252,7 +252,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_idsOf:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_wrapKey
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_wrapKey:
-  mov rax, 7881
+  mov rax, 7883
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -280,7 +280,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_wrapKey:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_ctorKeyOf
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_ctorKeyOf:
-  mov rax, 7882
+  mov rax, 7884
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -334,7 +334,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_ctorKeyOf:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_tysKey
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_tysKey:
-  mov rax, 7883
+  mov rax, 7885
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -391,7 +391,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_tysKey:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_tyKey1
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_tyKey1:
-  mov rax, 7884
+  mov rax, 7886
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -605,7 +605,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_tyKey1:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_tyKey
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_tyKey:
-  mov rax, 7885
+  mov rax, 7887
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -648,7 +648,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_tyKey:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_binderKey
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_binderKey:
-  mov rax, 7886
+  mov rax, 7888
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -698,7 +698,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_binderKey:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_bindersKey
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_bindersKey:
-  mov rax, 7887
+  mov rax, 7889
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -755,7 +755,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_bindersKey:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_tyListKey
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_tyListKey:
-  mov rax, 7888
+  mov rax, 7890
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -798,7 +798,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_tyListKey:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_irKey
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_irKey:
-  mov rax, 7889
+  mov rax, 7891
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -818,7 +818,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_irKey:
   jmp vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_wrapKey
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_irKeyBody
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_irKeyBody:
-  mov rax, 7890
+  mov rax, 7892
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -1616,7 +1616,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_irKeyBody:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_irsKey
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_irsKey:
-  mov rax, 7891
+  mov rax, 7893
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1673,7 +1673,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_irsKey:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_fieldsKey
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_fieldsKey:
-  mov rax, 7892
+  mov rax, 7894
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1745,7 +1745,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_fieldsKey:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_altsKey
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_altsKey:
-  mov rax, 7893
+  mov rax, 7895
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1802,7 +1802,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_altsKey:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_altKey
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_altKey:
-  mov rax, 7894
+  mov rax, 7896
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1858,7 +1858,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_altKey:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_altMaybeKey
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_altMaybeKey:
-  mov rax, 7895
+  mov rax, 7897
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1906,7 +1906,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_altMaybeKey:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_scalarArgSyms
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_scalarArgSyms:
-  mov rax, 7896
+  mov rax, 7898
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2205,7 +2205,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_scalarArgSyms:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_isDivLike
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_isDivLike:
-  mov rax, 7897
+  mov rax, 7899
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2251,7 +2251,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_isDivLike:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_divisorSafe
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_divisorSafe:
-  mov rax, 7898
+  mov rax, 7900
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2320,7 +2320,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_divisorSafe:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_runtimeBindersOf
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_runtimeBindersOf:
-  mov rax, 7899
+  mov rax, 7901
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2388,7 +2388,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_runtimeBindersOf:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_existsDef
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_existsDef:
-  mov rax, 7900
+  mov rax, 7902
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2448,7 +2448,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_existsDef:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_findDef
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_findDef:
-  mov rax, 7901
+  mov rax, 7903
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2520,7 +2520,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_findDef:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_partialArity
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_partialArity:
-  mov rax, 7902
+  mov rax, 7904
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2602,7 +2602,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_partialArity:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_isFunTy
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_isFunTy:
-  mov rax, 7903
+  mov rax, 7905
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2776,7 +2776,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_substIr_lam196:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_substIr
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_substIr:
-  mov rax, 7904
+  mov rax, 7906
   mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
@@ -3610,7 +3610,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_substIr:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_substAlt
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_substAlt:
-  mov rax, 7905
+  mov rax, 7907
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3669,7 +3669,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_substAlt:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_substAltMaybe
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_substAltMaybe:
-  mov rax, 7906
+  mov rax, 7908
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3725,7 +3725,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_substAltMaybe:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_dropOne
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_dropOne:
-  mov rax, 7907
+  mov rax, 7909
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3759,7 +3759,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_dropOne:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_dropOneAt
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_dropOneAt:
-  mov rax, 7908
+  mov rax, 7910
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3831,7 +3831,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_dropOneAt:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_dropAt
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_dropAt:
-  mov rax, 7909
+  mov rax, 7911
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3856,7 +3856,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_dropAt:
   jmp vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_dropOneAt
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_dropRuntimeGo
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_dropRuntimeGo:
-  mov rax, 7910
+  mov rax, 7912
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -3963,7 +3963,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_dropRuntimeGo:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_dropRuntimeBinderAt
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_dropRuntimeBinderAt:
-  mov rax, 7911
+  mov rax, 7913
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3980,7 +3980,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_dropRuntimeBinderAt:
   jmp vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_dropRuntimeGo
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_callKeyAt
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_callKeyAt:
-  mov rax, 7912
+  mov rax, 7914
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -4356,7 +4356,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_rewriteSelf_lam288:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_rewriteSelf
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_rewriteSelf:
-  mov rax, 7913
+  mov rax, 7915
   mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
@@ -5793,7 +5793,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_rewriteSelf:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_rewriteAlt
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_rewriteAlt:
-  mov rax, 7914
+  mov rax, 7916
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -5871,7 +5871,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_rewriteAlt:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_rewriteAltM
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_rewriteAltM:
-  mov rax, 7915
+  mov rax, 7917
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -5953,7 +5953,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_rewriteAltM:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_isEmptyList
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_isEmptyList:
-  mov rax, 7916
+  mov rax, 7918
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -5977,7 +5977,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_isEmptyList:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_memInt
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_memInt:
-  mov rax, 7917
+  mov rax, 7919
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -6047,7 +6047,7 @@ vuna_gv_Vuna_x46_Target_x46_Native_x46_Specialize_x46_freeVarsAlt:
   jmp vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_freeVarsAlt
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_freeVarsIn
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_freeVarsIn:
-  mov rax, 7918
+  mov rax, 7920
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -6654,7 +6654,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_freeVarsIn:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_freeVarsField
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_freeVarsField:
-  mov rax, 7919
+  mov rax, 7921
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -6680,7 +6680,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_freeVarsField:
   jmp vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_freeVarsIn
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_freeVarsAlt
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_freeVarsAlt:
-  mov rax, 7920
+  mov rax, 7922
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -6723,7 +6723,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_freeVarsAlt:
   jmp vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_freeVarsIn
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_freeVarsAltMaybe
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_freeVarsAltMaybe:
-  mov rax, 7921
+  mov rax, 7923
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -6765,7 +6765,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_freeVarsAltMaybe:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_freeVarsOf
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_freeVarsOf:
-  mov rax, 7922
+  mov rax, 7924
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -6785,7 +6785,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_freeVarsOf:
   jmp vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_freeVarsIn
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_memStr
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_memStr:
-  mov rax, 7923
+  mov rax, 7925
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -6840,7 +6840,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_memStr:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_allSimpleArg
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_allSimpleArg:
-  mov rax, 7924
+  mov rax, 7926
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -6889,7 +6889,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_allSimpleArg:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_simpleArg
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_simpleArg:
-  mov rax, 7925
+  mov rax, 7927
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -7048,7 +7048,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_simpleArg:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_fnKeyOf
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_fnKeyOf:
-  mov rax, 7926
+  mov rax, 7928
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -7454,7 +7454,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_fnKeyOf:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_perDefOf
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_perDefOf:
-  mov rax, 7927
+  mov rax, 7929
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -7514,7 +7514,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_perDefOf:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_bumpPerDef
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_bumpPerDef:
-  mov rax, 7928
+  mov rax, 7930
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -7659,7 +7659,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_bumpPerDef:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_cloneBudget
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_cloneBudget:
-  mov rax, 7929
+  mov rax, 7931
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -7674,7 +7674,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_cloneBudget:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_perDefBudget
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_perDefBudget:
-  mov rax, 7930
+  mov rax, 7932
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -7689,7 +7689,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_perDefBudget:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_allErasedBinders
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_allErasedBinders:
-  mov rax, 7931
+  mov rax, 7933
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -7741,7 +7741,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_allErasedBinders:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_stripDictBody
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_stripDictBody:
-  mov rax, 7932
+  mov rax, 7934
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -7837,7 +7837,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_stripDictBody:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_isDictGlobalArg
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_isDictGlobalArg:
-  mov rax, 7933
+  mov rax, 7935
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -7936,7 +7936,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_isDictGlobalArg:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_firstSpecGo
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_firstSpecGo:
-  mov rax, 7934
+  mov rax, 7936
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -8124,7 +8124,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_firstSpecGo:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_indexOfId
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_indexOfId:
-  mov rax, 7935
+  mov rax, 7937
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -8199,7 +8199,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_indexOfId:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_indexOfBinder
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_indexOfBinder:
-  mov rax, 7936
+  mov rax, 7938
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -8217,7 +8217,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_indexOfBinder:
   jmp vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_indexOfId
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_firstSpecializable
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_firstSpecializable:
-  mov rax, 7937
+  mov rax, 7939
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -8292,7 +8292,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_firstSpecializable:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_lookupClone
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_lookupClone:
-  mov rax, 7938
+  mov rax, 7940
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -8365,8 +8365,10 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_lookupClone:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_specializeCall
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_specializeCall:
-  mov rax, 7939
+  mov rax, 7941
   mov [rip + rt_alloc_owner], rax
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 1088
@@ -8479,8 +8481,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_specializeCall:
   mov rax, [rdx+8]
   mov qword ptr [rbp-320], rax
   mov rdx, rax
-  mov rax, [rdx]
-  mov qword ptr [rbp-328], rax
+  mov rbx, [rdx]
   mov rax, [rdx+8]
   mov qword ptr [rbp-336], rax
   mov rax, [rdx+16]
@@ -8492,7 +8493,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_specializeCall:
   mov rdi, [rbp-352]
   call rt_str_concat
   mov qword ptr [rbp-352], rax
-  mov rdi, [rbp-328]
+  mov rdi, rbx
   call rt_str_from_int
   mov rsi, rax
   mov rdi, [rbp-352]
@@ -8528,8 +8529,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_specializeCall:
   mov rdx, [rbp-392]
   mov rax, [rdx+8]
   mov qword ptr [rbp-416], rax
-  mov rax, [rbp-328]
-  mov qword ptr [rbp-424], rax
+  mov qword ptr [rbp-424], rbx
   mov rax, [rbp-16]
   mov qword ptr [rbp-432], rax
   call rt_alloc32
@@ -8537,8 +8537,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_specializeCall:
   mov rax, [rbp-416]
   mov rdx, [rbp-440]
   mov qword ptr [rdx], rax
-  mov rax, [rbp-424]
-  mov qword ptr [rdx+8], rax
+  mov qword ptr [rdx+8], rbx
   mov rax, [rbp-432]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-448], rdx
@@ -8636,8 +8635,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_specializeCall:
   mov qword ptr [rbp-608], rax
   mov rax, [rbp-552]
   mov qword ptr [rbp-616], rax
-  mov rax, [rbp-328]
-  mov qword ptr [rbp-624], rax
+  mov qword ptr [rbp-624], rbx
   mov rdi, [rbp-344]
   call vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_irKey
   mov qword ptr [rbp-632], rax
@@ -8646,12 +8644,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_specializeCall:
   mov rdi, [rbp-600]
   mov rsi, [rbp-608]
   mov rdx, [rbp-616]
-  mov rcx, [rbp-624]
+  mov rcx, rbx
   mov r8, [rbp-632]
   mov r9, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_rewriteSelf
   mov qword ptr [rbp-648], rax
-  mov rdi, [rbp-328]
+  mov rdi, rbx
   mov rsi, [rbp-184]
   call vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_dropRuntimeBinderAt
   mov qword ptr [rbp-656], rax
@@ -8837,8 +8835,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_specializeCall:
   mov qword ptr [rbp-1032], rdx
   mov rax, [rbp-552]
   mov qword ptr [rbp-1040], rax
-  mov rax, [rbp-328]
-  mov qword ptr [rbp-1048], rax
+  mov qword ptr [rbp-1048], rbx
   mov rax, [rbp-1032]
   mov qword ptr [rbp-1056], rax
   call rt_alloc32
@@ -8846,8 +8843,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_specializeCall:
   mov rax, [rbp-1040]
   mov rdx, [rbp-1064]
   mov qword ptr [rdx], rax
-  mov rax, [rbp-1048]
-  mov qword ptr [rdx+8], rax
+  mov qword ptr [rdx+8], rbx
   mov rax, [rbp-1056]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1072], rdx
@@ -8892,10 +8888,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_specializeCall:
   .L552:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_rwIr
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_rwIr:
-  mov rax, 7940
+  mov rax, 7942
   mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
@@ -10514,7 +10512,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_rwIr:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_rwList
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_rwList:
-  mov rax, 7941
+  mov rax, 7943
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -10682,7 +10680,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_rwList:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_rwFields
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_rwFields:
-  mov rax, 7942
+  mov rax, 7944
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -10866,7 +10864,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_rwFields:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_rwAlt
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_rwAlt:
-  mov rax, 7943
+  mov rax, 7945
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -10948,7 +10946,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_rwAlt:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_rwAltM
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_rwAltM:
-  mov rax, 7944
+  mov rax, 7946
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -11039,7 +11037,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_rwAltM:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_rwAlts
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_rwAlts:
-  mov rax, 7945
+  mov rax, 7947
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -11308,7 +11306,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_replaceDefBody_lam652:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_replaceDefBody
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_replaceDefBody:
-  mov rax, 7946
+  mov rax, 7948
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -11342,7 +11340,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_replaceDefBody:
   jmp vuna_Base_x46_Data_x46_List_x46_map
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_drain
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_drain:
-  mov rax, 7947
+  mov rax, 7949
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -11538,7 +11536,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_drain:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_specializeRounds
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_specializeRounds:
-  mov rax, 7948
+  mov rax, 7950
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -11650,7 +11648,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_specializeRounds:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_specializeDefs
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_specializeDefs:
-  mov rax, 7949
+  mov rax, 7951
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -11666,7 +11664,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_specializeDefs:
   jmp vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_specializeRounds
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_originOf
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_originOf:
-  mov rax, 7950
+  mov rax, 7952
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -11723,7 +11721,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_originOf:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_putIfNew
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_putIfNew:
-  mov rax, 7951
+  mov rax, 7953
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -11809,7 +11807,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_recursiveNamesWithClones_lam6
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_recursiveNamesWithClones
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_recursiveNamesWithClones:
-  mov rax, 7952
+  mov rax, 7954
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp

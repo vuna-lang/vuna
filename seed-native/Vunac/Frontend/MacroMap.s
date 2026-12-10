@@ -2,7 +2,7 @@
 .section .text
 .globl vuna_Vunac_x46_Frontend_x46_MacroMap_x46_foldDecls
 vuna_Vunac_x46_Frontend_x46_MacroMap_x46_foldDecls:
-  mov rax, 5808
+  mov rax, 5809
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -82,7 +82,7 @@ vuna_Vunac_x46_Frontend_x46_MacroMap_x46_foldDecls:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_MacroMap_x46_ignorePat
 vuna_Vunac_x46_Frontend_x46_MacroMap_x46_ignorePat:
-  mov rax, 5809
+  mov rax, 5810
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -98,7 +98,7 @@ vuna_Vunac_x46_Frontend_x46_MacroMap_x46_ignorePat:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_MacroMap_x46_addMacroName
 vuna_Vunac_x46_Frontend_x46_MacroMap_x46_addMacroName:
-  mov rax, 5810
+  mov rax, 5811
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -156,7 +156,7 @@ vuna_Vunac_x46_Frontend_x46_MacroMap_x46_addMacroName:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_MacroMap_x46_addExpr
 vuna_Vunac_x46_Frontend_x46_MacroMap_x46_addExpr:
-  mov rax, 5811
+  mov rax, 5812
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -229,7 +229,7 @@ vuna_gv_Vunac_x46_Frontend_x46_MacroMap_x46_ignorePat:
   jmp vuna_Vunac_x46_Frontend_x46_MacroMap_x46_ignorePat
 .globl vuna_Vunac_x46_Frontend_x46_MacroMap_x46_addCall
 vuna_Vunac_x46_Frontend_x46_MacroMap_x46_addCall:
-  mov rax, 5812
+  mov rax, 5813
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -261,7 +261,7 @@ vuna_gv_Vunac_x46_Frontend_x46_MacroMap_x46_addCall:
   jmp vuna_Vunac_x46_Frontend_x46_MacroMap_x46_addCall
 .globl vuna_Vunac_x46_Frontend_x46_MacroMap_x46_macroCallNamesOfDecls
 vuna_Vunac_x46_Frontend_x46_MacroMap_x46_macroCallNamesOfDecls:
-  mov rax, 5813
+  mov rax, 5814
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -284,7 +284,7 @@ vuna_Vunac_x46_Frontend_x46_MacroMap_x46_macroCallNamesOfDecls:
   jmp vuna_Vunac_x46_Frontend_x46_MacroMap_x46_foldDecls
 .globl vuna_Vunac_x46_Frontend_x46_MacroMap_x46_addVarName
 vuna_Vunac_x46_Frontend_x46_MacroMap_x46_addVarName:
-  mov rax, 5814
+  mov rax, 5815
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -340,7 +340,7 @@ vuna_gv_Vunac_x46_Frontend_x46_MacroMap_x46_addVarName:
   jmp vuna_Vunac_x46_Frontend_x46_MacroMap_x46_addVarName
 .globl vuna_Vunac_x46_Frontend_x46_MacroMap_x46_macroBodyNamesOf
 vuna_Vunac_x46_Frontend_x46_MacroMap_x46_macroBodyNamesOf:
-  mov rax, 5815
+  mov rax, 5816
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp

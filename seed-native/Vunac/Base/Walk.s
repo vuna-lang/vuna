@@ -27,7 +27,7 @@
 .section .text
 .globl vuna_Vunac_x46_Base_x46_Walk_x46_walkFuelExhausted
 vuna_Vunac_x46_Base_x46_Walk_x46_walkFuelExhausted:
-  mov rax, 4549
+  mov rax, 4550
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -290,7 +290,7 @@ vuna_Vunac_x46_Base_x46_Walk_x46_pathExistsDir_lam8:
   ret
 .globl vuna_Vunac_x46_Base_x46_Walk_x46_pathExistsDir
 vuna_Vunac_x46_Base_x46_Walk_x46_pathExistsDir:
-  mov rax, 4550
+  mov rax, 4551
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -725,7 +725,7 @@ vuna_Vunac_x46_Base_x46_Walk_x46_concatMapEff_lam36:
   ret
 .globl vuna_Vunac_x46_Base_x46_Walk_x46_concatMapEff
 vuna_Vunac_x46_Base_x46_Walk_x46_concatMapEff:
-  mov rax, 4551
+  mov rax, 4552
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1474,7 +1474,7 @@ vuna_Vunac_x46_Base_x46_Walk_x46_collectGo_lam38:
   ret
 .globl vuna_Vunac_x46_Base_x46_Walk_x46_collectGo
 vuna_Vunac_x46_Base_x46_Walk_x46_collectGo:
-  mov rax, 4552
+  mov rax, 4553
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1918,7 +1918,6 @@ vuna_Vunac_x46_Base_x46_Walk_x46_walkName_lam86:
   mov qword ptr [rbp-72], 0
   mov qword ptr [rbp-152], rax
   mov rax, [rbp-64]
-  mov qword ptr [rbp-64], 0
   mov qword ptr [rbp-160], rax
   sub rsp, 8
   mov qword ptr [rbp-160], 0
@@ -2201,7 +2200,6 @@ vuna_Vunac_x46_Base_x46_Walk_x46_walkName_lam82:
   mov qword ptr [rbp-64], 0
   mov qword ptr [rdx+56], rax
   mov rax, [rbp-72]
-  mov qword ptr [rbp-72], 0
   mov qword ptr [rdx+64], rax
   mov rax, [rbp-112]
   mov qword ptr [rbp-112], 0
@@ -2532,7 +2530,7 @@ vuna_Vunac_x46_Base_x46_Walk_x46_walkName_lam61:
   ret
 .globl vuna_Vunac_x46_Base_x46_Walk_x46_walkName
 vuna_Vunac_x46_Base_x46_Walk_x46_walkName:
-  mov rax, 4553
+  mov rax, 4554
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3225,7 +3223,7 @@ vuna_Vunac_x46_Base_x46_Walk_x46_collectFilesEff_lam131:
   ret
 .globl vuna_Vunac_x46_Base_x46_Walk_x46_collectFilesEff
 vuna_Vunac_x46_Base_x46_Walk_x46_collectFilesEff:
-  mov rax, 4554
+  mov rax, 4555
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3540,7 +3538,7 @@ vuna_Vunac_x46_Base_x46_Walk_x46_mapEff_lam138:
   ret
 .globl vuna_Vunac_x46_Base_x46_Walk_x46_mapEff
 vuna_Vunac_x46_Base_x46_Walk_x46_mapEff:
-  mov rax, 4555
+  mov rax, 4556
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
