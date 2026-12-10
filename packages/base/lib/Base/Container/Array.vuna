@@ -8,7 +8,10 @@ export import Base.Container.ArrayCore (fromList, toList, length, get, set, make
 import Base.Class.Foldable
 import Base.Class.Functor
 import Base.Data.Int
+import Base.Class.Monad
 import Base.Container.MutDynArray
+import Base.Effect.Core
+import Base.Effect.MutOp
 import Base.Data.Nat
 import Base.Class.Num
 import Base.Class.Ord
@@ -17,28 +20,35 @@ import Base.Class.Ord
 export fromDynArray : MutDynArray a -> Array a
 fromDynArray m = @vuna@prim_dynToArray (MutDynArray.raw m)
 
--- | 对每个元素应用函数，返回新数组（O(n)；构建期走作用域 `MutDynArray`，收尾一次拷贝）。
+-- | 对每个元素应用函数，返回新数组（O(n)；构建期走 `MutDynArray`，收尾一次拷贝）。
+--   构建期是纯函数内部的短生命周期，用 `Mut*` 的 effectful 形式：`push` 会被
+--   direct 化，不会为每个元素额外造一层 Eff thunk。
 export map : (a -> b) -> Array a -> Array b
-map f a =
-  MutDynArray.withScoped (\out => MutDynArray.toArrayScoped (mapFrom f a out 0 (arrayLength a)))
+map f a = MutDynArray.withMutDynArrayPure (\out => mapFrom f a out 0 (arrayLength a))
 
 -- | 内部：`map` 的倒计数循环（`k` 是剩余元素数，`k <= 0` 守卫终止）。
-mapFrom : {s : Type} -> (a -> b) -> Array a -> (1 out : MutDynArray.Scoped s b) -> Int -> Int -> MutDynArray.Scoped s b
+mapFrom : (a -> b) -> Array a -> MutDynArray b -> Int -> Int -> Eff (MutOp :: Nil) (Array b)
 mapFrom f a out i k =
   if k <= 0 then
-    out
+    pure (fromDynArray out)
   else
-    mapFrom f a (MutDynArray.pushScoped out $ f $ arrayGet a i) (i + 1) (k - 1)
+    do
+      _ <- MutDynArray.push out $ f $ arrayGet a i
+      mapFrom f a out (i + 1) (k - 1)
 
--- | 按位置生成数组：第 `i` 项是 `f i`（O(n)；构建期走作用域 `MutDynArray`，收尾一次拷贝）。
+-- | 按位置生成数组：第 `i` 项是 `f i`（O(n)；构建期走 `MutDynArray`，收尾一次拷贝）。
 export init : Nat -> (Nat -> a) -> Array a
-init n f =
-  MutDynArray.withScoped (\out => MutDynArray.toArrayScoped (initFrom f out 0 (natToInt n)))
+init n f = MutDynArray.withMutDynArrayPure (\out => initFrom f out 0 (natToInt n))
 
 -- | 内部：`init` 的倒计数循环（`k` 是剩余元素数，`k <= 0` 守卫终止）。
-initFrom : {s : Type} -> (Nat -> a) -> (1 out : MutDynArray.Scoped s a) -> Int -> Int -> MutDynArray.Scoped s a
+initFrom : (Nat -> a) -> MutDynArray a -> Int -> Int -> Eff (MutOp :: Nil) (Array a)
 initFrom f out i k =
-  if k <= 0 then out else initFrom f (MutDynArray.pushScoped out $ f $ natFromInt i) (i + 1) (k - 1)
+  if k <= 0 then
+    pure (fromDynArray out)
+  else
+    do
+      _ <- MutDynArray.push out $ f $ natFromInt i
+      initFrom f out (i + 1) (k - 1)
 
 instance Functor Array where
   fmap f a = map f a
