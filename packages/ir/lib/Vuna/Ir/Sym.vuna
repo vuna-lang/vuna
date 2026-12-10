@@ -32,6 +32,7 @@ export data IrRtMachineSym(..) : Type where
   RtIrDResume : IrRtMachineSym
   RtIrDResumeNt : IrRtMachineSym
   RtIrDHandleA : IrRtMachineSym
+  RtIrDHandleInline : IrRtMachineSym
   RtIrDSelf : IrRtMachineSym
 deriving (Enumerate)
 
@@ -74,6 +75,7 @@ irRtMachineSymText RtIrDHandle = "@ir@d@handle"
 irRtMachineSymText RtIrDResume = "@ir@d@resume"
 irRtMachineSymText RtIrDResumeNt = "@ir@d@resumeNt"
 irRtMachineSymText RtIrDHandleA = "@ir@d@handleA"
+irRtMachineSymText RtIrDHandleInline = "@ir@d@handleInline"
 irRtMachineSymText RtIrDSelf = "@ir@d@self"
 
 -- | 文本 → 符号：由 `irRtAllSyms` 建一次表（新增构造子自动进入解码）。

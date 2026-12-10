@@ -66,6 +66,7 @@ nativeOnly (RtM RtIrDHandle) = True
 nativeOnly (RtM RtIrDResume) = True
 nativeOnly (RtM RtIrDResumeNt) = True
 nativeOnly (RtM RtIrDHandleA) = True
+nativeOnly (RtM RtIrDHandleInline) = True
 nativeOnly (RtM RtIrDSelf) = True
 nativeOnly _ = False
 

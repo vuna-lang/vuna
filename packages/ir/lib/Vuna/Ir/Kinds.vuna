@@ -442,6 +442,7 @@ irRtKindOfMachine RtIrDHandle = RtKUnknown
 irRtKindOfMachine RtIrDResume = RtKUnknown
 irRtKindOfMachine RtIrDResumeNt = RtKUnknown
 irRtKindOfMachine RtIrDHandleA = RtKUnknown
+irRtKindOfMachine RtIrDHandleInline = RtKUnknown
 irRtKindOfMachine RtIrDSelf = RtKUnknown
 
 -- ---------------------------------------------------------------

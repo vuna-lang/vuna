@@ -119,6 +119,7 @@ irRtTargets (RtM RtIrDHandle) = ["native"]
 irRtTargets (RtM RtIrDResume) = ["native"]
 irRtTargets (RtM RtIrDResumeNt) = ["native"]
 irRtTargets (RtM RtIrDHandleA) = ["native"]
+irRtTargets (RtM RtIrDHandleInline) = ["native"]
 irRtTargets (RtM RtIrDSelf) = ["native"]
 irRtTargets (RtM _) = irRtAllTargets
 

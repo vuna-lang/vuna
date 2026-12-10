@@ -509,6 +509,7 @@ irInlineArity "@ir@d@handle" = 5
 irInlineArity "@ir@d@resume" = 2
 irInlineArity "@ir@d@resumeNt" = 2
 irInlineArity "@ir@d@handleA" = 5
+irInlineArity "@ir@d@handleInline" = 5
 irInlineArity "@ir@d@self" = 1
 irInlineArity "natToInt" = 1
 irInlineArity "natFromInt" = 1
