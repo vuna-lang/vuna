@@ -1,0 +1,28 @@
+-- | 产品测试 inventory 的 JSONL 行：suite case 与包内 case 共用一个形状。
+--
+-- 只做渲染，不发现、不选择；消费方是 `Vuna.Dev.Verify.Inventory`。
+module Test.Inventory where
+
+import Base
+import Base.Data.List
+import Base.Data.String
+
+-- | 一行 inventory JSON（id / owner / family / cost / matrix / areas / backends）。
+export inventoryJson : String -> String -> String -> List String -> List String -> String
+inventoryJson id cost matrix areas backends =
+  let
+    parts = split "/" id
+    owner = segmentAt 0 parts
+    family = segmentAt 1 parts
+    areaText = jsonStrings areas
+    backendText = jsonStrings backends
+  in "{\"id\":\"${id}\",\"owner\":\"${owner}\",\"family\":\"${family}\",\"cost\":\"${cost}\",\"matrix\":\"${matrix}\",\"areas\":[${areaText}],\"backends\":[${backendText}]}"
+
+-- | 内部：字符串数组 → JSON 数组元素（id / area / backend 只含安全字符）。
+jsonStrings : List String -> String
+jsonStrings xs = join "," (map (\x => "\"${x}\"") xs)
+
+-- | 内部：列表第 `n` 项；越界给空串。
+segmentAt : Int -> List String -> String
+segmentAt _ [] = ""
+segmentAt n (x :: rest) = if n <= 0 then x else segmentAt (n - 1) rest

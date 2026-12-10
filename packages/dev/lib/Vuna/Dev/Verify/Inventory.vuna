@@ -1,60 +1,67 @@
--- | 产品测试切片：通过 `vuna test --all --inventory` 读取 suite case 清单。
+-- | 产品测试切片：通过 `vuna test --inventory` 读取 case 清单。
 --
 -- verify 不在进程内复制测试 discovery；清单是唯一接缝，选择与分桶留在 verify，
--- 执行仍由 `vuna test` 的 Test 引擎负责。
+-- 执行仍由 `vuna test` 的 Test 引擎负责。suite 与包内 case 各走一个清单，
+-- 形状相同（[InventoryCase]）。
 module Vuna.Dev.Verify.Inventory where
 
 import Base
 import Vuna.Dev.Verify.Catalog
 import Vunac.Base.Check
 import Vuna.Json
+import Base.Data.String as String
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
 
--- | 读取 suite case 清单；没有 `[suite]` 条目时不调用 `vuna test`。
-export loadSuiteCases : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Registry -> Eff r (Check (List SuiteCase))
-loadSuiteCases reg =
-  if not (hasSelect reg.registryChecks) then
-    pure (OkC [])
-  else
-    do
-      vuna <- envGetEnv "VUNA"
-      if vuna == "" then
-        pure (err "产品切片需要 VUNA（请在 `nix develop .#check` 中运行 verify）")
-      else
-        do
-          let
-            dir = "${reg.registryRoot}/.ci"
-            path = "${dir}/inventory.jsonl"
-          _ <- fsEnsureDir dir
-          code <- childRunIn reg.registryRoot ["sh", "-c", "\"$VUNA\" test --all --no-pkg-tests --inventory > \"$1\"", "inventory", path]
-          if code /= 0 then
-            pure (err "vuna test --inventory 失败（exit ${strFromInt code}）")
-          else
-            do
-              text <- fsReadFile path
-              pure (parseCases (filter (\line => not (line == "")) (lines text)) [])
+-- | 读取 suite case 清单（`--no-pkg-tests` 只要 family / corpus）。
+export loadSuiteCases : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Registry -> Eff r (Check (List InventoryCase))
+loadSuiteCases reg = loadCases reg ["test", "--all", "--no-pkg-tests"] "inventory.jsonl"
 
--- | 内部：是否存在切片条目。
-hasSelect : List CheckSpec -> Bool
-hasSelect [] = False
-hasSelect (spec :: rest) = if isJust spec.checkSelect then True else hasSelect rest
+-- | 读取包内 typed / sidecar 清单（`--pkg-tests-only`）。
+export loadPkgCases : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Registry -> Eff r (Check (List InventoryCase))
+loadPkgCases reg = loadCases reg ["test", "--all", "--pkg-tests-only"] "pkg-inventory.jsonl"
+
+-- | 内部：跑一次 `vuna test ... --inventory`，把 JSONL 解析成 case 列表。
+loadCases : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Registry -> List String -> String -> Eff r (Check (List InventoryCase))
+loadCases reg args file =
+  do
+    vuna <- envGetEnv "VUNA"
+    if vuna == "" then
+      pure (err "产品切片需要 VUNA（请在 `nix develop .#check` 中运行 verify）")
+    else
+      do
+        let
+          dir = "${reg.registryRoot}/.ci"
+          path = "${dir}/${file}"
+        _ <- fsEnsureDir dir
+        code <- childRunIn reg.registryRoot ["sh", "-c", "\"$VUNA\" ${join " " args} --inventory > \"$1\"", "inventory", path]
+        if code /= 0 then
+          pure (err "vuna test --inventory 失败（exit ${strFromInt code}）")
+        else
+          do
+            text <- fsReadFile path
+            case parseCases (filter (\line => not (line == "")) (lines text)) [] of
+              ErrC e => pure (ErrC e)
+              OkC cases =>
+                do
+                  weighted <- attachWeights reg cases
+                  pure (OkC weighted)
 
 -- | 内部：逐行解析 inventory JSON。
-parseCases : List String -> List SuiteCase -> Check (List SuiteCase)
+parseCases : List String -> List InventoryCase -> Check (List InventoryCase)
 parseCases [] acc = OkC (reverse acc)
 parseCases (line :: rest) acc =
   bind (parseJson line) (
       \json =>
-        case suiteCaseOf json of
+        case inventoryCaseOf json of
           Nothing => err "inventory 行缺少 id / cost / areas：${line}"
           Just c => parseCases rest (c :: acc)
     )
 
--- | 内部：一行 inventory → SuiteCase。
-suiteCaseOf : Json -> Maybe SuiteCase
-suiteCaseOf json =
+-- | 内部：一行 inventory → InventoryCase。
+inventoryCaseOf : Json -> Maybe InventoryCase
+inventoryCaseOf json =
   case jsonGet "id" json of
     Nothing => Nothing
     Just idJson =>
@@ -73,7 +80,41 @@ suiteCaseOf json =
                       case jsonAsArr areasJson of
                         Nothing => Nothing
                         Just areas =>
-                          Just $ SuiteCase id cost (mapMaybe jsonAsStr areas) $ backendsOf json
+                          Just
+                            $ InventoryCase id cost (mapMaybe jsonAsStr areas) (backendsOf json) 0
+
+-- | 内部：贴实测权重（`.local/test-suite/costs.tsv` 覆盖 `test/suite/costs.baseline`）。
+attachWeights : Member nFs FsOp r => Registry -> List InventoryCase -> Eff r (List InventoryCase)
+attachWeights reg cases =
+  do
+    local <- readCostFile "${reg.registryRoot}/.local/test-suite/costs.tsv"
+    baseline <- readCostFile "${reg.registryRoot}/test/suite/costs.baseline"
+    let table = append local baseline
+    pure (map (weightOfCase table) cases)
+
+-- | 内部：给一个 case 贴权重（缺省 0 = 回落 cost 层）。
+weightOfCase : List (String, Int) -> InventoryCase -> InventoryCase
+weightOfCase table c = { c | invWeight = fromMaybe 0 (lookupName c.invId table) }
+
+-- | 内部：一份 `id<TAB><ms>` 表；不存在时为空。
+readCostFile : Member nFs FsOp r => String -> Eff r (List (String, Int))
+readCostFile path =
+  do
+    exists <- fsFileExists path
+    if not exists then
+      pure []
+    else
+      do
+        text <- fsReadFile path
+        pure $ mapMaybe parseCostLine $ lines text
+
+-- | 内部：`id<TAB><ms>` → 权重；注释与坏行跳过。
+parseCostLine : String -> Maybe (String, Int)
+parseCostLine line =
+  case split "\t" line of
+    id :: ms :: _ =>
+      if startsWith "#" id then Nothing else Just (id, fromMaybe 100 (String.parseInt ms))
+    _ => Nothing
 
 -- | 内部：inventory 的 backends；缺失时为空。
 backendsOf : Json -> List String

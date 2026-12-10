@@ -11,6 +11,7 @@ import Vunac.Base.Walk
 import Vunac.Frontend.Toml
 import Test.Expect
 import Test.Schedule
+import Base.Data.Maybe
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
 import Base.Effect.CoreApi as EffTypes
@@ -22,21 +23,29 @@ export record Triggers where
   trigTypes : List String
   trigSeed : Bool
 
--- | 产品测试切片：按 area / cost 选择 suite case。
+-- | 产品测试切片的来源：suite（family / corpus）或包内（typed / sidecar）。
+export data SelectSource(..) : Type where
+  FromSuite : SelectSource
+  FromPkg : SelectSource
+
+-- | 产品测试切片：按 owner / area / cost 选择 case。
 export record SelectSpec where
+  selSource : SelectSource
   selAreas : List String
   selCosts : List String
   selBackends : List String
+  selOwners : List String
   selMinCases : Int
   selShards : Int
   selVerifyCompile : Bool
 
--- | suite discovery 的一个 case（只保留选择需要的字段）。
-export record SuiteCase where
-  suiteCaseId : String
-  suiteCaseCost : String
-  suiteCaseAreas : List String
-  suiteCaseBackends : List String
+-- | 产品测试 inventory 的一个 case（只保留选择需要的字段）。
+export record InventoryCase where
+  invId : String
+  invCost : String
+  invAreas : List String
+  invBackends : List String
+  invWeight : Int
 
 -- | 一条 case 声明的执行步骤。
 export record GateStep where
@@ -202,41 +211,58 @@ parseGateCase file dir text =
   bind (parseTomlDoc file text) (
       \doc =>
         case lookupValue "case" doc of
-          Just (TTable fields) =>
-            bind (strField "id" fields) (
-                \id =>
-                  bind (optStrField "cost" fields) (
-                      \cost =>
-                        bind (optStrListField "tags" fields) (
-                            \tags =>
-                              bind (optStrListField "requires" fields) (
-                                  \requires =>
-                                    bind (optIntField "weight" fields) (
-                                        \weight =>
-                                          bind (optIntField "timeout" fields) (
-                                              \timeout =>
-                                                bind (strField "description" fields) (
-                                                    \description =>
-                                                      if not (id == dir) then
-                                                        err "case id 必须与目录名一致：${dir} vs ${id}"
-                                                      else
-                                                        case lookupValue "suite" doc of
-                                                          Just (TTable suiteFields) => bind (parseSelect suiteFields) (\sel => OkC (CheckSpec id (fromMaybe "test" (tagValue "kind:" tags)) (fromMaybe "standard" cost) "" "" requires (envPairsOf fields) (fromMaybe 60 weight) (memName "shard" tags) (memName "sample" tags) (tagValues "only:" tags) (triggersOfTags tags) "checks/cases/${dir}" [] description (Just sel)))
-                                                          Just _ => err "suite 必须是表"
-                                                          Nothing =>
-                                                            case lookupValue "observe" doc of
-                                                              Just (TTableArray observes) => bind (traverse (parseGateStep (fromMaybe 0 timeout)) observes) (\steps => OkC (CheckSpec id (fromMaybe "static" (tagValue "kind:" tags)) (fromMaybe "fast" cost) "" "" requires (envPairsOf fields) (fromMaybe 60 weight) (memName "shard" tags) (memName "sample" tags) (tagValues "only:" tags) (triggersOfTags tags) "checks/cases/${dir}" steps description Nothing))
-                                                              Just _ => err "observe 必须是表数组"
-                                                              Nothing => err "缺少 [[observe]] 或 [suite]"
-                                                  )
-                                            )
-                                      )
-                                )
-                          )
-                    )
-              )
+          Just (TTable fields) => bind (gateSurfaceOf fields doc) (\surface => gateSpecOf dir fields (firstOf surface) (secondOf surface))
           Just _ => err "[case] 必须是表"
           Nothing => err "缺少 [case]"
+    )
+
+-- | 内部：执行面——`[suite]` / `[pkg]` 选择器或 `[[observe]]` 步骤。
+gateSurfaceOf : List (String, TomlValue) -> List (String, TomlValue) -> Check (Maybe SelectSpec, List GateStep)
+gateSurfaceOf fields doc =
+  case lookupValue "suite" doc of
+    Just (TTable suiteFields) =>
+      bind (parseSelect FromSuite suiteFields) (\sel => OkC (Just sel, []))
+    Just _ => err "[suite] 必须是表"
+    Nothing =>
+      case lookupValue "pkg" doc of
+        Just (TTable pkgFields) => bind (parseSelect FromPkg pkgFields) (\sel => OkC (Just sel, []))
+        Just _ => err "[pkg] 必须是表"
+        Nothing =>
+          case lookupValue "observe" doc of
+            Just (TTableArray observes) =>
+              bind
+                (traverse (parseGateStep $ fromMaybe 0 $ intOf "timeout" fields) observes)
+                (\steps => OkC (Nothing, steps))
+            Just _ => err "observe 必须是表数组"
+            Nothing => err "缺少 [[observe]]、[suite] 或 [pkg]"
+
+-- | 内部：`[case]` 字段 + 执行面 → CheckSpec。
+gateSpecOf : String -> List (String, TomlValue) -> Maybe SelectSpec -> List GateStep -> Check CheckSpec
+gateSpecOf dir fields select steps =
+  bind (strField "id" fields) (
+      \id =>
+        bind (optStrField "cost" fields) (
+            \cost =>
+              bind (optStrListField "tags" fields) (
+                  \tags =>
+                    bind (optStrListField "requires" fields) (
+                        \requires =>
+                          bind (optIntField "weight" fields) (
+                              \weight =>
+                                bind (strField "description" fields) (
+                                    \description =>
+                                      if not (id == dir) then
+                                        err "case id 必须与目录名一致：${dir} vs ${id}"
+                                      else
+                                        let
+                                          kind = if isJust select then "test" else "static"
+                                          defaultCost = if isJust select then "standard" else "fast"
+                                        in OkC (CheckSpec id (fromMaybe kind (tagValue "kind:" tags)) (fromMaybe defaultCost cost) "" "" requires (envPairsOf fields) (fromMaybe 60 weight) (memName "shard" tags) (memName "sample" tags) (tagValues "only:" tags) (triggersOfTags tags) "checks/cases/${dir}" steps description select)
+                                  )
+                            )
+                      )
+                )
+          )
     )
 
 -- | 内部：`[case].env` 的字符串键值；非字符串值忽略。
@@ -282,23 +308,31 @@ firstJust [] = Nothing
 firstJust ((Just x) :: _) = Just x
 firstJust (Nothing :: rest) = firstJust rest
 
--- | 内部：解析 `[suite]`。
-parseSelect : List (String, TomlValue) -> Check SelectSpec
-parseSelect fields =
+-- | 内部：解析 `[suite]` / `[pkg]`。
+parseSelect : SelectSource -> List (String, TomlValue) -> Check SelectSpec
+parseSelect source fields =
   bind
     (optStrListField "areas" fields)
-    (\areas => bind (optStrListField "costs" fields) (\costs => bind (optStrListField "backends" fields) (\backends => bind (optIntField "min-cases" fields) (\minCases => bind (optIntField "shards" fields) (\shards => bind (optBoolField "verify-compile" fields) (\verifyCompile => if isEmpty costs then err "[suite].costs 不能为空" else if fromMaybe 1 minCases <= 0 then err "[suite].min-cases 必须大于 0" else if fromMaybe 1 shards <= 0 then err "[suite].shards 必须大于 0" else OkC (SelectSpec areas costs backends (fromMaybe 1 minCases) (fromMaybe 1 shards) (fromMaybe False verifyCompile))))))))
+    (\areas => bind (optStrListField "costs" fields) (\costs => bind (optStrListField "backends" fields) (\backends => bind (optStrListField "owners" fields) (\owners => bind (optIntField "min-cases" fields) (\minCases => bind (optIntField "shards" fields) (\shards => bind (optBoolField "verify-compile" fields) (\verifyCompile => if isEmpty costs then err "[suite].costs 不能为空" else if fromMaybe 1 minCases <= 0 then err "[suite].min-cases 必须大于 0" else if fromMaybe 1 shards <= 0 then err "[suite].shards 必须大于 0" else OkC (SelectSpec source areas costs backends owners (fromMaybe 1 minCases) (fromMaybe 1 shards) (fromMaybe False verifyCompile)))))))))
 
--- | 按 area / cost 选 suite case。
-export selectCases : SelectSpec -> List SuiteCase -> List SuiteCase
+-- | 按 owner / area / cost / backend 选 case。
+export selectCases : SelectSpec -> List InventoryCase -> List InventoryCase
 selectCases sel cases = filter (matchesSelect sel) cases
 
 -- | 内部：单个 case 是否命中切片。
-matchesSelect : SelectSpec -> SuiteCase -> Bool
+matchesSelect : SelectSpec -> InventoryCase -> Bool
 matchesSelect sel c =
-  memName c.suiteCaseCost sel.selCosts
-    && (isEmpty sel.selAreas || anySelectArea sel.selAreas c.suiteCaseAreas)
-    && (isEmpty sel.selBackends || anySelectBackend sel.selBackends c.suiteCaseBackends)
+  memName c.invCost sel.selCosts
+    && (isEmpty sel.selAreas || anySelectArea sel.selAreas c.invAreas)
+    && (isEmpty sel.selBackends || anySelectBackend sel.selBackends c.invBackends)
+    && (isEmpty sel.selOwners || memName (ownerOfId c.invId) sel.selOwners)
+
+-- | 内部：case id 的 owner 段。
+ownerOfId : String -> String
+ownerOfId id =
+  case split "/" id of
+    [] => id
+    x :: _ => x
 
 -- | 内部：任一切片 area 命中。
 anySelectArea : List String -> List String -> Bool
@@ -312,17 +346,17 @@ anySelectBackend (b :: rest) backends =
   if memName b backends then True else anySelectBackend rest backends
 
 -- | 切片分桶；Plan 与 Run 共用同一份确定性 LPT。
-export suiteBins : Int -> List SuiteCase -> List (List SuiteCase)
-suiteBins n cases = binsOf $ lpt n $ map caseJob cases
+export caseBins : Int -> List InventoryCase -> List (List InventoryCase)
+caseBins n cases = binsOf $ lpt n $ map caseJob cases
 
 -- | 内部：调度桶 → case 桶。
-binsOf : List (List (Job SuiteCase)) -> List (List SuiteCase)
+binsOf : List (List (Job InventoryCase)) -> List (List InventoryCase)
 binsOf [] = []
 binsOf (bucket :: rest) = map jobValueOf bucket :: binsOf rest
 
--- | 内部：case → 调度项。
-caseJob : SuiteCase -> Job SuiteCase
-caseJob c = Job c (weightOfCost c.suiteCaseCost)
+-- | 内部：case → 调度项；实测权重优先，缺省按 cost 层。
+caseJob : InventoryCase -> Job InventoryCase
+caseJob c = Job c (if c.invWeight > 0 then c.invWeight else weightOfCost c.invCost)
 
 -- | 内部：取调度值。
 jobValueOf : {a : Type} -> Job a -> a
@@ -336,7 +370,7 @@ weightOfCost "slow" = 16
 weightOfCost _ = 8
 
 -- | 取第 `i` 个桶；越界给空。
-export binAt : Int -> List (List SuiteCase) -> List SuiteCase
+export binAt : Int -> List (List InventoryCase) -> List InventoryCase
 binAt _ [] = []
 binAt i (b :: rest) = if i <= 0 then b else binAt (i - 1) rest
 
