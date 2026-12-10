@@ -8,13 +8,11 @@ module Test.Runner where
 import Base
 import Vunac.Base.Check
 import Vunac.Base.Walk
-import Vunac.Driver.Dt.Eval
-import Vunac.Frontend.Packages.Pkg
-import Vunac.Base.Store
 import Vunac.Driver.Compile
-import Vunac.Driver.Compile.NativeEntry
 import Vunac.Driver.Compile.Semantics
+import Vunac.Base.Store
 import Vunac.Driver.Iface
+import Vunac.Frontend.Packages.Pkg
 import Vunac.Loader.ClosureGraph
 import Vunac.Loader.CompilerId
 import Vuna.Toolkit.EffectExec
@@ -770,15 +768,14 @@ materializePackage opts pkg specs sidecars =
           OkC ctx =>
             do
               inputs <- splitInputsOf ctx
-              clean <- ownCleanModulesWith ctx inputs.siClosure
               root <- cacheRoot opts pkg
               fp <- compilerFingerprintEff
               manifestKey <- manifestKey ctx
               let
                 ctxIdentity = "${contextKey ctx}|${join "," (map rootDir (contextAllRoots ctx))}"
                 cache = PkgTestCache root (ownerOf pkg) fp ctxIdentity manifestKey opts.pkgFilters opts.pkgCaseFilters opts.pkgFailFast opts.pkgStrictSkips opts.pkgExplain vuna seed ocamlopt buildJobs "${packageDir pkg}/test" repo dev
-                typedCases = if isEmptyList specs then [] else typedCasesOf cache ctx inputs clean specs
-                execCases = execCasesOf sctx pkg cache ctx inputs clean execSides
+                typedCases = if isEmptyList specs then [] else typedCasesOf cache ctx inputs specs
+                execCases = execCasesOf sctx pkg cache ctx inputs execSides
                 cases = append typedCases (append builtinCases execCases)
               in pure $ OkC $ TSource.Source (ownerOf pkg) (packageDir pkg) cases
 
@@ -837,15 +834,15 @@ manifestDeps (pkg :: rest) =
     pure (here :: more)
 
 -- | 内部：spec → `Test.Case`。
-caseOf : PkgTestCache -> PackageContext -> SplitInputs -> Maybe (List ModuleState) -> PkgTestSpec -> TCase.Case
-caseOf cache ctx inputs clean spec =
+caseOf : PkgTestCache -> PackageContext -> SplitInputs -> PkgTestSpec -> TCase.Case
+caseOf cache ctx inputs spec =
   let
     tags = ["typed", "area:tests"]
     meta =
       TCase.Meta tags "fast" (Matrix.labelsOf "tool") TCase.Process TCase.Shared spec.specTimeout 0
   in case spec.specError of
     Just reason => TCase.Case spec.specId meta (TCase.Broken reason) (pure MkUnit)
-    Nothing => TCase.Case spec.specId meta TCase.Ready (caseBody cache ctx inputs clean spec)
+    Nothing => TCase.Case spec.specId meta TCase.Ready (caseBody cache ctx inputs spec)
 
 -- ---------------------------------------------------------------
 -- 侧车 case（`test/cases/<name>/case.toml`）
@@ -1064,15 +1061,14 @@ execMeta sidecar =
     0
 
 -- | 内部：执行器侧车 → case（解析失败 / 跳过照旧）。
-execCasesOf : SideCtx -> Package -> PkgTestCache -> PackageContext -> SplitInputs -> Maybe (List ModuleState) -> List CaseToml.Sidecar -> List TCase.Case
-execCasesOf _ _ _ _ _ _ [] = []
-execCasesOf sctx pkg cache ctx inputs clean (sidecar :: rest) =
-  execCase sctx pkg cache ctx inputs clean sidecar
-    :: execCasesOf sctx pkg cache ctx inputs clean rest
+execCasesOf : SideCtx -> Package -> PkgTestCache -> PackageContext -> SplitInputs -> List CaseToml.Sidecar -> List TCase.Case
+execCasesOf _ _ _ _ _ [] = []
+execCasesOf sctx pkg cache ctx inputs (sidecar :: rest) =
+  execCase sctx pkg cache ctx inputs sidecar :: execCasesOf sctx pkg cache ctx inputs rest
 
 -- | 内部：一条执行器侧车 → case。
-execCase : SideCtx -> Package -> PkgTestCache -> PackageContext -> SplitInputs -> Maybe (List ModuleState) -> CaseToml.Sidecar -> TCase.Case
-execCase sctx pkg cache ctx inputs clean sidecar =
+execCase : SideCtx -> Package -> PkgTestCache -> PackageContext -> SplitInputs -> CaseToml.Sidecar -> TCase.Case
+execCase sctx pkg cache ctx inputs sidecar =
   let
     meta = execMeta sidecar
     state =
@@ -1082,7 +1078,7 @@ execCase sctx pkg cache ctx inputs clean sidecar =
           case sidecar.scSkip of
             Just why => TCase.Skipped why
             Nothing => TCase.Ready
-  in TCase.Case sidecar.scId meta state (execCaseBody sctx pkg cache ctx inputs clean sidecar)
+  in TCase.Case sidecar.scId meta state (execCaseBody sctx pkg cache ctx inputs sidecar)
 
 -- | 内部：执行器上下文拿不到时的 `Broken` case。
 brokenExecCase : String -> CaseToml.Sidecar -> TCase.Case
@@ -1090,8 +1086,8 @@ brokenExecCase msg sidecar =
   TCase.Case sidecar.scId (execMeta sidecar) (TCase.Broken msg) (pure MkUnit)
 
 -- | 内部：执行器侧车的 case body。
-execCaseBody : SideCtx -> Package -> PkgTestCache -> PackageContext -> SplitInputs -> Maybe (List ModuleState) -> CaseToml.Sidecar -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
-execCaseBody sctx pkg cache ctx inputs clean sidecar =
+execCaseBody : SideCtx -> Package -> PkgTestCache -> PackageContext -> SplitInputs -> CaseToml.Sidecar -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+execCaseBody sctx pkg cache ctx inputs sidecar =
   case sidecar.scError of
     Just msg => TEnv.hardFail (TExpect.failureAt msg)
     Nothing =>
@@ -1100,15 +1096,15 @@ execCaseBody sctx pkg cache ctx inputs clean sidecar =
         Nothing =>
           do
             env <- TEnv.askEnv
-            runExecCase env sctx pkg cache ctx inputs clean sidecar
+            runExecCase env sctx pkg cache ctx inputs sidecar
 
 -- | 内部：执行器侧车用 `PkgTestSpec` 只是复用编译 / 运行路径（只有 id / 超时 / 包被读）。
 execSpecOf : Package -> CaseToml.Sidecar -> PkgTestSpec
 execSpecOf pkg sidecar = PkgTestSpec pkg "Exec" sidecar.scId sidecar.scTimeoutSecs [] Nothing
 
 -- | 内部：执行器 case：先查缓存，未命中才写 wrapper 并编译。
-runExecCase : TEnv.Env -> SideCtx -> Package -> PkgTestCache -> PackageContext -> SplitInputs -> Maybe (List ModuleState) -> CaseToml.Sidecar -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
-runExecCase env sctx pkg cache ctx inputs clean sidecar =
+runExecCase : TEnv.Env -> SideCtx -> Package -> PkgTestCache -> PackageContext -> SplitInputs -> CaseToml.Sidecar -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+runExecCase env sctx pkg cache ctx inputs sidecar =
   do
     let
       wrapperText = execWrapperSource sctx sidecar
@@ -1121,23 +1117,13 @@ runExecCase env sctx pkg cache ctx inputs clean sidecar =
     else
       do
         let
-          wrapperDir = caseDirOf env sidecar.scId
+          wrapperDir = typedBuildDirOf env ctx spec
           wrapper = "${wrapperDir}/Main.vuna"
         _ <- TEnv.hostEnsureDir wrapperDir
         _ <- TEnv.hostWriteFile wrapper wrapperText
-        evalR <- TEnv.runScoped $ scope $ evalEntry ctx inputs clean wrapper
-        case evalR of
-          ErrC e =>
-            do
-              _ <- TEnv.hostRemoveTree wrapperDir
-              TEnv.check $ TExpect.expectTrue "compile" False $ diagText e
-          OkC pte =>
-            if pte.pteKind == "Eff" then
-              runPreparedCase env cache ctx wrapper spec cacheDir key (execRunArgv env cache)
-            else
-              do
-                _ <- TEnv.hostRemoveTree wrapperDir
-                TEnv.check (TExpect.expectTrue "executor" False "executor wrapper main must be Eff, got ${pte.pteKind}")
+        runPreparedCase env cache ctx wrapper spec cacheDir key (execRunArgv env cache)
+        _ <- TEnv.hostRemoveTree wrapperDir
+        pure MkUnit
 
 -- | 内部：执行器 wrapper 的运行环境（外层过滤不转发，wrapper 里只有这一个 case）。
 execRunArgv : TEnv.Env -> PkgTestCache -> String -> List String
@@ -1240,10 +1226,10 @@ boolText True = "True"
 boolText False = "False"
 
 -- | 内部：typed spec → case 列表。
-typedCasesOf : PkgTestCache -> PackageContext -> SplitInputs -> Maybe (List ModuleState) -> List PkgTestSpec -> List TCase.Case
-typedCasesOf cache ctx inputs clean [] = []
-typedCasesOf cache ctx inputs clean (spec :: rest) =
-  caseOf cache ctx inputs clean spec :: typedCasesOf cache ctx inputs clean rest
+typedCasesOf : PkgTestCache -> PackageContext -> SplitInputs -> List PkgTestSpec -> List TCase.Case
+typedCasesOf cache ctx inputs [] = []
+typedCasesOf cache ctx inputs (spec :: rest) =
+  caseOf cache ctx inputs spec :: typedCasesOf cache ctx inputs rest
 
 -- | 内部：全部观测的期望。
 allObserveExpects : List CaseToml.SidecarObserve -> List TExpect.Expect
@@ -1399,15 +1385,11 @@ readArtifact cwd subst path =
           Just text => pure $ Just $ TObserve.Artifact path text
 
 -- | 内部：case body：先查缓存（命中直接跑，跳过精化 / 产码 / 链接），未命中再精化判类别。
-caseBody : PkgTestCache -> PackageContext -> SplitInputs -> Maybe (List ModuleState) -> PkgTestSpec -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
-caseBody cache ctx inputs clean spec =
+caseBody : PkgTestCache -> PackageContext -> SplitInputs -> PkgTestSpec -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+caseBody cache ctx inputs spec =
   do
     env <- TEnv.askEnv
-    runTypedCase env cache ctx inputs clean spec
-
--- | 内部：入口精化（类别、纯值与 codegen 共用这一次 DT 精化）。
-evalEntry : PackageContext -> SplitInputs -> Maybe (List ModuleState) -> String -> Eff (Named "default" FsOp :: Named "default" ConsoleOp :: Named "default" ClockOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Nil) (Check PreparedTestEntry)
-evalEntry ctx inputs clean path = dtEvalTestEntry ctx path inputs.siDepIfaces clean
+    runTypedCase env cache ctx inputs spec
 
 -- | 内部：构建缓存 schema；缓存布局或键口径变化时 bump。
 buildCacheSchema : String
@@ -1552,7 +1534,7 @@ buildLockOps = Lock.MkLockOps makeDirExclusive sleepMicros TEnv.hostRemoveTree T
 
 -- | 内部：效果测试：未命中缓存时产码 / 链接，成功后把二进制放进缓存再执行。
 runPreparedCase : TEnv.Env -> PkgTestCache -> PackageContext -> String -> PkgTestSpec -> String -> String -> (String -> List String) -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
-runPreparedCase env cache ctx entryPath spec cacheDir key argvFor =
+runPreparedCase env cache ctx wrapper spec cacheDir key argvFor =
   do
     let
       buildDir = buildDirOf cache env
@@ -1565,10 +1547,10 @@ runPreparedCase env cache ctx entryPath spec cacheDir key argvFor =
     _ <-
       Lock.withBuildLock buildLockOps buildDir (
           do
-            compiled <- TEnv.runScoped $ scope $ compilePreparedUnit ctx entryPath buildDir
+            compiled <- compilePreparedUnit cache ctx wrapper buildDir spec.specTimeout
             case compiled of
-              ErrC e => TEnv.check $ TExpect.expectTrue "compile" False $ diagText e
-              OkC _ =>
+              Just msg => TEnv.check $ TExpect.expectTrue "compile" False msg
+              Nothing =>
                 do
                   built <- buildShared buildDir outDir spec.specTimeout
                   case built of
@@ -1618,16 +1600,9 @@ storeBinary _cache cacheDir buildDir caseDir key =
         )
     pure MkUnit
 
--- | 内部：typed wrapper 的 clean 集合去掉当前 typed 模块本身。
---
--- 当前模块要从源码精化（它的 `cases` 值要重新生成）；其余同包模块仍可走接口复用。
-typedCleanFor : String -> Maybe (List ModuleState) -> Maybe (List ModuleState)
-typedCleanFor _ Nothing = Nothing
-typedCleanFor moduleName (Just states) = Just (filter (\st => msNameOf st /= moduleName) states)
-
 -- | 内部：typed case：先查缓存；未命中才生成 wrapper 并编译。
-runTypedCase : TEnv.Env -> PkgTestCache -> PackageContext -> SplitInputs -> Maybe (List ModuleState) -> PkgTestSpec -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
-runTypedCase env cache ctx inputs clean spec =
+runTypedCase : TEnv.Env -> PkgTestCache -> PackageContext -> SplitInputs -> PkgTestSpec -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+runTypedCase env cache ctx inputs spec =
   do
     let wrapperText = typedWrapperSource spec
     key <- typedCacheKey cache inputs spec wrapperText
@@ -1638,28 +1613,38 @@ runTypedCase env cache ctx inputs clean spec =
     else
       do
         let
-          -- wrapper 源文件放本 case 私有目录；共享编译目录里只会有 codegen 产出的 `Main.ml`。
-          wrapperDir = caseDirOf env spec.specId
+          wrapperDir = typedBuildDirOf env ctx spec
           wrapper = "${wrapperDir}/Main.vuna"
         _ <- TEnv.hostEnsureDir wrapperDir
         _ <- TEnv.hostWriteFile wrapper wrapperText
-        evalR <- TEnv.runScoped $ scope $ evalEntry ctx inputs (typedCleanFor (typedModuleOf spec.specRel) clean) wrapper
-        case evalR of
-          ErrC e =>
-            do
-              _ <- TEnv.hostRemoveTree wrapperDir
-              TEnv.check $ TExpect.expectTrue "compile" False $ diagText e
-          OkC pte =>
-            if pte.pteKind == "Eff" then
-              runPreparedCase env cache ctx wrapper spec cacheDir key (typedRunArgv env cache)
-            else
-              do
-                _ <- TEnv.hostRemoveTree wrapperDir
-                TEnv.check (TExpect.expectTrue "typed" False "typed wrapper main must be Eff, got ${pte.pteKind}")
+        runPreparedCase env cache ctx wrapper spec cacheDir key (typedRunArgv env cache)
+        _ <- TEnv.hostRemoveTree wrapperDir
+        pure MkUnit
+
+-- | 内部：typed / exec wrapper 的临时源码目录。
+--
+-- 放在 `<pkg>/test/.typed-tmp/`（已忽略）：`vuna compile` 的 `contextForFile` 据此选
+-- 测试上下文（`Typed.*` 模块 + `[test-dependencies]`），同时把产码隔离在子进程里。
+typedBuildDirOf : TEnv.Env -> PackageContext -> PkgTestSpec -> String
+typedBuildDirOf env ctx spec =
+  "${contextDir ctx}/test/.typed-tmp/${safeName spec.specId}-${strFromInt (hashTextStrong env.envTmp)}"
 
 -- | 内部：测试入口的 native 产码；产物名固定为 `vuna-test`（`build.sh` 链接到 `bin/vuna-test`）。
-compilePreparedUnit : PackageContext -> String -> String -> Eff (Named "default" FsOp :: Named "default" ConsoleOp :: Named "default" ClockOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Nil) (Check (Int, List Diagnostic))
-compilePreparedUnit ctx entry outDir = compileTestWrapper ctx entry outDir "vuna-test"
+--
+-- 走 `vuna compile` 子进程而不是进程内 `compileTestWrapper`：一次 wrapper 产码要全量
+-- 精化入口闭包，typed 模块连续构建时会把宿主进程的堆推到历史高水位。子进程退出即归还
+-- 内存，宿主只保留调度 / 缓存状态。
+compilePreparedUnit : PkgTestCache -> PackageContext -> String -> String -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Maybe String)
+compilePreparedUnit cache ctx wrapper outDir timeout =
+  do
+    let argv = [cache.pcVuna, "compile", "--no-print", "--target", "native", wrapper, outDir]
+    run <- TEnv.hostRun (procReq argv (contextDir ctx) timeout outDir)
+    if run.procTimedOut then
+      pure (Just "timed out after ${strFromInt timeout}s (compile)")
+    else if run.procExit /= 0 then
+      pure (Just "compile failed (exit ${strFromInt run.procExit})${combined run}")
+    else
+      pure Nothing
 
 -- | 内部：`build.sh` 链接；成功给 `Nothing`，失败给可读消息（不清理 case 目录）。
 buildShared : String -> String -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Maybe String)
