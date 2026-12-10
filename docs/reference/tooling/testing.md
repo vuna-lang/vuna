@@ -239,31 +239,32 @@ vuna-test = "../test"
 
 `CompilerKit`（`import Support.CompilerKit`）依赖 `Vunac.*` 与 `PackageContext`，因此不能
 放进只依赖 base 的 `vuna-test`，也不会被 `vuna test` 当作用例发现。组合子：`withPkg` /
-`withPkgCheck`（在当前包上下文里跑 `Eff [FsOp, EnvOp, ProcessOp]` 动作）、`evalExpr`
-（REPL 口径求值，返回 `Check String`）、`checkSource name source`（片段写到
-`<pkg>/.typed-tmp` 后 `dtCheck`，返回诊断列表）、`compileSource name source`（片段当入口编译到
-`.typed-tmp/compile-<name>`，返回单元数）。
+`withPkgCheck`（在当前包上下文里跑 `Eff [FsOp, EnvOp, ProcessOp, ClockOp]` 动作）、`evalExpr`
+（REPL 口径求值，返回 `Check String`；有依赖接口时走增量求值）、`checkSource name source`
+（片段写到 `<pkg>/.typed-tmp` 后检查，返回诊断列表；有依赖接口时只精化片段本身）、
+`compileSource name source`（片段当入口产 native 文件集到 `.typed-tmp/compile-<name>`，
+返回单元数）。
 
 ## 包内测试构建缓存（`--cache-dir`）
 
-typed 模块的 wrapper 第一次运行会走 DT 精化 → codegen → `build.sh` 链接；成功后把二进制放到
-`<cache-dir>/pkg-test/<owner>/<key>/bin/vuna-test`。key 由 typed 模块源码、wrapper 源码、
-typed 模块与 wrapper 固定 import 的传递闭包、测试上下文、manifest、编译器身份与 `ffi`
-摘要组成；`--filter` / `--case` 等选择条件走运行时 env，不影响 key。命中后直接执行缓存二进制，
-跳过精化 / 产码 / 链接；`built` 标记只在链接成功后写入。
+typed 模块的 wrapper 第一次运行会在子进程里执行 `vuna compile --no-print --target native`
+（DT 全量精化 + native codegen），再由 `build.sh` 链接；成功后把二进制放到
+`<cache-dir>/pkg-test/<owner>/<key>/bin/vuna-test`。wrapper 源码落在
+`<pkg>/test/.typed-tmp/<spec-id>-<tmp-hash>/Main.vuna`（已忽略），让子进程走测试上下文；
+宿主进程只保留调度 / 缓存状态，不累积每次产码的编译器堆。key 由 typed 模块源码、wrapper
+源码、typed 模块与 wrapper 固定 import 的传递闭包、测试上下文、manifest、编译器身份与
+`ffi` 摘要组成；`--filter` / `--case` 等选择条件走运行时 env，不影响 key。命中后直接执行
+缓存二进制，跳过精化 / 产码 / 链接；`built` 标记只在链接成功后写入。
 
-跨 run 的构建桶：非入口模块的生成物与 `.vuna-build` 留在
+跨 run 的构建桶：native 文件集与 `build.sh` 留在
 `<cache-dir>/build/<owner>/<serial|par-i>`（并行桶用 `par-i`，串行用 `serial`）；同一桶的
-codegen / `build.sh` 由 `.lock` 串行化。二进制缓存 miss 时，非入口 `.cmx` 仍命中 stamp，
-只重编入口 `Main` + 链接。
+codegen / `build.sh` 由 `.lock` 串行化。二进制缓存 miss 时，非入口 `.s` 经 `build.sh` 的
+内容哈希 stamp 复用已编译的 `.o`，只重编入口 `Main` + 链接。
 
 测试上下文（`packageTestContext`）的接口影子写允许按入口闭包**部分写入**：不再要求一次
 覆盖全部 `[export].modules`。依赖接口热时，第一个入口写完后，后续入口只精化自己的新模块，
 非入口模块从接口复用。
 
-逐模块 codegen 文本复用：构建桶里的 `.codegen-reuse/<模块>.meta` 记录模块键（输入摘要
-`cmAddr` + 编译器二进制身份）、输出路径与直接依赖；键命中且 `.ml` 存在时跳过该模块的
-lowering / 生成，只生成入口 `Main`。`VUNA_CODEGEN_REUSE=0` 关闭复用（排障 / A-B 对拍）。
 默认缓存根与 suite 相同（`--cache-dir` 覆盖，相对路径按项目根解析）；清空
 `<cache-dir>/pkg-test` 即可回收。
 
