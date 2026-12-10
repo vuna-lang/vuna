@@ -1,0 +1,39 @@
+[case]
+id = "steps_native/14_cli_describe"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+requires-env = ["VUNA_DEV"]
+
+[policy]
+timeout = 300
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA\" --vuna-describe 2>/dev/null | head -1 | grep -q \"^vuna-plugin\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA\" --vuna-describe 2>/dev/null | grep -qE \"^cmd[[:space:]]+check[[:space:]]\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA\" --vuna-describe 2>/dev/null | grep -qE \"^flag[[:space:]]+fmt[[:space:]]+bool[[:space:]]+check\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'cd \"$VUNA_SUITE_ROOT\" && \"$VUNA_DEV\" verify list | grep -q \"^vuna-static\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA_DEV\" verify bogus 2>&1"]
+merge = true
+timeout = 300
+exit = 2
+out-contains = ["usage:"]

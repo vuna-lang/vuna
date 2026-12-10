@@ -1,0 +1,23 @@
+[case]
+id = "steps_native/14_cli_dev_misc"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+requires-env = ["VUNA_DEV"]
+
+[policy]
+timeout = 300
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA_DEV\" 2>&1"]
+merge = true
+timeout = 300
+exit = 2
+out-contains = ["开发与维护"]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA_DEV\" errors nope 2>&1"]
+merge = true
+timeout = 300
+exit = 2
+out-contains = ["unknown `vuna-dev errors` subcommand"]
+
