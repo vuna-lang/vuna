@@ -8,7 +8,7 @@
 
 `vuna fmt [--check] [PATH]...` 把源码按规范形重排：PATH 可为文件或目录；省略 PATH 时
 格式化 workspace 内各成员包的 `lib` / `app` / `test`。目录扫描遵守 `.gitignore`
-（`result-*` / `.direnv` 等生成物不进入扫描），并跳过隐藏项、生成物与 `corpus` 夹具。
+（`result-*` / `.direnv` 等生成物不进入扫描），并跳过隐藏项、生成物与 `cases` 夹具。
 `--check` 只报告差异（`would reformat: <path>`，exit 1）；不带 `--check` 时原地改写并
 打印 `formatted <path>`。非 workspace 且省略 PATH、路径不存在都是工具错误（exit 2）。
 
@@ -70,7 +70,7 @@ main =
 
 括号是语义要求：不加括号时链余项只能跟在块的末行（`case` 的最后一条分支体、`let` 的
 `in` 行）之后，重新解析就成了那一行的一部分——行内可解析，但换了一棵树。块作末尾
-操作数（`a ++ case x of …`）不需要括号。这类形态由 `corpus/fmt/run/08_case_operand.vuna`
+操作数（`a ++ case x of …`）不需要括号。这类形态由 `cases/fmt/run/08_case_operand.vuna`
 （格式化前后运行输出一致）与 `packages/fmt/test/Typed/Corpus.vuna` 的 IR 断言（格式化前后 lowering 的 IR
 逐字节一致）锁定。
 

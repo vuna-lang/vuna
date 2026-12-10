@@ -1,1 +1,0 @@
-corpus/lint/11_let_destructure.vuna:3:3: [LN_DispatchLift] dispatch-lift: dispatch on `p` can be lifted into the enclosing pattern

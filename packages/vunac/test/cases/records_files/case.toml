@@ -1,0 +1,11 @@
+[case]
+id = "records_files"
+cost = "fast"
+areas = ["codegen-ocaml", "compiler-core", "compiler-frontend", "compiler-frontend-syntax"]
+matrix = "pure"
+tags = ["records"]
+
+[family]
+kind = "auto"
+entry = "${case_name}.vuna"
+check = false

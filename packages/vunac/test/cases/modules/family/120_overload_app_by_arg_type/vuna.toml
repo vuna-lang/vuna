@@ -1,0 +1,5 @@
+[package]
+name = "fix-120-overload-app-by-arg-type"
+
+[dependencies]
+vuna-base = "../../../../../../../packages/base"

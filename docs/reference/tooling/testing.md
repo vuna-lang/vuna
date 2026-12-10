@@ -1,4 +1,4 @@
-# 测试体系：suite、corpus 与包内测试
+# 测试体系：cases、family 与包内测试
 
 本页覆盖测试的**写法与运行口径**：形态怎么选、family 配置、期望文件、后端矩阵与 area、
 执行模型、构建缓存与共享对象库、断言口径。门禁分组、CI 分片、后端自举
@@ -14,12 +14,12 @@ conformance 与本地 check 命令见 [testing-gates.md](testing-gates.md)；测
 | --- | --- | --- | --- |
 | **typed** | `<pkg>/test/Typed/<Name>.vuna`（只扫一层） | `vuna test <pkg>` | `case_<binding> : TCase.TestFn`，docstring 的 `@name` / `@cost`（`fast` / `standard` / `slow`）/ `@area` 等给元数据 |
 | **sidecar** | `<pkg>/test/cases/<name>/case.toml` | `vuna test <pkg>` | 声明式 `run` / `exec` + `exit` / `out-equals` 等 `Test.Expect` |
-| **component** | `<pkg>/test/corpus/<family-dir>/` | `vuna test` | 期望文件后缀（`.out` / `.diag.json` / …） |
+| **family** | `<pkg>/test/cases/<family>/family/<case>/` | `vuna test` | `case.toml` 声明的 `expected.out` / `expected.diag.json` / … |
 | **matrix** | 仍是 component 夹具，family `matrix = "pure-cross"` / `effect-*` | `vuna test --backend …` | 同一份 `.out` 在 native / wasm 逐字一致 |
 
 真实示例：`packages/obs/test/Typed/Smoke.vuna`、`packages/vunac/test/Typed/Elab.vuna`、
 `examples/multi/test/cases/greet/case.toml`、`packages/cli/test/cases/48_run_cmd_args/case.toml`、
-`packages/vunac/test/corpus/pure_cross/02_dobind_reuse.vuna`。
+`packages/vunac/test/cases/pure_cross_compiled/family/02_dobind_reuse/02_dobind_reuse.vuna`。
 
 最短路径：
 
@@ -93,18 +93,49 @@ timeout = 60
 
 ## family 配置
 
-`[test.family.<name>]` 的字段与默认值（`Test.App.Suite` 解析）：
+family 的 manifest 是 `test/cases/<family>/case.toml`，case 是 `family/<case_name>/` 目录：
 
-| 字段 | 作用 | 默认 |
-| --- | --- | --- |
-| `dir` | 夹具目录，相对包根（即 `vuna.toml` 所在目录） | 必填 |
-| `kind` | `auto` / `check-ok` / `check-error` / `check-session` / `lint` / `fix`；闭合集合，非法值报错 | `auto` |
-| `entry` | 目录型 family 的入口文件；设置后每个子目录一个 case（只允许 `kind = "auto"`） | 无 |
-| `interp` / `check` / `compile` / `run` | 各阶段上限（关掉即不跑）；`.out` 默认解释优先，编译由 `--verify-compile` 打开 | `true` / **`false`** / `true` / `true` |
-| `tags` / `areas` | 附加 tag / 影响面（派生 `area:*`） | `[]` |
-| `timeout` | case 超时秒数 | `[test].timeout`（300） |
-| `exclude` / `include` | 文件名子串排除 / 白名单（类型错误报错） | `[]` |
-| `matrix` | 后端矩阵分类（`tool` / `pure` / `pure-cross` / `effect-*`） | `tool` |
+```text
+test/cases/dt/
+  case.toml
+  vuna.toml                 # 可选：家族共享包上下文
+  family/
+    01_id/
+      01_id.vuna
+      expected.out
+    34_io_do/
+      34_io_do.vuna
+      expected.run.out
+```
+
+```toml
+[case]
+id = "dt"                   # family id；最终 case id = <owner>/<case.id>/<case_name>
+cost = "fast"
+areas = ["compiler-frontend", "compiler-core"]
+matrix = "pure"
+tags = ["dt"]
+
+[family]
+kind = "auto"
+entry = "${case_name}.vuna"
+check = true
+
+[family.policy]
+timeout = 120
+```
+
+- `[case]` 是 family 内所有 case 共享的元信息；只有目录名（case_name）不同。
+- `[family].entry` 支持 `${case_name}`；路径相对 case 目录。没有 `entry` 时默认
+  `${case_name}.vuna`。
+- `[family]` 的 `kind` / `interp` / `check` / `compile` / `run` / `exclude` / `include`
+  与旧配置同义；`[family.policy].timeout` 是 case 超时（缺省取 `[test].timeout`）。
+- 每个 case 目录的期望文件固定为 `expected.out` / `expected.run.out` /
+  `expected.diag.json` / `expected.run.err`（fix 用 `expected.fixed.vuna`）。
+- 同一 family 内的 case 必须在流程与结构上同构；期望形态、cost 或 area 不同就拆 family。
+  拆分后的 family 可以用同一个 `[case].id` 保留原 case id。
+- 单 case 仍是 `test/cases/<name>/case.toml`：顶层 `[input]` / `[policy]` / `[[observe]]`，
+  不解析 `${case_name}`；一个 `case.toml` 要么是单 case，要么是 family。
 
 `check` 默认是 `false`：`kind = "auto"` 的语言 fixture 要跑 check 阶段必须显式写
 `check = true`；`check-*` / `lint` / `fix` 由 kind 决定动作，不再看这四个阶段旗标。
@@ -144,7 +175,7 @@ interp 与 run 都跑时才比较两边输出（不再有 `compare_interp` 键�
   是 suite / 包内测试共用的**按耗时 LPT 分片**；LPT 权重由 `Test.Driver.withCost` 注入
   （suite 用 `.local/test-suite/costs.tsv` 覆盖 `test/suite/costs.baseline`，包内测试用
   `metaCostHint`，缺省 1）。
-- 断言与观测：corpus body 的每段执行（interp / check / compile / build / run / lint / fix）
+- 断言与观测：family case body 的每段执行（interp / check / compile / build / run / lint / fix）
   投影成 `Test.Observe.Stage`，由 `Test.App.Pipeline.Judge` 统一记录；`Pipeline.Diag` 把诊断
   投影成 `severity|code|file|line|col` 规范行；sidecar 的 `[[observe]]` 投影成
   `Observation` 后用 `checkObservation` 判期望（`Test.Runner`）；构建桶 `.lock` 协议在
@@ -436,27 +467,27 @@ file-contains = ["<path> <fragment>"]
 - 会话必须真正命中：`nix/build/run-tests.nix` 与 verify 的 `[suite]` 切片都为整个 suite 导出
   `VUNA_PKG_STATE`，`check-session` 用例把「命中会话」本身也作为断言。
 
-## corpus 的包上下文与 `VUNA_BASE`
+## family 的包上下文与 `VUNA_BASE`
 
-每个包 `test/corpus/` 下的 `vuna.toml` 给它自己的 corpus 一个**独立包上下文**
+每个包 `test/cases/` 下的 `vuna.toml` 给它自己的 family case 树一个**独立包上下文**
 （`name = "vuna-<owner>-corpus"`，只依赖 `vuna-base`，没有 `[export]` / `[workspace]` 成员）：
 
-- corpus 下的夹具文件**没有自己的 manifest** 时，向上找最近 manifest 即该 corpus 包的
-  `vuna.toml`：**单文件夹具也是该 corpus 包内的 ad-hoc 入口**（包上下文，
+- `test/cases` 下的夹具文件**没有自己的 manifest** 时，向上找最近 manifest 即该 cases 包的
+  `vuna.toml`：**单文件夹具也是该 cases 包内的 ad-hoc 入口**（包上下文，
   import 可见范围 = 本包 `lib/` + `vuna-base` 依赖闭包）；真正的 base-only 上下文只出现在
   runner 写进 `$tmp`、没有任何 manifest 祖先的临时夹具（`VUNA_BASE` 由脚本导出）；
-- 需要跨模块 / 多包语义的模块夹具（`corpus/modules/*`、`records/`、`classes/`、
-  `type_modules/`、`corpus/packages/*`）各自补 `vuna.toml`（默认只依赖 `vuna-base`）；
+- 需要跨模块 / 多包语义的模块夹具（`test/cases/modules/*`、`records_*`、`classes_*`、
+  `type_modules/`、`test/cases/packages/*`）各自补 `vuna.toml`（默认只依赖 `vuna-base`）；
 - 两类上下文都自动获得 `Core`；`Base` 不自动注入，夹具需要 `show` / `++` / `Maybe` /
   `List` helper 时必须显式 `import Base`（`==` / 比较 / 字面量由 `Core` 提供）；
 - 夹具 manifest 只有 `[package]` / `[export]` / `[dependencies]`（没有能力 / 信任 / 特权
   section）：效果只经标签 + handler，纯原语 `prim_*` 可直接调用（正例
-  `corpus/packages/07_prim_direct`）；`packages/fmt/test/Typed/Corpus.vuna` 与主 runner 用同一套约定
+  `test/cases/packages/07_prim_direct`）；`packages/fmt/test/Typed/Corpus.vuna` 与主 runner 用同一套约定
   （`VUNA_BASE` + 目录化 compile），不接受模块根参数。
 
-## corpus 的组织
+## family 的组织
 
-夹具按 owner 分布在 `packages/*/test/corpus/`：`packages/vunac` 是语言 / 精化 / DT / IR / 后端
+family 与共享 fixture 都按 owner 分布在 `packages/*/test/cases/`：`packages/vunac` 是语言 / 精化 / DT / IR / 后端
 主体，`packages/base` 是 `Base.*` / `Core` 公开面，`lint` / `fmt` / `toolchain` / `toolkit` /
 `lsp` / `repl` / `cli` 各自的工具语料。case id 是 `<owner>/<family>/<相对路径>`，完整清单用
 `vuna test --all --list`（或 `--inventory`）看，不在文档里手写。
@@ -467,7 +498,7 @@ file-contains = ["<path> <fragment>"]
 - 效果程序（`main : Eff r a`）与核心求值器不可归约的夹具（`strUnpack` / `strPack` /
   `strConcatMany` / `strSubstTemplate`）用 `<base>.run.out` 表达「只 compile+run」。
 - 负例统一用 `<base>.diag.json`（结构化诊断），interp / compile 共用同一份。
-- `corpus/pure_cross/`（family `pure-cross`）是 native / wasm **共享语义**的唯一来源：每份程序配一个
+- `test/cases/pure_cross/family/` 是 native / wasm **共享语义**的唯一来源：每份程序配一个
   `.out`，`--backend all` 时对拍 native / wasm 输出；新增共享能力先加夹具，再实现两个后端（一侧缺失即失败）。
 - native / wasm 的机制断言（产物形状、trap、ABI、WASM 拒绝面）留在 typed / sidecar 的单后端用例。
 - 需要跨模块 / 多包语义的目录各自带 `vuna.toml`；目录型负例把 `expected.*` 放在夹具目录里。
@@ -491,7 +522,7 @@ runner 直接调用编译器 / 工具链的导出函数，断言它们的**返�
 `(severity, code, file, line, col)` 的**多重集** + 条数，不比 `message` / `fields` /
 `labels.text`——文案由 `checks/lib/diag-style.sh` / `diag-raw.sh` 两个门禁守。顺序不锁
 （`flushSarif` 与 `diagChildren` 的装配序不同，两列排序后逐项比）。路径归一：期望文件里的
-`<ROOT>/test/...`、`corpus/...`、`./vuna.toml`、`<BASE>/lib/...` 由 `Expect.projFile` 压到
+`<ROOT>/test/...`、`cases/...`、`./vuna.toml`、`<BASE>/lib/...` 由 `Expect.projFile` 压到
 「相对 `test/`」或 `packages/base/`；无源位置的诊断投影成 `||0|0!<absent 理由>`。
 
 **没有子进程回退**：进程内只有两条路径——增量会话（`Test/Pipeline/Session.vuna`，依赖接口 +
@@ -550,7 +581,7 @@ vuna test --all --cache-dir DIR      # 覆盖测试对象库与构建桶根
 vuna test --all --repeat 5 --seed 1  # 每个 case 重复 5 次，打印抖动表
 ```
 
-- `--explain` 只做 discovery 与静态计划：corpus / sidecar 列出输入、由期望后缀推导的动作与期望
+- `--explain` 只做 discovery 与静态计划：family / sidecar 列出输入、由期望后缀推导的动作与期望
   文件；sidecar 列出 `run` / `exec` 与每条观测的 `Expect` 来源；typed 先列模块与源文件，再以
   `VUNA_TYPED_EXPLAIN=1` 运行 wrapper 列出 inner case id（不执行 inner case）。
 - `--changed REV`：`git diff --name-only REV`；`packages/` 源码、`examples/` 或 suite 执行器
@@ -561,8 +592,8 @@ vuna test --all --repeat 5 --seed 1  # 每个 case 重复 5 次，打印抖动�
 - `--bless`：golden 失败时把实际输出写回对应 `.out`；`--bless-diag` 用 `check/compile --json`
   的实际聚合文档写回 `.diag.json`（源码路径相对 cwd；环境路径归一化为 `<ROOT>`/`<BASE>`，
   本地与 nix 构建可比）。
-- `--watch` 每 500ms 比较 suite/corpus/工具链源码 mtime，变化即重跑；`--audit` 扫描 test 根下
-  `corpus/` 的 `.vuna`，未被 family case 或 sidecar 文本引用的夹具列出并 exit 1（`corpus/codegen`
+- `--watch` 每 500ms 比较 suite cases / 工具链源码 mtime，变化即重跑；`--audit` 扫描 test 根下
+  `cases/*/family/` 的 `.vuna`，未被 family case 或 sidecar 文本引用的夹具列出并 exit 1（`cases/codegen`
   是 metrics 固定输入，显式排除）；`--strict-skips` 把任何 skip 计为失败（`--fail-fast` 跳过与
   `# requires:` / `# requires-env:` 缺失都算；CI 使用）。
 - 目录型夹具根部的 `.package-dir` 标记：check/compile 以该目录为 cwd 运行 `vuna <cmd> .`，
@@ -589,17 +620,17 @@ discovery 里报 `__missing__`，也会让孤儿审计误报。
   `checks/data/area-counts.json`、各 case 的 `[suite].min-cases` 与 `[pkg].min-cases`；
   `--check` 由 `vuna-test-ledger` 在 `pr` 组执行，生成物漂移会直接失败。
 - 账本口径是 **suite 表面**：`--inventory` / `min_cases` / `features.toml` / `costs.baseline`
-  只看 family / corpus case。包内 typed / sidecar 用 `vuna test --all --pkg-tests-only
+  只看 family case。包内 typed / sidecar 用 `vuna test --all --pkg-tests-only
   --inventory` 单独枚举；`[pkg].min-cases` 是它的总数护栏（分片不改变总数），case 仍由源码
   文件与 `test/cases/<name>/` 目录直接决定，没有 `[test.family.*]` 可以被改掉而整族静默
   消失。`vuna test --all --list` 是两边之和。
 - **默认护栏**（跑 suite 就生效，不依赖 `--audit` 开关）：
   - `audit/orphans`：已声明 family 目录里的每个夹具必须与某个 case 的 source 精确对应，
-    否则注入一个失败 case。`--audit` 另有全 corpus 的宽松报告，两者互不替代。
+    否则注入一个失败 case。`--audit` 另有全 cases 的宽松报告，两者互不替代。
 - case 总数下限不在 runner 里，由 CI 的 `nix/tools/test-inventory.sh` 校验 `test/ledger.toml`
   的 `[min_cases]`（`checks/lib/suite-inventory.sh` 只检查该段存在）。整族从包 manifest 消失时，
   它兜住「少跑 case 却全绿」。
-- **新增 case**：按被测对象选形态（上表），夹具放 `<pkg>/test/corpus/<family-dir>/`（正例
+- **新增 case**：按被测对象选形态（上表），夹具放 `<pkg>/test/cases/<family-dir>/`（正例
   `.out` / `.run.out`，负例 `.diag.json`，目录型给 `entry` + `expected.*`），用
   `vuna test <pkg> --only <family>/` 跑，`--bless` / `--bless-diag` 生成期望后人工检查；
   然后更新账本，最后 `vuna fmt` + 相关 suite 跑过。

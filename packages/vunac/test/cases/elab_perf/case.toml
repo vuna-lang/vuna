@@ -1,0 +1,13 @@
+[case]
+id = "elab_perf"
+cost = "fast"
+areas = ["compiler-core", "compiler-frontend", "compiler-frontend-syntax"]
+matrix = "pure"
+tags = ["dt", "perf"]
+
+[family]
+kind = "check-ok"
+entry = "${case_name}.vuna"
+
+[family.policy]
+timeout = 15

@@ -385,7 +385,7 @@ OCaml 仍用 `Effect.Deep` 作为差分 oracle。IR 侧只有一处 CPS，机器
 - 后端没有固定步数预算：IR 上每个节点一次结构递归。
 - Lowering 的预算按项规模派生（`lowerBudgetFor size = 8 * size + 512`，只防项本身有病），
   因此深层嵌套的单定义体（如 150 层嵌套应用）不会误报 `IC_FuelExhausted (codegen)`。
-- 回归夹具：`packages/vunac/test/corpus/dt_deep`（150 层嵌套应用），由
+- 回归夹具：`packages/vunac/test/cases/dt_deep`（150 层嵌套应用），由
   `packages/vunac/test/cases/103_ir_*/case.toml`（深层项与 IR dump）与
   `packages/vunac/test/cases/104_ir_*/case.toml`（符号 → 文本映射）以及
   `checks.ir-boundary` 一起守住。

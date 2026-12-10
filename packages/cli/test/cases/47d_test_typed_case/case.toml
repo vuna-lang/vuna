@@ -11,7 +11,7 @@ root = "repo"
 timeout = 300
 
 [[observe]]
-exec = ["sh", "-c", "dst=\"$TMPDIR/m38-typed-case\"; rm -rf \"$dst\"; cp -r $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m38_typed_case \"$dst\"; sed -i 's|^vuna-base = .*|vuna-base = \"'\"$VUNA_BASE\"'\"|; s|^vuna-test = .*|vuna-test = \"'\"$VUNA_SUITE_ROOT/packages/test\"'\"|' \"$dst/vuna.toml\""]
+exec = ["sh", "-c", "dst=\"$TMPDIR/m38-typed-case\"; rm -rf \"$dst\"; cp -r $VUNA_SUITE_ROOT/packages/cli/test/cases/packages/m38_typed_case \"$dst\"; sed -i 's|^vuna-base = .*|vuna-base = \"'\"$VUNA_BASE\"'\"|; s|^vuna-test = .*|vuna-test = \"'\"$VUNA_SUITE_ROOT/packages/test\"'\"|' \"$dst/vuna.toml\""]
 merge = true
 timeout = 300
 exit = 0
@@ -54,7 +54,7 @@ exit = 0
 out-contains = ["no typed case matched: zzz-nomatch"]
 
 [[observe]]
-exec = ["sh", "-c", "dst=\"$TMPDIR/m38-backedge\"; rm -rf \"$dst\"; cp -r $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m38_test_dep_backedge \"$dst\"; find \"$dst\" -name vuna.toml -exec sed -i 's|^vuna-base = .*|vuna-base = \"'\"$VUNA_BASE\"'\"|; s|^vuna-test = .*|vuna-test = \"'\"$VUNA_SUITE_ROOT/packages/test\"'\"|' {} +"]
+exec = ["sh", "-c", "dst=\"$TMPDIR/m38-backedge\"; rm -rf \"$dst\"; cp -r $VUNA_SUITE_ROOT/packages/cli/test/cases/packages/m38_test_dep_backedge \"$dst\"; find \"$dst\" -name vuna.toml -exec sed -i 's|^vuna-base = .*|vuna-base = \"'\"$VUNA_BASE\"'\"|; s|^vuna-test = .*|vuna-test = \"'\"$VUNA_SUITE_ROOT/packages/test\"'\"|' {} +"]
 merge = true
 timeout = 300
 exit = 0

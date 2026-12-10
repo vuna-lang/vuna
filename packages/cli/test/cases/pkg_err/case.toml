@@ -1,0 +1,14 @@
+[case]
+id = "pkg_err"
+cost = "fast"
+areas = ["compiler-core", "toolchain"]
+matrix = "tool"
+tags = ["pkg", "error"]
+
+[family]
+kind = "auto"
+entry = "lib/Main.vuna"
+interp = false
+check = true
+compile = false
+run = false

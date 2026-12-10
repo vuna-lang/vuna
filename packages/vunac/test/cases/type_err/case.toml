@@ -1,0 +1,13 @@
+[case]
+id = "type_err"
+cost = "fast"
+areas = ["compiler-core", "compiler-frontend"]
+matrix = "tool"
+tags = ["types", "error"]
+
+[family]
+kind = "auto"
+entry = "${case_name}.vuna"
+interp = false
+check = true
+run = false

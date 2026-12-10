@@ -82,17 +82,17 @@ pathExistsFile path = fsFileExists path
 -- ---------------------------------------------------------------
 -- | 内部：各包的 suite corpus 目录（相对仓库根）。
 corpusDirs : List String
-corpusDirs = ["packages/vunac/test/corpus", "packages/base/test/corpus", "packages/cli/test/corpus"]
+corpusDirs = ["packages/vunac/test/cases", "packages/base/test/cases", "packages/cli/test/cases"]
 
 -- | 内部：`exampleOf` / `exampleIndex` 的候选目录，按查找优先级排列。
 exampleDirs : List String
 exampleDirs =
   append
     (append corpusDirs (map (\d => "../${d}") corpusDirs))
-    (append (map (\d => "../../${d}") corpusDirs) (append (map (\d => "../../../${d}") corpusDirs) ["test/corpus", "corpus", "../test/corpus"]))
+    (append (map (\d => "../../${d}") corpusDirs) (append (map (\d => "../../../${d}") corpusDirs) ["test/cases", "cases", "../test/cases"]))
 
--- | 在包 suite 的 corpus（及旧 `test/corpus` / cwd 下的 `corpus`）找第一个包含该码的
--- `.diag.json`；返回路径按 `corpus/...` 归一，`explain` / `gen-errors` 输出不随仓库布局变化。
+-- | 在包 suite 的 corpus（及旧 `test/cases` / cwd 下的 `cases`）找第一个包含该码的
+-- `.diag.json`；返回路径按 `cases/...` 归一，`explain` / `gen-errors` 输出不随仓库布局变化。
 export exampleOf : Member n FsOp r => String -> Eff r (Maybe String)
 exampleOf code =
   do
@@ -101,14 +101,14 @@ exampleOf code =
 
 -- | 全部码 → 示例路径：按 [exampleOf] 的目录与条目顺序**单遍**遍历 corpus，每个
 -- `.diag.json` 只读一次；同一个码取第一次出现的文件（与逐个码查找的结果一致）。
--- 路径同样按 `corpus/...` 归一；`gen-errors` 用它替代逐码扫描。
+-- 路径同样按 `cases/...` 归一；`gen-errors` 用它替代逐码扫描。
 export exampleIndex : Member n FsOp r => Eff r (List (String, String))
 exampleIndex =
   do
     pairs <- examplePairsOf exampleDirs
     pure $ firstWins $ map exampleRelOf pairs
 
--- | 内部：索引里的路径归一成 `corpus/...`。
+-- | 内部：索引里的路径归一成 `cases/...`。
 exampleRelOf : (String, String) -> (String, String)
 exampleRelOf pair = (firstOf pair, corpusRelPath (secondOf pair))
 
@@ -206,7 +206,7 @@ firstDiagExample (dir :: rest) code =
       Just p => pure (Just p)
       Nothing => firstDiagExample rest code
 
--- | 内部：绝对/仓库相对路径 → `corpus/...`（已经是该形状时原样返回）。
+-- | 内部：绝对/仓库相对路径 → `cases/...`（已经是该形状时原样返回）。
 corpusRelPath : String -> String
 corpusRelPath path =
   if startsWith "test/" path then

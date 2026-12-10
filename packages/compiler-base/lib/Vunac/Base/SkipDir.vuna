@@ -44,6 +44,8 @@ export data SkipDir(..) : Type where
   SKResult : SkipDir
   -- | 测试夹具目录（里面大量是故意不合法的源码）。
   SKCorpus : SkipDir
+  -- | 可执行 case 目录（family / sidecar；同样有故意不合法的夹具）。
+  SKCases : SkipDir
 deriving (Enumerate)
 
 -- | 跳过目录的条目名（不是路径）。
@@ -61,6 +63,7 @@ skipDirName SKScratch = "_scratch"
 skipDirName SKSeed = "seed"
 skipDirName SKResult = "result"
 skipDirName SKCorpus = "corpus"
+skipDirName SKCases = "cases"
 
 -- | 遍历策略：包内容 / 工具遍历 / 索引扫描 / 清理。
 export data SkipRole(..) : Type where
@@ -89,6 +92,7 @@ skipDirRoles SKScratch = [SRPackage, SRGenerated, SRIndex, SRClean]
 skipDirRoles SKSeed = [SRPackage, SRIndex, SRClean]
 skipDirRoles SKResult = [SRPackage, SRGenerated, SRIndex, SRClean]
 skipDirRoles SKCorpus = [SRPackage, SRGenerated]
+skipDirRoles SKCases = [SRGenerated, SRIndex]
 
 -- | 某角色下要跳过的目录名集合（展示 / 测试用；遍历热路径用 `skipDirIn`，不建这张表）。
 export skipsFor : SkipRole -> List String

@@ -12,7 +12,7 @@ root = "repo"
 timeout = 300
 
 [[observe]]
-input-package = "packages/toolchain/test/corpus/doc/04_trailing"
+input-package = "packages/toolchain/test/cases/doc/04_trailing"
 params = { op = "html" }
 exit = 0
 out-contains = [
@@ -26,7 +26,7 @@ out-contains = [
 out-not-contains = ["trailing doc that must lose.", "普通注释"]
 
 [[observe]]
-input-package = "packages/toolchain/test/corpus/doc/04_trailing"
+input-package = "packages/toolchain/test/cases/doc/04_trailing"
 params = { op = "check-ok" }
 exit = 0
 out-contains = ["docstrings ok"]

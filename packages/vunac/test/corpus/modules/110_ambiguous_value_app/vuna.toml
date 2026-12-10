@@ -1,5 +1,0 @@
-[package]
-name = "fix-110-ambiguous-value-app"
-
-[dependencies]
-vuna-base = "../../../../../../packages/base"

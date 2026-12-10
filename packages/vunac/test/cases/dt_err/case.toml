@@ -1,0 +1,12 @@
+[case]
+id = "dt_err"
+cost = "fast"
+areas = ["compiler-core", "compiler-frontend"]
+matrix = "pure"
+tags = ["dt", "error"]
+
+[family]
+kind = "auto"
+entry = "${case_name}.vuna"
+interp = false
+check = true

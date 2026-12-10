@@ -122,7 +122,7 @@ hello world）、`defs-{10,100,1000}`（单文件顶层定义数）、`mods-{10,
 | `vuna-container-growth` | HashMap / Queue / TreeMap / PriorityQueue / Sort 各三档，只测运行 CPU，相邻档 ≤3.0× |
 | `vuna-effect-machine-growth` | `frames`（100k/200k/400k，相邻档 ≤3.0× + 每档硬上限）与 `answer-row`（native 单档绝对上限） |
 | `vuna-native-codegen-growth` | native codegen 两类探针各 100/400/800 档，相邻档墙钟 ≤6×+5 s |
-| `vuna-metrics` | 冻结夹具 `corpus/codegen` 对 `checks/data/codegen.baseline` 的精确基线 |
+| `vuna-metrics` | 冻结夹具 `cases/codegen` 对 `checks/data/codegen.baseline` 的精确基线 |
 
 容器复杂度契约见 [stdlib.md](../language/stdlib.md)「容器复杂度契约」；效应机器语义见
 [ir.md](../compiler/ir.md) 与 [effects.md](../language/effects.md)。

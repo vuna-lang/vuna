@@ -170,7 +170,7 @@ scratch），再在映射目录里编译 / 链接；调试信息与回溯里的�
   宿主原语 `@vuna@prim_eff_*` / `@vuna@host@*`（`Eff []` 叶子）。动作类型是唯一的
   `Eff r a`，入口 `main : Eff r a`（行里的内建宿主标签由 entry 预装 handler，自定义效应必须
   先 handle 成 `Nil`），执行入口 `Core.runPure`。
-- **任何包都可见纯原语面**：用户包、`test/corpus` 夹具、ad-hoc 文件都可以直接调用 `prim_*`
+- **任何包都可见纯原语面**：用户包、`test/cases` 夹具、ad-hoc 文件都可以直接调用 `prim_*`
   （纯原语）；效果原语是隐藏名（`@vuna@prim_eff_*` / `@vuna@host@*`），只有第一方包可引用，
   只由 base 的 handler 与编译器 / 工具链内部使用。没有每包原语白名单、`unsafe` 定义级审计，
   也没有 REPL `--privileged`。

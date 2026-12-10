@@ -1,0 +1,10 @@
+[case]
+id = "term"
+cost = "fast"
+areas = ["compiler-core", "compiler-frontend"]
+matrix = "tool"
+tags = ["term"]
+
+[family]
+kind = "check-ok"
+entry = "${case_name}.vuna"

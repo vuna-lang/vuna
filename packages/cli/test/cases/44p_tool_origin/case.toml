@@ -13,7 +13,7 @@ isolation = "private"
 timeout = 300
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/org-pkg\" \"$TMPDIR/org-store\" \"$TMPDIR/org-state\" \"$TMPDIR/org-cache\"; cp -R $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m34_iface_audit \"$TMPDIR/org-pkg\"'"]
+exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/org-pkg\" \"$TMPDIR/org-store\" \"$TMPDIR/org-state\" \"$TMPDIR/org-cache\"; cp -R $VUNA_SUITE_ROOT/packages/cli/test/cases/packages/m34_iface_audit \"$TMPDIR/org-pkg\"'"]
 merge = true
 timeout = 300
 exit = 0

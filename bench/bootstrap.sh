@@ -337,16 +337,16 @@ find seed-ocaml -path seed-ocaml/.vuna-build -prune -o -type f -name '*.ml' -exe
 printf 'main : Int\nmain = 40 + 2\n' >tiny.vuna
 measure tiny_compile "$SELF_BIN" compile --no-print tiny.vuna "$WORK/tinyout"
 # DT 精化 + 擦除 codegen 基准（单文件，Pi + 类型擦除；唯一 codegen 路径）
-measure dt_elab "$SELF_BIN" compile --no-print packages/vunac/test/corpus/dt/03_compose.vuna "$WORK/dtelab"
+measure dt_elab "$SELF_BIN" compile --no-print packages/vunac/test/cases/dt/family/03_compose/03_compose.vuna "$WORK/dtelab"
 
-# ---- corpus 批量编译（单次计时，内部循环） --------------------------------
+# ---- family 批量编译（单次计时，内部循环） --------------------------------
 cat >"$WORK/corpus.sh" <<'EOS'
 #!/usr/bin/env bash
 set -u
 rm -rf "$CORPUS_OUT"
 mkdir -p "$CORPUS_OUT"
 : >"$CORPUS_FAIL"
-for f in packages/vunac/test/corpus/dt/*.vuna; do
+for f in packages/vunac/test/cases/dt/family/*/*.vuna; do
   out="$CORPUS_OUT/$(basename "$f" .vuna)"
   if ! "$CORPUS_BIN" compile --no-print "$f" "$out" >>"$CORPUS_LOG" 2>&1; then
     printf '%s\n' "$f" >>"$CORPUS_FAIL"
@@ -363,7 +363,7 @@ export CORPUS_FAIL=$WORK/corpus.fail
 : >"$WORK/corpus.fail"
 measure corpus_compile bash "$WORK/corpus.sh"
 
-CORPUS_TOTAL=$(printf '%s\n' packages/vunac/test/corpus/dt/*.vuna | wc -l | tr -d ' ')
+CORPUS_TOTAL=$(printf '%s\n' packages/vunac/test/cases/dt/family/*/*.vuna | wc -l | tr -d ' ')
 CORPUS_FAILS=$(wc -l <"$WORK/corpus.fail" | tr -d ' ')
 CORPUS_OK=$((CORPUS_TOTAL - CORPUS_FAILS))
 
