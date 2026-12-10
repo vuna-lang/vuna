@@ -86,8 +86,8 @@ lowerableProblems =
     Nothing => ["lowerable: expected Just"]
     Just ds =>
       append
-        (problem "handle" (anyDef (mentions 1000 (MRt (RtM RtIrDHandle))) ds))
-        (append (problem "resume" (anyDef (mentions 1000 (MRt (RtM RtIrDResume))) ds)) (append (problem "perform" (anyDef (mentions 1000 (MRt (RtM RtIrDPerform))) ds)) (append atIdProblems (append (problem "no-handler-entry" (not (anyDef (mentions 1000 (MGlobal "Core.handleCoreId")) ds))) (problem "no-old-prim" (not (anyDef (mentions 1000 (MContract RtEffectPerformId)) ds)))))))
+        (problem "handle-inline" (anyDef (mentions 1000 (MRt (RtM RtIrDHandleInline))) ds))
+        (append (problem "handle-no-fiber" (not (anyDef (mentions 1000 (MRt (RtM RtIrDHandle))) ds))) (append (problem "resume" (anyDef (mentions 1000 (MRt (RtM RtIrDResume))) ds)) (append (problem "perform" (anyDef (mentions 1000 (MRt (RtM RtIrDPerform))) ds)) (append atIdProblems (append (problem "no-handler-entry" (not (anyDef (mentions 1000 (MGlobal "Core.handleCoreId")) ds))) (problem "no-old-prim" (not (anyDef (mentions 1000 (MContract RtEffectPerformId)) ds))))))))
 
 -- 派发后的真实入口名是 `Core.handleCoreAtId`（`Base.Effect.Core.*` 只是重导出）。
 atIdDef : IrDef
@@ -109,7 +109,8 @@ atIdProblems : List String
 atIdProblems =
   case atIdLowered of
     Nothing => ["at-id: expected Just"]
-    Just ds => problem "at-id-handle" (anyDef (mentions 1000 (MRt (RtM RtIrDHandle))) ds)
+    Just ds =>
+      problem "at-id-handle-inline" (anyDef (mentions 1000 (MRt (RtM RtIrDHandleInline))) ds)
 
 -- ---------------------------------------------------------------
 -- abort：clause 一次都不 resume
