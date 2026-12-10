@@ -1,0 +1,11 @@
+[case]
+id = "vuna-nix-fmt"
+cost = "fast"
+tags = ["kind:static", "always"]
+weight = 10
+description = "flake / nix 文件与 nixfmt 一致"
+
+[[observe]]
+exec = ["sh", "checks/nix-fmt.sh", "$OUT"]
+merge = true
+exit = 0

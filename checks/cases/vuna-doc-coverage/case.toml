@@ -1,0 +1,12 @@
+[case]
+id = "vuna-doc-coverage"
+cost = "fast"
+tags = ["kind:static", "always"]
+weight = 20
+requires = ["vuna", "exec-path"]
+description = "整仓 docstring 覆盖基线（只降不增）"
+
+[[observe]]
+exec = ["sh", "checks/doc-coverage.sh", "$OUT"]
+merge = true
+exit = 0

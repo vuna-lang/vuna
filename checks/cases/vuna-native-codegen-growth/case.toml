@@ -1,0 +1,12 @@
+[case]
+id = "vuna-native-codegen-growth"
+cost = "standard"
+tags = ["kind:perf", "area:codegen-native", "type:perf", "only:nightly"]
+weight = 60
+requires = ["vuna", "exec-path"]
+description = "native codegen 增长率"
+
+[[observe]]
+exec = ["sh", "checks/native-codegen-growth.sh", "$OUT"]
+merge = true
+exit = 0

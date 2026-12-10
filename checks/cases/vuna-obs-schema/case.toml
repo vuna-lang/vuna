@@ -1,0 +1,12 @@
+[case]
+id = "vuna-obs-schema"
+cost = "fast"
+tags = ["kind:static", "always"]
+weight = 20
+requires = ["vuna", "vuna-dev", "exec-path"]
+description = "trace / JSON 可观测性结构"
+
+[[observe]]
+exec = ["sh", "checks/vuna-obs-schema.sh", "$OUT"]
+merge = true
+exit = 0

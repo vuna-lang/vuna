@@ -1,0 +1,11 @@
+[case]
+id = "vuna-docs-lint"
+cost = "fast"
+tags = ["kind:static", "always"]
+weight = 10
+description = "文档链接 / 仓库路径 / 导航 / 章节编号守卫"
+
+[[observe]]
+exec = ["sh", "checks/docs-lint.sh", "$OUT"]
+merge = true
+exit = 0

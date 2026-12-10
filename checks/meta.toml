@@ -1,0 +1,21 @@
+[meta]
+areas = [
+  "compiler-frontend",
+  "compiler-frontend-syntax",
+  "compiler-frontend-load",
+  "compiler-core",
+  "ir",
+  "codegen-ocaml",
+  "codegen-native",
+  "codegen-wasm",
+  "base",
+  "runtime",
+  "toolchain",
+  "obs",
+  "editor",
+  "ci",
+  "docs",
+  "seed",
+  "tests",
+  "repo",
+]

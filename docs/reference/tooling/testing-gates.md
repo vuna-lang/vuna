@@ -6,23 +6,20 @@
 
 ## 登记、计划与执行
 
-check 有两个登记来源，`vuna-dev verify` 合并读取：
+check 的唯一登记是 `checks/cases/<name>/case.toml`；`checks/meta.toml` 只放 area 词表。
 
-- `checks/registry.toml`：`kind` / `cost` / `script`（或 `package`）/ `needs` / `triggers`；
-  `areas` / `only` / `shard` / `sample` 是选择与执行的修饰。
-- `checks/cases/<name>/case.toml`：通用的 work item 声明（`id` / `cost` / `tags` / `requires` /
-  `weight` / `[[observe]]`）。`always` / `area:*` / `type:*` / `seed` tag 派生触发条件；
-  `kind:*` / `sample` / `shard` tag 保留门禁语义；`description` 取代该条目的 ledger 理由。
-  case 的 `[[observe]]` 由 `Test.Exec` 执行，断言走 `Test.Expect` / `Test.Observe`。
-  带 `[suite]` 的 case 是产品测试切片：`areas` / `costs` / `min-cases` / `shards` 选择
-  `vuna test --all --inventory` 的 suite case，plan 产生 `id@i/N`；执行时 verify 把该桶的
-  case id 写进 `ids.txt`，调用 `vuna test --all --no-pkg-tests --ids-file` 由 Test 引擎跑。
+- `[case]`：`id` / `cost` / `tags` / `requires` / `weight` / `description` / 可选 `env`。
+  `always` / `area:*` / `type:*` / `seed` tag 派生触发条件；`kind:*` / `sample` / `shard`
+  tag 保留门禁语义。
+- `[[observe]]`：脚本 / `nix build` 等执行步骤，由 `Test.Exec` 执行，断言走
+  `Test.Expect` / `Test.Observe`。
+- `[suite]`：产品测试切片，`areas` / `costs` / `backends` / `min-cases` / `shards` /
+  `verify-compile` 选择 `vuna test --all --inventory` 的 suite case；plan 产生 `id@i/N`，
+  执行时把桶内 id 写进 `ids.txt`，调用 `vuna test --all --no-pkg-tests --ids-file`。
 
 门禁与测试共用 `Test.Case` / `Test.Driver` / `Test.Report` 的调度与报告；verify 只保留
-profile / 预算 / 触发选择与环境适配。`checks/cases` 承载 3 个静态 check 与全部 suite 切片
-（`vuna-tests-frontend` / `-frontend-syntax` / `-frontend-load` / `-core` / `-ir` / `-ocaml` /
-`-runtime` / `-base` / `-toolchain` / `-wasm` / `-native` / `-gate` / `-verify`）；`-pkg` / `-e2e`
-与其余静态 / 性能条目仍在 registry。
+profile / 预算 / 触发选择与环境适配。`checks/cases` 覆盖全部静态 / 性能 / backend / 切片
+条目；`pkg` / `e2e` 仍是 `vuna-pkg-tests.sh` 的 observe。
 
 - 计划：`vuna-dev verify plan --profile <name> --label <l>...` 输出 `plan.json`；
   含 `[suite]` 切片时在 devShell 里执行（`vuna test --all --inventory` 提供 case 清单）；
@@ -37,7 +34,7 @@ PR 用 `pr`，合并队列用 `merge`。
 
 `shard = true` 的 check 由 planner 按估算耗时划分执行项（`id@i/N`）。分片是**完整集合的划分**
 而不是采样：每片跑自己那份全部 case，union 覆盖全集。分片数随估算与预算变化，不再写死成
-registry 条目；本地执行同一份计划，因此本地与 CI 的覆盖一致。
+case 条目；本地执行同一份计划，因此本地与 CI 的覆盖一致。
 
 `VUNA_TEST_MIN_CASES` 是切片的下限；分片时由执行器按片缩小，挡住「area 名打错 / family
 掉出切片」变成 0 个 case 的全绿。

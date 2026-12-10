@@ -1,0 +1,12 @@
+[case]
+id = "vuna-native-artifact"
+cost = "standard"
+tags = ["kind:backend", "area:codegen-native", "only:nightly"]
+weight = 120
+requires = ["vuna", "exec-path"]
+description = "native 产物逐字节基线"
+
+[[observe]]
+exec = ["sh", "checks/native-artifact.sh", "$OUT"]
+merge = true
+exit = 0
