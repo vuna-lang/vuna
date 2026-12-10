@@ -18,7 +18,7 @@ conformance 与本地 check 命令见 [testing-gates.md](testing-gates.md)；测
 | **matrix** | 仍是 component 夹具，family `matrix = "pure-cross"` / `effect-*` | `vuna test --backend …` | 同一份 `.out` 在 native / wasm 逐字一致 |
 
 真实示例：`packages/obs/test/Typed/Smoke.vuna`、`packages/vunac/test/Typed/Elab.vuna`、
-`examples/multi/test/cases/greet/case.toml`、`packages/cli/test/cases/48_run_cmd/case.toml`、
+`examples/multi/test/cases/greet/case.toml`、`packages/cli/test/cases/48_run_cmd_args/case.toml`、
 `packages/vunac/test/corpus/pure_cross/02_dobind_reuse.vuna`。
 
 最短路径：
@@ -27,7 +27,7 @@ conformance 与本地 check 命令见 [testing-gates.md](testing-gates.md)；测
 nix run .#vuna -- test packages/obs                        # 包内 typed
 nix run .#vuna -- test packages/vunac --filter Typed/Elab
 nix run .#vuna-run-tests -- --only compiler/run/01_arithmetic   # component（与 CI 同口径）
-nix run .#vuna-run-tests -- --only cli/steps_native/48_run_cmd  # sidecar
+nix run .#vuna-run-tests -- --only cli/steps_native/48_run_cmd_args  # sidecar
 nix run .#vuna -- test packages/vunac --only run/01        # 单个 suite 文件
 nix run .#vuna -- fmt <改动的文件或目录>                   # 写完格式化
 ```
@@ -349,7 +349,7 @@ sidecar 用 `[case] areas` 声明 area tag。
 
 ```toml
 [case]
-id = "steps_native/48_run_cmd"   # 保留的 id 前缀；owner 由包派生
+id = "steps_native/48_run_cmd_args"   # 保留的 id 前缀；owner 由包派生
 matrix = "tool"
 areas = ["toolchain", "tests"]
 requires = ["node"]              # PATH 上必须存在；缺项 skip

@@ -1,0 +1,39 @@
+[case]
+id = "steps_native/54_repl_core_eval"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "printf 'x = 1 + 1\\nx + 40\\nf y = x + y\\nf 40\\nid z = z\\nid 41\\n:q\\n' | \"$VUNA\" repl 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["42", "41"]
+
+[[observe]]
+exec = ["sh", "-c", "printf 'id z = z\\n:type id\\n:q\\n' | \"$VUNA\" repl 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["id : {t0 : Type} -> t0 -> t0"]
+
+[[observe]]
+exec = ["sh", "-c", "printf 'f 0 = 1\\n1 + 1\\n:q\\n' | \"$VUNA\" repl 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["请先写类型签名", "2"]
+
+[[observe]]
+exec = ["sh", "-c", "printf 'x = 1\\nx = 2\\nx\\n:delete x\\nx\\n:q\\n' | \"$VUNA\" repl 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["已删除 x", "unbound variable x"]

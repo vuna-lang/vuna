@@ -1,0 +1,4 @@
+import Base.Data.List as List
+
+main : Int
+main = List.length [1, 2]

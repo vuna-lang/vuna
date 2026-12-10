@@ -1,0 +1,40 @@
+[case]
+id = "steps_native/48_run_cmd_args"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "$WORK/run-args"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "run", "$WORK/run-args"]
+merge = true
+exit = 0
+out-contains = ["no args"]
+
+[[observe]]
+exec = ["$VUNA", "run", "$WORK/run-args", "--no-build", "--", "alpha", "beta"]
+merge = true
+exit = 0
+out-equals = "alpha"
+
+[[observe]]
+exec = ["$VUNA", "run", "$WORK/run-args", "--out", "$TMPDIR/run-out"]
+merge = true
+exit = 0
+out-contains = ["no args"]
+
+[[observe]]
+exec = ["$VUNA", "run", "$WORK/run-args", "--no-build", "--out", "$TMPDIR/run-out", "--", "alpha"]
+merge = true
+exit = 0
+out-equals = "alpha"

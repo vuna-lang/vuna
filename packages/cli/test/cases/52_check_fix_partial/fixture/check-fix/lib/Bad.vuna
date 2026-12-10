@@ -1,0 +1,6 @@
+module Bad where
+
+import Base.Data.Bits as Bits
+
+export bad : Int
+bad = "x"

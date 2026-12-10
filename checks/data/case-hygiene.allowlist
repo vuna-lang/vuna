@@ -7,7 +7,6 @@ packages/cli/test/cases/122_fixture_input
 packages/cli/test/cases/17_diagnostics
 packages/cli/test/cases/28_packages
 packages/cli/test/cases/28_packages_b
-packages/cli/test/cases/42_repl_test_ws
 packages/cli/test/cases/44d_negative
 packages/cli/test/cases/44l1_lsp_inc
 packages/cli/test/cases/44m_export_flip
@@ -19,13 +18,7 @@ packages/cli/test/cases/44r_lsp_test_ctx
 packages/cli/test/cases/47c_test_jobs
 packages/cli/test/cases/47d_test_typed_case
 packages/cli/test/cases/47_test_options
-packages/cli/test/cases/48_run_cmd
-packages/cli/test/cases/49_repl_debug
-packages/cli/test/cases/50b_check_scopes
 packages/cli/test/cases/52_cache_framing
-packages/cli/test/cases/52_check_fix
-packages/cli/test/cases/54_repl_core
-packages/cli/test/cases/54_repl_load
 packages/cli/test/cases/59_clean
 packages/cli/test/cases/64_lsp_pull
 packages/cli/test/cases/67_pkg_deps
