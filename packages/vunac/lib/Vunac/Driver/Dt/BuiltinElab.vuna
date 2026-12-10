@@ -19,7 +19,7 @@ import Vunac.Frontend.Packages.Pkg
 
 -- | 内建接口作为精化起点 / 程序视图使用时的形态：接口载荷不存 `DtDef` 的 span，
 -- 与依赖包接口一样按 `msDefLocs` 贴回，使全量路径与摘要路径产出的 `split` 位置表一致。
-builtinIfacesForCodegen : PackageContext -> List ModuleState
+export builtinIfacesForCodegen : PackageContext -> List ModuleState
 builtinIfacesForCodegen ctx = restoreDefLocsSpans (builtinIfacesFor ctx)
 
 -- | 用内建接口作为起始依赖精化一批声明（与 `elabProgramFull` 的降级链一致）。

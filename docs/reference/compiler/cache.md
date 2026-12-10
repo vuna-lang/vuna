@@ -217,6 +217,13 @@ tag 则让 `--explain` 能直接区分 `stale:compiler-identity` 与 `stale:inpu
 
 ## 已知边界
 
+- **模块状态不是 codegen 的等价输入**：`.state` 里的闭合产物是**接口视图**
+  （`cachedOfProgramWithRigs` 做闭包化与实参 rig 归一）。同一程序「全量精化」与
+  「依赖摘要 + 干净模块 + 本次精化」两条装配得到的 `DtProgram`，其 datas / insts /
+  classes 一致，但 `dtProgDefs` 的规范编码仍有约 130 个定义不同（rig / 元变量解法的
+  表示差异）。因此 `build` / `compile` / `pack` 的产码路径仍走 `dtCheckTargetParts`
+  全量精化；增量装配只服务诊断与接口写回。让 codegen 消费模块级结果需要先把两侧统一到
+  同一份可落盘的 codegen 输入（gh#974）。
 - **warning 可能不完整**：`-W` / `--deny-warnings` 强制本包模块重新精化（依赖包仍复用接口），
   普通 `vuna check` 不显示 warning。
 - **依赖源码变化（含注释）会让依赖方多一次未命中**：依赖身份是
