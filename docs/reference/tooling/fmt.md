@@ -34,7 +34,7 @@ worker 用 `Base.Effect.Fs.runFsResult` 安装自己的 fs handler，父线程�
 整段 `if` 是一个组，放得下就展平成一行；放不下时 `then` / `else` 分支各缩进一级。
 任一分支以块结构（`case` / `let` / `do` / 多行 `if`）开头时，`if` 本身在 `=` 后另起一行，
 `else` 与 `if` 同列，`else if` 保持同一行。
-`packages/fmt/test/Typed/Corpus.vuna` 对每个 golden 断言「非字符串字面量的行 ≤ 100 列」。
+`packages/fmt/tests/Typed/Corpus.vuna` 对每个 golden 断言「非字符串字面量的行 ≤ 100 列」。
 
 ## 注释
 
@@ -71,7 +71,7 @@ main =
 括号是语义要求：不加括号时链余项只能跟在块的末行（`case` 的最后一条分支体、`let` 的
 `in` 行）之后，重新解析就成了那一行的一部分——行内可解析，但换了一棵树。块作末尾
 操作数（`a ++ case x of …`）不需要括号。这类形态由 `cases/fmt/run/08_case_operand.vuna`
-（格式化前后运行输出一致）与 `packages/fmt/test/Typed/Corpus.vuna` 的 IR 断言（格式化前后 lowering 的 IR
+（格式化前后运行输出一致）与 `packages/fmt/tests/Typed/Corpus.vuna` 的 IR 断言（格式化前后 lowering 的 IR
 逐字节一致）锁定。
 
 ## 模式

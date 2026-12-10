@@ -44,7 +44,7 @@ PR 用 `pr`，合并队列用 `merge`。
 
 ## 分片
 
-`[suite]` / `[pkg]` 的 `shards` 决定分片数，planner 按实测权重（`test/suite/costs.baseline`，
+`[suite]` / `[pkg]` 的 `shards` 决定分片数，planner 按实测权重（`checks/ledger/costs.baseline`，
 本地 `.local/test-suite/costs.tsv` 覆盖）做 LPT 划分（`id@i/N`），缺权重时回落 cost 层。
 分片是**完整集合的划分**而不是采样：每片跑自己那份全部 case，union 覆盖全集。
 分片数写在 case 里，不再按估算或预算漂移；本地执行同一份计划，因此本地与 CI 的覆盖一致。
@@ -58,7 +58,7 @@ PR 用 `pr`，合并队列用 `merge`。
 - `seed-native-selfhost`：`seed-native` → stage1 == stage2 的 native fixed point、TCB、allowlist、滞后报告；
 - `vuna-tests-wasm` / `vuna-tests-native`：各包 suite 在 `--backend wasm|native` 下跑
   `fast standard`，只覆盖 matrix 允许该目标的 case；wasm 的执行宿主是 Node/V8
-  （`wasm-host/run.mjs`）。`test/suite/wasm-allow-fail.txt` 是允许失败清单。
+  （`wasm-host/run.mjs`）。`checks/ledger/wasm-allow-fail.txt` 是允许失败清单。
 - `vuna-static`：结构守卫（诊断码 / IR 边界 / 进程绑定岛 / 隐藏效果 / 对象库域名 / suite 清单）；
 - `vuna-lint`：workspace 各包 `--max-warnings 0`；
 - `vuna-wasm-browser`：默认 wasm 特性下的产物 validate（纯程序、内建宿主效应、用户 handler 三种形态）；

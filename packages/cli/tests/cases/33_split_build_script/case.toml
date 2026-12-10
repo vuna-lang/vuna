@@ -1,0 +1,32 @@
+[case]
+id = "steps_native/33_split_build_script"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "compile", "$VUNA_SUITE_ROOT/packages/cli/tests/cases/packages/01_workspace", "$TMPDIR/d"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["cat", "$TMPDIR/d/build.sh"]
+merge = true
+exit = 0
+out-contains = ["SOURCES=\"runtime.s ", "for src in $SOURCES; do", "cc -c -o \"$obj\" \"$src\"", "h=$(cksum < \"$src\")", "cc -static -nostdlib -no-pie"]
+
+[[observe]]
+exec = ["sh", "-c", "cd \"$TMPDIR/d\" && sh build.sh bin/prog 2>&1"]
+merge = true
+exit = 0
+out-contains = ["native-build: compiled"]
+
+[[observe]]
+exec = ["sh", "-c", "cd \"$TMPDIR/d\" && ./bin/prog"]
+merge = true
+exit = 0
+out-equals-file = "$VUNA_SUITE_ROOT/packages/cli/tests/cases/packages/01_workspace/expected.out"

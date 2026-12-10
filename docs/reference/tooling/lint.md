@@ -47,7 +47,7 @@ vuna lint --list | --explain <RULE>
 [lint]
 preset = "recommended"          # recommended | all | none
 max-warnings = -1               # -1 = 不限；0 = 任何 warning 也失败
-exclude = ["test/**", "packages/*/test/**"]
+exclude = ["tests/**", "packages/*/tests/**"]
 
 [lint.rules]
 literal-if-chain = "error"      # off | warn | error
@@ -323,11 +323,11 @@ clause（多 alt 拆分）；外层是嵌套 alt 时该 alt 是父 case 的最�
 
 包 manifest 的 `[test.family.*]` 里有两个 family：`lint`（kind `lint`）与 `fix`（kind `fix`）。
 
-- `packages/lint/test/cases/lint/*.vuna` + `.out`：报告 golden 与退出码，覆盖 dispatch 两条
+- `packages/lint/tests/cases/lint/*.vuna` + `.out`：报告 golden 与退出码，覆盖 dispatch 两条
   规则、Bool 变量 if 的 clause/alt 报告与不报形态、`list-literal`、`pair-sugar`、`nat-literal`
   的正例与「不报」形态。
-- `packages/lint/test/cases/fix/*.vuna` + `.expected`：`--fix` 产物与二次运行幂等。
-- `packages/cli/test/cases/39_lint_*/case.toml`：`vuna.toml [lint]`、源码抑制、`--format json`
+- `packages/lint/tests/cases/fix/*.vuna` + `.expected`：`--fix` 产物与二次运行幂等。
+- `packages/cli/tests/cases/39_lint_*/case.toml`：`vuna.toml [lint]`、源码抑制、`--format json`
   （含结束位置与 fixable）、「未知规则只由 lint 认领、`vuna check` 仍通过」、`--select` /
   `--fix` / 幂等 / 修完 `check` 通过。
 - `checks/vuna-lint.sh`：workspace 默认目标 + `--max-warnings 0`（零 finding）。

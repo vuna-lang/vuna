@@ -1,7 +1,7 @@
 -- | 包内容收集与摘要：目录 → `PackageSource` → （内容摘要 / 语义身份）。
 -- Vunac.Frontend.Packages.Content：包内容的**收集与摘要**（D12 的输入侧）。
 --
--- 包内容集合 = `vuna.toml` + `lib/**/*.vuna` + `app/**/*.vuna` + `test/**/*.vuna`，
+-- 包内容集合 = `vuna.toml` + `lib/**/*.vuna` + `app/**/*.vuna` + `tests/**/*.vuna`，
 -- 跳过名单见 `skipSourceDir`（`Base.SkipDir` 的包内容角色），并额外遵守 `.gitignore`
 -- （生成物不进入包内容与摘要）。
 -- 收集是显式 `Eff []`（读目录/读文件）；摘要与身份是纯函数（`Canonical.Pkg`）。
@@ -55,7 +55,7 @@ packageFilesEff root =
             ErrC e => pure (ErrC e)
             OkC appFiles =>
               do
-                testR <- collectDirFiles ignoreCtx pkgSourceDepth root "test"
+                testR <- collectDirFiles ignoreCtx pkgSourceDepth root "tests"
                 case testR of
                   ErrC e => pure (ErrC e)
                   OkC testFiles => pure $ OkC $ sortByPath $ append manifestFiles $ append libFiles $ append appFiles testFiles

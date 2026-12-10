@@ -1,0 +1,60 @@
+[case]
+id = "steps_native/71_suite_jobs"
+cost = "slow"
+matrix = "tool"
+areas = ["tests", "toolchain"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "rm -rf \"$TMPDIR/jobs\" \"$TMPDIR/jobs-base\"\nmkdir -p \"$TMPDIR/jobs/pkg/tests/cases\" \"$TMPDIR/jobs/pkg/marks\" \"$TMPDIR/jobs-base\"\nprintf '%s\\n' '[package]' 'name = \"jobs\"' '' '[dependencies]' 'vuna-base = \"$VUNA_BASE\"' '' '[test]' 'jobs = 1' 'timeout = 30' '' '[test.family.cases]' 'dir = \"tests/cases\"' 'kind = \"auto\"' 'interp = false' 'timeout = 30' > \"$TMPDIR/jobs/pkg/vuna.toml\"\ncat > \"$TMPDIR/jobs/pkg/tests/cases/a.vuna\" <<'PROG'\nimport Base\nimport Base.Effect.Core as Eff\nimport Base.Effect.Fs as EffFs\nimport Base.Effect.Clock as EffClock\n\nwaitFor : String -> Int -> Eff [FsOp, ClockOp] Bool\nwaitFor path fuel =\n  if fuel <= 0 then\n    pure False\n  else\n    do\n      here <- fsFileExists path\n      if here then\n        pure True\n      else\n        do\n          _ <- clockSleepMicros 50000\n          waitFor path (fuel - 1)\n\nmain : Eff [FsOp, ClockOp] Int\nmain =\n  do\n    _ <- fsWriteFile \"marks/a\" \"1\"\n    ok <- waitFor \"marks/b\" 40\n    pure (if ok then 0 else 1)\nPROG\ncat > \"$TMPDIR/jobs/pkg/tests/cases/b.vuna\" <<'PROG'\nimport Base\nimport Base.Effect.Core as Eff\nimport Base.Effect.Fs as EffFs\nimport Base.Effect.Clock as EffClock\n\nwaitFor : String -> Int -> Eff [FsOp, ClockOp] Bool\nwaitFor path fuel =\n  if fuel <= 0 then\n    pure False\n  else\n    do\n      here <- fsFileExists path\n      if here then\n        pure True\n      else\n        do\n          _ <- clockSleepMicros 50000\n          waitFor path (fuel - 1)\n\nmain : Eff [FsOp, ClockOp] Int\nmain =\n  do\n    _ <- fsWriteFile \"marks/b\" \"1\"\n    ok <- waitFor \"marks/a\" 40\n    pure (if ok then 0 else 1)\nPROG\nprintf '0\\n' > \"$TMPDIR/jobs/pkg/tests/cases/a.out\"\nprintf '0\\n' > \"$TMPDIR/jobs/pkg/tests/cases/b.out\"\n"]
+merge = true
+timeout = 300
+[[observe]]
+exec = ["sh", "-c", "rm -f \"$TMPDIR/jobs/pkg/marks\"/*; TMPDIR=\"$TMPDIR/jobs-base\" \"$VUNA\" test \"$TMPDIR/jobs/pkg\" 2>&1"]
+merge = true
+timeout = 300
+exit = 1
+[[observe]]
+exec = ["sh", "-c", "rm -f \"$TMPDIR/jobs/pkg/marks\"/*; TMPDIR=\"$TMPDIR/jobs-base\" \"$VUNA\" test \"$TMPDIR/jobs/pkg\" --jobs auto 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+[[observe]]
+exec = ["sh", "-c", "rm -rf \"$TMPDIR/shard\" \"$TMPDIR/shard-base\"\nmkdir -p \"$TMPDIR/shard/pkg/tests/cases\" \"$TMPDIR/shard-base\"\nprintf '%s\\n' '[package]' 'name = \"shard\"' '' '[dependencies]' 'vuna-base = \"$VUNA_BASE\"' '' '[test.family.cases]' 'dir = \"tests/cases\"' 'kind = \"auto\"' 'interp = false' 'timeout = 30' > \"$TMPDIR/shard/pkg/vuna.toml\"\nfor n in a b c d; do\n  cat > \"$TMPDIR/shard/pkg/tests/cases/$n.vuna\" <<'PROG'\nimport Base.Effect.Core as Eff\n\nmain : Eff [] Int\nmain = pure 0\nPROG\n  printf '0\\n' > \"$TMPDIR/shard/pkg/tests/cases/$n.out\"\ndone\n"]
+merge = true
+timeout = 300
+[[observe]]
+exec = ["sh", "-c", "TMPDIR=\"$TMPDIR/shard-base\" \"$VUNA\" test \"$TMPDIR/shard/pkg\" --list | grep -c \"^shard/cases/\""]
+merge = true
+timeout = 300
+exit = 0
+out-equals = "4"
+[[observe]]
+exec = ["sh", "-c", "TMPDIR=\"$TMPDIR/shard-base\" \"$VUNA\" test \"$TMPDIR/shard/pkg\" --list --shard 0/2 | grep -c \"^shard/cases/\""]
+merge = true
+timeout = 300
+exit = 0
+out-equals = "2"
+[[observe]]
+exec = ["sh", "-c", "{ TMPDIR=\"$TMPDIR/shard-base\" \"$VUNA\" test \"$TMPDIR/shard/pkg\" --list --shard 0/2; TMPDIR=\"$TMPDIR/shard-base\" \"$VUNA\" test \"$TMPDIR/shard/pkg\" --list --shard 1/2; } | grep \"^shard/cases/\" | sort -u | wc -l"]
+merge = true
+timeout = 300
+exit = 0
+out-equals = "4"
+[[observe]]
+exec = ["sh", "-c", "TMPDIR=\"$TMPDIR/shard-base\" \"$VUNA\" test \"$TMPDIR/shard/pkg\" --jobs 1 --shard 0/2 2>&1 | grep -c \"^pass \""]
+merge = true
+timeout = 300
+exit = 0
+out-equals = "2"
+[[observe]]
+exec = ["sh", "-c", "TMPDIR=\"$TMPDIR/shard-base\" \"$VUNA\" test \"$TMPDIR/shard/pkg\" --shard 2/2 2>&1"]
+merge = true
+timeout = 300
+exit = 2
+out-contains = ["index must be < N"]

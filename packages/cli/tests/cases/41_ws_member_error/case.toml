@@ -1,0 +1,14 @@
+[case]
+id = "steps_native/41_ws_member_error"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "check", "$VUNA_SUITE_ROOT/packages/cli/tests/cases/packages/m30_ws_member_error"]
+merge = true
+exit = "nonzero"
+out-contains = ["[bad]"]

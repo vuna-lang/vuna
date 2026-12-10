@@ -899,7 +899,7 @@ lexComments source =
 --     1–2 步/字符；`lexStringToken` / `lexSingleStringToken` 各多 1 步固定开销；
 --   * `lexHoleTokens`：每步或消费 token（≥ 1 字符）或交给上面某个扫描器（尾递归，不叠加）。
 -- 真正会**叠加**的只有嵌套：每层 `"${` 用 3 个字符建立、内层结束各扣 2 步 ⇒ 5 步/3 字符
--- （≈ 1.67 步/字符），这是实测最坏比率（`test/Typed/LexerBudget.vuna`）；空串 `""` 等 2 字符
+-- （≈ 1.67 步/字符），这是实测最坏比率（`tests/Typed/LexerBudget.vuna`）；空串 `""` 等 2 字符
 -- 的 token 固定开销 4 步 ⇒ 2 步/字符。
 -- 取 `2 * len + 4`：每字符 2 步覆盖 1.67 的嵌套最坏比，`+4` 覆盖最小输入（1 字符）的
 -- 4 步固定开销。任何可由内存构造的输入都不会耗尽（耗尽即明确的 internal 错误，
@@ -916,7 +916,7 @@ export sourceFuel : String -> Int
 sourceFuel source = linearFuel lexerFuelPerChar (strLength source) lexerFuelSlack
 
 -- | 预算 `fuel` 是否覆盖长度为 `len` 的源码：`fuel >= perChar * len + slack`。
--- 这是上面不变量的可检查形式（`test/Typed/LexerBudget.vuna` 用它做采样断言）。
+-- 这是上面不变量的可检查形式（`tests/Typed/LexerBudget.vuna` 用它做采样断言）。
 export lexerFuelCovers : Int -> Int -> Bool
 lexerFuelCovers fuel len = fuel >= lexerFuelPerChar * len + lexerFuelSlack
 

@@ -1,0 +1,208 @@
+-- | fmt 语料回归：golden / 幂等 / 行宽 / 编译运行 / IR 形状。
+module Typed.Corpus where
+
+import Base
+import Base.Data.Bool
+import Base.Data.Int
+import Base.Data.List
+import Base.Data.Maybe
+import Base.Data.String
+import Base.Effect.Core
+import Test.Case as TCase
+import Test.Command as Command
+import Test.Env
+import Test.Expect
+import Test.Observe
+
+-- | @cost slow
+-- | @name fmt/corpus
+-- | @tag area:toolchain
+-- | @tag area:tests
+export case_fmt_corpus : TCase.TestFn
+case_fmt_corpus = body
+
+body : Eff [TestActionOp, TestEnv] Unit
+body =
+  do
+    root <- Command.caseDir "fmt-corpus"
+    _ <- hostEnsureDir root
+    repo <- Command.repoRoot
+    let corpus = "${repo}/packages/fmt/tests/cases/fmt"
+    golden <- listFiles corpus "*.vuna"
+    checkGoldens root repo corpus golden
+    widths <- listFiles corpus "*.fmt"
+    checkWidths repo corpus widths
+    runFiles <- listFiles "${corpus}/run" "*.vuna"
+    checkPrograms root repo corpus "run" runFiles
+    typedFiles <- listFiles "${corpus}/typed" "*.vuna"
+    checkPrograms root repo corpus "typed" typedFiles
+    checkIr root repo corpus "run" runFiles
+    checkIr root repo corpus "typed" typedFiles
+
+-- | 内部：目录下一层的文件名（不含路径）。
+listFiles : String -> String -> Eff [TestActionOp, TestEnv] (List String)
+listFiles dir pattern =
+  do
+    res <-
+      Command.sh
+        "fmt-list"
+        []
+        Nothing
+        "find \"${dir}\" -maxdepth 1 -name '${pattern}' -printf '%f\\n' | sort"
+    pure (filter (\line => not (line == "")) (split "\n" res.obsOut))
+
+-- | 内部：golden 与幂等。
+checkGoldens : String -> String -> String -> List String -> Eff [TestActionOp, TestEnv] Unit
+checkGoldens _ _ _ [] = pure MkUnit
+checkGoldens root repo corpus (name :: rest) =
+  do
+    let src = "${corpus}/${name}"
+    let tmp = "${root}/g_${safeTag name}"
+    _ <- hostEnsureDir root
+    _ <- Command.sh "fmt-copy" [] Nothing "cp \"${src}\" \"${tmp}\""
+    fmtR <- Command.runVuna "fmt-write" [] Nothing ["fmt", tmp]
+    Command.checkObs fmtR [EExit 0]
+    chk <- Command.runVuna "fmt-check" [] Nothing ["fmt", "--check", tmp]
+    Command.checkObs chk [EExit 0]
+    actual <- readText tmp
+    expected <- readText (stripSuffix ".vuna" src ++ ".fmt")
+    Command.checkObs (observationOfValue actual) [EValue expected]
+    checkGoldens root repo corpus rest
+
+-- | 内部：`.fmt` 的代码行宽（跳过含引号的行与注释）。
+checkWidths : String -> String -> List String -> Eff [TestActionOp, TestEnv] Unit
+checkWidths _ _ [] = pure MkUnit
+checkWidths repo corpus (name :: rest) =
+  do
+    text <- readText "${corpus}/${name}"
+    let bad = firstLongLine (split "\n" text)
+    Command.checkObs (observationOfValue bad) [EValue ""]
+    checkWidths repo corpus rest
+
+-- | 内部：第一行超宽代码（没有给空串）。
+firstLongLine : List String -> String
+firstLongLine [] = ""
+firstLongLine (line :: rest) =
+  if byteLength line > natFromInt 100 then
+    if contains "\"" line || startsWith "--" (trim line) then firstLongLine rest else line
+  else
+    firstLongLine rest
+
+-- | 内部：格式化前后编译运行，输出等于 `.out` 且彼此一致。
+checkPrograms : String -> String -> String -> String -> List String -> Eff [TestActionOp, TestEnv] Unit
+checkPrograms _ _ _ _ [] = pure MkUnit
+checkPrograms root repo corpus sub (name :: rest) =
+  do
+    let src = "${corpus}/${sub}/${name}"
+    let expected = stripSuffix ".vuna" src ++ ".out"
+    let formatted = "${root}/${sub}_${safeTag name}"
+    _ <- Command.sh "fmt-copy" [] Nothing "cp \"${src}\" \"${formatted}\""
+    _ <- Command.runVuna "fmt-write" [] Nothing ["fmt", formatted]
+    before <- compileRun root repo (stripSuffix ".vuna" name) src
+    after <- compileRun root repo "${stripSuffix ".vuna" name}-fmt" formatted
+    golden <- readText expected
+    Command.checkObs
+      (observationOfValue (stripTrailingNewlines before))
+      [EValue (stripTrailingNewlines golden)]
+    Command.checkObs
+      (observationOfValue (stripTrailingNewlines after))
+      [EValue (stripTrailingNewlines before)]
+    checkPrograms root repo corpus sub rest
+
+-- | 内部：编译 → build.sh → 执行，返回合并输出。
+compileRun : String -> String -> String -> String -> Eff [TestActionOp, TestEnv] String
+compileRun root repo tag src =
+  do
+    let outDir = "${root}/${tag}"
+    _ <- hostEnsureDir outDir
+    c <-
+      Command.runVunaIn repo "fmt-compile" [] Nothing ["compile", "--target", "native", src, outDir]
+    Command.checkObs c [EExit 0]
+    build <- Command.runArgvIn outDir "fmt-build" [] Nothing ["sh", "build.sh", "${outDir}/exe"]
+    Command.checkObs build [EExit 0]
+    run <- Command.runArgvIn outDir "fmt-run" [] Nothing ["${outDir}/exe"]
+    pure run.obsOut
+
+-- | 内部：格式化前后 `ir dump` 逐字节一致。
+checkIr : String -> String -> String -> String -> List String -> Eff [TestActionOp, TestEnv] Unit
+checkIr _ _ _ _ [] = pure MkUnit
+checkIr root repo corpus sub (name :: rest) =
+  do
+    let pkg = "${root}/ir-pkg"
+    _ <- hostEnsureDir "${pkg}/app"
+    base <- pure "${repo}/packages/base"
+    _ <-
+      hostWriteFile
+        "${pkg}/vuna.toml"
+        "[package]\nname = \"fmt-ir\"\n\n[dependencies]\nvuna-base = \"${base}\"\n"
+    src <- readText "${corpus}/${sub}/${name}"
+    _ <- hostWriteFile "${pkg}/app/Main.vuna" src
+    before <- Command.runDevIn repo "fmt-ir" [] Nothing ["ir", "dump", pkg]
+    Command.checkObs before [EExit 0]
+    fmtR <- Command.runVuna "fmt-ir-format" [] Nothing ["fmt", "${pkg}/app/Main.vuna"]
+    Command.checkObs fmtR [EExit 0]
+    after <- Command.runDevIn repo "fmt-ir" [] Nothing ["ir", "dump", pkg]
+    Command.checkObs after [EExit 0]
+    Command.checkObs (observationOfValue after.obsOut) [EValue before.obsOut]
+    checkIr root repo corpus sub rest
+
+-- | 内部：读文件（缺失给空串）。
+readText : String -> Eff [TestActionOp, TestEnv] String
+readText path =
+  do
+    content <- hostReadFile path
+    pure (fromMaybe "" content)
+
+-- | 内部：去掉末尾换行（与 shell `$(...)` 的取值口径一致）。
+stripTrailingNewlines : String -> String
+stripTrailingNewlines text = join "\n" (reverse (dropLeadingEmpty (reverse (split "\n" text))))
+
+-- | 内部：从头部丢弃空串。
+dropLeadingEmpty : List String -> List String
+dropLeadingEmpty [] = []
+dropLeadingEmpty (line :: rest) = if line == "" then dropLeadingEmpty rest else line :: rest
+
+-- | 内部：去掉后缀。
+stripSuffix : String -> String -> String
+stripSuffix suffix text =
+  if endsWith suffix text then substring 0 (byteLength text - byteLength suffix) text else text
+
+-- | 内部：文件名安全化。
+safeTag : String -> String
+safeTag text = join "_" (map safePart (split "/" text))
+
+-- | 内部：单个片段安全化。
+safePart : String -> String
+safePart text = strPack (map safeChar (strUnpack text))
+
+-- | 内部：安全字符。
+safeChar : Int -> Int
+safeChar c =
+  if (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c == 45 || c == 46 || c == 95 then
+    c
+  else
+    95
+
+-- | 内部：去掉首尾空白。
+trim : String -> String
+trim text = fromMaybe text (trimMaybe text)
+
+-- | 内部：去掉首尾空白（`Nothing` = 全空白）。
+trimMaybe : String -> Maybe String
+trimMaybe text =
+  let
+    chars = strUnpack text
+    left = dropWhile isSpace chars
+    right = reverse (dropWhile isSpace (reverse left))
+  in case right of
+    [] => Nothing
+    _ => Just (strPack right)
+
+-- | 内部：空白字符。
+isSpace : Int -> Bool
+isSpace c = c == 32 || c == 9 || c == 10 || c == 13
+
+-- | 内部：从头部丢弃。
+dropWhile : (Int -> Bool) -> List Int -> List Int
+dropWhile _ [] = []
+dropWhile pred (c :: rest) = if pred c then dropWhile pred rest else c :: rest

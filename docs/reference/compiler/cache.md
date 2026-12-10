@@ -186,7 +186,7 @@ tag 则让 `--explain` 能直接区分 `stale:compiler-identity` 与 `stale:inpu
   `workspace member dependency cycle`，没有静默兜底。
 - 擦除位未解元变量的共享不靠读侧重编号：写模块状态时 `Driver.Cache.freezeCachedProgram`
   按「模块名 + 首次出现顺序」冻结成负编号（fresh 编号从 0 起，二者天然不相交）；冻结 id
-  只由模块自身内容决定，与接口 / worker 顺序无关（`compiler/packages/vunac/test/cases/66_meta_shift/case.toml`
+  只由模块自身内容决定，与接口 / worker 顺序无关（`compiler/packages/vunac/tests/cases/66_meta_shift/case.toml`
   锁定）。
 
 ## 观测

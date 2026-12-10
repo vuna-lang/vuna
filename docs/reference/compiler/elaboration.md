@@ -138,7 +138,7 @@ data Term where
   `CtxEnvDeclared` 是**未代入**索引精化的声明侧环境，`CtxEnvRefined` 是取用侧（类型求值
   享受分支等式）。不透明判定（`isOpaqueRuntimeTyIn` / 分支 binder / 字段）必须用前者：
   把精化塞进声明侧会让 `res x` 在具体索引下归约成 `Int`，擦除决定与生成的 `Obj.t` 表示
-  错配（回归夹具 `packages/vunac/test/cases/dt/family/74_ctor_check_index/74_ctor_check_index.vuna`，cc
+  错配（回归夹具 `packages/vunac/tests/cases/dt/family/74_ctor_check_index/74_ctor_check_index.vuna`，cc
   报类型错）。
 - **表现层 cast**：`prim_erase` 是隐藏 intrinsic，`IntrinsicOp.OpIdentity`
   让求值期把它归约为唯一实参；`Core.Eval.applyValueFuel` 另外在**函数位置**直接消去，

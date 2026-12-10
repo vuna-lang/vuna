@@ -151,7 +151,7 @@ anyref 局部，结果位置按未装箱整数生成、直接落在 `i64` 上；
 | 其它 | `arrayEmpty`；`@vuna@log@on`（恒 `False`）/ `@vuna@log@emit`（恒 `0`）；obs 叶子桩 |
 
 契约 ↔ 表的一致性（`irInlineArity` 的 arity、未实现符号清单）由
-`packages/target-wasm/test/Typed/RuntimeTable.vuna` 冻结。
+`packages/target-wasm/tests/Typed/RuntimeTable.vuna` 冻结。
 
 - **运行时错误报告**统一为 `vuna: runtime error: <msg>\n`（stderr，exit 2），与 OCaml 报告器
   `dt_report_exn` 的第一行一致；`assert` / `todo` 分别加 `assertion failed: ` / `TODO: ` 前缀。
@@ -207,14 +207,14 @@ thunk 应用到 unit 后返回，不产生计时数据。wasm 产物上 `VUNA_OB
   作用域回到条件后的基线）。`gsNextLam` 与函数表单调累加，`mergeArmState` 按名字取并集。
   若两臂都从条件后的状态起步，两臂各自的 lambda 会拿到同一个 `$lamN`，后一臂的闭包函数在
   按名去重时被丢掉，else 臂的 `ref.func` 便指向 then 臂的函数体。回归夹具：
-  `packages/vunac/test/cases/pure_cross/family/49_if_branch_closures/49_if_branch_closures.vuna`（期望 `11110`），由
+  `packages/vunac/tests/cases/pure_cross/family/49_if_branch_closures/49_if_branch_closures.vuna`（期望 `11110`），由
   suite 的 `pure-cross` 分类对拍三端。
 - 闭包函数先插到 `gsFuncs` 头部、装配时 reverse；elem 名字同样 reverse 后追加固定的
   `$rt_effThunk` / `$rt_effResumeClo`。`$lam<n>` 只由生成顺序决定且不复用。
 
 ## 验证
 
-- `packages/vunac/test/cases/106_wasm_*/case.toml`（e2e，按场景拆分）：WAT 产物形状、
+- `packages/vunac/tests/cases/106_wasm_*/case.toml`（e2e，按场景拆分）：WAT 产物形状、
   顶层函数 `$f_<name>`、闭包函数进 `(elem declare func ...)`、WAT 确定性 + 每行 ≤100 列、
   除零 / 数组越界 / `assert` / `prim_fail` / `todo` 的错误文本、`--no-compile`、拒绝面、
   `--target` 取值校验；另有 2000 次 perform（引擎默认栈）与重复 resume 的 one-shot trap
@@ -223,13 +223,13 @@ thunk 应用到 unit 后返回，不产生计时数据。wasm 产物上 `VUNA_OB
   `Nothing`、cwd 恒 `/`、stdin 能力告警）。
 - 共享语义（含 handler / 续延 / abort / 嵌套 / 宿主 console / 高阶 API）由 suite 的
   `pure-cross` 分类对拍三端（OCaml 是语义 oracle）；新增共享能力先加
-  `packages/vunac/test/cases/pure_cross/` 夹具，再实现两个后端。
-- 引擎支持矩阵由 `packages/vunac/test/Typed/WasmEngineProbe.vuna` 锁住：纯程序、内建宿主效应、用户 handler 与
+  `packages/vunac/tests/cases/pure_cross/` 夹具，再实现两个后端。
+- 引擎支持矩阵由 `packages/vunac/tests/Typed/WasmEngineProbe.vuna` 锁住：纯程序、内建宿主效应、用户 handler 与
   作用域 handler 的产物都在默认配置下可编译运行。
-- 宿主（`wasm-host/`）由 `packages/vunac/test/Typed/WasmJsHost.vuna` 冒烟：同一份 `.wasm` 在 Node（V8）上的
+- 宿主（`wasm-host/`）由 `packages/vunac/tests/Typed/WasmJsHost.vuna` 冒烟：同一份 `.wasm` 在 Node（V8）上的
   stdout / exit / 失败文本按宿主契约断言。
 - CI 门禁：`checks.vuna-tests-wasm`（整份 wasm matrix 在 V8 上跑，
-  `test/suite/wasm-allow-fail.txt` 是允许失败清单，当前为空）与 `checks.vuna-wasm-browser`
+  `checks/ledger/wasm-allow-fail.txt` 是允许失败清单，当前为空）与 `checks.vuna-wasm-browser`
   （默认特性 validate 是硬门；浏览器实跑走 `.#vuna-wasm-browser-smoke`：Playwright +
   chromium，按需构建、不进 `checks` 门禁，见
   [../tooling/testing-gates.md](../tooling/testing-gates.md)）。

@@ -56,7 +56,7 @@ stripDotSlash s =
 ownedByFile : String -> Diagnostic -> Bool
 ownedByFile path d = stripDotSlash (diagFileOf d) == stripDotSlash path
 
--- | 本包拥有的诊断：`lib/` `app/` `test/` 下的诊断属于该包（与
+-- | 本包拥有的诊断：`lib/` `app/` `tests/` 下的诊断属于该包（与
 -- `CompilerCli.ownedByPackage` 同一判据）。
 ownedByPackage : Package -> Diagnostic -> Bool
 ownedByPackage pkg d =
@@ -65,7 +65,7 @@ ownedByPackage pkg d =
     file = stripDotSlash (diagFileOf d)
     prefix = if dir == "." || dir == "" then "" else "${dir}/"
   in startsWith (prefix ++ "lib/") file
-    || startsWith (prefix ++ "app/") file || startsWith (prefix ++ "test/") file
+    || startsWith (prefix ++ "app/") file || startsWith (prefix ++ "tests/") file
 
 -- | 内部：单文件入口的裁剪链——去重 warning、按文件归属过滤、截断到 `diagCap`。
 fileShown : String -> List Diagnostic -> List Diagnostic

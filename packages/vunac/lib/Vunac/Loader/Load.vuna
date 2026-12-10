@@ -753,7 +753,7 @@ rootSetFor ctx =
     lib = contextRoots ctx
     deps = append lib (contextAppRoots ctx)
     name = contextPackageName ctx
-    testDir = if contextIsTest ctx then "${contextDir ctx}/test" else ""
+    testDir = if contextIsTest ctx then "${contextDir ctx}/tests" else ""
   in case contextPackageOf ctx of
     Just pkg => RootSet lib deps (append deps [packageAppRoot pkg]) "" name testDir
     Nothing => RootSet lib lib lib "" name testDir
@@ -859,7 +859,7 @@ loadModule fuel rset importerPkg allowApp modules stack imp =
                   path = firstOf found
                   root = secondOf found
                   -- 测试模块也是「本包 app 作用域」：它 import 的本包 `app/` 模块要在
-                  -- 测试上下文里可见（`test/` 可以 import `app/`），而它的 lib 依赖仍不可见。
+                  -- 测试上下文里可见（`tests/` 可以 import `app/`），而它的 lib 依赖仍不可见。
                   fromApp = isAppRoot root || isSelfTestModule rset path
                   isEntry = isEntryModulePath path
                   -- `compiler/steps_native/44f_incremental` 用这行断言「只 parse 脏模块」。

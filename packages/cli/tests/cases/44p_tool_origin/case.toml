@@ -1,0 +1,63 @@
+[case]
+id = "steps_native/44p_tool_origin"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+requires = ["jq"]
+
+[input]
+root = "repo"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/org-pkg\" \"$TMPDIR/org-store\" \"$TMPDIR/org-state\" \"$TMPDIR/org-cache\"; cp -R $VUNA_SUITE_ROOT/packages/cli/tests/cases/packages/m34_iface_audit \"$TMPDIR/org-pkg\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'for mf in \"$TMPDIR/org-pkg\"/*/vuna.toml; do sed \"s|vuna-base = \\\"[^\\\"]*\\\"|vuna-base = \\\"$VUNA_BASE\\\"|\" \"$mf\" > \"$mf.tmp\" && mv \"$mf.tmp\" \"$mf\"; done'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'VUNA_PKG_STATE=\"$TMPDIR/org-state\" TMPDIR=\"$TMPDIR/org-cache\" \"$VUNA\" check \"$VUNA_BASE\" && VUNA_PKG_STATE=\"$TMPDIR/org-state\" TMPDIR=\"$TMPDIR/org-cache\" \"$VUNA\" check \"$TMPDIR/org-pkg/dep\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'mkdir -p \"$TMPDIR/org-lsp-cache\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "pkg=\"$TMPDIR/org-pkg/mid\"; src=\"$pkg/lib/Mid.vuna\"; { jq -cn --arg uri \"file://$pkg\" '{jsonrpc:\"2.0\",id:1,method:\"initialize\",params:{rootUri:$uri,capabilities:{}}}'; jq -cn '{jsonrpc:\"2.0\",method:\"initialized\",params:{}}'; jq -cn --arg uri \"file://$src\" --rawfile text \"$src\" '{jsonrpc:\"2.0\",id:2,method:\"textDocument/didOpen\",params:{textDocument:{uri:$uri,languageId:\"vuna\",version:1,text:$text}}}'; jq -cn '{jsonrpc:\"2.0\",id:3,method:\"shutdown\"}'; jq -cn '{jsonrpc:\"2.0\",method:\"exit\"}'; } > \"$TMPDIR/lsp-org.jsonl\"; LC_ALL=C awk '{ printf \"Content-Length: %d\\r\\n\\r\\n%s\", length($0), $0 }' \"$TMPDIR/lsp-org.jsonl\" > \"$TMPDIR/lsp-org.frames\""]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'VUNA_PKG_STATE=\"$TMPDIR/org-state\" TMPDIR=\"$TMPDIR/org-cache\" \"$VUNA\" lsp < \"$TMPDIR/lsp-org.frames\" > /dev/null 2>&1'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'test -n \"$(find \"$TMPDIR/org-state/modules\" -type f | head -1)\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'VUNA_PKG_STATE=\"$TMPDIR/org-state\" TMPDIR=\"$TMPDIR/org-cache\" VUNA_LOG=debug \"$VUNA\" check \"$TMPDIR/org-pkg/mid\" 2>&1'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["iface-write=0/1"]
+out-not-contains = ["iface-miss"]

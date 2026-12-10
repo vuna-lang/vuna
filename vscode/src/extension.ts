@@ -828,7 +828,7 @@ function getRunTerminal(cwd: string): vscode.Terminal {
   return runTerminal;
 }
 
-// `vuna test`：当前文件在包的 `test/` 下时按文件名过滤，否则跑整包（workspace 根则整 workspace）。
+// `vuna test`：当前文件在包的 `tests/` 下时按文件名过滤，否则跑整包（workspace 根则整 workspace）。
 async function runTests(resource?: vscode.Uri): Promise<void> {
   const resolution = await cliResolution('vuna test');
   if (!resolution) return;

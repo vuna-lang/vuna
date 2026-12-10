@@ -7,7 +7,7 @@
 --
 -- 投影口径：主 label 取 `LabelPrimary` 的 span，没有主 label 时退回首个带 span 的
 -- label，两者都没有时位置记 `||0|0` 并追加诊断自带的 `absent` 理由。路径归一
--- （`projFile`）两侧共用一条规则：剥 `<root>/test/`、剥 `<base>/`（记成 `base/`）、
+-- （`projFile`）两侧共用一条规则：剥 `<root>/tests/`、剥 `<base>/`（记成 `base/`）、
 -- 夹具目录内的相对写法按 caseRel 补前缀；期望侧的 `<ROOT>` / `<BASE>` 占位符由
 -- `expandPlaceholders` 先展开。`--json` 下 `ErrC` 的诊断与其 children 在同一份
 -- 文档里并列，投影也平铺一层，顺序与输出一致。
@@ -63,7 +63,7 @@ projFile testRoot base caseRel file =
         [_before, after] => "base/${after}"
         _ =>
           let
-            f1 = stripPrefixOf "test/" file
+            f1 = stripPrefixOf "tests/" file
             f2 = replaceText "/./" "/" f1
           in if f2 == f1 && not (startsWith "cases/" f2) then
             let

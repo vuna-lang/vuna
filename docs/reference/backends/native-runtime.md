@@ -75,7 +75,7 @@ ABI、栈帧与优化 pass 见 [native.md](native.md)；IR 契约见 [../compile
   `Native.Runtime.nativeRodata` 提供。字符串 / 浮点字面量由 `Native.Module` 按模块收集成
   `NativeStrLit` / `NativeFloatLit`。
 - 契约一致性：`irInlineArity` 声明的 arity 与未实现符号清理由
-  `packages/vunac/test/Typed/RuntimeTable.vuna` 冻结；关闭缺口时同步删掉登记项，否则测试报
+  `packages/vunac/tests/Typed/RuntimeTable.vuna` 冻结；关闭缺口时同步删掉登记项，否则测试报
   「listed as a gap but implemented」。
 
 - 观测：`@vuna@obs@*` 实现 level 1–2 的叶子事件（mark / counter / span，含 `spanLab`
@@ -249,7 +249,7 @@ thunk 后原样返回结果，不写事件。因此 native 产物上 `VUNA_OBS` 
 
 ## 验证
 
-- `packages/vunac/test/cases/105*_native_*/case.toml`（e2e）：按主题拆成六个 case
+- `packages/vunac/tests/cases/105*_native_*/case.toml`（e2e）：按主题拆成六个 case
   ——`105a_native_shape`（产物形状 / label / 确定性 / trap 文本 / arena / 栈传参）、
   `105b_native_effects`（动作入口 / 宿主 handler / 续延 / abort / `--no-compile`）、
   `105c1a`–`105c3b_native_host`（宿主效应 / 进程边界 / 资源限制）、`105d_native_gc`（GC /
@@ -265,11 +265,11 @@ thunk 后原样返回结果，不写事件。因此 native 产物上 `VUNA_OBS` 
   9u–9u4 覆盖；spawn 的多实参 argv 由 9u5 覆盖；部分应用的实参根由 9u6 覆盖。
 - 浮点字面量：9ao 断言产物里有 `.double` 常量且三端读数一致（长字面量 + `-0.0`）；9ao2 断言
   超出 double 范围的整数部分改写成 `.double inf` 并打印 `inf`。
-- 死槽清零（`packages/vunac/test/Typed/Live.vuna`）：锁「最后一次读之后写 0」、回边上的读让槽
+- 死槽清零（`packages/vunac/tests/Typed/Live.vuna`）：锁「最后一次读之后写 0」、回边上的读让槽
   保持活跃、非递归无回边的函数不付成本、含 `rt_apply` 的块整块不清、死存储被删。
 - 共享语义（算术 / 字符串 / data / record / List 桥接 / 闭包 / 高阶 API）由 suite 的
   `pure-cross` 分类对拍三端，OCaml 是语义 oracle。
-- 指令选择与窥孔：`packages/vunac/test/Typed/Select.vuna` 锁序列形状与边界；
+- 指令选择与窥孔：`packages/vunac/tests/Typed/Select.vuna` 锁序列形状与边界；
   `RuntimeTable` 锁内联计划与 `nativeRtTarget` 的标签一致。
 - 工具链：`cc` 缺失时 case 的第一条观测明确失败；e2e 的 `nativeBuildInputs` 含 `ocamlTools`
   （gcc / binutils）。

@@ -1,0 +1,74 @@
+[case]
+id = "steps_native/44d_negative"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+root = "repo"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'mkdir -p \"$TMPDIR/summary-cache\" \"$TMPDIR/summary-bad/app\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'TMPDIR=\"$TMPDIR/summary-cache\" \"$VUNA\" check \"$VUNA_BASE\" >/dev/null 2>&1 || true'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'TMPDIR=\"$TMPDIR/summary-cache\" \"$VUNA\" check $VUNA_SUITE_ROOT/packages/cli/tests/cases/packages/m34_summary/dep >/dev/null 2>&1 || true'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'TMPDIR=\"$TMPDIR/summary-cache\" \"$VUNA\" check $VUNA_SUITE_ROOT/packages/cli/tests/cases/packages/m34_summary/root >/dev/null 2>&1 || true'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'cp $VUNA_SUITE_ROOT/packages/cli/tests/cases/packages/m34_summary/root/app/Main.vuna \"$TMPDIR/summary-bad/app/Main.vuna\"; printf \"\\nbroken : Int\\nbroken = \\\"x\\\"\\n\" >> \"$TMPDIR/summary-bad/app/Main.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'dep_abs=$(cd $VUNA_SUITE_ROOT/packages/cli/tests/cases/packages/m34_summary/dep && pwd); sed \"s|\\.\\./dep|$dep_abs|; s|\\.\\./\\.\\./\\.\\./\\.\\./\\.\\./\\.\\./\\.\\./packages/base|$VUNA_BASE|\" $VUNA_SUITE_ROOT/packages/cli/tests/cases/packages/m34_summary/root/vuna.toml > \"$TMPDIR/summary-bad/vuna.toml\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'TMPDIR=\"$TMPDIR/summary-cache\" \"$VUNA\" check \"$TMPDIR/summary-bad\" > \"$TMPDIR/summary-bad.out\" 2>&1'"]
+merge = true
+timeout = 300
+exit = "nonzero"
+
+[[observe]]
+exec = ["cat", "$TMPDIR/summary-bad.out"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["TC_TypeMismatch"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'TMPDIR=\"$TMPDIR/summary-bad-full\" VUNA_ELAB_FULL=1 \"$VUNA\" check \"$TMPDIR/summary-bad\" > \"$TMPDIR/summary-bad-full.out\" 2>&1'"]
+merge = true
+timeout = 300
+exit = "nonzero"
+
+[[observe]]
+exec = ["cat", "$TMPDIR/summary-bad.out"]
+merge = true
+timeout = 300
+out-equals-file = "$TMPDIR/summary-bad-full.out"
+exit = 0

@@ -1,0 +1,21 @@
+[case]
+id = "steps_native/121_sigint_exits"
+cost = "slow"
+matrix = "tool"
+areas = ["tests", "toolchain"]
+requires = ["setsid", "pgrep"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "rm -rf \"$TMPDIR/s121\"\nmkdir -p \"$TMPDIR/s121/pkg/tests/cases/a\" \"$TMPDIR/s121/pkg/tests/cases/b\"\nprintf '[package]\\nname = \"s121\"\\n' > \"$TMPDIR/s121/pkg/vuna.toml\"\ncat > \"$TMPDIR/s121/pkg/tests/cases/a/case.toml\" <<'SIDECAR_A'\n[case]\nid = \"a\"\ncost = \"slow\"\n\n[policy]\ntimeout = 300\n\n[[observe]]\nexec = [\"sh\", \"-c\", \"echo $$ > $TMPDIR/s121/case.pid; exec sleep 300\"]\nmerge = true\ntimeout = 300\nexit = 0\nSIDECAR_A\ncat > \"$TMPDIR/s121/pkg/tests/cases/b/case.toml\" <<'SIDECAR_B'\n[case]\nid = \"b\"\ncost = \"slow\"\n\n[policy]\ntimeout = 300\n\n[[observe]]\nexec = [\"sh\", \"-c\", \"exec sleep 300\"]\nmerge = true\ntimeout = 300\nexit = 0\nSIDECAR_B\n"]
+merge = true
+timeout = 300
+[[observe]]
+exec = ["sh", "-c", "set -u\nVUNA_PKG_STATE=\"$TMPDIR/s121/state\" setsid \"$VUNA\" test --cache-dir \"$TMPDIR/s121/cache\" \"$TMPDIR/s121/pkg\" >\"$TMPDIR/s121/log\" 2>&1 &\np=$!\ni=0\nwhile [ \"$i\" -lt 200 ] && [ ! -s \"$TMPDIR/s121/case.pid\" ]; do i=$((i+1)); sleep 0.05; done\nif [ ! -s \"$TMPDIR/s121/case.pid\" ]; then\n  echo \"first case did not start\"\n  cat \"$TMPDIR/s121/log\"\n  kill -KILL -\"$p\" 2>/dev/null\n  exit 1\nfi\nkill -INT -\"$p\"\ni=0\nwhile [ \"$i\" -lt 100 ]; do\n  if ! kill -0 \"$p\" 2>/dev/null && ! pgrep -g \"$p\" >/dev/null 2>&1; then break; fi\n  i=$((i+1)); sleep 0.1\ndone\nif kill -0 \"$p\" 2>/dev/null || pgrep -g \"$p\" >/dev/null 2>&1; then\n  echo \"alive after SIGINT\"\n  ps -eo pid=,pgid=,stat=,comm= | grep \" $p \" || true\n  kill -KILL -\"$p\" 2>/dev/null\n  exit 1\nfi\nwait \"$p\"\ncode=$?\nif [ \"$code\" -ne 130 ]; then echo \"exit $code, want 130\"; exit 1; fi\nchild=$(cat \"$TMPDIR/s121/case.pid\" 2>/dev/null || echo 0)\ni=0\nwhile [ \"$i\" -lt 100 ] && kill -0 \"$child\" 2>/dev/null; do i=$((i+1)); sleep 0.05; done\nif [ \"$child\" -gt 0 ] && kill -0 \"$child\" 2>/dev/null; then\n  echo \"case command $child survived SIGINT\"\n  kill -KILL \"$child\" 2>/dev/null\n  exit 1\nfi"]
+merge = true
+timeout = 300

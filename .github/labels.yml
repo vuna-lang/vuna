@@ -126,7 +126,7 @@
   description: "seed 轮换与自举链"
 - name: "area:tests"
   color: "bfd4f2"
-  description: "test/、各包 test/ 与 bench/"
+  description: "各包 tests/ 与 bench/"
 - name: "area:repo"
   color: "d4c5f9"
   description: "仓库根文件或未分类改动"

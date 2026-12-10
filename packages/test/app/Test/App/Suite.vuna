@@ -1,6 +1,6 @@
--- | 测试配置（包 manifest 的 `[test]` 默认值 + `test/cases/*/case.toml` family manifest）的模型、校验与 case discovery。
+-- | 测试配置（包 manifest 的 `[test]` 默认值 + `tests/cases/*/case.toml` family manifest）的模型、校验与 case discovery。
 --
--- `[test]` 放包默认（jobs / timeout）；`test/cases/<family>/case.toml` 的 `[family]` 按
+-- `[test]` 放包默认（jobs / timeout）；`tests/cases/<family>/case.toml` 的 `[family]` 按
 -- 目录约定展开成一批 golden / error / lint / fix case，避免为每个夹具手写一段
 -- TOML。family 的 `dir` 相对包根；case id 是
 -- `<owner>/<family>/<相对路径>`。
@@ -200,7 +200,7 @@ export record Family(..) where
   familyMatrix : String
   -- | 影响 area（`areas` 键）：该族能检出哪一类改动；每个 case 派生 `area:<名>` tag。
   familyAreas : List String
-  -- | 是否来自 `test/cases/<family>/case.toml` 的 `[family]` manifest。
+  -- | 是否来自 `tests/cases/<family>/case.toml` 的 `[family]` manifest。
   familyFromManifest : Bool
   -- | manifest 声明的共享 cost（空 = 按期望形态推导，兼容旧 `[test.family.*]`）。
   familyCost : String
@@ -213,7 +213,7 @@ export record Suite(..) where
   suiteOwner : String
   -- | suite 的根（包 manifest 所在目录；family `dir` 相对它）。
   suiteRoot : String
-  -- | test 根（`<pkg>/test`）：fixture 路径、诊断投影与 `$VUNA_TEST_ROOT` 的基准。
+  -- | test 根（`<pkg>/tests`）：fixture 路径、诊断投影与 `$VUNA_TEST_ROOT` 的基准。
   suiteTestRoot : String
   -- | 仓库根（向上找到含 `[workspace]` 的 `vuna.toml`）：base、`.local`、runner 夹具都在这里。
   suiteRepoRoot : String
@@ -631,7 +631,7 @@ buildSuiteWithEntries path repoRoot entries =
                         (strOr "vuna" nameOpt)
                         (strOr "vuna" ownerOpt)
                         root
-                        "${root}/test"
+                        "${root}/tests"
                         repoRoot
                         (intOr 0 jobsOpt)
                         (intOr 300 timeoutOpt)
@@ -1193,7 +1193,7 @@ discoverFamily suite family =
 -- 对外入口
 -- ---------------------------------------------------------------
 -- ---------------------------------------------------------------
--- family manifest（`test/cases/<family>/case.toml`）
+-- family manifest（`tests/cases/<family>/case.toml`）
 -- ---------------------------------------------------------------
 -- | `[case]` 的共享元信息。
 record ManifestMeta where
@@ -1300,16 +1300,16 @@ parseManifestFamily suite name entries =
                             compileOn = boolOr True stages.msCompile
                             runOn = boolOr True stages.msRun
                             tags = append meta.mmTags $ append (matrixTags meta.mmMatrix) $ areaTags meta.mmAreas
-                          in OkC (Family meta.mmId suite.suiteOwner "test/cases/${name}/family" kind stages.msEntry interpOn checkOn compileOn runOn (interpOn && compileOn && runOn) tags (intOr suite.suiteDefaultTimeout policy.mpTimeout) policy.mpExclude policy.mpInclude meta.mmMatrix meta.mmAreas True meta.mmCost)
+                          in OkC (Family meta.mmId suite.suiteOwner "tests/cases/${name}/family" kind stages.msEntry interpOn checkOn compileOn runOn (interpOn && compileOn && runOn) tags (intOr suite.suiteDefaultTimeout policy.mpTimeout) policy.mpExclude policy.mpInclude meta.mmMatrix meta.mmAreas True meta.mmCost)
                 )
           )
     )
 
--- | 内部：扫描 `test/cases/*/case.toml`，追加带 `[family]` 的 family。
+-- | 内部：扫描 `tests/cases/*/case.toml`，追加带 `[family]` 的 family。
 appendManifestFamilies : Member nFs FsOp r => Suite -> Eff r (Check Suite)
 appendManifestFamilies suite =
   do
-    let casesDir = "${suite.suiteRoot}/test/cases"
+    let casesDir = "${suite.suiteRoot}/tests/cases"
     exists <- pathExistsDir casesDir
     if not exists then
       pure (OkC suite)
@@ -1346,7 +1346,7 @@ loadManifests suite casesDir (name :: rest) acc =
                   ErrC e => pure (ErrC e)
                   OkC family => loadManifests suite casesDir rest (family :: acc)
 
--- | 从包 manifest 的 `[test]` 默认值与 `test/cases` 的 family manifest 解析 suite。
+-- | 从包 manifest 的 `[test]` 默认值与 `tests/cases` 的 family manifest 解析 suite。
 export parsePackageTestFile : Member nFs FsOp r, Member nEnv EnvOp r => String -> Eff r (Check Suite)
 parsePackageTestFile path =
   do

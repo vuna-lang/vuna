@@ -181,7 +181,7 @@ goldenStages expectedText wantInterp wantCheck wantCompile wantCompare compileOk
       if wantInterp then
         [
           TObserve.withStageHint
-            (if Judge.checkPassed interpR then "" else "if this case needs compile+run, add its id to test/suite/interp-compile.txt")
+            (if Judge.checkPassed interpR then "" else "if this case needs compile+run, add its id to checks/ledger/interp-compile.txt")
             (TObserve.namedStage "interp" (Judge.observationOfEval interpR) [TExpect.EText expectedText])
         ]
       else

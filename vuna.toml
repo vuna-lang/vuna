@@ -8,7 +8,7 @@ members = ["packages/vunac", "packages/compiler-base", "packages/ir", "packages/
 [lint]
 preset = "recommended"
 max-warnings = 0
-exclude = ["test/**", "packages/*/test/**"]
+exclude = ["packages/*/tests/**"]
 
 [lint.rules]
 # #948：该规则在大文件上 O(n²)，全仓 lint 超出 300s 门禁预算。

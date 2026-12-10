@@ -63,13 +63,13 @@ firstMissingPath (path :: rest) =
     exists <- fsFileExists path
     if exists then firstMissingPath rest else pure (Just path)
 
--- | 内部：默认扫描（无参）跳过 `test/suite/fixtures/` 与 `test/cases/`。前者的 `.vuna` 是
+-- | 内部：默认扫描（无参）跳过 `tests/fixtures/` 与 `tests/cases/`。前者的 `.vuna` 是
 -- sidecar 拼进临时包的**片段**（只 import 同目录模块、没有自己的 manifest），用仓库根
 -- 上下文解析必然报 `LD_ModuleNotFound`；后者是位置敏感的 sidecar 夹具，源码行列本身就是
 -- 断言的一部分，格式化会移动 hover / edit 的位置。
 -- 显式传路径时也跳过：批量 `fmt packages/lsp` 不能改到位置敏感的夹具。
 fmtScanKeep : String -> Bool
-fmtScanKeep path = not (contains "/test/suite/fixtures/" path || contains "/test/cases/" path)
+fmtScanKeep path = not (contains "/tests/fixtures/" path || contains "/tests/cases/" path)
 
 -- | 内部：省略 PATH 时的默认目标——workspace 内所有包的 lib/app/test。
 --
@@ -92,11 +92,11 @@ fmtDefaultTargets _ =
             OkC pkgs =>
               do
                 targets <- existingTargets (concatMap packageTargets pkgs) []
-                pure (if length targets == 0 then err "no vuna sources found in workspace at ${dir} (looked for lib/, app/, test/ under each package); pass PATH explicitly" else OkC targets)
+                pure (if length targets == 0 then err "no vuna sources found in workspace at ${dir} (looked for lib/, app/, tests/ under each package); pass PATH explicitly" else OkC targets)
 
 -- | 内部：一个包的三个源码目录候选（不判存在）。
 packageTargets : Package -> List String
-packageTargets pkg = ["${packageDir pkg}/lib", "${packageDir pkg}/app", "${packageDir pkg}/test"]
+packageTargets pkg = ["${packageDir pkg}/lib", "${packageDir pkg}/app", "${packageDir pkg}/tests"]
 
 -- | 内部：过滤出真实存在的目录（文件与缺失项都丢掉）。
 existingTargets : Member nFs FsOp r => List String -> List String -> Eff r (List String)

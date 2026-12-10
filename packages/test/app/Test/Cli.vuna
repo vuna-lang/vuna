@@ -186,8 +186,8 @@ testRun parsed jobs timeout exec dir =
               case workspace.workspaceRoot of
                 Just pkg =>
                   do
-                    hasTest <- pathExistsDir "${packageDir pkg}/test"
-                    if hasTest || List.length workspace.workspaceMembers > 0 then runCombined parsed jobs timeout exec (flagSet parsed "pkg-tests-only") (skipPkgTests parsed) (pkg :: workspace.workspaceMembers) dir else toolError "test directory not found: ${packageDir pkg}/test"
+                    hasTest <- pathExistsDir "${packageDir pkg}/tests"
+                    if hasTest || List.length workspace.workspaceMembers > 0 then runCombined parsed jobs timeout exec (flagSet parsed "pkg-tests-only") (skipPkgTests parsed) (pkg :: workspace.workspaceMembers) dir else toolError "test directory not found: ${packageDir pkg}/tests"
                 Nothing =>
                   case workspace.workspaceMembers of
                     [] => toolFailure "workspace has no packages"
@@ -398,12 +398,12 @@ auditLedger _parsed =
                   ErrC e => toolFailure (diagText e)
                   OkC cases =>
                     do
-                      ledger <- Features.parseLedgerFile "test/features.toml"
+                      ledger <- Features.parseLedgerFile "checks/ledger/features.toml"
                       case ledger of
                         ErrC e => toolFailure (diagText e)
                         OkC l =>
                           do
-                            baselineText <- fsReadFile "test/suite/costs.baseline"
+                            baselineText <- fsReadFile "checks/ledger/costs.baseline"
                             let
                               ids = map caseIdOfCase cases
                               problems = Features.ledgerProblems l ids

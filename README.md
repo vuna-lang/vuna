@@ -103,7 +103,7 @@ vuna check (<entry.vuna> | <package-dir>)
 vuna build [--release] [--continue-on-error] (<entry.vuna> | <package-dir>)  # 构建包的模块状态库（写接口 / 闭合载荷），不跑 codegen / 链接
 vuna pack [--no-compile] [--out DIR] [PKG-DIR]  # 默认 `<PKG-DIR>/.output`；跑 build.sh → 输出目录/bin/<包名>
 vuna lint [--fix] [--format text|json|github|sarif] [PATH]...
-vuna test [DIR] [--list|--filter PAT|--verbose|--fail-fast]  # 运行 test/Typed/*.vuna
+vuna test [DIR] [--list|--filter PAT|--verbose|--fail-fast]  # 运行 tests/Typed/*.vuna
 vuna run [DIR] [--package NAME] [--no-build] [--release] [-- ARGS...]    # 增量 build + 执行 .output/bin/<包名>
 vuna fmt [--check] [PATH]...
 vuna repl [FILE|DIR|MODULE]               # 自动签名 / 行编辑（方向键/Ctrl-R）/ 颜色 / :load 文件|目录|模块
@@ -141,13 +141,13 @@ manifest，不向上找。命令语义与包格式
 │   ├── toolkit/        # 共享工具库（索引 / 解释器 / 文档 / CLI 参数）
 │   ├── plugin-kit/     # 命令面数据模型与 describe 协议
 │   ├── fmt/ lint/ lsp/ repl/  # 命令插件
-│   ├── test/           # 测试引擎通用层
+│   ├── test/            # 测试引擎通用层
 │   ├── dev/            # vuna-dev：测试账本 / obs / 错误码 / IR dump
 │   ├── json/           # vuna-json
 │   └── obs/            # vuna-obs
 ├── seed-native/      # vunac 入口闭包的多文件自举信任锚点（生成物，禁止手改）
 ├── wasm-host/ # wasm 产物的 WASI preview1 宿主（Node / 浏览器共用）+ Node loader
-├── test/      # suite driver 清单 + runner 夹具/全局名单（各包 test/ 有自己的 suite）
+├── checks/ledger/ # 测试账本与 suite 全局名单（各包 tests/ 有自己的 suite）
 ├── bench/     # 生成程序与编译器基准（nix run .#vuna-bench / .#vuna-perf / .#vuna-artifacts）
 ├── .agents/   # AI 规则（rules/）与场景技能（skills/）
 ├── vscode/    # VSCode 扩展（语法高亮 + LSP 客户端 + lint/fmt/check/build；提交 dist/）

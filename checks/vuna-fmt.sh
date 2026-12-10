@@ -8,5 +8,5 @@ set -eu
 OUT=${1:?usage: vuna-fmt.sh OUT}
 : "${VUNA:?VUNA 未设置}"
 
-# 省略 PATH = workspace 内所有包的 lib/app/test（含 test/fixtures 夹具；cases 夹具自动跳过）。
+# 省略 PATH = workspace 内所有包的 lib/app/test（含 tests/fixtures 夹具；cases 夹具自动跳过）。
 "$VUNA" fmt --check

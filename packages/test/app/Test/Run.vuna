@@ -1,6 +1,6 @@
 -- | `vuna test`（suite 模式）的原生执行器：发现用例、并行调度、单 case 执行与结果汇总。
 --
--- 数据流：`test/cases` family manifest → [Test.App.Suite.discoverCases] → 本模块执行每个 case →
+-- 数据流：`tests/cases` family manifest → [Test.App.Suite.discoverCases] → 本模块执行每个 case →
 -- 结果 / 汇总 / JSON。golden / error / runtime / seed 有 case 私有目录；lint /
 -- check / fix 全进程内、不建 case 目录。用例模型在 [Test.App.Suite]，进程内执行在
 -- [Test.App.InProc]，期望值比对在 [Test.App.Expect]。
@@ -710,7 +710,7 @@ not False = True
 -- 耗时表做 LPT 分桶：重 case 优先放到当前负载最小的 worker。
 -- worker 各自读同一份耗时表，确定性地算出同一组 bins，再取自己的 bin。
 --
--- 耗时表有两层：入库的 `test/suite/costs.baseline`（CI 与全新 checkout 的初值）与
+-- 耗时表有两层：入库的 `checks/ledger/costs.baseline`（CI 与全新 checkout 的初值）与
 -- `.local/test-suite/costs.tsv`（本机实测，覆盖基线）。写入时**按 case id 合并**，
 -- 不整文件覆盖——`--all` 依次跑各包 suite，覆盖写会让前面的 suite 丢掉权重。
 -- ---------------------------------------------------------------
@@ -720,7 +720,7 @@ costsPath env = "${env.envRoot}/.local/test-suite/costs.tsv"
 
 -- | 内部：入库的调度权重基线（`.local` 表优先）。
 costsBaselinePath : Env -> String
-costsBaselinePath env = "${env.envRoot}/test/suite/costs.baseline"
+costsBaselinePath env = "${env.envRoot}/checks/ledger/costs.baseline"
 
 -- | 内部：读一份 `id<TAB><ms>` 表；文件不存在时给空列表。
 readCostFile : Member nFs FsOp r => String -> Eff r (List (String, Int))
@@ -977,8 +977,8 @@ changedPaths env rev =
 -- | 内部：该改动是否影响所有 case（包源码 / 执行器配置）；测试夹具按 case 精确匹配。
 isGlobalChange : String -> Bool
 isGlobalChange path =
-  (startsWith "packages/" path && not (contains "/test/" path))
-    || path == "vuna.toml" || startsWith "test/suite" path
+  (startsWith "packages/" path && not (contains "/tests/" path))
+    || path == "vuna.toml" || startsWith "checks/ledger/" path
 
 -- | 内部：两个路径是否互相沾到（相等、互为前缀）。
 pathTouches : String -> String -> Bool
@@ -1351,7 +1351,7 @@ anyText texts rel =
 dropTrailingSlash : String -> String
 dropTrailingSlash s = if endsWith "/" s then substring 0 (byteLength s - 1) s else s
 
--- | 内部：路径取 `cases/<族>/` 前缀（`test/cases/...` 与 `packages/*/test/cases/...` 同口径）。
+-- | 内部：路径取 `cases/<族>/` 前缀（`tests/cases/...` 与 `packages/*/tests/cases/...` 同口径）。
 familyDirPrefix : String -> String
 familyDirPrefix rel = if contains "cases/" rel then familyPrefix rel else rel
 
@@ -1564,12 +1564,12 @@ runSuite opts suite =
     (sessionNew "")
     (\sess => if opts.suiteAudit then auditSuite opts suite else if opts.suiteWatch then watchSuite sess opts suite else runSuiteOnce sess opts suite)
 
--- | 读取只能编译执行的 case 名单（`test/suite/interp-compile.txt`，每行一个 case id；
+-- | 读取只能编译执行的 case 名单（`checks/ledger/interp-compile.txt`，每行一个 case id；
 -- `#` 开头与空行忽略）。
 readInterpCompile : Member nFs FsOp r => String -> Eff r (List String)
 readInterpCompile root =
   let
-    path = "${root}/test/suite/interp-compile.txt"
+    path = "${root}/checks/ledger/interp-compile.txt"
   in do
     exists <- pathExistsFile path
     if not exists then

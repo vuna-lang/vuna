@@ -1,7 +1,7 @@
 -- | 产品命令的接线表：路径 → 实现。
 --
 -- 分发只查这张表，不再按首段字符串写 `case` 链；命令的元数据仍在 [Vuna.Toolchain.Commands]。
--- 表里每一条都显式写出路径，`test/suite` 的 `cli` 章节逐条跑 `vuna help <path>` 与
+-- 表里每一条都显式写出路径，suite 的 `cli` 章节逐条跑 `vuna help <path>` 与
 -- 分组命令，漏接线会红。
 module Vuna.Toolchain.Wiring where
 

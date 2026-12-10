@@ -1,0 +1,57 @@
+[case]
+id = "steps_native/14_cli_removed"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[policy]
+timeout = 300
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" compile --package $VUNA_SUITE_ROOT/packages/vunac/tests/cases/run/family/01_arithmetic/01_arithmetic.vuna 2>&1"]
+merge = true
+timeout = 300
+exit = "nonzero"
+out-contains = ["error"]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" compile --root lib $VUNA_SUITE_ROOT/packages/vunac/tests/cases/run/family/01_arithmetic/01_arithmetic.vuna \"$TMPDIR/removed-1\" 2>&1"]
+merge = true
+timeout = 300
+exit = 2
+out-contains = ["removed"]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check --root lib $VUNA_SUITE_ROOT/packages/vunac/tests/cases/run/family/01_arithmetic/01_arithmetic.vuna 2>&1"]
+merge = true
+timeout = 300
+exit = 2
+out-contains = ["removed"]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" compile --split \"$TMPDIR/removed-2\" $VUNA_SUITE_ROOT/packages/vunac/tests/cases/dt_pkg/01_exec 2>&1"]
+merge = true
+timeout = 300
+exit = 2
+out-contains = ["removed"]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" pack --split \"$TMPDIR/removed-3\" $VUNA_SUITE_ROOT/packages/vunac/tests/cases/dt_pkg/01_exec 2>&1"]
+merge = true
+timeout = 300
+exit = 2
+out-contains = ["removed"]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" seed \"$TMPDIR/removed-4\" $VUNA_SUITE_ROOT/packages/vunac/tests/cases/dt_pkg/01_exec 2>&1"]
+merge = true
+timeout = 300
+exit = 2
+out-contains = ["removed"]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" seed 2>&1"]
+merge = true
+timeout = 300
+exit = 2
+out-contains = ["removed"]
+

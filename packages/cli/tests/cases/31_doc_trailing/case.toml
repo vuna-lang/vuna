@@ -1,0 +1,32 @@
+[case]
+id = "steps_native/31_doc_trailing"
+executor = "Exec.Doc"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+input-package = "packages/toolchain/tests/cases/doc/04_trailing"
+params = { op = "html" }
+exit = 0
+out-contains = [
+  "limit trailing.",
+  "Empty trailing (line comment).",
+  "Full trailing (block comment).",
+  "px trailing.",
+  "area trailing.",
+  "Leading doc wins.",
+]
+out-not-contains = ["trailing doc that must lose.", "普通注释"]
+
+[[observe]]
+input-package = "packages/toolchain/tests/cases/doc/04_trailing"
+params = { op = "check-ok" }
+exit = 0
+out-contains = ["docstrings ok"]

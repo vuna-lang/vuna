@@ -1,0 +1,18 @@
+[case]
+id = "steps_native/44r_lsp_test_ctx"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "d=\"$TMPDIR/lsp-test-ctx\"; rm -rf \"$d\"; mkdir -p \"$d/tests/Typed\"; printf '[package]\\nname = \"lsp-test-ctx\"\\n\\n[dependencies]\\nvuna-base = \"%s\"\\n\\n[test-dependencies]\\nvuna-test = \"%s\"\\n' \"$VUNA_BASE\" \"$VUNA_SUITE_ROOT/packages/test\" > \"$d/vuna.toml\"; printf 'module Typed.Probe where\\n\\nimport Base\\nimport Test.Case\\n\\nexport cases : List Case\\ncases = []\\n' > \"$d/tests/Typed/Probe.vuna\"; log=\"$TMPDIR/lsp-test-ctx.log\"; esc() { sed -e 's/$/\\\\n/' \"$1\" | tr -d '\\n'; }; fr() { printf 'Content-Length: %s\\r\\n\\r\\n%s' \"$(printf '%s' \"$1\" | wc -c)\" \"$1\"; }; uri=\"file://$d/tests/Typed/Probe.vuna\"; init=$(printf '{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"processId\":null,\"rootUri\":\"file://%s\",\"capabilities\":{}}}' \"$d\"); open=$(printf '{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didOpen\",\"params\":{\"textDocument\":{\"uri\":\"%s\",\"languageId\":\"vuna\",\"version\":1,\"text\":\"%s\"}}}' \"$uri\" \"$(esc \"$d/tests/Typed/Probe.vuna\")\"); { fr \"$init\"; fr '{\"jsonrpc\":\"2.0\",\"method\":\"initialized\",\"params\":{}}'; fr \"$open\"; sleep 0.5; fr '{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"shutdown\",\"params\":null}'; fr '{\"jsonrpc\":\"2.0\",\"method\":\"exit\",\"params\":null}'; } | ( cd \"$d\" && \"$VUNA\" lsp >\"$log\" 2>/dev/null ); grep -o '\"diagnostics\":\\[[^]]*\\]' \"$log\" | tail -1 | sed 's/^\"diagnostics\"://'"]
+merge = true
+timeout = 300
+out-equals = "[]"
+exit = 0

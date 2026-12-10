@@ -58,7 +58,7 @@ Loader → Elab → Core ──Lowering──> IR ──Vuna.Target.Ocaml.{Decl,
 | 依赖方向 | `Vuna.Ir.*` 是独立包 `vuna-ir`，只依赖 `vuna-base` 与 `vunac-base`（位置 / 诊断 / 内建符号表）；跨包可见性由 `[export]` 管，包内没有 `[layers]` 层表。native / wasm 只吃 IR；上游的唯一消费者是 `Lowering.Program`（Core → IR）与 `Lowering.Checks`（Core 侧检查） | `checks.ir-boundary`（正向断言与 IR 形状）+ `packages/ir/vuna.toml` 的 `[dependencies]` |
 | 名字 | IR 节点里只有**源码名**与**闭合的运行时符号**（`IrRt` / `IrRtApp`；符号是 `Ir.Sym.IrRtSym`，节点里没有目标文本）；`v_` / `t_` / `C_` / `f_` 前缀、转义、`Unit.` 限定、运行时表达式都属于后端 | 同上 + review |
 | 数据 | IR 只有确定性纯数据（`String` / `Int` / `Bool` / `List` / `Pair` / `Maybe` / `Span` 与闭合符号枚举 `IrRtSym`）：不含闭包、`HashMap`、`Value`、`Term` | `Vuna.Ir.Model` 的 import 面 |
-| 编码 | 跨进程边界只用 `Vuna.Ir.Codec`（`Vunac.Base.Encoding` 的规范字节文法）；`encode` / `decode` 必须往返（`packages/ir/test/Typed/Codec.vuna`） | `vuna test packages/ir` |
+| 编码 | 跨进程边界只用 `Vuna.Ir.Codec`（`Vunac.Base.Encoding` 的规范字节文法）；`encode` / `decode` 必须往返（`packages/ir/tests/Typed/Codec.vuna`） | `vuna test packages/ir` |
 
 ## 数据模型（`Vuna.Ir.Model`）
 
@@ -358,7 +358,7 @@ OCaml 仍用 `Effect.Deep` 作为差分 oracle。IR 侧只有一处 CPS，机器
 - 名字、层、kind、**作用域**（`psScope`：`PsTerm` / `PsDef` / `PsGroup` / `PsUnit` /
   `PsProgram`）与**缓存粒度**（`psCache`：`PcModule` / `PcProgram`）声明在
   `Vuna.Ir.PassTable`（`PassSpec`，纯数据）；不变量是「整程序 pass 只能 `PcProgram`，
-  其余 `PcModule`」，由 `packages/ir/test/Typed/Passes.vuna` 锁住。`passSpan` 把一步
+  其余 `PcModule`」，由 `packages/ir/tests/Typed/Passes.vuna` 锁住。`passSpan` 把一步
   求值放进 `ph:"X"` 跨度，事件名 `vuna.pass.<name>`。
 - **级别**是 `OptLevel`（`Opt0..Opt3`）+ `OptConfig`（内联尺寸 / 预算、克隆上限的唯一真源）；
   级别只选管线集合与预算。native 的顺序声明是 `Target.Native.Module.nativePipeline`
@@ -370,8 +370,8 @@ OCaml 仍用 `Effect.Deep` 作为差分 oracle。IR 侧只有一处 CPS，机器
   `ir.*` / `wasm.*` / `native.*`。它是 **dump 选择器，不是执行器**：整条链照常跑，只打印
   点名步骤之后的文本。链上每一步的输入形状由前一步的输出产生，跳过中间步骤没有可定义的
   产物。
-- 单步的可观察性质只有**幂等**，且只在少数 pass 上有依据（`packages/ir/test/Typed/Passes.vuna`
-  与 `packages/vunac/test/Typed/Inline.vuna`）：`ir.tail.annotate` 幂等；`native.ir-simplify`
+- 单步的可观察性质只有**幂等**，且只在少数 pass 上有依据（`packages/ir/tests/Typed/Passes.vuna`
+  与 `packages/vunac/tests/Typed/Inline.vuna`）：`ir.tail.annotate` 幂等；`native.ir-simplify`
   幂等；`native.alias` 近似幂等；`wasm.anf` **不幂等**（fresh 编号从高一位开始）。
 - 三层链的 `psCheckAfter` 都已消费：`Passes.checkPassAfter` 跑
   `Ir.Validate.validateScopedDefs`（定义名唯一 + `IrVar` 作用域），失败信息带 pass 名。
@@ -385,9 +385,9 @@ OCaml 仍用 `Effect.Deep` 作为差分 oracle。IR 侧只有一处 CPS，机器
 - 后端没有固定步数预算：IR 上每个节点一次结构递归。
 - Lowering 的预算按项规模派生（`lowerBudgetFor size = 8 * size + 512`，只防项本身有病），
   因此深层嵌套的单定义体（如 150 层嵌套应用）不会误报 `IC_FuelExhausted (codegen)`。
-- 回归夹具：`packages/vunac/test/cases/dt_deep`（150 层嵌套应用），由
-  `packages/vunac/test/cases/103_ir_*/case.toml`（深层项与 IR dump）与
-  `packages/vunac/test/cases/104_ir_*/case.toml`（符号 → 文本映射）以及
+- 回归夹具：`packages/vunac/tests/cases/dt_deep`（150 层嵌套应用），由
+  `packages/vunac/tests/cases/103_ir_*/case.toml`（深层项与 IR dump）与
+  `packages/vunac/tests/cases/104_ir_*/case.toml`（符号 → 文本映射）以及
   `checks.ir-boundary` 一起守住。
 
 ## 跨进程编码（`Vuna.Ir.Codec`）
@@ -402,7 +402,7 @@ wasm 后端插件是独立进程，IR 必须能落成字节再读回（协议见
 - 载荷**没有版本字段**：字段按位置编码，增删字段直接改变字节布局。旧载荷不会静默误读
   ——形状 / 尾随字节校验失败时 `decode*` 返回 `Nothing`；读侧因此必须与写侧同源
   （后端插件与编译器同一份构建，seed 用 rotation 跟上）；
-- 往返夹具在 `packages/ir/test/Typed/Codec.vuna`（全部构造子 + 单元 + 截断拒绝）；
+- 往返夹具在 `packages/ir/tests/Typed/Codec.vuna`（全部构造子 + 单元 + 截断拒绝）；
 - 诊断走 `Vunac.Base.Diagnostic.Codec`，与 IR 载荷分离：编译器只解码诊断，不把后端的
   目标文本读回来。
 

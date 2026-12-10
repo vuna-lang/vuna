@@ -22,9 +22,9 @@ pkgs.writeShellScriptBin "vuna-run-tests" ''
   set -eu
   export PATH="${lib.makeBinPath (tools ++ [ vuna-native-ir ])}:$PATH"
   repo=$PWD
-  while [ ! -f "$repo/test/features.toml" ]; do
+  while [ ! -f "$repo/checks/ledger/features.toml" ]; do
     if [ "$repo" = "/" ]; then
-      echo "vuna-run-tests: 找不到 test/features.toml（请从 vuna 仓库内运行）" >&2
+      echo "vuna-run-tests: 找不到 checks/ledger/features.toml（请从 vuna 仓库内运行）" >&2
       exit 2
     fi
     repo=$(dirname "$repo")
