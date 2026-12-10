@@ -8,13 +8,13 @@ areas = ["toolchain", "tests"]
 timeout = 300
 
 [[observe]]
-exec = ["$VUNA", "check", "$VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m40_virtual_ws"]
+exec = ["$VUNA", "check", "$VUNA_SUITE_ROOT/packages/cli/test/cases/packages/m40_virtual_ws"]
 merge = true
 exit = 0
 out-not-contains = ["[PKG_"]
 
 [[observe]]
-exec = ["$VUNA", "pack", "--out", "$TMPDIR/vws", "$VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m40_virtual_ws"]
+exec = ["$VUNA", "pack", "--out", "$TMPDIR/vws", "$VUNA_SUITE_ROOT/packages/cli/test/cases/packages/m40_virtual_ws"]
 merge = true
 exit = 0
 out-contains = ["skipped (library): wmlib"]
@@ -26,7 +26,7 @@ exit = 0
 out-contains = ["hello from wmapp"]
 
 [[observe]]
-exec = ["$VUNA", "run", "$VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m40_virtual_ws", "--"]
+exec = ["$VUNA", "run", "$VUNA_SUITE_ROOT/packages/cli/test/cases/packages/m40_virtual_ws", "--"]
 merge = true
 exit = 0
 out-contains = ["hello from wmapp"]

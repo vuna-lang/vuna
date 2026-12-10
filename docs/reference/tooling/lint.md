@@ -27,7 +27,7 @@ vuna lint --list | --explain <RULE>
   `packages/lsp/lib/Vuna/Lsp/Diagnostics.vuna`。
 - 退出码：0 = 无 error 且 warning 未超 `max-warnings`；1 = 有 error / warning 超限；2 = 用法、
   配置、读盘、解析或 fixity 上下文错误。error/warning 由规则配置决定。
-- 目录会递归收集 `.vuna`（遵守 `.gitignore`，并跳过生成物 / corpus）；重复路径去重，顺序保持
+- 目录会递归收集 `.vuna`（遵守 `.gitignore`，并跳过生成物 / cases）；重复路径去重，顺序保持
   用户/目录顺序。
 - `exclude` 只在**目录展开**时生效：pattern 相对声明它的 manifest 目录，候选路径先 lexical
   归一（`./`、`//`、`a/../b`、尾 `/` 不影响结果）；显式点名的文件总是 lint，不受 `exclude`
@@ -262,7 +262,7 @@ clause（多 alt 拆分）；外层是嵌套 alt 时该 alt 是父 case 的最�
   `(name :: [])` 位于模板插值 `${...}` 内，规则跳过；这 4 处已手工改写为 `[name]`。
 - 显式 `Cons` / `Nil` 不属于本规则：它们是普通构造子名，`--fix` 在没有期望类型时会按
   `Base.Data.List` 展开（换族）。语料中 `dt/67` / `dt_err/70` 的显式 `Cons`/`Nil` 与
-  `dt_base/53` 的裸 `Nil` 因此不在 lint 报告范围内；corpus 也不在 `checks.vuna-lint` 门禁内。
+  `dt_base/53` 的裸 `Nil` 因此不在 lint 报告范围内；cases 也不在 `checks.vuna-lint` 门禁内。
 
 ### `pair-sugar`
 
@@ -323,10 +323,10 @@ clause（多 alt 拆分）；外层是嵌套 alt 时该 alt 是父 case 的最�
 
 包 manifest 的 `[test.family.*]` 里有两个 family：`lint`（kind `lint`）与 `fix`（kind `fix`）。
 
-- `packages/lint/test/corpus/lint/*.vuna` + `.out`：报告 golden 与退出码，覆盖 dispatch 两条
+- `packages/lint/test/cases/lint/*.vuna` + `.out`：报告 golden 与退出码，覆盖 dispatch 两条
   规则、Bool 变量 if 的 clause/alt 报告与不报形态、`list-literal`、`pair-sugar`、`nat-literal`
   的正例与「不报」形态。
-- `packages/lint/test/corpus/fix/*.vuna` + `.expected`：`--fix` 产物与二次运行幂等。
+- `packages/lint/test/cases/fix/*.vuna` + `.expected`：`--fix` 产物与二次运行幂等。
 - `packages/cli/test/cases/39_lint_*/case.toml`：`vuna.toml [lint]`、源码抑制、`--format json`
   （含结束位置与 fixable）、「未知规则只由 lint 认领、`vuna check` 仍通过」、`--select` /
   `--fix` / 幂等 / 修完 `check` 通过。

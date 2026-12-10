@@ -36,7 +36,7 @@
 ## 分类细则
 
 - **源代码（`packages/vunac/`、`packages/base/`、`packages/cli/`）**：上面的表全部适用。删行是安全的。
-- **测试夹具（`test/corpus/**/*.vuna`）**：注释只写「这条用例锁什么行为」。
+- **测试夹具（`test/cases/**/*.vuna`）**：注释只写「这条用例锁什么行为」。
   **行数不可变**——`.diag.json` 里存了 `(line, col)`，改写必须就地替换，不能增删行
   （需要增删时同步重新 `--bless-diag`）。
 - **`packages/*/test/cases/<name>/case.toml`**：头注释只写章节主题与断言面。

@@ -1,0 +1,12 @@
+[case]
+id = "effect_wasm"
+cost = "fast"
+areas = ["codegen-ocaml", "codegen-wasm", "compiler-core", "ir", "runtime"]
+matrix = "effect-wasm"
+tags = ["effect"]
+
+[family]
+kind = "auto"
+entry = "${case_name}.vuna"
+interp = false
+check = true

@@ -8,13 +8,13 @@ areas = ["tests"]
 timeout = 300
 
 [[observe]]
-exec = ["$VUNA", "check", "$VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_deep"]
+exec = ["$VUNA", "check", "$VUNA_SUITE_ROOT/packages/vunac/test/cases/dt_deep"]
 merge = true
 exit = 0
 out-not-contains = ["IC_FuelExhausted"]
 
 [[observe]]
-exec = ["$VUNA", "compile", "--target", "ocaml", "$VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_deep", "$TMPDIR/out"]
+exec = ["$VUNA", "compile", "--target", "ocaml", "$VUNA_SUITE_ROOT/packages/vunac/test/cases/dt_deep", "$TMPDIR/out"]
 merge = true
 exit = 0
 file-exists = ["$TMPDIR/out/Main.ml"]

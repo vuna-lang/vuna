@@ -1,0 +1,1 @@
+cases/lint/family/14_nested_alt/14_nested_alt.vuna:6:7: [LN_DispatchLift] dispatch-lift: dispatch on `w` can be lifted into the enclosing pattern

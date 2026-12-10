@@ -448,8 +448,12 @@ sidecarInventoryGo pkg casesDir (name :: rest) acc =
       else
         do
           text <- fsReadFile file
-          let scoped = scopeSidecar (ownerOf pkg) (CaseToml.parseSidecar "${casesDir}/${name}" (packageDir pkg) text)
-          sidecarInventoryGo pkg casesDir rest (sidecarInventoryLine scoped :: acc)
+          if isFamilyManifestText text then
+            sidecarInventoryGo pkg casesDir rest acc
+          else
+            let
+              scoped = scopeSidecar (ownerOf pkg) (CaseToml.parseSidecar "${casesDir}/${name}" (packageDir pkg) text)
+            in sidecarInventoryGo pkg casesDir rest (sidecarInventoryLine scoped :: acc)
 
 -- | 内部：一个 sidecar 的行。
 sidecarInventoryLine : CaseToml.Sidecar -> String
@@ -634,6 +638,19 @@ lastSegment (x :: rest) = lastSegment rest
 -- ---------------------------------------------------------------
 -- 物化
 -- ---------------------------------------------------------------
+-- | 内部：`case.toml` 是否声明了 `[family]`（family manifest 由 suite 发现，不是单 case）。
+isFamilyManifestText : String -> Bool
+isFamilyManifestText text = anyLine isFamilyLine (lines text)
+
+-- | 内部：一行是否是 `[family]` 段。
+isFamilyLine : String -> Bool
+isFamilyLine line = trim line == "[family]"
+
+-- | 内部：列表里是否存在命中行。
+anyLine : (String -> Bool) -> List String -> Bool
+anyLine _ [] = False
+anyLine pred (x :: rest) = if pred x then True else anyLine pred rest
+
 -- | 内部：发现 `test/cases/<name>/case.toml` 侧车。
 discoverSidecars : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PkgTestOpts -> Package -> Eff r (List CaseToml.Sidecar)
 discoverSidecars opts pkg =
@@ -673,16 +690,19 @@ discoverSidecar opts pkg casesDir name =
       else
         do
           text <- fsReadFile file
-          let
-            parsed = CaseToml.parseSidecar "${casesDir}/${name}" (packageDir pkg) text
-            sidecar = scopeSidecar (ownerOf pkg) parsed
-          if not (idAllowed opts.pkgIds sidecar.scId) then
+          if isFamilyManifestText text then
             pure Nothing
           else
-            do
-              skip <- probeSidecar sidecar
-              let scoped = { sidecar | scSkip = skip }
-              pure (if matchesSidecarFilter opts.pkgFilters scoped.scId then Just scoped else Nothing)
+            let
+              parsed = CaseToml.parseSidecar "${casesDir}/${name}" (packageDir pkg) text
+              sidecar = scopeSidecar (ownerOf pkg) parsed
+            in if not (idAllowed opts.pkgIds sidecar.scId) then
+              pure Nothing
+            else
+              do
+                skip <- probeSidecar sidecar
+                let scoped = { sidecar | scSkip = skip }
+                pure (if matchesSidecarFilter opts.pkgFilters scoped.scId then Just scoped else Nothing)
 
 -- | 内部：sidecar id 归到 owner 下（`[case].id` 已带 owner 前缀时原样保留）。
 scopeSidecar : String -> CaseToml.Sidecar -> CaseToml.Sidecar

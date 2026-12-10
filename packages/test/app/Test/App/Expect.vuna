@@ -65,7 +65,7 @@ projFile testRoot base caseRel file =
           let
             f1 = stripPrefixOf "test/" file
             f2 = replaceText "/./" "/" f1
-          in if f2 == f1 && not (startsWith "corpus/" f2) then
+          in if f2 == f1 && not (startsWith "corpus/" f2) && not (startsWith "cases/" f2) then
             let
               rel = stripPrefixOf "./" f2
             in if caseRel == "" then rel else "${caseRel}/${rel}"

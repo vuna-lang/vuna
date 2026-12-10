@@ -12,12 +12,12 @@ root = "repo"
 timeout = 300
 
 [[observe]]
-input-package = "packages/cli/test/corpus/packages/01_workspace"
+input-package = "packages/cli/test/cases/packages/01_workspace"
 params = { op = "html" }
 exit = 0
 out-contains = ["Vuna.Hello"]
 
 [[observe]]
-input-package = "packages/cli/test/corpus/packages/01_workspace"
+input-package = "packages/cli/test/cases/packages/01_workspace"
 params = { op = "deterministic" }
 exit = 0

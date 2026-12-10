@@ -129,7 +129,7 @@ workspace 根是多包时 `--out DIR` 落在 `DIR/<包名>`，最终二进制是
 
 ## codegen 夹具基线
 
-codegen 健康由**固定夹具**度量：`packages/vunac/test/corpus/codegen/` 是冻结的包（data /
+codegen 健康由**固定夹具**度量：`packages/vunac/test/cases/codegen/` 是冻结的包（data /
 多构造子、case、record、class / instance / deriving、as-pattern、where / let 多 clause、List
 结构递归、Int 相等、零参定义、动作 / do、`prim_*` 的 `Eff` 包装、跨模块 split）。
 `checks.vuna-metrics` 用 `vuna pack --no-compile` 生成它，剔除标准库 / 内建模块与 runtime

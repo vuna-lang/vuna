@@ -17,7 +17,7 @@ exit = 1
 out-contains = ["= expected: Core.Int", "= found: Core.String", "= trace[unify]:"]
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" check $VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_err/28_multi_clause_coverage.vuna --error-format human 2>&1"]
+exec = ["sh", "-c", "\"$VUNA\" check $VUNA_SUITE_ROOT/packages/vunac/test/cases/dt_err/family/28_multi_clause_coverage/28_multi_clause_coverage.vuna --error-format human 2>&1"]
 merge = true
 exit = 1
 out-contains = ["missing (Nat.Succ _)"]

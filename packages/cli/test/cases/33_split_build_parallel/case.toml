@@ -9,7 +9,7 @@ isolation = "private"
 timeout = 300
 
 [[observe]]
-exec = ["$VUNA", "compile", "--target", "ocaml", "$VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/01_workspace", "$TMPDIR/d"]
+exec = ["$VUNA", "compile", "--target", "ocaml", "$VUNA_SUITE_ROOT/packages/cli/test/cases/packages/01_workspace", "$TMPDIR/d"]
 merge = true
 exit = 0
 

@@ -1,0 +1,10 @@
+[case]
+id = "term_err"
+cost = "fast"
+areas = ["compiler-core", "compiler-frontend"]
+matrix = "tool"
+tags = ["term", "error"]
+
+[family]
+kind = "check-error"
+entry = "${case_name}.vuna"

@@ -20,7 +20,7 @@ check 的唯一登记是 `checks/cases/<name>/case.toml`；`checks/meta.toml` �
   tag 保留门禁语义。
 - `[[observe]]`：脚本 / `nix build` 等执行步骤，由 `Test.Exec` 执行，断言走
   `Test.Expect` / `Test.Observe`。
-- `[suite]`：family / corpus 切片，`areas` / `costs` / `backends` / `owners` / `min-cases` /
+- `[suite]`：family 切片，`areas` / `costs` / `backends` / `owners` / `min-cases` /
   `shards` / `verify-compile` 选择 `vuna test --all --no-pkg-tests --inventory` 的 case；
   plan 产生 `id@i/N`，执行时把桶内 id 写进 `ids.txt`，调用
   `vuna test --all --no-pkg-tests --ids-file`。

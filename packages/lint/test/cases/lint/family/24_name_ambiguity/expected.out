@@ -1,0 +1,3 @@
+cases/lint/family/24_name_ambiguity/24_name_ambiguity.vuna:13:5: [LN_NatLiteral] nat-literal: nat construction can be written as `1`
+cases/lint/family/24_name_ambiguity/24_name_ambiguity.vuna:15:5: [LN_PairSugar] pair-sugar: pair construction can be written as `(Int, Int)`
+cases/lint/family/24_name_ambiguity/24_name_ambiguity.vuna:16:5: [LN_PairSugar] pair-sugar: pair construction can be written as `(1, 2)`

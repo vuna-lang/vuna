@@ -12,7 +12,7 @@ root = "repo"
 timeout = 300
 
 [[observe]]
-input-package = "packages/toolchain/test/corpus/doc/01_export"
+input-package = "packages/toolchain/test/cases/doc/01_export"
 params = { op = "html" }
 exit = 0
 out-contains = ["id='visible'"]

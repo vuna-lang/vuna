@@ -1,6 +1,0 @@
-# Core 恒注入；Base 必须显式 import。本包依赖 base 但不 import，`length` 仍不可见。
-[package]
-name = "fix-113-core-only-no-base"
-
-[dependencies]
-vuna-base = "../../../../../../packages/base"

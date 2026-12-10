@@ -12,7 +12,7 @@ isolation = "private"
 timeout = 300
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/c32-pkg\" \"$TMPDIR/c32-cache\" \"$TMPDIR/c32-clean\" \"$TMPDIR/c32-out2\"; cp -r $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m34_summary \"$TMPDIR/c32-pkg\"; for mf in \"$TMPDIR/c32-pkg\"/*/vuna.toml; do sed -i \"s|^vuna-base = .*|vuna-base = \\\"$VUNA_BASE\\\"|\" \"$mf\"; done; TMPDIR=\"$TMPDIR/c32-cache\" \"$VUNA\" pack --no-compile --out \"$TMPDIR/c32-clean\" \"$TMPDIR/c32-pkg/root\" >/dev/null 2>&1'"]
+exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/c32-pkg\" \"$TMPDIR/c32-cache\" \"$TMPDIR/c32-clean\" \"$TMPDIR/c32-out2\"; cp -r $VUNA_SUITE_ROOT/packages/cli/test/cases/packages/m34_summary \"$TMPDIR/c32-pkg\"; for mf in \"$TMPDIR/c32-pkg\"/*/vuna.toml; do sed -i \"s|^vuna-base = .*|vuna-base = \\\"$VUNA_BASE\\\"|\" \"$mf\"; done; TMPDIR=\"$TMPDIR/c32-cache\" \"$VUNA\" pack --no-compile --out \"$TMPDIR/c32-clean\" \"$TMPDIR/c32-pkg/root\" >/dev/null 2>&1'"]
 merge = true
 timeout = 300
 exit = 0
@@ -24,7 +24,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'S=\"$TMPDIR/ifacec\"; rm -rf \"$S\"; mkdir -p \"$S\"; cp -r $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m34_summary \"$S/pkg\"; for mf in \"$S/pkg\"/*/vuna.toml; do sed -i \"s|^vuna-base = .*|vuna-base = \\\"$VUNA_BASE\\\"|\" \"$mf\"; done; TMPDIR=\"$S/c\" VUNA_PKG_STATE=\"$S/state\" \"$VUNA\" check \"$S/pkg/dep\" >/dev/null 2>&1; TMPDIR=\"$S/c\" VUNA_PKG_STATE=\"$S/state\" \"$VUNA\" check \"$S/pkg/root\" >/dev/null 2>&1; list=$(find \"$S/state/modules\" -type f 2>/dev/null); [ -n \"$list\" ] || exit 1; printf \"%s\\n\" \"$list\" | wc -l | tr -d \" \" > \"$TMPDIR/iface-count\"; for f in $list; do head -c 8 \"$f\" > \"$f.part\"; mv \"$f.part\" \"$f\"; done'"]
+exec = ["sh", "-c", "sh -c 'S=\"$TMPDIR/ifacec\"; rm -rf \"$S\"; mkdir -p \"$S\"; cp -r $VUNA_SUITE_ROOT/packages/cli/test/cases/packages/m34_summary \"$S/pkg\"; for mf in \"$S/pkg\"/*/vuna.toml; do sed -i \"s|^vuna-base = .*|vuna-base = \\\"$VUNA_BASE\\\"|\" \"$mf\"; done; TMPDIR=\"$S/c\" VUNA_PKG_STATE=\"$S/state\" \"$VUNA\" check \"$S/pkg/dep\" >/dev/null 2>&1; TMPDIR=\"$S/c\" VUNA_PKG_STATE=\"$S/state\" \"$VUNA\" check \"$S/pkg/root\" >/dev/null 2>&1; list=$(find \"$S/state/modules\" -type f 2>/dev/null); [ -n \"$list\" ] || exit 1; printf \"%s\\n\" \"$list\" | wc -l | tr -d \" \" > \"$TMPDIR/iface-count\"; for f in $list; do head -c 8 \"$f\" > \"$f.part\"; mv \"$f.part\" \"$f\"; done'"]
 merge = true
 timeout = 300
 exit = 0

@@ -16,8 +16,7 @@ case_manifest_family = checkCase
 checkCase : Eff [TestActionOp, TestEnv] Unit
 checkCase =
   let
-    text =
-      "[package]\nname = \"demo\"\n\n[test.family.dt]\ndir = \"test/corpus/dt\"\ncheck = true\n"
+    text = "[package]\nname = \"demo\"\n\n[test.family.dt]\ndir = \"test/cases/dt\"\ncheck = true\n"
   in case parseManifest "vuna.toml" text of
     OkC _ => check (expectTrue "manifest" True "")
     ErrC e => check (expectTrue "manifest" False (diagText e))

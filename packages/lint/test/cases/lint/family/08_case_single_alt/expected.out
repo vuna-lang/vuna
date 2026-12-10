@@ -1,0 +1,1 @@
+cases/lint/family/08_case_single_alt/08_case_single_alt.vuna:2:11: [LN_DispatchLift] dispatch-lift: dispatch on `p` can be lifted into the enclosing pattern

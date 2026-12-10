@@ -41,6 +41,6 @@ exit = "nonzero"
 out-contains = ["/nonexistent"]
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" check $VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_ad_hoc/Main.vuna 2>&1"]
+exec = ["sh", "-c", "\"$VUNA\" check $VUNA_SUITE_ROOT/packages/vunac/test/cases/dt_ad_hoc/Main.vuna 2>&1"]
 merge = true
 exit = 0

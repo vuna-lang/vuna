@@ -65,13 +65,13 @@ exit = "nonzero"
 file-absent = ["$TMPDIR/m9/type_err-out"]
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'out=$(\"$VUNA\" check --json \"$VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m30_ws_member_error\" 2>/dev/null); rc=$?; [ \"$rc\" -ne 0 ] || exit 1; n=$(printf \"%s\" \"$out\" | grep -o \"\\\"version\\\":1\" | wc -l); [ \"$n\" -eq 1 ] || { printf \"json docs=%s\\n\" \"$n\"; exit 1; }; printf \"%s\" \"$out\" | grep -q \"TC_TypeMismatch\"'"]
+exec = ["sh", "-c", "sh -c 'out=$(\"$VUNA\" check --json \"$VUNA_SUITE_ROOT/packages/cli/test/cases/packages/m30_ws_member_error\" 2>/dev/null); rc=$?; [ \"$rc\" -ne 0 ] || exit 1; n=$(printf \"%s\" \"$out\" | grep -o \"\\\"version\\\":1\" | wc -l); [ \"$n\" -eq 1 ] || { printf \"json docs=%s\\n\" \"$n\"; exit 1; }; printf \"%s\" \"$out\" | grep -q \"TC_TypeMismatch\"'"]
 merge = true
 timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'set -e; d=\"$TMPDIR/diagcfg\"; rm -rf \"$d\"; cp -R \"$VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/01_workspace\" \"$d\"; sed -i \"s|../../../../../../packages/base|$VUNA_SUITE_ROOT/packages/base|\" \"$d/vuna.toml\"; \"$VUNA\" check --lib --app \"$d\" >/dev/null 2>&1 || true; printf \"\\n[diagnostics]\\nformat = \\\"human\\\"\\n\" >> \"$d/vuna.toml\"; \"$VUNA\" check \"$d\" >/dev/null 2>&1'"]
+exec = ["sh", "-c", "sh -c 'set -e; d=\"$TMPDIR/diagcfg\"; rm -rf \"$d\"; cp -R \"$VUNA_SUITE_ROOT/packages/cli/test/cases/packages/01_workspace\" \"$d\"; sed -i \"s|../../../../../../packages/base|$VUNA_SUITE_ROOT/packages/base|\" \"$d/vuna.toml\"; \"$VUNA\" check --lib --app \"$d\" >/dev/null 2>&1 || true; printf \"\\n[diagnostics]\\nformat = \\\"human\\\"\\n\" >> \"$d/vuna.toml\"; \"$VUNA\" check \"$d\" >/dev/null 2>&1'"]
 merge = true
 timeout = 300
 exit = 0
@@ -89,19 +89,19 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'set -e; d=\"$TMPDIR/replay\"; rm -rf \"$d\"; cp -R \"$VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/01_workspace\" \"$d\"; sed -i \"s|../../../../../../packages/base|$VUNA_SUITE_ROOT/packages/base|\" \"$d/vuna.toml\"; printf \"main : Int\\nmain = \\\"boom\\\"\\n\" > \"$d/app/Main.vuna\"; out1=$(\"$VUNA\" check --lib --app \"$d\" 2>&1 || true); out2=$(\"$VUNA\" check --lib --app \"$d\" 2>&1 || true); [ \"$out1\" = \"$out2\" ]'"]
+exec = ["sh", "-c", "sh -c 'set -e; d=\"$TMPDIR/replay\"; rm -rf \"$d\"; cp -R \"$VUNA_SUITE_ROOT/packages/cli/test/cases/packages/01_workspace\" \"$d\"; sed -i \"s|../../../../../../packages/base|$VUNA_SUITE_ROOT/packages/base|\" \"$d/vuna.toml\"; printf \"main : Int\\nmain = \\\"boom\\\"\\n\" > \"$d/app/Main.vuna\"; out1=$(\"$VUNA\" check --lib --app \"$d\" 2>&1 || true); out2=$(\"$VUNA\" check --lib --app \"$d\" 2>&1 || true); [ \"$out1\" = \"$out2\" ]'"]
 merge = true
 timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'set -e; roots=\"$TMPDIR/rp\"; rm -rf \"$roots\"; mkdir -p \"$roots\"; for n in a b; do d=\"$roots/$n\"; cp -R \"$VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/01_workspace\" \"$d\"; sed -i \"s|../../../../../../packages/base|$VUNA_SUITE_ROOT/packages/base|\" \"$d/vuna.toml\"; printf \"main : Int\\nmain = \\\"boom\\\"\\n\" > \"$d/app/Main.vuna\"; done; \"$VUNA\" check --lib --app \"$roots/a\" >/dev/null 2>&1 || true; out=$(\"$VUNA\" check --lib --app \"$roots/b\" 2>&1 || true); printf \"%s\" \"$out\" | grep -q \"$roots/b/app/Main.vuna\"; if printf \"%s\" \"$out\" | grep -q \"$roots/a/app/Main.vuna\"; then exit 1; fi'"]
+exec = ["sh", "-c", "sh -c 'set -e; roots=\"$TMPDIR/rp\"; rm -rf \"$roots\"; mkdir -p \"$roots\"; for n in a b; do d=\"$roots/$n\"; cp -R \"$VUNA_SUITE_ROOT/packages/cli/test/cases/packages/01_workspace\" \"$d\"; sed -i \"s|../../../../../../packages/base|$VUNA_SUITE_ROOT/packages/base|\" \"$d/vuna.toml\"; printf \"main : Int\\nmain = \\\"boom\\\"\\n\" > \"$d/app/Main.vuna\"; done; \"$VUNA\" check --lib --app \"$roots/a\" >/dev/null 2>&1 || true; out=$(\"$VUNA\" check --lib --app \"$roots/b\" 2>&1 || true); printf \"%s\" \"$out\" | grep -q \"$roots/b/app/Main.vuna\"; if printf \"%s\" \"$out\" | grep -q \"$roots/a/app/Main.vuna\"; then exit 1; fi'"]
 merge = true
 timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'set -e; out=$(\"$VUNA\" check --error-format github \"$VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_err/01_universe.vuna\" 2>&1 || true); printf \"%s\" \"$out\" | grep -q \"^::error file=.*01_universe.vuna,line=2,col=7,endLine=2,endColumn=11::\\[TC_TypeLevelArg\\]\"'"]
+exec = ["sh", "-c", "sh -c 'set -e; out=$(\"$VUNA\" check --error-format github \"$VUNA_SUITE_ROOT/packages/vunac/test/cases/dt_err/family/01_universe/01_universe.vuna\" 2>&1 || true); printf \"%s\" \"$out\" | grep -q \"^::error file=.*01_universe.vuna,line=2,col=7,endLine=2,endColumn=11::\\[TC_TypeLevelArg\\]\"'"]
 merge = true
 timeout = 300
 exit = 0
@@ -113,14 +113,14 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'out=$(\"$VUNA\" check --json --with-sources \"$VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_err/01_universe.vuna\" 2>/dev/null || true); printf \"%s\" \"$out\"'"]
+exec = ["sh", "-c", "sh -c 'out=$(\"$VUNA\" check --json --with-sources \"$VUNA_SUITE_ROOT/packages/vunac/test/cases/dt_err/family/01_universe/01_universe.vuna\" 2>/dev/null || true); printf \"%s\" \"$out\"'"]
 merge = true
 timeout = 300
 exit = 0
 out-contains = ["\"sources\":[{\"file\":", "\"digest\":\""]
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'out=$(\"$VUNA\" check --json \"$VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_err/01_universe.vuna\" 2>/dev/null || true); printf \"%s\" \"$out\"'"]
+exec = ["sh", "-c", "sh -c 'out=$(\"$VUNA\" check --json \"$VUNA_SUITE_ROOT/packages/vunac/test/cases/dt_err/family/01_universe/01_universe.vuna\" 2>/dev/null || true); printf \"%s\" \"$out\"'"]
 merge = true
 timeout = 300
 exit = 0
@@ -134,7 +134,7 @@ exit = 0
 out-contains = ["\"package\":\"srcpkg\"", "\"module\":\"Main\"", "\"relPath\":\"app/Main.vuna\"", "\"digest\":\""]
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'out=$(\"$VUNA\" check --json \"$VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_err/01_universe.vuna\" 2>/dev/null || true); printf \"%s\" \"$out\"'"]
+exec = ["sh", "-c", "sh -c 'out=$(\"$VUNA\" check --json \"$VUNA_SUITE_ROOT/packages/vunac/test/cases/dt_err/family/01_universe/01_universe.vuna\" 2>/dev/null || true); printf \"%s\" \"$out\"'"]
 merge = true
 timeout = 300
 exit = 0

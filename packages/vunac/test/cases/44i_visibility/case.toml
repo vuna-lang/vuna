@@ -11,7 +11,7 @@ root = "repo"
 timeout = 300
 
 [[observe]]
-exec = ["sh", "-c", "rm -rf \"$TMPDIR/vis-pkg\" && mkdir -p \"$TMPDIR/vis-pkg\" && cp -r $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/vis_scope/. \"$TMPDIR/vis-pkg/\" && sed -i \"s|^vuna-base = .*|vuna-base = \\\"$VUNA_BASE\\\"|\" \"$TMPDIR/vis-pkg/dep/vuna.toml\" \"$TMPDIR/vis-pkg/root/vuna.toml\" \"$TMPDIR/vis-pkg/root2/vuna.toml\""]
+exec = ["sh", "-c", "rm -rf \"$TMPDIR/vis-pkg\" && mkdir -p \"$TMPDIR/vis-pkg\" && cp -r $VUNA_SUITE_ROOT/packages/cli/test/cases/packages/vis_scope/. \"$TMPDIR/vis-pkg/\" && sed -i \"s|^vuna-base = .*|vuna-base = \\\"$VUNA_BASE\\\"|\" \"$TMPDIR/vis-pkg/dep/vuna.toml\" \"$TMPDIR/vis-pkg/root/vuna.toml\" \"$TMPDIR/vis-pkg/root2/vuna.toml\""]
 merge = true
 timeout = 300
 exit = 0

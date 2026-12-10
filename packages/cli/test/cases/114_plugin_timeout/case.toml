@@ -23,7 +23,7 @@ merge = true
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh $VUNA_SUITE_ROOT/packages/cli/test/corpus/plugin-kill/smoke.sh \"$VUNA\""]
+exec = ["sh", "-c", "sh $VUNA_SUITE_ROOT/packages/cli/test/cases/plugin-kill/smoke.sh \"$VUNA\""]
 merge = true
 exit = 0
 out-contains = ["passed, 0 failed"]

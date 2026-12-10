@@ -1,1 +1,0 @@
-corpus/lint/12_enum_map.vuna:10:20: [LN_DispatchLift] dispatch-lift: dispatch on `c` can be lifted into the enclosing pattern

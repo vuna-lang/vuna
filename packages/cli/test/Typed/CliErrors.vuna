@@ -166,7 +166,7 @@ docSection root repo =
     Command.checkObs fileAsDir [EExit 2, EContains "not a directory"]
     empty <- runIn root "doc" "doc" [notws, "${root}/out.md"]
     Command.checkObs empty [EExit 2, EContains "no vuna sources found"]
-    let fixture = "${repo}/packages/toolchain/test/corpus/doc/01_export"
+    let fixture = "${repo}/packages/toolchain/test/cases/doc/01_export"
     let docpkg = "${root}/docpkg"
     _ <- hostEnsureDir "${docpkg}/lib"
     visible <- readText "${fixture}/lib/Visible.vuna"
