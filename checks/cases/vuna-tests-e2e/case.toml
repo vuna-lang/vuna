@@ -1,13 +1,12 @@
 [case]
 id = "vuna-tests-e2e"
 cost = "slow"
-tags = ["kind:test", "always", "only:deferred", "shard"]
+tags = ["kind:test", "always", "only:deferred"]
 weight = 900
 requires = ["vuna", "vuna-dev", "exec-path", "obs-pkg", "seed"]
-env = { VUNA_TEST_COSTS = "slow", VUNA_TEST_MIN_CASES = "120" }
 description = "包内 e2e cost（sidecar / typed）完整集合"
 
-[[observe]]
-exec = ["sh", "checks/vuna-pkg-tests.sh", "$OUT"]
-merge = true
-exit = 0
+[pkg]
+costs = ["slow"]
+min-cases = 324
+shards = 3

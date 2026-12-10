@@ -46,6 +46,7 @@ import Test.Engine as TEngine
 import Test.Env as TEnv
 import Test.Expect as TExpect
 import Test.Host as THost
+import Test.Inventory as TInventory
 import Test.Project as TProject
 import Test.Report as TReport
 import Test.Source as TSource
@@ -82,10 +83,15 @@ export record PkgTestOpts where
   pkgCacheDir : Maybe String
   -- | `--explain`：只输出 case 的输入、动作与断言来源，不按测试执行。
   pkgExplain : Bool
+  -- | `--ids-file`：只跑文件中列出的 case id（`Nothing` = 不限制）。
+  pkgIds : Maybe (List String)
+  -- | `--inventory`：只输出 discovery 清单（JSONL），不执行 case。
+  pkgInventory : Bool
 
 -- | 默认选项。
 export defaultPkgTestOpts : PkgTestOpts
-defaultPkgTestOpts = PkgTestOpts [] [] [] [] [] [] Nothing False False False 1 0 False Nothing False
+defaultPkgTestOpts =
+  PkgTestOpts [] [] [] [] [] [] Nothing False False False 1 0 False Nothing False Nothing False
 
 -- | 一个待物化的包内 case。
 export record PkgTestSpec where
@@ -309,33 +315,43 @@ executorText spec = "${spec.soExec.eoExecutor} ${TExec.inputText spec.soExec.eoI
 -- | 内部：发现后运行 / 列表。
 runPackagesGo : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PkgTestOpts -> List Package -> String -> Eff r (Check Int)
 runPackagesGo opts pkgs root =
-  do
-    sourcesR <- discoverSources opts pkgs []
-    case sourcesR of
-      ErrC e => pure (ErrC e)
-      OkC sources =>
-        if opts.pkgExplain then
-          explainPackages opts pkgs root
-        else if opts.pkgListOnly then
+  if opts.pkgInventory then
+    do
+      linesR <- packageInventoryLines pkgs
+      case linesR of
+        ErrC e => pure (ErrC e)
+        OkC ls =>
           do
-            let driver = driverOf opts sources
-            _ <- consolePrint "${TDriver.renderList driver}\n"
+            _ <- mapM (\line => consolePrint "${line}\n") ls
             pure (OkC 0)
-        else
-          do
-            start <- clockNow
-            env <- makeEnv root pkgs
-            _ <- warmBaseStore env
-            let driver = driverOf opts sources
-            results <- raise (TDriver.runIO env driver)
-            _ <- printResult driver results
-            if opts.pkgVerbose then
-              do
-                end <- clockNow
-                _ <- consolePrint "\ntotal: ${msBetween start end}ms\n"
+  else
+    do
+      sourcesR <- discoverSources opts pkgs []
+      case sourcesR of
+        ErrC e => pure (ErrC e)
+        OkC sources =>
+          if opts.pkgExplain then
+            explainPackages opts pkgs root
+          else if opts.pkgListOnly then
+            do
+              let driver = driverOf opts sources
+              _ <- consolePrint "${TDriver.renderList driver}\n"
+              pure (OkC 0)
+          else
+            do
+              start <- clockNow
+              env <- makeEnv root pkgs
+              _ <- warmBaseStore env
+              let driver = driverOf opts sources
+              results <- raise (TDriver.runIO env driver)
+              _ <- printResult driver results
+              if opts.pkgVerbose then
+                do
+                  end <- clockNow
+                  _ <- consolePrint "\ntotal: ${msBetween start end}ms\n"
+                  pure $ OkC $ TDriver.exitCode driver results
+              else
                 pure $ OkC $ TDriver.exitCode driver results
-            else
-              pure $ OkC $ TDriver.exitCode driver results
 
 -- | 内部：发现并物化来源；单包模式要求 `test/` 存在。
 discoverSources : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nClock ClockOp r => PkgTestOpts -> List Package -> List TSource.Source -> Eff r (Check (List TSource.Source))
@@ -351,6 +367,99 @@ discoverSources opts (pkg :: rest) acc =
         case srcR of
           ErrC e => pure (ErrC e)
           OkC src => discoverSources opts rest (src :: acc)
+
+-- ---------------------------------------------------------------
+-- inventory（只发现，不物化）
+-- ---------------------------------------------------------------
+-- | 包内 case 的 inventory 行：typed 文件名 + sidecar 声明，不物化、不编译、不探针。
+export packageInventoryLines : Member nFs FsOp r => List Package -> Eff r (Check (List String))
+packageInventoryLines pkgs = packageInventoryGo pkgs
+
+-- | 内部：逐包累加。
+packageInventoryGo : Member nFs FsOp r => List Package -> Eff r (Check (List String))
+packageInventoryGo [] = pure (OkC [])
+packageInventoryGo (pkg :: rest) =
+  do
+    here <- packageInventoryOf pkg
+    case here of
+      ErrC e => pure (ErrC e)
+      OkC lines =>
+        do
+          more <- packageInventoryGo rest
+          case more of
+            ErrC e => pure (ErrC e)
+            OkC tail => pure $ OkC $ append lines tail
+
+-- | 内部：一个包的 inventory 行（typed 在前，sidecar 在后）。
+packageInventoryOf : Member nFs FsOp r => Package -> Eff r (Check (List String))
+packageInventoryOf pkg =
+  do
+    hasTest <- pathExistsDir "${packageDir pkg}/test"
+    if not hasTest then
+      pure (OkC [])
+    else
+      do
+        typed <- typedInventory pkg
+        sides <- sidecarInventory pkg
+        pure $ OkC $ append typed sides
+
+-- | 内部：`test/Typed/*.vuna` 的行。
+typedInventory : Member nFs FsOp r => Package -> Eff r (List String)
+typedInventory pkg =
+  do
+    hasTyped <- pathExistsDir "${packageDir pkg}/test/Typed"
+    if not hasTyped then
+      pure []
+    else
+      do
+        names <- fsReadDir "${packageDir pkg}/test/Typed"
+        pure $ map (\n => typedInventoryLine pkg "Typed/${n}") $ testFiles names
+
+-- | 内部：一个 typed 文件的行。
+typedInventoryLine : Package -> String -> String
+typedInventoryLine pkg rel =
+  TInventory.inventoryJson "${ownerOf pkg}/typed/${rel}" "fast" "tool" ["tests"] []
+
+-- | 内部：`test/cases/*/case.toml` 的行（不跑 requires 探针）。
+sidecarInventory : Member nFs FsOp r => Package -> Eff r (List String)
+sidecarInventory pkg =
+  do
+    let casesDir = "${packageDir pkg}/test/cases"
+    hasCases <- pathExistsDir casesDir
+    if not hasCases then
+      pure []
+    else
+      do
+        names <- fsReadDir casesDir
+        sidecarInventoryGo pkg casesDir names []
+
+-- | 内部：逐个 sidecar 目录。
+sidecarInventoryGo : Member nFs FsOp r => Package -> String -> List String -> List String -> Eff r (List String)
+sidecarInventoryGo _ _ [] acc = pure (reverse acc)
+sidecarInventoryGo pkg casesDir (name :: rest) acc =
+  if startsWith "." name then
+    sidecarInventoryGo pkg casesDir rest acc
+  else
+    do
+      let file = "${casesDir}/${name}/case.toml"
+      exists <- fsFileExists file
+      if not exists then
+        sidecarInventoryGo pkg casesDir rest acc
+      else
+        do
+          text <- fsReadFile file
+          let scoped = scopeSidecar (ownerOf pkg) (CaseToml.parseSidecar "${casesDir}/${name}" (packageDir pkg) text)
+          sidecarInventoryGo pkg casesDir rest (sidecarInventoryLine scoped :: acc)
+
+-- | 内部：一个 sidecar 的行。
+sidecarInventoryLine : CaseToml.Sidecar -> String
+sidecarInventoryLine sidecar =
+  TInventory.inventoryJson
+    sidecar.scId
+    sidecar.scCost
+    sidecar.scMatrix
+    (append ["tests"] sidecar.scAreas)
+    []
 
 -- | 内部：打印结果（静默时只保留汇总）。
 printResult : Member nConsole ConsoleOp r => TDriver.Driver -> List TReport.CaseResult -> Eff r Int
@@ -450,8 +559,8 @@ discoverPackageSpecs opts pkg =
               pure $ map (\n => "Typed/${n}") $ testFiles typedNames
           else
             pure []
-        let kept = filter (\rel => matchesFilter opts.pkgFilters (ownerOf pkg) rel) typed
-        specs <- mapEff (specOf opts pkg) (filter (backendOk opts) kept)
+        let selected = filter (\rel => idAllowed opts.pkgIds "${ownerOf pkg}/typed/${rel}") (filter (\rel => matchesFilter opts.pkgFilters (ownerOf pkg) rel) typed)
+        specs <- mapEff (specOf opts pkg) (filter (backendOk opts) selected)
         pure (OkC specs)
 
 -- | 内部：只留 `*.vuna` 文件名。
@@ -490,6 +599,11 @@ matchesFilter : List String -> String -> String -> Bool
 matchesFilter [] _ _ = True
 matchesFilter (pat :: rest) owner rel =
   contains pat "${owner}/${rel}" || contains pat rel || matchesFilter rest owner rel
+
+-- | 内部：`--ids-file` 的精确集合匹配（`Nothing` = 不限制）。
+idAllowed : Maybe (List String) -> String -> Bool
+idAllowed Nothing _ = True
+idAllowed (Just ids) id = memName id ids
 
 -- | 包在 case id 里的 owner：`vunac` → `compiler`，其它保持包名。
 export ownerOf : Package -> String
@@ -562,9 +676,13 @@ discoverSidecar opts pkg casesDir name =
           let
             parsed = CaseToml.parseSidecar "${casesDir}/${name}" (packageDir pkg) text
             sidecar = scopeSidecar (ownerOf pkg) parsed
-          skip <- probeSidecar sidecar
-          let scoped = { sidecar | scSkip = skip }
-          pure (if matchesSidecarFilter opts.pkgFilters scoped.scId then Just scoped else Nothing)
+          if not (idAllowed opts.pkgIds sidecar.scId) then
+            pure Nothing
+          else
+            do
+              skip <- probeSidecar sidecar
+              let scoped = { sidecar | scSkip = skip }
+              pure (if matchesSidecarFilter opts.pkgFilters scoped.scId then Just scoped else Nothing)
 
 -- | 内部：sidecar id 归到 owner 下（`[case].id` 已带 owner 前缀时原样保留）。
 scopeSidecar : String -> CaseToml.Sidecar -> CaseToml.Sidecar

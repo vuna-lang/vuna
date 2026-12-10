@@ -44,6 +44,7 @@ import qualified Test.Report as TReport
 import qualified Test.Schedule as TSchedule
 import Test.App.Suite
 import Test.App.Matrix as Matrix
+import Test.Inventory as TInventory
 import qualified Test.Source as TSource
 import Vuna.Toolkit.SourceScan
 import Vuna.Json
@@ -1267,23 +1268,22 @@ printInventory cases =
     _ <- mapM (\c => printLine (inventoryLine c)) cases
     pure 0
 
--- | 内部：inventory 的一行 JSON。id / area 只含 `[A-Za-z0-9_/-]`，不需要转义。
+-- | 内部：inventory 的一行 JSON。
 inventoryLine : Case -> String
 inventoryLine c =
-  let
-    parts = split "/" c.caseId
-    owner = segmentAt 0 parts
-    family = segmentAt 1 parts
-    areas =
-      map
-        (\tag => substring 5 (byteLength tag - 5) tag)
-        (filter (\tag => startsWith "area:" tag) c.caseTags)
-  in "{\"id\":\"${c.caseId}\",\"owner\":\"${owner}\",\"family\":\"${family}\",\"cost\":\"${c.caseCost}\",\"matrix\":\"${c.caseMatrix}\",\"areas\":[${join "," (map (\a => "\"${a}\"") areas)}],\"backends\":[${join "," (map (\b => "\"${b}\"") (Matrix.targetsOf c.caseMatrix))}]}"
+  TInventory.inventoryJson
+    c.caseId
+    c.caseCost
+    c.caseMatrix
+    (areasOfCase c)
+    (Matrix.targetsOf c.caseMatrix)
 
--- | 内部：列表第 `n` 项；越界给空串。
-segmentAt : Int -> List String -> String
-segmentAt _ [] = ""
-segmentAt n (x :: rest) = if n <= 0 then x else segmentAt (n - 1) rest
+-- | 内部：case 的 `area:<名>` tag → 名字。
+areasOfCase : Case -> List String
+areasOfCase c =
+  map
+    (\tag => substring 5 (byteLength tag - 5) tag)
+    (filter (\tag => startsWith "area:" tag) c.caseTags)
 
 -- ---------------------------------------------------------------
 -- --audit / --watch

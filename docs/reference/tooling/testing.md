@@ -531,6 +531,8 @@ golden/runtime case 的 codegen 产物按「生成模块集」分桶（`set-<key
 ```console
 vuna test --all                      # workspace 全部包（family + 包内 typed）
 vuna test --all --list | --inventory # 列出 case（id 带 owner 前缀）/ discovery JSONL
+vuna test --all --pkg-tests-only --inventory  # 包内 typed / sidecar 清单（suite 清单仍走 --inventory）
+vuna test --all --ids-file FILE      # 只跑文件里列出的 case id（verify 切片执行用）
 vuna test --all --explain            # 列出每个 case 的输入、动作序列与断言来源（不执行）
 vuna test --all --filter compiler/dt/03  # 按 case id/tag 子串（跨 suite）
 vuna test --all --cost fast|e2e      # 只跑 fast 层（golden/error/lint/fix）或 e2e 层（工具链 sidecar / typed 用例）
@@ -581,14 +583,15 @@ discovery 里报 `__missing__`，也会让孤儿审计误报。
   `vuna test --all --audit-ledger` 校验：每个 discovery case 至少被一个 feature / aux 认领；
   每个选择器至少命中一个 case（stale selector 失败）；`test/suite/costs.baseline` 没有已删除的
   case id。
-- `nix/tools/test-inventory.sh --write` 从 `vuna test --all --inventory` 重写
-  `test/ledger.toml` 的 `min_cases`、`checks/data/area-counts.json`（area 切片下限）与文档里的
-  inventory 块；`--check` 由 `vuna-test-ledger` 在 `pr` 组执行，生成物漂移会直接失败。
+- `nix/tools/test-inventory.sh --write` 从 `vuna test --all --inventory`（suite）与
+  `--pkg-tests-only --inventory`（包内）重写 `test/ledger.toml` 的 `min_cases`、
+  `checks/data/area-counts.json`、各 case 的 `[suite].min-cases` 与 `[pkg].min-cases`；
+  `--check` 由 `vuna-test-ledger` 在 `pr` 组执行，生成物漂移会直接失败。
 - 账本口径是 **suite 表面**：`--inventory` / `min_cases` / `features.toml` / `costs.baseline`
-  只看 family / corpus case。包内 typed / sidecar 用 `vuna test <pkg> --list` 单独枚举、随
-  pkg-tests 分片执行，不进这几份账本——包内 case 由源码文件与 `test/cases/<name>/` 目录直接
-  决定，没有 `[test.family.*]` 可以被改掉而整族静默消失；suite 的孤儿 / 总数护栏正是为这种
-  漂移存在的。`vuna test --all --list` 是两边之和。
+  只看 family / corpus case。包内 typed / sidecar 用 `vuna test --all --pkg-tests-only
+  --inventory` 单独枚举；`[pkg].min-cases` 是它的总数护栏（分片不改变总数），case 仍由源码
+  文件与 `test/cases/<name>/` 目录直接决定，没有 `[test.family.*]` 可以被改掉而整族静默
+  消失。`vuna test --all --list` 是两边之和。
 - **默认护栏**（跑 suite 就生效，不依赖 `--audit` 开关）：
   - `audit/orphans`：已声明 family 目录里的每个夹具必须与某个 case 的 source 精确对应，
     否则注入一个失败 case。`--audit` 另有全 corpus 的宽松报告，两者互不替代。

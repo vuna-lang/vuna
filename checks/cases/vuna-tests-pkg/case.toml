@@ -1,13 +1,13 @@
 [case]
 id = "vuna-tests-pkg"
 cost = "standard"
-tags = ["kind:test", "always", "only:nightly", "shard"]
+tags = ["kind:test", "always", "only:nightly"]
 weight = 300
 requires = ["vuna", "seed"]
-env = { VUNA_TEST_COSTS = "fast standard", VUNA_TEST_MIN_CASES = "120", VUNA_TEST_ONLY = "compiler vunac-base ir base" }
 description = "包内 typed / sidecar 测试（按耗时自动分片）"
 
-[[observe]]
-exec = ["sh", "checks/vuna-pkg-tests.sh", "$OUT"]
-merge = true
-exit = 0
+[pkg]
+costs = ["fast", "standard"]
+owners = ["compiler", "vunac-base", "ir", "base"]
+min-cases = 98
+shards = 2

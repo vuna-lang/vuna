@@ -213,7 +213,7 @@ planArgs more =
               planned <- planFromArgs reg parsed
               case planned of
                 ErrC e => toolError (diagText e)
-                OkC (plan, _) =>
+                OkC (plan, _, _) =>
                   do
                     _ <- consolePrint (renderPlan parsed plan)
                     pure 0
@@ -233,13 +233,13 @@ runArgs more =
               planned <- planFromArgs reg parsed
               case planned of
                 ErrC e => toolError (diagText e)
-                OkC (plan, suiteCases) =>
+                OkC (plan, suiteCases, pkgCases) =>
                   do
                     _ <- consolePrint "verify: ${plan.planProfile}, ${strOfInt (length plan.planItems)} items, ~${strOfInt plan.planEstimated}s"
                     case plan.planDeferred of
                       [] => consolePrint "\n"
                       _ => consolePrint ", deferred ${strOfInt (length plan.planDeferred)} to ${deferredOwner plan.planDeferred}\n"
-                    ran <- Run.runPlan reg suiteCases (flagSet parsed "host") (maxInt 1 (flagInt 1 parsed "jobs")) (flagInt 0 parsed "timeout") plan.planItems
+                    ran <- Run.runPlan reg suiteCases pkgCases (flagSet parsed "host") (maxInt 1 (flagInt 1 parsed "jobs")) (flagInt 0 parsed "timeout") plan.planItems
                     case ran of
                       ErrC e => toolError (diagText e)
                       OkC code => pure code
@@ -250,7 +250,7 @@ deferredOwner [] = ""
 deferredOwner ((_, owner) :: _) = owner
 
 -- | 内部：从参数得到计划。`--check` 直接点名，其余走 planner。
-planFromArgs : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Registry -> Parsed -> Eff r (Check (Plan, List SuiteCase))
+planFromArgs : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Registry -> Parsed -> Eff r (Check (Plan, List InventoryCase, List InventoryCase))
 planFromArgs reg parsed =
   do
     changed <- changedLabels reg parsed
@@ -263,40 +263,59 @@ planFromArgs reg parsed =
       Just profile =>
         let
           selected = if names /= [] then mapMaybe (findCheck reg) (map refName names) else selectedSpecs profile labels reg.registryChecks
-          needSuite = anySelectSpec selected
+          needSuite = anySelectFrom FromSuite selected
+          needPkg = anySelectFrom FromPkg selected
         in do
           suiteR <- if needSuite then loadSuiteCases reg else pure (OkC [])
           case suiteR of
             ErrC e => pure (ErrC e)
             OkC suiteCases =>
-              let
-                problems = selectionProblems selected suiteCases
-              in if problems /= [] then
-                pure $ err $ join "\n" problems
-              else if names /= [] then
-                case namedPlan reg profile names of
+              do
+                pkgR <- if needPkg then loadPkgCases reg else pure (OkC [])
+                case pkgR of
                   ErrC e => pure (ErrC e)
-                  OkC plan => pure (OkC (plan, suiteCases))
-              else
-                pure $ OkC (planOf reg profile labels, suiteCases)
+                  OkC pkgCases =>
+                    let
+                      problems = selectionProblems selected suiteCases pkgCases
+                    in if problems /= [] then
+                      pure $ err $ join "\n" problems
+                    else if names /= [] then
+                      case namedPlan reg profile names of
+                        ErrC e => pure (ErrC e)
+                        OkC plan => pure (OkC (plan, suiteCases, pkgCases))
+                    else
+                      pure $ OkC (planOf reg profile labels, suiteCases, pkgCases)
 
--- | 内部：任一条目带 `[suite]`。
-anySelectSpec : List CheckSpec -> Bool
-anySelectSpec [] = False
-anySelectSpec (spec :: rest) = if isJust spec.checkSelect then True else anySelectSpec rest
+-- | 内部：任一条目带指定来源的切片。
+anySelectFrom : SelectSource -> List CheckSpec -> Bool
+anySelectFrom _ [] = False
+anySelectFrom source (spec :: rest) =
+  case spec.checkSelect of
+    Just sel => if sameSource source sel.selSource then True else anySelectFrom source rest
+    Nothing => anySelectFrom source rest
+
+-- | 内部：来源相等。
+sameSource : SelectSource -> SelectSource -> Bool
+sameSource FromSuite FromSuite = True
+sameSource FromPkg FromPkg = True
+sameSource _ _ = False
 
 -- | 内部：切片选择的 case 数下限。
-selectionProblems : List CheckSpec -> List SuiteCase -> List String
-selectionProblems specs suiteCases = concatMap (selectionProblem suiteCases) specs
+selectionProblems : List CheckSpec -> List InventoryCase -> List InventoryCase -> List String
+selectionProblems specs suiteCases pkgCases = concatMap (selectionProblem suiteCases pkgCases) specs
 
 -- | 内部：单个切片的下限检查。
-selectionProblem : List SuiteCase -> CheckSpec -> List String
-selectionProblem suiteCases spec =
+selectionProblem : List InventoryCase -> List InventoryCase -> CheckSpec -> List String
+selectionProblem suiteCases pkgCases spec =
   case spec.checkSelect of
     Nothing => []
     Just sel =>
       let
-        count = natToInt $ length $ selectCases sel suiteCases
+        cases =
+          case sel.selSource of
+            FromSuite => suiteCases
+            FromPkg => pkgCases
+        count = natToInt $ length $ selectCases sel cases
       in if count >= sel.selMinCases then
         []
       else
