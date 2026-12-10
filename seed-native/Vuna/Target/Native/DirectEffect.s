@@ -96,13 +96,13 @@
 .section .text
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_directEffectIdBase
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_directEffectIdBase:
-  mov rax, 7403
+  mov rax, 7405
   mov [rip + rt_alloc_owner], rax
   mov rax, 400000000000000000
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_freshBinderAt
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_freshBinderAt:
-  mov rax, 7404
+  mov rax, 7406
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -165,7 +165,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_freshBinderAt:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_cloneNameBump
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_cloneNameBump:
-  mov rax, 7405
+  mov rax, 7407
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -238,7 +238,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_cloneNameBump:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_cloneNameOf
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_cloneNameOf:
-  mov rax, 7406
+  mov rax, 7408
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -274,7 +274,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_cloneNameOf:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_findDefByName
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_findDefByName:
-  mov rax, 7407
+  mov rax, 7409
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -346,7 +346,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_findDefByName:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_cloneFromOf
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_cloneFromOf:
-  mov rax, 7408
+  mov rax, 7410
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -364,7 +364,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_cloneFromOf:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_cloneDefOf
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_cloneDefOf:
-  mov rax, 7409
+  mov rax, 7411
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -382,7 +382,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_cloneDefOf:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_cloneAnswerOf
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_cloneAnswerOf:
-  mov rax, 7410
+  mov rax, 7412
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -400,7 +400,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_cloneAnswerOf:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_cloneInlineOf
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_cloneInlineOf:
-  mov rax, 7411
+  mov rax, 7413
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -418,7 +418,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_cloneInlineOf:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_dedupeNames
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_dedupeNames:
-  mov rax, 7412
+  mov rax, 7414
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -485,7 +485,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_dedupeNames:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_lookupClone
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_lookupClone:
-  mov rax, 7413
+  mov rax, 7415
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -557,7 +557,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_lookupClone:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_isScalarBinder
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_isScalarBinder:
-  mov rax, 7414
+  mov rax, 7416
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -602,7 +602,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_isScalarBinder:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_lookupWrapper
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_lookupWrapper:
-  mov rax, 7415
+  mov rax, 7417
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -675,7 +675,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_lookupWrapper:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_zipBinderArgs
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_zipBinderArgs:
-  mov rax, 7416
+  mov rax, 7418
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -850,7 +850,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_zipBinderArgs:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_lookupArg
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_lookupArg:
-  mov rax, 7417
+  mov rax, 7419
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -924,7 +924,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_lookupArg:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_substArgs
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_substArgs:
-  mov rax, 7418
+  mov rax, 7420
   mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
@@ -1956,7 +1956,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_substArgs:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_substArgsList
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_substArgsList:
-  mov rax, 7419
+  mov rax, 7421
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -2053,7 +2053,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_substArgsList:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_substArgsFields
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_substArgsFields:
-  mov rax, 7420
+  mov rax, 7422
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -2175,7 +2175,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_substArgsFields:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_substArgsAlts
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_substArgsAlts:
-  mov rax, 7421
+  mov rax, 7423
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -2302,7 +2302,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_substArgsAlts:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_substArgsAltM
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_substArgsAltM:
-  mov rax, 7422
+  mov rax, 7424
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2405,7 +2405,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_substArgsAltM:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_irSizeOfList
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_irSizeOfList:
-  mov rax, 7423
+  mov rax, 7425
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2456,7 +2456,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_irSizeOfList:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_inlineAppIn
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_inlineAppIn:
-  mov rax, 7424
+  mov rax, 7426
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -2564,7 +2564,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_inlineAppIn:
   mov qword ptr [rbp-152], 0
   mov qword ptr [rbp-232], rax
   mov rax, [rbp-104]
-  mov qword ptr [rbp-104], 0
   mov qword ptr [rbp-240], rax
   mov rdx, rax
   mov qword ptr [rbp-240], 0
@@ -2715,7 +2714,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_inlineAppIn:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_inlineAppKids
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_inlineAppKids:
-  mov rax, 7425
+  mov rax, 7427
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2802,7 +2801,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_inlineAppKids:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_inlineWrappersIn
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_inlineWrappersIn:
-  mov rax, 7426
+  mov rax, 7428
   mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
@@ -4233,7 +4232,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_inlineWrappersIn:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_inlineListIn
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_inlineListIn:
-  mov rax, 7427
+  mov rax, 7429
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -4389,7 +4388,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_inlineListIn:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_inlineFieldsIn
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_inlineFieldsIn:
-  mov rax, 7428
+  mov rax, 7430
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -4570,7 +4569,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_inlineFieldsIn:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_inlineAltsIn
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_inlineAltsIn:
-  mov rax, 7429
+  mov rax, 7431
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -4758,7 +4757,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_inlineAltsIn:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_inlineAltMIn
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_inlineAltMIn:
-  mov rax, 7430
+  mov rax, 7432
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -4910,7 +4909,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_inlineAltMIn:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_inlineDefOnce
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_inlineDefOnce:
-  mov rax, 7431
+  mov rax, 7433
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -5033,7 +5032,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_inlineDefOnce:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_inlineDefsOnceGo
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_inlineDefsOnceGo:
-  mov rax, 7432
+  mov rax, 7434
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -5155,7 +5154,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_inlineDefsOnceGo:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_inlineDefsOnce
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_inlineDefsOnce:
-  mov rax, 7433
+  mov rax, 7435
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -5179,7 +5178,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_inlineDefsOnce:
   jmp vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_inlineDefsOnceGo
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_coreHandlerNames
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_coreHandlerNames:
-  mov rax, 7434
+  mov rax, 7436
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -5302,7 +5301,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_coreHandlerNames:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_coreHandlerIdNames
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_coreHandlerIdNames:
-  mov rax, 7435
+  mov rax, 7437
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -5425,7 +5424,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_coreHandlerIdNames:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_isHandlerCombinator
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_isHandlerCombinator:
-  mov rax, 7436
+  mov rax, 7438
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -5453,7 +5452,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_isHandlerCombinator:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_isExpandableCombinator
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_isExpandableCombinator:
-  mov rax, 7437
+  mov rax, 7439
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -5469,7 +5468,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_isExpandableCombinator:
   jmp vuna_Base_x46_Data_x46_List_x46_memName
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_isWithHandler
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_isWithHandler:
-  mov rax, 7438
+  mov rax, 7440
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -5532,7 +5531,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_isWithHandler:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_opHIndex
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_opHIndex:
-  mov rax, 7439
+  mov rax, 7441
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -5555,7 +5554,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_opHIndex:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_nthIr
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_nthIr:
-  mov rax, 7440
+  mov rax, 7442
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -5630,7 +5629,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_nthIr:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_argIdsOf
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_argIdsOf:
-  mov rax, 7441
+  mov rax, 7443
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -5911,7 +5910,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_argIdsOf:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_buildHandle
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_buildHandle:
-  mov rax, 7442
+  mov rax, 7444
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -6230,7 +6229,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_buildHandle:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_buildHandleInline
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_buildHandleInline:
-  mov rax, 7443
+  mov rax, 7445
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -6549,7 +6548,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_buildHandleInline:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_buildHandleAnswer
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_buildHandleAnswer:
-  mov rax, 7444
+  mov rax, 7446
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -6952,7 +6951,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_buildHandleAnswer:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_buildHandleFor
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_buildHandleFor:
-  mov rax, 7445
+  mov rax, 7447
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -7014,7 +7013,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_buildHandleFor:
   jmp vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_buildHandle
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_isAnswerTy
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_isAnswerTy:
-  mov rax, 7446
+  mov rax, 7448
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -7058,7 +7057,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_isAnswerTy:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_peelFun
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_peelFun:
-  mov rax, 7447
+  mov rax, 7449
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -7089,7 +7088,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_peelFun:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_resultTyOf
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_resultTyOf:
-  mov rax, 7448
+  mov rax, 7450
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -7134,7 +7133,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_resultTyOf:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_defIsAnswer
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_defIsAnswer:
-  mov rax, 7449
+  mov rax, 7451
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -7155,7 +7154,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_defIsAnswer:
   jmp vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_isAnswerTy
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_isMachineNode
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_isMachineNode:
-  mov rax, 7450
+  mov rax, 7452
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -7251,7 +7250,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_mentionsMachine_lam348:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_mentionsMachine
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_mentionsMachine:
-  mov rax, 7451
+  mov rax, 7453
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -7313,7 +7312,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_mentionsMachine:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_noResumeIn
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_noResumeIn:
-  mov rax, 7452
+  mov rax, 7454
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -7360,7 +7359,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_noResumeIn:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_everyPathResumes
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_everyPathResumes:
-  mov rax, 7453
+  mov rax, 7455
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -7682,7 +7681,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_allAltResumes_lam386:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_allAltResumes
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_allAltResumes:
-  mov rax, 7454
+  mov rax, 7456
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -7717,7 +7716,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_allAltResumes:
   jmp vuna_Base_x46_Data_x46_List_x46_foldl
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_altMResumes
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_altMResumes:
-  mov rax, 7455
+  mov rax, 7457
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -7767,7 +7766,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_altMResumes:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_inlineClause
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_inlineClause:
-  mov rax, 7456
+  mov rax, 7458
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -7880,7 +7879,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_inlineClause:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_isAbortResult
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_isAbortResult:
-  mov rax, 7457
+  mov rax, 7459
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -7976,7 +7975,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_isAbortResult:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_stripClauseWrap
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_stripClauseWrap:
-  mov rax, 7458
+  mov rax, 7460
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -8064,7 +8063,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_stripClauseWrap:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_globalClauseOf
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_globalClauseOf:
-  mov rax, 7459
+  mov rax, 7461
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -8103,7 +8102,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_globalClauseOf:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGlobalsOf
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGlobalsOf:
-  mov rax, 7460
+  mov rax, 7462
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -8788,7 +8787,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGlobalsOf:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGlobalsOfList
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGlobalsOfList:
-  mov rax, 7461
+  mov rax, 7463
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -8869,7 +8868,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGlobalsOfList:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGlobalsOfFields
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGlobalsOfFields:
-  mov rax, 7462
+  mov rax, 7464
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -8951,7 +8950,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGlobalsOfFields:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGlobalsOfAlts
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGlobalsOfAlts:
-  mov rax, 7463
+  mov rax, 7465
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -9035,7 +9034,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGlobalsOfAlts:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGlobalsOfAltM
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGlobalsOfAltM:
-  mov rax, 7464
+  mov rax, 7466
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -9094,7 +9093,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGlobalsOfAltM:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGlobalsOfDef
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGlobalsOfDef:
-  mov rax, 7465
+  mov rax, 7467
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -9150,7 +9149,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGlobalsOfDef:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_isRuntimeBinder
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_isRuntimeBinder:
-  mov rax, 7466
+  mov rax, 7468
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -9174,7 +9173,7 @@ vuna_gv_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_isRuntimeBinder:
   jmp vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_isRuntimeBinder
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_runtimeBindersOf
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_runtimeBindersOf:
-  mov rax, 7467
+  mov rax, 7469
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -9194,7 +9193,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_runtimeBindersOf:
   jmp vuna_Base_x46_Data_x46_List_x46_filter
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_isFunBinder
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_isFunBinder:
-  mov rax, 7468
+  mov rax, 7470
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -9237,7 +9236,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_isFunBinder:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_isVarOf
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_isVarOf:
-  mov rax, 7469
+  mov rax, 7471
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -9270,7 +9269,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_isVarOf:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_addUses
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_addUses:
-  mov rax, 7470
+  mov rax, 7472
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -9308,7 +9307,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_addUses:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_maxUses
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_maxUses:
-  mov rax, 7471
+  mov rax, 7473
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -9329,7 +9328,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_maxUses:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_resumeArgsOf
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_resumeArgsOf:
-  mov rax, 7472
+  mov rax, 7474
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -9455,7 +9454,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_resumeArgsOf:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_residualContract
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_residualContract:
-  mov rax, 7473
+  mov rax, 7475
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -9495,7 +9494,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_residualContract:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_residualExpr
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_residualExpr:
-  mov rax, 7474
+  mov rax, 7476
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -9957,7 +9956,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_residualExpr:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_anyResidual
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_anyResidual:
-  mov rax, 7475
+  mov rax, 7477
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -10007,7 +10006,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_anyResidual:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_anyResidualFields
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_anyResidualFields:
-  mov rax, 7476
+  mov rax, 7478
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -10061,7 +10060,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_anyResidualFields:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_anyResidualAlts
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_anyResidualAlts:
-  mov rax, 7477
+  mov rax, 7479
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -10116,7 +10115,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_anyResidualAlts:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_residualAltM
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_residualAltM:
-  mov rax, 7478
+  mov rax, 7480
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -10161,7 +10160,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_residualAltM:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_anyDefResidual
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_anyDefResidual:
-  mov rax, 7479
+  mov rax, 7481
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -10237,7 +10236,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_anyDefResidual:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_usesBinder
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_usesBinder:
-  mov rax, 7480
+  mov rax, 7482
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -10919,7 +10918,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_usesBinder:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_usesList
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_usesList:
-  mov rax, 7481
+  mov rax, 7483
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -11009,7 +11008,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_usesList:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_usesFields
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_usesFields:
-  mov rax, 7482
+  mov rax, 7484
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -11100,7 +11099,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_usesFields:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_usesAlts
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_usesAlts:
-  mov rax, 7483
+  mov rax, 7485
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -11195,7 +11194,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_usesAlts:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_usesAltM
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_usesAltM:
-  mov rax, 7484
+  mov rax, 7486
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -11260,7 +11259,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_usesAltM:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_allForwardable
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_allForwardable:
-  mov rax, 7485
+  mov rax, 7487
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -11355,7 +11354,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_allForwardable:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_wrapperOfDef
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_wrapperOfDef:
-  mov rax, 7486
+  mov rax, 7488
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -11465,7 +11464,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_wrapperOfDef:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_collectWrappers
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_collectWrappers:
-  mov rax, 7487
+  mov rax, 7489
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -11565,7 +11564,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_collectWrappers:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_inlineWrappers
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_inlineWrappers:
-  mov rax, 7488
+  mov rax, 7490
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -11612,7 +11611,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_inlineWrappers:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_betaReduceAll
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_betaReduceAll:
-  mov rax, 7489
+  mov rax, 7491
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -12597,7 +12596,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_betaReduceAll:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_betaReduceList
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_betaReduceList:
-  mov rax, 7490
+  mov rax, 7492
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -12683,7 +12682,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_betaReduceList:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_betaReduceFields
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_betaReduceFields:
-  mov rax, 7491
+  mov rax, 7493
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -12794,7 +12793,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_betaReduceFields:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_betaReduceAlts
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_betaReduceAlts:
-  mov rax, 7492
+  mov rax, 7494
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -12912,7 +12911,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_betaReduceAlts:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_betaReduceAltM
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_betaReduceAltM:
-  mov rax, 7493
+  mov rax, 7495
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -13009,7 +13008,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_betaReduceAltM:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_kFreeAt
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_kFreeAt:
-  mov rax, 7494
+  mov rax, 7496
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -13034,11 +13033,13 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_kFreeAt:
   jmp rt_eq_int
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGo
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGo:
-  mov rax, 7495
+  mov rax, 7497
   mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push r13
+  push r14
+  push r15
   sub rsp, 8
   push rbp
   mov rbp, rsp
@@ -13053,8 +13054,10 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGo:
   mov qword ptr [rbp-3424], 0
   mov qword ptr [rbp-3416], 0
   mov qword ptr [rbp-3408], 0
+  mov qword ptr [rbp-2872], 0
   mov qword ptr [rbp-2096], 0
   mov qword ptr [rbp-1752], 0
+  mov qword ptr [rbp-1736], 0
   mov qword ptr [rbp-1696], 0
   mov qword ptr [rbp-1640], 0
   mov qword ptr [rbp-1312], 0
@@ -13392,6 +13395,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGo:
   mov rsp, rbp
   pop rbp
   add rsp, 8
+  pop r15
+  pop r14
   pop r13
   pop r12
   pop rbx
@@ -13544,7 +13549,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGo:
   mov qword ptr [rbp-696], 0
   mov qword ptr [rbp-760], rax
   mov rax, [rbp-584]
-  mov qword ptr [rbp-584], 0
   mov qword ptr [rbp-768], rax
   mov rdx, rax
   mov qword ptr [rbp-768], 0
@@ -13797,7 +13801,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGo:
   mov qword ptr [rbp-1080], 0
   mov qword ptr [rbp-1152], rax
   mov rax, [rbp-888]
-  mov qword ptr [rbp-888], 0
   mov qword ptr [rbp-1160], rax
   mov rdx, rax
   mov qword ptr [rbp-1160], 0
@@ -13808,7 +13811,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGo:
   jmp .L913
   .L912:
   mov rax, [rbp-944]
-  mov qword ptr [rbp-944], 0
   mov qword ptr [rbp-1168], rax
   mov rdx, rax
   mov qword ptr [rbp-1168], 0
@@ -14028,7 +14030,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGo:
   mov qword ptr [rbp-1408], 0
   mov qword ptr [rbp-1480], rax
   mov rax, [rbp-1296]
-  mov qword ptr [rbp-1296], 0
   mov qword ptr [rbp-1488], rax
   mov rdx, rax
   mov qword ptr [rbp-1488], 0
@@ -14198,8 +14199,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGo:
   .L942x:
   mov rdx, [rbp-1720]
   mov qword ptr [rbp-1720], 0
-  mov rax, [rdx+8]
-  mov qword ptr [rbp-1736], rax
+  mov r15, [rdx+8]
   mov rax, rbx
   sub rax, 1
   mov qword ptr [rbp-1744], rax
@@ -14245,9 +14245,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGo:
   mov qword ptr [rbp-1816], 0
   mov rax, [rdx+8]
   mov qword ptr [rbp-1824], rax
-  mov rax, [rbp-1736]
-  mov qword ptr [rbp-1832], rax
-  mov rdx, rax
+  mov qword ptr [rbp-1832], r15
+  mov rdx, r15
   mov qword ptr [rbp-1832], 0
   mov rax, [rdx+8]
   mov qword ptr [rbp-1840], rax
@@ -14300,9 +14299,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGo:
   mov qword ptr [rbp-1928], 0
   mov rax, [rdx]
   mov qword ptr [rbp-1936], rax
-  mov rax, [rbp-1736]
-  mov qword ptr [rbp-1944], rax
-  mov rdx, rax
+  mov qword ptr [rbp-1944], r15
+  mov rdx, r15
   mov qword ptr [rbp-1944], 0
   mov rax, [rdx]
   mov qword ptr [rbp-1952], rax
@@ -14339,7 +14337,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGo:
   mov qword ptr [rbp-1896], 0
   mov qword ptr [rbp-1992], rax
   mov rax, [rbp-1624]
-  mov qword ptr [rbp-1624], 0
   mov qword ptr [rbp-2000], rax
   mov rdx, rax
   mov qword ptr [rbp-2000], 0
@@ -14350,7 +14347,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGo:
   jmp .L955
   .L954:
   mov rax, [rbp-1680]
-  mov qword ptr [rbp-1680], 0
   mov qword ptr [rbp-2008], rax
   mov rdx, rax
   mov qword ptr [rbp-2008], 0
@@ -14360,10 +14356,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGo:
   mov rax, 1
   jmp .L957
   .L956:
-  mov rax, [rbp-1736]
-  mov qword ptr [rbp-1736], 0
-  mov qword ptr [rbp-2016], rax
-  mov rdx, rax
+  mov qword ptr [rbp-2016], r15
+  mov rdx, r15
   mov qword ptr [rbp-2016], 0
   mov rax, [rdx+16]
   test rax, rax
@@ -14946,8 +14940,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGo:
   .L986x:
   mov rdx, [rbp-2856]
   mov qword ptr [rbp-2856], 0
-  mov rax, [rdx+8]
-  mov qword ptr [rbp-2872], rax
+  mov r14, [rdx+8]
   mov rax, rbx
   sub rax, 1
   mov qword ptr [rbp-2880], rax
@@ -14979,9 +14972,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGo:
   mov qword ptr [rbp-2904], 0
   mov rax, [rdx+8]
   mov qword ptr [rbp-2920], rax
-  mov rax, [rbp-2872]
-  mov qword ptr [rbp-2928], rax
-  mov rdx, rax
+  mov qword ptr [rbp-2928], r14
+  mov rdx, r14
   mov qword ptr [rbp-2928], 0
   mov rax, [rdx+8]
   mov qword ptr [rbp-2936], rax
@@ -15010,9 +15002,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGo:
   mov qword ptr [rbp-2960], 0
   mov rax, [rdx+8]
   mov qword ptr [rbp-2976], rax
-  mov rax, [rbp-2872]
-  mov qword ptr [rbp-2984], rax
-  mov rdx, rax
+  mov qword ptr [rbp-2984], r14
+  mov rdx, r14
   mov qword ptr [rbp-2984], 0
   mov rax, [rdx]
   mov qword ptr [rbp-2992], rax
@@ -15053,10 +15044,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGo:
   mov rax, [rbp-2976]
   mov qword ptr [rbp-2976], 0
   mov qword ptr [rbp-3048], rax
-  mov rax, [rbp-2872]
-  mov qword ptr [rbp-2872], 0
-  mov qword ptr [rbp-3056], rax
-  mov rdx, rax
+  mov qword ptr [rbp-3056], r14
+  mov rdx, r14
   mov qword ptr [rbp-3056], 0
   mov rax, [rdx+16]
   test rax, rax
@@ -15464,13 +15453,15 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGo:
   mov rsp, rbp
   pop rbp
   add rsp, 8
+  pop r15
+  pop r14
   pop r13
   pop r12
   pop rbx
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseApp
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseApp:
-  mov rax, 7496
+  mov rax, 7498
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -15573,7 +15564,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseApp:
   mov qword ptr [rbp-200], 0
   mov qword ptr [rbp-208], rax
   mov rax, [rbp-88]
-  mov qword ptr [rbp-88], 0
   mov qword ptr [rbp-216], rax
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-224], rax
@@ -15689,13 +15679,16 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseApp:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseListApp
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseListApp:
-  mov rax, 7497
+  mov rax, 7499
   mov [rip + rt_alloc_owner], rax
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 320
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-320], 0
+  mov qword ptr [rbp-112], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
@@ -15744,8 +15737,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseListApp:
   .L1034x:
   mov rdx, [rbp-96]
   mov qword ptr [rbp-96], 0
-  mov rax, [rdx+8]
-  mov qword ptr [rbp-112], rax
+  mov rbx, [rdx+8]
   mov rax, [rbp-16]
   sub rax, 1
   shl rax, 1
@@ -15779,9 +15771,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseListApp:
   mov qword ptr [rbp-144], 0
   mov rax, [rdx+8]
   mov qword ptr [rbp-160], rax
-  mov rax, [rbp-112]
-  mov qword ptr [rbp-168], rax
-  mov rdx, rax
+  mov qword ptr [rbp-168], rbx
+  mov rdx, rbx
   mov qword ptr [rbp-168], 0
   mov rax, [rdx+8]
   mov qword ptr [rbp-176], rax
@@ -15810,9 +15801,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseListApp:
   mov qword ptr [rbp-200], 0
   mov rax, [rdx+8]
   mov qword ptr [rbp-216], rax
-  mov rax, [rbp-112]
-  mov qword ptr [rbp-224], rax
-  mov rdx, rax
+  mov qword ptr [rbp-224], rbx
+  mov rdx, rbx
   mov qword ptr [rbp-224], 0
   mov rax, [rdx]
   mov qword ptr [rbp-232], rax
@@ -15831,10 +15821,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseListApp:
   mov rax, [rbp-216]
   mov qword ptr [rbp-216], 0
   mov qword ptr [rbp-264], rax
-  mov rax, [rbp-112]
-  mov qword ptr [rbp-112], 0
-  mov qword ptr [rbp-272], rax
-  mov rdx, rax
+  mov qword ptr [rbp-272], rbx
+  mov rdx, rbx
   mov qword ptr [rbp-272], 0
   mov rax, [rdx+16]
   test rax, rax
@@ -15892,24 +15880,27 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseListApp:
   .L1035:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseList
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseList:
-  mov rax, 7498
+  mov rax, 7500
   mov [rip + rt_alloc_owner], rax
   push rbx
-  sub rsp, 8
+  push r12
   push rbp
   mov rbp, rsp
   sub rsp, 384
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-384], 0
+  mov qword ptr [rbp-168], 0
   mov qword ptr [rbp-16], 0
-  mov rbx, rdi
+  mov r12, rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   .L1048:
-  test rbx, rbx
+  test r12, r12
   jg .L1049
   .L1048x:
   lea rax, [rip + rt_zero_ctor]
@@ -15963,7 +15954,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseList:
   mov qword ptr [rbp-40], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-112], rax
-  mov rax, rbx
+  mov rax, r12
   sub rax, 1
   mov qword ptr [rbp-120], rax
   mov rax, 0
@@ -15994,9 +15985,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseList:
   .L1055x:
   mov rdx, [rbp-152]
   mov qword ptr [rbp-152], 0
-  mov rax, [rdx+8]
-  mov qword ptr [rbp-168], rax
-  mov rax, rbx
+  mov rbx, [rdx+8]
+  mov rax, r12
   sub rax, 1
   mov qword ptr [rbp-176], rax
   mov rax, [rbp-24]
@@ -16027,9 +16017,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseList:
   mov qword ptr [rbp-200], 0
   mov rax, [rdx+8]
   mov qword ptr [rbp-216], rax
-  mov rax, [rbp-168]
-  mov qword ptr [rbp-224], rax
-  mov rdx, rax
+  mov qword ptr [rbp-224], rbx
+  mov rdx, rbx
   mov qword ptr [rbp-224], 0
   mov rax, [rdx+8]
   mov qword ptr [rbp-232], rax
@@ -16058,9 +16047,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseList:
   mov qword ptr [rbp-256], 0
   mov rax, [rdx+8]
   mov qword ptr [rbp-272], rax
-  mov rax, [rbp-168]
-  mov qword ptr [rbp-280], rax
-  mov rdx, rax
+  mov qword ptr [rbp-280], rbx
+  mov rdx, rbx
   mov qword ptr [rbp-280], 0
   mov rax, [rdx]
   mov qword ptr [rbp-288], rax
@@ -16086,10 +16074,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseList:
   mov rax, [rbp-272]
   mov qword ptr [rbp-272], 0
   mov qword ptr [rbp-328], rax
-  mov rax, [rbp-168]
-  mov qword ptr [rbp-168], 0
-  mov qword ptr [rbp-336], rax
-  mov rdx, rax
+  mov qword ptr [rbp-336], rbx
+  mov rdx, rbx
   mov qword ptr [rbp-336], 0
   mov rax, [rdx+16]
   test rax, rax
@@ -16153,26 +16139,27 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseList:
   .L1050:
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseFields
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseFields:
-  mov rax, 7499
+  mov rax, 7501
   mov [rip + rt_alloc_owner], rax
   push rbx
-  sub rsp, 8
+  push r12
   push rbp
   mov rbp, rsp
   sub rsp, 432
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-432], 0
+  mov qword ptr [rbp-144], 0
   mov qword ptr [rbp-16], 0
-  mov rbx, rdi
+  mov r12, rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   .L1069:
-  test rbx, rbx
+  test r12, r12
   jg .L1070
   .L1069x:
   lea rax, [rip + rt_zero_ctor]
@@ -16201,7 +16188,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseFields:
   mov qword ptr [rbp-72], 0
   mov rax, [rdx+8]
   mov qword ptr [rbp-88], rax
-  mov rax, rbx
+  mov rax, r12
   sub rax, 1
   mov qword ptr [rbp-96], rax
   mov rax, 0
@@ -16232,9 +16219,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseFields:
   .L1074x:
   mov rdx, [rbp-128]
   mov qword ptr [rbp-128], 0
-  mov rax, [rdx+8]
-  mov qword ptr [rbp-144], rax
-  mov rax, rbx
+  mov rbx, [rdx+8]
+  mov rax, r12
   sub rax, 1
   mov qword ptr [rbp-152], rax
   mov rax, [rbp-24]
@@ -16265,9 +16251,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseFields:
   mov qword ptr [rbp-176], 0
   mov rax, [rdx+8]
   mov qword ptr [rbp-192], rax
-  mov rax, [rbp-144]
-  mov qword ptr [rbp-200], rax
-  mov rdx, rax
+  mov qword ptr [rbp-200], rbx
+  mov rdx, rbx
   mov qword ptr [rbp-200], 0
   mov rax, [rdx+8]
   mov qword ptr [rbp-208], rax
@@ -16299,9 +16284,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseFields:
   mov rax, [rbp-80]
   mov qword ptr [rbp-80], 0
   mov qword ptr [rbp-256], rax
-  mov rax, [rbp-144]
-  mov qword ptr [rbp-264], rax
-  mov rdx, rax
+  mov qword ptr [rbp-264], rbx
+  mov rdx, rbx
   mov qword ptr [rbp-264], 0
   mov rax, [rdx]
   mov qword ptr [rbp-272], rax
@@ -16340,10 +16324,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseFields:
   mov rax, [rbp-248]
   mov qword ptr [rbp-248], 0
   mov qword ptr [rbp-328], rax
-  mov rax, [rbp-144]
-  mov qword ptr [rbp-144], 0
-  mov qword ptr [rbp-336], rax
-  mov rdx, rax
+  mov qword ptr [rbp-336], rbx
+  mov rdx, rbx
   mov qword ptr [rbp-336], 0
   mov rax, [rdx+16]
   test rax, rax
@@ -16441,27 +16423,28 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseFields:
   .L1071:
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseAlts
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseAlts:
-  mov rax, 7500
+  mov rax, 7502
   mov [rip + rt_alloc_owner], rax
   push rbx
-  sub rsp, 8
+  push r12
   push rbp
   mov rbp, rsp
   sub rsp, 432
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-432], 0
+  mov qword ptr [rbp-184], 0
   mov qword ptr [rbp-16], 0
-  mov rbx, rdi
+  mov r12, rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   mov qword ptr [rbp-40], rcx
   .L1090:
-  test rbx, rbx
+  test r12, r12
   jg .L1091
   .L1090x:
   lea rax, [rip + rt_zero_ctor]
@@ -16515,7 +16498,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseAlts:
   mov qword ptr [rbp-48], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-120], rax
-  mov rax, rbx
+  mov rax, r12
   sub rax, 1
   mov qword ptr [rbp-128], rax
   mov rax, [rbp-24]
@@ -16549,9 +16532,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseAlts:
   .L1097x:
   mov rdx, [rbp-168]
   mov qword ptr [rbp-168], 0
-  mov rax, [rdx+8]
-  mov qword ptr [rbp-184], rax
-  mov rax, rbx
+  mov rbx, [rdx+8]
+  mov rax, r12
   sub rax, 1
   mov qword ptr [rbp-192], rax
   mov rax, [rbp-24]
@@ -16598,9 +16580,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseAlts:
   mov qword ptr [rbp-264], 0
   mov rax, [rdx+8]
   mov qword ptr [rbp-272], rax
-  mov rax, [rbp-184]
-  mov qword ptr [rbp-280], rax
-  mov rdx, rax
+  mov qword ptr [rbp-280], rbx
+  mov rdx, rbx
   mov qword ptr [rbp-280], 0
   mov rax, [rdx]
   mov qword ptr [rbp-288], rax
@@ -16638,9 +16619,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseAlts:
   mov rax, rdx
   mov qword ptr [rbp-328], 0
   mov qword ptr [rbp-336], rax
-  mov rax, [rbp-184]
-  mov qword ptr [rbp-344], rax
-  mov rdx, rax
+  mov qword ptr [rbp-344], rbx
+  mov rdx, rbx
   mov qword ptr [rbp-344], 0
   mov rax, [rdx+8]
   mov qword ptr [rbp-352], rax
@@ -16654,10 +16634,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseAlts:
   mov rsi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_maxUses
   mov qword ptr [rbp-376], rax
-  mov rax, [rbp-184]
-  mov qword ptr [rbp-184], 0
-  mov qword ptr [rbp-384], rax
-  mov rdx, rax
+  mov qword ptr [rbp-384], rbx
+  mov rdx, rbx
   mov qword ptr [rbp-384], 0
   mov rax, [rdx+16]
   test rax, rax
@@ -16716,12 +16694,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseAlts:
   .L1092:
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseAltM
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseAltM:
-  mov rax, 7501
+  mov rax, 7503
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -16919,10 +16897,14 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseAltM:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_answerGo
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_answerGo:
-  mov rax, 7502
+  mov rax, 7504
   mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
+  push r13
+  push r14
+  push r15
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 2432
@@ -16934,6 +16916,9 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_answerGo:
   mov qword ptr [rbp-1992], 0
   mov qword ptr [rbp-1976], 0
   mov qword ptr [rbp-1896], 0
+  mov qword ptr [rbp-1640], 0
+  mov qword ptr [rbp-1240], 0
+  mov qword ptr [rbp-1192], 0
   mov qword ptr [rbp-48], 0
   mov qword ptr [rbp-16], 0
   mov rbx, rdi
@@ -17309,7 +17294,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_answerGo:
   mov qword ptr [rbp-552], 0
   mov qword ptr [rbp-616], rax
   mov rax, [rbp-448]
-  mov qword ptr [rbp-448], 0
   mov qword ptr [rbp-624], rax
   mov rdx, rax
   mov qword ptr [rbp-624], 0
@@ -17558,7 +17542,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_answerGo:
   mov qword ptr [rbp-920], 0
   mov qword ptr [rbp-992], rax
   mov rax, [rbp-744]
-  mov qword ptr [rbp-744], 0
   mov qword ptr [rbp-1000], rax
   mov rdx, rax
   mov qword ptr [rbp-1000], 0
@@ -17569,7 +17552,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_answerGo:
   jmp .L1168
   .L1167:
   mov rax, [rbp-792]
-  mov qword ptr [rbp-792], 0
   mov qword ptr [rbp-1008], rax
   mov rdx, rax
   mov qword ptr [rbp-1008], 0
@@ -17711,8 +17693,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_answerGo:
   .L1177x:
   mov rdx, [rbp-1176]
   mov qword ptr [rbp-1176], 0
-  mov rax, [rdx+8]
-  mov qword ptr [rbp-1192], rax
+  mov r15, [rdx+8]
   mov rax, rbx
   sub rax, 1
   mov qword ptr [rbp-1200], rax
@@ -17741,8 +17722,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_answerGo:
   .L1181x:
   mov rdx, [rbp-1224]
   mov qword ptr [rbp-1224], 0
-  mov rax, [rdx+8]
-  mov qword ptr [rbp-1240], rax
+  mov r14, [rdx+8]
   mov rax, rbx
   sub rax, 1
   mov qword ptr [rbp-1248], rax
@@ -17780,15 +17760,13 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_answerGo:
   mov qword ptr [rbp-1296], 0
   mov rax, [rdx+8]
   mov qword ptr [rbp-1304], rax
-  mov rax, [rbp-1192]
-  mov qword ptr [rbp-1312], rax
-  mov rdx, rax
+  mov qword ptr [rbp-1312], r15
+  mov rdx, r15
   mov qword ptr [rbp-1312], 0
   mov rax, [rdx+8]
   mov qword ptr [rbp-1320], rax
-  mov rax, [rbp-1240]
-  mov qword ptr [rbp-1328], rax
-  mov rdx, rax
+  mov qword ptr [rbp-1328], r14
+  mov rdx, r14
   mov qword ptr [rbp-1328], 0
   mov rax, [rdx+8]
   mov qword ptr [rbp-1336], rax
@@ -17835,15 +17813,13 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_answerGo:
   mov qword ptr [rbp-1408], rax
   mov rax, [rbp-1064]
   mov qword ptr [rbp-1416], rax
-  mov rax, [rbp-1192]
-  mov qword ptr [rbp-1424], rax
-  mov rdx, rax
+  mov qword ptr [rbp-1424], r15
+  mov rdx, r15
   mov qword ptr [rbp-1424], 0
   mov rax, [rdx]
   mov qword ptr [rbp-1432], rax
-  mov rax, [rbp-1240]
-  mov qword ptr [rbp-1440], rax
-  mov rdx, rax
+  mov qword ptr [rbp-1440], r14
+  mov rdx, r14
   mov qword ptr [rbp-1440], 0
   mov rax, [rdx]
   mov qword ptr [rbp-1448], rax
@@ -17880,7 +17856,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_answerGo:
   mov qword ptr [rbp-1392], 0
   mov qword ptr [rbp-1488], rax
   mov rax, [rbp-1144]
-  mov qword ptr [rbp-1144], 0
   mov qword ptr [rbp-1496], rax
   mov rdx, rax
   mov qword ptr [rbp-1496], 0
@@ -17890,10 +17865,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_answerGo:
   mov rax, 1
   jmp .L1194
   .L1193:
-  mov rax, [rbp-1192]
-  mov qword ptr [rbp-1192], 0
-  mov qword ptr [rbp-1504], rax
-  mov rdx, rax
+  mov qword ptr [rbp-1504], r15
+  mov rdx, r15
   mov qword ptr [rbp-1504], 0
   mov rax, [rdx+16]
   test rax, rax
@@ -17901,10 +17874,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_answerGo:
   mov rax, 1
   jmp .L1196
   .L1195:
-  mov rax, [rbp-1240]
-  mov qword ptr [rbp-1240], 0
-  mov qword ptr [rbp-1512], rax
-  mov rdx, rax
+  mov qword ptr [rbp-1512], r14
+  mov rdx, r14
   mov qword ptr [rbp-1512], 0
   mov rax, [rdx+16]
   test rax, rax
@@ -18018,8 +17989,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_answerGo:
   .L1201x:
   mov rdx, [rbp-1624]
   mov qword ptr [rbp-1624], 0
-  mov rax, [rdx+8]
-  mov qword ptr [rbp-1640], rax
+  mov r13, [rdx+8]
   mov rax, rbx
   sub rax, 1
   mov qword ptr [rbp-1648], rax
@@ -18051,9 +18021,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_answerGo:
   mov qword ptr [rbp-1672], 0
   mov rax, [rdx+8]
   mov qword ptr [rbp-1688], rax
-  mov rax, [rbp-1640]
-  mov qword ptr [rbp-1696], rax
-  mov rdx, rax
+  mov qword ptr [rbp-1696], r13
+  mov rdx, r13
   mov qword ptr [rbp-1696], 0
   mov rax, [rdx+8]
   mov qword ptr [rbp-1704], rax
@@ -18088,9 +18057,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_answerGo:
   mov rax, [rbp-1568]
   mov qword ptr [rbp-1568], 0
   mov qword ptr [rbp-1760], rax
-  mov rax, [rbp-1640]
-  mov qword ptr [rbp-1768], rax
-  mov rdx, rax
+  mov qword ptr [rbp-1768], r13
+  mov rdx, r13
   mov qword ptr [rbp-1768], 0
   mov rax, [rdx]
   mov qword ptr [rbp-1776], rax
@@ -18125,10 +18093,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_answerGo:
   mov rax, [rbp-1744]
   mov qword ptr [rbp-1744], 0
   mov qword ptr [rbp-1816], rax
-  mov rax, [rbp-1640]
-  mov qword ptr [rbp-1640], 0
-  mov qword ptr [rbp-1824], rax
-  mov rdx, rax
+  mov qword ptr [rbp-1824], r13
+  mov rdx, r13
   mov qword ptr [rbp-1824], 0
   mov rax, [rdx+16]
   test rax, rax
@@ -18445,6 +18411,10 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_answerGo:
   mov rcx, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop r15
+  pop r14
+  pop r13
   pop r12
   pop rbx
   jmp vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGo
@@ -18469,6 +18439,10 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_answerGo:
   mov rcx, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop r15
+  pop r14
+  pop r13
   pop r12
   pop rbx
   jmp vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGo
@@ -18493,6 +18467,10 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_answerGo:
   mov rcx, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop r15
+  pop r14
+  pop r13
   pop r12
   pop rbx
   jmp vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGo
@@ -18517,6 +18495,10 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_answerGo:
   mov rcx, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop r15
+  pop r14
+  pop r13
   pop r12
   pop rbx
   jmp vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGo
@@ -18541,6 +18523,10 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_answerGo:
   mov rcx, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop r15
+  pop r14
+  pop r13
   pop r12
   pop rbx
   jmp vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGo
@@ -18554,25 +18540,30 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_answerGo:
   .L1120:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop r15
+  pop r14
+  pop r13
   pop r12
   pop rbx
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_answerAlts
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_answerAlts:
-  mov rax, 7503
+  mov rax, 7505
   mov [rip + rt_alloc_owner], rax
   push rbx
-  sub rsp, 8
+  push r12
   push rbp
   mov rbp, rsp
   sub rsp, 400
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-168], 0
   mov qword ptr [rbp-16], 0
-  mov rbx, rdi
+  mov r12, rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   .L1235:
-  test rbx, rbx
+  test r12, r12
   jg .L1236
   .L1235x:
   lea rax, [rip + rt_zero_ctor]
@@ -18626,7 +18617,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_answerAlts:
   mov qword ptr [rbp-40], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-112], rax
-  mov rax, rbx
+  mov rax, r12
   sub rax, 1
   mov qword ptr [rbp-120], rax
   mov rax, [rbp-24]
@@ -18657,9 +18648,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_answerAlts:
   .L1242x:
   mov rdx, [rbp-152]
   mov qword ptr [rbp-152], 0
-  mov rax, [rdx+8]
-  mov qword ptr [rbp-168], rax
-  mov rax, rbx
+  mov rbx, [rdx+8]
+  mov rax, r12
   sub rax, 1
   mov qword ptr [rbp-176], rax
   mov rax, [rbp-24]
@@ -18703,9 +18693,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_answerAlts:
   mov qword ptr [rbp-240], 0
   mov rax, [rdx+8]
   mov qword ptr [rbp-248], rax
-  mov rax, [rbp-168]
-  mov qword ptr [rbp-256], rax
-  mov rdx, rax
+  mov qword ptr [rbp-256], rbx
+  mov rdx, rbx
   mov qword ptr [rbp-256], 0
   mov rax, [rdx]
   mov qword ptr [rbp-264], rax
@@ -18743,9 +18732,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_answerAlts:
   mov rax, rdx
   mov qword ptr [rbp-304], 0
   mov qword ptr [rbp-312], rax
-  mov rax, [rbp-168]
-  mov qword ptr [rbp-320], rax
-  mov rdx, rax
+  mov qword ptr [rbp-320], rbx
+  mov rdx, rbx
   mov qword ptr [rbp-320], 0
   mov rax, [rdx+8]
   mov qword ptr [rbp-328], rax
@@ -18759,10 +18747,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_answerAlts:
   mov rsi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_maxUses
   mov qword ptr [rbp-352], rax
-  mov rax, [rbp-168]
-  mov qword ptr [rbp-168], 0
-  mov qword ptr [rbp-360], rax
-  mov rdx, rax
+  mov qword ptr [rbp-360], rbx
+  mov rdx, rbx
   mov qword ptr [rbp-360], 0
   mov rax, [rdx+16]
   test rax, rax
@@ -18821,12 +18807,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_answerAlts:
   .L1237:
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_answerAltM
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_answerAltM:
-  mov rax, 7504
+  mov rax, 7506
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -19020,7 +19006,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_answerAltM:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_transformAnswerClause
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_transformAnswerClause:
-  mov rax, 7505
+  mov rax, 7507
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -19146,8 +19132,10 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_transformAnswerClause:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_transformClause
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_transformClause:
-  mov rax, 7506
+  mov rax, 7508
   mov [rip + rt_alloc_owner], rax
+  push rbx
+  push r12
   push rbp
   mov rbp, rsp
   sub rsp, 544
@@ -19188,14 +19176,13 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_transformClause:
   cmp qword ptr [rbp-120], 1
   jne .L1273
   mov rdx, [rbp-112]
-  mov rax, [rdx+8]
-  mov qword ptr [rbp-128], rax
+  mov r12, [rdx+8]
   mov rdx, [rdx+16]
   mov rax, [rdx]
   mov qword ptr [rbp-152], rax
   cmp qword ptr [rbp-152], 0
   jne .L1275
-  mov rdi, [rbp-128]
+  mov rdi, r12
   call vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_isFunBinder
   mov qword ptr [rbp-160], rax
   mov rdi, rax
@@ -19219,10 +19206,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_transformClause:
   .L1280x:
   mov rdi, [rbp-48]
   mov rsi, [rbp-56]
-  mov rdx, [rbp-128]
+  mov rdx, r12
   mov rcx, [rbp-64]
   mov rsp, rbp
   pop rbp
+  pop r12
+  pop rbx
   jmp vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_transformAnswerClause
   .L1281:
   mov rax, 64
@@ -19242,13 +19231,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_transformClause:
   mov qword ptr [rbp-200], rax
   mov rax, 1
   mov qword ptr [rbp-208], rax
-  mov rax, [rbp-128]
-  mov qword ptr [rbp-216], rax
+  mov r11, r12
   mov rax, [rbp-64]
   mov qword ptr [rbp-224], rax
   mov rdi, [rbp-200]
   mov rsi, [rbp-208]
-  mov rdx, [rbp-216]
+  mov rdx, r11
   mov rcx, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGo
   mov qword ptr [rbp-232], rax
@@ -19265,7 +19253,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_transformClause:
   .L1283x:
   mov rdx, [rbp-232]
   mov rax, [rdx+8]
-  mov qword ptr [rbp-248], rax
+  mov rbx, rax
   mov qword ptr [rbp-256], rax
   mov rdx, rax
   mov rax, [rdx+8]
@@ -19285,9 +19273,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_transformClause:
   mov qword ptr [rbp-280], rax
   mov rax, [rbp-56]
   mov qword ptr [rbp-288], rax
-  mov rax, [rbp-248]
-  mov qword ptr [rbp-296], rax
-  mov rdx, rax
+  mov rdx, rbx
   mov rax, [rdx]
   mov qword ptr [rbp-304], rax
   mov rdi, 32
@@ -19333,9 +19319,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_transformClause:
   .L1290:
   jmp .L1288
   .L1287:
-  mov rax, [rbp-248]
-  mov qword ptr [rbp-368], rax
-  mov rdx, rax
+  mov rdx, rbx
   mov rax, [rdx+16]
   test rax, rax
   je .L1291
@@ -19347,9 +19331,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_transformClause:
   mov qword ptr [rbp-376], rax
   mov rax, [rbp-56]
   mov qword ptr [rbp-384], rax
-  mov rax, [rbp-248]
-  mov qword ptr [rbp-392], rax
-  mov rdx, rax
+  mov rdx, rbx
   mov rax, [rdx]
   mov qword ptr [rbp-400], rax
   mov rdi, 32
@@ -19399,9 +19381,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_transformClause:
   mov qword ptr [rbp-464], rax
   mov rax, [rbp-56]
   mov qword ptr [rbp-472], rax
-  mov rax, [rbp-248]
-  mov qword ptr [rbp-480], rax
-  mov rdx, rax
+  mov rdx, rbx
   mov rax, [rdx]
   mov qword ptr [rbp-488], rax
   mov rdi, 32
@@ -19421,7 +19401,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_transformClause:
   mov qword ptr [rbp-504], rdx
   mov rax, 0
   mov qword ptr [rbp-512], rax
-  mov rdi, [rbp-248]
+  mov rdi, rbx
   call vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_inlineClause
   mov qword ptr [rbp-520], rax
   call rt_alloc32
@@ -19469,10 +19449,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_transformClause:
   .L1270:
   mov rsp, rbp
   pop rbp
+  pop r12
+  pop rbx
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_collectClauseClonesGo
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_collectClauseClonesGo:
-  mov rax, 7507
+  mov rax, 7509
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -19736,7 +19718,7 @@ vuna_gv_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGlobalsOfDef:
   jmp vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGlobalsOfDef
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_collectClauseClones
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_collectClauseClones:
-  mov rax, 7508
+  mov rax, 7510
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -19780,7 +19762,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_collectClauseClones:
   jmp vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_collectClauseClonesGo
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_expandOpH
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_expandOpH:
-  mov rax, 7509
+  mov rax, 7511
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -19878,7 +19860,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_expandOpH:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_expandHandlerCall
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_expandHandlerCall:
-  mov rax, 7510
+  mov rax, 7512
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -20052,7 +20034,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_expandHandlerCall:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_rewriteExpr
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_rewriteExpr:
-  mov rax, 7511
+  mov rax, 7513
   mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
@@ -22836,7 +22818,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_rewriteExpr:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_rewriteList
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_rewriteList:
-  mov rax, 7512
+  mov rax, 7514
   mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
@@ -22993,7 +22975,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_rewriteList:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_rewriteFields
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_rewriteFields:
-  mov rax, 7513
+  mov rax, 7515
   mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
@@ -23175,7 +23157,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_rewriteFields:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_rewriteAlts
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_rewriteAlts:
-  mov rax, 7514
+  mov rax, 7516
   mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
@@ -23362,7 +23344,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_rewriteAlts:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_rewriteAltM
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_rewriteAltM:
-  mov rax, 7515
+  mov rax, 7517
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -23519,7 +23501,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_rewriteAltM:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_rewriteDef
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_rewriteDef:
-  mov rax, 7516
+  mov rax, 7518
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -23646,7 +23628,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_rewriteDef:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_rewriteDefsGo
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_rewriteDefsGo:
-  mov rax, 7517
+  mov rax, 7519
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -23759,7 +23741,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_rewriteDefsGo:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_rewriteDefs
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_rewriteDefs:
-  mov rax, 7518
+  mov rax, 7520
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -23796,7 +23778,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_lowerFromSeeds_lam1458:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_lowerFromSeeds
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_lowerFromSeeds:
-  mov rax, 7519
+  mov rax, 7521
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp

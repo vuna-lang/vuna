@@ -2,7 +2,7 @@
 .section .text
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Visibility_x46_findModuleNameField
 vuna_Vunac_x46_Driver_x46_Dt_x46_Visibility_x46_findModuleNameField:
-  mov rax, 2250
+  mov rax, 2251
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -20,7 +20,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Visibility_x46_findModuleNameField:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Visibility_x46_importsOfModuleNames
 vuna_Vunac_x46_Driver_x46_Dt_x46_Visibility_x46_importsOfModuleNames:
-  mov rax, 2251
+  mov rax, 2252
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -51,7 +51,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Visibility_x46_importsOfModuleNames:
   jmp vuna_Base_x46_Data_x46_List_x46_map
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Visibility_x46_importsEdgeCount
 vuna_Vunac_x46_Driver_x46_Dt_x46_Visibility_x46_importsEdgeCount:
-  mov rax, 2252
+  mov rax, 2253
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -109,7 +109,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Visibility_x46_importsEdgeCount:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Visibility_x46_closureFuel
 vuna_Vunac_x46_Driver_x46_Dt_x46_Visibility_x46_closureFuel:
-  mov rax, 2253
+  mov rax, 2254
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -150,7 +150,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Visibility_x46_closureFuel:
   jmp rt_add
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Visibility_x46_closureGo
 vuna_Vunac_x46_Driver_x46_Dt_x46_Visibility_x46_closureGo:
-  mov rax, 2254
+  mov rax, 2255
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -337,7 +337,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Visibility_x46_filterProjectToImports_lam23:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Visibility_x46_filterProjectToImports
 vuna_Vunac_x46_Driver_x46_Dt_x46_Visibility_x46_filterProjectToImports:
-  mov rax, 2255
+  mov rax, 2256
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp

@@ -15,7 +15,7 @@
 .section .text
 .globl vuna_Vunac_x46_Elab_x46_Sig_x46_methodSigExprs
 vuna_Vunac_x46_Elab_x46_Sig_x46_methodSigExprs:
-  mov rax, 2753
+  mov rax, 2754
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -52,7 +52,7 @@ vuna_Vunac_x46_Elab_x46_Sig_x46_methodSigExprs:
   jmp vuna_Base_x46_Data_x46_List_x46_append
 .globl vuna_Vunac_x46_Elab_x46_Sig_x46_arityFun
 vuna_Vunac_x46_Elab_x46_Sig_x46_arityFun:
-  mov rax, 2754
+  mov rax, 2755
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -125,7 +125,7 @@ vuna_Vunac_x46_Elab_x46_Sig_x46_arityFun:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Sig_x46_maxIntList
 vuna_Vunac_x46_Elab_x46_Sig_x46_maxIntList:
-  mov rax, 2755
+  mov rax, 2756
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -180,7 +180,7 @@ vuna_Vunac_x46_Elab_x46_Sig_x46_maxIntList:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Sig_x46_maxInt2
 vuna_Vunac_x46_Elab_x46_Sig_x46_maxInt2:
-  mov rax, 2756
+  mov rax, 2757
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -201,7 +201,7 @@ vuna_Vunac_x46_Elab_x46_Sig_x46_maxInt2:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Sig_x46_addMaxAppArity
 vuna_Vunac_x46_Elab_x46_Sig_x46_addMaxAppArity:
-  mov rax, 2757
+  mov rax, 2758
   mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
@@ -433,7 +433,7 @@ vuna_gv_Vunac_x46_Elab_x46_Sig_x46_addMaxAppArity:
   jmp vuna_Vunac_x46_Elab_x46_Sig_x46_addMaxAppArity
 .globl vuna_Vunac_x46_Elab_x46_Sig_x46_exprMaxAppArity
 vuna_Vunac_x46_Elab_x46_Sig_x46_exprMaxAppArity:
-  mov rax, 2758
+  mov rax, 2759
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -483,7 +483,7 @@ vuna_gv_Vunac_x46_Elab_x46_Sig_x46_exprMaxAppArity:
   jmp vuna_Vunac_x46_Elab_x46_Sig_x46_exprMaxAppArity
 .globl vuna_Vunac_x46_Elab_x46_Sig_x46_exprMaxAppArityIn
 vuna_Vunac_x46_Elab_x46_Sig_x46_exprMaxAppArityIn:
-  mov rax, 2759
+  mov rax, 2760
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -550,7 +550,7 @@ vuna_Vunac_x46_Elab_x46_Sig_x46_classMethodParamKind_lam56:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Sig_x46_classMethodParamKind
 vuna_Vunac_x46_Elab_x46_Sig_x46_classMethodParamKind:
-  mov rax, 2760
+  mov rax, 2761
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -595,7 +595,7 @@ vuna_Vunac_x46_Elab_x46_Sig_x46_classMethodParamKind:
   jmp vuna_Vunac_x46_Elab_x46_Sig_x46_arityFun
 .globl vuna_Vunac_x46_Elab_x46_Sig_x46_methodArgRigsOf
 vuna_Vunac_x46_Elab_x46_Sig_x46_methodArgRigsOf:
-  mov rax, 2761
+  mov rax, 2762
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -651,7 +651,7 @@ vuna_Vunac_x46_Elab_x46_Sig_x46_methodArgRigsOf:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Sig_x46_keepOut
 vuna_Vunac_x46_Elab_x46_Sig_x46_keepOut:
-  mov rax, 2762
+  mov rax, 2763
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -745,7 +745,7 @@ vuna_Vunac_x46_Elab_x46_Sig_x46_keepOut:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Sig_x46_foldExprList
 vuna_Vunac_x46_Elab_x46_Sig_x46_foldExprList:
-  mov rax, 2763
+  mov rax, 2764
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -800,7 +800,7 @@ vuna_Vunac_x46_Elab_x46_Sig_x46_foldExprList:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Sig_x46_emptySigScan
 vuna_Vunac_x46_Elab_x46_Sig_x46_emptySigScan:
-  mov rax, 2764
+  mov rax, 2765
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -827,7 +827,7 @@ vuna_Vunac_x46_Elab_x46_Sig_x46_emptySigScan:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Sig_x46_maxArityTblOf
 vuna_Vunac_x46_Elab_x46_Sig_x46_maxArityTblOf:
-  mov rax, 2765
+  mov rax, 2766
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -868,7 +868,7 @@ vuna_Vunac_x46_Elab_x46_Sig_x46_maxArityTblOf:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-64]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9053
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9063
   mov qword ptr [rbp-88], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -962,7 +962,7 @@ vuna_Vunac_x46_Elab_x46_Sig_x46_maxArityTblOf:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Sig_x46_firstKindTblOf
 vuna_Vunac_x46_Elab_x46_Sig_x46_firstKindTblOf:
-  mov rax, 2766
+  mov rax, 2767
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1050,7 +1050,7 @@ vuna_Vunac_x46_Elab_x46_Sig_x46_firstKindTblOf:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Sig_x46_sigScanTblOf
 vuna_Vunac_x46_Elab_x46_Sig_x46_sigScanTblOf:
-  mov rax, 2767
+  mov rax, 2768
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1100,7 +1100,7 @@ vuna_Vunac_x46_Elab_x46_Sig_x46_sigScanTblOf:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Sig_x46_sigArityOf
 vuna_Vunac_x46_Elab_x46_Sig_x46_sigArityOf:
-  mov rax, 2768
+  mov rax, 2769
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1121,7 +1121,7 @@ vuna_Vunac_x46_Elab_x46_Sig_x46_sigArityOf:
   mov rdi, [rbp-32]
   mov rsi, [rbp-40]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9053
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9063
   mov qword ptr [rbp-64], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -1146,7 +1146,7 @@ vuna_Vunac_x46_Elab_x46_Sig_x46_sigArityOf:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Sig_x46_sigArgKindOf
 vuna_Vunac_x46_Elab_x46_Sig_x46_sigArgKindOf:
-  mov rax, 2769
+  mov rax, 2770
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1170,10 +1170,10 @@ vuna_Vunac_x46_Elab_x46_Sig_x46_sigArgKindOf:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9053
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9063
 .globl vuna_Vunac_x46_Elab_x46_Sig_x46_memberDomainOverridesOne
 vuna_Vunac_x46_Elab_x46_Sig_x46_memberDomainOverridesOne:
-  mov rax, 2770
+  mov rax, 2771
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1385,7 +1385,7 @@ vuna_Vunac_x46_Elab_x46_Sig_x46_memberDomainOverridesOne:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Sig_x46_memberDomainOverrides
 vuna_Vunac_x46_Elab_x46_Sig_x46_memberDomainOverrides:
-  mov rax, 2771
+  mov rax, 2772
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1436,7 +1436,7 @@ vuna_Vunac_x46_Elab_x46_Sig_x46_memberDomainOverrides:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Sig_x46_memberDomainOf
 vuna_Vunac_x46_Elab_x46_Sig_x46_memberDomainOf:
-  mov rax, 2772
+  mov rax, 2773
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1509,7 +1509,7 @@ vuna_Vunac_x46_Elab_x46_Sig_x46_memberDomainOf:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Sig_x46_kindArrowExpr
 vuna_Vunac_x46_Elab_x46_Sig_x46_kindArrowExpr:
-  mov rax, 2773
+  mov rax, 2774
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1610,7 +1610,7 @@ vuna_Vunac_x46_Elab_x46_Sig_x46_kindArrowExpr:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Sig_x46_quantifyTopKindsWith
 vuna_Vunac_x46_Elab_x46_Sig_x46_quantifyTopKindsWith:
-  mov rax, 2774
+  mov rax, 2775
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1760,7 +1760,7 @@ vuna_Vunac_x46_Elab_x46_Sig_x46_quantifyTopKindsWith:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Sig_x46_piBoundNames
 vuna_Vunac_x46_Elab_x46_Sig_x46_piBoundNames:
-  mov rax, 2775
+  mov rax, 2776
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1819,7 +1819,7 @@ vuna_Vunac_x46_Elab_x46_Sig_x46_piBoundNames:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Sig_x46_dropName
 vuna_Vunac_x46_Elab_x46_Sig_x46_dropName:
-  mov rax, 2776
+  mov rax, 2777
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1891,7 +1891,7 @@ vuna_Vunac_x46_Elab_x46_Sig_x46_dropName:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Sig_x46_dropPiBound
 vuna_Vunac_x46_Elab_x46_Sig_x46_dropPiBound:
-  mov rax, 2777
+  mov rax, 2778
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1939,7 +1939,7 @@ vuna_Vunac_x46_Elab_x46_Sig_x46_dropPiBound:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Sig_x46_kindDomains
 vuna_Vunac_x46_Elab_x46_Sig_x46_kindDomains:
-  mov rax, 2778
+  mov rax, 2779
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2099,7 +2099,7 @@ vuna_Vunac_x46_Elab_x46_Sig_x46_kindDomains:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Sig_x46_dataParamKindTbl
 vuna_Vunac_x46_Elab_x46_Sig_x46_dataParamKindTbl:
-  mov rax, 2779
+  mov rax, 2780
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2209,7 +2209,7 @@ vuna_Vunac_x46_Elab_x46_Sig_x46_dataParamKindTbl:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Sig_x46_lookupParamKinds
 vuna_Vunac_x46_Elab_x46_Sig_x46_lookupParamKinds:
-  mov rax, 2780
+  mov rax, 2781
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2282,7 +2282,7 @@ vuna_Vunac_x46_Elab_x46_Sig_x46_lookupParamKinds:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Sig_x46_zipArgKindsGo
 vuna_Vunac_x46_Elab_x46_Sig_x46_zipArgKindsGo:
-  mov rax, 2781
+  mov rax, 2782
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2407,7 +2407,7 @@ vuna_Vunac_x46_Elab_x46_Sig_x46_zipArgKindsGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Sig_x46_zipArgKinds
 vuna_Vunac_x46_Elab_x46_Sig_x46_zipArgKinds:
-  mov rax, 2782
+  mov rax, 2783
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2446,7 +2446,7 @@ vuna_Vunac_x46_Elab_x46_Sig_x46_zipArgKinds:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Sig_x46_scanSigOne
 vuna_Vunac_x46_Elab_x46_Sig_x46_scanSigOne:
-  mov rax, 2783
+  mov rax, 2784
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -2771,7 +2771,7 @@ vuna_gv_Vunac_x46_Elab_x46_Sig_x46_scanSigOne:
   jmp vuna_Vunac_x46_Elab_x46_Sig_x46_scanSigOne
 .globl vuna_Vunac_x46_Elab_x46_Sig_x46_scanSigExprs
 vuna_Vunac_x46_Elab_x46_Sig_x46_scanSigExprs:
-  mov rax, 2784
+  mov rax, 2785
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2819,7 +2819,7 @@ vuna_Vunac_x46_Elab_x46_Sig_x46_scanSigExprs:
   jmp vuna_Vunac_x46_Elab_x46_Sig_x46_sigScanTblOf
 .globl vuna_Vunac_x46_Elab_x46_Sig_x46_topQuantBanned
 vuna_Vunac_x46_Elab_x46_Sig_x46_topQuantBanned:
-  mov rax, 2785
+  mov rax, 2786
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2838,7 +2838,7 @@ vuna_Vunac_x46_Elab_x46_Sig_x46_topQuantBanned:
   jmp vuna_Base_x46_Container_x46_HashMap_x46_ofNames
 .globl vuna_Vunac_x46_Elab_x46_Sig_x46_modulePrefixOf
 vuna_Vunac_x46_Elab_x46_Sig_x46_modulePrefixOf:
-  mov rax, 2786
+  mov rax, 2787
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2853,7 +2853,7 @@ vuna_Vunac_x46_Elab_x46_Sig_x46_modulePrefixOf:
   jmp vuna_Vunac_x46_Base_x46_Loc_x46_prefixOfName
 .globl vuna_Vunac_x46_Elab_x46_Sig_x46_qualifiedKey
 vuna_Vunac_x46_Elab_x46_Sig_x46_qualifiedKey:
-  mov rax, 2787
+  mov rax, 2788
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2910,7 +2910,7 @@ vuna_Vunac_x46_Elab_x46_Sig_x46_qualifiedBannedTbl_lam244:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Sig_x46_qualifiedBannedTbl
 vuna_Vunac_x46_Elab_x46_Sig_x46_qualifiedBannedTbl:
-  mov rax, 2788
+  mov rax, 2789
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2934,17 +2934,17 @@ vuna_Vunac_x46_Elab_x46_Sig_x46_qualifiedBannedTbl:
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-56]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9042
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9052
   mov qword ptr [rbp-72], rax
   mov rdi, [rbp-24]
   mov rsi, [rbp-48]
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9040
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9050
 .globl vuna_Vunac_x46_Elab_x46_Sig_x46_instanceConstraintParts
 vuna_Vunac_x46_Elab_x46_Sig_x46_instanceConstraintParts:
-  mov rax, 2789
+  mov rax, 2790
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3080,7 +3080,7 @@ vuna_Vunac_x46_Elab_x46_Sig_x46_constraintPartsOf_lam259:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Sig_x46_constraintPartsOf
 vuna_Vunac_x46_Elab_x46_Sig_x46_constraintPartsOf:
-  mov rax, 2790
+  mov rax, 2791
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3191,7 +3191,7 @@ vuna_Vunac_x46_Elab_x46_Sig_x46_constraintPartsOf:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Sig_x46_kindOverrideOf
 vuna_Vunac_x46_Elab_x46_Sig_x46_kindOverrideOf:
-  mov rax, 2791
+  mov rax, 2792
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3246,7 +3246,7 @@ vuna_gv_Vunac_x46_Elab_x46_Sig_x46_kindOverrideOf:
   jmp vuna_Vunac_x46_Elab_x46_Sig_x46_kindOverrideOf
 .globl vuna_Vunac_x46_Elab_x46_Sig_x46_quantifySigGroup
 vuna_Vunac_x46_Elab_x46_Sig_x46_quantifySigGroup:
-  mov rax, 2792
+  mov rax, 2793
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3400,7 +3400,7 @@ vuna_Vunac_x46_Elab_x46_Sig_x46_quantifyTopSigCtxCachedKinds_lam271:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Sig_x46_quantifyTopSigCtxCachedKinds
 vuna_Vunac_x46_Elab_x46_Sig_x46_quantifyTopSigCtxCachedKinds:
-  mov rax, 2793
+  mov rax, 2794
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3495,7 +3495,7 @@ vuna_Vunac_x46_Elab_x46_Sig_x46_quantifyLocalSig_lam275:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Sig_x46_quantifyLocalSig
 vuna_Vunac_x46_Elab_x46_Sig_x46_quantifyLocalSig:
-  mov rax, 2794
+  mov rax, 2795
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3533,7 +3533,7 @@ vuna_Vunac_x46_Elab_x46_Sig_x46_quantifyLocalSig:
   jmp vuna_Vunac_x46_Elab_x46_Sig_x46_quantifySigGroup
 .globl vuna_Vunac_x46_Elab_x46_Sig_x46_definedNames
 vuna_Vunac_x46_Elab_x46_Sig_x46_definedNames:
-  mov rax, 2795
+  mov rax, 2796
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3760,7 +3760,7 @@ vuna_Vunac_x46_Elab_x46_Sig_x46_definedNames:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Sig_x46_declDefinedName
 vuna_Vunac_x46_Elab_x46_Sig_x46_declDefinedName:
-  mov rax, 2796
+  mov rax, 2797
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -3901,7 +3901,7 @@ vuna_Vunac_x46_Elab_x46_Sig_x46_declDefinedName:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Sig_x46_definedNamesInFile
 vuna_Vunac_x46_Elab_x46_Sig_x46_definedNamesInFile:
-  mov rax, 2797
+  mov rax, 2798
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp

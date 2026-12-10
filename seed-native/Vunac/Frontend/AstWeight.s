@@ -2,13 +2,13 @@
 .section .text
 .globl vuna_Vunac_x46_Frontend_x46_AstWeight_x46_weightCap
 vuna_Vunac_x46_Frontend_x46_AstWeight_x46_weightCap:
-  mov rax, 2968
+  mov rax, 2969
   mov [rip + rt_alloc_owner], rax
   mov rax, 1000000
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWeight_x46_patWeightF
 vuna_Vunac_x46_Frontend_x46_AstWeight_x46_patWeightF:
-  mov rax, 2969
+  mov rax, 2970
   mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
@@ -191,7 +191,7 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_patWeightF:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWeight_x46_patWeightListF
 vuna_Vunac_x46_Frontend_x46_AstWeight_x46_patWeightListF:
-  mov rax, 2970
+  mov rax, 2971
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -272,7 +272,7 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_patWeightListF:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWeight_x46_patWeightFieldsF
 vuna_Vunac_x46_Frontend_x46_AstWeight_x46_patWeightFieldsF:
-  mov rax, 2971
+  mov rax, 2972
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -354,7 +354,7 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_patWeightFieldsF:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWeight_x46_patWeight
 vuna_Vunac_x46_Frontend_x46_AstWeight_x46_patWeight:
-  mov rax, 2972
+  mov rax, 2973
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -370,7 +370,7 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_patWeight:
   jmp vuna_Vunac_x46_Frontend_x46_AstWeight_x46_patWeightF
 .globl vuna_Vunac_x46_Frontend_x46_AstWeight_x46_exprWeightF
 vuna_Vunac_x46_Frontend_x46_AstWeight_x46_exprWeightF:
-  mov rax, 2973
+  mov rax, 2974
   mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
@@ -937,7 +937,7 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_exprWeightF:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWeight_x46_exprWeightListF
 vuna_Vunac_x46_Frontend_x46_AstWeight_x46_exprWeightListF:
-  mov rax, 2974
+  mov rax, 2975
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -1018,7 +1018,7 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_exprWeightListF:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWeight_x46_bindingWeightsF
 vuna_Vunac_x46_Frontend_x46_AstWeight_x46_bindingWeightsF:
-  mov rax, 2975
+  mov rax, 2976
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -1099,7 +1099,7 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_bindingWeightsF:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWeight_x46_bindingWeightF
 vuna_Vunac_x46_Frontend_x46_AstWeight_x46_bindingWeightF:
-  mov rax, 2976
+  mov rax, 2977
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -1261,7 +1261,6 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_bindingWeightF:
   call rt_add
   mov qword ptr [rbp-288], rax
   mov rax, [rbp-152]
-  mov qword ptr [rbp-152], 0
   mov qword ptr [rbp-296], rax
   mov rdi, [rbp-288]
   mov rsi, rax
@@ -1269,7 +1268,6 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_bindingWeightF:
   call rt_add
   mov qword ptr [rbp-304], rax
   mov rax, [rbp-248]
-  mov qword ptr [rbp-248], 0
   mov qword ptr [rbp-312], rax
   mov rdi, [rbp-304]
   mov rsi, rax
@@ -1286,7 +1284,7 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_bindingWeightF:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWeight_x46_exprWeightsF
 vuna_Vunac_x46_Frontend_x46_AstWeight_x46_exprWeightsF:
-  mov rax, 2977
+  mov rax, 2978
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -1367,7 +1365,7 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_exprWeightsF:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWeight_x46_clauseWeightsF
 vuna_Vunac_x46_Frontend_x46_AstWeight_x46_clauseWeightsF:
-  mov rax, 2978
+  mov rax, 2979
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -1477,7 +1475,7 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_clauseWeightsF:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWeight_x46_altWeightsF
 vuna_Vunac_x46_Frontend_x46_AstWeight_x46_altWeightsF:
-  mov rax, 2979
+  mov rax, 2980
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -1587,7 +1585,7 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_altWeightsF:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWeight_x46_exprWeightFieldsF
 vuna_Vunac_x46_Frontend_x46_AstWeight_x46_exprWeightFieldsF:
-  mov rax, 2980
+  mov rax, 2981
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -1669,7 +1667,7 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_exprWeightFieldsF:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWeight_x46_doStmtWeightF
 vuna_Vunac_x46_Frontend_x46_AstWeight_x46_doStmtWeightF:
-  mov rax, 2981
+  mov rax, 2982
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -1750,7 +1748,7 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_doStmtWeightF:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWeight_x46_oneDoStmtWeightF
 vuna_Vunac_x46_Frontend_x46_AstWeight_x46_oneDoStmtWeightF:
-  mov rax, 2982
+  mov rax, 2983
   mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
@@ -1908,7 +1906,7 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_oneDoStmtWeightF:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWeight_x46_interpWeightF
 vuna_Vunac_x46_Frontend_x46_AstWeight_x46_interpWeightF:
-  mov rax, 2983
+  mov rax, 2984
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -1989,7 +1987,7 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_interpWeightF:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWeight_x46_oneInterpWeightF
 vuna_Vunac_x46_Frontend_x46_AstWeight_x46_oneInterpWeightF:
-  mov rax, 2984
+  mov rax, 2985
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2056,7 +2054,7 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_oneInterpWeightF:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWeight_x46_exprWeight
 vuna_Vunac_x46_Frontend_x46_AstWeight_x46_exprWeight:
-  mov rax, 2985
+  mov rax, 2986
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2072,7 +2070,7 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_exprWeight:
   jmp vuna_Vunac_x46_Frontend_x46_AstWeight_x46_exprWeightF
 .globl vuna_Vunac_x46_Frontend_x46_AstWeight_x46_exprBudget
 vuna_Vunac_x46_Frontend_x46_AstWeight_x46_exprBudget:
-  mov rax, 2986
+  mov rax, 2987
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2100,7 +2098,7 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_exprBudget:
   jmp rt_add
 .globl vuna_Vunac_x46_Frontend_x46_AstWeight_x46_patBudget
 vuna_Vunac_x46_Frontend_x46_AstWeight_x46_patBudget:
-  mov rax, 2987
+  mov rax, 2988
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp

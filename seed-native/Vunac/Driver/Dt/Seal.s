@@ -12,7 +12,7 @@
 .section .text
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_sealSpan
 vuna_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_sealSpan:
-  mov rax, 6487
+  mov rax, 6488
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -56,7 +56,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_sealSpan:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_opaqueSigType
 vuna_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_opaqueSigType:
-  mov rax, 6488
+  mov rax, 6489
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -149,7 +149,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_opaqueSigType:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_sealDeclOf
 vuna_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_sealDeclOf:
-  mov rax, 6489
+  mov rax, 6490
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -227,7 +227,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_sealDeclOf:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_sealAbstractAfter
 vuna_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_sealAbstractAfter:
-  mov rax, 6490
+  mov rax, 6491
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -414,7 +414,7 @@ vuna_gv_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_sealDeclOf:
   jmp vuna_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_sealDeclOf
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_sealModule
 vuna_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_sealModule:
-  mov rax, 6491
+  mov rax, 6492
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -497,7 +497,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_sealModule:
   jmp vuna_Base_x46_Data_x46_List_x46_append
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_sealOpaqueDecls
 vuna_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_sealOpaqueDecls:
-  mov rax, 6492
+  mov rax, 6493
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp

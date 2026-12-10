@@ -1651,8 +1651,8 @@ vuna_gv_Core_x46_joinEff:
 vuna_gv_Core_x46_not:
   mov rdi, rsi
   jmp vuna_Core_x46_not
-.globl vuna_Core_x46_liftA2_x36_s9027_lam80
-vuna_Core_x46_liftA2_x36_s9027_lam80:
+.globl vuna_Core_x46_liftA2_x36_s9037_lam80
+vuna_Core_x46_liftA2_x36_s9037_lam80:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1675,9 +1675,9 @@ vuna_Core_x46_liftA2_x36_s9027_lam80:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Core_x46_liftA2_x36_s9027
-vuna_Core_x46_liftA2_x36_s9027:
-  mov rax, 8936
+.globl vuna_Core_x46_liftA2_x36_s9037
+vuna_Core_x46_liftA2_x36_s9037:
+  mov rax, 8946
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1699,7 +1699,7 @@ vuna_Core_x46_liftA2_x36_s9027:
   mov rax, [rdx+16]
   mov rax, [rdx+24]
   mov qword ptr [rbp-80], rax
-  lea rax, [rip + vuna_static_vuna_Core_x46_liftA2_x36_s9027_lam80_2]
+  lea rax, [rip + vuna_static_vuna_Core_x46_liftA2_x36_s9037_lam80_2]
   mov qword ptr [rbp-88], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-96], rax
@@ -1738,9 +1738,9 @@ vuna_Core_x46_liftA2_x36_s9027:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Core_x46_show_x36_s9074
-vuna_Core_x46_show_x36_s9074:
-  mov rax, 8979
+.globl vuna_Core_x46_show_x36_s9084
+vuna_Core_x46_show_x36_s9084:
+  mov rax, 8989
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -2044,9 +2044,9 @@ vuna_Core_x46_show_x36_s9074:
   add rsp, 8
   pop rbx
   ret
-.globl vuna_Core_x46_show_x36_s9076
-vuna_Core_x46_show_x36_s9076:
-  mov rax, 8981
+.globl vuna_Core_x46_show_x36_s9086
+vuna_Core_x46_show_x36_s9086:
+  mov rax, 8991
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -2385,9 +2385,9 @@ vuna_Core_x46_show_x36_s9076:
   add rsp, 8
   pop rbx
   ret
-.globl vuna_Core_x46_show_x36_s9078
-vuna_Core_x46_show_x36_s9078:
-  mov rax, 8983
+.globl vuna_Core_x46_show_x36_s9088
+vuna_Core_x46_show_x36_s9088:
+  mov rax, 8993
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -2467,9 +2467,9 @@ vuna_Core_x46_show_x36_s9078:
   add rsp, 8
   pop rbx
   ret
-.globl vuna_Core_x46_show_x36_s9080
-vuna_Core_x46_show_x36_s9080:
-  mov rax, 8985
+.globl vuna_Core_x46_show_x36_s9090
+vuna_Core_x46_show_x36_s9090:
+  mov rax, 8995
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -2528,9 +2528,9 @@ vuna_Core_x46_show_x36_s9080:
   add rsp, 8
   pop rbx
   ret
-.globl vuna_Core_x46_show_x36_s9081
-vuna_Core_x46_show_x36_s9081:
-  mov rax, 8986
+.globl vuna_Core_x46_show_x36_s9091
+vuna_Core_x46_show_x36_s9091:
+  mov rax, 8996
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8

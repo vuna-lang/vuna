@@ -561,7 +561,7 @@ vuna_Base_x46_Data_x46_String_x46_split:
   mov rax, 118
   mov [rip + rt_alloc_owner], rax
   push rbx
-  sub rsp, 8
+  push r12
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -596,7 +596,7 @@ vuna_Base_x46_Data_x46_String_x46_split:
   mov r8, rax
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   jmp vuna_Base_x46_Data_x46_String_x46_splitChars
   .L34:
@@ -634,7 +634,7 @@ vuna_Base_x46_Data_x46_String_x46_split:
   .L35:
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   ret
 .globl vuna_Base_x46_Data_x46_String_x46_lines
@@ -811,7 +811,7 @@ vuna_Base_x46_Data_x46_String_x46_endsWith:
   mov rax, 123
   mov [rip + rt_alloc_owner], rax
   push rbx
-  sub rsp, 8
+  push r12
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -850,13 +850,13 @@ vuna_Base_x46_Data_x46_String_x46_endsWith:
   mov r9, r10
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   jmp vuna_Base_x46_Data_x46_String_x46_sameBytes
   .L50:
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   ret
 .globl vuna_Base_x46_Data_x46_String_x46_repeatGo
@@ -1073,7 +1073,6 @@ vuna_Base_x46_Data_x46_String_x46__digitsToInt:
   jmp .L72
   .L71:
   mov rax, [rbp-72]
-  mov qword ptr [rbp-72], 0
   sub rax, 48
   shl rax, 1
   sar rax, 1
@@ -1197,7 +1196,6 @@ vuna_Base_x46_Data_x46_String_x46__digitsToNegInt:
   jmp .L85
   .L84:
   mov rax, [rbp-72]
-  mov qword ptr [rbp-72], 0
   sub rax, 48
   shl rax, 1
   sar rax, 1
@@ -1254,7 +1252,7 @@ vuna_Base_x46_Data_x46_String_x46_parseInt:
   mov rax, 130
   mov [rip + rt_alloc_owner], rax
   push rbx
-  sub rsp, 8
+  push r12
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -1308,7 +1306,7 @@ vuna_Base_x46_Data_x46_String_x46_parseInt:
   mov r8, rax
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   jmp vuna_Base_x46_Data_x46_String_x46__digitsToNegInt
   .L96:
@@ -1341,7 +1339,7 @@ vuna_Base_x46_Data_x46_String_x46_parseInt:
   mov r8, rax
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   jmp vuna_Base_x46_Data_x46_String_x46__digitsToInt
   .L100:
@@ -1366,7 +1364,7 @@ vuna_Base_x46_Data_x46_String_x46_parseInt:
   mov r8, rax
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   jmp vuna_Base_x46_Data_x46_String_x46__digitsToInt
   .L98:
@@ -1374,7 +1372,7 @@ vuna_Base_x46_Data_x46_String_x46_parseInt:
   .L90:
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   ret
 .globl vuna_Base_x46_Data_x46_String_x46_parseIntOr

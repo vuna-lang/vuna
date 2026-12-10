@@ -90,7 +90,7 @@
 .section .text
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsErrorOfCode
 vuna_Base_x46_Effect_x46_Fs_x46_fsErrorOfCode:
-  mov rax, 1839
+  mov rax, 1840
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -214,7 +214,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsErrorOfCode:
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsErrorText
 vuna_Base_x46_Effect_x46_Fs_x46_fsErrorText:
-  mov rax, 1840
+  mov rax, 1841
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -376,7 +376,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsErrorText:
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_isDotEntry
 vuna_Base_x46_Effect_x46_Fs_x46_isDotEntry:
-  mov rax, 1841
+  mov rax, 1842
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -452,7 +452,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_sortEntries_lam33:
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_sortEntries
 vuna_Base_x46_Effect_x46_Fs_x46_sortEntries:
-  mov rax, 1842
+  mov rax, 1843
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -531,7 +531,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsReadFile_lam35:
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsReadFile
 vuna_Base_x46_Effect_x46_Fs_x46_fsReadFile:
-  mov rax, 1843
+  mov rax, 1844
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -628,7 +628,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsReadFileRange_lam37:
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsReadFileRange
 vuna_Base_x46_Effect_x46_Fs_x46_fsReadFileRange:
-  mov rax, 1844
+  mov rax, 1845
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -719,7 +719,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsWriteFile_lam39:
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsWriteFile
 vuna_Base_x46_Effect_x46_Fs_x46_fsWriteFile:
-  mov rax, 1845
+  mov rax, 1846
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -808,7 +808,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsWriteFileAtomic_lam41:
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsWriteFileAtomic
 vuna_Base_x46_Effect_x46_Fs_x46_fsWriteFileAtomic:
-  mov rax, 1846
+  mov rax, 1847
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -892,7 +892,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsReadDir_lam43:
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsReadDir
 vuna_Base_x46_Effect_x46_Fs_x46_fsReadDir:
-  mov rax, 1847
+  mov rax, 1848
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -974,7 +974,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsIsDirectory_lam45:
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsIsDirectory
 vuna_Base_x46_Effect_x46_Fs_x46_fsIsDirectory:
-  mov rax, 1848
+  mov rax, 1849
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1056,7 +1056,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsMakeDir_lam47:
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsMakeDir
 vuna_Base_x46_Effect_x46_Fs_x46_fsMakeDir:
-  mov rax, 1849
+  mov rax, 1850
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1138,7 +1138,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsRemoveFile_lam49:
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsRemoveFile
 vuna_Base_x46_Effect_x46_Fs_x46_fsRemoveFile:
-  mov rax, 1850
+  mov rax, 1851
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1220,7 +1220,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsFileExists_lam51:
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsFileExists
 vuna_Base_x46_Effect_x46_Fs_x46_fsFileExists:
-  mov rax, 1851
+  mov rax, 1852
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1302,7 +1302,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsFileMtime_lam53:
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsFileMtime
 vuna_Base_x46_Effect_x46_Fs_x46_fsFileMtime:
-  mov rax, 1852
+  mov rax, 1853
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1384,7 +1384,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsFileSize_lam55:
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsFileSize
 vuna_Base_x46_Effect_x46_Fs_x46_fsFileSize:
-  mov rax, 1853
+  mov rax, 1854
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1466,7 +1466,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsRemoveTree_lam57:
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsRemoveTree
 vuna_Base_x46_Effect_x46_Fs_x46_fsRemoveTree:
-  mov rax, 1854
+  mov rax, 1855
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1543,7 +1543,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsHostStatus_lam58:
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsHostStatus
 vuna_Base_x46_Effect_x46_Fs_x46_fsHostStatus:
-  mov rax, 1855
+  mov rax, 1856
   mov [rip + rt_alloc_owner], rax
   lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsHostStatus_lam58_2]
   ret
@@ -1597,7 +1597,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsFailAt_lam61:
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsFailAt
 vuna_Base_x46_Effect_x46_Fs_x46_fsFailAt:
-  mov rax, 1856
+  mov rax, 1857
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -8600,6 +8600,8 @@ vuna_gv_Base_x46_Effect_x46_Fs_x46_fsErrorOfCode:
   jmp vuna_Base_x46_Effect_x46_Fs_x46_fsErrorOfCode
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam429
 vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam429:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 224
@@ -8610,18 +8612,17 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam429:
   mov qword ptr [rbp-112], 0
   mov qword ptr [rbp-56], 0
   mov qword ptr [rbp-40], 0
+  mov qword ptr [rbp-32], 0
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
   mov rax, [rdi+24]
   mov qword ptr [rbp-24], rax
-  mov rax, [rdi+32]
-  mov qword ptr [rbp-32], rax
+  mov rbx, [rdi+32]
   mov rax, rsi
   mov rax, rdx
   mov qword ptr [rbp-48], rax
   xor rax, rax
-  mov r11, [rbp-32]
-  test r11, r11
+  test rbx, rbx
   sete al
   test rax, rax
   je .L430
@@ -8672,8 +8673,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam429:
   jmp .L431
   .L430:
   xor rax, rax
-  mov r11, [rbp-32]
-  cmp r11, 6
+  cmp rbx, 6
   sete al
   test rax, rax
   je .L435
@@ -8734,7 +8734,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam429:
   call rt_str_concat
   mov qword ptr [rbp-200], rax
   mov rdi, rax
-  mov rsi, [rbp-32]
+  mov rsi, rbx
   call vuna_Base_x46_Effect_x46_Fs_x46_fsErrorOfCode
   mov qword ptr [rbp-208], rax
   mov rdi, rax
@@ -8747,6 +8747,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam429:
   .L431:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam428
 vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam428:
@@ -10607,7 +10609,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam512:
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost
 vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost:
-  mov rax, 1857
+  mov rax, 1858
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -11762,7 +11764,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_handleFsHostHost_lam534:
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_handleFsHostHost
 vuna_Base_x46_Effect_x46_Fs_x46_handleFsHostHost:
-  mov rax, 1858
+  mov rax, 1859
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -11830,7 +11832,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_runFsHost_lam538:
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_runFsHost
 vuna_Base_x46_Effect_x46_Fs_x46_runFsHost:
-  mov rax, 1859
+  mov rax, 1860
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -11853,7 +11855,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_runFsHost:
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsErrorRet
 vuna_Base_x46_Effect_x46_Fs_x46_fsErrorRet:
-  mov rax, 1860
+  mov rax, 1861
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -11877,7 +11879,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsErrorRet:
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsErrorOpHR
 vuna_Base_x46_Effect_x46_Fs_x46_fsErrorOpHR:
-  mov rax, 1861
+  mov rax, 1862
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -11996,7 +11998,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_runFsError_lam544:
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_runFsError
 vuna_Base_x46_Effect_x46_Fs_x46_runFsError:
-  mov rax, 1862
+  mov rax, 1863
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -12586,7 +12588,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam569:
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost
 vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost:
-  mov rax, 1863
+  mov rax, 1864
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
