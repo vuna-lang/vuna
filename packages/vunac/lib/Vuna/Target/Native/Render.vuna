@@ -12,6 +12,7 @@
 module Vuna.Target.Native.Render where
 
 import Base
+import Base.Container.HashMap as HashMap
 import Base.Data.Bool as Bool
 import Base.Data.Int as Int
 import Base.Data.List as List
@@ -257,29 +258,53 @@ moduleKeysOf p =
     withLits = foldl pushModuleKey withFuncs (map (\q => join "." (firstOf q)) p.npModuleLits)
   in foldl pushModuleKey withLits (map (\q => join "." (firstOf q)) p.npModuleFloats)
 
-funcsOfKey : String -> List NativeFunc -> List NativeFunc
-funcsOfKey key = filter (\f => moduleKeyOfFunc f == key)
+-- | 分组表里的值按**逆序**保存（cons 构建），取用时统一 `reverse`。
+lookupList : String -> HashMap String (List a) -> List a
+lookupList key tbl =
+  case HashMap.lookup key tbl of
+    Just xs => xs
+    Nothing => []
 
-litsOfKey : String -> List (List String, List NativeStrLit) -> List NativeStrLit
-litsOfKey _ [] = []
-litsOfKey key (p :: rest) = if join "." (firstOf p) == key then secondOf p else litsOfKey key rest
+pushFunc : HashMap String (List NativeFunc) -> NativeFunc -> HashMap String (List NativeFunc)
+pushFunc tbl f =
+  let
+    key = moduleKeyOfFunc f
+  in HashMap.insert key (f :: lookupList key tbl) tbl
 
-floatsOfKey : String -> List (List String, List NativeFloatLit) -> List NativeFloatLit
-floatsOfKey _ [] = []
-floatsOfKey key (p :: rest) =
-  if join "." (firstOf p) == key then secondOf p else floatsOfKey key rest
+groupFuncs : List NativeFunc -> HashMap String (List NativeFunc)
+groupFuncs funcs = foldl pushFunc (HashMap.fromList []) funcs
+
+pushLits : HashMap String (List NativeStrLit) -> (List String, List NativeStrLit) -> HashMap String (List NativeStrLit)
+pushLits tbl p =
+  let
+    key = join "." (firstOf p)
+    cur = lookupList key tbl
+  in HashMap.insert key (foldl (\acc, x => append [x] acc) cur (secondOf p)) tbl
+
+groupLits : List (List String, List NativeStrLit) -> HashMap String (List NativeStrLit)
+groupLits groups = foldl pushLits (HashMap.fromList []) groups
+
+pushFloats : HashMap String (List NativeFloatLit) -> (List String, List NativeFloatLit) -> HashMap String (List NativeFloatLit)
+pushFloats tbl p =
+  let
+    key = join "." (firstOf p)
+    cur = lookupList key tbl
+  in HashMap.insert key (foldl (\acc, x => append [x] acc) cur (secondOf p)) tbl
+
+groupFloats : List (List String, List NativeFloatLit) -> HashMap String (List NativeFloatLit)
+groupFloats groups = foldl pushFloats (HashMap.fromList []) groups
 
 -- | 模块 key -> 相对文件路径：`runtime` -> `runtime.s`，`A.B` -> `A/B.s`。
 fileOfKey : String -> String
 fileOfKey key = join "/" (split "." key) ++ ".s"
 
-renderProgramFile : NativeProgram -> String -> String
-renderProgramFile p key =
+renderProgramFile : NativeProgram -> HashMap String (List NativeFunc) -> HashMap String (List NativeStrLit) -> HashMap String (List NativeFloatLit) -> String -> String
+renderProgramFile p funcsTbl litsTbl floatsTbl key =
   let
     isRuntime = key == "runtime"
-    funcs = funcsOfKey key p.npFuncs
-    rodataLits = concatMap renderStrLit (litsOfKey key p.npModuleLits)
-    rodataFloats = concatMap renderFloatLit (floatsOfKey key p.npModuleFloats)
+    funcs = reverse (lookupList key funcsTbl)
+    rodataLits = concatMap renderStrLit (reverse (lookupList key litsTbl))
+    rodataFloats = concatMap renderFloatLit (reverse (lookupList key floatsTbl))
     rodataConsts = if isRuntime then concatMap renderRodata p.npRodata else []
     rodataClosures = if isRuntime then concatMap renderClosure p.npClosures else []
     rodataPart = append rodataConsts $ append rodataClosures $ append rodataLits rodataFloats
@@ -293,4 +318,9 @@ renderProgramFile p key =
 -- | 程序 -> 文件集（相对路径, 文本）。`runtime.s` 携带 `.rodata` 常量、`.bss` 与
 --   运行时函数；每个模块文件携带自己的字面量池与函数。同一 IR 的输出逐字节确定。
 export renderFiles : NativeProgram -> List (String, String)
-renderFiles p = map (\k => (fileOfKey k, renderProgramFile p k)) (moduleKeysOf p)
+renderFiles p =
+  let
+    funcsTbl = groupFuncs p.npFuncs
+    litsTbl = groupLits p.npModuleLits
+    floatsTbl = groupFloats p.npModuleFloats
+  in map (\k => (fileOfKey k, renderProgramFile p funcsTbl litsTbl floatsTbl k)) (moduleKeysOf p)
