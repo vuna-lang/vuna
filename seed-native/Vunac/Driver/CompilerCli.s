@@ -37901,8 +37901,9 @@ vuna_Vunac_x46_Driver_x46_CompilerCli_x46_buildBackendOne_lam1842:
 vuna_Vunac_x46_Driver_x46_CompilerCli_x46_buildBackendOne_lam1822:
   push rbp
   mov rbp, rsp
-  sub rsp, 224
+  sub rsp, 256
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-256], 0
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
   mov rax, [rdi+24]
@@ -37942,7 +37943,18 @@ vuna_Vunac_x46_Driver_x46_CompilerCli_x46_buildBackendOne_lam1822:
   mov rdx, rax
   mov rax, [rdx+136]
   mov qword ptr [rbp-152], rax
+  mov rax, [rbp-48]
+  mov qword ptr [rbp-160], rax
+  mov rax, [rbp-64]
+  mov qword ptr [rbp-168], rax
+  mov rdx, rax
+  mov rax, [rdx+128]
+  mov qword ptr [rbp-176], rax
   sub rsp, 8
+  push rax
+  mov rax, [rbp-160]
+  push rax
+  mov rax, [rbp-152]
   push rax
   mov rdi, [rbp-96]
   mov rsi, [rbp-104]
@@ -37951,16 +37963,16 @@ vuna_Vunac_x46_Driver_x46_CompilerCli_x46_buildBackendOne_lam1822:
   mov r8, [rbp-128]
   mov r9, [rbp-136]
   call vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_writeBuildMeta
-  add rsp, 16
-  mov qword ptr [rbp-160], rax
+  add rsp, 32
+  mov qword ptr [rbp-184], rax
   mov rdi, 32
   call rt_alloc_fast
   mov qword ptr [rax+32], 0
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
-  mov qword ptr [rbp-168], rax
+  mov qword ptr [rbp-192], rax
   lea rax, [rip + vuna_Vunac_x46_Driver_x46_CompilerCli_x46_buildBackendOne_lam1825]
-  mov rdx, [rbp-168]
+  mov rdx, [rbp-192]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-24]
@@ -37968,49 +37980,49 @@ vuna_Vunac_x46_Driver_x46_CompilerCli_x46_buildBackendOne_lam1822:
   mov rax, [rbp-80]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
-  mov qword ptr [rbp-176], rax
+  mov qword ptr [rbp-200], rax
   mov rdi, 32
   call rt_alloc_fast
   mov qword ptr [rax+32], 0
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
-  mov qword ptr [rbp-184], rax
+  mov qword ptr [rbp-208], rax
   lea rax, [rip + vuna_Vunac_x46_Driver_x46_CompilerCli_x46_buildBackendOne_lam1834]
-  mov rdx, [rbp-184]
+  mov rdx, [rbp-208]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
-  mov rax, [rbp-160]
+  mov rax, [rbp-184]
   mov qword ptr [rdx+16], rax
-  mov rax, [rbp-176]
+  mov rax, [rbp-200]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   jmp .L1824
   .L1823:
   mov rax, [rbp-24]
-  mov qword ptr [rbp-192], rax
+  mov qword ptr [rbp-216], rax
   mov rdi, [rbp-48]
   mov rsi, [rbp-88]
   call vuna_Vunac_x46_Driver_x46_CompilerCli_x46_backendBuildFailedMsg
-  mov qword ptr [rbp-200], rax
-  mov rdi, [rbp-192]
+  mov qword ptr [rbp-224], rax
+  mov rdi, [rbp-216]
   mov rsi, rax
   call vuna_Base_x46_Effect_x46_Console_x46_consolePrint
-  mov qword ptr [rbp-208], rax
+  mov qword ptr [rbp-232], rax
   lea rax, [rip + vuna_static_vuna_Vunac_x46_Driver_x46_CompilerCli_x46_buildBackendOne_lam1840_1]
-  mov qword ptr [rbp-216], rax
+  mov qword ptr [rbp-240], rax
   mov rdi, 32
   call rt_alloc_fast
   mov qword ptr [rax+32], 0
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
-  mov qword ptr [rbp-224], rax
+  mov qword ptr [rbp-248], rax
   lea rax, [rip + vuna_Vunac_x46_Driver_x46_CompilerCli_x46_buildBackendOne_lam1842]
-  mov rdx, [rbp-224]
+  mov rdx, [rbp-248]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
-  mov rax, [rbp-208]
+  mov rax, [rbp-232]
   mov qword ptr [rdx+16], rax
-  mov rax, [rbp-216]
+  mov rax, [rbp-240]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   .L1824:
@@ -40277,7 +40289,7 @@ vuna_Vunac_x46_Driver_x46_CompilerCli_x46_buildBackendOne_lam1905:
 vuna_Vunac_x46_Driver_x46_CompilerCli_x46_buildBackendOne:
   push rbp
   mov rbp, rsp
-  sub rsp, 256
+  sub rsp, 288
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
@@ -40345,7 +40357,18 @@ vuna_Vunac_x46_Driver_x46_CompilerCli_x46_buildBackendOne:
   mov rdx, rax
   mov rax, [rdx+136]
   mov qword ptr [rbp-224], rax
+  mov rax, [rbp-56]
+  mov qword ptr [rbp-232], rax
+  mov rax, [rbp-104]
+  mov qword ptr [rbp-240], rax
+  mov rdx, rax
+  mov rax, [rdx+128]
+  mov qword ptr [rbp-248], rax
   sub rsp, 8
+  push rax
+  mov rax, [rbp-232]
+  push rax
+  mov rax, [rbp-224]
   push rax
   mov rdi, [rbp-168]
   mov rsi, [rbp-176]
@@ -40354,9 +40377,9 @@ vuna_Vunac_x46_Driver_x46_CompilerCli_x46_buildBackendOne:
   mov r8, [rbp-200]
   mov r9, [rbp-208]
   call vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_metaUpToDate
-  add rsp, 16
+  add rsp, 32
   .L1779:
-  mov qword ptr [rbp-232], rax
+  mov qword ptr [rbp-256], rax
   mov rdi, 144
   call rt_alloc_fast
   mov qword ptr [rax+144], 0
@@ -40372,9 +40395,9 @@ vuna_Vunac_x46_Driver_x46_CompilerCli_x46_buildBackendOne:
   mov qword ptr [rax+224], 0
   mov qword ptr [rax+232], 0
   mov qword ptr [rax+240], 0
-  mov qword ptr [rbp-240], rax
+  mov qword ptr [rbp-264], rax
   lea rax, [rip + vuna_Vunac_x46_Driver_x46_CompilerCli_x46_buildBackendOne_lam1781]
-  mov rdx, [rbp-240]
+  mov rdx, [rbp-264]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
@@ -40409,20 +40432,20 @@ vuna_Vunac_x46_Driver_x46_CompilerCli_x46_buildBackendOne:
   mov qword ptr [rdx+128], rax
   mov rax, [rbp-160]
   mov qword ptr [rdx+136], rax
-  mov qword ptr [rbp-248], rdx
+  mov qword ptr [rbp-272], rdx
   mov rdi, 32
   call rt_alloc_fast
   mov qword ptr [rax+32], 0
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
-  mov qword ptr [rbp-256], rax
+  mov qword ptr [rbp-280], rax
   lea rax, [rip + vuna_Vunac_x46_Driver_x46_CompilerCli_x46_buildBackendOne_lam1905]
-  mov rdx, [rbp-256]
+  mov rdx, [rbp-280]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
-  mov rax, [rbp-232]
+  mov rax, [rbp-256]
   mov qword ptr [rdx+16], rax
-  mov rax, [rbp-248]
+  mov rax, [rbp-272]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov rsp, rbp

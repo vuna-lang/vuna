@@ -2770,6 +2770,14 @@ vuna_gv_Vunac_x46_Driver_x46_Cache_x46_decDefLoc:
 vuna_gv_Vunac_x46_Driver_x46_Cache_x46_cachedOpaqueOf:
   mov rdi, rsi
   jmp vuna_Vunac_x46_Driver_x46_Cache_x46_cachedOpaqueOf
+.globl vuna_gv_Vunac_x46_Driver_x46_Cache_x46_cachedGlobals
+vuna_gv_Vunac_x46_Driver_x46_Cache_x46_cachedGlobals:
+  mov rdi, rsi
+  jmp vuna_Vunac_x46_Driver_x46_Cache_x46_cachedGlobals
+.globl vuna_gv_Vunac_x46_Driver_x46_Cache_x46_cachedDefs
+vuna_gv_Vunac_x46_Driver_x46_Cache_x46_cachedDefs:
+  mov rdi, rsi
+  jmp vuna_Vunac_x46_Driver_x46_Cache_x46_cachedDefs
 .globl vuna_gv_Vunac_x46_Driver_x46_Cache_x46_cachedInsts
 vuna_gv_Vunac_x46_Driver_x46_Cache_x46_cachedInsts:
   mov rdi, rsi
@@ -2778,14 +2786,6 @@ vuna_gv_Vunac_x46_Driver_x46_Cache_x46_cachedInsts:
 vuna_gv_Vunac_x46_Driver_x46_Cache_x46_cachedClasses:
   mov rdi, rsi
   jmp vuna_Vunac_x46_Driver_x46_Cache_x46_cachedClasses
-.globl vuna_gv_Vunac_x46_Driver_x46_Cache_x46_cachedDefs
-vuna_gv_Vunac_x46_Driver_x46_Cache_x46_cachedDefs:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Driver_x46_Cache_x46_cachedDefs
-.globl vuna_gv_Vunac_x46_Driver_x46_Cache_x46_cachedGlobals
-vuna_gv_Vunac_x46_Driver_x46_Cache_x46_cachedGlobals:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Driver_x46_Cache_x46_cachedGlobals
 .globl vuna_gv_Vunac_x46_Driver_x46_Cache_x46_cachedDatas
 vuna_gv_Vunac_x46_Driver_x46_Cache_x46_cachedDatas:
   mov rdi, rsi
