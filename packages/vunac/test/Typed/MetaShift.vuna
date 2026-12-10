@@ -1,14 +1,16 @@
+-- 冻结后的 meta 编号必须是负区间、与原始编号无关、按安装点加盐、幂等，且深项可整体冻结。
+module Typed.MetaShift where
+
 import Base
-import Base.Data.List as List
-import Vunac.Base.Check
+import Base.Data.List
 import Vunac.Core.Term
 import Vunac.Elab.Types
 import Vunac.Elab.Meta
 import Vunac.Driver.Cache
+import Test.Case
+import Test.Env
+import Test.Expect
 
--- 探针覆盖 TCon / TMk / TRecord / TProj / TRecUpd / TCase / TIf：冻结必须遍历全部构造子，
--- 漏一个就让该位置的残 meta 留在非负区间、与读方 fresh 编号撞号。`at` 是编号偏移：
--- 结构相同、编号不同的两个程序必须冻结成同一组 id（冻结与原始编号无关）。
 probeArgsAt : Int -> List (Term, Rig)
 probeArgsAt at =
   [
@@ -29,7 +31,6 @@ probeCpAt at =
     []
     []
 
--- 600 层嵌套的深项（每层只挂两个叶子 meta）：冻结按项规模派生燃料，合法深项必须整体冻结。
 step : Term -> Int -> Term
 step acc i = TIf acc (TMeta i) (TMeta i)
 
@@ -64,32 +65,18 @@ allFrozen : List Int -> Bool
 allFrozen [] = True
 allFrozen (x :: rest) = isFrozenMeta x && allFrozen rest
 
-freezeOk : List Int -> String
-freezeOk ms =
-  if allFrozen ms && length ms == 10 && not (hasDup ms) then
-    "FREEZE_OK"
-  else
-    "FREEZE_BAD:" ++ showInts ms
-
-pathOk : List Int -> List Int -> String
-pathOk a b = if showInts a == showInts b then "PATH_OK" else "PATH_BAD:" ++ showInts b
-
-saltOk : List Int -> List Int -> String
-saltOk a b = if length (filter (\m => memInt m b) a) == 0 then "SALT_OK" else "SALT_BAD"
-
-idemOk : List Int -> List Int -> String
-idemOk a b = if showInts a == showInts b then "IDEM_OK" else "IDEM_BAD:" ++ showInts b
-
-deepOk : List Int -> String
-deepOk ms = if allFrozen ms && length ms == 1 + 2 * 600 then "DEEP_OK" else "DEEP_BAD"
-
-main : String
-main =
+-- | @name meta-shift/freeze
+export case_meta_shift_freeze : Test.Case.TestFn
+case_meta_shift_freeze =
   let
     fa = metasOfCp (freezeCachedProgram "Dep.A" (probeCpAt 0))
     fa2 = metasOfCp (freezeCachedProgram "Dep.A" (probeCpAt 1000))
     fb = metasOfCp (freezeCachedProgram "Dep.B" (probeCpAt 0))
     fi = metasOfCp (freezeCachedProgram "Dep.A" (freezeCachedProgram "Dep.A" (probeCpAt 0)))
     fd = metasOfCp (freezeCachedProgram "Dep.A" deepCp)
-  in freezeOk fa
-    ++ " " ++ pathOk fa fa2 ++ " " ++ saltOk fa fb ++ " " ++ idemOk fa fi ++ " " ++ deepOk fd
+  in do
+    check (expectTrue "frozen" (allFrozen fa && length fa == 10 && not (hasDup fa)) "")
+    check (expectTrue "path-independent" (showInts fa == showInts fa2) "")
+    check (expectTrue "salt" (length (filter (\m => memInt m fb) fa) == 0) "")
+    check (expectTrue "idempotent" (showInts fa == showInts fi) "")
+    check (expectTrue "deep" (allFrozen fd && length fd == 1 + 2 * 600) "")

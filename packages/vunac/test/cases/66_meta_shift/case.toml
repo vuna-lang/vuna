@@ -11,32 +11,6 @@ root = "repo"
 timeout = 300
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/meta-shift\" \"$TMPDIR/meta-shift-cache\"; mkdir -p \"$TMPDIR/meta-shift/app\" \"$TMPDIR/meta-shift-cache\"'"]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "sh -c 'cp \"$VUNA_SUITE_ROOT/test/suite/fixtures/meta_shift/Main.vuna\" \"$TMPDIR/meta-shift/app/Main.vuna\"'"]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"[package]\" \"name = \\\"metashift\\\"\" \"\" \"[dependencies]\" \"vunac = \\\"$VUNA_BASE/../compiler\\\"\" > \"$TMPDIR/meta-shift/vuna.toml\"'"]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "sh -c 'TMPDIR=\"$TMPDIR/meta-shift-cache\" \"$VUNA\" run \"$TMPDIR/meta-shift\" 2>&1'"]
-merge = true
-timeout = 300
-exit = 0
-out-contains = ["FREEZE_OK", "PATH_OK", "SALT_OK", "IDEM_OK", "DEEP_OK"]
-out-not-contains = ["FREEZE_BAD", "PATH_BAD", "SALT_BAD", "IDEM_BAD", "DEEP_BAD"]
-
-[[observe]]
 exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/ms-order\"; mkdir -p \"$TMPDIR/ms-order/dep/lib/Dep\" \"$TMPDIR/ms-order/app/app\"'"]
 merge = true
 timeout = 300
@@ -79,7 +53,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'test -f \"$TMPDIR/ms-order/out1/Main.ml\" && test -f \"$TMPDIR/ms-order/out1/Dep/A.ml\"'"]
+exec = ["sh", "-c", "sh -c 'test -f \"$TMPDIR/ms-order/out1/Main.s\" && test -f \"$TMPDIR/ms-order/out1/Dep/A.s\"'"]
 merge = true
 timeout = 300
 exit = 0
@@ -103,7 +77,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'test -f \"$TMPDIR/ms-order/out2/Main.ml\" && test -f \"$TMPDIR/ms-order/out2/Dep/A.ml\"'"]
+exec = ["sh", "-c", "sh -c 'test -f \"$TMPDIR/ms-order/out2/Main.s\" && test -f \"$TMPDIR/ms-order/out2/Dep/A.s\"'"]
 merge = true
 timeout = 300
 exit = 0

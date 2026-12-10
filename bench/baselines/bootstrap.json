@@ -24,7 +24,7 @@
     "compiler_closure_compile": { "runs": [11836], "min": 11836, "median": 11836, "max": 11836 },
     "tiny_compile": { "runs": [189], "min": 189, "median": 189, "max": 189 },
     "dt_elab": { "runs": [102], "min": 102, "median": 102, "max": 102 },
-    "corpus_compile": { "runs": [12059], "min": 12059, "median": 12059, "max": 12059 }
+    "family_compile": { "runs": [12059], "min": 12059, "median": 12059, "max": 12059 }
   },
   "sizes": {
     "seed_bytes": 8048819,
@@ -89,7 +89,7 @@
   "flat": {
     "timings_ms.compiler_closure_compile.median": 11836,
     "timings_ms.compiler_self_compile.median": 681,
-    "timings_ms.corpus_compile.median": 12059,
+    "timings_ms.family_compile.median": 12059,
     "timings_ms.dt_elab.median": 102,
     "timings_ms.product_build.median": 1137,
     "timings_ms.product_compile.median": 5386,
@@ -121,8 +121,8 @@
   "status": {
     "fixed_point": true,
     "seed_matches_stage1": true,
-    "corpus_ok": 115,
-    "corpus_total": 115,
+    "family_ok": 115,
+    "family_total": 115,
     "tests": "skipped"
   }
 }

@@ -22,7 +22,7 @@ exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/m38-typed-case\" 2>&1"]
 merge = true
 timeout = 300
 exit = 1
-out-contains = ["fail m38-typed-case/typed/Typed/CaseSelect.vuna", "inner/m38-typed-case/typed/Typed/CaseSelect.vuna::typed/case/fail"]
+out-contains = ["fail m38-typed-case/typed/Typed/CaseSelect.vuna", "inner/typed/case/fail"]
 
 [[observe]]
 exec = ["sh", "-c", "sh -c '\"$VUNA\" test \"$TMPDIR/m38-typed-case\" >\"$TMPDIR/typed-all.out\" 2>&1 || true; test \"$(grep -c \"typed/case/fail\" \"$TMPDIR/typed-all.out\")\" = 1'"]
@@ -43,7 +43,7 @@ exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/m38-typed-case\" --case typed/case
 merge = true
 timeout = 300
 exit = 1
-out-contains = ["fail m38-typed-case/typed/Typed/CaseSelect.vuna", "inner/m38-typed-case/typed/Typed/CaseSelect.vuna::typed/case/fail"]
+out-contains = ["fail m38-typed-case/typed/Typed/CaseSelect.vuna", "inner/typed/case/fail"]
 out-not-contains = ["typed/case/pass"]
 
 [[observe]]

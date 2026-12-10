@@ -1,4 +1,4 @@
--- typed case：标准库纯函数（与 corpus 的 stdlib 断言互补）。
+-- typed case：标准库纯函数（与 cases 的 stdlib 断言互补）。
 module Typed.Stdlib where
 
 import Base

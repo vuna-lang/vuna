@@ -11,7 +11,7 @@ fixture = "fixture"
 timeout = 300
 
 [[observe]]
-exec = ["sh", "-c", "cp -R \"$WORK\" \"$TMPDIR/scan\""]
+exec = ["sh", "-c", "cp -R \"$WORK\" \"$TMPDIR/scan\"; find \"$TMPDIR/scan\" -name vuna.toml -exec sh -c 'f=$1; sed \"s|^vuna-base = .*|vuna-base = \\\"$VUNA_BASE\\\"|\" \"$f\" > \"$f.tmp\" && mv \"$f.tmp\" \"$f\"' sh {} +"]
 merge = true
 exit = 0
 

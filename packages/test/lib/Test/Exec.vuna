@@ -109,7 +109,7 @@ runBuiltinRun step =
     _ <- hostEnsureDir step.esOutDir
     res <-
       hostRun
-        (ProcRequest step.esArgv step.esCwd step.esTimeoutSecs False step.esOutDir step.esStdin)
+        (ProcRequest step.esArgv step.esCwd step.esTimeoutSecs True step.esOutDir step.esStdin)
     let obs = observationOfProc res
     pure ({ obs | obsOut = stripBuildProgress (obs.obsOut ++ obs.obsErr) })
 
