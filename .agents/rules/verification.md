@@ -71,11 +71,11 @@ nix run .#vuna-run-tests -- --only <owner/family>   # 按 owner/family 跑原生
 ## CI 口径（PR）
 
 ```console
-nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main                   # 快速检查：fmt + lint + 自检
+nix develop .#check -c vuna test --profile pr --changed origin/main                   # 快速检查：fmt + lint + 自检
 nix run .#vuna-dev -- verify plan --label type:bug --label pkg:compiler  # 预览 PR 会选的增量检查
 nix run .#vuna-dev -- verify plan --label type:bug --label pkg:compiler | sed 's/^check://' | xargs nix develop .#check -c vuna-dev verify run
-nix develop .#check-native -c vuna-dev verify run --profile nightly                 # 完整便宜门禁（静态 / 诊断 / 增长 / seed-selfhost）
-nix develop .#check -c vuna-dev verify run --profile nightly                # ocaml suite（fast + integration + e2e）
+nix develop .#check-native -c vuna test --profile nightly                 # 完整便宜门禁（静态 / 诊断 / 增长 / seed-selfhost）
+nix develop .#check -c vuna test --profile nightly                # ocaml suite（fast + integration + e2e）
 nix run .#vuna-run-tests             # 全量 suite（本地 runner）
 nix run .#vuna-dev -- verify list    # 查看登记与分组
 ```

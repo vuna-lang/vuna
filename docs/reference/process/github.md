@@ -145,7 +145,7 @@ gh api "repos/vuna-lang/vuna/issues?issue_field_values=priority:High" --jq '.[].
 - `no-issue`：PR 不关联 issue（PR-only 改动的默认做法）。
 - `main` / `nightly` profile：手动强制跑整组门禁。
 - `backend`：后端矩阵提示；wasm / native 矩阵只在定时 / 手动跑，本地先跑
-  `nix develop .#check -c vuna-dev verify run --check vuna-tests-wasm --check vuna-tests-native` / `nix run .#vuna-dev -- verify run --check vuna-native-conformance`。
+  `nix develop .#check -c vuna test --profile pr --check vuna-tests-wasm --check vuna-tests-native` / `nix develop .#check-native -c vuna test --profile pr --check vuna-native-conformance`。
 - `seed`：seed 轮换，优先合并。
 
 ### 债务
@@ -205,9 +205,9 @@ Priority 字段不在标签表里。
 本地预览与执行：
 
 ```console
-nix develop .#check -c vuna-dev verify plan --profile pr --changed origin/main
-nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main
-nix develop .#check -c vuna-dev verify run --profile merge --label type:perf --label area:base
+nix develop .#check -c vuna test --profile pr --plan --changed origin/main
+nix develop .#check -c vuna test --profile pr --changed origin/main
+nix develop .#check -c vuna test --profile merge --label type:perf --label area:base
 ```
 
 需要强制完整层时用 `--profile main` / `--profile nightly`，或 `gh workflow run verify.yml --ref <branch>`；
@@ -365,7 +365,7 @@ scripts/github/merge-queue.sh status
 
 - `verify / gate` 一直 Expected：确认 `verify.yml` 在当前分支已生效，且
   `prepare` job 有结论；首次上线时先在测试 PR 上确认实际 check 名，再写进 ruleset。
-- `gates` 选错检查：先在本地跑 `nix develop .#check -c vuna-dev verify plan <labels>`，再检查 PR 的 `type:*` /
+- `gates` 选错检查：先在本地跑 `nix develop .#check -c vuna test --profile pr --plan --label ...`，再检查 PR 的 `type:*` /
   `pkg:*` / `area:*` 是否完整。
 - PR 一直 `BEHIND`：正常；合并队列会在最新 main 上重新验证，不要 rebase。
 - PR 全绿（`CLEAN`）但一直不进队列：GitHub 回归（community#209348），armed PR

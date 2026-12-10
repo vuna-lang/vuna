@@ -32,25 +32,61 @@ import Base.Effect.CoreApi as EffTypes
 -- | `vuna test [DIR]` 的入口：位置参数至多一个目录（缺省 `.`）。
 export testArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> Eff r Int
 testArgs rest =
-  case parseTableArgs "vuna" commands ["test"] rest of
-    ErrC e => toolError (diagText e)
-    OkC parsed =>
-      case testJobsOf parsed of
+  case profilePresetOf rest of
+    Just preset => runVerifyPreset preset
+    Nothing =>
+      case parseTableArgs "vuna" commands ["test"] rest of
         ErrC e => toolError (diagText e)
-        OkC jobs =>
-          case testTimeoutOf parsed of
-            ErrC e => toolError (diagText e)
-            OkC timeout =>
-              case testExecOf parsed of
-                ErrC e => toolError (diagText e)
-                OkC exec =>
-                  if flagSet parsed "all" then
-                    allTests parsed jobs timeout exec
-                  else
-                    case parsed.positionals of
-                      [] => testRun parsed jobs timeout exec "."
-                      [dir] => testRun parsed jobs timeout exec dir
-                      _ => usageErrorIn commands (renderOverviewAs "vuna-test" commands) ["test"]
+        OkC parsed =>
+          if flagSet parsed "plan" then
+            toolError "--plan 只能与 --profile 一起使用"
+          else
+            case testJobsOf parsed of
+              ErrC e => toolError (diagText e)
+              OkC jobs =>
+                case testTimeoutOf parsed of
+                  ErrC e => toolError (diagText e)
+                  OkC timeout =>
+                    case testExecOf parsed of
+                      ErrC e => toolError (diagText e)
+                      OkC exec =>
+                        if flagSet parsed "all" then
+                          allTests parsed jobs timeout exec
+                        else
+                          case parsed.positionals of
+                            [] => testRun parsed jobs timeout exec "."
+                            [dir] => testRun parsed jobs timeout exec dir
+                            _ => usageErrorIn commands (renderOverviewAs "vuna-test" commands) ["test"]
+
+-- | 内部：`vuna test --profile P [--plan] ...` → verify preset。
+--
+-- 这是仓库门禁的本地入口；计划与执行仍由 `vuna-dev verify` 计算，`--all` 由
+-- preset 隐含，其余参数原样转发。
+profilePresetOf : List String -> Maybe (Bool, String, List String)
+profilePresetOf args = profilePresetGo args False Nothing []
+
+-- | 内部：扫描 `--profile` / `--plan`，返回（是否只看计划、profile、转发参数）。
+profilePresetGo : List String -> Bool -> Maybe String -> List String -> Maybe (Bool, String, List String)
+profilePresetGo [] plan (Just profile) acc = Just (plan, profile, reverse acc)
+profilePresetGo [] _ Nothing _ = Nothing
+profilePresetGo ("--profile" :: profile :: rest) plan _ acc =
+  profilePresetGo rest plan (Just profile) acc
+profilePresetGo ["--profile"] _ _ _ = Nothing
+profilePresetGo ("--plan" :: rest) _ profile acc = profilePresetGo rest True profile acc
+profilePresetGo ("--all" :: rest) plan profile acc = profilePresetGo rest plan profile acc
+profilePresetGo (arg :: rest) plan profile acc = profilePresetGo rest plan profile (arg :: acc)
+
+-- | 内部：把 preset 转发给 `vuna-dev verify plan|run`。
+runVerifyPreset : Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => (Bool, String, List String) -> Eff r Int
+runVerifyPreset (isPlan, profile, forwarded) =
+  do
+    dev <- envGetEnv "VUNA_DEV"
+    if dev == "" then
+      toolError "vuna test --profile 需要 VUNA_DEV（在 `nix develop .#check` 或 devShell 中运行）"
+    else
+      do
+        let verb = if isPlan then "plan" else "run"
+        EffProcess.childRunIn "." (append [dev, "verify", verb, "--profile", profile] forwarded)
 
 -- | 内部：`--jobs N|auto`——包内测试缺省 1；`auto` = -1（交给 suite 的解析器）。
 testJobsOf : Parsed -> Check Int
