@@ -28,7 +28,7 @@ grep -rho '"code":"[A-Z][A-Za-z0-9]*_[A-Za-z0-9]*"' packages/*/test/cases --incl
 grep -rho '\[LN_[A-Za-z0-9]*\]' packages/lint/test/cases/lint --include='*.out' 2>/dev/null \
   | sed -E 's/^\[([^]]+)\]$/\1/' >> "$tmp/covered.txt" || true
 
-# case 侧车 `diagcodes`：CLI 类诊断（fetch/add 等）没有 corpus 流水线，由 sidecar / typed 断言
+# case 侧车 `diagcodes`：CLI 类诊断（fetch/add 等）没有 family 流水线，由 sidecar / typed 断言
 # 输出片段 + 侧车登记码；门禁仍要求码在目录里、其余来源不重复。
 grep -rhoE '^[A-Z][A-Za-z0-9]*_[A-Za-z0-9]+$' packages/*/test/cases/*/diagcodes 2>/dev/null \
   >> "$tmp/covered.txt" || true

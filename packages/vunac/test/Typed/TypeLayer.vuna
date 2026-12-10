@@ -4,7 +4,7 @@
 --   * `isTypeLayerSignature`（定义签名）只看余域：`Int -> Type` / `Nat -> Type` 仍是
 --     类型族签名（定义体是类型，不进运行时）；
 --   * `isTypeDomain`（binder 域 / 擦除）要求每个域也在类型层：`Int -> Type` / `a -> Type`
---     是运行时类型参数，不擦除（可观察行为见 `corpus/dt_err/45_generic_sigma_runtime`）。
+--     是运行时类型参数，不擦除（可观察行为见 `cases/dt_err/family/45_generic_sigma_runtime/45_generic_sigma_runtime.vuna`）。
 -- 矛盾点就在这里：同是 `Int -> Type`，签名判 True、域判 False，因为问的不是同一件事。
 module Typed.TypeLayer where
 

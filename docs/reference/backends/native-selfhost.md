@@ -38,13 +38,13 @@ nix build .#vunac-native-with-native --out-link result-native
 nix run .#backend-check -- --compiler native --scope selfhost
 nix run .#backend-check -- --compiler native --scope selfhost-stress
 nix run .#backend-check -- --compiler native --scope parity --target native,wasm --jobs 8
-nix run .#backend-check -- --compiler native --scope corpus --jobs 8
+nix run .#backend-check -- --compiler native --scope cases --jobs 8
 ```
 
 - `selfhost` 按成员逐包检查（进程隔离，`VUNA_BACKEND_SELFHOST_JOBS` 默认 1；单成员
   `VUNA_BACKEND_SELFHOST_TIMEOUT` 默认 1200 s，`0` = 不限）。
 - `selfhost-stress` 是整仓**单进程**的成本读数：超时 / 无 json 记 skip，不阻塞。
-- parity / corpus 的单条命令仍是 `VUNA_BACKEND_TIMEOUT`（默认 240 s，`0` = 不限），超时按失败
+- parity / cases 的单条命令仍是 `VUNA_BACKEND_TIMEOUT`（默认 240 s，`0` = 不限），超时按失败
   计。
 - 已有二进制时可以直接跑 runner，不必经 `nix run`：
 

@@ -340,32 +340,32 @@ measure tiny_compile "$SELF_BIN" compile --no-print tiny.vuna "$WORK/tinyout"
 measure dt_elab "$SELF_BIN" compile --no-print packages/vunac/test/cases/dt/family/03_compose/03_compose.vuna "$WORK/dtelab"
 
 # ---- family 批量编译（单次计时，内部循环） --------------------------------
-cat >"$WORK/corpus.sh" <<'EOS'
+cat >"$WORK/family.sh" <<'EOS'
 #!/usr/bin/env bash
 set -u
-rm -rf "$CORPUS_OUT"
-mkdir -p "$CORPUS_OUT"
-: >"$CORPUS_FAIL"
+rm -rf "$FAMILY_OUT"
+mkdir -p "$FAMILY_OUT"
+: >"$FAMILY_FAIL"
 for f in packages/vunac/test/cases/dt/family/*/*.vuna; do
-  out="$CORPUS_OUT/$(basename "$f" .vuna)"
-  if ! "$CORPUS_BIN" compile --no-print "$f" "$out" >>"$CORPUS_LOG" 2>&1; then
-    printf '%s\n' "$f" >>"$CORPUS_FAIL"
+  out="$FAMILY_OUT/$(basename "$f" .vuna)"
+  if ! "$FAMILY_BIN" compile --no-print "$f" "$out" >>"$FAMILY_LOG" 2>&1; then
+    printf '%s\n' "$f" >>"$FAMILY_FAIL"
   fi
 done
 exit 0
 EOS
-chmod +x "$WORK/corpus.sh"
-export CORPUS_BIN=$SELF_BIN
-export CORPUS_OUT=$WORK/corpus
-export CORPUS_LOG=$WORK/corpus.log
-export CORPUS_FAIL=$WORK/corpus.fail
-: >"$WORK/corpus.log"
-: >"$WORK/corpus.fail"
-measure corpus_compile bash "$WORK/corpus.sh"
+chmod +x "$WORK/family.sh"
+export FAMILY_BIN=$SELF_BIN
+export FAMILY_OUT=$WORK/family
+export FAMILY_LOG=$WORK/family.log
+export FAMILY_FAIL=$WORK/family.fail
+: >"$WORK/family.log"
+: >"$WORK/family.fail"
+measure family_compile bash "$WORK/family.sh"
 
-CORPUS_TOTAL=$(printf '%s\n' packages/vunac/test/cases/dt/family/*/*.vuna | wc -l | tr -d ' ')
-CORPUS_FAILS=$(wc -l <"$WORK/corpus.fail" | tr -d ' ')
-CORPUS_OK=$((CORPUS_TOTAL - CORPUS_FAILS))
+FAMILY_TOTAL=$(printf '%s\n' packages/vunac/test/cases/dt/family/*/*.vuna | wc -l | tr -d ' ')
+FAMILY_FAILS=$(wc -l <"$WORK/family.fail" | tr -d ' ')
+FAMILY_OK=$((FAMILY_TOTAL - FAMILY_FAILS))
 
 # ---- 产物指标 ------------------------------------------------------------
 declare -A SIZE
@@ -459,9 +459,9 @@ print_table() {
   metric_line compiler_closure_compile
   metric_line tiny_compile
   metric_line dt_elab
-  metric_line corpus_compile
+  metric_line family_compile
   note "  throughput: ${SELF_LINES_PER_SEC} lines/s, ${SELF_KB_PER_SEC} KB/s (self-compile source: $SRC_LINES lines / $SRC_BYTES B)"
-  note "  corpus: ${CORPUS_OK}/${CORPUS_TOTAL} compiled"
+  note "  family: ${FAMILY_OK}/${FAMILY_TOTAL} compiled"
   note ""
   note "== 产物尺寸 =="
   printf '  %-10s %10s %8s %9s %8s %8s %10s %9s\n' artifact bytes lines max_line '>120' '>500' 'trail_ws' 'blank_ws'
@@ -484,7 +484,7 @@ print_table() {
   note "== 状态 =="
   note "  fixed_point: $FIXED_POINT"
   note "  seed_matches_stage1: $SEED_MATCHES"
-  note "  corpus_failures: $CORPUS_FAILS"
+  note "  family_failures: $FAMILY_FAILS"
   note "  tests: $TESTS ${TESTS_SUMMARY}"
   note ""
   if [ "$STATUS" = ok ]; then
@@ -605,8 +605,8 @@ emit_json() {
   "status": {
     "fixed_point": $(json_bool "$FIXED_POINT"),
     "seed_matches_stage1": $(json_bool "$SEED_MATCHES"),
-    "corpus_ok": $CORPUS_OK,
-    "corpus_total": $CORPUS_TOTAL,
+    "family_ok": $FAMILY_OK,
+    "family_total": $FAMILY_TOTAL,
     "tests": "$(json_escape "$TESTS")"
   }
 }

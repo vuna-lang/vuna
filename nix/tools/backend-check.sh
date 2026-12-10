@@ -5,10 +5,10 @@
 #   selfhost         逐成员 `check --lib --app <member> --error-format json`（整仓 = 所有成员各查一遍）
 #   selfhost-stress  整仓单进程 `check --lib --app . --error-format json`（堆规模读数，不阻塞：超时记 skip）
 #   parity           packages/vunac/test/cases/pure_cross/family/*/*.vuna 在 native / wasm 两个输出目标上对拍
-#   corpus           packages/*/test/cases 的每个夹具：负例比结构化诊断，正例要求零 error
+#   cases            packages/*/test/cases 的每个夹具：负例比结构化诊断，正例要求零 error
 #
 # 用法:
-#   backend-check --compiler native [--scope selfhost,selfhost-stress,parity,corpus] [--jobs N]
+#   backend-check --compiler native [--scope selfhost,selfhost-stress,parity,cases] [--jobs N]
 #                 [--target native,wasm] [--filter PAT] [--compiler-bin PATH]
 #                 [--keep] [--list]
 #
@@ -16,7 +16,7 @@
 # 单条夹具命令默认 240 s 上限（VUNA_BACKEND_TIMEOUT）；selfhost 每个成员默认 1200 s
 # （VUNA_BACKEND_SELFHOST_TIMEOUT，0 = 不限）；超时按失败计（selfhost-stress 记 skip）。
 # selfhost 并行度是 VUNA_BACKEND_SELFHOST_JOBS（默认 1：native 单包峰值 RSS 5–6 GiB；
-# 内存允许时调大，与 parity / corpus 的 --jobs 独立）。
+# 内存允许时调大，与 parity / cases 的 --jobs 独立）。
 # 失败达到 VUNA_BACKEND_MAX_FAILS（默认 0 = 不限）后停止派发剩余夹具：
 # 编译器整体坏掉时跑完几百条夹具没有额外信息，只会把 job 拖到超时。
 set -euo pipefail
@@ -59,7 +59,7 @@ esac
 
 if [ -z "$scopes" ]; then scopes=selfhost,parity; fi
 case ",$scopes," in
-  *,all,*) scopes=selfhost,parity,corpus ;;
+  *,all,*) scopes=selfhost,parity,cases ;;
 esac
 
 needs() {
@@ -314,7 +314,7 @@ run_limited cc -static -nostdlib -no-pie -Wl,--build-id=none -o "$outdir/n/prog"
 }
 
 # ---------------------------------------------------------------------------
-# corpus：每个夹具一条 check 断言（负例比结构诊断，正例要求零 error）
+# cases：每个夹具一条 check 断言（负例比结构诊断，正例要求零 error）
 # ---------------------------------------------------------------------------
 # 诊断投影（与 suite 同口径：只比 (severity, code, file, line, col) 多重集）。
 # `file` 只比 basename：完整路径的投影规则由 suite 的 `Expect.projFile` 负责，这里不重复实现
@@ -331,7 +331,7 @@ jq_project() {
       } ] | sort_by(.file, .line, .column, .code)'
 }
 
-corpus_entry() {
+cases_entry() {
   local base
   base=$(basename "$1")
   if [ -f "$1/app/Main.vuna" ]; then printf '%s\n' "$1/app/Main.vuna"
@@ -340,15 +340,15 @@ corpus_entry() {
   else return 1; fi
 }
 
-corpus_one() {
+cases_one() {
   local entry=$1 expect=$2 kind=$3 label=$4 mode=$5 root=$6
   local out err status=0 got want errors use_compile=0 target
   if should_stop; then
-    printf 'skip\t-\t-\tstopped:corpus/%s\n' "$label"
+    printf 'skip\t-\t-\tstopped:cases/%s\n' "$label"
     return 0
   fi
-  out="$work/corpus.$BASHPID.json"
-  err="$work/corpus.$BASHPID.err"
+  out="$work/cases.$BASHPID.json"
+  err="$work/cases.$BASHPID.err"
   # 包模式交目录（ad-hoc 单文件与包语义不同：lib/ 模块、包诊断码）；单文件夹具交文件。
   if [ "$mode" = pkg ]; then target=$root; else target=$entry; fi
 
@@ -366,12 +366,12 @@ corpus_one() {
 
   if [ ! -s "$out" ]; then
     if [ "$status" = 124 ]; then
-      printf 'FAIL corpus/%s: timeout after %ss\n' "$label" "$cmd_timeout" >&2
+      printf 'FAIL cases/%s: timeout after %ss\n' "$label" "$cmd_timeout" >&2
     else
-      printf 'FAIL corpus/%s: no json document (exit %s)\n' "$label" "$status" >&2
+      printf 'FAIL cases/%s: no json document (exit %s)\n' "$label" "$status" >&2
     fi
     sed -n '1,10p' "$err" >&2 || true
-    printf 'bad\tcorpus/%s\n' "$label"
+    printf 'bad\tcases/%s\n' "$label"
     note_fail
     return 0
   fi
@@ -380,47 +380,47 @@ corpus_one() {
     got=$(jq_project <"$out")
     want=$(jq_project <"$expect")
     if [ "$got" != "$want" ]; then
-      printf 'FAIL corpus/%s: diagnostics differ\n  expected: %s\n  actual:   %s\n' \
+      printf 'FAIL cases/%s: diagnostics differ\n  expected: %s\n  actual:   %s\n' \
         "$label" "$want" "$got" >&2
-      printf 'bad\tcorpus/%s\n' "$label"
+      printf 'bad\tcases/%s\n' "$label"
       note_fail
       return 0
     fi
   else
     errors=$(jq '[.diagnostics[] | select(.severity == "error")] | length' "$out")
     if [ "$errors" != 0 ]; then
-      printf 'FAIL corpus/%s: %s error diagnostic(s)\n' "$label" "$errors" >&2
+      printf 'FAIL cases/%s: %s error diagnostic(s)\n' "$label" "$errors" >&2
       jq -r '.diagnostics[] | select(.severity == "error")
              | "  \(.labels[0].span.file // "?"):\(.labels[0].span.start.line // 0): [\(.code)] \(.message)"' \
         "$out" | head -10 >&2
-      printf 'bad\tcorpus/%s\n' "$label"
+      printf 'bad\tcases/%s\n' "$label"
       note_fail
       return 0
     fi
   fi
   rm -f "$out" "$err"
-  printf 'ok\tcorpus/%s\n' "$label"
+  printf 'ok\tcases/%s\n' "$label"
 }
 
-# corpus 里只跑「程序语义」夹具：工具链家族（fmt/lint/fix/doc/cli/repl/search/codegen/cst）
+# cases 里只跑「程序语义」夹具：工具链家族（fmt/lint/fix/doc/cli/repl/search/codegen/cst）
 # 的 `.out` 是工具输出而非程序输出；pkg_err / packages 是包诊断与多包/workspace 语义，
 # 期望路径与运行方式由 suite 的包上下文夹具专门覆盖（runner 侧也无法派生进程）。
-# `pure_cross` 已由 parity scope 做三端对拍，`--scope all` 里不再用 corpus 重复跑一遍。
-corpus_skip_family() {
+# `pure_cross` 已由 parity scope 做三端对拍，`--scope all` 里不再用 cases 重复跑一遍。
+cases_skip_family() {
   case $1 in
     fmt|lint|fix|doc|cli|repl|search|lsp|codegen|cst|packages|pure_cross*) return 0 ;;
   esac
   return 1
 }
 
-corpus_roots() {
+cases_roots() {
   printf '%s\n' \
     "$repo/packages/vunac/test/cases" \
     "$repo/packages/base/test/cases" \
     "$repo/packages/cli/test/cases"
 }
 
-corpus_family() {
+cases_family() {
   local rel
   rel=$(printf '%s\n' "$1" | sed -E 's|^.*/test/cases/||')
   printf '%s\n' "${rel%%/*}"
@@ -429,25 +429,25 @@ corpus_family() {
 collect_jobs() {
   while IFS= read -r exp; do
     job_line positive "$exp"
-  done < <(find $(corpus_roots) -path '*/family/*' -name '*.out' | sort)
+  done < <(find $(cases_roots) -path '*/family/*' -name '*.out' | sort)
   while IFS= read -r exp; do
     job_line negative "$exp"
-  done < <(find $(corpus_roots) -path '*/family/*' -name '*.diag.json' | sort)
+  done < <(find $(cases_roots) -path '*/family/*' -name '*.diag.json' | sort)
 }
 
 # 一条期望文件 → 一行 job；flat / entry family 共用同一套目录约定。
 job_line() {
   local kind=$1 exp=$2 dir case family entry mode
   matches_filter "$exp" || return 0
-  family=$(corpus_family "$exp")
-  if corpus_skip_family "$family"; then
+  family=$(cases_family "$exp")
+  if cases_skip_family "$family"; then
     printf 'skip\t-\t-\tfamily:%s/%s\t-\t-\n' "$family" "${exp#"$repo/"}"
     return 0
   fi
   dir=$(dirname "$exp")
   case=$(basename "$dir")
   if [ -f "$dir/vuna.toml" ]; then
-    entry=$(corpus_entry "$dir") || { printf 'skip\t-\t-\tno-entry:%s\t-\t-\n' "${dir#"$repo/"}"; return 0; }
+    entry=$(cases_entry "$dir") || { printf 'skip\t-\t-\tno-entry:%s\t-\t-\n' "${dir#"$repo/"}"; return 0; }
     mode="pkg"
   elif [ -f "$dir/$case.vuna" ]; then
     entry="$dir/$case.vuna"
@@ -461,7 +461,7 @@ job_line() {
 
 export repo base suite alt compiler targets work filter cmd_timeout selfhost_timeout selfhost_jobs
 export max_fails fail_count_file stop_file
-export -f run_limited run_selfhost_limited selfhost_one note_fail should_stop parity_one corpus_one corpus_entry jq_project matches_filter
+export -f run_limited run_selfhost_limited selfhost_one note_fail should_stop parity_one cases_one cases_entry jq_project matches_filter
 
 if [ "$list" = 1 ]; then
   printf 'compiler: %s (%s)\nscopes: %s\ntargets: %s\n' "$compiler" "$alt" "$scopes" "$targets"
@@ -500,13 +500,13 @@ if needs parity; then
     ' >>"$results" || status=1
 fi
 
-if needs corpus; then
-  printf '== corpus: check-only conformance\n'
-  collect_jobs >"$work/corpus-jobs"
+if needs cases; then
+  printf '== cases: check-only conformance\n'
+  collect_jobs >"$work/cases-jobs"
   xargs -d '\n' -P "$jobs" -I{} bash -c '
     IFS=$'"'"'\t'"'"' read -r kind entry expect label mode root <<< "{}"
-    if [ "$kind" = skip ]; then printf "skip\t%s\n" "$label"; else corpus_one "$entry" "$expect" "$kind" "$label" "$mode" "$root"; fi
-  ' <"$work/corpus-jobs" >>"$results" || status=1
+    if [ "$kind" = skip ]; then printf "skip\t%s\n" "$label"; else cases_one "$entry" "$expect" "$kind" "$label" "$mode" "$root"; fi
+  ' <"$work/cases-jobs" >>"$results" || status=1
 fi
 
 passed=$(grep -c '^ok' "$results" || true)

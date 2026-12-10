@@ -256,7 +256,7 @@ LSP 直接复用这两份事实，不另建调用表或展开模板：
 LSP 冒烟分两层，都通过测试账本跑，不再有自包含脚本：
 
 - **表驱动 case**：`packages/lsp/test/cases/<NN>_<name>/case.toml`，执行器 `Exec.Lsp`，把帧从 stdin
-  喂给 `vuna lsp` 并断言 stdout 上的 JSON 转录（id 形如 `lsp/corpus/lsp/<NN>_<name>`，见各 `case.toml`
+  喂给 `vuna lsp` 并断言 stdout 上的 JSON 转录（id 形如 `corpus/lsp/<NN>_<name>`，见各 `case.toml`
   的 `id`）。只能喂合法帧、只看 stdout，覆盖常规请求面。
 - **typed 传输 case**：`packages/lsp/test/Typed/Transport.vuna`（id 形如
   `lsp/typed/Typed/Transport.vuna::<name>`），需要看 stderr、喂原始/畸形字节或直接驱动交互式会话时使用，

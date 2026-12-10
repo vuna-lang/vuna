@@ -20,7 +20,7 @@ import Vunac.Base.SkipDir
 import Vunac.Base.Walk
 
 -- | 遍历时按条目名跳过的目录：生成物、本地缓存、工具产物与夹具目录。它们可能包含符号链接或
--- 超大文件，既不该被格式化，也不该被 doc / test 扫描；`corpus` 下的 `.vuna` 大量是故意
+-- 超大文件，既不该被格式化，也不该被 doc / test 扫描；`cases` 下的 `.vuna` 大量是故意
 -- 不合法的源码（解析 / 缩进 / 类型错误用例），格式化器与文档生成器不应扫到。
 -- 名单真源在 `Vunac.Base.SkipDir`（工具遍历角色）。
 skipGenerated : String -> Bool
@@ -80,26 +80,26 @@ pathExistsFile path = fsFileExists path
 -- ---------------------------------------------------------------
 -- 诊断码 → 示例夹具（`explain`/`gen-errors` 共用；生成物不参与门禁）
 -- ---------------------------------------------------------------
--- | 内部：各包的 suite corpus 目录（相对仓库根）。
-corpusDirs : List String
-corpusDirs = ["packages/vunac/test/cases", "packages/base/test/cases", "packages/cli/test/cases"]
+-- | 内部：各包的 suite cases 目录（相对仓库根）。
+caseDirs : List String
+caseDirs = ["packages/vunac/test/cases", "packages/base/test/cases", "packages/cli/test/cases"]
 
 -- | 内部：`exampleOf` / `exampleIndex` 的候选目录，按查找优先级排列。
 exampleDirs : List String
 exampleDirs =
   append
-    (append corpusDirs (map (\d => "../${d}") corpusDirs))
-    (append (map (\d => "../../${d}") corpusDirs) (append (map (\d => "../../../${d}") corpusDirs) ["test/cases", "cases", "../test/cases"]))
+    (append caseDirs (map (\d => "../${d}") caseDirs))
+    (append (map (\d => "../../${d}") caseDirs) (append (map (\d => "../../../${d}") caseDirs) ["test/cases", "cases", "../test/cases"]))
 
--- | 在包 suite 的 corpus（及旧 `test/cases` / cwd 下的 `cases`）找第一个包含该码的
+-- | 在包 suite 的 cases（及 cwd 下的 `cases`）找第一个包含该码的
 -- `.diag.json`；返回路径按 `cases/...` 归一，`explain` / `gen-errors` 输出不随仓库布局变化。
 export exampleOf : Member n FsOp r => String -> Eff r (Maybe String)
 exampleOf code =
   do
     found <- firstDiagExample exampleDirs code
-    pure (fmap corpusRelPath found)
+    pure (fmap caseRelPath found)
 
--- | 全部码 → 示例路径：按 [exampleOf] 的目录与条目顺序**单遍**遍历 corpus，每个
+-- | 全部码 → 示例路径：按 [exampleOf] 的目录与条目顺序**单遍**遍历 cases，每个
 -- `.diag.json` 只读一次；同一个码取第一次出现的文件（与逐个码查找的结果一致）。
 -- 路径同样按 `cases/...` 归一；`gen-errors` 用它替代逐码扫描。
 export exampleIndex : Member n FsOp r => Eff r (List (String, String))
@@ -110,7 +110,7 @@ exampleIndex =
 
 -- | 内部：索引里的路径归一成 `cases/...`。
 exampleRelOf : (String, String) -> (String, String)
-exampleRelOf pair = (firstOf pair, corpusRelPath (secondOf pair))
+exampleRelOf pair = (firstOf pair, caseRelPath (secondOf pair))
 
 -- | 内部：按目录顺序展开成 `(码, 路径)`（目录内保持 `fsReadDir` 顺序）。
 examplePairsOf : Member n FsOp r => List String -> Eff r (List (String, String))
@@ -207,8 +207,8 @@ firstDiagExample (dir :: rest) code =
       Nothing => firstDiagExample rest code
 
 -- | 内部：绝对/仓库相对路径 → `cases/...`（已经是该形状时原样返回）。
-corpusRelPath : String -> String
-corpusRelPath path =
+caseRelPath : String -> String
+caseRelPath path =
   if startsWith "test/" path then
     substring 5 (byteLength path - 5) path
   else

@@ -1,6 +1,6 @@
-# cli 包的 suite corpus：独立包上下文，只依赖 vuna-base。
+# cli 包的 suite cases：独立包上下文，只依赖 vuna-base。
 [package]
-name = "vuna-cli-corpus"
+name = "vuna-cli-cases"
 
 [dependencies]
 vuna-base = "../../../../packages/base"

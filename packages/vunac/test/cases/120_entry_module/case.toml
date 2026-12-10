@@ -71,4 +71,4 @@ exec = ["$VUNA", "compile", "--no-print", "$TMPDIR/entry-module", "$TMPDIR/entry
 merge = true
 timeout = 300
 exit = 0
-file-contains = ["$TMPDIR/entry-module-out/Main.ml let v_main", "$TMPDIR/entry-module-out/Main.ml try ignore (v_main)"]
+file-contains = ["$TMPDIR/entry-module-out/Main.s vuna_main", "$TMPDIR/entry-module-out/Main.s call vuna_main"]

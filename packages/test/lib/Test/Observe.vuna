@@ -47,7 +47,7 @@ export observationOfProc : ProcResult -> Observation
 observationOfProc res =
   Observation res.procExit res.procStdout res.procStderr res.procTimedOut Nothing [] []
 
--- | 合并 stdout / stderr 的进程观测（corpus 的子进程都以 merge 方式跑）。
+-- | 合并 stdout / stderr 的进程观测（family 的子进程都以 merge 方式跑）。
 export observationOfMerged : ProcResult -> Observation
 observationOfMerged res = { (observationOfProc res) | obsOut = res.procStdout ++ res.procStderr }
 
@@ -117,6 +117,8 @@ isBuildLine : String -> Bool
 isBuildLine line =
   startsWith "compile " line
     || startsWith "built " line
+    || startsWith "native-build: " line
+    || startsWith "wrote " line
     || startsWith "up to date: " line || startsWith "skipped (library): " line
 
 -- ---------------------------------------------------------------

@@ -30,7 +30,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'cd \"$VUNA_SUITE_ROOT\" && TMPDIR=\"$TMPDIR/repo-cache\" VUNA_IFACE_TOOL=1 \"$VUNA\" test packages/lsp --only lsp/corpus/lsp/27_local_binding --jobs 1 >/dev/null 2>&1'"]
+exec = ["sh", "-c", "sh -c 'cd \"$VUNA_SUITE_ROOT\" && TMPDIR=\"$TMPDIR/repo-cache\" VUNA_IFACE_TOOL=1 \"$VUNA\" test packages/lsp --only corpus/lsp/27_local_binding --jobs 1 >/dev/null 2>&1'"]
 merge = true
 timeout = 300
 exit = 0

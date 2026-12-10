@@ -1463,7 +1463,7 @@ lastSegment [] = ""
 lastSegment [x] = x
 lastSegment (x :: rest) = lastSegment rest
 
--- | 对外入口：把每个 family 展开成 case；`corpus/run/12_fact.vuna` 存在时追加
+-- | 对外入口：把每个 family 展开成 case；`cases/run/family/12_fact/12_fact.vuna` 存在时追加
 -- 一个固定的 seed 自举 case。
 export discoverCases : Member nFs FsOp r => Suite -> Eff r (List Case)
 discoverCases suite =

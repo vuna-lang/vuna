@@ -174,7 +174,7 @@ exit = 0
 out-contains = ["pass obs/typed/Typed/Smoke.vuna"]
 
 [[observe]]
-exec = ["sh", "-c", "bin=$(find \"$TMPDIR/typed-cache/unit\" -name vuna-test -type f | head -1); test -n \"$bin\"; stat -c %Y \"$bin\" >\"$TMPDIR/typed-mtime\"; sleep 1"]
+exec = ["sh", "-c", "bin=$(find \"$TMPDIR/typed-cache/pkg-test\" -name vuna-test -type f | head -1); test -n \"$bin\"; stat -c %Y \"$bin\" >\"$TMPDIR/typed-mtime\"; sleep 1"]
 merge = true
 timeout = 300
 exit = 0
@@ -187,13 +187,13 @@ exit = 0
 out-contains = ["1 case(s), 0 failed, 0 skipped"]
 
 [[observe]]
-exec = ["sh", "-c", "test \"$(stat -c %Y \"$(find \"$TMPDIR/typed-cache/unit\" -name vuna-test -type f | head -1)\")\" = \"$(cat \"$TMPDIR/typed-mtime\")\""]
+exec = ["sh", "-c", "test \"$(stat -c %Y \"$(find \"$TMPDIR/typed-cache/pkg-test\" -name vuna-test -type f | head -1)\")\" = \"$(cat \"$TMPDIR/typed-mtime\")\""]
 merge = true
 timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "obj=$(find \"$TMPDIR/unit-cache/build\" -name '*.cmx' ! -name 'Main.cmx' ! -name 'Vuna_deflocs.cmx' ! -name 'Vuna_runtime.cmx' | head -1); test -n \"$obj\"; stat -c %Y \"$obj\" >\"$TMPDIR/build-mtime\""]
+exec = ["sh", "-c", "obj=$(find \"$TMPDIR/unit-cache/build\" -name '*.o' ! -name 'Main.s.o' | head -1); test -n \"$obj\"; stat -c %Y \"$obj\" >\"$TMPDIR/build-mtime\""]
 merge = true
 timeout = 300
 exit = 0
@@ -212,7 +212,7 @@ exit = 0
 out-contains = ["1 case(s), 0 failed, 0 skipped"]
 
 [[observe]]
-exec = ["sh", "-c", "test \"$(stat -c %Y \"$(find \"$TMPDIR/unit-cache/build\" -name '*.cmx' ! -name 'Main.cmx' ! -name 'Vuna_deflocs.cmx' ! -name 'Vuna_runtime.cmx' | head -1)\")\" = \"$(cat \"$TMPDIR/build-mtime\")\""]
+exec = ["sh", "-c", "test \"$(stat -c %Y \"$(find \"$TMPDIR/unit-cache/build\" -name '*.o' ! -name 'Main.s.o' | head -1)\")\" = \"$(cat \"$TMPDIR/build-mtime\")\""]
 merge = true
 timeout = 300
 exit = 0

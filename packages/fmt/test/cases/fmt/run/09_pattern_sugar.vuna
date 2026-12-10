@@ -1,7 +1,5 @@
 -- 用户自定义的 `Nil` / `Cons` 与符号名构造子：格式化不得把前两者改写成列表语法糖
 -- `[]` / `::`（会换族解析），也不得丢掉符号名模式里的名字括号。
-import Base.Internal.Operator
-
 data Seq : Type where
   Nil : Seq
   Cons : Int -> Seq -> Seq

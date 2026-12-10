@@ -481,7 +481,7 @@ shapeProblems =
   append nonTailProblems (
       case twoClauseLowered of
         Nothing => ["two-clause: expected Just"]
-        Just ds => append (problem "two-clause-handle" (anyDef (mentions 1000 (MRt (RtM RtIrDHandle))) ds)) (problem "two-clause-resume" (anyDef (mentions 1000 (MRt (RtM RtIrDResume))) ds))
+        Just ds => append (problem "two-clause-handle-inline" (anyDef (mentions 1000 (MRt (RtM RtIrDHandleInline))) ds)) (problem "two-clause-resume" (anyDef (mentions 1000 (MRt (RtM RtIrDResume))) ds))
     )
 
 namedClauseCall : Ir
@@ -507,7 +507,7 @@ namedProblems =
     Nothing => ["named-clause: expected Just"]
     Just ds =>
       append
-        (problem "named-handle" (anyDef (mentions 1000 (MRt (RtM RtIrDHandle))) ds))
+        (problem "named-handle-inline" (anyDef (mentions 1000 (MRt (RtM RtIrDHandleInline))) ds))
         (append (problem "named-resume" (anyDef (mentions 1000 (MRt (RtM RtIrDResume))) ds)) (problem "named-clone" (anyDef (mentions 1000 (MGlobal "clause@dclause")) ds)))
 
 -- ---------------------------------------------------------------
@@ -567,7 +567,7 @@ wrapperProblems =
     Nothing => ["wrapper-local-oph: expected Just"]
     Just ds =>
       append
-        (problem "wrapper-handle" (anyDef (mentions 1000 (MRt (RtM RtIrDHandle))) ds))
+        (problem "wrapper-handle-inline" (anyDef (mentions 1000 (MRt (RtM RtIrDHandleInline))) ds))
         (append (problem "wrapper-resume" (anyDef (mentions 1000 (MRt (RtM RtIrDResume))) ds)) (problem "wrapper-clone" (anyDef (mentions 1000 (MGlobal "clause@dclause")) ds)))
 
 selfDef : IrDef

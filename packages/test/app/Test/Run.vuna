@@ -1340,24 +1340,24 @@ collectSidecarTexts casesDir (name :: rest) =
     more <- collectSidecarTexts casesDir rest
     pure (append here more)
 
--- | 内部：文本里是否提到该夹具的完整路径或所在 corpus 族目录。
+-- | 内部：文本里是否提到该夹具的完整路径或所在 family 目录。
 anyText : List (String, String) -> String -> Bool
 anyText texts rel =
   let
-    family = dropTrailingSlash (corpusDirPrefix rel)
+    family = dropTrailingSlash (familyDirPrefix rel)
   in any (\pair => contains rel (secondOf pair) || contains family (secondOf pair)) texts
 
 -- | 内部：去掉结尾 `/`。
 dropTrailingSlash : String -> String
 dropTrailingSlash s = if endsWith "/" s then substring 0 (byteLength s - 1) s else s
 
--- | 内部：corpus 路径取 `corpus/<族>/` 前缀（`test/cases/...` 与 `packages/*/test/cases/...` 同口径）。
-corpusDirPrefix : String -> String
-corpusDirPrefix rel = if contains "cases/" rel then corpusFamilyPrefix rel else rel
+-- | 内部：路径取 `cases/<族>/` 前缀（`test/cases/...` 与 `packages/*/test/cases/...` 同口径）。
+familyDirPrefix : String -> String
+familyDirPrefix rel = if contains "cases/" rel then familyPrefix rel else rel
 
 -- | 内部：`<前缀>cases/<族>/`；缺族目录时原样返回。
-corpusFamilyPrefix : String -> String
-corpusFamilyPrefix rel =
+familyPrefix : String -> String
+familyPrefix rel =
   case split "cases/" rel of
     before :: rest =>
       case rest of
@@ -1504,11 +1504,11 @@ maxMtime acc (path :: rest) =
     m <- fmap (fromMaybe 0) (fsFileMtime path)
     maxMtime (if m > acc then m else acc) rest
 
--- | 内部：`--watch` 的快照：suite 根、corpus、三个包的 `lib/` 与两个配置文件的 mtime 最大值。
+-- | 内部：`--watch` 的快照：suite 根、cases、三个包的 `lib/` 与两个配置文件的 mtime 最大值。
 watchSnapshot : Member nFs FsOp r => Suite -> Eff r Int
 watchSnapshot suite =
   do
-    corpusFiles <- collectSourceFiles "${suite.suiteTestRoot}/cases"
+    caseFiles <- collectSourceFiles "${suite.suiteTestRoot}/cases"
     suiteFiles <- collectSourceFiles suite.suiteTestRoot
     cliFiles <- collectSourceFiles "${suite.suiteRepoRoot}/packages/cli/lib"
     toolchainFiles <- collectSourceFiles "${suite.suiteRepoRoot}/packages/toolchain/lib"
@@ -1525,7 +1525,7 @@ watchSnapshot suite =
       filterEff pathExistsFile ["${suite.suiteRoot}/vuna.toml", "${suite.suiteRepoRoot}/vuna.toml"]
     maxMtime
       0
-      (concatAll [corpusFiles, suiteFiles, cliFiles, toolchainFiles, fmtFiles, lintFiles, lspFiles, replFiles, toolkitFiles, jsonFiles, pluginKitFiles, compilerFiles, baseFiles, extra])
+      (concatAll [caseFiles, suiteFiles, cliFiles, toolchainFiles, fmtFiles, lintFiles, lspFiles, replFiles, toolkitFiles, jsonFiles, pluginKitFiles, compilerFiles, baseFiles, extra])
 
 -- | 内部：按顺序拼接一组列表（`--watch` 快照用）。
 concatAll : List (List String) -> List String

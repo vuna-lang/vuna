@@ -2,7 +2,7 @@
 name = "b"
 
 [dependencies]
-vuna-base = "/home/grass/workspace/personal/vuna/.local/worktrees/native-batch/packages/base"
+vuna-base = "../../../../../../../packages/base"
 
 [lint]
 max-warnings = -1

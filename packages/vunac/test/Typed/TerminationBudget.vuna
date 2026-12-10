@@ -1,5 +1,5 @@
 -- 终止性分析的「放弃」必须带 `GiveUp` 结论：预算耗尽不能让调用方当成
--- 「证明不终止」。用户面诊断码的对照由 corpus/term_err/14_blind_value（放弃）与
+-- 「证明不终止」。用户面诊断码的对照由 cases/term_err/family/14_blind_value/14_blind_value.vuna（放弃）与
 -- 01_self（真正的证明失败）锁定。
 module Typed.TerminationBudget where
 

@@ -353,7 +353,8 @@ runTarget parsed passthrough dir target =
             -- 不能用 `envExecPath`：`run` 本身是 `vuna-toolchain` 插件进程。
             vunaEnv <- envGetEnv "VUNA"
             let prog = if vunaEnv == "" then "vuna" else vunaEnv
-            buildCode <- childRunIn "." $ append [prog, "pack", dir] $ append targetArgs $ append optFlag $ append releaseFlag $ append pkgFlag outFlag
+            -- 构建不是被运行程序的输出：pack 的 stdout 转到 stderr，`run` 的 stdout 只留程序自己的。
+            buildCode <- childRunIn "." $ append ["sh", "-c", "exec \"$@\" 1>&2", "sh", prog, "pack", dir] $ append targetArgs $ append optFlag $ append releaseFlag $ append pkgFlag outFlag
             if buildCode /= 0 then pure buildCode else execTarget prefix (targetNameOf parsed) passthrough target (flagValue parsed "out")
 
 -- | 内部：`--target` 的值，缺省为 `native`。

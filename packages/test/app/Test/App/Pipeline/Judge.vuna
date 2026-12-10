@@ -1,4 +1,4 @@
--- | corpus 流水线的统一判定：进程内结果投影成 `Test.Observe.Stage`，断言只写 `Expect`。
+-- | family 流水线的统一判定：进程内结果投影成 `Test.Observe.Stage`，断言只写 `Expect`。
 --
 -- 执行侧仍保留各阶段自己的控制流（例如 compile 失败就不 build），但每段结果都经这里
 -- 投影成 `(Observation, List Expect)`，再由同一批 `Stage` 记录断言；`case timeout` 与
