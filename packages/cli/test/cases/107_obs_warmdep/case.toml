@@ -11,7 +11,33 @@ fixture = "fixture"
 timeout = 300
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" check \"$VUNA_BASE\" >/dev/null 2>&1; \"$VUNA\" compile --target ocaml \"$WORK\" \"$TMPDIR/warmdep-split\" >/dev/null 2>&1; find \"$TMPDIR/warmdep-split\" -path \"$TMPDIR/warmdep-split/.vuna-build\" -prune -o -type f -name \"*.ml\" -exec grep -lE \"^# [0-9]+ \\\"[^\\\"]*[.]vuna\\\"\" {} + | grep -v \"/Main[.]ml$\" | head -1"]
+exec = ["sh", "-c", "VUNA_PKG_STATE=\"$TMPDIR/state-cold\" \"$VUNA\" compile \"$WORK\" \"$TMPDIR/cold\""]
 merge = true
 exit = 0
-out-contains = [".ml"]
+
+[[observe]]
+exec = ["sh", "-c", "VUNA_PKG_STATE=\"$TMPDIR/state-warm\" \"$VUNA\" check \"$VUNA_BASE\" >/dev/null 2>&1"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "VUNA_PKG_STATE=\"$TMPDIR/state-warm\" \"$VUNA\" compile \"$WORK\" \"$TMPDIR/warm\""]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "diff -r \"$TMPDIR/cold\" \"$TMPDIR/warm\""]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "find \"$TMPDIR/warm\" -name '*.s' ! -name 'Main.s' | head -1"]
+merge = true
+exit = 0
+out-contains = [".s"]
+
+[[observe]]
+exec = ["sh", "-c", "cd \"$TMPDIR/warm\" && sh build.sh prog >/dev/null 2>&1 && ./prog"]
+merge = true
+exit = 0
+out-equals = "6"

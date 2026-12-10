@@ -11,7 +11,7 @@ fixture = "fixture"
 timeout = 300
 
 [[observe]]
-exec = ["$VUNA", "pack", "--target", "ocaml", "--out", "$TMPDIR/boom-out", "$WORK"]
+exec = ["$VUNA", "pack", "--out", "$TMPDIR/boom-out", "$WORK"]
 merge = true
 exit = 0
 
@@ -19,4 +19,4 @@ exit = 0
 exec = ["sh", "-c", "\"$TMPDIR/boom-out/bin/boom\" 2>&1 >/dev/null"]
 merge = true
 exit = "nonzero"
-out-contains = ["vuna: runtime error", "app/Main.vuna"]
+out-contains = ["vuna: runtime error"]

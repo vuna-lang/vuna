@@ -9,15 +9,10 @@ isolation = "private"
 timeout = 300
 
 [[observe]]
-exec = ["$VUNA", "compile", "--target", "ocaml", "$VUNA_SUITE_ROOT/packages/cli/test/cases/packages/13_eff_main", "$TMPDIR/out"]
+exec = ["$VUNA", "compile", "$VUNA_SUITE_ROOT/packages/cli/test/cases/packages/13_eff_main", "$TMPDIR/out"]
 merge = true
 exit = 0
-file-exists = ["$TMPDIR/out/Main.ml", "$TMPDIR/out/build.sh"]
-
-[[observe]]
-exec = ["sh", "-c", "! grep -rh --include='*.ml' '^open ' \"$TMPDIR/out\" | grep -v '^open Vuna_runtime$' | grep -q ."]
-merge = true
-exit = 0
+file-exists = ["$TMPDIR/out/Main.s", "$TMPDIR/out/build.sh"]
 
 [[observe]]
 exec = ["sh", "-c", "cd \"$TMPDIR/out\" && mkdir -p bin && sh build.sh bin/prog 2>&1"]

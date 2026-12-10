@@ -13,7 +13,7 @@ worker = pure () >>= \_ => pure (work (range 0 200000))
 main : Eff [] Int
 main =
   do
-    _ <- pure (Obs.obsSampleStart "cpu" 200)
+    _ <- pure (Obs.obsSampleStart "both" 200)
     t0 <- Thread.spawn worker
     t1 <- Thread.spawn worker
     t2 <- Thread.spawn worker

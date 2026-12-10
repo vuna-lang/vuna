@@ -12,22 +12,22 @@ isolation = "private"
 timeout = 300
 
 [[observe]]
-exec = ["$VUNA", "compile", "--target", "ocaml", "$WORK", "$TMPDIR/out"]
+exec = ["$VUNA", "compile", "$WORK", "$TMPDIR/out"]
 merge = true
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "! grep -q 'bi_strLength\\|dtp_arraySet\\|dtp_mbufNew' \"$TMPDIR/out/Vuna_runtime.ml\""]
+exec = ["sh", "-c", "! grep -qE 'rt_(show_str|str_alloc)|obs_span_run' \"$TMPDIR/out/runtime.s\""]
 merge = true
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "grep -q dt_report_exn \"$TMPDIR/out/Vuna_runtime.ml\""]
+exec = ["sh", "-c", "grep -q rt_data_err_prefix \"$TMPDIR/out/runtime.s\""]
 merge = true
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "cd \"$TMPDIR/out\" && mkdir -p bin && sh build.sh bin/prog"]
+exec = ["sh", "-c", "cd \"$TMPDIR/out\" && sh build.sh bin/prog"]
 merge = true
 exit = 0
 

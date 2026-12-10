@@ -11,7 +11,7 @@ fixture = "fixture"
 timeout = 300
 
 [[observe]]
-exec = ["$VUNA", "pack", "--target", "ocaml", "--out", "$TMPDIR/app-out", "$WORK"]
+exec = ["$VUNA", "pack", "--out", "$TMPDIR/app-out", "$WORK"]
 merge = true
 exit = 0
 file-exists = ["$TMPDIR/app-out/bin/obsapp"]

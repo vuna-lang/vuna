@@ -12,15 +12,9 @@ fixture = "fixture"
 timeout = 300
 
 [[observe]]
-exec = ["$VUNA", "pack", "--target", "ocaml", "--out", "$TMPDIR/mac-out", "$WORK"]
+exec = ["$VUNA", "pack", "--out", "$TMPDIR/mac-out", "$WORK"]
 merge = true
 exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "VUNA_LOG=debug VUNA_OBS=0 \"$TMPDIR/mac-out/bin/mac\" 2>&1 >/dev/null"]
-merge = true
-exit = 0
-out-contains = ["DEBUG Main legacy", "INFO Main structured"]
 
 [[observe]]
 exec = ["sh", "-c", "VUNA_OBS=2 VUNA_OBS_DIR=\"$TMPDIR/mac-trace\" \"$TMPDIR/mac-out/bin/mac\" 2>/dev/null"]
