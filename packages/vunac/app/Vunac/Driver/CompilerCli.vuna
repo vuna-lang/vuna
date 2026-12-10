@@ -1920,7 +1920,10 @@ buildBackendOne ctx target entry noCompile multiOut outM pkg o =
     artifactPath = backendArtifactPath target outDir name
   in do
     fresh <-
-      if noCompile then pure False else metaUpToDate outDir ctx entry artifactPath o.optOptLevel
+      if noCompile then
+        pure False
+      else
+        metaUpToDate outDir ctx entry artifactPath o.optOptLevel target o.optWasmOpt
     if fresh then
       do
         _ <- consolePrint "up to date: ${artifactPath}\n"
@@ -1952,7 +1955,7 @@ buildBackendOne ctx target entry noCompile multiOut outM pkg o =
                     c <- childRunIn outDir ["sh", "build.sh"]
                     if c == 0 then
                       do
-                        _ <- writeBuildMeta outDir ctx entry True o.optOptLevel
+                        _ <- writeBuildMeta outDir ctx entry True o.optOptLevel target o.optWasmOpt
                         _ <- consolePrint "wrote ${artifactPath}\n"
                         pure 0
                     else
