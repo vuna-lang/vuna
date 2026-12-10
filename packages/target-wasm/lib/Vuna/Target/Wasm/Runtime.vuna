@@ -2650,4 +2650,5 @@ rtImplOf (RtM RtIrDHandle) = RtUnsupported
 rtImplOf (RtM RtIrDResume) = RtUnsupported
 rtImplOf (RtM RtIrDResumeNt) = RtUnsupported
 rtImplOf (RtM RtIrDHandleA) = RtUnsupported
+rtImplOf (RtM RtIrDHandleInline) = RtUnsupported
 rtImplOf (RtM RtIrDSelf) = RtUnsupported
