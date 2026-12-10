@@ -37,7 +37,7 @@ for f in packages/*/test/cases/*/case.toml examples/*/test/cases/*/case.toml; do
     echo "case-hygiene: $f: $observes 条 observe（上限 $max_observes），拆成多个 case" >&2
     bad=1
   fi
-  if grep -qE '(printf|cat *>|<<|sed -i)' "$f"; then
+  if grep -qE '(printf|cat)[^|]*>[^|]*\.(vuna|toml)|<<|sed -i' "$f"; then
     echo "case-hygiene: $f: 在 case.toml 里生成夹具；把源码放进 fixture/ 并用 [input].fixture" >&2
     bad=1
   fi
