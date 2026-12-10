@@ -204,7 +204,7 @@ dtEvalTestEntry ctx entry (Just depIfaces) cleanIfacesM =
               -- `#line` 才与全量路径一致（与 `dtSplitProjectIncremental` 同一口径）。
               deps = materializedDeps pkgName (resolvedParts resolved) (restoreDefLocsSpans depIfaces)
               clean = materializedOwn pkgName (resolvedParts resolved) (restoreDefLocsSpans cleanIfaces)
-            in case dtIncrementalCheckedCore (DtIncrInput ctx resolved deps clean Nothing) True Nothing of
+            in case dtIncrementalCheckedCore (DtIncrInput ctx resolved deps clean (builtinIfacesForCodegen ctx) Nothing) True Nothing of
               ErrC e => ErrC e
               OkC (_, Nothing, _) => icInternal "test-entry-package"
               OkC (_, Just checked, _) => Vunac.Base.Check.bind (testEntryOutcome entry checked.checkedProgram) (\out => OkC (PreparedTestEntry (firstOf out) (secondOf out) (resolvedParts resolved) (append depIfaces cleanIfaces) checked))

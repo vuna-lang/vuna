@@ -231,14 +231,18 @@ dtCheckOursParts ctx resolved deps ifaces =
     (
       \prog =>
         let
+          -- 与 `assembleWithIfaces` / `dtFinishPackageScoped` 同一装配口径：依赖（含内建）
+          -- 的 datas / defs / globals / insts / classes 全部并入，codegen 才能消费。
+          assembledGlobals = dedupGlobals (append (concatMap cachedGlobals deps) (dtProgGlobals prog))
+          assembled = DtProgram (append (concatMap cachedDatas deps) (dtProgDatas prog)) (append (concatMap cachedDefs deps) (dtProgDefs prog)) (dtProgGoals prog) (dtProgSols prog) assembledGlobals (append (concatMap cachedInsts deps) (dtProgInsts prog)) (append (concatMap cachedClasses deps) (dtProgClasses prog)) prog.dtProgNext prog.dtProgDepths (dtProgWarnings prog)
           -- codegen 的 check（擦除/名字/构造子护栏）需要依赖包的 datas（构造子与标签信息）；
           -- 只生成本包 defs（依赖包 body 不重精化、不重新生成）。
-          allDatas = append (concatMap cachedDatas deps) (dtProgDatas prog)
-        in Vunac.Base.Check.bind (obsCheck "vuna.codegen.check" (\_ => checkDtProgramOf allDatas (dtProgDefs prog) (dtProgGlobals prog))) (
+          allDatas = dtProgDatas assembled
+        in Vunac.Base.Check.bind (obsCheck "vuna.codegen.check" (\_ => checkDtProgramOf allDatas (dtProgDefs prog) assembledGlobals)) (
             \_ =>
               let
                 warns = append loaderWarns (dtProgWarnings prog)
-              in OkC (warns, CheckedPackage prog ownModules ownDecls (cachedNamesOf deps) warns)
+              in OkC (warns, CheckedPackage assembled ownModules ownDecls (cachedNamesOf deps) warns)
           )
     )
 
@@ -255,11 +259,14 @@ checkedOfCore (_, checked, _) = checked
 
 -- | 增量路径的输入：包上下文 + 已解析项目 + 依赖/干净模块接口 + 增量缓存。
 -- `dtIncr*` 系列只从这一个值读精化状态，不再逐层拆成位置参数。
+-- `diBuiltinIfaces` 是内建（`Core`）接口：装配整程序时与全量路径一样放在最前，
+-- 否则 lowering / codegen 看不到内建 data / global / instance / class。
 export record DtIncrInput(..) where
   diCtx : PackageContext
   diResolved : ResolvedProject
   diDepIfaces : List ModuleState
   diCleanIfaces : List ModuleState
+  diBuiltinIfaces : List ModuleState
   diCache : Maybe AuxCache
 
 export dtIncrementalChecked : DtIncrInput -> Check CheckedPackage
@@ -315,10 +322,12 @@ dtIncrementalSetup inp =
     cacheable = length depIfaces + length cleanIfaces > 0
     hit = if cacheable then dtAuxOfCache key cache else Nothing
     -- 依赖摘要的擦除位残 meta 已在写侧冻结成负编号，直接使用（读侧不再移位）。
-    depCps =
+    depCps0 =
       case hit of
         Just c => c.auxCacheDepCps
         Nothing => depProgramsOf depIfaces
+    -- 内建接口在装配视图里恒在最前（与全量路径的 `assembleWithIfaces` 同形）。
+    depCps = append (depProgramsOf inp.diBuiltinIfaces) depCps0
     cleanCps =
       case hit of
         Just c => c.auxCacheCleanCps
@@ -337,7 +346,7 @@ dtIncrementalSetup inp =
   in Vunac.Base.Check.bind prepared (
       \preparedAux =>
         let
-          next = if cacheable then Just (AuxCache key preparedAux start depCps cleanCps) else Nothing
+          next = if cacheable then Just (AuxCache key preparedAux start depCps0 cleanCps) else Nothing
         in OkC (DtIncrSetup (firstOf start) (secondOf start) termRecords preparedAux decls loaderWarns depCps cleanCps next)
     )
 
@@ -382,15 +391,22 @@ dtElabIncrementalCore inp =
 dtFinishPackageScoped : List Diagnostic -> List CachedProgram -> List CachedProgram -> DtProgram -> (List Decl, List Module) -> Maybe AuxCache -> Check (Maybe CheckedPackage, Maybe AuxCache)
 dtFinishPackageScoped loaderWarns depCps cleanCps prog parts next =
   let
+    -- 装配必须与全量路径 `Dt.BuiltinElab.assembleWithIfaces` 同形：依赖 / 干净模块的
+    -- datas / defs / globals / insts / classes 全部并入，否则 codegen 拿到的是残缺程序
+    -- （字典选择、类型渲染、位置表都会与全量路径分叉）。
+    assembledGlobals =
+      dedupGlobals
+        $ append (concatMap cachedGlobals depCps)
+        $ append (concatMap cachedGlobals cleanCps) $ dtProgGlobals prog
     assembled =
       DtProgram
         (append (concatMap cachedDatas depCps) $ append (concatMap cachedDatas cleanCps) $ dtProgDatas prog)
         (append (concatMap cachedDefs depCps) $ append (concatMap cachedDefs cleanCps) $ dtProgDefs prog)
         (dtProgGoals prog)
         (dtProgSols prog)
-        (dedupGlobals $ append (concatMap cachedGlobals cleanCps) $ dtProgGlobals prog)
-        (dtProgInsts prog)
-        (dtProgClasses prog)
+        assembledGlobals
+        (append (concatMap cachedInsts depCps) $ append (concatMap cachedInsts cleanCps) $ dtProgInsts prog)
+        (append (concatMap cachedClasses depCps) $ append (concatMap cachedClasses cleanCps) $ dtProgClasses prog)
         prog.dtProgNext
         prog.dtProgDepths
         (dtProgWarnings prog)
@@ -401,7 +417,7 @@ dtFinishPackageScoped loaderWarns depCps cleanCps prog parts next =
         (concatMap cachedDatas depCps)
         (append (concatMap cachedDatas cleanCps) (dtProgDatas prog))
   in Vunac.Base.Check.bind
-    (dtCheckScoped allDatas (dtProgDefs prog) (dtProgGlobals prog))
+    (dtCheckScoped allDatas (dtProgDefs prog) assembledGlobals)
     (\_ => OkC (Just checked, next))
 
 -- 工具链诊断：只对本次新精化的 datas/defs 跑检查链（组装省掉），返回无 CheckedPackage。
@@ -461,7 +477,7 @@ dtCheckSourceIncrementalWith ctx label source depIfaces cleanIfaces cache needPa
                   case resolveProjectKeeping (contextRelease ctx) (preloadKeepOf allIfaces mods) filtered of
                     ErrC e => ErrC e
                     OkC resolved =>
-                      case dtIncrementalCheckedCore (DtIncrInput ctx resolved (materializedDeps pkgName (resolvedParts resolved) depIfaces) (materializedOwn pkgName (resolvedParts resolved) cleanIfaces) cache) needPackage unusedFile of
+                      case dtIncrementalCheckedCore (DtIncrInput ctx resolved (materializedDeps pkgName (resolvedParts resolved) depIfaces) (materializedOwn pkgName (resolvedParts resolved) cleanIfaces) (builtinIfacesFor ctx) cache) needPackage unusedFile of
                         ErrC e => ErrC e
                         OkC (warns, ck, aux) => OkC (True, warns, ck, aux)
       )
@@ -496,7 +512,7 @@ dtElabSourceIncremental ctx label source depIfaces cleanIfaces cache =
                   case resolveProjectKeeping (contextRelease ctx) (preloadKeepOf allIfaces mods) filtered of
                     ErrC e => ErrC e
                     OkC resolved =>
-                      case dtElabIncrementalCore (DtIncrInput ctx resolved (materializedDeps pkgName (resolvedParts resolved) depIfaces) (materializedOwn pkgName (resolvedParts resolved) cleanIfaces) cache) of
+                      case dtElabIncrementalCore (DtIncrInput ctx resolved (materializedDeps pkgName (resolvedParts resolved) depIfaces) (materializedOwn pkgName (resolvedParts resolved) cleanIfaces) (builtinIfacesFor ctx) cache) of
                         ErrC e => ErrC e
                         OkC r => OkC (True, firstOf r, secondOf r)
       )
@@ -532,7 +548,13 @@ dtCheckTargetIncrementalParts ctx target depIfaces cleanIfaces =
         case partsR of
           ErrC e => ErrC e
           OkC resolved =>
-            case dtIncrementalChecked (DtIncrInput ctx resolved (materializedDeps (contextPackageName ctx) (resolvedParts resolved) depIfaces) (materializedOwn (contextPackageName ctx) (resolvedParts resolved) cleanIfaces) Nothing) of
+            let
+              pkgName = contextPackageName ctx
+              -- 接口载荷不存 `DtDef` 的 span；交给 lowering / codegen 前按 `msDefLocs` 贴回，
+              -- `#line` 与 `dt_def_locs` 才与全量路径一致（与 `dtEvalTestEntry` 同一口径）。
+              deps = materializedDeps pkgName (resolvedParts resolved) (restoreDefLocsSpans depIfaces)
+              clean = materializedOwn pkgName (resolvedParts resolved) (restoreDefLocsSpans cleanIfaces)
+            in case dtIncrementalChecked (DtIncrInput ctx resolved deps clean (builtinIfacesFor ctx) Nothing) of
               ErrC e => ErrC e
               OkC checked => OkC (addUnusedWarnsPair ctx (checked.checkedWarnings, checked))
       )
@@ -546,7 +568,8 @@ dtCheckTargetWithIfacesParts ctx target ifaces =
           ErrC e => ErrC e
           OkC resolved =>
             let
-              deps = depProgramsOf $ materializedDeps (contextPackageName ctx) (resolvedParts resolved) $ restoreDefLocsSpans ifaces
+              -- 内建（`Core`）接口不在 resolved 的依赖表里，装配视图必须显式补在最前。
+              deps = append (depProgramsOf (builtinIfacesFor ctx)) (depProgramsOf (materializedDeps (contextPackageName ctx) (resolvedParts resolved) (restoreDefLocsSpans ifaces)))
             in Vunac.Base.Check.bind (dtCheckOursParts ctx resolved deps ifaces) (\p => OkC (addUnusedWarnsPair ctx p))
       )
 
