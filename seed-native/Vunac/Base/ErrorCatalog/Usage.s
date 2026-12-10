@@ -70,7 +70,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_warnCodeText:
   mov rdi, [rbp-16]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Core_x46_show_x36_s9088
+  jmp vuna_Core_x46_show_x36_s9092
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_warnCodeOf
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_warnCodeOf:
   push rbx
@@ -614,7 +614,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_targetEffectWarn:
   jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_diagNoLoc
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_allWarnCodes
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_allWarnCodes:
-  mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9089]
+  mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9093]
   ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_warnAll_lam65
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_warnAll_lam65:

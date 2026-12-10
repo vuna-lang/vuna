@@ -1611,8 +1611,8 @@ vuna_gv_Core_x46_joinEff:
 vuna_gv_Core_x46_not:
   mov rdi, rsi
   jmp vuna_Core_x46_not
-.globl vuna_Core_x46_liftA2_x36_s9037_lam80
-vuna_Core_x46_liftA2_x36_s9037_lam80:
+.globl vuna_Core_x46_liftA2_x36_s9041_lam80
+vuna_Core_x46_liftA2_x36_s9041_lam80:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1635,8 +1635,8 @@ vuna_Core_x46_liftA2_x36_s9037_lam80:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Core_x46_liftA2_x36_s9037
-vuna_Core_x46_liftA2_x36_s9037:
+.globl vuna_Core_x46_liftA2_x36_s9041
+vuna_Core_x46_liftA2_x36_s9041:
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -1657,7 +1657,7 @@ vuna_Core_x46_liftA2_x36_s9037:
   mov rax, [rdx+16]
   mov rax, [rdx+24]
   mov qword ptr [rbp-80], rax
-  lea rax, [rip + vuna_static_vuna_Core_x46_liftA2_x36_s9037_lam80_2]
+  lea rax, [rip + vuna_static_vuna_Core_x46_liftA2_x36_s9041_lam80_2]
   mov qword ptr [rbp-88], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-96], rax
@@ -1696,8 +1696,8 @@ vuna_Core_x46_liftA2_x36_s9037:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Core_x46_show_x36_s9084
-vuna_Core_x46_show_x36_s9084:
+.globl vuna_Core_x46_show_x36_s9088
+vuna_Core_x46_show_x36_s9088:
   push rbx
   sub rsp, 8
   push rbp
@@ -2000,8 +2000,8 @@ vuna_Core_x46_show_x36_s9084:
   add rsp, 8
   pop rbx
   ret
-.globl vuna_Core_x46_show_x36_s9086
-vuna_Core_x46_show_x36_s9086:
+.globl vuna_Core_x46_show_x36_s9090
+vuna_Core_x46_show_x36_s9090:
   push rbx
   sub rsp, 8
   push rbp
@@ -2339,8 +2339,8 @@ vuna_Core_x46_show_x36_s9086:
   add rsp, 8
   pop rbx
   ret
-.globl vuna_Core_x46_show_x36_s9088
-vuna_Core_x46_show_x36_s9088:
+.globl vuna_Core_x46_show_x36_s9092
+vuna_Core_x46_show_x36_s9092:
   push rbx
   sub rsp, 8
   push rbp
@@ -2419,8 +2419,8 @@ vuna_Core_x46_show_x36_s9088:
   add rsp, 8
   pop rbx
   ret
-.globl vuna_Core_x46_show_x36_s9090
-vuna_Core_x46_show_x36_s9090:
+.globl vuna_Core_x46_show_x36_s9094
+vuna_Core_x46_show_x36_s9094:
   push rbx
   sub rsp, 8
   push rbp
@@ -2478,8 +2478,8 @@ vuna_Core_x46_show_x36_s9090:
   add rsp, 8
   pop rbx
   ret
-.globl vuna_Core_x46_show_x36_s9091
-vuna_Core_x46_show_x36_s9091:
+.globl vuna_Core_x46_show_x36_s9095
+vuna_Core_x46_show_x36_s9095:
   push rbx
   sub rsp, 8
   push rbp

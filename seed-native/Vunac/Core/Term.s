@@ -1292,7 +1292,7 @@ vuna_Vunac_x46_Core_x46_Term_x46_metaLookup:
   mov rdx, [rbp-24]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9065
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9069
 .globl vuna_Vunac_x46_Core_x46_Term_x46_solsEmpty
 vuna_Vunac_x46_Core_x46_Term_x46_solsEmpty:
   push rbp
@@ -1305,7 +1305,7 @@ vuna_Vunac_x46_Core_x46_Term_x46_solsEmpty:
   mov qword ptr [rbp-24], rax
   mov rdi, [rbp-16]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9066
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9070
   mov qword ptr [rbp-32], rax
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-40], rax
@@ -1466,7 +1466,7 @@ vuna_Vunac_x46_Core_x46_Term_x46_solsLookup:
   mov rdx, [rbp-40]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9065
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9069
 .globl vuna_Vunac_x46_Core_x46_Term_x46_solsCons
 vuna_Vunac_x46_Core_x46_Term_x46_solsCons:
   push rbp
@@ -1490,7 +1490,7 @@ vuna_Vunac_x46_Core_x46_Term_x46_solsCons:
   mov rsi, [rbp-16]
   mov rdx, [rbp-24]
   mov rcx, [rbp-48]
-  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9067
+  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9071
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-80], rax
@@ -1610,7 +1610,7 @@ vuna_Vunac_x46_Core_x46_Term_x46_defLookup:
   mov rdx, [rbp-24]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9063
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9067
 .globl vuna_Vunac_x46_Core_x46_Term_x46_metaAt
 vuna_Vunac_x46_Core_x46_Term_x46_metaAt:
   push rbp
@@ -5102,7 +5102,7 @@ vuna_Vunac_x46_Core_x46_Term_x46_termHasUnsolvedMetaFuel:
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov qword ptr [rbp-72], 0
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9065
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9069
   mov qword ptr [rbp-96], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -5850,7 +5850,7 @@ vuna_Vunac_x46_Core_x46_Term_x46_termGlobalNames:
   mov qword ptr [rbp-32], rax
   mov rdi, [rbp-24]
   mov rsi, rax
-  call vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain_x36_s9068
+  call vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain_x36_s9072
   mov qword ptr [rbp-40], rax
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-48], rax
@@ -10338,7 +10338,7 @@ vuna_Vunac_x46_Core_x46_Term_x46_hasFreeTermVar:
   mov rsi, [rbp-24]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vunac_x46_Core_x46_Term_x46_termAnyScoped_x36_s9069
+  jmp vuna_Vunac_x46_Core_x46_Term_x46_termAnyScoped_x36_s9073
 .globl vuna_Vunac_x46_Core_x46_Term_x46_hasNegativeVar
 vuna_Vunac_x46_Core_x46_Term_x46_hasNegativeVar:
   push rbp
@@ -10352,7 +10352,7 @@ vuna_Vunac_x46_Core_x46_Term_x46_hasNegativeVar:
   mov rsi, [rbp-16]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vunac_x46_Core_x46_Term_x46_termAnyScoped_x36_s9070
+  jmp vuna_Vunac_x46_Core_x46_Term_x46_termAnyScoped_x36_s9074
 .globl vuna_Vunac_x46_Core_x46_Term_x46_showTerm
 vuna_Vunac_x46_Core_x46_Term_x46_showTerm:
   push rbx
@@ -11422,7 +11422,7 @@ vuna_Vunac_x46_Core_x46_Term_x46_hasUnsolvedMetaValueFuel:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_Int]
   mov rsi, [rbp-56]
   mov rdx, [rbp-80]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9065
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9069
   mov qword ptr [rbp-104], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -12161,8 +12161,8 @@ vuna_gv_Vunac_x46_Core_x46_Term_x46_termGlobalNameAt:
   mov rdi, rsi
   mov rsi, rdx
   jmp vuna_Vunac_x46_Core_x46_Term_x46_termGlobalNameAt
-.globl vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain_x36_s9068
-vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain_x36_s9068:
+.globl vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain_x36_s9072
+vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain_x36_s9072:
   push rbp
   mov rbp, rsp
   sub rsp, 528
@@ -12317,7 +12317,7 @@ vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain_x36_s9068:
   mov rdi, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rsi, [rbp-168]
-  call vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain_x36_s9068
+  call vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain_x36_s9072
   mov qword ptr [rbp-16], rax
   mov rax, [rbp-176]
   mov qword ptr [rbp-24], rax
@@ -12355,7 +12355,7 @@ vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain_x36_s9068:
   mov rdi, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rsi, [rbp-224]
-  call vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain_x36_s9068
+  call vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain_x36_s9072
   mov qword ptr [rbp-16], rax
   mov rax, [rbp-232]
   mov qword ptr [rbp-24], rax
@@ -12451,7 +12451,7 @@ vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain_x36_s9068:
   mov qword ptr [rbp-32], 0
   mov rsi, [rbp-376]
   mov qword ptr [rbp-376], 0
-  call vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain_x36_s9068
+  call vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain_x36_s9072
   mov qword ptr [rbp-400], rax
   mov rax, [rbp-384]
   mov qword ptr [rbp-384], 0
@@ -12498,7 +12498,7 @@ vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain_x36_s9068:
   mov rdi, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rsi, [rbp-456]
-  call vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain_x36_s9068
+  call vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain_x36_s9072
   mov qword ptr [rbp-16], rax
   mov rax, [rbp-488]
   mov qword ptr [rbp-24], rax
@@ -12518,13 +12518,13 @@ vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain_x36_s9068:
   mov rdi, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rsi, [rbp-496]
-  call vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain_x36_s9068
+  call vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain_x36_s9072
   mov qword ptr [rbp-520], rax
   mov rax, [rbp-504]
   mov qword ptr [rbp-528], rax
   mov rdi, [rbp-520]
   mov rsi, rax
-  call vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain_x36_s9068
+  call vuna_Vunac_x46_Core_x46_Term_x46_foldTermPlain_x36_s9072
   mov qword ptr [rbp-16], rax
   mov rax, [rbp-512]
   mov qword ptr [rbp-24], rax
@@ -12558,8 +12558,8 @@ vuna_gv_Vunac_x46_Core_x46_Term_x46_freeVarAt:
   mov rdi, rsi
   mov rsi, rdx
   jmp vuna_Vunac_x46_Core_x46_Term_x46_freeVarAt
-.globl vuna_Vunac_x46_Core_x46_Term_x46_termAnyScoped_x36_s9069
-vuna_Vunac_x46_Core_x46_Term_x46_termAnyScoped_x36_s9069:
+.globl vuna_Vunac_x46_Core_x46_Term_x46_termAnyScoped_x36_s9073
+vuna_Vunac_x46_Core_x46_Term_x46_termAnyScoped_x36_s9073:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -12598,8 +12598,8 @@ vuna_gv_Vunac_x46_Core_x46_Term_x46_negativeVarAt:
   mov rdi, rsi
   mov rsi, rdx
   jmp vuna_Vunac_x46_Core_x46_Term_x46_negativeVarAt
-.globl vuna_Vunac_x46_Core_x46_Term_x46_termAnyScoped_x36_s9070
-vuna_Vunac_x46_Core_x46_Term_x46_termAnyScoped_x36_s9070:
+.globl vuna_Vunac_x46_Core_x46_Term_x46_termAnyScoped_x36_s9074
+vuna_Vunac_x46_Core_x46_Term_x46_termAnyScoped_x36_s9074:
   push rbp
   mov rbp, rsp
   sub rsp, 48
