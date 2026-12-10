@@ -1,0 +1,6 @@
+[package]
+name = "sam"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"
+vuna-obs = "../../../../../../packages/obs"

@@ -1,0 +1,26 @@
+import Base.Data.List as List
+import Base.Effect.Core
+import Base.Thread as Thread
+import Obs as Obs
+
+work : List Int -> Int
+work Nil = 0
+work (x :: xs) = x * 3 + work xs
+
+worker : Eff [] Int
+worker = pure () >>= \_ => pure (work (range 0 200000))
+
+main : Eff [] Int
+main =
+  do
+    _ <- pure (Obs.obsSampleStart "cpu" 200)
+    t0 <- Thread.spawn worker
+    t1 <- Thread.spawn worker
+    t2 <- Thread.spawn worker
+    t3 <- Thread.spawn worker
+    a <- Thread.join t0
+    b <- Thread.join t1
+    c <- Thread.join t2
+    d <- Thread.join t3
+    _ <- pure (Obs.obsSampleStop 0)
+    pure (a + b + c + d)

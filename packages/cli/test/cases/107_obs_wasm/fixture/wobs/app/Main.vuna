@@ -1,0 +1,8 @@
+import Obs as Obs
+
+main : Int
+main =
+  let
+    _ = obsLevel 0
+    _ = log! "info" "wasm"
+  in 9

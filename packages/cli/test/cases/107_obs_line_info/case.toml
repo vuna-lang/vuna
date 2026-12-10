@@ -1,0 +1,54 @@
+[case]
+id = "steps_native/107_obs_line_info"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "compile", "--target", "ocaml", "$WORK", "$TMPDIR/grp-split"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "grep -cE \"^# [0-9]+ \\\"[^\\\"]*[.]vuna\\\"\" \"$TMPDIR/grp-split/Main.ml\""]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "grep -cE \"^# [0-9]+ \\\"/\\\"\" \"$TMPDIR/grp-split/Main.ml\" || true"]
+merge = true
+exit = 0
+out-equals = "0"
+
+[[observe]]
+exec = ["sh", "-c", "grep -A1 -E \"^let rec \" \"$TMPDIR/grp-split/Main.ml\" | grep -cE \"^# [0-9]\" || true"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "grep -B1 -E \"^and \" \"$TMPDIR/grp-split/Main.ml\" | grep -cE \"^# [0-9]\" || true"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "cd \"$TMPDIR/grp-split\" && sh build.sh prog >/dev/null 2>&1 && ./prog"]
+merge = true
+exit = 0
+out-equals = "1"
+
+[[observe]]
+exec = ["sh", "-c", "readelf --debug-dump=decodedline \"$TMPDIR/grp-split/prog\" 2>/dev/null | grep -c \"Main[.]vuna\""]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "readelf --debug-dump=decodedline \"$TMPDIR/grp-split/prog\" 2>/dev/null | grep \"Main[.]vuna\" | head -1"]
+merge = true
+exit = 0
+out-contains = ["Main.vuna"]

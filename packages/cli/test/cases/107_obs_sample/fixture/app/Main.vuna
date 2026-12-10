@@ -1,0 +1,9 @@
+import Base.Data.List as List
+import Obs as ObsSpan
+
+work : List Int -> Int
+work Nil = 0
+work (x :: xs) = x * 3 + work xs
+
+main : Int
+main = obsSample "both" 1000 (\_ => work (range 0 400000))

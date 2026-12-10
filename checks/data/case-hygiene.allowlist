@@ -1,5 +1,4 @@
 examples/multi/test/cases/greet
-packages/cli/test/cases/107_observability
 packages/cli/test/cases/114_plugin_timeout
 packages/cli/test/cases/116_lint_fixity_scope
 packages/cli/test/cases/117_build_core
@@ -35,7 +34,6 @@ packages/cli/test/cases/47_test_options
 packages/cli/test/cases/48_run_cmd
 packages/cli/test/cases/49_repl_debug
 packages/cli/test/cases/50b_check_scopes
-packages/cli/test/cases/50_diag
 packages/cli/test/cases/51_import_fix_span
 packages/cli/test/cases/52_cache_framing
 packages/cli/test/cases/52_check_fix
