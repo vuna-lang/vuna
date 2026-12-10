@@ -253,9 +253,10 @@ typed 模块的 wrapper 第一次运行会在子进程里执行 `vuna compile --
 `<cache-dir>/pkg-test/<owner>/<key>/bin/vuna-test`。wrapper 源码落在
 `<pkg>/test/.typed-tmp/<spec-id>-<tmp-hash>/Main.vuna`（已忽略），让子进程走测试上下文；
 宿主进程只保留调度 / 缓存状态，不累积每次产码的编译器堆。key 由 typed 模块源码、wrapper
-源码、typed 模块与 wrapper 固定 import 的传递闭包、测试上下文、manifest、编译器身份与
-`ffi` 摘要组成；`--filter` / `--case` 等选择条件走运行时 env，不影响 key。命中后直接执行
-缓存二进制，跳过精化 / 产码 / 链接；`built` 标记只在链接成功后写入。
+源码、typed 模块与 wrapper 固定 import 的传递闭包、测试上下文、manifest、编译器**二进制
+身份**（`cache-tag`，不是源码身份 `build-id`）与 `ffi` 摘要组成；`--filter` / `--case`
+等选择条件走运行时 env，不影响 key。命中后直接执行缓存二进制，跳过精化 / 产码 / 链接；
+`built` 标记只在链接成功后写入。
 
 跨 run 的构建桶：native 文件集与 `build.sh` 留在
 `<cache-dir>/build/<owner>/<serial|par-i>`（并行桶用 `par-i`，串行用 `serial`）；同一桶的
