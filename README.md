@@ -40,23 +40,31 @@ nix run .#vuna -- check hello.vuna               # 类型检查
 nix run .#vuna -- compile hello.vuna hello-out   # 逐模块 .ml + build.sh 写到 hello-out/
 sh hello-out/build.sh hello && ./hello-out/hello # -> 7
 
-# 包模式：入口 main : Eff [] a，构建产出 DIR/bin/<包名>
-nix run .#vuna -- pack examples/multi          # 现成的多包示例（根包 + greet + base 依赖）
-examples/multi/.output/bin/multi               # -> hi hi hi|n2 n1（--out 可覆盖输出目录）
-nix run .#vuna -- check examples/multi         # 包级类型检查
-nix run .#vuna -- test examples/multi          # 纯 String/Int/Bool 走核心求值；main : Eff [] ... 走 compile+运行
+# 包模式：包根放 vuna.toml，入口是 app/Main.vuna（main : Eff r a）
+mkdir -p hello-pkg/app
+cat > hello-pkg/vuna.toml <<'EOF'
+[package]
+name = "hello-pkg"
+EOF
+cat > hello-pkg/app/Main.vuna <<'EOF'
+main : Int
+main = 1 + 2 * 3
+EOF
+nix run .#vuna -- check hello-pkg                  # 包级类型检查
+nix run .#vuna -- pack hello-pkg --out hello-out   # 单包产物：hello-out/bin/hello-pkg
+./hello-out/bin/hello-pkg                          # -> 7
 
 # 测试 / 格式化 / 文档
 nix run .#vuna-run-tests                            # 原生 suite（vuna test --all）
 nix run .#vuna-run-tests -- --list                  # 列出章节/case（--only <章节>/--filter PAT）
 nix run .#backend-check -- --compiler native --scope parity  # 自举编译器跑 parity（CI 同款；见 `docs/reference/tooling/testing-gates.md`）
-nix run .#vuna -- fmt --check examples/multi   # 格式化检查（也可逐个给文件/目录）
+nix run .#vuna -- fmt --check hello-pkg        # 格式化检查（也可逐个给文件/目录）
 nix run .#vuna -- lint packages/vunac/lib/Vunac/Elab/Term.vuna   # 风格检查（文件或目录）
 nix run .#vuna -- doc                          # 生成 docs/api.html（gitignored）
 ```
 
 自己新建包：`vuna.toml` + `app/Main.vuna`，入口 `main : Eff r a`，效果 API 是 `Base.Effect.*` 的标签 + handler（宿主原语是隐藏名，只有第一方包可引用）。
-格式见 [packages.md](docs/reference/tooling/packages.md)，示例见 `examples/multi/`。
+格式（manifest、workspace、`[export]`）见 [packages.md](docs/reference/tooling/packages.md)。
 
 编译器选取：默认 `nix run .#vuna -- <subcommand>`（按当前源码构建）；需要固定二进制时先
 `nix build .#vuna --out-link result`，再用 `./result/bin/vuna`（`result` 是共享 out-link，可能
@@ -65,7 +73,7 @@ nix run .#vuna -- doc                          # 生成 docs/api.html（gitignor
 时用 `nix/tools/dev-loop.sh -p <pkg> -- <cmd>`（口径见 [tooling.md §0](docs/reference/tooling/index.md)）。
 
 提交门禁：`nix develop` / direnv 进入仓库时会把 `core.hooksPath` 指向 `.githooks`，
-`git commit` 前自动跑全仓库 `fmt --check`（含 `examples/`）、`lint --max-warnings 0`、
+`git commit` 前自动跑全仓库 `fmt --check`、`lint --max-warnings 0`、
 `check .`（等价 CI 的三个 check）；没走 devShell 的环境手动
 `git config core.hooksPath .githooks` 启用。确需跳过用 `git commit --no-verify`，或设
 `VUNA_SKIP_HOOKS=1`（例如 `chore(seed):` 轮换提交）。
@@ -141,7 +149,6 @@ manifest，不向上找。命令语义与包格式
 ├── wasm-host/ # wasm 产物的 WASI preview1 宿主（Node / 浏览器共用）+ Node loader
 ├── test/      # suite driver 清单 + runner 夹具/全局名单（各包 test/ 有自己的 suite）
 ├── bench/     # 生成程序与编译器基准（nix run .#vuna-bench / .#vuna-perf / .#vuna-artifacts）
-├── examples/  # 多包示例
 ├── .agents/   # AI 规则（rules/）与场景技能（skills/）
 ├── vscode/    # VSCode 扩展（语法高亮 + LSP 客户端 + lint/fmt/check/build；提交 dist/）
 ├── nix/       # 构建图（build/）+ CI 门禁（checks/）+ seed 工具 + 开发工具

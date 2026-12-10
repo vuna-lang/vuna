@@ -6,7 +6,7 @@
 --   * 显式：格式只由本模块定义，不随编译器/OCaml 运行时版本漂移；
 --   * 规范：调用方先去掉 span / 路径、按名字排序，编码本身不含任何位置信息；
 --   * 自定界：每个原子带类型前缀与长度，串接无歧义（`encConcat` 一次拼接）；
---   * 可解析：每个原子都有对应 `dec*`，`enc`+`dec` 构成 roundtrip（见 examples/infra）。
+--   * 可解析：每个原子都有对应 `dec*`，`enc`+`dec` 构成 roundtrip（`cli/steps_native/64_infra` 自检）。
 --
 -- 原子文法（字节）：
 --   tag     = '#' DEC ';'          int  = 'i' ['-'] DEC ';'

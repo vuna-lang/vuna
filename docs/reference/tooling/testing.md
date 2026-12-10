@@ -18,7 +18,8 @@ conformance 与本地 check 命令见 [testing-gates.md](testing-gates.md)；测
 | **matrix** | 仍是 component 夹具，family `matrix = "pure-cross"` / `effect-*` | `vuna test --backend …` | 同一份 `.out` 在 native / wasm 逐字一致 |
 
 真实示例：`packages/obs/test/Typed/Smoke.vuna`、`packages/ir/test/Typed/Codec.vuna`、
-`examples/multi/test/cases/greet/case.toml`、`packages/cli/test/cases/48_run_cmd_args/case.toml`、
+`packages/cli/test/fixtures/multi/test/cases/greet/case.toml`、
+`packages/cli/test/cases/48_run_cmd_args/case.toml`、
 `packages/vunac/test/cases/pure_cross_compiled/family/02_dobind_reuse/02_dobind_reuse.vuna`。
 
 最短路径：
@@ -580,7 +581,7 @@ vuna test --all --repeat 5 --seed 1  # 每个 case 重复 5 次，打印抖动�
 - `--explain` 只做 discovery 与静态计划：family / sidecar 列出输入、由期望后缀推导的动作与期望
   文件；sidecar 列出 `run` / `exec` 与每条观测的 `Expect` 来源；typed 先列模块与源文件，再以
   `VUNA_TYPED_EXPLAIN=1` 运行 wrapper 列出 inner case id（不执行 inner case）。
-- `--changed REV`：`git diff --name-only REV`；`packages/` 源码、`examples/` 或 suite 执行器
+- `--changed REV`：`git diff --name-only REV`；`packages/` 源码（`test/` 之外）或 suite 执行器
   配置变更跑全量，夹具变更只跑对应 family case；无变更时不跑 case。按影响面切子集用 `--area`
   （sidecar 不参与 `--changed`）。
 - `--last-failed`：失败 case id 写到 `.local/test-suite/last-failed`，重跑时按 id 过滤；

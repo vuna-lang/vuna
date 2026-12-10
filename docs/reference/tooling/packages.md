@@ -214,7 +214,7 @@ modules = ["My.Lib", "My.Lib.Internal"]
 
 规范编码在 `Vunac.Frontend.Canonical.Pkg`（codec `pkg-source 1`，原子文法同
 `Base.Encoding`：`#tag;` / `i<n>;` / `s<len>:<bytes>` / `b0|b1` / `[<n>:…]`）。
-roundtrip 自检：`examples/infra` 的 `pkg-canon-rt` / `pkg-identity-rt`。
+roundtrip 自检：`cli/steps_native/64_infra` 的 `pkg-canon-rt` / `pkg-identity-rt`。
 
 **`path` 依赖不写摘要**：`path` 是工作树共变的可变输入，正确性由
 「源内容哈希 → 模块接口哈希 → 依赖接口哈希链」保证；把摘要写进 manifest 会让每次改
@@ -351,7 +351,8 @@ vuna deps add greet@1.2.0 [DIR] [--dry-run] [--no-fetch]
 - **静态索引单根**：只有 `[registry].index` 一个入口；多源/优先级/镜像/撤销列表不做。
 - **git/curl 由宿主提供**：缺失时是宿主错误（与 `vuna pack` 依赖 `cc` 同级）。
 - **导出面**：`Frontend.Canonical.Pkg` / `Frontend.Packages.Content` 在
-  `packages/vunac/vuna.toml` 的 `[export]` 列表里，跨包（如 `examples/infra`）可直接 import。
+  `packages/vunac/vuna.toml` 的 `[export]` 列表里，跨包（如
+  `cli/steps_native/64_infra` 的夹具）可直接 import。
 
 回归由 `vuna test` 的包管理 case（`cli/steps_native/67`–`70`、`81`、`64`）覆盖，
 `vuna test --all --list` 可列出全部 case。
