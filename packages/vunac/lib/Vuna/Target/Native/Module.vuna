@@ -286,15 +286,102 @@ isFloatParamBinder st b = isFloatTy st b.irBinderTy
 clsOfTy : FGen -> Maybe IrTy -> NCls
 clsOfTy st mty = nKindOfTy st.fgFams mty
 
--- | binder 的 kind：声明类型优先，`Nothing` 时用绑定点的推断值。
+-- | binder 的 kind：声明类型优先；`Missing` 用绑定点的推断值，`Opaque` / `Var`
+--   在拿到**标量使用证据**时也按标量算（特化克隆的形参类型被擦除，但使用点能证明
+--   它只能是 Int / Nat / Bool）。指针证据不覆盖声明，保守方向不变。
 binderCls : FGen -> Maybe NCls -> IrBinder -> NCls
 binderCls st fallback b =
-  case nKindOfTy st.fgFams b.irBinderTy of
+  let
+    declared = nKindOfTy st.fgFams b.irBinderTy
+  in case declared of
     NClsMissing =>
       case fallback of
         Just cls => cls
         Nothing => NClsMissing
+    NClsOpaque => scalarFallback fallback declared
+    NClsVar => scalarFallback fallback declared
+    -- vuna-check: disable-next-line UN_CatchAllHidesCtor
     cls => cls
+
+scalarFallback : Maybe NCls -> NCls -> NCls
+scalarFallback (Just NClsScalar) _ = NClsScalar
+-- vuna-check: disable-next-line UN_CatchAllHidesCtor
+scalarFallback _ declared = declared
+
+-- | 使用侧标量证明：binder 只要出现在标量操作（算术 / 位运算 / Nat / 比较 /
+--   Int-Nat 转换 / show Int）的操作数、`if` 条件、`NatCase` scrutinee 或标量 cast 里，
+--   它的运行时表示就只能是未装箱标量。找不到证据返回 False（保守按指针处理）。
+scalarUseOf : FGen -> Int -> Ir -> Bool
+scalarUseOf st id e = scalarUseGo (64 + 8 * irSize e) st id e
+
+scalarUseGo : Int -> FGen -> Int -> Ir -> Bool
+scalarUseGo fuel st id e =
+  if fuel <= 0 then
+    False
+  else
+    case e of
+      IrVar _ => False
+      IrRtApp sym args => (isScalarRtSym sym && anyMentions (fuel - 1) id args) || anyScalarChild (fuel - 1) st id (irChildren e)
+      IrIf c t el => mentionsBinder (fuel - 1) id c || scalarUseGo (fuel - 1) st id t || scalarUseGo (fuel - 1) st id el
+      IrNatCase sc _ z su ca => mentionsBinder (fuel - 1) id sc || altMScalar (fuel - 1) st id z || altMScalar (fuel - 1) st id su || altMScalar (fuel - 1) st id ca
+      IrCast from to inner => if isScalarCls (clsOfTy st from) && isScalarCls (clsOfTy st to) then mentionsBinder (fuel - 1) id inner || scalarUseGo (fuel - 1) st id inner else scalarUseGo (fuel - 1) st id inner
+      -- vuna-check: disable-next-line UN_CatchAllHidesCtor
+      _ => anyScalarChild (fuel - 1) st id (irChildren e)
+
+anyScalarChild : Int -> FGen -> Int -> List Ir -> Bool
+anyScalarChild fuel st id xs = foldl (\acc, x => acc || scalarUseGo fuel st id x) False xs
+
+mentionsBinder : Int -> Int -> Ir -> Bool
+mentionsBinder fuel id e =
+  if fuel <= 0 then
+    False
+  else
+    case e of
+      IrVar b => b.irBinderId == id
+      _ => foldl (\acc, x => acc || mentionsBinder (fuel - 1) id x) False (irChildren e)
+
+anyMentions : Int -> Int -> List Ir -> Bool
+anyMentions fuel id xs = foldl (\acc, x => acc || mentionsBinder fuel id x) False xs
+
+altMScalar : Int -> FGen -> Int -> Maybe IrAlt -> Bool
+altMScalar _ _ _ Nothing = False
+altMScalar fuel st id (Just a) = scalarUseGo fuel st id (irAltBodyOf a)
+
+-- | 操作数全是未装箱标量的运行时叶子；数组读 / 字符串 / 浮点 / 打印等不在内。
+isScalarRtSym : IrRtSym -> Bool
+isScalarRtSym (RtC RtAdd) = True
+isScalarRtSym (RtC RtSub) = True
+isScalarRtSym (RtC RtMul) = True
+isScalarRtSym (RtC RtDiv) = True
+isScalarRtSym (RtC RtBitAnd) = True
+isScalarRtSym (RtC RtBitOr) = True
+isScalarRtSym (RtC RtBitXor) = True
+isScalarRtSym (RtC RtBitNot) = True
+isScalarRtSym (RtC RtBitShl) = True
+isScalarRtSym (RtC RtBitShr) = True
+isScalarRtSym (RtC RtNatAdd) = True
+isScalarRtSym (RtC RtNatSub) = True
+isScalarRtSym (RtC RtNatMul) = True
+isScalarRtSym (RtC RtNatDiv) = True
+isScalarRtSym (RtC RtNatToInt) = True
+isScalarRtSym (RtC RtNatFromInt) = True
+isScalarRtSym (RtC RtIrNatSucc) = True
+isScalarRtSym (RtC RtEqInt) = True
+isScalarRtSym (RtC RtNeqInt) = True
+isScalarRtSym (RtC RtLtInt) = True
+isScalarRtSym (RtC RtLeInt) = True
+isScalarRtSym (RtC RtGtInt) = True
+isScalarRtSym (RtC RtGeInt) = True
+isScalarRtSym (RtC RtLtBool) = True
+isScalarRtSym (RtC RtLeBool) = True
+isScalarRtSym (RtC RtGtBool) = True
+isScalarRtSym (RtC RtGeBool) = True
+isScalarRtSym (RtC RtIrShowInt) = True
+isScalarRtSym (RtC RtIrShowNat) = True
+isScalarRtSym (RtC RtIrShowBool) = True
+isScalarRtSym (RtC RtStrFromInt) = True
+-- vuna-check: disable-next-line UN_CatchAllHidesCtor
+isScalarRtSym _ = False
 
 -- | 值位置的 kind。`IrCast` 只在源/目标都是标量时按标量算（native 把 cast 渲染成
 --   恒等，两边 kind 不一致时不能信任何一边）。
@@ -3053,7 +3140,7 @@ genLamValue fuel st bs body =
       stBody = FGen st1.fgDefs st1.fgPool st1.fgFloats [] [] st1.fgFams 0 st1.fgNextLabel [] lamRoom st1.fgModule st1.fgOwner "" "" [] [] [] [] (filterKnown caps st.fgKnown) st1.fgReenter [] [] [] [] False st1.fgThreaded (binderRefsOf body) st1.fgObsSites st1.fgOwnerIdx
     in nbind (bindCaptures stBody st.fgSlotCls caps 0) (
         \cp =>
-          nbind (bindArgsGo rbs 1 (secondOf cp)) (
+          nbind (bindArgsGo body rbs 1 (secondOf cp)) (
               \bp =>
                 nbind (genExpr (fuel - 1) (secondOf bp) body) (
                     \q =>
@@ -3473,17 +3560,18 @@ genVariantArm fuel st isTail sc alt =
     internal "native codegen fuel exhausted"
   else
     nbind
-      (bindFields st sc 1 $ runtimeBinders $ irAltBindersOf alt)
+      (bindFields (irAltBodyOf alt) st sc 1 $ runtimeBinders $ irAltBindersOf alt)
       (\bp => nbind (genExprAt (fuel - 1) (secondOf bp) isTail (irAltBodyOf alt)) (\q => NOk (append (firstOf bp) (firstOf q), restoreBinderScope (secondOf q) st.fgSlots)))
 
-bindFields : FGen -> Int -> Int -> List IrBinder -> NRes (List Instr, FGen)
-bindFields st _ _ [] = NOk ([], st)
-bindFields st sc idx (b :: rest) =
+bindFields : Ir -> FGen -> Int -> Int -> List IrBinder -> NRes (List Instr, FGen)
+bindFields _ st _ _ [] = NOk ([], st)
+bindFields body st sc idx (b :: rest) =
   let
     slotP = freshSlot st
     slot = firstOf slotP
+    fallback = if scalarUseOf st (binderIdOf b) body then Just NClsScalar else Nothing
   in nbind
-    (bindFields (pushBinderCls b slot (binderCls st Nothing b) (secondOf slotP)) sc (idx + 1) rest)
+    (bindFields body (pushBinderCls b slot (binderCls st fallback b) (secondOf slotP)) sc (idx + 1) rest)
     (\q => NOk (cat [getObjField sc (8 * idx), setLocal slot, firstOf q], secondOf q))
 
 -- | record 分支只有一个（按字段序绑定）；catch-all 兜底。
@@ -3497,7 +3585,7 @@ genRecordAlts fuel st isTail sc alts =
       alt :: _rest =>
         case irAltCtorOf alt of
           Nothing => genDefault (fuel - 1) st isTail sc alts
-          Just _ => nbind (bindFields st sc 0 $ runtimeBinders $ irAltBindersOf alt) (\bp => nbind (genExprAt (fuel - 1) (secondOf bp) isTail (irAltBodyOf alt)) (\q => NOk (append (firstOf bp) (firstOf q), restoreBinderScope (secondOf q) st.fgSlots)))
+          Just _ => nbind (bindFields (irAltBodyOf alt) st sc 0 $ runtimeBinders $ irAltBindersOf alt) (\bp => nbind (genExprAt (fuel - 1) (secondOf bp) isTail (irAltBodyOf alt)) (\q => NOk (append (firstOf bp) (firstOf q), restoreBinderScope (secondOf q) st.fgSlots)))
 
 genNatArm : Int -> FGen -> Bool -> Maybe IrAlt -> String -> Int -> Maybe Int -> NRes (List Instr, FGen)
 genNatArm _ st _ Nothing _ _ _ = NOk ([], st)
@@ -3627,8 +3715,8 @@ genNatCaseAt fuel st isTail pre slotSc reuseSucc scrut zero succ catch =
 -- ---------------------------------------------------------------
 -- 定义
 -- -----------------------------------------------------------
-bindArgs : List IrBinder -> FGen -> NRes (List Instr, FGen)
-bindArgs bs st = bindArgsGo bs 0 st
+bindArgs : Ir -> List IrBinder -> FGen -> NRes (List Instr, FGen)
+bindArgs body bs st = bindArgsGo body bs 0 st
 
 slotsOfBinders : List IrBinder -> List (IrBinder, Int) -> List Int
 slotsOfBinders [] _ = []
@@ -3638,9 +3726,9 @@ slotsOfBinders (b :: rest) slots =
     Nothing => slotsOfBinders rest slots
 
 -- | 绑定形参：前 6 个来自参数寄存器，其余来自调用方压栈（`[rbp+16]` 起）。
-bindArgsGo : List IrBinder -> Int -> FGen -> NRes (List Instr, FGen)
-bindArgsGo [] _ st = NOk ([], st)
-bindArgsGo (b :: rest) i st =
+bindArgsGo : Ir -> List IrBinder -> Int -> FGen -> NRes (List Instr, FGen)
+bindArgsGo _ [] _ st = NOk ([], st)
+bindArgsGo body (b :: rest) i st =
   let
     src =
       case argRegAt i of
@@ -3661,8 +3749,9 @@ bindArgsGo (b :: rest) i st =
               st1)
           else
             (append src [IMov (OpMem Rbp (nativeSlotOff slot)) (OpReg Rax)], st1)
+    fallback = if scalarUseOf st (binderIdOf b) body then Just NClsScalar else Nothing
   in nbind
-    (bindArgsGo rest (i + 1) (pushBinderCls b slot (binderCls st Nothing b) st2))
+    (bindArgsGo body rest (i + 1) (pushBinderCls b slot (binderCls st fallback b) st2))
     (\q => NOk (append store (firstOf q), secondOf q))
 
 -- ---------------------------------------------------------------
@@ -3914,7 +4003,7 @@ genDefFunc defs pools floats recNames allocs fams nextLabel threaded pfacts obsS
         in if length rbs /= arity then
           internal "function body lambda arity mismatch: ${name}"
         else
-          nbind (bindArgs rbs stB0) (
+          nbind (bindArgs inner rbs stB0) (
               \bp =>
                 let
                   stB = secondOf bp
@@ -4460,6 +4549,7 @@ startFunc printResult kind mainName runMainM handlers cafs needs obsSites siteCo
         ]
       else
         []
+    allocFastSetup = if needs.inHeap then allocFastSetupInstrs else []
     dumpSites =
       if obsSites && siteCount > 0 then
         concatMap
@@ -4486,7 +4576,7 @@ startFunc printResult kind mainName runMainM handlers cafs needs obsSites siteCo
   in NativeFunc
     nativeEntryLabel
     0
-    (append [IBinReg "xor" Rbp (OpReg Rbp)] $ append captureArgs $ append allocSitesSetup $ append initHeap $ append initLimits $ append callMain $ append printer $ append gcProbeEndInstrs exitInstrs)
+    (append [IBinReg "xor" Rbp (OpReg Rbp)] $ append captureArgs $ append allocSitesSetup $ append initHeap $ append initLimits $ append allocFastSetup $ append callMain $ append printer $ append gcProbeEndInstrs exitInstrs)
     (modulePathOf mainName)
 
 -- ---------------------------------------------------------------
