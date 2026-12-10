@@ -3,36 +3,27 @@ id = "steps_native/114_plugin_timeout"
 cost = "slow"
 matrix = "tool"
 areas = ["toolchain", "tests"]
-requires = ["cc"]
+requires = ["cc", "wasm-tools", "wasm-opt"]
 
 [input]
-root = "repo"
+fixture = "fixture"
 
 [policy]
 timeout = 300
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/pt/pkg\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"pt\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"main : Int\\nmain = 1\\n\" > \"$d/app/Main.vuna\"'"]
+exec = ["sh", "-c", "VUNA_PLUGIN_TIMEOUT=0.001 \"$VUNA\" pack --target wasm --no-compile --out \"$TMPDIR/out\" \"$WORK/pt/pkg\" 2>&1"]
 merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "sh -c 'VUNA_PLUGIN_TIMEOUT=0.001 \"$VUNA\" pack --target native --no-compile --out \"$TMPDIR/pt/out\" \"$TMPDIR/pt/pkg\" 2>&1'"]
-merge = true
-timeout = 300
 exit = 1
 out-contains = ["timed out after 0.001s"]
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'VUNA_PLUGIN_TIMEOUT=0 \"$VUNA\" pack --target native --no-compile --out \"$TMPDIR/pt/out\" \"$TMPDIR/pt/pkg\" 2>&1'"]
+exec = ["sh", "-c", "VUNA_PLUGIN_TIMEOUT=0 \"$VUNA\" pack --target wasm --no-compile --out \"$TMPDIR/out\" \"$WORK/pt/pkg\" 2>&1"]
 merge = true
-timeout = 300
 exit = 0
 
 [[observe]]
 exec = ["sh", "-c", "sh $VUNA_SUITE_ROOT/packages/cli/test/corpus/plugin-kill/smoke.sh \"$VUNA\""]
 merge = true
-timeout = 300
 exit = 0
 out-contains = ["passed, 0 failed"]

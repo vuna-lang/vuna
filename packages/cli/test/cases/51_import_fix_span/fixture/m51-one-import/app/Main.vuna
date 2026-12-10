@@ -1,0 +1,4 @@
+import Base.Data.Bits
+
+main : Int
+main = 0

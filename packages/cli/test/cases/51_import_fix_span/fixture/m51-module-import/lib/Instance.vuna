@@ -1,0 +1,6 @@
+module Instance where
+
+import Base.Data.Int
+
+value : Int
+value = 1

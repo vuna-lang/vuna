@@ -5,39 +5,29 @@ matrix = "tool"
 areas = ["toolchain", "tests"]
 
 [input]
-root = "repo"
+fixture = "fixture"
 
 [policy]
 timeout = 300
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'named=\"$TMPDIR/named-hole-pkg\"; mkdir -p \"$named/lib\"; printf \"[package]\\nname = \\\"named-hole-pkg\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\\n[export]\\nmodules = [\\\"Named\\\"]\\n\" \"$VUNA_BASE\" > \"$named/vuna.toml\"; printf \"%s\\n\" \"module Named where\" \"\" \"g : Int -> Int\" \"g n =\" \"  let m = n + 1\" \"  in ?goal\" > \"$named/lib/Named.vuna\"'"]
+exec = ["sh", "-c", "\"$VUNA\" check \"$WORK/named-hole-pkg\" 2>&1"]
 merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "\"$VUNA\" check \"$TMPDIR/named-hole-pkg\" 2>&1"]
-merge = true
-timeout = 300
 exit = 1
 out-contains = ["TC_UnsolvedHole", "?goal"]
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" fmt \"$TMPDIR/named-hole-pkg/lib/Named.vuna\""]
+exec = ["sh", "-c", "\"$VUNA\" fmt \"$WORK/named-hole-pkg/lib/Named.vuna\""]
 merge = true
-timeout = 300
 exit = 0
-file-contains = ["$TMPDIR/named-hole-pkg/lib/Named.vuna ?goal"]
+file-contains = ["$WORK/named-hole-pkg/lib/Named.vuna ?goal"]
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" fmt --check \"$TMPDIR/named-hole-pkg/lib/Named.vuna\""]
+exec = ["sh", "-c", "\"$VUNA\" fmt --check \"$WORK/named-hole-pkg/lib/Named.vuna\""]
 merge = true
-timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" lint \"$TMPDIR/named-hole-pkg/lib/Named.vuna\""]
+exec = ["sh", "-c", "\"$VUNA\" lint \"$WORK/named-hole-pkg/lib/Named.vuna\""]
 merge = true
-timeout = 300
 exit = 0

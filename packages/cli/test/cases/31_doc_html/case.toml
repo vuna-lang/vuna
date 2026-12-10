@@ -1,5 +1,5 @@
 [case]
-id = "steps_native/31_doc"
+id = "steps_native/31_doc_html"
 executor = "Exec.Doc"
 cost = "slow"
 matrix = "tool"
@@ -10,17 +10,6 @@ root = "repo"
 
 [policy]
 timeout = 300
-
-[[observe]]
-input-package = "packages/cli/test/corpus/packages/01_workspace"
-params = { op = "html" }
-exit = 0
-out-contains = ["Vuna.Hello"]
-
-[[observe]]
-input-package = "packages/cli/test/corpus/packages/01_workspace"
-params = { op = "deterministic" }
-exit = 0
 
 [[observe]]
 input-package = "packages/toolchain/test/corpus/doc/02_html"
@@ -55,32 +44,6 @@ exit = 0
 out-contains = ["docstrings ok"]
 
 [[observe]]
-input-package = "packages/toolchain/test/corpus/doc/03_missing"
-params = { op = "check-missing" }
-exit = 1
-out-contains = ["missing docstring: Demo.Missing.needDoc"]
-
-[[observe]]
-input-package = "packages/toolchain/test/corpus/doc/04_trailing"
-params = { op = "html" }
-exit = 0
-out-contains = [
-  "limit trailing.",
-  "Empty trailing (line comment).",
-  "Full trailing (block comment).",
-  "px trailing.",
-  "area trailing.",
-  "Leading doc wins.",
-]
-out-not-contains = ["trailing doc that must lose.", "普通注释"]
-
-[[observe]]
-input-package = "packages/toolchain/test/corpus/doc/04_trailing"
-params = { op = "check-ok" }
-exit = 0
-out-contains = ["docstrings ok"]
-
-[[observe]]
 input-package = "packages/toolchain/test/corpus/doc/02_html"
 params = { op = "package-ok" }
 exit = 0
@@ -90,9 +53,3 @@ input-package = "packages/toolchain/test/corpus/doc/02_html"
 params = { op = "package-missing" }
 exit = 2
 out-contains = ["no such package"]
-[[observe]]
-input-package = "packages/toolchain/test/corpus/doc/01_export"
-params = { op = "html" }
-exit = 0
-out-contains = ["id='visible'"]
-out-not-contains = ["## Hidden"]

@@ -1,0 +1,4 @@
+import Base.Data.Bits import Base.Data.Sha1
+
+main : Int
+main = 0

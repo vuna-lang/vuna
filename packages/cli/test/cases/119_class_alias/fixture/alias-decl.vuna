@@ -1,0 +1,11 @@
+data Color : Type where
+  Red : Color
+
+class Pretty a where
+  pretty : a -> String
+
+instance Pretty Color where
+  pretty _ = "red"
+
+main : String
+main = pretty Red

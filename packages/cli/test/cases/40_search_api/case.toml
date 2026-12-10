@@ -1,0 +1,28 @@
+[case]
+id = "steps_native/40_search_api"
+executor = "Exec.Search"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+input-argv = ["Demo.Search"]
+params = { op = "api" }
+exit = 0
+out-contains = [
+  "runPure2 : (Eff [] a) -> a",
+  "Fetch :: r",
+  "Fetch :: []",
+]
+out-not-contains = ["@vuna@list@nil", "@vuna@list@cons", "(:: "]
+
+[[observe]]
+input-argv = ["--type", "Eff [] a -> a"]
+exit = 0
+out-contains = ["Demo.Search.runPure2"]

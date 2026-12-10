@@ -5,44 +5,33 @@ matrix = "tool"
 areas = ["toolchain", "tests"]
 
 [input]
-root = "repo"
+fixture = "fixture"
 
 [policy]
 timeout = 300
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"data Color : Type where\" \"  Red : Color\" \"\" \"class Pretty a where\" \"  pretty : a -> String\" \"\" \"instance Pretty Color where\" \"  pretty _ = \\\"red\\\"\" \"\" \"main : String\" \"main = pretty Red\" > \"$TMPDIR/alias-decl.vuna\"; printf \"%s\\n\" \"data Color : Type where\" \"  Red : Color\" \"\" \"export class P a where\" \"  p : a -> Int\" \"\" \"instance P Color where\" \"  p _ = 1\" \"\" \"main : Int\" \"main = p Red\" > \"$TMPDIR/alias-export.vuna\"'"]
+exec = ["$VUNA", "check", "$WORK/alias-decl.vuna"]
 merge = true
-timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "check", "$TMPDIR/alias-decl.vuna"]
+exec = ["$VUNA", "check", "$WORK/alias-export.vuna"]
 merge = true
-timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "check", "$TMPDIR/alias-export.vuna"]
+exec = ["$VUNA", "fmt", "$WORK/alias-decl.vuna", "$WORK/alias-export.vuna"]
 merge = true
-timeout = 300
+exit = 0
+file-contains = ["$WORK/alias-decl.vuna class Pretty a where", "$WORK/alias-export.vuna export class P a where"]
+
+[[observe]]
+exec = ["$VUNA", "check", "$WORK/alias-decl.vuna"]
+merge = true
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "fmt", "$TMPDIR/alias-decl.vuna", "$TMPDIR/alias-export.vuna"]
+exec = ["$VUNA", "check", "$WORK/alias-export.vuna"]
 merge = true
-timeout = 300
-exit = 0
-file-contains = ["$TMPDIR/alias-decl.vuna class Pretty a where", "$TMPDIR/alias-export.vuna export class P a where"]
-
-[[observe]]
-exec = ["$VUNA", "check", "$TMPDIR/alias-decl.vuna"]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["$VUNA", "check", "$TMPDIR/alias-export.vuna"]
-merge = true
-timeout = 300
 exit = 0

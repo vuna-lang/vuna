@@ -1,0 +1,6 @@
+module Use where
+
+import M
+
+use : Int
+use = helper

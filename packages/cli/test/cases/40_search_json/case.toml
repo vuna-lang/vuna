@@ -1,0 +1,23 @@
+[case]
+id = "steps_native/40_search_json"
+executor = "Exec.Search"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+input-argv = ["--type", "a -> a", "--json"]
+exit = 0
+out-contains = ["\"schema\":\"vuna-search/1\"", "\"name\":\"id\"", "\"match\":\"alpha\""]
+
+[[observe]]
+input-argv = ["--type", "a -> a", "--module", "Demo", "--limit", "1"]
+params = { count = "Demo.Search" }
+exit = 0
+value = "1"
