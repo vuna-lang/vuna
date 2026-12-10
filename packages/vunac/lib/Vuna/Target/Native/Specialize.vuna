@@ -14,6 +14,7 @@
 module Vuna.Target.Native.Specialize where
 
 import Base
+import Base.Container.HashMap as HashMap
 import Base.Data.Bool as Bool
 import Base.Data.Int as Int
 import Base.Data.List as List
@@ -179,10 +180,10 @@ tyKey1 (IrTyFun d c) = "F" ++ wrapKey (tyKey1 d) ++ wrapKey (tyKey1 c)
 -- ---------------------------------------------------------------
 -- | 一个实参是不是「静态已知的闭合函数值」，是则返回它的结构指纹（克隆去重用）。
 --   指纹见 `irKey`：同一个值（含克隆里被复制的同一份）指纹相同，结构不同则指纹不同。
-fnKeyOf : List IrDef -> Ir -> Maybe String
-fnKeyOf defs ir =
+fnKeyOf : HashMap String IrDef -> Ir -> Maybe String
+fnKeyOf tbl ir =
   case ir of
-    IrGlobal n => if existsDef n defs then Just (irKey ir) else Nothing
+    IrGlobal n => if HashMap.member n tbl then Just (irKey ir) else Nothing
     IrRt _s => Just (irKey ir)
     IrLam bs _ body => if isEmptyList (freeVarsIn (idsOf bs) body) then Just (irKey ir) else Nothing
     -- 已知顶层定义的**部分应用**（`mk k`）：把形参换成它之后，体里对形参的饱和应用
@@ -193,7 +194,7 @@ fnKeyOf defs ir =
         p = Analysis.flattenApp ir
       in case firstOf p of
         IrGlobal n =>
-          case partialArity n defs of
+          case partialArity tbl n of
             Just arity =>
               let
                 args = secondOf p
@@ -223,9 +224,9 @@ fnKeyOf defs ir =
     IrEffThunk _ _ _ _ _ => Nothing
 
 -- | 顶层定义在 CPS 后的运行时 binder 数（部分应用判定用）。
-partialArity : String -> List IrDef -> Maybe Int
-partialArity n defs =
-  case findDef n defs of
+partialArity : HashMap String IrDef -> String -> Maybe Int
+partialArity tbl n =
+  case HashMap.lookup n tbl of
     Just (IrDef _ _ _ _ (IrLam bs _ _) _ _ _) => Just $ toInt $ length $ runtimeBindersOf bs
     _ => Nothing
 
@@ -297,13 +298,15 @@ runtimeBindersOf [] = []
 runtimeBindersOf (b :: rest) =
   if b.irBinderErased then runtimeBindersOf rest else b :: runtimeBindersOf rest
 
-existsDef : String -> List IrDef -> Bool
-existsDef _ [] = False
-existsDef n (d :: rest) = if irDefName d == n then True else existsDef n rest
-
-findDef : String -> List IrDef -> Maybe IrDef
-findDef _ [] = Nothing
-findDef n (d :: rest) = if irDefName d == n then Just d else findDef n rest
+-- | 定义名 -> 定义，首次出现者胜（与线性查找同义）；整轮只建一次表。
+defTblOf : List IrDef -> HashMap String IrDef
+defTblOf defs =
+  foldl (
+      \tbl, d =>
+        let
+          name = irDefName d
+        in if HashMap.member name tbl then tbl else HashMap.insert name d tbl
+    ) (HashMap.fromList []) defs
 
 -- ---------------------------------------------------------------
 -- 形参：函数类型 + 在体里被当 head 应用
@@ -442,7 +445,12 @@ memStr x (y :: rest) = if x == y then True else memStr x rest
 -- 状态与主流程
 -- ---------------------------------------------------------------
 record Sp where
-  spDefs : List IrDef
+  -- | 当前定义视图：已处理定义的体已就地更新，克隆创建时立即登记。
+  spTbl : HashMap String IrDef
+  -- | 已处理定义名（逆序）；最终按此顺序输出。
+  spOrder : List String
+  -- | 本轮新克隆、尚未处理的定义（按创建顺序）。
+  spPending : List IrDef
   -- | (被调名 @ 形参序号 @ 实参指纹) -> 克隆名。
   spClones : List (String, String)
   spNext : Int
@@ -466,17 +474,17 @@ perDefBudget : Int
 perDefBudget = PassTable.defaultOptConfig.ocSpecClonesPerDef
 
 -- | 在实参里找第一个「函数类型形参 + 闭合函数实参 + 体里当 head 应用」的位置。
-firstSpecializable : List IrDef -> List IrBinder -> Ir -> List Ir -> Maybe (Int, Int, Ir)
-firstSpecializable defs rbs inner args =
-  case firstSpecGo defs rbs inner args of
+firstSpecializable : HashMap String IrDef -> List IrBinder -> Ir -> List Ir -> Maybe (Int, Int, Ir)
+firstSpecializable tbl rbs inner args =
+  case firstSpecGo tbl rbs inner args of
     Just (b, a) => Just (indexOfBinder b rbs, b.irBinderId, a)
     Nothing => Nothing
 
-firstSpecGo : List IrDef -> List IrBinder -> Ir -> List Ir -> Maybe (IrBinder, Ir)
+firstSpecGo : HashMap String IrDef -> List IrBinder -> Ir -> List Ir -> Maybe (IrBinder, Ir)
 firstSpecGo _ [] _ _ = Nothing
 firstSpecGo _ _ _ [] = Nothing
-firstSpecGo defs (b :: brest) inner (a :: arest) =
-  case fnKeyOf defs a of
+firstSpecGo tbl (b :: brest) inner (a :: arest) =
+  case fnKeyOf tbl a of
     -- 函数形参：按闭合函数值特化，体里成为直调。
     -- 数据形参只接**类型类字典 CAF**（零参定义的体是 `Dict_<class>` 构造子）：代入是
     -- 共享引用，不复制求值；其它数据实参（数组 / 常量 …）不特化，避免克隆爆炸。判据
@@ -484,13 +492,13 @@ firstSpecGo defs (b :: brest) inner (a :: arest) =
     Just _ =>
       if isFunTy b.irBinderTy then
         Just (b, a)
-      else if isDictGlobalArg defs a then Just (b, a) else firstSpecGo defs brest inner arest
-    Nothing => firstSpecGo defs brest inner arest
+      else if isDictGlobalArg tbl a then Just (b, a) else firstSpecGo tbl brest inner arest
+    Nothing => firstSpecGo tbl brest inner arest
 
 -- | 实参是否是类型类字典 CAF：顶层定义、体（剥掉 cast / 空 λ）是 `Dict_<class>` 构造子。
-isDictGlobalArg : List IrDef -> Ir -> Bool
-isDictGlobalArg defs (IrGlobal n) =
-  case findDef n defs of
+isDictGlobalArg : HashMap String IrDef -> Ir -> Bool
+isDictGlobalArg tbl (IrGlobal n) =
+  case HashMap.lookup n tbl of
     Just d =>
       case irDefBody d of
         Just body =>
@@ -524,7 +532,7 @@ indexOfId b (x :: rest) acc =
 -- | 处理一个调用点：能特化就返回克隆名与新状态。
 specializeCall : Sp -> String -> List Ir -> Maybe (String, Int, Sp)
 specializeCall st name args =
-  case findDef name st.spDefs of
+  case HashMap.lookup name st.spTbl of
     Nothing => Nothing
     Just d =>
       case d of
@@ -536,7 +544,7 @@ specializeCall st name args =
               in if length rbs /= length args then
                 Nothing
               else
-                case firstSpecializable st.spDefs rbs inner args of
+                case firstSpecializable st.spTbl rbs inner args of
                   Nothing => Nothing
                   Just (pos, bId, arg) =>
                     let
@@ -556,7 +564,7 @@ specializeCall st name args =
                             cloneBs = dropRuntimeBinderAt pos bs
                             cloneArity = length (runtimeBindersOf bs) - 1
                             clone = IrDef cn cloneArity (irDefDeps d) (irDefTy d) (IrLam cloneBs lamTy body2) (irDefRecValueOk d) (irDefInitGuard d) (irDefSpan d)
-                            st1 = Sp (append st.spDefs [clone]) ((key, cn) :: st.spClones) (st.spNext + 1) (st.spCount + 1) (bumpPerDef name st.spPerDef)
+                            st1 = { st | spTbl = HashMap.insert cn clone st.spTbl, spPending = append st.spPending [clone], spClones = (key, cn) :: st.spClones, spNext = st.spNext + 1, spCount = st.spCount + 1, spPerDef = bumpPerDef name st.spPerDef }
                           in Just (cn, pos, st1)
             _ => Nothing
 
@@ -709,7 +717,7 @@ rwAlts fuel st (a :: rest) =
       pr = rwAlts (fuel - 1) (secondOf pa) rest
     in (firstOf pa :: firstOf pr, secondOf pr)
 
--- | 逐定义重写；新克隆追加到 `spDefs` 末尾，并在同一轮里继续处理。
+-- | 逐定义重写；新克隆插进定义视图，并在同一轮里继续处理（排在未处理定义之后）。
 drain : Int -> Sp -> List IrDef -> Sp
 drain fuel st [] = st
 drain fuel st (d :: rest) =
@@ -719,23 +727,27 @@ drain fuel st (d :: rest) =
     case d of
       IrDef _ _ _ _ body _ _ _ =>
         let
-          before = length st.spDefs
+          name = irDefName d
           p = rwIr (64 + 8 * irSize body) st body
           st1 = secondOf p
-          st2 = { st1 | spDefs = replaceDefBody (irDefName d) (firstOf p) st1.spDefs }
-        in drain (fuel - 1) st2 $ append rest $ drop before st2.spDefs
+          d2 = replaceDefBody d (firstOf p)
+          pending = st1.spPending
+          st2 = { st1 | spTbl = HashMap.insert name d2 st1.spTbl, spOrder = name :: st1.spOrder, spPending = [] }
+        in drain (fuel - 1) st2 (append rest pending)
 
-replaceDefBody : String -> Ir -> List IrDef -> List IrDef
-replaceDefBody n body ds =
-  map (
-      \d =>
-        if irDefName d == n then
-          case d of
-            IrDef nm ar deps ty _ recOk guard span => IrDef nm ar deps ty body recOk guard span
-            _ => d
-        else
-          d
-    ) ds
+replaceDefBody : IrDef -> Ir -> IrDef
+replaceDefBody (IrDef nm ar deps ty _ recOk guard span) body =
+  IrDef nm ar deps ty body recOk guard span
+
+finishSp : Sp -> List IrDef
+finishSp st = orderDefs st (reverse st.spOrder)
+
+orderDefs : Sp -> List String -> List IrDef
+orderDefs _ [] = []
+orderDefs st (n :: rest) =
+  case HashMap.lookup n st.spTbl of
+    Just d => d :: orderDefs st rest
+    Nothing => orderDefs st rest
 
 -- | 程序级特化：返回（可能变长的）定义表。
 export specializeDefs : List IrDef -> List IrDef
@@ -751,7 +763,7 @@ specializeRounds n defs =
   else
     let
       -- 每轮从「当前定义数」起编号：克隆名 `name$s<n>` 跨轮不会撞（上一轮最多 64 个，远小于定义数）。
-      ds = (drain (length defs + cloneBudget + 16) (Sp defs [] (length defs) 0 []) defs).spDefs
+      ds = finishSp (drain (length defs + cloneBudget + 16) (Sp (defTblOf defs) [] [] [] (length defs) 0 []) defs)
     in if length ds == length defs then defs else specializeRounds (n - 1) ds
 
 -- | 克隆名 `<原定义>$s<n>`（嵌套克隆 `a$s1$s2` 的原定义是 `a`）。
