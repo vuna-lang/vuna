@@ -84,8 +84,8 @@ testExecOf parsed =
     Just text => err "--exec must be auto|interp|compile, got `${text}`"
 
 -- | 内部：解析结果摊平成包内测试选项。
-testOptsOf : Parsed -> Int -> Int -> Maybe (Int, Int) -> PkgTestOpts
-testOptsOf parsed jobs timeout shard =
+testOptsOf : Parsed -> Int -> Int -> Maybe (Int, Int) -> Maybe (List String) -> PkgTestOpts
+testOptsOf parsed jobs timeout shard ids =
   PkgTestOpts
     (append (flagValues parsed "filter") (flagValues parsed "only"))
     (flagValues parsed "cost")
@@ -102,6 +102,8 @@ testOptsOf parsed jobs timeout shard =
     (flagSet parsed "strict-skips")
     (flagValue parsed "cache-dir")
     (flagSet parsed "explain")
+    ids
+    (flagSet parsed "inventory")
 
 -- | 内部：`--ids-file` 的 case id 列表（每行一个；空行忽略）。
 readIdsFile : Member nFs FsOp r => Parsed -> Eff r (Check (Maybe (List String)))
@@ -170,10 +172,12 @@ allTests parsed jobs timeout exec =
         ErrC e => toolFailure (diagText e)
         OkC pkgs => runCombined parsed jobs timeout exec (flagSet parsed "pkg-tests-only") (skipPkgTests parsed) pkgs "."
 
--- | 内部：是否跳过包内测试阶段（显式 `--no-pkg-tests` 或 inventory / audit 只跑 suite discovery）。
+-- | 内部：是否跳过包内测试阶段（显式 `--no-pkg-tests`、audit，或只读 suite inventory）。
 skipPkgTests : Parsed -> Bool
 skipPkgTests parsed =
-  flagSet parsed "no-pkg-tests" || flagSet parsed "inventory" || flagSet parsed "audit"
+  flagSet parsed "no-pkg-tests"
+    || flagSet parsed "audit"
+    || (flagSet parsed "inventory" && not (flagSet parsed "pkg-tests-only"))
 
 -- | 内部：包 / workspace 的统一入口：先跑包 manifest 的 family，再跑包内 typed / sidecar。
 runCombined : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Parsed -> Int -> Int -> String -> Bool -> Bool -> List Package -> String -> Eff r Int
@@ -206,18 +210,18 @@ runCombined parsed jobs timeout exec pkgTestsOnly noPkgTests pkgs root =
                         pure suiteRc
                       else
                         do
-                          pkgRcR <- runPkgTests parsed jobs timeout shard root pkgs False
+                          pkgRcR <- runPkgTests parsed jobs timeout shard ids root pkgs False
                           combineRc suiteRc pkgRcR
 
 -- | 内部：跑包内 typed / sidecar 阶段。
-runPkgTests : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Parsed -> Int -> Int -> Maybe (Int, Int) -> String -> List Package -> Bool -> Eff r (Check Int)
-runPkgTests parsed jobs timeout shard root pkgs skipped =
+runPkgTests : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Parsed -> Int -> Int -> Maybe (Int, Int) -> Maybe (List String) -> String -> List Package -> Bool -> Eff r (Check Int)
+runPkgTests parsed jobs timeout shard ids root pkgs skipped =
   if skipped then
     pure (OkC 0)
   else
     do
       pkgTimeout <- testTimeoutSecs timeout
-      runWorkspaceTests (testOptsOf parsed jobs pkgTimeout shard) root pkgs
+      runWorkspaceTests (testOptsOf parsed jobs pkgTimeout shard ids) root pkgs
 
 -- | 内部：合并 suite / 包内测试退出码。
 combineRc : Member nConsole ConsoleOp r => Int -> Check Int -> Eff r Int

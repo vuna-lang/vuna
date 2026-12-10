@@ -20,18 +20,23 @@ check 的唯一登记是 `checks/cases/<name>/case.toml`；`checks/meta.toml` �
   tag 保留门禁语义。
 - `[[observe]]`：脚本 / `nix build` 等执行步骤，由 `Test.Exec` 执行，断言走
   `Test.Expect` / `Test.Observe`。
-- `[suite]`：产品测试切片，`areas` / `costs` / `backends` / `min-cases` / `shards` /
-  `verify-compile` 选择 `vuna test --all --inventory` 的 suite case；plan 产生 `id@i/N`，
-  执行时把桶内 id 写进 `ids.txt`，调用 `vuna test --all --no-pkg-tests --ids-file`。
+- `[suite]`：family / corpus 切片，`areas` / `costs` / `backends` / `owners` / `min-cases` /
+  `shards` / `verify-compile` 选择 `vuna test --all --no-pkg-tests --inventory` 的 case；
+  plan 产生 `id@i/N`，执行时把桶内 id 写进 `ids.txt`，调用
+  `vuna test --all --no-pkg-tests --ids-file`。
+- `[pkg]`：包内 typed / sidecar 切片，`owners` / `areas` / `costs` / `min-cases` / `shards`
+  选择 `vuna test --all --pkg-tests-only --inventory` 的 case；执行走同一 `ids.txt` 与
+  `--pkg-tests-only --ids-file`。
 
 门禁与测试共用 `Test.Case` / `Test.Driver` / `Test.Report` 的调度与报告；verify 只保留
-profile / 预算 / 触发选择与环境适配。`checks/cases` 覆盖全部静态 / 性能 / backend / 切片
-条目；`pkg` / `e2e` 仍是 `vuna-pkg-tests.sh` 的 observe。
+profile / 预算 / 触发选择与环境适配。`checks/cases` 覆盖全部静态 / 性能 / backend / suite /
+包内切片条目。
 
 - 计划：`vuna-dev verify plan --profile <name> --label <l>...` 输出 `plan.json`；
-  含 `[suite]` 切片时在 devShell 里执行（`vuna test --all --inventory` 提供 case 清单）；
+  含切片时在 devShell 里执行（`vuna test --inventory` 提供对应 case 清单）；
 - 执行：`vuna-dev verify run` 用同一份选择在本地跑；CI 把 items 切成 matrix；
-- 校验：`vuna-dev verify validate` 检查脚本存在、能力名、kind/cost、trigger 覆盖。
+- 校验：`vuna-dev verify validate` 检查脚本存在、能力名、kind/cost、trigger 覆盖；
+  `vuna-dev verify plan` 同时检查每个切片选中的 case 数不低于 `min-cases`。
 
 CI 的 `.github/workflows/verify.yml` 只做事件 → profile、plan → matrix、结论汇总三件事；
 required check 是 **`verify / gate`**。main push 用 `main` profile，nightly 用 `nightly`，
@@ -39,12 +44,13 @@ PR 用 `pr`，合并队列用 `merge`。
 
 ## 分片
 
-`shard = true` 的 check 由 planner 按估算耗时划分执行项（`id@i/N`）。分片是**完整集合的划分**
-而不是采样：每片跑自己那份全部 case，union 覆盖全集。分片数随估算与预算变化，不再写死成
-case 条目；本地执行同一份计划，因此本地与 CI 的覆盖一致。
+`[suite]` / `[pkg]` 的 `shards` 决定分片数，planner 按实测权重（`test/suite/costs.baseline`，
+本地 `.local/test-suite/costs.tsv` 覆盖）做 LPT 划分（`id@i/N`），缺权重时回落 cost 层。
+分片是**完整集合的划分**而不是采样：每片跑自己那份全部 case，union 覆盖全集。
+分片数写在 case 里，不再按估算或预算漂移；本地执行同一份计划，因此本地与 CI 的覆盖一致。
 
-`VUNA_TEST_MIN_CASES` 是切片的下限；分片时由执行器按片缩小，挡住「area 名打错 / family
-掉出切片」变成 0 个 case 的全绿。
+`min-cases` 是切片的下限，planner 在选择后直接检查（不再靠环境变量）。`test-inventory.sh`
+从 suite / 包内 inventory 重算它，挡住「area / owner 名打错或 family 掉出切片」这类静默缩水。
 
 ## 各 check 的语义
 
@@ -57,9 +63,9 @@ case 条目；本地执行同一份计划，因此本地与 CI 的覆盖一致�
 - `vuna-lint`：workspace 各包 `--max-warnings 0`；
 - `vuna-wasm-browser`：默认 wasm 特性下的产物 validate（纯程序、内建宿主效应、用户 handler 三种形态）；
 - `vuna-wasm-browser-smoke`（package）：Playwright 驱动 headless chromium 实跑；
-- `vuna-tests-gate` / `vuna-tests-e2e` / `vuna-tests-pkg` / `vuna-tests-pkg-e2e`：
-  完整层，分别承担 `fast standard` suite、`slow` suite、包内测试与包内 `slow` 测试，只在
-  `main` / `nightly` profile 运行；
+- `vuna-tests-gate` / `vuna-tests-pkg` / `vuna-tests-e2e`：完整层，分别是全部 suite 的
+  `fast standard`、包内 typed / sidecar 的 `fast standard`、包内 `slow`，只在受限 profile
+  （nightly / deferred）运行；
 - `vuna-tests-verify`：解释执行与 compile+run 的全量对拍，只在 nightly 运行；
 - `vuna-native-conformance`（package）：`backend-check --scope all`，只在 nightly 运行；
   合并队列与 PR 用窄档 `vuna-native-conformance-pr`。

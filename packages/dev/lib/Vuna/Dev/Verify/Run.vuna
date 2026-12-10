@@ -26,10 +26,10 @@ import Test.Report as TReport
 import Test.Source as TSource
 
 -- | 执行一份计划；返回进程退出码。
-export runPlan : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Registry -> List SuiteCase -> Bool -> Int -> Int -> List PlanItem -> Eff r (Check Int)
-runPlan reg suiteCases host jobs timeout items =
+export runPlan : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Registry -> List InventoryCase -> List InventoryCase -> Bool -> Int -> Int -> List PlanItem -> Eff r (Check Int)
+runPlan reg suiteCases pkgCases host jobs timeout items =
   do
-    built <- casesOfPlan reg suiteCases host timeout items
+    built <- casesOfPlan reg suiteCases pkgCases host timeout items
     case built of
       ErrC e => pure (ErrC e)
       OkC cases =>
@@ -63,13 +63,14 @@ testEnvOf root =
     pure (TEnv.mkEnv tmp storePath basePath root)
 
 -- | 内部：计划项 → `Test.Case`（能力缺失在解析期处理）。
-casesOfPlan : Member nFs FsOp r, Member nEnv EnvOp r => Registry -> List SuiteCase -> Bool -> Int -> List PlanItem -> Eff r (Check (List TCase.Case))
-casesOfPlan reg suiteCases host timeout items = casesOfPlanGo reg suiteCases host timeout items []
+casesOfPlan : Member nFs FsOp r, Member nEnv EnvOp r => Registry -> List InventoryCase -> List InventoryCase -> Bool -> Int -> List PlanItem -> Eff r (Check (List TCase.Case))
+casesOfPlan reg suiteCases pkgCases host timeout items =
+  casesOfPlanGo reg suiteCases pkgCases host timeout items []
 
 -- | 内部：逐项物化。
-casesOfPlanGo : Member nFs FsOp r, Member nEnv EnvOp r => Registry -> List SuiteCase -> Bool -> Int -> List PlanItem -> List TCase.Case -> Eff r (Check (List TCase.Case))
-casesOfPlanGo _ _ _ _ [] acc = pure $ OkC $ reverse acc
-casesOfPlanGo reg suiteCases host timeout (item :: rest) acc =
+casesOfPlanGo : Member nFs FsOp r, Member nEnv EnvOp r => Registry -> List InventoryCase -> List InventoryCase -> Bool -> Int -> List PlanItem -> List TCase.Case -> Eff r (Check (List TCase.Case))
+casesOfPlanGo _ _ _ _ _ [] acc = pure $ OkC $ reverse acc
+casesOfPlanGo reg suiteCases pkgCases host timeout (item :: rest) acc =
   case findCheck reg item.itemId of
     Nothing => pure (err "未登记的 check：${item.itemId}")
     Just spec =>
@@ -84,18 +85,21 @@ casesOfPlanGo reg suiteCases host timeout (item :: rest) acc =
             let
               baseName = itemName item
               outDir = "${reg.registryRoot}/.ci/checks/${baseName}"
-              pairs = append (append spec.checkEnv (shardEnv spec item)) [("VUNA_SUITE_AREAS", join " " reg.registryAreas), ("VUNA_VERIFY_ENV", if host then "host" else "nix")]
+              basePairs = append spec.checkEnv [("VUNA_SUITE_AREAS", join " " reg.registryAreas), ("VUNA_VERIFY_ENV", if host then "host" else "nix")]
               expansions = [("$ROOT", reg.registryRoot), ("$OUT", outDir), ("$VUNA_BASE", base), ("$VUNA", vuna)]
               steps = stepsOf reg spec outDir timeout
-              bin = selectBinOf spec item suiteCases
+              bin = selectBinOf spec item suiteCases pkgCases
               idsPath = "${outDir}/ids.txt"
               meta = { TCase.defaultMeta | metaTags = tagsOf spec, metaCost = spec.checkCost, metaLane = TCase.Process, metaIsolation = TCase.Private, metaCostHint = spec.checkEstimate }
               state = if missing /= [] then TCase.Skipped "缺少环境：${join " " (map needEnvName missing)}" else if isJust spec.checkSelect && isEmpty bin then TCase.Skipped "切片分桶为空" else TCase.Ready
               body =
                 case spec.checkSelect of
-                  Just sel => suiteBody reg.registryRoot outDir pairs vuna idsPath bin sel.selVerifyCompile timeout
-                  Nothing => gateBody reg.registryRoot outDir pairs expansions steps timeout
-            casesOfPlanGo reg suiteCases host timeout rest (TCase.Case baseName meta state body :: acc)
+                  Just sel =>
+                    case sel.selSource of
+                      FromSuite => suiteBody reg.registryRoot outDir (append (shardEnv spec item) basePairs) vuna idsPath bin sel.selVerifyCompile timeout
+                      FromPkg => pkgBody reg.registryRoot outDir basePairs vuna idsPath bin timeout
+                  Nothing => gateBody reg.registryRoot outDir basePairs expansions steps timeout
+            casesOfPlanGo reg suiteCases pkgCases host timeout rest (TCase.Case baseName meta state body :: acc)
 
 -- | 内部：计划项的唯一名字（分片带 `@i-N`）。
 itemName : PlanItem -> String
@@ -143,19 +147,23 @@ stepsOf reg spec outDir timeout =
         True
     ]
 
--- | 内部：切片计划项对应的 case 集合（与 Plan 共用 `suiteBins`）。
-selectBinOf : CheckSpec -> PlanItem -> List SuiteCase -> List SuiteCase
-selectBinOf spec item suiteCases =
+-- | 内部：切片计划项对应的 case 集合（与 Plan 共用 `caseBins`）。
+selectBinOf : CheckSpec -> PlanItem -> List InventoryCase -> List InventoryCase -> List InventoryCase
+selectBinOf spec item suiteCases pkgCases =
   case spec.checkSelect of
     Nothing => []
     Just sel =>
       let
-        selected = selectCases sel suiteCases
+        cases =
+          case sel.selSource of
+            FromSuite => suiteCases
+            FromPkg => pkgCases
+        selected = selectCases sel cases
         n = clampInt 1 8 sel.selShards
       in if n <= 1 || item.itemShard == "" then
         selected
       else
-        binAt (shardIndex item.itemShard) (suiteBins n selected)
+        binAt (shardIndex item.itemShard) (caseBins n selected)
 
 -- | 内部：`i/N` 的 `i`。
 shardIndex : String -> Int
@@ -169,14 +177,10 @@ clampInt : Int -> Int -> Int -> Int
 clampInt lo hi n = if n < lo then lo else if n > hi then hi else n
 
 -- | 内部：切片 body：写 ids 文件，交给 `vuna test` 的 Test 引擎执行。
-suiteBody : String -> String -> List (String, String) -> String -> String -> List SuiteCase -> Bool -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+suiteBody : String -> String -> List (String, String) -> String -> String -> List InventoryCase -> Bool -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
 suiteBody root outDir pairs vuna idsPath ids verifyCompile timeout =
   do
-    _ <- TEnv.hostEnsureDir outDir
-    _ <- TEnv.hostEnsureDir "${outDir}/tmp"
-    _ <- TEnv.hostEnsureDir "${outDir}/state"
-    _ <- TEnv.hostEnsureDir "${outDir}/cache"
-    _ <- TEnv.hostWriteFile idsPath $ join "\n" $ map suiteIdOf ids
+    _ <- prepareSlice outDir idsPath ids
     let isolated = isolatedPairs outDir pairs
     let argv = suiteArgv isolated vuna idsPath outDir verifyCompile
     obs <-
@@ -185,6 +189,29 @@ suiteBody root outDir pairs vuna idsPath ids verifyCompile timeout =
     _ <- TEnv.check $ TObserve.checkObservation obs $ TExpect.EExit 0
     pure MkUnit
 
+-- | 内部：包内切片 body：同样写 ids 文件，只切换 `vuna test` 的选择参数。
+pkgBody : String -> String -> List (String, String) -> String -> String -> List InventoryCase -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+pkgBody root outDir pairs vuna idsPath ids timeout =
+  do
+    _ <- prepareSlice outDir idsPath ids
+    let isolated = isolatedPairs outDir pairs
+    let argv = pkgArgv isolated vuna idsPath outDir
+    obs <-
+      TExec.runBuiltinExec
+        (TExec.ExecStep argv root (if timeout > 0 then timeout else 0) True Nothing outDir)
+    _ <- TEnv.check $ TObserve.checkObservation obs $ TExpect.EExit 0
+    pure MkUnit
+
+-- | 内部：切片进程的目录与 ids 文件。
+prepareSlice : String -> String -> List InventoryCase -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+prepareSlice outDir idsPath ids =
+  do
+    _ <- TEnv.hostEnsureDir outDir
+    _ <- TEnv.hostEnsureDir "${outDir}/tmp"
+    _ <- TEnv.hostEnsureDir "${outDir}/state"
+    _ <- TEnv.hostEnsureDir "${outDir}/cache"
+    TEnv.hostWriteFile idsPath $ join "\n" $ map caseIdOf ids
+
 -- | 内部：切片进程的私有临时 / 对象库 / 缓存根。
 isolatedPairs : String -> List (String, String) -> List (String, String)
 isolatedPairs outDir pairs =
@@ -192,9 +219,9 @@ isolatedPairs outDir pairs =
     [("TMPDIR", "${outDir}/tmp"), ("VUNA_PKG_STATE", "${outDir}/state"), ("XDG_CACHE_HOME", "${outDir}/cache")]
     pairs
 
--- | 内部：取 suite case id。
-suiteIdOf : SuiteCase -> String
-suiteIdOf c = c.suiteCaseId
+-- | 内部：取 inventory case id。
+caseIdOf : InventoryCase -> String
+caseIdOf c = c.invId
 
 -- | 内部：切片执行的 argv（env 前缀 + `vuna test --ids-file`）。
 suiteArgv : List (String, String) -> String -> String -> String -> Bool -> List String
@@ -202,6 +229,13 @@ suiteArgv pairs vuna idsPath outDir verifyCompile =
   append
     ["env"]
     (append (mapEnv pairs) (append [vuna, "test", "--all", "--no-pkg-tests", "--ids-file", idsPath, "--jobs", "auto", "--cache-dir", "${outDir}/cache"] (if verifyCompile then ["--verify-compile"] else [])))
+
+-- | 内部：包内切片的 argv（同一 Test 引擎，选择走 `--pkg-tests-only`）。
+pkgArgv : List (String, String) -> String -> String -> String -> List String
+pkgArgv pairs vuna idsPath outDir =
+  append
+    ["env"]
+    (append (mapEnv pairs) [vuna, "test", "--all", "--pkg-tests-only", "--ids-file", idsPath, "--jobs", "auto", "--cache-dir", "${outDir}/cache"])
 
 -- | 内部：case body：建输出目录，逐步执行并记录断言。
 gateBody : String -> String -> List (String, String) -> List (String, String) -> List GateStep -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
