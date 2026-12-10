@@ -4552,9 +4552,9 @@ startFunc printResult kind mainName runMainM handlers cafs needs obsSites siteCo
     allocFastSetup = if needs.inHeap then allocFastSetupInstrs else []
     dumpSites =
       if obsSites && siteCount > 0 then
-        concatMap
-          (\i => [ILea Rax allocCountsLabel, IMov (OpReg Rsi) (OpMem Rax (8 * i)), ILea Rdi (nativeDataLabel (allocNameLabel i)), ICall (nativeRtLabel "gc_diag_count")])
-          (range 0 (siteCount - 1))
+        append
+          [IBinReg "sub" Rsp (OpImm 16), IMov (OpMem Rsp 0) (OpReg Rax)]
+          (append (concatMap (\i => [ILea Rax allocCountsLabel, IMov (OpReg Rsi) (OpMem Rax (8 * i)), ILea Rdi (nativeDataLabel (allocNameLabel i)), ICall (nativeRtLabel "gc_diag_count")]) (range 0 (siteCount - 1))) [IMov (OpReg Rax) (OpMem Rsp 0), IBinReg "add" Rsp (OpImm 16)])
       else
         []
     callMain =
@@ -5261,7 +5261,7 @@ buildWithDump level fullChecks program printResult dump =
                       -- 形参区间：整程序不动点（调用点常量 + 自调用实参），给
                       -- `Module` 的溢出 / 归一化判据补上循环形参的事实。
                       pfacts = PassTable.passSpan PassTable.nativeParams (\_ => Params.paramFactsOf cpsFloatLets)
-                      obsSites = (irProgSharedOf program).irSharedUsesObs
+                      obsSites = (irProgSharedOf program).irSharedObsSites
                       siteCount = length cpsFloatLets
                       obsSiteRodata = if obsSites then mapIdx (\i, d => NativeRodata (nativeDataLabel (allocNameLabel i)) (irDefName d ++ strPack [0])) cpsFloatLets else []
                       obsSiteBss = if obsSites then [NativeBss allocCountsLabel (8 * siteCount) 8] else []

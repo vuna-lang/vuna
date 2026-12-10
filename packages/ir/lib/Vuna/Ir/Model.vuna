@@ -426,6 +426,9 @@ export record IrShared(..) where
   -- | `Vec` 是否用平坦数组表示（源码里存在 `@vuna@vec_flat` 标记）。
   -- 后端据此把 `Vec` 渲染成元素数组并降级 `Nil` / `(::)`；关闭时保持构造子 variant。
   irSharedVecFlat : Bool
+  -- | `--obs-sample` 归因构建：分配入口按当前定义计数，退出时打印 `alloc <定义>=<次数>`。
+  -- 与 `irSharedUsesObs`（程序用到观测原语）区分：普通 obs 程序不做归因计数。
+  irSharedObsSites : Bool
 
 export irSharedCtorShapeOf : String -> List (String, String, List Bool) -> Maybe (String, List Bool)
 irSharedCtorShapeOf ctor [] = Nothing
