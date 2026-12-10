@@ -3356,7 +3356,7 @@ vuna_Vunac_x46_Lowering_x46_TypeRender_x46_globalTyTermOf:
   mov rdi, [rbp-32]
   mov rsi, [rbp-40]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9067
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9070
   mov qword ptr [rbp-64], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -3396,7 +3396,7 @@ vuna_Vunac_x46_Lowering_x46_TypeRender_x46_globalTyTermOf:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9067
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9070
   .L241:
   call rt_trap_impossible
   .L242:
@@ -4899,7 +4899,7 @@ vuna_Vunac_x46_Lowering_x46_TypeRender_x46_annotConTy:
   mov qword ptr [rbp-64], 0
   mov rdx, rax
   mov qword ptr [rbp-80], 0
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9067
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9070
   mov qword ptr [rbp-96], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -6148,7 +6148,7 @@ vuna_Vunac_x46_Lowering_x46_TypeRender_x46_ctorTypeArgsOf:
   mov qword ptr [rbp-48], 0
   mov rdx, rax
   mov qword ptr [rbp-64], 0
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9067
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9070
   mov qword ptr [rbp-80], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -6962,7 +6962,7 @@ vuna_Vunac_x46_Lowering_x46_TypeRender_x46_ctorKeptFieldTys:
   mov rdi, [rbp-32]
   mov rsi, [rbp-40]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9067
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9070
   mov qword ptr [rbp-72], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -6989,7 +6989,7 @@ vuna_Vunac_x46_Lowering_x46_TypeRender_x46_ctorKeptFieldTys:
   mov rdi, [rbp-120]
   mov rsi, [rbp-128]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9067
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9070
   mov qword ptr [rbp-152], rax
   mov rdx, rax
   mov rax, [rdx]
