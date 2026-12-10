@@ -1,0 +1,4 @@
+module M where
+
+export answer : Int
+answer = 41
