@@ -12,11 +12,10 @@ let
     system:
     let
       pkgs = pkgsFor system;
-      ocamlTools = common.ocamlTools pkgs;
       wasmTools = common.wasmTools pkgs;
       e2eTools = common.e2eTools pkgs;
       packages = import ./packages.nix {
-        inherit pkgs ocamlTools srcRoot;
+        inherit pkgs srcRoot;
         shellTools = common.shellTools pkgs;
         e2eTools = common.e2eTools pkgs;
         inherit (common) version;
@@ -72,7 +71,7 @@ let
                 pkgs.nixfmt
                 automation.cli
                 automation.dev
-                packages.vunac-ocaml-seed
+                packages.vunac-native-seed
                 packages.vuna-target-wasm
                 packages.vuna-builtin-artifact
                 packages.vuna-native-ir
@@ -85,7 +84,7 @@ let
               export VUNA_DEV="${automation.dev}/bin/vuna-dev"
               export VUNA_BUILTIN_ARTIFACT="${packages.vuna-builtin-artifact}/bin/vunac"
               export VUNA_EXEC_PATH="${automation.execPath}"
-              export VUNA_SEED="${packages.vunac-ocaml-seed}/bin/vunac-seed"
+              export VUNA_SEED="${packages.vunac-native-seed}/bin/vunac-seed"
               export VUNA_NATIVE_IR="${packages.vuna-native-ir}/bin/vuna-native-ir"
               export VUNA_BASE="$root/packages/base"
               export VUNA_OBS_PKG="$root/packages/obs"
@@ -102,9 +101,7 @@ let
       {
         inherit packages;
 
-        # default 是全量开发环境；ocaml 只含工具链，不依赖仓库源码。
-        # 默认环境不带 vunac-seed：内部编译器一律通过 `VUNA_BASE` 找 base；
-        # 需要种子时显式 `nix shell .#vunac-ocaml-seed`。
+        # default 是全量开发环境；需要种子时显式 `nix shell .#vunac-native-seed`。
         devShells = {
           default = pkgs.mkShell {
             packages = e2eTools;
@@ -121,16 +118,7 @@ let
               fi
               # 横幅只在交互式终端出现：`nix develop --command` 之类调用（含 NIX_DEVSHELL_QUIET=1）保持静默。
               if [ -t 1 ] && [ -z "''${NIX_DEVSHELL_QUIET:-}" ]; then
-                echo "vuna dev shell — OCaml $(ocaml -version)（VUNA_PKG_STATE=''${VUNA_PKG_STATE:-默认包内 .vuna}）"
-              fi
-            '';
-          };
-
-          ocaml = pkgs.mkShell {
-            packages = ocamlTools ++ wasmTools;
-            shellHook = ''
-              if [ -t 1 ] && [ -z "''${NIX_DEVSHELL_QUIET:-}" ]; then
-                echo "vuna OCaml shell — OCaml $(ocaml -version)（不含 vunac-seed；需要时用 nix shell .#vunac-ocaml-seed）"
+                echo "vuna dev shell（VUNA_PKG_STATE=''${VUNA_PKG_STATE:-默认包内 .vuna}）"
               fi
             '';
           };

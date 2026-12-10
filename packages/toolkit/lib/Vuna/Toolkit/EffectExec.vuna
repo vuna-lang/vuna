@@ -1,6 +1,6 @@
 -- | 效果程序的唯一执行入口：把「带 main 的完整入口源码」编译到私有临时目录再运行。
 --
--- 与 `vuna build` 同一条链路：`compileToDir` 产出 `.ml` + `build.sh`，链接后直接执行；
+-- 与 `vuna build` 同一条链路：合成包后走 `vuna pack --target native`；
 -- 不发布 store 视图，也不做跨进程复用。合成包写在临时目录（`<dir>/src/pkg/...`）。
 module Vuna.Toolkit.EffectExec where
 
@@ -8,9 +8,7 @@ import Base
 import Vunac.Base.Check
 import Vunac.Base.Walk
 import Vunac.Base.Store
-import Vunac.Driver.Compile
 import Vunac.Frontend.Packages.Pkg
-import Vunac.Loader.CompilerId
 import Vuna.Toolkit.SourceScan
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
@@ -43,29 +41,9 @@ runEffectSource ctx source printResult =
 
 -- | 内部：按目标分派；未知目标明确报错（不静默回落 native）。
 runEffectOn : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> PackageContext -> String -> Bool -> Eff r (Check Int)
-runEffectOn "ocaml" ctx source printResult = runOcamlEffect ctx source printResult
 runEffectOn "native" ctx source printResult = runNativeEffect ctx source printResult
-runEffectOn target _ _ _ =
-  pure (err "VUNA_EFFECT_TARGET: unsupported target `${target}` (native | ocaml)")
+runEffectOn target _ _ _ = pure (err "VUNA_EFFECT_TARGET: unsupported target `${target}` (native)")
 
--- | 内部：OCaml 目标——编到私有目录再链接。
-runOcamlEffect : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> Bool -> Eff r (Check Int)
-runOcamlEffect ctx source printResult =
-  do
-    base <- tempBase 0
-    now <- clockNow
-    dir <- freshTempDir 1000 "${base}/vuna-effect-${strFromInt now}"
-    _ <- fsMakeDir dir
-    res <- buildEffectSource ctx source printResult "${dir}/src" dir
-    case res of
-      ErrC e => cleanupDir dir (ErrC e)
-      OkC _ =>
-        do
-          code <- runEffectIn dir
-          cleanupDir dir code
-
--- | 内部：native 目标——合成包后走 `$VUNA pack`（与用户手敲命令同一条插件路径）。
--- native 后端内建在编译器里，工具侧不再进程内链接。
 runNativeEffect : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> Bool -> Eff r (Check Int)
 runNativeEffect ctx source _ =
   do
@@ -94,14 +72,6 @@ packEffectPackage pkgDir outDir =
     let prog = if vunaEnv == "" then "vuna" else vunaEnv
     childRunIn "." [prog, "pack", pkgDir, "--target", "native", "--out", outDir]
 
--- | 内部：跑产物（cwd = 产物根，相对路径 `bin/vuna-effect`）。
-runEffectIn : Member nProcess ProcessOp r => String -> Eff r (Check Int)
-runEffectIn dir =
-  do
-    code <- childRunIn dir ["bin/${effectBinaryName}"]
-    pure (OkC code)
-
--- | 内部：把合成包写到 `srcRoot`（`pkg/vuna.toml` + `pkg/app/Main.vuna`）并加载上下文。
 prepareEffectPackage : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> Eff r (Check PackageContext)
 prepareEffectPackage ctx source srcRoot =
   do
@@ -113,33 +83,6 @@ prepareEffectPackage ctx source srcRoot =
     _ <- fsWriteFile "${srcRoot}/pkg/app/Main.vuna" source
     contextForDir "${srcRoot}/pkg"
 
--- | 内部：构建入口源码 → 可执行文件（写在 `out` 里，`bin/vuna-effect`）。
--- `srcRoot` 是合成包输入目录的根（其下写 `pkg/`）。
-buildEffectSource : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> Bool -> String -> String -> Eff r (Check String)
-buildEffectSource ctx source printResult srcRoot out =
-  do
-    prepared <- prepareEffectPackage ctx source srcRoot
-    case prepared of
-      ErrC e => pure (ErrC e)
-      OkC pkgCtx =>
-        do
-          compiled <- compileToDir pkgCtx "${srcRoot}/pkg/app/Main.vuna" printResult out
-          case compiled of
-            ErrC e => pure (ErrC e)
-            OkC _ =>
-              do
-                _ <- fsMakeDir "${out}/bin"
-                has <- hasOcamlopt 0
-                if has then
-                  do
-                    built <- runBuildScript out "bin/${effectBinaryName}" effectBinaryName
-                    case built of
-                      ErrC e => pure (ErrC e)
-                      OkC _ => pure (OkC out)
-                else
-                  pure (err noOcamloptMessage)
-
--- | 内部：删除私有构建目录后返回结果。
 cleanupDir : Member nProcess ProcessOp r => String -> Check Int -> Eff r (Check Int)
 cleanupDir dir result =
   do
@@ -226,15 +169,3 @@ effectManifest ctx =
     pure ("""[package]
 name = ${tomlQuote effectPackageName}
 ${depsSection deps}""")
-
--- | 内部：`ocamlopt` 是否在 PATH 里（链接阶段需要）。探针的 stdout / stderr 全部丢弃。
-hasOcamlopt : Member nProcess ProcessOp r => Int -> Eff r Bool
-hasOcamlopt _ =
-  do
-    code <- childRunIn "." ["sh", "-c", "command -v ocamlopt >/dev/null 2>&1"]
-    pure (code == 0)
-
--- | 内部：缺 `ocamlopt` 时的可操作提示。
-noOcamloptMessage : String
-noOcamloptMessage =
-  "`ocamlopt` not found in PATH; run the toolchain inside `nix develop` (or install OCaml) to compile effect programs"

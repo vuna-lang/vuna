@@ -11,7 +11,7 @@
   tools,
   vuna-cli,
   vunaExecPath,
-  vunac-ocaml-seed,
+  vunac-native-seed,
   vuna-dev,
   vuna-native-ir,
 }:
@@ -33,7 +33,7 @@ pkgs.writeShellScriptBin "vuna-run-tests" ''
   export VUNA_OBS_PKG="$repo/packages/obs"
   export VUNA="${vuna-cli}/bin/vuna"
   export VUNA_DEV="${vuna-dev}/bin/vuna-dev"
-  export VUNA_SEED="${vunac-ocaml-seed}/bin/vunac-seed"
+  export VUNA_SEED="${vunac-native-seed}/bin/vunac-seed"
   export VUNA_WASM_RUNNER="''${VUNA_WASM_RUNNER:-$repo/wasm-host/run.mjs}"
   export VUNA_EXEC_PATH="${vunaExecPath}"
   # `vuna-dev ir dump --after native.*|repr*` 的调试入口（native 后端在编译器 app 里）。

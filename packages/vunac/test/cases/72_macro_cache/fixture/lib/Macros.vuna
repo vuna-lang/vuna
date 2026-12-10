@@ -1,3 +1,0 @@
-module Macros where
-
-macro bump e = e + 1

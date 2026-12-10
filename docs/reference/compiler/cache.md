@@ -68,8 +68,8 @@
 | 场景 | 判据 | 未命中的代价 |
 | --- | --- | --- |
 | 包级 `check` | 读 `<包状态>/modules/<pkgKey>/<模块>.state` 的帧头：tag 里的编译器身份 == 当前 `cache-tag`，且 codec 里的输入摘要 == 当前 `cmAddr`（本包与依赖各自的状态目录） | 精化脏模块；依赖导出面缺件 ⇒ 递归构建依赖，仍缺才回退全量；依赖闭包里两个包导出同名模块 ⇒ 直接回退全量（歧义由 loader 报 `RN_AmbiguousModule`） |
-| 包级 `build` | 没有产物缓存：每次都精化脏模块 → codegen → 链接 | 冷构建的完整成本 |
-| 同树重复 `build` | `<pkg>/.output/build-meta.json` 与当前输入一致（含二进制身份 `cache-tag`） | 重跑 codegen + `ocamlopt` |
+| 包级 `build` | 先精化脏模块 → codegen → 链接，成功后写 `build-meta.json` | 冷构建的完整成本 |
+| 同树重复 `build` | `<pkg>/.output/build-meta.json` 与当前输入一致（含二进制身份 `cache-tag`） | 重跑 codegen + `cc` |
 | 依赖身份 | 不读缓存：`manifest:<toml 摘要>:<根源闭包摘要>`（源码 + manifest 现场算） | —（依赖源码变化即换输入摘要） |
 | 依赖 / 干净模块载荷 | 读同一 `.state` 文件的载荷（帧头已命中才读）；缺失 / 损坏 ⇒ 按 miss 重算 | 重算该模块（依赖面缺件则整包回退） |
 | 依赖模块顺序 | 不读缓存：按（内容键, 模块名）确定性排序 | —（同一输入恒得同一顺序） |
@@ -88,25 +88,25 @@
 `vuna pack` / `vuna compile` 把身份写进产物目录的 `build-id`（与 `build.sh` 同级）；
 `build-meta.json` 的 `compiler` 段记录的是**二进制身份** `cache-tag`（不是 `vunaVersion`），
 所以同版本不同二进制不会命中旧产物。`nix/build/packages.nix` 装到 `$out/build-id`；
-`seed-ocaml/build-id` 由 rotation 一起生成、随信任锚点入库。运行时读取顺序：`VUNAC_TAG`
+`seed-native/build-id` 由 rotation 一起生成、随信任锚点入库。运行时读取顺序：`VUNAC_TAG`
 （排障 / 测试）→ `$out/build-id`（回退 `$out/bin/build-id`；构建布局读 `DIR/build-id`）→
 路径 + 大小 + mtime 兜底（未安装的临时产物）。
 
-为什么不用二进制内容哈希：OCaml 后端的 DWARF 写构建目录（`DW_AT_comp_dir`），同源两次构建
-的字节必然不同，内容哈希无法表达「同源同身份」。
+为什么不用二进制内容哈希：native 产物嵌入构建路径相关的调试表，同源两次构建的字节可能不同，
+内容哈希无法表达「同源同身份」。
 
 ### 缓存命名空间（`cache-tag`）
 
 `build-id` 只由**源码闭包**决定：同一份源码由不同 seed 构建出的二进制仍共享 `build-id`
 （旋转窗口内两者并不保证行为一致）。因此缓存键另有一层**二进制身份** `cache-tag`：
-`nix/build/packages.nix` 在构建 `vunac-seed` / `vunac-ocaml` / `vunac-native` 后写入
+`nix/build/packages.nix` 在构建 `vunac-seed` / `vunac-native` / `vunac-native` 后写入
 `$out/cache-tag`（= 产物二进制的 sha256），产品安装时复制同一个文件。每个插件派生装到自己
 `$out/` 的 `cache-tag` / `build-id` 都来自**构建它的 seed**：产品与自动化工具面的编译器插件
 也是 seed 二进制，三处的编译器身份必须同源，否则编译器插件进程与 LSP / REPL 进程各算一套
 `pkgEnv`，模块状态地址随进程分叉。运行时读取顺序：`VUNA_CACHE_TAG` → `$out/cache-tag` →
 回退 `build-id`（开发构建与旧安装）。
 
-它只参与缓存 key，不写进产物、不参与 rotation 的 fixed point（`seed-ocaml/build-id` 仍是源码
+它只参与缓存 key，不写进产物、不参与 rotation 的 fixed point（`seed-native/build-id` 仍是源码
 身份）。代价是同一源码的两次字节不同构建会各自冷一次缓存。
 
 模块状态（`.state`）同样按 `cache-tag` 换代：帧 tag 是

@@ -148,7 +148,7 @@ cliOptLevel o =
     Just l => l
     Nothing => PassTable.Opt2
 
--- | 选择后端目标：native | wasm（`ocaml` 仅供 seed rotation 内部使用）。
+-- | 选择后端目标：native | wasm。
 markTarget : String -> CliOpts -> CliOpts
 markTarget t o =
   CliOpts
@@ -858,7 +858,7 @@ compileParse prog printResult entry outDir args o =
 
 -- | `--target` 的合法取值（未知目标必须是参数错误，不得静默回落到 OCaml）。
 isKnownTarget : String -> Bool
-isKnownTarget t = t == "ocaml" || t == "wasm" || t == "native"
+isKnownTarget t = t == "wasm" || t == "native"
 
 compileFinish : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> Bool -> Maybe String -> Maybe String -> CliOpts -> Eff r (Int, CliOpts)
 compileFinish prog printResult Nothing outDir o = withOpts o (usageErr prog)
@@ -881,26 +881,17 @@ compileRun printResult entry outDir o =
 -- | 按 `--target` 选择后端；wasm/native 分支不产 OCaml split 目录。
 compileToTarget : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PassTable.OptLevel -> PackageContext -> String -> Bool -> String -> String -> Bool -> Eff r (Check (List String, List Diagnostic))
 compileToTarget level ctx entry printResult outDir target forceObs =
-  if target == "ocaml" then
-    do
-      r <- compileToDir ctx entry printResult outDir
-      pure (
-          case r of
-            ErrC e => ErrC e
-            OkC p => OkC ([], secondOf p)
-        )
-  else
-    do
-      r <- compileBackendWithObs level ctx target entry printResult outDir forceObs
-      case r of
-        ErrC e => pure (ErrC e)
-        OkC p =>
-          if target == "native" then
-            do
-              _ <- fsWriteFile "${outDir}/build.sh" $ nativeBuildScript "prog" $ firstOf p
-              pure (OkC p)
-          else
+  do
+    r <- compileBackendWithObs level ctx target entry printResult outDir forceObs
+    case r of
+      ErrC e => pure (ErrC e)
+      OkC p =>
+        if target == "native" then
+          do
+            _ <- fsWriteFile "${outDir}/build.sh" $ nativeBuildScript "prog" $ firstOf p
             pure (OkC p)
+        else
+          pure (OkC p)
 
 compileFileEntry : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Bool -> String -> String -> CliOpts -> Eff r (Int, CliOpts)
 compileFileEntry printResult entry outDir o =
@@ -1975,51 +1966,6 @@ buildBackendOne ctx target entry noCompile multiOut outM pkg o =
                   _ <- cleanOutDir outM outDir
                   pure (1, o)
 
--- | OCaml 目标的 build：`--no-compile` 只 codegen；否则按 meta 判新后 codegen + 链接。
-buildOcamlOne : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> Bool -> Bool -> Maybe String -> Package -> CliOpts -> Eff r (Int, CliOpts)
-buildOcamlOne ctx entry noCompile multiOut outM pkg o =
-  let
-    name = packageName pkg
-  in do
-    exists <- fsFileExists entry
-    if exists then
-      let
-        outDir = buildOutDir multiOut outM pkg
-      in if noCompile then
-        do
-          r <- compileToDir ctx entry True outDir
-          case r of
-            ErrC e => printDiag o e
-            OkC p => finishWarningsDir (secondOf p) o outDir 0
-      else
-        let
-          binPath = "${outDir}/bin/${name}"
-        in do
-          fresh <- metaUpToDate outDir ctx entry binPath o.optOptLevel
-          if fresh then
-            do
-              _ <- consolePrint "up to date: ${binPath}\n"
-              pure (0, o)
-          else
-            do
-              _ <- cleanOutDir outM outDir
-              r <- compileToDir ctx entry True outDir
-              case r of
-                ErrC e => printDiag o e
-                OkC p =>
-                  do
-                    linked <- buildLinked ctx entry outDir name o
-                    if firstOf linked == 0 then finishWarningsDir (secondOf p) (secondOf linked) outDir 0 else pure linked
-    else
-      do
-        r <- checkPackage o.optRelease False checkScopesLib pkg
-        case r of
-          ErrC e => printDiag o e
-          OkC _ =>
-            do
-              _ <- consolePrint "skipped (library): ${name}\n"
-              pure (0, o)
-
 -- | 单包 build 入口：`--explain` 先打印包结构，再按 `--target` 分发。
 buildOne : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Bool -> Bool -> Maybe String -> Maybe String -> Package -> CliOpts -> Eff r (Int, CliOpts)
 buildOne noCompile multiOut outM entryM pkg o =
@@ -2071,8 +2017,7 @@ buildOneTarget entry noCompile multiOut outM pkg o =
       OkC ctx =>
         case o.optTarget of
           "wasm" => buildBackendOne ctx "wasm" entry noCompile multiOut outM pkg o
-          "native" => buildBackendOne ctx "native" entry noCompile multiOut outM pkg o
-          _ => buildOcamlOne ctx entry noCompile multiOut outM pkg o
+          _ => buildBackendOne ctx "native" entry noCompile multiOut outM pkg o
 
 -- | 入口构建/检查的 app 上下文（含 `[app-dependencies]` 与 release 旗标）。
 appContextEff : Member nFs FsOp r, Member nEnv EnvOp r => Bool -> Package -> Eff r (Check PackageContext)
@@ -2089,21 +2034,6 @@ appContextEff release pkg =
 cleanOutDir : Member nFs FsOp r => Maybe String -> String -> Eff r Int
 cleanOutDir Nothing dir = fsRemoveTree dir
 cleanOutDir (Just _) _ = pure 0
-
--- 链接：先建 bin/（build.sh 的 -o bin/<pkg> 需要父目录存在），再跑 build.sh；
--- 链接成功后写 build-meta.json（同哈希跳过在 buildOne 入口判定）。
-buildLinked : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> String -> CliOpts -> Eff r (Int, CliOpts)
-buildLinked ctx entry outDir name o =
-  do
-    _ <- ensureDirPath "${outDir}/bin"
-    r <- runBuildScript outDir "bin/${name}" name
-    case r of
-      ErrC e => printDiag o e
-      OkC _ =>
-        do
-          _ <- writeBuildMeta outDir ctx entry True o.optOptLevel
-          _ <- consolePrint "built ${outDir}/bin/${name}\n"
-          pure (0, o)
 
 -- ---------------------------------------------------------------
 -- warning 归属：只显示当前检查单元自己的文件（依赖包的 warning 不重复刷屏）。

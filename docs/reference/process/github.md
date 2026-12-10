@@ -114,7 +114,7 @@ gh api "repos/vuna-lang/vuna/issues?issue_field_values=priority:High" --jq '.[].
 ### pkg（工作区包归属）
 
 对应 `vuna.toml` 的成员包：`pkg:compiler`、`pkg:compiler-base`、`pkg:ir`、
-`pkg:target-ocaml`、`pkg:target-wasm`、
+`pkg:target-wasm`、
 `pkg:dev`、`pkg:base`、`pkg:plugin-kit`、`pkg:toolchain`、`pkg:cli`、`pkg:obs`。
 （`pkg:target-native` 是历史标签，保留用于筛选旧 PR；新 PR 不再产生它。）
 
@@ -126,7 +126,7 @@ gh api "repos/vuna-lang/vuna/issues?issue_field_values=priority:High" --jq '.[].
 `area:*` 表示包内子系统或跨包面：`compiler-frontend`（Canonical / 未知前端文件的
 兜底）、`compiler-frontend-syntax`（Parser / Lexer / Ast / Cst）、
 `compiler-frontend-load`（Packages / manifest / TOML / 宏）、`compiler-core`、`ir`、
-`codegen-ocaml`、`codegen-native`、`codegen-wasm`、`base`、`runtime`、`toolchain`、
+`codegen-native`、`codegen-wasm`、`base`、`runtime`、`toolchain`、
 `obs`、`editor`、`seed`、`tests`、`ci`、`docs`、`repo`。
 
 `area:*` 优先决定 `gates` 要跑哪些检查；suite 侧映射到 `checks/meta.toml` 的
@@ -276,7 +276,7 @@ PR 被队列移除时看原因：冲突才 rebase，检查失败就修，超时�
 冲突有明确归属：**解冲突由创建该 PR 的作者（worker）在它的 worktree 里做**——按语义保留
 双方改动、跑 `fmt` + `check .` + 该 area 的 suite 后提交；**`push --force-with-lease`、重新
 arm、盯队列由 orchestrator 做**。作者已结束或 worktree 已 teardown 时，接手者按 PR 描述与
-冲突文件清单处理，不靠猜、不用 `-X ours` / `-X theirs`；`seed-ocaml/` 冲突走重新 rotation，不手选
+冲突文件清单处理，不靠猜、不用 `-X ours` / `-X theirs`；`seed-native/` 冲突走重新 rotation，不手选
 冲突两侧。
 
 队列状态用 helper 查看（`gh` CLI 没有队列子命令，底层是 GraphQL）：

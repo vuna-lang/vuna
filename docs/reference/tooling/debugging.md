@@ -58,9 +58,9 @@ vuna: runtime error: division by zero
 - 路径归一成模块根 / 包目录下的相对路径（`Base/Show.vuna:42`、`app/Main.vuna:2`），保证同一
   输入的产物与 seed rotation 可复现。
 - **`#line` 注入**：每个绑定前写一行 `# <起始行> "<包相对路径>"`（定义级回退），可能失败的
-  调用点再写一行表达式级 `# <行> "<包相对路径>"`；`ocamlopt -g` 的 DWARF `.debug_line`、
+  调用点再写一行表达式级 `# <行> "<包相对路径>"`；`cc -g` 的 DWARF `.debug_line`、
   `gdb`、`perf` 指向 `.vuna`。DWARF 仍是**文件 + 行**（列只在 `dt_at_reraise` 载荷里）；
-  `ocamlopt` 单元内联仍可能把帧归到调用者（gh#82）。生成方与边界见
+  `cc` 单元内联仍可能把帧归到调用者（gh#82）。生成方与边界见
   [observability.md](observability.md)「`#line` 注入与 DWARF」。
 - **非 OCaml 后端**：native / wasm 在入口剥掉 `@ir@at`（`Ir.Synthetic.stripRtLocsProgram`），
   产物与语义不变，运行期报告仍只有首行消息（没有位置）。
@@ -69,7 +69,7 @@ vuna: runtime error: division by zero
 - 回栈记录由生成代码 `Printexc.record_backtrace true` 打开；`build.sh` 本就带 `-g`（见
   [pipeline.md](../compiler/pipeline.md) 的输出模型）。
 
-**边界**（登记在 gh#82 / gh#84）：`ocamlopt` 会内联小函数，被内联的抛错点会归到调用者帧；
+**边界**（登记在 gh#82 / gh#84）：`cc` 会内联小函数，被内联的抛错点会归到调用者帧；
 非入口单元顶层初始化的异常不在覆盖范围。表达式级位置只覆盖上面列出的可能失败内建
 （`TApp` span），`TCase` 分支 / `TIf` / `TProj` 等节点自身的 span、用户函数调用点、局部变量值、
 断点（DAP）都没有覆盖。

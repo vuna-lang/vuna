@@ -11,19 +11,18 @@ rotation 在 [../compiler/bootstrap.md](../compiler/bootstrap.md)；后端实现
 | 层次 | 判据 | 入口 |
 | --- | --- | --- |
 | 产物自举 | 编译器源码由同一套 DT 检查器与 codegen 编到 native，链接出自带运行时的二进制，能启动并执行编译器命令 | `nix build .#vunac-native` |
-| conformance 自举 | 该二进制能自检整个 workspace，并在对拍 / 夹具上与 OCaml 编译器给出相同结果 | `nix run .#backend-check -- --compiler native` |
+| conformance 自举 | 该二进制能自检整个 workspace，并在对拍 / 夹具上与 seed 编译器给出相同结果 | `nix run .#backend-check -- --compiler native` |
 
 产物自举只证明「编译器能被 native 目标编出来并启动」；conformance 才证明「它能承担编译器的
-工作」。信任锚点仍是 OCaml `seed-ocaml/`；native 链有独立的 `seed-native/`（`.s` 文件集）、
-`vunac-native-seed` 与 `vunac-native`，`checks.seed-native-selfhost` 守 `stage1 == stage2`。
+工作」。信任锚点是 `seed-native/`（`.s` 文件集），对应 `vunac-native-seed` 与 `vunac-native`，`checks.seed-native-selfhost` 守 `stage1 == stage2`。
 
 ## 构建
 
 - `vunac-native` 派生（`nix/build/packages.nix`）：用 `vunac-native-seed`（stage 0，来自
   `seed-native/`）把 `packages/vunac` 编到 native，产出 `bin/vunac`；不再经过 ocaml 宿主编译器。
   `--target native` 在编译器进程内完成，产物只装二进制与身份文件；
-  `vunac-native-with-native` / `vunac-ocaml-with-native` 只是宿主别名（`vunac-native` /
-  `vunac-ocaml`），多个后端用 `VUNA_EXEC_PATH` 组合（例如 parity 的 wasm 侧）。
+  `vunac-native-with-native` 只是宿主别名（`vunac-native`），多个后端用 `VUNA_EXEC_PATH`
+  组合（例如 parity 的 wasm 侧）。
 - `build-id` 是编译器源码闭包身份，`cache-tag` 是二进制摘要（见
   [../compiler/cache.md](../compiler/cache.md)）。
 - 编译器派生都不带 `base`：无 manifest 的单文件由调用方设 `VUNA_BASE`（runner 自己设），
@@ -65,7 +64,7 @@ nix run .#backend-check -- --compiler native --scope corpus --jobs 8
 
   ```console
   nix build .#vunac-native-with-native --out-link result-native
-  nix build .#vunac-ocaml --out-link result-compiler
+  nix build .#vunac-native --out-link result-compiler
   sh bench/native-selfhost.sh --runs 3 --selfhost --json bench/baselines/native-selfhost.json
   ```
 

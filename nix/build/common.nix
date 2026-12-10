@@ -9,11 +9,10 @@ let
     "aarch64-linux"
   ];
 
-  # OCaml 工具链：构建种子/阶段产物只需要 ocamlopt、汇编与链接。
-  ocamlTools = pkgs: [
-    pkgs.ocaml
+  # native 工具链：种子/生产物只经 cc 汇编链接。
+  nativeTools = pkgs: [
+    pkgs.stdenv.cc
     pkgs.binutils
-    pkgs.gcc
   ];
 
   # wasm 目标的外部工具：`wasm-tools parse` 汇编 WAT，`wasm-opt`（binaryen）对 `.wasm`
@@ -29,7 +28,7 @@ let
   # devShell 与 checks 共用这一份，避免「本地能跑、CI 缺工具」。
   e2eTools =
     pkgs:
-    ocamlTools pkgs
+    nativeTools pkgs
     ++ wasmTools pkgs
     ++ [
       pkgs.util-linux
@@ -41,12 +40,12 @@ let
       pkgs.nodejs
     ];
 
-  # 测试/基准 runner 的 PATH：OCaml 工具链 + 脚本用到的 coreutils 系。
+  # 测试/基准 runner 的 PATH：native 工具链 + 脚本用到的 coreutils 系。
   # jq 供 bench.sh 解析基线 JSON（--baseline / --check）；sed 抠 JSON 字段不可靠。
   # 顺序与历史列表保持一致（makeBinPath 的输出会进入派生，顺序影响哈希）。
   shellTools =
     pkgs:
-    ocamlTools pkgs
+    nativeTools pkgs
     ++ wasmTools pkgs
     ++ [
       pkgs.bash
@@ -64,7 +63,7 @@ in
 {
   inherit
     systems
-    ocamlTools
+    nativeTools
     shellTools
     wasmTools
     e2eTools

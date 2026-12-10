@@ -3,7 +3,7 @@
 #
 # 用法: sh nix/seed/tcb-allowlist.sh ALLOWLIST DIR
 #   ALLOWLIST  允许出现在种子目录的**相对路径**清单（nix/seed/files*.txt，由 rotation 自动更新）
-#   DIR        要检查的目录（seed-ocaml / seed-native）
+#   DIR        要检查的目录（seed-native / s1 / s2）
 #
 # 黑名单（nix/seed/tcb-check.sh）只防「已知危险模块」；数量断言（nix/seed/files.txt）只防
 # 缩水。本脚本保证「多一个/少一个/换一个文件」都能被发现，且清单变更进入 review。

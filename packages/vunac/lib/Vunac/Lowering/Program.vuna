@@ -8,10 +8,10 @@
 --   * 入口分类（动作 / 值）、展示函数、动作行的宿主 handler 序列。
 --
 -- 输出 `Ir`（只有确定性纯数据，不含 `Term` / `Value` / `DtDef`）。后端
--- （`Target.Ocaml.{Decl,Term,Assembly}` + `Driver.Split`）此后只消费 IR，边界由 `checks.ir-boundary`
+-- （`Vuna.Target.Native.*` / `Vuna.Target.Wasm.*`）此后只消费 IR，边界由 `checks.ir-boundary`
 -- 守护；`Core` / `Elab` / `Intrinsics` 只允许出现在本模块。
 --
--- 门禁：产物逐字节确定（[architecture-target.md] 的 IR 门禁）。因此本模块的遍历顺序、
+-- 门禁：产物逐字节确定。因此本模块的遍历顺序、
 -- fresh 编号分配顺序、分支与实参顺序都不能随实现方式变化。
 module Vunac.Lowering.Program where
 
@@ -36,7 +36,6 @@ import Vuna.Ir.RuntimeContract
 import Vuna.Ir.Sym
 import Vuna.Ir.Validate
 import Vunac.Lowering.Checks
-import Vuna.Target.Ocaml.Decl
 import Base.Effect.CoreApi as EffTypes
 export module Vunac.Lowering.Context
 export module Vunac.Lowering.TypeRender
@@ -1599,39 +1598,6 @@ lowerDefs env st (d :: rest) =
 -- ---------------------------------------------------------------
 -- 单元 lowering
 -- ---------------------------------------------------------------
--- OCaml 名字单射性护栏：名字只编码本地段，所以**同一模块前缀**（= 同一单元）内必须
--- 唯一；跨单元由 `Unit.` 限定区分，不在此约束。三族前缀 v_/t_/C_ 互不相同，只需族内校验。
-nameKey : String -> String -> (String, String)
-nameKey raw encoded = (Loc.prefixOfName raw, encoded)
-
-checkNoDupOcamlNames : String -> List (String, String) -> Check Int
-checkNoDupOcamlNames kind keys = checkNoDupOcamlNamesGo kind keys (HashMap.fromList [])
-
-checkNoDupOcamlNamesGo : String -> List (String, String) -> HashMap String Bool -> Check Int
-checkNoDupOcamlNamesGo kind [] seen = OkC 0
-checkNoDupOcamlNamesGo kind ((owner, encoded) :: rest) seen =
-  let
-    key = "${owner}\t${encoded}"
-  in if HashMap.member key seen then
-    icInternal "OCaml name collision among ${kind}s in module `${owner}`: `${encoded}`"
-  else
-    checkNoDupOcamlNamesGo kind rest (HashMap.insert key True seen)
-
-ensureUniqueOcamlNamesIn : List DtData -> List DtDef -> Check Int
-ensureUniqueOcamlNamesIn datas defs =
-  let
-    runtime = rtDatasOf datas
-    unboxed = unboxedFamilySet runtime
-    valueKeys = map (\d => nameKey (dtDefName d) (valueName (dtDefName d))) defs
-    typeKeys = map (\d => nameKey (dtDataName d) (typeName (dtDataName d))) runtime
-    ctorKeys =
-      concatMap
-        (\d => if memName (dtDataName d) unboxed then [] else map (\c => nameKey (dtCtorFamily c) (ctorOcamlName (dtCtorFamily c) (dtCtorName c))) (dtDataCtors d))
-        runtime
-  in Vunac.Base.Check.bind
-    (checkNoDupOcamlNames "value" valueKeys)
-    (\_ => Vunac.Base.Check.bind (checkNoDupOcamlNames "type" typeKeys) (\_ => checkNoDupOcamlNames "constructor" ctorKeys))
-
 -- | 分区 + 护栏 + 擦除检查（顺序与诊断集合固定）。
 -- 返回运行时定义（源码顺序）与「类型级 + 族名」名字集（擦除检查的输入）。
 prepareProgram : LwEnv -> Check (List DtDef)
@@ -1652,7 +1618,7 @@ prepareProgram env =
     allTypeNames = append typeNames familyTypeNames
   in Vunac.Base.Check.bind
     (checkNoAxiomRuntime axiomNames runtime)
-    (\_ => Vunac.Base.Check.bind (checkAllDefScopes defs) (\_ => Vunac.Base.Check.bind (ensureUniqueOcamlNamesIn datas runtime) (\_ => Vunac.Base.Check.bind (checkAllErasure (HashMap.ofNames allTypeNames) runtime) (\_ => OkC runtime))))
+    (\_ => Vunac.Base.Check.bind (checkAllDefScopes defs) (\_ => Vunac.Base.Check.bind (checkAllErasure (HashMap.ofNames allTypeNames) runtime) (\_ => OkC runtime)))
 
 -- | 单元内运行时定义 → 分组（SCC 序）。
 --

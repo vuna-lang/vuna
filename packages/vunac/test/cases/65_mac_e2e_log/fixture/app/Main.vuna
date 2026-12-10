@@ -1,2 +1,0 @@
-main : Int
-main = let _ = log! "debug" "probe=${42}" in 43

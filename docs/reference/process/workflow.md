@@ -4,7 +4,7 @@
 phase 推进与 break-glass。`.agents/skills/vuna-pr` 只保留 agent 的操作清单，
 `.agents/rules/workflow.md` 只保留红线；两处都不再重复这里的步骤。
 
-`main` 受保护：所有改动（源码、文档、`seed-ocaml/` / `seed-native/` 轮换）都通过
+`main` 受保护：所有改动（源码、文档、`seed-native/` / `seed-native/` 轮换）都通过
 GitHub Pull Request 合入。本地 `main` 只用于读取与 `git pull --ff-only`。
 
 ## 1. 开工
@@ -29,7 +29,7 @@ git config core.hooksPath .githooks       # devShell / direnv 会自动设置
   **`BEHIND` 永远不 rebase**。
 - 冲突按语义合并，双方改动都保留；禁止 `-X ours` / `-X theirs`。冲突由创建该 PR 的 worker
   解决；`push --force-with-lease`、重新 arm、盯队列由 orchestrator 做。
-- `seed-ocaml/` 冲突不参与语义合并：abort → 先 rebase 非 seed 提交 → 重新轮换两个种子 →
+- `seed-native/` 冲突不参与语义合并：abort → 先 rebase 非 seed 提交 → 重新轮换两个种子 →
   独立 `chore(seed):` 提交。不要手选冲突两侧。
 - 历史必须**线性**：分支里不产生 merge 提交（`.githooks/pre-push` 会拒绝）。
 
@@ -60,7 +60,7 @@ nix develop .#check -c vuna test --profile pr --changed origin/main
 
 - 用 squash / fixup 合并 WIP，reword 写清意图，按逻辑重排；分支里不允许残留
   `fixup!` / `squash!` / `WIP`。
-- `seed-ocaml/` / `seed-native/` 轮换独立成 `chore(seed): ...`，不与特性提交混在一起。
+- `seed-native/` / `seed-native/` 轮换独立成 `chore(seed): ...`，不与特性提交混在一起。
 - 提交前门禁由 `.githooks/pre-commit` 执行（全仓库 `fmt --check` / `lint --max-warnings 0` /
   `check --lib --app .`）；`chore(seed):` 轮换这类刚重建过整链的提交用
   `VUNA_SKIP_HOOKS=1`，不要用 `--no-verify` 掩盖真正失败。
@@ -137,14 +137,14 @@ git -C <MAIN_ROOT> pull --ff-only
 
 ## 7. seed 轮换
 
-- **改动 seed 闭包的 PR 必须在同一个 PR 内轮换两个种子**：先 `seed-ocaml/`
+- **改动 seed 闭包的 PR 必须在同一个 PR 内轮换两个种子**：先 `seed-native/`
   （`nix/seed/rotate.sh`），再 `seed-native/`（`nix/seed/rotate-native.sh`）。seed 闭包是
-  `packages/{vunac,base,compiler-base,ir,target-ocaml}/` 的源码；native 运行时的源码在
+  `packages/{vunac,base,compiler-base,ir}/` 的源码；native 运行时的源码在
   `packages/vunac/lib/Vuna/Target/Native/`，改动它时两个种子都会产生 diff。只改工具链、
   文档或夹具不轮换。
 - 两个轮换都独立成 `chore(seed): ...` 提交（可以合并成一条），PR 加 `seed` 标签并优先合并。
 - 合并前两个种子与当前源码的 `diff` 都应为空；滞后不是可接受的常态。
-- rebase 到最新 `origin/main` 时如果 `seed-ocaml/` 冲突：abort，先 rebase 非 seed 提交，
+- rebase 到最新 `origin/main` 时如果 `seed-native/` 冲突：abort，先 rebase 非 seed 提交，
   再重新轮换两个种子（命令见 [`bootstrap.md`](../compiler/bootstrap.md)「种子轮换流程」）。
 - 合并用 rebase，保证 `chore(seed)` 独立落库；其他打开的 PR 不需要跟着 rebase。
 
@@ -209,7 +209,7 @@ up-to-date；`--no-merge-queue` 回滚到 strict + 无队列。ruleset 没有 by
 - 用主仓的编译器验证副 worktree 的源码：版本不匹配，会静默跑旧编译器。副 worktree 里用
   `nix run .#vuna --`。
 - 把「这次没超时 / CI 绿了」当成验证完成；本地能跑的检查先跑，跑不了要明说。
-- 为了过 CI 手改 `seed-ocaml/` / `seed-native/` 或其中的生成文件。
+- 为了过 CI 手改 `seed-native/` / `seed-native/` 或其中的生成文件。
 - 在提交信息 / PR 标题里写「update」「fix bug」这类无法回溯意图的描述。
 - 因为 `BEHIND` 就 rebase，或手动 `gh pr merge --rebase` 绕过合并队列。
 - 在 `main` 红灯时给无关 PR arm auto-merge，或无视已认领的 `main-red` issue 再开一个修复 PR。

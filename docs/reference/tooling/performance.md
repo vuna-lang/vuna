@@ -14,7 +14,7 @@ IR 视图见 [debugging.md](debugging.md)；门禁分组见 [testing-gates.md](t
 - **冷 / 热必须分开报**。冷 = 空 `VUNA_PKG_STATE`（闭包扫描 + 精化 + 落盘）；热 = 预热过的
   对象库（扫描 + 读模块状态 + 解码 + 载荷内容地址重算）。热跑不是"免费"：固定成本按
   「模块数 × 载荷大小」增长，两个纯跨度 `vuna.cache.decode` / `vuna.cache.digest` 能直接读到它。
-- **量 vuna 自身的耗时用固定二进制**：先 `nix build .#vunac-ocaml --out-link result-compiler`
+- **量 vuna 自身的耗时用固定二进制**：先 `nix build .#vunac-native --out-link result-compiler`
   （或 `nix build .#vuna --out-link result`），不要用 `nix run` 的读数——flake 求值 + exec 有
   固定开销，且二进制首次进 page cache 会更慢。`result*` 是共享 out-link，可能指向旧产物，
   需要确定的路径时用 `nix build --print-out-paths --no-link`。
@@ -100,7 +100,7 @@ hello world）、`defs-{10,100,1000}`（单文件顶层定义数）、`mods-{10,
 
 - 中间文本：`.ml`（ocaml）/ `.s`（native）/ `main.wat`（wasm）的**文件树**、文件数、字节、
   行数；最终二进制：`prog`（ocaml / native）与 `main.wasm` 的字节。
-- 构建：`codegen` = `vuna compile`，`toolchain` = `ocamlopt` / `cc` / `wasm-tools parse`，
+- 构建：`codegen` = `vuna compile`，`toolchain` = `cc` / `cc` / `wasm-tools parse`，
   `postprocess` = `wasm-opt`（非 wasm 为 0），`toolchain_warm` = `build.sh` 的实际顺序；
   三段依次是 `codegen_ms` / `toolchain_cpu_ms` / `postprocess_cpu_ms`（user+sys，墙钟另记）。
   `meta` 记 `wasm_opt` / `wasm_tools` 版本。
@@ -171,7 +171,7 @@ step summary；nightly 的 `vuna-jitter` 把 `jitter.tsv` 写进 `$OUT`。
   登记，JSON 记 `run_ok=false`），这是浏览器路径的执行边界，不是测量设施限制。
 - 三种后端的峰值 RSS 语义不同：OCaml 是 GC 后高水位，native 是已触碰栈页 + live 堆（自带栈
   未触碰的虚拟页不提交），C 侧是 malloc 高水位；只作量级参考，判定以 ratio 为主。
-- 宿主 `ocamlopt` 未开 flambda，`-O3` 是空操作（同源码产物逐字节相同）；`-inline 10` 让编译
+- 宿主 `cc` 未开 flambda，`-O3` 是空操作（同源码产物逐字节相同）；`-inline 10` 让编译
   CPU 涨约 20%、产物涨约 18%，冷 check 在噪声内。`-g` 只影响体积（`#line`→DWARF 需要）。
 - Nix 打包时插件二进制被 `strip`（去 `.symtab` / `.debug_*`，体积小约 25%）；运行时报错与
   回栈标签来自 `dt_def_locs` 与 `-g` 编进 `.data` 的 frametable，不依赖 ELF 符号表。

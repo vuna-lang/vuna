@@ -18,7 +18,7 @@ vuna 是一个函数式编程语言，本仓库是它的编译器与工具链。
 + 成员包 `packages/plugin-kit/`（命令面协议与纯参数解析，包名 `vuna-plugin-kit`）
 + 成员包 `packages/toolchain/`（产品工具链实现与命令接线表，二进制 `vuna-toolchain`）+ 语言内建层
 `packages/core/`（`core`，源码 `Core`）+ 成员包 `packages/base/`（`vuna-base`）。
-`seed-ocaml/` 只由 vunac 包的入口闭包生成——**可固化成种子的部分与产品工具链明确分开**；
+`seed-native/` 只由 vunac 包的入口闭包生成——**可固化成种子的部分与产品工具链明确分开**；
 仓库通过提交入库的 OCaml 种子自举，不依赖外部编译器。
 
 > **AI agent 请先读 [AGENTS.md](AGENTS.md)**；架构与改动定位见
@@ -78,14 +78,13 @@ nix run .#vuna -- doc                          # 生成 docs/api.html（gitignor
 
 | 工具 | 作用 |
 | --- | --- |
-| `vunac-seed` | stage 0：从多文件种子 `seed-ocaml/`（`seed-ocaml/build.sh` + ocamlopt）构建的种子编译器 |
-| `vunac-ocaml` | stage 1 编译器（宿主 ocaml；从 `packages/vunac/` 做 DT 逐模块 codegen + ocamlopt）：`compile/check/build/pack` |
-| `vunac-native` | 宿主 native 的编译器（自举 conformance 用） |
-| `vunac-<host>-with-<backend>` | 编译器 + 选定后端插件（`ocaml` 后端进程内，所以 `-with-ocaml` 只有编译器） |
+| `vunac-seed` | stage 0：从多文件种子 `seed-native/`（`seed-native/build.sh` + cc）构建的种子编译器 |
+| `vunac-native` | stage 1 编译器（自举 conformance 用）：`compile/check/build/pack` |
+| `vunac-native-with-<backend>` | 编译器 + 选定后端插件（native 后端在进程内） |
 | `vuna` | 面向最终用户的完整捆绑包：工具链 + 编译器 + 两个后端插件 + base / wasm-host |
 
-自举链：`seed-ocaml/` →（`seed-ocaml/build.sh` + ocamlopt）→ `vunac-seed` →（`pack --no-compile --out s1 compiler`）
-→ stage1 →（`pack --no-compile --out s2 compiler`）→ 两级文件集逐字节相等即 fixed point；
+自举链：`seed-native/` →（`seed-native/build.sh` + cc）→ `vunac-seed` →（`pack --no-compile --target native --out s1 compiler`）
+→ stage1 →（`pack --no-compile --target native --out s2 compiler`）→ 两级文件集逐字节相等即 fixed point；
 stage1 的 `vunac pack .` 产出 `.output/bin/vuna`。流程见 [bootstrap.md](docs/reference/compiler/bootstrap.md)。
 
 命令一览（每个命令都必须显式书写，不再支持“无子命令 = compile”的旧式回退）：
@@ -109,7 +108,7 @@ vuna help, -h
 `vunac` 是同一套编译器命令的独立 CLI（seed 的来源），参数与 `vuna` 的同名命令一致。
 `vuna` 的编译命令直接调用 `Vunac.Driver.CompilerCli` 的库实现（in-process 调库，不
 fork `vunac`）；`vuna pack` 在 codegen 后执行生成的 `build.sh`（经受限进程执行内建
-`Process.runIn` → 内部 `@vuna@prim_eff_runIn` 调 `ocamlopt`）产出 `DIR/bin/<包名>`，无额外运行时依赖。
+`Process.runIn` → 内部 `@vuna@prim_eff_runIn` 调 `cc`）产出 `DIR/bin/<包名>`，无额外运行时依赖。
 
 **包上下文是唯一的加载语义**：每个源文件向上找最近的 `vuna.toml`（该包 + 依赖闭包解析
 import）；无 manifest 时只有 base 上下文（`VUNA_BASE` 覆盖，否则按可执行文件相对布局
@@ -126,7 +125,6 @@ manifest，不向上找。命令语义与包格式
 │   ├── vunac/          # 编译器包 vunac（seed 唯一来源）：app/Main.vuna + lib/Vunac/
 │   ├── compiler-base/  # Vunac.Base.*：位置 / 诊断 / 编码 / 摘要 / 落盘
 │   ├── ir/             # vuna-ir：擦除后的 IR 与跨进程 codec
-│   ├── target-ocaml/   # OCaml 后端
 │   ├── target-wasm/    # wasm 后端插件
 │   ├── core/           # 语言内建层 core（构建期生成内嵌精化产物 CoreState）
 │   ├── base/           # 标准库包 vuna-base：lib/Base.* + Base 门面
@@ -139,7 +137,7 @@ manifest，不向上找。命令语义与包格式
 │   ├── dev/            # vuna-dev：测试账本 / obs / 错误码 / IR dump
 │   ├── json/           # vuna-json
 │   └── obs/            # vuna-obs
-├── seed-ocaml/      # vunac 入口闭包的多文件自举信任锚点（生成物，禁止手改）
+├── seed-native/      # vunac 入口闭包的多文件自举信任锚点（生成物，禁止手改）
 ├── wasm-host/ # wasm 产物的 WASI preview1 宿主（Node / 浏览器共用）+ Node loader
 ├── test/      # suite driver 清单 + runner 夹具/全局名单（各包 test/ 有自己的 suite）
 ├── bench/     # 生成程序与编译器基准（nix run .#vuna-bench / .#vuna-perf / .#vuna-artifacts）
@@ -154,25 +152,25 @@ manifest，不向上找。命令语义与包格式
 
 逐模块职责见 [docs/architecture.md](docs/architecture.md)，成员清单以 `vuna.toml` 的
 `[workspace].members` 为准。仓库本身是一个 workspace（虚拟根：根目录只有 `[workspace]`，
-不是包）。进入 seed 的包只有 `vunac` / `compiler-base` / `ir` / `target-ocaml` / `core` /
+不是包）。进入 seed 的包只有 `vunac` / `compiler-base` / `ir` / `core` /
 `base`，以及 `vunac` 内的 native 后端；工具链、测试、fmt/lint/lsp/repl、json、obs、dev
 都不进 seed。这些都是 vuna 模块根，不是 OCaml 库目录；`packages/cli/app/`、
 `packages/vunac/app/` 是入口目录
 （`app/` 是本包模块根，入口恒为 `app/Main.vuna`）。仓库里没有任何
-dune/OCaml 项目，只用 `ocamlopt` 编译生成的种子和程序。
+dune/OCaml 项目，只用 `cc` 编译生成的种子和程序。
 
 ## 硬约束（改坏了 CI 会失败）
 
 1. **当前 seed 必须能编译当前源码且与当前源码同步**：改动 seed 闭包的 PR 必须在同一 PR 内轮换
-   `seed-ocaml/` 与 `seed-native/`；rotation 后 stage1 == stage2（fixed point）；
-2. **`seed-ocaml/` 只含 vunac 包入口闭包**：工具链不进 TCB（`nix/seed/forbidden.txt`）；
+   `seed-native/`；rotation 后 stage1 == stage2（fixed point）；
+2. **`seed-native/` 只含 vunac 包入口闭包**：工具链不进 TCB（`nix/seed/forbidden.txt`）；
 3. **效果原语返回 `Eff []` 动作**：`prim_*`（纯原语）没有 manifest
    门控——任何包都可直接调用；宿主效应原语是隐藏名（只有第一方包可引用），用户面只有 `Base.Effect.*` +
    handler 这一条路径。动作只在 `main` 执行（唯一动作类型 `Eff r a`，
    入口 `main : Eff r a`，内建宿主标签由 entry 预装 handler）；
 4. **唯一路径**：语言夹具、纯测试求值、包构建与 seed 全部走 DT；没有第二套
    checker/codegen；
-5. 编译器自检通过（`vuna check .`）；`seed-ocaml/` 是生成物，禁止手改。
+5. 编译器自检通过（`vuna check .`）；`seed-native/` 是生成物，禁止手改。
 
 完整不变量、纪律与种子轮换流程见 [AGENTS.md](AGENTS.md) 与
 [docs/reference/compiler/bootstrap.md](docs/reference/compiler/bootstrap.md)。

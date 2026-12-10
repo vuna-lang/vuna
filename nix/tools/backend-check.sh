@@ -12,7 +12,7 @@
 #                 [--target native,wasm] [--filter PAT] [--compiler-bin PATH]
 #                 [--keep] [--list]
 #
-# 依赖 PATH：wasm-tools / node / cc / ocamlopt / jq / timeout（由 `nix run .#backend-check` 注入）。
+# 依赖 PATH：wasm-tools / node / cc / jq / timeout（由 `nix run .#backend-check` 注入）。
 # 单条夹具命令默认 240 s 上限（VUNA_BACKEND_TIMEOUT）；selfhost 每个成员默认 1200 s
 # （VUNA_BACKEND_SELFHOST_TIMEOUT，0 = 不限）；超时按失败计（selfhost-stress 记 skip）。
 # selfhost 并行度是 VUNA_BACKEND_SELFHOST_JOBS（默认 1：native 单包峰值 RSS 5–6 GiB；

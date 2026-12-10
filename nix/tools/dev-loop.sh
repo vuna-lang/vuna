@@ -112,10 +112,10 @@ resolve_compiler() {
       return 0
     fi
   fi
-  log 'resolving .#vunac-ocaml (stage 1)'
+  log 'resolving .#vunac-native (stage 1)'
   local out
-  out=$(nix build --no-link --print-out-paths "$ROOT#vunac-ocaml" | tail -n 1)
-  [ -n "$out" ] || die 'nix build .#vunac-ocaml 没有返回产物路径'
+  out=$(nix build --no-link --print-out-paths "$ROOT#vunac-native" | tail -n 1)
+  [ -n "$out" ] || die 'nix build .#vunac-native 没有返回产物路径'
   mkdir -p "$(dirname -- "$memo")"
   printf '%s/bin/vunac\n' "$out" >"$memo"
   printf '%s/bin/vunac\n' "$out"

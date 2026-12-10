@@ -2,9 +2,9 @@
 # checks.seed-native-selfhost：seed-native → stage0 → stage1 → stage2 的 fixed point 验证。
 #
 # 由 vuna-dev checks 调用：cwd 是已按 fileset 暂存的工作树，
-# $1 是输出目录，$VUNA_SEED 是 packages.vunac-ocaml-seed 的二进制（由 Nix 注入）：
+# $1 是输出目录，$VUNA_SEED 是 packages.vunac-native-seed 的二进制（由 Nix 注入）：
 # stage0 用它 `pack --target native` 生成 .s 文件集（native 后端内建，不需要插件目录）。
-# 因此 seed-ocaml 的滞后会让 s1 带上旧的 codegen 输出（如 native build.sh），s1 != s2。
+# seed-native 滞后时 s1 与 s2 仍由同一 seed 生成，fixed point 必须逐字节一致。
 #
 # rotation 按需：seed 落后于当前源码只报告滞后，不失败；硬要求是旧 seed 能编译当前源码。
 set -eu
