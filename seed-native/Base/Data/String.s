@@ -1135,7 +1135,7 @@ vuna_Base_x46_Data_x46_String_x46__digitsToNegInt:
   push r14
   push rbp
   mov rbp, rsp
-  sub rsp, 112
+  sub rsp, 96
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-48], 0
   mov qword ptr [rbp-40], 0
@@ -1203,18 +1203,23 @@ vuna_Base_x46_Data_x46_String_x46__digitsToNegInt:
   sar rax, 1
   mov qword ptr [rbp-80], rax
   mov qword ptr [rbp-88], rbx
-  mov rdi, [rip + rt_caf_Base_x46_Data_x46_String_x46__minInt]
-  mov rsi, rax
-  call rt_add
-  mov qword ptr [rbp-96], rax
-  mov rax, 10
-  mov qword ptr [rbp-104], rax
-  mov rdi, [rbp-96]
-  mov rsi, rax
-  call rt_div
-  mov qword ptr [rbp-112], rax
+  mov rax, [rip + rt_caf_Base_x46_Data_x46_String_x46__minInt]
+  mov r11, [rbp-80]
+  add rax, r11
+  shl rax, 1
+  sar rax, 1
+  mov r11, rax
+  mov r10, r11
+  sar r10, 63
+  mov rax, r11
+  mov r8, 3689348814741910324
+  imul r8
+  mov r11, rdx
+  sar r11, 1
+  sub r11, r10
+  mov qword ptr [rbp-96], r11
   mov rdi, rbx
-  mov rsi, rax
+  mov rsi, r11
   call rt_lt_int
   test rax, rax
   je .L86

@@ -661,9 +661,11 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_capCheckFuelFor:
   mov rsi, rax
   call rt_add
   mov qword ptr [rbp-56], rax
-  mov rdi, rax
-  mov rsi, [rip + rt_caf_Vunac_x46_Elab_x46_Usage_x46_capCheckFuelMax]
-  call rt_gt_int
+  xor rax, rax
+  mov r11, [rbp-56]
+  mov r10, [rip + rt_caf_Vunac_x46_Elab_x46_Usage_x46_capCheckFuelMax]
+  cmp r11, r10
+  setg al
   test rax, rax
   je .L62
   mov rax, [rip + rt_caf_Vunac_x46_Elab_x46_Usage_x46_capCheckFuelMax]

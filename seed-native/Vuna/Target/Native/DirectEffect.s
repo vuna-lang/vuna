@@ -91,60 +91,58 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_freshBinderAt:
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
-  sub rsp, 128
+  sub rsp, 112
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .L0:
   mov rax, 0
+  mov r11, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_directEffectIdBase]
+  mov r10, [rbp-16]
+  add r11, r10
+  sub rax, r11
+  shl rax, 1
+  sar rax, 1
   mov qword ptr [rbp-32], rax
-  mov rdi, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_directEffectIdBase]
-  mov rsi, [rbp-16]
-  call rt_add
-  mov qword ptr [rbp-40], rax
-  mov rdi, [rbp-32]
-  mov rsi, rax
-  call rt_sub
-  mov qword ptr [rbp-48], rax
   mov rax, [rbp-24]
-  mov qword ptr [rbp-56], rax
+  mov qword ptr [rbp-40], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-64], rax
+  mov qword ptr [rbp-48], rax
   mov rdx, rax
   mov qword ptr [rdx], 0
-  mov rax, [rbp-56]
+  mov rax, [rbp-40]
   mov qword ptr [rdx+8], rax
-  mov qword ptr [rbp-72], rdx
+  mov qword ptr [rbp-56], rdx
   mov rax, 0
-  mov qword ptr [rbp-80], rax
+  mov qword ptr [rbp-64], rax
   call rt_alloc16
-  mov qword ptr [rbp-88], rax
+  mov qword ptr [rbp-72], rax
   mov rdx, rax
   mov qword ptr [rdx], 5
-  mov qword ptr [rbp-96], rdx
+  mov qword ptr [rbp-80], rdx
   call rt_alloc32
   mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-104], rax
+  mov qword ptr [rbp-88], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-96]
+  mov rax, [rbp-80]
   mov qword ptr [rdx+8], rax
-  mov qword ptr [rbp-112], rdx
+  mov qword ptr [rbp-96], rdx
   mov rdi, 32
   call rt_alloc_fast
   mov qword ptr [rax+32], 0
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
-  mov qword ptr [rbp-120], rax
-  mov rax, [rbp-48]
-  mov rdx, [rbp-120]
+  mov qword ptr [rbp-104], rax
+  mov rax, [rbp-32]
+  mov rdx, [rbp-104]
   mov qword ptr [rdx], rax
-  mov rax, [rbp-72]
+  mov rax, [rbp-56]
   mov qword ptr [rdx+8], rax
-  mov rax, [rbp-80]
+  mov rax, [rbp-64]
   mov qword ptr [rdx+16], rax
-  mov rax, [rbp-112]
+  mov rax, [rbp-96]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov rsp, rbp

@@ -50,7 +50,7 @@ vuna_Base_x46_Effect_x46_Tty_x46_ttyIsTty_lam1:
   ret
 .globl vuna_Base_x46_Effect_x46_Tty_x46_ttyIsTty
 vuna_Base_x46_Effect_x46_Tty_x46_ttyIsTty:
-  mov rax, 9002
+  mov rax, 9003
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -354,7 +354,7 @@ vuna_Base_x46_Effect_x46_Tty_x46_ttyOpHIOHost_lam15:
   ret
 .globl vuna_Base_x46_Effect_x46_Tty_x46_ttyOpHIOHost
 vuna_Base_x46_Effect_x46_Tty_x46_ttyOpHIOHost:
-  mov rax, 9003
+  mov rax, 9004
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -525,7 +525,7 @@ vuna_Base_x46_Effect_x46_Tty_x46_handleTtyHostHost_lam21:
   ret
 .globl vuna_Base_x46_Effect_x46_Tty_x46_handleTtyHostHost
 vuna_Base_x46_Effect_x46_Tty_x46_handleTtyHostHost:
-  mov rax, 9004
+  mov rax, 9005
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -593,7 +593,7 @@ vuna_Base_x46_Effect_x46_Tty_x46_runTtyHost_lam25:
   ret
 .globl vuna_Base_x46_Effect_x46_Tty_x46_runTtyHost
 vuna_Base_x46_Effect_x46_Tty_x46_runTtyHost:
-  mov rax, 9005
+  mov rax, 9006
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp

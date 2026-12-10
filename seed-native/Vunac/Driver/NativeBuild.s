@@ -18,7 +18,7 @@
 .section .text
 .globl vuna_Vunac_x46_Driver_x46_NativeBuild_x46_nativeBuildScript
 vuna_Vunac_x46_Driver_x46_NativeBuild_x46_nativeBuildScript:
-  mov rax, 8981
+  mov rax, 8982
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp

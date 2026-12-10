@@ -1219,7 +1219,7 @@ vuna_Vunac_x46_Driver_x46_Cache_x46_argRigsOfProgram:
   mov qword ptr [rbp-32], rax
   mov rdi, [rbp-24]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9320
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9321
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-16]
   call vuna_Vunac_x46_Elab_x46_Types_x46_dtProgInsts
@@ -1273,34 +1273,22 @@ vuna_Vunac_x46_Driver_x46_Cache_x46_frozenMetaId:
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
-  sub rsp, 80
+  sub rsp, 32
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-16], rdi
-  mov qword ptr [rbp-24], rsi
+  .p2align 4
   .L41:
   mov rax, 0
-  mov qword ptr [rbp-32], rax
-  mov rdi, [rbp-16]
-  mov rsi, [rip + rt_caf_Vunac_x46_Driver_x46_Cache_x46_frozenMetaStride]
-  call rt_mul
-  mov qword ptr [rbp-40], rax
-  mov rax, [rbp-24]
-  mov qword ptr [rbp-48], rax
-  mov rdi, [rbp-40]
-  mov rsi, rax
-  call rt_add
-  mov qword ptr [rbp-56], rax
-  mov rax, 1
-  mov qword ptr [rbp-64], rax
-  mov rdi, [rbp-56]
-  mov rsi, rax
-  call rt_add
-  mov qword ptr [rbp-72], rax
-  mov rdi, [rbp-32]
-  mov rsi, rax
+  mov r11, rdi
+  mov r10, [rip + rt_caf_Vunac_x46_Driver_x46_Cache_x46_frozenMetaStride]
+  imul r11, r10
+  add r11, rsi
+  add r11, 1
+  sub rax, r11
+  shl rax, 1
+  sar rax, 1
   mov rsp, rbp
   pop rbp
-  jmp rt_sub
+  ret
 .globl vuna_Vunac_x46_Driver_x46_Cache_x46_isFrozenMeta
 vuna_Vunac_x46_Driver_x46_Cache_x46_isFrozenMeta:
   mov rax, 2861
@@ -1397,7 +1385,7 @@ vuna_Vunac_x46_Driver_x46_Cache_x46_frozenTableGo:
   mov rsi, [rbp-104]
   mov rdx, [rbp-128]
   mov rcx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9335
+  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9336
   mov qword ptr [rbp-32], rax
   mov rax, [rbp-72]
   mov qword ptr [rbp-72], 0
@@ -1443,7 +1431,7 @@ vuna_Vunac_x46_Driver_x46_Cache_x46_frozenTable:
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-48]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9334
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9335
   mov qword ptr [rbp-64], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-72], rax
@@ -1468,7 +1456,7 @@ vuna_Vunac_x46_Driver_x46_Cache_x46_frozenMetaOf:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_Int]
   mov rsi, [rbp-24]
   mov rdx, [rbp-16]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9333
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9334
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
