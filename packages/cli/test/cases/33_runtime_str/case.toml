@@ -12,6 +12,6 @@ isolation = "private"
 timeout = 300
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" compile --target ocaml \"$WORK\" \"$TMPDIR/out\" && grep -q dt_show_string \"$TMPDIR/out/Vuna_runtime.ml\""]
+exec = ["sh", "-c", "\"$VUNA\" compile \"$WORK\" \"$TMPDIR/out\" && grep -q rt_show_str \"$TMPDIR/out/runtime.s\" && grep -q rt_str_alloc \"$TMPDIR/out/runtime.s\""]
 merge = true
 exit = 0

@@ -12,7 +12,7 @@ fixture = "fixture"
 timeout = 300
 
 [[observe]]
-exec = ["$VUNA", "pack", "--target", "ocaml", "--out", "$TMPDIR/dom-out", "$WORK"]
+exec = ["$VUNA", "pack", "--out", "$TMPDIR/dom-out", "$WORK"]
 merge = true
 exit = 0
 
