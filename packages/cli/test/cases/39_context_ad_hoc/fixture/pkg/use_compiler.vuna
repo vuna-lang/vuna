@@ -1,0 +1,4 @@
+import Vunac.Common
+
+main : Int
+main = 1

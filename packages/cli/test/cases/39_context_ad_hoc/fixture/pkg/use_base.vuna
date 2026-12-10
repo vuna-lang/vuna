@@ -1,0 +1,6 @@
+import Base.Data.Nat as Nat
+
+main : Int
+main = case Succ Zero of
+  Zero => 0
+  Succ _ => 42

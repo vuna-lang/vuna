@@ -1,0 +1,28 @@
+[case]
+id = "steps_native/40_search_errors"
+executor = "Exec.Search"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+input-argv = ["zzzzz"]
+exit = 1
+out-contains = ["no results"]
+
+[[observe]]
+input-argv = ["--type", "a ->"]
+exit = 2
+out-contains = ["cannot parse type query"]
+
+[[observe]]
+input-argv = ["id"]
+params = { cwd = "empty" }
+exit = 2
+out-contains = ["vuna.toml"]

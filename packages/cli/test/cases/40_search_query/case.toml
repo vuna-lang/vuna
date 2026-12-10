@@ -1,0 +1,42 @@
+[case]
+id = "steps_native/40_search_query"
+executor = "Exec.Search"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+input-argv = ["id"]
+exit = 0
+out-contains = ["Demo.Search.id", "[name"]
+
+[[observe]]
+input-argv = ["--doc", "Increment"]
+exit = 0
+out-contains = ["Demo.Search.inc", "[doc]"]
+
+[[observe]]
+input-argv = ["--type", "Int -> Int"]
+exit = 0
+out-contains = ["Demo.Search.inc : Int -> Int  [alpha]"]
+
+[[observe]]
+input-argv = ["--type", "a -> a", "--module", "Demo"]
+params = { field = "first" }
+exit = 0
+out-contains = ["Demo.Search.id"]
+
+[[observe]]
+input-argv = ["--module", "Demo", "id"]
+exit = 0
+out-contains = ["Demo.Search.id"]
+
+[[observe]]
+input-argv = ["--module", "Nope", "id"]
+exit = 1

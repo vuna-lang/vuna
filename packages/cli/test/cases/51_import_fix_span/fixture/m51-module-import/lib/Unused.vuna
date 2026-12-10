@@ -1,0 +1,6 @@
+module Unused where
+
+import M
+
+value : Int
+value = 1
