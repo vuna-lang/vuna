@@ -56,15 +56,15 @@ nix run .#vuna-run-tests -- --only <owner/family>   # 按 owner/family 跑原生
   （`test/cases/` 夹具跳过）。
 - **层方向**：`packages/vunac/vuna.toml` 的 `[layers]` 由 loader 在 `vuna check --lib --app .` 时强制（越层报
   `LD_LayerViolation`）；`checks.ir-boundary` 只留正向断言与 IR 形状断言。
-- **TCB 边界**：`seed-ocaml/` 只含 compiler 包入口闭包；工具链（整个 `packages/cli/`）不进 seed，
+- **TCB 边界**：`seed-native/` 只含 compiler 包入口闭包；工具链（整个 `packages/cli/`）不进 seed，
   黑名单见 `nix/seed/forbidden.txt`。
 
 ## 跨后端变更（原语 / 运行时）
 
-- **顺序**：OCaml 驱动 → 轮换两个种子（`nix/seed/rotate.sh` 与 `nix/seed/rotate-native.sh`，独立
-  `chore(seed)`；命令见 [bootstrap.md](../../docs/reference/compiler/bootstrap.md)）→ WASM → Native。
-  OCaml 落地后才能用新原语改 `packages/base/`（seed 闭包）。
-- **验收**：三个后端各自的 effect/run 章节 + 对应 native/wasm 对拍；只落一个后端不算完成。
+- **顺序**：Native →（需要时）轮换 `seed-native/`（`nix/seed/rotate-native.sh`，独立
+  `chore(seed)`；命令见 [bootstrap.md](../../docs/reference/compiler/bootstrap.md)）→ WASM；
+  两端在同一轮内验收。
+- **验收**：native / wasm 各自的 effect/run 章节 + 对拍；只落一个后端不算完成。
 - 原语登记点：`Base/Intrinsics.vuna`、`Ir/RuntimeContract.vuna`、`Wasm/Runtime.vuna`
   （`rtImplOf`）、`Native/Runtime.vuna`（`nativeRtTarget` / `nativeRtValueArity`）。
 

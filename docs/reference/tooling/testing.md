@@ -17,7 +17,7 @@ conformance 与本地 check 命令见 [testing-gates.md](testing-gates.md)；测
 | **family** | `<pkg>/test/cases/<family>/family/<case>/` | `vuna test` | `case.toml` 声明的 `expected.out` / `expected.diag.json` / … |
 | **matrix** | 仍是 component 夹具，family `matrix = "pure-cross"` / `effect-*` | `vuna test --backend …` | 同一份 `.out` 在 native / wasm 逐字一致 |
 
-真实示例：`packages/obs/test/Typed/Smoke.vuna`、`packages/vunac/test/Typed/Elab.vuna`、
+真实示例：`packages/obs/test/Typed/Smoke.vuna`、`packages/ir/test/Typed/Codec.vuna`、
 `examples/multi/test/cases/greet/case.toml`、`packages/cli/test/cases/48_run_cmd_args/case.toml`、
 `packages/vunac/test/cases/pure_cross_compiled/family/02_dobind_reuse/02_dobind_reuse.vuna`。
 
@@ -25,16 +25,12 @@ conformance 与本地 check 命令见 [testing-gates.md](testing-gates.md)；测
 
 ```console
 nix run .#vuna -- test packages/obs                        # 包内 typed
-nix run .#vuna -- test packages/vunac --filter Typed/Elab
+nix run .#vuna -- test packages/ir --filter Typed/Codec
 nix run .#vuna-run-tests -- --only compiler/run/01_arithmetic   # component（与 CI 同口径）
 nix run .#vuna-run-tests -- --only cli/steps_native/48_run_cmd_args  # sidecar
 nix run .#vuna -- test packages/vunac --only run/01        # 单个 suite 文件
 nix run .#vuna -- fmt <改动的文件或目录>                   # 写完格式化
 ```
-
-`typed` 需要编译器内部路径时用 `packages/vunac/test/Support/CompilerKit.vuna`
-（`withPkg` / `evalExpr` / `checkSource` / `compileSource`），它在 `test/Support/`，不会被
-`vuna test` 当作用例发现。
 
 需要起子进程的工具链用例写成 typed（`Test.Command` + `Test.Host.hostRun`）或
 sidecar。typed wrapper 注入 `VUNA` / `VUNA_SUITE_ROOT` /
@@ -222,13 +218,13 @@ case_eq = check (expectEq "eq" "a" "a")
 `exit 1`，外层把这份输出并入失败详情。
 
 `--list` 仍只到模块级（`Typed/<Name>.vuna`）；模块内部 case id 在运行时加上
-`"<模块 id>::"` 前缀（例如 `compiler/typed/Typed/Elab.vuna::typed/elab/arith`），
+`"<模块 id>::"` 前缀（例如 `ir/typed/Typed/Codec.vuna::typed/codec/roundtrip`），
 `--case PAT` 按这个 id 的子串只跑匹配的 inner case。`--case` 会选中作用域里的全部 typed
 模块；没有命中的模块只告警、不算失败。文件级 `--filter` / `--only` 也会转发给 wrapper；
 选择条件走环境变量，不改变 wrapper 源码或缓存键。
 
 需要跑编译器进程内路径（parser / elab / check / interp）时用 `runScoped (scope …)` 包住
-`Eff [FsOp, EnvOp, ProcessOp]` 的调用（示例见 `packages/vunac/test/Typed/Elab.vuna`）。
+`Eff [FsOp, EnvOp, ProcessOp]` 的调用（示例见 `packages/vunac/test/Typed/PackageFilesSkip.vuna`）。
 模块要 import `Test.*` 时在包 manifest 里声明 test-only 依赖：
 
 ```toml

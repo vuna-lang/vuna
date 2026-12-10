@@ -73,7 +73,7 @@ import 具体子模块（如 `Core.Term` / `Core.Eval` / `Core.Conv`、`Loader.L
 `Frontend/Parser.vuna`、`Driver/Compile.vuna`、`Elab/Class.vuna`、`Elab/Term/Impl.vuna`，
 行数以 `vuna-dev map` 为准。
 `packages/vunac/` 的入口闭包是 seed 唯一来源（`packages/vunac/app/Main.vuna` 的 import 闭包 ∪ 本包 `[export].modules`，跨 `vuna-ir` / `vunac-base`；数量以 `seed-native/` 与
-`nix/seed/files.txt` 与 `nix/seed/rotation.txt` 为准）；`packages/cli/` 工具链与 `vuna-target-wasm` 在 TCB 之外；`packages/base/` 模块名即 API。
+`nix/seed/files-native.txt` 与 `nix/seed/rotation-native.txt` 为准）；`packages/cli/` 工具链与 `vuna-target-wasm` 在 TCB 之外；`packages/base/` 模块名即 API。
 
 ## 1. 编译链：Frontend → Loader → Elab → Codegen
 
@@ -296,11 +296,11 @@ seed-native/ →（seed-native/build.sh + cc）→ vunac-seed
 拷贝而不是链接。改一个插件只重建它的派生；编译器身份 `cache-tag` 随每个产物安装
 （见 [cache.md](reference/compiler/cache.md)「编译器身份」）。
 
-命令 / 入口：`pack --no-compile --out`（`compileToDir` → `dtSplitProjectParts` / `dtSplitProjectWithIfaces` →
-`generateDtSplitProgram`）、`nix/seed/rotate.sh`、`checks.seed-selfhost`。**硬不变量**：
-旧 seed 能编译新源码；改动 seed 闭包的 PR 在同一 PR 内轮换两个种子（见
+命令 / 入口：`pack --no-compile --out`（native 后端逐模块 codegen）、`nix/seed/rotate-native.sh`、
+`checks.seed-native-selfhost`。**硬不变量**：
+旧 seed 能编译新源码；改动 seed 闭包的 PR 在同一 PR 内轮换 `seed-native/`（见
 [bootstrap.md](reference/compiler/bootstrap.md)）；之后 stage1 == stage2；seed 只含 vunac 包入口闭包。
-测试：`--area seed` + `checks.seed-selfhost`，详见 [bootstrap.md](reference/compiler/bootstrap.md)。
+测试：`--area seed` + `checks.seed-native-selfhost`，详见 [bootstrap.md](reference/compiler/bootstrap.md)。
 
 ## 改一处 → 跑什么
 

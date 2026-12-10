@@ -47,7 +47,10 @@ let
       build,
     }:
     pkgs.runCommand name {
-      nativeBuildInputs = [ pkgs.stdenv.cc pkgs.binutils ];
+      nativeBuildInputs = [
+        pkgs.stdenv.cc
+        pkgs.binutils
+      ];
       meta = {
         inherit description mainProgram;
         license = lib.licenses.mit;
@@ -199,7 +202,10 @@ let
     }:
     pkgs.runCommand name
       {
-        nativeBuildInputs = [ pkgs.stdenv.cc pkgs.binutils ];
+        nativeBuildInputs = [
+          pkgs.stdenv.cc
+          pkgs.binutils
+        ];
         meta = {
           inherit description;
           license = lib.licenses.mit;
