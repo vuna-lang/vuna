@@ -1725,6 +1725,17 @@ genScalarIntoCore bud wrap st pool (IrVar b) =
           in Just (r, instrs, rest)
         [] => Nothing
     Nothing => Nothing
+-- | 零参 CAF 单元里的标量：直接读槽，不再经由通用全局取值路径。
+genScalarIntoCore _ _ st pool (IrGlobal name) =
+  case findDef name st.fgDefs of
+    Just d =>
+      if isCafDef d then
+        case pool of
+          r :: rest => Just (r, [IMov (OpReg r) (OpRip (nativeCafCellLabel name))], rest)
+          [] => Nothing
+      else
+        Nothing
+    Nothing => Nothing
 genScalarIntoCore bud wrap st pool (IrCast from to inner) =
   if isScalarCls (clsOfTy st from) && isScalarCls (clsOfTy st to) then
     genScalarIntoCore bud wrap st pool inner
@@ -1750,6 +1761,19 @@ genScalarIntoCore bud wrap st pool (IrRtApp sym args) =
         case scalarPlanOf sym of
           Nothing => Nothing
           Just plan => if length args /= irInlineArity (irRtSymText sym) then Nothing else genScalarOpW bud wrap st pool (firstOf plan) args
+-- 值形态的运行时叶子（`IrApp (IrRt sym) …`）：饱和度对齐后走同一份标量计划。
+-- `@vuna@prim_vecGet` 这类内建在 IR 里是值形态（`irInlineArity = 0`），arity 取
+-- `nativeRtValueArity`；不识别这一层会让父算子整棵回退到 `call rt_*`。
+genScalarIntoCore bud wrap st pool (app@(IrApp _ _ _)) =
+  if bud <= 0 then
+    Nothing
+  else
+    case flattenApp app of
+      (IrRt sym, args) =>
+        case scalarPlanOf sym of
+          Nothing => Nothing
+          Just plan => if length args /= inlineArityOf sym then Nothing else genScalarOpW (bud - 1) wrap st pool (firstOf plan) args
+      _ => Nothing
 -- `if b then 1 else 0` 就是 b（0/1）；作为标量实参时直接取值的计划，父算子继续内联。
 genScalarIntoCore bud wrap st pool (IrIf c t e) =
   case boolSelectModeOf t e of
@@ -2037,7 +2061,7 @@ genInlineRt st sym args =
   case scalarPlanOf sym of
     Nothing => Nothing
     Just plan =>
-      if length args /= irInlineArity (irRtSymText sym) then
+      if length args /= inlineArityOf sym then
         Nothing
       else
         case genScalarOpW scalarDepthBudget (not st.fgAllowDirty) st scalarRegs (firstOf plan) args of
@@ -2088,6 +2112,14 @@ scalarConstOf sym =
       case firstOf plan of
         ScalarConst n => Just n
         _ => Nothing
+
+-- | 内联计划的饱和 arity：`IrRtApp` 的符号用 `irInlineArity`；值形态
+--   `IrApp (IrRt sym)` 的符号用 `nativeRtValueArity`（此时 `irInlineArity` 为 0）。
+inlineArityOf : IrRtSym -> Int
+inlineArityOf sym =
+  let
+    a = irInlineArity (irRtSymText sym)
+  in if a > 0 then a else rtValueArityOf sym
 
 genRtApp : Int -> FGen -> Bool -> IrRtSym -> List Ir -> NRes (List Instr, FGen)
 genRtApp fuel st isTail sym args =

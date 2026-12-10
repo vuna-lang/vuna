@@ -286,8 +286,10 @@ runtime app arity、多 binder `let`、effect bind），每类给计数与最多
 
 `Native.Select` 把白名单里无分配、无 GC 的标量叶子在调用点展开成寄存器序列，不走
 `call rt_*`：算术、位运算、Int / Bool 比较、`natAdd` / `natSub` / `natFromInt` / `natToInt`、
-调试 / 可观测性零参桩。符号词表只有一份（`scalarPlanOf : IrRtSym -> Maybe ...`，按符号
-穷尽），`RuntimeTable` 单测校验它与 `nativeRtTarget` 指向同一实现。
+`arrayGet` / `prim_vecGet` / `prim_marrGet`（上界从长度头读，元素按 `[base + index*8]` 装载，
+越界仍走 `trap_array_oob`）、调试 / 可观测性零参桩。符号词表只有一份
+（`scalarPlanOf : IrRtSym -> Maybe ...`，按符号穷尽），`RuntimeTable` 单测校验它与
+`nativeRtTarget` 指向同一实现。
 
 - 63-bit wrap 仍是 `shl 1 / sar 1`，算术与位运算共用延时 wrap 判定；Nat 饱和 / 夹取用
   `cmov`；比较结果固定在 `rax`。除零、移位计数越界与 `natDiv` 仍走运行时。
@@ -301,8 +303,9 @@ runtime app arity、多 binder `let`、effect bind），每类给计数与最多
 - **浮点表达式树**（`Module.floatTree`）：一棵只由槽里的 Float / 浮点字面量 / `floatFromInt`
   的整数原子 / `sqrt` / `abs` / `bi_*_float` / 浮点条件选择组成的树整棵在 `xmm0..3` 上算完，
   **只有根装盒一次**；两支都是字面量时用掩码选择，一般原子用 `cmov` 选分支指针。
-- 实参只接受**原子标量**（字面量、槽变量、标量 cast）；任何非标量子树整体回退 `call rt_*`，
-  不重排求值。序列内没有 `call`，因此不产生新的 GC 点。
+- 实参只接受**无副作用原子**（字面量、槽变量、标量 cast、CAF 单元）；数组读的数组指针与
+  下标也走这个口径。任何带调用 / 分配的子树整体回退 `call rt_*`，不重排求值；序列内没有
+  `call`，因此不产生新的 GC 点。
 - 生成的函数体在 annotation 之前跑 `Native.Select.peephole`（写槽后立刻读回、`jmp` 到下一条
   标签、scratch 立即数只被下一条二元 / 比较消费时合并）；窥孔不改槽编号与帧大小。
 
