@@ -1,0 +1,39 @@
+[case]
+id = "steps_native/107_obs_summarize"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+requires-env = ["VUNA_DEV"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "ocaml", "--out", "$TMPDIR/mac-out", "$WORK"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "VUNA_OBS=2 VUNA_OBS_DIR=\"$TMPDIR/mac-trace\" \"$TMPDIR/mac-out/bin/mac\" 2>/dev/null"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA_DEV\" obs summarize --json \"$TMPDIR\"/mac-trace/*.jsonl | wc -l | tr -d \" \""]
+merge = true
+exit = 0
+out-equals = "1"
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA_DEV\" obs summarize --json \"$TMPDIR\"/mac-trace/*.jsonl"]
+merge = true
+exit = 0
+out-contains = ["\"spans\""]
+
+[[observe]]
+exec = ["sh", "-c", "t=$(find \"$TMPDIR/mac-trace\" -name \"*.jsonl\" | head -1); \"$VUNA_DEV\" obs summarize --baseline \"$t\" \"$t\""]
+merge = true
+exit = 0

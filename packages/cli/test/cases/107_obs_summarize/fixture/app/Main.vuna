@@ -1,0 +1,7 @@
+main : Int
+main =
+  let
+    _ = log! "debug" "legacy"
+    _ = log! "info" "structured"
+    _ = mark! "checkpoint"
+  in 0

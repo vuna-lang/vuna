@@ -1,0 +1,22 @@
+[case]
+id = "steps_native/107_obs_runtime_error"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "ocaml", "--out", "$TMPDIR/boom-out", "$WORK"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$TMPDIR/boom-out/bin/boom\" 2>&1 >/dev/null"]
+merge = true
+exit = "nonzero"
+out-contains = ["vuna: runtime error", "app/Main.vuna"]

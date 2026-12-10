@@ -1,0 +1,47 @@
+[case]
+id = "steps_native/107_obs_tool_run"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+requires-env = ["VUNA_DEV"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "VUNA_PKG_STATE=\"$TMPDIR/tool-state\" \"$VUNA_DEV\" obs run --level 1 --sample mem --out \"$TMPDIR/tool-trace.jsonl\" -- \"$VUNA\" check \"$WORK\" >/dev/null"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA_DEV\" obs validate \"$TMPDIR/tool-trace.jsonl\""]
+merge = true
+exit = 0
+out-contains = ["verified"]
+
+[[observe]]
+exec = ["sh", "-c", "grep -q \"vuna[.]parse[.]lex\" \"$TMPDIR/tool-trace.jsonl\" && echo compiler-span"]
+merge = true
+exit = 0
+out-contains = ["compiler-span"]
+
+[[observe]]
+exec = ["sh", "-c", "pids=$(grep -o \"\\\"pid\\\":[0-9]*\" \"$TMPDIR/tool-trace.jsonl\" | sort -u | wc -l); test \"$pids\" -ge 2 && echo \"pids $pids\""]
+merge = true
+exit = 0
+out-contains = ["pids"]
+
+[[observe]]
+exec = ["sh", "-c", "n=$(grep -c \"vuna[.]sample[.]mem\" \"$TMPDIR/tool-trace.jsonl\"); test \"$n\" -gt 100 && echo \"mem $n\""]
+merge = true
+exit = 0
+out-contains = ["mem"]
+
+[[observe]]
+exec = ["sh", "-c", "v=$(grep \"vuna[.]counter[.]sample[.]mem\" \"$TMPDIR/tool-trace.jsonl\" | grep -o \"\\\"value\\\":[0-9]*\" | cut -d: -f2 | sort -n | tail -1); test \"$v\" -gt 8192 && echo \"sampled $v\""]
+merge = true
+exit = 0
+out-contains = ["sampled"]

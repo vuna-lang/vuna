@@ -1,0 +1,6 @@
+[package]
+name = "wspan"
+
+[dependencies]
+vuna-base = "../../../../../../../packages/base"
+vuna-obs = "../../../../../../../packages/obs"

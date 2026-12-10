@@ -1,0 +1,28 @@
+[case]
+id = "steps_native/107_obs_native"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+requires = ["cc"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "VUNA_OBS=1 VUNA_OBS_SAMPLE=mem VUNA_OBS_DIR=\"$TMPDIR/nspan-trace\" \"$VUNA\" pack --target native --out \"$TMPDIR/nspan-out\" \"$WORK\""]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$TMPDIR/nspan-out/bin/nspan"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "for f in \"$TMPDIR\"/nspan-trace/*.jsonl; do grep -q \"vuna[.]sample[.]mem\" \"$f\" && echo native-sampled && break; done"]
+merge = true
+exit = 0
+out-contains = ["native-sampled"]

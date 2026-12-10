@@ -1,0 +1,26 @@
+[case]
+id = "steps_native/107_obs_cache"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "VUNA_PKG_STATE=\"$TMPDIR/cache-state\" VUNA_OBS=1 VUNA_OBS_DIR=\"$TMPDIR/cache-trace\" \"$VUNA\" check \"$VUNA_BASE\" >/dev/null 2>&1"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "VUNA_PKG_STATE=\"$TMPDIR/cache-state\" VUNA_OBS=1 VUNA_OBS_DIR=\"$TMPDIR/cache-trace\" \"$VUNA\" check \"$WORK\" >/dev/null 2>&1"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "grep -q \"\\\"name\\\":\\\"vuna.cache.lookup\\\"\" \"$TMPDIR\"/cache-trace/*.jsonl && grep -q \"\\\"name\\\":\\\"vuna.cache.write\\\"\" \"$TMPDIR\"/cache-trace/*.jsonl"]
+merge = true
+exit = 0

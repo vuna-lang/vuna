@@ -1,0 +1,6 @@
+boom : List Int -> Int
+boom Nil = 1 / 0
+boom (x :: xs) = x + boom xs
+
+main : Int
+main = boom [1, 2, 3]

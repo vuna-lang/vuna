@@ -1,0 +1,51 @@
+[case]
+id = "steps_native/107_obs_span"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "ocaml", "--out", "$TMPDIR/app-out", "$WORK"]
+merge = true
+exit = 0
+file-exists = ["$TMPDIR/app-out/bin/obsapp"]
+
+[[observe]]
+exec = ["sh", "-c", "unset VUNA_OBS; VUNA_OBS_DIR=\"$TMPDIR/trace-unset\" \"$TMPDIR/app-out/bin/obsapp\""]
+merge = true
+exit = 0
+out-equals = "7"
+
+[[observe]]
+exec = ["sh", "-c", "test ! -e \"$TMPDIR/trace-unset\" || test -z \"$(find \"$TMPDIR/trace-unset\" -type f 2>/dev/null)\""]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "VUNA_OBS=0 VUNA_OBS_DIR=\"$TMPDIR/trace-zero\" \"$TMPDIR/app-out/bin/obsapp\""]
+merge = true
+exit = 0
+out-equals = "7"
+
+[[observe]]
+exec = ["sh", "-c", "test ! -e \"$TMPDIR/trace-zero\" || test -z \"$(find \"$TMPDIR/trace-zero\" -type f 2>/dev/null)\""]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "VUNA_OBS=1 VUNA_OBS_DIR=\"$TMPDIR/trace-on\" \"$TMPDIR/app-out/bin/obsapp\""]
+merge = true
+exit = 0
+out-equals = "7"
+
+[[observe]]
+exec = ["sh", "-c", "find \"$TMPDIR/trace-on\" -name \"*.jsonl\" -type f | head -1"]
+merge = true
+exit = 0
+out-contains = ["vuna-"]

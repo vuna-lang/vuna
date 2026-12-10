@@ -1,0 +1,50 @@
+[case]
+id = "steps_native/107_obs_domain"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+requires-env = ["VUNA_DEV"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "ocaml", "--out", "$TMPDIR/dom-out", "$WORK"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "VUNA_OBS=3 VUNA_OBS_DIR=\"$TMPDIR/dom-trace\" \"$TMPDIR/dom-out/bin/dom\" >/dev/null"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "grep -h \"vuna[.]sample[.]cpu\" \"$TMPDIR\"/dom-trace/*.jsonl | grep -c \"\\\"domain\\\":\""]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "d=$(grep -h \"vuna[.]sample[.]cpu\" \"$TMPDIR\"/dom-trace/*.jsonl | grep -o \"\\\"domain\\\":[0-9]*\" | sort -u | wc -l); test \"$d\" -ge 2 && echo \"domains $d\""]
+merge = true
+exit = 0
+out-contains = ["domains"]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA_DEV\" obs validate \"$TMPDIR\"/dom-trace/*.jsonl"]
+merge = true
+exit = 0
+out-contains = ["verified"]
+
+[[observe]]
+exec = ["sh", "-c", "VUNA_OBS=3 VUNA_OBS_PROC=\"$TMPDIR/no-proc\" VUNA_OBS_DIR=\"$TMPDIR/dom-noproc\" \"$TMPDIR/dom-out/bin/dom\" >/dev/null"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "t=$(find \"$TMPDIR/dom-noproc\" -name \"*.jsonl\" | head -1); grep -q \"vuna[.]mark[.]mem[.]rss[.]unavailable\" \"$t\" && ! grep -q \"vuna[.]counter[.]mem[.]rss_bytes\" \"$t\" && echo degraded"]
+merge = true
+exit = 0
+out-contains = ["degraded"]

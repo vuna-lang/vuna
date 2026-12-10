@@ -1,0 +1,4 @@
+import Obs as ObsSpan
+
+main : Int
+main = obsSpan "app.work" "vuna.user" (\_ => 7)

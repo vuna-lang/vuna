@@ -1,0 +1,7 @@
+import Base.Data.List as List
+
+add : Int -> Int -> Int
+add a b = a + b
+
+main : Int
+main = List.foldl add 0 [1, 2, 3]
