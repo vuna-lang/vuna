@@ -769,7 +769,7 @@ materializePackage opts pkg specs sidecars =
             do
               inputs <- splitInputsOf ctx
               root <- cacheRoot opts pkg
-              fp <- compilerFingerprintEff
+              fp <- cacheTagFingerprintEff
               manifestKey <- manifestKey ctx
               let
                 ctxIdentity = "${contextKey ctx}|${join "," (map rootDir (contextAllRoots ctx))}"

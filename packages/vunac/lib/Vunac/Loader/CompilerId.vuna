@@ -134,3 +134,11 @@ compilerFingerprintEff =
   do
     tag <- compilerTagEff
     pure (textHashOf tag)
+
+-- | 缓存命名空间指纹：用**二进制**身份（`cache-tag`）派生，键要区分旋转窗口内
+-- 行为可能不同的两个 seed 二进制。落盘产物 / 测试二进制缓存一律用它。
+export cacheTagFingerprintEff : Member nFs FsOp r, Member nEnv EnvOp r => Eff r Int
+cacheTagFingerprintEff =
+  do
+    tag <- cacheTagEff
+    pure (textHashOf tag)

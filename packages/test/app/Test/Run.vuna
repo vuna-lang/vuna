@@ -1615,7 +1615,7 @@ runSuiteOnce sess opts suite =
     -- 每个 case 的 build.sh 单线程：并行度由 worker 数（`--jobs`）提供。
     buildJobs <- envOr "VUNA_TEST_BUILD_JOBS" "1"
     -- 跨 run 的构建桶：base 的 .cmx 只编译一次，后续 run 直接命中 stamp。
-    buildFp <- compilerFingerprintEff
+    buildFp <- cacheTagFingerprintEff
     buildDir <- pure "${cacheDir}/build/${strOfInt buildFp}-${strOfInt baseHash}"
     -- 每次 run 换一份新会话：单元本身是进程级的（`runSuite` 引入），内容按 run 重置。
     MutRef.write sess (sessionNew "${tmp}/iface-session")
