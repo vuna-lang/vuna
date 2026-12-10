@@ -29,6 +29,8 @@ IR 契约见 [../compiler/ir.md](../compiler/ir.md)。
 - **canonical 产物是按模块切分的 Intel 语法汇编文件集**：`runtime.s`（运行时常量 / `.bss` /
   `rt_*` 函数）加每模块一个 `<Module/Path>.s`（`Main.s` 是入口模块，含 `_start`）。文本可
   审查、可 diff，不嵌入时间戳 / 绝对路径；同一 IR 的文件集逐字节确定。
+- 渲染按模块一次分组：模块键只对每个函数 / 字面量算一次，写文件时直接取该模块的列表，
+  不按模块重扫整份函数表。
 - 可达根 = 入口 `main` + 入口预装的 handler。`Base.Effect.Core.machineRun` 只在程序里出现
   handler 组合子 / `runThunk` 跳板时才进根集（`Ir.Cps.usesMachineLoop`），纯程序不带机器。
 - `vuna compile <ENTRY|PKG> <OUT> --target native` → 写出上述 `.s` 文件集 + `build.sh`（只落盘，不调用 `cc`）。
