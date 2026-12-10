@@ -2,6 +2,8 @@
 -- 手写 OCaml 对照见 text_base64.ml（同算法的编码 / 解码）。
 
 import Base.Data.Base64 as Base64
+import Base.Data.Maybe
+import Base.Data.List
 
 -- 三个确定性字节（各在 0..255）。
 chunk : Int -> List Int

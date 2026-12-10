@@ -3,6 +3,8 @@
 
 import Base.Container.HashSet as HashSet
 import Base.Data.Nat as Nat
+import Base.Class.Hashable
+import Base.Data.Tuple
 
 newtype Uid = MkUid Int
 deriving via field (Show, Eq, Ord, Hashable)
