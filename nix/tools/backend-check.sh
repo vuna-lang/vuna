@@ -248,9 +248,9 @@ run_selfhost_stress() {
 # parity：三个输出目标逐字对拍（单文件夹具：compile + 宿主工具链执行）
 # ---------------------------------------------------------------------------
 parity_one() {
-  local stem=$1 target=$2 family_dir fixture
-  family_dir=$(dirname "$(find "$repo"/packages/vunac/test/cases/pure_cross*/family/"$stem" -maxdepth 0 -type d | head -1)")
-  fixture="$family_dir/$stem.vuna"
+  local stem=$1 target=$2 case_dir fixture
+  case_dir=$(find "$repo"/packages/vunac/test/cases/pure_cross*/family/"$stem" -maxdepth 0 -type d | head -1)
+  fixture="$case_dir/$stem.vuna"
   local outdir="$work/parity/$stem-$target" want got status=0 wantfile
   if should_stop; then
     printf 'skip\t-\t-\tstopped:parity/%s [%s]\n' "$stem" "$target"
@@ -258,8 +258,8 @@ parity_one() {
   fi
   # 期望输出：`.out` 是 interp/run 共享 golden，`.run.out` 是仅 run 的 golden
   # （与 suite 的 Expect 同口径）。
-  wantfile="$family_dir/expected.out"
-  [ -f "$wantfile" ] || wantfile="$family_dir/expected.run.out"
+  wantfile="$case_dir/expected.out"
+  [ -f "$wantfile" ] || wantfile="$case_dir/expected.run.out"
   if [ ! -f "$wantfile" ]; then
     printf 'FAIL parity/%s [%s]: no expected output (.out / .run.out)\n' "$stem" "$target" >&2
     printf 'bad\tparity/%s [%s]\n' "$stem" "$target"

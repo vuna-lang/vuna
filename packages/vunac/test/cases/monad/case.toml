@@ -1,7 +1,7 @@
 [case]
 id = "monad"
 cost = "fast"
-areas = ["codegen-ocaml", "compiler-core", "compiler-frontend"]
+areas = ["compiler-core", "compiler-frontend"]
 matrix = "pure"
 tags = ["monad"]
 

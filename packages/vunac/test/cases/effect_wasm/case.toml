@@ -1,7 +1,7 @@
 [case]
 id = "effect_wasm"
 cost = "fast"
-areas = ["codegen-ocaml", "codegen-wasm", "compiler-core", "ir", "runtime"]
+areas = ["codegen-wasm", "compiler-core", "ir", "runtime"]
 matrix = "effect-wasm"
 tags = ["effect"]
 

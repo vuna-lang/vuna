@@ -583,7 +583,7 @@ buildFamily suite entries name =
                                       (Family name suite.suiteOwner dir kind opts.familyOptEntry interpOn (boolOr False flags.familyFlagCheck) compileOn runOn (interpOn && compileOn && runOn) tags (intOr suite.suiteDefaultTimeout flags.familyFlagTimeout) excludeList includeList matrix areas False "")
                                   else
                                     err
-                                      (sectionText section ++ ": matrix must be tool/pure/pure-ocaml/pure-cross/effect-common/effect-native/effect-wasm, got `${matrix}`")
+                                      (sectionText section ++ ": matrix must be tool/pure/pure-cross/effect-common/effect-native/effect-wasm, got `${matrix}`")
 
 -- | 内部：`entry` 目录型的 case 形态由入口决定；只有 `auto` 的期望后缀推导适用。
 entryKindError : FamilyKind -> Maybe String -> Maybe String
