@@ -11,7 +11,7 @@ record Item where
   id : Int
   qty : Int
 
-getId : HasField (Field "id") a Int => a -> Int
+getId : HasField (FieldLabel "id") a Int => a -> Int
 getId x = x.id
 
 -- 单轮贡献；拆出循环体，让 loop 保持直接尾调用（wasm 栈只占常量帧）。

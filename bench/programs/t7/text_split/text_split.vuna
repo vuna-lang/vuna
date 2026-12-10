@@ -2,6 +2,8 @@
 -- 手写 OCaml 对照见 text_split.ml（split_on_char / List.sort / String.concat）。
 
 import Base.Data.Sort as Sort
+import Base.Data.String
+import Base.Data.List
 
 -- 保留以 "w" 开头或以 "ha" 结尾的词（即 w<i> 与 alpha）。
 keep : String -> Bool

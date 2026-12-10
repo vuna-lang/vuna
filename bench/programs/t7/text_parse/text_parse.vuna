@@ -2,6 +2,8 @@
 -- 手写 OCaml 对照见 text_parse.ml（string_of_int / int_of_string）。
 
 import Base.Data.Nat as Nat
+import Base.Data.String
+import Base.Data.Maybe
 
 -- 单个值的往返；拆出循环体，让 loop 保持直接尾调用（wasm 栈只占常量帧）。
 step : Int -> Int
