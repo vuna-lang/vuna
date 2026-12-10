@@ -8,7 +8,7 @@
 
 P5（#803）删 OCaml 与 #805 拆仓期间，required check 只覆盖编译器自身：前端 / Core /
 IR / lowering / native / wasm / base / runtime / seed。工具链（fmt / lint / lsp / repl /
-test / dev / toolchain / 包管理）与 `examples/` 的测试**暂不阻塞**；对应 slice 的
+test / dev / toolchain / 包管理）的测试**暂不阻塞**；对应 slice 的
 `only` 置空或收窄到编译器 owner，等编译器稳定后再恢复。
 
 ## 登记、计划与执行

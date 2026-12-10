@@ -47,7 +47,7 @@ vuna lint --list | --explain <RULE>
 [lint]
 preset = "recommended"          # recommended | all | none
 max-warnings = -1               # -1 = 不限；0 = 任何 warning 也失败
-exclude = ["test/**", "examples/**"]
+exclude = ["test/**", "packages/*/test/**"]
 
 [lint.rules]
 literal-if-chain = "error"      # off | warn | error

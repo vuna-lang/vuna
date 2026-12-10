@@ -26,7 +26,7 @@ IR 视图见 [debugging.md](debugging.md)；门禁分组见 [testing-gates.md](t
 - 每个档位用**独立空 `VUNA_PKG_STATE`**（`VUNA_PKG_STATE=$(mktemp -d)`），否则上一档的缓存会
   混进读数。
 - `fmt --check` 省略 PATH 时会扫到 `test/suite/fixtures` 并因夹具缺 manifest 以 exit 2 结束
-  （不是格式漂移）；测整仓格式化用 `checks/vuna-fmt.sh` 的口径（各包 + `examples`）。
+  （不是格式漂移）；测整仓格式化用 `checks/vuna-fmt.sh` 的口径（各包，含 `test/fixtures` 夹具）。
 
 ## 生成程序运行时：`vuna-perf`
 

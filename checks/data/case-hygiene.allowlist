@@ -1,4 +1,3 @@
-examples/multi/test/cases/greet
 packages/cli/test/cases/116_lint_fixity_scope
 packages/cli/test/cases/117_build_core
 packages/cli/test/cases/118_lint_exclude
