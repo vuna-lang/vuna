@@ -165,7 +165,8 @@ IR 契约见 [../compiler/ir.md](../compiler/ir.md)。
 ## 优化 pass
 
 这些 pass 只改 IR 定义表或指令序列，不改 ABI / 运行时 / 栈帧布局；不触发时产物逐字节不变。
-顺序由 `NativePass` 枚举管线（`Module.nativePipeline`）声明，阈值 / 预算来自
+pass 内按名找定义统一走一次性建好的索引（发射 / 特化 / 仿射折叠 / 尾内联），不对整张定义表
+逐次线性扫描。顺序由 `NativePass` 枚举管线（`Module.nativePipeline`）声明，阈值 / 预算来自
 `Vuna.Ir.PassTable` 的 `OptConfig`；`--opt 0..3` 只选集合与预算（`O2` = 默认，与引入级别
 前逐字节一致）：
 
@@ -300,7 +301,8 @@ runtime app arity、多 binder `let`、effect bind），每类给计数与最多
   `cmov`；比较结果固定在 `rax`。除零、移位计数越界与 `natDiv` 仍走运行时。
 - **除以编译期常量**（`Select.divPlanOf`）在调用点展开：2 的幂用符号修正移位；其余常量走
   magic 乘法。`d = 3`（magic 超出 63-bit）、负常量与 `d = 0` / `-1` 仍走 `idiv` / `rt_div`。
-- **零参运行时别名**（`Alias.irAliasTargetOf` + `Module.resolveDefAliases`）：
+- **零参运行时别名**（`Module.aliasRtTargetOf` + `Module.resolveDefAliases`，链判据与
+  `Ir.Alias` 同义）：
   `Nat.plus = natAdd` 这类定义在应用位置改写成 `IrRtApp`；标量树因此能看到运行时叶子。
 - **条件直发分支**（`Select.branchInverse`）：`IrIf` 的条件是标量比较时直接发 `cmp` + 反向
   `jcc`；**Bool 槽选择**：`if b then 1 else 0` 就是 `b`，`if b then 0 else 1` 只发一条
