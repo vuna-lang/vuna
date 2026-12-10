@@ -682,9 +682,15 @@ runtimeBindersOf [] = []
 runtimeBindersOf (b :: rest) =
   if b.irBinderErased then runtimeBindersOf rest else b :: runtimeBindersOf rest
 
-findDef : String -> List IrDef -> Maybe IrDef
-findDef _ [] = Nothing
-findDef n (d :: rest) = if irDefName d == n then Just d else findDef n rest
+-- | 定义名 -> 定义，首次出现者胜（与线性查找同义）；一遍只建一次表。
+defTblOf : List IrDef -> HashMap String IrDef
+defTblOf defs =
+  foldl (
+      \tbl, d =>
+        let
+          name = irDefName d
+        in if HashMap.member name tbl then tbl else HashMap.insert name d tbl
+    ) (HashMap.fromList []) defs
 
 memInt : Int -> List Int -> Bool
 memInt _ [] = False
@@ -710,13 +716,19 @@ record TInl where
   tiUsed : Int
   tiChanged : Bool
   tiOut : List IrDef
+  -- | 定义名 -> 定义（尾内联的调用点查表）。
+  tiTbl : HashMap String IrDef
 
 export inlineTailDefs : List String -> List IrDef -> (List IrDef, Bool)
 inlineTailDefs recNames defs =
   let
     order = nameOrder defs 0 []
     arities = arityTblOf defs
-    st = foldl (\s, d => tailInlineOne recNames order arities defs s d) (TInl 0 False []) defs
+    st =
+      foldl
+        (\s, d => tailInlineOne recNames order arities defs s d)
+        (TInl 0 False [] (defTblOf defs))
+        defs
   in (reverse st.tiOut, st.tiChanged)
 
 tailInlineOne : List String -> List (String, Int) -> HashMap String Int -> List IrDef -> TInl -> IrDef -> TInl
@@ -779,7 +791,7 @@ tailRw fuel recNames order arities defs current meIdx ir st =
             else if indexOfName g order <= meIdx then
               (ir, st)
             else
-              case tryTailInline arities defs current g (secondOf flat) st of
+              case tryTailInline arities current g (secondOf flat) st of
                 Just hit => (firstOf hit, secondOf hit)
                 Nothing => (ir, st)
           _ => (ir, st)
@@ -812,12 +824,12 @@ tailRwAlts fuel recNames order arities defs current meIdx (a :: rest) st =
     pr = tailRwAlts fuel recNames order arities defs current meIdx rest (secondOf pa)
   in (IrAlt a.irAltCtor a.irAltBinders (firstOf pa) :: firstOf pr, secondOf pr)
 
-tryTailInline : HashMap String Int -> List IrDef -> String -> String -> List Ir -> TInl -> Maybe (Ir, TInl)
-tryTailInline arities defs _current name args st =
+tryTailInline : HashMap String Int -> String -> String -> List Ir -> TInl -> Maybe (Ir, TInl)
+tryTailInline arities _current name args st =
   if st.tiUsed >= tailInlineBudget then
     Nothing
   else
-    case findDef name defs of
+    case HashMap.lookup name st.tiTbl of
       Nothing => Nothing
       Just (IrDef _ _ _ _ body _ guard _) =>
         if guard then

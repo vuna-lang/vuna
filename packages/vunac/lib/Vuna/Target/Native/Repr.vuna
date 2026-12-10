@@ -54,7 +54,7 @@ nClsText NClsSymbol = "unknown:symbol"
 --
 --   * Float 在 native 是堆上的 leaf 对象 → `Ptr`；
 --   * 四个未知类各自保留来源，不能合并（合并会把「缺类型」误记成「不可命名」）。
-nClsOfKind : Kinds.IrKind -> NCls
+export nClsOfKind : Kinds.IrKind -> NCls
 nClsOfKind Kinds.KInt = NClsScalar
 nClsOfKind Kinds.KBool = NClsScalar
 nClsOfKind Kinds.KFloat = NClsPtr
