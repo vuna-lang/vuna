@@ -15,11 +15,6 @@ import Test.Case
 import Test.Env
 import Test.Expect
 
--- | @name main-host-tags/all-tags-ocaml-full
-export case_main_host_tags_all_tags_ocaml_full : Test.Case.TestFn
-case_main_host_tags_all_tags_ocaml_full =
-  check (expectTrue "all-tags-ocaml-full" (allTagsOcamlFull) "")
-
 -- | @name main-host-tags/native-full
 export case_main_host_tags_native_full : Test.Case.TestFn
 case_main_host_tags_native_full = check (expectTrue "native-full" (nativeFull) "")
@@ -99,10 +94,6 @@ envTag = "Base.Effect.Env.EnvOp"
 
 ttyTag : String
 ttyTag = "Base.Effect.Tty.TtyOp"
-
--- 每个内建标签在 ocaml 上都必须满档；标签集必须与 `builtinEffects` 对齐（数量变化会提醒更新本表）。
-allTagsOcamlFull : Bool
-allTagsOcamlFull = allFull "ocaml" allTags && allBuiltinTags && length builtinEffects == 7
 
 allTags : List String
 allTags = builtinEffectTags
@@ -194,7 +185,7 @@ allAgree [] = True
 allAgree (tag :: rest) = agreeOn tag && allAgree rest
 
 agreeOn : String -> Bool
-agreeOn tag = agreeOnTarget "ocaml" tag && agreeOnTarget "native" tag && agreeOnTarget "wasm" tag
+agreeOn tag = agreeOnTarget "native" tag && agreeOnTarget "wasm" tag
 
 agreeOnTarget : String -> String -> Bool
 agreeOnTarget target tag = sameCapability (capabilityOf target tag) (hostSupportOf target tag)

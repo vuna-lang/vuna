@@ -31,7 +31,7 @@ while IFS= read -r file; do
     .github/*|.githooks/*|nix/*|checks/*|flake.nix|flake.lock|vuna.toml)
       add area:ci
       ;;
-    seed-ocaml/*)
+    seed-native/*)
       add area:seed
       add seed
       ;;
@@ -90,10 +90,6 @@ while IFS= read -r file; do
       ;;
     packages/base/*)
       add pkg:base
-      ;;
-    packages/target-ocaml/*)
-      add pkg:target-ocaml
-      add area:codegen-ocaml
       ;;
     packages/target-wasm/*)
       add pkg:target-wasm
