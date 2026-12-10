@@ -6,7 +6,7 @@
 .section .text
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_CatalogSupport_x46_diagBody
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_CatalogSupport_x46_diagBody:
-  mov rax, 1281
+  mov rax, 1243
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -23,7 +23,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_CatalogSupport_x46_diagBody:
   jmp vuna_Base_x46_Data_x46_Vec_x46_substTemplate
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_CatalogSupport_x46_mkDiag
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_CatalogSupport_x46_mkDiag:
-  mov rax, 1282
+  mov rax, 1244
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -46,7 +46,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_CatalogSupport_x46_mkDiag:
   jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_diagNoLoc
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_CatalogSupport_x46_withDiagSpan
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_CatalogSupport_x46_withDiagSpan:
-  mov rax, 1283
+  mov rax, 1245
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp

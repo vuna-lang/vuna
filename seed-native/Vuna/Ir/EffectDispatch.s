@@ -39,7 +39,7 @@
 .section .text
 .globl vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchIdNameOf
 vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchIdNameOf:
-  mov rax, 4892
+  mov rax, 6069
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -250,7 +250,7 @@ vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchIdNameOf:
   ret
 .globl vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_flattenSpine
 vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_flattenSpine:
-  mov rax, 4893
+  mov rax, 6070
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -360,7 +360,7 @@ vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_flattenSpine:
   ret
 .globl vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_buildSpine
 vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_buildSpine:
-  mov rax, 4894
+  mov rax, 6071
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -431,7 +431,7 @@ vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_buildSpine:
   ret
 .globl vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_argCount
 vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_argCount:
-  mov rax, 4895
+  mov rax, 6072
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -479,7 +479,7 @@ vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_argCount:
   ret
 .globl vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchIdArg
 vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchIdArg:
-  mov rax, 4896
+  mov rax, 6073
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -551,7 +551,7 @@ vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchIdArg:
   ret
 .globl vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchSpine
 vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchSpine:
-  mov rax, 4897
+  mov rax, 6074
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -793,7 +793,7 @@ vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchSpine:
   ret
 .globl vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchSpineArgs
 vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchSpineArgs:
-  mov rax, 4898
+  mov rax, 6075
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -903,7 +903,7 @@ vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchSpineArgs:
   ret
 .globl vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatch
 vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatch:
-  mov rax, 4899
+  mov rax, 6076
   mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
@@ -1962,7 +1962,7 @@ vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatch:
   ret
 .globl vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchList
 vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchList:
-  mov rax, 4900
+  mov rax, 6077
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -2048,7 +2048,7 @@ vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchList:
   ret
 .globl vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchFields
 vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchFields:
-  mov rax, 4901
+  mov rax, 6078
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -2152,7 +2152,7 @@ vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchFields:
   ret
 .globl vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchAlt
 vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchAlt:
-  mov rax, 4902
+  mov rax, 6079
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2214,7 +2214,7 @@ vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchAlt:
   ret
 .globl vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchAltM
 vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchAltM:
-  mov rax, 4903
+  mov rax, 6080
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2280,7 +2280,7 @@ vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchAltM:
   ret
 .globl vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchAlts
 vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchAlts:
-  mov rax, 4904
+  mov rax, 6081
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -2366,13 +2366,13 @@ vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchAlts:
   ret
 .globl vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchFuelBase
 vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchFuelBase:
-  mov rax, 4905
+  mov rax, 6082
   mov [rip + rt_alloc_owner], rax
   mov rax, 64
   ret
 .globl vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchFuelOfBody
 vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchFuelOfBody:
-  mov rax, 4906
+  mov rax, 6083
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2399,7 +2399,7 @@ vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchFuelOfBody:
   jmp rt_add
 .globl vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchDef
 vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchDef:
-  mov rax, 4907
+  mov rax, 6084
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2495,7 +2495,7 @@ vuna_gv_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchDef:
   jmp vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchDef
 .globl vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchGroup
 vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchGroup:
-  mov rax, 4908
+  mov rax, 6085
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2534,7 +2534,7 @@ vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchGroup:
   ret
 .globl vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchEntry
 vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchEntry:
-  mov rax, 4909
+  mov rax, 6086
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2607,7 +2607,7 @@ vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchEntry:
   ret
 .globl vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchEntryM
 vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchEntryM:
-  mov rax, 4910
+  mov rax, 6087
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2656,7 +2656,7 @@ vuna_gv_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchGroup:
   jmp vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchGroup
 .globl vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchIdsUnit
 vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchIdsUnit:
-  mov rax, 4911
+  mov rax, 6088
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp

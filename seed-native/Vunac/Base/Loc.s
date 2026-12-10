@@ -30,7 +30,7 @@
 .section .text
 .globl vuna_Vunac_x46_Base_x46_Loc_x46_showSpanLoc
 vuna_Vunac_x46_Base_x46_Loc_x46_showSpanLoc:
-  mov rax, 194
+  mov rax, 186
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -80,7 +80,7 @@ vuna_Vunac_x46_Base_x46_Loc_x46_showSpanLoc:
   ret
 .globl vuna_Vunac_x46_Base_x46_Loc_x46_spanEmpty
 vuna_Vunac_x46_Base_x46_Loc_x46_spanEmpty:
-  mov rax, 195
+  mov rax, 187
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -124,7 +124,7 @@ vuna_Vunac_x46_Base_x46_Loc_x46_spanEmpty:
   ret
 .globl vuna_Vunac_x46_Base_x46_Loc_x46_scanFor
 vuna_Vunac_x46_Base_x46_Loc_x46_scanFor:
-  mov rax, 196
+  mov rax, 188
   mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
@@ -198,7 +198,7 @@ vuna_Vunac_x46_Base_x46_Loc_x46_scanFor:
   ret
 .globl vuna_Vunac_x46_Base_x46_Loc_x46_containsDot
 vuna_Vunac_x46_Base_x46_Loc_x46_containsDot:
-  mov rax, 197
+  mov rax, 189
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -228,7 +228,7 @@ vuna_Vunac_x46_Base_x46_Loc_x46_containsDot:
   jmp vuna_Vunac_x46_Base_x46_Loc_x46_scanFor
 .globl vuna_Vunac_x46_Base_x46_Loc_x46_splitOnCharGo
 vuna_Vunac_x46_Base_x46_Loc_x46_splitOnCharGo:
-  mov rax, 198
+  mov rax, 190
   mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
@@ -429,7 +429,7 @@ vuna_Vunac_x46_Base_x46_Loc_x46_splitOnCharGo:
   jmp .L11
 .globl vuna_Vunac_x46_Base_x46_Loc_x46_splitOnChar
 vuna_Vunac_x46_Base_x46_Loc_x46_splitOnChar:
-  mov rax, 199
+  mov rax, 191
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -475,7 +475,7 @@ vuna_Vunac_x46_Base_x46_Loc_x46_splitOnChar:
   ret
 .globl vuna_Vunac_x46_Base_x46_Loc_x46_splitOnDot
 vuna_Vunac_x46_Base_x46_Loc_x46_splitOnDot:
-  mov rax, 200
+  mov rax, 192
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -491,7 +491,7 @@ vuna_Vunac_x46_Base_x46_Loc_x46_splitOnDot:
   jmp vuna_Vunac_x46_Base_x46_Loc_x46_splitOnChar
 .globl vuna_Vunac_x46_Base_x46_Loc_x46_splitLastDot
 vuna_Vunac_x46_Base_x46_Loc_x46_splitLastDot:
-  mov rax, 201
+  mov rax, 193
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -562,7 +562,7 @@ vuna_Vunac_x46_Base_x46_Loc_x46_splitLastDot:
   ret
 .globl vuna_Vunac_x46_Base_x46_Loc_x46_dotsRest
 vuna_Vunac_x46_Base_x46_Loc_x46_dotsRest:
-  mov rax, 202
+  mov rax, 194
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -634,7 +634,7 @@ vuna_Vunac_x46_Base_x46_Loc_x46_dotsRest:
   ret
 .globl vuna_Vunac_x46_Base_x46_Loc_x46_joinDots
 vuna_Vunac_x46_Base_x46_Loc_x46_joinDots:
-  mov rax, 203
+  mov rax, 195
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -686,7 +686,7 @@ vuna_Vunac_x46_Base_x46_Loc_x46_joinDots:
   jmp rt_strConcatMany
 .globl vuna_Vunac_x46_Base_x46_Loc_x46_lastSegGo
 vuna_Vunac_x46_Base_x46_Loc_x46_lastSegGo:
-  mov rax, 204
+  mov rax, 196
   mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
@@ -808,7 +808,7 @@ vuna_Vunac_x46_Base_x46_Loc_x46_lastSegGo:
   ret
 .globl vuna_Vunac_x46_Base_x46_Loc_x46_lastSeg
 vuna_Vunac_x46_Base_x46_Loc_x46_lastSeg:
-  mov rax, 205
+  mov rax, 197
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -843,7 +843,7 @@ vuna_Vunac_x46_Base_x46_Loc_x46_lastSeg:
   jmp vuna_Vunac_x46_Base_x46_Loc_x46_lastSegGo
 .globl vuna_Vunac_x46_Base_x46_Loc_x46_prefixOfNameGo
 vuna_Vunac_x46_Base_x46_Loc_x46_prefixOfNameGo:
-  mov rax, 206
+  mov rax, 198
   mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
@@ -912,7 +912,7 @@ vuna_Vunac_x46_Base_x46_Loc_x46_prefixOfNameGo:
   ret
 .globl vuna_Vunac_x46_Base_x46_Loc_x46_prefixOfName
 vuna_Vunac_x46_Base_x46_Loc_x46_prefixOfName:
-  mov rax, 207
+  mov rax, 199
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -947,7 +947,7 @@ vuna_Vunac_x46_Base_x46_Loc_x46_prefixOfName:
   jmp vuna_Vunac_x46_Base_x46_Loc_x46_prefixOfNameGo
 .globl vuna_Vunac_x46_Base_x46_Loc_x46_slashRest
 vuna_Vunac_x46_Base_x46_Loc_x46_slashRest:
-  mov rax, 208
+  mov rax, 200
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1019,7 +1019,7 @@ vuna_Vunac_x46_Base_x46_Loc_x46_slashRest:
   ret
 .globl vuna_Vunac_x46_Base_x46_Loc_x46_joinSlashes
 vuna_Vunac_x46_Base_x46_Loc_x46_joinSlashes:
-  mov rax, 209
+  mov rax, 201
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1071,7 +1071,7 @@ vuna_Vunac_x46_Base_x46_Loc_x46_joinSlashes:
   jmp rt_strConcatMany
 .globl vuna_Vunac_x46_Base_x46_Loc_x46_joinArrows
 vuna_Vunac_x46_Base_x46_Loc_x46_joinArrows:
-  mov rax, 210
+  mov rax, 202
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1138,7 +1138,7 @@ vuna_Vunac_x46_Base_x46_Loc_x46_joinArrows:
   ret
 .globl vuna_Vunac_x46_Base_x46_Loc_x46_splitPathAt
 vuna_Vunac_x46_Base_x46_Loc_x46_splitPathAt:
-  mov rax, 211
+  mov rax, 203
   mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
@@ -1249,7 +1249,7 @@ vuna_Vunac_x46_Base_x46_Loc_x46_splitPathAt:
   ret
 .globl vuna_Vunac_x46_Base_x46_Loc_x46_baseName
 vuna_Vunac_x46_Base_x46_Loc_x46_baseName:
-  mov rax, 212
+  mov rax, 204
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1277,7 +1277,7 @@ vuna_Vunac_x46_Base_x46_Loc_x46_baseName:
   ret
 .globl vuna_Vunac_x46_Base_x46_Loc_x46_dropPastSlash
 vuna_Vunac_x46_Base_x46_Loc_x46_dropPastSlash:
-  mov rax, 213
+  mov rax, 205
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1327,7 +1327,7 @@ vuna_Vunac_x46_Base_x46_Loc_x46_dropPastSlash:
   ret
 .globl vuna_Vunac_x46_Base_x46_Loc_x46_parentOfPath
 vuna_Vunac_x46_Base_x46_Loc_x46_parentOfPath:
-  mov rax, 214
+  mov rax, 206
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1451,7 +1451,7 @@ vuna_Vunac_x46_Base_x46_Loc_x46_parentOfPath:
   ret
 .globl vuna_Vunac_x46_Base_x46_Loc_x46_normalizeSegments
 vuna_Vunac_x46_Base_x46_Loc_x46_normalizeSegments:
-  mov rax, 215
+  mov rax, 207
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -1644,7 +1644,7 @@ vuna_Vunac_x46_Base_x46_Loc_x46_normalizeSegments:
   ret
 .globl vuna_Vunac_x46_Base_x46_Loc_x46_normalizePath
 vuna_Vunac_x46_Base_x46_Loc_x46_normalizePath:
-  mov rax, 216
+  mov rax, 208
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1817,7 +1817,7 @@ vuna_Vunac_x46_Base_x46_Loc_x46_normalizePath:
   ret
 .globl vuna_Vunac_x46_Base_x46_Loc_x46_joinPath
 vuna_Vunac_x46_Base_x46_Loc_x46_joinPath:
-  mov rax, 217
+  mov rax, 209
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1858,7 +1858,7 @@ vuna_Vunac_x46_Base_x46_Loc_x46_joinPath:
   jmp vuna_Vunac_x46_Base_x46_Loc_x46_normalizePath
 .globl vuna_Vunac_x46_Base_x46_Loc_x46_stripPathPrefix
 vuna_Vunac_x46_Base_x46_Loc_x46_stripPathPrefix:
-  mov rax, 218
+  mov rax, 210
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1940,7 +1940,7 @@ vuna_Vunac_x46_Base_x46_Loc_x46_stripPathPrefix:
   ret
 .globl vuna_Vunac_x46_Base_x46_Loc_x46_stripRootsPath
 vuna_Vunac_x46_Base_x46_Loc_x46_stripRootsPath:
-  mov rax, 219
+  mov rax, 211
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2008,7 +2008,7 @@ vuna_Vunac_x46_Base_x46_Loc_x46_stripRootsPath:
   ret
 .globl vuna_Vunac_x46_Base_x46_Loc_x46_stripDotSlashPath
 vuna_Vunac_x46_Base_x46_Loc_x46_stripDotSlashPath:
-  mov rax, 220
+  mov rax, 212
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2052,7 +2052,7 @@ vuna_Vunac_x46_Base_x46_Loc_x46_stripDotSlashPath:
   ret
 .globl vuna_Vunac_x46_Base_x46_Loc_x46_locationPathUnder
 vuna_Vunac_x46_Base_x46_Loc_x46_locationPathUnder:
-  mov rax, 221
+  mov rax, 213
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2079,7 +2079,7 @@ vuna_Vunac_x46_Base_x46_Loc_x46_locationPathUnder:
   jmp vuna_Vunac_x46_Base_x46_Loc_x46_stripDotSlashPath
 .globl vuna_Vunac_x46_Base_x46_Loc_x46_prefixLen2
 vuna_Vunac_x46_Base_x46_Loc_x46_prefixLen2:
-  mov rax, 222
+  mov rax, 214
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2163,7 +2163,7 @@ vuna_Vunac_x46_Base_x46_Loc_x46_prefixLen2:
   ret
 .globl vuna_Vunac_x46_Base_x46_Loc_x46__similarName
 vuna_Vunac_x46_Base_x46_Loc_x46__similarName:
-  mov rax, 223
+  mov rax, 215
   mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
@@ -2267,7 +2267,7 @@ vuna_Vunac_x46_Base_x46_Loc_x46__similarName:
   ret
 .globl vuna_Vunac_x46_Base_x46_Loc_x46_suggest
 vuna_Vunac_x46_Base_x46_Loc_x46_suggest:
-  mov rax, 224
+  mov rax, 216
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2335,7 +2335,7 @@ vuna_Vunac_x46_Base_x46_Loc_x46_suggest:
   ret
 .globl vuna_Vunac_x46_Base_x46_Loc_x46_posLine
 vuna_Vunac_x46_Base_x46_Loc_x46_posLine:
-  mov rax, 225
+  mov rax, 217
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2358,7 +2358,7 @@ vuna_Vunac_x46_Base_x46_Loc_x46_posLine:
   ret
 .globl vuna_Vunac_x46_Base_x46_Loc_x46_posCol
 vuna_Vunac_x46_Base_x46_Loc_x46_posCol:
-  mov rax, 226
+  mov rax, 218
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2381,7 +2381,7 @@ vuna_Vunac_x46_Base_x46_Loc_x46_posCol:
   ret
 .globl vuna_Vunac_x46_Base_x46_Loc_x46_posOffset
 vuna_Vunac_x46_Base_x46_Loc_x46_posOffset:
-  mov rax, 227
+  mov rax, 219
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2404,7 +2404,7 @@ vuna_Vunac_x46_Base_x46_Loc_x46_posOffset:
   ret
 .globl vuna_Vunac_x46_Base_x46_Loc_x46_posEndOffset
 vuna_Vunac_x46_Base_x46_Loc_x46_posEndOffset:
-  mov rax, 228
+  mov rax, 220
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2425,7 +2425,7 @@ vuna_Vunac_x46_Base_x46_Loc_x46_posEndOffset:
   ret
 .globl vuna_Vunac_x46_Base_x46_Loc_x46_spanFile
 vuna_Vunac_x46_Base_x46_Loc_x46_spanFile:
-  mov rax, 229
+  mov rax, 221
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2450,7 +2450,7 @@ vuna_Vunac_x46_Base_x46_Loc_x46_spanFile:
   ret
 .globl vuna_Vunac_x46_Base_x46_Loc_x46_spanStartLine
 vuna_Vunac_x46_Base_x46_Loc_x46_spanStartLine:
-  mov rax, 230
+  mov rax, 222
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2475,7 +2475,7 @@ vuna_Vunac_x46_Base_x46_Loc_x46_spanStartLine:
   ret
 .globl vuna_Vunac_x46_Base_x46_Loc_x46_isSpanEmpty
 vuna_Vunac_x46_Base_x46_Loc_x46_isSpanEmpty:
-  mov rax, 231
+  mov rax, 223
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2505,7 +2505,7 @@ vuna_Vunac_x46_Base_x46_Loc_x46_isSpanEmpty:
   jmp rt_eq_int
 .globl vuna_Vunac_x46_Base_x46_Loc_x46_spanStartCol
 vuna_Vunac_x46_Base_x46_Loc_x46_spanStartCol:
-  mov rax, 232
+  mov rax, 224
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2530,7 +2530,7 @@ vuna_Vunac_x46_Base_x46_Loc_x46_spanStartCol:
   ret
 .globl vuna_Vunac_x46_Base_x46_Loc_x46_spanEndLine
 vuna_Vunac_x46_Base_x46_Loc_x46_spanEndLine:
-  mov rax, 233
+  mov rax, 225
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2555,7 +2555,7 @@ vuna_Vunac_x46_Base_x46_Loc_x46_spanEndLine:
   ret
 .globl vuna_Vunac_x46_Base_x46_Loc_x46_spanEndCol
 vuna_Vunac_x46_Base_x46_Loc_x46_spanEndCol:
-  mov rax, 234
+  mov rax, 226
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2580,7 +2580,7 @@ vuna_Vunac_x46_Base_x46_Loc_x46_spanEndCol:
   ret
 .globl vuna_Vunac_x46_Base_x46_Loc_x46_spanStartOffset
 vuna_Vunac_x46_Base_x46_Loc_x46_spanStartOffset:
-  mov rax, 235
+  mov rax, 227
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2605,7 +2605,7 @@ vuna_Vunac_x46_Base_x46_Loc_x46_spanStartOffset:
   ret
 .globl vuna_Vunac_x46_Base_x46_Loc_x46_spanEndOffset
 vuna_Vunac_x46_Base_x46_Loc_x46_spanEndOffset:
-  mov rax, 236
+  mov rax, 228
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2628,7 +2628,7 @@ vuna_Vunac_x46_Base_x46_Loc_x46_spanEndOffset:
   ret
 .globl vuna_Vunac_x46_Base_x46_Loc_x46_spanAtName
 vuna_Vunac_x46_Base_x46_Loc_x46_spanAtName:
-  mov rax, 237
+  mov rax, 229
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp

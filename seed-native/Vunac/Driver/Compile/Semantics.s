@@ -21,7 +21,7 @@
 .section .text
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_maybeSemanticText
 vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_maybeSemanticText:
-  mov rax, 6865
+  mov rax, 6527
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -54,7 +54,7 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_maybeSemanticText:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_depSemanticText
 vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_depSemanticText:
-  mov rax, 6866
+  mov rax, 6528
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -124,7 +124,7 @@ vuna_gv_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_depSemanticText:
   jmp vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_depSemanticText
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_manifestSemanticText
 vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_manifestSemanticText:
-  mov rax, 6867
+  mov rax, 6529
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -250,7 +250,7 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_manifestSemanticText:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_depPackagesOf
 vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_depPackagesOf:
-  mov rax, 6868
+  mov rax, 6530
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -273,7 +273,7 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_depPackagesOf:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_collectDepPackages
 vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_collectDepPackages:
-  mov rax, 6869
+  mov rax, 6531
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -435,7 +435,7 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_collectDepPackages:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_allNamesIn
 vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_allNamesIn:
-  mov rax, 6870
+  mov rax, 6532
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -489,7 +489,7 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_allNamesIn:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_depPackageList
 vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_depPackageList:
-  mov rax, 6871
+  mov rax, 6533
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -540,7 +540,7 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_depPackageList:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_depPackageCount
 vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_depPackageCount:
-  mov rax, 6872
+  mov rax, 6534
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp

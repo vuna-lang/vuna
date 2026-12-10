@@ -2,7 +2,7 @@
 .section .text
 .globl vuna_Base_x46_Data_x46_Sort_x46_lenIntGo
 vuna_Base_x46_Data_x46_Sort_x46_lenIntGo:
-  mov rax, 155
+  mov rax, 148
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -49,25 +49,9 @@ vuna_Base_x46_Data_x46_Sort_x46_lenIntGo:
   add rsp, 8
   pop rbx
   ret
-.globl vuna_Base_x46_Data_x46_Sort_x46_lenInt
-vuna_Base_x46_Data_x46_Sort_x46_lenInt:
-  mov rax, 156
-  mov [rip + rt_alloc_owner], rax
-  push rbp
-  mov rbp, rsp
-  sub rsp, 16
-  mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-16], rdi
-  .p2align 4
-  .L5:
-  mov rdi, 0
-  mov rsi, [rbp-16]
-  mov rsp, rbp
-  pop rbp
-  jmp vuna_Base_x46_Data_x46_Sort_x46_lenIntGo
 .globl vuna_Base_x46_Data_x46_Sort_x46_sortedBy
 vuna_Base_x46_Data_x46_Sort_x46_sortedBy:
-  mov rax, 157
+  mov rax, 149
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -77,7 +61,7 @@ vuna_Base_x46_Data_x46_Sort_x46_sortedBy:
   mov qword ptr [rbp-56], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
-  .L6:
+  .L5:
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov qword ptr [rbp-32], rax
@@ -85,7 +69,7 @@ vuna_Base_x46_Data_x46_Sort_x46_sortedBy:
   mov rax, [rdx]
   mov qword ptr [rbp-40], rax
   cmp qword ptr [rbp-40], 1
-  jne .L7
+  jne .L6
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
@@ -96,7 +80,7 @@ vuna_Base_x46_Data_x46_Sort_x46_sortedBy:
   mov rax, [rdx]
   mov qword ptr [rbp-72], rax
   cmp qword ptr [rbp-72], 1
-  jne .L9
+  jne .L8
   mov rdx, [rbp-64]
   mov rax, [rdx+8]
   mov qword ptr [rbp-80], rax
@@ -113,7 +97,7 @@ vuna_Base_x46_Data_x46_Sort_x46_sortedBy:
   mov rax, [rbp-96]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L11
+  jne .L10
   mov rsi, [rbp-104]
   mov qword ptr [rbp-104], 0
   mov rdx, [rbp-112]
@@ -121,8 +105,8 @@ vuna_Base_x46_Data_x46_Sort_x46_sortedBy:
   mov rdi, [rbp-96]
   mov r11, [rdi]
   call r11
-  jmp .L12
-  .L11:
+  jmp .L11
+  .L10:
   mov rax, [rbp-112]
   push rax
   mov rax, [rbp-104]
@@ -132,10 +116,10 @@ vuna_Base_x46_Data_x46_Sort_x46_sortedBy:
   mov rdi, [rbp-96]
   call rt_apply
   add rsp, 16
-  .L12:
+  .L11:
   test rax, rax
-  je .L13
-  .L12x:
+  je .L12
+  .L11x:
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], rax
   mov rax, [rbp-80]
@@ -152,38 +136,38 @@ vuna_Base_x46_Data_x46_Sort_x46_sortedBy:
   mov rax, [rbp-128]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-24], rdx
-  jmp .L6
-  .L13:
+  jmp .L5
+  .L12:
   mov rax, 0
-  .L14:
-  jmp .L10
-  .L9:
-  cmp qword ptr [rbp-72], 0
-  jne .L15
-  .L9x:
-  mov rax, 1
-  jmp .L16
-  .L15:
-  call rt_trap_impossible
-  .L16:
-  .L10:
-  jmp .L8
-  .L7:
-  cmp qword ptr [rbp-40], 0
-  jne .L17
-  .L7x:
-  mov rax, 1
-  jmp .L18
-  .L17:
-  call rt_trap_impossible
-  .L18:
+  .L13:
+  jmp .L9
   .L8:
+  cmp qword ptr [rbp-72], 0
+  jne .L14
+  .L8x:
+  mov rax, 1
+  jmp .L15
+  .L14:
+  call rt_trap_impossible
+  .L15:
+  .L9:
+  jmp .L7
+  .L6:
+  cmp qword ptr [rbp-40], 0
+  jne .L16
+  .L6x:
+  mov rax, 1
+  jmp .L17
+  .L16:
+  call rt_trap_impossible
+  .L17:
+  .L7:
   mov rsp, rbp
   pop rbp
   ret
 .globl vuna_Base_x46_Data_x46_Sort_x46_shortList
 vuna_Base_x46_Data_x46_Sort_x46_shortList:
-  mov rax, 158
+  mov rax, 150
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -196,7 +180,7 @@ vuna_Base_x46_Data_x46_Sort_x46_shortList:
   mov qword ptr [rbp-16], 0
   mov rbx, rdi
   mov qword ptr [rbp-24], rsi
-  .L19:
+  .L18:
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov qword ptr [rbp-32], rax
@@ -204,34 +188,34 @@ vuna_Base_x46_Data_x46_Sort_x46_shortList:
   mov rax, [rdx]
   mov qword ptr [rbp-40], rax
   cmp qword ptr [rbp-40], 1
-  jne .L20
+  jne .L19
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
   test rbx, rbx
-  jg .L22
+  jg .L21
   mov rax, 0
-  jmp .L23
-  .L22:
+  jmp .L22
+  .L21:
   sub rbx, 1
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
   mov qword ptr [rbp-24], rax
-  jmp .L19
-  .L23:
-  jmp .L21
-  .L20:
+  jmp .L18
+  .L22:
+  jmp .L20
+  .L19:
   cmp qword ptr [rbp-40], 0
-  jne .L24
-  .L20x:
+  jne .L23
+  .L19x:
   mov rax, 1
-  jmp .L25
-  .L24:
+  jmp .L24
+  .L23:
   call rt_trap_impossible
-  .L25:
-  .L21:
+  .L24:
+  .L20:
   mov rsp, rbp
   pop rbp
   add rsp, 8
@@ -239,7 +223,7 @@ vuna_Base_x46_Data_x46_Sort_x46_shortList:
   ret
 .globl vuna_Base_x46_Data_x46_Sort_x46_insertBy
 vuna_Base_x46_Data_x46_Sort_x46_insertBy:
-  mov rax, 159
+  mov rax, 151
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -249,7 +233,7 @@ vuna_Base_x46_Data_x46_Sort_x46_insertBy:
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
-  .L26:
+  .L25:
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov qword ptr [rbp-40], rax
@@ -257,7 +241,7 @@ vuna_Base_x46_Data_x46_Sort_x46_insertBy:
   mov rax, [rdx]
   mov qword ptr [rbp-48], rax
   cmp qword ptr [rbp-48], 1
-  jne .L27
+  jne .L26
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
   mov qword ptr [rbp-56], rax
@@ -273,7 +257,7 @@ vuna_Base_x46_Data_x46_Sort_x46_insertBy:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L29
+  jne .L28
   mov rsi, [rbp-80]
   mov qword ptr [rbp-80], 0
   mov rdx, [rbp-88]
@@ -282,8 +266,8 @@ vuna_Base_x46_Data_x46_Sort_x46_insertBy:
   mov qword ptr [rbp-72], 0
   mov r11, [rdi]
   call r11
-  jmp .L30
-  .L29:
+  jmp .L29
+  .L28:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -293,10 +277,10 @@ vuna_Base_x46_Data_x46_Sort_x46_insertBy:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L30:
+  .L29:
   test rax, rax
-  je .L31
-  .L30x:
+  je .L30
+  .L29x:
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov qword ptr [rbp-96], rax
@@ -331,8 +315,8 @@ vuna_Base_x46_Data_x46_Sort_x46_insertBy:
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-136], 0
-  jmp .L32
-  .L31:
+  jmp .L31
+  .L30:
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
   mov qword ptr [rbp-144], rax
@@ -355,12 +339,12 @@ vuna_Base_x46_Data_x46_Sort_x46_insertBy:
   mov qword ptr [rbp-152], 0
   mov qword ptr [rdx+16], rax
   mov rax, rdx
-  .L32:
-  jmp .L28
-  .L27:
+  .L31:
+  jmp .L27
+  .L26:
   cmp qword ptr [rbp-48], 0
-  jne .L33
-  .L27x:
+  jne .L32
+  .L26x:
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov qword ptr [rbp-168], rax
@@ -378,17 +362,17 @@ vuna_Base_x46_Data_x46_Sort_x46_insertBy:
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-184], 0
-  jmp .L34
-  .L33:
+  jmp .L33
+  .L32:
   call rt_trap_impossible
-  .L34:
-  .L28:
+  .L33:
+  .L27:
   mov rsp, rbp
   pop rbp
   ret
 .globl vuna_Base_x46_Data_x46_Sort_x46_insertionSortBy
 vuna_Base_x46_Data_x46_Sort_x46_insertionSortBy:
-  mov rax, 160
+  mov rax, 152
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -396,7 +380,7 @@ vuna_Base_x46_Data_x46_Sort_x46_insertionSortBy:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
-  .L35:
+  .L34:
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov qword ptr [rbp-32], rax
@@ -404,7 +388,7 @@ vuna_Base_x46_Data_x46_Sort_x46_insertionSortBy:
   mov rax, [rdx]
   mov qword ptr [rbp-40], rax
   cmp qword ptr [rbp-40], 1
-  jne .L36
+  jne .L35
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
@@ -430,22 +414,22 @@ vuna_Base_x46_Data_x46_Sort_x46_insertionSortBy:
   mov rsp, rbp
   pop rbp
   jmp vuna_Base_x46_Data_x46_Sort_x46_insertBy
-  .L36:
+  .L35:
   cmp qword ptr [rbp-40], 0
-  jne .L38
-  .L36x:
+  jne .L37
+  .L35x:
   lea rax, [rip + rt_zero_ctor]
-  jmp .L39
-  .L38:
-  call rt_trap_impossible
-  .L39:
+  jmp .L38
   .L37:
+  call rt_trap_impossible
+  .L38:
+  .L36:
   mov rsp, rbp
   pop rbp
   ret
 .globl vuna_Base_x46_Data_x46_Sort_x46_revOnto
 vuna_Base_x46_Data_x46_Sort_x46_revOnto:
-  mov rax, 161
+  mov rax, 153
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -454,7 +438,7 @@ vuna_Base_x46_Data_x46_Sort_x46_revOnto:
   mov qword ptr [rbp-56], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
-  .L40:
+  .L39:
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
   mov qword ptr [rbp-32], rax
@@ -462,7 +446,7 @@ vuna_Base_x46_Data_x46_Sort_x46_revOnto:
   mov rax, [rdx]
   mov qword ptr [rbp-40], rax
   cmp qword ptr [rbp-40], 1
-  jne .L41
+  jne .L40
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
@@ -483,24 +467,24 @@ vuna_Base_x46_Data_x46_Sort_x46_revOnto:
   mov rax, [rbp-72]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-24], rdx
-  jmp .L40
-  .L41:
+  jmp .L39
+  .L40:
   cmp qword ptr [rbp-40], 0
-  jne .L43
-  .L41x:
+  jne .L42
+  .L40x:
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
-  jmp .L44
-  .L43:
-  call rt_trap_impossible
-  .L44:
+  jmp .L43
   .L42:
+  call rt_trap_impossible
+  .L43:
+  .L41:
   mov rsp, rbp
   pop rbp
   ret
 .globl vuna_Base_x46_Data_x46_Sort_x46_splitHalves
 vuna_Base_x46_Data_x46_Sort_x46_splitHalves:
-  mov rax, 162
+  mov rax, 154
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -511,7 +495,7 @@ vuna_Base_x46_Data_x46_Sort_x46_splitHalves:
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
-  .L45:
+  .L44:
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov qword ptr [rbp-40], rax
@@ -519,7 +503,7 @@ vuna_Base_x46_Data_x46_Sort_x46_splitHalves:
   mov rax, [rdx]
   mov qword ptr [rbp-48], rax
   cmp qword ptr [rbp-48], 1
-  jne .L46
+  jne .L45
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
   mov qword ptr [rbp-56], rax
@@ -530,7 +514,7 @@ vuna_Base_x46_Data_x46_Sort_x46_splitHalves:
   mov rax, [rdx]
   mov qword ptr [rbp-80], rax
   cmp qword ptr [rbp-80], 0
-  jne .L48
+  jne .L47
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
   mov qword ptr [rbp-88], rax
@@ -565,11 +549,11 @@ vuna_Base_x46_Data_x46_Sort_x46_splitHalves:
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-128], 0
-  jmp .L49
-  .L48:
+  jmp .L48
+  .L47:
   cmp qword ptr [rbp-80], 1
-  jne .L50
-  .L48x:
+  jne .L49
+  .L47x:
   mov rdx, [rbp-72]
   mov rax, [rdx+8]
   mov qword ptr [rbp-136], rax
@@ -607,16 +591,16 @@ vuna_Base_x46_Data_x46_Sort_x46_splitHalves:
   mov qword ptr [rbp-24], rdx
   mov rax, [rbp-144]
   mov qword ptr [rbp-32], rax
-  jmp .L45
-  .L50:
-  call rt_trap_impossible
-  .L51:
+  jmp .L44
   .L49:
-  jmp .L47
-  .L46:
+  call rt_trap_impossible
+  .L50:
+  .L48:
+  jmp .L46
+  .L45:
   cmp qword ptr [rbp-48], 0
-  jne .L52
-  .L46x:
+  jne .L51
+  .L45x:
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
   mov qword ptr [rbp-200], rax
@@ -635,17 +619,17 @@ vuna_Base_x46_Data_x46_Sort_x46_splitHalves:
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-216], 0
-  jmp .L53
-  .L52:
+  jmp .L52
+  .L51:
   call rt_trap_impossible
-  .L53:
-  .L47:
+  .L52:
+  .L46:
   mov rsp, rbp
   pop rbp
   ret
 .globl vuna_Base_x46_Data_x46_Sort_x46_mergeOnto
 vuna_Base_x46_Data_x46_Sort_x46_mergeOnto:
-  mov rax, 163
+  mov rax, 155
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -655,14 +639,14 @@ vuna_Base_x46_Data_x46_Sort_x46_mergeOnto:
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   mov qword ptr [rbp-40], rcx
-  .L54:
+  .L53:
   mov rax, [rbp-32]
   mov qword ptr [rbp-48], rax
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-56], rax
   cmp qword ptr [rbp-56], 1
-  jne .L55
+  jne .L54
   mov rdx, [rbp-48]
   mov rax, [rdx+8]
   mov qword ptr [rbp-64], rax
@@ -676,7 +660,7 @@ vuna_Base_x46_Data_x46_Sort_x46_mergeOnto:
   mov rax, [rdx]
   mov qword ptr [rbp-88], rax
   cmp qword ptr [rbp-88], 1
-  jne .L57
+  jne .L56
   mov rdx, [rbp-80]
   mov rax, [rdx+8]
   mov qword ptr [rbp-96], rax
@@ -692,7 +676,7 @@ vuna_Base_x46_Data_x46_Sort_x46_mergeOnto:
   mov rax, [rbp-112]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L59
+  jne .L58
   mov rsi, [rbp-120]
   mov qword ptr [rbp-120], 0
   mov rdx, [rbp-128]
@@ -700,8 +684,8 @@ vuna_Base_x46_Data_x46_Sort_x46_mergeOnto:
   mov rdi, [rbp-112]
   mov r11, [rdi]
   call r11
-  jmp .L60
-  .L59:
+  jmp .L59
+  .L58:
   mov rax, [rbp-128]
   push rax
   mov rax, [rbp-120]
@@ -711,10 +695,10 @@ vuna_Base_x46_Data_x46_Sort_x46_mergeOnto:
   mov rdi, [rbp-112]
   call rt_apply
   add rsp, 16
-  .L60:
+  .L59:
   test rax, rax
-  je .L61
-  .L60x:
+  je .L60
+  .L59x:
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], rax
   mov rax, [rbp-64]
@@ -749,8 +733,8 @@ vuna_Base_x46_Data_x46_Sort_x46_mergeOnto:
   mov rax, [rbp-168]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-40], rdx
-  jmp .L54
-  .L61:
+  jmp .L53
+  .L60:
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], rax
   mov rax, [rbp-96]
@@ -785,42 +769,42 @@ vuna_Base_x46_Data_x46_Sort_x46_mergeOnto:
   mov rax, [rbp-104]
   mov qword ptr [rbp-104], 0
   mov qword ptr [rbp-40], rax
-  jmp .L54
-  .L57:
+  jmp .L53
+  .L56:
   cmp qword ptr [rbp-88], 0
-  jne .L63
-  .L57x:
+  jne .L62
+  .L56x:
   mov rdi, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rsi, [rbp-32]
   mov rsp, rbp
   pop rbp
   jmp vuna_Base_x46_Data_x46_Sort_x46_revOnto
-  .L63:
+  .L62:
   call rt_trap_impossible
-  .L64:
-  .L58:
-  jmp .L56
-  .L55:
+  .L63:
+  .L57:
+  jmp .L55
+  .L54:
   cmp qword ptr [rbp-56], 0
-  jne .L65
-  .L55x:
+  jne .L64
+  .L54x:
   mov rdi, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rsi, [rbp-40]
   mov rsp, rbp
   pop rbp
   jmp vuna_Base_x46_Data_x46_Sort_x46_revOnto
-  .L65:
+  .L64:
   call rt_trap_impossible
-  .L66:
-  .L56:
+  .L65:
+  .L55:
   mov rsp, rbp
   pop rbp
   ret
 .globl vuna_Base_x46_Data_x46_Sort_x46_msort
 vuna_Base_x46_Data_x46_Sort_x46_msort:
-  mov rax, 164
+  mov rax, 156
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -836,21 +820,21 @@ vuna_Base_x46_Data_x46_Sort_x46_msort:
   mov qword ptr [rbp-16], rdi
   mov rbx, rsi
   mov qword ptr [rbp-32], rdx
-  .L67:
+  .L66:
   test rbx, rbx
-  jg .L68
-  .L67x:
+  jg .L67
+  .L66x:
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
-  jmp .L69
-  .L68:
+  jmp .L68
+  .L67:
   mov rax, [rbp-32]
   mov qword ptr [rbp-40], rax
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-48], rax
   cmp qword ptr [rbp-48], 1
-  jne .L70
+  jne .L69
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
   mov qword ptr [rbp-40], 0
@@ -860,7 +844,7 @@ vuna_Base_x46_Data_x46_Sort_x46_msort:
   mov rax, [rdx]
   mov qword ptr [rbp-80], rax
   cmp qword ptr [rbp-80], 1
-  jne .L72
+  jne .L71
   mov rdx, [rbp-72]
   mov rax, [rdx+8]
   mov qword ptr [rbp-72], 0
@@ -933,29 +917,29 @@ vuna_Base_x46_Data_x46_Sort_x46_msort:
   add rsp, 8
   pop rbx
   jmp vuna_Base_x46_Data_x46_Sort_x46_mergeOnto
-  .L72:
+  .L71:
   cmp qword ptr [rbp-80], 0
-  jne .L74
-  .L72x:
+  jne .L73
+  .L71x:
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
-  jmp .L75
-  .L74:
-  call rt_trap_impossible
-  .L75:
+  jmp .L74
   .L73:
-  jmp .L71
-  .L70:
-  cmp qword ptr [rbp-48], 0
-  jne .L76
-  .L70x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L77
-  .L76:
   call rt_trap_impossible
-  .L77:
-  .L71:
+  .L74:
+  .L72:
+  jmp .L70
   .L69:
+  cmp qword ptr [rbp-48], 0
+  jne .L75
+  .L69x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L76
+  .L75:
+  call rt_trap_impossible
+  .L76:
+  .L70:
+  .L68:
   mov rsp, rbp
   pop rbp
   add rsp, 8
@@ -963,7 +947,7 @@ vuna_Base_x46_Data_x46_Sort_x46_msort:
   ret
 .globl vuna_Base_x46_Data_x46_Sort_x46_sortBy
 vuna_Base_x46_Data_x46_Sort_x46_sortBy:
-  mov rax, 165
+  mov rax, 157
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -971,26 +955,26 @@ vuna_Base_x46_Data_x46_Sort_x46_sortBy:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
-  .L78:
+  .L77:
   mov rdi, [rbp-16]
   mov rsi, [rbp-24]
   call vuna_Base_x46_Data_x46_Sort_x46_sortedBy
   test rax, rax
-  je .L79
+  je .L78
   mov rax, [rbp-24]
-  jmp .L80
-  .L79:
+  jmp .L79
+  .L78:
   mov rdi, 16
   mov rsi, [rbp-24]
   call vuna_Base_x46_Data_x46_Sort_x46_shortList
   test rax, rax
-  je .L81
+  je .L80
   mov rdi, [rbp-16]
   mov rsi, [rbp-24]
   mov rsp, rbp
   pop rbp
   jmp vuna_Base_x46_Data_x46_Sort_x46_insertionSortBy
-  .L81:
+  .L80:
   mov rax, [rbp-16]
   mov qword ptr [rbp-32], rax
   mov rdi, 0
@@ -1005,12 +989,12 @@ vuna_Base_x46_Data_x46_Sort_x46_sortBy:
   mov rsp, rbp
   pop rbp
   jmp vuna_Base_x46_Data_x46_Sort_x46_msort
-  .L80:
+  .L79:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Data_x46_Sort_x46_mergeSort_lam84
-vuna_Base_x46_Data_x46_Sort_x46_mergeSort_lam84:
+.globl vuna_Base_x46_Data_x46_Sort_x46_mergeSort_lam83
+vuna_Base_x46_Data_x46_Sort_x46_mergeSort_lam83:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1036,7 +1020,7 @@ vuna_Base_x46_Data_x46_Sort_x46_mergeSort_lam84:
   ret
 .globl vuna_Base_x46_Data_x46_Sort_x46_mergeSort
 vuna_Base_x46_Data_x46_Sort_x46_mergeSort:
-  mov rax, 166
+  mov rax, 158
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1044,10 +1028,10 @@ vuna_Base_x46_Data_x46_Sort_x46_mergeSort:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
-  .L83:
+  .L82:
   call rt_alloc32
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Data_x46_Sort_x46_mergeSort_lam84]
+  lea rax, [rip + vuna_Base_x46_Data_x46_Sort_x46_mergeSort_lam83]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -1061,121 +1045,4 @@ vuna_Base_x46_Data_x46_Sort_x46_mergeSort:
   mov rsp, rbp
   pop rbp
   jmp vuna_Base_x46_Data_x46_Sort_x46_sortBy
-.globl vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9360_lam86
-vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9360_lam86:
-  push rbp
-  mov rbp, rsp
-  sub rsp, 48
-  mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-48], 0
-  mov qword ptr [rbp-16], rsi
-  mov qword ptr [rbp-24], rdx
-  mov rax, rsi
-  mov qword ptr [rbp-32], rax
-  mov rax, rdx
-  mov qword ptr [rbp-40], rax
-  mov rdi, [rbp-32]
-  mov rsi, rax
-  mov rsp, rbp
-  pop rbp
-  jmp vuna_Core_x46__x60__x61__x36_s9361
-  mov rsp, rbp
-  pop rbp
-  ret
-.globl vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9360_lam91
-vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9360_lam91:
-  push rbp
-  mov rbp, rsp
-  sub rsp, 48
-  mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-48], 0
-  mov qword ptr [rbp-16], rsi
-  mov qword ptr [rbp-24], rdx
-  mov rax, rsi
-  mov qword ptr [rbp-32], rax
-  mov rax, rdx
-  mov qword ptr [rbp-40], rax
-  mov rdi, [rbp-32]
-  mov rsi, rax
-  mov rsp, rbp
-  pop rbp
-  jmp vuna_Core_x46__x60__x61__x36_s9361
-  mov rsp, rbp
-  pop rbp
-  ret
-.globl vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9360_lam92
-vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9360_lam92:
-  push rbp
-  mov rbp, rsp
-  sub rsp, 48
-  mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-48], 0
-  mov qword ptr [rbp-16], rsi
-  mov qword ptr [rbp-24], rdx
-  mov rax, rsi
-  mov qword ptr [rbp-32], rax
-  mov rax, rdx
-  mov qword ptr [rbp-40], rax
-  mov rdi, [rbp-32]
-  mov rsi, rax
-  mov rsp, rbp
-  pop rbp
-  jmp vuna_Core_x46__x60__x61__x36_s9361
-  mov rsp, rbp
-  pop rbp
-  ret
-.globl vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9360
-vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9360:
-  mov rax, 9267
-  mov [rip + rt_alloc_owner], rax
-  push rbp
-  mov rbp, rsp
-  sub rsp, 80
-  mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-16], rdi
-  .L85:
-  lea rax, [rip + vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9360_lam86_2]
-  mov qword ptr [rbp-24], rax
-  mov rax, [rbp-16]
-  mov qword ptr [rbp-32], rax
-  mov rdi, [rbp-24]
-  mov rsi, rax
-  call vuna_Base_x46_Data_x46_Sort_x46_sortedBy
-  test rax, rax
-  je .L87
-  mov rax, [rbp-16]
-  jmp .L88
-  .L87:
-  mov rdi, 16
-  mov rsi, [rbp-16]
-  call vuna_Base_x46_Data_x46_Sort_x46_shortList
-  test rax, rax
-  je .L89
-  lea rax, [rip + vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9360_lam91_2]
-  mov qword ptr [rbp-40], rax
-  mov rax, [rbp-16]
-  mov qword ptr [rbp-48], rax
-  mov rdi, [rbp-40]
-  mov rsi, rax
-  mov rsp, rbp
-  pop rbp
-  jmp vuna_Base_x46_Data_x46_Sort_x46_insertionSortBy
-  .L89:
-  lea rax, [rip + vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9360_lam92_2]
-  mov qword ptr [rbp-56], rax
-  mov rdi, [rbp-16]
-  call vuna_Base_x46_Data_x46_Sort_x46_lenInt
-  mov qword ptr [rbp-64], rax
-  mov rax, [rbp-16]
-  mov qword ptr [rbp-72], rax
-  mov rdi, [rbp-56]
-  mov rsi, [rbp-64]
-  mov rdx, rax
-  mov rsp, rbp
-  pop rbp
-  jmp vuna_Base_x46_Data_x46_Sort_x46_msort
-  .L88:
-  mov rsp, rbp
-  pop rbp
-  ret
 .section .note.GNU-stack,"",@progbits

@@ -2,7 +2,7 @@
 .section .text
 .globl vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtFieldMeta
 vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtFieldMeta:
-  mov rax, 2479
+  mov rax, 4650
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -39,7 +39,7 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtFieldMeta:
   jmp vuna_Vunac_x46_Base_x46_Encoding_x46_encStr
 .globl vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtDef
 vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtDef:
-  mov rax, 2480
+  mov rax, 4651
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -122,7 +122,7 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtDef:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Canonical_x46_encSpan
 vuna_Vunac_x46_Elab_x46_Canonical_x46_encSpan:
-  mov rax, 2481
+  mov rax, 4652
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -608,7 +608,7 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decSpan_lam8:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Canonical_x46_decSpan
 vuna_Vunac_x46_Elab_x46_Canonical_x46_decSpan:
-  mov rax, 2482
+  mov rax, 4653
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -645,7 +645,7 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decSpan:
   jmp vuna_Vunac_x46_Base_x46_Encoding_x46_thenPair
 .globl vuna_Vunac_x46_Elab_x46_Canonical_x46_encMaybeSpan
 vuna_Vunac_x46_Elab_x46_Canonical_x46_encMaybeSpan:
-  mov rax, 2483
+  mov rax, 4654
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -680,7 +680,7 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_encMaybeSpan:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Canonical_x46_encTelePair
 vuna_Vunac_x46_Elab_x46_Canonical_x46_encTelePair:
-  mov rax, 2484
+  mov rax, 4655
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -709,7 +709,7 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_encTelePair:
   jmp vuna_Vunac_x46_Base_x46_Encoding_x46_encStr
 .globl vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtInstSem
 vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtInstSem:
-  mov rax, 2485
+  mov rax, 4656
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -777,7 +777,7 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtInstSem:
   jmp vuna_Vunac_x46_Base_x46_Encoding_x46_encStr
 .globl vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtInst
 vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtInst:
-  mov rax, 2486
+  mov rax, 4657
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -860,7 +860,7 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtInst:
   jmp vuna_Vunac_x46_Base_x46_Encoding_x46_encStr
 .globl vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtClassSem
 vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtClassSem:
-  mov rax, 2487
+  mov rax, 4658
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -940,7 +940,7 @@ vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_encSpan:
   jmp vuna_Vunac_x46_Elab_x46_Canonical_x46_encSpan
 .globl vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtClass
 vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtClass:
-  mov rax, 2488
+  mov rax, 4659
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1046,7 +1046,7 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtClass:
   jmp vuna_Vunac_x46_Base_x46_Encoding_x46_encStr
 .globl vuna_Vunac_x46_Elab_x46_Canonical_x46_encBinder
 vuna_Vunac_x46_Elab_x46_Canonical_x46_encBinder:
-  mov rax, 2489
+  mov rax, 4660
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1075,7 +1075,7 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_encBinder:
   jmp vuna_Vunac_x46_Base_x46_Encoding_x46_encStr
 .globl vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtCtor
 vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtCtor:
-  mov rax, 2490
+  mov rax, 4661
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1139,7 +1139,7 @@ vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_encDtFieldMeta:
   jmp vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtFieldMeta
 .globl vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtData
 vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtData:
-  mov rax, 2491
+  mov rax, 4662
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1236,7 +1236,7 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtData:
   jmp vuna_Vunac_x46_Base_x46_Encoding_x46_encStr
 .globl vuna_Vunac_x46_Elab_x46_Canonical_x46_encExportEntry
 vuna_Vunac_x46_Elab_x46_Canonical_x46_encExportEntry:
-  mov rax, 2492
+  mov rax, 4663
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1286,7 +1286,7 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_encExportEntry:
   jmp vuna_Vunac_x46_Base_x46_Encoding_x46_encStr
 .globl vuna_Vunac_x46_Elab_x46_Canonical_x46_encRecordFieldMeta
 vuna_Vunac_x46_Elab_x46_Canonical_x46_encRecordFieldMeta:
-  mov rax, 2493
+  mov rax, 4664
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1332,7 +1332,7 @@ vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_encRecordFieldMeta:
   jmp vuna_Vunac_x46_Elab_x46_Canonical_x46_encRecordFieldMeta
 .globl vuna_Vunac_x46_Elab_x46_Canonical_x46_encRecordMeta
 vuna_Vunac_x46_Elab_x46_Canonical_x46_encRecordMeta:
-  mov rax, 2494
+  mov rax, 4665
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1503,7 +1503,7 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decBinder_lam33:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Canonical_x46_decBinder
 vuna_Vunac_x46_Elab_x46_Canonical_x46_decBinder:
-  mov rax, 2495
+  mov rax, 4666
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -1638,7 +1638,7 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decTelePair_lam36:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Canonical_x46_decTelePair
 vuna_Vunac_x46_Elab_x46_Canonical_x46_decTelePair:
-  mov rax, 2496
+  mov rax, 4667
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1889,7 +1889,7 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtCtor_lam39:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtCtor
 vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtCtor:
-  mov rax, 2497
+  mov rax, 4668
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2070,7 +2070,7 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtFieldMeta_lam44:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtFieldMeta
 vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtFieldMeta:
-  mov rax, 2498
+  mov rax, 4669
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2708,7 +2708,7 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtData_lam48:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtData
 vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtData:
-  mov rax, 2499
+  mov rax, 4670
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3076,7 +3076,7 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtDef_lam60:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtDef
 vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtDef:
-  mov rax, 2500
+  mov rax, 4671
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -3540,7 +3540,7 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtInst_lam71:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtInst
 vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtInst:
-  mov rax, 2501
+  mov rax, 4672
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3957,7 +3957,7 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtClass_lam79:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtClass
 vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtClass:
-  mov rax, 2502
+  mov rax, 4673
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -4200,7 +4200,7 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decExportEntry_lam88:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Canonical_x46_decExportEntry
 vuna_Vunac_x46_Elab_x46_Canonical_x46_decExportEntry:
-  mov rax, 2503
+  mov rax, 4674
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -4381,7 +4381,7 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decRecordFieldMeta_lam93:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Canonical_x46_decRecordFieldMeta
 vuna_Vunac_x46_Elab_x46_Canonical_x46_decRecordFieldMeta:
-  mov rax, 2504
+  mov rax, 4675
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -4841,7 +4841,7 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decRecordMeta_lam97:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Canonical_x46_decRecordMeta
 vuna_Vunac_x46_Elab_x46_Canonical_x46_decRecordMeta:
-  mov rax, 2505
+  mov rax, 4676
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp

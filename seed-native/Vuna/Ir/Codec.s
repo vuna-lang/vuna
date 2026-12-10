@@ -15,7 +15,7 @@
 .section .text
 .globl vuna_Vuna_x46_Ir_x46_Codec_x46_encStrs
 vuna_Vuna_x46_Ir_x46_Codec_x46_encStrs:
-  mov rax, 7072
+  mov rax, 6725
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -39,7 +39,7 @@ vuna_Vuna_x46_Ir_x46_Codec_x46_encStrs:
   jmp vuna_Vunac_x46_Base_x46_Encoding_x46_encList
 .globl vuna_Vuna_x46_Ir_x46_Codec_x46_encBools
 vuna_Vuna_x46_Ir_x46_Codec_x46_encBools:
-  mov rax, 7073
+  mov rax, 6726
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -63,7 +63,7 @@ vuna_Vuna_x46_Ir_x46_Codec_x46_encBools:
   jmp vuna_Vunac_x46_Base_x46_Encoding_x46_encList
 .globl vuna_Vuna_x46_Ir_x46_Codec_x46_encSpan
 vuna_Vuna_x46_Ir_x46_Codec_x46_encSpan:
-  mov rax, 7074
+  mov rax, 6727
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -131,7 +131,7 @@ vuna_gv_Vuna_x46_Ir_x46_Codec_x46_encSpan:
   jmp vuna_Vuna_x46_Ir_x46_Codec_x46_encSpan
 .globl vuna_Vuna_x46_Ir_x46_Codec_x46_encSpanM
 vuna_Vuna_x46_Ir_x46_Codec_x46_encSpanM:
-  mov rax, 7075
+  mov rax, 6728
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -155,7 +155,7 @@ vuna_Vuna_x46_Ir_x46_Codec_x46_encSpanM:
   jmp vuna_Vunac_x46_Base_x46_Encoding_x46_encMaybe
 .globl vuna_Vuna_x46_Ir_x46_Codec_x46_encIrTy
 vuna_Vuna_x46_Ir_x46_Codec_x46_encIrTy:
-  mov rax, 7076
+  mov rax, 6729
   mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
@@ -447,7 +447,7 @@ vuna_Vuna_x46_Ir_x46_Codec_x46_encIrTy:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Codec_x46_encIrTys
 vuna_Vuna_x46_Ir_x46_Codec_x46_encIrTys:
-  mov rax, 7077
+  mov rax, 6730
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -517,7 +517,7 @@ vuna_Vuna_x46_Ir_x46_Codec_x46_encIrTys:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Codec_x46_encIrTysGo
 vuna_Vuna_x46_Ir_x46_Codec_x46_encIrTysGo:
-  mov rax, 7078
+  mov rax, 6731
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -601,7 +601,7 @@ vuna_Vuna_x46_Ir_x46_Codec_x46_encIrTysGo:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Codec_x46_encIrTyM
 vuna_Vuna_x46_Ir_x46_Codec_x46_encIrTyM:
-  mov rax, 7079
+  mov rax, 6732
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -679,7 +679,7 @@ vuna_Vuna_x46_Ir_x46_Codec_x46_encIrTyM:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Codec_x46_encBName
 vuna_Vuna_x46_Ir_x46_Codec_x46_encBName:
-  mov rax, 7080
+  mov rax, 6733
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -777,7 +777,7 @@ vuna_Vuna_x46_Ir_x46_Codec_x46_encBName:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Codec_x46_encBinder
 vuna_Vuna_x46_Ir_x46_Codec_x46_encBinder:
-  mov rax, 7081
+  mov rax, 6734
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -834,7 +834,7 @@ vuna_Vuna_x46_Ir_x46_Codec_x46_encBinder:
   jmp vuna_Vunac_x46_Base_x46_Encoding_x46_encInt
 .globl vuna_Vuna_x46_Ir_x46_Codec_x46_encBindersGo
 vuna_Vuna_x46_Ir_x46_Codec_x46_encBindersGo:
-  mov rax, 7082
+  mov rax, 6735
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -918,7 +918,7 @@ vuna_Vuna_x46_Ir_x46_Codec_x46_encBindersGo:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Codec_x46_encBinders
 vuna_Vuna_x46_Ir_x46_Codec_x46_encBinders:
-  mov rax, 7083
+  mov rax, 6736
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -981,7 +981,7 @@ vuna_gv_Vuna_x46_Ir_x46_Codec_x46_encIrTy:
   jmp vuna_Vuna_x46_Ir_x46_Codec_x46_encIrTy
 .globl vuna_Vuna_x46_Ir_x46_Codec_x46_encAppTy
 vuna_Vuna_x46_Ir_x46_Codec_x46_encAppTy:
-  mov rax, 7084
+  mov rax, 6737
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -1093,7 +1093,7 @@ vuna_Vuna_x46_Ir_x46_Codec_x46_encAppTy:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Codec_x46_encAlt
 vuna_Vuna_x46_Ir_x46_Codec_x46_encAlt:
-  mov rax, 7085
+  mov rax, 6738
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1191,7 +1191,7 @@ vuna_Vuna_x46_Ir_x46_Codec_x46_encAlt:
   jmp vuna_Vunac_x46_Base_x46_Encoding_x46_encMaybe
 .globl vuna_Vuna_x46_Ir_x46_Codec_x46_encAlts
 vuna_Vuna_x46_Ir_x46_Codec_x46_encAlts:
-  mov rax, 7086
+  mov rax, 6739
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1261,7 +1261,7 @@ vuna_Vuna_x46_Ir_x46_Codec_x46_encAlts:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Codec_x46_encAltsGo
 vuna_Vuna_x46_Ir_x46_Codec_x46_encAltsGo:
-  mov rax, 7087
+  mov rax, 6740
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -1345,7 +1345,7 @@ vuna_Vuna_x46_Ir_x46_Codec_x46_encAltsGo:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Codec_x46_encAltM
 vuna_Vuna_x46_Ir_x46_Codec_x46_encAltM:
-  mov rax, 7088
+  mov rax, 6741
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1437,7 +1437,7 @@ vuna_Vuna_x46_Ir_x46_Codec_x46_encAltM:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Codec_x46_encFields
 vuna_Vuna_x46_Ir_x46_Codec_x46_encFields:
-  mov rax, 7089
+  mov rax, 6742
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1507,7 +1507,7 @@ vuna_Vuna_x46_Ir_x46_Codec_x46_encFields:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Codec_x46_encFieldsGo
 vuna_Vuna_x46_Ir_x46_Codec_x46_encFieldsGo:
-  mov rax, 7090
+  mov rax, 6743
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -1610,7 +1610,7 @@ vuna_Vuna_x46_Ir_x46_Codec_x46_encFieldsGo:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Codec_x46_encIr
 vuna_Vuna_x46_Ir_x46_Codec_x46_encIr:
-  mov rax, 7091
+  mov rax, 6744
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1641,7 +1641,7 @@ vuna_Vuna_x46_Ir_x46_Codec_x46_encIr:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Codec_x46_encIrCases
 vuna_Vuna_x46_Ir_x46_Codec_x46_encIrCases:
-  mov rax, 7092
+  mov rax, 6745
   mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
@@ -2845,7 +2845,7 @@ vuna_Vuna_x46_Ir_x46_Codec_x46_encIrCases:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Codec_x46_encIrs
 vuna_Vuna_x46_Ir_x46_Codec_x46_encIrs:
-  mov rax, 7093
+  mov rax, 6746
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2915,7 +2915,7 @@ vuna_Vuna_x46_Ir_x46_Codec_x46_encIrs:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Codec_x46_encIrsGo
 vuna_Vuna_x46_Ir_x46_Codec_x46_encIrsGo:
-  mov rax, 7094
+  mov rax, 6747
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -3005,7 +3005,7 @@ vuna_gv_Vuna_x46_Ir_x46_Codec_x46_encIrTys:
   jmp vuna_Vuna_x46_Ir_x46_Codec_x46_encIrTys
 .globl vuna_Vuna_x46_Ir_x46_Codec_x46_encTyDecl
 vuna_Vuna_x46_Ir_x46_Codec_x46_encTyDecl:
-  mov rax, 7095
+  mov rax, 6748
   mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
@@ -3256,7 +3256,7 @@ vuna_Vuna_x46_Ir_x46_Codec_x46_encTyDecl:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Codec_x46_encDef
 vuna_Vuna_x46_Ir_x46_Codec_x46_encDef:
-  mov rax, 7096
+  mov rax, 6749
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -3378,7 +3378,7 @@ vuna_gv_Vuna_x46_Ir_x46_Codec_x46_encDef:
   jmp vuna_Vuna_x46_Ir_x46_Codec_x46_encDef
 .globl vuna_Vuna_x46_Ir_x46_Codec_x46_encGroup
 vuna_Vuna_x46_Ir_x46_Codec_x46_encGroup:
-  mov rax, 7097
+  mov rax, 6750
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3440,7 +3440,7 @@ vuna_Vuna_x46_Ir_x46_Codec_x46_encGroup:
   jmp vuna_Vunac_x46_Base_x46_Encoding_x46_encBool
 .globl vuna_Vuna_x46_Ir_x46_Codec_x46_encEntry
 vuna_Vuna_x46_Ir_x46_Codec_x46_encEntry:
-  mov rax, 7098
+  mov rax, 6751
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3518,7 +3518,7 @@ vuna_Vuna_x46_Ir_x46_Codec_x46_encEntry:
   jmp vuna_Vuna_x46_Ir_x46_Codec_x46_encIr
 .globl vuna_Vuna_x46_Ir_x46_Codec_x46_encListFam
 vuna_Vuna_x46_Ir_x46_Codec_x46_encListFam:
-  mov rax, 7099
+  mov rax, 6752
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3555,7 +3555,7 @@ vuna_Vuna_x46_Ir_x46_Codec_x46_encListFam:
   jmp vuna_Vunac_x46_Base_x46_Encoding_x46_encStr
 .globl vuna_Vuna_x46_Ir_x46_Codec_x46_encNamedInt
 vuna_Vuna_x46_Ir_x46_Codec_x46_encNamedInt:
-  mov rax, 7100
+  mov rax, 6753
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3643,7 +3643,7 @@ vuna_gv_Vuna_x46_Ir_x46_Codec_x46_encBools:
   jmp vuna_Vuna_x46_Ir_x46_Codec_x46_encBools
 .globl vuna_Vuna_x46_Ir_x46_Codec_x46_encCtorShape
 vuna_Vuna_x46_Ir_x46_Codec_x46_encCtorShape:
-  mov rax, 7101
+  mov rax, 6754
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3741,7 +3741,7 @@ vuna_gv_Vuna_x46_Ir_x46_Codec_x46_encCtorShape:
   jmp vuna_Vuna_x46_Ir_x46_Codec_x46_encCtorShape
 .globl vuna_Vuna_x46_Ir_x46_Codec_x46_encShared
 vuna_Vuna_x46_Ir_x46_Codec_x46_encShared:
-  mov rax, 7102
+  mov rax, 6755
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3949,7 +3949,7 @@ vuna_gv_Vuna_x46_Ir_x46_Codec_x46_encEntry:
   jmp vuna_Vuna_x46_Ir_x46_Codec_x46_encEntry
 .globl vuna_Vuna_x46_Ir_x46_Codec_x46_encUnit
 vuna_Vuna_x46_Ir_x46_Codec_x46_encUnit:
-  mov rax, 7103
+  mov rax, 6756
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -4103,7 +4103,7 @@ vuna_Vuna_x46_Ir_x46_Codec_x46_encUnit:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Codec_x46_irEncoderFuel
 vuna_Vuna_x46_Ir_x46_Codec_x46_irEncoderFuel:
-  mov rax, 7104
+  mov rax, 6757
   mov [rip + rt_alloc_owner], rax
   mov rax, 16777216
   ret
@@ -4140,7 +4140,7 @@ vuna_Vuna_x46_Ir_x46_Codec_x46_encodeProgram_lam201:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Codec_x46_encodeProgram
 vuna_Vuna_x46_Ir_x46_Codec_x46_encodeProgram:
-  mov rax, 7105
+  mov rax, 6758
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp

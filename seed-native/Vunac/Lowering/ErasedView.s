@@ -21,7 +21,7 @@
 .section .text
 .globl vuna_Vunac_x46_Lowering_x46_ErasedView_x46_runtimeIndexGo
 vuna_Vunac_x46_Lowering_x46_ErasedView_x46_runtimeIndexGo:
-  mov rax, 5010
+  mov rax, 6134
   mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
@@ -107,7 +107,7 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_runtimeIndexGo:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_ErasedView_x46_runtimeIndexAt
 vuna_Vunac_x46_Lowering_x46_ErasedView_x46_runtimeIndexAt:
-  mov rax, 5011
+  mov rax, 6135
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -125,7 +125,7 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_runtimeIndexAt:
   jmp vuna_Vunac_x46_Lowering_x46_ErasedView_x46_runtimeIndexGo
 .globl vuna_Vunac_x46_Lowering_x46_ErasedView_x46_countKept
 vuna_Vunac_x46_Lowering_x46_ErasedView_x46_countKept:
-  mov rax, 5012
+  mov rax, 6136
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -181,7 +181,7 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_countKept:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_ErasedView_x46_binderKept
 vuna_Vunac_x46_Lowering_x46_ErasedView_x46_binderKept:
-  mov rax, 5013
+  mov rax, 6137
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -908,7 +908,7 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseTermIn_lam72:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseTermIn
 vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseTermIn:
-  mov rax, 5014
+  mov rax, 6138
   mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
@@ -1981,7 +1981,7 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseAlts_lam83:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseAlts
 vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseAlts:
-  mov rax, 5015
+  mov rax, 6139
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2166,7 +2166,7 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseCtorArgs_lam88:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseCtorArgs
 vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseCtorArgs:
-  mov rax, 5016
+  mov rax, 6140
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2379,7 +2379,7 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseArgs_lam97:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseArgs
 vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseArgs:
-  mov rax, 5017
+  mov rax, 6141
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -2644,7 +2644,7 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_validateErasedIn_lam143:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_ErasedView_x46_validateErasedIn
 vuna_Vunac_x46_Lowering_x46_ErasedView_x46_validateErasedIn:
-  mov rax, 5018
+  mov rax, 6142
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3182,7 +3182,7 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_validateErasedArgs_lam155:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_ErasedView_x46_validateErasedArgs
 vuna_Vunac_x46_Lowering_x46_ErasedView_x46_validateErasedArgs:
-  mov rax, 5019
+  mov rax, 6143
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3307,7 +3307,7 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_validateErasedAlts_lam161:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_ErasedView_x46_validateErasedAlts
 vuna_Vunac_x46_Lowering_x46_ErasedView_x46_validateErasedAlts:
-  mov rax, 5020
+  mov rax, 6144
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3482,7 +3482,7 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseTerm_lam165:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseTerm
 vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseTerm:
-  mov rax, 5021
+  mov rax, 6145
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp

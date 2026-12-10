@@ -33,7 +33,7 @@
 .section .text
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_severityTag
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_severityTag:
-  mov rax, 5867
+  mov rax, 4162
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -80,7 +80,7 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_severityTag:
   ret
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_tagPart
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_tagPart:
-  mov rax, 5868
+  mov rax, 4163
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -108,7 +108,7 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_tagPart:
   ret
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_spanPart
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_spanPart:
-  mov rax, 5869
+  mov rax, 4164
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -208,7 +208,7 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_spanPart:
   ret
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_spansKey
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_spansKey:
-  mov rax, 5870
+  mov rax, 4165
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -266,7 +266,7 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_spansKey:
   ret
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_diagKey
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_diagKey:
-  mov rax, 5871
+  mov rax, 4166
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -335,7 +335,7 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_diagKey:
   ret
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_dedupeGo
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_dedupeGo:
-  mov rax, 5872
+  mov rax, 4167
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -366,7 +366,7 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_dedupeGo:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, rax
   mov rdx, [rbp-24]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9344
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9053
   mov qword ptr [rbp-80], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -446,7 +446,7 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_dedupeGo:
   ret
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_dedupeWarnings
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_dedupeWarnings:
-  mov rax, 5873
+  mov rax, 4168
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -462,7 +462,7 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_dedupeWarnings:
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-32]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9333
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9042
   mov qword ptr [rbp-48], rax
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-56], rax

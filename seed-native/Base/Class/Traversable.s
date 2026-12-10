@@ -2,7 +2,7 @@
 .section .text
 .globl vuna_Base_x46_Class_x46_Traversable_x46_mapM
 vuna_Base_x46_Class_x46_Traversable_x46_mapM:
-  mov rax, 73
+  mov rax, 66
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp

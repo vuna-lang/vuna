@@ -279,7 +279,7 @@
 .section .text
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgCodeText
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgCodeText:
-  mov rax, 1537
+  mov rax, 1262
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -288,14 +288,13 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgCodeText:
   mov qword ptr [rbp-16], rdi
   .p2align 4
   .L0:
-  mov rdi, [rip + rt_caf_Show_3e145ddacaf73fcb_Vunac_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Package_x36_46_x36_PkgCode]
-  mov rsi, [rbp-16]
+  mov rdi, [rbp-16]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Core_x46_show
+  jmp vuna_Core_x46_show_x36_s9076
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgCodeOf
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgCodeOf:
-  mov rax, 1538
+  mov rax, 1263
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -906,7 +905,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgCodeOf:
   ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgTemplate
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgTemplate:
-  mov rax, 1539
+  mov rax, 1264
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -1247,7 +1246,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgTemplate:
   ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgDesc
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgDesc:
-  mov rax, 1540
+  mov rax, 1265
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -1588,7 +1587,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgDesc:
   ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgMsg
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgMsg:
-  mov rax, 1541
+  mov rax, 1266
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1634,7 +1633,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgMsg:
   jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_diagNoLoc
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgSpan
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgSpan:
-  mov rax, 1542
+  mov rax, 1267
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1702,7 +1701,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgSpan:
   ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_atSpan
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_atSpan:
-  mov rax, 1543
+  mov rax, 1268
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1773,7 +1772,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_atSpan:
   ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgAt
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgAt:
-  mov rax, 1544
+  mov rax, 1269
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1809,7 +1808,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgAt:
   ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgPath
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgPath:
-  mov rax, 1545
+  mov rax, 1270
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1829,7 +1828,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgPath:
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgAt
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgNoLoc
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgNoLoc:
-  mov rax, 1546
+  mov rax, 1271
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1864,7 +1863,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgNoLoc:
   ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgNoLoc1
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgNoLoc1:
-  mov rax, 1547
+  mov rax, 1272
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1893,7 +1892,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgNoLoc1:
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgNoLoc
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgAt1
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgAt1:
-  mov rax, 1548
+  mov rax, 1273
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1930,7 +1929,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgAt1:
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgAt
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgAt2
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgAt2:
-  mov rax, 1549
+  mov rax, 1274
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1977,7 +1976,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgAt2:
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgAt
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgPath0
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgPath0:
-  mov rax, 1550
+  mov rax, 1275
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2001,7 +2000,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgPath0:
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgPath
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgPath1
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgPath1:
-  mov rax, 1551
+  mov rax, 1276
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2034,7 +2033,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgPath1:
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgPath
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgInvalid
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgInvalid:
-  mov rax, 1552
+  mov rax, 1277
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2070,16 +2069,10 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgInvalid:
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgNoLoc
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_allPkgCodes
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_allPkgCodes:
-  mov rax, 1553
+  mov rax, 1278
   mov [rip + rt_alloc_owner], rax
-  push rbp
-  mov rbp, rsp
-  sub rsp, 16
-  mov qword ptr [rbp-8], 0
-  mov rdi, [rip + rt_caf_Enumerate_6f4d383ea39441f9_Vunac_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Package_x36_46_x36_PkgCode]
-  mov rsp, rbp
-  pop rbp
-  jmp vuna_Base_x46_Class_x46_Enumerate_x46_allValues
+  mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9077]
+  ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgAll_lam298
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgAll_lam298:
   push rbp
@@ -2111,7 +2104,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgAll_lam298:
   ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgAll
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgAll:
-  mov rax, 1554
+  mov rax, 1279
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp

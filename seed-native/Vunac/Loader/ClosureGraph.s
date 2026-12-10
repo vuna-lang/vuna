@@ -6,7 +6,7 @@
 .section .text
 .globl vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_depsReadyGo
 vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_depsReadyGo:
-  mov rax, 1990
+  mov rax, 1161
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -76,7 +76,7 @@ vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_depsReadyGo:
   ret
 .globl vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_depsReady
 vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_depsReady:
-  mov rax, 1991
+  mov rax, 1162
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -187,7 +187,7 @@ vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoLayersGo_lam22:
   ret
 .globl vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoLayersGo
 vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoLayersGo:
-  mov rax, 1992
+  mov rax, 1163
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -369,7 +369,7 @@ vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoLayersGo:
   ret
 .globl vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoLayers
 vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoLayers:
-  mov rax, 1993
+  mov rax, 1164
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -416,7 +416,7 @@ vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoLayers:
   jmp vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoLayersGo
 .globl vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_findByName
 vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_findByName:
-  mov rax, 1994
+  mov rax, 1165
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -512,7 +512,7 @@ vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_findByName:
   ret
 .globl vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoVisit
 vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoVisit:
-  mov rax, 1995
+  mov rax, 1166
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -760,7 +760,7 @@ vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoVisit:
   ret
 .globl vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoVisitAll
 vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoVisitAll:
-  mov rax, 1996
+  mov rax, 1167
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -893,7 +893,7 @@ vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoVisitAll:
   ret
 .globl vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoOrderBy
 vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoOrderBy:
-  mov rax, 1997
+  mov rax, 1168
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -946,7 +946,7 @@ vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoOrderBy:
   jmp vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
 .globl vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_cmName
 vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_cmName:
-  mov rax, 1998
+  mov rax, 1169
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp

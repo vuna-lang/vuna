@@ -2,7 +2,7 @@
 .section .text
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_builtinIfacesForCodegen
 vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_builtinIfacesForCodegen:
-  mov rax, 6782
+  mov rax, 6456
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -20,7 +20,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_builtinIfacesForCodegen:
   jmp vuna_Vunac_x46_Driver_x46_Iface_x46_restoreDefLocsSpans
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_assembleWithIfaces
 vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_assembleWithIfaces:
-  mov rax, 6783
+  mov rax, 6457
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -194,7 +194,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_elabProgramWithIfaces_lam3:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_elabProgramWithIfaces
 vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_elabProgramWithIfaces:
-  mov rax, 6784
+  mov rax, 6458
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -263,7 +263,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_elabProgramWithIfaces:
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_withBuiltinProgram
 vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_withBuiltinProgram:
-  mov rax, 6785
+  mov rax, 6459
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -309,7 +309,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_elabProgramWithBuiltin_lam6:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_elabProgramWithBuiltin
 vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_elabProgramWithBuiltin:
-  mov rax, 6786
+  mov rax, 6460
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp

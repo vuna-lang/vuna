@@ -36,7 +36,7 @@
 .section .text
 .globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_buildRule
 vuna_Vunac_x46_Base_x46_GitIgnore_x46_buildRule:
-  mov rax, 2205
+  mov rax, 1976
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -163,7 +163,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_buildRule:
   ret
 .globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_parseGitignoreLine
 vuna_Vunac_x46_Base_x46_GitIgnore_x46_parseGitignoreLine:
-  mov rax, 2206
+  mov rax, 1977
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -385,7 +385,7 @@ vuna_gv_Vunac_x46_Base_x46_GitIgnore_x46_parseGitignoreLine:
   jmp vuna_Vunac_x46_Base_x46_GitIgnore_x46_parseGitignoreLine
 .globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_parseGitignore
 vuna_Vunac_x46_Base_x46_GitIgnore_x46_parseGitignore:
-  mov rax, 2207
+  mov rax, 1978
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -428,7 +428,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_parseGitignore:
   jmp vuna_Base_x46_Data_x46_List_x46_mapMaybe
 .globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_trimTrailingSlash
 vuna_Vunac_x46_Base_x46_GitIgnore_x46_trimTrailingSlash:
-  mov rax, 2208
+  mov rax, 1979
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -487,7 +487,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_trimTrailingSlash:
   ret
 .globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_ancestorChain
 vuna_Vunac_x46_Base_x46_GitIgnore_x46_ancestorChain:
-  mov rax, 2209
+  mov rax, 1980
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -901,7 +901,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam46:
   ret
 .globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot
 vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot:
-  mov rax, 2210
+  mov rax, 1981
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1583,7 +1583,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam75:
   ret
 .globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile
 vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile:
-  mov rax, 2211
+  mov rax, 1982
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1643,7 +1643,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile:
   ret
 .globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_relUnder
 vuna_Vunac_x46_Base_x46_GitIgnore_x46_relUnder:
-  mov rax, 2212
+  mov rax, 1983
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2023,7 +2023,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam106:
   ret
 .globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain
 vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain:
-  mov rax, 2213
+  mov rax, 1984
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2571,7 +2571,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam118:
   ret
 .globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt
 vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt:
-  mov rax, 2214
+  mov rax, 1985
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2662,7 +2662,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextEff_lam125:
   ret
 .globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextEff
 vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextEff:
-  mov rax, 2215
+  mov rax, 1986
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2691,7 +2691,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextEff:
   ret
 .globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignorePathOf
 vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignorePathOf:
-  mov rax, 2216
+  mov rax, 1987
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2735,7 +2735,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignorePathOf:
   ret
 .globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_stripBase
 vuna_Vunac_x46_Base_x46_GitIgnore_x46_stripBase:
-  mov rax, 2217
+  mov rax, 1988
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2848,7 +2848,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_stripBase:
   ret
 .globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_matchSegmentChars
 vuna_Vunac_x46_Base_x46_GitIgnore_x46_matchSegmentChars:
-  mov rax, 2218
+  mov rax, 1989
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -3012,7 +3012,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_matchSegmentChars:
   ret
 .globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_matchSegmentStar
 vuna_Vunac_x46_Base_x46_GitIgnore_x46_matchSegmentStar:
-  mov rax, 2219
+  mov rax, 1990
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -3079,7 +3079,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_matchSegmentStar:
   ret
 .globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_matchSegment
 vuna_Vunac_x46_Base_x46_GitIgnore_x46_matchSegment:
-  mov rax, 2220
+  mov rax, 1991
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3130,7 +3130,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_matchSegment:
   jmp vuna_Vunac_x46_Base_x46_GitIgnore_x46_matchSegmentChars
 .globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_matchSegments
 vuna_Vunac_x46_Base_x46_GitIgnore_x46_matchSegments:
-  mov rax, 2221
+  mov rax, 1992
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3239,7 +3239,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_matchSegments:
   ret
 .globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_matchAnySegments
 vuna_Vunac_x46_Base_x46_GitIgnore_x46_matchAnySegments:
-  mov rax, 2222
+  mov rax, 1993
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3317,7 +3317,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_matchAnySegments:
   ret
 .globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_ruleMatches
 vuna_Vunac_x46_Base_x46_GitIgnore_x46_ruleMatches:
-  mov rax, 2223
+  mov rax, 1994
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3443,7 +3443,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_ruleMatches:
   ret
 .globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_lastMatch
 vuna_Vunac_x46_Base_x46_GitIgnore_x46_lastMatch:
-  mov rax, 2224
+  mov rax, 1995
   mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
@@ -3520,7 +3520,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_lastMatch:
   ret
 .globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_isIgnored
 vuna_Vunac_x46_Base_x46_GitIgnore_x46_isIgnored:
-  mov rax, 2225
+  mov rax, 1996
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
