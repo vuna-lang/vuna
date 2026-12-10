@@ -7,7 +7,6 @@ packages/cli/test/cases/118_lint_exclude
 packages/cli/test/cases/119_class_alias
 packages/cli/test/cases/121_sigint_exits
 packages/cli/test/cases/122_fixture_input
-packages/cli/test/cases/14_cli
 packages/cli/test/cases/17_diagnostics
 packages/cli/test/cases/28_packages
 packages/cli/test/cases/28_packages_b

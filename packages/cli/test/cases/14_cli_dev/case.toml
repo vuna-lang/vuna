@@ -1,0 +1,51 @@
+[case]
+id = "steps_native/14_cli_dev"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+requires-env = ["VUNA_DEV"]
+
+[policy]
+timeout = 300
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA_DEV\" --help | grep -q \"开发与维护\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA_DEV\" map find --help | grep -q \"vuna-dev map find\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA_DEV\" map | grep -q \"Base.Data.Bool\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA_DEV\" map find Base.Data.Bool.Bool | grep -q \"Base.Data.Bool.Bool\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA_DEV\" map search Bool | grep -q \"Base.Data.Bool.Bool\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA_DEV\" --help | grep -q \"源码索引\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA_DEV\" errors --help | grep -q \"errors explain\"'"]
+merge = true
+timeout = 300
+exit = 0
+

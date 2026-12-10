@@ -1,0 +1,14 @@
+[case]
+id = "steps_native/14_cli_lint_noarg"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[policy]
+timeout = 300
+[[observe]]
+exec = ["sh", "-c", "sh -c 'mkdir -p \"$TMPDIR/nolint\"; cd \"$TMPDIR/nolint\" && \"$VUNA\" lint >/dev/null 2>&1'"]
+merge = true
+timeout = 300
+exit = 2
+
