@@ -25,7 +25,7 @@
 | `Vuna.Fmt` / `Vuna.Lint` / `Vuna.Toolchain.Doc` / … | `fmt` / `lint` / `toolchain` | 工具实现 |
 
 命令实现只调用 `Vuna.Toolchain.Commands.parseCmdArgs`：flag 表来自命令表，未知 flag 的校验与
-帮助文本不会各写一份。新增命令 = 命令表一条 + Registry 一条；`packages/cli/test/cases/14_cli_*/case.toml`
+帮助文本不会各写一份。新增命令 = 命令表一条 + Registry 一条；`packages/cli/tests/cases/14_cli_*/case.toml`
 逐条跑 `vuna help <path>` 与分组命令，漏接线会红。
 
 ## 插件发现
@@ -120,7 +120,7 @@ vuna help [<command>...]
 ```
 
 `vuna check` 的检查面：`--lib`（默认，库面）、`--app`（`app/Main.vuna` 入口）、`--tests`
-（`test/` 用例，测试上下文）、`--all`（三者全开）；多个 flag 可叠加，例如
+（`tests/` 用例，测试上下文）、`--all`（三者全开）；多个 flag 可叠加，例如
 `--lib --app` 只查库面 + 入口。没有 `[export]` 也没有 `lib/` 的纯入口包在未给 scope flag
 时回退到 `--app`。
 

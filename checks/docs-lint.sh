@@ -76,10 +76,10 @@ while IFS= read -r p; do
     *'<'* | *'>'* | *'*'* | *'{'* | *'}'* | *'...'* | *'–'*) continue ;;
     docs/api.html | docs/.generated/* | */.output/* | */.vuna/*) continue ;;
   esac
-  # 只查仓库根下的真实路径；包内相对路径（cases/…、compiler/test/…）是示意，不是
+  # 只查仓库根下的真实路径；包内相对路径（cases/…、compiler/tests/…）是示意，不是
   # 从仓库根可解析的引用。
   case "$p" in
-    packages/* | docs/* | checks/* | nix/* | scripts/* | test/* | bench/* | wasm-host/* | vscode/* | seed-native/*) ;;
+    packages/* | docs/* | checks/* | nix/* | scripts/* | bench/* | wasm-host/* | vscode/* | seed-native/*) ;;
     *) continue ;;
   esac
   case "$p" in

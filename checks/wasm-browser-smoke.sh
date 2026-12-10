@@ -59,11 +59,11 @@ done
 if [ -n "${VUNA_PLAYWRIGHT:-}" ]; then
   # 用命令替换收集输出（`>file` 重定向下 Playwright 的 chromium 包装脚本会挂住）。
   browser_log=""
-  if browser_log="$(node test/suite/fixtures/wasm_js_host/browser.mjs \
+  if browser_log="$(node packages/vunac/tests/fixtures/wasm_js_host/browser.mjs \
     "$tmp/host/out/main.wasm" --expect 'hi2
 ' 2>&1)"; then
     printf '%s\n' "$browser_log" | sed 's/^/     /'
-    if browser_log="$(node test/suite/fixtures/wasm_js_host/browser.mjs \
+    if browser_log="$(node packages/vunac/tests/fixtures/wasm_js_host/browser.mjs \
       "$tmp/mixed/out/main.wasm" --expect 'done4
 ' 2>&1)"; then
       printf '%s\n' "$browser_log" | sed 's/^/     /'

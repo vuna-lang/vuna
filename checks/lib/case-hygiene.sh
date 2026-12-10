@@ -21,7 +21,7 @@ in_baseline() {
   grep -qxF "$1" "$base"
 }
 
-for f in packages/*/test/cases/*/case.toml; do
+for f in packages/*/tests/cases/*/case.toml; do
   [ -e "$f" ] || continue
   dir=$(dirname "$f")
   in_baseline "$dir" && continue

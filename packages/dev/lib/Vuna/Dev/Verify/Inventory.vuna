@@ -83,12 +83,12 @@ inventoryCaseOf json =
                           Just
                             $ InventoryCase id cost (mapMaybe jsonAsStr areas) (backendsOf json) 0
 
--- | 内部：贴实测权重（`.local/test-suite/costs.tsv` 覆盖 `test/suite/costs.baseline`）。
+-- | 内部：贴实测权重（`.local/test-suite/costs.tsv` 覆盖 `checks/ledger/costs.baseline`）。
 attachWeights : Member nFs FsOp r => Registry -> List InventoryCase -> Eff r (List InventoryCase)
 attachWeights reg cases =
   do
     local <- readCostFile "${reg.registryRoot}/.local/test-suite/costs.tsv"
-    baseline <- readCostFile "${reg.registryRoot}/test/suite/costs.baseline"
+    baseline <- readCostFile "${reg.registryRoot}/checks/ledger/costs.baseline"
     let table = append local baseline
     pure (map (weightOfCase table) cases)
 

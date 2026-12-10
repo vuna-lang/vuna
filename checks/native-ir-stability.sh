@@ -25,9 +25,9 @@ RUNS=${VUNA_IR_STABILITY_RUNS:-24}
 GC_MIN=${VUNA_IR_STABILITY_GC_MIN:-1048576}
 FIXTURE=${VUNA_IR_STABILITY_FIXTURE:-36_eff_pure_entry}
 repo=$(pwd)
-while [ ! -f "$repo/test/features.toml" ]; do
+while [ ! -f "$repo/checks/ledger/features.toml" ]; do
   if [ "$repo" = / ]; then
-    echo "native-ir-stability: 找不到 test/features.toml（请在仓库根运行）" >&2
+    echo "native-ir-stability: 找不到 checks/ledger/features.toml（请在仓库根运行）" >&2
     exit 2
   fi
   repo=$(dirname "$repo")

@@ -60,7 +60,7 @@ wasm 后端插件在 `packages/target-wasm`，native 后端在
 
 包级 check 的检查面由 `--lib` / `--app` / `--tests` 选择（默认 `--lib`，多个 flag 可叠加，
 `--all` 打开全部）：`--lib` 以 `[export].modules` 为根，没有 `[export]` 的入口包以 `lib/`
-全部模块为根；`--app` 检查 `app/Main.vuna`；`--tests` 用测试上下文检查 `test/Typed/*.vuna`。
+全部模块为根；`--app` 检查 `app/Main.vuna`；`--tests` 用测试上下文检查 `tests/Typed/*.vuna`。
 未给 scope flag 时默认 `--lib`；纯入口包（没有 `[export]` 也没有 `lib/`）回退 `--app`。
 
 单文件夹具没有单独的加载路径：它按最近 `vuna.toml` 取包上下文（无 manifest 为 base-only），

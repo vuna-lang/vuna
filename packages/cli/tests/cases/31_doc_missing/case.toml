@@ -1,0 +1,18 @@
+[case]
+id = "steps_native/31_doc_missing"
+executor = "Exec.Doc"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+input-package = "packages/toolchain/tests/cases/doc/03_missing"
+params = { op = "check-missing" }
+exit = 1
+out-contains = ["missing docstring: Demo.Missing.needDoc"]

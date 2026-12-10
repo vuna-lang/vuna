@@ -42,10 +42,10 @@ TOML 子集支持子表、引号段名（`[releases."1.2.0"]`）、点键、内�
   `packages/vunac`），不要求是根目录的直接子目录。本仓库的成员统一放在 `packages/` 下；
   新增包 = 在 `packages/` 下建目录并在 `[workspace].members` 加一行。
 - **每包固定三目录**：`lib/`（库模块根）、`app/`（本包模块根，入口恒为 `app/Main.vuna`）、
-  `test/`（测试模块）。依赖只向下流：`app`/`test` 可用本包 `lib` + 依赖包 `lib`；
+  `tests/`（测试模块）。依赖只向下流：`app`/`test` 可用本包 `lib` + 依赖包 `lib`；
   `lib/` 不能 import 本包 `app/`（`LD_ModuleNotFound`，消息只列库根）；可执行包里模块名
   `Main` 保留给入口（`LD_ReservedEntryModule`）。入口 `Main` 是普通模块：写接口、参与
-  `[layers]`、可被同包 `app/` 与 `test/` import；`main` 是私有程序入口绑定，不在导出面。
+  `[layers]`、可被同包 `app/` 与 `tests/` import；`main` 是私有程序入口绑定，不在导出面。
   依赖包之间是 DAG（循环依赖报错）。包内容收集（`check` / 内容摘要 / 语义身份）遵守
   `.gitignore`，并跳过生成物目录（`.output`、`.vuna`、`node_modules` 等）：被忽略的源文件
   不进入包内容，生成物与包状态不会改变包摘要。
@@ -67,7 +67,7 @@ TOML 子集支持子表、引号段名（`[releases."1.2.0"]`）、点键、内�
 | --- | --- |
 | `lib/` | `[dependencies]` |
 | `app/` | `[dependencies]` + `[app-dependencies]` |
-| `test/` | `[dependencies]` + `[app-dependencies]` + `[test-dependencies]` |
+| `tests/` | `[dependencies]` + `[app-dependencies]` + `[test-dependencies]` |
 
 - `app/` 模块与入口额外可见本包 `app/` 根；库模块看不到 `app/` 与 `[app-dependencies]`。
 - 跨包只有 `lib/` 可见；`[app-dependencies]` / `[test-dependencies]` **不传递**给依赖方，
@@ -210,7 +210,7 @@ modules = ["My.Lib", "My.Lib.Internal"]
 
 | 名称 | 输入 | 用途 | 何时变 |
 | --- | --- | --- | --- |
-| **内容摘要** `contentHash` | `vuna.toml` + `lib/**/*.vuna` + `app/**/*.vuna` + `test/**/*.vuna` 的 `(相对路径, 字节)`，按路径升序 | 不可变源的完整性校验（manifest 的 `hash`）、包对象地址 | 任何文件字节变化（含注释、测试） |
+| **内容摘要** `contentHash` | `vuna.toml` + `lib/**/*.vuna` + `app/**/*.vuna` + `tests/**/*.vuna` 的 `(相对路径, 字节)`，按路径升序 | 不可变源的完整性校验（manifest 的 `hash`）、包对象地址 | 任何文件字节变化（含注释、测试） |
 | **语义身份** `identityHash` | 包名 + `[export]` + 各依赖的 `(别名, 摘要)` + 每个文件的 `(路径, 内容摘要)` | 分发/pin 身份：manifest `identity`、registry 条目、`vuna deps pin` 写回、fetch/check 校验；**不参与缓存失效** | 声明面或任何源码语义变化 |
 
 规范编码在 `Vunac.Frontend.Canonical.Pkg`（codec `pkg-source 1`，原子文法同

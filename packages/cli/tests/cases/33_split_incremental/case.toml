@@ -1,0 +1,43 @@
+[case]
+id = "steps_native/33_split_incremental"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "compile", "$VUNA_SUITE_ROOT/packages/cli/tests/cases/packages/01_workspace", "$TMPDIR/d"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "cd \"$TMPDIR/d\" && sh build.sh bin/prog 2>&1"]
+merge = true
+exit = 0
+out-contains = ["compiled 6 of 6"]
+
+[[observe]]
+exec = ["sh", "-c", "cd \"$TMPDIR/d\" && sh build.sh bin/prog 2>&1"]
+merge = true
+exit = 0
+out-contains = ["compiled 0 of 6"]
+
+[[observe]]
+exec = ["sh", "-c", "printf '\\n# incremental probe\\n' >>\"$TMPDIR/d/Vuna/Hello.s\""]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "cd \"$TMPDIR/d\" && sh build.sh bin/prog 2>&1"]
+merge = true
+exit = 0
+out-contains = ["compiled 1 of 6"]
+
+[[observe]]
+exec = ["sh", "-c", "cd \"$TMPDIR/d\" && ./bin/prog"]
+merge = true
+exit = 0
+out-equals-file = "$VUNA_SUITE_ROOT/packages/cli/tests/cases/packages/01_workspace/expected.out"

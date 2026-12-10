@@ -1,4 +1,4 @@
--- | `test/cases/<name>/case.toml` 侧车：把声明式 case 解析成执行器输入与 `Expect`。
+-- | `tests/cases/<name>/case.toml` 侧车：把声明式 case 解析成执行器输入与 `Expect`。
 --
 -- 解析只读 TOML 与目录路径，不执行；执行由 `Test.Runner` 的 sidecar case body 完成。
 module Test.App.CaseToml where

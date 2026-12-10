@@ -197,9 +197,9 @@ Host / Schedule / Engine / Report / Bundle / Project / Property，lib 只依赖 
 `packages/vunac/app/Main.vuna` 同时是 `vunac` 插件入口（与自举 stage-1 同一产物，`--vuna-describe` 供入口收集命令面）；
 `seed-native/` = 提交入库的 native 信任锚点（生成物，禁止手改、别读）；`wasm-host/` = wasm 产物的
 WASI preview1 宿主（Node / 浏览器共用）与 Node loader；`checks/` = 门禁登记（`cases/` + `meta.toml`）、
-入口脚本（POSIX sh）、共享实现（`lib/`）与基线（`data/`）；`test/` = 仓库测试账本（`features.toml`、`ledger.toml`、`suite/` 全局名单）；
-各包 `test/` = 夹具与 `vuna test` 单元测试；family manifest 在
-`test/cases/<family>/case.toml`（case 在其 `family/<case>/`）；`bench/`（仓库根）= 生成程序与编译器基准；
+入口脚本（POSIX sh）、共享实现（`lib/`）与基线（`data/`）与测试账本（`ledger/`：`features.toml`、`ledger.toml`、`costs.baseline` 等全局名单）；
+各包 `tests/` = 夹具与 `vuna test` 单元测试；family manifest 在
+`tests/cases/<family>/case.toml`（case 在其 `family/<case>/`）；`bench/`（仓库根）= 生成程序与编译器基准；
 `.agents/` = AI 规则与技能；`vscode/` = VSCode 扩展（高亮 + LSP +
 lint/fmt/check/build，`dist/` 提交）；`nix/` = 构建图（`build/`）+ CI 门禁（`checks/`）+
 seed 工具（`nix/seed/`）+ 开发工具（`tools/`）；`docs/` = 分层文档。

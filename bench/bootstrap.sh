@@ -337,7 +337,7 @@ find seed-ocaml -path seed-ocaml/.vuna-build -prune -o -type f -name '*.ml' -exe
 printf 'main : Int\nmain = 40 + 2\n' >tiny.vuna
 measure tiny_compile "$SELF_BIN" compile --no-print tiny.vuna "$WORK/tinyout"
 # DT 精化 + 擦除 codegen 基准（单文件，Pi + 类型擦除；唯一 codegen 路径）
-measure dt_elab "$SELF_BIN" compile --no-print packages/vunac/test/cases/dt/family/03_compose/03_compose.vuna "$WORK/dtelab"
+measure dt_elab "$SELF_BIN" compile --no-print packages/vunac/tests/cases/dt/family/03_compose/03_compose.vuna "$WORK/dtelab"
 
 # ---- family 批量编译（单次计时，内部循环） --------------------------------
 cat >"$WORK/family.sh" <<'EOS'
@@ -346,7 +346,7 @@ set -u
 rm -rf "$FAMILY_OUT"
 mkdir -p "$FAMILY_OUT"
 : >"$FAMILY_FAIL"
-for f in packages/vunac/test/cases/dt/family/*/*.vuna; do
+for f in packages/vunac/tests/cases/dt/family/*/*.vuna; do
   out="$FAMILY_OUT/$(basename "$f" .vuna)"
   if ! "$FAMILY_BIN" compile --no-print "$f" "$out" >>"$FAMILY_LOG" 2>&1; then
     printf '%s\n' "$f" >>"$FAMILY_FAIL"
@@ -363,7 +363,7 @@ export FAMILY_FAIL=$WORK/family.fail
 : >"$WORK/family.fail"
 measure family_compile bash "$WORK/family.sh"
 
-FAMILY_TOTAL=$(printf '%s\n' packages/vunac/test/cases/dt/family/*/*.vuna | wc -l | tr -d ' ')
+FAMILY_TOTAL=$(printf '%s\n' packages/vunac/tests/cases/dt/family/*/*.vuna | wc -l | tr -d ' ')
 FAMILY_FAILS=$(wc -l <"$WORK/family.fail" | tr -d ' ')
 FAMILY_OK=$((FAMILY_TOTAL - FAMILY_FAILS))
 

@@ -44,14 +44,14 @@ while IFS= read -r file; do
     wasm-host/*)
       add area:codegen-wasm
       ;;
-    test/*|bench/*)
+    tests/*|bench/*)
       add area:tests
       ;;
-    packages/vunac/test/*)
+    packages/vunac/tests/*)
       add pkg:compiler
       add area:tests
       ;;
-    packages/*/test/*)
+    packages/*/tests/*)
       pkg=${file#packages/}
       pkg=${pkg%%/*}
       add "pkg:$pkg"

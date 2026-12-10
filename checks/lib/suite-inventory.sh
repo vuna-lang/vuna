@@ -3,9 +3,9 @@
 # `[test.family.*]`。
 #
 # 这里不跑 case，只校验结构：
-#   * 不允许残留 `packages/*/test/suite.toml` 或根 `test/suite.toml`；
+#   * 不允许残留 `packages/*/tests/suite.toml`；
 #   * 每个 family manifest 必须声明非空 `[case].areas`（PR 切片选择依据）；
-#   * `test/ledger.toml` 必须带 `[min_cases]`（计数由 test-inventory 校验）。
+#   * `checks/ledger/ledger.toml` 必须带 `[min_cases]`（计数由 test-inventory 校验）。
 set -eu
 
 root=$(pwd)
@@ -13,14 +13,14 @@ cd "$root"
 
 bad=0
 
-for stale in test/suite.toml packages/*/test/suite.toml; do
+for stale in packages/*/tests/suite.toml; do
   [ -e "$stale" ] || continue
   echo "suite-inventory: stale suite file: $stale（family 配置应进 family case.toml）" >&2
   bad=1
 done
 
 found=0
-for manifest in packages/*/test/cases/*/case.toml; do
+for manifest in packages/*/tests/cases/*/case.toml; do
   [ -f "$manifest" ] || continue
   grep -q '^\[family\]$' "$manifest" || continue
   found=$((found + 1))
@@ -43,8 +43,8 @@ if [ "$found" -eq 0 ]; then
   bad=1
 fi
 
-if [ ! -f test/ledger.toml ] || ! grep -q '^\[min_cases\]' test/ledger.toml; then
-  echo "suite-inventory: test/ledger.toml missing [min_cases]" >&2
+if [ ! -f checks/ledger/ledger.toml ] || ! grep -q '^\[min_cases\]' checks/ledger/ledger.toml; then
+  echo "suite-inventory: checks/ledger/ledger.toml missing [min_cases]" >&2
   bad=1
 fi
 

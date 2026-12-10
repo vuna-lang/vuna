@@ -11,7 +11,7 @@
 -- 并给出可操作错误，补全只是建议，不改变语义。
 --
 -- 纯部分（`argKindOf` / `moduleNameOf` / `splitLastSlash`）与宿主部分分离，便于用
--- `test/cases/repl/app/Main.vuna` 直接单测；多匹配补最长公共前缀、唯一匹配直接补全的语义由
+-- `tests/cases/repl/app/Main.vuna` 直接单测；多匹配补最长公共前缀、唯一匹配直接补全的语义由
 -- [Vuna.Repl.Edit] 保持（本模块只给候选池）。
 module Vuna.Repl.Complete where
 

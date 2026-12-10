@@ -36,10 +36,10 @@
 ## 分类细则
 
 - **源代码（`packages/vunac/`、`packages/base/`、`packages/cli/`）**：上面的表全部适用。删行是安全的。
-- **测试夹具（`test/cases/**/*.vuna`）**：注释只写「这条用例锁什么行为」。
+- **测试夹具（`tests/cases/**/*.vuna`）**：注释只写「这条用例锁什么行为」。
   **行数不可变**——`.diag.json` 里存了 `(line, col)`，改写必须就地替换，不能增删行
   （需要增删时同步重新 `--bless-diag`）。
-- **`packages/*/test/cases/<name>/case.toml`**：头注释只写章节主题与断言面。
+- **`packages/*/tests/cases/<name>/case.toml`**：头注释只写章节主题与断言面。
 - **用户可见字符串**（诊断模板 `tcTemplate`/`cgTemplate`、CLI `help`/`--help`、
   `errors.md` 文案）：不得出现编号；诊断消息描述的是**规则本身**
   （「case on Bool accepts only True, False, or variable patterns」），不是「哪个里程碑还没做完」。

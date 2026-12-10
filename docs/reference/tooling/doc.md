@@ -184,10 +184,10 @@ vuna-dev map search --type "a -> a"
 | `Vuna.Toolchain.Search.Run` | `vuna-dev map search` 参数与输出 |
 | `Vuna.Toolkit.Index.*` | 符号索引 v3、`symDoc` / `symType` / `modDoc`（模块文档） |
 
-语料：`packages/cli/test/Exec/Doc.vuna`（`cases/31_doc_exec`）、`packages/cli/test/Exec/Search.vuna`
-（`cases/40_search`）、`packages/toolkit/test/Typed/Index.vuna`；LSP hover 见
-`packages/lsp/test/cases/*/case.toml`（`Exec.Lsp` 表驱动）与
-`packages/lsp/test/Typed/Transport.vuna`（typed 传输 case）。
+语料：`packages/cli/tests/Exec/Doc.vuna`（`cases/31_doc_exec`）、`packages/cli/tests/Exec/Search.vuna`
+（`cases/40_search`）、`packages/toolkit/tests/Typed/Index.vuna`；LSP hover 见
+`packages/lsp/tests/cases/*/case.toml`（`Exec.Lsp` 表驱动）与
+`packages/lsp/tests/Typed/Transport.vuna`（typed 传输 case）。
 
 ## 相关阅读
 

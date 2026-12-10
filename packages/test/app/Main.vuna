@@ -1,7 +1,7 @@
 -- | vuna-test：包内测试命令插件入口（`vuna test` 由入口进程发现并转交）。
 --
 -- 命令面见 `Test.Spec`，`--vuna-describe [FILE]` 输出 describe v1 命令表。
--- `Test.*` 导出面由 `test/vuna.toml` 的 `[export].modules` 自动进入入口闭包，
+-- `Test.*` 导出面由 `packages/test/vuna.toml` 的 `[export].modules` 自动进入入口闭包，
 -- 不要在这里手写；新增导出模块不需要改本文件。
 
 import Test.Plugin

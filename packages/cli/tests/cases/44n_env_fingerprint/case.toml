@@ -1,0 +1,69 @@
+[case]
+id = "steps_native/44n_env_fingerprint"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+root = "repo"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/env-pkg\" \"$TMPDIR/env-cache\" \"$TMPDIR/env-store\" \"$TMPDIR/env-state\"; cp -R $VUNA_SUITE_ROOT/packages/cli/tests/cases/packages/m34_iface_audit \"$TMPDIR/env-pkg\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'for mf in \"$TMPDIR/env-pkg\"/*/vuna.toml; do sed \"s|vuna-base = \\\"[^\\\"]*\\\"|vuna-base = \\\"$VUNA_BASE\\\"|\" \"$mf\" > \"$mf.tmp\" && mv \"$mf.tmp\" \"$mf\"; done'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'VUNA_PKG_STATE=\"$TMPDIR/env-state\" TMPDIR=\"$TMPDIR/env-cache\" \"$VUNA\" check \"$TMPDIR/env-pkg/dep\" && VUNA_PKG_STATE=\"$TMPDIR/env-state\" TMPDIR=\"$TMPDIR/env-cache\" \"$VUNA\" check \"$TMPDIR/env-pkg/mid\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'printf \"\\n# env probe\\n[diagnostics]\\nformat = \\\"short\\\"\\n\" >> \"$TMPDIR/env-pkg/mid/vuna.toml\"; rm -rf \"$TMPDIR/env-cache\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'VUNA_PKG_STATE=\"$TMPDIR/env-state\" TMPDIR=\"$TMPDIR/env-cache\" VUNA_LOG=debug \"$VUNA\" check \"$TMPDIR/env-pkg/mid\"'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["iface-write="]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/env-cache\"; VUNA_PKG_STATE=\"$TMPDIR/env-state\" TMPDIR=\"$TMPDIR/env-cache\" VUNA_LOG=debug \"$VUNA\" check \"$TMPDIR/env-pkg/mid\"'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["iface-write=0/"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'sed -i \"s/name = \\\"iface-audit-mid\\\"/name = \\\"iface-audit-mid2\\\"/\" \"$TMPDIR/env-pkg/mid/vuna.toml\"; rm -rf \"$TMPDIR/env-cache\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'VUNA_PKG_STATE=\"$TMPDIR/env-state\" TMPDIR=\"$TMPDIR/env-cache\" VUNA_LOG=debug \"$VUNA\" check \"$TMPDIR/env-pkg/mid\"'"]
+merge = true
+timeout = 300
+exit = 0
+out-not-contains = ["iface-write=0/"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'n1=$(find \"$TMPDIR/env-state/modules\" -type f | wc -l); rm -rf \"$TMPDIR/env-cache\"; VUNA_PKG_STATE=\"$TMPDIR/env-state\" TMPDIR=\"$TMPDIR/env-cache\" VUNA_LOG=debug \"$VUNA\" check \"$TMPDIR/env-pkg/mid\" >/dev/null 2>&1; n2=$(find \"$TMPDIR/env-state/modules\" -type f | wc -l); [ \"$n1\" -eq \"$n2\" ]'"]
+merge = true
+timeout = 300
+exit = 0

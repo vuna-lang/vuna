@@ -24,7 +24,7 @@
   实现与能力上限各自负责。未实现的运行时符号在 IR 校验阶段拒绝（`WasmUnsupported` /
   `NativeUnsupported`），不做运行期 trap 兜底。
 - 语义一致性由 suite 的 `pure-cross` 分类对拍（native ↔ wasm），后端机制用例分别在
-  `packages/vunac/test/cases/105*_native_*/case.toml` 与 `106_wasm_*`。差异只在
+  `packages/vunac/tests/cases/105*_native_*/case.toml` 与 `106_wasm_*`。差异只在
   各自页的「已知边界」里登记。
 
 ## 相关阅读

@@ -82,14 +82,14 @@ pathExistsFile path = fsFileExists path
 -- ---------------------------------------------------------------
 -- | 内部：各包的 suite cases 目录（相对仓库根）。
 caseDirs : List String
-caseDirs = ["packages/vunac/test/cases", "packages/base/test/cases", "packages/cli/test/cases"]
+caseDirs = ["packages/vunac/tests/cases", "packages/base/tests/cases", "packages/cli/tests/cases"]
 
 -- | 内部：`exampleOf` / `exampleIndex` 的候选目录，按查找优先级排列。
 exampleDirs : List String
 exampleDirs =
   append
     (append caseDirs (map (\d => "../${d}") caseDirs))
-    (append (map (\d => "../../${d}") caseDirs) (append (map (\d => "../../../${d}") caseDirs) ["test/cases", "cases", "../test/cases"]))
+    (append (map (\d => "../../${d}") caseDirs) (append (map (\d => "../../../${d}") caseDirs) ["tests/cases", "cases", "../tests/cases"]))
 
 -- | 在包 suite 的 cases（及 cwd 下的 `cases`）找第一个包含该码的
 -- `.diag.json`；返回路径按 `cases/...` 归一，`explain` / `gen-errors` 输出不随仓库布局变化。
@@ -209,10 +209,10 @@ firstDiagExample (dir :: rest) code =
 -- | 内部：绝对/仓库相对路径 → `cases/...`（已经是该形状时原样返回）。
 caseRelPath : String -> String
 caseRelPath path =
-  if startsWith "test/" path then
+  if startsWith "tests/" path then
     substring 5 (byteLength path - 5) path
   else
-    case split "/test/" path of
+    case split "/tests/" path of
       _before :: rest =>
         case rest of
           after :: _ => after
