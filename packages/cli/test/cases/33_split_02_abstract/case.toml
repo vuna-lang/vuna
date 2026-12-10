@@ -9,7 +9,7 @@ isolation = "private"
 timeout = 300
 
 [[observe]]
-exec = ["$VUNA", "compile", "$VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/02_abstract", "$TMPDIR/out"]
+exec = ["$VUNA", "compile", "--target", "ocaml", "$VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/02_abstract", "$TMPDIR/out"]
 merge = true
 exit = 0
 file-exists = ["$TMPDIR/out/Main.ml", "$TMPDIR/out/build.sh"]
