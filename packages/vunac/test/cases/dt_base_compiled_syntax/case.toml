@@ -1,7 +1,7 @@
 [case]
 id = "dt_base"
 cost = "standard"
-areas = ["base", "codegen-ocaml", "compiler-core", "compiler-frontend", "compiler-frontend-syntax", "ir"]
+areas = ["base", "compiler-core", "compiler-frontend", "compiler-frontend-syntax", "ir"]
 matrix = "pure"
 tags = ["dt", "base"]
 

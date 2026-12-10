@@ -1,7 +1,7 @@
 [case]
 id = "stdlib"
 cost = "standard"
-areas = ["base", "codegen-native", "codegen-ocaml", "codegen-wasm", "ir", "runtime"]
+areas = ["base", "codegen-native", "codegen-wasm", "ir", "runtime"]
 matrix = "pure-cross"
 tags = ["stdlib"]
 

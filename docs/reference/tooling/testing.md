@@ -312,7 +312,6 @@ property 用例属于 typed / 包内测试，用 `vuna test <pkg>` 跑；不进 
 | --- | --- | --- | --- |
 | `tool`（缺省） | 前端 / 工具 | native | lint / fix / type_* / term / 诊断；不产生目标代码 |
 | `pure` | L1 纯 | native | 单后端语义 / codegen 夹具 |
-| `pure-ocaml` | L1 纯 | ocaml | native 后端尚未覆盖的夹具（临时清单） |
 | `pure-cross` | L1 纯 | native + wasm | 跨后端差分精选集 |
 | `effect-common` | L2 副作用 | native + wasm | Console / 值句柄可变容器（`MutOp`）/ getenv / getArgs / exit / 经标签的相对路径 FS |
 | `effect-native` | L2 副作用 | native | process / sleep / mtime / 真实 cwd |
