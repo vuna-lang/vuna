@@ -428,6 +428,7 @@ lowerSharedOf datas defs facts =
     usesHost
     usesEff
     (anyDataName (\d => d == vecFlatMarkerName) datas)
+    False
 
 -- | 作用域里是否有任一命名的数据族。判据用 canonical 全名：`Core._VecFlatMarker`
 -- 这类标记的模块部分是身份的一部分，不能只比末段。

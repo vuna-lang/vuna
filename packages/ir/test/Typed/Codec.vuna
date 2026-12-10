@@ -103,6 +103,7 @@ sampleShared =
     True
     True
     False
+    False
 
 sampleProgram : IrProgram
 sampleProgram = IrProgram sampleShared sampleUnit

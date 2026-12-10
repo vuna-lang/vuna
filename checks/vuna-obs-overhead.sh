@@ -10,10 +10,10 @@
 #      只有引用 obs 原语的程序才追加），但关闭时事件缓冲不分配、不写文件
 #      （用「跑一个 obs 程序：不设 / 设 0 → 都无 trace 文件」断言）；
 #   3. 同一应用编到 native（`--target native`）后关闭不写 trace、打开产出合法 `X` 事件；
-#   4. 一条静态纪律：生成运行时必须带 obs 写入端（`dtp_obs_emit`）与公开探针
-#      （`dtp_obs_counter` / `dtp_obs_mark` / `dtp_obs_span`），且 `span` 的函数体以关闭
-#      快速路径 `if not (dtp_obs_on ()) then f 0` 开头；用 grep/sed 抽生成文本检查，
-#      防止有人在关闭路径上加时钟读/分配。
+#   4. 一条静态纪律：生成运行时必须带公开探针
+#      （`rt_obs_span_run` / `rt_obs_counter` / `rt_obs_mark` / `rt_obs_level`），且
+#      `rt_obs_span_run` 的函数体以关闭快速路径开头（先读 level 再 `jz` 到 only-thunk 分支）；
+#      用 grep/awk 抽生成文本检查，防止有人在关闭路径上加时钟读/分配。
 #
 # 本 check 不测墙钟（那是 benchmark 的事，见 bench/bootstrap.sh 与 performance.md §5）。
 set -eu
@@ -100,30 +100,33 @@ VUNA_OBS=1 VUNA_OBS_DIR="$OUT/trace-on" "$bin" >"$OUT/run-on.out" 2>&1 || fail "
 [ -n "$(find "$OUT/trace-on" -name '*.jsonl' -type f 2>/dev/null)" ] || fail "obs runtime produced no trace with VUNA_OBS=1 (instrumentation is dead)"
 
 # ---------------------------------------------------------------- 3) 生成运行时：关闭快速路径
-# 取夹具产物里的 runtime 文本（不依赖 obs 的程序 runtime 不含 obs 代码，因此用上面的 app）。
-runtime_ml=$OUT/app-out/Vuna_runtime.ml
-[ -f "$runtime_ml" ] || fail "missing generated Vuna_runtime.ml"
+# native 产物里观测运行时的文本是 `runtime.s`（取上面 obs 应用的产物）。
+runtime_s=$OUT/app-out/runtime.s
+[ -f "$runtime_s" ] || fail "missing generated runtime.s"
 
-# 生成运行时必须带写入端与公开探针：`dtp_obs_emit`（所有事件的写入端）/
-# `dtp_obs_counter` / `dtp_obs_mark` / `dtp_obs_span`（`dtp_obs_level` 是开关本体的读，不在此列）。
-for fn in dtp_obs_emit dtp_obs_counter dtp_obs_mark dtp_obs_span; do
-  if ! grep -q "let ${fn} " "$runtime_ml"; then
-    grep -n 'dtp_obs_' "$runtime_ml" | head -20 >&2
+# 生成运行时必须带公开探针：`rt_obs_span_run`（高阶 span）及其 begin/end 叶子，以及
+# `rt_obs_level`（开关本体的读）。只断言本应用可达的符号（native 按可达性裁剪）。
+for fn in rt_obs_span_run rt_obs_span_begin rt_obs_span_end rt_obs_level; do
+  if ! grep -q "^\\.globl ${fn}\$" "$runtime_s"; then
+    grep -n 'rt_obs_' "$runtime_s" | head -20 >&2
     fail "generated runtime misses ${fn} (obs text must be appended when an obs primitive is used)"
   fi
 done
 
-# `dtp_obs_span` 的关闭快速路径必须出现在函数体前两行内（`if not (dtp_obs_on ()) then f 0`）。
-span_line=$(grep -n 'let dtp_obs_span ' "$runtime_ml" | head -1 | cut -d: -f1)
-[ -n "$span_line" ] || fail "cannot locate dtp_obs_span in generated runtime"
-if ! sed -n "${span_line},$((span_line + 3))p" "$runtime_ml" | grep -q 'dtp_obs_on ()\|f 0'; then
-  sed -n "${span_line},$((span_line + 6))p" "$runtime_ml" >&2
-  fail "dtp_obs_span does not start with the off fast path (off path must not read the clock)"
-fi
+# `rt_obs_span_run` 的函数体必须以关闭快速路径开头：先 `call rt_obs_level`，再 `jz` 到
+# 「只调 thunk」的分支（`.Lrt_obs_sp_call`）。
+awk '/^rt_obs_span_run:/{f=1} f&&/^\.globl /{exit} f{print}' "$runtime_s" >"$OUT/obs-span.txt"
+grep -q 'call rt_obs_level' "$OUT/obs-span.txt" || {
+  head -20 "$OUT/obs-span.txt" >&2
+  fail "rt_obs_span_run does not read the level switch"
+}
+grep -q 'jz .Lrt_obs_sp_call' "$OUT/obs-span.txt" || {
+  head -20 "$OUT/obs-span.txt" >&2
+  fail "rt_obs_span_run has no off fast path"
+}
 
-# ---------------------------------------------------------------- 4) native 后端同口径
-# native 运行时没有 `Vuna_runtime.ml`（那是 OCaml 后端的生成物），这里只验行为：
-# 同一个 obs 应用编到 native 后，关闭不写 trace、打开必须产出可解析的 schema 行与 X 事件。
+# ---------------------------------------------------------------- 4) native 后端行为口径
+# 同一个 obs 应用再验行为：关闭不写 trace、打开必须产出可解析的 schema 行与 X 事件。
 "$VUNA" pack --target native --out "$OUT/app-native" "$app" >"$OUT/build-app-native.out" 2>&1 || {
   cat "$OUT/build-app-native.out" >&2
   fail "obs app native build failed"

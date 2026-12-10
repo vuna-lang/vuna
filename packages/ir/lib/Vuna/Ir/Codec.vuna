@@ -864,7 +864,7 @@ encShared s acc =
   B.encList
     (B.encPair B.encStr $ B.encList $ B.encPair B.encInt B.encStr)
     s.irSharedRecordFields
-    (B.encMaybe encListFam s.irSharedListFam $ B.encBool s.irSharedUsesFloat $ B.encBool s.irSharedUsesTrace $ B.encBool s.irSharedUsesObs $ B.encList encNamedInt s.irSharedDefLocs $ B.encList encCtorShape s.irSharedCtorShapes $ B.encBool s.irSharedUsesHost $ B.encBool s.irSharedUsesEff $ B.encBool s.irSharedVecFlat acc)
+    (B.encMaybe encListFam s.irSharedListFam $ B.encBool s.irSharedUsesFloat $ B.encBool s.irSharedUsesTrace $ B.encBool s.irSharedUsesObs $ B.encList encNamedInt s.irSharedDefLocs $ B.encList encCtorShape s.irSharedCtorShapes $ B.encBool s.irSharedUsesHost $ B.encBool s.irSharedUsesEff $ B.encBool s.irSharedVecFlat $ B.encBool s.irSharedObsSites acc)
 
 decShared : Int -> B.Cur -> Maybe (IrShared, B.Cur)
 decShared fuel c =
@@ -921,7 +921,14 @@ decShared9 : Int -> B.Cur -> List (String, List (Int, String)) -> Maybe IrListFa
 decShared9 fuel c recFields listFam usesFloat usesTrace usesObs defLocs ctorShapes usesHost usesEff =
   B.thenPair
     (B.decBool fuel c)
-    (\vecFlat, c1 => Just (IrShared recFields listFam usesFloat usesTrace usesObs defLocs ctorShapes usesHost usesEff vecFlat, c1))
+    (\vecFlat, c1 => decShared10 fuel c1 recFields listFam usesFloat usesTrace usesObs defLocs ctorShapes usesHost usesEff vecFlat)
+
+-- | `IrShared` 末位（`irSharedObsSites`）：接在 `vecFlat` 之后。
+decShared10 : Int -> B.Cur -> List (String, List (Int, String)) -> Maybe IrListFam -> Bool -> Bool -> Bool -> List (String, String, Int) -> List (String, String, List Bool) -> Bool -> Bool -> Bool -> Maybe (IrShared, B.Cur)
+decShared10 fuel c recFields listFam usesFloat usesTrace usesObs defLocs ctorShapes usesHost usesEff vecFlat =
+  B.thenPair
+    (B.decBool fuel c)
+    (\obsSites, c1 => Just (IrShared recFields listFam usesFloat usesTrace usesObs defLocs ctorShapes usesHost usesEff vecFlat obsSites, c1))
 
 -- ---------------------------------------------------------------
 -- IrUnit / IrProgram

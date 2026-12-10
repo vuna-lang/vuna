@@ -103,7 +103,7 @@ compileBackendWithObs level ctx target entry printResult outDir forceObs =
 
 forceObsProgram : Bool -> IrProgram -> IrProgram
 forceObsProgram False p = p
-forceObsProgram True p = { p | irProgShared = { p.irProgShared | irSharedUsesObs = True } }
+forceObsProgram True p = { p | irProgShared = { p.irProgShared | irSharedObsSites = True } }
 
 dispatch : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PassTable.OptLevel -> String -> IrProgram -> Bool -> String -> Eff r (Check (List String, List Diagnostic))
 dispatch level "native" program printResult outDir =
