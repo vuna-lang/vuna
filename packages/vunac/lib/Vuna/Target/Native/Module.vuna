@@ -4392,12 +4392,6 @@ instrIndirect _ = False
 funcLabelRefs : NativeFunc -> List String
 funcLabelRefs f = concatMap instrLabelRefs f.nfBody
 
-funcCallRefs : NativeFunc -> List String
-funcCallRefs f = concatMap instrCallRefs f.nfBody
-
-funcHasIndirect : NativeFunc -> Bool
-funcHasIndirect f = foldl (\acc, i => acc || instrIndirect i) False f.nfBody
-
 -- | 当前线程的宿主 scratch 访问（`%fs` 相对）。只认 fs 形态：子线程 TCB 的
 --   `[reg + nativeTcbScratchOff]` 字段写入是 `thread_spawn` 给新线程建块，不代表
 --   当前线程要；堆对象在偏移 40 上也有字段，按偏移粗判会误开。
@@ -4406,37 +4400,61 @@ instrScratchAccess (IMovFsLoad _ off) = off == nativeTcbScratchOff
 instrScratchAccess (IMovFsStore off _) = off == nativeTcbScratchOff
 instrScratchAccess _ = False
 
-funcScratchAccess : NativeFunc -> Bool
-funcScratchAccess f = foldl (\acc, i => acc || instrScratchAccess i) False f.nfBody
+-- | 一个函数体的静态事实：可达性、调用环与入口初始化共用同一次扫描。
+record FuncFacts where
+  ffLabel : String
+  ffRefs : List String
+  ffCalls : List String
+  ffIndirect : Bool
+  ffScratch : Bool
 
-funcsScratchAccess : List NativeFunc -> Bool
-funcsScratchAccess funcs = foldl (\acc, f => acc || funcScratchAccess f) False funcs
+ffLabelOf : FuncFacts -> String
+ffLabelOf x = x.ffLabel
 
-funcsWithLabelIn : List NativeFunc -> List String -> List NativeFunc
-funcsWithLabelIn funcs known =
-  let
-    knownSet = HashMap.ofNames known
-  in filter (\f => HashMap.member (nativeFuncLabelOf f) knownSet) funcs
+ffRefsOf : FuncFacts -> List String
+ffRefsOf x = x.ffRefs
 
--- | 函数标签 -> 函数体（标签唯一，一次建表）。
-labelTblOf : List NativeFunc -> HashMap String NativeFunc
-labelTblOf funcs =
-  HashMap.insertAll (map (\f => (nativeFuncLabelOf f, f)) funcs) (HashMap.fromList [])
+ffCallsOf : FuncFacts -> List String
+ffCallsOf x = x.ffCalls
+
+ffIndirectOf : FuncFacts -> Bool
+ffIndirectOf x = x.ffIndirect
+
+ffScratchOf : FuncFacts -> Bool
+ffScratchOf x = x.ffScratch
+
+funcFacts : NativeFunc -> FuncFacts
+funcFacts f = funcFactsGo f.nfBody (FuncFacts (nativeFuncLabelOf f) [] [] False False)
+
+funcFactsGo : List Instr -> FuncFacts -> FuncFacts
+funcFactsGo [] acc = acc
+funcFactsGo (i :: rest) acc =
+  funcFactsGo
+    rest
+    { acc | ffRefs = append (instrLabelRefs i) acc.ffRefs, ffCalls = append (instrCallRefs i) acc.ffCalls, ffIndirect = acc.ffIndirect || instrIndirect i, ffScratch = acc.ffScratch || instrScratchAccess i }
+
+funcFactsOf : List NativeFunc -> List FuncFacts
+funcFactsOf funcs = map funcFacts funcs
+
+refsTblOf : List FuncFacts -> HashMap String (List String)
+refsTblOf facts =
+  HashMap.insertAll (map (\x => (ffLabelOf x, ffRefsOf x)) facts) (HashMap.fromList [])
 
 -- | 从种子标签出发，沿指令里的标签引用做闭包：一次建表 + 逐项 `member`，
 -- 每个函数体只展开一次。预算 = 种子数 + 标签引用边数（每个名字最多入栈一次）。
-export reachFuncLabels : List NativeFunc -> List String -> List String
-reachFuncLabels funcs seeds =
+reachFuncLabelsWith : List FuncFacts -> List String -> List String
+reachFuncLabelsWith facts seeds =
   let
-    tbl = labelTblOf funcs
-    budget = 8 + length seeds + refEdgeCount funcs
-  in reverse (closeLabels budget tbl (HashMap.fromList []) [] seeds)
+    refsTbl = refsTblOf facts
+    edges = foldl (\acc, x => acc + length (ffRefsOf x)) 0 facts
+    budget = 8 + length seeds + edges
+  in reverse (closeLabels budget refsTbl (HashMap.fromList []) [] seeds)
 
-refEdgeCount : List NativeFunc -> Int
-refEdgeCount funcs = foldl (\acc, f => acc + length (funcLabelRefs f)) 0 funcs
+export reachFuncLabels : List NativeFunc -> List String -> List String
+reachFuncLabels funcs seeds = reachFuncLabelsWith (funcFactsOf funcs) seeds
 
-closeLabels : Int -> HashMap String NativeFunc -> HashMap String Bool -> List String -> List String -> List String
-closeLabels fuel tbl seen acc work =
+closeLabels : Int -> HashMap String (List String) -> HashMap String Bool -> List String -> List String -> List String
+closeLabels fuel refsTbl seen acc work =
   if fuel <= 0 then
     acc
   else
@@ -4444,21 +4462,21 @@ closeLabels fuel tbl seen acc work =
       [] => acc
       n :: rest =>
         if HashMap.member n seen then
-          closeLabels (fuel - 1) tbl seen acc rest
+          closeLabels (fuel - 1) refsTbl seen acc rest
         else
-          case HashMap.lookup n tbl of
-            Nothing => closeLabels (fuel - 1) tbl (HashMap.insert n True seen) (n :: acc) rest
-            Just f => closeLabels (fuel - 1) tbl (HashMap.insert n True seen) (n :: acc) (append (funcLabelRefs f) rest)
+          case HashMap.lookup n refsTbl of
+            Nothing => closeLabels (fuel - 1) refsTbl (HashMap.insert n True seen) (n :: acc) rest
+            Just refs => closeLabels (fuel - 1) refsTbl (HashMap.insert n True seen) (n :: acc) (append refs rest)
 
 -- | 可达集合里是否存在 `call` 环：在**引用图**上按 SCC 判定一次。
 --   判据与「逐个标签做闭包再查自己」等价：`call` 边 `u -> v` 成立当且仅当 `v`
 --   沿引用边能回到 `u`，也就是两者同属一个 SCC。
-hasCallCycle : List NativeFunc -> List String -> Bool
-hasCallCycle funcs labels =
+hasCallCycleFacts : List FuncFacts -> List String -> Bool
+hasCallCycleFacts facts labels =
   let
-    names = map nativeFuncLabelOf funcs
+    names = map ffLabelOf facts
     groups =
-      case Analysis.groupNames (map (\f => (nativeFuncLabelOf f, funcLabelRefs f)) funcs) names of
+      case Analysis.groupNames (map (\x => (ffLabelOf x, ffRefsOf x)) facts) names of
         ErrC _ => []
         OkC gs => gs
   in case groups of
@@ -4467,7 +4485,7 @@ hasCallCycle funcs labels =
       let
         grpTbl = groupIndexTbl groups 0 (HashMap.fromList [])
         liveSet = HashMap.ofNames labels
-      in callCycleIn funcs grpTbl liveSet
+      in callCycleInFacts facts grpTbl liveSet
 
 groupIndexTbl : List (List String) -> Int -> HashMap String Int -> HashMap String Int
 groupIndexTbl [] _ tbl = tbl
@@ -4477,14 +4495,13 @@ insertGroupMembers : List String -> Int -> HashMap String Int -> HashMap String 
 insertGroupMembers [] _ tbl = tbl
 insertGroupMembers (n :: rest) i tbl = insertGroupMembers rest i (HashMap.insert n i tbl)
 
-callCycleIn : List NativeFunc -> HashMap String Int -> HashMap String Bool -> Bool
-callCycleIn funcs grpTbl liveSet =
-  foldl (\acc, f => acc || liveCallCycle f grpTbl liveSet) False funcs
+callCycleInFacts : List FuncFacts -> HashMap String Int -> HashMap String Bool -> Bool
+callCycleInFacts facts grpTbl liveSet =
+  foldl (\acc, x => acc || liveCallCycle x grpTbl liveSet) False facts
 
-liveCallCycle : NativeFunc -> HashMap String Int -> HashMap String Bool -> Bool
-liveCallCycle f grpTbl liveSet =
-  HashMap.member (nativeFuncLabelOf f) liveSet
-    && callEdgeInGroup (nativeFuncLabelOf f) grpTbl (funcCallRefs f)
+liveCallCycle : FuncFacts -> HashMap String Int -> HashMap String Bool -> Bool
+liveCallCycle x grpTbl liveSet =
+  HashMap.member (ffLabelOf x) liveSet && callEdgeInGroup (ffLabelOf x) grpTbl (ffCallsOf x)
 
 callEdgeInGroup : String -> HashMap String Int -> List String -> Bool
 callEdgeInGroup from grpTbl targets =
@@ -4499,28 +4516,36 @@ memGroup gi (t :: rest) grpTbl =
     Just g => g == gi || memGroup gi rest grpTbl
     Nothing => memGroup gi rest grpTbl
 
--- | 直接碰堆指针（内联 bump）也算分配。
-touchesHeapPtr : NativeFunc -> Bool
-touchesHeapPtr f = anyMem ["rt_heap_ptr", "rt_arena_end"] (funcLabelRefs f)
+anyInSet : HashMap String Bool -> List String -> Bool
+anyInSet _ [] = False
+anyInSet set (n :: rest) = HashMap.member n set || anyInSet set rest
 
-anyFuncIndirect : List NativeFunc -> Bool
-anyFuncIndirect funcs = foldl (\acc, f => acc || funcHasIndirect f) False funcs
+anyFacts : (FuncFacts -> Bool) -> List FuncFacts -> Bool
+anyFacts _ [] = False
+anyFacts pred (x :: rest) = pred x || anyFacts pred rest
 
 -- | 由可达集合推初始化需求。分配器 / 子进程原语用标签判定；堆指针的**直接**
 -- 读写（内联 bump）也按分配算，防止绕过分配器。
-export initNeeds : List NativeFunc -> List String -> InitNeeds
+initNeedsWith : List FuncFacts -> List String -> InitNeeds
 -- `rt_safepoint` 不在这里：它被 `heap_lock_acquire` 引用，任何分配型程序都可到达；
 -- 线程运行时是否启用只能由能创建 / 协调线程的原语决定。
-initNeeds funcs live =
+initNeedsWith facts live =
   let
-    liveFuncs = funcsWithLabelIn funcs live
+    liveSet = HashMap.ofNames live
+    liveFacts = filter (\x => HashMap.member (ffLabelOf x) liveSet) facts
   in InitNeeds
-    (anyMem ["rt_alloc", "rt_alloc_leaf"] live || foldl (\acc, f => acc || touchesHeapPtr f) False liveFuncs)
-    (hasCallCycle funcs live || anyFuncIndirect liveFuncs)
-    (anyMem ["rt_spawn_exec", "rt_cmd_run_sh", "rt_wait_pid", "rt_child_push", "rt_child_drop", "rt_env_filter"] live)
-    (anyMem ["rt_thread_spawn", "rt_thread_join", "rt_mutex_lock", "rt_condvar_wait"] live)
-    (funcsScratchAccess liveFuncs)
-    (anyMem ["rt_now_us"] live)
+    (anyInSet liveSet ["rt_alloc", "rt_alloc_leaf"] || anyFacts (\x => anyMem ["rt_heap_ptr", "rt_arena_end"] (ffRefsOf x)) liveFacts)
+    (hasCallCycleFacts facts live || anyFacts ffIndirectOf liveFacts)
+    (anyInSet liveSet ["rt_spawn_exec", "rt_cmd_run_sh", "rt_wait_pid", "rt_child_push", "rt_child_drop", "rt_env_filter"])
+    (anyInSet liveSet ["rt_thread_spawn", "rt_thread_join", "rt_mutex_lock", "rt_condvar_wait"])
+    (anyFacts ffScratchOf liveFacts)
+    (anyInSet liveSet ["rt_now_us"])
+
+funcsScratchAccess : List NativeFunc -> Bool
+funcsScratchAccess funcs = anyFacts ffScratchOf (funcFactsOf funcs)
+
+export initNeeds : List NativeFunc -> List String -> InitNeeds
+initNeeds funcs live = initNeedsWith (funcFactsOf funcs) live
 
 -- ---------------------------------------------------------------
 -- 入口
@@ -5373,11 +5398,19 @@ buildWithDump level fullChecks program printResult dump =
                                             "float" => ["rt_print_str"]
                                             _ => ["rt_print_int"]
                                         renderSeeds = append (map nativeFuncLabelOf progFuncs) printerSeeds
-                                        needs = PassTable.passSpan PassTable.nativeInit (\_ => initNeeds baseFuncs (reachFuncLabels baseFuncs renderSeeds))
+                                        initRes =
+                                          PassTable.passSpan PassTable.nativeInit (
+                                              \_ =>
+                                                let
+                                                  facts = funcFactsOf baseFuncs
+                                                in (facts, initNeedsWith facts (reachFuncLabelsWith facts renderSeeds))
+                                            )
+                                        facts = firstOf initRes
+                                        needs = secondOf initRes
                                         start = startFunc printResult kind mainName runMainM (irEntryHandlersOf e) (cafOrderOf mainName cpsOrdered) needs obsSites siteCount
                                         -- 产物只保留 `_start` 与程序代码可达的运行时函数：未用的
                                         -- init_* / env 解析 / 文件 / spawn 等不再进二进制。
-                                        liveFinal = reachFuncLabels baseFuncs $ append renderSeeds $ funcLabelRefs start
+                                        liveFinal = reachFuncLabelsWith facts (append renderSeeds (funcLabelRefs start))
                                         keptFuncs =
                                           let
                                             liveSet = HashMap.ofNames liveFinal
