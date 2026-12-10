@@ -41,7 +41,7 @@ replaceText needle replacement haystack =
   if byteLength needle == 0 then haystack else join replacement (split needle haystack)
 
 -- | 唯一归一规则；两侧共用，因此期望与实际直接可比：
--- `<test 根>/` → `corpus/...`；base 路径记 `base/lib/...`（不随 checkout 变化，入库可复现）；
+-- `<test 根>/` 前缀剥掉；base 路径记 `base/lib/...`（不随 checkout 变化，入库可复现）；
 -- `./x` → `<caseRel>/x`（夹具目录内的相对写法）。
 export projFile : String -> String -> String -> String -> String
 projFile testRoot base caseRel file =
@@ -65,7 +65,7 @@ projFile testRoot base caseRel file =
           let
             f1 = stripPrefixOf "test/" file
             f2 = replaceText "/./" "/" f1
-          in if f2 == f1 && not (startsWith "corpus/" f2) && not (startsWith "cases/" f2) then
+          in if f2 == f1 && not (startsWith "cases/" f2) then
             let
               rel = stripPrefixOf "./" f2
             in if caseRel == "" then rel else "${caseRel}/${rel}"

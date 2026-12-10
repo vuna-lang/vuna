@@ -630,7 +630,7 @@ let
         touch "$out"
       '';
 
-  # 跨编译器 conformance runner：在 native 自举编译器上跑 selfhost / parity / corpus。
+  # 跨编译器 conformance runner：在 native 自举编译器上跑 selfhost / parity / cases。
   backend-check =
     (pkgs.writeShellScriptBin "backend-check" ''
       export PATH="${
@@ -673,7 +673,7 @@ let
         VUNA_BACKEND_SELFHOST_JOBS = "2";
         # checks 不进二进制缓存：同树命中会跳过实跑，掩盖抖动。
         allowSubstitutes = false;
-        meta.description = "native 自举 conformance（selfhost + parity + corpus）";
+        meta.description = "native 自举 conformance（selfhost + parity + cases）";
       }
       ''
         cp -r ${srcRoot} repo

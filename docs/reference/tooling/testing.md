@@ -466,7 +466,7 @@ file-contains = ["<path> <fragment>"]
 ## family 的包上下文与 `VUNA_BASE`
 
 每个包 `test/cases/` 下的 `vuna.toml` 给它自己的 family case 树一个**独立包上下文**
-（`name = "vuna-<owner>-corpus"`，只依赖 `vuna-base`，没有 `[export]` / `[workspace]` 成员）：
+（`name = "vuna-<owner>-cases"`，只依赖 `vuna-base`，没有 `[export]` / `[workspace]` 成员）：
 
 - `test/cases` 下的夹具文件**没有自己的 manifest** 时，向上找最近 manifest 即该 cases 包的
   `vuna.toml`：**单文件夹具也是该 cases 包内的 ad-hoc 入口**（包上下文，

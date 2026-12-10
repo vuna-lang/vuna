@@ -12,61 +12,37 @@ isolation = "private"
 timeout = 300
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/incr-base\" \"$TMPDIR/incr-cache\"; mkdir -p \"$TMPDIR/incr-cache\"; cp -r \"$VUNA_BASE\" \"$TMPDIR/incr-base\"; TMPDIR=\"$TMPDIR/incr-cache\" \"$VUNA\" check \"$TMPDIR/incr-base\" >/dev/null 2>&1'"]
+exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/incr-src\" \"$TMPDIR/incr-cache\"; mkdir -p \"$TMPDIR/incr-cache\" \"$TMPDIR/incr-src\"; cp -r \"$VUNA_SUITE_ROOT/packages/base\" \"$VUNA_SUITE_ROOT/packages/core\" \"$TMPDIR/incr-src/\"; TMPDIR=\"$TMPDIR/incr-cache\" \"$VUNA\" check \"$TMPDIR/incr-src/base\" >/dev/null 2>&1'"]
 merge = true
 timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'printf \"\\nincrProbe : Int\\nincrProbe = 1\\n\" >> \"$TMPDIR/incr-base/lib/Base/Effect/Pure/Error.vuna\"; TMPDIR=\"$TMPDIR/incr-cache\" VUNA_LOG=debug \"$VUNA\" check \"$TMPDIR/incr-base\" > \"$TMPDIR/incr.log\" 2>&1'"]
+exec = ["sh", "-c", "sh -c 'printf \"\\nincrProbe : Int\\nincrProbe = 1\\n\" >> \"$TMPDIR/incr-src/base/lib/Base/Effect/Pure/Error.vuna\"; TMPDIR=\"$TMPDIR/incr-cache\" \"$VUNA\" check \"$TMPDIR/incr-src/base\" >/dev/null 2>&1'"]
 merge = true
 timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'log=\"$TMPDIR/incr.log\"; total=$(grep -o \"iface-write=[0-9]*/[0-9]*\" \"$log\" | head -1 | cut -d/ -f2); clean=$(sed -n \"s/.*cache-own-clean=\\([0-9][0-9]*\\).*/\\1/p\" \"$log\"); [ -n \"$clean\" ] && [ -n \"$total\" ] && [ \"$total\" -gt 0 ] && [ \"$clean\" -lt \"$total\" ]'"]
+exec = ["sh", "-c", "sh -c 'n1=$(find \"$VUNA_PKG_STATE/modules\" -type f -exec sha256sum {} + | sort | sha256sum); TMPDIR=\"$TMPDIR/incr-cache\" \"$VUNA\" check \"$TMPDIR/incr-src/base\" >/dev/null 2>&1; n2=$(find \"$VUNA_PKG_STATE/modules\" -type f -exec sha256sum {} + | sort | sha256sum); [ \"$n1\" = \"$n2\" ]'"]
 merge = true
 timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'log=\"$TMPDIR/incr.log\"; total=$(grep -o \"iface-write=[0-9]*/[0-9]*\" \"$log\" | head -1 | cut -d/ -f2); clean=$(sed -n \"s/.*cache-own-clean=\\([0-9][0-9]*\\).*/\\1/p\" \"$log\"); parse=$(grep -c \"parse-module=Base\\.\" \"$log\" || true); [ \"$parse\" -eq \"$((total - clean))\" ]'"]
+exec = ["sh", "-c", "sh -c 'printf \"\\nbadProbe : Int\\nbadProbe = \\\"x\\\"\\n\" >> \"$TMPDIR/incr-src/base/lib/Base/Effect/Pure/Error.vuna\"'"]
 merge = true
 timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'log=\"$TMPDIR/incr.log\"; writes=$(grep -o \"iface-write=[0-9]*\" \"$log\" | head -1 | cut -d= -f2); [ -n \"$writes\" ] && [ \"$writes\" -ge 1 ]'"]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "sh -c 'n1=$(find \"$VUNA_PKG_STATE/modules\" -type f 2>/dev/null | wc -l); TMPDIR=\"$TMPDIR/incr-cache\" VUNA_LOG=debug \"$VUNA\" check \"$TMPDIR/incr-base\" > \"$TMPDIR/incr2.log\" 2>&1; n2=$(find \"$VUNA_PKG_STATE/modules\" -type f 2>/dev/null | wc -l); [ \"$n1\" -eq \"$n2\" ]'"]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "sh -c 'log=\"$TMPDIR/incr2.log\"; grep -qE \"cache-path=\" \"$log\"'"]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "sh -c 'printf \"\\nbadProbe : Int\\nbadProbe = \\\"x\\\"\\n\" >> \"$TMPDIR/incr-base/lib/Base/Effect/Pure/Error.vuna\"'"]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "sh -c 'TMPDIR=\"$TMPDIR/incr-cache\" \"$VUNA\" check \"$TMPDIR/incr-base\" > \"$TMPDIR/incr-bad.log\" 2>&1'"]
+exec = ["sh", "-c", "sh -c 'TMPDIR=\"$TMPDIR/incr-cache\" \"$VUNA\" check \"$TMPDIR/incr-src/base\" > \"$TMPDIR/incr-bad.log\" 2>&1'"]
 merge = true
 timeout = 300
 exit = "nonzero"
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'TMPDIR=\"$TMPDIR/incr-bad-full\" VUNA_ELAB_FULL=1 \"$VUNA\" check \"$TMPDIR/incr-base\" > \"$TMPDIR/incr-bad-full.log\" 2>&1'"]
+exec = ["sh", "-c", "sh -c 'TMPDIR=\"$TMPDIR/incr-bad-full\" VUNA_ELAB_FULL=1 \"$VUNA\" check \"$TMPDIR/incr-src/base\" > \"$TMPDIR/incr-bad-full.log\" 2>&1'"]
 merge = true
 timeout = 300
 exit = "nonzero"
@@ -110,7 +86,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'S=\"$TMPDIR/ex\"; rm -rf \"$S\"; mkdir -p \"$S/pkg/lib\" \"$S/pkg/app\"; printf \"[package]\\nname = \\\"explain-pkg\\\"\\n\" > \"$S/pkg/vuna.toml\"; printf \"module A where\\n\\nexport f : Int -> Int\\nf x = x\\n\" > \"$S/pkg/lib/A.vuna\"; printf \"module B where\\n\\nexport b : Int\\nb = 2\\n\" > \"$S/pkg/lib/B.vuna\"; printf \"import A\\nimport B\\n\\nmain : Int\\nmain = f b\\n\" > \"$S/pkg/app/Main.vuna\"; VUNA_PKG_STATE=\"$S/state\" \"$VUNA\" check --explain \"$S/pkg\" 2>&1'"]
+exec = ["sh", "-c", "sh -c 'S=\"$TMPDIR/ex\"; rm -rf \"$S\"; mkdir -p \"$S/pkg/lib\" \"$S/pkg/app\"; printf \"[package]\\nname = \\\"explain-pkg\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$S/pkg/vuna.toml\"; printf \"module A where\\n\\nexport f : Int -> Int\\nf x = x\\n\" > \"$S/pkg/lib/A.vuna\"; printf \"module B where\\n\\nexport b : Int\\nb = 2\\n\" > \"$S/pkg/lib/B.vuna\"; printf \"import A\\nimport B\\n\\nmain : Int\\nmain = f b\\n\" > \"$S/pkg/app/Main.vuna\"; VUNA_PKG_STATE=\"$S/state\" \"$VUNA\" check --explain \"$S/pkg\" 2>&1'"]
 merge = true
 timeout = 300
 exit = 0

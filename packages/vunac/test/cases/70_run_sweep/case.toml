@@ -11,7 +11,7 @@ root = "repo"
 timeout = 300
 
 [[observe]]
-exec = ["sh", "-c", "rm -rf \"$TMPDIR/sweep\" \"$TMPDIR/sweep-base\"\nmkdir -p \"$TMPDIR/sweep/pkg/test/cases\" \"$TMPDIR/sweep-base\"\nprintf '%s\\n' '[package]' 'name = \"sweep\"' '' '[dependencies]' 'vuna-base = \"$VUNA_BASE\"' '' '[test.family.corpus]' 'dir = \"test/cases\"' 'kind = \"auto\"' 'interp = false' 'timeout = 30' > \"$TMPDIR/sweep/pkg/vuna.toml\"\nprintf '%s\\n' 'import Base.Effect.Core as Eff' '' 'main : Eff [] Int' 'main = pure 0' > \"$TMPDIR/sweep/pkg/test/cases/a.vuna\"\nprintf '0\\n' > \"$TMPDIR/sweep/pkg/test/cases/a.out\"\nstale=\"$TMPDIR/sweep-base/vuna-suite-999-dead\"\nmkdir -p \"$stale/c-1\"\nprintf '999999\\n' > \"$stale/runner.pid\"\nenv TMPDIR=\"$stale/c-1\" sleep 300 &\necho $! > \"$TMPDIR/sweep/child.pid\"\nsleep 0.3\nkill -0 \"$(cat \"$TMPDIR/sweep/child.pid\")\" "]
+exec = ["sh", "-c", "rm -rf \"$TMPDIR/sweep\" \"$TMPDIR/sweep-base\"\nmkdir -p \"$TMPDIR/sweep/pkg/test/cases\" \"$TMPDIR/sweep-base\"\nprintf '%s\\n' '[package]' 'name = \"sweep\"' '' '[dependencies]' 'vuna-base = \"$VUNA_BASE\"' '' '[test.family.cases]' 'dir = \"test/cases\"' 'kind = \"auto\"' 'interp = false' 'timeout = 30' > \"$TMPDIR/sweep/pkg/vuna.toml\"\nprintf '%s\\n' 'import Base.Effect.Core as Eff' '' 'main : Eff [] Int' 'main = pure 0' > \"$TMPDIR/sweep/pkg/test/cases/a.vuna\"\nprintf '0\\n' > \"$TMPDIR/sweep/pkg/test/cases/a.out\"\nstale=\"$TMPDIR/sweep-base/vuna-suite-999-dead\"\nmkdir -p \"$stale/c-1\"\nprintf '999999\\n' > \"$stale/runner.pid\"\nenv TMPDIR=\"$stale/c-1\" sleep 300 &\necho $! > \"$TMPDIR/sweep/child.pid\"\nsleep 0.3\nkill -0 \"$(cat \"$TMPDIR/sweep/child.pid\")\" "]
 merge = true
 timeout = 300
 [[observe]]

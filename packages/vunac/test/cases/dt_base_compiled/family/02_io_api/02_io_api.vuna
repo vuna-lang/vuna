@@ -1,6 +1,6 @@
 import Base
 -- 宿主原语（`@vuna@prim_eff_*`）在 DT 下的类型面。效果不在这条夹具里执行
--- （纯核心求值器不跑效果），运行时效果见 corpus/dt_io/。
+-- （纯核心求值器不跑效果），运行时效果见 cases/dt_io/family/。
 -- `Nat` 边界在 Eff 标签的 result 族（`Base.Effect.Console.Print`、`Base.Effect.Fs.WriteFile`/`FileSize`），
 -- 直接调用原语得到 `Int`。
 import Base.Effect.Stdin as EffStdin

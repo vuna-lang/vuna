@@ -23,7 +23,7 @@ export record Triggers where
   trigTypes : List String
   trigSeed : Bool
 
--- | 产品测试切片的来源：suite（family / corpus）或包内（typed / sidecar）。
+-- | 产品测试切片的来源：suite（family / cases）或包内（typed / sidecar）。
 export data SelectSource(..) : Type where
   FromSuite : SelectSource
   FromPkg : SelectSource
