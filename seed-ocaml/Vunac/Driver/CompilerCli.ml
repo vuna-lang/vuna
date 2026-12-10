@@ -1092,52 +1092,52 @@ let v_backendBuildScript = (fun (mc0 : string) (mc1 : string) (mc2 : string Core
 # 1917 "app/Vunac/Driver/CompilerCli.vuna"
 let v_backendBuildFailedMsg = (fun (mc0 : string) (mc1 : int) -> (if (mc0 = "native") then (String.concat "" ["native link failed: cc exited "; (string_of_int mc1); "\n"]) else (String.concat "" ["wasm assembly failed: build.sh exited "; (string_of_int mc1); "\n"])))
 
-# 2082 "app/Vunac/Driver/CompilerCli.vuna"
+# 2079 "app/Vunac/Driver/CompilerCli.vuna"
 let v_appContextEff = (fun (dtb_u_u1396 : string) (dtb_u_u1397 : string) (dtb_u_u1401 : bool) (dtb_u_u1402 : Frontend_dPackages_dPkg.t_Package) -> (Obj.repr ((fun dtb_u_u1407 -> (let dtb_u_u1410 = ((((Frontend_dPackages_dPkg.v_packageAppContext_u_udirect dtb_u_u1396) dtb_u_u1397) dtb_u_u1402) dtb_u_u1407) in (let dtb_u_u1412 = (match dtb_u_u1410 with
   | Base_dDiagnostic.C_Check_ErrC (dtb_u_u1414) -> (Base_dDiagnostic.C_Check_ErrC (dtb_u_u1414))
   | Base_dDiagnostic.C_Check_OkC (dtb_u_u1415) -> (Base_dDiagnostic.C_Check_OkC (((Frontend_dPackages_dPkg.v_contextWithRelease dtb_u_u1401) dtb_u_u1415)))
   | _ -> failwith "DT: impossible branch"
 ) in dtb_u_u1412))))))
 
-# 2082 "app/Vunac/Driver/CompilerCli.vuna"
+# 2079 "app/Vunac/Driver/CompilerCli.vuna"
 let v_appContextEff_u_udirect = (fun (nFs : string) (nEnv : string) (release : bool) (pkg : Frontend_dPackages_dPkg.t_Package) _u_ueffTok -> (let dtb_u_u1410 = ((((Frontend_dPackages_dPkg.v_packageAppContext_u_udirect nFs) nEnv) pkg) _u_ueffTok) in (let dtb_u_u1412 = (match dtb_u_u1410 with
   | Base_dDiagnostic.C_Check_ErrC (dtb_u_u1414) -> (Base_dDiagnostic.C_Check_ErrC (dtb_u_u1414))
   | Base_dDiagnostic.C_Check_OkC (dtb_u_u1415) -> (Base_dDiagnostic.C_Check_OkC (((Frontend_dPackages_dPkg.v_contextWithRelease release) dtb_u_u1415)))
   | _ -> failwith "DT: impossible branch"
 ) in dtb_u_u1412)))
 
-# 2093 "app/Vunac/Driver/CompilerCli.vuna"
+# 2090 "app/Vunac/Driver/CompilerCli.vuna"
 let v_cleanOutDir = (fun (dtb_u_u1416 : string) (dtb_u_u1419 : string B_dData_dMaybe.t_Maybe) (dtb_u_u1420 : string) -> (match dtb_u_u1419 with
   | B_dData_dMaybe.C_Maybe_Just (dtb_u_u1421) -> (let dtb_u_u1423 = 0 in (Obj.repr ((fun dtb_u_u1424 -> dtb_u_u1423))))
   | B_dData_dMaybe.C_Maybe_Nothing -> ((B_dEffect_dFs.v_fsRemoveTree dtb_u_u1416) dtb_u_u1420)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 2093 "app/Vunac/Driver/CompilerCli.vuna"
+# 2090 "app/Vunac/Driver/CompilerCli.vuna"
 let v_cleanOutDir_u_udirect = (fun (nFs : string) (mc0 : string B_dData_dMaybe.t_Maybe) (mc1 : string) _u_ueffTok -> (match mc0 with
   | B_dData_dMaybe.C_Maybe_Just (dtb_u_u1421) -> (let dtb_u_u1423 = 0 in dtb_u_u1423)
   | B_dData_dMaybe.C_Maybe_Nothing -> (((B_dEffect_dFs.v_fsRemoveTree_u_udirect nFs) mc1) _u_ueffTok)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 2099 "app/Vunac/Driver/CompilerCli.vuna"
+# 2096 "app/Vunac/Driver/CompilerCli.vuna"
 let v_buildLinked = (fun (dtb_u_u1425 : string) (dtb_u_u1426 : string) (dtb_u_u1427 : string) (dtb_u_u1428 : string) (dtb_u_u1434 : Frontend_dPackages_dPkg.t_PackageContext) (dtb_u_u1435 : string) (dtb_u_u1436 : string) (dtb_u_u1437 : string) (dtb_u_u1438 : t_CliOpts) -> (Obj.repr ((fun dtb_u_u1443 -> (let dtb_u_u1446 = ((((Driver_dCompile.v_ensureDirPath_u_udirect dtb_u_u1425) dtb_u_u1428) (dtb_u_u1436 ^ "/bin")) dtb_u_u1443) in (let dtb_u_u1454 = (((((Driver_dCompile.v_runBuildScript_u_udirect dtb_u_u1428) dtb_u_u1436) ("bin/" ^ dtb_u_u1437)) dtb_u_u1437) dtb_u_u1443) in (match dtb_u_u1454 with
   | Base_dDiagnostic.C_Check_ErrC (dtb_u_u1455) -> (((((v_printDiag_u_udirect dtb_u_u1425) dtb_u_u1426) dtb_u_u1438) dtb_u_u1455) dtb_u_u1443)
   | Base_dDiagnostic.C_Check_OkC (dtb_u_u1456) -> (let dtb_u_u1464 = ((((((((Driver_dCompile_dBuildMeta.v_writeBuildMeta_u_udirect dtb_u_u1425) dtb_u_u1427) dtb_u_u1436) dtb_u_u1434) dtb_u_u1435) true) (dtb_u_u1438).f_CliOpts_optOptLevel) dtb_u_u1443) in (let dtb_u_u1472 = (((B_dEffect_dConsole.v_consolePrint_u_udirect dtb_u_u1426) (String.concat "" ["built "; dtb_u_u1436; "/bin/"; dtb_u_u1437; "\n"])) dtb_u_u1443) in (let dtb_u_u1474 = { B_dData_dTuple.f_Tuple2_t2_u0 = 0; B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u1438 } in dtb_u_u1474)))
   | _ -> failwith "DT: impossible branch"
 )))))))
 
-# 2099 "app/Vunac/Driver/CompilerCli.vuna"
+# 2096 "app/Vunac/Driver/CompilerCli.vuna"
 let v_buildLinked_u_udirect = (fun (nFs : string) (nConsole : string) (nEnv : string) (nProcess : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (entry : string) (outDir : string) (name : string) (o : t_CliOpts) _u_ueffTok -> (let dtb_u_u1446 = ((((Driver_dCompile.v_ensureDirPath_u_udirect nFs) nProcess) (outDir ^ "/bin")) _u_ueffTok) in (let dtb_u_u1454 = (((((Driver_dCompile.v_runBuildScript_u_udirect nProcess) outDir) ("bin/" ^ name)) name) _u_ueffTok) in (match dtb_u_u1454 with
   | Base_dDiagnostic.C_Check_ErrC (dtb_u_u1455) -> (((((v_printDiag_u_udirect nFs) nConsole) o) dtb_u_u1455) _u_ueffTok)
   | Base_dDiagnostic.C_Check_OkC (dtb_u_u1456) -> (let dtb_u_u1464 = ((((((((Driver_dCompile_dBuildMeta.v_writeBuildMeta_u_udirect nFs) nEnv) outDir) ctx) entry) true) (o).f_CliOpts_optOptLevel) _u_ueffTok) in (let dtb_u_u1472 = (((B_dEffect_dConsole.v_consolePrint_u_udirect nConsole) (String.concat "" ["built "; outDir; "/bin/"; name; "\n"])) _u_ueffTok) in (let dtb_u_u1474 = { B_dData_dTuple.f_Tuple2_t2_u0 = 0; B_dData_dTuple.f_Tuple2_t2_u1 = o } in dtb_u_u1474)))
   | _ -> failwith "DT: impossible branch"
 ))))
 
-# 2116 "app/Vunac/Driver/CompilerCli.vuna"
+# 2113 "app/Vunac/Driver/CompilerCli.vuna"
 let v_stripDotSlash = (fun (s : string) -> (if ((B_dData_dString.v_startsWith "./") s) then (((B_dData_dString.v_substring (bi_natFromInt 2)) (bi_natFromInt ((String.length s) - 2))) s) else s))
 
-# 2121 "app/Vunac/Driver/CompilerCli.vuna"
+# 2118 "app/Vunac/Driver/CompilerCli.vuna"
 let v_ownedByFile = (fun (path : string) (d : Base_dDiagnostic.t_Diagnostic) -> ((v_stripDotSlash (Base_dDiagnostic.v_diagFileOf d)) = (v_stripDotSlash path)))
 
 # 1623 "app/Vunac/Driver/CompilerCli.vuna"
@@ -1293,13 +1293,13 @@ let v_checkFileEntry_u_udirect = (fun (nFs : string) (nConsole : string) (nEnv :
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 2125 "app/Vunac/Driver/CompilerCli.vuna"
+# 2122 "app/Vunac/Driver/CompilerCli.vuna"
 let v_ownedByPackage = (fun (pkg : Frontend_dPackages_dPkg.t_Package) (d : Base_dDiagnostic.t_Diagnostic) -> (let dir = (v_stripDotSlash (Frontend_dPackages_dPkg.v_packageDir pkg)) in (let file = (v_stripDotSlash (Base_dDiagnostic.v_diagFileOf d)) in (let prefix = (if (if (dir = ".") then true else (dir = "")) then "" else (dir ^ "/")) in (if (if ((B_dData_dString.v_startsWith (prefix ^ "lib/")) file) then true else ((B_dData_dString.v_startsWith (prefix ^ "app/")) file)) then true else ((B_dData_dString.v_startsWith (prefix ^ "test/")) file))))))
 
-# 2136 "app/Vunac/Driver/CompilerCli.vuna"
+# 2133 "app/Vunac/Driver/CompilerCli.vuna"
 let v_finishWarningsDir = (fun (dtb_u_u1761 : string) (dtb_u_u1762 : string) (dtb_u_u1763 : string) (dtb_u_u1768 : Base_dDiagnostic.t_Diagnostic Core.t_List) (dtb_u_u1769 : t_CliOpts) (dtb_u_u1770 : string) (dtb_u_u1771 : int) -> (let dtb_u_u1772 = (Base_dDiagnostic_dDedupe.v_dedupeWarnings dtb_u_u1768) in (let dtb_u_u1773 = (if (if (dtb_u_u1769).f_CliOpts_optShowWarnings then true else (dtb_u_u1769).f_CliOpts_optDenyWarnings) then dtb_u_u1772 else Core.C_List_Nil) in (Obj.repr ((fun dtb_u_u1778 -> (let dtb_u_u1781 = ((((((v_printDiagList_u_udirect dtb_u_u1761) dtb_u_u1762) dtb_u_u1769) "") dtb_u_u1773) dtb_u_u1778) in (if (if (dtb_u_u1769).f_CliOpts_optDenyWarnings then ((B_dData_dList.v_length dtb_u_u1772) > 0) else false) then (let dtb_u_u1789 = (((B_dEffect_dFs.v_fsRemoveTree_u_udirect dtb_u_u1761) dtb_u_u1770) dtb_u_u1778) in (let dtb_u_u1791 = { B_dData_dTuple.f_Tuple2_t2_u0 = 1; B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dTuple_dOps.v_secondOf dtb_u_u1781) } in dtb_u_u1791)) else (let dtb_u_u1794 = { B_dData_dTuple.f_Tuple2_t2_u0 = dtb_u_u1771; B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dTuple_dOps.v_secondOf dtb_u_u1781) } in dtb_u_u1794)))))))))
 
-# 2136 "app/Vunac/Driver/CompilerCli.vuna"
+# 2133 "app/Vunac/Driver/CompilerCli.vuna"
 let v_finishWarningsDir_u_udirect = (fun (nFs : string) (nConsole : string) (nProcess : string) (warns : Base_dDiagnostic.t_Diagnostic Core.t_List) (o : t_CliOpts) (dir : string) (code : int) _u_ueffTok -> (let dtb_u_u1772 = (Base_dDiagnostic_dDedupe.v_dedupeWarnings warns) in (let dtb_u_u1773 = (if (if (o).f_CliOpts_optShowWarnings then true else (o).f_CliOpts_optDenyWarnings) then dtb_u_u1772 else Core.C_List_Nil) in (let dtb_u_u1781 = ((((((v_printDiagList_u_udirect nFs) nConsole) o) "") dtb_u_u1773) _u_ueffTok) in (if (if (o).f_CliOpts_optDenyWarnings then ((B_dData_dList.v_length dtb_u_u1772) > 0) else false) then (let dtb_u_u1789 = (((B_dEffect_dFs.v_fsRemoveTree_u_udirect nFs) dir) _u_ueffTok) in (let dtb_u_u1791 = { B_dData_dTuple.f_Tuple2_t2_u0 = 1; B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dTuple_dOps.v_secondOf dtb_u_u1781) } in dtb_u_u1791)) else (let dtb_u_u1794 = { B_dData_dTuple.f_Tuple2_t2_u0 = code; B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dTuple_dOps.v_secondOf dtb_u_u1781) } in dtb_u_u1794))))))
 
 # 906 "app/Vunac/Driver/CompilerCli.vuna"
@@ -1469,7 +1469,7 @@ let v_buildBackendOne_u_udirect = (fun (nFs : string) (nConsole : string) (nEnv 
   | _ -> failwith "DT: impossible branch"
 )))))))))))
 
-# 1983 "app/Vunac/Driver/CompilerCli.vuna"
+# 1980 "app/Vunac/Driver/CompilerCli.vuna"
 let v_buildOcamlOne = (fun (dtb_u_u2138 : string) (dtb_u_u2139 : string) (dtb_u_u2140 : string) (dtb_u_u2141 : string) (dtb_u_u2142 : string) (dtb_u_u2149 : Frontend_dPackages_dPkg.t_PackageContext) (dtb_u_u2150 : string) (dtb_u_u2151 : bool) (dtb_u_u2152 : bool) (dtb_u_u2153 : string B_dData_dMaybe.t_Maybe) (dtb_u_u2154 : Frontend_dPackages_dPkg.t_Package) (dtb_u_u2155 : t_CliOpts) -> (let dtb_u_u2156 = (Frontend_dPackages_dPkg.v_packageName dtb_u_u2154) in (Obj.repr ((fun dtb_u_u2161 -> (let dtb_u_u2164 = (((B_dEffect_dFs.v_fsFileExists_u_udirect dtb_u_u2138) dtb_u_u2150) dtb_u_u2161) in (if dtb_u_u2164 then (let dtb_u_u2165 = (((v_buildOutDir dtb_u_u2152) dtb_u_u2153) dtb_u_u2154) in (if dtb_u_u2151 then (let dtb_u_u2173 = ((((((((((Driver_dCompile.v_compileToDir_u_udirect dtb_u_u2138) dtb_u_u2139) dtb_u_u2140) dtb_u_u2141) dtb_u_u2142) dtb_u_u2149) dtb_u_u2150) true) dtb_u_u2165) dtb_u_u2161) in (match dtb_u_u2173 with
   | Base_dDiagnostic.C_Check_ErrC (dtb_u_u2174) -> (((((v_printDiag_u_udirect dtb_u_u2138) dtb_u_u2139) dtb_u_u2155) dtb_u_u2174) dtb_u_u2161)
   | Base_dDiagnostic.C_Check_OkC (dtb_u_u2175) -> ((((((((v_finishWarningsDir_u_udirect dtb_u_u2138) dtb_u_u2139) dtb_u_u2142) (B_dData_dTuple_dOps.v_secondOf dtb_u_u2175)) dtb_u_u2155) dtb_u_u2165) 0) dtb_u_u2161)
@@ -1484,7 +1484,7 @@ let v_buildOcamlOne = (fun (dtb_u_u2138 : string) (dtb_u_u2139 : string) (dtb_u_
   | _ -> failwith "DT: impossible branch"
 )))))))))
 
-# 1983 "app/Vunac/Driver/CompilerCli.vuna"
+# 1980 "app/Vunac/Driver/CompilerCli.vuna"
 let v_buildOcamlOne_u_udirect = (fun (nFs : string) (nConsole : string) (nClock : string) (nEnv : string) (nProcess : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (entry : string) (noCompile : bool) (multiOut : bool) (outM : string B_dData_dMaybe.t_Maybe) (pkg : Frontend_dPackages_dPkg.t_Package) (o : t_CliOpts) _u_ueffTok -> (let dtb_u_u2156 = (Frontend_dPackages_dPkg.v_packageName pkg) in (let dtb_u_u2164 = (((B_dEffect_dFs.v_fsFileExists_u_udirect nFs) entry) _u_ueffTok) in (if dtb_u_u2164 then (let dtb_u_u2165 = (((v_buildOutDir multiOut) outM) pkg) in (if noCompile then (let dtb_u_u2173 = ((((((((((Driver_dCompile.v_compileToDir_u_udirect nFs) nConsole) nClock) nEnv) nProcess) ctx) entry) true) dtb_u_u2165) _u_ueffTok) in (match dtb_u_u2173 with
   | Base_dDiagnostic.C_Check_ErrC (dtb_u_u2174) -> (((((v_printDiag_u_udirect nFs) nConsole) o) dtb_u_u2174) _u_ueffTok)
   | Base_dDiagnostic.C_Check_OkC (dtb_u_u2175) -> ((((((((v_finishWarningsDir_u_udirect nFs) nConsole) nProcess) (B_dData_dTuple_dOps.v_secondOf dtb_u_u2175)) o) dtb_u_u2165) 0) _u_ueffTok)
@@ -1499,21 +1499,21 @@ let v_buildOcamlOne_u_udirect = (fun (nFs : string) (nConsole : string) (nClock 
   | _ -> failwith "DT: impossible branch"
 ))))))
 
-# 2069 "app/Vunac/Driver/CompilerCli.vuna"
+# 2066 "app/Vunac/Driver/CompilerCli.vuna"
 let v_buildOneTarget = (fun (dtb_u_u2246 : string) (dtb_u_u2247 : string) (dtb_u_u2248 : string) (dtb_u_u2249 : string) (dtb_u_u2250 : string) (dtb_u_u2257 : string) (dtb_u_u2258 : bool) (dtb_u_u2259 : bool) (dtb_u_u2260 : string B_dData_dMaybe.t_Maybe) (dtb_u_u2261 : Frontend_dPackages_dPkg.t_Package) (dtb_u_u2262 : t_CliOpts) -> (Obj.repr ((fun dtb_u_u2267 -> (let dtb_u_u2270 = (((((v_appContextEff_u_udirect dtb_u_u2246) dtb_u_u2249) (dtb_u_u2262).f_CliOpts_optRelease) dtb_u_u2261) dtb_u_u2267) in (match dtb_u_u2270 with
   | Base_dDiagnostic.C_Check_ErrC (dtb_u_u2271) -> (((((v_printDiag_u_udirect dtb_u_u2246) dtb_u_u2247) dtb_u_u2262) dtb_u_u2271) dtb_u_u2267)
   | Base_dDiagnostic.C_Check_OkC (dtb_u_u2272) -> (if ((dtb_u_u2262).f_CliOpts_optTarget = "wasm") then (((((((((((((v_buildBackendOne_u_udirect dtb_u_u2246) dtb_u_u2247) dtb_u_u2249) dtb_u_u2250) dtb_u_u2272) "wasm") dtb_u_u2257) dtb_u_u2258) dtb_u_u2259) dtb_u_u2260) dtb_u_u2261) dtb_u_u2262) dtb_u_u2267) else (if ((dtb_u_u2262).f_CliOpts_optTarget = "native") then (((((((((((((v_buildBackendOne_u_udirect dtb_u_u2246) dtb_u_u2247) dtb_u_u2249) dtb_u_u2250) dtb_u_u2272) "native") dtb_u_u2257) dtb_u_u2258) dtb_u_u2259) dtb_u_u2260) dtb_u_u2261) dtb_u_u2262) dtb_u_u2267) else (((((((((((((v_buildOcamlOne_u_udirect dtb_u_u2246) dtb_u_u2247) dtb_u_u2248) dtb_u_u2249) dtb_u_u2250) dtb_u_u2272) dtb_u_u2257) dtb_u_u2258) dtb_u_u2259) dtb_u_u2260) dtb_u_u2261) dtb_u_u2262) dtb_u_u2267)))
   | _ -> failwith "DT: impossible branch"
 ))))))
 
-# 2069 "app/Vunac/Driver/CompilerCli.vuna"
+# 2066 "app/Vunac/Driver/CompilerCli.vuna"
 let v_buildOneTarget_u_udirect = (fun (nFs : string) (nConsole : string) (nClock : string) (nEnv : string) (nProcess : string) (entry : string) (noCompile : bool) (multiOut : bool) (outM : string B_dData_dMaybe.t_Maybe) (pkg : Frontend_dPackages_dPkg.t_Package) (o : t_CliOpts) _u_ueffTok -> (let dtb_u_u2270 = (((((v_appContextEff_u_udirect nFs) nEnv) (o).f_CliOpts_optRelease) pkg) _u_ueffTok) in (match dtb_u_u2270 with
   | Base_dDiagnostic.C_Check_ErrC (dtb_u_u2271) -> (((((v_printDiag_u_udirect nFs) nConsole) o) dtb_u_u2271) _u_ueffTok)
   | Base_dDiagnostic.C_Check_OkC (dtb_u_u2272) -> (if ((o).f_CliOpts_optTarget = "wasm") then (((((((((((((v_buildBackendOne_u_udirect nFs) nConsole) nEnv) nProcess) dtb_u_u2272) "wasm") entry) noCompile) multiOut) outM) pkg) o) _u_ueffTok) else (if ((o).f_CliOpts_optTarget = "native") then (((((((((((((v_buildBackendOne_u_udirect nFs) nConsole) nEnv) nProcess) dtb_u_u2272) "native") entry) noCompile) multiOut) outM) pkg) o) _u_ueffTok) else (((((((((((((v_buildOcamlOne_u_udirect nFs) nConsole) nClock) nEnv) nProcess) dtb_u_u2272) entry) noCompile) multiOut) outM) pkg) o) _u_ueffTok)))
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 2037 "app/Vunac/Driver/CompilerCli.vuna"
+# 2034 "app/Vunac/Driver/CompilerCli.vuna"
 let v_buildOneGo = (fun (dtb_u_u2273 : string) (dtb_u_u2274 : string) (dtb_u_u2275 : string) (dtb_u_u2276 : string) (dtb_u_u2277 : string) (dtb_u_u2284 : bool) (dtb_u_u2285 : bool) (dtb_u_u2286 : string B_dData_dMaybe.t_Maybe) (dtb_u_u2287 : string B_dData_dMaybe.t_Maybe) (dtb_u_u2288 : Frontend_dPackages_dPkg.t_Package) (dtb_u_u2289 : t_CliOpts) -> (let dtb_u_u2290 = ((v_buildEntry dtb_u_u2287) dtb_u_u2288) in (Obj.repr ((fun dtb_u_u2295 -> (let dtb_u_u2296 = Obj.obj ((match dtb_u_u2287 with
   | B_dData_dMaybe.C_Maybe_Nothing -> (let dtb_u_u2299 = true in (Obj.repr ((fun dtb_u_u2300 -> dtb_u_u2299))))
   | B_dData_dMaybe.C_Maybe_Just (dtb_u_u2301) -> ((B_dEffect_dFs.v_fsFileExists dtb_u_u2273) dtb_u_u2290)
@@ -1528,7 +1528,7 @@ let v_buildOneGo = (fun (dtb_u_u2273 : string) (dtb_u_u2274 : string) (dtb_u_u22
   | _ -> failwith "DT: impossible branch"
 )) else (((v_withOpts_u_udirect dtb_u_u2289) ((v_printErr dtb_u_u2274) ("no such entry file: " ^ dtb_u_u2290))) dtb_u_u2295)))))))))
 
-# 2037 "app/Vunac/Driver/CompilerCli.vuna"
+# 2034 "app/Vunac/Driver/CompilerCli.vuna"
 let v_buildOneGo_u_udirect = (fun (nFs : string) (nConsole : string) (nClock : string) (nEnv : string) (nProcess : string) (noCompile : bool) (multiOut : bool) (outM : string B_dData_dMaybe.t_Maybe) (entryM : string B_dData_dMaybe.t_Maybe) (pkg : Frontend_dPackages_dPkg.t_Package) (o : t_CliOpts) _u_ueffTok -> (let dtb_u_u2290 = ((v_buildEntry entryM) pkg) in (let dtb_u_u2296 = Obj.obj ((match entryM with
   | B_dData_dMaybe.C_Maybe_Nothing -> (let dtb_u_u2299 = true in (Obj.repr ((fun dtb_u_u2300 -> dtb_u_u2299))))
   | B_dData_dMaybe.C_Maybe_Just (dtb_u_u2301) -> ((B_dEffect_dFs.v_fsFileExists nFs) dtb_u_u2290)
@@ -1543,10 +1543,10 @@ let v_buildOneGo_u_udirect = (fun (nFs : string) (nConsole : string) (nClock : s
   | _ -> failwith "DT: impossible branch"
 )) else (((v_withOpts_u_udirect o) ((v_printErr nConsole) ("no such entry file: " ^ dtb_u_u2290))) _u_ueffTok))))))
 
-# 2028 "app/Vunac/Driver/CompilerCli.vuna"
+# 2025 "app/Vunac/Driver/CompilerCli.vuna"
 let v_buildOne = (fun (dtb_u_u2333 : string) (dtb_u_u2334 : string) (dtb_u_u2335 : string) (dtb_u_u2336 : string) (dtb_u_u2337 : string) (dtb_u_u2344 : bool) (dtb_u_u2345 : bool) (dtb_u_u2346 : string B_dData_dMaybe.t_Maybe) (dtb_u_u2347 : string B_dData_dMaybe.t_Maybe) (dtb_u_u2348 : Frontend_dPackages_dPkg.t_Package) (dtb_u_u2349 : t_CliOpts) -> (if (dtb_u_u2349).f_CliOpts_optExplain then (Obj.repr ((fun dtb_u_u2354 -> (let dtb_u_u2355 = Obj.obj ((if (v_isMachineFormat (dtb_u_u2349).f_CliOpts_optDiagFormat) then (let dtb_u_u2358 = 0 in (Obj.repr ((fun dtb_u_u2359 -> dtb_u_u2358)))) else ((((((v_printExplainEff dtb_u_u2333) dtb_u_u2334) dtb_u_u2335) dtb_u_u2336) dtb_u_u2337) dtb_u_u2348))) in (let dtb_u_u2360 = (dtb_u_u2355 dtb_u_u2354) in ((((((((((((v_buildOneGo_u_udirect dtb_u_u2333) dtb_u_u2334) dtb_u_u2335) dtb_u_u2336) dtb_u_u2337) dtb_u_u2344) dtb_u_u2345) dtb_u_u2346) dtb_u_u2347) dtb_u_u2348) dtb_u_u2349) dtb_u_u2354)))))) else (((((((((((v_buildOneGo dtb_u_u2333) dtb_u_u2334) dtb_u_u2335) dtb_u_u2336) dtb_u_u2337) dtb_u_u2344) dtb_u_u2345) dtb_u_u2346) dtb_u_u2347) dtb_u_u2348) dtb_u_u2349)))
 
-# 2028 "app/Vunac/Driver/CompilerCli.vuna"
+# 2025 "app/Vunac/Driver/CompilerCli.vuna"
 let v_buildOne_u_udirect = (fun (nFs : string) (nConsole : string) (nClock : string) (nEnv : string) (nProcess : string) (noCompile : bool) (multiOut : bool) (outM : string B_dData_dMaybe.t_Maybe) (entryM : string B_dData_dMaybe.t_Maybe) (pkg : Frontend_dPackages_dPkg.t_Package) (o : t_CliOpts) _u_ueffTok -> (if (o).f_CliOpts_optExplain then (let dtb_u_u2355 = Obj.obj ((if (v_isMachineFormat (o).f_CliOpts_optDiagFormat) then (let dtb_u_u2358 = 0 in (Obj.repr ((fun dtb_u_u2359 -> dtb_u_u2358)))) else ((((((v_printExplainEff nFs) nConsole) nClock) nEnv) nProcess) pkg))) in (let dtb_u_u2360 = (dtb_u_u2355 _u_ueffTok) in ((((((((((((v_buildOneGo_u_udirect nFs) nConsole) nClock) nEnv) nProcess) noCompile) multiOut) outM) entryM) pkg) o) _u_ueffTok))) else ((((((((((((v_buildOneGo_u_udirect nFs) nConsole) nClock) nEnv) nProcess) noCompile) multiOut) outM) entryM) pkg) o) _u_ueffTok)))
 
 # 1868 "app/Vunac/Driver/CompilerCli.vuna"
@@ -1713,7 +1713,7 @@ let v_buildArgs = (fun (nFs : string) (nConsole : string) (nClock : string) (nEn
 # 1735 "app/Vunac/Driver/CompilerCli.vuna"
 let v_buildArgs_u_udirect = (fun (nFs : string) (nConsole : string) (nClock : string) (nEnv : string) (nProcess : string) (prog : string) (args : string Core.t_List) (o : t_CliOpts) _u_ueffTok -> ((((((((((((((v_buildParse_u_udirect nFs) nConsole) nClock) nEnv) nProcess) prog) false) B_dData_dMaybe.C_Maybe_Nothing) B_dData_dMaybe.C_Maybe_Nothing) B_dData_dMaybe.C_Maybe_Nothing) B_dData_dMaybe.C_Maybe_Nothing) args) o) _u_ueffTok))
 
-# 2156 "app/Vunac/Driver/CompilerCli.vuna"
+# 2153 "app/Vunac/Driver/CompilerCli.vuna"
 let rec v_stripLangGo = (fun (mc0 : string Core.t_List) (mc1 : string Core.t_List) (mc2 : string) -> (match mc0 with
   | Core.C_List__x58__x58_ (dtb__506, dtb__507) -> (if (dtb__506 = "--lang") then (match dtb__507 with
   | Core.C_List__x58__x58_ (dtb__508, dtb__509) -> (((v_stripLangGo dtb__509) mc1) dtb__508)
@@ -1724,33 +1724,33 @@ let rec v_stripLangGo = (fun (mc0 : string Core.t_List) (mc1 : string Core.t_Lis
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 2152 "app/Vunac/Driver/CompilerCli.vuna"
+# 2149 "app/Vunac/Driver/CompilerCli.vuna"
 let v_stripLang = (fun (args : string Core.t_List) -> (((v_stripLangGo args) Core.C_List_Nil) "en"))
 
-# 2169 "app/Vunac/Driver/CompilerCli.vuna"
+# 2166 "app/Vunac/Driver/CompilerCli.vuna"
 let rec v_hasLangFlag = (fun (mc0 : string Core.t_List) -> (match mc0 with
   | Core.C_List__x58__x58_ (dtb__510, dtb__511) -> (if (if (dtb__510 = "--lang") then true else ((B_dData_dString.v_startsWith "--lang=") dtb__510)) then true else (v_hasLangFlag dtb__511))
   | Core.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 2177 "app/Vunac/Driver/CompilerCli.vuna"
+# 2174 "app/Vunac/Driver/CompilerCli.vuna"
 let rec v_stripContinueGo = (fun (mc0 : string Core.t_List) (mc1 : string Core.t_List) (mc2 : bool) -> (match mc0 with
   | Core.C_List__x58__x58_ (dtb__512, dtb__513) -> (if (dtb__512 = "--continue-on-error") then (((v_stripContinueGo dtb__513) mc1) true) else (((v_stripContinueGo dtb__513) (Core.C_List__x58__x58_ (dtb__512, mc1))) mc2))
   | Core.C_List_Nil -> { B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.v_reverse mc1); B_dData_dTuple.f_Tuple2_t2_u1 = mc2 }
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 2174 "app/Vunac/Driver/CompilerCli.vuna"
+# 2171 "app/Vunac/Driver/CompilerCli.vuna"
 let v_stripContinueOnError = (fun (args : string Core.t_List) -> (((v_stripContinueGo args) Core.C_List_Nil) false))
 
-# 2225 "app/Vunac/Driver/CompilerCli.vuna"
+# 2222 "app/Vunac/Driver/CompilerCli.vuna"
 let v_printRecovered = (fun (dtb_u_u2506 : string) (dtb_u_u2507 : string) (dtb_u_u2511 : Frontend_dPackages_dPkg.t_Package) (dtb_u_u2512 : Base_dDiagnostic.t_Diagnostic) (dtb_u_u2513 : Base_dDiagnostic.t_Diagnostic Core.t_List) (dtb_u_u2514 : t_CliOpts) -> (let dtb_u_u2515 = ((v_takeDiags (dtb_u_u2514).f_CliOpts_optMaxErrors) dtb_u_u2513) in (Obj.repr ((fun dtb_u_u2520 -> (let dtb_u_u2523 = ((((((v_printDiagList_u_udirect dtb_u_u2506) dtb_u_u2507) dtb_u_u2514) (String.concat "" ["["; (Frontend_dPackages_dPkg.v_packageName dtb_u_u2511); "] "])) dtb_u_u2515) dtb_u_u2520) in (if ((B_dData_dList.v_length dtb_u_u2515) = 0) then ((((((v_printDiagWithPrefix_u_udirect dtb_u_u2506) dtb_u_u2507) (B_dData_dTuple_dOps.v_secondOf dtb_u_u2523)) (String.concat "" ["["; (Frontend_dPackages_dPkg.v_packageName dtb_u_u2511); "] "])) dtb_u_u2512) dtb_u_u2520) else (let dtb_u_u2525 = { B_dData_dTuple.f_Tuple2_t2_u0 = 1; B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dTuple_dOps.v_secondOf dtb_u_u2523) } in dtb_u_u2525))))))))
 
-# 2225 "app/Vunac/Driver/CompilerCli.vuna"
+# 2222 "app/Vunac/Driver/CompilerCli.vuna"
 let v_printRecovered_u_udirect = (fun (nFs : string) (nConsole : string) (pkg : Frontend_dPackages_dPkg.t_Package) (e : Base_dDiagnostic.t_Diagnostic) (ds : Base_dDiagnostic.t_Diagnostic Core.t_List) (o : t_CliOpts) _u_ueffTok -> (let dtb_u_u2515 = ((v_takeDiags (o).f_CliOpts_optMaxErrors) ds) in (let dtb_u_u2523 = ((((((v_printDiagList_u_udirect nFs) nConsole) o) (String.concat "" ["["; (Frontend_dPackages_dPkg.v_packageName pkg); "] "])) dtb_u_u2515) _u_ueffTok) in (if ((B_dData_dList.v_length dtb_u_u2515) = 0) then ((((((v_printDiagWithPrefix_u_udirect nFs) nConsole) (B_dData_dTuple_dOps.v_secondOf dtb_u_u2523)) (String.concat "" ["["; (Frontend_dPackages_dPkg.v_packageName pkg); "] "])) e) _u_ueffTok) else (let dtb_u_u2525 = { B_dData_dTuple.f_Tuple2_t2_u0 = 1; B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dTuple_dOps.v_secondOf dtb_u_u2523) } in dtb_u_u2525)))))
 
-# 2198 "app/Vunac/Driver/CompilerCli.vuna"
+# 2195 "app/Vunac/Driver/CompilerCli.vuna"
 let v_packageRecoverExe = (fun (dtb_u_u2527 : string) (dtb_u_u2528 : string) (dtb_u_u2529 : string) (dtb_u_u2530 : string) (dtb_u_u2536 : Frontend_dPackages_dPkg.t_Package) (dtb_u_u2537 : Base_dDiagnostic.t_Diagnostic) (dtb_u_u2538 : t_CliOpts) -> (Obj.repr ((fun dtb_u_u2543 -> (let dtb_u_u2546 = (((((v_appContextEff_u_udirect dtb_u_u2527) dtb_u_u2529) (dtb_u_u2538).f_CliOpts_optRelease) dtb_u_u2536) dtb_u_u2543) in (match dtb_u_u2546 with
   | Base_dDiagnostic.C_Check_ErrC (dtb_u_u2547) -> ((((((v_printDiagWithPrefix_u_udirect dtb_u_u2527) dtb_u_u2528) dtb_u_u2538) (String.concat "" ["["; (Frontend_dPackages_dPkg.v_packageName dtb_u_u2536); "] "])) dtb_u_u2547) dtb_u_u2543)
   | Base_dDiagnostic.C_Check_OkC (dtb_u_u2548) -> (let dtb_u_u2556 = ((((((Driver_dDt_dCheck.v_dtCheckRecovering_u_udirect dtb_u_u2527) dtb_u_u2529) dtb_u_u2530) dtb_u_u2548) (Frontend_dPackages_dPkg.v_packageEntry dtb_u_u2536)) dtb_u_u2543) in (match dtb_u_u2556 with
@@ -1761,7 +1761,7 @@ let v_packageRecoverExe = (fun (dtb_u_u2527 : string) (dtb_u_u2528 : string) (dt
   | _ -> failwith "DT: impossible branch"
 ))))))
 
-# 2198 "app/Vunac/Driver/CompilerCli.vuna"
+# 2195 "app/Vunac/Driver/CompilerCli.vuna"
 let v_packageRecoverExe_u_udirect = (fun (nFs : string) (nConsole : string) (nEnv : string) (nProcess : string) (pkg : Frontend_dPackages_dPkg.t_Package) (e : Base_dDiagnostic.t_Diagnostic) (o : t_CliOpts) _u_ueffTok -> (let dtb_u_u2546 = (((((v_appContextEff_u_udirect nFs) nEnv) (o).f_CliOpts_optRelease) pkg) _u_ueffTok) in (match dtb_u_u2546 with
   | Base_dDiagnostic.C_Check_ErrC (dtb_u_u2547) -> ((((((v_printDiagWithPrefix_u_udirect nFs) nConsole) o) (String.concat "" ["["; (Frontend_dPackages_dPkg.v_packageName pkg); "] "])) dtb_u_u2547) _u_ueffTok)
   | Base_dDiagnostic.C_Check_OkC (dtb_u_u2548) -> (let dtb_u_u2556 = ((((((Driver_dDt_dCheck.v_dtCheckRecovering_u_udirect nFs) nEnv) nProcess) dtb_u_u2548) (Frontend_dPackages_dPkg.v_packageEntry pkg)) _u_ueffTok) in (match dtb_u_u2556 with
@@ -1772,7 +1772,7 @@ let v_packageRecoverExe_u_udirect = (fun (nFs : string) (nConsole : string) (nEn
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 2212 "app/Vunac/Driver/CompilerCli.vuna"
+# 2209 "app/Vunac/Driver/CompilerCli.vuna"
 let v_packageRecoverLib = (fun (dtb_u_u2559 : string) (dtb_u_u2560 : string) (dtb_u_u2561 : string) (dtb_u_u2562 : string) (dtb_u_u2568 : Frontend_dPackages_dPkg.t_Package) (dtb_u_u2569 : Base_dDiagnostic.t_Diagnostic) (dtb_u_u2570 : t_CliOpts) -> (match (Frontend_dPackages_dPkg.v_packageExports dtb_u_u2568) with
   | B_dData_dMaybe.C_Maybe_Just (dtb_u_u2571) -> (Obj.repr ((fun dtb_u_u2576 -> (let dtb_u_u2579 = ((((((Driver_dDt_dCheck.v_dtCheckLibraryRecovering_u_udirect dtb_u_u2559) dtb_u_u2561) dtb_u_u2562) ((Frontend_dPackages_dPkg.v_contextWithRelease (dtb_u_u2570).f_CliOpts_optRelease) (Frontend_dPackages_dPkg.v_packageContext dtb_u_u2568))) dtb_u_u2571) dtb_u_u2576) in (match dtb_u_u2579 with
   | Base_dDiagnostic.C_Check_OkC (dtb_u_u2580) -> (((((((v_printRecovered_u_udirect dtb_u_u2559) dtb_u_u2560) dtb_u_u2568) dtb_u_u2569) dtb_u_u2580) dtb_u_u2570) dtb_u_u2576)
@@ -1783,7 +1783,7 @@ let v_packageRecoverLib = (fun (dtb_u_u2559 : string) (dtb_u_u2560 : string) (dt
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 2212 "app/Vunac/Driver/CompilerCli.vuna"
+# 2209 "app/Vunac/Driver/CompilerCli.vuna"
 let v_packageRecoverLib_u_udirect = (fun (nFs : string) (nConsole : string) (nEnv : string) (nProcess : string) (pkg : Frontend_dPackages_dPkg.t_Package) (e : Base_dDiagnostic.t_Diagnostic) (o : t_CliOpts) _u_ueffTok -> (match (Frontend_dPackages_dPkg.v_packageExports pkg) with
   | B_dData_dMaybe.C_Maybe_Just (dtb_u_u2571) -> (let dtb_u_u2579 = ((((((Driver_dDt_dCheck.v_dtCheckLibraryRecovering_u_udirect nFs) nEnv) nProcess) ((Frontend_dPackages_dPkg.v_contextWithRelease (o).f_CliOpts_optRelease) (Frontend_dPackages_dPkg.v_packageContext pkg))) dtb_u_u2571) _u_ueffTok) in (match dtb_u_u2579 with
   | Base_dDiagnostic.C_Check_OkC (dtb_u_u2580) -> (((((((v_printRecovered_u_udirect nFs) nConsole) pkg) e) dtb_u_u2580) o) _u_ueffTok)
@@ -1794,16 +1794,16 @@ let v_packageRecoverLib_u_udirect = (fun (nFs : string) (nConsole : string) (nEn
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 2191 "app/Vunac/Driver/CompilerCli.vuna"
+# 2188 "app/Vunac/Driver/CompilerCli.vuna"
 let v_packageRecover = (fun (dtb_u_u2582 : string) (dtb_u_u2583 : string) (dtb_u_u2584 : string) (dtb_u_u2585 : string) (dtb_u_u2591 : Frontend_dPackages_dPkg.t_Package) (dtb_u_u2592 : Base_dDiagnostic.t_Diagnostic) (dtb_u_u2593 : t_CliOpts) -> (Obj.repr ((fun dtb_u_u2598 -> (let dtb_u_u2601 = (((B_dEffect_dFs.v_fsFileExists_u_udirect dtb_u_u2582) (Frontend_dPackages_dPkg.v_packageEntry dtb_u_u2591)) dtb_u_u2598) in (if dtb_u_u2601 then ((((((((v_packageRecoverExe_u_udirect dtb_u_u2582) dtb_u_u2583) dtb_u_u2584) dtb_u_u2585) dtb_u_u2591) dtb_u_u2592) dtb_u_u2593) dtb_u_u2598) else ((((((((v_packageRecoverLib_u_udirect dtb_u_u2582) dtb_u_u2583) dtb_u_u2584) dtb_u_u2585) dtb_u_u2591) dtb_u_u2592) dtb_u_u2593) dtb_u_u2598)))))))
 
-# 2191 "app/Vunac/Driver/CompilerCli.vuna"
+# 2188 "app/Vunac/Driver/CompilerCli.vuna"
 let v_packageRecover_u_udirect = (fun (nFs : string) (nConsole : string) (nEnv : string) (nProcess : string) (pkg : Frontend_dPackages_dPkg.t_Package) (e : Base_dDiagnostic.t_Diagnostic) (o : t_CliOpts) _u_ueffTok -> (let dtb_u_u2601 = (((B_dEffect_dFs.v_fsFileExists_u_udirect nFs) (Frontend_dPackages_dPkg.v_packageEntry pkg)) _u_ueffTok) in (if dtb_u_u2601 then ((((((((v_packageRecoverExe_u_udirect nFs) nConsole) nEnv) nProcess) pkg) e) o) _u_ueffTok) else ((((((((v_packageRecoverLib_u_udirect nFs) nConsole) nEnv) nProcess) pkg) e) o) _u_ueffTok))))
 
-# 2182 "app/Vunac/Driver/CompilerCli.vuna"
+# 2179 "app/Vunac/Driver/CompilerCli.vuna"
 let v_checkPackageErr = (fun (nFs : string) (nConsole : string) (nEnv : string) (nProcess : string) (pkg : Frontend_dPackages_dPkg.t_Package) (e : Base_dDiagnostic.t_Diagnostic) (o : t_CliOpts) -> (if (o).f_CliOpts_optContinueOnError then (((((((v_packageRecover nFs) nConsole) nEnv) nProcess) pkg) e) o) else (((((v_printDiagWithPrefix nFs) nConsole) o) (String.concat "" ["["; (Frontend_dPackages_dPkg.v_packageName pkg); "] "])) e)))
 
-# 2182 "app/Vunac/Driver/CompilerCli.vuna"
+# 2179 "app/Vunac/Driver/CompilerCli.vuna"
 let v_checkPackageErr_u_udirect = (fun (nFs : string) (nConsole : string) (nEnv : string) (nProcess : string) (pkg : Frontend_dPackages_dPkg.t_Package) (e : Base_dDiagnostic.t_Diagnostic) (o : t_CliOpts) _u_ueffTok -> (if (o).f_CliOpts_optContinueOnError then ((((((((v_packageRecover_u_udirect nFs) nConsole) nEnv) nProcess) pkg) e) o) _u_ueffTok) else ((((((v_printDiagWithPrefix_u_udirect nFs) nConsole) o) (String.concat "" ["["; (Frontend_dPackages_dPkg.v_packageName pkg); "] "])) e) _u_ueffTok)))
 
 # 1458 "app/Vunac/Driver/CompilerCli.vuna"
