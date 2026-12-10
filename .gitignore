@@ -55,8 +55,8 @@ _scratch/
 docs/api.html
 # 由 `vuna gen-errors` 生成的错误码文档（生成物，勿提交）
 docs/.generated/
-packages/*/test/fixtures/**/Main.ml
-packages/*/test/fixtures/**/main
+packages/*/tests/fixtures/**/Main.ml
+packages/*/tests/fixtures/**/main
 /Main.ml
 
 # vuna 包级 compile 输出（真目录：文本 / build.sh / 二进制 / build-meta.json），不入库。
@@ -67,7 +67,7 @@ packages/*/test/fixtures/**/main
 .vuna/
 .vuna-build/
 .vuna-build
-# typed case 的临时源码 / 编译产物（rewritten by test/Support/CompilerKit）。
+# typed case 的临时源码 / 编译产物（rewritten by tests/Support/CompilerKit）。
 .typed-tmp
 .typed-tmp/
 # vuna-web-cli 的构建目录（生成的适配包 + 产物）

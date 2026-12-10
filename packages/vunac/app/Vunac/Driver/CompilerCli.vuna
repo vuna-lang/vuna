@@ -53,7 +53,7 @@ compilerUsageLines prog = """  ${prog} compile [--no-print] [--release] [--opt N
   <file.vuna>            带 module 头时按库模块检查（包上下文），否则按入口文件
   --lib                  检查库面（[export].modules；无 [export] 的入口包检查 lib/ 全部模块；默认；纯入口包无 lib 时默认回退 --app）
   --app                  检查 app/Main.vuna 入口
-  --tests                检查 test/ 用例（与 vuna test 同一发现口径，使用测试上下文）
+  --tests                检查 tests/ 用例（与 vuna test 同一发现口径，使用测试上下文）
   --all                  等价于 --lib --app --tests；多个 scope flag 可叠加
   --fix                  应用可安全自动修复的 warning suggestion（当前：未使用 import）
   ${prog} build [--release] [--continue-on-error] [--opt N] (<file.vuna> | <package-dir>)
@@ -1474,7 +1474,7 @@ checkPackageWithFixes pkg wantWarnings scopes o passes =
 -- ---------------------------------------------------------------
 -- check --tests
 -- ---------------------------------------------------------------
--- `vuna test` 的包内用例只有 `test/Typed/*.vuna`；`test/cases`、`test/Support`
+-- `vuna test` 的包内用例只有 `tests/Typed/*.vuna`；`tests/cases`、`tests/Support`
 -- 等辅助目录不直接检查，它们由用例的 import 闭包按需加载。
 checkDirExists : Member nFs FsOp r => String -> Eff r Bool
 checkDirExists path =
@@ -1488,7 +1488,7 @@ isVunaName name = endsWith ".vuna" name
 collectCheckTestSources : Member nFs FsOp r => Package -> Eff r (List String)
 collectCheckTestSources pkg =
   let
-    testDir = "${packageDir pkg}/test"
+    testDir = "${packageDir pkg}/tests"
   in do
     hasTest <- checkDirExists testDir
     if not hasTest then
@@ -2058,7 +2058,7 @@ ownedByPackage pkg d =
     file = stripDotSlash (diagFileOf d)
     prefix = if dir == "." || dir == "" then "" else "${dir}/"
   in startsWith "${prefix}lib/" file
-    || startsWith "${prefix}app/" file || startsWith "${prefix}test/" file
+    || startsWith "${prefix}app/" file || startsWith "${prefix}tests/" file
 
 -- 与 finishWarnings 相同，但失败时删除已生成的输出目录（编译失败不留产物）。
 -- | 诊断/告警实现：finishWarningsDir（详见 diagnostics.md）。

@@ -112,7 +112,7 @@ case_pkg_min() {
 # ---- min_cases / areas JSON 校验 ----------------------------------
 case "$mode" in
   --write)
-    ledger=test/ledger.toml
+    ledger=checks/ledger/ledger.toml
     {
       echo '# 测试 count 账本：owner → case 数下限（`test-inventory.sh` 维护）。'
       echo '# family 配置在包 manifest 的 `[test.family.*]`；这里只放 CI 指标。'
@@ -140,16 +140,16 @@ case "$mode" in
       sed -i.bak -E "s/^min-cases = [0-9]+$/min-cases = $want/" "$file"
       rm -f "$file.bak"
     done
-    echo "test-inventory: wrote test/ledger.toml, checks/data/area-counts.json"
+    echo "test-inventory: wrote checks/ledger/ledger.toml, checks/data/area-counts.json"
     check_smoke
     ;;
   --check)
     rc=0
     for owner in $owners; do
       want=$(owner_count "$owner")
-      got=$(awk -v o="$owner" '$1 == o && $2 == "=" { print $3; exit }' test/ledger.toml 2>/dev/null || true)
+      got=$(awk -v o="$owner" '$1 == o && $2 == "=" { print $3; exit }' checks/ledger/ledger.toml 2>/dev/null || true)
       if [ "$got" != "$want" ]; then
-        echo "test-inventory: test/ledger.toml: $owner expected '$want', got '${got:-missing}'（运行 --write）" >&2
+        echo "test-inventory: checks/ledger/ledger.toml: $owner expected '$want', got '${got:-missing}'（运行 --write）" >&2
         rc=1
       fi
     done

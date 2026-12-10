@@ -1,0 +1,33 @@
+[case]
+id = "steps_native/83_app_dependencies"
+cost = "slow"
+matrix = "tool"
+areas = ["tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "check", "--app", "$WORK/root"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "$WORK/root/tests/Smoke.vuna"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "$WORK/root/lib/BadLib.vuna"]
+merge = true
+exit = 1
+out-contains = ["LD_ModuleNotFound"]
+
+[[observe]]
+exec = ["$VUNA", "check", "$WORK/user/lib/U.vuna"]
+merge = true
+exit = 1
+out-contains = ["LD_ModuleNotFound"]

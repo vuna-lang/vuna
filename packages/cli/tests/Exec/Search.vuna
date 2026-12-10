@@ -1,0 +1,76 @@
+-- | `vuna-dev map search` / `api` 断言执行器。
+module Exec.Search where
+
+import Base
+import Base.Data.Bool
+import Base.Data.Int
+import Base.Data.List
+import Base.Data.Maybe
+import Base.Data.String
+import Base.Effect.Core
+import Test.Command
+import Test.Env
+import Test.Expect
+import Test.Exec
+import Test.Observe
+
+-- | 执行器入口：逐步骤跑检索命令，返回同序观测。
+export run : ExecCase -> Eff [TestActionOp, TestEnv] (List Observation)
+run ec = runAll ec ec.ecObserves
+
+-- | 内部：逐步骤执行（保持顺序）。
+runAll : ExecCase -> List ExecObserve -> Eff [TestActionOp, TestEnv] (List Observation)
+runAll _ [] = pure []
+runAll ec (obs :: rest) =
+  do
+    here <- runObserve ec obs
+    more <- runAll ec rest
+    pure (here :: more)
+
+-- | 内部：一条步骤。
+runObserve : ExecCase -> ExecObserve -> Eff [TestActionOp, TestEnv] Observation
+runObserve ec obs =
+  do
+    let
+      op = fromMaybe "search" (lookupPair "op" obs.eoParams)
+      args = inputArgv obs.eoInput
+      base = if op == "api" then ["api"] else ["map", "search"]
+      ws = resolve ec.ecCwd (fromMaybe defaultWs (lookupPair "ws" obs.eoParams))
+      tag = if op == "api" then "search-api" else "search"
+    cwd <-
+      case lookupPair "cwd" obs.eoParams of
+        Just "empty" =>
+          do
+            dir <- caseDir "search-empty"
+            _ <- hostEnsureDir dir
+            pure dir
+        _ => pure ws
+    res <- runDevIn cwd tag [] Nothing (append base args)
+    let
+      out =
+        if lookupPair "field" obs.eoParams == Just "first" then firstLine res.obsOut else res.obsOut
+      value =
+        case lookupPair "count" obs.eoParams of
+          Just needle => Just (strFromInt (countLines needle out))
+          Nothing => Nothing
+    pure ({ res | obsOut = out, obsValue = value })
+
+-- | 内部：默认 workspace。
+defaultWs : String
+defaultWs = "packages/toolchain/tests/cases/search/ws"
+
+-- | 内部：相对路径按执行 cwd 解析。
+resolve : String -> String -> String
+resolve base path = if startsWith "/" path then path else "${base}/${path}"
+
+-- | 内部：第一行。
+firstLine : String -> String
+firstLine text =
+  case split "\n" text of
+    line :: _ => line
+    [] => ""
+
+-- | 内部：包含某个片段的行数。
+countLines : String -> String -> Int
+countLines needle text =
+  natToInt (length (filter (\line => contains needle line) (split "\n" text)))

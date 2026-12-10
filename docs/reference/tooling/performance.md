@@ -25,8 +25,8 @@ IR 视图见 [debugging.md](debugging.md)；门禁分组见 [testing-gates.md](t
   不用绝对墙钟。
 - 每个档位用**独立空 `VUNA_PKG_STATE`**（`VUNA_PKG_STATE=$(mktemp -d)`），否则上一档的缓存会
   混进读数。
-- `fmt --check` 省略 PATH 时会扫到 `test/suite/fixtures` 并因夹具缺 manifest 以 exit 2 结束
-  （不是格式漂移）；测整仓格式化用 `checks/vuna-fmt.sh` 的口径（各包，含 `test/fixtures` 夹具）。
+- `fmt --check` 省略 PATH 时会扫到 `packages/*/tests/fixtures` 并因夹具缺 manifest 以 exit 2 结束
+  （不是格式漂移）；测整仓格式化用 `checks/vuna-fmt.sh` 的口径（各包，含 `tests/fixtures` 夹具）。
 
 ## 生成程序运行时：`vuna-perf`
 
@@ -153,9 +153,9 @@ hello world）、`defs-{10,100,1000}`（单文件顶层定义数）、`mods-{10,
 | `bench/baselines/native.json` | `bench/native.sh` | 只同机 |
 | `bench/baselines/artifacts.json` | `bench/artifact.sh`（`nix run .#vuna-artifacts`） | 尺寸跨机器；时间只同机 |
 | `bench/baselines/bootstrap.json` | `nix run .#vuna-bench` | 只同机 |
-| `test/suite/costs.baseline` + `.local/test-suite/costs.tsv` | 测试 runner | LPT 分片权重（不是性能门槛） |
+| `checks/ledger/costs.baseline` + `.local/test-suite/costs.tsv` | 测试 runner | LPT 分片权重（不是性能门槛） |
 
-`test/suite/costs.baseline` 与 `.local/test-suite/costs.tsv`、`jitter`/`--timings` 输出属于测试调度，不进这里的性能判断。CI 的
+`checks/ledger/costs.baseline` 与 `.local/test-suite/costs.tsv`、`jitter`/`--timings` 输出属于测试调度，不进这里的性能判断。CI 的
 每个 check 打 `=== check-timing name=<name> ms=<n>`、suite 打 `=== suite-timing`，都进
 step summary；nightly 的 `vuna-jitter` 把 `jitter.tsv` 写进 `$OUT`。
 

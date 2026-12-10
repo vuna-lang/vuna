@@ -1,4 +1,4 @@
--- | typed 用例发现：把 `test/Typed/*.vuna` 的 `case_*` 声明与 docstring 变成用例规格。
+-- | typed 用例发现：把 `tests/Typed/*.vuna` 的 `case_*` 声明与 docstring 变成用例规格。
 --
 -- 契约：一个模块导出若干 `case_<binding> : TestFn`；每个声明的 docstring 用 `@tag` 给出
 -- 元数据（`@name` 必填，其余可继承模块 docstring）。绑定名只用于发现，case id 只看 `@name`。

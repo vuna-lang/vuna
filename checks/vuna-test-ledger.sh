@@ -1,8 +1,8 @@
 #!/bin/sh
 # checks.vuna-test-ledger：认领账本（#382/#383）与生成物一致性。
 #
-#   * `test/features.toml` 覆盖全部 discovery case，且没有 stale 选择器 / stale 耗时 id；
-#   * `test/ledger.toml` 的 min_cases、area 切片下限、docs inventory 块与 discovery 一致；
+#   * `checks/ledger/features.toml` 覆盖全部 discovery case，且没有 stale 选择器 / stale 耗时 id；
+#   * `checks/ledger/ledger.toml` 的 min_cases、area 切片下限、docs inventory 块与 discovery 一致；
 #   * smoke 账本里的 case 都存在且是 e2e。
 set -eu
 

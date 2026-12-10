@@ -1,4 +1,4 @@
--- | 认领账本（`test/features.toml`）：feature → case 选择器。
+-- | 认领账本（`checks/ledger/features.toml`）：feature → case 选择器。
 --
 -- 账本只描述「哪些 case 认领了哪个 feature」，不反推 case 的执行方式。选择器三种：
 -- `owner/family/`（前缀）、`owner/family/prefix*`（前缀）与完整 id（精确）。
@@ -77,7 +77,7 @@ buildLedger entries =
         ErrC e => ErrC e
         OkC aux => OkC $ Ledger features $ fromMaybe [] aux
 
--- | 解析 `test/features.toml`。
+-- | 解析 `checks/ledger/features.toml`。
 export parseLedgerFile : Member nFs FsOp r => String -> Eff r (Check Ledger)
 parseLedgerFile path =
   do

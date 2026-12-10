@@ -49,7 +49,7 @@ Vuna 语言的 VS Code 支持：TextMate 语法高亮、语言配置、代码片
 | `Vuna: Check File` | 运行 `vuna check <file>`（注意：`check` 的入口语义是「入口文件或包目录」，模块文件带 `module` 头会报 `LD_ModuleHeaderInEntryFile`） |
 | `Vuna: Build Package` | 在终端运行 `vuna pack <pkg>`，`<pkg>` 是从当前文件向上找到的最近 `vuna.toml` 所在目录 |
 | `Vuna: Run Package` | 在终端运行 `vuna run <pkg>`（增量 build + 执行 `.output/bin/<pkg>`；无参数透传，需要参数时在终端自行加 `-- ...`） |
-| `Vuna: Run Tests` | 在终端运行 `vuna test <pkg>`；当前文件在包的 `test/` 下时附加 `--filter <文件名>` 只跑该测试文件 |
+| `Vuna: Run Tests` | 在终端运行 `vuna test <pkg>`；当前文件在包的 `tests/` 下时附加 `--filter <文件名>` 只跑该测试文件 |
 | `Vuna: Show Version` | 显示服务器路径、版本、`VUNA_BASE` 与 trace 设置，并写入 **Vuna** 通道 |
 
 所有命令都在命令面板可用；`.vuna` 编辑器右键菜单包含 format/lint/check/build/run，资源管理器右键菜单包含 build/run/tests。
@@ -103,7 +103,7 @@ snippets 可解析、dist 含 `vuna lsp` 等：
 sh vscode/check.sh
 ```
 
-语法关键字与 lexer 的**同源校验**在 suite 里（`packages/cli/test/cases/83_vscode_grammar/case.toml`）：
+语法关键字与 lexer 的**同源校验**在 suite 里（`packages/cli/tests/cases/83_vscode_grammar/case.toml`）：
 它从 `packages/vunac/lib/Vunac/Frontend/Lexer.vuna` 的 `isKeyword` 抽出硬关键字表喂给
 `scripts/check-grammar.mjs --keywords`，并确认软关键字（`export` / `alias` / `via` …）仍有
 `keyword` / `support` 作用域——词法表或语法任何一侧漂移都会失败。

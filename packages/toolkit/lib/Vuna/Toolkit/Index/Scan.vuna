@@ -90,7 +90,7 @@ record IndexPackage where
 
 -- | 内部：包的索引范围——`<pkg>/lib`，`indexPackageScanApp` 为真时再加 `<pkg>/app`。
 --
--- 刻意不扫 `test/`：夹具含故意不合法的语法，不是模块源码。
+-- 刻意不扫 `tests/`：夹具含故意不合法的语法，不是模块源码。
 packageSources : Member nFs FsOp r => IndexPackage -> Eff r (List String)
 packageSources pkg =
   do

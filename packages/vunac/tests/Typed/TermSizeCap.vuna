@@ -1,0 +1,57 @@
+-- | 项规模（`Core.Term.termSize`）的饱和与精确性。
+--
+-- 同一子项被多处引用时规模可以指数级，规模计算必须走节点预算并在超过
+-- `termSizeCap` 时饱和返回上限；线性深项仍要得到精确节点数。
+module Typed.TermSizeCap where
+
+import Base
+import Base.Data.List
+import Base.Data.Maybe
+import Base.Data.String
+import Base.Effect.Core
+import Test.Case as TCase
+import Test.Command as Command
+import Test.Env
+import Test.Expect
+import Support.Matrix as Matrix
+
+-- | @name term-size-cap
+-- | @matrix tool
+export case_term_size_cap : Test.Case.TestFn
+case_term_size_cap = body
+
+body : Eff [TestActionOp, TestEnv] Unit
+body =
+  do
+    repo <- Command.repoRoot
+    root <- Command.caseDir "term-size"
+    let
+      pkg = "${root}/term-size"
+      app = "${pkg}/app"
+      cache = "${root}/term-size-cache"
+    _ <- hostEnsureDir app
+    _ <- hostEnsureDir cache
+    src <- hostReadFile "${repo}/packages/vunac/tests/fixtures/term_size/Main.vuna"
+    _ <- hostWriteFile "${app}/Main.vuna" (fromMaybe "" src)
+    _ <- hostWriteFile "${pkg}/vuna.toml" (manifestOf repo)
+    run <- Command.runVuna "term-size" [("TMPDIR", cache)] Nothing ["run", pkg]
+    Command.checkObs
+      run
+      [EExit 0, EContains "SIZE_CAP", EContains "SIZE_EXACT", ENotContains "SIZE_BAD", ENotContains "SIZE_OFF"]
+
+-- | 内部：slow 元数据（与 cases family 同 cost / areas）。
+metaOf : String -> TCase.Meta
+metaOf matrix =
+  TCase.Meta
+    ["declarative", "area:tests"]
+    "slow"
+    (Matrix.labelsOf matrix)
+    TCase.Process
+    TCase.Shared
+    0
+    0
+
+-- | 内部：临时包的 manifest；`vunac` 指向本仓库。
+manifestOf : String -> String
+manifestOf repo =
+  "[package]\nname = \"termsize\"\n\n[dependencies]\nvunac = \"${repo}/packages/vunac\"\n"

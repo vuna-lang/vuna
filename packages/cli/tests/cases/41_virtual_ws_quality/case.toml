@@ -1,0 +1,30 @@
+[case]
+id = "steps_native/41_virtual_ws_quality"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "test", "$VUNA_SUITE_ROOT/packages/cli/tests/cases/packages/m40_virtual_ws"]
+merge = true
+exit = 0
+out-contains = ["pass wmapp/typed/Typed/Smoke.vuna", "0 failed"]
+
+[[observe]]
+exec = ["$VUNA", "fmt", "--check", "$VUNA_SUITE_ROOT/packages/cli/tests/cases/packages/m40_virtual_ws"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "lint", "$VUNA_SUITE_ROOT/packages/cli/tests/cases/packages/m40_virtual_ws"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "doc", "$VUNA_SUITE_ROOT/packages/cli/tests/cases/packages/m40_virtual_ws", "$TMPDIR/api.html"]
+merge = true
+exit = 0
+file-contains = ["$TMPDIR/api.html WmLib"]

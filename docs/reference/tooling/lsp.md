@@ -83,7 +83,7 @@ span、目标类型文本、上下文条目与洞名），LSP 侧在 `Vunac.Driv
   `Maybe` 也命中 `Base.Data.Maybe`）；但名字**外侧**的一格（`.` / 空格）不算模块名的一部分，
   光标落在 `.` 分隔符上时 hover / definition 回空（不把完整限定名解析成符号）。
   模块名 → 文件按**包上下文模块根**探测（`Pkg.contextForFile` 的 roots：本包 `lib/` 在前、
-  依赖闭包在后，`<pkg>/test/` 下的路径额外带 test 根与 `[test-dependencies]`；workspace 外的
+  依赖闭包在后，`<pkg>/tests/` 下的路径额外带 test 根与 `[test-dependencies]`；workspace 外的
   依赖包也能定位）；模块 docstring 走 `Doc.Comments.docTableOf`，
   文本来源是**打开中的缓冲 > 磁盘**——服务器把 didOpen/didChange 维护的文档表交给 Bindings，
   所以同一个模块的 docstring 在它自己的文件与引用它的文件里是同一版本；符号 hover 也按同一条
@@ -160,7 +160,7 @@ LSP 直接复用这两份事实，不另建调用表或展开模板：
 
 ## 诊断的来源与边界
 
-- **走与 CLI 相同的包上下文**（`Pkg.contextForFile`；路径位于 `<pkg>/test/` 下时自动切到
+- **走与 CLI 相同的包上下文**（`Pkg.contextForFile`；路径位于 `<pkg>/tests/` 下时自动切到
   测试上下文，包含 test 模块根与 `[test-dependencies]`）：包入口路径
   （`<pkg>/app/Main.vuna`）按入口语义加载（即使写了 `module Main where`；入口本身是模块
   `Main`），其它有 `module` 头的文件用 `Loader.loadModuleSource`（模块按库模块加载），
@@ -172,8 +172,8 @@ LSP 直接复用这两份事实，不另建调用表或展开模板：
   didOpen/didChange/didClose 不发 `publishDiagnostics`；未声明的客户端（含
   `capabilities: {}` 的冒烟脚本）继续走 push。`serverCapabilities` 始终声明
   `diagnosticProvider`（客户端据此决定用哪条通道）。回归测试：
-  `packages/cli/test/cases/64_lsp_pull/case.toml`（pull 客户端 0 条 push）与
-  `packages/cli/test/cases/44l1_lsp_inc/case.toml`（push 客户端）。
+  `packages/cli/tests/cases/64_lsp_pull/case.toml`（pull 客户端 0 条 push）与
+  `packages/cli/tests/cases/44l1_lsp_inc/case.toml`（push 客户端）。
 - 错误串 `<file>:<line>:<col>: message` 转成 LSP 的 0-based range；依赖模块的错误按
   `spanFile` 过滤（只发当前文件），无位置的错误归当前文件。
 - lint findings 合并进同一 `publishDiagnostics`：severity 按 `vuna.toml [lint]` 的有效规则
@@ -255,10 +255,10 @@ LSP 直接复用这两份事实，不另建调用表或展开模板：
 
 LSP 冒烟分两层，都通过测试账本跑，不再有自包含脚本：
 
-- **表驱动 case**：`packages/lsp/test/cases/<NN>_<name>/case.toml`，执行器 `Exec.Lsp`，把帧从 stdin
+- **表驱动 case**：`packages/lsp/tests/cases/<NN>_<name>/case.toml`，执行器 `Exec.Lsp`，把帧从 stdin
   喂给 `vuna lsp` 并断言 stdout 上的 JSON 转录（id 形如 `corpus/lsp/<NN>_<name>`，见各 `case.toml`
   的 `id`）。只能喂合法帧、只看 stdout，覆盖常规请求面。
-- **typed 传输 case**：`packages/lsp/test/Typed/Transport.vuna`（id 形如
+- **typed 传输 case**：`packages/lsp/tests/Typed/Transport.vuna`（id 形如
   `lsp/typed/Typed/Transport.vuna::<name>`），需要看 stderr、喂原始/畸形字节或直接驱动交互式会话时使用，
   子进程与帧读取分别走 `Test.Command` / `Test.Session`。
 
@@ -288,7 +288,7 @@ formatting、definition、references、workspace symbol；`codeAction` 的 quick
 （构造子 / 函数 / 字段 / 关键字 / 宏 / 洞 modifier）、`documentHighlight` 的局部 binder 两处与
 关键字回空、`foldingRange` 的 `let` 块与顶层函数体范围。legend 与 `vscode/package.json` 的
 `contributes.semanticTokenScopes` 按名字对应，改 legend 顺序必须两边同步
-（`packages/cli/test/cases/83_vscode_grammar/case.toml` 锁关键字表同源，`cases/26g_semantic_tokens` 锁 legend 的形状与覆盖）。
+（`packages/cli/tests/cases/83_vscode_grammar/case.toml` 锁关键字表同源，`cases/26g_semantic_tokens` 锁 legend 的形状与覆盖）。
 
 ## 相关阅读
 
