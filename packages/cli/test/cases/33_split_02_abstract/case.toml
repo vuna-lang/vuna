@@ -1,0 +1,31 @@
+[case]
+id = "steps_native/33_split_02_abstract"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "compile", "$VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/02_abstract", "$TMPDIR/out"]
+merge = true
+exit = 0
+file-exists = ["$TMPDIR/out/Main.ml", "$TMPDIR/out/build.sh"]
+
+[[observe]]
+exec = ["sh", "-c", "! grep -rh --include='*.ml' '^open ' \"$TMPDIR/out\" | grep -v '^open Vuna_runtime$' | grep -q ."]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "cd \"$TMPDIR/out\" && mkdir -p bin && sh build.sh bin/prog 2>&1"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$TMPDIR/out/bin/prog"]
+merge = true
+exit = 0
+out-equals-file = "$VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/02_abstract/expected.out"

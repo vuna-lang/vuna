@@ -1,0 +1,5 @@
+[package]
+name = "rtmin"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"
