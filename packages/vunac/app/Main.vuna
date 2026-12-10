@@ -7,8 +7,6 @@
 -- 门禁：`checks.vuna-single-pass`（冷 check 不许出现 `iface-skip`、`collectSigs-done` 必须为 1）。
 
 import Vunac.Driver.CompilerCli
-import Vuna.Target.Ocaml.Model
-import Vuna.Target.Ocaml.Render
 import Vunac.Base.CompilerObs
 import Base.Class.Monad as Monad
 import Base.Effect.CoreApi as EffTypes

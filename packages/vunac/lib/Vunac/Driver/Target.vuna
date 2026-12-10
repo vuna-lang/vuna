@@ -110,9 +110,8 @@ dispatch level "native" program printResult outDir =
   runNativeBackend level program printResult outDir
 dispatch _level target program printResult outDir =
   let
-    -- 表达式级位置标注是 OCaml 后端专用的：其它目标在能力校验与编码之前剥掉，
-    -- 契约 / 能力表与产物都不感知它。
-    program0 = if target == "ocaml" then program else stripLocProgram program
+    -- 表达式级位置标注只服务旧 OCaml split codegen；其余目标在能力校验与编码前剥掉。
+    program0 = stripLocProgram program
   in case validateTarget target program0.irProgUnit of
     ErrC e => pure (ErrC e)
     OkC _ =>

@@ -1,10 +1,10 @@
 # vunac：编译器包（seed 的来源）。
-# 只包含“把源码变成 OCaml / 生成 seed”所需的模块 + 编译器自己的 CLI 入口；
+# 只包含“把源码变成 native / 生成 seed”所需的模块 + 编译器自己的 CLI 入口；
 # 工具链（fmt/lint/repl/doc/test）在产品 CLI 包 vuna，不进入 seed 闭包。
 #
 # 目录即层：Frontend（词法/语法/TOML/manifest/包图）→ Loader（模块图/名字解析/flatten）
 # → Core（TT/NbE）→ Elab（双向精化）→ Lowering（Core→IR）/ Native / Wasm → Driver。
-# 底层、IR 与 OCaml 后端在独立包里：`vunac-base`、`vuna-ir`、`vuna-target-ocaml`。
+# 底层与 IR 在独立包里：`vunac-base`、`vuna-ir`。
 # 依赖方向由下面的 [layers] 声明并由 loader 强制；同包内模块经 import 闭包可见即可，
 # 这里列出全部模块，作为包对外的完整模块面（依赖包可见性由 [export] 控制）。
 [package]
@@ -34,7 +34,6 @@ modules = [
   "Vunac.Driver.Dt.AutoSig",
   "Vunac.Driver.Dt.Util",
   "Vunac.Driver.Dt.Eval",
-  "Vunac.Driver.Dt.Emit",
   "Vunac.Driver.Dt.Check",
   "Vunac.Driver.Dt.Repl",
   "Vunac.Driver.Dt.Load",
@@ -47,8 +46,6 @@ modules = [
   "Vunac.Driver.Graph",
   "Vunac.Driver.Iface",
   "Vunac.Driver.Owner",
-  "Vunac.Driver.Split",
-  "Vunac.Driver.SplitGen",
   "Vunac.Elab.Canonical",
   "Vunac.Elab.Case",
   "Vunac.Elab.Coverage",
@@ -119,7 +116,6 @@ modules = [
 [dependencies]
 vuna-base = "../base"
 core = "../core"
-vuna-target-ocaml = "../target-ocaml"
 vuna-ir = "../ir"
 vunac-base = "../compiler-base"
 
@@ -131,4 +127,3 @@ vunac-base = "../compiler-base"
 [test-dependencies]
 vuna-test = "../test"
 
-# 测试语义：family 配置随包走（`dir` 相对包根）。

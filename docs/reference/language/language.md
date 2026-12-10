@@ -448,7 +448,6 @@ main = twice! 21
 | `packages/vunac` | `vunac` | `Vunac.*` |
 | `packages/compiler-base` | `vunac-base` | `Vunac.Base.*` |
 | `packages/ir` | `vuna-ir` | `Vuna.Ir.*` |
-| `packages/target-ocaml` | `vuna-target-ocaml` | `Vuna.Target.Ocaml.*` |
 | `packages/vunac/lib/Vuna/Target/Native` | `vunac`（lib 内，跨包导出） | `Vuna.Target.Native.*` |
 | `packages/target-wasm` | `vuna-target-wasm` | `Vuna.Target.Wasm.*` |
 | `packages/cli` | `vuna` | `Vuna.Cli.*`（入口独占） |

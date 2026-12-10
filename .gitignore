@@ -73,12 +73,10 @@ examples/**/main
 # vuna-web-cli 的构建目录（生成的适配包 + 产物）
 .vuna-web
 .vuna-web/
-/seed-ocaml/program
 .local-tmp/
 
 
 # seed 构建缓存（rotation 生成，不入库）
-/seed-ocaml/.vuna-build/
 
 # seed selfhost check 的中间产物（`checks/seed-*-selfhost.sh`；正常写 $OUT，
 # 手工在仓库根直接跑时也不该入库）

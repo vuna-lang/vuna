@@ -5,9 +5,6 @@ module Vuna.Dev.Ir.Dump where
 import Base
 import Base.Effect.CoreApi as EffTypes
 import Vunac.Base.Check
-import Vuna.Target.Ocaml.Decl
-import Vuna.Target.Ocaml.Render
-import Vuna.Target.Ocaml.Term
 import Vuna.Target.Wasm.Module as WasmModule
 import Vunac.Driver.Dt.Check
 import Vunac.Driver.Dt.Load
@@ -41,6 +38,10 @@ dumpIr onlys after ctx entry =
 
 -- | `--only <pass>...`：整条机器链照常跑，只打印点名 pass 之后的定义文本。
 -- 不跳过任何 pass；名字来自 `Ir.Passes`（未知名字在输出里显式报错）。
+joinWith : String -> List String -> String
+joinWith _ [] = ""
+joinWith sep (x :: rest) = if rest == [] then x else "${x}${sep}${joinWith sep rest}"
+
 dumpOnly : List String -> IrProgram -> Check String
 dumpOnly names program = OkC $ joinWith "\n\n" $ map (dumpOnePass program) names
 
@@ -55,7 +56,6 @@ dumpAfter "cps" program = dumpCps program
 dumpAfter "machine" program = dumpMachine program
 dumpAfter "anf" program = dumpAnf 1 program
 dumpAfter "anf2" program = dumpAnf 2 program
-dumpAfter "ocaml" program = dumpOcaml program
 dumpAfter name program =
   if startsWith "ir." name then
     dumpIrPass name program
@@ -75,18 +75,6 @@ dumpIrPass name program =
   in case cpsMachineAfter name defs of
     Err msg => OkC ("MACHINE ERROR: " ++ msg)
     Ok ds => OkC (renderDefs ds)
-
--- | OCaml 后端视图：类型声明 + 每个顶层的 `name = <渲染后的 OTerm>`。
--- 名字编码与前缀是完整的（`v_` / `C_` / `f_`），整程序 dump 的 `noQual` 因此不写跨单元限定。
-dumpOcaml : IrProgram -> Check String
-dumpOcaml program =
-  let
-    unit = program.irProgUnit
-    st = mkGenStWith (\p => p) noQual program.irProgShared
-    types = irTypeDeclsText program.irProgShared.irSharedVecFlat noQual unit.irUnitTyDecls
-  in case genGroups st unit.irUnitGroups of
-    ErrC e => OkC ("OCAML ERROR: " ++ diagText e)
-    OkC (bodies, _) => OkC (types ++ joinWith "\n\n" bodies)
 
 dumpMachine : IrProgram -> Check String
 dumpMachine program =

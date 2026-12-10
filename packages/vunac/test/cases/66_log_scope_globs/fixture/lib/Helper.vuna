@@ -1,6 +1,0 @@
-module Helper where
-
-export bump : Int -> Int
-bump n =
-  let _ = log! "debug" "bump n=${n}"
-  in n + 1

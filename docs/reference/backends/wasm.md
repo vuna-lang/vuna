@@ -393,7 +393,7 @@ stdin / terminal。浏览器宿主层在 `wasm-host/`；Chromium 实跑由 `.#vu
 
 ## 插件形态
 
-wasm 后端在独立包 `packages/target-wasm`（二进制 `vuna-target-wasm`），不在 `seed-ocaml/`
+wasm 后端在独立包 `packages/target-wasm`（二进制 `vuna-target-wasm`），不在 `seed-native/`
 内。编译器完成 DT 检查 + Lowering 后，把 `IrProgram` 用 `Vuna.Ir.Codec` 编码，以子进程调用：
 
 ```console
@@ -405,6 +405,6 @@ vuna-target-wasm --ir FILE --out DIR [--print] [--diag FILE] [--files FILE]
 ## 相关阅读
 
 - IR 节点、运行时契约、效应机器的 IR 侧：[../compiler/ir.md](../compiler/ir.md)
-- 另两个后端：[ocaml.md](ocaml.md)、[native.md](native.md)
+- 另两个后端：[native.md](native.md)
 - 读数的判定口径：[../tooling/performance.md](../tooling/performance.md)
 - 子系统地图：[../../architecture.md](../../architecture.md)

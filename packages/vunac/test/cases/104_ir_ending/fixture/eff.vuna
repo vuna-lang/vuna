@@ -1,7 +1,0 @@
-import Base.Effect.Core as Eff
-import Base.Effect.Console
-
-main : Eff [ConsoleOp] Int
-main = do
-  _ <- consolePrint "x"
-  pure 0

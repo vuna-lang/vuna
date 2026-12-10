@@ -1,9 +1,0 @@
-main : Int
-main =
-  let
-    _ = log! "trace" "trace-line"
-    _ = log! "debug" "debug-line"
-    _ = log! "info" "info-line"
-    _ = log! "warn" "warn-line"
-    _ = log! "error" "error-line"
-  in 42

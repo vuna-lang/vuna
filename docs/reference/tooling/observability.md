@@ -262,12 +262,12 @@ obsSample     : String -> Int -> (Int -> a) -> a
   除数是非零整数字面量时不会失败，调用点不包（`Ir.RuntimeContract.irRtAppMayRaise`）。
 - 路径由 `Driver.SplitGen.splitLocPath roots contextDir` 归一（与 `dt_def_locs` 位置表同一函数），
   因此产物**只含包相对路径**（O7）。整程序 dump（`noQual`、单单元）归一为恒等。
-- 效果：`ocamlopt -g` 的 `.debug_line` 指向 `.vuna`（`gdb` / `perf` 原生可用）；
+- 效果：`cc -g` 的 `.debug_line` 指向 `.vuna`（`gdb` / `perf` 原生可用）；
   `dt_report_exn` 先打印 `dt_at_reraise` 的精确位置，再按回栈帧打印 `dt_def_locs` / slot 位置。
   `dt_def_locs` 位置表**保留**（无 DWARF 的裁剪产物仍需可读上报）。
 - 边界（写进 [debugging.md](debugging.md)）：`#line` 仍是「文件 + 行」粒度（列只在
   `dt_at_reraise` 载荷里）；只覆盖上面列出的可能失败内建，用户函数**调用点**没有标注
-  （调用帧仍是定义级 / 调用的 slot 行）。`ocamlopt` 内联仍可能把帧归到调用者（gh#82）。
+  （调用帧仍是定义级 / 调用的 slot 行）。`cc` 内联仍可能把帧归到调用者（gh#82）。
   非 OCaml 后端在入口用 `Ir.Synthetic.stripRtLocsProgram` 剥掉标注，产物与语义不变。
 
 ## 成本纪律
@@ -411,7 +411,7 @@ vuna-dev obs validate TRACE
 | 位置 | 断言 |
 | --- | --- |
 | `checks/vuna-obs-schema.sh` | `VUNA_OBS=0` 不产任何 trace；`VUNA_OBS=2` 的 `check packages/vunac` 与 `check packages/base` 各产出一份 trace：`vuna-dev obs validate` 通过、首行是 `ph:"M"` + `schema:"vuna-obs 1"`、`summarize --json` 单行且含 `spans`/`wallUs`；编译器 trace 必须含 `vuna.elab` / `vuna.codegen.check` 两个阶段跨度（插桩被搬掉会失败） |
-| `checks/vuna-obs-dwarf.sh` | split 产物每个绑定前有 `# <行> "<包相对>.vuna"` 指令（不含绝对/`../` 路径）；`pack` 出的可执行文件在 `readelf --debug-dump=decodedline` 里有 `.vuna` 文件且行号 > 0。**不依赖** gdb/perf（CI 里不保证有） |
+
 | `checks/vuna-obs-overhead.sh` | `VUNA_OBS=0` 与不设观测的产物**逐字节一致**（关闭路径不得改变任何输出）；关闭时不写 trace 文件；打开时必须产出（反证）；生成运行时的 `dtp_obs_counter/mark/span` 都以关闭快速路径开头（不在关闭路径读时钟/分配）。**不设墙钟门槛**——绝对性能不可跨机器比，那属于 benchmark |
 | `checks.eff-boundary` | 新增探针全部走隐藏原语（`runPure` 基线仍为空） |
 | `checks.vuna-metrics` + `checks/data/codegen.baseline` | `#line` 后按实测重标定（`bytes`/`lines`/`maxline`/`letrec` 精确基线） |
@@ -419,8 +419,8 @@ vuna-dev obs validate TRACE
 
 回归面（每次改动后）：`vuna fmt <改动>`、`vuna check .`、`sh checks/lib/eff-boundary.sh`、
 `sh checks/lib/ir-boundary.sh`、`vuna test packages/cli --filter 107_`、
-`checks.vuna-metrics`；`#line` 定稿后**一次** seed rotation（先 `nix build .#vunac-ocaml
---out-link result-compiler`，再 `sh nix/seed/rotate.sh ./result-compiler/bin/vunac`——轮换要
+`checks.vuna-metrics`；`#line` 定稿后**一次** seed rotation（先 `nix build .#vunac-native
+--out-link result-compiler`，再 `sh nix/seed/rotate-native.sh ./result-compiler/bin/vunac`——轮换要
 固定的二进制，而 out-link 可能指向旧产物）。
 
 ## 已知边界

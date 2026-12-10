@@ -256,7 +256,7 @@ preopen 根 = 包目录；宿主路径按 `VUNA_WASM_RUNNER` → `<vuna>/../shar
 （文本替换语义：后续定义重新绑定到新定义，不是 shadowing）。
 
 **效果表达式**：顶层类型是 `Eff r a` 的表达式编译成可执行文件运行（`compileToDir` + `build.sh`
-+ 产物），效果输出直接到终端、按进程退出码判定，因此需要 PATH 里有 `ocamlopt`。入口源码在
++ 产物），效果输出直接到终端、按进程退出码判定，因此需要 PATH 里有 `cc`。入口源码在
 私有临时目录构建（不落对象库、无跨 run 产物缓存）。Nil 行可以直接求值；
 行里带标签时要先定义成带显式签名的值（`prog : Eff [ConsoleOp] Int`，再求值 `prog`），REPL
 用源码里的签名合成入口。包上下文取最近 `vuna.toml` 的本地依赖闭包（不在包内时 base-only）。

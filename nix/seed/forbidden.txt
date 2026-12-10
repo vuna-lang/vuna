@@ -1,4 +1,4 @@
-# TCB blacklist：seed-ocaml/ 只允许 compiler 包（compiler/app/Main.vuna 的 import 闭包），
+# TCB blacklist：seed-native/ 只允许 compiler 包（compiler/app/Main.vuna 的 import 闭包），
 # 工具链与 dynamic codegen 永不进入信任锚点。
 #
 # 每行一个模块名（不带 Vuna. 前缀），空行与 # 注释忽略；`_d` 表示模块段分隔。
@@ -16,6 +16,8 @@ Lsp
 Json
 # 后端（native 已内建进编译器、属于信任锚点；wasm 仍是按 --target 起进程的插件）。
 Target_dWasm
+# OCaml 后端已删除，不再进入 TCB。
+Target_dOcaml
 # 开发/维护插件模块（独立包 vuna-dev，不进信任锚点）。
 Dev
 Test

@@ -238,7 +238,7 @@ vuna-test = "../test"
 
 `[test-dependencies]` 只在 `vuna test` 的测试上下文加载（正常 build / seed 不加载）；示例见
 `packages/obs/test/Typed/Smoke.vuna`。进 seed 的包加这个 section 时先确认当前 seed 仍能
-构建该包（`nix build .#vunac-ocaml-seed`），需要时先按 [bootstrap.md](../compiler/bootstrap.md)
+构建该包（`nix build .#vunac-native-seed`），需要时先按 [bootstrap.md](../compiler/bootstrap.md)
 轮换。
 
 `CompilerKit`（`import Support.CompilerKit`）依赖 `Vunac.*` 与 `PackageContext`，因此不能

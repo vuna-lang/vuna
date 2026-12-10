@@ -22,8 +22,6 @@ packages/ir/lib/Vuna/Ir/              （独立包 vuna-ir：擦除后的中间�
 ├─ Model Analysis RuntimeContract Validate Represent Anf Cps EffectDispatch TailMark Kinds FamilyShape
 │  Alias Synthetic Codec Render   形状 / SCC / 运行时契约 / 校验 / 表示选择 / 变换 /
 │                             kind 与布局 / 跨进程编码 / 调试文本
-packages/target-ocaml/lib/Vuna/Target/Ocaml/  （独立包 vuna-target-ocaml：OCaml 后端，仍在种子闭包内）
-├─ Decl Term UnitGen Model Render RuntimeSym   IR→OCaml 文本（不 import Core / Elab / Intrinsics）
 packages/vunac/lib/Vuna/Target/Native/  （native 后端，随编译器进种子；模块名 Vuna.Target.Native.*）
 ├─ Abi Gc Model Module Render Runtime Audit Pal Repr Select Plugin   IR→x86-64 汇编文本
 │                            （不 import Core / Elab）
@@ -54,7 +52,7 @@ packages/vunac/lib/Vunac/   （目录即层：层名 = 模块前缀；依赖方�
 维护命令（测试 inventory / audit / ledger、obs（+子模块 Types/Read/Validate/Summarize/Run；
 可观测性工具链，见 [observability.md](reference/tooling/observability.md)）、错误码文档、IR dump）
 在 `packages/dev`（二进制 `vuna-dev`）。
-依赖图：vuna → vunac → {vuna-ir, vunac-base, vuna-target-ocaml} → vuna-base（vuna 也直接依赖 base）；
+依赖图：vuna → vunac → {vuna-ir, vunac-base} → vuna-base（vuna 也直接依赖 base）；
   native 后端在 vunac 内（`--target native` 进程内完成）；vuna-target-wasm 只依赖
   base + compiler-base + ir，由编译器按 `--target wasm` 起进程。
 测试库 vuna-test（模块根 packages/test/lib/）：Test.{Case,Source,Driver,Expect,Host,Schedule,
@@ -68,14 +66,13 @@ packages/vunac/lib/Vunac/   （目录即层：层名 = 模块前缀；依赖方�
 `[layers]` 声明哪些层只允许直接依赖哪些层，由 loader 在 import 时强制（见
 [packages.md](reference/tooling/packages.md) 的「层约束」）；`checks.ir-boundary` 只留
 「必须 import 某模块」的正向断言与 IR 形状断言。未声明层的包不受约束。
-`Core` / `Elab` / `Loader` 的纯门面已删除（OCaml 后端的 `Codegen` 门面随包迁到
-`packages/target-ocaml`），消费方直接 import 具体子模块
-（如 `Core.Term` / `Core.Eval` / `Core.Conv`、`Loader.Load` / `Loader.Modules`、
-`Target.Ocaml.UnitGen`、`Elab.*`）；`Ir` 的校验入口在 `Ir.Validate`。数据定义只在叶子
+`Core` / `Elab` / `Loader` 的纯门面已删除（native 后端内建在 `vunac` 内），消费方直接
+import 具体子模块（如 `Core.Term` / `Core.Eval` / `Core.Conv`、`Loader.Load` /
+`Loader.Modules`、`Elab.*`）；`Ir` 的校验入口在 `Ir.Validate`。数据定义只在叶子
 （`Core.Term`、`Elab.Types` 等）。目标每模块 ≤~800 行；仍超标的集中在
 `Frontend/Parser.vuna`、`Driver/Compile.vuna`、`Elab/Class.vuna`、`Elab/Term/Impl.vuna`，
 行数以 `vuna-dev map` 为准。
-`packages/vunac/` 的入口闭包是 seed 唯一来源（`packages/vunac/app/Main.vuna` 的 import 闭包 ∪ 本包 `[export].modules`，跨 `vuna-ir` / `vunac-base` / `vuna-target-ocaml`；数量以 `seed-ocaml/` 与
+`packages/vunac/` 的入口闭包是 seed 唯一来源（`packages/vunac/app/Main.vuna` 的 import 闭包 ∪ 本包 `[export].modules`，跨 `vuna-ir` / `vunac-base`；数量以 `seed-native/` 与
 `nix/seed/files.txt` 与 `nix/seed/rotation.txt` 为准）；`packages/cli/` 工具链与 `vuna-target-wasm` 在 TCB 之外；`packages/base/` 模块名即 API。
 
 ## 1. 编译链：Frontend → Loader → Elab → Codegen
@@ -91,9 +88,8 @@ packages/vunac/lib/Vunac/   （目录即层：层名 = 模块前缀；依赖方�
  → Elab.Driver.elabProgramFull   （只读 Ast；Records/Derive 展开 → 精化）
  → Lowering.ErasedView                （运行时 TVar 下标归一化 + 校验；类型面保留）
  → Lowering.Program               （Core → Ir：表示/形态/入口分类，程序级检查）
- → Target.Ocaml.UnitGen              （IrUnit 的装配：open 头/类型/桥接/正文/依赖表）
- → Driver.SplitGen.generateDtSplitProgram  （唯一生成器：runtime + 各模块 + Main，带直接依赖）
- → sh build.sh                   （Driver.Split：层内并行；ocamlopt 链接）
+ → Native.Module                     （IR → x86-64 汇编：runtime + 各模块 + Main）
+ → Native.Render / build.sh          （文件集落盘；cc 链接）
 ```
 
 **唯一装配**：`compile` / `build` 与语言夹具共用这条链（`check` 只跑精化与 codegen
@@ -105,12 +101,9 @@ flatten / 精化 / codegen 与包内模块相同——无第二套加载语义�
 化简；当前由 native 链调用）→ `Native.Module` / `Wasm.Module`。
 `Ir.TailMark` 与 `Ir.Simplify` 都是共享实现；发射仍是各自后端（native `jmp`，wasm `return_call`）。
 
-**运行时错误报告**：`Vuna_runtime.ml` 由 `Target.Ocaml.Term.dtRuntimeWith` 生成 =
-运行时常量 + `dt_def_locs`（定义位置表：mangled 值名 → `定义名 (相对路径:行)`，路径按
-`PackageContext` 的模块根/包目录归一）+ `dt_report_exn`（未捕获异常报告器）。
-`Target.Ocaml.Term.genEntryHook` 的 main 钩子在入口动作外包 `try`；入口零参 `main` 的初始化期
-绑定也套同一报告器（Lowering 在 `IrDef` 上标 `irDefInitGuard`），`Main.ml` 首行开
-`Printexc.record_backtrace`。详见
+**运行时错误报告**：native 运行时在 `runtime.s` 里带 `dt_def_locs`（定义位置表：mangled
+值名 → `定义名 (相对路径:行)`，路径按 `PackageContext` 的模块根/包目录归一）与回栈报告器；
+入口动作在 `_start` 的 main 钩子里捕获运行时错误。详见
 [debugging.md](reference/tooling/debugging.md)。
 
 **名字解析三命名空间**：`Loader.Resolve` 的解析期状态是三个**分开**的表
@@ -154,8 +147,7 @@ fmt/lint/index/doc 只 parse，仍按 `EInterp` 处理。详见
 **内建语义单一真源**：`Vunac.Base.Intrinsics` 是运行时符号 / 签名 / arity / 归约 /
 可见性的唯一真源；每个内建直接用闭合的 `intrinsicSym : IrRtContractSym`
 （契约符号集在 `Base.RuntimeSym`），名字写错是编译错误。`Loader.Resolve`（arity、放行）、
-`Elab.BuiltinEnv`（签名）、`Core.Eval`（归约）、`Lowering.Program`（目标 → IR 节点）都消费它；OCaml 运行时文本在
-`Target.Ocaml.RuntimeSym`（契约 `Ir.RuntimeContract` 的唯一 OCaml 实现）。内置身份按声明 symbol 判定：`Bool` / `List` / `Nat` 是
+`Elab.BuiltinEnv`（签名）、`Core.Eval`（归约）、`Lowering.Program`（目标 → IR 节点）都消费它；native 运行时实现直接按契约表生成。内置身份按声明 symbol 判定：`Bool` / `List` / `Nat` 是
 `Core` 的普通 data（`Base.Data.Bool` / `Base.Data.List` / `Base.Data.Nat` 重导出），
 不按短名。
 
@@ -169,7 +161,7 @@ fmt/lint/index/doc 只 parse，仍按 `EInterp` 处理。详见
 `dtEvalExpr`；`Loader.Load.loadProject*` / `resolveProject`；`Elab.Driver.elabProgramFull`
 （洞目标 `goalsOfProgram`）、`Elab.Termination.checkTerminationDecls`、`Elab.Match.multiToExpr`、
 `Core.Eval` / `Core.Conv`；`Vunac.Base.Intrinsics.findIntrinsic`；
-`Lowering.Program.*`（Core→IR）、`Target.Ocaml.UnitGen.*`、`Target.Ocaml.Term.*`；
+`Lowering.Program.*`（Core→IR）、`Vuna.Target.Native.*`；
 `Driver.SplitGen.generateDtSplitProgram`；
 `Driver.Split.SplitFile` / `buildScript`；CLI 经 `Driver.Compile.*` 接 `Driver.CompilerCli`。
 
@@ -283,23 +275,22 @@ vuna.toml → Frontend.{Toml.parseToml, Manifest.parseManifest/validateManifest}
 - `Vuna.Toolkit.Index`：parse 级索引 v3（`vuna-dev map` / `vuna-dev api`，`symDoc` / `symType`）；每次调用在
   进程内重建（不落对象库）；`Vuna.Toolchain.Search` 消费它做名称/doc/类型检索。
 
-## 5. 自举链：seed → vunac-seed → vunac-ocaml → 组装产物
+## 5. 自举链：seed → vunac-seed → vunac-native → 组装产物
 
 **何时该看这里**：改 `packages/vunac/` 后怀疑种子失效、要 rotate seed、改 Nix 构建图。
 
 ```text
-seed-ocaml/ →（seed-ocaml/build.sh + ocamlopt）→ vunac-seed →（pack --no-compile --out s1 compiler；
-sh s1/build.sh）→ stage1 →（pack --no-compile --out s2 compiler）→ diff -r s1 s2
- → vunac pack . → .output/bin/vuna（同为逐模块输出）
+seed-native/ →（seed-native/build.sh + cc）→ vunac-seed
+  →（pack --no-compile --target native --out s1 compiler；sh s1/build.sh）→ stage1
+  →（pack --no-compile --target native --out s2 compiler）→ diff -r s1 s2
 ```
 
 产品侧不是一次整包构建：每个库包（含 `compiler`）一个派生，接上直接依赖的
 包状态后只 `check` 自己（写模块接口）。每个插件派生按 manifest 的直接依赖拷对应的库 store，
 再只构建自己的包（`vuna-cli` / `vuna-toolchain` / `vuna-target-*` / `vuna-dev`）。
-编译器按宿主拆成 `vunac-ocaml` /
-`vunac-native`，`vunac-<host>-with-<backend>` 只把选定的 wasm 插件拷进同一个
-`bin/`（ocaml 与 native 后端都在进程内，所以 `-with-ocaml` / `-with-native` 是宿主别名）；
-native 宿主 `vunac-native` 由 `vunac-native-seed` 编出。开发 / 测试 exec path 与产品 bundle 的编译器都用 seed
+编译器是 `vunac-native`；`vunac-native-with-<backend>` 只把选定的 wasm 插件拷进同一个
+`bin/`（native 后端在进程内，`-with-native` 是宿主别名）。`vunac-native` 由
+`vunac-native-seed` 编出。开发 / 测试 exec path 与产品 bundle 的编译器都用 seed
 二进制（`vunac-seed`），stage 1 只用于 `seed-selfhost` 等自举门禁。`vuna` 是面向
 最终用户的完整捆绑包，Nix 生态与自动化不依赖它。入口用可执行文件自身位置做插件发现，所以安装是
 拷贝而不是链接。改一个插件只重建它的派生；编译器身份 `cache-tag` 随每个产物安装
@@ -322,13 +313,13 @@ seed 闭包时再加 `checks.seed-selfhost`。默认先跑小范围，合并前�
 | `packages/base/`（含效应 monad / `log!` / `dbgShow` / `assert`） | `--area base` + `vuna check --lib --app .` |
 | `packages/vunac/` 语法 / 类型 / 精化 / 擦除 | `--area compiler-frontend*` / `compiler-core` + `checks.seed-selfhost` |
 | `packages/ir/` | `--area ir` + `checks.ir-boundary` |
-| codegen 运行时 / main 钩子 / 位置表 | `--area codegen-ocaml` / `runtime` + seed rotation |
+| codegen 运行时 / main 钩子 / 位置表 | `--area codegen-native` / `runtime` + seed rotation |
 | 观测 / 日志（`VUNA_OBS*` / `VUNA_LOG*`） | `--area obs` + `checks.vuna-obs-*` + `vuna check --lib --app .` |
 | 多线程原语（`Base.Thread` / OCaml `Domain` / native `clone`+futex） | `--area runtime` + `vuna test packages/base` |
 | CLI 工具（`run` / `test` 选项 / REPL / LSP） | `--area toolchain` + `vuna test packages/lsp --only lsp/` |
 | 工具链 / 插件自身（fmt/lint/dev/后端） | `nix/tools/dev-loop.sh -p <pkg> -- <cmd>` |
 | split 输出 / `vuna.toml` | `--area tests` + `vuna check --lib --app .` |
-| Nix / checks | `checks` 门禁 + `nix build .#vunac-ocaml` |
+| Nix / checks | `checks` 门禁 + `nix build .#vunac-native` |
 | 文档 | `checks.vuna-docs-lint` + `check:context-budget` |
 
 ```console
@@ -347,10 +338,10 @@ nix run .#vuna-run-tests -- --only <owner/family>
 2. **一切产物都是其内容哈希的纯函数**：没有手工失效路径。
 3. **只有一个输入寻址对象库**：CLI、LSP、REPL、测试、文档都是它的客户端。
 4. **语法是数据且作用域化**：宏、DSL、运算符优先级共用同一套可见表。
-5. **工具链不进 TCB**：`seed-ocaml/` / `seed-native/` 只含编译器入口闭包。
+5. **工具链不进 TCB**：`seed-native/` 只含编译器入口闭包。
 6. **一份 IR 驱动所有后端**：后端之间只差运行时契约，不差语义。
 7. **工具从编译器派生，不从文本模式派生**。
-8. **自举闭环**：当前锚点是 OCaml seed，方向是 native 自举；细节见
+8. **自举闭环**：当前锚点是 native seed；细节见
    [`bootstrap.md`](reference/compiler/bootstrap.md)。
 9. **确定性**：相同输入产生逐字节相同的产物。
 10. **可观测**：每个工作单元都有 span，任何「慢」都能归因到一个节点。

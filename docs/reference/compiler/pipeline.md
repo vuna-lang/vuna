@@ -21,7 +21,7 @@
 代码按**目录即层**组织：层名 = 模块前缀，依赖方向由 `packages/vunac/vuna.toml` 的
 `[layers]` 声明、由 `Loader.Layers` 在 import 时强制（越层报 `LD_LayerViolation`；
 语义见 [../tooling/packages.md](../tooling/packages.md)「层约束」）。本包模块全部在 `[export]` 里，
-没有内部模块，消费方直接 import 具体子模块。OCaml 后端在 `packages/target-ocaml`，
+没有内部模块，消费方直接 import 具体子模块。native 后端内建在 `vunac` 里，
 wasm 后端插件在 `packages/target-wasm`，native 后端在
 `packages/vunac/lib/Vuna/Target/Native/`；三者都只消费 `vuna-ir`。
 
@@ -54,7 +54,7 @@ wasm 后端插件在 `packages/target-wasm`，native 后端在
    `checkProgramCodegenOf`，不装配 IR、不生成代码；
 6. `Driver.SplitGen.generateDtSplitProgram` 按 loader 模块序与声明归属切成逐模块
    `SplitFile`（每单元经 `Lowering.Program` 出 `IrUnit`），由
-   [../backends/ocaml.md](../backends/ocaml.md) 的 split 输出模型落成 OCaml 文本；
+   native 后端把 lowering 后的 IR 直接落成 `.s` 文件集；
    native / wasm 走 `Driver.Target.compileBackend`（native 进程内 codegen，wasm 编码 IR
    后交 `vuna-target-wasm` 插件进程）。
 
@@ -74,7 +74,7 @@ wasm 后端插件在 `packages/target-wasm`，native 后端在
 | 边界 | 规则 |
 | --- | --- |
 | Core 的消费者 | 只有 `Lowering.Program`（以及 Core 侧的 `Lowering.Checks`）。擦除、表示、入口分类都在这一步决定 |
-| 后端输入 | 只有 `Ir`。`packages/target-ocaml` 不 import `Core` / `Elab` / `Intrinsics`；native 与 wasm 同样只对接 IR |
+| 后端输入 | 只有 `Ir`。native 与 wasm 都只对接 IR，不 import `Core` / `Elab` / `Intrinsics` |
 | 声明归属与装配 | `Driver.SplitGen` 可以 import `Elab` 的声明表，但必须把每个单元路由到 `Lowering.Program`，不得自己消费 Core |
 | 名字 | IR 节点里只有源码名与闭合的运行时符号；`v_` / `t_` / `C_` 前缀、转义、`Unit.` 限定、运行时表达式都属于后端 |
 | 确定性 | 同一 IR 的文本产物逐字节确定；文件划分只由源码顺序与名字决定，不依赖时间 / 环境 |
@@ -92,9 +92,9 @@ IR 管线**的 pass 集合与预算；不改变任何 pass 的语义，也不承
 | `Elab` | 类型驱动的项改写：比较运算符单态化、`&&`/`||` 降 `TIf`、Nat 字面量 case 降 `bi_eq_int` 链 | 项 | 否（语义/表示需要） |
 | `Lowering` | 擦除、表示决策、内建饱和内联、`++` 展平、已知字典投影、Nat 字面量折叠、effect 路由 id 化 | 项 / 函数体 | 否（产物形状） |
 | `vuna-ir` / native | `Ir.Simplify`（known-ctor / β / 平凡 let）与 native pass 链 | 函数体 / 调用点 / SCC / 整程序 | 是 |
-| OCaml 后端 | `Ir.Direct`（每单元 Eff 融合）、`inlineText`、立即 lambda → `let`、TMC | 单元 / 项 | v1 接受但不改变（优化属于 `ocamlopt`） |
+| OCaml 后端 | `Ir.Direct`（每单元 Eff 融合）、`inlineText`、立即 lambda → `let`、TMC | 单元 / 项 | v1 接受但不改变（优化属于 `cc`） |
 | wasm 后端 | host-rewrite / prune / CPS / ANF / 尾标记 | 整程序 | v1 接受但不改变（codegen 优化属于 `binaryen -O`） |
-| 宿主 `ocamlopt` / `binaryen` | 小函数内联、常量折叠 / 传播、局部优化 | 单元 / 整模块 | 否（外部工具自己的级别） |
+| 宿主 `cc` / `binaryen` | 小函数内联、常量折叠 / 传播、局部优化 | 单元 / 整模块 | 否（外部工具自己的级别） |
 
 **级别表**（`Vuna.Ir.PassTable` 的 `OptLevel` / `OptConfig`）：
 
@@ -119,7 +119,7 @@ effect 路径选择、CAF 序、形参区间）只能随整程序产物缓存；
 | 新增内建 / 原语 | `Vunac.Base.Intrinsics`（语义真源）+ `Ir.RuntimeContract`（契约名 / 桥接标记）+ 各后端运行时表（OCaml `Target.Ocaml.RuntimeSym`、wasm `Wasm.Runtime`、native `Native.Runtime`）；漏一处在下一次 check 报内部错 |
 | 新增 IR 节点 | `Ir.Model` + 全部显式遍历表（`irChildren` / `irSizeChildren` / 结果类型 / 作用域校验 / 三张收集表，均不用 `_` 兜底）+ `Ir.Validate` + `Ir.Codec` + 三个后端 |
 | 新增诊断码 | 对应 `Base.ErrorCatalog` 域枚举（构造子携带模板）→ 码映射 / 模板穷尽匹配 → 结构化夹具与 `checks/data/diag-*` 登记，见 [diagnostics.md](diagnostics.md) |
-| 改 seed 闭包（compiler / base / compiler-base / ir / target-ocaml / native 后端） | 同一 PR 内轮换 `seed-ocaml/` 与 `seed-native/`，见 [bootstrap.md](bootstrap.md) |
+| 改 seed 闭包（compiler / base / compiler-base / ir / native 后端） | 同一 PR 内轮换 `seed-native/`，见 [bootstrap.md](bootstrap.md) |
 | 改 `packages/vunac/` 源码 | 先确认旧种子能编译新源码；要用新语法时先以旧语法落地、rotate、再用新语法 |
 
 ## 相关阅读

@@ -1,25 +1,22 @@
 #!/bin/sh
 # checks.ir-boundary：IR 边界的**结构**守卫（长期不变量）。
 #
-# 目标链路：`Core --Lowering--> IR --Codegen.{Decl,Term,Assembly}--> OCaml 文本`
-#           `Driver.SplitGen` 只做「归属表 + 按归属过滤 + 分文件」，每个单元都经
-#           `Lowering` 出 `IrUnit` 再交给 `Codegen.Assembly` 装配。
+# 目标链路：`Core --Lowering--> IR --Native/Wasm 后端--> 目标产物`
 #
 # 依赖**方向**由 `packages/vunac/vuna.toml` 的 `[layers]` 声明、由 loader 在 import 时
-# 强制（例如 `Ir` 只能依赖 `Base`、`Codegen` 不能依赖 `Core`/`Elab`）。本脚本只留
-# **正向断言与形状断言**——声明式层表表达不了「必须 import 某个模块」和「IR 里不许
-# 出现目标文本」这两类规则。
+# 强制。本脚本只留**正向断言与形状断言**——声明式层表表达不了「必须 import 某个模块」
+# 和「IR 里不许出现目标文本」这两类规则。
 #
 # 规则：
 #   3. `Lowering/Program.vuna` 存在且 import `Core`/`Elab`（Core → IR 的唯一入口）。
-#   3b. `Codegen/` 只放 IR→文本；Core→IR、Core 侧检查、归属切分不得搬回来。
-#   4. `Driver.SplitGen` 必须路由到 `Lowering`，且不得自己消费 `Core` / `Intrinsics`。
-#   5. 文本生成层都消费 IR（不允许残留只吃 `DtDef`、绕过 IR 的路径）。
+#   3b. 旧的 OCaml split codegen（`Driver.Split*` / `Driver.Dt.Emit` / `Target.Ocaml`）
+#       不得重新引入；唯一 codegen 路径是 native / wasm 后端。
 #   6. `IrRuntime` / `IrBridge` 这类目标文本节点不得出现。
 #   7. IR 数据模块里的字面量只能是符号名（不含空格 / 括号 / 花括号）。
-#   8. 运行时契约与 OCaml 符号表存在；表按契约取键，Lowering 跑一致性检查。
+#   8. 运行时契约与符号表存在；符号表由契约枚举取键，Lowering 跑一致性检查。
 #   9. native 后端：`Native.Module` 必须消费 IR。
 #  10. wasm 后端：`Wasm.Module` 必须消费 IR。
+#  11. `Ir/Model.vuna` 的代码行不得出现目标文本前缀（模型只装形状）。
 #
 # 只扫 `import` / `export import` 行（vuna 的模块依赖面就是这些行）。
 set -eu
@@ -36,17 +33,6 @@ imports_of() {
     -e 's/^import[[:space:]]\+\([A-Za-z0-9_.]*\).*/\1/p' "$1"
 }
 
-check_forbidden() {
-  file=$1
-  shift
-  hit=$(imports_of "$file" | grep -E "$1" || true)
-  if [ -n "$hit" ]; then
-    echo "ir-boundary: $file imports forbidden module(s):"
-    printf '  %s\n' $hit
-    fail=$((fail + 1))
-  fi
-}
-
 # 规则 3：Lowering 存在且是唯一的 Core 消费者。
 LOWER=packages/vunac/lib/Vunac/Lowering/Program.vuna
 if [ ! -f "$LOWER" ]; then
@@ -59,48 +45,32 @@ else
   fi
 fi
 
-# 规则 3b：`Codegen/` 目录只放 IR→文本；Core→IR、Core 侧检查与归属切分不得再搬回来。
-for gone in packages/target-ocaml/lib/Vuna/Target/Ocaml/Lower.vuna packages/target-ocaml/lib/Vuna/Target/Ocaml/Erase.vuna packages/target-ocaml/lib/Vuna/Target/Ocaml/Split.vuna; do
-  if [ -f "$gone" ]; then
-    echo "ir-boundary: $gone must live outside Codegen/ (Codegen is IR -> text only)"
-    fail=$((fail + 1))
-  fi
-done
-
-# 规则 4：SplitGen（声明归属 + 分文件装配，属 Driver 层）必须路由到 Lowering，
-# 且不得自己消费 Core / Intrinsics。
-SPLIT=packages/vunac/lib/Vunac/Driver/SplitGen.vuna
-if [ -f "$SPLIT" ]; then
-  if ! imports_of "$SPLIT" | grep -qE '^Vunac\.Lowering\.Program$'; then
-    echo "ir-boundary: $SPLIT does not import Vunac.Lowering.Program (must lower per unit)"
-    fail=$((fail + 1))
-  fi
-  check_forbidden "$SPLIT" '^(Vunac\.(Core|Base\.Intrinsics)(\.|$))'
-fi
-
-# 规则 5（正向断言）：文本生成层都消费 IR（不允许残留只吃 `DtDef`、绕过 IR 的路径）。
-for f in \
-  packages/target-ocaml/lib/Vuna/Target/Ocaml/Decl.vuna \
-  packages/target-ocaml/lib/Vuna/Target/Ocaml/Term.vuna \
-  packages/target-ocaml/lib/Vuna/Target/Ocaml/UnitGen.vuna
+# 规则 3b：OCaml split codegen 已退役，不得重新引入。
+for gone in \
+  packages/vunac/lib/Vunac/Driver/Split.vuna \
+  packages/vunac/lib/Vunac/Driver/SplitGen.vuna \
+  packages/vunac/lib/Vunac/Driver/Dt/Emit.vuna \
+  packages/target-ocaml
 do
-  [ -f "$f" ] || continue
-  if ! imports_of "$f" | grep -qE '^Vuna\.Ir(\.|$)'; then
-    echo "ir-boundary: $f does not import Vuna.Ir (backend must consume IR)"
+  if [ -e "$gone" ]; then
+    echo "ir-boundary: $gone must not reappear (native / wasm are the only codegen paths)"
     fail=$((fail + 1))
   fi
 done
 
 # 规则 6（IR 只认符号契约）：`IrRuntime` / `IrBridge` 这类目标文本节点不得出现。
-if grep -nE '\bIrRuntime\b|\bIrBridge\b' \
+for f in \
   packages/ir/lib/Vuna/Ir/Model.vuna \
   packages/ir/lib/Vuna/Ir/RuntimeContract.vuna \
   packages/vunac/lib/Vunac/Lowering/Program.vuna \
-  packages/target-ocaml/lib/Vuna/Target/Ocaml/Term.vuna
-then
-  echo "ir-boundary: removed IR runtime-text nodes reappeared (IrRuntime / IrBridge)"
-  fail=$((fail + 1))
-fi
+  packages/vunac/lib/Vuna/Target/Native/Module.vuna
+do
+  [ -f "$f" ] || continue
+  if grep -nE '\bIrRuntime\b|\bIrBridge\b' "$f"; then
+    echo "ir-boundary: removed IR runtime-text nodes reappeared in $f (IrRuntime / IrBridge)"
+    fail=$((fail + 1))
+  fi
+done
 
 # 规则 7：IR 数据模块里的字面量只能是符号名（不含空格 / 括号 / 花括号），
 # 防止把目标表达式重新塞回 IR。
@@ -117,17 +87,21 @@ then
   fail=$((fail + 1))
 fi
 
-# 规则 8（正向断言）：契约与 OCaml 符号表存在；OCaml 表按契约枚举取键（编译期穷尽），
+# 规则 8（正向断言）：契约与符号表存在；符号表由契约枚举取键（编译期穷尽），
 # Lowering 仍跑 Intrinsics ↔ 契约的一致性检查。
-for f in packages/ir/lib/Vuna/Ir/RuntimeContract.vuna packages/target-ocaml/lib/Vuna/Target/Ocaml/RuntimeSym.vuna; do
+for f in \
+  packages/ir/lib/Vuna/Ir/RuntimeContract.vuna \
+  packages/ir/lib/Vuna/Ir/Sym.vuna \
+  packages/compiler-base/lib/Vunac/Base/RuntimeSym.vuna
+do
   if [ ! -f "$f" ]; then
     echo "ir-boundary: missing $f (IR runtime contract)"
     fail=$((fail + 1))
   fi
 done
-TABLE=packages/target-ocaml/lib/Vuna/Target/Ocaml/RuntimeSym.vuna
-if [ -f "$TABLE" ] && ! imports_of "$TABLE" | grep -qE '^Vuna\.Ir(\.|$)'; then
-  echo "ir-boundary: $TABLE does not import Vuna.Ir (table must be keyed by the contract)"
+if [ -f packages/ir/lib/Vuna/Ir/Sym.vuna ] &&
+  ! imports_of packages/ir/lib/Vuna/Ir/Sym.vuna | grep -qE '^Vunac\.Base\.RuntimeSym$'; then
+  echo "ir-boundary: Ir/Sym.vuna does not import Vunac.Base.RuntimeSym (table must be keyed by the contract)"
   fail=$((fail + 1))
 fi
 if [ -f "$LOWER" ] && ! imports_of "$LOWER" | grep -qE '^Vuna\.Ir\.(RuntimeContract|Sym)$'; then
@@ -144,21 +118,21 @@ if [ -f "$NATIVE_MODULE" ]; then
   fi
 fi
 
-# 规则 11（后端模型层）：`Codegen/Ocaml/Model.vuna` 与 `Ir/Model.vuna` 的代码行（去注释）
-# 不得出现目标文本前缀（`v_` / `t_` / `C_` / `f_` / `Unit.`）：模型只装形状。
-for model in packages/target-ocaml/lib/Vuna/Target/Ocaml/Model.vuna packages/ir/lib/Vuna/Ir/Model.vuna; do
-  [ -f "$model" ] || continue
-  if sed -e "s/--.*//" "$model" | grep -qE "\"(v_|t_|C_|f_|Unit\.)"; then
-    echo "ir-boundary: $model contains target text (model layer must stay shape-only)"
-    fail=$((fail + 1))
-  fi
-done
-
 # 规则 10（wasm 后端）：`Wasm.Module` 必须消费 IR。
 WASM_MODULE=packages/target-wasm/lib/Vuna/Target/Wasm/Module.vuna
 if [ -f "$WASM_MODULE" ]; then
   if ! imports_of "$WASM_MODULE" | grep -qE '^Vuna\.Ir(\.|$)'; then
     echo "ir-boundary: $WASM_MODULE does not import Vuna.Ir (wasm backend must consume IR)"
+    fail=$((fail + 1))
+  fi
+fi
+
+# 规则 11（IR 模型层）：`Ir/Model.vuna` 的代码行（去注释）不得出现目标文本前缀
+# （`v_` / `t_` / `C_` / `f_` / `Unit.`）：模型只装形状。
+MODEL=packages/ir/lib/Vuna/Ir/Model.vuna
+if [ -f "$MODEL" ]; then
+  if sed -e "s/--.*//" "$MODEL" | grep -qE "\"(v_|t_|C_|f_|Unit\.)"; then
+    echo "ir-boundary: $MODEL contains target text (model layer must stay shape-only)"
     fail=$((fail + 1))
   fi
 fi

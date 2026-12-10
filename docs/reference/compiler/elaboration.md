@@ -138,7 +138,7 @@ data Term where
   `CtxEnvDeclared` 是**未代入**索引精化的声明侧环境，`CtxEnvRefined` 是取用侧（类型求值
   享受分支等式）。不透明判定（`isOpaqueRuntimeTyIn` / 分支 binder / 字段）必须用前者：
   把精化塞进声明侧会让 `res x` 在具体索引下归约成 `Int`，擦除决定与生成的 `Obj.t` 表示
-  错配（回归夹具 `packages/vunac/test/cases/dt/family/74_ctor_check_index/74_ctor_check_index.vuna`，ocamlopt
+  错配（回归夹具 `packages/vunac/test/cases/dt/family/74_ctor_check_index/74_ctor_check_index.vuna`，cc
   报类型错）。
 - **表现层 cast**：`prim_erase` 是隐藏 intrinsic，`IntrinsicOp.OpIdentity`
   让求值期把它归约为唯一实参；`Core.Eval.applyValueFuel` 另外在**函数位置**直接消去，
@@ -175,7 +175,7 @@ data Term where
 - **不透明字段单一真源**：`ctorOpaqueFlagsOf` 与 keep flags 逐位对齐，由「运行时类型是否
   不可命名」判据算出；Lowering 据此产出 `IrTyOpaque`（类型声明里的 `Obj.t`）与 `IrCast`
   （构造子实参的 `Obj.magic`）、以及 arity / used-levels 的跳过规则。精化器侧的 binder
-  cast 必须用同一判据（`Elab.Meta.valueOpaqueScoped`），两侧不一致就会在 `ocamlopt` 处报
+  cast 必须用同一判据（`Elab.Meta.valueOpaqueScoped`），两侧不一致就会在 `cc` 处报
   字段类型错配。
 - **de Bruijn 作用域护栏**：`Core.varIndexM` 对越界 level 返回 `Nothing`，`quote` 落成
   `-1` 哨兵（不静默指向 0），`Core.Conv.termScopedTo` 拒绝负索引；
