@@ -1,2 +1,0 @@
-main : Int
-main = let _ = log! "debug" (prim_fail "eager") in 7

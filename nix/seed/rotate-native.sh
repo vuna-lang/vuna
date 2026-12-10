@@ -4,7 +4,7 @@
 # 用法: sh nix/seed/rotate-native.sh [COMPILER]
 #   COMPILER  当前 stage 1 编译器（`pack --no-compile --target native` 兼容），
 #             默认 ./result-compiler/bin/vunac
-#             （`nix build .#vunac-ocaml-with-native --out-link result-compiler` 的产物）
+#             （`nix build .#vunac-native --out-link result-compiler` 的产物）
 #
 # 生成与 TCB 断言全部在临时目录完成，通过后才替换 seed-native/。
 # native fixed point（stage1 == stage2）由 `checks.seed-native-selfhost` 验证；
@@ -35,9 +35,9 @@ VUNA_BASE="$PWD/packages/base" "$VUNA" pack --no-compile --target native --out "
 
 sh nix/seed/tcb-check.sh nix/seed/forbidden.txt "$tmp/seed"
 
-source_files=$(find packages/vunac packages/ir packages/compiler-base packages/target-ocaml packages/base -type f -name '*.vuna' | wc -l | tr -d ' ')
+source_files=$(find packages/vunac packages/ir packages/compiler-base packages/base -type f -name '*.vuna' | wc -l | tr -d ' ')
 source_digest=$(
-  find packages/vunac packages/ir packages/compiler-base packages/target-ocaml packages/base -type f -name '*.vuna' -print |
+  find packages/vunac packages/ir packages/compiler-base packages/base -type f -name '*.vuna' -print |
     LC_ALL=C sort |
     while IFS= read -r f; do sha256sum "$f"; done |
     sha256sum | cut -d' ' -f1

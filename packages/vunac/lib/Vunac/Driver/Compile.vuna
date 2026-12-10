@@ -1,18 +1,7 @@
--- Vunac.Driver.Compile：编译入口（供 CompilerCli / 测试使用）。唯一路径是 DT：
--- 精化（Elab）→ 擦除检查 + 逐模块 OCaml 生成（Driver.SplitGen）；`check*` 只检查不产码。
--- 包上下文（`PackageContext`）是唯一入口形状；`compile` 与 `seed`
--- rotation 共用 `compileToDir`（目录 + build.sh）。
--- `build` 在链接成功后写 `build-meta.json`（源/依赖闭包内容哈希 + compiler 版本），
--- 同哈希直接跳过；`compile` / `build --no-compile` 不写 meta（seed rotation 与快照
--- 只认 .ml/build.sh 的确定性产物）。
--- codegen 用全限定跨单元引用，每个模块只 `open` / 依赖它真正引用的前序单元；
--- `writeCompiledNormalized` 把 SplitFile 的直接依赖传给 `buildScript`，生成的 build.sh 按 vuna
--- 预先算好的层**分层并行**编译 + 精确增量（每单元 stamp 只含直接依赖），依赖图不再
--- 退化为全序链。
---
--- 效果显式化：扫描/读文件/写文件/建目录/删除/子进程/时钟/环境/二进制指纹全部显式在
--- `Eff r` 里；纯逻辑（路径/哈希/序列化/缓存键计算/AST 变换）保持纯函数。下挂模块
--- （`Driver.Split`、`Driver.Dt`、`Packages.Pkg` 的磁盘层）同样是 `Eff r`，这里直接调用。
+-- Vunac.Driver.Compile：包级检查与接口状态（CompilerCli / 工具链 / 测试共用）。
+-- 唯一路径是 DT：精化（Elab）→ 擦除检查；codegen 由 `Vunac.Driver.Target` /
+-- native 后端负责，这里不再产 `.ml` 或 split 文件。
+-- `build-meta.json` 的读写与同哈希跳过在本模块的 `BuildMeta` 子模块。
 module Vunac.Driver.Compile where
 
 import Base
@@ -22,7 +11,6 @@ import Vunac.Loader.ContentAddress
 import Vunac.Loader.ClosureGraph
 import Vunac.Base.Check
 import Vunac.Driver.Dt.Eval
-import Vunac.Driver.Dt.Emit
 import Vunac.Base.Hash
 import Vunac.Base.ErrorCatalog.Package
 import Vunac.Base.Encoding
@@ -43,8 +31,6 @@ import Vunac.Driver.Compile.IfaceStore
 import Vunac.Driver.Iface
 import Vunac.Driver.BuiltinState
 import Vunac.Base.Diagnostic.Codec
-import Vunac.Driver.Split
-import Vunac.Driver.SplitGen
 import Vunac.Frontend.Ast
 import Vunac.Loader.Load
 import Vunac.Loader.Modules
@@ -224,234 +210,6 @@ ensureDirPathFuel fuel path =
 
 -- 去掉最后一段（`a/b/c` -> `a/b`；无 `/` -> "."；绝对路径的父仍绝对）由 `Content.parentOfPath`
 -- 提供（`Check` 已重导出），这里不再保留第二份实现。
--- 逐模块 split 输出到 outDir：各模块 .ml + Main.ml + build.sh；Ok 写出的文件数。
--- outDir 在 codegen 成功后才创建（精化失败不留产物）。
-export compileToDir : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> Bool -> String -> Eff r (Check (Int, List Diagnostic))
-compileToDir ctx entry printResult outDir =
-  do
-    inputs <- splitInputsOf ctx
-    compileToDirGiven inputs ctx entry printResult outDir
-
--- | 同上，复用调用方已经算好的 split 输入：`build` 的 view 地址与 codegen 判定共用同一次
--- 闭包扫描 / 依赖接口读取（一次整包源扫描 + 每个模块的头解析）。
-export compileToDirGiven : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => SplitInputs -> PackageContext -> String -> Bool -> String -> Eff r (Check (Int, List Diagnostic))
-compileToDirGiven inputs ctx entry printResult outDir =
-  do
-    audit <- ifaceAuditRequested
-    if audit then
-      auditCompile inputs ctx entry printResult outDir
-    else
-      compileToDirNormal inputs ctx entry printResult outDir
-
--- 模块 → 输入摘要（依赖哈希表与状态重建用）：闭包扫描已经算好。
-export modHashPair : ClosureMod -> (String, String)
-modHashPair m = (m.cmName, m.cmAddr)
-
--- 摘要路径的 split：接口可用 ⇒ 摘要路径（干净模块 + 依赖接口），
--- 否则全量。抽出来供正常路径与审计路径共用，保证两条路径的「摘要分支」完全一致。
--- 构建路径的 codegen 口径：**只用同一套（全量）**。
---
--- 构建路径**不能**用「干净模块从接口补 defloc 行」这条增量口径：`msDefLocs` 只记录
--- `cachedDefs` 里有 span 的定义，而全量路径的位置表由 Lowering 从完整程序算出——两者
--- 在派生/预处理定义上不等（实测差的是一行 `Member.greet`）。于是同一个输入在「冷 store
--- → 全量」与「热 store → 增量」下会产出不同字节，而输入寻址下同一路径会被两份内容
--- 先后覆盖。
--- 构建一律走全量 lowering，产物因此是输入摘要的纯函数。
-summarySplitParts : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> Maybe (List ModuleState) -> String -> Bool -> Eff r (Check (List SplitFile, CheckedPackage))
-summarySplitParts ctx (Just ifaces) entry printResult =
-  dtSplitProjectWithIfaces ctx entry printResult ifaces
-summarySplitParts ctx Nothing entry printResult = dtSplitProjectParts ctx entry printResult
-
--- | 构建（codegen）入口：两级输入寻址。
---
--- 构建（codegen）入口：精化一次 → 写接口 → 生成 split 文件 → 落盘。
-compileToDirNormal : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => SplitInputs -> PackageContext -> String -> Bool -> String -> Eff r (Check (Int, List Diagnostic))
-compileToDirNormal inputs ctx entry printResult outDir =
-  rebuildSplit inputs ctx entry printResult outDir
-
-rebuildSplit : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => SplitInputs -> PackageContext -> String -> Bool -> String -> Eff r (Check (Int, List Diagnostic))
-rebuildSplit inputs ctx entry printResult outDir =
-  do
-    clean <- cleanIfacesForBuild ctx inputs
-    summary <- summarySplitParts ctx inputs.siDepIfaces entry printResult
-    publishChecked ctx (Just inputs.siClosure) clean summary outDir
-
--- | 落盘阶段共用：一次 split 的结果 → 规范化的 split 文件集 → 写接口 → 写编译产物。
---
--- 构建路径与审计路径的差别只在「结果从哪条路径来」；落盘这一步（`canonicalTopo`、
--- 写接口、写产物）必须逐字相同，否则两条路径会产出不同顺序 / 不同字节。
-publishChecked : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> Maybe (List ClosureMod) -> List ModuleState -> Check (List SplitFile, CheckedPackage) -> String -> Eff r (Check (Int, List Diagnostic))
-publishChecked ctx pre clean (ErrC e) outDir = pure (ErrC e)
-publishChecked ctx pre clean (OkC (files, checked)) outDir =
-  do
-    shadow <- writeIfaceShadowWithClean ctx checked pre clean
-    case shadow of
-      ErrC e => pure (ErrC e)
-      OkC _ =>
-        do
-          n <- writeCompiledNormalized ctx outDir (canonicalTopo files)
-          pure (
-              case n of
-                ErrC e => ErrC e
-                OkC count => OkC (count, checked.checkedWarnings)
-            )
-
--- | 测试入口的 codegen：直接复用 `dtEvalTestEntry` 已经算好的那次精化。
---
--- `vuna test` 先判 `main` 的类别；只有 `Eff` 入口需要产码。这里把同一份
--- `PreparedTestEntry` 交给 split 生成与落盘，因此不会像通用 `compileToDirGiven` 那样
--- 重新加载、重新精化。
-export compilePreparedTestEntry : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => SplitInputs -> PackageContext -> String -> String -> PreparedTestEntry -> Eff r (Check (Int, List Diagnostic))
-compilePreparedTestEntry inputs ctx entry outDir pte =
-  do
-    clean <- cleanIfacesForBuild ctx inputs
-    reuse <- codegenReuseFor inputs outDir
-    filesR <- dtSplitPrepared ctx entry pte reuse
-    case filesR of
-      ErrC e => pure (ErrC e)
-      OkC pair =>
-        do
-          published <- publishChecked ctx (Just inputs.siClosure) clean (OkC pair) outDir
-          case published of
-            ErrC e => pure (ErrC e)
-            OkC n =>
-              do
-                _ <- saveCodegenReuse reuse (firstOf pair)
-                pure (OkC n)
-
--- | 逐模块 codegen 复用的键表：模块输入摘要（`cmAddr`）+ 编译器二进制身份。
---
--- `VUNA_CODEGEN_REUSE=0` 强制关闭（排障 / A-B 对拍）。
-codegenReuseFor : Member nFs FsOp r, Member nEnv EnvOp r => SplitInputs -> String -> Eff r (Maybe SplitReuse)
-codegenReuseFor inputs outDir =
-  do
-    off <- envGetEnv "VUNA_CODEGEN_REUSE"
-    if off == "0" then
-      pure Nothing
-    else
-      do
-        tag <- cacheTagEff
-        let keys = map (codegenReuseKey tag) inputs.siClosure
-        pure $ Just $ SplitReuse outDir keys
-
--- | 单个闭包模块的 codegen 复用键。
-codegenReuseKey : String -> ClosureMod -> (String, String)
-codegenReuseKey tag m = (m.cmName, hashHex ("codegen-reuse 1|${tag}|${m.cmAddr}"))
-
--- | 写回本次生成的全部模块键（`.ml` 文本本身由 `publishChecked` 落盘）。
-saveCodegenReuse : Member nFs FsOp r, Member nProcess ProcessOp r => Maybe SplitReuse -> List SplitFile -> Eff r Unit
-saveCodegenReuse Nothing _ = pure MkUnit
-saveCodegenReuse (Just r) files =
-  do
-    _ <- ensureDirPath "${r.srDir}/.codegen-reuse"
-    _ <- saveCodegenReuseGo r files r.srKeys
-    pure MkUnit
-
-saveCodegenReuseGo : Member nFs FsOp r => SplitReuse -> List SplitFile -> List (String, String) -> Eff r Unit
-saveCodegenReuseGo _ _ [] = pure MkUnit
-saveCodegenReuseGo r files ((name, key) :: rest) =
-  let
-    unit = splitUnitOfModule name
-    meta = "${r.srDir}/.codegen-reuse/${unit}.meta"
-  in case findSplitByUnit unit files of
-    Nothing => saveCodegenReuseGo r files rest
-    Just f =>
-      let
-        content =
-          "${key}\n${Vunac.Driver.Split.splitName f}\n${Vunac.Driver.Split.splitPath f}\n${join " " (Vunac.Driver.Split.splitDeps f)}\n"
-      in do
-        exists <- fsFileExists meta
-        same <- if exists then fmap (\old => old == content) (fsReadFile meta) else pure False
-        _ <-
-          if same then
-            pure MkUnit
-          else
-            do
-              _ <- fsWriteFile meta content
-              pure MkUnit
-        saveCodegenReuseGo r files rest
-
--- | 按编译单元名找 split 文件。
-findSplitByUnit : String -> List SplitFile -> Maybe SplitFile
-findSplitByUnit _ [] = Nothing
-findSplitByUnit unit (f :: rest) =
-  if splitUnitOfFile f == unit then Just f else findSplitByUnit unit rest
-
--- | 同包干净模块的接口读一次：codegen 与写回都用这份表；没有就按空表处理（保守重算）。
-cleanIfacesForBuild : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> SplitInputs -> Eff r (List ModuleState)
-cleanIfacesForBuild ctx inputs =
-  do
-    r <- ownCleanInfoWith ctx inputs.siClosure
-    pure (
-        case r of
-          Just xs => xs
-          Nothing => []
-      )
-
--- 审计（`VUNA_IFACE_AUDIT=1`）：同一进程分别走摘要路径与全量路径，codegen 产物逐字节比较；
--- 一致才落盘，不一致报 `iface-audit-mismatch` 且**不写任何缓存/接口**。
-auditCompile : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => SplitInputs -> PackageContext -> String -> Bool -> String -> Eff r (Check (Int, List Diagnostic))
-auditCompile inputs ctx entry printResult outDir =
-  do
-    summary <- summarySplitParts ctx inputs.siDepIfaces entry printResult
-    full <- dtSplitProjectParts ctx entry printResult
-    let
-      _ = log! "info" "iface-audit subject=compile entry=${entry}"
-    in do
-      compared <- pure $ auditCompare "compile" entry (splitSignatureOf summary) $ splitSignatureOf full
-      case compared of
-        ErrC e => pure (ErrC e)
-        -- 一致性证明成立才落盘：落盘本身与构建路径共用 `publishChecked`（干净模块表为空，
-        -- 因为审计必须看两侧都从源码重算的结果）。
-        OkC _ => publishChecked ctx (Just inputs.siClosure) [] summary outDir
-
--- 内容相同就不写：`build-id` 这类小文件反复重写会改 mtime，影响 `diff -r` 与增量判定。
-writeFileIfChanged : Member nFs FsOp r => String -> String -> Eff r Nat
-writeFileIfChanged path content =
-  do
-    exists <- fsFileExists path
-    if exists then
-      do
-        old <- fsReadFile path
-        if old == content then pure 0 else fsWriteFile path content
-    else
-      fsWriteFile path content
-
--- 把**已规范拓扑序**的 split 文件写入 outDir 并写 build.sh。
--- 调用方保证 files 已过 `canonicalTopo`；build.sh 的层/顺序因此不在热路径重算。
-writeCompiledNormalized : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> List SplitFile -> Eff r (Check Int)
-writeCompiledNormalized ctx outDir files =
-  do
-    _ <- ensureDirPath outDir
-    id <- buildIdForEff ctx
-    _ <- writeFileIfChanged "${outDir}/${buildIdFileName}" "${id}\n"
-    let
-      _ = log! "info" "write-compiled-start"
-    in do
-      written <- writeSplitFilesIfChanged outDir files
-      case written of
-        ErrC e => pure (ErrC e)
-        OkC n =>
-          do
-            let
-              _ = log! "info" "write-split-files-done"
-              _ = log! "info" "split-graph-done"
-            in do
-              _ <- fsWriteFile "${outDir}/build.sh" (buildScript files)
-              let
-                _ = log! "info" "build-script-done"
-              in do
-                pure (OkC n)
-
--- 在 dir 里跑生成的 build.sh：`sh build.sh <out>`（out 相对 dir，例如 "bin/<pkg>"）。
--- 链接失败给出带包名/目录/退出码的清晰错误（ocamlopt 的 stderr 已在终端）。
-export runBuildScript : Member nProcess ProcessOp r => String -> String -> String -> Eff r (Check Int)
-runBuildScript dir out name =
-  do
-    code <- childRunIn dir ["sh", "build.sh", out]
-    pure
-      (if code == 0 then OkC 0 else err "build: ${name}: sh build.sh ${out} failed in ${dir} (exit ${code})")
-
 -- 包身份：**只要包名**。vuna 的依赖解析是「按名字在闭包里唯一」（同名不同目录会被 loader
 -- 拒绝），所以名字就是身份；目录不进 key 反而是必要的——同一个包在不同入口写法、不同 cwd、
 -- 作为依赖被引用时，路径字符串会不同（相对/绝对/`.` 分量），把目录算进身份会让
@@ -948,16 +706,6 @@ checkSignatureOf : Check (List Diagnostic, CheckedPackage) -> String
 checkSignatureOf (OkC _) = "ok\n"
 checkSignatureOf (ErrC e) = "err\n${diagText e}"
 
-splitSignatureOf : Check (List SplitFile, CheckedPackage) -> String
--- 审计签名：只用于「摘要路径与全量路径产物是否一致」的比较，不进缓存。
--- 用规范编码——同一 SplitFile 列表编码逐字节稳定。
-splitSignatureOf (OkC p) = "ok\n" ++ encTop encSplitFiles (firstOf p)
-splitSignatureOf (ErrC e) = "err\n${diagText e}"
-
-joinLines : List String -> String
-joinLines [] = ""
-joinLines (x :: rest) = if rest == [] then x else "${x}\n${joinLines rest}"
-
 -- 不一致时只报签名指纹与长度（诊断可能很长，整段回显会把终端淹掉）；
 -- `subject`/`at` 给出入口与位置，便于定位。
 auditCompare : String -> String -> String -> String -> Check Int
@@ -967,6 +715,14 @@ auditCompare subject at s f =
   else
     err
       "iface-audit-mismatch subject=${subject} at=${at} summary=${textHash s}/${strLength s} full=${textHash f}/${strLength f}"
+
+-- 模块 → 输入摘要（依赖哈希表与状态重建用）：闭包扫描已经算好。
+export modHashPair : ClosureMod -> (String, String)
+modHashPair m = (m.cmName, m.cmAddr)
+
+joinLines : List String -> String
+joinLines [] = ""
+joinLines (x :: rest) = if rest == [] then x else "${x}\n${joinLines rest}"
 
 -- 依赖模块的「名字 → 输入摘要」表：写本包接口时给 `msDepHashes` 用。
 -- 对象库下依赖的标识就是它的状态输入摘要（与 `stateKeyOf` 的口径一致）。

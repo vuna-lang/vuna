@@ -7,7 +7,6 @@ name = "vuna-toolchain"
 
 [dependencies]
 vuna-obs = "../obs"
-vuna-target-ocaml = "../target-ocaml"
 vuna-ir = "../ir"
 vunac-base = "../compiler-base"
 vuna-base = "../base"

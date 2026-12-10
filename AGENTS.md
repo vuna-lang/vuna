@@ -11,7 +11,7 @@
 **它在终态里还成立吗**。推翻旧决策时在提交信息与对应主题页说明，不静默改写；已完成阶段
 与历史细节在 git 历史。当前路线：**单一 DT 路径**（唯一检查器与 codegen）。
 
-当前基线：自举链（`seed-ocaml/` → rotation → stage1 == stage2）与全工具链都已工作，编译器自身用
+当前基线：自举链（`seed-native/` → rotation → stage1 == stage2）与编译器自检都已工作，编译器自身用
 vuna 写成；性能的度量方式与读数位置见 [performance.md](docs/reference/tooling/performance.md)，未关闭的债务见 [债务清单](https://github.com/vuna-lang/vuna/issues?q=label%3Adebt)。
 
 ## 阅读顺序
@@ -25,7 +25,7 @@ vuna 写成；性能的度量方式与读数位置见 [performance.md](docs/refe
 人类贡献者从 [CONTRIBUTING.md](CONTRIBUTING.md) 开始：分支、提交整理、PR 标签门禁与合并方式。
 
 **定位符号**用 `vuna-dev map find` / `vuna-dev map impact` / `vuna-dev api`（规程见技能 `repo-navigation`）；
-**不要做的事**：通读全仓、读 `seed-ocaml/` 或 `docs/api.html`（生成物）。
+**不要做的事**：通读全仓、读 `seed-native/` 或 `docs/api.html`（生成物）。
 
 ## 编译器选取规则
 
@@ -40,23 +40,22 @@ vuna 写成；性能的度量方式与读数位置见 [performance.md](docs/refe
    已按插件拆分派生（只重建改动的插件 + 安装拷贝）；要绕开 Nix、直接用宿主对象库时用
    `nix/tools/dev-loop.sh`。口径与读数见 [tooling.md §0](docs/reference/tooling/index.md)。
 
-`vunac-seed`（stage 0）来自 `nix build .#vunac-ocaml-seed`，stage 1（宿主 ocaml）是
-`nix build .#vunac-ocaml`；native 宿主是 `nix build .#vunac-native`，
-需要同目录带后端插件时用 `vunac-<host>-with-<backend>`。测试需要 PATH 里有
-`ocamlopt`（`nix develop` 提供）。
+`vunac-seed`（stage 0）来自 `nix build .#vunac-native-seed`，stage 1 是
+`nix build .#vunac-native`；需要同目录带后端插件时用 `vunac-native-with-<backend>`。
+测试只需要 `cc`（`nix develop` 提供）。
 
 Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户的完整安装）：构建 Vuna 代码用
-`vunac-ocaml*`，跑 CLI 命令用 `vuna-cli` + `VUNA_EXEC_PATH`（组合见
+`vunac-native*`，跑 CLI 命令用 `vuna-cli` + `VUNA_EXEC_PATH`（组合见
 `nix/build/packages.nix` 的 `automationPlugins`）。
 
 ## 硬不变量（改坏了必须自己发现）
 
 1. **当前 seed 必须能编译当前源码，并与当前源码同步**——改动 seed 闭包的 PR 必须在同一 PR 内轮换
-   `seed-ocaml/` 与 `seed-native/` 两个种子（[bootstrap.md](docs/reference/compiler/bootstrap.md)）；`seed-ocaml/` 是提交入库的信任锚点；
+   `seed-native/`（[bootstrap.md](docs/reference/compiler/bootstrap.md)）；`seed-native/` 是提交入库的信任锚点；
 2. **seed rotation 后 stage1 == stage2**（文件集逐字节一致，fixed point）；
-3. **`seed-ocaml/` 只含编译器入口闭包**（`packages/vunac/app/Main.vuna` 的 import 闭包 ∪ 本包 `[export].modules`，
-   含它依赖的 `vuna-ir` / `vunac-base` / `vuna-target-ocaml` 与内建的 native 后端；`vuna-target-wasm` 插件不在 seed）；
-4. **native seed 同样受 TCB 约束**：`seed-native/` 只含 vunac 入口闭包，`checks.seed-native-selfhost` 守 stage1 == stage2；工具链不进 TCB。
+3. **`seed-native/` 只含编译器入口闭包**（`packages/vunac/app/Main.vuna` 的 import 闭包 ∪ 本包 `[export].modules`，
+   含它依赖的 `vuna-ir` / `vunac-base` 与内建的 native 后端；`vuna-target-wasm` 插件不在 seed）；
+4. **TCB 约束**：`checks.seed-native-selfhost` 守 stage1 == stage2；工具链不进 TCB。
 5. **工具链不进 TCB**：整个 `packages/cli/` 永不进入 seed 闭包（fmt/lint/repl/doc/test/Index/LSP/
    obs/package manager 等都在 `packages/cli/lib/`）；黑名单与断言见 `nix/seed/forbidden.txt`；
 6. **动作入口与宿主层**：唯一动作类型是 `Eff r a`；用户面入口是 `main : Eff r a`（行里的内建宿主标签由
@@ -108,14 +107,14 @@ Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户�
 - **大任务拆 phase 用串行 PR**：2 dev 槽、远端写归 orchestrator；有硬代码依赖的 phase 等
   上一层合并进 `main` 再从 `origin/main` 切分支，无依赖的 phase 并行；不要给 PR 建 stack。
   细节见技能 `vuna-phase`。
-- **禁止手改 `seed-ocaml/`**：只能 `sh nix/seed/rotate.sh ./result-compiler/bin/vunac` 轮换（先用
-  `nix build .#vunac-ocaml --out-link result-compiler` 固定二进制），且独立成
+- **禁止手改 `seed-native/`**：只能 `sh nix/seed/rotate-native.sh ./result-compiler/bin/vunac` 轮换（先用
+  `nix build .#vunac-native --out-link result-compiler` 固定二进制），且独立成
   `chore(seed): ...` 提交；含 seed 的 PR 加 `seed` 标签并优先合并
   （[workflow.md](.agents/rules/workflow.md)）。
 - **改完代码跑 `nix run .#vuna -- fmt <改动的文件/目录>`**；验证按改动面选，别为自测跑全量
   `nix build` / `checks` 门禁（[verification.md](.agents/rules/verification.md)）。
-- **改 `packages/vunac/` 后先验证「旧种子能编译新源码」**（`nix build .#vunac-ocaml-seed` 或 CI 的
-  `checks.seed-selfhost`）；要用的新语法先以旧语法落地 → rotate → 再用新语法
+- **改 `packages/vunac/` 后先验证「旧种子能编译新源码」**（`nix build .#vunac-native-seed` 或 CI 的
+  `checks.seed-native-selfhost`）；要用的新语法先以旧语法落地 → rotate → 再用新语法
   （[verification.md](.agents/rules/verification.md)）。
 - **探索按场景选工具**：要改的模块整篇 `read`；只引用的用 `vuna-dev map` / `vuna-dev api`，
   **不要 grep**；探索完把结论落盘（技能 `repo-navigation` + [docs.md](.agents/rules/docs.md)）。
@@ -126,8 +125,8 @@ Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户�
 - **注释与说明文字只写当下**：源码 / 夹具 / 脚本 / 主题页的注释不写阶段编号、里程碑、
   实现史（「旧实现如何」）与未来计划；能靠测试锁行为就不靠注释叙述
   （[comments.md](.agents/rules/comments.md)）。
-- **跨后端原语/运行时变更必须三端同步**：新增或修改 `prim_*` / 运行时语义时，按
-  **OCaml →（需要时）rotate seed → WASM → Native** 的顺序在同一轮内全部实现并验收；
+- **跨后端原语/运行时变更必须两端同步**：新增或修改 `prim_*` / 运行时语义时，按
+  **Native →（需要时）rotate seed → WASM** 的顺序在同一轮内全部实现并验收；
   不允许只落一个后端再留 TODO（[verification.md](.agents/rules/verification.md)）。
 - **提交信息**用 `type(scope): 中文描述`（技能 `vuna-commits`）；一次提交只做一件事，
   PR 是完整交付单元（通常多个提交），别把一件事拆成串行小 PR
@@ -148,9 +147,8 @@ nix run .#vuna-run-tests -- --only <owner/family> # 按 owner/family 跑 suite�
 nix run .#vuna-run-tests -- --area compiler-frontend --cost fast # 只跑一个 area 影响面（PR 切片同口径）
 nix run .#vuna-run-tests -- --backend wasm # 后端矩阵：只跑 matrix 允许 wasm 的 case
 nix build .#vuna --out-link result        # 产品捆绑包（面向用户）；需要固定二进制时才构建
-nix build .#vunac-ocaml --out-link result-compiler  # 构建用编译器（宿主 ocaml）
-sh nix/seed/rotate.sh ./result-compiler/bin/vunac   # 改 seed 闭包时轮换 ocaml seed（上面那条先跑过）
-sh nix/seed/rotate-native.sh ./result-compiler/bin/vunac  # 轮换 seed-native（需要带 native 插件的编译器）
+nix build .#vunac-native --out-link result-compiler  # 构建用编译器
+sh nix/seed/rotate-native.sh ./result-compiler/bin/vunac  # 改 seed 闭包时轮换 native seed（上面那条先跑过）
 nix run .#vuna -- deps prune --dry-run      # 只报项目内未引用的包对象（不带 --dry-run 才真删）
                                           # 另有 deps clean 清整族；编译器包状态在 <pkg>/.vuna
 nix develop .#check -c vuna test --profile pr --changed origin/main  # push / PR 的最小门禁（fmt + lint + 自检）
@@ -180,9 +178,7 @@ nix run .#vuna -- map find <Module.name> # 定位符号；另有 map impact / ap
 `packages/vunac/` = 编译器包（`Vunac.*`，入口 `app/Main.vuna`，**进 seed**）；`packages/compiler-base/` =
 编译器与 IR 共用的最低层（`Vunac.Base.*`：位置 / 诊断 / 编码原语 / 摘要 / 落盘 / 内建符号表，**进 seed**）；
 `packages/ir/` = 擦除后 IR 库 `vuna-ir`（`Vuna.Ir.*`：形状 / SCC / 运行时契约 / 校验 / 表示 / 变换 / **跨进程 codec**，
-**进 seed**；编译器与后端插件都依赖它）；`packages/target-ocaml/` = OCaml 后端 `vuna-target-ocaml`
-（`Vuna.Target.Ocaml.*`：IR→OCaml 文本，**进 seed**——编译器用它把自身编译成 OCaml）；
-`packages/vunac/lib/Vuna/Target/Native/` = native 后端（`Vuna.Target.Native.*`，**进 seed**：
+**进 seed**；编译器与后端插件都依赖它）；`packages/vunac/lib/Vuna/Target/Native/` = native 后端（`Vuna.Target.Native.*`，**进 seed**：
 `--target native` 在进程内完成，不再有单独的后端插件）；`packages/target-wasm/` = wasm 后端插件
 （`Vuna.Target.Wasm.*`，**不进 seed**：编译器按 `--target wasm` 把 IR 编码后起子进程，
 见 [cli.md](docs/reference/tooling/cli.md)「后端插件协议」）；`packages/dev/` = 开发/维护插件
@@ -199,7 +195,7 @@ Host / Schedule / Engine / Report / Bundle / Project / Property，lib 只依赖 
 `packages/toolchain/` = 产品工具链实现与命令接线表（二进制 `vuna-toolchain`）；
 `packages/plugin-kit/` = 命令面数据模型、纯参数解析与 describe 协议（编译器与产品入口共用，只依赖 base）；
 `packages/vunac/app/Main.vuna` 同时是 `vunac` 插件入口（与自举 stage-1 同一产物，`--vuna-describe` 供入口收集命令面）；
-`seed-ocaml/` = 提交入库的 OCaml 信任锚点（生成物，禁止手改、别读）；`wasm-host/` = wasm 产物的
+`seed-native/` = 提交入库的 native 信任锚点（生成物，禁止手改、别读）；`wasm-host/` = wasm 产物的
 WASI preview1 宿主（Node / 浏览器共用）与 Node loader；`checks/` = 门禁登记（`cases/` + `meta.toml`）、
 入口脚本（POSIX sh）、共享实现（`lib/`）与基线（`data/`）；`test/` = 仓库测试账本（`features.toml`、`ledger.toml`、`suite/` 全局名单）；
 各包 `test/` = 夹具与 `vuna test` 单元测试；family manifest 在

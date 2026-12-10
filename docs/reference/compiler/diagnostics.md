@@ -240,7 +240,7 @@ warning 不会被自动修。
   原因）。
 - `checks/lib/diag-style.sh`：文案规范（句号 / 大小写 / 空白 / 占位符），专有名词例外逐码
   allowlist。
-- `vuna check .`、全量 suite、`nix build .#vunac-ocaml-seed` 必须通过。
+- `vuna check .`、全量 suite、`nix build .#vunac-native-seed` 必须通过。
 
 ## 边界
 

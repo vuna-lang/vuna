@@ -1,6 +1,0 @@
-module Lib.AB where
-
-export tagAB : Int -> Int
-tagAB n =
-  let _ = log! "info" "ab-line"
-  in n

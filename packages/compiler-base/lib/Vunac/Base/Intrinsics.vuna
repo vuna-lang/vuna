@@ -410,7 +410,7 @@ builtinEffectExistsRest tag (e :: rest) =
 -- ---------------------------------------------------------------
 -- | 三个产品后端（`build --target` 的取值）。
 export hostTargetNames : List String
-hostTargetNames = ["ocaml", "native", "wasm"]
+hostTargetNames = ["native", "wasm"]
 
 -- | 内建宿主标签在某个后端上的实现程度。
 --
@@ -432,24 +432,23 @@ unsupportedHostTags target tags = filter (\t => hostSupportOf target t /= "full"
 
 record HostSupport where
   hsTag : String
-  hsOcaml : String
   hsNative : String
   hsWasm : String
 
 unknownHostSupport : HostSupport
-unknownHostSupport = HostSupport "" "none" "none" "none"
+unknownHostSupport = HostSupport "" "none" "none"
 
 -- | 标签 → 三端实现程度。`partial` 的具体缺项写在 `hostSupportOf` 的注释里。
 hostSupportTable : List HostSupport
 hostSupportTable =
   [
-    HostSupport "Base.Effect.Console.ConsoleOp" "full" "full" "full",
-    HostSupport "Base.Effect.Fs.FsOp" "full" "full" "partial",
-    HostSupport "Base.Effect.Clock.ClockOp" "full" "full" "partial",
-    HostSupport "Base.Effect.Env.EnvOp" "full" "full" "full",
-    HostSupport "Base.Effect.Process.ProcessOp" "full" "full" "none",
-    HostSupport "Base.Effect.Stdin.StdinOp" "full" "full" "none",
-    HostSupport "Base.Effect.Tty.TtyOp" "full" "full" "full"
+    HostSupport "Base.Effect.Console.ConsoleOp" "full" "full",
+    HostSupport "Base.Effect.Fs.FsOp" "full" "partial",
+    HostSupport "Base.Effect.Clock.ClockOp" "full" "partial",
+    HostSupport "Base.Effect.Env.EnvOp" "full" "full",
+    HostSupport "Base.Effect.Process.ProcessOp" "full" "none",
+    HostSupport "Base.Effect.Stdin.StdinOp" "full" "none",
+    HostSupport "Base.Effect.Tty.TtyOp" "full" "full"
   ]
 
 findHostSupport : String -> List HostSupport -> HostSupport
@@ -457,7 +456,6 @@ findHostSupport tag [] = unknownHostSupport
 findHostSupport tag (s :: rest) = if s.hsTag == tag then s else findHostSupport tag rest
 
 pickHostSupport : String -> HostSupport -> String
-pickHostSupport "ocaml" s = s.hsOcaml
 pickHostSupport "native" s = s.hsNative
 pickHostSupport "wasm" s = s.hsWasm
 pickHostSupport _ s = "none"

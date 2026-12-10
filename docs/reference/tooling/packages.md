@@ -177,9 +177,9 @@ modules = ["My.Lib", "My.Lib.Internal"]
   层内单元互不依赖、层间串行），每个模块写 `<module>.stamp`——内容 = 自身 `.ml`/`.mli` 与
   **直接依赖的 `.stamp`** 的哈希（Merkle 式，不读 `.cmi`），命中则跳过重编。判据不用
   mtime，所以 checkout / 复制不会造成全量重编；改一个单元只重编它的直接 / 传递依赖者。
-  脚本只需 POSIX sh + `sha256sum` + `ocamlopt`（Nix stdenv 与常规 coreutils 环境都有）。
+  脚本只需 POSIX sh + `sha256sum` + `cc`（Nix stdenv 与常规 coreutils 环境都有）。
 - **hermetic 边界**：确定性 / 哈希 / 增量由 vuna 保证；**完全 hermetic 的固定工具链由 Nix
-  构建承担**。本地 `vuna pack` 仍调用宿主 `ocamlopt`；`--no-compile` 只产源码。
+  构建承担**。本地 `vuna pack` 仍调用宿主 `cc`；`--no-compile` 只产源码。
 - **workspace 单元**：`check` 是所有成员的检查单元；`build` 是全部可执行成员的构建单元
   （库成员 check + skip），`--package` 可只建一个包。
 - 每个命令都必须显式书写（没有「无子命令 = compile」的回退）；所有编译命令都走 DT 精化 +
@@ -349,7 +349,7 @@ vuna deps add greet@1.2.0 [DIR] [--dry-run] [--no-fetch]
 - **`url` 只接受 `pkg-source 1` 对象文件**：不引入 tar/zip 解压原语；GitHub release 归档
   需先由宿主解包并重新发布为对象文件。
 - **静态索引单根**：只有 `[registry].index` 一个入口；多源/优先级/镜像/撤销列表不做。
-- **git/curl 由宿主提供**：缺失时是宿主错误（与 `vuna pack` 依赖 `ocamlopt` 同级）。
+- **git/curl 由宿主提供**：缺失时是宿主错误（与 `vuna pack` 依赖 `cc` 同级）。
 - **导出面**：`Frontend.Canonical.Pkg` / `Frontend.Packages.Content` 在
   `packages/vunac/vuna.toml` 的 `[export]` 列表里，跨包（如 `examples/infra`）可直接 import。
 

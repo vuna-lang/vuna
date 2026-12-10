@@ -3,7 +3,7 @@
 #
 # 用法: sh nix/seed/tcb-check.sh LIST DIR...
 #   LIST  黑名单文件（每行一个模块名，忽略空行与 # 注释）
-#   DIR   要检查的目录（如 seed-ocaml、s1、s2）
+#   DIR   要检查的目录（如 seed-native、s1、s2）
 #
 # `checks.seed-selfhost` / `checks.seed-native-selfhost` 与两个 rotation 脚本共用本脚本与同一份 LIST。
 set -eu
