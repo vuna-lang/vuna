@@ -111,7 +111,7 @@
 .section .text
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_charsStart
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_charsStart:
-  mov rax, 1836
+  mov rax, 1578
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -140,7 +140,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_charsStart:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_charsPos
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_charsPos:
-  mov rax, 1837
+  mov rax, 1579
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -201,7 +201,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_charsPos:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_charsEmpty
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_charsEmpty:
-  mov rax, 1838
+  mov rax, 1580
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -229,7 +229,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_charsEmpty:
   jmp rt_ge_int
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_charsPeek
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_charsPeek:
-  mov rax, 1839
+  mov rax, 1581
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -255,7 +255,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_charsPeek:
   jmp rt_str_at
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_charsPeekAt
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_charsPeekAt:
-  mov rax, 1840
+  mov rax, 1582
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -287,7 +287,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_charsPeekAt:
   jmp rt_str_at
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_charsStep
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_charsStep:
-  mov rax, 1841
+  mov rax, 1583
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -397,7 +397,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_charsStep:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_charsNext
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_charsNext:
-  mov rax, 1842
+  mov rax, 1584
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -418,7 +418,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_charsNext:
   jmp vuna_Vunac_x46_Frontend_x46_Lexer_x46_charsStep
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_charsNext2
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_charsNext2:
-  mov rax, 1843
+  mov rax, 1585
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -436,7 +436,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_charsNext2:
   jmp vuna_Vunac_x46_Frontend_x46_Lexer_x46_charsNext
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_posWithEnd
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_posWithEnd:
-  mov rax, 1844
+  mov rax, 1586
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -477,7 +477,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_posWithEnd:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_lexSpanAt
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_lexSpanAt:
-  mov rax, 1845
+  mov rax, 1587
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -532,7 +532,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_lexSpanAt:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_advanceChar
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_advanceChar:
-  mov rax, 1846
+  mov rax, 1588
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -631,7 +631,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_advanceChar:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_charsPos2
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_charsPos2:
-  mov rax, 1847
+  mov rax, 1589
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -653,7 +653,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_charsPos2:
   jmp vuna_Vunac_x46_Frontend_x46_Lexer_x46_advanceChar
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_isUpperChar
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_isUpperChar:
-  mov rax, 1848
+  mov rax, 1590
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -676,7 +676,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_isUpperChar:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_isLowerChar
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_isLowerChar:
-  mov rax, 1849
+  mov rax, 1591
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -699,7 +699,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_isLowerChar:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_isIdentStart
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_isIdentStart:
-  mov rax, 1850
+  mov rax, 1592
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -736,7 +736,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_isIdentStart:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_isDigit
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_isDigit:
-  mov rax, 1851
+  mov rax, 1593
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -759,7 +759,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_isDigit:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_isIdentChar
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_isIdentChar:
-  mov rax, 1852
+  mov rax, 1594
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -796,7 +796,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_isIdentChar:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_isSpace
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_isSpace:
-  mov rax, 1853
+  mov rax, 1595
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -838,7 +838,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_isSpace:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_isOpChar
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_isOpChar:
-  mov rax, 1854
+  mov rax, 1596
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1030,7 +1030,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_isOpChar:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_allOpChars
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_allOpChars:
-  mov rax, 1855
+  mov rax, 1597
   mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
@@ -1098,7 +1098,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_allOpChars:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_isSymbolName
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_isSymbolName:
-  mov rax, 1856
+  mov rax, 1598
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1136,7 +1136,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_isSymbolName:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_isKeyword
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_isKeyword:
-  mov rax, 1857
+  mov rax, 1599
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1563,7 +1563,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_isKeyword:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_classifyIdent
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_classifyIdent:
-  mov rax, 1858
+  mov rax, 1600
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1603,7 +1603,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_classifyIdent:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_isTrailingSpaceByte
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_isTrailingSpaceByte:
-  mov rax, 1859
+  mov rax, 1601
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1635,7 +1635,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_isTrailingSpaceByte:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_trailingBodyLen
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_trailingBodyLen:
-  mov rax, 1860
+  mov rax, 1602
   mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
@@ -1692,7 +1692,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_trailingBodyLen:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_trimTrailingSpace
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_trimTrailingSpace:
-  mov rax, 1861
+  mov rax, 1603
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1729,7 +1729,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_trimTrailingSpace:
   jmp rt_str_substring
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_charsSliceAt
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_charsSliceAt:
-  mov rax, 1862
+  mov rax, 1604
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1758,7 +1758,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_charsSliceAt:
   jmp rt_str_substring
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_charsNoNewlineTo
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_charsNoNewlineTo:
-  mov rax, 1863
+  mov rax, 1605
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1809,7 +1809,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_charsNoNewlineTo:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_lineCommentEnd
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_lineCommentEnd:
-  mov rax, 1864
+  mov rax, 1606
   mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
@@ -1905,7 +1905,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_lineCommentEnd:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_skipLineComment
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_skipLineComment:
-  mov rax, 1865
+  mov rax, 1607
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1977,7 +1977,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_skipLineComment:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_skipBlockComment
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_skipBlockComment:
-  mov rax, 1866
+  mov rax, 1608
   mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
@@ -2133,7 +2133,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_skipBlockComment:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_commentSpanOf
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_commentSpanOf:
-  mov rax, 1867
+  mov rax, 1609
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2186,7 +2186,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_commentSpanOf:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_skipTrivia
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_skipTrivia:
-  mov rax, 1868
+  mov rax, 1610
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -2424,7 +2424,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_skipTrivia:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_startsWithVunaAt
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_startsWithVunaAt:
-  mov rax, 1869
+  mov rax, 1611
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2510,7 +2510,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_startsWithVunaAt:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_internalIdentEnd
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_internalIdentEnd:
-  mov rax, 1870
+  mov rax, 1612
   mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
@@ -2611,7 +2611,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_internalIdentEnd:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_collectInternalIdent
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_collectInternalIdent:
-  mov rax, 1871
+  mov rax, 1613
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2707,7 +2707,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_collectInternalIdent:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_identEnd
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_identEnd:
-  mov rax, 1872
+  mov rax, 1614
   mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
@@ -2797,7 +2797,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_identEnd:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_collectIdent
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_collectIdent:
-  mov rax, 1873
+  mov rax, 1615
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2893,13 +2893,13 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_collectIdent:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_maxIntLiteral
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_maxIntLiteral:
-  mov rax, 1874
+  mov rax, 1616
   mov [rip + rt_alloc_owner], rax
   mov rax, 4611686018427387903
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_intLiteralEnd
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_intLiteralEnd:
-  mov rax, 1875
+  mov rax, 1617
   mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
@@ -3116,7 +3116,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_intLiteralEnd:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_collectInt
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_collectInt:
-  mov rax, 1876
+  mov rax, 1618
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3220,7 +3220,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_collectInt:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_digitRunIsFloatAt
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_digitRunIsFloatAt:
-  mov rax, 1877
+  mov rax, 1619
   mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
@@ -3348,7 +3348,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_digitRunIsFloatAt:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_digitRunIsFloat
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_digitRunIsFloat:
-  mov rax, 1878
+  mov rax, 1620
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3377,7 +3377,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_digitRunIsFloat:
   jmp vuna_Vunac_x46_Frontend_x46_Lexer_x46_digitRunIsFloatAt
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_fracEnd
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_fracEnd:
-  mov rax, 1879
+  mov rax, 1621
   mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
@@ -3467,7 +3467,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_fracEnd:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_floatBodyEnd
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_floatBodyEnd:
-  mov rax, 1880
+  mov rax, 1622
   mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
@@ -3584,7 +3584,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_floatBodyEnd:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_collectFloat
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_collectFloat:
-  mov rax, 1881
+  mov rax, 1623
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3680,7 +3680,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_collectFloat:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_opEnd
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_opEnd:
-  mov rax, 1882
+  mov rax, 1624
   mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
@@ -3770,7 +3770,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_opEnd:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_collectOp
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_collectOp:
-  mov rax, 1883
+  mov rax, 1625
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3866,7 +3866,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_collectOp:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_decodeEscape
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_decodeEscape:
-  mov rax, 1884
+  mov rax, 1626
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -3996,7 +3996,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_decodeEscape:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_dropOpeningNewline
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_dropOpeningNewline:
-  mov rax, 1885
+  mov rax, 1627
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -4030,7 +4030,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_dropOpeningNewline:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_joinSegments
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_joinSegments:
-  mov rax, 1886
+  mov rax, 1628
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -4065,7 +4065,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_joinSegments:
   jmp vuna_Base_x46_Data_x46_String_x46_join
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_depthAfter
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_depthAfter:
-  mov rax, 1887
+  mov rax, 1629
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -4133,19 +4133,19 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_depthAfter:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_lexerFuelPerChar
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_lexerFuelPerChar:
-  mov rax, 1888
+  mov rax, 1630
   mov [rip + rt_alloc_owner], rax
   mov rax, 2
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_lexerFuelSlack
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_lexerFuelSlack:
-  mov rax, 1889
+  mov rax, 1631
   mov [rip + rt_alloc_owner], rax
   mov rax, 4
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_sourceFuel
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_sourceFuel:
-  mov rax, 1890
+  mov rax, 1632
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -4169,7 +4169,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_sourceFuel:
   jmp vuna_Vunac_x46_Frontend_x46_Budget_x46_linearFuel
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_charsOffset
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_charsOffset:
-  mov rax, 1891
+  mov rax, 1633
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -4191,7 +4191,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_charsOffset:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_setTokEnd
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_setTokEnd:
-  mov rax, 1892
+  mov rax, 1634
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -4251,7 +4251,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_setTokEnd:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_charsSlice
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_charsSlice:
-  mov rax, 1893
+  mov rax, 1635
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -4279,7 +4279,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_charsSlice:
   jmp vuna_Vunac_x46_Frontend_x46_Lexer_x46_charsSliceAt
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_collectLineBodyGo
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_collectLineBodyGo:
-  mov rax, 1894
+  mov rax, 1636
   mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
@@ -4446,7 +4446,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_collectLineBodyGo:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_collectLineBody
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_collectLineBody:
-  mov rax, 1895
+  mov rax, 1637
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -4468,7 +4468,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_collectLineBody:
   jmp vuna_Vunac_x46_Frontend_x46_Lexer_x46_collectLineBodyGo
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_collectBlockBody
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_collectBlockBody:
-  mov rax, 1896
+  mov rax, 1638
   mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
@@ -4657,7 +4657,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_collectBlockBody:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_skipTriviaCommentsGo
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_skipTriviaCommentsGo:
-  mov rax, 1897
+  mov rax, 1639
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -5051,7 +5051,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_skipTriviaCommentsGo:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_skipTriviaComments
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_skipTriviaComments:
-  mov rax, 1898
+  mov rax, 1640
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -5075,7 +5075,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_skipTriviaComments:
   jmp vuna_Vunac_x46_Frontend_x46_Lexer_x46_skipTriviaCommentsGo
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_scanTextEscapedGo
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_scanTextEscapedGo:
-  mov rax, 1899
+  mov rax, 1641
   mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
@@ -5543,7 +5543,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_scanTextEscapedGo:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_scanTextEscaped
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_scanTextEscaped:
-  mov rax, 1900
+  mov rax, 1642
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -5587,7 +5587,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_scanTextEscaped:
   jmp vuna_Vunac_x46_Frontend_x46_Lexer_x46_scanTextEscapedGo
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_scanTextRun
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_scanTextRun:
-  mov rax, 1901
+  mov rax, 1643
   mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
@@ -5963,7 +5963,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_scanTextRun:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_scanTemplateText
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_scanTemplateText:
-  mov rax, 1902
+  mov rax, 1644
   mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
@@ -6321,7 +6321,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_scanTemplateText:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_lexHoleTokens
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_lexHoleTokens:
-  mov rax, 1903
+  mov rax, 1645
   mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
@@ -6563,7 +6563,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_lexHoleTokens:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_lexOneToken
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_lexOneToken:
-  mov rax, 1904
+  mov rax, 1646
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -7512,7 +7512,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_lexOneToken:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_lexStringToken
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_lexStringToken:
-  mov rax, 1905
+  mov rax, 1647
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -7738,7 +7738,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_lexStringToken:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_lexSingleStringToken
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_lexSingleStringToken:
-  mov rax, 1906
+  mov rax, 1648
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -8133,7 +8133,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_lexSingleStringToken:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_lexCharsWithRev
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_lexCharsWithRev:
-  mov rax, 1907
+  mov rax, 1649
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -8384,7 +8384,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_lexCharsWithRev:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_lexCharsWith
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_lexCharsWith:
-  mov rax, 1908
+  mov rax, 1650
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -8469,7 +8469,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_lexCharsWith:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_lexCharsRev
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_lexCharsRev:
-  mov rax, 1909
+  mov rax, 1651
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -8672,7 +8672,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_lexCharsRev:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_lexChars
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_lexChars:
-  mov rax, 1910
+  mov rax, 1652
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -8737,7 +8737,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_lexChars:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_lexCharsUpToRev
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_lexCharsUpToRev:
-  mov rax, 1911
+  mov rax, 1653
   mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
@@ -8952,7 +8952,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_lexCharsUpToRev:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_lexCharsUpTo
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_lexCharsUpTo:
-  mov rax, 1912
+  mov rax, 1654
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -8980,7 +8980,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_lexCharsUpTo:
   jmp vuna_Vunac_x46_Frontend_x46_Lexer_x46_lexCharsUpToRev
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_lexSourceWithComments
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_lexSourceWithComments:
-  mov rax, 1913
+  mov rax, 1655
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -9005,7 +9005,7 @@ vuna_Vunac_x46_Frontend_x46_Lexer_x46_lexSourceWithComments:
   jmp vuna_Vunac_x46_Frontend_x46_Lexer_x46_lexCharsWith
 .globl vuna_Vunac_x46_Frontend_x46_Lexer_x46_lexSource
 vuna_Vunac_x46_Frontend_x46_Lexer_x46_lexSource:
-  mov rax, 1914
+  mov rax, 1656
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp

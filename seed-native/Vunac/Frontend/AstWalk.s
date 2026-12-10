@@ -9,7 +9,7 @@
 .section .text
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_bindingSigExprs
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_bindingSigExprs:
-  mov rax, 2563
+  mov rax, 2256
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -46,7 +46,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_bindingSigExprs:
   jmp vuna_Base_x46_Data_x46_List_x46_append
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_bindingSigExprsOnto
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_bindingSigExprsOnto:
-  mov rax, 2564
+  mov rax, 2257
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -90,7 +90,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_bindingSigExprsOnto:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_clauseExprsOnto
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_clauseExprsOnto:
-  mov rax, 2565
+  mov rax, 2258
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -156,7 +156,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_clauseExprsOnto:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_bindingValueExprsOnto
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_bindingValueExprsOnto:
-  mov rax, 2566
+  mov rax, 2259
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -208,7 +208,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_bindingValueExprsOnto:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_bindingExprsOnto
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_bindingExprsOnto:
-  mov rax, 2567
+  mov rax, 2260
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -279,7 +279,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_bindingExprsOnto:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_altsExprsOnto
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_altsExprsOnto:
-  mov rax, 2568
+  mov rax, 2261
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -345,7 +345,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_altsExprsOnto:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_fieldsExprsOnto
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_fieldsExprsOnto:
-  mov rax, 2569
+  mov rax, 2262
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -407,7 +407,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_fieldsExprsOnto:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_doStmtExprsOnto
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_doStmtExprsOnto:
-  mov rax, 2570
+  mov rax, 2263
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -554,7 +554,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_doStmtExprsOnto:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_interpExprsOnto
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_interpExprsOnto:
-  mov rax, 2571
+  mov rax, 2264
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -643,7 +643,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_interpExprsOnto:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprChildrenOnto
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprChildrenOnto:
-  mov rax, 2572
+  mov rax, 2265
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -1007,7 +1007,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprChildrenOnto:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_ctorTypes
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_ctorTypes:
-  mov rax, 2573
+  mov rax, 2266
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1068,7 +1068,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_ctorTypes:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_fieldTypes
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_fieldTypes:
-  mov rax, 2574
+  mov rax, 2267
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1129,7 +1129,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_fieldTypes:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_classMethodTypes
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_classMethodTypes:
-  mov rax, 2575
+  mov rax, 2268
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1211,7 +1211,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_classMethodTypes:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_paramKindExprs
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_paramKindExprs:
-  mov rax, 2576
+  mov rax, 2269
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1294,7 +1294,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_paramKindExprs:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_fieldsPatsOnto
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_fieldsPatsOnto:
-  mov rax, 2577
+  mov rax, 2270
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1356,7 +1356,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_fieldsPatsOnto:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_patChildrenOnto
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_patChildrenOnto:
-  mov rax, 2578
+  mov rax, 2271
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -1476,7 +1476,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_patChildrenOnto:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_clausePatsOnto
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_clausePatsOnto:
-  mov rax, 2579
+  mov rax, 2272
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1534,7 +1534,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_clausePatsOnto:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_bindingValuePatsOnto
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_bindingValuePatsOnto:
-  mov rax, 2580
+  mov rax, 2273
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1575,7 +1575,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_bindingValuePatsOnto:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_bindingPatsOnto
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_bindingPatsOnto:
-  mov rax, 2581
+  mov rax, 2274
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1652,7 +1652,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_bindingPatsOnto:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_altsPatsOnto
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_altsPatsOnto:
-  mov rax, 2582
+  mov rax, 2275
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1718,7 +1718,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_altsPatsOnto:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_doStmtPatsOnto
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_doStmtPatsOnto:
-  mov rax, 2583
+  mov rax, 2276
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1842,7 +1842,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_doStmtPatsOnto:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprPatsOnto
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprPatsOnto:
-  mov rax, 2584
+  mov rax, 2277
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -2047,7 +2047,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprPatsOnto:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprPats
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprPats:
-  mov rax, 2585
+  mov rax, 2278
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2071,7 +2071,7 @@ vuna_gv_Vunac_x46_Frontend_x46_AstWalk_x46_declExprs:
   jmp vuna_Vunac_x46_Frontend_x46_AstWalk_x46_declExprs
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_declExprs
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_declExprs:
-  mov rax, 2586
+  mov rax, 2279
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -2384,7 +2384,7 @@ vuna_gv_Vunac_x46_Frontend_x46_AstWalk_x46_declPats:
   jmp vuna_Vunac_x46_Frontend_x46_AstWalk_x46_declPats
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_declPats
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_declPats:
-  mov rax, 2587
+  mov rax, 2280
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -2558,13 +2558,13 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_declPats:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_walkFuel
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_walkFuel:
-  mov rax, 2588
+  mov rax, 2281
   mov [rip + rt_alloc_owner], rax
   mov rax, 1000000
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldExprWork
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldExprWork:
-  mov rax, 2589
+  mov rax, 2282
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -2662,7 +2662,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldExprWork:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldExpr
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldExpr:
-  mov rax, 2590
+  mov rax, 2283
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2701,7 +2701,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldExpr:
   jmp vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldExprWork
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldPatWork
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldPatWork:
-  mov rax, 2591
+  mov rax, 2284
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -2799,7 +2799,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldPatWork:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldExprPatWork
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldExprPatWork:
-  mov rax, 2592
+  mov rax, 2285
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -2913,7 +2913,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldExprPatWork:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldDecl
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldDecl:
-  mov rax, 2593
+  mov rax, 2286
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3038,7 +3038,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExprList_lam253:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExprList
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExprList:
-  mov rax, 2594
+  mov rax, 2287
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3258,7 +3258,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingSigExpr_lam260:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingSigExpr
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingSigExpr:
-  mov rax, 2595
+  mov rax, 2288
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3464,7 +3464,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapClauseExpr_lam271:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapClauseExpr
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapClauseExpr:
-  mov rax, 2596
+  mov rax, 2289
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3627,7 +3627,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingValueExpr_lam283:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingValueExpr
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingValueExpr:
-  mov rax, 2597
+  mov rax, 2290
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3804,7 +3804,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingOneExpr_lam285:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingOneExpr
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingOneExpr:
-  mov rax, 2598
+  mov rax, 2291
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3925,7 +3925,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingExpr_lam290:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingExpr
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingExpr:
-  mov rax, 2599
+  mov rax, 2292
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -4122,7 +4122,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapAltExpr_lam299:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapAltExpr
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapAltExpr:
-  mov rax, 2600
+  mov rax, 2293
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -4335,7 +4335,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapFieldExprs_lam308:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapFieldExprs
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapFieldExprs:
-  mov rax, 2601
+  mov rax, 2294
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -4546,7 +4546,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapOneDoStmtExpr_lam325:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapOneDoStmtExpr
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapOneDoStmtExpr:
-  mov rax, 2602
+  mov rax, 2295
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -4788,7 +4788,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDoStmtExpr_lam329:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDoStmtExpr
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDoStmtExpr:
-  mov rax, 2603
+  mov rax, 2296
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -4895,7 +4895,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapOneInterpExpr_lam338:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapOneInterpExpr
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapOneInterpExpr:
-  mov rax, 2604
+  mov rax, 2297
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -5056,7 +5056,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapInterpExpr_lam344:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapInterpExpr
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapInterpExpr:
-  mov rax, 2605
+  mov rax, 2298
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -6005,7 +6005,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam410:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr:
-  mov rax, 2606
+  mov rax, 2299
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -6836,7 +6836,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingOneExprPat_lam422:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingOneExprPat
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingOneExprPat:
-  mov rax, 2607
+  mov rax, 2300
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -6977,7 +6977,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingExprPat_lam428:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingExprPat
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingExprPat:
-  mov rax, 2608
+  mov rax, 2301
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -7265,7 +7265,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapAltExprPat_lam437:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapAltExprPat
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapAltExprPat:
-  mov rax, 2609
+  mov rax, 2302
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -7542,7 +7542,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapOneDoStmtExprPat_lam457:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapOneDoStmtExprPat
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapOneDoStmtExprPat:
-  mov rax, 2610
+  mov rax, 2303
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -7790,7 +7790,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDoStmtExprPat_lam464:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDoStmtExprPat
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDoStmtExprPat:
-  mov rax, 2611
+  mov rax, 2304
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -8107,7 +8107,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExprPat_lam480:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExprPat
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExprPat:
-  mov rax, 2612
+  mov rax, 2305
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -8452,7 +8452,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldPatAlg_lam497:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldPatAlg
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldPatAlg:
-  mov rax, 2613
+  mov rax, 2306
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -8895,7 +8895,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldPatAlgList_lam519:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldPatAlgList
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldPatAlgList:
-  mov rax, 2614
+  mov rax, 2307
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -9098,7 +9098,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldPatAlgFields_lam526:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldPatAlgFields
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldPatAlgFields:
-  mov rax, 2615
+  mov rax, 2308
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -9263,7 +9263,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPatList_lam535:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPatList
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPatList:
-  mov rax, 2616
+  mov rax, 2309
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -9470,7 +9470,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPatFields_lam544:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPatFields
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPatFields:
-  mov rax, 2617
+  mov rax, 2310
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -9705,7 +9705,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPat_lam559:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPat
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPat:
-  mov rax, 2618
+  mov rax, 2311
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -10070,7 +10070,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapCtors_lam573:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapCtors
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapCtors:
-  mov rax, 2619
+  mov rax, 2312
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -10295,7 +10295,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapFields_lam582:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapFields
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapFields:
-  mov rax, 2620
+  mov rax, 2313
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -10613,7 +10613,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapClassMethods_lam589:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapClassMethods
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapClassMethods:
-  mov rax, 2621
+  mov rax, 2314
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -10782,7 +10782,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapClassParams_lam601:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapClassParams
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapClassParams:
-  mov rax, 2622
+  mov rax, 2315
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -10961,7 +10961,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclsWith_lam610:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclsWith
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclsWith:
-  mov rax, 2623
+  mov rax, 2316
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -11874,7 +11874,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith_lam651:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith:
-  mov rax, 2624
+  mov rax, 2317
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -12520,7 +12520,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedAltsPat_lam658:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedAltsPat
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedAltsPat:
-  mov rax, 2625
+  mov rax, 2318
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -12633,7 +12633,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedAltsPat:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExprList
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExprList:
-  mov rax, 2626
+  mov rax, 2319
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -12695,7 +12695,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_patBinders_lam671:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_patBinders
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_patBinders:
-  mov rax, 2627
+  mov rax, 2320
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -12993,7 +12993,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedAlts_lam689:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedAlts
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedAlts:
-  mov rax, 2628
+  mov rax, 2321
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -13916,7 +13916,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr_lam756:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr:
-  mov rax, 2629
+  mov rax, 2322
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -14797,7 +14797,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExprPat_lam770:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExprPat
 vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExprPat:
-  mov rax, 2630
+  mov rax, 2323
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp

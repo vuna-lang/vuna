@@ -204,7 +204,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_checkDeclsWithWarns_lam11:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_checkDeclsWithWarns
 vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_checkDeclsWithWarns:
-  mov rax, 6822
+  mov rax, 6496
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -782,7 +782,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckPartsWithProgram_lam40:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckPartsWithProgram
 vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckPartsWithProgram:
-  mov rax, 6823
+  mov rax, 6497
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1041,7 +1041,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheck_lam53:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheck
 vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheck:
-  mov rax, 6824
+  mov rax, 6498
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1108,7 +1108,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheck:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtSourceHasModuleHeader
 vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtSourceHasModuleHeader:
-  mov rax, 6825
+  mov rax, 6499
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1333,7 +1333,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtFileHasModuleHeader_lam69:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtFileHasModuleHeader
 vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtFileHasModuleHeader:
-  mov rax, 6826
+  mov rax, 6500
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1585,7 +1585,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckOursParts_lam77:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckOursParts
 vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckOursParts:
-  mov rax, 6827
+  mov rax, 6501
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1704,7 +1704,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckOursParts:
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_checkedOfCore
 vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_checkedOfCore:
-  mov rax, 6828
+  mov rax, 6502
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1905,7 +1905,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtIncrementalSetup_lam102:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtIncrementalSetup
 vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtIncrementalSetup:
-  mov rax, 6829
+  mov rax, 6503
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2281,7 +2281,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_incrementalUnusedWarns_lam108:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_incrementalUnusedWarns
 vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_incrementalUnusedWarns:
-  mov rax, 6830
+  mov rax, 6504
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2387,7 +2387,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtFinishPackageScoped_lam112:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtFinishPackageScoped
 vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtFinishPackageScoped:
-  mov rax, 6831
+  mov rax, 6505
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2662,7 +2662,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtFinishScoped_lam114:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtFinishScoped
 vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtFinishScoped:
-  mov rax, 6832
+  mov rax, 6506
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2980,7 +2980,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtIncrementalCheckedCore_lam116:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtIncrementalCheckedCore
 vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtIncrementalCheckedCore:
-  mov rax, 6833
+  mov rax, 6507
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3067,7 +3067,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtIncrementalChecked_lam122:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtIncrementalChecked
 vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtIncrementalChecked:
-  mov rax, 6834
+  mov rax, 6508
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3576,7 +3576,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckSourceChecked_lam144:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckSourceChecked
 vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckSourceChecked:
-  mov rax, 6835
+  mov rax, 6509
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -3990,7 +3990,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckModuleFile_lam164:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckModuleFile
 vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckModuleFile:
-  mov rax, 6836
+  mov rax, 6510
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -4044,7 +4044,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckModuleFile:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_addUnusedWarnsPair
 vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_addUnusedWarnsPair:
-  mov rax, 6837
+  mov rax, 6511
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -4450,7 +4450,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckTargetIncrementalParts_lam182:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckTargetIncrementalParts
 vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckTargetIncrementalParts:
-  mov rax, 6838
+  mov rax, 6512
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -4783,7 +4783,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckTargetWithIfacesParts_lam196:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckTargetWithIfacesParts
 vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckTargetWithIfacesParts:
-  mov rax, 6839
+  mov rax, 6513
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -4863,7 +4863,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_addUnusedWarns_lam203:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_addUnusedWarns
 vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_addUnusedWarns:
-  mov rax, 6840
+  mov rax, 6514
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -5053,7 +5053,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckTargetParts_lam207:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckTargetParts
 vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckTargetParts:
-  mov rax, 6841
+  mov rax, 6515
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -5306,7 +5306,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckRecovering_lam220:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckRecovering
 vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckRecovering:
-  mov rax, 6842
+  mov rax, 6516
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -5543,7 +5543,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckLibraryRecovering_lam233:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckLibraryRecovering
 vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckLibraryRecovering:
-  mov rax, 6843
+  mov rax, 6517
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp

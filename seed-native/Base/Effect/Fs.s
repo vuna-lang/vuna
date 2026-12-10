@@ -90,7 +90,7 @@
 .section .text
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsErrorOfCode
 vuna_Base_x46_Effect_x46_Fs_x46_fsErrorOfCode:
-  mov rax, 1119
+  mov rax, 1839
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -214,7 +214,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsErrorOfCode:
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsErrorText
 vuna_Base_x46_Effect_x46_Fs_x46_fsErrorText:
-  mov rax, 1120
+  mov rax, 1840
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -376,7 +376,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsErrorText:
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_isDotEntry
 vuna_Base_x46_Effect_x46_Fs_x46_isDotEntry:
-  mov rax, 1121
+  mov rax, 1841
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -409,26 +409,75 @@ vuna_Base_x46_Effect_x46_Fs_x46_isDotEntry:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_sortEntries
-vuna_Base_x46_Effect_x46_Fs_x46_sortEntries:
-  mov rax, 1122
-  mov [rip + rt_alloc_owner], rax
+.globl vuna_Base_x46_Effect_x46_Fs_x46_sortEntries_lam32
+vuna_Base_x46_Effect_x46_Fs_x46_sortEntries_lam32:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 48
+  mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-16], rsi
+  mov qword ptr [rbp-24], rdx
+  mov rax, [rip + rt_caf_Ord_a2c7c5ae522c2e5b_Core_x36_46_x36_String]
+  mov qword ptr [rbp-32], rax
+  mov rax, rsi
+  mov qword ptr [rbp-40], rax
+  mov rax, rdx
+  mov qword ptr [rbp-48], rax
+  mov rdi, [rbp-32]
+  mov rsi, [rbp-40]
+  mov rdx, rax
+  mov rsp, rbp
+  pop rbp
+  jmp vuna_Core_x46__x60__x61_
+  mov rsp, rbp
+  pop rbp
+  ret
+.globl vuna_Base_x46_Effect_x46_Fs_x46_sortEntries_lam33
+vuna_Base_x46_Effect_x46_Fs_x46_sortEntries_lam33:
   push rbp
   mov rbp, rsp
   sub rsp, 32
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-16], rdi
-  .p2align 4
-  .L31:
-  mov rdi, [rbp-16]
-  call vuna_Base_x46_Data_x46_List_x46_filter_x36_s9362
+  mov qword ptr [rbp-32], 0
+  mov qword ptr [rbp-16], rsi
+  mov rdi, rsi
+  call vuna_Base_x46_Effect_x46_Fs_x46_isDotEntry
   mov qword ptr [rbp-24], rax
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9360
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsReadFile_lam33
-vuna_Base_x46_Effect_x46_Fs_x46_fsReadFile_lam33:
+  jmp vuna_Core_x46_not
+  mov rsp, rbp
+  pop rbp
+  ret
+.globl vuna_Base_x46_Effect_x46_Fs_x46_sortEntries
+vuna_Base_x46_Effect_x46_Fs_x46_sortEntries:
+  mov rax, 1842
+  mov [rip + rt_alloc_owner], rax
+  push rbp
+  mov rbp, rsp
+  sub rsp, 48
+  mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-16], rdi
+  .p2align 4
+  .L31:
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_sortEntries_lam32_2]
+  mov qword ptr [rbp-24], rax
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_sortEntries_lam33_1]
+  mov qword ptr [rbp-32], rax
+  mov rax, [rbp-16]
+  mov qword ptr [rbp-40], rax
+  mov rdi, [rbp-32]
+  mov rsi, rax
+  call vuna_Base_x46_Data_x46_List_x46_filter
+  mov qword ptr [rbp-48], rax
+  mov rdi, [rbp-24]
+  mov rsi, rax
+  mov rsp, rbp
+  pop rbp
+  jmp vuna_Base_x46_Data_x46_Sort_x46_sortBy
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsReadFile_lam35
+vuna_Base_x46_Effect_x46_Fs_x46_fsReadFile_lam35:
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -482,7 +531,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsReadFile_lam33:
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsReadFile
 vuna_Base_x46_Effect_x46_Fs_x46_fsReadFile:
-  mov rax, 1123
+  mov rax, 1843
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -490,14 +539,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsReadFile:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
-  .L32:
+  .L34:
   mov rdi, 32
   call rt_alloc_fast
   mov qword ptr [rax+32], 0
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsReadFile_lam33]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsReadFile_lam35]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -509,8 +558,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsReadFile:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsReadFileRange_lam35
-vuna_Base_x46_Effect_x46_Fs_x46_fsReadFileRange_lam35:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsReadFileRange_lam37
+vuna_Base_x46_Effect_x46_Fs_x46_fsReadFileRange_lam37:
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -579,7 +628,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsReadFileRange_lam35:
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsReadFileRange
 vuna_Base_x46_Effect_x46_Fs_x46_fsReadFileRange:
-  mov rax, 1124
+  mov rax, 1844
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -589,12 +638,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsReadFileRange:
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   mov qword ptr [rbp-40], rcx
-  .L34:
+  .L36:
   mov rdi, 48
   call rt_alloc_fast
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-48], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsReadFileRange_lam35]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsReadFileRange_lam37]
   mov rdx, [rbp-48]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -610,8 +659,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsReadFileRange:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsWriteFile_lam37
-vuna_Base_x46_Effect_x46_Fs_x46_fsWriteFile_lam37:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsWriteFile_lam39
+vuna_Base_x46_Effect_x46_Fs_x46_fsWriteFile_lam39:
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -670,7 +719,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsWriteFile_lam37:
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsWriteFile
 vuna_Base_x46_Effect_x46_Fs_x46_fsWriteFile:
-  mov rax, 1125
+  mov rax, 1845
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -679,13 +728,13 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsWriteFile:
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
-  .L36:
+  .L38:
   mov rdi, 40
   call rt_alloc_fast
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-40], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsWriteFile_lam37]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsWriteFile_lam39]
   mov rdx, [rbp-40]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -699,8 +748,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsWriteFile:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsWriteFileAtomic_lam39
-vuna_Base_x46_Effect_x46_Fs_x46_fsWriteFileAtomic_lam39:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsWriteFileAtomic_lam41
+vuna_Base_x46_Effect_x46_Fs_x46_fsWriteFileAtomic_lam41:
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -759,7 +808,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsWriteFileAtomic_lam39:
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsWriteFileAtomic
 vuna_Base_x46_Effect_x46_Fs_x46_fsWriteFileAtomic:
-  mov rax, 1126
+  mov rax, 1846
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -768,13 +817,13 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsWriteFileAtomic:
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
-  .L38:
+  .L40:
   mov rdi, 40
   call rt_alloc_fast
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-40], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsWriteFileAtomic_lam39]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsWriteFileAtomic_lam41]
   mov rdx, [rbp-40]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -788,8 +837,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsWriteFileAtomic:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsReadDir_lam41
-vuna_Base_x46_Effect_x46_Fs_x46_fsReadDir_lam41:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsReadDir_lam43
+vuna_Base_x46_Effect_x46_Fs_x46_fsReadDir_lam43:
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -843,7 +892,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsReadDir_lam41:
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsReadDir
 vuna_Base_x46_Effect_x46_Fs_x46_fsReadDir:
-  mov rax, 1127
+  mov rax, 1847
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -851,14 +900,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsReadDir:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
-  .L40:
+  .L42:
   mov rdi, 32
   call rt_alloc_fast
   mov qword ptr [rax+32], 0
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsReadDir_lam41]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsReadDir_lam43]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -870,8 +919,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsReadDir:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsIsDirectory_lam43
-vuna_Base_x46_Effect_x46_Fs_x46_fsIsDirectory_lam43:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsIsDirectory_lam45
+vuna_Base_x46_Effect_x46_Fs_x46_fsIsDirectory_lam45:
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -925,7 +974,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsIsDirectory_lam43:
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsIsDirectory
 vuna_Base_x46_Effect_x46_Fs_x46_fsIsDirectory:
-  mov rax, 1128
+  mov rax, 1848
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -933,14 +982,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsIsDirectory:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
-  .L42:
+  .L44:
   mov rdi, 32
   call rt_alloc_fast
   mov qword ptr [rax+32], 0
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsIsDirectory_lam43]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsIsDirectory_lam45]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -952,8 +1001,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsIsDirectory:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsMakeDir_lam45
-vuna_Base_x46_Effect_x46_Fs_x46_fsMakeDir_lam45:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsMakeDir_lam47
+vuna_Base_x46_Effect_x46_Fs_x46_fsMakeDir_lam47:
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -1007,7 +1056,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsMakeDir_lam45:
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsMakeDir
 vuna_Base_x46_Effect_x46_Fs_x46_fsMakeDir:
-  mov rax, 1129
+  mov rax, 1849
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1015,14 +1064,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsMakeDir:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
-  .L44:
+  .L46:
   mov rdi, 32
   call rt_alloc_fast
   mov qword ptr [rax+32], 0
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsMakeDir_lam45]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsMakeDir_lam47]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -1034,8 +1083,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsMakeDir:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsRemoveFile_lam47
-vuna_Base_x46_Effect_x46_Fs_x46_fsRemoveFile_lam47:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsRemoveFile_lam49
+vuna_Base_x46_Effect_x46_Fs_x46_fsRemoveFile_lam49:
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -1089,7 +1138,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsRemoveFile_lam47:
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsRemoveFile
 vuna_Base_x46_Effect_x46_Fs_x46_fsRemoveFile:
-  mov rax, 1130
+  mov rax, 1850
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1097,14 +1146,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsRemoveFile:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
-  .L46:
+  .L48:
   mov rdi, 32
   call rt_alloc_fast
   mov qword ptr [rax+32], 0
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsRemoveFile_lam47]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsRemoveFile_lam49]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -1116,8 +1165,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsRemoveFile:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsFileExists_lam49
-vuna_Base_x46_Effect_x46_Fs_x46_fsFileExists_lam49:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsFileExists_lam51
+vuna_Base_x46_Effect_x46_Fs_x46_fsFileExists_lam51:
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -1171,7 +1220,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsFileExists_lam49:
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsFileExists
 vuna_Base_x46_Effect_x46_Fs_x46_fsFileExists:
-  mov rax, 1131
+  mov rax, 1851
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1179,14 +1228,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsFileExists:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
-  .L48:
+  .L50:
   mov rdi, 32
   call rt_alloc_fast
   mov qword ptr [rax+32], 0
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsFileExists_lam49]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsFileExists_lam51]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -1198,8 +1247,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsFileExists:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsFileMtime_lam51
-vuna_Base_x46_Effect_x46_Fs_x46_fsFileMtime_lam51:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsFileMtime_lam53
+vuna_Base_x46_Effect_x46_Fs_x46_fsFileMtime_lam53:
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -1253,7 +1302,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsFileMtime_lam51:
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsFileMtime
 vuna_Base_x46_Effect_x46_Fs_x46_fsFileMtime:
-  mov rax, 1132
+  mov rax, 1852
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1261,14 +1310,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsFileMtime:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
-  .L50:
+  .L52:
   mov rdi, 32
   call rt_alloc_fast
   mov qword ptr [rax+32], 0
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsFileMtime_lam51]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsFileMtime_lam53]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -1280,8 +1329,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsFileMtime:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsFileSize_lam53
-vuna_Base_x46_Effect_x46_Fs_x46_fsFileSize_lam53:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsFileSize_lam55
+vuna_Base_x46_Effect_x46_Fs_x46_fsFileSize_lam55:
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -1335,7 +1384,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsFileSize_lam53:
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsFileSize
 vuna_Base_x46_Effect_x46_Fs_x46_fsFileSize:
-  mov rax, 1133
+  mov rax, 1853
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1343,14 +1392,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsFileSize:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
-  .L52:
+  .L54:
   mov rdi, 32
   call rt_alloc_fast
   mov qword ptr [rax+32], 0
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsFileSize_lam53]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsFileSize_lam55]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -1362,8 +1411,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsFileSize:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsRemoveTree_lam55
-vuna_Base_x46_Effect_x46_Fs_x46_fsRemoveTree_lam55:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsRemoveTree_lam57
+vuna_Base_x46_Effect_x46_Fs_x46_fsRemoveTree_lam57:
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -1417,7 +1466,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsRemoveTree_lam55:
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsRemoveTree
 vuna_Base_x46_Effect_x46_Fs_x46_fsRemoveTree:
-  mov rax, 1134
+  mov rax, 1854
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1425,14 +1474,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsRemoveTree:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
-  .L54:
+  .L56:
   mov rdi, 32
   call rt_alloc_fast
   mov qword ptr [rax+32], 0
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsRemoveTree_lam55]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsRemoveTree_lam57]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -1444,8 +1493,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsRemoveTree:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsHostStatus_lam57
-vuna_Base_x46_Effect_x46_Fs_x46_fsHostStatus_lam57:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsHostStatus_lam59
+vuna_Base_x46_Effect_x46_Fs_x46_fsHostStatus_lam59:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1468,8 +1517,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsHostStatus_lam57:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsHostStatus_lam56
-vuna_Base_x46_Effect_x46_Fs_x46_fsHostStatus_lam56:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsHostStatus_lam58
+vuna_Base_x46_Effect_x46_Fs_x46_fsHostStatus_lam58:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1479,7 +1528,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsHostStatus_lam56:
   mov rax, rsi
   mov qword ptr [rbp-24], rdx
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Host_x46_hostSync_1]
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsHostStatus_lam57_2]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsHostStatus_lam59_2]
   mov qword ptr [rbp-40], rax
   mov rdi, rax
   call vuna_Base_x46_Effect_x46_Host_x46_hostSync
@@ -1494,12 +1543,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsHostStatus_lam56:
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsHostStatus
 vuna_Base_x46_Effect_x46_Fs_x46_fsHostStatus:
-  mov rax, 1135
+  mov rax, 1855
   mov [rip + rt_alloc_owner], rax
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsHostStatus_lam56_2]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsHostStatus_lam58_2]
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsFailAt_lam59
-vuna_Base_x46_Effect_x46_Fs_x46_fsFailAt_lam59:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsFailAt_lam61
+vuna_Base_x46_Effect_x46_Fs_x46_fsFailAt_lam61:
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -1548,7 +1597,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsFailAt_lam59:
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsFailAt
 vuna_Base_x46_Effect_x46_Fs_x46_fsFailAt:
-  mov rax, 1136
+  mov rax, 1856
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1556,10 +1605,10 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsFailAt:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   .p2align 4
-  .L58:
+  .L60:
   call rt_alloc32
   mov qword ptr [rbp-24], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsFailAt_lam59]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsFailAt_lam61]
   mov rdx, [rbp-24]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -1569,8 +1618,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsFailAt:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam65
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam65:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam67
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam67:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1591,13 +1640,13 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam65:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 1
-  jne .L66
+  jne .L68
   mov rsi, [rbp-56]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L67
-  .L66:
+  jmp .L69
+  .L68:
   sub rsp, 8
   mov rax, [rbp-56]
   push rax
@@ -1606,7 +1655,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam65:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L67:
+  .L69:
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-80], rax
@@ -1615,7 +1664,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam65:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L68
+  jne .L70
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
@@ -1623,7 +1672,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam65:
   mov rsp, rbp
   pop rbp
   jmp r11
-  .L68:
+  .L70:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -1633,12 +1682,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam65:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L69:
+  .L71:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam64
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam64:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam66
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam66:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1659,7 +1708,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam64:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam65]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam67]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -1674,7 +1723,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam64:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L70
+  jne .L72
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
@@ -1682,7 +1731,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam64:
   mov rsp, rbp
   pop rbp
   jmp r11
-  .L70:
+  .L72:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -1692,12 +1741,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam64:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L71:
+  .L73:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam63
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam63:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam65
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam65:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -1710,7 +1759,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam63:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam64]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam66]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -1722,8 +1771,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam63:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam73
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam73:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam75
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam75:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1750,8 +1799,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam73:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam72
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam72:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam74
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam74:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -1760,7 +1809,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam72:
   mov qword ptr [rbp-16], rsi
   call rt_alloc32
   mov qword ptr [rbp-24], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam73]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam75]
   mov rdx, [rbp-24]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -1770,8 +1819,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam72:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam78
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam78:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam80
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam80:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1792,13 +1841,13 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam78:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 1
-  jne .L79
+  jne .L81
   mov rsi, [rbp-56]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L80
-  .L79:
+  jmp .L82
+  .L81:
   sub rsp, 8
   mov rax, [rbp-56]
   push rax
@@ -1807,7 +1856,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam78:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L80:
+  .L82:
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-80], rax
@@ -1816,14 +1865,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam78:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L81
+  jne .L83
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
   mov r11, [rdi]
   call r11
-  jmp .L82
-  .L81:
+  jmp .L84
+  .L83:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -1833,12 +1882,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam78:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L82:
+  .L84:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam77
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam77:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam79
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam79:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1859,7 +1908,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam77:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam78]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam80]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -1874,14 +1923,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam77:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L83
+  jne .L85
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L84
-  .L83:
+  jmp .L86
+  .L85:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -1891,12 +1940,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam77:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L84:
+  .L86:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam76
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam76:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam78
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam78:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -1909,7 +1958,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam76:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam77]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam79]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -1921,8 +1970,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam76:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam89
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam89:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam91
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam91:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -1937,8 +1986,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam89:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam86
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam86:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam88
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam88:
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -1964,7 +2013,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam86:
   test r11, r11
   setne al
   test rax, rax
-  je .L87
+  je .L89
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Fs_x46_fsFailAt_1]
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Fs_x46_fsErrorOfCode_2]
   lea rax, [rip + .Llit_12]
@@ -1985,15 +2034,15 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam86:
   mov rdi, rax
   mov rsi, [rbp-56]
   call rt_m_run_eff
-  jmp .L88
-  .L87:
+  jmp .L90
+  .L89:
   mov rax, [rbp-16]
   mov qword ptr [rbp-128], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-136], rax
   call rt_alloc32
   mov qword ptr [rbp-144], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam89]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam91]
   mov rdx, [rbp-144]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -2013,14 +2062,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam86:
   mov rax, [rbp-128]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L90
+  jne .L92
   mov rsi, [rbp-136]
   mov rdx, [rbp-168]
   mov rdi, [rbp-128]
   mov r11, [rdi]
   call r11
-  jmp .L91
-  .L90:
+  jmp .L93
+  .L92:
   mov rax, [rbp-168]
   push rax
   mov rax, [rbp-136]
@@ -2030,13 +2079,13 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam86:
   mov rdi, [rbp-128]
   call rt_apply
   add rsp, 16
-  .L91:
-  .L88:
+  .L93:
+  .L90:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam85
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam85:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam87
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam87:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -2052,7 +2101,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam85:
   call rt_alloc_fast
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-48], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam86]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam88]
   mov rdx, [rbp-48]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -2068,8 +2117,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam85:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam75
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam75:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam77
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam77:
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -2087,7 +2136,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam75:
   mov qword ptr [rbp-48], rax
   mov rax, rsi
   mov qword ptr [rbp-64], rdx
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam76_2]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam78_2]
   mov qword ptr [rbp-72], rax
   mov rax, [rip + rt_caf_Base_x46_Effect_x46_Fs_x46_fsHostStatus]
   mov qword ptr [rbp-80], rax
@@ -2096,7 +2145,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam75:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-88], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam85]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam87]
   mov rdx, [rbp-88]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -2126,8 +2175,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam75:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam74
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam74:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam76
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam76:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -2145,7 +2194,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam74:
   mov rdi, 56
   call rt_alloc_fast
   mov qword ptr [rbp-56], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam75]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam77]
   mov rdx, [rbp-56]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -2163,8 +2212,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam74:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam96
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam96:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam98
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam98:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -2185,13 +2234,13 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam96:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 1
-  jne .L97
+  jne .L99
   mov rsi, [rbp-56]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L98
-  .L97:
+  jmp .L100
+  .L99:
   sub rsp, 8
   mov rax, [rbp-56]
   push rax
@@ -2200,7 +2249,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam96:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L98:
+  .L100:
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-80], rax
@@ -2209,7 +2258,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam96:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L99
+  jne .L101
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
@@ -2217,7 +2266,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam96:
   mov rsp, rbp
   pop rbp
   jmp r11
-  .L99:
+  .L101:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -2227,12 +2276,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam96:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L100:
+  .L102:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam95
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam95:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam97
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam97:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -2253,7 +2302,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam95:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam96]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam98]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -2268,7 +2317,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam95:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L101
+  jne .L103
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
@@ -2276,7 +2325,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam95:
   mov rsp, rbp
   pop rbp
   jmp r11
-  .L101:
+  .L103:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -2286,12 +2335,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam95:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L102:
+  .L104:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam94
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam94:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam96
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam96:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -2304,7 +2353,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam94:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam95]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam97]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -2316,8 +2365,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam94:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam104
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam104:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam106
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam106:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -2350,8 +2399,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam104:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam103
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam103:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam105
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam105:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -2365,7 +2414,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam103:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-40], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam104]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam106]
   mov rdx, [rbp-40]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -2379,8 +2428,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam103:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam109
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam109:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam111
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam111:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -2401,13 +2450,13 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam109:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 1
-  jne .L110
+  jne .L112
   mov rsi, [rbp-56]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L111
-  .L110:
+  jmp .L113
+  .L112:
   sub rsp, 8
   mov rax, [rbp-56]
   push rax
@@ -2416,7 +2465,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam109:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L111:
+  .L113:
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-80], rax
@@ -2425,14 +2474,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam109:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L112
+  jne .L114
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
   mov r11, [rdi]
   call r11
-  jmp .L113
-  .L112:
+  jmp .L115
+  .L114:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -2442,12 +2491,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam109:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L113:
+  .L115:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam108
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam108:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam110
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam110:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -2468,7 +2517,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam108:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam109]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam111]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -2483,14 +2532,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam108:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L114
+  jne .L116
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L115
-  .L114:
+  jmp .L117
+  .L116:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -2500,12 +2549,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam108:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L115:
+  .L117:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam107
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam107:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam109
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam109:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -2518,7 +2567,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam107:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam108]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam110]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -2530,8 +2579,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam107:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam120
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam120:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam122
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam122:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -2546,8 +2595,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam120:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam117
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam117:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam119
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam119:
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -2573,7 +2622,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam117:
   test r11, r11
   setne al
   test rax, rax
-  je .L118
+  je .L120
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Fs_x46_fsFailAt_1]
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Fs_x46_fsErrorOfCode_2]
   lea rax, [rip + .Llit_13]
@@ -2594,15 +2643,15 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam117:
   mov rdi, rax
   mov rsi, [rbp-56]
   call rt_m_run_eff
-  jmp .L119
-  .L118:
+  jmp .L121
+  .L120:
   mov rax, [rbp-16]
   mov qword ptr [rbp-128], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-136], rax
   call rt_alloc32
   mov qword ptr [rbp-144], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam120]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam122]
   mov rdx, [rbp-144]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -2622,14 +2671,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam117:
   mov rax, [rbp-128]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L121
+  jne .L123
   mov rsi, [rbp-136]
   mov rdx, [rbp-168]
   mov rdi, [rbp-128]
   mov r11, [rdi]
   call r11
-  jmp .L122
-  .L121:
+  jmp .L124
+  .L123:
   mov rax, [rbp-168]
   push rax
   mov rax, [rbp-136]
@@ -2639,13 +2688,13 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam117:
   mov rdi, [rbp-128]
   call rt_apply
   add rsp, 16
-  .L122:
-  .L119:
+  .L124:
+  .L121:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam116
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam116:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam118
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam118:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -2661,7 +2710,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam116:
   call rt_alloc_fast
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-48], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam117]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam119]
   mov rdx, [rbp-48]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -2677,8 +2726,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam116:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam106
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam106:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam108
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam108:
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -2696,7 +2745,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam106:
   mov qword ptr [rbp-48], rax
   mov rax, rsi
   mov qword ptr [rbp-64], rdx
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam107_2]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam109_2]
   mov qword ptr [rbp-72], rax
   mov rax, [rip + rt_caf_Base_x46_Effect_x46_Fs_x46_fsHostStatus]
   mov qword ptr [rbp-80], rax
@@ -2705,7 +2754,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam106:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-88], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam116]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam118]
   mov rdx, [rbp-88]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -2735,8 +2784,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam106:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam105
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam105:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam107
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam107:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -2754,7 +2803,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam105:
   mov rdi, 56
   call rt_alloc_fast
   mov qword ptr [rbp-56], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam106]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam108]
   mov rdx, [rbp-56]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -2772,8 +2821,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam105:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam127
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam127:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam129
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam129:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -2794,13 +2843,13 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam127:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 1
-  jne .L128
+  jne .L130
   mov rsi, [rbp-56]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L129
-  .L128:
+  jmp .L131
+  .L130:
   sub rsp, 8
   mov rax, [rbp-56]
   push rax
@@ -2809,7 +2858,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam127:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L129:
+  .L131:
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-80], rax
@@ -2818,7 +2867,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam127:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L130
+  jne .L132
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
@@ -2826,7 +2875,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam127:
   mov rsp, rbp
   pop rbp
   jmp r11
-  .L130:
+  .L132:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -2836,12 +2885,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam127:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L131:
+  .L133:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam126
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam126:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam128
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam128:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -2862,7 +2911,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam126:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam127]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam129]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -2877,7 +2926,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam126:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L132
+  jne .L134
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
@@ -2885,7 +2934,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam126:
   mov rsp, rbp
   pop rbp
   jmp r11
-  .L132:
+  .L134:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -2895,12 +2944,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam126:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L133:
+  .L135:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam125
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam125:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam127
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam127:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -2913,7 +2962,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam125:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam126]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam128]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -2925,8 +2974,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam125:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam135
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam135:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam137
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam137:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -2955,8 +3004,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam135:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam134
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam134:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam136
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam136:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -2969,7 +3018,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam134:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam135]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam137]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -2981,8 +3030,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam134:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam140
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam140:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam142
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam142:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -3003,13 +3052,13 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam140:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 1
-  jne .L141
+  jne .L143
   mov rsi, [rbp-56]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L142
-  .L141:
+  jmp .L144
+  .L143:
   sub rsp, 8
   mov rax, [rbp-56]
   push rax
@@ -3018,7 +3067,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam140:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L142:
+  .L144:
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-80], rax
@@ -3027,14 +3076,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam140:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L143
+  jne .L145
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
   mov r11, [rdi]
   call r11
-  jmp .L144
-  .L143:
+  jmp .L146
+  .L145:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -3044,12 +3093,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam140:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L144:
+  .L146:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam139
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam139:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam141
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam141:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -3070,7 +3119,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam139:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam140]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam142]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -3085,14 +3134,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam139:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L145
+  jne .L147
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L146
-  .L145:
+  jmp .L148
+  .L147:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -3102,12 +3151,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam139:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L146:
+  .L148:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam138
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam138:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam140
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam140:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -3120,7 +3169,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam138:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam139]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam141]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -3132,8 +3181,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam138:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam151
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam151:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam153
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam153:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -3148,8 +3197,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam151:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam148
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam148:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam150
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam150:
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -3174,7 +3223,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam148:
   test r11, r11
   setne al
   test rax, rax
-  je .L149
+  je .L151
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Fs_x46_fsFailAt_1]
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Fs_x46_fsErrorOfCode_2]
   lea rax, [rip + .Llit_14]
@@ -3195,8 +3244,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam148:
   mov rdi, rax
   mov rsi, [rbp-56]
   call rt_m_run_eff
-  jmp .L150
-  .L149:
+  jmp .L152
+  .L151:
   mov rax, [rbp-16]
   mov qword ptr [rbp-128], rax
   mov rax, [rbp-32]
@@ -3207,7 +3256,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam148:
   mov qword ptr [rbp-144], rax
   call rt_alloc32
   mov qword ptr [rbp-152], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam151]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam153]
   mov rdx, [rbp-152]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -3227,14 +3276,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam148:
   mov rax, [rbp-128]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L152
+  jne .L154
   mov rsi, [rbp-144]
   mov rdx, [rbp-176]
   mov rdi, [rbp-128]
   mov r11, [rdi]
   call r11
-  jmp .L153
-  .L152:
+  jmp .L155
+  .L154:
   mov rax, [rbp-176]
   push rax
   mov rax, [rbp-144]
@@ -3244,13 +3293,13 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam148:
   mov rdi, [rbp-128]
   call rt_apply
   add rsp, 16
-  .L153:
-  .L150:
+  .L155:
+  .L152:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam147
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam147:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam149
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam149:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -3266,7 +3315,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam147:
   call rt_alloc_fast
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-48], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam148]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam150]
   mov rdx, [rbp-48]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -3282,8 +3331,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam147:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam137
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam137:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam139
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam139:
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -3301,7 +3350,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam137:
   mov rax, [rdi+48]
   mov rax, rsi
   mov qword ptr [rbp-64], rdx
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam138_2]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam140_2]
   mov qword ptr [rbp-72], rax
   mov rax, [rip + rt_caf_Base_x46_Effect_x46_Fs_x46_fsHostStatus]
   mov qword ptr [rbp-80], rax
@@ -3310,7 +3359,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam137:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-88], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam147]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam149]
   mov rdx, [rbp-88]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -3340,8 +3389,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam137:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam136
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam136:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam138
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam138:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -3361,7 +3410,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam136:
   mov rdi, 56
   call rt_alloc_fast
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam137]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam139]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -3379,8 +3428,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam136:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam158
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam158:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam160
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam160:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -3401,13 +3450,13 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam158:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 1
-  jne .L159
+  jne .L161
   mov rsi, [rbp-56]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L160
-  .L159:
+  jmp .L162
+  .L161:
   sub rsp, 8
   mov rax, [rbp-56]
   push rax
@@ -3416,7 +3465,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam158:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L160:
+  .L162:
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-80], rax
@@ -3425,7 +3474,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam158:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L161
+  jne .L163
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
@@ -3433,7 +3482,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam158:
   mov rsp, rbp
   pop rbp
   jmp r11
-  .L161:
+  .L163:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -3443,12 +3492,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam158:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L162:
+  .L164:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam157
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam157:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam159
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam159:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -3469,7 +3518,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam157:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam158]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam160]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -3484,7 +3533,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam157:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L163
+  jne .L165
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
@@ -3492,7 +3541,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam157:
   mov rsp, rbp
   pop rbp
   jmp r11
-  .L163:
+  .L165:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -3502,12 +3551,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam157:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L164:
+  .L166:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam156
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam156:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam158
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam158:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -3520,7 +3569,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam156:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam157]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam159]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -3532,8 +3581,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam156:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam166
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam166:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam168
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam168:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -3562,8 +3611,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam166:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam165
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam165:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam167
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam167:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -3576,7 +3625,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam165:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam166]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam168]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -3588,8 +3637,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam165:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam171
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam171:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam173
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam173:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -3610,13 +3659,13 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam171:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 1
-  jne .L172
+  jne .L174
   mov rsi, [rbp-56]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L173
-  .L172:
+  jmp .L175
+  .L174:
   sub rsp, 8
   mov rax, [rbp-56]
   push rax
@@ -3625,7 +3674,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam171:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L173:
+  .L175:
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-80], rax
@@ -3634,14 +3683,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam171:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L174
+  jne .L176
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
   mov r11, [rdi]
   call r11
-  jmp .L175
-  .L174:
+  jmp .L177
+  .L176:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -3651,12 +3700,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam171:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L175:
+  .L177:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam170
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam170:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam172
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam172:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -3677,7 +3726,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam170:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam171]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam173]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -3692,14 +3741,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam170:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L176
+  jne .L178
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L177
-  .L176:
+  jmp .L179
+  .L178:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -3709,12 +3758,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam170:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L177:
+  .L179:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam169
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam169:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam171
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam171:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -3727,7 +3776,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam169:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam170]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam172]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -3739,8 +3788,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam169:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam182
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam182:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam184
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam184:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -3755,8 +3804,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam182:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam179
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam179:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam181
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam181:
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -3782,7 +3831,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam179:
   test r11, r11
   setne al
   test rax, rax
-  je .L180
+  je .L182
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Fs_x46_fsFailAt_1]
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Fs_x46_fsErrorOfCode_2]
   lea rax, [rip + .Llit_15]
@@ -3803,8 +3852,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam179:
   mov rdi, rax
   mov rsi, [rbp-56]
   call rt_m_run_eff
-  jmp .L181
-  .L180:
+  jmp .L183
+  .L182:
   mov rax, [rbp-16]
   mov qword ptr [rbp-128], rax
   mov rax, [rbp-32]
@@ -3812,7 +3861,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam179:
   mov qword ptr [rbp-136], rax
   call rt_alloc32
   mov qword ptr [rbp-144], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam182]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam184]
   mov rdx, [rbp-144]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -3832,14 +3881,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam179:
   mov rax, [rbp-128]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L183
+  jne .L185
   mov rsi, [rbp-136]
   mov rdx, [rbp-168]
   mov rdi, [rbp-128]
   mov r11, [rdi]
   call r11
-  jmp .L184
-  .L183:
+  jmp .L186
+  .L185:
   mov rax, [rbp-168]
   push rax
   mov rax, [rbp-136]
@@ -3849,13 +3898,13 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam179:
   mov rdi, [rbp-128]
   call rt_apply
   add rsp, 16
-  .L184:
-  .L181:
+  .L186:
+  .L183:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam178
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam178:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam180
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam180:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -3871,7 +3920,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam178:
   call rt_alloc_fast
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-48], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam179]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam181]
   mov rdx, [rbp-48]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -3887,8 +3936,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam178:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam168
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam168:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam170
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam170:
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -3906,7 +3955,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam168:
   mov rax, [rdi+48]
   mov rax, rsi
   mov qword ptr [rbp-64], rdx
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam169_2]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam171_2]
   mov qword ptr [rbp-72], rax
   mov rax, [rip + rt_caf_Base_x46_Effect_x46_Fs_x46_fsHostStatus]
   mov qword ptr [rbp-80], rax
@@ -3915,7 +3964,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam168:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-88], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam178]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam180]
   mov rdx, [rbp-88]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -3945,8 +3994,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam168:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam167
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam167:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam169
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam169:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -3966,7 +4015,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam167:
   mov rdi, 56
   call rt_alloc_fast
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam168]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam170]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -3984,8 +4033,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam167:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam189
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam189:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam191
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam191:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -4006,13 +4055,13 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam189:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 1
-  jne .L190
+  jne .L192
   mov rsi, [rbp-56]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L191
-  .L190:
+  jmp .L193
+  .L192:
   sub rsp, 8
   mov rax, [rbp-56]
   push rax
@@ -4021,7 +4070,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam189:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L191:
+  .L193:
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-80], rax
@@ -4030,7 +4079,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam189:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L192
+  jne .L194
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
@@ -4038,7 +4087,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam189:
   mov rsp, rbp
   pop rbp
   jmp r11
-  .L192:
+  .L194:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -4048,12 +4097,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam189:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L193:
+  .L195:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam188
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam188:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam190
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam190:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -4074,7 +4123,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam188:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam189]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam191]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -4089,7 +4138,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam188:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L194
+  jne .L196
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
@@ -4097,7 +4146,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam188:
   mov rsp, rbp
   pop rbp
   jmp r11
-  .L194:
+  .L196:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -4107,12 +4156,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam188:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L195:
+  .L197:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam187
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam187:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam189
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam189:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -4125,7 +4174,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam187:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam188]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam190]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -4137,8 +4186,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam187:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam197
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam197:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam199
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam199:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -4165,8 +4214,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam197:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam196
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam196:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam198
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam198:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -4175,7 +4224,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam196:
   mov qword ptr [rbp-16], rsi
   call rt_alloc32
   mov qword ptr [rbp-24], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam197]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam199]
   mov rdx, [rbp-24]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -4185,8 +4234,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam196:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam202
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam202:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam204
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam204:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -4207,13 +4256,13 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam202:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 1
-  jne .L203
+  jne .L205
   mov rsi, [rbp-56]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L204
-  .L203:
+  jmp .L206
+  .L205:
   sub rsp, 8
   mov rax, [rbp-56]
   push rax
@@ -4222,7 +4271,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam202:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L204:
+  .L206:
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-80], rax
@@ -4231,14 +4280,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam202:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L205
+  jne .L207
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
   mov r11, [rdi]
   call r11
-  jmp .L206
-  .L205:
+  jmp .L208
+  .L207:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -4248,12 +4297,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam202:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L206:
+  .L208:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam201
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam201:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam203
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam203:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -4274,7 +4323,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam201:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam202]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam204]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -4289,14 +4338,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam201:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L207
+  jne .L209
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L208
-  .L207:
+  jmp .L210
+  .L209:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -4306,12 +4355,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam201:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L208:
+  .L210:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam200
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam200:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam202
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam202:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -4324,7 +4373,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam200:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam201]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam203]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -4336,8 +4385,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam200:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam213
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam213:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam215
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam215:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -4352,8 +4401,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam213:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam210
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam210:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam212
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam212:
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -4379,7 +4428,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam210:
   test r11, r11
   setne al
   test rax, rax
-  je .L211
+  je .L213
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Fs_x46_fsFailAt_1]
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Fs_x46_fsErrorOfCode_2]
   lea rax, [rip + .Llit_16]
@@ -4400,8 +4449,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam210:
   mov rdi, rax
   mov rsi, [rbp-56]
   call rt_m_run_eff
-  jmp .L212
-  .L211:
+  jmp .L214
+  .L213:
   mov rax, [rbp-16]
   mov qword ptr [rbp-128], rax
   mov rdi, [rbp-32]
@@ -4409,7 +4458,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam210:
   mov qword ptr [rbp-136], rax
   call rt_alloc32
   mov qword ptr [rbp-144], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam213]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam215]
   mov rdx, [rbp-144]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -4429,14 +4478,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam210:
   mov rax, [rbp-128]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L214
+  jne .L216
   mov rsi, [rbp-136]
   mov rdx, [rbp-168]
   mov rdi, [rbp-128]
   mov r11, [rdi]
   call r11
-  jmp .L215
-  .L214:
+  jmp .L217
+  .L216:
   mov rax, [rbp-168]
   push rax
   mov rax, [rbp-136]
@@ -4446,13 +4495,13 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam210:
   mov rdi, [rbp-128]
   call rt_apply
   add rsp, 16
-  .L215:
-  .L212:
+  .L217:
+  .L214:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam209
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam209:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam211
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam211:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -4468,7 +4517,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam209:
   call rt_alloc_fast
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-48], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam210]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam212]
   mov rdx, [rbp-48]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -4484,8 +4533,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam209:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam199
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam199:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam201
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam201:
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -4503,7 +4552,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam199:
   mov qword ptr [rbp-48], rax
   mov rax, rsi
   mov qword ptr [rbp-64], rdx
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam200_2]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam202_2]
   mov qword ptr [rbp-72], rax
   mov rax, [rip + rt_caf_Base_x46_Effect_x46_Fs_x46_fsHostStatus]
   mov qword ptr [rbp-80], rax
@@ -4512,7 +4561,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam199:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-88], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam209]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam211]
   mov rdx, [rbp-88]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -4542,8 +4591,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam199:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam198
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam198:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam200
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam200:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -4561,7 +4610,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam198:
   mov rdi, 56
   call rt_alloc_fast
   mov qword ptr [rbp-56], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam199]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam201]
   mov rdx, [rbp-56]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -4579,8 +4628,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam198:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam220
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam220:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam222
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam222:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -4601,13 +4650,13 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam220:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 1
-  jne .L221
+  jne .L223
   mov rsi, [rbp-56]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L222
-  .L221:
+  jmp .L224
+  .L223:
   sub rsp, 8
   mov rax, [rbp-56]
   push rax
@@ -4616,7 +4665,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam220:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L222:
+  .L224:
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-80], rax
@@ -4625,7 +4674,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam220:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L223
+  jne .L225
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
@@ -4633,7 +4682,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam220:
   mov rsp, rbp
   pop rbp
   jmp r11
-  .L223:
+  .L225:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -4643,12 +4692,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam220:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L224:
+  .L226:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam219
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam219:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam221
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam221:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -4669,7 +4718,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam219:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam220]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam222]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -4684,7 +4733,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam219:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L225
+  jne .L227
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
@@ -4692,7 +4741,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam219:
   mov rsp, rbp
   pop rbp
   jmp r11
-  .L225:
+  .L227:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -4702,12 +4751,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam219:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L226:
+  .L228:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam218
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam218:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam220
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam220:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -4720,7 +4769,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam218:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam219]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam221]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -4732,8 +4781,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam218:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam228
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam228:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam230
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam230:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -4760,8 +4809,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam228:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam227
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam227:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam229
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam229:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -4770,7 +4819,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam227:
   mov qword ptr [rbp-16], rsi
   call rt_alloc32
   mov qword ptr [rbp-24], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam228]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam230]
   mov rdx, [rbp-24]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -4780,8 +4829,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam227:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam233
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam233:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam235
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam235:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -4802,13 +4851,13 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam233:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 1
-  jne .L234
+  jne .L236
   mov rsi, [rbp-56]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L235
-  .L234:
+  jmp .L237
+  .L236:
   sub rsp, 8
   mov rax, [rbp-56]
   push rax
@@ -4817,7 +4866,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam233:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L235:
+  .L237:
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-80], rax
@@ -4826,14 +4875,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam233:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L236
+  jne .L238
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
   mov r11, [rdi]
   call r11
-  jmp .L237
-  .L236:
+  jmp .L239
+  .L238:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -4843,12 +4892,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam233:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L237:
+  .L239:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam232
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam232:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam234
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam234:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -4869,7 +4918,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam232:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam233]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam235]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -4884,14 +4933,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam232:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L238
+  jne .L240
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L239
-  .L238:
+  jmp .L241
+  .L240:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -4901,12 +4950,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam232:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L239:
+  .L241:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam231
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam231:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam233
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam233:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -4919,7 +4968,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam231:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam232]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam234]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -4931,8 +4980,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam231:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam244
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam244:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam246
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam246:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -4947,8 +4996,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam244:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam241
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam241:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam243
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam243:
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -4974,7 +5023,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam241:
   test r11, r11
   setne al
   test rax, rax
-  je .L242
+  je .L244
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Fs_x46_fsFailAt_1]
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Fs_x46_fsErrorOfCode_2]
   lea rax, [rip + .Llit_17]
@@ -4995,15 +5044,15 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam241:
   mov rdi, rax
   mov rsi, [rbp-56]
   call rt_m_run_eff
-  jmp .L243
-  .L242:
+  jmp .L245
+  .L244:
   mov rax, [rbp-16]
   mov qword ptr [rbp-128], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-136], rax
   call rt_alloc32
   mov qword ptr [rbp-144], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam244]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam246]
   mov rdx, [rbp-144]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -5023,14 +5072,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam241:
   mov rax, [rbp-128]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L245
+  jne .L247
   mov rsi, [rbp-136]
   mov rdx, [rbp-168]
   mov rdi, [rbp-128]
   mov r11, [rdi]
   call r11
-  jmp .L246
-  .L245:
+  jmp .L248
+  .L247:
   mov rax, [rbp-168]
   push rax
   mov rax, [rbp-136]
@@ -5040,13 +5089,13 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam241:
   mov rdi, [rbp-128]
   call rt_apply
   add rsp, 16
-  .L246:
-  .L243:
+  .L248:
+  .L245:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam240
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam240:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam242
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam242:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -5062,7 +5111,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam240:
   call rt_alloc_fast
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-48], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam241]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam243]
   mov rdx, [rbp-48]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -5078,8 +5127,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam240:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam230
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam230:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam232
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam232:
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -5097,7 +5146,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam230:
   mov qword ptr [rbp-48], rax
   mov rax, rsi
   mov qword ptr [rbp-64], rdx
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam231_2]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam233_2]
   mov qword ptr [rbp-72], rax
   mov rax, [rip + rt_caf_Base_x46_Effect_x46_Fs_x46_fsHostStatus]
   mov qword ptr [rbp-80], rax
@@ -5106,7 +5155,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam230:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-88], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam240]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam242]
   mov rdx, [rbp-88]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -5136,8 +5185,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam230:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam229
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam229:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam231
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam231:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -5155,7 +5204,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam229:
   mov rdi, 56
   call rt_alloc_fast
   mov qword ptr [rbp-56], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam230]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam232]
   mov rdx, [rbp-56]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -5173,8 +5222,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam229:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam251
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam251:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam253
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam253:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -5195,13 +5244,13 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam251:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 1
-  jne .L252
+  jne .L254
   mov rsi, [rbp-56]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L253
-  .L252:
+  jmp .L255
+  .L254:
   sub rsp, 8
   mov rax, [rbp-56]
   push rax
@@ -5210,7 +5259,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam251:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L253:
+  .L255:
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-80], rax
@@ -5219,7 +5268,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam251:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L254
+  jne .L256
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
@@ -5227,7 +5276,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam251:
   mov rsp, rbp
   pop rbp
   jmp r11
-  .L254:
+  .L256:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -5237,12 +5286,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam251:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L255:
+  .L257:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam250
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam250:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam252
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam252:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -5263,7 +5312,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam250:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam251]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam253]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -5278,7 +5327,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam250:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L256
+  jne .L258
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
@@ -5286,7 +5335,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam250:
   mov rsp, rbp
   pop rbp
   jmp r11
-  .L256:
+  .L258:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -5296,12 +5345,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam250:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L257:
+  .L259:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam249
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam249:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam251
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam251:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -5314,7 +5363,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam249:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam250]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam252]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -5326,8 +5375,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam249:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam259
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam259:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam261
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam261:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -5354,8 +5403,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam259:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam258
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam258:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam260
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam260:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -5364,7 +5413,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam258:
   mov qword ptr [rbp-16], rsi
   call rt_alloc32
   mov qword ptr [rbp-24], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam259]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam261]
   mov rdx, [rbp-24]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -5374,8 +5423,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam258:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam264
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam264:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam266
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam266:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -5396,13 +5445,13 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam264:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 1
-  jne .L265
+  jne .L267
   mov rsi, [rbp-56]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L266
-  .L265:
+  jmp .L268
+  .L267:
   sub rsp, 8
   mov rax, [rbp-56]
   push rax
@@ -5411,7 +5460,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam264:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L266:
+  .L268:
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-80], rax
@@ -5420,14 +5469,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam264:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L267
+  jne .L269
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
   mov r11, [rdi]
   call r11
-  jmp .L268
-  .L267:
+  jmp .L270
+  .L269:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -5437,12 +5486,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam264:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L268:
+  .L270:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam263
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam263:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam265
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam265:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -5463,7 +5512,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam263:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam264]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam266]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -5478,14 +5527,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam263:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L269
+  jne .L271
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L270
-  .L269:
+  jmp .L272
+  .L271:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -5495,12 +5544,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam263:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L270:
+  .L272:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam262
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam262:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam264
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam264:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -5513,7 +5562,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam262:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam263]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam265]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -5525,8 +5574,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam262:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam275
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam275:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam277
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam277:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -5541,8 +5590,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam275:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam272
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam272:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam274
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam274:
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -5565,7 +5614,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam272:
   test r11, r11
   setne al
   test rax, rax
-  je .L273
+  je .L275
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Fs_x46_fsFailAt_1]
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Fs_x46_fsErrorOfCode_2]
   lea rax, [rip + .Llit_18]
@@ -5586,15 +5635,15 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam272:
   mov rdi, rax
   mov rsi, [rbp-48]
   call rt_m_run_eff
-  jmp .L274
-  .L273:
+  jmp .L276
+  .L275:
   mov rax, [rbp-16]
   mov qword ptr [rbp-120], rax
   mov rax, 0
   mov qword ptr [rbp-128], rax
   call rt_alloc32
   mov qword ptr [rbp-136], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam275]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam277]
   mov rdx, [rbp-136]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -5614,14 +5663,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam272:
   mov rax, [rbp-120]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L276
+  jne .L278
   mov rsi, [rbp-128]
   mov rdx, [rbp-160]
   mov rdi, [rbp-120]
   mov r11, [rdi]
   call r11
-  jmp .L277
-  .L276:
+  jmp .L279
+  .L278:
   mov rax, [rbp-160]
   push rax
   mov rax, [rbp-128]
@@ -5631,13 +5680,13 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam272:
   mov rdi, [rbp-120]
   call rt_apply
   add rsp, 16
-  .L277:
-  .L274:
+  .L279:
+  .L276:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam271
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam271:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam273
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam273:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -5653,7 +5702,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam271:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-40], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam272]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam274]
   mov rdx, [rbp-40]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -5667,8 +5716,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam271:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam261
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam261:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam263
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam263:
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -5685,7 +5734,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam261:
   mov rax, [rdi+40]
   mov rax, rsi
   mov qword ptr [rbp-56], rdx
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam262_2]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam264_2]
   mov qword ptr [rbp-64], rax
   mov rax, [rip + rt_caf_Base_x46_Effect_x46_Fs_x46_fsHostStatus]
   mov qword ptr [rbp-72], rax
@@ -5695,7 +5744,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam261:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-80], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam271]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam273]
   mov rdx, [rbp-80]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -5723,8 +5772,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam261:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam260
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam260:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam262
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam262:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -5744,7 +5793,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam260:
   call rt_alloc_fast
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-56], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam261]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam263]
   mov rdx, [rbp-56]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -5760,8 +5809,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam260:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam282
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam282:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam284
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam284:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -5782,13 +5831,13 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam282:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 1
-  jne .L283
+  jne .L285
   mov rsi, [rbp-56]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L284
-  .L283:
+  jmp .L286
+  .L285:
   sub rsp, 8
   mov rax, [rbp-56]
   push rax
@@ -5797,7 +5846,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam282:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L284:
+  .L286:
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-80], rax
@@ -5806,7 +5855,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam282:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L285
+  jne .L287
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
@@ -5814,7 +5863,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam282:
   mov rsp, rbp
   pop rbp
   jmp r11
-  .L285:
+  .L287:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -5824,12 +5873,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam282:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L286:
+  .L288:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam281
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam281:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam283
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam283:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -5850,7 +5899,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam281:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam282]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam284]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -5865,7 +5914,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam281:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L287
+  jne .L289
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
@@ -5873,7 +5922,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam281:
   mov rsp, rbp
   pop rbp
   jmp r11
-  .L287:
+  .L289:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -5883,12 +5932,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam281:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L288:
+  .L290:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam280
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam280:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam282
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam282:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -5901,7 +5950,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam280:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam281]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam283]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -5913,8 +5962,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam280:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam290
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam290:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam292
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam292:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -5941,8 +5990,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam290:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam289
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam289:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam291
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam291:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -5951,7 +6000,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam289:
   mov qword ptr [rbp-16], rsi
   call rt_alloc32
   mov qword ptr [rbp-24], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam290]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam292]
   mov rdx, [rbp-24]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -5961,8 +6010,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam289:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam295
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam295:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam297
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam297:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -5983,13 +6032,13 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam295:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 1
-  jne .L296
+  jne .L298
   mov rsi, [rbp-56]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L297
-  .L296:
+  jmp .L299
+  .L298:
   sub rsp, 8
   mov rax, [rbp-56]
   push rax
@@ -5998,7 +6047,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam295:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L297:
+  .L299:
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-80], rax
@@ -6007,14 +6056,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam295:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L298
+  jne .L300
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
   mov r11, [rdi]
   call r11
-  jmp .L299
-  .L298:
+  jmp .L301
+  .L300:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -6024,12 +6073,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam295:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L299:
+  .L301:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam294
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam294:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam296
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam296:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -6050,7 +6099,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam294:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam295]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam297]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -6065,14 +6114,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam294:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L300
+  jne .L302
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L301
-  .L300:
+  jmp .L303
+  .L302:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -6082,12 +6131,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam294:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L301:
+  .L303:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam293
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam293:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam295
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam295:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -6100,7 +6149,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam293:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam294]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam296]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -6112,8 +6161,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam293:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam306
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam306:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam308
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam308:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -6128,8 +6177,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam306:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam303
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam303:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam305
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam305:
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -6152,7 +6201,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam303:
   test r11, r11
   setne al
   test rax, rax
-  je .L304
+  je .L306
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Fs_x46_fsFailAt_1]
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Fs_x46_fsErrorOfCode_2]
   lea rax, [rip + .Llit_19]
@@ -6173,15 +6222,15 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam303:
   mov rdi, rax
   mov rsi, [rbp-48]
   call rt_m_run_eff
-  jmp .L305
-  .L304:
+  jmp .L307
+  .L306:
   mov rax, [rbp-16]
   mov qword ptr [rbp-120], rax
   mov rax, 0
   mov qword ptr [rbp-128], rax
   call rt_alloc32
   mov qword ptr [rbp-136], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam306]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam308]
   mov rdx, [rbp-136]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -6201,14 +6250,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam303:
   mov rax, [rbp-120]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L307
+  jne .L309
   mov rsi, [rbp-128]
   mov rdx, [rbp-160]
   mov rdi, [rbp-120]
   mov r11, [rdi]
   call r11
-  jmp .L308
-  .L307:
+  jmp .L310
+  .L309:
   mov rax, [rbp-160]
   push rax
   mov rax, [rbp-128]
@@ -6218,13 +6267,13 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam303:
   mov rdi, [rbp-120]
   call rt_apply
   add rsp, 16
-  .L308:
-  .L305:
+  .L310:
+  .L307:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam302
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam302:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam304
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam304:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -6240,7 +6289,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam302:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-40], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam303]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam305]
   mov rdx, [rbp-40]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -6254,8 +6303,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam302:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam292
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam292:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam294
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam294:
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -6272,7 +6321,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam292:
   mov rax, [rdi+40]
   mov rax, rsi
   mov qword ptr [rbp-56], rdx
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam293_2]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam295_2]
   mov qword ptr [rbp-64], rax
   mov rax, [rip + rt_caf_Base_x46_Effect_x46_Fs_x46_fsHostStatus]
   mov qword ptr [rbp-72], rax
@@ -6282,7 +6331,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam292:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-80], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam302]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam304]
   mov rdx, [rbp-80]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -6310,8 +6359,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam292:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam291
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam291:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam293
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam293:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -6331,7 +6380,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam291:
   call rt_alloc_fast
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-56], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam292]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam294]
   mov rdx, [rbp-56]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -6347,8 +6396,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam291:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam313
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam313:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam315
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam315:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -6369,13 +6418,13 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam313:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 1
-  jne .L314
+  jne .L316
   mov rsi, [rbp-56]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L315
-  .L314:
+  jmp .L317
+  .L316:
   sub rsp, 8
   mov rax, [rbp-56]
   push rax
@@ -6384,7 +6433,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam313:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L315:
+  .L317:
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-80], rax
@@ -6393,7 +6442,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam313:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L316
+  jne .L318
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
@@ -6401,7 +6450,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam313:
   mov rsp, rbp
   pop rbp
   jmp r11
-  .L316:
+  .L318:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -6411,12 +6460,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam313:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L317:
+  .L319:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam312
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam312:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam314
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam314:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -6437,7 +6486,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam312:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam313]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam315]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -6452,7 +6501,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam312:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L318
+  jne .L320
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
@@ -6460,7 +6509,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam312:
   mov rsp, rbp
   pop rbp
   jmp r11
-  .L318:
+  .L320:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -6470,12 +6519,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam312:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L319:
+  .L321:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam311
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam311:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam313
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam313:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -6488,7 +6537,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam311:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam312]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam314]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -6500,8 +6549,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam311:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam321
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam321:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam323
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam323:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -6528,8 +6577,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam321:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam320
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam320:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam322
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam322:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -6538,7 +6587,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam320:
   mov qword ptr [rbp-16], rsi
   call rt_alloc32
   mov qword ptr [rbp-24], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam321]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam323]
   mov rdx, [rbp-24]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -6548,8 +6597,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam320:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam326
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam326:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam328
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam328:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -6570,13 +6619,13 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam326:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 1
-  jne .L327
+  jne .L329
   mov rsi, [rbp-56]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L328
-  .L327:
+  jmp .L330
+  .L329:
   sub rsp, 8
   mov rax, [rbp-56]
   push rax
@@ -6585,7 +6634,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam326:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L328:
+  .L330:
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-80], rax
@@ -6594,14 +6643,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam326:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L329
+  jne .L331
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
   mov r11, [rdi]
   call r11
-  jmp .L330
-  .L329:
+  jmp .L332
+  .L331:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -6611,12 +6660,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam326:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L330:
+  .L332:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam325
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam325:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam327
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam327:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -6637,7 +6686,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam325:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam326]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam328]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -6652,14 +6701,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam325:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L331
+  jne .L333
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L332
-  .L331:
+  jmp .L334
+  .L333:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -6669,12 +6718,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam325:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L332:
+  .L334:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam324
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam324:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam326
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam326:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -6687,7 +6736,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam324:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam325]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam327]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -6699,8 +6748,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam324:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam337
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam337:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam339
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam339:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -6715,8 +6764,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam337:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam334
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam334:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam336
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam336:
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -6739,7 +6788,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam334:
   test r11, r11
   setne al
   test rax, rax
-  je .L335
+  je .L337
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Fs_x46_fsFailAt_1]
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Fs_x46_fsErrorOfCode_2]
   lea rax, [rip + .Llit_20]
@@ -6760,15 +6809,15 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam334:
   mov rdi, rax
   mov rsi, [rbp-48]
   call rt_m_run_eff
-  jmp .L336
-  .L335:
+  jmp .L338
+  .L337:
   mov rax, [rbp-16]
   mov qword ptr [rbp-120], rax
   mov rax, 0
   mov qword ptr [rbp-128], rax
   call rt_alloc32
   mov qword ptr [rbp-136], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam337]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam339]
   mov rdx, [rbp-136]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -6788,14 +6837,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam334:
   mov rax, [rbp-120]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L338
+  jne .L340
   mov rsi, [rbp-128]
   mov rdx, [rbp-160]
   mov rdi, [rbp-120]
   mov r11, [rdi]
   call r11
-  jmp .L339
-  .L338:
+  jmp .L341
+  .L340:
   mov rax, [rbp-160]
   push rax
   mov rax, [rbp-128]
@@ -6805,13 +6854,13 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam334:
   mov rdi, [rbp-120]
   call rt_apply
   add rsp, 16
-  .L339:
-  .L336:
+  .L341:
+  .L338:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam333
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam333:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam335
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam335:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -6827,7 +6876,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam333:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-40], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam334]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam336]
   mov rdx, [rbp-40]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -6841,8 +6890,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam333:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam323
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam323:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam325
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam325:
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -6859,7 +6908,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam323:
   mov rax, [rdi+40]
   mov rax, rsi
   mov qword ptr [rbp-56], rdx
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam324_2]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam326_2]
   mov qword ptr [rbp-64], rax
   mov rax, [rip + rt_caf_Base_x46_Effect_x46_Fs_x46_fsHostStatus]
   mov qword ptr [rbp-72], rax
@@ -6869,7 +6918,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam323:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-80], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam333]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam335]
   mov rdx, [rbp-80]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -6897,8 +6946,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam323:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam322
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam322:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam324
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam324:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -6918,7 +6967,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam322:
   call rt_alloc_fast
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-56], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam323]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam325]
   mov rdx, [rbp-56]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -6934,8 +6983,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam322:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam344
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam344:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam346
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam346:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -6956,13 +7005,13 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam344:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 1
-  jne .L345
+  jne .L347
   mov rsi, [rbp-56]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L346
-  .L345:
+  jmp .L348
+  .L347:
   sub rsp, 8
   mov rax, [rbp-56]
   push rax
@@ -6971,7 +7020,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam344:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L346:
+  .L348:
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-80], rax
@@ -6980,7 +7029,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam344:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L347
+  jne .L349
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
@@ -6988,7 +7037,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam344:
   mov rsp, rbp
   pop rbp
   jmp r11
-  .L347:
+  .L349:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -6998,12 +7047,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam344:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L348:
+  .L350:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam343
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam343:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam345
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam345:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -7024,7 +7073,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam343:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam344]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam346]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -7039,7 +7088,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam343:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L349
+  jne .L351
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
@@ -7047,7 +7096,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam343:
   mov rsp, rbp
   pop rbp
   jmp r11
-  .L349:
+  .L351:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -7057,12 +7106,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam343:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L350:
+  .L352:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam342
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam342:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam344
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam344:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -7075,7 +7124,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam342:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam343]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam345]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -7087,8 +7136,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam342:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam352
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam352:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam354
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam354:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -7117,8 +7166,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam352:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam351
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam351:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam353
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam353:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -7131,7 +7180,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam351:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam352]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam354]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -7143,8 +7192,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam351:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam357
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam357:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam359
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam359:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -7165,13 +7214,13 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam357:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 1
-  jne .L358
+  jne .L360
   mov rsi, [rbp-56]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L359
-  .L358:
+  jmp .L361
+  .L360:
   sub rsp, 8
   mov rax, [rbp-56]
   push rax
@@ -7180,7 +7229,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam357:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L359:
+  .L361:
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-80], rax
@@ -7189,14 +7238,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam357:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L360
+  jne .L362
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
   mov r11, [rdi]
   call r11
-  jmp .L361
-  .L360:
+  jmp .L363
+  .L362:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -7206,12 +7255,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam357:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L361:
+  .L363:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam356
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam356:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam358
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam358:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -7232,7 +7281,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam356:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam357]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam359]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -7247,14 +7296,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam356:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L362
+  jne .L364
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L363
-  .L362:
+  jmp .L365
+  .L364:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -7264,12 +7313,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam356:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L363:
+  .L365:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam355
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam355:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam357
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam357:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -7282,7 +7331,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam355:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam356]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam358]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -7294,8 +7343,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam355:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam368
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam368:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam370
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam370:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -7310,8 +7359,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam368:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam365
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam365:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam367
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam367:
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -7336,7 +7385,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam365:
   test r11, r11
   setne al
   test rax, rax
-  je .L366
+  je .L368
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Fs_x46_fsFailAt_1]
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Fs_x46_fsErrorOfCode_2]
   lea rax, [rip + .Llit_21]
@@ -7365,15 +7414,15 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam365:
   mov rdi, rax
   mov rsi, [rbp-56]
   call rt_m_run_eff
-  jmp .L367
-  .L366:
+  jmp .L369
+  .L368:
   mov rax, [rbp-16]
   mov qword ptr [rbp-120], rax
   mov rax, 0
   mov qword ptr [rbp-128], rax
   call rt_alloc32
   mov qword ptr [rbp-136], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam368]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam370]
   mov rdx, [rbp-136]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -7393,14 +7442,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam365:
   mov rax, [rbp-120]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L369
+  jne .L371
   mov rsi, [rbp-128]
   mov rdx, [rbp-160]
   mov rdi, [rbp-120]
   mov r11, [rdi]
   call r11
-  jmp .L370
-  .L369:
+  jmp .L372
+  .L371:
   mov rax, [rbp-160]
   push rax
   mov rax, [rbp-128]
@@ -7410,13 +7459,13 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam365:
   mov rdi, [rbp-120]
   call rt_apply
   add rsp, 16
-  .L370:
-  .L367:
+  .L372:
+  .L369:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam364
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam364:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam366
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam366:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -7432,7 +7481,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam364:
   call rt_alloc_fast
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-48], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam365]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam367]
   mov rdx, [rbp-48]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -7448,8 +7497,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam364:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam354
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam354:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam356
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam356:
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -7467,7 +7516,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam354:
   mov rax, [rdi+48]
   mov rax, rsi
   mov qword ptr [rbp-64], rdx
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam355_2]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam357_2]
   mov qword ptr [rbp-72], rax
   mov rax, [rip + rt_caf_Base_x46_Effect_x46_Fs_x46_fsHostStatus]
   mov qword ptr [rbp-80], rax
@@ -7476,7 +7525,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam354:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-88], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam364]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam366]
   mov rdx, [rbp-88]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -7506,8 +7555,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam354:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam353
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam353:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam355
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam355:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -7527,7 +7576,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam353:
   mov rdi, 56
   call rt_alloc_fast
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam354]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam356]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -7545,8 +7594,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam353:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam375
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam375:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam377
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam377:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -7567,13 +7616,13 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam375:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 1
-  jne .L376
+  jne .L378
   mov rsi, [rbp-56]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L377
-  .L376:
+  jmp .L379
+  .L378:
   sub rsp, 8
   mov rax, [rbp-56]
   push rax
@@ -7582,7 +7631,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam375:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L377:
+  .L379:
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-80], rax
@@ -7591,7 +7640,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam375:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L378
+  jne .L380
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
@@ -7599,7 +7648,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam375:
   mov rsp, rbp
   pop rbp
   jmp r11
-  .L378:
+  .L380:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -7609,12 +7658,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam375:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L379:
+  .L381:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam374
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam374:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam376
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam376:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -7635,7 +7684,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam374:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam375]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam377]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -7650,7 +7699,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam374:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L380
+  jne .L382
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
@@ -7658,7 +7707,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam374:
   mov rsp, rbp
   pop rbp
   jmp r11
-  .L380:
+  .L382:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -7668,12 +7717,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam374:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L381:
+  .L383:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam373
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam373:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam375
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam375:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -7686,7 +7735,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam373:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam374]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam376]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -7698,8 +7747,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam373:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam383
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam383:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam385
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam385:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -7728,8 +7777,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam383:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam382
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam382:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam384
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam384:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -7742,7 +7791,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam382:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam383]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam385]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -7754,8 +7803,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam382:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam388
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam388:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam390
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam390:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -7776,13 +7825,13 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam388:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 1
-  jne .L389
+  jne .L391
   mov rsi, [rbp-56]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L390
-  .L389:
+  jmp .L392
+  .L391:
   sub rsp, 8
   mov rax, [rbp-56]
   push rax
@@ -7791,7 +7840,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam388:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L390:
+  .L392:
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-80], rax
@@ -7800,14 +7849,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam388:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L391
+  jne .L393
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
   mov r11, [rdi]
   call r11
-  jmp .L392
-  .L391:
+  jmp .L394
+  .L393:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -7817,12 +7866,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam388:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L392:
+  .L394:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam387
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam387:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam389
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam389:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -7843,7 +7892,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam387:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam388]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam390]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -7858,14 +7907,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam387:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L393
+  jne .L395
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L394
-  .L393:
+  jmp .L396
+  .L395:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -7875,12 +7924,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam387:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L394:
+  .L396:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam386
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam386:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam388
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam388:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -7893,7 +7942,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam386:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam387]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam389]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -7905,8 +7954,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam386:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam399
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam399:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam401
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam401:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -7921,8 +7970,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam399:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam396
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam396:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam398
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam398:
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -7947,7 +7996,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam396:
   test r11, r11
   setne al
   test rax, rax
-  je .L397
+  je .L399
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Fs_x46_fsFailAt_1]
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Fs_x46_fsErrorOfCode_2]
   lea rax, [rip + .Llit_23]
@@ -7976,15 +8025,15 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam396:
   mov rdi, rax
   mov rsi, [rbp-56]
   call rt_m_run_eff
-  jmp .L398
-  .L397:
+  jmp .L400
+  .L399:
   mov rax, [rbp-16]
   mov qword ptr [rbp-120], rax
   mov rax, 0
   mov qword ptr [rbp-128], rax
   call rt_alloc32
   mov qword ptr [rbp-136], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam399]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam401]
   mov rdx, [rbp-136]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -8004,14 +8053,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam396:
   mov rax, [rbp-120]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L400
+  jne .L402
   mov rsi, [rbp-128]
   mov rdx, [rbp-160]
   mov rdi, [rbp-120]
   mov r11, [rdi]
   call r11
-  jmp .L401
-  .L400:
+  jmp .L403
+  .L402:
   mov rax, [rbp-160]
   push rax
   mov rax, [rbp-128]
@@ -8021,13 +8070,13 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam396:
   mov rdi, [rbp-120]
   call rt_apply
   add rsp, 16
-  .L401:
-  .L398:
+  .L403:
+  .L400:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam395
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam395:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam397
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam397:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -8043,7 +8092,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam395:
   call rt_alloc_fast
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-48], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam396]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam398]
   mov rdx, [rbp-48]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -8059,8 +8108,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam395:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam385
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam385:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam387
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam387:
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -8078,7 +8127,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam385:
   mov rax, [rdi+48]
   mov rax, rsi
   mov qword ptr [rbp-64], rdx
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam386_2]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam388_2]
   mov qword ptr [rbp-72], rax
   mov rax, [rip + rt_caf_Base_x46_Effect_x46_Fs_x46_fsHostStatus]
   mov qword ptr [rbp-80], rax
@@ -8087,7 +8136,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam385:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-88], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam395]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam397]
   mov rdx, [rbp-88]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -8117,8 +8166,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam385:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam384
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam384:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam386
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam386:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -8138,7 +8187,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam384:
   mov rdi, 56
   call rt_alloc_fast
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam385]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam387]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -8156,8 +8205,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam384:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam406
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam406:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam408
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam408:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -8178,13 +8227,13 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam406:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 1
-  jne .L407
+  jne .L409
   mov rsi, [rbp-56]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L408
-  .L407:
+  jmp .L410
+  .L409:
   sub rsp, 8
   mov rax, [rbp-56]
   push rax
@@ -8193,7 +8242,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam406:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L408:
+  .L410:
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-80], rax
@@ -8202,7 +8251,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam406:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L409
+  jne .L411
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
@@ -8210,7 +8259,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam406:
   mov rsp, rbp
   pop rbp
   jmp r11
-  .L409:
+  .L411:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -8220,12 +8269,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam406:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L410:
+  .L412:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam405
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam405:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam407
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam407:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -8246,7 +8295,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam405:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam406]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam408]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -8261,7 +8310,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam405:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L411
+  jne .L413
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
@@ -8269,7 +8318,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam405:
   mov rsp, rbp
   pop rbp
   jmp r11
-  .L411:
+  .L413:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -8279,12 +8328,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam405:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L412:
+  .L414:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam404
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam404:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam406
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam406:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -8297,7 +8346,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam404:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam405]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam407]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -8309,8 +8358,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam404:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam414
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam414:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam416
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam416:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -8337,8 +8386,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam414:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam413
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam413:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam415
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam415:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -8347,7 +8396,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam413:
   mov qword ptr [rbp-16], rsi
   call rt_alloc32
   mov qword ptr [rbp-24], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam414]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam416]
   mov rdx, [rbp-24]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -8357,8 +8406,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam413:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam419
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam419:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam421
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam421:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -8379,13 +8428,13 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam419:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 1
-  jne .L420
+  jne .L422
   mov rsi, [rbp-56]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L421
-  .L420:
+  jmp .L423
+  .L422:
   sub rsp, 8
   mov rax, [rbp-56]
   push rax
@@ -8394,7 +8443,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam419:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L421:
+  .L423:
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-80], rax
@@ -8403,14 +8452,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam419:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L422
+  jne .L424
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
   mov r11, [rdi]
   call r11
-  jmp .L423
-  .L422:
+  jmp .L425
+  .L424:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -8420,12 +8469,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam419:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L423:
+  .L425:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam418
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam418:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam420
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam420:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -8446,7 +8495,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam418:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam419]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam421]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -8461,14 +8510,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam418:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L424
+  jne .L426
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L425
-  .L424:
+  jmp .L427
+  .L426:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -8478,12 +8527,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam418:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L425:
+  .L427:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam417
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam417:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam419
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam419:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -8496,7 +8545,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam417:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam418]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam420]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -8508,8 +8557,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam417:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam430
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam430:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam432
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam432:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -8524,8 +8573,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam430:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam435
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam435:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam437
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam437:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -8549,8 +8598,8 @@ vuna_gv_Base_x46_Effect_x46_Fs_x46_fsErrorOfCode:
   mov rdi, rsi
   mov rsi, rdx
   jmp vuna_Base_x46_Effect_x46_Fs_x46_fsErrorOfCode
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam427
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam427:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam429
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam429:
   push rbp
   mov rbp, rsp
   sub rsp, 224
@@ -8575,14 +8624,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam427:
   test r11, r11
   sete al
   test rax, rax
-  je .L428
+  je .L430
   mov rax, [rbp-16]
   mov qword ptr [rbp-64], rax
   mov rax, 1
   mov qword ptr [rbp-72], rax
   call rt_alloc32
   mov qword ptr [rbp-80], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam430]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam432]
   mov rdx, [rbp-80]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -8602,14 +8651,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam427:
   mov rax, [rbp-64]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L431
+  jne .L433
   mov rsi, [rbp-72]
   mov rdx, [rbp-104]
   mov rdi, [rbp-64]
   mov r11, [rdi]
   call r11
-  jmp .L432
-  .L431:
+  jmp .L434
+  .L433:
   mov rax, [rbp-104]
   push rax
   mov rax, [rbp-72]
@@ -8619,22 +8668,22 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam427:
   mov rdi, [rbp-64]
   call rt_apply
   add rsp, 16
-  .L432:
-  jmp .L429
-  .L428:
+  .L434:
+  jmp .L431
+  .L430:
   xor rax, rax
   mov r11, [rbp-32]
   cmp r11, 6
   sete al
   test rax, rax
-  je .L433
+  je .L435
   mov rax, [rbp-16]
   mov qword ptr [rbp-120], rax
   mov rax, 0
   mov qword ptr [rbp-128], rax
   call rt_alloc32
   mov qword ptr [rbp-136], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam435]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam437]
   mov rdx, [rbp-136]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -8654,14 +8703,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam427:
   mov rax, [rbp-120]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L436
+  jne .L438
   mov rsi, [rbp-128]
   mov rdx, [rbp-160]
   mov rdi, [rbp-120]
   mov r11, [rdi]
   call r11
-  jmp .L437
-  .L436:
+  jmp .L439
+  .L438:
   mov rax, [rbp-160]
   push rax
   mov rax, [rbp-128]
@@ -8671,9 +8720,9 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam427:
   mov rdi, [rbp-120]
   call rt_apply
   add rsp, 16
-  .L437:
-  jmp .L434
-  .L433:
+  .L439:
+  jmp .L436
+  .L435:
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Fs_x46_fsFailAt_1]
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Fs_x46_fsErrorOfCode_2]
   lea rax, [rip + .Llit_24]
@@ -8694,13 +8743,13 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam427:
   mov rdi, rax
   mov rsi, [rbp-48]
   call rt_m_run_eff
-  .L434:
-  .L429:
+  .L436:
+  .L431:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam426
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam426:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam428
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam428:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -8716,7 +8765,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam426:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-40], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam427]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam429]
   mov rdx, [rbp-40]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -8730,8 +8779,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam426:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam416
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam416:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam418
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam418:
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -8748,7 +8797,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam416:
   mov rax, [rdi+40]
   mov rax, rsi
   mov qword ptr [rbp-56], rdx
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam417_2]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam419_2]
   mov qword ptr [rbp-64], rax
   mov rax, [rip + rt_caf_Base_x46_Effect_x46_Fs_x46_fsHostStatus]
   mov qword ptr [rbp-72], rax
@@ -8758,7 +8807,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam416:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-80], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam426]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam428]
   mov rdx, [rbp-80]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -8786,8 +8835,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam416:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam415
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam415:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam417
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam417:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -8807,7 +8856,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam415:
   call rt_alloc_fast
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-56], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam416]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam418]
   mov rdx, [rbp-56]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -8823,8 +8872,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam415:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam442
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam442:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam444
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam444:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -8845,13 +8894,13 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam442:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 1
-  jne .L443
+  jne .L445
   mov rsi, [rbp-56]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L444
-  .L443:
+  jmp .L446
+  .L445:
   sub rsp, 8
   mov rax, [rbp-56]
   push rax
@@ -8860,7 +8909,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam442:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L444:
+  .L446:
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-80], rax
@@ -8869,7 +8918,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam442:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L445
+  jne .L447
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
@@ -8877,7 +8926,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam442:
   mov rsp, rbp
   pop rbp
   jmp r11
-  .L445:
+  .L447:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -8887,12 +8936,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam442:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L446:
+  .L448:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam441
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam441:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam443
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam443:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -8913,7 +8962,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam441:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam442]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam444]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -8928,7 +8977,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam441:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L447
+  jne .L449
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
@@ -8936,7 +8985,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam441:
   mov rsp, rbp
   pop rbp
   jmp r11
-  .L447:
+  .L449:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -8946,12 +8995,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam441:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L448:
+  .L450:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam440
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam440:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam442
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam442:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -8964,7 +9013,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam440:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam441]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam443]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -8976,8 +9025,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam440:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam450
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam450:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam452
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam452:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -9004,8 +9053,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam450:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam449
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam449:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam451
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam451:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -9014,7 +9063,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam449:
   mov qword ptr [rbp-16], rsi
   call rt_alloc32
   mov qword ptr [rbp-24], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam450]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam452]
   mov rdx, [rbp-24]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -9024,8 +9073,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam449:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam453
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam453:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam455
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam455:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -9041,8 +9090,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam453:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam452
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam452:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam454
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam454:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -9066,7 +9115,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam452:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-72], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam453]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam455]
   mov rdx, [rbp-72]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -9088,14 +9137,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam452:
   mov rax, [rbp-56]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L454
+  jne .L456
   mov rsi, [rbp-64]
   mov rdx, [rbp-96]
   mov rdi, [rbp-56]
   mov r11, [rdi]
   call r11
-  jmp .L455
-  .L454:
+  jmp .L457
+  .L456:
   mov rax, [rbp-96]
   push rax
   mov rax, [rbp-64]
@@ -9105,12 +9154,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam452:
   mov rdi, [rbp-56]
   call rt_apply
   add rsp, 16
-  .L455:
+  .L457:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam451
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam451:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam453
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam453:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -9126,7 +9175,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam451:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-40], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam452]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam454]
   mov rdx, [rbp-40]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -9140,8 +9189,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam451:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam460
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam460:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam462
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam462:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -9162,13 +9211,13 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam460:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 1
-  jne .L461
+  jne .L463
   mov rsi, [rbp-56]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L462
-  .L461:
+  jmp .L464
+  .L463:
   sub rsp, 8
   mov rax, [rbp-56]
   push rax
@@ -9177,7 +9226,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam460:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L462:
+  .L464:
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-80], rax
@@ -9186,7 +9235,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam460:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L463
+  jne .L465
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
@@ -9194,7 +9243,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam460:
   mov rsp, rbp
   pop rbp
   jmp r11
-  .L463:
+  .L465:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -9204,12 +9253,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam460:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L464:
+  .L466:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam459
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam459:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam461
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam461:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -9230,7 +9279,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam459:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam460]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam462]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -9245,7 +9294,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam459:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L465
+  jne .L467
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
@@ -9253,7 +9302,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam459:
   mov rsp, rbp
   pop rbp
   jmp r11
-  .L465:
+  .L467:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -9263,12 +9312,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam459:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L466:
+  .L468:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam458
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam458:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam460
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam460:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -9281,7 +9330,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam458:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam459]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam461]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -9293,8 +9342,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam458:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam468
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam468:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam470
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam470:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -9321,8 +9370,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam468:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam467
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam467:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam469
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam469:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -9331,7 +9380,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam467:
   mov qword ptr [rbp-16], rsi
   call rt_alloc32
   mov qword ptr [rbp-24], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam468]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam470]
   mov rdx, [rbp-24]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -9341,8 +9390,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam467:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam473
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam473:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam475
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam475:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -9363,13 +9412,13 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam473:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 1
-  jne .L474
+  jne .L476
   mov rsi, [rbp-56]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L475
-  .L474:
+  jmp .L477
+  .L476:
   sub rsp, 8
   mov rax, [rbp-56]
   push rax
@@ -9378,7 +9427,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam473:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L475:
+  .L477:
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-80], rax
@@ -9387,14 +9436,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam473:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L476
+  jne .L478
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
   mov r11, [rdi]
   call r11
-  jmp .L477
-  .L476:
+  jmp .L479
+  .L478:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -9404,12 +9453,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam473:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L477:
+  .L479:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam472
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam472:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam474
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam474:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -9430,7 +9479,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam472:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam473]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam475]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -9445,14 +9494,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam472:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L478
+  jne .L480
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L479
-  .L478:
+  jmp .L481
+  .L480:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -9462,12 +9511,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam472:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L479:
+  .L481:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam471
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam471:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam473
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam473:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -9480,7 +9529,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam471:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam472]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam474]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -9492,8 +9541,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam471:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam484
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam484:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam486
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam486:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -9508,8 +9557,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam484:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam487
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam487:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam489
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam489:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -9524,8 +9573,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam487:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam481
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam481:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam483
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam483:
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -9547,14 +9596,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam481:
   test r11, r11
   setne al
   test rax, rax
-  je .L482
+  je .L484
   mov rax, [rbp-16]
   mov qword ptr [rbp-64], rax
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-72], rax
   call rt_alloc32
   mov qword ptr [rbp-80], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam484]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam486]
   mov rdx, [rbp-80]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -9574,14 +9623,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam481:
   mov rax, [rbp-64]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L485
+  jne .L487
   mov rsi, [rbp-72]
   mov rdx, [rbp-104]
   mov rdi, [rbp-64]
   mov r11, [rdi]
   call r11
-  jmp .L486
-  .L485:
+  jmp .L488
+  .L487:
   mov rax, [rbp-104]
   push rax
   mov rax, [rbp-72]
@@ -9591,9 +9640,9 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam481:
   mov rdi, [rbp-64]
   call rt_apply
   add rsp, 16
-  .L486:
-  jmp .L483
-  .L482:
+  .L488:
+  jmp .L485
+  .L484:
   mov rax, [rbp-16]
   mov qword ptr [rbp-112], rax
   mov rax, [rbp-24]
@@ -9609,7 +9658,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam481:
   mov qword ptr [rbp-136], rax
   call rt_alloc32
   mov qword ptr [rbp-144], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam487]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam489]
   mov rdx, [rbp-144]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -9629,14 +9678,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam481:
   mov rax, [rbp-112]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L488
+  jne .L490
   mov rsi, [rbp-136]
   mov rdx, [rbp-168]
   mov rdi, [rbp-112]
   mov r11, [rdi]
   call r11
-  jmp .L489
-  .L488:
+  jmp .L491
+  .L490:
   mov rax, [rbp-168]
   push rax
   mov rax, [rbp-136]
@@ -9646,13 +9695,13 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam481:
   mov rdi, [rbp-112]
   call rt_apply
   add rsp, 16
-  .L489:
-  .L483:
+  .L491:
+  .L485:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam480
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam480:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam482
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam482:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -9668,7 +9717,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam480:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-40], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam481]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam483]
   mov rdx, [rbp-40]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -9682,8 +9731,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam480:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam470
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam470:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam472
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam472:
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -9700,7 +9749,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam470:
   mov qword ptr [rbp-40], rax
   mov rax, rsi
   mov qword ptr [rbp-56], rdx
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam471_2]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam473_2]
   mov qword ptr [rbp-64], rax
   mov rax, [rip + rt_caf_Base_x46_Effect_x46_Fs_x46_fsHostStatus]
   mov qword ptr [rbp-72], rax
@@ -9710,7 +9759,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam470:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-80], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam480]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam482]
   mov rdx, [rbp-80]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -9738,8 +9787,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam470:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam469
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam469:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam471
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam471:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -9755,7 +9804,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam469:
   call rt_alloc_fast
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-48], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam470]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam472]
   mov rdx, [rbp-48]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -9771,8 +9820,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam469:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam494
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam494:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam496
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam496:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -9793,13 +9842,13 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam494:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 1
-  jne .L495
+  jne .L497
   mov rsi, [rbp-56]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L496
-  .L495:
+  jmp .L498
+  .L497:
   sub rsp, 8
   mov rax, [rbp-56]
   push rax
@@ -9808,7 +9857,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam494:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L496:
+  .L498:
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-80], rax
@@ -9817,7 +9866,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam494:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L497
+  jne .L499
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
@@ -9825,7 +9874,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam494:
   mov rsp, rbp
   pop rbp
   jmp r11
-  .L497:
+  .L499:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -9835,12 +9884,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam494:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L498:
+  .L500:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam493
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam493:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam495
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam495:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -9861,7 +9910,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam493:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam494]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam496]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -9876,7 +9925,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam493:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L499
+  jne .L501
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
@@ -9884,7 +9933,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam493:
   mov rsp, rbp
   pop rbp
   jmp r11
-  .L499:
+  .L501:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -9894,12 +9943,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam493:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L500:
+  .L502:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam492
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam492:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam494
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam494:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -9912,7 +9961,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam492:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam493]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam495]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -9924,8 +9973,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam492:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam503
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam503:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam505
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam505:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -9944,13 +9993,13 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam503:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 1
-  jne .L504
+  jne .L506
   mov rsi, [rbp-56]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L505
-  .L504:
+  jmp .L507
+  .L506:
   sub rsp, 8
   mov rax, [rbp-56]
   push rax
@@ -9959,7 +10008,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam503:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L505:
+  .L507:
   mov qword ptr [rbp-64], rax
   call rt_alloc32
   mov qword ptr [rbp-72], rax
@@ -9973,8 +10022,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam503:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam502
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam502:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam504
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam504:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -9995,7 +10044,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam502:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam503]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam505]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -10008,14 +10057,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam502:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L506
+  jne .L508
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L507
-  .L506:
+  jmp .L509
+  .L508:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -10025,12 +10074,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam502:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L507:
+  .L509:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam501
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam501:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam503
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam503:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -10043,7 +10092,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam501:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam502]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam504]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -10055,8 +10104,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam501:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam509
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam509:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam511
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam511:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -10083,8 +10132,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam509:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam508
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam508:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam510
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam510:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -10093,7 +10142,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam508:
   mov qword ptr [rbp-16], rsi
   call rt_alloc32
   mov qword ptr [rbp-24], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam509]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam511]
   mov rdx, [rbp-24]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -10103,8 +10152,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam508:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam514
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam514:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam516
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam516:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -10125,13 +10174,13 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam514:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 1
-  jne .L515
+  jne .L517
   mov rsi, [rbp-56]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L516
-  .L515:
+  jmp .L518
+  .L517:
   sub rsp, 8
   mov rax, [rbp-56]
   push rax
@@ -10140,7 +10189,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam514:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L516:
+  .L518:
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-80], rax
@@ -10149,14 +10198,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam514:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L517
+  jne .L519
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
   mov r11, [rdi]
   call r11
-  jmp .L518
-  .L517:
+  jmp .L520
+  .L519:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -10166,12 +10215,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam514:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L518:
+  .L520:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam513
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam513:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam515
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam515:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -10192,7 +10241,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam513:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam514]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam516]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -10207,14 +10256,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam513:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L519
+  jne .L521
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L520
-  .L519:
+  jmp .L522
+  .L521:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -10224,12 +10273,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam513:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L520:
+  .L522:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam512
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam512:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam514
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam514:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -10242,7 +10291,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam512:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam513]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam515]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -10254,8 +10303,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam512:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam525
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam525:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam527
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam527:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -10271,8 +10320,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam525:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam528
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam528:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam530
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam530:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -10288,8 +10337,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam528:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam522
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam522:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam524
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam524:
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -10312,7 +10361,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam522:
   test r11, r11
   setne al
   test rax, rax
-  je .L523
+  je .L525
   mov rax, [rbp-16]
   mov qword ptr [rbp-72], rax
   lea rax, [rip + rt_zero_ctor]
@@ -10323,7 +10372,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam522:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-88], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam525]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam527]
   mov rdx, [rbp-88]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -10345,14 +10394,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam522:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L526
+  jne .L528
   mov rsi, [rbp-80]
   mov rdx, [rbp-112]
   mov rdi, [rbp-72]
   mov r11, [rdi]
   call r11
-  jmp .L527
-  .L526:
+  jmp .L529
+  .L528:
   mov rax, [rbp-112]
   push rax
   mov rax, [rbp-80]
@@ -10362,9 +10411,9 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam522:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L527:
-  jmp .L524
-  .L523:
+  .L529:
+  jmp .L526
+  .L525:
   mov rax, [rbp-16]
   mov qword ptr [rbp-120], rax
   mov rax, [rbp-32]
@@ -10384,7 +10433,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam522:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-152], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam528]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam530]
   mov rdx, [rbp-152]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -10406,14 +10455,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam522:
   mov rax, [rbp-120]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L529
+  jne .L531
   mov rsi, [rbp-144]
   mov rdx, [rbp-176]
   mov rdi, [rbp-120]
   mov r11, [rdi]
   call r11
-  jmp .L530
-  .L529:
+  jmp .L532
+  .L531:
   mov rax, [rbp-176]
   push rax
   mov rax, [rbp-144]
@@ -10423,13 +10472,13 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam522:
   mov rdi, [rbp-120]
   call rt_apply
   add rsp, 16
-  .L530:
-  .L524:
+  .L532:
+  .L526:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam521
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam521:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam523
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam523:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -10445,7 +10494,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam521:
   call rt_alloc_fast
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-48], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam522]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam524]
   mov rdx, [rbp-48]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -10461,8 +10510,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam521:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam511
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam511:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam513
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam513:
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -10480,7 +10529,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam511:
   mov qword ptr [rbp-48], rax
   mov rax, rsi
   mov qword ptr [rbp-64], rdx
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam512_2]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam514_2]
   mov qword ptr [rbp-72], rax
   mov rax, [rip + rt_caf_Base_x46_Effect_x46_Fs_x46_fsHostStatus]
   mov qword ptr [rbp-80], rax
@@ -10489,7 +10538,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam511:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-88], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam521]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam523]
   mov rdx, [rbp-88]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -10519,8 +10568,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam511:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam510
-vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam510:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam512
+vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam512:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -10538,7 +10587,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam510:
   mov rdi, 56
   call rt_alloc_fast
   mov qword ptr [rbp-56], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam511]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam513]
   mov rdx, [rbp-56]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -10558,7 +10607,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam510:
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost
 vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost:
-  mov rax, 1137
+  mov rax, 1857
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -10570,21 +10619,21 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost:
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   mov rax, rcx
-  .L60:
+  .L62:
   mov rax, [rbp-16]
   mov qword ptr [rbp-48], rax
   mov rdx, rax
   mov rax, [rdx]
   mov rbx, rax
   test rbx, rbx
-  jne .L61
+  jne .L63
   mov rdx, [rbp-48]
   mov rax, [rdx+8]
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam63_2]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam65_2]
   mov qword ptr [rbp-72], rax
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Host_x46_hostSync_1]
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam72_1]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam74_1]
   mov qword ptr [rbp-88], rax
   mov qword ptr [rbp-96], rax
   mov rax, [rbp-64]
@@ -10601,7 +10650,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost:
   call rt_alloc_fast
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-128], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam74]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam76]
   mov rdx, [rbp-128]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -10637,11 +10686,11 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost:
   mov rax, [rbp-176]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
-  jmp .L62
-  .L61:
+  jmp .L64
+  .L63:
   cmp rbx, 1
-  jne .L92
-  .L61x:
+  jne .L94
+  .L63x:
   mov rdx, [rbp-48]
   mov rax, [rdx+8]
   mov qword ptr [rbp-192], rax
@@ -10649,10 +10698,10 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost:
   mov qword ptr [rbp-200], rax
   mov rax, [rdx+24]
   mov qword ptr [rbp-208], rax
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam94_2]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam96_2]
   mov qword ptr [rbp-216], rax
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Host_x46_hostSync_1]
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam103_3]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam105_3]
   mov qword ptr [rbp-232], rax
   mov qword ptr [rbp-240], rax
   mov rax, [rbp-192]
@@ -10675,7 +10724,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost:
   call rt_alloc_fast
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-288], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam105]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam107]
   mov rdx, [rbp-288]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -10711,20 +10760,20 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost:
   mov rax, [rbp-336]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
-  jmp .L93
-  .L92:
+  jmp .L95
+  .L94:
   cmp rbx, 2
-  jne .L123
-  .L92x:
+  jne .L125
+  .L94x:
   mov rdx, [rbp-48]
   mov rax, [rdx+8]
   mov qword ptr [rbp-352], rax
   mov rax, [rdx+16]
   mov qword ptr [rbp-360], rax
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam125_2]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam127_2]
   mov qword ptr [rbp-368], rax
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Host_x46_hostSync_1]
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam134_2]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam136_2]
   mov qword ptr [rbp-384], rax
   mov qword ptr [rbp-392], rax
   mov rax, [rbp-352]
@@ -10743,7 +10792,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost:
   mov rdi, 56
   call rt_alloc_fast
   mov qword ptr [rbp-432], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam136]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam138]
   mov rdx, [rbp-432]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -10781,20 +10830,20 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost:
   mov rax, [rbp-480]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
-  jmp .L124
-  .L123:
+  jmp .L126
+  .L125:
   cmp rbx, 3
-  jne .L154
-  .L123x:
+  jne .L156
+  .L125x:
   mov rdx, [rbp-48]
   mov rax, [rdx+8]
   mov qword ptr [rbp-496], rax
   mov rax, [rdx+16]
   mov qword ptr [rbp-504], rax
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam156_2]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam158_2]
   mov qword ptr [rbp-512], rax
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Host_x46_hostSync_1]
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam165_2]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam167_2]
   mov qword ptr [rbp-528], rax
   mov qword ptr [rbp-536], rax
   mov rax, [rbp-496]
@@ -10813,7 +10862,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost:
   mov rdi, 56
   call rt_alloc_fast
   mov qword ptr [rbp-576], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam167]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam169]
   mov rdx, [rbp-576]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -10851,18 +10900,18 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost:
   mov rax, [rbp-624]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
-  jmp .L155
-  .L154:
+  jmp .L157
+  .L156:
   cmp rbx, 4
-  jne .L185
-  .L154x:
+  jne .L187
+  .L156x:
   mov rdx, [rbp-48]
   mov rax, [rdx+8]
   mov qword ptr [rbp-640], rax
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam187_2]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam189_2]
   mov qword ptr [rbp-648], rax
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Host_x46_hostSync_1]
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam196_1]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam198_1]
   mov qword ptr [rbp-664], rax
   mov qword ptr [rbp-672], rax
   mov rax, [rbp-640]
@@ -10879,7 +10928,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost:
   call rt_alloc_fast
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-704], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam198]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam200]
   mov rdx, [rbp-704]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -10915,18 +10964,18 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost:
   mov rax, [rbp-752]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
-  jmp .L186
-  .L185:
+  jmp .L188
+  .L187:
   cmp rbx, 5
-  jne .L216
-  .L185x:
+  jne .L218
+  .L187x:
   mov rdx, [rbp-48]
   mov rax, [rdx+8]
   mov qword ptr [rbp-768], rax
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam218_2]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam220_2]
   mov qword ptr [rbp-776], rax
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Host_x46_hostSync_1]
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam227_1]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam229_1]
   mov qword ptr [rbp-792], rax
   mov qword ptr [rbp-800], rax
   mov rax, [rbp-768]
@@ -10943,7 +10992,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost:
   call rt_alloc_fast
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-832], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam229]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam231]
   mov rdx, [rbp-832]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -10979,18 +11028,18 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost:
   mov rax, [rbp-880]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
-  jmp .L217
-  .L216:
+  jmp .L219
+  .L218:
   cmp rbx, 6
-  jne .L247
-  .L216x:
+  jne .L249
+  .L218x:
   mov rdx, [rbp-48]
   mov rax, [rdx+8]
   mov qword ptr [rbp-896], rax
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam249_2]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam251_2]
   mov qword ptr [rbp-904], rax
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Host_x46_hostSync_1]
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam258_1]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam260_1]
   mov qword ptr [rbp-920], rax
   mov qword ptr [rbp-928], rax
   mov rax, [rbp-896]
@@ -11007,7 +11056,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost:
   call rt_alloc_fast
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-960], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam260]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam262]
   mov rdx, [rbp-960]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -11043,18 +11092,18 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost:
   mov rax, [rbp-1008]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
-  jmp .L248
-  .L247:
+  jmp .L250
+  .L249:
   cmp rbx, 7
-  jne .L278
-  .L247x:
+  jne .L280
+  .L249x:
   mov rdx, [rbp-48]
   mov rax, [rdx+8]
   mov qword ptr [rbp-1024], rax
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam280_2]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam282_2]
   mov qword ptr [rbp-1032], rax
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Host_x46_hostSync_1]
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam289_1]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam291_1]
   mov qword ptr [rbp-1048], rax
   mov qword ptr [rbp-1056], rax
   mov rax, [rbp-1024]
@@ -11071,7 +11120,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost:
   call rt_alloc_fast
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-1088], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam291]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam293]
   mov rdx, [rbp-1088]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -11107,18 +11156,18 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost:
   mov rax, [rbp-1136]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
-  jmp .L279
-  .L278:
+  jmp .L281
+  .L280:
   cmp rbx, 11
-  jne .L309
-  .L278x:
+  jne .L311
+  .L280x:
   mov rdx, [rbp-48]
   mov rax, [rdx+8]
   mov qword ptr [rbp-1152], rax
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam311_2]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam313_2]
   mov qword ptr [rbp-1160], rax
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Host_x46_hostSync_1]
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam320_1]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam322_1]
   mov qword ptr [rbp-1176], rax
   mov qword ptr [rbp-1184], rax
   mov rax, [rbp-1152]
@@ -11135,7 +11184,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost:
   call rt_alloc_fast
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-1216], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam322]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam324]
   mov rdx, [rbp-1216]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -11171,20 +11220,20 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost:
   mov rax, [rbp-1264]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
-  jmp .L310
-  .L309:
+  jmp .L312
+  .L311:
   cmp rbx, 12
-  jne .L340
-  .L309x:
+  jne .L342
+  .L311x:
   mov rdx, [rbp-48]
   mov rax, [rdx+8]
   mov qword ptr [rbp-1280], rax
   mov rax, [rdx+16]
   mov qword ptr [rbp-1288], rax
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam342_2]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam344_2]
   mov qword ptr [rbp-1296], rax
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Host_x46_hostSync_1]
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam351_2]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam353_2]
   mov qword ptr [rbp-1312], rax
   mov qword ptr [rbp-1320], rax
   mov rax, [rbp-1280]
@@ -11203,7 +11252,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost:
   mov rdi, 56
   call rt_alloc_fast
   mov qword ptr [rbp-1360], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam353]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam355]
   mov rdx, [rbp-1360]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -11241,20 +11290,20 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost:
   mov rax, [rbp-1408]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
-  jmp .L341
-  .L340:
+  jmp .L343
+  .L342:
   cmp rbx, 13
-  jne .L371
-  .L340x:
+  jne .L373
+  .L342x:
   mov rdx, [rbp-48]
   mov rax, [rdx+8]
   mov qword ptr [rbp-1424], rax
   mov rax, [rdx+16]
   mov qword ptr [rbp-1432], rax
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam373_2]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam375_2]
   mov qword ptr [rbp-1440], rax
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Host_x46_hostSync_1]
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam382_2]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam384_2]
   mov qword ptr [rbp-1456], rax
   mov qword ptr [rbp-1464], rax
   mov rax, [rbp-1424]
@@ -11273,7 +11322,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost:
   mov rdi, 56
   call rt_alloc_fast
   mov qword ptr [rbp-1504], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam384]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam386]
   mov rdx, [rbp-1504]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -11311,18 +11360,18 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost:
   mov rax, [rbp-1552]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
-  jmp .L372
-  .L371:
+  jmp .L374
+  .L373:
   cmp rbx, 14
-  jne .L402
-  .L371x:
+  jne .L404
+  .L373x:
   mov rdx, [rbp-48]
   mov rax, [rdx+8]
   mov qword ptr [rbp-1568], rax
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam404_2]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam406_2]
   mov qword ptr [rbp-1576], rax
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Host_x46_hostSync_1]
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam413_1]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam415_1]
   mov qword ptr [rbp-1592], rax
   mov qword ptr [rbp-1600], rax
   mov rax, [rbp-1568]
@@ -11339,7 +11388,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost:
   call rt_alloc_fast
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-1632], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam415]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam417]
   mov rdx, [rbp-1632]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -11375,18 +11424,18 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost:
   mov rax, [rbp-1680]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
-  jmp .L403
-  .L402:
+  jmp .L405
+  .L404:
   cmp rbx, 8
-  jne .L438
-  .L402x:
+  jne .L440
+  .L404x:
   mov rdx, [rbp-48]
   mov rax, [rdx+8]
   mov qword ptr [rbp-1696], rax
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam440_2]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam442_2]
   mov qword ptr [rbp-1704], rax
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Host_x46_hostSync_1]
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam449_1]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam451_1]
   mov qword ptr [rbp-1728], rax
   mov rax, [rbp-1696]
   mov qword ptr [rbp-1736], rax
@@ -11404,7 +11453,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-1760], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam451]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam453]
   mov rdx, [rbp-1760]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -11436,18 +11485,18 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost:
   mov rax, [rbp-1808]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
-  jmp .L439
-  .L438:
+  jmp .L441
+  .L440:
   cmp rbx, 9
-  jne .L456
-  .L438x:
+  jne .L458
+  .L440x:
   mov rdx, [rbp-48]
   mov rax, [rdx+8]
   mov qword ptr [rbp-1824], rax
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam458_2]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam460_2]
   mov qword ptr [rbp-1832], rax
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Host_x46_hostSync_1]
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam467_1]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam469_1]
   mov qword ptr [rbp-1848], rax
   mov qword ptr [rbp-1856], rax
   mov rax, [rbp-1824]
@@ -11465,7 +11514,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-1888], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam469]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam471]
   mov rdx, [rbp-1888]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -11499,21 +11548,21 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost:
   mov rax, [rbp-1936]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
-  jmp .L457
-  .L456:
+  jmp .L459
+  .L458:
   cmp rbx, 10
-  jne .L490
-  .L456x:
+  jne .L492
+  .L458x:
   mov rdx, [rbp-48]
   mov rax, [rdx+8]
   mov qword ptr [rbp-1952], rax
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam492_2]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam494_2]
   mov qword ptr [rbp-1960], rax
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam501_2]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam503_2]
   mov qword ptr [rbp-1968], rax
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Host_x46_hostSync_1]
   mov qword ptr [rbp-1976], rax
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam508_1]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam510_1]
   mov qword ptr [rbp-1984], rax
   mov qword ptr [rbp-1992], rax
   mov rax, [rbp-1952]
@@ -11542,7 +11591,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost:
   call rt_alloc_fast
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-2056], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam510]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam512]
   mov rdx, [rbp-2056]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -11578,31 +11627,31 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost:
   mov rax, [rbp-2104]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
-  jmp .L491
-  .L490:
+  jmp .L493
+  .L492:
   call rt_trap_impossible
-  .L491:
-  .L457:
-  .L439:
-  .L403:
-  .L372:
-  .L341:
-  .L310:
-  .L279:
-  .L248:
-  .L217:
-  .L186:
-  .L155:
-  .L124:
-  .L93:
-  .L62:
+  .L493:
+  .L459:
+  .L441:
+  .L405:
+  .L374:
+  .L343:
+  .L312:
+  .L281:
+  .L250:
+  .L219:
+  .L188:
+  .L157:
+  .L126:
+  .L95:
+  .L64:
   mov rsp, rbp
   pop rbp
   add rsp, 8
   pop rbx
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_handleFsHostHost_lam534
-vuna_Base_x46_Effect_x46_Fs_x46_handleFsHostHost_lam534:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_handleFsHostHost_lam536
+vuna_Base_x46_Effect_x46_Fs_x46_handleFsHostHost_lam536:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -11628,8 +11677,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_handleFsHostHost_lam534:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_handleFsHostHost_lam533
-vuna_Base_x46_Effect_x46_Fs_x46_handleFsHostHost_lam533:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_handleFsHostHost_lam535
+vuna_Base_x46_Effect_x46_Fs_x46_handleFsHostHost_lam535:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -11638,7 +11687,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_handleFsHostHost_lam533:
   mov qword ptr [rbp-24], rsi
   call rt_alloc32
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_handleFsHostHost_lam534]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_handleFsHostHost_lam536]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -11655,8 +11704,8 @@ vuna_gv_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost:
   mov rdx, rcx
   mov rcx, r8
   jmp vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost
-.globl vuna_Base_x46_Effect_x46_Fs_x46_handleFsHostHost_lam532
-vuna_Base_x46_Effect_x46_Fs_x46_handleFsHostHost_lam532:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_handleFsHostHost_lam534
+vuna_Base_x46_Effect_x46_Fs_x46_handleFsHostHost_lam534:
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -11674,7 +11723,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_handleFsHostHost_lam532:
   mov rdi, [rbp-16]
   call rt_effect_id
   mov qword ptr [rbp-56], rax
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_handleFsHostHost_lam533_1]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_handleFsHostHost_lam535_1]
   mov qword ptr [rbp-64], rax
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_4]
   mov qword ptr [rbp-72], rax
@@ -11713,7 +11762,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_handleFsHostHost_lam532:
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_handleFsHostHost
 vuna_Base_x46_Effect_x46_Fs_x46_handleFsHostHost:
-  mov rax, 1138
+  mov rax, 1858
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -11721,14 +11770,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_handleFsHostHost:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
-  .L531:
+  .L533:
   mov rdi, 32
   call rt_alloc_fast
   mov qword ptr [rax+32], 0
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_handleFsHostHost_lam532]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_handleFsHostHost_lam534]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -11745,8 +11794,8 @@ vuna_gv_Base_x46_Effect_x46_Fs_x46_handleFsHostHost:
   mov rdi, rsi
   mov rsi, rdx
   jmp vuna_Base_x46_Effect_x46_Fs_x46_handleFsHostHost
-.globl vuna_Base_x46_Effect_x46_Fs_x46_runFsHost_lam536
-vuna_Base_x46_Effect_x46_Fs_x46_runFsHost_lam536:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_runFsHost_lam538
+vuna_Base_x46_Effect_x46_Fs_x46_runFsHost_lam538:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -11781,7 +11830,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_runFsHost_lam536:
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_runFsHost
 vuna_Base_x46_Effect_x46_Fs_x46_runFsHost:
-  mov rax, 1139
+  mov rax, 1859
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -11789,10 +11838,10 @@ vuna_Base_x46_Effect_x46_Fs_x46_runFsHost:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   .p2align 4
-  .L535:
+  .L537:
   call rt_alloc32
   mov qword ptr [rbp-24], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_runFsHost_lam536]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_runFsHost_lam538]
   mov rdx, [rbp-24]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -11804,7 +11853,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_runFsHost:
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsErrorRet
 vuna_Base_x46_Effect_x46_Fs_x46_fsErrorRet:
-  mov rax, 1140
+  mov rax, 1860
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -11812,7 +11861,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsErrorRet:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   .p2align 4
-  .L537:
+  .L539:
   mov rax, [rbp-16]
   mov qword ptr [rbp-24], rax
   call rt_alloc32
@@ -11828,7 +11877,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsErrorRet:
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsErrorOpHR
 vuna_Base_x46_Effect_x46_Fs_x46_fsErrorOpHR:
-  mov rax, 1141
+  mov rax, 1861
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -11838,14 +11887,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsErrorOpHR:
   mov rax, rsi
   mov qword ptr [rbp-32], rdx
   mov rax, rcx
-  .L538:
+  .L540:
   mov rax, [rbp-16]
   mov qword ptr [rbp-48], rax
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-56], rax
   cmp qword ptr [rbp-56], 0
-  jne .L539
+  jne .L541
   mov rdx, [rbp-48]
   mov rax, [rdx+8]
   mov qword ptr [rbp-64], rax
@@ -11871,10 +11920,10 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsErrorOpHR:
   mov rax, [rbp-96]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
-  jmp .L540
-  .L539:
+  jmp .L542
+  .L541:
   call rt_trap_impossible
-  .L540:
+  .L542:
   mov rsp, rbp
   pop rbp
   ret
@@ -11889,8 +11938,8 @@ vuna_gv_Base_x46_Effect_x46_Fs_x46_fsErrorOpHR:
   mov rdx, rcx
   mov rcx, r8
   jmp vuna_Base_x46_Effect_x46_Fs_x46_fsErrorOpHR
-.globl vuna_Base_x46_Effect_x46_Fs_x46_runFsError_lam542
-vuna_Base_x46_Effect_x46_Fs_x46_runFsError_lam542:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_runFsError_lam544
+vuna_Base_x46_Effect_x46_Fs_x46_runFsError_lam544:
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -11947,7 +11996,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_runFsError_lam542:
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_runFsError
 vuna_Base_x46_Effect_x46_Fs_x46_runFsError:
-  mov rax, 1142
+  mov rax, 1862
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -11955,14 +12004,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_runFsError:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
-  .L541:
+  .L543:
   mov rdi, 32
   call rt_alloc_fast
   mov qword ptr [rax+32], 0
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_runFsError_lam542]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_runFsError_lam544]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -11974,8 +12023,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_runFsError:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam547
-vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam547:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam549
+vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam549:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -12001,8 +12050,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam547:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam550
-vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam550:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam552
+vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam552:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -12029,8 +12078,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam550:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam552
-vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam552:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam554
+vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam554:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -12054,8 +12103,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam552:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam554
-vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam554:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam556
+vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam556:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -12077,20 +12126,20 @@ vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam554:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam553
-vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam553:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam555
+vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam555:
   push rbp
   mov rbp, rsp
   sub rsp, 16
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], 0
   mov rax, rsi
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam554_2]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam556_2]
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam556
-vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam556:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam558
+vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam558:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -12120,14 +12169,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam556:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L557
+  jne .L559
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
   mov r11, [rdi]
   call r11
-  jmp .L558
-  .L557:
+  jmp .L560
+  .L559:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -12137,12 +12186,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam556:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L558:
+  .L560:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam555
-vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam555:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam557
+vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam557:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -12163,7 +12212,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam555:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam556]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam558]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -12178,14 +12227,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam555:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L559
+  jne .L561
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L560
-  .L559:
+  jmp .L562
+  .L561:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -12195,24 +12244,24 @@ vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam555:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L560:
+  .L562:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam551
-vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam551:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam553
+vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam553:
   push rbp
   mov rbp, rsp
   sub rsp, 48
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], 0
   mov rax, rsi
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam552_2]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam554_2]
   mov qword ptr [rbp-24], rax
   mov rdi, rax
   call vuna_Base_x46_Effect_x46_Host_x46_hostSync
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam553_1]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam555_1]
   mov qword ptr [rbp-40], rax
   mov rdi, 32
   call rt_alloc_fast
@@ -12220,7 +12269,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam551:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-48], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam555]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam557]
   mov rdx, [rbp-48]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -12232,8 +12281,8 @@ vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam551:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam562
-vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam562:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam564
+vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam564:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -12263,14 +12312,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam562:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L563
+  jne .L565
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
   mov r11, [rdi]
   call r11
-  jmp .L564
-  .L563:
+  jmp .L566
+  .L565:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -12280,12 +12329,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam562:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L564:
+  .L566:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam561
-vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam561:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam563
+vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam563:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -12306,7 +12355,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam561:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam562]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam564]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -12321,14 +12370,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam561:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L565
+  jne .L567
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L566
-  .L565:
+  jmp .L568
+  .L567:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -12338,12 +12387,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam561:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L566:
+  .L568:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam544
-vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam544:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam546
+vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam546:
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -12355,23 +12404,23 @@ vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam544:
   mov rax, [rdx]
   mov qword ptr [rbp-32], rax
   cmp qword ptr [rbp-32], 0
-  jne .L545
+  jne .L547
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov qword ptr [rbp-40], rax
   call rt_alloc32
   mov qword ptr [rbp-48], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam547]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam549]
   mov rdx, [rbp-48]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
   mov rax, [rbp-40]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
-  jmp .L546
-  .L545:
+  jmp .L548
+  .L547:
   cmp qword ptr [rbp-32], 1
-  jne .L548
+  jne .L550
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov qword ptr [rbp-56], rax
@@ -12389,7 +12438,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam544:
   mov qword ptr [rbp-72], rax
   call rt_alloc32
   mov qword ptr [rbp-80], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam550]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam552]
   mov rdx, [rbp-80]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -12400,7 +12449,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam544:
   mov rdi, rax
   call vuna_Base_x46_Effect_x46_Host_x46_hostSync
   mov qword ptr [rbp-96], rax
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam551_1]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam553_1]
   mov qword ptr [rbp-104], rax
   mov rdi, 32
   call rt_alloc_fast
@@ -12408,7 +12457,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam544:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-112], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam561]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam563]
   mov rdx, [rbp-112]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -12417,16 +12466,16 @@ vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam544:
   mov rax, [rbp-104]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
-  jmp .L549
-  .L548:
+  jmp .L551
+  .L550:
   call rt_trap_impossible
-  .L549:
-  .L546:
+  .L551:
+  .L548:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam568
-vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam568:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam570
+vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam570:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -12456,14 +12505,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam568:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L569
+  jne .L571
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
   mov r11, [rdi]
   call r11
-  jmp .L570
-  .L569:
+  jmp .L572
+  .L571:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -12473,12 +12522,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam568:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L570:
+  .L572:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam567
-vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam567:
+.globl vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam569
+vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam569:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -12499,7 +12548,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam567:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam568]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam570]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -12514,14 +12563,14 @@ vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam567:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L571
+  jne .L573
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L572
-  .L571:
+  jmp .L574
+  .L573:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -12531,20 +12580,20 @@ vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam567:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L572:
+  .L574:
   mov rsp, rbp
   pop rbp
   ret
 .globl vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost
 vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost:
-  mov rax, 1143
+  mov rax, 1863
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
-  .L543:
+  .L545:
   lea rax, [rip + .Llit_11]
   mov qword ptr [rbp-24], rax
   mov rax, [rbp-16]
@@ -12553,7 +12602,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost:
   mov rsi, rax
   call vuna_Base_x46_Effect_x46_Fs_x46_runFsError
   mov qword ptr [rbp-40], rax
-  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam544_1]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam546_1]
   mov qword ptr [rbp-48], rax
   mov rdi, 32
   call rt_alloc_fast
@@ -12561,7 +12610,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-56], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam567]
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam569]
   mov rdx, [rbp-56]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2

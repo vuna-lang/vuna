@@ -62,7 +62,7 @@ vuna_Base_x46_Effect_x46_Console_x46_consolePrint_lam1:
   ret
 .globl vuna_Base_x46_Effect_x46_Console_x46_consolePrint
 vuna_Base_x46_Effect_x46_Console_x46_consolePrint:
-  mov rax, 6844
+  mov rax, 6622
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -144,7 +144,7 @@ vuna_Base_x46_Effect_x46_Console_x46_consoleEprint_lam3:
   ret
 .globl vuna_Base_x46_Effect_x46_Console_x46_consoleEprint
 vuna_Base_x46_Effect_x46_Console_x46_consoleEprint:
-  mov rax, 6845
+  mov rax, 6623
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -914,7 +914,7 @@ vuna_Base_x46_Effect_x46_Console_x46_consoleOpHILib_lam43:
   ret
 .globl vuna_Base_x46_Effect_x46_Console_x46_consoleOpHILib
 vuna_Base_x46_Effect_x46_Console_x46_consoleOpHILib:
-  mov rax, 6846
+  mov rax, 6624
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1163,7 +1163,7 @@ vuna_Base_x46_Effect_x46_Console_x46_handleConsoleHostHost_lam49:
   ret
 .globl vuna_Base_x46_Effect_x46_Console_x46_handleConsoleHostHost
 vuna_Base_x46_Effect_x46_Console_x46_handleConsoleHostHost:
-  mov rax, 6847
+  mov rax, 6625
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1231,7 +1231,7 @@ vuna_Base_x46_Effect_x46_Console_x46_runConsoleHost_lam53:
   ret
 .globl vuna_Base_x46_Effect_x46_Console_x46_runConsoleHost
 vuna_Base_x46_Effect_x46_Console_x46_runConsoleHost:
-  mov rax, 6848
+  mov rax, 6626
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp

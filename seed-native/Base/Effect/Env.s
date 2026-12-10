@@ -62,7 +62,7 @@ vuna_Base_x46_Effect_x46_Env_x46_envGetEnv_lam1:
   ret
 .globl vuna_Base_x46_Effect_x46_Env_x46_envGetEnv
 vuna_Base_x46_Effect_x46_Env_x46_envGetEnv:
-  mov rax, 2251
+  mov rax, 2022
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -137,7 +137,7 @@ vuna_Base_x46_Effect_x46_Env_x46_envGetCwd_lam3:
   ret
 .globl vuna_Base_x46_Effect_x46_Env_x46_envGetCwd
 vuna_Base_x46_Effect_x46_Env_x46_envGetCwd:
-  mov rax, 2252
+  mov rax, 2023
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -206,7 +206,7 @@ vuna_Base_x46_Effect_x46_Env_x46_envExecPath_lam5:
   ret
 .globl vuna_Base_x46_Effect_x46_Env_x46_envExecPath
 vuna_Base_x46_Effect_x46_Env_x46_envExecPath:
-  mov rax, 2253
+  mov rax, 2024
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -282,7 +282,7 @@ vuna_Base_x46_Effect_x46_Env_x46_envRealPath_lam7:
   ret
 .globl vuna_Base_x46_Effect_x46_Env_x46_envRealPath
 vuna_Base_x46_Effect_x46_Env_x46_envRealPath:
-  mov rax, 2254
+  mov rax, 2025
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1483,7 +1483,7 @@ vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam74:
   ret
 .globl vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost
 vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost:
-  mov rax, 2255
+  mov rax, 2026
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -1806,7 +1806,7 @@ vuna_Base_x46_Effect_x46_Env_x46_handleEnvHostHost_lam80:
   ret
 .globl vuna_Base_x46_Effect_x46_Env_x46_handleEnvHostHost
 vuna_Base_x46_Effect_x46_Env_x46_handleEnvHostHost:
-  mov rax, 2256
+  mov rax, 2027
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1874,7 +1874,7 @@ vuna_Base_x46_Effect_x46_Env_x46_runEnvHost_lam84:
   ret
 .globl vuna_Base_x46_Effect_x46_Env_x46_runEnvHost
 vuna_Base_x46_Effect_x46_Env_x46_runEnvHost:
-  mov rax, 2257
+  mov rax, 2028
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp

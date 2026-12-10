@@ -15,7 +15,7 @@
 .section .text
 .globl vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irFloatLitNegative
 vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irFloatLitNegative:
-  mov rax, 7152
+  mov rax, 6861
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -45,7 +45,7 @@ vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irFloatLitNegative:
   jmp rt_eq_int
 .globl vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irDropFirstChar
 vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irDropFirstChar:
-  mov rax, 7153
+  mov rax, 6862
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -79,7 +79,7 @@ vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irDropFirstChar:
   ret
 .globl vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irStrDropFirst
 vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irStrDropFirst:
-  mov rax, 7154
+  mov rax, 6863
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -100,7 +100,7 @@ vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irStrDropFirst:
   jmp rt_strPack
 .globl vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irStripZerosGo
 vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irStripZerosGo:
-  mov rax, 7155
+  mov rax, 6864
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -163,7 +163,7 @@ vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irStripZerosGo:
   ret
 .globl vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irStripLeadingZeros
 vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irStripLeadingZeros:
-  mov rax, 7156
+  mov rax, 6865
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -184,7 +184,7 @@ vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irStripLeadingZeros:
   jmp rt_strPack
 .globl vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irFloatIntDigitsOf
 vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irFloatIntDigitsOf:
-  mov rax, 7157
+  mov rax, 6866
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -260,7 +260,7 @@ vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irFloatIntDigitsOf:
   ret
 .globl vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irDigitGeGo
 vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irDigitGeGo:
-  mov rax, 7158
+  mov rax, 6867
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -368,7 +368,7 @@ vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irDigitGeGo:
   ret
 .globl vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irDigitsGe
 vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irDigitsGe:
-  mov rax, 7159
+  mov rax, 6868
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -413,13 +413,13 @@ vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irDigitsGe:
   jmp vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irDigitGeGo
 .globl vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irFloatOverflowMidDigits
 vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irFloatOverflowMidDigits:
-  mov rax, 7160
+  mov rax, 6869
   mov [rip + rt_alloc_owner], rax
   lea rax, [rip + .Llit_1]
   ret
 .globl vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irFloatLitOverflows
 vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irFloatLitOverflows:
-  mov rax, 7161
+  mov rax, 6870
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -440,7 +440,7 @@ vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irFloatLitOverflows:
   jmp vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irDigitsGe
 .globl vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irFloatLitText
 vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irFloatLitText:
-  mov rax, 7162
+  mov rax, 6871
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp

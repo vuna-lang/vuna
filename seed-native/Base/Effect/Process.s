@@ -104,7 +104,7 @@ vuna_Base_x46_Effect_x46_Process_x46_selfArgs_lam1:
   ret
 .globl vuna_Base_x46_Effect_x46_Process_x46_selfArgs
 vuna_Base_x46_Effect_x46_Process_x46_selfArgs:
-  mov rax, 2258
+  mov rax, 2029
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -180,7 +180,7 @@ vuna_Base_x46_Effect_x46_Process_x46_selfExit_lam3:
   ret
 .globl vuna_Base_x46_Effect_x46_Process_x46_selfExit
 vuna_Base_x46_Effect_x46_Process_x46_selfExit:
-  mov rax, 2259
+  mov rax, 2030
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -267,7 +267,7 @@ vuna_Base_x46_Effect_x46_Process_x46_childRunIn_lam5:
   ret
 .globl vuna_Base_x46_Effect_x46_Process_x46_childRunIn
 vuna_Base_x46_Effect_x46_Process_x46_childRunIn:
-  mov rax, 2260
+  mov rax, 2031
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -351,7 +351,7 @@ vuna_Base_x46_Effect_x46_Process_x46_childSpawn_lam7:
   ret
 .globl vuna_Base_x46_Effect_x46_Process_x46_childSpawn
 vuna_Base_x46_Effect_x46_Process_x46_childSpawn:
-  mov rax, 2261
+  mov rax, 2032
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -433,7 +433,7 @@ vuna_Base_x46_Effect_x46_Process_x46_childWait_lam9:
   ret
 .globl vuna_Base_x46_Effect_x46_Process_x46_childWait
 vuna_Base_x46_Effect_x46_Process_x46_childWait:
-  mov rax, 2262
+  mov rax, 2033
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -515,7 +515,7 @@ vuna_Base_x46_Effect_x46_Process_x46_processFail_lam11:
   ret
 .globl vuna_Base_x46_Effect_x46_Process_x46_processFail
 vuna_Base_x46_Effect_x46_Process_x46_processFail:
-  mov rax, 2263
+  mov rax, 2034
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -544,7 +544,7 @@ vuna_Base_x46_Effect_x46_Process_x46_processFail:
   ret
 .globl vuna_Base_x46_Effect_x46_Process_x46_processErrorOfCode
 vuna_Base_x46_Effect_x46_Process_x46_processErrorOfCode:
-  mov rax, 2264
+  mov rax, 2035
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -620,7 +620,7 @@ vuna_Base_x46_Effect_x46_Process_x46_processErrorOfCode:
   ret
 .globl vuna_Base_x46_Effect_x46_Process_x46_processErrorText
 vuna_Base_x46_Effect_x46_Process_x46_processErrorText:
-  mov rax, 2265
+  mov rax, 2036
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -770,7 +770,7 @@ vuna_Base_x46_Effect_x46_Process_x46_processHostStatus_lam28:
   ret
 .globl vuna_Base_x46_Effect_x46_Process_x46_processHostStatus
 vuna_Base_x46_Effect_x46_Process_x46_processHostStatus:
-  mov rax, 2266
+  mov rax, 2037
   mov [rip + rt_alloc_owner], rax
   lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processHostStatus_lam28_2]
   ret
@@ -6609,7 +6609,7 @@ vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam324:
   ret
 .globl vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost
 vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost:
-  mov rax, 2267
+  mov rax, 2038
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -7466,7 +7466,7 @@ vuna_Base_x46_Effect_x46_Process_x46_handleProcessHostWithHost_lam343:
   ret
 .globl vuna_Base_x46_Effect_x46_Process_x46_handleProcessHostWithHost
 vuna_Base_x46_Effect_x46_Process_x46_handleProcessHostWithHost:
-  mov rax, 2268
+  mov rax, 2039
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -7534,7 +7534,7 @@ vuna_Base_x46_Effect_x46_Process_x46_runProcessHost_lam347:
   ret
 .globl vuna_Base_x46_Effect_x46_Process_x46_runProcessHost
 vuna_Base_x46_Effect_x46_Process_x46_runProcessHost:
-  mov rax, 2269
+  mov rax, 2040
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -7557,7 +7557,7 @@ vuna_Base_x46_Effect_x46_Process_x46_runProcessHost:
   ret
 .globl vuna_Base_x46_Effect_x46_Process_x46_processErrorRet
 vuna_Base_x46_Effect_x46_Process_x46_processErrorRet:
-  mov rax, 2270
+  mov rax, 2041
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -7581,7 +7581,7 @@ vuna_Base_x46_Effect_x46_Process_x46_processErrorRet:
   ret
 .globl vuna_Base_x46_Effect_x46_Process_x46_processErrorOpHR
 vuna_Base_x46_Effect_x46_Process_x46_processErrorOpHR:
-  mov rax, 2271
+  mov rax, 2042
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -7700,7 +7700,7 @@ vuna_Base_x46_Effect_x46_Process_x46_runProcessError_lam353:
   ret
 .globl vuna_Base_x46_Effect_x46_Process_x46_runProcessError
 vuna_Base_x46_Effect_x46_Process_x46_runProcessError:
-  mov rax, 2272
+  mov rax, 2043
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -8290,7 +8290,7 @@ vuna_Base_x46_Effect_x46_Process_x46_runProcessErrorHost_lam378:
   ret
 .globl vuna_Base_x46_Effect_x46_Process_x46_runProcessErrorHost
 vuna_Base_x46_Effect_x46_Process_x46_runProcessErrorHost:
-  mov rax, 2273
+  mov rax, 2044
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp

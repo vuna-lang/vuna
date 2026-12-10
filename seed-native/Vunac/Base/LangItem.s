@@ -228,7 +228,7 @@
 .section .text
 .globl vuna_Vunac_x46_Base_x46_LangItem_x46_langItemText
 vuna_Vunac_x46_Base_x46_LangItem_x46_langItemText:
-  mov rax, 303
+  mov rax, 295
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8

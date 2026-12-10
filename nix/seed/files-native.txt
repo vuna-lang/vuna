@@ -62,11 +62,6 @@ Vuna/Target/Native/Repr.s
 Vuna/Target/Native/Runtime.s
 Vuna/Target/Native/Select.s
 Vuna/Target/Native/Specialize.s
-Vuna/Target/Ocaml/Decl.s
-Vuna/Target/Ocaml/Render.s
-Vuna/Target/Ocaml/RuntimeSym.s
-Vuna/Target/Ocaml/Term.s
-Vuna/Target/Ocaml/UnitGen.s
 Vunac/Base/Capabilities.s
 Vunac/Base/Check.s
 Vunac/Base/CompilerObs.s
@@ -116,7 +111,6 @@ Vunac/Driver/CompilerCli.s
 Vunac/Driver/Dt/BuiltinElab.s
 Vunac/Driver/Dt/Check.s
 Vunac/Driver/Dt/ElabStart.s
-Vunac/Driver/Dt/Emit.s
 Vunac/Driver/Dt/Load.s
 Vunac/Driver/Dt/Materialize.s
 Vunac/Driver/Dt/Seal.s
@@ -128,8 +122,6 @@ Vunac/Driver/Graph.s
 Vunac/Driver/Iface.s
 Vunac/Driver/NativeBuild.s
 Vunac/Driver/Owner.s
-Vunac/Driver/Split.s
-Vunac/Driver/SplitGen.s
 Vunac/Driver/Target.s
 Vunac/Elab/BuiltinEnv.s
 Vunac/Elab/Canonical.s

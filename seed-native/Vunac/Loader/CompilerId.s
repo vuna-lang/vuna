@@ -33,19 +33,19 @@
 .section .text
 .globl vuna_Vunac_x46_Loader_x46_CompilerId_x46_buildIdFileName
 vuna_Vunac_x46_Loader_x46_CompilerId_x46_buildIdFileName:
-  mov rax, 5855
+  mov rax, 4150
   mov [rip + rt_alloc_owner], rax
   lea rax, [rip + .Llit_0]
   ret
 .globl vuna_Vunac_x46_Loader_x46_CompilerId_x46_buildIdSchema
 vuna_Vunac_x46_Loader_x46_CompilerId_x46_buildIdSchema:
-  mov rax, 5856
+  mov rax, 4151
   mov [rip + rt_alloc_owner], rax
   lea rax, [rip + .Llit_1]
   ret
 .globl vuna_Vunac_x46_Loader_x46_CompilerId_x46_sourceFrag
 vuna_Vunac_x46_Loader_x46_CompilerId_x46_sourceFrag:
-  mov rax, 5857
+  mov rax, 4152
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -83,30 +83,32 @@ vuna_Vunac_x46_Loader_x46_CompilerId_x46_compilerIdOf_lam2:
   mov rbp, rsp
   sub rsp, 64
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-64], 0
   mov qword ptr [rbp-16], rsi
   mov qword ptr [rbp-24], rdx
-  mov rax, rsi
+  mov rax, [rip + rt_caf_Ord_a2c7c5ae522c2e5b_Core_x36_46_x36_String]
   mov qword ptr [rbp-32], rax
-  mov rdi, rax
-  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
+  mov rax, rsi
   mov qword ptr [rbp-40], rax
-  mov rax, [rbp-24]
-  mov qword ptr [rbp-48], rax
   mov rdi, rax
   call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
+  mov qword ptr [rbp-48], rax
+  mov rax, [rbp-24]
   mov qword ptr [rbp-56], rax
-  mov rdi, [rbp-40]
-  mov rsi, rax
+  mov rdi, rax
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
+  mov qword ptr [rbp-64], rax
+  mov rdi, [rbp-32]
+  mov rsi, [rbp-48]
+  mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Core_x46__x60__x61__x36_s9361
+  jmp vuna_Core_x46__x60__x61_
   mov rsp, rbp
   pop rbp
   ret
 .globl vuna_Vunac_x46_Loader_x46_CompilerId_x46_compilerIdOf
 vuna_Vunac_x46_Loader_x46_CompilerId_x46_compilerIdOf:
-  mov rax, 5858
+  mov rax, 4153
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -158,7 +160,7 @@ vuna_Vunac_x46_Loader_x46_CompilerId_x46_compilerIdOf:
   jmp vuna_Vunac_x46_Loader_x46_ContentAddress_x46_addrOf
 .globl vuna_Vunac_x46_Loader_x46_CompilerId_x46_textHashOf
 vuna_Vunac_x46_Loader_x46_CompilerId_x46_textHashOf:
-  mov rax, 5859
+  mov rax, 4154
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -173,7 +175,7 @@ vuna_Vunac_x46_Loader_x46_CompilerId_x46_textHashOf:
   jmp vuna_Vunac_x46_Base_x46_Hash_x46_contentKey
 .globl vuna_Vunac_x46_Loader_x46_CompilerId_x46_fingerprintOfStat
 vuna_Vunac_x46_Loader_x46_CompilerId_x46_fingerprintOfStat:
-  mov rax, 5860
+  mov rax, 4155
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -214,7 +216,7 @@ vuna_Vunac_x46_Loader_x46_CompilerId_x46_fingerprintOfStat:
   jmp vuna_Vunac_x46_Loader_x46_CompilerId_x46_textHashOf
 .globl vuna_Vunac_x46_Loader_x46_CompilerId_x46_cacheTagFileName
 vuna_Vunac_x46_Loader_x46_CompilerId_x46_cacheTagFileName:
-  mov rax, 5861
+  mov rax, 4156
   mov [rip + rt_alloc_owner], rax
   lea rax, [rip + .Llit_4]
   ret
@@ -633,7 +635,7 @@ vuna_Vunac_x46_Loader_x46_CompilerId_x46_readFirstBuildId_lam29:
   ret
 .globl vuna_Vunac_x46_Loader_x46_CompilerId_x46_readFirstBuildId
 vuna_Vunac_x46_Loader_x46_CompilerId_x46_readFirstBuildId:
-  mov rax, 5862
+  mov rax, 4157
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -971,7 +973,7 @@ vuna_Vunac_x46_Loader_x46_CompilerId_x46_readNamedNear_lam31:
   ret
 .globl vuna_Vunac_x46_Loader_x46_CompilerId_x46_readNamedNear
 vuna_Vunac_x46_Loader_x46_CompilerId_x46_readNamedNear:
-  mov rax, 5863
+  mov rax, 4158
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1038,7 +1040,7 @@ vuna_Vunac_x46_Loader_x46_CompilerId_x46_readBuildIdNear_lam37:
   ret
 .globl vuna_Vunac_x46_Loader_x46_CompilerId_x46_readBuildIdNear
 vuna_Vunac_x46_Loader_x46_CompilerId_x46_readBuildIdNear:
-  mov rax, 5864
+  mov rax, 4159
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2144,7 +2146,7 @@ vuna_Vunac_x46_Loader_x46_CompilerId_x46_compilerTagEff_lam86:
   ret
 .globl vuna_Vunac_x46_Loader_x46_CompilerId_x46_compilerTagEff
 vuna_Vunac_x46_Loader_x46_CompilerId_x46_compilerTagEff:
-  mov rax, 5865
+  mov rax, 4160
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -2745,7 +2747,7 @@ vuna_Vunac_x46_Loader_x46_CompilerId_x46_cacheTagEff_lam116:
   ret
 .globl vuna_Vunac_x46_Loader_x46_CompilerId_x46_cacheTagEff
 vuna_Vunac_x46_Loader_x46_CompilerId_x46_cacheTagEff:
-  mov rax, 5866
+  mov rax, 4161
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp

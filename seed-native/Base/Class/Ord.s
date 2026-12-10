@@ -2,7 +2,7 @@
 .section .text
 .globl vuna_Base_x46_Class_x46_Ord_x46_max
 vuna_Base_x46_Class_x46_Ord_x46_max:
-  mov rax, 88
+  mov rax, 81
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp

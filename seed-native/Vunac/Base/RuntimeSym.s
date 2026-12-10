@@ -612,7 +612,7 @@
 .section .text
 .globl vuna_Vunac_x46_Base_x46_RuntimeSym_x46_irRtContractSymText
 vuna_Vunac_x46_Base_x46_RuntimeSym_x46_irRtContractSymText:
-  mov rax, 300
+  mov rax, 292
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -2052,13 +2052,13 @@ vuna_Vunac_x46_Base_x46_RuntimeSym_x46_irRtContractSymText:
   ret
 .globl vuna_Vunac_x46_Base_x46_RuntimeSym_x46_irRtContractAllSyms
 vuna_Vunac_x46_Base_x46_RuntimeSym_x46_irRtContractAllSyms:
-  mov rax, 301
+  mov rax, 293
   mov [rip + rt_alloc_owner], rax
-  mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9334]
+  mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9043]
   ret
 .globl vuna_Vunac_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf
 vuna_Vunac_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
-  mov rax, 302
+  mov rax, 294
   mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
@@ -2105,7 +2105,7 @@ vuna_Vunac_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   call rt_alloc16
   mov qword ptr [rbp-40], rax
   mov rdx, rax
-  mov qword ptr [rdx], 3
+  mov qword ptr [rdx], 2
   mov rax, rdx
   jmp .L419
   .L418:
@@ -3001,7 +3001,7 @@ vuna_Vunac_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   call rt_alloc16
   mov qword ptr [rbp-224], rax
   mov rdx, rax
-  mov qword ptr [rdx], 3
+  mov qword ptr [rdx], 2
   mov rax, rdx
   jmp .L687
   .L686:
@@ -3161,7 +3161,7 @@ vuna_Vunac_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   call rt_alloc16
   mov qword ptr [rbp-232], rax
   mov rdx, rax
-  mov qword ptr [rdx], 3
+  mov qword ptr [rdx], 2
   mov rax, rdx
   jmp .L739
   .L738:
@@ -3171,7 +3171,7 @@ vuna_Vunac_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   call rt_alloc16
   mov qword ptr [rbp-240], rax
   mov rdx, rax
-  mov qword ptr [rdx], 3
+  mov qword ptr [rdx], 2
   mov rax, rdx
   jmp .L741
   .L740:
