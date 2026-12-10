@@ -1,0 +1,5 @@
+[package]
+name = "context-ad-hoc"
+
+[dependencies]
+vuna-base = "../../../../../../../packages/base"

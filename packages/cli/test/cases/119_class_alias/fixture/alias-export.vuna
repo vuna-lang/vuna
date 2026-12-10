@@ -1,0 +1,11 @@
+data Color : Type where
+  Red : Color
+
+export class P a where
+  p : a -> Int
+
+instance P Color where
+  p _ = 1
+
+main : Int
+main = p Red

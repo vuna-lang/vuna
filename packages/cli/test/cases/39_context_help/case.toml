@@ -1,0 +1,14 @@
+[case]
+id = "steps_native/39_context_help"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" help 2>&1"]
+merge = true
+exit = 0
+out-not-contains = ["--root", "--split", "seed"]

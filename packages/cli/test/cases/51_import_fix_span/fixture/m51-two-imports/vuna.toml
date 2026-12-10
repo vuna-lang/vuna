@@ -1,0 +1,5 @@
+[package]
+name = "m51-two-imports"
+
+[dependencies]
+vuna-base = "../../../../../../../packages/base"
