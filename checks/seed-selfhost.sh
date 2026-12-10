@@ -76,13 +76,13 @@ sh nix/seed/tcb-check.sh nix/seed/forbidden.txt "$OUT/s2"
 
 # 行为抽查：stage1 编译器（DT split codegen）编译并运行一个程序。
 # compile 产目录（Main.ml + build.sh），用 build.sh 链接出可执行文件。
-cp packages/vunac/test/corpus/run/12_fact.vuna "$OUT/fact.vuna"
+cp packages/vunac/test/cases/run/family/12_fact/12_fact.vuna "$OUT/fact.vuna"
 "$OUT/vuna-stage1" compile "$OUT/fact.vuna" "$OUT/fact"
 sh "$OUT/fact/build.sh" fact
 test "$("$OUT/fact/fact")" = "120"
 
 # DT 行为抽查：Pi 类型与擦除 codegen（唯一 codegen 路径）在 seed 构建的 stage1 上可用。
-cp packages/vunac/test/corpus/dt/01_id.vuna "$OUT/dt_id.vuna"
+cp packages/vunac/test/cases/dt/family/01_id/01_id.vuna "$OUT/dt_id.vuna"
 "$OUT/vuna-stage1" compile "$OUT/dt_id.vuna" "$OUT/dt_id"
 sh "$OUT/dt_id/build.sh" dt_id
 test "$("$OUT/dt_id/dt_id")" = "42"

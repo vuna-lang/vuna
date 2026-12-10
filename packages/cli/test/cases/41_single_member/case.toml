@@ -8,12 +8,12 @@ areas = ["toolchain", "tests"]
 timeout = 300
 
 [[observe]]
-exec = ["$VUNA", "check", "$VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m41_virtual_ws_single"]
+exec = ["$VUNA", "check", "$VUNA_SUITE_ROOT/packages/cli/test/cases/packages/m41_virtual_ws_single"]
 merge = true
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "test", "$VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m41_virtual_ws_single"]
+exec = ["$VUNA", "test", "$VUNA_SUITE_ROOT/packages/cli/test/cases/packages/m41_virtual_ws_single"]
 merge = true
 exit = 0
 out-contains = ["pass wmonly/typed/Typed/Smoke.vuna", "0 failed"]

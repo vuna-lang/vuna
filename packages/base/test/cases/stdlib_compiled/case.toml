@@ -1,0 +1,11 @@
+[case]
+id = "stdlib"
+cost = "standard"
+areas = ["base", "codegen-native", "codegen-ocaml", "codegen-wasm", "ir", "runtime"]
+matrix = "pure-cross"
+tags = ["stdlib"]
+
+[family]
+kind = "auto"
+entry = "${case_name}.vuna"
+check = false

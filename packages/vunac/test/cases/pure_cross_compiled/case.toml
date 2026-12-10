@@ -1,0 +1,12 @@
+[case]
+id = "pure_cross"
+cost = "standard"
+areas = ["codegen-native", "codegen-ocaml", "codegen-wasm", "compiler-core", "ir"]
+matrix = "pure-cross"
+tags = ["parity"]
+
+[family]
+kind = "auto"
+entry = "${case_name}.vuna"
+interp = false
+check = true

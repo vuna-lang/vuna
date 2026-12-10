@@ -1,2 +1,0 @@
-corpus/lint/23_filter_order.vuna:9:8: [LN_NatLiteral] nat-literal: nat construction can be written as `1`
-corpus/lint/23_filter_order.vuna:10:8: [LN_NatLiteral] nat-literal: nat construction can be written as `0`

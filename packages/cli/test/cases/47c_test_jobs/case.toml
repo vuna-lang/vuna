@@ -11,7 +11,7 @@ root = "repo"
 timeout = 300
 
 [[observe]]
-exec = ["sh", "-c", "for src in $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m38_test_jobs $VUNA_SUITE_ROOT/packages/cli/test/corpus/test-m30; do name=$(basename \"$src\"); dst=\"$TMPDIR/$name\"; rm -rf \"$dst\"; cp -r \"$src\" \"$dst\"; find \"$dst\" -name vuna.toml -exec sed -i 's|^vuna-base = .*|vuna-base = \"'\"$VUNA_BASE\"'\"|; s|^vuna-test = .*|vuna-test = \"'\"$VUNA_SUITE_ROOT/packages/test\"'\"|' {} +; done"]
+exec = ["sh", "-c", "for src in $VUNA_SUITE_ROOT/packages/cli/test/cases/packages/m38_test_jobs $VUNA_SUITE_ROOT/packages/cli/test/cases/test-m30; do name=$(basename \"$src\"); dst=\"$TMPDIR/$name\"; rm -rf \"$dst\"; cp -r \"$src\" \"$dst\"; find \"$dst\" -name vuna.toml -exec sed -i 's|^vuna-base = .*|vuna-base = \"'\"$VUNA_BASE\"'\"|; s|^vuna-test = .*|vuna-test = \"'\"$VUNA_SUITE_ROOT/packages/test\"'\"|' {} +; done"]
 merge = true
 timeout = 300
 exit = 0

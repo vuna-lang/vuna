@@ -1,0 +1,12 @@
+[case]
+id = "type_modules"
+cost = "fast"
+areas = ["compiler-core", "compiler-frontend"]
+matrix = "tool"
+tags = ["types", "modules"]
+
+[family]
+kind = "auto"
+entry = "app/Main.vuna"
+interp = false
+check = true

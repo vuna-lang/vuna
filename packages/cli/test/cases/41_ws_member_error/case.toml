@@ -8,7 +8,7 @@ areas = ["toolchain", "tests"]
 timeout = 300
 
 [[observe]]
-exec = ["$VUNA", "check", "$VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m30_ws_member_error"]
+exec = ["$VUNA", "check", "$VUNA_SUITE_ROOT/packages/cli/test/cases/packages/m30_ws_member_error"]
 merge = true
 exit = "nonzero"
 out-contains = ["[bad]"]

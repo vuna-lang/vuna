@@ -1,0 +1,10 @@
+[case]
+id = "fix"
+cost = "fast"
+areas = ["toolchain"]
+matrix = "tool"
+tags = ["lint", "fix"]
+
+[family]
+kind = "fix"
+entry = "${case_name}.vuna"

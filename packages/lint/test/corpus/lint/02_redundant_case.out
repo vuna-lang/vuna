@@ -1,1 +1,0 @@
-corpus/lint/02_redundant_case.vuna:2:3: [LN_DispatchLift] dispatch-lift: dispatch on `p` can be lifted into the enclosing pattern

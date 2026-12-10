@@ -36,7 +36,7 @@ out-contains = ["severity: warning", "phase: usage"]
 exec = ["sh", "-c", "\"$VUNA_DEV\" errors explain TC_TypeMismatch"]
 merge = true
 exit = 0
-out-contains = ["example: corpus/"]
+out-contains = ["example: cases/"]
 
 [[observe]]
 exec = ["sh", "-c", "\"$VUNA_DEV\" errors explain --json TC_TypeMismatch"]

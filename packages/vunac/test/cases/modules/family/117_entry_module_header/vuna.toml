@@ -1,0 +1,6 @@
+# 入口文件的模块表头（带导出表）在 loader 阶段被拒绝（LD_ModuleHeaderInEntryFile）。
+[package]
+name = "fix-117-entry-module-header"
+
+[dependencies]
+vuna-base = "../../../../../../../packages/base"

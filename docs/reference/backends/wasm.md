@@ -207,7 +207,7 @@ thunk 应用到 unit 后返回，不产生计时数据。wasm 产物上 `VUNA_OB
   作用域回到条件后的基线）。`gsNextLam` 与函数表单调累加，`mergeArmState` 按名字取并集。
   若两臂都从条件后的状态起步，两臂各自的 lambda 会拿到同一个 `$lamN`，后一臂的闭包函数在
   按名去重时被丢掉，else 臂的 `ref.func` 便指向 then 臂的函数体。回归夹具：
-  `packages/vunac/test/corpus/pure_cross/49_if_branch_closures.vuna`（期望 `11110`），由
+  `packages/vunac/test/cases/pure_cross/family/49_if_branch_closures/49_if_branch_closures.vuna`（期望 `11110`），由
   suite 的 `pure-cross` 分类对拍三端。
 - 闭包函数先插到 `gsFuncs` 头部、装配时 reverse；elem 名字同样 reverse 后追加固定的
   `$rt_effThunk` / `$rt_effResumeClo`。`$lam<n>` 只由生成顺序决定且不复用。
@@ -223,7 +223,7 @@ thunk 应用到 unit 后返回，不产生计时数据。wasm 产物上 `VUNA_OB
   `Nothing`、cwd 恒 `/`、stdin 能力告警）。
 - 共享语义（含 handler / 续延 / abort / 嵌套 / 宿主 console / 高阶 API）由 suite 的
   `pure-cross` 分类对拍三端（OCaml 是语义 oracle）；新增共享能力先加
-  `packages/vunac/test/corpus/pure_cross/` 夹具，再实现两个后端。
+  `packages/vunac/test/cases/pure_cross/` 夹具，再实现两个后端。
 - 引擎支持矩阵由 `packages/vunac/test/Typed/WasmEngineProbe.vuna` 锁住：纯程序、内建宿主效应、用户 handler 与
   作用域 handler 的产物都在默认配置下可编译运行。
 - 宿主（`wasm-host/`）由 `packages/vunac/test/Typed/WasmJsHost.vuna` 冒烟：同一份 `.wasm` 在 Node（V8）上的

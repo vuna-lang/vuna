@@ -1,5 +1,0 @@
-[package]
-name = "fix-99-name-collision"
-
-[dependencies]
-vuna-base = "../../../../../../packages/base"

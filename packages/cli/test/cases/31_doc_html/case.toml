@@ -12,7 +12,7 @@ root = "repo"
 timeout = 300
 
 [[observe]]
-input-package = "packages/toolchain/test/corpus/doc/02_html"
+input-package = "packages/toolchain/test/cases/doc/02_html"
 params = { op = "html" }
 exit = 0
 out-contains = [
@@ -33,23 +33,23 @@ out-contains = [
 out-not-contains = ["普通注释", "_hidden", "src='http", "href='http"]
 
 [[observe]]
-input-package = "packages/toolchain/test/corpus/doc/02_html"
+input-package = "packages/toolchain/test/cases/doc/02_html"
 params = { op = "deterministic" }
 exit = 0
 
 [[observe]]
-input-package = "packages/toolchain/test/corpus/doc/02_html"
+input-package = "packages/toolchain/test/cases/doc/02_html"
 params = { op = "check-ok" }
 exit = 0
 out-contains = ["docstrings ok"]
 
 [[observe]]
-input-package = "packages/toolchain/test/corpus/doc/02_html"
+input-package = "packages/toolchain/test/cases/doc/02_html"
 params = { op = "package-ok" }
 exit = 0
 
 [[observe]]
-input-package = "packages/toolchain/test/corpus/doc/02_html"
+input-package = "packages/toolchain/test/cases/doc/02_html"
 params = { op = "package-missing" }
 exit = 2
 out-contains = ["no such package"]

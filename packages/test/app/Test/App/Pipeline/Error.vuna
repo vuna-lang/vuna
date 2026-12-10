@@ -26,8 +26,10 @@ errorBody env timeout caseId source diagPath wantInterp wantCheck wantCompile =
   do
     start <- TEnv.hostClockNow
     expectedR <- Diag.expectKeysOf env diagPath
+    hasManifest <- Action.pathExists "${Vuna.Toolkit.Cli.Args.parentOf diagPath}/vuna.toml"
+    let packageMode = hasManifest || expectPkgCode expectedR
     actualR <-
-      if endsWith "expected.diag.json" diagPath then
+      if endsWith "expected.diag.json" diagPath && packageMode then
         Action.checkPackage (Vuna.Toolkit.Cli.Args.parentOf diagPath)
       else if wantCheck then Action.check source else compileFresh env source caseId
     interpR <- if wantInterp then Action.interp source else pure (Judge.skippedCheck "interp off")
@@ -54,6 +56,17 @@ errorBody env timeout caseId source diagPath wantInterp wantCheck wantCompile =
     Judge.recordAll
       (append [Judge.withinBudgetExpectation timeout start end "error case"] $ append (TObserve.stagesExpectations stages) $ Diag.keyExpectations env diagPath expectedR actualR)
     if env.envBlessDiag then blessIfAny env diagPath actualR else pure MkUnit
+
+-- | 内部：期望里是否有包级诊断（`PKG_*`）；缺 manifest 的负例没有 `vuna.toml`，
+-- 不能只靠文件存在性判断包模式。
+expectPkgCode : Check (List String) -> Bool
+expectPkgCode (OkC keys) = anyKey keys
+expectPkgCode (ErrC _) = False
+
+-- | 内部：任一键以 `error|PKG_` 开头。
+anyKey : List String -> Bool
+anyKey [] = False
+anyKey (k :: rest) = if startsWith "error|PKG_" k then True else anyKey rest
 
 -- | 内部：清空输出目录后进程内 compile，并取出 compile 诊断。
 compileFresh : VEnv.Env -> String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check (List Diagnostic))

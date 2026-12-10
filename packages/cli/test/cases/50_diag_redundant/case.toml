@@ -11,19 +11,19 @@ root = "repo"
 timeout = 300
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" check -W $VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_err/41_redundant_ctor_branch.vuna --json 2>&1"]
+exec = ["sh", "-c", "\"$VUNA\" check -W $VUNA_SUITE_ROOT/packages/vunac/test/cases/dt_err/family/41_redundant_ctor_branch/41_redundant_ctor_branch.vuna --json 2>&1"]
 merge = true
 exit = 0
 out-contains = ["remove redundant constructor branch"]
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" check -W $VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_err/41b_redundant_literal.vuna --json 2>&1"]
+exec = ["sh", "-c", "\"$VUNA\" check -W $VUNA_SUITE_ROOT/packages/vunac/test/cases/dt_err/family/41b_redundant_literal/41b_redundant_literal.vuna --json 2>&1"]
 merge = true
 exit = 0
 out-contains = ["remove redundant literal branch"]
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" check -W $VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_err/41c_branch_after_catchall.vuna --json 2>&1"]
+exec = ["sh", "-c", "\"$VUNA\" check -W $VUNA_SUITE_ROOT/packages/vunac/test/cases/dt_err/family/41c_branch_after_catchall/41c_branch_after_catchall.vuna --json 2>&1"]
 merge = true
 exit = 0
 out-contains = ["remove unreachable branch"]

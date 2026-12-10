@@ -11,7 +11,7 @@ root = "repo"
 timeout = 300
 
 [[observe]]
-exec = ["sh", "-c", "VUNA_TEST_TIMEOUT=8 \"$VUNA\" test $VUNA_SUITE_ROOT/packages/cli/test/corpus/cli/timeout_hang 2>&1"]
+exec = ["sh", "-c", "VUNA_TEST_TIMEOUT=8 \"$VUNA\" test $VUNA_SUITE_ROOT/packages/cli/test/cases/cli/timeout_hang 2>&1"]
 merge = true
 timeout = 300
 exit = 1

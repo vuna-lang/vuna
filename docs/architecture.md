@@ -60,7 +60,7 @@ packages/vunac/lib/Vunac/   （目录即层：层名 = 模块前缀；依赖方�
 测试库 vuna-test（模块根 packages/test/lib/）：Test.{Case,Source,Driver,Expect,Host,Schedule,
   Engine,Report,Bundle,Project,Property,Matrix,Env,Harness,RealHost,Kit}，测试引擎的通用层（来源 / 驱动器 / Case 模型 / 断言 /
   宿主策略 / 调度与报告）；只依赖 vuna-base，不进 seed；选择 / 分片 / LPT / 报告 / 退出码只在
-  `Test.Driver` 一处实现，包内 typed 与 family/sidecar 共用；vuna 自己的 typed / corpus /
+  `Test.Driver` 一处实现，包内 typed 与 family/sidecar 共用；vuna 自己的 typed / family /
   sidecar / 矩阵适配在 packages/test/app（见 [testing.md](reference/tooling/testing.md)）。
 ```
 

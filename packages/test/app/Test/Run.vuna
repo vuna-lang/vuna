@@ -1,6 +1,6 @@
 -- | `vuna test`（suite 模式）的原生执行器：发现用例、并行调度、单 case 执行与结果汇总。
 --
--- 数据流：包 manifest `[test.family.*]` → [Test.App.Suite.discoverCases] → 本模块执行每个 case →
+-- 数据流：`test/cases` family manifest → [Test.App.Suite.discoverCases] → 本模块执行每个 case →
 -- 结果 / 汇总 / JSON。golden / error / runtime / seed 有 case 私有目录；lint /
 -- check / fix 全进程内、不建 case 目录。用例模型在 [Test.App.Suite]，进程内执行在
 -- [Test.App.InProc]，期望值比对在 [Test.App.Expect]。
@@ -1351,19 +1351,19 @@ anyText texts rel =
 dropTrailingSlash : String -> String
 dropTrailingSlash s = if endsWith "/" s then substring 0 (byteLength s - 1) s else s
 
--- | 内部：corpus 路径取 `corpus/<族>/` 前缀（`test/corpus/...` 与 `packages/*/test/corpus/...` 同口径）。
+-- | 内部：corpus 路径取 `corpus/<族>/` 前缀（`test/cases/...` 与 `packages/*/test/cases/...` 同口径）。
 corpusDirPrefix : String -> String
-corpusDirPrefix rel = if contains "corpus/" rel then corpusFamilyPrefix rel else rel
+corpusDirPrefix rel = if contains "cases/" rel then corpusFamilyPrefix rel else rel
 
--- | 内部：`<前缀>corpus/<族>/`；缺族目录时原样返回。
+-- | 内部：`<前缀>cases/<族>/`；缺族目录时原样返回。
 corpusFamilyPrefix : String -> String
 corpusFamilyPrefix rel =
-  case split "corpus/" rel of
+  case split "cases/" rel of
     before :: rest =>
       case rest of
         after :: _ =>
           case split "/" after of
-            seg :: _ => "${before}corpus/${seg}/"
+            seg :: _ => "${before}cases/${seg}/"
             [] => rel
         [] => rel
     [] => rel
@@ -1381,22 +1381,26 @@ printOrphans (rel :: rest) =
     _ <- printLine "orphan ${rel}"
     printOrphans rest
 
--- | 内部：`corpus/codegen/` 下的产物与 `corpus/lib/` 下的共享夹具模块不参与审计。
+-- | 内部：`cases/codegen/` 下的产物与 `cases/lib/` 下的共享夹具模块不参与审计。
 -- 后者由导入方使用，不是独立 case。
 auditPathIgnored : String -> Bool
-auditPathIgnored path = contains "/corpus/codegen/" path || contains "/corpus/lib/" path
+auditPathIgnored path = contains "/cases/codegen/" path || contains "/cases/lib/" path
 
--- | 内部：全量 corpus 里没有被任何 case / section 脚本认领的夹具。family 配置漏掉一整族
+-- | 内部：全量 family cases 里没有被任何 case / section 脚本认领的夹具。family 配置漏掉一整族
 -- （或期望文件改错名）时 suite 会「少跑 case 却依然全绿」；本函数只服务 `--audit`，默认
 -- 护栏是同口径但只看 family 声明目录的 `familyOrphans`。
 auditOrphans : Member nFs FsOp r => Suite -> Eff r (List String)
 auditOrphans suite =
   do
-    allFixtures <- collectVunaFiles "${suite.suiteTestRoot}/corpus"
+    allFixtures <- concatMapEff (collectFamilyFixtures suite.suiteTestRoot) suite.suiteFamilies
     cases <- discoverCases suite
     texts <- sidecarTextPairs suite.suiteTestRoot
     pure
       (filter (\path => not (auditClaimed cases texts suite.suiteTestRoot path)) (filter (\path => not (auditPathIgnored path)) allFixtures))
+
+-- | 内部：一个 family 声明目录下的全部 `.vuna`。
+collectFamilyFixtures : Member nFs FsOp r => String -> Family -> Eff r (List String)
+collectFamilyFixtures root family = collectVunaFiles "${root}/${family.familyDir}"
 
 -- | 内部：取前 `n` 个元素。
 takeFirst : Int -> List a -> List a
@@ -1422,9 +1426,15 @@ fixtureTopOf familyDir name = ["${familyDir}/${name}"]
 -- | 内部：目录型夹具的入口文件路径（文件存在才算）。
 fixtureEntryOf : Member nFs FsOp r => String -> String -> String -> String -> Eff r (List String)
 fixtureEntryOf dir familyDir entry name =
-  do
-    exists <- pathExistsFile "${dir}/${name}/${entry}"
-    pure (if exists then ["${familyDir}/${name}/${entry}"] else [])
+  let
+    entry' = substName name entry
+  in do
+    exists <- pathExistsFile "${dir}/${name}/${entry'}"
+    pure (if exists then ["${familyDir}/${name}/${entry'}"] else [])
+
+-- | 内部：family 模板里的 `${case_name}` 替换成 case 目录名。
+substName : String -> String -> String
+substName name text = join name (split "\${case_name}" text)
 
 -- | 内部：一个 family 声明的目录里应被 case 认领的夹具（相对路径）；目录不存在给空列表。
 familyFixtures : Member nFs FsOp r => String -> Family -> Eff r (List String)
@@ -1498,7 +1508,7 @@ maxMtime acc (path :: rest) =
 watchSnapshot : Member nFs FsOp r => Suite -> Eff r Int
 watchSnapshot suite =
   do
-    corpusFiles <- collectSourceFiles "${suite.suiteTestRoot}/corpus"
+    corpusFiles <- collectSourceFiles "${suite.suiteTestRoot}/cases"
     suiteFiles <- collectSourceFiles suite.suiteTestRoot
     cliFiles <- collectSourceFiles "${suite.suiteRepoRoot}/packages/cli/lib"
     toolchainFiles <- collectSourceFiles "${suite.suiteRepoRoot}/packages/toolchain/lib"

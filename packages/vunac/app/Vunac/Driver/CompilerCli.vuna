@@ -1483,7 +1483,7 @@ checkPackageWithFixes pkg wantWarnings scopes o passes =
 -- ---------------------------------------------------------------
 -- check --tests
 -- ---------------------------------------------------------------
--- `vuna test` 的包内用例只有 `test/Typed/*.vuna`；`test/corpus`、`test/Support`
+-- `vuna test` 的包内用例只有 `test/Typed/*.vuna`；`test/cases`、`test/Support`
 -- 等辅助目录不直接检查，它们由用例的 import 闭包按需加载。
 checkDirExists : Member nFs FsOp r => String -> Eff r Bool
 checkDirExists path =

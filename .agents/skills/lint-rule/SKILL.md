@@ -1,6 +1,6 @@
 ---
 name: lint-rule
-description: 在 vuna 仓库新增或修改 `vuna lint` 规则（含自动修复）时使用——规则元数据登记、AST 遍历接线、span 切片与 Edit 生成、corpus/cases 测试、文档落点、逐规则验证，以及把规则提升进 recommended 时的一次性全仓迁移与 seed 轮换。开始写 lint 规则、加自动修复、或规则要改默认预设时加载。
+description: 在 vuna 仓库新增或修改 `vuna lint` 规则（含自动修复）时使用——规则元数据登记、AST 遍历接线、span 切片与 Edit 生成、family cases 测试、文档落点、逐规则验证，以及把规则提升进 recommended 时的一次性全仓迁移与 seed 轮换。开始写 lint 规则、加自动修复、或规则要改默认预设时加载。
 ---
 
 # 给 vuna 加一条 lint 规则
@@ -59,7 +59,7 @@ lint 属于 `packages/toolchain`（**不进 seed**）；改它不影响自举链
 - **opt-in**（`False`）：按 `todo-marker` / `redundant-if` 的先例，测试走
   `packages/cli/test/cases/39_lint_*/case.toml` 的 `--select`，并在
   `packages/cli/test/cases/39_lint_*/diagcodes` 登记 `LN_` 码——
-  `diag-coverage` 门禁要求每个码在 corpus `.out` 或 case 的 `diagcodes` 里出现。
+  `diag-coverage` 门禁要求每个码在 family `expected.out` 或 case 的 `diagcodes` 里出现。
 
 ## 3. 检测与遍历接线
 
@@ -108,10 +108,10 @@ finding 的位置用子树真实起点（`mkFindingAt`）。
 
 | 夹具 | 何时 | 生成/断言方式 |
 | --- | --- | --- |
-| `packages/lint/test/corpus/lint/NN_*.vuna` + `.out` | 规则默认开启，或想锁报告形态 | runner 用默认配置跑 in-process lint，逐字比对 `.out`；`.out` 可用 `nix run .#vuna -- lint --no-config <file> \| sed 's#packages/lint/test/##'` 生成（runner 与 CLI 共用 `renderFinding`，路径前缀是 `packages/lint/test/`） |
-| `packages/lint/test/corpus/fix/NN_*.vuna` + `.expected` | 自动修复 | runner 跑两遍：第一遍等于 `.expected`，第二遍无改动（幂等）。`--select` 单规则修复不适用这里（runner 用默认配置） |
+| `packages/lint/test/cases/lint/NN_*.vuna` + `.out` | 规则默认开启，或想锁报告形态 | runner 用默认配置跑 in-process lint，逐字比对 `.out`；`.out` 可用 `nix run .#vuna -- lint --no-config <file> \| sed 's#packages/lint/test/##'` 生成（runner 与 CLI 共用 `renderFinding`，路径前缀是 `packages/lint/test/`） |
+| `packages/lint/test/cases/fix/NN_*.vuna` + `.expected` | 自动修复 | runner 跑两遍：第一遍等于 `.expected`，第二遍无改动（幂等）。`--select` 单规则修复不适用这里（runner 用默认配置） |
 | `packages/cli/test/cases/39_lint_*/case.toml` | 规则默认关闭，或要测 CLI 面 | `--select <rule>` 报告 → `--fix` → 再 lint 为 0 → `check` 通过 |
-| `packages/cli/test/cases/39_lint_*/diagcodes` | 默认关闭且没有 corpus `.out` | 每个 `LN_` 码必须至少有一个夹具，否则 `diag-coverage` 失败 |
+| `packages/cli/test/cases/39_lint_*/diagcodes` | 默认关闭且没有 family `expected.out` | 每个 `LN_` 码必须至少有一个夹具，否则 `diag-coverage` 失败 |
 
 语料约定：文件可以没有 `module` 头（lint 只 parse，不做类型检查）；`.out` 的行列必须精确；
 显式点名的文件不受 `exclude` 影响；目录扫描 `packages/*/test/**`、`examples/**` 这类被排除的

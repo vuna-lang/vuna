@@ -24,7 +24,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["env", "TMPDIR=$TMPDIR/summary-warm-cache", "$VUNA", "check", "$VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m34_summary/dep"]
+exec = ["env", "TMPDIR=$TMPDIR/summary-warm-cache", "$VUNA", "check", "$VUNA_SUITE_ROOT/packages/cli/test/cases/packages/m34_summary/dep"]
 merge = true
 timeout = 300
 exit = 0
@@ -36,13 +36,13 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["env", "TMPDIR=$TMPDIR/summary-gen-cache-iface", "$VUNA", "compile", "$VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m34_summary/root", "$TMPDIR/summary-gen-iface"]
+exec = ["env", "TMPDIR=$TMPDIR/summary-gen-cache-iface", "$VUNA", "compile", "$VUNA_SUITE_ROOT/packages/cli/test/cases/packages/m34_summary/root", "$TMPDIR/summary-gen-iface"]
 merge = true
 timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["env", "TMPDIR=$TMPDIR/summary-gen-cache-full", "VUNA_ELAB_FULL=1", "$VUNA", "compile", "$VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m34_summary/root", "$TMPDIR/summary-gen-full"]
+exec = ["env", "TMPDIR=$TMPDIR/summary-gen-cache-full", "VUNA_ELAB_FULL=1", "$VUNA", "compile", "$VUNA_SUITE_ROOT/packages/cli/test/cases/packages/m34_summary/root", "$TMPDIR/summary-gen-full"]
 merge = true
 timeout = 300
 exit = 0

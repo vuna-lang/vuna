@@ -12,7 +12,7 @@ root = "repo"
 timeout = 300
 
 [[observe]]
-input-package = "packages/toolchain/test/corpus/doc/03_missing"
+input-package = "packages/toolchain/test/cases/doc/03_missing"
 params = { op = "check-missing" }
 exit = 1
 out-contains = ["missing docstring: Demo.Missing.needDoc"]

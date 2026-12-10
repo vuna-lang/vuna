@@ -1,0 +1,11 @@
+[case]
+id = "dt_base"
+cost = "fast"
+areas = ["base", "codegen-ocaml", "compiler-core", "compiler-frontend", "compiler-frontend-syntax", "ir"]
+matrix = "pure"
+tags = ["dt", "base"]
+
+[family]
+kind = "auto"
+entry = "${case_name}.vuna"
+check = true

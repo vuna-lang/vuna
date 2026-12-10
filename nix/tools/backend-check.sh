@@ -4,8 +4,8 @@
 # 四个 scope（口径见 docs/reference/testing-checks.md「后端自举 conformance」）：
 #   selfhost         逐成员 `check --lib --app <member> --error-format json`（整仓 = 所有成员各查一遍）
 #   selfhost-stress  整仓单进程 `check --lib --app . --error-format json`（堆规模读数，不阻塞：超时记 skip）
-#   parity           packages/vunac/test/corpus/pure_cross/*.vuna 在 native / wasm 两个输出目标上对拍
-#   corpus           packages/*/test/corpus 的每个夹具：负例比结构化诊断，正例要求零 error
+#   parity           packages/vunac/test/cases/pure_cross/family/*/*.vuna 在 native / wasm 两个输出目标上对拍
+#   corpus           packages/*/test/cases 的每个夹具：负例比结构化诊断，正例要求零 error
 #
 # 用法:
 #   backend-check --compiler native [--scope selfhost,selfhost-stress,parity,corpus] [--jobs N]
@@ -248,8 +248,9 @@ run_selfhost_stress() {
 # parity：三个输出目标逐字对拍（单文件夹具：compile + 宿主工具链执行）
 # ---------------------------------------------------------------------------
 parity_one() {
-  local stem=$1 target=$2
-  local fixture="$repo/packages/vunac/test/corpus/pure_cross/$stem.vuna"
+  local stem=$1 target=$2 family_dir fixture
+  family_dir=$(dirname "$(find "$repo"/packages/vunac/test/cases/pure_cross*/family/"$stem" -maxdepth 0 -type d | head -1)")
+  fixture="$family_dir/$stem.vuna"
   local outdir="$work/parity/$stem-$target" want got status=0 wantfile
   if should_stop; then
     printf 'skip\t-\t-\tstopped:parity/%s [%s]\n' "$stem" "$target"
@@ -257,8 +258,8 @@ parity_one() {
   fi
   # 期望输出：`.out` 是 interp/run 共享 golden，`.run.out` 是仅 run 的 golden
   # （与 suite 的 Expect 同口径）。
-  wantfile="$repo/packages/vunac/test/corpus/pure_cross/$stem.out"
-  [ -f "$wantfile" ] || wantfile="$repo/packages/vunac/test/corpus/pure_cross/$stem.run.out"
+  wantfile="$family_dir/expected.out"
+  [ -f "$wantfile" ] || wantfile="$family_dir/expected.run.out"
   if [ ! -f "$wantfile" ]; then
     printf 'FAIL parity/%s [%s]: no expected output (.out / .run.out)\n' "$stem" "$target" >&2
     printf 'bad\tparity/%s [%s]\n' "$stem" "$target"
@@ -331,8 +332,11 @@ jq_project() {
 }
 
 corpus_entry() {
+  local base
+  base=$(basename "$1")
   if [ -f "$1/app/Main.vuna" ]; then printf '%s\n' "$1/app/Main.vuna"
   elif [ -f "$1/lib/Main.vuna" ]; then printf '%s\n' "$1/lib/Main.vuna"
+  elif [ -f "$1/$base.vuna" ]; then printf '%s\n' "$1/$base.vuna"
   else return 1; fi
 }
 
@@ -404,68 +408,55 @@ corpus_one() {
 # `pure_cross` 已由 parity scope 做三端对拍，`--scope all` 里不再用 corpus 重复跑一遍。
 corpus_skip_family() {
   case $1 in
-    fmt|lint|fix|doc|cli|repl|search|lsp|codegen|cst|packages|pure_cross) return 0 ;;
+    fmt|lint|fix|doc|cli|repl|search|lsp|codegen|cst|packages|pure_cross*) return 0 ;;
   esac
   return 1
 }
 
 corpus_roots() {
   printf '%s\n' \
-    "$repo/packages/vunac/test/corpus" \
-    "$repo/packages/base/test/corpus" \
-    "$repo/packages/cli/test/corpus"
+    "$repo/packages/vunac/test/cases" \
+    "$repo/packages/base/test/cases" \
+    "$repo/packages/cli/test/cases"
 }
 
 corpus_family() {
   local rel
-  rel=$(printf '%s\n' "$1" | sed -E 's|^.*/test/corpus/||')
+  rel=$(printf '%s\n' "$1" | sed -E 's|^.*/test/cases/||')
   printf '%s\n' "${rel%%/*}"
 }
 
 collect_jobs() {
-  local exp dir entry stem name family mode
   while IFS= read -r exp; do
-    matches_filter "$exp" || continue
-    family=$(corpus_family "$exp")
-    if corpus_skip_family "$family"; then
-      printf 'skip\t-\t-\tfamily:%s/%s\t-\t-\n' "$family" "${exp#"$repo/"}"
-      continue
-    fi
-    dir=$(dirname "$exp")
-    name=$(basename "$exp")
-    if [ "$name" = expected.diag.json ]; then
-      entry=$(corpus_entry "$dir") || { printf 'skip\t-\t-\tno-entry:%s\t-\t-\n' "${dir#"$repo/"}"; continue; }
-      mode="pkg"
-    else
-      stem=${exp%.diag.json}
-      if [ -f "$stem.vuna" ]; then entry=$stem.vuna; else entry=$(corpus_entry "$dir") || { printf 'skip\t-\t-\tno-entry:%s\t-\t-\n' "${dir#"$repo/"}"; continue; }; fi
-      mode="file"
-    fi
-    printf 'negative\t%s\t%s\t%s\t%s\t%s\n' "$entry" "$exp" "${exp#"$repo/"}" "$mode" "$dir"
-  done < <(find $(corpus_roots) -name '*.diag.json' | sort)
+    job_line positive "$exp"
+  done < <(find $(corpus_roots) -path '*/family/*' -name '*.out' | sort)
+  while IFS= read -r exp; do
+    job_line negative "$exp"
+  done < <(find $(corpus_roots) -path '*/family/*' -name '*.diag.json' | sort)
+}
 
-  while IFS= read -r exp; do
-    matches_filter "$exp" || continue
-    family=$(corpus_family "$exp")
-    if corpus_skip_family "$family"; then
-      printf 'skip\t-\t-\tfamily:%s/%s\t-\t-\n' "$family" "${exp#"$repo/"}"
-      continue
-    fi
-    dir=$(dirname "$exp")
-    name=$(basename "$exp")
-    if [ "$name" = expected.out ]; then
-      entry=$(corpus_entry "$dir") || { printf 'skip\t-\t-\tno-entry:%s\t-\t-\n' "${dir#"$repo/"}"; continue; }
-      mode="pkg"
-    else
-      stem=${exp%.out}
-      stem=${stem%.run}
-      stem=${stem%.interp}
-      [ -f "$stem.vuna" ] || continue
-      entry=$stem.vuna
-      mode="file"
-    fi
-    printf 'positive\t%s\t%s\t%s\t%s\t%s\n' "$entry" "$exp" "${exp#"$repo/"}" "$mode" "$dir"
-  done < <(find $(corpus_roots) -name '*.out' | sort)
+# 一条期望文件 → 一行 job；flat / entry family 共用同一套目录约定。
+job_line() {
+  local kind=$1 exp=$2 dir case family entry mode
+  matches_filter "$exp" || return 0
+  family=$(corpus_family "$exp")
+  if corpus_skip_family "$family"; then
+    printf 'skip\t-\t-\tfamily:%s/%s\t-\t-\n' "$family" "${exp#"$repo/"}"
+    return 0
+  fi
+  dir=$(dirname "$exp")
+  case=$(basename "$dir")
+  if [ -f "$dir/vuna.toml" ]; then
+    entry=$(corpus_entry "$dir") || { printf 'skip\t-\t-\tno-entry:%s\t-\t-\n' "${dir#"$repo/"}"; return 0; }
+    mode="pkg"
+  elif [ -f "$dir/$case.vuna" ]; then
+    entry="$dir/$case.vuna"
+    mode="file"
+  else
+    printf 'skip\t-\t-\tno-entry:%s\t-\t-\n' "${dir#"$repo/"}"
+    return 0
+  fi
+  printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$kind" "$entry" "$exp" "${exp#"$repo/"}" "$mode" "$dir"
 }
 
 export repo base suite alt compiler targets work filter cmd_timeout selfhost_timeout selfhost_jobs
@@ -497,10 +488,10 @@ if needs selfhost-stress; then
 fi
 
 if needs parity; then
-  printf '== parity: %s x target(s) %s\n' "$(find "$repo/packages/vunac/test/corpus/pure_cross" -name '*.vuna' | wc -l)" "$targets"
-  for fixture in "$repo"/packages/vunac/test/corpus/pure_cross/*.vuna; do
+  printf '== parity: %s x target(s) %s\n' "$(find "$repo"/packages/vunac/test/cases/pure_cross*/family -name '*.vuna' | wc -l)" "$targets"
+  for fixture in "$repo"/packages/vunac/test/cases/pure_cross*/family/*/*.vuna; do
     matches_filter "$fixture" || continue
-    stem=$(basename "$fixture" .vuna)
+    stem=$(basename "$(dirname "$fixture")")
     for target in ${targets//,/ }; do printf '%s\t%s\n' "$stem" "$target"; done
   done |
     xargs -d '\n' -P "$jobs" -I{} bash -c '

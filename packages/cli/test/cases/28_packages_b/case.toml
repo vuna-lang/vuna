@@ -11,7 +11,7 @@ root = "repo"
 timeout = 300
 
 [[observe]]
-exec = ["sh", "-c", "mkdir -p \"$TMPDIR/pkgs\"; dst=\"$TMPDIR/pkgs/08_module_scope\"; rm -rf \"$dst\"; cp -R \"$VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/08_module_scope\" \"$dst\"; find \"$dst\" -name vuna.toml -exec sed -i 's|^vuna-base = .*|vuna-base = \"'\"$VUNA_BASE\"'\"|; s|^vuna-test = .*|vuna-test = \"'\"$VUNA_SUITE_ROOT/packages/test\"'\"|' {} +"]
+exec = ["sh", "-c", "mkdir -p \"$TMPDIR/pkgs\"; dst=\"$TMPDIR/pkgs/08_module_scope\"; rm -rf \"$dst\"; cp -R \"$VUNA_SUITE_ROOT/packages/cli/test/cases/packages/08_module_scope\" \"$dst\"; find \"$dst\" -name vuna.toml -exec sed -i 's|^vuna-base = .*|vuna-base = \"'\"$VUNA_BASE\"'\"|; s|^vuna-test = .*|vuna-test = \"'\"$VUNA_SUITE_ROOT/packages/test\"'\"|' {} +"]
 merge = true
 timeout = 300
 exit = 0
@@ -44,7 +44,7 @@ exit = 0
 out-contains = ["1 case(s), 0 failed, 0 skipped"]
 
 [[observe]]
-exec = ["sh", "-c", "mkdir -p \"$TMPDIR/pkgs\"; dst=\"$TMPDIR/pkgs/10_prim_io\"; rm -rf \"$dst\"; cp -R \"$VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/10_prim_io\" \"$dst\"; find \"$dst\" -name vuna.toml -exec sed -i 's|^vuna-base = .*|vuna-base = \"'\"$VUNA_BASE\"'\"|; s|^vuna-test = .*|vuna-test = \"'\"$VUNA_SUITE_ROOT/packages/test\"'\"|' {} +"]
+exec = ["sh", "-c", "mkdir -p \"$TMPDIR/pkgs\"; dst=\"$TMPDIR/pkgs/10_prim_io\"; rm -rf \"$dst\"; cp -R \"$VUNA_SUITE_ROOT/packages/cli/test/cases/packages/10_prim_io\" \"$dst\"; find \"$dst\" -name vuna.toml -exec sed -i 's|^vuna-base = .*|vuna-base = \"'\"$VUNA_BASE\"'\"|; s|^vuna-test = .*|vuna-test = \"'\"$VUNA_SUITE_ROOT/packages/test\"'\"|' {} +"]
 merge = true
 timeout = 300
 exit = 0
@@ -77,7 +77,7 @@ exit = 0
 out-contains = ["1 case(s), 0 failed, 0 skipped"]
 
 [[observe]]
-exec = ["sh", "-c", "mkdir -p \"$TMPDIR/pkgs\"; dst=\"$TMPDIR/pkgs/11_run_args\"; rm -rf \"$dst\"; cp -R \"$VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/11_run_args\" \"$dst\"; find \"$dst\" -name vuna.toml -exec sed -i 's|^vuna-base = .*|vuna-base = \"'\"$VUNA_BASE\"'\"|; s|^vuna-test = .*|vuna-test = \"'\"$VUNA_SUITE_ROOT/packages/test\"'\"|' {} +"]
+exec = ["sh", "-c", "mkdir -p \"$TMPDIR/pkgs\"; dst=\"$TMPDIR/pkgs/11_run_args\"; rm -rf \"$dst\"; cp -R \"$VUNA_SUITE_ROOT/packages/cli/test/cases/packages/11_run_args\" \"$dst\"; find \"$dst\" -name vuna.toml -exec sed -i 's|^vuna-base = .*|vuna-base = \"'\"$VUNA_BASE\"'\"|; s|^vuna-test = .*|vuna-test = \"'\"$VUNA_SUITE_ROOT/packages/test\"'\"|' {} +"]
 merge = true
 timeout = 300
 exit = 0
@@ -110,7 +110,7 @@ exit = 0
 out-contains = ["1 case(s), 0 failed, 0 skipped"]
 
 [[observe]]
-exec = ["sh", "-c", "mkdir -p \"$TMPDIR/pkgs\"; dst=\"$TMPDIR/pkgs/13_eff_main\"; rm -rf \"$dst\"; cp -R \"$VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/13_eff_main\" \"$dst\"; find \"$dst\" -name vuna.toml -exec sed -i 's|^vuna-base = .*|vuna-base = \"'\"$VUNA_BASE\"'\"|; s|^vuna-test = .*|vuna-test = \"'\"$VUNA_SUITE_ROOT/packages/test\"'\"|' {} +"]
+exec = ["sh", "-c", "mkdir -p \"$TMPDIR/pkgs\"; dst=\"$TMPDIR/pkgs/13_eff_main\"; rm -rf \"$dst\"; cp -R \"$VUNA_SUITE_ROOT/packages/cli/test/cases/packages/13_eff_main\" \"$dst\"; find \"$dst\" -name vuna.toml -exec sed -i 's|^vuna-base = .*|vuna-base = \"'\"$VUNA_BASE\"'\"|; s|^vuna-test = .*|vuna-test = \"'\"$VUNA_SUITE_ROOT/packages/test\"'\"|' {} +"]
 merge = true
 timeout = 300
 exit = 0

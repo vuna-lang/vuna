@@ -53,7 +53,7 @@ nix run .#vuna-run-tests -- --only <owner/family>   # 按 owner/family 跑原生
 - **隐藏效果守卫**：`sh checks/lib/eff-boundary.sh`（基线 `checks/data/eff-boundary.allowlist` 为空，
   只允许减少、不允许新增）；编译器/工具链不得用 `runPure` 在纯签名里隐藏 Eff 执行。
 - **格式化**：`vuna fmt --check <PATH>`；省略 PATH 时扫 workspace 各包 `lib/app/test`
-  （`test/corpus/` 夹具跳过）。
+  （`test/cases/` 夹具跳过）。
 - **层方向**：`packages/vunac/vuna.toml` 的 `[layers]` 由 loader 在 `vuna check --lib --app .` 时强制（越层报
   `LD_LayerViolation`）；`checks.ir-boundary` 只留正向断言与 IR 形状断言。
 - **TCB 边界**：`seed-ocaml/` 只含 compiler 包入口闭包；工具链（整个 `packages/cli/`）不进 seed，

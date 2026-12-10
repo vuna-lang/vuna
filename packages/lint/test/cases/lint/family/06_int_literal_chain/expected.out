@@ -1,0 +1,1 @@
+cases/lint/family/06_int_literal_chain/06_int_literal_chain.vuna:2:12: [LN_LiteralIfChain] literal-if-chain: if dispatch on `n` can be lifted into the enclosing pattern or rewritten as a case

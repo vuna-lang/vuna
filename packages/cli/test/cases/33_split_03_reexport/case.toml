@@ -9,7 +9,7 @@ isolation = "private"
 timeout = 300
 
 [[observe]]
-exec = ["$VUNA", "compile", "--target", "ocaml", "$VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/03_reexport", "$TMPDIR/out"]
+exec = ["$VUNA", "compile", "--target", "ocaml", "$VUNA_SUITE_ROOT/packages/cli/test/cases/packages/03_reexport", "$TMPDIR/out"]
 merge = true
 exit = 0
 file-exists = ["$TMPDIR/out/Main.ml", "$TMPDIR/out/build.sh"]
@@ -28,4 +28,4 @@ exit = 0
 exec = ["$TMPDIR/out/bin/prog"]
 merge = true
 exit = 0
-out-equals-file = "$VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/03_reexport/expected.out"
+out-equals-file = "$VUNA_SUITE_ROOT/packages/cli/test/cases/packages/03_reexport/expected.out"

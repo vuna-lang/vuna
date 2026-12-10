@@ -57,7 +57,7 @@ runObserve ec obs =
 
 -- | 内部：默认 workspace。
 defaultWs : String
-defaultWs = "packages/toolchain/test/corpus/search/ws"
+defaultWs = "packages/toolchain/test/cases/search/ws"
 
 -- | 内部：相对路径按执行 cwd 解析。
 resolve : String -> String -> String

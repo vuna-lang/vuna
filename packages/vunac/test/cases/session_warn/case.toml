@@ -1,0 +1,13 @@
+[case]
+id = "session_warn"
+cost = "fast"
+areas = ["compiler-core", "compiler-frontend"]
+matrix = "tool"
+tags = ["warning", "session"]
+
+[family]
+kind = "check-session"
+entry = "${case_name}.vuna"
+interp = false
+check = true
+compile = false

@@ -1,0 +1,1 @@
+cases/lint/family/09_case_to_clauses/09_case_to_clauses.vuna:5:27: [LN_DispatchLift] dispatch-lift: dispatch on `subset` can be lifted into the enclosing pattern

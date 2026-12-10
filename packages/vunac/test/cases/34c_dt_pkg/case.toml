@@ -11,13 +11,13 @@ root = "repo"
 timeout = 300
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" check $VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_pkg/01_exec 2>&1"]
+exec = ["sh", "-c", "\"$VUNA\" check $VUNA_SUITE_ROOT/packages/vunac/test/cases/dt_pkg/01_exec 2>&1"]
 merge = true
 timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" compile --target ocaml $VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_pkg/01_exec \"$TMPDIR/dt-exec\" 2>&1"]
+exec = ["sh", "-c", "\"$VUNA\" compile --target ocaml $VUNA_SUITE_ROOT/packages/vunac/test/cases/dt_pkg/01_exec \"$TMPDIR/dt-exec\" 2>&1"]
 merge = true
 timeout = 300
 out-equals = ""
@@ -34,17 +34,17 @@ exit = 0
 exec = ["sh", "-c", "\"$TMPDIR/dt-exec/prog\" 2>&1"]
 merge = true
 timeout = 300
-out-equals-file = "$VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_pkg/01_exec/expected.out"
+out-equals-file = "$VUNA_SUITE_ROOT/packages/vunac/test/cases/dt_pkg/01_exec/expected.out"
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" check $VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_pkg/02_lib 2>&1"]
+exec = ["sh", "-c", "\"$VUNA\" check $VUNA_SUITE_ROOT/packages/vunac/test/cases/dt_pkg/02_lib 2>&1"]
 merge = true
 timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" compile --target ocaml $VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_pkg/02_lib \"$TMPDIR/dt-lib\" 2>&1"]
+exec = ["sh", "-c", "\"$VUNA\" compile --target ocaml $VUNA_SUITE_ROOT/packages/vunac/test/cases/dt_pkg/02_lib \"$TMPDIR/dt-lib\" 2>&1"]
 merge = true
 timeout = 300
 exit = "nonzero"
@@ -52,14 +52,14 @@ out-contains = ["library package"]
 file-absent = ["$TMPDIR/dt-lib"]
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" check $VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_pkg/03_bad 2>&1"]
+exec = ["sh", "-c", "\"$VUNA\" check $VUNA_SUITE_ROOT/packages/vunac/test/cases/dt_pkg/03_bad 2>&1"]
 merge = true
 timeout = 300
 exit = "nonzero"
 out-contains = ["missing vuna.toml"]
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" check $VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_pkg/99_missing 2>&1"]
+exec = ["sh", "-c", "\"$VUNA\" check $VUNA_SUITE_ROOT/packages/vunac/test/cases/dt_pkg/99_missing 2>&1"]
 merge = true
 timeout = 300
 exit = "nonzero"
@@ -73,7 +73,7 @@ exit = 0
 out-not-contains = ["--dt"]
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" check $VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_ad_hoc/Main.vuna 2>&1"]
+exec = ["sh", "-c", "\"$VUNA\" check $VUNA_SUITE_ROOT/packages/vunac/test/cases/dt_ad_hoc/Main.vuna 2>&1"]
 merge = true
 timeout = 300
 exit = 0

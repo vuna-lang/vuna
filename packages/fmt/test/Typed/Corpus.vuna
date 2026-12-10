@@ -27,7 +27,7 @@ body =
     root <- Command.caseDir "fmt-corpus"
     _ <- hostEnsureDir root
     repo <- Command.repoRoot
-    let corpus = "${repo}/packages/fmt/test/corpus/fmt"
+    let corpus = "${repo}/packages/fmt/test/cases/fmt"
     golden <- listFiles corpus "*.vuna"
     checkGoldens root repo corpus golden
     widths <- listFiles corpus "*.fmt"

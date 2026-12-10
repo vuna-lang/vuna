@@ -1,0 +1,11 @@
+[case]
+id = "err"
+cost = "fast"
+areas = ["compiler-core", "compiler-frontend", "compiler-frontend-syntax"]
+matrix = "tool"
+tags = ["parse", "error"]
+
+[family]
+kind = "auto"
+entry = "${case_name}.vuna"
+compile = false

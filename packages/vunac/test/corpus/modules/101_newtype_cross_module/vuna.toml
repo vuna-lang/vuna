@@ -1,5 +1,0 @@
-[package]
-name = "fix-101-newtype-cross-module"
-
-[dependencies]
-vuna-base = "../../../../../../packages/base"
