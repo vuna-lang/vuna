@@ -1,7 +1,7 @@
 [case]
 id = "modules"
 cost = "fast"
-areas = ["codegen-ocaml", "compiler-core", "compiler-frontend", "compiler-frontend-load", "compiler-frontend-syntax"]
+areas = ["compiler-core", "compiler-frontend", "compiler-frontend-load", "compiler-frontend-syntax"]
 matrix = "pure"
 tags = ["modules"]
 
