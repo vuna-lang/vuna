@@ -74,16 +74,18 @@ PR 用 `pr`，合并队列用 `merge`。
 
 ```console
 # 提交前：changed 的 fast 检查
-nix develop .#check -c vuna-dev verify run --profile edit --changed origin/main
+nix develop .#check -c vuna test --profile edit --changed origin/main
 
 # 与 CI 的 PR 计划一致
-nix develop .#check -c vuna-dev verify plan --profile pr --changed origin/main
-nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main
+nix develop .#check -c vuna test --profile pr --plan --changed origin/main
+nix develop .#check -c vuna test --profile pr --changed origin/main
 
 # 复现 main / nightly
-nix develop .#check -c vuna-dev verify run --profile main
-nix develop .#check -c vuna-dev verify run --profile nightly --check vuna-tests-e2e@3/8
+nix develop .#check -c vuna test --profile main
+nix develop .#check -c vuna test --profile nightly --check vuna-tests-e2e@3/8
 ```
 
-`--check` 接受 `id` 或 `id@i/N`；`--label` 直接给计划标签，`--changed REV` 通过
-`scripts/github/pr-labels.sh` 从 diff 派生。`--host` 标记 host 环境，结果不计入 CI 口径。
+`vuna test --profile` 是 verify 的本地 preset（`--plan` 只打印计划）；CI 仍直接调用
+`vuna-dev verify`。`--check` 接受 `id` 或 `id@i/N`；`--label` 直接给计划标签，
+`--changed REV` 通过 `scripts/github/pr-labels.sh` 从 diff 派生。`--host` 标记 host 环境，
+结果不计入 CI 口径。

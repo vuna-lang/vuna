@@ -128,6 +128,7 @@ vuna help [<command>...]
 
 ```text
 vuna test [DIR] [--all]         测试入口（包内 typed / sidecar 与 family；--inventory 走 suite 清单，--pkg-tests-only --inventory 走包内清单）
+vuna test --profile NAME [...]  仓库门禁 preset（等价 vuna-dev verify run --profile；--plan 只看计划；需要 VUNA_DEV）
 vuna-dev map | map find <M> | map impact <M>   源码符号索引（定义 / 引用 / 影响面）
                                                （实现 `Vuna.Toolchain.Inspect.Map`，`vuna run` 与 sidecar `run` 也用它）
 vuna-dev api <Module.name>          模块签名面

@@ -39,7 +39,7 @@ git config core.hooksPath .githooks       # devShell / direnv 会自动设置
 nix run .#vuna -- check --lib --app .
 nix run .#vuna -- fmt <改动的文件/目录>
 nix run .#vuna-run-tests -- --only <owner/family>
-nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main
+nix develop .#check -c vuna test --profile pr --changed origin/main
 ```
 
 按改动面选测试，矩阵见 [`docs/architecture.md`](../../architecture.md) 的「改一处 → 跑什么」与
@@ -55,7 +55,7 @@ nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main
 git fetch origin
 git rebase origin/main
 git rebase -i origin/main
-nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main
+nix develop .#check -c vuna test --profile pr --changed origin/main
 ```
 
 - 用 squash / fixup 合并 WIP，reword 写清意图，按逻辑重排；分支里不允许残留
@@ -101,7 +101,7 @@ scripts/github/pr.sh open --body-file <file> [--issue N | --no-issue]
 type / pkg / area 标签，不需要手工加 `main` / `nightly` profile。
 
 ```console
-nix develop .#check -c vuna-dev verify plan --label type:bug --label pkg:compiler   # 预览本 PR 会跑哪些检查
+nix develop .#check -c vuna test --profile pr --plan --label type:bug --label pkg:compiler   # 预览本 PR 会跑哪些检查
 gh pr checks <n>                                          # PR 自己的检查
 scripts/github/pr.sh wait <n>                             # 守候到合并或失败
 scripts/github/merge-queue.sh status                      # 队列位置 / 状态 / ETA
@@ -109,7 +109,7 @@ scripts/github/merge-queue.sh status                      # 队列位置 / 状�
 
 需要强制整组时再加 `main` / `nightly` profile，并用 `gh workflow run verify.yml --ref <branch>`
 重跑。`backends` / `native` 不进 PR 门禁，只在定时 / 手动跑；改后端时本地先跑
-`nix develop .#check -c vuna-dev verify run --check vuna-tests-wasm --check vuna-tests-native` / `nix run .#vuna-dev -- verify run --check vuna-native-conformance`，
+`nix develop .#check -c vuna test --profile pr --check vuna-tests-wasm --check vuna-tests-native` / `nix develop .#check-native -c vuna test --profile pr --check vuna-native-conformance`，
 并在 PR 描述里写清跑过哪些。分组与清单见
 [`testing-gates.md`](../tooling/testing-gates.md)，选择规则见 [`github.md`](github.md)。
 
