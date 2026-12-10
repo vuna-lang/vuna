@@ -173,13 +173,13 @@ nix run .#vuna -- lint --no-config --fix --select <rule> examples
 6. 翻转 `lintRecommended`，把语料 fixture 改成新写法（fix 语料的 `.expected` 要同步），
    新增 `lint/ fix/` 的 2 个 case，更新文档配置样例。
 
-改了 seed 闭包（base / compiler-base / ir / target-ocaml / compiler）之后：
+改了 seed 闭包（base / compiler-base / ir / compiler）之后：
 
 ```console
-nix build .#vuna --out-link result
-sh nix/seed/rotate.sh ./result/bin/vuna      # 内部校验 fixed point
-nix build .#vunac-ocaml-seed                        # 旧种子能编译新源码（bootstrap 不变量）
-VUNA_SKIP_HOOKS=1 git commit -m 'chore(seed): 轮换 seed'   # 独立提交
+nix build .#vunac-native --out-link result-compiler
+sh nix/seed/rotate-native.sh ./result-compiler/bin/vunac   # 内部校验 fixed point
+nix build .#vunac-native-seed                              # 旧种子能编译新源码（bootstrap 不变量）
+VUNA_SKIP_HOOKS=1 git commit -m 'chore(seed): 轮换 native seed'   # 独立提交
 ```
 
 ## 9. 已知坑速查

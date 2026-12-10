@@ -184,7 +184,7 @@ modules = ["My.Lib", "My.Lib.Internal"]
   （库成员 check + skip），`--package` 可只建一个包。
 - 每个命令都必须显式书写（没有「无子命令 = compile」的回退）；所有编译命令都走 DT 精化 +
   擦除 codegen，纯测试求值总是 DT 精化 + 核心求值。产物统一是逐模块目录，seed rotation 用
-  `pack --no-compile --out` + `nix/seed/rotate.sh`（见 [bootstrap.md](../compiler/bootstrap.md)）。
+  `pack --no-compile --out` + `nix/seed/rotate-native.sh`（见 [bootstrap.md](../compiler/bootstrap.md)）。
 
 ## 效应边界（无 manifest 门控）
 

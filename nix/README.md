@@ -19,5 +19,6 @@
   `verify validate` 负责。
 - 门禁数据（allowlist / min / budget / baseline）放 `checks/data/`，由对应脚本读取。
 - 独立工具只放 `tools/`，不直接作为 check；check 通过 shell 调用。
-- `nix/seed/` 的文件只能由 `nix/seed/rotate.sh` 更新；`files.txt` 与 `rotation.txt` 是生成物。
+- `nix/seed/` 的文件只能由 `nix/seed/rotate-native.sh` 更新；`files-native.txt` 与
+  `rotation-native.txt` 是生成物。
 - 改 Nix 文件后跑 `nix fmt`；`checks.vuna-nix-fmt` 在 CI 校验格式。

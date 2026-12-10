@@ -44,6 +44,7 @@ runEffectOn : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock Cloc
 runEffectOn "native" ctx source printResult = runNativeEffect ctx source printResult
 runEffectOn target _ _ _ = pure (err "VUNA_EFFECT_TARGET: unsupported target `${target}` (native)")
 
+-- | 内部：native 目标——合成包后走 `$VUNA pack --target native`。
 runNativeEffect : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> Bool -> Eff r (Check Int)
 runNativeEffect ctx source _ =
   do
@@ -72,6 +73,7 @@ packEffectPackage pkgDir outDir =
     let prog = if vunaEnv == "" then "vuna" else vunaEnv
     childRunIn "." [prog, "pack", pkgDir, "--target", "native", "--out", outDir]
 
+-- | 内部：把合成包写到 `srcRoot`（`pkg/vuna.toml` + `pkg/app/Main.vuna`）并加载上下文。
 prepareEffectPackage : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> Eff r (Check PackageContext)
 prepareEffectPackage ctx source srcRoot =
   do
@@ -83,6 +85,7 @@ prepareEffectPackage ctx source srcRoot =
     _ <- fsWriteFile "${srcRoot}/pkg/app/Main.vuna" source
     contextForDir "${srcRoot}/pkg"
 
+-- | 删除私有构建目录后返回结果。
 cleanupDir : Member nProcess ProcessOp r => String -> Check Int -> Eff r (Check Int)
 cleanupDir dir result =
   do
