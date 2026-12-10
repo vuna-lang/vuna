@@ -1,0 +1,11 @@
+[case]
+id = "vuna-native-surface"
+cost = "fast"
+tags = ["kind:static", "always"]
+weight = 10
+description = "native 平台面结构基线"
+
+[[observe]]
+exec = ["sh", "checks/native-surface.sh", "$OUT"]
+merge = true
+exit = 0

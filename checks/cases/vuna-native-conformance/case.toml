@@ -1,0 +1,11 @@
+[case]
+id = "vuna-native-conformance"
+cost = "standard"
+tags = ["kind:package", "always", "only:nightly"]
+weight = 1800
+description = "完整 native 自举 conformance（selfhost + parity + corpus）"
+
+[[observe]]
+exec = ["nix", "build", "--no-link", ".#vuna-native-conformance"]
+merge = true
+exit = 0

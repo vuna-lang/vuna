@@ -1,0 +1,12 @@
+[case]
+id = "vuna-builtin-artifact"
+cost = "fast"
+tags = ["kind:static", "always"]
+weight = 30
+requires = ["builtin-artifact"]
+description = "内嵌 Core 精化产物与 packages/core/lib/Core.vuna 同步、无构建路径"
+
+[[observe]]
+exec = ["sh", "checks/builtin-artifact.sh", "$OUT"]
+merge = true
+exit = 0

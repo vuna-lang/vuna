@@ -315,7 +315,7 @@ native 宿主 `vunac-native` 由 `vunac-native-seed` 编出。开发 / 测试 ex
 
 ## 改一处 → 跑什么
 
-测试按 `--area` 选影响面（area 词表见 `checks/registry.toml` 的 `[meta].areas`）；改到
+测试按 `--area` 选影响面（area 词表见 `checks/meta.toml` 的 `[meta].areas`）；改到
 seed 闭包时再加 `checks.seed-selfhost`。默认先跑小范围，合并前再跑完整门禁。
 
 | 你改了什么 | 最小验证 |

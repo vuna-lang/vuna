@@ -1,0 +1,12 @@
+[case]
+id = "vuna-container-growth"
+cost = "standard"
+tags = ["kind:perf", "area:base", "type:perf", "only:nightly"]
+weight = 60
+requires = ["vuna", "exec-path"]
+description = "容器 O(1) / O(log n) 的增长率"
+
+[[observe]]
+exec = ["sh", "checks/container-growth.sh", "$OUT"]
+merge = true
+exit = 0

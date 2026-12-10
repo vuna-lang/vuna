@@ -1,0 +1,12 @@
+[case]
+id = "vuna-obs-overhead"
+cost = "standard"
+tags = ["kind:perf", "area:obs", "only:nightly"]
+weight = 120
+requires = ["vuna", "exec-path", "base", "obs-pkg"]
+description = "观测关闭路径零开销"
+
+[[observe]]
+exec = ["sh", "checks/vuna-obs-overhead.sh", "$OUT"]
+merge = true
+exit = 0

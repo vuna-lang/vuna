@@ -1,0 +1,12 @@
+[case]
+id = "vuna-native-fiber-selftest"
+cost = "fast"
+tags = ["kind:static", "always"]
+weight = 20
+requires = ["vuna", "exec-path"]
+description = "栈切换 0 分配 + 挂起 fiber 的 GC 根 + 槽复用"
+
+[[observe]]
+exec = ["sh", "checks/native-fiber-selftest.sh", "$OUT"]
+merge = true
+exit = 0

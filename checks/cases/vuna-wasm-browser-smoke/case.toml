@@ -1,0 +1,11 @@
+[case]
+id = "vuna-wasm-browser-smoke"
+cost = "standard"
+tags = ["kind:package", "always", "only:nightly"]
+weight = 600
+description = "headless Chromium 实跑 wasm 产物"
+
+[[observe]]
+exec = ["nix", "build", "--no-link", ".#vuna-wasm-browser-smoke"]
+merge = true
+exit = 0

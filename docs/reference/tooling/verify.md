@@ -1,15 +1,15 @@
 # 验证模型：cost、profile 与 verify
 
 本页定义「一次验证跑什么、为什么是这些、谁来保证不漏」的统一模型：检查由
-`checks/registry.toml` 与 `checks/cases/<name>/case.toml` 定义，由 planner 按 profile
-选出计划，由统一的 `Test.Driver` / `Test.Engine` 执行；CI 只在执行层加分片。用例怎么写见
+`checks/cases/<name>/case.toml` 定义，由 planner 按 profile 选出计划，由统一的
+`Test.Driver` / `Test.Engine` 执行；CI 只在执行层加分片。用例怎么写见
 [testing.md](testing.md)，单条 check 的语义见 [testing-gates.md](testing-gates.md)。
 
 ## 四层模型
 
 | 层 | 职责 | 唯一真源 |
 | --- | --- | --- |
-| **定义**（registry / case） | 登记每条检查与它的轴、依赖、触发条件 | `checks/registry.toml` 与 `checks/cases/*/case.toml` |
+| **定义**（case） | 登记每条检查与它的轴、依赖、触发条件 | `checks/cases/*/case.toml` |
 | **选择**（planner） | 把 profile + 本次改动投影成一份确定的计划，并强制时间预算 | `vuna-dev verify plan` |
 | **执行**（executor） | 按计划逐条跑检查，汇总结果与 `skip(env)` | `vuna-dev verify run` |
 | **分发**（仅 CI） | 把同一份计划切成并行 job | CI 的 `--shard i/N` 参数 |
@@ -43,22 +43,11 @@ profile 是一组预算内的选择规则，不是检查清单：
 
 预算由 planner 强制：选定条目累计的 `estimatedSeconds` 超出 profile 预算时，planner 把放不下的
 检查移入 `deferred[]`，并标注承接它下一个 profile。`main` 保底覆盖全部 `fast` + `standard`，
-`nightly` 覆盖全部；`pr` 的 `slow` 只取 `sample = true` 的样本（当前 registry 未登记样本），其余 `slow` 由 `main` / `nightly` 承接。
+`nightly` 覆盖全部；`pr` 的 `slow` 只取 `sample = true` 的样本（当前 case 未登记样本），其余 `slow` 由 `main` / `nightly` 承接。
 
-## registry v2 单条示例
+## 单条 case 示例
 
-registry 条目声明自己的轴、脚本、依赖与触发条件：
-
-```toml
-[checks.vuna-typecheck]
-kind = "static"
-cost = "fast"
-script = "vuna-typecheck.sh"
-needs = ["vuna", "exec-path"]
-triggers = { always = true }
-```
-
-case 条目把同一类属性放进通用字段与 tag，执行步骤走 `[[observe]]`：
+case 用通用字段与 tag 声明轴、依赖与触发条件，执行步骤走 `[[observe]]`：
 
 ```toml
 [case]
@@ -78,18 +67,9 @@ merge = true
 exit = 0
 ```
 
-- `needs` / `requires`：运行前必须就绪的环境能力；nix 环境下缺失直接失败，host 环境记 skip。
-- `triggers` / tag：`always`、`area:*`、`type:*`、`seed` 决定何时进入计划。
+- `requires`：运行前必须就绪的环境能力；nix 环境下缺失直接失败，host 环境记 skip。
+- tag：`always`、`area:*`、`type:*`、`seed` 决定何时进入计划。
 - `shard` / `sample` / `kind:*`：是否可切分、是否作为 `slow` 样本参与 `pr`、检查性质。
-
-`triggers` 的四种形式：
-
-| 字段 | 含义 |
-| --- | --- |
-| `always` | 总是进入计划（对应 `fast` 基线） |
-| `areas` | 本次改动命中列出的 area 时进入（供 `merge` 定向） |
-| `types` | 改动类型（`type:*` 标签 / 路径类别）命中时进入 |
-| `seed` | 改动触及 seed 闭包时进入（自举相关） |
 
 触发条件写在每条检查自己身上，新增检查时一并声明，不再维护一份与登记表分离的集中计划。
 

@@ -1,0 +1,12 @@
+[case]
+id = "vuna-zero-gc-steady"
+cost = "slow"
+tags = ["kind:perf", "area:runtime", "area:tests", "type:perf", "only:nightly"]
+weight = 180
+requires = ["vuna", "exec-path"]
+description = "零 GC 子集的启动后分配 / 回收读数（OCaml steady=0，native 纯标量不建堆）"
+
+[[observe]]
+exec = ["sh", "checks/zero-gc-steady.sh", "$OUT"]
+merge = true
+exit = 0

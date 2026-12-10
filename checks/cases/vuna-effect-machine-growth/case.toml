@@ -1,0 +1,12 @@
+[case]
+id = "vuna-effect-machine-growth"
+cost = "standard"
+tags = ["kind:perf", "area:base", "area:runtime", "type:perf", "only:nightly"]
+weight = 60
+requires = ["vuna", "exec-path"]
+description = "效应机器帧深度 / answer-row 增长率"
+
+[[observe]]
+exec = ["sh", "checks/effect-machine-growth.sh", "$OUT"]
+merge = true
+exit = 0

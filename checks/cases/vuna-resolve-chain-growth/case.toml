@@ -1,0 +1,12 @@
+[case]
+id = "vuna-resolve-chain-growth"
+cost = "standard"
+tags = ["kind:perf", "area:compiler-frontend", "type:perf", "only:nightly"]
+weight = 60
+requires = ["vuna", "vuna-dev", "exec-path"]
+description = "长中缀链名字收集增长率"
+
+[[observe]]
+exec = ["sh", "checks/resolve-chain-growth.sh", "$OUT"]
+merge = true
+exit = 0

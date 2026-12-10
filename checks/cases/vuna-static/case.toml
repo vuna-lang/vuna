@@ -1,0 +1,11 @@
+[case]
+id = "vuna-static"
+cost = "fast"
+tags = ["kind:static", "always"]
+weight = 15
+description = "静态结构守卫（诊断码 / IR 边界 / 进程岛 / 隐藏效应 / 对象库域名 / smoke 账本）"
+
+[[observe]]
+exec = ["sh", "checks/static.sh", "$OUT"]
+merge = true
+exit = 0

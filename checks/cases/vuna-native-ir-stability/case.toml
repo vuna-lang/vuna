@@ -1,0 +1,12 @@
+[case]
+id = "vuna-native-ir-stability"
+cost = "standard"
+tags = ["kind:backend", "area:codegen-native", "area:ir", "only:pr", "only:merge", "only:nightly"]
+weight = 120
+requires = ["vuna", "exec-path", "alt-native"]
+description = "native IR payload 稳定性"
+
+[[observe]]
+exec = ["sh", "checks/native-ir-stability.sh", "$OUT"]
+merge = true
+exit = 0

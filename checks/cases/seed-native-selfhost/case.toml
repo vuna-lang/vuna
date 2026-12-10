@@ -1,0 +1,12 @@
+[case]
+id = "seed-native-selfhost"
+cost = "standard"
+tags = ["kind:bootstrap", "seed"]
+weight = 300
+requires = ["seed"]
+description = "seed-native → stage1 == stage2 fixed point"
+
+[[observe]]
+exec = ["sh", "checks/seed-native-selfhost.sh", "$OUT"]
+merge = true
+exit = 0

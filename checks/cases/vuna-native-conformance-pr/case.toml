@@ -1,0 +1,12 @@
+[case]
+id = "vuna-native-conformance-pr"
+cost = "standard"
+tags = ["kind:backend", "area:codegen-native", "area:ir", "only:pr", "only:merge", "only:nightly"]
+weight = 180
+requires = ["vuna", "exec-path", "alt-native"]
+description = "native 自举 conformance PR 窄档（selfhost + parity）"
+
+[[observe]]
+exec = ["sh", "checks/native-conformance-pr.sh", "$OUT"]
+merge = true
+exit = 0

@@ -129,8 +129,8 @@ gh api "repos/vuna-lang/vuna/issues?issue_field_values=priority:High" --jq '.[].
 `codegen-ocaml`、`codegen-native`、`codegen-wasm`、`base`、`runtime`、`toolchain`、
 `obs`、`editor`、`seed`、`tests`、`ci`、`docs`、`repo`。
 
-`area:*` 优先决定 `gates` 要跑哪些检查；suite 侧映射到 `checks/registry.toml` 的
-`[plan.areas]`（只跑该影响面的夹具，完整覆盖由 nightly 的 `suite` 组兜底）。没有 area 时用
+`area:*` 优先决定 `gates` 要跑哪些检查；suite 侧映射到 `checks/meta.toml` 的
+`[meta].areas`（只跑该影响面的夹具，完整覆盖由 nightly 的 `suite` 组兜底）。没有 area 时用
 `pkg:*` 映射到默认 scope，两者都没有时用 `area:repo`。area 只从改动路径派生（或手动
 给 PR 加），不从关联 issue 继承。
 
@@ -169,8 +169,8 @@ Priority 字段不在标签表里。
 
 ## 门禁：profile + 计划器
 
-检查登记在 `checks/registry.toml`：每条只有一个 `kind` / `cost` / `script`（或 `package`）/
-`triggers`。没有固定分组表，也没有手写分片条目；选择由 `vuna-dev verify plan` 计算，本地与 CI
+检查登记在 `checks/cases/<name>/case.toml`：`cost` / `tags` / `requires` / `[[observe]]`
+或 `[suite]`。没有固定分组表，也没有手写分片条目；选择由 `vuna-dev verify plan` 计算，本地与 CI
 共用同一份计划。模型与词汇见 [verify.md](../tooling/verify.md)。
 
 事件只决定 profile：
@@ -394,4 +394,4 @@ scripts/github/merge-queue.sh status
 - 标签迁移失败：先跑 `scripts/github/github-labels.sh --sync`，再跑 `--migrate`；脚本只加新标签、
   删旧标签，不直接重命名。
 - 没有 `pkg:*` / `area:*`：`scripts/github/pr-labels.sh` 对路径做映射；新增目录时同步补映射与
-  `checks/registry.toml` 的 `[plan]`。
+  `checks/meta.toml` 的 area 词表。

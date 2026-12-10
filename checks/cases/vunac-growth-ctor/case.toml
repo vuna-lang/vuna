@@ -1,0 +1,12 @@
+[case]
+id = "vunac-growth-ctor"
+cost = "standard"
+tags = ["kind:perf", "area:compiler-core", "type:perf", "only:nightly"]
+weight = 60
+requires = ["vuna", "exec-path"]
+description = "构造子密集 / 反向依赖定序的增长率"
+
+[[observe]]
+exec = ["sh", "checks/compiler-growth-ctor.sh", "$OUT"]
+merge = true
+exit = 0
