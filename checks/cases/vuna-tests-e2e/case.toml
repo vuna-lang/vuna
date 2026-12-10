@@ -1,7 +1,7 @@
 [case]
 id = "vuna-tests-e2e"
 cost = "slow"
-tags = ["kind:test", "always", "only:nightly", "shard"]
+tags = ["kind:test", "always", "only:deferred", "shard"]
 weight = 900
 requires = ["vuna", "vuna-dev", "exec-path", "obs-pkg", "seed"]
 env = { VUNA_TEST_COSTS = "slow", VUNA_TEST_MIN_CASES = "120" }
