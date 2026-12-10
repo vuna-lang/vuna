@@ -1,0 +1,4 @@
+module Helper where
+
+export bump : Int -> Int
+bump x = x + 1

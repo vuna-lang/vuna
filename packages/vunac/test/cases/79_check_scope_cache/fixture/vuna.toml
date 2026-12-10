@@ -1,0 +1,8 @@
+[package]
+name = "check-scope-cache"
+
+[export]
+modules = ["M"]
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"
