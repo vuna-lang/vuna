@@ -1,0 +1,35 @@
+[case]
+id = "steps_native/50_diag_shadow"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check -W \"$WORK/m38-shadow.vuna\" 2>&1"]
+merge = true
+exit = 0
+out-contains = ["[UN_ShadowedBinder]", "shadows an outer binder"]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check -W \"$WORK/m45-generic-shadow.vuna\" 2>&1"]
+merge = true
+exit = 0
+out-not-contains = ["UN_ShadowedBinder"]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check -W \"$WORK/m45-inst-shadow.vuna\" 2>&1"]
+merge = true
+exit = 0
+out-not-contains = ["UN_ShadowedBinder"]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check -W \"$WORK/m45-real-shadow.vuna\" 2>&1"]
+merge = true
+exit = 0
+out-contains = ["[UN_ShadowedBinder]"]

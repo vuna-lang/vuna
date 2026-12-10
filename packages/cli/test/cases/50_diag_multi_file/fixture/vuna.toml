@@ -1,0 +1,4 @@
+[package]
+name = "m49"
+[export]
+modules = ["A", "B"]

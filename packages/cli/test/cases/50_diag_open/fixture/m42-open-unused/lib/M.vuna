@@ -1,0 +1,4 @@
+module M where
+
+export helper : Int
+helper = 1

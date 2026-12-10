@@ -1,0 +1,13 @@
+module M where
+
+export helper : Int
+helper = 1
+
+export unusedExport : Int
+unusedExport = 2
+
+data Colour : Type where
+  Red : Colour
+
+instance Show Colour where
+  show Red = "red"

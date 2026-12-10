@@ -1,0 +1,23 @@
+[case]
+id = "steps_native/50_diag_fields"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check \"$WORK/m43-fields.vuna\" --error-format human 2>&1"]
+merge = true
+exit = 1
+out-contains = ["= expected: Core.Int", "= found: Core.String", "= trace[unify]:"]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check $VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_err/28_multi_clause_coverage.vuna --error-format human 2>&1"]
+merge = true
+exit = 1
+out-contains = ["missing (Nat.Succ _)"]

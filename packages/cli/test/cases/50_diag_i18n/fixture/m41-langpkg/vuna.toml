@@ -1,0 +1,4 @@
+[package]
+name = "m41-langpkg"
+[diagnostics]
+lang = "zh"

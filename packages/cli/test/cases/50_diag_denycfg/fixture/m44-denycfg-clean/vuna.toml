@@ -1,0 +1,7 @@
+[package]
+name = "m44b"
+[export]
+modules = ["Main"]
+
+[diagnostics]
+deny-warnings = true

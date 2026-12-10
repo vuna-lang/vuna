@@ -1,0 +1,37 @@
+[case]
+id = "steps_native/50_diag_mod_file"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check \"$WORK/lib/A.vuna\" 2>&1"]
+merge = true
+exit = 0
+out-not-contains = ["LD_ModuleHeaderInEntryFile"]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check -W \"$WORK/lib/A.vuna\" 2>&1"]
+merge = true
+exit = 0
+out-contains = ["[UN_ShadowedBinder]"]
+out-not-contains = ["LD_ModuleHeaderInEntryFile"]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check \"$WORK/lib/B.vuna\" 2>&1"]
+merge = true
+exit = 1
+out-contains = ["lib/B.vuna:4", "TC_TypeMismatch"]
+out-not-contains = ["LD_ModuleHeaderInEntryFile"]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check \"$WORK/lib/B.vuna\" --continue-on-error 2>&1"]
+merge = true
+exit = 1
+out-not-contains = ["LD_ModuleHeaderInEntryFile"]

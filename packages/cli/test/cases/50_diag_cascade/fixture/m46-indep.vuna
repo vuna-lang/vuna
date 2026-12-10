@@ -1,0 +1,8 @@
+a : Int
+a = "x"
+
+b : Int
+b = "y"
+
+main : Int
+main = 0
