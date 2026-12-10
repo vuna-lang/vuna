@@ -44,7 +44,7 @@ while IFS= read -r file; do
     wasm-host/*)
       add area:codegen-wasm
       ;;
-    test/*|bench/*|examples/*)
+    test/*|bench/*)
       add area:tests
       ;;
     packages/vunac/test/*)

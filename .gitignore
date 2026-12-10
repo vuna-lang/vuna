@@ -55,8 +55,8 @@ _scratch/
 docs/api.html
 # 由 `vuna gen-errors` 生成的错误码文档（生成物，勿提交）
 docs/.generated/
-examples/**/Main.ml
-examples/**/main
+packages/*/test/fixtures/**/Main.ml
+packages/*/test/fixtures/**/main
 /Main.ml
 
 # vuna 包级 compile 输出（真目录：文本 / build.sh / 二进制 / build-meta.json），不入库。

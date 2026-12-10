@@ -114,8 +114,8 @@ finding 的位置用子树真实起点（`mkFindingAt`）。
 | `packages/cli/test/cases/39_lint_*/diagcodes` | 默认关闭且没有 family `expected.out` | 每个 `LN_` 码必须至少有一个夹具，否则 `diag-coverage` 失败 |
 
 语料约定：文件可以没有 `module` 头（lint 只 parse，不做类型检查）；`.out` 的行列必须精确；
-显式点名的文件不受 `exclude` 影响；目录扫描 `packages/*/test/**`、`examples/**` 这类被排除的
-目标时用 `--no-config` 绕过根 `vuna.toml` 的 `exclude`。
+显式点名的文件不受 `exclude` 影响；目录扫描 `packages/*/test/**` 这类被排除的对象时用
+`--no-config` 绕过根 `vuna.toml` 的 `exclude`。
 
 ## 6. 文档落点
 
@@ -152,13 +152,13 @@ nix run .#vuna -- test packages/cli --only cli --filter 39_lint
 规则先以 opt-in 落地，测试/文档齐全后再翻转默认；翻转前必须让仓库零 finding。
 
 ```console
-# 1) 迁移：显式路径 + --select（单文件显式点名不受 exclude 影响；目录扫描 examples/ 或
-#    test/ 这类被排除的目标时加 --no-config）
+# 1) 迁移：显式路径 + --select（单文件显式点名不受 exclude 影响；目录扫描 test/ 这类
+#    被排除的目标时加 --no-config）
 nix run .#vuna -- lint --fix --select <rule> packages/base packages/compiler-base packages/ir \
   packages/target-ocaml packages/vunac
 nix run .#vuna -- lint --fix --select <rule> packages/toolchain packages/dev \
   packages/target-wasm packages/plugin-kit packages/cli
-nix run .#vuna -- lint --no-config --fix --select <rule> examples
+nix run .#vuna -- lint --no-config --fix --select <rule> packages/cli/test/fixtures
 ```
 
 要点：

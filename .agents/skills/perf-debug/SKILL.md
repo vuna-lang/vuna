@@ -69,7 +69,7 @@ description: vuna 仓库里命令/阶段慢、几分钟不返回或打超时时�
    （loadavg 15–17）。规则：绝对读数只用「`VUNA_LOG=off`、`VUNA_OBS=0`」；
    阶段**比例**可用 debug，但 A/B 必须同窗口交替；读数行同时记 `user+sys`。
 6. **`vuna fmt --check`（省略 PATH）在本仓库必然 exit 2**：会扫 `test/suite/fixtures`
-   （有依赖不存在模块的夹具）。CI 的 `checks/vuna-fmt.sh` 只覆盖各包 + `examples`；
+   （有依赖不存在模块的夹具）。CI 的 `checks/vuna-fmt.sh` 只覆盖各包（含 `test/fixtures` 夹具）；
    本地只查改动的包：`nix run .#vuna -- fmt --check <目录>`。
 
 ## 骨架

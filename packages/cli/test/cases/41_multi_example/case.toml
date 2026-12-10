@@ -8,7 +8,7 @@ areas = ["toolchain", "tests"]
 timeout = 300
 
 [[observe]]
-exec = ["$VUNA", "pack", "--out", "$TMPDIR/multi", "$VUNA_SUITE_ROOT/examples/multi"]
+exec = ["$VUNA", "pack", "--out", "$TMPDIR/multi", "$VUNA_SUITE_ROOT/packages/cli/test/fixtures/multi"]
 merge = true
 exit = 0
 
@@ -19,18 +19,18 @@ exit = 0
 out-equals = "hi hi hi|n2 n1"
 
 [[observe]]
-exec = ["$VUNA", "test", "$VUNA_SUITE_ROOT/examples/multi"]
+exec = ["$VUNA", "test", "$VUNA_SUITE_ROOT/packages/cli/test/fixtures/multi"]
 merge = true
 exit = 0
 out-contains = ["pass multi/cases/greet", "0 failed"]
 
 [[observe]]
-exec = ["$VUNA", "fmt", "--check", "$VUNA_SUITE_ROOT/examples/multi"]
+exec = ["$VUNA", "fmt", "--check", "$VUNA_SUITE_ROOT/packages/cli/test/fixtures/multi"]
 merge = true
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "doc", "$VUNA_SUITE_ROOT/examples/multi/greet", "$TMPDIR/api.html"]
+exec = ["$VUNA", "doc", "$VUNA_SUITE_ROOT/packages/cli/test/fixtures/multi/greet", "$TMPDIR/api.html"]
 merge = true
 exit = 0
 

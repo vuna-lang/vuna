@@ -29,6 +29,5 @@ trap report_failure EXIT
 
 echo "pre-commit: 全仓库 fmt/lint/check（源码有改动时会先重建 vuna）…" >&2
 nix run .#vuna -- fmt --check
-nix run .#vuna -- fmt --check examples
 nix run .#vuna -- lint --max-warnings 0
 nix run .#vuna -- check --lib --app --deny-warnings .

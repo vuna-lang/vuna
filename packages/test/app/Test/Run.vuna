@@ -974,11 +974,11 @@ changedPaths env rev =
     r <- runCmd env "git-diff" env.envRoot 60 ["git", "diff", "--name-only", rev]
     pure (if r.cmdCode == 0 then Just $ filter (\line => line /= "") $ lines r.cmdOut else Nothing)
 
--- | 内部：该改动是否影响所有 case（包源码 / 执行器配置 / 示例）；测试夹具按 case 精确匹配。
+-- | 内部：该改动是否影响所有 case（包源码 / 执行器配置）；测试夹具按 case 精确匹配。
 isGlobalChange : String -> Bool
 isGlobalChange path =
   (startsWith "packages/" path && not (contains "/test/" path))
-    || startsWith "examples/" path || path == "vuna.toml" || startsWith "test/suite" path
+    || path == "vuna.toml" || startsWith "test/suite" path
 
 -- | 内部：两个路径是否互相沾到（相等、互为前缀）。
 pathTouches : String -> String -> Bool
