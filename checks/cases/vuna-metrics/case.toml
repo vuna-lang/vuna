@@ -1,7 +1,7 @@
 [case]
 id = "vuna-metrics"
 cost = "standard"
-tags = ["kind:perf", "area:codegen-ocaml", "type:perf", "only:nightly"]
+tags = ["kind:perf", "area:codegen-native", "type:perf", "only:nightly"]
 weight = 60
 requires = ["vuna", "exec-path"]
 description = "codegen 指标基线"
