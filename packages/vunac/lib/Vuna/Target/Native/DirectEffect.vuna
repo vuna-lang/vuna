@@ -171,6 +171,7 @@ record ClauseClone where
   ccFrom : String
   ccDef : IrDef
   ccAnswer : Bool
+  ccInline : Bool
 
 -- | 克隆的来源定义名。
 cloneFromOf : ClauseClone -> String
@@ -183,6 +184,10 @@ cloneDefOf c = c.ccDef
 -- | 克隆是否是 answer row。
 cloneAnswerOf : ClauseClone -> Bool
 cloneAnswerOf c = c.ccAnswer
+
+-- | 克隆是否可以用栈内 inline handler。
+cloneInlineOf : ClauseClone -> Bool
+cloneInlineOf c = c.ccInline
 
 -- | 为所有命名 opH 生成改写后的 clause 克隆。
 collectClauseClones : List IrDef -> List ClauseClone
@@ -222,7 +227,7 @@ collectClauseClonesGo (g :: rest) used defs acc =
                 rest
                 (name :: used)
                 defs
-                (ClauseClone g clone info.ciAnswer :: acc)
+                (ClauseClone g clone info.ciAnswer info.ciInline :: acc)
 
 -- | 按出现顺序去重字符串。
 dedupeNames : List String -> List String
@@ -240,7 +245,9 @@ expandOpH clones opH0 =
   case stripClauseWrap opH0 of
     IrGlobal g =>
       case lookupClone clones g of
-        Just c => Just $ ClauseInfo (IrGlobal $ irDefName $ cloneDefOf c) $ cloneAnswerOf c
+        Just c =>
+          Just
+            $ ClauseInfo (IrGlobal $ irDefName $ cloneDefOf c) (cloneAnswerOf c) (cloneInlineOf c)
         Nothing => Nothing
     _ => transformClause False opH0
 
@@ -674,7 +681,7 @@ expandHandlerCall clones name args next =
           Just info =>
             case argIdsOf name args of
               Nothing => Nothing
-              Just ids => Just (buildHandleFor info.ciAnswer ids.haKeyId ids.haNameId ids.haRet info.ciBody ids.haComp next)
+              Just ids => Just (buildHandleFor info.ciAnswer info.ciInline ids.haKeyId ids.haNameId ids.haRet info.ciBody ids.haComp next)
 
 -- | `handleWith*` 的 opH 是第 7 个实参；`handleCore*` 是第 6 个。
 opHIndex : String -> Int
@@ -710,10 +717,13 @@ nthIr i xs =
       x :: rest => if i == 0 then Just x else nthIr (i - 1) rest
 
 -- | 按 answer 模式选择 `d_handle` 还是 `d_handle_a`。
-buildHandleFor : Bool -> Ir -> Ir -> Ir -> Ir -> Ir -> Int -> (Ir, Int)
-buildHandleFor True keyId nameId ret opH comp next =
+buildHandleFor : Bool -> Bool -> Ir -> Ir -> Ir -> Ir -> Ir -> Int -> (Ir, Int)
+buildHandleFor True _ keyId nameId ret opH comp next =
   buildHandleAnswer keyId nameId ret opH comp next
-buildHandleFor False keyId nameId ret opH comp next = buildHandle keyId nameId ret opH comp next
+buildHandleFor False True keyId nameId ret opH comp next =
+  buildHandleInline keyId nameId ret opH comp next
+buildHandleFor False False keyId nameId ret opH comp next =
+  buildHandle keyId nameId ret opH comp next
 
 -- | `MkEff (\u -> case comp of MkEff f -> @ir@d@handle keyId nameId ret opH f)`。
 buildHandle : Ir -> Ir -> Ir -> Ir -> Ir -> Int -> (Ir, Int)
@@ -727,6 +737,22 @@ buildHandle keyId nameId ret opH comp next =
         (Just (irEffTypeName, irEffMkCtor))
         [f]
         (IrRtApp (RtM RtIrDHandle) [keyId, nameId, ret, opH, IrVar f])
+    body = IrCase (Just (IrTyData irEffTypeName [])) Nothing comp [alt]
+  in (IrCtor irEffTypeName irEffMkCtor Nothing [IrLam [u] Nothing body], next + 2)
+
+-- | 栈内 inline handler：`MkEff (\u -> case comp of MkEff f -> @ir@d@handleInline … f)`。
+--   运行时不建 fiber，`comp` 直接在调用方栈上跑；只用于每条路径恰好尾 resume 一次的 clause。
+buildHandleInline : Ir -> Ir -> Ir -> Ir -> Ir -> Int -> (Ir, Int)
+buildHandleInline keyId nameId ret opH comp next =
+  let
+    u = freshBinderAt next ("__dInlineU" ++ strFromInt next)
+    fN = next + 1
+    f = freshBinderAt fN ("__dInlineF" ++ strFromInt fN)
+    alt =
+      IrAlt
+        (Just (irEffTypeName, irEffMkCtor))
+        [f]
+        (IrRtApp (RtM RtIrDHandleInline) [keyId, nameId, ret, opH, IrVar f])
     body = IrCase (Just (IrTyData irEffTypeName [])) Nothing comp [alt]
   in (IrCtor irEffTypeName irEffMkCtor Nothing [IrLam [u] Nothing body], next + 2)
 
@@ -757,6 +783,7 @@ buildHandleAnswer keyId nameId ret opH comp next =
 record ClauseInfo where
   ciBody : Ir
   ciAnswer : Bool
+  ciInline : Bool
 
 -- | 结果类型是 `Eff`：answer row。
 isAnswerTy : Maybe IrTy -> Bool
@@ -783,6 +810,58 @@ defIsAnswer d = isAnswerTy $ resultTyOf $ irDefTy d
 --   （续延是「调用」，运行时把 comp 的答案交回来）。abort 路径（不 resume）原样保留。
 --   answer row 的 resume 全在 `MkEff` thunk 里，统一走 `resumeNt`；运行时 `d_handle_a`
 --   在弹帧前把返回的 `Eff` 求值成普通值。
+-- | 每条路径都恰好一次尾 resume，且 clause 内不重装同一层 handler：
+--   `crUses == 1` / `not crNonTail` 已保证至多一次，这里补“至少一次”。
+inlineClause : ClauseRewrite -> Bool
+inlineClause rw =
+  rw.crUses
+    == 1
+    && not rw.crNonTail
+    && not (mentionsMachine (64 + 8 * irSize rw.crBody) "@ir@d@self" rw.crBody)
+    && everyPathResumes (64 + 8 * irSize rw.crBody) rw.crBody
+
+mentionsMachine : Int -> String -> Ir -> Bool
+mentionsMachine fuel text e =
+  if fuel <= 0 then
+    False
+  else
+    isMachineNode text e
+      || foldl (\acc, c => acc || mentionsMachine (fuel - 1) text c) False (irChildren e)
+
+isMachineNode : String -> Ir -> Bool
+isMachineNode text (IrRtApp s _) = irRtSymText s == text
+isMachineNode text (IrRt s) = irRtSymText s == text
+-- vuna-check: disable-next-line UN_CatchAllHidesCtor
+isMachineNode _ _ = False
+
+noResumeIn : Int -> Ir -> Bool
+noResumeIn fuel e =
+  not (mentionsMachine fuel "@ir@d@resume" e) && not (mentionsMachine fuel "@ir@d@resumeNt" e)
+
+everyPathResumes : Int -> Ir -> Bool
+everyPathResumes fuel e =
+  if fuel <= 0 then
+    False
+  else
+    case e of
+      IrRtApp s _ => irRtSymText s == "@ir@d@resume"
+      IrCase _ _ sc alts => noResumeIn (fuel - 1) sc && allAltResumes (fuel - 1) alts
+      IrNatCase sc _ z su ca => noResumeIn (fuel - 1) sc && altMResumes (fuel - 1) z && altMResumes (fuel - 1) su && altMResumes (fuel - 1) ca
+      IrIf c t el => noResumeIn (fuel - 1) c && everyPathResumes (fuel - 1) t && everyPathResumes (fuel - 1) el
+      IrLet _ rhs body => noResumeIn (fuel - 1) rhs && everyPathResumes (fuel - 1) body
+      IrCast _ _ x => everyPathResumes (fuel - 1) x
+      IrTail x => everyPathResumes (fuel - 1) x
+      -- vuna-check: disable-next-line UN_CatchAllHidesCtor
+      _ => False
+
+allAltResumes : Int -> List IrAlt -> Bool
+allAltResumes fuel alts =
+  foldl (\acc, a => acc && everyPathResumes (fuel - 1) (irAltBodyOf a)) True alts
+
+altMResumes : Int -> Maybe IrAlt -> Bool
+altMResumes _ Nothing = True
+altMResumes fuel (Just a) = everyPathResumes (fuel - 1) (irAltBodyOf a)
+
 transformClause : Bool -> Ir -> Maybe ClauseInfo
 transformClause isAns opH0 =
   case stripClauseWrap opH0 of
@@ -799,7 +878,7 @@ transformClause isAns opH0 =
               -- 一次都不 resume 是 abort：opH 返回的裸值直接作为 handler 的 answer。
               -- 只接纯结果；非尾 resume 的返回值就是 handler 的 answer，结果类型必须是
               -- 可直接返回的数据值（Eff / 函数答案仍回退 CPS）。
-              Just rw => if rw.crUses == 0 then if isAbortResult rt then Just (ClauseInfo (IrLam bs rt rw.crBody) False) else Nothing else if rw.crNonTail then if isAbortResult rt then Just (ClauseInfo (IrLam bs rt rw.crBody) False) else Nothing else Just (ClauseInfo (IrLam bs rt rw.crBody) False)
+              Just rw => if rw.crUses == 0 then if isAbortResult rt then Just (ClauseInfo (IrLam bs rt rw.crBody) False False) else Nothing else if rw.crNonTail then if isAbortResult rt then Just (ClauseInfo (IrLam bs rt rw.crBody) False False) else Nothing else Just $ ClauseInfo (IrLam bs rt rw.crBody) False $ inlineClause rw
         _ => Nothing
     _ => Nothing
 
@@ -811,7 +890,7 @@ transformAnswerClause bs rt k body =
     body1 = betaReduceAll (64 + 8 * irSize body) body
   in case answerGo (64 + 8 * irSize body1) k body1 of
     Nothing => Nothing
-    Just rw => Just (ClauseInfo (IrLam bs rt rw.crBody) True)
+    Just rw => Just (ClauseInfo (IrLam bs rt rw.crBody) True False)
 
 -- | answer row 的 clause 体：顶层按「产出 `Eff` 值」的位置遍历。
 --

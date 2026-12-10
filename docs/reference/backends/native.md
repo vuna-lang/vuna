@@ -205,17 +205,22 @@ IR 契约见 [../compiler/ir.md](../compiler/ir.md)。
 
 `Ir.Cps` 之后的整程序按「可证明性」分两条路：
 
-- **direct（栈切换 fiber）**：`Vuna.Target.Native.DirectEffect` 按**每条执行路径**上最多一次
+- **direct（inline / 栈切换 fiber）**：`Vuna.Target.Native.DirectEffect` 按**每条执行路径**上最多一次
   resume 的判据接受 handler clause——尾位置 resume 改成 `@ir@d@resume`，非尾位置改成
   `@ir@d@resumeNt`（返回 `ret(comp 的答案)`），完全不 resume 的路径是纯 abort。
-  `@ir@d@*` 原语（`perform` / `handle` / `handleA` / `resume` / `resumeNt` / `self`）返回**普通
-  值**，控制流由栈切换承担：每个 `handle` 在当前 fiber 上压 handler
-  帧并在**子 fiber** 上运行 `comp`；`perform` 把 op 交给 handler fiber（切栈，不拷贝栈段），
-  续延就是子 fiber 的栈；`resume` 切回执行 perform 的 fiber。handler 帧与 fiber 槽都是普通
-  堆对象，`ret` / `opH` / `comp` 是 Vuna 闭包。one-shot 由子 fiber 的 `used` 位保证；answer
-  row 由 `@ir@d@handleA` 在弹帧前把 `Eff` 求值成普通值。`bracket` / `finally` 的 cleanup 在
-  弹帧后由 `cleanups_unwind` 执行。`handleConsole` / `handleReader` 这类只做转发的包装层会先
-  原地内联，库 handler 也能走 direct。
+  `@ir@d@*` 原语（`perform` / `handle` / `handleInline` / `handleA` / `resume` / `resumeNt` /
+  `self`）返回**普通值**。
+  - **栈内 inline**：每条路径恰好一次、尾位置 resume、clause 内不重装同一层 handler 的
+    clause 走 `@ir@d@handleInline`。它不建 fiber：`comp` 在调用方栈上跑，`d_perform` 直接
+    调用 `opH`，`d_resume` 直接返回 resume 值；handler 帧的 `kind` 区分 inline / fiber。
+    嵌套 handler 不再每层付 `mmap`/冷栈/O(n²) 槽扫描。
+  - **fiber**：其余 direct clause 走 `@ir@d@handle`，在当前 fiber 上压 handler 帧并在
+    **子 fiber** 上运行 `comp`；`perform` 把 op 交给 handler fiber（切栈，不拷贝栈段），
+    续延就是子 fiber 的栈；`resume` 切回执行 perform 的 fiber。handler 帧与 fiber 槽都是
+    普通堆对象，`ret` / `opH` / `comp` 是 Vuna 闭包。one-shot 由 `used` 位保证；answer row
+    由 `@ir@d@handleA` 在弹帧前把 `Eff` 求值成普通值。`bracket` / `finally` 的 cleanup 在
+    弹帧后由 `cleanups_unwind` 执行。
+  `handleConsole` / `handleReader` 这类只做转发的包装层会先原地内联，库 handler 也能走 direct。
 - **库机器（回退）**：分支互斥、但同一路径 resume 两次（multi-shot）、续延从 lambda / thunk
   逃逸、函数答案等形态证明不了，整程序回退 `Ir.Cps` + `Base.Effect.Core.Control`
   （`machineRun` 单层循环，`step` 返回 `Pair MSt Control`）。延迟 answer（`opH` 返回函数）由
@@ -226,8 +231,8 @@ IR 契约见 [../compiler/ir.md](../compiler/ir.md)。
   就是 thunk 本身，`runPure` 直接应用它。判据是程序级：只要可达闭包里出现一个真实 perform，
   整程序仍走上面的机器路径（CPS ABI 与 direct bind 融合不能混用）。
 - **fiber 运行时**：fiber 槽表 4096 槽（`rt_fiber_tab`），每槽记录 `sp / lo / hi / state /
-  mapBase / mapBytes / handlers / cleanups`；`rt_fiber_main` 是主 fiber 的静态槽。handler 子
-  fiber 栈固定 512 KiB + 低页护栏；`fiber_free` 只把槽标成 free，映射留在槽里给下一次
+  mapBase / mapBytes / handlers / cleanups`；`rt_fiber_main` 是主 fiber 的静态槽。handler 的 fiber 路径才创建子
+  fiber（栈固定 512 KiB + 低页护栏）；inline 路径不建 fiber；`fiber_free` 只把槽标成 free，映射留在槽里给下一次
   `fiber_new` 复用。GC 只扫挂起 fiber 的 `[sp, hi)` 与槽里的 handler / cleanup 链头
   （见 [native-runtime.md](native-runtime.md)）。
 - **const/known 限制**：栈段固定容量（16 MiB）+ 低页护栏，分段增长未接；fiber 表是全局单表；
