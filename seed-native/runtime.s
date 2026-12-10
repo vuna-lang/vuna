@@ -23036,5098 +23036,5134 @@ rt_data_rt_alloc_name_7570:
   .ascii "Vuna.Target.Native.Runtime.handlerLoopWordOff\000"
 .globl rt_data_rt_alloc_name_7571
 rt_data_rt_alloc_name_7571:
-  .ascii "Vuna.Target.Native.Runtime.handlerStatusPerformed\000"
+  .ascii "Vuna.Target.Native.Runtime.handlerKindOff\000"
 .globl rt_data_rt_alloc_name_7572
 rt_data_rt_alloc_name_7572:
-  .ascii "Vuna.Target.Native.Runtime.handlerStatusDone\000"
+  .ascii "Vuna.Target.Native.Runtime.handlerKindInline\000"
 .globl rt_data_rt_alloc_name_7573
 rt_data_rt_alloc_name_7573:
-  .ascii "Vuna.Target.Native.Runtime.dAllocLabel\000"
+  .ascii "Vuna.Target.Native.Runtime.handlerStatusPerformed\000"
 .globl rt_data_rt_alloc_name_7574
 rt_data_rt_alloc_name_7574:
-  .ascii "Vuna.Target.Native.Runtime.nativeBss\000"
+  .ascii "Vuna.Target.Native.Runtime.handlerStatusDone\000"
 .globl rt_data_rt_alloc_name_7575
 rt_data_rt_alloc_name_7575:
-  .ascii "Vuna.Target.Native.Runtime.fiberPerformFn\000"
+  .ascii "Vuna.Target.Native.Runtime.dAllocLabel\000"
 .globl rt_data_rt_alloc_name_7576
 rt_data_rt_alloc_name_7576:
-  .ascii "Vuna.Target.Native.Runtime.opDoubleFn\000"
+  .ascii "Vuna.Target.Native.Runtime.nativeBss\000"
 .globl rt_data_rt_alloc_name_7577
 rt_data_rt_alloc_name_7577:
-  .ascii "Vuna.Target.Native.Runtime.opAdd100Fn\000"
+  .ascii "Vuna.Target.Native.Runtime.fiberPerformFn\000"
 .globl rt_data_rt_alloc_name_7578
 rt_data_rt_alloc_name_7578:
-  .ascii "Vuna.Target.Native.Runtime.fiberSwitchTailFn\000"
+  .ascii "Vuna.Target.Native.Runtime.opDoubleFn\000"
 .globl rt_data_rt_alloc_name_7579
 rt_data_rt_alloc_name_7579:
-  .ascii "Vuna.Target.Native.Runtime.restoreHandlerLoopFn\000"
+  .ascii "Vuna.Target.Native.Runtime.opAdd100Fn\000"
 .globl rt_data_rt_alloc_name_7580
 rt_data_rt_alloc_name_7580:
-  .ascii "Vuna.Target.Native.Runtime.switchToHandlerFn\000"
+  .ascii "Vuna.Target.Native.Runtime.fiberSwitchTailFn\000"
 .globl rt_data_rt_alloc_name_7581
 rt_data_rt_alloc_name_7581:
-  .ascii "Vuna.Target.Native.Runtime.dChildEntryFn\000"
+  .ascii "Vuna.Target.Native.Runtime.restoreHandlerLoopFn\000"
 .globl rt_data_rt_alloc_name_7582
 rt_data_rt_alloc_name_7582:
-  .ascii "Vuna.Target.Native.Runtime.cleanupsUnwindFn\000"
+  .ascii "Vuna.Target.Native.Runtime.switchToHandlerFn\000"
 .globl rt_data_rt_alloc_name_7583
 rt_data_rt_alloc_name_7583:
-  .ascii "Vuna.Target.Native.Runtime.dHandleImplFn\000"
+  .ascii "Vuna.Target.Native.Runtime.dChildEntryFn\000"
 .globl rt_data_rt_alloc_name_7584
 rt_data_rt_alloc_name_7584:
-  .ascii "Vuna.Target.Native.Runtime.dHandleFn\000"
+  .ascii "Vuna.Target.Native.Runtime.cleanupsUnwindFn\000"
 .globl rt_data_rt_alloc_name_7585
 rt_data_rt_alloc_name_7585:
-  .ascii "Vuna.Target.Native.Runtime.dHandleAFn\000"
+  .ascii "Vuna.Target.Native.Runtime.dHandleImplFn\000"
 .globl rt_data_rt_alloc_name_7586
 rt_data_rt_alloc_name_7586:
-  .ascii "Vuna.Target.Native.Runtime.dSelfFn\000"
+  .ascii "Vuna.Target.Native.Runtime.dHandleFn\000"
 .globl rt_data_rt_alloc_name_7587
 rt_data_rt_alloc_name_7587:
-  .ascii "Vuna.Target.Native.Runtime.dPerformFn\000"
+  .ascii "Vuna.Target.Native.Runtime.dHandleAFn\000"
 .globl rt_data_rt_alloc_name_7588
 rt_data_rt_alloc_name_7588:
-  .ascii "Vuna.Target.Native.Runtime.dResumeFn\000"
+  .ascii "Vuna.Target.Native.Runtime.dHandleInlineFn\000"
 .globl rt_data_rt_alloc_name_7589
 rt_data_rt_alloc_name_7589:
-  .ascii "Vuna.Target.Native.Runtime.dResumeNtFn\000"
+  .ascii "Vuna.Target.Native.Runtime.dSelfFn\000"
 .globl rt_data_rt_alloc_name_7590
 rt_data_rt_alloc_name_7590:
-  .ascii "Vuna.Target.Native.Runtime.dSelftestRetFn\000"
+  .ascii "Vuna.Target.Native.Runtime.dPerformFn\000"
 .globl rt_data_rt_alloc_name_7591
 rt_data_rt_alloc_name_7591:
-  .ascii "Vuna.Target.Native.Runtime.dSelftestOphFn\000"
+  .ascii "Vuna.Target.Native.Runtime.dResumeFn\000"
 .globl rt_data_rt_alloc_name_7592
 rt_data_rt_alloc_name_7592:
-  .ascii "Vuna.Target.Native.Runtime.dSelftestCompFn\000"
+  .ascii "Vuna.Target.Native.Runtime.dResumeNtFn\000"
 .globl rt_data_rt_alloc_name_7593
 rt_data_rt_alloc_name_7593:
-  .ascii "Vuna.Target.Native.Runtime.nativeRtFuncs\000"
+  .ascii "Vuna.Target.Native.Runtime.dSelftestRetFn\000"
 .globl rt_data_rt_alloc_name_7594
 rt_data_rt_alloc_name_7594:
-  .ascii "Vuna.Target.Native.Runtime.nativeRtTarget\000"
+  .ascii "Vuna.Target.Native.Runtime.dSelftestOphFn\000"
 .globl rt_data_rt_alloc_name_7595
 rt_data_rt_alloc_name_7595:
-  .ascii "Vuna.Target.Native.Runtime.nativeRtValueArity\000"
+  .ascii "Vuna.Target.Native.Runtime.dSelftestCompFn\000"
 .globl rt_data_rt_alloc_name_7596
 rt_data_rt_alloc_name_7596:
-  .ascii "Vuna.Target.Native.Audit.auditErased\000"
+  .ascii "Vuna.Target.Native.Runtime.nativeRtFuncs\000"
 .globl rt_data_rt_alloc_name_7597
 rt_data_rt_alloc_name_7597:
-  .ascii "Vuna.Target.Native.Audit.auditRuntimeBinders\000"
+  .ascii "Vuna.Target.Native.Runtime.nativeRtTarget\000"
 .globl rt_data_rt_alloc_name_7598
 rt_data_rt_alloc_name_7598:
-  .ascii "Vuna.Target.Native.Audit.nativeRtTargetOfName\000"
+  .ascii "Vuna.Target.Native.Runtime.nativeRtValueArity\000"
 .globl rt_data_rt_alloc_name_7599
 rt_data_rt_alloc_name_7599:
-  .ascii "Vuna.Target.Native.Audit.auditSymSupported\000"
+  .ascii "Vuna.Target.Native.Audit.auditErased\000"
 .globl rt_data_rt_alloc_name_7600
 rt_data_rt_alloc_name_7600:
-  .ascii "Vuna.Target.Native.Audit.auditRtAppKeys\000"
+  .ascii "Vuna.Target.Native.Audit.auditRuntimeBinders\000"
 .globl rt_data_rt_alloc_name_7601
 rt_data_rt_alloc_name_7601:
-  .ascii "Vuna.Target.Native.Audit.auditKeys\000"
+  .ascii "Vuna.Target.Native.Audit.nativeRtTargetOfName\000"
 .globl rt_data_rt_alloc_name_7602
 rt_data_rt_alloc_name_7602:
-  .ascii "Vuna.Target.Native.Audit.auditAltKeys\000"
+  .ascii "Vuna.Target.Native.Audit.auditSymSupported\000"
 .globl rt_data_rt_alloc_name_7603
 rt_data_rt_alloc_name_7603:
-  .ascii "Vuna.Target.Native.Audit.auditAltMaybeKeys\000"
+  .ascii "Vuna.Target.Native.Audit.auditRtAppKeys\000"
 .globl rt_data_rt_alloc_name_7604
 rt_data_rt_alloc_name_7604:
-  .ascii "Vuna.Target.Native.Audit.auditDefKeys\000"
+  .ascii "Vuna.Target.Native.Audit.auditKeys\000"
 .globl rt_data_rt_alloc_name_7605
 rt_data_rt_alloc_name_7605:
-  .ascii "Vuna.Target.Native.Audit.memKey\000"
+  .ascii "Vuna.Target.Native.Audit.auditAltKeys\000"
 .globl rt_data_rt_alloc_name_7606
 rt_data_rt_alloc_name_7606:
-  .ascii "Vuna.Target.Native.Audit.auditUniq\000"
+  .ascii "Vuna.Target.Native.Audit.auditAltMaybeKeys\000"
 .globl rt_data_rt_alloc_name_7607
 rt_data_rt_alloc_name_7607:
-  .ascii "Vuna.Target.Native.Audit.auditPrefixOf\000"
+  .ascii "Vuna.Target.Native.Audit.auditDefKeys\000"
 .globl rt_data_rt_alloc_name_7608
 rt_data_rt_alloc_name_7608:
-  .ascii "Vuna.Target.Native.Audit.auditRestOf\000"
+  .ascii "Vuna.Target.Native.Audit.memKey\000"
 .globl rt_data_rt_alloc_name_7609
 rt_data_rt_alloc_name_7609:
-  .ascii "Vuna.Target.Native.Audit.auditCategories\000"
+  .ascii "Vuna.Target.Native.Audit.auditUniq\000"
 .globl rt_data_rt_alloc_name_7610
 rt_data_rt_alloc_name_7610:
-  .ascii "Vuna.Target.Native.Audit.auditInCategory\000"
+  .ascii "Vuna.Target.Native.Audit.auditPrefixOf\000"
 .globl rt_data_rt_alloc_name_7611
 rt_data_rt_alloc_name_7611:
-  .ascii "Vuna.Target.Native.Audit.auditCategoryExamples\000"
+  .ascii "Vuna.Target.Native.Audit.auditRestOf\000"
 .globl rt_data_rt_alloc_name_7612
 rt_data_rt_alloc_name_7612:
-  .ascii "Vuna.Target.Native.Audit.auditExamplesText\000"
+  .ascii "Vuna.Target.Native.Audit.auditCategories\000"
 .globl rt_data_rt_alloc_name_7613
 rt_data_rt_alloc_name_7613:
-  .ascii "Vuna.Target.Native.Audit.auditCategoryLine\000"
+  .ascii "Vuna.Target.Native.Audit.auditInCategory\000"
 .globl rt_data_rt_alloc_name_7614
 rt_data_rt_alloc_name_7614:
-  .ascii "Vuna.Target.Native.Audit.nativeAuditLines\000"
+  .ascii "Vuna.Target.Native.Audit.auditCategoryExamples\000"
 .globl rt_data_rt_alloc_name_7615
 rt_data_rt_alloc_name_7615:
-  .ascii "Vuna.Target.Native.Audit.nativeAuditEnrich\000"
+  .ascii "Vuna.Target.Native.Audit.auditExamplesText\000"
 .globl rt_data_rt_alloc_name_7616
 rt_data_rt_alloc_name_7616:
-  .ascii "Vuna.Target.Native.Dirty.mayDirtyAdd\000"
+  .ascii "Vuna.Target.Native.Audit.auditCategoryLine\000"
 .globl rt_data_rt_alloc_name_7617
 rt_data_rt_alloc_name_7617:
-  .ascii "Vuna.Target.Native.Dirty.selfHead\000"
+  .ascii "Vuna.Target.Native.Audit.nativeAuditLines\000"
 .globl rt_data_rt_alloc_name_7618
 rt_data_rt_alloc_name_7618:
-  .ascii "Vuna.Target.Native.Dirty.appArgs\000"
+  .ascii "Vuna.Target.Native.Audit.nativeAuditEnrich\000"
 .globl rt_data_rt_alloc_name_7619
 rt_data_rt_alloc_name_7619:
-  .ascii "Vuna.Target.Native.Dirty.selfArgLists\000"
+  .ascii "Vuna.Target.Native.Dirty.mayDirtyAdd\000"
 .globl rt_data_rt_alloc_name_7620
 rt_data_rt_alloc_name_7620:
-  .ascii "Vuna.Target.Native.Dirty.selfArgListMany\000"
+  .ascii "Vuna.Target.Native.Dirty.selfHead\000"
 .globl rt_data_rt_alloc_name_7621
 rt_data_rt_alloc_name_7621:
-  .ascii "Vuna.Target.Native.Dirty.selfArgListFields\000"
+  .ascii "Vuna.Target.Native.Dirty.appArgs\000"
 .globl rt_data_rt_alloc_name_7622
 rt_data_rt_alloc_name_7622:
-  .ascii "Vuna.Target.Native.Dirty.selfArgListAlts\000"
+  .ascii "Vuna.Target.Native.Dirty.selfArgLists\000"
 .globl rt_data_rt_alloc_name_7623
 rt_data_rt_alloc_name_7623:
-  .ascii "Vuna.Target.Native.Dirty.selfArgListAltM\000"
+  .ascii "Vuna.Target.Native.Dirty.selfArgListMany\000"
 .globl rt_data_rt_alloc_name_7624
 rt_data_rt_alloc_name_7624:
-  .ascii "Vuna.Target.Native.Dirty.binderIdOf\000"
+  .ascii "Vuna.Target.Native.Dirty.selfArgListFields\000"
 .globl rt_data_rt_alloc_name_7625
 rt_data_rt_alloc_name_7625:
-  .ascii "Vuna.Target.Native.Dirty.containsSelf\000"
+  .ascii "Vuna.Target.Native.Dirty.selfArgListAlts\000"
 .globl rt_data_rt_alloc_name_7626
 rt_data_rt_alloc_name_7626:
-  .ascii "Vuna.Target.Native.Dirty.anySelf\000"
+  .ascii "Vuna.Target.Native.Dirty.selfArgListAltM\000"
 .globl rt_data_rt_alloc_name_7627
 rt_data_rt_alloc_name_7627:
-  .ascii "Vuna.Target.Native.Dirty.anyFieldsSelf\000"
+  .ascii "Vuna.Target.Native.Dirty.binderIdOf\000"
 .globl rt_data_rt_alloc_name_7628
 rt_data_rt_alloc_name_7628:
-  .ascii "Vuna.Target.Native.Dirty.anySelfAlt\000"
+  .ascii "Vuna.Target.Native.Dirty.containsSelf\000"
 .globl rt_data_rt_alloc_name_7629
 rt_data_rt_alloc_name_7629:
-  .ascii "Vuna.Target.Native.Dirty.anySelfAltM\000"
+  .ascii "Vuna.Target.Native.Dirty.anySelf\000"
 .globl rt_data_rt_alloc_name_7630
 rt_data_rt_alloc_name_7630:
-  .ascii "Vuna.Target.Native.Dirty.isBoolConnective\000"
+  .ascii "Vuna.Target.Native.Dirty.anyFieldsSelf\000"
 .globl rt_data_rt_alloc_name_7631
 rt_data_rt_alloc_name_7631:
-  .ascii "Vuna.Target.Native.Dirty.scalarChainSym\000"
+  .ascii "Vuna.Target.Native.Dirty.anySelfAlt\000"
 .globl rt_data_rt_alloc_name_7632
 rt_data_rt_alloc_name_7632:
-  .ascii "Vuna.Target.Native.Dirty.binderIdsOf\000"
+  .ascii "Vuna.Target.Native.Dirty.anySelfAltM\000"
 .globl rt_data_rt_alloc_name_7633
 rt_data_rt_alloc_name_7633:
-  .ascii "Vuna.Target.Native.Dirty.anyBinderIds\000"
+  .ascii "Vuna.Target.Native.Dirty.isBoolConnective\000"
 .globl rt_data_rt_alloc_name_7634
 rt_data_rt_alloc_name_7634:
-  .ascii "Vuna.Target.Native.Dirty.guardIds\000"
+  .ascii "Vuna.Target.Native.Dirty.scalarChainSym\000"
 .globl rt_data_rt_alloc_name_7635
 rt_data_rt_alloc_name_7635:
-  .ascii "Vuna.Target.Native.Dirty.anyGuardIds\000"
+  .ascii "Vuna.Target.Native.Dirty.binderIdsOf\000"
 .globl rt_data_rt_alloc_name_7636
 rt_data_rt_alloc_name_7636:
-  .ascii "Vuna.Target.Native.Dirty.anyGuardFields\000"
+  .ascii "Vuna.Target.Native.Dirty.anyBinderIds\000"
 .globl rt_data_rt_alloc_name_7637
 rt_data_rt_alloc_name_7637:
-  .ascii "Vuna.Target.Native.Dirty.anyGuardAlts\000"
+  .ascii "Vuna.Target.Native.Dirty.guardIds\000"
 .globl rt_data_rt_alloc_name_7638
 rt_data_rt_alloc_name_7638:
-  .ascii "Vuna.Target.Native.Dirty.anyGuardAltM\000"
+  .ascii "Vuna.Target.Native.Dirty.anyGuardIds\000"
 .globl rt_data_rt_alloc_name_7639
 rt_data_rt_alloc_name_7639:
-  .ascii "Vuna.Target.Native.Dirty.memInt\000"
+  .ascii "Vuna.Target.Native.Dirty.anyGuardFields\000"
 .globl rt_data_rt_alloc_name_7640
 rt_data_rt_alloc_name_7640:
-  .ascii "Vuna.Target.Native.Dirty.addId\000"
+  .ascii "Vuna.Target.Native.Dirty.anyGuardAlts\000"
 .globl rt_data_rt_alloc_name_7641
 rt_data_rt_alloc_name_7641:
-  .ascii "Vuna.Target.Native.Dirty.allIn\000"
+  .ascii "Vuna.Target.Native.Dirty.anyGuardAltM\000"
 .globl rt_data_rt_alloc_name_7642
 rt_data_rt_alloc_name_7642:
-  .ascii "Vuna.Target.Native.Dirty.sameIds\000"
+  .ascii "Vuna.Target.Native.Dirty.memInt\000"
 .globl rt_data_rt_alloc_name_7643
 rt_data_rt_alloc_name_7643:
-  .ascii "Vuna.Target.Native.Dirty.isGuardVar\000"
+  .ascii "Vuna.Target.Native.Dirty.addId\000"
 .globl rt_data_rt_alloc_name_7644
 rt_data_rt_alloc_name_7644:
-  .ascii "Vuna.Target.Native.Dirty.mayDirtySub\000"
+  .ascii "Vuna.Target.Native.Dirty.allIn\000"
 .globl rt_data_rt_alloc_name_7645
 rt_data_rt_alloc_name_7645:
-  .ascii "Vuna.Target.Native.Dirty.mayDirty\000"
+  .ascii "Vuna.Target.Native.Dirty.sameIds\000"
 .globl rt_data_rt_alloc_name_7646
 rt_data_rt_alloc_name_7646:
-  .ascii "Vuna.Target.Native.Dirty.extendDirty\000"
+  .ascii "Vuna.Target.Native.Dirty.isGuardVar\000"
 .globl rt_data_rt_alloc_name_7647
 rt_data_rt_alloc_name_7647:
-  .ascii "Vuna.Target.Native.Dirty.dirtyFix\000"
+  .ascii "Vuna.Target.Native.Dirty.mayDirtySub\000"
 .globl rt_data_rt_alloc_name_7648
 rt_data_rt_alloc_name_7648:
-  .ascii "Vuna.Target.Native.Dirty.dirtyParamIds\000"
+  .ascii "Vuna.Target.Native.Dirty.mayDirty\000"
 .globl rt_data_rt_alloc_name_7649
 rt_data_rt_alloc_name_7649:
-  .ascii "Vuna.Target.Native.Dirty.memStr\000"
+  .ascii "Vuna.Target.Native.Dirty.extendDirty\000"
 .globl rt_data_rt_alloc_name_7650
 rt_data_rt_alloc_name_7650:
-  .ascii "Vuna.Target.Native.Dirty.isCmpSym\000"
+  .ascii "Vuna.Target.Native.Dirty.dirtyFix\000"
 .globl rt_data_rt_alloc_name_7651
 rt_data_rt_alloc_name_7651:
-  .ascii "Vuna.Target.Native.Dirty.dirtySafeArg\000"
+  .ascii "Vuna.Target.Native.Dirty.dirtyParamIds\000"
 .globl rt_data_rt_alloc_name_7652
 rt_data_rt_alloc_name_7652:
-  .ascii "Vuna.Target.Native.Dirty.dirtyCondArg\000"
+  .ascii "Vuna.Target.Native.Dirty.memStr\000"
 .globl rt_data_rt_alloc_name_7653
 rt_data_rt_alloc_name_7653:
-  .ascii "Vuna.Target.Native.Dirty.allDirtySafe\000"
+  .ascii "Vuna.Target.Native.Dirty.isCmpSym\000"
 .globl rt_data_rt_alloc_name_7654
 rt_data_rt_alloc_name_7654:
-  .ascii "Vuna.Target.Native.Devirt.devirtDepth\000"
+  .ascii "Vuna.Target.Native.Dirty.dirtySafeArg\000"
 .globl rt_data_rt_alloc_name_7655
 rt_data_rt_alloc_name_7655:
-  .ascii "Vuna.Target.Native.Devirt.markChanged\000"
+  .ascii "Vuna.Target.Native.Dirty.dirtyCondArg\000"
 .globl rt_data_rt_alloc_name_7656
 rt_data_rt_alloc_name_7656:
-  .ascii "Vuna.Target.Native.Devirt.isDictFam\000"
+  .ascii "Vuna.Target.Native.Dirty.allDirtySafe\000"
 .globl rt_data_rt_alloc_name_7657
 rt_data_rt_alloc_name_7657:
-  .ascii "Vuna.Target.Native.Devirt.findCtorAlt\000"
+  .ascii "Vuna.Target.Native.Devirt.devirtDepth\000"
 .globl rt_data_rt_alloc_name_7658
 rt_data_rt_alloc_name_7658:
-  .ascii "Vuna.Target.Native.Devirt.zipKept\000"
+  .ascii "Vuna.Target.Native.Devirt.markChanged\000"
 .globl rt_data_rt_alloc_name_7659
 rt_data_rt_alloc_name_7659:
-  .ascii "Vuna.Target.Native.Devirt.isTrivialIr\000"
+  .ascii "Vuna.Target.Native.Devirt.isDictFam\000"
 .globl rt_data_rt_alloc_name_7660
 rt_data_rt_alloc_name_7660:
-  .ascii "Vuna.Target.Native.Devirt.isValueIr\000"
+  .ascii "Vuna.Target.Native.Devirt.findCtorAlt\000"
 .globl rt_data_rt_alloc_name_7661
 rt_data_rt_alloc_name_7661:
-  .ascii "Vuna.Target.Native.Devirt.allValueIr\000"
+  .ascii "Vuna.Target.Native.Devirt.zipKept\000"
 .globl rt_data_rt_alloc_name_7662
 rt_data_rt_alloc_name_7662:
-  .ascii "Vuna.Target.Native.Devirt.substOne\000"
+  .ascii "Vuna.Target.Native.Devirt.isTrivialIr\000"
 .globl rt_data_rt_alloc_name_7663
 rt_data_rt_alloc_name_7663:
-  .ascii "Vuna.Target.Native.Devirt.substAltOne\000"
+  .ascii "Vuna.Target.Native.Devirt.isValueIr\000"
 .globl rt_data_rt_alloc_name_7664
 rt_data_rt_alloc_name_7664:
-  .ascii "Vuna.Target.Native.Devirt.substAltM\000"
+  .ascii "Vuna.Target.Native.Devirt.allValueIr\000"
 .globl rt_data_rt_alloc_name_7665
 rt_data_rt_alloc_name_7665:
-  .ascii "Vuna.Target.Native.Devirt.substPairs\000"
+  .ascii "Vuna.Target.Native.Devirt.substOne\000"
 .globl rt_data_rt_alloc_name_7666
 rt_data_rt_alloc_name_7666:
-  .ascii "Vuna.Target.Native.Devirt.usesBinderValue\000"
+  .ascii "Vuna.Target.Native.Devirt.substAltOne\000"
 .globl rt_data_rt_alloc_name_7667
 rt_data_rt_alloc_name_7667:
-  .ascii "Vuna.Target.Native.Devirt.usesListValue\000"
+  .ascii "Vuna.Target.Native.Devirt.substAltM\000"
 .globl rt_data_rt_alloc_name_7668
 rt_data_rt_alloc_name_7668:
-  .ascii "Vuna.Target.Native.Devirt.sumFieldsValue\000"
+  .ascii "Vuna.Target.Native.Devirt.substPairs\000"
 .globl rt_data_rt_alloc_name_7669
 rt_data_rt_alloc_name_7669:
-  .ascii "Vuna.Target.Native.Devirt.sumAltsValue\000"
+  .ascii "Vuna.Target.Native.Devirt.usesBinderValue\000"
 .globl rt_data_rt_alloc_name_7670
 rt_data_rt_alloc_name_7670:
-  .ascii "Vuna.Target.Native.Devirt.usesAltMValue\000"
+  .ascii "Vuna.Target.Native.Devirt.usesListValue\000"
 .globl rt_data_rt_alloc_name_7671
 rt_data_rt_alloc_name_7671:
-  .ascii "Vuna.Target.Native.Devirt.pairsValueOk\000"
+  .ascii "Vuna.Target.Native.Devirt.sumFieldsValue\000"
 .globl rt_data_rt_alloc_name_7672
 rt_data_rt_alloc_name_7672:
-  .ascii "Vuna.Target.Native.Devirt.substAltValue\000"
+  .ascii "Vuna.Target.Native.Devirt.sumAltsValue\000"
 .globl rt_data_rt_alloc_name_7673
 rt_data_rt_alloc_name_7673:
-  .ascii "Vuna.Target.Native.Devirt.allErased\000"
+  .ascii "Vuna.Target.Native.Devirt.usesAltMValue\000"
 .globl rt_data_rt_alloc_name_7674
 rt_data_rt_alloc_name_7674:
-  .ascii "Vuna.Target.Native.Devirt.stripCaf\000"
+  .ascii "Vuna.Target.Native.Devirt.pairsValueOk\000"
 .globl rt_data_rt_alloc_name_7675
 rt_data_rt_alloc_name_7675:
-  .ascii "Vuna.Target.Native.Devirt.cafCtorOf\000"
+  .ascii "Vuna.Target.Native.Devirt.substAltValue\000"
 .globl rt_data_rt_alloc_name_7676
 rt_data_rt_alloc_name_7676:
-  .ascii "Vuna.Target.Native.Devirt.foldGlobalCase\000"
+  .ascii "Vuna.Target.Native.Devirt.allErased\000"
 .globl rt_data_rt_alloc_name_7677
 rt_data_rt_alloc_name_7677:
-  .ascii "Vuna.Target.Native.Devirt.stripEraseCasts\000"
+  .ascii "Vuna.Target.Native.Devirt.stripCaf\000"
 .globl rt_data_rt_alloc_name_7678
 rt_data_rt_alloc_name_7678:
-  .ascii "Vuna.Target.Native.Devirt.isEmptyList\000"
+  .ascii "Vuna.Target.Native.Devirt.cafCtorOf\000"
 .globl rt_data_rt_alloc_name_7679
 rt_data_rt_alloc_name_7679:
-  .ascii "Vuna.Target.Native.Devirt.pickArg\000"
+  .ascii "Vuna.Target.Native.Devirt.foldGlobalCase\000"
 .globl rt_data_rt_alloc_name_7680
 rt_data_rt_alloc_name_7680:
-  .ascii "Vuna.Target.Native.Devirt.resolveProj\000"
+  .ascii "Vuna.Target.Native.Devirt.stripEraseCasts\000"
 .globl rt_data_rt_alloc_name_7681
 rt_data_rt_alloc_name_7681:
-  .ascii "Vuna.Target.Native.Devirt.devirtIr\000"
+  .ascii "Vuna.Target.Native.Devirt.isEmptyList\000"
 .globl rt_data_rt_alloc_name_7682
 rt_data_rt_alloc_name_7682:
-  .ascii "Vuna.Target.Native.Devirt.devirtKids\000"
+  .ascii "Vuna.Target.Native.Devirt.pickArg\000"
 .globl rt_data_rt_alloc_name_7683
 rt_data_rt_alloc_name_7683:
-  .ascii "Vuna.Target.Native.Devirt.devirtCaseKids\000"
+  .ascii "Vuna.Target.Native.Devirt.resolveProj\000"
 .globl rt_data_rt_alloc_name_7684
 rt_data_rt_alloc_name_7684:
-  .ascii "Vuna.Target.Native.Devirt.devirtList\000"
+  .ascii "Vuna.Target.Native.Devirt.devirtIr\000"
 .globl rt_data_rt_alloc_name_7685
 rt_data_rt_alloc_name_7685:
-  .ascii "Vuna.Target.Native.Devirt.devirtFields\000"
+  .ascii "Vuna.Target.Native.Devirt.devirtKids\000"
 .globl rt_data_rt_alloc_name_7686
 rt_data_rt_alloc_name_7686:
-  .ascii "Vuna.Target.Native.Devirt.devirtAlts\000"
+  .ascii "Vuna.Target.Native.Devirt.devirtCaseKids\000"
 .globl rt_data_rt_alloc_name_7687
 rt_data_rt_alloc_name_7687:
-  .ascii "Vuna.Target.Native.Devirt.devirtAltM\000"
+  .ascii "Vuna.Target.Native.Devirt.devirtList\000"
 .globl rt_data_rt_alloc_name_7688
 rt_data_rt_alloc_name_7688:
-  .ascii "Vuna.Target.Native.Devirt.devirtDef\000"
+  .ascii "Vuna.Target.Native.Devirt.devirtFields\000"
 .globl rt_data_rt_alloc_name_7689
 rt_data_rt_alloc_name_7689:
-  .ascii "Vuna.Target.Native.Devirt.devirtDefsGo\000"
+  .ascii "Vuna.Target.Native.Devirt.devirtAlts\000"
 .globl rt_data_rt_alloc_name_7690
 rt_data_rt_alloc_name_7690:
-  .ascii "Vuna.Target.Native.Devirt.devirtualizeDefs\000"
+  .ascii "Vuna.Target.Native.Devirt.devirtAltM\000"
 .globl rt_data_rt_alloc_name_7691
 rt_data_rt_alloc_name_7691:
-  .ascii "Vuna.Target.Native.DirectEffect.directEffectIdBase\000"
+  .ascii "Vuna.Target.Native.Devirt.devirtDef\000"
 .globl rt_data_rt_alloc_name_7692
 rt_data_rt_alloc_name_7692:
-  .ascii "Vuna.Target.Native.DirectEffect.freshBinderAt\000"
+  .ascii "Vuna.Target.Native.Devirt.devirtDefsGo\000"
 .globl rt_data_rt_alloc_name_7693
 rt_data_rt_alloc_name_7693:
-  .ascii "Vuna.Target.Native.DirectEffect.cloneNameBump\000"
+  .ascii "Vuna.Target.Native.Devirt.devirtualizeDefs\000"
 .globl rt_data_rt_alloc_name_7694
 rt_data_rt_alloc_name_7694:
-  .ascii "Vuna.Target.Native.DirectEffect.cloneNameOf\000"
+  .ascii "Vuna.Target.Native.DirectEffect.directEffectIdBase\000"
 .globl rt_data_rt_alloc_name_7695
 rt_data_rt_alloc_name_7695:
-  .ascii "Vuna.Target.Native.DirectEffect.findDefByName\000"
+  .ascii "Vuna.Target.Native.DirectEffect.freshBinderAt\000"
 .globl rt_data_rt_alloc_name_7696
 rt_data_rt_alloc_name_7696:
-  .ascii "Vuna.Target.Native.DirectEffect.cloneFromOf\000"
+  .ascii "Vuna.Target.Native.DirectEffect.cloneNameBump\000"
 .globl rt_data_rt_alloc_name_7697
 rt_data_rt_alloc_name_7697:
-  .ascii "Vuna.Target.Native.DirectEffect.cloneDefOf\000"
+  .ascii "Vuna.Target.Native.DirectEffect.cloneNameOf\000"
 .globl rt_data_rt_alloc_name_7698
 rt_data_rt_alloc_name_7698:
-  .ascii "Vuna.Target.Native.DirectEffect.cloneAnswerOf\000"
+  .ascii "Vuna.Target.Native.DirectEffect.findDefByName\000"
 .globl rt_data_rt_alloc_name_7699
 rt_data_rt_alloc_name_7699:
-  .ascii "Vuna.Target.Native.DirectEffect.dedupeNames\000"
+  .ascii "Vuna.Target.Native.DirectEffect.cloneFromOf\000"
 .globl rt_data_rt_alloc_name_7700
 rt_data_rt_alloc_name_7700:
-  .ascii "Vuna.Target.Native.DirectEffect.lookupClone\000"
+  .ascii "Vuna.Target.Native.DirectEffect.cloneDefOf\000"
 .globl rt_data_rt_alloc_name_7701
 rt_data_rt_alloc_name_7701:
-  .ascii "Vuna.Target.Native.DirectEffect.isScalarBinder\000"
+  .ascii "Vuna.Target.Native.DirectEffect.cloneAnswerOf\000"
 .globl rt_data_rt_alloc_name_7702
 rt_data_rt_alloc_name_7702:
-  .ascii "Vuna.Target.Native.DirectEffect.lookupWrapper\000"
+  .ascii "Vuna.Target.Native.DirectEffect.cloneInlineOf\000"
 .globl rt_data_rt_alloc_name_7703
 rt_data_rt_alloc_name_7703:
-  .ascii "Vuna.Target.Native.DirectEffect.zipBinderArgs\000"
+  .ascii "Vuna.Target.Native.DirectEffect.dedupeNames\000"
 .globl rt_data_rt_alloc_name_7704
 rt_data_rt_alloc_name_7704:
-  .ascii "Vuna.Target.Native.DirectEffect.lookupArg\000"
+  .ascii "Vuna.Target.Native.DirectEffect.lookupClone\000"
 .globl rt_data_rt_alloc_name_7705
 rt_data_rt_alloc_name_7705:
-  .ascii "Vuna.Target.Native.DirectEffect.substArgs\000"
+  .ascii "Vuna.Target.Native.DirectEffect.isScalarBinder\000"
 .globl rt_data_rt_alloc_name_7706
 rt_data_rt_alloc_name_7706:
-  .ascii "Vuna.Target.Native.DirectEffect.substArgsList\000"
+  .ascii "Vuna.Target.Native.DirectEffect.lookupWrapper\000"
 .globl rt_data_rt_alloc_name_7707
 rt_data_rt_alloc_name_7707:
-  .ascii "Vuna.Target.Native.DirectEffect.substArgsFields\000"
+  .ascii "Vuna.Target.Native.DirectEffect.zipBinderArgs\000"
 .globl rt_data_rt_alloc_name_7708
 rt_data_rt_alloc_name_7708:
-  .ascii "Vuna.Target.Native.DirectEffect.substArgsAlts\000"
+  .ascii "Vuna.Target.Native.DirectEffect.lookupArg\000"
 .globl rt_data_rt_alloc_name_7709
 rt_data_rt_alloc_name_7709:
-  .ascii "Vuna.Target.Native.DirectEffect.substArgsAltM\000"
+  .ascii "Vuna.Target.Native.DirectEffect.substArgs\000"
 .globl rt_data_rt_alloc_name_7710
 rt_data_rt_alloc_name_7710:
-  .ascii "Vuna.Target.Native.DirectEffect.irSizeOfList\000"
+  .ascii "Vuna.Target.Native.DirectEffect.substArgsList\000"
 .globl rt_data_rt_alloc_name_7711
 rt_data_rt_alloc_name_7711:
-  .ascii "Vuna.Target.Native.DirectEffect.inlineAppIn\000"
+  .ascii "Vuna.Target.Native.DirectEffect.substArgsFields\000"
 .globl rt_data_rt_alloc_name_7712
 rt_data_rt_alloc_name_7712:
-  .ascii "Vuna.Target.Native.DirectEffect.inlineAppKids\000"
+  .ascii "Vuna.Target.Native.DirectEffect.substArgsAlts\000"
 .globl rt_data_rt_alloc_name_7713
 rt_data_rt_alloc_name_7713:
-  .ascii "Vuna.Target.Native.DirectEffect.inlineWrappersIn\000"
+  .ascii "Vuna.Target.Native.DirectEffect.substArgsAltM\000"
 .globl rt_data_rt_alloc_name_7714
 rt_data_rt_alloc_name_7714:
-  .ascii "Vuna.Target.Native.DirectEffect.inlineListIn\000"
+  .ascii "Vuna.Target.Native.DirectEffect.irSizeOfList\000"
 .globl rt_data_rt_alloc_name_7715
 rt_data_rt_alloc_name_7715:
-  .ascii "Vuna.Target.Native.DirectEffect.inlineFieldsIn\000"
+  .ascii "Vuna.Target.Native.DirectEffect.inlineAppIn\000"
 .globl rt_data_rt_alloc_name_7716
 rt_data_rt_alloc_name_7716:
-  .ascii "Vuna.Target.Native.DirectEffect.inlineAltsIn\000"
+  .ascii "Vuna.Target.Native.DirectEffect.inlineAppKids\000"
 .globl rt_data_rt_alloc_name_7717
 rt_data_rt_alloc_name_7717:
-  .ascii "Vuna.Target.Native.DirectEffect.inlineAltMIn\000"
+  .ascii "Vuna.Target.Native.DirectEffect.inlineWrappersIn\000"
 .globl rt_data_rt_alloc_name_7718
 rt_data_rt_alloc_name_7718:
-  .ascii "Vuna.Target.Native.DirectEffect.inlineDefOnce\000"
+  .ascii "Vuna.Target.Native.DirectEffect.inlineListIn\000"
 .globl rt_data_rt_alloc_name_7719
 rt_data_rt_alloc_name_7719:
-  .ascii "Vuna.Target.Native.DirectEffect.inlineDefsOnceGo\000"
+  .ascii "Vuna.Target.Native.DirectEffect.inlineFieldsIn\000"
 .globl rt_data_rt_alloc_name_7720
 rt_data_rt_alloc_name_7720:
-  .ascii "Vuna.Target.Native.DirectEffect.inlineDefsOnce\000"
+  .ascii "Vuna.Target.Native.DirectEffect.inlineAltsIn\000"
 .globl rt_data_rt_alloc_name_7721
 rt_data_rt_alloc_name_7721:
-  .ascii "Vuna.Target.Native.DirectEffect.coreHandlerNames\000"
+  .ascii "Vuna.Target.Native.DirectEffect.inlineAltMIn\000"
 .globl rt_data_rt_alloc_name_7722
 rt_data_rt_alloc_name_7722:
-  .ascii "Vuna.Target.Native.DirectEffect.coreHandlerIdNames\000"
+  .ascii "Vuna.Target.Native.DirectEffect.inlineDefOnce\000"
 .globl rt_data_rt_alloc_name_7723
 rt_data_rt_alloc_name_7723:
-  .ascii "Vuna.Target.Native.DirectEffect.isHandlerCombinator\000"
+  .ascii "Vuna.Target.Native.DirectEffect.inlineDefsOnceGo\000"
 .globl rt_data_rt_alloc_name_7724
 rt_data_rt_alloc_name_7724:
-  .ascii "Vuna.Target.Native.DirectEffect.isExpandableCombinator\000"
+  .ascii "Vuna.Target.Native.DirectEffect.inlineDefsOnce\000"
 .globl rt_data_rt_alloc_name_7725
 rt_data_rt_alloc_name_7725:
-  .ascii "Vuna.Target.Native.DirectEffect.isWithHandler\000"
+  .ascii "Vuna.Target.Native.DirectEffect.coreHandlerNames\000"
 .globl rt_data_rt_alloc_name_7726
 rt_data_rt_alloc_name_7726:
-  .ascii "Vuna.Target.Native.DirectEffect.opHIndex\000"
+  .ascii "Vuna.Target.Native.DirectEffect.coreHandlerIdNames\000"
 .globl rt_data_rt_alloc_name_7727
 rt_data_rt_alloc_name_7727:
-  .ascii "Vuna.Target.Native.DirectEffect.nthIr\000"
+  .ascii "Vuna.Target.Native.DirectEffect.isHandlerCombinator\000"
 .globl rt_data_rt_alloc_name_7728
 rt_data_rt_alloc_name_7728:
-  .ascii "Vuna.Target.Native.DirectEffect.argIdsOf\000"
+  .ascii "Vuna.Target.Native.DirectEffect.isExpandableCombinator\000"
 .globl rt_data_rt_alloc_name_7729
 rt_data_rt_alloc_name_7729:
-  .ascii "Vuna.Target.Native.DirectEffect.buildHandle\000"
+  .ascii "Vuna.Target.Native.DirectEffect.isWithHandler\000"
 .globl rt_data_rt_alloc_name_7730
 rt_data_rt_alloc_name_7730:
-  .ascii "Vuna.Target.Native.DirectEffect.buildHandleAnswer\000"
+  .ascii "Vuna.Target.Native.DirectEffect.opHIndex\000"
 .globl rt_data_rt_alloc_name_7731
 rt_data_rt_alloc_name_7731:
-  .ascii "Vuna.Target.Native.DirectEffect.buildHandleFor\000"
+  .ascii "Vuna.Target.Native.DirectEffect.nthIr\000"
 .globl rt_data_rt_alloc_name_7732
 rt_data_rt_alloc_name_7732:
-  .ascii "Vuna.Target.Native.DirectEffect.isAnswerTy\000"
+  .ascii "Vuna.Target.Native.DirectEffect.argIdsOf\000"
 .globl rt_data_rt_alloc_name_7733
 rt_data_rt_alloc_name_7733:
-  .ascii "Vuna.Target.Native.DirectEffect.peelFun\000"
+  .ascii "Vuna.Target.Native.DirectEffect.buildHandle\000"
 .globl rt_data_rt_alloc_name_7734
 rt_data_rt_alloc_name_7734:
-  .ascii "Vuna.Target.Native.DirectEffect.resultTyOf\000"
+  .ascii "Vuna.Target.Native.DirectEffect.buildHandleInline\000"
 .globl rt_data_rt_alloc_name_7735
 rt_data_rt_alloc_name_7735:
-  .ascii "Vuna.Target.Native.DirectEffect.defIsAnswer\000"
+  .ascii "Vuna.Target.Native.DirectEffect.buildHandleAnswer\000"
 .globl rt_data_rt_alloc_name_7736
 rt_data_rt_alloc_name_7736:
-  .ascii "Vuna.Target.Native.DirectEffect.isAbortResult\000"
+  .ascii "Vuna.Target.Native.DirectEffect.buildHandleFor\000"
 .globl rt_data_rt_alloc_name_7737
 rt_data_rt_alloc_name_7737:
-  .ascii "Vuna.Target.Native.DirectEffect.stripClauseWrap\000"
+  .ascii "Vuna.Target.Native.DirectEffect.isAnswerTy\000"
 .globl rt_data_rt_alloc_name_7738
 rt_data_rt_alloc_name_7738:
-  .ascii "Vuna.Target.Native.DirectEffect.globalClauseOf\000"
+  .ascii "Vuna.Target.Native.DirectEffect.peelFun\000"
 .globl rt_data_rt_alloc_name_7739
 rt_data_rt_alloc_name_7739:
-  .ascii "Vuna.Target.Native.DirectEffect.clauseGlobalsOf\000"
+  .ascii "Vuna.Target.Native.DirectEffect.resultTyOf\000"
 .globl rt_data_rt_alloc_name_7740
 rt_data_rt_alloc_name_7740:
-  .ascii "Vuna.Target.Native.DirectEffect.clauseGlobalsOfList\000"
+  .ascii "Vuna.Target.Native.DirectEffect.defIsAnswer\000"
 .globl rt_data_rt_alloc_name_7741
 rt_data_rt_alloc_name_7741:
-  .ascii "Vuna.Target.Native.DirectEffect.clauseGlobalsOfFields\000"
+  .ascii "Vuna.Target.Native.DirectEffect.isMachineNode\000"
 .globl rt_data_rt_alloc_name_7742
 rt_data_rt_alloc_name_7742:
-  .ascii "Vuna.Target.Native.DirectEffect.clauseGlobalsOfAlts\000"
+  .ascii "Vuna.Target.Native.DirectEffect.mentionsMachine\000"
 .globl rt_data_rt_alloc_name_7743
 rt_data_rt_alloc_name_7743:
-  .ascii "Vuna.Target.Native.DirectEffect.clauseGlobalsOfAltM\000"
+  .ascii "Vuna.Target.Native.DirectEffect.noResumeIn\000"
 .globl rt_data_rt_alloc_name_7744
 rt_data_rt_alloc_name_7744:
-  .ascii "Vuna.Target.Native.DirectEffect.clauseGlobalsOfDef\000"
+  .ascii "Vuna.Target.Native.DirectEffect.everyPathResumes\000"
 .globl rt_data_rt_alloc_name_7745
 rt_data_rt_alloc_name_7745:
-  .ascii "Vuna.Target.Native.DirectEffect.isRuntimeBinder\000"
+  .ascii "Vuna.Target.Native.DirectEffect.allAltResumes\000"
 .globl rt_data_rt_alloc_name_7746
 rt_data_rt_alloc_name_7746:
-  .ascii "Vuna.Target.Native.DirectEffect.runtimeBindersOf\000"
+  .ascii "Vuna.Target.Native.DirectEffect.altMResumes\000"
 .globl rt_data_rt_alloc_name_7747
 rt_data_rt_alloc_name_7747:
-  .ascii "Vuna.Target.Native.DirectEffect.isFunBinder\000"
+  .ascii "Vuna.Target.Native.DirectEffect.inlineClause\000"
 .globl rt_data_rt_alloc_name_7748
 rt_data_rt_alloc_name_7748:
-  .ascii "Vuna.Target.Native.DirectEffect.isVarOf\000"
+  .ascii "Vuna.Target.Native.DirectEffect.isAbortResult\000"
 .globl rt_data_rt_alloc_name_7749
 rt_data_rt_alloc_name_7749:
-  .ascii "Vuna.Target.Native.DirectEffect.addUses\000"
+  .ascii "Vuna.Target.Native.DirectEffect.stripClauseWrap\000"
 .globl rt_data_rt_alloc_name_7750
 rt_data_rt_alloc_name_7750:
-  .ascii "Vuna.Target.Native.DirectEffect.maxUses\000"
+  .ascii "Vuna.Target.Native.DirectEffect.globalClauseOf\000"
 .globl rt_data_rt_alloc_name_7751
 rt_data_rt_alloc_name_7751:
-  .ascii "Vuna.Target.Native.DirectEffect.resumeArgsOf\000"
+  .ascii "Vuna.Target.Native.DirectEffect.clauseGlobalsOf\000"
 .globl rt_data_rt_alloc_name_7752
 rt_data_rt_alloc_name_7752:
-  .ascii "Vuna.Target.Native.DirectEffect.residualContract\000"
+  .ascii "Vuna.Target.Native.DirectEffect.clauseGlobalsOfList\000"
 .globl rt_data_rt_alloc_name_7753
 rt_data_rt_alloc_name_7753:
-  .ascii "Vuna.Target.Native.DirectEffect.residualExpr\000"
+  .ascii "Vuna.Target.Native.DirectEffect.clauseGlobalsOfFields\000"
 .globl rt_data_rt_alloc_name_7754
 rt_data_rt_alloc_name_7754:
-  .ascii "Vuna.Target.Native.DirectEffect.anyResidual\000"
+  .ascii "Vuna.Target.Native.DirectEffect.clauseGlobalsOfAlts\000"
 .globl rt_data_rt_alloc_name_7755
 rt_data_rt_alloc_name_7755:
-  .ascii "Vuna.Target.Native.DirectEffect.anyResidualFields\000"
+  .ascii "Vuna.Target.Native.DirectEffect.clauseGlobalsOfAltM\000"
 .globl rt_data_rt_alloc_name_7756
 rt_data_rt_alloc_name_7756:
-  .ascii "Vuna.Target.Native.DirectEffect.anyResidualAlts\000"
+  .ascii "Vuna.Target.Native.DirectEffect.clauseGlobalsOfDef\000"
 .globl rt_data_rt_alloc_name_7757
 rt_data_rt_alloc_name_7757:
-  .ascii "Vuna.Target.Native.DirectEffect.residualAltM\000"
+  .ascii "Vuna.Target.Native.DirectEffect.isRuntimeBinder\000"
 .globl rt_data_rt_alloc_name_7758
 rt_data_rt_alloc_name_7758:
-  .ascii "Vuna.Target.Native.DirectEffect.anyDefResidual\000"
+  .ascii "Vuna.Target.Native.DirectEffect.runtimeBindersOf\000"
 .globl rt_data_rt_alloc_name_7759
 rt_data_rt_alloc_name_7759:
-  .ascii "Vuna.Target.Native.DirectEffect.usesBinder\000"
+  .ascii "Vuna.Target.Native.DirectEffect.isFunBinder\000"
 .globl rt_data_rt_alloc_name_7760
 rt_data_rt_alloc_name_7760:
-  .ascii "Vuna.Target.Native.DirectEffect.usesList\000"
+  .ascii "Vuna.Target.Native.DirectEffect.isVarOf\000"
 .globl rt_data_rt_alloc_name_7761
 rt_data_rt_alloc_name_7761:
-  .ascii "Vuna.Target.Native.DirectEffect.usesFields\000"
+  .ascii "Vuna.Target.Native.DirectEffect.addUses\000"
 .globl rt_data_rt_alloc_name_7762
 rt_data_rt_alloc_name_7762:
-  .ascii "Vuna.Target.Native.DirectEffect.usesAlts\000"
+  .ascii "Vuna.Target.Native.DirectEffect.maxUses\000"
 .globl rt_data_rt_alloc_name_7763
 rt_data_rt_alloc_name_7763:
-  .ascii "Vuna.Target.Native.DirectEffect.usesAltM\000"
+  .ascii "Vuna.Target.Native.DirectEffect.resumeArgsOf\000"
 .globl rt_data_rt_alloc_name_7764
 rt_data_rt_alloc_name_7764:
-  .ascii "Vuna.Target.Native.DirectEffect.allForwardable\000"
+  .ascii "Vuna.Target.Native.DirectEffect.residualContract\000"
 .globl rt_data_rt_alloc_name_7765
 rt_data_rt_alloc_name_7765:
-  .ascii "Vuna.Target.Native.DirectEffect.wrapperOfDef\000"
+  .ascii "Vuna.Target.Native.DirectEffect.residualExpr\000"
 .globl rt_data_rt_alloc_name_7766
 rt_data_rt_alloc_name_7766:
-  .ascii "Vuna.Target.Native.DirectEffect.collectWrappers\000"
+  .ascii "Vuna.Target.Native.DirectEffect.anyResidual\000"
 .globl rt_data_rt_alloc_name_7767
 rt_data_rt_alloc_name_7767:
-  .ascii "Vuna.Target.Native.DirectEffect.inlineWrappers\000"
+  .ascii "Vuna.Target.Native.DirectEffect.anyResidualFields\000"
 .globl rt_data_rt_alloc_name_7768
 rt_data_rt_alloc_name_7768:
-  .ascii "Vuna.Target.Native.DirectEffect.betaReduceAll\000"
+  .ascii "Vuna.Target.Native.DirectEffect.anyResidualAlts\000"
 .globl rt_data_rt_alloc_name_7769
 rt_data_rt_alloc_name_7769:
-  .ascii "Vuna.Target.Native.DirectEffect.betaReduceList\000"
+  .ascii "Vuna.Target.Native.DirectEffect.residualAltM\000"
 .globl rt_data_rt_alloc_name_7770
 rt_data_rt_alloc_name_7770:
-  .ascii "Vuna.Target.Native.DirectEffect.betaReduceFields\000"
+  .ascii "Vuna.Target.Native.DirectEffect.anyDefResidual\000"
 .globl rt_data_rt_alloc_name_7771
 rt_data_rt_alloc_name_7771:
-  .ascii "Vuna.Target.Native.DirectEffect.betaReduceAlts\000"
+  .ascii "Vuna.Target.Native.DirectEffect.usesBinder\000"
 .globl rt_data_rt_alloc_name_7772
 rt_data_rt_alloc_name_7772:
-  .ascii "Vuna.Target.Native.DirectEffect.betaReduceAltM\000"
+  .ascii "Vuna.Target.Native.DirectEffect.usesList\000"
 .globl rt_data_rt_alloc_name_7773
 rt_data_rt_alloc_name_7773:
-  .ascii "Vuna.Target.Native.DirectEffect.kFreeAt\000"
+  .ascii "Vuna.Target.Native.DirectEffect.usesFields\000"
 .globl rt_data_rt_alloc_name_7774
 rt_data_rt_alloc_name_7774:
-  .ascii "Vuna.Target.Native.DirectEffect.clauseGo\000"
+  .ascii "Vuna.Target.Native.DirectEffect.usesAlts\000"
 .globl rt_data_rt_alloc_name_7775
 rt_data_rt_alloc_name_7775:
-  .ascii "Vuna.Target.Native.DirectEffect.clauseApp\000"
+  .ascii "Vuna.Target.Native.DirectEffect.usesAltM\000"
 .globl rt_data_rt_alloc_name_7776
 rt_data_rt_alloc_name_7776:
-  .ascii "Vuna.Target.Native.DirectEffect.clauseListApp\000"
+  .ascii "Vuna.Target.Native.DirectEffect.allForwardable\000"
 .globl rt_data_rt_alloc_name_7777
 rt_data_rt_alloc_name_7777:
-  .ascii "Vuna.Target.Native.DirectEffect.clauseList\000"
+  .ascii "Vuna.Target.Native.DirectEffect.wrapperOfDef\000"
 .globl rt_data_rt_alloc_name_7778
 rt_data_rt_alloc_name_7778:
-  .ascii "Vuna.Target.Native.DirectEffect.clauseFields\000"
+  .ascii "Vuna.Target.Native.DirectEffect.collectWrappers\000"
 .globl rt_data_rt_alloc_name_7779
 rt_data_rt_alloc_name_7779:
-  .ascii "Vuna.Target.Native.DirectEffect.clauseAlts\000"
+  .ascii "Vuna.Target.Native.DirectEffect.inlineWrappers\000"
 .globl rt_data_rt_alloc_name_7780
 rt_data_rt_alloc_name_7780:
-  .ascii "Vuna.Target.Native.DirectEffect.clauseAltM\000"
+  .ascii "Vuna.Target.Native.DirectEffect.betaReduceAll\000"
 .globl rt_data_rt_alloc_name_7781
 rt_data_rt_alloc_name_7781:
-  .ascii "Vuna.Target.Native.DirectEffect.answerGo\000"
+  .ascii "Vuna.Target.Native.DirectEffect.betaReduceList\000"
 .globl rt_data_rt_alloc_name_7782
 rt_data_rt_alloc_name_7782:
-  .ascii "Vuna.Target.Native.DirectEffect.answerAlts\000"
+  .ascii "Vuna.Target.Native.DirectEffect.betaReduceFields\000"
 .globl rt_data_rt_alloc_name_7783
 rt_data_rt_alloc_name_7783:
-  .ascii "Vuna.Target.Native.DirectEffect.answerAltM\000"
+  .ascii "Vuna.Target.Native.DirectEffect.betaReduceAlts\000"
 .globl rt_data_rt_alloc_name_7784
 rt_data_rt_alloc_name_7784:
-  .ascii "Vuna.Target.Native.DirectEffect.transformAnswerClause\000"
+  .ascii "Vuna.Target.Native.DirectEffect.betaReduceAltM\000"
 .globl rt_data_rt_alloc_name_7785
 rt_data_rt_alloc_name_7785:
-  .ascii "Vuna.Target.Native.DirectEffect.transformClause\000"
+  .ascii "Vuna.Target.Native.DirectEffect.kFreeAt\000"
 .globl rt_data_rt_alloc_name_7786
 rt_data_rt_alloc_name_7786:
-  .ascii "Vuna.Target.Native.DirectEffect.collectClauseClonesGo\000"
+  .ascii "Vuna.Target.Native.DirectEffect.clauseGo\000"
 .globl rt_data_rt_alloc_name_7787
 rt_data_rt_alloc_name_7787:
-  .ascii "Vuna.Target.Native.DirectEffect.collectClauseClones\000"
+  .ascii "Vuna.Target.Native.DirectEffect.clauseApp\000"
 .globl rt_data_rt_alloc_name_7788
 rt_data_rt_alloc_name_7788:
-  .ascii "Vuna.Target.Native.DirectEffect.expandOpH\000"
+  .ascii "Vuna.Target.Native.DirectEffect.clauseListApp\000"
 .globl rt_data_rt_alloc_name_7789
 rt_data_rt_alloc_name_7789:
-  .ascii "Vuna.Target.Native.DirectEffect.expandHandlerCall\000"
+  .ascii "Vuna.Target.Native.DirectEffect.clauseList\000"
 .globl rt_data_rt_alloc_name_7790
 rt_data_rt_alloc_name_7790:
-  .ascii "Vuna.Target.Native.DirectEffect.rewriteExpr\000"
+  .ascii "Vuna.Target.Native.DirectEffect.clauseFields\000"
 .globl rt_data_rt_alloc_name_7791
 rt_data_rt_alloc_name_7791:
-  .ascii "Vuna.Target.Native.DirectEffect.rewriteList\000"
+  .ascii "Vuna.Target.Native.DirectEffect.clauseAlts\000"
 .globl rt_data_rt_alloc_name_7792
 rt_data_rt_alloc_name_7792:
-  .ascii "Vuna.Target.Native.DirectEffect.rewriteFields\000"
+  .ascii "Vuna.Target.Native.DirectEffect.clauseAltM\000"
 .globl rt_data_rt_alloc_name_7793
 rt_data_rt_alloc_name_7793:
-  .ascii "Vuna.Target.Native.DirectEffect.rewriteAlts\000"
+  .ascii "Vuna.Target.Native.DirectEffect.answerGo\000"
 .globl rt_data_rt_alloc_name_7794
 rt_data_rt_alloc_name_7794:
-  .ascii "Vuna.Target.Native.DirectEffect.rewriteAltM\000"
+  .ascii "Vuna.Target.Native.DirectEffect.answerAlts\000"
 .globl rt_data_rt_alloc_name_7795
 rt_data_rt_alloc_name_7795:
-  .ascii "Vuna.Target.Native.DirectEffect.rewriteDef\000"
+  .ascii "Vuna.Target.Native.DirectEffect.answerAltM\000"
 .globl rt_data_rt_alloc_name_7796
 rt_data_rt_alloc_name_7796:
-  .ascii "Vuna.Target.Native.DirectEffect.rewriteDefsGo\000"
+  .ascii "Vuna.Target.Native.DirectEffect.transformAnswerClause\000"
 .globl rt_data_rt_alloc_name_7797
 rt_data_rt_alloc_name_7797:
-  .ascii "Vuna.Target.Native.DirectEffect.rewriteDefs\000"
+  .ascii "Vuna.Target.Native.DirectEffect.transformClause\000"
 .globl rt_data_rt_alloc_name_7798
 rt_data_rt_alloc_name_7798:
-  .ascii "Vuna.Target.Native.DirectEffect.lowerFromSeeds\000"
+  .ascii "Vuna.Target.Native.DirectEffect.collectClauseClonesGo\000"
 .globl rt_data_rt_alloc_name_7799
 rt_data_rt_alloc_name_7799:
-  .ascii "Vuna.Target.Native.Repr.nClsOfKind\000"
+  .ascii "Vuna.Target.Native.DirectEffect.collectClauseClones\000"
 .globl rt_data_rt_alloc_name_7800
 rt_data_rt_alloc_name_7800:
-  .ascii "Vuna.Target.Native.Repr.nKindOfTy\000"
+  .ascii "Vuna.Target.Native.DirectEffect.expandOpH\000"
 .globl rt_data_rt_alloc_name_7801
 rt_data_rt_alloc_name_7801:
-  .ascii "Vuna.Target.Native.Repr.nBinderEq\000"
+  .ascii "Vuna.Target.Native.DirectEffect.expandHandlerCall\000"
 .globl rt_data_rt_alloc_name_7802
 rt_data_rt_alloc_name_7802:
-  .ascii "Vuna.Target.Native.Repr.nLookupEnv\000"
+  .ascii "Vuna.Target.Native.DirectEffect.rewriteExpr\000"
 .globl rt_data_rt_alloc_name_7803
 rt_data_rt_alloc_name_7803:
-  .ascii "Vuna.Target.Native.Repr.nValueCls\000"
+  .ascii "Vuna.Target.Native.DirectEffect.rewriteList\000"
 .globl rt_data_rt_alloc_name_7804
 rt_data_rt_alloc_name_7804:
-  .ascii "Vuna.Target.Native.Live.operandSlotOff\000"
+  .ascii "Vuna.Target.Native.DirectEffect.rewriteFields\000"
 .globl rt_data_rt_alloc_name_7805
 rt_data_rt_alloc_name_7805:
-  .ascii "Vuna.Target.Native.Live.maybeToList\000"
+  .ascii "Vuna.Target.Native.DirectEffect.rewriteAlts\000"
 .globl rt_data_rt_alloc_name_7806
 rt_data_rt_alloc_name_7806:
-  .ascii "Vuna.Target.Native.Live.withDefault\000"
+  .ascii "Vuna.Target.Native.DirectEffect.rewriteAltM\000"
 .globl rt_data_rt_alloc_name_7807
 rt_data_rt_alloc_name_7807:
-  .ascii "Vuna.Target.Native.Live.oneSorted\000"
+  .ascii "Vuna.Target.Native.DirectEffect.rewriteDef\000"
 .globl rt_data_rt_alloc_name_7808
 rt_data_rt_alloc_name_7808:
-  .ascii "Vuna.Target.Native.Live.instrSlotWrites\000"
+  .ascii "Vuna.Target.Native.DirectEffect.rewriteDefsGo\000"
 .globl rt_data_rt_alloc_name_7809
 rt_data_rt_alloc_name_7809:
-  .ascii "Vuna.Target.Native.Live.twoSorted\000"
+  .ascii "Vuna.Target.Native.DirectEffect.rewriteDefs\000"
 .globl rt_data_rt_alloc_name_7810
 rt_data_rt_alloc_name_7810:
-  .ascii "Vuna.Target.Native.Live.instrSlotReads\000"
+  .ascii "Vuna.Target.Native.DirectEffect.lowerFromSeeds\000"
 .globl rt_data_rt_alloc_name_7811
 rt_data_rt_alloc_name_7811:
-  .ascii "Vuna.Target.Native.Live.memInt\000"
+  .ascii "Vuna.Target.Native.Repr.nClsOfKind\000"
 .globl rt_data_rt_alloc_name_7812
 rt_data_rt_alloc_name_7812:
-  .ascii "Vuna.Target.Native.Live.mergeUnion\000"
+  .ascii "Vuna.Target.Native.Repr.nKindOfTy\000"
 .globl rt_data_rt_alloc_name_7813
 rt_data_rt_alloc_name_7813:
-  .ascii "Vuna.Target.Native.Live.mergeDiff\000"
+  .ascii "Vuna.Target.Native.Repr.nBinderEq\000"
 .globl rt_data_rt_alloc_name_7814
 rt_data_rt_alloc_name_7814:
-  .ascii "Vuna.Target.Native.Live.blkInstrs\000"
+  .ascii "Vuna.Target.Native.Repr.nLookupEnv\000"
 .globl rt_data_rt_alloc_name_7815
 rt_data_rt_alloc_name_7815:
-  .ascii "Vuna.Target.Native.Live.isTerminator\000"
+  .ascii "Vuna.Target.Native.Repr.nValueCls\000"
 .globl rt_data_rt_alloc_name_7816
 rt_data_rt_alloc_name_7816:
-  .ascii "Vuna.Target.Native.Live.blocksOf\000"
+  .ascii "Vuna.Target.Native.Live.operandSlotOff\000"
 .globl rt_data_rt_alloc_name_7817
 rt_data_rt_alloc_name_7817:
-  .ascii "Vuna.Target.Native.Live.blockFrom\000"
+  .ascii "Vuna.Target.Native.Live.maybeToList\000"
 .globl rt_data_rt_alloc_name_7818
 rt_data_rt_alloc_name_7818:
-  .ascii "Vuna.Target.Native.Live.lastOf\000"
+  .ascii "Vuna.Target.Native.Live.withDefault\000"
 .globl rt_data_rt_alloc_name_7819
 rt_data_rt_alloc_name_7819:
-  .ascii "Vuna.Target.Native.Live.blockLast\000"
+  .ascii "Vuna.Target.Native.Live.oneSorted\000"
 .globl rt_data_rt_alloc_name_7820
 rt_data_rt_alloc_name_7820:
-  .ascii "Vuna.Target.Native.Live.atIdx\000"
+  .ascii "Vuna.Target.Native.Live.instrSlotWrites\000"
 .globl rt_data_rt_alloc_name_7821
 rt_data_rt_alloc_name_7821:
-  .ascii "Vuna.Target.Native.Live.zipIdxFrom\000"
+  .ascii "Vuna.Target.Native.Live.twoSorted\000"
 .globl rt_data_rt_alloc_name_7822
 rt_data_rt_alloc_name_7822:
-  .ascii "Vuna.Target.Native.Live.labelIndexOf\000"
+  .ascii "Vuna.Target.Native.Live.instrSlotReads\000"
 .globl rt_data_rt_alloc_name_7823
 rt_data_rt_alloc_name_7823:
-  .ascii "Vuna.Target.Native.Live.labelMapOf\000"
+  .ascii "Vuna.Target.Native.Live.memInt\000"
 .globl rt_data_rt_alloc_name_7824
 rt_data_rt_alloc_name_7824:
-  .ascii "Vuna.Target.Native.Live.instrTableTarget\000"
+  .ascii "Vuna.Target.Native.Live.mergeUnion\000"
 .globl rt_data_rt_alloc_name_7825
 rt_data_rt_alloc_name_7825:
-  .ascii "Vuna.Target.Native.Live.blockTableTargets\000"
+  .ascii "Vuna.Target.Native.Live.mergeDiff\000"
 .globl rt_data_rt_alloc_name_7826
 rt_data_rt_alloc_name_7826:
-  .ascii "Vuna.Target.Native.Live.tableTargetsOf\000"
+  .ascii "Vuna.Target.Native.Live.blkInstrs\000"
 .globl rt_data_rt_alloc_name_7827
 rt_data_rt_alloc_name_7827:
-  .ascii "Vuna.Target.Native.Live.succIndices\000"
+  .ascii "Vuna.Target.Native.Live.isTerminator\000"
 .globl rt_data_rt_alloc_name_7828
 rt_data_rt_alloc_name_7828:
-  .ascii "Vuna.Target.Native.Live.hasBackwardEdge\000"
+  .ascii "Vuna.Target.Native.Live.blocksOf\000"
 .globl rt_data_rt_alloc_name_7829
 rt_data_rt_alloc_name_7829:
-  .ascii "Vuna.Target.Native.Live.blockUses\000"
+  .ascii "Vuna.Target.Native.Live.blockFrom\000"
 .globl rt_data_rt_alloc_name_7830
 rt_data_rt_alloc_name_7830:
-  .ascii "Vuna.Target.Native.Live.blockDefs\000"
+  .ascii "Vuna.Target.Native.Live.lastOf\000"
 .globl rt_data_rt_alloc_name_7831
 rt_data_rt_alloc_name_7831:
-  .ascii "Vuna.Target.Native.Live.succLive\000"
+  .ascii "Vuna.Target.Native.Live.blockLast\000"
 .globl rt_data_rt_alloc_name_7832
 rt_data_rt_alloc_name_7832:
-  .ascii "Vuna.Target.Native.Live.liveStep\000"
+  .ascii "Vuna.Target.Native.Live.atIdx\000"
 .globl rt_data_rt_alloc_name_7833
 rt_data_rt_alloc_name_7833:
-  .ascii "Vuna.Target.Native.Live.liveFix\000"
+  .ascii "Vuna.Target.Native.Live.zipIdxFrom\000"
 .globl rt_data_rt_alloc_name_7834
 rt_data_rt_alloc_name_7834:
-  .ascii "Vuna.Target.Native.Live.scanUsesBeforeDef\000"
+  .ascii "Vuna.Target.Native.Live.labelIndexOf\000"
 .globl rt_data_rt_alloc_name_7835
 rt_data_rt_alloc_name_7835:
-  .ascii "Vuna.Target.Native.Live.blockUsesBeforeDef\000"
+  .ascii "Vuna.Target.Native.Live.labelMapOf\000"
 .globl rt_data_rt_alloc_name_7836
 rt_data_rt_alloc_name_7836:
-  .ascii "Vuna.Target.Native.Live.backTargets\000"
+  .ascii "Vuna.Target.Native.Live.instrTableTarget\000"
 .globl rt_data_rt_alloc_name_7837
 rt_data_rt_alloc_name_7837:
-  .ascii "Vuna.Target.Native.Live.nubInts\000"
+  .ascii "Vuna.Target.Native.Live.blockTableTargets\000"
 .globl rt_data_rt_alloc_name_7838
 rt_data_rt_alloc_name_7838:
-  .ascii "Vuna.Target.Native.Live.loopHeaders\000"
+  .ascii "Vuna.Target.Native.Live.tableTargetsOf\000"
 .globl rt_data_rt_alloc_name_7839
 rt_data_rt_alloc_name_7839:
-  .ascii "Vuna.Target.Native.Live.loopCarriedSlots\000"
+  .ascii "Vuna.Target.Native.Live.succIndices\000"
 .globl rt_data_rt_alloc_name_7840
 rt_data_rt_alloc_name_7840:
-  .ascii "Vuna.Target.Native.Live.isPtrCls\000"
+  .ascii "Vuna.Target.Native.Live.hasBackwardEdge\000"
 .globl rt_data_rt_alloc_name_7841
 rt_data_rt_alloc_name_7841:
-  .ascii "Vuna.Target.Native.Live.ptrMapOf\000"
+  .ascii "Vuna.Target.Native.Live.blockUses\000"
 .globl rt_data_rt_alloc_name_7842
 rt_data_rt_alloc_name_7842:
-  .ascii "Vuna.Target.Native.Live.clearSlot\000"
+  .ascii "Vuna.Target.Native.Live.blockDefs\000"
 .globl rt_data_rt_alloc_name_7843
 rt_data_rt_alloc_name_7843:
-  .ascii "Vuna.Target.Native.Live.teardownOrRet\000"
+  .ascii "Vuna.Target.Native.Live.succLive\000"
 .globl rt_data_rt_alloc_name_7844
 rt_data_rt_alloc_name_7844:
-  .ascii "Vuna.Target.Native.Live.isApplyCall\000"
+  .ascii "Vuna.Target.Native.Live.liveStep\000"
 .globl rt_data_rt_alloc_name_7845
 rt_data_rt_alloc_name_7845:
-  .ascii "Vuna.Target.Native.Live.blockHasApply\000"
+  .ascii "Vuna.Target.Native.Live.liveFix\000"
 .globl rt_data_rt_alloc_name_7846
 rt_data_rt_alloc_name_7846:
-  .ascii "Vuna.Target.Native.Live.dyingPoints\000"
+  .ascii "Vuna.Target.Native.Live.scanUsesBeforeDef\000"
 .globl rt_data_rt_alloc_name_7847
 rt_data_rt_alloc_name_7847:
-  .ascii "Vuna.Target.Native.Live.emitClears\000"
+  .ascii "Vuna.Target.Native.Live.blockUsesBeforeDef\000"
 .globl rt_data_rt_alloc_name_7848
 rt_data_rt_alloc_name_7848:
-  .ascii "Vuna.Target.Native.Live.emitBlock\000"
+  .ascii "Vuna.Target.Native.Live.backTargets\000"
 .globl rt_data_rt_alloc_name_7849
 rt_data_rt_alloc_name_7849:
-  .ascii "Vuna.Target.Native.Live.neverReadOffs\000"
+  .ascii "Vuna.Target.Native.Live.nubInts\000"
 .globl rt_data_rt_alloc_name_7850
 rt_data_rt_alloc_name_7850:
-  .ascii "Vuna.Target.Native.Live.isDeadStore\000"
+  .ascii "Vuna.Target.Native.Live.loopHeaders\000"
 .globl rt_data_rt_alloc_name_7851
 rt_data_rt_alloc_name_7851:
-  .ascii "Vuna.Target.Native.Live.dropDeadStores\000"
+  .ascii "Vuna.Target.Native.Live.loopCarriedSlots\000"
 .globl rt_data_rt_alloc_name_7852
 rt_data_rt_alloc_name_7852:
-  .ascii "Vuna.Target.Native.Live.frameReused\000"
+  .ascii "Vuna.Target.Native.Live.isPtrCls\000"
 .globl rt_data_rt_alloc_name_7853
 rt_data_rt_alloc_name_7853:
-  .ascii "Vuna.Target.Native.Live.absOffsets\000"
+  .ascii "Vuna.Target.Native.Live.ptrMapOf\000"
 .globl rt_data_rt_alloc_name_7854
 rt_data_rt_alloc_name_7854:
-  .ascii "Vuna.Target.Native.Live.holesDown\000"
+  .ascii "Vuna.Target.Native.Live.clearSlot\000"
 .globl rt_data_rt_alloc_name_7855
 rt_data_rt_alloc_name_7855:
-  .ascii "Vuna.Target.Native.Live.unwrittenSlots\000"
+  .ascii "Vuna.Target.Native.Live.teardownOrRet\000"
 .globl rt_data_rt_alloc_name_7856
 rt_data_rt_alloc_name_7856:
-  .ascii "Vuna.Target.Native.Live.clearDeadSlots\000"
+  .ascii "Vuna.Target.Native.Live.isApplyCall\000"
 .globl rt_data_rt_alloc_name_7857
 rt_data_rt_alloc_name_7857:
-  .ascii "Vuna.Target.Native.Range.fullRange\000"
+  .ascii "Vuna.Target.Native.Live.blockHasApply\000"
 .globl rt_data_rt_alloc_name_7858
 rt_data_rt_alloc_name_7858:
-  .ascii "Vuna.Target.Native.Range.satAdd\000"
+  .ascii "Vuna.Target.Native.Live.dyingPoints\000"
 .globl rt_data_rt_alloc_name_7859
 rt_data_rt_alloc_name_7859:
-  .ascii "Vuna.Target.Native.Range.satSub\000"
+  .ascii "Vuna.Target.Native.Live.emitClears\000"
 .globl rt_data_rt_alloc_name_7860
 rt_data_rt_alloc_name_7860:
-  .ascii "Vuna.Target.Native.Range.magOf\000"
+  .ascii "Vuna.Target.Native.Live.emitBlock\000"
 .globl rt_data_rt_alloc_name_7861
 rt_data_rt_alloc_name_7861:
-  .ascii "Vuna.Target.Native.Range.satMul\000"
+  .ascii "Vuna.Target.Native.Live.neverReadOffs\000"
 .globl rt_data_rt_alloc_name_7862
 rt_data_rt_alloc_name_7862:
-  .ascii "Vuna.Target.Native.Range.fitsAdd\000"
+  .ascii "Vuna.Target.Native.Live.isDeadStore\000"
 .globl rt_data_rt_alloc_name_7863
 rt_data_rt_alloc_name_7863:
-  .ascii "Vuna.Target.Native.Range.fitsSub\000"
+  .ascii "Vuna.Target.Native.Live.dropDeadStores\000"
 .globl rt_data_rt_alloc_name_7864
 rt_data_rt_alloc_name_7864:
-  .ascii "Vuna.Target.Native.Range.fitsMul\000"
+  .ascii "Vuna.Target.Native.Live.frameReused\000"
 .globl rt_data_rt_alloc_name_7865
 rt_data_rt_alloc_name_7865:
-  .ascii "Vuna.Target.Native.Range.overflowFree\000"
+  .ascii "Vuna.Target.Native.Live.absOffsets\000"
 .globl rt_data_rt_alloc_name_7866
 rt_data_rt_alloc_name_7866:
-  .ascii "Vuna.Target.Native.Range.nonNegative\000"
+  .ascii "Vuna.Target.Native.Live.holesDown\000"
 .globl rt_data_rt_alloc_name_7867
 rt_data_rt_alloc_name_7867:
-  .ascii "Vuna.Target.Native.Range.minInt2\000"
+  .ascii "Vuna.Target.Native.Live.unwrittenSlots\000"
 .globl rt_data_rt_alloc_name_7868
 rt_data_rt_alloc_name_7868:
-  .ascii "Vuna.Target.Native.Range.maxInt2\000"
+  .ascii "Vuna.Target.Native.Live.clearDeadSlots\000"
 .globl rt_data_rt_alloc_name_7869
 rt_data_rt_alloc_name_7869:
-  .ascii "Vuna.Target.Native.Range.lookupRange\000"
+  .ascii "Vuna.Target.Native.Range.fullRange\000"
 .globl rt_data_rt_alloc_name_7870
 rt_data_rt_alloc_name_7870:
-  .ascii "Vuna.Target.Native.Range.addRanges\000"
+  .ascii "Vuna.Target.Native.Range.satAdd\000"
 .globl rt_data_rt_alloc_name_7871
 rt_data_rt_alloc_name_7871:
-  .ascii "Vuna.Target.Native.Range.subRanges\000"
+  .ascii "Vuna.Target.Native.Range.satSub\000"
 .globl rt_data_rt_alloc_name_7872
 rt_data_rt_alloc_name_7872:
-  .ascii "Vuna.Target.Native.Range.mulRanges\000"
+  .ascii "Vuna.Target.Native.Range.magOf\000"
 .globl rt_data_rt_alloc_name_7873
 rt_data_rt_alloc_name_7873:
-  .ascii "Vuna.Target.Native.Range.clampNonNeg\000"
+  .ascii "Vuna.Target.Native.Range.satMul\000"
 .globl rt_data_rt_alloc_name_7874
 rt_data_rt_alloc_name_7874:
-  .ascii "Vuna.Target.Native.Range.divRange\000"
+  .ascii "Vuna.Target.Native.Range.fitsAdd\000"
 .globl rt_data_rt_alloc_name_7875
 rt_data_rt_alloc_name_7875:
-  .ascii "Vuna.Target.Native.Range.rangeOfRt\000"
+  .ascii "Vuna.Target.Native.Range.fitsSub\000"
 .globl rt_data_rt_alloc_name_7876
 rt_data_rt_alloc_name_7876:
-  .ascii "Vuna.Target.Native.Range.rangeOf\000"
+  .ascii "Vuna.Target.Native.Range.fitsMul\000"
 .globl rt_data_rt_alloc_name_7877
 rt_data_rt_alloc_name_7877:
-  .ascii "Vuna.Target.Native.Range.flipCmp\000"
+  .ascii "Vuna.Target.Native.Range.overflowFree\000"
 .globl rt_data_rt_alloc_name_7878
 rt_data_rt_alloc_name_7878:
-  .ascii "Vuna.Target.Native.Range.cmpShape\000"
+  .ascii "Vuna.Target.Native.Range.nonNegative\000"
 .globl rt_data_rt_alloc_name_7879
 rt_data_rt_alloc_name_7879:
-  .ascii "Vuna.Target.Native.Range.thenRange\000"
+  .ascii "Vuna.Target.Native.Range.minInt2\000"
 .globl rt_data_rt_alloc_name_7880
 rt_data_rt_alloc_name_7880:
-  .ascii "Vuna.Target.Native.Range.elseRange\000"
+  .ascii "Vuna.Target.Native.Range.maxInt2\000"
 .globl rt_data_rt_alloc_name_7881
 rt_data_rt_alloc_name_7881:
-  .ascii "Vuna.Target.Native.Range.intersectRange\000"
+  .ascii "Vuna.Target.Native.Range.lookupRange\000"
 .globl rt_data_rt_alloc_name_7882
 rt_data_rt_alloc_name_7882:
-  .ascii "Vuna.Target.Native.Range.narrow\000"
+  .ascii "Vuna.Target.Native.Range.addRanges\000"
 .globl rt_data_rt_alloc_name_7883
 rt_data_rt_alloc_name_7883:
-  .ascii "Vuna.Target.Native.Range.factsThen\000"
+  .ascii "Vuna.Target.Native.Range.subRanges\000"
 .globl rt_data_rt_alloc_name_7884
 rt_data_rt_alloc_name_7884:
-  .ascii "Vuna.Target.Native.Range.factsElse\000"
+  .ascii "Vuna.Target.Native.Range.mulRanges\000"
 .globl rt_data_rt_alloc_name_7885
 rt_data_rt_alloc_name_7885:
-  .ascii "Vuna.Target.Native.Range.scrutBinderId\000"
+  .ascii "Vuna.Target.Native.Range.clampNonNeg\000"
 .globl rt_data_rt_alloc_name_7886
 rt_data_rt_alloc_name_7886:
-  .ascii "Vuna.Target.Native.Range.factsNatZero\000"
+  .ascii "Vuna.Target.Native.Range.divRange\000"
 .globl rt_data_rt_alloc_name_7887
 rt_data_rt_alloc_name_7887:
-  .ascii "Vuna.Target.Native.Range.factsNatSucc\000"
+  .ascii "Vuna.Target.Native.Range.rangeOfRt\000"
 .globl rt_data_rt_alloc_name_7888
 rt_data_rt_alloc_name_7888:
-  .ascii "Vuna.Target.Native.Range.runtimeBindersOf\000"
+  .ascii "Vuna.Target.Native.Range.rangeOf\000"
 .globl rt_data_rt_alloc_name_7889
 rt_data_rt_alloc_name_7889:
-  .ascii "Vuna.Target.Native.Range.factsLet\000"
+  .ascii "Vuna.Target.Native.Range.flipCmp\000"
 .globl rt_data_rt_alloc_name_7890
 rt_data_rt_alloc_name_7890:
-  .ascii "Vuna.Target.Native.Params.flattenCall\000"
+  .ascii "Vuna.Target.Native.Range.cmpShape\000"
 .globl rt_data_rt_alloc_name_7891
 rt_data_rt_alloc_name_7891:
-  .ascii "Vuna.Target.Native.Params.scanCalls\000"
+  .ascii "Vuna.Target.Native.Range.thenRange\000"
 .globl rt_data_rt_alloc_name_7892
 rt_data_rt_alloc_name_7892:
-  .ascii "Vuna.Target.Native.Params.scanList\000"
+  .ascii "Vuna.Target.Native.Range.elseRange\000"
 .globl rt_data_rt_alloc_name_7893
 rt_data_rt_alloc_name_7893:
-  .ascii "Vuna.Target.Native.Params.scanBodies\000"
+  .ascii "Vuna.Target.Native.Range.intersectRange\000"
 .globl rt_data_rt_alloc_name_7894
 rt_data_rt_alloc_name_7894:
-  .ascii "Vuna.Target.Native.Params.fuelOfDef\000"
+  .ascii "Vuna.Target.Native.Range.narrow\000"
 .globl rt_data_rt_alloc_name_7895
 rt_data_rt_alloc_name_7895:
-  .ascii "Vuna.Target.Native.Params.defsFuel\000"
+  .ascii "Vuna.Target.Native.Range.factsThen\000"
 .globl rt_data_rt_alloc_name_7896
 rt_data_rt_alloc_name_7896:
-  .ascii "Vuna.Target.Native.Params.bodyOfDef\000"
+  .ascii "Vuna.Target.Native.Range.factsElse\000"
 .globl rt_data_rt_alloc_name_7897
 rt_data_rt_alloc_name_7897:
-  .ascii "Vuna.Target.Native.Params.scanDefs\000"
+  .ascii "Vuna.Target.Native.Range.scrutBinderId\000"
 .globl rt_data_rt_alloc_name_7898
 rt_data_rt_alloc_name_7898:
-  .ascii "Vuna.Target.Native.Params.walkIr\000"
+  .ascii "Vuna.Target.Native.Range.factsNatZero\000"
 .globl rt_data_rt_alloc_name_7899
 rt_data_rt_alloc_name_7899:
-  .ascii "Vuna.Target.Native.Params.walkList\000"
+  .ascii "Vuna.Target.Native.Range.factsNatSucc\000"
 .globl rt_data_rt_alloc_name_7900
 rt_data_rt_alloc_name_7900:
-  .ascii "Vuna.Target.Native.Params.walkBodies\000"
+  .ascii "Vuna.Target.Native.Range.runtimeBindersOf\000"
 .globl rt_data_rt_alloc_name_7901
 rt_data_rt_alloc_name_7901:
-  .ascii "Vuna.Target.Native.Params.walkDefs\000"
+  .ascii "Vuna.Target.Native.Range.factsLet\000"
 .globl rt_data_rt_alloc_name_7902
 rt_data_rt_alloc_name_7902:
-  .ascii "Vuna.Target.Native.Params.isIntParam\000"
+  .ascii "Vuna.Target.Native.Params.flattenCall\000"
 .globl rt_data_rt_alloc_name_7903
 rt_data_rt_alloc_name_7903:
-  .ascii "Vuna.Target.Native.Params.isRuntime\000"
+  .ascii "Vuna.Target.Native.Params.scanCalls\000"
 .globl rt_data_rt_alloc_name_7904
 rt_data_rt_alloc_name_7904:
-  .ascii "Vuna.Target.Native.Params.runtimeParams\000"
+  .ascii "Vuna.Target.Native.Params.scanList\000"
 .globl rt_data_rt_alloc_name_7905
 rt_data_rt_alloc_name_7905:
-  .ascii "Vuna.Target.Native.Params.declOf\000"
+  .ascii "Vuna.Target.Native.Params.scanBodies\000"
 .globl rt_data_rt_alloc_name_7906
 rt_data_rt_alloc_name_7906:
-  .ascii "Vuna.Target.Native.Params.minI\000"
+  .ascii "Vuna.Target.Native.Params.fuelOfDef\000"
 .globl rt_data_rt_alloc_name_7907
 rt_data_rt_alloc_name_7907:
-  .ascii "Vuna.Target.Native.Params.maxI\000"
+  .ascii "Vuna.Target.Native.Params.defsFuel\000"
 .globl rt_data_rt_alloc_name_7908
 rt_data_rt_alloc_name_7908:
-  .ascii "Vuna.Target.Native.Params.unionRange\000"
+  .ascii "Vuna.Target.Native.Params.bodyOfDef\000"
 .globl rt_data_rt_alloc_name_7909
 rt_data_rt_alloc_name_7909:
-  .ascii "Vuna.Target.Native.Params.loOf\000"
+  .ascii "Vuna.Target.Native.Params.scanDefs\000"
 .globl rt_data_rt_alloc_name_7910
 rt_data_rt_alloc_name_7910:
-  .ascii "Vuna.Target.Native.Params.hiOf\000"
+  .ascii "Vuna.Target.Native.Params.walkIr\000"
 .globl rt_data_rt_alloc_name_7911
 rt_data_rt_alloc_name_7911:
-  .ascii "Vuna.Target.Native.Params.mkFact\000"
+  .ascii "Vuna.Target.Native.Params.walkList\000"
 .globl rt_data_rt_alloc_name_7912
 rt_data_rt_alloc_name_7912:
-  .ascii "Vuna.Target.Native.Params.lookupFact\000"
+  .ascii "Vuna.Target.Native.Params.walkBodies\000"
 .globl rt_data_rt_alloc_name_7913
 rt_data_rt_alloc_name_7913:
-  .ascii "Vuna.Target.Native.Params.nthArg\000"
+  .ascii "Vuna.Target.Native.Params.walkDefs\000"
 .globl rt_data_rt_alloc_name_7914
 rt_data_rt_alloc_name_7914:
-  .ascii "Vuna.Target.Native.Params.nthRange\000"
+  .ascii "Vuna.Target.Native.Params.isIntParam\000"
 .globl rt_data_rt_alloc_name_7915
 rt_data_rt_alloc_name_7915:
-  .ascii "Vuna.Target.Native.Params.argsAt\000"
+  .ascii "Vuna.Target.Native.Params.isRuntime\000"
 .globl rt_data_rt_alloc_name_7916
 rt_data_rt_alloc_name_7916:
-  .ascii "Vuna.Target.Native.Params.constRanges\000"
+  .ascii "Vuna.Target.Native.Params.runtimeParams\000"
 .globl rt_data_rt_alloc_name_7917
 rt_data_rt_alloc_name_7917:
-  .ascii "Vuna.Target.Native.Params.initRange\000"
+  .ascii "Vuna.Target.Native.Params.declOf\000"
 .globl rt_data_rt_alloc_name_7918
 rt_data_rt_alloc_name_7918:
-  .ascii "Vuna.Target.Native.Params.oneRange\000"
+  .ascii "Vuna.Target.Native.Params.minI\000"
 .globl rt_data_rt_alloc_name_7919
 rt_data_rt_alloc_name_7919:
-  .ascii "Vuna.Target.Native.Params.rangesOf\000"
+  .ascii "Vuna.Target.Native.Params.maxI\000"
 .globl rt_data_rt_alloc_name_7920
 rt_data_rt_alloc_name_7920:
-  .ascii "Vuna.Target.Native.Params.unionAt\000"
+  .ascii "Vuna.Target.Native.Params.unionRange\000"
 .globl rt_data_rt_alloc_name_7921
 rt_data_rt_alloc_name_7921:
-  .ascii "Vuna.Target.Native.Params.factRounds\000"
+  .ascii "Vuna.Target.Native.Params.loOf\000"
 .globl rt_data_rt_alloc_name_7922
 rt_data_rt_alloc_name_7922:
-  .ascii "Vuna.Target.Native.Params.emptyGroups\000"
+  .ascii "Vuna.Target.Native.Params.hiOf\000"
 .globl rt_data_rt_alloc_name_7923
 rt_data_rt_alloc_name_7923:
-  .ascii "Vuna.Target.Native.Params.initParams\000"
+  .ascii "Vuna.Target.Native.Params.mkFact\000"
 .globl rt_data_rt_alloc_name_7924
 rt_data_rt_alloc_name_7924:
-  .ascii "Vuna.Target.Native.Params.initFacts\000"
+  .ascii "Vuna.Target.Native.Params.lookupFact\000"
 .globl rt_data_rt_alloc_name_7925
 rt_data_rt_alloc_name_7925:
-  .ascii "Vuna.Target.Native.Params.stepParams\000"
+  .ascii "Vuna.Target.Native.Params.nthArg\000"
 .globl rt_data_rt_alloc_name_7926
 rt_data_rt_alloc_name_7926:
-  .ascii "Vuna.Target.Native.Params.stepFacts\000"
+  .ascii "Vuna.Target.Native.Params.nthRange\000"
 .globl rt_data_rt_alloc_name_7927
 rt_data_rt_alloc_name_7927:
-  .ascii "Vuna.Target.Native.Params.flatFacts\000"
+  .ascii "Vuna.Target.Native.Params.argsAt\000"
 .globl rt_data_rt_alloc_name_7928
 rt_data_rt_alloc_name_7928:
-  .ascii "Vuna.Target.Native.Params.mergeFact\000"
+  .ascii "Vuna.Target.Native.Params.constRanges\000"
 .globl rt_data_rt_alloc_name_7929
 rt_data_rt_alloc_name_7929:
-  .ascii "Vuna.Target.Native.Params.mergeGroup\000"
+  .ascii "Vuna.Target.Native.Params.initRange\000"
 .globl rt_data_rt_alloc_name_7930
 rt_data_rt_alloc_name_7930:
-  .ascii "Vuna.Target.Native.Params.mergeAll\000"
+  .ascii "Vuna.Target.Native.Params.oneRange\000"
 .globl rt_data_rt_alloc_name_7931
 rt_data_rt_alloc_name_7931:
-  .ascii "Vuna.Target.Native.Params.countOf\000"
+  .ascii "Vuna.Target.Native.Params.rangesOf\000"
 .globl rt_data_rt_alloc_name_7932
 rt_data_rt_alloc_name_7932:
-  .ascii "Vuna.Target.Native.Params.putCount\000"
+  .ascii "Vuna.Target.Native.Params.unionAt\000"
 .globl rt_data_rt_alloc_name_7933
 rt_data_rt_alloc_name_7933:
-  .ascii "Vuna.Target.Native.Params.widenLo\000"
+  .ascii "Vuna.Target.Native.Params.factRounds\000"
 .globl rt_data_rt_alloc_name_7934
 rt_data_rt_alloc_name_7934:
-  .ascii "Vuna.Target.Native.Params.widenHi\000"
+  .ascii "Vuna.Target.Native.Params.emptyGroups\000"
 .globl rt_data_rt_alloc_name_7935
 rt_data_rt_alloc_name_7935:
-  .ascii "Vuna.Target.Native.Params.widenFact\000"
+  .ascii "Vuna.Target.Native.Params.initParams\000"
 .globl rt_data_rt_alloc_name_7936
 rt_data_rt_alloc_name_7936:
-  .ascii "Vuna.Target.Native.Params.widenParams\000"
+  .ascii "Vuna.Target.Native.Params.initFacts\000"
 .globl rt_data_rt_alloc_name_7937
 rt_data_rt_alloc_name_7937:
-  .ascii "Vuna.Target.Native.Params.widenGroup\000"
+  .ascii "Vuna.Target.Native.Params.stepParams\000"
 .globl rt_data_rt_alloc_name_7938
 rt_data_rt_alloc_name_7938:
-  .ascii "Vuna.Target.Native.Params.widenGroups\000"
+  .ascii "Vuna.Target.Native.Params.stepFacts\000"
 .globl rt_data_rt_alloc_name_7939
 rt_data_rt_alloc_name_7939:
-  .ascii "Vuna.Target.Native.Params.widenAll\000"
+  .ascii "Vuna.Target.Native.Params.flatFacts\000"
 .globl rt_data_rt_alloc_name_7940
 rt_data_rt_alloc_name_7940:
-  .ascii "Vuna.Target.Native.Params.sameFact\000"
+  .ascii "Vuna.Target.Native.Params.mergeFact\000"
 .globl rt_data_rt_alloc_name_7941
 rt_data_rt_alloc_name_7941:
-  .ascii "Vuna.Target.Native.Params.sameGroup\000"
+  .ascii "Vuna.Target.Native.Params.mergeGroup\000"
 .globl rt_data_rt_alloc_name_7942
 rt_data_rt_alloc_name_7942:
-  .ascii "Vuna.Target.Native.Params.sameFacts\000"
+  .ascii "Vuna.Target.Native.Params.mergeAll\000"
 .globl rt_data_rt_alloc_name_7943
 rt_data_rt_alloc_name_7943:
-  .ascii "Vuna.Target.Native.Params.go\000"
+  .ascii "Vuna.Target.Native.Params.countOf\000"
 .globl rt_data_rt_alloc_name_7944
 rt_data_rt_alloc_name_7944:
-  .ascii "Vuna.Target.Native.Params.solve\000"
+  .ascii "Vuna.Target.Native.Params.putCount\000"
 .globl rt_data_rt_alloc_name_7945
 rt_data_rt_alloc_name_7945:
-  .ascii "Vuna.Target.Native.Params.paramFactsOf\000"
+  .ascii "Vuna.Target.Native.Params.widenLo\000"
 .globl rt_data_rt_alloc_name_7946
 rt_data_rt_alloc_name_7946:
-  .ascii "Vuna.Target.Native.Regs.maxPromoted\000"
+  .ascii "Vuna.Target.Native.Params.widenHi\000"
 .globl rt_data_rt_alloc_name_7947
 rt_data_rt_alloc_name_7947:
-  .ascii "Vuna.Target.Native.Regs.maxExtraPromoted\000"
+  .ascii "Vuna.Target.Native.Params.widenFact\000"
 .globl rt_data_rt_alloc_name_7948
 rt_data_rt_alloc_name_7948:
-  .ascii "Vuna.Target.Native.Regs.extraPromotableRegs\000"
+  .ascii "Vuna.Target.Native.Params.widenParams\000"
 .globl rt_data_rt_alloc_name_7949
 rt_data_rt_alloc_name_7949:
-  .ascii "Vuna.Target.Native.Regs.promotableRegs\000"
+  .ascii "Vuna.Target.Native.Params.widenGroup\000"
 .globl rt_data_rt_alloc_name_7950
 rt_data_rt_alloc_name_7950:
-  .ascii "Vuna.Target.Native.Regs.slotOffOf\000"
+  .ascii "Vuna.Target.Native.Params.widenGroups\000"
 .globl rt_data_rt_alloc_name_7951
 rt_data_rt_alloc_name_7951:
-  .ascii "Vuna.Target.Native.Regs.collectMaybe\000"
+  .ascii "Vuna.Target.Native.Params.widenAll\000"
 .globl rt_data_rt_alloc_name_7952
 rt_data_rt_alloc_name_7952:
-  .ascii "Vuna.Target.Native.Regs.instrSlotOffs\000"
+  .ascii "Vuna.Target.Native.Params.sameFact\000"
 .globl rt_data_rt_alloc_name_7953
 rt_data_rt_alloc_name_7953:
-  .ascii "Vuna.Target.Native.Regs.scoreBump\000"
+  .ascii "Vuna.Target.Native.Params.sameGroup\000"
 .globl rt_data_rt_alloc_name_7954
 rt_data_rt_alloc_name_7954:
-  .ascii "Vuna.Target.Native.Regs.slotScoresOf\000"
+  .ascii "Vuna.Target.Native.Params.sameFacts\000"
 .globl rt_data_rt_alloc_name_7955
 rt_data_rt_alloc_name_7955:
-  .ascii "Vuna.Target.Native.Regs.slotScoreOf\000"
+  .ascii "Vuna.Target.Native.Params.go\000"
 .globl rt_data_rt_alloc_name_7956
 rt_data_rt_alloc_name_7956:
-  .ascii "Vuna.Target.Native.Regs.bestOf\000"
+  .ascii "Vuna.Target.Native.Params.solve\000"
 .globl rt_data_rt_alloc_name_7957
 rt_data_rt_alloc_name_7957:
-  .ascii "Vuna.Target.Native.Regs.withoutInt\000"
+  .ascii "Vuna.Target.Native.Params.paramFactsOf\000"
 .globl rt_data_rt_alloc_name_7958
 rt_data_rt_alloc_name_7958:
-  .ascii "Vuna.Target.Native.Regs.pickTop\000"
+  .ascii "Vuna.Target.Native.Regs.maxPromoted\000"
 .globl rt_data_rt_alloc_name_7959
 rt_data_rt_alloc_name_7959:
-  .ascii "Vuna.Target.Native.Regs.lookupSlot\000"
+  .ascii "Vuna.Target.Native.Regs.maxExtraPromoted\000"
 .globl rt_data_rt_alloc_name_7960
 rt_data_rt_alloc_name_7960:
-  .ascii "Vuna.Target.Native.Regs.substOperand\000"
+  .ascii "Vuna.Target.Native.Regs.extraPromotableRegs\000"
 .globl rt_data_rt_alloc_name_7961
 rt_data_rt_alloc_name_7961:
-  .ascii "Vuna.Target.Native.Regs.mapValueOperands\000"
+  .ascii "Vuna.Target.Native.Regs.promotableRegs\000"
 .globl rt_data_rt_alloc_name_7962
 rt_data_rt_alloc_name_7962:
-  .ascii "Vuna.Target.Native.Regs.isScratchReg\000"
+  .ascii "Vuna.Target.Native.Regs.slotOffOf\000"
 .globl rt_data_rt_alloc_name_7963
 rt_data_rt_alloc_name_7963:
-  .ascii "Vuna.Target.Native.Regs.isPromotedReg\000"
+  .ascii "Vuna.Target.Native.Regs.collectMaybe\000"
 .globl rt_data_rt_alloc_name_7964
 rt_data_rt_alloc_name_7964:
-  .ascii "Vuna.Target.Native.Regs.blockBoundary\000"
+  .ascii "Vuna.Target.Native.Regs.instrSlotOffs\000"
 .globl rt_data_rt_alloc_name_7965
 rt_data_rt_alloc_name_7965:
-  .ascii "Vuna.Target.Native.Regs.operandUsesReg\000"
+  .ascii "Vuna.Target.Native.Regs.scoreBump\000"
 .globl rt_data_rt_alloc_name_7966
 rt_data_rt_alloc_name_7966:
-  .ascii "Vuna.Target.Native.Regs.replaceOperandReg\000"
+  .ascii "Vuna.Target.Native.Regs.slotScoresOf\000"
 .globl rt_data_rt_alloc_name_7967
 rt_data_rt_alloc_name_7967:
-  .ascii "Vuna.Target.Native.Regs.replaceReg\000"
+  .ascii "Vuna.Target.Native.Regs.slotScoreOf\000"
 .globl rt_data_rt_alloc_name_7968
 rt_data_rt_alloc_name_7968:
-  .ascii "Vuna.Target.Native.Regs.replaceInstrReg\000"
+  .ascii "Vuna.Target.Native.Regs.bestOf\000"
 .globl rt_data_rt_alloc_name_7969
 rt_data_rt_alloc_name_7969:
-  .ascii "Vuna.Target.Native.Regs.scratchFreeAfter\000"
+  .ascii "Vuna.Target.Native.Regs.withoutInt\000"
 .globl rt_data_rt_alloc_name_7970
 rt_data_rt_alloc_name_7970:
-  .ascii "Vuna.Target.Native.Regs.scratchFoldPass\000"
+  .ascii "Vuna.Target.Native.Regs.pickTop\000"
 .globl rt_data_rt_alloc_name_7971
 rt_data_rt_alloc_name_7971:
-  .ascii "Vuna.Target.Native.Regs.isRaxMiddle\000"
+  .ascii "Vuna.Target.Native.Regs.lookupSlot\000"
 .globl rt_data_rt_alloc_name_7972
 rt_data_rt_alloc_name_7972:
-  .ascii "Vuna.Target.Native.Regs.middleOperandUses\000"
+  .ascii "Vuna.Target.Native.Regs.substOperand\000"
 .globl rt_data_rt_alloc_name_7973
 rt_data_rt_alloc_name_7973:
-  .ascii "Vuna.Target.Native.Regs.retargetRax\000"
+  .ascii "Vuna.Target.Native.Regs.mapValueOperands\000"
 .globl rt_data_rt_alloc_name_7974
 rt_data_rt_alloc_name_7974:
-  .ascii "Vuna.Target.Native.Regs.anyMiddleTouches\000"
+  .ascii "Vuna.Target.Native.Regs.isScratchReg\000"
 .globl rt_data_rt_alloc_name_7975
 rt_data_rt_alloc_name_7975:
-  .ascii "Vuna.Target.Native.Regs.odd\000"
+  .ascii "Vuna.Target.Native.Regs.isPromotedReg\000"
 .globl rt_data_rt_alloc_name_7976
 rt_data_rt_alloc_name_7976:
-  .ascii "Vuna.Target.Native.Regs.prologueOf\000"
+  .ascii "Vuna.Target.Native.Regs.blockBoundary\000"
 .globl rt_data_rt_alloc_name_7977
 rt_data_rt_alloc_name_7977:
-  .ascii "Vuna.Target.Native.Regs.teardownInstrs\000"
+  .ascii "Vuna.Target.Native.Regs.operandUsesReg\000"
 .globl rt_data_rt_alloc_name_7978
 rt_data_rt_alloc_name_7978:
-  .ascii "Vuna.Target.Native.Regs.epilogueOf\000"
+  .ascii "Vuna.Target.Native.Regs.replaceOperandReg\000"
 .globl rt_data_rt_alloc_name_7979
 rt_data_rt_alloc_name_7979:
-  .ascii "Vuna.Target.Native.Regs.restoreTailJumps\000"
+  .ascii "Vuna.Target.Native.Regs.replaceReg\000"
 .globl rt_data_rt_alloc_name_7980
 rt_data_rt_alloc_name_7980:
-  .ascii "Vuna.Target.Native.Regs.isArgReg\000"
+  .ascii "Vuna.Target.Native.Regs.replaceInstrReg\000"
 .globl rt_data_rt_alloc_name_7981
 rt_data_rt_alloc_name_7981:
-  .ascii "Vuna.Target.Native.Regs.isChainDstReg\000"
+  .ascii "Vuna.Target.Native.Regs.scratchFreeAfter\000"
 .globl rt_data_rt_alloc_name_7982
 rt_data_rt_alloc_name_7982:
-  .ascii "Vuna.Target.Native.Regs.takeRaxChain\000"
+  .ascii "Vuna.Target.Native.Regs.scratchFoldPass\000"
 .globl rt_data_rt_alloc_name_7983
 rt_data_rt_alloc_name_7983:
-  .ascii "Vuna.Target.Native.Regs.raxChainFuel\000"
+  .ascii "Vuna.Target.Native.Regs.isRaxMiddle\000"
 .globl rt_data_rt_alloc_name_7984
 rt_data_rt_alloc_name_7984:
-  .ascii "Vuna.Target.Native.Regs.raxChainPass\000"
+  .ascii "Vuna.Target.Native.Regs.middleOperandUses\000"
 .globl rt_data_rt_alloc_name_7985
 rt_data_rt_alloc_name_7985:
-  .ascii "Vuna.Target.Native.Regs.repMovInstr\000"
+  .ascii "Vuna.Target.Native.Regs.retargetRax\000"
 .globl rt_data_rt_alloc_name_7986
 rt_data_rt_alloc_name_7986:
-  .ascii "Vuna.Target.Native.Regs.hasRepMov\000"
+  .ascii "Vuna.Target.Native.Regs.anyMiddleTouches\000"
 .globl rt_data_rt_alloc_name_7987
 rt_data_rt_alloc_name_7987:
-  .ascii "Vuna.Target.Native.Regs.straightPromoteMin\000"
+  .ascii "Vuna.Target.Native.Regs.odd\000"
 .globl rt_data_rt_alloc_name_7988
 rt_data_rt_alloc_name_7988:
-  .ascii "Vuna.Target.Native.Regs.touchesReg\000"
+  .ascii "Vuna.Target.Native.Regs.prologueOf\000"
 .globl rt_data_rt_alloc_name_7989
 rt_data_rt_alloc_name_7989:
-  .ascii "Vuna.Target.Native.Regs.overlapsLive\000"
+  .ascii "Vuna.Target.Native.Regs.teardownInstrs\000"
 .globl rt_data_rt_alloc_name_7990
 rt_data_rt_alloc_name_7990:
-  .ascii "Vuna.Target.Native.Regs.pickSpillTmpFrom\000"
+  .ascii "Vuna.Target.Native.Regs.epilogueOf\000"
 .globl rt_data_rt_alloc_name_7991
 rt_data_rt_alloc_name_7991:
-  .ascii "Vuna.Target.Native.Regs.pickSpillTmp\000"
+  .ascii "Vuna.Target.Native.Regs.restoreTailJumps\000"
 .globl rt_data_rt_alloc_name_7992
 rt_data_rt_alloc_name_7992:
-  .ascii "Vuna.Target.Native.Regs.straightBetween\000"
+  .ascii "Vuna.Target.Native.Regs.isArgReg\000"
 .globl rt_data_rt_alloc_name_7993
 rt_data_rt_alloc_name_7993:
-  .ascii "Vuna.Target.Native.Regs.foldSlotLift\000"
+  .ascii "Vuna.Target.Native.Regs.isChainDstReg\000"
 .globl rt_data_rt_alloc_name_7994
 rt_data_rt_alloc_name_7994:
-  .ascii "Vuna.Target.Native.Regs.replaceSlotLoad\000"
+  .ascii "Vuna.Target.Native.Regs.takeRaxChain\000"
 .globl rt_data_rt_alloc_name_7995
 rt_data_rt_alloc_name_7995:
-  .ascii "Vuna.Target.Native.Regs.cacheCap\000"
+  .ascii "Vuna.Target.Native.Regs.raxChainFuel\000"
 .globl rt_data_rt_alloc_name_7996
 rt_data_rt_alloc_name_7996:
-  .ascii "Vuna.Target.Native.Regs.regKey\000"
+  .ascii "Vuna.Target.Native.Regs.raxChainPass\000"
 .globl rt_data_rt_alloc_name_7997
 rt_data_rt_alloc_name_7997:
-  .ascii "Vuna.Target.Native.Regs.sameKey\000"
+  .ascii "Vuna.Target.Native.Regs.repMovInstr\000"
 .globl rt_data_rt_alloc_name_7998
 rt_data_rt_alloc_name_7998:
-  .ascii "Vuna.Target.Native.Regs.cacheableReg\000"
+  .ascii "Vuna.Target.Native.Regs.hasRepMov\000"
 .globl rt_data_rt_alloc_name_7999
 rt_data_rt_alloc_name_7999:
-  .ascii "Vuna.Target.Native.Regs.cacheLookup\000"
+  .ascii "Vuna.Target.Native.Regs.straightPromoteMin\000"
 .globl rt_data_rt_alloc_name_8000
 rt_data_rt_alloc_name_8000:
-  .ascii "Vuna.Target.Native.Regs.cacheHas\000"
+  .ascii "Vuna.Target.Native.Regs.touchesReg\000"
 .globl rt_data_rt_alloc_name_8001
 rt_data_rt_alloc_name_8001:
-  .ascii "Vuna.Target.Native.Regs.cachePut\000"
+  .ascii "Vuna.Target.Native.Regs.overlapsLive\000"
 .globl rt_data_rt_alloc_name_8002
 rt_data_rt_alloc_name_8002:
-  .ascii "Vuna.Target.Native.Regs.cacheDropSlot\000"
+  .ascii "Vuna.Target.Native.Regs.pickSpillTmpFrom\000"
 .globl rt_data_rt_alloc_name_8003
 rt_data_rt_alloc_name_8003:
-  .ascii "Vuna.Target.Native.Regs.cacheKillReg\000"
+  .ascii "Vuna.Target.Native.Regs.pickSpillTmp\000"
 .globl rt_data_rt_alloc_name_8004
 rt_data_rt_alloc_name_8004:
-  .ascii "Vuna.Target.Native.Regs.cacheKillRegs\000"
+  .ascii "Vuna.Target.Native.Regs.straightBetween\000"
 .globl rt_data_rt_alloc_name_8005
 rt_data_rt_alloc_name_8005:
-  .ascii "Vuna.Target.Native.Regs.cacheKillSlots\000"
+  .ascii "Vuna.Target.Native.Regs.foldSlotLift\000"
 .globl rt_data_rt_alloc_name_8006
 rt_data_rt_alloc_name_8006:
-  .ascii "Vuna.Target.Native.Regs.callerSavedRegs\000"
+  .ascii "Vuna.Target.Native.Regs.replaceSlotLoad\000"
 .globl rt_data_rt_alloc_name_8007
 rt_data_rt_alloc_name_8007:
-  .ascii "Vuna.Target.Native.Regs.cacheWrittenRegs\000"
+  .ascii "Vuna.Target.Native.Regs.cacheCap\000"
 .globl rt_data_rt_alloc_name_8008
 rt_data_rt_alloc_name_8008:
-  .ascii "Vuna.Target.Native.Regs.negSlotOff\000"
+  .ascii "Vuna.Target.Native.Regs.regKey\000"
 .globl rt_data_rt_alloc_name_8009
 rt_data_rt_alloc_name_8009:
-  .ascii "Vuna.Target.Native.Regs.cacheSlotWriteOffs\000"
+  .ascii "Vuna.Target.Native.Regs.sameKey\000"
 .globl rt_data_rt_alloc_name_8010
 rt_data_rt_alloc_name_8010:
-  .ascii "Vuna.Target.Native.Regs.cacheBoundary\000"
+  .ascii "Vuna.Target.Native.Regs.cacheableReg\000"
 .globl rt_data_rt_alloc_name_8011
 rt_data_rt_alloc_name_8011:
-  .ascii "Vuna.Target.Native.Regs.cacheAfter\000"
+  .ascii "Vuna.Target.Native.Regs.cacheLookup\000"
 .globl rt_data_rt_alloc_name_8012
 rt_data_rt_alloc_name_8012:
-  .ascii "Vuna.Target.Native.Regs.cacheStep\000"
+  .ascii "Vuna.Target.Native.Regs.cacheHas\000"
 .globl rt_data_rt_alloc_name_8013
 rt_data_rt_alloc_name_8013:
-  .ascii "Vuna.Target.Native.Regs.cacheGo\000"
+  .ascii "Vuna.Target.Native.Regs.cachePut\000"
 .globl rt_data_rt_alloc_name_8014
 rt_data_rt_alloc_name_8014:
-  .ascii "Vuna.Target.Native.Regs.instrTakesFrameAddr\000"
+  .ascii "Vuna.Target.Native.Regs.cacheDropSlot\000"
 .globl rt_data_rt_alloc_name_8015
 rt_data_rt_alloc_name_8015:
-  .ascii "Vuna.Target.Native.Regs.frameAddressTaken\000"
+  .ascii "Vuna.Target.Native.Regs.cacheKillReg\000"
 .globl rt_data_rt_alloc_name_8016
 rt_data_rt_alloc_name_8016:
-  .ascii "Vuna.Target.Native.Regs.cacheSlotLoads\000"
+  .ascii "Vuna.Target.Native.Regs.cacheKillRegs\000"
 .globl rt_data_rt_alloc_name_8017
 rt_data_rt_alloc_name_8017:
-  .ascii "Vuna.Target.Native.Regs.isSetccTarget\000"
+  .ascii "Vuna.Target.Native.Regs.cacheKillSlots\000"
 .globl rt_data_rt_alloc_name_8018
 rt_data_rt_alloc_name_8018:
-  .ascii "Vuna.Target.Native.Regs.setccRaxDead\000"
+  .ascii "Vuna.Target.Native.Regs.callerSavedRegs\000"
 .globl rt_data_rt_alloc_name_8019
 rt_data_rt_alloc_name_8019:
-  .ascii "Vuna.Target.Native.Regs.retargetSetccPass\000"
+  .ascii "Vuna.Target.Native.Regs.cacheWrittenRegs\000"
 .globl rt_data_rt_alloc_name_8020
 rt_data_rt_alloc_name_8020:
-  .ascii "Vuna.Target.Native.Regs.firstLabelGo\000"
+  .ascii "Vuna.Target.Native.Regs.negSlotOff\000"
 .globl rt_data_rt_alloc_name_8021
 rt_data_rt_alloc_name_8021:
-  .ascii "Vuna.Target.Native.Regs.firstLabelIndex\000"
+  .ascii "Vuna.Target.Native.Regs.cacheSlotWriteOffs\000"
 .globl rt_data_rt_alloc_name_8022
 rt_data_rt_alloc_name_8022:
-  .ascii "Vuna.Target.Native.Regs.isHoistReg\000"
+  .ascii "Vuna.Target.Native.Regs.cacheBoundary\000"
 .globl rt_data_rt_alloc_name_8023
 rt_data_rt_alloc_name_8023:
-  .ascii "Vuna.Target.Native.Regs.needsImm64\000"
+  .ascii "Vuna.Target.Native.Regs.cacheAfter\000"
 .globl rt_data_rt_alloc_name_8024
 rt_data_rt_alloc_name_8024:
-  .ascii "Vuna.Target.Native.Regs.countWrites\000"
+  .ascii "Vuna.Target.Native.Regs.cacheStep\000"
 .globl rt_data_rt_alloc_name_8025
 rt_data_rt_alloc_name_8025:
-  .ascii "Vuna.Target.Native.Regs.firstReadGo\000"
+  .ascii "Vuna.Target.Native.Regs.cacheGo\000"
 .globl rt_data_rt_alloc_name_8026
 rt_data_rt_alloc_name_8026:
-  .ascii "Vuna.Target.Native.Regs.firstReadIndex\000"
+  .ascii "Vuna.Target.Native.Regs.instrTakesFrameAddr\000"
 .globl rt_data_rt_alloc_name_8027
 rt_data_rt_alloc_name_8027:
-  .ascii "Vuna.Target.Native.Regs.hoistableAt\000"
+  .ascii "Vuna.Target.Native.Regs.frameAddressTaken\000"
 .globl rt_data_rt_alloc_name_8028
 rt_data_rt_alloc_name_8028:
-  .ascii "Vuna.Target.Native.Regs.indexInstrsGo\000"
+  .ascii "Vuna.Target.Native.Regs.cacheSlotLoads\000"
 .globl rt_data_rt_alloc_name_8029
 rt_data_rt_alloc_name_8029:
-  .ascii "Vuna.Target.Native.Regs.indexInstrs\000"
+  .ascii "Vuna.Target.Native.Regs.isSetccTarget\000"
 .globl rt_data_rt_alloc_name_8030
 rt_data_rt_alloc_name_8030:
-  .ascii "Vuna.Target.Native.Regs.hoistableConsts\000"
+  .ascii "Vuna.Target.Native.Regs.setccRaxDead\000"
 .globl rt_data_rt_alloc_name_8031
 rt_data_rt_alloc_name_8031:
-  .ascii "Vuna.Target.Native.Regs.memIndex\000"
+  .ascii "Vuna.Target.Native.Regs.retargetSetccPass\000"
 .globl rt_data_rt_alloc_name_8032
 rt_data_rt_alloc_name_8032:
-  .ascii "Vuna.Target.Native.Regs.insertAt\000"
+  .ascii "Vuna.Target.Native.Regs.firstLabelGo\000"
 .globl rt_data_rt_alloc_name_8033
 rt_data_rt_alloc_name_8033:
-  .ascii "Vuna.Target.Native.Regs.shiftOperandOff\000"
+  .ascii "Vuna.Target.Native.Regs.firstLabelIndex\000"
 .globl rt_data_rt_alloc_name_8034
 rt_data_rt_alloc_name_8034:
-  .ascii "Vuna.Target.Native.Regs.shiftInstrOff\000"
+  .ascii "Vuna.Target.Native.Regs.isHoistReg\000"
 .globl rt_data_rt_alloc_name_8035
 rt_data_rt_alloc_name_8035:
-  .ascii "Vuna.Target.Native.Regs.shiftPositiveOffsets\000"
+  .ascii "Vuna.Target.Native.Regs.needsImm64\000"
 .globl rt_data_rt_alloc_name_8036
 rt_data_rt_alloc_name_8036:
-  .ascii "Vuna.Target.Native.Regs.isScalarCls\000"
+  .ascii "Vuna.Target.Native.Regs.countWrites\000"
 .globl rt_data_rt_alloc_name_8037
 rt_data_rt_alloc_name_8037:
-  .ascii "Vuna.Target.Native.Regs.memStr\000"
+  .ascii "Vuna.Target.Native.Regs.firstReadGo\000"
 .globl rt_data_rt_alloc_name_8038
 rt_data_rt_alloc_name_8038:
-  .ascii "Vuna.Target.Native.Regs.addBack\000"
+  .ascii "Vuna.Target.Native.Regs.firstReadIndex\000"
 .globl rt_data_rt_alloc_name_8039
 rt_data_rt_alloc_name_8039:
-  .ascii "Vuna.Target.Native.Regs.backTargetsGo\000"
+  .ascii "Vuna.Target.Native.Regs.hoistableAt\000"
 .globl rt_data_rt_alloc_name_8040
 rt_data_rt_alloc_name_8040:
-  .ascii "Vuna.Target.Native.Regs.backTargetsOf\000"
+  .ascii "Vuna.Target.Native.Regs.indexInstrsGo\000"
 .globl rt_data_rt_alloc_name_8041
 rt_data_rt_alloc_name_8041:
-  .ascii "Vuna.Target.Native.Regs.hoistLoopConsts\000"
+  .ascii "Vuna.Target.Native.Regs.indexInstrs\000"
 .globl rt_data_rt_alloc_name_8042
 rt_data_rt_alloc_name_8042:
-  .ascii "Vuna.Target.Native.Regs.memIntList\000"
+  .ascii "Vuna.Target.Native.Regs.hoistableConsts\000"
 .globl rt_data_rt_alloc_name_8043
 rt_data_rt_alloc_name_8043:
-  .ascii "Vuna.Target.Native.Regs.argBindGo\000"
+  .ascii "Vuna.Target.Native.Regs.memIndex\000"
 .globl rt_data_rt_alloc_name_8044
 rt_data_rt_alloc_name_8044:
-  .ascii "Vuna.Target.Native.Regs.argBindReps\000"
+  .ascii "Vuna.Target.Native.Regs.insertAt\000"
 .globl rt_data_rt_alloc_name_8045
 rt_data_rt_alloc_name_8045:
-  .ascii "Vuna.Target.Native.Regs.slotAccessCount\000"
+  .ascii "Vuna.Target.Native.Regs.shiftOperandOff\000"
 .globl rt_data_rt_alloc_name_8046
 rt_data_rt_alloc_name_8046:
-  .ascii "Vuna.Target.Native.Regs.accessesSlot\000"
+  .ascii "Vuna.Target.Native.Regs.shiftInstrOff\000"
 .globl rt_data_rt_alloc_name_8047
 rt_data_rt_alloc_name_8047:
-  .ascii "Vuna.Target.Native.Regs.findSlotLoad\000"
+  .ascii "Vuna.Target.Native.Regs.shiftPositiveOffsets\000"
 .globl rt_data_rt_alloc_name_8048
 rt_data_rt_alloc_name_8048:
-  .ascii "Vuna.Target.Native.Regs.foldSlotOnce\000"
+  .ascii "Vuna.Target.Native.Regs.isScalarCls\000"
 .globl rt_data_rt_alloc_name_8049
 rt_data_rt_alloc_name_8049:
-  .ascii "Vuna.Target.Native.Regs.foldSlotFuel\000"
+  .ascii "Vuna.Target.Native.Regs.memStr\000"
 .globl rt_data_rt_alloc_name_8050
 rt_data_rt_alloc_name_8050:
-  .ascii "Vuna.Target.Native.Regs.foldSlotRoundTrips\000"
+  .ascii "Vuna.Target.Native.Regs.addBack\000"
 .globl rt_data_rt_alloc_name_8051
 rt_data_rt_alloc_name_8051:
-  .ascii "Vuna.Target.Native.Regs.filterInts\000"
+  .ascii "Vuna.Target.Native.Regs.backTargetsGo\000"
 .globl rt_data_rt_alloc_name_8052
 rt_data_rt_alloc_name_8052:
-  .ascii "Vuna.Target.Native.Regs.writesRegIn\000"
+  .ascii "Vuna.Target.Native.Regs.backTargetsOf\000"
 .globl rt_data_rt_alloc_name_8053
 rt_data_rt_alloc_name_8053:
-  .ascii "Vuna.Target.Native.Regs.identityArgRepsAll\000"
+  .ascii "Vuna.Target.Native.Regs.hoistLoopConsts\000"
 .globl rt_data_rt_alloc_name_8054
 rt_data_rt_alloc_name_8054:
-  .ascii "Vuna.Target.Native.Regs.identityArgReps\000"
+  .ascii "Vuna.Target.Native.Regs.memIntList\000"
 .globl rt_data_rt_alloc_name_8055
 rt_data_rt_alloc_name_8055:
-  .ascii "Vuna.Target.Native.Regs.promoteLoops\000"
+  .ascii "Vuna.Target.Native.Regs.argBindGo\000"
 .globl rt_data_rt_alloc_name_8056
 rt_data_rt_alloc_name_8056:
-  .ascii "Vuna.Target.Native.Regs.dispAt\000"
+  .ascii "Vuna.Target.Native.Regs.argBindReps\000"
 .globl rt_data_rt_alloc_name_8057
 rt_data_rt_alloc_name_8057:
-  .ascii "Vuna.Target.Native.Regs.collectDisps\000"
+  .ascii "Vuna.Target.Native.Regs.slotAccessCount\000"
 .globl rt_data_rt_alloc_name_8058
 rt_data_rt_alloc_name_8058:
-  .ascii "Vuna.Target.Native.Regs.tableArms\000"
+  .ascii "Vuna.Target.Native.Regs.accessesSlot\000"
 .globl rt_data_rt_alloc_name_8059
 rt_data_rt_alloc_name_8059:
-  .ascii "Vuna.Target.Native.Regs.collectTables\000"
+  .ascii "Vuna.Target.Native.Regs.findSlotLoad\000"
 .globl rt_data_rt_alloc_name_8060
 rt_data_rt_alloc_name_8060:
-  .ascii "Vuna.Target.Native.Regs.lookupDisp\000"
+  .ascii "Vuna.Target.Native.Regs.foldSlotOnce\000"
 .globl rt_data_rt_alloc_name_8061
 rt_data_rt_alloc_name_8061:
-  .ascii "Vuna.Target.Native.Regs.isDispLabel\000"
+  .ascii "Vuna.Target.Native.Regs.foldSlotFuel\000"
 .globl rt_data_rt_alloc_name_8062
 rt_data_rt_alloc_name_8062:
-  .ascii "Vuna.Target.Native.Regs.lookupGuard\000"
+  .ascii "Vuna.Target.Native.Regs.foldSlotRoundTrips\000"
 .globl rt_data_rt_alloc_name_8063
 rt_data_rt_alloc_name_8063:
-  .ascii "Vuna.Target.Native.Regs.guardTest\000"
+  .ascii "Vuna.Target.Native.Regs.filterInts\000"
 .globl rt_data_rt_alloc_name_8064
 rt_data_rt_alloc_name_8064:
-  .ascii "Vuna.Target.Native.Regs.collectGuards\000"
+  .ascii "Vuna.Target.Native.Regs.writesRegIn\000"
 .globl rt_data_rt_alloc_name_8065
 rt_data_rt_alloc_name_8065:
-  .ascii "Vuna.Target.Native.Regs.invertJcc\000"
+  .ascii "Vuna.Target.Native.Regs.identityArgRepsAll\000"
 .globl rt_data_rt_alloc_name_8066
 rt_data_rt_alloc_name_8066:
-  .ascii "Vuna.Target.Native.Regs.fallLabelOf\000"
+  .ascii "Vuna.Target.Native.Regs.identityArgReps\000"
 .globl rt_data_rt_alloc_name_8067
 rt_data_rt_alloc_name_8067:
-  .ascii "Vuna.Target.Native.Regs.insertFallLabel\000"
+  .ascii "Vuna.Target.Native.Regs.promoteLoops\000"
 .globl rt_data_rt_alloc_name_8068
 rt_data_rt_alloc_name_8068:
-  .ascii "Vuna.Target.Native.Regs.addFallLabelToBlock\000"
+  .ascii "Vuna.Target.Native.Regs.dispAt\000"
 .globl rt_data_rt_alloc_name_8069
 rt_data_rt_alloc_name_8069:
-  .ascii "Vuna.Target.Native.Regs.splitGo\000"
+  .ascii "Vuna.Target.Native.Regs.collectDisps\000"
 .globl rt_data_rt_alloc_name_8070
 rt_data_rt_alloc_name_8070:
-  .ascii "Vuna.Target.Native.Regs.splitBlocks\000"
+  .ascii "Vuna.Target.Native.Regs.tableArms\000"
 .globl rt_data_rt_alloc_name_8071
 rt_data_rt_alloc_name_8071:
-  .ascii "Vuna.Target.Native.Regs.hasLabelInstrs\000"
+  .ascii "Vuna.Target.Native.Regs.collectTables\000"
 .globl rt_data_rt_alloc_name_8072
 rt_data_rt_alloc_name_8072:
-  .ascii "Vuna.Target.Native.Regs.termAt\000"
+  .ascii "Vuna.Target.Native.Regs.lookupDisp\000"
 .globl rt_data_rt_alloc_name_8073
 rt_data_rt_alloc_name_8073:
-  .ascii "Vuna.Target.Native.Regs.splitTermGo\000"
+  .ascii "Vuna.Target.Native.Regs.isDispLabel\000"
 .globl rt_data_rt_alloc_name_8074
 rt_data_rt_alloc_name_8074:
-  .ascii "Vuna.Target.Native.Regs.splitTerm\000"
+  .ascii "Vuna.Target.Native.Regs.lookupGuard\000"
 .globl rt_data_rt_alloc_name_8075
 rt_data_rt_alloc_name_8075:
-  .ascii "Vuna.Target.Native.Regs.lastWriteTo\000"
+  .ascii "Vuna.Target.Native.Regs.guardTest\000"
 .globl rt_data_rt_alloc_name_8076
 rt_data_rt_alloc_name_8076:
-  .ascii "Vuna.Target.Native.Regs.readsAfterIndex\000"
+  .ascii "Vuna.Target.Native.Regs.collectGuards\000"
 .globl rt_data_rt_alloc_name_8077
 rt_data_rt_alloc_name_8077:
-  .ascii "Vuna.Target.Native.Regs.constAt\000"
+  .ascii "Vuna.Target.Native.Regs.invertJcc\000"
 .globl rt_data_rt_alloc_name_8078
 rt_data_rt_alloc_name_8078:
-  .ascii "Vuna.Target.Native.Regs.dropConstWrite\000"
+  .ascii "Vuna.Target.Native.Regs.fallLabelOf\000"
 .globl rt_data_rt_alloc_name_8079
 rt_data_rt_alloc_name_8079:
-  .ascii "Vuna.Target.Native.Regs.memReg\000"
+  .ascii "Vuna.Target.Native.Regs.insertFallLabel\000"
 .globl rt_data_rt_alloc_name_8080
 rt_data_rt_alloc_name_8080:
-  .ascii "Vuna.Target.Native.Regs.countReadsOf\000"
+  .ascii "Vuna.Target.Native.Regs.addFallLabelToBlock\000"
 .globl rt_data_rt_alloc_name_8081
 rt_data_rt_alloc_name_8081:
-  .ascii "Vuna.Target.Native.Regs.guardTestInstr\000"
+  .ascii "Vuna.Target.Native.Regs.splitGo\000"
 .globl rt_data_rt_alloc_name_8082
 rt_data_rt_alloc_name_8082:
-  .ascii "Vuna.Target.Native.Regs.guardTargetLabel\000"
+  .ascii "Vuna.Target.Native.Regs.splitBlocks\000"
 .globl rt_data_rt_alloc_name_8083
 rt_data_rt_alloc_name_8083:
-  .ascii "Vuna.Target.Native.Regs.guardReads\000"
+  .ascii "Vuna.Target.Native.Regs.hasLabelInstrs\000"
 .globl rt_data_rt_alloc_name_8084
 rt_data_rt_alloc_name_8084:
-  .ascii "Vuna.Target.Native.Regs.dispReg\000"
+  .ascii "Vuna.Target.Native.Regs.termAt\000"
 .globl rt_data_rt_alloc_name_8085
 rt_data_rt_alloc_name_8085:
-  .ascii "Vuna.Target.Native.Regs.dispRegOf\000"
+  .ascii "Vuna.Target.Native.Regs.splitTermGo\000"
 .globl rt_data_rt_alloc_name_8086
 rt_data_rt_alloc_name_8086:
-  .ascii "Vuna.Target.Native.Regs.dispsOn\000"
+  .ascii "Vuna.Target.Native.Regs.splitTerm\000"
 .globl rt_data_rt_alloc_name_8087
 rt_data_rt_alloc_name_8087:
-  .ascii "Vuna.Target.Native.Regs.safeStateWrites\000"
+  .ascii "Vuna.Target.Native.Regs.lastWriteTo\000"
 .globl rt_data_rt_alloc_name_8088
 rt_data_rt_alloc_name_8088:
-  .ascii "Vuna.Target.Native.Regs.uniqRegs\000"
+  .ascii "Vuna.Target.Native.Regs.readsAfterIndex\000"
 .globl rt_data_rt_alloc_name_8089
 rt_data_rt_alloc_name_8089:
-  .ascii "Vuna.Target.Native.Regs.deadStateRegs\000"
+  .ascii "Vuna.Target.Native.Regs.constAt\000"
 .globl rt_data_rt_alloc_name_8090
 rt_data_rt_alloc_name_8090:
-  .ascii "Vuna.Target.Native.Regs.nthOpt\000"
+  .ascii "Vuna.Target.Native.Regs.dropConstWrite\000"
 .globl rt_data_rt_alloc_name_8091
 rt_data_rt_alloc_name_8091:
-  .ascii "Vuna.Target.Native.Regs.lookupArms\000"
+  .ascii "Vuna.Target.Native.Regs.memReg\000"
 .globl rt_data_rt_alloc_name_8092
 rt_data_rt_alloc_name_8092:
-  .ascii "Vuna.Target.Native.Regs.targetOfConst\000"
+  .ascii "Vuna.Target.Native.Regs.countReadsOf\000"
 .globl rt_data_rt_alloc_name_8093
 rt_data_rt_alloc_name_8093:
-  .ascii "Vuna.Target.Native.Regs.isQuadOf\000"
+  .ascii "Vuna.Target.Native.Regs.guardTestInstr\000"
 .globl rt_data_rt_alloc_name_8094
 rt_data_rt_alloc_name_8094:
-  .ascii "Vuna.Target.Native.Regs.quadRefCount\000"
+  .ascii "Vuna.Target.Native.Regs.guardTargetLabel\000"
 .globl rt_data_rt_alloc_name_8095
 rt_data_rt_alloc_name_8095:
-  .ascii "Vuna.Target.Native.Regs.lastInstr\000"
+  .ascii "Vuna.Target.Native.Regs.guardReads\000"
 .globl rt_data_rt_alloc_name_8096
 rt_data_rt_alloc_name_8096:
-  .ascii "Vuna.Target.Native.Regs.fastGuardOnTest\000"
+  .ascii "Vuna.Target.Native.Regs.dispReg\000"
 .globl rt_data_rt_alloc_name_8097
 rt_data_rt_alloc_name_8097:
-  .ascii "Vuna.Target.Native.Regs.fastGuardEdge\000"
+  .ascii "Vuna.Target.Native.Regs.dispRegOf\000"
 .globl rt_data_rt_alloc_name_8098
 rt_data_rt_alloc_name_8098:
-  .ascii "Vuna.Target.Native.Regs.nextBlockLabel\000"
+  .ascii "Vuna.Target.Native.Regs.dispsOn\000"
 .globl rt_data_rt_alloc_name_8099
 rt_data_rt_alloc_name_8099:
-  .ascii "Vuna.Target.Native.Regs.foldConstCopies\000"
+  .ascii "Vuna.Target.Native.Regs.safeStateWrites\000"
 .globl rt_data_rt_alloc_name_8100
 rt_data_rt_alloc_name_8100:
-  .ascii "Vuna.Target.Native.Regs.matchSel\000"
+  .ascii "Vuna.Target.Native.Regs.uniqRegs\000"
 .globl rt_data_rt_alloc_name_8101
 rt_data_rt_alloc_name_8101:
-  .ascii "Vuna.Target.Native.Regs.refOf\000"
+  .ascii "Vuna.Target.Native.Regs.deadStateRegs\000"
 .globl rt_data_rt_alloc_name_8102
 rt_data_rt_alloc_name_8102:
-  .ascii "Vuna.Target.Native.Regs.labelRefCount\000"
+  .ascii "Vuna.Target.Native.Regs.nthOpt\000"
 .globl rt_data_rt_alloc_name_8103
 rt_data_rt_alloc_name_8103:
-  .ascii "Vuna.Target.Native.Regs.safeArmLabels\000"
+  .ascii "Vuna.Target.Native.Regs.lookupArms\000"
 .globl rt_data_rt_alloc_name_8104
 rt_data_rt_alloc_name_8104:
-  .ascii "Vuna.Target.Native.Regs.foldSelectLift\000"
+  .ascii "Vuna.Target.Native.Regs.targetOfConst\000"
 .globl rt_data_rt_alloc_name_8105
 rt_data_rt_alloc_name_8105:
-  .ascii "Vuna.Target.Native.Regs.selectOk\000"
+  .ascii "Vuna.Target.Native.Regs.isQuadOf\000"
 .globl rt_data_rt_alloc_name_8106
 rt_data_rt_alloc_name_8106:
-  .ascii "Vuna.Target.Native.Regs.selectEmit\000"
+  .ascii "Vuna.Target.Native.Regs.quadRefCount\000"
 .globl rt_data_rt_alloc_name_8107
 rt_data_rt_alloc_name_8107:
-  .ascii "Vuna.Target.Native.Regs.foldSelectOnce\000"
+  .ascii "Vuna.Target.Native.Regs.lastInstr\000"
 .globl rt_data_rt_alloc_name_8108
 rt_data_rt_alloc_name_8108:
-  .ascii "Vuna.Target.Native.Regs.foldSelectFuel\000"
+  .ascii "Vuna.Target.Native.Regs.fastGuardOnTest\000"
 .globl rt_data_rt_alloc_name_8109
 rt_data_rt_alloc_name_8109:
-  .ascii "Vuna.Target.Native.Regs.foldSelectPass\000"
+  .ascii "Vuna.Target.Native.Regs.fastGuardEdge\000"
 .globl rt_data_rt_alloc_name_8110
 rt_data_rt_alloc_name_8110:
-  .ascii "Vuna.Target.Native.Regs.guardThreshold\000"
+  .ascii "Vuna.Target.Native.Regs.nextBlockLabel\000"
 .globl rt_data_rt_alloc_name_8111
 rt_data_rt_alloc_name_8111:
-  .ascii "Vuna.Target.Native.Regs.rotatedEdge\000"
+  .ascii "Vuna.Target.Native.Regs.foldConstCopies\000"
 .globl rt_data_rt_alloc_name_8112
 rt_data_rt_alloc_name_8112:
-  .ascii "Vuna.Target.Native.Regs.rotatedBlock\000"
+  .ascii "Vuna.Target.Native.Regs.matchSel\000"
 .globl rt_data_rt_alloc_name_8113
 rt_data_rt_alloc_name_8113:
-  .ascii "Vuna.Target.Native.Regs.jccHoldsSigned\000"
+  .ascii "Vuna.Target.Native.Regs.refOf\000"
 .globl rt_data_rt_alloc_name_8114
 rt_data_rt_alloc_name_8114:
-  .ascii "Vuna.Target.Native.Regs.guardOutcome\000"
+  .ascii "Vuna.Target.Native.Regs.labelRefCount\000"
 .globl rt_data_rt_alloc_name_8115
 rt_data_rt_alloc_name_8115:
-  .ascii "Vuna.Target.Native.Regs.resolveGuardEdge\000"
+  .ascii "Vuna.Target.Native.Regs.safeArmLabels\000"
 .globl rt_data_rt_alloc_name_8116
 rt_data_rt_alloc_name_8116:
-  .ascii "Vuna.Target.Native.Regs.dropLastJmp\000"
+  .ascii "Vuna.Target.Native.Regs.foldSelectLift\000"
 .globl rt_data_rt_alloc_name_8117
 rt_data_rt_alloc_name_8117:
-  .ascii "Vuna.Target.Native.Regs.trimFallthrough\000"
+  .ascii "Vuna.Target.Native.Regs.selectOk\000"
 .globl rt_data_rt_alloc_name_8118
 rt_data_rt_alloc_name_8118:
-  .ascii "Vuna.Target.Native.Regs.rotateGuardBlock\000"
+  .ascii "Vuna.Target.Native.Regs.selectEmit\000"
 .globl rt_data_rt_alloc_name_8119
 rt_data_rt_alloc_name_8119:
-  .ascii "Vuna.Target.Native.Regs.rotateGuardBlocksGo\000"
+  .ascii "Vuna.Target.Native.Regs.foldSelectOnce\000"
 .globl rt_data_rt_alloc_name_8120
 rt_data_rt_alloc_name_8120:
-  .ascii "Vuna.Target.Native.Regs.rotateGuardBlocks\000"
+  .ascii "Vuna.Target.Native.Regs.foldSelectFuel\000"
 .globl rt_data_rt_alloc_name_8121
 rt_data_rt_alloc_name_8121:
-  .ascii "Vuna.Target.Native.Regs.selfBodySub\000"
+  .ascii "Vuna.Target.Native.Regs.foldSelectPass\000"
 .globl rt_data_rt_alloc_name_8122
 rt_data_rt_alloc_name_8122:
-  .ascii "Vuna.Target.Native.Regs.selfGuard\000"
+  .ascii "Vuna.Target.Native.Regs.guardThreshold\000"
 .globl rt_data_rt_alloc_name_8123
 rt_data_rt_alloc_name_8123:
-  .ascii "Vuna.Target.Native.Regs.rotateSelfBlocks\000"
+  .ascii "Vuna.Target.Native.Regs.rotatedEdge\000"
 .globl rt_data_rt_alloc_name_8124
 rt_data_rt_alloc_name_8124:
-  .ascii "Vuna.Target.Native.Regs.rotateSelfLoops\000"
+  .ascii "Vuna.Target.Native.Regs.rotatedBlock\000"
 .globl rt_data_rt_alloc_name_8125
 rt_data_rt_alloc_name_8125:
-  .ascii "Vuna.Target.Native.Regs.flagCandidateRegs\000"
+  .ascii "Vuna.Target.Native.Regs.jccHoldsSigned\000"
 .globl rt_data_rt_alloc_name_8126
 rt_data_rt_alloc_name_8126:
-  .ascii "Vuna.Target.Native.Regs.isCallLike\000"
+  .ascii "Vuna.Target.Native.Regs.guardOutcome\000"
 .globl rt_data_rt_alloc_name_8127
 rt_data_rt_alloc_name_8127:
-  .ascii "Vuna.Target.Native.Regs.hasCallLike\000"
+  .ascii "Vuna.Target.Native.Regs.resolveGuardEdge\000"
 .globl rt_data_rt_alloc_name_8128
 rt_data_rt_alloc_name_8128:
-  .ascii "Vuna.Target.Native.Regs.guardTestAt\000"
+  .ascii "Vuna.Target.Native.Regs.dropLastJmp\000"
 .globl rt_data_rt_alloc_name_8129
 rt_data_rt_alloc_name_8129:
-  .ascii "Vuna.Target.Native.Regs.refsLabel\000"
+  .ascii "Vuna.Target.Native.Regs.trimFallthrough\000"
 .globl rt_data_rt_alloc_name_8130
 rt_data_rt_alloc_name_8130:
-  .ascii "Vuna.Target.Native.Regs.allBefore\000"
+  .ascii "Vuna.Target.Native.Regs.rotateGuardBlock\000"
 .globl rt_data_rt_alloc_name_8131
 rt_data_rt_alloc_name_8131:
-  .ascii "Vuna.Target.Native.Regs.nthInstr\000"
+  .ascii "Vuna.Target.Native.Regs.rotateGuardBlocksGo\000"
 .globl rt_data_rt_alloc_name_8132
 rt_data_rt_alloc_name_8132:
-  .ascii "Vuna.Target.Native.Regs.labelBefore\000"
+  .ascii "Vuna.Target.Native.Regs.rotateGuardBlocks\000"
 .globl rt_data_rt_alloc_name_8133
 rt_data_rt_alloc_name_8133:
-  .ascii "Vuna.Target.Native.Regs.flagRegDead\000"
+  .ascii "Vuna.Target.Native.Regs.selfBodySub\000"
 .globl rt_data_rt_alloc_name_8134
 rt_data_rt_alloc_name_8134:
-  .ascii "Vuna.Target.Native.Regs.droppableWrite\000"
+  .ascii "Vuna.Target.Native.Regs.selfGuard\000"
 .globl rt_data_rt_alloc_name_8135
 rt_data_rt_alloc_name_8135:
-  .ascii "Vuna.Target.Native.Regs.writesAfterRead\000"
+  .ascii "Vuna.Target.Native.Regs.rotateSelfBlocks\000"
 .globl rt_data_rt_alloc_name_8136
 rt_data_rt_alloc_name_8136:
-  .ascii "Vuna.Target.Native.Regs.dropDeadFlagWrites\000"
+  .ascii "Vuna.Target.Native.Regs.rotateSelfLoops\000"
 .globl rt_data_rt_alloc_name_8137
 rt_data_rt_alloc_name_8137:
-  .ascii "Vuna.Target.Native.Regs.targetGo\000"
+  .ascii "Vuna.Target.Native.Regs.flagCandidateRegs\000"
 .globl rt_data_rt_alloc_name_8138
 rt_data_rt_alloc_name_8138:
-  .ascii "Vuna.Target.Native.Regs.backwardJccTargets\000"
+  .ascii "Vuna.Target.Native.Regs.isCallLike\000"
 .globl rt_data_rt_alloc_name_8139
 rt_data_rt_alloc_name_8139:
-  .ascii "Vuna.Target.Native.Regs.blockLength\000"
+  .ascii "Vuna.Target.Native.Regs.hasCallLike\000"
 .globl rt_data_rt_alloc_name_8140
 rt_data_rt_alloc_name_8140:
-  .ascii "Vuna.Target.Native.Regs.alignGo\000"
+  .ascii "Vuna.Target.Native.Regs.guardTestAt\000"
 .globl rt_data_rt_alloc_name_8141
 rt_data_rt_alloc_name_8141:
-  .ascii "Vuna.Target.Native.Regs.alignSmallLoops\000"
+  .ascii "Vuna.Target.Native.Regs.refsLabel\000"
 .globl rt_data_rt_alloc_name_8142
 rt_data_rt_alloc_name_8142:
-  .ascii "Vuna.Target.Native.Regs.zeroOneArms\000"
+  .ascii "Vuna.Target.Native.Regs.allBefore\000"
 .globl rt_data_rt_alloc_name_8143
 rt_data_rt_alloc_name_8143:
-  .ascii "Vuna.Target.Native.Regs.producer01\000"
+  .ascii "Vuna.Target.Native.Regs.nthInstr\000"
 .globl rt_data_rt_alloc_name_8144
 rt_data_rt_alloc_name_8144:
-  .ascii "Vuna.Target.Native.Regs.zeroOneWrite\000"
+  .ascii "Vuna.Target.Native.Regs.labelBefore\000"
 .globl rt_data_rt_alloc_name_8145
 rt_data_rt_alloc_name_8145:
-  .ascii "Vuna.Target.Native.Regs.zeroOneEdge\000"
+  .ascii "Vuna.Target.Native.Regs.flagRegDead\000"
 .globl rt_data_rt_alloc_name_8146
 rt_data_rt_alloc_name_8146:
-  .ascii "Vuna.Target.Native.Regs.threadBlock\000"
+  .ascii "Vuna.Target.Native.Regs.droppableWrite\000"
 .globl rt_data_rt_alloc_name_8147
 rt_data_rt_alloc_name_8147:
-  .ascii "Vuna.Target.Native.Regs.threadBlocks\000"
+  .ascii "Vuna.Target.Native.Regs.writesAfterRead\000"
 .globl rt_data_rt_alloc_name_8148
 rt_data_rt_alloc_name_8148:
-  .ascii "Vuna.Target.Native.Regs.foldDivChains\000"
+  .ascii "Vuna.Target.Native.Regs.dropDeadFlagWrites\000"
 .globl rt_data_rt_alloc_name_8149
 rt_data_rt_alloc_name_8149:
-  .ascii "Vuna.Target.Native.Regs.setsFlagsOp\000"
+  .ascii "Vuna.Target.Native.Regs.targetGo\000"
 .globl rt_data_rt_alloc_name_8150
 rt_data_rt_alloc_name_8150:
-  .ascii "Vuna.Target.Native.Regs.operandReads\000"
+  .ascii "Vuna.Target.Native.Regs.backwardJccTargets\000"
 .globl rt_data_rt_alloc_name_8151
 rt_data_rt_alloc_name_8151:
-  .ascii "Vuna.Target.Native.Regs.foldDivSignChains\000"
+  .ascii "Vuna.Target.Native.Regs.blockLength\000"
 .globl rt_data_rt_alloc_name_8152
 rt_data_rt_alloc_name_8152:
-  .ascii "Vuna.Target.Native.Regs.zeroFlagOp\000"
+  .ascii "Vuna.Target.Native.Regs.alignGo\000"
 .globl rt_data_rt_alloc_name_8153
 rt_data_rt_alloc_name_8153:
-  .ascii "Vuna.Target.Native.Regs.prevFlagsHere\000"
+  .ascii "Vuna.Target.Native.Regs.alignSmallLoops\000"
 .globl rt_data_rt_alloc_name_8154
 rt_data_rt_alloc_name_8154:
-  .ascii "Vuna.Target.Native.Regs.signFlagCond\000"
+  .ascii "Vuna.Target.Native.Regs.zeroOneArms\000"
 .globl rt_data_rt_alloc_name_8155
 rt_data_rt_alloc_name_8155:
-  .ascii "Vuna.Target.Native.Regs.signFlagJump\000"
+  .ascii "Vuna.Target.Native.Regs.producer01\000"
 .globl rt_data_rt_alloc_name_8156
 rt_data_rt_alloc_name_8156:
-  .ascii "Vuna.Target.Native.Regs.testGo\000"
+  .ascii "Vuna.Target.Native.Regs.zeroOneWrite\000"
 .globl rt_data_rt_alloc_name_8157
 rt_data_rt_alloc_name_8157:
-  .ascii "Vuna.Target.Native.Regs.dropRedundantTests\000"
+  .ascii "Vuna.Target.Native.Regs.zeroOneEdge\000"
 .globl rt_data_rt_alloc_name_8158
 rt_data_rt_alloc_name_8158:
-  .ascii "Vuna.Target.Native.Regs.optimizeDispatch\000"
+  .ascii "Vuna.Target.Native.Regs.threadBlock\000"
 .globl rt_data_rt_alloc_name_8159
 rt_data_rt_alloc_name_8159:
-  .ascii "Vuna.Target.Native.Specialize.idsOf\000"
+  .ascii "Vuna.Target.Native.Regs.threadBlocks\000"
 .globl rt_data_rt_alloc_name_8160
 rt_data_rt_alloc_name_8160:
-  .ascii "Vuna.Target.Native.Specialize.wrapKey\000"
+  .ascii "Vuna.Target.Native.Regs.foldDivChains\000"
 .globl rt_data_rt_alloc_name_8161
 rt_data_rt_alloc_name_8161:
-  .ascii "Vuna.Target.Native.Specialize.ctorKeyOf\000"
+  .ascii "Vuna.Target.Native.Regs.setsFlagsOp\000"
 .globl rt_data_rt_alloc_name_8162
 rt_data_rt_alloc_name_8162:
-  .ascii "Vuna.Target.Native.Specialize.tysKey\000"
+  .ascii "Vuna.Target.Native.Regs.operandReads\000"
 .globl rt_data_rt_alloc_name_8163
 rt_data_rt_alloc_name_8163:
-  .ascii "Vuna.Target.Native.Specialize.tyKey1\000"
+  .ascii "Vuna.Target.Native.Regs.foldDivSignChains\000"
 .globl rt_data_rt_alloc_name_8164
 rt_data_rt_alloc_name_8164:
-  .ascii "Vuna.Target.Native.Specialize.tyKey\000"
+  .ascii "Vuna.Target.Native.Regs.zeroFlagOp\000"
 .globl rt_data_rt_alloc_name_8165
 rt_data_rt_alloc_name_8165:
-  .ascii "Vuna.Target.Native.Specialize.binderKey\000"
+  .ascii "Vuna.Target.Native.Regs.prevFlagsHere\000"
 .globl rt_data_rt_alloc_name_8166
 rt_data_rt_alloc_name_8166:
-  .ascii "Vuna.Target.Native.Specialize.bindersKey\000"
+  .ascii "Vuna.Target.Native.Regs.signFlagCond\000"
 .globl rt_data_rt_alloc_name_8167
 rt_data_rt_alloc_name_8167:
-  .ascii "Vuna.Target.Native.Specialize.tyListKey\000"
+  .ascii "Vuna.Target.Native.Regs.signFlagJump\000"
 .globl rt_data_rt_alloc_name_8168
 rt_data_rt_alloc_name_8168:
-  .ascii "Vuna.Target.Native.Specialize.irKey\000"
+  .ascii "Vuna.Target.Native.Regs.testGo\000"
 .globl rt_data_rt_alloc_name_8169
 rt_data_rt_alloc_name_8169:
-  .ascii "Vuna.Target.Native.Specialize.irKeyBody\000"
+  .ascii "Vuna.Target.Native.Regs.dropRedundantTests\000"
 .globl rt_data_rt_alloc_name_8170
 rt_data_rt_alloc_name_8170:
-  .ascii "Vuna.Target.Native.Specialize.irsKey\000"
+  .ascii "Vuna.Target.Native.Regs.optimizeDispatch\000"
 .globl rt_data_rt_alloc_name_8171
 rt_data_rt_alloc_name_8171:
-  .ascii "Vuna.Target.Native.Specialize.fieldsKey\000"
+  .ascii "Vuna.Target.Native.Specialize.idsOf\000"
 .globl rt_data_rt_alloc_name_8172
 rt_data_rt_alloc_name_8172:
-  .ascii "Vuna.Target.Native.Specialize.altsKey\000"
+  .ascii "Vuna.Target.Native.Specialize.wrapKey\000"
 .globl rt_data_rt_alloc_name_8173
 rt_data_rt_alloc_name_8173:
-  .ascii "Vuna.Target.Native.Specialize.altKey\000"
+  .ascii "Vuna.Target.Native.Specialize.ctorKeyOf\000"
 .globl rt_data_rt_alloc_name_8174
 rt_data_rt_alloc_name_8174:
-  .ascii "Vuna.Target.Native.Specialize.altMaybeKey\000"
+  .ascii "Vuna.Target.Native.Specialize.tysKey\000"
 .globl rt_data_rt_alloc_name_8175
 rt_data_rt_alloc_name_8175:
-  .ascii "Vuna.Target.Native.Specialize.scalarArgSyms\000"
+  .ascii "Vuna.Target.Native.Specialize.tyKey1\000"
 .globl rt_data_rt_alloc_name_8176
 rt_data_rt_alloc_name_8176:
-  .ascii "Vuna.Target.Native.Specialize.isDivLike\000"
+  .ascii "Vuna.Target.Native.Specialize.tyKey\000"
 .globl rt_data_rt_alloc_name_8177
 rt_data_rt_alloc_name_8177:
-  .ascii "Vuna.Target.Native.Specialize.divisorSafe\000"
+  .ascii "Vuna.Target.Native.Specialize.binderKey\000"
 .globl rt_data_rt_alloc_name_8178
 rt_data_rt_alloc_name_8178:
-  .ascii "Vuna.Target.Native.Specialize.runtimeBindersOf\000"
+  .ascii "Vuna.Target.Native.Specialize.bindersKey\000"
 .globl rt_data_rt_alloc_name_8179
 rt_data_rt_alloc_name_8179:
-  .ascii "Vuna.Target.Native.Specialize.existsDef\000"
+  .ascii "Vuna.Target.Native.Specialize.tyListKey\000"
 .globl rt_data_rt_alloc_name_8180
 rt_data_rt_alloc_name_8180:
-  .ascii "Vuna.Target.Native.Specialize.findDef\000"
+  .ascii "Vuna.Target.Native.Specialize.irKey\000"
 .globl rt_data_rt_alloc_name_8181
 rt_data_rt_alloc_name_8181:
-  .ascii "Vuna.Target.Native.Specialize.partialArity\000"
+  .ascii "Vuna.Target.Native.Specialize.irKeyBody\000"
 .globl rt_data_rt_alloc_name_8182
 rt_data_rt_alloc_name_8182:
-  .ascii "Vuna.Target.Native.Specialize.isFunTy\000"
+  .ascii "Vuna.Target.Native.Specialize.irsKey\000"
 .globl rt_data_rt_alloc_name_8183
 rt_data_rt_alloc_name_8183:
-  .ascii "Vuna.Target.Native.Specialize.substIr\000"
+  .ascii "Vuna.Target.Native.Specialize.fieldsKey\000"
 .globl rt_data_rt_alloc_name_8184
 rt_data_rt_alloc_name_8184:
-  .ascii "Vuna.Target.Native.Specialize.substAlt\000"
+  .ascii "Vuna.Target.Native.Specialize.altsKey\000"
 .globl rt_data_rt_alloc_name_8185
 rt_data_rt_alloc_name_8185:
-  .ascii "Vuna.Target.Native.Specialize.substAltMaybe\000"
+  .ascii "Vuna.Target.Native.Specialize.altKey\000"
 .globl rt_data_rt_alloc_name_8186
 rt_data_rt_alloc_name_8186:
-  .ascii "Vuna.Target.Native.Specialize.dropOne\000"
+  .ascii "Vuna.Target.Native.Specialize.altMaybeKey\000"
 .globl rt_data_rt_alloc_name_8187
 rt_data_rt_alloc_name_8187:
-  .ascii "Vuna.Target.Native.Specialize.dropOneAt\000"
+  .ascii "Vuna.Target.Native.Specialize.scalarArgSyms\000"
 .globl rt_data_rt_alloc_name_8188
 rt_data_rt_alloc_name_8188:
-  .ascii "Vuna.Target.Native.Specialize.dropAt\000"
+  .ascii "Vuna.Target.Native.Specialize.isDivLike\000"
 .globl rt_data_rt_alloc_name_8189
 rt_data_rt_alloc_name_8189:
-  .ascii "Vuna.Target.Native.Specialize.dropRuntimeGo\000"
+  .ascii "Vuna.Target.Native.Specialize.divisorSafe\000"
 .globl rt_data_rt_alloc_name_8190
 rt_data_rt_alloc_name_8190:
-  .ascii "Vuna.Target.Native.Specialize.dropRuntimeBinderAt\000"
+  .ascii "Vuna.Target.Native.Specialize.runtimeBindersOf\000"
 .globl rt_data_rt_alloc_name_8191
 rt_data_rt_alloc_name_8191:
-  .ascii "Vuna.Target.Native.Specialize.callKeyAt\000"
+  .ascii "Vuna.Target.Native.Specialize.existsDef\000"
 .globl rt_data_rt_alloc_name_8192
 rt_data_rt_alloc_name_8192:
-  .ascii "Vuna.Target.Native.Specialize.rewriteSelf\000"
+  .ascii "Vuna.Target.Native.Specialize.findDef\000"
 .globl rt_data_rt_alloc_name_8193
 rt_data_rt_alloc_name_8193:
-  .ascii "Vuna.Target.Native.Specialize.rewriteAlt\000"
+  .ascii "Vuna.Target.Native.Specialize.partialArity\000"
 .globl rt_data_rt_alloc_name_8194
 rt_data_rt_alloc_name_8194:
-  .ascii "Vuna.Target.Native.Specialize.rewriteAltM\000"
+  .ascii "Vuna.Target.Native.Specialize.isFunTy\000"
 .globl rt_data_rt_alloc_name_8195
 rt_data_rt_alloc_name_8195:
-  .ascii "Vuna.Target.Native.Specialize.isEmptyList\000"
+  .ascii "Vuna.Target.Native.Specialize.substIr\000"
 .globl rt_data_rt_alloc_name_8196
 rt_data_rt_alloc_name_8196:
-  .ascii "Vuna.Target.Native.Specialize.memInt\000"
+  .ascii "Vuna.Target.Native.Specialize.substAlt\000"
 .globl rt_data_rt_alloc_name_8197
 rt_data_rt_alloc_name_8197:
-  .ascii "Vuna.Target.Native.Specialize.freeVarsIn\000"
+  .ascii "Vuna.Target.Native.Specialize.substAltMaybe\000"
 .globl rt_data_rt_alloc_name_8198
 rt_data_rt_alloc_name_8198:
-  .ascii "Vuna.Target.Native.Specialize.freeVarsField\000"
+  .ascii "Vuna.Target.Native.Specialize.dropOne\000"
 .globl rt_data_rt_alloc_name_8199
 rt_data_rt_alloc_name_8199:
-  .ascii "Vuna.Target.Native.Specialize.freeVarsAlt\000"
+  .ascii "Vuna.Target.Native.Specialize.dropOneAt\000"
 .globl rt_data_rt_alloc_name_8200
 rt_data_rt_alloc_name_8200:
-  .ascii "Vuna.Target.Native.Specialize.freeVarsAltMaybe\000"
+  .ascii "Vuna.Target.Native.Specialize.dropAt\000"
 .globl rt_data_rt_alloc_name_8201
 rt_data_rt_alloc_name_8201:
-  .ascii "Vuna.Target.Native.Specialize.freeVarsOf\000"
+  .ascii "Vuna.Target.Native.Specialize.dropRuntimeGo\000"
 .globl rt_data_rt_alloc_name_8202
 rt_data_rt_alloc_name_8202:
-  .ascii "Vuna.Target.Native.Specialize.memStr\000"
+  .ascii "Vuna.Target.Native.Specialize.dropRuntimeBinderAt\000"
 .globl rt_data_rt_alloc_name_8203
 rt_data_rt_alloc_name_8203:
-  .ascii "Vuna.Target.Native.Specialize.allSimpleArg\000"
+  .ascii "Vuna.Target.Native.Specialize.callKeyAt\000"
 .globl rt_data_rt_alloc_name_8204
 rt_data_rt_alloc_name_8204:
-  .ascii "Vuna.Target.Native.Specialize.simpleArg\000"
+  .ascii "Vuna.Target.Native.Specialize.rewriteSelf\000"
 .globl rt_data_rt_alloc_name_8205
 rt_data_rt_alloc_name_8205:
-  .ascii "Vuna.Target.Native.Specialize.fnKeyOf\000"
+  .ascii "Vuna.Target.Native.Specialize.rewriteAlt\000"
 .globl rt_data_rt_alloc_name_8206
 rt_data_rt_alloc_name_8206:
-  .ascii "Vuna.Target.Native.Specialize.perDefOf\000"
+  .ascii "Vuna.Target.Native.Specialize.rewriteAltM\000"
 .globl rt_data_rt_alloc_name_8207
 rt_data_rt_alloc_name_8207:
-  .ascii "Vuna.Target.Native.Specialize.bumpPerDef\000"
+  .ascii "Vuna.Target.Native.Specialize.isEmptyList\000"
 .globl rt_data_rt_alloc_name_8208
 rt_data_rt_alloc_name_8208:
-  .ascii "Vuna.Target.Native.Specialize.cloneBudget\000"
+  .ascii "Vuna.Target.Native.Specialize.memInt\000"
 .globl rt_data_rt_alloc_name_8209
 rt_data_rt_alloc_name_8209:
-  .ascii "Vuna.Target.Native.Specialize.perDefBudget\000"
+  .ascii "Vuna.Target.Native.Specialize.freeVarsIn\000"
 .globl rt_data_rt_alloc_name_8210
 rt_data_rt_alloc_name_8210:
-  .ascii "Vuna.Target.Native.Specialize.allErasedBinders\000"
+  .ascii "Vuna.Target.Native.Specialize.freeVarsField\000"
 .globl rt_data_rt_alloc_name_8211
 rt_data_rt_alloc_name_8211:
-  .ascii "Vuna.Target.Native.Specialize.stripDictBody\000"
+  .ascii "Vuna.Target.Native.Specialize.freeVarsAlt\000"
 .globl rt_data_rt_alloc_name_8212
 rt_data_rt_alloc_name_8212:
-  .ascii "Vuna.Target.Native.Specialize.isDictGlobalArg\000"
+  .ascii "Vuna.Target.Native.Specialize.freeVarsAltMaybe\000"
 .globl rt_data_rt_alloc_name_8213
 rt_data_rt_alloc_name_8213:
-  .ascii "Vuna.Target.Native.Specialize.firstSpecGo\000"
+  .ascii "Vuna.Target.Native.Specialize.freeVarsOf\000"
 .globl rt_data_rt_alloc_name_8214
 rt_data_rt_alloc_name_8214:
-  .ascii "Vuna.Target.Native.Specialize.indexOfId\000"
+  .ascii "Vuna.Target.Native.Specialize.memStr\000"
 .globl rt_data_rt_alloc_name_8215
 rt_data_rt_alloc_name_8215:
-  .ascii "Vuna.Target.Native.Specialize.indexOfBinder\000"
+  .ascii "Vuna.Target.Native.Specialize.allSimpleArg\000"
 .globl rt_data_rt_alloc_name_8216
 rt_data_rt_alloc_name_8216:
-  .ascii "Vuna.Target.Native.Specialize.firstSpecializable\000"
+  .ascii "Vuna.Target.Native.Specialize.simpleArg\000"
 .globl rt_data_rt_alloc_name_8217
 rt_data_rt_alloc_name_8217:
-  .ascii "Vuna.Target.Native.Specialize.lookupClone\000"
+  .ascii "Vuna.Target.Native.Specialize.fnKeyOf\000"
 .globl rt_data_rt_alloc_name_8218
 rt_data_rt_alloc_name_8218:
-  .ascii "Vuna.Target.Native.Specialize.specializeCall\000"
+  .ascii "Vuna.Target.Native.Specialize.perDefOf\000"
 .globl rt_data_rt_alloc_name_8219
 rt_data_rt_alloc_name_8219:
-  .ascii "Vuna.Target.Native.Specialize.rwIr\000"
+  .ascii "Vuna.Target.Native.Specialize.bumpPerDef\000"
 .globl rt_data_rt_alloc_name_8220
 rt_data_rt_alloc_name_8220:
-  .ascii "Vuna.Target.Native.Specialize.rwList\000"
+  .ascii "Vuna.Target.Native.Specialize.cloneBudget\000"
 .globl rt_data_rt_alloc_name_8221
 rt_data_rt_alloc_name_8221:
-  .ascii "Vuna.Target.Native.Specialize.rwFields\000"
+  .ascii "Vuna.Target.Native.Specialize.perDefBudget\000"
 .globl rt_data_rt_alloc_name_8222
 rt_data_rt_alloc_name_8222:
-  .ascii "Vuna.Target.Native.Specialize.rwAlt\000"
+  .ascii "Vuna.Target.Native.Specialize.allErasedBinders\000"
 .globl rt_data_rt_alloc_name_8223
 rt_data_rt_alloc_name_8223:
-  .ascii "Vuna.Target.Native.Specialize.rwAltM\000"
+  .ascii "Vuna.Target.Native.Specialize.stripDictBody\000"
 .globl rt_data_rt_alloc_name_8224
 rt_data_rt_alloc_name_8224:
-  .ascii "Vuna.Target.Native.Specialize.rwAlts\000"
+  .ascii "Vuna.Target.Native.Specialize.isDictGlobalArg\000"
 .globl rt_data_rt_alloc_name_8225
 rt_data_rt_alloc_name_8225:
-  .ascii "Vuna.Target.Native.Specialize.replaceDefBody\000"
+  .ascii "Vuna.Target.Native.Specialize.firstSpecGo\000"
 .globl rt_data_rt_alloc_name_8226
 rt_data_rt_alloc_name_8226:
-  .ascii "Vuna.Target.Native.Specialize.drain\000"
+  .ascii "Vuna.Target.Native.Specialize.indexOfId\000"
 .globl rt_data_rt_alloc_name_8227
 rt_data_rt_alloc_name_8227:
-  .ascii "Vuna.Target.Native.Specialize.specializeRounds\000"
+  .ascii "Vuna.Target.Native.Specialize.indexOfBinder\000"
 .globl rt_data_rt_alloc_name_8228
 rt_data_rt_alloc_name_8228:
-  .ascii "Vuna.Target.Native.Specialize.specializeDefs\000"
+  .ascii "Vuna.Target.Native.Specialize.firstSpecializable\000"
 .globl rt_data_rt_alloc_name_8229
 rt_data_rt_alloc_name_8229:
-  .ascii "Vuna.Target.Native.Specialize.originOf\000"
+  .ascii "Vuna.Target.Native.Specialize.lookupClone\000"
 .globl rt_data_rt_alloc_name_8230
 rt_data_rt_alloc_name_8230:
-  .ascii "Vuna.Target.Native.Specialize.putIfNew\000"
+  .ascii "Vuna.Target.Native.Specialize.specializeCall\000"
 .globl rt_data_rt_alloc_name_8231
 rt_data_rt_alloc_name_8231:
-  .ascii "Vuna.Target.Native.Specialize.recursiveNamesWithClones\000"
+  .ascii "Vuna.Target.Native.Specialize.rwIr\000"
 .globl rt_data_rt_alloc_name_8232
 rt_data_rt_alloc_name_8232:
-  .ascii "Vuna.Target.Native.Inline.inlineSize\000"
+  .ascii "Vuna.Target.Native.Specialize.rwList\000"
 .globl rt_data_rt_alloc_name_8233
 rt_data_rt_alloc_name_8233:
-  .ascii "Vuna.Target.Native.Inline.inlineBudget\000"
+  .ascii "Vuna.Target.Native.Specialize.rwFields\000"
 .globl rt_data_rt_alloc_name_8234
 rt_data_rt_alloc_name_8234:
-  .ascii "Vuna.Target.Native.Inline.rwFuelOf\000"
+  .ascii "Vuna.Target.Native.Specialize.rwAlt\000"
 .globl rt_data_rt_alloc_name_8235
 rt_data_rt_alloc_name_8235:
-  .ascii "Vuna.Target.Native.Inline.splitIfArgs\000"
+  .ascii "Vuna.Target.Native.Specialize.rwAltM\000"
 .globl rt_data_rt_alloc_name_8236
 rt_data_rt_alloc_name_8236:
-  .ascii "Vuna.Target.Native.Inline.irSizeList\000"
+  .ascii "Vuna.Target.Native.Specialize.rwAlts\000"
 .globl rt_data_rt_alloc_name_8237
 rt_data_rt_alloc_name_8237:
-  .ascii "Vuna.Target.Native.Inline.smallOtherArgs\000"
+  .ascii "Vuna.Target.Native.Specialize.replaceDefBody\000"
 .globl rt_data_rt_alloc_name_8238
 rt_data_rt_alloc_name_8238:
-  .ascii "Vuna.Target.Native.Inline.splitAt\000"
+  .ascii "Vuna.Target.Native.Specialize.drain\000"
 .globl rt_data_rt_alloc_name_8239
 rt_data_rt_alloc_name_8239:
-  .ascii "Vuna.Target.Native.Inline.hasLam\000"
+  .ascii "Vuna.Target.Native.Specialize.specializeRounds\000"
 .globl rt_data_rt_alloc_name_8240
 rt_data_rt_alloc_name_8240:
-  .ascii "Vuna.Target.Native.Inline.anyHasLam\000"
+  .ascii "Vuna.Target.Native.Specialize.specializeDefs\000"
 .globl rt_data_rt_alloc_name_8241
 rt_data_rt_alloc_name_8241:
-  .ascii "Vuna.Target.Native.Inline.anyHasLamFields\000"
+  .ascii "Vuna.Target.Native.Specialize.originOf\000"
 .globl rt_data_rt_alloc_name_8242
 rt_data_rt_alloc_name_8242:
-  .ascii "Vuna.Target.Native.Inline.anyHasLamAlts\000"
+  .ascii "Vuna.Target.Native.Specialize.putIfNew\000"
 .globl rt_data_rt_alloc_name_8243
 rt_data_rt_alloc_name_8243:
-  .ascii "Vuna.Target.Native.Inline.anyHasLamAltM\000"
+  .ascii "Vuna.Target.Native.Specialize.recursiveNamesWithClones\000"
 .globl rt_data_rt_alloc_name_8244
 rt_data_rt_alloc_name_8244:
-  .ascii "Vuna.Target.Native.Inline.appHeadGlobal\000"
+  .ascii "Vuna.Target.Native.Inline.inlineSize\000"
 .globl rt_data_rt_alloc_name_8245
 rt_data_rt_alloc_name_8245:
-  .ascii "Vuna.Target.Native.Inline.appArgCount\000"
+  .ascii "Vuna.Target.Native.Inline.inlineBudget\000"
 .globl rt_data_rt_alloc_name_8246
 rt_data_rt_alloc_name_8246:
-  .ascii "Vuna.Target.Native.Inline.appArgs\000"
+  .ascii "Vuna.Target.Native.Inline.rwFuelOf\000"
 .globl rt_data_rt_alloc_name_8247
 rt_data_rt_alloc_name_8247:
-  .ascii "Vuna.Target.Native.Inline.defRuntimeArity\000"
+  .ascii "Vuna.Target.Native.Inline.splitIfArgs\000"
 .globl rt_data_rt_alloc_name_8248
 rt_data_rt_alloc_name_8248:
-  .ascii "Vuna.Target.Native.Inline.scalarArgSyms\000"
+  .ascii "Vuna.Target.Native.Inline.irSizeList\000"
 .globl rt_data_rt_alloc_name_8249
 rt_data_rt_alloc_name_8249:
-  .ascii "Vuna.Target.Native.Inline.isDivLike\000"
+  .ascii "Vuna.Target.Native.Inline.smallOtherArgs\000"
 .globl rt_data_rt_alloc_name_8250
 rt_data_rt_alloc_name_8250:
-  .ascii "Vuna.Target.Native.Inline.divisorSafe\000"
+  .ascii "Vuna.Target.Native.Inline.splitAt\000"
 .globl rt_data_rt_alloc_name_8251
 rt_data_rt_alloc_name_8251:
-  .ascii "Vuna.Target.Native.Inline.scalarInlineSize\000"
+  .ascii "Vuna.Target.Native.Inline.hasLam\000"
 .globl rt_data_rt_alloc_name_8252
 rt_data_rt_alloc_name_8252:
-  .ascii "Vuna.Target.Native.Inline.countBinderUses\000"
+  .ascii "Vuna.Target.Native.Inline.anyHasLam\000"
 .globl rt_data_rt_alloc_name_8253
 rt_data_rt_alloc_name_8253:
-  .ascii "Vuna.Target.Native.Inline.sumUses\000"
+  .ascii "Vuna.Target.Native.Inline.anyHasLamFields\000"
 .globl rt_data_rt_alloc_name_8254
 rt_data_rt_alloc_name_8254:
-  .ascii "Vuna.Target.Native.Inline.sumAltUses\000"
+  .ascii "Vuna.Target.Native.Inline.anyHasLamAlts\000"
 .globl rt_data_rt_alloc_name_8255
 rt_data_rt_alloc_name_8255:
-  .ascii "Vuna.Target.Native.Inline.altUse\000"
+  .ascii "Vuna.Target.Native.Inline.anyHasLamAltM\000"
 .globl rt_data_rt_alloc_name_8256
 rt_data_rt_alloc_name_8256:
-  .ascii "Vuna.Target.Native.Inline.sumFieldUses\000"
+  .ascii "Vuna.Target.Native.Inline.appHeadGlobal\000"
 .globl rt_data_rt_alloc_name_8257
 rt_data_rt_alloc_name_8257:
-  .ascii "Vuna.Target.Native.Inline.trivialArg\000"
+  .ascii "Vuna.Target.Native.Inline.appArgCount\000"
 .globl rt_data_rt_alloc_name_8258
 rt_data_rt_alloc_name_8258:
-  .ascii "Vuna.Target.Native.Inline.wrapInlineLets\000"
+  .ascii "Vuna.Target.Native.Inline.appArgs\000"
 .globl rt_data_rt_alloc_name_8259
 rt_data_rt_alloc_name_8259:
-  .ascii "Vuna.Target.Native.Inline.pairBinders\000"
+  .ascii "Vuna.Target.Native.Inline.defRuntimeArity\000"
 .globl rt_data_rt_alloc_name_8260
 rt_data_rt_alloc_name_8260:
-  .ascii "Vuna.Target.Native.Inline.lookupId\000"
+  .ascii "Vuna.Target.Native.Inline.scalarArgSyms\000"
 .globl rt_data_rt_alloc_name_8261
 rt_data_rt_alloc_name_8261:
-  .ascii "Vuna.Target.Native.Inline.inlineBody\000"
+  .ascii "Vuna.Target.Native.Inline.isDivLike\000"
 .globl rt_data_rt_alloc_name_8262
 rt_data_rt_alloc_name_8262:
-  .ascii "Vuna.Target.Native.Inline.inlineAlt\000"
+  .ascii "Vuna.Target.Native.Inline.divisorSafe\000"
 .globl rt_data_rt_alloc_name_8263
 rt_data_rt_alloc_name_8263:
-  .ascii "Vuna.Target.Native.Inline.inlineAltM\000"
+  .ascii "Vuna.Target.Native.Inline.scalarInlineSize\000"
 .globl rt_data_rt_alloc_name_8264
 rt_data_rt_alloc_name_8264:
-  .ascii "Vuna.Target.Native.Inline.runtimeBindersOf\000"
+  .ascii "Vuna.Target.Native.Inline.countBinderUses\000"
 .globl rt_data_rt_alloc_name_8265
 rt_data_rt_alloc_name_8265:
-  .ascii "Vuna.Target.Native.Inline.runtimeArityOfDef\000"
+  .ascii "Vuna.Target.Native.Inline.sumUses\000"
 .globl rt_data_rt_alloc_name_8266
 rt_data_rt_alloc_name_8266:
-  .ascii "Vuna.Target.Native.Inline.arityTblOf\000"
+  .ascii "Vuna.Target.Native.Inline.sumAltUses\000"
 .globl rt_data_rt_alloc_name_8267
 rt_data_rt_alloc_name_8267:
-  .ascii "Vuna.Target.Native.Inline.findDef\000"
+  .ascii "Vuna.Target.Native.Inline.altUse\000"
 .globl rt_data_rt_alloc_name_8268
 rt_data_rt_alloc_name_8268:
-  .ascii "Vuna.Target.Native.Inline.memInt\000"
+  .ascii "Vuna.Target.Native.Inline.sumFieldUses\000"
 .globl rt_data_rt_alloc_name_8269
 rt_data_rt_alloc_name_8269:
-  .ascii "Vuna.Target.Native.Inline.memStr\000"
+  .ascii "Vuna.Target.Native.Inline.trivialArg\000"
 .globl rt_data_rt_alloc_name_8270
 rt_data_rt_alloc_name_8270:
-  .ascii "Vuna.Target.Native.Inline.scalarOnly\000"
+  .ascii "Vuna.Target.Native.Inline.wrapInlineLets\000"
 .globl rt_data_rt_alloc_name_8271
 rt_data_rt_alloc_name_8271:
-  .ascii "Vuna.Target.Native.Inline.allScalar\000"
+  .ascii "Vuna.Target.Native.Inline.pairBinders\000"
 .globl rt_data_rt_alloc_name_8272
 rt_data_rt_alloc_name_8272:
-  .ascii "Vuna.Target.Native.Inline.allInlinableArg\000"
+  .ascii "Vuna.Target.Native.Inline.lookupId\000"
 .globl rt_data_rt_alloc_name_8273
 rt_data_rt_alloc_name_8273:
-  .ascii "Vuna.Target.Native.Inline.inlinableArg\000"
+  .ascii "Vuna.Target.Native.Inline.inlineBody\000"
 .globl rt_data_rt_alloc_name_8274
 rt_data_rt_alloc_name_8274:
-  .ascii "Vuna.Target.Native.Inline.bodySmallEnough\000"
+  .ascii "Vuna.Target.Native.Inline.inlineAlt\000"
 .globl rt_data_rt_alloc_name_8275
 rt_data_rt_alloc_name_8275:
-  .ascii "Vuna.Target.Native.Inline.inlinableBodyOfDef\000"
+  .ascii "Vuna.Target.Native.Inline.inlineAltM\000"
 .globl rt_data_rt_alloc_name_8276
 rt_data_rt_alloc_name_8276:
-  .ascii "Vuna.Target.Native.Inline.duplicateLambda\000"
+  .ascii "Vuna.Target.Native.Inline.runtimeBindersOf\000"
 .globl rt_data_rt_alloc_name_8277
 rt_data_rt_alloc_name_8277:
-  .ascii "Vuna.Target.Native.Inline.tailInlineSize\000"
+  .ascii "Vuna.Target.Native.Inline.runtimeArityOfDef\000"
 .globl rt_data_rt_alloc_name_8278
 rt_data_rt_alloc_name_8278:
-  .ascii "Vuna.Target.Native.Inline.tailInlineBudget\000"
+  .ascii "Vuna.Target.Native.Inline.arityTblOf\000"
 .globl rt_data_rt_alloc_name_8279
 rt_data_rt_alloc_name_8279:
-  .ascii "Vuna.Target.Native.Inline.tryTailInline\000"
+  .ascii "Vuna.Target.Native.Inline.findDef\000"
 .globl rt_data_rt_alloc_name_8280
 rt_data_rt_alloc_name_8280:
-  .ascii "Vuna.Target.Native.Inline.nameOrder\000"
+  .ascii "Vuna.Target.Native.Inline.memInt\000"
 .globl rt_data_rt_alloc_name_8281
 rt_data_rt_alloc_name_8281:
-  .ascii "Vuna.Target.Native.Inline.indexOfName\000"
+  .ascii "Vuna.Target.Native.Inline.memStr\000"
 .globl rt_data_rt_alloc_name_8282
 rt_data_rt_alloc_name_8282:
-  .ascii "Vuna.Target.Native.Inline.tailRw\000"
+  .ascii "Vuna.Target.Native.Inline.scalarOnly\000"
 .globl rt_data_rt_alloc_name_8283
 rt_data_rt_alloc_name_8283:
-  .ascii "Vuna.Target.Native.Inline.tailRwAltM\000"
+  .ascii "Vuna.Target.Native.Inline.allScalar\000"
 .globl rt_data_rt_alloc_name_8284
 rt_data_rt_alloc_name_8284:
-  .ascii "Vuna.Target.Native.Inline.tailRwAlts\000"
+  .ascii "Vuna.Target.Native.Inline.allInlinableArg\000"
 .globl rt_data_rt_alloc_name_8285
 rt_data_rt_alloc_name_8285:
-  .ascii "Vuna.Target.Native.Inline.tailInlineOne\000"
+  .ascii "Vuna.Target.Native.Inline.inlinableArg\000"
 .globl rt_data_rt_alloc_name_8286
 rt_data_rt_alloc_name_8286:
-  .ascii "Vuna.Target.Native.Inline.inlineTailDefs\000"
+  .ascii "Vuna.Target.Native.Inline.bodySmallEnough\000"
 .globl rt_data_rt_alloc_name_8287
 rt_data_rt_alloc_name_8287:
-  .ascii "Vuna.Target.Native.Inline.lsrSelfArgs\000"
+  .ascii "Vuna.Target.Native.Inline.inlinableBodyOfDef\000"
 .globl rt_data_rt_alloc_name_8288
 rt_data_rt_alloc_name_8288:
-  .ascii "Vuna.Target.Native.Inline.lsrCounterIdx\000"
+  .ascii "Vuna.Target.Native.Inline.duplicateLambda\000"
 .globl rt_data_rt_alloc_name_8289
 rt_data_rt_alloc_name_8289:
-  .ascii "Vuna.Target.Native.Inline.lsrNthBinder\000"
+  .ascii "Vuna.Target.Native.Inline.tailInlineSize\000"
 .globl rt_data_rt_alloc_name_8290
 rt_data_rt_alloc_name_8290:
-  .ascii "Vuna.Target.Native.Inline.lsrSubKs\000"
+  .ascii "Vuna.Target.Native.Inline.tailInlineBudget\000"
 .globl rt_data_rt_alloc_name_8291
 rt_data_rt_alloc_name_8291:
-  .ascii "Vuna.Target.Native.Inline.lsrSubKsList\000"
+  .ascii "Vuna.Target.Native.Inline.tryTailInline\000"
 .globl rt_data_rt_alloc_name_8292
 rt_data_rt_alloc_name_8292:
-  .ascii "Vuna.Target.Native.Inline.lsrSubKsFields\000"
+  .ascii "Vuna.Target.Native.Inline.nameOrder\000"
 .globl rt_data_rt_alloc_name_8293
 rt_data_rt_alloc_name_8293:
-  .ascii "Vuna.Target.Native.Inline.lsrSubKsAlts\000"
+  .ascii "Vuna.Target.Native.Inline.indexOfName\000"
 .globl rt_data_rt_alloc_name_8294
 rt_data_rt_alloc_name_8294:
-  .ascii "Vuna.Target.Native.Inline.lsrSubKsAltM\000"
+  .ascii "Vuna.Target.Native.Inline.tailRw\000"
 .globl rt_data_rt_alloc_name_8295
 rt_data_rt_alloc_name_8295:
-  .ascii "Vuna.Target.Native.Inline.lsrCountVar\000"
+  .ascii "Vuna.Target.Native.Inline.tailRwAltM\000"
 .globl rt_data_rt_alloc_name_8296
 rt_data_rt_alloc_name_8296:
-  .ascii "Vuna.Target.Native.Inline.lsrCountList\000"
+  .ascii "Vuna.Target.Native.Inline.tailRwAlts\000"
 .globl rt_data_rt_alloc_name_8297
 rt_data_rt_alloc_name_8297:
-  .ascii "Vuna.Target.Native.Inline.lsrCountFields\000"
+  .ascii "Vuna.Target.Native.Inline.tailInlineOne\000"
 .globl rt_data_rt_alloc_name_8298
 rt_data_rt_alloc_name_8298:
-  .ascii "Vuna.Target.Native.Inline.lsrCountAlts\000"
+  .ascii "Vuna.Target.Native.Inline.inlineTailDefs\000"
 .globl rt_data_rt_alloc_name_8299
 rt_data_rt_alloc_name_8299:
-  .ascii "Vuna.Target.Native.Inline.lsrCountAltM\000"
+  .ascii "Vuna.Target.Native.Inline.lsrSelfArgs\000"
 .globl rt_data_rt_alloc_name_8300
 rt_data_rt_alloc_name_8300:
-  .ascii "Vuna.Target.Native.Inline.lsrCountGlobal\000"
+  .ascii "Vuna.Target.Native.Inline.lsrCounterIdx\000"
 .globl rt_data_rt_alloc_name_8301
 rt_data_rt_alloc_name_8301:
-  .ascii "Vuna.Target.Native.Inline.lsrCountGlobalList\000"
+  .ascii "Vuna.Target.Native.Inline.lsrNthBinder\000"
 .globl rt_data_rt_alloc_name_8302
 rt_data_rt_alloc_name_8302:
-  .ascii "Vuna.Target.Native.Inline.lsrCountGlobalFields\000"
+  .ascii "Vuna.Target.Native.Inline.lsrSubKs\000"
 .globl rt_data_rt_alloc_name_8303
 rt_data_rt_alloc_name_8303:
-  .ascii "Vuna.Target.Native.Inline.lsrCountGlobalAlts\000"
+  .ascii "Vuna.Target.Native.Inline.lsrSubKsList\000"
 .globl rt_data_rt_alloc_name_8304
 rt_data_rt_alloc_name_8304:
-  .ascii "Vuna.Target.Native.Inline.lsrCountGlobalAltM\000"
+  .ascii "Vuna.Target.Native.Inline.lsrSubKsFields\000"
 .globl rt_data_rt_alloc_name_8305
 rt_data_rt_alloc_name_8305:
-  .ascii "Vuna.Target.Native.Inline.lsrPlanOf\000"
+  .ascii "Vuna.Target.Native.Inline.lsrSubKsAlts\000"
 .globl rt_data_rt_alloc_name_8306
 rt_data_rt_alloc_name_8306:
-  .ascii "Vuna.Target.Native.Inline.firstLsrPlan\000"
+  .ascii "Vuna.Target.Native.Inline.lsrSubKsAltM\000"
 .globl rt_data_rt_alloc_name_8307
 rt_data_rt_alloc_name_8307:
-  .ascii "Vuna.Target.Native.Inline.lsrFindEither\000"
+  .ascii "Vuna.Target.Native.Inline.lsrCountVar\000"
 .globl rt_data_rt_alloc_name_8308
 rt_data_rt_alloc_name_8308:
-  .ascii "Vuna.Target.Native.Inline.lsrFindCallArgs\000"
+  .ascii "Vuna.Target.Native.Inline.lsrCountList\000"
 .globl rt_data_rt_alloc_name_8309
 rt_data_rt_alloc_name_8309:
-  .ascii "Vuna.Target.Native.Inline.lsrFindChildCall\000"
+  .ascii "Vuna.Target.Native.Inline.lsrCountFields\000"
 .globl rt_data_rt_alloc_name_8310
 rt_data_rt_alloc_name_8310:
-  .ascii "Vuna.Target.Native.Inline.lsrFindFirst\000"
+  .ascii "Vuna.Target.Native.Inline.lsrCountAlts\000"
 .globl rt_data_rt_alloc_name_8311
 rt_data_rt_alloc_name_8311:
-  .ascii "Vuna.Target.Native.Inline.lsrFindFirstAlt\000"
+  .ascii "Vuna.Target.Native.Inline.lsrCountAltM\000"
 .globl rt_data_rt_alloc_name_8312
 rt_data_rt_alloc_name_8312:
-  .ascii "Vuna.Target.Native.Inline.lsrFindAlt\000"
+  .ascii "Vuna.Target.Native.Inline.lsrCountGlobal\000"
 .globl rt_data_rt_alloc_name_8313
 rt_data_rt_alloc_name_8313:
-  .ascii "Vuna.Target.Native.Inline.lsrFindInList\000"
+  .ascii "Vuna.Target.Native.Inline.lsrCountGlobalList\000"
 .globl rt_data_rt_alloc_name_8314
 rt_data_rt_alloc_name_8314:
-  .ascii "Vuna.Target.Native.Inline.lsrFindInFields\000"
+  .ascii "Vuna.Target.Native.Inline.lsrCountGlobalFields\000"
 .globl rt_data_rt_alloc_name_8315
 rt_data_rt_alloc_name_8315:
-  .ascii "Vuna.Target.Native.Inline.lsrFindInAlts\000"
+  .ascii "Vuna.Target.Native.Inline.lsrCountGlobalAlts\000"
 .globl rt_data_rt_alloc_name_8316
 rt_data_rt_alloc_name_8316:
-  .ascii "Vuna.Target.Native.Inline.lsrCallerArgs\000"
+  .ascii "Vuna.Target.Native.Inline.lsrCountGlobalAltM\000"
 .globl rt_data_rt_alloc_name_8317
 rt_data_rt_alloc_name_8317:
-  .ascii "Vuna.Target.Native.Inline.lsrFuelOf\000"
+  .ascii "Vuna.Target.Native.Inline.lsrPlanOf\000"
 .globl rt_data_rt_alloc_name_8318
 rt_data_rt_alloc_name_8318:
-  .ascii "Vuna.Target.Native.Inline.lsrRw\000"
+  .ascii "Vuna.Target.Native.Inline.firstLsrPlan\000"
 .globl rt_data_rt_alloc_name_8319
 rt_data_rt_alloc_name_8319:
-  .ascii "Vuna.Target.Native.Inline.lsrRwAlt\000"
+  .ascii "Vuna.Target.Native.Inline.lsrFindEither\000"
 .globl rt_data_rt_alloc_name_8320
 rt_data_rt_alloc_name_8320:
-  .ascii "Vuna.Target.Native.Inline.lsrRwAltM\000"
+  .ascii "Vuna.Target.Native.Inline.lsrFindCallArgs\000"
 .globl rt_data_rt_alloc_name_8321
 rt_data_rt_alloc_name_8321:
-  .ascii "Vuna.Target.Native.Inline.lsrRewriteBody\000"
+  .ascii "Vuna.Target.Native.Inline.lsrFindChildCall\000"
 .globl rt_data_rt_alloc_name_8322
 rt_data_rt_alloc_name_8322:
-  .ascii "Vuna.Target.Native.Inline.lsrArgAt\000"
+  .ascii "Vuna.Target.Native.Inline.lsrFindFirst\000"
 .globl rt_data_rt_alloc_name_8323
 rt_data_rt_alloc_name_8323:
-  .ascii "Vuna.Target.Native.Inline.lsrCallersGo\000"
+  .ascii "Vuna.Target.Native.Inline.lsrFindFirstAlt\000"
 .globl rt_data_rt_alloc_name_8324
 rt_data_rt_alloc_name_8324:
-  .ascii "Vuna.Target.Native.Inline.lsrCallersOf\000"
+  .ascii "Vuna.Target.Native.Inline.lsrFindAlt\000"
 .globl rt_data_rt_alloc_name_8325
 rt_data_rt_alloc_name_8325:
-  .ascii "Vuna.Target.Native.Inline.lsrReplaceAt\000"
+  .ascii "Vuna.Target.Native.Inline.lsrFindInList\000"
 .globl rt_data_rt_alloc_name_8326
 rt_data_rt_alloc_name_8326:
-  .ascii "Vuna.Target.Native.Inline.lsrRewriteCaller\000"
+  .ascii "Vuna.Target.Native.Inline.lsrFindInFields\000"
 .globl rt_data_rt_alloc_name_8327
 rt_data_rt_alloc_name_8327:
-  .ascii "Vuna.Target.Native.Inline.lsrCallerAlt\000"
+  .ascii "Vuna.Target.Native.Inline.lsrFindInAlts\000"
 .globl rt_data_rt_alloc_name_8328
 rt_data_rt_alloc_name_8328:
-  .ascii "Vuna.Target.Native.Inline.lsrCallerAltM\000"
+  .ascii "Vuna.Target.Native.Inline.lsrCallerArgs\000"
 .globl rt_data_rt_alloc_name_8329
 rt_data_rt_alloc_name_8329:
-  .ascii "Vuna.Target.Native.Inline.lsrApply\000"
+  .ascii "Vuna.Target.Native.Inline.lsrFuelOf\000"
 .globl rt_data_rt_alloc_name_8330
 rt_data_rt_alloc_name_8330:
-  .ascii "Vuna.Target.Native.Inline.lsrDefs\000"
+  .ascii "Vuna.Target.Native.Inline.lsrRw\000"
 .globl rt_data_rt_alloc_name_8331
 rt_data_rt_alloc_name_8331:
-  .ascii "Vuna.Target.Native.Inline.foldAdd\000"
+  .ascii "Vuna.Target.Native.Inline.lsrRwAlt\000"
 .globl rt_data_rt_alloc_name_8332
 rt_data_rt_alloc_name_8332:
-  .ascii "Vuna.Target.Native.Inline.foldSub\000"
+  .ascii "Vuna.Target.Native.Inline.lsrRwAltM\000"
 .globl rt_data_rt_alloc_name_8333
 rt_data_rt_alloc_name_8333:
-  .ascii "Vuna.Target.Native.Inline.foldMul\000"
+  .ascii "Vuna.Target.Native.Inline.lsrRewriteBody\000"
 .globl rt_data_rt_alloc_name_8334
 rt_data_rt_alloc_name_8334:
-  .ascii "Vuna.Target.Native.Inline.pureCond\000"
+  .ascii "Vuna.Target.Native.Inline.lsrArgAt\000"
 .globl rt_data_rt_alloc_name_8335
 rt_data_rt_alloc_name_8335:
-  .ascii "Vuna.Target.Native.Inline.allPure\000"
+  .ascii "Vuna.Target.Native.Inline.lsrCallersGo\000"
 .globl rt_data_rt_alloc_name_8336
 rt_data_rt_alloc_name_8336:
-  .ascii "Vuna.Target.Native.Inline.inlineReps\000"
+  .ascii "Vuna.Target.Native.Inline.lsrCallersOf\000"
 .globl rt_data_rt_alloc_name_8337
 rt_data_rt_alloc_name_8337:
-  .ascii "Vuna.Target.Native.Inline.tryInline\000"
+  .ascii "Vuna.Target.Native.Inline.lsrReplaceAt\000"
 .globl rt_data_rt_alloc_name_8338
 rt_data_rt_alloc_name_8338:
-  .ascii "Vuna.Target.Native.Inline.rw\000"
+  .ascii "Vuna.Target.Native.Inline.lsrRewriteCaller\000"
 .globl rt_data_rt_alloc_name_8339
 rt_data_rt_alloc_name_8339:
-  .ascii "Vuna.Target.Native.Inline.rwGo\000"
+  .ascii "Vuna.Target.Native.Inline.lsrCallerAlt\000"
 .globl rt_data_rt_alloc_name_8340
 rt_data_rt_alloc_name_8340:
-  .ascii "Vuna.Target.Native.Inline.rwApplied\000"
+  .ascii "Vuna.Target.Native.Inline.lsrCallerAltM\000"
 .globl rt_data_rt_alloc_name_8341
 rt_data_rt_alloc_name_8341:
-  .ascii "Vuna.Target.Native.Inline.rwApp\000"
+  .ascii "Vuna.Target.Native.Inline.lsrApply\000"
 .globl rt_data_rt_alloc_name_8342
 rt_data_rt_alloc_name_8342:
-  .ascii "Vuna.Target.Native.Inline.mapList\000"
+  .ascii "Vuna.Target.Native.Inline.lsrDefs\000"
 .globl rt_data_rt_alloc_name_8343
 rt_data_rt_alloc_name_8343:
-  .ascii "Vuna.Target.Native.Inline.mapIrs\000"
+  .ascii "Vuna.Target.Native.Inline.foldAdd\000"
 .globl rt_data_rt_alloc_name_8344
 rt_data_rt_alloc_name_8344:
-  .ascii "Vuna.Target.Native.Inline.mapFieldsKeep\000"
+  .ascii "Vuna.Target.Native.Inline.foldSub\000"
 .globl rt_data_rt_alloc_name_8345
 rt_data_rt_alloc_name_8345:
-  .ascii "Vuna.Target.Native.Inline.mapAlt\000"
+  .ascii "Vuna.Target.Native.Inline.foldMul\000"
 .globl rt_data_rt_alloc_name_8346
 rt_data_rt_alloc_name_8346:
-  .ascii "Vuna.Target.Native.Inline.mapAltMaybe\000"
+  .ascii "Vuna.Target.Native.Inline.pureCond\000"
 .globl rt_data_rt_alloc_name_8347
 rt_data_rt_alloc_name_8347:
-  .ascii "Vuna.Target.Native.Inline.mapAlts\000"
+  .ascii "Vuna.Target.Native.Inline.allPure\000"
 .globl rt_data_rt_alloc_name_8348
 rt_data_rt_alloc_name_8348:
-  .ascii "Vuna.Target.Native.Inline.inlineOne\000"
+  .ascii "Vuna.Target.Native.Inline.inlineReps\000"
 .globl rt_data_rt_alloc_name_8349
 rt_data_rt_alloc_name_8349:
-  .ascii "Vuna.Target.Native.Inline.inlineDefs\000"
+  .ascii "Vuna.Target.Native.Inline.tryInline\000"
 .globl rt_data_rt_alloc_name_8350
 rt_data_rt_alloc_name_8350:
-  .ascii "Vuna.Target.Native.Inline.sameCond\000"
+  .ascii "Vuna.Target.Native.Inline.rw\000"
 .globl rt_data_rt_alloc_name_8351
 rt_data_rt_alloc_name_8351:
-  .ascii "Vuna.Target.Native.Inline.mergeThen\000"
+  .ascii "Vuna.Target.Native.Inline.rwGo\000"
 .globl rt_data_rt_alloc_name_8352
 rt_data_rt_alloc_name_8352:
-  .ascii "Vuna.Target.Native.Inline.mergeIf\000"
+  .ascii "Vuna.Target.Native.Inline.rwApplied\000"
 .globl rt_data_rt_alloc_name_8353
 rt_data_rt_alloc_name_8353:
-  .ascii "Vuna.Target.Native.Inline.simplifyIr\000"
+  .ascii "Vuna.Target.Native.Inline.rwApp\000"
 .globl rt_data_rt_alloc_name_8354
 rt_data_rt_alloc_name_8354:
-  .ascii "Vuna.Target.Native.Inline.simplifyTail\000"
+  .ascii "Vuna.Target.Native.Inline.mapList\000"
 .globl rt_data_rt_alloc_name_8355
 rt_data_rt_alloc_name_8355:
-  .ascii "Vuna.Target.Native.Inline.simplifyAlt\000"
+  .ascii "Vuna.Target.Native.Inline.mapIrs\000"
 .globl rt_data_rt_alloc_name_8356
 rt_data_rt_alloc_name_8356:
-  .ascii "Vuna.Target.Native.Inline.simplifyAltM\000"
+  .ascii "Vuna.Target.Native.Inline.mapFieldsKeep\000"
 .globl rt_data_rt_alloc_name_8357
 rt_data_rt_alloc_name_8357:
-  .ascii "Vuna.Target.Native.Inline.simplifyDef\000"
+  .ascii "Vuna.Target.Native.Inline.mapAlt\000"
 .globl rt_data_rt_alloc_name_8358
 rt_data_rt_alloc_name_8358:
-  .ascii "Vuna.Target.Native.Inline.simplifyDefs\000"
+  .ascii "Vuna.Target.Native.Inline.mapAltMaybe\000"
 .globl rt_data_rt_alloc_name_8359
 rt_data_rt_alloc_name_8359:
-  .ascii "Vuna.Target.Native.Inline.isFloatBinder\000"
+  .ascii "Vuna.Target.Native.Inline.mapAlts\000"
 .globl rt_data_rt_alloc_name_8360
 rt_data_rt_alloc_name_8360:
-  .ascii "Vuna.Target.Native.Inline.isIntBinder\000"
+  .ascii "Vuna.Target.Native.Inline.inlineOne\000"
 .globl rt_data_rt_alloc_name_8361
 rt_data_rt_alloc_name_8361:
-  .ascii "Vuna.Target.Native.Inline.isFloatBinSym\000"
+  .ascii "Vuna.Target.Native.Inline.inlineDefs\000"
 .globl rt_data_rt_alloc_name_8362
 rt_data_rt_alloc_name_8362:
-  .ascii "Vuna.Target.Native.Inline.isIntAtom\000"
+  .ascii "Vuna.Target.Native.Inline.sameCond\000"
 .globl rt_data_rt_alloc_name_8363
 rt_data_rt_alloc_name_8363:
-  .ascii "Vuna.Target.Native.Inline.isTotalFloat\000"
+  .ascii "Vuna.Target.Native.Inline.mergeThen\000"
 .globl rt_data_rt_alloc_name_8364
 rt_data_rt_alloc_name_8364:
-  .ascii "Vuna.Target.Native.Inline.isTotalFloatApp\000"
+  .ascii "Vuna.Target.Native.Inline.mergeIf\000"
 .globl rt_data_rt_alloc_name_8365
 rt_data_rt_alloc_name_8365:
-  .ascii "Vuna.Target.Native.Inline.isTotalFloatGlobal\000"
+  .ascii "Vuna.Target.Native.Inline.simplifyIr\000"
 .globl rt_data_rt_alloc_name_8366
 rt_data_rt_alloc_name_8366:
-  .ascii "Vuna.Target.Native.Inline.isTotalFloatLeaf\000"
+  .ascii "Vuna.Target.Native.Inline.simplifyTail\000"
 .globl rt_data_rt_alloc_name_8367
 rt_data_rt_alloc_name_8367:
-  .ascii "Vuna.Target.Native.Inline.allTotalFloat\000"
+  .ascii "Vuna.Target.Native.Inline.simplifyAlt\000"
 .globl rt_data_rt_alloc_name_8368
 rt_data_rt_alloc_name_8368:
-  .ascii "Vuna.Target.Native.Inline.usesAny\000"
+  .ascii "Vuna.Target.Native.Inline.simplifyAltM\000"
 .globl rt_data_rt_alloc_name_8369
 rt_data_rt_alloc_name_8369:
-  .ascii "Vuna.Target.Native.Inline.usesAnyList\000"
+  .ascii "Vuna.Target.Native.Inline.simplifyDef\000"
 .globl rt_data_rt_alloc_name_8370
 rt_data_rt_alloc_name_8370:
-  .ascii "Vuna.Target.Native.Inline.usesAnyAlts\000"
+  .ascii "Vuna.Target.Native.Inline.simplifyDefs\000"
 .globl rt_data_rt_alloc_name_8371
 rt_data_rt_alloc_name_8371:
-  .ascii "Vuna.Target.Native.Inline.usesAnyAlt\000"
+  .ascii "Vuna.Target.Native.Inline.isFloatBinder\000"
 .globl rt_data_rt_alloc_name_8372
 rt_data_rt_alloc_name_8372:
-  .ascii "Vuna.Target.Native.Inline.usesAnyAltM\000"
+  .ascii "Vuna.Target.Native.Inline.isIntBinder\000"
 .globl rt_data_rt_alloc_name_8373
 rt_data_rt_alloc_name_8373:
-  .ascii "Vuna.Target.Native.Inline.usesOutsideLams\000"
+  .ascii "Vuna.Target.Native.Inline.isFloatBinSym\000"
 .globl rt_data_rt_alloc_name_8374
 rt_data_rt_alloc_name_8374:
-  .ascii "Vuna.Target.Native.Inline.usesOutsideList\000"
+  .ascii "Vuna.Target.Native.Inline.isIntAtom\000"
 .globl rt_data_rt_alloc_name_8375
 rt_data_rt_alloc_name_8375:
-  .ascii "Vuna.Target.Native.Inline.usesOutsideAlts\000"
+  .ascii "Vuna.Target.Native.Inline.isTotalFloat\000"
 .globl rt_data_rt_alloc_name_8376
 rt_data_rt_alloc_name_8376:
-  .ascii "Vuna.Target.Native.Inline.usesOutsideAlt\000"
+  .ascii "Vuna.Target.Native.Inline.isTotalFloatApp\000"
 .globl rt_data_rt_alloc_name_8377
 rt_data_rt_alloc_name_8377:
-  .ascii "Vuna.Target.Native.Inline.usesOutsideAltM\000"
+  .ascii "Vuna.Target.Native.Inline.isTotalFloatGlobal\000"
 .globl rt_data_rt_alloc_name_8378
 rt_data_rt_alloc_name_8378:
-  .ascii "Vuna.Target.Native.Inline.floatLetsIr\000"
+  .ascii "Vuna.Target.Native.Inline.isTotalFloatLeaf\000"
 .globl rt_data_rt_alloc_name_8379
 rt_data_rt_alloc_name_8379:
-  .ascii "Vuna.Target.Native.Inline.floatLetsAlt\000"
+  .ascii "Vuna.Target.Native.Inline.allTotalFloat\000"
 .globl rt_data_rt_alloc_name_8380
 rt_data_rt_alloc_name_8380:
-  .ascii "Vuna.Target.Native.Inline.floatLetsAltM\000"
+  .ascii "Vuna.Target.Native.Inline.usesAny\000"
 .globl rt_data_rt_alloc_name_8381
 rt_data_rt_alloc_name_8381:
-  .ascii "Vuna.Target.Native.Inline.inlineFloatLetsDef\000"
+  .ascii "Vuna.Target.Native.Inline.usesAnyList\000"
 .globl rt_data_rt_alloc_name_8382
 rt_data_rt_alloc_name_8382:
-  .ascii "Vuna.Target.Native.Inline.inlineFloatLetsDefs\000"
+  .ascii "Vuna.Target.Native.Inline.usesAnyAlts\000"
 .globl rt_data_rt_alloc_name_8383
 rt_data_rt_alloc_name_8383:
-  .ascii "Vuna.Target.Native.Inline.sameArg\000"
+  .ascii "Vuna.Target.Native.Inline.usesAnyAlt\000"
 .globl rt_data_rt_alloc_name_8384
 rt_data_rt_alloc_name_8384:
-  .ascii "Vuna.Target.Native.Inline.sameArgs\000"
+  .ascii "Vuna.Target.Native.Inline.usesAnyAltM\000"
 .globl rt_data_rt_alloc_name_8385
 rt_data_rt_alloc_name_8385:
-  .ascii "Vuna.Target.Native.Inline.factorArg\000"
+  .ascii "Vuna.Target.Native.Inline.usesOutsideLams\000"
 .globl rt_data_rt_alloc_name_8386
 rt_data_rt_alloc_name_8386:
-  .ascii "Vuna.Target.Native.Inline.mergeArgsGo\000"
+  .ascii "Vuna.Target.Native.Inline.usesOutsideList\000"
 .globl rt_data_rt_alloc_name_8387
 rt_data_rt_alloc_name_8387:
-  .ascii "Vuna.Target.Native.Inline.mergeArgs\000"
+  .ascii "Vuna.Target.Native.Inline.usesOutsideAlts\000"
 .globl rt_data_rt_alloc_name_8388
 rt_data_rt_alloc_name_8388:
-  .ascii "Vuna.Target.Native.Inline.tryMergeTail\000"
+  .ascii "Vuna.Target.Native.Inline.usesOutsideAlt\000"
 .globl rt_data_rt_alloc_name_8389
 rt_data_rt_alloc_name_8389:
-  .ascii "Vuna.Target.Native.Inline.mergeTailIr\000"
+  .ascii "Vuna.Target.Native.Inline.usesOutsideAltM\000"
 .globl rt_data_rt_alloc_name_8390
 rt_data_rt_alloc_name_8390:
-  .ascii "Vuna.Target.Native.Inline.mergeTailDef\000"
+  .ascii "Vuna.Target.Native.Inline.floatLetsIr\000"
 .globl rt_data_rt_alloc_name_8391
 rt_data_rt_alloc_name_8391:
-  .ascii "Vuna.Target.Native.Inline.mergeDefsGo\000"
+  .ascii "Vuna.Target.Native.Inline.floatLetsAlt\000"
 .globl rt_data_rt_alloc_name_8392
 rt_data_rt_alloc_name_8392:
-  .ascii "Vuna.Target.Native.Inline.mergeTailIfs\000"
+  .ascii "Vuna.Target.Native.Inline.floatLetsAltM\000"
 .globl rt_data_rt_alloc_name_8393
 rt_data_rt_alloc_name_8393:
-  .ascii "Vuna.Target.Native.Inline.firstLetArg\000"
+  .ascii "Vuna.Target.Native.Inline.inlineFloatLetsDef\000"
 .globl rt_data_rt_alloc_name_8394
 rt_data_rt_alloc_name_8394:
-  .ascii "Vuna.Target.Native.Inline.floatRtGo\000"
+  .ascii "Vuna.Target.Native.Inline.inlineFloatLetsDefs\000"
 .globl rt_data_rt_alloc_name_8395
 rt_data_rt_alloc_name_8395:
-  .ascii "Vuna.Target.Native.Inline.floatRtApp\000"
+  .ascii "Vuna.Target.Native.Inline.sameArg\000"
 .globl rt_data_rt_alloc_name_8396
 rt_data_rt_alloc_name_8396:
-  .ascii "Vuna.Target.Native.Inline.floatArgsGo\000"
+  .ascii "Vuna.Target.Native.Inline.sameArgs\000"
 .globl rt_data_rt_alloc_name_8397
 rt_data_rt_alloc_name_8397:
-  .ascii "Vuna.Target.Native.Inline.floatArgsLift\000"
+  .ascii "Vuna.Target.Native.Inline.factorArg\000"
 .globl rt_data_rt_alloc_name_8398
 rt_data_rt_alloc_name_8398:
-  .ascii "Vuna.Target.Native.Inline.wrapLetsIr\000"
+  .ascii "Vuna.Target.Native.Inline.mergeArgsGo\000"
 .globl rt_data_rt_alloc_name_8399
 rt_data_rt_alloc_name_8399:
-  .ascii "Vuna.Target.Native.Inline.floatCtor\000"
+  .ascii "Vuna.Target.Native.Inline.mergeArgs\000"
 .globl rt_data_rt_alloc_name_8400
 rt_data_rt_alloc_name_8400:
-  .ascii "Vuna.Target.Native.Inline.floatArgsConcat\000"
+  .ascii "Vuna.Target.Native.Inline.tryMergeTail\000"
 .globl rt_data_rt_alloc_name_8401
 rt_data_rt_alloc_name_8401:
-  .ascii "Vuna.Target.Native.Inline.floatFieldsGo\000"
+  .ascii "Vuna.Target.Native.Inline.mergeTailIr\000"
 .globl rt_data_rt_alloc_name_8402
 rt_data_rt_alloc_name_8402:
-  .ascii "Vuna.Target.Native.Inline.floatFieldsLift\000"
+  .ascii "Vuna.Target.Native.Inline.mergeTailDef\000"
 .globl rt_data_rt_alloc_name_8403
 rt_data_rt_alloc_name_8403:
-  .ascii "Vuna.Target.Native.Inline.floatIr\000"
+  .ascii "Vuna.Target.Native.Inline.mergeDefsGo\000"
 .globl rt_data_rt_alloc_name_8404
 rt_data_rt_alloc_name_8404:
-  .ascii "Vuna.Target.Native.Inline.floatApp\000"
+  .ascii "Vuna.Target.Native.Inline.mergeTailIfs\000"
 .globl rt_data_rt_alloc_name_8405
 rt_data_rt_alloc_name_8405:
-  .ascii "Vuna.Target.Native.Inline.floatAlt\000"
+  .ascii "Vuna.Target.Native.Inline.firstLetArg\000"
 .globl rt_data_rt_alloc_name_8406
 rt_data_rt_alloc_name_8406:
-  .ascii "Vuna.Target.Native.Inline.floatAltM\000"
+  .ascii "Vuna.Target.Native.Inline.floatRtGo\000"
 .globl rt_data_rt_alloc_name_8407
 rt_data_rt_alloc_name_8407:
-  .ascii "Vuna.Target.Native.Inline.floatDef\000"
+  .ascii "Vuna.Target.Native.Inline.floatRtApp\000"
 .globl rt_data_rt_alloc_name_8408
 rt_data_rt_alloc_name_8408:
-  .ascii "Vuna.Target.Native.Inline.floatDefs\000"
+  .ascii "Vuna.Target.Native.Inline.floatArgsGo\000"
 .globl rt_data_rt_alloc_name_8409
 rt_data_rt_alloc_name_8409:
-  .ascii "Vuna.Target.Native.Inline.binderIds\000"
+  .ascii "Vuna.Target.Native.Inline.floatArgsLift\000"
 .globl rt_data_rt_alloc_name_8410
 rt_data_rt_alloc_name_8410:
-  .ascii "Vuna.Target.Native.Inline.allVarsIn\000"
+  .ascii "Vuna.Target.Native.Inline.wrapLetsIr\000"
 .globl rt_data_rt_alloc_name_8411
 rt_data_rt_alloc_name_8411:
-  .ascii "Vuna.Target.Native.Inline.allVarsInList\000"
+  .ascii "Vuna.Target.Native.Inline.floatCtor\000"
 .globl rt_data_rt_alloc_name_8412
 rt_data_rt_alloc_name_8412:
-  .ascii "Vuna.Target.Native.Inline.isLit\000"
+  .ascii "Vuna.Target.Native.Inline.floatArgsConcat\000"
 .globl rt_data_rt_alloc_name_8413
 rt_data_rt_alloc_name_8413:
-  .ascii "Vuna.Target.Native.Inline.totalScalar\000"
+  .ascii "Vuna.Target.Native.Inline.floatFieldsGo\000"
 .globl rt_data_rt_alloc_name_8414
 rt_data_rt_alloc_name_8414:
-  .ascii "Vuna.Target.Native.Inline.allTotal\000"
+  .ascii "Vuna.Target.Native.Inline.floatFieldsLift\000"
 .globl rt_data_rt_alloc_name_8415
 rt_data_rt_alloc_name_8415:
-  .ascii "Vuna.Target.Native.Inline.altBodiesOf\000"
+  .ascii "Vuna.Target.Native.Inline.floatIr\000"
 .globl rt_data_rt_alloc_name_8416
 rt_data_rt_alloc_name_8416:
-  .ascii "Vuna.Target.Native.Inline.fieldExprs\000"
+  .ascii "Vuna.Target.Native.Inline.floatApp\000"
 .globl rt_data_rt_alloc_name_8417
 rt_data_rt_alloc_name_8417:
-  .ascii "Vuna.Target.Native.Inline.exprKey\000"
+  .ascii "Vuna.Target.Native.Inline.floatAlt\000"
 .globl rt_data_rt_alloc_name_8418
 rt_data_rt_alloc_name_8418:
-  .ascii "Vuna.Target.Native.Inline.allKeys\000"
+  .ascii "Vuna.Target.Native.Inline.floatAltM\000"
 .globl rt_data_rt_alloc_name_8419
 rt_data_rt_alloc_name_8419:
-  .ascii "Vuna.Target.Native.Inline.cseKey\000"
+  .ascii "Vuna.Target.Native.Inline.floatDef\000"
 .globl rt_data_rt_alloc_name_8420
 rt_data_rt_alloc_name_8420:
-  .ascii "Vuna.Target.Native.Inline.replaceFieldsCse\000"
+  .ascii "Vuna.Target.Native.Inline.floatDefs\000"
 .globl rt_data_rt_alloc_name_8421
 rt_data_rt_alloc_name_8421:
-  .ascii "Vuna.Target.Native.Inline.replaceCse\000"
+  .ascii "Vuna.Target.Native.Inline.binderIds\000"
 .globl rt_data_rt_alloc_name_8422
 rt_data_rt_alloc_name_8422:
-  .ascii "Vuna.Target.Native.Inline.replaceAltCse\000"
+  .ascii "Vuna.Target.Native.Inline.allVarsIn\000"
 .globl rt_data_rt_alloc_name_8423
 rt_data_rt_alloc_name_8423:
-  .ascii "Vuna.Target.Native.Inline.replaceAltMCse\000"
+  .ascii "Vuna.Target.Native.Inline.allVarsInList\000"
 .globl rt_data_rt_alloc_name_8424
 rt_data_rt_alloc_name_8424:
-  .ascii "Vuna.Target.Native.Inline.altBodies\000"
+  .ascii "Vuna.Target.Native.Inline.isLit\000"
 .globl rt_data_rt_alloc_name_8425
 rt_data_rt_alloc_name_8425:
-  .ascii "Vuna.Target.Native.Inline.childrenOf\000"
+  .ascii "Vuna.Target.Native.Inline.totalScalar\000"
 .globl rt_data_rt_alloc_name_8426
 rt_data_rt_alloc_name_8426:
-  .ascii "Vuna.Target.Native.Inline.countCse\000"
+  .ascii "Vuna.Target.Native.Inline.allTotal\000"
 .globl rt_data_rt_alloc_name_8427
 rt_data_rt_alloc_name_8427:
-  .ascii "Vuna.Target.Native.Inline.sumCount\000"
+  .ascii "Vuna.Target.Native.Inline.altBodiesOf\000"
 .globl rt_data_rt_alloc_name_8428
 rt_data_rt_alloc_name_8428:
-  .ascii "Vuna.Target.Native.Inline.findCse\000"
+  .ascii "Vuna.Target.Native.Inline.fieldExprs\000"
 .globl rt_data_rt_alloc_name_8429
 rt_data_rt_alloc_name_8429:
-  .ascii "Vuna.Target.Native.Inline.findCseList\000"
+  .ascii "Vuna.Target.Native.Inline.exprKey\000"
 .globl rt_data_rt_alloc_name_8430
 rt_data_rt_alloc_name_8430:
-  .ascii "Vuna.Target.Native.Inline.findCseFields\000"
+  .ascii "Vuna.Target.Native.Inline.allKeys\000"
 .globl rt_data_rt_alloc_name_8431
 rt_data_rt_alloc_name_8431:
-  .ascii "Vuna.Target.Native.Inline.findCseAlts\000"
+  .ascii "Vuna.Target.Native.Inline.cseKey\000"
 .globl rt_data_rt_alloc_name_8432
 rt_data_rt_alloc_name_8432:
-  .ascii "Vuna.Target.Native.Inline.findCseAltsGo\000"
+  .ascii "Vuna.Target.Native.Inline.replaceFieldsCse\000"
 .globl rt_data_rt_alloc_name_8433
 rt_data_rt_alloc_name_8433:
-  .ascii "Vuna.Target.Native.Inline.findCseAltM\000"
+  .ascii "Vuna.Target.Native.Inline.replaceCse\000"
 .globl rt_data_rt_alloc_name_8434
 rt_data_rt_alloc_name_8434:
-  .ascii "Vuna.Target.Native.Inline.cseDef\000"
+  .ascii "Vuna.Target.Native.Inline.replaceAltCse\000"
 .globl rt_data_rt_alloc_name_8435
 rt_data_rt_alloc_name_8435:
-  .ascii "Vuna.Target.Native.Inline.cseDefs\000"
+  .ascii "Vuna.Target.Native.Inline.replaceAltMCse\000"
 .globl rt_data_rt_alloc_name_8436
 rt_data_rt_alloc_name_8436:
-  .ascii "Vuna.Target.Native.Affine.bidOf\000"
+  .ascii "Vuna.Target.Native.Inline.altBodies\000"
 .globl rt_data_rt_alloc_name_8437
 rt_data_rt_alloc_name_8437:
-  .ascii "Vuna.Target.Native.Affine.memBinder\000"
+  .ascii "Vuna.Target.Native.Inline.childrenOf\000"
 .globl rt_data_rt_alloc_name_8438
 rt_data_rt_alloc_name_8438:
-  .ascii "Vuna.Target.Native.Affine.sameBinder\000"
+  .ascii "Vuna.Target.Native.Inline.countCse\000"
 .globl rt_data_rt_alloc_name_8439
 rt_data_rt_alloc_name_8439:
-  .ascii "Vuna.Target.Native.Affine.addTerm\000"
+  .ascii "Vuna.Target.Native.Inline.sumCount\000"
 .globl rt_data_rt_alloc_name_8440
 rt_data_rt_alloc_name_8440:
-  .ascii "Vuna.Target.Native.Affine.mergeTerms\000"
+  .ascii "Vuna.Target.Native.Inline.findCse\000"
 .globl rt_data_rt_alloc_name_8441
 rt_data_rt_alloc_name_8441:
-  .ascii "Vuna.Target.Native.Affine.affZero\000"
+  .ascii "Vuna.Target.Native.Inline.findCseList\000"
 .globl rt_data_rt_alloc_name_8442
 rt_data_rt_alloc_name_8442:
-  .ascii "Vuna.Target.Native.Affine.affConstant\000"
+  .ascii "Vuna.Target.Native.Inline.findCseFields\000"
 .globl rt_data_rt_alloc_name_8443
 rt_data_rt_alloc_name_8443:
-  .ascii "Vuna.Target.Native.Affine.affVar\000"
+  .ascii "Vuna.Target.Native.Inline.findCseAlts\000"
 .globl rt_data_rt_alloc_name_8444
 rt_data_rt_alloc_name_8444:
-  .ascii "Vuna.Target.Native.Affine.affAdd\000"
+  .ascii "Vuna.Target.Native.Inline.findCseAltsGo\000"
 .globl rt_data_rt_alloc_name_8445
 rt_data_rt_alloc_name_8445:
-  .ascii "Vuna.Target.Native.Affine.affScale\000"
+  .ascii "Vuna.Target.Native.Inline.findCseAltM\000"
 .globl rt_data_rt_alloc_name_8446
 rt_data_rt_alloc_name_8446:
-  .ascii "Vuna.Target.Native.Affine.affSub\000"
+  .ascii "Vuna.Target.Native.Inline.cseDef\000"
 .globl rt_data_rt_alloc_name_8447
 rt_data_rt_alloc_name_8447:
-  .ascii "Vuna.Target.Native.Affine.affIsZero\000"
+  .ascii "Vuna.Target.Native.Inline.cseDefs\000"
 .globl rt_data_rt_alloc_name_8448
 rt_data_rt_alloc_name_8448:
-  .ascii "Vuna.Target.Native.Affine.affTermsSubset\000"
+  .ascii "Vuna.Target.Native.Affine.bidOf\000"
 .globl rt_data_rt_alloc_name_8449
 rt_data_rt_alloc_name_8449:
-  .ascii "Vuna.Target.Native.Affine.affOf\000"
+  .ascii "Vuna.Target.Native.Affine.memBinder\000"
 .globl rt_data_rt_alloc_name_8450
 rt_data_rt_alloc_name_8450:
-  .ascii "Vuna.Target.Native.Affine.affBin\000"
+  .ascii "Vuna.Target.Native.Affine.sameBinder\000"
 .globl rt_data_rt_alloc_name_8451
 rt_data_rt_alloc_name_8451:
-  .ascii "Vuna.Target.Native.Affine.termOf\000"
+  .ascii "Vuna.Target.Native.Affine.addTerm\000"
 .globl rt_data_rt_alloc_name_8452
 rt_data_rt_alloc_name_8452:
-  .ascii "Vuna.Target.Native.Affine.foldAdd\000"
+  .ascii "Vuna.Target.Native.Affine.mergeTerms\000"
 .globl rt_data_rt_alloc_name_8453
 rt_data_rt_alloc_name_8453:
-  .ascii "Vuna.Target.Native.Affine.affToIr\000"
+  .ascii "Vuna.Target.Native.Affine.affZero\000"
 .globl rt_data_rt_alloc_name_8454
 rt_data_rt_alloc_name_8454:
-  .ascii "Vuna.Target.Native.Affine.intArrowTy\000"
+  .ascii "Vuna.Target.Native.Affine.affConstant\000"
 .globl rt_data_rt_alloc_name_8455
 rt_data_rt_alloc_name_8455:
-  .ascii "Vuna.Target.Native.Affine.indexGo\000"
+  .ascii "Vuna.Target.Native.Affine.affVar\000"
 .globl rt_data_rt_alloc_name_8456
 rt_data_rt_alloc_name_8456:
-  .ascii "Vuna.Target.Native.Affine.indexOfBid\000"
+  .ascii "Vuna.Target.Native.Affine.affAdd\000"
 .globl rt_data_rt_alloc_name_8457
 rt_data_rt_alloc_name_8457:
-  .ascii "Vuna.Target.Native.Affine.nthAff\000"
+  .ascii "Vuna.Target.Native.Affine.affScale\000"
 .globl rt_data_rt_alloc_name_8458
 rt_data_rt_alloc_name_8458:
-  .ascii "Vuna.Target.Native.Affine.condBinders\000"
+  .ascii "Vuna.Target.Native.Affine.affSub\000"
 .globl rt_data_rt_alloc_name_8459
 rt_data_rt_alloc_name_8459:
-  .ascii "Vuna.Target.Native.Affine.condBindersList\000"
+  .ascii "Vuna.Target.Native.Affine.affIsZero\000"
 .globl rt_data_rt_alloc_name_8460
 rt_data_rt_alloc_name_8460:
-  .ascii "Vuna.Target.Native.Affine.selfArgsOf\000"
+  .ascii "Vuna.Target.Native.Affine.affTermsSubset\000"
 .globl rt_data_rt_alloc_name_8461
 rt_data_rt_alloc_name_8461:
-  .ascii "Vuna.Target.Native.Affine.isSelfCall\000"
+  .ascii "Vuna.Target.Native.Affine.affOf\000"
 .globl rt_data_rt_alloc_name_8462
 rt_data_rt_alloc_name_8462:
-  .ascii "Vuna.Target.Native.Affine.loopOf\000"
+  .ascii "Vuna.Target.Native.Affine.affBin\000"
 .globl rt_data_rt_alloc_name_8463
 rt_data_rt_alloc_name_8463:
-  .ascii "Vuna.Target.Native.Affine.allParamBinders\000"
+  .ascii "Vuna.Target.Native.Affine.termOf\000"
 .globl rt_data_rt_alloc_name_8464
 rt_data_rt_alloc_name_8464:
-  .ascii "Vuna.Target.Native.Affine.updatesSubset\000"
+  .ascii "Vuna.Target.Native.Affine.foldAdd\000"
 .globl rt_data_rt_alloc_name_8465
 rt_data_rt_alloc_name_8465:
-  .ascii "Vuna.Target.Native.Affine.mapMaybeAff\000"
+  .ascii "Vuna.Target.Native.Affine.affToIr\000"
 .globl rt_data_rt_alloc_name_8466
 rt_data_rt_alloc_name_8466:
-  .ascii "Vuna.Target.Native.Affine.updatesOf\000"
+  .ascii "Vuna.Target.Native.Affine.intArrowTy\000"
 .globl rt_data_rt_alloc_name_8467
 rt_data_rt_alloc_name_8467:
-  .ascii "Vuna.Target.Native.Affine.composeGo\000"
+  .ascii "Vuna.Target.Native.Affine.indexGo\000"
 .globl rt_data_rt_alloc_name_8468
 rt_data_rt_alloc_name_8468:
-  .ascii "Vuna.Target.Native.Affine.composeAff\000"
+  .ascii "Vuna.Target.Native.Affine.indexOfBid\000"
 .globl rt_data_rt_alloc_name_8469
 rt_data_rt_alloc_name_8469:
-  .ascii "Vuna.Target.Native.Affine.dedupeBinders\000"
+  .ascii "Vuna.Target.Native.Affine.nthAff\000"
 .globl rt_data_rt_alloc_name_8470
 rt_data_rt_alloc_name_8470:
-  .ascii "Vuna.Target.Native.Affine.closeRetained\000"
+  .ascii "Vuna.Target.Native.Affine.condBinders\000"
 .globl rt_data_rt_alloc_name_8471
 rt_data_rt_alloc_name_8471:
-  .ascii "Vuna.Target.Native.Affine.runtimeBindersOf\000"
+  .ascii "Vuna.Target.Native.Affine.condBindersList\000"
 .globl rt_data_rt_alloc_name_8472
 rt_data_rt_alloc_name_8472:
-  .ascii "Vuna.Target.Native.Affine.allIntParams\000"
+  .ascii "Vuna.Target.Native.Affine.selfArgsOf\000"
 .globl rt_data_rt_alloc_name_8473
 rt_data_rt_alloc_name_8473:
-  .ascii "Vuna.Target.Native.Affine.hasDefNamed\000"
+  .ascii "Vuna.Target.Native.Affine.isSelfCall\000"
 .globl rt_data_rt_alloc_name_8474
 rt_data_rt_alloc_name_8474:
-  .ascii "Vuna.Target.Native.Affine.entryAff\000"
+  .ascii "Vuna.Target.Native.Affine.loopOf\000"
 .globl rt_data_rt_alloc_name_8475
 rt_data_rt_alloc_name_8475:
-  .ascii "Vuna.Target.Native.Affine.updateFor\000"
+  .ascii "Vuna.Target.Native.Affine.allParamBinders\000"
 .globl rt_data_rt_alloc_name_8476
 rt_data_rt_alloc_name_8476:
-  .ascii "Vuna.Target.Native.Affine.eligibleShift\000"
+  .ascii "Vuna.Target.Native.Affine.updatesSubset\000"
 .globl rt_data_rt_alloc_name_8477
 rt_data_rt_alloc_name_8477:
-  .ascii "Vuna.Target.Native.Affine.applyShift\000"
+  .ascii "Vuna.Target.Native.Affine.mapMaybeAff\000"
 .globl rt_data_rt_alloc_name_8478
 rt_data_rt_alloc_name_8478:
-  .ascii "Vuna.Target.Native.Affine.foldOfLoop\000"
+  .ascii "Vuna.Target.Native.Affine.updatesOf\000"
 .globl rt_data_rt_alloc_name_8479
 rt_data_rt_alloc_name_8479:
-  .ascii "Vuna.Target.Native.Affine.buildFold\000"
+  .ascii "Vuna.Target.Native.Affine.composeGo\000"
 .globl rt_data_rt_alloc_name_8480
 rt_data_rt_alloc_name_8480:
-  .ascii "Vuna.Target.Native.Affine.foldAffineGo\000"
+  .ascii "Vuna.Target.Native.Affine.composeAff\000"
 .globl rt_data_rt_alloc_name_8481
 rt_data_rt_alloc_name_8481:
-  .ascii "Vuna.Target.Native.Affine.foldAffineDefs\000"
+  .ascii "Vuna.Target.Native.Affine.dedupeBinders\000"
 .globl rt_data_rt_alloc_name_8482
 rt_data_rt_alloc_name_8482:
-  .ascii "Vuna.Target.Native.Affine.natSumLimit\000"
+  .ascii "Vuna.Target.Native.Affine.closeRetained\000"
 .globl rt_data_rt_alloc_name_8483
 rt_data_rt_alloc_name_8483:
-  .ascii "Vuna.Target.Native.Affine.nthIr\000"
+  .ascii "Vuna.Target.Native.Affine.runtimeBindersOf\000"
 .globl rt_data_rt_alloc_name_8484
 rt_data_rt_alloc_name_8484:
-  .ascii "Vuna.Target.Native.Affine.restOk\000"
+  .ascii "Vuna.Target.Native.Affine.allIntParams\000"
 .globl rt_data_rt_alloc_name_8485
 rt_data_rt_alloc_name_8485:
-  .ascii "Vuna.Target.Native.Affine.sumArgsOk\000"
+  .ascii "Vuna.Target.Native.Affine.hasDefNamed\000"
 .globl rt_data_rt_alloc_name_8486
 rt_data_rt_alloc_name_8486:
-  .ascii "Vuna.Target.Native.Affine.nthBinder\000"
+  .ascii "Vuna.Target.Native.Affine.entryAff\000"
 .globl rt_data_rt_alloc_name_8487
 rt_data_rt_alloc_name_8487:
-  .ascii "Vuna.Target.Native.Affine.fastLoopBody\000"
+  .ascii "Vuna.Target.Native.Affine.updateFor\000"
 .globl rt_data_rt_alloc_name_8488
 rt_data_rt_alloc_name_8488:
-  .ascii "Vuna.Target.Native.Affine.rewriteArgs\000"
+  .ascii "Vuna.Target.Native.Affine.eligibleShift\000"
 .globl rt_data_rt_alloc_name_8489
 rt_data_rt_alloc_name_8489:
-  .ascii "Vuna.Target.Native.Affine.nthBinderDflt\000"
+  .ascii "Vuna.Target.Native.Affine.applyShift\000"
 .globl rt_data_rt_alloc_name_8490
 rt_data_rt_alloc_name_8490:
-  .ascii "Vuna.Target.Native.Affine.stripTailIr\000"
+  .ascii "Vuna.Target.Native.Affine.foldOfLoop\000"
 .globl rt_data_rt_alloc_name_8491
 rt_data_rt_alloc_name_8491:
-  .ascii "Vuna.Target.Native.Affine.flattenApp\000"
+  .ascii "Vuna.Target.Native.Affine.buildFold\000"
 .globl rt_data_rt_alloc_name_8492
 rt_data_rt_alloc_name_8492:
-  .ascii "Vuna.Target.Native.Affine.selfCallArgsOf\000"
+  .ascii "Vuna.Target.Native.Affine.foldAffineGo\000"
 .globl rt_data_rt_alloc_name_8493
 rt_data_rt_alloc_name_8493:
-  .ascii "Vuna.Target.Native.Affine.natSumOf\000"
+  .ascii "Vuna.Target.Native.Affine.foldAffineDefs\000"
 .globl rt_data_rt_alloc_name_8494
 rt_data_rt_alloc_name_8494:
-  .ascii "Vuna.Target.Native.Affine.rewriteCall\000"
+  .ascii "Vuna.Target.Native.Affine.natSumLimit\000"
 .globl rt_data_rt_alloc_name_8495
 rt_data_rt_alloc_name_8495:
-  .ascii "Vuna.Target.Native.Affine.rewriteVariant\000"
+  .ascii "Vuna.Target.Native.Affine.nthIr\000"
 .globl rt_data_rt_alloc_name_8496
 rt_data_rt_alloc_name_8496:
-  .ascii "Vuna.Target.Native.Affine.variantInner\000"
+  .ascii "Vuna.Target.Native.Affine.restOk\000"
 .globl rt_data_rt_alloc_name_8497
 rt_data_rt_alloc_name_8497:
-  .ascii "Vuna.Target.Native.Affine.intifyBinder\000"
+  .ascii "Vuna.Target.Native.Affine.sumArgsOk\000"
 .globl rt_data_rt_alloc_name_8498
 rt_data_rt_alloc_name_8498:
-  .ascii "Vuna.Target.Native.Affine.intifyBinders\000"
+  .ascii "Vuna.Target.Native.Affine.nthBinder\000"
 .globl rt_data_rt_alloc_name_8499
 rt_data_rt_alloc_name_8499:
-  .ascii "Vuna.Target.Native.Affine.buildNat\000"
+  .ascii "Vuna.Target.Native.Affine.fastLoopBody\000"
 .globl rt_data_rt_alloc_name_8500
 rt_data_rt_alloc_name_8500:
-  .ascii "Vuna.Target.Native.Affine.natGo\000"
+  .ascii "Vuna.Target.Native.Affine.rewriteArgs\000"
 .globl rt_data_rt_alloc_name_8501
 rt_data_rt_alloc_name_8501:
-  .ascii "Vuna.Target.Native.Affine.foldNatSums\000"
+  .ascii "Vuna.Target.Native.Affine.nthBinderDflt\000"
 .globl rt_data_rt_alloc_name_8502
 rt_data_rt_alloc_name_8502:
-  .ascii "Vuna.Target.Native.Module.calleeArity\000"
+  .ascii "Vuna.Target.Native.Affine.stripTailIr\000"
 .globl rt_data_rt_alloc_name_8503
 rt_data_rt_alloc_name_8503:
-  .ascii "Vuna.Target.Native.Module.nbind\000"
+  .ascii "Vuna.Target.Native.Affine.flattenApp\000"
 .globl rt_data_rt_alloc_name_8504
 rt_data_rt_alloc_name_8504:
-  .ascii "Vuna.Target.Native.Module.unsupported\000"
+  .ascii "Vuna.Target.Native.Affine.selfCallArgsOf\000"
 .globl rt_data_rt_alloc_name_8505
 rt_data_rt_alloc_name_8505:
-  .ascii "Vuna.Target.Native.Module.internal\000"
+  .ascii "Vuna.Target.Native.Affine.natSumOf\000"
 .globl rt_data_rt_alloc_name_8506
 rt_data_rt_alloc_name_8506:
-  .ascii "Vuna.Target.Native.Module.dropLast\000"
+  .ascii "Vuna.Target.Native.Affine.rewriteCall\000"
 .globl rt_data_rt_alloc_name_8507
 rt_data_rt_alloc_name_8507:
-  .ascii "Vuna.Target.Native.Module.modulePathOf\000"
+  .ascii "Vuna.Target.Native.Affine.rewriteVariant\000"
 .globl rt_data_rt_alloc_name_8508
 rt_data_rt_alloc_name_8508:
-  .ascii "Vuna.Target.Native.Module.allocNameLabel\000"
+  .ascii "Vuna.Target.Native.Affine.variantInner\000"
 .globl rt_data_rt_alloc_name_8509
 rt_data_rt_alloc_name_8509:
-  .ascii "Vuna.Target.Native.Module.mapIdxGo\000"
+  .ascii "Vuna.Target.Native.Affine.intifyBinder\000"
 .globl rt_data_rt_alloc_name_8510
 rt_data_rt_alloc_name_8510:
-  .ascii "Vuna.Target.Native.Module.mapIdx\000"
+  .ascii "Vuna.Target.Native.Affine.intifyBinders\000"
 .globl rt_data_rt_alloc_name_8511
 rt_data_rt_alloc_name_8511:
-  .ascii "Vuna.Target.Native.Module.freshSlot\000"
+  .ascii "Vuna.Target.Native.Affine.buildNat\000"
 .globl rt_data_rt_alloc_name_8512
 rt_data_rt_alloc_name_8512:
-  .ascii "Vuna.Target.Native.Module.freshLabel\000"
+  .ascii "Vuna.Target.Native.Affine.natGo\000"
 .globl rt_data_rt_alloc_name_8513
 rt_data_rt_alloc_name_8513:
-  .ascii "Vuna.Target.Native.Module.storeSlot\000"
+  .ascii "Vuna.Target.Native.Affine.foldNatSums\000"
 .globl rt_data_rt_alloc_name_8514
 rt_data_rt_alloc_name_8514:
-  .ascii "Vuna.Target.Native.Module.loadSlot\000"
+  .ascii "Vuna.Target.Native.Module.calleeArity\000"
 .globl rt_data_rt_alloc_name_8515
 rt_data_rt_alloc_name_8515:
-  .ascii "Vuna.Target.Native.Module.loadReg\000"
+  .ascii "Vuna.Target.Native.Module.nbind\000"
 .globl rt_data_rt_alloc_name_8516
 rt_data_rt_alloc_name_8516:
-  .ascii "Vuna.Target.Native.Module.binderEq\000"
+  .ascii "Vuna.Target.Native.Module.unsupported\000"
 .globl rt_data_rt_alloc_name_8517
 rt_data_rt_alloc_name_8517:
-  .ascii "Vuna.Target.Native.Module.lookupBinder\000"
+  .ascii "Vuna.Target.Native.Module.internal\000"
 .globl rt_data_rt_alloc_name_8518
 rt_data_rt_alloc_name_8518:
-  .ascii "Vuna.Target.Native.Module.pushBinder\000"
+  .ascii "Vuna.Target.Native.Module.dropLast\000"
 .globl rt_data_rt_alloc_name_8519
 rt_data_rt_alloc_name_8519:
-  .ascii "Vuna.Target.Native.Module.setSlotCls\000"
+  .ascii "Vuna.Target.Native.Module.modulePathOf\000"
 .globl rt_data_rt_alloc_name_8520
 rt_data_rt_alloc_name_8520:
-  .ascii "Vuna.Target.Native.Module.freshSlotCls\000"
+  .ascii "Vuna.Target.Native.Module.allocNameLabel\000"
 .globl rt_data_rt_alloc_name_8521
 rt_data_rt_alloc_name_8521:
-  .ascii "Vuna.Target.Native.Module.pushBinderCls\000"
+  .ascii "Vuna.Target.Native.Module.mapIdxGo\000"
 .globl rt_data_rt_alloc_name_8522
 rt_data_rt_alloc_name_8522:
-  .ascii "Vuna.Target.Native.Module.slotClsAt\000"
+  .ascii "Vuna.Target.Native.Module.mapIdx\000"
 .globl rt_data_rt_alloc_name_8523
 rt_data_rt_alloc_name_8523:
-  .ascii "Vuna.Target.Native.Module.isScalarCls\000"
+  .ascii "Vuna.Target.Native.Module.freshSlot\000"
 .globl rt_data_rt_alloc_name_8524
 rt_data_rt_alloc_name_8524:
-  .ascii "Vuna.Target.Native.Module.isFloatTy\000"
+  .ascii "Vuna.Target.Native.Module.freshLabel\000"
 .globl rt_data_rt_alloc_name_8525
 rt_data_rt_alloc_name_8525:
-  .ascii "Vuna.Target.Native.Module.lookupIntPair\000"
+  .ascii "Vuna.Target.Native.Module.storeSlot\000"
 .globl rt_data_rt_alloc_name_8526
 rt_data_rt_alloc_name_8526:
-  .ascii "Vuna.Target.Native.Module.floatSlotRegOf\000"
+  .ascii "Vuna.Target.Native.Module.loadSlot\000"
 .globl rt_data_rt_alloc_name_8527
 rt_data_rt_alloc_name_8527:
-  .ascii "Vuna.Target.Native.Module.isFloatParamBinder\000"
+  .ascii "Vuna.Target.Native.Module.loadReg\000"
 .globl rt_data_rt_alloc_name_8528
 rt_data_rt_alloc_name_8528:
-  .ascii "Vuna.Target.Native.Module.clsOfTy\000"
+  .ascii "Vuna.Target.Native.Module.binderEq\000"
 .globl rt_data_rt_alloc_name_8529
 rt_data_rt_alloc_name_8529:
-  .ascii "Vuna.Target.Native.Module.binderCls\000"
+  .ascii "Vuna.Target.Native.Module.lookupBinder\000"
 .globl rt_data_rt_alloc_name_8530
 rt_data_rt_alloc_name_8530:
-  .ascii "Vuna.Target.Native.Module.valueCls\000"
+  .ascii "Vuna.Target.Native.Module.pushBinder\000"
 .globl rt_data_rt_alloc_name_8531
 rt_data_rt_alloc_name_8531:
-  .ascii "Vuna.Target.Native.Module.isErasedBinder\000"
+  .ascii "Vuna.Target.Native.Module.setSlotCls\000"
 .globl rt_data_rt_alloc_name_8532
 rt_data_rt_alloc_name_8532:
-  .ascii "Vuna.Target.Native.Module.restoreBinderScope\000"
+  .ascii "Vuna.Target.Native.Module.freshSlotCls\000"
 .globl rt_data_rt_alloc_name_8533
 rt_data_rt_alloc_name_8533:
-  .ascii "Vuna.Target.Native.Module.runtimeBinders\000"
+  .ascii "Vuna.Target.Native.Module.pushBinderCls\000"
 .globl rt_data_rt_alloc_name_8534
 rt_data_rt_alloc_name_8534:
-  .ascii "Vuna.Target.Native.Module.findDef\000"
+  .ascii "Vuna.Target.Native.Module.slotClsAt\000"
 .globl rt_data_rt_alloc_name_8535
 rt_data_rt_alloc_name_8535:
-  .ascii "Vuna.Target.Native.Module.memStr\000"
+  .ascii "Vuna.Target.Native.Module.isScalarCls\000"
 .globl rt_data_rt_alloc_name_8536
 rt_data_rt_alloc_name_8536:
-  .ascii "Vuna.Target.Native.Module.memInt\000"
+  .ascii "Vuna.Target.Native.Module.isFloatTy\000"
 .globl rt_data_rt_alloc_name_8537
 rt_data_rt_alloc_name_8537:
-  .ascii "Vuna.Target.Native.Module.binderIdOf\000"
+  .ascii "Vuna.Target.Native.Module.lookupIntPair\000"
 .globl rt_data_rt_alloc_name_8538
 rt_data_rt_alloc_name_8538:
-  .ascii "Vuna.Target.Native.Module.isFloatBindBinder\000"
+  .ascii "Vuna.Target.Native.Module.floatSlotRegOf\000"
 .globl rt_data_rt_alloc_name_8539
 rt_data_rt_alloc_name_8539:
-  .ascii "Vuna.Target.Native.Module.floatRegOf\000"
+  .ascii "Vuna.Target.Native.Module.isFloatParamBinder\000"
 .globl rt_data_rt_alloc_name_8540
 rt_data_rt_alloc_name_8540:
-  .ascii "Vuna.Target.Native.Module.assignFloatRegs\000"
+  .ascii "Vuna.Target.Native.Module.clsOfTy\000"
 .globl rt_data_rt_alloc_name_8541
 rt_data_rt_alloc_name_8541:
-  .ascii "Vuna.Target.Native.Module.floatParamRegs\000"
+  .ascii "Vuna.Target.Native.Module.binderCls\000"
 .globl rt_data_rt_alloc_name_8542
 rt_data_rt_alloc_name_8542:
-  .ascii "Vuna.Target.Native.Module.addLit\000"
+  .ascii "Vuna.Target.Native.Module.valueCls\000"
 .globl rt_data_rt_alloc_name_8543
 rt_data_rt_alloc_name_8543:
-  .ascii "Vuna.Target.Native.Module.moduleKeyOf\000"
+  .ascii "Vuna.Target.Native.Module.isErasedBinder\000"
 .globl rt_data_rt_alloc_name_8544
 rt_data_rt_alloc_name_8544:
-  .ascii "Vuna.Target.Native.Module.putPool\000"
+  .ascii "Vuna.Target.Native.Module.restoreBinderScope\000"
 .globl rt_data_rt_alloc_name_8545
 rt_data_rt_alloc_name_8545:
-  .ascii "Vuna.Target.Native.Module.modulePoolOf\000"
+  .ascii "Vuna.Target.Native.Module.runtimeBinders\000"
 .globl rt_data_rt_alloc_name_8546
 rt_data_rt_alloc_name_8546:
-  .ascii "Vuna.Target.Native.Module.addDefToPools\000"
+  .ascii "Vuna.Target.Native.Module.findDef\000"
 .globl rt_data_rt_alloc_name_8547
 rt_data_rt_alloc_name_8547:
-  .ascii "Vuna.Target.Native.Module.modulePoolsOf\000"
+  .ascii "Vuna.Target.Native.Module.memStr\000"
 .globl rt_data_rt_alloc_name_8548
 rt_data_rt_alloc_name_8548:
-  .ascii "Vuna.Target.Native.Module.modulePools\000"
+  .ascii "Vuna.Target.Native.Module.memInt\000"
 .globl rt_data_rt_alloc_name_8549
 rt_data_rt_alloc_name_8549:
-  .ascii "Vuna.Target.Native.Module.moduleFloatPools\000"
+  .ascii "Vuna.Target.Native.Module.binderIdOf\000"
 .globl rt_data_rt_alloc_name_8550
 rt_data_rt_alloc_name_8550:
-  .ascii "Vuna.Target.Native.Module.poolLabelOf\000"
+  .ascii "Vuna.Target.Native.Module.isFloatBindBinder\000"
 .globl rt_data_rt_alloc_name_8551
 rt_data_rt_alloc_name_8551:
-  .ascii "Vuna.Target.Native.Module.poolItems\000"
+  .ascii "Vuna.Target.Native.Module.floatRegOf\000"
 .globl rt_data_rt_alloc_name_8552
 rt_data_rt_alloc_name_8552:
-  .ascii "Vuna.Target.Native.Module.floatPoolItems\000"
+  .ascii "Vuna.Target.Native.Module.assignFloatRegs\000"
 .globl rt_data_rt_alloc_name_8553
 rt_data_rt_alloc_name_8553:
-  .ascii "Vuna.Target.Native.Module.loadArgRegs\000"
+  .ascii "Vuna.Target.Native.Module.floatParamRegs\000"
 .globl rt_data_rt_alloc_name_8554
 rt_data_rt_alloc_name_8554:
-  .ascii "Vuna.Target.Native.Module.argRegAtIn\000"
+  .ascii "Vuna.Target.Native.Module.addLit\000"
 .globl rt_data_rt_alloc_name_8555
 rt_data_rt_alloc_name_8555:
-  .ascii "Vuna.Target.Native.Module.argRegAt\000"
+  .ascii "Vuna.Target.Native.Module.moduleKeyOf\000"
 .globl rt_data_rt_alloc_name_8556
 rt_data_rt_alloc_name_8556:
-  .ascii "Vuna.Target.Native.Module.pushOne\000"
+  .ascii "Vuna.Target.Native.Module.putPool\000"
 .globl rt_data_rt_alloc_name_8557
 rt_data_rt_alloc_name_8557:
-  .ascii "Vuna.Target.Native.Module.pushStackArgs\000"
+  .ascii "Vuna.Target.Native.Module.modulePoolOf\000"
 .globl rt_data_rt_alloc_name_8558
 rt_data_rt_alloc_name_8558:
-  .ascii "Vuna.Target.Native.Module.callSlotsInstrs\000"
+  .ascii "Vuna.Target.Native.Module.addDefToPools\000"
 .globl rt_data_rt_alloc_name_8559
 rt_data_rt_alloc_name_8559:
-  .ascii "Vuna.Target.Native.Module.tailCallFits\000"
+  .ascii "Vuna.Target.Native.Module.modulePoolsOf\000"
 .globl rt_data_rt_alloc_name_8560
 rt_data_rt_alloc_name_8560:
-  .ascii "Vuna.Target.Native.Module.tailStackArgMoves\000"
+  .ascii "Vuna.Target.Native.Module.modulePools\000"
 .globl rt_data_rt_alloc_name_8561
 rt_data_rt_alloc_name_8561:
-  .ascii "Vuna.Target.Native.Module.tailCallSlotsInstrs\000"
+  .ascii "Vuna.Target.Native.Module.moduleFloatPools\000"
 .globl rt_data_rt_alloc_name_8562
 rt_data_rt_alloc_name_8562:
-  .ascii "Vuna.Target.Native.Module.nativeFuncLabelOf\000"
+  .ascii "Vuna.Target.Native.Module.poolLabelOf\000"
 .globl rt_data_rt_alloc_name_8563
 rt_data_rt_alloc_name_8563:
-  .ascii "Vuna.Target.Native.Module.hasFuncLabel\000"
+  .ascii "Vuna.Target.Native.Module.poolItems\000"
 .globl rt_data_rt_alloc_name_8564
 rt_data_rt_alloc_name_8564:
-  .ascii "Vuna.Target.Native.Module.closureArgLoad\000"
+  .ascii "Vuna.Target.Native.Module.floatPoolItems\000"
 .globl rt_data_rt_alloc_name_8565
 rt_data_rt_alloc_name_8565:
-  .ascii "Vuna.Target.Native.Module.wrapperShifts\000"
+  .ascii "Vuna.Target.Native.Module.loadArgRegs\000"
 .globl rt_data_rt_alloc_name_8566
 rt_data_rt_alloc_name_8566:
-  .ascii "Vuna.Target.Native.Module.nativeStaticClosureLabel\000"
+  .ascii "Vuna.Target.Native.Module.argRegAtIn\000"
 .globl rt_data_rt_alloc_name_8567
 rt_data_rt_alloc_name_8567:
-  .ascii "Vuna.Target.Native.Module.hasNativeClosure\000"
+  .ascii "Vuna.Target.Native.Module.argRegAt\000"
 .globl rt_data_rt_alloc_name_8568
 rt_data_rt_alloc_name_8568:
-  .ascii "Vuna.Target.Native.Module.isCafDef\000"
+  .ascii "Vuna.Target.Native.Module.pushOne\000"
 .globl rt_data_rt_alloc_name_8569
 rt_data_rt_alloc_name_8569:
-  .ascii "Vuna.Target.Native.Module.directArgOperand\000"
+  .ascii "Vuna.Target.Native.Module.pushStackArgs\000"
 .globl rt_data_rt_alloc_name_8570
 rt_data_rt_alloc_name_8570:
-  .ascii "Vuna.Target.Native.Module.directArgLoads\000"
+  .ascii "Vuna.Target.Native.Module.callSlotsInstrs\000"
 .globl rt_data_rt_alloc_name_8571
 rt_data_rt_alloc_name_8571:
-  .ascii "Vuna.Target.Native.Module.cafCellOf\000"
+  .ascii "Vuna.Target.Native.Module.tailCallFits\000"
 .globl rt_data_rt_alloc_name_8572
 rt_data_rt_alloc_name_8572:
-  .ascii "Vuna.Target.Native.Module.cafBssOf\000"
+  .ascii "Vuna.Target.Native.Module.tailStackArgMoves\000"
 .globl rt_data_rt_alloc_name_8573
 rt_data_rt_alloc_name_8573:
-  .ascii "Vuna.Target.Native.Module.cafNamesOf\000"
+  .ascii "Vuna.Target.Native.Module.tailCallSlotsInstrs\000"
 .globl rt_data_rt_alloc_name_8574
 rt_data_rt_alloc_name_8574:
-  .ascii "Vuna.Target.Native.Module.cafCount\000"
+  .ascii "Vuna.Target.Native.Module.nativeFuncLabelOf\000"
 .globl rt_data_rt_alloc_name_8575
 rt_data_rt_alloc_name_8575:
-  .ascii "Vuna.Target.Native.Module.refsOfBody\000"
+  .ascii "Vuna.Target.Native.Module.hasFuncLabel\000"
 .globl rt_data_rt_alloc_name_8576
 rt_data_rt_alloc_name_8576:
-  .ascii "Vuna.Target.Native.Module.cafBudget\000"
+  .ascii "Vuna.Target.Native.Module.closureArgLoad\000"
 .globl rt_data_rt_alloc_name_8577
 rt_data_rt_alloc_name_8577:
-  .ascii "Vuna.Target.Native.Module.cafReach\000"
+  .ascii "Vuna.Target.Native.Module.wrapperShifts\000"
 .globl rt_data_rt_alloc_name_8578
 rt_data_rt_alloc_name_8578:
-  .ascii "Vuna.Target.Native.Module.cafDepsOf\000"
+  .ascii "Vuna.Target.Native.Module.nativeStaticClosureLabel\000"
 .globl rt_data_rt_alloc_name_8579
 rt_data_rt_alloc_name_8579:
-  .ascii "Vuna.Target.Native.Module.depsPlaced\000"
+  .ascii "Vuna.Target.Native.Module.hasNativeClosure\000"
 .globl rt_data_rt_alloc_name_8580
 rt_data_rt_alloc_name_8580:
-  .ascii "Vuna.Target.Native.Module.cafOrderRounds\000"
+  .ascii "Vuna.Target.Native.Module.isCafDef\000"
 .globl rt_data_rt_alloc_name_8581
 rt_data_rt_alloc_name_8581:
-  .ascii "Vuna.Target.Native.Module.cafOrderOf\000"
+  .ascii "Vuna.Target.Native.Module.directArgOperand\000"
 .globl rt_data_rt_alloc_name_8582
 rt_data_rt_alloc_name_8582:
-  .ascii "Vuna.Target.Native.Module.rtValueArityOf\000"
+  .ascii "Vuna.Target.Native.Module.directArgLoads\000"
 .globl rt_data_rt_alloc_name_8583
 rt_data_rt_alloc_name_8583:
-  .ascii "Vuna.Target.Native.Module.floatParamSlots\000"
+  .ascii "Vuna.Target.Native.Module.cafCellOf\000"
 .globl rt_data_rt_alloc_name_8584
 rt_data_rt_alloc_name_8584:
-  .ascii "Vuna.Target.Native.Module.dirtyArgState\000"
+  .ascii "Vuna.Target.Native.Module.cafBssOf\000"
 .globl rt_data_rt_alloc_name_8585
 rt_data_rt_alloc_name_8585:
-  .ascii "Vuna.Target.Native.Module.restoreDirty\000"
+  .ascii "Vuna.Target.Native.Module.cafNamesOf\000"
 .globl rt_data_rt_alloc_name_8586
 rt_data_rt_alloc_name_8586:
-  .ascii "Vuna.Target.Native.Module.irFindDefLocal\000"
+  .ascii "Vuna.Target.Native.Module.cafCount\000"
 .globl rt_data_rt_alloc_name_8587
 rt_data_rt_alloc_name_8587:
-  .ascii "Vuna.Target.Native.Module.aliasTargetOf\000"
+  .ascii "Vuna.Target.Native.Module.refsOfBody\000"
 .globl rt_data_rt_alloc_name_8588
 rt_data_rt_alloc_name_8588:
-  .ascii "Vuna.Target.Native.Module.lookupKnown\000"
+  .ascii "Vuna.Target.Native.Module.cafBudget\000"
 .globl rt_data_rt_alloc_name_8589
 rt_data_rt_alloc_name_8589:
-  .ascii "Vuna.Target.Native.Module.rtLeafCallee\000"
+  .ascii "Vuna.Target.Native.Module.cafReach\000"
 .globl rt_data_rt_alloc_name_8590
 rt_data_rt_alloc_name_8590:
-  .ascii "Vuna.Target.Native.Module.partialCallee\000"
+  .ascii "Vuna.Target.Native.Module.cafDepsOf\000"
 .globl rt_data_rt_alloc_name_8591
 rt_data_rt_alloc_name_8591:
-  .ascii "Vuna.Target.Native.Module.knownCalleeFuel\000"
+  .ascii "Vuna.Target.Native.Module.depsPlaced\000"
 .globl rt_data_rt_alloc_name_8592
 rt_data_rt_alloc_name_8592:
-  .ascii "Vuna.Target.Native.Module.globalCallee\000"
+  .ascii "Vuna.Target.Native.Module.cafOrderRounds\000"
 .globl rt_data_rt_alloc_name_8593
 rt_data_rt_alloc_name_8593:
-  .ascii "Vuna.Target.Native.Module.knownCalleeOf\000"
+  .ascii "Vuna.Target.Native.Module.cafOrderOf\000"
 .globl rt_data_rt_alloc_name_8594
 rt_data_rt_alloc_name_8594:
-  .ascii "Vuna.Target.Native.Module.anyCap\000"
+  .ascii "Vuna.Target.Native.Module.rtValueArityOf\000"
 .globl rt_data_rt_alloc_name_8595
 rt_data_rt_alloc_name_8595:
-  .ascii "Vuna.Target.Native.Module.knownKept\000"
+  .ascii "Vuna.Target.Native.Module.floatParamSlots\000"
 .globl rt_data_rt_alloc_name_8596
 rt_data_rt_alloc_name_8596:
-  .ascii "Vuna.Target.Native.Module.filterKnown\000"
+  .ascii "Vuna.Target.Native.Module.dirtyArgState\000"
 .globl rt_data_rt_alloc_name_8597
 rt_data_rt_alloc_name_8597:
-  .ascii "Vuna.Target.Native.Module.staticImmValue\000"
+  .ascii "Vuna.Target.Native.Module.restoreDirty\000"
 .globl rt_data_rt_alloc_name_8598
 rt_data_rt_alloc_name_8598:
-  .ascii "Vuna.Target.Native.Module.staticImmArgs\000"
+  .ascii "Vuna.Target.Native.Module.irFindDefLocal\000"
 .globl rt_data_rt_alloc_name_8599
 rt_data_rt_alloc_name_8599:
-  .ascii "Vuna.Target.Native.Module.immKey\000"
+  .ascii "Vuna.Target.Native.Module.aliasTargetOf\000"
 .globl rt_data_rt_alloc_name_8600
 rt_data_rt_alloc_name_8600:
-  .ascii "Vuna.Target.Native.Module.receivedMove\000"
+  .ascii "Vuna.Target.Native.Module.lookupKnown\000"
 .globl rt_data_rt_alloc_name_8601
 rt_data_rt_alloc_name_8601:
-  .ascii "Vuna.Target.Native.Module.receivedMoves\000"
+  .ascii "Vuna.Target.Native.Module.rtLeafCallee\000"
 .globl rt_data_rt_alloc_name_8602
 rt_data_rt_alloc_name_8602:
-  .ascii "Vuna.Target.Native.Module.capturedMoves\000"
+  .ascii "Vuna.Target.Native.Module.partialCallee\000"
 .globl rt_data_rt_alloc_name_8603
 rt_data_rt_alloc_name_8603:
-  .ascii "Vuna.Target.Native.Module.staticPartialApply\000"
+  .ascii "Vuna.Target.Native.Module.knownCalleeFuel\000"
 .globl rt_data_rt_alloc_name_8604
 rt_data_rt_alloc_name_8604:
-  .ascii "Vuna.Target.Native.Module.memReg\000"
+  .ascii "Vuna.Target.Native.Module.globalCallee\000"
 .globl rt_data_rt_alloc_name_8605
 rt_data_rt_alloc_name_8605:
-  .ascii "Vuna.Target.Native.Module.dropReg\000"
+  .ascii "Vuna.Target.Native.Module.knownCalleeOf\000"
 .globl rt_data_rt_alloc_name_8606
 rt_data_rt_alloc_name_8606:
-  .ascii "Vuna.Target.Native.Module.scalarRegs\000"
+  .ascii "Vuna.Target.Native.Module.anyCap\000"
 .globl rt_data_rt_alloc_name_8607
 rt_data_rt_alloc_name_8607:
-  .ascii "Vuna.Target.Native.Module.nonRaxIn\000"
+  .ascii "Vuna.Target.Native.Module.knownKept\000"
 .globl rt_data_rt_alloc_name_8608
 rt_data_rt_alloc_name_8608:
-  .ascii "Vuna.Target.Native.Module.pickFirst\000"
+  .ascii "Vuna.Target.Native.Module.filterKnown\000"
 .globl rt_data_rt_alloc_name_8609
 rt_data_rt_alloc_name_8609:
-  .ascii "Vuna.Target.Native.Module.needsRax\000"
+  .ascii "Vuna.Target.Native.Module.staticImmValue\000"
 .globl rt_data_rt_alloc_name_8610
 rt_data_rt_alloc_name_8610:
-  .ascii "Vuna.Target.Native.Module.atomToReg\000"
+  .ascii "Vuna.Target.Native.Module.staticImmArgs\000"
 .globl rt_data_rt_alloc_name_8611
 rt_data_rt_alloc_name_8611:
-  .ascii "Vuna.Target.Native.Module.strInline\000"
+  .ascii "Vuna.Target.Native.Module.immKey\000"
 .globl rt_data_rt_alloc_name_8612
 rt_data_rt_alloc_name_8612:
-  .ascii "Vuna.Target.Native.Module.floatBinOf\000"
+  .ascii "Vuna.Target.Native.Module.receivedMove\000"
 .globl rt_data_rt_alloc_name_8613
 rt_data_rt_alloc_name_8613:
-  .ascii "Vuna.Target.Native.Module.floatLitLabel\000"
+  .ascii "Vuna.Target.Native.Module.receivedMoves\000"
 .globl rt_data_rt_alloc_name_8614
 rt_data_rt_alloc_name_8614:
-  .ascii "Vuna.Target.Native.Module.floatLeafSymOf\000"
+  .ascii "Vuna.Target.Native.Module.capturedMoves\000"
 .globl rt_data_rt_alloc_name_8615
 rt_data_rt_alloc_name_8615:
-  .ascii "Vuna.Target.Native.Module.allocLeafToR11\000"
+  .ascii "Vuna.Target.Native.Module.staticPartialApply\000"
 .globl rt_data_rt_alloc_name_8616
 rt_data_rt_alloc_name_8616:
-  .ascii "Vuna.Target.Native.Module.floatSlotRead\000"
+  .ascii "Vuna.Target.Native.Module.memReg\000"
 .globl rt_data_rt_alloc_name_8617
 rt_data_rt_alloc_name_8617:
-  .ascii "Vuna.Target.Native.Module.boxFloatSlot\000"
+  .ascii "Vuna.Target.Native.Module.dropReg\000"
 .globl rt_data_rt_alloc_name_8618
 rt_data_rt_alloc_name_8618:
-  .ascii "Vuna.Target.Native.Module.storeFloatSlot\000"
+  .ascii "Vuna.Target.Native.Module.scalarRegs\000"
 .globl rt_data_rt_alloc_name_8619
 rt_data_rt_alloc_name_8619:
-  .ascii "Vuna.Target.Native.Module.storeFloatSlotFromRax\000"
+  .ascii "Vuna.Target.Native.Module.nonRaxIn\000"
 .globl rt_data_rt_alloc_name_8620
 rt_data_rt_alloc_name_8620:
-  .ascii "Vuna.Target.Native.Module.copyBacks\000"
+  .ascii "Vuna.Target.Native.Module.pickFirst\000"
 .globl rt_data_rt_alloc_name_8621
 rt_data_rt_alloc_name_8621:
-  .ascii "Vuna.Target.Native.Module.isCallInstr\000"
+  .ascii "Vuna.Target.Native.Module.needsRax\000"
 .globl rt_data_rt_alloc_name_8622
 rt_data_rt_alloc_name_8622:
-  .ascii "Vuna.Target.Native.Module.spillReloadOne\000"
+  .ascii "Vuna.Target.Native.Module.atomToReg\000"
 .globl rt_data_rt_alloc_name_8623
 rt_data_rt_alloc_name_8623:
-  .ascii "Vuna.Target.Native.Module.spillReloadFloatRegs\000"
+  .ascii "Vuna.Target.Native.Module.strInline\000"
 .globl rt_data_rt_alloc_name_8624
 rt_data_rt_alloc_name_8624:
-  .ascii "Vuna.Target.Native.Module.isFloatBin\000"
+  .ascii "Vuna.Target.Native.Module.floatBinOf\000"
 .globl rt_data_rt_alloc_name_8625
 rt_data_rt_alloc_name_8625:
-  .ascii "Vuna.Target.Native.Module.catInstrs\000"
+  .ascii "Vuna.Target.Native.Module.floatLitLabel\000"
 .globl rt_data_rt_alloc_name_8626
 rt_data_rt_alloc_name_8626:
-  .ascii "Vuna.Target.Native.Module.allocLeafToR10\000"
+  .ascii "Vuna.Target.Native.Module.floatLeafSymOf\000"
 .globl rt_data_rt_alloc_name_8627
 rt_data_rt_alloc_name_8627:
-  .ascii "Vuna.Target.Native.Module.normOf\000"
+  .ascii "Vuna.Target.Native.Module.allocLeafToR11\000"
 .globl rt_data_rt_alloc_name_8628
 rt_data_rt_alloc_name_8628:
-  .ascii "Vuna.Target.Native.Module.floatNonNegLeaf\000"
+  .ascii "Vuna.Target.Native.Module.floatSlotRead\000"
 .globl rt_data_rt_alloc_name_8629
 rt_data_rt_alloc_name_8629:
-  .ascii "Vuna.Target.Native.Module.floatNonNegative\000"
+  .ascii "Vuna.Target.Native.Module.boxFloatSlot\000"
 .globl rt_data_rt_alloc_name_8630
 rt_data_rt_alloc_name_8630:
-  .ascii "Vuna.Target.Native.Module.lastInstrOf\000"
+  .ascii "Vuna.Target.Native.Module.storeFloatSlot\000"
 .globl rt_data_rt_alloc_name_8631
 rt_data_rt_alloc_name_8631:
-  .ascii "Vuna.Target.Native.Module.flagSetterOp\000"
+  .ascii "Vuna.Target.Native.Module.storeFloatSlotFromRax\000"
 .globl rt_data_rt_alloc_name_8632
 rt_data_rt_alloc_name_8632:
-  .ascii "Vuna.Target.Native.Module.setsSignOf\000"
+  .ascii "Vuna.Target.Native.Module.copyBacks\000"
 .globl rt_data_rt_alloc_name_8633
 rt_data_rt_alloc_name_8633:
-  .ascii "Vuna.Target.Native.Module.ipow2\000"
+  .ascii "Vuna.Target.Native.Module.isCallInstr\000"
 .globl rt_data_rt_alloc_name_8634
 rt_data_rt_alloc_name_8634:
-  .ascii "Vuna.Target.Native.Module.normSignInstrs\000"
+  .ascii "Vuna.Target.Native.Module.spillReloadOne\000"
 .globl rt_data_rt_alloc_name_8635
 rt_data_rt_alloc_name_8635:
-  .ascii "Vuna.Target.Native.Module.scalarRetryDepth\000"
+  .ascii "Vuna.Target.Native.Module.spillReloadFloatRegs\000"
 .globl rt_data_rt_alloc_name_8636
 rt_data_rt_alloc_name_8636:
-  .ascii "Vuna.Target.Native.Module.scalarDepthBudget\000"
+  .ascii "Vuna.Target.Native.Module.isFloatBin\000"
 .globl rt_data_rt_alloc_name_8637
 rt_data_rt_alloc_name_8637:
-  .ascii "Vuna.Target.Native.Module.natConstOf\000"
+  .ascii "Vuna.Target.Native.Module.catInstrs\000"
 .globl rt_data_rt_alloc_name_8638
 rt_data_rt_alloc_name_8638:
-  .ascii "Vuna.Target.Native.Module.firstNotSame\000"
+  .ascii "Vuna.Target.Native.Module.allocLeafToR10\000"
 .globl rt_data_rt_alloc_name_8639
 rt_data_rt_alloc_name_8639:
-  .ascii "Vuna.Target.Native.Module.childWrap\000"
+  .ascii "Vuna.Target.Native.Module.normOf\000"
 .globl rt_data_rt_alloc_name_8640
 rt_data_rt_alloc_name_8640:
-  .ascii "Vuna.Target.Native.Module.resOf\000"
+  .ascii "Vuna.Target.Native.Module.floatNonNegLeaf\000"
 .globl rt_data_rt_alloc_name_8641
 rt_data_rt_alloc_name_8641:
-  .ascii "Vuna.Target.Native.Module.unarySkips\000"
+  .ascii "Vuna.Target.Native.Module.floatNonNegative\000"
 .globl rt_data_rt_alloc_name_8642
 rt_data_rt_alloc_name_8642:
-  .ascii "Vuna.Target.Native.Module.wrapSym\000"
+  .ascii "Vuna.Target.Native.Module.lastInstrOf\000"
 .globl rt_data_rt_alloc_name_8643
 rt_data_rt_alloc_name_8643:
-  .ascii "Vuna.Target.Native.Module.rangeSkips\000"
+  .ascii "Vuna.Target.Native.Module.flagSetterOp\000"
 .globl rt_data_rt_alloc_name_8644
 rt_data_rt_alloc_name_8644:
-  .ascii "Vuna.Target.Native.Module.withThen\000"
+  .ascii "Vuna.Target.Native.Module.setsSignOf\000"
 .globl rt_data_rt_alloc_name_8645
 rt_data_rt_alloc_name_8645:
-  .ascii "Vuna.Target.Native.Module.withElse\000"
+  .ascii "Vuna.Target.Native.Module.ipow2\000"
 .globl rt_data_rt_alloc_name_8646
 rt_data_rt_alloc_name_8646:
-  .ascii "Vuna.Target.Native.Module.withNatZero\000"
+  .ascii "Vuna.Target.Native.Module.normSignInstrs\000"
 .globl rt_data_rt_alloc_name_8647
 rt_data_rt_alloc_name_8647:
-  .ascii "Vuna.Target.Native.Module.withNatSucc\000"
+  .ascii "Vuna.Target.Native.Module.scalarRetryDepth\000"
 .globl rt_data_rt_alloc_name_8648
 rt_data_rt_alloc_name_8648:
-  .ascii "Vuna.Target.Native.Module.withLetFacts\000"
+  .ascii "Vuna.Target.Native.Module.scalarDepthBudget\000"
 .globl rt_data_rt_alloc_name_8649
 rt_data_rt_alloc_name_8649:
-  .ascii "Vuna.Target.Native.Module.isEraseSym\000"
+  .ascii "Vuna.Target.Native.Module.natConstOf\000"
 .globl rt_data_rt_alloc_name_8650
 rt_data_rt_alloc_name_8650:
-  .ascii "Vuna.Target.Native.Module.scalarConstOf\000"
+  .ascii "Vuna.Target.Native.Module.firstNotSame\000"
 .globl rt_data_rt_alloc_name_8651
 rt_data_rt_alloc_name_8651:
-  .ascii "Vuna.Target.Native.Module.inlineArityOf\000"
+  .ascii "Vuna.Target.Native.Module.childWrap\000"
 .globl rt_data_rt_alloc_name_8652
 rt_data_rt_alloc_name_8652:
-  .ascii "Vuna.Target.Native.Module.floatRenderName\000"
+  .ascii "Vuna.Target.Native.Module.resOf\000"
 .globl rt_data_rt_alloc_name_8653
 rt_data_rt_alloc_name_8653:
-  .ascii "Vuna.Target.Native.Module.genFloatLit\000"
+  .ascii "Vuna.Target.Native.Module.unarySkips\000"
 .globl rt_data_rt_alloc_name_8654
 rt_data_rt_alloc_name_8654:
-  .ascii "Vuna.Target.Native.Module.nativeArityOf\000"
+  .ascii "Vuna.Target.Native.Module.wrapSym\000"
 .globl rt_data_rt_alloc_name_8655
 rt_data_rt_alloc_name_8655:
-  .ascii "Vuna.Target.Native.Module.nativeFuelOfBody\000"
+  .ascii "Vuna.Target.Native.Module.rangeSkips\000"
 .globl rt_data_rt_alloc_name_8656
 rt_data_rt_alloc_name_8656:
-  .ascii "Vuna.Target.Native.Module.boolSelectModeOf\000"
+  .ascii "Vuna.Target.Native.Module.withThen\000"
 .globl rt_data_rt_alloc_name_8657
 rt_data_rt_alloc_name_8657:
-  .ascii "Vuna.Target.Native.Module.boolSelectInstrs\000"
+  .ascii "Vuna.Target.Native.Module.withElse\000"
 .globl rt_data_rt_alloc_name_8658
 rt_data_rt_alloc_name_8658:
-  .ascii "Vuna.Target.Native.Module.genDivInto\000"
+  .ascii "Vuna.Target.Native.Module.withNatZero\000"
 .globl rt_data_rt_alloc_name_8659
 rt_data_rt_alloc_name_8659:
-  .ascii "Vuna.Target.Native.Module.genScalarIntoW\000"
+  .ascii "Vuna.Target.Native.Module.withNatSucc\000"
 .globl rt_data_rt_alloc_name_8660
 rt_data_rt_alloc_name_8660:
-  .ascii "Vuna.Target.Native.Module.genScalarIntoCore\000"
+  .ascii "Vuna.Target.Native.Module.withLetFacts\000"
 .globl rt_data_rt_alloc_name_8661
 rt_data_rt_alloc_name_8661:
-  .ascii "Vuna.Target.Native.Module.genScalarOpW\000"
+  .ascii "Vuna.Target.Native.Module.isEraseSym\000"
 .globl rt_data_rt_alloc_name_8662
 rt_data_rt_alloc_name_8662:
-  .ascii "Vuna.Target.Native.Module.natMulSmall\000"
+  .ascii "Vuna.Target.Native.Module.scalarConstOf\000"
 .globl rt_data_rt_alloc_name_8663
 rt_data_rt_alloc_name_8663:
-  .ascii "Vuna.Target.Native.Module.genScalarOpGeneric\000"
+  .ascii "Vuna.Target.Native.Module.inlineArityOf\000"
 .globl rt_data_rt_alloc_name_8664
 rt_data_rt_alloc_name_8664:
-  .ascii "Vuna.Target.Native.Module.genScalarBinOrdered\000"
+  .ascii "Vuna.Target.Native.Module.floatRenderName\000"
 .globl rt_data_rt_alloc_name_8665
 rt_data_rt_alloc_name_8665:
-  .ascii "Vuna.Target.Native.Module.genScalarBinLeftFirst\000"
+  .ascii "Vuna.Target.Native.Module.genFloatLit\000"
 .globl rt_data_rt_alloc_name_8666
 rt_data_rt_alloc_name_8666:
-  .ascii "Vuna.Target.Native.Module.genScalarBinRightFirst\000"
+  .ascii "Vuna.Target.Native.Module.nativeArityOf\000"
 .globl rt_data_rt_alloc_name_8667
 rt_data_rt_alloc_name_8667:
-  .ascii "Vuna.Target.Native.Module.genScalarBinSpill\000"
+  .ascii "Vuna.Target.Native.Module.nativeFuelOfBody\000"
 .globl rt_data_rt_alloc_name_8668
 rt_data_rt_alloc_name_8668:
-  .ascii "Vuna.Target.Native.Module.genScalarBinInto\000"
+  .ascii "Vuna.Target.Native.Module.boolSelectModeOf\000"
 .globl rt_data_rt_alloc_name_8669
 rt_data_rt_alloc_name_8669:
-  .ascii "Vuna.Target.Native.Module.genScalarInto\000"
+  .ascii "Vuna.Target.Native.Module.boolSelectInstrs\000"
 .globl rt_data_rt_alloc_name_8670
 rt_data_rt_alloc_name_8670:
-  .ascii "Vuna.Target.Native.Module.natAddBranch\000"
+  .ascii "Vuna.Target.Native.Module.genDivInto\000"
 .globl rt_data_rt_alloc_name_8671
 rt_data_rt_alloc_name_8671:
-  .ascii "Vuna.Target.Native.Module.genInlineRt\000"
+  .ascii "Vuna.Target.Native.Module.genScalarIntoW\000"
 .globl rt_data_rt_alloc_name_8672
 rt_data_rt_alloc_name_8672:
-  .ascii "Vuna.Target.Native.Module.fitsImm32\000"
+  .ascii "Vuna.Target.Native.Module.genScalarIntoCore\000"
 .globl rt_data_rt_alloc_name_8673
 rt_data_rt_alloc_name_8673:
-  .ascii "Vuna.Target.Native.Module.atomOperand\000"
+  .ascii "Vuna.Target.Native.Module.genScalarOpW\000"
 .globl rt_data_rt_alloc_name_8674
 rt_data_rt_alloc_name_8674:
-  .ascii "Vuna.Target.Native.Module.floatAtomToXmm\000"
+  .ascii "Vuna.Target.Native.Module.natMulSmall\000"
 .globl rt_data_rt_alloc_name_8675
 rt_data_rt_alloc_name_8675:
-  .ascii "Vuna.Target.Native.Module.floatBinInline\000"
+  .ascii "Vuna.Target.Native.Module.genScalarOpGeneric\000"
 .globl rt_data_rt_alloc_name_8676
 rt_data_rt_alloc_name_8676:
-  .ascii "Vuna.Target.Native.Module.floatInline\000"
+  .ascii "Vuna.Target.Native.Module.genScalarBinOrdered\000"
 .globl rt_data_rt_alloc_name_8677
 rt_data_rt_alloc_name_8677:
-  .ascii "Vuna.Target.Native.Module.floatAtomToPtr\000"
+  .ascii "Vuna.Target.Native.Module.genScalarBinLeftFirst\000"
 .globl rt_data_rt_alloc_name_8678
 rt_data_rt_alloc_name_8678:
-  .ascii "Vuna.Target.Native.Module.cmpMaskOp\000"
+  .ascii "Vuna.Target.Native.Module.genScalarBinRightFirst\000"
 .globl rt_data_rt_alloc_name_8679
 rt_data_rt_alloc_name_8679:
-  .ascii "Vuna.Target.Native.Module.cmpFalseMaskOp\000"
+  .ascii "Vuna.Target.Native.Module.genScalarBinSpill\000"
 .globl rt_data_rt_alloc_name_8680
 rt_data_rt_alloc_name_8680:
-  .ascii "Vuna.Target.Native.Module.maskInstrs\000"
+  .ascii "Vuna.Target.Native.Module.genScalarBinInto\000"
 .globl rt_data_rt_alloc_name_8681
 rt_data_rt_alloc_name_8681:
-  .ascii "Vuna.Target.Native.Module.maskAnd\000"
+  .ascii "Vuna.Target.Native.Module.genScalarInto\000"
 .globl rt_data_rt_alloc_name_8682
 rt_data_rt_alloc_name_8682:
-  .ascii "Vuna.Target.Native.Module.onlyZeroDigits\000"
+  .ascii "Vuna.Target.Native.Module.natAddBranch\000"
 .globl rt_data_rt_alloc_name_8683
 rt_data_rt_alloc_name_8683:
-  .ascii "Vuna.Target.Native.Module.floatLitIsPlusZero\000"
+  .ascii "Vuna.Target.Native.Module.genInlineRt\000"
 .globl rt_data_rt_alloc_name_8684
 rt_data_rt_alloc_name_8684:
-  .ascii "Vuna.Target.Native.Module.floatCondMasked\000"
+  .ascii "Vuna.Target.Native.Module.fitsImm32\000"
 .globl rt_data_rt_alloc_name_8685
 rt_data_rt_alloc_name_8685:
-  .ascii "Vuna.Target.Native.Module.rememberCallee\000"
+  .ascii "Vuna.Target.Native.Module.atomOperand\000"
 .globl rt_data_rt_alloc_name_8686
 rt_data_rt_alloc_name_8686:
-  .ascii "Vuna.Target.Native.Module.bindLamArgs\000"
+  .ascii "Vuna.Target.Native.Module.floatAtomToXmm\000"
 .globl rt_data_rt_alloc_name_8687
 rt_data_rt_alloc_name_8687:
-  .ascii "Vuna.Target.Native.Module.closureArgRegs\000"
+  .ascii "Vuna.Target.Native.Module.floatBinInline\000"
 .globl rt_data_rt_alloc_name_8688
 rt_data_rt_alloc_name_8688:
-  .ascii "Vuna.Target.Native.Module.valueWrapperFunc\000"
+  .ascii "Vuna.Target.Native.Module.floatInline\000"
 .globl rt_data_rt_alloc_name_8689
 rt_data_rt_alloc_name_8689:
-  .ascii "Vuna.Target.Native.Module.genValueClosure\000"
+  .ascii "Vuna.Target.Native.Module.floatAtomToPtr\000"
 .globl rt_data_rt_alloc_name_8690
 rt_data_rt_alloc_name_8690:
-  .ascii "Vuna.Target.Native.Module.closureCallSlotsInstrs\000"
+  .ascii "Vuna.Target.Native.Module.cmpMaskOp\000"
 .globl rt_data_rt_alloc_name_8691
 rt_data_rt_alloc_name_8691:
-  .ascii "Vuna.Target.Native.Module.closureTailCallSlotsInstrs\000"
+  .ascii "Vuna.Target.Native.Module.cmpFalseMaskOp\000"
 .globl rt_data_rt_alloc_name_8692
 rt_data_rt_alloc_name_8692:
-  .ascii "Vuna.Target.Native.Module.genApplyCall\000"
+  .ascii "Vuna.Target.Native.Module.maskInstrs\000"
 .globl rt_data_rt_alloc_name_8693
 rt_data_rt_alloc_name_8693:
-  .ascii "Vuna.Target.Native.Module.binderRefsOf\000"
+  .ascii "Vuna.Target.Native.Module.maskAnd\000"
 .globl rt_data_rt_alloc_name_8694
 rt_data_rt_alloc_name_8694:
-  .ascii "Vuna.Target.Native.Module.binderRefsChildren\000"
+  .ascii "Vuna.Target.Native.Module.onlyZeroDigits\000"
 .globl rt_data_rt_alloc_name_8695
 rt_data_rt_alloc_name_8695:
-  .ascii "Vuna.Target.Native.Module.binderRefsList\000"
+  .ascii "Vuna.Target.Native.Module.floatLitIsPlusZero\000"
 .globl rt_data_rt_alloc_name_8696
 rt_data_rt_alloc_name_8696:
-  .ascii "Vuna.Target.Native.Module.binderRefsFields\000"
+  .ascii "Vuna.Target.Native.Module.floatCondMasked\000"
 .globl rt_data_rt_alloc_name_8697
 rt_data_rt_alloc_name_8697:
-  .ascii "Vuna.Target.Native.Module.binderRefsAlts\000"
+  .ascii "Vuna.Target.Native.Module.rememberCallee\000"
 .globl rt_data_rt_alloc_name_8698
 rt_data_rt_alloc_name_8698:
-  .ascii "Vuna.Target.Native.Module.binderRefsAlt\000"
+  .ascii "Vuna.Target.Native.Module.bindLamArgs\000"
 .globl rt_data_rt_alloc_name_8699
 rt_data_rt_alloc_name_8699:
-  .ascii "Vuna.Target.Native.Module.eqTag\000"
+  .ascii "Vuna.Target.Native.Module.closureArgRegs\000"
 .globl rt_data_rt_alloc_name_8700
 rt_data_rt_alloc_name_8700:
-  .ascii "Vuna.Target.Native.Module.switchCollect\000"
+  .ascii "Vuna.Target.Native.Module.valueWrapperFunc\000"
 .globl rt_data_rt_alloc_name_8701
 rt_data_rt_alloc_name_8701:
-  .ascii "Vuna.Target.Native.Module.lookupTagLabel\000"
+  .ascii "Vuna.Target.Native.Module.genValueClosure\000"
 .globl rt_data_rt_alloc_name_8702
 rt_data_rt_alloc_name_8702:
-  .ascii "Vuna.Target.Native.Module.tableEntriesList\000"
+  .ascii "Vuna.Target.Native.Module.closureCallSlotsInstrs\000"
 .globl rt_data_rt_alloc_name_8703
 rt_data_rt_alloc_name_8703:
-  .ascii "Vuna.Target.Native.Module.tableEntries\000"
+  .ascii "Vuna.Target.Native.Module.closureTailCallSlotsInstrs\000"
 .globl rt_data_rt_alloc_name_8704
 rt_data_rt_alloc_name_8704:
-  .ascii "Vuna.Target.Native.Module.zipTags\000"
+  .ascii "Vuna.Target.Native.Module.genApplyCall\000"
 .globl rt_data_rt_alloc_name_8705
 rt_data_rt_alloc_name_8705:
-  .ascii "Vuna.Target.Native.Module.allocLabelsGo\000"
+  .ascii "Vuna.Target.Native.Module.binderRefsOf\000"
 .globl rt_data_rt_alloc_name_8706
 rt_data_rt_alloc_name_8706:
-  .ascii "Vuna.Target.Native.Module.allocLabels\000"
+  .ascii "Vuna.Target.Native.Module.binderRefsChildren\000"
 .globl rt_data_rt_alloc_name_8707
 rt_data_rt_alloc_name_8707:
-  .ascii "Vuna.Target.Native.Module.nth\000"
+  .ascii "Vuna.Target.Native.Module.binderRefsList\000"
 .globl rt_data_rt_alloc_name_8708
 rt_data_rt_alloc_name_8708:
-  .ascii "Vuna.Target.Native.Module.minInt2\000"
+  .ascii "Vuna.Target.Native.Module.binderRefsFields\000"
 .globl rt_data_rt_alloc_name_8709
 rt_data_rt_alloc_name_8709:
-  .ascii "Vuna.Target.Native.Module.minList\000"
+  .ascii "Vuna.Target.Native.Module.binderRefsAlts\000"
 .globl rt_data_rt_alloc_name_8710
 rt_data_rt_alloc_name_8710:
-  .ascii "Vuna.Target.Native.Module.maxInt2\000"
+  .ascii "Vuna.Target.Native.Module.binderRefsAlt\000"
 .globl rt_data_rt_alloc_name_8711
 rt_data_rt_alloc_name_8711:
-  .ascii "Vuna.Target.Native.Module.maxList\000"
+  .ascii "Vuna.Target.Native.Module.eqTag\000"
 .globl rt_data_rt_alloc_name_8712
 rt_data_rt_alloc_name_8712:
-  .ascii "Vuna.Target.Native.Module.switchDense\000"
+  .ascii "Vuna.Target.Native.Module.switchCollect\000"
 .globl rt_data_rt_alloc_name_8713
 rt_data_rt_alloc_name_8713:
-  .ascii "Vuna.Target.Native.Module.switchOf\000"
+  .ascii "Vuna.Target.Native.Module.lookupTagLabel\000"
 .globl rt_data_rt_alloc_name_8714
 rt_data_rt_alloc_name_8714:
-  .ascii "Vuna.Target.Native.Module.memBinderId\000"
+  .ascii "Vuna.Target.Native.Module.tableEntriesList\000"
 .globl rt_data_rt_alloc_name_8715
 rt_data_rt_alloc_name_8715:
-  .ascii "Vuna.Target.Native.Module.anyArgRefs\000"
+  .ascii "Vuna.Target.Native.Module.tableEntries\000"
 .globl rt_data_rt_alloc_name_8716
 rt_data_rt_alloc_name_8716:
-  .ascii "Vuna.Target.Native.Module.capUsed\000"
+  .ascii "Vuna.Target.Native.Module.zipTags\000"
 .globl rt_data_rt_alloc_name_8717
 rt_data_rt_alloc_name_8717:
-  .ascii "Vuna.Target.Native.Module.captureList\000"
+  .ascii "Vuna.Target.Native.Module.allocLabelsGo\000"
 .globl rt_data_rt_alloc_name_8718
 rt_data_rt_alloc_name_8718:
-  .ascii "Vuna.Target.Native.Module.bindCaptures\000"
+  .ascii "Vuna.Target.Native.Module.allocLabels\000"
 .globl rt_data_rt_alloc_name_8719
 rt_data_rt_alloc_name_8719:
-  .ascii "Vuna.Target.Native.Module.storeCloCode\000"
+  .ascii "Vuna.Target.Native.Module.nth\000"
 .globl rt_data_rt_alloc_name_8720
 rt_data_rt_alloc_name_8720:
-  .ascii "Vuna.Target.Native.Module.storeCloArity\000"
+  .ascii "Vuna.Target.Native.Module.minInt2\000"
 .globl rt_data_rt_alloc_name_8721
 rt_data_rt_alloc_name_8721:
-  .ascii "Vuna.Target.Native.Module.cat\000"
+  .ascii "Vuna.Target.Native.Module.minList\000"
 .globl rt_data_rt_alloc_name_8722
 rt_data_rt_alloc_name_8722:
-  .ascii "Vuna.Target.Native.Module.floatCmpInline\000"
+  .ascii "Vuna.Target.Native.Module.maxInt2\000"
 .globl rt_data_rt_alloc_name_8723
 rt_data_rt_alloc_name_8723:
-  .ascii "Vuna.Target.Native.Module.condBranch\000"
+  .ascii "Vuna.Target.Native.Module.maxList\000"
 .globl rt_data_rt_alloc_name_8724
 rt_data_rt_alloc_name_8724:
-  .ascii "Vuna.Target.Native.Module.floatTreeCond\000"
+  .ascii "Vuna.Target.Native.Module.switchDense\000"
 .globl rt_data_rt_alloc_name_8725
 rt_data_rt_alloc_name_8725:
-  .ascii "Vuna.Target.Native.Module.floatTree\000"
+  .ascii "Vuna.Target.Native.Module.switchOf\000"
 .globl rt_data_rt_alloc_name_8726
 rt_data_rt_alloc_name_8726:
-  .ascii "Vuna.Target.Native.Module.floatTreeBin\000"
+  .ascii "Vuna.Target.Native.Module.memBinderId\000"
 .globl rt_data_rt_alloc_name_8727
 rt_data_rt_alloc_name_8727:
-  .ascii "Vuna.Target.Native.Module.floatTreeApp\000"
+  .ascii "Vuna.Target.Native.Module.anyArgRefs\000"
 .globl rt_data_rt_alloc_name_8728
 rt_data_rt_alloc_name_8728:
-  .ascii "Vuna.Target.Native.Module.floatTreeLeafApp\000"
+  .ascii "Vuna.Target.Native.Module.capUsed\000"
 .globl rt_data_rt_alloc_name_8729
 rt_data_rt_alloc_name_8729:
-  .ascii "Vuna.Target.Native.Module.floatTreeUn\000"
+  .ascii "Vuna.Target.Native.Module.captureList\000"
 .globl rt_data_rt_alloc_name_8730
 rt_data_rt_alloc_name_8730:
-  .ascii "Vuna.Target.Native.Module.floatTreeIntoXmm0\000"
+  .ascii "Vuna.Target.Native.Module.bindCaptures\000"
 .globl rt_data_rt_alloc_name_8731
 rt_data_rt_alloc_name_8731:
-  .ascii "Vuna.Target.Native.Module.floatTreeInline\000"
+  .ascii "Vuna.Target.Native.Module.storeCloCode\000"
 .globl rt_data_rt_alloc_name_8732
 rt_data_rt_alloc_name_8732:
-  .ascii "Vuna.Target.Native.Module.floatTreeOf\000"
+  .ascii "Vuna.Target.Native.Module.storeCloArity\000"
 .globl rt_data_rt_alloc_name_8733
 rt_data_rt_alloc_name_8733:
-  .ascii "Vuna.Target.Native.Module.listLengthI\000"
+  .ascii "Vuna.Target.Native.Module.cat\000"
 .globl rt_data_rt_alloc_name_8734
 rt_data_rt_alloc_name_8734:
-  .ascii "Vuna.Target.Native.Module.lastIsTerminal\000"
+  .ascii "Vuna.Target.Native.Module.floatCmpInline\000"
 .globl rt_data_rt_alloc_name_8735
 rt_data_rt_alloc_name_8735:
-  .ascii "Vuna.Target.Native.Module.hasCallInstr\000"
+  .ascii "Vuna.Target.Native.Module.condBranch\000"
 .globl rt_data_rt_alloc_name_8736
 rt_data_rt_alloc_name_8736:
-  .ascii "Vuna.Target.Native.Module.setLocal\000"
+  .ascii "Vuna.Target.Native.Module.floatTreeCond\000"
 .globl rt_data_rt_alloc_name_8737
 rt_data_rt_alloc_name_8737:
-  .ascii "Vuna.Target.Native.Module.getLocal\000"
+  .ascii "Vuna.Target.Native.Module.floatTree\000"
 .globl rt_data_rt_alloc_name_8738
 rt_data_rt_alloc_name_8738:
-  .ascii "Vuna.Target.Native.Module.setObjFromSlot\000"
+  .ascii "Vuna.Target.Native.Module.floatTreeBin\000"
 .globl rt_data_rt_alloc_name_8739
 rt_data_rt_alloc_name_8739:
-  .ascii "Vuna.Target.Native.Module.setObjFromSlotFresh\000"
+  .ascii "Vuna.Target.Native.Module.floatTreeApp\000"
 .globl rt_data_rt_alloc_name_8740
 rt_data_rt_alloc_name_8740:
-  .ascii "Vuna.Target.Native.Module.storeCapsAt\000"
+  .ascii "Vuna.Target.Native.Module.floatTreeLeafApp\000"
 .globl rt_data_rt_alloc_name_8741
 rt_data_rt_alloc_name_8741:
-  .ascii "Vuna.Target.Native.Module.setObjImm\000"
+  .ascii "Vuna.Target.Native.Module.floatTreeUn\000"
 .globl rt_data_rt_alloc_name_8742
 rt_data_rt_alloc_name_8742:
-  .ascii "Vuna.Target.Native.Module.getObjField\000"
+  .ascii "Vuna.Target.Native.Module.floatTreeIntoXmm0\000"
 .globl rt_data_rt_alloc_name_8743
 rt_data_rt_alloc_name_8743:
-  .ascii "Vuna.Target.Native.Module.inlineAllocClass\000"
+  .ascii "Vuna.Target.Native.Module.floatTreeInline\000"
 .globl rt_data_rt_alloc_name_8744
 rt_data_rt_alloc_name_8744:
-  .ascii "Vuna.Target.Native.Module.classAtLeast\000"
+  .ascii "Vuna.Target.Native.Module.floatTreeOf\000"
 .globl rt_data_rt_alloc_name_8745
 rt_data_rt_alloc_name_8745:
-  .ascii "Vuna.Target.Native.Module.classOfPayload\000"
+  .ascii "Vuna.Target.Native.Module.listLengthI\000"
 .globl rt_data_rt_alloc_name_8746
 rt_data_rt_alloc_name_8746:
-  .ascii "Vuna.Target.Native.Module.tailZero\000"
+  .ascii "Vuna.Target.Native.Module.lastIsTerminal\000"
 .globl rt_data_rt_alloc_name_8747
 rt_data_rt_alloc_name_8747:
-  .ascii "Vuna.Target.Native.Module.genAlloc\000"
+  .ascii "Vuna.Target.Native.Module.hasCallInstr\000"
 .globl rt_data_rt_alloc_name_8748
 rt_data_rt_alloc_name_8748:
-  .ascii "Vuna.Target.Native.Module.storeSlotFields\000"
+  .ascii "Vuna.Target.Native.Module.setLocal\000"
 .globl rt_data_rt_alloc_name_8749
 rt_data_rt_alloc_name_8749:
-  .ascii "Vuna.Target.Native.Module.zeroFieldTagZero\000"
+  .ascii "Vuna.Target.Native.Module.getLocal\000"
 .globl rt_data_rt_alloc_name_8750
 rt_data_rt_alloc_name_8750:
-  .ascii "Vuna.Target.Native.Module.genCtorFinish\000"
+  .ascii "Vuna.Target.Native.Module.setObjFromSlot\000"
 .globl rt_data_rt_alloc_name_8751
 rt_data_rt_alloc_name_8751:
-  .ascii "Vuna.Target.Native.Module.genRecordFinish\000"
+  .ascii "Vuna.Target.Native.Module.setObjFromSlotFresh\000"
 .globl rt_data_rt_alloc_name_8752
 rt_data_rt_alloc_name_8752:
-  .ascii "Vuna.Target.Native.Module.genProjFinish\000"
+  .ascii "Vuna.Target.Native.Module.storeCapsAt\000"
 .globl rt_data_rt_alloc_name_8753
 rt_data_rt_alloc_name_8753:
-  .ascii "Vuna.Target.Native.Module.lookupFieldIr\000"
+  .ascii "Vuna.Target.Native.Module.setObjImm\000"
 .globl rt_data_rt_alloc_name_8754
 rt_data_rt_alloc_name_8754:
-  .ascii "Vuna.Target.Native.Module.caseFamilyOfAlts\000"
+  .ascii "Vuna.Target.Native.Module.getObjField\000"
 .globl rt_data_rt_alloc_name_8755
 rt_data_rt_alloc_name_8755:
-  .ascii "Vuna.Target.Native.Module.caseFamilyOf\000"
+  .ascii "Vuna.Target.Native.Module.inlineAllocClass\000"
 .globl rt_data_rt_alloc_name_8756
 rt_data_rt_alloc_name_8756:
-  .ascii "Vuna.Target.Native.Module.findCatchAll\000"
+  .ascii "Vuna.Target.Native.Module.classAtLeast\000"
 .globl rt_data_rt_alloc_name_8757
 rt_data_rt_alloc_name_8757:
-  .ascii "Vuna.Target.Native.Module.trapImpossible\000"
+  .ascii "Vuna.Target.Native.Module.classOfPayload\000"
 .globl rt_data_rt_alloc_name_8758
 rt_data_rt_alloc_name_8758:
-  .ascii "Vuna.Target.Native.Module.bindFields\000"
+  .ascii "Vuna.Target.Native.Module.tailZero\000"
 .globl rt_data_rt_alloc_name_8759
 rt_data_rt_alloc_name_8759:
-  .ascii "Vuna.Target.Native.Module.hasNatBranch\000"
+  .ascii "Vuna.Target.Native.Module.genAlloc\000"
 .globl rt_data_rt_alloc_name_8760
 rt_data_rt_alloc_name_8760:
-  .ascii "Vuna.Target.Native.Module.normalizedSlot\000"
+  .ascii "Vuna.Target.Native.Module.storeSlotFields\000"
 .globl rt_data_rt_alloc_name_8761
 rt_data_rt_alloc_name_8761:
-  .ascii "Vuna.Target.Native.Module.natScrutSlot\000"
+  .ascii "Vuna.Target.Native.Module.zeroFieldTagZero\000"
 .globl rt_data_rt_alloc_name_8762
 rt_data_rt_alloc_name_8762:
-  .ascii "Vuna.Target.Native.Module.binderReadCount\000"
+  .ascii "Vuna.Target.Native.Module.genCtorFinish\000"
 .globl rt_data_rt_alloc_name_8763
 rt_data_rt_alloc_name_8763:
-  .ascii "Vuna.Target.Native.Module.natPredSlot\000"
+  .ascii "Vuna.Target.Native.Module.genRecordFinish\000"
 .globl rt_data_rt_alloc_name_8764
 rt_data_rt_alloc_name_8764:
-  .ascii "Vuna.Target.Native.Module.slotsOfBinders\000"
+  .ascii "Vuna.Target.Native.Module.genProjFinish\000"
 .globl rt_data_rt_alloc_name_8765
 rt_data_rt_alloc_name_8765:
-  .ascii "Vuna.Target.Native.Module.bindArgsGo\000"
+  .ascii "Vuna.Target.Native.Module.lookupFieldIr\000"
 .globl rt_data_rt_alloc_name_8766
 rt_data_rt_alloc_name_8766:
-  .ascii "Vuna.Target.Native.Module.genArgs\000"
+  .ascii "Vuna.Target.Native.Module.caseFamilyOfAlts\000"
 .globl rt_data_rt_alloc_name_8767
 rt_data_rt_alloc_name_8767:
-  .ascii "Vuna.Target.Native.Module.genSaturatedCall\000"
+  .ascii "Vuna.Target.Native.Module.caseFamilyOf\000"
 .globl rt_data_rt_alloc_name_8768
 rt_data_rt_alloc_name_8768:
-  .ascii "Vuna.Target.Native.Module.genTailCall\000"
+  .ascii "Vuna.Target.Native.Module.findCatchAll\000"
 .globl rt_data_rt_alloc_name_8769
 rt_data_rt_alloc_name_8769:
-  .ascii "Vuna.Target.Native.Module.genApplyHead\000"
+  .ascii "Vuna.Target.Native.Module.trapImpossible\000"
 .globl rt_data_rt_alloc_name_8770
 rt_data_rt_alloc_name_8770:
-  .ascii "Vuna.Target.Native.Module.genSelfTailCall\000"
+  .ascii "Vuna.Target.Native.Module.bindFields\000"
 .globl rt_data_rt_alloc_name_8771
 rt_data_rt_alloc_name_8771:
-  .ascii "Vuna.Target.Native.Module.genSelfFloatArg\000"
+  .ascii "Vuna.Target.Native.Module.hasNatBranch\000"
 .globl rt_data_rt_alloc_name_8772
 rt_data_rt_alloc_name_8772:
-  .ascii "Vuna.Target.Native.Module.genSelfArgs\000"
+  .ascii "Vuna.Target.Native.Module.normalizedSlot\000"
 .globl rt_data_rt_alloc_name_8773
 rt_data_rt_alloc_name_8773:
-  .ascii "Vuna.Target.Native.Module.genKnownApply\000"
+  .ascii "Vuna.Target.Native.Module.natScrutSlot\000"
 .globl rt_data_rt_alloc_name_8774
 rt_data_rt_alloc_name_8774:
-  .ascii "Vuna.Target.Native.Module.genGlobalCall\000"
+  .ascii "Vuna.Target.Native.Module.binderReadCount\000"
 .globl rt_data_rt_alloc_name_8775
 rt_data_rt_alloc_name_8775:
-  .ascii "Vuna.Target.Native.Module.genNatSuccCall\000"
+  .ascii "Vuna.Target.Native.Module.natPredSlot\000"
 .globl rt_data_rt_alloc_name_8776
 rt_data_rt_alloc_name_8776:
-  .ascii "Vuna.Target.Native.Module.genRtApp\000"
+  .ascii "Vuna.Target.Native.Module.slotsOfBinders\000"
 .globl rt_data_rt_alloc_name_8777
 rt_data_rt_alloc_name_8777:
-  .ascii "Vuna.Target.Native.Module.genRtValueCall\000"
+  .ascii "Vuna.Target.Native.Module.bindArgsGo\000"
 .globl rt_data_rt_alloc_name_8778
 rt_data_rt_alloc_name_8778:
-  .ascii "Vuna.Target.Native.Module.genRtValueCallFallback\000"
+  .ascii "Vuna.Target.Native.Module.genArgs\000"
 .globl rt_data_rt_alloc_name_8779
 rt_data_rt_alloc_name_8779:
-  .ascii "Vuna.Target.Native.Module.genConcatMany\000"
+  .ascii "Vuna.Target.Native.Module.genSaturatedCall\000"
 .globl rt_data_rt_alloc_name_8780
 rt_data_rt_alloc_name_8780:
-  .ascii "Vuna.Target.Native.Module.genConcatRest\000"
+  .ascii "Vuna.Target.Native.Module.genTailCall\000"
 .globl rt_data_rt_alloc_name_8781
 rt_data_rt_alloc_name_8781:
-  .ascii "Vuna.Target.Native.Module.genEffThunk\000"
+  .ascii "Vuna.Target.Native.Module.genApplyHead\000"
 .globl rt_data_rt_alloc_name_8782
 rt_data_rt_alloc_name_8782:
-  .ascii "Vuna.Target.Native.Module.genExpr\000"
+  .ascii "Vuna.Target.Native.Module.genSelfTailCall\000"
 .globl rt_data_rt_alloc_name_8783
 rt_data_rt_alloc_name_8783:
-  .ascii "Vuna.Target.Native.Module.genExprAt\000"
+  .ascii "Vuna.Target.Native.Module.genSelfFloatArg\000"
 .globl rt_data_rt_alloc_name_8784
 rt_data_rt_alloc_name_8784:
-  .ascii "Vuna.Target.Native.Module.genBoolChain\000"
+  .ascii "Vuna.Target.Native.Module.genSelfArgs\000"
 .globl rt_data_rt_alloc_name_8785
 rt_data_rt_alloc_name_8785:
-  .ascii "Vuna.Target.Native.Module.genLamApp\000"
+  .ascii "Vuna.Target.Native.Module.genKnownApply\000"
 .globl rt_data_rt_alloc_name_8786
 rt_data_rt_alloc_name_8786:
-  .ascii "Vuna.Target.Native.Module.genApp\000"
+  .ascii "Vuna.Target.Native.Module.genGlobalCall\000"
 .globl rt_data_rt_alloc_name_8787
 rt_data_rt_alloc_name_8787:
-  .ascii "Vuna.Target.Native.Module.genSwitch\000"
+  .ascii "Vuna.Target.Native.Module.genNatSuccCall\000"
 .globl rt_data_rt_alloc_name_8788
 rt_data_rt_alloc_name_8788:
-  .ascii "Vuna.Target.Native.Module.genSwitchArms\000"
+  .ascii "Vuna.Target.Native.Module.genRtApp\000"
 .globl rt_data_rt_alloc_name_8789
 rt_data_rt_alloc_name_8789:
-  .ascii "Vuna.Target.Native.Module.genLamValue\000"
+  .ascii "Vuna.Target.Native.Module.genRtValueCall\000"
 .globl rt_data_rt_alloc_name_8790
 rt_data_rt_alloc_name_8790:
-  .ascii "Vuna.Target.Native.Module.genCtor\000"
+  .ascii "Vuna.Target.Native.Module.genRtValueCallFallback\000"
 .globl rt_data_rt_alloc_name_8791
 rt_data_rt_alloc_name_8791:
-  .ascii "Vuna.Target.Native.Module.genCtorGo\000"
+  .ascii "Vuna.Target.Native.Module.genConcatMany\000"
 .globl rt_data_rt_alloc_name_8792
 rt_data_rt_alloc_name_8792:
-  .ascii "Vuna.Target.Native.Module.genRecord\000"
+  .ascii "Vuna.Target.Native.Module.genConcatRest\000"
 .globl rt_data_rt_alloc_name_8793
 rt_data_rt_alloc_name_8793:
-  .ascii "Vuna.Target.Native.Module.genProj\000"
+  .ascii "Vuna.Target.Native.Module.genEffThunk\000"
 .globl rt_data_rt_alloc_name_8794
 rt_data_rt_alloc_name_8794:
-  .ascii "Vuna.Target.Native.Module.genRecUpd\000"
+  .ascii "Vuna.Target.Native.Module.genExpr\000"
 .globl rt_data_rt_alloc_name_8795
 rt_data_rt_alloc_name_8795:
-  .ascii "Vuna.Target.Native.Module.genRecUpdStart\000"
+  .ascii "Vuna.Target.Native.Module.genExprAt\000"
 .globl rt_data_rt_alloc_name_8796
 rt_data_rt_alloc_name_8796:
-  .ascii "Vuna.Target.Native.Module.genUpdFields\000"
+  .ascii "Vuna.Target.Native.Module.genBoolChain\000"
 .globl rt_data_rt_alloc_name_8797
 rt_data_rt_alloc_name_8797:
-  .ascii "Vuna.Target.Native.Module.genCase\000"
+  .ascii "Vuna.Target.Native.Module.genLamApp\000"
 .globl rt_data_rt_alloc_name_8798
 rt_data_rt_alloc_name_8798:
-  .ascii "Vuna.Target.Native.Module.genCaseAlts\000"
+  .ascii "Vuna.Target.Native.Module.genApp\000"
 .globl rt_data_rt_alloc_name_8799
 rt_data_rt_alloc_name_8799:
-  .ascii "Vuna.Target.Native.Module.genDefault\000"
+  .ascii "Vuna.Target.Native.Module.genSwitch\000"
 .globl rt_data_rt_alloc_name_8800
 rt_data_rt_alloc_name_8800:
-  .ascii "Vuna.Target.Native.Module.genArm\000"
+  .ascii "Vuna.Target.Native.Module.genSwitchArms\000"
 .globl rt_data_rt_alloc_name_8801
 rt_data_rt_alloc_name_8801:
-  .ascii "Vuna.Target.Native.Module.genVariantAlts\000"
+  .ascii "Vuna.Target.Native.Module.genLamValue\000"
 .globl rt_data_rt_alloc_name_8802
 rt_data_rt_alloc_name_8802:
-  .ascii "Vuna.Target.Native.Module.genVariantAltsGo\000"
+  .ascii "Vuna.Target.Native.Module.genCtor\000"
 .globl rt_data_rt_alloc_name_8803
 rt_data_rt_alloc_name_8803:
-  .ascii "Vuna.Target.Native.Module.genVariantArm\000"
+  .ascii "Vuna.Target.Native.Module.genCtorGo\000"
 .globl rt_data_rt_alloc_name_8804
 rt_data_rt_alloc_name_8804:
-  .ascii "Vuna.Target.Native.Module.genRecordAlts\000"
+  .ascii "Vuna.Target.Native.Module.genRecord\000"
 .globl rt_data_rt_alloc_name_8805
 rt_data_rt_alloc_name_8805:
-  .ascii "Vuna.Target.Native.Module.genNatArm\000"
+  .ascii "Vuna.Target.Native.Module.genProj\000"
 .globl rt_data_rt_alloc_name_8806
 rt_data_rt_alloc_name_8806:
-  .ascii "Vuna.Target.Native.Module.genNatCase\000"
+  .ascii "Vuna.Target.Native.Module.genRecUpd\000"
 .globl rt_data_rt_alloc_name_8807
 rt_data_rt_alloc_name_8807:
-  .ascii "Vuna.Target.Native.Module.genNatCaseAt\000"
+  .ascii "Vuna.Target.Native.Module.genRecUpdStart\000"
 .globl rt_data_rt_alloc_name_8808
 rt_data_rt_alloc_name_8808:
-  .ascii "Vuna.Target.Native.Module.bindArgs\000"
+  .ascii "Vuna.Target.Native.Module.genUpdFields\000"
 .globl rt_data_rt_alloc_name_8809
 rt_data_rt_alloc_name_8809:
-  .ascii "Vuna.Target.Native.Module.resolveAliasIn\000"
+  .ascii "Vuna.Target.Native.Module.genCase\000"
 .globl rt_data_rt_alloc_name_8810
 rt_data_rt_alloc_name_8810:
-  .ascii "Vuna.Target.Native.Module.resolveAliasStep\000"
+  .ascii "Vuna.Target.Native.Module.genCaseAlts\000"
 .globl rt_data_rt_alloc_name_8811
 rt_data_rt_alloc_name_8811:
-  .ascii "Vuna.Target.Native.Module.resolveAlt\000"
+  .ascii "Vuna.Target.Native.Module.genDefault\000"
 .globl rt_data_rt_alloc_name_8812
 rt_data_rt_alloc_name_8812:
-  .ascii "Vuna.Target.Native.Module.resolveAltM\000"
+  .ascii "Vuna.Target.Native.Module.genArm\000"
 .globl rt_data_rt_alloc_name_8813
 rt_data_rt_alloc_name_8813:
-  .ascii "Vuna.Target.Native.Module.resolveDefAliases\000"
+  .ascii "Vuna.Target.Native.Module.genVariantAlts\000"
 .globl rt_data_rt_alloc_name_8814
 rt_data_rt_alloc_name_8814:
-  .ascii "Vuna.Target.Native.Module.resolveAliasDefs\000"
+  .ascii "Vuna.Target.Native.Module.genVariantAltsGo\000"
 .globl rt_data_rt_alloc_name_8815
 rt_data_rt_alloc_name_8815:
-  .ascii "Vuna.Target.Native.Module.selfTailFuel\000"
+  .ascii "Vuna.Target.Native.Module.genVariantArm\000"
 .globl rt_data_rt_alloc_name_8816
 rt_data_rt_alloc_name_8816:
-  .ascii "Vuna.Target.Native.Module.selfTailOf\000"
+  .ascii "Vuna.Target.Native.Module.genRecordAlts\000"
 .globl rt_data_rt_alloc_name_8817
 rt_data_rt_alloc_name_8817:
-  .ascii "Vuna.Target.Native.Module.loopRotateOf\000"
+  .ascii "Vuna.Target.Native.Module.genNatArm\000"
 .globl rt_data_rt_alloc_name_8818
 rt_data_rt_alloc_name_8818:
-  .ascii "Vuna.Target.Native.Module.dropLastSelfJump\000"
+  .ascii "Vuna.Target.Native.Module.genNatCase\000"
 .globl rt_data_rt_alloc_name_8819
 rt_data_rt_alloc_name_8819:
-  .ascii "Vuna.Target.Native.Module.loopAlignLimit\000"
+  .ascii "Vuna.Target.Native.Module.genNatCaseAt\000"
 .globl rt_data_rt_alloc_name_8820
 rt_data_rt_alloc_name_8820:
-  .ascii "Vuna.Target.Native.Module.alignSmallLoop\000"
+  .ascii "Vuna.Target.Native.Module.bindArgs\000"
 .globl rt_data_rt_alloc_name_8821
 rt_data_rt_alloc_name_8821:
-  .ascii "Vuna.Target.Native.Module.genLoopBody\000"
+  .ascii "Vuna.Target.Native.Module.resolveAliasIn\000"
 .globl rt_data_rt_alloc_name_8822
 rt_data_rt_alloc_name_8822:
-  .ascii "Vuna.Target.Native.Module.defUsesThread\000"
+  .ascii "Vuna.Target.Native.Module.resolveAliasStep\000"
 .globl rt_data_rt_alloc_name_8823
 rt_data_rt_alloc_name_8823:
-  .ascii "Vuna.Target.Native.Module.defsUseThread\000"
+  .ascii "Vuna.Target.Native.Module.resolveAlt\000"
 .globl rt_data_rt_alloc_name_8824
 rt_data_rt_alloc_name_8824:
-  .ascii "Vuna.Target.Native.Module.idxOfName\000"
+  .ascii "Vuna.Target.Native.Module.resolveAltM\000"
 .globl rt_data_rt_alloc_name_8825
 rt_data_rt_alloc_name_8825:
-  .ascii "Vuna.Target.Native.Module.genDefFunc\000"
+  .ascii "Vuna.Target.Native.Module.resolveDefAliases\000"
 .globl rt_data_rt_alloc_name_8826
 rt_data_rt_alloc_name_8826:
-  .ascii "Vuna.Target.Native.Module.labelCountOf\000"
+  .ascii "Vuna.Target.Native.Module.resolveAliasDefs\000"
 .globl rt_data_rt_alloc_name_8827
 rt_data_rt_alloc_name_8827:
-  .ascii "Vuna.Target.Native.Module.putLabelCount\000"
+  .ascii "Vuna.Target.Native.Module.selfTailFuel\000"
 .globl rt_data_rt_alloc_name_8828
 rt_data_rt_alloc_name_8828:
-  .ascii "Vuna.Target.Native.Module.genDefs\000"
+  .ascii "Vuna.Target.Native.Module.selfTailOf\000"
 .globl rt_data_rt_alloc_name_8829
 rt_data_rt_alloc_name_8829:
-  .ascii "Vuna.Target.Native.Module.pureRtLabels\000"
+  .ascii "Vuna.Target.Native.Module.loopRotateOf\000"
 .globl rt_data_rt_alloc_name_8830
 rt_data_rt_alloc_name_8830:
-  .ascii "Vuna.Target.Native.Module.rtMayAllocate\000"
+  .ascii "Vuna.Target.Native.Module.dropLastSelfJump\000"
 .globl rt_data_rt_alloc_name_8831
 rt_data_rt_alloc_name_8831:
-  .ascii "Vuna.Target.Native.Module.appMayAllocate\000"
+  .ascii "Vuna.Target.Native.Module.loopAlignLimit\000"
 .globl rt_data_rt_alloc_name_8832
 rt_data_rt_alloc_name_8832:
-  .ascii "Vuna.Target.Native.Module.irMayAllocate\000"
+  .ascii "Vuna.Target.Native.Module.alignSmallLoop\000"
 .globl rt_data_rt_alloc_name_8833
 rt_data_rt_alloc_name_8833:
-  .ascii "Vuna.Target.Native.Module.anyMayAllocate\000"
+  .ascii "Vuna.Target.Native.Module.genLoopBody\000"
 .globl rt_data_rt_alloc_name_8834
 rt_data_rt_alloc_name_8834:
-  .ascii "Vuna.Target.Native.Module.anyMayAllocateAlts\000"
+  .ascii "Vuna.Target.Native.Module.defUsesThread\000"
 .globl rt_data_rt_alloc_name_8835
 rt_data_rt_alloc_name_8835:
-  .ascii "Vuna.Target.Native.Module.mayAllocateAltM\000"
+  .ascii "Vuna.Target.Native.Module.defsUseThread\000"
 .globl rt_data_rt_alloc_name_8836
 rt_data_rt_alloc_name_8836:
-  .ascii "Vuna.Target.Native.Module.defMayAllocateDirectly\000"
+  .ascii "Vuna.Target.Native.Module.idxOfName\000"
 .globl rt_data_rt_alloc_name_8837
 rt_data_rt_alloc_name_8837:
-  .ascii "Vuna.Target.Native.Module.allocatingDefNames\000"
+  .ascii "Vuna.Target.Native.Module.genDefFunc\000"
 .globl rt_data_rt_alloc_name_8838
 rt_data_rt_alloc_name_8838:
-  .ascii "Vuna.Target.Native.Module.recursiveDefNames\000"
+  .ascii "Vuna.Target.Native.Module.labelCountOf\000"
 .globl rt_data_rt_alloc_name_8839
 rt_data_rt_alloc_name_8839:
-  .ascii "Vuna.Target.Native.Module.dedupeFuncs\000"
+  .ascii "Vuna.Target.Native.Module.putLabelCount\000"
 .globl rt_data_rt_alloc_name_8840
 rt_data_rt_alloc_name_8840:
-  .ascii "Vuna.Target.Native.Module.dedupeClosures\000"
+  .ascii "Vuna.Target.Native.Module.genDefs\000"
 .globl rt_data_rt_alloc_name_8841
 rt_data_rt_alloc_name_8841:
-  .ascii "Vuna.Target.Native.Module.operandLabelRefs\000"
+  .ascii "Vuna.Target.Native.Module.pureRtLabels\000"
 .globl rt_data_rt_alloc_name_8842
 rt_data_rt_alloc_name_8842:
-  .ascii "Vuna.Target.Native.Module.instrLabelRefs\000"
+  .ascii "Vuna.Target.Native.Module.rtMayAllocate\000"
 .globl rt_data_rt_alloc_name_8843
 rt_data_rt_alloc_name_8843:
-  .ascii "Vuna.Target.Native.Module.instrCallRefs\000"
+  .ascii "Vuna.Target.Native.Module.appMayAllocate\000"
 .globl rt_data_rt_alloc_name_8844
 rt_data_rt_alloc_name_8844:
-  .ascii "Vuna.Target.Native.Module.instrIndirect\000"
+  .ascii "Vuna.Target.Native.Module.irMayAllocate\000"
 .globl rt_data_rt_alloc_name_8845
 rt_data_rt_alloc_name_8845:
-  .ascii "Vuna.Target.Native.Module.funcLabelRefs\000"
+  .ascii "Vuna.Target.Native.Module.anyMayAllocate\000"
 .globl rt_data_rt_alloc_name_8846
 rt_data_rt_alloc_name_8846:
-  .ascii "Vuna.Target.Native.Module.funcCallRefs\000"
+  .ascii "Vuna.Target.Native.Module.anyMayAllocateAlts\000"
 .globl rt_data_rt_alloc_name_8847
 rt_data_rt_alloc_name_8847:
-  .ascii "Vuna.Target.Native.Module.funcHasIndirect\000"
+  .ascii "Vuna.Target.Native.Module.mayAllocateAltM\000"
 .globl rt_data_rt_alloc_name_8848
 rt_data_rt_alloc_name_8848:
-  .ascii "Vuna.Target.Native.Module.instrScratchAccess\000"
+  .ascii "Vuna.Target.Native.Module.defMayAllocateDirectly\000"
 .globl rt_data_rt_alloc_name_8849
 rt_data_rt_alloc_name_8849:
-  .ascii "Vuna.Target.Native.Module.funcScratchAccess\000"
+  .ascii "Vuna.Target.Native.Module.allocatingDefNames\000"
 .globl rt_data_rt_alloc_name_8850
 rt_data_rt_alloc_name_8850:
-  .ascii "Vuna.Target.Native.Module.funcsScratchAccess\000"
+  .ascii "Vuna.Target.Native.Module.recursiveDefNames\000"
 .globl rt_data_rt_alloc_name_8851
 rt_data_rt_alloc_name_8851:
-  .ascii "Vuna.Target.Native.Module.funcsWithLabelIn\000"
+  .ascii "Vuna.Target.Native.Module.dedupeFuncs\000"
 .globl rt_data_rt_alloc_name_8852
 rt_data_rt_alloc_name_8852:
-  .ascii "Vuna.Target.Native.Module.labelTblOf\000"
+  .ascii "Vuna.Target.Native.Module.dedupeClosures\000"
 .globl rt_data_rt_alloc_name_8853
 rt_data_rt_alloc_name_8853:
-  .ascii "Vuna.Target.Native.Module.refEdgeCount\000"
+  .ascii "Vuna.Target.Native.Module.operandLabelRefs\000"
 .globl rt_data_rt_alloc_name_8854
 rt_data_rt_alloc_name_8854:
-  .ascii "Vuna.Target.Native.Module.closeLabels\000"
+  .ascii "Vuna.Target.Native.Module.instrLabelRefs\000"
 .globl rt_data_rt_alloc_name_8855
 rt_data_rt_alloc_name_8855:
-  .ascii "Vuna.Target.Native.Module.reachFuncLabels\000"
+  .ascii "Vuna.Target.Native.Module.instrCallRefs\000"
 .globl rt_data_rt_alloc_name_8856
 rt_data_rt_alloc_name_8856:
-  .ascii "Vuna.Target.Native.Module.insertGroupMembers\000"
+  .ascii "Vuna.Target.Native.Module.instrIndirect\000"
 .globl rt_data_rt_alloc_name_8857
 rt_data_rt_alloc_name_8857:
-  .ascii "Vuna.Target.Native.Module.groupIndexTbl\000"
+  .ascii "Vuna.Target.Native.Module.funcLabelRefs\000"
 .globl rt_data_rt_alloc_name_8858
 rt_data_rt_alloc_name_8858:
-  .ascii "Vuna.Target.Native.Module.memGroup\000"
+  .ascii "Vuna.Target.Native.Module.funcCallRefs\000"
 .globl rt_data_rt_alloc_name_8859
 rt_data_rt_alloc_name_8859:
-  .ascii "Vuna.Target.Native.Module.callEdgeInGroup\000"
+  .ascii "Vuna.Target.Native.Module.funcHasIndirect\000"
 .globl rt_data_rt_alloc_name_8860
 rt_data_rt_alloc_name_8860:
-  .ascii "Vuna.Target.Native.Module.liveCallCycle\000"
+  .ascii "Vuna.Target.Native.Module.instrScratchAccess\000"
 .globl rt_data_rt_alloc_name_8861
 rt_data_rt_alloc_name_8861:
-  .ascii "Vuna.Target.Native.Module.callCycleIn\000"
+  .ascii "Vuna.Target.Native.Module.funcScratchAccess\000"
 .globl rt_data_rt_alloc_name_8862
 rt_data_rt_alloc_name_8862:
-  .ascii "Vuna.Target.Native.Module.hasCallCycle\000"
+  .ascii "Vuna.Target.Native.Module.funcsScratchAccess\000"
 .globl rt_data_rt_alloc_name_8863
 rt_data_rt_alloc_name_8863:
-  .ascii "Vuna.Target.Native.Module.touchesHeapPtr\000"
+  .ascii "Vuna.Target.Native.Module.funcsWithLabelIn\000"
 .globl rt_data_rt_alloc_name_8864
 rt_data_rt_alloc_name_8864:
-  .ascii "Vuna.Target.Native.Module.anyFuncIndirect\000"
+  .ascii "Vuna.Target.Native.Module.labelTblOf\000"
 .globl rt_data_rt_alloc_name_8865
 rt_data_rt_alloc_name_8865:
-  .ascii "Vuna.Target.Native.Module.initNeeds\000"
+  .ascii "Vuna.Target.Native.Module.refEdgeCount\000"
 .globl rt_data_rt_alloc_name_8866
 rt_data_rt_alloc_name_8866:
-  .ascii "Vuna.Target.Native.Module.entryShowKind\000"
+  .ascii "Vuna.Target.Native.Module.closeLabels\000"
 .globl rt_data_rt_alloc_name_8867
 rt_data_rt_alloc_name_8867:
-  .ascii "Vuna.Target.Native.Module.startFunc\000"
+  .ascii "Vuna.Target.Native.Module.reachFuncLabels\000"
 .globl rt_data_rt_alloc_name_8868
 rt_data_rt_alloc_name_8868:
-  .ascii "Vuna.Target.Native.Module.nlistMaxArityOf\000"
+  .ascii "Vuna.Target.Native.Module.insertGroupMembers\000"
 .globl rt_data_rt_alloc_name_8869
 rt_data_rt_alloc_name_8869:
-  .ascii "Vuna.Target.Native.Module.nlistDescOf\000"
+  .ascii "Vuna.Target.Native.Module.groupIndexTbl\000"
 .globl rt_data_rt_alloc_name_8870
 rt_data_rt_alloc_name_8870:
-  .ascii "Vuna.Target.Native.Module.mapRetToLocal\000"
+  .ascii "Vuna.Target.Native.Module.memGroup\000"
 .globl rt_data_rt_alloc_name_8871
 rt_data_rt_alloc_name_8871:
-  .ascii "Vuna.Target.Native.Module.bridgeFn\000"
+  .ascii "Vuna.Target.Native.Module.callEdgeInGroup\000"
 .globl rt_data_rt_alloc_name_8872
 rt_data_rt_alloc_name_8872:
-  .ascii "Vuna.Target.Native.Module.bridgeFnExits\000"
+  .ascii "Vuna.Target.Native.Module.liveCallCycle\000"
 .globl rt_data_rt_alloc_name_8873
 rt_data_rt_alloc_name_8873:
-  .ascii "Vuna.Target.Native.Module.nlistCellBytes\000"
+  .ascii "Vuna.Target.Native.Module.callCycleIn\000"
 .globl rt_data_rt_alloc_name_8874
 rt_data_rt_alloc_name_8874:
-  .ascii "Vuna.Target.Native.Module.getArgsFn\000"
+  .ascii "Vuna.Target.Native.Module.hasCallCycle\000"
 .globl rt_data_rt_alloc_name_8875
 rt_data_rt_alloc_name_8875:
-  .ascii "Vuna.Target.Native.Module.insertSortedFn\000"
+  .ascii "Vuna.Target.Native.Module.touchesHeapPtr\000"
 .globl rt_data_rt_alloc_name_8876
 rt_data_rt_alloc_name_8876:
-  .ascii "Vuna.Target.Native.Module.sortListFn\000"
+  .ascii "Vuna.Target.Native.Module.anyFuncIndirect\000"
 .globl rt_data_rt_alloc_name_8877
 rt_data_rt_alloc_name_8877:
-  .ascii "Vuna.Target.Native.Module.buildCmdFn\000"
+  .ascii "Vuna.Target.Native.Module.initNeeds\000"
 .globl rt_data_rt_alloc_name_8878
 rt_data_rt_alloc_name_8878:
-  .ascii "Vuna.Target.Native.Module.tryRunInFn\000"
+  .ascii "Vuna.Target.Native.Module.entryShowKind\000"
 .globl rt_data_rt_alloc_name_8879
 rt_data_rt_alloc_name_8879:
-  .ascii "Vuna.Target.Native.Module.spawnSelfFn\000"
+  .ascii "Vuna.Target.Native.Module.startFunc\000"
 .globl rt_data_rt_alloc_name_8880
 rt_data_rt_alloc_name_8880:
-  .ascii "Vuna.Target.Native.Module.spawnPipedFn\000"
+  .ascii "Vuna.Target.Native.Module.nlistMaxArityOf\000"
 .globl rt_data_rt_alloc_name_8881
 rt_data_rt_alloc_name_8881:
-  .ascii "Vuna.Target.Native.Module.spawnPtyFn\000"
+  .ascii "Vuna.Target.Native.Module.nlistDescOf\000"
 .globl rt_data_rt_alloc_name_8882
 rt_data_rt_alloc_name_8882:
-  .ascii "Vuna.Target.Native.Module.tryReadDirFn\000"
+  .ascii "Vuna.Target.Native.Module.mapRetToLocal\000"
 .globl rt_data_rt_alloc_name_8883
 rt_data_rt_alloc_name_8883:
-  .ascii "Vuna.Target.Native.Module.strUnpackFn\000"
+  .ascii "Vuna.Target.Native.Module.bridgeFn\000"
 .globl rt_data_rt_alloc_name_8884
 rt_data_rt_alloc_name_8884:
-  .ascii "Vuna.Target.Native.Module.strPackFn\000"
+  .ascii "Vuna.Target.Native.Module.bridgeFnExits\000"
 .globl rt_data_rt_alloc_name_8885
 rt_data_rt_alloc_name_8885:
-  .ascii "Vuna.Target.Native.Module.strConcatManyFn\000"
+  .ascii "Vuna.Target.Native.Module.nlistCellBytes\000"
 .globl rt_data_rt_alloc_name_8886
 rt_data_rt_alloc_name_8886:
-  .ascii "Vuna.Target.Native.Module.arrayFromListFn\000"
+  .ascii "Vuna.Target.Native.Module.getArgsFn\000"
 .globl rt_data_rt_alloc_name_8887
 rt_data_rt_alloc_name_8887:
-  .ascii "Vuna.Target.Native.Module.arrayToListFn\000"
+  .ascii "Vuna.Target.Native.Module.insertSortedFn\000"
 .globl rt_data_rt_alloc_name_8888
 rt_data_rt_alloc_name_8888:
-  .ascii "Vuna.Target.Native.Module.strArgAtFn\000"
+  .ascii "Vuna.Target.Native.Module.sortListFn\000"
 .globl rt_data_rt_alloc_name_8889
 rt_data_rt_alloc_name_8889:
-  .ascii "Vuna.Target.Native.Module.strSubstTemplateFn\000"
+  .ascii "Vuna.Target.Native.Module.buildCmdFn\000"
 .globl rt_data_rt_alloc_name_8890
 rt_data_rt_alloc_name_8890:
-  .ascii "Vuna.Target.Native.Module.nativeBridgeFuncs\000"
+  .ascii "Vuna.Target.Native.Module.tryRunInFn\000"
 .globl rt_data_rt_alloc_name_8891
 rt_data_rt_alloc_name_8891:
-  .ascii "Vuna.Target.Native.Module.chainChecks\000"
+  .ascii "Vuna.Target.Native.Module.spawnSelfFn\000"
 .globl rt_data_rt_alloc_name_8892
 rt_data_rt_alloc_name_8892:
-  .ascii "Vuna.Target.Native.Module.withStageChecks\000"
+  .ascii "Vuna.Target.Native.Module.spawnPipedFn\000"
 .globl rt_data_rt_alloc_name_8893
 rt_data_rt_alloc_name_8893:
-  .ascii "Vuna.Target.Native.Module.stageDefs\000"
+  .ascii "Vuna.Target.Native.Module.spawnPtyFn\000"
 .globl rt_data_rt_alloc_name_8894
 rt_data_rt_alloc_name_8894:
-  .ascii "Vuna.Target.Native.Module.isEffectOpSym\000"
+  .ascii "Vuna.Target.Native.Module.tryReadDirFn\000"
 .globl rt_data_rt_alloc_name_8895
 rt_data_rt_alloc_name_8895:
-  .ascii "Vuna.Target.Native.Module.isEffectOpApp\000"
+  .ascii "Vuna.Target.Native.Module.strUnpackFn\000"
 .globl rt_data_rt_alloc_name_8896
 rt_data_rt_alloc_name_8896:
-  .ascii "Vuna.Target.Native.Module.hasEffectOpThunk\000"
+  .ascii "Vuna.Target.Native.Module.strPackFn\000"
 .globl rt_data_rt_alloc_name_8897
 rt_data_rt_alloc_name_8897:
-  .ascii "Vuna.Target.Native.Module.anyEffectOpThunk\000"
+  .ascii "Vuna.Target.Native.Module.strConcatManyFn\000"
 .globl rt_data_rt_alloc_name_8898
 rt_data_rt_alloc_name_8898:
-  .ascii "Vuna.Target.Native.Module.anyEffectOpField\000"
+  .ascii "Vuna.Target.Native.Module.arrayFromListFn\000"
 .globl rt_data_rt_alloc_name_8899
 rt_data_rt_alloc_name_8899:
-  .ascii "Vuna.Target.Native.Module.anyEffectOpAlt\000"
+  .ascii "Vuna.Target.Native.Module.arrayToListFn\000"
 .globl rt_data_rt_alloc_name_8900
 rt_data_rt_alloc_name_8900:
-  .ascii "Vuna.Target.Native.Module.anyEffectOpAltM\000"
+  .ascii "Vuna.Target.Native.Module.strArgAtFn\000"
 .globl rt_data_rt_alloc_name_8901
 rt_data_rt_alloc_name_8901:
-  .ascii "Vuna.Target.Native.Module.defHasEffectOp\000"
+  .ascii "Vuna.Target.Native.Module.strSubstTemplateFn\000"
 .globl rt_data_rt_alloc_name_8902
 rt_data_rt_alloc_name_8902:
-  .ascii "Vuna.Target.Native.Module.anyDefHasEffectOp\000"
+  .ascii "Vuna.Target.Native.Module.nativeBridgeFuncs\000"
 .globl rt_data_rt_alloc_name_8903
 rt_data_rt_alloc_name_8903:
-  .ascii "Vuna.Target.Native.Module.nativePassSpec\000"
+  .ascii "Vuna.Target.Native.Module.chainChecks\000"
 .globl rt_data_rt_alloc_name_8904
 rt_data_rt_alloc_name_8904:
-  .ascii "Vuna.Target.Native.Module.nativePipelineFull\000"
+  .ascii "Vuna.Target.Native.Module.withStageChecks\000"
 .globl rt_data_rt_alloc_name_8905
 rt_data_rt_alloc_name_8905:
-  .ascii "Vuna.Target.Native.Module.nativePipeline\000"
+  .ascii "Vuna.Target.Native.Module.stageDefs\000"
 .globl rt_data_rt_alloc_name_8906
 rt_data_rt_alloc_name_8906:
-  .ascii "Vuna.Target.Native.Module.runNativePass\000"
+  .ascii "Vuna.Target.Native.Module.isEffectOpSym\000"
 .globl rt_data_rt_alloc_name_8907
 rt_data_rt_alloc_name_8907:
-  .ascii "Vuna.Target.Native.Module.runNativePipeline\000"
+  .ascii "Vuna.Target.Native.Module.isEffectOpApp\000"
 .globl rt_data_rt_alloc_name_8908
 rt_data_rt_alloc_name_8908:
-  .ascii "Vuna.Target.Native.Module.buildWithDump\000"
+  .ascii "Vuna.Target.Native.Module.hasEffectOpThunk\000"
 .globl rt_data_rt_alloc_name_8909
 rt_data_rt_alloc_name_8909:
-  .ascii "Vuna.Target.Native.Module.buildWithLevel\000"
+  .ascii "Vuna.Target.Native.Module.anyEffectOpThunk\000"
 .globl rt_data_rt_alloc_name_8910
 rt_data_rt_alloc_name_8910:
-  .ascii "Vuna.Target.Native.Render.indent\000"
+  .ascii "Vuna.Target.Native.Module.anyEffectOpField\000"
 .globl rt_data_rt_alloc_name_8911
 rt_data_rt_alloc_name_8911:
-  .ascii "Vuna.Target.Native.Render.reg32Text\000"
+  .ascii "Vuna.Target.Native.Module.anyEffectOpAlt\000"
 .globl rt_data_rt_alloc_name_8912
 rt_data_rt_alloc_name_8912:
-  .ascii "Vuna.Target.Native.Render.memText\000"
+  .ascii "Vuna.Target.Native.Module.anyEffectOpAltM\000"
 .globl rt_data_rt_alloc_name_8913
 rt_data_rt_alloc_name_8913:
-  .ascii "Vuna.Target.Native.Render.memXText\000"
+  .ascii "Vuna.Target.Native.Module.defHasEffectOp\000"
 .globl rt_data_rt_alloc_name_8914
 rt_data_rt_alloc_name_8914:
-  .ascii "Vuna.Target.Native.Render.dispText\000"
+  .ascii "Vuna.Target.Native.Module.anyDefHasEffectOp\000"
 .globl rt_data_rt_alloc_name_8915
 rt_data_rt_alloc_name_8915:
-  .ascii "Vuna.Target.Native.Render.renderOperand\000"
+  .ascii "Vuna.Target.Native.Module.nativePassSpec\000"
 .globl rt_data_rt_alloc_name_8916
 rt_data_rt_alloc_name_8916:
-  .ascii "Vuna.Target.Native.Render.isMemOperand\000"
+  .ascii "Vuna.Target.Native.Module.nativePipelineFull\000"
 .globl rt_data_rt_alloc_name_8917
 rt_data_rt_alloc_name_8917:
-  .ascii "Vuna.Target.Native.Render.renderMov\000"
+  .ascii "Vuna.Target.Native.Module.nativePipeline\000"
 .globl rt_data_rt_alloc_name_8918
 rt_data_rt_alloc_name_8918:
-  .ascii "Vuna.Target.Native.Render.isShiftOp\000"
+  .ascii "Vuna.Target.Native.Module.runNativePass\000"
 .globl rt_data_rt_alloc_name_8919
 rt_data_rt_alloc_name_8919:
-  .ascii "Vuna.Target.Native.Render.renderBinReg\000"
+  .ascii "Vuna.Target.Native.Module.runNativePipeline\000"
 .globl rt_data_rt_alloc_name_8920
 rt_data_rt_alloc_name_8920:
-  .ascii "Vuna.Target.Native.Render.renderByteOp\000"
+  .ascii "Vuna.Target.Native.Module.buildWithDump\000"
 .globl rt_data_rt_alloc_name_8921
 rt_data_rt_alloc_name_8921:
-  .ascii "Vuna.Target.Native.Render.renderInstr\000"
+  .ascii "Vuna.Target.Native.Module.buildWithLevel\000"
 .globl rt_data_rt_alloc_name_8922
 rt_data_rt_alloc_name_8922:
-  .ascii "Vuna.Target.Native.Render.padOct\000"
+  .ascii "Vuna.Target.Native.Render.indent\000"
 .globl rt_data_rt_alloc_name_8923
 rt_data_rt_alloc_name_8923:
-  .ascii "Vuna.Target.Native.Render.asmEscapeChar\000"
+  .ascii "Vuna.Target.Native.Render.reg32Text\000"
 .globl rt_data_rt_alloc_name_8924
 rt_data_rt_alloc_name_8924:
-  .ascii "Vuna.Target.Native.Render.asmString\000"
+  .ascii "Vuna.Target.Native.Render.memText\000"
 .globl rt_data_rt_alloc_name_8925
 rt_data_rt_alloc_name_8925:
-  .ascii "Vuna.Target.Native.Render.renderRodata\000"
+  .ascii "Vuna.Target.Native.Render.memXText\000"
 .globl rt_data_rt_alloc_name_8926
 rt_data_rt_alloc_name_8926:
-  .ascii "Vuna.Target.Native.Render.renderStrLit\000"
+  .ascii "Vuna.Target.Native.Render.dispText\000"
 .globl rt_data_rt_alloc_name_8927
 rt_data_rt_alloc_name_8927:
-  .ascii "Vuna.Target.Native.Render.renderFloatLit\000"
+  .ascii "Vuna.Target.Native.Render.renderOperand\000"
 .globl rt_data_rt_alloc_name_8928
 rt_data_rt_alloc_name_8928:
-  .ascii "Vuna.Target.Native.Render.renderBss\000"
+  .ascii "Vuna.Target.Native.Render.isMemOperand\000"
 .globl rt_data_rt_alloc_name_8929
 rt_data_rt_alloc_name_8929:
-  .ascii "Vuna.Target.Native.Render.renderClosure\000"
+  .ascii "Vuna.Target.Native.Render.renderMov\000"
 .globl rt_data_rt_alloc_name_8930
 rt_data_rt_alloc_name_8930:
-  .ascii "Vuna.Target.Native.Render.renderFunc\000"
+  .ascii "Vuna.Target.Native.Render.isShiftOp\000"
 .globl rt_data_rt_alloc_name_8931
 rt_data_rt_alloc_name_8931:
-  .ascii "Vuna.Target.Native.Render.isEmpty\000"
+  .ascii "Vuna.Target.Native.Render.renderBinReg\000"
 .globl rt_data_rt_alloc_name_8932
 rt_data_rt_alloc_name_8932:
-  .ascii "Vuna.Target.Native.Render.memString\000"
+  .ascii "Vuna.Target.Native.Render.renderByteOp\000"
 .globl rt_data_rt_alloc_name_8933
 rt_data_rt_alloc_name_8933:
-  .ascii "Vuna.Target.Native.Render.moduleKeyOfFunc\000"
+  .ascii "Vuna.Target.Native.Render.renderInstr\000"
 .globl rt_data_rt_alloc_name_8934
 rt_data_rt_alloc_name_8934:
-  .ascii "Vuna.Target.Native.Render.pushModuleKey\000"
+  .ascii "Vuna.Target.Native.Render.padOct\000"
 .globl rt_data_rt_alloc_name_8935
 rt_data_rt_alloc_name_8935:
-  .ascii "Vuna.Target.Native.Render.moduleKeysOf\000"
+  .ascii "Vuna.Target.Native.Render.asmEscapeChar\000"
 .globl rt_data_rt_alloc_name_8936
 rt_data_rt_alloc_name_8936:
-  .ascii "Vuna.Target.Native.Render.funcsOfKey\000"
+  .ascii "Vuna.Target.Native.Render.asmString\000"
 .globl rt_data_rt_alloc_name_8937
 rt_data_rt_alloc_name_8937:
-  .ascii "Vuna.Target.Native.Render.litsOfKey\000"
+  .ascii "Vuna.Target.Native.Render.renderRodata\000"
 .globl rt_data_rt_alloc_name_8938
 rt_data_rt_alloc_name_8938:
-  .ascii "Vuna.Target.Native.Render.floatsOfKey\000"
+  .ascii "Vuna.Target.Native.Render.renderStrLit\000"
 .globl rt_data_rt_alloc_name_8939
 rt_data_rt_alloc_name_8939:
-  .ascii "Vuna.Target.Native.Render.fileOfKey\000"
+  .ascii "Vuna.Target.Native.Render.renderFloatLit\000"
 .globl rt_data_rt_alloc_name_8940
 rt_data_rt_alloc_name_8940:
-  .ascii "Vuna.Target.Native.Render.renderProgramFile\000"
+  .ascii "Vuna.Target.Native.Render.renderBss\000"
 .globl rt_data_rt_alloc_name_8941
 rt_data_rt_alloc_name_8941:
-  .ascii "Vuna.Target.Native.Render.renderFiles\000"
+  .ascii "Vuna.Target.Native.Render.renderClosure\000"
 .globl rt_data_rt_alloc_name_8942
 rt_data_rt_alloc_name_8942:
-  .ascii "Vunac.Base.Capabilities.wasmCapabilityOf\000"
+  .ascii "Vuna.Target.Native.Render.renderFunc\000"
 .globl rt_data_rt_alloc_name_8943
 rt_data_rt_alloc_name_8943:
-  .ascii "Vunac.Base.Capabilities.nativeCapabilityOf\000"
+  .ascii "Vuna.Target.Native.Render.isEmpty\000"
 .globl rt_data_rt_alloc_name_8944
 rt_data_rt_alloc_name_8944:
-  .ascii "Vunac.Base.Capabilities.targetCapabilityOf\000"
+  .ascii "Vuna.Target.Native.Render.memString\000"
 .globl rt_data_rt_alloc_name_8945
 rt_data_rt_alloc_name_8945:
-  .ascii "Vunac.Base.Capabilities.capabilityOf\000"
+  .ascii "Vuna.Target.Native.Render.moduleKeyOfFunc\000"
 .globl rt_data_rt_alloc_name_8946
 rt_data_rt_alloc_name_8946:
-  .ascii "Vunac.Base.Capabilities.isUnavailable\000"
+  .ascii "Vuna.Target.Native.Render.pushModuleKey\000"
 .globl rt_data_rt_alloc_name_8947
 rt_data_rt_alloc_name_8947:
-  .ascii "Vunac.Base.Capabilities.rowCapabilityWarnings\000"
+  .ascii "Vuna.Target.Native.Render.moduleKeysOf\000"
 .globl rt_data_rt_alloc_name_8948
 rt_data_rt_alloc_name_8948:
-  .ascii "Vuna.Target.Native.Plugin.entryCapabilityWarnings\000"
+  .ascii "Vuna.Target.Native.Render.funcsOfKey\000"
 .globl rt_data_rt_alloc_name_8949
 rt_data_rt_alloc_name_8949:
-  .ascii "Vunac.Driver.Target.backendBinaryName\000"
+  .ascii "Vuna.Target.Native.Render.litsOfKey\000"
 .globl rt_data_rt_alloc_name_8950
 rt_data_rt_alloc_name_8950:
-  .ascii "Vunac.Driver.Target.dropLast\000"
+  .ascii "Vuna.Target.Native.Render.floatsOfKey\000"
 .globl rt_data_rt_alloc_name_8951
 rt_data_rt_alloc_name_8951:
-  .ascii "Vunac.Driver.Target.joinPathSlash\000"
+  .ascii "Vuna.Target.Native.Render.fileOfKey\000"
 .globl rt_data_rt_alloc_name_8952
 rt_data_rt_alloc_name_8952:
-  .ascii "Vunac.Driver.Target.dirOf\000"
+  .ascii "Vuna.Target.Native.Render.renderProgramFile\000"
 .globl rt_data_rt_alloc_name_8953
 rt_data_rt_alloc_name_8953:
-  .ascii "Vunac.Driver.Target.execDirs\000"
+  .ascii "Vuna.Target.Native.Render.renderFiles\000"
 .globl rt_data_rt_alloc_name_8954
 rt_data_rt_alloc_name_8954:
-  .ascii "Vunac.Driver.Target.forceObsProgram\000"
+  .ascii "Vunac.Base.Capabilities.wasmCapabilityOf\000"
 .globl rt_data_rt_alloc_name_8955
 rt_data_rt_alloc_name_8955:
-  .ascii "Vunac.Driver.Target.writeNativeFiles\000"
+  .ascii "Vunac.Base.Capabilities.nativeCapabilityOf\000"
 .globl rt_data_rt_alloc_name_8956
 rt_data_rt_alloc_name_8956:
-  .ascii "Vunac.Driver.Target.stripLocProgram\000"
+  .ascii "Vunac.Base.Capabilities.targetCapabilityOf\000"
 .globl rt_data_rt_alloc_name_8957
 rt_data_rt_alloc_name_8957:
-  .ascii "Vunac.Driver.Target.isDurationTextGo\000"
+  .ascii "Vunac.Base.Capabilities.capabilityOf\000"
 .globl rt_data_rt_alloc_name_8958
 rt_data_rt_alloc_name_8958:
-  .ascii "Vunac.Driver.Target.isDurationText\000"
+  .ascii "Vunac.Base.Capabilities.isUnavailable\000"
 .globl rt_data_rt_alloc_name_8959
 rt_data_rt_alloc_name_8959:
-  .ascii "Vunac.Driver.Target.pluginTimeoutEff\000"
+  .ascii "Vunac.Base.Capabilities.rowCapabilityWarnings\000"
 .globl rt_data_rt_alloc_name_8960
 rt_data_rt_alloc_name_8960:
-  .ascii "Vunac.Driver.Target.hasTimeoutCmd\000"
+  .ascii "Vuna.Target.Native.Plugin.entryCapabilityWarnings\000"
 .globl rt_data_rt_alloc_name_8961
 rt_data_rt_alloc_name_8961:
-  .ascii "Vunac.Driver.Target.pluginTimedOutDiag\000"
+  .ascii "Vunac.Driver.Target.backendBinaryName\000"
 .globl rt_data_rt_alloc_name_8962
 rt_data_rt_alloc_name_8962:
-  .ascii "Vunac.Driver.Target.pluginTimedOutPath\000"
+  .ascii "Vunac.Driver.Target.dropLast\000"
 .globl rt_data_rt_alloc_name_8963
 rt_data_rt_alloc_name_8963:
-  .ascii "Vunac.Driver.Target.decodedDiags\000"
+  .ascii "Vunac.Driver.Target.joinPathSlash\000"
 .globl rt_data_rt_alloc_name_8964
 rt_data_rt_alloc_name_8964:
-  .ascii "Vunac.Driver.Target.firstDiagOr\000"
+  .ascii "Vunac.Driver.Target.dirOf\000"
 .globl rt_data_rt_alloc_name_8965
 rt_data_rt_alloc_name_8965:
-  .ascii "Vunac.Driver.Target.missingBackendDiag\000"
+  .ascii "Vunac.Driver.Target.execDirs\000"
 .globl rt_data_rt_alloc_name_8966
 rt_data_rt_alloc_name_8966:
-  .ascii "Vunac.Driver.Target.splitNames\000"
+  .ascii "Vunac.Driver.Target.forceObsProgram\000"
 .globl rt_data_rt_alloc_name_8967
 rt_data_rt_alloc_name_8967:
-  .ascii "Vunac.Driver.Target.backendPath\000"
+  .ascii "Vunac.Driver.Target.writeNativeFiles\000"
 .globl rt_data_rt_alloc_name_8968
 rt_data_rt_alloc_name_8968:
-  .ascii "Vunac.Driver.Target.searchBackend\000"
+  .ascii "Vunac.Driver.Target.stripLocProgram\000"
 .globl rt_data_rt_alloc_name_8969
 rt_data_rt_alloc_name_8969:
-  .ascii "Vunac.Driver.Target.findBackend\000"
+  .ascii "Vunac.Driver.Target.isDurationTextGo\000"
 .globl rt_data_rt_alloc_name_8970
 rt_data_rt_alloc_name_8970:
-  .ascii "Vunac.Driver.Target.irPathOf\000"
+  .ascii "Vunac.Driver.Target.isDurationText\000"
 .globl rt_data_rt_alloc_name_8971
 rt_data_rt_alloc_name_8971:
-  .ascii "Vunac.Driver.Target.keepPluginIr\000"
+  .ascii "Vunac.Driver.Target.pluginTimeoutEff\000"
 .globl rt_data_rt_alloc_name_8972
 rt_data_rt_alloc_name_8972:
-  .ascii "Vunac.Driver.Target.emitNativeProgram\000"
+  .ascii "Vunac.Driver.Target.hasTimeoutCmd\000"
 .globl rt_data_rt_alloc_name_8973
 rt_data_rt_alloc_name_8973:
-  .ascii "Vunac.Driver.Target.runNativeBackend\000"
+  .ascii "Vunac.Driver.Target.pluginTimedOutDiag\000"
 .globl rt_data_rt_alloc_name_8974
 rt_data_rt_alloc_name_8974:
-  .ascii "Vunac.Driver.Target.diagPathOf\000"
+  .ascii "Vunac.Driver.Target.pluginTimedOutPath\000"
 .globl rt_data_rt_alloc_name_8975
 rt_data_rt_alloc_name_8975:
-  .ascii "Vunac.Driver.Target.filesPathOf\000"
+  .ascii "Vunac.Driver.Target.decodedDiags\000"
 .globl rt_data_rt_alloc_name_8976
 rt_data_rt_alloc_name_8976:
-  .ascii "Vunac.Driver.Target.pluginArgv\000"
+  .ascii "Vunac.Driver.Target.firstDiagOr\000"
 .globl rt_data_rt_alloc_name_8977
 rt_data_rt_alloc_name_8977:
-  .ascii "Vunac.Driver.Target.pluginRunArgv\000"
+  .ascii "Vunac.Driver.Target.missingBackendDiag\000"
 .globl rt_data_rt_alloc_name_8978
 rt_data_rt_alloc_name_8978:
-  .ascii "Vunac.Driver.Target.runBackend\000"
+  .ascii "Vunac.Driver.Target.splitNames\000"
 .globl rt_data_rt_alloc_name_8979
 rt_data_rt_alloc_name_8979:
-  .ascii "Vunac.Driver.Target.dispatchWith\000"
+  .ascii "Vunac.Driver.Target.backendPath\000"
 .globl rt_data_rt_alloc_name_8980
 rt_data_rt_alloc_name_8980:
-  .ascii "Vunac.Driver.Target.dispatch\000"
+  .ascii "Vunac.Driver.Target.searchBackend\000"
 .globl rt_data_rt_alloc_name_8981
 rt_data_rt_alloc_name_8981:
-  .ascii "Vunac.Driver.Target.compileBackendWithObs\000"
+  .ascii "Vunac.Driver.Target.findBackend\000"
 .globl rt_data_rt_alloc_name_8982
 rt_data_rt_alloc_name_8982:
-  .ascii "Vunac.Driver.NativeBuild.nativeBuildScript\000"
+  .ascii "Vunac.Driver.Target.irPathOf\000"
 .globl rt_data_rt_alloc_name_8983
 rt_data_rt_alloc_name_8983:
-  .ascii "Vunac.Driver.CheckPolicy.configErr\000"
+  .ascii "Vunac.Driver.Target.keepPluginIr\000"
 .globl rt_data_rt_alloc_name_8984
 rt_data_rt_alloc_name_8984:
-  .ascii "Vunac.Driver.CheckPolicy.severityOf\000"
+  .ascii "Vunac.Driver.Target.emitNativeProgram\000"
 .globl rt_data_rt_alloc_name_8985
 rt_data_rt_alloc_name_8985:
-  .ascii "Vunac.Driver.CheckPolicy.isWarnCodeGo\000"
+  .ascii "Vunac.Driver.Target.runNativeBackend\000"
 .globl rt_data_rt_alloc_name_8986
 rt_data_rt_alloc_name_8986:
-  .ascii "Vunac.Driver.CheckPolicy.isWarnCode\000"
+  .ascii "Vunac.Driver.Target.diagPathOf\000"
 .globl rt_data_rt_alloc_name_8987
 rt_data_rt_alloc_name_8987:
-  .ascii "Vunac.Driver.CheckPolicy.parseRulesGo\000"
+  .ascii "Vunac.Driver.Target.filesPathOf\000"
 .globl rt_data_rt_alloc_name_8988
 rt_data_rt_alloc_name_8988:
-  .ascii "Vunac.Driver.CheckPolicy.parseCheckRules\000"
+  .ascii "Vunac.Driver.Target.pluginArgv\000"
 .globl rt_data_rt_alloc_name_8989
 rt_data_rt_alloc_name_8989:
-  .ascii "Vunac.Driver.CheckPolicy.lookupSeverity\000"
+  .ascii "Vunac.Driver.Target.pluginRunArgv\000"
 .globl rt_data_rt_alloc_name_8990
 rt_data_rt_alloc_name_8990:
-  .ascii "Vunac.Driver.CheckPolicy.applyCheckRules\000"
+  .ascii "Vunac.Driver.Target.runBackend\000"
 .globl rt_data_rt_alloc_name_8991
 rt_data_rt_alloc_name_8991:
-  .ascii "Vunac.Driver.CheckPolicy.emptyCheckSuppression\000"
+  .ascii "Vunac.Driver.Target.dispatchWith\000"
 .globl rt_data_rt_alloc_name_8992
 rt_data_rt_alloc_name_8992:
-  .ascii "Vunac.Driver.CheckPolicy.firstSpace\000"
+  .ascii "Vunac.Driver.Target.dispatch\000"
 .globl rt_data_rt_alloc_name_8993
 rt_data_rt_alloc_name_8993:
-  .ascii "Vunac.Driver.CheckPolicy.directiveOf\000"
+  .ascii "Vunac.Driver.Target.compileBackendWithObs\000"
 .globl rt_data_rt_alloc_name_8994
 rt_data_rt_alloc_name_8994:
-  .ascii "Vunac.Driver.CheckPolicy.validateTargets\000"
+  .ascii "Vunac.Driver.NativeBuild.nativeBuildScript\000"
 .globl rt_data_rt_alloc_name_8995
 rt_data_rt_alloc_name_8995:
-  .ascii "Vunac.Driver.CheckPolicy.parseTarget\000"
+  .ascii "Vunac.Driver.CheckPolicy.configErr\000"
 .globl rt_data_rt_alloc_name_8996
 rt_data_rt_alloc_name_8996:
-  .ascii "Vunac.Driver.CheckPolicy.parseComments\000"
+  .ascii "Vunac.Driver.CheckPolicy.severityOf\000"
 .globl rt_data_rt_alloc_name_8997
 rt_data_rt_alloc_name_8997:
-  .ascii "Vunac.Driver.CheckPolicy.parseCheckSuppression\000"
+  .ascii "Vunac.Driver.CheckPolicy.isWarnCodeGo\000"
 .globl rt_data_rt_alloc_name_8998
 rt_data_rt_alloc_name_8998:
-  .ascii "Vunac.Driver.CheckPolicy.targetHas\000"
+  .ascii "Vunac.Driver.CheckPolicy.isWarnCode\000"
 .globl rt_data_rt_alloc_name_8999
 rt_data_rt_alloc_name_8999:
-  .ascii "Vunac.Driver.CheckPolicy.anyLine\000"
+  .ascii "Vunac.Driver.CheckPolicy.parseRulesGo\000"
 .globl rt_data_rt_alloc_name_9000
 rt_data_rt_alloc_name_9000:
-  .ascii "Vunac.Driver.CheckPolicy.eventSuppressedGo\000"
+  .ascii "Vunac.Driver.CheckPolicy.parseCheckRules\000"
 .globl rt_data_rt_alloc_name_9001
 rt_data_rt_alloc_name_9001:
-  .ascii "Vunac.Driver.CheckPolicy.eventSuppressed\000"
+  .ascii "Vunac.Driver.CheckPolicy.lookupSeverity\000"
 .globl rt_data_rt_alloc_name_9002
 rt_data_rt_alloc_name_9002:
-  .ascii "Vunac.Driver.CheckPolicy.checkSuppressed\000"
+  .ascii "Vunac.Driver.CheckPolicy.applyCheckRules\000"
 .globl rt_data_rt_alloc_name_9003
 rt_data_rt_alloc_name_9003:
-  .ascii "Base.Effect.Tty.ttyIsTty\000"
+  .ascii "Vunac.Driver.CheckPolicy.emptyCheckSuppression\000"
 .globl rt_data_rt_alloc_name_9004
 rt_data_rt_alloc_name_9004:
-  .ascii "Base.Effect.Tty.ttyOpHIOHost\000"
+  .ascii "Vunac.Driver.CheckPolicy.firstSpace\000"
 .globl rt_data_rt_alloc_name_9005
 rt_data_rt_alloc_name_9005:
-  .ascii "Base.Effect.Tty.handleTtyHostHost\000"
+  .ascii "Vunac.Driver.CheckPolicy.directiveOf\000"
 .globl rt_data_rt_alloc_name_9006
 rt_data_rt_alloc_name_9006:
-  .ascii "Base.Effect.Tty.runTtyHost\000"
+  .ascii "Vunac.Driver.CheckPolicy.validateTargets\000"
 .globl rt_data_rt_alloc_name_9007
 rt_data_rt_alloc_name_9007:
-  .ascii "Vunac.Driver.CompilerCli.compilerUsageLines\000"
+  .ascii "Vunac.Driver.CheckPolicy.parseTarget\000"
 .globl rt_data_rt_alloc_name_9008
 rt_data_rt_alloc_name_9008:
-  .ascii "Vunac.Driver.CompilerCli.compilerUsage\000"
+  .ascii "Vunac.Driver.CheckPolicy.parseComments\000"
 .globl rt_data_rt_alloc_name_9009
 rt_data_rt_alloc_name_9009:
-  .ascii "Vunac.Driver.CompilerCli.markRelease\000"
+  .ascii "Vunac.Driver.CheckPolicy.parseCheckSuppression\000"
 .globl rt_data_rt_alloc_name_9010
 rt_data_rt_alloc_name_9010:
-  .ascii "Vunac.Driver.CompilerCli.markExplain\000"
+  .ascii "Vunac.Driver.CheckPolicy.targetHas\000"
 .globl rt_data_rt_alloc_name_9011
 rt_data_rt_alloc_name_9011:
-  .ascii "Vunac.Driver.CompilerCli.markObsSample\000"
+  .ascii "Vunac.Driver.CheckPolicy.anyLine\000"
 .globl rt_data_rt_alloc_name_9012
 rt_data_rt_alloc_name_9012:
-  .ascii "Vunac.Driver.CompilerCli.markFix\000"
+  .ascii "Vunac.Driver.CheckPolicy.eventSuppressedGo\000"
 .globl rt_data_rt_alloc_name_9013
 rt_data_rt_alloc_name_9013:
-  .ascii "Vunac.Driver.CompilerCli.markCheckScope\000"
+  .ascii "Vunac.Driver.CheckPolicy.eventSuppressed\000"
 .globl rt_data_rt_alloc_name_9014
 rt_data_rt_alloc_name_9014:
-  .ascii "Vunac.Driver.CompilerCli.markCheckAll\000"
+  .ascii "Vunac.Driver.CheckPolicy.checkSuppressed\000"
 .globl rt_data_rt_alloc_name_9015
 rt_data_rt_alloc_name_9015:
-  .ascii "Vunac.Driver.CompilerCli.markWasmOpt\000"
+  .ascii "Base.Effect.Tty.ttyIsTty\000"
 .globl rt_data_rt_alloc_name_9016
 rt_data_rt_alloc_name_9016:
-  .ascii "Vunac.Driver.CompilerCli.markOptLevel\000"
+  .ascii "Base.Effect.Tty.ttyOpHIOHost\000"
 .globl rt_data_rt_alloc_name_9017
 rt_data_rt_alloc_name_9017:
-  .ascii "Vunac.Driver.CompilerCli.cliOptLevel\000"
+  .ascii "Base.Effect.Tty.handleTtyHostHost\000"
 .globl rt_data_rt_alloc_name_9018
 rt_data_rt_alloc_name_9018:
-  .ascii "Vunac.Driver.CompilerCli.markTarget\000"
+  .ascii "Base.Effect.Tty.runTtyHost\000"
 .globl rt_data_rt_alloc_name_9019
 rt_data_rt_alloc_name_9019:
-  .ascii "Vunac.Driver.CompilerCli.markFormatExplicit\000"
+  .ascii "Vunac.Driver.CompilerCli.compilerUsageLines\000"
 .globl rt_data_rt_alloc_name_9020
 rt_data_rt_alloc_name_9020:
-  .ascii "Vunac.Driver.CompilerCli.withOpts\000"
+  .ascii "Vunac.Driver.CompilerCli.compilerUsage\000"
 .globl rt_data_rt_alloc_name_9021
 rt_data_rt_alloc_name_9021:
-  .ascii "Vunac.Driver.CompilerCli.diagExitFor\000"
+  .ascii "Vunac.Driver.CompilerCli.markRelease\000"
 .globl rt_data_rt_alloc_name_9022
 rt_data_rt_alloc_name_9022:
-  .ascii "Vunac.Driver.CompilerCli.applyManifestOpts\000"
+  .ascii "Vunac.Driver.CompilerCli.markExplain\000"
 .globl rt_data_rt_alloc_name_9023
 rt_data_rt_alloc_name_9023:
-  .ascii "Vunac.Driver.CompilerCli.applyDiagConfig\000"
+  .ascii "Vunac.Driver.CompilerCli.markObsSample\000"
 .globl rt_data_rt_alloc_name_9024
 rt_data_rt_alloc_name_9024:
-  .ascii "Vunac.Driver.CompilerCli.maxErrorsOf\000"
+  .ascii "Vunac.Driver.CompilerCli.markFix\000"
 .globl rt_data_rt_alloc_name_9025
 rt_data_rt_alloc_name_9025:
-  .ascii "Vunac.Driver.CompilerCli.takeDiagsGo\000"
+  .ascii "Vunac.Driver.CompilerCli.markCheckScope\000"
 .globl rt_data_rt_alloc_name_9026
 rt_data_rt_alloc_name_9026:
-  .ascii "Vunac.Driver.CompilerCli.takeDiags\000"
+  .ascii "Vunac.Driver.CompilerCli.markCheckAll\000"
 .globl rt_data_rt_alloc_name_9027
 rt_data_rt_alloc_name_9027:
-  .ascii "Vunac.Driver.CompilerCli.isErrorDiag\000"
+  .ascii "Vunac.Driver.CompilerCli.markWasmOpt\000"
 .globl rt_data_rt_alloc_name_9028
 rt_data_rt_alloc_name_9028:
-  .ascii "Vunac.Driver.CompilerCli.takeErrorDiagsGo\000"
+  .ascii "Vunac.Driver.CompilerCli.markOptLevel\000"
 .globl rt_data_rt_alloc_name_9029
 rt_data_rt_alloc_name_9029:
-  .ascii "Vunac.Driver.CompilerCli.takeErrorDiags\000"
+  .ascii "Vunac.Driver.CompilerCli.cliOptLevel\000"
 .globl rt_data_rt_alloc_name_9030
 rt_data_rt_alloc_name_9030:
-  .ascii "Vunac.Driver.CompilerCli.stripDenyWarnings\000"
+  .ascii "Vunac.Driver.CompilerCli.markTarget\000"
 .globl rt_data_rt_alloc_name_9031
 rt_data_rt_alloc_name_9031:
-  .ascii "Vunac.Driver.CompilerCli.hasDenyWarnings\000"
+  .ascii "Vunac.Driver.CompilerCli.markFormatExplicit\000"
 .globl rt_data_rt_alloc_name_9032
 rt_data_rt_alloc_name_9032:
-  .ascii "Vunac.Driver.CompilerCli.hasShowCascade\000"
+  .ascii "Vunac.Driver.CompilerCli.withOpts\000"
 .globl rt_data_rt_alloc_name_9033
 rt_data_rt_alloc_name_9033:
-  .ascii "Vunac.Driver.CompilerCli.stripShowCascade\000"
+  .ascii "Vunac.Driver.CompilerCli.diagExitFor\000"
 .globl rt_data_rt_alloc_name_9034
 rt_data_rt_alloc_name_9034:
-  .ascii "Vunac.Driver.CompilerCli.hasWithSources\000"
+  .ascii "Vunac.Driver.CompilerCli.applyManifestOpts\000"
 .globl rt_data_rt_alloc_name_9035
 rt_data_rt_alloc_name_9035:
-  .ascii "Vunac.Driver.CompilerCli.hasFailFast\000"
+  .ascii "Vunac.Driver.CompilerCli.applyDiagConfig\000"
 .globl rt_data_rt_alloc_name_9036
 rt_data_rt_alloc_name_9036:
-  .ascii "Vunac.Driver.CompilerCli.stripFailFast\000"
+  .ascii "Vunac.Driver.CompilerCli.maxErrorsOf\000"
 .globl rt_data_rt_alloc_name_9037
 rt_data_rt_alloc_name_9037:
-  .ascii "Vunac.Driver.CompilerCli.stripWithSources\000"
+  .ascii "Vunac.Driver.CompilerCli.takeDiagsGo\000"
 .globl rt_data_rt_alloc_name_9038
 rt_data_rt_alloc_name_9038:
-  .ascii "Vunac.Driver.CompilerCli.memStr\000"
+  .ascii "Vunac.Driver.CompilerCli.takeDiags\000"
 .globl rt_data_rt_alloc_name_9039
 rt_data_rt_alloc_name_9039:
-  .ascii "Vunac.Driver.CompilerCli.labelFiles\000"
+  .ascii "Vunac.Driver.CompilerCli.isErrorDiag\000"
 .globl rt_data_rt_alloc_name_9040
 rt_data_rt_alloc_name_9040:
-  .ascii "Vunac.Driver.CompilerCli.collectLabelFiles\000"
+  .ascii "Vunac.Driver.CompilerCli.takeErrorDiagsGo\000"
 .globl rt_data_rt_alloc_name_9041
 rt_data_rt_alloc_name_9041:
-  .ascii "Vunac.Driver.CompilerCli.lastSlashGo\000"
+  .ascii "Vunac.Driver.CompilerCli.takeErrorDiags\000"
 .globl rt_data_rt_alloc_name_9042
 rt_data_rt_alloc_name_9042:
-  .ascii "Vunac.Driver.CompilerCli.lastSlashIndexOf\000"
+  .ascii "Vunac.Driver.CompilerCli.stripDenyWarnings\000"
 .globl rt_data_rt_alloc_name_9043
 rt_data_rt_alloc_name_9043:
-  .ascii "Vunac.Driver.CompilerCli.dirOf\000"
+  .ascii "Vunac.Driver.CompilerCli.hasDenyWarnings\000"
 .globl rt_data_rt_alloc_name_9044
 rt_data_rt_alloc_name_9044:
-  .ascii "Vunac.Driver.CompilerCli.stripPathPrefix\000"
+  .ascii "Vunac.Driver.CompilerCli.hasShowCascade\000"
 .globl rt_data_rt_alloc_name_9045
 rt_data_rt_alloc_name_9045:
-  .ascii "Vunac.Driver.CompilerCli.splitSlashGo\000"
+  .ascii "Vunac.Driver.CompilerCli.stripShowCascade\000"
 .globl rt_data_rt_alloc_name_9046
 rt_data_rt_alloc_name_9046:
-  .ascii "Vunac.Driver.CompilerCli.splitSlash\000"
+  .ascii "Vunac.Driver.CompilerCli.hasWithSources\000"
 .globl rt_data_rt_alloc_name_9047
 rt_data_rt_alloc_name_9047:
-  .ascii "Vunac.Driver.CompilerCli.moduleOfRel\000"
+  .ascii "Vunac.Driver.CompilerCli.hasFailFast\000"
 .globl rt_data_rt_alloc_name_9048
 rt_data_rt_alloc_name_9048:
-  .ascii "Vunac.Driver.CompilerCli.findPkgRootGo\000"
+  .ascii "Vunac.Driver.CompilerCli.stripFailFast\000"
 .globl rt_data_rt_alloc_name_9049
 rt_data_rt_alloc_name_9049:
-  .ascii "Vunac.Driver.CompilerCli.sourceRefEff\000"
+  .ascii "Vunac.Driver.CompilerCli.stripWithSources\000"
 .globl rt_data_rt_alloc_name_9050
 rt_data_rt_alloc_name_9050:
-  .ascii "Vunac.Driver.CompilerCli.sourcePairsEff\000"
+  .ascii "Vunac.Driver.CompilerCli.memStr\000"
 .globl rt_data_rt_alloc_name_9051
 rt_data_rt_alloc_name_9051:
-  .ascii "Vunac.Driver.CompilerCli.flushSarif\000"
+  .ascii "Vunac.Driver.CompilerCli.labelFiles\000"
 .globl rt_data_rt_alloc_name_9052
 rt_data_rt_alloc_name_9052:
-  .ascii "Vunac.Driver.CompilerCli.isCascadeDiag\000"
+  .ascii "Vunac.Driver.CompilerCli.collectLabelFiles\000"
 .globl rt_data_rt_alloc_name_9053
 rt_data_rt_alloc_name_9053:
-  .ascii "Vunac.Driver.CompilerCli.isTextDiagFormat\000"
+  .ascii "Vunac.Driver.CompilerCli.lastSlashGo\000"
 .globl rt_data_rt_alloc_name_9054
 rt_data_rt_alloc_name_9054:
-  .ascii "Vunac.Driver.CompilerCli.visibleDiags\000"
+  .ascii "Vunac.Driver.CompilerCli.lastSlashIndexOf\000"
 .globl rt_data_rt_alloc_name_9055
 rt_data_rt_alloc_name_9055:
-  .ascii "Vunac.Driver.CompilerCli.hasShowWarnings\000"
+  .ascii "Vunac.Driver.CompilerCli.dirOf\000"
 .globl rt_data_rt_alloc_name_9056
 rt_data_rt_alloc_name_9056:
-  .ascii "Vunac.Driver.CompilerCli.hasFormatFlag\000"
+  .ascii "Vunac.Driver.CompilerCli.stripPathPrefix\000"
 .globl rt_data_rt_alloc_name_9057
 rt_data_rt_alloc_name_9057:
-  .ascii "Vunac.Driver.CompilerCli.stripDiagFormatGo\000"
+  .ascii "Vunac.Driver.CompilerCli.splitSlashGo\000"
 .globl rt_data_rt_alloc_name_9058
 rt_data_rt_alloc_name_9058:
-  .ascii "Vunac.Driver.CompilerCli.stripDiagFormat\000"
+  .ascii "Vunac.Driver.CompilerCli.splitSlash\000"
 .globl rt_data_rt_alloc_name_9059
 rt_data_rt_alloc_name_9059:
-  .ascii "Vunac.Driver.CompilerCli.parseIntChars\000"
+  .ascii "Vunac.Driver.CompilerCli.moduleOfRel\000"
 .globl rt_data_rt_alloc_name_9060
 rt_data_rt_alloc_name_9060:
-  .ascii "Vunac.Driver.CompilerCli.parseIntOr\000"
+  .ascii "Vunac.Driver.CompilerCli.findPkgRootGo\000"
 .globl rt_data_rt_alloc_name_9061
 rt_data_rt_alloc_name_9061:
-  .ascii "Vunac.Driver.CompilerCli.parseWasmOptLevel\000"
+  .ascii "Vunac.Driver.CompilerCli.sourceRefEff\000"
 .globl rt_data_rt_alloc_name_9062
 rt_data_rt_alloc_name_9062:
-  .ascii "Vunac.Driver.CompilerCli.stripMaxErrorsGo\000"
+  .ascii "Vunac.Driver.CompilerCli.sourcePairsEff\000"
 .globl rt_data_rt_alloc_name_9063
 rt_data_rt_alloc_name_9063:
-  .ascii "Vunac.Driver.CompilerCli.stripMaxErrors\000"
+  .ascii "Vunac.Driver.CompilerCli.flushSarif\000"
 .globl rt_data_rt_alloc_name_9064
 rt_data_rt_alloc_name_9064:
-  .ascii "Vunac.Driver.CompilerCli.printVersion\000"
+  .ascii "Vunac.Driver.CompilerCli.isCascadeDiag\000"
 .globl rt_data_rt_alloc_name_9065
 rt_data_rt_alloc_name_9065:
-  .ascii "Vunac.Driver.CompilerCli.anyHelp\000"
+  .ascii "Vunac.Driver.CompilerCli.isTextDiagFormat\000"
 .globl rt_data_rt_alloc_name_9066
 rt_data_rt_alloc_name_9066:
-  .ascii "Vunac.Driver.CompilerCli.helpFor\000"
+  .ascii "Vunac.Driver.CompilerCli.visibleDiags\000"
 .globl rt_data_rt_alloc_name_9067
 rt_data_rt_alloc_name_9067:
-  .ascii "Vunac.Driver.CompilerCli.usageErr\000"
+  .ascii "Vunac.Driver.CompilerCli.hasShowWarnings\000"
 .globl rt_data_rt_alloc_name_9068
 rt_data_rt_alloc_name_9068:
-  .ascii "Vunac.Driver.CompilerCli.unknownCommand\000"
+  .ascii "Vunac.Driver.CompilerCli.hasFormatFlag\000"
 .globl rt_data_rt_alloc_name_9069
 rt_data_rt_alloc_name_9069:
-  .ascii "Vunac.Driver.CompilerCli.removedCommand\000"
+  .ascii "Vunac.Driver.CompilerCli.stripDiagFormatGo\000"
 .globl rt_data_rt_alloc_name_9070
 rt_data_rt_alloc_name_9070:
-  .ascii "Vunac.Driver.CompilerCli.removedFlag\000"
+  .ascii "Vunac.Driver.CompilerCli.stripDiagFormat\000"
 .globl rt_data_rt_alloc_name_9071
 rt_data_rt_alloc_name_9071:
-  .ascii "Vunac.Driver.CompilerCli.printErrText\000"
+  .ascii "Vunac.Driver.CompilerCli.parseIntChars\000"
 .globl rt_data_rt_alloc_name_9072
 rt_data_rt_alloc_name_9072:
-  .ascii "Vunac.Driver.CompilerCli.severityLabelOf\000"
+  .ascii "Vunac.Driver.CompilerCli.parseIntOr\000"
 .globl rt_data_rt_alloc_name_9073
 rt_data_rt_alloc_name_9073:
-  .ascii "Vunac.Driver.CompilerCli.collectSarifIn\000"
+  .ascii "Vunac.Driver.CompilerCli.parseWasmOptLevel\000"
 .globl rt_data_rt_alloc_name_9074
 rt_data_rt_alloc_name_9074:
-  .ascii "Vunac.Driver.CompilerCli.emitDiag\000"
+  .ascii "Vunac.Driver.CompilerCli.stripMaxErrorsGo\000"
 .globl rt_data_rt_alloc_name_9075
 rt_data_rt_alloc_name_9075:
-  .ascii "Vunac.Driver.CompilerCli.emitDiagSeq\000"
+  .ascii "Vunac.Driver.CompilerCli.stripMaxErrors\000"
 .globl rt_data_rt_alloc_name_9076
 rt_data_rt_alloc_name_9076:
-  .ascii "Vunac.Driver.CompilerCli.emitDiagRevSeq\000"
+  .ascii "Vunac.Driver.CompilerCli.printVersion\000"
 .globl rt_data_rt_alloc_name_9077
 rt_data_rt_alloc_name_9077:
-  .ascii "Vunac.Driver.CompilerCli.printDiagWithPrefix\000"
+  .ascii "Vunac.Driver.CompilerCli.anyHelp\000"
 .globl rt_data_rt_alloc_name_9078
 rt_data_rt_alloc_name_9078:
-  .ascii "Vunac.Driver.CompilerCli.printDiag\000"
+  .ascii "Vunac.Driver.CompilerCli.helpFor\000"
 .globl rt_data_rt_alloc_name_9079
 rt_data_rt_alloc_name_9079:
-  .ascii "Vunac.Driver.CompilerCli.printErr\000"
+  .ascii "Vunac.Driver.CompilerCli.usageErr\000"
 .globl rt_data_rt_alloc_name_9080
 rt_data_rt_alloc_name_9080:
-  .ascii "Vunac.Driver.CompilerCli.printDiagList\000"
+  .ascii "Vunac.Driver.CompilerCli.unknownCommand\000"
 .globl rt_data_rt_alloc_name_9081
 rt_data_rt_alloc_name_9081:
-  .ascii "Vunac.Driver.CompilerCli.defaultDir\000"
+  .ascii "Vunac.Driver.CompilerCli.removedCommand\000"
 .globl rt_data_rt_alloc_name_9082
 rt_data_rt_alloc_name_9082:
-  .ascii "Vunac.Driver.CompilerCli.dtPathErr\000"
+  .ascii "Vunac.Driver.CompilerCli.removedFlag\000"
 .globl rt_data_rt_alloc_name_9083
 rt_data_rt_alloc_name_9083:
-  .ascii "Vunac.Driver.CompilerCli.executablePackageAt\000"
+  .ascii "Vunac.Driver.CompilerCli.printErrText\000"
 .globl rt_data_rt_alloc_name_9084
 rt_data_rt_alloc_name_9084:
-  .ascii "Vunac.Driver.CompilerCli.executablePackage\000"
+  .ascii "Vunac.Driver.CompilerCli.severityLabelOf\000"
 .globl rt_data_rt_alloc_name_9085
 rt_data_rt_alloc_name_9085:
-  .ascii "Vunac.Driver.CompilerCli.isKnownTarget\000"
+  .ascii "Vunac.Driver.CompilerCli.collectSarifIn\000"
 .globl rt_data_rt_alloc_name_9086
 rt_data_rt_alloc_name_9086:
-  .ascii "Vunac.Driver.CompilerCli.compileToTarget\000"
+  .ascii "Vunac.Driver.CompilerCli.emitDiag\000"
 .globl rt_data_rt_alloc_name_9087
 rt_data_rt_alloc_name_9087:
-  .ascii "Vunac.Driver.CompilerCli.checkScopeArgs\000"
+  .ascii "Vunac.Driver.CompilerCli.emitDiagSeq\000"
 .globl rt_data_rt_alloc_name_9088
 rt_data_rt_alloc_name_9088:
-  .ascii "Vunac.Driver.CompilerCli.checkSpawnArgs\000"
+  .ascii "Vunac.Driver.CompilerCli.emitDiagRevSeq\000"
 .globl rt_data_rt_alloc_name_9089
 rt_data_rt_alloc_name_9089:
-  .ascii "Vunac.Driver.CompilerCli.isMachineFormat\000"
+  .ascii "Vunac.Driver.CompilerCli.printDiagWithPrefix\000"
 .globl rt_data_rt_alloc_name_9090
 rt_data_rt_alloc_name_9090:
-  .ascii "Vunac.Driver.CompilerCli.memberCycleError\000"
+  .ascii "Vunac.Driver.CompilerCli.printDiag\000"
 .globl rt_data_rt_alloc_name_9091
 rt_data_rt_alloc_name_9091:
-  .ascii "Vunac.Driver.CompilerCli.packageNameOf\000"
+  .ascii "Vunac.Driver.CompilerCli.printErr\000"
 .globl rt_data_rt_alloc_name_9092
 rt_data_rt_alloc_name_9092:
-  .ascii "Vunac.Driver.CompilerCli.packageDepsOf\000"
+  .ascii "Vunac.Driver.CompilerCli.printDiagList\000"
 .globl rt_data_rt_alloc_name_9093
 rt_data_rt_alloc_name_9093:
-  .ascii "Vunac.Driver.CompilerCli.isWorkspaceRoot\000"
+  .ascii "Vunac.Driver.CompilerCli.defaultDir\000"
 .globl rt_data_rt_alloc_name_9094
 rt_data_rt_alloc_name_9094:
-  .ascii "Vunac.Driver.CompilerCli.printExplainLines\000"
+  .ascii "Vunac.Driver.CompilerCli.dtPathErr\000"
 .globl rt_data_rt_alloc_name_9095
 rt_data_rt_alloc_name_9095:
-  .ascii "Vunac.Driver.CompilerCli.printExplainEff\000"
+  .ascii "Vunac.Driver.CompilerCli.executablePackageAt\000"
 .globl rt_data_rt_alloc_name_9096
 rt_data_rt_alloc_name_9096:
-  .ascii "Vunac.Driver.CompilerCli.fixableWarningCodes\000"
+  .ascii "Vunac.Driver.CompilerCli.executablePackage\000"
 .globl rt_data_rt_alloc_name_9097
 rt_data_rt_alloc_name_9097:
-  .ascii "Vunac.Driver.CompilerCli.memCodeOf\000"
+  .ascii "Vunac.Driver.CompilerCli.isKnownTarget\000"
 .globl rt_data_rt_alloc_name_9098
 rt_data_rt_alloc_name_9098:
-  .ascii "Vunac.Driver.CompilerCli.fixableWarning\000"
+  .ascii "Vunac.Driver.CompilerCli.compileToTarget\000"
 .globl rt_data_rt_alloc_name_9099
 rt_data_rt_alloc_name_9099:
-  .ascii "Vunac.Driver.CompilerCli.applicableEdits\000"
+  .ascii "Vunac.Driver.CompilerCli.checkScopeArgs\000"
 .globl rt_data_rt_alloc_name_9100
 rt_data_rt_alloc_name_9100:
-  .ascii "Vunac.Driver.CompilerCli.fixableEditsOf\000"
+  .ascii "Vunac.Driver.CompilerCli.checkSpawnArgs\000"
 .globl rt_data_rt_alloc_name_9101
 rt_data_rt_alloc_name_9101:
-  .ascii "Vunac.Driver.CompilerCli.collectFixableEdits\000"
+  .ascii "Vunac.Driver.CompilerCli.isMachineFormat\000"
 .globl rt_data_rt_alloc_name_9102
 rt_data_rt_alloc_name_9102:
-  .ascii "Vunac.Driver.CompilerCli.addEditByFile\000"
+  .ascii "Vunac.Driver.CompilerCli.memberCycleError\000"
 .globl rt_data_rt_alloc_name_9103
 rt_data_rt_alloc_name_9103:
-  .ascii "Vunac.Driver.CompilerCli.groupEditsByFile\000"
+  .ascii "Vunac.Driver.CompilerCli.packageNameOf\000"
 .globl rt_data_rt_alloc_name_9104
 rt_data_rt_alloc_name_9104:
-  .ascii "Vunac.Driver.CompilerCli.isLineSpace\000"
+  .ascii "Vunac.Driver.CompilerCli.packageDepsOf\000"
 .globl rt_data_rt_alloc_name_9105
 rt_data_rt_alloc_name_9105:
-  .ascii "Vunac.Driver.CompilerCli.allLineSpaceChars\000"
+  .ascii "Vunac.Driver.CompilerCli.isWorkspaceRoot\000"
 .globl rt_data_rt_alloc_name_9106
 rt_data_rt_alloc_name_9106:
-  .ascii "Vunac.Driver.CompilerCli.allLineSpace\000"
+  .ascii "Vunac.Driver.CompilerCli.printExplainLines\000"
 .globl rt_data_rt_alloc_name_9107
 rt_data_rt_alloc_name_9107:
-  .ascii "Vunac.Driver.CompilerCli.lineStartBeforeGo\000"
+  .ascii "Vunac.Driver.CompilerCli.printExplainEff\000"
 .globl rt_data_rt_alloc_name_9108
 rt_data_rt_alloc_name_9108:
-  .ascii "Vunac.Driver.CompilerCli.lineStartBefore\000"
+  .ascii "Vunac.Driver.CompilerCli.fixableWarningCodes\000"
 .globl rt_data_rt_alloc_name_9109
 rt_data_rt_alloc_name_9109:
-  .ascii "Vunac.Driver.CompilerCli.lineEndAfterGo\000"
+  .ascii "Vunac.Driver.CompilerCli.memCodeOf\000"
 .globl rt_data_rt_alloc_name_9110
 rt_data_rt_alloc_name_9110:
-  .ascii "Vunac.Driver.CompilerCli.lineEndAfter\000"
+  .ascii "Vunac.Driver.CompilerCli.fixableWarning\000"
 .globl rt_data_rt_alloc_name_9111
 rt_data_rt_alloc_name_9111:
-  .ascii "Vunac.Driver.CompilerCli.offsetAtLineColGo\000"
+  .ascii "Vunac.Driver.CompilerCli.applicableEdits\000"
 .globl rt_data_rt_alloc_name_9112
 rt_data_rt_alloc_name_9112:
-  .ascii "Vunac.Driver.CompilerCli.offsetAtLineCol\000"
+  .ascii "Vunac.Driver.CompilerCli.fixableEditsOf\000"
 .globl rt_data_rt_alloc_name_9113
 rt_data_rt_alloc_name_9113:
-  .ascii "Vunac.Driver.CompilerCli.editStartOffset\000"
+  .ascii "Vunac.Driver.CompilerCli.collectFixableEdits\000"
 .globl rt_data_rt_alloc_name_9114
 rt_data_rt_alloc_name_9114:
-  .ascii "Vunac.Driver.CompilerCli.editEndOffset\000"
+  .ascii "Vunac.Driver.CompilerCli.addEditByFile\000"
 .globl rt_data_rt_alloc_name_9115
 rt_data_rt_alloc_name_9115:
-  .ascii "Vunac.Driver.CompilerCli.rangeEditOf\000"
+  .ascii "Vunac.Driver.CompilerCli.groupEditsByFile\000"
 .globl rt_data_rt_alloc_name_9116
 rt_data_rt_alloc_name_9116:
-  .ascii "Vunac.Driver.CompilerCli.insertRangeDesc\000"
+  .ascii "Vunac.Driver.CompilerCli.isLineSpace\000"
 .globl rt_data_rt_alloc_name_9117
 rt_data_rt_alloc_name_9117:
-  .ascii "Vunac.Driver.CompilerCli.sortRangesDesc\000"
+  .ascii "Vunac.Driver.CompilerCli.allLineSpaceChars\000"
 .globl rt_data_rt_alloc_name_9118
 rt_data_rt_alloc_name_9118:
-  .ascii "Vunac.Driver.CompilerCli.applyRangesGo\000"
+  .ascii "Vunac.Driver.CompilerCli.allLineSpace\000"
 .globl rt_data_rt_alloc_name_9119
 rt_data_rt_alloc_name_9119:
-  .ascii "Vunac.Driver.CompilerCli.applyEditsText\000"
+  .ascii "Vunac.Driver.CompilerCli.lineStartBeforeGo\000"
 .globl rt_data_rt_alloc_name_9120
 rt_data_rt_alloc_name_9120:
-  .ascii "Vunac.Driver.CompilerCli.preparedPath\000"
+  .ascii "Vunac.Driver.CompilerCli.lineStartBefore\000"
 .globl rt_data_rt_alloc_name_9121
 rt_data_rt_alloc_name_9121:
-  .ascii "Vunac.Driver.CompilerCli.prepareFileFix\000"
+  .ascii "Vunac.Driver.CompilerCli.lineEndAfterGo\000"
 .globl rt_data_rt_alloc_name_9122
 rt_data_rt_alloc_name_9122:
-  .ascii "Vunac.Driver.CompilerCli.prepareGroups\000"
+  .ascii "Vunac.Driver.CompilerCli.lineEndAfter\000"
 .globl rt_data_rt_alloc_name_9123
 rt_data_rt_alloc_name_9123:
-  .ascii "Vunac.Driver.CompilerCli.writePrepared\000"
+  .ascii "Vunac.Driver.CompilerCli.offsetAtLineColGo\000"
 .globl rt_data_rt_alloc_name_9124
 rt_data_rt_alloc_name_9124:
-  .ascii "Vunac.Driver.CompilerCli.applyFixableWarnings\000"
+  .ascii "Vunac.Driver.CompilerCli.offsetAtLineCol\000"
 .globl rt_data_rt_alloc_name_9125
 rt_data_rt_alloc_name_9125:
-  .ascii "Vunac.Driver.CompilerCli.loadSuppressions\000"
+  .ascii "Vunac.Driver.CompilerCli.editStartOffset\000"
 .globl rt_data_rt_alloc_name_9126
 rt_data_rt_alloc_name_9126:
-  .ascii "Vunac.Driver.CompilerCli.diagSpan\000"
+  .ascii "Vunac.Driver.CompilerCli.editEndOffset\000"
 .globl rt_data_rt_alloc_name_9127
 rt_data_rt_alloc_name_9127:
-  .ascii "Vunac.Driver.CompilerCli.warningFilesGo\000"
+  .ascii "Vunac.Driver.CompilerCli.rangeEditOf\000"
 .globl rt_data_rt_alloc_name_9128
 rt_data_rt_alloc_name_9128:
-  .ascii "Vunac.Driver.CompilerCli.warningFiles\000"
+  .ascii "Vunac.Driver.CompilerCli.insertRangeDesc\000"
 .globl rt_data_rt_alloc_name_9129
 rt_data_rt_alloc_name_9129:
-  .ascii "Vunac.Driver.CompilerCli.lookupSupp\000"
+  .ascii "Vunac.Driver.CompilerCli.sortRangesDesc\000"
 .globl rt_data_rt_alloc_name_9130
 rt_data_rt_alloc_name_9130:
-  .ascii "Vunac.Driver.CompilerCli.keepDiagnostic\000"
+  .ascii "Vunac.Driver.CompilerCli.applyRangesGo\000"
 .globl rt_data_rt_alloc_name_9131
 rt_data_rt_alloc_name_9131:
-  .ascii "Vunac.Driver.CompilerCli.applyCheckPolicy\000"
+  .ascii "Vunac.Driver.CompilerCli.applyEditsText\000"
 .globl rt_data_rt_alloc_name_9132
 rt_data_rt_alloc_name_9132:
-  .ascii "Vunac.Driver.CompilerCli.anyErrorDiag\000"
+  .ascii "Vunac.Driver.CompilerCli.preparedPath\000"
 .globl rt_data_rt_alloc_name_9133
 rt_data_rt_alloc_name_9133:
-  .ascii "Vunac.Driver.CompilerCli.finishPackageWarnings\000"
+  .ascii "Vunac.Driver.CompilerCli.prepareFileFix\000"
 .globl rt_data_rt_alloc_name_9134
 rt_data_rt_alloc_name_9134:
-  .ascii "Vunac.Driver.CompilerCli.checkFixPasses\000"
+  .ascii "Vunac.Driver.CompilerCli.prepareGroups\000"
 .globl rt_data_rt_alloc_name_9135
 rt_data_rt_alloc_name_9135:
-  .ascii "Vunac.Driver.CompilerCli.checkDirExists\000"
+  .ascii "Vunac.Driver.CompilerCli.writePrepared\000"
 .globl rt_data_rt_alloc_name_9136
 rt_data_rt_alloc_name_9136:
-  .ascii "Vunac.Driver.CompilerCli.isVunaName\000"
+  .ascii "Vunac.Driver.CompilerCli.applyFixableWarnings\000"
 .globl rt_data_rt_alloc_name_9137
 rt_data_rt_alloc_name_9137:
-  .ascii "Vunac.Driver.CompilerCli.collectCheckTestSources\000"
+  .ascii "Vunac.Driver.CompilerCli.loadSuppressions\000"
 .globl rt_data_rt_alloc_name_9138
 rt_data_rt_alloc_name_9138:
-  .ascii "Vunac.Driver.CompilerCli.packageHasLibSurface\000"
+  .ascii "Vunac.Driver.CompilerCli.diagSpan\000"
 .globl rt_data_rt_alloc_name_9139
 rt_data_rt_alloc_name_9139:
-  .ascii "Vunac.Driver.CompilerCli.effectiveCheckScopes\000"
+  .ascii "Vunac.Driver.CompilerCli.warningFilesGo\000"
 .globl rt_data_rt_alloc_name_9140
 rt_data_rt_alloc_name_9140:
-  .ascii "Vunac.Driver.CompilerCli.countFailures\000"
+  .ascii "Vunac.Driver.CompilerCli.warningFiles\000"
 .globl rt_data_rt_alloc_name_9141
 rt_data_rt_alloc_name_9141:
-  .ascii "Vunac.Driver.CompilerCli.checkMembersParallel\000"
+  .ascii "Vunac.Driver.CompilerCli.lookupSupp\000"
 .globl rt_data_rt_alloc_name_9142
 rt_data_rt_alloc_name_9142:
-  .ascii "Vunac.Driver.CompilerCli.runMemberLayers\000"
+  .ascii "Vunac.Driver.CompilerCli.keepDiagnostic\000"
 .globl rt_data_rt_alloc_name_9143
 rt_data_rt_alloc_name_9143:
-  .ascii "Vunac.Driver.CompilerCli.checkMemberLayers\000"
+  .ascii "Vunac.Driver.CompilerCli.applyCheckPolicy\000"
 .globl rt_data_rt_alloc_name_9144
 rt_data_rt_alloc_name_9144:
-  .ascii "Vunac.Driver.CompilerCli.isModuleFileEntry\000"
+  .ascii "Vunac.Driver.CompilerCli.anyErrorDiag\000"
 .globl rt_data_rt_alloc_name_9145
 rt_data_rt_alloc_name_9145:
-  .ascii "Vunac.Driver.CompilerCli.finishFileWarnings\000"
+  .ascii "Vunac.Driver.CompilerCli.finishPackageWarnings\000"
 .globl rt_data_rt_alloc_name_9146
 rt_data_rt_alloc_name_9146:
-  .ascii "Vunac.Driver.CompilerCli.handleEntryCheckError\000"
+  .ascii "Vunac.Driver.CompilerCli.checkFixPasses\000"
 .globl rt_data_rt_alloc_name_9147
 rt_data_rt_alloc_name_9147:
-  .ascii "Vunac.Driver.CompilerCli.buildEntry\000"
+  .ascii "Vunac.Driver.CompilerCli.checkDirExists\000"
 .globl rt_data_rt_alloc_name_9148
 rt_data_rt_alloc_name_9148:
-  .ascii "Vunac.Driver.CompilerCli.workspaceMultiOut\000"
+  .ascii "Vunac.Driver.CompilerCli.isVunaName\000"
 .globl rt_data_rt_alloc_name_9149
 rt_data_rt_alloc_name_9149:
-  .ascii "Vunac.Driver.CompilerCli.isSingleLibraryPackage\000"
+  .ascii "Vunac.Driver.CompilerCli.collectCheckTestSources\000"
 .globl rt_data_rt_alloc_name_9150
 rt_data_rt_alloc_name_9150:
-  .ascii "Vunac.Driver.CompilerCli.libraryOnlyMessage\000"
+  .ascii "Vunac.Driver.CompilerCli.packageHasLibSurface\000"
 .globl rt_data_rt_alloc_name_9151
 rt_data_rt_alloc_name_9151:
-  .ascii "Vunac.Driver.CompilerCli.findPackageByName\000"
+  .ascii "Vunac.Driver.CompilerCli.effectiveCheckScopes\000"
 .globl rt_data_rt_alloc_name_9152
 rt_data_rt_alloc_name_9152:
-  .ascii "Vunac.Driver.CompilerCli.selectBuildTargets\000"
+  .ascii "Vunac.Driver.CompilerCli.countFailures\000"
 .globl rt_data_rt_alloc_name_9153
 rt_data_rt_alloc_name_9153:
-  .ascii "Vunac.Driver.CompilerCli.wasmBuildScript\000"
+  .ascii "Vunac.Driver.CompilerCli.checkMembersParallel\000"
 .globl rt_data_rt_alloc_name_9154
 rt_data_rt_alloc_name_9154:
-  .ascii "Vunac.Driver.CompilerCli.buildOutDir\000"
+  .ascii "Vunac.Driver.CompilerCli.runMemberLayers\000"
 .globl rt_data_rt_alloc_name_9155
 rt_data_rt_alloc_name_9155:
-  .ascii "Vunac.Driver.CompilerCli.backendWrittenPath\000"
+  .ascii "Vunac.Driver.CompilerCli.checkMemberLayers\000"
 .globl rt_data_rt_alloc_name_9156
 rt_data_rt_alloc_name_9156:
-  .ascii "Vunac.Driver.CompilerCli.backendArtifactPath\000"
+  .ascii "Vunac.Driver.CompilerCli.isModuleFileEntry\000"
 .globl rt_data_rt_alloc_name_9157
 rt_data_rt_alloc_name_9157:
-  .ascii "Vunac.Driver.CompilerCli.backendNeedsBinDir\000"
+  .ascii "Vunac.Driver.CompilerCli.finishFileWarnings\000"
 .globl rt_data_rt_alloc_name_9158
 rt_data_rt_alloc_name_9158:
-  .ascii "Vunac.Driver.CompilerCli.backendBuildScript\000"
+  .ascii "Vunac.Driver.CompilerCli.handleEntryCheckError\000"
 .globl rt_data_rt_alloc_name_9159
 rt_data_rt_alloc_name_9159:
-  .ascii "Vunac.Driver.CompilerCli.backendBuildFailedMsg\000"
+  .ascii "Vunac.Driver.CompilerCli.buildEntry\000"
 .globl rt_data_rt_alloc_name_9160
 rt_data_rt_alloc_name_9160:
-  .ascii "Vunac.Driver.CompilerCli.appContextEff\000"
+  .ascii "Vunac.Driver.CompilerCli.workspaceMultiOut\000"
 .globl rt_data_rt_alloc_name_9161
 rt_data_rt_alloc_name_9161:
-  .ascii "Vunac.Driver.CompilerCli.cleanOutDir\000"
+  .ascii "Vunac.Driver.CompilerCli.isSingleLibraryPackage\000"
 .globl rt_data_rt_alloc_name_9162
 rt_data_rt_alloc_name_9162:
-  .ascii "Vunac.Driver.CompilerCli.buildLinked\000"
+  .ascii "Vunac.Driver.CompilerCli.libraryOnlyMessage\000"
 .globl rt_data_rt_alloc_name_9163
 rt_data_rt_alloc_name_9163:
-  .ascii "Vunac.Driver.CompilerCli.stripDotSlash\000"
+  .ascii "Vunac.Driver.CompilerCli.findPackageByName\000"
 .globl rt_data_rt_alloc_name_9164
 rt_data_rt_alloc_name_9164:
-  .ascii "Vunac.Driver.CompilerCli.ownedByFile\000"
+  .ascii "Vunac.Driver.CompilerCli.selectBuildTargets\000"
 .globl rt_data_rt_alloc_name_9165
 rt_data_rt_alloc_name_9165:
-  .ascii "Vunac.Driver.CompilerCli.finishFileWarningsP\000"
+  .ascii "Vunac.Driver.CompilerCli.wasmBuildScript\000"
 .globl rt_data_rt_alloc_name_9166
 rt_data_rt_alloc_name_9166:
-  .ascii "Vunac.Driver.CompilerCli.checkModuleFileFixes\000"
+  .ascii "Vunac.Driver.CompilerCli.buildOutDir\000"
 .globl rt_data_rt_alloc_name_9167
 rt_data_rt_alloc_name_9167:
-  .ascii "Vunac.Driver.CompilerCli.checkModuleFileEntry\000"
+  .ascii "Vunac.Driver.CompilerCli.backendWrittenPath\000"
 .globl rt_data_rt_alloc_name_9168
 rt_data_rt_alloc_name_9168:
-  .ascii "Vunac.Driver.CompilerCli.checkTestSources\000"
+  .ascii "Vunac.Driver.CompilerCli.backendArtifactPath\000"
 .globl rt_data_rt_alloc_name_9169
 rt_data_rt_alloc_name_9169:
-  .ascii "Vunac.Driver.CompilerCli.checkPackageTests\000"
+  .ascii "Vunac.Driver.CompilerCli.backendNeedsBinDir\000"
 .globl rt_data_rt_alloc_name_9170
 rt_data_rt_alloc_name_9170:
-  .ascii "Vunac.Driver.CompilerCli.checkEntryFileFixes\000"
+  .ascii "Vunac.Driver.CompilerCli.backendBuildScript\000"
 .globl rt_data_rt_alloc_name_9171
 rt_data_rt_alloc_name_9171:
-  .ascii "Vunac.Driver.CompilerCli.checkEntryFile\000"
+  .ascii "Vunac.Driver.CompilerCli.backendBuildFailedMsg\000"
 .globl rt_data_rt_alloc_name_9172
 rt_data_rt_alloc_name_9172:
-  .ascii "Vunac.Driver.CompilerCli.checkFileEntry\000"
+  .ascii "Vunac.Driver.CompilerCli.appContextEff\000"
 .globl rt_data_rt_alloc_name_9173
 rt_data_rt_alloc_name_9173:
-  .ascii "Vunac.Driver.CompilerCli.ownedByPackage\000"
+  .ascii "Vunac.Driver.CompilerCli.cleanOutDir\000"
 .globl rt_data_rt_alloc_name_9174
 rt_data_rt_alloc_name_9174:
-  .ascii "Vunac.Driver.CompilerCli.finishWarningsDir\000"
+  .ascii "Vunac.Driver.CompilerCli.buildLinked\000"
 .globl rt_data_rt_alloc_name_9175
 rt_data_rt_alloc_name_9175:
-  .ascii "Vunac.Driver.CompilerCli.compileFileEntry\000"
+  .ascii "Vunac.Driver.CompilerCli.stripDotSlash\000"
 .globl rt_data_rt_alloc_name_9176
 rt_data_rt_alloc_name_9176:
-  .ascii "Vunac.Driver.CompilerCli.compilePkgDir\000"
+  .ascii "Vunac.Driver.CompilerCli.ownedByFile\000"
 .globl rt_data_rt_alloc_name_9177
 rt_data_rt_alloc_name_9177:
-  .ascii "Vunac.Driver.CompilerCli.compileRun\000"
+  .ascii "Vunac.Driver.CompilerCli.finishFileWarningsP\000"
 .globl rt_data_rt_alloc_name_9178
 rt_data_rt_alloc_name_9178:
-  .ascii "Vunac.Driver.CompilerCli.compileFinish\000"
+  .ascii "Vunac.Driver.CompilerCli.checkModuleFileFixes\000"
 .globl rt_data_rt_alloc_name_9179
 rt_data_rt_alloc_name_9179:
-  .ascii "Vunac.Driver.CompilerCli.compileParse\000"
+  .ascii "Vunac.Driver.CompilerCli.checkModuleFileEntry\000"
 .globl rt_data_rt_alloc_name_9180
 rt_data_rt_alloc_name_9180:
-  .ascii "Vunac.Driver.CompilerCli.compileArgs\000"
+  .ascii "Vunac.Driver.CompilerCli.checkTestSources\000"
 .globl rt_data_rt_alloc_name_9181
 rt_data_rt_alloc_name_9181:
-  .ascii "Vunac.Driver.CompilerCli.buildBackendOne\000"
+  .ascii "Vunac.Driver.CompilerCli.checkPackageTests\000"
 .globl rt_data_rt_alloc_name_9182
 rt_data_rt_alloc_name_9182:
-  .ascii "Vunac.Driver.CompilerCli.buildOcamlOne\000"
+  .ascii "Vunac.Driver.CompilerCli.checkEntryFileFixes\000"
 .globl rt_data_rt_alloc_name_9183
 rt_data_rt_alloc_name_9183:
-  .ascii "Vunac.Driver.CompilerCli.buildOneTarget\000"
+  .ascii "Vunac.Driver.CompilerCli.checkEntryFile\000"
 .globl rt_data_rt_alloc_name_9184
 rt_data_rt_alloc_name_9184:
-  .ascii "Vunac.Driver.CompilerCli.buildOneGo\000"
+  .ascii "Vunac.Driver.CompilerCli.checkFileEntry\000"
 .globl rt_data_rt_alloc_name_9185
 rt_data_rt_alloc_name_9185:
-  .ascii "Vunac.Driver.CompilerCli.buildOne\000"
+  .ascii "Vunac.Driver.CompilerCli.ownedByPackage\000"
 .globl rt_data_rt_alloc_name_9186
 rt_data_rt_alloc_name_9186:
-  .ascii "Vunac.Driver.CompilerCli.buildTargets\000"
+  .ascii "Vunac.Driver.CompilerCli.finishWarningsDir\000"
 .globl rt_data_rt_alloc_name_9187
 rt_data_rt_alloc_name_9187:
-  .ascii "Vunac.Driver.CompilerCli.buildRun\000"
+  .ascii "Vunac.Driver.CompilerCli.compileFileEntry\000"
 .globl rt_data_rt_alloc_name_9188
 rt_data_rt_alloc_name_9188:
-  .ascii "Vunac.Driver.CompilerCli.buildParse\000"
+  .ascii "Vunac.Driver.CompilerCli.compilePkgDir\000"
 .globl rt_data_rt_alloc_name_9189
 rt_data_rt_alloc_name_9189:
-  .ascii "Vunac.Driver.CompilerCli.buildArgs\000"
+  .ascii "Vunac.Driver.CompilerCli.compileRun\000"
 .globl rt_data_rt_alloc_name_9190
 rt_data_rt_alloc_name_9190:
-  .ascii "Vunac.Driver.CompilerCli.stripLangGo\000"
+  .ascii "Vunac.Driver.CompilerCli.compileFinish\000"
 .globl rt_data_rt_alloc_name_9191
 rt_data_rt_alloc_name_9191:
-  .ascii "Vunac.Driver.CompilerCli.stripLang\000"
+  .ascii "Vunac.Driver.CompilerCli.compileParse\000"
 .globl rt_data_rt_alloc_name_9192
 rt_data_rt_alloc_name_9192:
-  .ascii "Vunac.Driver.CompilerCli.hasLangFlag\000"
+  .ascii "Vunac.Driver.CompilerCli.compileArgs\000"
 .globl rt_data_rt_alloc_name_9193
 rt_data_rt_alloc_name_9193:
-  .ascii "Vunac.Driver.CompilerCli.stripContinueGo\000"
+  .ascii "Vunac.Driver.CompilerCli.buildBackendOne\000"
 .globl rt_data_rt_alloc_name_9194
 rt_data_rt_alloc_name_9194:
-  .ascii "Vunac.Driver.CompilerCli.stripContinueOnError\000"
+  .ascii "Vunac.Driver.CompilerCli.buildOcamlOne\000"
 .globl rt_data_rt_alloc_name_9195
 rt_data_rt_alloc_name_9195:
-  .ascii "Vunac.Driver.CompilerCli.printRecovered\000"
+  .ascii "Vunac.Driver.CompilerCli.buildOneTarget\000"
 .globl rt_data_rt_alloc_name_9196
 rt_data_rt_alloc_name_9196:
-  .ascii "Vunac.Driver.CompilerCli.packageRecoverExe\000"
+  .ascii "Vunac.Driver.CompilerCli.buildOneGo\000"
 .globl rt_data_rt_alloc_name_9197
 rt_data_rt_alloc_name_9197:
-  .ascii "Vunac.Driver.CompilerCli.packageRecoverLib\000"
+  .ascii "Vunac.Driver.CompilerCli.buildOne\000"
 .globl rt_data_rt_alloc_name_9198
 rt_data_rt_alloc_name_9198:
-  .ascii "Vunac.Driver.CompilerCli.packageRecover\000"
+  .ascii "Vunac.Driver.CompilerCli.buildTargets\000"
 .globl rt_data_rt_alloc_name_9199
 rt_data_rt_alloc_name_9199:
-  .ascii "Vunac.Driver.CompilerCli.checkPackageErr\000"
+  .ascii "Vunac.Driver.CompilerCli.buildRun\000"
 .globl rt_data_rt_alloc_name_9200
 rt_data_rt_alloc_name_9200:
-  .ascii "Vunac.Driver.CompilerCli.checkPackageWithFixes\000"
+  .ascii "Vunac.Driver.CompilerCli.buildParse\000"
 .globl rt_data_rt_alloc_name_9201
 rt_data_rt_alloc_name_9201:
-  .ascii "Vunac.Driver.CompilerCli.checkPackageCode\000"
+  .ascii "Vunac.Driver.CompilerCli.buildArgs\000"
 .globl rt_data_rt_alloc_name_9202
 rt_data_rt_alloc_name_9202:
-  .ascii "Vunac.Driver.CompilerCli.checkPackageSeq\000"
+  .ascii "Vunac.Driver.CompilerCli.stripLangGo\000"
 .globl rt_data_rt_alloc_name_9203
 rt_data_rt_alloc_name_9203:
-  .ascii "Vunac.Driver.CompilerCli.checkPkgsInProcess\000"
+  .ascii "Vunac.Driver.CompilerCli.stripLang\000"
 .globl rt_data_rt_alloc_name_9204
 rt_data_rt_alloc_name_9204:
-  .ascii "Vunac.Driver.CompilerCli.checkRootsSeq\000"
+  .ascii "Vunac.Driver.CompilerCli.hasLangFlag\000"
 .globl rt_data_rt_alloc_name_9205
 rt_data_rt_alloc_name_9205:
-  .ascii "Vunac.Driver.CompilerCli.checkPackagesSpawn\000"
+  .ascii "Vunac.Driver.CompilerCli.stripContinueGo\000"
 .globl rt_data_rt_alloc_name_9206
 rt_data_rt_alloc_name_9206:
-  .ascii "Vunac.Driver.CompilerCli.checkPackages\000"
+  .ascii "Vunac.Driver.CompilerCli.stripContinueOnError\000"
 .globl rt_data_rt_alloc_name_9207
 rt_data_rt_alloc_name_9207:
-  .ascii "Vunac.Driver.CompilerCli.checkPkgDir\000"
+  .ascii "Vunac.Driver.CompilerCli.printRecovered\000"
 .globl rt_data_rt_alloc_name_9208
 rt_data_rt_alloc_name_9208:
-  .ascii "Vunac.Driver.CompilerCli.checkEmit\000"
+  .ascii "Vunac.Driver.CompilerCli.packageRecoverExe\000"
 .globl rt_data_rt_alloc_name_9209
 rt_data_rt_alloc_name_9209:
-  .ascii "Vunac.Driver.CompilerCli.checkArgs\000"
+  .ascii "Vunac.Driver.CompilerCli.packageRecoverLib\000"
 .globl rt_data_rt_alloc_name_9210
 rt_data_rt_alloc_name_9210:
-  .ascii "Vunac.Driver.CompilerCli.runCompilerCliFor1\000"
+  .ascii "Vunac.Driver.CompilerCli.packageRecover\000"
 .globl rt_data_rt_alloc_name_9211
 rt_data_rt_alloc_name_9211:
-  .ascii "Vunac.Driver.CompilerCli.runCompilerCliFor\000"
+  .ascii "Vunac.Driver.CompilerCli.checkPackageErr\000"
 .globl rt_data_rt_alloc_name_9212
 rt_data_rt_alloc_name_9212:
-  .ascii "Vunac.Driver.CompilerCli.runCompilerCli\000"
+  .ascii "Vunac.Driver.CompilerCli.checkPackageWithFixes\000"
 .globl rt_data_rt_alloc_name_9213
 rt_data_rt_alloc_name_9213:
-  .ascii "Main.sampleWanted\000"
+  .ascii "Vunac.Driver.CompilerCli.checkPackageCode\000"
 .globl rt_data_rt_alloc_name_9214
 rt_data_rt_alloc_name_9214:
-  .ascii "Main.describeText\000"
+  .ascii "Vunac.Driver.CompilerCli.checkPackageSeq\000"
 .globl rt_data_rt_alloc_name_9215
 rt_data_rt_alloc_name_9215:
-  .ascii "Main.runMain\000"
+  .ascii "Vunac.Driver.CompilerCli.checkPkgsInProcess\000"
 .globl rt_data_rt_alloc_name_9216
 rt_data_rt_alloc_name_9216:
-  .ascii "main\000"
+  .ascii "Vunac.Driver.CompilerCli.checkRootsSeq\000"
 .globl rt_data_rt_alloc_name_9217
 rt_data_rt_alloc_name_9217:
-  .ascii "Core.liftA2$s9306\000"
+  .ascii "Vunac.Driver.CompilerCli.checkPackagesSpawn\000"
 .globl rt_data_rt_alloc_name_9218
 rt_data_rt_alloc_name_9218:
-  .ascii "Base.Data.List.foldl$s9307\000"
+  .ascii "Vunac.Driver.CompilerCli.checkPackages\000"
 .globl rt_data_rt_alloc_name_9219
 rt_data_rt_alloc_name_9219:
-  .ascii "Base.Data.List.map$s9308\000"
+  .ascii "Vunac.Driver.CompilerCli.checkPkgDir\000"
 .globl rt_data_rt_alloc_name_9220
 rt_data_rt_alloc_name_9220:
-  .ascii "Base.Data.List.map$s9309\000"
+  .ascii "Vunac.Driver.CompilerCli.checkEmit\000"
 .globl rt_data_rt_alloc_name_9221
 rt_data_rt_alloc_name_9221:
-  .ascii "Base.Data.List.foldl$s9310\000"
+  .ascii "Vunac.Driver.CompilerCli.checkArgs\000"
 .globl rt_data_rt_alloc_name_9222
 rt_data_rt_alloc_name_9222:
-  .ascii "Base.Data.List.foldl$s9311\000"
+  .ascii "Vunac.Driver.CompilerCli.runCompilerCliFor1\000"
 .globl rt_data_rt_alloc_name_9223
 rt_data_rt_alloc_name_9223:
-  .ascii "Vunac.Base.Encoding.thenPair$s9312\000"
+  .ascii "Vunac.Driver.CompilerCli.runCompilerCliFor\000"
 .globl rt_data_rt_alloc_name_9224
 rt_data_rt_alloc_name_9224:
-  .ascii "Vunac.Base.Encoding.thenPair$s9313\000"
+  .ascii "Vunac.Driver.CompilerCli.runCompilerCli\000"
 .globl rt_data_rt_alloc_name_9225
 rt_data_rt_alloc_name_9225:
-  .ascii "Vunac.Base.Encoding.thenPair$s9314\000"
+  .ascii "Main.sampleWanted\000"
 .globl rt_data_rt_alloc_name_9226
 rt_data_rt_alloc_name_9226:
-  .ascii "Vunac.Base.Encoding.thenPair$s9315\000"
+  .ascii "Main.describeText\000"
 .globl rt_data_rt_alloc_name_9227
 rt_data_rt_alloc_name_9227:
-  .ascii "Base.Class.Enumerate.allValues$s9317\000"
+  .ascii "Main.runMain\000"
 .globl rt_data_rt_alloc_name_9228
 rt_data_rt_alloc_name_9228:
-  .ascii "Base.Data.List.map$s9318\000"
+  .ascii "main\000"
 .globl rt_data_rt_alloc_name_9229
 rt_data_rt_alloc_name_9229:
-  .ascii "Base.Container.HashMap.insertAll$s9319\000"
+  .ascii "Core.liftA2$s9318\000"
 .globl rt_data_rt_alloc_name_9230
 rt_data_rt_alloc_name_9230:
-  .ascii "Base.Data.List.map$s9320\000"
+  .ascii "Base.Data.List.foldl$s9319\000"
 .globl rt_data_rt_alloc_name_9231
 rt_data_rt_alloc_name_9231:
-  .ascii "Base.Container.HashMap.fromList$s9321\000"
+  .ascii "Base.Data.List.map$s9320\000"
 .globl rt_data_rt_alloc_name_9232
 rt_data_rt_alloc_name_9232:
-  .ascii "Base.Class.Enumerate.allValues$s9322\000"
+  .ascii "Base.Data.List.map$s9321\000"
 .globl rt_data_rt_alloc_name_9233
 rt_data_rt_alloc_name_9233:
-  .ascii "Base.Class.Enumerate.allValues$s9323\000"
+  .ascii "Base.Data.List.foldl$s9322\000"
 .globl rt_data_rt_alloc_name_9234
 rt_data_rt_alloc_name_9234:
-  .ascii "Base.Data.List.filter$s9324\000"
+  .ascii "Base.Data.List.foldl$s9323\000"
 .globl rt_data_rt_alloc_name_9235
 rt_data_rt_alloc_name_9235:
-  .ascii "Base.Data.List.map$s9325\000"
+  .ascii "Vunac.Base.Encoding.thenPair$s9324\000"
 .globl rt_data_rt_alloc_name_9236
 rt_data_rt_alloc_name_9236:
-  .ascii "Base.Data.List.map$s9327\000"
+  .ascii "Vunac.Base.Encoding.thenPair$s9325\000"
 .globl rt_data_rt_alloc_name_9237
 rt_data_rt_alloc_name_9237:
-  .ascii "Base.Data.List.map$s9328\000"
+  .ascii "Vunac.Base.Encoding.thenPair$s9326\000"
 .globl rt_data_rt_alloc_name_9238
 rt_data_rt_alloc_name_9238:
-  .ascii "Base.Data.List.map$s9329\000"
+  .ascii "Vunac.Base.Encoding.thenPair$s9327\000"
 .globl rt_data_rt_alloc_name_9239
 rt_data_rt_alloc_name_9239:
-  .ascii "Base.Data.List.filter$s9330\000"
+  .ascii "Base.Class.Enumerate.allValues$s9329\000"
 .globl rt_data_rt_alloc_name_9240
 rt_data_rt_alloc_name_9240:
-  .ascii "Base.Data.List.filter$s9331\000"
+  .ascii "Base.Data.List.map$s9330\000"
 .globl rt_data_rt_alloc_name_9241
 rt_data_rt_alloc_name_9241:
-  .ascii "Base.Container.HashMap.lookup$s9332\000"
+  .ascii "Base.Container.HashMap.insertAll$s9331\000"
 .globl rt_data_rt_alloc_name_9242
 rt_data_rt_alloc_name_9242:
-  .ascii "Base.Data.List.filter$s9333\000"
+  .ascii "Base.Data.List.map$s9332\000"
 .globl rt_data_rt_alloc_name_9243
 rt_data_rt_alloc_name_9243:
-  .ascii "Base.Container.HashMap.lookup$s9334\000"
+  .ascii "Base.Container.HashMap.fromList$s9333\000"
 .globl rt_data_rt_alloc_name_9244
 rt_data_rt_alloc_name_9244:
-  .ascii "Base.Container.HashMap.fromList$s9335\000"
+  .ascii "Base.Class.Enumerate.allValues$s9334\000"
 .globl rt_data_rt_alloc_name_9245
 rt_data_rt_alloc_name_9245:
-  .ascii "Base.Container.HashMap.insert$s9336\000"
+  .ascii "Base.Class.Enumerate.allValues$s9335\000"
 .globl rt_data_rt_alloc_name_9246
 rt_data_rt_alloc_name_9246:
-  .ascii "Vunac.Core.Term.foldTermPlain$s9337\000"
+  .ascii "Base.Data.List.filter$s9336\000"
 .globl rt_data_rt_alloc_name_9247
 rt_data_rt_alloc_name_9247:
-  .ascii "Vunac.Core.Term.termAnyScoped$s9338\000"
+  .ascii "Base.Data.List.map$s9337\000"
 .globl rt_data_rt_alloc_name_9248
 rt_data_rt_alloc_name_9248:
-  .ascii "Vunac.Core.Term.termAnyScoped$s9339\000"
+  .ascii "Base.Data.List.map$s9339\000"
 .globl rt_data_rt_alloc_name_9249
 rt_data_rt_alloc_name_9249:
-  .ascii "Vunac.Base.Encoding.decList$s9342\000"
+  .ascii "Base.Data.List.map$s9340\000"
 .globl rt_data_rt_alloc_name_9250
 rt_data_rt_alloc_name_9250:
-  .ascii "Vunac.Base.Encoding.decList$s9343\000"
+  .ascii "Base.Data.List.map$s9341\000"
 .globl rt_data_rt_alloc_name_9251
 rt_data_rt_alloc_name_9251:
-  .ascii "Vunac.Base.Encoding.decList$s9344\000"
+  .ascii "Base.Data.List.filter$s9342\000"
 .globl rt_data_rt_alloc_name_9252
 rt_data_rt_alloc_name_9252:
-  .ascii "Vunac.Base.Encoding.decList$s9345\000"
+  .ascii "Base.Data.List.filter$s9343\000"
 .globl rt_data_rt_alloc_name_9253
 rt_data_rt_alloc_name_9253:
-  .ascii "Base.Data.List.concatMap$s9346\000"
+  .ascii "Base.Container.HashMap.lookup$s9344\000"
 .globl rt_data_rt_alloc_name_9254
 rt_data_rt_alloc_name_9254:
-  .ascii "Base.Data.List.foldl$s9347\000"
+  .ascii "Base.Data.List.filter$s9345\000"
 .globl rt_data_rt_alloc_name_9255
 rt_data_rt_alloc_name_9255:
-  .ascii "Base.Data.Sort.sortBy$s9348\000"
+  .ascii "Base.Container.HashMap.lookup$s9346\000"
 .globl rt_data_rt_alloc_name_9256
 rt_data_rt_alloc_name_9256:
-  .ascii "Core.<=$s9349\000"
+  .ascii "Base.Container.HashMap.fromList$s9347\000"
 .globl rt_data_rt_alloc_name_9257
 rt_data_rt_alloc_name_9257:
-  .ascii "Base.Data.List.filter$s9350\000"
+  .ascii "Base.Container.HashMap.insert$s9348\000"
 .globl rt_data_rt_alloc_name_9258
 rt_data_rt_alloc_name_9258:
-  .ascii "Base.Data.List.concatMap$s9351\000"
+  .ascii "Vunac.Core.Term.foldTermPlain$s9349\000"
 .globl rt_data_rt_alloc_name_9259
 rt_data_rt_alloc_name_9259:
-  .ascii "Base.Data.List.concatMap$s9352\000"
+  .ascii "Vunac.Core.Term.termAnyScoped$s9350\000"
 .globl rt_data_rt_alloc_name_9260
 rt_data_rt_alloc_name_9260:
-  .ascii "Base.Class.Enumerate.allValues$s9353\000"
+  .ascii "Vunac.Core.Term.termAnyScoped$s9351\000"
 .globl rt_data_rt_alloc_name_9261
 rt_data_rt_alloc_name_9261:
-  .ascii "Base.Class.Enumerate.allValues$s9354\000"
+  .ascii "Vunac.Base.Encoding.decList$s9354\000"
 .globl rt_data_rt_alloc_name_9262
 rt_data_rt_alloc_name_9262:
-  .ascii "Base.Class.Enumerate.allValues$s9355\000"
+  .ascii "Vunac.Base.Encoding.decList$s9355\000"
 .globl rt_data_rt_alloc_name_9263
 rt_data_rt_alloc_name_9263:
-  .ascii "Base.Class.Enumerate.allValues$s9356\000"
+  .ascii "Vunac.Base.Encoding.decList$s9356\000"
 .globl rt_data_rt_alloc_name_9264
 rt_data_rt_alloc_name_9264:
-  .ascii "Base.Class.Enumerate.allValues$s9357\000"
+  .ascii "Vunac.Base.Encoding.decList$s9357\000"
 .globl rt_data_rt_alloc_name_9265
 rt_data_rt_alloc_name_9265:
-  .ascii "Vunac.Frontend.Canonical.Ast.encTagAt$s9358\000"
+  .ascii "Base.Data.List.concatMap$s9358\000"
 .globl rt_data_rt_alloc_name_9266
 rt_data_rt_alloc_name_9266:
-  .ascii "Vunac.Frontend.Canonical.Ast.encTagAt$s9359\000"
+  .ascii "Base.Data.List.foldl$s9359\000"
 .globl rt_data_rt_alloc_name_9267
 rt_data_rt_alloc_name_9267:
-  .ascii "Vunac.Frontend.Canonical.Ast.encTagAt$s9360\000"
+  .ascii "Base.Data.Sort.sortBy$s9360\000"
 .globl rt_data_rt_alloc_name_9268
 rt_data_rt_alloc_name_9268:
-  .ascii "Vunac.Frontend.Canonical.Ast.encTagAt$s9361\000"
+  .ascii "Core.<=$s9361\000"
+.globl rt_data_rt_alloc_name_9269
+rt_data_rt_alloc_name_9269:
+  .ascii "Base.Data.List.filter$s9362\000"
+.globl rt_data_rt_alloc_name_9270
+rt_data_rt_alloc_name_9270:
+  .ascii "Base.Data.List.concatMap$s9363\000"
+.globl rt_data_rt_alloc_name_9271
+rt_data_rt_alloc_name_9271:
+  .ascii "Base.Data.List.concatMap$s9364\000"
+.globl rt_data_rt_alloc_name_9272
+rt_data_rt_alloc_name_9272:
+  .ascii "Base.Class.Enumerate.allValues$s9365\000"
+.globl rt_data_rt_alloc_name_9273
+rt_data_rt_alloc_name_9273:
+  .ascii "Base.Class.Enumerate.allValues$s9366\000"
+.globl rt_data_rt_alloc_name_9274
+rt_data_rt_alloc_name_9274:
+  .ascii "Base.Class.Enumerate.allValues$s9367\000"
+.globl rt_data_rt_alloc_name_9275
+rt_data_rt_alloc_name_9275:
+  .ascii "Base.Class.Enumerate.allValues$s9368\000"
+.globl rt_data_rt_alloc_name_9276
+rt_data_rt_alloc_name_9276:
+  .ascii "Base.Class.Enumerate.allValues$s9369\000"
+.globl rt_data_rt_alloc_name_9277
+rt_data_rt_alloc_name_9277:
+  .ascii "Vunac.Frontend.Canonical.Ast.encTagAt$s9370\000"
+.globl rt_data_rt_alloc_name_9278
+rt_data_rt_alloc_name_9278:
+  .ascii "Vunac.Frontend.Canonical.Ast.encTagAt$s9371\000"
+.globl rt_data_rt_alloc_name_9279
+rt_data_rt_alloc_name_9279:
+  .ascii "Vunac.Frontend.Canonical.Ast.encTagAt$s9372\000"
+.globl rt_data_rt_alloc_name_9280
+rt_data_rt_alloc_name_9280:
+  .ascii "Vunac.Frontend.Canonical.Ast.encTagAt$s9373\000"
 .globl vuna_static_vuna_gv_Vunac_x46_Frontend_x46_Ast_x46__declCtors_1
 vuna_static_vuna_gv_Vunac_x46_Frontend_x46_Ast_x46__declCtors_1:
   .quad vuna_gv_Vunac_x46_Frontend_x46_Ast_x46__declCtors
@@ -28136,21 +28172,21 @@ vuna_static_vuna_gv_Vunac_x46_Frontend_x46_Ast_x46__declCtors_1:
 vuna_static_vuna_gv_Vunac_x46_Frontend_x46_Ast_x46_declTypeNames_1:
   .quad vuna_gv_Vunac_x46_Frontend_x46_Ast_x46_declTypeNames
   .quad 1
-.globl vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9348_lam86_2
-vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9348_lam86_2:
-  .quad vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9348_lam86
+.globl vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9360_lam86_2
+vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9360_lam86_2:
+  .quad vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9360_lam86
   .quad 2
-.globl vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9348_lam91_2
-vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9348_lam91_2:
-  .quad vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9348_lam91
+.globl vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9360_lam91_2
+vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9360_lam91_2:
+  .quad vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9360_lam91
   .quad 2
-.globl vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9348_lam92_2
-vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9348_lam92_2:
-  .quad vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9348_lam92
+.globl vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9360_lam92_2
+vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9360_lam92_2:
+  .quad vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9360_lam92
   .quad 2
-.globl vuna_static_vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9346_lam228_1
-vuna_static_vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9346_lam228_1:
-  .quad vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9346_lam228
+.globl vuna_static_vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9358_lam228_1
+vuna_static_vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9358_lam228_1:
+  .quad vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9358_lam228
   .quad 1
 .globl vuna_static_vuna_gv_Vunac_x46_Core_x46_Canonical_x46_decAlt_2
 vuna_static_vuna_gv_Vunac_x46_Core_x46_Canonical_x46_decAlt_2:
@@ -28176,9 +28212,9 @@ vuna_static_vuna_gv_Vunac_x46_Core_x46_Term_x46_freeVarAt_2:
 vuna_static_vuna_gv_Vunac_x46_Core_x46_Term_x46_termGlobalNameAt_2:
   .quad vuna_gv_Vunac_x46_Core_x46_Term_x46_termGlobalNameAt
   .quad 2
-.globl vuna_static_vuna_Core_x46_liftA2_x36_s9306_lam85_2
-vuna_static_vuna_Core_x46_liftA2_x36_s9306_lam85_2:
-  .quad vuna_Core_x46_liftA2_x36_s9306_lam85
+.globl vuna_static_vuna_Core_x46_liftA2_x36_s9318_lam85_2
+vuna_static_vuna_Core_x46_liftA2_x36_s9318_lam85_2:
+  .quad vuna_Core_x46_liftA2_x36_s9318_lam85
   .quad 2
 .globl vuna_static_vuna_main_lam1212_2
 vuna_static_vuna_main_lam1212_2:
@@ -29772,9 +29808,9 @@ vuna_static_vuna_gv_Vuna_x46_Target_x46_Native_x46_Live_x46_labelIndexOf_1:
 vuna_static_vuna_gv_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_cloneDefOf_1:
   .quad vuna_gv_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_cloneDefOf
   .quad 1
-.globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_lowerFromSeeds_lam1391_1
-vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_lowerFromSeeds_lam1391_1:
-  .quad vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_lowerFromSeeds_lam1391
+.globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_lowerFromSeeds_lam1458_1
+vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_lowerFromSeeds_lam1458_1:
+  .quad vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_lowerFromSeeds_lam1458
   .quad 1
 .globl vuna_static_vuna_gv_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGlobalsOfDef_1
 vuna_static_vuna_gv_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGlobalsOfDef_1:
@@ -29848,9 +29884,9 @@ vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fsCodesOf_lam21_2:
 vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fsFailCmpInstrs_lam12_1:
   .quad vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fsFailCmpInstrs_lam12
   .quad 1
-.globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Select_x46_jumpTargets_lam880_2
-vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Select_x46_jumpTargets_lam880_2:
-  .quad vuna_Vuna_x46_Target_x46_Native_x46_Select_x46_jumpTargets_lam880
+.globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Select_x46_jumpTargets_lam882_2
+vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Select_x46_jumpTargets_lam882_2:
+  .quad vuna_Vuna_x46_Target_x46_Native_x46_Select_x46_jumpTargets_lam882
   .quad 2
 .globl vuna_static_vuna_Vuna_x46_Ir_x46_Codec_x46_encodeProgram_lam201_2
 vuna_static_vuna_Vuna_x46_Ir_x46_Codec_x46_encodeProgram_lam201_2:
@@ -32768,9 +32804,9 @@ vuna_static_vuna_Vuna_x46_Ir_x46_Analysis_x46_groupIndexTbl_lam102_1:
 vuna_static_vuna_Vuna_x46_Ir_x46_Analysis_x46_componentTblOf_lam61_1:
   .quad vuna_Vuna_x46_Ir_x46_Analysis_x46_componentTblOf_lam61
   .quad 1
-.globl vuna_static_vuna_Vuna_x46_Ir_x46_Sym_x46_symTbl_lam40_1
-vuna_static_vuna_Vuna_x46_Ir_x46_Sym_x46_symTbl_lam40_1:
-  .quad vuna_Vuna_x46_Ir_x46_Sym_x46_symTbl_lam40
+.globl vuna_static_vuna_Vuna_x46_Ir_x46_Sym_x46_symTbl_lam42_1
+vuna_static_vuna_Vuna_x46_Ir_x46_Sym_x46_symTbl_lam42_1:
+  .quad vuna_Vuna_x46_Ir_x46_Sym_x46_symTbl_lam42
   .quad 1
 .globl vuna_static_vuna_Vuna_x46_Ir_x46_Sym_x46_irRtMachineSyms_lam1_1
 vuna_static_vuna_Vuna_x46_Ir_x46_Sym_x46_irRtMachineSyms_lam1_1:
@@ -36090,7 +36126,7 @@ rt_obs_state_peak_rss:
 .globl rt_alloc_counts
 .align 8
 rt_alloc_counts:
-  .zero 74152
+  .zero 74248
 .globl rt_caf_begin
 .align 8
 rt_caf_begin:
@@ -41074,6 +41110,14 @@ rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_handlerPerfFiberOff:
 .align 8
 rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_handlerResumeDepthOff:
   .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_handlerKindOff
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_handlerKindOff:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_handlerKindInline
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_handlerKindInline:
+  .zero 8
 .globl rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_handlerStatusPerformed
 .align 8
 rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_handlerStatusPerformed:
@@ -41133,6 +41177,10 @@ rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dHandleFn:
 .globl rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dHandleAFn
 .align 8
 rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dHandleAFn:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dHandleInlineFn
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dHandleInlineFn:
   .zero 8
 .globl rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dSelfFn
 .align 8
@@ -41354,37 +41402,37 @@ rt_caf_Main_x46_describeText:
 .align 8
 rt_caf_main:
   .zero 8
-.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9317
+.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9329
 .align 8
-rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9317:
+rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9329:
   .zero 8
-.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9322
+.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9334
 .align 8
-rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9322:
+rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9334:
   .zero 8
-.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9323
+.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9335
 .align 8
-rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9323:
+rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9335:
   .zero 8
-.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9353
+.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9365
 .align 8
-rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9353:
+rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9365:
   .zero 8
-.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9354
+.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9366
 .align 8
-rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9354:
+rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9366:
   .zero 8
-.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9355
+.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9367
 .align 8
-rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9355:
+rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9367:
   .zero 8
-.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9356
+.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9368
 .align 8
-rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9356:
+rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9368:
   .zero 8
-.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9357
+.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9369
 .align 8
-rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9357:
+rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9369:
   .zero 8
 .globl rt_caf_end
 .align 8
@@ -48754,7 +48802,7 @@ rt_d_handle_impl:
   mov rcx, [rip + rt_fiber_cur]
   mov rcx, [rcx+48]
   mov qword ptr [rbp-64], rcx
-  mov rdi, 184
+  mov rdi, 192
   call rt_alloc
   mov qword ptr [rbp-56], rax
   mov rcx, [rbp-16]
@@ -48780,6 +48828,7 @@ rt_d_handle_impl:
   mov qword ptr [rax+88], rcx
   mov qword ptr [rax+168], rcx
   mov qword ptr [rax+176], rcx
+  mov qword ptr [rax+184], rcx
   mov qword ptr [rax+104], rcx
   mov qword ptr [rax+112], rcx
   mov qword ptr [rax+120], rcx
@@ -48940,6 +48989,9 @@ rt_d_perform:
   mov rdi, rax
   call rt_write_barrier
   mov rax, [rbp-40]
+  mov rcx, [rax+184]
+  cmp rcx, 1
+  je .Ldp_inline
   mov rcx, [rax+176]
   test rcx, rcx
   jnz .Ldp_plain
@@ -48962,6 +49014,16 @@ rt_d_perform:
   jmp .Ldp_loop
   .Ldp_unhandled:
   call rt_trap_unhandled
+  .Ldp_inline:
+  mov rdx, [rbp-32]
+  sub rsp, 64
+  mov qword ptr [rsp], rdx
+  mov qword ptr [rsp+8], rax
+  mov rdi, [rax+24]
+  mov rsi, 2
+  mov rdx, rsp
+  call rt_apply
+  add rsp, 64
   .Ldp_ret:
   rt_d_perform_end:
   mov rsp, rbp
@@ -48980,6 +49042,8 @@ rt_d_resume:
   jne rt_trap_impossible
   mov rcx, 1
   mov qword ptr [rax+88], rcx
+  cmp qword ptr [rax+184], 1
+  je .Ldr_inline
   mov rcx, [rbp-24]
   mov qword ptr [rax+64], rcx
   mov rdi, rax
@@ -48989,6 +49053,8 @@ rt_d_resume:
   mov rsi, [rax+168]
   call rt_fiber_switch_tail
   call rt_trap_impossible
+  .Ldr_inline:
+  mov rax, [rbp-24]
   rt_d_resume_end:
   mov rsp, rbp
   pop rbp
