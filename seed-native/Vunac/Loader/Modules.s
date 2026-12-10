@@ -54,8 +54,6 @@
 .section .text
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_moduleAllImportsOf
 vuna_Vunac_x46_Loader_x46_Modules_x46_moduleAllImportsOf:
-  mov rax, 2154
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -87,8 +85,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_moduleAllImportsOf:
   jmp vuna_Base_x46_Data_x46_List_x46_append
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_allIdentChars
 vuna_Vunac_x46_Loader_x46_Modules_x46_allIdentChars:
-  mov rax, 2155
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -145,8 +141,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_allIdentChars:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_validSegment
 vuna_Vunac_x46_Loader_x46_Modules_x46_validSegment:
-  mov rax, 2156
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -193,8 +187,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_validSegment:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_allSegmentsValid
 vuna_Vunac_x46_Loader_x46_Modules_x46_allSegmentsValid:
-  mov rax, 2157
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -253,8 +245,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_allSegmentsValid:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_validModuleName
 vuna_Vunac_x46_Loader_x46_Modules_x46_validModuleName:
-  mov rax, 2158
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -284,20 +274,14 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_validModuleName:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_entryModuleName
 vuna_Vunac_x46_Loader_x46_Modules_x46_entryModuleName:
-  mov rax, 2159
-  mov [rip + rt_alloc_owner], rax
   lea rax, [rip + .Llit_0]
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_entryMainName
 vuna_Vunac_x46_Loader_x46_Modules_x46_entryMainName:
-  mov rax, 2160
-  mov [rip + rt_alloc_owner], rax
   lea rax, [rip + .Llit_1]
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_isEntryModulePath
 vuna_Vunac_x46_Loader_x46_Modules_x46_isEntryModulePath:
-  mov rax, 2161
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -331,8 +315,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_isEntryModulePath:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_entryModuleOfPath
 vuna_Vunac_x46_Loader_x46_Modules_x46_entryModuleOfPath:
-  mov rax, 2162
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -354,8 +336,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_entryModuleOfPath:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_isAppRoot
 vuna_Vunac_x46_Loader_x46_Modules_x46_isAppRoot:
-  mov rax, 2163
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -386,8 +366,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_isAppRoot:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_isAppSourcePath
 vuna_Vunac_x46_Loader_x46_Modules_x46_isAppSourcePath:
-  mov rax, 2164
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -408,8 +386,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_isAppSourcePath:
   jmp vuna_Base_x46_Data_x46_List_x46_memName
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_mangle
 vuna_Vunac_x46_Loader_x46_Modules_x46_mangle:
-  mov rax, 2165
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -446,8 +422,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_mangle:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_ctorCanonical
 vuna_Vunac_x46_Loader_x46_Modules_x46_ctorCanonical:
-  mov rax, 2166
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -477,8 +451,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_ctorCanonical:
   jmp vuna_Vunac_x46_Loader_x46_Modules_x46_mangle
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_importModuleNames
 vuna_Vunac_x46_Loader_x46_Modules_x46_importModuleNames:
-  mov rax, 2167
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -497,8 +469,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_importModuleNames:
   jmp vuna_Base_x46_Data_x46_List_x46_map
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_withImportSite
 vuna_Vunac_x46_Loader_x46_Modules_x46_withImportSite:
-  mov rax, 2168
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -530,8 +500,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_withImportSite:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_aliasIs
 vuna_Vunac_x46_Loader_x46_Modules_x46_aliasIs:
-  mov rax, 2169
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -572,8 +540,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_aliasIs:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_lastSegment
 vuna_Vunac_x46_Loader_x46_Modules_x46_lastSegment:
-  mov rax, 2170
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -587,8 +553,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_lastSegment:
   jmp vuna_Vunac_x46_Base_x46_Loc_x46_lastSeg
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_notEmptyList
 vuna_Vunac_x46_Loader_x46_Modules_x46_notEmptyList:
-  mov rax, 2171
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -685,8 +649,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_qualifierCandidates_lam65:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_qualifierCandidates
 vuna_Vunac_x46_Loader_x46_Modules_x46_qualifierCandidates:
-  mov rax, 2172
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 192
@@ -786,8 +748,6 @@ vuna_gv_Vunac_x46_Loader_x46_Modules_x46_withImportSite:
   jmp vuna_Vunac_x46_Loader_x46_Modules_x46_withImportSite
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_checkImportAliasSyntax
 vuna_Vunac_x46_Loader_x46_Modules_x46_checkImportAliasSyntax:
-  mov rax, 2173
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -925,8 +885,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_checkImportAliasSyntax:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_validateImports
 vuna_Vunac_x46_Loader_x46_Modules_x46_validateImports:
-  mov rax, 2174
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -941,8 +899,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_validateImports:
   jmp vuna_Vunac_x46_Loader_x46_Modules_x46_checkImportAliasSyntax
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_openModuleNamesAll
 vuna_Vunac_x46_Loader_x46_Modules_x46_openModuleNamesAll:
-  mov rax, 2175
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1010,8 +966,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_openModuleNamesAll:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_openModuleNames
 vuna_Vunac_x46_Loader_x46_Modules_x46_openModuleNames:
-  mov rax, 2176
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -1028,8 +982,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_openModuleNames:
   jmp vuna_Base_x46_Data_x46_List_x46_nubNames
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_findImportModule
 vuna_Vunac_x46_Loader_x46_Modules_x46_findImportModule:
-  mov rax, 2177
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -1152,8 +1104,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_findImportModule:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_importByPrefix
 vuna_Vunac_x46_Loader_x46_Modules_x46_importByPrefix:
-  mov rax, 2178
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -1258,8 +1208,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_importByPrefix:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_qualifiedItemImport
 vuna_Vunac_x46_Loader_x46_Modules_x46_qualifiedItemImport:
-  mov rax, 2179
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -1330,8 +1278,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_qualifiedItemImport:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_reexportedImportNamesGo
 vuna_Vunac_x46_Loader_x46_Modules_x46_reexportedImportNamesGo:
-  mov rax, 2180
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 272
@@ -1592,8 +1538,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_reexportedImportNamesGo:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_reexportedImportNames
 vuna_Vunac_x46_Loader_x46_Modules_x46_reexportedImportNames:
-  mov rax, 2181
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1616,8 +1560,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_reexportedImportNames:
   jmp vuna_Vunac_x46_Loader_x46_Modules_x46_reexportedImportNamesGo
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_reexportedImportNamesOfHeader
 vuna_Vunac_x46_Loader_x46_Modules_x46_reexportedImportNamesOfHeader:
-  mov rax, 2182
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -1665,8 +1607,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_reexportedImportNamesOfHeader:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46__joinNames
 vuna_Vunac_x46_Loader_x46_Modules_x46__joinNames:
-  mov rax, 2183
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1732,8 +1672,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46__joinNames:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_missingModule
 vuna_Vunac_x46_Loader_x46_Modules_x46_missingModule:
-  mov rax, 2184
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -1758,8 +1696,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_missingModule:
   jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_icInternal
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_entriesByName
 vuna_Vunac_x46_Loader_x46_Modules_x46_entriesByName:
-  mov rax, 2185
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1795,8 +1731,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_entriesByName:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_exportIndexOfGo
 vuna_Vunac_x46_Loader_x46_Modules_x46_exportIndexOfGo:
-  mov rax, 2186
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -1894,8 +1828,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_exportIndexOfGo:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_exportIndexOf
 vuna_Vunac_x46_Loader_x46_Modules_x46_exportIndexOf:
-  mov rax, 2187
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1920,8 +1852,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_exportIndexOf:
   jmp vuna_Vunac_x46_Loader_x46_Modules_x46_exportIndexOfGo
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_moduleExportIdxOpt
 vuna_Vunac_x46_Loader_x46_Modules_x46_moduleExportIdxOpt:
-  mov rax, 2188
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1996,8 +1926,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_openIndicesOf_lam177:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_openIndicesOf
 vuna_Vunac_x46_Loader_x46_Modules_x46_openIndicesOf:
-  mov rax, 2189
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -2023,8 +1951,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_openIndicesOf:
   jmp vuna_Base_x46_Data_x46_List_x46_map
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_lookupExport
 vuna_Vunac_x46_Loader_x46_Modules_x46_lookupExport:
-  mov rax, 2190
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -2116,8 +2042,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_lookupExport:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_filterKinds
 vuna_Vunac_x46_Loader_x46_Modules_x46_filterKinds:
-  mov rax, 2191
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -2220,8 +2144,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_filterKinds:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_findExportValues
 vuna_Vunac_x46_Loader_x46_Modules_x46_findExportValues:
-  mov rax, 2192
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -2265,8 +2187,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_findExportValues:
   jmp vuna_Vunac_x46_Loader_x46_Modules_x46_filterKinds
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_findExportTypes
 vuna_Vunac_x46_Loader_x46_Modules_x46_findExportTypes:
-  mov rax, 2193
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -2299,8 +2219,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_findExportTypes:
   jmp vuna_Vunac_x46_Loader_x46_Modules_x46_filterKinds
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_filterCtors
 vuna_Vunac_x46_Loader_x46_Modules_x46_filterCtors:
-  mov rax, 2194
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -2397,8 +2315,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_filterCtors:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_findExportCtors
 vuna_Vunac_x46_Loader_x46_Modules_x46_findExportCtors:
-  mov rax, 2195
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -2414,8 +2330,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_findExportCtors:
   jmp vuna_Vunac_x46_Loader_x46_Modules_x46_filterCtors
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_findExportType
 vuna_Vunac_x46_Loader_x46_Modules_x46_findExportType:
-  mov rax, 2196
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -2448,8 +2362,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_findExportType:
   jmp vuna_Vunac_x46_Loader_x46_Modules_x46_lookupExport
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_findExportModule
 vuna_Vunac_x46_Loader_x46_Modules_x46_findExportModule:
-  mov rax, 2197
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -2482,8 +2394,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_findExportModule:
   jmp vuna_Vunac_x46_Loader_x46_Modules_x46_lookupExport
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_findExportModuleIn
 vuna_Vunac_x46_Loader_x46_Modules_x46_findExportModuleIn:
-  mov rax, 2198
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -2518,8 +2428,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_findExportModuleIn:
   jmp vuna_Vunac_x46_Loader_x46_Modules_x46_lookupExport
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_findExportValuesIn
 vuna_Vunac_x46_Loader_x46_Modules_x46_findExportValuesIn:
-  mov rax, 2199
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -2565,8 +2473,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_findExportValuesIn:
   jmp vuna_Vunac_x46_Loader_x46_Modules_x46_filterKinds
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_findExportTypesIn
 vuna_Vunac_x46_Loader_x46_Modules_x46_findExportTypesIn:
-  mov rax, 2200
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -2601,8 +2507,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_findExportTypesIn:
   jmp vuna_Vunac_x46_Loader_x46_Modules_x46_filterKinds
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_findExportCtorsIn
 vuna_Vunac_x46_Loader_x46_Modules_x46_findExportCtorsIn:
-  mov rax, 2201
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -2706,8 +2610,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_modulesExportingFromIdx_lam225:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_modulesExportingFromIdx
 vuna_Vunac_x46_Loader_x46_Modules_x46_modulesExportingFromIdx:
-  mov rax, 2202
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 208
@@ -2872,8 +2774,6 @@ vuna_gv_Vunac_x46_Loader_x46_Modules_x46_findExportValuesIn:
   jmp vuna_Vunac_x46_Loader_x46_Modules_x46_findExportValuesIn
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_modulesExportingValueFromIdx
 vuna_Vunac_x46_Loader_x46_Modules_x46_modulesExportingValueFromIdx:
-  mov rax, 2203
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -2901,8 +2801,6 @@ vuna_gv_Vunac_x46_Loader_x46_Modules_x46_findExportCtorsIn:
   jmp vuna_Vunac_x46_Loader_x46_Modules_x46_findExportCtorsIn
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_modulesExportingCtorFromIdx
 vuna_Vunac_x46_Loader_x46_Modules_x46_modulesExportingCtorFromIdx:
-  mov rax, 2204
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -2930,8 +2828,6 @@ vuna_gv_Vunac_x46_Loader_x46_Modules_x46_findExportTypesIn:
   jmp vuna_Vunac_x46_Loader_x46_Modules_x46_findExportTypesIn
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_modulesExportingTypeFromIdx
 vuna_Vunac_x46_Loader_x46_Modules_x46_modulesExportingTypeFromIdx:
-  mov rax, 2205
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -2954,8 +2850,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_modulesExportingTypeFromIdx:
   jmp vuna_Vunac_x46_Loader_x46_Modules_x46_modulesExportingFromIdx
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_modulesExportingValueIn
 vuna_Vunac_x46_Loader_x46_Modules_x46_modulesExportingValueIn:
-  mov rax, 2206
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -2978,8 +2872,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_modulesExportingValueIn:
   jmp vuna_Vunac_x46_Loader_x46_Modules_x46_modulesExportingValueFromIdx
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_modulesExportingTypeIn
 vuna_Vunac_x46_Loader_x46_Modules_x46_modulesExportingTypeIn:
-  mov rax, 2207
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -3002,8 +2894,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_modulesExportingTypeIn:
   jmp vuna_Vunac_x46_Loader_x46_Modules_x46_modulesExportingTypeFromIdx
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_sameTargetRest
 vuna_Vunac_x46_Loader_x46_Modules_x46_sameTargetRest:
-  mov rax, 2208
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -3072,8 +2962,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_sameTargetRest:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_unifyEntryPairs
 vuna_Vunac_x46_Loader_x46_Modules_x46_unifyEntryPairs:
-  mov rax, 2209
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 240
@@ -3195,8 +3083,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_unifyEntryPairs:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_modulePath
 vuna_Vunac_x46_Loader_x46_Modules_x46_modulePath:
-  mov rax, 2210
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -3231,8 +3117,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_modulePath:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_rootAllows
 vuna_Vunac_x46_Loader_x46_Modules_x46_rootAllows:
-  mov rax, 2211
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -3289,8 +3173,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_rootAllows:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_rootOfName
 vuna_Vunac_x46_Loader_x46_Modules_x46_rootOfName:
-  mov rax, 2212
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -3798,8 +3680,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_collectModuleFiles_lam280:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_collectModuleFiles
 vuna_Vunac_x46_Loader_x46_Modules_x46_collectModuleFiles:
-  mov rax, 2213
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -3938,8 +3818,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_collectModuleFiles:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_joinRootDirs
 vuna_Vunac_x46_Loader_x46_Modules_x46_joinRootDirs:
-  mov rax, 2214
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -3961,8 +3839,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_joinRootDirs:
   jmp vuna_Vunac_x46_Loader_x46_Modules_x46__joinNames
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_candidateDir
 vuna_Vunac_x46_Loader_x46_Modules_x46_candidateDir:
-  mov rax, 2215
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -3979,8 +3855,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_candidateDir:
   jmp vuna_Vunac_x46_Frontend_x46_Packages_x46_Pkg_x46_rootDir
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_withImporterSpan
 vuna_Vunac_x46_Loader_x46_Modules_x46_withImporterSpan:
-  mov rax, 2216
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -4413,8 +4287,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_findModuleFile_lam303:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_findModuleFile
 vuna_Vunac_x46_Loader_x46_Modules_x46_findModuleFile:
-  mov rax, 2217
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -4481,8 +4353,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_findModuleFile:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_moduleExportIndexOfOf
 vuna_Vunac_x46_Loader_x46_Modules_x46_moduleExportIndexOfOf:
-  mov rax, 2218
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -4512,8 +4382,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_moduleExportIndexOfOf:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_takeSegsLocal
 vuna_Vunac_x46_Loader_x46_Modules_x46_takeSegsLocal:
-  mov rax, 2219
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -4583,8 +4451,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_takeSegsLocal:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_longestIndexPrefix
 vuna_Vunac_x46_Loader_x46_Modules_x46_longestIndexPrefix:
-  mov rax, 2220
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -4674,8 +4540,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_longestIndexPrefix:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_dropFirst
 vuna_Vunac_x46_Loader_x46_Modules_x46_dropFirst:
-  mov rax, 2221
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -4746,8 +4610,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_dropFirst:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_findModule
 vuna_Vunac_x46_Loader_x46_Modules_x46_findModule:
-  mov rax, 2222
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 304
@@ -4924,8 +4786,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_findModule:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_isCtorTargetInEntries
 vuna_Vunac_x46_Loader_x46_Modules_x46_isCtorTargetInEntries:
-  mov rax, 2223
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -5003,8 +4863,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_isCtorTargetInEntries:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_moduleTopoDeps
 vuna_Vunac_x46_Loader_x46_Modules_x46_moduleTopoDeps:
-  mov rax, 2224
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -5021,8 +4879,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_moduleTopoDeps:
   jmp vuna_Vunac_x46_Loader_x46_Modules_x46_importModuleNames
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_moduleNameOf
 vuna_Vunac_x46_Loader_x46_Modules_x46_moduleNameOf:
-  mov rax, 2225
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -5077,8 +4933,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_moduleTblOf_lam350:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_moduleTblOf
 vuna_Vunac_x46_Loader_x46_Modules_x46_moduleTblOf:
-  mov rax, 2226
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -5111,8 +4965,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_moduleTblOf:
   jmp vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9050
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_walkNamespaceIndexInFuel
 vuna_Vunac_x46_Loader_x46_Modules_x46_walkNamespaceIndexInFuel:
-  mov rax, 2227
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -5249,8 +5101,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_walkNamespaceIndexInFuel:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_walkNamespaceIndexIn
 vuna_Vunac_x46_Loader_x46_Modules_x46_walkNamespaceIndexIn:
-  mov rax, 2228
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -5286,8 +5136,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_walkNamespaceIndexIn:
   jmp vuna_Vunac_x46_Loader_x46_Modules_x46_walkNamespaceIndexInFuel
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_resolvePathModuleIn
 vuna_Vunac_x46_Loader_x46_Modules_x46_resolvePathModuleIn:
-  mov rax, 2229
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -5369,8 +5217,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_resolvePathModuleIn:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_resolveModuleNameIn
 vuna_Vunac_x46_Loader_x46_Modules_x46_resolveModuleNameIn:
-  mov rax, 2230
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -5439,8 +5285,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_resolveModuleNameIn:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_findModuleIn
 vuna_Vunac_x46_Loader_x46_Modules_x46_findModuleIn:
-  mov rax, 2231
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -5532,8 +5376,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_findModuleIn:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_walkNamespaceIndex
 vuna_Vunac_x46_Loader_x46_Modules_x46_walkNamespaceIndex:
-  mov rax, 2232
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -5558,8 +5400,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_walkNamespaceIndex:
   jmp vuna_Vunac_x46_Loader_x46_Modules_x46_walkNamespaceIndexIn
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_resolvePathModule
 vuna_Vunac_x46_Loader_x46_Modules_x46_resolvePathModule:
-  mov rax, 2233
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -5640,8 +5480,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_resolvePathModule:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_resolveModuleName
 vuna_Vunac_x46_Loader_x46_Modules_x46_resolveModuleName:
-  mov rax, 2234
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -5709,8 +5547,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_resolveModuleName:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_normalizeImports
 vuna_Vunac_x46_Loader_x46_Modules_x46_normalizeImports:
-  mov rax, 2235
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -5939,8 +5775,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_normalizeImports:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_moduleOrderLess
 vuna_Vunac_x46_Loader_x46_Modules_x46_moduleOrderLess:
-  mov rax, 2236
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -5996,8 +5830,6 @@ vuna_gv_Vunac_x46_Loader_x46_Modules_x46_moduleOrderLess:
   jmp vuna_Vunac_x46_Loader_x46_Modules_x46_moduleOrderLess
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_moduleTopoOrder
 vuna_Vunac_x46_Loader_x46_Modules_x46_moduleTopoOrder:
-  mov rax, 2237
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -6024,8 +5856,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_moduleTopoOrder:
   jmp vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoOrderBy
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_modulePackageOf
 vuna_Vunac_x46_Loader_x46_Modules_x46_modulePackageOf:
-  mov rax, 2238
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -6055,8 +5885,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_modulePackageOf:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_moduleVisibleTo
 vuna_Vunac_x46_Loader_x46_Modules_x46_moduleVisibleTo:
-  mov rax, 2239
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -6110,8 +5938,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_moduleVisibleTo:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_moduleDeclsOf
 vuna_Vunac_x46_Loader_x46_Modules_x46_moduleDeclsOf:
-  mov rax, 2240
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -6141,8 +5967,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_moduleDeclsOf:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_moduleDeclsIn
 vuna_Vunac_x46_Loader_x46_Modules_x46_moduleDeclsIn:
-  mov rax, 2241
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -6195,8 +6019,6 @@ vuna_gv_Vunac_x46_Loader_x46_Modules_x46_moduleDeclsOf:
   jmp vuna_Vunac_x46_Loader_x46_Modules_x46_moduleDeclsOf
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_moduleTopoDecls
 vuna_Vunac_x46_Loader_x46_Modules_x46_moduleTopoDecls:
-  mov rax, 2242
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -6223,8 +6045,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_moduleTopoDecls:
   jmp vuna_Base_x46_Data_x46_List_x46_append
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_moduleExportsOf
 vuna_Vunac_x46_Loader_x46_Modules_x46_moduleExportsOf:
-  mov rax, 2243
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -6254,8 +6074,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_moduleExportsOf:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_exportsOfIn
 vuna_Vunac_x46_Loader_x46_Modules_x46_exportsOfIn:
-  mov rax, 2244
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -6304,8 +6122,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_exportsOfIn:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_anyModuleCtorTarget
 vuna_Vunac_x46_Loader_x46_Modules_x46_anyModuleCtorTarget:
-  mov rax, 2245
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -6393,8 +6209,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_anyModuleCtorTarget:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_isDataOrRecordCtorTarget
 vuna_Vunac_x46_Loader_x46_Modules_x46_isDataOrRecordCtorTarget:
-  mov rax, 2246
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -6432,8 +6246,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_isDataOrRecordCtorTarget:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_moduleFixitiesOf
 vuna_Vunac_x46_Loader_x46_Modules_x46_moduleFixitiesOf:
-  mov rax, 2247
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -6463,8 +6275,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_moduleFixitiesOf:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_moduleMacrosOf
 vuna_Vunac_x46_Loader_x46_Modules_x46_moduleMacrosOf:
-  mov rax, 2248
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -6494,8 +6304,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_moduleMacrosOf:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_moduleReexportsOf
 vuna_Vunac_x46_Loader_x46_Modules_x46_moduleReexportsOf:
-  mov rax, 2249
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -6525,8 +6333,6 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_moduleReexportsOf:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_moduleOpaqueOf
 vuna_Vunac_x46_Loader_x46_Modules_x46_moduleOpaqueOf:
-  mov rax, 2250
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128

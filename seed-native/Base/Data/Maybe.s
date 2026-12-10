@@ -2,8 +2,6 @@
 .section .text
 .globl vuna_Base_x46_Data_x46_Maybe_x46_fromMaybe
 vuna_Base_x46_Data_x46_Maybe_x46_fromMaybe:
-  mov rax, 84
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -36,8 +34,6 @@ vuna_Base_x46_Data_x46_Maybe_x46_fromMaybe:
   ret
 .globl vuna_Base_x46_Data_x46_Maybe_x46_isJust
 vuna_Base_x46_Data_x46_Maybe_x46_isJust:
-  mov rax, 85
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -70,8 +66,6 @@ vuna_Base_x46_Data_x46_Maybe_x46_isJust:
   ret
 .globl vuna_Base_x46_Data_x46_Maybe_x46_maybe
 vuna_Base_x46_Data_x46_Maybe_x46_maybe:
-  mov rax, 86
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80

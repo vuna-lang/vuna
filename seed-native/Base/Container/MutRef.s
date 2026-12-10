@@ -2,8 +2,6 @@
 .section .text
 .globl vuna_Base_x46_Container_x46_MutRef_x46_cell
 vuna_Base_x46_Container_x46_MutRef_x46_cell:
-  mov rax, 2062
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -109,8 +107,6 @@ vuna_Base_x46_Container_x46_MutRef_x46_read_lam2:
   ret
 .globl vuna_Base_x46_Container_x46_MutRef_x46_read
 vuna_Base_x46_Container_x46_MutRef_x46_read:
-  mov rax, 2063
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -308,8 +304,6 @@ vuna_Base_x46_Container_x46_MutRef_x46_write_lam9:
   ret
 .globl vuna_Base_x46_Container_x46_MutRef_x46_write
 vuna_Base_x46_Container_x46_MutRef_x46_write:
-  mov rax, 2064
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -417,8 +411,6 @@ vuna_Base_x46_Container_x46_MutRef_x46_withMutRef_lam16:
   ret
 .globl vuna_Base_x46_Container_x46_MutRef_x46_withMutRef
 vuna_Base_x46_Container_x46_MutRef_x46_withMutRef:
-  mov rax, 2065
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32

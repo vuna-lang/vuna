@@ -183,8 +183,6 @@
 .section .text
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_irTyVarAt
 vuna_Vuna_x46_Ir_x46_Model_x46_irTyVarAt:
-  mov rax, 1192
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -262,8 +260,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irTySubstVars_lam12:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_irTySubstVars
 vuna_Vuna_x46_Ir_x46_Model_x46_irTySubstVars:
-  mov rax, 1193
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -512,8 +508,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irTySubstVars:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_irTyDataArgsOf
 vuna_Vuna_x46_Ir_x46_Model_x46_irTyDataArgsOf:
-  mov rax, 1194
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -551,8 +545,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irTyDataArgsOf:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_irTyAt
 vuna_Vuna_x46_Ir_x46_Model_x46_irTyAt:
-  mov rax, 1195
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -619,8 +611,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irTyAt:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_sameBinderId
 vuna_Vuna_x46_Ir_x46_Model_x46_sameBinderId:
-  mov rax, 1196
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -646,8 +636,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_sameBinderId:
   jmp rt_eq_int
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_mkIrBinder
 vuna_Vuna_x46_Ir_x46_Model_x46_mkIrBinder:
-  mov rax, 1197
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -692,8 +680,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_mkIrBinder:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_mkIrBinderTyped
 vuna_Vuna_x46_Ir_x46_Model_x46_mkIrBinderTyped:
-  mov rax, 1198
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -747,8 +733,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_mkIrBinderTyped:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_mkIrBinderOpaque
 vuna_Vuna_x46_Ir_x46_Model_x46_mkIrBinderOpaque:
-  mov rax, 1199
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -804,8 +788,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_mkIrBinderOpaque:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_mkIrBinderErased
 vuna_Vuna_x46_Ir_x46_Model_x46_mkIrBinderErased:
-  mov rax, 1200
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -842,8 +824,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_mkIrBinderErased:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_mkIrBinderArm
 vuna_Vuna_x46_Ir_x46_Model_x46_mkIrBinderArm:
-  mov rax, 1201
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -888,8 +868,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_mkIrBinderArm:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_irLamTyFuel
 vuna_Vuna_x46_Ir_x46_Model_x46_irLamTyFuel:
-  mov rax, 1202
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 256
@@ -1081,8 +1059,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irLamTyFuel:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_irResultTyFuel
 vuna_Vuna_x46_Ir_x46_Model_x46_irResultTyFuel:
-  mov rax, 1203
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -1645,8 +1621,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irResultTyFuel:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_irResultTyOf
 vuna_Vuna_x46_Ir_x46_Model_x46_irResultTyOf:
-  mov rax, 1204
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -1661,26 +1635,18 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irResultTyOf:
   jmp vuna_Vuna_x46_Ir_x46_Model_x46_irResultTyFuel
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_irEffTypeName
 vuna_Vuna_x46_Ir_x46_Model_x46_irEffTypeName:
-  mov rax, 1205
-  mov [rip + rt_alloc_owner], rax
   lea rax, [rip + .Llit_0]
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_irEffMkCtor
 vuna_Vuna_x46_Ir_x46_Model_x46_irEffMkCtor:
-  mov rax, 1206
-  mov [rip + rt_alloc_owner], rax
   lea rax, [rip + .Llit_1]
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_irEffRaiseName
 vuna_Vuna_x46_Ir_x46_Model_x46_irEffRaiseName:
-  mov rax, 1207
-  mov [rip + rt_alloc_owner], rax
   lea rax, [rip + .Llit_2]
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_irDefName
 vuna_Vuna_x46_Ir_x46_Model_x46_irDefName:
-  mov rax, 1208
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1714,8 +1680,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irDefName:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_irDefArity
 vuna_Vuna_x46_Ir_x46_Model_x46_irDefArity:
-  mov rax, 1209
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1749,8 +1713,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irDefArity:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_irDefDeps
 vuna_Vuna_x46_Ir_x46_Model_x46_irDefDeps:
-  mov rax, 1210
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1784,8 +1746,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irDefDeps:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_irDefTy
 vuna_Vuna_x46_Ir_x46_Model_x46_irDefTy:
-  mov rax, 1211
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1819,8 +1779,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irDefTy:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_irDefBody
 vuna_Vuna_x46_Ir_x46_Model_x46_irDefBody:
-  mov rax, 1212
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -1863,8 +1821,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irDefBody:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_irDefRecValueOk
 vuna_Vuna_x46_Ir_x46_Model_x46_irDefRecValueOk:
-  mov rax, 1213
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1898,8 +1854,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irDefRecValueOk:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_irDefInitGuard
 vuna_Vuna_x46_Ir_x46_Model_x46_irDefInitGuard:
-  mov rax, 1214
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1933,8 +1887,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irDefInitGuard:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_irDefSpan
 vuna_Vuna_x46_Ir_x46_Model_x46_irDefSpan:
-  mov rax, 1215
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1966,8 +1918,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irDefSpan:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_irSharedCtorShapeOf
 vuna_Vuna_x46_Ir_x46_Model_x46_irSharedCtorShapeOf:
-  mov rax, 1216
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -2057,8 +2007,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irSharedCtorShapeOf:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_irSharedRecordFieldsOf
 vuna_Vuna_x46_Ir_x46_Model_x46_irSharedRecordFieldsOf:
-  mov rax, 1217
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -2117,8 +2065,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irSharedRecordFieldsOf:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity
 vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
-  mov rax, 1218
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 928
@@ -2872,8 +2818,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_irListFamilyOf
 vuna_Vuna_x46_Ir_x46_Model_x46_irListFamilyOf:
-  mov rax, 1219
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -2894,8 +2838,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irListFamilyOf:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_irListNilOf
 vuna_Vuna_x46_Ir_x46_Model_x46_irListNilOf:
-  mov rax, 1220
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -2916,8 +2858,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irListNilOf:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_irListConsOf
 vuna_Vuna_x46_Ir_x46_Model_x46_irListConsOf:
-  mov rax, 1221
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -2936,8 +2876,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irListConsOf:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_irAltCtorOf
 vuna_Vuna_x46_Ir_x46_Model_x46_irAltCtorOf:
-  mov rax, 1222
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -2958,8 +2896,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irAltCtorOf:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_irAltBindersOf
 vuna_Vuna_x46_Ir_x46_Model_x46_irAltBindersOf:
-  mov rax, 1223
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -2980,8 +2916,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irAltBindersOf:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_irAltBodyOf
 vuna_Vuna_x46_Ir_x46_Model_x46_irAltBodyOf:
-  mov rax, 1224
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -3000,8 +2934,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irAltBodyOf:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_altBodies
 vuna_Vuna_x46_Ir_x46_Model_x46_altBodies:
-  mov rax, 1225
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -3059,8 +2991,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_altBodies:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_maybeAltBodies
 vuna_Vuna_x46_Ir_x46_Model_x46_maybeAltBodies:
-  mov rax, 1226
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -3107,8 +3037,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_maybeAltBodies:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_irChildren
 vuna_Vuna_x46_Ir_x46_Model_x46_irChildren:
-  mov rax, 1227
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -3564,8 +3492,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irChildren:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_irEntryShowOf
 vuna_Vuna_x46_Ir_x46_Model_x46_irEntryShowOf:
-  mov rax, 1228
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -3588,8 +3514,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irEntryShowOf:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_irEntryMainOf
 vuna_Vuna_x46_Ir_x46_Model_x46_irEntryMainOf:
-  mov rax, 1229
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -3612,8 +3536,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irEntryMainOf:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_irEntryIsActionOf
 vuna_Vuna_x46_Ir_x46_Model_x46_irEntryIsActionOf:
-  mov rax, 1230
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -3636,8 +3558,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irEntryIsActionOf:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_irEntryRunMainOf
 vuna_Vuna_x46_Ir_x46_Model_x46_irEntryRunMainOf:
-  mov rax, 1231
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -3660,8 +3580,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irEntryRunMainOf:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_irEntryHandlersOf
 vuna_Vuna_x46_Ir_x46_Model_x46_irEntryHandlersOf:
-  mov rax, 1232
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -3684,8 +3602,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irEntryHandlersOf:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_irEntryRowTagsOf
 vuna_Vuna_x46_Ir_x46_Model_x46_irEntryRowTagsOf:
-  mov rax, 1233
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -3706,8 +3622,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irEntryRowTagsOf:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_irProgSharedOf
 vuna_Vuna_x46_Ir_x46_Model_x46_irProgSharedOf:
-  mov rax, 1234
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -3727,8 +3641,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irProgSharedOf:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_irProgUnitOf
 vuna_Vuna_x46_Ir_x46_Model_x46_irProgUnitOf:
-  mov rax, 1235
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -3746,8 +3658,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irProgUnitOf:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_irSize
 vuna_Vuna_x46_Ir_x46_Model_x46_irSize:
-  mov rax, 1236
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -3782,8 +3692,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irSize:
   jmp rt_add
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_irSizeChildren
 vuna_Vuna_x46_Ir_x46_Model_x46_irSizeChildren:
-  mov rax, 1237
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -4341,8 +4249,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irSizeChildren:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_irSizeList
 vuna_Vuna_x46_Ir_x46_Model_x46_irSizeList:
-  mov rax, 1238
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -4392,8 +4298,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irSizeList:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_irSizeFields
 vuna_Vuna_x46_Ir_x46_Model_x46_irSizeFields:
-  mov rax, 1239
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -4453,8 +4357,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irSizeFields:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_irSizeAlts
 vuna_Vuna_x46_Ir_x46_Model_x46_irSizeAlts:
-  mov rax, 1240
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -4509,8 +4411,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irSizeAlts:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_irSizeAlt
 vuna_Vuna_x46_Ir_x46_Model_x46_irSizeAlt:
-  mov rax, 1241
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -4552,8 +4452,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irSizeAlt:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_irGroupIsRec
 vuna_Vuna_x46_Ir_x46_Model_x46_irGroupIsRec:
-  mov rax, 1242
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -4573,8 +4471,6 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irGroupIsRec:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_irGroupDefs
 vuna_Vuna_x46_Ir_x46_Model_x46_irGroupDefs:
-  mov rax, 1243
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48

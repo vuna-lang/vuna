@@ -2,8 +2,6 @@
 .section .text
 .globl vuna_Vuna_x46_Ir_x46_Alias_x46_irFindDef
 vuna_Vuna_x46_Ir_x46_Alias_x46_irFindDef:
-  mov rax, 6858
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -74,8 +72,6 @@ vuna_Vuna_x46_Ir_x46_Alias_x46_irFindDef:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Alias_x46_irDefAliasStep
 vuna_Vuna_x46_Ir_x46_Alias_x46_irDefAliasStep:
-  mov rax, 6859
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -385,8 +381,6 @@ vuna_Vuna_x46_Ir_x46_Alias_x46_irDefAliasStep:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Alias_x46_irAliasGo
 vuna_Vuna_x46_Ir_x46_Alias_x46_irAliasGo:
-  mov rax, 6860
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -587,8 +581,6 @@ vuna_Vuna_x46_Ir_x46_Alias_x46_irAliasGo:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Alias_x46_irAliasTargetOf
 vuna_Vuna_x46_Ir_x46_Alias_x46_irAliasTargetOf:
-  mov rax, 6861
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32

@@ -27,8 +27,6 @@
 .section .text
 .globl vuna_Vunac_x46_Frontend_x46_Name_x46_firstPartyPackages
 vuna_Vunac_x46_Frontend_x46_Name_x46_firstPartyPackages:
-  mov rax, 2558
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -95,8 +93,6 @@ vuna_Vunac_x46_Frontend_x46_Name_x46_firstPartyPackages:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Name_x46_isFirstPartyPackage
 vuna_Vunac_x46_Frontend_x46_Name_x46_isFirstPartyPackage:
-  mov rax, 2559
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -111,8 +107,6 @@ vuna_Vunac_x46_Frontend_x46_Name_x46_isFirstPartyPackage:
   jmp vuna_Base_x46_Data_x46_List_x46_memName
 .globl vuna_Vunac_x46_Frontend_x46_Name_x46_allowsInternalNames
 vuna_Vunac_x46_Frontend_x46_Name_x46_allowsInternalNames:
-  mov rax, 2560
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -126,8 +120,6 @@ vuna_Vunac_x46_Frontend_x46_Name_x46_allowsInternalNames:
   jmp vuna_Vunac_x46_Frontend_x46_Name_x46_isFirstPartyPackage
 .globl vuna_Vunac_x46_Frontend_x46_Name_x46_isMemberConstraintExpr
 vuna_Vunac_x46_Frontend_x46_Name_x46_isMemberConstraintExpr:
-  mov rax, 2561
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -210,8 +202,6 @@ vuna_Vunac_x46_Frontend_x46_Name_x46_isMemberConstraintExpr:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Name_x46_lastDotAtStr
 vuna_Vunac_x46_Frontend_x46_Name_x46_lastDotAtStr:
-  mov rax, 2562
-  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push r13
@@ -285,8 +275,6 @@ vuna_Vunac_x46_Frontend_x46_Name_x46_lastDotAtStr:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Name_x46_splitGlobalKey
 vuna_Vunac_x46_Frontend_x46_Name_x46_splitGlobalKey:
-  mov rax, 2563
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -354,8 +342,6 @@ vuna_Vunac_x46_Frontend_x46_Name_x46_splitGlobalKey:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Name_x46_typeFormNameTypes
 vuna_Vunac_x46_Frontend_x46_Name_x46_typeFormNameTypes:
-  mov rax, 2564
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -389,8 +375,6 @@ vuna_Vunac_x46_Frontend_x46_Name_x46_typeFormNameTypes:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Name_x46_dtBuiltinNames
 vuna_Vunac_x46_Frontend_x46_Name_x46_dtBuiltinNames:
-  mov rax, 2565
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -424,8 +408,6 @@ vuna_Vunac_x46_Frontend_x46_Name_x46_dtBuiltinNames:
   jmp vuna_Base_x46_Data_x46_List_x46_append
 .globl vuna_Vunac_x46_Frontend_x46_Name_x46_isLowerName
 vuna_Vunac_x46_Frontend_x46_Name_x46_isLowerName:
-  mov rax, 2566
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -474,8 +456,6 @@ vuna_Vunac_x46_Frontend_x46_Name_x46_isLowerName:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Name_x46_isLowerVarName
 vuna_Vunac_x46_Frontend_x46_Name_x46_isLowerVarName:
-  mov rax, 2567
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32

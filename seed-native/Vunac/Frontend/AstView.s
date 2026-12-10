@@ -2,8 +2,6 @@
 .section .text
 .globl vuna_Vunac_x46_Frontend_x46_AstView_x46_modHeadOf
 vuna_Vunac_x46_Frontend_x46_AstView_x46_modHeadOf:
-  mov rax, 4170
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -50,8 +48,6 @@ vuna_Vunac_x46_Frontend_x46_AstView_x46_modHeadOf:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstView_x46_importOf
 vuna_Vunac_x46_Frontend_x46_AstView_x46_importOf:
-  mov rax, 4171
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -118,8 +114,6 @@ vuna_Vunac_x46_Frontend_x46_AstView_x46_importOf:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstView_x46_fixityOf
 vuna_Vunac_x46_Frontend_x46_AstView_x46_fixityOf:
-  mov rax, 4172
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -166,8 +160,6 @@ vuna_Vunac_x46_Frontend_x46_AstView_x46_fixityOf:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstView_x46_declOf
 vuna_Vunac_x46_Frontend_x46_AstView_x46_declOf:
-  mov rax, 4173
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -218,8 +210,6 @@ vuna_Vunac_x46_Frontend_x46_AstView_x46_declOf:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstView_x46_macroDeclOf
 vuna_Vunac_x46_Frontend_x46_AstView_x46_macroDeclOf:
-  mov rax, 4174
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -266,8 +256,6 @@ vuna_Vunac_x46_Frontend_x46_AstView_x46_macroDeclOf:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstView_x46_exportOf
 vuna_Vunac_x46_Frontend_x46_AstView_x46_exportOf:
-  mov rax, 4175
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -330,8 +318,6 @@ vuna_Vunac_x46_Frontend_x46_AstView_x46_exportOf:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstView_x46_opacityOf
 vuna_Vunac_x46_Frontend_x46_AstView_x46_opacityOf:
-  mov rax, 4176
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -392,8 +378,6 @@ vuna_Vunac_x46_Frontend_x46_AstView_x46_opacityOf:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstView_x46_reexportsOf
 vuna_Vunac_x46_Frontend_x46_AstView_x46_reexportsOf:
-  mov rax, 4177
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -484,8 +468,6 @@ vuna_gv_Vunac_x46_Frontend_x46_AstView_x46_opacityOf:
   jmp vuna_Vunac_x46_Frontend_x46_AstView_x46_opacityOf
 .globl vuna_Vunac_x46_Frontend_x46_AstView_x46_ofTree
 vuna_Vunac_x46_Frontend_x46_AstView_x46_ofTree:
-  mov rax, 4178
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 240

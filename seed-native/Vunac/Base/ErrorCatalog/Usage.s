@@ -60,8 +60,6 @@
 .section .text
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_warnCodeText
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_warnCodeText:
-  mov rax, 1281
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -75,8 +73,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_warnCodeText:
   jmp vuna_Core_x46_show_x36_s9088
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_warnCodeOf
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_warnCodeOf:
-  mov rax, 1282
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -210,8 +206,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_warnCodeOf:
   ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_warnCode
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_warnCode:
-  mov rax, 1283
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -228,8 +222,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_warnCode:
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_warnCodeText
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_warnTemplate
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_warnTemplate:
-  mov rax, 1284
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -310,8 +302,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_warnTemplate:
   ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_warnDesc
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_warnDesc:
-  mov rax, 1285
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -392,8 +382,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_warnDesc:
   ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_warnMsg
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_warnMsg:
-  mov rax, 1286
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -441,8 +429,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_warnMsg:
   jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_diagNoLoc
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_warnDiagAt
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_warnDiagAt:
-  mov rax, 1287
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -494,8 +480,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_warnDiagAt:
   jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_withLabel
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_warnDiagAtMod
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_warnDiagAtMod:
-  mov rax, 1288
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -537,8 +521,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_warnDiagAtMod:
   ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_targetEffectWarn
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_targetEffectWarn:
-  mov rax, 1289
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 224
@@ -632,8 +614,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_targetEffectWarn:
   jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_diagNoLoc
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_allWarnCodes
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_allWarnCodes:
-  mov rax, 1290
-  mov [rip + rt_alloc_owner], rax
   mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9089]
   ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_warnAll_lam65
@@ -667,8 +647,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_warnAll_lam65:
   ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_warnAll
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_warnAll:
-  mov rax, 1291
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32

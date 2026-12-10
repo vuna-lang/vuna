@@ -2,8 +2,6 @@
 .section .text
 .globl vuna_Vunac_x46_Elab_x46_MetaSpans_x46_recordMetaSpan
 vuna_Vunac_x46_Elab_x46_MetaSpans_x46_recordMetaSpan:
-  mov rax, 3203
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -47,8 +45,6 @@ vuna_Vunac_x46_Elab_x46_MetaSpans_x46_recordMetaSpan:
   jmp vuna_Vunac_x46_Elab_x46_Types_x46_ecPutMetaSpans
 .globl vuna_Vunac_x46_Elab_x46_MetaSpans_x46_lookupMeta
 vuna_Vunac_x46_Elab_x46_MetaSpans_x46_lookupMeta:
-  mov rax, 3204
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -121,8 +117,6 @@ vuna_Vunac_x46_Elab_x46_MetaSpans_x46_lookupMeta:
   ret
 .globl vuna_Vunac_x46_Elab_x46_MetaSpans_x46_metaSpanOf
 vuna_Vunac_x46_Elab_x46_MetaSpans_x46_metaSpanOf:
-  mov rax, 3205
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -143,8 +137,6 @@ vuna_Vunac_x46_Elab_x46_MetaSpans_x46_metaSpanOf:
   jmp vuna_Vunac_x46_Elab_x46_MetaSpans_x46_lookupMeta
 .globl vuna_Vunac_x46_Elab_x46_MetaSpans_x46_newMetaAt
 vuna_Vunac_x46_Elab_x46_MetaSpans_x46_newMetaAt:
-  mov rax, 3206
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -187,8 +179,6 @@ vuna_Vunac_x46_Elab_x46_MetaSpans_x46_newMetaAt:
   ret
 .globl vuna_Vunac_x46_Elab_x46_MetaSpans_x46_newHoleMeta
 vuna_Vunac_x46_Elab_x46_MetaSpans_x46_newHoleMeta:
-  mov rax, 3207
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176

@@ -2,8 +2,6 @@
 .section .text
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Plugin_x46_entryCapabilityWarnings
 vuna_Vuna_x46_Target_x46_Native_x46_Plugin_x46_entryCapabilityWarnings:
-  mov rax, 8679
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96

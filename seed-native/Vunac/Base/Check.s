@@ -2,8 +2,6 @@
 .section .text
 .globl vuna_Vunac_x46_Base_x46_Check_x46_bind
 vuna_Vunac_x46_Base_x46_Check_x46_bind:
-  mov rax, 261
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -71,8 +69,6 @@ vuna_Vunac_x46_Base_x46_Check_x46_bind:
   ret
 .globl vuna_Vunac_x46_Base_x46_Check_x46_step
 vuna_Vunac_x46_Base_x46_Check_x46_step:
-  mov rax, 262
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -149,8 +145,6 @@ vuna_Vunac_x46_Base_x46_Check_x46_step:
   ret
 .globl vuna_Vunac_x46_Base_x46_Check_x46_traverse
 vuna_Vunac_x46_Base_x46_Check_x46_traverse:
-  mov rax, 263
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 224

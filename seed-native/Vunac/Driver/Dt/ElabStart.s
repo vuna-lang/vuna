@@ -2,8 +2,6 @@
 .section .text
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_dedupKeepLastGo
 vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_dedupKeepLastGo:
-  mov rax, 6436
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -124,8 +122,6 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_dedupKeepLastGo:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_dedupKeepLast
 vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_dedupKeepLast:
-  mov rax, 6437
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -157,8 +153,6 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_dedupKeepLast:
   jmp vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_dedupKeepLastGo
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_dedupDefs
 vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_dedupDefs:
-  mov rax, 6438
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -177,8 +171,6 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_dedupDefs:
   jmp vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_dedupKeepLast
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_bodyPairs
 vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_bodyPairs:
-  mov rax, 6439
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -277,8 +269,6 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_bodyPairs:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_dedupDefBodies
 vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_dedupDefBodies:
-  mov rax, 6440
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -295,8 +285,6 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_dedupDefBodies:
   jmp vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_bodyPairs
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_dedupDatas
 vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_dedupDatas:
-  mov rax, 6441
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -315,8 +303,6 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_dedupDatas:
   jmp vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_dedupKeepLast
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_dedupInsts
 vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_dedupInsts:
-  mov rax, 6442
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -335,8 +321,6 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_dedupInsts:
   jmp vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_dedupKeepLast
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_dedupClasses
 vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_dedupClasses:
-  mov rax, 6443
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -371,8 +355,6 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_dedupGlobals_lam25:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_dedupGlobals
 vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_dedupGlobals:
-  mov rax, 6444
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -492,8 +474,6 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_depStartOf_lam30:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_depStartOf
 vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_depStartOf:
-  mov rax, 6445
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 512
@@ -683,8 +663,6 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_depStartOf:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_depProgramsOf
 vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_depProgramsOf:
-  mov rax, 6446
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -718,8 +696,6 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_depProgramsOf:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_moduleOfIface
 vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_moduleOfIface:
-  mov rax, 6447
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 192
@@ -821,8 +797,6 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_moduleOfIface:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_modulesOfIfaces
 vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_modulesOfIfaces:
-  mov rax, 6448
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48

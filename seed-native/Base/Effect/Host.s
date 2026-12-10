@@ -2,8 +2,6 @@
 .section .text
 .globl vuna_Base_x46_Effect_x46_Host_x46_runHost
 vuna_Base_x46_Effect_x46_Host_x46_runHost:
-  mov rax, 1838
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -46,8 +44,6 @@ vuna_Base_x46_Effect_x46_Host_x46_hostSync_lam2:
   ret
 .globl vuna_Base_x46_Effect_x46_Host_x46_hostSync
 vuna_Base_x46_Effect_x46_Host_x46_hostSync:
-  mov rax, 1839
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32

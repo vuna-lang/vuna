@@ -27,8 +27,6 @@
 .section .text
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_isInternalBinderName
 vuna_Vunac_x46_Elab_x46_Usage_x46_isInternalBinderName:
-  mov rax, 3034
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -57,8 +55,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_isInternalBinderName:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_uZeroOf
 vuna_Vunac_x46_Elab_x46_Usage_x46_uZeroOf:
-  mov rax, 3035
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -96,8 +92,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_uZeroOf:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_uVarAtGo
 vuna_Vunac_x46_Elab_x46_Usage_x46_uVarAtGo:
-  mov rax, 3036
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -157,8 +151,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_uVarAtGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_uVarAt
 vuna_Vunac_x46_Elab_x46_Usage_x46_uVarAt:
-  mov rax, 3037
-  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -197,8 +189,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_uVarAt:
   jmp vuna_Vunac_x46_Elab_x46_Usage_x46_uVarAtGo
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_uAdd
 vuna_Vunac_x46_Elab_x46_Usage_x46_uAdd:
-  mov rax, 3038
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -303,8 +293,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_uScale_lam26:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_uScale
 vuna_Vunac_x46_Elab_x46_Usage_x46_uScale:
-  mov rax, 3039
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -330,8 +318,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_uScale:
   jmp vuna_Base_x46_Data_x46_List_x46_map
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_uJoin
 vuna_Vunac_x46_Elab_x46_Usage_x46_uJoin:
-  mov rax, 3040
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -419,8 +405,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_uJoin:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_resolvedBinderSpan
 vuna_Vunac_x46_Elab_x46_Usage_x46_resolvedBinderSpan:
-  mov rax, 3041
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -443,8 +427,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_resolvedBinderSpan:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_binderEditSpan
 vuna_Vunac_x46_Elab_x46_Usage_x46_binderEditSpan:
-  mov rax, 3042
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -500,8 +482,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_binderEditSpan:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_hasEditSpan
 vuna_Vunac_x46_Elab_x46_Usage_x46_hasEditSpan:
-  mov rax, 3043
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -534,8 +514,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_hasEditSpan:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_isRigZero
 vuna_Vunac_x46_Elab_x46_Usage_x46_isRigZero:
-  mov rax, 3044
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -558,8 +536,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_isRigZero:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_shadowedByRuntime
 vuna_Vunac_x46_Elab_x46_Usage_x46_shadowedByRuntime:
-  mov rax, 3045
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -632,14 +608,10 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_shadowedByRuntime:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_capCheckFuelMax
 vuna_Vunac_x46_Elab_x46_Usage_x46_capCheckFuelMax:
-  mov rax, 3046
-  mov [rip + rt_alloc_owner], rax
   mov rax, 1000000
   ret
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_capCheckFuelFor
 vuna_Vunac_x46_Elab_x46_Usage_x46_capCheckFuelFor:
-  mov rax, 3047
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -678,8 +650,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_capCheckFuelFor:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_ctorFamilyLinear
 vuna_Vunac_x46_Elab_x46_Usage_x46_ctorFamilyLinear:
-  mov rax, 3048
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1034,8 +1004,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_capCheckFuel_lam126:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_capCheckFuel
 vuna_Vunac_x46_Elab_x46_Usage_x46_capCheckFuel:
-  mov rax, 3049
-  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -1764,8 +1732,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_capCheckFuel:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_capArgsFuel
 vuna_Vunac_x46_Elab_x46_Usage_x46_capArgsFuel:
-  mov rax, 3050
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1852,8 +1818,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_capArgsGo_lam133:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_capArgsGo
 vuna_Vunac_x46_Elab_x46_Usage_x46_capArgsGo:
-  mov rax, 3051
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 192
@@ -2025,8 +1989,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_capAltsFuel_lam139:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_capAltsFuel
 vuna_Vunac_x46_Elab_x46_Usage_x46_capAltsFuel:
-  mov rax, 3052
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 192
@@ -2140,8 +2102,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_capAltsFuel:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_capCheck
 vuna_Vunac_x46_Elab_x46_Usage_x46_capCheck:
-  mov rax, 3053
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -2172,8 +2132,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_capCheck:
   jmp vuna_Vunac_x46_Elab_x46_Usage_x46_capCheckFuel
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_defSpanOf
 vuna_Vunac_x46_Elab_x46_Usage_x46_defSpanOf:
-  mov rax, 3054
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -2238,8 +2196,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_defSpanOf:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_checkDefCapture
 vuna_Vunac_x46_Elab_x46_Usage_x46_checkDefCapture:
-  mov rax, 3055
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -2267,8 +2223,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_checkDefCapture:
   jmp vuna_Vunac_x46_Elab_x46_Usage_x46_capCheck
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_renameSuggestion
 vuna_Vunac_x46_Elab_x46_Usage_x46_renameSuggestion:
-  mov rax, 3056
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -2372,8 +2326,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_renameSuggestion:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_resetUseSpans
 vuna_Vunac_x46_Elab_x46_Usage_x46_resetUseSpans:
-  mov rax, 3057
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -2392,8 +2344,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_resetUseSpans:
   jmp vuna_Vunac_x46_Elab_x46_Types_x46_ecPutUseSpans
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_recordUseSpan
 vuna_Vunac_x46_Elab_x46_Usage_x46_recordUseSpan:
-  mov rax, 3058
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -2460,8 +2410,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_usesOf_lam157:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_usesOf
 vuna_Vunac_x46_Elab_x46_Usage_x46_usesOf:
-  mov rax, 3059
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -2497,8 +2445,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_usesOf:
   jmp vuna_Base_x46_Data_x46_List_x46_reverse
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_withUseSpans
 vuna_Vunac_x46_Elab_x46_Usage_x46_withUseSpans:
-  mov rax, 3060
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -2558,8 +2504,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_withUseSpans:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_withUseFields
 vuna_Vunac_x46_Elab_x46_Usage_x46_withUseFields:
-  mov rax, 3061
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -2738,8 +2682,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_checkLinearUsed_lam171:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_checkLinearUsed
 vuna_Vunac_x46_Elab_x46_Usage_x46_checkLinearUsed:
-  mov rax, 3062
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 240
@@ -2982,8 +2924,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_checkBinderRig_lam182:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_checkBinderRig
 vuna_Vunac_x46_Elab_x46_Usage_x46_checkBinderRig:
-  mov rax, 3063
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -3146,8 +3086,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_checkBinderRig:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_warnAt
 vuna_Vunac_x46_Elab_x46_Usage_x46_warnAt:
-  mov rax, 3064
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -3172,8 +3110,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_warnAt:
   jmp vuna_Vunac_x46_Elab_x46_Types_x46_ecAddWarning
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_warnAt1
 vuna_Vunac_x46_Elab_x46_Usage_x46_warnAt1:
-  mov rax, 3065
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -3209,8 +3145,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_warnAt1:
   jmp vuna_Vunac_x46_Elab_x46_Usage_x46_warnAt
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_warnAt1Mod
 vuna_Vunac_x46_Elab_x46_Usage_x46_warnAt1Mod:
-  mov rax, 3066
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -3259,8 +3193,6 @@ vuna_gv_Vunac_x46_Elab_x46_Usage_x46_renameSuggestion:
   jmp vuna_Vunac_x46_Elab_x46_Usage_x46_renameSuggestion
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_warnUnusedBinder
 vuna_Vunac_x46_Elab_x46_Usage_x46_warnUnusedBinder:
-  mov rax, 3067
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -3362,8 +3294,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_checkLamBinder_lam202:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_checkLamBinder
 vuna_Vunac_x46_Elab_x46_Usage_x46_checkLamBinder:
-  mov rax, 3068
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -3506,8 +3436,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_checkAltBindersGo_lam224:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_checkAltBindersGo
 vuna_Vunac_x46_Elab_x46_Usage_x46_checkAltBindersGo:
-  mov rax, 3069
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 352
@@ -3777,8 +3705,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_checkAltBindersGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_checkAltBinders
 vuna_Vunac_x46_Elab_x46_Usage_x46_checkAltBinders:
-  mov rax, 3070
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -4460,8 +4386,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_checkTerm_lam274:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_checkTerm
 vuna_Vunac_x46_Elab_x46_Usage_x46_checkTerm:
-  mov rax, 3071
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 1472
@@ -5570,8 +5494,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_checkArgsGo_lam292:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_checkArgsGo
 vuna_Vunac_x46_Elab_x46_Usage_x46_checkArgsGo:
-  mov rax, 3072
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -5703,8 +5625,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_checkArgsGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_checkAlts
 vuna_Vunac_x46_Elab_x46_Usage_x46_checkAlts:
-  mov rax, 3073
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -5881,8 +5801,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_checkAltsGo_lam299:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_checkAltsGo
 vuna_Vunac_x46_Elab_x46_Usage_x46_checkAltsGo:
-  mov rax, 3074
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 304
@@ -6102,8 +6020,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_checkDefUsage_lam316:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_checkDefUsage
 vuna_Vunac_x46_Elab_x46_Usage_x46_checkDefUsage:
-  mov rax, 3075
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 192
@@ -6268,8 +6184,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_checkProgramUsageGo_lam332:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_checkProgramUsageGo
 vuna_Vunac_x46_Elab_x46_Usage_x46_checkProgramUsageGo:
-  mov rax, 3076
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 304
@@ -6507,8 +6421,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_checkProgramUsageGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_checkProgramUsage
 vuna_Vunac_x46_Elab_x46_Usage_x46_checkProgramUsage:
-  mov rax, 3077
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -6524,8 +6436,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_checkProgramUsage:
   jmp vuna_Vunac_x46_Elab_x46_Usage_x46_checkProgramUsageGo
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_warnAt0Mod
 vuna_Vunac_x46_Elab_x46_Usage_x46_warnAt0Mod:
-  mov rax, 3078
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -6558,8 +6468,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_warnAt0Mod:
   jmp vuna_Vunac_x46_Elab_x46_Types_x46_ecAddWarning
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_warnAt2Mod
 vuna_Vunac_x46_Elab_x46_Usage_x46_warnAt2Mod:
-  mov rax, 3079
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160

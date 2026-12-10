@@ -183,8 +183,6 @@
 .section .text
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_countNames
 vuna_Vunac_x46_Elab_x46_Driver_x46_countNames:
-  mov rax, 5474
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -344,8 +342,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_showCounters_lam11:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_showCounters
 vuna_Vunac_x46_Elab_x46_Driver_x46_showCounters:
-  mov rax, 5475
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -390,8 +386,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_showCounters:
   jmp vuna_Base_x46_Data_x46_String_x46_join
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_splitMemberCtx
 vuna_Vunac_x46_Elab_x46_Driver_x46_splitMemberCtx:
-  mov rax, 5476
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -523,8 +517,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_splitMemberCtx:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_memberSugarExpr
 vuna_Vunac_x46_Elab_x46_Driver_x46_memberSugarExpr:
-  mov rax, 5477
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 416
@@ -858,8 +850,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabMemberConstraintDoms_lam37:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_elabMemberConstraintDoms
 vuna_Vunac_x46_Elab_x46_Driver_x46_elabMemberConstraintDoms:
-  mov rax, 5478
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -977,8 +967,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabMemberConstraintDoms:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_sigMemberName
 vuna_Vunac_x46_Elab_x46_Driver_x46_sigMemberName:
-  mov rax, 5479
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -998,8 +986,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_sigMemberName:
   jmp rt_str_concat
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_prependSigMembers
 vuna_Vunac_x46_Elab_x46_Driver_x46_prependSigMembers:
-  mov rax, 5480
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -1093,8 +1079,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_prependSigMembers:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_insertSigMembersRev
 vuna_Vunac_x46_Elab_x46_Driver_x46_insertSigMembersRev:
-  mov rax, 5481
-  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -1168,8 +1152,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_insertSigMembersRev:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_insertSigMembers
 vuna_Vunac_x46_Elab_x46_Driver_x46_insertSigMembers:
-  mov rax, 5482
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -1426,8 +1408,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabSigDictBinders_lam60:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_elabSigDictBinders
 vuna_Vunac_x46_Elab_x46_Driver_x46_elabSigDictBinders:
-  mov rax, 5483
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -1738,8 +1718,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabSigsGo_lam66:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_elabSigsGo
 vuna_Vunac_x46_Elab_x46_Driver_x46_elabSigsGo:
-  mov rax, 5484
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 192
@@ -1878,8 +1856,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabSigsGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_elabSigs
 vuna_Vunac_x46_Elab_x46_Driver_x46_elabSigs:
-  mov rax, 5485
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1918,8 +1894,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabSigs:
   jmp vuna_Vunac_x46_Elab_x46_Driver_x46_elabSigsGo
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_declaredDictBindersGo
 vuna_Vunac_x46_Elab_x46_Driver_x46_declaredDictBindersGo:
-  mov rax, 5486
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 208
@@ -2038,8 +2012,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_declaredDictBindersGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_declaredDictBinders
 vuna_Vunac_x46_Elab_x46_Driver_x46_declaredDictBinders:
-  mov rax, 5487
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -2065,8 +2037,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_declaredDictBinders:
   jmp vuna_Vunac_x46_Elab_x46_Driver_x46_declaredDictBindersGo
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_dictDomMatches
 vuna_Vunac_x46_Elab_x46_Driver_x46_dictDomMatches:
-  mov rax, 5488
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -2124,8 +2094,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_dictDomMatches:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_firstMatchDictBinder
 vuna_Vunac_x46_Elab_x46_Driver_x46_firstMatchDictBinder:
-  mov rax, 5489
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -2203,8 +2171,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_firstMatchDictBinder:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_solveDeclaredDictGoalsGo
 vuna_Vunac_x46_Elab_x46_Driver_x46_solveDeclaredDictGoalsGo:
-  mov rax, 5490
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 592
@@ -2556,8 +2522,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_solveDeclaredDictGoalsGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_applyDeclaredDictSubsts
 vuna_Vunac_x46_Elab_x46_Driver_x46_applyDeclaredDictSubsts:
-  mov rax, 5491
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -2621,8 +2585,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_applyDeclaredDictSubsts:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_solveDeclaredDictGoals
 vuna_Vunac_x46_Elab_x46_Driver_x46_solveDeclaredDictGoals:
-  mov rax, 5492
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 208
@@ -2725,8 +2687,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_solveDeclaredDictGoals:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_clausesTblGo
 vuna_Vunac_x46_Elab_x46_Driver_x46_clausesTblGo:
-  mov rax, 5493
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 240
@@ -2867,8 +2827,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_clausesTblGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_clausesTblOf
 vuna_Vunac_x46_Elab_x46_Driver_x46_clausesTblOf:
-  mov rax, 5494
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -2893,8 +2851,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_clausesTblOf:
   jmp vuna_Vunac_x46_Elab_x46_Driver_x46_clausesTblGo
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_clausesOfTbl
 vuna_Vunac_x46_Elab_x46_Driver_x46_clausesOfTbl:
-  mov rax, 5495
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -2943,8 +2899,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_clausesOfTbl:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_defAlreadyDone
 vuna_Vunac_x46_Elab_x46_Driver_x46_defAlreadyDone:
-  mov rax, 5496
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -2988,8 +2942,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_defAlreadyDone:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_checkAllDefinedGo
 vuna_Vunac_x46_Elab_x46_Driver_x46_checkAllDefinedGo:
-  mov rax, 5497
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 368
@@ -3248,8 +3200,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_checkAllDefinedGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_funNamesTbl
 vuna_Vunac_x46_Elab_x46_Driver_x46_funNamesTbl:
-  mov rax, 5498
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -3266,8 +3216,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_funNamesTbl:
   jmp vuna_Base_x46_Container_x46_HashMap_x46_ofNames
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_axiomSpanPairs
 vuna_Vunac_x46_Elab_x46_Driver_x46_axiomSpanPairs:
-  mov rax, 5499
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 416
@@ -3494,8 +3442,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_axiomSpanPairs:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_axiomSpansTbl
 vuna_Vunac_x46_Elab_x46_Driver_x46_axiomSpansTbl:
-  mov rax, 5500
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -3515,8 +3461,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_axiomSpansTbl:
   jmp vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9052
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_checkAllDefined
 vuna_Vunac_x46_Elab_x46_Driver_x46_checkAllDefined:
-  mov rax, 5501
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -3553,8 +3497,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_checkAllDefined:
   jmp vuna_Vunac_x46_Elab_x46_Driver_x46_checkAllDefinedGo
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_hasHasFieldDecls
 vuna_Vunac_x46_Elab_x46_Driver_x46_hasHasFieldDecls:
-  mov rax, 5502
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -3631,8 +3573,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_hasHasFieldDecls:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_shortRecordMetas
 vuna_Vunac_x46_Elab_x46_Driver_x46_shortRecordMetas:
-  mov rax, 5503
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -3713,8 +3653,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_shortRecordMetas:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_hasFieldInstancesOfDecls
 vuna_Vunac_x46_Elab_x46_Driver_x46_hasFieldInstancesOfDecls:
-  mov rax, 5504
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -3734,8 +3672,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_hasFieldInstancesOfDecls:
   jmp vuna_Vunac_x46_Elab_x46_Records_x46_recordHasFieldInstances
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_hasExplicitHasFieldInstance
 vuna_Vunac_x46_Elab_x46_Driver_x46_hasExplicitHasFieldInstance:
-  mov rax, 5505
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 496
@@ -4094,8 +4030,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_hasExplicitHasFieldInstance:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_maybeAddHasFieldInstances
 vuna_Vunac_x46_Elab_x46_Driver_x46_maybeAddHasFieldInstances:
-  mov rax, 5506
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -4163,8 +4097,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_maybeAddHasFieldInstances:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_findDefByName
 vuna_Vunac_x46_Elab_x46_Driver_x46_findDefByName:
-  mov rax, 5507
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -4235,8 +4167,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_findDefByName:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_mainActionOf
 vuna_Vunac_x46_Elab_x46_Driver_x46_mainActionOf:
-  mov rax, 5508
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 256
@@ -4367,8 +4297,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_mainActionOf:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_isBuiltinHostLabel
 vuna_Vunac_x46_Elab_x46_Driver_x46_isBuiltinHostLabel:
-  mov rax, 5509
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -4410,8 +4338,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_isBuiltinHostLabel:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_builtinHostLabelOf
 vuna_Vunac_x46_Elab_x46_Driver_x46_builtinHostLabelOf:
-  mov rax, 5510
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 208
@@ -4526,8 +4452,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_builtinHostLabelOf:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_isBuiltinHostRowValue
 vuna_Vunac_x46_Elab_x46_Driver_x46_isBuiltinHostRowValue:
-  mov rax, 5511
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -4645,8 +4569,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_isBuiltinHostRowValue:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_mainEntryRowCheck
 vuna_Vunac_x46_Elab_x46_Driver_x46_mainEntryRowCheck:
-  mov rax, 5512
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -4958,8 +4880,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_mainEntryRowCheck:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_mainShowBuiltinTy
 vuna_Vunac_x46_Elab_x46_Driver_x46_mainShowBuiltinTy:
-  mov rax, 5513
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 224
@@ -5070,8 +4990,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_mainShowBuiltinTy:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_mainHasParams
 vuna_Vunac_x46_Elab_x46_Driver_x46_mainHasParams:
-  mov rax, 5514
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -5101,8 +5019,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_mainHasParams:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_mainArityErr
 vuna_Vunac_x46_Elab_x46_Driver_x46_mainArityErr:
-  mov rax, 5515
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -5193,8 +5109,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_matchedBodies_lam330:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_matchedBodies
 vuna_Vunac_x46_Elab_x46_Driver_x46_matchedBodies:
-  mov rax, 5516
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -5213,8 +5127,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_matchedBodies:
   jmp vuna_Base_x46_Data_x46_List_x46_concatMap
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_mainShowMissing
 vuna_Vunac_x46_Elab_x46_Driver_x46_mainShowMissing:
-  mov rax, 5517
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -5259,14 +5171,10 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_mainShowMissing:
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_dictFixRoundLimit
 vuna_Vunac_x46_Elab_x46_Driver_x46_dictFixRoundLimit:
-  mov rax, 5518
-  mov [rip + rt_alloc_owner], rax
   mov rax, 8
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_resolveDictGoalsFixGo
 vuna_Vunac_x46_Elab_x46_Driver_x46_resolveDictGoalsFixGo:
-  mov rax, 5519
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -5318,8 +5226,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_resolveDictGoalsFixGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_resolveDictGoalsFix
 vuna_Vunac_x46_Elab_x46_Driver_x46_resolveDictGoalsFix:
-  mov rax, 5520
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -5349,8 +5255,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_resolveDictGoalsFix:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_termHasMeta
 vuna_Vunac_x46_Elab_x46_Driver_x46_termHasMeta:
-  mov rax, 5521
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -5786,8 +5690,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_termHasMeta:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_anyArgHasMeta
 vuna_Vunac_x46_Elab_x46_Driver_x46_anyArgHasMeta:
-  mov rax, 5522
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -5850,8 +5752,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_anyArgHasMeta:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_anyAltHasMeta
 vuna_Vunac_x46_Elab_x46_Driver_x46_anyAltHasMeta:
-  mov rax, 5523
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -5912,8 +5812,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_anyAltHasMeta:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_termHasMetaMaybe
 vuna_Vunac_x46_Elab_x46_Driver_x46_termHasMetaMaybe:
-  mov rax, 5524
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -5953,8 +5851,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_termHasMetaMaybe:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_findDefWithMeta
 vuna_Vunac_x46_Elab_x46_Driver_x46_findDefWithMeta:
-  mov rax, 5525
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -6045,8 +5941,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_findDefWithMeta:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_metaOwnerHint
 vuna_Vunac_x46_Elab_x46_Driver_x46_metaOwnerHint:
-  mov rax, 5526
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -6098,8 +5992,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_metaOwnerHint:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_termHasAnyMeta
 vuna_Vunac_x46_Elab_x46_Driver_x46_termHasAnyMeta:
-  mov rax, 5527
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 464
@@ -6505,8 +6397,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_termHasAnyMeta:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_anyArgHasAnyMeta
 vuna_Vunac_x46_Elab_x46_Driver_x46_anyArgHasAnyMeta:
-  mov rax, 5528
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -6563,8 +6453,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_anyArgHasAnyMeta:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_anyAltHasAnyMeta
 vuna_Vunac_x46_Elab_x46_Driver_x46_anyAltHasAnyMeta:
-  mov rax, 5529
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -6617,8 +6505,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_anyAltHasAnyMeta:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_termHasAnyMetaMaybe
 vuna_Vunac_x46_Elab_x46_Driver_x46_termHasAnyMetaMaybe:
-  mov rax, 5530
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -6925,8 +6811,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabOneDef_lam516:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_elabOneDef
 vuna_Vunac_x46_Elab_x46_Driver_x46_elabOneDef:
-  mov rax, 5531
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -7011,8 +6895,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabOneDef:
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_resumeBodies
 vuna_Vunac_x46_Elab_x46_Driver_x46_resumeBodies:
-  mov rax, 5532
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -7080,8 +6962,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_resumeBodies:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_elabBodies
 vuna_Vunac_x46_Elab_x46_Driver_x46_elabBodies:
-  mov rax, 5533
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -7909,8 +7789,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_rezonkDefs_lam569:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_rezonkDefs
 vuna_Vunac_x46_Elab_x46_Driver_x46_rezonkDefs:
-  mov rax, 5534
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -9110,8 +8988,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabProgramCoreWithAux_lam578:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_elabProgramCoreWithAux
 vuna_Vunac_x46_Elab_x46_Driver_x46_elabProgramCoreWithAux:
-  mov rax, 5535
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -9164,8 +9040,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabProgramCoreWithAux:
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_synthMainShowGo
 vuna_Vunac_x46_Elab_x46_Driver_x46_synthMainShowGo:
-  mov rax, 5536
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 816
@@ -9568,8 +9442,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_synthMainShowGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_synthMainShowInner
 vuna_Vunac_x46_Elab_x46_Driver_x46_synthMainShowInner:
-  mov rax, 5537
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -9695,8 +9567,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_synthMainShow_lam637:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_synthMainShow
 vuna_Vunac_x46_Elab_x46_Driver_x46_synthMainShow:
-  mov rax, 5538
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 256
@@ -9864,8 +9734,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_synthMainShow:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_ctxDepthOf
 vuna_Vunac_x46_Elab_x46_Driver_x46_ctxDepthOf:
-  mov rax, 5539
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -9887,8 +9755,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_ctxDepthOf:
   jmp rt_nat_to_int
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_findGoal
 vuna_Vunac_x46_Elab_x46_Driver_x46_findGoal:
-  mov rax, 5540
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -9963,8 +9829,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_findGoal:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_unsolvedFromRelevantGo
 vuna_Vunac_x46_Elab_x46_Driver_x46_unsolvedFromRelevantGo:
-  mov rax, 5541
-  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -10070,8 +9934,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_unsolvedFromRelevantGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_unsolvedFromRelevant
 vuna_Vunac_x46_Elab_x46_Driver_x46_unsolvedFromRelevant:
-  mov rax, 5542
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -10106,8 +9968,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_unsolvedFromRelevant:
   jmp vuna_Vunac_x46_Elab_x46_Driver_x46_unsolvedFromRelevantGo
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_unsolvedMeta
 vuna_Vunac_x46_Elab_x46_Driver_x46_unsolvedMeta:
-  mov rax, 5543
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -10138,8 +9998,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_unsolvedMeta:
   jmp vuna_Vunac_x46_Elab_x46_Driver_x46_unsolvedFromRelevant
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_addDatasEc
 vuna_Vunac_x46_Elab_x46_Driver_x46_addDatasEc:
-  mov rax, 5544
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -10186,8 +10044,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_addDatasEc:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_addInstsEc
 vuna_Vunac_x46_Elab_x46_Driver_x46_addInstsEc:
-  mov rax, 5545
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -10234,8 +10090,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_addInstsEc:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_addClassesEc
 vuna_Vunac_x46_Elab_x46_Driver_x46_addClassesEc:
-  mov rax, 5546
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -10282,8 +10136,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_addClassesEc:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_candidateLe
 vuna_Vunac_x46_Elab_x46_Driver_x46_candidateLe:
-  mov rax, 5547
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -10317,8 +10169,6 @@ vuna_gv_Vunac_x46_Elab_x46_Driver_x46_candidateLe:
   jmp vuna_Vunac_x46_Elab_x46_Driver_x46_candidateLe
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_sortCandidates
 vuna_Vunac_x46_Elab_x46_Driver_x46_sortCandidates:
-  mov rax, 5548
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -10337,8 +10187,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_sortCandidates:
   jmp vuna_Base_x46_Data_x46_Sort_x46_sortBy
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_instCandidate
 vuna_Vunac_x46_Elab_x46_Driver_x46_instCandidate:
-  mov rax, 5549
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -10400,8 +10248,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_instCandidate:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_takeWhileDictChar
 vuna_Vunac_x46_Elab_x46_Driver_x46_takeWhileDictChar:
-  mov rax, 5550
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -10477,8 +10323,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_takeWhileDictChar:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_dictFamilyOfShown
 vuna_Vunac_x46_Elab_x46_Driver_x46_dictFamilyOfShown:
-  mov rax, 5551
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -10536,8 +10380,6 @@ vuna_gv_Vunac_x46_Elab_x46_Driver_x46_instCandidate:
   jmp vuna_Vunac_x46_Elab_x46_Driver_x46_instCandidate
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_dictCandidatesOf
 vuna_Vunac_x46_Elab_x46_Driver_x46_dictCandidatesOf:
-  mov rax, 5552
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -10601,8 +10443,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_dictCandidatesOf:
   jmp vuna_Vunac_x46_Elab_x46_Driver_x46_sortCandidates
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_withMetaCreated
 vuna_Vunac_x46_Elab_x46_Driver_x46_withMetaCreated:
-  mov rax, 5553
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -10672,8 +10512,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_withMetaCreated:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_unsolvedMessage
 vuna_Vunac_x46_Elab_x46_Driver_x46_unsolvedMessage:
-  mov rax, 5554
-  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -11639,8 +11477,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_finishCore_lam758:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_finishCore
 vuna_Vunac_x46_Elab_x46_Driver_x46_finishCore:
-  mov rax, 5555
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 736
@@ -12328,8 +12164,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabProgramErrors_lam777:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_elabProgramErrors
 vuna_Vunac_x46_Elab_x46_Driver_x46_elabProgramErrors:
-  mov rax, 5556
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -12416,8 +12250,6 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabProgramGoWithAux_lam787:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_elabProgramGoWithAux
 vuna_Vunac_x46_Elab_x46_Driver_x46_elabProgramGoWithAux:
-  mov rax, 5557
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112

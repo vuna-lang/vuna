@@ -2,8 +2,6 @@
 .section .text
 .globl vuna_Base_x46_Data_x46_Sort_x46_lenIntGo
 vuna_Base_x46_Data_x46_Sort_x46_lenIntGo:
-  mov rax, 148
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -51,8 +49,6 @@ vuna_Base_x46_Data_x46_Sort_x46_lenIntGo:
   ret
 .globl vuna_Base_x46_Data_x46_Sort_x46_sortedBy
 vuna_Base_x46_Data_x46_Sort_x46_sortedBy:
-  mov rax, 149
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -166,8 +162,6 @@ vuna_Base_x46_Data_x46_Sort_x46_sortedBy:
   ret
 .globl vuna_Base_x46_Data_x46_Sort_x46_shortList
 vuna_Base_x46_Data_x46_Sort_x46_shortList:
-  mov rax, 150
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -222,8 +216,6 @@ vuna_Base_x46_Data_x46_Sort_x46_shortList:
   ret
 .globl vuna_Base_x46_Data_x46_Sort_x46_insertBy
 vuna_Base_x46_Data_x46_Sort_x46_insertBy:
-  mov rax, 151
-  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -364,8 +356,6 @@ vuna_Base_x46_Data_x46_Sort_x46_insertBy:
   ret
 .globl vuna_Base_x46_Data_x46_Sort_x46_insertionSortBy
 vuna_Base_x46_Data_x46_Sort_x46_insertionSortBy:
-  mov rax, 152
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -421,8 +411,6 @@ vuna_Base_x46_Data_x46_Sort_x46_insertionSortBy:
   ret
 .globl vuna_Base_x46_Data_x46_Sort_x46_revOnto
 vuna_Base_x46_Data_x46_Sort_x46_revOnto:
-  mov rax, 153
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -476,8 +464,6 @@ vuna_Base_x46_Data_x46_Sort_x46_revOnto:
   ret
 .globl vuna_Base_x46_Data_x46_Sort_x46_splitHalves
 vuna_Base_x46_Data_x46_Sort_x46_splitHalves:
-  mov rax, 154
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 224
@@ -621,8 +607,6 @@ vuna_Base_x46_Data_x46_Sort_x46_splitHalves:
   ret
 .globl vuna_Base_x46_Data_x46_Sort_x46_mergeOnto
 vuna_Base_x46_Data_x46_Sort_x46_mergeOnto:
-  mov rax, 155
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 224
@@ -794,8 +778,6 @@ vuna_Base_x46_Data_x46_Sort_x46_mergeOnto:
   ret
 .globl vuna_Base_x46_Data_x46_Sort_x46_msort
 vuna_Base_x46_Data_x46_Sort_x46_msort:
-  mov rax, 156
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -937,8 +919,6 @@ vuna_Base_x46_Data_x46_Sort_x46_msort:
   ret
 .globl vuna_Base_x46_Data_x46_Sort_x46_sortBy
 vuna_Base_x46_Data_x46_Sort_x46_sortBy:
-  mov rax, 157
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1010,8 +990,6 @@ vuna_Base_x46_Data_x46_Sort_x46_mergeSort_lam83:
   ret
 .globl vuna_Base_x46_Data_x46_Sort_x46_mergeSort
 vuna_Base_x46_Data_x46_Sort_x46_mergeSort:
-  mov rax, 158
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48

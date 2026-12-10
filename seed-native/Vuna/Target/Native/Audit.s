@@ -60,8 +60,6 @@
 .section .text
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditErased
 vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditErased:
-  mov rax, 7310
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -96,8 +94,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditRuntimeBinders_lam2:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditRuntimeBinders
 vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditRuntimeBinders:
-  mov rax, 7311
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -122,8 +118,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditRuntimeBinders:
   jmp rt_nat_to_int
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_nativeRtTargetOfName
 vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_nativeRtTargetOfName:
-  mov rax, 7312
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -160,8 +154,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_nativeRtTargetOfName:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditSymSupported
 vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditSymSupported:
-  mov rax, 7313
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -236,8 +228,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditSymSupported:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditRtAppKeys
 vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditRtAppKeys:
-  mov rax, 7314
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -380,8 +370,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditKeys_lam57:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditKeys
 vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditKeys:
-  mov rax, 7315
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 896
@@ -1072,8 +1060,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditKeys:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditAltKeys
 vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditAltKeys:
-  mov rax, 7316
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1098,8 +1084,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditAltKeys:
   jmp vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditKeys
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditAltMaybeKeys
 vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditAltMaybeKeys:
-  mov rax, 7317
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1140,8 +1124,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditAltMaybeKeys:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditDefKeys
 vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditDefKeys:
-  mov rax, 7318
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1180,8 +1162,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditDefKeys:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_memKey
 vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_memKey:
-  mov rax, 7319
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1235,8 +1215,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_memKey:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditUniq
 vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditUniq:
-  mov rax, 7320
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1302,8 +1280,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditUniq:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditPrefixOf
 vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditPrefixOf:
-  mov rax, 7321
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1380,8 +1356,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditRestOf_lam117:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditRestOf
 vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditRestOf:
-  mov rax, 7322
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1432,8 +1406,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditRestOf:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditCategories
 vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditCategories:
-  mov rax, 7323
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -1489,8 +1461,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditCategories:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditInCategory
 vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditInCategory:
-  mov rax, 7324
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1515,8 +1485,6 @@ vuna_gv_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditRestOf:
   jmp vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditRestOf
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditCategoryExamples
 vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditCategoryExamples:
-  mov rax, 7325
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1594,8 +1562,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditExamplesText_lam131:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditExamplesText
 vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditExamplesText:
-  mov rax, 7326
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1659,8 +1625,6 @@ vuna_gv_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditInCategory:
   jmp vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditInCategory
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditCategoryLine
 vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditCategoryLine:
-  mov rax, 7327
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -1789,8 +1753,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_nativeAuditLines_lam141:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_nativeAuditLines
 vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_nativeAuditLines:
-  mov rax, 7328
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 224
@@ -1950,8 +1912,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_nativeAuditEnrich_lam153:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_nativeAuditEnrich
 vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_nativeAuditEnrich:
-  mov rax, 7329
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp

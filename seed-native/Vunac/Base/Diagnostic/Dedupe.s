@@ -33,8 +33,6 @@
 .section .text
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_severityTag
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_severityTag:
-  mov rax, 4163
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -80,8 +78,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_severityTag:
   ret
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_tagPart
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_tagPart:
-  mov rax, 4164
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -108,8 +104,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_tagPart:
   ret
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_spanPart
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_spanPart:
-  mov rax, 4165
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -208,8 +202,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_spanPart:
   ret
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_spansKey
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_spansKey:
-  mov rax, 4166
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -266,8 +258,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_spansKey:
   ret
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_diagKey
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_diagKey:
-  mov rax, 4167
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -335,8 +325,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_diagKey:
   ret
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_dedupeGo
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_dedupeGo:
-  mov rax, 4168
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -446,8 +434,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_dedupeGo:
   ret
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_dedupeWarnings
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_dedupeWarnings:
-  mov rax, 4169
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64

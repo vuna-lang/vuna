@@ -9,8 +9,6 @@
 .section .text
 .globl vuna_Base_x46_Data_x46_String_x46_byteLength
 vuna_Base_x46_Data_x46_String_x46_byteLength:
-  mov rax, 111
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -27,8 +25,6 @@ vuna_Base_x46_Data_x46_String_x46_byteLength:
   jmp rt_nat_from_int
 .globl vuna_Base_x46_Data_x46_String_x46_splitChars
 vuna_Base_x46_Data_x46_String_x46_splitChars:
-  mov rax, 112
-  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push r13
@@ -118,8 +114,6 @@ vuna_Base_x46_Data_x46_String_x46_splitChars:
   jmp .L1
 .globl vuna_Base_x46_Data_x46_String_x46__interleave
 vuna_Base_x46_Data_x46_String_x46__interleave:
-  mov rax, 113
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -218,8 +212,6 @@ vuna_Base_x46_Data_x46_String_x46__interleave:
   ret
 .globl vuna_Base_x46_Data_x46_String_x46_join
 vuna_Base_x46_Data_x46_String_x46_join:
-  mov rax, 114
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -238,8 +230,6 @@ vuna_Base_x46_Data_x46_String_x46_join:
   jmp rt_strConcatMany
 .globl vuna_Base_x46_Data_x46_String_x46_sameBytes
 vuna_Base_x46_Data_x46_String_x46_sameBytes:
-  mov rax, 115
-  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push r13
@@ -324,8 +314,6 @@ vuna_Base_x46_Data_x46_String_x46_sameBytes:
   ret
 .globl vuna_Base_x46_Data_x46_String_x46__sepAt
 vuna_Base_x46_Data_x46_String_x46__sepAt:
-  mov rax, 116
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -365,8 +353,6 @@ vuna_Base_x46_Data_x46_String_x46__sepAt:
   ret
 .globl vuna_Base_x46_Data_x46_String_x46_splitSep
 vuna_Base_x46_Data_x46_String_x46_splitSep:
-  mov rax, 117
-  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push r13
@@ -558,8 +544,6 @@ vuna_Base_x46_Data_x46_String_x46_splitSep:
   jmp .L26
 .globl vuna_Base_x46_Data_x46_String_x46_split
 vuna_Base_x46_Data_x46_String_x46_split:
-  mov rax, 118
-  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -639,8 +623,6 @@ vuna_Base_x46_Data_x46_String_x46_split:
   ret
 .globl vuna_Base_x46_Data_x46_String_x46_lines
 vuna_Base_x46_Data_x46_String_x46_lines:
-  mov rax, 119
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -659,8 +641,6 @@ vuna_Base_x46_Data_x46_String_x46_lines:
   jmp vuna_Base_x46_Data_x46_String_x46_split
 .globl vuna_Base_x46_Data_x46_String_x46__containsAt
 vuna_Base_x46_Data_x46_String_x46__containsAt:
-  mov rax, 120
-  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push r13
@@ -729,8 +709,6 @@ vuna_Base_x46_Data_x46_String_x46__containsAt:
   ret
 .globl vuna_Base_x46_Data_x46_String_x46_contains
 vuna_Base_x46_Data_x46_String_x46_contains:
-  mov rax, 121
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -769,8 +747,6 @@ vuna_Base_x46_Data_x46_String_x46_contains:
   jmp vuna_Base_x46_Data_x46_String_x46__containsAt
 .globl vuna_Base_x46_Data_x46_String_x46_startsWith
 vuna_Base_x46_Data_x46_String_x46_startsWith:
-  mov rax, 122
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -808,8 +784,6 @@ vuna_Base_x46_Data_x46_String_x46_startsWith:
   ret
 .globl vuna_Base_x46_Data_x46_String_x46_endsWith
 vuna_Base_x46_Data_x46_String_x46_endsWith:
-  mov rax, 123
-  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -861,8 +835,6 @@ vuna_Base_x46_Data_x46_String_x46_endsWith:
   ret
 .globl vuna_Base_x46_Data_x46_String_x46_repeatGo
 vuna_Base_x46_Data_x46_String_x46_repeatGo:
-  mov rax, 124
-  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -932,8 +904,6 @@ vuna_Base_x46_Data_x46_String_x46_repeatGo:
   ret
 .globl vuna_Base_x46_Data_x46_String_x46_repeat
 vuna_Base_x46_Data_x46_String_x46_repeat:
-  mov rax, 125
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -972,8 +942,6 @@ vuna_Base_x46_Data_x46_String_x46_repeat:
   ret
 .globl vuna_Base_x46_Data_x46_String_x46_substring
 vuna_Base_x46_Data_x46_String_x46_substring:
-  mov rax, 126
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -997,14 +965,10 @@ vuna_Base_x46_Data_x46_String_x46_substring:
   jmp rt_str_substring
 .globl vuna_Base_x46_Data_x46_String_x46__minInt
 vuna_Base_x46_Data_x46_String_x46__minInt:
-  mov rax, 127
-  mov [rip + rt_alloc_owner], rax
   mov rax, -4611686018427387904
   ret
 .globl vuna_Base_x46_Data_x46_String_x46__digitsToInt
 vuna_Base_x46_Data_x46_String_x46__digitsToInt:
-  mov rax, 128
-  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push r13
@@ -1126,8 +1090,6 @@ vuna_Base_x46_Data_x46_String_x46__digitsToInt:
   ret
 .globl vuna_Base_x46_Data_x46_String_x46__digitsToNegInt
 vuna_Base_x46_Data_x46_String_x46__digitsToNegInt:
-  mov rax, 129
-  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push r13
@@ -1249,8 +1211,6 @@ vuna_Base_x46_Data_x46_String_x46__digitsToNegInt:
   ret
 .globl vuna_Base_x46_Data_x46_String_x46_parseInt
 vuna_Base_x46_Data_x46_String_x46_parseInt:
-  mov rax, 130
-  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -1377,8 +1337,6 @@ vuna_Base_x46_Data_x46_String_x46_parseInt:
   ret
 .globl vuna_Base_x46_Data_x46_String_x46_parseIntOr
 vuna_Base_x46_Data_x46_String_x46_parseIntOr:
-  mov rax, 131
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1412,8 +1370,6 @@ vuna_Base_x46_Data_x46_String_x46_parseIntOr:
   ret
 .globl vuna_Base_x46_Data_x46_String_x46__isSpace
 vuna_Base_x46_Data_x46_String_x46__isSpace:
-  mov rax, 132
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -1454,8 +1410,6 @@ vuna_Base_x46_Data_x46_String_x46__isSpace:
   ret
 .globl vuna_Base_x46_Data_x46_String_x46_trimLeftGo
 vuna_Base_x46_Data_x46_String_x46_trimLeftGo:
-  mov rax, 133
-  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push r13
@@ -1568,8 +1522,6 @@ vuna_Base_x46_Data_x46_String_x46_trimLeftGo:
   jmp rt_str_substring
 .globl vuna_Base_x46_Data_x46_String_x46_trimRightGo
 vuna_Base_x46_Data_x46_String_x46_trimRightGo:
-  mov rax, 134
-  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -1667,8 +1619,6 @@ vuna_Base_x46_Data_x46_String_x46_trimRightGo:
   jmp rt_str_substring
 .globl vuna_Base_x46_Data_x46_String_x46_trimRight
 vuna_Base_x46_Data_x46_String_x46_trimRight:
-  mov rax, 135
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1702,8 +1652,6 @@ vuna_Base_x46_Data_x46_String_x46_trimRight:
   jmp vuna_Base_x46_Data_x46_String_x46_trimRightGo
 .globl vuna_Base_x46_Data_x46_String_x46_trim
 vuna_Base_x46_Data_x46_String_x46_trim:
-  mov rax, 136
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128

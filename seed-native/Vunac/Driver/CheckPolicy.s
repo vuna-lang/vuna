@@ -81,8 +81,6 @@
 .section .text
 .globl vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_configErr
 vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_configErr:
-  mov rax, 8714
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -126,8 +124,6 @@ vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_configErr:
   jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_diagNoLoc
 .globl vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_severityOf
 vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_severityOf:
-  mov rax, 8715
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -212,8 +208,6 @@ vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_severityOf:
   ret
 .globl vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_isWarnCodeGo
 vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_isWarnCodeGo:
-  mov rax, 8716
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -273,8 +267,6 @@ vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_isWarnCodeGo:
   ret
 .globl vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_isWarnCode
 vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_isWarnCode:
-  mov rax, 8717
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -289,8 +281,6 @@ vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_isWarnCode:
   jmp vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_isWarnCodeGo
 .globl vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_parseRulesGo
 vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_parseRulesGo:
-  mov rax, 8718
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 272
@@ -482,8 +472,6 @@ vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_parseRulesGo:
   ret
 .globl vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_parseCheckRules
 vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_parseCheckRules:
-  mov rax, 8719
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -506,8 +494,6 @@ vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_parseCheckRules:
   jmp vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_parseRulesGo
 .globl vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_lookupSeverity
 vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_lookupSeverity:
-  mov rax, 8720
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -573,8 +559,6 @@ vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_lookupSeverity:
   ret
 .globl vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_applyCheckRules
 vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_applyCheckRules:
-  mov rax, 8721
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 352
@@ -848,8 +832,6 @@ vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_applyCheckRules:
   ret
 .globl vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_emptyCheckSuppression
 vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_emptyCheckSuppression:
-  mov rax, 8722
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -875,8 +857,6 @@ vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_emptyCheckSuppression:
   ret
 .globl vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_firstSpace
 vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_firstSpace:
-  mov rax, 8723
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -978,8 +958,6 @@ vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_firstSpace:
   ret
 .globl vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_directiveOf
 vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_directiveOf:
-  mov rax, 8724
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 192
@@ -1113,8 +1091,6 @@ vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_validateTargets_lam69:
   ret
 .globl vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_validateTargets
 vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_validateTargets:
-  mov rax, 8725
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -1266,8 +1242,6 @@ vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_parseTarget_lam73:
   ret
 .globl vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_parseTarget
 vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_parseTarget:
-  mov rax, 8726
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -1358,8 +1332,6 @@ vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_parseTarget:
   ret
 .globl vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_parseComments
 vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_parseComments:
-  mov rax, 8727
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 1104
@@ -2032,8 +2004,6 @@ vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_parseComments:
   ret
 .globl vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_parseCheckSuppression
 vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_parseCheckSuppression:
-  mov rax, 8728
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -2048,8 +2018,6 @@ vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_parseCheckSuppression:
   jmp vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_parseComments
 .globl vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_targetHas
 vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_targetHas:
-  mov rax, 8729
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -2080,8 +2048,6 @@ vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_targetHas:
   ret
 .globl vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_anyLine
 vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_anyLine:
-  mov rax, 8730
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -2155,8 +2121,6 @@ vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_anyLine:
   ret
 .globl vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_eventSuppressedGo
 vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_eventSuppressedGo:
-  mov rax, 8731
-  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -2237,8 +2201,6 @@ vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_eventSuppressedGo:
   ret
 .globl vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_eventSuppressed
 vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_eventSuppressed:
-  mov rax, 8732
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -2265,8 +2227,6 @@ vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_eventSuppressed:
   jmp vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_eventSuppressedGo
 .globl vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_checkSuppressed
 vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_checkSuppressed:
-  mov rax, 8733
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112

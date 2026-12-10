@@ -45,8 +45,6 @@
 .section .text
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_diagNoLoc
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_diagNoLoc:
-  mov rax, 235
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 224
@@ -160,8 +158,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_diagNoLoc:
   ret
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_err
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_err:
-  mov rax, 236
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 224
@@ -288,8 +284,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_err:
   ret
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_rawAt
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_rawAt:
-  mov rax, 237
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 288
@@ -444,8 +438,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_rawAt:
   ret
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_withField
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_withField:
-  mov rax, 238
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 352
@@ -614,8 +606,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_withField:
   ret
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_withSuggestion
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_withSuggestion:
-  mov rax, 239
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 352
@@ -784,8 +774,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_withSuggestion:
   ret
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_withTrace
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_withTrace:
-  mov rax, 240
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 352
@@ -954,8 +942,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_withTrace:
   ret
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_primarySpanOf
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_primarySpanOf:
-  mov rax, 241
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -1019,8 +1005,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_primarySpanOf:
   ret
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_contextPrefixOf
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_contextPrefixOf:
-  mov rax, 242
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -1090,8 +1074,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_contextPrefixOf:
   ret
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_locPrefixOf
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_locPrefixOf:
-  mov rax, 243
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -1167,8 +1149,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_locPrefixOf:
   ret
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_diagText
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_diagText:
-  mov rax, 244
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -1244,8 +1224,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_diagText:
   ret
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_appendMessage
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_appendMessage:
-  mov rax, 245
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 320
@@ -1402,8 +1380,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_appendMessage:
   ret
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_withChildren
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_withChildren:
-  mov rax, 246
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 304
@@ -1551,8 +1527,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_withChildren:
   ret
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_withLabelFileIfEmpty
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_withLabelFileIfEmpty:
-  mov rax, 247
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 768
@@ -1806,8 +1780,6 @@ vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_withLabelFileIfEmpty:
   jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_withLabelFileIfEmpty
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_withSpanFileIfEmpty
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_withSpanFileIfEmpty:
-  mov rax, 248
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 336
@@ -1986,8 +1958,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_withSpanFileIfEmpty:
   ret
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_hasPrimaryLabel
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_hasPrimaryLabel:
-  mov rax, 249
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -2050,8 +2020,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_hasPrimaryLabel:
   ret
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_normalizeSite
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_normalizeSite:
-  mov rax, 250
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 336
@@ -2317,8 +2285,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_normalizeSite:
   ret
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_withLabel
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_withLabel:
-  mov rax, 251
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 352
@@ -2489,8 +2455,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_withLabel:
   jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_normalizeSite
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_withAbsent
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_withAbsent:
-  mov rax, 252
-  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -2815,8 +2779,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_withAbsent:
   ret
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_withContext
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_withContext:
-  mov rax, 253
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 208
@@ -2930,8 +2892,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_withContext:
   ret
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_withFallbackSpan
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_withFallbackSpan:
-  mov rax, 254
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -2996,8 +2956,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_withFallbackSpan:
   ret
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_markInternal
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_markInternal:
-  mov rax, 255
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 384
@@ -3187,8 +3145,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_markInternal:
   ret
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_icFuel
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_icFuel:
-  mov rax, 256
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -3246,8 +3202,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_icFuel:
   ret
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_icInternal
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_icInternal:
-  mov rax, 257
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -3305,8 +3259,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_icInternal:
   ret
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_onErrDiag
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_onErrDiag:
-  mov rax, 258
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -3382,8 +3334,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_onErrDiag:
   ret
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_primaryLabelOf
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_primaryLabelOf:
-  mov rax, 259
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -3458,8 +3408,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_primaryLabelOf:
   ret
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_diagFileOf
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_diagFileOf:
-  mov rax, 260
-  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 192
