@@ -10,6 +10,10 @@ preset = "recommended"
 max-warnings = 0
 exclude = ["test/**", "packages/*/test/**", "examples/**"]
 
+[lint.rules]
+# #948：该规则在大文件上 O(n²)，全仓 lint 超出 300s 门禁预算。
+dollar-application = "off"
+
 # 仓库测试默认并行度与单 case 预算；包级 family 可覆盖 timeout。
 [test]
 jobs = 0
