@@ -1,0 +1,39 @@
+[case]
+id = "steps_native/54_repl_core_defs"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "printf ':{\\n  x = 1 + 1\\n  f y = x + y\\n:}\\nf 40\\n:q\\n' | \"$VUNA\" repl 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["42"]
+
+[[observe]]
+exec = ["sh", "-c", "printf 'x = 1\\nf y = x + y\\n:defs\\n:imports\\nimport Base.Effect.Core as Eff\\n:imports\\n:q\\n' | \"$VUNA\" repl 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["x : Core.Int", "f : Core.Int -> Core.Int", "import Base.Effect.Core as Eff"]
+
+[[observe]]
+exec = ["sh", "-c", "printf ':load Base.Data\\n:type Base.Data.Maybe.Maybe\\n:q\\n' | \"$VUNA\" repl 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["Base.Data.Maybe.Maybe : (a : Type) -> Type"]
+
+[[observe]]
+exec = ["sh", "-c", "printf ':load Base\\n:type Maybe\\n:q\\n' | \"$VUNA\" repl 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["Maybe : (a : Type) -> Type"]

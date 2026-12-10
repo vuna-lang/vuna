@@ -1,0 +1,28 @@
+[case]
+id = "steps_native/52_check_fix_redundant"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "check", "--fix", "$WORK/m52-fix2.vuna"]
+merge = true
+exit = 0
+file-contains = ["$WORK/m52-fix2.vuna f _x = 1"]
+
+[[observe]]
+exec = ["sh", "-c", "grep -c \"EA => 2\" \"$WORK/m52-fix2.vuna\""]
+merge = true
+exit = "nonzero"
+
+[[observe]]
+exec = ["$VUNA", "check", "-W", "$WORK/m52-fix2.vuna"]
+merge = true
+exit = 0
+out-not-contains = ["UN_RedundantCtorBranch"]

@@ -1,0 +1,6 @@
+module Two where
+
+import Base.Data.Bits import Base.Data.Sha1
+
+value : Int
+value = 0

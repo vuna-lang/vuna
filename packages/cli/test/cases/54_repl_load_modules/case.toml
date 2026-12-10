@@ -1,0 +1,34 @@
+[case]
+id = "steps_native/54_repl_load_modules"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "printf \":load Base.Data\\nZero\\n:q\\n\" | \"$VUNA\" repl 2>&1"]
+merge = true
+exit = 0
+out-contains = ["已导入模块 Base.Data", "0"]
+
+[[observe]]
+exec = ["sh", "-c", "printf \":load Does.Not.Exist\\n:q\\n\" | \"$VUNA\" repl 2>&1"]
+merge = true
+exit = 0
+out-contains = ["找不到模块"]
+
+[[observe]]
+exec = ["sh", "-c", "printf \"Zero\\n:q\\n\" | \"$VUNA\" repl Base.Data 2>&1"]
+merge = true
+exit = 0
+out-contains = ["已导入模块 Base.Data"]
+
+[[observe]]
+exec = ["sh", "-c", "printf \":q\\n\" | \"$VUNA\" repl Does.Not.Exist"]
+merge = true
+exit = 2

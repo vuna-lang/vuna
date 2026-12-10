@@ -1,0 +1,38 @@
+[case]
+id = "steps_native/54_repl_core_modes"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "printf ':load Base.Data\\nSucc Zero\\nimport Base.Data.List as List\\nimport Base.Data.Maybe as Maybe\\n[1, 2, 3]\\nJust 1\\n(1, 2)\\nfun x = x\\nfun\\n:q\\n' | \"$VUNA\" repl 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["[1, 2, 3]", "Just 1", "(1, 2)", "<函数>", "1"]
+
+[[observe]]
+exec = ["sh", "-c", "printf ':set +t\\n1 + 1\\n:set +s\\n1 + 1\\n:set prompt X> \\n:q\\n' | \"$VUNA\" repl 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = [":: Core.Int", "ms]", "prompt = X>"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'rm -f \"$TMPDIR/repl-v2-again-hist\"; hits=$(printf \":set +t\\n:set -t\\n:again 1\\n:q\\n\" | \"$VUNA\" repl --history \"$TMPDIR/repl-v2-again-hist\" 2>&1 | grep -c \"+t on\"); [ \"$hits\" -eq 2 ]'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "printf 'x =\\n:abandon\\n1 + 1\\n:q\\n' | \"$VUNA\" repl 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["已放弃当前输入", "2"]

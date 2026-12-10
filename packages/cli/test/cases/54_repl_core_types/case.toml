@@ -1,0 +1,47 @@
+[case]
+id = "steps_native/54_repl_core_types"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "printf 'm : {a : Type} -> a -> a\\nm x = x\\n:type m\\n:type [1, 2, 3]\\nid z = z\\n:type id 1\\n:q\\n' | \"$VUNA\" repl 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["m : {a : Type} -> a -> a", "Core.List Core.Int", "id 1 : Core.Int"]
+out-not-contains = ["{a : Type} -> {a : Type}"]
+
+[[observe]]
+exec = ["sh", "-c", "printf ':load Base\n:type Maybe\\n:type Maybe Int\\n:type Bool\\n:type List\\n:imports\\n:q\\n' | \"$VUNA\" repl 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["Maybe : (a : Type) -> Type", "Maybe Int : Type", "Bool : Type", "List : (a : Type) -> Type", "import Core", "隐式自动导入"]
+
+[[observe]]
+exec = ["sh", "-c", "printf ':load Base\\nid z = z\\n:typeinfo id\\n:ti id\\n:type +\\n:type >>\\n:type (>>)\\n:typeinfo Maybe\\n:q\\n' | \"$VUNA\" repl 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["隐式参数", "{t0 : Type}", "id : t0 -> t0", "id : t0 -> t0", "+ : {a : Type} -> (Dict_Core.Num a) -> a -> a -> a", "do 派生", "可选值"]
+
+[[observe]]
+exec = ["sh", "-c", "printf ':typeinfo\\n:q\\n' | \"$VUNA\" repl 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["用法: :typeinfo"]
+
+[[observe]]
+exec = ["sh", "-c", "printf ':typ\\n:q\\n' | \"$VUNA\" repl 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = [":type"]

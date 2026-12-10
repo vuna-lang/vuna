@@ -1,0 +1,6 @@
+module Mod where
+
+import Base.Data.Int
+
+export used : Int
+used = 1

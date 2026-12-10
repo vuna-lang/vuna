@@ -1,0 +1,17 @@
+[case]
+id = "steps_native/54_repl_load_entry"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "printf \"answer\\n:q\\n\" | \"$VUNA\" repl \"$WORK/repl-entry.vuna\" 2>&1"]
+merge = true
+exit = 0
+out-contains = ["已加载", "42"]

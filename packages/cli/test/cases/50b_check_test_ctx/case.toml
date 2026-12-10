@@ -1,0 +1,16 @@
+[case]
+id = "steps_native/50b_check_test_ctx"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "check", "--tests", "$WORK/check-test-ctx"]
+merge = true
+exit = 0

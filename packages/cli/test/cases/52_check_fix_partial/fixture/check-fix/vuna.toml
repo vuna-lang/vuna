@@ -1,0 +1,8 @@
+[package]
+name = "check-fix"
+
+[export]
+modules = ["Two", "Bad"]
+
+[dependencies]
+vuna-base = "../../../../../../../packages/base"

@@ -1,0 +1,5 @@
+import Base.Effect.Core as Eff
+import Base.Effect.Process
+
+main : Eff [ProcessOp] Int
+main = selfExit 7

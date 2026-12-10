@@ -1,0 +1,22 @@
+[case]
+id = "steps_native/50b_check_app_only"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "check", "$WORK/check-app-only"]
+merge = true
+exit = 1
+out-contains = ["app/Main.vuna"]
+
+[[observe]]
+exec = ["$VUNA", "check", "--lib", "$WORK/check-app-only"]
+merge = true
+exit = 0

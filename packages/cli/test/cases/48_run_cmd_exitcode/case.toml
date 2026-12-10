@@ -1,0 +1,33 @@
+[case]
+id = "steps_native/48_run_cmd_exitcode"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "$WORK/m38-run-exit"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "run", "$WORK/m38-run-exit", "--no-build"]
+merge = true
+exit = 7
+
+[[observe]]
+exec = ["$VUNA", "run", "$WORK/m38-run-nobin", "--no-build"]
+merge = true
+exit = 2
+out-contains = ["binary not found"]
+
+[[observe]]
+exec = ["$VUNA", "run", "$VUNA_SUITE_ROOT/packages/base"]
+merge = true
+exit = 2
+out-contains = ["no executable entry"]

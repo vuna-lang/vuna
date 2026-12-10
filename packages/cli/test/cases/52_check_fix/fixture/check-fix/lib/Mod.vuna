@@ -1,0 +1,7 @@
+module Mod where
+
+import Base.Data.Bits as Bits
+import Base.Data.Int
+
+export used : Int
+used = 1

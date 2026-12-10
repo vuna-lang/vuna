@@ -5,114 +5,34 @@ matrix = "tool"
 areas = ["toolchain", "tests"]
 
 [input]
-root = "repo"
+fixture = "fixture"
 
 [policy]
 timeout = 300
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'p=\"$TMPDIR/check-fix\"; rm -rf \"$p\"; mkdir -p \"$p/app\" \"$p/lib\"; printf \"[package]\\nname = \\\"check-fix\\\"\\n\\n[export]\\nmodules = [\\\"Mod\\\"]\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$p/vuna.toml\"; printf \"import Base.Data.Bits as Bits\\nimport Base.Data.List as List\\n\\nmain : Int\\nmain = List.length [1, 2]\\n\" > \"$p/app/Main.vuna\"; printf \"module Mod where\\n\\nimport Base.Data.Bits as Bits\\nimport Base.Data.Int\\n\\nexport used : Int\\nused = 1\\n\" > \"$p/lib/Mod.vuna\"; printf \"module Two where\\n\\nimport Base.Data.Bits import Base.Data.Sha1\\n\\nvalue : Int\\nvalue = 0\\n\" > \"$p/lib/Two.vuna\"; printf \"module Bad where\\n\\nimport Base.Data.Bits as Bits\\n\\nexport bad : Int\\nbad = \\\"x\\\"\\n\" > \"$p/lib/Bad.vuna\"'"]
+exec = ["$VUNA", "check", "--lib", "--app", "-W", "--fix", "$WORK/check-fix"]
 merge = true
-timeout = 300
 exit = 0
+file-contains = ["$WORK/check-fix/app/Main.vuna import Base.Data.List as List", "$WORK/check-fix/lib/Mod.vuna import Base.Data.Int"]
 
 [[observe]]
-exec = ["$VUNA", "check", "--lib", "--app", "-W", "--fix", "$TMPDIR/check-fix"]
+exec = ["sh", "-c", "grep -q \"Base.Data.Bits\" \"$WORK/check-fix/app/Main.vuna\""]
 merge = true
-timeout = 300
-exit = 0
-file-contains = ["$TMPDIR/check-fix/app/Main.vuna import Base.Data.List as List", "$TMPDIR/check-fix/lib/Mod.vuna import Base.Data.Int"]
-
-[[observe]]
-exec = ["sh", "-c", "grep -q 'Base.Data.Bits' \"$TMPDIR/check-fix/app/Main.vuna\""]
-merge = true
-timeout = 300
 exit = "nonzero"
 
 [[observe]]
-exec = ["sh", "-c", "grep -q 'Base.Data.Bits' \"$TMPDIR/check-fix/lib/Mod.vuna\""]
+exec = ["sh", "-c", "grep -q \"Base.Data.Bits\" \"$WORK/check-fix/lib/Mod.vuna\""]
 merge = true
-timeout = 300
 exit = "nonzero"
 
 [[observe]]
-exec = ["sh", "-c", "grep -q '^$' \"$TMPDIR/check-fix/app/Main.vuna\""]
+exec = ["sh", "-c", "grep -q \"^$\" \"$WORK/check-fix/app/Main.vuna\""]
 merge = true
-timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "check", "--lib", "--app", "-W", "$TMPDIR/check-fix"]
+exec = ["$VUNA", "check", "--lib", "--app", "-W", "$WORK/check-fix"]
 merge = true
-timeout = 300
 exit = 0
 out-not-contains = ["UN_UnusedImport"]
-
-[[observe]]
-exec = ["$VUNA", "check", "-W", "--fix", "$TMPDIR/check-fix/lib/Two.vuna"]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "grep -q 'Base.Data.Bits\\|Base.Data.Sha1' \"$TMPDIR/check-fix/lib/Two.vuna\""]
-merge = true
-timeout = 300
-exit = "nonzero"
-
-[[observe]]
-exec = ["$VUNA", "check", "-W", "--fix", "$TMPDIR/check-fix/lib/Bad.vuna"]
-merge = true
-timeout = 300
-exit = 1
-file-contains = ["$TMPDIR/check-fix/lib/Bad.vuna import Base.Data.Bits as Bits"]
-
-[[observe]]
-exec = ["sh", "-c", "cp \"$TMPDIR/check-fix/app/Main.vuna\" \"$TMPDIR/check-fix/app/Main.before\""]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["$VUNA", "check", "--lib", "--app", "--fix", "$TMPDIR/check-fix"]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "diff -u \"$TMPDIR/check-fix/app/Main.before\" \"$TMPDIR/check-fix/app/Main.vuna\""]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["$VUNA", "check", "--lib", "--app", "--fix", "--deny-warnings", "$TMPDIR/check-fix"]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "sh -c 'printf \"data E2 : Type where\\n  EA : E2\\n  EB : E2\\n\\ng : E2 -> Int\\ng e = case e of\\n  EA => 1\\n  EA => 2\\n  EB => 3\\n\\nf : Int -> Int\\nf x = 1\\n\\nmain : Int\\nmain = f (g EA)\\n\" > \"$TMPDIR/m52-fix2.vuna\"'"]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["$VUNA", "check", "--fix", "$TMPDIR/m52-fix2.vuna"]
-merge = true
-timeout = 300
-exit = 0
-file-contains = ["$TMPDIR/m52-fix2.vuna f _x = 1"]
-
-[[observe]]
-exec = ["sh", "-c", "grep -c \"EA => 2\" \"$TMPDIR/m52-fix2.vuna\""]
-merge = true
-timeout = 300
-exit = "nonzero"
-
-[[observe]]
-exec = ["$VUNA", "check", "-W", "$TMPDIR/m52-fix2.vuna"]
-merge = true
-timeout = 300
-exit = 0
-out-not-contains = ["UN_RedundantCtorBranch"]
