@@ -1,0 +1,41 @@
+[case]
+id = "steps_native/54_repl_core_color"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'printf \":load Base\\n:set color on\\n:type Just\\n:q\\n\" | \"$VUNA\" repl 2>&1 | grep -qF \"$(printf \"\\033\")[1;35mType\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'printf \":load Base\\n:set color on\\n:type Just\\n:q\\n\" | \"$VUNA\" repl 2>&1 | grep -qF \"$(printf \"\\033\")[34m->\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'printf \":load Base\\n:set color on\\n:type Just\\n:q\\n\" | \"$VUNA\" repl 2>&1 | grep -qF \"$(printf \"\\033\")[36mBase.Data.Maybe.Maybe\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '! printf \"1 + 1\\n:q\\n\" | \"$VUNA\" repl 2>&1 | grep -qF \"$(printf \"\\033\")\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'printf \":set color on\\n1 + 1\\n:q\\n\" | \"$VUNA\" repl 2>&1 | grep -qF \"$(printf \"\\033\")[\"'"]
+merge = true
+timeout = 300
+exit = 0

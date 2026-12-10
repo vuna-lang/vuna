@@ -1,0 +1,11 @@
+[package]
+name = "check-scopes"
+
+[dependencies]
+vuna-base = "../../../../../../../packages/base"
+
+[export]
+modules = ["Lib"]
+
+[test-dependencies]
+vuna-test = "../../../../../../../packages/test"

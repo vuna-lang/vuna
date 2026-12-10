@@ -1,0 +1,29 @@
+[case]
+id = "steps_native/48_run_cmd_target"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" run \"$WORK/m38-run-target\" --target wasm 2>&1 | tail -n 1"]
+merge = true
+exit = 0
+out-equals = "42"
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" run \"$WORK/m38-run-target\" --target native 2>&1 | tail -n 1"]
+merge = true
+exit = 0
+out-equals = "42"
+
+[[observe]]
+exec = ["$VUNA", "run", "$WORK/m38-run-target", "--target", "wat"]
+merge = true
+exit = 2
+out-contains = ["--target native|wasm"]

@@ -1,0 +1,17 @@
+module Typed.IoPass where
+
+import Base
+import Base.Data.Unit
+import Base.Effect.Core
+import Test.Case
+import Test.Env
+import Test.Expect
+
+-- | @name io/pass
+export case_io_pass : Test.Case.TestFn
+case_io_pass =
+  (
+    do
+      _ <- hostPrint "test-m30: io-pass\n"
+      hostPrint "test-m30: io-pass (prim)\n"
+  )

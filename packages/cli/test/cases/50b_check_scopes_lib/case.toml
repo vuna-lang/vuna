@@ -1,0 +1,37 @@
+[case]
+id = "steps_native/50b_check_scopes_lib"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "check", "$WORK/check-scopes"]
+merge = true
+exit = 1
+out-contains = ["Lib.vuna"]
+out-not-contains = ["app/Main.vuna", "Typed/Probe.vuna"]
+
+[[observe]]
+exec = ["$VUNA", "check", "--app", "$WORK/check-scopes"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "--tests", "$WORK/check-scopes"]
+merge = true
+exit = 1
+out-contains = ["Typed/Probe.vuna"]
+out-not-contains = ["Lib.vuna", "app/Main.vuna"]
+
+[[observe]]
+exec = ["$VUNA", "check", "--all", "$WORK/check-scopes"]
+merge = true
+exit = 1
+out-contains = ["Lib.vuna", "Typed/Probe.vuna"]
+out-not-contains = ["app/Main.vuna"]

@@ -1,0 +1,5 @@
+[package]
+name = "replws"
+
+[dependencies]
+vuna-base = "../../../../../../../packages/base"

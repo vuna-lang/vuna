@@ -1,0 +1,27 @@
+[case]
+id = "steps_native/52_check_fix_partial"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "check", "-W", "--fix", "$WORK/check-fix/lib/Two.vuna"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "grep -q \"Base.Data.Bits\\|Base.Data.Sha1\" \"$WORK/check-fix/lib/Two.vuna\""]
+merge = true
+exit = "nonzero"
+
+[[observe]]
+exec = ["$VUNA", "check", "-W", "--fix", "$WORK/check-fix/lib/Bad.vuna"]
+merge = true
+exit = 1
+file-contains = ["$WORK/check-fix/lib/Bad.vuna import Base.Data.Bits as Bits"]

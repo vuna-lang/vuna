@@ -1,0 +1,15 @@
+data E2 : Type where
+  EA : E2
+  EB : E2
+
+g : E2 -> Int
+g e = case e of
+  EA => 1
+  EA => 2
+  EB => 3
+
+f : Int -> Int
+f x = 1
+
+main : Int
+main = f (g EA)

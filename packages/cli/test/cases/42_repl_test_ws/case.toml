@@ -5,51 +5,33 @@ matrix = "tool"
 areas = ["toolchain", "tests"]
 
 [input]
-root = "repo"
+fixture = "fixture"
 
 [policy]
-isolation = "private"
 timeout = 300
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'cp -R $VUNA_SUITE_ROOT/packages/cli/test/corpus/test-m30 \"$TMPDIR/test-m30\"; find \"$TMPDIR/test-m30\" -name vuna.toml -exec sed -i \"s|^vuna-base = .*|vuna-base = \\\"$VUNA_BASE\\\"|; s|^vuna-test = .*|vuna-test = \\\"$VUNA_SUITE_ROOT/packages/test\\\"|\" {} +'"]
+exec = ["sh", "-c", "\"$VUNA\" test \"$WORK/test-m30\" 2>&1"]
 merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/test-m30\" 2>&1"]
-merge = true
-timeout = 300
 exit = 0
 out-contains = ["5 case(s), 0 failed, 0 skipped", "pass test-m30/typed/Typed/IoPass.vuna", "test-m30-member/typed/Typed/PureMember.vuna"]
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/test-m30/bad-pure\" >/dev/null 2>&1"]
+exec = ["sh", "-c", "\"$VUNA\" test \"$WORK/test-m30/bad-pure\" >/dev/null 2>&1"]
 merge = true
-timeout = 300
 exit = 1
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/test-m30/bad-io\" >/dev/null 2>&1"]
+exec = ["sh", "-c", "\"$VUNA\" test \"$WORK/test-m30/bad-io\" >/dev/null 2>&1"]
 merge = true
-timeout = 300
 exit = 1
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/test-m30/ws-fail\" >/dev/null 2>&1"]
+exec = ["sh", "-c", "\"$VUNA\" test \"$WORK/test-m30/ws-fail\" >/dev/null 2>&1"]
 merge = true
-timeout = 300
 exit = 1
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/no-test\"; rm -rf \"$d\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"no-test\\\"\\n\" > \"$d/vuna.toml\"; printf \"main : Int\\nmain = 1\\n\" > \"$d/app/Main.vuna\"'"]
+exec = ["sh", "-c", "\"$VUNA\" test \"$WORK/no-test\" >/dev/null 2>&1"]
 merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/no-test\" >/dev/null 2>&1"]
-merge = true
-timeout = 300
 exit = 2
