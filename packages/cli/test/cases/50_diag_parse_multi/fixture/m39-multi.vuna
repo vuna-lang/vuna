@@ -1,0 +1,9 @@
+main : Int
+main = case 1 of
+2 => 0
+
+f : Int
+f = let in 0
+
+g : Int
+g = do

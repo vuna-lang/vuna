@@ -1,0 +1,17 @@
+[case]
+id = "steps_native/50_diag_manifest"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check \"$WORK\" 2>&1"]
+merge = true
+exit = 1
+out-contains = ["[PKG_UnknownKey]", "unknown key \"version\" in [package]", "vuna.toml:3:1"]

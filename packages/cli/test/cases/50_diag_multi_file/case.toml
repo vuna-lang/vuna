@@ -1,0 +1,17 @@
+[case]
+id = "steps_native/50_diag_multi_file"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "cd \"$WORK\" && \"$VUNA\" check . --continue-on-error --json 2>&1"]
+merge = true
+exit = 1
+out-contains = ["lib/A.vuna", "lib/B.vuna"]

@@ -1,0 +1,57 @@
+[case]
+id = "steps_native/50_diag_errors_explain"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+requires-env = ["VUNA_DEV"]
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA_DEV\" errors explain TC_TypeMismatch"]
+merge = true
+exit = 0
+out-contains = ["TC_TypeMismatch", "type mismatch"]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA_DEV\" errors explain NOPE 2>&1"]
+merge = true
+exit = 2
+out-contains = ["unknown diagnostic code"]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA_DEV\" errors explain TC_TypeMismatch"]
+merge = true
+exit = 0
+out-contains = ["severity: error", "phase: elab", "category: types"]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA_DEV\" errors explain UN_UnusedBinder"]
+merge = true
+exit = 0
+out-contains = ["severity: warning", "phase: usage"]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA_DEV\" errors explain TC_TypeMismatch"]
+merge = true
+exit = 0
+out-contains = ["example: corpus/"]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA_DEV\" errors explain --json TC_TypeMismatch"]
+merge = true
+exit = 0
+out-contains = ["\"code\":\"TC_TypeMismatch\"", "\"meaning\":\"类型不匹配\"", "\"phase\":\"elab\"", "\"example\":"]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA_DEV\" errors list --json"]
+merge = true
+exit = 0
+out-contains = ["\"codes\":["]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA_DEV\" errors explain --json NOPE_Code 2>&1"]
+merge = true
+exit = 2
+out-contains = ["unknown diagnostic code"]
