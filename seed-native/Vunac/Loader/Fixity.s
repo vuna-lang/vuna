@@ -420,7 +420,7 @@ vuna_Vunac_x46_Loader_x46_Fixity_x46_checkUniqueFixitiesGo:
   mov qword ptr [rbp-192], 0
   mov rdx, rax
   mov qword ptr [rbp-200], 0
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9332
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9344
   mov qword ptr [rbp-208], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -599,7 +599,7 @@ vuna_Vunac_x46_Loader_x46_Fixity_x46_checkUniqueFixities:
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-32]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9321
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9333
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-24]
   mov rsi, rax
