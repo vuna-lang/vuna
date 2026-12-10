@@ -7,6 +7,7 @@
 module Typed.Closure where
 
 import Base
+import Base.Container.HashMap as HashMap
 import Base.Data.List as List
 import Vuna.Ir.Model
 import Vuna.Ir.Sym
@@ -94,6 +95,9 @@ calleeDefs =
     IrDef "cafPartial" 0 [] Nothing (IrApp Nothing (IrGlobal "f") (IrInt 1)) False False Nothing
   ]
 
+calleeTbl : HashMap String IrDef
+calleeTbl = HashMap.fromList (map (\d => (irDefName d, d)) calleeDefs)
+
 calleeProblems : List String
 calleeProblems =
   append
@@ -117,40 +121,40 @@ directProblems : List String
 directProblems =
   expectCallee
     ("direct " ++ nativeFuncLabel "f" ++ "/2")
-    (knownCalleeOf calleeDefs [] (IrGlobal "f"))
+    (knownCalleeOf calleeTbl [] (IrGlobal "f"))
 
 aliasRtProblems : List String
 aliasRtProblems =
   expectCallee
     ("direct " ++ nativeRtLabel "nat_add" ++ "/2")
-    (knownCalleeOf calleeDefs [] (IrGlobal "aliasRt"))
+    (knownCalleeOf calleeTbl [] (IrGlobal "aliasRt"))
 
 aliasGProblems : List String
 aliasGProblems =
   expectCallee
     ("direct " ++ nativeFuncLabel "f" ++ "/2")
-    (knownCalleeOf calleeDefs [] (IrGlobal "aliasG"))
+    (knownCalleeOf calleeTbl [] (IrGlobal "aliasG"))
 
 lamProblems : List String
 lamProblems =
-  expectCallee "closure/1" (knownCalleeOf calleeDefs [] (IrLam [inner] Nothing (IrInt 0)))
+  expectCallee "closure/1" (knownCalleeOf calleeTbl [] (IrLam [inner] Nothing (IrInt 0)))
 
 partialProblems : List String
 partialProblems =
-  expectCallee "closure/1" (knownCalleeOf calleeDefs [] (IrApp Nothing (IrGlobal "f") (IrInt 1)))
+  expectCallee "closure/1" (knownCalleeOf calleeTbl [] (IrApp Nothing (IrGlobal "f") (IrInt 1)))
 
 cafLamProblems : List String
-cafLamProblems = expectCallee "closure/1" (knownCalleeOf calleeDefs [] (IrGlobal "cafLam"))
+cafLamProblems = expectCallee "closure/1" (knownCalleeOf calleeTbl [] (IrGlobal "cafLam"))
 
 cafPartialProblems : List String
-cafPartialProblems = expectCallee "closure/1" (knownCalleeOf calleeDefs [] (IrGlobal "cafPartial"))
+cafPartialProblems = expectCallee "closure/1" (knownCalleeOf calleeTbl [] (IrGlobal "cafPartial"))
 
 knownProblems : List String
 knownProblems =
-  expectCallee "closure/3" (knownCalleeOf calleeDefs [(7, KClosure 3)] (IrVar (mkIrBinder 7 "g")))
+  expectCallee "closure/3" (knownCalleeOf calleeTbl [(7, KClosure 3)] (IrVar (mkIrBinder 7 "g")))
 
 unknownProblems : List String
-unknownProblems = expectCallee "none" (knownCalleeOf calleeDefs [] (IrVar (mkIrBinder 9 "z")))
+unknownProblems = expectCallee "none" (knownCalleeOf calleeTbl [] (IrVar (mkIrBinder 9 "z")))
 
 nameOf : IrBinder -> String
 nameOf b =

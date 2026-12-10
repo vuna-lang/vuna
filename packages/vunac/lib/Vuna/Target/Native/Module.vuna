@@ -182,6 +182,10 @@ record FGen where
   fgObsSites : Bool
   -- | 当前定义在 `defs` 列表里的下标。
   fgOwnerIdx : Int
+  -- | 定义名 -> 定义（一次建表；emit 期间的查找不再线性扫定义表）。
+  fgDefTbl : HashMap String IrDef
+  -- | 定义名 -> 在定义表里的下标（`--obs-sample` 的分配归因）。
+  fgDefIdx : HashMap String Int
 
 freshSlot : FGen -> (Int, FGen)
 freshSlot st =
@@ -387,6 +391,11 @@ isScalarRtSym _ = False
 --   恒等，两边 kind 不一致时不能信任何一边）。
 valueCls : FGen -> Ir -> NCls
 valueCls st (IrVar b) = binderCls st Nothing b
+-- 顶层函数 / CAF 的值形态：直接查定义表取声明类型，不再线性扫定义表。
+valueCls st (IrGlobal name) =
+  case HashMap.lookup name st.fgDefTbl of
+    Just d => nClsOfKind (Kinds.irKindOfTy st.fgFams (irDefTy d))
+    Nothing => NClsMissing
 valueCls st (IrCast from to _) =
   if isScalarCls (clsOfTy st from) && isScalarCls (clsOfTy st to) then NClsScalar else NClsMissing
 valueCls st ir =
@@ -410,6 +419,31 @@ runtimeBinders bs = filter (\b => not (isErasedBinder b)) bs
 findDef : String -> List IrDef -> Maybe IrDef
 findDef _ [] = Nothing
 findDef name (d :: rest) = if irDefName d == name then Just d else findDef name rest
+
+-- | 定义名 -> 定义，首次出现者胜（与 `findDef` 的线性扫描同义）。
+defTblOf : List IrDef -> HashMap String IrDef
+defTblOf defs =
+  foldl (
+      \tbl, d =>
+        let
+          name = irDefName d
+        in if HashMap.member name tbl then tbl else HashMap.insert name d tbl
+    ) (HashMap.fromList []) defs
+
+-- | 定义名 -> 定义表下标，首次出现者胜。
+defIdxOf : List IrDef -> HashMap String Int
+defIdxOf defs = defIdxGo 0 (HashMap.fromList []) defs
+
+defIdxGo : Int -> HashMap String Int -> List IrDef -> HashMap String Int
+defIdxGo _ tbl [] = tbl
+defIdxGo i tbl (d :: rest) =
+  let
+    name = irDefName d
+    tbl1 = if HashMap.member name tbl then tbl else HashMap.insert name i tbl
+  in defIdxGo (i + 1) tbl1 rest
+
+lookupDef : FGen -> String -> Maybe IrDef
+lookupDef st name = HashMap.lookup name st.fgDefTbl
 
 memStr : String -> List String -> Bool
 memStr _ [] = False
@@ -530,7 +564,7 @@ directArgOperand st (IrVar b) =
       Just slot => if memInt slot st.fgDirtySlots then Nothing else Just $ OpMem Rbp $ nativeSlotOff slot
       Nothing => Nothing
 directArgOperand st (IrGlobal name) =
-  case findDef name st.fgDefs of
+  case lookupDef st name of
     Just d => if isCafDef d then Just $ OpRip $ nativeCafCellLabel name else Nothing
     Nothing => Nothing
 directArgOperand _ _ = Nothing
@@ -968,24 +1002,43 @@ copyBacks st floats (p :: rest) =
         ]
   in append moves (copyBacks st floats rest)
 
--- | 沿零参定义解析别名链（`f = rt:add` / `f = g`）：判据与链解析在 `Ir.Alias`。
---   不是别名的零参 CAF（真实计算/分配）返回 Nothing，调用方回退 `rt_apply`。
-aliasTargetOf : Int -> List IrDef -> String -> Maybe AliasTarget
-aliasTargetOf fuel defs name =
-  case irFindDefLocal name defs of
+-- | 沿零参定义解析别名链（`f = rt:add` / `f = g`）：链的判据与 `Ir.Alias` 同义，
+--   每一步查定义索引。不是别名的零参 CAF（真实计算/分配）返回 Nothing，调用方回退 `rt_apply`。
+aliasTargetOf : Int -> HashMap String IrDef -> String -> Maybe AliasTarget
+aliasTargetOf fuel tbl name =
+  case HashMap.lookup name tbl of
     Nothing => Nothing
     Just d =>
       if irDefArity d /= 0 then
         Just (AliasGlobal name)
       else
-        case Alias.irAliasTargetOf fuel defs name of
+        case aliasRtGo fuel tbl name name of
           Just (Alias.IrAliasRt sym) => Just (AliasRt sym)
           Just (Alias.IrAliasGlobal g) => Just (AliasGlobal g)
           Nothing => Nothing
 
--- | 本地便捷：按名字查定义（与 `Alias.irFindDef` 同语义，避免重复限定名）。
-irFindDefLocal : String -> List IrDef -> Maybe IrDef
-irFindDefLocal = Alias.irFindDef
+-- | 与 `Alias.irAliasGo` 同义，查表走定义索引。
+aliasRtTargetOf : Int -> HashMap String IrDef -> String -> Maybe Alias.IrRtAlias
+aliasRtTargetOf fuel tbl name = aliasRtGo fuel tbl name name
+
+aliasRtGo : Int -> HashMap String IrDef -> String -> String -> Maybe Alias.IrRtAlias
+aliasRtGo fuel tbl name origin =
+  if fuel <= 0 then
+    Nothing
+  else
+    case HashMap.lookup name tbl of
+      Nothing => Nothing
+      Just d =>
+        case Alias.irDefAliasStep d of
+          Nothing => Nothing
+          Just (Alias.IrAliasRt sym) => Just (Alias.IrAliasRt sym)
+          Just (Alias.IrAliasGlobal g) =>
+            if g == origin then
+              Nothing
+            else
+              case HashMap.lookup g tbl of
+                Just gd => if irDefArity gd /= 0 then Just (Alias.IrAliasGlobal g) else aliasRtGo (fuel - 1) tbl g origin
+                Nothing => Nothing
 
 -- | 调用点静态已知的被调用者。
 --
@@ -993,10 +1046,10 @@ irFindDefLocal = Alias.irFindDef
 --   解析到这些的 binder，以及它们的部分应用（`rt_apply` 的 shim 把 arity 减掉）。
 --   函数参数、case 字段与投影一律未知：运行时 arity 可以小于静态类型的箭头数
 --   （η-收缩定义当值时，wrapper 的 arity 是定义参数个数），所以不能只凭类型推 arity。
-export knownCalleeOf : List IrDef -> List (Int, KnownCallee) -> Ir -> Maybe KnownCallee
+export knownCalleeOf : HashMap String IrDef -> List (Int, KnownCallee) -> Ir -> Maybe KnownCallee
 knownCalleeOf defs known ir = knownCalleeFuel 256 defs known ir
 
-knownCalleeFuel : Int -> List IrDef -> List (Int, KnownCallee) -> Ir -> Maybe KnownCallee
+knownCalleeFuel : Int -> HashMap String IrDef -> List (Int, KnownCallee) -> Ir -> Maybe KnownCallee
 knownCalleeFuel fuel defs known ir =
   if fuel <= 0 then
     Nothing
@@ -1042,12 +1095,12 @@ rtLeafCallee sym =
         a = rtValueArityOf sym
       in if a > 0 then Just (KDirect label a) else Nothing
 
-globalCallee : Int -> List IrDef -> String -> Maybe KnownCallee
+globalCallee : Int -> HashMap String IrDef -> String -> Maybe KnownCallee
 globalCallee fuel defs name =
   if fuel <= 0 then
     Nothing
   else
-    case findDef name defs of
+    case HashMap.lookup name defs of
       Nothing => Nothing
       Just d =>
         let
@@ -1137,7 +1190,7 @@ genGlobalCall fuel st isTail name args =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
   else
-    case findDef name st.fgDefs of
+    case lookupDef st name of
       Nothing => internal "undefined global in native codegen: ${name}"
       Just d =>
         let
@@ -1147,11 +1200,11 @@ genGlobalCall fuel st isTail name args =
         else if arity == length args then
           if isTail && tailCallFits st (nativeStackArgCount arity nativeMaxArgs) then genTailCall (fuel - 1) st (nativeFuncLabel name) args else genSaturatedCall (fuel - 1) st (nativeFuncLabel name) args
         else if arity == 0 then
-          case aliasTargetOf (length st.fgDefs) st.fgDefs name of
+          case aliasTargetOf (length st.fgDefs) st.fgDefTbl name of
             Just (AliasRt sym) => genRtValueCall (fuel - 1) st isTail sym args
             Just (AliasGlobal g) => if g == name then genApplyHead (fuel - 1) st isTail (IrGlobal name) args else genGlobalCall (fuel - 1) st isTail g args
             Nothing =>
-              case knownCalleeOf st.fgDefs st.fgKnown (IrGlobal name) of
+              case knownCalleeOf st.fgDefTbl st.fgKnown (IrGlobal name) of
                 Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail (IrGlobal name) args kc else genApplyHead (fuel - 1) st isTail (IrGlobal name) args
                 Nothing => genApplyHead (fuel - 1) st isTail (IrGlobal name) args
         else
@@ -1441,7 +1494,7 @@ floatTreeApp st pool f a =
 floatLeafSymOf : FGen -> Ir -> Maybe String
 floatLeafSymOf _ (IrRt sym) = Just (irRtSymText sym)
 floatLeafSymOf st (IrGlobal name) =
-  case aliasTargetOf 8 st.fgDefs name of
+  case aliasTargetOf 8 st.fgDefTbl name of
     Just (AliasRt sym) => Just (irRtSymText sym)
     _ => Nothing
 floatLeafSymOf _ _ = Nothing
@@ -1814,7 +1867,7 @@ genScalarIntoCore bud wrap st pool (IrVar b) =
     Nothing => Nothing
 -- | 零参 CAF 单元里的标量：直接读槽，不再经由通用全局取值路径。
 genScalarIntoCore _ _ st pool (IrGlobal name) =
-  case findDef name st.fgDefs of
+  case lookupDef st name of
     Just d =>
       if isCafDef d then
         case pool of
@@ -2342,7 +2395,7 @@ genFloatLit st raw =
 -- native 额外把新合成的 lambda 重新标尾位置。
 nativeArityOf : FGen -> String -> Maybe Int
 nativeArityOf st name =
-  case findDef name st.fgDefs of
+  case lookupDef st name of
     Just d => Just (irDefArity d)
     Nothing => Nothing
 
@@ -2616,7 +2669,7 @@ genExprAt fuel st isTail ir =
               in if memInt slot st.fgDirtySlots && not st.fgAllowDirty then NOk (append instrs [IBinReg "shl" Rax (OpImm 1), IBinReg "sar" Rax (OpImm 1)], st) else NOk (instrs, st)
           Nothing => internal "unbound runtime binder in native codegen"
       IrGlobal name =>
-        case findDef name st.fgDefs of
+        case lookupDef st name of
           Nothing => internal "undefined global in native codegen: ${name}"
           Just d => if isCafDef d then NOk ([IMov (OpReg Rax) (OpRip (nativeCafCellLabel name))], st) else if irDefArity d == 0 then if isTail then NOk (tailCallSlotsInstrs (nativeFuncLabel name) [], st) else NOk ([ICall (nativeFuncLabel name)], st) else genValueClosure st (modulePathOf name) (nativeGlobalValueLabel name) (irDefArity d) (nativeFuncLabel name)
       IrInt n => if n < 0 - 4611686018427387903 - 1 || n > 4611686018427387903 then unsupported "native target: integer literal outside the 63-bit range" else NOk ([IMov (OpReg Rax) (OpImm n)], st)
@@ -2780,7 +2833,7 @@ bindLamArgs st (b :: brest) (a :: arest) (s :: srest) =
 -- | 记下 binder 的静态已知被调用者（如果有）。
 rememberCallee : IrBinder -> Ir -> FGen -> FGen
 rememberCallee b value st =
-  case knownCalleeOf st.fgDefs st.fgKnown value of
+  case knownCalleeOf st.fgDefTbl st.fgKnown value of
     Just kc => { st | fgKnown = (b.irBinderId, kc) :: st.fgKnown }
     Nothing => st
 
@@ -2813,75 +2866,75 @@ genApp fuel st isTail ir =
           -- 动态 head：构造点已知（lambda / 顶层函数 / 运行时叶子 / 它们的部分应用）时
           -- 直接调用；其余求值成闭包后交给 `rt_apply`（饱和 / 部分 / 过度统一处理）。
           IrVar _ =>
-            case knownCalleeOf st.fgDefs st.fgKnown head of
+            case knownCalleeOf st.fgDefTbl st.fgKnown head of
               Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
           IrCtor _ _ _ _ =>
-            case knownCalleeOf st.fgDefs st.fgKnown head of
+            case knownCalleeOf st.fgDefTbl st.fgKnown head of
               Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
           IrProj _ _ _ _ =>
-            case knownCalleeOf st.fgDefs st.fgKnown head of
+            case knownCalleeOf st.fgDefTbl st.fgKnown head of
               Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
           IrRecUpd _ _ _ _ =>
-            case knownCalleeOf st.fgDefs st.fgKnown head of
+            case knownCalleeOf st.fgDefTbl st.fgKnown head of
               Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
           IrRtApp _ _ =>
-            case knownCalleeOf st.fgDefs st.fgKnown head of
+            case knownCalleeOf st.fgDefTbl st.fgKnown head of
               Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
           IrCast _ _ _ =>
-            case knownCalleeOf st.fgDefs st.fgKnown head of
+            case knownCalleeOf st.fgDefTbl st.fgKnown head of
               Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
           IrInt _ =>
-            case knownCalleeOf st.fgDefs st.fgKnown head of
+            case knownCalleeOf st.fgDefTbl st.fgKnown head of
               Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
           IrStr _ =>
-            case knownCalleeOf st.fgDefs st.fgKnown head of
+            case knownCalleeOf st.fgDefTbl st.fgKnown head of
               Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
           IrBool _ =>
-            case knownCalleeOf st.fgDefs st.fgKnown head of
+            case knownCalleeOf st.fgDefTbl st.fgKnown head of
               Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
           IrFloatLit _ =>
-            case knownCalleeOf st.fgDefs st.fgKnown head of
+            case knownCalleeOf st.fgDefTbl st.fgKnown head of
               Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
           IrLet _ _ _ =>
-            case knownCalleeOf st.fgDefs st.fgKnown head of
+            case knownCalleeOf st.fgDefTbl st.fgKnown head of
               Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
           IrApp _ _ _ =>
-            case knownCalleeOf st.fgDefs st.fgKnown head of
+            case knownCalleeOf st.fgDefTbl st.fgKnown head of
               Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
           IrTail _ =>
-            case knownCalleeOf st.fgDefs st.fgKnown head of
+            case knownCalleeOf st.fgDefTbl st.fgKnown head of
               Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
           IrIf _ _ _ =>
-            case knownCalleeOf st.fgDefs st.fgKnown head of
+            case knownCalleeOf st.fgDefTbl st.fgKnown head of
               Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
           IrCase _ _ _ _ =>
-            case knownCalleeOf st.fgDefs st.fgKnown head of
+            case knownCalleeOf st.fgDefTbl st.fgKnown head of
               Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
           IrNatCase _ _ _ _ _ =>
-            case knownCalleeOf st.fgDefs st.fgKnown head of
+            case knownCalleeOf st.fgDefTbl st.fgKnown head of
               Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
           IrConcatMany _ =>
-            case knownCalleeOf st.fgDefs st.fgKnown head of
+            case knownCalleeOf st.fgDefTbl st.fgKnown head of
               Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
           IrEffThunk _ _ _ _ _ =>
-            case knownCalleeOf st.fgDefs st.fgKnown head of
+            case knownCalleeOf st.fgDefTbl st.fgKnown head of
               Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
 
@@ -3137,7 +3190,7 @@ genLamValue fuel st bs body =
       st1 = { st | fgNextLabel = idx + 1 }
       -- 闭包体自己的来参区由闭包 ABI 决定（`rdi` 是闭包自身，实参从 `rsi` 起）。
       lamRoom = nativeTailRoomBytes $ nativeStackArgCount arity $ length closureArgRegs
-      stBody = FGen st1.fgDefs st1.fgPool st1.fgFloats [] [] st1.fgFams 0 st1.fgNextLabel [] lamRoom st1.fgModule st1.fgOwner "" "" [] [] [] [] (filterKnown caps st.fgKnown) st1.fgReenter [] [] [] [] False st1.fgThreaded (binderRefsOf body) st1.fgObsSites st1.fgOwnerIdx
+      stBody = FGen st1.fgDefs st1.fgPool st1.fgFloats [] [] st1.fgFams 0 st1.fgNextLabel [] lamRoom st1.fgModule st1.fgOwner "" "" [] [] [] [] (filterKnown caps st.fgKnown) st1.fgReenter [] [] [] [] False st1.fgThreaded (binderRefsOf body) st1.fgObsSites st1.fgOwnerIdx st1.fgDefTbl st1.fgDefIdx
     in nbind (bindCaptures stBody st.fgSlotCls caps 0) (
         \cp =>
           nbind (bindArgsGo body rbs 1 (secondOf cp)) (
@@ -3761,17 +3814,20 @@ bindArgsGo body (b :: rest) i st =
 --   让标量树（以及后续内联）看到 `IrRtApp`；实参顺序与求值顺序保持原样。解析只读入参 defs
 --   表，所以对合法输入重复跑与跑一次等价（门禁见 `packages/target-native/test/Typed/Inline.vuna`）。
 export resolveAliasDefs : List IrDef -> List IrDef
-resolveAliasDefs defs = map (resolveDefAliases defs) defs
+resolveAliasDefs defs =
+  let
+    tbl = defTblOf defs
+  in map (resolveDefAliases tbl) defs
 
 -- | 单个定义：前缀里的 defs 表决定别名解析结果。
-resolveDefAliases : List IrDef -> IrDef -> IrDef
+resolveDefAliases : HashMap String IrDef -> IrDef -> IrDef
 resolveDefAliases defs (IrDef nm ar deps ty body recOk guard span) =
   IrDef nm ar deps ty (resolveAliasIn (64 + 4 * irSize body) defs body) recOk guard span
 
-resolveAliasIn : Int -> List IrDef -> Ir -> Ir
+resolveAliasIn : Int -> HashMap String IrDef -> Ir -> Ir
 resolveAliasIn fuel defs ir = if fuel <= 0 then ir else resolveAliasStep (fuel - 1) defs ir
 
-resolveAliasStep : Int -> List IrDef -> Ir -> Ir
+resolveAliasStep : Int -> HashMap String IrDef -> Ir -> Ir
 resolveAliasStep fuel defs (ir@(IrApp _ _ _)) =
   let
     p = flattenApp ir
@@ -3779,7 +3835,7 @@ resolveAliasStep fuel defs (ir@(IrApp _ _ _)) =
     args = map (resolveAliasIn fuel defs) (secondOf p)
   in case head of
     IrGlobal name =>
-      case Alias.irAliasTargetOf 8 defs name of
+      case aliasRtTargetOf 8 defs name of
         Just (Alias.IrAliasRt sym) =>
           if length args == irInlineArity (irRtSymText sym) then
             IrRtApp sym args
@@ -3819,11 +3875,11 @@ resolveAliasStep fuel defs (IrEffThunk f c ty ar prim) =
   IrEffThunk f c ty ar (resolveAliasIn fuel defs prim)
 resolveAliasStep _ _ ir = ir
 
-resolveAlt : Int -> List IrDef -> IrAlt -> IrAlt
+resolveAlt : Int -> HashMap String IrDef -> IrAlt -> IrAlt
 resolveAlt fuel defs alt =
   IrAlt alt.irAltCtor alt.irAltBinders (resolveAliasIn (fuel - 1) defs alt.irAltBody)
 
-resolveAltM : Int -> List IrDef -> Maybe IrAlt -> Maybe IrAlt
+resolveAltM : Int -> HashMap String IrDef -> Maybe IrAlt -> Maybe IrAlt
 resolveAltM _ _ Nothing = Nothing
 resolveAltM fuel defs (Just a) = Just (resolveAlt fuel defs a)
 
@@ -3927,16 +3983,15 @@ defUsesThread d =
 defsUseThread : List IrDef -> Bool
 defsUseThread defs = foldl (\a, d => a || defUsesThread d) False defs
 
-idxOfName : String -> List String -> Int
-idxOfName _ [] = 0
-idxOfName n (x :: rest) = if n == x then 0 else 1 + idxOfName n rest
-
 -- | 生成一个定义；返回函数与该定义之后**模块内** label/slot 计数（`.L` 是文件局部
 --   符号，计数按模块保存；重编号不会跨模块扩散）。
-genDefFunc : List IrDef -> List (String, List (String, String)) -> List (String, List (String, String)) -> List String -> List String -> List IrTyDecl -> Int -> Bool -> List (Int, Int, Int) -> Bool -> IrDef -> NRes (List NativeFunc, Int, List NativeClosure)
-genDefFunc defs pools floats recNames allocs fams nextLabel threaded pfacts obsSites (IrDef name arity _ _ body _ _ _) =
+genDefFunc : List IrDef -> HashMap String IrDef -> HashMap String Int -> HashMap String Bool -> List (String, List (String, String)) -> List (String, List (String, String)) -> HashMap String Bool -> List IrTyDecl -> Int -> Bool -> List (Int, Int, Int) -> Bool -> IrDef -> NRes (List NativeFunc, Int, List NativeClosure)
+genDefFunc defs defTbl defIdx recSet pools floats allocSet fams nextLabel threaded pfacts obsSites (IrDef name arity _ _ body _ _ _) =
   let
-    ownerIdx = idxOfName name (map irDefName defs)
+    ownerIdx =
+      case HashMap.lookup name defIdx of
+        Just i => i
+        Nothing => 0
     -- 本函数来参区：零参定义没有调用者压的栈实参，其余按标准 ABI 推算。
     room = nativeTailRoomBytes (nativeStackArgCount arity nativeMaxArgs)
     modPath = modulePathOf name
@@ -3963,7 +4018,7 @@ genDefFunc defs pools floats recNames allocs fams nextLabel threaded pfacts obsS
         pfacts
         []
         []
-        (memStr name recNames)
+        (HashMap.member name recSet)
         []
         []
         []
@@ -3973,6 +4028,8 @@ genDefFunc defs pools floats recNames allocs fams nextLabel threaded pfacts obsS
         (binderRefsOf body)
         obsSites
         ownerIdx
+        defTbl
+        defIdx
   in if arity == 0 then
     nbind (genExpr (nativeFuelOfBody body) st0 body) (
         \p =>
@@ -3981,14 +4038,20 @@ genDefFunc defs pools floats recNames allocs fams nextLabel threaded pfacts obsS
             frame = nativeFrameBytes st1.fgNextSlot
             promo = Regs.promoteLoops st1.fgSlotCls $ clearDeadSlots st1.fgReenter st1.fgSlotCls $ peephole $ firstOf p
             raw = Regs.cacheSlotLoads $ Regs.retargetSetccPass $ Regs.foldSlotRoundTrips $ Regs.hoistLoopConsts $ cleanup promo.rpBody
-            instrs = Regs.optimizeDispatch $ cleanup $ append raw $ Regs.epilogueOf promo.rpSaved
             -- 零槽、无调用 / syscall 的叶子函数不建帧：GC 在分配点才发生，这种函数
-            -- 既无栈根也没有需要扫描的帧。
+            -- 既无栈根也没有需要扫描的帧。两条路径各自只计算自己用得到的收尾。
             frameless = st1.fgNextSlot == 0 && listLengthI promo.rpSaved == 0 && not (hasCallInstr promo.rpBody)
-            cleanBody = Regs.optimizeDispatch (cleanup raw)
-            holes = if memStr name allocs && frameReused st1.fgReenter instrs then unwrittenSlots frame instrs else []
             ownerSet = if obsSites then [IMov (OpReg Rax) (OpImm ownerIdx), IMov (OpRip allocOwnerLabel) (OpReg Rax)] else []
-            mainBody = if frameless then (append ownerSet (if lastIsTerminal cleanBody then cleanBody else append cleanBody [IRet])) else append ownerSet $ append (Regs.prologueOf promo.rpSaved) $ append (nativePrologueOf frame holes) instrs
+            mainBody =
+              if frameless then
+                let
+                  cleanBody = Regs.optimizeDispatch (cleanup raw)
+                in append ownerSet (if lastIsTerminal cleanBody then cleanBody else append cleanBody [IRet])
+              else
+                let
+                  instrs = Regs.optimizeDispatch $ cleanup $ append raw $ Regs.epilogueOf promo.rpSaved
+                  holes = if HashMap.member name allocSet && frameReused st1.fgReenter instrs then unwrittenSlots frame instrs else []
+                in append ownerSet $ append (Regs.prologueOf promo.rpSaved) $ append (nativePrologueOf frame holes) instrs
             mainF = NativeFunc (nativeFuncLabel name) (if frameless then 0 else frame) mainBody modPath
           in NOk (append st1.fgLams [mainF], st1.fgNextLabel, st1.fgStatics)
       )
@@ -4020,7 +4083,7 @@ genDefFunc defs pools floats recNames allocs fams nextLabel threaded pfacts obsS
                         bodySpill = spillReloadFloatRegs st1.fgFloatSlotRegs body0
                         promo = Regs.promoteLoops st1.fgSlotCls $ clearDeadSlots st1.fgReenter st1.fgSlotCls $ peephole bodySpill
                         instrs = Regs.optimizeDispatch $ cleanup $ append (Regs.cacheSlotLoads $ Regs.retargetSetccPass $ Regs.foldSlotRoundTrips $ Regs.hoistLoopConsts $ cleanup promo.rpBody) $ Regs.epilogueOf promo.rpSaved
-                        holes = if memStr name allocs && frameReused st1.fgReenter instrs then unwrittenSlots frame instrs else []
+                        holes = if HashMap.member name allocSet && frameReused st1.fgReenter instrs then unwrittenSlots frame instrs else []
                         ownerSet = if obsSites then [IMov (OpReg Rax) (OpImm ownerIdx), IMov (OpRip allocOwnerLabel) (OpReg Rax)] else []
                         mainF = NativeFunc (nativeFuncLabel name) frame (append ownerSet $ append (Regs.prologueOf promo.rpSaved) $ append (nativePrologueOf frame holes) instrs) modPath
                       in NOk (append st1.fgLams [mainF], st1.fgNextLabel, st1.fgStatics)
@@ -4039,10 +4102,10 @@ putLabelCount key n [] = [(key, n)]
 putLabelCount key n (p :: rest) =
   if firstOf p == key then (key, n) :: rest else p :: putLabelCount key n rest
 
-genDefs : List IrDef -> List (String, List (String, String)) -> List (String, List (String, String)) -> List String -> List String -> List IrTyDecl -> List (String, Int) -> Bool -> List (List (Int, Int, Int)) -> Bool -> List IrDef -> List (List NativeFunc) -> List NativeClosure -> NRes (List NativeFunc, Int, List NativeClosure)
-genDefs _all _pools _floats _recNames _allocs _fams _labels _threaded _pfacts _obsSites [] acc statAcc =
+genDefs : HashMap String IrDef -> HashMap String Int -> HashMap String Bool -> List IrDef -> List (String, List (String, String)) -> List (String, List (String, String)) -> HashMap String Bool -> List IrTyDecl -> List (String, Int) -> Bool -> List (List (Int, Int, Int)) -> Bool -> List IrDef -> List (List NativeFunc) -> List NativeClosure -> NRes (List NativeFunc, Int, List NativeClosure)
+genDefs _defTbl _defIdx _recSet _all _pools _floats _allocSet _fams _labels _threaded _pfacts _obsSites [] acc statAcc =
   NOk (concatMap (\x => x) (reverse acc), 0, statAcc)
-genDefs all pools floats recNames allocs fams labels threaded pfacts obsSites (d :: rest) acc statAcc =
+genDefs defTbl defIdx recSet all pools floats allocSet fams labels threaded pfacts obsSites (d :: rest) acc statAcc =
   let
     key = moduleKeyOf (irDefName d)
     start = labelCountOf key labels
@@ -4050,7 +4113,9 @@ genDefs all pools floats recNames allocs fams labels threaded pfacts obsSites (d
       case pfacts of
         pf :: _ => pf
         [] => []
-  in nbind (genDefFunc all pools floats recNames allocs fams start threaded defFacts obsSites d) (
+  in nbind
+    (genDefFunc all defTbl defIdx recSet pools floats allocSet fams start threaded defFacts obsSites d)
+    (
       \p =>
         let
           (funcs, next, statics) = p
@@ -4058,7 +4123,7 @@ genDefs all pools floats recNames allocs fams labels threaded pfacts obsSites (d
             case pfacts of
               _ :: more => more
               [] => []
-        in genDefs all pools floats recNames allocs fams (putLabelCount key next labels) threaded restFacts obsSites rest (funcs :: acc) (append statics statAcc)
+        in genDefs defTbl defIdx recSet all pools floats allocSet fams (putLabelCount key next labels) threaded restFacts obsSites rest (funcs :: acc) (append statics statAcc)
     )
 
 -- | 不会分配堆的运行时符号（整数 / 位运算 / 比较 / 字符串只读 / obs / 打印 / 陷阱）。
@@ -4188,15 +4253,30 @@ recursiveDefNames unit =
   concatMap (\g => if irGroupIsRec g then map irDefName (irGroupDefs g) else []) unit.irUnitGroups
 
 -- | 按标签去重（函数值 wrapper 可能被多个定义分别登记；同标签体相同）。
+--   保留每个标签的**最后一次**出现，输出保持原顺序。
 dedupeFuncs : List NativeFunc -> List NativeFunc
-dedupeFuncs [] = []
-dedupeFuncs (f :: rest) =
-  if hasFuncLabel (nativeFuncLabelOf f) rest then dedupeFuncs rest else f :: dedupeFuncs rest
+dedupeFuncs fs = reverse (dedupeFuncsGo (HashMap.fromList []) (reverse fs))
+
+dedupeFuncsGo : HashMap String Bool -> List NativeFunc -> List NativeFunc
+dedupeFuncsGo _ [] = []
+dedupeFuncsGo seen (f :: rest) =
+  let
+    label = nativeFuncLabelOf f
+  in if HashMap.member label seen then
+    dedupeFuncsGo seen rest
+  else
+    f :: dedupeFuncsGo (HashMap.insert label True seen) rest
 
 dedupeClosures : List NativeClosure -> List NativeClosure
-dedupeClosures [] = []
-dedupeClosures (c :: rest) =
-  if hasNativeClosure c.ncLabel rest then dedupeClosures rest else c :: dedupeClosures rest
+dedupeClosures cs = reverse (dedupeClosuresGo (HashMap.fromList []) (reverse cs))
+
+dedupeClosuresGo : HashMap String Bool -> List NativeClosure -> List NativeClosure
+dedupeClosuresGo _ [] = []
+dedupeClosuresGo seen (c :: rest) =
+  if HashMap.member c.ncLabel seen then
+    dedupeClosuresGo seen rest
+  else
+    c :: dedupeClosuresGo (HashMap.insert c.ncLabel True seen) rest
 
 -- ---------------------------------------------------------------
 -- 入口初始化裁剪
@@ -4333,7 +4413,10 @@ funcsScratchAccess : List NativeFunc -> Bool
 funcsScratchAccess funcs = foldl (\acc, f => acc || funcScratchAccess f) False funcs
 
 funcsWithLabelIn : List NativeFunc -> List String -> List NativeFunc
-funcsWithLabelIn funcs known = filter (\f => memName (nativeFuncLabelOf f) known) funcs
+funcsWithLabelIn funcs known =
+  let
+    knownSet = HashMap.ofNames known
+  in filter (\f => HashMap.member (nativeFuncLabelOf f) knownSet) funcs
 
 -- | 函数标签 -> 函数体（标签唯一，一次建表）。
 labelTblOf : List NativeFunc -> HashMap String NativeFunc
@@ -5274,7 +5357,7 @@ buildWithDump level fullChecks program printResult dump =
                                 Nothing => NativeBuildOutcome $ NativeRejected $ NativeUnsupported "unknown pass: ${name}"
                             Nothing =>
                               NativeBuildOutcome (
-                                  case PassTable.passSpan PassTable.nativeEmit (\_ => genDefs cpsFloatLets pools fpools recNamesAll allocs unit.irUnitTyDecls [] threaded pfacts obsSites cpsFloatLets [] []) of
+                                  case PassTable.passSpan PassTable.nativeEmit (\_ => genDefs (defTblOf cpsFloatLets) (defIdxOf cpsFloatLets) (HashMap.ofNames recNamesAll) cpsFloatLets pools fpools (HashMap.ofNames allocs) unit.irUnitTyDecls [] threaded pfacts obsSites cpsFloatLets [] []) of
                                     NFail err => NativeRejected (nativeAuditEnrich err cpsOrdered)
                                     NOk pair =>
                                       let
@@ -5295,7 +5378,10 @@ buildWithDump level fullChecks program printResult dump =
                                         -- 产物只保留 `_start` 与程序代码可达的运行时函数：未用的
                                         -- init_* / env 解析 / 文件 / spawn 等不再进二进制。
                                         liveFinal = reachFuncLabels baseFuncs $ append renderSeeds $ funcLabelRefs start
-                                        keptFuncs = filter (\f => memName (nativeFuncLabelOf f) liveFinal) baseFuncs
+                                        keptFuncs =
+                                          let
+                                            liveSet = HashMap.ofNames liveFinal
+                                          in filter (\f => HashMap.member (nativeFuncLabelOf f) liveSet) baseFuncs
                                         moduleLits = map (\p => (split "." (firstOf p), poolItems (secondOf p))) pools
                                         moduleFloats = map (\p => (split "." (firstOf p), floatPoolItems (secondOf p))) fpools
                                         -- 需求集合与保留集合只差 `start` 的引用（init_*）；入口 init 自己
