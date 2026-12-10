@@ -3,6 +3,7 @@
 
 import Base.Container.HashMap as HashMap
 import Base.Data.Nat as Nat
+import Base.Data.Maybe
 
 keysFrom : Int -> Int -> List String
 keysFrom i k = if k <= 0 then [] else strFromInt i :: keysFrom (i + 1) (k - 1)

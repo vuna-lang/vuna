@@ -3,6 +3,8 @@
 
 import Base.Container.HashSet as HashSet
 import Base.Data.Nat as Nat
+import Base.Class.Hashable
+import Base.Data.Tuple
 
 record Key where
   a : Int

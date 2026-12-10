@@ -8,6 +8,8 @@ import Base.Container.HashSet as HashSet
 import Base.Container.Queue as Queue
 import Base.Data.List as List
 import Base.Data.Nat as Nat
+import Base.Data.Tuple
+import Base.Data.Maybe
 
 modN : Int -> Int -> Int
 modN x n = x - x / n * n
