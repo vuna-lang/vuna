@@ -1,0 +1,17 @@
+[case]
+id = "steps_native/50_diag_sarif_cascade"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check \"$WORK/m50-cascade.vuna\" --continue-on-error --error-format sarif 2>&1"]
+merge = true
+exit = 1
+out-contains = ["\"vuna.origin\":\"direct\""]

@@ -1,0 +1,7 @@
+h : Int -> Int
+h n = let g : Int -> Int -> Int
+          g = \m, z => m
+      in g n 9
+
+main : Int
+main = h 1

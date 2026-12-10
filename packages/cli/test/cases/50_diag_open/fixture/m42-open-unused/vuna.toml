@@ -1,0 +1,4 @@
+[package]
+name = "m42b"
+[export]
+modules = ["Main", "M"]

@@ -1,0 +1,5 @@
+[package]
+name = "m45-mod-file"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"

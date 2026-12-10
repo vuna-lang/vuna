@@ -1,0 +1,22 @@
+[case]
+id = "steps_native/50_diag_human_format"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check -W \"$WORK/m46-human.vuna\" --error-format human 2>&1"]
+merge = true
+exit = 0
+out-contains = ["= help: remove unused definition"]
+
+[[observe]]
+exec = ["sh", "-c", "n=$(\"$VUNA\" check -W \"$WORK/m46-human.vuna\" --error-format human 2>&1 | grep -c \"^$\"); [ \"$n\" -eq 0 ]"]
+merge = true
+exit = 0

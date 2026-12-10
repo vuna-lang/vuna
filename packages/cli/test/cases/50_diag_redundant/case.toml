@@ -1,0 +1,29 @@
+[case]
+id = "steps_native/50_diag_redundant"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check -W $VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_err/41_redundant_ctor_branch.vuna --json 2>&1"]
+merge = true
+exit = 0
+out-contains = ["remove redundant constructor branch"]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check -W $VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_err/41b_redundant_literal.vuna --json 2>&1"]
+merge = true
+exit = 0
+out-contains = ["remove redundant literal branch"]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check -W $VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_err/41c_branch_after_catchall.vuna --json 2>&1"]
+merge = true
+exit = 0
+out-contains = ["remove unreachable branch"]

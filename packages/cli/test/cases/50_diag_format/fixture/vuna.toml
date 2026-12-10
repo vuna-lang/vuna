@@ -1,0 +1,5 @@
+[package]
+name = "m38-diag-pkg"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"

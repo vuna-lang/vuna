@@ -1,0 +1,29 @@
+[case]
+id = "steps_native/50_diag_span_fix"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check -W --json \"$WORK/m46-def-span.vuna\" 2>&1"]
+merge = true
+exit = 0
+out-contains = ["\"start\":{\"line\":2,\"column\":3},\"end\":{\"line\":2,\"column\":4}", "\"newText\":\"_t\""]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check -W --json \"$WORK/m46-case-span.vuna\" 2>&1"]
+merge = true
+exit = 0
+out-contains = ["\"start\":{\"line\":6,\"column\":9},\"end\":{\"line\":6,\"column\":10}", "\"newText\":\"_b\""]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check -W --json \"$WORK/m46-lam-span.vuna\" 2>&1"]
+merge = true
+exit = 0
+out-contains = ["\"start\":{\"line\":3,\"column\":19},\"end\":{\"line\":3,\"column\":20}", "\"newText\":\"_z\""]

@@ -1,0 +1,35 @@
+[case]
+id = "steps_native/50_diag_cascade"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check \"$WORK/m46-dep.vuna\" --continue-on-error --json 2>&1"]
+merge = true
+exit = 1
+out-not-contains = ["\"kind\":\"cascade\""]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check \"$WORK/m46-indep.vuna\" --continue-on-error --json 2>&1"]
+merge = true
+exit = 1
+out-not-contains = ["\"kind\":\"cascade\""]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check \"$WORK/m47-dep.vuna\" --continue-on-error --error-format human 2>&1"]
+merge = true
+exit = 1
+out-not-contains = ["best-effort: may be a cascade"]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check \"$WORK/m47-dep.vuna\" --continue-on-error --error-format human --show-cascade 2>&1"]
+merge = true
+exit = 1
+out-not-contains = ["best-effort: may be a cascade"]

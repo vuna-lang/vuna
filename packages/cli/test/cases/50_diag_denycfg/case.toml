@@ -1,0 +1,22 @@
+[case]
+id = "steps_native/50_diag_denycfg"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "cd \"$WORK/m44-denycfg\" && \"$VUNA\" check . 2>&1"]
+merge = true
+exit = 1
+out-contains = ["UN_UnusedBinder"]
+
+[[observe]]
+exec = ["sh", "-c", "cd \"$WORK/m44-denycfg-clean\" && \"$VUNA\" check . >/dev/null 2>&1"]
+merge = true
+exit = 0

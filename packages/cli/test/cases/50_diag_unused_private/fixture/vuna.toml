@@ -1,0 +1,8 @@
+[package]
+name = "unused-private"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"
+
+[export]
+modules = ["M"]

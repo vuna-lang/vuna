@@ -1,0 +1,36 @@
+[case]
+id = "steps_native/50_diag_config"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check \"$WORK/m38-cfgfmt\" 2>&1"]
+merge = true
+exit = 1
+out-contains = ["\"version\":1", "\"code\":\"TC_TypeMismatch\""]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check \"$WORK/m38-cfgfmt\" --error-format=short 2>&1"]
+merge = true
+exit = 1
+out-contains = ["[TC_TypeMismatch]"]
+out-not-contains = ["\"version\":1"]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check \"$WORK/m38-cfgwarn\" 2>&1"]
+merge = true
+exit = 0
+out-contains = ["[UN_UnusedBinder]"]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check \"$WORK/m38-cfgbad\" 2>&1"]
+merge = true
+exit = 1
+out-contains = ["[PKG_InvalidDiagFormat]"]

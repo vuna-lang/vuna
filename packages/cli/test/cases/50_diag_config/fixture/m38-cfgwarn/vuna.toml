@@ -1,0 +1,7 @@
+[package]
+name = "cfgwarn"
+[export]
+modules = ["Main"]
+
+[diagnostics]
+warnings = true

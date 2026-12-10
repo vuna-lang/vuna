@@ -1,0 +1,4 @@
+module N where
+
+unusedPrivate : Int
+unusedPrivate = 3

@@ -1,0 +1,29 @@
+[case]
+id = "steps_native/50_diag_parse_multi"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check \"$WORK/m39-multi.vuna\" 2>&1"]
+merge = true
+exit = 1
+out-contains = ["PS_CaseAltNotIndented", "PS_ExpectedLetBinding", "PS_DoBlockNeedsStatement"]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check \"$WORK/m39-multi.vuna\" --max-errors 2 2>&1 | grep -c \"^error\""]
+merge = true
+exit = 0
+out-contains = ["2"]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check \"$WORK/m39-multi.vuna\" --max-errors 2 --json 2>&1 | grep -o \"\\\"code\\\"\" | wc -l"]
+merge = true
+exit = 0
+out-contains = ["2"]

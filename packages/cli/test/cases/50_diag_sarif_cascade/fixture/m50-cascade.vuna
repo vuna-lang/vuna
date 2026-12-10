@@ -1,0 +1,8 @@
+a : Int
+a = "x"
+
+b : Int
+b = a
+
+main : Int
+main = b

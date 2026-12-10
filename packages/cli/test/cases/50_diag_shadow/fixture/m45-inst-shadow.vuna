@@ -1,0 +1,11 @@
+import Base
+
+class T f where
+  m3 : (a -> b -> c) -> f a -> f b -> f c
+
+instance T Maybe where
+  m3 f (Just a) (Just b) = Just (f a b)
+  m3 _ _ _ = Nothing
+
+main : Int
+main = 0

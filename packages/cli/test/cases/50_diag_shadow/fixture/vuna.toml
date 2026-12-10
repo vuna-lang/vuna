@@ -1,0 +1,5 @@
+[package]
+name = "shadow"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"

@@ -1,0 +1,17 @@
+[case]
+id = "steps_native/50_diag_unused_private"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check -W \"$WORK\" 2>&1"]
+merge = true
+exit = 0
+out-contains = ["[UN_UnusedDefinition] definition N.unusedPrivate is never used"]

@@ -1,0 +1,16 @@
+[case]
+id = "steps_native/50_diag_fail_fast"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "n=$(\"$VUNA\" check \"$WORK/mff.vuna\" --continue-on-error --error-format human 2>&1 | grep -c \"^error\"); m=$(\"$VUNA\" check \"$WORK/mff.vuna\" --continue-on-error --error-format human --fail-fast 2>&1 | grep -c \"^error\"); [ \"$n\" -eq 2 ] && [ \"$m\" -eq 1 ]"]
+merge = true
+exit = 0

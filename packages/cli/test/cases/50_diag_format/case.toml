@@ -1,0 +1,42 @@
+[case]
+id = "steps_native/50_diag_format"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check \"$WORK\" 2>&1"]
+merge = true
+exit = 1
+out-contains = ["-->", "app/Main.vuna:2:8", "main = \"boom\"", "^"]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check \"$WORK\" --json 2>&1"]
+merge = true
+exit = 1
+out-contains = ["\"code\":\"TC_TypeMismatch\"", "\"severity\":\"error\"", "\"phase\":\"elab\"", "\"kind\":\"expected\"", "\"kind\":\"found\""]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check \"$WORK\" --error-format=human 2>&1"]
+merge = true
+exit = 1
+out-contains = ["error[TC_TypeMismatch]:", "-->"]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check \"$WORK\" --error-format=sarif 2>&1"]
+merge = true
+exit = 1
+out-contains = ["\"version\":\"2.1.0\"", "\"ruleId\":\"TC_TypeMismatch\"", "\"level\":\"error\"", "\"startLine\":2", "\"shortDescription\":{\"text\":\"类型不匹配\"}", "\"properties\":{\"tags\":[\"elab\",\"types\"]}"]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check \"$WORK/m38-no-such-entry.vuna\" 2>&1"]
+merge = true
+exit = 1
+out-contains = ["no such file"]
+out-not-contains = ["-->"]

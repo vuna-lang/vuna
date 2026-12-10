@@ -1,0 +1,24 @@
+[case]
+id = "steps_native/50_diag_pkg_continue"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "cd \"$WORK/m47-pkg\" && \"$VUNA\" check . --continue-on-error --json 2>&1"]
+merge = true
+exit = 1
+out-contains = ["\"line\":2", "\"line\":5"]
+
+[[observe]]
+exec = ["sh", "-c", "cd \"$WORK/m47-pkg2\" && \"$VUNA\" check . --continue-on-error --max-errors 1 --json 2>&1"]
+merge = true
+exit = 1
+out-contains = ["\"line\":2"]
+out-not-contains = ["\"line\":5"]

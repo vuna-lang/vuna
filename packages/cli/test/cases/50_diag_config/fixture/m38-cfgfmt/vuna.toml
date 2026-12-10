@@ -1,0 +1,7 @@
+[package]
+name = "cfgfmt"
+[export]
+modules = ["Main"]
+
+[diagnostics]
+format = "json"

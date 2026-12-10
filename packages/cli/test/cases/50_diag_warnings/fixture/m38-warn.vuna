@@ -1,0 +1,8 @@
+apply : (Int -> Int) -> Int
+apply f = f 1
+
+unused : Int
+unused = apply (\x => 2)
+
+main : Int
+main = unused

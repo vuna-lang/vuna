@@ -1,0 +1,29 @@
+[case]
+id = "steps_native/50_diag_i18n"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check \"$WORK/m40-i18n.vuna\" --lang zh 2>&1"]
+merge = true
+exit = 1
+out-contains = ["[TC_TypeMismatch]: 类型不匹配", "= message: type mismatch"]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check \"$WORK/m40-i18n.vuna\" --json --lang zh 2>&1"]
+merge = true
+exit = 1
+out-not-contains = ["说明:"]
+
+[[observe]]
+exec = ["sh", "-c", "cd \"$WORK/m41-langpkg\" && \"$VUNA\" check . 2>&1"]
+merge = true
+exit = 1
+out-contains = ["[TC_TypeMismatch]: 类型不匹配", "= message: type mismatch"]
