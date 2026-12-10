@@ -10,6 +10,11 @@ preset = "recommended"
 max-warnings = 0
 exclude = ["test/**", "packages/*/test/**", "examples/**"]
 
+# #948：该规则在大文件上按 token 流重复扫描（O(n²)），全仓 lint 会超时；
+# 复杂度修好前先关闭（规则实现与大文件回归见 #948）。
+[lint.rules]
+dollar-application = "off"
+
 # 仓库测试默认并行度与单 case 预算；包级 family 可覆盖 timeout。
 [test]
 jobs = 0
