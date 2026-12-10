@@ -1,6 +1,6 @@
 # 可观测性（`VUNA_OBS` / Chrome Trace / `vuna-obs`）
 
-本页是结构化观测的唯一规范：事件模型、开关与级别、隐藏原语与 `Obs` 库、`#line`→DWARF、
+本页是结构化观测的唯一规范：事件模型、开关与级别、隐藏原语与 `Obs` 库、
 成本纪律、`vuna-dev obs` 工具链与外部生态换算。编译器与 vuna 应用共用同一套装置。
 文本日志是另一条通道（[logging.md](logging.md)）；量什么、怎么量见 [performance.md](performance.md)；
 调试回路与 IR 视图见 [debugging.md](debugging.md)。
@@ -20,8 +20,8 @@ span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个�
 | O3 | **默认关闭**，显式打开（`VUNA_OBS=1..3` / `--obs` / `--obs-level N`） | 绝对性能读数必须来自关闭口径；关闭路径 = 一次整数比较 |
 | O4 | 分级：`0` 关；`1` 阶段 span + 计数；`2` 逐定义 span；`3` 采样（CPU/内存） | 每级成本有上界，见「成本纪律」 |
 | O5 | trace 是**普通文件**，绝不进对象库 / 缓存载荷 / 包产物 | 时间戳使产物非确定性；进缓存会污染命中 |
-| O6 | 生成单元默认注入 `# <line> "<包相对路径>"`（定义级；可能失败的调用点再发一条表达式级），**唯一默认开启的产物变化** | 让 `gdb` / `perf` / 异常回栈原生产生 `.vuna` 位置；代价是产物文本变化（基线/快照/seed rotation） |
-| O7 | `#line` 路径一律**包相对**且规范化 | 跨机器、跨目录逐字节可复现（绝对路径会破坏 determinism 与快照） |
+| O6 | 生成产物**不注入** `#line`，也不产 DWARF；codegen 前用 `Ir.Synthetic` 剥掉位置标注 | 产物逐字节确定、不依赖源文件绝对路径；代价是 `gdb` / `perf` / 异常回栈拿不到 `.vuna` 行，只剩 `vuna: runtime error: <原因>` |
+| O7 | 产物里的路径一律**包相对**且规范化（当前 `.s` 不写任何源路径） | 跨机器、跨目录逐字节可复现（绝对路径会破坏 determinism 与快照） |
 | O8 | 文本日志走 `log!` + `VUNA_LOG`，不产出结构化日志事件 | 单一文本通道：级别阈值 + scope 过滤 + text/jsonl 两种输出；规范见 [logging.md](logging.md) |
 | O9 | 采样覆盖**所有 domain**：每个 domain 一条样本环（按 `Domain.self_index` 注册到全局表，信号处理器不碰 `Domain.DLS`），`ITIMER_PROF` + `SIGPROF` 由内核投递到正在消耗 CPU 的 domain，`args.domain` 记录来源，停止时合并所有环 | 信号投递由内核调度，短窗口内不保证每个 domain 都命中；阻塞 I/O 的归因靠 span 墙钟，不靠采样 |
 | O10 | 内存观测 = `Gc` 计数器差（便宜、确定）+ 可选的 `Gc.Memprof` 分配栈（level 3）+ 进程 RSS / 峰值 RSS（`${VUNA_OBS_PROC}/self/status` 的 `VmRSS` / `VmHWM`） | 宿主 `Unix` 没有 `getrusage`；非 Linux / procfs 读不到时写 `vuna.mark.mem.rss.unavailable`，不伪造读数 |
@@ -195,7 +195,6 @@ span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个�
 
 后端差异（O12）：
 
-- **OCaml 后端**是参考实现：level 0–3 全量、采样可用。
 - **native 后端**（`Vuna.Target.Native.ObsRuntime`）实现 level 1–2：level 首次读 `VUNA_OBS`
   并缓存；事件写进 `VUNA_OBS_FILE`，否则 `${VUNA_OBS_DIR}/vuna-<pid>.jsonl`
   （`O_APPEND|O_CLOEXEC`，打开时先写 `M` 头行）。`mark` / `counter` / `span`（含
@@ -250,25 +249,13 @@ obsSample     : String -> Int -> (Int -> a) -> a
 | `log! "level" msg` | `if @vuna@log@on level scope then @vuna@log@emit level scope msg else 0` | 文本日志（关闭时 `msg` 不求值）；规范见 [logging.md](logging.md) |
 | `mark! name` | `@vuna@obs@mark name` | 一个瞬时标记事件（`ph:"i"`） |
 
-## `#line` 注入与 DWARF
+## 位置信息
 
-- `Target.Ocaml.Term.genGroup` 在每个 `let` / `let rec` 绑定、每个 `and` 绑定、每个单定义 `let`
-  前写一行 `# <起始行> "<包相对路径>"`（定义级回退位置）。
-- **可能失败的调用点**再发一条表达式级 `#line`：Lowering 把内建（`/`、`mod`、数组
-  get/set/insert/remove、`fail`/`assert`/`todo`、`prim_marrGet/Set`）
-  的应用包成透明的 `IrRtApp @ir@at [文件, 行, 列, 表达式]`，OCaml 后端渲染成
-  `(\n# <表达式行> "<包相对路径>"\n try <表达式> with dt_at_exn -> dt_at_reraise "<路径>:<行>:<列>" dt_at_exn)`。
-  `#line` 负责 DWARF / 回栈的行，`dt_at_reraise` 的字符串载荷负责精确行列。除法按实参细化：
-  除数是非零整数字面量时不会失败，调用点不包（`Ir.RuntimeContract.irRtAppMayRaise`）。
-- 路径由 `Driver.SplitGen.splitLocPath roots contextDir` 归一（与 `dt_def_locs` 位置表同一函数），
-  因此产物**只含包相对路径**（O7）。整程序 dump（`noQual`、单单元）归一为恒等。
-- 效果：`cc -g` 的 `.debug_line` 指向 `.vuna`（`gdb` / `perf` 原生可用）；
-  `dt_report_exn` 先打印 `dt_at_reraise` 的精确位置，再按回栈帧打印 `dt_def_locs` / slot 位置。
-  `dt_def_locs` 位置表**保留**（无 DWARF 的裁剪产物仍需可读上报）。
-- 边界（写进 [debugging.md](debugging.md)）：`#line` 仍是「文件 + 行」粒度（列只在
-  `dt_at_reraise` 载荷里）；只覆盖上面列出的可能失败内建，用户函数**调用点**没有标注
-  （调用帧仍是定义级 / 调用的 slot 行）。`cc` 内联仍可能把帧归到调用者（gh#82）。
-  非 OCaml 后端在入口用 `Ir.Synthetic.stripRtLocsProgram` 剥掉标注，产物与语义不变。
+- native 产物不注入 `#line`，也不产 DWARF：codegen 前用 `Vuna.Ir.Synthetic.stripRtLocsProgram` 剥掉位置标注。
+- 运行时 trap 只向 stderr 写 `vuna: runtime error: <原因>`（除零 / 堆耗尽 / 数组越界等）并 `exit(2)`，
+  不带 `.vuna` 文件 / 行。
+- 采样栈只有 PC 字符串（静态产物保留符号）；需要函数名时用 `addr2line -e <bin> <pc>`，
+  `#line` 的行表不在覆盖范围内。
 
 ## 成本纪律
 
@@ -415,7 +402,7 @@ vuna-dev obs validate TRACE
 | `checks/vuna-obs-overhead.sh` | `VUNA_OBS=0` 与不设观测的产物**逐字节一致**（关闭路径不得改变任何输出）；关闭时不写 trace 文件；打开时必须产出（反证）；生成运行时的 `dtp_obs_counter/mark/span` 都以关闭快速路径开头（不在关闭路径读时钟/分配）。**不设墙钟门槛**——绝对性能不可跨机器比，那属于 benchmark |
 | `checks.eff-boundary` | 新增探针全部走隐藏原语（`runPure` 基线仍为空） |
 | `checks.vuna-metrics` + `checks/data/codegen.baseline` | `#line` 后按实测重标定（`bytes`/`lines`/`maxline`/`letrec` 精确基线） |
-| case 组 `packages/cli/test/cases/107_obs_*` | 关闭零输出、`log!` 文本行（`VUNA_LOG=debug`，带 scope）与 `mark!` 结构化事件各自独立、`validate` 拒绝倒挂、`#line` 包相对 + 产物可跑、DWARF 指向 `.vuna`、回栈落到 `.vuna` 行、`VUNA_OBS=3` 的 cpu/mem 采样、每个采样事件带 `args.domain` 且多 domain 运行能看到 ≥2 个 domain、RSS / 峰值 RSS 正例（>0 且峰值 ≥ 当前）与 `VUNA_OBS_PROC` 指向不可读路径时的 `vuna.mark.mem.rss.unavailable` 降级、`summarize --json` 单行、非 OCaml 后端的桩与 thunk 透传、`convert` 的确定性 |
+| case 组 `packages/cli/test/cases/107_obs_*` | 关闭零输出、`mark!` 结构化事件、`validate` 拒绝倒挂、`VUNA_OBS=3` 的 cpu/mem 采样、每个采样事件带 `args.domain` 且多 domain 运行能看到 ≥2 个 domain、RSS / 峰值 RSS 正例（>0 且峰值 ≥ 当前）与 `VUNA_OBS_PROC` 指向不可读路径时的 `vuna.mark.mem.rss.unavailable` 降级、`summarize --json` 单行、`convert` 的确定性、产物不含绝对路径且两次编译逐字节一致、warm 状态与冷编译产物一致、wasm 的桩与 thunk 透传 |
 
 回归面（每次改动后）：`vuna fmt <改动>`、`vuna check .`、`sh checks/lib/eff-boundary.sh`、
 `sh checks/lib/ir-boundary.sh`、`vuna test packages/cli --filter 107_`、

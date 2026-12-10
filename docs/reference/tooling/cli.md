@@ -192,7 +192,7 @@ in-process 走与 `vuna pack` 同一条增量构建，然后执行 `<包目录>/
 `--target wasm` 用仓库自带的 Node/V8 宿主执行 `<OUT>/main.wasm`（`wasm-host/run.mjs`，
 preopen 根 = 包目录；宿主路径按 `VUNA_WASM_RUNNER` → `<vuna>/../share/vuna/wasm-host` →
 仓库 `<exe>/../../wasm-host` → `<cwd>/wasm-host` 解析，Node 必须在 PATH 里），
-`--target native` 与 ocaml 一样执行 `<OUT>/bin/<包名>`；
+`--target native` 执行 `<OUT>/bin/<包名>`；
 未知 target 与 `pack` 一样是用法的错（exit 2）。`--` 之后的参数原样透传，子进程退出码原样返回。
 目标包选择：`--package` → 可执行的 workspace 根包 → 唯一的可执行成员（虚拟根没有根包，直接
 从成员里选）→ 否则列出候选并 exit 2；库包 / 缺产物 / 构建失败都给出可操作错误。实现入口
@@ -261,9 +261,8 @@ preopen 根 = 包目录；宿主路径按 `VUNA_WASM_RUNNER` → `<vuna>/../shar
 行里带标签时要先定义成带显式签名的值（`prog : Eff [ConsoleOp] Int`，再求值 `prog`），REPL
 用源码里的签名合成入口。包上下文取最近 `vuna.toml` 的本地依赖闭包（不在包内时 base-only）。
 
-内部的 `VUNA_EFFECT_TARGET=native|ocaml`（缺省 `native`）只给夹具 / 排障用，产品面没有
-`--target`：`native` 走私有临时目录构建 + `cc` 链接（与 `ocaml` 各自独立、不共享产物），
-未知值明确报错、不静默回落。
+内部的 `VUNA_EFFECT_TARGET=native`（缺省 `native`）只给夹具 / 排障用，产品面没有
+`--target`：走私有临时目录构建 + `cc` 链接，未知值明确报错、不静默回落。
 
 **加载矩阵**（`:load` 与 CLI 位置参数同一套解析）：
 

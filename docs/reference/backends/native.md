@@ -31,7 +31,7 @@ IR 契约见 [../compiler/ir.md](../compiler/ir.md)。
   审查、可 diff，不嵌入时间戳 / 绝对路径；同一 IR 的文件集逐字节确定。
 - 可达根 = 入口 `main` + 入口预装的 handler。`Base.Effect.Core.machineRun` 只在程序里出现
   handler 组合子 / `runThunk` 跳板时才进根集（`Ir.Cps.usesMachineLoop`），纯程序不带机器。
-- `vuna compile <ENTRY|PKG> <OUT> --target native` → 写出上述 `.s` 文件集（不产 `build.sh`）。
+- `vuna compile <ENTRY|PKG> <OUT> --target native` → 写出上述 `.s` 文件集 + `build.sh`（只落盘，不调用 `cc`）。
 - `vuna pack <PKG> --target native [--out OUT] [--no-compile] [--entry FILE]`：入口默认
   `app/Main.vuna`（`--entry` 指向包内其它入口）；默认 `OUT = <pkg>/.output`；显式 `--out`
   且在 workspace 时按 `<OUT>/<pkg>`；写 `.s` 文件集 + `build.sh` 并调用它（系统 `cc`）产出
