@@ -4129,9 +4129,11 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_coverageFuelFor:
   mov rsi, rax
   call rt_add
   mov qword ptr [rbp-56], rax
-  mov rdi, rax
-  mov rsi, [rip + rt_caf_Vunac_x46_Elab_x46_Coverage_x46_coverageFuelMax]
-  call rt_gt_int
+  xor rax, rax
+  mov r11, [rbp-56]
+  mov r10, [rip + rt_caf_Vunac_x46_Elab_x46_Coverage_x46_coverageFuelMax]
+  cmp r11, r10
+  setg al
   test rax, rax
   je .L364
   mov rax, [rip + rt_caf_Vunac_x46_Elab_x46_Coverage_x46_coverageFuelMax]

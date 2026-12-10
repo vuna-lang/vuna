@@ -9663,11 +9663,11 @@ vuna_Vunac_x46_Frontend_x46_Toml_x46_parseIntegerDigits:
   push r14
   push rbp
   mov rbp, rsp
-  sub rsp, 288
+  sub rsp, 272
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-288], 0
-  mov qword ptr [rbp-280], 0
   mov qword ptr [rbp-272], 0
+  mov qword ptr [rbp-264], 0
+  mov qword ptr [rbp-256], 0
   mov qword ptr [rbp-160], 0
   mov qword ptr [rbp-144], 0
   mov qword ptr [rbp-136], 0
@@ -9758,36 +9758,41 @@ vuna_Vunac_x46_Frontend_x46_Toml_x46_parseIntegerDigits:
   sar rax, 1
   mov qword ptr [rbp-168], rax
   mov qword ptr [rbp-176], rbx
-  mov rdi, [rip + rt_caf_Vunac_x46_Frontend_x46_Lexer_x46_maxIntLiteral]
-  mov rsi, rax
-  call rt_sub
-  mov qword ptr [rbp-184], rax
-  mov rax, 10
-  mov qword ptr [rbp-192], rax
-  mov rdi, [rbp-184]
-  mov rsi, rax
-  call rt_div
-  mov qword ptr [rbp-200], rax
+  mov rax, [rip + rt_caf_Vunac_x46_Frontend_x46_Lexer_x46_maxIntLiteral]
+  mov r11, [rbp-168]
+  sub rax, r11
+  shl rax, 1
+  sar rax, 1
+  mov r11, rax
+  mov r10, r11
+  sar r10, 63
+  mov rax, r11
+  mov r8, 3689348814741910324
+  imul r8
+  mov r11, rdx
+  sar r11, 1
+  sub r11, r10
+  mov qword ptr [rbp-184], r11
   mov rdi, rbx
-  mov rsi, rax
+  mov rsi, r11
   call rt_gt_int
   test rax, rax
   je .L604
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
-  mov qword ptr [rbp-208], rax
+  mov qword ptr [rbp-192], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
-  mov qword ptr [rbp-216], rax
+  mov qword ptr [rbp-200], rax
   mov rdx, rax
-  mov qword ptr [rbp-216], 0
+  mov qword ptr [rbp-200], 0
   mov rax, [rdx+8]
-  mov qword ptr [rbp-224], rax
+  mov qword ptr [rbp-208], rax
   lea rax, [rip + .Llit_35]
-  mov qword ptr [rbp-232], rax
-  mov rdi, [rbp-208]
-  mov qword ptr [rbp-208], 0
-  mov rsi, [rbp-224]
+  mov qword ptr [rbp-216], rax
+  mov rdi, [rbp-192]
+  mov qword ptr [rbp-192], 0
+  mov rsi, [rbp-208]
   mov rdx, rax
   mov rsp, rbp
   pop rbp
@@ -9816,25 +9821,25 @@ vuna_Vunac_x46_Frontend_x46_Toml_x46_parseIntegerDigits:
   .L602:
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
-  mov qword ptr [rbp-240], rax
+  mov qword ptr [rbp-224], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
-  mov qword ptr [rbp-248], rax
+  mov qword ptr [rbp-232], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
-  mov qword ptr [rbp-256], rax
+  mov qword ptr [rbp-240], rax
   mov rax, r13
   shl rax, 1
   sar rax, 1
-  mov qword ptr [rbp-264], rax
+  mov qword ptr [rbp-248], rax
   mov r11, rbx
   mov r10, r12
-  mov rdi, [rbp-240]
+  mov rdi, [rbp-224]
+  mov qword ptr [rbp-224], 0
+  mov rsi, [rbp-232]
+  mov qword ptr [rbp-232], 0
+  mov rdx, [rbp-240]
   mov qword ptr [rbp-240], 0
-  mov rsi, [rbp-248]
-  mov qword ptr [rbp-248], 0
-  mov rdx, [rbp-256]
-  mov qword ptr [rbp-256], 0
   mov rcx, rax
   mov r8, r11
   mov r9, r10

@@ -428,18 +428,19 @@ vuna_Vunac_x46_Core_x46_NatView_x46_natLiteralNext:
   mov rbp, rsp
   sub rsp, 16
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-16], rdi
   .p2align 4
   .L46:
-  mov rdi, [rbp-16]
-  mov rsi, [rip + rt_caf_Vunac_x46_Core_x46_NatView_x46_natLiteralMax]
-  call rt_ge_int
+  xor rax, rax
+  mov r11, rdi
+  mov r10, [rip + rt_caf_Vunac_x46_Core_x46_NatView_x46_natLiteralMax]
+  cmp r11, r10
+  setge al
   test rax, rax
   je .L47
   mov rax, [rip + rt_caf_Vunac_x46_Core_x46_NatView_x46_natLiteralMax]
   jmp .L48
   .L47:
-  mov rax, [rbp-16]
+  mov rax, rdi
   add rax, 1
   shl rax, 1
   sar rax, 1

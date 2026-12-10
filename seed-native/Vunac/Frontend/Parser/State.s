@@ -2723,9 +2723,11 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_stateFuelFor:
   mov qword ptr [rbp-16], rdi
   .p2align 4
   .L62:
-  mov rdi, [rip + rt_caf_Vunac_x46_Frontend_x46_Parser_x46_State_x46_parserFuelPerToken]
-  mov rsi, [rip + rt_caf_Vunac_x46_Frontend_x46_Parser_x46_State_x46_parserFuelScale]
-  call rt_mul
+  mov rax, [rip + rt_caf_Vunac_x46_Frontend_x46_Parser_x46_State_x46_parserFuelPerToken]
+  mov r11, [rip + rt_caf_Vunac_x46_Frontend_x46_Parser_x46_State_x46_parserFuelScale]
+  imul rax, r11
+  shl rax, 1
+  sar rax, 1
   mov qword ptr [rbp-24], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-32], rax

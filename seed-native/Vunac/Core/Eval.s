@@ -410,35 +410,32 @@ vuna_Vunac_x46_Core_x46_Eval_x46_natMax:
 vuna_Vunac_x46_Core_x46_Eval_x46_natClamp:
   mov rax, 1421
   mov [rip + rt_alloc_owner], rax
-  push rbx
-  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 16
   mov qword ptr [rbp-8], 0
-  mov rbx, rdi
   .L24:
-  test rbx, rbx
+  test rdi, rdi
   jg .L25
   .L24x:
   mov rax, 0
   jmp .L26
   .L25:
-  mov rdi, rbx
-  mov rsi, [rip + rt_caf_Vunac_x46_Core_x46_Eval_x46_natMax]
-  call rt_ge_int
+  xor rax, rax
+  mov r11, rdi
+  mov r10, [rip + rt_caf_Vunac_x46_Core_x46_Eval_x46_natMax]
+  cmp r11, r10
+  setge al
   test rax, rax
   je .L27
   mov rax, [rip + rt_caf_Vunac_x46_Core_x46_Eval_x46_natMax]
   jmp .L28
   .L27:
-  mov rax, rbx
+  mov rax, rdi
   .L28:
   .L26:
   mov rsp, rbp
   pop rbp
-  add rsp, 8
-  pop rbx
   ret
 .globl vuna_Vunac_x46_Core_x46_Eval_x46_natSatAdd
 vuna_Vunac_x46_Core_x46_Eval_x46_natSatAdd:
@@ -446,28 +443,25 @@ vuna_Vunac_x46_Core_x46_Eval_x46_natSatAdd:
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
-  sub rsp, 48
+  sub rsp, 32
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-16], rdi
-  mov qword ptr [rbp-24], rsi
   .L29:
-  mov rax, [rbp-16]
-  mov qword ptr [rbp-32], rax
-  mov rdi, [rip + rt_caf_Vunac_x46_Core_x46_Eval_x46_natMax]
-  mov rsi, [rbp-24]
-  call rt_sub
-  mov qword ptr [rbp-40], rax
-  mov rdi, [rbp-32]
-  mov rsi, rax
-  call rt_gt_int
+  xor rax, rax
+  mov r11, rdi
+  mov r10, [rip + rt_caf_Vunac_x46_Core_x46_Eval_x46_natMax]
+  mov r8, rsi
+  sub r10, r8
+  shl r10, 1
+  sar r10, 1
+  cmp r11, r10
+  setg al
   test rax, rax
   je .L30
   mov rax, [rip + rt_caf_Vunac_x46_Core_x46_Eval_x46_natMax]
   jmp .L31
   .L30:
-  mov rax, [rbp-16]
-  mov r11, [rbp-24]
-  add rax, r11
+  mov rax, rdi
+  add rax, rsi
   shl rax, 1
   sar rax, 1
   .L31:
@@ -16686,7 +16680,7 @@ vuna_Vunac_x46_Core_x46_Eval_x46_tblSolvedWith:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_Int]
   mov rsi, [rbp-40]
   mov rdx, [rbp-24]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9333
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9334
   mov qword ptr [rbp-48], rax
   mov rdx, rax
   mov rax, [rdx]

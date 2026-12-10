@@ -853,7 +853,7 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_partitionDefs:
   .L77:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-16]
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9320
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9321
   mov qword ptr [rbp-32], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-40], rax
@@ -6584,19 +6584,19 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_erasureFuelFor:
   mov rbp, rsp
   sub rsp, 32
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-16], rdi
   .L438:
   mov rax, 512
   mov r11, 4
-  mov r10, [rbp-16]
-  imul r11, r10
+  imul r11, rdi
   add rax, r11
   shl rax, 1
   sar rax, 1
   mov qword ptr [rbp-24], rax
-  mov rdi, rax
-  mov rsi, [rip + rt_caf_Vunac_x46_Lowering_x46_Checks_x46_erasureFuelMax]
-  call rt_gt_int
+  xor rax, rax
+  mov r11, [rbp-24]
+  mov r10, [rip + rt_caf_Vunac_x46_Lowering_x46_Checks_x46_erasureFuelMax]
+  cmp r11, r10
+  setg al
   test rax, rax
   je .L439
   mov rax, [rip + rt_caf_Vunac_x46_Lowering_x46_Checks_x46_erasureFuelMax]
