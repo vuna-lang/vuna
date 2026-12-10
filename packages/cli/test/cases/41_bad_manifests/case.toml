@@ -1,0 +1,29 @@
+[case]
+id = "steps_native/41_bad_manifests"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[policy]
+timeout = 300
+
+[input]
+fixture = "fixture"
+
+[[observe]]
+exec = ["$VUNA", "check", "$WORK/vbad1"]
+merge = true
+exit = 1
+out-contains = ["PKG_MissingPackageName"]
+
+[[observe]]
+exec = ["$VUNA", "check", "$WORK/vbad2"]
+merge = true
+exit = 1
+out-contains = ["PKG_EmptyWorkspace"]
+
+[[observe]]
+exec = ["$VUNA", "check", "$WORK/vbad3"]
+merge = true
+exit = 1
+out-contains = ["PKG_PackageSectionInWorkspaceRoot"]

@@ -1,0 +1,40 @@
+[case]
+id = "steps_native/41_multi_example"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--out", "$TMPDIR/multi", "$VUNA_SUITE_ROOT/examples/multi"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$TMPDIR/multi/multi/bin/multi"]
+merge = true
+exit = 0
+out-equals = "hi hi hi|n2 n1"
+
+[[observe]]
+exec = ["$VUNA", "test", "$VUNA_SUITE_ROOT/examples/multi"]
+merge = true
+exit = 0
+out-contains = ["pass multi/cases/greet", "0 failed"]
+
+[[observe]]
+exec = ["$VUNA", "fmt", "--check", "$VUNA_SUITE_ROOT/examples/multi"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "doc", "$VUNA_SUITE_ROOT/examples/multi/greet", "$TMPDIR/api.html"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "grep -q Greet \"$TMPDIR/api.html\""]
+merge = true
+exit = 0

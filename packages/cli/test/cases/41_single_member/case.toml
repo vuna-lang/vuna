@@ -1,0 +1,20 @@
+[case]
+id = "steps_native/41_single_member"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "check", "$VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m41_virtual_ws_single"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "test", "$VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m41_virtual_ws_single"]
+merge = true
+exit = 0
+out-contains = ["pass wmonly/typed/Typed/Smoke.vuna", "0 failed"]
+out-not-contains = ["workspace:"]
