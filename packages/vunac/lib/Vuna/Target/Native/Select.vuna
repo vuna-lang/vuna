@@ -45,6 +45,8 @@ export data ScalarOp(..) : Type where
   ScalarNatToInt : ScalarOp
   -- | 恒返回常量的零参桩（调试 / 可观测性叶子）。
   ScalarConst : Int -> ScalarOp
+  -- | 数组读：`a` = 数组、`b` = 下标；边界检查与元素装载原地展开（越界仍 trap）。
+  ScalarArrayGet : ScalarOp
 
 -- | IR 符号 -> 内联计划 + 对应运行时标签（后者只用于一致性测试）。
 -- | IR 符号 -> 内联计划 + 对应运行时标签（后者只用于一致性测试）：按 `IrRtSym` 穷尽匹配，
@@ -81,14 +83,14 @@ scalarPlanOf (RtC RtNatToInt) = Just (ScalarNatToInt, nativeRtLabel "nat_to_int"
 scalarPlanOf (RtC RtNatFromInt) = Just (ScalarNatFromInt, nativeRtLabel "nat_from_int")
 scalarPlanOf (RtC RtArrayLength) = Nothing
 scalarPlanOf (RtC RtArrayEmpty) = Nothing
-scalarPlanOf (RtC RtArrayGet) = Nothing
+scalarPlanOf (RtC RtArrayGet) = Just (ScalarArrayGet, nativeRtLabel "array_get")
 scalarPlanOf (RtC RtArraySet) = Nothing
 scalarPlanOf (RtC RtArrayInsertAt) = Nothing
 scalarPlanOf (RtC RtArrayRemoveAt) = Nothing
 scalarPlanOf (RtC RtArrayMake) = Nothing
 scalarPlanOf (RtC RtPrimVecToArray) = Nothing
 scalarPlanOf (RtC RtPrimVecFromArray) = Nothing
-scalarPlanOf (RtC RtPrimVecGet) = Nothing
+scalarPlanOf (RtC RtPrimVecGet) = Just (ScalarArrayGet, nativeRtLabel "array_get")
 scalarPlanOf (RtC RtEffectPerformId) = Nothing
 scalarPlanOf (RtC RtEffectHandleId) = Nothing
 scalarPlanOf (RtC RtEffectSelf) = Nothing
@@ -134,7 +136,7 @@ scalarPlanOf (RtC RtPrimMrefNew) = Nothing
 scalarPlanOf (RtC RtPrimMrefRead) = Nothing
 scalarPlanOf (RtC RtPrimMrefWrite) = Nothing
 scalarPlanOf (RtC RtPrimMarrNew) = Nothing
-scalarPlanOf (RtC RtPrimMarrGet) = Nothing
+scalarPlanOf (RtC RtPrimMarrGet) = Just (ScalarArrayGet, nativeRtLabel "array_get")
 scalarPlanOf (RtC RtPrimMarrSet) = Nothing
 scalarPlanOf (RtC RtPrimMarrLen) = Nothing
 scalarPlanOf (RtC RtPrimDynNew) = Nothing
@@ -307,6 +309,18 @@ scalarInstrs ScalarNatFromInt a b =
   (a, [IMov (OpReg b) (OpImm 0), ICmp (OpReg a) (OpReg b), ICmov "cmovl" a (OpReg b)])
 scalarInstrs ScalarNatToInt a _ = (a, [])
 scalarInstrs (ScalarConst n) a _ = (a, [IMov (OpReg a) (OpImm n)])
+-- | 数组布局 `[len][elem0]…`：`a` = 数组、`b` = 下标。上界从长度头读，越界仍走
+--   `trap_array_oob`；`lea` 把数组指针推进到 payload，元素按 `[base + index*8]` 装载。
+scalarInstrs ScalarArrayGet a b =
+  (a,
+    [
+      ICmp (OpReg b) (OpImm 0),
+      IJcc "jl" (nativeRtLabel "trap_array_oob"),
+      ICmp (OpReg b) (OpMem a 0),
+      IJcc "jge" (nativeRtLabel "trap_array_oob"),
+      ILeaMem a a 8,
+      IMov (OpReg a) (OpMemS a b 8)
+    ])
 
 -- | 与 [scalarInstrs] 相同，但省掉算术的 63-bit wrap；位运算本来就只发原始指令。
 --   只在这个值**随后只被 mod 2^63 语义的操作（加减乘）或清高位的掩码消费**时可用：

@@ -271,6 +271,9 @@ expectedPlans =
     ("natAdd", nativeRtLabel "nat_add"),
     ("natMul", nativeRtLabel "nat_mul"),
     ("natSub", nativeRtLabel "nat_sub"),
+    ("arrayGet", nativeRtLabel "array_get"),
+    ("@vuna@prim_vecGet", nativeRtLabel "array_get"),
+    ("@vuna@prim_marrGet", nativeRtLabel "array_get"),
     ("@vuna@log@on", nativeRtLabel "log_on")
   ]
 
