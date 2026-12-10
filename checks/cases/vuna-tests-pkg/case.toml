@@ -10,5 +10,5 @@ description = "包内 typed / sidecar 测试（按耗时自动分片）"
 [pkg]
 costs = ["fast", "standard"]
 owners = ["compiler", "vunac-base", "ir", "base"]
-min-cases = 89
+min-cases = 96
 shards = 2
