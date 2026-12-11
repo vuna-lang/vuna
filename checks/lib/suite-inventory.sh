@@ -6,6 +6,8 @@
 #   * 不允许残留 `packages/*/tests/suite.toml`；
 #   * 每个 family manifest 必须声明非空 `[case].areas`（PR 切片选择依据）；
 #   * `checks/ledger/ledger.toml` 必须带 `[min_cases]`（计数由 test-inventory 校验）。
+#
+# 单趟扫描：一个 awk 顺序读完所有 manifest，按文件边界汇总 family 与 [case].areas。
 set -eu
 
 root=$(pwd)
@@ -19,29 +21,45 @@ for stale in packages/*/tests/suite.toml; do
   bad=1
 done
 
-found=0
-for manifest in packages/*/tests/cases/*/case.toml; do
-  [ -f "$manifest" ] || continue
-  grep -q '^\[family\]$' "$manifest" || continue
-  found=$((found + 1))
-  has_areas=$(awk '
-    /^\[case\]$/ { in_case = 1; next }
-    /^\[/ { in_case = 0 }
-    in_case && /^areas[[:space:]]*=/ {
-      if ($0 !~ /^areas[[:space:]]*=[[:space:]]*\[[[:space:]]*\][[:space:]]*$/) has = 1
-    }
-    END { print has ? 1 : 0 }
-  ' "$manifest")
-  if [ "$has_areas" -ne 1 ]; then
-    echo "suite-inventory: $manifest missing non-empty [case].areas" >&2
-    bad=1
-  fi
+manifests=""
+for m in packages/*/tests/cases/*/case.toml; do
+  [ -f "$m" ] || continue
+  manifests="$manifests $m"
 done
+[ -n "$manifests" ] || manifests=/dev/null
 
-if [ "$found" -eq 0 ]; then
-  echo "suite-inventory: no family manifest declares [family]" >&2
+found=0
+if ! found=$(awk '
+  function flush() {
+    if (prev == "") return
+    if (!family) return
+    found++
+    if (!has_areas) {
+      printf "suite-inventory: %s missing non-empty [case].areas\n", prev > "/dev/stderr"
+      bad = 1
+    }
+  }
+  FNR == 1 { flush(); prev = FILENAME; family = 0; has_areas = 0; in_case = 0 }
+  /^\[family\]$/ { family = 1; next }
+  /^\[case\]$/ { in_case = 1; next }
+  /^\[/ { in_case = 0; next }
+  in_case && /^areas[[:space:]]*=/ {
+    if ($0 !~ /^areas[[:space:]]*=[[:space:]]*\[[[:space:]]*\][[:space:]]*$/) has_areas = 1
+    next
+  }
+  END {
+    flush()
+    if (found == 0) {
+      print "suite-inventory: no family manifest declares [family]" > "/dev/stderr"
+      bad = 1
+    }
+    print found + 0
+    exit bad
+  }
+' $manifests); then
   bad=1
 fi
+found=${found:-0}
 
 if [ ! -f checks/ledger/ledger.toml ] || ! grep -q '^\[min_cases\]' checks/ledger/ledger.toml; then
   echo "suite-inventory: checks/ledger/ledger.toml missing [min_cases]" >&2
