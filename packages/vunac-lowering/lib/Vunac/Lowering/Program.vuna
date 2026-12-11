@@ -1871,6 +1871,7 @@ lowerModulesOf env units =
     (checkProgramOf env)
     (\_ => Vunac.Base.Check.traverse (lowerModuleOne env) units)
 
+-- | 单个模块的 lowering：单元名进 `lwUnit`，结果按定义规范化。
 lowerModuleOne : LwEnv -> (String, List DtData, List DtDef) -> Check (String, IrUnit)
 lowerModuleOne env (name, datas, defs) =
   Vunac.Base.Check.bind
@@ -1915,6 +1916,7 @@ assembleProgramOf shared defOrder dataOrder units entry =
 orderedDefsOf : List String -> HashMap String IrDef -> Check (List IrDef)
 orderedDefsOf order tbl = OkC (orderedDefsGo order tbl [])
 
+-- | 定义顺序表的累加器。
 orderedDefsGo : List String -> HashMap String IrDef -> List IrDef -> List IrDef
 orderedDefsGo [] _ acc = reverse acc
 orderedDefsGo (n :: rest) tbl acc =
@@ -1926,6 +1928,7 @@ orderedDefsGo (n :: rest) tbl acc =
 orderedDeclsOf : List String -> HashMap String IrTyDecl -> Check (List IrTyDecl)
 orderedDeclsOf order tbl = OkC (orderedDeclsGo order tbl [])
 
+-- | 类型声明顺序表的累加器。
 orderedDeclsGo : List String -> HashMap String IrTyDecl -> List IrTyDecl -> List IrTyDecl
 orderedDeclsGo [] _ acc = reverse acc
 orderedDeclsGo (n :: rest) tbl acc =
@@ -1933,33 +1936,40 @@ orderedDeclsGo (n :: rest) tbl acc =
     Nothing => orderedDeclsGo rest tbl acc
     Just d => orderedDeclsGo rest tbl (d :: acc)
 
+-- | 类型声明的族名。
 tyDeclNameOf : IrTyDecl -> String
 tyDeclNameOf (IrVariantDecl name _ _) = name
 tyDeclNameOf (IrRecordDecl name _ _ _) = name
 tyDeclNameOf (IrUnboxedDecl name _ _) = name
 
+-- | 单元的全部运行时定义（按分组顺序摊平）。
 unitDefsOf : IrUnit -> List IrDef
 unitDefsOf u = concatMap irGroupDefs u.irUnitGroups
 
+-- | 单元的类型声明。
 unitDeclsOf : IrUnit -> List IrTyDecl
 unitDeclsOf u = u.irUnitTyDecls
 
+-- | 按名字查递归值形状标记（未知名字按不合法处理；分组覆盖检查会另报）。
 recOkOfIrTbl : HashMap String IrDef -> String -> Bool
 recOkOfIrTbl tbl n =
   case HashMap.lookup n tbl of
     Just d => irDefRecValueOk d
     Nothing => False
 
+-- | 按名字查定义 span（分组错误定位用）。
 spanOfIrTbl : HashMap String IrDef -> String -> Maybe Span
 spanOfIrTbl tbl n =
   case HashMap.lookup n tbl of
     Just d => irDefSpan d
     Nothing => Nothing
 
+-- | 任一单元声明了 canonical List 族。
 anyUnitHasList : List IrUnit -> Bool
 anyUnitHasList [] = False
 anyUnitHasList (u :: rest) = u.irUnitHasListFamily || anyUnitHasList rest
 
+-- | 按分组顺序重编号定义，携带下一个可用编号。
 renumberGroups : Int -> List (Bool, List String) -> HashMap String IrDef -> Check (List IrGroup, Int)
 renumberGroups next [] _ = OkC ([], next)
 renumberGroups next (g :: rest) tbl =
@@ -1970,6 +1980,7 @@ renumberGroups next (g :: rest) tbl =
         in Vunac.Base.Check.bind (renumberGroups (secondOf q) rest tbl) (\r => OkC (group :: firstOf r, secondOf r))
     )
 
+-- | 重编号一个 SCC 的成员（成员名必须来自上一步的分组）。
 renumberMembers : Int -> List String -> HashMap String IrDef -> Check (List IrDef, Int)
 renumberMembers next [] _ = OkC ([], next)
 renumberMembers next (n :: rest) tbl =
@@ -2002,18 +2013,22 @@ moduleBucketsOf datas defs =
     (\n => (n, filter (\d => unitOfName (dtDataName d) == n) datas, filter (\d => unitOfName (dtDefName d) == n) defs))
     unitNames
 
+-- | 名字所属的装配单元：模块前缀；裸名归 `Main`。
 unitOfName : String -> String
 unitOfName name =
   let
     prefix = Loc.prefixOfName name
   in if prefix == "" then entryOwnerName else prefix
 
+-- | 入口单元的固定名。
 entryOwnerName : String
 entryOwnerName = "Main"
 
+-- | 去重（保留首现顺序）。
 uniqueNames : List String -> List String
 uniqueNames xs = uniqueNamesGo xs []
 
+-- | 去重递归（累加器）。
 uniqueNamesGo : List String -> List String -> List String
 uniqueNamesGo [] acc = reverse acc
 uniqueNamesGo (x :: rest) acc =
