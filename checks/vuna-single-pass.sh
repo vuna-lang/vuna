@@ -16,7 +16,7 @@ set -eu
 OUT=${1:?usage: vuna-single-pass.sh OUT}
 : "${VUNA:?VUNA 未设置}"
 
-PACKAGES="packages/vunac packages/toolchain"
+PACKAGES="packages/vunac-driver packages/toolchain"
 
 mkdir -p "$OUT"
 fail=0

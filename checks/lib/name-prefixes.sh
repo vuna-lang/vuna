@@ -6,7 +6,7 @@
 # 里再写 `startsWith "Base."` 之类会把名字编码泄漏到语义层。
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
-if [ ! -d "$root/packages/vunac/lib" ]; then root=$(pwd); fi
+if [ ! -d "$root/packages/vunac-elab/lib" ]; then root=$(pwd); fi
 
 bad=$(grep -rnE 'startsWith "(Base|Vuna)(\.|_d)' --include='*.vuna' \
   "$root/packages/vunac-elab/lib/Vunac/Elab" \

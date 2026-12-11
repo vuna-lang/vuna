@@ -14,13 +14,13 @@
 #
 # 格式：<包名>\t<缺失数>（包名 = `packages/` 下的目录名）。
 base	45
-vunac	438
 vunac-core	309
 vunac-elab	1694
 vunac-frontend	893
 vunac-loader	335
 vunac-lowering	270
 vunac-native	1137
+vunac-driver	556
 compiler-base	231
 dev	13
 fmt	32
