@@ -198,7 +198,7 @@ terminationContext (d :: rest) =
         Nothing => terminationContext rest
     _ => d :: terminationContext rest
 
--- | 模块状态里持久化的终止性上下文（`msPrepared`）：只用自己的声明 + 派生展开，
+-- | 精化单元里持久化的终止性上下文（`euPrepared`）：只用自己的声明 + 派生展开，
 -- 不需要依赖方的 records / decls。
 export moduleTerminationContext : List Decl -> Check (List Decl)
 moduleTerminationContext decls =

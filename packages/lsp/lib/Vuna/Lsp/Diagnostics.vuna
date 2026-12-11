@@ -285,7 +285,7 @@ export record DiagCache where
   -- | 工具接口（依赖闭包 / 依赖哈希 / 本包 manifest）；`Nothing` 表示没有可校验的接口。
   dcTool : Maybe ToolContext
   -- | 本包干净模块的接口（增量精化时预置给当前 buffer）。
-  dcClean : List ModuleState
+  dcClean : List ElabUnit
   -- | 建立会话的时间戳（秒）；本包干净模块的新鲜度以它为基准。
   dcBuiltSec : Int
   -- | 校验面：依赖闭包源文件与本包 manifest 的 stat（路径 / mtime / size）。
@@ -318,10 +318,10 @@ ownNeededOf tool needed =
 
 -- 会话建立时算过一次 `tcNeeded`（闭包），之后每个请求只做这次纯名字展开，不再跑
 -- `ifaceModsEff`（接口身份计算在包级是一次秒级固定开销）。
--- | 内部：从起始名字沿接口的 `msDepHashes` 传递展开出的模块名闭包。
-closureNamesOf : List ModuleState -> List String -> List String
+-- | 内部：从起始名字沿接口的 `euDepHashes` 传递展开出的模块名闭包。
+closureNamesOf : List ElabUnit -> List String -> List String
 closureNamesOf ifaces starts =
-  reachableFrom msNameOf (\mi => map firstOf (msDepHashesOf mi)) starts ifaces
+  reachableFrom euNameOf (\mi => map firstOf (euDepHashesOf mi)) starts ifaces
 
 -- | 内部：闭包展开的起始名字，即 buffer 的直接 import 名单（本模块自身不需要）。
 startNamesOf : List Import -> List String
@@ -332,12 +332,12 @@ importNameOf : Import -> String
 importNameOf imp = imp.importName
 
 -- | 内部：buffer 的直接 import 展开后，本包干净模块里需要预置给增量精化的那些。
-cleanNeededOf : DiagCache -> ToolContext -> List Import -> List ModuleState
+cleanNeededOf : DiagCache -> ToolContext -> List Import -> List ElabUnit
 cleanNeededOf c tool imports =
   let
     allIfaces = append tool.tcDepIfaces c.dcClean
     needed = closureNamesOf allIfaces (startNamesOf imports)
-  in filter (\mi => memName (msNameOf mi) needed) c.dcClean
+  in filter (\mi => memName (euNameOf mi) needed) c.dcClean
 
 -- | 内部：`needed ⊆ closure` 吗？buffer 引入新 import 时闭包会变大，必须重建会话。
 neededInClosure : List String -> List String -> Bool
@@ -409,8 +409,8 @@ sessionOwnFresh c imports =
       let
         allIfaces = append tool.tcDepIfaces c.dcClean
         reached = closureNamesOf allIfaces (startNamesOf imports)
-        used = filter (\mi => memName (msNameOf mi) reached) c.dcClean
-      in allFresh c.dcBuiltSec (map msSourceOf used)
+        used = filter (\mi => memName (euNameOf mi) reached) c.dcClean
+      in allFresh c.dcBuiltSec (map euSourceOf used)
 
 -- | 内部：逐个判断源文件是否仍在 `builtSec` 之后未变（空表视为新鲜）。
 allFresh : Member nFs FsOp r => Int -> List SourceInfo -> Eff r Bool
@@ -454,7 +454,7 @@ diskMatches label text =
 
 -- | 内部：该模块名是否在本包干净模块集合里（已写回接口、可直接预置）。
 isCleanModule : DiagCache -> String -> Bool
-isCleanModule session name = memName name (map msNameOf session.dcClean)
+isCleanModule session name = memName name (map euNameOf session.dcClean)
 
 -- | 内部：单文件增量精化（会话可用）——依赖接口 + 本包干净模块预置，只精化当前 buffer；
 -- `applied = False` 表示安全阀判定不适用，调用方应回退全量。
@@ -773,7 +773,7 @@ fullTolerantInfo ctx label text =
                 let
                   ifaces = builtinIfacesFor ctx
                   start = depStartOf (depProgramsOf ifaces)
-                  records = concatMap msRecordsOf ifaces
+                  records = concatMap euRecordsOf ifaces
                   decls = dtProjectDecls (resolvedParts resolved)
                 in elabInfoWithPrepared (firstOf start) (secondOf start) records decls
       )
@@ -843,7 +843,7 @@ publishDiagnosticsFor uri version text =
 
 -- | 内部：写回当前模块接口（buffer == 磁盘时才写；只写当前模块、合并进本包 manifest）。
 -- 守卫：本包 manifest 里已有「同源内容」的接口时不重写——LSP 增量上下文算出的接口哈希可能与
--- 整包 check 的略有差异（擦除位残 meta 不同），重写会让依赖者的 `msDepHashes` 失配。
+-- 整包 check 的略有差异（擦除位残 meta 不同），重写会让依赖者的 `euDepHashes` 失配。
 -- 冷启动（还没有工具会话）用整包接口兜底写；失败静默跳过，不影响诊断。
 -- 无模块名（`Nothing`）时原样返回会话。
 writeBackModule : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => DiagCache -> String -> String -> CheckedPackage -> Maybe String -> Eff r DiagCache
@@ -853,7 +853,7 @@ writeBackModule session label text checked (Just name) =
     same <- diskMatches label text
     if same then
       let
-        cleanForWrite = filter (\mi => msNameOf mi /= name) session.dcClean
+        cleanForWrite = filter (\mi => euNameOf mi /= name) session.dcClean
       in do
         si <- sourceInfoForPath label
         attempt <-
@@ -866,7 +866,7 @@ writeBackModule session label text checked (Just name) =
             -- 没有会话（LSP-only 冷启动）：依赖哈希从磁盘对象汇总后再写。
             Nothing =>
               do
-                r <- toolWriteModuleStateCold session.dcCtx checked name si
+                r <- toolWriteElabUnitCold session.dcCtx checked name si
                 pure (Just r)
         case attempt of
           Nothing => pure session

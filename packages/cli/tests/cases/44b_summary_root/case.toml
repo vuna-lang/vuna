@@ -44,7 +44,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'n=$(ls \"$TMPDIR/44b-state2/modules\" 2>/dev/null | wc -l); [ \"$n\" -gt 0 ]'"]
+exec = ["sh", "-c", "sh -c 'n=$(ls \"$TMPDIR/44b-state2/elab\" 2>/dev/null | wc -l); [ \"$n\" -gt 0 ]'"]
 merge = true
 timeout = 300
 exit = 0

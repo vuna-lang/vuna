@@ -1,26 +1,26 @@
--- **模块编译状态**（TTC 思路）的载体与读写。
--- 粒度是模块：每个模块一份 `ModuleState`（写侧按拓扑序）。`Driver.Cache.CachedProgram` 保留包级闭合结果。
+-- 模块级精化产物 `ElabUnit`（TTC 思路）的载体与读写。
+-- 粒度是模块：每个模块一份 `ElabUnit`（写侧按拓扑序）。`Driver.Cache.CachedProgram` 保留包级闭合结果。
 --
 -- 字段设计（对照 Idris2 TTC）：
---   - `msCached`：模块自己的闭合精化产物（datas / defs 含 body / globals / insts /
+--   - `euCached`：模块自己的闭合精化产物（datas / defs 含 body / globals / insts /
 --     classes），等价于 TTC 里的「编译后定义」；消费方用它重建起始 `Ec`；
---   - `msPrepared`：模块的**终止性上下文**（data / record / class 头与投影，函数体已裁掉）；
---     依赖方 SCT 只需要这些事实。record 语法降级读 `msRecords`，不再依赖源码 AST。
+--   - `euPrepared`：模块的**终止性上下文**（data / record / class 头与投影，函数体已裁掉）；
+--     依赖方 SCT 只需要这些事实。record 语法降级读 `euRecords`，不再依赖源码 AST。
 --     Idris2 存的是编译后的 case tree，vuna 的等价物就是这份裁剪后的上下文：比 TTC 少了
 --     源码 decls 与编译后端产物（codegen 在 vuna 侧由 `Target.Ocaml.*` / `Driver.Split`
 --     从 DtProgram 现生成）。
---   - `msExports` / `msFixities` / imports：加载器把依赖模块「当已加载模块」
+--   - `euExports` / `euFixities` / imports：加载器把依赖模块「当已加载模块」
 --     复用时需要的模块图数据（不读源码）。
---   - `msSource`：LSP 会话的磁盘新鲜度（CLI 的失效由帧头输入摘要判定）；
---     `msIfaceHash`：依赖链的逻辑指纹，覆盖**下游可见语义面**
+--   - `euSource`：LSP 会话的磁盘新鲜度（CLI 的失效由帧头输入摘要判定）；
+--     `euIfaceHash`：依赖链的逻辑指纹，覆盖**下游可见语义面**
 --     （导出表、imports、fixity、record 头、data/ctor、defs、globals、实例、类），
 --     只排除 span / 源路径与 `opaque`/`abstract` 体，因此换行/注释/路径变化不会误失效。
 --     读方实际消费的任何字段都必须参与摘要，否则会出现「载荷变了、哈希没变」的陈旧复用。
 --     摘要算法是 **SHA-256**（D5）；`siHash` 是源内容摘要，同一函数。
 --
--- 物理布局：`<包状态>/modules/<pkgKey>/<模块名路径>.state`。文件是标准 `Store` framing，
--- codec 里带**输入摘要**（`stateCodecOf`），tag 里带**编译器身份**（`stateTagOf`）：
--- 读侧只读帧头就能判断（tag / codec / 长度之外）这份状态是不是当前输入 + 当前编译器的
+-- 物理布局：`<包状态>/elab/<pkgKey>/<模块名路径>.elab`。文件是标准 `Store` framing，
+-- codec 里带**输入摘要**（`elabUnitCodecOf`），tag 里带**编译器身份**（`elabUnitTagOf`）：
+-- 读侧只读帧头就能判断（tag / codec / 长度之外）这份产物是不是当前输入 + 当前编译器的
 -- 产物；不匹配即按 miss 处理。写侧只写内容变化的模块。
 --
 -- 效果显式化：接口对象的读、写、存在性探测全部显式在 `Eff r` 里；纯构造
@@ -61,40 +61,40 @@ export record SourceInfo(..) where
   siMtime : Int
   siSize : Int
 
-export record ModuleState(..) where
-  msName : String
-  msPackage : String
-  msSource : SourceInfo
-  msIfaceHash : String
+export record ElabUnit(..) where
+  euName : String
+  euPackage : String
+  euSource : SourceInfo
+  euIfaceHash : String
   -- 直接 import 的模块接口哈希（含同包模块与隐式 import）：TTC 的 `importHashes`。
   -- 依赖接口变化会通过它使本模块失效；`depMissingHash` = 写接口时该依赖接口不可得
   -- （哨兵，永不失配任何真实哈希）。
-  msDepHashes : List (String, String)
-  msImports : List Import
-  msImplicitImports : List Import
-  msExports : List ExportEntry
-  msFixities : List FixityDecl
+  euDepHashes : List (String, String)
+  euImports : List Import
+  euImplicitImports : List Import
+  euExports : List ExportEntry
+  euFixities : List FixityDecl
   -- | 本模块自己的宏声明（定义期处理后）；依赖方与增量路径从这里取模板。
-  msMacros : List MacroDecl
+  euMacros : List MacroDecl
   -- R2（records-v2）：结构化字段表（名字 / 类型 / 序号 / 派生 / 表示档位），
   -- 工具与下游包按表查字段，不再依赖 `@vuna@record@field@` 前缀约定。
-  msRecords : List RecordMeta
+  euRecords : List RecordMeta
   -- 本模块的终止性上下文（`Owner.terminationContext` 作用在 `expandDerivings` 之后）：
   -- data / record / class 头与投影，函数体已裁掉。供包内增量直接拼接，免去每次重算干净
   -- 模块的上下文。空表 = 本模块没有可贡献的构造子/投影。有效性由模块自身的源哈希 +
-  -- 依赖哈希链（`msDepHashes`，clean 判定已包含）保证。
-  msPrepared : List Decl
-  msCached : CachedProgram
+  -- 依赖哈希链（`euDepHashes`，clean 判定已包含）保证。
+  euPrepared : List Decl
+  euCached : CachedProgram
   -- 本模块每个定义的位置表（vuna 全名 → (spanFile, spanStartLine)），**不进
-  -- `msIfaceHash`**：span 不是语义面，移动代码不能失效依赖方。
+  -- `euIfaceHash`**：span 不是语义面，移动代码不能失效依赖方。
   -- 只服务 codegen 的 `dt_def_locs`（运行时错误回溯）：增量路径从接口复用干净模块时，
   -- `DtDef` 的 span 不在载荷里，必须用本表把干净模块的行补回位置表；否则「首次全量
   -- 构建」与「后续增量构建」的 `Vuna_runtime.ml` 不一致，产物身份就破了。
-  msDefLocs : List (String, String, Int)
-  -- 名字 → docstring（内建模块的产物用；常规 `check` 写 state 时为空表）。
+  euDefLocs : List (String, String, Int)
+  -- 名字 → docstring（内建模块的产物用；常规 `check` 写精化单元时为空表）。
   -- 键约定：`""` 是模块头 doc，顶层声明用名字本身，成员用 `父名.成员名`。
-  -- **不进 `msIfaceHash`**：注释变化不是语义变化。
-  msDocs : List (String, String)
+  -- **不进 `euIfaceHash`**：注释变化不是语义变化。
+  euDocs : List (String, String)
 
 export siPathOf : SourceInfo -> String
 siPathOf s = s.siPath
@@ -108,130 +108,130 @@ siMtimeOf s = s.siMtime
 export siSizeOf : SourceInfo -> Int
 siSizeOf s = s.siSize
 
-export msNameOf : ModuleState -> String
-msNameOf m = m.msName
+export euNameOf : ElabUnit -> String
+euNameOf m = m.euName
 
-export msPackageOf : ModuleState -> String
-msPackageOf m = m.msPackage
+export euPackageOf : ElabUnit -> String
+euPackageOf m = m.euPackage
 
-export msCachedOf : ModuleState -> CachedProgram
-msCachedOf m = m.msCached
+export euCachedOf : ElabUnit -> CachedProgram
+euCachedOf m = m.euCached
 
-export msIfaceHashOf : ModuleState -> String
-msIfaceHashOf m = m.msIfaceHash
+export euIfaceHashOf : ElabUnit -> String
+euIfaceHashOf m = m.euIfaceHash
 
-export msDepHashesOf : ModuleState -> List (String, String)
-msDepHashesOf m = m.msDepHashes
+export euDepHashesOf : ElabUnit -> List (String, String)
+euDepHashesOf m = m.euDepHashes
 
-export msSourceOf : ModuleState -> SourceInfo
-msSourceOf m = m.msSource
+export euSourceOf : ElabUnit -> SourceInfo
+euSourceOf m = m.euSource
 
-export msImportsOf : ModuleState -> List Import
-msImportsOf m = m.msImports
+export euImportsOf : ElabUnit -> List Import
+euImportsOf m = m.euImports
 
-export msImplicitImportsOf : ModuleState -> List Import
-msImplicitImportsOf m = m.msImplicitImports
+export euImplicitImportsOf : ElabUnit -> List Import
+euImplicitImportsOf m = m.euImplicitImports
 
-export msExportsOf : ModuleState -> List ExportEntry
-msExportsOf m = m.msExports
+export euExportsOf : ElabUnit -> List ExportEntry
+euExportsOf m = m.euExports
 
-export msFixitiesOf : ModuleState -> List FixityDecl
-msFixitiesOf m = m.msFixities
+export euFixitiesOf : ElabUnit -> List FixityDecl
+euFixitiesOf m = m.euFixities
 
-export msMacrosOf : ModuleState -> List MacroDecl
+export euMacrosOf : ElabUnit -> List MacroDecl
 -- | 模块自己的宏声明（定义期处理后）。
-msMacrosOf m = m.msMacros
+euMacrosOf m = m.euMacros
 
 -- | R2：模块的结构化 record 字段表。
-export msRecordsOf : ModuleState -> List RecordMeta
-msRecordsOf m = m.msRecords
+export euRecordsOf : ElabUnit -> List RecordMeta
+euRecordsOf m = m.euRecords
 
-export msPreparedOf : ModuleState -> List Decl
-msPreparedOf m = m.msPrepared
+export euPreparedOf : ElabUnit -> List Decl
+euPreparedOf m = m.euPrepared
 
 -- | 本模块定义的位置表（vuna 全名 → (spanFile, spanStartLine)）；不进接口哈希，
 -- 只用于 codegen 的位置表补行（见字段注释）。
-export msDefLocsOf : ModuleState -> List (String, String, Int)
-msDefLocsOf m = m.msDefLocs
+export euDefLocsOf : ElabUnit -> List (String, String, Int)
+euDefLocsOf m = m.euDefLocs
 
 -- | 名字 → docstring（键约定见 record 字段注释）；常规 `check` 写出的状态为空表。
-export msDocsOf : ModuleState -> List (String, String)
-msDocsOf m = m.msDocs
+export euDocsOf : ElabUnit -> List (String, String)
+euDocsOf m = m.euDocs
 
 -- | 换源信息（内建产物把磁盘路径换成逻辑名，mtime/size 归零）。
-export setSourceInfo : SourceInfo -> ModuleState -> ModuleState
+export setSourceInfo : SourceInfo -> ElabUnit -> ElabUnit
 setSourceInfo si mi =
-  ModuleState
-    mi.msName
-    mi.msPackage
+  ElabUnit
+    mi.euName
+    mi.euPackage
     si
-    mi.msIfaceHash
-    mi.msDepHashes
-    mi.msImports
-    mi.msImplicitImports
-    mi.msExports
-    mi.msFixities
-    mi.msMacros
-    mi.msRecords
-    mi.msPrepared
-    mi.msCached
-    mi.msDefLocs
-    mi.msDocs
+    mi.euIfaceHash
+    mi.euDepHashes
+    mi.euImports
+    mi.euImplicitImports
+    mi.euExports
+    mi.euFixities
+    mi.euMacros
+    mi.euRecords
+    mi.euPrepared
+    mi.euCached
+    mi.euDefLocs
+    mi.euDocs
 
 -- | 换 docstring 表（内建产物由生成器填；不进接口哈希）。
-export setDocs : List (String, String) -> ModuleState -> ModuleState
+export setDocs : List (String, String) -> ElabUnit -> ElabUnit
 setDocs docs mi =
-  ModuleState
-    mi.msName
-    mi.msPackage
-    mi.msSource
-    mi.msIfaceHash
-    mi.msDepHashes
-    mi.msImports
-    mi.msImplicitImports
-    mi.msExports
-    mi.msFixities
-    mi.msMacros
-    mi.msRecords
-    mi.msPrepared
-    mi.msCached
-    mi.msDefLocs
+  ElabUnit
+    mi.euName
+    mi.euPackage
+    mi.euSource
+    mi.euIfaceHash
+    mi.euDepHashes
+    mi.euImports
+    mi.euImplicitImports
+    mi.euExports
+    mi.euFixities
+    mi.euMacros
+    mi.euRecords
+    mi.euPrepared
+    mi.euCached
+    mi.euDefLocs
     docs
 
--- | 接口载荷不存 `DtDef` 的 span；`msDefLocs` 保留 (名字, 文件, 起始行)。codegen 的
+-- | 接口载荷不存 `DtDef` 的 span；`euDefLocs` 保留 (名字, 文件, 起始行)。codegen 的
 -- `#line` 直接读 `irDefSpan`，所以从接口恢复定义前要把这一列贴回去。其余位置字段用
 -- 1/1/0/0 占位（`#line` 只用文件与起始行）。
-export restoreDefLocsSpans : List ModuleState -> List ModuleState
-restoreDefLocsSpans ifaces = map restoreDefLocsSpansState ifaces
+export restoreDefLocsSpans : List ElabUnit -> List ElabUnit
+restoreDefLocsSpans ifaces = map restoreDefLocsSpansUnit ifaces
 
-restoreDefLocsSpansState : ModuleState -> ModuleState
-restoreDefLocsSpansState mi =
+restoreDefLocsSpansUnit : ElabUnit -> ElabUnit
+restoreDefLocsSpansUnit mi =
   let
-    cp = mi.msCached
+    cp = mi.euCached
     cp2 =
       CachedProgram
         (cachedDatas cp)
-        (map (restoreDefLocsSpansDef mi.msDefLocs) (cachedDefs cp))
+        (map (restoreDefLocsSpansDef mi.euDefLocs) (cachedDefs cp))
         (cachedGlobals cp)
         (cachedInsts cp)
         (cachedClasses cp)
         (cachedOpaque cp)
-  in ModuleState
-    mi.msName
-    mi.msPackage
-    mi.msSource
-    mi.msIfaceHash
-    mi.msDepHashes
-    mi.msImports
-    mi.msImplicitImports
-    mi.msExports
-    mi.msFixities
-    mi.msMacros
-    mi.msRecords
-    mi.msPrepared
+  in ElabUnit
+    mi.euName
+    mi.euPackage
+    mi.euSource
+    mi.euIfaceHash
+    mi.euDepHashes
+    mi.euImports
+    mi.euImplicitImports
+    mi.euExports
+    mi.euFixities
+    mi.euMacros
+    mi.euRecords
+    mi.euPrepared
     cp2
-    mi.msDefLocs
-    mi.msDocs
+    mi.euDefLocs
+    mi.euDocs
 
 restoreDefLocsSpansDef : List (String, String, Int) -> DtDef -> DtDef
 restoreDefLocsSpansDef locs d =
@@ -278,68 +278,68 @@ preparedForModule : Module -> Check (List Decl)
 preparedForModule m = moduleTerminationContext (moduleDeclsOf m)
 
 -- 整包写回：每个本包模块都带上自己的终止性上下文。
-preparedStates : List (String, String) -> List ModuleState -> List (Module, ModuleState) -> Check (List ModuleState)
-preparedStates tbl clean [] = OkC []
-preparedStates tbl clean ((m, mi) :: rest) =
+preparedElabUnits : List (String, String) -> List ElabUnit -> List (Module, ElabUnit) -> Check (List ElabUnit)
+preparedElabUnits tbl clean [] = OkC []
+preparedElabUnits tbl clean ((m, mi) :: rest) =
   Vunac.Base.Check.bind
     (preparedForModule m)
-    (\prep => Vunac.Base.Check.bind (preparedStates tbl clean rest) (\tail => OkC (setPrepared prep (finishState tbl clean m mi) :: tail)))
+    (\prep => Vunac.Base.Check.bind (preparedElabUnits tbl clean rest) (\tail => OkC (setPrepared prep (finishElabUnit tbl clean m mi) :: tail)))
 
-setPrepared : List Decl -> ModuleState -> ModuleState
+setPrepared : List Decl -> ElabUnit -> ElabUnit
 setPrepared prepared mi =
-  ModuleState
-    mi.msName
-    mi.msPackage
-    mi.msSource
-    mi.msIfaceHash
-    mi.msDepHashes
-    mi.msImports
-    mi.msImplicitImports
-    mi.msExports
-    mi.msFixities
-    mi.msMacros
-    mi.msRecords
+  ElabUnit
+    mi.euName
+    mi.euPackage
+    mi.euSource
+    mi.euIfaceHash
+    mi.euDepHashes
+    mi.euImports
+    mi.euImplicitImports
+    mi.euExports
+    mi.euFixities
+    mi.euMacros
+    mi.euRecords
     prepared
-    mi.msCached
-    mi.msDefLocs
-    mi.msDocs
+    mi.euCached
+    mi.euDefLocs
+    mi.euDocs
 
 -- | 换位置表（`setPrepared` 的同族：只改一个字段，其余原样）。
-export setDefLocs : List (String, String, Int) -> ModuleState -> ModuleState
+export setDefLocs : List (String, String, Int) -> ElabUnit -> ElabUnit
 setDefLocs locs mi =
-  ModuleState
-    mi.msName
-    mi.msPackage
-    mi.msSource
-    mi.msIfaceHash
-    mi.msDepHashes
-    mi.msImports
-    mi.msImplicitImports
-    mi.msExports
-    mi.msFixities
-    mi.msMacros
-    mi.msRecords
-    mi.msPrepared
-    mi.msCached
+  ElabUnit
+    mi.euName
+    mi.euPackage
+    mi.euSource
+    mi.euIfaceHash
+    mi.euDepHashes
+    mi.euImports
+    mi.euImplicitImports
+    mi.euExports
+    mi.euFixities
+    mi.euMacros
+    mi.euRecords
+    mi.euPrepared
+    mi.euCached
     locs
-    mi.msDocs
+    mi.euDocs
 
 hasLocName : List String -> (String, String, Int) -> Bool
 hasLocName names (name, _, _) = memName name names
 
--- | 写接口时的位置表保底：程序若来自缓存视图（视图不带 span），新算出的 `msDefLocs`
+-- | 写接口时的位置表保底：程序若来自缓存视图（视图不带 span），新算出的 `euDefLocs`
 -- 会是空的——直接用它会**覆盖掉**同一地址上原本正确的位置表，之后所有增量构建都丢
 -- `#line` 与 `dt_def_locs`。这里按定义名精确取旧表（只补新载荷里仍存在的定义），
 -- 位置表只服务 `#line` 与错误回溯，多补一分也不会改变语义。
-export mergeDefLocsFrom : Maybe ModuleState -> ModuleState -> ModuleState
+export mergeDefLocsFrom : Maybe ElabUnit -> ElabUnit -> ElabUnit
 mergeDefLocsFrom Nothing mi = mi
 mergeDefLocsFrom (Just old) mi =
-  if length mi.msDefLocs > 0 then
+  if length mi.euDefLocs > 0 then
     mi
   else
     let
-      names = map dtDefName (cachedDefs mi.msCached)
-      kept = filter (hasLocName names) old.msDefLocs
+      names = map dtDefName (cachedDefs mi.euCached)
+      kept = filter (hasLocName names) old.euDefLocs
     in if length kept == 0 then mi else setDefLocs kept mi
 
 -- | 接口哈希的**算法格式版本**：参与哈希输入（与载荷 codec 独立——codec 管载荷布局，
@@ -392,7 +392,7 @@ sortTextPairs ps = sortBy (\a, b => firstOf a <= firstOf b) ps
 sortByText : (a -> String) -> List a -> List a
 sortByText key xs = map secondOf $ sortTextPairs $ map (\x => (key x, x)) xs
 
--- 接口哈希里的项直接用模块状态里的项：擦除位残 meta 在写摘要时已冻结成稳定负编号
+-- 接口哈希里的项直接用精化单元里的项：擦除位残 meta 在写摘要时已冻结成稳定负编号
 -- （`Driver/Cache.freezeCachedProgram`），全量 / 增量两条路径对同一模块给出同一组 id，
 -- 不需要再按出现顺序重编号。
 
@@ -479,18 +479,18 @@ moduleHashes name pkg imports implicitImports fixities macros records exports cp
   in digestParts
     [ifaceHashVersion, name, pkg, im, imi, fx, mc, re, da, defsIface, gl, inst, cl, ex, op]
 
-export hashOfIface : ModuleState -> String
+export hashOfIface : ElabUnit -> String
 hashOfIface m =
   moduleHashes
-    (msNameOf m)
-    (msPackageOf m)
-    (msImportsOf m)
-    (msImplicitImportsOf m)
-    (msFixitiesOf m)
-    (msMacrosOf m)
-    (msRecordsOf m)
-    (msExportsOf m)
-    (msCachedOf m)
+    (euNameOf m)
+    (euPackageOf m)
+    (euImportsOf m)
+    (euImplicitImportsOf m)
+    (euFixitiesOf m)
+    (euMacrosOf m)
+    (euRecordsOf m)
+    (euExportsOf m)
+    (euCachedOf m)
 
 -- ---------------------------------------------------------------
 -- 归属索引（与 codegen 同一规则）：decl/data 表命中优先，带点名字回落模块前缀。
@@ -613,7 +613,7 @@ progPartsOf oi prog =
 -- | 单模块定义的（类型编码, 体编码）：区分类型面差异与体差异。
 -- | 单模块的语义段哈希（datas / defs / globals / insts / classes）。
 -- 只服务模块级精化对拍：残余 meta 先按模块名规范化冻结（与落盘口径一致），再比较。
-export moduleViewHashes : List ModuleState -> List ModuleState -> List Module -> DtProgram -> String -> Maybe (List String)
+export moduleViewHashes : List ElabUnit -> List ElabUnit -> List Module -> DtProgram -> String -> Maybe (List String)
 moduleViewHashes prelude clean modules prog name =
   let
     declModules = map (unitOwnersOfModuleWith prelude clean) modules
@@ -631,7 +631,7 @@ moduleViewHashes prelude clean modules prog name =
     Nothing
 
 -- | 单模块定义的（类型编码, 体编码）：区分类型面差异与体差异。
-export moduleDefParts : List ModuleState -> List ModuleState -> List Module -> DtProgram -> String -> Maybe (List (String, String, String))
+export moduleDefParts : List ElabUnit -> List ElabUnit -> List Module -> DtProgram -> String -> Maybe (List (String, String, String))
 moduleDefParts prelude clean modules prog name =
   let
     declModules = map (unitOwnersOfModuleWith prelude clean) modules
@@ -696,24 +696,24 @@ depHashesOf tbl m = map (\n => (n, hashOfImportName tbl n)) (importNamesOfModule
 -- 其余模块（源码加载的脏模块）从已解析声明推导。`prelude` 是内建模块的接口视图
 -- （`Core`）：它没有源码声明、也不在包内 `clean` 表里，必须显式参与归属，否则它的
 -- 实例 / 字典（如 `Dict_Core.Eq`）在 iface 切分时无主。
-unitOwnersOfModuleWith : List ModuleState -> List ModuleState -> Module -> UnitOwners
+unitOwnersOfModuleWith : List ElabUnit -> List ElabUnit -> Module -> UnitOwners
 unitOwnersOfModuleWith prelude ifaces m =
-  case cleanStateOf (append prelude ifaces) (moduleNameOf m) of
-    Just mi => unitOwnersOfCached (moduleNameOf m) (msCachedOf mi)
+  case cleanElabUnitOf (append prelude ifaces) (moduleNameOf m) of
+    Just mi => unitOwnersOfCached (moduleNameOf m) (euCachedOf mi)
     Nothing => unitOwnersOfDecls (moduleNameOf m) (moduleDeclsOf m)
 
-cleanStateOf : List ModuleState -> String -> Maybe ModuleState
-cleanStateOf [] _ = Nothing
-cleanStateOf (m :: rest) name = if msNameOf m == name then Just m else cleanStateOf rest name
+cleanElabUnitOf : List ElabUnit -> String -> Maybe ElabUnit
+cleanElabUnitOf [] _ = Nothing
+cleanElabUnitOf (m :: rest) name = if euNameOf m == name then Just m else cleanElabUnitOf rest name
 
 -- 记录分两步：先算内容 + 接口哈希（哈希**不含**依赖哈希，与 TTC 的 ifaceHash 一致），
--- 再用「全部模块 + 外部依赖」的完整哈希表回填 `msDepHashes`。这样不依赖折叠顺序，
+-- 再用「全部模块 + 外部依赖」的完整哈希表回填 `euDepHashes`。这样不依赖折叠顺序，
 -- 也不会出现「依赖还没算到 → 哨兵/旧值」导致下一次运行误判脏。
 -- `clean` = 包内增量复用的模块（记录原样保留：增量路径没有干净模块的 sols，重算既贵
 -- 又可能改变签名面的 zonk 结果；原记录是唯一稳妥来源）。
-mkStateBase : ArgRigs -> String -> ProgParts -> DtProgram -> List (String, SourceInfo) -> List ModuleState -> (String -> String) -> Module -> ModuleState
-mkStateBase rigs pkg parts prog sources clean norm m =
-  case cleanStateOf clean (moduleNameOf m) of
+mkElabUnitBase : ArgRigs -> String -> ProgParts -> DtProgram -> List (String, SourceInfo) -> List ElabUnit -> (String -> String) -> Module -> ElabUnit
+mkElabUnitBase rigs pkg parts prog sources clean norm m =
+  case cleanElabUnitOf clean (moduleNameOf m) of
     Just old => old
     Nothing =>
       let
@@ -732,7 +732,7 @@ mkStateBase rigs pkg parts prog sources clean norm m =
             records
             m.moduleExportsOf
             cp
-      in ModuleState
+      in ElabUnit
         name
         pkg
         (sourceOf sources name)
@@ -749,36 +749,38 @@ mkStateBase rigs pkg parts prog sources clean norm m =
         (defLocsOfDefs norm (cachedDefs cp))
         []
 
-finishState : List (String, String) -> List ModuleState -> Module -> ModuleState -> ModuleState
-finishState tbl clean m mi =
-  case cleanStateOf clean (msNameOf mi) of
+finishElabUnit : List (String, String) -> List ElabUnit -> Module -> ElabUnit -> ElabUnit
+finishElabUnit tbl clean m mi =
+  case cleanElabUnitOf clean (euNameOf mi) of
     Just old => old
     Nothing =>
-      ModuleState
-        (msNameOf mi)
-        (msPackageOf mi)
-        (msSourceOf mi)
-        (msIfaceHashOf mi)
+      ElabUnit
+        (euNameOf mi)
+        (euPackageOf mi)
+        (euSourceOf mi)
+        (euIfaceHashOf mi)
         (depHashesOf tbl m)
-        (msImportsOf mi)
-        (msImplicitImportsOf mi)
-        (msExportsOf mi)
-        (msFixitiesOf mi)
-        (msMacrosOf mi)
-        (msRecordsOf mi)
-        (msPreparedOf mi)
-        (msCachedOf mi)
-        (msDefLocsOf mi)
-        (msDocsOf mi)
+        (euImportsOf mi)
+        (euImplicitImportsOf mi)
+        (euExportsOf mi)
+        (euFixitiesOf mi)
+        (euMacrosOf mi)
+        (euRecordsOf mi)
+        (euPreparedOf mi)
+        (euCachedOf mi)
+        (euDefLocsOf mi)
+        (euDocsOf mi)
 
-statesGo : String -> ProgParts -> DtProgram -> List (String, SourceInfo) -> List (String, String) -> List ModuleState -> (String -> String) -> List Module -> Check (List ModuleState, List (String, String))
-statesGo pkg parts prog sources knownDeps clean norm modules =
+elabUnitsGo : String -> ProgParts -> DtProgram -> List (String, SourceInfo) -> List (String, String) -> List ElabUnit -> (String -> String) -> List Module -> Check (List ElabUnit, List (String, String))
+elabUnitsGo pkg parts prog sources knownDeps clean norm modules =
   let
     rigs = argRigsOfProgram prog
-    built = map (\m => (m, mkStateBase rigs pkg parts prog sources clean norm m)) modules
-    hashes = map (\p => (msNameOf (secondOf p), msIfaceHashOf (secondOf p))) built
+    built = map (\m => (m, mkElabUnitBase rigs pkg parts prog sources clean norm m)) modules
+    hashes = map (\p => (euNameOf (secondOf p), euIfaceHashOf (secondOf p))) built
     fullTbl = append knownDeps hashes
-  in Vunac.Base.Check.bind (preparedStates fullTbl clean built) (\ifaces => OkC (ifaces, fullTbl))
+  in Vunac.Base.Check.bind
+    (preparedElabUnits fullTbl clean built)
+    (\ifaces => OkC (ifaces, fullTbl))
 
 -- ---------------------------------------------------------------
 -- 覆盖性检查：本包模块拥有的 def/data/inst/class/global 必须全部出现在某个模块摘要里
@@ -830,21 +832,21 @@ dataNamesOf cp = map dtDataName (cachedDatas cp)
 ctorNamesOf : CachedProgram -> List String
 ctorNamesOf cp = concatMap (\d => map dtCtorName (dtDataCtors d)) (cachedDatas cp)
 
-stateNamesOf : ModuleState -> List String
-stateNamesOf m =
+elabUnitNamesOf : ElabUnit -> List String
+elabUnitNamesOf m =
   let
-    cp = msCachedOf m
+    cp = euCachedOf m
   in append
     (dataNamesOf cp)
     (append (ctorNamesOf cp) $ append (map dtDefName (cachedDefs cp)) $ append (map dtInstSym (cachedInsts cp)) $ append (map dtClassName (cachedClasses cp)) $ map firstOf $ cachedGlobals cp)
 
-stateArtifactNames : List ModuleState -> List String
-stateArtifactNames ifaces = concatMap stateNamesOf ifaces
+elabUnitArtifactNames : List ElabUnit -> List String
+elabUnitArtifactNames ifaces = concatMap elabUnitNamesOf ifaces
 
-firstCoverageIssue : OwnerIndex -> List String -> List String -> List ModuleState -> DtProgram -> Maybe String
+firstCoverageIssue : OwnerIndex -> List String -> List String -> List ElabUnit -> DtProgram -> Maybe String
 firstCoverageIssue oi ourNames inherited ifaces prog =
   let
-    merged = stateArtifactNames ifaces
+    merged = elabUnitArtifactNames ifaces
     mergedTbl = HashMap.ofNames merged
     ourTbl = HashMap.ofNames ourNames
     inhTbl = HashMap.ofNames inherited
@@ -858,14 +860,14 @@ firstCoverageIssue oi ourNames inherited ifaces prog =
 -- 本包模块 → 模块接口列表（拓扑序：Loader 的列表是依赖者在前的反序）。
 -- 包入口是普通模块 `Main`（含 app 模块），和 lib 模块一样写接口；匿名入口的声明
 -- 仍然不写接口（没有可复用的模块面）。
-coverageResult : OwnerIndex -> List String -> List String -> List ModuleState -> DtProgram -> Check (List ModuleState)
+coverageResult : OwnerIndex -> List String -> List String -> List ElabUnit -> DtProgram -> Check (List ElabUnit)
 coverageResult oi ourNames inherited ifaces prog =
   case firstCoverageIssue oi ourNames inherited ifaces prog of
     Just issue => icInternal "iface: ${issue}"
     Nothing => OkC ifaces
 
-export stateOfPackage : String -> List (String, SourceInfo) -> List (String, String) -> List String -> List ModuleState -> List ModuleState -> List Module -> List Decl -> DtProgram -> (String -> String) -> Check (List ModuleState)
-stateOfPackage pkg sources knownDeps inherited clean prelude modules entryDecls prog norm =
+export elabUnitOfPackage : String -> List (String, SourceInfo) -> List (String, String) -> List String -> List ElabUnit -> List ElabUnit -> List Module -> List Decl -> DtProgram -> (String -> String) -> Check (List ElabUnit)
+elabUnitOfPackage pkg sources knownDeps inherited clean prelude modules entryDecls prog norm =
   let
     ourModules = moduleTopoOrder (filter (\m => modulePackageOf m == pkg) modules)
     declModules = map (unitOwnersOfModuleWith prelude clean) modules
@@ -874,13 +876,13 @@ stateOfPackage pkg sources knownDeps inherited clean prelude modules entryDecls 
     parts = progPartsOf oi prog
     ourNames = map moduleNameOf ourModules
   in Vunac.Base.Check.bind
-    (statesGo pkg parts prog sources knownDeps clean norm ourModules)
+    (elabUnitsGo pkg parts prog sources knownDeps clean norm ourModules)
     (\res => coverageResult oi ourNames inherited (firstOf res) prog)
 
 -- ---------------------------------------------------------------
 -- 单模块接口（LSP 增量写回）
 -- ---------------------------------------------------------------
--- 与 `stateOfPackage` 同一套归属 / 接口哈希 / 覆盖性语义，只构造 `name` 这一个模块的
+-- 与 `elabUnitOfPackage` 同一套归属 / 接口哈希 / 覆盖性语义，只构造 `name` 这一个模块的
 -- 摘要（LSP 每次请求只精化当前模块，写回也只写它）。
 --   - `clean`：包内其余已判干净的模块记录（原样参与覆盖性检查，不重算）；
 --   - `knownDeps`：依赖包模块的接口哈希表（调用方从依赖 manifest 汇总）；
@@ -900,10 +902,10 @@ sameOwner mod Nothing = False
 ownedByModule : OwnerIndex -> String -> String -> Bool
 ownedByModule oi name artifact = sameOwner name (globalOwnerOf oi artifact)
 
-moduleCoverageOk : OwnerIndex -> List String -> String -> DtProgram -> ModuleState -> Bool
+moduleCoverageOk : OwnerIndex -> List String -> String -> DtProgram -> ElabUnit -> Bool
 moduleCoverageOk oi inherited name prog mi =
   let
-    present = stateNamesOf mi
+    present = elabUnitNamesOf mi
   in allOwnedPresent oi inherited name (artifactNamesOf prog) present
 
 allOwnedPresent : OwnerIndex -> List String -> String -> List String -> List String -> Bool
@@ -916,8 +918,8 @@ allOwnedPresent oi inherited name (a :: rest) present =
   else
     memName a present && allOwnedPresent oi inherited name rest present
 
-export stateOfModule : String -> SourceInfo -> List (String, String) -> List String -> List ModuleState -> List ModuleState -> List Module -> DtProgram -> (String -> String) -> String -> Check ModuleState
-stateOfModule pkg si knownDeps inherited clean prelude modules prog norm name =
+export elabUnitOfModule : String -> SourceInfo -> List (String, String) -> List String -> List ElabUnit -> List ElabUnit -> List Module -> DtProgram -> (String -> String) -> String -> Check ElabUnit
+elabUnitOfModule pkg si knownDeps inherited clean prelude modules prog norm name =
   let
     ourModules = moduleTopoOrder (filter (\m => modulePackageOf m == pkg) modules)
     declModules = map (unitOwnersOfModuleWith prelude clean) modules
@@ -930,9 +932,9 @@ stateOfModule pkg si knownDeps inherited clean prelude modules prog norm name =
     Nothing => icInternal "iface: module ${name} is not part of the checked package"
     Just m =>
       let
-        mi0 = mkStateBase (argRigsOfProgram prog) pkg parts prog [(name, si)] [] norm m
-        tbl = append knownDeps $ map (\x => (msNameOf x, msIfaceHashOf x)) $ append clean [mi0]
-        mi = finishState tbl [] m mi0
+        mi0 = mkElabUnitBase (argRigsOfProgram prog) pkg parts prog [(name, si)] [] norm m
+        tbl = append knownDeps $ map (\x => (euNameOf x, euIfaceHashOf x)) $ append clean [mi0]
+        mi = finishElabUnit tbl [] m mi0
       in Vunac.Base.Check.bind (preparedForModule m) (
           \prep =>
             let
@@ -940,9 +942,9 @@ stateOfModule pkg si knownDeps inherited clean prelude modules prog norm name =
             in if moduleCoverageOk oi inherited name prog miP then OkC miP else icInternal "iface: module ${name} has uncovered artifacts"
         )
 
-export moduleNamesOf : List ModuleState -> List String
+export moduleNamesOf : List ElabUnit -> List String
 moduleNamesOf [] = []
-moduleNamesOf (m :: rest) = msNameOf m :: moduleNamesOf rest
+moduleNamesOf (m :: rest) = euNameOf m :: moduleNamesOf rest
 
 -- | `SourceInfo`：路径 / 源内容摘要 / mtime / size（全部参与载荷 roundtrip）。
 export encSourceInfo : SourceInfo -> List String -> List String
@@ -963,25 +965,25 @@ decDepPair fuel c =
     (decStr (fuel - 1) c)
     (\n, b1 => thenPair (decStr (fuel - 1) b1) (\h, b2 => Just ((n, h), b2)))
 
--- | `ModuleState` 的规范编码（字段顺序 = record 声明顺序）。
-encModuleStatePayload : ModuleState -> List String -> List String
-encModuleStatePayload m acc =
+-- | `ElabUnit` 的规范编码（字段顺序 = record 声明顺序）。
+encElabUnitPayload : ElabUnit -> List String -> List String
+encElabUnitPayload m acc =
   encStr
-    m.msName
-    (encStr m.msPackage $ encSourceInfo m.msSource $ encStr m.msIfaceHash $ encList encDepPair m.msDepHashes $ encList encImport m.msImports $ encList encImport m.msImplicitImports $ encList encExportEntry m.msExports $ encList encFixity m.msFixities $ encList encMacroDecl m.msMacros $ encList encRecordMeta m.msRecords $ encList encDecl m.msPrepared $ encCachedProgram m.msCached $ encList encDefLoc m.msDefLocs $ encList encDepPair m.msDocs acc)
+    m.euName
+    (encStr m.euPackage $ encSourceInfo m.euSource $ encStr m.euIfaceHash $ encList encDepPair m.euDepHashes $ encList encImport m.euImports $ encList encImport m.euImplicitImports $ encList encExportEntry m.euExports $ encList encFixity m.euFixities $ encList encMacroDecl m.euMacros $ encList encRecordMeta m.euRecords $ encList encDecl m.euPrepared $ encCachedProgram m.euCached $ encList encDefLoc m.euDefLocs $ encList encDepPair m.euDocs acc)
 
--- | `ModuleState` 载荷字节（落盘用）。
-export encModuleStateAt : ModuleState -> List String -> List String
-encModuleStateAt = encModuleStatePayload
+-- | `ElabUnit` 载荷字节（落盘用）。
+export encElabUnitAt : ElabUnit -> List String -> List String
+encElabUnitAt = encElabUnitPayload
 
-export encModuleState : ModuleState -> String
-encModuleState m = encTop encModuleStatePayload m
+export encElabUnit : ElabUnit -> String
+encElabUnit m = encTop encElabUnitPayload m
 
-export decModuleStateAt : Int -> Cur -> Maybe (ModuleState, Cur)
-decModuleStateAt = decModuleStatePayload
+export decElabUnitAt : Int -> Cur -> Maybe (ElabUnit, Cur)
+decElabUnitAt = decElabUnitPayload
 
-decModuleStatePayload : Int -> Cur -> Maybe (ModuleState, Cur)
-decModuleStatePayload fuel c =
+decElabUnitPayload : Int -> Cur -> Maybe (ElabUnit, Cur)
+decElabUnitPayload fuel c =
   do
     p1 <- decStr (fuel - 1) c
     p2 <- decStr (fuel - 1) (secondOf p1)
@@ -999,10 +1001,10 @@ decModuleStatePayload fuel c =
     p13 <- decList decDefLoc (fuel - 1) (secondOf p12)
     p14 <- decList decDepPair (fuel - 1) (secondOf p13)
     pure
-      (ModuleState (firstOf p1) (firstOf p2) (firstOf p3) (firstOf p4) (firstOf p5) (firstOf p6) (firstOf p7) (firstOf p8) (firstOf p9) (firstOf p9b) (firstOf p10) (firstOf p11) (firstOf p12) (firstOf p13) (firstOf p14), secondOf p14)
+      (ElabUnit (firstOf p1) (firstOf p2) (firstOf p3) (firstOf p4) (firstOf p5) (firstOf p6) (firstOf p7) (firstOf p8) (firstOf p9) (firstOf p9b) (firstOf p10) (firstOf p11) (firstOf p12) (firstOf p13) (firstOf p14), secondOf p14)
 
-export decModuleStateComplete : String -> Maybe ModuleState
-decModuleStateComplete s =
-  case decModuleStatePayload (strLength s) (curOf s) of
+export decElabUnitComplete : String -> Maybe ElabUnit
+decElabUnitComplete s =
+  case decElabUnitPayload (strLength s) (curOf s) of
     Nothing => Nothing
     Just (m, rest) => if curAtEnd rest then Just m else Nothing

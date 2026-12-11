@@ -140,7 +140,7 @@ buildIdForEff ctx =
 -- `ifaceHash` 快照。地址只由源码与 manifest 决定，任何消费者都能现场算。
 --
 -- 取舍：依赖源码里的注释变化也会换依赖方地址（多一次未命中）；这换来不再维护一套身份/
--- 覆盖记录：模块状态按固定路径落 `<pkg>/.vuna`（域名 `module-state`），对象库只留取包对象。
+-- 覆盖记录：精化单元按固定路径落 `<pkg>/.vuna`（域名 `elab-unit`），对象库只留取包对象。
 manifestIdentityOf : Member nFs FsOp r => Root -> Int -> Eff r (String, String)
 manifestIdentityOf root h =
   do

@@ -18,7 +18,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c '[ -d \"$TMPDIR/lib/.vuna/modules\" ] && [ ! -d \"$TMPDIR/lib/.vuna/core\" ] && [ ! -e \"$TMPDIR/lib/.output\" ]'"]
+exec = ["sh", "-c", "sh -c '[ -d \"$TMPDIR/lib/.vuna/elab\" ] && [ ! -d \"$TMPDIR/lib/.vuna/core\" ] && [ ! -e \"$TMPDIR/lib/.output\" ]'"]
 merge = true
 timeout = 300
 exit = 0

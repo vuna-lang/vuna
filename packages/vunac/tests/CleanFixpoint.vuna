@@ -54,7 +54,7 @@ externalDepChain : Bool
 externalDepChain =
   let
     clean = cleanFixpoint 4 [("ext", "he")] [iface "a" [("b", "hb")], iface "b" [("ext", "he")]] []
-    names = map msNameOf clean
+    names = map euNameOf clean
   in length names == 2 && memName "a" names && memName "b" names
 
 selfCycleRejects : Bool
@@ -63,12 +63,12 @@ selfCycleRejects =
     clean = cleanFixpoint 4 [] [iface "a" [("a", "ha")]] []
   in length clean == 0
 
-namesOf : List ModuleState -> List String
-namesOf ms = map msNameOf ms
+namesOf : List ElabUnit -> List String
+namesOf ms = map euNameOf ms
 
-iface : String -> List (String, String) -> ModuleState
+iface : String -> List (String, String) -> ElabUnit
 iface name deps =
-  ModuleState
+  ElabUnit
     name
     "pkg"
     (SourceInfo name "" 0 0)

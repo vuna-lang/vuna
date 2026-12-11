@@ -55,7 +55,7 @@ out-equals = "[]"
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "find \"$VUNA_PKG_STATE/modules\" -type f 2>/dev/null | grep -q ."]
+exec = ["sh", "-c", "find \"$VUNA_PKG_STATE/elab\" -type f 2>/dev/null | grep -q ."]
 merge = true
 timeout = 300
 exit = 0

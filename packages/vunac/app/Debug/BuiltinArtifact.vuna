@@ -1,6 +1,6 @@
 -- | `vunac` 的备用入口：把 `packages/core` 的精化产物生成为 Vuna 模块。
 --
--- 产物是 `ModuleState` 的规范编码（`encModuleState`）：它随编译器二进制分发，冷启动时
+-- 产物是 `ElabUnit` 的规范编码（`encElabUnit`）：它随编译器二进制分发，冷启动时
 -- 直接解码成已精化的内建模块，不再 parse / resolve / elab `Core.vuna`。生成物与
 -- `packages/core/lib/Core.vuna` 的同步由 `checks.vuna-builtin-artifact` 校验。
 --
@@ -67,7 +67,7 @@ toolError msg =
     _ <- consolePrint "error: ${msg}\n"
     pure 1
 
--- | 生成产物：精化 `pkgDir`，取 `Core` 模块状态，换成逻辑源信息 + docstring 后写模块。
+-- | 生成产物：精化 `pkgDir`，取 `Core` 精化单元，换成逻辑源信息 + docstring 后写模块。
 runBuiltinArtifact : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nClock ClockOp r => String -> String -> Eff r Int
 runBuiltinArtifact pkgDir outFile =
   do
@@ -88,18 +88,18 @@ runBuiltinArtifact pkgDir outFile =
                     do
                       ifacesR <- ifacesForContextEff ctx
                       case ifacesR of
-                        Nothing => toolError "builtin-artifact: cannot read module states for ${pkgDir}"
+                        Nothing => toolError "builtin-artifact: cannot read elab units for ${pkgDir}"
                         Just ifaces =>
                           case findState "Core" ifaces of
                             Nothing => toolError "builtin-artifact: package does not export module Core"
                             Just st => buildArtifact pkgDir outFile st
 
 -- | 按模块名找状态。
-findState : String -> List ModuleState -> Maybe ModuleState
+findState : String -> List ElabUnit -> Maybe ElabUnit
 findState _ [] = Nothing
-findState name (st :: rest) = if msNameOf st == name then Just st else findState name rest
+findState name (st :: rest) = if euNameOf st == name then Just st else findState name rest
 
-buildArtifact : Member nFs FsOp r, Member nConsole ConsoleOp r => String -> String -> ModuleState -> Eff r Int
+buildArtifact : Member nFs FsOp r, Member nConsole ConsoleOp r => String -> String -> ElabUnit -> Eff r Int
 buildArtifact pkgDir outFile st =
   do
     src <- fsReadFile (coreSourcePath pkgDir)
@@ -107,11 +107,11 @@ buildArtifact pkgDir outFile st =
       digest = contentAddress src
       docs = docsOfSource src
       st2 = withLogicalArtifact digest docs st
-      payload = encModuleState st2
-    in case decModuleStateComplete payload of
+      payload = encElabUnit st2
+    in case decElabUnitComplete payload of
       Nothing => toolError "builtin-artifact: encoded payload does not decode"
       Just back =>
-        if encModuleState back == payload then
+        if encElabUnit back == payload then
           do
             _ <- fsWriteFileAtomic outFile (renderModule digest payload)
             _ <- consolePrint "wrote ${outFile}\n"
@@ -124,12 +124,12 @@ coreSourcePath : String -> String
 coreSourcePath pkgDir = "${pkgDir}/lib/Core.vuna"
 
 -- | 换成逻辑源信息、日志文件名与 docstring。
-withLogicalArtifact : String -> List (String, String) -> ModuleState -> ModuleState
+withLogicalArtifact : String -> List (String, String) -> ElabUnit -> ElabUnit
 withLogicalArtifact digest docs st =
   let
     st1 = setSourceInfo (SourceInfo coreLogicalPath digest 0 0) st
-    locs = map defLocFile (msDefLocsOf st1)
-    st2 = { st1 | msCached = scrubSpans (msCachedOf st1) }
+    locs = map defLocFile (euDefLocsOf st1)
+    st2 = { st1 | euCached = scrubSpans (euCachedOf st1) }
   in setDocs docs (setDefLocs locs st2)
 
 -- | 载荷里的 span 只保留行号，文件换成逻辑名（产物不能含构建路径）。
@@ -171,7 +171,7 @@ scrubMethodSpan (n, sp) = (n, scrubSpan sp)
 defLocFile : (String, String, Int) -> (String, String, Int)
 defLocFile (name, _, line) = (name, coreLogicalPath, line)
 
--- | 从源码的 docstring 表生成 `msDocs`：`""` 是模块头，成员键用 `父名.成员名`。
+-- | 从源码的 docstring 表生成 `euDocs`：`""` 是模块头，成员键用 `父名.成员名`。
 docsOfSource : String -> List (String, String)
 docsOfSource src =
   case parseSource coreLogicalPath src of
@@ -205,7 +205,7 @@ renderModule digest payload =
     ++ "-- | 语言内建层 `Core` 的精化产物（构建期生成，不要手改）。\n"
     ++ "-- 生成：`vunac builtin-artifact --pkg packages/core --out packages/vunac/lib/Vunac/Builtin/CoreState.vuna`。\n"
     ++ "export coreStateCodec : String\n"
-    ++ "coreStateCodec = \"module-state 2\"\n"
+    ++ "coreStateCodec = \"elab-unit 1\"\n"
     ++ "\n"
     ++ "export coreStateSrcDigest : String\n"
     ++ "coreStateSrcDigest = \"${digest}\"\n"
