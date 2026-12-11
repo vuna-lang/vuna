@@ -1,0 +1,7 @@
+module Probe where
+
+import Base
+import Test.Case
+
+export cases : List Case
+cases = 0

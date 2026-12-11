@@ -32,6 +32,8 @@ cases = [
   "compiler/monad/",
   "compiler/elab_perf/",
   "compiler/session_warn/",
+  "compiler/type_ok/",
+  "compiler/run_ok/",
 ]
 
 [feature.diagnostics]
@@ -39,12 +41,6 @@ cases = [
   "compiler/err/",
   "compiler/warn_err/",
   "compiler/type_err/",
-]
-
-[feature.typed-surface]
-cases = [
-  "compiler/typed_ok/",
-  "compiler/type_ok/",
 ]
 
 [feature.effects]

@@ -190,7 +190,7 @@ unknownCommand cmds arg =
     _ <- consolePrint (unknownCommandText cmds arg)
     pure 2
 
--- | 内部：裸 flag（`vuna --typed` 这类）转给编译器插件——已删 flag 的提示真源在它那里。
+-- | 内部：裸 flag（`vuna --dt` 这类）转给编译器插件——已删 flag 的提示真源在它那里。
 compilerFallback : List Plugin -> List String -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, StdinOp, TtyOp] Int
 compilerFallback plugins args =
   case findByDomain "compiler" plugins of

@@ -24,6 +24,4 @@ removedFlagHint flag =
     Just "pass OUTDIR positionally to compile; build accepts --out DIR"
   else if flag == dashFlag "no-typecheck" then
     Just "checking is always enabled"
-  else if flag == dashFlag "typecheck" then
-    Just "checking is always enabled"
-  else if flag == dashFlag "typed" then Just "DT is the only path" else Nothing
+  else if flag == dashFlag "typecheck" then Just "checking is always enabled" else Nothing

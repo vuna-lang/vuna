@@ -1,0 +1,136 @@
+-- 摘要擦除位残 meta 的冻结（gh#136 方案 B）：
+--   * 冻结只依赖「模块名 + 结构」：同一结构、不同原始编号得到同一组 id；
+--   * 冻结 id 是负编号，与 fresh（从 0 起）不相交；
+--   * 不同模块的段不重叠，重复冻结幂等；
+--   * 只擦除位置允许残留 meta：读侧校验据此放行冻结后的 body、拒绝运行时位置的 meta。
+-- 用例直接调 `Driver.Cache.freezeCachedProgram`，不经过语言表面。
+module MetaFreeze where
+
+import Base
+import Vunac.Base.Check
+import Vunac.Core.Term
+import Vunac.Driver.Cache
+import Vunac.Elab.Types
+import Vunac.Elab.Meta
+import Test.Case
+import Test.Env
+import Test.Expect
+
+-- | @name meta-freeze/all-frozen
+export case_meta_freeze_all_frozen : Test.Case.TestFn
+case_meta_freeze_all_frozen = check (expectTrue "all-frozen" (allFrozenOk) "")
+
+-- | @name meta-freeze/structure-stable
+export case_meta_freeze_structure_stable : Test.Case.TestFn
+case_meta_freeze_structure_stable = check (expectTrue "structure-stable" (structureStableOk) "")
+
+-- | @name meta-freeze/module-disjoint
+export case_meta_freeze_module_disjoint : Test.Case.TestFn
+case_meta_freeze_module_disjoint = check (expectTrue "module-disjoint" (moduleDisjointOk) "")
+
+-- | @name meta-freeze/idempotent
+export case_meta_freeze_idempotent : Test.Case.TestFn
+case_meta_freeze_idempotent = check (expectTrue "idempotent" (idempotentOk) "")
+
+-- | @name meta-freeze/erased-body-valid
+export case_meta_freeze_erased_body_valid : Test.Case.TestFn
+case_meta_freeze_erased_body_valid = check (expectTrue "erased-body-valid" (erasedBodyValidOk) "")
+
+-- | @name meta-freeze/runtime-meta-invalid
+export case_meta_freeze_runtime_meta_invalid : Test.Case.TestFn
+case_meta_freeze_runtime_meta_invalid =
+  check (expectTrue "runtime-meta-invalid" (runtimeMetaInvalidOk) "")
+
+-- 探针覆盖 TCon / TMk / TRecord / TProj / TRecUpd / TCase / TIf：冻结必须遍历全部构造子，
+-- 漏一个就让该位置的残 meta 留在非负区间。`at` 是编号偏移（校验「与原始编号无关」）。
+probeArgsAt : Int -> List (Term, Rig)
+probeArgsAt at =
+  [
+    (TMk "m" [(TMeta (at + 0), Rig0), (TRecord "r" [(TMeta (at + 1), Rig0)], Rig1)], Rig1),
+    (TProj (TMeta (at + 2)) "c" [] 0 1, Rig1),
+    (TRecUpd (TMeta (at + 3)) "c" [("f", Rig1)] [0] (TMeta (at + 4)), Rig1),
+    (TCase (TMeta (at + 5)) [CaseAlt "k" [binderOfPair ("b", Rig1)] (TMeta (at + 6))], Rig1),
+    (TIf (TMeta (at + 7)) (TMeta (at + 8)) (TMeta (at + 9)), Rig1)
+  ]
+
+probeCpAt : Int -> CachedProgram
+probeCpAt at =
+  CachedProgram
+    []
+    [DtDef "x" (TType (levelOfInt 0)) (TCon "x" (probeArgsAt at)) Nothing]
+    []
+    []
+    []
+    []
+
+defMetas : DtDef -> List Int
+defMetas d =
+  case dtDefBody d of
+    Just b => termMetasAll b
+    Nothing => []
+
+metasOfCp : CachedProgram -> List Int
+metasOfCp cp = concatMap defMetas (cachedDefs cp)
+
+memInt : Int -> List Int -> Bool
+memInt m [] = False
+memInt m (x :: rest) = m == x || memInt m rest
+
+hasDup : List Int -> Bool
+hasDup [] = False
+hasDup (x :: rest) = memInt x rest || hasDup rest
+
+allFrozen : List Int -> Bool
+allFrozen [] = True
+allFrozen (x :: rest) = isFrozenMeta x && allFrozen rest
+
+allFrozenOk : Bool
+allFrozenOk =
+  let
+    ms = metasOfCp (freezeCachedProgram "Dep.A" (probeCpAt 0))
+  in allFrozen ms && length ms == 10 && not (hasDup ms)
+
+structureStableOk : Bool
+structureStableOk =
+  metasOfCp (freezeCachedProgram "Dep.A" (probeCpAt 0))
+    == metasOfCp (freezeCachedProgram "Dep.A" (probeCpAt 1000))
+
+moduleDisjointOk : Bool
+moduleDisjointOk =
+  let
+    a = metasOfCp (freezeCachedProgram "Dep.A" (probeCpAt 0))
+    b = metasOfCp (freezeCachedProgram "Dep.B" (probeCpAt 0))
+  in length (filter (\m => memInt m b) a) == 0
+
+idempotentOk : Bool
+idempotentOk =
+  metasOfCp (freezeCachedProgram "Dep.A" (freezeCachedProgram "Dep.A" (probeCpAt 0)))
+    == metasOfCp (freezeCachedProgram "Dep.A" (probeCpAt 0))
+
+-- 擦除实参（Rig0）里的冻结 meta 允许保留在 def body 里。
+erasedBodyValidOk : Bool
+erasedBodyValidOk =
+  let
+    cp =
+      CachedProgram
+        []
+        [DtDef "e" (TType (levelOfInt 0)) (TCon "x" [(TMeta 0, Rig0)]) Nothing]
+        []
+        []
+        []
+        []
+  in cachedProgramValid (freezeCachedProgram "Dep.A" cp)
+
+-- 运行时位置（Rig1）的 meta 一律不可用——冻结不改变这条安全阀。
+runtimeMetaInvalidOk : Bool
+runtimeMetaInvalidOk =
+  let
+    cp =
+      CachedProgram
+        []
+        [DtDef "e" (TType (levelOfInt 0)) (TApp (TGlobal "g") (TMeta 0) Rig1 spanEmpty) Nothing]
+        []
+        []
+        []
+        []
+  in not (cachedProgramValid (freezeCachedProgram "Dep.A" cp))

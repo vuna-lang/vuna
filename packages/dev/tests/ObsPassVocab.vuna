@@ -1,0 +1,25 @@
+-- pass 事件名由 `Vuna.Ir.PassTable.allPassNames` 生成：表内名字必须被 `validate` 接受，
+-- 表外 `vuna.pass.*` 不再被前缀放行。
+module ObsPassVocab where
+
+import Base
+import Vuna.Dev.Obs.Types
+import Vuna.Ir.PassTable
+import Test.Case
+import Test.Env
+import Test.Expect
+
+-- | @name obs-pass-vocab/pass-events-known
+export case_obs_pass_vocab_pass_events_known : Test.Case.TestFn
+case_obs_pass_vocab_pass_events_known =
+  check (expectTrue "pass-events-known" (allKnown (map passEventName allPassNames)) "")
+
+-- | @name obs-pass-vocab/unknown-pass-rejected
+export case_obs_pass_vocab_unknown_pass_rejected : Test.Case.TestFn
+case_obs_pass_vocab_unknown_pass_rejected =
+  check
+    (expectTrue "unknown-pass-rejected" (not (isKnownVunaEventName "vuna.pass.not-a-real-pass")) "")
+
+allKnown : List String -> Bool
+allKnown [] = True
+allKnown (n :: rest) = isKnownVunaEventName n && allKnown rest

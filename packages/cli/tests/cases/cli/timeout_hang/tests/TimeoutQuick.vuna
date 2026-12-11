@@ -1,0 +1,21 @@
+module TimeoutQuick where
+
+import Base
+import Base.Data.Unit
+import Base.Effect.Core
+import Base.Effect.Clock
+import Test.Case
+import Test.Env
+import Test.Expect
+
+sleepMicros : Int -> Eff [ClockOp] Int
+sleepMicros n = clockSleepMicros n
+
+-- | @name timeout/quick
+export case_timeout_quick : Test.Case.TestFn
+case_timeout_quick =
+  (
+    do
+      _ <- runScoped (scope (sleepMicros 1000))
+      check (expectTrue "quick" True "")
+  )

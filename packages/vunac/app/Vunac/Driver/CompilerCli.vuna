@@ -1474,8 +1474,8 @@ checkPackageWithFixes pkg wantWarnings scopes o passes =
 -- ---------------------------------------------------------------
 -- check --tests
 -- ---------------------------------------------------------------
--- `vuna test` 的包内用例只有 `tests/Typed/*.vuna`；`tests/cases`、`tests/Support`
--- 等辅助目录不直接检查，它们由用例的 import 闭包按需加载。
+-- `vuna test` 的模块 case 必须位于模块名路径（每段大写开头）下；`cases/` 等小写目录
+-- 只承载 `case.toml` 与之下的夹具，不直接检查。模块 case 用测试上下文检查。
 checkDirExists : Member nFs FsOp r => String -> Eff r Bool
 checkDirExists path =
   do
@@ -1491,17 +1491,70 @@ collectCheckTestSources pkg =
     testDir = "${packageDir pkg}/tests"
   in do
     hasTest <- checkDirExists testDir
-    if not hasTest then
-      pure []
-    else
-      do
-        hasTyped <- checkDirExists "${testDir}/Typed"
-        if hasTyped then
-          do
-            typedNames <- fsReadDir "${testDir}/Typed"
-            pure $ map (\n => "${testDir}/Typed/${n}") $ filter isVunaName typedNames
+    if not hasTest then pure [] else collectTestDir testDir testWalkFuel
+
+-- | 内部：目录遍历燃料（与 `Vunac.Base.Walk` 同口径）。
+testWalkFuel : Int
+testWalkFuel = 1048576
+
+-- | 内部：燃料耗尽硬失败。
+testWalkExhausted : String -> a
+testWalkExhausted what = prim_fail "vuna: internal: ${what} fuel exhausted"
+
+-- | 内部：一个目录；有 `case.toml` 的子树归该 case，不再检查。
+collectTestDir : Member nFs FsOp r => String -> Int -> Eff r (List String)
+collectTestDir dir fuel =
+  if fuel <= 0 then
+    testWalkExhausted "check --tests"
+  else
+    do
+      hasCase <- fsFileExists "${dir}/case.toml"
+      if hasCase then
+        pure []
+      else
+        do
+          names <- fsReadDir dir
+          collectTestNames dir (fuel - 1) names
+
+-- | 内部：逐条目收集模块 case；小写目录不进入（模块名路径不成立）。
+collectTestNames : Member nFs FsOp r => String -> Int -> List String -> Eff r (List String)
+collectTestNames _ _ [] = pure []
+collectTestNames dir fuel (name :: rest) =
+  if fuel <= 0 then
+    testWalkExhausted "check --tests"
+  else if startsWith "." name then
+    collectTestNames dir (fuel - 1) rest
+  else
+    let
+      path = "${dir}/${name}"
+    in do
+      isDir <- checkDirExists path
+      if isDir then
+        if not (startsUpper name) then
+          collectTestNames dir (fuel - 1) rest
         else
-          pure []
+          do
+            hasPkg <- fsFileExists "${path}/vuna.toml"
+            if hasPkg then
+              collectTestNames dir (fuel - 1) rest
+            else
+              do
+                here <- collectTestDir path (fuel - 1)
+                there <- collectTestNames dir (fuel - 1) rest
+                pure (append here there)
+      else if isVunaName name then
+        do
+          there <- collectTestNames dir (fuel - 1) rest
+          pure (path :: there)
+      else
+        collectTestNames dir (fuel - 1) rest
+
+-- | 内部：目录名是否以大写字母开头（模块名路径的第一段）。
+startsUpper : String -> Bool
+startsUpper name =
+  let
+    c = substring (natFromInt 0) (natFromInt 1) name
+  in c /= "" && c >= "A" && c <= "Z"
 
 checkTestSources : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> List String -> Int -> CliOpts -> Eff r (Int, CliOpts)
 checkTestSources _ [] code o = pure (code, o)

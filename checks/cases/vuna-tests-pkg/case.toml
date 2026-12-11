@@ -5,7 +5,7 @@ tags = ["kind:test", "always", "only:nightly"]
 weight = 300
 requires = ["vuna", "seed"]
 env = { VUNA_TEST_JOBS = "1" }
-description = "包内 typed / sidecar 测试（按耗时自动分片）"
+description = "包内模块 case / sidecar 测试（按耗时自动分片）"
 
 [pkg]
 costs = ["fast", "standard"]

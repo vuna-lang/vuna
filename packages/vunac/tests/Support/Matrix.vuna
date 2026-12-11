@@ -1,4 +1,4 @@
--- | typed 用例的矩阵标签（与 `Test.App.Matrix.labelsOf` 同口径的本地映射）。
+-- | 模块 case 的矩阵标签（与 `Test.App.Matrix.labelsOf` 同口径的本地映射）。
 module Support.Matrix where
 
 import Base

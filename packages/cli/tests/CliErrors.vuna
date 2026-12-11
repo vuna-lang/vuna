@@ -1,0 +1,275 @@
+-- | CLI 错误层 / 参数模型 / doc [export] 回归。
+module CliErrors where
+
+import Base
+import Base.Data.Bool
+import Base.Data.Int
+import Base.Data.List
+import Base.Data.Maybe
+import Base.Data.String
+import Base.Effect.Core
+import Test.Case as TCase
+import Test.Command as Command
+import Test.Env
+import Test.Expect
+import Test.Observe
+
+-- | @cost slow
+-- | @name cli/errors
+-- | @tag area:toolchain
+-- | @tag area:tests
+export case_cli_errors : TCase.TestFn
+case_cli_errors = body
+
+body : Eff [TestActionOp, TestEnv] Unit
+body =
+  do
+    repo <- Command.repoRoot
+    root <- Command.caseDir "cli-errors"
+    _ <- hostEnsureDir root
+    fmtSection root repo
+    mapSection root
+    docSection root repo
+    genSection root
+    inputSection root
+    flagSection root
+
+-- ---------------------------------------------------------------
+-- 1) fmt
+-- ---------------------------------------------------------------
+fmtSection : String -> String -> Eff [TestActionOp, TestEnv] Unit
+fmtSection root repo =
+  do
+    let notws = "${root}/notws"
+    let nosrc = "${root}/nosrc"
+    let afile = "${root}/afile"
+    _ <- hostEnsureDir notws
+    _ <- hostEnsureDir nosrc
+    _ <- hostEnsureDir afile
+    _ <- hostWriteFile "${nosrc}/vuna.toml" "[package]\nname = \"nosrc\"\n"
+    _ <- hostWriteFile "${afile}/plain.txt" "not a directory\n"
+    outside <- runIn notws "fmt" "fmt" []
+    Command.checkObs outside [EExit 2, EContains "not inside a vuna workspace"]
+    missing <- runIn root "fmt" "fmt" ["${root}/no-such-file.vuna"]
+    Command.checkObs missing [EExit 2, EContains "no such file"]
+    noSrc <- runIn nosrc "fmt" "fmt" []
+    Command.checkObs noSrc [EExit 2, EContains "no vuna sources found"]
+    let fmtws = "${root}/fmtws"
+    _ <- hostEnsureDir "${fmtws}/lib"
+    _ <- hostWriteFile "${fmtws}/vuna.toml" "[package]\nname = \"fmtws\"\n"
+    _ <- hostWriteFile "${fmtws}/lib/A.vuna" "x : Int\nx   =   1\n"
+    default <- runIn fmtws "fmt" "fmt" []
+    Command.checkObs default [EExit 0]
+    aText <- readText "${fmtws}/lib/A.vuna"
+    Command.checkObs (textObs aText) [EContains "x = 1"]
+    clean <- runIn fmtws "fmt" "fmt" ["--check"]
+    Command.checkObs clean [EExit 0]
+    _ <- hostWriteFile "${fmtws}/lib/B.vuna" "y : Int\ny    =   2\n"
+    dirty <- runIn fmtws "fmt" "fmt" ["--check"]
+    Command.checkObs dirty [EExit 1, EContains "would reformat"]
+    mixed root
+    batch root
+
+-- | 内部：混批——坏文件不阻断、报告保序。
+mixed : String -> Eff [TestActionOp, TestEnv] Unit
+mixed root =
+  do
+    let dir = "${root}/fmtmix"
+    _ <- hostEnsureDir "${dir}/lib"
+    _ <- hostWriteFile "${dir}/vuna.toml" "[package]\nname = \"fmtmix\"\n"
+    _ <- hostWriteFile "${dir}/lib/A.vuna" "a : Int\na = 1\n"
+    _ <- hostWriteFile "${dir}/lib/B.vuna" "b : Int\nb    =   2\n"
+    _ <- hostWriteFile "${dir}/lib/C.vuna" "c : Int\nc = (\n"
+    _ <- hostWriteFile "${dir}/lib/D.vuna" "d : Int\nd   =   4\n"
+    check <- runIn dir "fmt" "fmt" ["--check", "lib"]
+    Command.checkObs
+      check
+      [EExit 1, EContains "would reformat: lib/B.vuna", EContains "error: lib/C.vuna:", EContains "would reformat: lib/D.vuna", EContains "2 file(s) need formatting"]
+    Command.checkObs (textObs (reportOrder check.obsOut)) [EText "lib/B.vuna lib/C.vuna lib/D.vuna"]
+    write <- runIn dir "fmt" "fmt" ["lib"]
+    Command.checkObs write [EExit 1]
+    bText <- readText "${dir}/lib/B.vuna"
+    dText <- readText "${dir}/lib/D.vuna"
+    Command.checkObs (textObs bText) [EContains "b = 2"]
+    Command.checkObs (textObs dText) [EContains "d = 4"]
+
+-- | 内部：跨批（260 个文件）。
+batch : String -> Eff [TestActionOp, TestEnv] Unit
+batch root =
+  do
+    let dir = "${root}/fmtbatch"
+    _ <- hostEnsureDir "${dir}/lib"
+    _ <- hostWriteFile "${dir}/vuna.toml" "[package]\nname = \"fmtbatch\"\n"
+    writeBatch dir 0 260
+    check <- runIn dir "fmt" "fmt" ["--check", "lib"]
+    Command.checkObs
+      check
+      [EExit 1, EContains "would reformat: lib/F258.vuna", EContains "1 file(s) need formatting"]
+
+-- | 内部：写 260 个文件，258 号是脏的。
+writeBatch : String -> Int -> Int -> Eff [TestActionOp, TestEnv] Unit
+writeBatch dir i limit =
+  if i >= limit then
+    pure MkUnit
+  else
+    do
+      let text = if i == 258 then "x${strFromInt i} : Int\nx${strFromInt i}    =   ${strFromInt i}\n" else "x${strFromInt i} : Int\nx${strFromInt i} = ${strFromInt i}\n"
+      _ <- hostWriteFile "${dir}/lib/F${strFromInt i}.vuna" text
+      writeBatch dir (i + 1) limit
+
+-- | 内部：报告里 `would reformat` / `error` 行的文件顺序。
+reportOrder : String -> String
+reportOrder text = join " " (mapMaybe orderLine (split "\n" text))
+
+-- | 内部：抽一行里的文件路径。
+orderLine : String -> Maybe String
+orderLine line =
+  if startsWith "would reformat: " line then
+    Just (substring 16 (byteLength line - 16) line)
+  else if startsWith "error: " line then
+    Just (beforeColon (substring 7 (byteLength line - 7) line))
+  else
+    Nothing
+
+-- | 内部：冒号前的文本。
+beforeColon : String -> String
+beforeColon text =
+  case split ":" text of
+    first :: _ => first
+    [] => text
+
+-- ---------------------------------------------------------------
+-- 2) map / api
+-- ---------------------------------------------------------------
+mapSection : String -> Eff [TestActionOp, TestEnv] Unit
+mapSection root =
+  do
+    let notws = "${root}/notws"
+    m <- runDevIn notws "map" "map" []
+    Command.checkObs m [EExit 2, EContains "not inside a vuna workspace"]
+    a <- runDevIn notws "api" "api" ["Vuna.Cli"]
+    Command.checkObs a [EExit 2, EContains "not inside a vuna workspace"]
+
+-- ---------------------------------------------------------------
+-- 3) doc
+-- ---------------------------------------------------------------
+docSection : String -> String -> Eff [TestActionOp, TestEnv] Unit
+docSection root repo =
+  do
+    let afile = "${root}/afile"
+    let notws = "${root}/notws"
+    removed <- runIn root "doc" "doc" ["--with-comments"]
+    Command.checkObs removed [EExit 2, EContains "has been removed"]
+    missing <- runIn root "doc" "doc" ["${root}/no-such-dir", "${root}/out.md"]
+    Command.checkObs missing [EExit 2, EContains "no such directory"]
+    fileAsDir <- runIn root "doc" "doc" ["${afile}/plain.txt", "${root}/out.md"]
+    Command.checkObs fileAsDir [EExit 2, EContains "not a directory"]
+    empty <- runIn root "doc" "doc" [notws, "${root}/out.md"]
+    Command.checkObs empty [EExit 2, EContains "no vuna sources found"]
+    let fixture = "${repo}/packages/toolchain/tests/cases/doc/01_export"
+    let docpkg = "${root}/docpkg"
+    _ <- hostEnsureDir "${docpkg}/lib"
+    visible <- readText "${fixture}/lib/Visible.vuna"
+    hidden <- readText "${fixture}/lib/Hidden.vuna"
+    _ <-
+      hostWriteFile
+        "${docpkg}/vuna.toml"
+        "[package]\nname = \"docpkg\"\n\n[export]\nmodules = [\"Visible\"]\n\n[dependencies]\nvuna-base = \"${repo}/packages/base\"\n"
+    _ <- hostWriteFile "${docpkg}/lib/Visible.vuna" visible
+    _ <- hostWriteFile "${docpkg}/lib/Hidden.vuna" hidden
+    exportDoc <- runIn root "doc" "doc" [docpkg, "${root}/deep/nested/api.html"]
+    Command.checkObs exportDoc [EExit 0, EContains "(1 modules)"]
+    dtext <- readText "${root}/deep/nested/api.html"
+    Command.checkObs (textObs dtext) [EContains "id='visible'", ENotContains "id='hidden'"]
+    let badexport = "${root}/badexport"
+    _ <- hostEnsureDir "${badexport}/lib"
+    _ <-
+      hostWriteFile
+        "${badexport}/vuna.toml"
+        "[package]\nname = \"badexport\"\n\n[export]\nmodules = [\"Missing.One\"]\n\n[dependencies]\nvuna-base = \"${repo}/packages/base\"\n"
+    _ <-
+      hostWriteFile
+        "${badexport}/lib/Present.vuna"
+        "module Present where\n\nexport p : Int\np = 0\n"
+    bad <- runIn root "doc" "doc" [badexport, "${root}/bad.md"]
+    Command.checkObs bad [EExit 2, EContains "exported module not found"]
+    let docpkg2 = "${root}/docpkg2"
+    _ <- hostEnsureDir "${docpkg2}/lib/Vuna"
+    _ <-
+      hostWriteFile
+        "${docpkg2}/vuna.toml"
+        "[package]\nname = \"docpkg2\"\n\n[dependencies]\nvuna-base = \"${repo}/packages/base\"\n"
+    _ <-
+      hostWriteFile
+        "${docpkg2}/lib/Vuna/Only.vuna"
+        "module Vuna.Only where\n\nexport x : Int\nx = 1\n"
+    defaultOut <- runIn docpkg2 "doc" "doc" []
+    Command.checkObs defaultOut [EExit 0]
+    defaultText <- readText "${docpkg2}/docs/api.html"
+    Command.checkObs (textObs defaultText) [EContains "Vuna.Only"]
+
+-- ---------------------------------------------------------------
+-- 4) gen-errors
+-- ---------------------------------------------------------------
+genSection : String -> Eff [TestActionOp, TestEnv] Unit
+genSection root =
+  do
+    missing <- runDevIn root "errors" "errors" ["gen", "${root}/no-such-root"]
+    Command.checkObs missing [EExit 2, EContains "no such directory"]
+    fileRoot <- runDevIn root "errors" "errors" ["gen", "${root}/afile/plain.txt"]
+    Command.checkObs fileRoot [EExit 2, EContains "not a directory"]
+    let errroot = "${root}/errroot"
+    _ <- hostEnsureDir errroot
+    fresh <- runDevIn root "errors" "errors" ["gen", errroot]
+    Command.checkObs fresh [EExit 0]
+    errors <- readText "${errroot}/docs/.generated/errors.md"
+    Command.checkObs (textObs errors) [EContains "TC_"]
+
+-- ---------------------------------------------------------------
+-- 5) test / lint
+-- ---------------------------------------------------------------
+inputSection : String -> Eff [TestActionOp, TestEnv] Unit
+inputSection root =
+  do
+    t <- runIn root "test" "test" ["${root}/no-such-dir"]
+    Command.checkObs t [EExit 2, EContains "no such directory"]
+    l <- runIn root "lint" "lint" ["${root}/no-such-file.vuna"]
+    Command.checkObs l [EExit 2, EContains "no such file"]
+
+-- ---------------------------------------------------------------
+-- 6) 参数模型
+-- ---------------------------------------------------------------
+flagSection : String -> Eff [TestActionOp, TestEnv] Unit
+flagSection root =
+  do
+    let a = "${root}/fmtws/lib/A.vuna"
+    dup <- runIn root "fmt" "fmt" ["--check", "--check", a]
+    Command.checkObs dup [EExit 2, EContains "duplicate flag"]
+    unknown <- runIn root "fmt" "fmt" ["--bogus", a]
+    Command.checkObs unknown [EExit 2, EContains "unknown flag"]
+    unknownLint <- runIn root "lint" "lint" ["--bogus", a]
+    Command.checkObs unknownLint [EExit 2, EContains "unknown flag"]
+    noValue <- runIn root "lint" "lint" ["--format"]
+    Command.checkObs noValue [EExit 2, EContains "requires a value"]
+    interp <- runIn root "interp" "interp" [a]
+    Command.checkObs interp [EExit 2, EContains "unknown command"]
+    removed <- runIn root "doc" "doc" ["--with-comments"]
+    Command.checkObs removed [EExit 2, EContains "has been removed"]
+
+-- ---------------------------------------------------------------
+-- helpers
+-- ---------------------------------------------------------------
+runIn : String -> String -> String -> List String -> Eff [TestActionOp, TestEnv] Observation
+runIn dir tag command args = Command.runVunaIn dir tag [] Nothing (command :: args)
+
+runDevIn : String -> String -> String -> List String -> Eff [TestActionOp, TestEnv] Observation
+runDevIn dir tag command args = Command.runDevIn dir tag [] Nothing (command :: args)
+
+textObs : String -> Observation
+textObs text = { emptyObservation | obsOut = text }
+
+readText : String -> Eff [TestActionOp, TestEnv] String
+readText path =
+  do
+    content <- hostReadFile path
+    pure (fromMaybe "" content)

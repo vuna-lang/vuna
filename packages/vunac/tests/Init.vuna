@@ -1,0 +1,131 @@
+-- 入口初始化（`Native.Module.initNeeds`）的单测。
+--
+-- 锁五件事：尾调用（`jmp`）不算递归，真递归（`call` 环）与间接调用才要自带栈；
+-- 分配器按可达引用传递（helper 调 alloc 也算）；子进程原语才要核数（亲和性）；
+-- 宿主 scratch 只认 `%fs` 访问（子线程 TCB 字段写入不算）；`now_us` 才要 vDSO 初始化。
+module Init where
+
+import Base
+import Base.Data.List as List
+import Vuna.Target.Native.Abi
+import Vuna.Target.Native.Model
+import Vuna.Target.Native.Module
+import Test.Case
+import Test.Env
+import Test.Expect
+
+fn : String -> List Instr -> NativeFunc
+fn label body = NativeFunc label 0 body ["test"]
+
+needsOf : List NativeFunc -> List String -> InitNeeds
+needsOf funcs seeds = initNeeds funcs (reachFuncLabels funcs seeds)
+
+flag : Bool -> String
+flag b = if b then "on" else "off"
+
+-- | 断言 (heap, stack, cpus, scratch) 四项。
+expectInit : String -> Bool -> Bool -> Bool -> Bool -> InitNeeds -> List String
+expectInit label heap stack cpus scratch n =
+  if n.inHeap == heap && n.inStack == stack && n.inCpus == cpus && n.inScratch == scratch then
+    []
+  else
+    [
+      label
+        ++ ": expected heap="
+        ++ flag heap
+        ++ " stack="
+        ++ flag stack
+        ++ " cpus="
+        ++ flag cpus
+        ++ " scratch="
+        ++ flag scratch
+        ++ ", got heap="
+        ++ flag n.inHeap
+        ++ " stack="
+        ++ flag n.inStack ++ " cpus=" ++ flag n.inCpus ++ " scratch=" ++ flag n.inScratch
+    ]
+
+-- | @name init/problems
+export case_init_problems : Test.Case.TestFn
+case_init_problems = reportProblems problems
+
+reportProblems : List String -> Eff [TestActionOp, TestEnv] Unit
+reportProblems [] = pure MkUnit
+reportProblems (p :: rest) =
+  do
+    Test.Env.check (Test.Expect.expectTrue p False "")
+    reportProblems rest
+
+problems : List String
+problems =
+  append
+    (append (append (append tailProblems stackProblems) (append heapProblems cpuProblems)) scratchProblems)
+    (append threadProblems clockProblems)
+
+-- 尾递归是函数内回边：不涨栈，不需要自带栈。
+tailProblems : List String
+tailProblems =
+  expectInit
+    "tail loop"
+    False
+    False
+    False
+    False
+    (needsOf [fn "vuna_loop" [ILabel ".Lself", IJmp ".Lself"]] ["vuna_loop"])
+
+-- 直接 `call` 自环 / 互递归 / 间接调用：需要自带栈。
+stackProblems : List String
+stackProblems =
+  append
+    (expectInit "self call" False True False False (needsOf [fn "vuna_f" [ICall "vuna_f"]] ["vuna_f"]))
+    (append (expectInit "mutual call" False True False False (needsOf [fn "vuna_even" [ICall "vuna_odd"], fn "vuna_odd" [ICall "vuna_even"]] ["vuna_even"])) (expectInit "indirect call" False True False False (needsOf [fn "vuna_g" [ICallReg R11]] ["vuna_g"])))
+
+-- 分配器沿调用边传递；直接读写堆指针也算。
+heapProblems : List String
+heapProblems =
+  append
+    (expectInit "transitive alloc" True False False False (needsOf [fn "vuna_main" [ICall "rt_helper"], fn "rt_helper" [ICall "rt_alloc"]] ["vuna_main"]))
+    (append (expectInit "inline bump" True False False False (needsOf [fn "vuna_main" [IMov (OpRip "rt_heap_ptr") (OpReg Rax)]] ["vuna_main"])) (expectInit "alloc_leaf" True False False False (needsOf [fn "vuna_main" [ICall "rt_alloc_leaf"]] ["vuna_main"])))
+
+-- 子进程原语才要核数；普通运行时调用不要。
+cpuProblems : List String
+cpuProblems =
+  append
+    (expectInit "spawn" False False True False (needsOf [fn "vuna_main" [ICall "rt_spawn_exec"]] ["vuna_main"]))
+    (expectInit "no spawn" False False False False (needsOf [fn "vuna_main" [ICall "rt_print_int"]] ["vuna_main"]))
+
+-- 宿主 scratch 只按当前线程的 `%fs` 访问判定：普通 `[reg + off]` 是别处的
+-- 同偏移字段（子线程 TCB / 堆对象），不能拿来开主线程的 scratch。
+scratchProblems : List String
+scratchProblems =
+  append
+    (expectInit "print only" False False False False (needsOf [fn "vuna_main" [ICall "rt_print_int"]] ["vuna_main"]))
+    (append (expectInit "fs leaf" False False False True (needsOf [fn "vuna_main" [IMovFsLoad Rax nativeTcbScratchOff]] ["vuna_main"])) (append (expectInit "scratch store" False False False True (needsOf [fn "vuna_main" [IMovFsStore nativeTcbScratchOff Rax]] ["vuna_main"])) (append (expectInit "transitive scratch" False False False True (needsOf [fn "vuna_main" [ICall "rt_fs_leaf"], fn "rt_fs_leaf" [IMovFsLoad Rax nativeTcbScratchOff]] ["vuna_main"])) (append (expectInit "child tcb field" False False False False (needsOf [fn "vuna_main" [IMov (OpMem Rcx nativeTcbScratchOff) (OpReg Rax)]] ["vuna_main"])) (expectInit "threads without host leaves" False True False False (needsOf [fn "vuna_main" [ICall "rt_thread_spawn"], fn "rt_thread_spawn" [IMov (OpMem Rcx nativeTcbScratchOff) (OpReg Rax), ICallReg Rax]] ["vuna_main"]))))))
+
+-- 线程运行时只看能创建 / 协调线程的原语；分配器经堆锁到达 `rt_safepoint` 不算。
+expectThreads : String -> Bool -> InitNeeds -> List String
+expectThreads label want n =
+  if n.inThreads == want then
+    []
+  else
+    [label ++ ": expected threads=" ++ flag want ++ ", got " ++ flag n.inThreads]
+
+threadProblems : List String
+threadProblems =
+  append
+    (expectThreads "alloc via heap lock" False (needsOf [fn "vuna_main" [ICall "rt_alloc"], fn "rt_alloc" [ICall "rt_heap_lock_acquire"], fn "rt_heap_lock_acquire" [ICall "rt_safepoint"]] ["vuna_main"]))
+    (append (expectThreads "spawn" True (needsOf [fn "vuna_main" [ICall "rt_thread_spawn"]] ["vuna_main"])) (append (expectThreads "join" True (needsOf [fn "vuna_main" [ICall "rt_thread_join"]] ["vuna_main"])) (expectThreads "mutex" True (needsOf [fn "vuna_main" [ICall "rt_mutex_lock"]] ["vuna_main"]))))
+
+-- 只有可达的 `rt_now_us` 才需要 vDSO 初始化（否则入口不碰 auxv / ELF）。
+expectClock : String -> Bool -> InitNeeds -> List String
+expectClock label want n =
+  if n.inClock == want then
+    []
+  else
+    [label ++ ": expected clock=" ++ flag want ++ ", got " ++ flag n.inClock]
+
+clockProblems : List String
+clockProblems =
+  append
+    (expectClock "now_us" True (needsOf [fn "vuna_main" [ICall "rt_now_us"]] ["vuna_main"]))
+    (expectClock "no clock" False (needsOf [fn "vuna_main" [ICall "rt_print_int"]] ["vuna_main"]))

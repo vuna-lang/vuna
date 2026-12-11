@@ -1,0 +1,148 @@
+-- Ir.Simplify 的单元测试：局部化简只做「构造完立刻拆开」的项重写。
+--
+-- 锁住四组边界：known-ctor 的 case / 投影、β 与平凡 let 的代入条件、
+-- 擦除 binder 的实参对齐、以及 call-by-value 下「丢弃分量必须是 total」。
+module Simplify where
+
+import Base
+import Base.Data.Int as Int
+import Base.Data.List as List
+import Base.Data.String as String
+import Vuna.Ir.Codec
+import Vuna.Ir.Model
+import Vuna.Ir.Simplify
+import Test.Case
+import Test.Env
+import Test.Expect
+
+-- | @name simplify/problems
+export case_simplify_problems : Test.Case.TestFn
+case_simplify_problems = reportProblems problems
+
+reportProblems : List String -> Eff [TestActionOp, TestEnv] Unit
+reportProblems [] = pure MkUnit
+reportProblems (p :: rest) =
+  do
+    Test.Env.check (Test.Expect.expectTrue p False "")
+    reportProblems rest
+
+problems : List String
+problems = filter (\s => s /= "") (append positiveChecks negativeChecks)
+
+positiveChecks : List String
+positiveChecks =
+  [
+    checkIr
+      "proj-known-ctor"
+      (IrVar a)
+      (IrProj (pairCtor [IrVar a, IrVar b]) "Pair" "first" Nothing),
+    checkIr
+      "case-known-ctor"
+      (IrVar a)
+      (IrCase Nothing Nothing (someCtor [IrVar a]) [noneAlt, someAlt]),
+    checkIr
+      "beta-trivial"
+      (pairCtor [IrVar c, IrVar c])
+      (IrApp Nothing (IrLam [b] Nothing (pairCtor [IrVar b, IrVar b])) (IrVar c)),
+    checkIr
+      "beta-then-proj"
+      (IrVar a)
+      (IrApp Nothing (IrLam [b] Nothing (IrProj (IrVar b) "Pair" "first" Nothing)) (pairCtor [IrVar a, IrVar c])),
+    checkIr
+      "trivial-let"
+      (pairCtor [IrVar a, IrVar c])
+      (IrLet [b] (IrVar a) (pairCtor [IrVar b, IrVar c])),
+    checkIr
+      "erased-alt-binder"
+      (IrVar a)
+      (IrCase Nothing Nothing (someCtor [IrVar a]) [IrAlt (Just ("Option", "Some")) [erased, b] (IrVar b)]),
+    checkIr
+      "catch-all-total"
+      (IrInt 7)
+      (IrCase Nothing Nothing (someCtor [IrVar a]) [IrAlt Nothing [] (IrInt 7)]),
+    checkIr
+      "tail-preserved"
+      (IrTail (IrVar a))
+      (IrTail (IrApp Nothing (IrLam [b] Nothing (IrVar b)) (IrVar a))),
+    checkIr
+      "beta-non-tail-strips-tail"
+      (IrCtor "Boxed" "MkBoxed" Nothing [IrApp Nothing (IrGlobal "f") (IrVar a)])
+      (IrCtor "Boxed" "MkBoxed" Nothing [IrApp Nothing (IrLam [b] Nothing (IrTail (IrApp Nothing (IrGlobal "f") (IrVar b)))) (IrVar a)]),
+    checkIr
+      "beta-tail-keeps-one-marker"
+      (IrTail (IrApp Nothing (IrGlobal "f") (IrVar a)))
+      (IrTail (IrApp Nothing (IrLam [b] Nothing (IrTail (IrApp Nothing (IrGlobal "f") (IrVar b)))) (IrVar a))),
+    checkIdempotent
+      "idempotent"
+      (IrApp Nothing (IrLam [b] Nothing (IrProj (IrVar b) "Pair" "first" Nothing)) (pairCtor [IrVar a, IrVar c]))
+  ]
+
+negativeChecks : List String
+negativeChecks =
+  [
+    checkUnchanged
+      "proj-drops-non-total"
+      (IrProj (pairCtor [IrVar a, callG]) "Pair" "first" Nothing),
+    checkUnchanged
+      "case-duplicates-non-total"
+      (IrCase Nothing Nothing (someCtor [callG]) [IrAlt (Just ("Option", "Some")) [b] (pairCtor [IrVar b, IrVar b])]),
+    checkUnchanged "beta-non-total-once" (IrApp Nothing (IrLam [b] Nothing (IrVar b)) callG),
+    checkUnchanged "case-no-alt" (IrCase Nothing Nothing (someCtor [IrVar a]) [noneAlt])
+  ]
+
+-- | 化简后与期望逐字节一致（`Ir` 没有 `Eq`，用规范编码比较）。
+checkIr : String -> Ir -> Ir -> String
+checkIr label want got =
+  if encoded (simplifyIr recs bigFuel got) == encoded want then "" else label ++ ": mismatch"
+
+-- | 不许改写的输入：化简前后逐字节一致。
+checkUnchanged : String -> Ir -> String
+checkUnchanged label ir =
+  if encoded (simplifyIr recs bigFuel ir) == encoded ir then "" else label ++ ": rewritten"
+
+-- | 幂等：第二遍不能再改出别的形状（dump 对比与 fixed point 都依赖这个）。
+checkIdempotent : String -> Ir -> String
+checkIdempotent label ir =
+  let
+    once = simplifyIr recs bigFuel ir
+    twice = simplifyIr recs bigFuel once
+  in if encoded twice == encoded once then "" else label ++ ": not idempotent"
+
+encoded : Ir -> String
+encoded ir =
+  encodeUnit
+    (IrUnit [] [IrGroup False [IrDef "t" 0 [] Nothing ir False False Nothing]] False [] Nothing)
+
+bigFuel : Int
+bigFuel = 1000
+
+recs : List (String, List (Int, String))
+recs = [("Pair", [(0, "first"), (1, "second")])]
+
+a : IrBinder
+a = mkIrBinder 1 "a"
+
+b : IrBinder
+b = mkIrBinder 2 "b"
+
+c : IrBinder
+c = mkIrBinder 3 "c"
+
+erased : IrBinder
+erased = mkIrBinderErased
+
+pairCtor : List Ir -> Ir
+pairCtor args = IrCtor "Pair" "Pair" Nothing args
+
+someCtor : List Ir -> Ir
+someCtor args = IrCtor "Option" "Some" Nothing args
+
+noneAlt : IrAlt
+noneAlt = IrAlt (Just ("Option", "None")) [] (IrInt 0)
+
+someAlt : IrAlt
+someAlt = IrAlt (Just ("Option", "Some")) [b] (IrVar b)
+
+-- | 非 total 的调用：化简不得把它丢掉或复制。
+callG : Ir
+callG = IrApp Nothing (IrGlobal "g") (IrInt 0)

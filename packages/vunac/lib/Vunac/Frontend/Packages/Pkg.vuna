@@ -130,7 +130,7 @@ contextWithTestIfUnder target ctx =
     Nothing => pure (OkC ctx)
     Just pkg => if isTestPathOf pkg target then packageTestContext pkg else pure (OkC ctx)
 
--- | 测试上下文：正常包上下文 + `<pkg>/tests` 模块根（typed case 的 `Typed.X` 从这里来）。
+-- | 测试上下文：正常包上下文 + `<pkg>/tests` 模块根（模块 case 的模块名从这里的路径派生）。
 export packageTestContext : Member nFs FsOp r, Member nEnv EnvOp r => Package -> Eff r (Check PackageContext)
 packageTestContext pkg =
   MutRef.withMutRef emptyPackageMemo (

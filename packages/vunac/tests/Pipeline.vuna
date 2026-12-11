@@ -1,0 +1,86 @@
+-- native 优化管线的级别表：顺序一处声明，O2 必须与既有链一致。
+--
+-- 这里只锁管线数据（名字顺序、级别集合），不锁每个 pass 的实现；实现由各自的
+-- typed 夹具覆盖。O0 只保留 CPS / emit 这类必需步骤，因此集合为空。
+module Pipeline where
+
+import Base
+import Base.Data.List as List
+import Base.Data.String as String
+import Vuna.Ir.PassTable
+import Vuna.Target.Native.Module
+import Test.Case
+import Test.Env
+import Test.Expect
+
+-- | @name pipeline/problems
+export case_pipeline_problems : Test.Case.TestFn
+case_pipeline_problems = reportProblems problems
+
+reportProblems : List String -> Eff [TestActionOp, TestEnv] Unit
+reportProblems [] = pure MkUnit
+reportProblems (p :: rest) =
+  do
+    Test.Env.check (Test.Expect.expectTrue p False "")
+    reportProblems rest
+
+problems : List String
+problems =
+  filter
+    (\s => s /= "")
+    [checkO2Order, checkO3SameAsO2, checkO0Empty, checkO1Subset, checkSpecNames]
+
+namesOf : List NativePass -> List String
+namesOf ps = map (\p => (nativePassSpec p).psName) ps
+
+expectedO2 : List String
+expectedO2 =
+  [
+    "native.ir-simplify",
+    "native.specialize",
+    "native.lsr",
+    "native.inline",
+    "native.devirt",
+    "native.inline.again",
+    "native.devirt",
+    "native.let-float",
+    "native.cse",
+    "native.inline.tail",
+    "native.simplify",
+    "native.ir-simplify.again",
+    "native.merge-tail-if",
+    "native.alias",
+    "native.fold-nat-sums",
+    "native.fold-affine",
+    "native.prune",
+    "native.alias.again",
+    "native.float-lets"
+  ]
+
+checkO2Order : String
+checkO2Order = if namesOf (nativePipeline Opt2) == expectedO2 then "" else "O2 管线顺序漂移"
+
+checkO3SameAsO2 : String
+checkO3SameAsO2 =
+  if namesOf (nativePipeline Opt3) == expectedO2 then "" else "O3 当前应与 O2 同集合"
+
+checkO0Empty : String
+checkO0Empty = if List.length (nativePipeline Opt0) == 0 then "" else "O0 不应跑可选 IR pass"
+
+checkO1Subset : String
+checkO1Subset =
+  if allIn expectedO2 (namesOf (nativePipeline Opt1)) then "" else "O1 含 O2 之外的 pass"
+
+specName : PassSpec -> String
+specName p = p.psName
+
+checkSpecNames : String
+checkSpecNames =
+  if allIn (map specName nativePasses) expectedO2 then "" else "pass 表缺管线步骤"
+
+allIn : List String -> List String -> Bool
+allIn universe xs = allOf (\x => memName x universe) xs
+
+allOf : {a : Type} -> (a -> Bool) -> List a -> Bool
+allOf pred [] = True
+allOf pred (x :: rest) = pred x && allOf pred rest

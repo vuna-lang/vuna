@@ -1,6 +1,6 @@
--- | 测试配置（包 manifest 的 `[test]` 默认值 + `tests/cases/*/case.toml` family manifest）的模型、校验与 case discovery。
+-- | 测试配置（包 manifest 的 `[test]` 默认值 + `tests/` 下的 family manifest）的模型、校验与 case discovery。
 --
--- `[test]` 放包默认（jobs / timeout）；`tests/cases/<family>/case.toml` 的 `[family]` 按
+-- `[test]` 放包默认（jobs / timeout）；任意 `tests/<dir>/case.toml` 的 `[family]` 按
 -- 目录约定展开成一批 golden / error / lint / fix case，避免为每个夹具手写一段
 -- TOML。family 的 `dir` 相对包根；case id 是
 -- `<owner>/<family>/<相对路径>`。
@@ -24,6 +24,7 @@ import Base.Effect.Core
 import Test.Case as TCase
 import Test.Env as TEnv
 import Test.App.Matrix as Matrix
+import Test.App.Discovery as Discovery
 import Test.App.Pipeline.Check as TCheck
 import Test.App.Pipeline.Env as VEnv
 import Test.App.Pipeline.Error as TError
@@ -1279,9 +1280,9 @@ parseManifestPolicy entries =
           )
     )
 
--- | 内部：解析一个 family manifest。
+-- | 内部：解析一个 family manifest；`dirRel` 是 manifest 目录相对包根的路径。
 parseManifestFamily : Suite -> String -> List TomlEntry -> Check Family
-parseManifestFamily suite name entries =
+parseManifestFamily suite dirRel entries =
   bind (parseManifestMeta entries) (
       \meta =>
         bind (parseManifestStages entries) (
@@ -1300,51 +1301,51 @@ parseManifestFamily suite name entries =
                             compileOn = boolOr True stages.msCompile
                             runOn = boolOr True stages.msRun
                             tags = append meta.mmTags $ append (matrixTags meta.mmMatrix) $ areaTags meta.mmAreas
-                          in OkC (Family meta.mmId suite.suiteOwner "tests/cases/${name}/family" kind stages.msEntry interpOn checkOn compileOn runOn (interpOn && compileOn && runOn) tags (intOr suite.suiteDefaultTimeout policy.mpTimeout) policy.mpExclude policy.mpInclude meta.mmMatrix meta.mmAreas True meta.mmCost)
+                          in OkC (Family meta.mmId suite.suiteOwner "${dirRel}/family" kind stages.msEntry interpOn checkOn compileOn runOn (interpOn && compileOn && runOn) tags (intOr suite.suiteDefaultTimeout policy.mpTimeout) policy.mpExclude policy.mpInclude meta.mmMatrix meta.mmAreas True meta.mmCost)
                 )
           )
     )
 
--- | 内部：扫描 `tests/cases/*/case.toml`，追加带 `[family]` 的 family。
+-- | 内部：发现 `tests/` 下的 family manifest，追加带 `[family]` 的 family。
 appendManifestFamilies : Member nFs FsOp r => Suite -> Eff r (Check Suite)
 appendManifestFamilies suite =
   do
-    let casesDir = "${suite.suiteRoot}/tests/cases"
-    exists <- pathExistsDir casesDir
+    exists <- pathExistsDir suite.suiteTestRoot
     if not exists then
       pure (OkC suite)
     else
       do
-        names <- fsReadDir casesDir
-        found <- loadManifests suite casesDir names []
+        artifacts <- Discovery.discoverArtifacts suite.suiteTestRoot
+        found <- loadManifests suite (manifestDirsOf artifacts) []
         case found of
           ErrC e => pure (ErrC e)
           OkC families => pure (OkC { suite | suiteFamilies = append suite.suiteFamilies families })
 
--- | 内部：逐个目录读 manifest；没有 `[family]` 的目录（单 case）跳过。
-loadManifests : Member nFs FsOp r => Suite -> String -> List String -> List Family -> Eff r (Check (List Family))
-loadManifests _ _ [] acc = pure $ OkC $ reverse acc
-loadManifests suite casesDir (name :: rest) acc =
-  if startsWith "." name then
-    loadManifests suite casesDir rest acc
-  else
-    do
-      let file = "${casesDir}/${name}/case.toml"
-      exists <- fsFileExists file
-      if not exists then
-        loadManifests suite casesDir rest acc
-      else
-        do
-          text <- fsReadFile file
-          case parseTomlAt file text of
+-- | 内部：manifest 目录相对包根的路径（`tests/<rel>`）。
+manifestDirsOf : List Discovery.TestArtifact -> List String
+manifestDirsOf [] = []
+manifestDirsOf (artifact :: rest) =
+  case artifact of
+    Discovery.TaManifest rel =>
+      (if rel == "" then "tests" else "tests/${rel}") :: manifestDirsOf rest
+    Discovery.TaModule _ => manifestDirsOf rest
+
+-- | 内部：逐个 manifest 读配置；没有 `[family]` 的目录（单 case）跳过。
+loadManifests : Member nFs FsOp r => Suite -> List String -> List Family -> Eff r (Check (List Family))
+loadManifests _ [] acc = pure $ OkC $ reverse acc
+loadManifests suite (dirRel :: rest) acc =
+  do
+    let file = "${suite.suiteRoot}/${dirRel}/case.toml"
+    text <- fsReadFile file
+    case parseTomlAt file text of
+      ErrC e => pure (ErrC e)
+      OkC entries =>
+        if not (hasFamilySection entries) then
+          loadManifests suite rest acc
+        else
+          case parseManifestFamily suite dirRel entries of
             ErrC e => pure (ErrC e)
-            OkC entries =>
-              if not (hasFamilySection entries) then
-                loadManifests suite casesDir rest acc
-              else
-                case parseManifestFamily suite name entries of
-                  ErrC e => pure (ErrC e)
-                  OkC family => loadManifests suite casesDir rest (family :: acc)
+            OkC family => loadManifests suite rest (family :: acc)
 
 -- | 从包 manifest 的 `[test]` 默认值与 `tests/cases` 的 family manifest 解析 suite。
 export parsePackageTestFile : Member nFs FsOp r, Member nEnv EnvOp r => String -> Eff r (Check Suite)

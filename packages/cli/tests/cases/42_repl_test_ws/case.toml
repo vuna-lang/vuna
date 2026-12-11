@@ -14,7 +14,7 @@ timeout = 300
 exec = ["sh", "-c", "\"$VUNA\" test \"$WORK/test-m30\" 2>&1"]
 merge = true
 exit = 0
-out-contains = ["5 case(s), 0 failed, 0 skipped", "pass test-m30/typed/Typed/IoPass.vuna", "test-m30-member/typed/Typed/PureMember.vuna"]
+out-contains = ["5 case(s), 0 failed, 0 skipped", "pass test-m30/IoPass.vuna", "test-m30-member/PureMember.vuna"]
 
 [[observe]]
 exec = ["sh", "-c", "\"$VUNA\" test \"$WORK/test-m30/bad-pure\" >/dev/null 2>&1"]

@@ -1,0 +1,133 @@
+-- | 纯函数并行组合子：保序、jobs 收敛、顺序路径、真重叠、非交换 foldMap。
+-- 断言在末尾集中判定，失败打印 FAIL 并 exit 1。
+module Par where
+
+import Base
+import Base.Effect.Core
+import Base.Effect.Clock
+import Base.Effect.Console
+import Base.Effect.Env
+import Base.Effect.Process
+import Base.Effect.Stdin
+import Base.Effect.Tty
+import Base.Thread as Thread
+import Base.Thread.Par as Par
+import Test.Case
+import Test.Env
+import Test.Expect
+
+-- 断言失败时返回标签，成功返回空列表。
+problem : String -> Bool -> List String
+problem label ok = if ok then [] else [label]
+
+-- 原子标志：先置自己的位，再等对方的位；燃料耗尽返回 0（顺序执行时会走到这里）。
+spinEff : Atomic -> Atomic -> Int -> Eff [] Int
+spinEff mine other fuel =
+  if fuel <= 0 then
+    pure 0
+  else
+    do
+      _ <- Thread.atomicStore mine 1
+      v <- Thread.atomicLoad other
+      if v == 1 then
+        pure 1
+      else
+        do
+          _ <- Thread.yieldNow
+          spinEff mine other (fuel - 1)
+
+spin : Atomic -> Atomic -> Int
+spin mine other = runPure (spinEff mine other 20000)
+
+-- 期望的 fold 结果：用显式签名避免 `join` 在 `String` / `Thread` 之间的短名歧义。
+wrapAll : List Int -> String
+wrapAll xs = foldl (\acc, x => acc ++ "(" ++ strFromInt x ++ ")") "" xs
+
+report : List String -> String
+report [] = ""
+report (x :: rest) = " " ++ x ++ report rest
+
+-- | @name base-par/parallel
+export case_base_par_parallel : Test.Case.TestFn
+case_base_par_parallel = checkCase
+
+-- 固定行的子计算：模块 case 的 ambient row 没有这些效应，`parMapEff` 需要具体形状。
+consoleComp : Eff [ConsoleOp] Nat
+consoleComp = consolePrint ""
+
+clockComp : Eff [ClockOp] Int
+clockComp = clockNow
+
+getCwdComp : Eff [EnvOp] String
+getCwdComp = envGetCwd
+
+getArgsComp : Eff [ProcessOp] (List String)
+getArgsComp = selfArgs
+
+ttyComp : Eff [TtyOp] Bool
+ttyComp = ttyIsTty
+
+runConsoleComp : Eff [ConsoleOp] Nat -> Eff [] Nat
+runConsoleComp = runConsoleEff
+
+runClockComp : Eff [ClockOp] Int -> Eff [] Int
+runClockComp = runClockEff
+
+runGetCwd : Eff [EnvOp] String -> Eff [] String
+runGetCwd = runEnvEff
+
+runGetArgs : Eff [ProcessOp] (List String) -> Eff [] (List String)
+runGetArgs comp = fmap unwrapList (runProcessResult comp)
+
+unwrapList : Result (List String) -> List String
+unwrapList (Ok xs) = xs
+unwrapList (Err _) = []
+
+runExitPure : Eff [ProcessOp] Int -> Eff [] Int
+runExitPure comp = fmap unwrapInt (runProcessResult comp)
+
+unwrapInt : Result Int -> Int
+unwrapInt (Ok x) = x
+unwrapInt (Err _) = 0
+
+runTtyComp : Eff [TtyOp] Bool -> Eff [] Bool
+runTtyComp = runTtyEff
+
+checkCase : Eff [TestActionOp, TestEnv] Unit
+checkCase =
+  do
+    par <- Thread.parallelism
+    hostCwd <- runEnvEff getCwdComp
+    hostArgs <- runGetArgs getArgsComp
+    ordered <- Par.parMap (\x => x * 2) (range 0 100)
+    oneJob <- Par.parMapWith 1 (\x => x + 1) [1, 2, 3]
+    clamped <- Par.parMapWith 100000 (\x => x + 1) [1, 2, 3]
+    empty <- Par.parMap (\x => x + 1) []
+    single <- Par.parMapWith 8 (\x => x + 1) [41]
+    strs <- Par.parMap (\x => "v" ++ strFromInt x) [1, 2, 3]
+    folded <- Par.parFoldMap (\x => "(" ++ strFromInt x ++ ")") [1, 2, 3]
+    foldedBig <- Par.parFoldMap (\x => "(" ++ strFromInt x ++ ")") (range 1 50)
+    bigSeq <- Par.parMapWith 1 (\x => x * x) (range 0 400)
+    bigPar <- Par.parMapWith 8 (\x => x * x) (range 0 400)
+    effOrdered <- Par.parMapEff (\comp => comp) (\x => pure (x * 3)) (range 0 40)
+    effOne <- Par.parMapEffWith 1 (\comp => comp) (\x => pure (x + 2)) [1, 2, 3]
+    effEmpty <- Par.parMapEff (\comp => comp) (\x => pure (x + 1)) []
+    effResults <- Par.parMapEff (\comp => fmap Ok comp) (\x => pure (x * x)) [1, 2, 3]
+    consoleRuns <- Par.parMapEff runConsoleComp (\_ => consoleComp) (range 0 8)
+    clockRuns <- Par.parMapEff runClockComp (\_ => clockComp) (range 0 8)
+    envRuns <- Par.parMapEff runGetCwd (\_ => getCwdComp) (range 0 8)
+    argsRuns <- Par.parMapEff runGetArgs (\_ => getArgsComp) (range 0 8)
+    ttyRuns <- Par.parMapEff runTtyComp (\_ => ttyComp) (range 0 8)
+    exitRuns <- Par.parMapEff runExitPure (\x => pure (x + 1)) (range 0 4)
+    stdinRuns <- Par.parMapEff runStdinEff (\_ => pure 5) (range 0 4)
+    processRuns <- Par.parMapEff runProcessResult (\_ => selfArgs) (range 0 4)
+    a <- Thread.newAtomic 0
+    b <- Thread.newAtomic 0
+    flags <- Par.parMapWith 2 (\i => if i == 0 then spin a b else spin b a) [0, 1]
+    let
+      overlapOk = if par < 2 then True else flags == [1, 1]
+      expectedBig = wrapAll (range 1 50)
+      effBad = append (problem "eff-order" (effOrdered == map (\x => x * 3) (range 0 40))) (append (problem "eff-jobs1" (effOne == [3, 4, 5])) (append (problem "eff-empty" (effEmpty == [])) (problem "eff-result" (effResults == [Ok 1, Ok 4, Ok 9]))))
+      hostBad = append (problem "host-console" (map natToInt consoleRuns == map (\_ => 0) (range 0 8))) (append (problem "host-clock" (filter (\t => t <= 0) clockRuns == [])) (append (problem "host-env" (envRuns == map (\_ => hostCwd) (range 0 8))) (append (problem "host-args" (argsRuns == map (\_ => hostArgs) (range 0 8))) (append (problem "host-tty" (length ttyRuns == 8)) (append (problem "host-exit" (exitRuns == [1, 2, 3, 4])) (append (problem "host-stdin" (stdinRuns == [5, 5, 5, 5])) (problem "host-process" (processRuns == map (\_ => Ok hostArgs) (range 0 4)))))))))
+      bad = append hostBad (append effBad (append (problem "order" (ordered == map (\x => x * 2) (range 0 100))) (append (problem "jobs1" (oneJob == [2, 3, 4])) (append (problem "clamp" (clamped == [2, 3, 4])) (append (problem "empty" (empty == [])) (append (problem "single" (single == [42])) (append (problem "strings" (strs == ["v1", "v2", "v3"])) (append (problem "fold" (folded == "(1)(2)(3)")) (append (problem "fold-chunked" (foldedBig == expectedBig)) (append (problem "big-consistent" (bigSeq == bigPar)) (problem "overlap" overlapOk)))))))))))
+    in check (expectTrue "base-par" (bad == []) ("FAIL" ++ report bad))

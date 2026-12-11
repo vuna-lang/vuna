@@ -16,5 +16,5 @@ exit = 0
 exec = ["$VUNA", "test", "$VUNA_SUITE_ROOT/packages/cli/tests/cases/packages/m41_virtual_ws_single"]
 merge = true
 exit = 0
-out-contains = ["pass wmonly/typed/Typed/Smoke.vuna", "0 failed"]
+out-contains = ["pass wmonly/Smoke.vuna", "0 failed"]
 out-not-contains = ["workspace:"]

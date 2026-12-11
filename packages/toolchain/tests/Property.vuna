@@ -1,0 +1,48 @@
+-- 模块 case property：格式化器幂等（format(format(x)) == format(x)）。
+module Property where
+
+import Base
+import Test.Case
+import Test.Env
+import Test.Expect
+import Test.Property
+import Base.Effect.Core
+import Vunac.Base.Diagnostic
+import Vuna.Fmt
+
+-- | @name property/fmt-idempotent
+export case_property_fmt_idempotent : Test.Case.TestFn
+case_property_fmt_idempotent = fmtBody
+
+declTemplates : List String
+declTemplates =
+  [
+    "v : Int\nv = 1",
+    "v : Int -> Int\nv x = x + 1",
+    "v : Int -> Int\nv x = let y = x + 1 in y * 2",
+    "v : Int\nv = case 1 of\n  0 => 1\n  _ => 2",
+    "data Color : Type where\n  Red : Color\n  Blue : Color",
+    "pair : (Int, String)\npair = (1, \"a\")",
+    "v : Int -> Int\nv x = if x == 0 then 1 else x"
+  ]
+
+declGen : Gen String
+declGen = oneOfGen "" (map genConst declTemplates)
+
+srcGen : Gen String
+srcGen = mapGen (\ds => "module M where\n\n" ++ join "\n\n" ds) (genList 3 declGen)
+
+fmtProp : Property String
+fmtProp = withRuns 40 (mkProperty "fmt-idempotent" srcGen noShrink (\s => s))
+
+fmtBody : Eff [TestActionOp, TestEnv] Unit
+fmtBody = check (forAll "fmt-idempotent" fmtProp fmtIdempotent)
+
+fmtIdempotent : String -> Bool
+fmtIdempotent src =
+  case formatSourceWith src of
+    ErrC _ => True
+    OkC a =>
+      case formatSourceWith a of
+        ErrC _ => False
+        OkC b => b == a

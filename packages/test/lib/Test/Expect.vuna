@@ -188,7 +188,7 @@ forAll name prop pred =
 -- ---------------------------------------------------------------
 -- | 一条 case 级 / 观测级期望：只描述「要看到什么」，怎么取到观测由执行侧决定。
 --
--- `Test.Observe` 把一条 `Observation` 投影成 `Expectation`，所以 typed 进程内 case 与
+-- `Test.Observe` 把一条 `Observation` 投影成 `Expectation`，所以 模块 case 进程内 case 与
 -- 子进程 case 共用同一份断言。
 export data Expect(..) : Type where
   -- | stdout 去尾部换行后逐字相等。
