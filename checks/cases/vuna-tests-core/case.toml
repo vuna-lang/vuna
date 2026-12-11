@@ -9,5 +9,5 @@ description = "compiler-core area 切片（按耗时自动分片）"
 [suite]
 areas = ["compiler-core"]
 costs = ["fast", "standard"]
-min-cases = 1009
+min-cases = 1013
 shards = 2
