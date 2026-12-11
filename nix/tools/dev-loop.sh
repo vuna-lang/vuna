@@ -79,7 +79,7 @@ build_pkg() {
   start=$SECONDS
   log "build $pkg"
   # 构建进度属于诊断输出：stdout 只留最终命令的数据（`--print-env` 会被 eval）。
-  if "$COMPILER" build --package "$pkg" "$ROOT" >&2; then
+  if "$COMPILER" pack --package "$pkg" "$ROOT" >&2; then
     if [ $((SECONDS - start)) -le 0 ]; then
       log "build $pkg ok (<1s)"
     else
