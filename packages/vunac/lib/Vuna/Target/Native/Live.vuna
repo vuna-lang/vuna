@@ -343,8 +343,12 @@ dyingPoints ptr live [] acc = acc
 dyingPoints ptr live (i :: rest) acc =
   let
     after = live
-    before = mergeUnion (instrSlotReads i) $ mergeDiff after $ instrSlotWrites i
-    died = filter (\o => withDefault (HashMap.lookup o ptr) True && not (memInt o after)) before
+    reads = instrSlotReads i
+    before = mergeUnion reads $ mergeDiff after $ instrSlotWrites i
+    -- 清零点只能落在读这条指令读到的槽上：`before \ after` 里的槽必定来自 `reads`
+    -- （来自后继的那部分在 `after` 里，不会被判为「之后不再读」）。所以只筛 `reads`，
+    -- 不必逐条回扫整个活跃集合。
+    died = filter (\o => withDefault (HashMap.lookup o ptr) True && not (memInt o after)) reads
   in dyingPoints ptr before rest ((i, died) :: acc)
 
 -- | 插入清零：跳过紧跟拆帧 / `ret` 的点，也跳过下一条指令就重写该槽的点。
@@ -368,6 +372,14 @@ emitClears ((i, died) :: rest) =
     clears = if staticSkip then [] else map clearSlot keep
   in i :: append clears (emitClears rest)
 
+-- | 指令是否读到一个可能保存堆指针的槽。`ptrMapOf` 里缺失的槽按指针处理。
+readsPtrSlot : HashMap Int Bool -> Instr -> Bool
+readsPtrSlot ptr i =
+  foldl (\acc, o => acc || withDefault (HashMap.lookup o ptr) True) False (instrSlotReads i)
+
+blockReadsPtr : HashMap Int Bool -> Block -> Bool
+blockReadsPtr ptr b = foldl (\acc, i => acc || readsPtrSlot ptr i) False (blkInstrs b)
+
 emitBlock : HashMap Int Bool -> HashMap String Int -> List Int -> HashMap Int (List Int) -> (Int, Block) -> List Instr
 emitBlock ptr labels tableSuccs live p =
   let
@@ -375,8 +387,12 @@ emitBlock ptr labels tableSuccs live p =
     b = secondOf p
   in if blockHasApply b then
     (blkInstrs b)
+  else if not (blockReadsPtr ptr b) then
+    (blkInstrs b)
   else
     let
+      -- 清零只可能发生在读指针槽的指令之后（`died` 必是这条指令的读），
+      -- 没有这种读的块原样返回，省掉后继活跃性合并与逐指令回扫。
       out = succLive labels tableSuccs live i b
     in emitClears (dyingPoints ptr out (reverse (blkInstrs b)) [])
 
@@ -436,7 +452,8 @@ holesDown n written =
     in if memInt off written then holesDown (n - 1) written else off :: holesDown (n - 1) written
 
 -- | 帧内死槽处理：删掉死存储，然后在槽的最后一次读之后写 0（只对可能保存指针的槽，
---   且只在帧会被再次进入的函数里）。
+--   且只在帧会被再次进入的函数里）。没有指针槽读取的函数 / 基本块原样返回：清零点
+--   只可能落在读指针槽的指令之后。
 export clearDeadSlots : Bool -> List (Int, NCls) -> List Instr -> List Instr
 clearDeadSlots mayReenter slotCls instrs0 =
   let
@@ -448,10 +465,14 @@ clearDeadSlots mayReenter slotCls instrs0 =
     instrs
   else
     let
-      uses = map blockUses blocks
-      defs = map blockDefs blocks
-      init = HashMap.fromList $ map (\p => (firstOf p, [])) $ zipIdxFrom 0 blocks
       ptr = ptrMapOf slotCls
-    in case liveFix 64 labels tableSuccs blocks uses defs init of
-      Nothing => instrs
-      Just live => concatMap (emitBlock ptr labels tableSuccs live) (zipIdxFrom 0 blocks)
+    in if not (foldl (\acc, b => acc || blockReadsPtr ptr b) False blocks) then
+      instrs
+    else
+      let
+        uses = map blockUses blocks
+        defs = map blockDefs blocks
+        init = HashMap.fromList $ map (\p => (firstOf p, [])) $ zipIdxFrom 0 blocks
+      in case liveFix 64 labels tableSuccs blocks uses defs init of
+        Nothing => instrs
+        Just live => concatMap (emitBlock ptr labels tableSuccs live) (zipIdxFrom 0 blocks)
