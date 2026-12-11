@@ -1396,7 +1396,6 @@ buildPackageTest path dir repoRoot defaults entries =
     owner =
       case getStr ["package"] "name" entries of
         OkC (Just "vuna") => baseNameOf dir
-        OkC (Just "vunac") => "compiler"
         OkC (Just name) => stripVunaPrefix name
         _ => baseNameOf dir
     normalized = map normalizeTestEntry entries
@@ -1450,9 +1449,7 @@ stripVunaPrefix name =
 -- | 内部：派生 suite 名（`base` → `vuna-base`）。
 runtimeNameOf : String -> String
 runtimeNameOf owner =
-  if owner == "compiler" then
-    "vunac"
-  else if startsWith "vuna-" owner then owner else "vuna-${owner}"
+  if owner == "vunac" then "vunac" else if startsWith "vuna-" owner then owner else "vuna-${owner}"
 
 -- | 内部：路径 basename。
 baseNameOf : String -> String

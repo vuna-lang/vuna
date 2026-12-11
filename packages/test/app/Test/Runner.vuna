@@ -651,8 +651,6 @@ ownerOf pkg =
     baseNameOf (packageDir pkg)
   else if name == "vuna" then
     baseNameOf (packageDir pkg)
-  else if name == "vunac" then
-    "compiler"
   else if startsWith "vuna-" name then
     substring (natFromInt 5) (byteLength name - natFromInt 5) name
   else
