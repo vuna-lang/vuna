@@ -98,7 +98,7 @@ pr_state() {
               }
             }
           }
-          labels(first:50) { nodes { name } }
+          labels(first:100) { nodes { name } }
           autoMergeRequest { mergeMethod }
           mergeQueueEntry { position state estimatedTimeToMerge }
         }
@@ -327,37 +327,42 @@ case "$cmd" in
         sleep "$interval"
         continue
       fi
-      state=$(jq -r '.data.repository.pullRequest.state // "UNKNOWN"' <<<"$json")
-      merged_at=$(jq -r '.data.repository.pullRequest.mergedAt // empty' <<<"$json")
+      tsv=$(jq -r '
+        .data.repository.pullRequest as $p
+        | [
+            ($p.state // "UNKNOWN"),
+            ($p.mergedAt // ""),
+            ($p.mergeCommit.oid // "?"),
+            ($p.mergeStateStatus // "-"),
+            ($p.mergeable // "UNKNOWN"),
+            ($p.reviewDecision // "NONE"),
+            ($p.commits.nodes[0].commit.statusCheckRollup.state // "NONE"),
+            ($p.isInMergeQueue // false | tostring),
+            ($p.autoMergeRequest != null | tostring),
+            ($p.isDraft // false | tostring),
+            ($p.mergeQueueEntry.position // "-" | tostring),
+            ($p.mergeQueueEntry.state // "-"),
+            ($p.mergeQueueEntry.estimatedTimeToMerge // "-" | tostring),
+            ([ $p.labels.nodes[].name
+               | select(. == "blocked" or . == "needs-info" or . == "wontfix") ] | join(",")),
+            ([ $p.commits.nodes[0].commit.statusCheckRollup.contexts.nodes[]?
+               | if .__typename == "CheckRun"
+                 then select(.conclusion != null and .conclusion != "SUCCESS"
+                             and .conclusion != "NEUTRAL" and .conclusion != "SKIPPED"
+                             and .conclusion != "CANCELLED")
+                      | "\(.name)=\(.conclusion)"
+                 else select(.state != "SUCCESS" and .state != "PENDING")
+                      | "\(.context)=\(.state)"
+                 end
+             ] | join(", "))
+          ] | join("\u001f")' <<<"$json")
+      IFS=$'\x1f' read -r state merged_at oid merge_state mergeable review checks \
+        in_queue armed draft pos qstate eta holds failed <<<"$tsv"
       if [ -n "$merged_at" ] || [ "$state" = "MERGED" ]; then
-        oid=$(jq -r '.data.repository.pullRequest.mergeCommit.oid // "?"' <<<"$json")
         echo "merge-queue: PR #$pr 已合并（${oid}）"
         exit 0
       fi
       [ "$state" = "CLOSED" ] && finish 1 "PR #$pr 已关闭（未合并）"
-
-      merge_state=$(jq -r '.data.repository.pullRequest.mergeStateStatus // "-"' <<<"$json")
-      mergeable=$(jq -r '.data.repository.pullRequest.mergeable // "UNKNOWN"' <<<"$json")
-      review=$(jq -r '.data.repository.pullRequest.reviewDecision // "NONE"' <<<"$json")
-      checks=$(jq -r '.data.repository.pullRequest.commits.nodes[0].commit.statusCheckRollup.state // "NONE"' <<<"$json")
-      failed=$(jq -r '
-        [ .data.repository.pullRequest.commits.nodes[0].commit.statusCheckRollup.contexts.nodes[]?
-          | if .__typename == "CheckRun"
-            then select(.conclusion != null and .conclusion != "SUCCESS"
-                        and .conclusion != "NEUTRAL" and .conclusion != "SKIPPED"
-                        and .conclusion != "CANCELLED")
-                 | "\(.name)=\(.conclusion)"
-            else select(.state != "SUCCESS" and .state != "PENDING")
-                 | "\(.context)=\(.state)"
-            end
-        ] | join(", ")' <<<"$json")
-      in_queue=$(jq -r '.data.repository.pullRequest.isInMergeQueue // false' <<<"$json")
-      armed=$(jq -r 'if .data.repository.pullRequest.autoMergeRequest == null then "false" else "true" end' <<<"$json")
-      draft=$(jq -r '.data.repository.pullRequest.isDraft // false' <<<"$json")
-      holds=$(jq -r '[.data.repository.pullRequest.labels.nodes[].name | select(. == "blocked" or . == "needs-info" or . == "wontfix")] | join(",")' <<<"$json")
-      pos=$(jq -r '.data.repository.pullRequest.mergeQueueEntry.position // "-"' <<<"$json")
-      qstate=$(jq -r '.data.repository.pullRequest.mergeQueueEntry.state // "-"' <<<"$json")
-      eta=$(jq -r '.data.repository.pullRequest.mergeQueueEntry.estimatedTimeToMerge // "-"' <<<"$json")
       printf '%s pr=#%s state=%s merge=%s checks=%s review=%s armed=%s queue=%s pos=%s eta=%s\n' \
         "$(date -u +%H:%M:%S)" "$pr" "$state" "$merge_state" "$checks" "$review" "$armed" "$in_queue" "$pos" "$eta"
 
@@ -427,7 +432,7 @@ case "$cmd" in
       exit 0
     fi
     if [ "${#prs[@]}" -eq 0 ]; then
-      mapfile -t prs < <(gh pr list --repo "$repo" --state open --json number --jq '.[].number')
+      mapfile -t prs < <(gh pr list --repo "$repo" --state open --limit 1000 --json number --jq '.[].number')
     fi
     if [ "${#prs[@]}" -eq 0 ]; then
       echo "merge-queue: 没有 open PR"
@@ -440,14 +445,18 @@ case "$cmd" in
     healed=0
     for pr in "${prs[@]}"; do
       s=$(pr_state "$pr")
-      state=$(jq -r '.data.repository.pullRequest.state // "UNKNOWN"' <<<"$s")
-      draft=$(jq -r '.data.repository.pullRequest.isDraft // false' <<<"$s")
-      in_queue=$(jq -r '.data.repository.pullRequest.isInMergeQueue // false' <<<"$s")
-      armed=$(jq -r '.data.repository.pullRequest.autoMergeRequest != null' <<<"$s")
-      ms=$(jq -r '.data.repository.pullRequest.mergeStateStatus // "UNKNOWN"' <<<"$s")
-      hold=$(jq -r '[.data.repository.pullRequest.labels.nodes[].name]
-        | map(select(. == "blocked" or . == "needs-info" or . == "wontfix"))
-        | first // empty' <<<"$s")
+      row=$(jq -r '
+        .data.repository.pullRequest as $p
+        | [
+            ($p.state // "UNKNOWN"),
+            ($p.isDraft // false | tostring),
+            ($p.isInMergeQueue // false | tostring),
+            ($p.autoMergeRequest != null | tostring),
+            ($p.mergeStateStatus // "UNKNOWN"),
+            ([ $p.labels.nodes[].name
+               | select(. == "blocked" or . == "needs-info" or . == "wontfix") ] | first // "")
+          ] | join("\u001f")' <<<"$s")
+      IFS=$'\x1f' read -r state draft in_queue armed ms hold <<<"$row"
 
       if [ "$state" != "OPEN" ] || [ "$draft" = "true" ]; then
         echo "sweep: #$pr 跳过（state=$state draft=$draft）"
