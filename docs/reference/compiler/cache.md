@@ -211,6 +211,7 @@ tag 则让 `--explain` 能直接区分 `stale:compiler-identity` 与 `stale:inpu
 - **模块级精化对拍**：`vuna audit-elab <包目录>` 对每个本包模块用「只带导入接口」精化一次，
   与整程序精化的同一模块比较 datas / defs / globals / insts / classes（defs 先按模块名
   规范化冻结残余 meta）。全部一致打印 `ok`，否则打印差异段与首个差异 def 的类型/体规模。
+  `checks.elab-module-audit` 对 `packages/base` 守这条不变量。
 
 `VUNA_OBS>=1` 时 `Driver/Compile` 与 `Driver/Dt` 的阶段跨度（`vuna.load` / `vuna.elab` /
 `vuna.iface.compute` / `vuna.codegen.split` …）与缓存读写跨度（`vuna.cache.lookup` /
