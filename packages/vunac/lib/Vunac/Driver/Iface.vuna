@@ -640,6 +640,7 @@ moduleDefParts prelude clean modules prog name =
     defs = (freezeCachedProgram name (CachedProgram [] defs0 [] [] [] [])).cachedDefs
   in if memName name (map moduleNameOf modules) then Just (map partOfDef defs) else Nothing
 
+-- | 定义 → (名字, 类型编码, 体编码)。
 partOfDef : DtDef -> (String, String, String)
 partOfDef d =
   let
