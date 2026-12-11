@@ -2050,7 +2050,7 @@ vuna_Vunac_x46_Base_x46_RuntimeSym_x46_irRtContractSymText:
   ret
 .globl vuna_Vunac_x46_Base_x46_RuntimeSym_x46_irRtContractAllSyms
 vuna_Vunac_x46_Base_x46_RuntimeSym_x46_irRtContractAllSyms:
-  mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9069]
+  mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9074]
   ret
 .globl vuna_Vunac_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf
 vuna_Vunac_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:

@@ -42,12 +42,6 @@
 .Llit_13:
   .quad 9
   .ascii "typecheck"
-.Llit_14:
-  .quad 5
-  .ascii "typed"
-.Llit_15:
-  .quad 19
-  .ascii "DT is the only path"
 .section .text
 .globl vuna_Vunac_x46_Driver_x46_CliSupport_x46_dashFlag
 vuna_Vunac_x46_Driver_x46_CliSupport_x46_dashFlag:
@@ -71,7 +65,7 @@ vuna_Vunac_x46_Driver_x46_CliSupport_x46_dashFlag:
 vuna_Vunac_x46_Driver_x46_CliSupport_x46_removedFlagHint:
   push rbp
   mov rbp, rsp
-  sub rsp, 336
+  sub rsp, 304
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   .L1:
@@ -243,32 +237,7 @@ vuna_Vunac_x46_Driver_x46_CliSupport_x46_removedFlagHint:
   mov rax, rdx
   jmp .L15
   .L14:
-  mov rax, [rbp-16]
-  mov qword ptr [rbp-304], rax
-  lea rax, [rip + .Llit_14]
-  mov qword ptr [rbp-312], rax
-  mov rdi, rax
-  call vuna_Vunac_x46_Driver_x46_CliSupport_x46_dashFlag
-  mov qword ptr [rbp-320], rax
-  mov rdi, [rbp-304]
-  mov rsi, rax
-  call rt_str_eq
-  test rax, rax
-  je .L16
-  lea rax, [rip + .Llit_15]
-  mov qword ptr [rbp-328], rax
-  call rt_alloc32
-  mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-336], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 1
-  mov rax, [rbp-328]
-  mov qword ptr [rdx+8], rax
-  mov rax, rdx
-  jmp .L17
-  .L16:
   lea rax, [rip + rt_zero_ctor]
-  .L17:
   .L15:
   .L13:
   .L11:

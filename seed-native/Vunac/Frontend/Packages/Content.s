@@ -34,8 +34,8 @@
   .quad 3
   .ascii "app"
 .Llit_11:
-  .quad 4
-  .ascii "test"
+  .quad 5
+  .ascii "tests"
 .Llit_12:
   .quad 4
   .ascii "path"
