@@ -154,11 +154,15 @@ envFlag key =
     pure (raw == "1")
 
 -- | 给 inner case 名 加模块前缀（空前缀 = 原样）。
+--
+-- 空前缀在递归体里判断：字符串字面量模式在这里不能区分 `""` 与非空串。
 namespaceCases : String -> List Case -> List Case
 namespaceCases _ [] = []
-namespaceCases "" cases = cases
 namespaceCases prefix (c :: rest) =
-  { c | caseName = "${prefix}::${c.caseName}" } :: namespaceCases prefix rest
+  if prefix == "" then
+    c :: namespaceCases prefix rest
+  else
+    { c | caseName = "${prefix}::${c.caseName}" } :: namespaceCases prefix rest
 
 -- | 列表是否为空。
 listEmpty : List a -> Bool
