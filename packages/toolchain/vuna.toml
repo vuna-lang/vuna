@@ -1,6 +1,6 @@
 # vuna-toolchain：产品工具链实现（命令族 fmt/lint/doc/search/lsp/repl/test/… 与命令面表）。
 #
-# 共享实现（文件收集 / 索引 / 解释器 / 效果执行 / 签名面 / CLI 参数）在 vuna-toolkit，
+# 共享实现（文件收集 / 索引 / 解释器 / 效果执行 / 签名面 / CLI 参数）在 vuna-toolkit-core / vuna-toolkit-semantic，
 # JSON 在 vuna-json；本包只留命令实现与命令面表。
 [package]
 name = "vuna-toolchain"
@@ -15,7 +15,8 @@ vunac-loader = "../vunac-loader"
 vunac-frontend = "../vunac-frontend"
 vuna-plugin-kit = "../plugin-kit"
 vuna-json = "../json"
-vuna-toolkit = "../toolkit"
+vuna-toolkit-core = "../toolkit-core"
+vuna-toolkit-semantic = "../toolkit-semantic"
 vuna-lint = "../lint"
 
 [test-dependencies]

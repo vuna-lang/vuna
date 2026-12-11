@@ -30,4 +30,5 @@ plugin-kit	1
 repl	5
 target-wasm	287
 toolchain	19
-toolkit	15
+toolkit-core	3
+toolkit-semantic	12

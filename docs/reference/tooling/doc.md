@@ -185,7 +185,7 @@ vuna-dev map search --type "a -> a"
 | `Vuna.Toolkit.Index.*` | 符号索引 v3、`symDoc` / `symType` / `modDoc`（模块文档） |
 
 语料：`packages/cli/tests/Exec/Doc.vuna`（`cases/31_doc_exec`）、`packages/cli/tests/Exec/Search.vuna`
-（`cases/40_search`）、`packages/toolkit/tests/Index.vuna`；LSP hover 见
+（`cases/40_search`）、`packages/toolkit-semantic/tests/Index.vuna`；LSP hover 见
 `packages/lsp/tests/cases/*/case.toml`（`Exec.Lsp` 表驱动）与
 `packages/lsp/tests/Transport.vuna`（模块 case 的传输测试）。
 

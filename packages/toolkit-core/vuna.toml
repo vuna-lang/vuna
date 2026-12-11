@@ -1,15 +1,16 @@
-# vuna-toolkit：工具链共享库（源码扫描 / 源码索引 / 解释器 / 效果执行 / 类型打印 / CLI 参数）。
+# vuna-toolkit-core：工具链共享的源码扫描 / CLI 参数 / 改动分类 / 宿主效果执行 / fixity 缓存。
 #
 # 只放被多个工具命令共用的实现；命令自己的参数解析与命令表留在各命令包。
+# 语义分析（Index / Interp / TypeRender）在 `vuna-toolkit-semantic`。
 [package]
-name = "vuna-toolkit"
+name = "vuna-toolkit-core"
 
 [dependencies]
 vuna-base = "../base"
 vunac-base = "../compiler-base"
-vunac-driver = "../vunac-driver"
-vunac-loader = "../vunac-loader"
 vunac-frontend = "../vunac-frontend"
+vunac-loader = "../vunac-loader"
+vunac-driver = "../vunac-driver"
 vuna-plugin-kit = "../plugin-kit"
 
 [export]
@@ -23,13 +24,7 @@ modules = [
   "Vuna.Toolkit.EffectExec",
   "Vuna.Toolkit.SourceScan",
   "Vuna.Toolkit.FixityCache",
-  "Vuna.Toolkit.Index",
-  "Vuna.Toolkit.Index.Query",
-  "Vuna.Toolkit.Index.Render",
-  "Vuna.Toolkit.Index.Scan",
-  "Vuna.Toolkit.Index.Types",
-  "Vuna.Toolkit.Interp",
-  "Vuna.Toolkit.TypeRender",
 ]
+
 [test-dependencies]
 vuna-test = "../test"
