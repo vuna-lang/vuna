@@ -65,7 +65,7 @@ nix run .#backend-check -- --compiler native --scope cases --jobs 8
   ```console
   nix build .#vunac-native-with-native --out-link result-native
   nix build .#vunac-native --out-link result-compiler
-  sh bench/native-selfhost.sh --runs 3 --selfhost --json bench/baselines/native-selfhost.json
+  bash bench/native-selfhost.sh --runs 3 --selfhost --json bench/baselines/native-selfhost.json
   ```
 
 - **codegen 每步耗时**：`--target native` 在编译器进程内完成，

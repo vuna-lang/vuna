@@ -4,12 +4,12 @@
 
 | 文件 | 测什么 | 生成命令 | 检查 |
 | --- | --- | --- | --- |
-| `programs.json` | `vuna-perf`：全部生成程序 × ocaml/native/wasm | `sh bench/run.sh --target all --runs 5 --warmup 2 --json bench/baselines/programs.json` | `vuna-perf --check`（只比本次跑的 target / benchmark；`--only eff_*` 就是效应子集） |
+| `programs.json` | `vuna-perf`：全部生成程序 × ocaml/native/wasm | `bash bench/run.sh --target all --runs 5 --warmup 2 --json bench/baselines/programs.json` | `vuna-perf --check`（只比本次跑的 target / benchmark；`--only eff_*` 就是效应子集） |
 | `bootstrap.json` | 构建链 / 自举 / 编译墙钟与产物尺寸 | `nix run .#vuna-bench -- --quick --json bench/baselines/bootstrap.json` | `vuna-bench --check` |
-| `compiler.json` | 工具链命令（check/pack/map/fmt）墙钟 | `sh bench/compiler.sh --save-baseline`（map 需 `--dev <vuna-dev>`） | `compiler.sh --check` |
+| `compiler.json` | 工具链命令（check/pack/map/fmt）墙钟 | `bash bench/compiler.sh --save-baseline`（map 需 `--dev <vuna-dev>`） | `compiler.sh --check` |
 | `artifacts.json` | 三端产物：文本文件树/字节/行数、最终二进制大小、分段构建时间（minimal / hello / defs-N / mods-N / self） | `nix run .#vuna-artifacts -- --runs 3 --json bench/baselines/artifacts.json` | `vuna-artifacts --check` |
-| `native.json` | 编译器编到 native 后的端到端（`check packages/base` / `compiler` 冷/热；`--growth` 加增长率与 GC）。 | `sh bench/native.sh --full --growth --runs 3 --json bench/baselines/native.json` | `native.sh --check` |
-| `native-selfhost.json` | native 与 OCaml 编译器逐成员冷/热 `check --lib --app`，含 native GC 形状与比值；`--selfhost` 另记一次 `backend-check selfhost` 总墙钟。 | `sh bench/native-selfhost.sh --runs 3 --selfhost --json bench/baselines/native-selfhost.json` | 同命令重跑后比 `packages.*.ratio` |
+| `native.json` | 编译器编到 native 后的端到端（`check packages/base` / `compiler` 冷/热；`--growth` 加增长率与 GC）。 | `bash bench/native.sh --full --growth --runs 3 --json bench/baselines/native.json` | `native.sh --check` |
+| `native-selfhost.json` | native 与 OCaml 编译器逐成员冷/热 `check --lib --app`，含 native GC 形状与比值；`--selfhost` 另记一次 `backend-check selfhost` 总墙钟。 | `bash bench/native-selfhost.sh --runs 3 --selfhost --json bench/baselines/native-selfhost.json` | 同命令重跑后比 `packages.*.ratio` |
 
 统一重标：
 
@@ -18,8 +18,8 @@ nix build .#vuna --out-link result
 nix build .#vunac-native-with-native --out-link result-native
 nix build .#vunac-ocaml --out-link result-compiler
 nix build .#vuna-dev --out-link result-dev
-sh bench/update-baselines.sh            # programs + bootstrap + compiler + artifacts + native + native-selfhost
-sh bench/update-baselines.sh --only programs
+bash bench/update-baselines.sh            # programs + bootstrap + compiler + artifacts + native + native-selfhost
+bash bench/update-baselines.sh --only programs
 ```
 
 口径：
@@ -39,7 +39,7 @@ sh bench/update-baselines.sh --only programs
 - `--check` 默认软告警；`--strict` 把 WARN 变 exit 1，`--fail-threshold`（默认 50%）直接失败。
 - 基线是回归参照，不是跨机器排行榜：换机器或换编译器后应重新生成，而不是改阈值。
 - 重标一律走 nix 包装（`nix run .#vuna-artifacts` / `.#vuna-bench`）：它们把仓库构建的
-  `vuna` 放进 PATH 首位。直接 `sh bench/artifact.sh` 会用 PATH 上的 `vuna`，可能命中
+  `vuna` 放进 PATH 首位。直接 `bash bench/artifact.sh` 会用 PATH 上的 `vuna`，可能命中
   profile 里的旧编译器（症状：老二进制编不动新输入，报 `IC_FuelExhausted` 之类）。
 
 已知口径边界：

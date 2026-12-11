@@ -298,7 +298,7 @@ command -v "$OCAMLOPT_BIN" >/dev/null 2>&1 || die "ocamlopt not found: $OCAMLOPT
 # timestat（三指标采样）与手写 C 对照都要 cc。
 command -v "$CC_BIN" >/dev/null 2>&1 || die "cc not found: $CC_BIN（timestat 与手写 C 对照需要）"
 # wasm 的执行宿主是仓库自带的 Node/V8 宿主：与浏览器同一套 WebAssembly API 和 host 层。
-WASM_RUNNER=${WASM_RUNNER:-$REPO/wasm-host/run.mjs}
+WASM_RUNNER=${VUNA_WASM_RUNNER:-${WASM_RUNNER:-$REPO/wasm-host/run.mjs}}
 WASM_OPT_BIN=${WASM_OPT_BIN:-wasm-opt}
 WASM_OPT_FLAGS="--enable-gc --enable-bulk-memory --enable-tail-call --enable-reference-types"
 WASM_OPT_LEVEL=${WASM_OPT_LEVEL:-3}
