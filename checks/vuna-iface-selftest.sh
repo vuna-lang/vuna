@@ -19,7 +19,7 @@ export VUNA_PKG_STATE="$work/store"
 export TMPDIR="$work/tmp"
 mkdir -p "$TMPDIR"
 
-for pkg in packages/base packages/vunac; do
+for pkg in packages/base packages/vunac-driver; do
   if ! VUNA_IFACE_SELFTEST=1 VUNA_LOG=debug "$VUNA" check "$pkg" \
     >"$work/out" 2>"$work/err"; then
     echo "iface-selftest: check $pkg 失败（自证失败时写侧不写接口）" >&2

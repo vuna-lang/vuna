@@ -293,7 +293,7 @@ obsSample     : String -> Int -> (Int -> a) -> a
 
 ```console
 d=$(mktemp -d); VUNA_PKG_STATE="$d/store" nix run .#vuna-dev -- obs run --level 1 --sample cpu \
-  --interval 500 --out "$d/tool.jsonl" -- ./result/bin/vuna check packages/vunac
+  --interval 500 --out "$d/tool.jsonl" -- ./result/bin/vuna check packages/vunac-driver
 nix run .#vuna-dev -- obs convert --to cpuprofile --out "$d/tool.cpuprofile" "$d/tool.jsonl"
 ```
 
@@ -397,7 +397,7 @@ vuna-dev obs validate TRACE
 
 | 位置 | 断言 |
 | --- | --- |
-| `checks/vuna-obs-schema.sh` | `VUNA_OBS=0` 不产任何 trace；`VUNA_OBS=2` 的 `check packages/vunac` 与 `check packages/base` 各产出一份 trace：`vuna-dev obs validate` 通过、首行是 `ph:"M"` + `schema:"vuna-obs 1"`、`summarize --json` 单行且含 `spans`/`wallUs`；编译器 trace 必须含 `vuna.elab` / `vuna.codegen.check` 两个阶段跨度（插桩被搬掉会失败） |
+| `checks/vuna-obs-schema.sh` | `VUNA_OBS=0` 不产任何 trace；`VUNA_OBS=2` 的 `check packages/vunac-driver` 与 `check packages/base` 各产出一份 trace：`vuna-dev obs validate` 通过、首行是 `ph:"M"` + `schema:"vuna-obs 1"`、`summarize --json` 单行且含 `spans`/`wallUs`；编译器 trace 必须含 `vuna.elab` / `vuna.codegen.check` 两个阶段跨度（插桩被搬掉会失败） |
 
 | `checks/vuna-obs-overhead.sh` | `VUNA_OBS=0` 与不设观测的产物**逐字节一致**（关闭路径不得改变任何输出）；关闭时不写 trace 文件；打开时必须产出（反证）；生成运行时的 `dtp_obs_counter/mark/span` 都以关闭快速路径开头（不在关闭路径读时钟/分配）。**不设墙钟门槛**——绝对性能不可跨机器比，那属于 benchmark |
 | `checks.eff-boundary` | 新增探针全部走隐藏原语（`runPure` 基线仍为空） |
