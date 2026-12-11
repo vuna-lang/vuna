@@ -2,7 +2,7 @@
 --
 -- lexer 的 `lexSource` 本身跳过 trivia（注释 / 空白），所以只比较 token 序列即可。
 -- 两个版本都 lex 失败时保守判定为「代码有变」。
-module Vuna.Dev.Changed.Code where
+module Vuna.Toolkit.Changed.Code where
 
 import Base
 import Base.Data.List as List

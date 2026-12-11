@@ -12,6 +12,11 @@ vuna-plugin-kit = "../plugin-kit"
 
 [export]
 modules = [
+  "Vuna.Toolkit.Changed.Model",
+  "Vuna.Toolkit.Changed.Code",
+  "Vuna.Toolkit.Changed.Graph",
+  "Vuna.Toolkit.Changed.Compute",
+  "Vuna.Toolkit.Changed.Area",
   "Vuna.Toolkit.Cli.Args",
   "Vuna.Toolkit.EffectExec",
   "Vuna.Toolkit.SourceScan",

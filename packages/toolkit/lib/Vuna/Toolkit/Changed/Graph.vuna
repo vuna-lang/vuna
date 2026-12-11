@@ -3,7 +3,7 @@
 -- 传播只关心「谁依赖我」，所以把 `[dependencies]`、`[app-dependencies]`、
 -- `[test-dependencies]` 三组边都记进 `pnDeps`；具体是哪一组由改动路径决定
 -- （`lib` 传播、`app`/`tests` 只影响自己包）。
-module Vuna.Dev.Changed.Graph where
+module Vuna.Toolkit.Changed.Graph where
 
 import Base
 import Base.Data.List as List
@@ -11,7 +11,7 @@ import Base.Data.String as String
 import Vunac.Base.Check
 import Vunac.Frontend.Manifest as Manifest
 import Vunac.Frontend.Packages.Pkg as Pkg
-import Vuna.Dev.Changed.Model
+import Vuna.Toolkit.Changed.Model
 import Base.Effect.Fs as EffFs
 import Base.Effect.Env as EffEnv
 
@@ -32,7 +32,9 @@ nodeOf root pkg =
   PkgNode
     (Pkg.packageName pkg)
     (relDir root pkg.packageDir)
-    (nubNames (append (map Pkg.packageName pkg.packageDependencies) (append (map Manifest.depAliasOf pkg.packageAppDependencies) (map Manifest.depAliasOf pkg.packageTestDependencies))))
+    (nubNames (map Pkg.packageName pkg.packageDependencies))
+    (nubNames (map Manifest.depAliasOf pkg.packageAppDependencies))
+    (nubNames (map Manifest.depAliasOf pkg.packageTestDependencies))
 
 -- | 内部：把绝对包目录改写成相对仓库根。
 relDir : String -> String -> String
