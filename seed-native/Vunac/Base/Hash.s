@@ -15,7 +15,7 @@ vuna_Vunac_x46_Base_x46_Hash_x46_digestInt:
   .L0:
   mov rdi, 0
   mov rsi, [rbp-16]
-  call vuna_Base_x46_Data_x46_List_x46_foldl_x36_s9101
+  call vuna_Base_x46_Data_x46_List_x46_foldl_x36_s9124
   mov qword ptr [rbp-24], rax
   mov rax, 4611686018427387903
   mov qword ptr [rbp-32], rax
