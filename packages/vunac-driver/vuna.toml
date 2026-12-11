@@ -1,0 +1,52 @@
+# vunac-driver：编译器驱动、构建缓存与 CLI 实现。
+
+[package]
+name = "vunac-driver"
+
+[dependencies]
+vuna-base = "../base"
+core = "../core"
+vuna-ir = "../ir"
+vunac-base = "../compiler-base"
+vunac-frontend = "../vunac-frontend"
+vunac-core = "../vunac-core"
+vunac-loader = "../vunac-loader"
+vunac-elab = "../vunac-elab"
+vunac-lowering = "../vunac-lowering"
+vunac-native = "../vunac-native"
+
+[export]
+modules = [
+  "Vunac.Builtin.CoreState",
+  "Vunac.Driver.BuiltinState",
+  "Vunac.Driver.Cache",
+  "Vunac.Driver.CheckPolicy",
+  "Vunac.Driver.CliSupport",
+  "Vunac.Driver.Compile",
+  "Vunac.Driver.Compile.BuildMeta",
+  "Vunac.Driver.Compile.IfaceStore",
+  "Vunac.Driver.Compile.NativeEntry",
+  "Vunac.Driver.Compile.Scan",
+  "Vunac.Driver.Compile.Semantics",
+  "Vunac.Driver.Compile.ToolSession",
+  "Vunac.Driver.CompilerCli",
+  "Vunac.Driver.Dt.AutoSig",
+  "Vunac.Driver.Dt.BuiltinElab",
+  "Vunac.Driver.Dt.Check",
+  "Vunac.Driver.Dt.ElabStart",
+  "Vunac.Driver.Dt.Eval",
+  "Vunac.Driver.Dt.Interp",
+  "Vunac.Driver.Dt.Load",
+  "Vunac.Driver.Dt.Materialize",
+  "Vunac.Driver.Dt.Repl",
+  "Vunac.Driver.Dt.Seal",
+  "Vunac.Driver.Dt.SessionCache",
+  "Vunac.Driver.Dt.Util",
+  "Vunac.Driver.Dt.Visibility",
+  "Vunac.Driver.Dt.Warn",
+  "Vunac.Driver.Graph",
+  "Vunac.Driver.Iface",
+  "Vunac.Driver.NativeBuild",
+  "Vunac.Driver.Owner",
+  "Vunac.Driver.Target",
+]

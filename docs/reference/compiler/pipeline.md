@@ -1,6 +1,6 @@
 # 编译链与层职责
 
-本页覆盖编译器各层包（`vunac-frontend` / `vunac-core` / `vunac-loader` / `vunac-elab` / `vunac-lowering` / `vunac-native` / `vunac`）的编译流水线：层的顺序与职责、每层入口符号、
+本页覆盖编译器各层包（`vunac-frontend` / `vunac-core` / `vunac-loader` / `vunac-elab` / `vunac-lowering` / `vunac-native` / `vunac-driver` / `vunac`）的编译流水线：层的顺序与职责、每层入口符号、
 `check` / `compile` 走哪段，以及 Core → IR → 后端的边界。逐模块签名与行数用
 `vuna-dev api` / `vuna-dev map find` 查，不在这里手写。精化器内部规则见
 [elaboration.md](elaboration.md)，IR 与后端契约见 [ir.md](ir.md) 与

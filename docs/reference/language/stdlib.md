@@ -13,7 +13,7 @@
 
 语言内建层是独立的 `Core`（包 `core`，源码 `packages/core/lib/Core.vuna`）。构建期由
 `vuna-dev builtin-artifact` 把该文件的**精化产物**（`ElabUnit` 的规范编码 + docstring）生成
-为 `packages/vunac/lib/Vunac/Builtin/CoreState.vuna`（入库，`checks.vuna-builtin-artifact` 校验
+为 `packages/vunac-driver/lib/Vunac/Builtin/CoreState.vuna`（入库，`checks.vuna-builtin-artifact` 校验
 与 `Core.vuna` 同步）；Loader 以已精化依赖模块的身份预置 `Core`（没有 parse / resolve /
 elab）。`vuna-base` 声明 `core` 依赖，`Base.Data.Bool` / `Base.Data.List` / `Base.Data.Nat` 等
 模块从 `Core` 重导出类型与核心 class。

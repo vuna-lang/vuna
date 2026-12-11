@@ -42,11 +42,11 @@ packages/vunac-elab/lib/Vunac/Elab/           （独立包 vunac-elab：双向�
 │               BuiltinEnv Match Records Derive Coverage Representation Usage Canonical   双向精化
 packages/vunac-lowering/lib/Vunac/Lowering/   （独立包 vunac-lowering：Core→IR）
 ├─ Program Context TypeRender Entry ErasedView Checks    Core→IR 唯一入口（程序级表/类型表面/入口形态）+ 擦除视图 + Core 侧检查
-packages/vunac/lib/Vunac/                     （vunac：驱动 / 构建缓存 / CLI）
+packages/vunac-driver/lib/Vunac/              （独立包 vunac-driver：驱动 / 构建缓存 / CLI）
 ├─ Driver/      Dt/* Compile Cache Iface Owner CompilerCli
 │               Split SplitGen Graph Target NativeBuild  输出模型 / facade / 后端驱动 / CLI
 └─ Builtin/CoreState.vuna       packages/core 的内建精化产物（构建期生成）
-app/Main.vuna                  编译器入口（seed 与 stage 1 编译器共用）
+packages/vunac/app/Main.vuna   薄入口（seed 与 stage 1 编译器共用）
 入口包 vuna（`packages/cli/`，入口 `packages/cli/app/Main.vuna`）：只有 `Vuna.Cli` / `Vuna.Cli.Discover`，
   负责插件发现、命令表合并与 argv 路由（见 [cli.md](reference/tooling/cli.md) §0）。
 共享工具库 vuna-toolkit（`packages/toolkit/lib/`）：SourceScan / FixityCache / Index（+子模块）/ Interp /
@@ -71,7 +71,8 @@ app/Main.vuna                  编译器入口（seed 与 stage 1 编译器共�
 
 **包边界按消费者切，层方向由 manifest 声明**：每层一个包，`[dependencies]` 声明包间方向
 （`vunac-frontend` → `vunac-loader` → `vunac-elab`；`vunac-core` 与 `vunac-frontend` 汇入
-`vunac-elab`；`vunac-lowering` 消费 `vunac-elab` 与 `vuna-ir`；`vunac` 驱动依赖全部层），
+`vunac-elab`；`vunac-lowering` 消费 `vunac-elab` 与 `vuna-ir`；`vunac-driver` 依赖全部层，
+`vunac` 只保留 app 入口并依赖 driver），
 由 loader 在 import 时强制；包内方向用 `[layers]`（越层报 `LD_LayerViolation`，见
 [packages.md](reference/tooling/packages.md) 的「层约束」）。`checks.ir-boundary` 只留
 「必须 import 某模块」的正向断言与 IR 形状断言。
@@ -81,8 +82,8 @@ app/Main.vuna                  编译器入口（seed 与 stage 1 编译器共�
 目标每模块 ≤~800 行；仍超标的集中在
 `Frontend/Parser.vuna`、`Driver/Compile.vuna`、`Elab/Class.vuna`、`Elab/Term/Impl.vuna`，
 行数以 `vuna-dev map` 为准。
-`packages/vunac/app/Main.vuna` 的 import 闭包（含 `vunac-frontend` / `vunac-core` /
-`vunac-loader` / `vunac-elab` / `vunac-lowering` / `vunac-native` / `vunac` / `vuna-ir` /
+`packages/vunac/app/Main.vuna` 的 import 闭包（含 `vunac-driver` / `vunac-frontend` /
+`vunac-core` / `vunac-loader` / `vunac-elab` / `vunac-lowering` / `vunac-native` / `vuna-ir` /
 `vunac-base` / `vuna-base` / `core`）是 seed 唯一来源；数量以 `seed-native/` 与
 `nix/seed/files-native.txt` 与 `nix/seed/rotation-native.txt` 为准；`packages/cli/` 工具链与
 `vuna-target-wasm` 在 TCB 之外；`packages/base/` 模块名即 API。

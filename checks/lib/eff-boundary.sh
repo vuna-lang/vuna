@@ -18,7 +18,7 @@
 # 用法：sh checks/lib/eff-boundary.sh [--update]
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
-if [ ! -d "$root/packages/vunac/lib" ]; then root=$(pwd); fi
+if [ ! -d "$root/packages/vunac-driver/lib" ]; then root=$(pwd); fi
 allow="$root/checks/data/eff-boundary.allowlist"
 exc="$root/nix/eff-boundary.exceptions"
 tmp="${TMPDIR:-/tmp}/eff-boundary.$$"
@@ -27,7 +27,7 @@ trap 'rm -f "$tmp" "$excTmp" "$tmp.old" "$tmp.host"' EXIT
 : >"$tmp"
 : >"$excTmp"
 
-scan_dirs="packages/vunac/lib packages/vunac-frontend/lib packages/vunac-core/lib packages/vunac-loader/lib packages/vunac-elab/lib packages/vunac-lowering/lib packages/vunac-native/lib packages/compiler-base/lib packages/ir/lib packages/vunac/app packages/target-wasm/lib packages/dev/lib packages/cli/lib packages/toolchain/lib packages/toolkit/lib packages/json/lib packages/fmt/lib packages/lint/lib packages/lsp/lib packages/repl/lib packages/plugin-kit/lib"
+scan_dirs="packages/vunac/lib packages/vunac-driver/lib packages/vunac-frontend/lib packages/vunac-core/lib packages/vunac-loader/lib packages/vunac-elab/lib packages/vunac-lowering/lib packages/vunac-native/lib packages/compiler-base/lib packages/ir/lib packages/vunac/app packages/target-wasm/lib packages/dev/lib packages/cli/lib packages/toolchain/lib packages/toolkit/lib packages/json/lib packages/fmt/lib packages/lint/lib packages/lsp/lib packages/repl/lib packages/plugin-kit/lib"
 
 # 逐文件统计 `runPure` 后接 `(` 的调用点数；跨行（`runPure` 在行尾、`(` 在后续非空行）
 # 也算。前导字符不是 [A-Za-z0-9_] 才算独立调用（等价于 grep 的 `\b`）。

@@ -119,7 +119,7 @@ dependencyHashes ctx =
 -- 因此改驱动层会换编译器缓存，改被依赖层会经依赖身份换同一份摘要；同源跨目录、
 -- 重建同源也一致。
 compilerClosureModule : String
-compilerClosureModule = "Vunac.Driver.Target"
+compilerClosureModule = "Vunac.Driver.Entry"
 
 -- | 构建产物要写进 `build-id` 的身份。
 export buildIdForEff : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> Eff r String

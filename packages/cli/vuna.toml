@@ -5,7 +5,7 @@ name = "vuna"
 [dependencies]
 vuna-obs = "../obs"
 vunac-base = "../compiler-base"
-vunac = "../vunac"
+vunac-driver = "../vunac-driver"
 vunac-loader = "../vunac-loader"
 vunac-frontend = "../vunac-frontend"
 vunac-elab = "../vunac-elab"

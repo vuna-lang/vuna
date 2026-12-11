@@ -7,7 +7,7 @@ name = "vuna-toolkit"
 [dependencies]
 vuna-base = "../base"
 vunac-base = "../compiler-base"
-vunac = "../vunac"
+vunac-driver = "../vunac-driver"
 vunac-loader = "../vunac-loader"
 vunac-frontend = "../vunac-frontend"
 vuna-plugin-kit = "../plugin-kit"

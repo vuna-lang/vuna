@@ -30,7 +30,7 @@ stage2 文件集 ── 与 stage1 逐字节一致（fixed point）
 `seed-native/` 只含编译器入口闭包：
 
 - `packages/vunac/app/Main.vuna` 的 import 闭包（`vunac-frontend` / `vunac-core` /
-  `vunac-loader` / `vunac-elab` / `vunac-lowering` / `vunac-native` / `vunac`）；
+  `vunac-loader` / `vunac-elab` / `vunac-lowering` / `vunac-native` / `vunac-driver` / `vunac`）；
 - 它依赖的 `vuna-ir`、`vunac-base`、`vuna-base`、`core` 与内建 native 后端；
 - 工具链（`packages/cli/`、fmt / lint / lsp / repl / test / dev）与 `vuna-target-wasm`
   插件**不在 seed**，黑名单见 [`nix/seed/forbidden.txt`](../../../nix/seed/forbidden.txt)。

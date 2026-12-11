@@ -13,9 +13,10 @@ vuna 是一个函数式编程语言，本仓库是它的编译器与工具链。
 > **任何设计、接口、命令、实现、哲学都允许被推翻**。终态是**单一依赖类型路径**（唯一
 > 检查器与 codegen）。
 
-编译器完全用 vuna 自己写：编译器驱动 `packages/vunac/`（`vunac`）+
-按层拆开的 `packages/vunac-frontend/`、`vunac-core/`、`vunac-loader/`、`vunac-elab/`、
-`vunac-lowering/`、`vunac-native/`（模块 `Vunac.*` / `Vuna.Target.Native.*`）
+编译器完全用 vuna 自己写：编译器驱动 `packages/vunac-driver/`（`vunac-driver`）+
+薄入口 `packages/vunac/`（`vunac`）+ 按层拆开的 `packages/vunac-frontend/`、`vunac-core/`、
+`vunac-loader/`、`vunac-elab/`、`vunac-lowering/`、`vunac-native/`（模块 `Vunac.*` /
+`Vuna.Target.Native.*`）
 + 成员包 `packages/cli/`（产品 CLI 与工具链 fmt/lint/repl/doc/test/lsp，包名 `vuna`）
 + 成员包 `packages/plugin-kit/`（命令面协议与纯参数解析，包名 `vuna-plugin-kit`）
 + 成员包 `packages/toolchain/`（产品工具链实现与命令接线表，二进制 `vuna-toolchain`）+ 语言内建层

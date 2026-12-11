@@ -6,7 +6,7 @@
 -- 任何新增缓存都必须用它。
 --
 -- 口径：**身份属于编译器闭包，不属于打包它的 CLI**。
---   * 编译器包（本包模块含 `Vunac.Driver.Target` 这类驱动标记）的 `build-id` =
+--   * 编译器包（本包模块含 `Vunac.Driver.Entry` 这类入口标记）的 `build-id` =
 --     本包源闭包 + 依赖身份摘要 + `buildIdSchema` 的摘要（`compilerIdOf`）；
 --     `vuna build` 把它写进产物目录，`nix/seed/rotate-native.sh` 让 `seed-native/build-id` 一起入库。
 --   * 其他包的 `build-id` = 构建它的编译器的身份（继承）。
