@@ -43,27 +43,40 @@ report() {
 
 # ---- 1. 相对链接必须解析 ----
 find docs -name '*.md' -not -path 'docs/.generated/*' | sort >"$tmp/files"
-while IFS= read -r f; do
-  dir=$(dirname "$f")
-  # 去掉围栏代码块与行内代码，避免把示例里的 `[text](url)` 当成真链接。
-  awk 'BEGIN { fence = 0 } /^[[:space:]]*```/ { fence = !fence; next } !fence' "$f" |
-    sed 's/`[^`]*`//g' >"$tmp/body"
-  # Markdown 行内链接；忽略图片与站外链接。
-  grep -oE '\]\([^)]+\)' "$tmp/body" 2>/dev/null | sed 's/^](//; s/)$//' | while IFS= read -r target; do
-    case "$target" in
-      http://* | https://* | mailto:* | '#'*) continue ;;
-    esac
-    path=${target%%#*}
-    [ -n "$path" ] || continue
-    path=${path#<}
-    path=${path%>}
-    resolved=$(cd "$dir" && realpath -m -- "$path" 2>/dev/null || true)
-    if [ -z "$resolved" ] || [ ! -e "$resolved" ]; then
-      key="$f -> $target"
-      if allow_has link "$key"; then mark_used link "$key"; else report "docs-lint: broken link: $f -> $target"; fi
-    fi
-  done
-done <"$tmp/files"
+# 单趟：去掉围栏代码块与行内代码，抽出所有 Markdown 行内链接（`file<TAB>target`）。
+awk '
+  FNR == 1 { fence = 0 }
+  /^[[:space:]]*```/ { fence = !fence; next }
+  fence { next }
+  {
+    line = $0
+    gsub(/`[^`]*`/, "", line)
+    while (match(line, /\]\([^)]+\)/)) {
+      print FILENAME "\t" substr(line, RSTART + 2, RLENGTH - 3)
+      line = substr(line, RSTART + RLENGTH)
+    }
+  }
+' $(cat "$tmp/files") >"$tmp/links"
+
+tab=$(printf '\t')
+while IFS="$tab" read -r f target; do
+  case "$target" in
+    http://* | https://* | mailto:* | '#'*) continue ;;
+  esac
+  path=${target%%#*}
+  [ -n "$path" ] || continue
+  path=${path#<}
+  path=${path%>}
+  dir=${f%/*}
+  case "$path" in
+    /*) resolved=$path ;;
+    *) resolved=$dir/$path ;;
+  esac
+  if [ ! -e "$resolved" ]; then
+    key="$f -> $target"
+    if allow_has link "$key"; then mark_used link "$key"; else report "docs-lint: broken link: $f -> $target"; fi
+  fi
+done <"$tmp/links"
 
 # ---- 2. 反引号里的仓库路径必须存在 ----
 # 只查仓库内的一级目录；跳过通配、占位和生成物路径。
@@ -111,21 +124,20 @@ if [ -n "$nums" ]; then
 fi
 
 # 顶层 `## N.` 必须连续；删节后忘记重排会在这里暴露。
-while IFS= read -r f; do
-  bad=$(awk '
-    /^## [0-9]+\./ {
-      n = $2
-      sub(/\..*/, "", n)
-      n += 0
-      if (seen && n != prev + 1) printf "%s: ## %s. after ## %s.\n", FILENAME, n, prev
-      prev = n
-      seen = 1
-    }
-  ' "$f")
-  if [ -n "$bad" ]; then
-    report "docs-lint: non-consecutive section numbers: $bad"
-  fi
-done <"$tmp/files"
+awk '
+  FNR == 1 { prev = ""; seen = 0 }
+  /^## [0-9]+\./ {
+    n = $2
+    sub(/\..*/, "", n)
+    n += 0
+    if (seen && n != prev + 1) printf "%s: ## %s. after ## %s.\n", FILENAME, n, prev
+    prev = n
+    seen = 1
+  }
+' $(cat "$tmp/files") >"$tmp/nonseq"
+while IFS= read -r line; do
+  report "docs-lint: non-consecutive section numbers: $line"
+done <"$tmp/nonseq"
 
 # ---- 4. 导航：域索引与页面必须可达 ----
 idx=docs/reference/README.md
