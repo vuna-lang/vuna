@@ -6,6 +6,6 @@ weight = 5
 description = "入口文档行数 / 冷启动字节预算"
 
 [[observe]]
-exec = ["sh", "checks/context-budget.sh", "$OUT"]
+exec = ["sh", "nix/tools/context-budget.sh", ".", "checks/data/context.budget"]
 merge = true
 exit = 0

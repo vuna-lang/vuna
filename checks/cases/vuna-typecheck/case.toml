@@ -2,7 +2,6 @@
 name = "vuna-typecheck"
 cost = "fast"
 tags = ["area:ci", "kind:static", "always"]
-groups = ["gate"]
 weight = 60
 timeout = 300
 requires = ["vuna", "exec-path"]
@@ -12,6 +11,6 @@ description = "`vuna check .` 自检"
 root = "repo"
 
 [[observe]]
-exec = ["sh", "checks/vuna-typecheck.sh", "$OUT"]
+exec = ["$VUNA", "check", "--lib", "--app", "--deny-warnings", "."]
 merge = true
 exit = 0
