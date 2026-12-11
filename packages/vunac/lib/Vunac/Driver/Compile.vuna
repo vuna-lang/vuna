@@ -1179,7 +1179,9 @@ auditModuleElabEff ctx =
           let
             haveNames = map euNameOf states
             missingNames = filter (\n => not (memName n haveNames)) names
-            header = ["audit-states ${strFromInt (length states)}/${strFromInt (length names)} missing=${join "," missingNames}"]
+            missingText = if missingNames == [] then "none" else join "," missingNames
+            status = if missingNames == [] then " ok" else " error"
+            header = ["audit-states ${strFromInt (length states)}/${strFromInt (length names)} missing=${missingText}${status}"]
           lines <- mapEff (auditOne ctx fullPkg states) names
           pure (OkC (append header lines))
 
