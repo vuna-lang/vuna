@@ -317,7 +317,7 @@ dtIncrementalSetup inp =
     _ = obsCounter "vuna.elab.incr.clean" (length cleanIfaces)
     _ = obsCounter "vuna.elab.incr.dirty" (length dirtyOurs)
     _ = obsCounter "vuna.elab.incr.decls" (length decls)
-    termRecords = concatMap msRecordsOf (append depIfaces cleanIfaces)
+    termRecords = concatMap msRecordsOf (append inp.diBuiltinIfaces (append depIfaces cleanIfaces))
     key = dtAuxKey pkgName depIfaces cleanIfaces
     cacheable = length depIfaces + length cleanIfaces > 0
     hit = if cacheable then dtAuxOfCache key cache else Nothing
@@ -334,7 +334,8 @@ dtIncrementalSetup inp =
         Nothing => map msCachedOf cleanIfaces
     -- 终止性上下文优先取接口里持久化的版本（每个模块自己一份，写侧算好）：
     -- 「编辑一个模块」只让该模块脏，其余干净模块的上下文仍有效 ⇒ 不必每次重算。
-    ifacePrepared = concatMap msPreparedOf (append depIfaces cleanIfaces)
+    ifacePrepared =
+      concatMap msPreparedOf (append inp.diBuiltinIfaces (append depIfaces cleanIfaces))
     start =
       case hit of
         Just c => c.auxCacheStart
