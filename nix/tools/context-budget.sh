@@ -58,41 +58,35 @@ max_ref_lines=0
 reference_bytes=0
 reference_pages=0
 if [ -d docs/reference ]; then
-  while IFS= read -r f; do
-    n=$(lines_of "$f")
-    if [ "$n" -gt "$max_ref_lines" ]; then max_ref_lines=$n; fi
-    reference_bytes=$((reference_bytes + $(bytes_of "$f")))
-    reference_pages=$((reference_pages + 1))
-  done <<EOF
-$(find docs/reference -name '*.md' -type f | sort)
-EOF
+  ref_stats=$(find docs/reference -type f -name '*.md' -print0 |
+    xargs -0 -r wc -lc |
+    awk '$3 != "total" { pages++; if ($1 > mx) mx = $1; bytes += $2 }
+         END { printf "%d %d %d\n", mx, bytes, pages }')
+  if [ -n "$ref_stats" ]; then
+    set -- $ref_stats
+    max_ref_lines=$1
+    reference_bytes=$2
+    reference_pages=$3
+  fi
 fi
 
 # ---- max_module_lines：源码模块最大行数（统计各包 lib/ 下的 .vuna 模块） ----
 max_module_lines=0
 max_module_path=""
-for f in $(for d in \
-  packages/cli/lib/Vuna \
-  packages/toolchain/lib/Vuna \
-  packages/plugin-kit/lib/Vuna \
-  packages/vunac/lib/Vunac \
-  packages/vunac/app/Vuna \
-  packages/compiler-base/lib/Vunac \
-  packages/ir/lib/Vuna \
-  packages/vunac/app/Vuna \
-  packages/target-wasm/lib/Vuna \
-  packages/dev/lib/Vuna \
-  packages/core/lib \
-  packages/base/lib; do
-  if [ -d "$d" ]; then find "$d" -name "*.vuna"; fi
-done | sort); do
-  [ -f "$f" ] || continue
-  n=$(lines_of "$f")
-  if [ "$n" -gt "$max_module_lines" ]; then
-    max_module_lines=$n
-    max_module_path=$f
-  fi
-done
+module_files=$( {
+  for d in packages/*/lib; do
+    [ -d "$d" ] && find "$d" -name '*.vuna'
+  done
+  [ -d packages/vunac/app/Vuna ] && find packages/vunac/app/Vuna -name '*.vuna'
+} | sort)
+if [ -n "$module_files" ]; then
+  max_module_path=$(printf '%s\n' "$module_files" | tr '\n' '\0' |
+    xargs -0 -r wc -l |
+    awk '$2 != "total" { if ($1 > mx) { mx = $1; p = $2 } } END { print p }')
+  max_module_lines=$(printf '%s\n' "$module_files" | tr '\n' '\0' |
+    xargs -0 -r wc -l |
+    awk '$2 != "total" { if ($1 > mx) mx = $1 } END { print mx + 0 }')
+fi
 
 say() { printf '%s %s\n' "$1" "$2"; }
 
