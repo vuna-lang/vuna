@@ -699,7 +699,8 @@ let
       '';
 
   # CI 前置 build job 的预热集合：同一棵树的工具链只建一次，其余 job 从 Cachix 取。
-  # 只含跨 target / 跨 job 复用的包；native 编译器由定时 / 手动的 `native` job 单独推。
+  # 只含 CI job 实际消费的包；native 编译器由定时 / 手动的 `native` job 单独推，
+  # 面向用户的产品捆绑包 `vuna` 不进预热。
   prewarm = pkgs.runCommand "vuna-prewarm-${version}" { } ''
     mkdir -p "$out"
     ${lib.concatMapStringsSep "\n" (p: ''ln -s ${p} "$out"/${p.name}'') [
@@ -719,7 +720,6 @@ let
       vuna-native-ir
       # `devShells.check` 用它的 store 做 suite 预热（VUNA_PKG_STATE_SEED）。
       libPkgs.vunac
-      vuna
     ]}
   '';
 in

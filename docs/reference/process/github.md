@@ -223,9 +223,9 @@ nix develop .#check -c vuna test --profile merge --changed origin/main --label t
 ## 二进制缓存
 
 公开 Cachix 缓存 `vuna-lang`（OSS 免费档 5 GB，满额按 LRU 淘汰旧代）。它只承担本仓的
-工具链产物：`.#prewarm`（seed、编译器、各插件、`vuna-builtin-artifact` / `vuna-native-ir`
-两个调试入口、`vuna` 捆绑包；定时构建还推 native 编译器），
-写入者是 `plan` job（`_verify.yml`，所有事件）。
+CI 产物：`.#prewarm`（seed、编译器、各插件、`vuna-builtin-artifact` / `vuna-native-ir`
+两个调试入口；定时构建还推 native 编译器），写入者是 `plan` job（`_verify.yml`，所有事件）。
+面向用户的产品捆绑包 `vuna` 不预热：没有 CI job 消费它，本地 `nix build .#vuna` 直接构建。
 
 - 第三方工具闭包（ocaml / gcc / node / git …）直接从 `cache.nixos.org` 取，不另设 GHA
   store 缓存：实测从 cache.nixos.org 冷取与恢复 477 MB 的 GHA 存档总耗时相当
