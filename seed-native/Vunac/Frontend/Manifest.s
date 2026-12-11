@@ -443,8 +443,10 @@ vuna_Vunac_x46_Frontend_x46_Manifest_x46_isDigitChar:
   mov rax, rdi
   cmp rax, 48
   jl .L20
+  mov r11, rdi
+  mov r10, 57
   xor rax, rax
-  cmp rdi, 57
+  cmp r11, r10
   setle al
   jmp .L21
   .L20:
@@ -464,8 +466,10 @@ vuna_Vunac_x46_Frontend_x46_Manifest_x46_isUpperAlphaChar:
   mov rax, rdi
   cmp rax, 65
   jl .L23
+  mov r11, rdi
+  mov r10, 90
   xor rax, rax
-  cmp rdi, 90
+  cmp r11, r10
   setle al
   jmp .L24
   .L23:
@@ -485,8 +489,10 @@ vuna_Vunac_x46_Frontend_x46_Manifest_x46_isLowerAlphaChar:
   mov rax, rdi
   cmp rax, 97
   jl .L26
+  mov r11, rdi
+  mov r10, 122
   xor rax, rax
-  cmp rdi, 122
+  cmp r11, r10
   setle al
   jmp .L27
   .L26:
@@ -6490,11 +6496,13 @@ vuna_Vunac_x46_Frontend_x46_Manifest_x46_isHexChar:
   mov rax, 1
   jmp .L389x
   .L388:
-  cmp rbx, 65
+  mov rax, rbx
+  cmp rax, 65
   jl .L390
-  .L388x:
+  mov r11, rbx
+  mov r10, 70
   xor rax, rax
-  cmp rbx, 70
+  cmp r11, r10
   setle al
   jmp .L391
   .L390:
@@ -6507,11 +6515,13 @@ vuna_Vunac_x46_Frontend_x46_Manifest_x46_isHexChar:
   mov rax, 1
   jmp .L393
   .L392:
-  cmp rbx, 97
+  mov rax, rbx
+  cmp rax, 97
   jl .L394
-  .L392x:
+  mov r11, rbx
+  mov r10, 102
   xor rax, rax
-  cmp rbx, 102
+  cmp r11, r10
   setle al
   jmp .L395
   .L394:
@@ -8058,9 +8068,10 @@ vuna_Vunac_x46_Frontend_x46_Manifest_x46_validPackageChars:
   mov rax, 1
   jmp .L528x
   .L527:
-  xor rax, rax
   mov r11, [rbp-40]
-  cmp r11, 45
+  mov r10, 45
+  xor rax, rax
+  cmp r11, r10
   sete al
   .L528:
   test rax, rax
@@ -8150,9 +8161,10 @@ vuna_Vunac_x46_Frontend_x46_Manifest_x46_validModuleTail:
   mov rax, 1
   jmp .L542x
   .L541:
-  xor rax, rax
   mov r11, [rbp-40]
-  cmp r11, 95
+  mov r10, 95
+  xor rax, rax
+  cmp r11, r10
   sete al
   .L542:
   test rax, rax

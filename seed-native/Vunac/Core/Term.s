@@ -678,8 +678,10 @@ vuna_Vunac_x46_Core_x46_Term_x46_levelEq:
   mov qword ptr [rbp-8], 0
   .p2align 4
   .L91:
+  mov r11, rdi
+  mov r10, rsi
   xor rax, rax
-  cmp rdi, rsi
+  cmp r11, r10
   sete al
   mov rsp, rbp
   pop rbp
@@ -692,8 +694,10 @@ vuna_Vunac_x46_Core_x46_Term_x46_levelLt:
   mov qword ptr [rbp-8], 0
   .p2align 4
   .L92:
+  mov r11, rdi
+  mov r10, rsi
   xor rax, rax
-  cmp rdi, rsi
+  cmp r11, r10
   setl al
   mov rsp, rbp
   pop rbp
@@ -1555,9 +1559,9 @@ vuna_Vunac_x46_Core_x46_Term_x46_metaAt:
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
   mov qword ptr [rbp-56], rax
-  xor rax, rax
   mov r11, rdi
-  mov r10, [rbp-56]
+  mov r10, rax
+  xor rax, rax
   cmp r11, r10
   sete al
   jmp .L138
@@ -3275,9 +3279,10 @@ vuna_Vunac_x46_Core_x46_Term_x46_freeVarAt:
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
   mov rax, [rdx+24]
-  xor rax, rax
   mov r11, [rbp-56]
-  cmp r11, rdi
+  mov r10, rdi
+  xor rax, rax
+  cmp r11, r10
   setge al
   jmp .L246
   .L245:
@@ -3307,9 +3312,10 @@ vuna_Vunac_x46_Core_x46_Term_x46_negativeVarAt:
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
   mov rax, [rdx+24]
-  xor rax, rax
   mov r11, [rbp-56]
-  test r11, r11
+  mov r10, 0
+  xor rax, rax
+  cmp r11, r10
   setl al
   jmp .L249
   .L248:
@@ -8119,11 +8125,11 @@ vuna_Vunac_x46_Core_x46_Term_x46_mapTermScoped:
   mov qword ptr [rbp-72], 0
   mov rax, [rdx+24]
   mov qword ptr [rbp-1368], rax
-  xor rax, rax
   mov r11, [rbp-1360]
   mov r10, [rbp-56]
   mov r8, rbx
   add r10, r8
+  xor rax, rax
   cmp r11, r10
   sete al
   test rax, rax
@@ -9258,9 +9264,9 @@ vuna_Vunac_x46_Core_x46_Term_x46_substMetasFuelFor:
   mov rsi, rax
   call rt_add
   mov qword ptr [rbp-96], rax
-  xor rax, rax
-  mov r11, [rbp-96]
+  mov r11, rax
   mov r10, [rip + rt_caf_Vunac_x46_Core_x46_Term_x46_substMetasFuelMax]
+  xor rax, rax
   cmp r11, r10
   setg al
   test rax, rax

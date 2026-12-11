@@ -2619,9 +2619,9 @@ vuna_Vuna_x46_Target_x46_Native_x46_Live_x46_backTargets_lam210:
   mov qword ptr [rbp-16], rax
   mov rax, rsi
   mov rsi, rax
-  xor rax, rax
   mov r11, rsi
   mov r10, [rbp-16]
+  xor rax, rax
   cmp r11, r10
   setle al
   mov rsp, rbp

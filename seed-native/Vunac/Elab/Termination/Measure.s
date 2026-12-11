@@ -2065,9 +2065,9 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Measure_x46_sameFwdVar:
   mov rdx, [rbp-72]
   mov rax, [rdx+8]
   mov qword ptr [rbp-88], rax
-  xor rax, rax
   mov r11, [rbp-64]
-  mov r10, [rbp-88]
+  mov r10, rax
+  xor rax, rax
   cmp r11, r10
   sete al
   jmp .L178
@@ -2386,9 +2386,9 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Measure_x46_sameFwdArg:
   mov qword ptr [rbp-408], rax
   mov qword ptr [rbp-392], 0
   mov rax, [rdx+16]
-  xor rax, rax
   mov r11, [rbp-376]
   mov r10, [rbp-408]
+  xor rax, rax
   cmp r11, r10
   sete al
   jmp .L213
@@ -5991,9 +5991,10 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Measure_x46_isTrueLit:
   mov rax, [rdx+8]
   mov qword ptr [rbp-40], rax
   mov rax, [rdx+16]
-  xor rax, rax
   mov r11, [rbp-40]
-  test r11, r11
+  mov r10, 0
+  xor rax, rax
+  cmp r11, r10
   setne al
   jmp .L564
   .L563:
@@ -6297,9 +6298,10 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Measure_x46_isFalseLit:
   mov rax, [rdx+8]
   mov qword ptr [rbp-40], rax
   mov rax, [rdx+16]
-  xor rax, rax
   mov r11, [rbp-40]
-  test r11, r11
+  mov r10, 0
+  xor rax, rax
+  cmp r11, r10
   sete al
   jmp .L596
   .L595:
@@ -8943,9 +8945,10 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Measure_x46_sameCtorGo:
   cmp qword ptr [rbp-56], 0
   jne .L839
   .L831x:
-  xor rax, rax
   mov r11, [rbp-40]
-  test r11, r11
+  mov r10, 0
+  xor rax, rax
+  cmp r11, r10
   setg al
   jmp .L840
   .L839:
@@ -15193,9 +15196,10 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Measure_x46_argPositive:
   mov rax, [rdx+8]
   mov qword ptr [rbp-104], rax
   mov rax, [rdx+16]
-  xor rax, rax
   mov r11, [rbp-104]
-  test r11, r11
+  mov r10, 0
+  xor rax, rax
+  cmp r11, r10
   setg al
   jmp .L1218
   .L1217:
@@ -18175,9 +18179,9 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Measure_x46_relText:
   sub rsp, 16
   mov qword ptr [rbp-8], 0
   .L1487:
-  xor rax, rax
   mov r11, rdi
   mov r10, [rip + rt_caf_Vunac_x46_Elab_x46_Termination_x46_Measure_x46_relStrictSub]
+  xor rax, rax
   cmp r11, r10
   sete al
   test rax, rax
@@ -18185,9 +18189,9 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Measure_x46_relText:
   lea rax, [rip + .Llit_39]
   jmp .L1489
   .L1488:
-  xor rax, rax
   mov r11, rdi
   mov r10, [rip + rt_caf_Vunac_x46_Elab_x46_Termination_x46_Measure_x46_relStrictMinus]
+  xor rax, rax
   cmp r11, r10
   sete al
   test rax, rax
@@ -18195,9 +18199,9 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Measure_x46_relText:
   lea rax, [rip + .Llit_40]
   jmp .L1491
   .L1490:
-  xor rax, rax
   mov r11, rdi
   mov r10, [rip + rt_caf_Vunac_x46_Elab_x46_Termination_x46_Measure_x46_relMissingGuard]
+  xor rax, rax
   cmp r11, r10
   sete al
   test rax, rax
@@ -18205,9 +18209,9 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Measure_x46_relText:
   lea rax, [rip + .Llit_41]
   jmp .L1493
   .L1492:
-  xor rax, rax
   mov r11, rdi
   mov r10, [rip + rt_caf_Vunac_x46_Elab_x46_Termination_x46_Measure_x46_relUnknownSize]
+  xor rax, rax
   cmp r11, r10
   sete al
   test rax, rax
@@ -18215,9 +18219,9 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Measure_x46_relText:
   lea rax, [rip + .Llit_42]
   jmp .L1495
   .L1494:
-  xor rax, rax
   mov r11, rdi
   mov r10, [rip + rt_caf_Vunac_x46_Elab_x46_Termination_x46_Measure_x46_relOtherPosition]
+  xor rax, rax
   cmp r11, r10
   sete al
   test rax, rax
@@ -18225,9 +18229,9 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Measure_x46_relText:
   lea rax, [rip + .Llit_43]
   jmp .L1497
   .L1496:
-  xor rax, rax
   mov r11, rdi
   mov r10, [rip + rt_caf_Vunac_x46_Elab_x46_Termination_x46_Measure_x46_relEqual]
+  xor rax, rax
   cmp r11, r10
   sete al
   test rax, rax
@@ -18235,9 +18239,9 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Measure_x46_relText:
   lea rax, [rip + .Llit_44]
   jmp .L1499
   .L1498:
-  xor rax, rax
   mov r11, rdi
   mov r10, [rip + rt_caf_Vunac_x46_Elab_x46_Termination_x46_Measure_x46_relAscending]
+  xor rax, rax
   cmp r11, r10
   sete al
   test rax, rax
@@ -18264,8 +18268,10 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Measure_x46_isDescent:
   mov qword ptr [rbp-8], 0
   .p2align 4
   .L1502:
+  mov r11, rdi
+  mov r10, 0
   xor rax, rax
-  test rdi, rdi
+  cmp r11, r10
   setg al
   mov rsp, rbp
   pop rbp

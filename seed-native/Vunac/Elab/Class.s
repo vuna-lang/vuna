@@ -15644,8 +15644,10 @@ vuna_Vunac_x46_Elab_x46_Class_x46_rewriteTaggedSpineFuel:
   test rax, rax
   je .L819
   .L818x:
+  mov r11, r12
+  mov r10, rbx
   xor rax, rax
-  cmp r12, rbx
+  cmp r11, r10
   setg al
   jmp .L820
   .L819:

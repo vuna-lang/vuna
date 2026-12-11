@@ -81,8 +81,10 @@ vuna_Eq_e3b81211eb806eeb_Core_x36_46_x36_Int_lam1:
   mov qword ptr [rbp-16], 0
   mov rax, rdx
   mov rdx, rax
+  mov r11, rsi
+  mov r10, rdx
   xor rax, rax
-  cmp rsi, rdx
+  cmp r11, r10
   sete al
   mov rsp, rbp
   pop rbp
@@ -98,8 +100,10 @@ vuna_Eq_e3b81211eb806eeb_Core_x36_46_x36_Int_lam2:
   mov qword ptr [rbp-16], 0
   mov rax, rdx
   mov rdx, rax
+  mov r11, rsi
+  mov r10, rdx
   xor rax, rax
-  cmp rsi, rdx
+  cmp r11, r10
   setne al
   mov rsp, rbp
   pop rbp
@@ -137,8 +141,10 @@ vuna_Ord_a2c7c5ae522c2e5b_Core_x36_46_x36_Int_lam3:
   mov qword ptr [rbp-16], 0
   mov rax, rdx
   mov rdx, rax
+  mov r11, rsi
+  mov r10, rdx
   xor rax, rax
-  cmp rsi, rdx
+  cmp r11, r10
   setl al
   mov rsp, rbp
   pop rbp
@@ -154,8 +160,10 @@ vuna_Ord_a2c7c5ae522c2e5b_Core_x36_46_x36_Int_lam4:
   mov qword ptr [rbp-16], 0
   mov rax, rdx
   mov rdx, rax
+  mov r11, rsi
+  mov r10, rdx
   xor rax, rax
-  cmp rsi, rdx
+  cmp r11, r10
   setle al
   mov rsp, rbp
   pop rbp
@@ -171,8 +179,10 @@ vuna_Ord_a2c7c5ae522c2e5b_Core_x36_46_x36_Int_lam5:
   mov qword ptr [rbp-16], 0
   mov rax, rdx
   mov rdx, rax
+  mov r11, rsi
+  mov r10, rdx
   xor rax, rax
-  cmp rsi, rdx
+  cmp r11, r10
   setg al
   mov rsp, rbp
   pop rbp
@@ -188,8 +198,10 @@ vuna_Ord_a2c7c5ae522c2e5b_Core_x36_46_x36_Int_lam6:
   mov qword ptr [rbp-16], 0
   mov rax, rdx
   mov rdx, rax
+  mov r11, rsi
+  mov r10, rdx
   xor rax, rax
-  cmp rsi, rdx
+  cmp r11, r10
   setge al
   mov rsp, rbp
   pop rbp

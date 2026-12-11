@@ -7213,9 +7213,9 @@ vuna_Vunac_x46_Elab_x46_Case_x46_litPatEq:
   mov rax, [rdx+8]
   mov qword ptr [rbp-128], rax
   mov rax, [rdx+16]
-  xor rax, rax
   mov r11, [rbp-96]
   mov r10, [rbp-128]
+  xor rax, rax
   cmp r11, r10
   sete al
   jmp .L491

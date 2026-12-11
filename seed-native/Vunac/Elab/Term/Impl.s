@@ -20827,13 +20827,13 @@ vuna_Vunac_x46_Elab_x46_Term_x46_Impl_x46_identityArgs:
   mov qword ptr [rbp-96], rax
   mov qword ptr [rbp-72], 0
   mov rax, [rdx+24]
-  xor rax, rax
   mov r11, [rbp-96]
   mov r10, rbx
   mov r8, 1
   sub r10, r8
   mov r8, r12
   sub r10, r8
+  xor rax, rax
   cmp r11, r10
   sete al
   test rax, rax
@@ -24937,9 +24937,9 @@ vuna_Vunac_x46_Elab_x46_Term_x46_Impl_x46_bindPiRef:
   mov rax, 1
   jmp .L1694x
   .L1693:
-  xor rax, rax
   mov r11, rbx
   mov r10, [rbp-16]
+  xor rax, rax
   cmp r11, r10
   setge al
   .L1694:
@@ -24989,9 +24989,9 @@ vuna_Vunac_x46_Elab_x46_Term_x46_Impl_x46_bindPiRefers:
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
   mov qword ptr [rbp-56], rax
-  xor rax, rax
-  mov r11, [rbp-56]
+  mov r11, rax
   mov r10, [rbp-16]
+  xor rax, rax
   cmp r11, r10
   sete al
   jmp .L1699
@@ -25215,9 +25215,10 @@ vuna_Vunac_x46_Elab_x46_Term_x46_Impl_x46_bindArgElementPos:
   mov rax, 1
   jmp .L1729x
   .L1728:
-  xor rax, rax
   mov r11, [rbp-168]
-  cmp r11, 3
+  mov r10, 3
+  xor rax, rax
+  cmp r11, r10
   sete al
   .L1729:
   test rax, rax
@@ -25752,9 +25753,10 @@ vuna_Vunac_x46_Elab_x46_Term_x46_Impl_x46_bindShapeOf:
   mov qword ptr [rbp-520], rax
   mov rax, [rbp-488]
   mov qword ptr [rbp-528], rax
-  xor rax, rax
   mov r11, [rbp-424]
-  cmp r11, 2
+  mov r10, 2
+  xor rax, rax
+  cmp r11, r10
   sete al
   mov qword ptr [rbp-536], rax
   mov rdi, 40

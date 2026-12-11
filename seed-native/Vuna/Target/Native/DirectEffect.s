@@ -11115,10 +11115,11 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_allForwardable:
   call vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_isScalarBinder
   test rax, rax
   je .L742
-  xor rax, rax
   mov r11, [rbp-120]
   mov qword ptr [rbp-120], 0
-  cmp r11, 4
+  mov r10, 4
+  xor rax, rax
+  cmp r11, r10
   setle al
   jmp .L743
   .L742:

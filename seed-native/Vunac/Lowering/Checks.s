@@ -6416,9 +6416,9 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_erasureFuelFor:
   imul r11, rdi
   add rax, r11
   mov qword ptr [rbp-24], rax
-  xor rax, rax
-  mov r11, [rbp-24]
+  mov r11, rax
   mov r10, [rip + rt_caf_Vunac_x46_Lowering_x46_Checks_x46_erasureFuelMax]
+  xor rax, rax
   cmp r11, r10
   setg al
   test rax, rax

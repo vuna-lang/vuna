@@ -1573,9 +1573,9 @@ vuna_Base_x46_Effect_x46_Core_x46_usedEpochSmall:
   mov rax, [rbp-88]
   cmp rax, r12
   jne .L78
-  xor rax, rax
   mov r11, rbx
   mov r10, [rbp-96]
+  xor rax, rax
   cmp r11, r10
   setle al
   jmp .L79
@@ -1668,9 +1668,9 @@ vuna_Base_x46_Effect_x46_Core_x46_usedEpoch:
   mov rdx, [rbp-112]
   mov rax, [rdx+8]
   mov qword ptr [rbp-128], rax
-  xor rax, rax
   mov r11, [rbp-32]
-  mov r10, [rbp-128]
+  mov r10, rax
+  xor rax, rax
   cmp r11, r10
   setle al
   jmp .L90

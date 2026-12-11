@@ -81,11 +81,11 @@ vuna_Vuna_x46_Target_x46_Native_x46_Range_x46_satAdd:
   mov rax, rsi
   test rax, rax
   jle .L1
-  xor rax, rax
   mov r11, rdi
   mov r10, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeMaxInt]
   mov r8, rsi
   sub r10, r8
+  xor rax, rax
   cmp r11, r10
   setg al
   test rax, rax
@@ -101,11 +101,11 @@ vuna_Vuna_x46_Target_x46_Native_x46_Range_x46_satAdd:
   mov rax, rsi
   test rax, rax
   jge .L5
-  xor rax, rax
   mov r11, rdi
   mov r10, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeMinInt]
   mov r8, rsi
   sub r10, r8
+  xor rax, rax
   cmp r11, r10
   setl al
   test rax, rax
@@ -134,11 +134,11 @@ vuna_Vuna_x46_Target_x46_Native_x46_Range_x46_satSub:
   mov rax, rsi
   test rax, rax
   jle .L10
-  xor rax, rax
   mov r11, rdi
   mov r10, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeMinInt]
   mov r8, rsi
   add r10, r8
+  xor rax, rax
   cmp r11, r10
   setl al
   test rax, rax
@@ -154,11 +154,11 @@ vuna_Vuna_x46_Target_x46_Native_x46_Range_x46_satSub:
   mov rax, rsi
   test rax, rax
   jge .L14
-  xor rax, rax
   mov r11, rdi
   mov r10, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeMaxInt]
   mov r8, rsi
   add r10, r8
+  xor rax, rax
   cmp r11, r10
   setg al
   test rax, rax
@@ -223,8 +223,10 @@ vuna_Vuna_x46_Target_x46_Native_x46_Range_x46_satMul:
   mov rax, 1
   jmp .L23x
   .L22:
+  mov r11, rbx
+  mov r10, 0
   xor rax, rax
-  test rbx, rbx
+  cmp r11, r10
   sete al
   .L23:
   test rax, rax
@@ -267,9 +269,9 @@ vuna_Vuna_x46_Target_x46_Native_x46_Range_x46_satMul:
   pop rbx
   jmp vuna_Vuna_x46_Target_x46_Native_x46_Range_x46_satSub
   .L32:
-  xor rax, rax
   mov r11, r12
   mov r10, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeMinInt]
+  xor rax, rax
   cmp r11, r10
   sete al
   test rax, rax
@@ -277,9 +279,9 @@ vuna_Vuna_x46_Target_x46_Native_x46_Range_x46_satMul:
   mov rax, 1
   jmp .L35x
   .L34:
-  xor rax, rax
   mov r11, rbx
   mov r10, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeMinInt]
+  xor rax, rax
   cmp r11, r10
   sete al
   .L35:
@@ -291,8 +293,10 @@ vuna_Vuna_x46_Target_x46_Native_x46_Range_x46_satMul:
   mov rax, 1
   jmp .L39x
   .L38:
+  mov r11, rbx
+  mov r10, 0
   xor rax, rax
-  test rbx, rbx
+  cmp r11, r10
   setg al
   .L39:
   test rax, rax
@@ -311,10 +315,13 @@ vuna_Vuna_x46_Target_x46_Native_x46_Range_x46_satMul:
   mov rdi, rbx
   call vuna_Vuna_x46_Target_x46_Native_x46_Range_x46_magOf
   mov qword ptr [rbp-40], rax
-  test r12, r12
+  mov rax, r12
+  test rax, rax
   jge .L42
+  mov r11, rbx
+  mov r10, 0
   xor rax, rax
-  test rbx, rbx
+  cmp r11, r10
   setg al
   jmp .L43
   .L42:
@@ -326,11 +333,13 @@ vuna_Vuna_x46_Target_x46_Native_x46_Range_x46_satMul:
   mov rax, 1
   jmp .L45
   .L44:
-  test r12, r12
+  mov rax, r12
+  test rax, rax
   jle .L46
-  .L44x:
+  mov r11, rbx
+  mov r10, 0
   xor rax, rax
-  test rbx, rbx
+  cmp r11, r10
   setl al
   jmp .L47
   .L46:
@@ -395,20 +404,20 @@ vuna_Vuna_x46_Target_x46_Native_x46_Range_x46_fitsAdd:
   mov rax, rsi
   test rax, rax
   jl .L55
-  xor rax, rax
   mov r11, rdi
   mov r10, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeMaxInt]
   mov r8, rsi
   sub r10, r8
+  xor rax, rax
   cmp r11, r10
   setle al
   jmp .L56
   .L55:
-  xor rax, rax
   mov r11, rdi
   mov r10, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeMinInt]
   mov r8, rsi
   sub r10, r8
+  xor rax, rax
   cmp r11, r10
   setge al
   .L56:
@@ -425,20 +434,20 @@ vuna_Vuna_x46_Target_x46_Native_x46_Range_x46_fitsSub:
   mov rax, rsi
   test rax, rax
   jl .L58
-  xor rax, rax
   mov r11, rdi
   mov r10, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeMinInt]
   mov r8, rsi
   add r10, r8
+  xor rax, rax
   cmp r11, r10
   setge al
   jmp .L59
   .L58:
-  xor rax, rax
   mov r11, rdi
   mov r10, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeMaxInt]
   mov r8, rsi
   add r10, r8
+  xor rax, rax
   cmp r11, r10
   setle al
   .L59:
@@ -462,8 +471,10 @@ vuna_Vuna_x46_Target_x46_Native_x46_Range_x46_fitsMul:
   mov rax, 1
   jmp .L62x
   .L61:
+  mov r11, rbx
+  mov r10, 0
   xor rax, rax
-  test rbx, rbx
+  cmp r11, r10
   sete al
   .L62:
   test rax, rax
@@ -478,8 +489,10 @@ vuna_Vuna_x46_Target_x46_Native_x46_Range_x46_fitsMul:
   mov rax, 1
   jmp .L66x
   .L65:
+  mov r11, rbx
+  mov r10, 1
   xor rax, rax
-  cmp rbx, 1
+  cmp r11, r10
   sete al
   .L66:
   test rax, rax
@@ -488,29 +501,29 @@ vuna_Vuna_x46_Target_x46_Native_x46_Range_x46_fitsMul:
   mov rax, 1
   jmp .L68
   .L67:
-  cmp r12, -1
+  mov rax, r12
+  cmp rax, -1
   jne .L69
-  .L67x:
-  xor rax, rax
   mov r11, rbx
   mov r10, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeMinInt]
+  xor rax, rax
   cmp r11, r10
   setne al
   jmp .L70
   .L69:
-  cmp rbx, -1
+  mov rax, rbx
+  cmp rax, -1
   jne .L71
-  .L69x:
-  xor rax, rax
   mov r11, r12
   mov r10, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeMinInt]
+  xor rax, rax
   cmp r11, r10
   setne al
   jmp .L72
   .L71:
-  xor rax, rax
   mov r11, r12
   mov r10, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeMinInt]
+  xor rax, rax
   cmp r11, r10
   sete al
   test rax, rax
@@ -518,9 +531,9 @@ vuna_Vuna_x46_Target_x46_Native_x46_Range_x46_fitsMul:
   mov rax, 1
   jmp .L74x
   .L73:
-  xor rax, rax
   mov r11, rbx
   mov r10, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeMinInt]
+  xor rax, rax
   cmp r11, r10
   sete al
   .L74:
@@ -725,9 +738,10 @@ vuna_Vuna_x46_Target_x46_Native_x46_Range_x46_nonNegative:
   mov rax, [rdx]
   mov qword ptr [rbp-32], rax
   mov rax, [rdx+8]
-  xor rax, rax
   mov r11, [rbp-32]
-  test r11, r11
+  mov r10, 0
+  xor rax, rax
+  cmp r11, r10
   setge al
   mov rsp, rbp
   pop rbp
@@ -1156,11 +1170,11 @@ vuna_Vuna_x46_Target_x46_Native_x46_Range_x46_divRange:
   mov rsi, r11
   call rt_div
   mov r12, rax
-  xor rax, rax
   mov r11, r12
   mov r10, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeMaxInt]
   mov r8, 1
   sub r10, r8
+  xor rax, rax
   cmp r11, r10
   setge al
   test rax, rax
@@ -2298,9 +2312,9 @@ vuna_Vuna_x46_Target_x46_Native_x46_Range_x46_thenRange:
   call rt_str_eq
   test rax, rax
   je .L238
-  xor rax, rax
   mov r11, rbx
   mov r10, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeMinInt]
+  xor rax, rax
   cmp r11, r10
   sete al
   test rax, rax
@@ -2372,9 +2386,9 @@ vuna_Vuna_x46_Target_x46_Native_x46_Range_x46_thenRange:
   call rt_str_eq
   test rax, rax
   je .L244
-  xor rax, rax
   mov r11, rbx
   mov r10, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeMaxInt]
+  xor rax, rax
   cmp r11, r10
   sete al
   test rax, rax
@@ -2529,9 +2543,9 @@ vuna_Vuna_x46_Target_x46_Native_x46_Range_x46_elseRange:
   call rt_str_eq
   test rax, rax
   je .L255
-  xor rax, rax
   mov r11, rbx
   mov r10, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeMaxInt]
+  xor rax, rax
   cmp r11, r10
   sete al
   test rax, rax
@@ -2603,9 +2617,9 @@ vuna_Vuna_x46_Target_x46_Native_x46_Range_x46_elseRange:
   call rt_str_eq
   test rax, rax
   je .L261
-  xor rax, rax
   mov r11, rbx
   mov r10, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeMinInt]
+  xor rax, rax
   cmp r11, r10
   sete al
   test rax, rax

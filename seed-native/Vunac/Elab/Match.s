@@ -1395,9 +1395,9 @@ vuna_Vunac_x46_Elab_x46_Match_x46_litPatMatches:
   mov rax, [rdx+8]
   mov qword ptr [rbp-240], rax
   mov rax, [rdx+16]
-  xor rax, rax
   mov r11, [rbp-208]
   mov r10, [rbp-240]
+  xor rax, rax
   cmp r11, r10
   sete al
   jmp .L148
@@ -6723,9 +6723,10 @@ vuna_Vunac_x46_Elab_x46_Match_x46_ctorHeadSpan:
   call rt_str_eq
   test rax, rax
   je .L551
-  xor rax, rax
   mov r11, [rbp-168]
-  test r11, r11
+  mov r10, 0
+  xor rax, rax
+  cmp r11, r10
   sete al
   jmp .L552
   .L551:
@@ -6742,9 +6743,10 @@ vuna_Vunac_x46_Elab_x46_Match_x46_ctorHeadSpan:
   call rt_str_eq
   test rax, rax
   je .L555
-  xor rax, rax
   mov r11, [rbp-168]
-  test r11, r11
+  mov r10, 0
+  xor rax, rax
+  cmp r11, r10
   setg al
   jmp .L556
   .L555:

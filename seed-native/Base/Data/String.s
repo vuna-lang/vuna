@@ -990,9 +990,10 @@ vuna_Base_x46_Data_x46_String_x46__digitsToInt:
   mov rax, 1
   jmp .L70x
   .L69:
-  xor rax, rax
   mov r11, [rbp-72]
-  cmp r11, 57
+  mov r10, 57
+  xor rax, rax
+  cmp r11, r10
   setg al
   .L70:
   test rax, rax
@@ -1103,9 +1104,10 @@ vuna_Base_x46_Data_x46_String_x46__digitsToNegInt:
   mov rax, 1
   jmp .L83x
   .L82:
-  xor rax, rax
   mov r11, [rbp-72]
-  cmp r11, 57
+  mov r10, 57
+  xor rax, rax
+  cmp r11, r10
   setg al
   .L83:
   test rax, rax
@@ -1291,8 +1293,10 @@ vuna_Base_x46_Data_x46_String_x46__isSpace:
   mov rax, 1
   jmp .L103x
   .L102:
+  mov r11, rdi
+  mov r10, 9
   xor rax, rax
-  cmp rdi, 9
+  cmp r11, r10
   sete al
   .L103:
   test rax, rax
@@ -1301,8 +1305,10 @@ vuna_Base_x46_Data_x46_String_x46__isSpace:
   mov rax, 1
   jmp .L105x
   .L104:
+  mov r11, rdi
+  mov r10, 10
   xor rax, rax
-  cmp rdi, 10
+  cmp r11, r10
   sete al
   .L105:
   test rax, rax
@@ -1311,8 +1317,10 @@ vuna_Base_x46_Data_x46_String_x46__isSpace:
   mov rax, 1
   jmp .L107
   .L106:
+  mov r11, rdi
+  mov r10, 13
   xor rax, rax
-  cmp rdi, 13
+  cmp r11, r10
   sete al
   .L107:
   mov rsp, rbp

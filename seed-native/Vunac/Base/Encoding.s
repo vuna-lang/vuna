@@ -866,8 +866,10 @@ vuna_Vunac_x46_Base_x46_Encoding_x46_isDigit:
   mov rax, rdi
   cmp rax, 48
   jl .L50
+  mov r11, rdi
+  mov r10, 57
   xor rax, rax
-  cmp rdi, 57
+  cmp r11, r10
   setle al
   jmp .L51
   .L50:

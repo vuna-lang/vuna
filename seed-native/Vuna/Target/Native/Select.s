@@ -3869,9 +3869,9 @@ vuna_Vuna_x46_Target_x46_Native_x46_Select_x46_pickMagicShift:
   mov rsi, rax
   call rt_add
   mov qword ptr [rbp-128], rax
-  xor rax, rax
-  mov r11, [rbp-128]
+  mov r11, rax
   mov r10, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeMaxInt]
+  xor rax, rax
   cmp r11, r10
   setg al
   test rax, rax
@@ -3905,11 +3905,11 @@ vuna_Vuna_x46_Target_x46_Native_x46_Select_x46_pickMagicShift:
   sub rax, r11
   .L481:
   mov qword ptr [rbp-176], rax
-  xor rax, rax
-  mov r11, [rbp-176]
+  mov r11, rax
   mov r10, 2
   mov r8, rbx
   imul r10, r8
+  xor rax, rax
   cmp r11, r10
   setl al
   test rax, rax
@@ -4151,8 +4151,10 @@ vuna_Vuna_x46_Target_x46_Native_x46_Select_x46_divPlanOf:
   mov rax, 1
   jmp .L500x
   .L499:
+  mov r11, rbx
+  mov r10, -1
   xor rax, rax
-  cmp rbx, -1
+  cmp r11, r10
   sete al
   .L500:
   test rax, rax
@@ -9414,8 +9416,10 @@ vuna_Vuna_x46_Target_x46_Native_x46_Select_x46_immFits32:
   mov rax, rdi
   cmp rax, -2147483648
   jl .L877
+  mov r11, rdi
+  mov r10, 2147483647
   xor rax, rax
-  cmp rdi, 2147483647
+  cmp r11, r10
   setle al
   jmp .L878
   .L877:
@@ -13906,9 +13910,9 @@ vuna_Vuna_x46_Target_x46_Native_x46_Select_x46_cleanupOnce:
   test rax, rax
   je .L1348
   .L1347x:
-  xor rax, rax
   mov r11, [rbp-1880]
   mov r10, 4294967295
+  xor rax, rax
   cmp r11, r10
   sete al
   jmp .L1349
@@ -14718,9 +14722,9 @@ vuna_Vuna_x46_Target_x46_Native_x46_Select_x46_cleanupOnce:
   test rax, rax
   je .L1394
   .L1393x:
-  xor rax, rax
   mov r11, [rbp-3184]
   mov r10, 4294967295
+  xor rax, rax
   cmp r11, r10
   sete al
   jmp .L1395

@@ -1369,9 +1369,10 @@ vuna_Vunac_x46_Base_x46_Walk_x46_collectGo_lam38:
   mov rax, rsi
   mov rax, rdx
   mov qword ptr [rbp-80], rax
-  xor rax, rax
   mov r11, [rbp-40]
-  test r11, r11
+  mov r10, 0
+  xor rax, rax
+  cmp r11, r10
   setle al
   test rax, rax
   je .L39
@@ -2260,9 +2261,10 @@ vuna_Vunac_x46_Base_x46_Walk_x46_walkName_lam61:
   mov rax, rsi
   mov rax, rdx
   mov qword ptr [rbp-88], rax
-  xor rax, rax
   mov r11, [rbp-40]
-  test r11, r11
+  mov r10, 0
+  xor rax, rax
+  cmp r11, r10
   setle al
   test rax, rax
   je .L62

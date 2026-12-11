@@ -5423,8 +5423,10 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_classSupersFollowGo:
   call rt_str_eq
   test rax, rax
   je .L311
+  mov r11, rbx
+  mov r10, 0
   xor rax, rax
-  test rbx, rbx
+  cmp r11, r10
   sete al
   jmp .L312
   .L311:
@@ -8440,9 +8442,10 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_expectFixityLevel:
   mov qword ptr [rbp-72], rax
   test rax, rax
   jl .L458
+  mov r11, rax
+  mov r10, 9
   xor rax, rax
-  mov r11, [rbp-72]
-  cmp r11, 9
+  cmp r11, r10
   setle al
   jmp .L459
   .L458:
@@ -11515,8 +11518,10 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_headerAttempts:
   test rax, rax
   je .L599
   .L598x:
+  mov r11, r12
+  mov r10, 0
   xor rax, rax
-  test r12, r12
+  cmp r11, r10
   setg al
   jmp .L600
   .L599:

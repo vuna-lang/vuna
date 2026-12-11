@@ -5684,8 +5684,10 @@ vuna_Vuna_x46_Target_x46_Native_x46_Affine_x46_restOk:
   mov rax, 1
   jmp .L410x
   .L409:
+  mov r11, rbx
+  mov r10, r12
   xor rax, rax
-  cmp rbx, r12
+  cmp r11, r10
   sete al
   .L410:
   test rax, rax

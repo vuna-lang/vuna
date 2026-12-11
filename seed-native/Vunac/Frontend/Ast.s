@@ -689,9 +689,9 @@ vuna_Vunac_x46_Frontend_x46_Ast_x46_patSubsumes:
   mov qword ptr [rbp-240], rax
   mov qword ptr [rbp-224], 0
   mov rax, [rdx+16]
-  xor rax, rax
   mov r11, [rbp-208]
   mov r10, [rbp-240]
+  xor rax, rax
   cmp r11, r10
   sete al
   jmp .L71

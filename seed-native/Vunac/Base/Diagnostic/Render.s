@@ -1212,8 +1212,10 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_isUtf8Cont:
   mov rax, rdi
   cmp rax, 128
   jl .L111
+  mov r11, rdi
+  mov r10, 192
   xor rax, rax
-  cmp rdi, 192
+  cmp r11, r10
   setl al
   jmp .L112
   .L111:

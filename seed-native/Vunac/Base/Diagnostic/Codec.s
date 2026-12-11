@@ -937,9 +937,10 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_readCountGo:
   mov rax, [rbp-64]
   cmp rax, 48
   jl .L80
+  mov r11, rax
+  mov r10, 57
   xor rax, rax
-  mov r11, [rbp-64]
-  cmp r11, 57
+  cmp r11, r10
   setle al
   jmp .L81
   .L80:

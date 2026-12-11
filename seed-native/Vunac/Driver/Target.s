@@ -977,9 +977,10 @@ vuna_Vunac_x46_Driver_x46_Target_x46_isDurationTextGo:
   mov rax, [rbp-56]
   cmp rax, 48
   jl .L40
+  mov r11, rax
+  mov r10, 57
   xor rax, rax
-  mov r11, [rbp-56]
-  cmp r11, 57
+  cmp r11, r10
   setle al
   jmp .L41
   .L40:
@@ -1305,9 +1306,10 @@ vuna_Vunac_x46_Driver_x46_Target_x46_hasTimeoutCmd_lam65:
   mov qword ptr [rbp-8], 0
   mov rax, rsi
   mov qword ptr [rbp-16], rax
+  mov r11, rax
+  mov r10, 0
   xor rax, rax
-  mov r11, [rbp-16]
-  test r11, r11
+  cmp r11, r10
   sete al
   mov qword ptr [rbp-24], rax
   call rt_alloc32

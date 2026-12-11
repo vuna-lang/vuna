@@ -3311,11 +3311,11 @@ vuna_Vunac_x46_Base_x46_Hash_x46_paddedByte:
   mov rax, 128
   jmp .L125
   .L124:
-  xor rax, rax
   mov r11, rbx
   mov r10, [rbp-32]
   mov r8, 8
   sub r10, r8
+  xor rax, rax
   cmp r11, r10
   setl al
   test rax, rax

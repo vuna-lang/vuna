@@ -1088,9 +1088,10 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkDefArityVsSig:
   mov rax, 1
   jmp .L79x
   .L78:
-  xor rax, rax
   mov r11, [rbp-64]
-  test r11, r11
+  mov r10, 0
+  xor rax, rax
+  cmp r11, r10
   sete al
   .L79:
   test rax, rax

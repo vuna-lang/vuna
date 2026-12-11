@@ -1506,9 +1506,9 @@ vuna_Base_x46_Container_x46_HashMap_x46__insertAt:
   mov qword ptr [rbp-576], 0
   call rt_array_insert_at
   mov qword ptr [rbp-584], rax
-  xor rax, rax
   mov r11, [rbp-472]
   mov r10, [rip + rt_caf_Base_x46_Container_x46_HashMap_x46__fullBitmap]
+  xor rax, rax
   cmp r11, r10
   sete al
   test rax, rax
@@ -2264,9 +2264,9 @@ vuna_Base_x46_Container_x46_HashMap_x46_insert:
   mov rax, [rbp-264]
   test rax, rax
   je .L97
-  xor rax, rax
   mov r11, rbx
   mov r10, [rip + rt_caf_Base_x46_Container_x46_HashMap_x46__smallLimit]
+  xor rax, rax
   cmp r11, r10
   setl al
   test rax, rax
@@ -4328,9 +4328,9 @@ vuna_Base_x46_Container_x46_HashMap_x46_remove:
   mov rax, r13
   sub rax, 1
   mov rbx, rax
-  xor rax, rax
   mov r11, rbx
   mov r10, [rip + rt_caf_Base_x46_Container_x46_HashMap_x46__smallShrink]
+  xor rax, rax
   cmp r11, r10
   setle al
   test rax, rax
@@ -4923,9 +4923,9 @@ vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9092:
   mov rax, [rbp-216]
   test rax, rax
   je .L277
-  xor rax, rax
   mov r11, rbx
   mov r10, [rip + rt_caf_Base_x46_Container_x46_HashMap_x46__smallLimit]
+  xor rax, rax
   cmp r11, r10
   setl al
   test rax, rax
@@ -5143,9 +5143,9 @@ vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9117:
   mov rax, [rbp-216]
   test rax, rax
   je .L293
-  xor rax, rax
   mov r11, rbx
   mov r10, [rip + rt_caf_Base_x46_Container_x46_HashMap_x46__smallLimit]
+  xor rax, rax
   cmp r11, r10
   setl al
   test rax, rax

@@ -5796,9 +5796,9 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_moduleOrderLess:
   mov rax, [rbp-40]
   cmp rax, [rbp-56]
   je .L411
-  xor rax, rax
-  mov r11, [rbp-40]
+  mov r11, rax
   mov r10, [rbp-56]
+  xor rax, rax
   cmp r11, r10
   setl al
   jmp .L412

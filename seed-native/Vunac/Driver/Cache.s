@@ -1253,8 +1253,10 @@ vuna_Vunac_x46_Driver_x46_Cache_x46_isFrozenMeta:
   mov qword ptr [rbp-8], 0
   .p2align 4
   .L42:
+  mov r11, rdi
+  mov r10, 0
   xor rax, rax
-  test rdi, rdi
+  cmp r11, r10
   setl al
   mov rsp, rbp
   pop rbp
