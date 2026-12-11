@@ -141,6 +141,8 @@ testOptsOf parsed jobs timeout shard names =
     names
     (flagSet parsed "inventory")
     (flagSet parsed "pkg-bundle")
+    (flagSet parsed "quiet")
+    (flagSet parsed "json")
 
 -- | 内部：`--names-file` 的 case 名列表（每行一个；空行忽略）。
 readNamesFile : Member nFs FsOp r => Parsed -> Eff r (Check (Maybe (List String)))

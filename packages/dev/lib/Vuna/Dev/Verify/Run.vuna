@@ -40,12 +40,23 @@ runPlan reg suiteCases pkgCases host jobs timeout items =
             dopts = { TDriver.defaultDriverOpts | driverEngine = engine }
             source = TSource.Source "verify" reg.registryRoot cases
             driver = TDriver.withCost costOfCase $ TDriver.withOpts dopts $ TDriver.addSource source TDriver.emptyDriver
-          results <- raise (TDriver.runIO tenv driver)
-          _ <- consolePrint (TDriver.render driver results ++ "\n")
+          results <- raise (TDriver.runIOWith (progressSink driver (natToInt (List.length (TDriver.selectedOf driver).projectCases))) tenv driver)
           let s = TReport.summarize results
           let passed = s.summaryTotal - s.summaryFailed - s.summarySkipped
           _ <- consolePrint "verify: ${strFromInt passed} passed, ${strFromInt s.summaryFailed} failed, ${strFromInt s.summarySkipped} skipped\n"
           pure $ OkC $ TDriver.exitCode driver results
+
+-- | 内部：逐条进度 sink。
+progressSink : TDriver.Driver -> Int -> Int -> TReport.CaseResult -> Eff (Named "default" EffConsole.ConsoleOp :: Nil) Unit
+progressSink driver total done r =
+  let
+    line = TDriver.renderProgressLine driver done total r
+  in if line == "" then
+    pure MkUnit
+  else
+    do
+      _ <- consolePrint "${line}\n"
+      pure MkUnit
 
 -- | 内部：LPT 权重。
 costOfCase : TCase.Case -> Int

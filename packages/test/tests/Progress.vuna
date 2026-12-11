@@ -1,0 +1,112 @@
+-- 逐条进度输出：pretty / JSONL / inner 行与 quiet 口径；引擎完成回调的顺序。
+module Progress where
+
+import Base
+import Base.Container.MutRef as MutRef
+import Base.Effect.Core
+import Base.Effect.MutOp
+import Test.Bundle
+import Test.Case
+import Test.Driver as TDriver
+import Test.Engine
+import Test.Env
+import Test.Expect
+import Test.Host
+import Test.Project
+import Test.Report as TReport
+
+-- | @name progress/pretty-line
+export case_progress_pretty_line : Test.Case.TestFn
+case_progress_pretty_line =
+  check (expectEq "pretty" "[3/10] pass pkg/a (12ms)" (TReport.renderProgressLine 3 10 passed))
+
+-- | @name progress/json-case
+export case_progress_json_case : Test.Case.TestFn
+case_progress_json_case =
+  check
+    (expectEq "json-case" "{\"kind\":\"case\",\"done\":3,\"total\":10,\"name\":\"pkg/a\",\"status\":\"pass\",\"pass\":1,\"fail\":0,\"checks\":1,\"ms\":12,\"runs\":1,\"minMs\":12,\"maxMs\":12,\"flips\":0}" (TReport.renderJsonCaseLine 3 10 passed))
+
+-- | @name progress/json-summary
+export case_progress_json_summary : Test.Case.TestFn
+case_progress_json_summary =
+  check
+    (expectEq "json-summary" "{\"kind\":\"summary\",\"suite\":\"vuna\",\"total\":1,\"failed\":0,\"checks\":1,\"skipped\":0}" (TReport.renderJsonSummary "vuna" [passed]))
+
+-- | @name progress/inner-line
+export case_progress_inner_line : Test.Case.TestFn
+case_progress_inner_line =
+  do
+    check
+      (expectEq "inner-pretty" "  [2/7] pass M::x (3ms)" (TReport.renderInnerLine False 2 7 "M::x" "pass" 3))
+    check
+      (expectTrue "inner-json-kind" (contains "\"kind\":\"inner\"" (TReport.renderInnerLine True 2 7 "M::x" "pass" 3)) "")
+    check
+      (expectTrue "inner-json-done" (contains "\"done\":2" (TReport.renderInnerLine True 2 7 "M::x" "pass" 3)) "")
+    check
+      (expectTrue "inner-json-total" (contains "\"total\":7" (TReport.renderInnerLine True 2 7 "M::x" "pass" 3)) "")
+
+-- | @name progress/quiet
+export case_progress_quiet : Test.Case.TestFn
+case_progress_quiet =
+  do
+    check (expectEq "quiet-pass" "" (TDriver.renderProgressLine quietDriver 1 2 passed))
+    check
+      (expectTrue "quiet-fail" (contains "[1/2] fail pkg/b" (TDriver.renderProgressLine quietDriver 1 2 failed)) "")
+    check
+      (expectTrue "quiet-json" (contains "\"kind\":\"case\"" (TDriver.renderProgressLine quietJsonDriver 1 2 passed)) "")
+
+-- | @name progress/callback-order
+export case_progress_callback_order : Test.Case.TestFn
+case_progress_callback_order =
+  let
+    run : MutRef (List Int) -> Eff (MutOp :: [TestActionOp, TestEnv]) (List CaseResult, List Int)
+    run ref =
+      do
+        let
+          host : (i : Type) -> TestHostOp i -> Eff (MutOp :: [TestActionOp, TestEnv]) i
+          host i op = raise (runHostPure i op)
+        results <-
+          runProjectWithOn
+            (\done, _ => MutRef.modify ref (\xs => append xs [done]))
+            host
+            defaultOpts
+            specEnv
+            project
+        xs <- MutRef.read ref
+        pure (results, xs)
+  in do
+    (results, dones) <- withMutRef [] run
+    check (expectTrue "dones" (dones == [1, 2, 3]) "")
+    check (expectTrue "results" (map resultName results == ["a", "b", "c"]) "")
+
+-- 内部：带一条通过断言的样例结果。
+passed : CaseResult
+passed = CaseResult "pkg/a" Passed (addExpectation (okE "eq") emptyBundle) 12
+
+-- 内部：失败结果。
+failed : CaseResult
+failed = CaseResult "pkg/b" Failed (addExpectation (expectTrue "eq" False "") emptyBundle) 5
+
+-- 内部：quiet 的 pretty 驱动器。
+quietDriver : TDriver.Driver
+quietDriver =
+  TDriver.withOpts (TDriver.withQuiet True TDriver.defaultDriverOpts) TDriver.emptyDriver
+
+-- 内部：quiet + JSON 的驱动器（JSON 不受 quiet 抑制）。
+quietJsonDriver : TDriver.Driver
+quietJsonDriver =
+  TDriver.withOpts
+    (TDriver.withQuiet True (TDriver.withReport TDriver.ReportJsonl TDriver.defaultDriverOpts))
+    TDriver.emptyDriver
+
+-- 内部：运行环境（本例不使用真实路径）。
+specEnv : Env
+specEnv = Env "tmp" "store" "base" "repo"
+
+-- 内部：三个纯 case。
+project : CaseSet
+project = CaseSet "progress" [passCase "a", passCase "b", passCase "c"]
+
+-- 内部：通过的占位 case。
+passCase : String -> Case
+passCase id = Case id defaultMeta Ready (check (expectTrue "ok" True ""))

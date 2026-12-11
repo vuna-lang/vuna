@@ -45,6 +45,7 @@ import Test.Engine as TEngine
 import Test.Env as TEnv
 import Test.Expect as TExpect
 import Test.Host as THost
+import Test.RealHost as THostReal
 import Test.Inventory as TInventory
 import Test.Project as TProject
 import Test.Report as TReport
@@ -88,6 +89,10 @@ export record PkgTestOpts where
   pkgInventory : Bool
   -- | `--pkg-bundle`：同一包的 module case 共用一个二进制，运行时选模块。
   pkgBundle : Bool
+  -- | `--quiet`：逐条输出只保留失败行与汇总。
+  pkgQuiet : Bool
+  -- | `--json`：逐条 JSONL + 末尾 `kind=summary`。
+  pkgJson : Bool
 
 -- | 默认选项。
 export defaultPkgTestOpts : PkgTestOpts
@@ -109,6 +114,8 @@ defaultPkgTestOpts =
     Nothing
     False
     Nothing
+    False
+    False
     False
     False
 
@@ -163,6 +170,10 @@ record PkgTestCache where
   pcRepo : String
   -- | `VUNA_DEV`（空 = 未提供）。
   pcDev : String
+  -- | `--quiet`：wrapper 内层进度只转发失败行。
+  pcQuiet : Bool
+  -- | `--json`：wrapper 内层进度输出为 JSONL。
+  pcJson : Bool
 
 -- | 一个包的 module case 共享 bundle：一次编译，运行时按模块选择。
 record PkgBundle where
@@ -371,10 +382,12 @@ runPackagesGo opts pkgs root =
               start <- clockNow
               env <- makeEnv root pkgs
               _ <- warmBaseStore env
-              let driver = driverOf opts sources
-              results <- raise (TDriver.runIO env driver)
-              _ <- printResult driver results
-              if opts.pkgVerbose then
+              let
+                driver = driverOf opts sources
+                total = natToInt (length (TDriver.selectedOf driver).projectCases)
+              results <- raise (TDriver.runIOWith (progressSink driver total) env driver)
+              _ <- printResultSummary driver results
+              if opts.pkgVerbose && not opts.pkgJson then
                 do
                   end <- clockNow
                   _ <- consolePrint "\ntotal: ${msBetween start end}ms\n"
@@ -464,13 +477,29 @@ sidecarInventoryLine sidecar =
     (append ["tests"] sidecar.scAreas)
     []
 
--- | 内部：打印结果（静默时只保留汇总）。
-printResult : Member nConsole ConsoleOp r => TDriver.Driver -> List TReport.CaseResult -> Eff r Int
-printResult driver results =
+-- | 内部：逐条进度 sink；空串表示当前报告口径不输出。
+progressSink : TDriver.Driver -> Int -> Int -> TReport.CaseResult -> Eff (Named "default" EffConsole.ConsoleOp :: Nil) Unit
+progressSink driver total done r =
+  let
+    line = TDriver.renderProgressLine driver done total r
+  in if line == "" then
+    pure MkUnit
+  else
+    do
+      _ <- consolePrint "${line}\n"
+      pure MkUnit
+
+-- | 内部：收尾汇总（pretty 或 `kind=summary`）。
+printResultSummary : Member nConsole ConsoleOp r => TDriver.Driver -> List TReport.CaseResult -> Eff r Unit
+printResultSummary driver results =
   do
-    let text = TDriver.render driver results
-    _ <- consolePrint "${text}\n"
-    pure 0
+    let
+      line =
+        case driver.driverOpts.driverReport of
+          TDriver.ReportJsonl => TDriver.renderJsonSummary driver results
+          _ => TDriver.renderSummaryLine driver results
+    _ <- consolePrint "${line}\n"
+    pure MkUnit
 
 -- | 内部：把 base 接口预热进包测试的对象库（与 suite 的 `warmIfaces` 同口径）。
 --
@@ -505,7 +534,8 @@ driverOf opts sources =
         opts.pkgJobs
         opts.pkgFailFast
         opts.pkgStrictSkips
-    dopts = TDriver.DriverOpts engine opts.pkgShard TDriver.ReportPretty []
+    report = if opts.pkgJson then TDriver.ReportJsonl else TDriver.ReportPretty
+    dopts = TDriver.DriverOpts engine opts.pkgShard report [] opts.pkgQuiet
     driver = TDriver.emptyDriver
   in TDriver.withOpts dopts (appendSources sources driver)
 
@@ -768,7 +798,7 @@ materializePackage opts pkg specs sidecars =
               manifestKey <- manifestKey ctx
               let
                 ctxIdentity = "${contextKey ctx}|${join "," (map rootDir (contextAllRoots ctx))}"
-                cache = PkgTestCache root (ownerOf pkg) fp ctxIdentity manifestKey opts.pkgFilters opts.pkgCaseFilters opts.pkgFailFast opts.pkgStrictSkips opts.pkgExplain vuna seed ocamlopt buildJobs "${packageDir pkg}/tests" repo dev
+                cache = PkgTestCache root (ownerOf pkg) fp ctxIdentity manifestKey opts.pkgFilters opts.pkgCaseFilters opts.pkgFailFast opts.pkgStrictSkips opts.pkgExplain vuna seed ocamlopt buildJobs "${packageDir pkg}/tests" repo dev opts.pkgQuiet opts.pkgJson
                 bundleSpecs = filter specReady specs
                 bundle =
                   if opts.pkgBundle && length bundleSpecs > 1 then
@@ -1580,7 +1610,7 @@ runPreparedCase env cache ctx wrapper spec cacheDir key argvFor =
                     Nothing =>
                       do
                         _ <- storeBinary cache cacheDir buildDir caseDir key
-                        runTestProcess caseDir buildDir outDir spec.specTimeout (argvFor "bin/vuna-test")
+                        runTestProcess cache caseDir buildDir outDir spec.specTimeout (argvFor "bin/vuna-test")
         )
     pure MkUnit
 
@@ -1599,7 +1629,7 @@ runCachedCase env cache spec cacheDir argvFor =
       Lock.withBuildLock
         buildLockOps
         buildDir
-        (runTestProcess caseDir buildDir outDir spec.specTimeout (argvFor "${cacheDir}/bin/vuna-test"))
+        (runTestProcess cache caseDir buildDir outDir spec.specTimeout (argvFor "${cacheDir}/bin/vuna-test"))
     pure MkUnit
 
 -- | 内部：把成功链接的二进制放进缓存；写失败不影响本次运行。
@@ -1696,20 +1726,162 @@ buildShared shared outDir timeout =
       pure Nothing
 
 -- | 内部：跑测试二进制并记录断言；无论成败都清理本 case 的私有目录。
-runTestProcess : String -> String -> String -> Int -> List String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
-runTestProcess caseDir shared outDir timeout argv =
+--
+-- 子进程用 `childSpawn` 异步启动：启动脚本把 wrapper 的 inner TSV 逐行写入，外层轮询
+-- 该文件并实时转发；退出后由启动脚本写 exit 标记，外层再 `childWait` 取退出码。
+runTestProcess : PkgTestCache -> String -> String -> String -> Int -> List String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+runTestProcess cache caseDir shared outDir timeout argv =
   do
-    let argvWithResults = withResultsEnv "${caseDir}/inner.tsv" argv
-    run <- TEnv.hostRun (procReq argvWithResults shared timeout outDir)
-    -- 非超时失败时输出已经进 `combined`，不再实时转发一遍，避免同一份失败报告出现两次。
-    _ <- if run.procTimedOut || run.procExit == 0 then forward run else pure MkUnit
-    innerFound <- reportInnerResults "${caseDir}/inner.tsv"
+    let
+      resultsPath = "${caseDir}/inner.tsv"
+      totalPath = "${resultsPath}.total"
+      markerPath = "${caseDir}/exit"
+      launcherPath = "${caseDir}/run-case.sh"
+      helperPath = "${caseDir}/run-capture.sh"
+      outPath = "${outDir}/stdout"
+      errPath = "${outDir}/stderr"
+      argvWithResults = withResultsEnv resultsPath argv
+    _ <- TEnv.hostWriteFile launcherPath launchScript
+    _ <- TEnv.hostWriteFile helperPath THostReal.captureHelper
+    child <-
+      spawnAsync
+        (append ["sh", launcherPath, shared, markerPath, strFromInt timeout, outPath, errPath, "0", helperPath] argvWithResults)
+    deadline <- pollDeadline timeout
+    _ <- pollInner cache resultsPath totalPath markerPath deadline 100000000 0
+    code <- waitAsync child
+    _ <- closeAsync child
+    out <- readHostText outPath
+    err <- readHostText errPath
+    let run = THost.ProcResult code out err (code == 124 || code == 137)
+    -- 成功时 wrapper 不再打印整份报告（进度已实时转发）；超时输出在 JSON 下并入失败详情。
+    _ <- if run.procTimedOut && not cache.pcJson then forward run else pure MkUnit
+    innerFound <- reportInnerResults resultsPath
     _ <- TEnv.hostRemoveTree caseDir
     if run.procTimedOut then
-      TEnv.check (TExpect.expectTrue "timeout" False "timed out after ${strFromInt timeout}s")
+      TEnv.check
+        (TExpect.expectTrue "timeout" False "timed out after ${strFromInt timeout}s${if cache.pcJson then combined run else ""}")
     else
       TEnv.check
         (TExpect.expectTrue "exit" (run.procExit == 0) "effect program exited with code ${strFromInt run.procExit}${if innerFound then "" else combined run}")
+    pure MkUnit
+
+-- | 内部：启动脚本：切换 cwd 后交给捕获 helper，退出时把退出码写进 marker。
+launchScript : String
+launchScript =
+  "#!/bin/sh\n"
+    ++ "cd \"$1\" || exit 1\n"
+    ++ "marker=$2; secs=$3; out=$4; err=$5; merge=$6; helper=$7\n"
+    ++ "shift 7\n"
+    ++ "sh \"$helper\" \"$secs\" \"$out\" \"$err\" - \"$merge\" \"$@\"\n"
+    ++ "code=$?\n" ++ "printf '%s\\n' \"$code\" >\"$marker\"\n" ++ "exit \"$code\"\n"
+
+-- | 内部：实际启动子进程（管道会话：stdout 接管、stderr 继承；启动脚本自己落盘）。
+spawnIn : List String -> Eff (Named "default" EffProcess.ProcessOp :: Nil) Int
+spawnIn argv = EffProcess.childSpawnPiped argv
+
+-- | 内部：等待子进程退出码。
+waitIn : Int -> Eff (Named "default" EffProcess.ProcessOp :: Nil) Int
+waitIn child = EffProcess.childWait child
+
+-- | 内部：关掉父进程端的会话 fd。
+closeIn : Int -> Eff (Named "default" EffProcess.ProcessOp :: Nil) Int
+closeIn child = EffProcess.childClose child
+
+-- | 内部：异步启动（cwd / 环境由 argv 里的启动脚本处理）。
+spawnAsync : List String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Int
+spawnAsync argv = TEnv.runScoped $ scope $ spawnIn argv
+
+-- | 内部：等待退出码。
+waitAsync : Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Int
+waitAsync child = TEnv.runScoped $ scope $ waitIn child
+
+-- | 内部：关闭会话。
+closeAsync : Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Int
+closeAsync child = TEnv.runScoped $ scope $ closeIn child
+
+-- | 内部：轮询墙钟上限（微秒）；`timeout <= 0` 表示不限。
+pollDeadline : Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Int
+pollDeadline timeout =
+  if timeout <= 0 then
+    pure 0
+  else
+    do
+      now <- TEnv.hostClockNow
+      pure (now + (timeout + 60) * 1000000)
+
+-- | 内部：轮询 inner TSV，转发新行；看到 exit 标记或到达墙钟上限时返回已处理行数。
+--
+-- `fuel` 只服务终止性检查（每次轮询减一），实际退出由 exit 标记 / 墙钟决定。
+pollInner : PkgTestCache -> String -> String -> String -> Int -> Int -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Int
+pollInner cache resultsPath totalPath markerPath deadline fuel seen =
+  if fuel <= 0 then
+    pure seen
+  else
+    do
+      text <- TEnv.hostReadFile resultsPath
+      total <- readInnerTotal totalPath
+      seen2 <- forwardInnerFrom cache total seen 1 (filter (\l => l /= "") (lines (fromMaybe "" text)))
+      ended <- TEnv.hostFileExists markerPath
+      now <- TEnv.hostClockNow
+      if ended || (deadline > 0 && now >= deadline) then
+        pure seen2
+      else
+        do
+          sleepMicros 100000
+          pollInner cache resultsPath totalPath markerPath deadline (fuel - 1) seen2
+
+-- | 内部：inner 总数（wrapper 启动时写入）；缺失时按 0（行尚未出现）。
+readInnerTotal : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Int
+readInnerTotal path =
+  do
+    exists <- TEnv.hostFileExists path
+    if not exists then
+      pure 0
+    else
+      do
+        text <- TEnv.hostReadFile path
+        pure (fromMaybe 0 (String.parseInt (trim (fromMaybe "" text))))
+
+-- | 内部：按行号转发未处理过的 inner 行。
+forwardInnerFrom : PkgTestCache -> Int -> Int -> Int -> List String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Int
+forwardInnerFrom _ _ seen _ [] = pure seen
+forwardInnerFrom cache total seen index (line :: rest) =
+  if index <= seen then
+    forwardInnerFrom cache total seen (index + 1) rest
+  else
+    do
+      _ <- emitInnerLine cache total index line
+      forwardInnerFrom cache total index (index + 1) rest
+
+-- | 内部：一条 inner TSV 行 → 实时输出（quiet 只保留失败；json 输出 JSON 记录）。
+emitInnerLine : PkgTestCache -> Int -> Int -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+emitInnerLine cache total done line =
+  case split "\t" line of
+    id :: status :: rest =>
+      let
+        ms =
+          case rest of
+            m :: _ => fromMaybe 0 (String.parseInt m)
+            [] => 0
+      in if cache.pcJson then
+        TEnv.hostPrint "${TReport.renderInnerLine True done total id status ms}\n"
+      else if cache.pcQuiet && status /= "fail" then
+        pure MkUnit
+      else
+        TEnv.hostPrint "${TReport.renderInnerLine False done total id status ms}\n"
+    _ => pure MkUnit
+
+-- | 内部：读宿主文件；不存在给空串。
+readHostText : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] String
+readHostText path =
+  do
+    exists <- TEnv.hostFileExists path
+    if exists then
+      do
+        text <- TEnv.hostReadFile path
+        pure (fromMaybe "" text)
+    else
+      pure ""
 
 -- | 内部：构建失败：只清本 case 的目录，共享单元保留供后续 case 复用。
 buildFailed : String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
