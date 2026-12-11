@@ -217,7 +217,10 @@ tag 则让 `--explain` 能直接区分 `stale:compiler-identity` 与 `stale:inpu
   deps / recOk / initGuard / 签名）、SCC 分区、类型声明与规范化后的定义体（`Ir.Canonical` 按
   定义遍历顺序重编号 binder，消除 per-unit 编号差异）。`IrShared` 与入口是程序级，不按
   模块切分。跨模块 SCC 单独报告（这些模块不能独立成单元）。
-  `checks.ir-module-audit` 对 `packages/base` 守「无跨模块 SCC + 每模块一致」。
+  `checks.ir-module-audit` 对 `packages/base` 守「无跨模块 SCC + 每模块一致」，并额外
+  用同一份程序分别走模块装配与整程序路径生成 native 文本，要求逐字节一致。
+  codegen 默认走模块装配（`lowerModulesProgramOf`）：单元先规范化，装配时重算全局
+  SCC、串好 binder 编号并摊平；`VUNA_IR_ASSEMBLY=0` 退回整程序单单元路径。
 
 `VUNA_OBS>=1` 时 `Driver/Compile` 与 `Driver/Dt` 的阶段跨度（`vuna.load` / `vuna.elab` /
 `vuna.iface.compute` / `vuna.codegen.split` …）与缓存读写跨度（`vuna.cache.lookup` /
@@ -232,9 +235,10 @@ tag 则让 `--explain` 能直接区分 `stale:compiler-identity` 与 `stale:inpu
   （`cachedOfProgramWithRigs` 做闭包化与实参 rig 归一）。同一程序「全量精化」与
   「依赖摘要 + 干净模块 + 本次精化」两条装配得到的 `DtProgram`，其 datas / insts /
   classes 一致，但 `dtProgDefs` 的规范编码仍有约 130 个定义不同（rig / 元变量解法的
-  表示差异）。因此 `build` / `compile` / `pack` 的产码路径仍走 `dtCheckTargetParts`
-  全量精化；增量装配只服务诊断与接口写回。让 codegen 消费模块级结果需要先把两侧统一到
-  同一份可落盘的 codegen 输入（gh#974）。
+  表示差异）。因此 `build` / `compile` / `pack` 的输入仍走 `dtCheckTargetParts` 全量
+  精化，模块装配只发生在 lowering / IR 边界；增量装配继续只服务诊断与接口写回。
+  让 codegen 直接消费模块级 `ElabUnit`、并把 `IrUnit` 落盘复用还需要先把两侧统一到同一份
+  可落盘的 codegen 输入（gh#974）。
 - **warning 可能不完整**：`-W` / `--deny-warnings` 强制本包模块重新精化（依赖包仍复用接口），
   普通 `vuna check` 不显示 warning。
 - **依赖源码变化（含注释）会让依赖方多一次未命中**：依赖身份是
