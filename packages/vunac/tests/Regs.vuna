@@ -1,0 +1,431 @@
+-- 标量槽提升（`Native.Regs`）的单测。
+--
+-- 锁六件事：只有带回边的函数才提升；有栈实参（arity > 6）的函数也提升且正偏移
+-- 整体上移；只提升循环携带的标量槽（指针槽与迭代内临时留在帧里）；提升后整个函数
+-- 都不再引用这些槽；prologue / epilogue / 尾调用都按保存的寄存器恢复（奇数个补对齐）。
+module Regs where
+
+import Base
+import Base.Data.List as List
+import Vuna.Target.Native.Abi
+import Vuna.Target.Native.Model
+import Vuna.Target.Native.Regs
+import Vuna.Target.Native.Repr
+import Vuna.Target.Native.Select
+import Test.Case
+import Test.Env
+import Test.Expect
+
+stackArgBody : List Instr
+stackArgBody =
+  [
+    ILabel ".L",
+    IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 0)),
+    IBinReg "add" Rax (OpImm 1),
+    IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rax),
+    IMov (OpReg Rax) (OpMem Rbp 16),
+    IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg Rax),
+    IJmp ".L"
+  ]
+
+-- 槽 0 / 1 是循环携带的标量（off -16 / -24），槽 2 是指针（off -32），
+-- 槽 3 是迭代内即用即弃的标量临时（off -40）。
+slotCls : List (Int, NCls)
+slotCls = [(0, NClsScalar), (1, NClsScalar), (2, NClsPtr), (3, NClsScalar)]
+
+-- | 一个自递归循环：读两个标量槽、写回、读一次指针槽，最后闭包尾调用。
+loopBody : List Instr
+loopBody =
+  [
+    ILabel ".L",
+    IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 1)),
+    ICmp (OpReg Rax) (OpImm 0),
+    IJcc "jg" ".Lb",
+    IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 0)),
+    IJmp ".Le",
+    ILabel ".Lb",
+    IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 0)),
+    IMov (OpReg R11) (OpMem Rbp (nativeSlotOff 1)),
+    IBinReg "xor" Rax (OpReg R11),
+    IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rax),
+    IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 1)),
+    IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg Rax),
+    IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 2)),
+    IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg Rax),
+    IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 3)),
+    IJmp ".L",
+    ILabel ".Le",
+    IMov (OpReg Rsp) (OpReg Rbp),
+    IPop Rbp,
+    IJmp "vuna_target"
+  ]
+
+-- | 直线函数（没有回边）。
+straightBody : List Instr
+straightBody =
+  [IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 0)), IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rax)]
+
+-- | 只有一个标量槽的循环（保存寄存器个数为奇数）。
+slimBody : List Instr
+slimBody =
+  [
+    ILabel ".L",
+    IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 0)),
+    IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rax),
+    IJmp ".L"
+  ]
+
+loopPlan : RegPlan
+loopPlan = promoteLoops slotCls loopBody
+
+straightPlan : RegPlan
+straightPlan = promoteLoops slotCls straightBody
+
+stackArgPlan : RegPlan
+stackArgPlan = promoteLoops slotCls stackArgBody
+
+slimPlan : RegPlan
+slimPlan = promoteLoops [(0, NClsScalar)] slimBody
+
+-- | 五个循环携带标量槽：提升池用满 rbx / r12–r15。
+fiveBody : List Instr
+fiveBody =
+  [
+    ILabel ".L",
+    IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 0)),
+    IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rax),
+    IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 1)),
+    IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg Rax),
+    IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 2)),
+    IMov (OpMem Rbp (nativeSlotOff 2)) (OpReg Rax),
+    IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 3)),
+    IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg Rax),
+    IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 4)),
+    IMov (OpMem Rbp (nativeSlotOff 4)) (OpReg Rax),
+    IJmp ".L"
+  ]
+
+fiveCls : List (Int, NCls)
+fiveCls = [(0, NClsScalar), (1, NClsScalar), (2, NClsScalar), (3, NClsScalar), (4, NClsScalar)]
+
+fivePlan : RegPlan
+fivePlan = promoteLoops fiveCls fiveBody
+
+-- | 槽提升后的 `mov rax, rS; <scratch 中转>; mov rS, rax` 应合并成直接操作 rS。
+patternBody : List Instr
+patternBody =
+  [
+    ILabel ".L",
+    IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 0)),
+    IMov (OpReg R11) (OpMem Rbp (nativeSlotOff 1)),
+    IBinReg "shr" R11 (OpImm 1),
+    IBinReg "xor" Rax (OpReg R11),
+    IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rax),
+    IJmp ".L"
+  ]
+
+patternPlan : RegPlan
+patternPlan = promoteLoops [(0, NClsScalar), (1, NClsScalar)] patternBody
+
+-- | 条件跳转的 fall-through 仍读 scratch：折叠不能把 `mov R11, R12` 删掉，
+--   否则后面的上界检查会读到过期寄存器。
+branchScratchBody : List Instr
+branchScratchBody =
+  [
+    IMov (OpReg R11) (OpReg R12),
+    ITest R11 R11,
+    IJcc "jl" ".Ltrap",
+    ICmp (OpMem Rax 0) (OpReg R11),
+    ILabel ".Ltrap"
+  ]
+
+branchScratchPlan : RegPlan
+branchScratchPlan = promoteLoops [] branchScratchBody
+
+-- | `R11` 的每次读都必须先有写；折叠删掉定义后会立刻在这里暴露。
+scratchDefinedBeforeUse : List Instr -> Bool
+scratchDefinedBeforeUse instrs = scratchDefinedGo False instrs
+
+scratchDefinedGo : Bool -> List Instr -> Bool
+scratchDefinedGo defined (i :: rest) =
+  if instrReadsReg R11 i && not defined then
+    False
+  else
+    scratchDefinedGo (defined || instrWritesReg R11 i) rest
+scratchDefinedGo _ [] = True
+
+-- | 链之后还要读 `rax`（`add rax, rbx`）：链不能改向，首条 `mov rax, rbx` 必须保留——
+--   改向之后 `rax` 里是上一段留下的值。
+liveChainBody : List Instr
+liveChainBody =
+  [
+    ILabel ".L",
+    IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 0)),
+    IMov (OpReg R11) (OpMem Rbp (nativeSlotOff 1)),
+    IBinReg "shr" R11 (OpImm 1),
+    IBinReg "xor" Rax (OpReg R11),
+    IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rax),
+    IBinReg "add" Rax (OpReg Rbx),
+    IJmp ".L"
+  ]
+
+liveChainPlan : RegPlan
+liveChainPlan = promoteLoops [(0, NClsScalar), (1, NClsScalar)] liveChainBody
+
+-- | 循环里的 64-bit 立即数（常量除法的 magic）提到循环入口之前。
+hoistBody : List Instr
+hoistBody =
+  [
+    ILabel ".L",
+    IMov (OpReg R9) (OpImm 2361183241434822607),
+    IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 0)),
+    IBinReg "add" Rax (OpReg R9),
+    IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rax),
+    IJmp ".L"
+  ]
+
+hoistPlan : RegPlan
+hoistPlan = promoteLoops [(0, NClsScalar)] hoistBody
+
+-- | 比较物化的 `xor rax, rax; cmp r9, k; setcc al; mov rbx, rax` 直接写 rbx。
+setccBody : List Instr
+setccBody =
+  [
+    ILabel ".L",
+    IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 0)),
+    IBinReg "xor" Rax (OpReg Rax),
+    ICmp (OpReg R9) (OpImm 5),
+    ISetcc "setl" Rax,
+    IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rax),
+    IJmp ".L"
+  ]
+
+setccPlan : RegPlan
+setccPlan = promoteLoops [(0, NClsScalar)] setccBody
+
+-- | 两个槽的往返区间互相嵌套：`noCompile` 的存放/读回包住 `multiOut` 的存放/读回。
+--   两次折叠不能用同一个 spill 临时寄存器，否则后一次存放会覆盖前一次还没读回的值。
+foldBody : List Instr
+foldBody =
+  [
+    IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg R12),
+    IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg Rbx),
+    IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 1)),
+    IMov (OpMem Rbp 32) (OpReg Rax),
+    IMov (OpReg R9) (OpMem Rbp (nativeSlotOff 0)),
+    IMov (OpReg Rsp) (OpReg Rbp),
+    IPop Rbp,
+    IJmp "vuna_target"
+  ]
+
+foldedBody : List Instr
+foldedBody = foldSlotRoundTrips foldBody
+
+-- | 折叠后 `mov t, src` 到 `mov dst, t` 之间不能再有写 `t` 的指令。
+spillPathSound : Reg -> Reg -> List Instr -> Bool
+spillPathSound src dst instrs =
+  case findSpillDef src instrs of
+    Nothing => False
+    Just p => not (writesTempBeforeUse (firstOf p) dst (secondOf p))
+
+findSpillDef : Reg -> List Instr -> Maybe (Reg, List Instr)
+findSpillDef _ [] = Nothing
+findSpillDef src ((IMov (OpReg t) (OpReg s)) :: rest) =
+  if sameReg s src then Just (t, rest) else findSpillDef src rest
+findSpillDef src (_ :: rest) = findSpillDef src rest
+
+writesTempBeforeUse : Reg -> Reg -> List Instr -> Bool
+writesTempBeforeUse _ _ [] = False
+writesTempBeforeUse t dst (i :: rest) =
+  case i of
+    IMov (OpReg d) (OpReg s) =>
+      if sameReg d dst && sameReg s t then
+        False
+      else if instrWritesReg t i then True else writesTempBeforeUse t dst rest
+    _ => if instrWritesReg t i then True else writesTempBeforeUse t dst rest
+
+-- | 槽值缓存：同寄存器重复读直接删掉；换寄存器时改成寄存器搬运；调用只失效
+--   caller-saved，callee-saved 里的缓存跨调用仍有效。
+cacheHitBody : List Instr
+cacheHitBody =
+  [
+    IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff 0)),
+    IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 1)),
+    IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff 0))
+  ]
+
+cacheMoveBody : List Instr
+cacheMoveBody =
+  [IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff 0)), IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 0))]
+
+cacheCallKillBody : List Instr
+cacheCallKillBody =
+  [
+    IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff 0)),
+    ICall "f",
+    IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff 0))
+  ]
+
+cacheCallKeepBody : List Instr
+cacheCallKeepBody =
+  [
+    IMov (OpReg Rbx) (OpMem Rbp (nativeSlotOff 0)),
+    ICall "f",
+    IMov (OpReg Rbx) (OpMem Rbp (nativeSlotOff 0))
+  ]
+
+secondIsR10FromRdx : List Instr -> Bool
+secondIsR10FromRdx (_ :: (IMov (OpReg R10) (OpReg Rdx)) :: _) = True
+secondIsR10FromRdx _ = False
+
+-- | @name regs/problems
+export case_regs_problems : Test.Case.TestFn
+case_regs_problems = reportProblems problems
+
+reportProblems : List String -> Eff [TestActionOp, TestEnv] Unit
+reportProblems [] = pure MkUnit
+reportProblems (p :: rest) =
+  do
+    Test.Env.check (Test.Expect.expectTrue p False "")
+    reportProblems rest
+
+problems : List String
+problems =
+  concatMap
+    (\s => if s == "" then [] else [s])
+    [check "loop keeps two registers" True (length loopPlan.rpSaved == 2), check "first register is rbx" True (firstSavedIsRbx loopPlan.rpSaved), check "scalar slots promoted" False (mentionsOff (nativeSlotOff 0) loopPlan.rpBody), check "second scalar promoted" False (mentionsOff (nativeSlotOff 1) loopPlan.rpBody), check "pointer slot stays" True (mentionsOff (nativeSlotOff 2) loopPlan.rpBody), check "temp slot stays" True (mentionsOff (nativeSlotOff 3) loopPlan.rpBody), check "tail call restores" True (tailRestored loopPlan.rpBody), check "straight line untouched" True (mentionsOff (nativeSlotOff 0) straightPlan.rpBody), check "straight line saves nothing" True (length straightPlan.rpSaved == 0), check "odd count pads" True (hasPad (prologueOf slimPlan.rpSaved)), check "odd count unpads" True (hasUnpad (epilogueOf slimPlan.rpSaved)), check "even count no pad" False (hasPad (prologueOf loopPlan.rpSaved)), check "epilogue pops both" True (epiloguePops loopPlan.rpSaved), check "five slots promoted" True (length fivePlan.rpSaved == 5), check "r15 used" True (savedHasR15 fivePlan.rpSaved), check "five slots leave frame" True (allSlotsGone fivePlan.rpBody), check "stack args promote" True (length stackArgPlan.rpSaved == 1), check "stack arg old offset gone" False (mentionsPos 16 stackArgPlan.rpBody), check "stack arg offset shifted" True (mentionsPos 32 stackArgPlan.rpBody), check "rax chain coalesced" False (usesRax patternPlan.rpBody), check "live rax keeps chain" True (hasRaxFromRbx liveChainPlan.rpBody), check "loop const hoisted" True (beforeLabel isBigConst ".L" hoistPlan.rpBody), check "setcc writes slot reg" True (hasSetccRbx setccPlan.rpBody), check "setcc copy removed" False (hasMovRbxRax setccPlan.rpBody), check "branch fallthrough keeps scratch def" True (scratchDefinedBeforeUse branchScratchPlan.rpBody), check "nested folds keep distinct temps" True (spillPathSound R12 R9 foldedBody), check "nested folds second temp sound" True (spillPathSound Rbx Rax foldedBody), check "redundant test dropped" False (hasRedundantTest (dropRedundantTests testGuardBody)), check "kept test stays" True (mentionsTest (dropRedundantTests keptTestBody)), check "cache drops same-reg reload" True (length (cacheSlotLoads cacheHitBody) == 2), check "cache moves cross-reg reload" True (secondIsR10FromRdx (cacheSlotLoads cacheMoveBody)), check "cache killed by call" True (length (cacheSlotLoads cacheCallKillBody) == 3), check "cache kept across call" True (length (cacheSlotLoads cacheCallKeepBody) == 2)]
+
+check : String -> Bool -> Bool -> String
+check label want got = if want == got then "" else label ++ ": drifted"
+
+-- | `mov rax, rbx` 是否还在（链没有被改向）。
+hasRaxFromRbx : List Instr -> Bool
+hasRaxFromRbx instrs = foldl (\acc, i => acc || isRaxFromRbx i) False instrs
+
+isRaxFromRbx : Instr -> Bool
+isRaxFromRbx (IMov (OpReg Rax) (OpReg r)) = sameReg r Rbx
+isRaxFromRbx _ = False
+
+firstSavedIsRbx : List Reg -> Bool
+firstSavedIsRbx (r :: _) = sameReg r Rbx
+firstSavedIsRbx [] = False
+
+savedHasR15 : List Reg -> Bool
+savedHasR15 [] = False
+savedHasR15 (r :: rest) = if sameReg r R15 then True else savedHasR15 rest
+
+allSlotsGone : List Instr -> Bool
+allSlotsGone body =
+  foldl
+    (\acc, off => acc && not (mentionsOff off body))
+    True
+    [nativeSlotOff 0, nativeSlotOff 1, nativeSlotOff 2, nativeSlotOff 3, nativeSlotOff 4]
+
+usesRax : List Instr -> Bool
+usesRax instrs = foldl (\acc, i => acc || instrReadsReg Rax i || instrWritesReg Rax i) False instrs
+
+isBigConst : Instr -> Bool
+isBigConst (IMov (OpReg R9) (OpImm k)) = k == 2361183241434822607
+isBigConst _ = False
+
+-- | 命中的指令是否出现在标签之前。
+beforeLabel : (Instr -> Bool) -> String -> List Instr -> Bool
+beforeLabel _ _ [] = False
+beforeLabel p l (i :: rest) =
+  if p i then
+    True
+  else
+    case i of
+      ILabel x => if x == l then False else beforeLabel p l rest
+      _ => beforeLabel p l rest
+
+hasSetccRbx : List Instr -> Bool
+hasSetccRbx [] = False
+hasSetccRbx (i :: rest) =
+  case i of
+    ISetcc _ r => if sameReg r Rbx then True else hasSetccRbx rest
+    _ => hasSetccRbx rest
+
+hasMovRbxRax : List Instr -> Bool
+hasMovRbxRax [] = False
+hasMovRbxRax (i :: rest) =
+  case i of
+    IMov (OpReg a) (OpReg b) => if sameReg a Rbx && sameReg b Rax then True else hasMovRbxRax rest
+    _ => hasMovRbxRax rest
+
+hasPad : List Instr -> Bool
+hasPad instructions = foldl (\acc, i => acc || isPad i) False instructions
+
+isPad : Instr -> Bool
+isPad (IBinReg "sub" Rsp (OpImm 8)) = True
+isPad _ = False
+
+hasUnpad : List Instr -> Bool
+hasUnpad instructions = foldl (\acc, i => acc || isUnpad i) False instructions
+
+isUnpad : Instr -> Bool
+isUnpad (IBinReg "add" Rsp (OpImm 8)) = True
+isUnpad _ = False
+
+-- | epilogue 的形状：拆帧、`pop rbp`、两个 `pop`、`ret`。
+epiloguePops : List Reg -> Bool
+epiloguePops saved =
+  case epilogueOf saved of
+    [IMov (OpReg Rsp) (OpReg Rbp), IPop Rbp, IPop R12, IPop Rbx, IRet] => True
+    _ => False
+
+-- | 尾调用：`pop rbp` 之后必须恢复两个被提升的寄存器，再跳转。
+tailRestored : List Instr -> Bool
+tailRestored [] = False
+tailRestored ((IPop Rbp) :: (IPop R12) :: (IPop Rbx) :: (IJmp _) :: _) = True
+tailRestored (_ :: rest) = tailRestored rest
+
+mentionsOff : Int -> List Instr -> Bool
+mentionsOff off instructions = foldl (\acc, i => acc || instrMentionsOff off i) False instructions
+
+instrMentionsOff : Int -> Instr -> Bool
+instrMentionsOff off (IMov a b) = operandIsOff off a || operandIsOff off b
+instrMentionsOff off (IBin _ src) = operandIsOff off src
+instrMentionsOff off (IBinReg _ _ src) = operandIsOff off src
+instrMentionsOff off (ICmp a b) = operandIsOff off a || operandIsOff off b
+instrMentionsOff off (ICmov _ _ src) = operandIsOff off src
+instrMentionsOff off (IXmmLoad _ src) = operandIsOff off src
+instrMentionsOff off (IXmmStore op _) = operandIsOff off op
+instrMentionsOff _ _ = False
+
+operandIsOff : Int -> Operand -> Bool
+operandIsOff off (OpMem Rbp o) = o == off
+operandIsOff _ _ = False
+
+mentionsPos : Int -> List Instr -> Bool
+mentionsPos off instructions = foldl (\acc, i => acc || instrMentionsPos off i) False instructions
+
+instrMentionsPos : Int -> Instr -> Bool
+instrMentionsPos off (IMov a b) = if operandIsPos off a then True else operandIsPos off b
+instrMentionsPos off (IBin _ src) = operandIsPos off src
+instrMentionsPos off (IBinReg _ _ src) = operandIsPos off src
+instrMentionsPos off (ICmp a b) = if operandIsPos off a then True else operandIsPos off b
+instrMentionsPos off (ICmov _ _ src) = operandIsPos off src
+instrMentionsPos _ _ = False
+
+operandIsPos : Int -> Operand -> Bool
+operandIsPos off (OpMem Rbp o) = o == off
+operandIsPos _ _ = False
+
+-- | `sub n, 1; test n, n; jle`：`test` 冗余（`sub` 已置标志）。
+testGuardBody : List Instr
+testGuardBody = [IBinReg "sub" Rbx (OpImm 1), ITest Rbx Rbx, IJcc "jle" ".L"]
+
+-- | 上一条不写 rbx（`and` 写 rax）时 `test` 必须留着。
+keptTestBody : List Instr
+keptTestBody = [IBinReg "and" Rax (OpImm 1), ITest Rbx Rbx, IJcc "jle" ".L"]
+
+hasRedundantTest : List Instr -> Bool
+hasRedundantTest instrs = foldl (\acc, i => acc || isRbxTest i) False instrs
+
+isRbxTest : Instr -> Bool
+isRbxTest (ITest a b) = sameReg a Rbx && sameReg b Rbx
+isRbxTest _ = False
+
+mentionsTest : List Instr -> Bool
+mentionsTest instrs = foldl (\acc, i => acc || isRbxTest i) False instrs

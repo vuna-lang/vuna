@@ -1,0 +1,161 @@
+-- scoped action：case 体在引擎的 TestEnv handler 之外运行一段外层效应的子计算。
+module Scoped where
+
+import Base
+import Test.Bundle
+import Test.Case
+import Test.Engine
+import Test.Env
+import Test.Expect
+import Test.Host
+import Test.Project
+import Test.Report
+import Base.Data.String
+import Base.Effect.Clock
+import Base.Effect.Core
+import Base.Effect.Fs
+
+-- | @name scoped/actions
+export case_scoped_actions : Test.Case.TestFn
+case_scoped_actions = checkCase
+
+checkCase : Eff [TestActionOp, TestEnv] Unit
+checkCase =
+  do
+    results <- runScoped (scope scopedChecks)
+    check
+      (expectTrue "scoped" (sameStatuses ["pass", "pass", "pass", "pass", "pass"] results) "scoped smoke failed")
+
+scopedChecks : Eff [ClockOp, FsOp] (List CaseResult)
+scopedChecks =
+  handleProbe
+    (runProjectWith probeHost defaultOpts specEnv (CaseSet "scoped" [scopedCase, textCase, bigCase, hostBigCase, fsCase]))
+
+-- | 内部：运行环境（本例不使用真实路径）。
+specEnv : Env
+specEnv = Env "tmp" "store" "base" "repo"
+
+-- | 探针效应：只返回一个常量，用来确认外层 handler 在 case 体里可见。
+data ProbeOp : Type -> Type where
+  -- | 读探针值。
+  ProbeAsk : ProbeOp Int
+  -- | 读文本探针（boxed 结果）。
+  ProbeText : ProbeOp String
+  -- | 读大文本探针（handler 现场分配的长字符串）。
+  ProbeBig : ProbeOp String
+
+-- | 发一次探针请求。
+probeAsk : Member n ProbeOp r => Eff r Int
+probeAsk = sendCore (Named n ProbeOp) "probe" n ProbeAsk
+
+-- | 探针的固定行（`scope` 需要一行具体形状）。
+probeComp : Eff [ProbeOp] Int
+probeComp = probeAsk
+
+-- | 文本探针的固定行。
+textComp : Eff [ProbeOp] String
+textComp = sendCore (Named "default" ProbeOp) "probe" "default" ProbeText
+
+-- | 探针 handler：`ProbeAsk` 返回 7。
+handleProbe : {a : Type} -> {r : Row} -> Eff (Named "default" ProbeOp :: r) a -> Eff r a
+handleProbe comp = handleCoreAt (Named "default" ProbeOp) "probe" "default" (\a => a) probeOpH comp
+
+-- | 内部：探针的 op 解释。
+probeOpH : {a : Type} -> (i : Type) -> (o : ProbeOp i) -> (resIdx i o -> a) -> a
+probeOpH i ProbeAsk k = k 7
+probeOpH i ProbeText k = k "seven"
+probeOpH i ProbeBig k = k bigText
+
+-- | 内部：宿主解释器（本例只用引擎时钟与一个内存大文件；其它宿主操作按错误拒绝）。
+probeHost : (i : Type) -> TestHostOp i -> Eff [ProbeOp, ClockOp, FsOp] i
+probeHost i HostClockNow = clockNow
+probeHost i (HostReadFile "/big.txt") = pure (Just (bigTextGo 1000 ""))
+probeHost i op = prim_fail "scoped smoke: unexpected host operation"
+
+-- | 内部：case 体在 scoped action 里读探针。
+scopedBody : Eff [TestActionOp, TestEnv] Unit
+scopedBody =
+  do
+    v <- runScoped (scope probeComp)
+    _ <- check (expectEq "scoped" "7" (strFromInt v))
+    pure MkUnit
+
+-- | 内部：scoped case。
+scopedCase : Case
+scopedCase = Case "scoped" defaultMeta Ready scopedBody
+
+-- | 文本结果（boxed）的 case 体。
+textBody : Eff [TestActionOp, TestEnv] Unit
+textBody =
+  do
+    v <- runScoped (scope textComp)
+    check (expectEq "scoped-text" "seven" v)
+
+-- | 文本 scoped case。
+textCase : Case
+textCase = Case "scoped-text" defaultMeta Ready textBody
+
+-- | 探针大文本：handler 侧现场拼出的长字符串（不进静态数据段）。
+bigText : String
+bigText = bigTextGo 1000 ""
+
+-- | 内部：拼出 `bigText`（每轮 10 字节）。
+bigTextGo : Int -> String -> String
+bigTextGo fuel acc = if fuel <= 0 then acc else bigTextGo (fuel - 1) (acc ++ "0123456789")
+
+-- | 大文本探针的固定行。
+bigComp : Eff [ProbeOp] String
+bigComp = sendCore (Named "default" ProbeOp) "probe" "default" ProbeBig
+
+-- | 大文本结果的 case 体。
+bigBody : Eff [TestActionOp, TestEnv] Unit
+bigBody =
+  do
+    v <- runScoped (scope bigComp)
+    check
+      (expectTrue "scoped-big-length" (strLength v == strLength bigText) "big text length mismatch")
+    check (expectTrue "scoped-big-prefix" (startsWith "0123456789" v) "big text prefix mismatch")
+
+-- | 大文本 scoped case。
+bigCase : Case
+bigCase = Case "scoped-big" defaultMeta Ready bigBody
+
+-- | 宿主大文本：经 TestEnv 的 HostCall 在 scope 里读 mock 文件。
+hostBigComp : Eff [TestEnv] (Maybe String)
+hostBigComp = hostReadFile "/big.txt"
+
+-- | 内部：宿主大文本 case 体。
+hostBigBody : Eff [TestActionOp, TestEnv] Unit
+hostBigBody =
+  do
+    v <- runScoped (scope hostBigComp)
+    case v of
+      Nothing => check (expectTrue "scoped-host-big" False "missing file")
+      Just text => check (expectTrue "scoped-host-big" (strLength text == strLength bigText) "host big length mismatch")
+
+-- | 内部：宿主大文本 scoped case。
+hostBigCase : Case
+hostBigCase = Case "scoped-host-big" defaultMeta Ready hostBigBody
+
+-- | 真实 Fs 行：在 scope 里写一个临时文件再读回（cwd 是测试临时目录）。
+fsComp : Eff [FsOp] String
+fsComp =
+  do
+    _ <- fsWriteFile "scoped-fs.tmp" bigText
+    fsReadFile "scoped-fs.tmp"
+
+-- | 内部：真实 Fs 的 case 体。
+fsBody : Eff [TestActionOp, TestEnv] Unit
+fsBody =
+  do
+    text <- runScoped (scope fsComp)
+    check
+      (expectTrue "scoped-fs" (strLength text > 100) "read too little: ${strFromInt (strLength text)}")
+
+-- | 内部：真实 Fs scoped case。
+fsCase : Case
+fsCase = Case "scoped-fs" defaultMeta Ready fsBody
+
+-- | 内部：结果状态序列是否与期望一致。
+sameStatuses : List String -> List CaseResult -> Bool
+sameStatuses expected results = map statusText (map statusOf results) == expected

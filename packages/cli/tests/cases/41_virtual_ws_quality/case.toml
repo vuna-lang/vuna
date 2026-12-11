@@ -11,7 +11,7 @@ timeout = 300
 exec = ["$VUNA", "test", "$VUNA_SUITE_ROOT/packages/cli/tests/cases/packages/m40_virtual_ws"]
 merge = true
 exit = 0
-out-contains = ["pass wmapp/typed/Typed/Smoke.vuna", "0 failed"]
+out-contains = ["pass wmapp/Smoke.vuna", "0 failed"]
 
 [[observe]]
 exec = ["$VUNA", "fmt", "--check", "$VUNA_SUITE_ROOT/packages/cli/tests/cases/packages/m40_virtual_ws"]

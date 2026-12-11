@@ -1,0 +1,12 @@
+module Smoke where
+
+import Base
+import Base.Effect.Core
+import Vuna.Hello
+import Test.Case
+import Test.Env
+import Test.Expect
+
+-- | @name smoke/hello
+export case_smoke_hello : Test.Case.TestFn
+case_smoke_hello = (check (expectEq "hello" "hello" hello))

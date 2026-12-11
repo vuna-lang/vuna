@@ -1,6 +1,6 @@
 -- | 交互式子进程会话：把 `Base.Effect.Process` 的管道 / pty / 增量读写包成 case 体可用的动作。
 --
--- 会话原语由 #881 提供；这里只做 `runScoped` 抬升，让 typed / 执行器 case 在自己的
+-- 会话原语由 #881 提供；这里只做 `runScoped` 抬升，让 模块 case / 执行器 case 在自己的
 -- `Eff [TestActionOp, TestEnv]` 行里驱动一个存活子进程。
 module Test.Session where
 

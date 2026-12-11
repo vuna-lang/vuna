@@ -1,0 +1,58 @@
+-- | 插件依赖声明（describe `req`）：未满足的插件整块丢弃。
+--
+-- 负例：一个只声明 `req target:wasm` 的假插件（没有 target-wasm 插件时）命令不出现在
+-- 帮助里，调用按未知命令退出 2；正例：同样形状但不带 `req` 的插件正常出现。
+module PluginRequires where
+
+import Base
+import Base.Data.Bool
+import Base.Data.List
+import Base.Data.Maybe
+import Base.Data.String
+import Base.Effect.Core
+import Test.Case as TCase
+import Test.Env
+import Test.Expect
+import Test.Host
+import Test.Observe as TObserve
+import Test.Command as Command
+
+-- | @name plugin-requires
+-- | @tag tools
+-- | @tag area:toolchain
+-- | @tag area:tests
+export case_plugin_requires : Test.Case.TestFn
+case_plugin_requires = body
+
+body : Eff [TestActionOp, TestEnv] Unit
+body =
+  do
+    d <- Command.caseDir "plugin-requires"
+    let plugins = "${d}/fake-plugins"
+    _ <- hostEnsureDir plugins
+    _ <- hostWriteFile "${plugins}/vuna-fake" fakePlugin
+    _ <- hostWriteFile "${plugins}/vuna-ok" okPlugin
+    _ <- chmod plugins "vuna-fake" "vuna-ok"
+    help <- Command.runVuna "plugin-requires" [("VUNA_EXEC_PATH", plugins)] Nothing ["help"]
+    Command.checkObs help [EExit 0, EContains "ok hello", ENotContains "fake hello"]
+    bad <- Command.runVuna "plugin-requires" [("VUNA_EXEC_PATH", plugins)] Nothing ["fake", "hello"]
+    Command.checkObs bad [EExit 2]
+
+-- | 内部：给假插件加可执行位。
+chmod : String -> String -> String -> Eff [TestActionOp, TestEnv] Unit
+chmod dir a b =
+  do
+    let out = "${dir}/chmod-proc"
+    _ <- hostEnsureDir out
+    _ <- hostRun (ProcRequest ["chmod", "+x", "${dir}/${a}", "${dir}/${b}"] dir 0 False out Nothing)
+    pure MkUnit
+
+-- | 内部：带未满足 `req` 的假插件。
+fakePlugin : String
+fakePlugin =
+  "#!/bin/sh\nif [ \"$1\" = \"--vuna-describe\" ]; then\n  printf \"vuna-plugin\\t1\\tcli\\tfake\\nreq\\ttarget:wasm\\ncmd\\tfake hello\\tservice\\tyes\\tno\\t需要 wasm 的假命令\\tvuna fake hello\\n\" > \"$2\"\n  exit 0\nfi\nexit 2\n"
+
+-- | 内部：无依赖的假插件。
+okPlugin : String
+okPlugin =
+  "#!/bin/sh\nif [ \"$1\" = \"--vuna-describe\" ]; then\n  printf \"vuna-plugin\\t1\\tcli\\tok\\ncmd\\tok hello\\tservice\\tyes\\tno\\t无依赖的假命令\\tvuna ok hello\\n\" > \"$2\"\n  exit 0\nfi\nexit 2\n"

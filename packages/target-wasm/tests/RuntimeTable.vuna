@@ -1,0 +1,105 @@
+-- wasm 运行时符号表 ↔ `Ir.Sym`（CG-17）。
+--
+-- 覆盖由类型保证：`rtImplOf : IrRtSym -> RtImpl` 对 214 个符号穷尽匹配，契约新增符号
+-- 而 wasm 没给实现时编译失败。本测试只剩两道语义门禁：
+--   1. 契约声明了 arity 的符号（`irInlineArity > 0`）必须由同一 arity 的 `RtFunc` 实现；
+--      `RtValue` 落在会被应用的位置会静默退化成部分应用。
+--   2. 同步原语是 wasm 的**明确非目标**（单线程下无意义）：必须仍然 `RtUnsupported`；
+--      实现了就显形。
+--
+-- 缺口语义与理由见 docs/reference/wasm.md §8。
+module RuntimeTable where
+
+import Base
+import Vuna.Ir.Model
+import Vuna.Ir.RuntimeContract
+import Vuna.Ir.Sym
+import Vuna.Target.Wasm.Runtime
+import Test.Case
+import Test.Env
+import Test.Expect
+
+-- | @name wasm-runtime/problems
+export case_wasm_runtime_problems : Test.Case.TestFn
+case_wasm_runtime_problems = reportProblems problems
+
+reportProblems : List String -> Eff [TestActionOp, TestEnv] Unit
+reportProblems [] = pure MkUnit
+reportProblems (p :: rest) =
+  do
+    Test.Env.check (Test.Expect.expectTrue p False "")
+    reportProblems rest
+
+problems : List String
+problems =
+  append
+    (concatMap arityProblems irRtAllSyms)
+    (append (concatMap capabilityProblems irRtAllSyms) permanentProblems)
+
+-- 契约的支持类必须与实现表一致：支持 ⇒ 后端有实现（`rt_hostTrapN` 也算，
+-- 它是运行期降级）；不支持 ⇒ 必须是 `RtUnsupported`。
+capabilityProblems : IrRtSym -> List String
+capabilityProblems sym =
+  if not (irRtIsContractSym sym) || irRtIsPreCpsSym sym || moduleSpecial sym then
+    []
+  else
+    let
+      name = irRtSymText sym
+      supported = irRtSupports "wasm" sym
+      shape =
+        case rtImplOf sym of
+          RtUnsupported => "unsupported"
+          RtValue _ => "value"
+          RtFunc _ _ => "func"
+    in if supported && shape == "unsupported" then ["capability " ++ name ++ ": contract says wasm supports it, table is unsupported"] else if not supported && shape /= "unsupported" then ["capability " ++ name ++ ": contract says wasm rejects it, table implements it"] else []
+
+-- `Module` 直接特化、不查实现表的形状：入口 show float 走 `Base.Data.Float.floatRender`。
+moduleSpecial : IrRtSym -> Bool
+moduleSpecial (RtC RtIrShowFloat) = True
+moduleSpecial _ = False
+
+-- 契约 arity > 0 时，后端表必须给出同一个 arity。
+-- `@ir@d@*` 是 native 专用契约；wasm 不实现，也不应被 arity/能力检查要求实现。
+nativeOnly : IrRtSym -> Bool
+nativeOnly (RtM RtIrDPerform) = True
+nativeOnly (RtM RtIrDHandle) = True
+nativeOnly (RtM RtIrDResume) = True
+nativeOnly (RtM RtIrDResumeNt) = True
+nativeOnly (RtM RtIrDHandleA) = True
+nativeOnly (RtM RtIrDHandleInline) = True
+nativeOnly (RtM RtIrDSelf) = True
+nativeOnly _ = False
+
+arityProblems : IrRtSym -> List String
+arityProblems sym =
+  let
+    name = irRtSymText sym
+    a = irInlineArity name
+  in if a <= 0 || nativeOnly sym then
+    []
+  else
+    case rtImplOf sym of
+      RtFunc n _ => if n == a then [] else ["arity " ++ name ++ ": table " ++ strFromInt n ++ ", contract " ++ strFromInt a]
+      RtValue _ => ["shape " ++ name ++ ": value where contract arity is " ++ strFromInt a]
+      RtUnsupported => ["arity " ++ name ++ ": not implemented"]
+
+-- 同步原语（Mutex / Condvar / Atomic）是 wasm 的**明确非目标**（单线程下无意义），
+-- 不是待补缺口。每条必须在契约里且仍然 `RtUnsupported`；实现了就在本测试里显形。
+-- 调度子集（spawn / join / yield / id / parallelism）不在此列：wasm 上按单线程顺序退化。
+permanentProblems : List String
+permanentProblems =
+  concatMap
+    (\sym => if not (irRtIsContractSym sym) then ["permanent-unsupported symbol outside contract: " ++ irRtSymText sym] else if isUnsupported sym then [] else ["permanent-unsupported symbol is implemented: " ++ irRtSymText sym])
+    permanentUnsupported
+
+permanentUnsupported : List IrRtSym
+permanentUnsupported =
+  map
+    RtC
+    [RtPrimEffMutexNew, RtPrimEffMutexLock, RtPrimEffMutexTryLock, RtPrimEffMutexUnlock, RtPrimEffCondvarNew, RtPrimEffCondvarWait, RtPrimEffCondvarSignal, RtPrimEffCondvarBroadcast, RtPrimEffAtomicNew, RtPrimEffAtomicLoad, RtPrimEffAtomicStore, RtPrimEffAtomicFetchAdd, RtPrimEffAtomicExchange, RtPrimEffAtomicCompareExchange]
+
+isUnsupported : IrRtSym -> Bool
+isUnsupported sym =
+  case rtImplOf sym of
+    RtUnsupported => True
+    _ => False

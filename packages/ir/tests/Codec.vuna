@@ -1,0 +1,212 @@
+-- IR codec 的包内测试：规范编码往返、单元编码往返、截断载荷拒绝。
+module Codec where
+
+import Base
+import Base.Data.Unit
+import Base.Effect.Core
+import Vuna.Ir.Model
+import Vuna.Ir.Sym
+import Vunac.Base.Loc
+import Vuna.Ir.Codec
+import Base.Data.Maybe
+import Test.Case
+import Test.Env
+import Test.Expect
+
+-- | @name ir-codec/generated-roundtrip
+export case_ir_codec_generated_roundtrip : Test.Case.TestFn
+case_ir_codec_generated_roundtrip = generatedCase
+
+-- | @name ir-codec/program-roundtrip
+export case_ir_codec_program_roundtrip : Test.Case.TestFn
+case_ir_codec_program_roundtrip = check (expectTrue "program-roundtrip" (programRoundtrip) "")
+
+-- | @name ir-codec/unit-roundtrip
+export case_ir_codec_unit_roundtrip : Test.Case.TestFn
+case_ir_codec_unit_roundtrip = check (expectTrue "unit-roundtrip" (unitRoundtrip) "")
+
+-- | @name ir-codec/truncated-rejected
+export case_ir_codec_truncated_rejected : Test.Case.TestFn
+case_ir_codec_truncated_rejected = check (expectTrue "truncated-rejected" (truncatedRejected) "")
+
+-- | @name ir-codec/empty-rejected
+export case_ir_codec_empty_rejected : Test.Case.TestFn
+case_ir_codec_empty_rejected = check (expectTrue "empty-rejected" (emptyRejected) "")
+
+-- | 生成式 roundtrip 失败时把 seed / size 带进断言消息。
+generatedCase : Eff [TestActionOp, TestEnv] Unit
+generatedCase =
+  case generatedFailure of
+    Just msg => check (expectTrue "generated-roundtrip" False msg)
+    Nothing => check (expectTrue "generated-roundtrip" True "")
+
+-- ---------------------------------------------------------------
+-- 夹具：每个构造子至少出现一次
+-- ---------------------------------------------------------------
+sampleTy : IrTy
+sampleTy =
+  IrTyFun
+    IrTyInt
+    (IrTyData "Base.Data.List.List" [IrTyVar 0, IrTyArray (IrTyRef IrTyBool), IrTyStr, IrTyFloat, IrTyOpaque])
+
+sampleIr : Ir
+sampleIr =
+  IrLet
+    [mkIrBinder 1 "x", mkIrBinderErased]
+    (IrCtor "Fam" "Ctor" (Just [IrTyInt]) [IrInt 3, IrStr "hi"])
+    (IrCase (Just IrTyInt) (Just IrTyStr) (IrVar (mkIrBinderTyped 1 "x" IrTyInt)) [IrAlt (Just ("Fam", "Some")) [mkIrBinderArm 2 1] (IrGlobal "y"), IrAlt Nothing [] (IrRtApp (RtC RtAdd) [IrInt 1, IrInt 2])])
+
+sampleBody : Ir
+sampleBody =
+  IrTail
+    (IrIf (IrBool True) (IrApp (Just (IrTyInt, IrTyStr)) (IrGlobal "f") (IrInt 7)) (IrNatCase (IrInt 2) 9 (Just (IrAlt Nothing [mkIrBinderNat 3 9] (IrStr "zero"))) (Just (IrAlt Nothing [mkIrBinderNat 4 10] (IrStr "succ"))) Nothing))
+
+richIr : Ir
+richIr =
+  IrCtor
+    "Rec"
+    "MkRec"
+    (Just [IrTyInt])
+    [sampleIr, sampleBody, IrProj (IrGlobal "r") "Rec" "a" (Just IrTyInt), IrRecUpd (IrGlobal "r") "Rec" [("a", IrInt 1)] (Just (IrTyData "Rec" [])), IrCast (Just IrTyInt) (Just IrTyOpaque) (IrInt 4), IrRt (RtC RtEffectId), IrFloatLit "1.5", IrConcatMany [IrStr "a", IrStr "b"], IrEffThunk "Eff" "MkEff" IrTyInt 1 (IrRtApp (RtC RtNatAdd) [IrInt 1, IrInt 2])]
+
+sampleTyDecls : List IrTyDecl
+sampleTyDecls =
+  [
+    IrVariantDecl "Opt" 1 [("None", []), ("Some", [IrTyVar 0])],
+    IrRecordDecl "Rec" 1 [(0, "a"), (1, "b")] [IrTyInt, IrTyStr],
+    IrUnboxedDecl "Wrap" 0 IrTyInt
+  ]
+
+sampleDefs : List IrDef
+sampleDefs =
+  [IrDef "f" 1 ["g"] (Just sampleTy) richIr True False (Just (Span "M.vuna" 1 2 3 4 5 6))]
+
+sampleUnit : IrUnit
+sampleUnit =
+  IrUnit
+    sampleTyDecls
+    [IrGroup True sampleDefs, IrGroup False [IrDef "main" 0 [] Nothing (IrInt 0) False True Nothing]]
+    True
+    ["Opt", "Rec"]
+    (Just (IrEntry (IrGlobal "showInt") "main" True (Just "runMain") ["Print"] ["ConsoleOp"]))
+
+sampleShared : IrShared
+sampleShared =
+  IrShared
+    [("Rec", [(0, "a"), (1, "b")])]
+    (Just (IrListFam "Base.Data.List.List" "Base.Data.List.Nil" "Base.Data.List.Cons"))
+    True
+    False
+    True
+    [("main", "M.vuna", 3)]
+    [("Some", "Opt", [True, False])]
+    True
+    True
+    False
+    False
+
+sampleProgram : IrProgram
+sampleProgram = IrProgram sampleShared sampleUnit
+
+-- ---------------------------------------------------------------
+-- 检查
+-- ---------------------------------------------------------------
+programRoundtrip : Bool
+programRoundtrip =
+  let
+    bytes = encodeProgram sampleProgram
+  in case decodeProgram 100000 bytes of
+    Nothing => False
+    Just p => encodeProgram p == bytes
+
+unitRoundtrip : Bool
+unitRoundtrip =
+  let
+    bytes = encodeUnit sampleUnit
+  in case decodeUnit 100000 bytes of
+    Nothing => False
+    Just u => encodeUnit u == bytes
+
+truncatedRejected : Bool
+truncatedRejected =
+  let
+    bytes = encodeProgram sampleProgram
+    cut = strSubstring 0 (strLength bytes - 1) bytes
+  in case decodeProgram 100000 cut of
+    Nothing => True
+    Just _ => False
+
+emptyRejected : Bool
+emptyRejected =
+  case decodeProgram 100000 "" of
+    Nothing => True
+    Just _ => False
+
+-- ---------------------------------------------------------------
+-- 生成式 roundtrip：60 个确定性种子（seed 由序号推导）
+-- ---------------------------------------------------------------
+nonNegMod : Int -> Int -> Int
+nonNegMod x m =
+  if m <= 0 then
+    0
+  else
+    let
+      n = if x < 0 then 0 - x else x
+    in n - (n / m) * m
+
+pick : Int -> Int -> Int -> Int
+pick seed salt n = nonNegMod (seed + salt * 131) n
+
+genAtom : Int -> Ir
+genAtom seed =
+  case pick seed 1 7 of
+    0 => IrInt 0
+    1 => IrInt 7
+    2 => IrStr "s"
+    3 => IrBool True
+    4 => IrGlobal "g"
+    5 => IrVar (mkIrBinder 1 "x")
+    _ => IrFloatLit "1.5"
+
+genIrAt : Int -> Int -> Ir
+genIrAt seed size =
+  case pick (seed + size) 3 12 of
+    0 => IrInt 0
+    1 => IrInt (1 + nonNegMod seed 9)
+    2 => IrStr "s"
+    3 => IrBool True
+    4 => IrGlobal "g"
+    5 => IrVar (mkIrBinder 1 "x")
+    6 => IrFloatLit "1.5"
+    7 => IrCtor "Fam" "Ctor" Nothing [IrInt 1]
+    8 => IrConcatMany [IrStr "a", IrStr "b"]
+    9 => IrProj (IrGlobal "r") "Rec" "a" Nothing
+    10 => IrTail (IrInt 1)
+    _ => IrCast Nothing Nothing (IrInt 1)
+
+mkGenUnit : Ir -> IrUnit
+mkGenUnit ir =
+  IrUnit [] [IrGroup True [IrDef "main" 0 [] Nothing ir False True Nothing]] False [] Nothing
+
+irCheckAt : Int -> Int -> Bool
+irCheckAt seed size =
+  let
+    unit = mkGenUnit (genIrAt seed size)
+    bytes = encodeUnit unit
+  in case decodeUnit 100000 bytes of
+    Nothing => False
+    Just u2 => encodeUnit u2 == bytes
+
+generatedFailure : Maybe String
+generatedFailure = generatedFailureAt 60
+
+generatedFailureAt : Int -> Maybe String
+generatedFailureAt remaining =
+  if remaining <= 0 then
+    Nothing
+  else
+    let
+      i = 60 - remaining
+      seed = i * 7919
+      size = 1 + nonNegMod i 8
+    in if irCheckAt seed size then generatedFailureAt (remaining - 1) else Just ("seed=${strFromInt seed} size=${strFromInt size}")

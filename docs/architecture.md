@@ -48,7 +48,7 @@ packages/vunac/lib/Vunac/   （目录即层：层名 = 模块前缀；依赖方�
   Vuna.Json（+ Frame/Rpc/Server）。
 产品工具链包 vuna-toolchain（`packages/toolchain/lib/`）：Doc / Search / Run / Add / Clean / Fetch /
   PackageStore / PackageIndex / Inspect.{Errors,Map,Spec} 与 {Commands,Wiring,Help,Err}。
-测试入口（包内 typed / family / sidecar）在独立插件 `packages/test`（二进制 `vuna-test`）；
+测试入口（包内模块 case / family / sidecar）在独立插件 `packages/test`（二进制 `vuna-test`）；
 维护命令（测试 inventory / audit / ledger、obs（+子模块 Types/Read/Validate/Summarize/Run；
 可观测性工具链，见 [observability.md](reference/tooling/observability.md)）、错误码文档、IR dump）
 在 `packages/dev`（二进制 `vuna-dev`）。
@@ -58,7 +58,7 @@ packages/vunac/lib/Vunac/   （目录即层：层名 = 模块前缀；依赖方�
 测试库 vuna-test（模块根 packages/test/lib/）：Test.{Case,Source,Driver,Expect,Host,Schedule,
   Engine,Report,Bundle,Project,Property,Matrix,Env,Harness,RealHost,Kit}，测试引擎的通用层（来源 / 驱动器 / Case 模型 / 断言 /
   宿主策略 / 调度与报告）；只依赖 vuna-base，不进 seed；选择 / 分片 / LPT / 报告 / 退出码只在
-  `Test.Driver` 一处实现，包内 typed 与 family/sidecar 共用；vuna 自己的 typed / family /
+  `Test.Driver` 一处实现，包内模块 case 与 family/sidecar 共用；vuna 自己的模块 case / family /
   sidecar / 矩阵适配在 packages/test/app（见 [testing.md](reference/tooling/testing.md)）。
 ```
 
@@ -213,7 +213,7 @@ vuna.toml → Frontend.{Toml.parseToml, Manifest.parseManifest/validateManifest}
 **依赖定位**：`path` 依赖 = 工作树目录（可变输入）；`git`/`url` 依赖 = 项目内物化视图
 `<项目根>/.vuna/packages/pkgs/<内容摘要>`（`vuna deps fetch` 写入，check/build 只读）。
 摘要规则与布局见 [packages.md](reference/tooling/packages.md)，已决取舍见 [decisions.md](decisions.md)。
-测试：`--area tests` + 对应的 sidecar / typed case。
+测试：`--area tests` + 对应的 sidecar / 模块 case case。
 
 ## 3. 产品 CLI 工具链（`packages/{cli,toolchain,toolkit,json,fmt,lint,lsp,repl,plugin-kit}/`）与 TCB 边界
 

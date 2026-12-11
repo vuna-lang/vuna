@@ -1,0 +1,163 @@
+-- 解析期模块索引的语义锁：`namespacesOfWith` 的 open 导出索引、限定名（含命名空间路径）
+-- 必须与列表口径同结果，且同名歧义按 import 顺序报告。
+--
+-- 这些断言直接调 Loader.Modules 的索引入口：把「逐模块重建整表 / 线性扫模块表」换成
+-- 共享表之后，顺序敏感与路径解析的行为不能变。
+module ModuleIndex where
+
+import Base
+import Base.Container.HashMap as HashMap
+import Vunac.Base.Check
+import Vunac.Loader.Modules
+import Vunac.Loader.Resolve
+import Vunac.Frontend.Ast
+import Vunac.Frontend.Cst
+import Test.Case
+import Test.Env
+import Test.Expect
+
+-- | @name module-index/open-order
+export case_module_index_open_order : Test.Case.TestFn
+case_module_index_open_order = check (expectTrue "open-order" (openOrderOk) "")
+
+-- | @name module-index/ambiguous-order
+export case_module_index_ambiguous_order : Test.Case.TestFn
+case_module_index_ambiguous_order = check (expectTrue "ambiguous-order" (ambiguousOrderOk) "")
+
+-- | @name module-index/namespace-path
+export case_module_index_namespace_path : Test.Case.TestFn
+case_module_index_namespace_path = check (expectTrue "namespace-path" (namespacePathOk) "")
+
+-- | @name module-index/decls-in
+export case_module_index_decls_in : Test.Case.TestFn
+case_module_index_decls_in = check (expectTrue "decls-in" (declsInOk) "")
+
+-- | @name module-index/missing-module
+export case_module_index_missing_module : Test.Case.TestFn
+case_module_index_missing_module = check (expectTrue "missing-module" (missingModuleOk) "")
+
+-- | @name module-index/ns-open-idx
+export case_module_index_ns_open_idx : Test.Case.TestFn
+case_module_index_ns_open_idx = check (expectTrue "ns-open-idx" (nsOpenIdxOk) "")
+
+-- A / B 同名不同 target；Façade 用 `module N` 条目指向 Inner。
+emptyIndex : HashMap String (List ExportEntry)
+emptyIndex = HashMap.fromList []
+
+valEntry : String -> String -> ExportEntry
+valEntry name target = ExportEntry { kind = "val", public = name, target = target, parent = "" }
+
+entryTarget : ExportEntry -> String
+entryTarget e = e.target
+
+moduleEntry : String -> String -> ExportEntry
+moduleEntry public target =
+  ExportEntry { kind = "module", public = public, target = target, parent = "" }
+
+mkModule : String -> List ExportEntry -> Module
+mkModule name entries =
+  Module name "p" [] [] [] entries [] [] [] [] (exportIndexOf entries) emptyFixityFacts False
+
+modA : Module
+modA = mkModule "A" [valEntry "foo" "A.foo"]
+
+modB : Module
+modB = mkModule "B" [valEntry "foo" "B.foo"]
+
+modInner : Module
+modInner = mkModule "Inner" [valEntry "x" "Inner.x"]
+
+modFacade : Module
+modFacade = mkModule "Facade" [moduleEntry "N" "Inner"]
+
+modDecls : Module
+modDecls =
+  Module
+    "Decls"
+    "p"
+    []
+    []
+    [DFun "d" [] (EInt 1 noNodeRef) noNodeRef]
+    []
+    []
+    []
+    []
+    []
+    emptyIndex
+    emptyFixityFacts
+    False
+
+tbl : HashMap String Module
+tbl = moduleTblOf [modA, modB, modInner, modFacade, modDecls]
+
+openImport : String -> Import
+openImport name = Import name False Nothing noNodeRef
+
+-- open 导入顺序：索引条目按 import 出现顺序返回（歧义诊断里的候选顺序同源）。
+openOrderOk : Bool
+openOrderOk =
+  case modulesExportingValueIn tbl ["B", "A"] "foo" of
+    ErrC _ => False
+    OkC pairs => map firstOf pairs == ["B", "A"]
+
+ambiguousOrderOk : Bool
+ambiguousOrderOk =
+  case modulesExportingValueIn tbl ["B", "A"] "foo" of
+    ErrC _ => False
+    OkC [] => False
+    OkC pairs =>
+      case unifyEntryPairs "B" "value" "foo" pairs of
+        OkC _ => False
+        ErrC d =>
+          d.diagCode
+            == "RN_AmbiguousName"
+            && d.diagMessage
+            == "ambiguous value foo (imported from B, A; qualify it at the use site)"
+
+-- `Facade.N.x`：导出表查询先按命名空间路径归一 `Facade.N` → `Inner`，再取 `Inner` 的导出。
+namespacePathOk : Bool
+namespacePathOk =
+  walkNamespaceIndexIn tbl "Facade" ["N"]
+    == Just "Inner"
+    && (
+      case findModuleIn tbl "Facade.N" of
+        Just m => moduleNameOf m == "Inner"
+        Nothing => False
+    )
+    && (
+      case exportsOfIn tbl "Facade.N" of
+        OkC es => map entryTarget es == ["Inner.x"]
+        ErrC _ => False
+    )
+
+declsInOk : Bool
+declsInOk =
+  case moduleDeclsIn tbl "Decls" of
+    OkC [DFun "d" [] _ _] => True
+    OkC _ => False
+    ErrC _ => False
+
+-- 未加载模块仍是内部错误（不能伪装成「没有这个导出」）。
+missingModuleOk : Bool
+missingModuleOk =
+  case exportsOfIn tbl "Nope" of
+    ErrC _ => True
+    OkC _ => False
+
+-- `namespacesOfWith` 的 open 索引与导入顺序一致；模块表按模块名建一次。
+nsOpenIdxOk : Bool
+nsOpenIdxOk =
+  let
+    ns = namespacesOfWith True [modB, modA] [] [openImport "B", openImport "A"]
+  in map firstOf ns.nsOpenIdx
+    == ["B", "A"]
+    && (
+      case modulesExportingValueFromIdx ns.nsOpenIdx "foo" of
+        OkC pairs => map firstOf pairs == ["B", "A"]
+        ErrC _ => False
+    )
+    && (
+      case HashMap.lookup "A" ns.nsModuleTbl of
+        Just m => moduleNameOf m == "A"
+        Nothing => False
+    )

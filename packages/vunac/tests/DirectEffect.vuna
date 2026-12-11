@@ -1,0 +1,710 @@
+-- native direct 效应 lowering 的形状门禁：
+--   * tail-resumptive clause 展开成 `@ir@d@handle` / `@ir@d@resume`，perform 改成
+--     `@ir@d@perform`；
+--   * 多条 clause 各自 resume 一次、非尾 resume（`@ir@d@resumeNt`）都可 lower；
+--   * answer row（opH 返回 Eff）先用 `@ir@d@handleA`，`prim_effectSelf` 用 `@ir@d@self`；
+--   * 同一路径上 resume 两次 / 函数答案整程序回退（`Nothing`），不产出半套协议。
+module DirectEffect where
+
+import Base
+import Vuna.Ir.Model
+import Vuna.Ir.Sym
+import Vuna.Ir.Synthetic as Synthetic
+import Vuna.Target.Native.DirectEffect
+import Test.Case
+import Test.Env
+import Test.Expect
+
+-- | @name direct-effect/problems
+export case_direct_effect_problems : Test.Case.TestFn
+case_direct_effect_problems = reportProblems problems
+
+reportProblems : List String -> Eff [TestActionOp, TestEnv] Unit
+reportProblems [] = pure MkUnit
+reportProblems (p :: rest) =
+  do
+    Test.Env.check (Test.Expect.expectTrue p False "")
+    reportProblems rest
+
+problems : List String
+problems =
+  append
+    (append lowerableProblems abortProblems)
+    (append answerProblems (append selfProblems (append wrapperProblems (append namedProblems (append shapeProblems rejectProblems)))))
+
+-- ---------------------------------------------------------------
+-- 可 lower 的最小程序
+-- ---------------------------------------------------------------
+lowered : Maybe (List IrDef)
+lowered = lowerFromSeeds ["main"] [mainDef, compDef]
+
+mainDef : IrDef
+mainDef = IrDef "main" 0 [] (Just IrTyInt) handlerCall False False Nothing
+
+compDef : IrDef
+compDef = IrDef "comp" 0 [] (Just IrTyInt) compBody False False Nothing
+
+-- `perform` 的 5 个实参：key / name / keyId / nameId / op；用 `applyAllIr` 拼成
+-- 同一应用脊。
+compBody : Ir
+compBody =
+  Synthetic.applyAllIr
+    (IrRt (RtC RtEffectPerformId))
+    [IrStr "k", IrStr "n", IrInt 1, IrInt 2, IrInt 7]
+
+handlerCall : Ir
+handlerCall =
+  Synthetic.applyAllIr
+    (IrGlobal "Core.handleCoreId")
+    [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, clauseLam, IrGlobal "comp"]
+
+retBinder : IrBinder
+retBinder = IrBinder 10 (IrBUser "ret") False (Just IrTyInt)
+
+retLam : Ir
+retLam = IrLam [retBinder] (Just IrTyInt) (IrVar retBinder)
+
+opBinder : IrBinder
+opBinder = IrBinder 11 (IrBUser "op") False (Just IrTyOpaque)
+
+kFuncTy : IrTy
+kFuncTy = IrTyFun IrTyOpaque IrTyInt
+
+kBinder : IrBinder
+kBinder = IrBinder 12 (IrBUser "k") False (Just kFuncTy)
+
+clauseLam : Ir
+clauseLam =
+  IrLam
+    [opBinder, kBinder]
+    (Just IrTyInt)
+    (IrApp (Just (IrTyOpaque, IrTyInt)) (IrVar kBinder) (IrVar opBinder))
+
+lowerableProblems : List String
+lowerableProblems =
+  case lowered of
+    Nothing => ["lowerable: expected Just"]
+    Just ds =>
+      append
+        (problem "handle-inline" (anyDef (mentions 1000 (MRt (RtM RtIrDHandleInline))) ds))
+        (append (problem "handle-no-fiber" (not (anyDef (mentions 1000 (MRt (RtM RtIrDHandle))) ds))) (append (problem "resume" (anyDef (mentions 1000 (MRt (RtM RtIrDResume))) ds)) (append (problem "perform" (anyDef (mentions 1000 (MRt (RtM RtIrDPerform))) ds)) (append atIdProblems (append (problem "no-handler-entry" (not (anyDef (mentions 1000 (MGlobal "Core.handleCoreId")) ds))) (problem "no-old-prim" (not (anyDef (mentions 1000 (MContract RtEffectPerformId)) ds))))))))
+
+-- 派发后的真实入口名是 `Core.handleCoreAtId`（`Base.Effect.Core.*` 只是重导出）。
+atIdDef : IrDef
+atIdDef =
+  IrDef
+    "main"
+    0
+    []
+    (Just IrTyInt)
+    (Synthetic.applyAllIr (IrGlobal "Core.handleCoreAtId") [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, clauseLam, IrGlobal "comp"])
+    False
+    False
+    Nothing
+
+atIdLowered : Maybe (List IrDef)
+atIdLowered = lowerFromSeeds ["main"] [atIdDef, compDef]
+
+atIdProblems : List String
+atIdProblems =
+  case atIdLowered of
+    Nothing => ["at-id: expected Just"]
+    Just ds =>
+      problem "at-id-handle-inline" (anyDef (mentions 1000 (MRt (RtM RtIrDHandleInline))) ds)
+
+-- ---------------------------------------------------------------
+-- abort：clause 一次都不 resume
+-- ---------------------------------------------------------------
+abortClause : Ir
+abortClause = IrLam [opBinder, kBinder] (Just IrTyInt) (IrInt 42)
+
+abortCall : Ir
+abortCall =
+  Synthetic.applyAllIr
+    (IrGlobal "Core.handleCoreId")
+    [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, abortClause, IrGlobal "comp"]
+
+abortDef : IrDef
+abortDef = IrDef "main" 0 [] (Just IrTyInt) abortCall False False Nothing
+
+abortLowered : Maybe (List IrDef)
+abortLowered = lowerFromSeeds ["main"] [abortDef, compDef]
+
+abortProblems : List String
+abortProblems =
+  case abortLowered of
+    Nothing => ["abort: expected Just"]
+    Just ds =>
+      append
+        (problem "abort-handle" (anyDef (mentions 1000 (MRt (RtM RtIrDHandle))) ds))
+        (problem "abort-no-resume" (not (anyDef (mentions 1000 (MRt (RtM RtIrDResume))) ds)))
+
+-- answer row：opH 返回 Eff，整程序仍走 direct，改用 `d_handle_a`。
+abortEffClause : Ir
+abortEffClause = IrLam [opBinder, kBinder] (Just (IrTyData irEffTypeName [])) (IrInt 42)
+
+abortEffCall : Ir
+abortEffCall =
+  Synthetic.applyAllIr
+    (IrGlobal "Core.handleCoreId")
+    [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, abortEffClause, IrGlobal "comp"]
+
+abortEffDef : IrDef
+abortEffDef = IrDef "main" 0 [] (Just IrTyInt) abortEffCall False False Nothing
+
+abortEffLowered : Maybe (List IrDef)
+abortEffLowered = lowerFromSeeds ["main"] [abortEffDef, compDef]
+
+abortEffProblems : List String
+abortEffProblems =
+  case abortEffLowered of
+    Nothing => ["answer-abort: expected Just"]
+    Just ds =>
+      append
+        (problem "answer-handleA" (anyDef (mentions 1000 (MRt (RtM RtIrDHandleA))) ds))
+        (problem "answer-no-plain-handle" (not (anyDef (mentions 1000 (MRt (RtM RtIrDHandle))) ds)))
+
+-- answer row 且体内 resume：`MkEff (\u -> case (k op) of MkEff g => g u)`，
+-- resume 全在 thunk 里，走 `d_handle_a` + `d_resumeNt`。
+ansU : IrBinder
+ansU = IrBinder 50 (IrBUser "u") False (Just IrTyOpaque)
+
+ansG : IrBinder
+ansG = IrBinder 51 (IrBUser "g") False (Just IrTyOpaque)
+
+ansInner : Ir
+ansInner =
+  IrCase
+    (Just (IrTyData irEffTypeName []))
+    Nothing
+    (IrApp (Just (IrTyOpaque, IrTyInt)) (IrVar kBinder) (IrVar opBinder))
+    [IrAlt (Just (irEffTypeName, irEffMkCtor)) [ansG] (IrApp (Just (IrTyOpaque, IrTyInt)) (IrVar ansG) (IrVar ansU))]
+
+ansBody : Ir
+ansBody = IrCtor irEffTypeName irEffMkCtor Nothing [IrLam [ansU] Nothing ansInner]
+
+ansClause : Ir
+ansClause = IrLam [opBinder, kBinder] (Just (IrTyData irEffTypeName [])) ansBody
+
+ansDef : IrDef
+ansDef =
+  IrDef
+    "main"
+    0
+    []
+    (Just IrTyInt)
+    (Synthetic.applyAllIr (IrGlobal "Core.handleCoreId") [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, ansClause, IrGlobal "comp"])
+    False
+    False
+    Nothing
+
+ansLowered : Maybe (List IrDef)
+ansLowered = lowerFromSeeds ["main"] [ansDef, compDef]
+
+-- 真实 do 块形状：clause 体是 `>>=` 实例的立即应用（β-redex），resume 藏在
+-- `(\_ -> k op)` 这个续延参数里。lowering 必须先 β 归约才能看到 `k op`。
+beE : IrBinder
+beE = IrBinder 60 (IrBUser "be") False (Just IrTyOpaque)
+
+beKK : IrBinder
+beKK = IrBinder 61 (IrBUser "bkk") False (Just IrTyOpaque)
+
+beU : IrBinder
+beU = IrBinder 62 (IrBUser "bu") False (Just IrTyOpaque)
+
+beF : IrBinder
+beF = IrBinder 63 (IrBUser "bf") False (Just IrTyOpaque)
+
+beG : IrBinder
+beG = IrBinder 64 (IrBUser "bg") False (Just IrTyOpaque)
+
+beIgnore : IrBinder
+beIgnore = IrBinder 65 (IrBUser "b_") False (Just IrTyOpaque)
+
+effAlt : IrBinder -> Ir -> IrAlt
+effAlt b body = IrAlt (Just (irEffTypeName, irEffMkCtor)) [b] body
+
+effCase : Ir -> List IrAlt -> Ir
+effCase sc alts = IrCase (Just (IrTyData irEffTypeName [])) Nothing sc alts
+
+bindInstanceBody : Ir
+bindInstanceBody =
+  IrCtor
+    irEffTypeName
+    irEffMkCtor
+    Nothing
+    [IrLam [beU] Nothing (effCase (IrVar beE) [effAlt beF (effCase (Synthetic.applyAllIr (IrVar beKK) [Synthetic.applyAllIr (IrVar beF) [IrVar beU]]) [effAlt beG (Synthetic.applyAllIr (IrVar beG) [IrVar beU])])])]
+
+bindInstance : Ir
+bindInstance = IrLam [beE, beKK] (Just IrTyOpaque) bindInstanceBody
+
+ansCont : Ir
+ansCont = IrLam [beIgnore] (Just IrTyOpaque) (Synthetic.applyAllIr (IrVar kBinder) [IrVar opBinder])
+
+ansBetaClause : Ir
+ansBetaClause =
+  IrLam
+    [opBinder, kBinder]
+    (Just (IrTyData irEffTypeName []))
+    (Synthetic.applyAllIr bindInstance [IrInt 7, ansCont])
+
+ansBetaDef : IrDef
+ansBetaDef =
+  IrDef
+    "main"
+    0
+    []
+    (Just IrTyInt)
+    (Synthetic.applyAllIr (IrGlobal "Core.handleCoreId") [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, ansBetaClause, IrGlobal "comp"])
+    False
+    False
+    Nothing
+
+ansBetaLowered : Maybe (List IrDef)
+ansBetaLowered = lowerFromSeeds ["main"] [ansBetaDef, compDef]
+
+ansBetaProblems : List String
+ansBetaProblems =
+  case ansBetaLowered of
+    Nothing => ["answer-beta: expected Just"]
+    Just ds =>
+      append
+        (problem "answer-beta-handleA" (anyDef (mentions 1000 (MRt (RtM RtIrDHandleA))) ds))
+        (problem "answer-beta-resumeNt" (anyDef (mentions 1000 (MRt (RtM RtIrDResumeNt))) ds))
+
+-- 真实宿主 handler 的形状：`case op of ... => do v <- prim; k v`。`case` 在 `MkEff`
+-- 外面，每个分支各有一个 answer thunk；每条分支都按非尾 resume 改写。
+ansCaseVB : IrBinder
+ansCaseVB = IrBinder 70 (IrBUser "cv") False (Just IrTyOpaque)
+
+ansCasePrim : Ir
+ansCasePrim =
+  IrApp
+    (Just (IrTyOpaque, IrTyOpaque))
+    (IrEffThunk irEffTypeName irEffMkCtor (IrTyData "Core.EffUnit" []) 1 (IrInt 7))
+    (IrStr "HOME")
+
+ansCaseCont : Ir
+ansCaseCont =
+  IrLam
+    [ansCaseVB]
+    (Just (IrTyData irEffTypeName []))
+    (Synthetic.applyAllIr (IrRt (RtC RtErase)) [IrVar kBinder, IrVar ansCaseVB])
+
+ansCaseBranch : Ir -> Ir
+ansCaseBranch prim = Synthetic.applyAllIr bindInstance [prim, ansCaseCont]
+
+ansCaseBody : Ir
+ansCaseBody =
+  IrCase
+    Nothing
+    (Just (IrTyData irEffTypeName []))
+    (IrVar opBinder)
+    [IrAlt (Just ("EOp", "EOp.Get")) [] (ansCaseBranch ansCasePrim), IrAlt (Just ("EOp", "EOp.Bump")) [] (ansCaseBranch (IrInt 9)), IrAlt (Just ("EOp", "EOp.Path")) [] (ansCaseBranch (IrStr "p")), IrAlt (Just ("EOp", "EOp.Real")) [] (ansCaseBranch (IrInt 11))]
+
+ansCaseClause : Ir
+ansCaseClause = IrLam [opBinder, kBinder] (Just (IrTyData irEffTypeName [])) ansCaseBody
+
+ansCaseDef : IrDef
+ansCaseDef =
+  IrDef
+    "main"
+    0
+    []
+    (Just IrTyInt)
+    (Synthetic.applyAllIr (IrGlobal "Core.handleCoreId") [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, ansCaseClause, IrGlobal "comp"])
+    False
+    False
+    Nothing
+
+ansCaseLowered : Maybe (List IrDef)
+ansCaseLowered = lowerFromSeeds ["main"] [ansCaseDef, compDef]
+
+-- 命名 clause + AtId 安装点（真实宿主 handler 走这条：`handleEnvHostHost` 内联后
+-- 安装点的 opH 是全局函数，克隆后再展开）。
+ansCaseGlobalDef : IrDef
+ansCaseGlobalDef =
+  IrDef
+    "main"
+    0
+    []
+    (Just IrTyInt)
+    (Synthetic.applyAllIr (IrGlobal "Core.handleCoreAtId") [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, IrGlobal "clause", IrGlobal "comp"])
+    False
+    False
+    Nothing
+
+ansCaseGlobalLowered : Maybe (List IrDef)
+ansCaseGlobalLowered =
+  lowerFromSeeds
+    ["main"]
+    [ansCaseGlobalDef, IrDef "clause" 2 [] Nothing ansCaseClause False False Nothing, compDef]
+
+-- 真实 lowering 里 clause lambda 的返回标注已擦成 `Opaque`；answer row 要从定义签名
+-- （最右结果类型是 `Core.Eff`）认出来，否则会退到普通 clause 的尾 resume 路径。
+ansOpaqueClause : Ir
+ansOpaqueClause = IrLam [opBinder, kBinder] (Just IrTyOpaque) ansCaseBody
+
+ansOpaqueTy : IrTy
+ansOpaqueTy = IrTyFun (IrTyData "EOp" []) (IrTyFun kFuncTy (IrTyData irEffTypeName []))
+
+ansOpaqueLowered : Maybe (List IrDef)
+ansOpaqueLowered =
+  lowerFromSeeds
+    ["main"]
+    [ansCaseGlobalDef, IrDef "clause" 2 [] (Just ansOpaqueTy) ansOpaqueClause False False Nothing, compDef]
+
+ansCaseProblems : List String
+ansCaseProblems =
+  case ansCaseLowered of
+    Nothing => ["answer-case: expected Just"]
+    Just ds =>
+      append (problem "answer-case-handleA" (anyDef (mentions 1000 (MRt (RtM RtIrDHandleA))) ds)) (
+          append (problem "answer-case-resumeNt" (anyDef (mentions 1000 (MRt (RtM RtIrDResumeNt))) ds)) (
+              append (
+                  case ansCaseGlobalLowered of
+                    Nothing => ["answer-case-global: expected Just"]
+                    Just gs => problem "answer-case-global-handleA" (anyDef (mentions 1000 (MRt (RtM RtIrDHandleA))) gs)
+                ) (
+                  case ansOpaqueLowered of
+                    Nothing => ["answer-opaque: expected Just"]
+                    Just os => problem "answer-opaque-handleA" (anyDef (mentions 1000 (MRt (RtM RtIrDHandleA))) os)
+                )
+            )
+        )
+
+answerProblems : List String
+answerProblems =
+  case ansLowered of
+    Nothing => ["answer-resume: expected Just"]
+    Just ds =>
+      append
+        (append abortEffProblems (append ansBetaProblems (append ansCaseProblems (problem "answer-resume-handleA" (anyDef (mentions 1000 (MRt (RtM RtIrDHandleA))) ds)))))
+        (append (problem "answer-resume-resumeNt" (anyDef (mentions 1000 (MRt (RtM RtIrDResumeNt))) ds)) (problem "answer-resume-no-tail" (not (anyDef (mentions 1000 (MRt (RtM RtIrDResume))) ds))))
+
+-- ---------------------------------------------------------------
+-- 非尾 resume：clause 的续延是「调用」，返回 handler 的 answer
+-- ---------------------------------------------------------------
+nonTailClause : Ir
+nonTailClause =
+  let
+    x = IrBinder 20 (IrBUser "x") False (Just IrTyInt)
+  in IrLam
+    [opBinder, kBinder]
+    (Just IrTyInt)
+    (IrLet [x] (IrApp (Just (IrTyOpaque, IrTyInt)) (IrVar kBinder) (IrVar opBinder)) (IrVar x))
+
+nonTailCall : Ir
+nonTailCall =
+  Synthetic.applyAllIr
+    (IrGlobal "Core.handleCoreId")
+    [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, nonTailClause, IrGlobal "comp"]
+
+nonTailDef : IrDef
+nonTailDef = IrDef "main" 0 [] (Just IrTyInt) nonTailCall False False Nothing
+
+nonTailLowered : Maybe (List IrDef)
+nonTailLowered = lowerFromSeeds ["main"] [nonTailDef, compDef]
+
+nonTailProblems : List String
+nonTailProblems =
+  case nonTailLowered of
+    Nothing => ["non-tail: expected Just"]
+    Just ds =>
+      append
+        (problem "non-tail-handle" (anyDef (mentions 1000 (MRt (RtM RtIrDHandle))) ds))
+        (append (problem "non-tail-resumeNt" (anyDef (mentions 1000 (MRt (RtM RtIrDResumeNt))) ds)) (problem "non-tail-no-tail-resume" (not (anyDef (mentions 1000 (MRt (RtM RtIrDResume))) ds))))
+
+-- 两条 clause 各自尾 resume 一次：分支之间互斥，每条路径上仍只有一次。
+nBound : IrBinder
+nBound = IrBinder 30 (IrBUser "n") False (Just IrTyInt)
+
+uBound : IrBinder
+uBound = IrBinder 31 (IrBUser "u") False (Just IrTyInt)
+
+resumeN : Ir
+resumeN = IrApp (Just (IrTyOpaque, IrTyInt)) (IrVar kBinder) (IrVar nBound)
+
+resumeU : Ir
+resumeU = IrApp (Just (IrTyOpaque, IrTyInt)) (IrVar kBinder) (IrVar uBound)
+
+twoClauseBody : Ir
+twoClauseBody =
+  IrCase
+    Nothing
+    (Just IrTyInt)
+    (IrVar opBinder)
+    [IrAlt (Just ("SOp", "SOp.Get")) [nBound] resumeN, IrAlt (Just ("SOp", "SOp.Bump")) [uBound] resumeU]
+
+twoClause : Ir
+twoClause = IrLam [opBinder, kBinder] (Just IrTyInt) twoClauseBody
+
+twoClauseDef : IrDef
+twoClauseDef =
+  IrDef
+    "main"
+    0
+    []
+    (Just IrTyInt)
+    (Synthetic.applyAllIr (IrGlobal "Core.handleCoreId") [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, twoClause, IrGlobal "comp"])
+    False
+    False
+    Nothing
+
+twoClauseLowered : Maybe (List IrDef)
+twoClauseLowered = lowerFromSeeds ["main"] [twoClauseDef, compDef]
+
+-- 同一条路径上 resume 两次（多射）必须回退。
+multiShotClause : Ir
+multiShotClause =
+  let
+    one = IrApp (Just (IrTyOpaque, IrTyInt)) (IrVar kBinder) (IrVar opBinder)
+  in IrLam
+    [opBinder, kBinder]
+    (Just IrTyInt)
+    (IrApp (Just (IrTyOpaque, IrTyInt)) (IrApp (Just (IrTyOpaque, IrTyInt)) (IrRt (RtC RtAdd)) one) one)
+
+multiShotDef : IrDef
+multiShotDef =
+  IrDef
+    "main"
+    0
+    []
+    (Just IrTyInt)
+    (Synthetic.applyAllIr (IrGlobal "Core.handleCoreId") [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, multiShotClause, IrGlobal "comp"])
+    False
+    False
+    Nothing
+
+shapeProblems : List String
+shapeProblems =
+  append nonTailProblems (
+      case twoClauseLowered of
+        Nothing => ["two-clause: expected Just"]
+        Just ds => append (problem "two-clause-handle-inline" (anyDef (mentions 1000 (MRt (RtM RtIrDHandleInline))) ds)) (problem "two-clause-resume" (anyDef (mentions 1000 (MRt (RtM RtIrDResume))) ds))
+    )
+
+namedClauseCall : Ir
+namedClauseCall =
+  Synthetic.applyAllIr
+    (IrGlobal "Core.handleCoreId")
+    [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, IrGlobal "clause", IrGlobal "comp"]
+
+namedClauseDefs : List IrDef
+namedClauseDefs =
+  [
+    IrDef "main" 0 [] (Just IrTyInt) namedClauseCall False False Nothing,
+    IrDef "clause" 2 [] Nothing clauseLam False False Nothing,
+    compDef
+  ]
+
+namedLowered : Maybe (List IrDef)
+namedLowered = lowerFromSeeds ["main"] namedClauseDefs
+
+namedProblems : List String
+namedProblems =
+  case namedLowered of
+    Nothing => ["named-clause: expected Just"]
+    Just ds =>
+      append
+        (problem "named-handle-inline" (anyDef (mentions 1000 (MRt (RtM RtIrDHandleInline))) ds))
+        (append (problem "named-resume" (anyDef (mentions 1000 (MRt (RtM RtIrDResume))) ds)) (problem "named-clone" (anyDef (mentions 1000 (MGlobal "clause@dclause")) ds)))
+
+-- ---------------------------------------------------------------
+-- 包装层内联：opH 到达安装点时是包装层的参数（局部变量）
+-- ---------------------------------------------------------------
+-- `wrap key name ret opH comp = handleCoreId key name 1 2 ret opH comp`：
+-- 用户调用 `wrap "k" "n" ret clause comp` 时 opH 在安装点是参数，先内联包装层。
+wrapKey : IrBinder
+wrapKey = IrBinder 41 (IrBUser "wkey") False (Just IrTyStr)
+
+wrapName : IrBinder
+wrapName = IrBinder 42 (IrBUser "wname") False (Just IrTyStr)
+
+wrapRetB : IrBinder
+wrapRetB = IrBinder 43 (IrBUser "wret") False (Just IrTyOpaque)
+
+wrapOpHB : IrBinder
+wrapOpHB = IrBinder 44 (IrBUser "wopH") False (Just IrTyOpaque)
+
+wrapCompB : IrBinder
+wrapCompB = IrBinder 45 (IrBUser "wcomp") False (Just IrTyOpaque)
+
+wrapperDef : IrDef
+wrapperDef =
+  IrDef
+    "wrap"
+    5
+    []
+    Nothing
+    (IrLam [wrapKey, wrapName, wrapRetB, wrapOpHB, wrapCompB] (Just IrTyOpaque) (Synthetic.applyAllIr (IrGlobal "Core.handleCoreId") [IrVar wrapKey, IrVar wrapName, IrInt 1, IrInt 2, IrVar wrapRetB, IrVar wrapOpHB, IrVar wrapCompB]))
+    False
+    False
+    Nothing
+
+wrapperMainDef : IrDef
+wrapperMainDef =
+  IrDef
+    "main"
+    0
+    []
+    (Just IrTyInt)
+    (Synthetic.applyAllIr (IrGlobal "wrap") [IrStr "k", IrStr "n", retLam, IrGlobal "clause", IrGlobal "comp"])
+    False
+    False
+    Nothing
+
+wrapperDefs : List IrDef
+wrapperDefs =
+  [wrapperMainDef, wrapperDef, IrDef "clause" 2 [] Nothing clauseLam False False Nothing, compDef]
+
+wrapperLowered : Maybe (List IrDef)
+wrapperLowered = lowerFromSeeds ["main"] wrapperDefs
+
+wrapperProblems : List String
+wrapperProblems =
+  case wrapperLowered of
+    Nothing => ["wrapper-local-oph: expected Just"]
+    Just ds =>
+      append
+        (problem "wrapper-handle-inline" (anyDef (mentions 1000 (MRt (RtM RtIrDHandleInline))) ds))
+        (append (problem "wrapper-resume" (anyDef (mentions 1000 (MRt (RtM RtIrDResume))) ds)) (problem "wrapper-clone" (anyDef (mentions 1000 (MGlobal "clause@dclause")) ds)))
+
+selfDef : IrDef
+selfDef =
+  IrDef "main" 0 [] (Just IrTyInt) (IrRtApp (RtC RtEffectSelf) [IrInt 0]) False False Nothing
+
+-- `prim_effectSelf` 改写成 `@ir@d@self`，不再整程序回退。
+selfLowered : Maybe (List IrDef)
+selfLowered = lowerFromSeeds ["main"] [selfDef]
+
+selfProblems : List String
+selfProblems =
+  case selfLowered of
+    Nothing => ["self: expected Just"]
+    Just ds =>
+      append
+        (problem "self-d" (anyDef (mentions 1000 (MRt (RtM RtIrDSelf))) ds))
+        (problem "self-no-contract" (not (anyDef (mentions 1000 (MContract RtEffectSelf)) ds)))
+
+cleanupDef : IrDef
+cleanupDef =
+  IrDef "main" 0 [] (Just IrTyInt) (IrRtApp (RtC RtCleanupPush) [IrInt 0]) False False Nothing
+
+rejectProblems : List String
+rejectProblems =
+  append
+    (problem "multi-shot" (isNothing (lowerFromSeeds ["main"] [multiShotDef, compDef])))
+    (problem "cleanup" (not (isNothing (lowerFromSeeds ["main"] [cleanupDef]))))
+
+-- ---------------------------------------------------------------
+-- 小工具
+-- ---------------------------------------------------------------
+problem : String -> Bool -> List String
+problem label ok = if ok then [] else [label ++ ": drifted"]
+
+isNothing : Maybe a -> Bool
+isNothing Nothing = True
+isNothing (Just _) = False
+
+anyDef : (Ir -> Bool) -> List IrDef -> Bool
+anyDef p ds =
+  case ds of
+    [] => False
+    d :: rest =>
+      case irDefBody d of
+        Nothing => anyDef p rest
+        Just b => p b || anyDef p rest
+
+data Mention : Type where
+  MGlobal : String -> Mention
+  MRt : IrRtSym -> Mention
+  MContract : IrRtContractSym -> Mention
+
+matchMention : Mention -> Ir -> Bool
+matchMention (MGlobal n) (IrGlobal x) = n == x
+matchMention (MRt s) (IrRt x) = sameRt s x
+matchMention (MRt s) (IrRtApp x _) = sameRt s x
+matchMention (MContract s) (IrRt (RtC x)) = sameContract s x
+matchMention (MContract s) (IrRtApp (RtC x) _) = sameContract s x
+-- 测试辅助只关心目标符号；其它形状一律不命中。
+-- vuna-check: disable-next-line UN_CatchAllHidesCtor
+matchMention (MGlobal _) _ = False
+-- vuna-check: disable-next-line UN_CatchAllHidesCtor
+matchMention (MRt _) _ = False
+-- vuna-check: disable-next-line UN_CatchAllHidesCtor
+matchMention (MContract _) _ = False
+
+mentions : Int -> Mention -> Ir -> Bool
+mentions fuel m e =
+  if fuel <= 0 then
+    False
+  else if matchMention m e then
+    True
+  else
+    case e of
+      IrCtor _ _ _ xs => anyMention (fuel - 1) m xs
+      IrProj b _ _ _ => mentions (fuel - 1) m b
+      IrRecUpd b _ fs _ => mentions (fuel - 1) m b || anyMentionField (fuel - 1) m fs
+      IrRtApp _ xs => anyMention (fuel - 1) m xs
+      IrCast _ _ x => mentions (fuel - 1) m x
+      IrLet _ r b => mentions (fuel - 1) m r || mentions (fuel - 1) m b
+      IrLam _ _ b => mentions (fuel - 1) m b
+      IrApp _ f a => mentions (fuel - 1) m f || mentions (fuel - 1) m a
+      IrTail x => mentions (fuel - 1) m x
+      IrIf c t el => mentions (fuel - 1) m c || (mentions (fuel - 1) m t || mentions (fuel - 1) m el)
+      IrCase _ _ sc alts => mentions (fuel - 1) m sc || anyMentionAlt (fuel - 1) m alts
+      IrNatCase sc _ z su ca => mentions (fuel - 1) m sc || (anyMentionAltM (fuel - 1) m z || (anyMentionAltM (fuel - 1) m su || anyMentionAltM (fuel - 1) m ca))
+      IrConcatMany xs => anyMention (fuel - 1) m xs
+      IrEffThunk _ _ _ _ prim => mentions (fuel - 1) m prim
+      IrVar _ => False
+      IrGlobal _ => False
+      IrRt _ => False
+      IrInt _ => False
+      IrStr _ => False
+      IrBool _ => False
+      IrFloatLit _ => False
+
+anyMention : Int -> Mention -> List Ir -> Bool
+anyMention fuel m xs =
+  if fuel <= 0 then
+    False
+  else
+    case xs of
+      [] => False
+      x :: rest => mentions (fuel - 1) m x || anyMention (fuel - 1) m rest
+
+anyMentionField : Int -> Mention -> List (String, Ir) -> Bool
+anyMentionField fuel m fs =
+  if fuel <= 0 then
+    False
+  else
+    case fs of
+      [] => False
+      p :: rest => mentions (fuel - 1) m (secondOf p) || anyMentionField (fuel - 1) m rest
+
+anyMentionAlt : Int -> Mention -> List IrAlt -> Bool
+anyMentionAlt fuel m alts =
+  if fuel <= 0 then
+    False
+  else
+    case alts of
+      [] => False
+      a :: rest => mentions (fuel - 1) m a.irAltBody || anyMentionAlt (fuel - 1) m rest
+
+anyMentionAltM : Int -> Mention -> Maybe IrAlt -> Bool
+anyMentionAltM fuel m alt =
+  if fuel <= 0 then
+    False
+  else
+    case alt of
+      Nothing => False
+      Just a => mentions (fuel - 1) m a.irAltBody
+
+sameRt : IrRtSym -> IrRtSym -> Bool
+sameRt (RtC a) (RtC b) = sameContract a b
+sameRt (RtM a) (RtM b) = irRtSymText (RtM a) == irRtSymText (RtM b)
+sameRt _ _ = False
+
+sameContract : IrRtContractSym -> IrRtContractSym -> Bool
+sameContract a b = irRtSymText (RtC a) == irRtSymText (RtC b)

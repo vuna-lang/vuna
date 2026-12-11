@@ -1,0 +1,188 @@
+-- #74：不透明表示 / 擦除 cast 的边界，以及上下文环境的视图选择。
+--
+-- 判据定义都在 `Elab.Meta`，这里锁三件事：
+--   * 类型头判据只有一份（`isTypeHeadOpaqueFor`）：数据族视图由调用方给，Bool / Nat
+--     这类 canonical 无装箱族的过滤在判据内部，Elab 与 Lowering 不再各写一遍；
+--   * `prim_erase`（Elab）与 `IrCast`（Lowering）的插入条件是同一个
+--     `needsRuntimeCastFlag`：擦除位置恒 False，运行时位置按不透明表示判定；
+--   * 上下文的求值环境只有一个入口 `ctxEnv view`：声明侧 / 取用侧显式选择。
+module ErasureCriteria where
+
+import Base
+import Vunac.Base.Intrinsics
+import Vunac.Core.Term
+import Vunac.Elab.Types
+import Vunac.Elab.Meta
+import Vunac.Lowering.Context
+import Base.Effect.Core
+import Test.Case
+import Test.Env
+import Test.Expect
+
+-- | @name erasure-criteria/head-unknown
+export case_erasure_criteria_head_unknown : Test.Case.TestFn
+case_erasure_criteria_head_unknown =
+  check (expectTrue "head-unknown" (isTypeHeadOpaqueFor (\_ => False) "App.Unknown") "")
+
+-- | @name erasure-criteria/head-known-family
+export case_erasure_criteria_head_known_family : Test.Case.TestFn
+case_erasure_criteria_head_known_family =
+  check
+    (expectTrue "head-known-family" (not (isTypeHeadOpaqueFor (\n => n == "App.Fam") "App.Fam")) "")
+
+-- | @name erasure-criteria/head-bool-filtered
+export case_erasure_criteria_head_bool_filtered : Test.Case.TestFn
+case_erasure_criteria_head_bool_filtered =
+  check (expectTrue "head-bool-filtered" (not (isTypeHeadOpaqueFor (\_ => False) boolTypeName)) "")
+
+-- | @name erasure-criteria/head-nat-filtered
+export case_erasure_criteria_head_nat_filtered : Test.Case.TestFn
+case_erasure_criteria_head_nat_filtered =
+  check (expectTrue "head-nat-filtered" (not (isTypeHeadOpaqueFor (\_ => False) natTypeName)) "")
+
+-- | @name erasure-criteria/head-primitive
+export case_erasure_criteria_head_primitive : Test.Case.TestFn
+case_erasure_criteria_head_primitive =
+  check (expectTrue "head-primitive" (not (isTypeHeadOpaqueFor (\_ => False) intTypeName)) "")
+
+-- | @name erasure-criteria/cast-erased-opaque
+export case_erasure_criteria_cast_erased_opaque : Test.Case.TestFn
+case_erasure_criteria_cast_erased_opaque =
+  check (expectTrue "cast-erased-opaque" (not (needsRuntimeCastFlag Rig0 True)) "")
+
+-- | @name erasure-criteria/cast-runtime-opaque
+export case_erasure_criteria_cast_runtime_opaque : Test.Case.TestFn
+case_erasure_criteria_cast_runtime_opaque =
+  check (expectTrue "cast-runtime-opaque" (needsRuntimeCastFlag RigOmega True) "")
+
+-- | @name erasure-criteria/cast-runtime-plain
+export case_erasure_criteria_cast_runtime_plain : Test.Case.TestFn
+case_erasure_criteria_cast_runtime_plain =
+  check (expectTrue "cast-runtime-plain" (not (needsRuntimeCastFlag Rig1 False)) "")
+
+-- | @name erasure-criteria/cast-linear-opaque
+export case_erasure_criteria_cast_linear_opaque : Test.Case.TestFn
+case_erasure_criteria_cast_linear_opaque =
+  check (expectTrue "cast-linear-opaque" (needsRuntimeCastFlag Rig1 True) "")
+
+-- | @name erasure-criteria/decl-field-implicit-pi
+export case_erasure_criteria_decl_field_implicit_pi : Test.Case.TestFn
+case_erasure_criteria_decl_field_implicit_pi =
+  check (expectTrue "decl-field-implicit-pi" (opaqueDeclFieldOf (\_ => False) implicitPiVal) "")
+
+-- | @name erasure-criteria/decl-field-plain
+export case_erasure_criteria_decl_field_plain : Test.Case.TestFn
+case_erasure_criteria_decl_field_plain =
+  check (expectTrue "decl-field-plain" (not (opaqueDeclFieldOf (\_ => False) (VType levelZero))) "")
+
+-- | @name erasure-criteria/ctor-unknown-field
+export case_erasure_criteria_ctor_unknown_field : Test.Case.TestFn
+case_erasure_criteria_ctor_unknown_field =
+  check
+    (expectTrue "ctor-unknown-field" (ctorFlagsAre [True] (TGlobal "App.Unknown") RigOmega []) "")
+
+-- | @name erasure-criteria/ctor-bool-field
+export case_erasure_criteria_ctor_bool_field : Test.Case.TestFn
+case_erasure_criteria_ctor_bool_field =
+  check (expectTrue "ctor-bool-field" (ctorFlagsAre [False] (TGlobal boolTypeName) RigOmega []) "")
+
+-- | @name erasure-criteria/ctor-nat-field
+export case_erasure_criteria_ctor_nat_field : Test.Case.TestFn
+case_erasure_criteria_ctor_nat_field =
+  check (expectTrue "ctor-nat-field" (ctorFlagsAre [False] (TGlobal natTypeName) RigOmega []) "")
+
+-- | @name erasure-criteria/ctor-local-family
+export case_erasure_criteria_ctor_local_family : Test.Case.TestFn
+case_erasure_criteria_ctor_local_family =
+  check
+    (expectTrue "ctor-local-family" (ctorFlagsAre [False] (TGlobal "Box") RigOmega [boxData]) "")
+
+-- | @name erasure-criteria/ctor-erased-field
+export case_erasure_criteria_ctor_erased_field : Test.Case.TestFn
+case_erasure_criteria_ctor_erased_field =
+  check (expectTrue "ctor-erased-field" (ctorFlagsAre [False] (TGlobal "App.Unknown") Rig0 []) "")
+
+-- | @name erasure-criteria/scope-representable
+export case_erasure_criteria_scope_representable : Test.Case.TestFn
+case_erasure_criteria_scope_representable =
+  check (expectTrue "scope-representable" (not (scopeExpr typeVal) && not (scopeDecl typeVal)) "")
+
+-- | @name erasure-criteria/scope-opaque-head
+export case_erasure_criteria_scope_opaque_head : Test.Case.TestFn
+case_erasure_criteria_scope_opaque_head =
+  check (expectTrue "scope-opaque-head" (scopeExpr unknownVal && scopeDecl unknownVal) "")
+
+-- | @name erasure-criteria/scope-meta-diverges
+export case_erasure_criteria_scope_meta_diverges : Test.Case.TestFn
+case_erasure_criteria_scope_meta_diverges =
+  check
+    (expectTrue "scope-meta-diverges" (scopeExpr (VMeta 0 []) && not (scopeDecl (VMeta 0 []))) "")
+
+-- | @name erasure-criteria/ctx-env-declared
+export case_erasure_criteria_ctx_env_declared : Test.Case.TestFn
+case_erasure_criteria_ctx_env_declared = check (expectTrue "ctx-env-declared" (declaredEnvOk) "")
+
+-- | @name erasure-criteria/ctx-env-refined
+export case_erasure_criteria_ctx_env_refined : Test.Case.TestFn
+case_erasure_criteria_ctx_env_refined = check (expectTrue "ctx-env-refined" (refinedEnvOk) "")
+
+-- ---------------------------------------------------------------
+-- 值构造
+-- ---------------------------------------------------------------
+typeVal : Value
+typeVal = VType levelZero
+
+unknownVal : Value
+unknownVal = VNeutral (NGlobal "App.Unknown" [])
+
+implicitPiVal : Value
+implicitPiVal = VPi "x" True RigOmega typeVal (Closure [] (TType levelZero))
+
+-- ---------------------------------------------------------------
+-- 构造子字段的不透明 flags（Lowering 的 datas 视图）
+-- ---------------------------------------------------------------
+fieldCtor : Term -> Rig -> DtCtor
+fieldCtor fieldTy rig =
+  DtCtor "MkBox" "Box" [("x", rig)] (TPi "x" False rig fieldTy (TGlobal "Box")) Nothing
+
+boxData : DtData
+boxData =
+  DtData "Box" [] [fieldCtor (TGlobal "Box") RigOmega] (TType levelZero) [] False False [] False
+
+ctorFlagsAre : List Bool -> Term -> Rig -> List DtData -> Bool
+ctorFlagsAre expected fieldTy rig datas =
+  case ctorOpaqueFlagsOf datas (fieldCtor fieldTy rig) of
+    flags => flags == expected
+
+-- ---------------------------------------------------------------
+-- valueOpaqueScoped 的表达式 / 声明两个视角（head 判据相同）
+-- ---------------------------------------------------------------
+headOpaque : String -> Bool
+headOpaque name = name == "App.Unknown"
+
+scopeExpr : Value -> Bool
+scopeExpr v = valueOpaqueScoped (\x => x) True (\_ => False) headOpaque 0 [] v
+
+scopeDecl : Value -> Bool
+scopeDecl v = valueOpaqueScoped (\x => x) False (\_ => False) headOpaque 0 [] v
+
+-- ---------------------------------------------------------------
+-- ctxEnv 的视图选择
+-- ---------------------------------------------------------------
+baseCtx : Vunac.Elab.Types.Ctx
+baseCtx = ctxBind "a" (TType levelZero) emptyCtx
+
+refCtx : Vunac.Elab.Types.Ctx
+refCtx = ctxRefine baseCtx [(0, VType (levelOfInt 1))]
+
+declaredEnvOk : Bool
+declaredEnvOk =
+  case ctxEnv CtxEnvDeclared refCtx of
+    [VNeutral (NVar "a" 0 _)] => True
+    _ => False
+
+refinedEnvOk : Bool
+refinedEnvOk =
+  case ctxEnv CtxEnvRefined refCtx of
+    [VType l] => levelEq l (levelOfInt 1)
+    _ => False

@@ -1,0 +1,32 @@
+-- canonical Nat 字面量值：`natValueMaybe` 不再物化 `Succ` 链，也不再有构造子上限；
+-- 大整数与 max_int 量级都能直接往返。
+module NatLiteralValue where
+
+import Base
+import Vunac.Core.Eval
+import Test.Case
+import Test.Env
+import Test.Expect
+
+-- | @name nat-literal-value/roundtrip-1024
+export case_nat_literal_value_roundtrip_1024 : Test.Case.TestFn
+case_nat_literal_value_roundtrip_1024 = check (expectTrue "roundtrip-1024" (roundtrip 1024) "")
+
+-- | @name nat-literal-value/roundtrip-100000
+export case_nat_literal_value_roundtrip_100000 : Test.Case.TestFn
+case_nat_literal_value_roundtrip_100000 =
+  check (expectTrue "roundtrip-100000" (roundtrip 100000) "")
+
+-- | @name nat-literal-value/roundtrip-max-int
+export case_nat_literal_value_roundtrip_max_int : Test.Case.TestFn
+case_nat_literal_value_roundtrip_max_int =
+  check (expectTrue "roundtrip-max-int" (roundtrip 4611686018427387903) "")
+
+roundtrip : Int -> Bool
+roundtrip n =
+  case natValueMaybe n of
+    Just v =>
+      case natValueToInt v of
+        Just m => m == n
+        Nothing => False
+    Nothing => False

@@ -18,7 +18,7 @@ import Base.Effect.Process as EffProcess
 export loadSuiteCases : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Registry -> Eff r (Check (List InventoryCase))
 loadSuiteCases reg = loadCases reg ["test", "--all", "--no-pkg-tests"] "inventory.jsonl"
 
--- | 读取包内 typed / sidecar 清单（`--pkg-tests-only`）。
+-- | 读取包内模块 case / sidecar 清单（`--pkg-tests-only`）。
 export loadPkgCases : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Registry -> Eff r (Check (List InventoryCase))
 loadPkgCases reg = loadCases reg ["test", "--all", "--pkg-tests-only"] "pkg-inventory.jsonl"
 

@@ -91,6 +91,6 @@ withLane lane c = withMeta { c.caseMeta | metaLane = lane } c
 export withIsolation : Isolation -> Case -> Case
 withIsolation iso c = withMeta { c.caseMeta | metaIsolation = iso } c
 
--- | typed 用例的 body 类型：`case_*` 声明的类型。
+-- | 模块 case 的 body 类型：`case_*` 声明的类型。
 export TestFn : Type
 TestFn = Eff [TestActionOp, TestEnv] Unit

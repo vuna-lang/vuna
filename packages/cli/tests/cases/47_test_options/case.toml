@@ -21,7 +21,7 @@ exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/m38-test-m30\" --list 2>&1"]
 merge = true
 timeout = 300
 exit = 0
-out-contains = ["test-m30/typed/Typed/PureInt.vuna", "test-m30-member/typed/Typed/PureMember.vuna"]
+out-contains = ["test-m30/PureInt.vuna", "test-m30-member/PureMember.vuna"]
 
 [[observe]]
 exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/m38-test-m30\" --filter Pure 2>&1"]
@@ -50,7 +50,7 @@ exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/m38-test-m30\" --filter IoPass --v
 merge = true
 timeout = 300
 exit = 0
-out-contains = ["pass test-m30/typed/Typed/IoPass.vuna (", "total:"]
+out-contains = ["pass test-m30/IoPass.vuna (", "total:"]
 
 [[observe]]
 exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/m38-test-m30\" --filter 2>&1"]
@@ -59,7 +59,7 @@ timeout = 300
 exit = 2
 
 [[observe]]
-exec = ["sh", "-c", "ff=\"$TMPDIR/m38-ff\"; mkdir -p \"$ff/app\" \"$ff/tests/Typed\" \"$ff/member/app\" \"$ff/member/tests/Typed\"; printf '[package]\\nname = \"m38-ff\"\\n\\n[workspace]\\nmembers = [\"member\"]\\n\\n[dependencies]\\nvuna-base = \"%s\"\\n\\n[test-dependencies]\\nvuna-test = \"%s\"\\n' \"$VUNA_BASE\" \"$VUNA_SUITE_ROOT/packages/test\" >\"$ff/vuna.toml\"; printf '[package]\\nname = \"m38-ff-member\"\\n\\n[dependencies]\\nvuna-base = \"%s\"\\n\\n[test-dependencies]\\nvuna-test = \"%s\"\\n' \"$VUNA_BASE\" \"$VUNA_SUITE_ROOT/packages/test\" >\"$ff/member/vuna.toml\"; printf 'main : Int\\nmain = 0\\n' >\"$ff/app/Main.vuna\"; printf 'main : Int\\nmain = 0\\n' >\"$ff/member/app/Main.vuna\"; printf 'module Typed.Fail where\\n\\nimport Base\\nimport Test.Case as TCase\\nimport Test.Env\\nimport Test.Expect\\n\\n-- | @name fail\\nexport case_fail : TCase.TestFn\\ncase_fail =\\n  check (expectTrue \"fail\" False \"deliberate\")\\n' >\"$ff/tests/Typed/Fail.vuna\"; printf 'module Typed.Pass where\\n\\nimport Base\\nimport Test.Case as TCase\\nimport Test.Env\\nimport Test.Expect\\n\\n-- | @name pass\\nexport case_pass : TCase.TestFn\\ncase_pass =\\n  check (expectTrue \"ok\" True \"\")\\n' >\"$ff/member/tests/Typed/Pass.vuna\""]
+exec = ["sh", "-c", "ff=\"$TMPDIR/m38-ff\"; mkdir -p \"$ff/app\" \"$ff/tests\" \"$ff/member/app\" \"$ff/member/tests\"; printf '[package]\\nname = \"m38-ff\"\\n\\n[workspace]\\nmembers = [\"member\"]\\n\\n[dependencies]\\nvuna-base = \"%s\"\\n\\n[test-dependencies]\\nvuna-test = \"%s\"\\n' \"$VUNA_BASE\" \"$VUNA_SUITE_ROOT/packages/test\" >\"$ff/vuna.toml\"; printf '[package]\\nname = \"m38-ff-member\"\\n\\n[dependencies]\\nvuna-base = \"%s\"\\n\\n[test-dependencies]\\nvuna-test = \"%s\"\\n' \"$VUNA_BASE\" \"$VUNA_SUITE_ROOT/packages/test\" >\"$ff/member/vuna.toml\"; printf 'main : Int\\nmain = 0\\n' >\"$ff/app/Main.vuna\"; printf 'main : Int\\nmain = 0\\n' >\"$ff/member/app/Main.vuna\"; printf 'module Fail where\\n\\nimport Base\\nimport Test.Case as TCase\\nimport Test.Env\\nimport Test.Expect\\n\\n-- | @name fail\\nexport case_fail : TCase.TestFn\\ncase_fail =\\n  check (expectTrue \"fail\" False \"deliberate\")\\n' >\"$ff/tests/Fail.vuna\"; printf 'module Pass where\\n\\nimport Base\\nimport Test.Case as TCase\\nimport Test.Env\\nimport Test.Expect\\n\\n-- | @name pass\\nexport case_pass : TCase.TestFn\\ncase_pass =\\n  check (expectTrue \"ok\" True \"\")\\n' >\"$ff/member/tests/Pass.vuna\""]
 merge = true
 timeout = 300
 exit = 0
@@ -69,7 +69,7 @@ exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/m38-ff\" 2>&1"]
 merge = true
 timeout = 300
 exit = 1
-out-contains = ["m38-ff-member/typed/Typed/Pass.vuna", "2 case(s), 1 failed, 0 skipped"]
+out-contains = ["m38-ff-member/Pass.vuna", "2 case(s), 1 failed, 0 skipped"]
 
 [[observe]]
 exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/m38-ff\" --fail-fast 2>&1"]
@@ -77,4 +77,4 @@ merge = true
 timeout = 300
 exit = 1
 out-contains = ["2 case(s), 1 failed, 1 skipped"]
-out-not-contains = ["pass m38-ff-member/typed/Typed/Pass.vuna"]
+out-not-contains = ["pass m38-ff-member/Pass.vuna"]

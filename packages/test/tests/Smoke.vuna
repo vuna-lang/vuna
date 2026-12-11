@@ -1,0 +1,102 @@
+-- vuna-test 的冒烟测试：纯数据模型与选择/调度/汇总的可执行示例。
+module Smoke where
+
+import Base
+import Test.Bundle
+import Test.Case
+import Test.Engine
+import Test.Expect
+import Test.Project
+import Test.Property
+import Test.Report
+import Test.Schedule
+import Test.Env
+
+caseOf : String -> List String -> Case
+caseOf id tags = Case id (metaWithTags tags) Ready (pure MkUnit)
+
+-- | 内部：一个只有断言的 bundle。
+bundleOf : Bool -> Bundle
+bundleOf ok = addExpectation (expectTrue "smoke" ok "") emptyBundle
+
+-- | 内部：一个测试项目。
+smokeProject : CaseSet
+smokeProject = CaseSet "smoke" [caseOf "one" ["area:tests"], caseOf "two" ["area:ci"]]
+
+-- | @name smoke/expect-pass
+export case_smoke_expect_pass : Test.Case.TestFn
+case_smoke_expect_pass = check (expectTrue "expect-pass" (passed (expectEq "eq" "a" "a")) "")
+
+-- | @name smoke/expect-fail
+export case_smoke_expect_fail : Test.Case.TestFn
+case_smoke_expect_fail = check (expectTrue "expect-fail" (not (passed (expectEq "eq" "a" "b"))) "")
+
+-- | @name smoke/bundle-failed
+export case_smoke_bundle_failed : Test.Case.TestFn
+case_smoke_bundle_failed =
+  check
+    (expectTrue "bundle-failed" (bundleFailed (bundleOf False) && not (bundleFailed (bundleOf True))) "")
+
+-- | @name smoke/lpt-balance
+export case_smoke_lpt_balance : Test.Case.TestFn
+case_smoke_lpt_balance =
+  check (
+      expectTrue "lpt-balance" (
+          (
+            let
+              bins = lpt 2 [Job (caseOf "a" []) 10, Job (caseOf "b" []) 1, Job (caseOf "c" []) 1]
+            in natToInt (length bins) == 2
+          )
+        ) ""
+    )
+
+-- | @name smoke/project-select
+export case_smoke_project_select : Test.Case.TestFn
+case_smoke_project_select =
+  check
+    (expectTrue "project-select" ((natToInt (length (selectTags ["area:tests"] smokeProject).projectCases) == 1)) "")
+
+-- | @name smoke/engine-select
+export case_smoke_engine_select : Test.Case.TestFn
+case_smoke_engine_select =
+  check
+    (expectTrue "engine-select" ((natToInt (length (selectProject { defaultOpts | optsTags = ["area:ci"] } smokeProject).projectCases) == 1)) "")
+
+-- | @name smoke/engine-plan
+export case_smoke_engine_plan : Test.Case.TestFn
+case_smoke_engine_plan =
+  check
+    (expectTrue "engine-plan" ((natToInt (length (planJobs { defaultOpts | optsJobs = 2 } smokeProject)) == 2)) "")
+
+-- | @name smoke/summary-counts
+export case_smoke_summary_counts : Test.Case.TestFn
+case_smoke_summary_counts =
+  check (
+      expectTrue "summary-counts" (
+          (
+            let
+              s = summarize [CaseResult "a" Failed emptyBundle 3, CaseResult "b" Skipped emptyBundle 0]
+            in s.summaryTotal == 2 && s.summaryFailed == 1 && s.summarySkipped == 1
+          )
+        ) ""
+    )
+
+-- | @name smoke/render-line
+export case_smoke_render_line : Test.Case.TestFn
+case_smoke_render_line =
+  check
+    (expectTrue "render-line" (renderLine (CaseResult "a" Passed emptyBundle 7) == "pass a (7ms)") "")
+
+-- | @name smoke/property-deterministic
+export case_smoke_property_deterministic : Test.Case.TestFn
+case_smoke_property_deterministic =
+  check (
+      expectTrue "property-deterministic" (
+          (
+            let
+              gen = Gen (\seed, size => seed + size)
+              p = withSize 2 (withSeed 1 (mkProperty "sum" gen noShrink (\x => strFromInt x)))
+            in sampleProperty p == sampleProperty (reseed 1 p)
+          )
+        ) ""
+    )

@@ -1,0 +1,11 @@
+module Smoke where
+
+import Base
+import Base.Effect.Core
+import Test.Case
+import Test.Env
+import Test.Expect
+
+-- | @name smoke/arith
+export case_smoke_arith : Test.Case.TestFn
+case_smoke_arith = (check (expectTrue "arith" (1 + 1 == 2) ""))

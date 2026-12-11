@@ -1,0 +1,51 @@
+-- 模块状态命中键：编译器身份在帧 tag 的命名空间里，输入摘要（codec）仍只由源码级输入决定。
+--
+-- 锁两条不变量：
+--   1. 同一身份的 tag 稳定、不同身份的 tag 必不相同（换编译器 ⇒ 帧头不匹配 ⇒ miss）；
+--   2. `stateFrameMatches` 同时要求身份与输入摘要匹配（任一变化都 miss）。
+module StateKey where
+
+import Base
+import Vunac.Base.Check
+import Vunac.Driver.Compile.IfaceStore
+import Vunac.Loader.ClosureGraph
+import Test.Case
+import Test.Env
+import Test.Expect
+
+probeMod : ClosureMod
+probeMod = ClosureMod "pkg" "pk" "env" "M" "M.vuna" "src" 0 [] "same-input-addr"
+
+-- | @name state-key/tag-stable
+export case_state_key_tag_stable : Test.Case.TestFn
+case_state_key_tag_stable =
+  check (expectTrue "tag-stable" (stateTagOf "compiler-a" == stateTagOf "compiler-a") "")
+
+-- | @name state-key/tag-distinct
+export case_state_key_tag_distinct : Test.Case.TestFn
+case_state_key_tag_distinct =
+  check (expectTrue "tag-distinct" (stateTagOf "compiler-a" /= stateTagOf "compiler-b") "")
+
+-- | @name state-key/tag-domain
+export case_state_key_tag_domain : Test.Case.TestFn
+case_state_key_tag_domain =
+  check
+    (expectTrue "tag-domain" (startsWith "vuna-object 1/module-state/" (stateTagOf "compiler-a")) "")
+
+-- | @name state-key/hit-same
+export case_state_key_hit_same : Test.Case.TestFn
+case_state_key_hit_same =
+  check
+    (expectTrue "hit-same" (stateFrameMatches "compiler-a" (stateTagOf "compiler-a") (stateCodecOf probeMod.cmAddr) probeMod) "")
+
+-- | @name state-key/miss-other-identity
+export case_state_key_miss_other_identity : Test.Case.TestFn
+case_state_key_miss_other_identity =
+  check
+    (expectTrue "miss-other-identity" (not (stateFrameMatches "compiler-b" (stateTagOf "compiler-a") (stateCodecOf probeMod.cmAddr) probeMod)) "")
+
+-- | @name state-key/miss-other-input
+export case_state_key_miss_other_input : Test.Case.TestFn
+case_state_key_miss_other_input =
+  check
+    (expectTrue "miss-other-input" (not (stateFrameMatches "compiler-a" (stateTagOf "compiler-a") (stateCodecOf "other-input") probeMod)) "")

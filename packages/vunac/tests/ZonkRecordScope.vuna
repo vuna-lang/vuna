@@ -1,0 +1,73 @@
+-- `zonkTerm` 必须下钻 record 的三个构造子：`TProj` / `TRecUpd` / `TRecord`。
+-- 它们是唯一「带子项却不匹配」的 Term 构造子；残留已解元变量会让接口校验拒收
+-- （静默丢增量），或在 force 时把卡住的元变量当语义结果。
+module ZonkRecordScope where
+
+import Base
+import Base.Effect.Core
+import Vunac.Core.Term
+import Vunac.Core.Eval
+import Vunac.Elab.Types
+import Vunac.Elab.Meta
+import Test.Case
+import Test.Env
+import Test.Expect
+
+-- | @name zonk-record-scope/TProj
+export case_zonk_record_scope_TProj : Test.Case.TestFn
+case_zonk_record_scope_TProj = check (expectTrue "TProj" (projOk) "")
+
+-- | @name zonk-record-scope/TRecUpd-base
+export case_zonk_record_scope_TRecUpd_base : Test.Case.TestFn
+case_zonk_record_scope_TRecUpd_base = check (expectTrue "TRecUpd-base" (recUpdBaseOk) "")
+
+-- | @name zonk-record-scope/TRecUpd-body
+export case_zonk_record_scope_TRecUpd_body : Test.Case.TestFn
+case_zonk_record_scope_TRecUpd_body = check (expectTrue "TRecUpd-body" (recUpdBodyOk) "")
+
+-- | @name zonk-record-scope/TRecUpd-tele-depth
+export case_zonk_record_scope_TRecUpd_tele_depth : Test.Case.TestFn
+case_zonk_record_scope_TRecUpd_tele_depth =
+  check (expectTrue "TRecUpd-tele-depth" (recUpdTeleDepthOk) "")
+
+-- | @name zonk-record-scope/TRecord
+export case_zonk_record_scope_TRecord : Test.Case.TestFn
+case_zonk_record_scope_TRecord = check (expectTrue "TRecord" (recordOk) "")
+
+-- 元变量 0 解成 `TInt 7`。
+ec : Ec
+ec = ecPutSols ecEmpty [(0, eval [] (TInt 7))]
+
+projOk : Bool
+projOk =
+  case zonkTerm ec 0 (TProj (TMeta 0) "R" [] 0 1) of
+    TProj (TInt 7) _ _ _ _ => True
+    _ => False
+
+recUpdBaseOk : Bool
+recUpdBaseOk =
+  case zonkTerm ec 0 (TRecUpd (TMeta 0) "R" [] [0] (TInt 1)) of
+    TRecUpd (TInt 7) _ _ _ _ => True
+    _ => False
+
+recUpdBodyOk : Bool
+recUpdBodyOk =
+  case zonkTerm ec 0 (TRecUpd (TInt 1) "R" [] [0] (TMeta 0)) of
+    TRecUpd _ _ _ _ (TInt 7) => True
+    _ => False
+
+-- `TRecUpd.body` 在 `tele` 绑定子之下：`b` 是 `[a, b]` 里更内层的 binder（level 1），
+-- 按深度 2 quote 是 index 0；按深度 0 quote 会落到负索引而被保守跳过。
+recUpdTeleDepthOk : Bool
+recUpdTeleDepthOk =
+  let
+    deepEc = ecPutSols ecEmpty [(0, VNeutral (NVar "b" 1 []))]
+  in case zonkTerm deepEc 0 (TRecUpd (TInt 1) "R" [("a", Rig1), ("b", Rig1)] [] (TMeta 0)) of
+    TRecUpd _ _ _ _ (TVar "b" 0 _) => True
+    _ => False
+
+recordOk : Bool
+recordOk =
+  case zonkTerm ec 0 (TRecord "R" [(TMeta 0, RigOmega)]) of
+    TRecord _ [(TInt 7, _)] => True
+    _ => False

@@ -1,0 +1,135 @@
+-- #73：quote 的 rig 保真。
+--
+-- 值表示不携带应用脊 / 构造子实参的 multiplicity，所以 `quote` 只能给 `RigOmega`；
+-- `quoteWith` 让调用方按签名给出每个位置的 rig，`substSolvedMetas*With` 与
+-- `substDictTerm` 共用同一份来源（`Elab.Meta.argRigsOf*`）。这里锁三件事：
+--   * 裸 `quote` 保持历史口径（全 `RigOmega`）；
+--   * 带来源的 quote 保真 `Rig0` / `Rig1` / `RigOmega`（全局脊与构造子实参）；
+--   * Lowering 的两种实参约定共用 `ctorArgShapeOf` 判定。
+module QuoteRig where
+
+import Base
+import Base.Container.HashMap as HashMap
+import Vunac.Core.Term
+import Vunac.Core.Eval
+import Vunac.Elab.Types
+import Vunac.Elab.Meta
+import Vunac.Elab.Dict
+import Vunac.Lowering.TypeRender
+import Test.Case
+import Test.Env
+import Test.Expect
+
+-- | @name quote-rig/default-quote-ctor-omega
+export case_quote_rig_default_quote_ctor_omega : Test.Case.TestFn
+case_quote_rig_default_quote_ctor_omega =
+  check (expectTrue "default-quote-ctor-omega" (defaultQuoteCtorOmega) "")
+
+-- | @name quote-rig/quote-with-ctor-rigs
+export case_quote_rig_quote_with_ctor_rigs : Test.Case.TestFn
+case_quote_rig_quote_with_ctor_rigs =
+  check (expectTrue "quote-with-ctor-rigs" (quoteWithCtorRigs) "")
+
+-- | @name quote-rig/quote-with-global-rigs
+export case_quote_rig_quote_with_global_rigs : Test.Case.TestFn
+case_quote_rig_quote_with_global_rigs =
+  check (expectTrue "quote-with-global-rigs" (quoteWithGlobalRigs) "")
+
+-- | @name quote-rig/subst-tbl-keeps-rigs
+export case_quote_rig_subst_tbl_keeps_rigs : Test.Case.TestFn
+case_quote_rig_subst_tbl_keeps_rigs =
+  check (expectTrue "subst-tbl-keeps-rigs" (substTblKeepsRigs) "")
+
+-- | @name quote-rig/subst-tbl-default-omega
+export case_quote_rig_subst_tbl_default_omega : Test.Case.TestFn
+case_quote_rig_subst_tbl_default_omega =
+  check (expectTrue "subst-tbl-default-omega" (substTblDefaultOmega) "")
+
+-- | @name quote-rig/dict-path-agrees
+export case_quote_rig_dict_path_agrees : Test.Case.TestFn
+case_quote_rig_dict_path_agrees = check (expectTrue "dict-path-agrees" (dictPathAgrees) "")
+
+-- | @name quote-rig/ctor-shape-full
+export case_quote_rig_ctor_shape_full : Test.Case.TestFn
+case_quote_rig_ctor_shape_full = check (expectTrue "ctor-shape-full" (ctorShapeFull) "")
+
+-- | @name quote-rig/ctor-shape-kept
+export case_quote_rig_ctor_shape_kept : Test.Case.TestFn
+case_quote_rig_ctor_shape_kept = check (expectTrue "ctor-shape-kept" (ctorShapeKept) "")
+
+-- | @name quote-rig/ctor-shape-mismatch
+export case_quote_rig_ctor_shape_mismatch : Test.Case.TestFn
+case_quote_rig_ctor_shape_mismatch = check (expectTrue "ctor-shape-mismatch" (ctorShapeMismatch) "")
+
+sampleRigs : ArgRigs
+sampleRigs = ArgRigs (\g => if g == "DemoPair" then [Rig0, Rig1] else [])
+
+defaultQuoteCtorOmega : Bool
+defaultQuoteCtorOmega =
+  case quote 0 (VCon "DemoPair" [VInt 1, VInt 2]) of
+    TCon "DemoPair" [(TInt 1, RigOmega), (TInt 2, RigOmega)] => True
+    _ => False
+
+quoteWithCtorRigs : Bool
+quoteWithCtorRigs =
+  case quoteWith sampleRigs 0 (VCon "DemoPair" [VInt 1, VInt 2]) of
+    TCon "DemoPair" [(TInt 1, Rig0), (TInt 2, Rig1)] => True
+    _ => False
+
+-- 实例签名：`Π a(Rig0). Π d(Rig1). Type`。字典解形如 `demoInst 3 4`。
+demoInstTy : Term
+demoInstTy =
+  TPi "a" True Rig0 (TType levelZero) (TPi "d" True Rig1 (TType levelZero) (TType levelZero))
+
+demoValue : Value
+demoValue = VNeutral (NGlobal "demoInst" [VInt 3, VInt 4])
+
+demoEc : Ec
+demoEc =
+  ecPutSols (ecPutGlobalsTbl ecEmpty (HashMap.fromList [("demoInst", demoInstTy)])) [(0, demoValue)]
+
+quoteWithGlobalRigs : Bool
+quoteWithGlobalRigs =
+  case quoteWith (argRigsOfEc demoEc) 0 demoValue of
+    TApp (TApp (TGlobal "demoInst") (TInt 3) Rig0 _sp) (TInt 4) Rig1 _sp2 => True
+    _ => False
+
+substTblKeepsRigs : Bool
+substTblKeepsRigs =
+  case substSolvedMetasAtTblWith (argRigsOfEc demoEc) (ecSolTbl demoEc) 0 (TMeta 0) of
+    TApp (TApp (TGlobal "demoInst") (TInt 3) Rig0 _sp) (TInt 4) Rig1 _sp2 => True
+    _ => False
+
+substTblDefaultOmega : Bool
+substTblDefaultOmega =
+  case substSolvedMetasAtTbl (ecSolTbl demoEc) 0 (TMeta 0) of
+    TApp (TApp (TGlobal "demoInst") (TInt 3) RigOmega _sp) (TInt 4) RigOmega _sp2 => True
+    _ => False
+
+-- Dict 的恢复路径与通用 quote 走同一份来源：同一值两条路径必须逐位相等。
+dictPathAgrees : Bool
+dictPathAgrees =
+  case substDictTerm demoEc (TMeta 0) of
+    TApp (TApp (TGlobal "demoInst") (TInt 3) Rig0 _sp) (TInt 4) Rig1 _sp2 =>
+      case quoteWith (argRigsOfEc demoEc) 0 demoValue of
+        TApp (TApp (TGlobal "demoInst") (TInt 3) Rig0 _sp) (TInt 4) Rig1 _sp2 => True
+        _ => False
+    _ => False
+
+ctorShapeFull : Bool
+ctorShapeFull =
+  case ctorArgShapeOf 2 [True, False] of
+    Just CtorArgsFull => True
+    _ => False
+
+ctorShapeKept : Bool
+ctorShapeKept =
+  case ctorArgShapeOf 1 [True, False] of
+    Just CtorArgsKept => True
+    _ => False
+
+ctorShapeMismatch : Bool
+ctorShapeMismatch =
+  case ctorArgShapeOf 3 [True, False] of
+    Nothing => True
+    _ => False

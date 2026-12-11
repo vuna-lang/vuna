@@ -1,7 +1,7 @@
--- | `vuna test` 的仓库适配层：typed discovery 与 `Test.Case` 物化。
+-- | `vuna test` 的仓库适配层：module case discovery 与 `Test.Case` 物化。
 --
 -- 执行、选择、并行、报告与退出码都在 `Test.Driver` / `Test.Engine`；本模块只负责：
--- 发现 `tests/Typed/*.vuna`，把 wrapper 的检查 / 编译 / 运行表达成 case body，
+-- 发现 `tests/` 下导出 `case_*` 的模块，把 wrapper 的检查 / 编译 / 运行表达成 case body，
 -- 以及把包 / workspace 展开成 `Test.Source`。
 module Test.Runner where
 
@@ -21,8 +21,9 @@ import Vuna.Toolkit.SourceScan
 import Test.App.Lock as Lock
 import Test.App.Matrix as Matrix
 import Test.App.Pipeline.Judge as Judge
-import Test.App.Typed as TTyped
+import Test.App.CaseModule as TCaseModule
 import Test.App.CaseToml as CaseToml
+import Test.App.Discovery as Discovery
 import Test.Exec as TExec
 import Test.Observe as TObserve
 import Base.Data.Int
@@ -51,7 +52,7 @@ import Test.Source as TSource
 
 -- | `vuna test` 的包内测试选项；默认构造值等价于串行、不过滤、跑全部。
 export record PkgTestOpts where
-  -- | `--filter PAT` / `--only PAT`（可重复）：对 `<owner>/typed/<rel>` 做子串匹配。
+  -- | `--filter PAT` / `--only PAT`（可重复）：对 `<owner>/<rel>` 做子串匹配。
   pkgFilters : List String
   -- | `--cost NAME`（可重复）。
   pkgCosts : List String
@@ -61,7 +62,7 @@ export record PkgTestOpts where
   pkgAreas : List String
   -- | `--backend NAME`（可重复；包内测试只属于 ocaml）。
   pkgBackends : List String
-  -- | `--case PAT`（可重复）：typed 模块内部 case id 的子串过滤。
+  -- | `--case PAT`（可重复）：模块 case 内部 case id 的子串过滤。
   pkgCaseFilters : List String
   -- | `--shard i/N`：按耗时把全部包内 case 均衡切成 N 份、只跑第 i 份。
   pkgShard : Maybe (Int, Int)
@@ -95,14 +96,14 @@ defaultPkgTestOpts =
 export record PkgTestSpec where
   -- | 所属包。
   specPackage : Package
-  -- | 相对 `<pkg>/tests` 的路径（例如 `PureInt.vuna` / `Typed/Foo.vuna`）。
+  -- | 相对 `<pkg>/tests` 的路径（例如 `Foo.vuna` / `Sub/Bar.vuna`）。
   specRel : String
   -- | case id。
   specId : String
   -- | 超时预算（秒）。
   specTimeout : Int
   -- | `case_*` 契约解析出的用例。
-  specCases : List TTyped.TypedCaseSpec
+  specCases : List TCaseModule.ModuleCaseSpec
   -- | 解析失败原因（非空时整个模块记 `Broken`）。
   specError : Maybe String
 
@@ -118,17 +119,17 @@ record PkgTestCache where
   pcContext : String
   -- | 本包与依赖包 `vuna.toml` 的内容摘要（依赖 / test-dependencies / layers 等）。
   pcManifest : String
-  -- | 文件级过滤（`--filter` / `--only`），转发给 typed wrapper 收缩 inner case。
+  -- | 文件级过滤（`--filter` / `--only`），转发给 module wrapper 收缩 inner case。
   pcFilters : List String
   -- | inner case 过滤（`--case`）。
   pcCaseFilters : List String
-  -- | `--fail-fast`，转发给 typed wrapper。
+  -- | `--fail-fast`，转发给 module wrapper。
   pcFailFast : Bool
-  -- | `--strict-skips`，转发给 typed wrapper。
+  -- | `--strict-skips`，转发给 module wrapper。
   pcStrictSkips : Bool
   -- | `--explain`：wrapper 只列 inner case，不执行。
   pcExplain : Bool
-  -- | 被测 CLI 的 `vuna` 可执行文件（typed 用例 spawn 它时用）。
+  -- | 被测 CLI 的 `vuna` 可执行文件（模块 case spawn 它时用）。
   pcVuna : String
   -- | seed 编译器路径（`VUNA_SEED`；空 = 未提供）。
   pcSeed : String
@@ -138,7 +139,7 @@ record PkgTestCache where
   pcBuildJobs : String
   -- | 本包的 `tests/` 根（sidecar 的 `$VUNA_TEST_ROOT` 与相对路径基准）。
   pcTestRoot : String
-  -- | 项目（workspace）根：typed 用例的 `$VUNA_SUITE_ROOT` 与默认 cwd。
+  -- | 项目（workspace）根：模块 case 的 `$VUNA_SUITE_ROOT` 与默认 cwd。
   pcRepo : String
   -- | `VUNA_DEV`（空 = 未提供）。
   pcDev : String
@@ -193,8 +194,8 @@ missingTestDir (pkg :: rest) =
     else
       pure (Just "test directory not found: ${packageDir pkg}/tests")
 
--- | `--explain`：逐包输出 typed 模块 / sidecar 的输入与动作；typed wrapper 以
--- `VUNA_TYPED_EXPLAIN=1` 运行，只打印 inner case id。
+-- | `--explain`：逐包输出 模块 case / sidecar 的输入与动作；module wrapper 以
+-- `VUNA_CASE_EXPLAIN=1` 运行，只打印 inner case id。
 explainPackages : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PkgTestOpts -> List Package -> String -> Eff r (Check Int)
 explainPackages opts pkgs root =
   do
@@ -224,11 +225,11 @@ explainPkg opts env pkg =
         case specsR of
           ErrC e =>
             do
-              _ <- consolePrint "case ${ownerOf pkg}/typed/__broken__\n  error: ${diagText e}\n"
+              _ <- consolePrint "case ${ownerOf pkg}/__broken__\n  error: ${diagText e}\n"
               pure MkUnit
           OkC specs =>
             do
-              _ <- printTypedSpecs specs
+              _ <- printModuleSpecs specs
               _ <-
                 if isEmptyList specs then
                   pure MkUnit
@@ -238,7 +239,7 @@ explainPkg opts env pkg =
                     case srcR of
                       ErrC e =>
                         do
-                          _ <- consolePrint "case ${ownerOf pkg}/typed/__broken__\n  error: ${diagText e}\n"
+                          _ <- consolePrint "case ${ownerOf pkg}/__broken__\n  error: ${diagText e}\n"
                           pure MkUnit
                       OkC src =>
                         do
@@ -247,22 +248,22 @@ explainPkg opts env pkg =
               _ <- printSidecars sidecars
               pure MkUnit
 
--- | 内部：typed 模块的静态计划。
-printTypedSpec : Member nConsole ConsoleOp r => PkgTestSpec -> Eff r Unit
-printTypedSpec spec =
+-- | 内部：模块 case 的静态计划。
+printModuleSpec : Member nConsole ConsoleOp r => PkgTestSpec -> Eff r Unit
+printModuleSpec spec =
   do
     _ <-
       consolePrint
-        "case ${spec.specId}\n  input: ${specPath spec}\n  action: run typed module ${typedModuleOf spec.specRel}\n"
+        "case ${spec.specId}\n  input: ${specPath spec}\n  action: run module case ${moduleNameOf spec.specRel}\n"
     pure MkUnit
 
--- | 内部：按顺序输出 typed 模块。
-printTypedSpecs : Member nConsole ConsoleOp r => List PkgTestSpec -> Eff r Unit
-printTypedSpecs [] = pure MkUnit
-printTypedSpecs (spec :: rest) =
+-- | 内部：按顺序输出 模块 case。
+printModuleSpecs : Member nConsole ConsoleOp r => List PkgTestSpec -> Eff r Unit
+printModuleSpecs [] = pure MkUnit
+printModuleSpecs (spec :: rest) =
   do
-    _ <- printTypedSpec spec
-    printTypedSpecs rest
+    _ <- printModuleSpec spec
+    printModuleSpecs rest
 
 -- | 内部：按顺序输出 sidecar。
 printSidecars : Member nConsole ConsoleOp r => List CaseToml.Sidecar -> Eff r Unit
@@ -372,7 +373,7 @@ discoverSources opts (pkg :: rest) acc =
 -- ---------------------------------------------------------------
 -- inventory（只发现，不物化）
 -- ---------------------------------------------------------------
--- | 包内 case 的 inventory 行：typed 文件名 + sidecar 声明，不物化、不编译、不探针。
+-- | 包内 case 的 inventory 行：模块文件 + case.toml，不物化、不编译、不探针。
 export packageInventoryLines : Member nFs FsOp r => List Package -> Eff r (Check (List String))
 packageInventoryLines pkgs = packageInventoryGo pkgs
 
@@ -391,7 +392,7 @@ packageInventoryGo (pkg :: rest) =
             ErrC e => pure (ErrC e)
             OkC tail => pure $ OkC $ append lines tail
 
--- | 内部：一个包的 inventory 行（typed 在前，sidecar 在后）。
+-- | 内部：一个包的 inventory 行（按 tests/ 下的发现顺序）。
 packageInventoryOf : Member nFs FsOp r => Package -> Eff r (Check (List String))
 packageInventoryOf pkg =
   do
@@ -400,61 +401,31 @@ packageInventoryOf pkg =
       pure (OkC [])
     else
       do
-        typed <- typedInventory pkg
-        sides <- sidecarInventory pkg
-        pure $ OkC $ append typed sides
+        artifacts <- Discovery.discoverArtifacts "${packageDir pkg}/tests"
+        lines <- inventoryArtifacts pkg "${packageDir pkg}/tests" artifacts
+        pure (OkC lines)
 
--- | 内部：`tests/Typed/*.vuna` 的行。
-typedInventory : Member nFs FsOp r => Package -> Eff r (List String)
-typedInventory pkg =
+-- | 内部：逐个产物产出 inventory 行（family manifest 不算单 case）。
+inventoryArtifacts : Member nFs FsOp r => Package -> String -> List Discovery.TestArtifact -> Eff r (List String)
+inventoryArtifacts _ _ [] = pure []
+inventoryArtifacts pkg testsDir (artifact :: rest) =
   do
-    hasTyped <- pathExistsDir "${packageDir pkg}/tests/Typed"
-    if not hasTyped then
-      pure []
-    else
-      do
-        names <- fsReadDir "${packageDir pkg}/tests/Typed"
-        pure $ map (\n => typedInventoryLine pkg "Typed/${n}") $ testFiles names
-
--- | 内部：一个 typed 文件的行。
-typedInventoryLine : Package -> String -> String
-typedInventoryLine pkg rel =
-  TInventory.inventoryJson "${ownerOf pkg}/typed/${rel}" "fast" "tool" ["tests"] []
-
--- | 内部：`tests/cases/*/case.toml` 的行（不跑 requires 探针）。
-sidecarInventory : Member nFs FsOp r => Package -> Eff r (List String)
-sidecarInventory pkg =
-  do
-    let casesDir = "${packageDir pkg}/tests/cases"
-    hasCases <- pathExistsDir casesDir
-    if not hasCases then
-      pure []
-    else
-      do
-        names <- fsReadDir casesDir
-        sidecarInventoryGo pkg casesDir names []
-
--- | 内部：逐个 sidecar 目录。
-sidecarInventoryGo : Member nFs FsOp r => Package -> String -> List String -> List String -> Eff r (List String)
-sidecarInventoryGo _ _ [] acc = pure (reverse acc)
-sidecarInventoryGo pkg casesDir (name :: rest) acc =
-  if startsWith "." name then
-    sidecarInventoryGo pkg casesDir rest acc
-  else
-    do
-      let file = "${casesDir}/${name}/case.toml"
-      exists <- fsFileExists file
-      if not exists then
-        sidecarInventoryGo pkg casesDir rest acc
-      else
-        do
-          text <- fsReadFile file
-          if isFamilyManifestText text then
-            sidecarInventoryGo pkg casesDir rest acc
-          else
-            let
-              scoped = scopeSidecar (ownerOf pkg) (CaseToml.parseSidecar "${casesDir}/${name}" (packageDir pkg) text)
-            in sidecarInventoryGo pkg casesDir rest (sidecarInventoryLine scoped :: acc)
+    here <-
+      case artifact of
+        Discovery.TaModule rel =>
+          pure [TInventory.inventoryJson "${ownerOf pkg}/${rel}" "fast" "tool" ["tests"] []]
+        Discovery.TaManifest rel =>
+          do
+            let dir = "${testsDir}/${rel}"
+            text <- fsReadFile "${dir}/case.toml"
+            if isFamilyManifestText text then
+              pure []
+            else
+              let
+                sidecar = scopeSidecar (ownerOf pkg) (CaseToml.parseSidecar dir (packageDir pkg) text)
+              in pure [sidecarInventoryLine sidecar]
+    there <- inventoryArtifacts pkg testsDir rest
+    pure (append here there)
 
 -- | 内部：一个 sidecar 的行。
 sidecarInventoryLine : CaseToml.Sidecar -> String
@@ -547,7 +518,7 @@ msBetween start end = (end - start) / 1000
 -- ---------------------------------------------------------------
 -- discovery
 -- ---------------------------------------------------------------
--- | 内部：发现一个包的 typed spec。
+-- | 内部：发现一个包的模块 case。
 discoverPackageSpecs : Member nFs FsOp r => PkgTestOpts -> Package -> Eff r (Check (List PkgTestSpec))
 discoverPackageSpecs opts pkg =
   do
@@ -556,48 +527,52 @@ discoverPackageSpecs opts pkg =
       pure (err "test directory not found: ${packageDir pkg}/tests")
     else
       do
-        hasTyped <- pathExistsDir "${packageDir pkg}/tests/Typed"
-        typed <-
-          if hasTyped then
-            do
-              typedNames <- fsReadDir "${packageDir pkg}/tests/Typed"
-              pure $ map (\n => "Typed/${n}") $ testFiles typedNames
-          else
-            pure []
-        let selected = filter (\rel => idAllowed opts.pkgIds "${ownerOf pkg}/typed/${rel}") (filter (\rel => matchesFilter opts.pkgFilters (ownerOf pkg) rel) typed)
+        artifacts <- Discovery.discoverArtifacts "${packageDir pkg}/tests"
+        let selected = filter (\rel => idAllowed opts.pkgIds "${ownerOf pkg}/${rel}") (filter (\rel => matchesFilter opts.pkgFilters (ownerOf pkg) rel) (moduleRelsOf artifacts))
         specs <- mapEff (specOf opts pkg) (filter (backendOk opts) selected)
         pure (OkC specs)
 
--- | 内部：只留 `*.vuna` 文件名。
-testFiles : List String -> List String
-testFiles [] = []
-testFiles (name :: rest) = if endsWith ".vuna" name then name :: testFiles rest else testFiles rest
+-- | 内部：模块 case 的相对路径（按发现顺序）。
+moduleRelsOf : List Discovery.TestArtifact -> List String
+moduleRelsOf [] = []
+moduleRelsOf (artifact :: rest) =
+  case artifact of
+    Discovery.TaModule rel => rel :: moduleRelsOf rest
+    Discovery.TaManifest _ => moduleRelsOf rest
 
--- | 内部：一个发现的文件 → spec。
+-- | 内部：manifest 目录的相对路径（按发现顺序）。
+manifestRelsOf : List Discovery.TestArtifact -> List String
+manifestRelsOf [] = []
+manifestRelsOf (artifact :: rest) =
+  case artifact of
+    Discovery.TaManifest rel => rel :: manifestRelsOf rest
+    Discovery.TaModule _ => manifestRelsOf rest
+
+-- | 内部：一个发现的模块文件 → spec。
 specOf : Member nFs FsOp r => PkgTestOpts -> Package -> String -> Eff r PkgTestSpec
 specOf opts pkg rel =
   let
     path = "${packageDir pkg}/tests/${rel}"
-    id = "${ownerOf pkg}/typed/${rel}"
+    id = "${ownerOf pkg}/${rel}"
   in do
     source <- fsReadFile path
     pure (
-        case TTyped.parseCases path source of
+        case TCaseModule.parseCases path source of
           OkC cases => if isEmptyList cases then PkgTestSpec pkg rel id opts.pkgTimeout [] (Just "no `case_*` declarations") else PkgTestSpec pkg rel id opts.pkgTimeout cases Nothing
           ErrC e => PkgTestSpec pkg rel id opts.pkgTimeout [] $ Just $ diagText e
       )
 
--- | 内部：`--backend` 选择——包内测试的 matrix 是 tool，只属于 ocaml。
+-- | 内部：`--backend` 选择——包内测试走 native。
 backendOk : PkgTestOpts -> String -> Bool
 backendOk opts _rel =
   case opts.pkgBackends of
     [] => True
     pats => anyBackend pats
 
--- | 内部：任一 backend 命中 ocaml / all。
+-- | 内部：任一 backend 命中 native / all。
 anyBackend : List String -> Bool
 anyBackend [] = False
-anyBackend (b :: rest) = if b == "all" || b == "ocaml" then True else anyBackend rest
+anyBackend (b :: rest) = if b == "all" || b == "native" then True else anyBackend rest
 
 -- | 内部：多值 OR 子串匹配（空 = 全部）。
 matchesFilter : List String -> String -> String -> Bool
@@ -652,58 +627,48 @@ anyLine : (String -> Bool) -> List String -> Bool
 anyLine _ [] = False
 anyLine pred (x :: rest) = if pred x then True else anyLine pred rest
 
--- | 内部：发现 `tests/cases/<name>/case.toml` 侧车。
+-- | 内部：发现 `tests/` 下的 sidecar（family manifest 由 suite 发现）。
 discoverSidecars : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PkgTestOpts -> Package -> Eff r (List CaseToml.Sidecar)
 discoverSidecars opts pkg =
   do
-    let casesDir = "${packageDir pkg}/tests/cases"
-    hasCases <- pathExistsDir casesDir
-    if not hasCases then
+    let testsDir = "${packageDir pkg}/tests"
+    hasTest <- pathExistsDir testsDir
+    if not hasTest then
       pure []
     else
       do
-        names <- fsReadDir casesDir
-        found <- discoverEachSidecar opts pkg casesDir names
-        pure found
+        artifacts <- Discovery.discoverArtifacts testsDir
+        discoverEachSidecar opts pkg testsDir (manifestRelsOf artifacts)
 
--- | 内部：逐个目录发现侧车（递归，避免多参数部分应用）。
+-- | 内部：逐个 manifest 目录发现侧车。
 discoverEachSidecar : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PkgTestOpts -> Package -> String -> List String -> Eff r (List CaseToml.Sidecar)
-discoverEachSidecar opts pkg casesDir [] = pure []
-discoverEachSidecar opts pkg casesDir (name :: rest) =
+discoverEachSidecar opts pkg testsDir [] = pure []
+discoverEachSidecar opts pkg testsDir (rel :: rest) =
   do
-    mine <- discoverSidecar opts pkg casesDir name
-    more <- discoverEachSidecar opts pkg casesDir rest
+    mine <- discoverSidecar opts pkg testsDir rel
+    more <- discoverEachSidecar opts pkg testsDir rest
     case mine of
       Nothing => pure more
       Just sidecar => pure (sidecar :: more)
 
--- | 内部：解析一个侧车目录（缺 `case.toml` 或过滤掉时给 `Nothing`）。
+-- | 内部：解析一个侧车目录（family manifest 或过滤掉时给 `Nothing`）。
 discoverSidecar : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PkgTestOpts -> Package -> String -> String -> Eff r (Maybe CaseToml.Sidecar)
-discoverSidecar opts pkg casesDir name =
-  if startsWith "." name then
-    pure Nothing
-  else
-    do
-      let file = "${casesDir}/${name}/case.toml"
-      exists <- fsFileExists file
-      if not exists then
+discoverSidecar opts pkg testsDir rel =
+  do
+    let dir = if rel == "" then testsDir else "${testsDir}/${rel}"
+    text <- fsReadFile "${dir}/case.toml"
+    if isFamilyManifestText text then
+      pure Nothing
+    else
+      let
+        sidecar = scopeSidecar (ownerOf pkg) (CaseToml.parseSidecar dir (packageDir pkg) text)
+      in if not (idAllowed opts.pkgIds sidecar.scId) then
         pure Nothing
       else
         do
-          text <- fsReadFile file
-          if isFamilyManifestText text then
-            pure Nothing
-          else
-            let
-              parsed = CaseToml.parseSidecar "${casesDir}/${name}" (packageDir pkg) text
-              sidecar = scopeSidecar (ownerOf pkg) parsed
-            in if not (idAllowed opts.pkgIds sidecar.scId) then
-              pure Nothing
-            else
-              do
-                skip <- probeSidecar sidecar
-                let scoped = { sidecar | scSkip = skip }
-                pure (if matchesSidecarFilter opts.pkgFilters scoped.scId then Just scoped else Nothing)
+          skip <- probeSidecar sidecar
+          let scoped = { sidecar | scSkip = skip }
+          pure (if matchesSidecarFilter opts.pkgFilters scoped.scId then Just scoped else Nothing)
 
 -- | 内部：sidecar id 归到 owner 下（`[case].id` 已带 owner 前缀时原样保留）。
 scopeSidecar : String -> CaseToml.Sidecar -> CaseToml.Sidecar
@@ -744,7 +709,7 @@ firstMissingEnv (name :: rest) =
     value <- EffEnv.envGetEnv name
     if value == "" then pure (Just "missing env: ${name}") else firstMissingEnv rest
 
--- | 内部：把一组 typed spec 与侧车物化成来源（一个包只建一次上下文）。
+-- | 内部：把一组 module case 与侧车物化成来源（一个包只建一次上下文）。
 materializePackage : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nClock ClockOp r => PkgTestOpts -> Package -> List PkgTestSpec -> List CaseToml.Sidecar -> Eff r (Check TSource.Source)
 materializePackage opts pkg specs sidecars =
   do
@@ -777,9 +742,9 @@ materializePackage opts pkg specs sidecars =
               let
                 ctxIdentity = "${contextKey ctx}|${join "," (map rootDir (contextAllRoots ctx))}"
                 cache = PkgTestCache root (ownerOf pkg) fp ctxIdentity manifestKey opts.pkgFilters opts.pkgCaseFilters opts.pkgFailFast opts.pkgStrictSkips opts.pkgExplain vuna seed ocamlopt buildJobs "${packageDir pkg}/tests" repo dev
-                typedCases = if isEmptyList specs then [] else typedCasesOf cache ctx inputs specs
+                moduleCases = if isEmptyList specs then [] else moduleCasesOf cache ctx inputs specs
                 execCases = execCasesOf sctx pkg cache ctx inputs execSides
-                cases = append typedCases (append builtinCases execCases)
+                cases = append moduleCases (append builtinCases execCases)
               in pure $ OkC $ TSource.Source (ownerOf pkg) (packageDir pkg) cases
 
 -- | 内部：走内建 `exec` / `run` 的侧车（没有 `[case].executor`）。
@@ -840,7 +805,7 @@ manifestDeps (pkg :: rest) =
 caseOf : PkgTestCache -> PackageContext -> SplitInputs -> PkgTestSpec -> TCase.Case
 caseOf cache ctx inputs spec =
   let
-    tags = ["typed", "area:tests"]
+    tags = ["area:tests"]
     meta =
       TCase.Meta tags "fast" (Matrix.labelsOf "tool") TCase.Process TCase.Shared spec.specTimeout 0
   in case spec.specError of
@@ -870,7 +835,7 @@ record SideCtx where
 -- | 内部：侧车 → `Test.Case`；解析失败是发现失败（`Broken`），不静默跳过。
 --
 -- `cap` 是 `--timeout` / `VUNA_TEST_TIMEOUT` 给出的包内 case 预算上限（`<= 0` = 未给出）：
--- 侧车的每条观测取 `min(cap, observe.timeout)`，让 `--timeout` 对 typed 与 sidecar 同口径。
+-- 侧车的每条观测取 `min(cap, observe.timeout)`，让 `--timeout` 对 模块 case 与 sidecar 同口径。
 sidecarCase : SideCtx -> Int -> CaseToml.Sidecar -> TCase.Case
 sidecarCase sctx cap sidecar =
   let
@@ -1120,7 +1085,7 @@ runExecCase env sctx pkg cache ctx inputs sidecar =
     else
       do
         let
-          wrapperDir = typedBuildDirOf env ctx spec
+          wrapperDir = caseBuildDirOf env ctx spec
           wrapper = "${wrapperDir}/Main.vuna"
         _ <- TEnv.hostEnsureDir wrapperDir
         _ <- TEnv.hostWriteFile wrapper wrapperText
@@ -1131,13 +1096,13 @@ runExecCase env sctx pkg cache ctx inputs sidecar =
 -- | 内部：执行器 wrapper 的运行环境（外层过滤不转发，wrapper 里只有这一个 case）。
 execRunArgv : TEnv.Env -> PkgTestCache -> String -> List String
 execRunArgv env cache bin =
-  typedRunArgv env { cache | pcFilters = [], pcCaseFilters = [], pcExplain = False } bin
+  caseRunArgv env { cache | pcFilters = [], pcCaseFilters = [], pcExplain = False } bin
 
 -- | 内部：执行器 wrapper 的缓存键（闭包含执行器模块与 wrapper 固定 import）。
 execCacheKey : PkgTestCache -> SplitInputs -> CaseToml.Sidecar -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] String
 execCacheKey cache inputs sidecar wrapper =
   let
-    starts = sidecar.scExecutor :: "Test.Exec" :: "Test.Harness" :: typedWrapperImports
+    starts = sidecar.scExecutor :: "Test.Exec" :: "Test.Harness" :: caseWrapperImports
     modules =
       sortBy
         (\a, b => closureModOrder a <= closureModOrder b)
@@ -1158,10 +1123,10 @@ execWrapperSource sctx sidecar =
     caseName = safeName sidecar.scId
     imports =
       "import ${moduleName} as M\nimport Test.Case\nimport Test.Exec as TExec\nimport Test.Expect as TExpect\n"
-        ++ join "" (map (\m => "import ${m}\n") typedWrapperImports)
+        ++ join "" (map (\m => "import ${m}\n") caseWrapperImports)
   in join
     ""
-    [imports, "\nmain : Eff [ConsoleOp, ProcessOp, ClockOp, FsOp, EnvOp] String\nmain =\n", "  runTypedModule \"${caseName}\" \"\" [\n", "    Case \"${escapeStr sidecar.scId}\" (${metaLiteral (execMeta sidecar)}) Ready (\n", "      TExec.runExecutorCase\n", "        (${execCaseLiteral sctx sidecar})\n", "        [${expectsListsLiteral sidecar}]\n", "        M.run)\n", "  ]\n"]
+    [imports, "\nmain : Eff [ConsoleOp, ProcessOp, ClockOp, FsOp, EnvOp] String\nmain =\n", "  runCaseModule \"${caseName}\" \"\" [\n", "    Case \"${escapeStr sidecar.scId}\" (${metaLiteral (execMeta sidecar)}) Ready (\n", "      TExec.runExecutorCase\n", "        (${execCaseLiteral sctx sidecar})\n", "        [${expectsListsLiteral sidecar}]\n", "        M.run)\n", "  ]\n"]
 
 -- | 内部：`ExecCase` 字面量。
 execCaseLiteral : SideCtx -> CaseToml.Sidecar -> String
@@ -1228,11 +1193,11 @@ boolText : Bool -> String
 boolText True = "True"
 boolText False = "False"
 
--- | 内部：typed spec → case 列表。
-typedCasesOf : PkgTestCache -> PackageContext -> SplitInputs -> List PkgTestSpec -> List TCase.Case
-typedCasesOf cache ctx inputs [] = []
-typedCasesOf cache ctx inputs (spec :: rest) =
-  caseOf cache ctx inputs spec :: typedCasesOf cache ctx inputs rest
+-- | 内部：module case → case 列表。
+moduleCasesOf : PkgTestCache -> PackageContext -> SplitInputs -> List PkgTestSpec -> List TCase.Case
+moduleCasesOf cache ctx inputs [] = []
+moduleCasesOf cache ctx inputs (spec :: rest) =
+  caseOf cache ctx inputs spec :: moduleCasesOf cache ctx inputs rest
 
 -- | 内部：全部观测的期望。
 allObserveExpects : List CaseToml.SidecarObserve -> List TExpect.Expect
@@ -1392,15 +1357,15 @@ caseBody : PkgTestCache -> PackageContext -> SplitInputs -> PkgTestSpec -> Eff [
 caseBody cache ctx inputs spec =
   do
     env <- TEnv.askEnv
-    runTypedCase env cache ctx inputs spec
+    runModuleCase env cache ctx inputs spec
 
 -- | 内部：构建缓存 schema；缓存布局或键口径变化时 bump。
 buildCacheSchema : String
 buildCacheSchema = "vuna-pkg-test-build 3"
 
--- | 内部：typed wrapper 固定 import 的模块（与 `typedWrapperSource` 共用同一份清单）。
-typedWrapperImports : List String
-typedWrapperImports =
+-- | 内部：module wrapper 固定 import 的模块（与 `moduleWrapperSource` 共用同一份清单）。
+caseWrapperImports : List String
+caseWrapperImports =
   [
     "Base",
     "Test.Harness",
@@ -1412,35 +1377,35 @@ typedWrapperImports =
     "Base.Effect.Process"
   ]
 
--- | 内部：typed wrapper 的缓存键。
+-- | 内部：module wrapper 的缓存键。
 --
 -- wrapper 源码已去掉每次 run 变化的 `TMPDIR` / `VUNA_PKG_STATE` 字面量（改为运行时读
--- env），因此可以直接哈希；闭包只取 typed 模块 + wrapper 固定 import 的传递 import。
-typedCacheKey : PkgTestCache -> SplitInputs -> PkgTestSpec -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] String
-typedCacheKey cache inputs spec wrapper =
+-- env），因此可以直接哈希；闭包只取 模块 case + wrapper 固定 import 的传递 import。
+caseCacheKey : PkgTestCache -> SplitInputs -> PkgTestSpec -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] String
+caseCacheKey cache inputs spec wrapper =
   do
     source <- TEnv.hostReadFile (specPath spec)
     let
-      moduleName = typedModuleOf spec.specRel
+      moduleName = moduleNameOf spec.specRel
       modules =
         sortBy
           (\a, b => closureModOrder a <= closureModOrder b)
-          (closureReachableFrom (moduleName :: typedWrapperImports) inputs.siClosure)
+          (closureReachableFrom (moduleName :: caseWrapperImports) inputs.siClosure)
       closureText = join "\n" (map closureModKey modules)
       sourceKey = strFromInt $ hashTextStrong $ fromMaybe "" source
       wrapperKey = strFromInt (hashTextStrong wrapper)
       keyText =
         join
           "|"
-          [buildCacheSchema, "typed", cache.pcContext, cache.pcManifest, spec.specId, sourceKey, wrapperKey, strFromInt cache.pcCompilerFp, closureText]
+          [buildCacheSchema, "module", cache.pcContext, cache.pcManifest, spec.specId, sourceKey, wrapperKey, strFromInt cache.pcCompilerFp, closureText]
     pure (strFromInt (hashTextStrong keyText))
 
--- | 内部：typed wrapper 运行时的环境前缀（运行目录 + 选择条件都在这里注入）。
+-- | 内部：module wrapper 运行时的环境前缀（运行目录 + 选择条件都在这里注入）。
 --
 -- 选择条件走环境而不是 wrapper 源码：同一份缓存二进制可以服务不同的
 -- `--filter` / `--case` / `--fail-fast` / `--strict-skips`。
-typedRunArgv : TEnv.Env -> PkgTestCache -> String -> List String
-typedRunArgv env cache bin =
+caseRunArgv : TEnv.Env -> PkgTestCache -> String -> List String
+caseRunArgv env cache bin =
   let
     filters = join "\n" cache.pcFilters
     cases = join "\n" cache.pcCaseFilters
@@ -1454,12 +1419,12 @@ typedRunArgv env cache bin =
         "TMPDIR=${env.envTmp}",
         "VUNA_PKG_STATE=${env.envStore}",
         "VUNA_BASE=${env.envBase}",
-        "VUNA_TYPED_REPO=${env.envRepo}",
-        "VUNA_TYPED_FILTERS=${filters}",
-        "VUNA_TYPED_CASES=${cases}",
-        "VUNA_TYPED_FAIL_FAST=${failFast}",
-        "VUNA_TYPED_STRICT_SKIPS=${strict}",
-        "VUNA_TYPED_EXPLAIN=${explain}",
+        "VUNA_CASE_REPO=${env.envRepo}",
+        "VUNA_CASE_FILTERS=${filters}",
+        "VUNA_CASE_CASES=${cases}",
+        "VUNA_CASE_FAIL_FAST=${failFast}",
+        "VUNA_CASE_STRICT_SKIPS=${strict}",
+        "VUNA_CASE_EXPLAIN=${explain}",
         "VUNA=${cache.pcVuna}",
         "VUNA_SEED=${cache.pcSeed}",
         "OCAMLOPT=${cache.pcOcamlopt}",
@@ -1603,39 +1568,39 @@ storeBinary _cache cacheDir buildDir caseDir key =
         )
     pure MkUnit
 
--- | 内部：typed case：先查缓存；未命中才生成 wrapper 并编译。
-runTypedCase : TEnv.Env -> PkgTestCache -> PackageContext -> SplitInputs -> PkgTestSpec -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
-runTypedCase env cache ctx inputs spec =
+-- | 内部：模块 case：先查缓存；未命中才生成 wrapper 并编译。
+runModuleCase : TEnv.Env -> PkgTestCache -> PackageContext -> SplitInputs -> PkgTestSpec -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+runModuleCase env cache ctx inputs spec =
   do
-    let wrapperText = typedWrapperSource spec
-    key <- typedCacheKey cache inputs spec wrapperText
+    let wrapperText = moduleWrapperSource spec
+    key <- caseCacheKey cache inputs spec wrapperText
     let cacheDir = cacheDirOf cache key
     hit <- cacheHit cacheDir
     if hit then
-      runCachedCase env cache spec cacheDir (typedRunArgv env cache)
+      runCachedCase env cache spec cacheDir (caseRunArgv env cache)
     else
       do
         let
-          wrapperDir = typedBuildDirOf env ctx spec
+          wrapperDir = caseBuildDirOf env ctx spec
           wrapper = "${wrapperDir}/Main.vuna"
         _ <- TEnv.hostEnsureDir wrapperDir
         _ <- TEnv.hostWriteFile wrapper wrapperText
-        runPreparedCase env cache ctx wrapper spec cacheDir key (typedRunArgv env cache)
+        runPreparedCase env cache ctx wrapper spec cacheDir key (caseRunArgv env cache)
         _ <- TEnv.hostRemoveTree wrapperDir
         pure MkUnit
 
--- | 内部：typed / exec wrapper 的临时源码目录。
+-- | 内部：模块 case / exec wrapper 的临时源码目录。
 --
--- 放在 `<pkg>/tests/.typed-tmp/`（已忽略）：`vuna compile` 的 `contextForFile` 据此选
--- 测试上下文（`Typed.*` 模块 + `[test-dependencies]`），同时把产码隔离在子进程里。
-typedBuildDirOf : TEnv.Env -> PackageContext -> PkgTestSpec -> String
-typedBuildDirOf env ctx spec =
-  "${contextDir ctx}/tests/.typed-tmp/${safeName spec.specId}-${strFromInt (hashTextStrong env.envTmp)}"
+-- 放在 `<pkg>/tests/.case-tmp/`（已忽略）：`vuna compile` 的 `contextForFile` 据此选
+-- 测试上下文（`case_*` 模块 + `[test-dependencies]`），同时把产码隔离在子进程里。
+caseBuildDirOf : TEnv.Env -> PackageContext -> PkgTestSpec -> String
+caseBuildDirOf env ctx spec =
+  "${contextDir ctx}/tests/.case-tmp/${safeName spec.specId}-${strFromInt (hashTextStrong env.envTmp)}"
 
 -- | 内部：测试入口的 native 产码；产物名固定为 `vuna-test`（`build.sh` 链接到 `bin/vuna-test`）。
 --
 -- 走 `vuna compile` 子进程而不是进程内 `compileTestWrapper`：一次 wrapper 产码要全量
--- 精化入口闭包，typed 模块连续构建时会把宿主进程的堆推到历史高水位。子进程退出即归还
+-- 精化入口闭包，模块 case连续构建时会把宿主进程的堆推到历史高水位。子进程退出即归还
 -- 内存，宿主只保留调度 / 缓存状态。
 compilePreparedUnit : PkgTestCache -> PackageContext -> String -> String -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Maybe String)
 compilePreparedUnit cache ctx wrapper outDir timeout =
@@ -1688,7 +1653,7 @@ buildFailed caseDir msg =
 withResultsEnv : String -> List String -> List String
 withResultsEnv path argv =
   case reverse argv of
-    bin :: rest => reverse (bin :: ("VUNA_TYPED_RESULTS=${path}" :: rest))
+    bin :: rest => reverse (bin :: ("VUNA_CASE_RESULTS=${path}" :: rest))
     [] => argv
 
 -- | 内部：把 wrapper 写出的 inner case 结果（`id<TAB>status<TAB>ms`）转成 bundle 事件；
@@ -1729,7 +1694,7 @@ reportInnerLine line =
         TEnv.emit "inner" line
         if status == "fail" then
           TEnv.check
-            (TExpect.expectTrue "inner/${id}" False (if detail == "" then "inner typed case failed" else detail))
+            (TExpect.expectTrue "inner/${id}" False (if detail == "" then "inner module case failed" else detail))
         else
           pure MkUnit
     _ => pure MkUnit
@@ -1789,37 +1754,37 @@ specPath : PkgTestSpec -> String
 specPath spec = "${packageDir spec.specPackage}/tests/${spec.specRel}"
 
 -- ---------------------------------------------------------------
--- typed wrapper
+-- module wrapper
 -- ---------------------------------------------------------------
--- | 内部：`Typed/Foo.vuna` → `Typed.Foo`。
-typedModuleOf : String -> String
-typedModuleOf rel =
+-- | 内部：`Foo.vuna` → `Foo`。
+moduleNameOf : String -> String
+moduleNameOf rel =
   let
     noExt = if endsWith ".vuna" rel then substring 0 (byteLength rel - natFromInt 5) rel else rel
   in join "." (split "/" noExt)
 
--- | 内部：typed wrapper 入口源码。
+-- | 内部：module wrapper 入口源码。
 --
 -- 运行目录与选择条件都由 `Test.Harness` 在运行时从环境读，wrapper 不嵌入任何易变字面量。
-typedWrapperSource : PkgTestSpec -> String
-typedWrapperSource spec = caseWrapperSource spec spec.specCases
+moduleWrapperSource : PkgTestSpec -> String
+moduleWrapperSource spec = caseWrapperSource spec spec.specCases
 
 -- | 内部：`case_*` 契约：逐条声明带元数据装成 `Case`。
-caseWrapperSource : PkgTestSpec -> List TTyped.TypedCaseSpec -> String
+caseWrapperSource : PkgTestSpec -> List TCaseModule.ModuleCaseSpec -> String
 caseWrapperSource spec cases =
   let
-    moduleName = typedModuleOf spec.specRel
+    moduleName = moduleNameOf spec.specRel
     caseName = safeName spec.specId
     imports =
       "import ${moduleName} as M\nimport Test.Case\n"
-        ++ join "" (map (\m => "import ${m}\n") typedWrapperImports)
+        ++ join "" (map (\m => "import ${m}\n") caseWrapperImports)
     entries = map caseEntry cases
   in join
     ""
-    [imports, "\nmain : Eff [ConsoleOp, ProcessOp, ClockOp, FsOp, EnvOp] String\nmain =\n", "  runTypedModule \"${caseName}\" \"${spec.specId}\" [\n", join ",\n" entries, "\n  ]\n"]
+    [imports, "\nmain : Eff [ConsoleOp, ProcessOp, ClockOp, FsOp, EnvOp] String\nmain =\n", "  runCaseModule \"${caseName}\" \"${spec.specId}\" [\n", join ",\n" entries, "\n  ]\n"]
 
-caseEntry : TTyped.TypedCaseSpec -> String
-caseEntry c = "    Case \"${escapeStr c.tcName}\" (${metaLiteral c.tcMeta}) Ready M.${c.tcBinding}"
+caseEntry : TCaseModule.ModuleCaseSpec -> String
+caseEntry c = "    Case \"${escapeStr c.mcName}\" (${metaLiteral c.mcMeta}) Ready M.${c.mcBinding}"
 
 metaLiteral : TCase.Meta -> String
 metaLiteral m =

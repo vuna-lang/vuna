@@ -1,0 +1,59 @@
+-- | fmt：worker 内读写一批文件；单个坏文件不阻断其它文件；重复路径只处理一次。
+module FmtParallel where
+
+import Base
+import Base.Data.Bool
+import Base.Data.Int
+import Base.Data.List
+import Base.Data.Maybe
+import Base.Data.String
+import Base.Effect.Core
+import Test.Case as TCase
+import Test.Env
+import Test.Expect
+import Test.Observe as TObserve
+import Test.Command as Command
+
+-- | @name fmt-parallel
+-- | @tag area:toolchain
+-- | @tag area:tests
+export case_fmt_parallel : Test.Case.TestFn
+case_fmt_parallel = body
+
+body : Eff [TestActionOp, TestEnv] Unit
+body =
+  do
+    d <- Command.caseDir "fmt-parallel"
+    let
+      dir = "${d}/fmt-par"
+      good1 = "${dir}/Good1.vuna"
+      good2 = "${dir}/Good2.vuna"
+      bad = "${dir}/Bad.vuna"
+    _ <- hostEnsureDir dir
+    _ <- hostWriteFile good1 goodSource
+    _ <- hostWriteFile good2 "module Good2 where\n\nmain : Int\nmain = 2\n\n\n"
+    _ <- hostWriteFile bad "module Bad where\n\nmain : Int\nmain = \n"
+    fmt <- Command.runVuna "fmt-parallel" [] Nothing ["fmt", dir]
+    Command.checkObs
+      fmt
+      [EExit 1, EContains "formatted", EContains "Good1.vuna", EContains "Good2.vuna", EContains "error:", EContains "Bad.vuna"]
+    checkOne <- Command.runVuna "fmt-parallel" [] Nothing ["fmt", "--check", good1]
+    Command.checkObs checkOne [EExit 0]
+    checkTwo <- Command.runVuna "fmt-parallel" [] Nothing ["fmt", "--check", good2]
+    Command.checkObs checkTwo [EExit 0]
+    _ <- hostWriteFile good1 "module Good1 where\n\nmain : Int\nmain = 1\n\n\n"
+    twice <- Command.runVuna "fmt-parallel" [] Nothing ["fmt", good1, good1]
+    Command.checkObs { twice | obsValue = Just (formattedLines twice.obsOut) } [EExit 0, EValue "1"]
+    checkAgain <- Command.runVuna "fmt-parallel" [] Nothing ["fmt", "--check", good1]
+    Command.checkObs checkAgain [EExit 0]
+
+-- | 内部：`formatted` 行数断言（走 `EValue` 前先投影成文本）。
+formattedLines : String -> String
+formattedLines out =
+  let
+    hits = filter (\line => startsWith "formatted " line) (split "\n" out)
+  in strFromInt (length hits)
+
+-- | 内部：干净的 Good1 源。
+goodSource : String
+goodSource = "module Good1 where\n\nmain : Int\nmain = 1\n\n\n"

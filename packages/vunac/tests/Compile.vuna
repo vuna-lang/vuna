@@ -1,0 +1,23 @@
+-- 模块 case：用 CompilerKit 把源码片段编译成 split 产物。
+module Compile where
+
+import Base
+import Test.Case
+import Test.Env
+import Test.Expect
+import Base.Effect.Core
+import Vunac.Base.Diagnostic
+import Support.CompilerKit as CompilerKit
+
+-- | @name compile/ok
+export case_compile_ok : Test.Case.TestFn
+case_compile_ok = body
+
+-- | 内部：一个小程序应能编译出至少一个单元。
+body : Eff [TestActionOp, TestEnv] Unit
+body =
+  do
+    res <- CompilerKit.compileSource "CompileOk" "main : Int\nmain = 42\n"
+    case res of
+      ErrC e => check (expectTrue "compile-ok" False (diagText e))
+      OkC n => check (expectTrue "compile-ok" (n > 0) "expected at least one compiled unit")

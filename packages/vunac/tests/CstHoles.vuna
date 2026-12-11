@@ -1,0 +1,54 @@
+-- CST 洞子树的索引口径：`nodeIndex` 走节点投影（含模板洞），`nodeChildren` 仍是字节投影。
+module CstHoles where
+
+import Base
+import Base.Container.HashMap as HashMap
+import Vunac.Base.Check
+import Vunac.Frontend.Cst
+import Vunac.Frontend.Parser
+import Test.Case
+import Test.Env
+import Test.Expect
+
+-- | @name cst-holes/hole-ids-indexed
+export case_cst_holes_hole_ids_indexed : Test.Case.TestFn
+case_cst_holes_hole_ids_indexed = check (expectTrue "hole-ids-indexed" (holeIdsIndexed) "")
+
+-- | @name cst-holes/byte-children-exclude-holes
+export case_cst_holes_byte_children_exclude_holes : Test.Case.TestFn
+case_cst_holes_byte_children_exclude_holes =
+  check (expectTrue "byte-children-exclude-holes" (byteChildrenExcludeHoles) "")
+
+-- 模板洞里的表达式节点 id 是负数（独立 token 子流）；`nodeIndex` 必须能查到它。
+holeIdsIndexed : Bool
+holeIdsIndexed =
+  case parseSourceDetailed "<holes>" source of
+    ErrC _ => False
+    OkC p =>
+      let
+        ids = map firstOf (HashMap.toList (nodeIndex p.parsedCst))
+      in length (filter (\i => i < 0) ids) > 0
+
+-- 字节投影不重复下降洞子树：存在节点的 `nodeChildrenAll` 比 `nodeChildren` 长。
+byteChildrenExcludeHoles : Bool
+byteChildrenExcludeHoles =
+  case parseSourceDetailed "<holes>" source of
+    ErrC _ => False
+    OkC p => anyHole p.parsedCst
+
+anyHole : CstNode -> Bool
+anyHole node =
+  case node of
+    CstLeaf _ => False
+    CstBranch _ _ _ surface _ _ =>
+      if length (nodeChildrenAll node) > length (nodeChildren node) then
+        True
+      else
+        anyHoleList (nodeChildrenAll node)
+
+anyHoleList : List CstNode -> Bool
+anyHoleList [] = False
+anyHoleList (n :: rest) = anyHole n || anyHoleList rest
+
+source : String
+source = "x = \"\"\"\${(a + b) * c}\"\"\"\n"

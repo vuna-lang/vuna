@@ -68,8 +68,8 @@ packages/*/tests/fixtures/**/main
 .vuna-build/
 .vuna-build
 # typed case 的临时源码 / 编译产物（rewritten by tests/Support/CompilerKit）。
-.typed-tmp
-.typed-tmp/
+.case-tmp
+.case-tmp/
 # vuna-web-cli 的构建目录（生成的适配包 + 产物）
 .vuna-web
 .vuna-web/

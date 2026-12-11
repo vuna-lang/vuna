@@ -1,4 +1,4 @@
--- typed case 的编译器 action 组合子：包上下文 / 表达式求值 / 检查 / 编译。
+-- 模块 case 的编译器 action 组合子：包上下文 / 表达式求值 / 检查 / 编译。
 --
 -- 放在 compiler 包内（`tests/Support/`，不会被 `vuna test` 当用例发现）：这些动作依赖
 -- `Vunac.*` 与 `PackageContext`，不能放进只依赖 base 的 `vuna-test`。
@@ -107,7 +107,7 @@ compileAt tmp name source =
       ErrC e => pure (ErrC e)
       OkC ctx => writeNativeToDir ctx path False "${tmp}/compile-${name}" "prog"
 
--- | 内部：把源码写到包内临时目录（`<pkg>/.typed-tmp`），返回绝对路径。
+-- | 内部：把源码写到包内临时目录（`<pkg>/.case-tmp`），返回绝对路径。
 writeTemp : String -> String -> String -> Eff [FsOp, EnvOp, ProcessOp] String
 writeTemp tmp name source =
   do

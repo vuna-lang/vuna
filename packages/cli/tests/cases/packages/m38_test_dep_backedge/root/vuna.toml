@@ -1,4 +1,4 @@
-# test-dependency 回边夹具：helper 依赖 root，root 的 typed 测试 import helper。
+# test-dependency 回边夹具：helper 依赖 root，root 的 模块 case import helper。
 #
 # 锁住 loader 的预置模块 import 队列：helper 的接口 import root 后，root 的模块必须
 # 进入当前 root 的模块图 / unit owner，否则 codegen 把跨包值当无限定全局名。

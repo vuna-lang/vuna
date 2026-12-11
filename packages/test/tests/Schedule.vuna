@@ -1,0 +1,63 @@
+-- 并行调度：k=1 与 k>1 的分桶结果按全局下标稳定合并，顺序与输入一致。
+module Schedule where
+
+import Base
+import Test.Bundle
+import Test.Case
+import Test.Env
+import Test.Expect
+import Test.Schedule
+import Base.Data.List
+import Base.Data.Tuple
+import Base.Data.String
+import Base.Effect.Core
+
+-- | @name schedule/stable
+export case_schedule_stable : Test.Case.TestFn
+case_schedule_stable = checkCase
+
+checkCase : Eff [TestActionOp, TestEnv] Unit
+checkCase =
+  do
+    one <- runPar 1 jobs (runBucketOf jobs)
+    four <- runPar 4 jobs (runBucketOf jobs)
+    empty <- runPar 4 [] (runBucketOf [])
+    check
+      (expectTrue "schedule" (one == expected && four == expected && empty == []) ("one=" ++ join "," one ++ " four=" ++ join "," four))
+
+-- | 内部：十个 job，权重覆盖不同桶。
+jobs : List (Job Case)
+jobs =
+  [
+    Job (Case "j0" defaultMeta Ready (pure MkUnit)) 5,
+    Job (Case "j1" defaultMeta Ready (pure MkUnit)) 4,
+    Job (Case "j2" defaultMeta Ready (pure MkUnit)) 4,
+    Job (Case "j3" defaultMeta Ready (pure MkUnit)) 3,
+    Job (Case "j4" defaultMeta Ready (pure MkUnit)) 3,
+    Job (Case "j5" defaultMeta Ready (pure MkUnit)) 2,
+    Job (Case "j6" defaultMeta Ready (pure MkUnit)) 2,
+    Job (Case "j7" defaultMeta Ready (pure MkUnit)) 1,
+    Job (Case "j8" defaultMeta Ready (pure MkUnit)) 1,
+    Job (Case "j9" defaultMeta Ready (pure MkUnit)) 1
+  ]
+
+-- | 内部：期望的输出顺序（输入顺序）。
+expected : List String
+expected = ["j0", "j1", "j2", "j3", "j4", "j5", "j6", "j7", "j8", "j9"]
+
+-- | 内部：桶执行器：返回全局下标 + case id（模拟每桶独立跑完）。
+runBucketOf : List (Job Case) -> Int -> List (Job Case) -> Eff [] (List (Int, String))
+runBucketOf all _ bucket = pure (map (\j => (indexOf all (jobIdOf j), jobIdOf j)) bucket)
+
+-- | 内部：job 的 case id。
+jobIdOf : Job Case -> String
+jobIdOf j = j.jobValue.caseId
+
+-- | 内部：全局下标。
+indexOf : List (Job Case) -> String -> Int
+indexOf all id = indexOfGo all id 0
+
+-- | 内部：下标扫描。
+indexOfGo : List (Job Case) -> String -> Int -> Int
+indexOfGo [] id i = 0
+indexOfGo (j :: rest) id i = if jobIdOf j == id then i else indexOfGo rest id (i + 1)

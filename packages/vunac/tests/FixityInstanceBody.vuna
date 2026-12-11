@@ -1,0 +1,31 @@
+-- instance 体只允许方法签名与方法子句（parser 用 `ExpectedInstanceMethod` 挡其它形状）。
+-- 若 AST 被别的路径塞进别的 Decl，重排这一步要报内部不变量违例，而不是原样放行到后续 pass。
+module FixityInstanceBody where
+
+import Vunac.Frontend.Cst
+import Vunac.Frontend.Ast
+import Vunac.Loader.Fixity
+import Vunac.Base.Check
+import Base
+import Base.Effect.Core
+import Test.Case
+import Test.Env
+import Test.Expect
+
+-- | @name fixity/instance-body
+export case_fixity_instance_body : Test.Case.TestFn
+case_fixity_instance_body = checkCase
+
+checkCase : Eff [TestActionOp, TestEnv] Unit
+checkCase =
+  case reorderProgram (tableOf emptyFixityFacts []) [badInstance] of
+    ErrC d =>
+      check
+        (expectTrue "invariant" (d.diagCode == "IC_InvariantViolated") ("unexpected diagnostic: " ++ d.diagCode))
+    OkC _ =>
+      check
+        (expectTrue "invariant" False "instance body with a non-method declaration was accepted")
+
+badInstance : Decl
+badInstance =
+  DInstance [] (EVar "C" noNodeRef) [DAxiom "x" (EVar "Int" noNodeRef) noNodeRef] noNodeRef

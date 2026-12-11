@@ -1,0 +1,224 @@
+-- | 观测 / 声明式期望的纯回归：两个动作、统一观测、断言池。
+module Observe where
+
+import Base
+import Base.Data.Bool
+import Base.Data.Int
+import Base.Data.List
+import Base.Data.Maybe
+import Base.Data.String
+import Test.Case as Case
+import Test.Expect as Expect
+import Test.Host
+import Test.Observe as Observe
+import Test.Env
+
+obs : Observe.Observation
+obs =
+  Observe.Observation
+    0
+    "hello\nworld\n"
+    ""
+    False
+    (Just "v")
+    ["t0", "t1"]
+    [Observe.Artifact "a.txt" "content"]
+
+other : Observe.Observation
+other = { Observe.emptyObservation | obsOut = "hello\nworld\n" }
+
+-- | @name observe/text-trim
+export case_observe_text_trim : Test.Case.TestFn
+case_observe_text_trim =
+  check
+    (expectTrue "text-trim" (Expect.passed (Observe.checkObservation obs (Expect.EText "hello\nworld"))) "")
+
+-- | @name observe/bytes-exact
+export case_observe_bytes_exact : Test.Case.TestFn
+case_observe_bytes_exact =
+  check
+    (expectTrue "bytes-exact" (Expect.passed (Observe.checkObservation { obs | obsOut = "x " } (Expect.EBytes "x "))) "")
+
+-- | @name observe/exit
+export case_observe_exit : Test.Case.TestFn
+case_observe_exit =
+  check (expectTrue "exit" (Expect.passed (Observe.checkObservation obs (Expect.EExit 0))) "")
+
+-- | @name observe/exit-fail
+export case_observe_exit_fail : Test.Case.TestFn
+case_observe_exit_fail =
+  check
+    (expectTrue "exit-fail" (not (Expect.passed (Observe.checkObservation obs (Expect.EExit 1)))) "")
+
+-- | @name observe/contains
+export case_observe_contains : Test.Case.TestFn
+case_observe_contains =
+  check
+    (expectTrue "contains" (Expect.passed (Observe.checkObservation obs (Expect.EContains "world"))) "")
+
+-- | @name observe/not-contains
+export case_observe_not_contains : Test.Case.TestFn
+case_observe_not_contains =
+  check
+    (expectTrue "not-contains" (Expect.passed (Observe.checkObservation obs (Expect.ENotContains "absent"))) "")
+
+-- | @name observe/value
+export case_observe_value : Test.Case.TestFn
+case_observe_value =
+  check (expectTrue "value" (Expect.passed (Observe.checkObservation obs (Expect.EValue "v"))) "")
+
+-- | @name observe/turn
+export case_observe_turn : Test.Case.TestFn
+case_observe_turn =
+  check (expectTrue "turn" (Expect.passed (Observe.checkObservation obs (Expect.ETurn 1 "t1"))) "")
+
+-- | @name observe/turn-missing
+export case_observe_turn_missing : Test.Case.TestFn
+case_observe_turn_missing =
+  check
+    (expectTrue "turn-missing" (not (Expect.passed (Observe.checkObservation obs (Expect.ETurn 9 "x")))) "")
+
+-- | @name observe/multiset
+export case_observe_multiset : Test.Case.TestFn
+case_observe_multiset =
+  check
+    (expectTrue "multiset" (Expect.passed (Observe.checkObservation { obs | obsOut = "b\na\n" } (Expect.EMultisetText ["a", "b"]))) "")
+
+-- | @name observe/file
+export case_observe_file : Test.Case.TestFn
+case_observe_file =
+  check
+    (expectTrue "file" (Expect.passed (Observe.checkObservation obs (Expect.EFile "a.txt" "content"))) "")
+
+-- | @name observe/file-missing
+export case_observe_file_missing : Test.Case.TestFn
+case_observe_file_missing =
+  check
+    (expectTrue "file-missing" (not (Expect.passed (Observe.checkObservation obs (Expect.EFile "b.txt" "")))) "")
+
+-- | @name observe/file-exists
+export case_observe_file_exists : Test.Case.TestFn
+case_observe_file_exists =
+  check
+    (expectTrue "file-exists" (Expect.passed (Observe.checkObservation obs (Expect.EFileExists "a.txt"))) "")
+
+-- | @name observe/file-absent
+export case_observe_file_absent : Test.Case.TestFn
+case_observe_file_absent =
+  check
+    (expectTrue "file-absent" (Expect.passed (Observe.checkObservation obs (Expect.EFileAbsent "b.txt"))) "")
+
+-- | @name observe/file-contains
+export case_observe_file_contains : Test.Case.TestFn
+case_observe_file_contains =
+  check
+    (expectTrue "file-contains" (Expect.passed (Observe.checkObservation obs (Expect.EFileContains "a.txt" "tent"))) "")
+
+-- | @name observe/file-contains-miss
+export case_observe_file_contains_miss : Test.Case.TestFn
+case_observe_file_contains_miss =
+  check
+    (expectTrue "file-contains-miss" (not (Expect.passed (Observe.checkObservation obs (Expect.EFileContains "a.txt" "absent")))) "")
+
+-- | @name observe/exit-nonzero
+export case_observe_exit_nonzero : Test.Case.TestFn
+case_observe_exit_nonzero =
+  check
+    (expectTrue "exit-nonzero" (Expect.passed (Observe.checkObservation { obs | obsExit = 2 } Expect.EExitNonZero)) "")
+
+-- | @name observe/exit-nonzero-zero
+export case_observe_exit_nonzero_zero : Test.Case.TestFn
+case_observe_exit_nonzero_zero =
+  check
+    (expectTrue "exit-nonzero-zero" (not (Expect.passed (Observe.checkObservation obs Expect.EExitNonZero))) "")
+
+-- | @name observe/not-timed-out
+export case_observe_not_timed_out : Test.Case.TestFn
+case_observe_not_timed_out =
+  check
+    (expectTrue "not-timed-out" (Expect.passed (Observe.checkObservation obs Expect.ENotTimedOut)) "")
+
+-- | @name observe/timed-out
+export case_observe_timed_out : Test.Case.TestFn
+case_observe_timed_out =
+  check
+    (expectTrue "timed-out" (not (Expect.passed (Observe.checkObservation { obs | obsTimedOut = True } Expect.ENotTimedOut))) "")
+
+-- | @name observe/cross-same
+export case_observe_cross_same : Test.Case.TestFn
+case_observe_cross_same =
+  check
+    (expectTrue "cross-same" (Expect.passed (Observe.checkCaseExpect [obs, other] (Expect.ECross [0, 1]))) "")
+
+-- | @name observe/cross-diff
+export case_observe_cross_diff : Test.Case.TestFn
+case_observe_cross_diff =
+  check
+    (expectTrue "cross-diff" (not (Expect.passed (Observe.checkCaseExpect [obs, { other | obsOut = "different" }] (Expect.ECross [0, 1])))) "")
+
+-- | @name observe/strip-build
+export case_observe_strip_build : Test.Case.TestFn
+case_observe_strip_build =
+  check
+    (expectTrue "strip-build" (Observe.stripBuildProgress "compile A\nbuilt B\nskipped (library): x\nhello" == "hello") "")
+
+-- | @name observe/merged
+export case_observe_merged : Test.Case.TestFn
+case_observe_merged =
+  check (
+      expectTrue "merged" (
+          let
+            m = Observe.observationOfMerged (ProcResult 2 "out" "err" False)
+          in m.obsOut == "outerr" && m.obsExit == 2
+        ) ""
+    )
+
+-- | @name observe/stage-pass
+export case_observe_stage_pass : Test.Case.TestFn
+case_observe_stage_pass =
+  check
+    (expectTrue "stage-pass" (allPassed (Observe.stageExpectations (Observe.namedStage "run" obs [Expect.EText "hello\nworld"]))) "")
+
+-- | @name observe/stage-label
+export case_observe_stage_label : Test.Case.TestFn
+case_observe_stage_label =
+  check
+    (expectTrue "stage-label" (firstFailureName (Observe.stageExpectations (Observe.namedStage "run" obs [Expect.EExit 1])) == "run: exit") "")
+
+-- | @name observe/stage-hint
+export case_observe_stage_hint : Test.Case.TestFn
+case_observe_stage_hint =
+  check
+    (expectTrue "stage-hint" (contains "add its id" (firstFailureDetail (Observe.stageExpectations (Observe.withStageHint "add its id to interp-compile.txt" (Observe.namedStage "interp" obs [Expect.EExit 1]))))) "")
+
+-- | @name observe/exit-detail
+export case_observe_exit_detail : Test.Case.TestFn
+case_observe_exit_detail =
+  check
+    (expectTrue "exit-detail" (contains "world" (Expect.expectationDetailOf (Observe.checkObservation { obs | obsExit = 3 } (Expect.EExit 0)))) "")
+
+-- | @name observe/paths
+export case_observe_paths : Test.Case.TestFn
+case_observe_paths =
+  check (expectTrue "paths" (Expect.expectPathsOf (Expect.EFile "x" "") == ["x"]) "")
+
+-- | @name observe/label
+export case_observe_label : Test.Case.TestFn
+case_observe_label = check (expectTrue "label" (Expect.expectLabelOf (Expect.EExit 0) == "exit") "")
+
+-- | 断言列表是否全部通过。
+allPassed : List Expect.Expectation -> Bool
+allPassed [] = True
+allPassed (e :: rest) = Expect.passed e && allPassed rest
+
+-- | 第一个失败断言的名字（没有失败给空串）。
+firstFailureName : List Expect.Expectation -> String
+firstFailureName [] = ""
+firstFailureName (e :: rest) =
+  if Expect.passed e then firstFailureName rest else Expect.expectationNameOf e
+
+-- | 第一个失败断言的详情（没有失败给空串）。
+firstFailureDetail : List Expect.Expectation -> String
+firstFailureDetail [] = ""
+firstFailureDetail (e :: rest) =
+  if Expect.passed e then firstFailureDetail rest else Expect.expectationDetailOf e

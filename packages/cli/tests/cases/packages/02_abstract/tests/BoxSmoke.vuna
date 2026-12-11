@@ -1,0 +1,12 @@
+module BoxSmoke where
+
+import Base
+import Base.Effect.Core
+import Vuna.Box
+import Test.Case
+import Test.Env
+import Test.Expect
+
+-- | @name smoke/box
+export case_smoke_box : Test.Case.TestFn
+case_smoke_box = (check (expectEq "box" "7" (strFromInt (boxValue (makeBox 7)))))

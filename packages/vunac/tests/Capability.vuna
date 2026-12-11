@@ -1,0 +1,74 @@
+-- native 入口行能力告警（`Capabilities.rowCapabilityWarnings` 的 native 侧调用）。
+--
+-- 能力表与告警构造在 `Vunac.Base.Capabilities`，与 wasm 共用一份；这里只锁
+-- native 的接入：满档后所有内建家族都不报 `UN_TargetEffectUnavailable`；这里直接
+-- 构造带行标签的 `IrEntry` 覆盖行级告警路径。
+module Capability where
+
+import Base
+import Base.Data.List as List
+import Base.Data.String as String
+import Base.Effect.Core
+import Vuna.Ir.Model
+import Vuna.Target.Native.Plugin
+import Test.Case
+import Test.Env
+import Test.Expect
+
+-- | @name capability/problems
+export case_capability_problems : Test.Case.TestFn
+case_capability_problems = reportProblems problems
+
+reportProblems : List String -> Eff [TestActionOp, TestEnv] Unit
+reportProblems [] = pure MkUnit
+reportProblems (p :: rest) =
+  do
+    Test.Env.check (Test.Expect.expectTrue p False "")
+    reportProblems rest
+
+problems : List String
+problems = append (cleanTagProblem "stdin" stdinTag) (append cleanProblem nothingProblem)
+
+stdinTag : String
+stdinTag = "Base.Effect.Stdin.StdinOp"
+
+consoleTag : String
+consoleTag = "Base.Effect.Console.ConsoleOp"
+
+-- 可用家族：没有告警。
+cleanTagProblem : String -> String -> List String
+cleanTagProblem label tag =
+  if length (entryCapabilityWarnings "native" (programWith (Just [tag]))) == 0 then
+    []
+  else
+    [label ++ ": unexpected warning"]
+
+-- 可用家族：没有告警。
+cleanProblem : List String
+cleanProblem =
+  if length (entryCapabilityWarnings "native" (programWith (Just [consoleTag]))) == 0 then
+    []
+  else
+    ["clean: unexpected warning for ConsoleOp"]
+
+-- 非动作入口（没有行标签）：没有告警。
+nothingProblem : List String
+nothingProblem =
+  if length (entryCapabilityWarnings "native" (programWith Nothing)) == 0 then
+    []
+  else
+    ["value entry: unexpected warning"]
+
+programWith : Maybe (List String) -> IrProgram
+programWith tags =
+  IrProgram
+    emptyShared
+    (IrUnit [] [] False [] (Just (IrEntry (IrInt 0) "main" True (Just "runMain") [] (casesOf tags))))
+
+casesOf : Maybe (List String) -> List String
+casesOf Nothing = []
+casesOf (Just tags) = tags
+
+-- 只够构造入口的最小共享元数据：本用例不跑 build，字段只占位。
+emptyShared : IrShared
+emptyShared = IrShared [] Nothing False False False [] [] False False False False

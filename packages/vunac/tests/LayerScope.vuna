@@ -1,0 +1,77 @@
+-- LD-03：模块表不闭合（preloaded 装配）时，目标缺失的 import 边仍要按层判定；
+-- 目标不在任何已声明层里时无法从名字推归属，放行（防御分支）。
+module LayerScope where
+
+import Vunac.Frontend.Cst
+import Base
+import Base.Container.HashMap as HashMap
+import Vunac.Base.Check
+import Vunac.Frontend.Ast
+import Vunac.Frontend.Manifest
+import Vunac.Frontend.Packages.Pkg
+import Vunac.Loader.Layers
+import Vunac.Loader.Modules
+import Test.Case
+import Test.Env
+import Test.Expect
+
+-- | @name layer-scope/denied
+export case_layer_scope_denied : Test.Case.TestFn
+case_layer_scope_denied = check (expectTrue "denied" (denied) "")
+
+-- | @name layer-scope/allowed
+export case_layer_scope_allowed : Test.Case.TestFn
+case_layer_scope_allowed = check (expectTrue "allowed" (allowed) "")
+
+-- | @name layer-scope/outside-layers
+export case_layer_scope_outside_layers : Test.Case.TestFn
+case_layer_scope_outside_layers = check (expectTrue "outside-layers" (outsideLayers) "")
+
+-- L.A 不允许 import L.B，目标不在模块表里（模拟 preloaded 装配的缺失边）。
+denied : Bool
+denied =
+  case checkProjectLayers [deniedRoot] (mkProject ["L.B.Two"]) of
+    ErrC d => d.diagCode == "LD_LayerViolation"
+    OkC _ => False
+
+-- L.A 允许 L.B：同一缺失边放行。
+allowed : Bool
+allowed =
+  case checkProjectLayers [allowedRoot] (mkProject ["L.B.Two"]) of
+    OkC _ => True
+    ErrC _ => False
+
+-- 目标不在任何声明层里：归属不可判定，放行。
+outsideLayers : Bool
+outsideLayers =
+  case checkProjectLayers [deniedRoot] (mkProject ["Util"]) of
+    OkC _ => True
+    ErrC _ => False
+
+deniedRoot : Root
+deniedRoot =
+  Root "/p/lib" "/p" "p" (Just ["L.A", "L.B"]) [Layer "L.A" [] 0, Layer "L.B" [] 0] RootLib
+
+allowedRoot : Root
+allowedRoot =
+  Root "/p/lib" "/p" "p" (Just ["L.A", "L.B"]) [Layer "L.A" ["L.B"] 0, Layer "L.B" [] 0] RootLib
+
+emptyIndex : HashMap String (List ExportEntry)
+emptyIndex = HashMap.fromList []
+
+mkImport : String -> Import
+mkImport name = Import name False Nothing noNodeRef
+
+mkProject : List String -> Project
+mkProject imports =
+  Project
+    []
+    []
+    []
+    [Module "L.A.One" "p" (map mkImport imports) [] [] [] [] [] [] [] emptyIndex emptyFixityFacts False]
+    "p"
+    []
+    []
+    "main"
+    ""
+    emptyFixityFacts

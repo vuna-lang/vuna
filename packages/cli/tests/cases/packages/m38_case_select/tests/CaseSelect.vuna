@@ -1,0 +1,16 @@
+module CaseSelect where
+
+import Base
+import Base.Effect.Core
+import Test.Case
+import Test.Env
+import Test.Expect
+
+-- | 一条通过、一条故意失败：`--case` 选中的集合决定最终退出码。
+-- | @name case/pass
+export case_select_pass : Test.Case.TestFn
+case_select_pass = (check (expectTrue "pass" True ""))
+
+-- | @name case/fail
+export case_select_fail : Test.Case.TestFn
+case_select_fail = (check (expectTrue "fail" False "deliberate failure"))

@@ -1,0 +1,219 @@
+-- 多线程原语的宿主行为：spawn/join（含嵌套 / 重复 join / String 结果）、原子单元
+-- （fetchAdd 的 63-bit 回绕、exchange、CAS 成败）、互斥（lock/tryLock/unlock/withMutex）、
+-- 条件变量（signal 与 broadcast 唤醒全部等待者）。断言在末尾集中判定，失败打印 FAIL 并 exit 1。
+module Thread where
+
+import Base
+import Base.Data.Unit
+import Base.Effect.Core
+import Base.Thread as Thread
+import Test.Case
+import Test.Env
+import Test.Expect
+
+-- 断言失败时返回标签，成功返回空列表（末尾统一判定，避免每条断言都分叉）。
+problem : String -> Bool -> List String
+problem label ok = if ok then [] else [label]
+
+addMany : Atomic -> Int -> Int -> Eff [] Int
+addMany cell k n =
+  if n <= 0 then
+    pure 0
+  else
+    do
+      _ <- Thread.atomicFetchAdd cell k
+      addMany cell k (n - 1)
+
+bumpOnce : Atomic -> Eff [] Int
+bumpOnce r =
+  do
+    x <- Thread.atomicLoad r
+    _ <- Thread.atomicStore r (x + 1)
+    pure 0
+
+-- 每个线程在互斥保护下把共享单元加一，共 `n` 次。
+bumpLocked : Mutex -> Atomic -> Int -> Eff [] Int
+bumpLocked m r n =
+  if n <= 0 then
+    pure 0
+  else
+    do
+      _ <- Thread.withMutex m (bumpOnce r)
+      bumpLocked m r (n - 1)
+
+-- 持锁等待单元达到 1（fuel 只用于终止性检查；正常一次通知就返回）。
+waitForFlag : Nat -> Condvar -> Mutex -> Atomic -> Eff [] Int
+waitForFlag fuel c m r =
+  case fuel of
+    0 => pure 0
+    Succ k =>
+      do
+        x <- Thread.atomicLoad r
+        if x >= 1 then
+          pure 0
+        else
+          do
+            _ <- Thread.condWait c m
+            waitForFlag k c m r
+
+waitLocked : Condvar -> Mutex -> Atomic -> Eff [] Int
+waitLocked c m r =
+  do
+    _ <- Thread.lockMutex m
+    v <- waitForFlag 1024 c m r
+    _ <- Thread.unlockMutex m
+    pure v
+
+setAndBroadcast : Condvar -> Atomic -> Eff [] Int
+setAndBroadcast c r =
+  do
+    _ <- Thread.atomicStore r 1
+    Thread.condBroadcast c
+
+waitReady : Nat -> Atomic -> Condvar -> Mutex -> Atomic -> Eff [] Int
+waitReady fuel ready c m r =
+  case fuel of
+    0 => pure 0
+    Succ k =>
+      do
+        n <- Thread.atomicLoad ready
+        if n >= 2 then
+          Thread.withMutex m (setAndBroadcast c r)
+        else
+          do
+            _ <- Thread.yieldNow
+            waitReady k ready c m r
+
+broadcastWaiter : Atomic -> Condvar -> Mutex -> Atomic -> Eff [] Int
+broadcastWaiter ready c m r =
+  do
+    _ <- Thread.lockMutex m
+    _ <- Thread.atomicFetchAdd ready 1
+    v <- waitForFlag 4096 c m r
+    _ <- Thread.unlockMutex m
+    pure v
+
+setReady : Condvar -> Atomic -> Eff [] Int
+setReady c r =
+  do
+    _ <- Thread.atomicStore r 1
+    Thread.condSignal c
+
+markReady : Condvar -> Mutex -> Atomic -> Eff [] Int
+markReady c m r = Thread.withMutex m (setReady c r)
+
+nestedBody : Eff [] Int
+nestedBody =
+  do
+    inner <- Thread.spawn (pure 5)
+    x <- Thread.join inner
+    pure (x + 3)
+
+stringBody : Eff [] String
+stringBody =
+  do
+    _ <- pure 0
+    pure ("ab" ++ strFromInt 12 ++ "cd")
+
+awaitCount : Nat -> Atomic -> Int -> Eff [] Int
+awaitCount fuel cell n =
+  case fuel of
+    0 => pure 0
+    Succ k =>
+      do
+        v <- Thread.atomicLoad cell
+        if v >= n then
+          pure v
+        else
+          do
+            _ <- Thread.yieldNow
+            awaitCount k cell n
+
+-- | @name base-thread/primitives
+export case_base_thread_primitives : Test.Case.TestFn
+case_base_thread_primitives = checkCase
+
+checkCase : Eff [TestActionOp, TestEnv] Unit
+checkCase =
+  do
+    -- 1) 原子：exchange / CAS 成败 / store / fetchAdd 的 63-bit 回绕。
+    a <- Thread.newAtomic 10
+    o1 <- Thread.atomicExchange a 20
+    o2 <- Thread.atomicCompareExchange a 20 30
+    o3 <- Thread.atomicCompareExchange a 20 40
+    _ <- Thread.atomicStore a 5
+    v <- Thread.atomicLoad a
+    wrap <- Thread.newAtomic 4611686018427387903
+    _ <- Thread.atomicFetchAdd wrap 1
+    wv <- Thread.atomicLoad wrap
+    minInt <- pure (0 - 4611686018427387903 - 1)
+    -- 2) tryLock：持锁时失败、释放后成功。
+    m2 <- Thread.newMutex
+    _ <- Thread.lockMutex m2
+    held <- Thread.tryLockMutex m2
+    _ <- Thread.unlockMutex m2
+    freeNow <- Thread.tryLockMutex m2
+    _ <- Thread.unlockMutex m2
+    -- 3) 嵌套 spawn、String 结果、重复 join、4 个并发原子加。
+    nested <- Thread.spawn nestedBody
+    nv <- Thread.join nested
+    strT <- Thread.spawn stringBody
+    sv <- Thread.join strT
+    twice <- Thread.spawn (pure 42)
+    d1 <- Thread.join twice
+    d2 <- Thread.join twice
+    many <- Thread.newAtomic 0
+    c1 <- Thread.spawn (Thread.atomicFetchAdd many 1)
+    c2 <- Thread.spawn (Thread.atomicFetchAdd many 1)
+    c3 <- Thread.spawn (Thread.atomicFetchAdd many 1)
+    c4 <- Thread.spawn (Thread.atomicFetchAdd many 1)
+    _ <- Thread.join c1
+    _ <- Thread.join c2
+    _ <- Thread.join c3
+    _ <- Thread.join c4
+    mv <- Thread.atomicLoad many
+    id0 <- Thread.currentId
+    par <- Thread.parallelism
+    -- 4) 条件变量 broadcast：两个等待者都被唤醒。
+    m <- Thread.newMutex
+    cv <- Thread.newCondvar
+    ready <- Thread.newAtomic 0
+    flag <- Thread.newAtomic 0
+    bw1 <- Thread.spawn (broadcastWaiter ready cv m flag)
+    bw2 <- Thread.spawn (broadcastWaiter ready cv m flag)
+    _ <- waitReady 100000 ready cv m flag
+    s1 <- Thread.join bw1
+    s2 <- Thread.join bw2
+    -- 5) 互斥保护下的计数与原子累计。
+    counter <- Thread.newAtomic 0
+    m3 <- Thread.newMutex
+    b1 <- Thread.spawn (bumpLocked m3 counter 50)
+    b2 <- Thread.spawn (bumpLocked m3 counter 50)
+    _ <- Thread.join b1
+    _ <- Thread.join b2
+    locked <- Thread.atomicLoad counter
+    cell <- Thread.newAtomic 0
+    t0 <- Thread.spawn (addMany cell 1 100)
+    t1 <- Thread.spawn (addMany cell 2 100)
+    t2 <- Thread.spawn (addMany cell 3 100)
+    _ <- Thread.join t0
+    _ <- Thread.join t1
+    _ <- Thread.join t2
+    atomicTotal <- Thread.atomicLoad cell
+    -- 6) signal：单个等待者。
+    cond <- Thread.newCondvar
+    ready2 <- Thread.newAtomic 0
+    waiter <- Thread.spawn (waitLocked cond m ready2)
+    _ <- markReady cond m ready2
+    signalled <- Thread.join waiter
+    -- 7) detach：丢弃句柄后线程仍然完成；重复 detach 是 no-op。
+    detachedCell <- Thread.newAtomic 0
+    dt1 <- Thread.spawn (Thread.atomicFetchAdd detachedCell 1)
+    _ <- Thread.detach dt1
+    _ <- Thread.detach dt1
+    dt2 <- Thread.spawn (Thread.atomicFetchAdd detachedCell 1)
+    _ <- Thread.detach dt2
+    detachedTotal <- awaitCount 100000 detachedCell 2
+    let
+      bad = concatMap (\c => c) [problem "exchange" (o1 == 10), problem "cas-ok" (o2 == 20), problem "cas-fail" (o3 == 30), problem "store-load" (v == 5), problem "fetchAdd-wrap" (wv == minInt), problem "tryLock-held" (not held), problem "tryLock-free" freeNow, problem "nested" (nv == 8), problem "string-result" (strLength sv == 6), problem "double-join" (d1 == 42 && d2 == 42), problem "four-threads" (mv == 4), problem "currentId" (id0 >= 0), problem "parallelism" (par >= 1), problem "broadcast" (s1 == 0 && s2 == 0), problem "mutex-count" (locked == 100), problem "atomic-total" (atomicTotal == 600), problem "signal" (signalled == 0), problem "detach" (detachedTotal == 2)]
+    in check (expectTrue "base-thread" (bad == []) ("FAIL " ++ join " " bad))

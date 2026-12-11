@@ -1,0 +1,11 @@
+module Smoke where
+
+import Base
+import Base.Effect.Core
+import Test.Case
+import Test.Env
+import Test.Expect
+
+-- | @name smoke/ok
+export case_smoke_ok : Test.Case.TestFn
+case_smoke_ok = (check (expectTrue "ok" True ""))

@@ -1,7 +1,7 @@
--- | typed 模块的执行入口：wrapper 只 import typed 模块并调用本函数。
+-- | 模块 case 的执行入口：wrapper 只 import 模块 case并调用本函数。
 --
 -- 运行目录与选择条件都从环境读（`TMPDIR` / `VUNA_PKG_STATE` / `VUNA_BASE` /
--- `VUNA_TYPED_REPO` / `VUNA_TYPED_*`），因此 wrapper 源码与当次 run 的临时路径、过滤条件
+-- `VUNA_CASE_REPO` / `VUNA_CASE_*`），因此 wrapper 源码与当次 run 的临时路径、过滤条件
 -- 解耦，缓存二进制可以跨 run、跨 `--filter` / `--case` 复用。
 module Test.Harness where
 
@@ -25,15 +25,15 @@ import Test.RealHost
 import Test.Project
 import Test.Report
 
--- | 跑一个 typed 模块。
+-- | 跑一个 模块 case。
 --
 -- `caseKey` 只用于隔离本次 run 的临时目录；`casePrefix` 是模块 id，运行时给每条 inner
 -- case id 加 `"<模块 id>::"` 前缀，保证跨模块唯一，也让文件级 `--filter` 能命中模块内
 -- 全部 case。
-export runTypedModule : Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nFs FsOp r, Member nProcess ProcessOp r, Member nEnv EnvOp r => String -> String -> List Case -> Eff r String
-runTypedModule caseKey casePrefix cases =
+export runCaseModule : Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nFs FsOp r, Member nProcess ProcessOp r, Member nEnv EnvOp r => String -> String -> List Case -> Eff r String
+runCaseModule caseKey casePrefix cases =
   do
-    explain <- envFlag "VUNA_TYPED_EXPLAIN"
+    explain <- envFlag "VUNA_CASE_EXPLAIN"
     if explain then
       do
         _ <- printInnerCases casePrefix cases
@@ -41,10 +41,10 @@ runTypedModule caseKey casePrefix cases =
     else
       do
         env <- readRunEnv caseKey
-        filters <- envLines "VUNA_TYPED_FILTERS"
-        caseFilters <- envLines "VUNA_TYPED_CASES"
-        failFast <- envFlag "VUNA_TYPED_FAIL_FAST"
-        strictSkips <- envFlag "VUNA_TYPED_STRICT_SKIPS"
+        filters <- envLines "VUNA_CASE_FILTERS"
+        caseFilters <- envLines "VUNA_CASE_CASES"
+        failFast <- envFlag "VUNA_CASE_FAIL_FAST"
+        strictSkips <- envFlag "VUNA_CASE_STRICT_SKIPS"
         let
           caseMode = not (listEmpty caseFilters)
           innerFilters = if caseMode then caseFilters else filters
@@ -54,8 +54,8 @@ runTypedModule caseKey casePrefix cases =
           effective = if caseMode then opts else if listEmpty selected && not (listEmpty filters) then { defaultOpts | optsFailFast = failFast, optsStrictSkips = strictSkips } else opts
         if caseMode && listEmpty selected then
           do
-            -- `--case` 会选中作用域里的全部 typed 模块；没有命中的模块只告警，不算失败。
-            _ <- consoleEprint ("no typed case matched: " ++ join ", " caseFilters ++ "\n")
+            -- `--case` 会选中作用域里的全部 模块 case；没有命中的模块只告警，不算失败。
+            _ <- consoleEprint ("no module case matched: " ++ join ", " caseFilters ++ "\n")
             pure ""
         else
           do
@@ -88,7 +88,7 @@ printInnerCase prefix c =
 writeInnerResults : Member nFs FsOp r, Member nEnv EnvOp r => List CaseResult -> Eff r Unit
 writeInnerResults results =
   do
-    path <- envGetEnv "VUNA_TYPED_RESULTS"
+    path <- envGetEnv "VUNA_CASE_RESULTS"
     if path == "" then
       pure MkUnit
     else
@@ -101,17 +101,17 @@ writeInnerResults results =
 innerResultLine : CaseResult -> String
 innerResultLine r = "${resultIdOf r}\t${statusText (statusOf r)}\t${strFromInt (resultMsOf r)}"
 
--- | 读运行目录；`VUNA_TYPED_REPO` 由适配层注入，不再把路径烧进 wrapper 源码。
+-- | 读运行目录；`VUNA_CASE_REPO` 由适配层注入，不再把路径烧进 wrapper 源码。
 readRunEnv : Member n EnvOp r => String -> Eff r Env
 readRunEnv caseKey =
   do
     tmpBase <- envGetEnv "TMPDIR"
     storeEnv <- envGetEnv "VUNA_PKG_STATE"
     baseEnv <- envGetEnv "VUNA_BASE"
-    repoEnv <- envGetEnv "VUNA_TYPED_REPO"
+    repoEnv <- envGetEnv "VUNA_CASE_REPO"
     let
       tmpRoot = if tmpBase == "" then "/tmp" else tmpBase
-      tmp = "${tmpRoot}/typed-${caseKey}"
+      tmp = "${tmpRoot}/case-${caseKey}"
       store = if storeEnv == "" then "${tmpRoot}/store" else storeEnv
       repo = if repoEnv == "" then "." else repoEnv
     pure (mkEnv tmp store baseEnv repo)

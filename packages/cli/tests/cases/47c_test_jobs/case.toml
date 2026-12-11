@@ -54,28 +54,28 @@ exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/m38_test_jobs\" --filter Overlap -
 merge = true
 timeout = 300
 exit = 0
-out-contains = ["2 case(s), 0 failed, 0 skipped", "pass m38-test-jobs/typed/Typed/OverlapA.vuna", "pass m38-test-jobs/typed/Typed/OverlapB.vuna"]
+out-contains = ["2 case(s), 0 failed, 0 skipped", "pass m38-test-jobs/OverlapA.vuna", "pass m38-test-jobs/OverlapB.vuna"]
 
 [[observe]]
 exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/m38_test_jobs\" --filter Pure --jobs 2 --verbose 2>&1"]
 merge = true
 timeout = 300
 exit = 0
-out-contains = ["pass m38-test-jobs/typed/Typed/PureOne.vuna (", "total:"]
+out-contains = ["pass m38-test-jobs/PureOne.vuna (", "total:"]
 
 [[observe]]
 exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/m38_test_jobs/fail\" --jobs 2 2>&1"]
 merge = true
 timeout = 300
 exit = 1
-out-contains = ["fail m38-test-jobs-fail/typed/Typed/FailOne.vuna", "2 case(s), 1 failed, 0 skipped"]
+out-contains = ["fail m38-test-jobs-fail/FailOne.vuna", "2 case(s), 1 failed, 0 skipped"]
 
 [[observe]]
 exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/m38_test_jobs/fail\" --jobs 2 --fail-fast 2>&1"]
 merge = true
 timeout = 300
 exit = 1
-out-contains = ["fail m38-test-jobs-fail/typed/Typed/FailOne.vuna"]
+out-contains = ["fail m38-test-jobs-fail/FailOne.vuna"]
 
 [[observe]]
 exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/m38_test_jobs\" --jobs 0 2>&1"]
@@ -100,14 +100,14 @@ exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/test-m30\" --jobs 2 2>&1"]
 merge = true
 timeout = 300
 exit = 0
-out-contains = ["5 case(s), 0 failed, 0 skipped", "test-m30-member/typed/Typed/PureMember.vuna"]
+out-contains = ["5 case(s), 0 failed, 0 skipped", "test-m30-member/PureMember.vuna"]
 
 [[observe]]
 exec = ["sh", "-c", "C=\"$TMPDIR/unit-cache\"; \"$VUNA\" test \"$TMPDIR/m38_test_jobs\" --filter IoOne --cache-dir \"$C\" 2>&1"]
 merge = true
 timeout = 300
 exit = 0
-out-contains = ["pass m38-test-jobs/typed/Typed/IoOne.vuna"]
+out-contains = ["pass m38-test-jobs/IoOne.vuna"]
 
 [[observe]]
 exec = ["sh", "-c", "bin=$(find \"$TMPDIR/unit-cache/pkg-test\" -name vuna-test -type f | head -1); test -n \"$bin\"; stat -c %Y \"$bin\" >\"$TMPDIR/cache-mtime\"; sleep 1"]
@@ -129,7 +129,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "printf '\\n-- unrelated test file\\n' >>\"$TMPDIR/m38_test_jobs/tests/Typed/IoTwo.vuna\""]
+exec = ["sh", "-c", "printf '\\n-- unrelated test file\\n' >>\"$TMPDIR/m38_test_jobs/tests/IoTwo.vuna\""]
 merge = true
 timeout = 300
 exit = 0
@@ -148,7 +148,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "printf '\\n-- cache invalidation probe\\n' >>\"$TMPDIR/m38_test_jobs/tests/Typed/IoOne.vuna\""]
+exec = ["sh", "-c", "printf '\\n-- cache invalidation probe\\n' >>\"$TMPDIR/m38_test_jobs/tests/IoOne.vuna\""]
 merge = true
 timeout = 300
 exit = 0
@@ -167,27 +167,27 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" test \"$VUNA_SUITE_ROOT/packages/obs\" --pkg-tests-only --filter typed/Typed/Smoke --cache-dir \"$TMPDIR/typed-cache\" 2>&1"]
+exec = ["sh", "-c", "\"$VUNA\" test \"$VUNA_SUITE_ROOT/packages/obs\" --pkg-tests-only --filter Smoke --cache-dir \"$TMPDIR/case-cache\" 2>&1"]
 merge = true
 timeout = 300
 exit = 0
-out-contains = ["pass obs/typed/Typed/Smoke.vuna"]
+out-contains = ["pass obs/Smoke.vuna"]
 
 [[observe]]
-exec = ["sh", "-c", "bin=$(find \"$TMPDIR/typed-cache/pkg-test\" -name vuna-test -type f | head -1); test -n \"$bin\"; stat -c %Y \"$bin\" >\"$TMPDIR/typed-mtime\"; sleep 1"]
+exec = ["sh", "-c", "bin=$(find \"$TMPDIR/case-cache/pkg-test\" -name vuna-test -type f | head -1); test -n \"$bin\"; stat -c %Y \"$bin\" >\"$TMPDIR/case-mtime\"; sleep 1"]
 merge = true
 timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" test \"$VUNA_SUITE_ROOT/packages/obs\" --pkg-tests-only --filter typed/Typed/Smoke --cache-dir \"$TMPDIR/typed-cache\" 2>&1"]
+exec = ["sh", "-c", "\"$VUNA\" test \"$VUNA_SUITE_ROOT/packages/obs\" --pkg-tests-only --filter Smoke --cache-dir \"$TMPDIR/case-cache\" 2>&1"]
 merge = true
 timeout = 300
 exit = 0
 out-contains = ["1 case(s), 0 failed, 0 skipped"]
 
 [[observe]]
-exec = ["sh", "-c", "test \"$(stat -c %Y \"$(find \"$TMPDIR/typed-cache/pkg-test\" -name vuna-test -type f | head -1)\")\" = \"$(cat \"$TMPDIR/typed-mtime\")\""]
+exec = ["sh", "-c", "test \"$(stat -c %Y \"$(find \"$TMPDIR/case-cache/pkg-test\" -name vuna-test -type f | head -1)\")\" = \"$(cat \"$TMPDIR/case-mtime\")\""]
 merge = true
 timeout = 300
 exit = 0

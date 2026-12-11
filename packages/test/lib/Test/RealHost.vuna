@@ -132,7 +132,7 @@ readMaybeFile path =
     else
       pure ""
 
--- | 捕获 helper（suite runner 与 typed 宿主共用同一份 shell 正文）：`$1` 超时秒数、
+-- | 捕获 helper（suite runner 与 模块 case 宿主共用同一份 shell 正文）：`$1` 超时秒数、
 -- `$2`/`$3` 输出文件、`$4` stdin 文件（`-` = 不重定向）、`$5` 合并标志，其余为命令 argv；
 -- `timeout` 的退出码原样透传。有 `timeout` 时收到 INT / TERM 把信号转给它的进程组，再等它退出。
 export captureHelper : String

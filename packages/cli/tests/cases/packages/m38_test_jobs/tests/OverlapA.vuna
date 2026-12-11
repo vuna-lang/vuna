@@ -1,0 +1,23 @@
+module OverlapA where
+
+import Base
+import Base.Data.Unit
+import Base.Effect.Core
+import Base.Effect.Clock
+import Test.Case
+import Test.Env
+import Test.Expect
+
+sleepMicros : Int -> Eff [ClockOp] Int
+sleepMicros n = clockSleepMicros n
+
+-- | @name overlap/a
+export case_overlap_a : Test.Case.TestFn
+case_overlap_a =
+  (
+    do
+      _ <- hostPrint "START-A\n"
+      _ <- runScoped (scope (sleepMicros 3000000))
+      _ <- hostPrint "END-A\n"
+      pure MkUnit
+  )

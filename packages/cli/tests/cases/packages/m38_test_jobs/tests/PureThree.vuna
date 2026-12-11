@@ -1,0 +1,12 @@
+module PureThree where
+
+import Base
+import Base.Data.Unit
+import Base.Effect.Core
+import Test.Case
+import Test.Env
+import Test.Expect
+
+-- | @name pure/ok
+export case_pure_ok : Test.Case.TestFn
+case_pure_ok = (check (expectTrue "ok" True ""))
