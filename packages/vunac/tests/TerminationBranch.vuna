@@ -1,0 +1,78 @@
+-- 分支路径是站点之间「互斥 / 顺序」的唯一依据：根位置是空序列，`EIf` 的 then / else
+-- 与 `case` 的 alt 各追一段。本模块锁住路径本身与「前缀 ⟺ 不互斥」的判据。
+module TerminationBranch where
+
+import Base
+import Base.Container.HashMap as HashMap
+import Vunac.Frontend.Ast
+import Vunac.Elab.Termination.Visit
+import Test.Case
+import Test.Env
+import Test.Expect
+
+-- | @name termination-branch/if-paths
+export case_termination_branch_if_paths : Test.Case.TestFn
+case_termination_branch_if_paths =
+  check (expectTrue "if-paths" (sameBranches [[], [0], [1]] (branchesOf ifProbeBody)) "")
+
+-- | @name termination-branch/case-paths
+export case_termination_branch_case_paths : Test.Case.TestFn
+case_termination_branch_case_paths =
+  check (expectTrue "case-paths" (sameBranches [[0], [1]] (branchesOf caseProbeBody)) "")
+
+-- | @name termination-branch/prefix-exclusive
+export case_termination_branch_prefix_exclusive : Test.Case.TestFn
+case_termination_branch_prefix_exclusive = check (expectTrue "prefix-exclusive" exclusiveOk "")
+
+-- 根位置的调用与任一分支内的调用是顺序关系；兄弟分支之间才是互斥，嵌套位置与它的
+-- 祖先位置不互斥。
+exclusiveOk : Bool
+exclusiveOk =
+  not (mutuallyExclusive [] [0])
+    && not (mutuallyExclusive [] [1])
+    && mutuallyExclusive [0] [1]
+    && mutuallyExclusive [1] [0]
+    && not (mutuallyExclusive [0] [0]) && not (mutuallyExclusive [0] [0, 0])
+
+-- `if p then f x else f x` 后跟 `f x`：三处调用的路径分别是 [0] / [1] / []。
+ifProbeBody : Expr
+ifProbeBody =
+  EDo
+    [DExpr (EIf (EVar "p" ref) (EApp (EVar "f" ref) [EVar "x" ref] ref) (EApp (EVar "f" ref) [EVar "x" ref] ref) ref) ref, DExpr (EApp (EVar "f" ref) [EVar "x" ref] ref) ref]
+    ref
+
+-- `case s of A => f x; B => f x`：两处调用的路径是 [0] / [1]。
+caseProbeBody : Expr
+caseProbeBody =
+  ECase
+    (EVar "s" ref)
+    [Alt (PCon "A" [] ref) (EApp (EVar "f" ref) [EVar "x" ref] ref) ref, Alt (PCon "B" [] ref) (EApp (EVar "f" ref) [EVar "x" ref] ref) ref]
+    ref
+
+branchesOf : Expr -> List (List Int)
+branchesOf body = map branchOfSite (siteCollect ["f"] [] [] (defTblOf body) (HashMap.fromList []))
+
+branchOfSite : Site -> List Int
+branchOfSite s = s.siteBranch
+
+defTblOf : Expr -> HashMap String (List (List Pat, Expr))
+defTblOf body = HashMap.fromList [("f", [([], body)])]
+
+sameBranches : List (List Int) -> List (List Int) -> Bool
+sameBranches expected actual =
+  length expected == length actual && allPresent expected actual && allPresent actual expected
+
+allPresent : List (List Int) -> List (List Int) -> Bool
+allPresent [] _ = True
+allPresent (x :: rest) ys = mem x ys && allPresent rest ys
+
+isBranchPrefix : List Int -> List Int -> Bool
+isBranchPrefix [] _ = True
+isBranchPrefix _ [] = False
+isBranchPrefix (x :: xs) (y :: ys) = x == y && isBranchPrefix xs ys
+
+mutuallyExclusive : List Int -> List Int -> Bool
+mutuallyExclusive a b = not (isBranchPrefix a b) && not (isBranchPrefix b a)
+
+ref : NodeRef
+ref = noNodeRef
