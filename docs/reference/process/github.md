@@ -199,10 +199,11 @@ milestone，并按 draft / ready 推进关联 issue 的原生 status。关联 is
    - labels：PR 上从标题前缀（缺失时用关联 issue 的 issue type）得到 `type:*`，并从 diff
      判 `seed`；`merge_group` 上从 `head_ref` 里的组头 PR 取 type。路径维度不在这里算：
      plan 的 `--changed` 用包图派生 area 与受影响包。这一步只做 git 与 gh 读操作，不装 Nix。
-   - build：构建本 commit 的工具链并推 Cachix（命中时约 15 s）。
+   - build：`nix build .#prewarm` 预建本 commit 的工具链并推 Cachix（命中时约 15 s）。
    - plan：`verify plan --profile pr|merge|main|nightly --json` 写出 `plan.json`，CI 从
      `plan.json` 派生执行 matrix；fast 项合成一个 `core` job，其余每项一个 job。`plan.json`
-     写进 step summary。
+     写进 step summary。这一步只读 git 与 `checks/` 登记表，用 `nix run .#vuna-dev` 直接跑，
+     不进 `.#check` devShell（后者会拉 gdb / node 等工具闭包并建两个调试入口）。
 2. `run`：按 matrix 执行，每项用自己的 `refs` 与片内并发；不重新选择。
 3. `gate`：不装 Nix、不跑检查，只聚合 `plan` / `run` 的结论。required check 是
    **`verify / gate`**；plan 失败、任一 run 失败都会让它失败，空计划允许 `run` skipped。
@@ -221,16 +222,17 @@ nix develop .#check -c vuna test --profile merge --changed origin/main --label t
 ## 二进制缓存
 
 公开 Cachix 缓存 `vuna-lang`（OSS 免费档 5 GB，满额按 LRU 淘汰旧代）。它只承担本仓的
-工具链产物：`.#prewarm`（seed、编译器、各插件、`vuna` 捆绑包；定时构建还推 native 编译器），
-写入者是 `build` job（`_verify.yml`，所有事件）。
+工具链产物：`.#prewarm`（seed、编译器、各插件、`vuna-builtin-artifact` / `vuna-native-ir`
+两个调试入口、`vuna` 捆绑包；定时构建还推 native 编译器），
+写入者是 `plan` job（`_verify.yml`，所有事件）。
 
 - 第三方工具闭包（ocaml / gcc / node / git …）直接从 `cache.nixos.org` 取，不另设 GHA
   store 缓存：实测从 cache.nixos.org 冷取与恢复 477 MB 的 GHA 存档总耗时相当
   （8–14s vs 9–12s），恢复还要多付解压与 store 注册，净亏约 7–10s/job。
-- 工具链每个事件只建一次：PR / `merge_group` 由 `verify.yml` 的 `prepare` 建，main push /
-  定时 / 手动由 `verify.yml` 的 `build` 建；同事件的 `pr` / `suite` 都 `needs` 它，从
+- 工具链每个事件只建一次：`plan` job 的预热步骤构建并推 Cachix（PR / `merge_group` /
+  main push / 定时 / 手动都在这里）；`run` 的每个 matrix job 都 `needs: plan`，从
   substituter 取，不再各自预热。
-- fork PR 拿不到 secret，写不进缓存：`build` 仍会建一次，各 job 按 `prewarm: true` 兜底。
+- fork PR 拿不到 secret，写不进缓存：`plan` 仍会建一次，`run` 的每个 job 也各自重编。
 - 本地（维护者）：`scripts/github/pr.sh open` 在 push 前检查 `.#prewarm`，缺则本地构建并推缓存；
   手动更新分支用 `scripts/github/pr.sh warm`。没有 `cachix` / 写 token 时自动跳过，不影响开 PR。
 - `drvPath` 只依赖源码树，所以 PR head 与 rebase 后的 `merge_group` 树相同时直接命中同一批
@@ -369,7 +371,7 @@ scripts/github/merge-queue.sh status
 ## 故障
 
 - `verify / gate` 一直 Expected：确认 `verify.yml` 在当前分支已生效，且
-  `prepare` job 有结论；首次上线时先在测试 PR 上确认实际 check 名，再写进 ruleset。
+  `plan` / `run` job 有结论；首次上线时先在测试 PR 上确认实际 check 名，再写进 ruleset。
 - `gates` 选错检查：先在本地跑 `nix develop .#check -c vuna test --profile pr --plan --changed origin/main`，
   再看 `type:*` 与 diff 是否符合作者意图；`code` / `c:<pkg>` 等展示标签不参与选择。
 - PR 一直 `BEHIND`：正常；合并队列会在最新 main 上重新验证，不要 rebase。
