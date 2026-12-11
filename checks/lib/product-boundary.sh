@@ -4,6 +4,8 @@
 # `vuna-dev …` 是仓库专用独立命令，实现与命令表在独立包 `packages/dev`（二进制
 # `vuna-dev`）。产品侧（`packages/cli` / `packages/toolchain`）不得 import 开发命名空间
 # 的任何模块，也不把 `vuna-dev` 放进产品插件发现路径——边界已经是包边界。
+#
+# 一次 `grep -rl` 找出违规文件，不逐文件起进程。
 set -eu
 export LC_ALL=C
 
@@ -23,10 +25,11 @@ report() {
 [ -f packages/dev/lib/Vuna/Dev/Wiring.vuna ] || report "missing packages/dev/lib/Vuna/Dev/Wiring.vuna"
 
 # 产品侧（入口 + 工具链）不得 import 开发命名空间。
-for f in $(find packages/cli/lib packages/cli/app packages/toolchain/lib packages/toolkit/lib packages/json/lib packages/fmt/lib packages/lint/lib packages/lsp/lib packages/repl/lib -name '*.vuna'); do
-  if grep -q '^import Vuna\.Dev\.' "$f"; then
-    report "$f imports a Vuna.Dev.* module (dev commands live in packages/dev)"
-  fi
+for f in $(grep -rlE '^import Vuna\.Dev\.' --include='*.vuna' \
+  packages/cli/lib packages/cli/app packages/toolchain/lib packages/toolkit/lib \
+  packages/json/lib packages/fmt/lib packages/lint/lib packages/lsp/lib packages/repl/lib \
+  2>/dev/null | sort); do
+  report "$f imports a Vuna.Dev.* module (dev commands live in packages/dev)"
 done
 
 # 开发命令只登记在独立的 dev 命令表里。
