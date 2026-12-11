@@ -21,6 +21,8 @@ import Vunac.Base.Diagnostic.Codec
 import Vunac.Driver.Compile
 import Vunac.Driver.Dt.Check
 import Vunac.Driver.Dt.Load
+import Vunac.Core.Term
+import Vunac.Elab.Types
 import Vunac.Frontend.Packages.Pkg
 import Vunac.Lowering.Program
 import Vuna.Ir.Codec
@@ -95,11 +97,20 @@ compileBackendWithObs level ctx target entry printResult outDir forceObs =
     case checked of
       ErrC e => pure (ErrC e)
       OkC pair =>
-        let
-          pkg = secondOf pair
-        in case lowerProgramCheckedOf pkg.checkedProgram.dtProgDatas pkg.checkedProgram.dtProgDefs pkg.checkedProgram.dtProgGlobals of
-          ErrC e => pure (ErrC e)
-          OkC program => dispatch level target (forceObsProgram forceObs program) printResult outDir
+        do
+          assembly <- envGetEnv "VUNA_IR_ASSEMBLY"
+          let
+            pkg = secondOf pair
+            lowered = lowerProgramForCodegen (assembly == "0") pkg.checkedProgram.dtProgDatas pkg.checkedProgram.dtProgDefs pkg.checkedProgram.dtProgGlobals
+          case lowered of
+            ErrC e => pure (ErrC e)
+            OkC program => dispatch level target (forceObsProgram forceObs program) printResult outDir
+
+-- | codegen 的 lowering 入口：默认模块级装配，`useWhole` 保留整程序单单元路径作对拍开关。
+export lowerProgramForCodegen : Bool -> List DtData -> List DtDef -> List (String, Term) -> Check IrProgram
+lowerProgramForCodegen True datas defs globals = lowerProgramCheckedOf datas defs globals
+lowerProgramForCodegen False datas defs globals =
+  Vunac.Base.Check.bind (mkLwEnv datas defs globals "") (\env => lowerModulesProgramOf env)
 
 forceObsProgram : Bool -> IrProgram -> IrProgram
 forceObsProgram False p = p

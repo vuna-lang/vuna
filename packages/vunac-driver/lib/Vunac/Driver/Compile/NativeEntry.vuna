@@ -11,7 +11,6 @@ import Vunac.Driver.Dt.Load
 import Vunac.Driver.NativeBuild
 import Vunac.Frontend.Packages.Pkg
 import Vunac.Driver.Target
-import Vunac.Lowering.Program
 import Vuna.Ir.PassTable
 import Base.Effect.Fs as EffFs
 import Base.Effect.Env as EffEnv
@@ -30,17 +29,19 @@ compileTestWrapper ctx entry outDir name =
     case checkedR of
       ErrC e => pure (ErrC e)
       OkC pair =>
-        let
-          checked = secondOf pair
-          program = checked.checkedProgram
-        in case lowerProgramCheckedOf program.dtProgDatas program.dtProgDefs program.dtProgGlobals of
-          ErrC e => pure (ErrC e)
-          OkC irProgram =>
-            do
-              r <- runNativeBackend Opt2 irProgram False outDir
-              case r of
-                ErrC e => pure (ErrC e)
-                OkC files =>
-                  do
-                    _ <- fsWriteFile "${outDir}/build.sh" $ nativeBuildScript name $ firstOf files
-                    pure (OkC (length (firstOf files), checked.checkedWarnings))
+        do
+          assembly <- envGetEnv "VUNA_IR_ASSEMBLY"
+          let
+            checked = secondOf pair
+            program = checked.checkedProgram
+          case lowerProgramForCodegen (assembly == "0") program.dtProgDatas program.dtProgDefs program.dtProgGlobals of
+            ErrC e => pure (ErrC e)
+            OkC irProgram =>
+              do
+                r <- runNativeBackend Opt2 irProgram False outDir
+                case r of
+                  ErrC e => pure (ErrC e)
+                  OkC files =>
+                    do
+                      _ <- fsWriteFile "${outDir}/build.sh" $ nativeBuildScript name $ firstOf files
+                      pure (OkC (length (firstOf files), checked.checkedWarnings))
