@@ -158,6 +158,12 @@ export data TcError(..) : Nat -> Type where
   DeriveNotEnumerable : String -> TcError 1
   -- 入口行的内建宿主效应用了非 `default` 的显式实例名：entry 只预装默认实例。
   EntryInstanceNotDefault : String -> TcError 1
+  -- `metric` 声明：同一类型只能有一个；目标必须在本模块且是 data/record/newtype；
+  -- `field` / `sum` 的字段必须真实存在。
+  MetricDuplicate : String -> TcError 1
+  MetricForeignType : String -> TcError 1
+  MetricBadField : String -> String -> TcError 2
+  MetricMisplaced : String -> TcError 1
 
 -- ---------------------------------------------------------------
 -- 码集：与 `TcError` 构造子一一对应的闭合枚举（构造子名就是码文本）。
@@ -279,6 +285,10 @@ data TcCode : Type where
   TC_DeriveUnsupportedKind : TcCode
   TC_DeriveNotEnumerable : TcCode
   TC_EntryInstanceNotDefault : TcCode
+  TC_MetricDuplicate : TcCode
+  TC_MetricForeignType : TcCode
+  TC_MetricBadField : TcCode
+  TC_MetricMisplaced : TcCode
 deriving (Show, Enumerate)
 
 -- ---------------------------------------------------------------
@@ -348,6 +358,10 @@ tcCodeOf (InstanceUnknownMethod _) = TC_InstanceUnknownMethod
 tcCodeOf (InstanceDuplicateMethod _) = TC_InstanceDuplicateMethod
 tcCodeOf (NeedsTwoArgs _) = TC_NeedsTwoArgs
 tcCodeOf (NoInstanceFound _) = TC_NoInstanceFound
+tcCodeOf (MetricDuplicate _) = TC_MetricDuplicate
+tcCodeOf (MetricForeignType _) = TC_MetricForeignType
+tcCodeOf (MetricBadField _ _) = TC_MetricBadField
+tcCodeOf (MetricMisplaced _) = TC_MetricMisplaced
 tcCodeOf (InstanceSearchExhausted _) = TC_InstanceSearchExhausted
 tcCodeOf (InterpNoInstance _) = TC_InterpNoInstance
 tcCodeOf (NotExhaustive _) = TC_NotExhaustive
@@ -483,6 +497,10 @@ tcTemplate TC_InstanceDuplicateMethod =
   "instance declares method <0> more than once (same method, two spellings)"
 tcTemplate TC_NeedsTwoArgs = "<0> needs exactly two arguments"
 tcTemplate TC_NoInstanceFound = "no instance found for <0>"
+tcTemplate TC_MetricDuplicate = "duplicate metric declaration for <0>"
+tcTemplate TC_MetricForeignType = "metric target <0> is not declared in this module"
+tcTemplate TC_MetricBadField = "metric field <1> is not a field of <0>"
+tcTemplate TC_MetricMisplaced = "metric target <0> is not a data/record/newtype"
 tcTemplate TC_InstanceSearchExhausted =
   "instance search gave up on <0>: recursion budget exhausted (not a missing instance)"
 tcTemplate TC_InterpNoInstance =
@@ -624,6 +642,10 @@ tcDesc TC_InstanceUnknownMethod = "instance 含未知的类型类方法"
 tcDesc TC_InstanceDuplicateMethod = "instance 重复声明同一类型类方法（两种写法）"
 tcDesc TC_NeedsTwoArgs = "需要恰好两个实参"
 tcDesc TC_NoInstanceFound = "找不到实例"
+tcDesc TC_MetricDuplicate = "同一类型的 metric 声明重复"
+tcDesc TC_MetricForeignType = "metric 目标类型不在本模块"
+tcDesc TC_MetricBadField = "metric 引用的字段不存在"
+tcDesc TC_MetricMisplaced = "metric 目标不是 data / record / newtype"
 tcDesc TC_InstanceSearchExhausted = "实例搜索递归预算耗尽，不是缺实例"
 tcDesc TC_InterpNoInstance = "插值缺少 Interp 或 Show 实例"
 tcDesc TC_NotExhaustive = "case 覆盖性不足：缺少分支"

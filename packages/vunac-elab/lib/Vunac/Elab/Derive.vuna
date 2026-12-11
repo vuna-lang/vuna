@@ -108,6 +108,7 @@ collectDerivings all (d :: rest) =
     DFun _ _ _ _ => collectDerivings all rest
     DClass _ _ _ _ _ => collectDerivings all rest
     DInstance _ _ _ _ => collectDerivings all rest
+    DMetric _ _ _ => collectDerivings all rest
 
 -- | record 的派生骨架——字段箭头（不含族参数 Pi）+ 返回记录类型；构造子名 = record 名。
 recordCtorOf : String -> List String -> List Field -> NodeRef -> Ctor

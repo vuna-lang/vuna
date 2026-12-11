@@ -125,6 +125,7 @@ declValueNames d =
     DData _ _ _ _ _ _ _ _ _ _ => []
     DRecord _ _ _ _ _ _ _ => []
     DClass _ _ _ _ _ => []
+    DMetric _ _ _ => []
 
 -- 值命名空间：DFun / 签名 / 实例名。
 valueNamesOf : List Decl -> List String
@@ -148,6 +149,7 @@ ctorCandsOf (d :: rest) =
     DFun _ _ _ _ => ctorCandsOf rest
     DClass _ _ _ _ _ => ctorCandsOf rest
     DInstance _ _ _ _ => ctorCandsOf rest
+    DMetric _ _ _ => ctorCandsOf rest
 
 -- | 解析期命名空间（`release` 决定 assert/todo 拒绝检查是否生效；
 -- `modules` 用来建「模块名 → 模块」表，解析每个引用时不再线性扫模块表；
@@ -393,6 +395,7 @@ ctorTargetInDecls mname famTarget base (d :: rest) =
     DFun _ _ _ _ => ctorTargetInDecls mname famTarget base rest
     DClass _ _ _ _ _ => ctorTargetInDecls mname famTarget base rest
     DInstance _ _ _ _ => ctorTargetInDecls mname famTarget base rest
+    DMetric _ _ _ => ctorTargetInDecls mname famTarget base rest
 
 -- | 构造子列表里是否有该短名。
 anyCtorNamed : String -> List Ctor -> Bool
@@ -1306,6 +1309,15 @@ resolveDataDeriving modules label prefix ns imports dname name =
   else
     resolveTypeName modules label prefix ns imports name
 
+-- metric 的目标类型名：本模块的类型走 `resolveTypeName` 得到规范名；其余保持原名，
+-- 由 Elab 报 `TC_MetricForeignType`（这里不能落 `RN_UnknownType`）。
+resolveMetricTypeName : List Module -> String -> String -> Namespaces -> List Import -> String -> Check String
+resolveMetricTypeName modules label prefix ns imports name =
+  if HashMap.member name ns.nsTypeSet then
+    resolveTypeName modules label prefix ns imports name
+  else
+    OkC name
+
 resolveTypeName : List Module -> String -> String -> Namespaces -> List Import -> String -> Check String
 resolveTypeName modules label prefix ns imports name =
   if HashMap.member name ns.nsTypeSet then
@@ -1563,6 +1575,10 @@ resolveDecl modules label prefix ns imports d =
       Vunac.Base.Check.bind
         (Vunac.Base.Check.traverse (\cx => resolveConstraintExpr modules label prefix ns imports cx) ctxE)
         (\ctx2 => Vunac.Base.Check.bind (resolveTypeExpr resolveFuelBound modules label prefix ns imports head) (\head2 => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (resolveInstanceMethod modules label prefix ns imports) methods) (\ms => OkC (DInstance ctx2 head2 ms sp))))
+    DMetric name kind sp =>
+      Vunac.Base.Check.bind
+        (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveMetricTypeName modules label prefix ns imports name))
+        (\n => OkC (DMetric n kind sp))
     DSig name ctx ty sp =>
       Vunac.Base.Check.bind
         (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName ns label prefix name))

@@ -181,10 +181,23 @@ data DeclTag : Type where
   DeclTagRecord : DeclTag
   DeclTagClass : DeclTag
   DeclTagInstance : DeclTag
+  DeclTagMetric : DeclTag
 deriving (Eq, Enumerate)
 
 declTags : List DeclTag
 declTags = allValues
+
+data MetricKindTag : Type where
+  MetricKindTagStruct : MetricKindTag
+  MetricKindTagField : MetricKindTag
+  MetricKindTagSum : MetricKindTag
+  MetricKindTagSize : MetricKindTag
+  MetricKindTagIndex : MetricKindTag
+  MetricKindTagOpaque : MetricKindTag
+deriving (Eq, Enumerate)
+
+metricKindTags : List MetricKindTag
+metricKindTags = allValues
 
 data ExportItemTag : Type where
   ExportItemTagBare : ExportItemTag
@@ -241,6 +254,15 @@ encDataKind DataNewtype acc = encTagAt dataKindTags DataKindTagNewtype acc
 encDataStyle : DataStyle -> List String -> List String
 encDataStyle DataFull acc = encTagAt dataStyleTags DataStyleTagFull acc
 encDataStyle DataCompact acc = encTagAt dataStyleTags DataStyleTagCompact acc
+
+-- | metric 形态：tag 来自 `metricKindTags`；`field` / `sum` 带字段名载荷。
+encMetricKind : MetricKind -> List String -> List String
+encMetricKind MetricStruct acc = encTagAt metricKindTags MetricKindTagStruct acc
+encMetricKind (MetricField f) acc = encTagAt metricKindTags MetricKindTagField $ encStr f acc
+encMetricKind (MetricSum fs) acc = encTagAt metricKindTags MetricKindTagSum $ encStrList fs acc
+encMetricKind MetricSize acc = encTagAt metricKindTags MetricKindTagSize acc
+encMetricKind MetricIndex acc = encTagAt metricKindTags MetricKindTagIndex acc
+encMetricKind MetricOpaque acc = encTagAt metricKindTags MetricKindTagOpaque acc
 
 -- | 可选 quantity：`0` / `1<qty>`（前缀在值之前）。
 encMaybeQty : Maybe Qty -> List String -> List String
@@ -499,6 +521,8 @@ encDecl (DClass name params supers methods _) acc =
     (encStr name $ encClassParamList params $ encExprList supers $ encClassMethodList methods acc)
 encDecl (DInstance ctxE head methods _) acc =
   encTagAt declTags DeclTagInstance $ encExprList ctxE $ encExpr head $ encDecls methods acc
+encDecl (DMetric name kind _) acc =
+  encTagAt declTags DeclTagMetric $ encStr name $ encMetricKind kind acc
 
 -- ---------------------------------------------------------------
 -- 解码（roundtrip 自检用；要求恰好消费完）
@@ -544,6 +568,24 @@ decDataStyle fuel bytes =
             Nothing => Nothing
             Just DataStyleTagFull => Just (DataFull, b1)
             Just DataStyleTagCompact => Just (DataCompact, b1)
+      )
+
+-- | 解析 metric 形态：tag 落回 `metricKindTags`。
+decMetricKind : Int -> Cur -> Maybe (MetricKind, Cur)
+decMetricKind fuel bytes =
+  if fuel <= 0 then
+    Nothing
+  else
+    thenPair (decTag fuel bytes) (
+        \tag, b1 =>
+          case tagOfIndex metricKindTags tag of
+            Nothing => Nothing
+            Just MetricKindTagStruct => Just (MetricStruct, b1)
+            Just MetricKindTagField => thenPair (decStr (fuel - 1) b1) (\f, b2 => Just (MetricField f, b2))
+            Just MetricKindTagSum => thenPair (decList decStr (fuel - 1) b1) (\fs, b2 => Just (MetricSum fs, b2))
+            Just MetricKindTagSize => Just (MetricSize, b1)
+            Just MetricKindTagIndex => Just (MetricIndex, b1)
+            Just MetricKindTagOpaque => Just (MetricOpaque, b1)
       )
 
 -- | 解析 `InterpPart`：tag 落回 `interpPartTags` 再穷尽匹配。
@@ -722,6 +764,7 @@ decDecl fuel bytes =
             Just DeclTagRecord => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decList decStr (fuel - 1) b2) (\v2, b3 => thenPair (decList decField (fuel - 1) b3) (\v3, b4 => thenPair (decList decStr (fuel - 1) b4) (\v4, b5 => thenPair (decBool (fuel - 1) b5) (\v5, b6 => thenPair (decBool (fuel - 1) b6) (\v6, b7 => Just (DRecord v1 v2 v3 v4 v5 v6 noNodeRef, b7)))))))
             Just DeclTagClass => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decList decClassParam (fuel - 1) b2) (\v2, b3 => thenPair (decExprList (fuel - 1) b3) (\vsup, bsup => thenPair (decList decClassMethod (fuel - 1) bsup) (\v3, b4 => Just (DClass v1 v2 vsup v3 noNodeRef, b4)))))
             Just DeclTagInstance => thenPair (decExprList (fuel - 1) b1) (\v1, b2 => thenPair (decExpr (fuel - 1) b2) (\v2, b3 => thenPair (decDecls (fuel - 1) b3) (\v3, b4 => Just (DInstance v1 v2 v3 noNodeRef, b4))))
+            Just DeclTagMetric => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decMetricKind (fuel - 1) b2) (\v2, b3 => Just (DMetric v1 v2 noNodeRef, b3)))
       )
 
 -- | 解析一条绑定（`ELet` / do-`let`）；身份不进编码，解码用 `noNodeRef`。

@@ -218,6 +218,7 @@ declSigText decls (DFun name pats body sp) =
     "" => name
     sig => "${name} : ${sig}"
 declSigText decls (DInstance ctxE head methods sp) = ""
+declSigText decls (DMetric name kind sp) = "metric ${name}"
 
 -- | 内部：一个模块的全部符号（顶层声明 + 各自成员）。
 symbolsOfModule : String -> List Decl -> DocTable -> List Sym
@@ -288,6 +289,7 @@ symbolsOfDecl sMod decls table d =
           col
       ]
     DInstance _ctxE _head _methods _sp => []
+    DMetric _name _kind _sp => []
 
 -- | 内部：`data` 的构造子符号（种类 `ctor`，行/列取构造子自身位置）。
 ctorSymbols : String -> String -> List Ctor -> DocTable -> List Sym
@@ -377,6 +379,7 @@ refsInDecl sMod (DClass name params supers methods sp) acc =
   refsInMethods sMod methods $ refsInExprs sMod supers $ refsInParamKinds sMod params acc
 refsInDecl sMod (DInstance ctxE head methods sp) acc =
   refsInDeclsGo sMod methods (refsInExprGo sMod head acc)
+refsInDecl sMod (DMetric name kind sp) acc = acc
 
 -- | 内部：class 参数 kind 里的引用。
 refsInParamKinds : String -> List ClassParam -> List Ref -> List Ref

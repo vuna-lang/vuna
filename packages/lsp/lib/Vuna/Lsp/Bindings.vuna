@@ -425,6 +425,7 @@ declTopName (DSig name ctx ty sp) = name
 declTopName (DFun name pats body sp) = name
 declTopName (DAxiom name ty sp) = name
 declTopName (DInstance ctxE head methods sp) = ""
+declTopName (DMetric name kind sp) = ""
 
 -- | 内部：成员的 doc，键是 `parent\tmember`，按名字后缀查（同一模块里构造子名唯一；
 -- 字段 / 方法重名时取第一个命中的父类型，hover / 补全只需要一段说明）。
@@ -850,6 +851,7 @@ declCtorDomains (d :: rest) name =
     DFun _ _ _ _ => declCtorDomains rest name
     DClass _ _ _ _ _ => declCtorDomains rest name
     DInstance _ _ _ _ => declCtorDomains rest name
+    DMetric _ _ _ => declCtorDomains rest name
 
 -- | 内部：在 `data` 的构造子表里按名字取参数 domain。
 ctorDomainsIn : String -> List Ctor -> Maybe (List Expr)
@@ -908,6 +910,7 @@ fieldTypeOf (d :: rest) recName wanted =
     DFun _ _ _ _ => fieldTypeOf rest recName wanted
     DClass _ _ _ _ _ => fieldTypeOf rest recName wanted
     DInstance _ _ _ _ => fieldTypeOf rest recName wanted
+    DMetric _ _ _ => fieldTypeOf rest recName wanted
 
 -- | 内部：在字段表里按名字取类型。
 fieldTypeIn : String -> List Field -> Maybe Expr

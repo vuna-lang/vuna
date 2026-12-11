@@ -144,6 +144,7 @@
 | `newtype` | `newtype UserId = MkUserId Int` | 位置透明包装：单构造子、单运行时字段；类型别名 + 构造 / 模式恒等 | `Elab.Representation`、[records.md](records.md) |
 | `record` | `record Tagged a b where value : a` | 名义类型 + 合成位置构造子；字段访问 / 更新 / 模式都按字段表；恒装箱 | `Elab.Records`、[records.md](records.md) |
 | 派生 | `deriving (Show, Eq)` / `deriving (Enumerate)` / `deriving via field (Show)` | `Elab.Derive` 展开；`via field` 走字典委托 | `Elab.Derive` |
+| `metric` | `metric T = struct` / `metric T = field f` / `metric T = sum f1 f2` | 尺寸度量声明：与 T 同模块、每类型唯一；六种形态是闭合枚举，`opaque` 推出 ⊤ | `Elab.Metric`、代价分析 |
 | `class` / `instance` | `class Eq a where (==) : ...` | 无默认方法、无关联类型、无命名实例 | [records.md](records.md) |
 | `axiom` | `axiom t : Type` | 无体 / 类型层；运行时使用报 `CG_AxiomAtRuntime` | `Elab.Data`、[language.md](language.md) |
 | 抽象修饰 | `opaque` / `transparent` / `abstract` | 对下游隐藏 / 显式默认 / 本模块 seal | [language.md](language.md) |

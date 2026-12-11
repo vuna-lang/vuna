@@ -166,6 +166,7 @@ desugarRecordDecl records d =
     -- axiom 的类型表达式里可能有 record 语法吗？类型位置不走 record 降级
     -- （record 是值层记法），原样返回。
     DAxiom _name _ty _sp => OkC d
+    DMetric _name _kind _sp => OkC d
 
 desugarPattern : List RecordMeta -> Pat -> Check Pat
 desugarPattern records pat = desugarPatternFuel (patBudget 64 pat) records pat

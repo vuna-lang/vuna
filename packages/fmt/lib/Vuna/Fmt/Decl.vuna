@@ -201,6 +201,17 @@ renderDeclBody mods env at (DInstance ctxE head methods sp) =
     header
   else
     appendDoc header $ nest 2 $ appendDoc hard $ vsep methodDocs
+renderDeclBody mods env at (DMetric name kind sp) =
+  text ("metric " ++ name ++ " = " ++ metricKindText kind)
+
+-- | metric 形态的文本（`sum` 字段用空格分隔）。
+metricKindText : MetricKind -> String
+metricKindText MetricStruct = "struct"
+metricKindText (MetricField f) = "field ${f}"
+metricKindText (MetricSum fs) = "sum${joinSpace fs}"
+metricKindText MetricSize = "size"
+metricKindText MetricIndex = "index"
+metricKindText MetricOpaque = "opaque"
 
 -- | 内部：声明位的运算符名要带括号（`(==) : ...` / `(::) : ...`）。
 declNameText : String -> String

@@ -265,6 +265,7 @@ declKindOfName name (DSig n ctx ty sp) = if n == name then Just "fun" else Nothi
 declKindOfName name (DFun n pats body sp) = if n == name then Just "fun" else Nothing
 declKindOfName name (DAxiom n ty sp) = if n == name then Just "axiom" else Nothing
 declKindOfName name (DInstance ctxE head methods sp) = Nothing
+declKindOfName name (DMetric _ _ _) = Nothing
 
 -- | 内部：构造子列表里是否有该名字。
 anyCtorNamed : String -> List Ctor -> Bool
@@ -390,6 +391,7 @@ declPositions lines kind name (DFun n pats body sp) =
 declPositions lines kind name (DAxiom n ty sp) =
   if kindMatches kind "axiom" && n == name then firstInSpanOf lines (nodeRefSpan sp) name else []
 declPositions lines kind name (DInstance ctxE head methods sp) = []
+declPositions lines kind name (DMetric _ _ _) = []
 
 -- | 内部：该种类能否出现在导出列表里（构造子 / 字段 / 方法不单独导出）。
 exportableKind : String -> Bool
@@ -466,6 +468,7 @@ usesInDecl fuel ctx d =
       DClass _n _params supers methods _sp => append (concatMap (\e => usesInExpr (fuel - 1) ctx e) supers) (concatMap (methodUses (fuel - 1) ctx) methods)
       DInstance _ctxE head methods _sp => append (usesInExpr (fuel - 1) ctx head) (usesInDecls (fuel - 1) ctx methods)
       DAxiom _n ty _sp => usesInExpr (fuel - 1) ctx ty
+      DMetric _n _kind _sp => []
 
 -- | 内部：构造子类型里的使用位置。
 ctorUses : Int -> UseCtx -> Ctor -> List (Int, Int)

@@ -1,0 +1,24 @@
+-- metric 声明的语法面：六种形态都能解析并通过检查；字段名用同一行的空格列表。
+module MetricSyntax where
+
+import Base
+import Test.Case
+import Test.Env
+import Test.Expect
+import Base.Effect.Core
+import Vunac.Base.Check
+import Vunac.Base.Diagnostic
+import Support.CompilerKit as CompilerKit
+
+-- | @name metric-syntax/forms
+export case_metric_syntax_forms : Test.Case.TestFn
+case_metric_syntax_forms =
+  do
+    res <- CompilerKit.checkSource "MetricForms" metricFormsSource
+    case res of
+      ErrC e => check (expectTrue "metric-forms" False (diagText e))
+      OkC ds => check (expectTrue "metric-forms" (length ds == 0) (join "; " (map diagText ds)))
+
+metricFormsSource : String
+metricFormsSource =
+  "record Point where\n  x : Int\n  y : Int\n\nmetric Point = sum x y\n\ndata Color = Red | Green\n\nmetric Color = struct\n\nnewtype UserId = MkUserId Int\n\nmetric UserId = size\n\ndata Box = MkBox Int\n\nmetric Box = index\n\ndata Hidden = MkHidden Int\n\nmetric Hidden = opaque\n\nrecord Tag where\n  label : Int\n\nmetric Tag = field label\n\naxiom OpaqueTy : Type\n\nmetric OpaqueTy = opaque\n"

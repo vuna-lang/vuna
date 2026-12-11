@@ -3049,6 +3049,7 @@ scanMethodDecls src (d :: rest) =
     DRecord _ _ _ _ _ _ _ => scanMethodDecls src rest
     DClass _ _ _ _ _ => scanMethodDecls src rest
     DInstance _ _ _ _ => scanMethodDecls src rest
+    DMetric _ _ _ => scanMethodDecls src rest
 
 -- | 内部：record 各字段的类型表达式。
 fieldTypes : List Field -> List Expr
@@ -3130,6 +3131,7 @@ declFindings src sigs clauses i (DInstance ctxE head methods sp) =
   append
     (walkTypeSyntaxExprs lintFuel src ctxE)
     (append (walkTypeSyntax lintFuel src head) (scanMethodDecls src methods))
+declFindings src sigs clauses i (DMetric _ _ _) = []
 
 ctorShortNameOfCtor : Ctor -> String
 ctorShortNameOfCtor c = ctorShortName c.ctorName
