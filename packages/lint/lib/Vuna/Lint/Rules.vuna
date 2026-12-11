@@ -24,6 +24,7 @@
 module Vuna.Lint.Rules where
 
 import Base
+import Base.Container.HashMap as HashMap
 import Vunac.Base.Check
 import Vunac.Frontend.Ast
 import Vunac.Frontend.AstWalk
@@ -138,17 +139,25 @@ signatureResultIsNat (EPi _name _implicit _qty _dom cod _sp) = signatureResultIs
 signatureResultIsNat (EVar name _) = lastSeg name == "Nat"
 signatureResultIsNat _ = False
 
+-- | 内部：声明名 → 类型签名（同名重复时保留第一条，与逐名线性查找的结果一致）。
+sigTableOf : List Decl -> HashMap String Expr
+sigTableOf decls = foldl addSigTable (HashMap.fromList []) decls
+
+addSigTable : HashMap String Expr -> Decl -> HashMap String Expr
+addSigTable table (DSig name _ctx ty _sp) = HashMap.insertIfAbsent name ty table
+addSigTable table _ = table
+
 -- | 内部：声明是否为 `Nat` 签名的函数子句体；返回体的 span。
-declNatBodySpans : List Decl -> Decl -> List Span
-declNatBodySpans all (DFun name _pats body _sp) =
-  case sigTyOf name all of
+declNatBodySpans : HashMap String Expr -> Decl -> List Span
+declNatBodySpans sigs (DFun name _pats body _sp) =
+  case HashMap.lookup name sigs of
     Just ty => if signatureResultIsNat ty then [exprSpan body] else []
     Nothing => []
-declNatBodySpans all _ = []
+declNatBodySpans sigs _ = []
 
 -- | 内部：全部 `Nat` 签名函数子句体的 span。
-natBodySpansOf : List Decl -> List Span
-natBodySpansOf decls = concatMap (declNatBodySpans decls) decls
+natBodySpansOf : HashMap String Expr -> List Decl -> List Span
+natBodySpansOf sigs decls = concatMap (declNatBodySpans sigs) decls
 
 -- | 内部：两个 span 是否覆盖同一段源码。
 sameSpan : Span -> Span -> Bool
@@ -2995,13 +3004,19 @@ walkTypeSyntaxStmt fuel src stmt =
 -- ---------------------------------------------------------------
 -- 声明遍历与结果整理
 -- ---------------------------------------------------------------
--- | 内部：同一名字在后续声明里还有没有函数子句（用于判断是否最后一条 clause）。
-laterHasFun : String -> List Decl -> Bool
-laterHasFun name [] = False
-laterHasFun name (d :: rest) =
+-- | 内部：声明名 → (函数子句条数, 最后一条子句的声明下标)。
+clauseTableOf : List Decl -> HashMap String (Int, Int)
+clauseTableOf decls = clauseTableGo decls 0 (HashMap.fromList [])
+
+clauseTableGo : List Decl -> Int -> HashMap String (Int, Int) -> HashMap String (Int, Int)
+clauseTableGo [] _ table = table
+clauseTableGo (d :: rest) i table =
   case d of
-    DFun n _pats _body _sp => n == name || laterHasFun name rest
-    _ => laterHasFun name rest
+    DFun name _pats _body _sp =>
+      case HashMap.lookup name table of
+        Nothing => clauseTableGo rest (i + 1) (HashMap.insert name (1, i) table)
+        Just info => clauseTableGo rest (i + 1) (HashMap.insert name (firstOf info + 1, i) table)
+    _ => clauseTableGo rest (i + 1) table
 
 -- | 内部：类型里是否出现隐式 Pi（`{n : Nat} -> ...`）。
 --
@@ -3012,29 +3027,6 @@ hasImplicitPi : Expr -> Bool
 hasImplicitPi (EPi name implicit _ dom cod _) = implicit || hasImplicitPi cod
 hasImplicitPi (EApp (EVar "->" _) [dom, cod] _) = hasImplicitPi dom || hasImplicitPi cod
 hasImplicitPi _ = False
-
--- | 内部：按名字查类型签名。
-sigTyOf : String -> List Decl -> Maybe Expr
-sigTyOf name [] = Nothing
-sigTyOf name (d :: rest) =
-  case d of
-    DSig n _ctx ty _sp => if n == name then Just ty else sigTyOf name rest
-    _ => sigTyOf name rest
-
--- | 内部：该函数的签名是否含隐式 Pi。
-hasImplicitSig : String -> List Decl -> Bool
-hasImplicitSig name decls =
-  case sigTyOf name decls of
-    Nothing => False
-    Just ty => hasImplicitPi ty
-
--- | 内部：某名字的函数子句条数。
-countFunClauses : String -> List Decl -> Int
-countFunClauses name [] = 0
-countFunClauses name (d :: rest) =
-  case d of
-    DFun n _pats _body _sp => (if n == name then 1 else 0) + countFunClauses name rest
-    _ => countFunClauses name rest
 
 -- | 内部：扫描 instance 方法：方法体走 dispatch 规则，模式走 pair-sugar，签名与类型位置走
 -- 类型位置的语法归一。
@@ -3094,32 +3086,45 @@ onlySyntaxFindings (f :: rest) =
 -- | 内部：单条声明的 finding：函数子句做 clause 拆分、直接体扫描与模式 pair-sugar（隐式 Pi
 -- 签名跳过 clause 级改写），签名、axiom、extern、data、record、class、instance 的类型位置走
 -- 类型位置的语法归一。
-declFindings : LintSrc -> List Decl -> Decl -> List Decl -> List Finding
-declFindings src allDecls (DFun name pats body r) rest =
+declFindings : LintSrc -> HashMap String Expr -> HashMap String (Int, Int) -> Int -> Decl -> List Finding
+declFindings src sigs clauses i (DFun name pats body r) =
   let
     line = spanStartLine (nodeRefSpan r)
+    info = HashMap.lookup name clauses
+    clauseCount =
+      case info of
+        Just n => firstOf n
+        Nothing => 0
+    lastIndex =
+      case info of
+        Just n => secondOf n
+        Nothing => 0
+    implicitSig =
+      case HashMap.lookup name sigs of
+        Just ty => hasImplicitPi ty
+        Nothing => False
     bodyFindings =
-      if hasImplicitSig name allDecls then
+      if implicitSig then
         onlySyntaxFindings (walkExpr lintFuel src body)
       else
         let
-          lastForName = not (laterHasFun name rest)
-          singleClause = countFunClauses name allDecls == 1
+          lastForName = i == lastIndex
+          singleClause = clauseCount == 1
           lane = LClause line pats lastForName singleClause
         in append (caseToClauses src line name pats body singleClause) (scanBodyPos lintFuel src (Just lane) body)
   in append (walkPairPats True lintFuel src pats) bodyFindings
-declFindings src allDecls (DSig name ctx ty sp) rest =
+declFindings src sigs clauses i (DSig name ctx ty sp) =
   append (walkTypeSyntaxExprs lintFuel src ctx) (walkTypeSyntax lintFuel src ty)
-declFindings src allDecls (DAxiom name ty sp) rest = walkTypeSyntax lintFuel src ty
-declFindings src allDecls (DData name params kind ctors derivings viaField dataKind style lin sp) rest =
+declFindings src sigs clauses i (DAxiom name ty sp) = walkTypeSyntax lintFuel src ty
+declFindings src sigs clauses i (DData name params kind ctors derivings viaField dataKind style lin sp) =
   append (walkTypeSyntax lintFuel src kind) $ walkTypeSyntaxExprs lintFuel src $ ctorTypes ctors
-declFindings src allDecls (DRecord name params fields derivings viaField lin sp) rest =
+declFindings src sigs clauses i (DRecord name params fields derivings viaField lin sp) =
   walkTypeSyntaxExprs lintFuel src (fieldTypes fields)
-declFindings src allDecls (DClass name params supers methods sp) rest =
+declFindings src sigs clauses i (DClass name params supers methods sp) =
   append
     (walkTypeSyntaxExprs lintFuel src supers)
     (append (walkTypeSyntaxExprs lintFuel src (classParamKinds params)) $ walkTypeSyntaxExprs lintFuel src $ classMethodTypes methods)
-declFindings src allDecls (DInstance ctxE head methods sp) rest =
+declFindings src sigs clauses i (DInstance ctxE head methods sp) =
   append
     (walkTypeSyntaxExprs lintFuel src ctxE)
     (append (walkTypeSyntax lintFuel src head) (scanMethodDecls src methods))
@@ -3128,10 +3133,10 @@ ctorShortNameOfCtor : Ctor -> String
 ctorShortNameOfCtor c = ctorShortName c.ctorName
 
 -- | 内部：逐条声明收集 finding。
-scanDecls : LintSrc -> List Decl -> List Decl -> List Finding
-scanDecls src allDecls [] = []
-scanDecls src allDecls (d :: rest) =
-  append (declFindings src allDecls d rest) (scanDecls src allDecls rest)
+scanDecls : LintSrc -> HashMap String Expr -> HashMap String (Int, Int) -> Int -> List Decl -> List Finding
+scanDecls src sigs clauses i [] = []
+scanDecls src sigs clauses i (d :: rest) =
+  append (declFindings src sigs clauses i d) (scanDecls src sigs clauses (i + 1) rest)
 
 -- | 内部：用主体 span 构造一条 finding（start/end 与默认严重度）。
 mkFinding : Span -> LintRule -> String -> Maybe Edit -> Finding
@@ -3285,19 +3290,24 @@ lintParsedWithImports cfg programFixities importedDecls source parsed =
             ErrC e => ErrC e
             OkC decls =>
               let
+                sigs = sigTableOf decls
+                clauses = clauseTableOf decls
                 src =
                   mkLintSrc
                     source
                     rawToks
                     (lintNameEnvOf decls importedDecls (sourceImportModuleNames parsed.parsedFile))
-                    (natBodySpansOf decls)
+                    (natBodySpansOf sigs decls)
                 dollarOps = append (map fixityOp (append programFixities fx)) builtinFixityOps
                 dollarRaw =
                   if lintRuleSeverity cfg DollarApplication == LintOff then
                     []
                   else
                     concatMap (\d => dollarDeclFindings dollarOps lintFuel src d) decls
-                raw = append (append (scanDecls src decls decls) dollarRaw) (todoFindings comments)
+                raw =
+                  append
+                    (append (scanDecls src sigs clauses 0 decls) dollarRaw)
+                    (todoFindings comments)
                 filtered = filterFindings cfg suppression raw
               in OkC $ dedupFindings $ sortFindings filtered
 
