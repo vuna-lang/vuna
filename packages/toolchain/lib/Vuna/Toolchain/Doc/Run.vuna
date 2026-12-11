@@ -115,20 +115,29 @@ traverseScopes (s :: rest) acc =
     files <- scopeSourceFiles s
     traverseScopes rest ((s, files) :: acc)
 
--- | 内部：scope 的源文件：优先 `DIR/lib`，没有再退回 `DIR` 本身，都不存在时为空表。
+-- | 内部：scope 的源文件：优先 `DIR/lib`，没有时退回 `DIR/app`，再退回 `DIR` 本身。
+--
+-- 纯入口包没有 `lib/`；不能用整个包目录兜底，否则会把 `tests/fixtures` 里的
+-- 片段当成独立模块扫描。
 scopeSourceFiles : Member nFs FsOp r => DocScope -> Eff r (List String)
 scopeSourceFiles s =
   let
-    root = "${scopeDir s}/lib"
+    libDir = "${scopeDir s}/lib"
+    appDir = "${scopeDir s}/app"
   in do
-    hasLib <- pathExistsDir root
+    hasLib <- pathExistsDir libDir
     files <-
       if hasLib then
-        collectVunaFiles root
+        collectVunaFiles libDir
       else
         do
-          hasDir <- pathExistsDir (scopeDir s)
-          if hasDir then collectVunaFiles (scopeDir s) else pure []
+          hasApp <- pathExistsDir appDir
+          if hasApp then
+            collectVunaFiles appDir
+          else
+            do
+              hasDir <- pathExistsDir (scopeDir s)
+              if hasDir then collectVunaFiles (scopeDir s) else pure []
     -- 内建模块（`Core`）没有源文件；`vuna doc` 从产物取类型 + doc（不扫描虚拟源码）。
     pure files
 

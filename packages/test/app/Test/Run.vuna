@@ -1472,13 +1472,21 @@ watchSnapshot suite =
     toolkitFiles <- collectSourceFiles "${suite.suiteRepoRoot}/packages/toolkit/lib"
     jsonFiles <- collectSourceFiles "${suite.suiteRepoRoot}/packages/json/lib"
     pluginKitFiles <- collectSourceFiles "${suite.suiteRepoRoot}/packages/plugin-kit/lib"
-    compilerFiles <- collectSourceFiles "${suite.suiteRepoRoot}/packages/vunac/lib"
+    vunacAppFiles <- collectSourceFiles "${suite.suiteRepoRoot}/packages/vunac/app"
+    vunacDriverFiles <- collectSourceFiles "${suite.suiteRepoRoot}/packages/vunac-driver/lib"
+    vunacFrontendFiles <- collectSourceFiles "${suite.suiteRepoRoot}/packages/vunac-frontend/lib"
+    vunacCoreFiles <- collectSourceFiles "${suite.suiteRepoRoot}/packages/vunac-core/lib"
+    vunacLoaderFiles <- collectSourceFiles "${suite.suiteRepoRoot}/packages/vunac-loader/lib"
+    vunacElabFiles <- collectSourceFiles "${suite.suiteRepoRoot}/packages/vunac-elab/lib"
+    vunacLoweringFiles <- collectSourceFiles "${suite.suiteRepoRoot}/packages/vunac-lowering/lib"
+    vunacNativeFiles <- collectSourceFiles "${suite.suiteRepoRoot}/packages/vunac-native/lib"
+    compilerBaseFiles <- collectSourceFiles "${suite.suiteRepoRoot}/packages/compiler-base/lib"
     baseFiles <- collectSourceFiles "${suite.suiteRepoRoot}/packages/base/lib"
     extra <-
       filterEff pathExistsFile ["${suite.suiteRoot}/vuna.toml", "${suite.suiteRepoRoot}/vuna.toml"]
     maxMtime
       0
-      (concatAll [caseFiles, suiteFiles, cliFiles, toolchainFiles, fmtFiles, lintFiles, lspFiles, replFiles, toolkitFiles, jsonFiles, pluginKitFiles, compilerFiles, baseFiles, extra])
+      (concatAll [caseFiles, suiteFiles, cliFiles, toolchainFiles, fmtFiles, lintFiles, lspFiles, replFiles, toolkitFiles, jsonFiles, pluginKitFiles, vunacAppFiles, vunacDriverFiles, vunacFrontendFiles, vunacCoreFiles, vunacLoaderFiles, vunacElabFiles, vunacLoweringFiles, vunacNativeFiles, compilerBaseFiles, baseFiles, extra])
 
 -- | 内部：按顺序拼接一组列表（`--watch` 快照用）。
 concatAll : List (List String) -> List String

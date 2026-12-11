@@ -175,7 +175,8 @@ nix run .#vuna -- map find <Module.name> # 定位符号；另有 map impact / ap
 
 ## 目录速览
 
-`packages/vunac/` = 编译器驱动与入口（`Vunac.Driver.*` / `app/Main.vuna`，**进 seed**）；
+`packages/vunac/` = 薄入口（`app/Main.vuna` + debug 入口，无 lib 导出，**进 seed**）；
+`packages/vunac-driver/` = 编译器驱动 / 构建缓存 / CLI（`Vunac.Driver.*`，**进 seed**）；
 `packages/vunac-frontend/` = 词法 / 语法 / TOML / manifest / 包图；`packages/vunac-core/` =
 Core 项与求值；`packages/vunac-loader/` = 模块图 / 名字解析 / flatten；`packages/vunac-elab/` =
 双向精化；`packages/vunac-lowering/` = Core → IR；这些包与编译器驱动一起**进 seed**。

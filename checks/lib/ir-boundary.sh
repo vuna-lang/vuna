@@ -3,9 +3,9 @@
 #
 # 目标链路：`Core --Lowering--> IR --Native/Wasm 后端--> 目标产物`
 #
-# 依赖**方向**由 `packages/vunac/vuna.toml` 的 `[layers]` 声明、由 loader 在 import 时
-# 强制。本脚本只留**正向断言与形状断言**——声明式层表表达不了「必须 import 某个模块」
-# 和「IR 里不许出现目标文本」这两类规则。
+# 依赖**方向**由各包 `vuna.toml` 的 `[dependencies]` / `[layers]` 声明、由 loader 在
+# import 时强制。本脚本只留**正向断言与形状断言**——声明式层表表达不了「必须 import
+# 某个模块」和「IR 里不许出现目标文本」这两类规则。
 #
 # 规则：
 #   3. `Lowering/Program.vuna` 存在且 import `Core`/`Elab`（Core → IR 的唯一入口）。
@@ -47,9 +47,9 @@ fi
 
 # 规则 3b：OCaml split codegen 已退役，不得重新引入。
 for gone in \
-  packages/vunac/lib/Vunac/Driver/Split.vuna \
-  packages/vunac/lib/Vunac/Driver/SplitGen.vuna \
-  packages/vunac/lib/Vunac/Driver/Dt/Emit.vuna \
+  packages/vunac-driver/lib/Vunac/Driver/Split.vuna \
+  packages/vunac-driver/lib/Vunac/Driver/SplitGen.vuna \
+  packages/vunac-driver/lib/Vunac/Driver/Dt/Emit.vuna \
   packages/target-ocaml
 do
   if [ -e "$gone" ]; then
