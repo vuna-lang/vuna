@@ -1,5 +1,5 @@
 [case]
-id = "steps_native/105c2_native_env_inherit"
+name = "steps_native/105c2_native_env_inherit"
 cost = "slow"
 matrix = "effect-native"
 areas = ["tests"]

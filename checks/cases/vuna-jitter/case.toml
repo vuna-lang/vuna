@@ -1,5 +1,5 @@
 [case]
-id = "vuna-jitter"
+name = "vuna-jitter"
 cost = "slow"
 tags = ["kind:perf", "always", "only:nightly"]
 weight = 300

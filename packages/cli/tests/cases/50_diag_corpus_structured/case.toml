@@ -1,5 +1,5 @@
 [case]
-id = "steps_native/50_diag_corpus_structured"
+name = "steps_native/50_diag_corpus_structured"
 cost = "slow"
 matrix = "tool"
 areas = ["toolchain", "tests"]

@@ -41,7 +41,7 @@ export record SelectSpec where
 
 -- | 产品测试 inventory 的一个 case（只保留选择需要的字段）。
 export record InventoryCase where
-  invId : String
+  invName : String
   invCost : String
   invAreas : List String
   invBackends : List String
@@ -239,7 +239,7 @@ gateSurfaceOf fields doc =
 -- | 内部：`[case]` 字段 + 执行面 → CheckSpec。
 gateSpecOf : String -> List (String, TomlValue) -> Maybe SelectSpec -> List GateStep -> Check CheckSpec
 gateSpecOf dir fields select steps =
-  bind (strField "id" fields) (
+  bind (strField "name" fields) (
       \id =>
         bind (optStrField "cost" fields) (
             \cost =>
@@ -252,7 +252,7 @@ gateSpecOf dir fields select steps =
                                 bind (strField "description" fields) (
                                     \description =>
                                       if not (id == dir) then
-                                        err "case id 必须与目录名一致：${dir} vs ${id}"
+                                        err "case 名 必须与目录名一致：${dir} vs ${id}"
                                       else
                                         let
                                           kind = if isJust select then "test" else "static"
@@ -325,13 +325,13 @@ matchesSelect sel c =
   memName c.invCost sel.selCosts
     && (isEmpty sel.selAreas || anySelectArea sel.selAreas c.invAreas)
     && (isEmpty sel.selBackends || anySelectBackend sel.selBackends c.invBackends)
-    && (isEmpty sel.selOwners || memName (ownerOfId c.invId) sel.selOwners)
+    && (isEmpty sel.selOwners || memName (ownerOfName c.invName) sel.selOwners)
 
--- | 内部：case id 的 owner 段。
-ownerOfId : String -> String
-ownerOfId id =
-  case split "/" id of
-    [] => id
+-- | 内部：case 名的 owner 段。
+ownerOfName : String -> String
+ownerOfName name =
+  case split "/" name of
+    [] => name
     x :: _ => x
 
 -- | 内部：任一切片 area 命中。

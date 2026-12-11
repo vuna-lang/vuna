@@ -25,8 +25,8 @@ export data Status(..) : Type where
 
 -- | 一个 case 的结果。
 export record CaseResult where
-  -- | case id。
-  resultId : String
+  -- | case 名。
+  resultName : String
   -- | 终态。
   resultStatus : Status
   -- | 观测产物。
@@ -78,7 +78,7 @@ sameStatus _ _ = False
 
 -- | 一行状态文本：`<status> <id> (<ms>ms)`。
 export renderLine : CaseResult -> String
-renderLine r = "${statusText (statusOf r)} ${resultIdOf r} (${strFromInt (resultMsOf r)}ms)"
+renderLine r = "${statusText (statusOf r)} ${resultNameOf r} (${strFromInt (resultMsOf r)}ms)"
 
 -- | pretty：逐行结果 + 失败细节 + 汇总。
 export renderPretty : List CaseResult -> String
@@ -119,7 +119,7 @@ renderJsonl results = join "\n" (map renderJsonLine results)
 -- | 内部：单行 JSON。
 renderJsonLine : CaseResult -> String
 renderJsonLine r =
-  "{\"id\":\"${jsonEscape (resultIdOf r)}\",\"status\":\"${statusText (statusOf r)}\",\"checks\":${strFromInt (expectationCount (resultBundleOf r))},\"failures\":${strFromInt (failureCount (resultBundleOf r))},\"ms\":${strFromInt (resultMsOf r)}}"
+  "{\"name\":\"${jsonEscape (resultNameOf r)}\",\"status\":\"${statusText (statusOf r)}\",\"checks\":${strFromInt (expectationCount (resultBundleOf r))},\"failures\":${strFromInt (failureCount (resultBundleOf r))},\"ms\":${strFromInt (resultMsOf r)}}"
 
 -- | JUnit：一个 testsuite，每个 case 一个 testcase，失败带 message。
 export renderJUnit : List CaseResult -> String
@@ -135,12 +135,13 @@ renderJUnit results =
 renderTestCase : CaseResult -> String
 renderTestCase r =
   let
-    open = "  <testcase name=\"${xmlEscape (resultIdOf r)}\" time=\"${strFromInt (resultMsOf r)}\">"
+    open =
+      "  <testcase name=\"${xmlEscape (resultNameOf r)}\" time=\"${strFromInt (resultMsOf r)}\">"
   in case r.resultStatus of
     Passed =>
-      "  <testcase name=\"${xmlEscape (resultIdOf r)}\" time=\"${strFromInt (resultMsOf r)}\"/>"
+      "  <testcase name=\"${xmlEscape (resultNameOf r)}\" time=\"${strFromInt (resultMsOf r)}\"/>"
     Skipped =>
-      "  <testcase name=\"${xmlEscape (resultIdOf r)}\" time=\"${strFromInt (resultMsOf r)}\"><skipped/></testcase>"
+      "  <testcase name=\"${xmlEscape (resultNameOf r)}\" time=\"${strFromInt (resultMsOf r)}\"><skipped/></testcase>"
     Failed =>
       let
         msg =
@@ -149,9 +150,9 @@ renderTestCase r =
             Just e => "${expectationNameOf e}: ${expectationDetailOf e}"
       in "${open}<failure message=\"${xmlEscape msg}\"/></testcase>"
 
--- | `--list`：按输入顺序输出 case id，一行一个。
+-- | `--list`：按输入顺序输出 case 名，一行一个。
 export renderList : List Case -> String
-renderList cases = join "\n" (map caseIdOf cases)
+renderList cases = join "\n" (map caseNameOf cases)
 
 -- | 汇总文本。
 export renderSummary : Summary -> String
@@ -159,8 +160,8 @@ renderSummary s =
   "${strFromInt s.summaryTotal} case(s), ${strFromInt s.summaryFailed} failed, ${strFromInt s.summarySkipped} skipped"
 
 -- | 结果的 id（显式投影）。
-export resultIdOf : CaseResult -> String
-resultIdOf r = r.resultId
+export resultNameOf : CaseResult -> String
+resultNameOf r = r.resultName
 
 -- | 结果的耗时（显式投影）。
 export resultMsOf : CaseResult -> Int
@@ -186,9 +187,9 @@ failureCountOf r = failureCount (resultBundleOf r)
 export passedCountOf : CaseResult -> Int
 passedCountOf r = checksOf r - failureCountOf r
 
--- | 内部：case id（显式投影）。
-caseIdOf : Case -> String
-caseIdOf c = c.caseId
+-- | 内部：case 名（显式投影）。
+caseNameOf : Case -> String
+caseNameOf c = c.caseName
 
 -- | 内部：断言名（显式投影）。
 expectationNameOf : Expectation -> String

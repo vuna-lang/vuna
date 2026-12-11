@@ -20,11 +20,11 @@ import Test.App.Pipeline.Judge as Judge
 
 -- | 执行编译 + build.sh + 产物，并断言退出码 / 输出片段。
 export runtimeBody : VEnv.Env -> Int -> String -> String -> String -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
-runtimeBody env timeout caseId source expectedErr expectedExit =
+runtimeBody env timeout caseName source expectedErr expectedExit =
   do
     start <- TEnv.hostClockNow
     fragment <- fmap (fromMaybe "") (Action.readMaybeText expectedErr)
-    let staging = "${env.envTmp}/stage-${Action.safeName caseId}"
+    let staging = "${env.envTmp}/stage-${Action.safeName caseName}"
     comp <- Action.compile source staging
     stages <-
       if Judge.checkPassed comp then
@@ -34,12 +34,12 @@ runtimeBody env timeout caseId source expectedErr expectedExit =
             Build.withBuildLock outdir (
                 do
                   _ <- Build.syncBuildDir env staging outdir
-                  b <- Build.runBuild env "${caseId}-build" outdir timeout
+                  b <- Build.runBuild env "${caseName}-build" outdir timeout
                   pure b
               )
           if built.procExit == 0 then
             do
-              run <- Action.runMerged env "${caseId}-run" env.envCwd timeout ["${outdir}/prog"]
+              run <- Action.runMerged env "${caseName}-run" env.envCwd timeout ["${outdir}/prog"]
               let
                 fragmentText = Action.trimNewlines fragment
                 expects = append (if fragmentText == "" then [] else [TExpect.EContains fragmentText]) [exitExpect expectedExit]

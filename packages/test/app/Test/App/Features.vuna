@@ -89,7 +89,7 @@ parseLedgerFile path =
           ErrC e => pure (ErrC e)
           OkC entries => pure (buildLedger entries)
 
--- | 选择器是否命中一个 case id。
+-- | 选择器是否命中一个 case 名。
 export selectorMatches : String -> String -> Bool
 selectorMatches selector id =
   if endsWith "*" selector then
@@ -116,26 +116,28 @@ selectorLive (id :: rest) selector =
 
 -- | 内部：收集某个 feature 的 stale 选择器。
 staleSelectorsOf : List String -> Feature -> List String
-staleSelectorsOf ids feature =
+staleSelectorsOf names feature =
   map
     (\selector => "stale selector: ${feature.featureName} -> ${selector}")
-    (filter (\selector => not (selectorLive ids selector)) feature.featureSelectors)
+    (filter (\selector => not (selectorLive names selector)) feature.featureSelectors)
 
 -- | 内部：stale aux 选择器。
 staleAux : List String -> List String -> List String
-staleAux ids aux =
-  map (\selector => "stale aux selector: ${selector}") (filter (\s => not (selectorLive ids s)) aux)
+staleAux names aux =
+  map
+    (\selector => "stale aux selector: ${selector}")
+    (filter (\s => not (selectorLive names s)) aux)
 
 -- | 覆盖率问题：未认领 case、stale 选择器、空 feature。
 export ledgerProblems : Ledger -> List String -> List String
-ledgerProblems ledger ids =
+ledgerProblems ledger names =
   let
     unclaimed =
       map
         (\id => "unclaimed case: ${id}")
-        (filter (\id => not (anyFeature ledger.ledgerFeatures id || anySelector ledger.ledgerAux id)) ids)
-    stale = concatMapList (staleSelectorsOf ids) ledger.ledgerFeatures
-    auxStale = staleAux ids ledger.ledgerAux
+        (filter (\id => not (anyFeature ledger.ledgerFeatures id || anySelector ledger.ledgerAux id)) names)
+    stale = concatMapList (staleSelectorsOf names) ledger.ledgerFeatures
+    auxStale = staleAux names ledger.ledgerAux
   in append unclaimed (append stale auxStale)
 
 -- | 内部：`List (List a)` 拍平（不依赖 `Base` 的 concatMap 导出面）。
@@ -168,8 +170,9 @@ parseDigits (c :: rest) acc seen =
 
 -- | 耗时表里的 stale id（case 已删除）。
 export staleCostIds : List (String, Int) -> List String -> List String
-staleCostIds costs ids = map firstOf (filter (\pair => not (memName (firstOf pair) ids)) costs)
+staleCostIds costs names = map firstOf (filter (\pair => not (memName (firstOf pair) names)) costs)
 
 -- | 耗时表未覆盖的 case 数。
 export unweightedCount : List (String, Int) -> List String -> Int
-unweightedCount costs ids = List.length (filter (\id => not (memName id (map firstOf costs))) ids)
+unweightedCount costs names =
+  List.length (filter (\id => not (memName id (map firstOf costs))) names)

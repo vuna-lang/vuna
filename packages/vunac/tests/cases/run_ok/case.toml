@@ -1,5 +1,5 @@
 [case]
-id = "run_ok"
+name = "run_ok"
 cost = "fast"
 areas = ["compiler-core", "compiler-frontend"]
 matrix = "tool"

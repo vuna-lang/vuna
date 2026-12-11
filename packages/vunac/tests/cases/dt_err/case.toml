@@ -1,5 +1,5 @@
 [case]
-id = "dt_err"
+name = "dt_err"
 cost = "fast"
 areas = ["compiler-core", "compiler-frontend"]
 matrix = "pure"

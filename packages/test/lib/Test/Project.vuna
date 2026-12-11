@@ -23,7 +23,7 @@ selectIds ids p =
   if listEmpty ids then
     p
   else
-    { p | projectCases = filter (\c => memName (caseIdOf c) ids) p.projectCases }
+    { p | projectCases = filter (\c => memName (caseNameOf c) ids) p.projectCases }
 
 -- | 按 tag 精确选择（空列表 = 不过滤）。
 export selectTags : List String -> CaseSet -> CaseSet
@@ -34,8 +34,8 @@ selectTags tags p =
     { p | projectCases = filter (\c => hasAnyTag tags (caseTagsOf c)) p.projectCases }
 
 -- | 内部：case 的 id（显式投影）。
-caseIdOf : Case -> String
-caseIdOf c = c.caseId
+caseNameOf : Case -> String
+caseNameOf c = c.caseName
 
 -- | 内部：case 的 tag 表（显式投影）。
 caseTagsOf : Case -> List String

@@ -1,5 +1,5 @@
 [case]
-id = "corpus/lsp/26c_module_token"
+name = "corpus/lsp/26c_module_token"
 executor = "Exec.Lsp"
 cost = "slow"
 matrix = "tool"

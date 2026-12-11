@@ -3,7 +3,7 @@
 # interpreter catches up; an unexpected interp failure fails the suite with a
 # pointer to this file.
 #
-# case id (owner/family/relative path, without the `.vuna` suffix)
+# case 名 (owner/family/relative path, without the `.vuna` suffix)
 compiler/dt/26_builtin_poly
 base/stdlib/96_container_family
 base/stdlib/97_array_build

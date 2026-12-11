@@ -135,7 +135,7 @@ cliInheritedEnv =
 strOfInt : Int -> String
 strOfInt n = strFromInt n
 
--- | 文件名安全化：把 case id 里的 `/` 等字符替换成 `_`，避免临时产物写进子目录。
+-- | 文件名安全化：把 case 名 里的 `/` 等字符替换成 `_`，避免临时产物写进子目录。
 safeName : String -> String
 safeName s = strPack $ map safeChar $ strUnpack s
 
@@ -469,14 +469,14 @@ allDigitChars : List Int -> Bool
 allDigitChars [] = True
 allDigitChars (c :: rest) = c >= 48 && c <= 57 && allDigitChars rest
 
--- | 内部：单条过滤模式匹配：在 `case id + tags` 拼串里做子串匹配；纯数字模式按
+-- | 内部：单条过滤模式匹配：在 `case 名 + tags` 拼串里做子串匹配；纯数字模式按
 -- `<数字>/` 前缀匹配（owner 化后不再有 section，数字前缀仅供旧习惯）。
 matchPattern : String -> Case -> Bool
 matchPattern pat c =
   if allDigits pat then
-    startsWith "${pat}/" c.caseId
+    startsWith "${pat}/" c.caseName
   else
-    contains pat "${c.caseId} ${join " " c.caseTags}"
+    contains pat "${c.caseName} ${join " " c.caseTags}"
 
 -- | 内部：任一模式命中；空模式列表给 False。
 matchAny : List String -> Case -> Bool
@@ -512,9 +512,9 @@ caseMatches opts c =
         [] => True
         pats => areaSelected pats c
     idsOk =
-      case opts.suiteIds of
+      case opts.suiteNames of
         Nothing => True
-        Just ids => memName c.caseId ids
+        Just names => memName c.caseName names
   in onlyOk && filterOk && costOk && matrixOk && backendOk && areaOk && idsOk
 
 -- | 内部：`--area` 是**精确**匹配 `area:<名>` tag（`--filter` 仍是子串，容易误命中）。
@@ -573,19 +573,19 @@ areaAuditCase known cases =
 areaAuditText : List Case -> List String -> String
 areaAuditText bare strays =
   let
-    ids = nubNames (caseIds bare)
-    shown = take 5 ids
-    more = if listLength ids > 5 then " (+${strOfInt (listLength ids - 5)} more)" else ""
+    names = nubNames (caseNames bare)
+    shown = take 5 names
+    more = if listLength names > 5 then " (+${strOfInt (listLength names - 5)} more)" else ""
   in "cases without area tags: "
     ++ join ", " shown ++ more ++ "; unknown areas: " ++ join ", " (nubNames strays)
 
--- | 内部：case id 列表（显式注解，避免 `map` 的字段选择推断不到记录类型）。
-caseIds : List Case -> List String
-caseIds cases = map caseIdOf cases
+-- | 内部：case 名 列表（显式注解，避免 `map` 的字段选择推断不到记录类型）。
+caseNames : List Case -> List String
+caseNames cases = map caseNameOf cases
 
 -- | 内部：单个 case 的 id。
-caseIdOf : Case -> String
-caseIdOf c = c.caseId
+caseNameOf : Case -> String
+caseNameOf c = c.caseName
 
 -- ---------------------------------------------------------------
 -- 打印与汇总
@@ -622,11 +622,11 @@ hashTree dir =
 lastFailedDir : Env -> String
 lastFailedDir env = "${env.envRoot}/.local/test-suite"
 
--- | 内部：上次失败的 case id 列表文件。
+-- | 内部：上次失败的 case 名 列表文件。
 lastFailedPath : Env -> String
 lastFailedPath env = "${lastFailedDir env}/last-failed"
 
--- | 内部：读上次失败的 case id；没有状态文件时给空列表。
+-- | 内部：读上次失败的 case 名；没有状态文件时给空列表。
 lastFailedIds : Member nFs FsOp r => Env -> Eff r (List String)
 lastFailedIds env =
   let
@@ -644,23 +644,23 @@ lastFailedIds env =
 filterLastFailed : Member nFs FsOp r => Env -> List Case -> Eff r (List Case)
 filterLastFailed env cases =
   do
-    ids <- lastFailedIds env
-    pure (filter (caseIdIn ids) cases)
+    names <- lastFailedIds env
+    pure (filter (caseNameIn names) cases)
 
--- | 内部：把本次失败的 case id 写回状态文件，返回写入字节数（无失败时给 0）。
+-- | 内部：把本次失败的 case 名 写回状态文件，返回写入字节数（无失败时给 0）。
 recordLastFailed : Member nFs FsOp r, Member nProcess ProcessOp r => Env -> List TReport.CaseResult -> Eff r Int
 recordLastFailed env [] = pure 0
 recordLastFailed env results =
   let
     failed = filter isFailed results
-    text = join "\n" (map TReport.resultIdOf failed)
+    text = join "\n" (map TReport.resultNameOf failed)
   in do
     _ <- ensureDirPath (lastFailedDir env)
     fmap natToInt (fsWriteFile (lastFailedPath env) text)
 
--- | 内部：case id 是否在给定列表里。
-caseIdIn : List String -> Case -> Bool
-caseIdIn ids c = memName c.caseId ids
+-- | 内部：case 名 是否在给定列表里。
+caseNameIn : List String -> Case -> Bool
+caseNameIn names c = memName c.caseName names
 
 -- | 内部：整数列表最小值（空表给 0）。
 minInts : List Int -> Int
@@ -711,7 +711,7 @@ not False = True
 -- worker 各自读同一份耗时表，确定性地算出同一组 bins，再取自己的 bin。
 --
 -- 耗时表有两层：入库的 `checks/ledger/costs.baseline`（CI 与全新 checkout 的初值）与
--- `.local/test-suite/costs.tsv`（本机实测，覆盖基线）。写入时**按 case id 合并**，
+-- `.local/test-suite/costs.tsv`（本机实测，覆盖基线）。写入时**按 case 名 合并**，
 -- 不整文件覆盖——`--all` 依次跑各包 suite，覆盖写会让前面的 suite 丢掉权重。
 -- ---------------------------------------------------------------
 -- | 内部：本机实测耗时表路径（`.local/test-suite/costs.tsv`）。
@@ -786,7 +786,7 @@ recordCosts env knownIds results =
 
 -- | 内部：一条结果 → 耗时表的一行（`(id, ms)`）。
 costPairOf : TReport.CaseResult -> (String, Int)
-costPairOf r = (TReport.resultIdOf r, TReport.resultMsOf r)
+costPairOf r = (TReport.resultNameOf r, TReport.resultMsOf r)
 
 -- | 内部：耗时表的一行（`id<TAB><ms>`）。
 costPairText : (String, Int) -> String
@@ -835,7 +835,7 @@ resultJson r =
     checks = TReport.checksOf r
     failed = TReport.failureCountOf r
   in JObj
-    [("id", JStr (TReport.resultIdOf r)), ("status", JStr (TReport.statusText (TReport.statusOf r))), ("pass", JNum (checks - failed)), ("fail", JNum failed), ("checks", JNum checks), ("ms", JNum (TReport.resultMsOf r)), ("runs", JNum jf.jfRuns), ("minMs", JNum jf.jfMin), ("maxMs", JNum jf.jfMax), ("flips", JNum jf.jfFlips)]
+    [("name", JStr (TReport.resultNameOf r)), ("status", JStr (TReport.statusText (TReport.statusOf r))), ("pass", JNum (checks - failed)), ("fail", JNum failed), ("checks", JNum checks), ("ms", JNum (TReport.resultMsOf r)), ("runs", JNum jf.jfRuns), ("minMs", JNum jf.jfMin), ("maxMs", JNum jf.jfMax), ("flips", JNum jf.jfFlips)]
 
 -- | 收尾：写耗时表与上次失败列表，按需打印 timings / JSON / 汇总，返回退出码
 -- （`--strict-skips` 时 `skip` 也算失败）。
@@ -935,7 +935,7 @@ printTimingsGo n (r :: rest) =
     pure 0
   else
     do
-      _ <- printLine "timing ${strOfInt (TReport.resultMsOf r)}ms ${TReport.resultIdOf r}"
+      _ <- printLine "timing ${strOfInt (TReport.resultMsOf r)}ms ${TReport.resultNameOf r}"
       printTimingsGo (n - 1) rest
 
 -- | 打印最慢的 10 个 case 的耗时。
@@ -955,7 +955,7 @@ printJitterGo (r :: rest) =
   in do
     _ <-
       printLine
-        ("jitter: ${TReport.resultIdOf r} runs=${strOfInt jf.jfRuns} min=${strOfInt jf.jfMin}ms max=${strOfInt jf.jfMax}ms spread=${strOfInt (jf.jfMax - jf.jfMin)}ms flips=${strOfInt jf.jfFlips}")
+        ("jitter: ${TReport.resultNameOf r} runs=${strOfInt jf.jfRuns} min=${strOfInt jf.jfMin}ms max=${strOfInt jf.jfMax}ms spread=${strOfInt (jf.jfMax - jf.jfMin)}ms flips=${strOfInt jf.jfFlips}")
     printJitterGo rest
 
 stripRoot : Env -> String -> String
@@ -1083,7 +1083,7 @@ bindCase env0 buckets c =
         tenv <- TEnv.askEnv
         let env = bucketEnvFor env0 buckets tenv.envTmp
         if env.envRepeat > 1 then repeatBody env c else caseBody env c
-  in TCase.Case c.caseId meta c.caseState body
+  in TCase.Case c.caseName meta c.caseState body
 
 -- | 内部：按桶 `envTmp` 选 suite `Env`（找不到时用 `env0`）。
 bucketEnvFor : VEnv.Env -> List VEnv.Env -> String -> VEnv.Env
@@ -1096,7 +1096,7 @@ costOfCase costs c =
   let
     hint = c.caseMeta.metaCostHint
     fallback = if hint > 0 then hint else 1
-  in case lookupPair c.caseId costs of
+  in case lookupPair c.caseName costs of
     Nothing => fallback
     Just ms => if ms > 0 then ms else fallback
 
@@ -1224,7 +1224,7 @@ explainSuite env cases =
 explainOne : Member nConsole ConsoleOp r => Case -> Eff r Unit
 explainOne c =
   do
-    _ <- printLine "case ${c.caseId}"
+    _ <- printLine "case ${c.caseName}"
     _ <- printLine "  input: ${join " " c.caseInputs}"
     _ <- explainLines (explainLinesOf c)
     pure MkUnit
@@ -1272,7 +1272,7 @@ printInventory cases =
 inventoryLine : Case -> String
 inventoryLine c =
   TInventory.inventoryJson
-    c.caseId
+    c.caseName
     c.caseCost
     c.caseMatrix
     (areasOfCase c)
@@ -1564,7 +1564,7 @@ runSuite opts suite =
     (sessionNew "")
     (\sess => if opts.suiteAudit then auditSuite opts suite else if opts.suiteWatch then watchSuite sess opts suite else runSuiteOnce sess opts suite)
 
--- | 读取只能编译执行的 case 名单（`checks/ledger/interp-compile.txt`，每行一个 case id；
+-- | 读取只能编译执行的 case 名单（`checks/ledger/interp-compile.txt`，每行一个 case 名；
 -- `#` 开头与空行忽略）。
 readInterpCompile : Member nFs FsOp r => String -> Eff r (List String)
 readInterpCompile root =
@@ -1640,7 +1640,7 @@ runSuiteOnce sess opts suite =
           Just rev => changedFilter env rev cases0
           Nothing => pure cases0
       cases <- if opts.suiteLastFailed then filterLastFailed env cases1 else pure cases1
-      result <- if opts.suiteExplain then explainSuite env cases else if opts.suiteInventory then printInventory discovered else if opts.suiteListOnly then listSuiteNext env opts suite cases else runNext env opts suite (map caseIdOf discovered) cases
+      result <- if opts.suiteExplain then explainSuite env cases else if opts.suiteInventory then printInventory discovered else if opts.suiteListOnly then listSuiteNext env opts suite cases else runNext env opts suite (map caseNameOf discovered) cases
       _ <- childRunIn "/" ["rm", "-rf", tmp]
       pure result
 

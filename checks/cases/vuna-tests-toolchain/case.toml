@@ -1,5 +1,5 @@
 [case]
-id = "vuna-tests-toolchain"
+name = "vuna-tests-toolchain"
 cost = "standard"
 tags = ["kind:test", "area:toolchain", "only:deferred"]
 weight = 50

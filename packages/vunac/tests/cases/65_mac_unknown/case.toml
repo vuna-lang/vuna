@@ -1,5 +1,5 @@
 [case]
-id = "steps_native/65_mac_unknown"
+name = "steps_native/65_mac_unknown"
 cost = "slow"
 matrix = "tool"
 areas = ["tests"]

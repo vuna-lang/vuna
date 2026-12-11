@@ -1,5 +1,5 @@
 [case]
-id = "context-budget"
+name = "context-budget"
 cost = "fast"
 tags = ["kind:static", "always"]
 weight = 5

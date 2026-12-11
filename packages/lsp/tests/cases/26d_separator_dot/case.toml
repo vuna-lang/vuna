@@ -1,5 +1,5 @@
 [case]
-id = "corpus/lsp/26d_separator_dot"
+name = "corpus/lsp/26d_separator_dot"
 executor = "Exec.Lsp"
 cost = "slow"
 matrix = "tool"

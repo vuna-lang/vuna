@@ -1,5 +1,5 @@
 [case]
-id = "vuna-native-conformance"
+name = "vuna-native-conformance"
 cost = "standard"
 tags = ["kind:package", "always", "only:nightly"]
 weight = 1800

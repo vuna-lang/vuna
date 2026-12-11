@@ -1,5 +1,5 @@
 [case]
-id = "steps_native/115_lint_parallel"
+name = "steps_native/115_lint_parallel"
 cost = "standard"
 areas = ["toolchain", "tests"]
 

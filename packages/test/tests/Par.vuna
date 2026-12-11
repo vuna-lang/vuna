@@ -67,4 +67,4 @@ keys results = map keyOf results
 
 -- | 内部：单个结果的 id + 状态。
 keyOf : CaseResult -> String
-keyOf r = "${r.resultId}:${statusText (statusOf r)}"
+keyOf r = "${r.resultName}:${statusText (statusOf r)}"

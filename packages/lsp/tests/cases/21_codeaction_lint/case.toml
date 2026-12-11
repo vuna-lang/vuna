@@ -1,5 +1,5 @@
 [case]
-id = "corpus/lsp/21_codeaction_lint"
+name = "corpus/lsp/21_codeaction_lint"
 executor = "Exec.Lsp"
 cost = "slow"
 matrix = "tool"

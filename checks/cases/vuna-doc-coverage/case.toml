@@ -1,5 +1,5 @@
 [case]
-id = "vuna-doc-coverage"
+name = "vuna-doc-coverage"
 cost = "fast"
 tags = ["kind:static", "always"]
 weight = 20
