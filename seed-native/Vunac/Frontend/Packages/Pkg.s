@@ -4477,7 +4477,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Pkg_x46_emptyPackageMemo:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9075
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9097
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_Pkg_x46_memoLookup_lam240
 vuna_Vunac_x46_Frontend_x46_Packages_x46_Pkg_x46_memoLookup_lam240:
   push rbp
@@ -4518,7 +4518,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Pkg_x46_memoLookup_lam239:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, rax
   mov rdx, [rbp-24]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9086
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9108
   mov qword ptr [rbp-32], rax
   call rt_alloc32
   mov qword ptr [rbp-40], rax
@@ -19982,6 +19982,12 @@ vuna_gv_Vunac_x46_Frontend_x46_Packages_x46_Pkg_x46_rootDir:
 vuna_gv_Vunac_x46_Frontend_x46_Packages_x46_Pkg_x46_packageContext:
   mov rdi, rsi
   jmp vuna_Vunac_x46_Frontend_x46_Packages_x46_Pkg_x46_packageContext
+.globl vuna_gv_Vunac_x46_Frontend_x46_Packages_x46_Pkg_x46_packageAppContext
+vuna_gv_Vunac_x46_Frontend_x46_Packages_x46_Pkg_x46_packageAppContext:
+  mov rdi, rsi
+  mov rsi, rdx
+  mov rdx, rcx
+  jmp vuna_Vunac_x46_Frontend_x46_Packages_x46_Pkg_x46_packageAppContext
 .globl vuna_gv_Vunac_x46_Frontend_x46_Packages_x46_Pkg_x46_contextWithRelease
 vuna_gv_Vunac_x46_Frontend_x46_Packages_x46_Pkg_x46_contextWithRelease:
   mov rdi, rsi

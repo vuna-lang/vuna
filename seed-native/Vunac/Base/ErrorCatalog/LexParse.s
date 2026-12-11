@@ -340,7 +340,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_LexParse_x46_lexCodeText:
   mov rdi, [rbp-16]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Core_x46_show_x36_s9113
+  jmp vuna_Core_x46_show_x36_s9136
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_LexParse_x46_lexCodeOf
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_LexParse_x46_lexCodeOf:
   push rbx
@@ -550,7 +550,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_LexParse_x46_psCodeText:
   mov rdi, [rbp-16]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Core_x46_show_x36_s9114
+  jmp vuna_Core_x46_show_x36_s9137
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_LexParse_x46_psCodeOf
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_LexParse_x46_psCodeOf:
   push rbx
@@ -1826,8 +1826,14 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_LexParse_x46_psDesc:
   ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_LexParse_x46_allLexDiagCodes
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_LexParse_x46_allLexDiagCodes:
-  mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9115]
-  ret
+  push rbp
+  mov rbp, rsp
+  sub rsp, 16
+  mov qword ptr [rbp-8], 0
+  mov rdi, [rip + rt_caf_Enumerate_6f4d383ea39441f9_Vunac_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_LexParse_x36_46_x36_LexCode]
+  mov rsp, rbp
+  pop rbp
+  jmp vuna_Base_x46_Class_x46_Enumerate_x46_allValues
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_LexParse_x46_lexAll_lam332
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_LexParse_x46_lexAll_lam332:
   push rbp
