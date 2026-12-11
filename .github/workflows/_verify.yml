@@ -77,14 +77,9 @@ jobs:
           changed=()
           if [ -n "${BASE_SHA:-}" ]; then changed=(--changed "$BASE_SHA"); fi
           mkdir -p .ci
-          # plan 只读 git 与 checks/ 登记表，不跑检查：不进 `.#check` 那个 devShell（它会拉
-          # gdb / node / 工具链闭包并建 vuna-native-ir、vuna-builtin-artifact）。
-          # 产品切片（`[suite]` / `[pkg]`）的 inventory 需要 `VUNA`；`.#vuna` 已在 prewarm
-          # 集合里，直接用它的 CLI + 同目录插件。
-          vuna_out=$(nix build --no-link --print-out-paths .#vuna)
-          export VUNA="$vuna_out/bin/vuna"
-          export VUNA_EXEC_PATH="$vuna_out/bin"
-          nix run .#vuna-dev -- verify plan --profile "$PROFILE" "${args[@]}" "${changed[@]}" --json > .ci/plan.json
+          # plan 只读 git、checks/ 登记表与 case 清单：用最小化的 `.#plan`（vuna-dev + vuna +
+          # 插件目录），不进 `.#check` 那个会拉 gdb / node / 工具链闭包的 shell。
+          nix develop .#plan -c vuna-dev verify plan --profile "$PROFILE" "${args[@]}" "${changed[@]}" --json > .ci/plan.json
           matrix=$(jq -c '
             .items as $items
             | ($items | map(select(.cost == "fast"))) as $fast

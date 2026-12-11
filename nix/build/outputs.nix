@@ -124,6 +124,19 @@ let
             '';
           };
 
+          # plan 环境：CI 的 plan 步骤只跑 `vuna-dev verify plan`（读 git、`checks/` 与
+          # `vuna test --inventory` 的 case 清单），不需要 check shell 的工具链闭包。
+          plan = pkgs.mkShellNoCC {
+            packages = [
+              automation.cli
+              automation.dev
+            ];
+            shellHook = ''
+              export VUNA="${automation.cli}/bin/vuna"
+              export VUNA_EXEC_PATH="${automation.execPath}"
+            '';
+          };
+
           # 门禁环境：`vuna-dev checks` 需要的二进制与工具都在 PATH / 环境变量里。
           # 检查逻辑在 `checks/*.sh`（POSIX sh）与 `vuna-dev`，这里只负责“有工具可用”。
           # native 自举类检查需要 stage1 native 编译器，放在 `check-native`，避免 `pr`
