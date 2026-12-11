@@ -71,6 +71,13 @@ devCommands =
       []
       ["输出 `ROOT/docs/.generated/errors.md` 与同源 JSON；生成物不入 git。"],
     topCmd
+      ["changed"]
+      GDev
+      "按 git diff 分类改动并以包图计算受影响包"
+      "vuna-dev changed [--base REV] [--json]"
+      [valueFlag "base" "REV" "比较基线（缺省 origin/main）", boolFlag "json" "单行 JSON（kinds / changed / lib / app / test / impacted / files）"]
+      [],
+    topCmd
       ["verify"]
       GDev
       "验证计划（checks/cases）"

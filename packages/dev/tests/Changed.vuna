@@ -1,0 +1,87 @@
+-- 改动分类与包图闭包的纯用例。
+module Changed where
+
+import Base
+import Test.Case
+import Test.Env
+import Test.Expect
+import Base.Effect.Core
+import Base.Data.Tuple
+import Vuna.Dev.Changed.Model
+import Vuna.Dev.Changed.Code
+
+-- | 包内 `lib/` 归 code，并带包名。
+-- | @name changed/classify-lib
+export case_changed_classify_lib : Test.Case.TestFn
+case_changed_classify_lib =
+  check
+    (expectEq "classify-lib" "code:vuna-frontend" "${kindOfPath "packages/vunac-frontend/lib/Vuna/Frontend/Parser.vuna"}:${pkgOfPath "packages/vunac-frontend/lib/Vuna/Frontend/Parser.vuna"}")
+
+-- | 包内 `tests/` 归 test。
+-- | @name changed/classify-tests
+export case_changed_classify_tests : Test.Case.TestFn
+case_changed_classify_tests =
+  check
+    (expectEq "classify-tests" "test:vuna-frontend" "${kindOfPath "packages/vunac-frontend/tests/cases/x/case.toml"}:${pkgOfPath "packages/vunac-frontend/tests/cases/x/case.toml"}")
+
+-- | 文档路径归 docs。
+-- | @name changed/classify-docs
+export case_changed_classify_docs : Test.Case.TestFn
+case_changed_classify_docs =
+  check (expectEq "classify-docs" "docs" (kindOfPath "docs/architecture.md"))
+
+-- | CI 路径归 ci。
+-- | @name changed/classify-ci
+export case_changed_classify_ci : Test.Case.TestFn
+case_changed_classify_ci =
+  check (expectEq "classify-ci" "ci" (kindOfPath "checks/cases/vuna-typecheck/case.toml"))
+
+-- | 只改注释不算 code。
+-- | @name changed/comment-only
+export case_changed_comment_only : Test.Case.TestFn
+case_changed_comment_only =
+  check (expectTrue "comment-only" (sameCode "x = 1\n-- note\n" "x = 1\n") "")
+
+-- | 只改空白不算 code。
+-- | @name changed/whitespace-only
+export case_changed_whitespace_only : Test.Case.TestFn
+case_changed_whitespace_only = check (expectTrue "whitespace-only" (sameCode "x  =  1" "x = 1") "")
+
+-- | 代码变化算 code。
+-- | @name changed/code-changed
+export case_changed_code_changed : Test.Case.TestFn
+case_changed_code_changed = check (expectTrue "code-changed" (not (sameCode "x = 1" "x = 2")) "")
+
+-- | 反向闭包：A <- B <- C，改 A 命中 A/B/C。
+-- | @name changed/impact-closure
+export case_changed_impact_closure : Test.Case.TestFn
+case_changed_impact_closure =
+  check (expectEq "impact-closure" "a b c" (joinNames (impactedOf graph ["a"])))
+
+-- | 反向闭包：改 C 只命中 C。
+-- | @name changed/impact-leaf
+export case_changed_impact_leaf : Test.Case.TestFn
+case_changed_impact_leaf = check (expectEq "impact-leaf" "c" (joinNames (impactedOf graph ["c"])))
+
+-- | 内部：分类用的包目录表。
+testPkgs : List (String, String)
+testPkgs = [("vuna-frontend", "packages/vunac-frontend"), ("base", "packages/base")]
+
+-- | 内部：路径 → 类别名。
+kindOfPath : String -> String
+kindOfPath path = kindName (firstOf (classifyPath testPkgs path))
+
+-- | 内部：路径 → 包名。
+pkgOfPath : String -> String
+pkgOfPath path = secondOf (classifyPath testPkgs path)
+
+-- | 内部：闭包测试图。
+graph : List PkgNode
+graph =
+  [PkgNode "a" "packages/a" [], PkgNode "b" "packages/b" ["a"], PkgNode "c" "packages/c" ["b"]]
+
+-- | 内部：名字列表用空格拼接。
+joinNames : List String -> String
+joinNames [] = ""
+joinNames [one] = one
+joinNames (one :: rest) = one ++ " " ++ joinNames rest

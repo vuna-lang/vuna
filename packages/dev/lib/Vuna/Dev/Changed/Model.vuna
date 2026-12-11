@@ -1,0 +1,162 @@
+-- | `vuna-dev changed` 的纯模型：改动类别、路径分类与包图反向闭包。
+--
+-- 分类只看路径；`.vuna` 是否只改注释由调用方用 lexer 再细化（[Vuna.Dev.Changed.Code]）。
+module Vuna.Dev.Changed.Model where
+
+import Base
+import Base.Data.List as List
+import Base.Data.String as String
+
+-- | 改动类别（闭合集合）。
+export data ChangeKind(..) : Type where
+  -- | 包内 `lib/` 代码：沿包依赖图传播。
+  CLib : ChangeKind
+  -- | 包内 `app/` 代码：只影响本包。
+  CApp : ChangeKind
+  -- | 包内 `tests/` 或全局测试面：只影响本包。
+  CTest : ChangeKind
+  -- | CI / 构建图。
+  CCi : ChangeKind
+  -- | 文档或只改注释。
+  CDocs : ChangeKind
+  -- | 仓库根未分类文件。
+  CMeta : ChangeKind
+  -- | seed 信任锚点。
+  CSeed : ChangeKind
+
+-- | 类别的对外名字（JSON / 文本共用）。
+export kindName : ChangeKind -> String
+kindName CLib = "code"
+kindName CApp = "app"
+kindName CTest = "test"
+kindName CCi = "ci"
+kindName CDocs = "docs"
+kindName CMeta = "meta"
+kindName CSeed = "seed"
+
+-- | 类别相等。
+export kindEq : ChangeKind -> ChangeKind -> Bool
+kindEq CLib CLib = True
+kindEq CApp CApp = True
+kindEq CTest CTest = True
+kindEq CCi CCi = True
+kindEq CDocs CDocs = True
+kindEq CMeta CMeta = True
+kindEq CSeed CSeed = True
+kindEq _ _ = False
+
+-- | 一个改动文件的分类结果；`fcPkg` 为空串表示不属于任何包。
+export record FileChange where
+  fcPath : String
+  fcKind : ChangeKind
+  fcPkg : String
+
+-- | 一个包节点：名字、目录（相对仓库根）、全部依赖别名（含 app / test 边）。
+export record PkgNode where
+  pnName : String
+  pnDir : String
+  pnDeps : List String
+
+-- | 路径分类（只看路径）。`pkgs` 是 `(包名, 包目录)`；目录按最长前缀匹配。
+export classifyPath : List (String, String) -> String -> (ChangeKind, String)
+classifyPath pkgs path =
+  case longestPkg pkgs path Nothing of
+    Just (name, rel) => classifyInPkg name rel
+    Nothing => rootKind path
+
+-- | 内部：包内相对路径分类。
+classifyInPkg : String -> String -> (ChangeKind, String)
+classifyInPkg name rel =
+  if startsWith "lib/" rel then
+    (CLib, name)
+  else if startsWith "app/" rel then
+    (CApp, name)
+  else if startsWith "tests/" rel then
+    (CTest, name)
+  else if rel == "vuna.toml" then
+    (CLib, name)
+  else if endsWith ".md" rel then (CDocs, name) else (CMeta, name)
+
+-- | 内部：仓库根路径分类。
+rootKind : String -> (ChangeKind, String)
+rootKind path =
+  if startsWith "seed-native/" path then
+    (CSeed, "")
+  else if startsWith "docs/" path || startsWith ".agents/" path || endsWith ".md" path then
+    (CDocs, "")
+  else if isCiPath path then
+    (CCi, "")
+  else if startsWith "bench/" path || startsWith "test/" path || startsWith "tests/" path then
+    (CTest, "")
+  else
+    (CMeta, "")
+
+-- | 内部：CI / 构建图路径。
+isCiPath : String -> Bool
+isCiPath path =
+  path
+    == "flake.nix"
+    || path
+    == "flake.lock"
+    || startsWith ".github/" path
+    || startsWith ".githooks/" path
+    || startsWith "nix/" path || startsWith "checks/" path || startsWith "scripts/" path
+
+-- | 内部：最长包目录前缀匹配；返回 `(包名, 包内相对路径)`。
+longestPkg : List (String, String) -> String -> Maybe (String, String) -> Maybe (String, String)
+longestPkg [] _ best = best
+longestPkg ((name, dir) :: rest) path best =
+  if isUnder dir path then
+    case best of
+      Just (_, bestDir) => if byteLength dir > byteLength bestDir then longestPkg rest path (Just (name, relOf dir path)) else longestPkg rest path best
+      Nothing => longestPkg rest path (Just (name, relOf dir path))
+  else
+    longestPkg rest path best
+
+-- | 内部：`path` 是否在目录 `dir` 之下（目录本身也算）。
+isUnder : String -> String -> Bool
+isUnder dir path = path == dir || startsWith (dir ++ "/") path
+
+-- | 内部：目录下的相对路径；`path == dir` 时为空串。
+relOf : String -> String -> String
+relOf dir path =
+  let
+    prefix = dir ++ "/"
+  in if startsWith prefix path then
+    substring (byteLength prefix) (byteLength path - byteLength prefix) path
+  else
+    ""
+
+-- | 从种子出发，沿「依赖 → 依赖方」反向闭包。`seeds` 自身也在结果里。
+export impactedOf : List PkgNode -> List String -> List String
+impactedOf nodes seeds =
+  let
+    direct = filter (usesDeps seeds) nodes
+    next = map nameOfNode direct
+  in if next == [] then
+    nubNames seeds
+  else
+    go (natToInt (length nodes) + 1) nodes next (nubNames (append seeds next))
+
+-- | 内部：闭包不动点迭代；`fuel` 以节点数为上界。
+go : Int -> List PkgNode -> List String -> List String -> List String
+go fuel nodes frontier acc =
+  if fuel <= 0 then
+    acc
+  else
+    let
+      direct = filter (candidate acc frontier) nodes
+      next = map nameOfNode direct
+    in if next == [] then acc else go (fuel - 1) nodes next (append acc next)
+
+-- | 内部：节点的名字。
+nameOfNode : PkgNode -> String
+nameOfNode n = n.pnName
+
+-- | 内部：节点是否直接依赖给定集合中的任意一个。
+usesDeps : List String -> PkgNode -> Bool
+usesDeps frontier n = anyMem frontier n.pnDeps
+
+-- | 内部：尚未进入闭包、且直接依赖 frontier 的节点。
+candidate : List String -> List String -> PkgNode -> Bool
+candidate acc frontier n = not (memName (nameOfNode n) acc) && usesDeps frontier n

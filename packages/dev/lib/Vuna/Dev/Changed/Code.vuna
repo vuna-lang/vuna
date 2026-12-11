@@ -1,0 +1,51 @@
+-- | `.vuna` 源码的「代码等价」判定：去掉注释与空白后比较 lexer token。
+--
+-- lexer 的 `lexSource` 本身跳过 trivia（注释 / 空白），所以只比较 token 序列即可。
+-- 两个版本都 lex 失败时保守判定为「代码有变」。
+module Vuna.Dev.Changed.Code where
+
+import Base
+import Base.Data.List as List
+import Vunac.Base.Check
+import Vunac.Frontend.Lexer
+
+-- | 两个源码版本是否在忽略注释 / 空白后完全相同。
+export sameCode : String -> String -> Bool
+sameCode old new =
+  case (lexSource old, lexSource new) of
+    (OkC a, OkC b) => toksEq a b
+    _ => False
+
+-- | 内部：token 列表逐项相等（位置不参与）。
+toksEq : List PTok -> List PTok -> Bool
+toksEq [] [] = True
+toksEq (x :: xs) (y :: ys) = ptokEq x y && toksEq xs ys
+toksEq _ _ = False
+
+-- | 内部：单 token 相等。
+ptokEq : PTok -> PTok -> Bool
+ptokEq x y = tokEq x.ptokTok y.ptokTok
+
+-- | 内部：token 相等。
+tokEq : Tok -> Tok -> Bool
+tokEq (TIdent a) (TIdent b) = a == b
+tokEq (TKw a) (TKw b) = a == b
+tokEq (TInt a) (TInt b) = a == b
+tokEq (TStr a) (TStr b) = a == b
+tokEq (TTmpl m1 p1 _) (TTmpl m2 p2 _) = m1 == m2 && partsEq p1 p2
+tokEq (TSym a) (TSym b) = a == b
+tokEq TEof TEof = True
+tokEq (TFloat a) (TFloat b) = a == b
+tokEq _ _ = False
+
+-- | 内部：模板片段列表相等。
+partsEq : List TmplPart -> List TmplPart -> Bool
+partsEq [] [] = True
+partsEq (x :: xs) (y :: ys) = partEq x y && partsEq xs ys
+partsEq _ _ = False
+
+-- | 内部：单个模板片段相等。
+partEq : TmplPart -> TmplPart -> Bool
+partEq (TPText a) (TPText b) = a == b
+partEq (TPHole a) (TPHole b) = toksEq a b
+partEq _ _ = False

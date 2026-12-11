@@ -1,0 +1,53 @@
+-- | 包图：从 workspace 的 `vuna.toml` 读取成员与依赖边，供反向闭包使用。
+--
+-- 传播只关心「谁依赖我」，所以把 `[dependencies]`、`[app-dependencies]`、
+-- `[test-dependencies]` 三组边都记进 `pnDeps`；具体是哪一组由改动路径决定
+-- （`lib` 传播、`app`/`tests` 只影响自己包）。
+module Vuna.Dev.Changed.Graph where
+
+import Base
+import Base.Data.List as List
+import Base.Data.String as String
+import Vunac.Base.Check
+import Vunac.Frontend.Manifest as Manifest
+import Vunac.Frontend.Packages.Pkg as Pkg
+import Vuna.Dev.Changed.Model
+import Base.Effect.Fs as EffFs
+import Base.Effect.Env as EffEnv
+
+-- | 加载 workspace 的包节点（依赖已解析）。
+export loadNodes : Member nFs FsOp r, Member nEnv EnvOp r => String -> Eff r (Check (List PkgNode))
+loadNodes root =
+  do
+    wsR <- Pkg.loadWorkspace root
+    pure (
+        case wsR of
+          ErrC e => ErrC e
+          OkC ws => OkC (map (nodeOf root) (Pkg.workspaceAllPackages ws))
+      )
+
+-- | 内部：`Package` → 节点；依赖别名按声明保留（manifest 校验保证别名 = 包名）。
+nodeOf : String -> Pkg.Package -> PkgNode
+nodeOf root pkg =
+  PkgNode
+    (Pkg.packageName pkg)
+    (relDir root pkg.packageDir)
+    (nubNames (append (map Pkg.packageName pkg.packageDependencies) (append (map Manifest.depAliasOf pkg.packageAppDependencies) (map Manifest.depAliasOf pkg.packageTestDependencies))))
+
+-- | 内部：把绝对包目录改写成相对仓库根。
+relDir : String -> String -> String
+relDir root dir =
+  let
+    prefix = root ++ "/"
+  in if startsWith prefix dir then
+    substring (byteLength prefix) (byteLength dir - byteLength prefix) dir
+  else
+    dir
+
+-- | 节点 → `(包名, 包目录)`，供路径分类做最长前缀匹配。
+export dirTable : List PkgNode -> List (String, String)
+dirTable nodes = map pairOfNode nodes
+
+-- | 内部：节点的 `(名字, 目录)`。
+pairOfNode : PkgNode -> (String, String)
+pairOfNode n = (n.pnName, n.pnDir)

@@ -8,6 +8,7 @@ module Vuna.Dev.Cli where
 
 import Base
 import Vuna.Toolkit.Cli.Args
+import Vuna.Dev.Changed
 import Vuna.Dev.Verify.Cli
 import Vuna.Toolchain.Inspect.Map as InspectIndex
 import Vuna.Toolchain.Inspect.Errors as InspectErrors
@@ -33,6 +34,7 @@ import Base.Effect.CoreApi as EffTypes
 -- | `vuna-dev <sub>` 的入口。
 export devArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> Eff r Int
 devArgs ("verify" :: more) = verifyArgs more
+devArgs ("changed" :: more) = changedArgs more
 devArgs ("obs" :: more) = runObs more
 devArgs ("ir" :: "dump" :: more) = irDumpArgs more
 devArgs ["ir"] = usageErrorForInAs "vuna-dev" DevSpec.commands ["ir"]
@@ -49,7 +51,11 @@ devArgs ("errors" :: bad :: _) =
   unknownSubcommandAs "vuna-dev" ["errors"] bad ["list", "explain", "gen"]
 devArgs [] = usageErrorForInAs "vuna-dev" DevSpec.commands []
 devArgs (bad :: _) =
-  unknownSubcommandAs "vuna-dev" [] bad ["checks", "obs", "errors", "ir", "macro", "map", "api"]
+  unknownSubcommandAs
+    "vuna-dev"
+    []
+    bad
+    ["changed", "checks", "obs", "errors", "ir", "macro", "map", "api"]
 
 -- | `vuna-dev ir dump [--out FILE] DIR`：检查 + lowering 后打印确定性 IR。
 irDumpArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> Eff r Int

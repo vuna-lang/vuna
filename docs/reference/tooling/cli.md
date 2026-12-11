@@ -136,6 +136,7 @@ vuna-dev api <Module.name>          模块签名面
 vuna-dev errors list [PREFIX] | errors explain <CODE> | errors gen [ROOT]   错误码查询 / 文档生成
 vuna-dev macro FILE [--json]        内置宏调用表 / 展开合成 id
 vuna-dev ir dump [--after …] DIR    IR 调试视图
+vuna-dev changed [--base REV] [--json]  按 git diff 分类改动（code/test/ci/docs/…）并用包图算受影响包
 vuna-dev obs run|summarize|validate|convert
 ```
 
