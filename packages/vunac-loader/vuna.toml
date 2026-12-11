@@ -1,0 +1,23 @@
+# vunac-loader：模块图 / 名字解析 / flatten / 宏展开。
+
+[package]
+name = "vunac-loader"
+
+[dependencies]
+vuna-base = "../base"
+vunac-base = "../compiler-base"
+vunac-frontend = "../vunac-frontend"
+
+[export]
+modules = [
+  "Vunac.Loader.ClosureGraph",
+  "Vunac.Loader.CompilerId",
+  "Vunac.Loader.ContentAddress",
+  "Vunac.Loader.Expand",
+  "Vunac.Loader.Layers",
+  "Vunac.Loader.Load",
+  "Vunac.Loader.Macro",
+  "Vunac.Loader.Modules",
+  "Vunac.Loader.Resolve",
+  "Vunac.Loader.Selectors",
+]

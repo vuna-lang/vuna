@@ -1,0 +1,34 @@
+# vunac-native：native 后端（Vuna.Target.Native.*）。
+
+[package]
+name = "vunac-native"
+
+[dependencies]
+vuna-base = "../base"
+vunac-base = "../compiler-base"
+vuna-ir = "../ir"
+
+[export]
+modules = [
+  "Vuna.Target.Native.Abi",
+  "Vuna.Target.Native.Affine",
+  "Vuna.Target.Native.Audit",
+  "Vuna.Target.Native.Devirt",
+  "Vuna.Target.Native.DirectEffect",
+  "Vuna.Target.Native.Gc",
+  "Vuna.Target.Native.Inline",
+  "Vuna.Target.Native.Live",
+  "Vuna.Target.Native.Model",
+  "Vuna.Target.Native.Module",
+  "Vuna.Target.Native.ObsRuntime",
+  "Vuna.Target.Native.Pal",
+  "Vuna.Target.Native.Params",
+  "Vuna.Target.Native.Plugin",
+  "Vuna.Target.Native.Range",
+  "Vuna.Target.Native.Regs",
+  "Vuna.Target.Native.Render",
+  "Vuna.Target.Native.Repr",
+  "Vuna.Target.Native.Runtime",
+  "Vuna.Target.Native.Select",
+  "Vuna.Target.Native.Specialize",
+]

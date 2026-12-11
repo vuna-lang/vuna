@@ -1,129 +1,62 @@
-# vunac：编译器包（seed 的来源）。
-# 只包含“把源码变成 native / 生成 seed”所需的模块 + 编译器自己的 CLI 入口；
-# 工具链（fmt/lint/repl/doc/test）在产品 CLI 包 vuna，不进入 seed 闭包。
-#
-# 目录即层：Frontend（词法/语法/TOML/manifest/包图）→ Loader（模块图/名字解析/flatten）
-# → Core（TT/NbE）→ Elab（双向精化）→ Lowering（Core→IR）/ Native / Wasm → Driver。
-# 底层与 IR 在独立包里：`vunac-base`、`vuna-ir`。
-# 依赖方向由下面的 [layers] 声明并由 loader 强制；同包内模块经 import 闭包可见即可，
-# 这里列出全部模块，作为包对外的完整模块面（依赖包可见性由 [export] 控制）。
+# vunac：编译器驱动与 CLI 入口（seed 的来源）。
+# 各层在独立包里：vunac-frontend / vunac-core / vunac-loader / vunac-elab /
+# vunac-lowering / vunac-native；本包只保留驱动、构建缓存与 app 入口。
+
 [package]
 name = "vunac"
-
-[export]
-modules = [
-  "Vunac.Builtin",
-  "Vunac.Core.Canonical",
-  "Vunac.Core.Conv",
-  "Vunac.Core.Eval",
-  "Vunac.Core.NatView",
-  "Vunac.Core.Term",
-  "Vunac.Driver.BuiltinState",
-  "Vunac.Driver.Cache",
-  "Vunac.Driver.Compile",
-  "Vunac.Driver.Compile.Semantics",
-  "Vunac.Driver.Compile.Scan",
-  "Vunac.Driver.Compile.BuildMeta",
-  "Vunac.Driver.Compile.NativeEntry",
-  "Vunac.Driver.NativeBuild",
-  "Vunac.Driver.Compile.IfaceStore",
-  "Vunac.Driver.Compile.ToolSession",
-  "Vunac.Driver.CliSupport",
-  "Vunac.Driver.CheckPolicy",
-  "Vunac.Driver.Dt.SessionCache",
-  "Vunac.Driver.Dt.AutoSig",
-  "Vunac.Driver.Dt.Util",
-  "Vunac.Driver.Dt.Eval",
-  "Vunac.Driver.Dt.Check",
-  "Vunac.Driver.Dt.Repl",
-  "Vunac.Driver.Dt.Load",
-  "Vunac.Driver.Dt.Materialize",
-  "Vunac.Driver.Dt.Seal",
-  "Vunac.Driver.Dt.Visibility",
-  "Vunac.Driver.Dt.Warn",
-  "Vunac.Driver.Dt.Interp",
-  "Vunac.Driver.Dt.ElabStart",
-  "Vunac.Driver.Graph",
-  "Vunac.Driver.Iface",
-  "Vunac.Driver.Owner",
-  "Vunac.Elab.Canonical",
-  "Vunac.Elab.Case",
-  "Vunac.Elab.Coverage",
-  "Vunac.Elab.Data",
-  "Vunac.Elab.Derive",
-  "Vunac.Elab.Dict",
-  "Vunac.Elab.Driver",
-  "Vunac.Elab.InstCoherence",
-  "Vunac.Elab.InstName",
-  "Vunac.Elab.Match",
-  "Vunac.Elab.Meta",
-  "Vunac.Elab.MetaSpans",
-  "Vunac.Elab.BuiltinEnv",
-  "Vunac.Elab.Records",
-  "Vunac.Elab.Representation",
-  "Vunac.Elab.Sig",
-  "Vunac.Elab.Term",
-  "Vunac.Elab.Term.Impl",
-  "Vunac.Elab.Term.Support",
-  "Vunac.Elab.Termination",
-  "Vunac.Elab.Termination.Input",
-  "Vunac.Elab.Termination.Measure",
-  "Vunac.Elab.Termination.Sct",
-  "Vunac.Elab.Termination.Visit",
-  "Vunac.Elab.Class",
-  "Vunac.Elab.Types",
-  "Vunac.Elab.Usage",
-  "Vunac.Frontend.Ast",
-  "Vunac.Frontend.AstView",
-  "Vunac.Frontend.MacroMap",
-  "Vunac.Frontend.Canonical.Ast",
-  "Vunac.Frontend.Canonical.Pkg",
-  "Vunac.Frontend.Cst",
-  "Vunac.Frontend.DocComments",
-  "Vunac.Frontend.DocTypes",
-  "Vunac.Frontend.Lexer",
-  "Vunac.Frontend.Manifest",
-  "Vunac.Frontend.Packages.Pkg",
-  "Vunac.Frontend.Packages.Content",
-  "Vunac.Frontend.Packages.StateDir",
-  "Vunac.Frontend.Parser",
-  "Vunac.Frontend.Parser.State",
-  "Vunac.Frontend.AstWeight",
-  "Vunac.Frontend.Budget",
-  "Vunac.Frontend.AstWalk",
-  "Vunac.Frontend.Name",
-  "Vunac.Frontend.Reserved",
-  "Vunac.Frontend.Toml",
-  "Vunac.Loader.ContentAddress",
-  "Vunac.Loader.ClosureGraph",
-  "Vunac.Loader.Expand",
-  "Vunac.Loader.CompilerId",
-  "Vunac.Loader.Fixity",
-  "Vunac.Loader.Load",
-  "Vunac.Loader.Layers",
-  "Vunac.Loader.Macro",
-  "Vunac.Loader.Modules",
-  "Vunac.Loader.Resolve",
-  "Vunac.Loader.Selectors",
-  "Vunac.Lowering.Checks",
-  "Vunac.Lowering.Entry",
-  "Vunac.Lowering.Context",
-  "Vunac.Lowering.ErasedView",
-  "Vunac.Lowering.Program",
-  "Vunac.Lowering.TypeRender",
-]
 
 [dependencies]
 vuna-base = "../base"
 core = "../core"
 vuna-ir = "../ir"
 vunac-base = "../compiler-base"
+vunac-frontend = "../vunac-frontend"
+vunac-core = "../vunac-core"
+vunac-loader = "../vunac-loader"
+vunac-elab = "../vunac-elab"
+vunac-lowering = "../vunac-lowering"
+vunac-native = "../vunac-native"
 
-# 层依赖约束：只写需要严格方向的层（层 = 模块前缀，未写的层不约束）。
-# `uses` 是允许**直接**依赖的层；传递闭包由 loader 计算（不在表里抄传递依赖）。
-[layers]
-"Vunac.Lowering" = ["Vunac.Core", "Vunac.Elab"]
+[export]
+modules = [
+  "Vunac.Builtin.CoreState",
+  "Vunac.Driver.BuiltinState",
+  "Vunac.Driver.Cache",
+  "Vunac.Driver.CheckPolicy",
+  "Vunac.Driver.CliSupport",
+  "Vunac.Driver.Compile",
+  "Vunac.Driver.Compile.BuildMeta",
+  "Vunac.Driver.Compile.IfaceStore",
+  "Vunac.Driver.Compile.NativeEntry",
+  "Vunac.Driver.Compile.Scan",
+  "Vunac.Driver.Compile.Semantics",
+  "Vunac.Driver.Compile.ToolSession",
+  "Vunac.Driver.Dt.AutoSig",
+  "Vunac.Driver.Dt.BuiltinElab",
+  "Vunac.Driver.Dt.Check",
+  "Vunac.Driver.Dt.ElabStart",
+  "Vunac.Driver.Dt.Eval",
+  "Vunac.Driver.Dt.Interp",
+  "Vunac.Driver.Dt.Load",
+  "Vunac.Driver.Dt.Materialize",
+  "Vunac.Driver.Dt.Repl",
+  "Vunac.Driver.Dt.Seal",
+  "Vunac.Driver.Dt.SessionCache",
+  "Vunac.Driver.Dt.Util",
+  "Vunac.Driver.Dt.Visibility",
+  "Vunac.Driver.Dt.Warn",
+  "Vunac.Driver.Graph",
+  "Vunac.Driver.Iface",
+  "Vunac.Driver.NativeBuild",
+  "Vunac.Driver.Owner",
+  "Vunac.Driver.Target",
+]
 
 [test-dependencies]
 vuna-test = "../test"
-
+vunac-frontend = "../vunac-frontend"
+vunac-core = "../vunac-core"
+vunac-loader = "../vunac-loader"
+vunac-elab = "../vunac-elab"
+vunac-lowering = "../vunac-lowering"
+vunac-native = "../vunac-native"

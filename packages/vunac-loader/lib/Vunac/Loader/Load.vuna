@@ -27,7 +27,7 @@ import Vunac.Frontend.Lexer
 import Vunac.Frontend.MacroMap
 import Vunac.Frontend.Parser
 import Vunac.Frontend.Parser.State
-import Vunac.Loader.Fixity
+import Vunac.Frontend.Fixity
 import Vunac.Loader.Macro
 import Vunac.Loader.Modules
 import Vunac.Loader.Resolve

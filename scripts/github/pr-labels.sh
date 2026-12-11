@@ -4,7 +4,7 @@
 # 用法:
 #   git diff --name-only origin/main...HEAD | scripts/github/pr-labels.sh
 #   scripts/github/pr-labels.sh --base origin/main
-#   scripts/github/pr-labels.sh packages/vunac/lib/Vunac/Frontend/Parser.vuna
+#   scripts/github/pr-labels.sh packages/vunac-frontend/lib/Vunac/Frontend/Parser.vuna
 #
 # 输出一行一个标签，已排序去重：`code` / `test` / `ci` / `docs` / `meta` / `seed`
 # 加 `c:<pkg>`。标签只做展示；门禁选择由 `vuna-dev verify --changed` 用包图计算。

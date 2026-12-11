@@ -245,7 +245,7 @@ clause（多 alt 拆分）；外层是嵌套 alt 时该 alt 是父 case 的最�
 
 ### `list-literal`
 
-- **触发**：表达式或类型位置的**闭合 `::` 链**：`a :: b :: []`（`::` 走 `Loader.Fixity`
+- **触发**：表达式或类型位置的**闭合 `::` 链**：`a :: b :: []`（`::` 走 `Frontend.Fixity`
   的 alias，lint 看到 `EApp (EVar "::")`；尾部必须是列表字面量保留名 `[]`）。
 - **不触发**：pattern（`PCon "::"` 不在表达式遍历内）、开放链 `a :: xs`（无法写成闭合
   字面量）、裸 `Nil` / `Cons`（普通构造子名，可能是用户 `data` 的构造子或别的族；与 Fmt
@@ -258,7 +258,7 @@ clause（多 alt 拆分）；外层是嵌套 alt 时该 alt 是父 case 的最�
 - 语法等价性由「列表字面量按期望族展开」保证：`[..]` 与 `::` 链在 List / Vec / Row /
   用户同形族上落到同一组构造子。`::` 仍是源码运算符名，规则不做作用域解析：同名自定义
   `(::)` 由 `vuna check` 裁决。模式里的 `::` 保持原样。
-- 一个已知边界：仓库里 `packages/vunac/lib/Vunac/Frontend/Parser.vuna` 的 4 处
+- 一个已知边界：仓库里 `packages/vunac-frontend/lib/Vunac/Frontend/Parser.vuna` 的 4 处
   `(name :: [])` 位于模板插值 `${...}` 内，规则跳过；这 4 处已手工改写为 `[name]`。
 - 显式 `Cons` / `Nil` 不属于本规则：它们是普通构造子名，`--fix` 在没有期望类型时会按
   `Base.Data.List` 展开（换族）。语料中 `dt/67` / `dt_err/70` 的显式 `Cons`/`Nil` 与

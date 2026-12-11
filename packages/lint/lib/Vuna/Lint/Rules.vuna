@@ -28,7 +28,7 @@ import Base.Container.HashMap as HashMap
 import Vunac.Base.Check
 import Vunac.Frontend.Ast
 import Vunac.Frontend.AstWalk
-import Vunac.Loader.Fixity
+import Vunac.Frontend.Fixity
 import Vunac.Frontend.Lexer
 import Vunac.Frontend.Parser
 import Vunac.Frontend.Reserved

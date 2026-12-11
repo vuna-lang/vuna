@@ -70,28 +70,28 @@ case_changed_impact_leaf =
 export case_changed_area_frontend_syntax : Test.Case.TestFn
 case_changed_area_frontend_syntax =
   check
-    (expectEq "area-frontend-syntax" "compiler-frontend-syntax" (joinNames (areaOfPath "packages/vunac/lib/Vunac/Frontend/Parser.vuna")))
+    (expectEq "area-frontend-syntax" "compiler-frontend-syntax" (joinNames (areaOfPath "packages/vunac-frontend/lib/Vunac/Frontend/Parser.vuna")))
 
 -- | frontend load 路径归 compiler-frontend-load。
 -- | @name changed/area-frontend-load
 export case_changed_area_frontend_load : Test.Case.TestFn
 case_changed_area_frontend_load =
   check
-    (expectEq "area-frontend-load" "compiler-frontend-load" (joinNames (areaOfPath "packages/vunac/lib/Vunac/Frontend/Packages/Pkg.vuna")))
+    (expectEq "area-frontend-load" "compiler-frontend-load" (joinNames (areaOfPath "packages/vunac-frontend/lib/Vunac/Frontend/Packages/Pkg.vuna")))
 
 -- | elab 路径归 compiler-core。
 -- | @name changed/area-core
 export case_changed_area_core : Test.Case.TestFn
 case_changed_area_core =
   check
-    (expectEq "area-core" "compiler-core" (joinNames (areaOfPath "packages/vunac/lib/Vunac/Elab/Driver.vuna")))
+    (expectEq "area-core" "compiler-core" (joinNames (areaOfPath "packages/vunac-elab/lib/Vunac/Elab/Driver.vuna")))
 
 -- | native 后端归 codegen-native。
 -- | @name changed/area-native
 export case_changed_area_native : Test.Case.TestFn
 case_changed_area_native =
   check
-    (expectEq "area-native" "codegen-native" (joinNames (areaOfPath "packages/vunac/lib/Vuna/Target/Native/Module.vuna")))
+    (expectEq "area-native" "codegen-native" (joinNames (areaOfPath "packages/vunac-native/lib/Vuna/Target/Native/Module.vuna")))
 
 -- | 标准库归 base，CI 路径归 ci。
 -- | @name changed/area-base-ci

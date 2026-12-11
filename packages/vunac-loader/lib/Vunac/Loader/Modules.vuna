@@ -26,7 +26,7 @@ import Base.Effect.CoreApi as EffTypes
 -- 名字解析与 codegen 拓扑序用 all；模块重导出/include 只认显式 import。
 -- 每个字段都是**本模块自己的**数据：`moduleFixitiesOf` 只存本模块的 `infix*` 声明，
 -- 可见表由调用方按 import 闭包拼（`Loader.Flatten.fixitiesVisibleFrom` / `moduleFixitiesVisible`；
--- 中缀重排见 `Loader.Fixity`）。
+-- 中缀重排见 `Frontend.Fixity`）。
 export record Module(..) where
   moduleNameOf : String
   modulePackageOf : String

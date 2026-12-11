@@ -22,25 +22,31 @@ packages/ir/lib/Vuna/Ir/              （独立包 vuna-ir：擦除后的中间�
 ├─ Model Analysis RuntimeContract Validate Represent Anf Cps EffectDispatch TailMark Kinds FamilyShape
 │  Alias Synthetic Codec Render   形状 / SCC / 运行时契约 / 校验 / 表示选择 / 变换 /
 │                             kind 与布局 / 跨进程编码 / 调试文本
-packages/vunac/lib/Vuna/Target/Native/  （native 后端，随编译器进种子；模块名 Vuna.Target.Native.*）
+packages/vunac-native/lib/Vuna/Target/Native/  （native 后端，随编译器进种子；模块名 Vuna.Target.Native.*）
 ├─ Abi Gc Model Module Render Runtime Audit Pal Repr Select Plugin   IR→x86-64 汇编文本
 │                            （不 import Core / Elab）
 packages/target-wasm/lib/Vuna/Target/Wasm/      （独立包 vuna-target-wasm 插件：wasm 后端，不在种子内）
 ├─ Instr Model Module Render Runtime Types Plugin    IR→WAT 文本
-packages/vunac/lib/Vunac/   （目录即层：层名 = 模块前缀；依赖方向由 packages/vunac/vuna.toml
-                                的 [layers] 执行，见 [packages.md](reference/tooling/packages.md)「层约束」）
-├─ Frontend/    Ast AstView AstWalk AstWeight MacroMap Lexer Cst Parser Parser/State Toml Manifest
-│               Reserved Canonical/{Ast,Pkg} Packages/{Pkg,Content,StateDir} Name
+packages/vunac-frontend/lib/Vunac/Frontend/   （独立包 vunac-frontend：词法 / 语法 / TOML / 包图 / fixity）
+├─ Ast AstView AstWalk AstWeight MacroMap Lexer Cst Parser Parser/State Toml Manifest
+│               Reserved Canonical/{Ast,Pkg} Packages/{Pkg,Content,StateDir} Name Fixity
 │                             词法（含无损 CST）/ 语法 / AST 投影 / vuna.toml / 规范编码 / 包图
-├─ Loader/      Modules Resolve Load Expand Fixity ContentAddress CompilerId Layers ClosureGraph Selectors
-│                             模块图 / 名字解析 / flatten / fixity / 地址与身份 / 层约束
-├─ Core/        Term Eval Conv Canonical      Core TT / NbE / 定义性相等 / 规范编码
-├─ Elab/        Sig Types Meta MetaSpans Case Dict Term{,.Impl,.Support} Data Class
+packages/vunac-loader/lib/Vunac/Loader/       （独立包 vunac-loader：模块图 / 名字解析 / flatten）
+├─ Modules Resolve Load Expand ContentAddress CompilerId Layers ClosureGraph Selectors
+│                             模块图 / 名字解析 / flatten / 地址与身份 / 层约束
+packages/vunac-core/lib/Vunac/Core/           （独立包 vunac-core：Core TT / NbE）
+├─ Term Eval Conv Canonical      Core TT / NbE / 定义性相等 / 规范编码
+packages/vunac-elab/lib/Vunac/Elab/           （独立包 vunac-elab：双向精化）
+├─ Sig Types Meta MetaSpans Case Dict Term{,.Impl,.Support} Data Class
 │               InstName InstCoherence Driver Termination{,.Input,.Measure,.Visit,.Sct}
 │               BuiltinEnv Match Records Derive Coverage Representation Usage Canonical   双向精化
-├─ Lowering/    Program Context TypeRender Entry ErasedView Checks    Core→IR 唯一入口（程序级表/类型表面/入口形态）+ 擦除视图 + Core 侧检查
-└─ Driver/      Dt/* Compile Cache Iface Owner CompilerCli
-                Graph Target NativeBuild  输出模型 / facade / 后端驱动 / CLI
+packages/vunac-lowering/lib/Vunac/Lowering/   （独立包 vunac-lowering：Core→IR）
+├─ Program Context TypeRender Entry ErasedView Checks    Core→IR 唯一入口（程序级表/类型表面/入口形态）+ 擦除视图 + Core 侧检查
+packages/vunac/lib/Vunac/                     （vunac：驱动 / 构建缓存 / CLI）
+├─ Driver/      Dt/* Compile Cache Iface Owner CompilerCli
+│               Split SplitGen Graph Target NativeBuild  输出模型 / facade / 后端驱动 / CLI
+└─ Builtin/CoreState.vuna       packages/core 的内建精化产物（构建期生成）
+app/Main.vuna                  编译器入口（seed 与 stage 1 编译器共用）
 入口包 vuna（`packages/cli/`，入口 `packages/cli/app/Main.vuna`）：只有 `Vuna.Cli` / `Vuna.Cli.Discover`，
   负责插件发现、命令表合并与 argv 路由（见 [cli.md](reference/tooling/cli.md) §0）。
 共享工具库 vuna-toolkit（`packages/toolkit/lib/`）：SourceScan / FixityCache / Index（+子模块）/ Interp /
@@ -52,8 +58,9 @@ packages/vunac/lib/Vunac/   （目录即层：层名 = 模块前缀；依赖方�
 维护命令（测试 inventory / audit / ledger、obs（+子模块 Types/Read/Validate/Summarize/Run；
 可观测性工具链，见 [observability.md](reference/tooling/observability.md)）、错误码文档、IR dump）
 在 `packages/dev`（二进制 `vuna-dev`）。
-依赖图：vuna → vunac → {vuna-ir, vunac-base} → vuna-base（vuna 也直接依赖 base）；
-  native 后端在 vunac 内（`--target native` 进程内完成）；vuna-target-wasm 只依赖
+依赖图：vuna → vunac → {vunac-frontend, vunac-core, vunac-loader, vunac-elab,
+  vunac-lowering, vunac-native, vuna-ir, vunac-base} → vuna-base（vuna 也直接依赖 base）；
+  native 后端在 `vunac-native` 包内（`--target native` 进程内完成）；vuna-target-wasm 只依赖
   base + compiler-base + ir，由编译器按 `--target wasm` 起进程。
 测试库 vuna-test（模块根 packages/test/lib/）：Test.{Case,Source,Driver,Expect,Host,Schedule,
   Engine,Report,Bundle,Project,Property,Matrix,Env,Harness,RealHost,Kit}，测试引擎的通用层（来源 / 驱动器 / Case 模型 / 断言 /
@@ -62,18 +69,23 @@ packages/vunac/lib/Vunac/   （目录即层：层名 = 模块前缀；依赖方�
   sidecar / 矩阵适配在 packages/test/app（见 [testing.md](reference/tooling/testing.md)）。
 ```
 
-**目录即层，方向由 manifest 声明**：层 = 模块前缀（目录），`packages/vunac/vuna.toml` 的
-`[layers]` 声明哪些层只允许直接依赖哪些层，由 loader 在 import 时强制（见
-[packages.md](reference/tooling/packages.md) 的「层约束」）；`checks.ir-boundary` 只留
-「必须 import 某模块」的正向断言与 IR 形状断言。未声明层的包不受约束。
-`Core` / `Elab` / `Loader` 的纯门面已删除（native 后端内建在 `vunac` 内），消费方直接
-import 具体子模块（如 `Core.Term` / `Core.Eval` / `Core.Conv`、`Loader.Load` /
-`Loader.Modules`、`Elab.*`）；`Ir` 的校验入口在 `Ir.Validate`。数据定义只在叶子
-（`Core.Term`、`Elab.Types` 等）。目标每模块 ≤~800 行；仍超标的集中在
+**包边界按消费者切，层方向由 manifest 声明**：每层一个包，`[dependencies]` 声明包间方向
+（`vunac-frontend` → `vunac-loader` → `vunac-elab`；`vunac-core` 与 `vunac-frontend` 汇入
+`vunac-elab`；`vunac-lowering` 消费 `vunac-elab` 与 `vuna-ir`；`vunac` 驱动依赖全部层），
+由 loader 在 import 时强制；包内方向用 `[layers]`（越层报 `LD_LayerViolation`，见
+[packages.md](reference/tooling/packages.md) 的「层约束」）。`checks.ir-boundary` 只留
+「必须 import 某模块」的正向断言与 IR 形状断言。
+`Core` / `Elab` / `Loader` 的纯门面已删除，消费方直接 import 具体子模块
+（如 `Core.Term` / `Core.Eval` / `Core.Conv`、`Loader.Load` / `Loader.Modules`、`Elab.*`）；
+`Ir` 的校验入口在 `Ir.Validate`。数据定义只在叶子（`Core.Term`、`Elab.Types` 等）。
+目标每模块 ≤~800 行；仍超标的集中在
 `Frontend/Parser.vuna`、`Driver/Compile.vuna`、`Elab/Class.vuna`、`Elab/Term/Impl.vuna`，
 行数以 `vuna-dev map` 为准。
-`packages/vunac/` 的入口闭包是 seed 唯一来源（`packages/vunac/app/Main.vuna` 的 import 闭包 ∪ 本包 `[export].modules`，跨 `vuna-ir` / `vunac-base`；数量以 `seed-native/` 与
-`nix/seed/files-native.txt` 与 `nix/seed/rotation-native.txt` 为准）；`packages/cli/` 工具链与 `vuna-target-wasm` 在 TCB 之外；`packages/base/` 模块名即 API。
+`packages/vunac/app/Main.vuna` 的 import 闭包（含 `vunac-frontend` / `vunac-core` /
+`vunac-loader` / `vunac-elab` / `vunac-lowering` / `vunac-native` / `vunac` / `vuna-ir` /
+`vunac-base` / `vuna-base` / `core`）是 seed 唯一来源；数量以 `seed-native/` 与
+`nix/seed/files-native.txt` 与 `nix/seed/rotation-native.txt` 为准；`packages/cli/` 工具链与
+`vuna-target-wasm` 在 TCB 之外；`packages/base/` 模块名即 API。
 
 ## 1. 编译链：Frontend → Loader → Elab → Codegen
 
@@ -118,7 +130,7 @@ flatten / 精化 / codegen 与包内模块相同——无第二套加载语义�
 降级成 `EVar` / 单 binder λ，Loader 只折叠立即应用；
 `Loader.Load` 按每个模块**自己的** import 闭包拼可见表（`fixitiesVisibleFrom` /
 `moduleFixitiesVisible`，`dedupeFixitiesOf` 首现去重）在名字解析前调
-`Loader.Fixity.reorderProgram` 重排 / 换别名 / 展开 section。表来源 = 源码 `infix*` 声明
+`Frontend.Fixity.reorderProgram` 重排 / 换别名 / 展开 section。表来源 = 源码 `infix*` 声明
 （`->` 由 `syntaxFixityDecls` 恒可见；未知符号运算符报错）；fmt / LSP / lint 用
 `fixitiesForSource(In)` 取本文件可见闭包。详见 [operators.md](reference/language/operators.md)。
 
@@ -311,7 +323,7 @@ seed 闭包时再加 `checks.seed-selfhost`。默认先跑小范围，合并前�
 | --- | --- |
 | `packages/cli/` / `packages/toolchain/` / `packages/toolkit/` | `--area toolchain` + `vuna check --lib --app .` |
 | `packages/base/`（含效应 monad / `log!` / `dbgShow` / `assert`） | `--area base` + `vuna check --lib --app .` |
-| `packages/vunac/` 语法 / 类型 / 精化 / 擦除 | `--area compiler-frontend*` / `compiler-core` + `checks.seed-selfhost` |
+| `packages/vunac*/` 语法 / 类型 / 精化 / 擦除 | `--area compiler-frontend*` / `compiler-core` + `checks.seed-selfhost` |
 | `packages/ir/` | `--area ir` + `checks.ir-boundary` |
 | codegen 运行时 / main 钩子 / 位置表 | `--area codegen-native` / `runtime` + seed rotation |
 | 观测 / 日志（`VUNA_OBS*` / `VUNA_LOG*`） | `--area obs` + `checks.vuna-obs-*` + `vuna check --lib --app .` |

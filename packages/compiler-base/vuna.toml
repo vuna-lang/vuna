@@ -39,6 +39,7 @@ modules = [
   "Vunac.Base.TupleArity",
   "Vunac.Base.Version",
   "Vunac.Base.Walk",
+  "Vunac.Builtin",
 ]
 
 [test-dependencies]

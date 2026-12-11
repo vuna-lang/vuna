@@ -1,0 +1,17 @@
+# vunac-core：TT / NbE 核心项与求值。
+
+[package]
+name = "vunac-core"
+
+[dependencies]
+vuna-base = "../base"
+vunac-base = "../compiler-base"
+
+[export]
+modules = [
+  "Vunac.Core.Canonical",
+  "Vunac.Core.Conv",
+  "Vunac.Core.Eval",
+  "Vunac.Core.NatView",
+  "Vunac.Core.Term",
+]

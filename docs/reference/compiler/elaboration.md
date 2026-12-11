@@ -188,8 +188,8 @@ data Term where
   匿名入口声明必须不带点、非空、不重复；每个运行时 `DtDef` / `DtData` 必须有归属。
 - **依赖分组**：Kosaraju SCC（`Ir.Analysis.assembleGroupNames`）在 Lowering 期算出，结果带
   `irGroupIsRec`；自 / 互递归才用 `let rec ... and ...`；零参顶层定义生成 `let v_x = body`。
-- **边界护栏**：依赖方向由 `packages/vunac/vuna.toml` 的 `[layers]` 声明、loader 强制（`Ir`
-  只依赖 `Base`，见 [../tooling/packages.md](../tooling/packages.md)「层约束」）；`checks.ir-boundary`
+- **边界护栏**：包间依赖方向由各包 `vuna.toml` 的 `[dependencies]` 声明、loader 强制；`Ir`
+  只依赖 `Base`，见 [../tooling/packages.md](../tooling/packages.md)「层约束」。`checks.ir-boundary`
   只留正向断言（必须 import 某模块）与 IR 形状断言。
 
 ## 8. 实现入口

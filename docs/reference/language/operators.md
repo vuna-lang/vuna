@@ -24,7 +24,7 @@
 （`Int` / `Float` 有实例）。`Nat` 没有加法逆元，`-x : Nat` 是类型错误；`f - 1` 仍是二分
 减法。
 
-## 机制（`Vunac.Loader.Fixity`）
+## 机制（`Vunac.Frontend.Fixity`）
 
 1. **parser 不做优先级**：中缀链按源码顺序**右嵌套**，但降级成普通应用
    `EApp (EVar op) [lhs, rhs]`；`::` 在 pattern 里也保留符号原形。括号**不建 AST 节点**
@@ -37,7 +37,7 @@
 4. **fixity 唯一来源 = 源码里的 `infixl` / `infixr` / `infix` 声明**（库或用户）；核心运算符
    （`==` `/=` `<` `<=` `>` `>=` `+` `-` `*` `/` `::` `++` `>>=` `>>` `$` `|>`）的声明在
    `Core`，随每个模块自动可见；用户模块仍就地声明。编译器只为内建符号（`->`、`&&`、`||`）提供固定声明
-   （`Loader.Fixity.builtinFixityDecls`），用户对它们声明 fixity 报 `RN_BuiltinFixity`。
+   （`Frontend.Fixity.builtinFixityDecls`），用户对它们声明 fixity 报 `RN_BuiltinFixity`。
 5. **未知运算符 = 报错**：符号运算符用于中缀、但可见表里没有声明 ⇒
    `unknown fixity for operator <op> (declare it with infixl/infixr/infix)`，check / compile
    非 0。**不静默默认优先级**——否则漏声明时 `a + b * c` 会静默变成 `(a + b) * c`。只有
@@ -85,7 +85,7 @@
 
 用 `infixl N op` / `infixr N op` / `infix N op`；声明位置是模块头与 import 之后、第一个声明
 之前（fmt 的规范位置），每条一行。`->` / `&&` / `||` 的 fixity 由编译器固定
-（`Loader.Fixity.builtinFixityDecls`），不在源码声明里。
+（`Frontend.Fixity.builtinFixityDecls`），不在源码声明里。
 
 | 符号 | 优先级 / 结合 | 定义所在模块 | 说明 |
 | --- | --- | --- | --- |
@@ -125,7 +125,7 @@
   - `(e +)` ≡ `\#section => e + #section`；
   - section 不要求运算符有 fixity 声明（`(+)` 是无歧义的前缀使用）；
   - 降级产物是 **lambda**，因此把 section 传给带签名的参数（`inc = (+ 3)`）正常；推断位置
-    直接写 `(+ 3) 4` 时 `Loader.Fixity` 把它折叠成 `3 + 4`（不生成 lambda），而当值传递且
+    直接写 `(+ 3) 4` 时 `Frontend.Fixity` 把它折叠成 `3 + 4`（不生成 lambda），而当值传递且
     无期望类型时仍会命中 `TC_LambdaNoSignature`；
   - section 的书写形态（op 值 / 左 / 右、op 拼写）记在 `Frontend.Cst.surfaceSections`，Fmt
     据此打印，Fixity 据此排除链重排。
@@ -142,7 +142,7 @@
   降级——前缀写法必须加括号，那是 section），反引号写法读 `Frontend.Cst`。
 - fmt 会**打印 `infix*` 声明**（imports 之后、源码顺序，每条一行），声明的 span 参与注释
   锚点。
-- 需要按 fixity 重排的消费者（Elab、lint、index、doc）仍走 `Loader.Fixity.reorderProgram`。
+- 需要按 fixity 重排的消费者（Elab、lint、index、doc）仍走 `Frontend.Fixity.reorderProgram`。
 
 ## 算术运算符的特化
 
@@ -201,15 +201,15 @@
 
 | 关注点 | 位置 |
 | --- | --- |
-| 中缀重排 / section 立即应用折叠 / keep 模式 | `Loader.Fixity`（`reorderProgram` / `lookupFixity` / `lookupFixityDecl` / `syntaxFixityDecls` / `tableOf` / `tableOfKeepOps`） |
+| 中缀重排 / section 立即应用折叠 / keep 模式 | `Frontend.Fixity`（`reorderProgram` / `lookupFixity` / `lookupFixityDecl` / `syntaxFixityDecls` / `tableOf` / `tableOfKeepOps`） |
 | fixity 声明语法与收集 | `Frontend.Parser`（`parseFixityDecl` / `parseSectionAtom` / `parseInfix`）+ `Frontend.Ast`（`FixityDecl` / `Source.fixities`） |
 | 可见 fixity 闭包与去重 | `Loader.Modules.Module.fixities` + `Loader.Load.fixitiesVisibleFrom` / `moduleFixitiesVisible` / `dedupeFixitiesOf` |
-| 文件可见 fixity（lint / index / doc / 符号排序） | `Loader.Load.fixitiesForSource` + `Loader.Fixity.reorderProgram` |
+| 文件可见 fixity（lint / index / doc / 符号排序） | `Loader.Load.fixitiesForSource` + `Frontend.Fixity.reorderProgram` |
 | 方法投影判定 / 特化 | `Elab.Dict.isEqMethod` / `isCmpMethod` / `specializeEqTy` / `specializeCmpTy` |
 | 内建 runtime 名 | `Vunac.Base.Intrinsics.allIntrinsics`（`bi_*` 仅内部可见） |
 | 核心 class 声明 | `packages/core/lib/Core.vuna` |
 | 核心 fixity | `packages/core/lib/Core.vuna`（含 `++` / `$` / `|>`） |
-| `>>` 的展开 | `Loader.Fixity.infixTerm`（`bind a (\_ -> b)`） |
+| `>>` 的展开 | `Frontend.Fixity.infixTerm`（`bind a (\_ -> b)`） |
 | 终止性守卫识别 | `Elab.Termination.Measure.guardPosVar`（按 `Ord` 方法短名；实现也接受 `lt` / `le` / `ge` 形状） |
 
 ## 相关阅读

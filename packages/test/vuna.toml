@@ -14,6 +14,8 @@ vuna-base = "../base"
 
 [app-dependencies]
 vunac = "../vunac"
+vunac-loader = "../vunac-loader"
+vunac-frontend = "../vunac-frontend"
 vunac-base = "../compiler-base"
 vuna-toolkit = "../toolkit"
 vuna-plugin-kit = "../plugin-kit"

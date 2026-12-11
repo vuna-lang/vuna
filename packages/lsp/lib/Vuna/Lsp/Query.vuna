@@ -29,7 +29,7 @@ import Base
 import Vunac.Base.Check
 import Vunac.Base.Walk
 import Vunac.Frontend.Ast
-import Vunac.Loader.Fixity
+import Vunac.Frontend.Fixity
 import Vuna.Toolkit.FixityCache
 import Vunac.Frontend.Parser
 import Vunac.Frontend.Packages.Pkg
