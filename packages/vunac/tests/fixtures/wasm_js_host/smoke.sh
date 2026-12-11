@@ -2,7 +2,8 @@
 # JS 宿主（Node / V8）的冒烟：同一份 .wasm 在 `wasm-host/run.mjs` 上跑。
 #
 # 用法：sh smoke.sh <path-to-vuna>
-#   环境：VUNA_BASE（vuna-base 目录，默认 <repo>/base）
+#   环境：VUNA_BASE（vuna-base 目录，默认 <repo>/packages/base）
+#         VUNA_WASM_RUNNER（宿主 runner，默认 <repo>/wasm-host/run.mjs）
 #
 # 覆盖：
 #   1) 纯程序（无 `cont`）：宿主 stdout / exit 口径；
@@ -25,9 +26,13 @@ VUNA=$1
 }
 
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-REPO=$(CDPATH= cd -- "$HERE/../../../.." && pwd)
-VUNA_BASE=${VUNA_BASE:-$REPO/base}
-RUNNER=$REPO/wasm-host/run.mjs
+ROOT=${VUNA_SUITE_ROOT:-$(CDPATH= cd -- "$HERE/../../../../.." && pwd)}
+VUNA_BASE=${VUNA_BASE:-$ROOT/packages/base}
+RUNNER=${VUNA_WASM_RUNNER:-$ROOT/wasm-host/run.mjs}
+[ -f "$RUNNER" ] || {
+  echo "smoke: wasm host runner not found: $RUNNER" >&2
+  exit 1
+}
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/wjs.XXXXXX") || exit 1
 trap 'rm -rf "$tmp"' EXIT INT HUP TERM
