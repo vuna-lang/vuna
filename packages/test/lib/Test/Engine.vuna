@@ -34,6 +34,7 @@ import Test.RealHost
 import Test.Project
 import Test.Report
 import Test.Schedule
+import Base.Thread as Thread
 
 -- | 一次运行的选择条件与执行开关。
 export record EngineOpts where
@@ -203,7 +204,12 @@ indexOfCaseGo (c :: rest) id i = if c.caseName == id then i else indexOfCaseGo r
 
 -- | 执行选中的 case，结果按输入顺序返回；`optsFailFast` 后剩余 case 记 skip。
 export runProjectWith : {r : Row} -> ((i : Type) -> TestHostOp i -> Eff r i) -> EngineOpts -> Env -> CaseSet -> Eff r (List CaseResult)
-runProjectWith host opts env p = runCasesWith host opts env (casesOf (selectProject opts p)) []
+runProjectWith host opts env p = runProjectWithOn (\_, _ => pure MkUnit) host opts env p
+
+-- | 同 `runProjectWith`，每条结果产生后回调（`done` 从 1 开始，含 fail-fast 的 skip）。
+export runProjectWithOn : {r : Row} -> (Int -> CaseResult -> Eff r Unit) -> ((i : Type) -> TestHostOp i -> Eff r i) -> EngineOpts -> Env -> CaseSet -> Eff r (List CaseResult)
+runProjectWithOn sink host opts env p =
+  runCasesWithOn sink host opts env (casesOf (selectProject opts p)) 1 []
 
 -- | 兼容入口：只装时钟，宿主操作被拒绝（纯 case 用）。
 export runProject : Member n EffClock.ClockOp r => EngineOpts -> Env -> CaseSet -> Eff r (List CaseResult)
@@ -214,57 +220,105 @@ runProject opts env p = runProjectWith runHostClock opts env p
 --
 -- fail-fast 只作用于各自分组内部：纯组并行执行完才可能看到失败，宿主组按顺序判定。
 export runProjectMixed : {r : Row} -> ((i : Type) -> TestHostOp i -> Eff r i) -> EngineOpts -> Env -> CaseSet -> Eff r (List CaseResult)
-runProjectMixed host opts env p =
+runProjectMixed host opts env p = runProjectMixedOn (\_, _ => pure MkUnit) host opts env p
+
+-- | 同 `runProjectMixed`，每条结果产生后回调；只有顺序路径（`optsJobs <= 1`）实时回调，
+-- 并行路径在分组结束后按合并顺序补发（wrapper 固定串行，走实时路径）。
+export runProjectMixedOn : {r : Row} -> (Int -> CaseResult -> Eff r Unit) -> ((i : Type) -> TestHostOp i -> Eff r i) -> EngineOpts -> Env -> CaseSet -> Eff r (List CaseResult)
+runProjectMixedOn sink host opts env p =
   let
     selected = casesOf (selectProject opts p)
   in if opts.optsJobs <= 1 then
-    runProjectWith host opts env p
+    runProjectWithOn sink host opts env p
   else
     do
       let pureCases = filter isPureInProc selected
       let hostCases = filter (\c => not (isPureInProc c)) selected
       parResults <- raise $ runProjectParPure opts env $ CaseSet p.projectName pureCases
       hostResults <- runProjectWith host opts env (CaseSet p.projectName hostCases)
-      pure (mergeMixed selected parResults hostResults)
+      let merged = mergeMixed selected parResults hostResults
+      _ <- notifyResults sink 1 merged
+      pure merged
 
 -- | 标准效果行的执行：`optsJobs <= 1` 或 fail-fast 时顺序执行；否则按 LPT 分桶并行。
 --
 -- 每桶有独立的 `envTmp`（`<envTmp>/par-<i>`）；桶体用 `Base.Effect.TestRow.runTestRow`
 -- 收成 `Eff []`，桶内顺序执行，结果按输入顺序稳定合并。
 export runProjectParIO : EngineOpts -> (Case -> Int) -> Env -> CaseSet -> Eff [] (List CaseResult)
-runProjectParIO opts cost env p =
+runProjectParIO opts cost env p = runProjectParIOWith (\_, _ => pure MkUnit) opts cost env p
+
+-- | 同 `runProjectParIO`，每条结果完成时写一行（`done` 由原子计数生成）。
+--
+-- 回调行只含 `ConsoleOp`：顺序路径的桶行里 `runConsoleIn` 就地收口；并行路径由每桶
+-- 完成时取号并在互斥内写行，保证 `done` 单调且行不交错。
+export runProjectParIOWith : (Int -> CaseResult -> Eff (Named "default" EffConsole.ConsoleOp :: Nil) Unit) -> EngineOpts -> (Case -> Int) -> Env -> CaseSet -> Eff [] (List CaseResult)
+runProjectParIOWith sink opts cost env p =
   let
     selected = casesOf (selectProject opts p)
   in if opts.optsJobs <= 1 || opts.optsFailFast then
     do
-      res <- runRowPure (runProjectWith runHostReal opts env ({ p | projectCases = selected }))
-      pure (
-          case res of
-            Err e => rowFailures selected e
-            Ok rs => rs
-        )
+      res <- runRowPure (runProjectWithOn (liftProgress sink) runHostReal opts env ({ p | projectCases = selected }))
+      case res of
+        Err e =>
+          do
+            let failures = rowFailures selected e
+            _ <- notifyResults (closeProgress sink) 1 failures
+            pure failures
+        Ok rs => pure rs
   else
     let
       jobCount = if opts.optsJobs <= 0 then 1 else if opts.optsJobs > natToInt (length selected) then natToInt (length selected) else opts.optsJobs
       workers = if jobCount <= 0 then 1 else jobCount
       jobs = map (\c => Job c (cost c)) selected
-    in Schedule.runPar workers jobs (runBucketIO opts env selected)
+    in do
+      done <- Thread.newAtomic 0
+      lock <- Thread.newMutex
+      let
+        emitOne : CaseResult -> Eff [] Unit
+        emitOne r =
+          Thread.withMutex lock (
+              do
+                old <- Thread.atomicFetchAdd done 1
+                _ <- EffConsole.runConsoleIn (sink (old + 1) r)
+                pure MkUnit
+            )
+        emitAll : List CaseResult -> Eff [] Unit
+        emitAll results =
+          do
+            _ <- mapM emitOne results
+            pure MkUnit
+        runBucket : Int -> List (Job Case) -> Eff [] (List (Int, CaseResult))
+        runBucket idx jobList =
+          let
+            bucketEnv = { env | envTmp = "${env.envTmp}/par-${strFromInt idx}" }
+            cases = map jobValueOf jobList
+            project = CaseSet "" cases
+          in do
+            res <- runRowPure (runProjectWithOn (\_, r => raise (emitOne r)) runHostReal opts bucketEnv project)
+            case res of
+              Err e =>
+                do
+                  let failures = map (\c => rowFailure (caseNameOf c) e) cases
+                  _ <- emitAll failures
+                  pure (map (pairResult selected) (zip cases failures))
+              Ok rs => pure (map (pairResult selected) (zip cases rs))
+      Schedule.runPar workers jobs runBucket
 
--- | 内部：一个 LPT 桶的 IO 执行体；结果带全局下标。桶体拿到独立的 `envTmp`
--- （每桶 TMPDIR / 会话由 case body 按该值解析），再顺序执行。
-runBucketIO : EngineOpts -> Env -> List Case -> Int -> List (Job Case) -> Eff [] (List (Int, CaseResult))
-runBucketIO opts env all idx jobs =
-  let
-    bucketEnv = { env | envTmp = "${env.envTmp}/par-${strFromInt idx}" }
-    cases = map jobValueOf jobs
-    project = CaseSet "" cases
-  in do
-    res <- runRowPure (runProjectWith runHostReal opts bucketEnv project)
-    pure (
-        case res of
-          Err e => map (\c => (indexOfCase all (caseNameOf c), rowFailure (caseNameOf c) e)) cases
-          Ok rs => map (pairResult all) (zip cases rs)
-      )
+-- | 内部：顺序路径的回调提升到标准行（`runConsoleIn` 就地收口 console）。
+liftProgress : (Int -> CaseResult -> Eff (Named "default" EffConsole.ConsoleOp :: Nil) Unit) -> Int -> CaseResult -> Eff (EffMut.MutOp :: Named "default" EffFs.FsOp :: Named "default" EffConsole.ConsoleOp :: Named "default" EffClock.ClockOp :: Named "default" EffEnv.EnvOp :: Named "default" EffProcess.ProcessOp :: Nil) Unit
+liftProgress sink done r = raise (EffConsole.runConsoleIn (sink done r))
+
+-- | 内部：闭合行里的回调（`Eff []` 上下文用）。
+closeProgress : (Int -> CaseResult -> Eff (Named "default" EffConsole.ConsoleOp :: Nil) Unit) -> Int -> CaseResult -> Eff [] Unit
+closeProgress sink done r = EffConsole.runConsoleIn (sink done r)
+
+-- | 内部：按顺序补发回调。
+notifyResults : {r : Row} -> (Int -> CaseResult -> Eff r Unit) -> Int -> List CaseResult -> Eff r Unit
+notifyResults sink _ [] = pure MkUnit
+notifyResults sink done (r :: rest) =
+  do
+    _ <- sink done r
+    notifyResults sink (done + 1) rest
 
 -- | 内部：把标准行收成 `Eff []`。
 runRowPure : {a : Type} -> Eff (EffMut.MutOp :: Named "default" EffFs.FsOp :: Named "default" EffConsole.ConsoleOp :: Named "default" EffClock.ClockOp :: Named "default" EffEnv.EnvOp :: Named "default" EffProcess.ProcessOp :: Nil) a -> Eff [] (Result a)
@@ -315,16 +369,20 @@ mergeMixedGo (c :: rest) pures hosts =
       [] => mergeMixedGo rest pures []
       r :: hostRest => r :: mergeMixedGo rest pures hostRest
 
--- | 内部：顺序执行递归体。
-runCasesWith : {r : Row} -> ((i : Type) -> TestHostOp i -> Eff r i) -> EngineOpts -> Env -> List Case -> List CaseResult -> Eff r (List CaseResult)
-runCasesWith host opts env [] acc = pure (reverse acc)
-runCasesWith host opts env (c :: rest) acc =
+-- | 内部：顺序执行递归体；每条结果（含 fail-fast 的 skip）产生后回调。
+runCasesWithOn : {r : Row} -> (Int -> CaseResult -> Eff r Unit) -> ((i : Type) -> TestHostOp i -> Eff r i) -> EngineOpts -> Env -> List Case -> Int -> List CaseResult -> Eff r (List CaseResult)
+runCasesWithOn _ _ _ _ [] _ acc = pure (reverse acc)
+runCasesWithOn sink host opts env (c :: rest) done acc =
   if opts.optsFailFast && anyFailedResult acc then
-    runCasesWith host opts env rest (CaseResult c.caseName Skipped (addEvent "skip" "fail-fast" emptyBundle) 0 :: acc)
+    do
+      let skipped = CaseResult c.caseName Skipped (addEvent "skip" "fail-fast" emptyBundle) 0
+      _ <- sink done skipped
+      runCasesWithOn sink host opts env rest (done + 1) (skipped :: acc)
   else
     do
       r <- runCaseWith host env c
-      runCasesWith host opts env rest (r :: acc)
+      _ <- sink done r
+      runCasesWithOn sink host opts env rest (done + 1) (r :: acc)
 
 -- | 内部：已收集结果里是否有失败。
 anyFailedResult : List CaseResult -> Bool

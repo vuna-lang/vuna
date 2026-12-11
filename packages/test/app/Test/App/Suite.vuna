@@ -44,7 +44,7 @@ export record SuiteOpts(..) where
   suiteVerbose : Bool
   -- | `--fail-fast`：首个失败即停止（并行时只在出错的 worker 内停止剩余 case）。
   suiteFailFast : Bool
-  -- | `--json`：汇总以 JSON 输出（同时抑制逐条结果行）。
+  -- | `--json`：逐条 JSONL + 末尾 `kind=summary` 记录。
   suiteJSON : Bool
   -- | `--only`：按 owner / family / case 名前缀过滤（可重复）。
   suiteOnly : List String
@@ -54,7 +54,7 @@ export record SuiteOpts(..) where
   suiteTimeout : Int
   -- | `Just (i, n)`：把选中的 case 按耗时均衡切成 `n` 份，只跑第 `i` 份（CI 分片；每份仍跑一次完整 case 集合的一部分）。
   suiteShard : Maybe (Int, Int)
-  -- | `--quiet`：抑制逐条结果行。
+  -- | `--quiet`：pretty 的逐条行只保留失败与汇总。
   suiteQuiet : Bool
   -- | `--last-failed`：只跑上次失败的 case。
   suiteLastFailed : Bool
