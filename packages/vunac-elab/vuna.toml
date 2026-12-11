@@ -1,0 +1,42 @@
+# vunac-elab：双向精化。
+
+[package]
+name = "vunac-elab"
+
+[dependencies]
+vuna-base = "../base"
+vunac-base = "../compiler-base"
+vunac-core = "../vunac-core"
+vunac-frontend = "../vunac-frontend"
+vunac-loader = "../vunac-loader"
+
+[export]
+modules = [
+  "Vunac.Elab.BuiltinEnv",
+  "Vunac.Elab.Canonical",
+  "Vunac.Elab.Case",
+  "Vunac.Elab.Class",
+  "Vunac.Elab.Coverage",
+  "Vunac.Elab.Data",
+  "Vunac.Elab.Derive",
+  "Vunac.Elab.Dict",
+  "Vunac.Elab.Driver",
+  "Vunac.Elab.InstCoherence",
+  "Vunac.Elab.InstName",
+  "Vunac.Elab.Match",
+  "Vunac.Elab.Meta",
+  "Vunac.Elab.MetaSpans",
+  "Vunac.Elab.Records",
+  "Vunac.Elab.Representation",
+  "Vunac.Elab.Sig",
+  "Vunac.Elab.Term",
+  "Vunac.Elab.Term.Impl",
+  "Vunac.Elab.Term.Support",
+  "Vunac.Elab.Termination",
+  "Vunac.Elab.Termination.Input",
+  "Vunac.Elab.Termination.Measure",
+  "Vunac.Elab.Termination.Sct",
+  "Vunac.Elab.Termination.Visit",
+  "Vunac.Elab.Types",
+  "Vunac.Elab.Usage",
+]

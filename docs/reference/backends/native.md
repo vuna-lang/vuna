@@ -11,7 +11,7 @@ IR 契约见 [../compiler/ir.md](../compiler/ir.md)。
   (`write` / `exit`)。不支持 aarch64 / macOS / Windows。平台知识（syscall 号、`stat` /
   `dirent` 布局、errno 码表、`PATH_MAX`）全在 `Native.Pal` 一张表里；架构约定（寄存器、
   栈槽、对象头）在 `Native.Abi`。
-- 后端内建在编译器里：模块 `Vuna.Target.Native.*` 位于 `packages/vunac/lib/Vuna/Target/Native/`，
+- 后端内建在编译器里：模块 `Vuna.Target.Native.*` 位于 `packages/vunac-native/lib/Vuna/Target/Native/`，
   **随编译器进入 TCB**。`--target native` 在编译器进程内跑
   `Module.buildWith` → `Render.renderFiles`，不编码 IR、不起后端子进程。
 - 实现入口：`Vuna.Target.Native.{Model,Abi,Pal,Gc,Runtime,Module,Render}`，优化 pass 见

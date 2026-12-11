@@ -35,9 +35,10 @@ VUNA_BASE="$PWD/packages/base" "$VUNA" pack --no-compile --target native --out "
 
 sh nix/seed/tcb-check.sh nix/seed/forbidden.txt "$tmp/seed"
 
-source_files=$(find packages/vunac packages/ir packages/compiler-base packages/base -type f -name '*.vuna' | wc -l | tr -d ' ')
+seed_pkgs="packages/vunac packages/vunac-frontend packages/vunac-core packages/vunac-loader packages/vunac-elab packages/vunac-lowering packages/vunac-native packages/ir packages/compiler-base packages/base"
+source_files=$(find $seed_pkgs -type f -name '*.vuna' | wc -l | tr -d ' ')
 source_digest=$(
-  find packages/vunac packages/ir packages/compiler-base packages/base -type f -name '*.vuna' -print |
+  find $seed_pkgs -type f -name '*.vuna' -print |
     LC_ALL=C sort |
     while IFS= read -r f; do sha256sum "$f"; done |
     sha256sum | cut -d' ' -f1

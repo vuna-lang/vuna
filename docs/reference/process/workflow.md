@@ -140,7 +140,7 @@ git -C <MAIN_ROOT> pull --ff-only
 
 - **改动 seed 闭包的 PR 必须在同一个 PR 内轮换 `seed-native/`**
   （`nix/seed/rotate-native.sh`）。seed 闭包是 `packages/{vunac,base,compiler-base,ir}/` 的源码，
-  包含 `packages/vunac/lib/Vuna/Target/Native/`；只改工具链、文档或夹具不轮换。
+  包含 `packages/vunac-native/lib/Vuna/Target/Native/`；只改工具链、文档或夹具不轮换。
 - 轮换独立成 `chore(seed): ...` 提交，PR 加 `seed` 标签并优先合并。
 - 合并前种子与当前源码的 `diff` 应为空；滞后不是可接受的常态。
 - rebase 到最新 `origin/main` 时如果 `seed-native/` 冲突：abort，先 rebase 非 seed 提交，

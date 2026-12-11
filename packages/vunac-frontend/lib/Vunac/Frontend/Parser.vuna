@@ -2332,7 +2332,7 @@ parseSectionAtom fuel st op =
             )
       )
 
--- section 的 lambda 降级：binder 名源码写不出（`#section`），Loader.Fixity 会稍后
+-- section 的 lambda 降级：binder 名源码写不出（`#section`），Frontend.Fixity 会稍后
 -- 按表面形状折叠立即应用，Elab 只会在 section 当值时看到这个 λ。
 sectionLeftExpr : String -> Expr -> NodeRef -> Expr
 sectionLeftExpr op operand r =

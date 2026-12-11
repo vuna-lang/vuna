@@ -12,7 +12,7 @@ import Vunac.Frontend.Cst
 import Vunac.Base.Check
 import Vunac.Base.TupleArity
 import Vunac.Frontend.Ast
-import Vunac.Loader.Fixity
+import Vunac.Frontend.Fixity
 import Vunac.Frontend.Lexer
 import Vuna.Fmt.Comment
 import Vuna.Fmt.Doc

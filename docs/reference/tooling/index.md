@@ -25,7 +25,7 @@
 
 ## 树内开发循环
 
-改 `packages/{cli,toolchain,dev,target-wasm}` 与编译器包 `packages/vunac`（含内建的 native
+改 `packages/{cli,toolchain,dev,target-wasm}` 与编译器包 `packages/vunac*`（含内建的 native
 后端）有两条循环：
 
 - **Nix 侧**：每个插件一个派生，库包各自一个派生并接成 store 链；插件按 manifest 的直接

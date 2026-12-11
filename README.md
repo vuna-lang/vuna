@@ -13,7 +13,9 @@ vuna 是一个函数式编程语言，本仓库是它的编译器与工具链。
 > **任何设计、接口、命令、实现、哲学都允许被推翻**。终态是**单一依赖类型路径**（唯一
 > 检查器与 codegen）。
 
-编译器完全用 vuna 自己写：成员包 `packages/vunac/`（`vunac`，模块 `Vunac.*`）
+编译器完全用 vuna 自己写：编译器驱动 `packages/vunac/`（`vunac`）+
+按层拆开的 `packages/vunac-frontend/`、`vunac-core/`、`vunac-loader/`、`vunac-elab/`、
+`vunac-lowering/`、`vunac-native/`（模块 `Vunac.*` / `Vuna.Target.Native.*`）
 + 成员包 `packages/cli/`（产品 CLI 与工具链 fmt/lint/repl/doc/test/lsp，包名 `vuna`）
 + 成员包 `packages/plugin-kit/`（命令面协议与纯参数解析，包名 `vuna-plugin-kit`）
 + 成员包 `packages/toolchain/`（产品工具链实现与命令接线表，二进制 `vuna-toolchain`）+ 语言内建层
@@ -59,7 +61,7 @@ nix run .#vuna-run-tests                            # 原生 suite（vuna test -
 nix run .#vuna-run-tests -- --list                  # 列出章节/case（--only <章节>/--filter PAT）
 nix run .#backend-check -- --compiler native --scope parity  # 自举编译器跑 parity（CI 同款；见 `docs/reference/tooling/testing-gates.md`）
 nix run .#vuna -- fmt --check hello-pkg        # 格式化检查（也可逐个给文件/目录）
-nix run .#vuna -- lint packages/vunac/lib/Vunac/Elab/Term.vuna   # 风格检查（文件或目录）
+nix run .#vuna -- lint packages/vunac-elab/lib/Vunac/Elab/Term.vuna   # 风格检查（文件或目录）
 nix run .#vuna -- doc                          # 生成 docs/api.html（gitignored）
 ```
 

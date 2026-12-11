@@ -1,0 +1,34 @@
+# vunac-frontend：词法 / 语法 / TOML / manifest / 包图 / fixity。
+
+[package]
+name = "vunac-frontend"
+
+[dependencies]
+vuna-base = "../base"
+vunac-base = "../compiler-base"
+
+[export]
+modules = [
+  "Vunac.Frontend.Ast",
+  "Vunac.Frontend.AstView",
+  "Vunac.Frontend.AstWalk",
+  "Vunac.Frontend.AstWeight",
+  "Vunac.Frontend.Budget",
+  "Vunac.Frontend.Canonical.Ast",
+  "Vunac.Frontend.Canonical.Pkg",
+  "Vunac.Frontend.Cst",
+  "Vunac.Frontend.DocComments",
+  "Vunac.Frontend.DocTypes",
+  "Vunac.Frontend.Fixity",
+  "Vunac.Frontend.Lexer",
+  "Vunac.Frontend.MacroMap",
+  "Vunac.Frontend.Manifest",
+  "Vunac.Frontend.Name",
+  "Vunac.Frontend.Packages.Content",
+  "Vunac.Frontend.Packages.Pkg",
+  "Vunac.Frontend.Packages.StateDir",
+  "Vunac.Frontend.Parser",
+  "Vunac.Frontend.Parser.State",
+  "Vunac.Frontend.Reserved",
+  "Vunac.Frontend.Toml",
+]
