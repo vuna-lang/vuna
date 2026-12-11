@@ -224,11 +224,14 @@ prepareSlice outDir namesPath names =
     _ <- TEnv.hostEnsureDir "${outDir}/cache"
     TEnv.hostWriteFile namesPath $ join "\n" $ map caseNameOf names
 
--- | 内部：切片进程的私有临时 / 对象库 / 缓存根。
+-- | 内部：切片进程的私有临时 / 对象库 / 缓存根，以及单核运行。
+--
+-- native 的 fiber 表与当前 fiber 仍是进程级（gh#810）；多线程并行跑
+-- `Thread.spawn` + handler 的 case 与并发编译会偶发 `impossible branch`。
 isolatedPairs : String -> List (String, String) -> List (String, String)
 isolatedPairs outDir pairs =
   append
-    [("TMPDIR", "${outDir}/tmp"), ("VUNA_PKG_STATE", "${outDir}/state"), ("XDG_CACHE_HOME", "${outDir}/cache")]
+    [("TMPDIR", "${outDir}/tmp"), ("VUNA_PKG_STATE", "${outDir}/state"), ("XDG_CACHE_HOME", "${outDir}/cache"), ("VUNA_NATIVE_CPUS", "1")]
     pairs
 
 -- | 内部：取 inventory case 名。
