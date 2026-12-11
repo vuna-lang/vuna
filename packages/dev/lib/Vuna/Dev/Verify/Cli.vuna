@@ -15,6 +15,7 @@ import Vuna.Dev.Verify.Inventory
 import Vuna.Dev.Verify.Plan
 import Vuna.Dev.Verify.Run as Run
 import Vuna.Toolkit.Changed.Compute
+import Vuna.Toolkit.Changed.Model
 import Vunac.Base.Check
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
@@ -150,7 +151,8 @@ missingCaseScriptsGo reg (path :: rest) acc =
 
 -- | 内部：登记项是否至少有一个触发条件。
 hasTrigger : Triggers -> Bool
-hasTrigger tr = tr.trigAlways || not (isEmpty tr.trigAreas) || tr.trigTypes /= [] || tr.trigSeed
+hasTrigger tr =
+  tr.trigAlways || tr.trigPackages /= [] || tr.trigKinds /= [] || tr.trigTypes /= [] || tr.trigSeed
 
 -- | 内部：每条 check 至少被 `nightly` 选中；fast check 至少被 `edit` 选中。
 coverageProblems : Registry -> List String
@@ -397,7 +399,7 @@ concatMap2 f (x :: xs) (y :: ys) = f x y :: concatMap2 f xs ys
 maxInt : Int -> Int -> Int
 maxInt a b = if a > b then a else b
 
--- | 内部：`--changed REV` 用分类器 + 路径派生 area（不读 GitHub label）。
+-- | 内部：`--changed REV` 用分类器派生包 / kind 触发标签（不读 GitHub label）。
 changedLabels : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Registry -> Parsed -> Eff r (List String)
 changedLabels reg parsed =
   case flagValue parsed "changed" of
@@ -410,15 +412,38 @@ changedLabels reg parsed =
           result <- computeChanged reg.registryRoot rev
           case result of
             ErrC _ => pure []
-            OkC changed => pure (areaLabels changed.crAreas)
+            OkC changed => pure (changedPlanLabels changed)
 
--- | 内部：路径 area → 计划标签（`area:*`；seed 额外给 `seed`）。
-areaLabels : List String -> List String
-areaLabels areas =
-  let
-    areaTags = map (\a => "area:${a}") areas
-    seedTags = if memName "seed" areas then ["seed"] else []
-  in append areaTags seedTags
+-- | 内部：改动结果 → 计划标签（受影响包 + 非代码 kind + 非包代码面）。
+changedPlanLabels : ChangedResult -> List String
+changedPlanLabels changed =
+  append
+    (map (\p => "pkg:${p}") changed.crImpacted)
+    (append (kindLabels changed.crKinds) (surfaceLabels changed.crFiles))
+
+-- | 内部：非代码 kind → 触发标签。
+kindLabels : List String -> List String
+kindLabels = mapMaybe kindLabel
+
+-- | 内部：单个 kind 的触发标签；`code` / `app` 已由 `pkg:*` 覆盖。
+kindLabel : String -> Maybe String
+kindLabel "test" = Just "kind:test"
+kindLabel "ci" = Just "kind:ci"
+kindLabel "docs" = Just "kind:docs"
+kindLabel "meta" = Just "kind:meta"
+kindLabel "seed" = Just "seed"
+kindLabel _ = Nothing
+
+-- | 内部：不是 workspace 包、但仍属代码面的路径。
+surfaceLabels : List FileChange -> List String
+surfaceLabels files = nubNames (concatMap surfaceOf files)
+
+-- | 内部：单文件的非包代码面。
+surfaceOf : FileChange -> List String
+surfaceOf f =
+  if startsWith "vscode/" f.fcPath then
+    ["kind:editor"]
+  else if startsWith "wasm-host/" f.fcPath then ["kind:web"] else []
 
 -- | 计划渲染：plain / `--json` / `--matrix`。
 renderPlan : Parsed -> Plan -> String

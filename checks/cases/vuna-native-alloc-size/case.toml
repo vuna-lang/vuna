@@ -1,7 +1,7 @@
 [case]
 name = "vuna-native-alloc-size"
 cost = "standard"
-tags = ["kind:backend", "area:codegen-native", "only:nightly"]
+tags = ["kind:backend", "pkg:vunac-native", "pkg:vunac", "only:nightly"]
 weight = 90
 requires = ["vuna", "exec-path"]
 description = "native 分配点边际文本成本"

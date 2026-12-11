@@ -1,7 +1,7 @@
 [case]
 name = "vuna-obs-overhead"
 cost = "standard"
-tags = ["kind:perf", "area:obs", "only:nightly"]
+tags = ["kind:perf", "pkg:vuna-obs", "only:nightly"]
 weight = 120
 requires = ["vuna", "exec-path", "base", "obs-pkg"]
 description = "观测关闭路径零开销"

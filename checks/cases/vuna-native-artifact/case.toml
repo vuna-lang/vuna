@@ -1,7 +1,7 @@
 [case]
 name = "vuna-native-artifact"
 cost = "standard"
-tags = ["kind:backend", "area:codegen-native", "only:nightly"]
+tags = ["kind:backend", "pkg:vunac-native", "pkg:vunac", "only:nightly"]
 weight = 120
 requires = ["vuna", "exec-path"]
 description = "native 产物逐字节基线"

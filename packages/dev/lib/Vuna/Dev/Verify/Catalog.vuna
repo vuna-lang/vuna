@@ -19,7 +19,8 @@ import Base.Effect.CoreApi as EffTypes
 -- | 一个 check 的运行触发条件（各字段取并集）。
 export record Triggers where
   trigAlways : Bool
-  trigAreas : List String
+  trigPackages : List String
+  trigKinds : List String
   trigTypes : List String
   trigSeed : Bool
 
@@ -282,7 +283,8 @@ triggersOfTags : List String -> Triggers
 triggersOfTags tags =
   Triggers
     (memName "always" tags)
-    (tagValues "area:" tags)
+    (tagValues "pkg:" tags)
+    (tagValues "kind:" tags)
     (tagValues "type:" tags)
     (memName "seed" tags)
 

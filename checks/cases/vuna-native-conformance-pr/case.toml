@@ -1,7 +1,7 @@
 [case]
 name = "vuna-native-conformance-pr"
 cost = "standard"
-tags = ["kind:backend", "area:codegen-native", "area:ir", "only:pr", "only:merge", "only:nightly"]
+tags = ["kind:backend", "pkg:vunac-native", "pkg:vunac", "pkg:vuna-ir", "only:pr", "only:merge", "only:nightly"]
 weight = 180
 requires = ["vuna", "exec-path", "alt-native"]
 description = "native 自举 conformance PR 窄档（selfhost + parity）"

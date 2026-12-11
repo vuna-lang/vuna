@@ -1,7 +1,7 @@
 [case]
 name = "vuna-tests-runtime"
 cost = "standard"
-tags = ["kind:test", "area:runtime", "only:pr", "only:merge"]
+tags = ["kind:test", "pkg:vuna-base", "pkg:vuna-ir", "only:pr", "only:merge"]
 weight = 60
 requires = ["vuna", "vuna-dev", "exec-path", "seed"]
 description = "runtime area 切片"

@@ -1,7 +1,7 @@
 [case]
 name = "vuna-typecheck"
 cost = "fast"
-tags = ["area:ci", "kind:static", "always"]
+tags = ["kind:static", "always"]
 weight = 60
 timeout = 300
 requires = ["vuna", "exec-path"]
