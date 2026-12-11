@@ -26,7 +26,7 @@ IR 视图见 [debugging.md](debugging.md)；门禁分组见 [testing-gates.md](t
 - 每个档位用**独立空 `VUNA_PKG_STATE`**（`VUNA_PKG_STATE=$(mktemp -d)`），否则上一档的缓存会
   混进读数。
 - `fmt --check` 省略 PATH 时会扫到 `packages/*/tests/fixtures` 并因夹具缺 manifest 以 exit 2 结束
-  （不是格式漂移）；测整仓格式化用 `checks/vuna-fmt.sh` 的口径（各包，含 `tests/fixtures` 夹具）。
+  （不是格式漂移）；测整仓格式化用 `checks.vuna-fmt` 的口径（各包，含 `tests/fixtures` 夹具）。
 
 ## 生成程序运行时：`vuna-perf`
 
@@ -122,7 +122,6 @@ hello world）、`defs-{10,100,1000}`（单文件顶层定义数）、`mods-{10,
 | `vuna-container-growth` | HashMap / Queue / TreeMap / PriorityQueue / Sort 各三档，只测运行 CPU，相邻档 ≤3.0× |
 | `vuna-effect-machine-growth` | `frames`（100k/200k/400k，相邻档 ≤3.0× + 每档硬上限）与 `answer-row`（native 单档绝对上限） |
 | `vuna-native-codegen-growth` | native codegen 两类探针各 100/400/800 档，相邻档墙钟 ≤6×+5 s |
-| `vuna-metrics` | 冻结夹具 `cases/codegen` 对 `checks/data/codegen.baseline` 的精确基线 |
 
 容器复杂度契约见 [stdlib.md](../language/stdlib.md)「容器复杂度契约」；效应机器语义见
 [ir.md](../compiler/ir.md) 与 [effects.md](../language/effects.md)。
