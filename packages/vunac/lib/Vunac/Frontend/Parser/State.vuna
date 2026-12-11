@@ -396,7 +396,7 @@ export binderHead : PState -> Maybe (Maybe Qty, List String)
 binderHead st =
   case peekTok st of
     PTok (TIdent _) _ =>
-      case binderNamesFrom st.toksOf of
+      case binderNamesFrom (2 * st.toksLeft + 1) st.toksOf of
         Just names => Just (Nothing, names)
         Nothing => Nothing
     PTok (TInt 0) _ => quantifiedHead st Q0
@@ -430,9 +430,10 @@ skipDottedName toks =
     Nothing => toks
 
 -- | 收集连续的点号名（binder 组），直到 `:`。每组最多消耗 2 个 token（名字与 `.`），
--- 预算取 `2 * token 数 + 1` 足够覆盖。
-binderNamesFrom : List PTok -> Maybe (List String)
-binderNamesFrom toks = binderNamesGo (2 * length toks + 1) toks []
+-- 预算取 `2 * token 数 + 1` 足够覆盖；token 数用 `PState.toksLeft`（O(1)），
+-- 不扫剩余 token 列表。
+binderNamesFrom : Int -> List PTok -> Maybe (List String)
+binderNamesFrom fuel toks = binderNamesGo fuel toks []
 
 -- | 读一个 binder 名或收尾 `:`；名字之间的分组走同一入口。
 binderNamesGo : Int -> List PTok -> List String -> Maybe (List String)
@@ -459,7 +460,7 @@ quantifiedHead : PState -> Qty -> Maybe (Maybe Qty, List String)
 quantifiedHead st q =
   case peekTokAt st 1 of
     Just (PTok (TIdent _) _) =>
-      case binderNamesFrom $ tokTail $ tokTail st.toksOf of
+      case binderNamesFrom (2 * st.toksLeft + 1) $ tokTail $ tokTail st.toksOf of
         Just names => Just (Just q, names)
         Nothing => Nothing
     _ => Nothing
