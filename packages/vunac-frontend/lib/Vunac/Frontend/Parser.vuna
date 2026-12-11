@@ -1262,7 +1262,7 @@ parseAxiom st ds =
     (expectKw st "axiom")
     (\st1 => Vunac.Base.Check.step (expectDottedIdent st1) (\name, st2 => Vunac.Base.Check.bind (expectSym st2 ":") (\st3 => Vunac.Base.Check.step (parseExpr (stateFuel st3) st3) (\ty, st4 => Vunac.Base.Check.bind (rejectCtxSuffix st4) (\st5 => OkC (DAxiom name ty (declRefAt st ds st5), st5))))))
 
--- metric 声明：`metric T = struct | field f | sum f1 f2 … | size | index | opaque`。
+-- | metric 声明：`metric T = struct | field f | sum f1 f2 … | size | index | opaque`。
 -- 形态词是上下文标识符（`struct` / `field` / `sum` / `size` / `index`），只有 `opaque`
 -- 是硬关键字；`sum` 的字段名收同一行的空格分隔列表。
 parseMetric : PState -> DeclStart -> Check (Decl, PState)
@@ -1271,6 +1271,7 @@ parseMetric st ds =
     (expectKw st "metric")
     (\st1 => Vunac.Base.Check.step (expectDottedIdent st1) (\name, st2 => Vunac.Base.Check.bind (expectSym st2 "=") (\st3 => Vunac.Base.Check.step (parseMetricKind st3) (\kind, st4 => OkC (DMetric name kind (declRefAt st ds st4), st4)))))
 
+-- | metric 的六种形态（形态词按上下文标识符识别；`opaque` 是硬关键字）。
 parseMetricKind : PState -> Check (MetricKind, PState)
 parseMetricKind st =
   if atIdentName st "struct" then
@@ -1292,7 +1293,7 @@ parseMetricKind st =
   else
     ps1 st (ExpectedToken "metric form") "metric form"
 
--- `sum` 的字段名列表：同一行的空格分隔点号名；换行或非标识符即结束。
+-- | `sum` 的字段名列表：同一行的空格分隔点号名；换行或非标识符即结束。
 parseMetricFieldNames : Int -> Int -> PState -> List String -> Check (List String, PState)
 parseMetricFieldNames fuel line st acc =
   if fuel <= 0 then
