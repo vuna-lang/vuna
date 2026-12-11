@@ -7,8 +7,9 @@ import Test.Env
 import Test.Expect
 import Base.Effect.Core
 import Base.Data.Tuple
-import Vuna.Dev.Changed.Model
-import Vuna.Dev.Changed.Code
+import Vuna.Toolkit.Changed.Model
+import Vuna.Toolkit.Changed.Code
+import Vuna.Toolkit.Changed.Area
 
 -- | 包内 `lib/` 归 code，并带包名。
 -- | @name changed/classify-lib
@@ -56,12 +57,48 @@ case_changed_code_changed = check (expectTrue "code-changed" (not (sameCode "x =
 -- | @name changed/impact-closure
 export case_changed_impact_closure : Test.Case.TestFn
 case_changed_impact_closure =
-  check (expectEq "impact-closure" "a b c" (joinNames (impactedOf graph ["a"])))
+  check (expectEq "impact-closure" "a b c" (joinNames (impactedOf pnLibDepsOf graph ["a"])))
 
 -- | 反向闭包：改 C 只命中 C。
 -- | @name changed/impact-leaf
 export case_changed_impact_leaf : Test.Case.TestFn
-case_changed_impact_leaf = check (expectEq "impact-leaf" "c" (joinNames (impactedOf graph ["c"])))
+case_changed_impact_leaf =
+  check (expectEq "impact-leaf" "c" (joinNames (impactedOf pnLibDepsOf graph ["c"])))
+
+-- | 前端语法路径归 compiler-frontend-syntax。
+-- | @name changed/area-frontend-syntax
+export case_changed_area_frontend_syntax : Test.Case.TestFn
+case_changed_area_frontend_syntax =
+  check
+    (expectEq "area-frontend-syntax" "compiler-frontend-syntax" (joinNames (areaOfPath "packages/vunac/lib/Vunac/Frontend/Parser.vuna")))
+
+-- | frontend load 路径归 compiler-frontend-load。
+-- | @name changed/area-frontend-load
+export case_changed_area_frontend_load : Test.Case.TestFn
+case_changed_area_frontend_load =
+  check
+    (expectEq "area-frontend-load" "compiler-frontend-load" (joinNames (areaOfPath "packages/vunac/lib/Vunac/Frontend/Packages/Pkg.vuna")))
+
+-- | elab 路径归 compiler-core。
+-- | @name changed/area-core
+export case_changed_area_core : Test.Case.TestFn
+case_changed_area_core =
+  check
+    (expectEq "area-core" "compiler-core" (joinNames (areaOfPath "packages/vunac/lib/Vunac/Elab/Driver.vuna")))
+
+-- | native 后端归 codegen-native。
+-- | @name changed/area-native
+export case_changed_area_native : Test.Case.TestFn
+case_changed_area_native =
+  check
+    (expectEq "area-native" "codegen-native" (joinNames (areaOfPath "packages/vunac/lib/Vuna/Target/Native/Module.vuna")))
+
+-- | 标准库归 base，CI 路径归 ci。
+-- | @name changed/area-base-ci
+export case_changed_area_base_ci : Test.Case.TestFn
+case_changed_area_base_ci =
+  check
+    (expectTrue "area-base-ci" (joinNames (areaOfPath "packages/base/lib/Base/Data/Unit.vuna") == "base" && joinNames (areaOfPath "checks/meta.toml") == "ci") "")
 
 -- | 内部：分类用的包目录表。
 testPkgs : List (String, String)
@@ -78,7 +115,11 @@ pkgOfPath path = secondOf (classifyPath testPkgs path)
 -- | 内部：闭包测试图。
 graph : List PkgNode
 graph =
-  [PkgNode "a" "packages/a" [], PkgNode "b" "packages/b" ["a"], PkgNode "c" "packages/c" ["b"]]
+  [
+    PkgNode "a" "packages/a" [] [] [],
+    PkgNode "b" "packages/b" ["a"] [] [],
+    PkgNode "c" "packages/c" ["b"] [] []
+  ]
 
 -- | 内部：名字列表用空格拼接。
 joinNames : List String -> String

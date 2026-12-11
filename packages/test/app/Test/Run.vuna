@@ -47,6 +47,8 @@ import Test.App.Matrix as Matrix
 import Test.Inventory as TInventory
 import qualified Test.Source as TSource
 import Vuna.Toolkit.SourceScan
+import Vuna.Toolkit.Changed.Compute
+import Vuna.Toolkit.Changed.Model
 import Vuna.Json
 import Vuna.Lint
 import Vuna.Fmt.Cli
@@ -967,18 +969,9 @@ stripRoot env path =
   else
     path
 
--- | 内部：`git diff --name-only <rev>` 的路径列表（相对仓库根）；git 失败给 `Nothing`。
-changedPaths : Member nFs FsOp r, Member nProcess ProcessOp r => Env -> String -> Eff r (Maybe (List String))
-changedPaths env rev =
-  do
-    r <- runCmd env "git-diff" env.envRoot 60 ["git", "diff", "--name-only", rev]
-    pure (if r.cmdCode == 0 then Just $ filter (\line => line /= "") $ lines r.cmdOut else Nothing)
-
--- | 内部：该改动是否影响所有 case（包源码 / 执行器配置）；测试夹具按 case 精确匹配。
-isGlobalChange : String -> Bool
-isGlobalChange path =
-  (startsWith "packages/" path && not (contains "/tests/" path))
-    || path == "vuna.toml" || startsWith "checks/ledger/" path
+-- | 内部：`git diff` 的全局改动（根 manifest / 测试账本）影响所有 case。
+isGlobalPath : String -> Bool
+isGlobalPath path = path == "vuna.toml" || startsWith "checks/ledger/" path
 
 -- | 内部：两个路径是否互相沾到（相等、互为前缀）。
 pathTouches : String -> String -> Bool
@@ -988,31 +981,46 @@ pathTouches changed rel = changed == rel || startsWith changed rel || startsWith
 casePaths : Env -> Case -> List String
 casePaths env c = map (stripRoot env) c.caseInputs
 
--- | 内部：`changed` 里是否有改动影响该 case：全局改动一律算，其余按 `casePaths` 逐条比对。
-caseAffected : Member nFs FsOp r => Env -> List String -> Case -> Eff r Bool
-caseAffected env changed c =
-  if any isGlobalChange changed then
-    pure True
-  else
-    let
-      paths = casePaths env c
-    in pure (any (\rel => any (\p => pathTouches p rel) changed) paths)
+-- | 内部：case 名的第一段（owner = 包名）。
+ownerOf : String -> String
+ownerOf name =
+  case split "/" name of
+    owner :: _ => owner
+    _ => ""
+
+-- | 内部：测试 owner 别名 → 包目录。
+ownerPackage : String -> String
+ownerPackage "compiler" = "vunac"
+ownerPackage "vunac-base" = "compiler-base"
+ownerPackage owner = owner
+
+-- | 内部：`lib` 闭包 / `app` 改动的包直接命中；`tests/` 夹具改动按输入路径精确匹配。
+caseAffected : Env -> ChangedResult -> Case -> Bool
+caseAffected env cr c =
+  let
+    owner = ownerPackage (ownerOf (caseNameOf c))
+    paths = casePaths env c
+    testPaths = mapMaybe testChangePath cr.crFiles
+  in memName owner cr.crCodeDirs
+    || memName owner cr.crTestDirs || any (\rel => any (\p => pathTouches p rel) testPaths) paths
+
+-- | 内部：测试面改动路径（`tests/` / 夹具）。
+testChangePath : FileChange -> Maybe String
+testChangePath f = if kindEq f.fcKind CTest then Just f.fcPath else Nothing
 
 -- | 内部：谓词在列表上是否存在命中（本模块不用 base 的入口）。
 any : (a -> Bool) -> List a -> Bool
 any pred [] = False
 any pred (x :: rest) = if pred x then True else any pred rest
 
--- | 内部：`--changed <rev>` 过滤：只留下受改动影响的 case。git 失败时不过滤；改动里没有
--- 相对路径时结果为空。
-changedFilter : Member nFs FsOp r, Member nProcess ProcessOp r => Env -> String -> List Case -> Eff r (List Case)
+-- | 内部：`--changed <rev>` 过滤：只留下受改动影响的 case。git 失败时不过滤。
+changedFilter : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Env -> String -> List Case -> Eff r (List Case)
 changedFilter env rev cases =
   do
-    changed <- changedPaths env rev
-    case changed of
-      Nothing => pure cases
-      Just [] => pure []
-      Just flags => filterEff (caseAffected env flags) cases
+    result <- computeChanged env.envRoot rev
+    case result of
+      ErrC _ => pure cases
+      OkC cr => if any (\f => isGlobalPath (fcPath f)) cr.crFiles then pure cases else pure (filter (caseAffected env cr) cases)
 
 runNext : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member MutOp r => Env -> SuiteOpts -> Suite -> List String -> List Case -> Eff r Int
 runNext env opts suite knownIds cases =

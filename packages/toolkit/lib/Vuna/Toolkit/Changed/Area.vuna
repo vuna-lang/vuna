@@ -1,0 +1,79 @@
+-- | 改动路径 → 门禁 area 词表（`checks/cases/*/case.toml` 的 `area:*` 触发条件）。
+--
+-- 只从路径派生，不读 GitHub label；label 只做展示。等 `vunac` 按层拆包后，
+-- 这一层会被包名触发替代。
+module Vuna.Toolkit.Changed.Area where
+
+import Base
+import Base.Data.List as List
+import Base.Data.String as String
+import Vuna.Toolkit.Changed.Model
+
+-- | 一个路径命中的 area 列表。
+export areaOfPath : String -> List String
+areaOfPath path =
+  if isCiPath path then
+    ["ci"]
+  else if startsWith "seed-native/" path then
+    ["seed"]
+  else if isDocs path then
+    ["docs"]
+  else if startsWith "vscode/" path then
+    ["editor"]
+  else if startsWith "wasm-host/" path then
+    ["codegen-wasm"]
+  else if startsWith "test/" path || startsWith "bench/" path then
+    ["tests"]
+  else if startsWith "packages/vunac/tests/" path then
+    ["tests"]
+  else if startsWith "packages/" path && contains "/tests/" path then
+    ["tests"]
+  else if isFrontendLoad path then
+    ["compiler-frontend-load"]
+  else if startsWith "packages/vunac/lib/Vunac/Frontend/Canonical/" path then
+    ["compiler-frontend"]
+  else if startsWith "packages/vunac/lib/Vunac/Frontend/" path then
+    ["compiler-frontend-syntax"]
+  else if isCompilerCore path then
+    ["compiler-core"]
+  else if startsWith "packages/vunac/lib/Vuna/Target/Native/" path then
+    ["codegen-native"]
+  else if startsWith "packages/vunac/" path then
+    ["compiler-core"]
+  else if startsWith "packages/compiler-base/" path then
+    ["compiler-core"]
+  else if startsWith "packages/ir/" path then
+    ["ir"]
+  else if startsWith "packages/base/" path then
+    ["base"]
+  else if startsWith "packages/target-wasm/" path then ["codegen-wasm"] else ["repo"]
+
+-- | 改动集合命中的 area（去重）。
+export areasOf : List FileChange -> List String
+areasOf changes = nubNames (concatMap areasOfChange changes)
+
+-- | 内部：单个文件的 area。
+areasOfChange : FileChange -> List String
+areasOfChange f = areaOfPath f.fcPath
+
+-- | 内部：frontend load 的入口文件 / 目录。
+isFrontendLoad : String -> Bool
+isFrontendLoad path =
+  startsWith "packages/vunac/lib/Vunac/Frontend/Packages/" path
+    || path
+    == "packages/vunac/lib/Vunac/Frontend/Manifest.vuna"
+    || path
+    == "packages/vunac/lib/Vunac/Frontend/Toml.vuna"
+    || path == "packages/vunac/lib/Vunac/Frontend/MacroMap.vuna"
+
+-- | 内部：编译器核心（elab / core / loader / lowering）。
+isCompilerCore : String -> Bool
+isCompilerCore path =
+  startsWith "packages/vunac/lib/Vunac/Elab/" path
+    || startsWith "packages/vunac/lib/Vunac/Core/" path
+    || startsWith "packages/vunac/lib/Vunac/Loader/" path
+    || startsWith "packages/vunac/lib/Vunac/Lowering/" path
+
+-- | 内部：文档路径。
+isDocs : String -> Bool
+isDocs path = startsWith "docs/" path || startsWith ".agents/" path || endsWith ".md" path
