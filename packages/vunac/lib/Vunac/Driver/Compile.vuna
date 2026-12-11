@@ -24,6 +24,11 @@ import Vunac.Driver.Dt.Check
 import Vunac.Driver.Dt.Load
 import Vunac.Driver.Graph
 import Vunac.Driver.Cache
+import Vunac.Driver.Owner
+import Vunac.Lowering.Context
+import Vunac.Lowering.Program
+import Vuna.Ir.Model
+import Vuna.Ir.Codec
 import Vunac.Driver.Compile.Semantics
 import Vunac.Driver.Compile.Scan
 import Vunac.Driver.Compile.BuildMeta
@@ -47,6 +52,7 @@ import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Console as EffConsole
 import Vunac.Elab.Driver
 import Vunac.Elab.Term
+import Vunac.Elab.Types
 
 -- ---------------------------------------------------------------
 -- 效果辅助
@@ -1272,6 +1278,197 @@ diffFields (_ :: _) [] _ = []
 diffFields (_ :: _) _ [] = []
 diffFields (n :: ns) (x :: xs) (y :: ys) =
   if x == y then diffFields ns xs ys else n :: diffFields ns xs ys
+
+-- | 模块级 lowering 对拍：每个模块单独 lowering，与整程序 unit 的同一模块切片比较
+-- 定义元数据 / SCC 分组 / 类型声明；跨模块 SCC 单独报告（这些模块不能独立成单元）。
+export auditModuleIrEff : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> Eff r (Check (List String))
+auditModuleIrEff ctx =
+  do
+    mods <- ifaceModsEff ctx
+    let names = map modNameOf (selfModsOf ctx mods)
+    fullR <- dtCheckTargetParts ctx (TargetModules names)
+    case fullR of
+      ErrC e => pure (ErrC e)
+      OkC (_, fullPkg) =>
+        let
+          prog = fullPkg.checkedProgram
+          states = mapMaybe (auditIfOf ctx fullPkg) names
+          owners = map (\st => unitOwnersOfCached (euNameOf st) (euCachedOf st)) states
+          meta = splitMetaOf owners fullPkg.checkedEntryDecls
+          defTbl = meta.smDefOwnerT
+          dataTbl = meta.smDataOwnerT
+          allDefs = prog.dtProgDefs
+          allDatas = prog.dtProgDatas
+        in pure (
+            Vunac.Base.Check.bind (mkLwEnv allDatas allDefs prog.dtProgGlobals "") (
+                \env =>
+                  Vunac.Base.Check.bind (checkProgramOf env) (
+                      \_ =>
+                        Vunac.Base.Check.bind (lowerUnitAfterChecks env (map defNameOf allDefs) (map dataNameOf allDatas)) (
+                            \whole =>
+                              let
+                                haveNames = map euNameOf states
+                                missingNames = filter (\n => not (memName n haveNames)) names
+                                missingText = if missingNames == [] then "none" else join "," missingNames
+                                stateStatus = if missingNames == [] then " ok" else " error"
+                                wholeDefs = concatMap irGroupDefs whole.irUnitGroups
+                                cross = crossGroups defTbl whole.irUnitGroups
+                                crossOwners = uniqueStrings (concatMap (groupOwners defTbl) cross)
+                                crossText = if crossOwners == [] then "none" else join "," crossOwners
+                                header = ["audit-ir-states ${strFromInt (length states)}/${strFromInt (length names)} missing=${missingText}${stateStatus}", "audit-ir-scc cross=${strFromInt (length cross)} owners=${crossText}"]
+                              in case Vunac.Base.Check.traverse (auditIrOne env defTbl dataTbl allDatas allDefs whole wholeDefs crossOwners) names of
+                                ErrC e => ErrC e
+                                OkC lines => OkC (append header lines)
+                          )
+                    )
+              )
+          )
+
+-- | `DtDef` 名字投影。
+defNameOf : DtDef -> String
+defNameOf d = dtDefName d
+
+-- | `DtData` 名字投影。
+dataNameOf : DtData -> String
+dataNameOf d = dtDataName d
+
+-- | 单个模块的 lowering 对拍。
+auditIrOne : LwEnv -> HashMap String String -> HashMap String String -> List DtData -> List DtDef -> IrUnit -> List IrDef -> List String -> String -> Check String
+auditIrOne env defTbl dataTbl allDatas allDefs whole wholeDefs crossOwners name =
+  let
+    unitDatas = filter (\d => ownerOfName dataTbl (dataNameOf d) == name) allDatas
+    unitDefs = filter (\d => ownerOfName defTbl (defNameOf d) == name) allDefs
+  in case lowerUnitCheckedFrom (lwEnvWithUnit name env) unitDatas unitDefs of
+    ErrC e => ErrC e
+    OkC unit =>
+      let
+        unitDefList = concatMap irGroupDefs unit.irUnitGroups
+        wholeDefList = filter (\d => ownerOfName defTbl (irDefName d) == name) wholeDefs
+        wholeGroups = filter (\g => allOwnedBy defTbl name g) whole.irUnitGroups
+        wholeDecls = filter (\d => ownerOfName dataTbl (tyDeclNameOf d) == name) whole.irUnitTyDecls
+        defOk = sameDefMetas (sortDefs unitDefList) (sortDefs wholeDefList)
+        groupOk = sameGroupSets (map groupMetaOf unit.irUnitGroups) (map groupMetaOf wholeGroups)
+        groupDiff = firstGroupDiff (map groupMetaOf unit.irUnitGroups) (map groupMetaOf wholeGroups)
+        declOk = declKeyOf unit.irUnitTyDecls == declKeyOf wholeDecls
+      in if memName name crossOwners then
+        OkC ("audit-ir ${name} xmodule")
+      else if defOk && groupOk && declOk then
+        OkC ("audit-ir ${name} ok")
+      else
+        OkC
+          ("audit-ir ${name} diff defs=${irBoolText defOk} groups=${irBoolText groupOk} decls=${irBoolText declOk} ${groupDiff}")
+
+-- | 归属表查询（缺失给空串；缺失本身会在 SCC / 分组比较里显式暴露）。
+ownerOfName : HashMap String String -> String -> String
+ownerOfName tbl name =
+  case HashMap.lookup name tbl of
+    Just o => o
+    Nothing => ""
+
+-- | SCC 分组里的所有者（去重）。
+groupOwners : HashMap String String -> IrGroup -> List String
+groupOwners tbl g = uniqueStrings (map (\d => ownerOfName tbl (irDefName d)) (irGroupDefs g))
+
+-- | 跨模块 SCC（分组内出现多个 owner）。
+crossGroups : HashMap String String -> List IrGroup -> List IrGroup
+crossGroups tbl groups = filter (\g => length (groupOwners tbl g) > 1) groups
+
+-- | 分组是否全部属于同一个模块。
+allOwnedBy : HashMap String String -> String -> IrGroup -> Bool
+allOwnedBy tbl name g =
+  length (filter (\d => ownerOfName tbl (irDefName d) /= name) (irGroupDefs g)) == 0
+
+-- | 去重（保留首次出现顺序）。
+uniqueStrings : List String -> List String
+uniqueStrings xs = uniqueStringsGo xs []
+
+-- | 去重递归（累加器）。
+uniqueStringsGo : List String -> List String -> List String
+uniqueStringsGo [] acc = reverse acc
+uniqueStringsGo (x :: rest) acc =
+  if memName x acc then uniqueStringsGo rest acc else uniqueStringsGo rest (x :: acc)
+
+-- | 按定义名排序（跨单元比较时忽略 SCC 内部顺序差异）。
+sortDefs : List IrDef -> List IrDef
+sortDefs ds = Sort.sortBy (\a, b => irDefName a <= irDefName b) ds
+
+-- | 定义元数据比较（体只差 binder 编号，这里先比身份 / 调用约定 / 依赖 / 递归值标记）。
+sameDefMetas : List IrDef -> List IrDef -> Bool
+sameDefMetas [] [] = True
+sameDefMetas [] _ = False
+sameDefMetas _ [] = False
+sameDefMetas (a :: restA) (b :: restB) =
+  irDefName a
+    == irDefName b
+    && irDefArity a
+    == irDefArity b
+    && sameStrings (irDefDeps a) (irDefDeps b)
+    && irDefRecValueOk a
+    == irDefRecValueOk b && irDefInitGuard a == irDefInitGuard b && sameDefMetas restA restB
+
+-- | SCC 分组元数据（递归标记 + 成员名）。
+groupMetaOf : IrGroup -> (Bool, List String)
+groupMetaOf g = (irGroupIsRec g, map irDefName (irGroupDefs g))
+
+sameGroupMetas : List (Bool, List String) -> List (Bool, List String) -> Bool
+sameGroupMetas [] [] = True
+sameGroupMetas [] _ = False
+sameGroupMetas _ [] = False
+sameGroupMetas ((ra, na) :: restA) ((rb, nb) :: restB) =
+  ra == rb && sameStrings na nb && sameGroupMetas restA restB
+
+-- | SCC 分组按集合比较（分组顺序交给装配侧；这里只验分区与递归标记）。
+sameGroupSets : List (Bool, List String) -> List (Bool, List String) -> Bool
+sameGroupSets a b = sameGroupMetas (sortGroups a) (sortGroups b)
+
+-- | 分组排序（集合比较用）。
+sortGroups : List (Bool, List String) -> List (Bool, List String)
+sortGroups gs = Sort.sortBy (\a, b => groupKeyOf a <= groupKeyOf b) gs
+
+-- | 分组排序键。
+groupKeyOf : (Bool, List String) -> String
+groupKeyOf (r, names) = (if r then "1|" else "0|") ++ join "," names
+
+-- | 第一个分组差异（诊断用）。
+firstGroupDiff : List (Bool, List String) -> List (Bool, List String) -> String
+firstGroupDiff [] [] = "groups-ok"
+firstGroupDiff [] (b :: _) = "extra=" ++ groupTextOf b
+firstGroupDiff (a :: _) [] = "missing=" ++ groupTextOf a
+firstGroupDiff (a :: restA) (b :: restB) =
+  if sameGroupMeta a b then
+    firstGroupDiff restA restB
+  else
+    "first=" ++ groupTextOf a ++ "|" ++ groupTextOf b
+
+-- | 两个分组是否同递归标记与成员。
+sameGroupMeta : (Bool, List String) -> (Bool, List String) -> Bool
+sameGroupMeta (ra, na) (rb, nb) = ra == rb && sameStrings na nb
+
+-- | 分组文本（诊断）。
+groupTextOf : (Bool, List String) -> String
+groupTextOf (r, names) = (if r then "rec[" else "one[") ++ join "," names ++ "]"
+
+-- | 类型声明的名字。
+tyDeclNameOf : IrTyDecl -> String
+tyDeclNameOf (IrVariantDecl name _ _) = name
+tyDeclNameOf (IrRecordDecl name _ _ _) = name
+tyDeclNameOf (IrUnboxedDecl name _ _) = name
+
+-- | 类型声明的规范编码（只比较声明本身；不构造 groups / entry）。
+declKeyOf : List IrTyDecl -> String
+declKeyOf decls = encodeUnit (IrUnit decls [] False [] Nothing)
+
+-- | 字符串列表逐项比较。
+sameStrings : List String -> List String -> Bool
+sameStrings [] [] = True
+sameStrings [] _ = False
+sameStrings _ [] = False
+sameStrings (a :: restA) (b :: restB) = a == b && sameStrings restA restB
+
+-- | 布尔 → 简短文本。
+irBoolText : Bool -> String
+irBoolText True = "1"
+irBoolText False = "0"
 
 -- | 一次 build 命令共用的输入：闭包扫描 + 依赖接口。
 export record SplitInputs(..) where

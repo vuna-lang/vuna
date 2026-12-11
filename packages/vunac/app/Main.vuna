@@ -58,3 +58,4 @@ describeText =
     ++ "cmd\tpack\tcore\tyes\tyes\t构建包的可执行入口\tvuna pack [--out DIR] [--package NAME] [--target native|wasm] [DIR]\n"
     ++ "cmd\tcompile\tcore\tyes\tyes\t编译包或入口文件到输出目录\tvuna compile (<entry.vuna> | <package-dir>) <out-dir>\n"
     ++ "cmd\taudit-elab\tcore\tyes\tyes\t模块级精化与整程序精化对拍（诊断）\tvuna audit-elab (<package-dir>)\n"
+    ++ "cmd\taudit-ir\tcore\tyes\tyes\t模块级 lowering 与整程序 IR 对拍（诊断）\tvuna audit-ir (<package-dir>)\n"
