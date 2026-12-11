@@ -9,5 +9,5 @@ description = "native 后端矩阵（fast+integration）"
 [suite]
 areas = ["codegen-native"]
 costs = ["fast", "standard"]
-min-cases = 219
+min-cases = 220
 shards = 1

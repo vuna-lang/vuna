@@ -15,5 +15,5 @@ VUNA_NATIVE_CPUS = "1"
 [suite]
 areas = ["ir"]
 costs = ["fast", "standard"]
-min-cases = 447
+min-cases = 448
 shards = 1
