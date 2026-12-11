@@ -12579,11 +12579,6 @@ vuna_gv_Base_x46_Effect_x46_Fs_x46_fsMakeDir:
   mov rdi, rsi
   mov rsi, rdx
   jmp vuna_Base_x46_Effect_x46_Fs_x46_fsMakeDir
-.globl vuna_gv_Base_x46_Effect_x46_Fs_x46_fsFileExists
-vuna_gv_Base_x46_Effect_x46_Fs_x46_fsFileExists:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Base_x46_Effect_x46_Fs_x46_fsFileExists
 .globl vuna_gv_Base_x46_Effect_x46_Fs_x46_fsReadFile
 vuna_gv_Base_x46_Effect_x46_Fs_x46_fsReadFile:
   mov rdi, rsi
@@ -12594,4 +12589,9 @@ vuna_gv_Base_x46_Effect_x46_Fs_x46_fsIsDirectory:
   mov rdi, rsi
   mov rsi, rdx
   jmp vuna_Base_x46_Effect_x46_Fs_x46_fsIsDirectory
+.globl vuna_gv_Base_x46_Effect_x46_Fs_x46_fsFileExists
+vuna_gv_Base_x46_Effect_x46_Fs_x46_fsFileExists:
+  mov rdi, rsi
+  mov rsi, rdx
+  jmp vuna_Base_x46_Effect_x46_Fs_x46_fsFileExists
 .section .note.GNU-stack,"",@progbits
