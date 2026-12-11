@@ -4,6 +4,7 @@
 -- lowering 会得到不同的编号（即使项结构相同）。模块级 `IrUnit` 的可比性 / 可缓存性
 -- 需要一个与单元上下文无关的编号：`canonicalizeDef` 只在一个定义的内部重编号，
 -- 不同定义 / 单元之间可以复用编号（`IrBinder` 的约定只要求沿作用域链唯一）。
+-- 装配成程序级 IR 时用 `renumberDefFrom` 按 SCC 顺序再串成互不相交的编号区间。
 module Vuna.Ir.Canonical where
 
 import Base
@@ -16,10 +17,17 @@ emptyBinders = HashMap.fromList []
 
 -- | 规范化一个定义（只改 binder 身份与生成名序号，其余字段不变）。
 export canonicalizeDef : IrDef -> IrDef
-canonicalizeDef (IrDef name arity deps ty body recOk initGuard span) =
+canonicalizeDef d = firstOf (renumberDefFrom 1 d)
+
+-- | 从给定编号开始重编号一个定义，返回新定义与下一个可用编号。
+--
+-- 模块级装配按程序顺序把各定义的编号空间串起来（`assembleProgramOf`），
+-- 使内联把多个定义的体合并进同一作用域时 binder 身份仍不相撞。
+export renumberDefFrom : Int -> IrDef -> (IrDef, Int)
+renumberDefFrom next (IrDef name arity deps ty body recOk initGuard span) =
   let
-    (body2, _) = canonIr 1 emptyBinders body
-  in IrDef name arity deps ty body2 recOk initGuard span
+    (body2, next2) = canonIr next emptyBinders body
+  in (IrDef name arity deps ty body2 recOk initGuard span, next2)
 
 -- | 规范化一个单元里的全部定义（每个定义独立从 1 开始）。
 export canonicalizeUnit : IrUnit -> IrUnit

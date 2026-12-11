@@ -110,11 +110,13 @@ binder 的**身份**在 Lowering 分配，前缀与编号渲染属后端：
 | `-(2*10^17 + n)` | native / wasm 合成 | `effArg` / `eta` / 宿主包装 |
 | `0` | 全仓共享 | 擦除占位（不进运行时，`IrVar` 不得引用） |
 
-id 只需沿作用域链唯一，不同定义 / 单元可复用。Pass 里的合成 binder 区间互不相交。
+单个定义内 id 只需沿作用域链唯一。Pass 里的合成 binder 区间互不相交。
 `Ir.Validate` 校验运行时 binder 的 id 非 0、同一 telescope 内不重复。
-模块级 `IrUnit` 对拍 / 装配前用 `Vuna.Ir.Canonical.canonicalizeDef` 把每个定义的 binder
-身份按遍历顺序从 1 重编号（生成名序号同步）；编号只沿作用域链唯一，不同定义 / 单元可以
-复用，因此规范化后的产物与整程序 lowering 的模块切片逐字节可比。
+模块级 `IrUnit` 落盘前用 `Vuna.Ir.Canonical.canonicalizeUnit` 把每个定义的 binder
+身份按遍历顺序从 1 重编号（生成名序号同步），因此单元产物与单元顺序 / 其它单元无关。
+装配时 `assembleProgramOf` 再用 `renumberDefFrom` 按 SCC 顺序把各定义串成互不相交的
+程序级编号；native 内联会合并多个定义的体，这一步保证合并后 binder 身份仍不相撞。
+对拍用同一套规范化后的定义体比较，见 `Vuna.Ir.Canonical`。
 
 `irBinderErased = True` 只占 de Bruijn 槽位、不进 pattern / 参数表。`irBinderTy` 是可选的
 运行时类型（`IrTy`）：Lowering 只在外层 binder 与类型实参都能落到可命名的运行时类型时
@@ -139,8 +141,10 @@ id 只需沿作用域链唯一，不同定义 / 单元可复用。Pass 里的合
   约定里的运行时参数个数。`irDefDeps` 是运行时引用到的顶层定义（Core 遍历顺序的去重表），
   SCC 分组吃它。
 - `IrGroup`：`irGroupIsRec` + 成员（SCC 序）。`IrUnit`：类型声明 + 分组 + `hasListFamily` +
-  `typeRefs` + 可选 `IrEntry`。`IrProgram`：`IrShared` + 一个 `IrUnit`（整程序装配；
-  `vuna-dev ir` 与非 OCaml 后端路径）。
+  `typeRefs` + 可选 `IrEntry`。`IrProgram`：`IrShared` + 一个 `IrUnit`。codegen 默认先按
+  模块 lowering 出 `List IrUnit`，`assembleProgramOf` 重算全局 SCC / 重编号 / 摊平成这个
+  单单元形状；`vuna-dev ir` 与后端插件边界仍只看到摊平后的 `IrProgram`。
+  `VUNA_IR_ASSEMBLY=0` 可退回整程序单单元 lowering（对拍 / 排障）。
 - `IrShared`：record 运行时字段表、canonical List 族、`usesFloat` / `usesTrace` / `usesObs` /
   `usesHost` / `usesEff`、定义位置行。它只承载**后端渲染要消费**的表示决策结果；构造子形状、
   去装箱集合、类型参数槽是 Lowering 内部的查表输入，不进 IR。
@@ -333,9 +337,9 @@ OCaml 仍用 `Effect.Deep` 作为差分 oracle。IR 侧只有一处 CPS，机器
 
 - `Ir.Validate.validateUnit` / `validateProgram`：定义名唯一 + 分组自洽（每个依赖只指向更早的
   组或同组，线性扫描，不重跑 SCC）+ 入口引用的 `main` 存在 + 运行时符号已声明且 arity 一致。
-  `vuna check` 不跑（check 不装配 IR）；build 路径跑——split 经
-  `Lowering.Program.lowerUnitCheckedFrom` 逐单元一次，非 OCaml 后端经
-  `lowerProgramCheckedOf` 整程序一次。
+  `vuna check` 不跑（check 不装配 IR）；build 路径跑——模块 lowering 经
+  `lowerUnitCheckedFrom` 逐单元一次，装配后再由 `assembleProgramOf` 对摊平后的程序跑
+  `validateProgram`；整程序单单元对拍路径经 `lowerProgramCheckedOf` 一次。
 - **类型形状**：`checkDefTy` 校验 `IrDef` 的运行时签名；`checkNodeBinderTys` 校验 λ binder
   注解、`IrLam` 结果、`IrCast` 源 / 目标、`IrApp` 函数 / 结果、`IrCase` scrutinee / 结果、
   `IrCtor` 类型实参与值实参个数、record / projection / update 结果类型。`checkDefArityVsSig`

@@ -30,6 +30,7 @@ import Vunac.Elab.Types
 import Vunac.Elab.Representation
 import Vunac.Base.Intrinsics
 import Vuna.Ir.Model
+import Vuna.Ir.Canonical
 import Vuna.Ir.EffectDispatch
 import Vuna.Ir.Analysis
 import Vuna.Ir.RuntimeContract
@@ -1856,6 +1857,167 @@ lowerUnitPrepared env unitDatas defs =
               in OkC $ dispatchIdsUnit $ IrUnit decls groups2 hasList (tyDeclRefs decls) Nothing
           )
     )
+
+-- ---------------------------------------------------------------
+-- 模块级 lowering 与装配
+-- ---------------------------------------------------------------
+-- | 模块级 lowering：程序级检查跑一次，随后每个单元独立 lowering。
+--
+-- 每单元结果按定义规范化 binder 身份（`Vuna.Ir.Canonical.canonicalizeUnit`），因此
+-- 落盘 / 缓存的 `IrUnit` 与单元顺序、其它单元无关；装配时再串成程序级编号。
+export lowerModulesOf : LwEnv -> List (String, List DtData, List DtDef) -> Check (List (String, IrUnit))
+lowerModulesOf env units =
+  Vunac.Base.Check.bind
+    (checkProgramOf env)
+    (\_ => Vunac.Base.Check.traverse (lowerModuleOne env) units)
+
+lowerModuleOne : LwEnv -> (String, List DtData, List DtDef) -> Check (String, IrUnit)
+lowerModuleOne env (name, datas, defs) =
+  Vunac.Base.Check.bind
+    (lowerUnitCheckedFrom (lwEnvWithUnit name env) datas defs)
+    (\u => OkC (name, canonicalizeUnit u))
+
+-- | 把模块 `IrUnit` 装配成程序级 `IrProgram`。
+--
+-- 分组按装配时能看到的定义 / 依赖 **重新计算**：单元自己的 `irUnitGroups` 只覆盖本单元，
+-- 无法表达跨模块 SCC。定义体已经 lowering 完成，这里只做三件事：
+--   * 程序级 SCC / 递归标记（与整程序 `groupDefs` 同一实现）；
+--   * 把各定义的 binder 编号串成互不相交的程序级区间（内联会合并多个定义的体）；
+--   * 拼接类型声明 / List 族 / 类型引用，并挂上程序级入口。
+export assembleProgramOf : IrShared -> List String -> List String -> List IrUnit -> Maybe IrEntry -> Check IrProgram
+assembleProgramOf shared defOrder dataOrder units entry =
+  let
+    rawDefs = concatMap unitDefsOf units
+    rawDecls = concatMap unitDeclsOf units
+    defTbl = HashMap.insertAll (map (\d => (irDefName d, d)) rawDefs) (HashMap.fromList [])
+    declTbl = HashMap.insertAll (map (\d => (tyDeclNameOf d, d)) rawDecls) (HashMap.fromList [])
+  in Vunac.Base.Check.bind (orderedDefsOf defOrder defTbl) (
+      \allDefs =>
+        Vunac.Base.Check.bind (orderedDeclsOf dataOrder declTbl) (
+            \allDecls =>
+              let
+                defTbl2 = HashMap.insertAll (map (\d => (irDefName d, d)) allDefs) (HashMap.fromList [])
+                names = map irDefName allDefs
+                adj = map (\d => (irDefName d, irDefDeps d)) allDefs
+              in Vunac.Base.Check.bind (assembleGroupNames adj names (recOkOfIrTbl defTbl2) (spanOfIrTbl defTbl2)) (
+                  \groups =>
+                    Vunac.Base.Check.bind (renumberGroups 1 groups defTbl2) (
+                        \q =>
+                          let
+                            program = IrProgram shared (IrUnit allDecls (firstOf q) (anyUnitHasList units) (tyDeclRefs allDecls) entry)
+                          in Vunac.Base.Check.bind (validateProgram program) (\_ => OkC program)
+                      )
+                )
+          )
+    )
+
+-- | 按程序顺序取定义：顺序表是程序级运行时定义集合，单元多出来的类型级定义不写。
+orderedDefsOf : List String -> HashMap String IrDef -> Check (List IrDef)
+orderedDefsOf order tbl = OkC (orderedDefsGo order tbl [])
+
+orderedDefsGo : List String -> HashMap String IrDef -> List IrDef -> List IrDef
+orderedDefsGo [] _ acc = reverse acc
+orderedDefsGo (n :: rest) tbl acc =
+  case HashMap.lookup n tbl of
+    Nothing => orderedDefsGo rest tbl acc
+    Just d => orderedDefsGo rest tbl (d :: acc)
+
+-- | 按程序顺序取类型声明：顺序表是程序级运行时数据族集合。
+orderedDeclsOf : List String -> HashMap String IrTyDecl -> Check (List IrTyDecl)
+orderedDeclsOf order tbl = OkC (orderedDeclsGo order tbl [])
+
+orderedDeclsGo : List String -> HashMap String IrTyDecl -> List IrTyDecl -> List IrTyDecl
+orderedDeclsGo [] _ acc = reverse acc
+orderedDeclsGo (n :: rest) tbl acc =
+  case HashMap.lookup n tbl of
+    Nothing => orderedDeclsGo rest tbl acc
+    Just d => orderedDeclsGo rest tbl (d :: acc)
+
+tyDeclNameOf : IrTyDecl -> String
+tyDeclNameOf (IrVariantDecl name _ _) = name
+tyDeclNameOf (IrRecordDecl name _ _ _) = name
+tyDeclNameOf (IrUnboxedDecl name _ _) = name
+
+unitDefsOf : IrUnit -> List IrDef
+unitDefsOf u = concatMap irGroupDefs u.irUnitGroups
+
+unitDeclsOf : IrUnit -> List IrTyDecl
+unitDeclsOf u = u.irUnitTyDecls
+
+recOkOfIrTbl : HashMap String IrDef -> String -> Bool
+recOkOfIrTbl tbl n =
+  case HashMap.lookup n tbl of
+    Just d => irDefRecValueOk d
+    Nothing => False
+
+spanOfIrTbl : HashMap String IrDef -> String -> Maybe Span
+spanOfIrTbl tbl n =
+  case HashMap.lookup n tbl of
+    Just d => irDefSpan d
+    Nothing => Nothing
+
+anyUnitHasList : List IrUnit -> Bool
+anyUnitHasList [] = False
+anyUnitHasList (u :: rest) = u.irUnitHasListFamily || anyUnitHasList rest
+
+renumberGroups : Int -> List (Bool, List String) -> HashMap String IrDef -> Check (List IrGroup, Int)
+renumberGroups next [] _ = OkC ([], next)
+renumberGroups next (g :: rest) tbl =
+  Vunac.Base.Check.bind (renumberMembers next (secondOf g) tbl) (
+      \q =>
+        let
+          group = IrGroup (firstOf g) (firstOf q)
+        in Vunac.Base.Check.bind (renumberGroups (secondOf q) rest tbl) (\r => OkC (group :: firstOf r, secondOf r))
+    )
+
+renumberMembers : Int -> List String -> HashMap String IrDef -> Check (List IrDef, Int)
+renumberMembers next [] _ = OkC ([], next)
+renumberMembers next (n :: rest) tbl =
+  case HashMap.lookup n tbl of
+    Nothing => icInternal "IR assembly: grouped definition `${n}` is missing"
+    Just d =>
+      let
+        p = renumberDefFrom next d
+      in Vunac.Base.Check.bind
+        (renumberMembers (secondOf p) rest tbl)
+        (\q => OkC (firstOf p :: firstOf q, secondOf q))
+
+-- | 程序级装配（模块级）：程序检查 + 各模块 lowering + 入口 + 装配。
+export lowerModulesProgramOf : LwEnv -> Check IrProgram
+lowerModulesProgramOf env =
+  Vunac.Base.Check.bind
+    (lowerModulesOf env (moduleBucketsOf env.lwDatas env.lwDefs))
+    (\lowered => Vunac.Base.Check.bind (lowerEntryOf env.lwDefs) (\entry => assembleProgramOf (lwEnvShared env) (map dtDefName env.lwDefs) (map dtDataName env.lwDatas) (map secondOf lowered) entry))
+
+-- | 按名字里的模块前缀切运行时定义 / 数据族：有前缀的归该模块，裸名归 `Main`
+-- （入口、入口合成名与无模块来源的实例符号）。单元边界只影响 lowering 的 `lwUnit`
+-- 与类型声明分组；程序级 SCC 在装配时按全部定义重算。
+export moduleBucketsOf : List DtData -> List DtDef -> List (String, List DtData, List DtDef)
+moduleBucketsOf datas defs =
+  let
+    defUnitNames = uniqueNames (map (\d => unitOfName (dtDefName d)) defs)
+    dataUnitNames = uniqueNames (map (\d => unitOfName (dtDataName d)) datas)
+    unitNames = append defUnitNames (filter (\n => not (memName n defUnitNames)) dataUnitNames)
+  in map
+    (\n => (n, filter (\d => unitOfName (dtDataName d) == n) datas, filter (\d => unitOfName (dtDefName d) == n) defs))
+    unitNames
+
+unitOfName : String -> String
+unitOfName name =
+  let
+    prefix = Loc.prefixOfName name
+  in if prefix == "" then entryOwnerName else prefix
+
+entryOwnerName : String
+entryOwnerName = "Main"
+
+uniqueNames : List String -> List String
+uniqueNames xs = uniqueNamesGo xs []
+
+uniqueNamesGo : List String -> List String -> List String
+uniqueNamesGo [] acc = reverse acc
+uniqueNamesGo (x :: rest) acc =
+  if memName x acc then uniqueNamesGo rest acc else uniqueNamesGo rest (x :: acc)
 
 adjOfDef : LwEnv -> DtDef -> (String, List String)
 adjOfDef env d = (dtDefName d, factsDepsOf env (dtDefName d))

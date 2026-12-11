@@ -1307,19 +1307,22 @@ auditModuleIrEff ctx =
                       \_ =>
                         Vunac.Base.Check.bind (lowerUnitAfterChecks env (map defNameOf allDefs) (map dataNameOf allDatas)) (
                             \whole =>
-                              let
-                                haveNames = map euNameOf states
-                                missingNames = filter (\n => not (memName n haveNames)) names
-                                missingText = if missingNames == [] then "none" else join "," missingNames
-                                stateStatus = if missingNames == [] then " ok" else " error"
-                                wholeDefs = concatMap irGroupDefs whole.irUnitGroups
-                                cross = crossGroups defTbl whole.irUnitGroups
-                                crossOwners = uniqueStrings (concatMap (groupOwners defTbl) cross)
-                                crossText = if crossOwners == [] then "none" else join "," crossOwners
-                                header = ["audit-ir-states ${strFromInt (length states)}/${strFromInt (length names)} missing=${missingText}${stateStatus}", "audit-ir-scc cross=${strFromInt (length cross)} owners=${crossText}"]
-                              in case Vunac.Base.Check.traverse (auditIrOne env defTbl dataTbl allDatas allDefs whole wholeDefs crossOwners) names of
-                                ErrC e => ErrC e
-                                OkC lines => OkC (append header lines)
+                              Vunac.Base.Check.bind (lowerModulesProgramOf env) (
+                                  \assembled =>
+                                    let
+                                      haveNames = map euNameOf states
+                                      missingNames = filter (\n => not (memName n haveNames)) names
+                                      missingText = if missingNames == [] then "none" else join "," missingNames
+                                      stateStatus = if missingNames == [] then " ok" else " error"
+                                      wholeDefs = concatMap irGroupDefs whole.irUnitGroups
+                                      cross = crossGroups defTbl whole.irUnitGroups
+                                      crossOwners = uniqueStrings (concatMap (groupOwners defTbl) cross)
+                                      crossText = if crossOwners == [] then "none" else join "," crossOwners
+                                      header = ["audit-ir-states ${strFromInt (length states)}/${strFromInt (length names)} missing=${missingText}${stateStatus}", "audit-ir-scc cross=${strFromInt (length cross)} owners=${crossText}", auditAssemblyLine whole assembled]
+                                    in case Vunac.Base.Check.traverse (auditIrOne env defTbl dataTbl allDatas allDefs whole wholeDefs crossOwners) names of
+                                      ErrC e => ErrC e
+                                      OkC lines => OkC (append header lines)
+                                )
                           )
                     )
               )
@@ -1332,6 +1335,41 @@ defNameOf d = dtDefName d
 -- | `DtData` 名字投影。
 dataNameOf : DtData -> String
 dataNameOf d = dtDataName d
+
+-- | 模块装配与整程序 unit 的对拍行：定义顺序 / 分组 / 类型声明 / 入口 / 规范化体。
+auditAssemblyLine : IrUnit -> IrProgram -> String
+auditAssemblyLine whole assembled =
+  let
+    asm = assembled.irProgUnit
+    asmDefs = concatMap irGroupDefs asm.irUnitGroups
+    wholeDefs = concatMap irGroupDefs whole.irUnitGroups
+    defsOk = sameStrings (map irDefName asmDefs) (map irDefName wholeDefs)
+    groupsOk =
+      sameGroupMetas (map groupMetaOf asm.irUnitGroups) (map groupMetaOf whole.irUnitGroups)
+    declsOk = declKeyOf asm.irUnitTyDecls == declKeyOf whole.irUnitTyDecls
+    entryOk = entryKeyOf asm.irUnitEntry == entryKeyOf whole.irUnitEntry
+    bodiesOk = bodyKeyOf asmDefs == bodyKeyOf wholeDefs
+    detail =
+      if defsOk then
+        ""
+      else
+        " ${firstDefDiff (map irDefName asmDefs) (map irDefName wholeDefs)} ${firstGroupDiff (map groupMetaOf asm.irUnitGroups) (map groupMetaOf whole.irUnitGroups)}"
+  in if defsOk && groupsOk && declsOk && entryOk && bodiesOk then
+    "audit-ir-assembly ok"
+  else
+    "audit-ir-assembly diff defs=${irBoolText defsOk} groups=${irBoolText groupsOk} decls=${irBoolText declsOk} bodies=${irBoolText bodiesOk} entry=${irBoolText entryOk}${detail}"
+
+-- | 第一个定义名差异（诊断用）。
+firstDefDiff : List String -> List String -> String
+firstDefDiff [] [] = "defs-ok"
+firstDefDiff [] (b :: _) = "extra:${b}"
+firstDefDiff (a :: _) [] = "missing:${a}"
+firstDefDiff (a :: restA) (b :: restB) =
+  if a == b then firstDefDiff restA restB else "first:${a}|${b}"
+
+-- | 入口的规范编码。
+entryKeyOf : Maybe IrEntry -> String
+entryKeyOf e = encodeUnit (IrUnit [] [] False [] e)
 
 -- | 单个模块的 lowering 对拍。
 auditIrOne : LwEnv -> HashMap String String -> HashMap String String -> List DtData -> List DtDef -> IrUnit -> List IrDef -> List String -> String -> Check String

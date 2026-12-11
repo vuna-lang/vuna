@@ -35,6 +35,20 @@ case_canonical_erased_preserved =
     c = canonicalizeDef erasedSample
   in check (expectTrue "erased-preserved" (erasedStaysZero c) "")
 
+-- | @name canonical/renumber-from
+export case_canonical_renumber_from : Test.Case.TestFn
+case_canonical_renumber_from =
+  let
+    p = renumberDefFrom 10 sample7
+  in check (expectTrue "renumber-from" (renumberedAt 10 (firstOf p) && secondOf p == 11) "")
+
+-- | 重编号到指定起点，并返回下一个可用编号。
+renumberedAt : Int -> IrDef -> Bool
+renumberedAt id d =
+  case irDefBody d of
+    Just (IrLam (b :: _) _ (IrVar v)) => b.irBinderId == id && v.irBinderId == id
+    _ => False
+
 -- | 定义体里 lambda binder 与 `IrVar` 都指向同一个重编号后的身份（1）。
 sameBinderRefs : IrDef -> Bool
 sameBinderRefs d =

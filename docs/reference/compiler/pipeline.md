@@ -51,9 +51,11 @@ wasm 后端插件在 `packages/target-wasm`；两者都只消费 `vuna-ir`。
 5. `Lowering.Program` 把本次程序的 datas / defs 降成 `Ir`（`checkProgramOf` 跑程序级检查，
    `lowerUnitOf` 出 `IrUnit`，`lowerEntryOf` 出 `IrEntry`）；`check` 只调
    `checkProgramCodegenOf`，不装配 IR、不生成代码；
-6. `Lowering.Program.lowerProgramOf` 把整程序装配成 `IrProgram`（`IrShared` + 一个
-   `IrUnit` + 入口）；`lowerUnitOf` / `lowerUnitCheckedFrom` 保留模块级 lowering 入口，
-   供 `audit-ir` 与后续模块级 IR 单元使用。native / wasm 走
+6. `Lowering.Program.lowerModulesProgramOf` 按模块 lowering 后装配成 `IrProgram`：每个
+   单元先得到规范化 binder 身份的 `IrUnit`，装配时重算程序级 SCC、把各定义的 binder
+   编号串成互不相交的区间，再摊平成后端的单单元形状（`IrShared` + 一个 `IrUnit` +
+   入口）。`VUNA_IR_ASSEMBLY=0` 保留整程序单单元 lowering 作对拍开关
+   （`checks.ir-module-audit` 同时守模块切片与 native 文本）。native / wasm 走
    `Driver.Target.compileBackend`（native 进程内 codegen，wasm 编码 IR 后交
    `vuna-target-wasm` 插件进程）。
 
