@@ -34,13 +34,14 @@ issue_tool="$ROOT/scripts/github/issue.sh"
 command -v gh >/dev/null 2>&1 || { echo "pr-triage: 需要 gh" >&2; exit 1; }
 command -v jq >/dev/null 2>&1 || { echo "pr-triage: 需要 jq" >&2; exit 1; }
 
-pr_json=$(gh pr view "$pr" --repo "$repo" --json title,body,isDraft,labels,files,milestone)
+pr_json=$(gh pr view "$pr" --repo "$repo" --json title,body,isDraft,labels,milestone)
 title=$(jq -r '.title // ""' <<<"$pr_json")
 body=$(jq -r '.body // ""' <<<"$pr_json")
 is_draft=$(jq -r '.isDraft' <<<"$pr_json")
 pr_milestone=$(jq -r '.milestone.title // empty' <<<"$pr_json")
 current_labels=$(jq -r '.labels[].name' <<<"$pr_json")
-files=$(jq -r '.files[].path' <<<"$pr_json")
+# `gh pr view --json files` 只返回前 100 个文件；大 PR 会漏包并误删 c:*。
+files=$(gh api --paginate "repos/$repo/pulls/$pr/files?per_page=100" --jq '.[].filename')
 
 type_from_title() {
   local value="$1" prefix
