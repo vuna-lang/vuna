@@ -38,7 +38,7 @@ vuna_Vunac_x46_Base_x46_Capabilities_x46_rowCapabilityWarnings:
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-48]
-  mov rsi, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9085]
+  mov rsi, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9102]
   call vuna_Vunac_x46_Base_x46_Intrinsics_x46_builtinKindOfTagRest
   mov qword ptr [rbp-64], rax
   mov rdx, rax

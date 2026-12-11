@@ -9521,7 +9521,7 @@ vuna_Vunac_x46_Core_x46_Eval_x46_force:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_Int]
   mov rsi, [rbp-64]
   mov rdx, [rbp-88]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9073
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9090
   mov qword ptr [rbp-112], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -10595,7 +10595,7 @@ vuna_Vunac_x46_Core_x46_Eval_x46_force:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-1760]
   mov rdx, [rbp-16]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9090
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9107
   mov qword ptr [rbp-1776], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -12978,7 +12978,7 @@ vuna_Vunac_x46_Core_x46_Eval_x46_primReduce:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-40]
   mov rdx, [rip + rt_caf_Vunac_x46_Base_x46_Intrinsics_x46_intrinsicTbl]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9090
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9107
   mov qword ptr [rbp-320], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -17473,7 +17473,7 @@ vuna_Vunac_x46_Core_x46_Eval_x46_tblSolvedWith:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_Int]
   mov rsi, [rbp-40]
   mov rdx, [rbp-24]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9073
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9090
   mov qword ptr [rbp-48], rax
   mov rdx, rax
   mov rax, [rdx]
