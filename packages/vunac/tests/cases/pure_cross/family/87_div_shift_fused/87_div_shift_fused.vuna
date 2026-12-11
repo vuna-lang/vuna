@@ -1,6 +1,6 @@
 import Base
 -- 负被除数的常量除法：native 用 `lea` + `cmovns` + `sar` 做向零截断。
--- 取 64 位两端的相邻值，避免减法本身溢出（溢出后的除法是独立的 Range 债务）。
+-- 减法本身回绕时 Range 退回全域，除法仍按符号修正；两端整段差值也要覆盖。
 div8 : Int -> Int -> Int
 div8 a b = (a - b) / 8
 
@@ -26,6 +26,9 @@ main =
     maxI = 9223372036854775807
     minI = 0 - 9223372036854775807
   in div8 maxI 1
+    + div8 maxI minI
+    + div8 minI maxI
+    + div8 maxI (0 - 9223372036854775807 - 1)
     + div8 (maxI - 54321) (maxI - 12345)
     + div8 minI 0
     + div8 (minI + 1) (0 - 1)

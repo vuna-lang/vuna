@@ -1677,7 +1677,9 @@ genDivInto bud st pool a (DivShift k) =
   in case genScalarIntoW (bud - 1) st pool a of
     Nothing => Nothing
     Just (r, ins, poolA) =>
-      case poolA of
+      case pickFirst poolA True of
+        -- 符号修正的结果落在 scratch `s`；把 rax 挪出池首，优先不用它当结果寄存器——
+        -- 父节点可能把 rax 留给另一个操作数的 magic / idiv 序列。
         s :: rest =>
           if nonNeg then
             let
@@ -1709,7 +1711,14 @@ genDivInto bud st pool a (DivMagic _ m shift) =
               append
                 inInstrs
                 (append [IMov (OpReg s1) (OpReg r), IMov (OpReg s2) (OpReg s1), IBinReg "sar" s2 (OpImm 63), IMov (OpReg Rax) (OpReg s1), IMov (OpReg s3) (OpImm m), IMulSigned s3, IMov (OpReg s1) (OpReg Rdx)] (append shiftIns [IBinReg "sub" s1 (OpReg s2)]))
-            outPool = s2 :: s3 :: dropReg Rax poolAfter
+            -- 结果在 s1：它不能再回到空闲池，否则父节点会在 s1 还活着时把它当 scratch。
+            -- s2 / s3 只是中间量，放回池首；rax 被 `imul` 写坏，必须一起去掉。
+            outPool =
+              s2
+                :: s3
+                :: filter
+                  (\x => not (sameReg x s1) && not (sameReg x s2) && not (sameReg x s3) && not (sameReg x Rax))
+                  poolAfter
           in Just (s1, instrs, outPool)
         _ => Nothing
 genDivInto bud st pool a (DivIdiv c) =
@@ -1836,10 +1845,12 @@ genScalarOpW bud st pool (ScalarCmp cc) args =
         case genScalarIntoW (bud - 1) st (dropReg Rax pool) a of
           Just (rA, inA, poolA) =>
             case genScalarIntoW (bud - 1) st poolA b of
+              -- 清零 rax 必须在两个操作数**求值之后**：`div` 的 magic / idiv 序列
+              -- 会把 rax 当 scratch，提前清掉会让下面 `setcc al` 的高 56 位留着旧值。
               Just (rB, inB, rest) =>
                 let
                   res = scalarInstrs (ScalarCmp cc) rA rB
-                in Just (firstOf res, append [IBinReg "xor" Rax (OpReg Rax)] (append inA $ append inB $ secondOf res), rA :: rB :: rest)
+                in Just (firstOf res, append inA $ append inB $ append [IBinReg "xor" Rax (OpReg Rax)] (secondOf res), rA :: rB :: rest)
               Nothing => Nothing
           Nothing => Nothing
       _ => Nothing
@@ -1914,26 +1925,34 @@ genScalarBinOrdered bud st pool op a b =
 genScalarBinLeftFirst : Int -> FGen -> List Reg -> ScalarOp -> Ir -> Ir -> Maybe (Reg, List Instr, List Reg)
 genScalarBinLeftFirst bud st pool op a b =
   case genScalarIntoW (bud - 1) st (pickFirst pool (needsRax b)) a of
+    -- 右侧要占 rax 时，左侧结果不能落在 rax：`pickFirst` 只把 rax 挪出池首，
+    -- 除法符号修正 / idiv 仍可能把结果放回 rax，右侧求值会把它当 scratch 覆盖。
     Just (rA, inA, poolA) =>
-      case genScalarIntoW (bud - 1) st poolA b of
-        Just (rB, inB, restB) =>
-          let
-            res = resOf op rA rB
-          in Just (firstOf res, append inA (append inB (secondOf res)), rB :: restB)
-        Nothing => Nothing
+      if needsRax b && sameReg rA Rax then
+        Nothing
+      else
+        case genScalarIntoW (bud - 1) st poolA b of
+          Just (rB, inB, restB) =>
+            let
+              res = resOf op rA rB
+            in Just (firstOf res, append inA (append inB (secondOf res)), rB :: restB)
+          Nothing => Nothing
     Nothing => Nothing
 
 genScalarBinRightFirst : Int -> FGen -> List Reg -> ScalarOp -> Ir -> Ir -> Maybe (Reg, List Instr, List Reg)
 genScalarBinRightFirst bud st pool op a b =
   case genScalarIntoW (bud - 1) st (pickFirst pool (needsRax a)) b of
     Just (rB, inB, poolB) =>
-      case genScalarIntoW (bud - 1) st poolB a of
-        -- 结果落在 rA；rB 已被消费。只把 rB 还给池，rA 仍被结果占着。
-        Just (rA, inA, restA) =>
-          let
-            res = resOf op rA rB
-          in Just (firstOf res, append inB (append inA (secondOf res)), rB :: restA)
-        Nothing => Nothing
+      if needsRax a && sameReg rB Rax then
+        Nothing
+      else
+        case genScalarIntoW (bud - 1) st poolB a of
+          -- 结果落在 rA；rB 已被消费。只把 rB 还给池，rA 仍被结果占着。
+          Just (rA, inA, restA) =>
+            let
+              res = resOf op rA rB
+            in Just (firstOf res, append inB (append inA (secondOf res)), rB :: restA)
+          Nothing => Nothing
     Nothing => Nothing
 
 -- | 两种求值顺序都放不下时：先把左值压栈，右值用完整寄存器池求值，再弹回一个空闲
@@ -1951,7 +1970,7 @@ genScalarBinSpill bud st pool op a b =
               let
                 res = resOf op rC rB
               in Just
-                (firstOf res, append inA (append [IPush rA] $ append inB $ append [IPop rC] $ secondOf res), rB :: restB)
+                (firstOf res, append inA (append [IPush rA] $ append inB $ append [IPop rC] $ secondOf res), rB :: dropReg rC restB)
             Nothing => Nothing
         Nothing => Nothing
     Nothing => Nothing
