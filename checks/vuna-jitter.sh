@@ -2,7 +2,7 @@
 # checks.vuna-jitter：nightly 抖动探测。
 #
 # 从 `checks/ledger/costs.baseline` 取 top 20 慢 case，重复 N 次，输出 `jitter:` 行
-# （runs / min / max / spread / flips）。失败可复现：每行带 case id，重复种子由
+# （runs / min / max / spread / flips）。失败可复现：每行带 case 名，重复种子由
 # `VUNA_JITTER_SEED` 固定。
 set -eu
 

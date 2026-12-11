@@ -2,7 +2,7 @@
 --
 -- `[test]` 放包默认（jobs / timeout）；任意 `tests/<dir>/case.toml` 的 `[family]` 按
 -- 目录约定展开成一批 golden / error / lint / fix case，避免为每个夹具手写一段
--- TOML。family 的 `dir` 相对包根；case id 是
+-- TOML。family 的 `dir` 相对包根；case 名是
 -- `<owner>/<family>/<相对路径>`。
 --
 -- 本模块不做执行，只做「文件 / TOML → `List Case`」的数据转换：读盘经 Eff 效果，
@@ -46,9 +46,9 @@ export record SuiteOpts(..) where
   suiteFailFast : Bool
   -- | `--json`：汇总以 JSON 输出（同时抑制逐条结果行）。
   suiteJSON : Bool
-  -- | `--only`：按 owner / family / case id 前缀过滤（可重复）。
+  -- | `--only`：按 owner / family / case 名前缀过滤（可重复）。
   suiteOnly : List String
-  -- | `--filter`：对 case id / tag 做子串过滤（可重复，多值 OR）。
+  -- | `--filter`：对 case 名 / tag 做子串过滤（可重复，多值 OR）。
   suiteFilter : List String
   -- | `--timeout` 的解析值（0 = 未给出）；> 0 时作为每个 case 预算的上限（`min` flag 与 family 的 `timeout`）。
   suiteTimeout : Int
@@ -82,8 +82,8 @@ export record SuiteOpts(..) where
   suiteBackends : List String
   -- | 可重复的 `--area`：按 case 的 `area:<名>` tag **精确**筛选（空 = 全部）。
   suiteAreas : List String
-  -- | `--ids-file`：只跑文件中列出的 case id（`Nothing` = 不限制）。
-  suiteIds : Maybe (List String)
+  -- | `--names-file`：只跑文件中列出的 case 名（`Nothing` = 不限制）。
+  suiteNames : Maybe (List String)
   -- | `--inventory`：只输出 discovery 清单（JSONL），不执行 case。
   suiteInventory : Bool
   -- | 每个 case 的重复次数（`--repeat`；缺省 1）。
@@ -168,9 +168,9 @@ parseFamilyKind _ = Nothing
 
 -- | 一个 family：目录约定 + 各阶段的上限开关（后缀决定实际参与；family 旗标是上限，关掉即不跑）。
 export record Family(..) where
-  -- | family 名（`[case].id`；目录名只用于发现）。
+  -- | family 名（`[case].name`；目录名只用于发现）。
   familyName : String
-  -- | 该 family 的归属（包派生的 owner，case id 的第一段）。
+  -- | 该 family 的归属（包派生的 owner，case 名的第一段）。
   familyOwner : String
   -- | 夹具目录（`dir` 键，相对 suite 的 test 根，必填）。
   familyDir : String
@@ -210,7 +210,7 @@ export record Family(..) where
 export record Suite(..) where
   -- | suite 名（包名派生）。
   suiteName : String
-  -- | 归属（包名 / 目录派生）：case id 的第一段。
+  -- | 归属（包名 / 目录派生）：case 名的第一段。
   suiteOwner : String
   -- | suite 的根（包 manifest 所在目录；family `dir` 相对它）。
   suiteRoot : String
@@ -228,7 +228,7 @@ export record Suite(..) where
 -- | 一个可执行的用例：元数据 + 可由 `Env` 物化的 `Test.Case` body。
 export record Case(..) where
   -- | 用例 id（`<owner>/<family>/<相对路径>`）。
-  caseId : String
+  caseName : String
   -- | tag 列表。
   caseTags : List String
   -- | 超时秒数。
@@ -1198,7 +1198,7 @@ discoverFamily suite family =
 -- ---------------------------------------------------------------
 -- | `[case]` 的共享元信息。
 record ManifestMeta where
-  mmId : String
+  mmName : String
   mmCost : String
   mmAreas : List String
   mmMatrix : String
@@ -1232,8 +1232,8 @@ anySection (e :: rest) =
 -- | 内部：读 `[case]` 共享元信息。
 parseManifestMeta : List TomlEntry -> Check ManifestMeta
 parseManifestMeta entries =
-  bind (getStr ["case"] "id" entries) (
-      \id =>
+  bind (getStr ["case"] "name" entries) (
+      \name =>
         bind (getStr ["case"] "cost" entries) (
             \cost =>
               bind (getList ["case"] "areas" entries) (
@@ -1242,8 +1242,8 @@ parseManifestMeta entries =
                         \matrix =>
                           bind (getList ["case"] "tags" entries) (
                               \tags =>
-                                case id of
-                                  Nothing => err "family manifest 缺少 [case].id"
+                                case name of
+                                  Nothing => err "family manifest 缺少 [case].name"
                                   Just name => OkC $ ManifestMeta name (strOr "fast" cost) (listOr [] areas) (strOr "tool" matrix) $ listOr [] tags
                             )
                       )
@@ -1301,7 +1301,7 @@ parseManifestFamily suite dirRel entries =
                             compileOn = boolOr True stages.msCompile
                             runOn = boolOr True stages.msRun
                             tags = append meta.mmTags $ append (matrixTags meta.mmMatrix) $ areaTags meta.mmAreas
-                          in OkC (Family meta.mmId suite.suiteOwner "${dirRel}/family" kind stages.msEntry interpOn checkOn compileOn runOn (interpOn && compileOn && runOn) tags (intOr suite.suiteDefaultTimeout policy.mpTimeout) policy.mpExclude policy.mpInclude meta.mmMatrix meta.mmAreas True meta.mmCost)
+                          in OkC (Family meta.mmName suite.suiteOwner "${dirRel}/family" kind stages.msEntry interpOn checkOn compileOn runOn (interpOn && compileOn && runOn) tags (intOr suite.suiteDefaultTimeout policy.mpTimeout) policy.mpExclude policy.mpInclude meta.mmMatrix meta.mmAreas True meta.mmCost)
                 )
           )
     )

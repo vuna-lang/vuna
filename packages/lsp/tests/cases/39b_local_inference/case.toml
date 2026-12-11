@@ -1,5 +1,5 @@
 [case]
-id = "corpus/lsp/39b_local_inference"
+name = "corpus/lsp/39b_local_inference"
 executor = "Exec.Lsp"
 cost = "slow"
 matrix = "tool"

@@ -1,5 +1,5 @@
 [case]
-id = "vuna-tests-frontend-load"
+name = "vuna-tests-frontend-load"
 cost = "standard"
 tags = ["kind:test", "area:compiler-frontend-load", "only:pr", "only:merge"]
 weight = 40

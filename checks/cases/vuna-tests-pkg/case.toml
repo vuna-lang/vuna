@@ -1,5 +1,5 @@
 [case]
-id = "vuna-tests-pkg"
+name = "vuna-tests-pkg"
 cost = "standard"
 tags = ["kind:test", "always", "only:nightly"]
 weight = 300

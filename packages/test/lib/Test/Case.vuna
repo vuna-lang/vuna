@@ -62,8 +62,8 @@ metaWithTags tags = { defaultMeta | metaTags = tags }
 
 -- | 一个测试用例。
 export record Case where
-  -- | 全局唯一的 case id（`<owner>/<family>/<name>`）。
-  caseId : String
+  -- | 全局唯一的 case 名（`<owner>/<family>/<name>`）。
+  caseName : String
   -- | 元数据。
   caseMeta : Meta
   -- | 终态来源：可执行 / 跳过 / 发现失败。

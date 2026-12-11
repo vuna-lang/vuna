@@ -1,5 +1,5 @@
 [case]
-id = "steps_native/52_cache_framing"
+name = "steps_native/52_cache_framing"
 cost = "slow"
 matrix = "tool"
 areas = ["toolchain", "tests"]

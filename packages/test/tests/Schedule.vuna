@@ -45,13 +45,13 @@ jobs =
 expected : List String
 expected = ["j0", "j1", "j2", "j3", "j4", "j5", "j6", "j7", "j8", "j9"]
 
--- | 内部：桶执行器：返回全局下标 + case id（模拟每桶独立跑完）。
+-- | 内部：桶执行器：返回全局下标 + case 名（模拟每桶独立跑完）。
 runBucketOf : List (Job Case) -> Int -> List (Job Case) -> Eff [] (List (Int, String))
 runBucketOf all _ bucket = pure (map (\j => (indexOf all (jobIdOf j), jobIdOf j)) bucket)
 
--- | 内部：job 的 case id。
+-- | 内部：job 的 case 名。
 jobIdOf : Job Case -> String
-jobIdOf j = j.jobValue.caseId
+jobIdOf j = j.jobValue.caseName
 
 -- | 内部：全局下标。
 indexOf : List (Job Case) -> String -> Int

@@ -1,5 +1,5 @@
 [case]
-id = "vuna-wasm-browser"
+name = "vuna-wasm-browser"
 cost = "standard"
 tags = ["kind:backend", "area:codegen-wasm", "only:nightly"]
 weight = 60

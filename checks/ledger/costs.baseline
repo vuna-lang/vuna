@@ -1,4 +1,4 @@
-# suite 调度权重基线（LPT 只用相对值）：每行 case id 与毫秒耗时用制表符分隔。
+# suite 调度权重基线（LPT 只用相对值）：每行 case 名 与毫秒耗时用制表符分隔。
 # 口径 = runner 实测（GitHub ubuntu-latest，分片 --jobs 4）；开发机读数写
 # .local/test-suite/costs.tsv 覆盖本表。重录：跑一轮 CI 分片，把 job 日志
 # `=== suite-costs` 段的各行按 id 覆盖到这里（其余行保留）。

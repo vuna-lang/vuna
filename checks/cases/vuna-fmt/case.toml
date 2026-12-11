@@ -1,5 +1,5 @@
 [case]
-id = "vuna-fmt"
+name = "vuna-fmt"
 cost = "fast"
 tags = ["area:ci", "kind:static", "always"]
 groups = ["gate"]

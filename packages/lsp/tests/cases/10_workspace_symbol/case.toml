@@ -1,5 +1,5 @@
 [case]
-id = "corpus/lsp/10_workspace_symbol"
+name = "corpus/lsp/10_workspace_symbol"
 executor = "Exec.Lsp"
 cost = "slow"
 matrix = "tool"

@@ -1,5 +1,5 @@
 [case]
-id = "dt_base"
+name = "dt_base"
 cost = "standard"
 areas = ["base", "compiler-core", "compiler-frontend", "ir"]
 matrix = "pure"

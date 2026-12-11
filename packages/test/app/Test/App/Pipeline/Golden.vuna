@@ -22,15 +22,15 @@ import Test.App.Pipeline.Judge as Judge
 
 -- | 按矩阵分类与 `--backend` 选择单目标或跨后端 golden。
 export dispatch : VEnv.Env -> Int -> String -> String -> String -> Bool -> Bool -> Bool -> Bool -> Bool -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
-dispatch env timeout caseId source expected wantInterp wantCheck wantCompile wantRun wantCompare matrix =
+dispatch env timeout caseName source expected wantInterp wantCheck wantCompile wantRun wantCompare matrix =
   let
     targets = selectedTargets env matrix
   in if matrixLayerOf matrix == "effect" then
-    crossBody env timeout caseId source expected targets
+    crossBody env timeout caseName source expected targets
   else
     case targets of
-      ["native"] => goldenBody env timeout caseId source expected wantInterp wantCheck wantCompile wantRun wantCompare
-      others => crossBody env timeout caseId source expected others
+      ["native"] => goldenBody env timeout caseName source expected wantInterp wantCheck wantCompile wantRun wantCompare
+      others => crossBody env timeout caseName source expected others
 
 -- | 内部：矩阵分类对应的目标。
 selectedTargets : VEnv.Env -> String -> List String
@@ -50,9 +50,9 @@ matrixLayerOf = Matrix.layerOf
 
 -- | 单目标 golden：默认解释执行；`--verify-compile` / `interp-compile` 名单走编译。
 export goldenBody : VEnv.Env -> Int -> String -> String -> String -> Bool -> Bool -> Bool -> Bool -> Bool -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
-goldenBody env timeout caseId source expected wantInterp wantCheck wantCompile wantRun wantCompare =
+goldenBody env timeout caseName source expected wantInterp wantCheck wantCompile wantRun wantCompare =
   let
-    inInterpCompile = memName caseId env.envInterpCompile
+    inInterpCompile = memName caseName env.envInterpCompile
     wantInterpA = wantInterp && env.envExec /= "compile" && not inInterpCompile
     wantCompileA =
       if env.envVerifyCompile then wantCompile else if wantInterpA then False else wantCompile
@@ -68,7 +68,7 @@ goldenBody env timeout caseId source expected wantInterp wantCheck wantCompile w
       else
         pure (Judge.skippedCheck "interp off")
     checkR <- if wantCheckA then Action.checkSessionOnly env source else pure (OkC [])
-    let staging = "${env.envTmp}/stage-${Action.safeName caseId}"
+    let staging = "${env.envTmp}/stage-${Action.safeName caseName}"
     compileR <-
       if wantCompileA then
         Action.compile source staging
@@ -81,7 +81,7 @@ goldenBody env timeout caseId source expected wantInterp wantCheck wantCompile w
         Build.withBuildLock buildDir (
             do
               syncCode <- Build.syncBuildDir env staging buildDir
-              buildR <- Build.runBuild env "${caseId}-build" buildDir timeout
+              buildR <- Build.runBuild env "${caseName}-build" buildDir timeout
               pure (syncCode, buildR)
           )
       else
@@ -92,7 +92,7 @@ goldenBody env timeout caseId source expected wantInterp wantCheck wantCompile w
       runOk = wantRunA && wantCompileA && compileOk && buildR.procExit == 0
     runR <-
       if runOk then
-        Action.runMerged env "${caseId}-run" env.envCwd timeout ["${buildDir}/prog"]
+        Action.runMerged env "${caseName}-run" env.envCwd timeout ["${buildDir}/prog"]
       else
         pure failedProc
     end <- TEnv.hostClockNow
@@ -126,11 +126,11 @@ goldenBody env timeout caseId source expected wantInterp wantCheck wantCompile w
 
 -- | 跨后端 golden：同一夹具在每个目标上 pack + 执行。
 export crossBody : VEnv.Env -> Int -> String -> String -> String -> List String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
-crossBody env timeout caseId source expected targets =
+crossBody env timeout caseName source expected targets =
   do
     start <- TEnv.hostClockNow
-    dir <- prepareCrossPackage env caseId source
-    stages <- runTargets env timeout caseId dir expected targets
+    dir <- prepareCrossPackage env caseName source
+    stages <- runTargets env timeout caseName dir expected targets
     Action.removeTree dir
     end <- TEnv.hostClockNow
     Judge.recordAll
@@ -138,19 +138,19 @@ crossBody env timeout caseId source expected targets =
 
 -- | 内部：逐个目标 build + run。
 runTargets : VEnv.Env -> Int -> String -> String -> String -> List String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (List TObserve.Stage)
-runTargets _env _timeout _caseId _dir _expected [] = pure []
-runTargets env timeout caseId dir expected (backend :: rest) =
+runTargets _env _timeout _caseName _dir _expected [] = pure []
+runTargets env timeout caseName dir expected (backend :: rest) =
   do
-    here <- runTarget env timeout caseId dir expected backend
-    more <- runTargets env timeout caseId dir expected rest
+    here <- runTarget env timeout caseName dir expected backend
+    more <- runTargets env timeout caseName dir expected rest
     pure (append here more)
 
 -- | 内部：跑一个目标。
 runTarget : VEnv.Env -> Int -> String -> String -> String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (List TObserve.Stage)
-runTarget env timeout caseId dir expected backend =
+runTarget env timeout caseName dir expected backend =
   let
     out = "${dir}/${backend}"
-    buildTag = "${caseId}-build-${backend}"
+    buildTag = "${caseName}-build-${backend}"
     prog =
       if backend == "wasm" then
         ["node", "${env.envRoot}/wasm-host/run.mjs", "${out}/main.wasm", "--dir", dir]
@@ -170,7 +170,7 @@ runTarget env timeout caseId dir expected backend =
       pure [TObserve.namedStage "build[${backend}]" (TObserve.observationOfMerged build) [TExpect.EExit 0]]
     else
       do
-        run <- Action.runMerged env "${caseId}-run-${backend}" dir timeout (VEnv.withCaseEnv env dir False [] prog)
+        run <- Action.runMerged env "${caseName}-run-${backend}" dir timeout (VEnv.withCaseEnv env dir False [] prog)
         pure [TObserve.namedStage "run[${backend}]" (TObserve.observationOfMerged run) [TExpect.EExit 0], TObserve.namedStage "output[${backend}]" (TObserve.observationOfMerged run) [TExpect.EText expectedText]]
 
 -- | 内部：组装单目标各段观测与期望。
@@ -231,9 +231,9 @@ goldenStages expectedText wantInterp wantCheck wantCompile wantCompare compileOk
 
 -- | 内部：跨后端 case 私有包目录。
 prepareCrossPackage : VEnv.Env -> String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] String
-prepareCrossPackage env caseId source =
+prepareCrossPackage env caseName source =
   let
-    dir = "${env.envTmp}/x-${Action.safeName caseId}"
+    dir = "${env.envTmp}/x-${Action.safeName caseName}"
   in do
     Action.removeTree dir
     Action.ensureDir "${dir}/app"

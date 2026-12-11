@@ -138,7 +138,7 @@ nix run .#vuna -- lint --max-warnings 0
 nix run .#vuna -- check --lib --app .
 nix run .#vuna -- fmt --check
 
-# 3) 语料（--only 按 owner/family；case id 形如 lint/lint/21_pair_sugar）
+# 3) 语料（--only 按 owner/family；case 名 形如 lint/lint/21_pair_sugar）
 nix run .#vuna -- test packages/lint --only lint/lint
 nix run .#vuna -- test packages/lint --only lint/fix
 nix run .#vuna -- test packages/cli --only cli --filter 39_lint

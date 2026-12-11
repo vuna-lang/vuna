@@ -3,7 +3,7 @@
 # `run` 构建并运行本包（被测程序），`exec` 起一个普通进程；两者产出同一形状的
 # 观测，断言只写一遍。
 [case]
-id = "cases/greet"
+name = "cases/greet"
 
 [[observe]]
 run = []

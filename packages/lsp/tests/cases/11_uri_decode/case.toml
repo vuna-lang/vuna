@@ -1,5 +1,5 @@
 [case]
-id = "corpus/lsp/11_uri_decode"
+name = "corpus/lsp/11_uri_decode"
 executor = "Exec.Lsp"
 cost = "slow"
 matrix = "tool"

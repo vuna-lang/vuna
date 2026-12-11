@@ -55,14 +55,14 @@ parseCases (line :: rest) acc =
   bind (parseJson line) (
       \json =>
         case inventoryCaseOf json of
-          Nothing => err "inventory 行缺少 id / cost / areas：${line}"
+          Nothing => err "inventory 行缺少 name / cost / areas：${line}"
           Just c => parseCases rest (c :: acc)
     )
 
 -- | 内部：一行 inventory → InventoryCase。
 inventoryCaseOf : Json -> Maybe InventoryCase
 inventoryCaseOf json =
-  case jsonGet "id" json of
+  case jsonGet "name" json of
     Nothing => Nothing
     Just idJson =>
       case jsonAsStr idJson of
@@ -94,7 +94,7 @@ attachWeights reg cases =
 
 -- | 内部：给一个 case 贴权重（缺省 0 = 回落 cost 层）。
 weightOfCase : List (String, Int) -> InventoryCase -> InventoryCase
-weightOfCase table c = { c | invWeight = fromMaybe 0 (lookupName c.invId table) }
+weightOfCase table c = { c | invWeight = fromMaybe 0 (lookupName c.invName table) }
 
 -- | 内部：一份 `id<TAB><ms>` 表；不存在时为空。
 readCostFile : Member nFs FsOp r => String -> Eff r (List (String, Int))

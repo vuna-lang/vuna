@@ -1,5 +1,5 @@
 [case]
-id = "corpus/lsp/13_unknown_method"
+name = "corpus/lsp/13_unknown_method"
 executor = "Exec.Lsp"
 cost = "slow"
 matrix = "tool"

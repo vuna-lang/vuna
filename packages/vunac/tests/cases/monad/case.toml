@@ -1,5 +1,5 @@
 [case]
-id = "monad"
+name = "monad"
 cost = "fast"
 areas = ["compiler-core", "compiler-frontend"]
 matrix = "pure"

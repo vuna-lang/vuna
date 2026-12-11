@@ -60,7 +60,7 @@ check_smoke() {
     return 1
   }
   awk -F'\t' '!/^#/ && NF >= 2 { print $2 }' "$smoke" | sort >"$tmp/smoke-ids"
-  jq -r '[.id, .cost] | @tsv' "$tmp/inventory.jsonl" | sort >"$tmp/id-cost"
+  jq -r '[.name, .cost] | @tsv' "$tmp/inventory.jsonl" | sort >"$tmp/name-cost"
   awk -F'\t' '
     NR == FNR { cost[$1] = $2; next }
     {
@@ -68,7 +68,7 @@ check_smoke() {
       else if (cost[$1] != "slow") { print "smoke case is not slow: " $1 " (" cost[$1] ")"; bad = 1 }
     }
     END { exit bad }
-  ' "$tmp/id-cost" "$tmp/smoke-ids"
+  ' "$tmp/name-cost" "$tmp/smoke-ids"
 }
 
 # ---- 切片下限 ------------------------------------------------------------

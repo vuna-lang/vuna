@@ -1,5 +1,5 @@
 [case]
-id = "vuna-metrics"
+name = "vuna-metrics"
 cost = "standard"
 tags = ["kind:perf", "area:codegen-native", "type:perf", "only:nightly"]
 weight = 60

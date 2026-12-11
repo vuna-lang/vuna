@@ -1,5 +1,5 @@
 [case]
-id = "lint"
+name = "lint"
 cost = "fast"
 areas = ["toolchain"]
 matrix = "tool"

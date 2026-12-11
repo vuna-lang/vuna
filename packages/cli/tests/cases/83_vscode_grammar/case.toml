@@ -1,5 +1,5 @@
 [case]
-id = "steps_native/83_vscode_grammar"
+name = "steps_native/83_vscode_grammar"
 cost = "slow"
 matrix = "tool"
 areas = ["toolchain", "tests"]

@@ -1,5 +1,5 @@
 [case]
-id = "corpus/lsp/37_symbol_resolution"
+name = "corpus/lsp/37_symbol_resolution"
 executor = "Exec.Lsp"
 cost = "slow"
 matrix = "tool"

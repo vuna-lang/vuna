@@ -1,5 +1,5 @@
 [case]
-id = "steps_native/47b_test_timeout"
+name = "steps_native/47b_test_timeout"
 cost = "slow"
 matrix = "tool"
 areas = ["toolchain", "tests"]

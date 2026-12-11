@@ -1,5 +1,5 @@
 [case]
-id = "corpus/lsp/27_local_binding"
+name = "corpus/lsp/27_local_binding"
 executor = "Exec.Lsp"
 cost = "slow"
 matrix = "tool"

@@ -62,11 +62,11 @@ export record PkgTestOpts where
   pkgAreas : List String
   -- | `--backend NAME`（可重复；包内测试只属于 ocaml）。
   pkgBackends : List String
-  -- | `--case PAT`（可重复）：模块 case 内部 case id 的子串过滤。
+  -- | `--case PAT`（可重复）：模块 case 内部 case 名 的子串过滤。
   pkgCaseFilters : List String
   -- | `--shard i/N`：按耗时把全部包内 case 均衡切成 N 份、只跑第 i 份。
   pkgShard : Maybe (Int, Int)
-  -- | `--list`：只列 case id，不执行。
+  -- | `--list`：只列 case 名，不执行。
   pkgListOnly : Bool
   -- | `--verbose`：末尾打印总耗时。
   pkgVerbose : Bool
@@ -82,8 +82,8 @@ export record PkgTestOpts where
   pkgCacheDir : Maybe String
   -- | `--explain`：只输出 case 的输入、动作与断言来源，不按测试执行。
   pkgExplain : Bool
-  -- | `--ids-file`：只跑文件中列出的 case id（`Nothing` = 不限制）。
-  pkgIds : Maybe (List String)
+  -- | `--names-file`：只跑文件中列出的 case 名（`Nothing` = 不限制）。
+  pkgNames : Maybe (List String)
   -- | `--inventory`：只输出 discovery 清单（JSONL），不执行 case。
   pkgInventory : Bool
 
@@ -98,8 +98,8 @@ export record PkgTestSpec where
   specPackage : Package
   -- | 相对 `<pkg>/tests` 的路径（例如 `Foo.vuna` / `Sub/Bar.vuna`）。
   specRel : String
-  -- | case id。
-  specId : String
+  -- | case 名。
+  specName : String
   -- | 超时预算（秒）。
   specTimeout : Int
   -- | `case_*` 契约解析出的用例。
@@ -111,7 +111,7 @@ export record PkgTestSpec where
 record PkgTestCache where
   -- | 缓存根（绝对路径）。
   pcRoot : String
-  -- | case id 里的 owner（缓存目录分组用）。
+  -- | case 名 里的 owner（缓存目录分组用）。
   pcOwner : String
   -- | 编译器身份（跨编译器版本失效）。
   pcCompilerFp : Int
@@ -195,7 +195,7 @@ missingTestDir (pkg :: rest) =
       pure (Just "test directory not found: ${packageDir pkg}/tests")
 
 -- | `--explain`：逐包输出 模块 case / sidecar 的输入与动作；module wrapper 以
--- `VUNA_CASE_EXPLAIN=1` 运行，只打印 inner case id。
+-- `VUNA_CASE_EXPLAIN=1` 运行，只打印 inner case 名。
 explainPackages : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PkgTestOpts -> List Package -> String -> Eff r (Check Int)
 explainPackages opts pkgs root =
   do
@@ -254,7 +254,7 @@ printModuleSpec spec =
   do
     _ <-
       consolePrint
-        "case ${spec.specId}\n  input: ${specPath spec}\n  action: run module case ${moduleNameOf spec.specRel}\n"
+        "case ${spec.specName}\n  input: ${specPath spec}\n  action: run module case ${moduleNameOf spec.specRel}\n"
     pure MkUnit
 
 -- | 内部：按顺序输出 模块 case。
@@ -285,7 +285,7 @@ printSideObserves (spec :: rest) =
 printSidecar : Member nConsole ConsoleOp r => CaseToml.Sidecar -> Eff r Unit
 printSidecar sidecar =
   do
-    _ <- consolePrint "case ${sidecar.scId}\n  input: ${sidecar.scPkgDir}\n"
+    _ <- consolePrint "case ${sidecar.scName}\n  input: ${sidecar.scPkgDir}\n"
     _ <- printSideObserves sidecar.scObserves
     _ <-
       case sidecar.scError of
@@ -431,7 +431,7 @@ inventoryArtifacts pkg testsDir (artifact :: rest) =
 sidecarInventoryLine : CaseToml.Sidecar -> String
 sidecarInventoryLine sidecar =
   TInventory.inventoryJson
-    sidecar.scId
+    sidecar.scName
     sidecar.scCost
     sidecar.scMatrix
     (append ["tests"] sidecar.scAreas)
@@ -528,7 +528,7 @@ discoverPackageSpecs opts pkg =
     else
       do
         artifacts <- Discovery.discoverArtifacts "${packageDir pkg}/tests"
-        let selected = filter (\rel => idAllowed opts.pkgIds "${ownerOf pkg}/${rel}") (filter (\rel => matchesFilter opts.pkgFilters (ownerOf pkg) rel) (moduleRelsOf artifacts))
+        let selected = filter (\rel => nameAllowed opts.pkgNames "${ownerOf pkg}/${rel}") (filter (\rel => matchesFilter opts.pkgFilters (ownerOf pkg) rel) (moduleRelsOf artifacts))
         specs <- mapEff (specOf opts pkg) (filter (backendOk opts) selected)
         pure (OkC specs)
 
@@ -580,12 +580,12 @@ matchesFilter [] _ _ = True
 matchesFilter (pat :: rest) owner rel =
   contains pat "${owner}/${rel}" || contains pat rel || matchesFilter rest owner rel
 
--- | 内部：`--ids-file` 的精确集合匹配（`Nothing` = 不限制）。
-idAllowed : Maybe (List String) -> String -> Bool
-idAllowed Nothing _ = True
-idAllowed (Just ids) id = memName id ids
+-- | 内部：`--names-file` 的精确集合匹配（`Nothing` = 不限制）。
+nameAllowed : Maybe (List String) -> String -> Bool
+nameAllowed Nothing _ = True
+nameAllowed (Just ids) id = memName id ids
 
--- | 包在 case id 里的 owner：`vunac` → `compiler`，其它保持包名。
+-- | 包在 case 名 里的 owner：`vunac` → `compiler`，其它保持包名。
 export ownerOf : Package -> String
 ownerOf pkg =
   let
@@ -662,23 +662,23 @@ discoverSidecar opts pkg testsDir rel =
     else
       let
         sidecar = scopeSidecar (ownerOf pkg) (CaseToml.parseSidecar dir (packageDir pkg) text)
-      in if not (idAllowed opts.pkgIds sidecar.scId) then
+      in if not (nameAllowed opts.pkgNames sidecar.scName) then
         pure Nothing
       else
         do
           skip <- probeSidecar sidecar
           let scoped = { sidecar | scSkip = skip }
-          pure (if matchesSidecarFilter opts.pkgFilters scoped.scId then Just scoped else Nothing)
+          pure (if matchesSidecarFilter opts.pkgFilters scoped.scName then Just scoped else Nothing)
 
--- | 内部：sidecar id 归到 owner 下（`[case].id` 已带 owner 前缀时原样保留）。
+-- | 内部：sidecar 名归到 owner 下（`[case].name` 已带 owner 前缀时原样保留）。
 scopeSidecar : String -> CaseToml.Sidecar -> CaseToml.Sidecar
 scopeSidecar owner sidecar =
-  if startsWith (owner ++ "/") sidecar.scId then
+  if startsWith (owner ++ "/") sidecar.scName then
     sidecar
   else
-    { sidecar | scId = "${owner}/${sidecar.scId}" }
+    { sidecar | scName = "${owner}/${sidecar.scName}" }
 
--- | 内部：sidecar 过滤（空 = 全部；非空对完整 case id 做子串匹配）。
+-- | 内部：sidecar 过滤（空 = 全部；非空对完整 case 名 做子串匹配）。
 matchesSidecarFilter : List String -> String -> Bool
 matchesSidecarFilter [] _ = True
 matchesSidecarFilter (pat :: rest) id =
@@ -809,8 +809,8 @@ caseOf cache ctx inputs spec =
     meta =
       TCase.Meta tags "fast" (Matrix.labelsOf "tool") TCase.Process TCase.Shared spec.specTimeout 0
   in case spec.specError of
-    Just reason => TCase.Case spec.specId meta (TCase.Broken reason) (pure MkUnit)
-    Nothing => TCase.Case spec.specId meta TCase.Ready (caseBody cache ctx inputs spec)
+    Just reason => TCase.Case spec.specName meta (TCase.Broken reason) (pure MkUnit)
+    Nothing => TCase.Case spec.specName meta TCase.Ready (caseBody cache ctx inputs spec)
 
 -- ---------------------------------------------------------------
 -- 侧车 case（`tests/cases/<name>/case.toml`）
@@ -856,7 +856,7 @@ sidecarCase sctx cap sidecar =
           case sidecar.scSkip of
             Just why => TCase.Skipped why
             Nothing => TCase.Ready
-  in TCase.Case sidecar.scId meta state (sidecarBody sctx cap sidecar)
+  in TCase.Case sidecar.scName meta state (sidecarBody sctx cap sidecar)
 
 -- | 内部：侧车 case 体：逐条观测 → 断言；`ECross` 在所有观测之后判。
 sidecarBody : SideCtx -> Int -> CaseToml.Sidecar -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
@@ -869,7 +869,7 @@ sidecarBody sctx cap sidecar =
         Nothing =>
           do
             env <- TEnv.askEnv
-            let caseTmp = "${env.envTmp}/sidecar-${safeName sidecar.scId}"
+            let caseTmp = "${env.envTmp}/sidecar-${safeName sidecar.scName}"
             _ <- TEnv.hostEnsureDir caseTmp
             active <- prepareFixture sctx sidecar caseTmp
             observations <- runSideObserves sctx cap env active caseTmp active.scObserves
@@ -1046,12 +1046,12 @@ execCase sctx pkg cache ctx inputs sidecar =
           case sidecar.scSkip of
             Just why => TCase.Skipped why
             Nothing => TCase.Ready
-  in TCase.Case sidecar.scId meta state (execCaseBody sctx pkg cache ctx inputs sidecar)
+  in TCase.Case sidecar.scName meta state (execCaseBody sctx pkg cache ctx inputs sidecar)
 
 -- | 内部：执行器上下文拿不到时的 `Broken` case。
 brokenExecCase : String -> CaseToml.Sidecar -> TCase.Case
 brokenExecCase msg sidecar =
-  TCase.Case sidecar.scId (execMeta sidecar) (TCase.Broken msg) (pure MkUnit)
+  TCase.Case sidecar.scName (execMeta sidecar) (TCase.Broken msg) (pure MkUnit)
 
 -- | 内部：执行器侧车的 case body。
 execCaseBody : SideCtx -> Package -> PkgTestCache -> PackageContext -> SplitInputs -> CaseToml.Sidecar -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
@@ -1068,7 +1068,7 @@ execCaseBody sctx pkg cache ctx inputs sidecar =
 
 -- | 内部：执行器侧车用 `PkgTestSpec` 只是复用编译 / 运行路径（只有 id / 超时 / 包被读）。
 execSpecOf : Package -> CaseToml.Sidecar -> PkgTestSpec
-execSpecOf pkg sidecar = PkgTestSpec pkg "Exec" sidecar.scId sidecar.scTimeoutSecs [] Nothing
+execSpecOf pkg sidecar = PkgTestSpec pkg "Exec" sidecar.scName sidecar.scTimeoutSecs [] Nothing
 
 -- | 内部：执行器 case：先查缓存，未命中才写 wrapper 并编译。
 runExecCase : TEnv.Env -> SideCtx -> Package -> PkgTestCache -> PackageContext -> SplitInputs -> CaseToml.Sidecar -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
@@ -1112,7 +1112,7 @@ execCacheKey cache inputs sidecar wrapper =
     keyText =
       join
         "|"
-        [buildCacheSchema, "exec", cache.pcContext, cache.pcManifest, sidecar.scId, wrapperKey, strFromInt cache.pcCompilerFp, closureText]
+        [buildCacheSchema, "exec", cache.pcContext, cache.pcManifest, sidecar.scName, wrapperKey, strFromInt cache.pcCompilerFp, closureText]
   in pure $ strFromInt $ hashTextStrong keyText
 
 -- | 内部：执行器 wrapper 源码：一个 case，一个执行器调用。
@@ -1120,18 +1120,18 @@ execWrapperSource : SideCtx -> CaseToml.Sidecar -> String
 execWrapperSource sctx sidecar =
   let
     moduleName = sidecar.scExecutor
-    caseName = safeName sidecar.scId
+    caseName = safeName sidecar.scName
     imports =
       "import ${moduleName} as M\nimport Test.Case\nimport Test.Exec as TExec\nimport Test.Expect as TExpect\n"
         ++ join "" (map (\m => "import ${m}\n") caseWrapperImports)
   in join
     ""
-    [imports, "\nmain : Eff [ConsoleOp, ProcessOp, ClockOp, FsOp, EnvOp] String\nmain =\n", "  runCaseModule \"${caseName}\" \"\" [\n", "    Case \"${escapeStr sidecar.scId}\" (${metaLiteral (execMeta sidecar)}) Ready (\n", "      TExec.runExecutorCase\n", "        (${execCaseLiteral sctx sidecar})\n", "        [${expectsListsLiteral sidecar}]\n", "        M.run)\n", "  ]\n"]
+    [imports, "\nmain : Eff [ConsoleOp, ProcessOp, ClockOp, FsOp, EnvOp] String\nmain =\n", "  runCaseModule \"${caseName}\" \"\" [\n", "    Case \"${escapeStr sidecar.scName}\" (${metaLiteral (execMeta sidecar)}) Ready (\n", "      TExec.runExecutorCase\n", "        (${execCaseLiteral sctx sidecar})\n", "        [${expectsListsLiteral sidecar}]\n", "        M.run)\n", "  ]\n"]
 
 -- | 内部：`ExecCase` 字面量。
 execCaseLiteral : SideCtx -> CaseToml.Sidecar -> String
 execCaseLiteral sctx sidecar =
-  "TExec.ExecCase \"${escapeStr sidecar.scId}\" \"${escapeStr sidecar.scDir}\" \"${escapeStr sidecar.scPkgDir}\" \"${escapeStr (execCwdOf sctx sidecar)}\" [${join ", " (map execObserveLiteral sidecar.scObserves)}]"
+  "TExec.ExecCase \"${escapeStr sidecar.scName}\" \"${escapeStr sidecar.scDir}\" \"${escapeStr sidecar.scPkgDir}\" \"${escapeStr (execCwdOf sctx sidecar)}\" [${join ", " (map execObserveLiteral sidecar.scObserves)}]"
 
 -- | 内部：执行器 case 的 cwd（与内建侧车同口径）。
 execCwdOf : SideCtx -> CaseToml.Sidecar -> String
@@ -1397,7 +1397,7 @@ caseCacheKey cache inputs spec wrapper =
       keyText =
         join
           "|"
-          [buildCacheSchema, "module", cache.pcContext, cache.pcManifest, spec.specId, sourceKey, wrapperKey, strFromInt cache.pcCompilerFp, closureText]
+          [buildCacheSchema, "module", cache.pcContext, cache.pcManifest, spec.specName, sourceKey, wrapperKey, strFromInt cache.pcCompilerFp, closureText]
     pure (strFromInt (hashTextStrong keyText))
 
 -- | 内部：module wrapper 运行时的环境前缀（运行目录 + 选择条件都在这里注入）。
@@ -1506,8 +1506,8 @@ runPreparedCase env cache ctx wrapper spec cacheDir key argvFor =
   do
     let
       buildDir = buildDirOf cache env
-      caseDir = caseDirOf env spec.specId
-      outDir = caseBinOf env spec.specId
+      caseDir = caseDirOf env spec.specName
+      outDir = caseBinOf env spec.specName
     _ <- TEnv.hostEnsureDir buildDir
     _ <- TEnv.hostEnsureDir "${buildDir}/bin"
     _ <- TEnv.hostEnsureDir caseDir
@@ -1536,8 +1536,8 @@ runCachedCase env cache spec cacheDir argvFor =
   do
     let
       buildDir = buildDirOf cache env
-      caseDir = caseDirOf env spec.specId
-      outDir = caseBinOf env spec.specId
+      caseDir = caseDirOf env spec.specName
+      outDir = caseBinOf env spec.specName
     _ <- TEnv.hostEnsureDir buildDir
     _ <- TEnv.hostEnsureDir caseDir
     _ <- TEnv.hostEnsureDir outDir
@@ -1595,7 +1595,7 @@ runModuleCase env cache ctx inputs spec =
 -- 测试上下文（`case_*` 模块 + `[test-dependencies]`），同时把产码隔离在子进程里。
 caseBuildDirOf : TEnv.Env -> PackageContext -> PkgTestSpec -> String
 caseBuildDirOf env ctx spec =
-  "${contextDir ctx}/tests/.case-tmp/${safeName spec.specId}-${strFromInt (hashTextStrong env.envTmp)}"
+  "${contextDir ctx}/tests/.case-tmp/${safeName spec.specName}-${strFromInt (hashTextStrong env.envTmp)}"
 
 -- | 内部：测试入口的 native 产码；产物名固定为 `vuna-test`（`build.sh` 链接到 `bin/vuna-test`）。
 --
@@ -1774,14 +1774,14 @@ caseWrapperSource : PkgTestSpec -> List TCaseModule.ModuleCaseSpec -> String
 caseWrapperSource spec cases =
   let
     moduleName = moduleNameOf spec.specRel
-    caseName = safeName spec.specId
+    caseName = safeName spec.specName
     imports =
       "import ${moduleName} as M\nimport Test.Case\n"
         ++ join "" (map (\m => "import ${m}\n") caseWrapperImports)
     entries = map caseEntry cases
   in join
     ""
-    [imports, "\nmain : Eff [ConsoleOp, ProcessOp, ClockOp, FsOp, EnvOp] String\nmain =\n", "  runCaseModule \"${caseName}\" \"${spec.specId}\" [\n", join ",\n" entries, "\n  ]\n"]
+    [imports, "\nmain : Eff [ConsoleOp, ProcessOp, ClockOp, FsOp, EnvOp] String\nmain =\n", "  runCaseModule \"${caseName}\" \"${spec.specName}\" [\n", join ",\n" entries, "\n  ]\n"]
 
 caseEntry : TCaseModule.ModuleCaseSpec -> String
 caseEntry c = "    Case \"${escapeStr c.mcName}\" (${metaLiteral c.mcMeta}) Ready M.${c.mcBinding}"

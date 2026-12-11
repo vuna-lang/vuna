@@ -1,5 +1,5 @@
 [case]
-id = "records_files"
+name = "records_files"
 cost = "fast"
 areas = ["compiler-core", "compiler-frontend", "compiler-frontend-syntax"]
 matrix = "pure"

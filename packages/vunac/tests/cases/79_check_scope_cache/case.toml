@@ -1,5 +1,5 @@
 [case]
-id = "steps_native/79_check_scope_cache"
+name = "steps_native/79_check_scope_cache"
 cost = "fast"
 matrix = "tool"
 areas = ["tests"]
