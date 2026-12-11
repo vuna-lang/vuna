@@ -1,0 +1,12 @@
+[case]
+name = "ir-module-audit"
+cost = "fast"
+tags = ["kind:static", "always"]
+weight = 30
+requires = ["seed"]
+description = "模块级 lowering 与整程序 IR 分区一致"
+
+[[observe]]
+exec = ["sh", "checks/ir-module-audit.sh", "$OUT"]
+merge = true
+exit = 0
