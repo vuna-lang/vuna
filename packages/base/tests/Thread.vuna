@@ -1,5 +1,5 @@
 -- 多线程原语的宿主行为：spawn/join（含嵌套 / 重复 join / String 结果）、原子单元
--- （fetchAdd 的 63-bit 回绕、exchange、CAS 成败）、互斥（lock/tryLock/unlock/withMutex）、
+-- （fetchAdd 的 64-bit 回绕、exchange、CAS 成败）、互斥（lock/tryLock/unlock/withMutex）、
 -- 条件变量（signal 与 broadcast 唤醒全部等待者）。断言在末尾集中判定，失败打印 FAIL 并 exit 1。
 module Thread where
 
@@ -136,17 +136,17 @@ case_base_thread_primitives = checkCase
 checkCase : Eff [TestActionOp, TestEnv] Unit
 checkCase =
   do
-    -- 1) 原子：exchange / CAS 成败 / store / fetchAdd 的 63-bit 回绕。
+    -- 1) 原子：exchange / CAS 成败 / store / fetchAdd 的 64-bit 回绕。
     a <- Thread.newAtomic 10
     o1 <- Thread.atomicExchange a 20
     o2 <- Thread.atomicCompareExchange a 20 30
     o3 <- Thread.atomicCompareExchange a 20 40
     _ <- Thread.atomicStore a 5
     v <- Thread.atomicLoad a
-    wrap <- Thread.newAtomic 4611686018427387903
+    wrap <- Thread.newAtomic 9223372036854775807
     _ <- Thread.atomicFetchAdd wrap 1
     wv <- Thread.atomicLoad wrap
-    minInt <- pure (0 - 4611686018427387903 - 1)
+    minInt <- pure (0 - 9223372036854775807 - 1)
     -- 2) tryLock：持锁时失败、释放后成功。
     m2 <- Thread.newMutex
     _ <- Thread.lockMutex m2

@@ -1,4 +1,4 @@
--- Nat 字面量超出 63 位可表示范围时词法期直接报 LX_IntLiteralOutOfRange，
+-- Nat 字面量超出 64 位可表示范围时词法期直接报 LX_IntLiteralOutOfRange，
 -- 不静默回绕：范围外的字面量不能被截断成另一个数继续往下走。
 main : Nat
-main = 4611686018427387904
+main = 9223372036854775808

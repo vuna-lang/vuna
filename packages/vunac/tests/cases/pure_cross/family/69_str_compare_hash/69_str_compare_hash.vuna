@@ -1,7 +1,7 @@
 import Base
 import Base.Data.String as String
 
--- 比较按 UTF-8 字节序；strHash 是满 63-bit 多项式哈希，只断言相等性与非零/宽值。
+-- 比较按 UTF-8 字节序；strHash 是 64-bit 多项式哈希，只断言相等性与非零/宽值。
 main : String
 main =
   String.join

@@ -15,9 +15,9 @@ scramble i =
     x = i * 7919
   in x - x / 100003 * 100003
 
--- 63 位 Int 的 min_int：绝对值超出可表示字面量，用算术构造。
+-- 64 位 Int 的 min_int：绝对值超出可表示字面量，用算术构造。
 minKey : Int
-minKey = 0 - 4611686018427387903 - 1
+minKey = 0 - 9223372036854775807 - 1
 
 build : Int -> HashMap.HashMap Int Int -> HashMap.HashMap Int Int
 build k t = if k <= 0 then t else build (k - 1) (HashMap.insert (scramble k) k t)

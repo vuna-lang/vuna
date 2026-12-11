@@ -742,8 +742,8 @@ export data IntrinsicOp(..) : Type where
   -- 表现层 cast（`prim_erase`）：运行时不产生任何操作，归约成唯一实参本身。
   -- interp / 定义性相等都必须看穿它（否则 cast 会改变归约结果）。
   OpIdentity : IntrinsicOp
-  -- 位运算：Int 的 **63-bit 二进制补码**语义（与宿主 OCaml int 一致，是语言契约而
-  -- 不是实现细节；wasm 后端需按 63-bit 模拟）。移位计数 `n < 0 || n >= 63` 时结果为 0。
+  -- 位运算：Int 的 **64-bit 二进制补码**语义（语言契约，不是实现细节；`bitShr` 是逻辑右移）。
+  -- 移位计数 `n < 0 || n >= 64` 时结果为 0。
   -- 内容寻址依赖它们跨后端逐字节一致，因此宽度必须固定。
   OpBitAnd : IntrinsicOp
   OpBitOr : IntrinsicOp
@@ -1554,7 +1554,7 @@ dispatchIdIntrinsicName = langItemText LiDispatchIdIntrinsicName
 
 -- | 字符串 → 派发 id：FNV-1a 32 位，最后取低 30 位。
 -- 与 OCaml / native / wasm 三端运行时的实现一致（见 primitives.md）；
--- 取低 30 位是为了让三端 `Int`（OCaml 63 位、wasm 装箱 i64）得到同一个非负值。
+-- 取低 30 位是为了让各后端 `Int` 得到同一个非负值。
 export dispatchIdOf : String -> Int
 dispatchIdOf s = dispatchIdChars (strUnpack s) 2166136261
 

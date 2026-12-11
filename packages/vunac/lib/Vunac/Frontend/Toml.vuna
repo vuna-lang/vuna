@@ -789,7 +789,7 @@ parseIntegerDigits fuel path startCs cs count acc negative =
         if isDigitChar c then
           let
             d = c - 48
-          in if acc > (Lexer.maxIntLiteral - d) / 10 then failAt path startCs.cursorLine "integer literal is out of range (max is 4611686018427387903)" else parseIntegerDigits (fuel - 1) path startCs (advanceCursor cs) (count + 1) (acc * 10 + d) negative
+          in if acc > (Lexer.maxIntLiteral - d) / 10 then failAt path startCs.cursorLine "integer literal is out of range (max is 9223372036854775807)" else parseIntegerDigits (fuel - 1) path startCs (advanceCursor cs) (count + 1) (acc * 10 + d) negative
         else
           finishInteger path startCs cs count acc negative
 

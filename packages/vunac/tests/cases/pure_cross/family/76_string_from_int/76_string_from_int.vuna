@@ -1,12 +1,12 @@
 import Base
 import Base.Data.String as String
 
--- strFromInt 输出十进制，负数带 `-`；63 位边界值同样按可表示字面量构造。
+-- strFromInt 输出十进制，负数带 `-`；64 位边界值同样按可表示字面量构造。
 intMax : Int
-intMax = 4611686018427387903
+intMax = 9223372036854775807
 
 intMin : Int
-intMin = 0 - 4611686018427387903 - 1
+intMin = 0 - 9223372036854775807 - 1
 
 main : String
 main =
