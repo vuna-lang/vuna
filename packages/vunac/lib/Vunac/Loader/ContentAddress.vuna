@@ -7,7 +7,7 @@
 -- 载荷完整性仍由 `Store` framing 头里的内容地址兜底（读侧重算）。
 --
 -- 本模块只提供**通用构造器**与模块依赖图（header）。每个载荷族在自己的模块里定义
--- 输入分段（`addrOf ["module-state", …]` / `["pkg", …]`），避免与 `Store`/`Driver` 成环。
+-- 输入分段（`addrOf ["elab-unit", …]` / `["pkg", …]`），避免与 `Store`/`Driver` 成环。
 --
 -- 分段用 `Vunac.Base.Encoding` 的 `[n:…]`/`s<len>:` 自定界编码再取 SHA-256：不用「拼字符串
 -- 再加分隔符」，因为那会 reintroduce `("a","bc")` 与 `("ab","c")` 同键的歧义。

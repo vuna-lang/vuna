@@ -1,14 +1,14 @@
-# 缓存与模块状态
+# 缓存与精化单元
 
 本页覆盖 vuna 的两类持久状态：取包对象库（`<项目根>/.vuna/packages/`）与编译产生的
-**模块状态**（`<pkg>/.vuna/modules/<pkgKey>/<模块>.state`），以及命中判定、编译器身份、
+**精化单元**（`<pkg>/.vuna/elab/<pkgKey>/<模块>.elab`），以及命中判定、编译器身份、
 查询图的边界与相关门禁。包构建产物与 build meta 见 [../tooling/packages.md](../tooling/packages.md)；
 接口摘要精化路径的用法见 [pipeline.md](pipeline.md)。
 
 ## 形态
 
 - 取包对象仍是「按输入摘要寻址、存在即命中」。
-- 编译产生的模块状态是**固定路径 + 帧头输入摘要**：路径由包身份与模块名决定，帧头 codec
+- 编译产生的精化单元是**固定路径 + 帧头输入摘要**：路径由包身份与模块名决定，帧头 codec
   里的输入摘要不匹配即 miss。
 - 进程内另有 `Driver.Graph` 的查询图，只决定「读什么、按什么层、是否复用」；没有会话索引、
   没有依赖快照比较、没有写锁，节点也不单独落盘。
@@ -25,7 +25,7 @@
 
 | 域 | 落盘位置 | 类型 |
 | --- | --- | --- |
-| `module-state` | `<pkg>/.vuna/modules/<pkgKey>/<模块名路径>.state` | `Driver.Iface.ModuleState` |
+| `elab-unit` | `<pkg>/.vuna/elab/<pkgKey>/<模块名路径>.elab` | `Driver.Iface.ElabUnit` |
 | `pkg-source` | `<项目根>/.vuna/packages/objects/pkg/<64hex>` | `Frontend.Packages.Pkg.PackageFile` 列表 |
 
 准入要求：生产耗时 > 读取耗时、高频路径净省 ≥ 1 s、域名有对应阶段模型类型。
@@ -46,17 +46,17 @@
 包目录里还有两类按包存放的状态：
 
 - `<pkg>/.output/`：构建产物（见 [../tooling/packages.md](../tooling/packages.md)）；
-- `<pkg>/.vuna/`：包状态。模块状态只有一个域：
-  - `modules/<pkgKey>/<模块名路径>.state`：一个模块一个文件（覆盖写），帧头是
-    tag `vuna-object 1/module-state/<编译器身份摘要>` + codec `module-state 2@<输入摘要>`。
+- `<pkg>/.vuna/`：包状态。精化单元只有一个域：
+  - `elab/<pkgKey>/<模块名路径>.elab`：一个模块一个文件（覆盖写），帧头是
+    tag `vuna-object 1/elab-unit/<编译器身份摘要>` + codec `elab-unit 1@<输入摘要>`。
     输入摘要 = `ClosureMod.cmAddr`（包身份 / 模块名 / 源摘要 / 包环境 / 直接依赖源摘要）；
     编译器身份（`cache-tag`）只进 tag，不进输入摘要 / 载荷，因此同一份源码换二进制时输入
     摘要不变、tag 变 ⇒ miss。同一输入 + 同一身份的重复写是幂等的；输入或身份变化时帧头
     不匹配 ⇒ 按 miss 重算并覆盖同一路径。
     文件内部仍是标准 `Store` framing（magic / tag / codec / len / 载荷内容地址），读侧只读
     一个有界前缀（512 字节）就能拿到头，脏模块不必读载荷。
-    模块删除 / 改名会在 `modules/` 下留下孤儿文件；它们不会被读取，可直接删除或整体
-    `rm -rf <pkg>/.vuna/modules`（只影响命中率，删了重算）。
+    模块删除 / 改名会在 `elab/` 下留下孤儿文件；它们不会被读取，可直接删除或整体
+    `rm -rf <pkg>/.vuna/elab`（只影响命中率，删了重算）。
 
   `VUNA_PKG_STATE=<dir>` 把包状态目录整体重定向（测试 / 只读沙箱；所有包写同一个目录，靠
   `<pkgKey>` 子目录隔离）。固定路径下同名包会互相覆盖：正确性由帧头输入摘要保证，命中率
@@ -67,11 +67,11 @@
 
 | 场景 | 判据 | 未命中的代价 |
 | --- | --- | --- |
-| 包级 `check` | 读 `<包状态>/modules/<pkgKey>/<模块>.state` 的帧头：tag 里的编译器身份 == 当前 `cache-tag`，且 codec 里的输入摘要 == 当前 `cmAddr`（本包与依赖各自的状态目录） | 精化脏模块；依赖导出面缺件 ⇒ 递归构建依赖，仍缺才回退全量；依赖闭包里两个包导出同名模块 ⇒ 直接回退全量（歧义由 loader 报 `RN_AmbiguousModule`） |
+| 包级 `check` | 读 `<包状态>/elab/<pkgKey>/<模块>.elab` 的帧头：tag 里的编译器身份 == 当前 `cache-tag`，且 codec 里的输入摘要 == 当前 `cmAddr`（本包与依赖各自的状态目录） | 精化脏模块；依赖导出面缺件 ⇒ 递归构建依赖，仍缺才回退全量；依赖闭包里两个包导出同名模块 ⇒ 直接回退全量（歧义由 loader 报 `RN_AmbiguousModule`） |
 | 包级 `build` | 先精化脏模块 → codegen → 链接，成功后写 `build-meta.json` | 冷构建的完整成本 |
 | 同树重复 `build` | `<pkg>/.output/build-meta.json` 与当前输入一致（含二进制身份 `cache-tag`） | 重跑 codegen + `cc` |
 | 依赖身份 | 不读缓存：`manifest:<toml 摘要>:<根源闭包摘要>`（源码 + manifest 现场算） | —（依赖源码变化即换输入摘要） |
-| 依赖 / 干净模块载荷 | 读同一 `.state` 文件的载荷（帧头已命中才读）；缺失 / 损坏 ⇒ 按 miss 重算 | 重算该模块（依赖面缺件则整包回退） |
+| 依赖 / 干净模块载荷 | 读同一 `.elab` 文件的载荷（帧头已命中才读）；缺失 / 损坏 ⇒ 按 miss 重算 | 重算该模块（依赖面缺件则整包回退） |
 | 依赖模块顺序 | 不读缓存：按（内容键, 模块名）确定性排序 | —（同一输入恒得同一顺序） |
 
 ## 编译器身份
@@ -103,26 +103,26 @@
 `$out/cache-tag`（= 产物二进制的 sha256），产品安装时复制同一个文件。每个插件派生装到自己
 `$out/` 的 `cache-tag` / `build-id` 都来自**构建它的 seed**：产品与自动化工具面的编译器插件
 也是 seed 二进制，三处的编译器身份必须同源，否则编译器插件进程与 LSP / REPL 进程各算一套
-`pkgEnv`，模块状态地址随进程分叉。运行时读取顺序：`VUNA_CACHE_TAG` → `$out/cache-tag` →
+`pkgEnv`，精化单元地址随进程分叉。运行时读取顺序：`VUNA_CACHE_TAG` → `$out/cache-tag` →
 回退 `build-id`（开发构建与旧安装）。
 
 它只参与缓存 key，不写进产物、不参与 rotation 的 fixed point（`seed-native/build-id` 仍是源码
 身份）。代价是同一源码的两次字节不同构建会各自冷一次缓存。
 
-模块状态（`.state`）同样按 `cache-tag` 换代：帧 tag 是
-`vuna-object 1/module-state/<身份摘要>`，身份摘要 = `SHA-256(cache-tag)`，只含十六进制，
-不写进载荷。`stateObjectCodec`（`module-state 2`）与 `Iface.ifaceHashVersion` 因此只表达
+精化单元（`.elab`）同样按 `cache-tag` 换代：帧 tag 是
+`vuna-object 1/elab-unit/<身份摘要>`，身份摘要 = `SHA-256(cache-tag)`，只含十六进制，
+不写进载荷。`elabUnitObjectCodec`（`elab-unit 1`）与 `Iface.ifaceHashVersion` 因此只表达
 「载荷布局 / 摘要算法」的换代；「换编译器」由运行时身份自动兜住。改 codec 结构时仍要 bump
-`stateObjectCodec`（读侧按它拒绝旧布局）。
+`elabUnitObjectCodec`（读侧按它拒绝旧布局）。
 
-身份放在帧 tag 而不是输入摘要（codec）的原因：`cmAddr` 同时作为依赖方记录的 `msDepHashes`
-落进载荷，掺身份会让「编译器身份」进入 `.state` 载荷；放 tag 则载荷仍只含源码级输入。
+身份放在帧 tag 而不是输入摘要（codec）的原因：`cmAddr` 同时作为依赖方记录的 `euDepHashes`
+落进载荷，掺身份会让「编译器身份」进入 `.elab` 载荷；放 tag 则载荷仍只含源码级输入。
 同一源码不同二进制得到同一输入摘要（`compiler/steps_native/78_determinism` 的不变量），
 tag 则让 `--explain` 能直接区分 `stale:compiler-identity` 与 `stale:input-changed`。
 
 ## 包状态与项目内包对象
 
-- **模块状态 / 包状态**：`<pkg>/.vuna/modules/`（`VUNA_PKG_STATE=<dir>` 整体重定向）。
+- **精化单元 / 包状态**：`<pkg>/.vuna/elab/`（`VUNA_PKG_STATE=<dir>` 整体重定向）。
 - **取包对象**：项目根 `.vuna/packages/`（见 [../tooling/packages.md](../tooling/packages.md)）。
   不跨项目共享，删掉只是重新取包。
 
@@ -132,7 +132,7 @@ tag 则让 `--explain` 能直接区分 `stale:compiler-identity` 与 `stale:inpu
 | --- | --- | --- |
 | seed rotation 两遍 | 各自全新的 `VUNA_PKG_STATE` | 共享缓存会让 runtime 位置表路径归一不同、fixed point 假失败 |
 | growth / bench 探针 | 每档空 `VUNA_PKG_STATE` | 预热状态会把读数磨平 |
-| suite（`vuna-run-tests`） | `~/.vuna/test-state` | `52_cache_framing` 会故意截断模块状态；共用会打回所有开发缓存 |
+| suite（`vuna-run-tests`） | `~/.vuna/test-state` | `52_cache_framing` 会故意截断精化单元；共用会打回所有开发缓存 |
 | nix 沙箱（checks / packages） | `$TMPDIR/vuna-state` | 只读源码树不能写包内 `.vuna` |
 
 ## 哈希命名
@@ -140,14 +140,14 @@ tag 则让 `--explain` 能直接区分 `stale:compiler-identity` 与 `stale:inpu
 | 名称 | 输入面 | 角色 |
 | --- | --- | --- |
 | `contentHash` | 文件 `(相对路径, 字节)` | 完整性、包对象地址、manifest `hash` |
-| `ifaceHash` / `msIfaceHash` / `hashOfIface` | 下游可见语义面（span / path、`opaque` / `abstract` 体排除） | 逻辑指纹：依赖失效 |
+| `ifaceHash` / `euIfaceHash` / `hashOfIface` | 下游可见语义面（span / path、`opaque` / `abstract` 体排除） | 逻辑指纹：依赖失效 |
 | `identityHash` | 包名 + `[export]` + 依赖摘要 + 文件内容摘要 | 分发 / pin 身份（manifest `identity` / registry / `vuna deps pin`；不参与缓存失效） |
 
 ## 正确性
 
-- **输入摘要含全部输入**：任何输入变化 ⇒ `cmAddr` 变化 ⇒ 帧头不匹配 ⇒ miss。模块状态输入
+- **输入摘要含全部输入**：任何输入变化 ⇒ `cmAddr` 变化 ⇒ 帧头不匹配 ⇒ miss。精化单元输入
   摘要 = 包身份 + 模块名 + 自身源摘要 + 包环境 + **每个直接 import 的源摘要**
-  （`Compile.stateKeyOf`）。编译器身份（`cache-tag`）不进输入摘要、而进帧 tag：换编译器 ⇒
+  （`Compile.elabUnitKeyOf`）。编译器身份（`cache-tag`）不进输入摘要、而进帧 tag：换编译器 ⇒
   tag 不匹配 ⇒ miss，但同一源码不同二进制的摘要保持一致。
 - **同包干净模块复用**（`cache-own-clean`）：帧头命中、载荷可读的模块默认复用；读取按查询图
   依赖层（`Driver.Graph.planLayers`）推进，缺失的节点只是 `NodeRecompute`，不影响其余节点；
@@ -159,11 +159,11 @@ tag 则让 `--explain` 能直接区分 `stale:compiler-identity` 与 `stale:inpu
 - **删除任何对象都只影响命中率**：固定路径下「缺了就是未命中、重算」。包对象族是例外：
   删了要重新 fetch。
 - **坏字节进不了解码器**：`Base.Store` 的 framing 先校验，不符即 `Nothing`；调用方按 miss
-  处理。模块状态的 codec 还带输入摘要，头不匹配同样按 miss。
-- **产物是输入摘要的纯函数**：依赖模块的 `msDefLocs` 并入位置表；同一输入重复 build 的
+  处理。精化单元的 codec 还带输入摘要，头不匹配同样按 miss。
+- **产物是输入摘要的纯函数**：依赖模块的 `euDefLocs` 并入位置表；同一输入重复 build 的
   `.output` 由 `build-meta.json` 判新鲜。
-- **模块顺序不落盘**：依赖模块状态的串接顺序由编译器按（内容键, 模块名）确定性排序。
-- **依赖模块状态按固定路径探测**：读依赖时逐模块读帧头，不匹配的内部模块跳过；该包对外承诺
+- **模块顺序不落盘**：依赖精化单元的串接顺序由编译器按（内容键, 模块名）确定性排序。
+- **依赖精化单元按固定路径探测**：读依赖时逐模块读帧头，不匹配的内部模块跳过；该包对外承诺
   的 `[export]` 模块面缺件时，先**递归 check 该依赖**（深度预算 64，依赖图是 DAG），重探仍
   缺才整包回退全量（`iface-reject=dep-iface-missing`）。没有单独的覆盖集对象。
 - **依赖身份由源码 + manifest 现场算**：不读身份快照；依赖源码（含注释）变化 ⇒ 依赖方输入
@@ -173,18 +173,18 @@ tag 则让 `--explain` 能直接区分 `stale:compiler-identity` 与 `stale:inpu
 
 `Driver.Graph` 只拥有**调度形状**，不拥有执行：
 
-- 节点 key = 输入摘要（`cmAddr`）；kind = 源摘要 / 模块状态 / pass；边 = 直接依赖。
+- 节点 key = 输入摘要（`cmAddr`）；kind = 源摘要 / 精化单元 / pass；边 = 直接依赖。
   `planLayers` 按依赖层给出 `NodeHit` / `NodeRecompute`，`isHit` 由调用方提供，图本身不做 I/O。
-- 生产路径只接了**模块状态**节点：读状态按层推进，缺失节点是 `NodeRecompute`，不影响其余
+- 生产路径只接了**精化单元**节点：按层读取，缺失节点是 `NodeRecompute`，不影响其余
   节点。源摘要与 pass 节点只有形状，服务计划、观测与测试，**不落盘、不被执行**；IR pass 链
   仍由 `Ir.PassTable.passSpan` 直接跑。
-- 节点级持久化只有模块状态；没有统一会话索引，不做 pass 结果快照，跨进程不共享调度状态；
+- 节点级持久化只有精化单元；没有统一会话索引，不做 pass 结果快照，跨进程不共享调度状态；
   `VUNA_PKG_STATE` 只用于测试 / 沙箱隔离。
 - 闭包枚举只有 `Loader/ClosureGraph` 一处；文件枚举与 loader 展开是它的输入。
 - 干净判定只有 `Driver.Compile.cleanSelfOk` + `cleanFixpoint` 一套；LSP 复用同一 `sourceFresh`
   / `payloadSelfOk` / `dcClean`。成员包按 `topoLayers` 分层，成环显式报
   `workspace member dependency cycle`，没有静默兜底。
-- 擦除位未解元变量的共享不靠读侧重编号：写模块状态时 `Driver.Cache.freezeCachedProgram`
+- 擦除位未解元变量的共享不靠读侧重编号：写精化单元时 `Driver.Cache.freezeCachedProgram`
   按「模块名 + 首次出现顺序」冻结成负编号（fresh 编号从 0 起，二者天然不相交）；冻结 id
   只由模块自身内容决定，与接口 / worker 顺序无关（`compiler/packages/vunac/tests/cases/66_meta_shift/case.toml`
   锁定）。
@@ -221,7 +221,7 @@ tag 则让 `--explain` 能直接区分 `stale:compiler-identity` 与 `stale:inpu
 
 ## 已知边界
 
-- **模块状态不是 codegen 的等价输入**：`.state` 里的闭合产物是**接口视图**
+- **精化单元不是 codegen 的等价输入**：`.elab` 里的闭合产物是**接口视图**
   （`cachedOfProgramWithRigs` 做闭包化与实参 rig 归一）。同一程序「全量精化」与
   「依赖摘要 + 干净模块 + 本次精化」两条装配得到的 `DtProgram`，其 datas / insts /
   classes 一致，但 `dtProgDefs` 的规范编码仍有约 130 个定义不同（rig / 元变量解法的

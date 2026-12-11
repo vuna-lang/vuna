@@ -34,7 +34,7 @@ wasm 后端插件在 `packages/target-wasm`，native 后端在
 | Core | `Term` / `Value` / `Rig` / `Level` / `Sols` 的唯一数据定义；beta 求值、delta 展开、内建归约、quote / normalize；定义性相等与元变量求解；Core 规范编码 | `Core.Eval.eval` / `force` / `normalize` / `quote`、`Core.Conv.conv` / `solveMeta` |
 | Elab | 签名量化与约束拆分、data / record / class / instance / deriving 精化、双向 term 检查、case 索引合一与覆盖性、实例搜索、终止性、整程序用量检查 | `Elab.Driver.elabProgramFull` / `elabProgramFullWithAux` / `goalsOfProgram`、`Elab.Term.inferE` / `checkE`、`Elab.Case` / `Elab.Match` / `Elab.Data` / `Elab.Class` / `Elab.Termination` |
 | Lowering | **Core 的唯一消费者**：擦除（binder / 实参 / 分支）、表示决策（record 字段表、newtype、构造子对齐与不透明 cast、Nat 降级）、形态判定（内建饱和内联、`++` 展平）、入口分类（动作 vs 值、展示函数、宿主 handler）；Core 侧程序级检查 | `Lowering.Program.lowerUnitOf` / `lowerProgramOf` / `lowerEntryOf`、`checkProgramOf` / `checkProgramCodegenOf`、`Lowering.ErasedView.eraseTerm`、`Lowering.Checks.*` |
-| Driver | 包级 check / compile 入口、逐模块输出模型、声明归属、模块状态读写、DT 路径的阶段拆分、后端分派、`vunac` 自身 CLI | `Driver.Compile.checkPackage` / `compileToDir`、`Driver.SplitGen.generateDtSplitProgram`、`Driver.Iface.stateOfPackage`、`Driver.Target.compileBackend`、`Driver.CompilerCli.runCompilerCli` |
+| Driver | 包级 check / compile 入口、逐模块输出模型、声明归属、精化单元读写、DT 路径的阶段拆分、后端分派、`vunac` 自身 CLI | `Driver.Compile.checkPackage` / `compileToDir`、`Driver.SplitGen.generateDtSplitProgram`、`Driver.Iface.elabUnitOfPackage`、`Driver.Target.compileBackend`、`Driver.CompilerCli.runCompilerCli` |
 
 ## 编译链数据流
 
@@ -66,7 +66,7 @@ wasm 后端插件在 `packages/target-wasm`，native 后端在
 单文件夹具没有单独的加载路径：它按最近 `vuna.toml` 取包上下文（无 manifest 为 base-only），
 之后与包内模块走同一 flatten / 精化 / codegen——只有包上下文不同，没有第二套加载语义。
 
-`check` / `build` 可以只精化本包声明、把依赖压成闭合的模块状态；命中判定与失效规则见
+`check` / `build` 可以只精化本包声明、把依赖压成闭合的精化单元；命中判定与失效规则见
 [cache.md](cache.md)。
 
 ## Core → IR → 后端的边界
@@ -79,7 +79,7 @@ wasm 后端插件在 `packages/target-wasm`，native 后端在
 | 名字 | IR 节点里只有源码名与闭合的运行时符号；`v_` / `t_` / `C_` 前缀、转义、`Unit.` 限定、运行时表达式都属于后端 |
 | 确定性 | 同一 IR 的文本产物逐字节确定；文件划分只由源码顺序与名字决定，不依赖时间 / 环境 |
 
-接口摘要（TTC 式模块状态）、输入摘要与编译器身份见 [cache.md](cache.md)；IR 数据形状与
+接口摘要（TTC 式精化单元）、输入摘要与编译器身份见 [cache.md](cache.md)；IR 数据形状与
 运行时契约见 [ir.md](ir.md)。
 
 ## 优化级别与作用域
@@ -126,6 +126,6 @@ effect 路径选择、CAF 序、形参区间）只能随整程序产物缓存；
 
 - 精化器内部规则：[elaboration.md](elaboration.md)
 - IR 与后端契约：[ir.md](ir.md)；三个后端：[../backends/index.md](../backends/index.md)
-- 模块状态与命中判定：[cache.md](cache.md)
+- 精化单元与命中判定：[cache.md](cache.md)
 - 种子与 fixed point：[bootstrap.md](bootstrap.md)
 - 子系统地图与「改一处 → 跑什么」：[../../architecture.md](../../architecture.md)

@@ -18,7 +18,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'S=\"$TMPDIR/det\"; for f in $(find \"$S/state-a/modules\" -type f); do printf \"%s\\t%s\\n\" \"${f#$S/state-a/modules/}\" \"$(head -1 \"$f\" | cut -d\"|\" -f3)\"; done | sort > \"$S/addr-a\"; for f in $(find \"$S/state-b/modules\" -type f); do printf \"%s\\t%s\\n\" \"${f#$S/state-b/modules/}\" \"$(head -1 \"$f\" | cut -d\"|\" -f3)\"; done | sort > \"$S/addr-b\"; test -s \"$S/addr-a\"; diff -u \"$S/addr-a\" \"$S/addr-b\"'"]
+exec = ["sh", "-c", "sh -c 'S=\"$TMPDIR/det\"; for f in $(find \"$S/state-a/elab\" -type f); do printf \"%s\\t%s\\n\" \"${f#$S/state-a/elab/}\" \"$(head -1 \"$f\" | cut -d\"|\" -f3)\"; done | sort > \"$S/addr-a\"; for f in $(find \"$S/state-b/elab\" -type f); do printf \"%s\\t%s\\n\" \"${f#$S/state-b/elab/}\" \"$(head -1 \"$f\" | cut -d\"|\" -f3)\"; done | sort > \"$S/addr-b\"; test -s \"$S/addr-a\"; diff -u \"$S/addr-a\" \"$S/addr-b\"'"]
 merge = true
 timeout = 300
 exit = 0
@@ -36,7 +36,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'S=\"$TMPDIR/det\"; for f in $(find \"$S/state-a2/modules\" -type f); do printf \"%s\\t%s\\n\" \"${f#$S/state-a2/modules/}\" \"$(head -1 \"$f\" | cut -d\"|\" -f3)\"; done | sort > \"$S/addr-a2\"; for f in $(find \"$S/state-b2/modules\" -type f); do printf \"%s\\t%s\\n\" \"${f#$S/state-b2/modules/}\" \"$(head -1 \"$f\" | cut -d\"|\" -f3)\"; done | sort > \"$S/addr-b2\"; test -s \"$S/addr-a2\"; diff -u \"$S/addr-a2\" \"$S/addr-b2\"'"]
+exec = ["sh", "-c", "sh -c 'S=\"$TMPDIR/det\"; for f in $(find \"$S/state-a2/elab\" -type f); do printf \"%s\\t%s\\n\" \"${f#$S/state-a2/elab/}\" \"$(head -1 \"$f\" | cut -d\"|\" -f3)\"; done | sort > \"$S/addr-a2\"; for f in $(find \"$S/state-b2/elab\" -type f); do printf \"%s\\t%s\\n\" \"${f#$S/state-b2/elab/}\" \"$(head -1 \"$f\" | cut -d\"|\" -f3)\"; done | sort > \"$S/addr-b2\"; test -s \"$S/addr-a2\"; diff -u \"$S/addr-a2\" \"$S/addr-b2\"'"]
 merge = true
 timeout = 300
 exit = 0
@@ -54,7 +54,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'S=\"$TMPDIR/det\"; for f in $(find \"$S/state-x/modules\" -type f); do printf \"%s\\t%s\\n\" \"${f#$S/state-x/modules/}\" \"$(head -1 \"$f\" | cut -d\"|\" -f3)\"; done | sort > \"$S/addr-x\"; diff -u \"$S/addr-a\" \"$S/addr-x\"'"]
+exec = ["sh", "-c", "sh -c 'S=\"$TMPDIR/det\"; for f in $(find \"$S/state-x/elab\" -type f); do printf \"%s\\t%s\\n\" \"${f#$S/state-x/elab/}\" \"$(head -1 \"$f\" | cut -d\"|\" -f3)\"; done | sort > \"$S/addr-x\"; diff -u \"$S/addr-a\" \"$S/addr-x\"'"]
 merge = true
 timeout = 300
 exit = 0
@@ -72,7 +72,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'set -eu; S=\"$TMPDIR/det\"; VUNA_CACHE_TAG=k1 VUNA_PKG_STATE=\"$S/state-k1\" \"$VUNA\" check \"$S/a\" >/dev/null 2>&1; VUNA_CACHE_TAG=k2 VUNA_PKG_STATE=\"$S/state-k2\" \"$VUNA\" check \"$S/a\" >/dev/null 2>&1; for f in $(find \"$S/state-k1/modules\" -type f); do printf \"%s\\t%s\\n\" \"${f#$S/state-k1/modules/}\" \"$(head -1 \"$f\" | cut -d\"|\" -f3)\"; done | sort > \"$S/k1\"; for f in $(find \"$S/state-k2/modules\" -type f); do printf \"%s\\t%s\\n\" \"${f#$S/state-k2/modules/}\" \"$(head -1 \"$f\" | cut -d\"|\" -f3)\"; done | sort > \"$S/k2\"; test -s \"$S/k1\"; diff -u \"$S/k1\" \"$S/k2\"'"]
+exec = ["sh", "-c", "sh -c 'set -eu; S=\"$TMPDIR/det\"; VUNA_CACHE_TAG=k1 VUNA_PKG_STATE=\"$S/state-k1\" \"$VUNA\" check \"$S/a\" >/dev/null 2>&1; VUNA_CACHE_TAG=k2 VUNA_PKG_STATE=\"$S/state-k2\" \"$VUNA\" check \"$S/a\" >/dev/null 2>&1; for f in $(find \"$S/state-k1/elab\" -type f); do printf \"%s\\t%s\\n\" \"${f#$S/state-k1/elab/}\" \"$(head -1 \"$f\" | cut -d\"|\" -f3)\"; done | sort > \"$S/k1\"; for f in $(find \"$S/state-k2/elab\" -type f); do printf \"%s\\t%s\\n\" \"${f#$S/state-k2/elab/}\" \"$(head -1 \"$f\" | cut -d\"|\" -f3)\"; done | sort > \"$S/k2\"; test -s \"$S/k1\"; diff -u \"$S/k1\" \"$S/k2\"'"]
 merge = true
 timeout = 300
 exit = 0

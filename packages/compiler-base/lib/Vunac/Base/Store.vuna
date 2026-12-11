@@ -72,7 +72,7 @@ storeEncode tag codec payload =
   frameHeader tag codec (strLength payload) (Vunac.Base.Hash.contentAddress payload) ++ payload
 
 -- | 同上，但内容地址由调用方提供。用于**已经算过强哈希**的载荷（iface 模块文件的
--- `msIfaceHash` 就是载荷全量语义面的 SHA-256）：省掉一次 MB 级再哈希，读侧也能用
+-- `euIfaceHash` 就是载荷全量语义面的 SHA-256）：省掉一次 MB 级再哈希，读侧也能用
 -- 期望哈希零成本校验（`storeDecodeAs`）。
 export storeEncodeAs : String -> String -> String -> String -> String
 storeEncodeAs tag codec digest payload = frameHeader tag codec (strLength payload) digest ++ payload

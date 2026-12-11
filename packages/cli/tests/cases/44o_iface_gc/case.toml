@@ -37,14 +37,14 @@ out-equals = "0"
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'test ! -d \"$TMPDIR/44o-pkg/dep/.output/modules\"; echo ok'"]
+exec = ["sh", "-c", "sh -c 'test ! -d \"$TMPDIR/44o-pkg/dep/.output/elab\"; echo ok'"]
 merge = true
 timeout = 300
 out-equals = "ok"
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'test -d \"$TMPDIR/44o-pkg/dep/.vuna/modules\"; echo state-ok'"]
+exec = ["sh", "-c", "sh -c 'test -d \"$TMPDIR/44o-pkg/dep/.vuna/elab\"; echo state-ok'"]
 merge = true
 timeout = 300
 out-equals = "state-ok"

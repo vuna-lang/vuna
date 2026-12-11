@@ -24,7 +24,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'n1=$(find \"$VUNA_PKG_STATE/modules\" -type f -exec sha256sum {} + | sort | sha256sum); TMPDIR=\"$TMPDIR/incr-cache\" \"$VUNA\" check \"$TMPDIR/incr-src/base\" >/dev/null 2>&1; n2=$(find \"$VUNA_PKG_STATE/modules\" -type f -exec sha256sum {} + | sort | sha256sum); [ \"$n1\" = \"$n2\" ]'"]
+exec = ["sh", "-c", "sh -c 'n1=$(find \"$VUNA_PKG_STATE/elab\" -type f -exec sha256sum {} + | sort | sha256sum); TMPDIR=\"$TMPDIR/incr-cache\" \"$VUNA\" check \"$TMPDIR/incr-src/base\" >/dev/null 2>&1; n2=$(find \"$VUNA_PKG_STATE/elab\" -type f -exec sha256sum {} + | sort | sha256sum); [ \"$n1\" = \"$n2\" ]'"]
 merge = true
 timeout = 300
 exit = 0

@@ -3,7 +3,7 @@ module Vunac.Builtin.CoreState where
 -- | 语言内建层 `Core` 的精化产物（构建期生成，不要手改）。
 -- 生成：`vunac builtin-artifact --pkg packages/core --out packages/vunac/lib/Vunac/Builtin/CoreState.vuna`。
 export coreStateCodec : String
-coreStateCodec = "module-state 2"
+coreStateCodec = "elab-unit 1"
 
 export coreStateSrcDigest : String
 coreStateSrcDigest = "1faf56ae8ebe1930346db8247b272dbe11a812553cccc5c26f153556ac976309"

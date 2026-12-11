@@ -40,7 +40,7 @@ onlyX p = case p of
   **合成位置构造子**（名字 = 记录名）服务 `TMk` / eval / codegen。构造 / 模式匹配在语法降级
   后就是该构造子的应用，字段访问 / 更新在精化期按字段表生成 `TProj` / `TRecUpd`。
 - **字段身份是结构化元数据**：构造子字段 binder 只带位置信息（`@vuna@record@arg<i>`），字段名 /
-  序号 / 类型由 `RecordMeta`（模块状态）与 `DtData.dtDataFields`（Core）承载。
+  序号 / 类型由 `RecordMeta`（精化单元）与 `DtData.dtDataFields`（Core）承载。
 - 字段访问 / 更新的 base 类型必须可推断；推断不出（刚性类型变量）时字段访问走 `HasField`
   约束，更新则报错提示补类型。
 - 错误：缺字段 / 重复字段 / 未知字段 / 非记录类型；记录支持
@@ -74,7 +74,7 @@ onlyX p = case p of
 
 `record` 声明抽取成 `RecordMeta`（`Elab.Records`）：名字 / 参数 / 字段表
 （`RecordFieldMeta` = 名字 + 类型 + 声明序号）/ 派生 / 构造子 / 线性标记。它进
-`ModuleState.msRecords`（模块状态载荷由 `stateObjectCodec` 版本化），并参与 `msIfaceHash`：
+`ElabUnit.euRecords`（精化单元载荷由 `elabUnitObjectCodec` 版本化），并参与 `euIfaceHash`：
 字段重排、改名、序号变化都会让依赖者失效；字段类型由 `hashDatas`（`DtData` 的 Marshal）
 覆盖。
 
@@ -99,8 +99,8 @@ decls **保留 `DRecord`**；`Elab.Data.elabDataHead` / `elabDataBodies` 直接�
 只在精化期存在，codegen 展开回 `TApp` 链）。`data` 没有记录语义：`deriving via field` 与自动
 `HasField` 只服务对应声明；`newtype` 显式声明透明；`record` 恒装箱；普通 `data` 恒带 tag。
 
-字段表随 `msCached.cachedDatas` 跨包流动（普通 `data` 为空表），所以抽象记录也能字段访问 /
-更新；工具面（`vuna-dev api` / LSP hover）按 `msRecords` 渲染，不依赖前缀约定。字段名只存在
+字段表随 `euCached.cachedDatas` 跨包流动（普通 `data` 为空表），所以抽象记录也能字段访问 /
+更新；工具面（`vuna-dev api` / LSP hover）按 `euRecords` 渲染，不依赖前缀约定。字段名只存在
 于字段表。
 
 ### 零成本表示（`newtype`）

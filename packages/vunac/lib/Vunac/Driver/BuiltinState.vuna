@@ -16,10 +16,10 @@ import Vunac.Loader.Modules
 builtinIfaceNames : List String
 builtinIfaceNames = ["Core"]
 
--- | 解码一次得到的模块状态；载荷坏了就是编译器坏了（得到空表，加载期报未知模块）。
-export builtinIfaces : List ModuleState
+-- | 解码一次得到的精化单元；载荷坏了就是编译器坏了（得到空表，加载期报未知模块）。
+export builtinIfaces : List ElabUnit
 builtinIfaces =
-  case decModuleStateComplete coreStatePayload of
+  case decElabUnitComplete coreStatePayload of
     Just st => [st]
     Nothing => []
 
@@ -38,7 +38,7 @@ packageOwnsBuiltin ctx =
         Just names => memName "Core" names
 
 -- | 应注入的内建接口（本包自己导出 `Core` 时为空表）。
-export builtinIfacesFor : PackageContext -> List ModuleState
+export builtinIfacesFor : PackageContext -> List ElabUnit
 builtinIfacesFor ctx = if packageOwnsBuiltin ctx then [] else builtinIfaces
 
 -- | 应预置给 loader 的内建模块。
@@ -47,13 +47,13 @@ builtinModulesFor ctx = modulesOfIfaces (builtinIfacesFor ctx)
 
 -- | 内建接口**替换**依赖表里的同名模块：磁盘上的 `core` 包状态可能由源码精化
 -- （span 指向磁盘路径，产物里是逻辑名），语义相同但身份不一致，必须统一用产物。
-export withBuiltinIfaces : PackageContext -> List ModuleState -> List ModuleState
+export withBuiltinIfaces : PackageContext -> List ElabUnit -> List ElabUnit
 withBuiltinIfaces ctx ifaces =
   if packageOwnsBuiltin ctx then
     ifaces
   else
     let
-      cleaned = filter (\st => not (isBuiltinName (msNameOf st))) ifaces
+      cleaned = filter (\st => not (isBuiltinName (euNameOf st))) ifaces
     in append builtinIfaces cleaned
 
 -- | 合并内建模块到预置表：同名模块先剔除，再放产物版本。
