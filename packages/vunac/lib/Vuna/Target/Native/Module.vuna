@@ -321,11 +321,21 @@ scalarUseGo fuel st id e =
     case e of
       IrVar _ => False
       IrRtApp sym args => (isScalarRtSym sym && anyMentions (fuel - 1) id args) || anyScalarChild (fuel - 1) st id (irChildren e)
-      IrIf c t el => mentionsBinder (fuel - 1) id c || scalarUseGo (fuel - 1) st id t || scalarUseGo (fuel - 1) st id el
-      IrNatCase sc _ z su ca => mentionsBinder (fuel - 1) id sc || altMScalar (fuel - 1) st id z || altMScalar (fuel - 1) st id su || altMScalar (fuel - 1) st id ca
+      IrIf c t el => scrutineeEvidence (fuel - 1) st id c || scalarUseGo (fuel - 1) st id t || scalarUseGo (fuel - 1) st id el
+      IrNatCase sc _ z su ca => scrutineeEvidence (fuel - 1) st id sc || altMScalar (fuel - 1) st id z || altMScalar (fuel - 1) st id su || altMScalar (fuel - 1) st id ca
       IrCast from to inner => if isScalarCls (clsOfTy st from) && isScalarCls (clsOfTy st to) then mentionsBinder (fuel - 1) id inner || scalarUseGo (fuel - 1) st id inner else scalarUseGo (fuel - 1) st id inner
       -- vuna-check: disable-next-line UN_CatchAllHidesCtor
       _ => anyScalarChild (fuel - 1) st id (irChildren e)
+
+-- | 条件 / `NatCase` scrutinee 的标量证据：只有 scrutinee **本身**是该 binder（直接当
+--   Bool / Nat 用）才算数。`if p x then …` 里 `x` 只是谓词的实参，不能据此断定它按标量
+--   表示——把指针 binder 提升进寄存器会让 GC 扫不到它（漏根）。
+scrutineeEvidence : Int -> FGen -> Int -> Ir -> Bool
+scrutineeEvidence fuel st id e =
+  case e of
+    IrVar b => b.irBinderId == id
+    -- vuna-check: disable-next-line UN_CatchAllHidesCtor
+    _ => scalarUseGo fuel st id e
 
 anyScalarChild : Int -> FGen -> Int -> List Ir -> Bool
 anyScalarChild fuel st id xs = foldl (\acc, x => acc || scalarUseGo fuel st id x) False xs
