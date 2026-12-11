@@ -86,11 +86,31 @@ export record PkgTestOpts where
   pkgNames : Maybe (List String)
   -- | `--inventory`：只输出 discovery 清单（JSONL），不执行 case。
   pkgInventory : Bool
+  -- | `--pkg-bundle`：同一包的 module case 共用一个二进制，运行时选模块。
+  pkgBundle : Bool
 
 -- | 默认选项。
 export defaultPkgTestOpts : PkgTestOpts
 defaultPkgTestOpts =
-  PkgTestOpts [] [] [] [] [] [] Nothing False False False 1 0 False Nothing False Nothing False
+  PkgTestOpts
+    []
+    []
+    []
+    []
+    []
+    []
+    Nothing
+    False
+    False
+    False
+    1
+    0
+    False
+    Nothing
+    False
+    Nothing
+    False
+    False
 
 -- | 一个待物化的包内 case。
 export record PkgTestSpec where
@@ -143,6 +163,13 @@ record PkgTestCache where
   pcRepo : String
   -- | `VUNA_DEV`（空 = 未提供）。
   pcDev : String
+
+-- | 一个包的 module case 共享 bundle：一次编译，运行时按模块选择。
+record PkgBundle where
+  -- | wrapper 源码（导入包内全部 module case）。
+  pbWrapper : String
+  -- | 缓存键（`bundle-<hash>`）。
+  pbKey : String
 
 -- ---------------------------------------------------------------
 -- 对外入口
@@ -742,10 +769,18 @@ materializePackage opts pkg specs sidecars =
               let
                 ctxIdentity = "${contextKey ctx}|${join "," (map rootDir (contextAllRoots ctx))}"
                 cache = PkgTestCache root (ownerOf pkg) fp ctxIdentity manifestKey opts.pkgFilters opts.pkgCaseFilters opts.pkgFailFast opts.pkgStrictSkips opts.pkgExplain vuna seed ocamlopt buildJobs "${packageDir pkg}/tests" repo dev
-                moduleCases = if isEmptyList specs then [] else moduleCasesOf cache ctx inputs specs
+                bundleSpecs = filter specReady specs
+                bundle =
+                  if opts.pkgBundle && length bundleSpecs > 1 then
+                    let
+                      wrapper = bundleWrapperSource bundleSpecs
+                    in Just (PkgBundle wrapper (bundleCacheKey cache inputs bundleSpecs wrapper))
+                  else
+                    Nothing
+                moduleCases = if isEmptyList specs then [] else moduleCasesOf cache ctx inputs specs bundle
                 execCases = execCasesOf sctx pkg cache ctx inputs execSides
                 cases = append moduleCases (append builtinCases execCases)
-              in pure $ OkC $ TSource.Source (ownerOf pkg) (packageDir pkg) cases
+              pure $ OkC $ TSource.Source (ownerOf pkg) (packageDir pkg) cases
 
 -- | 内部：走内建 `exec` / `run` 的侧车（没有 `[case].executor`）。
 isBuiltinSidecar : CaseToml.Sidecar -> Bool
@@ -802,15 +837,15 @@ manifestDeps (pkg :: rest) =
     pure (here :: more)
 
 -- | 内部：spec → `Test.Case`。
-caseOf : PkgTestCache -> PackageContext -> SplitInputs -> PkgTestSpec -> TCase.Case
-caseOf cache ctx inputs spec =
+caseOf : PkgTestCache -> PackageContext -> SplitInputs -> PkgTestSpec -> Maybe PkgBundle -> TCase.Case
+caseOf cache ctx inputs spec bundle =
   let
     tags = ["area:tests"]
     meta =
       TCase.Meta tags "fast" (Matrix.labelsOf "tool") TCase.Process TCase.Shared spec.specTimeout 0
   in case spec.specError of
     Just reason => TCase.Case spec.specName meta (TCase.Broken reason) (pure MkUnit)
-    Nothing => TCase.Case spec.specName meta TCase.Ready (caseBody cache ctx inputs spec)
+    Nothing => TCase.Case spec.specName meta TCase.Ready (caseBody cache ctx inputs spec bundle)
 
 -- ---------------------------------------------------------------
 -- 侧车 case（`tests/cases/<name>/case.toml`）
@@ -1096,7 +1131,7 @@ runExecCase env sctx pkg cache ctx inputs sidecar =
 -- | 内部：执行器 wrapper 的运行环境（外层过滤不转发，wrapper 里只有这一个 case）。
 execRunArgv : TEnv.Env -> PkgTestCache -> String -> List String
 execRunArgv env cache bin =
-  caseRunArgv env { cache | pcFilters = [], pcCaseFilters = [], pcExplain = False } bin
+  caseRunArgv env { cache | pcFilters = [], pcCaseFilters = [], pcExplain = False } "" bin
 
 -- | 内部：执行器 wrapper 的缓存键（闭包含执行器模块与 wrapper 固定 import）。
 execCacheKey : PkgTestCache -> SplitInputs -> CaseToml.Sidecar -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] String
@@ -1194,10 +1229,10 @@ boolText True = "True"
 boolText False = "False"
 
 -- | 内部：module case → case 列表。
-moduleCasesOf : PkgTestCache -> PackageContext -> SplitInputs -> List PkgTestSpec -> List TCase.Case
-moduleCasesOf cache ctx inputs [] = []
-moduleCasesOf cache ctx inputs (spec :: rest) =
-  caseOf cache ctx inputs spec :: moduleCasesOf cache ctx inputs rest
+moduleCasesOf : PkgTestCache -> PackageContext -> SplitInputs -> List PkgTestSpec -> Maybe PkgBundle -> List TCase.Case
+moduleCasesOf cache ctx inputs [] _ = []
+moduleCasesOf cache ctx inputs (spec :: rest) bundle =
+  caseOf cache ctx inputs spec bundle :: moduleCasesOf cache ctx inputs rest bundle
 
 -- | 内部：全部观测的期望。
 allObserveExpects : List CaseToml.SidecarObserve -> List TExpect.Expect
@@ -1353,15 +1388,19 @@ readArtifact cwd subst path =
           Just text => pure $ Just $ TObserve.Artifact path text
 
 -- | 内部：case body：先查缓存（命中直接跑，跳过精化 / 产码 / 链接），未命中再精化判类别。
-caseBody : PkgTestCache -> PackageContext -> SplitInputs -> PkgTestSpec -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
-caseBody cache ctx inputs spec =
+caseBody : PkgTestCache -> PackageContext -> SplitInputs -> PkgTestSpec -> Maybe PkgBundle -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+caseBody cache ctx inputs spec bundle =
   do
     env <- TEnv.askEnv
-    runModuleCase env cache ctx inputs spec
+    runModuleCase env cache ctx inputs spec bundle
 
 -- | 内部：构建缓存 schema；缓存布局或键口径变化时 bump。
 buildCacheSchema : String
 buildCacheSchema = "vuna-pkg-test-build 3"
+
+-- | 内部：bundle 缓存 schema（与单模块缓存分开，bundle 键口径独立演进）。
+bundleCacheSchema : String
+bundleCacheSchema = "vuna-pkg-test-bundle 1"
 
 -- | 内部：module wrapper 固定 import 的模块（与 `moduleWrapperSource` 共用同一份清单）。
 caseWrapperImports : List String
@@ -1400,12 +1439,26 @@ caseCacheKey cache inputs spec wrapper =
           [buildCacheSchema, "module", cache.pcContext, cache.pcManifest, spec.specName, sourceKey, wrapperKey, strFromInt cache.pcCompilerFp, closureText]
     pure (strFromInt (hashTextStrong keyText))
 
+-- | 内部：bundle 的缓存键：整包 module case 闭包 + wrapper（纯计算，测试上下文已含 tests/）。
+bundleCacheKey : PkgTestCache -> SplitInputs -> List PkgTestSpec -> String -> String
+bundleCacheKey cache inputs specs wrapper =
+  let
+    modules = sortBy (\a, b => closureModOrder a <= closureModOrder b) inputs.siClosure
+    closureText = join "\n" (map closureModKey modules)
+    wrapperKey = strFromInt (hashTextStrong wrapper)
+    specText = join "\n" (map specNameOf specs)
+    keyText =
+      join
+        "|"
+        [bundleCacheSchema, "bundle", cache.pcContext, cache.pcManifest, specText, wrapperKey, strFromInt cache.pcCompilerFp, closureText]
+  in "bundle-" ++ strFromInt (hashTextStrong keyText)
+
 -- | 内部：module wrapper 运行时的环境前缀（运行目录 + 选择条件都在这里注入）。
 --
 -- 选择条件走环境而不是 wrapper 源码：同一份缓存二进制可以服务不同的
 -- `--filter` / `--case` / `--fail-fast` / `--strict-skips`。
-caseRunArgv : TEnv.Env -> PkgTestCache -> String -> List String
-caseRunArgv env cache bin =
+caseRunArgv : TEnv.Env -> PkgTestCache -> String -> String -> List String
+caseRunArgv env cache selector bin =
   let
     filters = join "\n" cache.pcFilters
     cases = join "\n" cache.pcCaseFilters
@@ -1425,6 +1478,7 @@ caseRunArgv env cache bin =
         "VUNA_CASE_FAIL_FAST=${failFast}",
         "VUNA_CASE_STRICT_SKIPS=${strict}",
         "VUNA_CASE_EXPLAIN=${explain}",
+        "VUNA_CASE_MODULE=${selector}",
         "VUNA=${cache.pcVuna}",
         "VUNA_SEED=${cache.pcSeed}",
         "OCAMLOPT=${cache.pcOcamlopt}",
@@ -1569,23 +1623,33 @@ storeBinary _cache cacheDir buildDir caseDir key =
     pure MkUnit
 
 -- | 内部：模块 case：先查缓存；未命中才生成 wrapper 并编译。
-runModuleCase : TEnv.Env -> PkgTestCache -> PackageContext -> SplitInputs -> PkgTestSpec -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
-runModuleCase env cache ctx inputs spec =
+runModuleCase : TEnv.Env -> PkgTestCache -> PackageContext -> SplitInputs -> PkgTestSpec -> Maybe PkgBundle -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+runModuleCase env cache ctx inputs spec bundle =
   do
-    let wrapperText = moduleWrapperSource spec
-    key <- caseCacheKey cache inputs spec wrapperText
-    let cacheDir = cacheDirOf cache key
+    let
+      wrapperText =
+        case bundle of
+          Just b => b.pbWrapper
+          Nothing => moduleWrapperSource spec
+    key <-
+      case bundle of
+        Just b => pure b.pbKey
+        Nothing => caseCacheKey cache inputs spec wrapperText
+    let
+      cacheDir = cacheDirOf cache key
+      wrapperDir =
+        case bundle of
+          Just _ => bundleBuildDirOf env ctx
+          Nothing => caseBuildDirOf env ctx spec
+      wrapper = "${wrapperDir}/Main.vuna"
     hit <- cacheHit cacheDir
     if hit then
-      runCachedCase env cache spec cacheDir (caseRunArgv env cache)
+      runCachedCase env cache spec cacheDir (caseRunArgv env cache spec.specName)
     else
       do
-        let
-          wrapperDir = caseBuildDirOf env ctx spec
-          wrapper = "${wrapperDir}/Main.vuna"
         _ <- TEnv.hostEnsureDir wrapperDir
         _ <- TEnv.hostWriteFile wrapper wrapperText
-        runPreparedCase env cache ctx wrapper spec cacheDir key (caseRunArgv env cache)
+        runPreparedCase env cache ctx wrapper spec cacheDir key (caseRunArgv env cache spec.specName)
         _ <- TEnv.hostRemoveTree wrapperDir
         pure MkUnit
 
@@ -1596,6 +1660,11 @@ runModuleCase env cache ctx inputs spec =
 caseBuildDirOf : TEnv.Env -> PackageContext -> PkgTestSpec -> String
 caseBuildDirOf env ctx spec =
   "${contextDir ctx}/tests/.case-tmp/${safeName spec.specName}-${strFromInt (hashTextStrong env.envTmp)}"
+
+-- | 内部：bundle wrapper 的临时源码目录（同一包的全部 module case 共用）。
+bundleBuildDirOf : TEnv.Env -> PackageContext -> String
+bundleBuildDirOf env ctx =
+  "${contextDir ctx}/tests/.case-tmp/bundle-${strFromInt (hashTextStrong env.envTmp)}"
 
 -- | 内部：测试入口的 native 产码；产物名固定为 `vuna-test`（`build.sh` 链接到 `bin/vuna-test`）。
 --
@@ -1753,6 +1822,17 @@ safeName s = join "_" (split "/" s)
 specPath : PkgTestSpec -> String
 specPath spec = "${packageDir spec.specPackage}/tests/${spec.specRel}"
 
+-- | 内部：case 名投影。
+specNameOf : PkgTestSpec -> String
+specNameOf spec = spec.specName
+
+-- | 内部：模块能否进入 bundle（解析失败的模块仍走自己的 `Broken` case）。
+specReady : PkgTestSpec -> Bool
+specReady spec =
+  case spec.specError of
+    Nothing => True
+    Just _ => False
+
 -- ---------------------------------------------------------------
 -- module wrapper
 -- ---------------------------------------------------------------
@@ -1768,6 +1848,46 @@ moduleNameOf rel =
 -- 运行目录与选择条件都由 `Test.Harness` 在运行时从环境读，wrapper 不嵌入任何易变字面量。
 moduleWrapperSource : PkgTestSpec -> String
 moduleWrapperSource spec = caseWrapperSource spec spec.specCases
+
+-- | 内部：整包 module case 的 bundle wrapper；运行时用 `VUNA_CASE_MODULE` 选模块。
+bundleWrapperSource : List PkgTestSpec -> String
+bundleWrapperSource specs =
+  let
+    imports =
+      bundleImportLines 0 specs
+        ++ "import Test.Case\n" ++ join "" (map (\m => "import ${m}\n") caseWrapperImports)
+    entries = bundleEntries 0 specs
+  in join
+    ""
+    [imports, "\nmain : Eff [ConsoleOp, ProcessOp, ClockOp, FsOp, EnvOp] String\nmain =\n  runCaseBundle [\n", join ",\n" entries, "\n  ]\n"]
+
+-- | bundle wrapper 的别名 import 行。
+bundleImportLines : Int -> List PkgTestSpec -> String
+bundleImportLines _ [] = ""
+bundleImportLines i (spec :: rest) =
+  "import ${moduleNameOf spec.specRel} as ${bundleAlias i}\n" ++ bundleImportLines (i + 1) rest
+
+-- | bundle 第 i 个模块的别名。
+bundleAlias : Int -> String
+bundleAlias i = "M${strFromInt i}"
+
+-- | bundle 的模块条目列表。
+bundleEntries : Int -> List PkgTestSpec -> List String
+bundleEntries _ [] = []
+bundleEntries i (spec :: rest) = bundleEntry (bundleAlias i) spec :: bundleEntries (i + 1) rest
+
+-- | 一个模块的 bundle 条目（查找 id + inner case 表）。
+bundleEntry : String -> PkgTestSpec -> String
+bundleEntry alias spec =
+  let
+    entries = map (bundleCaseEntry alias) spec.specCases
+    casesText = if isEmptyList entries then "" else "\n" ++ join ",\n" entries ++ "\n    "
+  in "    (\"${escapeStr spec.specName}\", \"${escapeStr spec.specName}\", [${casesText}])"
+
+-- | 一个 inner case 的 bundle 条目（引用模块别名）。
+bundleCaseEntry : String -> TCaseModule.ModuleCaseSpec -> String
+bundleCaseEntry alias c =
+  "      Case \"${escapeStr c.mcName}\" (${metaLiteral c.mcMeta}) Ready ${alias}.${c.mcBinding}"
 
 -- | 内部：`case_*` 契约：逐条声明带元数据装成 `Case`。
 caseWrapperSource : PkgTestSpec -> List TCaseModule.ModuleCaseSpec -> String
