@@ -40,7 +40,7 @@ runCaseModule caseKey casePrefix cases =
         pure ""
     else
       do
-        env <- readRunEnv caseKey
+        env <- readRunEnv (caseDirKey caseKey)
         filters <- envLines "VUNA_CASE_FILTERS"
         caseFilters <- envLines "VUNA_CASE_CASES"
         failFast <- envFlag "VUNA_CASE_FAIL_FAST"
@@ -68,6 +68,25 @@ runCaseModule caseKey casePrefix cases =
                 _ <- consoleEprint (renderPretty results ++ "\n")
                 _ <- selfExit 1
                 pure ""
+
+-- | 跑 bundle 里的一个模块：`VUNA_CASE_MODULE` 选模块，其余行为与单模块 wrapper 相同。
+export runCaseBundle : Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nFs FsOp r, Member nProcess ProcessOp r, Member nEnv EnvOp r => List (String, String, List Case) -> Eff r String
+runCaseBundle entries =
+  do
+    which <- envGetEnv "VUNA_CASE_MODULE"
+    case bundleEntryOf which entries of
+      Just (key, prefix, cases) => runCaseModule key prefix cases
+      Nothing =>
+        do
+          _ <- consoleEprint ("unknown bundle module: ${which}\n")
+          _ <- selfExit 2
+          pure ""
+
+-- | 按模块 id 查 bundle 条目。
+bundleEntryOf : String -> List (String, String, List Case) -> Maybe (String, String, List Case)
+bundleEntryOf _ [] = Nothing
+bundleEntryOf which ((key, prefix, cases) :: rest) =
+  if key == which then Just (key, prefix, cases) else bundleEntryOf which rest
 
 -- | `--explain`：按顺序列 inner case。
 printInnerCases : Member nConsole ConsoleOp r => String -> List Case -> Eff r Unit
@@ -100,6 +119,10 @@ writeInnerResults results =
 -- | 一条 inner case 结果 → TSV 行（detail 中的换行 / tab 折叠成单行）。
 innerResultLine : CaseResult -> String
 innerResultLine r = "${resultNameOf r}\t${statusText (statusOf r)}\t${strFromInt (resultMsOf r)}"
+
+-- | 模块 id → 私有运行目录名（`/` 展开成 `_`；单模块 wrapper 已传入安全名，幂等）。
+caseDirKey : String -> String
+caseDirKey s = join "_" (split "/" s)
 
 -- | 读运行目录；`VUNA_CASE_REPO` 由适配层注入，不再把路径烧进 wrapper 源码。
 readRunEnv : Member n EnvOp r => String -> Eff r Env
