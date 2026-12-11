@@ -34,7 +34,7 @@ import Vuna.Ir.FamilyShape as Layout
 -- ---------------------------------------------------------------
 -- | 一个值 / 一个 binder 槽的运行时 kind。
 export data IrKind(..) : Type where
-  -- | 未装箱整数（Int 与 Nat 同表示，含 63 位语义）。
+  -- | 未装箱整数（Int 与 Nat 同表示，64 位二补码）。
   KInt : IrKind
   -- | 原始浮点（不是堆上的 Float 叶子；native 仍装箱，wasm 用 `f64`）。
   KFloat : IrKind

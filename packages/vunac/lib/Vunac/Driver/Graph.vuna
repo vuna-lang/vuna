@@ -37,7 +37,7 @@ ifaceNodeOf mods m =
     (sourceKeyOf m :: map (ifaceDepKey mods) m.cmImports)
     (1 + length m.cmImports)
 
--- | 源摘要节点：key 由包身份 + 模块名 + 63-bit 内容键决定；接口节点依赖它。
+-- | 源摘要节点：key 由包身份 + 模块名 + 62-bit 内容键决定；接口节点依赖它。
 export sourceNodesOf : List ClosureMod -> List GraphNode
 sourceNodesOf mods = map sourceNodeOf mods
 

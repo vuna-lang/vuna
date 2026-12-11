@@ -1,6 +1,6 @@
 -- | 键泛型、值泛型的持久哈希映射：小表走扁平桶（增长到 16 条后展开成 32 叉 HAMT，
 -- 降到 8 条再收回），阈值之间留滞回避免反复转换。
--- HAMT 每层取 5 bit（满 63-bit 哈希，`shift = 0,5,…,60`，最多 13 层）、稀疏节点用 bitmap +
+-- HAMT 每层取 5 bit（64-bit 哈希，`shift = 0,5,…,60`，最多 13 层）、稀疏节点用 bitmap +
 -- 紧凑子节点数组、32 槽全满时用 `HamtFull`；同哈希的不同键落在 `HamtBucket` 链表里。`insert` / `remove` / `lookup` 是路径复制，
 -- 返回新表、共享未改动的子树；`insert` 即去重（同键只保留最新值），`size` 由计数字段 O(1)
 -- 读取。`toList` 按 fragment 序展开，**不保证插入序**。构造器不导出。
@@ -63,7 +63,7 @@ _fullBitmap = 4294967295
 _branchOrFull : Int -> Array (Hamt k v) -> Hamt k v
 _branchOrFull bm kids = if bm == _fullBitmap then HamtFull kids else HamtBranch bm kids
 
--- | 内部：满 63-bit 哈希在 `shift` 处的 5-bit 片段；逻辑右移，负数与 `min_int` 都安全。
+-- | 内部：哈希在 `shift` 处的 5-bit 片段；逻辑右移，负数与 `min_int` 都安全。
 _fragOf : Int -> Int -> Int
 _fragOf h shift = band (shr h shift) 31
 
@@ -129,7 +129,7 @@ _bucketHas key ((k, _) :: rest) = if key == k then True else _bucketHas key rest
 
 -- | 内部：把新键合进同哈希的桶；从 `shift` 起按 fragment 分裂成分支。
 _merge : Eq k => Int -> Int -> Int -> k -> v -> Int -> List (k, v) -> Hamt k v
--- 63-bit 已走完且 fragment 仍相同 ⇒ 哈希相同；bucket 分支已先处理，这里只兜底。
+-- 64-bit 已走完且 fragment 仍相同 ⇒ 哈希相同；bucket 分支已先处理，这里只兜底。
 _merge shift fuel h key v h2 xs =
   let
     f = _fragOf h shift
@@ -150,7 +150,7 @@ _insertBottom h key v node =
     HamtBucket h2 xs =>
       case _bucketPut key v xs of
         (added, xs2) => (added, HamtBucket h2 xs2)
-    -- 13 层覆盖全部 63 位，bottom 不可能再出现分支。
+    -- 13 层覆盖全部 64 位，bottom 不可能再出现分支。
     HamtBranch _ _ => (False, node)
     HamtFull _ => (False, node)
 
@@ -197,7 +197,7 @@ _insertBottomNew h key v node =
   case node of
     HamtNil => HamtBucket h [(key, v)]
     HamtBucket h2 xs => if _bucketHas key xs then HamtNil else HamtBucket h2 ((key, v) :: xs)
-    -- 13 层覆盖全部 63 位，bottom 不可能再出现分支。
+    -- 13 层覆盖全部 64 位，bottom 不可能再出现分支。
     HamtBranch _ _ => HamtNil
     HamtFull _ => HamtNil
 
@@ -289,7 +289,7 @@ _lookupBottom key node =
   case node of
     HamtNil => Nothing
     HamtBucket _ xs => _bucketLookup key xs
-    -- 13 层覆盖全部 63 位，bottom 不可能再出现分支。
+    -- 13 层覆盖全部 64 位，bottom 不可能再出现分支。
     HamtBranch _ _ => Nothing
     HamtFull _ => Nothing
 
@@ -346,7 +346,7 @@ _removeBottom key node =
         (False, _) => (False, node)
         (True, []) => (True, HamtNil)
         (True, xs2) => (True, HamtBucket h2 xs2)
-    -- 13 层覆盖全部 63 位，bottom 不可能再出现分支。
+    -- 13 层覆盖全部 64 位，bottom 不可能再出现分支。
     HamtBranch _ _ => (False, node)
     HamtFull _ => (False, node)
 

@@ -1,7 +1,6 @@
 import Base
--- 负被除数的常量除法：native 把「63-bit wrap + 除 2^k」融成
--- `lea` + `shl` + `cmovns` + `sar`（`shl` 的符号位就是 63-bit 值的符号）。
--- 63-bit 两端的差会先 wrap 再除：`maxInt - minInt` wrap 成 -1 ⇒ 0 —— 与 OCaml / wasm 一致。
+-- 负被除数的常量除法：native 用 `lea` + `cmovns` + `sar` 做向零截断。
+-- 取 64 位两端的相邻值，避免减法本身溢出（溢出后的除法是独立的 Range 债务）。
 div8 : Int -> Int -> Int
 div8 a b = (a - b) / 8
 
@@ -11,21 +10,37 @@ div1024 a b = (a - b) / 1024
 divBig : Int -> Int -> Int
 divBig a b = (a - b) / 1073741824
 
--- `k > 29` 走回退写法（先规范化再看符号位）；被除数仍是运行时算出来的未规范化值。
-divBigDirty : Int -> Int -> Int
-divBigDirty a b = ((a - b) - 1) / 1073741824
+-- `k > 29` 走符号掩码回退写法；被除数是运行时算出来的表达式。
+divBigExpr : Int -> Int -> Int
+divBigExpr a b = ((a - b) - 1) / 1073741824
+
+-- magic 乘法的差分覆盖：`/5`、`/7`、`/1000` 与正负混合的被除数。
+magicSum : Int -> Int -> Int
+magicSum acc k =
+  if k <= 0 then acc
+  else magicSum (acc + (k * 1000003) / 5 + ((0 - (k * 7919)) - 1) / 7 + (k * 104729) / 1000) (k - 1)
 
 main : Int
 main =
   let
-    maxI = 4611686018427387903
-    minI = 0 - 4611686018427387903
-  in div8 maxI minI
-    + div8 minI maxI
+    maxI = 9223372036854775807
+    minI = 0 - 9223372036854775807
+  in div8 maxI 1
+    + div8 (maxI - 54321) (maxI - 12345)
+    + div8 minI 0
+    + div8 (minI + 1) (0 - 1)
     + div8 (0 - 1000) 3
     + div8 1000 (0 - 3)
     + div8 0 63
     + div8 (0 - 63) 0
     + div8 9 0
     + div8 (0 - 9) 0
-    + div1024 (0 - 5000) 24 + div1024 5000 (0 - 24) + divBig minI 0 + divBigDirty minI 5
+    + div1024 (0 - 5000) 24
+    + div1024 5000 (0 - 24)
+    + divBig minI 0
+    + divBigExpr (minI + 5) 0
+    + (maxI - 12345) / 5
+    + ((minI + 12345) / 7)
+    + maxI / 1000
+    + minI / 1000
+    + magicSum 0 300

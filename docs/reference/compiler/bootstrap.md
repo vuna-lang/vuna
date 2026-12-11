@@ -51,6 +51,12 @@ git commit -m "chore(seed): ..."
 轮换是按需事件：seed 落后于源码本身不阻塞 PR；唯一硬要求是**旧 seed 能编译当前源码**。
 改动 seed 闭包的 PR 应在同一 PR 内轮换，并加 `seed` 标签优先合并。
 
+改**整数宽度 / 算术语义**这类 codegen 变更时，单次轮换的产物与下一次编译不一定一致：旧
+seed 编译出的 stage1 仍按旧宽度求值自己的 Int，但它生成的代码已是新语义。做法是连续轮换
+两次——第一次产物只用来再生成一次，不入库；第二次产物通过 `stage1 == stage2` 后才提交。
+所有 64 位常量都必须写成 `Int.maxInt/minInt` 或目标级指令序列，源码里不出现旧词法器拒绝的
+大整数字面量。
+
 ## 种子文件集
 
 - `nix/seed/files-native.txt`：`seed-native/` 的完整相对路径清单，由 rotation 自动同步；

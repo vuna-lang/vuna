@@ -41,7 +41,7 @@
 | 标识符 | `[A-Za-z_][A-Za-z0-9_']*`，允许尾随 `'` | `Frontend.Lexer` |
 | 点号名 | 词法只产出独立的 `.` token；parser 把 `TIdent (. TIdent)*` 合并成一个点号名（`p.x`、`A.B.c`，段间允许空白 / 换行）。Loader 是唯一把点号名解释成模块限定名 / 字段访问的地方 | `Frontend.Parser.expectDottedIdent`、`Loader.Resolve` |
 | 内部名 | `@vuna@...`：parser / Loader 合成的标记；放行按**包归属**判定（`Frontend.Name.allowsInternalNames`，第一方包 `vuna-base` / `vunac-base` / `vunac` / `vuna-obs`），其它包只放行 `isParserSurface` 认出的 parser 产物。`#...` 是编译器合成名，源码写不出 | `Frontend.Reserved`、`Frontend.Name` |
-| 整数 | 纯十进制，上限 63-bit | `Frontend.Lexer` |
+| 整数 | 纯十进制，上限 `Int.maxInt`（64 位） | `Frontend.Lexer` |
 | 浮点 | 只有 `digits.digits`；无指数、无 `1.`、无前导 `.` | `Frontend.Lexer`、[data.md](data.md) |
 | 负号 | 不是字面量的一部分：`-1` 由 parser 折成负字面量，`-e` 展开成 `negate e` | `Frontend.Parser` |
 | 十六进制 / 下划线数字 | **不支持** | — |

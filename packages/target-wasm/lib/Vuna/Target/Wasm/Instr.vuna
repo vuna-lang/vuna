@@ -23,7 +23,7 @@ export data Instr(..) : Type where
   ILocalTee : String -> Instr
   IGlobalGet : String -> Instr
   IGlobalSet : String -> Instr
-  -- | i32 字面量（63-bit Int 的宿主值仍在范围内，WAT 用十进制）。
+  -- | i32 字面量（宿主 Int 的值在 i32 范围内，WAT 用十进制）。
   IConstI32 : Int -> Instr
   -- | i64 字面量。
   IConstI64 : Int -> Instr

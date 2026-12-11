@@ -7,13 +7,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-/* vuna Int 是 63 位二进制补码（与 OCaml int 相同），先按 2^64 运算再符号扩展到 63 位。 */
-static int64_t wrap63(uint64_t u) {
-  const uint64_t mask = (UINT64_C(1) << 63) - 1;
-  u &= mask;
-  if (u & (UINT64_C(1) << 62)) u |= ~mask;
-  return (int64_t)u;
-}
+/* vuna Int 是 64 位二进制补码；C 侧用 -fwrapv 做同样的 2^64 回绕。 */
+static int64_t wrap64(uint64_t u) { return (int64_t)u; }
 
 typedef struct Node {
   int64_t value;
@@ -74,7 +69,7 @@ static Node *msort(int64_t fuel, Node *xs) {
 
 static int64_t list_sum(const Node *xs) {
   if (!xs) return 0;
-  return wrap63((uint64_t)xs->value + (uint64_t)list_sum(xs->next));
+  return wrap64((uint64_t)xs->value + (uint64_t)list_sum(xs->next));
 }
 
 int main(int argc, char **argv) {

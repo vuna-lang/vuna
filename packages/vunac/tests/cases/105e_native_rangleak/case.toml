@@ -23,5 +23,5 @@ exit = 0
 out-equals = "4"
 
 [[observe]]
-exec = ["sh", "-c", "test \"$(grep -c 'shl rax, 1' \"$TMPDIR/out/Main.s\")\" -eq 2"]
+exec = ["sh", "-c", "! grep -q 'shl rax, 1' \"$TMPDIR/out/Main.s\""]
 exit = 0

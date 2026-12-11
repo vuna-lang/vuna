@@ -303,11 +303,15 @@ renderProgramFile p funcsTbl litsTbl floatsTbl key =
   let
     isRuntime = key == "runtime"
     funcs = reverse (lookupList key funcsTbl)
+    -- 每个文件都带 `Int.maxInt` 常量（`.rodata`，mov 装载，不改标志位）：标量计划里的
+    -- Nat 饱和需要它，而 `2^63-1` 不能作为编译器侧字面量出现在源码里。
+    maxConst = [".p2align 3", ".Lnat_max:", ".quad 0x7fffffffffffffff"]
     rodataLits = concatMap renderStrLit (reverse (lookupList key litsTbl))
     rodataFloats = concatMap renderFloatLit (reverse (lookupList key floatsTbl))
     rodataConsts = if isRuntime then concatMap renderRodata p.npRodata else []
     rodataClosures = if isRuntime then concatMap renderClosure p.npClosures else []
-    rodataPart = append rodataConsts $ append rodataClosures $ append rodataLits rodataFloats
+    rodataPart =
+      append maxConst $ append rodataConsts $ append rodataClosures $ append rodataLits rodataFloats
     rodataSection = if isEmpty rodataPart then [] else ".section .rodata" :: rodataPart
     bssPart = if isRuntime then concatMap renderBss p.npBss else []
     bssSection = if isEmpty bssPart then [] else ".section .bss" :: bssPart

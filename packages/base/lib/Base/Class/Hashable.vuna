@@ -1,10 +1,12 @@
 -- | 通用哈希 class：`hash : a -> Int`，是 `HashMap` / `HashSet` 这类泛型哈希容器的键约束。
 --
--- 约定：`eq x y` 为真时必须 `hash x == hash y`。`hash` 返回满 63-bit（可为负），
+-- 约定：`eq x y` 为真时必须 `hash x == hash y`。`hash` 返回 62-bit 非负值，
 -- 容器从低位起每 5 bit 取一段（最多 13 层）；分布质量影响容器性能。
 --
--- `hashStr` 是 `String` 的满 63-bit 哈希：intrinsic `strHash` 的 63-bit 多项式结果再经
+-- `hashStr` 是 `String` 的 62-bit 哈希：intrinsic `strHash` 的多项式结果再经
 -- 本模块的 avalanche；`hashCombine` 供复合键与 `deriving (Hashable)` 使用，同样做 avalanche。
+-- avalanche 的每一步只依赖输入的低 62 bit，并在首尾显式掩码，所以结果与宿主 Int
+-- 宽度无关（编译器自举的 stage1/stage2 用同一套分桶顺序）。
 -- `Base.Class.Num` 让 `hashCombine` 的内建算术 `a * 31 + b` 有效：`*` / `+` 是 `Num` 方法别名，
 -- 由精化器特化成 Int 原语。`Base.Class.Num` 是叶模块（不 import 任何模块），
 -- `Base.Data.Bits` 也只 import 它，因此不会形成 `Hashable ↔ Int` 的环。
@@ -16,23 +18,28 @@ import Base.Data.Bits
 
 -- | 可哈希的 class：`hash : a -> Int`。约定：`eq x y` 为真时必须 `hash x == hash y`。
 export class Hashable a(..) where
-  -- | 值的哈希码；返回满 63-bit，只要求满足「相等 ⇒ 同哈希」，分布质量影响容器性能。
+  -- | 值的哈希码；返回 62-bit 非负值，只要求满足「相等 ⇒ 同哈希」，分布质量影响容器性能。
   hash : a -> Int
 
--- | 内部：63-bit avalanche（xor-shift + 乘法回绕）。结果可为负，全部 63 位参与后续 5-bit 分片。
+-- | 固定 62-bit 掩码（与派生键、预哈希同一口径）。
+_hashMask : Int
+_hashMask = 4611686018427387903
+
+-- | 内部：62-bit avalanche（xor-shift + 乘法回绕）。首尾掩码使结果与 Int 宽度无关。
 _hashMix : Int -> Int
 _hashMix x =
   let
-    a = bxor x (shr x 30)
+    x0 = band x _hashMask
+    a = bxor x0 (shr x0 30)
     b = a * 3935559000370003845
     c = bxor b (shr b 27)
     d = c * 2862933555777941757
-  in bxor d (shr d 31)
+  in band (bxor d (shr d 31)) _hashMask
 
--- | `String` 的满 63-bit 哈希（intrinsic `strHash` 的结果再做 avalanche）；也供需要采样键的工具使用。
+-- | `String` 的 62-bit 哈希（intrinsic `strHash` 的结果再做 avalanche）；也供需要采样键的工具使用。
 export hashStr : String -> Int
 hashStr s = _hashMix (strHash s)
 
--- | 组合两个哈希（复合键与 `deriving (Hashable)` 使用）；先折叠再做 avalanche，溢出按 Int 回绕。
+-- | 组合两个哈希（复合键与 `deriving (Hashable)` 使用）；先折叠再做 avalanche。
 export hashCombine : Int -> Int -> Int
 hashCombine a b = _hashMix (a * 31 + b)

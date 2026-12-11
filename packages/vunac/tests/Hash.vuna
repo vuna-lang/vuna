@@ -142,14 +142,14 @@ case_hash_closure_key_order =
 export case_hash_closure_key_golden : Test.Case.TestFn
 case_hash_closure_key_golden =
   check
-    (expectTrue "closure-key-golden" (BuildMeta.closureKeyOf [("A", 1)] == 3308716593890011908) "")
+    (expectTrue "closure-key-golden" (BuildMeta.closureKeyOf [("A", 1)] == 3763813373579992703) "")
 
 -- | @name hash/closure-key-empty
 export case_hash_closure_key_empty : Test.Case.TestFn
 case_hash_closure_key_empty =
   check (expectTrue "closure-key-empty" (inKeyRange (BuildMeta.closureKeyOf [])) "")
 
--- | 63-bit 派生键的取值区间：`Hash.digestInt` 掩到 `2^62 - 1`。
+-- | 62-bit 派生键的取值区间：`Hash.digestInt` 掩到 `2^62 - 1`。
 inKeyRange : Int -> Bool
 inKeyRange k = k >= 0 && k <= 4611686018427387903
 

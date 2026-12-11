@@ -26,7 +26,7 @@ instance Ord Mod where
 instance Show Mod where
   show (MkMod a) = "Mod ${a}"
 
--- 有界递推：先 *5+3，再减去对 2^20 的整数倍，值域 [0, 2^20)，不会 63 位回绕。
+-- 有界递推：先 *5+3，再减去对 2^20 的整数倍，值域 [0, 2^20)，不会 64 位回绕。
 step : Num a, FromInt a => a -> a
 step x =
   let

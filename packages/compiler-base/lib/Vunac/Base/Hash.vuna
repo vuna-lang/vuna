@@ -4,10 +4,10 @@
 -- 用途：缓存键、包身份（Merkle 根）、产物地址。不用于任何安全用途的密钥派生。
 --
 -- * 摘要 = **SHA-256**（FIPS 180-4），在本模块用 `Base.Data.Bits` 的 32-bit 包装实现：
---   因此 OCaml 后端、wasm 后端与 `interp` 都能算出同一份内容地址——这是
+--   因此 native 后端、wasm 后端与 `interp` 都能算出同一份内容地址——这是
 --   D2（两端语义一致）与 D5（内容寻址）共同要求的。
 -- * `Digest` 的 8 条 lane 就是 SHA-256 的 8 个 32-bit 大端字；`digestHex` 渲染成
---   标准的小写 64 位十六进制，`digestInt` 提供「必须落成 Int」位置的 63-bit 派生键。
+--   标准的小写 64 位十六进制，`digestInt` 提供「必须落成 Int」位置的 62-bit 派生键。
 -- * 本模块只做**摘要与预哈希**；规范编码（自定界原子文法 + 解码器 roundtrip）在
 --   `Vunac.Base.Encoding`（D5：格式层，不随编译器或宿主序列化漂移）。
 module Vunac.Base.Hash where
@@ -41,23 +41,23 @@ digestOfString s = Digest (sha256OfString s)
 export digestHex : Digest -> String
 digestHex (Digest lanes) = strConcatMany (map hex8 lanes)
 
--- | 摘要 → 63-bit 派生键（`Int`）：8 条 lane 依次滚动折叠后掩到 `Int` 正区间。
+-- | 摘要 → 62-bit 非负派生键（`Int`）：8 条 lane 依次滚动折叠后掩到 `2^62-1`。
 --
 -- 用途：必须落成 `Int` 的位置（排序键、缓存目录/文件名里的短 key、测试 runner 的
 -- 分桶）。它是 SHA-256 的派生量，碰撞面约 2^-62；需要可移植/可展示的内容地址
--- 仍用 `digestHex`。
+-- 仍用 `digestHex`。低位 62 bit 与宿主 `Int` 宽度无关，所以该键跨 stage 稳定。
 export digestInt : Digest -> Int
 digestInt (Digest lanes) = band (foldl (\h, lane => h * 1000003 + lane) 0 lanes) 4611686018427387903
 
--- | 字符串 → 63-bit 派生键（`digestInt` 的便捷入口）；对整串跑 SHA-256，只适合短输入。
+-- | 字符串 → 62-bit 派生键（`digestInt` 的便捷入口）；对整串跑 SHA-256，只适合短输入。
 export digestIntOf : String -> Int
 digestIntOf s = digestInt (digestOfString s)
 
--- | **内容键**（63-bit）`contentKey s = digestIntOf (prehashOfString s)`。
+-- | **内容键**（62-bit）`contentKey s = digestIntOf (prehashOfString s)`。
 --
--- 用途：需要按内容判等/分桶的**大输入**（源文件、缓存 key 组合串）。先做 4-lane 63-bit
+-- 用途：需要按内容判等/分桶的**大输入**（源文件、缓存 key 组合串）。先做 4-lane 62-bit
 -- 多项式预折叠（O(n) 低常数，与 `payloadDigest` 同一威胁模型：无对手、只防意外碰撞），
--- 再对折叠串跑 SHA-256 并取 63-bit 派生键——因此**不再**对每个源文件逐字节跑语言内
+-- 再对折叠串跑 SHA-256 并取 62-bit 派生键——因此**不再**对每个源文件逐字节跑语言内
 -- SHA（那会让 `check` 的缓存 key 计算从 ~20ms 抬到数百 ms）。
 export contentKey : String -> Int
 contentKey s = digestIntOf (prehashOfString s)
@@ -69,7 +69,7 @@ contentAddress s = digestHex $ digestOfString $ prehashOfString s
 
 -- | 一次预折叠同时给出内容键与内容地址：`(contentKey s, contentAddress s)`。
 --
--- 两者都是对**同一段**预折叠结果取 SHA-256（`contentKey` 再取 63-bit 派生键），
+-- 两者都是对**同一段**预折叠结果取 SHA-256（`contentKey` 再取 62-bit 派生键），
 -- 对大输入分别调用会把 O(n) 的预折叠做两遍（源扫描每模块正是这样）。语义与分别
 -- 调用完全相同：预折叠只做一次，SHA 只对折叠后的短串跑一次。
 export contentKeyAndAddress : String -> (Int, String)
@@ -398,18 +398,22 @@ sha256OfString s =
 -- ---------------------------------------------------------------
 -- 大载荷折叠（iface 哈希用）
 -- ---------------------------------------------------------------
--- | 4 lane 63-bit wrapping 多项式预哈希（每字节 O(1)、零分配）。
+-- | 4 lane 固定 62-bit 多项式预哈希（每字节 O(1)、零分配）。
 --
 -- 用途：接口哈希的输入里有 MB 级的规范编码载荷（defs / datas / globals / …）。
 -- 对这类载荷逐字节跑 SHA-256 会把 iface 阶段变成 check 的新热点；
 -- 这里先用 4 条独立 lane 把载荷折叠成 64 字节的确定性串，再对它做 SHA-256。
--- 顶层摘要仍是 SHA-256；预哈希是 252-bit 的**非密码学**多项式（无对手模型，
--- 与缓存层的威胁模型一致；accidental 碰撞面 2^-252 量级已足够）。
+-- 顶层摘要仍是 SHA-256；预哈希是 248-bit 的**非密码学**多项式（无对手模型，
+-- 与缓存层的威胁模型一致；accidental 碰撞面足够）。
 --
--- OCaml `Int` 溢出按 63-bit 二进制补码回绕（§primitives），因此乘法天然 mod 2^63，
--- 不需要取模运算；跨机器、跨进程确定。
+-- lane 每步显式掩到 `2^62-1`：低位 62 bit 与宿主宽度无关（63/64 位回绕在低 62 位
+-- 上一致），所以预哈希串跨编译器宽度逐字节相同。
 export prehashOfString : String -> String
 prehashOfString s = prehashGo (strLength s) 0 1 2 3 4 s
+
+-- | 固定 lane 掩码；与 `digestInt` 的派生键掩码同一口径。
+laneMask : Int
+laneMask = 4611686018427387903
 
 -- | 逐字节滚动（`k` 为剩余字节数，守卫 Int 递减）。
 prehashGo : Int -> Int -> Int -> Int -> Int -> Int -> String -> String
@@ -419,7 +423,7 @@ prehashGo k i h0 h1 h2 h3 s =
   else
     let
       b = strAt s i + 1
-    in prehashGo (k - 1) (i + 1) (h0 * 131 + b) (h1 * 137 + b) (h2 * 139 + b) (h3 * 149 + b) s
+    in prehashGo (k - 1) (i + 1) (band (h0 * 131 + b) laneMask) (band (h1 * 137 + b) laneMask) (band (h2 * 139 + b) laneMask) (band (h3 * 149 + b) laneMask) s
 
 -- ---------------------------------------------------------------
 -- 十六进制渲染

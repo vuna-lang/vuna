@@ -35,3 +35,4 @@
 | DEC-llvm-exp | LLVM 后端曾作为实验性进程外插件存在，现已删除；不把 LLVM / MLIR 作为后端基础设施。 | git 历史、[architecture.md](architecture.md)「边界」 |
 | DEC-core-apply | `$` / `|>` 是全局可见的核心应用算子：定义与 fixity 都在 `Core`；`++` 的 fixity 也在 `Core`，不再保留 `Base.Internal.Operator`。Loader 在名字解析前把完全应用还原成普通应用，保证与括号写法同等参与消歧 / 隐式提升 / 终止性分析 | [operators.md](reference/language/operators.md) |
 | DEC-dollar-style | `recommended` 的 `dollar-application` 把右尾嵌套应用统一写成 `$` 链（每层都是最后一个实参，至少 2 个 `$`）；中缀操作数位置保持括号 | [lint.md](reference/tooling/lint.md) |
+| DEC-int64 | `Int` 固定 64 位二进制补码（`max_int = 2^63-1`，`min_int = -2^63`），`+ - *` 按 2^64 回绕；`Nat` 仍是 `0..max_int` 饱和，不扩到无符号全域。位运算 / 移位按 64 位定义（计数越界 = 0）。派生键（`Hash.digestInt` / `hashStr` / 预哈希）固定掩到 `2^62-1`，使哈希与缓存键跨编译器宽度稳定。64 位常量用 `Int.maxInt/minInt` 或目标级指令序列表达，源码不写 `2^63-1` 字面量（自举期的 seed 仍是旧宽度） | [primitives.md](reference/language/primitives.md)「Int / Nat / 位运算」、[backends/native.md](reference/backends/native.md)、[compiler/bootstrap.md](reference/compiler/bootstrap.md) |

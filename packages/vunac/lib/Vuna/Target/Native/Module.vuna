@@ -43,7 +43,6 @@ import Vuna.Ir.Alias as Alias
 import Vuna.Ir.FloatLiteral
 import Vuna.Target.Native.Abi
 import Vuna.Target.Native.Audit
-import Vuna.Target.Native.Dirty
 import Vuna.Target.Native.Devirt as Devirt
 import Vuna.Target.Native.DirectEffect as DirectEffect
 import Vuna.Target.Native.Model
@@ -161,9 +160,7 @@ record FGen where
   fgKnown : List (Int, KnownCallee)
   -- | 当前定义在递归 SCC 里（非尾递归的帧会被层层压着，死槽清零才值得付产物成本）。
   fgReenter : Bool
-  -- | 允许携带未归一化 63-bit 值的循环参数槽（`Native.Dirty` 的结论）。
-  fgDirtySlots : List Int
-  -- | 拆箱形参的 binder id：这些槽里存的是 raw `f64` 位模式（不是堆上的 leaf 指针）。
+  -- | 拆箱形参的 binder id：这些槽里存的是 raw `f64` 位模式（不是堆上的叶子指针）。
   --   读点要么直接 `movsd` 进 xmm（浮点运算），要么先装盒再当指针用（逃逸点）。
   fgFloatBinds : List Int
   -- | 常驻 xmm 的拆箱形参（binder id → xmm 编号，`xmm8` 起）。浮点运算读点直接
@@ -171,8 +168,6 @@ record FGen where
   fgFloatRegs : List (Int, Int)
   -- | 常驻 xmm 的拆箱形参槽（槽序号 → xmm 编号）：写点与调用前后的溢出 / 重载用。
   fgFloatSlotRegs : List (Int, Int)
-  -- | 正在求值的 self 尾调用实参是否允许保留未归一化值（只对 dirty 目标置位）。
-  fgAllowDirty : Bool
   -- | 程序使用了线程原语：在函数循环头注入 `rt_safepoint`。
   fgThreaded : Bool
   -- | 当前函数体里所有 `IrVar` 的 binder id（含嵌套 lambda / case 臂）。
@@ -525,17 +520,14 @@ argRegAtIn i (r :: rest) = if i == 0 then Just r else argRegAtIn (i - 1) rest
 -- ---------------------------------------------------------------
 -- 表达式
 -- -----------------------------------------------------------
--- | 调用 / 构造 / 记录字段的实参：值会离开当前函数的 dirty 链——被调方与堆字段都按
---   归一化值工作——所以这里一律清掉 `fgAllowDirty`，按值 wrap。
+-- | 调用 / 构造 / 记录字段的实参：值会离开当前函数，按普通表达式求值。
 genArgs : Int -> FGen -> List Ir -> NRes (List Instr, List Int, FGen)
 genArgs _ st [] = NOk ([], [], st)
 genArgs fuel st (a :: rest) =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
   else
-    let
-      st0 = { st | fgAllowDirty = False }
-    in nbind (genExpr (fuel - 1) st0 a) (
+    nbind (genExpr (fuel - 1) st a) (
         \p =>
           let
             st1 = secondOf p
@@ -553,15 +545,14 @@ genArgs fuel st (a :: rest) =
 -- | 实参是不产生指令的可直读原子（字面量 / 干净标量槽 / CAF 单元）时，直接装进
 --   参数寄存器：省掉「求值到临时槽 → 再读回」。原子没有副作用，装载顺序不影响求值序。
 directArgOperand : FGen -> Ir -> Maybe Operand
-directArgOperand _ (IrInt n) =
-  if n < 0 - 4611686018427387903 - 1 || n > 4611686018427387903 then Nothing else Just (OpImm n)
+directArgOperand _ (IrInt n) = Just (OpImm n)
 directArgOperand st (IrCast _ _ inner) = directArgOperand st inner
 directArgOperand st (IrVar b) =
   if isFloatBindBinder st b then
     Nothing
   else
     case lookupBinder b st.fgSlots of
-      Just slot => if memInt slot st.fgDirtySlots then Nothing else Just $ OpMem Rbp $ nativeSlotOff slot
+      Just slot => Just $ OpMem Rbp $ nativeSlotOff slot
       Nothing => Nothing
 directArgOperand st (IrGlobal name) =
   case lookupDef st name of
@@ -971,17 +962,8 @@ genSelfArgs fuel acc (a :: rest) (dst :: dsts) (b :: binds) =
       p = freshSlot acc.saState
       tmp = firstOf p
       st1 = secondOf p
-    in nbind (genExpr (fuel - 1) (dirtyArgState st1 dst a) a) (\q => genSelfArgs (fuel - 1) (SelfArgs (append acc.saInstrs $ append (firstOf q) $ storeSlot tmp) (restoreDirty (secondOf q) acc.saState) (append acc.saPending [(tmp, dst)])) rest dsts binds)
-  else if isFloatBindBinder acc.saState b then nbind (genSelfFloatArg (fuel - 1) (dirtyArgState acc.saState dst a) dst a) (\q => genSelfArgs (fuel - 1) (SelfArgs (append acc.saInstrs (firstOf q)) (restoreDirty (secondOf q) acc.saState) acc.saPending) rest dsts binds) else nbind (genExpr (fuel - 1) (dirtyArgState acc.saState dst a) a) (\q => genSelfArgs (fuel - 1) (SelfArgs (append acc.saInstrs $ append (firstOf q) $ storeSlot dst) (restoreDirty (secondOf q) acc.saState) acc.saPending) rest dsts binds)
-
--- | 目标是 dirty 参数、且实参是纯标量链时，求值可以保留未归一化值；其它实参照常
---   按归一化值生成（调用边界另有 `genArgs` 兜底）。
-dirtyArgState : FGen -> Int -> Ir -> FGen
-dirtyArgState st dst a =
-  if memInt dst st.fgDirtySlots && Dirty.dirtySafeArg a then { st | fgAllowDirty = True } else st
-
-restoreDirty : FGen -> FGen -> FGen
-restoreDirty st base = { st | fgAllowDirty = base.fgAllowDirty }
+    in nbind (genExpr (fuel - 1) st1 a) (\q => genSelfArgs (fuel - 1) (SelfArgs (append acc.saInstrs $ append (firstOf q) $ storeSlot tmp) (secondOf q) (append acc.saPending [(tmp, dst)])) rest dsts binds)
+  else if isFloatBindBinder acc.saState b then nbind (genSelfFloatArg (fuel - 1) acc.saState dst a) (\q => genSelfArgs (fuel - 1) (SelfArgs (append acc.saInstrs (firstOf q)) (secondOf q) acc.saPending) rest dsts binds) else nbind (genExpr (fuel - 1) acc.saState a) (\q => genSelfArgs (fuel - 1) (SelfArgs (append acc.saInstrs $ append (firstOf q) $ storeSlot dst) (secondOf q) acc.saPending) rest dsts binds)
 
 anyArgRefs : IrBinder -> List Ir -> Bool
 anyArgRefs b args = foldl (\acc, a => acc || memBinderId b.irBinderId (binderRefsOf a)) False args
@@ -1530,7 +1512,7 @@ floatNonNegLeaf : FGen -> String -> List Ir -> Bool
 floatNonNegLeaf st sym args =
   if sym == "floatFromInt" then
     case args of
-      [a] => nonNegative (rangeOf st.fgRanges a) && normOf st a
+      [a] => nonNegative (rangeOf st.fgRanges a)
       _ => False
   else
     False
@@ -1677,97 +1659,12 @@ allocLeafToR10 =
 -- ---------------------------------------------------------------
 -- 有符号常量除法：归一化被除数可以省掉 `shl` 回罩
 -- ---------------------------------------------------------------
--- | 值是否已归一化（bit 63 就是 63-bit 值的符号位）。只有归一化的被除数能省掉
---   `shl` 回罩：`cmovs` 直接吃上一条指令留下的符号标志，链少一跳。
---   `+ - *` 的结果要「操作数归一化 + 可证明不溢出」才归一化；除法 / 比较的结果
---   天然归一化；位运算只在操作数归一化（或 `band` 带常量掩码）时归一化；其它
---   （调用 / 构造 / 未知算子）一律保守判否。
-normOf : FGen -> Ir -> Bool
-normOf st (IrInt _) = True
-normOf st (IrBool _) = True
-normOf st (IrCast _ _ inner) = normOf st inner
-normOf st (IrTail inner) = normOf st inner
-normOf st (IrIf _ t e) = normOf st t && normOf st e
-normOf st (IrVar b) =
-  case lookupBinder b st.fgSlots of
-    Just slot => not (memInt slot st.fgDirtySlots)
-    Nothing => False
-normOf st (IrRtApp sym args) =
-  if irRtSymText sym == "+" || irRtSymText sym == "-" || irRtSymText sym == "*" then
-    case args of
-      [x, y] => overflowFree (irRtSymText sym) (rangeOf st.fgRanges x) (rangeOf st.fgRanges y) && normOf st x && normOf st y
-      _ => False
-  else if irRtSymText sym == "/" then
-    True
-  else if irRtSymText sym == "bitAnd" then
-    case args of
-      [_, IrInt m] => m >= 0 && m <= nativeMaxInt
-      [x, y] => normOf st x && normOf st y
-      _ => False
-  else if irRtSymText sym == "bitOr" || irRtSymText sym == "bitXor" then
-    case args of
-      [x, y] => normOf st x && normOf st y
-      _ => False
-  else if irRtSymText sym == "bitNot" then
-    case args of
-      [x] => normOf st x
-      _ => False
-  else
-    False
-normOf _ _ = False
-
-lastInstrOf : List Instr -> Maybe Instr
-lastInstrOf [] = Nothing
-lastInstrOf [i] = Just i
-lastInstrOf (_ :: rest) = lastInstrOf rest
-
-flagSetterOp : String -> Bool
-flagSetterOp op =
-  op
-    == "add"
-    || op
-    == "sub"
-    || op
-    == "imul"
-    || op
-    == "and"
-    || op
-    == "or"
-    || op == "xor" || op == "shl" || op == "shr" || op == "sar" || op == "inc" || op == "dec"
-
--- | 求值被除数的那串指令的最后一条是否写了 `r` 并把符号位留给 `cmovs`。
-setsSignOf : List Instr -> Reg -> Bool
-setsSignOf ins r =
-  case lastInstrOf ins of
-    Just (IBinReg op d _) => sameReg d r && flagSetterOp op
-    Just (IBin op _) => sameReg r Rax && flagSetterOp op
-    Just (ITest a _) => sameReg a r
-    _ => False
-
--- | 归一化被除数的符号修正序列：`lea` 偏置 + `cmovns` + `sar`。上一条指令已给出
---   符号标志时不再补 `test`。
-normSignInstrs : List Instr -> Reg -> Reg -> Int -> List Instr
-normSignInstrs ins s r k =
-  let
-    fix = [ILeaMem s r (ipow2 k - 1), ICmov "cmovns" s (OpReg r), IBinReg "sar" s (OpImm k)]
-  in if setsSignOf ins r then fix else ITest r r :: fix
-
--- | 常数除法：先选被除数，再从剩余池里取 scratch。
 -- | 有符号常量除法：先选被除数，再从剩余池里取 scratch。
 genDivInto : Int -> FGen -> List Reg -> Ir -> DivPlan -> Maybe (Reg, List Instr, List Reg)
 genDivInto bud st pool a (DivShift k) =
   let
-    nonNeg = k == 0 || (nonNegative (rangeOf st.fgRanges a) && normOf st a)
-    -- 负数分支把「63-bit wrap + 除 2^k」融成一条 `lea` + 条件传送。
-    -- `wrap(y) = (y<<1)>>1`，`shl` 之后的符号位就是 63-bit 值的符号 `w`：
-    --   `w >= 0: w >> k      = (2y) >> (k+1)`
-    --   `w < 0:  (w+2^k-1)>>k = (2y + 2^(k+1)-2) >> (k+1)`
-    -- 位移量与 `lea` 位移都要装得下：k > 29 时回退到分两步的写法。
-    fused = k >= 1 && k <= 29
-    -- 融合序列只看低 63 位（`shl` 丢掉 bit 63，`lea` 的进位落在 bit 64），所以未规范化
-    -- 的 dirty 被除数也能直接吃；回退路径要先规范化再读符号位。
-    wrapOperand = nonNeg || not fused
-  in case genScalarIntoW (bud - 1) wrapOperand st pool a of
+    nonNeg = k == 0 || nonNegative (rangeOf st.fgRanges a)
+  in case genScalarIntoW (bud - 1) st pool a of
     Nothing => Nothing
     Just (r, ins, poolA) =>
       case poolA of
@@ -1776,17 +1673,19 @@ genDivInto bud st pool a (DivShift k) =
             let
               instrs = if k == 0 then ins else append ins [IBinReg "shr" r (OpImm k)]
             in Just (r, instrs, s :: rest)
-          else if fused then
+          else if k <= 30 then
             let
-              instrs = if normOf st a then append ins (normSignInstrs ins s r k) else append ins [ILeaScale s r 1 (ipow2 (k + 1) - 2), IBinReg "shl" r (OpImm 1), ICmov "cmovns" s (OpReg r), IBinReg "sar" s (OpImm (k + 1))]
+              -- `(x + sign(x)*(2^k-1)) >> k`，向零截断；lea 位移是 imm32。
+              instrs = append ins [ITest r r, ILeaMem s r (ipow2 k - 1), ICmov "cmovns" s (OpReg r), IBinReg "sar" s (OpImm k)]
             in Just (s, instrs, r :: rest)
           else
             let
-              instrs = append ins [ITest r r, ILeaMem s r (ipow2 k - 1), ICmov "cmovns" s (OpReg r), IBinReg "sar" s (OpImm k)]
-            in Just (s, instrs, r :: rest)
+              -- k > 30 时偏置装不进 imm32：先取符号掩码 `sign>>(64-k) = 2^k-1`。
+              instrs = append ins [IMov (OpReg s) (OpReg r), IBinReg "sar" s (OpImm 63), IBinReg "shr" s (OpImm (64 - k)), IBinReg "add" r (OpReg s), IBinReg "sar" r (OpImm k)]
+            in Just (r, instrs, s :: rest)
         [] => Nothing
 genDivInto bud st pool a (DivMagic _ m shift) =
-  case genScalarIntoW (bud - 1) True st pool a of
+  case genScalarIntoW (bud - 1) st pool a of
     Nothing => Nothing
     Just (r, inInstrs, poolAfter) =>
       let
@@ -1805,7 +1704,7 @@ genDivInto bud st pool a (DivMagic _ m shift) =
         _ => Nothing
 genDivInto bud st pool a (DivIdiv c) =
   if memReg Rax pool then
-    case genScalarIntoW (bud - 1) True st (dropReg Rax pool) a of
+    case genScalarIntoW (bud - 1) st (dropReg Rax pool) a of
       -- `cqo` + `idiv` 固定用 rax:rdx，所以 rax 必须还没被更早的实参占住。
       Nothing => Nothing
       Just (r0, ins0, pool0) =>
@@ -1835,38 +1734,27 @@ scalarDepthBudget = 24
 -- | 把纯标量表达式选进寄存器：只接受字面量、槽变量、标量 cast 与白名单 `IrRtApp`；
 --   返回结果寄存器、指令与回收后的寄存器池。其它形态返回 Nothing（整棵子树回退）。
 --
--- `wrap` 表示这棵子树的结果要不要 63-bit wrap：根位置总是要；父算子是加减乘（mod 2^63）
--- 或低位掩码时不要——两层 wrap 之间的中间值只影响高位，最后统一 wrap 一次即可。
 genScalarInto : FGen -> List Reg -> Ir -> Maybe (Reg, List Instr, List Reg)
-genScalarInto st pool ir = genScalarIntoW scalarDepthBudget True st pool ir
+genScalarInto st pool ir = genScalarIntoW scalarDepthBudget st pool ir
 
 -- | 预算耗尽就停：否则失败的尝试会沿左脊一路下探（池在成功返回前不会缩小）。
-genScalarIntoW : Int -> Bool -> FGen -> List Reg -> Ir -> Maybe (Reg, List Instr, List Reg)
-genScalarIntoW fuel wrap st pool ir =
-  if fuel <= 0 then Nothing else genScalarIntoCore fuel wrap st pool ir
+genScalarIntoW : Int -> FGen -> List Reg -> Ir -> Maybe (Reg, List Instr, List Reg)
+genScalarIntoW fuel st pool ir = if fuel <= 0 then Nothing else genScalarIntoCore fuel st pool ir
 
-genScalarIntoCore : Int -> Bool -> FGen -> List Reg -> Ir -> Maybe (Reg, List Instr, List Reg)
-genScalarIntoCore _ _ st pool (IrInt n) =
+genScalarIntoCore : Int -> FGen -> List Reg -> Ir -> Maybe (Reg, List Instr, List Reg)
+genScalarIntoCore _ st pool (IrInt n) =
   case pool of
     r :: rest => Just (r, [IMov (OpReg r) (OpImm n)], rest)
     [] => Nothing
-genScalarIntoCore bud wrap st pool (IrVar b) =
+genScalarIntoCore _ st pool (IrVar b) =
   case lookupBinder b st.fgSlots of
     Just slot =>
       case pool of
-        r :: rest =>
-          let
-            base = [IMov (OpReg r) (OpMem Rbp (nativeSlotOff slot))]
-            instrs =
-              if wrap && memInt slot st.fgDirtySlots then
-                append base [IBinReg "shl" r (OpImm 1), IBinReg "sar" r (OpImm 1)]
-              else
-                base
-          in Just (r, instrs, rest)
+        r :: rest => Just (r, [IMov (OpReg r) (OpMem Rbp (nativeSlotOff slot))], rest)
         [] => Nothing
     Nothing => Nothing
 -- | 零参 CAF 单元里的标量：直接读槽，不再经由通用全局取值路径。
-genScalarIntoCore _ _ st pool (IrGlobal name) =
+genScalarIntoCore _ st pool (IrGlobal name) =
   case lookupDef st name of
     Just d =>
       if isCafDef d then
@@ -1876,15 +1764,15 @@ genScalarIntoCore _ _ st pool (IrGlobal name) =
       else
         Nothing
     Nothing => Nothing
-genScalarIntoCore bud wrap st pool (IrCast from to inner) =
+genScalarIntoCore bud st pool (IrCast from to inner) =
   if isScalarCls (clsOfTy st from) && isScalarCls (clsOfTy st to) then
-    genScalarIntoCore bud wrap st pool inner
+    genScalarIntoCore bud st pool inner
   else
     Nothing
 -- 除以编译期常量：`d = 2^k` 用符号修正移位，其余走内联 `idiv`（都省掉一次调用与
--- 实参槽往返）。除法的操作数必须已 wrap、结果天然在范围内。`d = 0` / `d = -1` 仍走
+-- 实参槽往返）。`d = 0` / `d = -1` 仍走
 -- `rt_div`（除零 trap 与 `min_int / -1` 语义）。
-genScalarIntoCore bud wrap st pool (IrRtApp sym args) =
+genScalarIntoCore bud st pool (IrRtApp sym args) =
   if length pool < length args then
     Nothing
   else
@@ -1900,11 +1788,11 @@ genScalarIntoCore bud wrap st pool (IrRtApp sym args) =
       _ =>
         case scalarPlanOf sym of
           Nothing => Nothing
-          Just plan => if length args /= irInlineArity (irRtSymText sym) then Nothing else genScalarOpW bud wrap st pool (firstOf plan) args
+          Just plan => if length args /= irInlineArity (irRtSymText sym) then Nothing else genScalarOpW bud st pool (firstOf plan) args
 -- 值形态的运行时叶子（`IrApp (IrRt sym) …`）：饱和度对齐后走同一份标量计划。
 -- `@vuna@prim_vecGet` 这类内建在 IR 里是值形态（`irInlineArity = 0`），arity 取
 -- `nativeRtValueArity`；不识别这一层会让父算子整棵回退到 `call rt_*`。
-genScalarIntoCore bud wrap st pool (app@(IrApp _ _ _)) =
+genScalarIntoCore bud st pool (app@(IrApp _ _ _)) =
   if bud <= 0 then
     Nothing
   else
@@ -1912,32 +1800,32 @@ genScalarIntoCore bud wrap st pool (app@(IrApp _ _ _)) =
       (IrRt sym, args) =>
         case scalarPlanOf sym of
           Nothing => Nothing
-          Just plan => if length args /= inlineArityOf sym then Nothing else genScalarOpW (bud - 1) wrap st pool (firstOf plan) args
+          Just plan => if length args /= inlineArityOf sym then Nothing else genScalarOpW (bud - 1) st pool (firstOf plan) args
       _ => Nothing
 -- `if b then 1 else 0` 就是 b（0/1）；作为标量实参时直接取值的计划，父算子继续内联。
-genScalarIntoCore bud wrap st pool (IrIf c t e) =
+genScalarIntoCore bud st pool (IrIf c t e) =
   case boolSelectModeOf t e of
     Just mode =>
-      case genScalarIntoCore bud wrap st pool c of
+      case genScalarIntoCore bud st pool c of
         Just (r, ins, restPool) => Just (r, append ins (boolSelectInstrs mode r), restPool)
         Nothing => Nothing
     Nothing => Nothing
-genScalarIntoCore _ _ _ _ _ = Nothing
+genScalarIntoCore _ _ _ _ = Nothing
 
-genScalarOpW : Int -> Bool -> FGen -> List Reg -> ScalarOp -> List Ir -> Maybe (Reg, List Instr, List Reg)
-genScalarOpW _ _ st pool (ScalarConst n) _ =
+genScalarOpW : Int -> FGen -> List Reg -> ScalarOp -> List Ir -> Maybe (Reg, List Instr, List Reg)
+genScalarOpW _ st pool (ScalarConst n) _ =
   case pool of
     r :: rest => Just (r, [IMov (OpReg r) (OpImm n)], rest)
     [] => Nothing
-genScalarOpW bud _ st pool (ScalarCmp cc) args =
+genScalarOpW bud st pool (ScalarCmp cc) args =
   if not (memReg Rax pool) then
     Nothing
   else
     case args of
       [a, b] =>
-        case genScalarIntoW (bud - 1) True st (dropReg Rax pool) a of
+        case genScalarIntoW (bud - 1) st (dropReg Rax pool) a of
           Just (rA, inA, poolA) =>
-            case genScalarIntoW (bud - 1) True st poolA b of
+            case genScalarIntoW (bud - 1) st poolA b of
               Just (rB, inB, rest) =>
                 let
                   res = scalarInstrs (ScalarCmp cc) rA rB
@@ -1945,16 +1833,16 @@ genScalarOpW bud _ st pool (ScalarCmp cc) args =
               Nothing => Nothing
           Nothing => Nothing
       _ => Nothing
-genScalarOpW _ _ st pool ScalarNatFromInt [IrInt n] =
+genScalarOpW _ st pool ScalarNatFromInt [IrInt n] =
   case pool of
     r :: rest => Just (r, [IMov (OpReg r) (OpImm (if n < 0 then 0 else n))], rest)
     [] => Nothing
-genScalarOpW bud _ st pool ScalarNatFromInt args =
+genScalarOpW bud st pool ScalarNatFromInt args =
   case args of
     [a] =>
       case pool of
         r :: rest =>
-          case genScalarIntoW (bud - 1) True st (r :: rest) a of
+          case genScalarIntoW (bud - 1) st (r :: rest) a of
             Just (r0, ins0, pool0) =>
               case pool0 of
                 s :: rest2 =>
@@ -1965,140 +1853,93 @@ genScalarOpW bud _ st pool ScalarNatFromInt args =
             Nothing => Nothing
         [] => Nothing
     _ => Nothing
--- 小非负常量乘：`a` 是 Nat（0 ≤ a ≤ maxInt），`c ≤ 4` 时 `a*c < 2^64`，无符号比较
--- `cmova` 就是完整的饱和判据；比通用 NatMul 的 `imul` OF + 二次夹取短。
-genScalarOpW bud wrap st pool ScalarNatMul [a, b] =
-  case natConstOf a of
-    Just c =>
-      case natMulSmall bud st pool c b of
-        Just p => Just p
-        Nothing => genScalarOpGeneric bud wrap st pool ScalarNatMul [a, b]
-    Nothing =>
-      case natConstOf b of
-        Just c =>
-          case natMulSmall bud st pool c a of
-            Just p => Just p
-            Nothing => genScalarOpGeneric bud wrap st pool ScalarNatMul [a, b]
-        Nothing => genScalarOpGeneric bud wrap st pool ScalarNatMul [a, b]
--- `band x 常量掩码`：掩码清掉高位（`0 ≤ m ≤ maxInt`），所以 x 不必先 wrap，
--- 结果也天然落在 `[0, m]` 里。
-genScalarOpW bud wrap st pool (ScalarBitOp "and") [a, IrInt m] =
-  if m >= 0 && m <= nativeMaxInt then
-    genScalarBinInto
-      bud
-      False
-      True
-      st
-      pool
-      a
-      (IrInt m)
-      (\rA, rB => (rA, [IBinReg "and" rA (OpReg rB)]))
+-- `band x 常量掩码`：掩码非负时清掉高位，结果天然落在 `[0, m]` 里。
+genScalarOpW bud st pool (ScalarBitOp "and") [a, IrInt m] =
+  if m >= 0 then
+    genScalarBinInto bud st pool a (IrInt m) (\rA, rB => (rA, [IBinReg "and" rA (OpReg rB)]))
   else
-    genScalarOpGeneric bud wrap st pool (ScalarBitOp "and") [a, IrInt m]
-genScalarOpW bud wrap st pool op args = genScalarOpGeneric bud wrap st pool op args
+    genScalarOpGeneric bud st pool (ScalarBitOp "and") [a, IrInt m]
+genScalarOpW bud st pool op args = genScalarOpGeneric bud st pool op args
 
--- | Nat 常量实参：字面量，或尚未折掉的 `natFromInt <literal>`。
-natConstOf : Ir -> Maybe Int
-natConstOf (IrInt n) = Just n
-natConstOf (IrRtApp (RtC RtNatFromInt) [IrInt n]) = Just (if n < 0 then 0 else n)
-natConstOf _ = Nothing
-
-natMulSmall : Int -> FGen -> List Reg -> Int -> Ir -> Maybe (Reg, List Instr, List Reg)
-natMulSmall bud st pool c a =
-  if c < 0 || c > 4 then
-    Nothing
-  else
-    case genScalarIntoW (bud - 1) True st pool a of
-      Nothing => Nothing
-      Just (r, ins, rest) =>
-        if c == 0 then
-          Just (r, append ins [IMov (OpReg r) (OpImm 0)], rest)
-        else if c == 1 then
-          Just (r, ins, rest)
-        else
-          case rest of
-            s :: rest2 => Just (r, append ins [IBinReg "imul" r (OpImm c), IMov (OpReg s) (OpImm nativeMaxInt), ICmp (OpReg r) (OpReg s), ICmov "cmova" r (OpReg s)], s :: rest2)
-            [] => Nothing
-
-genScalarOpGeneric : Int -> Bool -> FGen -> List Reg -> ScalarOp -> List Ir -> Maybe (Reg, List Instr, List Reg)
-genScalarOpGeneric _ _ st pool op [] =
+genScalarOpGeneric : Int -> FGen -> List Reg -> ScalarOp -> List Ir -> Maybe (Reg, List Instr, List Reg)
+genScalarOpGeneric _ st pool op [] =
   case pool of
     r :: rest =>
       let
         res = scalarInstrs op r r
       in Just (firstOf res, secondOf res, r :: rest)
     [] => Nothing
-genScalarOpGeneric bud wrap st pool op [a] =
+genScalarOpGeneric bud st pool op [a] =
   case pool of
     r :: rest =>
-      case genScalarIntoW (bud - 1) (childWrap op) st (r :: rest) a of
+      case genScalarIntoW (bud - 1) st (r :: rest) a of
         Just (r0, ins0, pool0) =>
           let
-            res = resOf (wrap && not (unarySkips st op a)) op r0 r0
+            res = resOf op r0 r0
           in Just (firstOf res, append ins0 (secondOf res), pool0)
         Nothing => Nothing
     [] => Nothing
-genScalarOpGeneric bud wrap st pool op [a, b] =
-  case genScalarBinOrdered bud wrap st pool op a b of
+genScalarOpGeneric bud st pool op [a, b] =
+  case genScalarBinOrdered bud st pool op a b of
     Just p => Just p
     Nothing => Nothing
-genScalarOpGeneric _ _ _ _ _ _ = Nothing
+genScalarOpGeneric _ _ _ _ _ = Nothing
 
 -- | 二元算子：先按源码顺序求值；寄存器池不够（通常是右侧的常数除法占住 rax/rdx）
 --   时改试「先右后左」。标量子树无副作用，换序只影响寄存器压力。
 --   改序与溢出都要花预算：预算用尽就只按源码顺序试一次，失败回退通用路径。
-genScalarBinOrdered : Int -> Bool -> FGen -> List Reg -> ScalarOp -> Ir -> Ir -> Maybe (Reg, List Instr, List Reg)
-genScalarBinOrdered bud wrap st pool op a b =
-  case genScalarBinLeftFirst bud wrap st pool op a b of
+genScalarBinOrdered : Int -> FGen -> List Reg -> ScalarOp -> Ir -> Ir -> Maybe (Reg, List Instr, List Reg)
+genScalarBinOrdered bud st pool op a b =
+  case genScalarBinLeftFirst bud st pool op a b of
     Just p => Just p
     Nothing =>
       if bud <= 0 || scalarDepthBudget - bud >= scalarRetryDepth || not (needsRax b) then
         Nothing
       else
-        case genScalarBinRightFirst bud wrap st pool op a b of
+        case genScalarBinRightFirst bud st pool op a b of
           -- 换序只在右侧真要占 rax、且在深度窗口内时才有收益；否则只是把同一棵大子树重扫一遍。
           Just p => Just p
-          Nothing => genScalarBinSpill bud wrap st pool op a b
+          Nothing => genScalarBinSpill bud st pool op a b
 
-genScalarBinLeftFirst : Int -> Bool -> FGen -> List Reg -> ScalarOp -> Ir -> Ir -> Maybe (Reg, List Instr, List Reg)
-genScalarBinLeftFirst bud wrap st pool op a b =
-  case genScalarIntoW (bud - 1) (childWrap op) st (pickFirst pool (needsRax b)) a of
+genScalarBinLeftFirst : Int -> FGen -> List Reg -> ScalarOp -> Ir -> Ir -> Maybe (Reg, List Instr, List Reg)
+genScalarBinLeftFirst bud st pool op a b =
+  case genScalarIntoW (bud - 1) st (pickFirst pool (needsRax b)) a of
     Just (rA, inA, poolA) =>
-      case genScalarIntoW (bud - 1) (childWrap op) st poolA b of
+      case genScalarIntoW (bud - 1) st poolA b of
         Just (rB, inB, restB) =>
           let
-            res = resOf (wrap && not (rangeSkips st op a b)) op rA rB
+            res = resOf op rA rB
           in Just (firstOf res, append inA (append inB (secondOf res)), rB :: restB)
         Nothing => Nothing
     Nothing => Nothing
 
-genScalarBinRightFirst : Int -> Bool -> FGen -> List Reg -> ScalarOp -> Ir -> Ir -> Maybe (Reg, List Instr, List Reg)
-genScalarBinRightFirst bud wrap st pool op a b =
-  case genScalarIntoW (bud - 1) (childWrap op) st (pickFirst pool (needsRax a)) b of
+genScalarBinRightFirst : Int -> FGen -> List Reg -> ScalarOp -> Ir -> Ir -> Maybe (Reg, List Instr, List Reg)
+genScalarBinRightFirst bud st pool op a b =
+  case genScalarIntoW (bud - 1) st (pickFirst pool (needsRax a)) b of
     Just (rB, inB, poolB) =>
-      case genScalarIntoW (bud - 1) (childWrap op) st poolB a of
+      case genScalarIntoW (bud - 1) st poolB a of
         -- 结果落在 rA；rB 已被消费。只把 rB 还给池，rA 仍被结果占着。
         Just (rA, inA, restA) =>
           let
-            res = resOf (wrap && not (rangeSkips st op a b)) op rA rB
+            res = resOf op rA rB
           in Just (firstOf res, append inB (append inA (secondOf res)), rB :: restA)
         Nothing => Nothing
     Nothing => Nothing
 
 -- | 两种求值顺序都放不下时：先把左值压栈，右值用完整寄存器池求值，再弹回一个空闲
 --   寄存器做运算。纯标量子树里没有调用/分配，栈上这个临时值不需要 GC 跟踪。
-genScalarBinSpill : Int -> Bool -> FGen -> List Reg -> ScalarOp -> Ir -> Ir -> Maybe (Reg, List Instr, List Reg)
-genScalarBinSpill bud wrap st pool op a b =
-  case genScalarIntoW (bud - 1) (childWrap op) st (pickFirst pool (needsRax b)) a of
+genScalarBinSpill : Int -> FGen -> List Reg -> ScalarOp -> Ir -> Ir -> Maybe (Reg, List Instr, List Reg)
+genScalarBinSpill bud st pool op a b =
+  case genScalarIntoW (bud - 1) st (pickFirst pool (needsRax b)) a of
     Just (rA, inA, poolA) =>
       let
         poolRight = pickFirst (rA :: poolA) (needsRax a)
-      in case genScalarIntoW (bud - 1) (childWrap op) st poolRight b of
+      in case genScalarIntoW (bud - 1) st poolRight b of
         Just (rB, inB, restB) =>
           case firstNotSame rB restB of
             Just rC =>
               let
-                res = resOf (wrap && not (rangeSkips st op a b)) op rC rB
+                res = resOf op rC rB
               in Just
                 (firstOf res, append inA (append [IPush rA] $ append inB $ append [IPop rC] $ secondOf res), rB :: restB)
             Nothing => Nothing
@@ -2109,44 +1950,8 @@ firstNotSame : Reg -> List Reg -> Maybe Reg
 firstNotSame _ [] = Nothing
 firstNotSame r (x :: rest) = if sameReg r x then firstNotSame r rest else Just x
 
--- | 子表达式能否省 wrap：加减乘是 mod 2^63 的运算，中间结果不必 wrap；位运算的
---   低 63 位也只取决于操作数低 63 位，操作数同样不必 wrap。其它算子要看高位，
---   操作数必须是已 wrap 的值。
-childWrap : ScalarOp -> Bool
-childWrap (ScalarWrap _) = False
-childWrap (ScalarBitOp _) = False
-childWrap ScalarBitNot = False
-childWrap _ = True
-
-resOf : Bool -> ScalarOp -> Reg -> Reg -> (Reg, List Instr)
-resOf True op a b = scalarInstrsNormalized op a b
-resOf False op a b = scalarInstrsNoWrap op a b
-
--- | 可证明结果已经规范化时，63-bit wrap 是 no-op（任何消费者都安全）。
---   * 加减乘：结果落在 `Int` 域内、且两个操作数都已归一化；
---   * 位运算：两个操作数都已归一化时，逐位结果也规范化（`band` 常量掩码由
---     [genScalarOpW] 单独处理：掩码清掉高位，结果天然落在 `[0, m]`）。
---   操作数没归一化时必须照常 wrap：否则 bit 63 会带着未规范化的符号位流到
---   比较 / 除法这些看高位的消费者。
-rangeSkips : FGen -> ScalarOp -> Ir -> Ir -> Bool
-rangeSkips st (ScalarWrap name) a b =
-  case wrapSym name of
-    Just sym =>
-      overflowFree sym (rangeOf st.fgRanges a) (rangeOf st.fgRanges b) && normOf st a && normOf st b
-    Nothing => False
-rangeSkips st (ScalarBitOp _) a b = normOf st a && normOf st b
-rangeSkips _ _ _ _ = False
-
--- | 一元算子的同一条判据：`bnot` 的操作数归一化时结果也归一化。
-unarySkips : FGen -> ScalarOp -> Ir -> Bool
-unarySkips st ScalarBitNot a = normOf st a
-unarySkips _ _ _ = False
-
-wrapSym : String -> Maybe String
-wrapSym "add" = Just "+"
-wrapSym "sub" = Just "-"
-wrapSym "imul" = Just "*"
-wrapSym _ = Nothing
+resOf : ScalarOp -> Reg -> Reg -> (Reg, List Instr)
+resOf op a b = scalarInstrs op a b
 
 -- | 守卫为真的分支：事实只对这个子树有效。
 withThen : FGen -> Ir -> FGen
@@ -2170,11 +1975,11 @@ withLetFacts : FGen -> List IrBinder -> Ir -> FGen
 withLetFacts st bs scrut = { st | fgRanges = append (factsLet st.fgRanges bs scrut) st.fgRanges }
 
 -- | 二元算子的求值：两个操作数按各自的口径求值，指令拼在一起。
-genScalarBinInto : Int -> Bool -> Bool -> FGen -> List Reg -> Ir -> Ir -> (Reg -> Reg -> (Reg, List Instr)) -> Maybe (Reg, List Instr, List Reg)
-genScalarBinInto bud wrapA wrapB st pool a b mk =
-  case genScalarIntoW (bud - 1) wrapA st (pickFirst pool (needsRax b)) a of
+genScalarBinInto : Int -> FGen -> List Reg -> Ir -> Ir -> (Reg -> Reg -> (Reg, List Instr)) -> Maybe (Reg, List Instr, List Reg)
+genScalarBinInto bud st pool a b mk =
+  case genScalarIntoW (bud - 1) st (pickFirst pool (needsRax b)) a of
     Just (rA, inA, poolA) =>
-      case genScalarIntoW (bud - 1) wrapB st poolA b of
+      case genScalarIntoW (bud - 1) st poolA b of
         Just (rB, inB, restB) =>
           let
             res = mk rA rB
@@ -2204,19 +2009,18 @@ genInlineRt st sym args =
       if length args /= inlineArityOf sym then
         Nothing
       else
-        case genScalarOpW scalarDepthBudget (not st.fgAllowDirty) st scalarRegs (firstOf plan) args of
+        case genScalarOpW scalarDepthBudget st scalarRegs (firstOf plan) args of
           Nothing => Nothing
           Just (r, instrs, _) => Just (if sameReg r Rax then instrs else append instrs [IMov (OpReg Rax) (OpReg r)], st)
 
 -- | 饱和加法用分支而不是 `cmov`：饱和是异常路径，分支预测命中时循环携带链只剩一次
---   `add`；`cmp` / `cmov` 版本把三次操作（add → cmp → cmov）串进累加器的关键路径。
---   饱和判据与标量计划一致（有符号 `>`）；Nat 值恒为非负 63-bit，两边都按有符号比较。
+--   `add`。两个操作数都是非负 Nat，和变负即表示超过 `Int.maxInt`。
 natAddBranch : FGen -> List Ir -> Maybe (List Instr, FGen)
 natAddBranch st [a, b] =
-  case genScalarIntoW scalarDepthBudget True st (pickFirst scalarRegs (needsRax b)) a of
+  case genScalarIntoW scalarDepthBudget st (pickFirst scalarRegs (needsRax b)) a of
     Nothing => Nothing
     Just (rA, inA, poolA) =>
-      case genScalarIntoW scalarDepthBudget True st poolA b of
+      case genScalarIntoW scalarDepthBudget st poolA b of
         Nothing => Nothing
         Just (rB, inB, _) =>
           let
@@ -2225,10 +2029,10 @@ natAddBranch st [a, b] =
             hot =
               [
                 IBinReg "add" rA (OpReg rB),
-                IMov (OpReg rB) (OpImm nativeMaxInt),
-                ICmp (OpReg rA) (OpReg rB),
-                IJcc "jle" l,
-                IMov (OpReg rA) (OpImm nativeMaxInt),
+                IMov (OpReg rB) (OpRip ".Lnat_max"),
+                ITest rA rA,
+                IJcc "jns" l,
+                IMov (OpReg rA) (OpReg rB),
                 ILabel l
               ]
             tail = if sameReg rA Rax then [] else [IMov (OpReg Rax) (OpReg rA)]
@@ -2660,19 +2464,13 @@ genExprAt fuel st isTail ir =
     case ir of
       IrVar b =>
         case lookupBinder b st.fgSlots of
-          Just slot =>
-            if isFloatBindBinder st b then
-              NOk (boxFloatSlot st slot, st)
-            else
-              let
-                instrs = loadSlot slot
-              in if memInt slot st.fgDirtySlots && not st.fgAllowDirty then NOk (append instrs [IBinReg "shl" Rax (OpImm 1), IBinReg "sar" Rax (OpImm 1)], st) else NOk (instrs, st)
+          Just slot => if isFloatBindBinder st b then NOk (boxFloatSlot st slot, st) else NOk (loadSlot slot, st)
           Nothing => internal "unbound runtime binder in native codegen"
       IrGlobal name =>
         case lookupDef st name of
           Nothing => internal "undefined global in native codegen: ${name}"
           Just d => if isCafDef d then NOk ([IMov (OpReg Rax) (OpRip (nativeCafCellLabel name))], st) else if irDefArity d == 0 then if isTail then NOk (tailCallSlotsInstrs (nativeFuncLabel name) [], st) else NOk ([ICall (nativeFuncLabel name)], st) else genValueClosure st (modulePathOf name) (nativeGlobalValueLabel name) (irDefArity d) (nativeFuncLabel name)
-      IrInt n => if n < 0 - 4611686018427387903 - 1 || n > 4611686018427387903 then unsupported "native target: integer literal outside the 63-bit range" else NOk ([IMov (OpReg Rax) (OpImm n)], st)
+      IrInt n => NOk ([IMov (OpReg Rax) (OpImm n)], st)
       IrStr s =>
         case poolLabelOf s st.fgPool of
           Nothing => internal "string literal missing from native pool"
@@ -3190,7 +2988,7 @@ genLamValue fuel st bs body =
       st1 = { st | fgNextLabel = idx + 1 }
       -- 闭包体自己的来参区由闭包 ABI 决定（`rdi` 是闭包自身，实参从 `rsi` 起）。
       lamRoom = nativeTailRoomBytes $ nativeStackArgCount arity $ length closureArgRegs
-      stBody = FGen st1.fgDefs st1.fgPool st1.fgFloats [] [] st1.fgFams 0 st1.fgNextLabel [] lamRoom st1.fgModule st1.fgOwner "" "" [] [] [] [] (filterKnown caps st.fgKnown) st1.fgReenter [] [] [] [] False st1.fgThreaded (binderRefsOf body) st1.fgObsSites st1.fgOwnerIdx st1.fgDefTbl st1.fgDefIdx
+      stBody = FGen st1.fgDefs st1.fgPool st1.fgFloats [] [] st1.fgFams 0 st1.fgNextLabel [] lamRoom st1.fgModule st1.fgOwner "" "" [] [] [] [] (filterKnown caps st.fgKnown) st1.fgReenter [] [] [] st1.fgThreaded (binderRefsOf body) st1.fgObsSites st1.fgOwnerIdx st1.fgDefTbl st1.fgDefIdx
     in nbind (bindCaptures stBody st.fgSlotCls caps 0) (
         \cp =>
           nbind (bindArgsGo body rbs 1 (secondOf cp)) (
@@ -3670,10 +3468,6 @@ hasNatBranch (Just _) _ = True
 hasNatBranch Nothing (Just _) = True
 hasNatBranch Nothing Nothing = False
 
--- | 槽里的值在当前位置已是规范形（跟 `genExpr (IrVar b)` 的归一化条件一致）。
-normalizedSlot : FGen -> Int -> Bool
-normalizedSlot st slot = not (memInt slot st.fgDirtySlots && not st.fgAllowDirty)
-
 -- | scrutinee 是已在标量槽里的变量时直接读那个槽：不再复制到新的 case 槽。
 natScrutSlot : FGen -> Ir -> Maybe Int
 natScrutSlot st (IrVar b) =
@@ -3681,7 +3475,7 @@ natScrutSlot st (IrVar b) =
     Nothing
   else
     case lookupBinder b st.fgSlots of
-      Just slot => if normalizedSlot st slot then Just slot else Nothing
+      Just slot => Just slot
       Nothing => Nothing
 natScrutSlot _ _ = Nothing
 
@@ -3691,7 +3485,7 @@ natPredSlot : FGen -> Ir -> Maybe Int
 natPredSlot st (IrVar b) =
   if binderReadCount (binderIdOf b) st.fgReads == 1 then
     case lookupBinder b st.fgSlots of
-      Just slot => if normalizedSlot st slot then Just slot else Nothing
+      Just slot => Just slot
       Nothing => Nothing
   else
     Nothing
@@ -4022,8 +3816,6 @@ genDefFunc defs defTbl defIdx recSet pools floats allocSet fams nextLabel thread
         []
         []
         []
-        []
-        False
         threaded
         (binderRefsOf body)
         obsSites
@@ -4072,7 +3864,7 @@ genDefFunc defs defTbl defIdx recSet pools floats allocSet fams nextLabel thread
                   stB = secondOf bp
                   loopP = freshLabel stB
                   loopLabel = firstOf loopP
-                  stLoop = { (secondOf loopP) | fgSelfLabel = nativeFuncLabel name, fgSelfLoop = loopLabel, fgSelfParams = slotsOfBinders rbs stB.fgSlots, fgSelfBinds = rbs, fgDirtySlots = slotsOfBinders (filter (\b => memInt (binderIdOf b) (Dirty.dirtyParamIds name rbs inner) && not (isFloatBindBinder stB b)) rbs) stB.fgSlots }
+                  stLoop = { (secondOf loopP) | fgSelfLabel = nativeFuncLabel name, fgSelfLoop = loopLabel, fgSelfParams = slotsOfBinders rbs stB.fgSlots, fgSelfBinds = rbs }
                 in nbind (genLoopBody (nativeFuelOfBody inner) stLoop inner name loopLabel) (
                     \q =>
                       let
@@ -4691,7 +4483,7 @@ startFunc printResult kind mainName runMainM handlers cafs needs obsSites siteCo
 -- List 桥接：strUnpack / strPack / strConcatMany / strSubstTemplate
 -- ---------------------------------------------------------------
 -- 复用变体对象表示：`[tag]` + 8 字节字段，按该族最大 arity 补齐。
--- List 的 `head` 是**未装箱**的 Int（native 的 63-bit 立即数）。
+-- List 的 `head` 是**未装箱**的 Int（native 的机器字立即数）。
 record NListDesc where
   nlNilTag : Int
   nlConsTag : Int

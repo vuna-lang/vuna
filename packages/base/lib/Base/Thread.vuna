@@ -101,7 +101,7 @@ export condBroadcast : {r : Row} -> Condvar -> Eff r Int
 condBroadcast c = raise (@vuna@prim_eff_condvarBroadcast c)
 
 -- ---------------------------------------------------------------
--- 原子单元（63-bit `Int`，顺序一致）
+-- 原子单元（64-bit `Int`，顺序一致）
 -- ---------------------------------------------------------------
 
 -- | 新建初值为 `v` 的原子单元。
@@ -116,7 +116,7 @@ atomicLoad a = raise (@vuna@prim_eff_atomicLoad a)
 export atomicStore : {r : Row} -> Atomic -> Int -> Eff r Int
 atomicStore a v = raise (@vuna@prim_eff_atomicStore a v)
 
--- | 原子加并返回旧值（按 `Int` 的 63-bit 语义回绕）。
+-- | 原子加并返回旧值（按 `Int` 的 64-bit 语义回绕）。
 export atomicFetchAdd : {r : Row} -> Atomic -> Int -> Eff r Int
 atomicFetchAdd a v = raise (@vuna@prim_eff_atomicFetchAdd a v)
 

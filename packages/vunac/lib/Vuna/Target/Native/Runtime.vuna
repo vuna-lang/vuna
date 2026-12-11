@@ -4,7 +4,7 @@
 -- （编译期 `NativeUnsupported`），不做「trap 兜底」。
 --
 -- 语义参考实现是 `Vuna.Target.Ocaml.Term` 的 `bi_*` / `dt_show_*` / `dtp_*` 模板：
---   * Int/Nat 是 63-bit 有符号；`+ - *` wrap，`/` 向零截断、除零 exit 2；
+--   * Int/Nat 是 64-bit 二进制补码机器字；`+ - *` 按 2^64 回绕，`/` 向零截断、除零 exit 2；
 --   * Bool 是 0/1；`&&`/`||` 的短路由 `Native.Module` 生成控制流，不在运行时；
 --   * Nat 的加法/乘法饱和到 max_int，减法下溢到 0；
 --   * String 是**指向长度头的指针**（`[p]` = 字节数，字节从 `p+8` 起），不可变，
@@ -328,46 +328,36 @@ nativeBss =
 -- ---------------------------------------------------------------
 -- 构架 helper（`rtFunc` / `rtRawFunc` 在 `Native.Abi`）
 -- ---------------------------------------------------------------
--- | 二元 Int 运算：wrap 回 63-bit。
--- | 63-bit 位运算（`and` / `or` / `xor`）：规范化对位运算封闭——两个 63-bit 符号扩展
---   值的按位结果仍是 63-bit 符号扩展值（bit63/bit62 的组合不会越界），所以不需要 wrap。
+-- | 二元 Int 运算：64-bit 二补码天然按 2^64 回绕。
 intBitBinary : String -> String -> NativeFunc
 intBitBinary name op = rtFunc name 0 [IMov (OpReg Rax) (OpReg Rdi), IBin op (OpReg Rsi)]
 
 intBinary : String -> String -> NativeFunc
-intBinary name op =
-  rtFunc
-    name
-    0
-    [IMov (OpReg Rax) (OpReg Rdi), IBin op (OpReg Rsi), IBin "shl" (OpImm 1), IBin "sar" (OpImm 1)]
+intBinary name op = rtFunc name 0 [IMov (OpReg Rax) (OpReg Rdi), IBin op (OpReg Rsi)]
 
 -- | 比较：Bool 结果 0/1。
 intCompare : String -> String -> NativeFunc
 intCompare name cond = rtFunc name 0 [ICmp (OpReg Rdi) (OpReg Rsi), ISetcc cond Rax, IMovzxAl]
 
--- | 位运算：63-bit 二进制补码（`Target.Ocaml.Term.bi_bit*` 的汇编实现）。
---   运行时入口的实参按约定已归一化；`and/or/xor` 只发逐位指令，`bitNot` 是
---   `xor -1`——按位结果对规范化封闭（非负 ↔ 负互换，结果仍在 63-bit 范围内），
---   所以都不需要再 wrap。
+-- | 位运算：64-bit 二进制补码；逐位指令，无需归一化。
 bitNotFn : NativeFunc
 bitNotFn = rtFunc "bit_not" 0 [IMov (OpReg Rax) (OpReg Rdi), IBin "xor" (OpImm (0 - 1))]
 
--- | `bitShl`：计数 `n < 0 || n >= 63` → 0；否则 `a lsl n`（再 wrap 回 63-bit）。
+-- | `bitShl`：计数 `n < 0 || n >= 64` → 0；否则 `a lsl n`。
 bitShlFn : NativeFunc
 bitShlFn =
   rtFunc
     "bit_shl"
     0
-    [ITest Rsi Rsi, IJcc "js" ".Lrt_bit_shl_zero", ICmp (OpReg Rsi) (OpImm 63), IJcc "jge" ".Lrt_bit_shl_zero", IMov (OpReg Rax) (OpReg Rdi), IMov (OpReg Rcx) (OpReg Rsi), IBinReg "shl" Rax (OpReg Rcx), IBin "shl" (OpImm 1), IBin "sar" (OpImm 1), IRet, ILabel ".Lrt_bit_shl_zero", IMov (OpReg Rax) (OpImm 0), IRet]
+    [ITest Rsi Rsi, IJcc "js" ".Lrt_bit_shl_zero", ICmp (OpReg Rsi) (OpImm 64), IJcc "jge" ".Lrt_bit_shl_zero", IMov (OpReg Rax) (OpReg Rdi), IMov (OpReg Rcx) (OpReg Rsi), IBinReg "shl" Rax (OpReg Rcx), IRet, ILabel ".Lrt_bit_shl_zero", IMov (OpReg Rax) (OpImm 0), IRet]
 
--- | `bitShr`：计数 `n < 0 || n >= 63` → 0；否则先把值按 63-bit 无符号展开再逻辑右移。
---   （bit 63 是 63-bit 值的符号扩展位；`shl`+`shr` 只清掉它，保留 bit 62）
+-- | `bitShr`：计数 `n < 0 || n >= 64` → 0；否则逻辑右移。
 bitShrFn : NativeFunc
 bitShrFn =
   rtFunc
     "bit_shr"
     0
-    [ITest Rsi Rsi, IJcc "js" ".Lrt_bit_shr_zero", ICmp (OpReg Rsi) (OpImm 63), IJcc "jge" ".Lrt_bit_shr_zero", IMov (OpReg R11) (OpReg Rdi), IBinReg "shl" R11 (OpImm 1), IBinReg "shr" R11 (OpImm 1), IMov (OpReg Rax) (OpReg R11), IMov (OpReg Rcx) (OpReg Rsi), IBinReg "shr" Rax (OpReg Rcx), IRet, ILabel ".Lrt_bit_shr_zero", IMov (OpReg Rax) (OpImm 0), IRet]
+    [ITest Rsi Rsi, IJcc "js" ".Lrt_bit_shr_zero", ICmp (OpReg Rsi) (OpImm 64), IJcc "jge" ".Lrt_bit_shr_zero", IMov (OpReg Rax) (OpReg Rdi), IMov (OpReg Rcx) (OpReg Rsi), IBinReg "shr" Rax (OpReg Rcx), IRet, ILabel ".Lrt_bit_shr_zero", IMov (OpReg Rax) (OpImm 0), IRet]
 
 -- | 把 rdi 当作 Nat 返回（恒等）。
 natToIntFn : NativeFunc
@@ -390,12 +380,12 @@ logEmitFn = rtFunc "log_emit" 0 [IMov (OpReg Rax) (OpImm 0)]
 -- Int 运算
 -- ---------------------------------------------------------------
 divFn : NativeFunc
--- `min_int / -1` 在 x86 上触发 #DE；OCaml 与 wasm 都返回 `min_int`。
+-- `min_int / -1` 在 x86 上触发 #DE；wasm 与 eval 都返回 `min_int`。
 divFn =
   rtFunc
     "div"
     0
-    [ITest Rsi Rsi, IJcc "jne" ".Lrt_div_ok", ICall (nativeRtLabel "trap_divzero"), ILabel ".Lrt_div_ok", ICmp (OpReg Rsi) (OpImm (-1)), IJcc "jne" ".Lrt_div_go", IMov (OpReg R11) (OpImm nativeMinInt), ICmp (OpReg Rdi) (OpReg R11), IJcc "jne" ".Lrt_div_go", IMov (OpReg Rax) (OpReg Rdi), IRet, ILabel ".Lrt_div_go", IMov (OpReg Rax) (OpReg Rdi), ICqo, IDiv Rsi, IBin "shl" (OpImm 1), IBin "sar" (OpImm 1)]
+    [ITest Rsi Rsi, IJcc "jne" ".Lrt_div_ok", ICall (nativeRtLabel "trap_divzero"), ILabel ".Lrt_div_ok", ICmp (OpReg Rsi) (OpImm (-1)), IJcc "jne" ".Lrt_div_go", IMov (OpReg R11) (OpImm 1), IBinReg "shl" R11 (OpImm 63), ICmp (OpReg Rdi) (OpReg R11), IJcc "jne" ".Lrt_div_go", IMov (OpReg Rax) (OpReg Rdi), IRet, ILabel ".Lrt_div_go", IMov (OpReg Rax) (OpReg Rdi), ICqo, IDiv Rsi]
 
 -- ---------------------------------------------------------------
 -- Nat 运算（饱和/夹取，照抄 OCaml 模板）
@@ -405,7 +395,7 @@ natAddFn =
   rtFunc
     "nat_add"
     0
-    [IMov (OpReg Rax) (OpReg Rdi), IMov (OpReg R11) (OpImm nativeMaxInt), IBinReg "sub" R11 (OpReg Rsi), ICmp (OpReg Rax) (OpReg R11), IJcc "jg" ".Lrt_nat_add_sat", IBin "add" (OpReg Rsi), IRet, ILabel ".Lrt_nat_add_sat", IMov (OpReg Rax) (OpImm nativeMaxInt)]
+    [IMov (OpReg Rax) (OpReg Rdi), IMov (OpReg R11) (OpImm (0 - 1)), IBinReg "shr" R11 (OpImm 1), IBinReg "sub" R11 (OpReg Rsi), ICmp (OpReg Rax) (OpReg R11), IJcc "jg" ".Lrt_nat_add_sat", IBin "add" (OpReg Rsi), IRet, ILabel ".Lrt_nat_add_sat", IMov (OpReg Rax) (OpImm (0 - 1)), IBinReg "shr" Rax (OpImm 1)]
 
 natSubFn : NativeFunc
 natSubFn =
@@ -419,7 +409,7 @@ natMulFn =
   rtFunc
     "nat_mul"
     0
-    [ICmp (OpReg Rdi) (OpImm 0), IJcc "jle" ".Lrt_nat_mul_zero", ICmp (OpReg Rsi) (OpImm 0), IJcc "jle" ".Lrt_nat_mul_zero", IMov (OpReg Rax) (OpImm nativeMaxInt), ICqo, IDiv Rsi, ICmp (OpReg Rdi) (OpReg Rax), IJcc "jg" ".Lrt_nat_mul_sat", IMov (OpReg Rax) (OpReg Rdi), IBin "imul" (OpReg Rsi), IRet, ILabel ".Lrt_nat_mul_sat", IMov (OpReg Rax) (OpImm nativeMaxInt), IRet, ILabel ".Lrt_nat_mul_zero", IMov (OpReg Rax) (OpImm 0)]
+    [ICmp (OpReg Rdi) (OpImm 0), IJcc "jle" ".Lrt_nat_mul_zero", ICmp (OpReg Rsi) (OpImm 0), IJcc "jle" ".Lrt_nat_mul_zero", IMov (OpReg Rax) (OpImm (0 - 1)), IBinReg "shr" Rax (OpImm 1), ICqo, IDiv Rsi, ICmp (OpReg Rdi) (OpReg Rax), IJcc "jg" ".Lrt_nat_mul_sat", IMov (OpReg Rax) (OpReg Rdi), IBin "imul" (OpReg Rsi), IRet, ILabel ".Lrt_nat_mul_sat", IMov (OpReg Rax) (OpImm (0 - 1)), IBinReg "shr" Rax (OpImm 1), IRet, ILabel ".Lrt_nat_mul_zero", IMov (OpReg Rax) (OpImm 0)]
 
 natDivFn : NativeFunc
 natDivFn =
@@ -440,7 +430,7 @@ natSuccFn =
   rtFunc
     "nat_succ"
     0
-    [IMov (OpReg Rax) (OpReg Rdi), IMov (OpReg R11) (OpImm nativeMaxInt), ICmp (OpReg Rax) (OpReg R11), IJcc "jge" ".Lrt_nat_succ_sat", IBin "add" (OpImm 1), IRet, ILabel ".Lrt_nat_succ_sat", IMov (OpReg Rax) (OpReg R11)]
+    [IMov (OpReg Rax) (OpReg Rdi), IMov (OpReg R11) (OpImm (0 - 1)), IBinReg "shr" R11 (OpImm 1), ICmp (OpReg Rax) (OpReg R11), IJcc "jge" ".Lrt_nat_succ_sat", IBin "add" (OpImm 1), IRet, ILabel ".Lrt_nat_succ_sat", IMov (OpReg Rax) (OpReg R11)]
 
 -- ---------------------------------------------------------------
 -- 字符串：堆分配与基本操作
@@ -540,15 +530,14 @@ strSubstringFn =
     32
     [IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rdx), IMov (OpReg Rax) (OpMem Rdx 0), IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg Rax), IMov (OpReg Rax) (OpReg Rdi), ICmp (OpReg Rax) (OpImm 0), IJcc "jge" ".Lrt_ssub_st_hi", IMov (OpReg Rax) (OpImm 0), ILabel ".Lrt_ssub_st_hi", ICmp (OpReg Rax) (OpMem Rbp (nativeSlotOff 1)), IJcc "jle" ".Lrt_ssub_st_ok", IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 1)), ILabel ".Lrt_ssub_st_ok", IMov (OpMem Rbp (nativeSlotOff 2)) (OpReg Rax), IMov (OpReg Rax) (OpReg Rsi), ICmp (OpReg Rax) (OpImm 0), IJcc "jge" ".Lrt_ssub_ln_hi", IMov (OpReg Rax) (OpImm 0), ILabel ".Lrt_ssub_ln_hi", IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 1)), IBinReg "sub" Rcx (OpMem Rbp (nativeSlotOff 2)), ICmp (OpReg Rax) (OpReg Rcx), IJcc "jle" ".Lrt_ssub_ln_ok", IMov (OpReg Rax) (OpReg Rcx), ILabel ".Lrt_ssub_ln_ok", IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg Rax), IMov (OpReg Rdi) (OpReg Rax), ICall (nativeRtLabel "str_alloc"), IMov (OpReg R11) (OpReg Rax), IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff 3)), IMov (OpMem R11 0) (OpReg Rdx), ILeaMem Rdi R11 8, IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff 0)), IBinReg "add" Rsi (OpImm 8), IBinReg "add" Rsi (OpMem Rbp (nativeSlotOff 2)), IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 3)), IRepMovsb, IMov (OpReg Rax) (OpReg R11), IRet]
 
--- | `strHash`：`h = h * 131 + c` 的满 63-bit 多项式（与 `dtp_strHash` 一致）。四字节一组按
---   `h*131^4 + b0*131^3 + b1*131^2 + b2*131 + b3` 推进，尾字节走单字节循环；最后 `shl 1` /
---   `sar 1` 归一到 63-bit 二补码。
+-- | `strHash`：`h = h * 131 + c` 的 64-bit 多项式。四字节一组按
+--   `h*131^4 + b0*131^3 + b1*131^2 + b2*131 + b3` 推进，尾字节走单字节循环。
 strHashFn : NativeFunc
 strHashFn =
   rtFunc
     "str_hash"
     0
-    [IMov (OpReg R8) (OpMem Rdi 0), ILeaMem Rsi Rdi 8, IMov (OpReg R9) (OpImm 0), ILabel ".Lrt_hash4_loop", ICmp (OpReg R8) (OpImm 4), IJcc "jb" ".Lrt_hash_tail", IMov32 Rax (OpMem Rsi 0), IMov (OpReg Rcx) (OpReg Rax), IBinReg "and" Rcx (OpImm 255), IBinReg "imul" Rcx (OpImm 2248091), IMov (OpReg Rdx) (OpReg Rax), IBinReg "shr" Rdx (OpImm 8), IBinReg "and" Rdx (OpImm 255), IBinReg "imul" Rdx (OpImm 17161), IBinReg "add" Rcx (OpReg Rdx), IMov (OpReg Rdx) (OpReg Rax), IBinReg "shr" Rdx (OpImm 16), IBinReg "and" Rdx (OpImm 255), IBinReg "imul" Rdx (OpImm 131), IBinReg "add" Rcx (OpReg Rdx), IBinReg "shr" Rax (OpImm 24), IBinReg "add" Rcx (OpReg Rax), IBinReg "imul" R9 (OpImm 294499921), IBinReg "add" R9 (OpReg Rcx), IBinReg "add" Rsi (OpImm 4), IBinReg "sub" R8 (OpImm 4), IJmp ".Lrt_hash4_loop", ILabel ".Lrt_hash_tail", ITest R8 R8, IJcc "jz" ".Lrt_hash_done", ILabel ".Lrt_hash_loop", IMovzx Rax (OpMem Rsi 0), IBinReg "imul" R9 (OpImm 131), IBinReg "add" R9 (OpReg Rax), IBinReg "add" Rsi (OpImm 1), IBinReg "sub" R8 (OpImm 1), IJcc "jnz" ".Lrt_hash_loop", ILabel ".Lrt_hash_done", IBinReg "shl" R9 (OpImm 1), IBinReg "sar" R9 (OpImm 1), IMov (OpReg Rax) (OpReg R9), IRet]
+    [IMov (OpReg R8) (OpMem Rdi 0), ILeaMem Rsi Rdi 8, IMov (OpReg R9) (OpImm 0), ILabel ".Lrt_hash4_loop", ICmp (OpReg R8) (OpImm 4), IJcc "jb" ".Lrt_hash_tail", IMov32 Rax (OpMem Rsi 0), IMov (OpReg Rcx) (OpReg Rax), IBinReg "and" Rcx (OpImm 255), IBinReg "imul" Rcx (OpImm 2248091), IMov (OpReg Rdx) (OpReg Rax), IBinReg "shr" Rdx (OpImm 8), IBinReg "and" Rdx (OpImm 255), IBinReg "imul" Rdx (OpImm 17161), IBinReg "add" Rcx (OpReg Rdx), IMov (OpReg Rdx) (OpReg Rax), IBinReg "shr" Rdx (OpImm 16), IBinReg "and" Rdx (OpImm 255), IBinReg "imul" Rdx (OpImm 131), IBinReg "add" Rcx (OpReg Rdx), IBinReg "shr" Rax (OpImm 24), IBinReg "add" Rcx (OpReg Rax), IBinReg "imul" R9 (OpImm 294499921), IBinReg "add" R9 (OpReg Rcx), IBinReg "add" Rsi (OpImm 4), IBinReg "sub" R8 (OpImm 4), IJmp ".Lrt_hash4_loop", ILabel ".Lrt_hash_tail", ITest R8 R8, IJcc "jz" ".Lrt_hash_done", ILabel ".Lrt_hash_loop", IMovzx Rax (OpMem Rsi 0), IBinReg "imul" R9 (OpImm 131), IBinReg "add" R9 (OpReg Rax), IBinReg "add" Rsi (OpImm 1), IBinReg "sub" R8 (OpImm 1), IJcc "jnz" ".Lrt_hash_loop", ILabel ".Lrt_hash_done", IMov (OpReg Rax) (OpReg R9), IRet]
 
 -- | `effectId`：FNV-1a 32 位、最后取低 30 位。与 `dtp_effectId` / wasm `$rt_effectId`
 --   逐字节一致（派发 id 必须三端相同）。
@@ -580,11 +569,7 @@ floatFromIntFn : NativeFunc
 floatFromIntFn = rtFunc "float_from_int" 0 (append [IXmmFromInt 0 Rdi] floatBox)
 
 intFromFloatFn : NativeFunc
-intFromFloatFn =
-  rtFunc
-    "int_from_float"
-    0
-    [IXmmLoad 0 (OpMem Rdi 0), IXmmToInt Rax 0, IBinReg "shl" Rax (OpImm 1), IBinReg "sar" Rax (OpImm 1)]
+intFromFloatFn = rtFunc "int_from_float" 0 [IXmmLoad 0 (OpMem Rdi 0), IXmmToInt Rax 0]
 
 floatBinFn : String -> String -> NativeFunc
 floatBinFn name op =
@@ -2320,13 +2305,10 @@ atomicStoreFn =
     "atomic_store"
     [IMov (OpReg Rax) (OpReg Rsi), IXchg64 (OpMem Rdi 0) Rax, IBinReg "xor" Rax (OpReg Rax), IRet]
 
--- | 无竞争快路径是一条 `lock xadd`；只有结果越过 63-bit 范围（回绕）时才进
---   `.Lrt_af_fix` 把内存里的值重新规范化。
+-- | 原子加：`lock xadd` 返回值（旧值），内存按 2^64 回绕。
 atomicFetchAddFn : NativeFunc
 atomicFetchAddFn =
-  rtRawFunc
-    "atomic_fetch_add"
-    [IMov (OpReg Rax) (OpReg Rsi), ILockXadd64 (OpMem Rdi 0) Rax, IMov (OpReg R8) (OpReg Rax), IMov (OpReg Rcx) (OpReg Rax), IBinReg "add" Rcx (OpReg Rsi), IMov (OpReg Rdx) (OpReg Rcx), IBinReg "shl" Rdx (OpImm 1), IBinReg "sar" Rdx (OpImm 1), ICmp (OpReg Rdx) (OpReg Rcx), IJcc "je" ".Lrt_af_done", ILabel ".Lrt_af_fix", IMov (OpReg Rax) (OpReg Rcx), ILockCmpxchg64 (OpMem Rdi 0) Rdx, IJcc "je" ".Lrt_af_done", IMov (OpReg Rcx) (OpReg Rax), IMov (OpReg Rdx) (OpReg Rcx), IBinReg "shl" Rdx (OpImm 1), IBinReg "sar" Rdx (OpImm 1), ICmp (OpReg Rdx) (OpReg Rcx), IJcc "jne" ".Lrt_af_fix", ILabel ".Lrt_af_done", IMov (OpReg Rax) (OpReg R8), IRet]
+  rtRawFunc "atomic_fetch_add" [IMov (OpReg Rax) (OpReg Rsi), ILockXadd64 (OpMem Rdi 0) Rax, IRet]
 
 atomicExchangeFn : NativeFunc
 atomicExchangeFn =

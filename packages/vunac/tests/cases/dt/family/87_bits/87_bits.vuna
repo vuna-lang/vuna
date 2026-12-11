@@ -1,5 +1,5 @@
 import Base
--- 位运算原语：63-bit 二进制补码；移位计数 n<0 || n>=63 时结果为 0。
+-- 位运算原语：64-bit 二进制补码；移位计数 n<0 || n>=64 时结果为 0。
 -- 本夹具被 interp 与编译产物共享 golden（.out）交叉验证。
 andV : Int
 andV = bitAnd 240 204

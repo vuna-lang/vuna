@@ -1,30 +1,30 @@
--- | 位运算：命名入口 + 32-bit 固定宽度包装。`Int` 是 63-bit 二进制补码；移位计数 `n < 0 || n >= 63` 时结果为 0，`shr` 是逻辑右移（高位补 0）。宽度策略留在库里、不进原语：SHA-256 / 编码 / 校验和这类算法用 `mask32` / `add32` / `rotr32` 表达固定 32-bit 算术。
+-- | 位运算：命名入口 + 32-bit 固定宽度包装。`Int` 是 64 位二进制补码；移位计数 `n < 0 || n >= 64` 时结果为 0，`shr` 是逻辑右移（高位补 0）。宽度策略留在库里、不进原语：SHA-256 / 编码 / 校验和这类算法用 `mask32` / `add32` / `rotr32` 表达固定 32-bit 算术。
 module Base.Data.Bits where
 
 import Core
 import Base.Class.Num
 
--- | 按位与（63-bit）。
+-- | 按位与（64-bit）。
 export band : Int -> Int -> Int
 band a b = bitAnd a b
 
--- | 按位或（63-bit）。
+-- | 按位或（64-bit）。
 export bor : Int -> Int -> Int
 bor a b = bitOr a b
 
--- | 按位异或（63-bit）。
+-- | 按位异或（64-bit）。
 export bxor : Int -> Int -> Int
 bxor a b = bitXor a b
 
--- | 按位取反（63-bit）：`bnot x = -x - 1`。
+-- | 按位取反（64-bit）：`bnot x = -x - 1`。
 export bnot : Int -> Int
 bnot a = bitNot a
 
--- | 左移（63-bit，低位补 0）；计数越界返回 0。
+-- | 左移（64-bit，低位补 0）；计数越界返回 0。
 export shl : Int -> Int -> Int
 shl a n = bitShl a n
 
--- | 逻辑右移（63-bit，高位补 0）；计数越界返回 0。
+-- | 逻辑右移（64-bit，高位补 0）；计数越界返回 0。
 export shr : Int -> Int -> Int
 shr a n = bitShr a n
 
@@ -36,7 +36,7 @@ mask32 x = band x 4294967295
 export mask8 : Int -> Int
 mask8 x = band x 255
 
--- `x < 2^32` 时 `x << 31` 越过 63-bit 范围，由随后的 `mask32` 截回低 32 位。
+-- `x < 2^32` 时 `x << 31` 会越过 bit 31，由随后的 `mask32` 截回低 32 位。
 -- | 32-bit 左移（先移位再取低 32 位）。
 export shl32 : Int -> Int -> Int
 shl32 x n = mask32 (shl x n)

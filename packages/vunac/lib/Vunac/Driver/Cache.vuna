@@ -376,7 +376,7 @@ cachedProgramIssue (CachedProgram datas defs globals insts classes _) =
 export frozenMetaStride : Int
 frozenMetaStride = 1073741824
 
--- | 模块名 → 冻结段基（0 .. 2^32-1）：`digestIntOf` 是 SHA-256 的 63-bit 派生键。
+-- | 模块名 → 冻结段基（0 .. 2^32-1）：`digestIntOf` 是 SHA-256 的 62-bit 派生键。
 export frozenMetaSalt : String -> Int
 frozenMetaSalt modName =
   Vunac.Base.Hash.digestIntOf "vuna.frozen-erase|${modName}" / frozenMetaStride

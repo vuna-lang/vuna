@@ -9,14 +9,15 @@ ABI、栈帧与优化 pass 见 [native.md](native.md)；IR 契约见 [../compile
 `Native.Runtime` 按 `Ir.RuntimeContract` 契约的**符号名**实现子集；语义参考实现是
 `Vuna.Target.Ocaml.Term` 的 `bi_*` / `dt_show_*` / `dtp_*` 模板，不重新定义语义：
 
-- `Int`：`add/sub/mul/div`（63-bit wrap；除零 trap）；`bit_and/bit_or/bit_xor/bit_not/
-  bit_shl/bit_shr`（63-bit 语义；移位计数 `n < 0 || n >= 63` → 0，`bit_shr` 保留 bit 62）；
+- `Int`：`add/sub/mul/div`（按 2^64 回绕；除零 trap、`min_int / -1` 回绕）；`bit_and/bit_or/
+  bit_xor/bit_not/bit_shl/bit_shr`（64-bit 语义；移位计数 `n < 0 || n >= 64` → 0，`bit_shr`
+  是逻辑右移）；
   比较返回 0/1。
 - `Nat`：饱和加法 / 乘法、下溢到 0 的减法、除零 trap、`natToInt` / `natFromInt` / `natSucc`。
 - `String`：`str_alloc`（bump 分配，含长度头）、`str_concat`、`str_eq` / `str_neq`（先比长度，
   再走 `bytes_eq`：8 字节字比较 + 字节尾部）、`str_compare`（公共前缀按 `min(len)` 走
   `bytes_cmp`，相同再比长度）、`str_length`、`str_at`（越界 -1）、`str_substring`（`start` /
-  `len` 夹取到 `[0, n]`）、`str_hash`（`h*131+c` 的满 63-bit 多项式）、`str_from_int`（含负
+  `len` 夹取到 `[0, n]`）、`str_hash`（`h*131+c` 的 64-bit 多项式）、`str_from_int`（含负
   号）、`show_str`（引号 + `\"` `\\` `\n` `\t` `\r` 转义）。
 - 调试 / 失败：`debug_on`（恒 0）、`debug_line`（1 参返回 0）、`assert`（成功返回 value，失败
   走 `trap_assert`）、`prim_fail` / `todo`、`trap_msg` / `trap_assert` / `trap_todo`。失败路径
@@ -310,7 +311,7 @@ native 后端不依赖 libc：平台面（`Native.Pal`）的 syscall 号、站�
   所以它是一个 **nolibc 级垫片**，不是「重写 libc」；缺的 libc 面（`printf` 格式引擎、locale、
   浮点格式化、完整 math、`dlopen`、pthread / TLS、`getaddrinfo`）不需要——值表示由 codegen
   定义，格式化在 `Base.Data.*` 库里。
-- **买到的**：表示权归编译器（63-bit Int、长度头字符串、闭包布局、块头 + 段链表、保守 GC 的
+- **买到的**：表示权归编译器（64-bit Int、长度头字符串、闭包布局、块头 + 段链表、保守 GC 的
   死槽清零全部由 codegen 与运行时决定）；静态零依赖单文件 ELF
   （`cc -static -nostdlib -no-pie`）；TCB 收窄（信任面 = 内核 + 生成的 `.s`）；产物可审查
   （`.s` 文件集逐字节确定，是三端对拍与自举 fixed point 的前提）。

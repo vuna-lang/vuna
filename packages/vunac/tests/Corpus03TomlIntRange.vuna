@@ -11,13 +11,13 @@ import Vunac.Frontend.Toml
 
 maxOk : Bool
 maxOk =
-  case parseTomlAt "t" "x = 4611686018427387903\n" of
+  case parseTomlAt "t" "x = 9223372036854775807\n" of
     OkC _ => True
     ErrC _ => False
 
 overflow : Bool
 overflow =
-  case parseTomlAt "t" "x = 4611686018427387904\n" of
+  case parseTomlAt "t" "x = 9223372036854775808\n" of
     ErrC _ => True
     OkC _ => False
 

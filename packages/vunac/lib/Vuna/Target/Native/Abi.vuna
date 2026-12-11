@@ -9,7 +9,7 @@
 --   * 名字由 Vuna 全限定名派生，转义成 `[A-Za-z0-9_]`，不按位置编号。
 --
 -- 值表示：
---   * `Int` / `Nat` 是 63-bit 有符号；
+--   * `Int` / `Nat` 是 64-bit 二进制补码机器字（`Nat` 恒为非负，饱和在 `Int.maxInt`）；
 --   * `String` 值是**指向长度头的指针**：`[ptr]` = 字节数（i64），`[ptr+8 ..]` = 字节；
 --     字符串不可变，所有构造都分配新对象；
 --   * 堆对象前有一个 8 字节块头 `[size | flags]`（见下），指针指向块头之后的 payload；
@@ -77,13 +77,13 @@ nativeStackPadBytes k = if k - k / 2 * 2 == 1 then 8 else 0
 export nativeTailRoomBytes : Int -> Int
 nativeTailRoomBytes k = 8 * k + nativeStackPadBytes k
 
--- | 63-bit 有符号的上界（与 OCaml `max_int` / `irNatChainMax` 一致）。
+-- | `Int` 的最大值（64 位二进制补码：`2^63 - 1`）。
 export nativeMaxInt : Int
-nativeMaxInt = 4611686018427387903
+nativeMaxInt = Int.maxInt
 
--- | 同上界对应的下界（`min_int = -2^62`；字面量上界是 `2^62-1`，因此写成 `-max - 1`）。
+-- | `Int` 的最小值（`-2^63`）。
 export nativeMinInt : Int
-nativeMinInt = -4611686018427387903 - 1
+nativeMinInt = Int.minInt
 
 -- | 寄存器身份：槽里没有 `Eq Reg`，渲染文本即身份。
 export sameReg : Reg -> Reg -> Bool

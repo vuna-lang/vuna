@@ -291,7 +291,7 @@ export parseHeaderSourceWith : Int -> String -> String -> Check SourceHeader
 parseHeaderSourceWith budget0 file source =
   headerAttempts (if budget0 <= 0 then 1 else budget0) 64 file source
 
--- 第三参 `remaining` 是预算翻倍的次数上限（63-bit 长度最多 62 次）：终止性走
+-- 第三参 `remaining` 是预算翻倍的次数上限（固定宽度长度最多 63 次）：终止性走
 -- 严格递减的计数，不依赖 `budget * 2` 的算术推理。
 headerAttempts : Int -> Int -> String -> String -> Check SourceHeader
 headerAttempts budget remaining file source =

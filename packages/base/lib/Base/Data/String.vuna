@@ -221,9 +221,9 @@ parseIntOr d s =
     Nothing => d
     Just n => n
 
--- | 内部：`min_int`（没有 `-2^62` 的字面量，用减法构造）。
+-- | 内部：`minInt`（结构化常量，随宿主宽度取得当前下界）。
 _minInt : Int
-_minInt = 0 - 4611686018427387903 - 1
+_minInt = minInt
 
 -- | 内部：逐位累加非负十进制数；超过 max_int 或遇到非数字给 `Nothing`。
 _digitsToInt : String -> Int -> Int -> Int -> Int -> Maybe Int
@@ -240,7 +240,7 @@ _digitsToInt s i n acc fuel =
     else
       let
         d = c - 48
-      in if acc > (4611686018427387903 - d) / 10 then Nothing else _digitsToInt s (i + 1) n (acc * 10 + d) (fuel - 1)
+      in if acc > (maxInt - d) / 10 then Nothing else _digitsToInt s (i + 1) n (acc * 10 + d) (fuel - 1)
 
 -- | 内部：逐位累加负数（`acc` 保持负号）；低于 min_int 或遇到非数字给 `Nothing`。
 _digitsToNegInt : String -> Int -> Int -> Int -> Int -> Maybe Int
@@ -274,7 +274,7 @@ instance Ord String where
   (>) x y = x > y
   (>=) x y = x >= y
 
--- 哈希：String 用 `hashStr`（intrinsic `strHash` 的满 63-bit 多项式再做 avalanche）。
+-- 哈希：String 用 `hashStr`（intrinsic `strHash` 的 64-bit 多项式再做 avalanche）。
 instance Hashable String where
   hash s = hashStr s
 

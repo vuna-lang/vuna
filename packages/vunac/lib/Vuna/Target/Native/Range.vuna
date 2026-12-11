@@ -1,15 +1,11 @@
 -- native 后端的整数范围信息。
 --
--- 目的只有一个：在**不改变语义**的前提下，省掉可证明多余的 63-bit wrap 与符号修正
--- 移位。区间是 `Int` 域内的上近似（`[-2^62, 2^62-1]`），「不知道」就是全域——不需要
--- 单独的 Top 构造子。任何一步算不准都退回全域，只会少优化，不会错优化。
+-- 目的：在不改变语义的前提下，给非负性判断与常量除法挑更短的序列。区间是 `Int` 域内的
+-- 上近似（`[-2^63, 2^63-1]`），「不知道」就是全域——不需要单独的 Top 构造子。任何一步
+-- 算不准都退回全域，只会少优化，不会错优化。
 --
--- 两条使用口径（不要混为一谈）：
---
---   * **上下文消除**（`Native.Module` 的延时 wrap）：中间值只被 mod 2^63 的运算或低位
---     掩码消费，值可以暂时不规范化；
---   * **证明消除**（本模块 + `overflowFree`）：结果可证明落在 `Int` 域内，wrap 本身就是
---     no-op，值仍然规范化，所以对任何消费者（包括 `cmp`、除法）都安全。
+-- 消费口径：`nonNegative` 让 `x / 2^k` 在已知非负时只发一条 `shr`；`overflowFree` 是
+-- 独立的溢出判定 helper，codegen 不再用它省 wrap（64 位算术本身按 2^64 回绕）。
 --
 -- 边界：只 import Base 与 `Native.Abi`；不依赖 codegen，便于单测。
 module Vuna.Target.Native.Range where
@@ -28,7 +24,7 @@ export fullRange : (Int, Int)
 fullRange = (nativeMinInt, nativeMaxInt)
 
 -- ---------------------------------------------------------------
--- 饱和算术（编译器自身也是 63-bit，不能直接乘加）
+-- 饱和算术（编译器自身的 Int 也会回绕，不能直接乘加）
 -- ---------------------------------------------------------------
 export satAdd : Int -> Int -> Int
 satAdd a b =
@@ -114,20 +110,33 @@ lookupRange : Int -> List (Int, Int, Int) -> (Int, Int)
 lookupRange _ [] = fullRange
 lookupRange id ((k, lo, hi) :: rest) = if k == id then (lo, hi) else lookupRange id rest
 
+-- | 区间传播只在**不溢出**时保留；一旦 `+ - *` 可能越过 `Int` 域，结果按 2^64 回绕，
+--   区间就不再是保守上近似，必须退回全域（否则 `nonNegative` 会把回绕后的负数当非负）。
 addRanges : (Int, Int) -> (Int, Int) -> (Int, Int)
-addRanges (al, ah) (bl, bh) = (satAdd al bl, satAdd ah bh)
+addRanges a b =
+  if overflowFree "+" a b then
+    (satAdd (firstOf a) (firstOf b), satAdd (secondOf a) (secondOf b))
+  else
+    fullRange
 
 subRanges : (Int, Int) -> (Int, Int) -> (Int, Int)
-subRanges (al, ah) (bl, bh) = (satSub al bh, satSub ah bl)
+subRanges a b =
+  if overflowFree "-" a b then
+    (satSub (firstOf a) (secondOf b), satSub (secondOf a) (firstOf b))
+  else
+    fullRange
 
 mulRanges : (Int, Int) -> (Int, Int) -> (Int, Int)
-mulRanges (al, ah) (bl, bh) =
-  let
-    p1 = satMul al bl
-    p2 = satMul al bh
-    p3 = satMul ah bl
-    p4 = satMul ah bh
-  in (minInt2 (minInt2 p1 p2) (minInt2 p3 p4), maxInt2 (maxInt2 p1 p2) (maxInt2 p3 p4))
+mulRanges a b =
+  if overflowFree "*" a b then
+    let
+      p1 = satMul (firstOf a) (firstOf b)
+      p2 = satMul (firstOf a) (secondOf b)
+      p3 = satMul (secondOf a) (firstOf b)
+      p4 = satMul (secondOf a) (secondOf b)
+    in (minInt2 (minInt2 p1 p2) (minInt2 p3 p4), maxInt2 (maxInt2 p1 p2) (maxInt2 p3 p4))
+  else
+    fullRange
 
 clampNonNeg : (Int, Int) -> (Int, Int)
 clampNonNeg (lo, hi) = (maxInt2 0 lo, maxInt2 0 hi)

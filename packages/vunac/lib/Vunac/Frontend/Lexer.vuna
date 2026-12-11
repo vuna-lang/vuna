@@ -18,6 +18,7 @@ module Vunac.Frontend.Lexer where
 
 import Base
 import Base.Data.Bits as Bits
+import Base.Data.Int as Int
 import Base.Data.List as List
 import Base.Data.String as String
 import Vunac.Base.Check
@@ -474,13 +475,13 @@ identEnd fuel source off =
     OkC off
   else if isIdentChar (strAt source off) then identEnd (fuel - 1) source (off + 1) else OkC off
 
--- 63 位宿主 int 的上界（2^62 - 1）。字面量累加超过它就无法表示：在词法期报
--- `LX_IntLiteralOutOfRange`，不再让 `acc * 10 + d` 静默回绕成小值或负数。
+-- | `Int` 字面量的上界（`Int.maxInt`）。字面量累加超过它就无法表示：在词法期报
+--   `LX_IntLiteralOutOfRange`，不再让 `acc * 10 + d` 静默回绕成小值或负数。
 export maxIntLiteral : Int
-maxIntLiteral = 4611686018427387903
+maxIntLiteral = Int.maxInt
 
 -- 十进制字面量的累加。每位先判「再乘 10 加 d 是否会超出 maxIntLiteral」，越界即报错；
--- 因此 `4611686018427387903` 仍合法，`...904` 起报 `LX_IntLiteralOutOfRange`。
+-- 因此 `9223372036854775807` 仍合法，`...808` 起报 `LX_IntLiteralOutOfRange`。
 export collectInt : Int -> Chars -> Int -> Check (Int, Chars)
 collectInt fuel cs acc =
   case intLiteralEnd fuel cs.charsSource cs.charsOffset cs.charsLineCol cs.charsOffset acc of

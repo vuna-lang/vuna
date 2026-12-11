@@ -85,9 +85,15 @@ main =
     ++ ","
     ++ showMaybeInt (String.parseInt "4611686018427387904")
     ++ ","
+    ++ showMaybeInt (String.parseInt "9223372036854775807")
+    ++ ","
+    ++ showMaybeInt (String.parseInt "9223372036854775808")
+    ++ ","
     ++ strFromInt (String.parseIntOr 5 "oops")
     ++ "|natp="
     ++ showMaybeNat (String.parseNat "42")
     ++ ","
     ++ showMaybeNat (String.parseNat "-1")
     ++ "," ++ showMaybeNat (String.parseNat "4611686018427387904")
+    ++ "," ++ showMaybeNat (String.parseNat "9223372036854775807")
+    ++ "," ++ showMaybeNat (String.parseNat "9223372036854775808")

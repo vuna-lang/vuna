@@ -7,13 +7,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-/* vuna Int 是 63 位二进制补码（与 OCaml int 相同），先按 2^64 运算再符号扩展到 63 位。 */
-static int64_t wrap63(uint64_t u) {
-  const uint64_t mask = (UINT64_C(1) << 63) - 1;
-  u &= mask;
-  if (u & (UINT64_C(1) << 62)) u |= ~mask;
-  return (int64_t)u;
-}
+/* vuna Int 是 64 位二进制补码；C 侧用 -fwrapv 做同样的 2^64 回绕。 */
+static int64_t wrap64(uint64_t u) { return (int64_t)u; }
 
 typedef struct Node {
   int64_t value;
@@ -41,12 +36,12 @@ static Node *build_range(int64_t n) {
 /* 非尾递归求和。 */
 static int64_t list_sum(const Node *xs) {
   if (!xs) return 0;
-  return wrap63((uint64_t)xs->value + (uint64_t)list_sum(xs->next));
+  return wrap64((uint64_t)xs->value + (uint64_t)list_sum(xs->next));
 }
 
 /* foldl (fun acc x -> acc + x) acc xs。 */
 static int64_t foldl(const Node *xs, int64_t acc) {
-  for (; xs; xs = xs->next) acc = wrap63((uint64_t)acc + (uint64_t)xs->value);
+  for (; xs; xs = xs->next) acc = wrap64((uint64_t)acc + (uint64_t)xs->value);
   return acc;
 }
 
@@ -76,7 +71,7 @@ int main(int argc, char **argv) {
 
   int64_t s = list_sum(xs);
   int64_t f = foldl(doubled, 0);
-  int64_t out = wrap63((uint64_t)s + (uint64_t)f + (uint64_t)n);
+  int64_t out = wrap64((uint64_t)s + (uint64_t)f + (uint64_t)n);
   printf("%" PRId64 "\n", out);
   return 0;
 }

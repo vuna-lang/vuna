@@ -870,7 +870,7 @@ indexOfName n (p :: rest) = if firstOf p == n then secondOf p else indexOfName n
 --   守卫变成 `m <= -K`，自调用仍是 `m - 1`，循环里不再每轮重算 `n - K`。
 --   判据：`n` 在函数体里恰好出现三次（守卫、`n - K`、自调用实参 `n - 1`），
 --   `K > 1`，且每个调用方的函数体里只引用这个定义一次（直接饱和调用，实参是非负字面量）。
---   入口实参限制为字面量，保证 `n - K` 不会在 63-bit 边界上回绕。
+--   入口实参限制为字面量，保证 `n - K` 不会在 64-bit 边界上回绕。
 record LsrPlan where
   lsrName : String
   lsrArity : Int
@@ -1326,7 +1326,7 @@ simplifyIr (IrConcatMany parts) = IrConcatMany (map simplifyIr parts)
 simplifyIr ir = ir
 
 -- | 常量折叠加结合：`(x + a) + b -> x + (a+b)`，`(x - a) - b -> x - (a+b)`；
---   字面量对直接算。三者在 63-bit 模语义下等价；用于把尾内联带进来的常量链压成一条。
+--   字面量对直接算。三者在模 2^64 语义下等价；用于把尾内联带进来的常量链压成一条。
 foldAdd : Ir -> Ir -> Ir
 foldAdd (IrRtApp (RtC RtAdd) [x, IrInt a]) (IrInt b) = IrRtApp (RtC RtAdd) [x, IrInt (a + b)]
 foldAdd (IrInt a) (IrInt b) = IrInt (a + b)

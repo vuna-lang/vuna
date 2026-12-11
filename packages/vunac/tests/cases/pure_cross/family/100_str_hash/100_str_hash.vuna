@@ -1,4 +1,4 @@
--- `hashStr` 的满 63-bit 值锁在三端：短串覆盖公式边界，长串与 UTF-8 覆盖整串/字节口径。
+-- `hashStr` 的 64-bit 值锁在三端：短串覆盖公式边界，长串与 UTF-8 覆盖整串/字节口径。
 import Base
 import Base.Class.Hashable
 import Base.Effect.Console

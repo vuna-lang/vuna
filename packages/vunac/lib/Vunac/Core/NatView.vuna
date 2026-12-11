@@ -7,6 +7,7 @@
 module Vunac.Core.NatView where
 
 import Base
+import Base.Data.Int as Int
 import Vunac.Core.Term
 import Vunac.Base.Intrinsics
 
@@ -60,7 +61,7 @@ natCtorOf NatStuck = Nothing
 -- `TNat` 直接返回；源码能写出的开放链（`Succ` 构造子应用 / 应用脊）沿链折回。
 -- 这是 `Core.Nat` 唯一的该项实现，Lowering / 擦除检查 / 终止性输入共用。
 natLiteralMax : Int
-natLiteralMax = 4611686018427387903
+natLiteralMax = Int.maxInt
 
 natLiteralNext : Int -> Int
 natLiteralNext n = if n >= natLiteralMax then natLiteralMax else n + 1

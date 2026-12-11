@@ -35,8 +35,8 @@
   这些读数**只记录、不参与 `--check` 门禁**，零 GC 子集另由 nightly 的
   `checks.vuna-zero-gc-steady` 判定。
 - C 对照用 `-O2` 编译，N 从 argv 读（sidecar 的 `n=`，可含多个参数），避免 GCC 把常量
-  循环折成闭式；vuna / OCaml 侧用字面量 N。`vuna Int` 是 **63 位**补码（同 OCaml），
-  输出依赖回绕的用例在 C 侧按 63 位模拟并配 `cc_flags=-fwrapv`。
+  循环折成闭式；vuna / OCaml 侧用字面量 N。`vuna Int` 是 **64 位**补码，
+  输出依赖回绕的用例在 C 侧配 `cc_flags=-fwrapv`（同为 2^64 回绕）。
 - `--target ocaml|native|wasm|both|compare|all` 选择被测后端（默认 `ocaml`；`compare` = ocaml + native）；`--no-c-ref` 关闭 C 对照
 - `--alloc-top` 对 native 额外做一次 `--obs-sample` 归因构建：运行后汇总
   `alloc <def>=<count>` 到 JSON 的 `alloc_top`（不影响计时样本），终端打印 top-5。

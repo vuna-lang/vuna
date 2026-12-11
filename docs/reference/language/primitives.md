@@ -62,42 +62,43 @@
 
 ## Int
 
-- 表示：宿主 OCaml `int`，**固定 63 位**：`max_int = 4611686018427387903`、
-  `min_int = -4611686018427387904`。类型层没有宽度 / 区间信息，`Int` 就是 `Type`。
+- 表示：**固定 64 位二进制补码**机器字：`max_int = 9223372036854775807`、
+  `min_int = -9223372036854775808`。类型层没有宽度 / 区间信息，`Int` 就是 `Type`；`Nat` 是
+  `Int` 的非负子集（`0..max_int`，见下）。
 - 算术：`+` `-` `*` 在溢出时按**二进制补码回绕**（`max_int + 1 = min_int`），不报错、不饱和、
   不提升为大整数。**无大整数计划**。`+ - * /` 是 `Core` 的 `Num` class 方法的中缀写法，`Int`
   实例的方法体由精化器特化回 `bi_*` 内建原语；数值语义不变。
 - `/`：整数除法向零截断；`a / 0` 在产物运行期抛宿主 `Failure "division by zero"`（runtime
   `bi_div` 显式检查），未捕获时由运行时报告器输出 `vuna: runtime error: ...` 并以 2 退出；
   `min_int / -1` 回绕成 `min_int`，不报错。
-- 字面量：十进制数字序列；累加超出 63 位可表示范围即报 `LX_IntLiteralOutOfRange`（不再回绕）。
+- 字面量：十进制数字序列；累加超出 `max_int` 即报 `LX_IntLiteralOutOfRange`（不再回绕）。
   没有一元负号参与字面量：负数写 `0 - n`；`min_int` 的绝对值超出可表示字面量，写
-  `0 - 4611686018427387903 - 1`。
+  `0 - 9223372036854775807 - 1`。
 - 比较：`==` `/=` `<` `<=` `>` `>=` 返回 canonical `Bool`。
 
 ### 位运算原语
 
 - 名字（可见）：`bitAnd` / `bitOr` / `bitXor` / `bitNot` / `bitShl` / `bitShr`。
-- **语义按 63-bit 二进制补码**（与 `Int` 的表示一致；这是语言契约，不是实现细节——内容寻址
-  要求跨后端逐字节一致，所以 wasm 后端也按 63-bit 模拟）：`bitNot x = -x - 1`；`bitShl` 低位
+- **语义按 64-bit 二进制补码**（与 `Int` 的表示一致；这是语言契约，不是实现细节——内容寻址
+  要求跨后端逐字节一致，所以 wasm 后端也按 64-bit 实现）：`bitNot x = -x - 1`；`bitShl` 低位
   补 0；`bitShr` 是**逻辑**右移（高位补 0）。
-- **移位计数越界返回 0**：`n < 0 || n >= 63` ⇒ 结果 0（OCaml 原生越界移位是未定义行为，不
+- **移位计数越界返回 0**：`n < 0 || n >= 64` ⇒ 结果 0（原生越界移位是未定义行为，不
   暴露给用户）。
 - 没有 `bitRor` 原语：32-bit 固定宽度算术（`mask8` / `mask32` / `add32` / `rotr32` /
   `rol32` / `shl32` / `shr32`）在 `Base.Data.Bits` 库层；宽度策略留在库里，不进原语。
 - 没有运算符形式（`&` / `|` / `^` / `<<` / `>>`）：需要时用命名函数，或自己声明 `infixl`。
 - 核心求值与 runtime 同语义（`Core.Eval.primReduce` 委托给同名原语；codegen 生成
-  `bi_bit*`，and/or/xor/not 的饱和应用直接内联成 OCaml 位运算符）。三个后端都走
-  `IrRtApp`（`irInlineArity` 用内建名 `bitAnd`…）。
+  `bi_bit*` 或直接内联成目标指令）。所有后端都走 `IrRtApp`（`irInlineArity` 用内建名
+  `bitAnd`…）。
 
 ## Nat
 
 - **身份**：`Core.Nat` 是 canonical data（固定 `Zero` / `Succ`），类型层仍是普通归纳族；运行时
-  表示是 OCaml `int`，值域 `0..max_int`：`Zero = 0`、`Succ n = min(n + 1, max_int)`，
+  表示与 `Int` 相同的 64 位字，值域 `0..max_int`：`Zero = 0`、`Succ n = min(n + 1, max_int)`，
   **不生成变体类型**。
 - **字面量**：期望类型为 Nat 时 `3` 精化成 canonical `TNat 3`（类型层仍与
   `Succ (Succ (Succ Zero))` 定义性相等，`Zero` / `Succ` 是它的构造子视图），codegen 直接得到
-  整数字面量；推断位置仍默认 `Int`。超出 63 位可表示范围的字面量在词法期报
+  整数字面量；推断位置仍默认 `Int`。超出可表示范围的字面量在词法期报
   `LX_IntLiteralOutOfRange`（`TC_NatLiteralOutOfRange` 仅作内部防御）。Nat 字面量模式
   （`case n of 0 => ...; 1 => ...`）在矩阵 / 覆盖率里按 `Zero` / `Succ` 视图消费，与构造子
   模式混用合法，穷尽性由模式矩阵判定（`0` + `Succ k` 即穷尽），不要求兜底；`Int` / `String`
@@ -164,7 +165,7 @@
 | 原语 | 签名 | 语义 |
 | --- | --- | --- |
 | `strFromInt` | `Int -> String` | 十进制，负数带 `-`（OCaml `string_of_int`） |
-| `strHash` | `String -> Int` | 满 63-bit 多项式：`h` 初值 0，逐字节 `h = h*131 + byte`（63-bit 回绕）；结果可为负 |
+| `strHash` | `String -> Int` | 64-bit 多项式：`h` 初值 0，逐字节 `h = h*131 + byte`（按 2^64 回绕）；结果可为负 |
 | `strAt` | `String -> Int -> Int` | 越界 `-1` |
 | `strSubstring` | `Int -> Int -> String -> String` | 字节切片：start/len 按字节 clamp——负 start 视为 0、负 len 视为 0、越界截断到末尾；与 `Base.Data.String.substring` 同语义 |
 | `strConcatMany` | `List String -> String` | 一次性拼接（OCaml `String.concat ""`） |
@@ -239,7 +240,7 @@
 | 类型 | kind | 运行时承载 |
 | --- | --- | --- |
 | `Thread a` | `Type -> Type` | 并行执行流的句柄 |
-| `Mutex` / `Condvar` / `Atomic` | `Type` | 互斥 / 条件变量 / 63-bit 原子单元 |
+| `Mutex` / `Condvar` / `Atomic` | `Type` | 互斥 / 条件变量 / 64-bit 原子单元 |
 
 这些类型在 IR 里统一落 `IrTyOpaque`（擦除值），OCaml runtime helper 用 `Obj.t` 承载；语言层
 类型安全仍由 prelude 类型保证。`Atomic` 只承载 `Int`。
@@ -269,7 +270,7 @@
   `Result` 包装。宿主效应要在任务体内显式安装真实 handler，例如
   `runFsError "fs-error" (runFsHost comp)`；native 的宿主 scratch（路径 / stat / 读缓冲）按
   线程隔离，多个 worker 并行 fs 互不覆盖。
-- **同步**：`Atomic` 操作顺序一致（63-bit `Int` 回绕）；`Mutex` 非公平、非递归、无 owner
+- **同步**：`Atomic` 操作顺序一致（64-bit `Int`，按 2^64 回绕）；`Mutex` 非公平、非递归、无 owner
   检查；`Condvar` 允许虚假唤醒；`join` / `lock` / `wait` 建立 happens-before。
 - **可共享可变状态**只有这四类句柄。`MutRef` 单元与可变容器（`MArray` / `MDynArray` /
   `MBuffer`）不是线程安全的（跨线程访问属数据竞争）；`List` / `String` / record / 不可变
@@ -411,7 +412,7 @@ exit 1）。`fsFileMtime` / `fsFileSize` 返回 `Maybe`，`fsRemoveFile` / `fsRe
 | 类别 | 归约 | 说明 |
 | --- | --- | --- |
 | 上述运算符 | 是 | `/` 在除数为 0 时**不归约** |
-| `bitAnd` / `bitOr` / `bitXor` / `bitNot` / `bitShl` / `bitShr` | 是 | 63-bit 补码语义，与 runtime `bi_bit*` 同公式（移位越界 = 0） |
+| `bitAnd` / `bitOr` / `bitXor` / `bitNot` / `bitShl` / `bitShr` | 是 | 64-bit 补码语义，与 runtime `bi_bit*` 同公式（移位越界 = 0） |
 | `strFromInt` / `strLength` / `strHash` / `strAt` / `strSubstring` / `strShow` | 是 | 与 runtime **同语义同公式** |
 | `natAdd` / `natSub` / `natMul` / `natDiv` / `natToInt` / `natFromInt` | 是 | 与 runtime 同饱和 / 截断语义 |
 | `strUnpack` / `strPack` / `strConcatMany` / `strSubstTemplate` | **否** | 结果依赖 `Core.List` 的构造子表示（List 桥接），核心求值器不构造该表示 |
@@ -434,7 +435,7 @@ exit 1）。`fsFileMtime` / `fsFileSize` 返回 `Maybe`，`fsRemoveFile` / `fsRe
 
 ## 已知边界
 
-- 无大整数、无溢出诊断；`Int` 的 63 位宽度是宿主实现事实。
+- 无大整数、无溢出诊断；`Int` 固定 64 位（语言契约，跨后端一致）。
 - 无 Unicode 码点 API / 无 UTF-8 校验；`String` 是字节串，`strPack` 越界是宿主错误。
 - `prim_execPath` 依赖 `/proc/self/exe`（Linux），其它平台走 `Sys.executable_name`。
 - `strPack` / `strUnpack` 的 List 桥接、`strSubstTemplate` 的模板扫描均在 runtime 里实现，

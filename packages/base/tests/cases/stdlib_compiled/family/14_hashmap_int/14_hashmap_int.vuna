@@ -4,9 +4,9 @@ import Base.Container.HashMap as HashMap
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
 
--- 63 位 Int 的 min_int：绝对值超出可表示字面量，用算术构造。
+-- 64 位 Int 的 min_int：绝对值超出可表示字面量，用算术构造。
 minKey : Int
-minKey = 0 - 4611686018427387903 - 1
+minKey = 0 - 9223372036854775807 - 1
 
 showMaybeInt : Maybe Int -> String
 showMaybeInt Nothing = "Nothing"

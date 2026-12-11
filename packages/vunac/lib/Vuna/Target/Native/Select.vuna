@@ -1,11 +1,9 @@
 -- native 后端的标量指令选择。
 --
 -- 把白名单里**不分配、不触发 GC、只碰 rax/r11** 的运行时叶子在调用点展开成机器
--- 序列：`Module` 用 [scalarPlanOf] 判断能否内联，用 [scalarInstrs]（原始结果）与
--- [scalarInstrsNormalized]（需要规范 63-bit 值时）发射。原始序列与 `Native.Runtime`
--- 的同名模板逐条对应（加减乘不含 wrap、位运算逐位、Nat 饱和/夹取、比较返回 0/1），
--- 归一化只在消费者需要时补 `shl; sar`，算术与位运算共用这一条延时 wrap 口径；
--- 词表只有这里一份；`RuntimeTable` 单测用 [scalarPlanOf] 第二项与
+-- 序列：`Module` 用 [scalarPlanOf] 判断能否内联，用 [scalarInstrs] 发射。序列与
+-- `Native.Runtime` 的同名模板逐条对应（64 位二补码算术、位运算逐位、Nat 饱和/夹取、
+-- 比较返回 0/1）；词表只有这里一份；`RuntimeTable` 单测用 [scalarPlanOf] 第二项与
 -- `Runtime.nativeRtTarget` 交叉校验。
 --
 -- 边界：只 import Base、`Ir.Sym`（符号集）与 `Native.{Abi,Model}`。
@@ -23,15 +21,13 @@ import Vuna.Ir.Sym
 
 -- | 一个可内联的标量叶子。
 export data ScalarOp(..) : Type where
-  -- | 63-bit wrap 的算术二元指令（`add` / `sub` / `imul`）。
+  -- | 整数算术二元指令（`add` / `sub` / `imul`）。
   ScalarWrap : String -> ScalarOp
-  -- | 位运算二元指令（`and` / `or` / `xor`）：结果的低 63 位只取决于两个操作数的
-  --   低 63 位，所以操作数可以带未归一化高位；需要规范结果时由
-  --   [scalarInstrsNormalized] 在结果上补一次 `shl; sar`。
+  -- | 位运算二元指令（`and` / `or` / `xor`）。
   ScalarBitOp : String -> ScalarOp
   -- | 比较：`cmp` + `setcc` + `movzx`，结果 0/1。
   ScalarCmp : String -> ScalarOp
-  -- | `xor -1`（`bitNot`）：同 [ScalarBitOp]，低 63 位结果与操作数高位无关。
+  -- | `xor -1`（`bitNot`）。
   ScalarBitNot : ScalarOp
   -- | Nat 饱和加法。
   ScalarNatAdd : ScalarOp
@@ -274,11 +270,10 @@ scalarPlanOf (RtM RtIrDHandleInline) = Nothing
 scalarPlanOf (RtM RtIrDSelf) = Nothing
 
 -- | 原始展开序列：`a` / `b` 是实参寄存器（一元 / 零元的 `b` 只作 scratch），返回结果
---   寄存器与指令。算术带 63-bit wrap，位运算只发逐位指令（操作数可以带未归一化高位）。
+--   寄存器与指令。算术是 64 位二补码，天然按 2^64 回绕；位运算只发逐位指令。
 --   可能改写两个实参寄存器，调用方把两者都当临时寄存器回收。
 export scalarInstrs : ScalarOp -> Reg -> Reg -> (Reg, List Instr)
-scalarInstrs (ScalarWrap op) a b =
-  (a, [IBinReg op a (OpReg b), IBinReg "shl" a (OpImm 1), IBinReg "sar" a (OpImm 1)])
+scalarInstrs (ScalarWrap op) a b = (a, [IBinReg op a (OpReg b)])
 scalarInstrs (ScalarBitOp op) a b = (a, [IBinReg op a (OpReg b)])
 -- | 比较：结果放在 rax 的低字节，**调用方必须先清零 rax**（`xor rax, rax` 要在
 --   `cmp` 之前发，否则会冲掉比较结果）。清零放在操作数装载之前，`mov scratch, imm;
@@ -289,20 +284,18 @@ scalarInstrs ScalarNatAdd a b =
   (a,
     [
       IBinReg "add" a (OpReg b),
-      IMov (OpReg b) (OpImm nativeMaxInt),
-      ICmp (OpReg a) (OpReg b),
-      ICmov "cmovg" a (OpReg b)
+      IMov (OpReg b) (OpRip ".Lnat_max"),
+      ITest a a,
+      ICmov "cmovs" a (OpReg b)
     ])
--- | 饱和乘法：`imul` 的 OF 抓 64-bit 溢出，再用 `cmp` 夹到 63-bit max。
+-- | 饱和乘法：两个操作数非负，`imul` 的 OF 恰好表示乘积超过 `Int.maxInt`。
 scalarInstrs ScalarNatMul a b =
   (a,
     [
       IBinReg "imul" a (OpReg b),
-      IMov (OpReg b) (OpImm nativeMaxInt),
       ICmov "cmovno" b (OpReg a),
-      IMov (OpReg a) (OpImm nativeMaxInt),
-      ICmp (OpReg b) (OpReg a),
-      ICmov "cmovle" a (OpReg b)
+      IMov (OpReg a) (OpRip ".Lnat_max"),
+      ICmov "cmovno" a (OpReg b)
     ])
 scalarInstrs ScalarNatSub a b =
   (a, [IBinReg "sub" a (OpReg b), IMov (OpReg b) (OpImm 0), ICmov "cmovl" a (OpReg b)])
@@ -322,23 +315,6 @@ scalarInstrs ScalarArrayGet a b =
       ILeaMem a a 8,
       IMov (OpReg a) (OpMemS a b 8)
     ])
-
--- | 与 [scalarInstrs] 相同，但省掉算术的 63-bit wrap；位运算本来就只发原始指令。
---   只在这个值**随后只被 mod 2^63 语义的操作（加减乘）或清高位的掩码消费**时可用：
---   两层 wrap 之间其它的运算只影响高位，最终结果不变。
-export scalarInstrsNoWrap : ScalarOp -> Reg -> Reg -> (Reg, List Instr)
-scalarInstrsNoWrap (ScalarWrap op) a b = (a, [IBinReg op a (OpReg b)])
-scalarInstrsNoWrap op a b = scalarInstrs op a b
-
--- | 需要规范 63-bit 结果时用：在 [scalarInstrs] 之上给位运算补一次 `shl; sar`。
---   位运算对 mod 2^63 同态（低 63 位只看操作数的低 63 位），所以 dirty 操作数也能在
---   结果处一次归一化；操作数已归一化时调用方可以跳过这一步。
-export scalarInstrsNormalized : ScalarOp -> Reg -> Reg -> (Reg, List Instr)
-scalarInstrsNormalized (ScalarBitOp op) a b =
-  (a, [IBinReg op a (OpReg b), IBinReg "shl" a (OpImm 1), IBinReg "sar" a (OpImm 1)])
-scalarInstrsNormalized ScalarBitNot a _ =
-  (a, [IBinReg "xor" a (OpImm (0 - 1)), IBinReg "shl" a (OpImm 1), IBinReg "sar" a (OpImm 1)])
-scalarInstrsNormalized op a b = scalarInstrs op a b
 
 -- ---------------------------------------------------------------
 -- 除以编译期常量
@@ -373,8 +349,8 @@ divPlanOf d =
 
 -- | 有符号常量除法的 magic：返回 `(M, s)`，序列是
 --   `q = ((x * M) >> 64) >> s; q -= (x >> 63)`（向零截断）。
---   `M = ceil(2^(64+s)/d)`；挑最大的 s 使 M 落在 63-bit Int 内。
---   d < 5 时 M 超出 63-bit，返回 Nothing（回退 idiv）。
+--   `M = ceil(2^(64+s)/d)`；挑最大的 s 使 M 落在 `Int` 正区间内。
+--   d < 5 时 M 过大，返回 Nothing（回退 idiv）。
 signedMagicOf : Int -> Maybe (Int, Int)
 signedMagicOf d =
   if d < 5 then
@@ -392,7 +368,9 @@ signedMagicOf d =
       rem64 = if rem0 >= d then rem0 - d else rem0
     in pickMagicShift 32 0 1 q64 rem64 d Nothing
 
--- | 从 s = 0 往上试，保留最后一个 M 仍落在 63-bit 内的 s。
+-- | 从 s = 0 往上试，保留最后一个 M 仍落在 `Int` 正区间内的 s。
+--   正确性条件按被除数全域 `|x| <= 2^63` 收紧为 `err < 2^(s+1)`（旧的 4 倍界只覆盖
+--   `|x| <= 2^62`）。
 pickMagicShift : Int -> Int -> Int -> Int -> Int -> Int -> Maybe (Int, Int) -> Maybe (Int, Int)
 pickMagicShift fuel s p2 q64 rem d best =
   if fuel <= 0 then
@@ -409,7 +387,7 @@ pickMagicShift fuel s p2 q64 rem d best =
       let
         rA = num - (num / d) * d
         err = if rA == 0 then 0 else d - rA
-      in if err <= 4 * p2 then pickMagicShift (fuel - 1) (s + 1) (2 * p2) q64 rem d (Just (m, s)) else pickMagicShift (fuel - 1) (s + 1) (2 * p2) q64 rem d best
+      in if err < 2 * p2 then pickMagicShift (fuel - 1) (s + 1) (2 * p2) q64 rem d (Just (m, s)) else pickMagicShift (fuel - 1) (s + 1) (2 * p2) q64 rem d best
 
 ceilDiv : Int -> Int -> Int
 ceilDiv a d =
