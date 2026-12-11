@@ -102,7 +102,8 @@ span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个�
   （逐定义精化段，`vuna.elab` 的子区间）、`vuna.elab.instbodies`（实例体）、`vuna.elab.dictfix`
   （`resolveDictGoalsFix` 收敛）、`vuna.elab.rezonk` / `vuna.elab.extra`（收尾 zonk 与生成定义的
   纯变换）、`vuna.elab.tail`（`finishCore` 整段，含 `main.show` / `usage` / `vuna.term` 子跨度）、
-  `vuna.elab.main.show`（`main` 展示函数合成）、`vuna.elab.usage`（用量检查）、
+  `vuna.elab.main.show`（`main` 展示函数合成）、`vuna.elab.metrics`（metric 声明校验）、
+  `vuna.elab.usage`（用量检查）、
   `vuna.codegen.check`（程序级 codegen 检查：擦除 / axiom / 作用域 / OCaml 名字 /
   运行时契约 + 分组护栏与 List 桥接判据，不装配 IR；整包检查、接口复用路径与增量收尾
   `dtCheckScoped` 各一处）、`vuna.codegen.lower` / `.env` / `.prepare` / `.unit` /

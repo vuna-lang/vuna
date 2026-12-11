@@ -273,6 +273,7 @@ baseVunaEventVocabulary =
     "vuna.elab.rezonk",
     "vuna.elab.extra",
     "vuna.elab.main.show",
+    "vuna.elab.metrics",
     "vuna.elab.usage",
     "vuna.elab.incr.clean",
     "vuna.elab.incr.dirty",

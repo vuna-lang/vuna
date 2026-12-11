@@ -9,5 +9,5 @@ description = "compiler-frontend suite（fast + standard）"
 [suite]
 areas = ["compiler-frontend"]
 costs = ["fast", "standard"]
-min-cases = 789
+min-cases = 793
 shards = 2
