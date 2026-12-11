@@ -714,6 +714,9 @@ let
       vuna-dev
       vunac-seed
       vuna-target-wasm
+      # `devShells.check` 的两个调试入口：每个 check job 都要用，不预热就各自重编一次。
+      vuna-builtin-artifact
+      vuna-native-ir
       # `devShells.check` 用它的 store 做 suite 预热（VUNA_PKG_STATE_SEED）。
       libPkgs.vunac
       vuna
