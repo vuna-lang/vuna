@@ -484,8 +484,11 @@ promoteLoops slotCls instrs =
 -- | `mov [slot], rS … mov rD, [slot]`：槽在函数里只出现这两次（纯中转临时），直线段内
 --   又有空闲 scratch 时，把两次内存访问换成寄存器搬运。call/div/syscall 由
 --   `instrWritesReg` 判为写 scratch，自动放弃。
-slotAccessCount : Int -> List Instr -> Int
-slotAccessCount off instrs = length (filter (\i => memIntList off (instrSlotOffs i)) instrs)
+slotCountOf : HashMap Int Int -> Int -> Int
+slotCountOf counts off =
+  case HashMap.lookup off counts of
+    Just n => n
+    Nothing => 0
 
 accessesSlot : Int -> Instr -> Bool
 accessesSlot off i = memIntList off (instrSlotOffs i)
@@ -513,6 +516,7 @@ record SpillSpan where
   ssReg : Reg
   ssStart : Int
   ssEnd : Int
+  ssSlot : Int
 
 pickSpillTmp : Reg -> Reg -> List Instr -> List SpillSpan -> Int -> Int -> Maybe Reg
 pickSpillTmp src dst between live start end =
@@ -540,40 +544,44 @@ straightBetween : List Instr -> Bool
 straightBetween instrs = foldl (\acc, i => acc && not (blockBoundary i)) True instrs
 
 export foldSlotRoundTrips : List Instr -> List Instr
-foldSlotRoundTrips instrs = foldSlotFuel (length instrs + 1) [] instrs
+foldSlotRoundTrips instrs = foldSlotFuel (length instrs + 1) [] (slotScoresOf instrs) instrs
 
-foldSlotFuel : Int -> List SpillSpan -> List Instr -> List Instr
-foldSlotFuel fuel live instrs =
+foldSlotFuel : Int -> List SpillSpan -> HashMap Int Int -> List Instr -> List Instr
+foldSlotFuel fuel live counts instrs =
   if fuel <= 0 then
     instrs
   else
-    case foldSlotOnce 0 live instrs instrs of
+    case foldSlotOnce counts 0 live instrs of
       Nothing => instrs
-      Just p => foldSlotFuel (fuel - 1) (secondOf p :: live) (firstOf p)
+      Just p =>
+        let
+          span = secondOf p
+        in foldSlotFuel (fuel - 1) (span :: live) (HashMap.insert span.ssSlot 0 counts) (firstOf p)
 
 -- | 找第一处可折叠的 `mov [slot], rS … mov rD, [slot]`；返回 Nothing 表示没有。
 --   标量槽（`NClsScalar`）的值不会是 GC 根，所以来源可以是任意寄存器；指针槽不折。
 --   `idx` 是当前指令在整段里的下标（折叠不改变指令数，所以下标跨轮稳定）。
-foldSlotOnce : Int -> List SpillSpan -> List Instr -> List Instr -> Maybe (List Instr, SpillSpan)
+--   `counts` 是槽访问次数表：折叠只删掉该槽的两处访问，成功时把它清零即可，其余槽不变。
+foldSlotOnce : HashMap Int Int -> Int -> List SpillSpan -> List Instr -> Maybe (List Instr, SpillSpan)
 foldSlotOnce _ _ _ [] = Nothing
-foldSlotOnce idx live whole (i :: rest) =
+foldSlotOnce counts idx live (i :: rest) =
   case i of
     IMov (OpMem Rbp off) (OpReg src) =>
-      if off < 0 && isPromotedReg src && slotAccessCount off whole == 2 then
+      if off < 0 && isPromotedReg src && slotCountOf counts off == 2 then
         case findSlotLoad off rest of
           Just (pre, dst, _rest1) =>
             if straightBetween pre then
               let
                 loadIdx = idx + 1 + length pre
               in case pickSpillTmp src dst pre live idx loadIdx of
-                Just t => Just (IMov (OpReg t) (OpReg src) :: replaceSlotLoad off t rest, SpillSpan t idx loadIdx)
-                Nothing => foldSlotLift i (foldSlotOnce (idx + 1) live whole rest)
+                Just t => Just (IMov (OpReg t) (OpReg src) :: replaceSlotLoad off t rest, SpillSpan t idx loadIdx off)
+                Nothing => foldSlotLift i (foldSlotOnce counts (idx + 1) live rest)
             else
-              foldSlotLift i (foldSlotOnce (idx + 1) live whole rest)
-          Nothing => foldSlotLift i (foldSlotOnce (idx + 1) live whole rest)
+              foldSlotLift i (foldSlotOnce counts (idx + 1) live rest)
+          Nothing => foldSlotLift i (foldSlotOnce counts (idx + 1) live rest)
       else
-        foldSlotLift i (foldSlotOnce (idx + 1) live whole rest)
-    _ => foldSlotLift i (foldSlotOnce (idx + 1) live whole rest)
+        foldSlotLift i (foldSlotOnce counts (idx + 1) live rest)
+    _ => foldSlotLift i (foldSlotOnce counts (idx + 1) live rest)
 
 foldSlotLift : Instr -> Maybe (List Instr, SpillSpan) -> Maybe (List Instr, SpillSpan)
 foldSlotLift _ Nothing = Nothing
