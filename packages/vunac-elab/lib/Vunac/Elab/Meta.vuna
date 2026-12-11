@@ -294,6 +294,7 @@ collectSigsInto banned builtinBanned paramKinds seen acc (d :: rest) =
       collectSigsInto banned builtinBanned paramKinds seen acc rest
     DInstance _ctxE _head _methods _sp =>
       collectSigsInto banned builtinBanned paramKinds seen acc rest
+    DMetric _ _ _ => collectSigsInto banned builtinBanned paramKinds seen acc rest
 
 collectSigOne : HashMap String Bool -> HashMap String Bool -> List (String, List Expr) -> HashMap String Bool -> List (String, List Expr, Expr, Span) -> String -> List Expr -> Expr -> Span -> List Decl -> Check (List (String, List Expr, Expr, Span))
 collectSigOne banned builtinBanned paramKinds seen acc name ctx ty sp rest =
@@ -326,6 +327,7 @@ collectDataDecls (d :: rest) acc =
     DFun _ _ _ _ => collectDataDecls rest acc
     DClass _ _ _ _ _ => collectDataDecls rest acc
     DInstance _ _ _ _ => collectDataDecls rest acc
+    DMetric _ _ _ => collectDataDecls rest acc
 
 -- 绑到实际族上。
 export dataNamesOf : List Decl -> List String
@@ -340,6 +342,7 @@ dataNamesOf (d :: rest) =
     DFun _ _ _ _ => dataNamesOf rest
     DClass _ _ _ _ _ => dataNamesOf rest
     DInstance _ _ _ _ => dataNamesOf rest
+    DMetric _ _ _ => dataNamesOf rest
 
 export nonEmpty : List a -> Bool
 nonEmpty [] = False

@@ -1,0 +1,9 @@
+record Point where
+  x : Int
+  y : Int
+
+metric Point = sum x y
+
+data Color = Red | Green
+
+metric Color = opaque

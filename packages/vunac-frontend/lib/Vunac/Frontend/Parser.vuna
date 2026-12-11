@@ -1232,6 +1232,7 @@ parseDeclBody st ds =
     PTok (TKw "record") _ => parseRecord False st ds
     PTok (TKw "class") _ => parseClass st ds
     PTok (TKw "instance") _ => parseInstance st ds
+    PTok (TKw "metric") _ => parseMetric st ds
     -- 声明位的运算符名：`(==) : ...` / `(<+>) x y = ...`（与 class 方法 / instance 方法 /
     -- 构造子一致）。裸符号写法（`<+> x y = ...`）同样接受。
     PTok (TSym "(") _ =>
@@ -1260,6 +1261,46 @@ parseAxiom st ds =
   Vunac.Base.Check.bind
     (expectKw st "axiom")
     (\st1 => Vunac.Base.Check.step (expectDottedIdent st1) (\name, st2 => Vunac.Base.Check.bind (expectSym st2 ":") (\st3 => Vunac.Base.Check.step (parseExpr (stateFuel st3) st3) (\ty, st4 => Vunac.Base.Check.bind (rejectCtxSuffix st4) (\st5 => OkC (DAxiom name ty (declRefAt st ds st5), st5))))))
+
+-- metric 声明：`metric T = struct | field f | sum f1 f2 … | size | index | opaque`。
+-- 形态词是上下文标识符（`struct` / `field` / `sum` / `size` / `index`），只有 `opaque`
+-- 是硬关键字；`sum` 的字段名收同一行的空格分隔列表。
+parseMetric : PState -> DeclStart -> Check (Decl, PState)
+parseMetric st ds =
+  Vunac.Base.Check.bind
+    (expectKw st "metric")
+    (\st1 => Vunac.Base.Check.step (expectDottedIdent st1) (\name, st2 => Vunac.Base.Check.bind (expectSym st2 "=") (\st3 => Vunac.Base.Check.step (parseMetricKind st3) (\kind, st4 => OkC (DMetric name kind (declRefAt st ds st4), st4)))))
+
+parseMetricKind : PState -> Check (MetricKind, PState)
+parseMetricKind st =
+  if atIdentName st "struct" then
+    Vunac.Base.Check.step (expectIdent st) (\_, st1 => OkC (MetricStruct, st1))
+  else if atIdentName st "field" then
+    Vunac.Base.Check.step
+      (expectIdent st)
+      (\_, st1 => Vunac.Base.Check.step (expectDottedIdent st1) (\name, st2 => OkC (MetricField name, st2)))
+  else if atIdentName st "sum" then
+    Vunac.Base.Check.step
+      (expectIdent st)
+      (\_, st1 => Vunac.Base.Check.step (parseMetricFieldNames (stateFuel st1) (posLine (peekPos st1)) st1 []) (\names, st2 => if names == [] then ps1 st (ExpectedToken "field") "field" else OkC (MetricSum names, st2)))
+  else if atIdentName st "size" then
+    Vunac.Base.Check.step (expectIdent st) (\_, st1 => OkC (MetricSize, st1))
+  else if atIdentName st "index" then
+    Vunac.Base.Check.step (expectIdent st) (\_, st1 => OkC (MetricIndex, st1))
+  else if atKw st "opaque" then
+    Vunac.Base.Check.bind (expectKw st "opaque") (\st1 => OkC (MetricOpaque, st1))
+  else
+    ps1 st (ExpectedToken "metric form") "metric form"
+
+-- `sum` 的字段名列表：同一行的空格分隔点号名；换行或非标识符即结束。
+parseMetricFieldNames : Int -> Int -> PState -> List String -> Check (List String, PState)
+parseMetricFieldNames fuel line st acc =
+  if fuel <= 0 then
+    icFuel "parser"
+  else
+    case peekTok st of
+      PTok (TIdent _) _ => if posLine (peekPos st) == line then Vunac.Base.Check.step (expectDottedIdent st) (\name, st1 => parseMetricFieldNames (fuel - 1) line st1 (name :: acc)) else OkC (reverse acc, st)
+      _ => OkC (reverse acc, st)
 
 -- class 约束 `C a =>` 允许在顶层签名、where / let（含 do-let）绑定签名与 class 方法
 -- 签名上。其它签名位置（axiom / extern / 构造子 / 记录字段 / instance 方法）见到 `=>`

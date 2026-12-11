@@ -1,0 +1,12 @@
+[case]
+name = "vuna-metrics"
+cost = "standard"
+tags = ["kind:backend", "pkg:vunac", "only:nightly"]
+weight = 120
+requires = ["vuna", "exec-path", "base"]
+description = "metric 声明不改变 native .s / wasm main.wat 编译产物"
+
+[[observe]]
+exec = ["sh", "checks/vuna-metrics.sh", "$OUT"]
+merge = true
+exit = 0

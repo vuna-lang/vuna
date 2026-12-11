@@ -199,6 +199,7 @@ declExprs (DClass _ params supers methods _) =
   append (append (paramKindExprs params) supers) (classMethodTypes methods)
 declExprs (DInstance ctxE head methods _) =
   append (append ctxE [head]) (concatMap declExprs methods)
+declExprs (DMetric _ _ _) = []
 
 export declPats : Decl -> List Pat
 declPats (DFun _ pats _ _) = pats
@@ -208,6 +209,7 @@ declPats (DAxiom _ _ _) = []
 declPats (DSig _ _ _ _) = []
 declPats (DRecord _ _ _ _ _ _ _) = []
 declPats (DClass _ _ _ _ _) = []
+declPats (DMetric _ _ _) = []
 
 -- ---------------------------------------------------------------
 -- 只读折叠（工作队列，不做非结构递归）
@@ -521,6 +523,7 @@ mapDeclWith ef pf df tf (DInstance ctxE head methods sp) =
   Vunac.Base.Check.bind
     (mapExprList ef ctxE)
     (\ctx2 => Vunac.Base.Check.bind (ef head) (\head2 => Vunac.Base.Check.bind (mapDeclsWith df methods) (\methods2 => OkC (DInstance ctx2 head2 methods2 sp))))
+mapDeclWith ef pf df tf (DMetric name kind sp) = OkC (DMetric name kind sp)
 
 mapCtors : (Expr -> Check Expr) -> List Ctor -> Check (List Ctor)
 mapCtors _ [] = OkC []
