@@ -1200,7 +1200,7 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Sct_x46_tableLookup:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-16]
   mov rdx, [rbp-32]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9084
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9086
   mov qword ptr [rbp-40], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -1221,7 +1221,7 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Sct_x46_tableLookup:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9084
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9086
   .L95:
   call rt_trap_impossible
   .L96:
@@ -1243,7 +1243,7 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Sct_x46_tableInsertPair:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-16]
   mov rdx, [rbp-40]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9084
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9086
   mov qword ptr [rbp-48], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -1256,7 +1256,7 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Sct_x46_tableInsertPair:
   mov qword ptr [rbp-72], rax
   mov rdi, [rbp-64]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9073
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9075
   jmp .L99
   .L98:
   cmp qword ptr [rbp-56], 1
@@ -2044,7 +2044,7 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Sct_x46_closureStepOne:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-24]
   mov rdx, [rbp-40]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9084
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9086
   mov qword ptr [rbp-56], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -5689,7 +5689,7 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Sct_x46_initialTable:
   mov qword ptr [rbp-104], rax
   mov rdi, [rbp-96]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9073
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9075
   mov qword ptr [rbp-112], rax
   mov rax, 1
   mov qword ptr [rbp-120], rax
