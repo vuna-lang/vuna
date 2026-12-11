@@ -1,0 +1,85 @@
+-- Ir.Canonical 的单元测试：binder 身份按定义内遍历顺序重编号。
+module Canonical where
+
+import Base
+import Vuna.Ir.Canonical
+import Vuna.Ir.Codec
+import Vuna.Ir.Model
+import Test.Case
+import Test.Env
+import Test.Expect
+
+-- | @name canonical/idempotent
+export case_canonical_idempotent : Test.Case.TestFn
+case_canonical_idempotent =
+  check
+    (expectTrue "idempotent" (encDef (canonicalizeDef sample7) == encDef (canonicalizeDef (canonicalizeDef sample7))) "")
+
+-- | @name canonical/shifted-equal
+export case_canonical_shifted_equal : Test.Case.TestFn
+case_canonical_shifted_equal =
+  check
+    (expectTrue "shifted-equal" (encDef (canonicalizeDef sample7) == encDef (canonicalizeDef sample42)) "")
+
+-- | @name canonical/var-resolved
+export case_canonical_var_resolved : Test.Case.TestFn
+case_canonical_var_resolved =
+  let
+    c = canonicalizeDef sample7
+  in check (expectTrue "var-resolved" (sameBinderRefs c) "")
+
+-- | @name canonical/erased-preserved
+export case_canonical_erased_preserved : Test.Case.TestFn
+case_canonical_erased_preserved =
+  let
+    c = canonicalizeDef erasedSample
+  in check (expectTrue "erased-preserved" (erasedStaysZero c) "")
+
+-- | 定义体里 lambda binder 与 `IrVar` 都指向同一个重编号后的身份（1）。
+sameBinderRefs : IrDef -> Bool
+sameBinderRefs d =
+  case irDefBody d of
+    Just (IrLam (b :: _) _ (IrVar v)) => b.irBinderId == 1 && v.irBinderId == 1
+    _ => False
+
+-- | 擦除占位（id 0）保持 0。
+erasedStaysZero : IrDef -> Bool
+erasedStaysZero d =
+  case irDefBody d of
+    Just (IrLam (b :: _) _ _) => b.irBinderId == 0
+    _ => False
+
+-- | 一个 lambda 定义；binder id 由参数决定，便于构造「只差编号」的两份。
+lamDef : Int -> IrDef
+lamDef id =
+  IrDef
+    "f"
+    1
+    []
+    Nothing
+    (IrLam [IrBinder id (IrBUser "x") False Nothing] Nothing (IrVar (IrBinder id (IrBUser "x") False Nothing)))
+    False
+    False
+    Nothing
+
+sample7 : IrDef
+sample7 = lamDef 7
+
+sample42 : IrDef
+sample42 = lamDef 42
+
+erasedSample : IrDef
+erasedSample =
+  IrDef
+    "g"
+    1
+    []
+    Nothing
+    (IrLam [IrBinder 0 IrBWild True Nothing, IrBinder 9 (IrBUser "x") False Nothing] Nothing (IrVar (IrBinder 9 (IrBUser "x") False Nothing)))
+    False
+    False
+    Nothing
+
+-- | 单定义的规范编码（只带一个非递归分组）。
+encDef : IrDef -> String
+encDef d = encodeUnit (IrUnit [] [IrGroup False [d]] False [] Nothing)

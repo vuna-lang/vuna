@@ -15,6 +15,7 @@ modules = [
   "Vuna.Ir.Alias",
   "Vuna.Ir.Analysis",
   "Vuna.Ir.Anf",
+  "Vuna.Ir.Canonical",
   "Vuna.Ir.Codec",
   "Vuna.Ir.Cps",
   "Vuna.Ir.Direct",

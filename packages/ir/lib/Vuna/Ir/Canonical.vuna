@@ -1,0 +1,190 @@
+-- | IR binder 身份规范化：每个定义按遍历顺序从 1 重编号。
+--
+-- Lowering 的 binder 编号来自单元级 `LwSt` 计数，同一模块单独 lowering 与整程序
+-- lowering 会得到不同的编号（即使项结构相同）。模块级 `IrUnit` 的可比性 / 可缓存性
+-- 需要一个与单元上下文无关的编号：`canonicalizeDef` 只在一个定义的内部重编号，
+-- 不同定义 / 单元之间可以复用编号（`IrBinder` 的约定只要求沿作用域链唯一）。
+module Vuna.Ir.Canonical where
+
+import Base
+import Base.Container.HashMap as HashMap
+import Vuna.Ir.Model
+
+-- | 空作用域表：旧 binder id → 规范化后的 binder。
+emptyBinders : HashMap Int IrBinder
+emptyBinders = HashMap.fromList []
+
+-- | 规范化一个定义（只改 binder 身份与生成名序号，其余字段不变）。
+export canonicalizeDef : IrDef -> IrDef
+canonicalizeDef (IrDef name arity deps ty body recOk initGuard span) =
+  let
+    (body2, _) = canonIr 1 emptyBinders body
+  in IrDef name arity deps ty body2 recOk initGuard span
+
+-- | 规范化一个单元里的全部定义（每个定义独立从 1 开始）。
+export canonicalizeUnit : IrUnit -> IrUnit
+canonicalizeUnit u =
+  IrUnit
+    u.irUnitTyDecls
+    (map canonGroup u.irUnitGroups)
+    u.irUnitHasListFamily
+    u.irUnitTypeRefs
+    u.irUnitEntry
+
+-- | 分组内的定义逐个规范化。
+canonGroup : IrGroup -> IrGroup
+canonGroup g = IrGroup g.irGroupIsRec (map canonicalizeDef g.irGroupDefs)
+
+-- | 节点遍历：返回新节点与下一个可用编号。
+canonIr : Int -> HashMap Int IrBinder -> Ir -> (Ir, Int)
+canonIr next env ir =
+  case ir of
+    -- vuna-lint: disable-next-line dispatch-lift
+    IrVar b =>
+      if b.irBinderErased || b.irBinderId == 0 then
+        (IrVar b, next)
+      else
+        case HashMap.lookup b.irBinderId env of
+          Just bound => (IrVar (IrBinder bound.irBinderId bound.irBinderName b.irBinderErased b.irBinderTy), next)
+          Nothing => (IrVar b, next)
+    IrGlobal n => (IrGlobal n, next)
+    IrCtor fam ctor tys args =>
+      let
+        (args2, n1) = canonIrs next env args
+      in (IrCtor fam ctor tys args2, n1)
+    IrProj base fam field resTy =>
+      let
+        (base2, n1) = canonIr next env base
+      in (IrProj base2 fam field resTy, n1)
+    IrRecUpd base fam fields resTy =>
+      let
+        (base2, n1) = canonIr next env base
+        (fields2, n2) = canonPairs n1 env fields
+      in (IrRecUpd base2 fam fields2 resTy, n2)
+    IrRt sym => (IrRt sym, next)
+    IrRtApp sym args =>
+      let
+        (args2, n1) = canonIrs next env args
+      in (IrRtApp sym args2, n1)
+    IrCast from to inner =>
+      let
+        (inner2, n1) = canonIr next env inner
+      in (IrCast from to inner2, n1)
+    IrInt i => (IrInt i, next)
+    IrStr s => (IrStr s, next)
+    IrBool b => (IrBool b, next)
+    IrFloatLit s => (IrFloatLit s, next)
+    IrLet bs e body =>
+      let
+        (e2, n1) = canonIr next env e
+        (bs2, env2, n2) = canonBinders n1 env bs
+        (body2, n3) = canonIr n2 env2 body
+      in (IrLet bs2 e2 body2, n3)
+    IrLam bs bodyTy body =>
+      let
+        (bs2, env2, n1) = canonBinders next env bs
+        (body2, n2) = canonIr n1 env2 body
+      in (IrLam bs2 bodyTy body2, n2)
+    IrApp appTy f a =>
+      let
+        (f2, n1) = canonIr next env f
+        (a2, n2) = canonIr n1 env a
+      in (IrApp appTy f2 a2, n2)
+    IrTail inner =>
+      let
+        (inner2, n1) = canonIr next env inner
+      in (IrTail inner2, n1)
+    IrIf c t e =>
+      let
+        (c2, n1) = canonIr next env c
+        (t2, n2) = canonIr n1 env t
+        (e2, n3) = canonIr n2 env e
+      in (IrIf c2 t2 e2, n3)
+    IrCase scrutTy resTy scrut alts =>
+      let
+        (scrut2, n1) = canonIr next env scrut
+        (alts2, n2) = canonAlts n1 env alts
+      in (IrCase scrutTy resTy scrut2 alts2, n2)
+    IrNatCase scrut _ zero succ catch =>
+      let
+        fresh2 = next
+        (scrut2, n1) = canonIr (next + 1) env scrut
+        (zero2, n2) = canonMaybeAlt n1 env zero
+        (succ2, n3) = canonMaybeAlt n2 env succ
+        (catch2, n4) = canonMaybeAlt n3 env catch
+      in (IrNatCase scrut2 fresh2 zero2 succ2 catch2, n4)
+    IrConcatMany parts =>
+      let
+        (parts2, n1) = canonIrs next env parts
+      in (IrConcatMany parts2, n1)
+    IrEffThunk fam ctor unitTy arity prim =>
+      let
+        (prim2, n1) = canonIr next env prim
+      in (IrEffThunk fam ctor unitTy arity prim2, n1)
+
+-- | 列表遍历（共享同一编号空间）。
+canonIrs : Int -> HashMap Int IrBinder -> List Ir -> (List Ir, Int)
+canonIrs next _ [] = ([], next)
+canonIrs next env (x :: rest) =
+  let
+    (x2, n1) = canonIr next env x
+    (rest2, n2) = canonIrs n1 env rest
+  in (x2 :: rest2, n2)
+
+-- | `(名字, 值)` 列表遍历。
+canonPairs : Int -> HashMap Int IrBinder -> List (String, Ir) -> (List (String, Ir), Int)
+canonPairs next _ [] = ([], next)
+canonPairs next env ((k, x) :: rest) =
+  let
+    (x2, n1) = canonIr next env x
+    (rest2, n2) = canonPairs n1 env rest
+  in ((k, x2) :: rest2, n2)
+
+-- | binder 表遍历；非擦除 binder 进入作用域表。
+canonBinders : Int -> HashMap Int IrBinder -> List IrBinder -> (List IrBinder, HashMap Int IrBinder, Int)
+canonBinders next env [] = ([], env, next)
+canonBinders next env (b :: rest) =
+  let
+    (b2, n1) = canonBinder next b
+    env2 = if b.irBinderErased || b.irBinderId == 0 then env else HashMap.insert b.irBinderId b2 env
+    (rest2, env3, n2) = canonBinders n1 env2 rest
+  in (b2 :: rest2, env3, n2)
+
+-- | 单个 binder：擦除 / 0 哨兵保持原样，其余分配新编号（生成名序号同步）。
+canonBinder : Int -> IrBinder -> (IrBinder, Int)
+canonBinder next b =
+  if b.irBinderErased || b.irBinderId == 0 then
+    (b, next)
+  else
+    (IrBinder next (canonName next b.irBinderName) b.irBinderErased b.irBinderTy, next + 1)
+
+-- | 生成 binder 名的序号与身份同步；源码名保持不变。
+canonName : Int -> IrBName -> IrBName
+canonName i (IrBArm _) = IrBArm i
+canonName i (IrBNat _) = IrBNat i
+canonName _ name = name
+
+-- | case 分支表遍历。
+canonAlts : Int -> HashMap Int IrBinder -> List IrAlt -> (List IrAlt, Int)
+canonAlts next _ [] = ([], next)
+canonAlts next env (alt :: rest) =
+  let
+    (alt2, n1) = canonAlt next env alt
+    (rest2, n2) = canonAlts n1 env rest
+  in (alt2 :: rest2, n2)
+
+-- | 单个分支：分支 binder 只在分支体内生效。
+canonAlt : Int -> HashMap Int IrBinder -> IrAlt -> (IrAlt, Int)
+canonAlt next env (IrAlt ctor bs body) =
+  let
+    (bs2, env2, n1) = canonBinders next env bs
+    (body2, n2) = canonIr n1 env2 body
+  in (IrAlt ctor bs2 body2, n2)
+
+-- | `Maybe IrAlt` 遍历。
+canonMaybeAlt : Int -> HashMap Int IrBinder -> Maybe IrAlt -> (Maybe IrAlt, Int)
+canonMaybeAlt next _ Nothing = (Nothing, next)
+canonMaybeAlt next env (Just alt) =
+  let
+    (alt2, n1) = canonAlt next env alt
+  in (Just alt2, n1)

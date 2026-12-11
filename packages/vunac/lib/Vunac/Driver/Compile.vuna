@@ -29,6 +29,7 @@ import Vunac.Lowering.Context
 import Vunac.Lowering.Program
 import Vuna.Ir.Model
 import Vuna.Ir.Codec
+import Vuna.Ir.Canonical
 import Vunac.Driver.Compile.Semantics
 import Vunac.Driver.Compile.Scan
 import Vunac.Driver.Compile.BuildMeta
@@ -1350,13 +1351,15 @@ auditIrOne env defTbl dataTbl allDatas allDefs whole wholeDefs crossOwners name 
         groupOk = sameGroupSets (map groupMetaOf unit.irUnitGroups) (map groupMetaOf wholeGroups)
         groupDiff = firstGroupDiff (map groupMetaOf unit.irUnitGroups) (map groupMetaOf wholeGroups)
         declOk = declKeyOf unit.irUnitTyDecls == declKeyOf wholeDecls
+        bodyOk = bodyKeyOf unitDefList == bodyKeyOf wholeDefList
+        bodyDiff = firstBodyDiff unitDefList wholeDefList
       in if memName name crossOwners then
         OkC ("audit-ir ${name} xmodule")
-      else if defOk && groupOk && declOk then
+      else if defOk && groupOk && declOk && bodyOk then
         OkC ("audit-ir ${name} ok")
       else
         OkC
-          ("audit-ir ${name} diff defs=${irBoolText defOk} groups=${irBoolText groupOk} decls=${irBoolText declOk} ${groupDiff}")
+          ("audit-ir ${name} diff defs=${irBoolText defOk} groups=${irBoolText groupOk} decls=${irBoolText declOk} bodies=${irBoolText bodyOk} ${bodyDiff} ${groupDiff}")
 
 -- | 归属表查询（缺失给空串；缺失本身会在 SCC / 分组比较里显式暴露）。
 ownerOfName : HashMap String String -> String -> String
@@ -1457,6 +1460,42 @@ tyDeclNameOf (IrUnboxedDecl name _ _) = name
 -- | 类型声明的规范编码（只比较声明本身；不构造 groups / entry）。
 declKeyOf : List IrTyDecl -> String
 declKeyOf decls = encodeUnit (IrUnit decls [] False [] Nothing)
+
+-- | 定义体的规范编码：每个定义先按遍历顺序重编号 binder，再按名字排序放进一个分组，
+-- 因此不受单元间 binder 编号 / SCC 分组顺序影响。
+bodyKeyOf : List IrDef -> String
+bodyKeyOf defs =
+  encodeUnit (IrUnit [] [IrGroup False (map bodyOnlyDef (sortDefs defs))] False [] Nothing)
+
+-- | 第一个定义体差异（规范化后逐定义比较）。
+firstBodyDiff : List IrDef -> List IrDef -> String
+firstBodyDiff a b = firstBodyDiffGo (sortDefs a) (sortDefs b)
+
+-- | 逐定义比较的递归。
+firstBodyDiffGo : List IrDef -> List IrDef -> String
+firstBodyDiffGo [] [] = "bodies-ok"
+firstBodyDiffGo [] (b :: _) = "extra:" ++ irDefName b
+firstBodyDiffGo (a :: _) [] = "missing:" ++ irDefName a
+firstBodyDiffGo (a :: restA) (b :: restB) =
+  if irDefName a == irDefName b && defKeyOf a == defKeyOf b then
+    firstBodyDiffGo restA restB
+  else
+    "first:" ++ irDefName a
+
+-- | 单个定义的规范编码。
+defKeyOf : IrDef -> String
+defKeyOf d = encodeUnit (IrUnit [] [IrGroup False [bodyOnlyDef d]] False [] Nothing)
+
+-- | 只保留规范化后的体，用于忽略签名 / span 的差异。
+bodyOnlyDef : IrDef -> IrDef
+bodyOnlyDef d = IrDef "x" 0 [] Nothing (canonicalBodyOf d) False False Nothing
+
+-- | 取规范化后的定义体。
+canonicalBodyOf : IrDef -> Ir
+canonicalBodyOf d =
+  case irDefBody (canonicalizeDef d) of
+    Just b => b
+    Nothing => IrInt 0
 
 -- | 字符串列表逐项比较。
 sameStrings : List String -> List String -> Bool

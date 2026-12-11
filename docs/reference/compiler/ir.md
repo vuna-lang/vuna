@@ -112,6 +112,9 @@ binder 的**身份**在 Lowering 分配，前缀与编号渲染属后端：
 
 id 只需沿作用域链唯一，不同定义 / 单元可复用。Pass 里的合成 binder 区间互不相交。
 `Ir.Validate` 校验运行时 binder 的 id 非 0、同一 telescope 内不重复。
+模块级 `IrUnit` 对拍 / 装配前用 `Vuna.Ir.Canonical.canonicalizeDef` 把每个定义的 binder
+身份按遍历顺序从 1 重编号（生成名序号同步）；编号只沿作用域链唯一，不同定义 / 单元可以
+复用，因此规范化后的产物与整程序 lowering 的模块切片逐字节可比。
 
 `irBinderErased = True` 只占 de Bruijn 槽位、不进 pattern / 参数表。`irBinderTy` 是可选的
 运行时类型（`IrTy`）：Lowering 只在外层 binder 与类型实参都能落到可命名的运行时类型时
