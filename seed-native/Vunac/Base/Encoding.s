@@ -2159,21 +2159,6 @@ vuna_gv_Vunac_x46_Base_x46_Encoding_x46_decPair:
   mov rdx, rcx
   mov rcx, r8
   jmp vuna_Vunac_x46_Base_x46_Encoding_x46_decPair
-.globl vuna_gv_Vunac_x46_Base_x46_Encoding_x46_decInt
-vuna_gv_Vunac_x46_Base_x46_Encoding_x46_decInt:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Base_x46_Encoding_x46_decInt
-.globl vuna_gv_Vunac_x46_Base_x46_Encoding_x46_decStr
-vuna_gv_Vunac_x46_Base_x46_Encoding_x46_decStr:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Base_x46_Encoding_x46_decStr
-.globl vuna_gv_Vunac_x46_Base_x46_Encoding_x46_decTag
-vuna_gv_Vunac_x46_Base_x46_Encoding_x46_decTag:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Base_x46_Encoding_x46_decTag
 .globl vuna_gv_Vunac_x46_Base_x46_Encoding_x46_encBool
 vuna_gv_Vunac_x46_Base_x46_Encoding_x46_encBool:
   mov rdi, rsi
@@ -2202,4 +2187,19 @@ vuna_gv_Vunac_x46_Base_x46_Encoding_x46_encInt:
   mov rdi, rsi
   mov rsi, rdx
   jmp vuna_Vunac_x46_Base_x46_Encoding_x46_encInt
+.globl vuna_gv_Vunac_x46_Base_x46_Encoding_x46_decInt
+vuna_gv_Vunac_x46_Base_x46_Encoding_x46_decInt:
+  mov rdi, rsi
+  mov rsi, rdx
+  jmp vuna_Vunac_x46_Base_x46_Encoding_x46_decInt
+.globl vuna_gv_Vunac_x46_Base_x46_Encoding_x46_decStr
+vuna_gv_Vunac_x46_Base_x46_Encoding_x46_decStr:
+  mov rdi, rsi
+  mov rsi, rdx
+  jmp vuna_Vunac_x46_Base_x46_Encoding_x46_decStr
+.globl vuna_gv_Vunac_x46_Base_x46_Encoding_x46_decTag
+vuna_gv_Vunac_x46_Base_x46_Encoding_x46_decTag:
+  mov rdi, rsi
+  mov rsi, rdx
+  jmp vuna_Vunac_x46_Base_x46_Encoding_x46_decTag
 .section .note.GNU-stack,"",@progbits
