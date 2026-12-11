@@ -7,12 +7,12 @@ Base/Container/MutRef.s
 Base/Container/Queue.s
 Base/Data/Bits.s
 Base/Data/Float.s
+Base/Data/Int.s
 Base/Data/List.s
 Base/Data/Maybe.s
 Base/Data/Sort.s
 Base/Data/String.s
 Base/Data/Tuple/Ops.s
-Base/Data/Vec.s
 Base/Effect/Clock.s
 Base/Effect/Console.s
 Base/Effect/Core.s
@@ -45,7 +45,6 @@ Vuna/Target/Native/Affine.s
 Vuna/Target/Native/Audit.s
 Vuna/Target/Native/Devirt.s
 Vuna/Target/Native/DirectEffect.s
-Vuna/Target/Native/Dirty.s
 Vuna/Target/Native/Gc.s
 Vuna/Target/Native/Inline.s
 Vuna/Target/Native/Live.s
