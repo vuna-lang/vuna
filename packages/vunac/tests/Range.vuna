@@ -82,13 +82,25 @@ overflowProblems =
   [
     boolCheck "sub n-1 (n>=1) fits" True (overflowFree "-" (1, nativeMaxInt) (1, 1)),
     boolCheck "sub unknown n-1" False (overflowFree "-" (nativeMinInt, nativeMaxInt) (1, 1)),
+    boolCheck
+      "sub max-minInt overflows"
+      False
+      (overflowFree "-" (nativeMaxInt, nativeMaxInt) (nativeMinInt, nativeMinInt)),
     boolCheck "add max+1" False (overflowFree "+" (nativeMaxInt, nativeMaxInt) (1, 1)),
     boolCheck "add small" True (overflowFree "+" (0, 100) (0, 100)),
     boolCheck "mul small" True (overflowFree "*" (0, 100) (0, 10)),
     boolCheck "mul wide" False (overflowFree "*" (0, nativeMaxInt) (0, 2)),
     boolCheck "mul min*-1" False (overflowFree "*" (nativeMinInt, nativeMinInt) (0 - 1, 0 - 1)),
     boolCheck "nonneg yes" True (nonNegative (0, nativeMaxInt)),
-    boolCheck "nonneg no" False (nonNegative (0 - 1, nativeMaxInt))
+    boolCheck "nonneg no" False (nonNegative (0 - 1, nativeMaxInt)),
+    boolCheck
+      "wrapped sub range not nonneg"
+      False
+      (nonNegative (rangeOf [] (IrRtApp (RtC RtSub) [IrInt nativeMaxInt, IrInt nativeMinInt]))),
+    boolCheck
+      "div of wrapped sub not nonneg"
+      False
+      (nonNegative (rangeOf [] (IrRtApp (RtC RtDiv) [IrRtApp (RtC RtSub) [IrInt nativeMaxInt, IrInt nativeMinInt], IrInt 8])))
   ]
 
 boolCheck : String -> Bool -> Bool -> String
@@ -107,6 +119,10 @@ rangeProblems =
     rangeCheck
       "sub overflow -> full"
       (rangeOf [] (IrRtApp (RtC RtSub) [IrInt nativeMaxInt, IrRtApp (RtC RtSub) [IrInt 0, IrInt nativeMaxInt]]))
+      fullRange,
+    rangeCheck
+      "sub max-minInt -> full"
+      (rangeOf [] (IrRtApp (RtC RtSub) [IrInt nativeMaxInt, IrInt nativeMinInt]))
       fullRange,
     rangeCheck "mask" (rangeOf [] (IrRtApp (RtC RtBitAnd) [varX, IrInt 255])) (0, 255),
     rangeCheck "div nonneg" (rangeOf [(10, 4, 40)] (IrRtApp (RtC RtDiv) [varX, IrInt 2])) (2, 20),

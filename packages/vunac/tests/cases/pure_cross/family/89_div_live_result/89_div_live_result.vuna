@@ -1,0 +1,15 @@
+import Base
+-- 常量除法（magic / idiv）的两个寄存器不变式：
+--   * 左侧已经算出的结果不能回到空闲池——右侧 magic 序列会把结果寄存器当 scratch；
+--   * 比较的 rax 清零要在两个操作数求值之后，magic 的 `imul` 会留下 rax 低位，
+--     提前清零再 `setcc` 会把 Bool 结果读成非零。
+f : Int -> Int -> Int
+f p0 p1 =
+  (if (((64 * (0 - 8)) + (p0 + p0)) >= 5) then (p0 - p0) else ((p1 * p0) / 7))
+  + (((1 - p0) - (p1 - p1)) / 8)
+
+g : Int -> Int -> Int
+g p0 p1 = if ((p1 / 7) > 9223372036854775807) then (0 - 8) else (9 * p0)
+
+main : Int
+main = f (0 - 9) 2 + g (0 - 1000) (0 - 64)
