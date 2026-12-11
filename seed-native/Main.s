@@ -422,7 +422,7 @@
   .ascii "cmd\011check\011core\011yes\011yes\011\346\243\200\346\237\245\345\214\205\346\210\226\346\226\207\344\273\266\347\232\204\347\261\273\345\236\213\011vuna check (<file.vuna> | <package-dir>)\012"
 .Llit_140:
   .quad 156
-  .ascii "cmd\011build\011core\011yes\011yes\011\346\236\204\345\273\272\345\214\205\347\232\204\346\250\241\345\235\227\347\212\266\346\200\201\345\272\223\357\274\210\345\206\231\346\216\245\345\217\243 / \351\227\255\345\220\210\350\275\275\350\215\267\357\274\211\011vuna build [--release] [--continue-on-error] (<file.vuna> | <package-dir>)\012"
+  .ascii "cmd\011build\011core\011yes\011yes\011\346\236\204\345\273\272\345\214\205\347\232\204\347\262\276\345\214\226\345\215\225\345\205\203\345\272\223\357\274\210\345\206\231\346\216\245\345\217\243 / \351\227\255\345\220\210\350\275\275\350\215\267\357\274\211\011vuna build [--release] [--continue-on-error] (<file.vuna> | <package-dir>)\012"
 .Llit_141:
   .quad 118
   .ascii "cmd\011pack\011core\011yes\011yes\011\346\236\204\345\273\272\345\214\205\347\232\204\345\217\257\346\211\247\350\241\214\345\205\245\345\217\243\011vuna pack [--out DIR] [--package NAME] [--target native|wasm] [DIR]\012"
@@ -430,9 +430,12 @@
   .quad 119
   .ascii "cmd\011compile\011core\011yes\011yes\011\347\274\226\350\257\221\345\214\205\346\210\226\345\205\245\345\217\243\346\226\207\344\273\266\345\210\260\350\276\223\345\207\272\347\233\256\345\275\225\011vuna compile (<entry.vuna> | <package-dir>) <out-dir>\012"
 .Llit_143:
+  .quad 112
+  .ascii "cmd\011audit-elab\011core\011yes\011yes\011\346\250\241\345\235\227\347\272\247\347\262\276\345\214\226\344\270\216\346\225\264\347\250\213\345\272\217\347\262\276\345\214\226\345\257\271\346\213\215\357\274\210\350\257\212\346\226\255\357\274\211\011vuna audit-elab (<package-dir>)\012"
+.Llit_144:
   .quad 15
   .ascii "--vuna-describe"
-.Llit_144:
+.Llit_145:
   .quad 7
   .ascii "default"
 .section .text
@@ -9909,6 +9912,11 @@ vuna_Main_x46_describeText:
   mov rdi, [rbp-16]
   call rt_str_concat
   mov qword ptr [rbp-16], rax
+  lea rax, [rip + .Llit_143]
+  mov rsi, rax
+  mov rdi, [rbp-16]
+  call rt_str_concat
+  mov qword ptr [rbp-16], rax
   mov rsp, rbp
   pop rbp
   ret
@@ -10372,7 +10380,7 @@ vuna_Main_x46_runMain:
   mov qword ptr [rbp-48], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-56], rax
-  lea rax, [rip + .Llit_143]
+  lea rax, [rip + .Llit_144]
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-56]
   mov rsi, rax
@@ -10390,7 +10398,7 @@ vuna_Main_x46_runMain:
   mov rax, [rdx+8]
   mov qword ptr [rbp-88], rax
   mov rax, [rdx+16]
-  lea rax, [rip + .Llit_144]
+  lea rax, [rip + .Llit_145]
   mov qword ptr [rbp-104], rax
   mov rax, [rbp-88]
   mov qword ptr [rbp-112], rax
@@ -10423,7 +10431,7 @@ vuna_Main_x46_runMain:
   cmp qword ptr [rbp-80], 0
   jne .L881
   .L871x:
-  lea rax, [rip + .Llit_144]
+  lea rax, [rip + .Llit_145]
   mov qword ptr [rbp-152], rax
   mov rax, [rip + rt_caf_Main_x46_describeText]
   mov qword ptr [rbp-160], rax
@@ -10457,7 +10465,7 @@ vuna_Main_x46_runMain:
   .L869:
   mov rax, [rbp-40]
   mov qword ptr [rbp-192], rax
-  lea rax, [rip + .Llit_143]
+  lea rax, [rip + .Llit_144]
   mov qword ptr [rbp-200], rax
   mov rdi, [rbp-192]
   mov rsi, rax
@@ -10475,7 +10483,7 @@ vuna_Main_x46_runMain:
   mov rax, [rdx+8]
   mov qword ptr [rbp-224], rax
   mov rax, [rdx+16]
-  lea rax, [rip + .Llit_144]
+  lea rax, [rip + .Llit_145]
   mov qword ptr [rbp-240], rax
   mov rax, [rbp-224]
   mov qword ptr [rbp-248], rax
@@ -10505,17 +10513,17 @@ vuna_Main_x46_runMain:
   mov rax, rdx
   jmp .L894
   .L893:
-  lea rax, [rip + .Llit_144]
+  lea rax, [rip + .Llit_145]
   mov qword ptr [rbp-288], rax
-  lea rax, [rip + .Llit_144]
+  lea rax, [rip + .Llit_145]
   mov qword ptr [rbp-296], rax
-  lea rax, [rip + .Llit_144]
+  lea rax, [rip + .Llit_145]
   mov qword ptr [rbp-304], rax
-  lea rax, [rip + .Llit_144]
+  lea rax, [rip + .Llit_145]
   mov qword ptr [rbp-312], rax
-  lea rax, [rip + .Llit_144]
+  lea rax, [rip + .Llit_145]
   mov qword ptr [rbp-320], rax
-  lea rax, [rip + .Llit_144]
+  lea rax, [rip + .Llit_145]
   mov qword ptr [rbp-328], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-336], rax
@@ -10532,17 +10540,17 @@ vuna_Main_x46_runMain:
   .L894:
   jmp .L892
   .L891:
-  lea rax, [rip + .Llit_144]
+  lea rax, [rip + .Llit_145]
   mov qword ptr [rbp-344], rax
-  lea rax, [rip + .Llit_144]
+  lea rax, [rip + .Llit_145]
   mov qword ptr [rbp-352], rax
-  lea rax, [rip + .Llit_144]
+  lea rax, [rip + .Llit_145]
   mov qword ptr [rbp-360], rax
-  lea rax, [rip + .Llit_144]
+  lea rax, [rip + .Llit_145]
   mov qword ptr [rbp-368], rax
-  lea rax, [rip + .Llit_144]
+  lea rax, [rip + .Llit_145]
   mov qword ptr [rbp-376], rax
-  lea rax, [rip + .Llit_144]
+  lea rax, [rip + .Llit_145]
   mov qword ptr [rbp-384], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-392], rax
@@ -10560,17 +10568,17 @@ vuna_Main_x46_runMain:
   .L870:
   jmp .L868
   .L867:
-  lea rax, [rip + .Llit_144]
+  lea rax, [rip + .Llit_145]
   mov qword ptr [rbp-400], rax
-  lea rax, [rip + .Llit_144]
+  lea rax, [rip + .Llit_145]
   mov qword ptr [rbp-408], rax
-  lea rax, [rip + .Llit_144]
+  lea rax, [rip + .Llit_145]
   mov qword ptr [rbp-416], rax
-  lea rax, [rip + .Llit_144]
+  lea rax, [rip + .Llit_145]
   mov qword ptr [rbp-424], rax
-  lea rax, [rip + .Llit_144]
+  lea rax, [rip + .Llit_145]
   mov qword ptr [rbp-432], rax
-  lea rax, [rip + .Llit_144]
+  lea rax, [rip + .Llit_145]
   mov qword ptr [rbp-440], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-448], rax
@@ -10703,7 +10711,7 @@ vuna_main_lam916:
   mov rax, rsi
   mov qword ptr [rbp-32], rdx
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Process_x46_selfExit_2]
-  lea rax, [rip + .Llit_144]
+  lea rax, [rip + .Llit_145]
   mov qword ptr [rbp-48], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-56], rax
@@ -11179,7 +11187,7 @@ vuna_main_lam908:
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
   mov rax, rsi
-  lea rax, [rip + .Llit_144]
+  lea rax, [rip + .Llit_145]
   mov qword ptr [rbp-32], rax
   mov rdi, rax
   call vuna_Base_x46_Effect_x46_Process_x46_selfArgs
@@ -11498,7 +11506,7 @@ vuna_main:
   mov rbp, rsp
   sub rsp, 48
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_144]
+  lea rax, [rip + .Llit_145]
   mov qword ptr [rbp-16], rax
   mov rdi, rax
   call vuna_Main_x46_sampleWanted
@@ -12836,10 +12844,10 @@ _start:
   mov [rip + rt_caf_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_closureDomain], rax
   call vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_compilerClosureModule
   mov [rip + rt_caf_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_compilerClosureModule], rax
-  call vuna_Vunac_x46_Driver_x46_Compile_x46_IfaceStore_x46_stateObjectCodec
-  mov [rip + rt_caf_Vunac_x46_Driver_x46_Compile_x46_IfaceStore_x46_stateObjectCodec], rax
-  call vuna_Vunac_x46_Driver_x46_Compile_x46_IfaceStore_x46_stateTagDomain
-  mov [rip + rt_caf_Vunac_x46_Driver_x46_Compile_x46_IfaceStore_x46_stateTagDomain], rax
+  call vuna_Vunac_x46_Driver_x46_Compile_x46_IfaceStore_x46_elabUnitObjectCodec
+  mov [rip + rt_caf_Vunac_x46_Driver_x46_Compile_x46_IfaceStore_x46_elabUnitObjectCodec], rax
+  call vuna_Vunac_x46_Driver_x46_Compile_x46_IfaceStore_x46_elabUnitTagDomain
+  mov [rip + rt_caf_Vunac_x46_Driver_x46_Compile_x46_IfaceStore_x46_elabUnitTagDomain], rax
   call vuna_Vunac_x46_Driver_x46_Compile_x46_checkScopesLib
   mov [rip + rt_caf_Vunac_x46_Driver_x46_Compile_x46_checkScopesLib], rax
   call vuna_Vunac_x46_Driver_x46_Compile_x46_checkScopesApp

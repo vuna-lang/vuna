@@ -669,7 +669,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_depProgramsOf:
   mov qword ptr [rbp-8], 0
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Data_x46_List_x46_map_2]
   mov qword ptr [rbp-16], rax
-  lea rax, [rip + vuna_static_vuna_gv_Vunac_x46_Driver_x46_Iface_x46_msCachedOf_1]
+  lea rax, [rip + vuna_static_vuna_gv_Vunac_x46_Driver_x46_Iface_x46_euCachedOf_1]
   mov qword ptr [rbp-24], rax
   mov rax, [rbp-16]
   mov rax, [rax+8]
@@ -703,38 +703,38 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_moduleOfIface:
   mov qword ptr [rbp-16], rdi
   .L33:
   mov rdi, [rbp-16]
-  call vuna_Vunac_x46_Driver_x46_Iface_x46_msNameOf
+  call vuna_Vunac_x46_Driver_x46_Iface_x46_euNameOf
   mov qword ptr [rbp-24], rax
   mov rdi, [rbp-16]
-  call vuna_Vunac_x46_Driver_x46_Iface_x46_msPackageOf
+  call vuna_Vunac_x46_Driver_x46_Iface_x46_euPackageOf
   mov qword ptr [rbp-32], rax
   mov rdi, [rbp-16]
-  call vuna_Vunac_x46_Driver_x46_Iface_x46_msImportsOf
+  call vuna_Vunac_x46_Driver_x46_Iface_x46_euImportsOf
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-16]
-  call vuna_Vunac_x46_Driver_x46_Iface_x46_msImplicitImportsOf
+  call vuna_Vunac_x46_Driver_x46_Iface_x46_euImplicitImportsOf
   mov qword ptr [rbp-48], rax
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-16]
-  call vuna_Vunac_x46_Driver_x46_Iface_x46_msExportsOf
+  call vuna_Vunac_x46_Driver_x46_Iface_x46_euExportsOf
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-16]
-  call vuna_Vunac_x46_Driver_x46_Iface_x46_msFixitiesOf
+  call vuna_Vunac_x46_Driver_x46_Iface_x46_euFixitiesOf
   mov qword ptr [rbp-72], rax
   mov rdi, [rbp-16]
-  call vuna_Vunac_x46_Driver_x46_Iface_x46_msMacrosOf
+  call vuna_Vunac_x46_Driver_x46_Iface_x46_euMacrosOf
   mov qword ptr [rbp-80], rax
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-88], rax
   mov rdi, [rbp-16]
-  call vuna_Vunac_x46_Driver_x46_Iface_x46_msCachedOf
+  call vuna_Vunac_x46_Driver_x46_Iface_x46_euCachedOf
   mov qword ptr [rbp-96], rax
   mov rdi, rax
   call vuna_Vunac_x46_Driver_x46_Cache_x46_cachedOpaqueOf
   mov qword ptr [rbp-104], rax
   mov rdi, [rbp-16]
-  call vuna_Vunac_x46_Driver_x46_Iface_x46_msExportsOf
+  call vuna_Vunac_x46_Driver_x46_Iface_x46_euExportsOf
   mov qword ptr [rbp-112], rax
   mov rdi, rax
   call vuna_Vunac_x46_Loader_x46_Modules_x46_exportIndexOf
@@ -742,7 +742,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_moduleOfIface:
   mov rax, [rip + rt_caf_Vunac_x46_Frontend_x46_Cst_x46_emptyFixityFacts]
   mov qword ptr [rbp-128], rax
   mov rdi, [rbp-16]
-  call vuna_Vunac_x46_Driver_x46_Iface_x46_msCachedOf
+  call vuna_Vunac_x46_Driver_x46_Iface_x46_euCachedOf
   mov qword ptr [rbp-136], rax
   mov rdi, rax
   call vuna_Vunac_x46_Driver_x46_Cache_x46_cachedInsts

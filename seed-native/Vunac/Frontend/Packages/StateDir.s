@@ -13,8 +13,8 @@
   .quad 1
   .ascii "/"
 .Llit_4:
-  .quad 8
-  .ascii "/modules"
+  .quad 5
+  .ascii "/elab"
 .Llit_5:
   .quad 1
   .ascii "."
@@ -266,8 +266,8 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pkgStateDirEff:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_modulesDirOf
-vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_modulesDirOf:
+.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_elabDirOf
+vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_elabDirOf:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -284,8 +284,8 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_modulesDirOf:
   mov rsp, rbp
   pop rbp
   jmp rt_str_concat
-.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pkgModulesDirOf
-vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pkgModulesDirOf:
+.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pkgElabDirOf
+vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pkgElabDirOf:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -295,7 +295,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pkgModulesDirOf:
   .p2align 4
   .L13:
   mov rdi, [rbp-16]
-  call vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_modulesDirOf
+  call vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_elabDirOf
   mov qword ptr [rbp-32], rax
   lea rax, [rip + .Llit_3]
   mov rsi, rax
