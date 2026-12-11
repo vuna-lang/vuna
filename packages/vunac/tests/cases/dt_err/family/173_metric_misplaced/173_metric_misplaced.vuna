@@ -1,0 +1,7 @@
+class C a where
+  m : a
+
+metric C = struct
+
+main : Int
+main = 0
