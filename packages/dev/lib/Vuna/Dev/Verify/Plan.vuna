@@ -22,7 +22,7 @@ export record Plan where
   planDeferred : List (String, String)
   planEstimated : Int
 
--- | 计算计划。`labels` 是 `type:*` / `area:*` / `pkg:*` / `seed` 的并集。
+-- | 计算计划。`labels` 是 `type:*` / `area:*` / `seed` 的并集（area 由 `--changed` 派生）。
 export planOf : Registry -> Profile -> List String -> Plan
 planOf reg profile labels =
   let

@@ -68,9 +68,45 @@ bug=type:bug
 文档=type:docs
 重构=type:refactor
 性能=type:perf
-编译器前端=area:compiler-frontend,pkg:compiler
-编译器后端=area:codegen-native,pkg:compiler
-工具链=pkg:toolchain
+编译器前端=code,c:vunac
+编译器后端=code,c:vunac
+工具链=c:toolchain
+pkg:compiler=c:vunac
+pkg:compiler-base=c:compiler-base
+pkg:ir=c:ir
+pkg:target-native=c:vunac
+pkg:target-wasm=c:target-wasm
+pkg:dev=c:dev
+pkg:base=c:base
+pkg:core=c:core
+pkg:plugin-kit=c:plugin-kit
+pkg:toolchain=c:toolchain
+pkg:cli=c:cli
+pkg:obs=c:obs
+pkg:test=c:test
+pkg:toolkit=c:toolkit
+pkg:json=c:json
+pkg:fmt=c:fmt
+pkg:lint=c:lint
+pkg:lsp=c:lsp
+pkg:repl=c:repl
+area:compiler-frontend=code
+area:compiler-frontend-syntax=code
+area:compiler-frontend-load=code
+area:compiler-core=code
+area:codegen-native=code
+area:codegen-wasm=code
+area:runtime=code
+area:toolchain=code
+area:editor=code
+area:tests=test
+area:ci=ci
+area:docs=docs
+area:seed=seed
+area:repo=meta
+area:ir=code
+area:base=code
+area:obs=code
 EOF
 }
 
@@ -143,27 +179,63 @@ migrate_labels() {
     fi
 
     local new
+    local usable=()
     IFS=',' read -ra targets <<<"$new_list"
     for new in "${targets[@]}"; do
-      if ! printf '%s\n' "$existing" | grep -Fqx "$new"; then
+      [ -n "$new" ] || continue
+      if printf '%s\n' "$existing" | grep -Fqx "$new"; then
+        usable+=("$new")
+      else
         echo "github-labels: 跳过 $old -> $new（目标标签尚未同步）" >&2
-        continue
       fi
-
-      local number
-      while IFS= read -r number; do
-        [ -n "$number" ] || continue
-        run gh issue edit "$number" --repo "$repo" --add-label "$new" --remove-label "$old"
-      done < <(gh issue list --repo "$repo" --state all --label "$old" --limit 1000 --json number --jq '.[].number')
-
-      while IFS= read -r number; do
-        [ -n "$number" ] || continue
-        run gh pr edit "$number" --repo "$repo" --add-label "$new" --remove-label "$old"
-      done < <(gh pr list --repo "$repo" --state all --label "$old" --limit 1000 --json number --jq '.[].number')
     done
+    if [ "${#usable[@]}" -eq 0 ]; then
+      echo "github-labels: 保留 $old（没有可用目标）" >&2
+      continue
+    fi
+
+    local number
+    while IFS= read -r number; do
+      [ -n "$number" ] || continue
+      local add=()
+      for new in "${usable[@]}"; do add+=(--add-label "$new"); done
+      run gh issue edit "$number" --repo "$repo" "${add[@]}" --remove-label "$old"
+    done < <(gh issue list --repo "$repo" --state all --label "$old" --limit 1000 --json number --jq '.[].number')
+
+    while IFS= read -r number; do
+      [ -n "$number" ] || continue
+      local add=()
+      for new in "${usable[@]}"; do add+=(--add-label "$new"); done
+      run gh pr edit "$number" --repo "$repo" "${add[@]}" --remove-label "$old"
+    done < <(gh pr list --repo "$repo" --state all --label "$old" --limit 1000 --json number --jq '.[].number')
 
     run gh label delete "$old" --repo "$repo" --yes
   done < <(migrate_aliases)
+
+  # 现代包词表里已不存在的历史 pkg/area 标签：直接删除。
+  while IFS= read -r old; do
+    [ -n "$old" ] || continue
+    if printf '%s\n' "$existing" | grep -Fqx "$old"; then
+      run gh label delete "$old" --repo "$repo" --yes
+    fi
+  done < <(migrate_drop)
+}
+
+# 没有现代对应物的旧标签（已删包 / 已删 area）。
+migrate_drop() {
+  cat <<'EOF'
+pkg:cost
+pkg:http
+pkg:plugin-web
+pkg:target-llvm
+pkg:target-ocaml
+pkg:test-cli
+pkg:web
+pkg:web-cli
+area:codegen-ocaml
+area:cost
+area:web
+EOF
 }
 
 prune_labels() {

@@ -120,7 +120,7 @@ jobs:
 
           if [ -z "$issue" ]; then
             url=$(gh issue create --repo "$REPO" --title "$title" --body "$body" \
-              --label "$label" --label area:ci)
+              --label "$label" --label ci)
             issue=${url##*/}
             priority_field=$(gh api "orgs/${REPO%%/*}/issue-fields" \
               --jq '.[] | select(.name == "Priority") | .id')

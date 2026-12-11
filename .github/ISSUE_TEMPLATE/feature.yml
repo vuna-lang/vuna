@@ -34,6 +34,6 @@ body:
     id: scope
     attributes:
       label: 影响面
-      description: 涉及的 pkg / area；不确定可以留空。
+      description: 涉及的 `c:<pkg>`；不确定可以留空。
     validations:
       required: false

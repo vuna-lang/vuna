@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # PR 侧的标签维护与 issue 状态流转。
 #
-# `type:*` / milestone 可以从关联 issue 继承；`pkg:*` / `area:*` 只从改动路径派生，
-# 不从 issue 复制——issue 的 area 描述问题面，PR 的门禁按改动面选。
+# `type:*` / milestone 可以从关联 issue 继承；`code` / `test` / `ci` / `docs` / `meta` /
+# `seed` 与 `c:<pkg>` 只从改动路径派生，不从 issue 复制——issue 的 `c:*` 是问题面，
+# 标记的是“改到了哪个包”，门禁由 `vuna-dev verify --changed` 的包图决定。
+# 这里只使用 GitHub API 给出的路径列表，不接触 PR 代码。
 #
 # 用法:
 #   scripts/github/pr-triage.sh <owner/repo> <pr-number> <action> [merged]
@@ -95,20 +97,25 @@ if [ -z "$type_label" ]; then
 fi
 
 path_labels=$(printf '%s\n' "$files" | "$labels_tool")
-
-# 先移除过期的 type，再加上标题/issue 决定的 type。
-while IFS= read -r label; do
-  case "$label" in
-    type:*)
-      if [ "$label" != "$type_label" ]; then
-        gh pr edit "$pr" --repo "$repo" --remove-label "$label" || true
-      fi
-      ;;
-  esac
-done <<<"$current_labels"
-
 wanted_labels=$(printf '%s\n' "$path_labels" "$type_label" | grep -v '^$' | sort -u)
+
+# 只自动维护受管标签：type、kind、c:*，以及迁移期的 pkg:* / area:*。
+# 其余（deep / suite / blocked / no-issue …）保持人工控制。
+managed_label() {
+  case "$1" in
+    type:* | code | test | ci | docs | meta | seed | c:* | pkg:* | area:*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+remove_labels=()
 add_labels=()
+while IFS= read -r label; do
+  [ -n "$label" ] || continue
+  if managed_label "$label" && ! printf '%s\n' "$wanted_labels" | grep -Fqx "$label"; then
+    remove_labels+=(--remove-label "$label")
+  fi
+done <<<"$current_labels"
 while IFS= read -r label; do
   [ -n "$label" ] || continue
   if ! printf '%s\n' "$current_labels" | grep -Fqx "$label"; then
@@ -116,8 +123,8 @@ while IFS= read -r label; do
   fi
 done <<<"$wanted_labels"
 # 一次调用写完，避免每个标签各触发一次 pull_request_target / labeled 事件。
-if [ "${#add_labels[@]}" -gt 0 ]; then
-  gh pr edit "$pr" --repo "$repo" "${add_labels[@]}"
+if [ "${#remove_labels[@]}" -gt 0 ] || [ "${#add_labels[@]}" -gt 0 ]; then
+  gh pr edit "$pr" --repo "$repo" "${remove_labels[@]}" "${add_labels[@]}"
 fi
 
 if [ -z "$pr_milestone" ] && [ -n "$issue_milestone" ]; then
