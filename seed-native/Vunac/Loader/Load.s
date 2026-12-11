@@ -10122,7 +10122,7 @@ vuna_Vunac_x46_Loader_x46_Load_x46_processModuleMacrosGo:
   mov qword ptr [rbp-192], 0
   mov rsi, rax
   mov qword ptr [rbp-200], 0
-  call vuna_Vunac_x46_Loader_x46_Fixity_x46_tableOf
+  call vuna_Vunac_x46_Frontend_x46_Fixity_x46_tableOf
   mov qword ptr [rbp-208], rax
   mov rdi, 56
   call rt_alloc_fast
@@ -11044,7 +11044,7 @@ vuna_Vunac_x46_Loader_x46_Load_x46_prepMacros:
   mov qword ptr [rbp-224], rax
   mov rdi, [rbp-192]
   mov rsi, rax
-  call vuna_Vunac_x46_Loader_x46_Fixity_x46_tableOf
+  call vuna_Vunac_x46_Frontend_x46_Fixity_x46_tableOf
   mov qword ptr [rbp-232], rax
   mov rdi, 56
   call rt_alloc_fast
@@ -28887,7 +28887,7 @@ vuna_Vunac_x46_Loader_x46_Load_x46_resolveModulesKeep_lam1496:
   mov qword ptr [rbp-48], 0
   mov rsi, rax
   mov qword ptr [rbp-96], 0
-  call vuna_Vunac_x46_Loader_x46_Fixity_x46_tableOf
+  call vuna_Vunac_x46_Frontend_x46_Fixity_x46_tableOf
   mov qword ptr [rbp-104], rax
   mov rdi, [rbp-16]
   mov qword ptr [rbp-16], 0
@@ -28898,7 +28898,7 @@ vuna_Vunac_x46_Loader_x46_Load_x46_resolveModulesKeep_lam1496:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vunac_x46_Loader_x46_Fixity_x46_reorderProgram
+  jmp vuna_Vunac_x46_Frontend_x46_Fixity_x46_reorderProgram
   mov rsp, rbp
   pop rbp
   ret
@@ -29603,13 +29603,13 @@ vuna_Vunac_x46_Loader_x46_Load_x46_resolveProjectKeeping_lam1512:
   mov rax, rsi
   mov rdi, [rbp-24]
   mov rsi, [rbp-32]
-  call vuna_Vunac_x46_Loader_x46_Fixity_x46_tableOf
+  call vuna_Vunac_x46_Frontend_x46_Fixity_x46_tableOf
   mov qword ptr [rbp-48], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-48]
   mov rsi, rax
-  call vuna_Vunac_x46_Loader_x46_Fixity_x46_reorderProgram
+  call vuna_Vunac_x46_Frontend_x46_Fixity_x46_reorderProgram
   mov rsp, rbp
   pop rbp
   ret
@@ -30489,7 +30489,7 @@ vuna_Vunac_x46_Loader_x46_Load_x46_resolveProjectKeeping:
   call vuna_Vunac_x46_Loader_x46_Modules_x46_moduleTblOf
   mov qword ptr [rbp-192], rax
   mov rdi, [rbp-152]
-  call vuna_Vunac_x46_Loader_x46_Fixity_x46_checkUniqueFixities
+  call vuna_Vunac_x46_Frontend_x46_Fixity_x46_checkUniqueFixities
   mov qword ptr [rbp-200], rax
   mov rdi, 128
   call rt_alloc_fast

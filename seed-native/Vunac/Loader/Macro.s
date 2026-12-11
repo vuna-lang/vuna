@@ -12543,7 +12543,7 @@ vuna_Vunac_x46_Loader_x46_Macro_x46_processDeclsGo_lam396:
   mov qword ptr [rbp-64], 0
   mov rsi, rax
   mov qword ptr [rbp-80], 0
-  call vuna_Vunac_x46_Loader_x46_Fixity_x46_reorderExpr
+  call vuna_Vunac_x46_Frontend_x46_Fixity_x46_reorderExpr
   mov qword ptr [rbp-88], rax
   mov rdi, 48
   call rt_alloc_fast
