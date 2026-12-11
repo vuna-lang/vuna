@@ -1,6 +1,6 @@
 -- Vunac.Driver.Dt.SessionCache：工具链增量会话缓存（纯层）。
 --
--- 一次请求的固定开销按 iface 集合缓存：终止性上下文（接口里的 `msPrepared`）、
+-- 一次请求的固定开销按 iface 集合缓存：终止性上下文（接口里的 `euPrepared`）、
 -- 依赖 / 干净模块产物构造的起始 `Ec` + globals、以及冻结后的闭合产物（组装与收窄范围
 -- 检查复用）。key = 包名 + 参与模块名 + 接口哈希；iface 集合一变即失配（保守但正确）。
 -- 只吃数据面，不做 I/O。
@@ -21,12 +21,12 @@ export record AuxCache where
   auxCacheDepCps : List CachedProgram
   auxCacheCleanCps : List CachedProgram
 
--- | 单个模块状态的 key 片段：模块名 + 接口哈希。
-export auxKeyOne : ModuleState -> String
-auxKeyOne m = "${msNameOf m}:${msIfaceHashOf m}"
+-- | 单个精化单元的 key 片段：模块名 + 接口哈希。
+export auxKeyOne : ElabUnit -> String
+auxKeyOne m = "${euNameOf m}:${euIfaceHashOf m}"
 
 -- | 本次请求的缓存 key（依赖 / 干净模块集合都参与）。
-export dtAuxKey : String -> List ModuleState -> List ModuleState -> String
+export dtAuxKey : String -> List ElabUnit -> List ElabUnit -> String
 dtAuxKey pkg deps clean =
   strFromInt
     (hashTextStrong "aux|${pkg}|${join ";" (map auxKeyOne deps)}|${join ";" (map auxKeyOne clean)}")

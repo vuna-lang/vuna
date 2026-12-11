@@ -299,7 +299,7 @@ let
         cp "$TMPDIR/vuna-out/bin/${pkg}" "$out/bin/${installAs}"
         # 产品 / 自动化工具面的编译器插件就是 seed 二进制（`vunac-seed`），
         # 库包 store 也由 seed 构建：插件的 `cache-tag` / `build-id` 必须与它们同源，
-        # 否则编译器插件进程与工具进程各算一套 `pkgEnv`，跨进程的模块状态互相读不到。
+        # 否则编译器插件进程与工具进程各算一套 `pkgEnv`，跨进程的精化单元互相读不到。
         cp ${vunac-native-seed}/cache-tag "$out/cache-tag"
         if [ -f ${vunac-native-seed}/build-id ]; then cp ${vunac-native-seed}/build-id "$out/build-id"; fi
         ${lib.optionalString propagateStore ''

@@ -98,9 +98,9 @@ dtLoadParts ctx target =
 --
 -- 干净模块以「预置模块」进入 Loader（零 parse/resolve），闭合产物并入起始 Ec；只精化
 -- 脏模块 + 入口声明；然后按同样顺序把干净产物合并回 DtProgram（codegen / 接口写仍看
--- 整包）。干净模块判定在 Compile（依赖源哈希 + msDepHashes 链，保守传播）。
+-- 整包）。干净模块判定在 Compile（依赖源哈希 + euDepHashes 链，保守传播）。
 -- | 包内逐模块增量加载：干净 / 依赖模块以预置模块进入 Loader。
-export dtLoadTargetPartsIncremental : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> CheckTarget -> List ModuleState -> List ModuleState -> Eff r (Check ResolvedProject)
+export dtLoadTargetPartsIncremental : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> CheckTarget -> List ElabUnit -> List ElabUnit -> Eff r (Check ResolvedProject)
 dtLoadTargetPartsIncremental ctx target depIfaces cleanIfaces =
   let
     preloaded =
@@ -125,7 +125,7 @@ dtLoadTargetPartsIncremental ctx target depIfaces cleanIfaces =
               pure (resolveProjectKeeping (contextRelease ctx) (preloadKeepOf allIfaces mods) filtered)
 
 -- | 只有依赖接口预置的加载（没有干净同包模块）。
-export dtLoadTargetPartsWithIfaces : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> CheckTarget -> List ModuleState -> Eff r (Check ResolvedProject)
+export dtLoadTargetPartsWithIfaces : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> CheckTarget -> List ElabUnit -> Eff r (Check ResolvedProject)
 dtLoadTargetPartsWithIfaces ctx target ifaces =
   let
     preloaded = modulesOfIfaces ifaces

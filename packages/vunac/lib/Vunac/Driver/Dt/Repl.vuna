@@ -70,12 +70,12 @@ replProgramFull ctx program exprSource =
       )
 
 -- `ifaces` 既是加载期的预置模块表，也是缓存 key 与 record / 终止性上下文的来源。
-replCheckPartsAux : (Ec, List (String, Term)) -> String -> List CachedProgram -> (List Decl, List Module) -> List ModuleState -> Maybe AuxCache -> Check ((DtProgram, Expr), Maybe AuxCache)
+replCheckPartsAux : (Ec, List (String, Term)) -> String -> List CachedProgram -> (List Decl, List Module) -> List ElabUnit -> Maybe AuxCache -> Check ((DtProgram, Expr), Maybe AuxCache)
 replCheckPartsAux start pkgName deps parts ifaces cache =
   let
     modules = moduleTopoOrder (secondOf parts)
     oursOnly = filter (\m => modulePackageOf m == pkgName) modules
-    termRecords = concatMap msRecordsOf ifaces
+    termRecords = concatMap euRecordsOf ifaces
     ownDecls = concatMap moduleDeclsOf oursOnly
     -- 依赖模块由 iface start 注入（records / prepared 只服务 record 与终止性上下文）；
     -- 同包模块按 dtProjectDecls 的顺序（依赖在前）与入口声明一起精化。
@@ -86,7 +86,7 @@ replCheckPartsAux start pkgName deps parts ifaces cache =
     prepared =
       case cachedDecls of
         Just c => OkC c.auxCacheDecls
-        Nothing => OkC (concatMap msPreparedOf ifaces)
+        Nothing => OkC (concatMap euPreparedOf ifaces)
   in Vunac.Base.Check.bind prepared (
       \preparedAux =>
         Vunac.Base.Check.bind (splitReplExpr sourceDecls) (
@@ -103,7 +103,7 @@ replCheckPartsAux start pkgName deps parts ifaces cache =
           )
     )
 
-export replProgramWithIfaces : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> List ModuleState -> Eff r (Check (DtProgram, Expr))
+export replProgramWithIfaces : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> List ElabUnit -> Eff r (Check (DtProgram, Expr))
 replProgramWithIfaces ctx program exprSource ifaces =
   do
     r <- replProgramWithIfacesAux ctx program exprSource ifaces Nothing
@@ -114,7 +114,7 @@ replProgramWithIfaces ctx program exprSource ifaces =
       )
 
 -- 会话入口带 termAux 预处理缓存（同一条加载/精化路径，缓存只是省的固定开销）。
-export replProgramWithIfacesAux : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> List ModuleState -> Maybe AuxCache -> Eff r (Check ((DtProgram, Expr), Maybe AuxCache))
+export replProgramWithIfacesAux : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> List ElabUnit -> Maybe AuxCache -> Eff r (Check ((DtProgram, Expr), Maybe AuxCache))
 replProgramWithIfacesAux ctx program exprSource ifaces cache =
   let
     _ = log! "debug" "iface-source=repl modules=${length ifaces}"
@@ -132,7 +132,7 @@ replProgramWithIfacesAux ctx program exprSource ifaces cache =
         case filterProjectToImports (contextPackageName ctx) project of
           (filtered, mods) =>
             let
-              missing = missingDepModules (contextPackageName ctx) mods (map msNameOf ifaces)
+              missing = missingDepModules (contextPackageName ctx) mods (map euNameOf ifaces)
               _ = if length missing > 0 then log! "debug" "iface-fallback=repl missing=${join "," missing}" else 0
             in if length missing == 0 then
               pure (

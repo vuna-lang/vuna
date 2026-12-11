@@ -25,7 +25,7 @@ exit = 0
 out-contains = ["iface-write="]
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'test -d \"$TMPDIR/44a-store/state/modules\" && test ! -d \"$TMPDIR/44a-store/objects/module-iface\" && test ! -d \"$TMPDIR/44a-store/objects/pkg-summary\"'"]
+exec = ["sh", "-c", "sh -c 'test -d \"$TMPDIR/44a-store/state/elab\" && test ! -d \"$TMPDIR/44a-store/objects/module-iface\" && test ! -d \"$TMPDIR/44a-store/objects/pkg-summary\"'"]
 merge = true
 timeout = 300
 exit = 0
@@ -38,7 +38,7 @@ exit = 0
 out-contains = ["cache-path=summary"]
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'for f in $(find \"$TMPDIR/44a-store/state/modules\" -type f); do printf \"junk\" > \"$f\"; done; rm -rf \"$TMPDIR/44a-cache\"; VUNA_PKG_STATE=\"$TMPDIR/44a-store/state\" TMPDIR=\"$TMPDIR/44a-cache\" \"$VUNA\" check \"$VUNA_BASE\" > \"$TMPDIR/44a-corrupt.log\" 2>&1'"]
+exec = ["sh", "-c", "sh -c 'for f in $(find \"$TMPDIR/44a-store/state/elab\" -type f); do printf \"junk\" > \"$f\"; done; rm -rf \"$TMPDIR/44a-cache\"; VUNA_PKG_STATE=\"$TMPDIR/44a-store/state\" TMPDIR=\"$TMPDIR/44a-cache\" \"$VUNA\" check \"$VUNA_BASE\" > \"$TMPDIR/44a-corrupt.log\" 2>&1'"]
 merge = true
 timeout = 300
 exit = 0

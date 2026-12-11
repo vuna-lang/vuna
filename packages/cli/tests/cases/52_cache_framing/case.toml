@@ -24,7 +24,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'S=\"$TMPDIR/ifacec\"; rm -rf \"$S\"; mkdir -p \"$S\"; cp -r $VUNA_SUITE_ROOT/packages/cli/tests/cases/packages/m34_summary \"$S/pkg\"; for mf in \"$S/pkg\"/*/vuna.toml; do sed -i \"s|^vuna-base = .*|vuna-base = \\\"$VUNA_BASE\\\"|\" \"$mf\"; done; TMPDIR=\"$S/c\" VUNA_PKG_STATE=\"$S/state\" \"$VUNA\" check \"$S/pkg/dep\" >/dev/null 2>&1; TMPDIR=\"$S/c\" VUNA_PKG_STATE=\"$S/state\" \"$VUNA\" check \"$S/pkg/root\" >/dev/null 2>&1; list=$(find \"$S/state/modules\" -type f 2>/dev/null); [ -n \"$list\" ] || exit 1; printf \"%s\\n\" \"$list\" | wc -l | tr -d \" \" > \"$TMPDIR/iface-count\"; for f in $list; do head -c 8 \"$f\" > \"$f.part\"; mv \"$f.part\" \"$f\"; done'"]
+exec = ["sh", "-c", "sh -c 'S=\"$TMPDIR/ifacec\"; rm -rf \"$S\"; mkdir -p \"$S\"; cp -r $VUNA_SUITE_ROOT/packages/cli/tests/cases/packages/m34_summary \"$S/pkg\"; for mf in \"$S/pkg\"/*/vuna.toml; do sed -i \"s|^vuna-base = .*|vuna-base = \\\"$VUNA_BASE\\\"|\" \"$mf\"; done; TMPDIR=\"$S/c\" VUNA_PKG_STATE=\"$S/state\" \"$VUNA\" check \"$S/pkg/dep\" >/dev/null 2>&1; TMPDIR=\"$S/c\" VUNA_PKG_STATE=\"$S/state\" \"$VUNA\" check \"$S/pkg/root\" >/dev/null 2>&1; list=$(find \"$S/state/elab\" -type f 2>/dev/null); [ -n \"$list\" ] || exit 1; printf \"%s\\n\" \"$list\" | wc -l | tr -d \" \" > \"$TMPDIR/iface-count\"; for f in $list; do head -c 8 \"$f\" > \"$f.part\"; mv \"$f.part\" \"$f\"; done'"]
 merge = true
 timeout = 300
 exit = 0
@@ -36,7 +36,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'S=\"$TMPDIR/ifacec\"; total=0; framed=0; for f in $(find \"$S/state/modules\" -type f 2>/dev/null); do total=$((total + 1)); if [ \"$(head -c 18 \"$f\")\" = \"vuna-cache-frame 2\" ]; then framed=$((framed + 1)); [ -f \"$TMPDIR/iface-framed-path\" ] || printf \"%s\" \"$f\" > \"$TMPDIR/iface-framed-path\"; fi; done; [ \"$total\" -gt 0 ] && [ \"$framed\" -gt 0 ]'"]
+exec = ["sh", "-c", "sh -c 'S=\"$TMPDIR/ifacec\"; total=0; framed=0; for f in $(find \"$S/state/elab\" -type f 2>/dev/null); do total=$((total + 1)); if [ \"$(head -c 18 \"$f\")\" = \"vuna-cache-frame 2\" ]; then framed=$((framed + 1)); [ -f \"$TMPDIR/iface-framed-path\" ] || printf \"%s\" \"$f\" > \"$TMPDIR/iface-framed-path\"; fi; done; [ \"$total\" -gt 0 ] && [ \"$framed\" -gt 0 ]'"]
 merge = true
 timeout = 300
 exit = 0

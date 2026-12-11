@@ -1,6 +1,6 @@
 -- | 闭包图上的纯算法：可达名字闭包与依赖序拓扑排序。
 --
--- 只吃 `(名字, 依赖名列表)` 两个投影，不认识 `ClosureMod` / `ModuleState` / `Module`；
+-- 只吃 `(名字, 依赖名列表)` 两个投影，不认识 `ClosureMod` / `ElabUnit` / `Module`；
 -- 源码扫描、接口读取与 loader 语义留在各自的 Eff/Check 层。fuel 只防病态图，合法输入
 -- 每访问一个节点至少消费 1 步。
 module Vunac.Loader.ClosureGraph where

@@ -166,7 +166,7 @@ interp 与 run 都跑时才比较两边输出（不再有 `compare_interp` 键�
   `Suite.Case`（元数据 + `caseBodyOf env`）；`Test.Run` 装成 `Test.Source`，
   **选择 / 分片 / LPT / 报告 / 退出码全部交给 `Test.Driver`**（与 family / sidecar 同一条接缝）。
 - 没有持久化的 verdict 缓存：golden / error / sidecar 每次都真正执行；可复用的只有输入寻址的
-  模块状态（对象库）与包内测试的二进制构建缓存——命中缓存仍会真正执行二进制。
+  精化单元（对象库）与包内测试的二进制构建缓存——命中缓存仍会真正执行二进制。
 - case 模型 `Test.Case`：`caseName`（`<owner>/<family>/<name>`）、`caseMeta`（tag / tier /
   `layer:` / `matrix:` / `backend:` 标签 / lane / isolation / 超时预算）、`caseState`
   （`Ready` / `Skipped why` / `Broken why`）、`caseBody : Eff [TestActionOp, TestEnv] Unit`
@@ -461,7 +461,7 @@ file-contains = ["<path> <fragment>"]
 - 默认根：**测试专用** `~/.vuna/test-state`（`nix run .#vuna-run-tests` 导出；`VUNA_PKG_STATE`
   可覆盖）。子进程 `TMPDIR` 仍按 worker/case 隔离，对象库共用；父进程只预热一次
   `vuna check packages/base`（需要时 `check .`），桶不各自 warmIfaces。
-- 模块状态（`$VUNA_PKG_STATE/modules` 或各包 `.vuna/modules`）是固定路径 + 帧头输入摘要 +
+- 精化单元（`$VUNA_PKG_STATE/elab` 或各包 `.vuna/elab`）是固定路径 + 帧头输入摘要 +
   原子写：同一输入命中同一文件，不同输入覆盖同一路径、读侧按帧头拒绝。包对象布局见
   [cache.md](../compiler/cache.md)；断言缓存布局的 sidecar 用 `[policy] isolation = "private"`。
 - **warning 不持久化**：共享 store 命中会跳过精化。fixture 负例走进程内全量精化

@@ -1,6 +1,6 @@
 -- Vunac.Driver.Dt.ElabStart：从依赖接口拼出精化起始状态。
 --
--- 纯 `Check` 层：吃 `List CachedProgram` / `List ModuleState`，不加载、不读盘。
+-- 纯 `Check` 层：吃 `List CachedProgram` / `List ElabUnit`，不加载、不读盘。
 -- `Dt` 的增量路径与 REPL/接口路径都从这里取 `Ec`。
 --
 -- 两条硬约束（都有专门的回归）：
@@ -8,7 +8,7 @@
 --      deftbl，`force` 的 delta 展开会把 primitive 类型归约成 `Type`，实例头随之同归约，
 --      报假的 `TC_AmbiguousInstance`。
 --   2. **摘要里的擦除位残 meta 已冻结成负编号**（`Driver/Cache.freezeCachedProgram`，
---      写模块状态时完成）：负号与 fresh 编号（从 0 起）天然不相交，读侧直接合并，不做
+--      写精化单元时完成）：负号与 fresh 编号（从 0 起）天然不相交，读侧直接合并，不做
 --      任何重编号。
 module Vunac.Driver.Dt.ElabStart where
 
@@ -102,32 +102,32 @@ dedupClasses ds = dedupKeepLast dtClassName ds
 export dedupGlobals : List (String, Term) -> List (String, Term)
 dedupGlobals gs = dedupKeepLast (\g => firstOf g) gs
 
--- | 依赖模块状态的闭合产物（读侧直接使用；残 meta 已在写侧冻结）。
-export depProgramsOf : List ModuleState -> List CachedProgram
-depProgramsOf = map msCachedOf
+-- | 依赖精化单元的闭合产物（读侧直接使用；残 meta 已在写侧冻结）。
+export depProgramsOf : List ElabUnit -> List CachedProgram
+depProgramsOf = map euCachedOf
 
 -- ---------------------------------------------------------------
 -- 接口 → 预置模块
 -- ---------------------------------------------------------------
 -- | 接口转成「喂给 loader 的预置模块表」：**依赖者在前**（`loadAll` 的「新加载者前插」
 -- 约定），与模块顺序（`Loader.Modules.moduleTopoOrder`）是两件事。
-export modulesOfIfaces : List ModuleState -> List Module
+export modulesOfIfaces : List ElabUnit -> List Module
 modulesOfIfaces ifaces = reverse (map moduleOfIface ifaces)
 
 -- | 单个接口 → 模块（`modulesOfIfaces` 与调用方的 preloaded 拼接共用）。
-export moduleOfIface : ModuleState -> Module
+export moduleOfIface : ElabUnit -> Module
 moduleOfIface mi =
   Module
-    (msNameOf mi)
-    (msPackageOf mi)
-    (msImportsOf mi)
-    (msImplicitImportsOf mi)
+    (euNameOf mi)
+    (euPackageOf mi)
+    (euImportsOf mi)
+    (euImplicitImportsOf mi)
     []
-    (msExportsOf mi)
-    (msFixitiesOf mi)
-    (msMacrosOf mi)
+    (euExportsOf mi)
+    (euFixitiesOf mi)
+    (euMacrosOf mi)
     []
-    (cachedOpaqueOf (msCachedOf mi))
-    (exportIndexOf (msExportsOf mi))
+    (cachedOpaqueOf (euCachedOf mi))
+    (exportIndexOf (euExportsOf mi))
     emptyFixityFacts
-    (length (cachedInsts (msCachedOf mi)) > 0)
+    (length (cachedInsts (euCachedOf mi)) > 0)

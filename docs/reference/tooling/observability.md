@@ -110,7 +110,7 @@ span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个�
   → AST 的语法分析）、`vuna.parse.header`（模块头 + import 区的 header-only 解析；词法按
   预算早停、含翻倍重试）、`vuna.parse.cst`（无损 CST 组装，工具侧调用）、`vuna.cache.lookup` / `vuna.cache.write`
   （对象库读写；`obsSpanEff` 的 begin/end token 对）、`vuna.cache.digest`（载荷内容地址重算，
-  热 check 的主要固定成本之一）、`vuna.cache.decode`（模块状态载荷的规范编码 → 内存结构：
+  热 check 的主要固定成本之一）、`vuna.cache.decode`（精化单元载荷的规范编码 → 内存结构：
   热 check 里按「模块数 × 载荷大小」付出，是两个纯跨度）、`vuna.term`（终止性整段）、
   `vuna.term.sct`（每个走 SCT 兜底的 SCC 一次）；
   `vuna.resolve.macros` / `.reorder` / `.expand` / `.entry` / `.ns` / `.module` / `.warn`

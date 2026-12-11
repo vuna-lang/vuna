@@ -12,7 +12,7 @@ IR 视图见 [debugging.md](debugging.md)；门禁分组见 [testing-gates.md](t
 - **绝对读数只在观测与日志都关闭时取**：`VUNA_OBS=0` + `VUNA_LOG=off`。观测与日志只用于归因
   与相对比较（同一次运行内的比例、阶段自用 / 总用时）。
 - **冷 / 热必须分开报**。冷 = 空 `VUNA_PKG_STATE`（闭包扫描 + 精化 + 落盘）；热 = 预热过的
-  对象库（扫描 + 读模块状态 + 解码 + 载荷内容地址重算）。热跑不是"免费"：固定成本按
+  对象库（扫描 + 读精化单元 + 解码 + 载荷内容地址重算）。热跑不是"免费"：固定成本按
   「模块数 × 载荷大小」增长，两个纯跨度 `vuna.cache.decode` / `vuna.cache.digest` 能直接读到它。
 - **量 vuna 自身的耗时用固定二进制**：先 `nix build .#vunac-native --out-link result-compiler`
   （或 `nix build .#vuna --out-link result`），不要用 `nix run` 的读数——flake 求值 + exec 有

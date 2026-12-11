@@ -463,7 +463,7 @@ decCachedProgram fuel c =
     (decList decDtData (fuel - 1) c)
     (\datas, b1 => thenPair (decList decDtDef (fuel - 1) b1) (\defs, b2 => thenPair (decList decGlobalPair (fuel - 1) b2) (\globals, b3 => thenPair (decList decDtInst (fuel - 1) b3) (\insts, b4 => thenPair (decList decDtClass (fuel - 1) b4) (\classes, b5 => thenPair (decList decStr (fuel - 1) b5) (\names, b6 => Just (CachedProgram datas defs globals insts classes names, b6)))))))
 
--- | 定义位置表条目：vuna 全名 → (spanFile, spanStartLine)。模块状态自带这张表
+-- | 定义位置表条目：vuna 全名 → (spanFile, spanStartLine)。精化单元自带这张表
 -- （`#line` / 运行时回溯不依赖模块源码）。
 export encDefLoc : (String, String, Int) -> List String -> List String
 encDefLoc (name, file, line) acc = encStr name $ encStr file $ encInt line acc

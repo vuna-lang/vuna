@@ -1,7 +1,7 @@
 -- Vunac.Driver.Dt.Materialize：接口状态与模块表对齐（纯层）。
 --
 -- 由已解析的模块表决定哪些接口产物真正参与本次精化：依赖包模块与本包模块分开，
--- 预置模块表收敛到加载闭包内。只吃 `String` / `List Module` / `List ModuleState`，
+-- 预置模块表收敛到加载闭包内。只吃 `String` / `List Module` / `List ElabUnit`，
 -- 不做 I/O。
 module Vunac.Driver.Dt.Materialize where
 
@@ -20,24 +20,24 @@ missingDepModules pkg (m :: rest) ifaceNames =
     missingDepModules pkg rest ifaceNames
 
 -- | 预置模块表里仍在加载闭包中的模块名（顺序随 `ifaces`）。
-export preloadKeepOf : List ModuleState -> List Module -> List String
+export preloadKeepOf : List ElabUnit -> List Module -> List String
 preloadKeepOf ifaces mods =
-  map msNameOf (filter (\mi => memName (msNameOf mi) (map moduleNameOf mods)) ifaces)
+  map euNameOf (filter (\mi => memName (euNameOf mi) (map moduleNameOf mods)) ifaces)
 
 -- | `parts` 里属于依赖包的接口状态。
-export materializedDeps : String -> (List Decl, List Module) -> List ModuleState -> List ModuleState
+export materializedDeps : String -> (List Decl, List Module) -> List ElabUnit -> List ElabUnit
 materializedDeps pkg parts ifaces =
   let
     depNames = map moduleNameOf $ filter (\m => modulePackageOf m /= pkg) $ secondOf parts
-  in filter (\mi => memName (msNameOf mi) depNames) ifaces
+  in filter (\mi => memName (euNameOf mi) depNames) ifaces
 
 -- | `parts` 里属于本包的接口状态。
-export materializedOwn : String -> (List Decl, List Module) -> List ModuleState -> List ModuleState
+export materializedOwn : String -> (List Decl, List Module) -> List ElabUnit -> List ElabUnit
 materializedOwn pkg parts ifaces =
   let
     ourNames = map moduleNameOf $ filter (\m => modulePackageOf m == pkg) $ secondOf parts
-  in filter (\mi => memName (msNameOf mi) ourNames) ifaces
+  in filter (\mi => memName (euNameOf mi) ourNames) ifaces
 
 -- | `Maybe` 接口列表的空值折叠（`Nothing` = 没有接口）。
-export maybeIfaces : Maybe (List ModuleState) -> List ModuleState
+export maybeIfaces : Maybe (List ElabUnit) -> List ElabUnit
 maybeIfaces mm = fromMaybe [] mm

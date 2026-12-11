@@ -40,13 +40,13 @@ ensurePkgStateDirEff pkgDir =
     _ <- ensureDirEff (strLength dir + 2) dir
     pure dir
 
--- | 模块状态根目录（每个包一个子目录，按模块名镜像）。
-export modulesDirOf : String -> String
-modulesDirOf stateDir = "${stateDir}/modules"
+-- | 精化单元根目录（每个包一个子目录，按模块名镜像）。
+export elabDirOf : String -> String
+elabDirOf stateDir = "${stateDir}/elab"
 
--- | 某个包的模块状态目录（`pkgKey` 隔离同一状态目录下的不同包）。
-export pkgModulesDirOf : String -> String -> String
-pkgModulesDirOf stateDir pkgKey = "${modulesDirOf stateDir}/${pkgKey}"
+-- | 某个包的精化单元目录（`pkgKey` 隔离同一状态目录下的不同包）。
+export pkgElabDirOf : String -> String -> String
+pkgElabDirOf stateDir pkgKey = "${elabDirOf stateDir}/${pkgKey}"
 
 -- | 递归建目录（`fsMakeDir` 只建一层）；fuel 用路径长度上界守卫。
 export ensureDirEff : Member nFs FsOp r => Int -> String -> Eff r Int

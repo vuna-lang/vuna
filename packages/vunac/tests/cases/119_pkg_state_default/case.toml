@@ -15,10 +15,10 @@ timeout = 300
 exec = ["sh", "-c", "env -u VUNA_PKG_STATE \"$VUNA\" check \"$WORK\""]
 merge = true
 exit = 0
-file-exists = [".vuna", ".vuna/modules"]
+file-exists = [".vuna", ".vuna/elab"]
 
 [[observe]]
-exec = ["sh", "-c", "n=$(find \"$WORK/.vuna/modules\" -name M.state | wc -l); echo \"module-state-files=$n\"; [ \"$n\" -eq 1 ] && test -f \"$WORK/.vuna/modules\"/*/M.state"]
+exec = ["sh", "-c", "n=$(find \"$WORK/.vuna/elab\" -name M.elab | wc -l); echo \"elab-unit-files=$n\"; [ \"$n\" -eq 1 ] && test -f \"$WORK/.vuna/elab\"/*/M.elab"]
 merge = true
 exit = 0
-out-contains = ["module-state-files=1"]
+out-contains = ["elab-unit-files=1"]

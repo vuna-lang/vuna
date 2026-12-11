@@ -49,7 +49,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'test -n \"$(find \"$TMPDIR/org-state/modules\" -type f | head -1)\"'"]
+exec = ["sh", "-c", "sh -c 'test -n \"$(find \"$TMPDIR/org-state/elab\" -type f | head -1)\"'"]
 merge = true
 timeout = 300
 exit = 0
