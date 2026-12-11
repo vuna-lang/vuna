@@ -1183,12 +1183,14 @@ auditModuleElabEff ctx =
           lines <- mapEff (auditOne ctx fullPkg states) names
           pure (OkC (append header lines))
 
+-- | 用整程序结果构造单模块的接口视图（对拍上下文）。
 auditIfOf : PackageContext -> CheckedPackage -> String -> Maybe ModuleState
 auditIfOf ctx fullPkg n =
   case stateOfModule (contextPackageName ctx) (SourceInfo "" "" 0 0) [] [] [] (builtinIfacesFor ctx) fullPkg.checkedModules fullPkg.checkedProgram (ifaceLocNorm ctx) n of
     OkC st => Just st
     ErrC _ => Nothing
 
+-- | 对单个模块做「只带导入接口」精化，并与全量结果比较。
 auditOne : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> CheckedPackage -> List ModuleState -> String -> Eff r String
 auditOne ctx fullPkg states name =
   let
@@ -1210,6 +1212,7 @@ auditOne ctx fullPkg states name =
               _ => "audit ${name} no-view"
       )
 
+-- | 差异定义统计：类型段 / 体段 / 缺失 / 首个差异名。
 partDiffs : Maybe (List (String, String, String)) -> Maybe (List (String, String, String)) -> String
 partDiffs Nothing _ = ""
 partDiffs _ Nothing = ""
@@ -1227,33 +1230,40 @@ partDiffs (Just a) (Just b) =
         x :: _ => keyOf x
   in " dpart ty=${strFromInt (length tyDiffer)} body=${strFromInt (length bodyDiffer)} missing=${strFromInt (length missingB)} first=${first}"
 
+-- | 三元组的定义名。
 keyOf : (String, String, String) -> String
 keyOf p = p.t3_0
 
+-- | 三元组的类型编码。
 recTy : (String, String, String) -> String
 recTy p = p.t3_1
 
+-- | 三元组的体编码。
 recBody : (String, String, String) -> String
 recBody p = p.t3_2
 
+-- | 查对照表的类型编码。
 tyOfPart : (String, String, String) -> HashMap String (String, String, String) -> String
 tyOfPart p tbl =
   case HashMap.lookup p.t3_0 tbl of
     Just q => q.t3_1
     Nothing => ""
 
+-- | 查对照表的体编码。
 bodyOfPart : (String, String, String) -> HashMap String (String, String, String) -> String
 bodyOfPart p tbl =
   case HashMap.lookup p.t3_0 tbl of
     Just q => q.t3_2
     Nothing => ""
 
+-- | 单模块五段哈希的比较行。
 auditLine : String -> List String -> List String -> String
 auditLine name a b =
   let
     diffs = diffFields ["datas", "defs", "globals", "insts", "classes"] a b
   in if length diffs == 0 then "audit ${name} ok" else "audit ${name} diff ${join "," diffs}"
 
+-- | 逐段比较，返回不一致的段名。
 diffFields : List String -> List String -> List String -> List String
 diffFields [] _ _ = []
 diffFields (_ :: _) [] _ = []
