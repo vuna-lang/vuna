@@ -14,6 +14,7 @@ import Vuna.Dev.Verify.Catalog
 import Vuna.Dev.Verify.Inventory
 import Vuna.Dev.Verify.Plan
 import Vuna.Dev.Verify.Run as Run
+import Vuna.Toolkit.Changed.Compute
 import Vunac.Base.Check
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
@@ -249,13 +250,22 @@ deferredOwner : List (String, String) -> String
 deferredOwner [] = ""
 deferredOwner ((_, owner) :: _) = owner
 
+-- | 内部：`--changed` 生效时，`--label` 只接受非路径维度（PR 类型 / seed）。
+isNonPathLabel : String -> Bool
+isNonPathLabel l = startsWith "type:" l || l == "seed"
+
 -- | 内部：从参数得到计划。`--check` 直接点名，其余走 planner。
 planFromArgs : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Registry -> Parsed -> Eff r (Check (Plan, List InventoryCase, List InventoryCase))
 planFromArgs reg parsed =
   do
     changed <- changedLabels reg parsed
     let
-      labels = nubNames $ append changed $ flagValues parsed "label"
+      explicit =
+        if changed == [] then
+          flagValues parsed "label"
+        else
+          filter isNonPathLabel (flagValues parsed "label")
+      labels = nubNames $ append changed explicit
       names = flagValues parsed "check"
       profileName = fromMaybe "pr" (flagValue parsed "profile")
     case profileOf profileName of
@@ -387,7 +397,7 @@ concatMap2 f (x :: xs) (y :: ys) = f x y :: concatMap2 f xs ys
 maxInt : Int -> Int -> Int
 maxInt a b = if a > b then a else b
 
--- | 内部：`--changed REV` 经 `pr-labels.sh` 派生标签。
+-- | 内部：`--changed REV` 用分类器 + 路径派生 area（不读 GitHub label）。
 changedLabels : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Registry -> Parsed -> Eff r (List String)
 changedLabels reg parsed =
   case flagValue parsed "changed" of
@@ -397,17 +407,18 @@ changedLabels reg parsed =
         pure []
       else
         do
-          _ <- childRunIn reg.registryRoot ["mkdir", "-p", "${reg.registryRoot}/.ci"]
-          let
-            out = "${reg.registryRoot}/.ci/changed-labels.txt"
-            command = "git diff --name-only \"$1\" | scripts/github/pr-labels.sh > \"$2\""
-          code <- childRunIn reg.registryRoot ["sh", "-c", command, "changed", rev, out]
-          if code /= 0 then
-            pure []
-          else
-            do
-              text <- fsReadFile out
-              pure $ filter (\line => line /= "") $ lines text
+          result <- computeChanged reg.registryRoot rev
+          case result of
+            ErrC _ => pure []
+            OkC changed => pure (areaLabels changed.crAreas)
+
+-- | 内部：路径 area → 计划标签（`area:*`；seed 额外给 `seed`）。
+areaLabels : List String -> List String
+areaLabels areas =
+  let
+    areaTags = map (\a => "area:${a}") areas
+    seedTags = if memName "seed" areas then ["seed"] else []
+  in append areaTags seedTags
 
 -- | 计划渲染：plain / `--json` / `--matrix`。
 renderPlan : Parsed -> Plan -> String

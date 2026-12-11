@@ -21,9 +21,6 @@ vuna-test = "../test"
 modules = [
   "Vuna.Dev.Cli",
   "Vuna.Dev.Changed",
-  "Vuna.Dev.Changed.Model",
-  "Vuna.Dev.Changed.Code",
-  "Vuna.Dev.Changed.Graph",
   "Vuna.Dev.Verify.Cli",
   "Vuna.Dev.Ir.Dump",
   "Vuna.Dev.Macro",

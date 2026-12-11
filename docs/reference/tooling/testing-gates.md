@@ -86,6 +86,7 @@ nix develop .#check -c vuna test --profile nightly --check vuna-tests-e2e@3/8
 ```
 
 `vuna test --profile` 是 verify 的本地 preset（`--plan` 只打印计划）；CI 仍直接调用
-`vuna-dev verify`。`--check` 接受 `id` 或 `id@i/N`；`--label` 直接给计划标签，
-`--changed REV` 通过 `scripts/github/pr-labels.sh` 从 diff 派生。`--host` 标记 host 环境，
-结果不计入 CI 口径。
+`vuna-dev verify`。`--check` 接受 `id` 或 `id@i/N`。`--changed REV` 用
+`Vuna.Toolkit.Changed` 分类 diff：路径派生 area，`lib` 改动再沿依赖图反向闭包；
+有 `--changed` 时 `--label` 只接受 `type:*` / `seed` 等非路径维度（label 只做展示）。
+`--host` 标记 host 环境，结果不计入 CI 口径。

@@ -1,0 +1,181 @@
+-- | 改动分类 + 包图反向闭包的计算入口（`vuna-dev changed` / `verify --changed` /
+-- `test --changed` 共用）。
+--
+-- 只返回结构化结果；文本 / JSON 渲染由调用方决定。
+module Vuna.Toolkit.Changed.Compute where
+
+import Base
+import Base.Data.List as List
+import Base.Data.String as String
+import Base.Data.Maybe as Maybe
+import Vunac.Base.Check
+import Vuna.Toolkit.Changed.Model
+import Vuna.Toolkit.Changed.Code
+import Vuna.Toolkit.Changed.Graph
+import Vuna.Toolkit.Changed.Area
+import Base.Effect.Env as EffEnv
+import Base.Effect.Fs as EffFs
+import Base.Effect.Process as EffProcess
+import Base.Effect.CoreApi as EffTypes
+
+-- | 一次改动分析的结果。
+export record ChangedResult where
+  -- | 出现过的类别名（`code` / `app` / `test` / `ci` / `docs` / `meta` / `seed`）。
+  crKinds : List String
+  -- | 由路径派生的门禁 area（`checks/cases` 的 `area:*` 触发条件）。
+  crAreas : List String
+  -- | `lib/` 改动的包（传播种子）。
+  crLib : List String
+  -- | `app/` 改动的包。
+  crApp : List String
+  -- | `tests/` 改动的包。
+  crTest : List String
+  -- | `lib` 种子沿 `[dependencies]` 的反向闭包（含种子自身）。
+  crLibImpacted : List String
+  -- | `app` 影响 = app 改动包 ∪ 直接依赖 lib 闭包的 app（`[app-dependencies]` 一跳）。
+  crAppImpacted : List String
+  -- | `test` 影响 = 直接依赖 lib 闭包的测试（`[test-dependencies]` 一跳）。
+  crTestImpacted : List String
+  -- | 全部受影响包 = lib 闭包 ∪ app 影响 ∪ test 改动 ∪ test 影响。
+  crImpacted : List String
+  -- | `crLibImpacted ∪ crAppImpacted` 的包目录（case owner 用目录名）。
+  crCodeDirs : List String
+  -- | `crTestImpacted` 的包目录。
+  crTestDirs : List String
+  -- | 逐文件分类。
+  crFiles : List FileChange
+
+-- | 计算 `base` 相对工作树的改动。`root` 是仓库根（绝对路径）。
+export computeChanged : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> String -> Eff r (Check ChangedResult)
+computeChanged root base =
+  do
+    nodesR <- loadNodes root
+    case nodesR of
+      ErrC e => pure (ErrC e)
+      OkC nodes =>
+        do
+          _ <- fsMakeDir "${root}/.ci"
+          let diffOut = "${root}/.ci/vuna-changed-diff.txt"
+          code <- childRunIn root ["sh", "-c", "git diff --name-status \"$1\" > \"$2\"", "vuna-changed", base, diffOut]
+          if code /= 0 then
+            pure (err "git diff failed (base=${base})")
+          else
+            do
+              text <- fsReadFile diffOut
+              let entries = mapMaybe parseStatusLine (lines text)
+              changes <- classifyAll root base nodes entries
+              let libPkgs = pkgsWith CLib changes
+              let appPkgs = pkgsWith CApp changes
+              let testPkgs = pkgsWith CTest changes
+              let libImpacted = impactedOf pnLibDepsOf nodes libPkgs
+              let appImpacted = nubNames (append appPkgs (oneHopOf pnAppDepsOf nodes libImpacted))
+              let testImpacted = oneHopOf pnTestDepsOf nodes libImpacted
+              let impacted = nubNames (append libImpacted (append appImpacted (append testPkgs testImpacted)))
+              let codeDirs = dirsOf nodes (nubNames (append libImpacted appImpacted))
+              let testDirs = dirsOf nodes testImpacted
+              let kinds = nubNames (map kindOfChange changes)
+              let areas = areasOf changes
+              pure (OkC (ChangedResult kinds areas libPkgs appPkgs testPkgs libImpacted appImpacted testImpacted impacted codeDirs testDirs changes))
+
+-- | 内部：解析 `git diff --name-status` 的一行；rename/copy 取新路径。
+parseStatusLine : String -> Maybe (String, String)
+parseStatusLine line =
+  case split "\t" line of
+    [status, path] => Just (status, path)
+    [status, _old, path] => Just (status, path)
+    _ => Nothing
+
+-- | 内部：逐条分类（含 `.vuna` 注释-only 细化）。
+classifyAll : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> String -> List PkgNode -> List (String, String) -> Eff r (List FileChange)
+classifyAll _ _ _ [] = pure []
+classifyAll root base nodes (entry :: rest) =
+  do
+    change <- classifyEntry root base nodes entry
+    others <- classifyAll root base nodes rest
+    pure (change :: others)
+
+-- | 内部：单条分类。
+classifyEntry : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> String -> List PkgNode -> (String, String) -> Eff r FileChange
+classifyEntry root base nodes (status, path) =
+  do
+    let pair = classifyPath (dirTable nodes) path
+    let kind = firstOf pair
+    let pkg = secondOf pair
+    refined <- refineKind root base status kind path
+    pure (FileChange path refined pkg)
+
+-- | 内部：只对修改过的 `.vuna` 代码做「是否只改注释」判定。
+refineKind : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> String -> String -> ChangeKind -> String -> Eff r ChangeKind
+refineKind root base status kind path =
+  if status == "M" && endsWith ".vuna" path && isCodeKind kind then
+    do
+      let oldOut = "${root}/.ci/vuna-changed-old.vuna"
+      oldR <- gitShow root base path oldOut
+      newR <- readNew root path
+      case (oldR, newR) of
+        (Just oldText, Just newText) => if sameCode oldText newText then pure CDocs else pure kind
+        _ => pure kind
+  else
+    pure kind
+
+-- | 内部：哪些类别需要在 `.vuna` 上做注释-only 细化。
+isCodeKind : ChangeKind -> Bool
+isCodeKind k = kindEq k CLib || kindEq k CApp || kindEq k CTest
+
+-- | 内部：取 base 版本的文件内容。
+gitShow : Member nFs FsOp r, Member nProcess ProcessOp r => String -> String -> String -> String -> Eff r (Maybe String)
+gitShow root base path out =
+  do
+    code <-
+      childRunIn root ["sh", "-c", "git show \"$1:$2\" > \"$3\"", "vuna-changed", base, path, out]
+    if code == 0 then
+      do
+        text <- fsReadFile out
+        pure (Just text)
+    else
+      pure Nothing
+
+-- | 内部：取工作树版本的文件内容；不存在给 `Nothing`。
+readNew : Member nFs FsOp r => String -> String -> Eff r (Maybe String)
+readNew root path =
+  do
+    let abs = "${root}/${path}"
+    exists <- fsFileExists abs
+    if exists then
+      do
+        text <- fsReadFile abs
+        pure (Just text)
+    else
+      pure Nothing
+
+-- | 某类别下的包名（去重）。
+export pkgsWith : ChangeKind -> List FileChange -> List String
+pkgsWith kind changes = nubNames (mapMaybe (pkgIfKind kind) changes)
+
+-- | 内部：类别名字。
+kindOfChange : FileChange -> String
+kindOfChange c = kindName c.fcKind
+
+-- | 内部：文件属于指定类别时给出包名。
+pkgIfKind : ChangeKind -> FileChange -> Maybe String
+pkgIfKind kind c = if kindEq c.fcKind kind && c.fcPkg /= "" then Just c.fcPkg else Nothing
+
+-- | 包名 → 包目录（case owner 用目录名）。
+export dirsOf : List PkgNode -> List String -> List String
+dirsOf nodes names = nubNames (map (shortDir nodes) names)
+
+-- | 内部：包名 → 短目录名。
+shortDir : List PkgNode -> String -> String
+shortDir nodes name = dirBase (dirOfName nodes name)
+
+-- | 内部：目录的末段（case owner 用 `toolkit` / `compiler-base` 这种短名）。
+dirBase : String -> String
+dirBase dir =
+  case reverse (split "/" dir) of
+    last :: _ => last
+    _ => dir
+
+-- | 内部：按包名找目录；找不到时原样返回。
+dirOfName : List PkgNode -> String -> String
+dirOfName [] name = name
+dirOfName (n :: rest) name = if n.pnName == name then n.pnDir else dirOfName rest name

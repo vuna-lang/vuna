@@ -103,13 +103,13 @@ devCommands =
       GDev
       "按 profile 与改动标签计算验证计划"
       "vuna-dev verify plan [--profile NAME] [--label L]... [--changed REV] [--check NAME]... [--json|--matrix]"
-      [valueFlag "profile" "edit|precommit|pr|merge|main|nightly" "执行档案（缺省 pr）", multiFlag "label" "L" "计划标签，如 area:ir（可重复）", valueFlag "changed" "REV" "用 git diff 派生 area 标签", multiFlag "check" "NAME" "只计划和执行点名的 check（可重复）", boolFlag "json" "单行 JSON 计划", boolFlag "matrix" "GitHub matrix JSON"]
+      [valueFlag "profile" "edit|precommit|pr|merge|main|nightly" "执行档案（缺省 pr）", multiFlag "label" "L" "计划标签（有 --changed 时只接受 type:* / seed；可重复）", valueFlag "changed" "REV" "用 git diff 计算受影响 area（不读 label）", multiFlag "check" "NAME" "只计划和执行点名的 check（可重复）", boolFlag "json" "单行 JSON 计划", boolFlag "matrix" "GitHub matrix JSON"]
       [],
     subCmd
       ["verify", "run"]
       GDev
       "在本地执行验证计划（环境由 devShell 提供）"
       "vuna-dev verify run [--profile NAME] [--label L]... [--changed REV] [--check NAME]... [--jobs N] [--timeout SECS] [--host]"
-      [valueFlag "profile" "edit|precommit|pr|merge|main|nightly" "执行档案（缺省 pr）", multiFlag "label" "L" "计划标签（可重复）", valueFlag "changed" "REV" "用 git diff 派生 area 标签", multiFlag "check" "NAME" "只执行点名的 check（可重复）", valueFlag "jobs" "N" "并行 check 数（缺省 1）", valueFlag "timeout" "SECS" "单个 check 墙钟上限（0 = 不限）", boolFlag "host" "标记 host 环境（结果不计入 CI 口径）"]
+      [valueFlag "profile" "edit|precommit|pr|merge|main|nightly" "执行档案（缺省 pr）", multiFlag "label" "L" "计划标签（可重复）", valueFlag "changed" "REV" "用 git diff 计算受影响 area（不读 label）", multiFlag "check" "NAME" "只执行点名的 check（可重复）", valueFlag "jobs" "N" "并行 check 数（缺省 1）", valueFlag "timeout" "SECS" "单个 check 墙钟上限（0 = 不限）", boolFlag "host" "标记 host 环境（结果不计入 CI 口径）"]
       []
   ]

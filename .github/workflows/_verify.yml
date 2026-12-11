@@ -66,14 +66,17 @@ jobs:
         env:
           LABELS: ${{ steps.labels.outputs.labels }}
           PROFILE: ${{ inputs.profile }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || '' }}
         run: |
           set -euo pipefail
           read -r -a labels <<< "$LABELS"
           args=()
           for label in "${labels[@]}"; do args+=(--label "$label"); done
+          changed=()
+          if [ -n "${BASE_SHA:-}" ]; then changed=(--changed "$BASE_SHA"); fi
           mkdir -p .ci
-          nix develop .#check -c vuna-dev verify plan --profile "$PROFILE" "${args[@]}" --json > .ci/plan.json
-          matrix=$(nix develop .#check -c vuna-dev verify plan --profile "$PROFILE" "${args[@]}" --matrix)
+          nix develop .#check -c vuna-dev verify plan --profile "$PROFILE" "${args[@]}" "${changed[@]}" --json > .ci/plan.json
+          matrix=$(nix develop .#check -c vuna-dev verify plan --profile "$PROFILE" "${args[@]}" "${changed[@]}" --matrix)
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
           echo "=== verify profile=$PROFILE" >> "$GITHUB_STEP_SUMMARY"
           cat .ci/plan.json >> "$GITHUB_STEP_SUMMARY"

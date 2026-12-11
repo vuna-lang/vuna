@@ -1,18 +1,16 @@
 -- | `vuna-dev changed`：按 `git diff` 分类改动，并用包图反向闭包给出受影响包。
 --
--- 输出既有人读的文本，也有 `--json`（CI / `verify --changed` / `test --changed` 共用）。
+-- 计算在 [Vuna.Toolkit.Changed.Compute]；本模块只做参数解析与输出渲染。
 module Vuna.Dev.Changed where
 
 import Base
 import Base.Data.List as List
 import Base.Data.String as String
-import Base.Data.Maybe as Maybe
 import Vuna.Json
 import Vuna.Toolchain.Err
 import Vunac.Base.Check
-import Vuna.Dev.Changed.Model
-import Vuna.Dev.Changed.Code
-import Vuna.Dev.Changed.Graph
+import Vuna.Toolkit.Changed.Compute
+import Vuna.Toolkit.Changed.Model
 import Base.Effect.Console as EffConsole
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
@@ -35,29 +33,14 @@ runChanged : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r
 runChanged base useJson =
   do
     root <- repoRoot
-    nodesR <- loadNodes root
-    case nodesR of
+    result <- computeChanged root base
+    case result of
       ErrC e => toolError (diagText e)
-      OkC nodes =>
+      OkC changed =>
         do
-          _ <- fsMakeDir "${root}/.ci"
-          let diffOut = "${root}/.ci/vuna-changed-diff.txt"
-          code <- childRunIn root ["sh", "-c", "git diff --name-status \"$1\" > \"$2\"", "vuna-dev-changed", base, diffOut]
-          if code /= 0 then
-            toolError "git diff failed (base=${base})"
-          else
-            do
-              text <- fsReadFile diffOut
-              let entries = mapMaybe parseStatusLine (lines text)
-              changes <- classifyAll root base nodes entries
-              let libPkgs = pkgsWith CLib changes
-              let appPkgs = pkgsWith CApp changes
-              let testPkgs = pkgsWith CTest changes
-              let impacted = nubNames (append (impactedOf nodes libPkgs) (append appPkgs testPkgs))
-              let kinds = nubNames (map kindOfChange changes)
-              let out = if useJson then renderJsonChanged kinds libPkgs appPkgs testPkgs impacted changes else renderTextChanged kinds libPkgs appPkgs testPkgs impacted changes
-              _ <- consolePrint out
-              pure 0
+          let out = if useJson then renderJsonChanged changed else renderTextChanged changed
+          _ <- consolePrint out
+          pure 0
 
 -- | 内部：仓库根：`VUNA_REPO_ROOT` 优先，否则 cwd。
 repoRoot : Member nEnv EnvOp r => Eff r String
@@ -66,104 +49,19 @@ repoRoot =
     env <- envGetEnv "VUNA_REPO_ROOT"
     if env == "" then envGetCwd else pure env
 
--- | 内部：解析 `git diff --name-status` 的一行；rename/copy 取新路径。
-parseStatusLine : String -> Maybe (String, String)
-parseStatusLine line =
-  case split "\t" line of
-    [status, path] => Just (status, path)
-    [status, _old, path] => Just (status, path)
-    _ => Nothing
-
--- | 内部：逐条分类（含 `.vuna` 注释-only 细化）。
-classifyAll : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> String -> List PkgNode -> List (String, String) -> Eff r (List FileChange)
-classifyAll _ _ _ [] = pure []
-classifyAll root base nodes (entry :: rest) =
-  do
-    change <- classifyEntry root base nodes entry
-    others <- classifyAll root base nodes rest
-    pure (change :: others)
-
--- | 内部：单条分类。
-classifyEntry : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> String -> List PkgNode -> (String, String) -> Eff r FileChange
-classifyEntry root base nodes (status, path) =
-  do
-    let pair = classifyPath (dirTable nodes) path
-    let kind = firstOf pair
-    let pkg = secondOf pair
-    refined <- refineKind root base status kind path
-    pure (FileChange path refined pkg)
-
--- | 内部：只对修改过的 `.vuna` 代码做「是否只改注释」判定。
-refineKind : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> String -> String -> ChangeKind -> String -> Eff r ChangeKind
-refineKind root base status kind path =
-  if status == "M" && endsWith ".vuna" path && isCodeKind kind then
-    do
-      let oldOut = "${root}/.ci/vuna-changed-old.vuna"
-      oldR <- gitShow root base path oldOut
-      newR <- readNew root path
-      case (oldR, newR) of
-        (Just oldText, Just newText) => if sameCode oldText newText then pure CDocs else pure kind
-        _ => pure kind
-  else
-    pure kind
-
--- | 内部：哪些类别需要在 `.vuna` 上做注释-only 细化。
-isCodeKind : ChangeKind -> Bool
-isCodeKind k = kindEq k CLib || kindEq k CApp || kindEq k CTest
-
--- | 内部：取 base 版本的文件内容。
-gitShow : Member nFs FsOp r, Member nProcess ProcessOp r => String -> String -> String -> String -> Eff r (Maybe String)
-gitShow root base path out =
-  do
-    code <-
-      childRunIn
-        root
-        ["sh", "-c", "git show \"$1:$2\" > \"$3\"", "vuna-dev-changed", base, path, out]
-    if code == 0 then
-      do
-        text <- fsReadFile out
-        pure (Just text)
-    else
-      pure Nothing
-
--- | 内部：取工作树版本的文件内容；不存在给 `Nothing`。
-readNew : Member nFs FsOp r => String -> String -> Eff r (Maybe String)
-readNew root path =
-  do
-    let abs = "${root}/${path}"
-    exists <- fsFileExists abs
-    if exists then
-      do
-        text <- fsReadFile abs
-        pure (Just text)
-    else
-      pure Nothing
-
--- | 内部：某类别下的包名（去重）。
-pkgsWith : ChangeKind -> List FileChange -> List String
-pkgsWith kind changes = nubNames (mapMaybe (pkgIfKind kind) changes)
-
--- | 内部：类别名字。
-kindOfChange : FileChange -> String
-kindOfChange c = kindName c.fcKind
-
--- | 内部：文件属于指定类别时给出包名。
-pkgIfKind : ChangeKind -> FileChange -> Maybe String
-pkgIfKind kind c = if kindEq c.fcKind kind && c.fcPkg /= "" then Just c.fcPkg else Nothing
-
--- | 内部：受影响包的并集（lib 闭包 + app/test 本地）。
-allChanged : List String -> List String -> List String -> List String
-allChanged libPkgs appPkgs testPkgs = nubNames (append libPkgs (append appPkgs testPkgs))
+-- | 内部：所有改动包（lib + app + test）。
+allChanged : ChangedResult -> List String
+allChanged c = nubNames (append c.crLib (append c.crApp c.crTest))
 
 -- | 内部：文本输出。
-renderTextChanged : List String -> List String -> List String -> List String -> List String -> List FileChange -> String
-renderTextChanged kinds libPkgs appPkgs testPkgs impacted changes =
+renderTextChanged : ChangedResult -> String
+renderTextChanged c =
   "kind: "
-    ++ joinText " " kinds
+    ++ joinText " " c.crKinds
     ++ "\nchanged: "
-    ++ joinText " " (allChanged libPkgs appPkgs testPkgs)
+    ++ joinText " " (allChanged c)
     ++ "\nimpacted: "
-    ++ joinText " " impacted ++ "\n" ++ joinText "\n" (map renderFile changes) ++ "\n"
+    ++ joinText " " c.crImpacted ++ "\n" ++ joinText "\n" (map renderFile c.crFiles) ++ "\n"
 
 -- | 内部：用分隔符连接字符串。
 joinText : String -> List String -> String
@@ -173,16 +71,16 @@ joinText sep (one :: rest) = one ++ sep ++ joinText sep rest
 
 -- | 内部：单文件文本行。
 renderFile : FileChange -> String
-renderFile c = "file: ${c.fcPath}\t${kindName c.fcKind}\t${c.fcPkg}"
+renderFile f = "file: ${f.fcPath}\t${kindName f.fcKind}\t${f.fcPkg}"
 
 -- | 内部：JSON 输出。
-renderJsonChanged : List String -> List String -> List String -> List String -> List String -> List FileChange -> String
-renderJsonChanged kinds libPkgs appPkgs testPkgs impacted changes =
+renderJsonChanged : ChangedResult -> String
+renderJsonChanged c =
   renderJson
-    (JObj [("kinds", JArr (map JStr kinds)), ("changed", JArr (map JStr (allChanged libPkgs appPkgs testPkgs))), ("lib", JArr (map JStr libPkgs)), ("app", JArr (map JStr appPkgs)), ("test", JArr (map JStr testPkgs)), ("impacted", JArr (map JStr impacted)), ("files", JArr (map fileJson changes))])
+    (JObj [("kinds", JArr (map JStr c.crKinds)), ("areas", JArr (map JStr c.crAreas)), ("changed", JArr (map JStr (allChanged c))), ("lib", JArr (map JStr c.crLib)), ("app", JArr (map JStr c.crApp)), ("test", JArr (map JStr c.crTest)), ("libImpacted", JArr (map JStr c.crLibImpacted)), ("appImpacted", JArr (map JStr c.crAppImpacted)), ("testImpacted", JArr (map JStr c.crTestImpacted)), ("impacted", JArr (map JStr c.crImpacted)), ("codeDirs", JArr (map JStr c.crCodeDirs)), ("testDirs", JArr (map JStr c.crTestDirs)), ("files", JArr (map fileJson c.crFiles))])
     ++ "\n"
 
 -- | 内部：单文件 JSON。
 fileJson : FileChange -> Json
-fileJson c =
-  JObj [("path", JStr c.fcPath), ("kind", JStr (kindName c.fcKind)), ("package", JStr c.fcPkg)]
+fileJson f =
+  JObj [("path", JStr f.fcPath), ("kind", JStr (kindName f.fcKind)), ("package", JStr f.fcPkg)]

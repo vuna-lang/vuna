@@ -586,9 +586,10 @@ vuna test --all --repeat 5 --seed 1  # 每个 case 重复 5 次，打印抖动�
 - `--explain` 只做 discovery 与静态计划：family / sidecar 列出输入、由期望后缀推导的动作与期望
   文件；sidecar 列出 `run` / `exec` 与每条观测的 `Expect` 来源；模块 case 先列模块与源文件，再以
   `VUNA_CASE_EXPLAIN=1` 运行 wrapper 列出 inner case 名（不执行 inner case）。
-- `--changed REV`：`git diff --name-only REV`；`packages/` 源码（`tests/` 之外）或 suite 执行器
-  配置变更跑全量，夹具变更只跑对应 family case；无变更时不跑 case。按影响面切子集用 `--area`
-  （sidecar 不参与 `--changed`）。
+- `--changed REV`：`git diff REV` 经 `Vuna.Toolkit.Changed` 分类。`lib/` 改动沿
+  `[dependencies]` 反向闭包；`app/`、`tests/` 只影响自己包；`[app-dependencies]` /
+  `[test-dependencies]` 的依赖方只影响其 app / tests。只改注释或空白判 `docs`，不跑 case；
+  夹具改动仍按 `caseInputs` 精确匹配。按影响面切子集用 `--area`。
 - `--last-failed`：失败 case 名 写到 `.local/test-suite/last-failed`，重跑时按 id 过滤；
   空结果不会清空已有失败列表。
 - `--bless`：golden 失败时把实际输出写回对应 `.out`；`--bless-diag` 用 `check/compile --json`
