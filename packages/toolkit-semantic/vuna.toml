@@ -1,0 +1,26 @@
+# vuna-toolkit-semantic：工具链的源码索引 / 解释执行 / 类型打印。
+#
+# 消费 `vuna-toolkit-core` 的源码扫描与 fixity 缓存；只服务需要精化 / 求值的命令。
+[package]
+name = "vuna-toolkit-semantic"
+
+[dependencies]
+vuna-base = "../base"
+vunac-base = "../compiler-base"
+vunac-frontend = "../vunac-frontend"
+vunac-driver = "../vunac-driver"
+vuna-toolkit-core = "../toolkit-core"
+
+[export]
+modules = [
+  "Vuna.Toolkit.Index",
+  "Vuna.Toolkit.Index.Query",
+  "Vuna.Toolkit.Index.Render",
+  "Vuna.Toolkit.Index.Scan",
+  "Vuna.Toolkit.Index.Types",
+  "Vuna.Toolkit.Interp",
+  "Vuna.Toolkit.TypeRender",
+]
+
+[test-dependencies]
+vuna-test = "../test"

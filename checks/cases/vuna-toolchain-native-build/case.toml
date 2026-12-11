@@ -1,7 +1,7 @@
 [case]
 name = "vuna-toolchain-native-build"
 cost = "standard"
-tags = ["kind:build", "pkg:vuna-toolkit", "pkg:vuna-toolchain", "pkg:vuna-cli", "pkg:vuna-fmt", "pkg:vuna-lint", "pkg:vuna-lsp", "pkg:vuna-repl", "pkg:vuna-test", "pkg:vuna-dev", "pkg:vuna-json", "pkg:vuna-plugin-kit", "only:nightly"]
+tags = ["kind:build", "pkg:vuna-toolkit-core", "pkg:vuna-toolkit-semantic", "pkg:vuna-toolchain", "pkg:vuna-cli", "pkg:vuna-fmt", "pkg:vuna-lint", "pkg:vuna-lsp", "pkg:vuna-repl", "pkg:vuna-test", "pkg:vuna-dev", "pkg:vuna-json", "pkg:vuna-plugin-kit", "only:nightly"]
 weight = 180
 requires = ["vuna", "base"]
 description = "工具链每个包用 native 编译器构建并通过 native CLI 功能冒烟"
