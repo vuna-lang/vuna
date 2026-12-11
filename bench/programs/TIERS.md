@@ -178,7 +178,7 @@ bench/programs/
 8. **宿主用例**：Fs 路径放 `${TMPDIR:-/tmp}`，不写仓库；宿主 IO 只比 CPU 行，
    墙钟受 OS 调度影响。
 9. **每个新增用例都要有 `<name>.c`**（效应用例的 C 对照做等价循环 / 内联 handler，
-   线程用例用 pthread）；`sh bench/lib/verify-c-refs.sh` 必须通过。
+   线程用例用 pthread）；`bash bench/lib/verify-c-refs.sh` 必须通过。
 
 `--check` 对墙钟、CPU、RSS 三个指标都判定；宿主繁忙时墙钟会整体抬升，先看 CPU 行。
 每个 `micro_*` 的「本层增量」对三个指标同样成立：先看 micro 的增量定位机制，再看 real 的
@@ -186,7 +186,7 @@ bench/programs/
 
 加用例不需要改 `bench/run.sh`：发现逻辑按 `t*/*/<name>.vuna` 自动收集（文件名 stem
 必须与用例目录名一致；目录里的其他文件不参与发现），同名用例出现在两个目录下会直接
-报错（会撞基线键）。写完 C 对照后先跑 `sh bench/lib/verify-c-refs.sh`：它按 `run.sh`
+报错（会撞基线键）。写完 C 对照后先跑 `bash bench/lib/verify-c-refs.sh`：它按 `run.sh`
 同样的口径（`-O2` + sidecar 的 `cc_flags`、`n=` 作 argv）全量编译并比对 golden。
 
 ## 已知未覆盖（有意）

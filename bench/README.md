@@ -7,9 +7,9 @@
 | `bench/bootstrap.sh` | 编译器**构建/编译**墙钟、OCaml 文本尺寸、codegen 计数 | `nix run .#vuna-bench` |
 | `bench/run.sh` | **生成程序运行时**（vuna 产物 vs 手写 OCaml）；target = ocaml / native / wasm / both / compare / all；另记每个后端的产物文件数/二进制大小/构建耗时 | `nix run .#vuna-perf` |
 | `bench/artifact.sh` | **三端产物基线**：`.ml` / `.s` / `.wat` 的文件树、字节、行数，最终二进制大小，分段构建时间；按 `minimal` / `hello` / `defs-N` / `mods-N` / `self` 分档 | `nix run .#vuna-artifacts` |
-| `bench/compiler.sh` | **工具链命令**墙钟（单文件 / 整包 check、build、map、fmt，冷/热） | `sh bench/compiler.sh` |
-| `bench/native.sh` | 编译器编到 **native** 后的端到端（`check packages/base` / `--full` 加 compiler / `--growth`） | `sh bench/native.sh`（需 `result-native`） |
-| `bench/native-selfhost.sh` | native 与 OCaml 编译器**逐成员**冷/热 check、比值与 native GC 形状；`--selfhost` 另记整仓 selfhost 总墙钟 | `sh bench/native-selfhost.sh`（需 `result-native` + `result-compiler`） |
+| `bench/compiler.sh` | **工具链命令**墙钟（单文件 / 整包 check、build、map、fmt，冷/热） | `bash bench/compiler.sh` |
+| `bench/native.sh` | 编译器编到 **native** 后的端到端（`check packages/base` / `--full` 加 compiler / `--growth`） | `bash bench/native.sh`（需 `result-native`） |
+| `bench/native-selfhost.sh` | native 与 OCaml 编译器**逐成员**冷/热 check、比值与 native GC 形状；`--selfhost` 另记整仓 selfhost 总墙钟 | `bash bench/native-selfhost.sh`（需 `result-native` + `result-compiler`） |
 
 ## 口径
 
@@ -145,7 +145,7 @@ VUNA=$PWD/result/bin/vuna ./bench/run.sh --runs 3
 - `programs.json` 用 `--target all --runs 5 --warmup 2` 生成；`--check` 只比本次实际跑的
   target / benchmark（`--only eff_*` 就是效应子集）。wasm 一律比 `net_*`（减
   `meta.node_startup_{ms,cpu_ms}` 与 `meta.node_rss_kb`）。
-- 统一重标：`nix build .#vuna --out-link result && sh bench/update-baselines.sh`
+- 统一重标：`nix build .#vuna --out-link result && bash bench/update-baselines.sh`
   （`--only programs|bootstrap|compiler|artifacts|native|native-selfhost` 可单跑；
   native 两项另需 `result-native`，native-selfhost 还需 `result-compiler`）。
 - 基线是**软门槛**：默认 WARN；`--strict` 把 WARN 变 exit 1，`--fail-threshold`（默认 50%）

@@ -150,7 +150,7 @@ WASM_OPT_LEVEL=${WASM_OPT_LEVEL:-3}
 command -v "$VUNA_BIN" >/dev/null 2>&1 || die "vuna not found: $VUNA_BIN"
 command -v "$OCAMLOPT_BIN" >/dev/null 2>&1 || die "ocamlopt not found: $OCAMLOPT_BIN"
 command -v "$CC_BIN" >/dev/null 2>&1 || die "cc not found: $CC_BIN"
-WASM_RUNNER=${WASM_RUNNER:-$REPO/wasm-host/run.mjs}
+WASM_RUNNER=${VUNA_WASM_RUNNER:-${WASM_RUNNER:-$REPO/wasm-host/run.mjs}}
 NODE_BIN=${NODE:-node}
 case " $TARGETS " in
   *" wasm "*)

@@ -62,15 +62,15 @@ IR 视图见 [debugging.md](debugging.md)；门禁分组见 [testing-gates.md](t
 - 基线：`bench/baselines/programs.json` 一份（全部生成程序 × ocaml/native/wasm × 三指标）；
   `--check` 只比本次实际跑的 target / benchmark。重标：
   `VUNA=$PWD/result/bin/vuna ./bench/run.sh --target all --runs 5 --warmup 2 --json bench/baselines/programs.json`
-  或 `sh bench/update-baselines.sh --only programs`。
+  或 `bash bench/update-baselines.sh --only programs`。
 - 回归判断：`--target native --check` 对 ratio、`rss_ratio`、artifact 尺寸与
   `default_stack_ok` 的变化做提示；跨机器、跨负载不可比，只作提示。
 
 ## 编译器 / 工具链墙钟：`bench/compiler.sh` 与 `bench/native.sh`
 
 ```console
-sh bench/compiler.sh [--runs N] [--check] [--save-baseline] [--alloc] [--dev PATH]
-sh bench/native.sh --full --growth
+bash bench/compiler.sh [--runs N] [--check] [--save-baseline] [--alloc] [--dev PATH]
+bash bench/native.sh --full --growth
 ```
 
 - `bench/compiler.sh` 测命令墙钟：`build-*` 走 `vuna pack --no-compile`，`map-*` 走
