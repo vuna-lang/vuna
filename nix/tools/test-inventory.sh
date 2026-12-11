@@ -42,11 +42,6 @@ owners=$(jq -r 'keys[]' "$tmp/owners.json" | sort)
 areas=$(jq -r 'keys[]' "$tmp/areas.json" | sort)
 
 owner_count() { jq -r --arg o "$1" '.[$o] // 0' "$tmp/owners.json"; }
-owner_fi_count() {
-  jq -s -r --arg o "$1" '
-    [.[] | select(.owner == $o and (.cost == "fast" or .cost == "standard"))] | length
-  ' "$tmp/inventory.jsonl"
-}
 
 total=$(wc -l <"$tmp/inventory.jsonl" | tr -d ' ')
 total_fi=$(jq -s '[.[] | select(.cost == "fast" or .cost == "standard")] | length' "$tmp/inventory.jsonl")
