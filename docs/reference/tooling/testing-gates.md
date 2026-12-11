@@ -24,7 +24,7 @@ check 的唯一登记是 `checks/cases/<name>/case.toml`；`checks/meta.toml` �
   `shards` / `verify-compile` 选择 `vuna test --all --no-pkg-tests --inventory` 的 case；
   plan 产生 `id@i/N`，执行时把桶内 id 写进 `ids.txt`，调用
   `vuna test --all --no-pkg-tests --ids-file`。
-- `[pkg]`：包内 typed / sidecar 切片，`owners` / `areas` / `costs` / `min-cases` / `shards`
+- `[pkg]`：包内模块 case / sidecar 切片，`owners` / `areas` / `costs` / `min-cases` / `shards`
   选择 `vuna test --all --pkg-tests-only --inventory` 的 case；执行走同一 `ids.txt` 与
   `--pkg-tests-only --ids-file`。
 
@@ -64,7 +64,7 @@ PR 用 `pr`，合并队列用 `merge`。
 - `vuna-wasm-browser`：默认 wasm 特性下的产物 validate（纯程序、内建宿主效应、用户 handler 三种形态）；
 - `vuna-wasm-browser-smoke`（package）：Playwright 驱动 headless chromium 实跑；
 - `vuna-tests-gate` / `vuna-tests-pkg` / `vuna-tests-e2e`：完整层，分别是全部 suite 的
-  `fast standard`、包内 typed / sidecar 的 `fast standard`、包内 `slow`，只在受限 profile
+  `fast standard`、包内模块 case / sidecar 的 `fast standard`、包内 `slow`，只在受限 profile
   （nightly / deferred）运行；
 - `vuna-tests-verify`：解释执行与 compile+run 的全量对拍，只在 nightly 运行；
 - `vuna-native-conformance`（package）：`backend-check --scope all`，只在 nightly 运行；

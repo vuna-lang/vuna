@@ -1,0 +1,125 @@
+-- | 包内 case 的唯一发现入口：`tests/` 下的 `case.toml` 与模块 case。
+--
+-- 两类产物：
+--   * `case.toml`：目录即一个 case（family manifest 或单 case），整棵子树都是它的夹具；
+--   * 导出 `case_*` 的 `.vuna`：模块 case；路径相对 `tests/`，各段必须是模块名（大写开头）。
+--
+-- 发现规则：
+--   * 隐藏条目跳过；
+--   * 目录有 `case.toml` → 记为 manifest，不再下钻；
+--   * 目录有 `vuna.toml` → 嵌套夹具包，不再下钻；
+--   * 小写开头的目录不产出模块 case（模块名路径不成立），但仍下钻找 `case.toml`。
+module Test.App.Discovery where
+
+import Base
+import Base.Data.Bool
+import Base.Data.Int
+import Base.Data.List
+import Base.Data.String
+import Base.Data.Unit
+import Base.Effect.Core
+import Base.Effect.Fs as EffFs
+
+-- | 一个包内 case 产物。
+export data TestArtifact(..) : Type where
+  -- | 带 `case.toml` 的目录（相对 `tests/` 的路径；`""` 表示 `tests/` 本身）。
+  TaManifest : String -> TestArtifact
+  -- | 模块 case 文件（相对 `tests/` 的路径）。
+  TaModule : String -> TestArtifact
+
+-- | 发现一个包 `tests/` 下的全部 case 产物（顺序确定）。
+export discoverArtifacts : Member nFs FsOp r => String -> Eff r (List TestArtifact)
+discoverArtifacts testsDir = walk testsDir "" True discoveryFuel
+
+-- | 内部：目录遍历燃料；合法树受宿主路径长度约束，耗尽只可能是环或异常深树。
+discoveryFuel : Int
+discoveryFuel = 1048576
+
+-- | 内部：燃料耗尽硬失败（与 `Vunac.Base.Walk` 同口径）。
+fuelExhausted : String -> a
+fuelExhausted what = prim_fail "vuna: internal: ${what} fuel exhausted"
+
+-- | 内部：走一个目录；`moduleOk` 为假时该子树不产出模块 case。
+walk : Member nFs FsOp r => String -> String -> Bool -> Int -> Eff r (List TestArtifact)
+walk dir rel moduleOk fuel =
+  if fuel <= 0 then
+    fuelExhausted "test discovery"
+  else
+    do
+      hasCase <- fsFileExists "${dir}/case.toml"
+      if hasCase then
+        pure [TaManifest rel]
+      else
+        do
+          hasPkg <- fsFileExists "${dir}/vuna.toml"
+          if hasPkg && rel /= "" && not (isCasesContext rel) then
+            pure []
+          else
+            do
+              names <- fsReadDir dir
+              visitAll dir rel moduleOk (fuel - 1) names
+
+-- | 内部：逐个条目判断目录 / 模块 case。
+visitAll : Member nFs FsOp r => String -> String -> Bool -> Int -> List String -> Eff r (List TestArtifact)
+visitAll _ _ _ _ [] = pure []
+visitAll dir rel moduleOk fuel (name :: rest) =
+  if fuel <= 0 then
+    fuelExhausted "test discovery"
+  else
+    do
+      here <- visit dir rel moduleOk (fuel - 1) name
+      there <- visitAll dir rel moduleOk (fuel - 1) rest
+      pure (append here there)
+
+-- | 内部：一个条目。
+visit : Member nFs FsOp r => String -> String -> Bool -> Int -> String -> Eff r (List TestArtifact)
+visit dir rel moduleOk fuel name =
+  if fuel <= 0 then
+    fuelExhausted "test discovery"
+  else if startsWith "." name then
+    pure []
+  else
+    let
+      rel2 = if rel == "" then name else "${rel}/${name}"
+      path = "${dir}/${name}"
+    in do
+      isDir <- pathExistsDir path
+      if isDir then
+        walk path rel2 (moduleOk && startsUpper name) (fuel - 1)
+      else if endsWith ".vuna" name && moduleOk then
+        do
+          text <- fsReadFile path
+          pure (if hasCaseExport text then [TaModule rel2] else [])
+      else
+        pure []
+
+-- | 内部：`cases/` 是 suite case 的共享包上下文，不是嵌套夹具包。
+isCasesContext : String -> Bool
+isCasesContext rel = rel == "cases" || endsWith "/cases" rel
+
+-- | 内部：是否有一段 `export case_*` 声明（发现期只做廉价预筛，元数据随后解析）。
+hasCaseExport : String -> Bool
+hasCaseExport text = anyLine isCaseExport (lines text)
+
+-- | 内部：一元谓词在任一行成立。
+anyLine : (String -> Bool) -> List String -> Bool
+anyLine _ [] = False
+anyLine pred (line :: rest) = if pred line then True else anyLine pred rest
+
+-- | 内部：去缩进后是否是 `export case_*` 声明。
+isCaseExport : String -> Bool
+isCaseExport line = startsWith "export case_" (trim line)
+
+-- | 内部：目录名是否以大写字母开头（模块名路径的第一段）。
+startsUpper : String -> Bool
+startsUpper name =
+  let
+    c = substring (natFromInt 0) (natFromInt 1) name
+  in c /= "" && c >= "A" && c <= "Z"
+
+-- | 内部：目录存在且确实是目录。
+pathExistsDir : Member nFs FsOp r => String -> Eff r Bool
+pathExistsDir path =
+  do
+    exists <- fsFileExists path
+    if exists then fsIsDirectory path else pure False

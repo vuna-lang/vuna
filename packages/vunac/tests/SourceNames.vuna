@@ -1,0 +1,69 @@
+-- 名字/路径工具的边界：`prefixOfName` / `lastSeg` 的右到左扫描与
+-- `splitPath` / `joinSlashes` 的现有语义（`splitPath` 按**第一个** `/` 切）。
+module SourceNames where
+
+import Base
+import Vunac.Base.Check
+import Test.Case
+import Test.Env
+import Test.Expect
+
+-- | @name source-names/prefix-dotted
+export case_source_names_prefix_dotted : Test.Case.TestFn
+case_source_names_prefix_dotted =
+  check (expectTrue "prefix-dotted" (prefixOfName "A.B.C" == "A.B") "")
+
+-- | @name source-names/prefix-single
+export case_source_names_prefix_single : Test.Case.TestFn
+case_source_names_prefix_single = check (expectTrue "prefix-single" (prefixOfName "C" == "") "")
+
+-- | @name source-names/prefix-leading-dot
+export case_source_names_prefix_leading_dot : Test.Case.TestFn
+case_source_names_prefix_leading_dot =
+  check (expectTrue "prefix-leading-dot" (prefixOfName ".C" == "") "")
+
+-- | @name source-names/last-dotted
+export case_source_names_last_dotted : Test.Case.TestFn
+case_source_names_last_dotted = check (expectTrue "last-dotted" (lastSeg "A.B.C" == "C") "")
+
+-- | @name source-names/last-single
+export case_source_names_last_single : Test.Case.TestFn
+case_source_names_last_single = check (expectTrue "last-single" (lastSeg "C" == "C") "")
+
+-- | @name source-names/split-path-dir
+export case_source_names_split_path_dir : Test.Case.TestFn
+case_source_names_split_path_dir =
+  check
+    (expectTrue "split-path-dir" (firstOf (splitPath "a/b/c") == "a" && secondOf (splitPath "a/b/c") == "b/c") "")
+
+-- | @name source-names/split-path-none
+export case_source_names_split_path_none : Test.Case.TestFn
+case_source_names_split_path_none =
+  check
+    (expectTrue "split-path-none" (firstOf (splitPath "abc") == "" && secondOf (splitPath "abc") == "abc") "")
+
+-- | @name source-names/split-path-root
+export case_source_names_split_path_root : Test.Case.TestFn
+case_source_names_split_path_root =
+  check
+    (expectTrue "split-path-root" (firstOf (splitPath "/a") == "" && secondOf (splitPath "/a") == "a") "")
+
+-- | @name source-names/join-slashes
+export case_source_names_join_slashes : Test.Case.TestFn
+case_source_names_join_slashes =
+  check (expectTrue "join-slashes" (joinSlashes ["a", "b", "c"] == "a/b/c") "")
+
+-- | @name source-names/join-slashes-empty
+export case_source_names_join_slashes_empty : Test.Case.TestFn
+case_source_names_join_slashes_empty =
+  check (expectTrue "join-slashes-empty" (joinSlashes [] == "") "")
+
+-- | @name source-names/join-slashes-one
+export case_source_names_join_slashes_one : Test.Case.TestFn
+case_source_names_join_slashes_one =
+  check (expectTrue "join-slashes-one" (joinSlashes ["a"] == "a") "")
+
+-- | @name source-names/contains-dot
+export case_source_names_contains_dot : Test.Case.TestFn
+case_source_names_contains_dot =
+  check (expectTrue "contains-dot" (containsDot "A.B" && not (containsDot "AB")) "")

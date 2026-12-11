@@ -1,0 +1,29 @@
+-- `Base.Effect.TestRow.runTestRow`：把标准行收成 `Eff [] (Result a)`。
+module RowRun where
+
+import Base
+import Base.Data.Result
+import Base.Data.String
+import Base.Effect.Core
+import Base.Effect.Fs
+import Base.Effect.TestRow
+import Test.Case
+import Test.Env
+import Test.Expect
+
+-- | @name row-run/roundtrip
+export case_row_run_roundtrip : Test.Case.TestFn
+case_row_run_roundtrip = checkCase
+
+checkCase : Eff [TestActionOp, TestEnv] Unit
+checkCase =
+  let
+    act =
+      do
+        _ <- fsWriteFile "rowrun.tmp" "ok"
+        fsReadFile "rowrun.tmp"
+    result = runPure (runTestRow act)
+  in case result of
+    Ok "ok" => check (expectTrue "row-run" True "")
+    Ok other => check (expectTrue "row-run" False ("unexpected: ${other}"))
+    Err e => check (expectTrue "row-run" False ("row error: ${e}"))

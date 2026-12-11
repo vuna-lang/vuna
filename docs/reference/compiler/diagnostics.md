@@ -226,7 +226,7 @@ warning 不会被自动修。
 ## 测试与门禁
 
 - LSP 冒烟 `packages/lsp/tests/cases/*/case.toml`（`Exec.Lsp`）与
-  `packages/lsp/tests/Typed/Transport.vuna`：结构化诊断（0-based range、UTF-16、全部诊断、
+  `packages/lsp/tests/Transport.vuna`：结构化诊断（0-based range、UTF-16、全部诊断、
   quick fix、relatedInformation）与传输层行为。
   `nix run .#vuna -- test packages/lsp --only lsp/ --jobs auto` 跑这一族。
 - `checks/lib/diag-raw.sh`：compiler 内源码 / 清单诊断不得走裸 `err`，

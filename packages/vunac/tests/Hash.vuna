@@ -1,0 +1,176 @@
+-- | SHA-256 / 内容地址的包内测试：FIPS 180-4 标准向量，以及字符串直读版
+-- （`digestOfString`）与字节列表版（`digestOfBytes`）在同一份输入上必须得到同一摘要。
+-- 另外锁内容键 / 源闭包键的稳定性与区分度：`Int` 位置（排序键、缓存键、依赖身份）
+-- 也必须由 SHA 派生，同一输入恒得同一键、不同输入恒得不同键。
+-- `main` 正常返回即通过，失败时打印原因并以 1 退出。
+module Hash where
+
+import Base
+import Vunac.Base.Hash as H
+import Vunac.Driver.Compile.BuildMeta as BuildMeta
+import Vunac.Loader.ContentAddress as Addr
+import Test.Case
+import Test.Env
+import Test.Expect
+
+-- | @name hash/empty
+export case_hash_empty : Test.Case.TestFn
+case_hash_empty =
+  check
+    (expectTrue "empty" (hexIs "" "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855") "")
+
+-- | @name hash/abc
+export case_hash_abc : Test.Case.TestFn
+case_hash_abc =
+  check
+    (expectTrue "abc" (hexIs "abc" "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad") "")
+
+-- | @name hash/two-block-56
+export case_hash_two_block_56 : Test.Case.TestFn
+case_hash_two_block_56 =
+  check
+    (expectTrue "two-block-56" ((hexIs "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq" "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1")) "")
+
+-- | @name hash/two-block-64
+export case_hash_two_block_64 : Test.Case.TestFn
+case_hash_two_block_64 =
+  check
+    (expectTrue "two-block-64" ((hexIs "abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmno" "2ff100b36c386c65a1afc462ad53e25479bec9498ed00aa5a04de584bc25301b")) "")
+
+-- | @name hash/utf8
+export case_hash_utf8 : Test.Case.TestFn
+case_hash_utf8 =
+  check
+    (expectTrue "utf8" ((hexIs "中文é" "fa3341c80ce9fe2732790a3e3fdedf36e29e114ef5036273bf7a4657cc3514b9")) "")
+
+-- | @name hash/bytes-agree
+export case_hash_bytes_agree : Test.Case.TestFn
+case_hash_bytes_agree = check (expectTrue "bytes-agree" (bytesAgree) "")
+
+-- | @name hash/content-key-stable
+export case_hash_content_key_stable : Test.Case.TestFn
+case_hash_content_key_stable =
+  check (expectTrue "content-key-stable" (H.contentKey "abc" == H.contentKey "abc") "")
+
+-- | @name hash/content-key-distinct
+export case_hash_content_key_distinct : Test.Case.TestFn
+case_hash_content_key_distinct =
+  check (expectTrue "content-key-distinct" (H.contentKey "abc" /= H.contentKey "abd") "")
+
+-- | @name hash/content-key-golden
+export case_hash_content_key_golden : Test.Case.TestFn
+case_hash_content_key_golden =
+  check (expectTrue "content-key-golden" (H.contentKey "abc" == 1361496436847882544) "")
+
+-- | @name hash/content-key-empty
+export case_hash_content_key_empty : Test.Case.TestFn
+case_hash_content_key_empty =
+  check (expectTrue "content-key-empty" (H.contentKey "" == 1828001421659592632) "")
+
+-- | @name hash/content-key-range
+export case_hash_content_key_range : Test.Case.TestFn
+case_hash_content_key_range =
+  check (expectTrue "content-key-range" (inKeyRange (H.contentKey "vuna")) "")
+
+-- | @name hash/content-address-golden
+export case_hash_content_address_golden : Test.Case.TestFn
+case_hash_content_address_golden =
+  check
+    (expectTrue "content-address-golden" ((H.contentAddress "abc" == "a8f204e847fd378adfcf12b0b2ecb9f65214f7bd8b72442d0cadb14a8401d836")) "")
+
+-- | @name hash/content-address-distinct
+export case_hash_content_address_distinct : Test.Case.TestFn
+case_hash_content_address_distinct =
+  check
+    (expectTrue "content-address-distinct" (H.contentAddress "abc" /= H.contentAddress "abd") "")
+
+-- | @name hash/content-both-key
+export case_hash_content_both_key : Test.Case.TestFn
+case_hash_content_both_key =
+  check
+    (expectTrue "content-both-key" (firstOf (H.contentKeyAndAddress "abc") == H.contentKey "abc") "")
+
+-- | @name hash/content-both-address
+export case_hash_content_both_address : Test.Case.TestFn
+case_hash_content_both_address =
+  check
+    (expectTrue "content-both-address" (secondOf (H.contentKeyAndAddress "abc") == H.contentAddress "abc") "")
+
+-- | @name hash/content-both-utf8
+export case_hash_content_both_utf8 : Test.Case.TestFn
+case_hash_content_both_utf8 =
+  check (
+      expectTrue "content-both-utf8" (
+          (
+            let
+              -- 一次预折叠的合并入口必须与两个单入口逐位一致（源扫描用它省掉一半预折叠）。
+              p = H.contentKeyAndAddress "中文é"
+            in firstOf p == H.contentKey "中文é" && secondOf p == H.contentAddress "中文é"
+          )
+        ) ""
+    )
+
+-- | @name hash/addr-stable
+export case_hash_addr_stable : Test.Case.TestFn
+case_hash_addr_stable =
+  check (expectTrue "addr-stable" (Addr.addrOf ["probe", "x"] == Addr.addrOf ["probe", "x"]) "")
+
+-- | @name hash/addr-distinct
+export case_hash_addr_distinct : Test.Case.TestFn
+case_hash_addr_distinct =
+  check (expectTrue "addr-distinct" (Addr.addrOf ["probe", "x"] /= Addr.addrOf ["probe", "y"]) "")
+
+-- | @name hash/closure-key-stable
+export case_hash_closure_key_stable : Test.Case.TestFn
+case_hash_closure_key_stable =
+  check
+    (expectTrue "closure-key-stable" (BuildMeta.closureKeyOf [("A", 1)] == BuildMeta.closureKeyOf [("A", 1)]) "")
+
+-- | @name hash/closure-key-distinct
+export case_hash_closure_key_distinct : Test.Case.TestFn
+case_hash_closure_key_distinct =
+  check
+    (expectTrue "closure-key-distinct" (BuildMeta.closureKeyOf [("A", 1)] /= BuildMeta.closureKeyOf [("A", 2)]) "")
+
+-- | @name hash/closure-key-order
+export case_hash_closure_key_order : Test.Case.TestFn
+case_hash_closure_key_order =
+  check
+    (expectTrue "closure-key-order" (BuildMeta.closureKeyOf [("A", 1), ("A", 2)] /= BuildMeta.closureKeyOf [("A", 2), ("A", 1)]) "")
+
+-- | @name hash/closure-key-golden
+export case_hash_closure_key_golden : Test.Case.TestFn
+case_hash_closure_key_golden =
+  check
+    (expectTrue "closure-key-golden" (BuildMeta.closureKeyOf [("A", 1)] == 3308716593890011908) "")
+
+-- | @name hash/closure-key-empty
+export case_hash_closure_key_empty : Test.Case.TestFn
+case_hash_closure_key_empty =
+  check (expectTrue "closure-key-empty" (inKeyRange (BuildMeta.closureKeyOf [])) "")
+
+-- | 63-bit 派生键的取值区间：`Hash.digestInt` 掩到 `2^62 - 1`。
+inKeyRange : Int -> Bool
+inKeyRange k = k >= 0 && k <= 4611686018427387903
+
+-- | 单串摘要的小写十六进制是否等于期望值。
+hexIs : String -> String -> Bool
+hexIs s expected = H.digestHex (H.digestOfString s) == expected
+
+-- | 字符串直读与 `digestOfBytes (strUnpack s)` 对所有样本一致（同一组字节）。
+bytesAgree : Bool
+bytesAgree =
+  foldl
+    (\ok, s => ok && (H.digestLanes (H.digestOfString s) == H.digestLanes (H.digestOfBytes (strUnpack s))))
+    True
+    samples
+
+samples : List String
+samples =
+  [
+    "",
+    "abc",
+    "中文é",
+    "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq",
+    "vuna-content-address-0123456789vuna-content-address-0123456789vuna-content-address-0123456789vuna-content-address-0123456789vuna-content-address-0123456789vuna-content-address-0123456789vuna-content-address-0123456789vuna-content-address-0123456789"
+  ]

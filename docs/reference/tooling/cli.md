@@ -53,7 +53,7 @@
 | `vuna-lsp` | `lsp` | lsp |
 | `vuna-repl` | `repl` | repl |
 | `vuna-test` | `test` | test |
-| `vunac` | `compiler` | check / build / pack / compile；裸 flag（`vuna --typed`）也转给它（已删 flag 提示的真源） |
+| `vunac` | `compiler` | check / build / pack / compile；裸 flag（未知 flag 提示）也转给它（已删 flag 提示的真源） |
 | `vuna-dev` | `dev` | 仓库专用的 `vuna-dev …`（obs / errors gen / ir dump；`map`/`api`/`errors` 共用 `Vuna.Inspect.*`）；独立包 `packages/dev`，默认随产品安装 |
 | `vuna-target-wasm` | `target-wasm` | `--target wasm` 的后端：读 IR 编码、写 `main.wat` + 能力告警 |
 
@@ -100,7 +100,7 @@ vuna check [--fix] [--lib|--app|--tests|--all] ...  检查（默认 --lib；--fi
 vuna build|compile ...              构建 Core 库 / 编译到目录（flag 由编译器包解析）
 vuna pack ...                       构建可执行产物（codegen + build.sh + 链接；--entry 指定入口，默认 app/Main.vuna）
 vuna run [DIR] [-- ARG]...          构建并运行包入口
-vuna test [DIR]                     family + 包内 typed（--case 选 typed 内部 case）
+vuna test [DIR]                     family + 包内模块 case（--case 选模块 case 内部 case）
 vuna fmt [--check] [PATH]...
 vuna lint [--fix] [--format FORMAT] [PATH]...
 
@@ -127,7 +127,7 @@ vuna help [<command>...]
 `vuna-dev`（仓库专用，默认帮助只列一行入口）：
 
 ```text
-vuna test [DIR] [--all]         测试入口（包内 typed / sidecar 与 family；--inventory 走 suite 清单，--pkg-tests-only --inventory 走包内清单）
+vuna test [DIR] [--all]         测试入口（包内模块 case / sidecar 与 family；--inventory 走 suite 清单，--pkg-tests-only --inventory 走包内清单）
 vuna test --profile NAME [...]  仓库门禁 preset（等价 vuna-dev verify run --profile；--plan 只看计划；需要 VUNA_DEV）
 vuna-dev map | map find <M> | map impact <M>   源码符号索引（定义 / 引用 / 影响面）
                                                （实现 `Vuna.Toolchain.Inspect.Map`，`vuna run` 与 sidecar `run` 也用它）

@@ -15,7 +15,7 @@ packages/cli/tests/cases/44p_tool_origin
 packages/cli/tests/cases/44q_iface_audit_selftest
 packages/cli/tests/cases/44r_lsp_test_ctx
 packages/cli/tests/cases/47c_test_jobs
-packages/cli/tests/cases/47d_test_typed_case
+packages/cli/tests/cases/47d_test_case_select
 packages/cli/tests/cases/47_test_options
 packages/cli/tests/cases/52_cache_framing
 packages/cli/tests/cases/59_clean

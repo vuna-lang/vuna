@@ -1,0 +1,111 @@
+-- lint exclude 的路径口径回归：候选路径 lexical 归一 + pattern 相对 manifest 目录。
+-- 只测纯函数 `lintExcluded`，不经过 CLI。
+module LintExclude where
+
+import Base
+import Base.Data.List as List
+import Base.Data.String as String
+import Vunac.Base.Check
+import Vuna.Lint.Config
+import Test.Case
+import Test.Env
+import Test.Expect
+
+-- | @name lint-exclude/root-relative
+export case_lint_exclude_root_relative : Test.Case.TestFn
+case_lint_exclude_root_relative =
+  check (expectTrue "root-relative" (excluded "packages/test/tests/Smoke.vuna" rootEx) "")
+
+-- | @name lint-exclude/leading-dot
+export case_lint_exclude_leading_dot : Test.Case.TestFn
+case_lint_exclude_leading_dot =
+  check (expectTrue "leading-dot" (excluded "./packages/test/tests/Smoke.vuna" rootEx) "")
+
+-- | @name lint-exclude/duplicate-slash
+export case_lint_exclude_duplicate_slash : Test.Case.TestFn
+case_lint_exclude_duplicate_slash =
+  check (expectTrue "duplicate-slash" (excluded "packages/test//tests/Smoke.vuna" rootEx) "")
+
+-- | @name lint-exclude/dot-segment
+export case_lint_exclude_dot_segment : Test.Case.TestFn
+case_lint_exclude_dot_segment =
+  check (expectTrue "dot-segment" (excluded "packages/./tests/tests/Smoke.vuna" rootEx) "")
+
+-- | @name lint-exclude/dotdot-segment
+export case_lint_exclude_dotdot_segment : Test.Case.TestFn
+case_lint_exclude_dotdot_segment =
+  check (expectTrue "dotdot-segment" (excluded "packages/x/../tests/tests/Smoke.vuna" rootEx) "")
+
+-- | @name lint-exclude/nested-file
+export case_lint_exclude_nested_file : Test.Case.TestFn
+case_lint_exclude_nested_file =
+  check (expectTrue "nested-file" (excluded "packages/test/tests/deep/x.vuna" rootEx) "")
+
+-- | @name lint-exclude/lib-not-excluded
+export case_lint_exclude_lib_not_excluded : Test.Case.TestFn
+case_lint_exclude_lib_not_excluded =
+  check (expectTrue "lib-not-excluded" (not (excluded "packages/test/lib/x.vuna" rootEx)) "")
+
+-- | @name lint-exclude/sibling-not-excluded
+export case_lint_exclude_sibling_not_excluded : Test.Case.TestFn
+case_lint_exclude_sibling_not_excluded =
+  check (expectTrue "sibling-not-excluded" (not (excluded "packages/testish/lib/x.vuna" rootEx)) "")
+
+-- | @name lint-exclude/nested-manifest
+export case_lint_exclude_nested_manifest : Test.Case.TestFn
+case_lint_exclude_nested_manifest =
+  check
+    (expectTrue "nested-manifest" (excluded "packages/test/tests/x.vuna" [("packages/test", "tests/**")]) "")
+
+-- | @name lint-exclude/nested-manifest-deep
+export case_lint_exclude_nested_manifest_deep : Test.Case.TestFn
+case_lint_exclude_nested_manifest_deep =
+  check
+    (expectTrue "nested-manifest-deep" ((excluded "packages/test/tests/a/b.vuna" [("packages/test", "tests/**")])) "")
+
+-- | @name lint-exclude/nested-manifest-outside
+export case_lint_exclude_nested_manifest_outside : Test.Case.TestFn
+case_lint_exclude_nested_manifest_outside =
+  check
+    (expectTrue "nested-manifest-outside" ((not (excluded "packages/test/lib/x.vuna" [("packages/test", "tests/**")]))) "")
+
+-- | @name lint-exclude/absolute-root
+export case_lint_exclude_absolute_root : Test.Case.TestFn
+case_lint_exclude_absolute_root =
+  check
+    (expectTrue "absolute-root" ((excluded "/repo/packages/test/tests/x.vuna" [("/repo", "packages/*/tests/**")])) "")
+
+-- | @name lint-exclude/absolute-outside-root
+export case_lint_exclude_absolute_outside_root : Test.Case.TestFn
+case_lint_exclude_absolute_outside_root =
+  check
+    (expectTrue "absolute-outside-root" ((not (excluded "/other/packages/test/tests/x.vuna" [("/repo", "packages/*/tests/**")]))) "")
+
+-- | @name lint-exclude/absolute-pattern
+export case_lint_exclude_absolute_pattern : Test.Case.TestFn
+case_lint_exclude_absolute_pattern =
+  check
+    (expectTrue "absolute-pattern" ((excluded "/repo/packages/test/tests/x.vuna" [(".", "/repo/packages/*/tests/**")])) "")
+
+-- | @name lint-exclude/dot-pattern
+export case_lint_exclude_dot_pattern : Test.Case.TestFn
+case_lint_exclude_dot_pattern =
+  check
+    (expectTrue "dot-pattern" (excluded "packages/test/tests/x.vuna" [(".", "./packages/*/tests/**")]) "")
+
+-- | @name lint-exclude/trailing-slash-pattern
+export case_lint_exclude_trailing_slash_pattern : Test.Case.TestFn
+case_lint_exclude_trailing_slash_pattern =
+  check
+    (expectTrue "trailing-slash-pattern" ((excluded "packages/test/tests/x.vuna" [(".", "packages/*/tests/**/")])) "")
+
+-- | @name lint-exclude/no-excludes
+export case_lint_exclude_no_excludes : Test.Case.TestFn
+case_lint_exclude_no_excludes =
+  check (expectTrue "no-excludes" (not (excluded "packages/test/tests/x.vuna" [])) "")
+
+rootEx : List (String, String)
+rootEx = [(".", "packages/*/tests/**")]
+
+excluded : String -> List (String, String) -> Bool
+excluded path excludes = lintExcluded "." path ({ defaultLintConfig | lintCfgExclude = excludes })

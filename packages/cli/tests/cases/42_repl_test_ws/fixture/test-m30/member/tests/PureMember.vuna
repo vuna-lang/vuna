@@ -1,0 +1,12 @@
+module PureMember where
+
+import Base
+import Base.Data.Unit
+import Base.Effect.Core
+import Test.Case
+import Test.Env
+import Test.Expect
+
+-- | @name member/pure
+export case_member_pure : Test.Case.TestFn
+case_member_pure = (check (expectTrue "ok" True ""))

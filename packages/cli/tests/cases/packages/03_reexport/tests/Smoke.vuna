@@ -1,0 +1,12 @@
+module Smoke where
+
+import Base
+import Base.Effect.Core
+import Vuna.Use
+import Test.Case
+import Test.Env
+import Test.Expect
+
+-- | @name smoke/total
+export case_smoke_total : Test.Case.TestFn
+case_smoke_total = (check (expectEq "total" "2" (strFromInt (total ((::) 1 ((::) 2 []))))))

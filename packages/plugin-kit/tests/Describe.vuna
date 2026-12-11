@@ -1,0 +1,51 @@
+-- describe 协议：`req` 行解析与依赖满足判定（负例是核心）。
+module Describe where
+
+import Base
+import Vuna.Plugin.Describe
+import Test.Case
+import Test.Env
+import Test.Expect
+
+-- | @name plugin-describe/requirement-domain
+export case_plugin_describe_requirement_domain : Test.Case.TestFn
+case_plugin_describe_requirement_domain =
+  check (expectTrue "requirement-domain" (requirementDomain "target:wasm" == "target-wasm") "")
+
+-- | @name plugin-describe/no-requirements
+export case_plugin_describe_no_requirements : Test.Case.TestFn
+case_plugin_describe_no_requirements =
+  check (expectTrue "no-requirements" (requirementsMet [] ["web"]) "")
+
+-- | @name plugin-describe/met
+export case_plugin_describe_met : Test.Case.TestFn
+case_plugin_describe_met =
+  check (expectTrue "met" (requirementsMet ["target:wasm"] ["web", "target-wasm"]) "")
+
+-- | @name plugin-describe/unmet-missing-plugin
+export case_plugin_describe_unmet_missing_plugin : Test.Case.TestFn
+case_plugin_describe_unmet_missing_plugin =
+  check (expectTrue "unmet-missing-plugin" (not (requirementsMet ["target:wasm"] ["web"])) "")
+
+-- | @name plugin-describe/unmet-wrong-domain
+export case_plugin_describe_unmet_wrong_domain : Test.Case.TestFn
+case_plugin_describe_unmet_wrong_domain =
+  check
+    (expectTrue "unmet-wrong-domain" (not (requirementsMet ["target:wasm"] ["target-native"])) "")
+
+-- | @name plugin-describe/render-parse-roundtrip
+export case_plugin_describe_render_parse_roundtrip : Test.Case.TestFn
+case_plugin_describe_render_parse_roundtrip =
+  check (expectTrue "render-parse-roundtrip" (roundtrip) "")
+
+sampleText : String
+sampleText = renderSpec "web" ["target:wasm"] []
+
+roundtrip : Bool
+roundtrip =
+  case parseSpec sampleText of
+    Nothing => False
+    Just spec =>
+      spec.specDomain
+        == "web"
+        && spec.specRequires == ["target:wasm"] && requirementsMet spec.specRequires ["target-wasm"]

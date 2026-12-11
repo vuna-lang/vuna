@@ -15,7 +15,7 @@ exec = ["$VUNA", "check", "$WORK/check-scopes"]
 merge = true
 exit = 1
 out-contains = ["Lib.vuna"]
-out-not-contains = ["app/Main.vuna", "Typed/Probe.vuna"]
+out-not-contains = ["app/Main.vuna", "Probe.vuna"]
 
 [[observe]]
 exec = ["$VUNA", "check", "--app", "$WORK/check-scopes"]
@@ -26,12 +26,12 @@ exit = 0
 exec = ["$VUNA", "check", "--tests", "$WORK/check-scopes"]
 merge = true
 exit = 1
-out-contains = ["Typed/Probe.vuna"]
+out-contains = ["Probe.vuna"]
 out-not-contains = ["Lib.vuna", "app/Main.vuna"]
 
 [[observe]]
 exec = ["$VUNA", "check", "--all", "$WORK/check-scopes"]
 merge = true
 exit = 1
-out-contains = ["Lib.vuna", "Typed/Probe.vuna"]
+out-contains = ["Lib.vuna", "Probe.vuna"]
 out-not-contains = ["app/Main.vuna"]

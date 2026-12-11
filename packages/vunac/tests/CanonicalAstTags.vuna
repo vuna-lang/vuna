@@ -1,0 +1,282 @@
+-- `Canonical.Ast` 的 tag 编码来自闭合枚举（`ExprTag` / `DeclTag` …）：每个构造子的
+-- tag 数字 = 枚举声明序，编码/解码对枚举穷尽匹配，漏接就编译失败。本测试锁两件事：
+--
+--   1. **golden 字节**：每个 `Expr` / `Decl` 构造子的首字节 tag 必须就是下面写定的数字。
+--      枚举顺序是字节 ABI——重排枚举成员等于改格式，这里会红（等价于旧实现「中间插
+--      构造子位移」的守卫，但改成显式断言而不是静默成功）。
+--   2. **往返**：`decode ∘ encode` 后重新编码逐字节相同（span 丢弃，判据是「编码相同」）。
+module CanonicalAstTags where
+
+import Base
+import Vunac.Base.Check
+import Vunac.Base.Encoding
+import Vunac.Frontend.Ast
+import Vunac.Frontend.Canonical.Ast as Canonical
+import Test.Case
+import Test.Env
+import Test.Expect
+
+sp : NodeRef
+sp = noNodeRef
+
+encE : Expr -> String
+encE e = encTop Canonical.encExpr e
+
+encD : Decl -> String
+encD d = encTop Canonical.encDecl d
+
+-- | @name canonical-ast-tags/enc-EVar
+export case_canonical_ast_tags_enc_EVar : Test.Case.TestFn
+case_canonical_ast_tags_enc_EVar =
+  Test.Env.check (Test.Expect.expectTrue "enc-EVar" (encE (EVar "x" sp) == "#0;s1:x") "")
+
+-- | @name canonical-ast-tags/enc-EInt
+export case_canonical_ast_tags_enc_EInt : Test.Case.TestFn
+case_canonical_ast_tags_enc_EInt =
+  Test.Env.check (Test.Expect.expectTrue "enc-EInt" (encE (EInt 7 sp) == "#1;i7;") "")
+
+-- | @name canonical-ast-tags/enc-EStr
+export case_canonical_ast_tags_enc_EStr : Test.Case.TestFn
+case_canonical_ast_tags_enc_EStr =
+  Test.Env.check (Test.Expect.expectTrue "enc-EStr" (encE (EStr "a" sp) == "#2;s1:a") "")
+
+-- | @name canonical-ast-tags/enc-ELam
+export case_canonical_ast_tags_enc_ELam : Test.Case.TestFn
+case_canonical_ast_tags_enc_ELam =
+  Test.Env.check
+    (Test.Expect.expectTrue "enc-ELam" (encE (ELam [("x", spanEmpty)] (EVar "x" sp) sp) == "#3;[1:s1:x#0;s1:x") "")
+
+-- | @name canonical-ast-tags/enc-EApp
+export case_canonical_ast_tags_enc_EApp : Test.Case.TestFn
+case_canonical_ast_tags_enc_EApp =
+  Test.Env.check
+    (Test.Expect.expectTrue "enc-EApp" (encE (EApp (EVar "f" sp) [EInt 3 sp] sp) == "#4;#0;s1:f[1:#1;i3;") "")
+
+-- | @name canonical-ast-tags/enc-EPi
+export case_canonical_ast_tags_enc_EPi : Test.Case.TestFn
+case_canonical_ast_tags_enc_EPi =
+  Test.Env.check
+    (Test.Expect.expectTrue "enc-EPi" (encE (EPi "x" True Nothing (EVar "A" sp) (EVar "B" sp) sp) == "#5;s1:xb10#0;s1:A#0;s1:B") "")
+
+-- | @name canonical-ast-tags/enc-ELet
+export case_canonical_ast_tags_enc_ELet : Test.Case.TestFn
+case_canonical_ast_tags_enc_ELet =
+  Test.Env.check
+    (Test.Expect.expectTrue "enc-ELet" (encE (ELet [] (EInt 1 sp) True sp) == "#6;[0:#1;i1;b1") "")
+
+-- | @name canonical-ast-tags/enc-ECase
+export case_canonical_ast_tags_enc_ECase : Test.Case.TestFn
+case_canonical_ast_tags_enc_ECase =
+  Test.Env.check
+    (Test.Expect.expectTrue "enc-ECase" (encE (ECase (EVar "e" sp) [] sp) == "#7;#0;s1:e[0:") "")
+
+-- | @name canonical-ast-tags/enc-EIf
+export case_canonical_ast_tags_enc_EIf : Test.Case.TestFn
+case_canonical_ast_tags_enc_EIf =
+  Test.Env.check
+    (Test.Expect.expectTrue "enc-EIf" (encE (EIf (EVar "c" sp) (EInt 1 sp) (EInt 0 sp) sp) == "#8;#0;s1:c#1;i1;#1;i0;") "")
+
+-- | @name canonical-ast-tags/enc-EField
+export case_canonical_ast_tags_enc_EField : Test.Case.TestFn
+case_canonical_ast_tags_enc_EField =
+  Test.Env.check
+    (Test.Expect.expectTrue "enc-EField" (encE (EField (EVar "r" sp) "f" sp) == "#9;#0;s1:rs1:f") "")
+
+-- | @name canonical-ast-tags/enc-ERecord
+export case_canonical_ast_tags_enc_ERecord : Test.Case.TestFn
+case_canonical_ast_tags_enc_ERecord =
+  Test.Env.check
+    (Test.Expect.expectTrue "enc-ERecord" (encE (ERecord "R" [] sp) == "#10;s1:R[0:") "")
+
+-- | @name canonical-ast-tags/enc-ERecUpdate
+export case_canonical_ast_tags_enc_ERecUpdate : Test.Case.TestFn
+case_canonical_ast_tags_enc_ERecUpdate =
+  Test.Env.check
+    (Test.Expect.expectTrue "enc-ERecUpdate" (encE (ERecUpdate (EVar "r" sp) [] sp) == "#11;#0;s1:r[0:") "")
+
+-- | @name canonical-ast-tags/enc-EDo
+export case_canonical_ast_tags_enc_EDo : Test.Case.TestFn
+case_canonical_ast_tags_enc_EDo =
+  Test.Env.check (Test.Expect.expectTrue "enc-EDo" (encE (EDo [] sp) == "#12;[0:") "")
+
+-- | @name canonical-ast-tags/enc-EInterp
+export case_canonical_ast_tags_enc_EInterp : Test.Case.TestFn
+case_canonical_ast_tags_enc_EInterp =
+  Test.Env.check (Test.Expect.expectTrue "enc-EInterp" (encE (EInterp [] sp) == "#13;[0:") "")
+
+-- | @name canonical-ast-tags/enc-EFloat
+export case_canonical_ast_tags_enc_EFloat : Test.Case.TestFn
+case_canonical_ast_tags_enc_EFloat =
+  Test.Env.check (Test.Expect.expectTrue "enc-EFloat" (encE (EFloat "1.5" sp) == "#14;s3:1.5") "")
+
+-- | @name canonical-ast-tags/enc-DData
+export case_canonical_ast_tags_enc_DData : Test.Case.TestFn
+case_canonical_ast_tags_enc_DData =
+  Test.Env.check
+    (Test.Expect.expectTrue "enc-DData" (encD (DData "T" [] (EVar "Type" sp) [] [] False DataPlain DataFull False sp) == "#0;s1:T[0:#0;s4:Type[0:[0:b0#0;#0;b0") "")
+
+-- | @name canonical-ast-tags/enc-DAxiom
+export case_canonical_ast_tags_enc_DAxiom : Test.Case.TestFn
+case_canonical_ast_tags_enc_DAxiom =
+  Test.Env.check
+    (Test.Expect.expectTrue "enc-DAxiom" (encD (DAxiom "T" (EVar "Type" sp) sp) == "#1;s1:T#0;s4:Type") "")
+
+-- | @name canonical-ast-tags/enc-DSig
+export case_canonical_ast_tags_enc_DSig : Test.Case.TestFn
+case_canonical_ast_tags_enc_DSig =
+  Test.Env.check
+    (Test.Expect.expectTrue "enc-DSig" (encD (DSig "f" [] (EVar "A" sp) sp) == "#3;s1:f[0:#0;s1:A") "")
+
+-- | @name canonical-ast-tags/enc-DFun
+export case_canonical_ast_tags_enc_DFun : Test.Case.TestFn
+case_canonical_ast_tags_enc_DFun =
+  Test.Env.check
+    (Test.Expect.expectTrue "enc-DFun" (encD (DFun "f" [] (EVar "x" sp) sp) == "#4;s1:f[0:#0;s1:x") "")
+
+-- | @name canonical-ast-tags/enc-DRecord
+export case_canonical_ast_tags_enc_DRecord : Test.Case.TestFn
+case_canonical_ast_tags_enc_DRecord =
+  Test.Env.check
+    (Test.Expect.expectTrue "enc-DRecord" (encD (DRecord "R" [] [] [] False False sp) == "#5;s1:R[0:[0:[0:b0b0") "")
+
+-- | @name canonical-ast-tags/enc-DClass
+export case_canonical_ast_tags_enc_DClass : Test.Case.TestFn
+case_canonical_ast_tags_enc_DClass =
+  Test.Env.check
+    (Test.Expect.expectTrue "enc-DClass" (encD (DClass "C" [] [] [] sp) == "#6;s1:C[0:[0:[0:") "")
+
+-- | @name canonical-ast-tags/enc-DInstance
+export case_canonical_ast_tags_enc_DInstance : Test.Case.TestFn
+case_canonical_ast_tags_enc_DInstance =
+  Test.Env.check
+    (Test.Expect.expectTrue "enc-DInstance" (encD (DInstance [] (EVar "C" sp) [] sp) == "#7;[0:#0;s1:C[0:") "")
+
+-- | @name canonical-ast-tags/rt-EVar
+export case_canonical_ast_tags_rt_EVar : Test.Case.TestFn
+case_canonical_ast_tags_rt_EVar =
+  Test.Env.check (Test.Expect.expectTrue "rt-EVar" (rtExpr (EVar "x" sp)) "")
+
+-- | @name canonical-ast-tags/rt-EInt
+export case_canonical_ast_tags_rt_EInt : Test.Case.TestFn
+case_canonical_ast_tags_rt_EInt =
+  Test.Env.check (Test.Expect.expectTrue "rt-EInt" (rtExpr (EInt 7 sp)) "")
+
+-- | @name canonical-ast-tags/rt-EStr
+export case_canonical_ast_tags_rt_EStr : Test.Case.TestFn
+case_canonical_ast_tags_rt_EStr =
+  Test.Env.check (Test.Expect.expectTrue "rt-EStr" (rtExpr (EStr "a" sp)) "")
+
+-- | @name canonical-ast-tags/rt-ELam
+export case_canonical_ast_tags_rt_ELam : Test.Case.TestFn
+case_canonical_ast_tags_rt_ELam =
+  Test.Env.check
+    (Test.Expect.expectTrue "rt-ELam" (rtExpr (ELam [("x", spanEmpty)] (EVar "x" sp) sp)) "")
+
+-- | @name canonical-ast-tags/rt-EApp
+export case_canonical_ast_tags_rt_EApp : Test.Case.TestFn
+case_canonical_ast_tags_rt_EApp =
+  Test.Env.check (Test.Expect.expectTrue "rt-EApp" (rtExpr (EApp (EVar "f" sp) [EInt 3 sp] sp)) "")
+
+-- | @name canonical-ast-tags/rt-EPi
+export case_canonical_ast_tags_rt_EPi : Test.Case.TestFn
+case_canonical_ast_tags_rt_EPi =
+  Test.Env.check
+    (Test.Expect.expectTrue "rt-EPi" (rtExpr (EPi "x" True Nothing (EVar "A" sp) (EVar "B" sp) sp)) "")
+
+-- | @name canonical-ast-tags/rt-ELet
+export case_canonical_ast_tags_rt_ELet : Test.Case.TestFn
+case_canonical_ast_tags_rt_ELet =
+  Test.Env.check (Test.Expect.expectTrue "rt-ELet" (rtExpr (ELet [] (EInt 1 sp) True sp)) "")
+
+-- | @name canonical-ast-tags/rt-ECase
+export case_canonical_ast_tags_rt_ECase : Test.Case.TestFn
+case_canonical_ast_tags_rt_ECase =
+  Test.Env.check (Test.Expect.expectTrue "rt-ECase" (rtExpr (ECase (EVar "e" sp) [] sp)) "")
+
+-- | @name canonical-ast-tags/rt-EIf
+export case_canonical_ast_tags_rt_EIf : Test.Case.TestFn
+case_canonical_ast_tags_rt_EIf =
+  Test.Env.check
+    (Test.Expect.expectTrue "rt-EIf" (rtExpr (EIf (EVar "c" sp) (EInt 1 sp) (EInt 0 sp) sp)) "")
+
+-- | @name canonical-ast-tags/rt-EField
+export case_canonical_ast_tags_rt_EField : Test.Case.TestFn
+case_canonical_ast_tags_rt_EField =
+  Test.Env.check (Test.Expect.expectTrue "rt-EField" (rtExpr (EField (EVar "r" sp) "f" sp)) "")
+
+-- | @name canonical-ast-tags/rt-ERecord
+export case_canonical_ast_tags_rt_ERecord : Test.Case.TestFn
+case_canonical_ast_tags_rt_ERecord =
+  Test.Env.check (Test.Expect.expectTrue "rt-ERecord" (rtExpr (ERecord "R" [] sp)) "")
+
+-- | @name canonical-ast-tags/rt-ERecUpdate
+export case_canonical_ast_tags_rt_ERecUpdate : Test.Case.TestFn
+case_canonical_ast_tags_rt_ERecUpdate =
+  Test.Env.check
+    (Test.Expect.expectTrue "rt-ERecUpdate" (rtExpr (ERecUpdate (EVar "r" sp) [] sp)) "")
+
+-- | @name canonical-ast-tags/rt-EDo
+export case_canonical_ast_tags_rt_EDo : Test.Case.TestFn
+case_canonical_ast_tags_rt_EDo =
+  Test.Env.check (Test.Expect.expectTrue "rt-EDo" (rtExpr (EDo [] sp)) "")
+
+-- | @name canonical-ast-tags/rt-EInterp
+export case_canonical_ast_tags_rt_EInterp : Test.Case.TestFn
+case_canonical_ast_tags_rt_EInterp =
+  Test.Env.check (Test.Expect.expectTrue "rt-EInterp" (rtExpr (EInterp [] sp)) "")
+
+-- | @name canonical-ast-tags/rt-EFloat
+export case_canonical_ast_tags_rt_EFloat : Test.Case.TestFn
+case_canonical_ast_tags_rt_EFloat =
+  Test.Env.check (Test.Expect.expectTrue "rt-EFloat" (rtExpr (EFloat "1.5" sp)) "")
+
+-- | @name canonical-ast-tags/rt-DData
+export case_canonical_ast_tags_rt_DData : Test.Case.TestFn
+case_canonical_ast_tags_rt_DData =
+  Test.Env.check
+    (Test.Expect.expectTrue "rt-DData" (rtDecl (DData "T" [] (EVar "Type" sp) [] [] False DataPlain DataFull False sp)) "")
+
+-- | @name canonical-ast-tags/rt-DAxiom
+export case_canonical_ast_tags_rt_DAxiom : Test.Case.TestFn
+case_canonical_ast_tags_rt_DAxiom =
+  Test.Env.check (Test.Expect.expectTrue "rt-DAxiom" (rtDecl (DAxiom "T" (EVar "Type" sp) sp)) "")
+
+-- | @name canonical-ast-tags/rt-DSig
+export case_canonical_ast_tags_rt_DSig : Test.Case.TestFn
+case_canonical_ast_tags_rt_DSig =
+  Test.Env.check (Test.Expect.expectTrue "rt-DSig" (rtDecl (DSig "f" [] (EVar "A" sp) sp)) "")
+
+-- | @name canonical-ast-tags/rt-DFun
+export case_canonical_ast_tags_rt_DFun : Test.Case.TestFn
+case_canonical_ast_tags_rt_DFun =
+  Test.Env.check (Test.Expect.expectTrue "rt-DFun" (rtDecl (DFun "f" [] (EVar "x" sp) sp)) "")
+
+-- | @name canonical-ast-tags/rt-DRecord
+export case_canonical_ast_tags_rt_DRecord : Test.Case.TestFn
+case_canonical_ast_tags_rt_DRecord =
+  Test.Env.check
+    (Test.Expect.expectTrue "rt-DRecord" (rtDecl (DRecord "R" [] [] [] False False sp)) "")
+
+-- | @name canonical-ast-tags/rt-DClass
+export case_canonical_ast_tags_rt_DClass : Test.Case.TestFn
+case_canonical_ast_tags_rt_DClass =
+  Test.Env.check (Test.Expect.expectTrue "rt-DClass" (rtDecl (DClass "C" [] [] [] sp)) "")
+
+-- | @name canonical-ast-tags/rt-DInstance
+export case_canonical_ast_tags_rt_DInstance : Test.Case.TestFn
+case_canonical_ast_tags_rt_DInstance =
+  Test.Env.check
+    (Test.Expect.expectTrue "rt-DInstance" (rtDecl (DInstance [] (EVar "C" sp) [] sp)) "")
+
+-- 每个构造子编一遍再解一遍，重新编码必须逐字节相同（span 不进编码，判据是编码相同）。
+rtExpr : Expr -> Bool
+rtExpr e =
+  case Canonical.decExprComplete (encE e) of
+    Nothing => False
+    Just e2 => encE e2 == encE e
+
+rtDecl : Decl -> Bool
+rtDecl d =
+  case Canonical.decDeclComplete (encD d) of
+    Nothing => False
+    Just d2 => encD d2 == encD d

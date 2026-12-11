@@ -1,0 +1,78 @@
+-- `if` 的惰性求值边界：条件先求到 WHNF，只有选中分支被求值；条件卡住时两支保持 thunk。
+--
+-- 自应用项没有类型，只用于在 Core 层观察「未选中分支不被求值」：它一旦被弱头求值
+-- 就会耗尽求值预算；惰性表示下它不应被碰到。
+module IfLazy where
+
+import Base
+import Base.Container.HashMap as HashMap
+import Vunac.Base.Loc
+import Vunac.Core.Term
+import Vunac.Core.Eval
+import Test.Case
+import Test.Env
+import Test.Expect
+
+-- | @name if-lazy/select-then
+export case_if_lazy_select_then : Test.Case.TestFn
+case_if_lazy_select_then = check (expectTrue "select-then" (selectThen) "")
+
+-- | @name if-lazy/select-else
+export case_if_lazy_select_else : Test.Case.TestFn
+case_if_lazy_select_else = check (expectTrue "select-else" (selectElse) "")
+
+-- | @name if-lazy/stuck-keeps-thunks
+export case_if_lazy_stuck_keeps_thunks : Test.Case.TestFn
+case_if_lazy_stuck_keeps_thunks = check (expectTrue "stuck-keeps-thunks" (stuckKeepsThunks) "")
+
+-- | @name if-lazy/stuck-normalize-keeps-thunks
+export case_if_lazy_stuck_normalize_keeps_thunks : Test.Case.TestFn
+case_if_lazy_stuck_normalize_keeps_thunks =
+  check (expectTrue "stuck-normalize-keeps-thunks" (stuckNormalizeKeepsThunks) "")
+
+-- | @name if-lazy/select-normalize-ignores-else
+export case_if_lazy_select_normalize_ignores_else : Test.Case.TestFn
+case_if_lazy_select_normalize_ignores_else =
+  check (expectTrue "select-normalize-ignores-else" (selectNormalizeIgnoresElse) "")
+
+-- `(\x => x x) (\x => x x)`：任何实现只要真的求值它，就会耗尽预算。
+omega : Term
+omega =
+  let
+    body = TApp (TVar "x" 0 spanEmpty) (TVar "x" 0 spanEmpty) RigOmega spanEmpty
+    lam = TLam "x" RigOmega Nothing spanEmpty body
+  in TApp lam lam RigOmega spanEmpty
+
+selectThen : Bool
+selectThen =
+  case eval [] (TIf (TBool True) (TInt 1) omega) of
+    VInt 1 => True
+    _ => False
+
+selectElse : Bool
+selectElse =
+  case eval [] (TIf (TBool False) omega (TInt 2)) of
+    VInt 2 => True
+    _ => False
+
+-- 条件卡住：两支槽位必须是未求值的 thunk（闭包体仍是原始项），不是值。
+stuckKeepsThunks : Bool
+stuckKeepsThunks =
+  case eval [] (TIf (TVar "c" 0 spanEmpty) (TInt 1) omega) of
+    VIf _ (Closure _ th) (Closure _ el) =>
+      showTerm th == showTerm (TInt 1) && showTerm el == showTerm omega
+    _ => False
+
+-- 条件卡住时正规化只下钻条件，两支 thunk 原样保留。
+stuckNormalizeKeepsThunks : Bool
+stuckNormalizeKeepsThunks =
+  case normalize (HashMap.fromList []) solsEmpty normalizeFuelBound (eval [] (TIf (TVar "c" 0 spanEmpty) (TInt 1) omega)) of
+    VIf (VNeutral (NVar _ _ _)) (Closure _ th) (Closure _ el) =>
+      showTerm th == showTerm (TInt 1) && showTerm el == showTerm omega
+    _ => False
+
+selectNormalizeIgnoresElse : Bool
+selectNormalizeIgnoresElse =
+  case normalize (HashMap.fromList []) solsEmpty normalizeFuelBound (eval [] (TIf (TBool True) (TInt 1) omega)) of
+    VInt 1 => True
+    _ => False

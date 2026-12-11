@@ -1,4 +1,4 @@
--- | typed 用例跑命令 / 产物时的公共壳：私有 `TMPDIR`、测试环境、合并输出。
+-- | 模块 case跑命令 / 产物时的公共壳：私有 `TMPDIR`、测试环境、合并输出。
 --
 -- 这里只把「起一个进程并观测」写一遍；文件准备仍用 `Test.Host` 的 `hostWriteFile`
 -- / `hostEnsureDir`，断言仍走 `Test.Observe` + `Test.Expect`。
@@ -92,7 +92,7 @@ runDevIn cwd tag extra stdin args =
 export sh : Member n TestEnv r => String -> List (String, String) -> Maybe String -> String -> Eff r TObserve.Observation
 sh tag extra stdin command = runArgv tag extra stdin ["sh", "-c", command]
 
--- | 项目（workspace）根；typed wrapper 用 `VUNA_SUITE_ROOT` 注入。
+-- | 项目（workspace）根；module case wrapper 用 `VUNA_SUITE_ROOT` 注入。
 export repoRoot : Member n TestEnv r => Eff r String
 repoRoot =
   do

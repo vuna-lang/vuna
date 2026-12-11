@@ -1,0 +1,12 @@
+module T where
+
+import Base
+import Base.Effect.Core
+import Helper
+import Test.Case
+import Test.Env
+import Test.Expect
+
+-- | @name backedge/helper
+export case_backedge_helper : Test.Case.TestFn
+case_backedge_helper = (check (expectEq "helper" "42" (strFromInt helperVal)))

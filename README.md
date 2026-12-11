@@ -103,7 +103,7 @@ vuna check (<entry.vuna> | <package-dir>)
 vuna build [--release] [--continue-on-error] (<entry.vuna> | <package-dir>)  # 构建包的模块状态库（写接口 / 闭合载荷），不跑 codegen / 链接
 vuna pack [--no-compile] [--out DIR] [PKG-DIR]  # 默认 `<PKG-DIR>/.output`；跑 build.sh → 输出目录/bin/<包名>
 vuna lint [--fix] [--format text|json|github|sarif] [PATH]...
-vuna test [DIR] [--list|--filter PAT|--verbose|--fail-fast]  # 运行 tests/Typed/*.vuna
+vuna test [DIR] [--list|--filter PAT|--verbose|--fail-fast]  # 运行 tests/*.vuna
 vuna run [DIR] [--package NAME] [--no-build] [--release] [-- ARGS...]    # 增量 build + 执行 .output/bin/<包名>
 vuna fmt [--check] [PATH]...
 vuna repl [FILE|DIR|MODULE]               # 自动签名 / 行编辑（方向键/Ctrl-R）/ 颜色 / :load 文件|目录|模块

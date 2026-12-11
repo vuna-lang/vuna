@@ -1,6 +1,6 @@
 -- | `vuna test`：参数面、目录 / workspace 展开与退出码。
 --
--- 执行器在 `Test.Runner`（包内 typed / sidecar）与 `Test.Run`（family）；
+-- 执行器在 `Test.Runner`（包内模块 case / sidecar）与 `Test.Run`（family）；
 -- 本模块只做参数解析与包 / workspace 的来源编排。
 module Test.Cli where
 
@@ -194,7 +194,7 @@ testRun parsed jobs timeout exec dir =
                     pkgs => runCombined parsed jobs timeout exec (flagSet parsed "pkg-tests-only") (skipPkgTests parsed) pkgs dir
 
 -- ---------------------------------------------------------------
--- `--all`：workspace 成员（family + 包内 typed / sidecar）
+-- `--all`：workspace 成员（family + 包内模块 case / sidecar）
 -- ---------------------------------------------------------------
 -- | 内部：`--all` 入口。
 allTests : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Parsed -> Int -> Int -> String -> Eff r Int
@@ -215,7 +215,7 @@ skipPkgTests parsed =
     || flagSet parsed "audit"
     || (flagSet parsed "inventory" && not (flagSet parsed "pkg-tests-only"))
 
--- | 内部：包 / workspace 的统一入口：先跑包 manifest 的 family，再跑包内 typed / sidecar。
+-- | 内部：包 / workspace 的统一入口：先跑包 manifest 的 family，再跑包内模块 case / sidecar。
 runCombined : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Parsed -> Int -> Int -> String -> Bool -> Bool -> List Package -> String -> Eff r Int
 runCombined parsed jobs timeout exec pkgTestsOnly noPkgTests pkgs root =
   case suiteShardOf parsed of
@@ -249,7 +249,7 @@ runCombined parsed jobs timeout exec pkgTestsOnly noPkgTests pkgs root =
                           pkgRcR <- runPkgTests parsed jobs timeout shard ids root pkgs False
                           combineRc suiteRc pkgRcR
 
--- | 内部：跑包内 typed / sidecar 阶段。
+-- | 内部：跑包内模块 case / sidecar 阶段。
 runPkgTests : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Parsed -> Int -> Int -> Maybe (Int, Int) -> Maybe (List String) -> String -> List Package -> Bool -> Eff r (Check Int)
 runPkgTests parsed jobs timeout shard ids root pkgs skipped =
   if skipped then

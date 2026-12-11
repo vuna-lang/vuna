@@ -1,0 +1,21 @@
+module TimeoutSleep where
+
+import Base
+import Base.Data.Unit
+import Base.Effect.Core
+import Base.Effect.Clock
+import Test.Case
+import Test.Env
+import Test.Expect
+
+sleepMicros : Int -> Eff [ClockOp] Int
+sleepMicros n = clockSleepMicros n
+
+-- | @name timeout/sleep
+export case_timeout_sleep : Test.Case.TestFn
+case_timeout_sleep =
+  (
+    do
+      _ <- runScoped (scope (sleepMicros 30000000))
+      pure MkUnit
+  )
