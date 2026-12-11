@@ -10,15 +10,13 @@
 #   scripts/github/issue.sh [--repo OWNER/REPO] status <n> <状态> [--duplicate-of <m>]
 #   scripts/github/issue.sh [--repo OWNER/REPO] priority <n> <级别>
 #   scripts/github/issue.sh [--repo OWNER/REPO] relate <n> <m>
-#   scripts/github/issue.sh [--repo OWNER/REPO] list [--state S] [--status S] [--type T] [--priority P]
-#   scripts/github/issue.sh [--repo OWNER/REPO] audit
 #
 # 状态: backlog | todo | in-progress | in-review | done | not-planned | duplicate
 # 优先级: P0..P3 或 Urgent | High | Medium | Low（Priority 字段里显示为后者）
 set -euo pipefail
 
 usage() {
-  sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 die() {
@@ -198,99 +196,11 @@ cmd_relate() {
   echo "#$n relates to #$m"
 }
 
-cmd_list() {
-  local state=open status="" type="" priority="" path filter=""
-  while [ $# -gt 0 ]; do
-    case "$1" in
-      --state)
-        state="${2:?--state 需要 open|closed|all}"
-        shift 2
-        ;;
-      --status)
-        status=$(status_name "${2:?--status 需要状态名}") || die "未知状态 $2"
-        shift 2
-        ;;
-      --type)
-        type="${2:?--type 需要类型名}"
-        shift 2
-        ;;
-      --priority)
-        priority=$(priority_name "${2:?--priority 需要级别}") || die "未知优先级 $2"
-        shift 2
-        ;;
-      *) die "list 未知参数 $1" ;;
-    esac
-  done
-
-  path="repos/$repo/issues?state=$state&per_page=100"
-  [ -n "$type" ] && path="$path&type=$type"
-  [ -n "$priority" ] && path="$path&issue_field_values=priority:$priority"
-
-  gh api --paginate "$path" --jq '
-    .[] | select(.pull_request == null) |
-    [.number, .status.name, (.type.name // "-"), .title] | @tsv' |
-    if [ -n "$status" ]; then
-      awk -F'\t' -v want="$status" '$2 == want'
-    else
-      cat
-    fi |
-    sort -k1,1n |
-    while IFS=$'\t' read -r num st ty title; do
-      printf '#%s\t%s\t%s\t%s\n' "$num" "$st" "$ty" "$title"
-    done
-}
-
-cmd_audit() {
-  local bad=0 types residual texty untyped
-
-  types=$(gh api "orgs/$owner/issue-types" --jq '[.[].name] | join(",")' 2>/dev/null ||
-    gh api "users/$owner/issue-types" --jq '[.[].name] | join(",")')
-  for want in Bug Feature Chore Refactor Perf Docs Test Epic; do
-    if ! printf '%s\n' "$types" | tr ',' '\n' | grep -Fxq "$want"; then
-      echo "缺少 issue type: $want" >&2
-      bad=$((bad + 1))
-    fi
-  done
-
-  residual=$(gh issue list --repo "$repo" --state all --limit 1000 --json number,labels --jq '
-    .[] | select([.labels[].name] | any(test("^(status|priority|type):"))) | .number' | sort -n)
-  if [ -n "$residual" ]; then
-    echo "仍有 status/priority/type label 的 issue:" >&2
-    printf '  #%s\n' $residual >&2
-    bad=$((bad + 1))
-  fi
-
-  texty=$(gh issue list --repo "$repo" --state all --limit 1000 --json number,body --jq '
-    .[] | select((.body // "") | test("(?im)^\\s*-\\s*(Parent|Blocked by|Blocks|Related)[:：]")) | .number' | sort -n)
-  if [ -n "$texty" ]; then
-    echo "正文里仍有关系文本的 issue:" >&2
-    printf '  #%s\n' $texty >&2
-    bad=$((bad + 1))
-  fi
-
-  untyped=$(gh api --paginate "repos/$repo/issues?state=open&per_page=100" --jq '
-    .[] | select(.pull_request == null and .type == null
-      and ([.labels[].name] | any(startswith("debt")) | not)) | .number' | sort -n)
-  if [ -n "$untyped" ]; then
-    echo "缺 issue type 的 open issue:" >&2
-    printf '  #%s\n' $untyped >&2
-    bad=$((bad + 1))
-  fi
-
-  if [ "$bad" -eq 0 ]; then
-    echo "issue audit: ok"
-  else
-    exit 1
-  fi
-}
-
 case "$cmd" in
   show) cmd_show "$@" ;;
   status) cmd_status "$@" ;;
   priority) cmd_priority "$@" ;;
   relate) cmd_relate "$@" ;;
-  list) cmd_list "$@" ;;
-  audit) cmd_audit ;;
   *)
     die "未知子命令 $cmd"
     ;;

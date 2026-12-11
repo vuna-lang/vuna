@@ -138,7 +138,7 @@ PR 上表示“这次实际改到了哪个包”，由路径自动派生；一�
 
 `kind + c:<pkg>` 只用于筛选与归属，不决定门禁。依赖传播（`lib/` 改动沿包图反向闭包、
 `app/` 与 `tests/` 只影响本包）由 `Vuna.Toolkit.Changed` 在门禁侧计算，不编码进标签。
-`area:*` 与 `pkg:*` 已退役，由 `--migrate` 删除。
+`area:*` 与 `pkg:*` 已退役；未登记标签由 `github-labels.sh --prune` 清理。
 
 ### 控制
 
@@ -163,7 +163,7 @@ PR 上表示“这次实际改到了哪个包”，由路径自动派生；一�
 文档和注释引用 issue 统一写 `gh#N`；issue 正文的 `Legacy-Debt: Dxx` 只用于迁移追溯。
 
 标签定义在 [`.github/labels.yml`](../../../.github/labels.yml)，由
-`scripts/github/github-labels.sh` 同步；旧标签用 `--migrate` 迁移。issue status、issue type 与
+`scripts/github/github-labels.sh` 同步；未登记标签用 `--prune` 清理。issue status、issue type 与
 Priority 字段不在标签表里。
 
 `pr-triage` 在 PR 打开/更新时自动从标题前缀同步 `type:*`、从改动路径派生
@@ -395,7 +395,6 @@ scripts/github/merge-queue.sh status
   `scripts/github/github-actions-policy.sh` 补策略。
 - `issue.sh status` 写不进去：确认 issue 未关闭（关闭的 issue 不能设 open 类状态）；
   status 是 public preview，仓库未开通时 REST 会忽略该字段。
-- 标签迁移失败：先跑 `scripts/github/github-labels.sh --sync`，再跑 `--migrate`；脚本只加新标签、
-  删旧标签，不直接重命名。
+- 标签同步失败：先跑 `scripts/github/github-labels.sh --sync`；未登记标签用 `--prune` 清理。
 - PR 没有 `kind` / `c:<pkg>`：`scripts/github/pr-labels.sh` 对路径做映射；新增成员包时同步补
   `.github/labels.yml` 的 `c:*` 条目（`c:*` 只对 `vuna.toml` 的 workspace 成员产生）。
