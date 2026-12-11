@@ -59,8 +59,9 @@ runCaseModule caseKey casePrefix cases =
             pure ""
         else
           do
-            results <- runProjectMixed (\i, op => runHostReal i op) effective env project
-            writeInnerResults results
+            let total = natToInt (length (selectProject effective project).projectCases)
+            _ <- prepareInnerResults total
+            results <- runProjectMixedOn (\_, r => innerSink r) (\i, op => runHostReal i op) effective env project
             if exitCode effective results == 0 then
               pure ""
             else
@@ -103,17 +104,32 @@ printInnerCase prefix c =
     _ <- consolePrint "  inner: ${prefix}::${c.caseName}\n"
     pure MkUnit
 
--- | 把 inner case 结果写成 TSV（`id<TAB>status<TAB>ms`），供外层做结构化报告。
-writeInnerResults : Member nFs FsOp r, Member nEnv EnvOp r => List CaseResult -> Eff r Unit
-writeInnerResults results =
+-- | 初始化 inner 结果文件与总数文件（外层据此渲染 `done/total`）。
+prepareInnerResults : Member nFs FsOp r, Member nEnv EnvOp r => Int -> Eff r Unit
+prepareInnerResults total =
   do
     path <- envGetEnv "VUNA_CASE_RESULTS"
     if path == "" then
       pure MkUnit
     else
       do
-        let text = join "\n" (map innerResultLine results)
-        _ <- fsWriteFile path (if text == "" then "" else text ++ "\n")
+        _ <- fsWriteFileAtomic path ""
+        _ <- fsWriteFileAtomic "${path}.total" "${strFromInt total}\n"
+        pure MkUnit
+
+-- | 每完成一条 inner case 原子追加一行 TSV（`id<TAB>status<TAB>ms`），供外层实时转发。
+innerSink : Member nFs FsOp r, Member nEnv EnvOp r => CaseResult -> Eff r Unit
+innerSink r =
+  do
+    path <- envGetEnv "VUNA_CASE_RESULTS"
+    if path == "" then
+      pure MkUnit
+    else
+      do
+        exists <- fsFileExists path
+        old <- if exists then fsReadFile path else pure ""
+        let text = if old == "" then "${innerResultLine r}\n" else "${old}${innerResultLine r}\n"
+        _ <- fsWriteFileAtomic path text
         pure MkUnit
 
 -- | 一条 inner case 结果 → TSV 行（detail 中的换行 / tab 折叠成单行）。

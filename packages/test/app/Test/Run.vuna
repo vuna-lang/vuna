@@ -31,7 +31,6 @@ import qualified Vuna.Toolkit.Cli.Args
 import Test.App.Expect
 import Test.App.Pipeline.Env as VEnv
 import Test.App.Pipeline.Session
-import qualified Test.Bundle as TBundle
 import qualified Test.Case as TCase
 import qualified Test.Driver as TDriver
 import qualified Test.Env as TEnv
@@ -49,7 +48,6 @@ import qualified Test.Source as TSource
 import Vuna.Toolkit.SourceScan
 import Vuna.Toolkit.Changed.Compute
 import Vuna.Toolkit.Changed.Model
-import Vuna.Json
 import Vuna.Lint
 import Vuna.Fmt.Cli
 import Vuna.Toolchain.Inspect.Map as InspectIndex
@@ -154,11 +152,6 @@ safeChar c =
 listLength : List a -> Int
 listLength [] = 0
 listLength (x :: rest) = 1 + listLength rest
-
--- | 内部：整数列表求和。
-sumInts : List Int -> Int
-sumInts [] = 0
-sumInts (x :: rest) = x + sumInts rest
 
 -- | 内部：用效果谓词过滤列表，保持顺序。
 filterEff : {r : Row} -> (a -> Eff r Bool) -> List a -> Eff r (List a)
@@ -684,7 +677,7 @@ maxIntsGo acc (x :: rest) = maxIntsGo (if x > acc then x else acc) rest
 
 -- | 内部：是否是重复运行的结果（jitter 事件里有 runs）。
 isRepeated : TReport.CaseResult -> Bool
-isRepeated r = (jitterOf r.resultBundle r.resultMs).jfRuns > 1
+isRepeated r = (TReport.jitterFields r.resultBundle r.resultMs).jfRuns > 1
 
 -- | 内部：状态是否为 `fail`。
 isFailed : TReport.CaseResult -> Bool
@@ -820,25 +813,6 @@ resolveJobs env opts suite =
     detectJobs env
   else if suite.suiteDefaultJobs > 0 then pure suite.suiteDefaultJobs else detectJobs env
 
-printJSON : Member nConsole ConsoleOp r => List TReport.CaseResult -> Eff r Int
-printJSON results =
-  let
-    cases = map resultJson results
-    doc =
-      JObj
-        [("suite", JStr "vuna"), ("total", JNum (listLength results)), ("failed", JNum (listLength (filter isFailed results))), ("checks", JNum (sumInts (map TReport.checksOf results))), ("cases", JArr cases)]
-  in printLine (renderJson doc)
-
--- | 内部：单条结果 → JSON 对象。
-resultJson : TReport.CaseResult -> Json
-resultJson r =
-  let
-    jf = jitterOf r.resultBundle r.resultMs
-    checks = TReport.checksOf r
-    failed = TReport.failureCountOf r
-  in JObj
-    [("name", JStr (TReport.resultNameOf r)), ("status", JStr (TReport.statusText (TReport.statusOf r))), ("pass", JNum (checks - failed)), ("fail", JNum failed), ("checks", JNum checks), ("ms", JNum (TReport.resultMsOf r)), ("runs", JNum jf.jfRuns), ("minMs", JNum jf.jfMin), ("maxMs", JNum jf.jfMax), ("flips", JNum jf.jfFlips)]
-
 -- | 收尾：写耗时表与上次失败列表，按需打印 timings / JSON / 汇总，返回退出码
 -- （`--strict-skips` 时 `skip` 也算失败）。
 -- | 「允许失败」清单（`VUNA_TEST_ALLOW_FAIL` 指向的文件，一行一条、`#` 注释）：
@@ -881,7 +855,7 @@ finishResults env opts suite knownIds _allowIds rawResults =
     strictBad = if opts.suiteStrictSkips then skipped else 0
   in do
     _ <-
-      if strictBad > 0 then
+      if strictBad > 0 && not opts.suiteJSON then
         printLine "strict-skips: ${strOfInt skipped} skipped case(s)"
       else
         pure 0
@@ -892,11 +866,11 @@ finishResults env opts suite knownIds _allowIds rawResults =
         Just _ => pure 0
         Nothing => recordCosts env knownIds rawResults
     _ <- recordLastFailed env rawResults
-    _ <- if opts.suiteTimings then printTimings rawResults else pure 0
-    _ <- if opts.suiteRepeat > 1 then printJitter rawResults else pure 0
+    _ <- if opts.suiteTimings && not opts.suiteJSON then printTimings rawResults else pure 0
+    _ <- if opts.suiteRepeat > 1 && not opts.suiteJSON then printJitter rawResults else pure 0
     _ <-
       if opts.suiteJSON then
-        printJSON rawResults
+        printLine (TDriver.renderJsonSummary driver rawResults)
       else
         printLine (TDriver.renderSummaryLine driver rawResults)
     pure (TDriver.exitCode driver rawResults)
@@ -908,9 +882,9 @@ suiteDriver opts suite _results =
     engine : TEngine.EngineOpts
     engine = TEngine.EngineOpts [] [] [] [] [] [] 1 opts.suiteFailFast opts.suiteStrictSkips
     report : TDriver.ReportKind
-    report = if opts.suiteJSON then TDriver.ReportNone else TDriver.ReportPretty
+    report = if opts.suiteJSON then TDriver.ReportJsonl else TDriver.ReportPretty
     dopts : TDriver.DriverOpts
-    dopts = TDriver.DriverOpts engine Nothing report []
+    dopts = TDriver.DriverOpts engine Nothing report [] opts.suiteQuiet
     src : TSource.Source
     src = TSource.Source suite.suiteName "${suite.suiteRoot}/vuna.toml" []
   in TDriver.withOpts dopts (TDriver.addSource src TDriver.emptyDriver)
@@ -953,7 +927,7 @@ printJitterGo : Member nConsole ConsoleOp r => List TReport.CaseResult -> Eff r 
 printJitterGo [] = pure 0
 printJitterGo (r :: rest) =
   let
-    jf = jitterOf r.resultBundle r.resultMs
+    jf = TReport.jitterFields r.resultBundle r.resultMs
   in do
     _ <-
       printLine
@@ -1029,10 +1003,27 @@ runNext env opts suite knownIds cases =
     allowIds <- allowFailIds env
     costs <- loadCosts env
     buckets <- if jobs > 1 && not opts.suiteFailFast then makeBucketEnvs env jobs else pure []
-    let driver = driverOf env opts suite jobs allowIds costs buckets cases
-    results <- runDriver env driver
-    _ <- if opts.suiteQuiet || opts.suiteJSON then pure 0 else printSuiteResults driver results
+    let
+      driver = driverOf env opts suite jobs allowIds costs buckets cases
+      total = listLength (TDriver.selectedOf driver).projectCases
+      sink : Int -> TReport.CaseResult -> Eff r Unit
+      sink = progressSink driver total
+      sinkIO : Int -> TReport.CaseResult -> Eff (Named "default" ConsoleOp :: Nil) Unit
+      sinkIO = progressSink driver total
+    results <- runDriverWith sink sinkIO env driver
     finishResults env opts suite knownIds allowIds results
+
+-- | 内部：逐条进度 sink；空串表示当前报告口径不输出。
+progressSink : Member nConsole ConsoleOp r => TDriver.Driver -> Int -> Int -> TReport.CaseResult -> Eff r Unit
+progressSink driver total done r =
+  let
+    line = TDriver.renderProgressLine driver done total r
+  in if line == "" then
+    pure MkUnit
+  else
+    do
+      _ <- printLine line
+      pure MkUnit
 
 -- | 内部：把 suite 的选择 / 并行 / 报告口径翻译成 `Test.Driver`。
 driverOf : Env -> SuiteOpts -> Suite -> Int -> List String -> List (String, Int) -> List VEnv.Env -> List Case -> TDriver.Driver
@@ -1051,11 +1042,11 @@ driverOf env0 opts suite jobs allowIds costs buckets cases =
         opts.suiteFailFast
         opts.suiteStrictSkips
     report : TDriver.ReportKind
-    report = if opts.suiteJSON then TDriver.ReportNone else TDriver.ReportPretty
+    report = if opts.suiteJSON then TDriver.ReportJsonl else TDriver.ReportPretty
     shard : Maybe (Int, Int)
     shard = opts.suiteShard
     dopts : TDriver.DriverOpts
-    dopts = TDriver.DriverOpts engine shard report allowIds
+    dopts = TDriver.DriverOpts engine shard report allowIds opts.suiteQuiet
     src : TSource.Source
     src =
       TSource.Source
@@ -1109,16 +1100,16 @@ costOfCase costs c =
     Just ms => if ms > 0 then ms else fallback
 
 -- | 内部：Driver 在 `--jobs <= 1` / fail-fast 时顺序执行，否则按 LPT 桶并行（桶 `Env`
--- 由 `driverOf` 的 `withBuckets` 注入）。
-runDriver : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member MutOp r => Env -> TDriver.Driver -> Eff r (List TReport.CaseResult)
-runDriver env driver =
+-- 由 `driverOf` 的 `withBuckets` 注入）。两种路径都在每条完成时回调 sink。
+runDriverWith : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member MutOp r => (Int -> TReport.CaseResult -> Eff r Unit) -> (Int -> TReport.CaseResult -> Eff (Named "default" ConsoleOp :: Nil) Unit) -> Env -> TDriver.Driver -> Eff r (List TReport.CaseResult)
+runDriverWith sink sinkIO env driver =
   do
     store <- driverStore env
     let tenv = mkDriverEnv env store
     if driver.driverOpts.driverEngine.optsJobs <= 1 || driver.driverOpts.driverEngine.optsFailFast then
-      TDriver.runWith (\i, op => THostReal.runHostReal i op) tenv driver
+      TDriver.runWithOn sink (\i, op => THostReal.runHostReal i op) tenv driver
     else
-      raise (TDriver.runIO tenv driver)
+      raise (TDriver.runIOWith sinkIO tenv driver)
 
 -- | 内部：Driver 行里的对象库根（与子进程同口径：尊重 `VUNA_PKG_STATE`）。
 driverStore : Member nEnv EnvOp r => Env -> Eff r String
@@ -1127,52 +1118,6 @@ driverStore env = envOr "VUNA_PKG_STATE" "${env.envTmp}/store"
 -- | 内部：Driver 看到的根 `Env`（每个 case 在桶 `Env` 下物化）。
 mkDriverEnv : Env -> String -> TEnv.Env
 mkDriverEnv env store = TEnv.Env env.envTmp store env.envBase env.envRoot
-
--- | 内部：逐条结果行（含允许失败）。
-printSuiteResults : Member nConsole ConsoleOp r, Member nFs FsOp r, Member nEnv EnvOp r => TDriver.Driver -> List TReport.CaseResult -> Eff r Int
-printSuiteResults driver results =
-  if listLength results == 0 then pure 0 else printLine (TDriver.renderCases driver results)
-
--- | 内部：抖动字段（从 bundle 的 `jitter` 事件解析；没有则按单次运行）。
-record JitterFields where
-  jfRuns : Int
-  jfMin : Int
-  jfMax : Int
-  jfFlips : Int
-
--- | 内部：是否是 `jitter` 事件。
-isJitterEvent : TBundle.Event -> Bool
-isJitterEvent e = e.eventKind == "jitter"
-
--- | 内部：从 bundle 的事件里取 `jitter` 字段。
-jitterOf : TBundle.Bundle -> Int -> JitterFields
-jitterOf bundle ms =
-  case filter isJitterEvent bundle.bundleEvents of
-    e :: _ => jitterFieldsOf e.eventData ms
-    [] => JitterFields 1 ms ms 0
-
--- | 内部：解析 `runs=… min=…ms max=…ms flips=…`。
-jitterFieldsOf : String -> Int -> JitterFields
-jitterFieldsOf payload ms =
-  JitterFields
-    (fieldOf "runs" payload 1)
-    (fieldOf "min" payload ms)
-    (fieldOf "max" payload ms)
-    (fieldOf "flips" payload 0)
-
--- | 内部：取 `key=value` 里的整数（值可带 `ms` 后缀）。
-fieldOf : String -> String -> Int -> Int
-fieldOf key payload fallback =
-  let
-    prefix = key ++ "="
-  in case filter (\t => startsWith prefix t) (split " " payload) of
-    t :: _ =>
-      let
-        raw =
-          substring (natFromInt (strLength prefix)) (natFromInt (strLength t - strLength prefix)) t
-        raw2 = if endsWith "ms" raw then substring 0 (natFromInt (strLength raw - 2)) raw else raw
-      in fromMaybe fallback (parseLeadingInt raw2)
-    [] => fallback
 
 -- | 内部：并行桶的 suite `Env`：独立 TMPDIR / 精化会话；构建桶共享 run 级目录
 -- （同一桶的构建由 `.lock` 串行化，产物跨桶复用）。

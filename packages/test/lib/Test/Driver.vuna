@@ -17,6 +17,8 @@ import Base.Data.Int
 import Base.Data.List
 import Base.Data.Maybe
 import Base.Data.String
+import Base.Data.Unit
+import Base.Effect.Console as EffConsole
 import Base.Effect.Core
 import Base.Effect.CoreApi
 import Test.Bundle
@@ -52,10 +54,12 @@ export record DriverOpts where
   driverReport : ReportKind
   -- | 「允许失败」的 case 名（子串命中）：失败结果按 skip 计。
   driverAllowFail : List String
+  -- | `--quiet`：pretty 的逐条行只保留失败。
+  driverQuiet : Bool
 
 -- | 默认选项。
 export defaultDriverOpts : DriverOpts
-defaultDriverOpts = DriverOpts defaultOpts Nothing ReportPretty []
+defaultDriverOpts = DriverOpts defaultOpts Nothing ReportPretty [] False
 
 -- | 换引擎选项。
 export withEngine : EngineOpts -> DriverOpts -> DriverOpts
@@ -72,6 +76,10 @@ withReport kind d = { d | driverReport = kind }
 -- | 换允许失败清单。
 export withAllowFail : List String -> DriverOpts -> DriverOpts
 withAllowFail ids d = { d | driverAllowFail = ids }
+
+-- | 换 quiet 口径。
+export withQuiet : Bool -> DriverOpts -> DriverOpts
+withQuiet quiet d = { d | driverQuiet = quiet }
 
 -- | 驱动器：选项 + 来源 + 两处适配闭包。
 export record Driver where
@@ -162,11 +170,20 @@ jobValueOf j = j.jobValue
 
 -- | 顺序执行（宿主解释器由调用方提供）。
 export runWith : {r : Row} -> ((i : Type) -> TestHostOp i -> Eff r i) -> Env -> Driver -> Eff r (List CaseResult)
-runWith host env d = runProjectWith host d.driverOpts.driverEngine env (selectedOf d)
+runWith host env d = runWithOn (\_, _ => pure MkUnit) host env d
+
+-- | 顺序执行并逐条回调（`done` 从 1 开始）。
+export runWithOn : {r : Row} -> (Int -> CaseResult -> Eff r Unit) -> ((i : Type) -> TestHostOp i -> Eff r i) -> Env -> Driver -> Eff r (List CaseResult)
+runWithOn sink host env d = runProjectWithOn sink host d.driverOpts.driverEngine env (selectedOf d)
 
 -- | 标准效果行的执行：`optsJobs > 1` 时按 LPT 并行（每桶独立 `Env`）。
 export runIO : Env -> Driver -> Eff [] (List CaseResult)
-runIO env d = runProjectParIO d.driverOpts.driverEngine (costOfCase d) env (selectedOf d)
+runIO env d = runIOWith (\_, _ => pure MkUnit) env d
+
+-- | 标准效果行的执行并逐条回调；回调行只含 `ConsoleOp`（桶内就地收口后写行）。
+export runIOWith : (Int -> CaseResult -> Eff (Named "default" EffConsole.ConsoleOp :: Nil) Unit) -> Env -> Driver -> Eff [] (List CaseResult)
+runIOWith sink env d =
+  runProjectParIOWith sink d.driverOpts.driverEngine (costOfCase d) env (selectedOf d)
 
 -- | 内部：LPT 权重：实测耗时表优先，否则用 case 自带的 `metaCostHint`（再回落 1）。
 costOfCase : Driver -> Case -> Int
@@ -196,6 +213,27 @@ render d results =
 -- | 渲染逐 case 行（不含汇总；`--quiet` 与 `--json` 之外的调用方用）。
 export renderCases : Driver -> List CaseResult -> String
 renderCases d results = Test.Report.renderCases (reportResults d results)
+
+-- | 单条执行行（带全局进度）；`""` 表示按当前报告口径不输出。
+--
+-- pretty 下 `--quiet` 只保留失败；JSONL 恒输出（`--quiet` 不混入 JSON 流）。
+export renderProgressLine : Driver -> Int -> Int -> CaseResult -> String
+renderProgressLine d done total r =
+  let
+    shown = allowReport d.driverOpts.driverAllowFail r
+  in case d.driverOpts.driverReport of
+    ReportPretty =>
+      if d.driverOpts.driverQuiet && not (isFailure (statusOf shown)) then
+        ""
+      else
+        Test.Report.renderProgressLine done total shown
+    ReportJsonl => Test.Report.renderJsonCaseLine done total r
+    ReportJUnit => ""
+    ReportNone => ""
+
+-- | JSONL 汇总行（`kind=summary`）。
+export renderJsonSummary : Driver -> List CaseResult -> String
+renderJsonSummary d results = Test.Report.renderJsonSummary (projectOf d).projectName results
 
 -- | 渲染汇总行（`N checks, M failed case(s): ...`）；`--strict-skips` 时 skip 也算失败。
 export renderSummaryLine : Driver -> List CaseResult -> String
