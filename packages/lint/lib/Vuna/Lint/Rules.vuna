@@ -143,6 +143,7 @@ signatureResultIsNat _ = False
 sigTableOf : List Decl -> HashMap String Expr
 sigTableOf decls = foldl addSigTable (HashMap.fromList []) decls
 
+-- | 内部：把一条签名并进名字表（同名只保留第一条）。
 addSigTable : HashMap String Expr -> Decl -> HashMap String Expr
 addSigTable table (DSig name _ctx ty _sp) = HashMap.insertIfAbsent name ty table
 addSigTable table _ = table
@@ -3008,6 +3009,7 @@ walkTypeSyntaxStmt fuel src stmt =
 clauseTableOf : List Decl -> HashMap String (Int, Int)
 clauseTableOf decls = clauseTableGo decls 0 (HashMap.fromList [])
 
+-- | 内部：按声明顺序累计每个名字的子句条数与最后一条子句下标。
 clauseTableGo : List Decl -> Int -> HashMap String (Int, Int) -> HashMap String (Int, Int)
 clauseTableGo [] _ table = table
 clauseTableGo (d :: rest) i table =
