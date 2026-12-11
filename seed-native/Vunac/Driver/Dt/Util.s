@@ -105,7 +105,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Util_x46_cachedNamesOne:
   call vuna_Vunac_x46_Driver_x46_Cache_x46_cachedGlobals
   mov qword ptr [rbp-96], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9097
+  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9125
   mov qword ptr [rbp-104], rax
   lea rax, [rip + vuna_static_vuna_gv_Vunac_x46_Elab_x46_Types_x46_dtInstSym_1]
   mov qword ptr [rbp-112], rax

@@ -1013,7 +1013,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_targetEffectWarn:
   jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_diagNoLoc
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_allWarnCodes
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_allWarnCodes:
-  mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9099]
+  mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9127]
   ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_warnAll
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_warnAll:
@@ -1024,5 +1024,5 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_warnAll:
   mov rdi, [rip + rt_caf_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_allWarnCodes]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Data_x46_List_x46_map_x36_s9100
+  jmp vuna_Base_x46_Data_x46_List_x46_map_x36_s9128
 .section .note.GNU-stack,"",@progbits
