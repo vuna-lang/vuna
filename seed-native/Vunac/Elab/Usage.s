@@ -165,8 +165,10 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_uVarAt:
   mov rax, 1
   jmp .L13x
   .L12:
+  mov r11, rbx
+  mov r10, r12
   xor rax, rax
-  cmp rbx, r12
+  cmp r11, r10
   setge al
   .L13:
   test rax, rax
@@ -632,9 +634,9 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_capCheckFuelFor:
   mov rsi, rax
   call rt_add
   mov qword ptr [rbp-56], rax
-  xor rax, rax
-  mov r11, [rbp-56]
+  mov r11, rax
   mov r10, [rip + rt_caf_Vunac_x46_Elab_x46_Usage_x46_capCheckFuelMax]
+  xor rax, rax
   cmp r11, r10
   setg al
   test rax, rax

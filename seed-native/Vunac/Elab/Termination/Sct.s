@@ -105,8 +105,10 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Sct_x46_scIsStrict:
   mov qword ptr [rbp-8], 0
   .p2align 4
   .L0:
+  mov r11, rdi
+  mov r10, 0
   xor rax, rax
-  test rdi, rdi
+  cmp r11, r10
   setne al
   mov rsp, rbp
   pop rbp
@@ -10950,9 +10952,10 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Sct_x46_sizeBaseIs:
   mov rax, [rbp-72]
   cmp rax, [rbp-16]
   jne .L859
-  xor rax, rax
   mov r11, [rbp-80]
-  test r11, r11
+  mov r10, 0
+  xor rax, rax
+  cmp r11, r10
   sete al
   jmp .L860
   .L859:
@@ -14668,9 +14671,9 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Sct_x46_otherIndices_lam1039:
   mov qword ptr [rbp-16], rax
   mov rax, rsi
   mov rsi, rax
-  xor rax, rax
   mov r11, rsi
   mov r10, [rbp-16]
+  xor rax, rax
   cmp r11, r10
   setne al
   mov rsp, rbp

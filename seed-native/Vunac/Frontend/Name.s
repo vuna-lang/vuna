@@ -433,9 +433,10 @@ vuna_Vunac_x46_Frontend_x46_Name_x46_isLowerName:
   mov qword ptr [rbp-40], rax
   cmp rax, 97
   jl .L25
+  mov r11, rax
+  mov r10, 122
   xor rax, rax
-  mov r11, [rbp-40]
-  cmp r11, 122
+  cmp r11, r10
   setle al
   jmp .L26
   .L25:

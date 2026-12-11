@@ -455,8 +455,10 @@ vuna_Vunac_x46_Frontend_x46_Toml_x46_isDigitChar:
   mov rax, rdi
   cmp rax, 48
   jl .L23
+  mov r11, rdi
+  mov r10, 57
   xor rax, rax
-  cmp rdi, 57
+  cmp r11, r10
   setle al
   jmp .L24
   .L23:
@@ -476,8 +478,10 @@ vuna_Vunac_x46_Frontend_x46_Toml_x46_isUpperAlphaChar:
   mov rax, rdi
   cmp rax, 65
   jl .L26
+  mov r11, rdi
+  mov r10, 90
   xor rax, rax
-  cmp rdi, 90
+  cmp r11, r10
   setle al
   jmp .L27
   .L26:
@@ -497,8 +501,10 @@ vuna_Vunac_x46_Frontend_x46_Toml_x46_isLowerAlphaChar:
   mov rax, rdi
   cmp rax, 97
   jl .L29
+  mov r11, rdi
+  mov r10, 122
   xor rax, rax
-  cmp rdi, 122
+  cmp r11, r10
   setle al
   jmp .L30
   .L29:
@@ -557,8 +563,10 @@ vuna_Vunac_x46_Frontend_x46_Toml_x46_isBareKeyChar:
   mov rax, 1
   jmp .L38x
   .L37:
+  mov r11, rbx
+  mov r10, 95
   xor rax, rax
-  cmp rbx, 95
+  cmp r11, r10
   sete al
   .L38:
   test rax, rax
@@ -567,8 +575,10 @@ vuna_Vunac_x46_Frontend_x46_Toml_x46_isBareKeyChar:
   mov rax, 1
   jmp .L40
   .L39:
+  mov r11, rbx
+  mov r10, 45
   xor rax, rax
-  cmp rbx, 45
+  cmp r11, r10
   sete al
   .L40:
   mov rsp, rbp
@@ -593,11 +603,13 @@ vuna_Vunac_x46_Frontend_x46_Toml_x46_isHexDigit:
   mov rax, 1
   jmp .L43x
   .L42:
-  cmp rbx, 65
+  mov rax, rbx
+  cmp rax, 65
   jl .L44
-  .L42x:
+  mov r11, rbx
+  mov r10, 70
   xor rax, rax
-  cmp rbx, 70
+  cmp r11, r10
   setle al
   jmp .L45
   .L44:
@@ -610,11 +622,13 @@ vuna_Vunac_x46_Frontend_x46_Toml_x46_isHexDigit:
   mov rax, 1
   jmp .L47
   .L46:
-  cmp rbx, 97
+  mov rax, rbx
+  cmp rax, 97
   jl .L48
-  .L46x:
+  mov r11, rbx
+  mov r10, 102
   xor rax, rax
-  cmp rbx, 102
+  cmp r11, r10
   setle al
   jmp .L49
   .L48:
@@ -644,11 +658,13 @@ vuna_Vunac_x46_Frontend_x46_Toml_x46_hexValue:
   sub rax, 48
   jmp .L52
   .L51:
-  cmp rbx, 65
+  mov rax, rbx
+  cmp rax, 65
   jl .L53
-  .L51x:
+  mov r11, rbx
+  mov r10, 70
   xor rax, rax
-  cmp rbx, 70
+  cmp r11, r10
   setle al
   jmp .L54
   .L53:
@@ -684,8 +700,10 @@ vuna_Vunac_x46_Frontend_x46_Toml_x46_isBlankChar:
   mov rax, 1
   jmp .L59
   .L58:
+  mov r11, rdi
+  mov r10, 9
   xor rax, rax
-  cmp rdi, 9
+  cmp r11, r10
   sete al
   .L59:
   mov rsp, rbp
@@ -765,9 +783,10 @@ vuna_Vunac_x46_Frontend_x46_Toml_x46_startsWithTripleOf:
   mov rax, [rbp-48]
   cmp rax, rdi
   jne .L70
-  xor rax, rax
   mov r11, [rbp-80]
-  cmp r11, rdi
+  mov r10, rdi
+  xor rax, rax
+  cmp r11, r10
   sete al
   jmp .L71
   .L70:
@@ -776,9 +795,10 @@ vuna_Vunac_x46_Frontend_x46_Toml_x46_startsWithTripleOf:
   test rax, rax
   je .L72
   .L71x:
-  xor rax, rax
   mov r11, [rbp-112]
-  cmp r11, rdi
+  mov r10, rdi
+  xor rax, rax
+  cmp r11, r10
   sete al
   jmp .L73
   .L72:
@@ -5679,8 +5699,10 @@ vuna_Vunac_x46_Frontend_x46_Toml_x46_isSurrogate:
   mov rax, rdi
   cmp rax, 55296
   jl .L364
+  mov r11, rdi
+  mov r10, 57343
   xor rax, rax
-  cmp rdi, 57343
+  cmp r11, r10
   setle al
   jmp .L365
   .L364:

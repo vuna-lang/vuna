@@ -1975,9 +1975,10 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam88:
   mov rax, rsi
   mov rax, rdx
   mov qword ptr [rbp-56], rax
-  xor rax, rax
   mov r11, [rbp-40]
-  test r11, r11
+  mov r10, 0
+  xor rax, rax
+  cmp r11, r10
   setne al
   test rax, rax
   je .L89
@@ -2584,9 +2585,10 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam119:
   mov rax, rsi
   mov rax, rdx
   mov qword ptr [rbp-56], rax
-  xor rax, rax
   mov r11, [rbp-40]
-  test r11, r11
+  mov r10, 0
+  xor rax, rax
+  cmp r11, r10
   setne al
   test rax, rax
   je .L120
@@ -3185,9 +3187,10 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam150:
   mov rax, rsi
   mov rax, rdx
   mov qword ptr [rbp-56], rax
-  xor rax, rax
   mov r11, [rbp-40]
-  test r11, r11
+  mov r10, 0
+  xor rax, rax
+  cmp r11, r10
   setne al
   test rax, rax
   je .L151
@@ -3793,9 +3796,10 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam181:
   mov rax, rsi
   mov rax, rdx
   mov qword ptr [rbp-56], rax
-  xor rax, rax
   mov r11, [rbp-40]
-  test r11, r11
+  mov r10, 0
+  xor rax, rax
+  cmp r11, r10
   setne al
   test rax, rax
   je .L182
@@ -4390,9 +4394,10 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam212:
   mov rax, rsi
   mov rax, rdx
   mov qword ptr [rbp-56], rax
-  xor rax, rax
   mov r11, [rbp-40]
-  test r11, r11
+  mov r10, 0
+  xor rax, rax
+  cmp r11, r10
   setne al
   test rax, rax
   je .L213
@@ -4985,9 +4990,10 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam243:
   mov rax, rsi
   mov rax, rdx
   mov qword ptr [rbp-56], rax
-  xor rax, rax
   mov r11, [rbp-40]
-  test r11, r11
+  mov r10, 0
+  xor rax, rax
+  cmp r11, r10
   setne al
   test rax, rax
   je .L244
@@ -5576,9 +5582,10 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam274:
   mov rax, rsi
   mov rax, rdx
   mov qword ptr [rbp-48], rax
-  xor rax, rax
   mov r11, [rbp-32]
-  test r11, r11
+  mov r10, 0
+  xor rax, rax
+  cmp r11, r10
   setne al
   test rax, rax
   je .L275
@@ -6163,9 +6170,10 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam305:
   mov rax, rsi
   mov rax, rdx
   mov qword ptr [rbp-48], rax
-  xor rax, rax
   mov r11, [rbp-32]
-  test r11, r11
+  mov r10, 0
+  xor rax, rax
+  cmp r11, r10
   setne al
   test rax, rax
   je .L306
@@ -6750,9 +6758,10 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam336:
   mov rax, rsi
   mov rax, rdx
   mov qword ptr [rbp-48], rax
-  xor rax, rax
   mov r11, [rbp-32]
-  test r11, r11
+  mov r10, 0
+  xor rax, rax
+  cmp r11, r10
   setne al
   test rax, rax
   je .L337
@@ -7347,9 +7356,10 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam367:
   mov rax, rsi
   mov rax, rdx
   mov qword ptr [rbp-56], rax
-  xor rax, rax
   mov r11, [rbp-40]
-  test r11, r11
+  mov r10, 0
+  xor rax, rax
+  cmp r11, r10
   setne al
   test rax, rax
   je .L368
@@ -7958,9 +7968,10 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam398:
   mov rax, rsi
   mov rax, rdx
   mov qword ptr [rbp-56], rax
-  xor rax, rax
   mov r11, [rbp-40]
-  test r11, r11
+  mov r10, 0
+  xor rax, rax
+  cmp r11, r10
   setne al
   test rax, rax
   je .L399
@@ -8588,8 +8599,10 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam429:
   mov rax, rsi
   mov rax, rdx
   mov qword ptr [rbp-48], rax
+  mov r11, rbx
+  mov r10, 0
   xor rax, rax
-  test rbx, rbx
+  cmp r11, r10
   sete al
   test rax, rax
   je .L430
@@ -8639,8 +8652,10 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam429:
   .L434:
   jmp .L431
   .L430:
+  mov r11, rbx
+  mov r10, 6
   xor rax, rax
-  cmp rbx, 6
+  cmp r11, r10
   sete al
   test rax, rax
   je .L435
@@ -9560,9 +9575,10 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam483:
   mov rax, rsi
   mov rax, rdx
   mov qword ptr [rbp-48], rax
-  xor rax, rax
   mov r11, [rbp-32]
-  test r11, r11
+  mov r10, 0
+  xor rax, rax
+  cmp r11, r10
   setne al
   test rax, rax
   je .L484
@@ -10325,9 +10341,10 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam524:
   mov rax, rsi
   mov rax, rdx
   mov qword ptr [rbp-56], rax
-  xor rax, rax
   mov r11, [rbp-40]
-  test r11, r11
+  mov r10, 0
+  xor rax, rax
+  cmp r11, r10
   setne al
   test rax, rax
   je .L525

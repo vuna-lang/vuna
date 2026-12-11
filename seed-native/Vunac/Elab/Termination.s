@@ -3816,9 +3816,9 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_hintRankOf:
   sub rsp, 16
   mov qword ptr [rbp-8], 0
   .L227:
-  xor rax, rax
   mov r11, rdi
   mov r10, [rip + rt_caf_Vunac_x46_Elab_x46_Termination_x46_Measure_x46_relMissingGuard]
+  xor rax, rax
   cmp r11, r10
   sete al
   test rax, rax
@@ -3826,9 +3826,9 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_hintRankOf:
   mov rax, 4
   jmp .L229
   .L228:
-  xor rax, rax
   mov r11, rdi
   mov r10, [rip + rt_caf_Vunac_x46_Elab_x46_Termination_x46_Measure_x46_relAscending]
+  xor rax, rax
   cmp r11, r10
   sete al
   test rax, rax
@@ -3836,9 +3836,9 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_hintRankOf:
   mov rax, 4
   jmp .L231
   .L230:
-  xor rax, rax
   mov r11, rdi
   mov r10, [rip + rt_caf_Vunac_x46_Elab_x46_Termination_x46_Measure_x46_relUnknownSize]
+  xor rax, rax
   cmp r11, r10
   sete al
   test rax, rax
@@ -3846,9 +3846,9 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_hintRankOf:
   mov rax, 3
   jmp .L233
   .L232:
-  xor rax, rax
   mov r11, rdi
   mov r10, [rip + rt_caf_Vunac_x46_Elab_x46_Termination_x46_Measure_x46_relOtherPosition]
+  xor rax, rax
   cmp r11, r10
   sete al
   test rax, rax
@@ -3856,9 +3856,9 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_hintRankOf:
   mov rax, 2
   jmp .L235
   .L234:
-  xor rax, rax
   mov r11, rdi
   mov r10, [rip + rt_caf_Vunac_x46_Elab_x46_Termination_x46_Measure_x46_relNoRelation]
+  xor rax, rax
   cmp r11, r10
   sete al
   .L235:

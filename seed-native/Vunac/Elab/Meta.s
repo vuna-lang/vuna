@@ -6533,9 +6533,10 @@ vuna_Vunac_x46_Elab_x46_Meta_x46_allTeleArgs:
   mov rax, [rbp-88]
   test rax, rax
   jl .L507
+  mov r11, rax
+  mov r10, rbx
   xor rax, rax
-  mov r11, [rbp-88]
-  cmp r11, rbx
+  cmp r11, r10
   setl al
   jmp .L508
   .L507:

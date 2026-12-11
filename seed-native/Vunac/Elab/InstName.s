@@ -57,8 +57,10 @@ vuna_Vunac_x46_Elab_x46_InstName_x46_isAsciiAlphaNum:
   mov rax, rdi
   cmp rax, 65
   jl .L2
+  mov r11, rdi
+  mov r10, 90
   xor rax, rax
-  cmp rdi, 90
+  cmp r11, r10
   setle al
   jmp .L3
   .L2:
@@ -73,8 +75,10 @@ vuna_Vunac_x46_Elab_x46_InstName_x46_isAsciiAlphaNum:
   mov rax, rdi
   cmp rax, 97
   jl .L6
+  mov r11, rdi
+  mov r10, 122
   xor rax, rax
-  cmp rdi, 122
+  cmp r11, r10
   setle al
   jmp .L7
   .L6:
@@ -90,8 +94,10 @@ vuna_Vunac_x46_Elab_x46_InstName_x46_isAsciiAlphaNum:
   mov rax, rdi
   cmp rax, 48
   jl .L10
+  mov r11, rdi
+  mov r10, 57
   xor rax, rax
-  cmp rdi, 57
+  cmp r11, r10
   setle al
   jmp .L11
   .L10:
@@ -118,8 +124,10 @@ vuna_Vunac_x46_Elab_x46_InstName_x46_instNameChar:
   mov rax, 1
   jmp .L14x
   .L13:
+  mov r11, rbx
+  mov r10, 95
   xor rax, rax
-  cmp rbx, 95
+  cmp r11, r10
   sete al
   .L14:
   test rax, rax

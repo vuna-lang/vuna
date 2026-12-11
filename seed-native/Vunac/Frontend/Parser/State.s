@@ -1449,9 +1449,9 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_rekeyInfix:
   mov rax, 1
   jmp .L19x
   .L18:
-  xor rax, rax
   mov r11, rbx
   mov r10, [rbp-24]
+  xor rax, rax
   cmp r11, r10
   sete al
   .L19:
@@ -4267,9 +4267,9 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_layoutContinuesAt:
   mov rdx, [rbp-48]
   mov rax, [rdx+8]
   mov qword ptr [rbp-64], rax
-  xor rax, rax
   mov r11, [rbp-24]
-  mov r10, [rbp-64]
+  mov r10, rax
+  xor rax, rax
   cmp r11, r10
   setg al
   jmp .L190
@@ -4311,9 +4311,9 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_layoutAtOrBelow:
   mov rdx, [rbp-48]
   mov rax, [rdx+8]
   mov qword ptr [rbp-64], rax
-  xor rax, rax
   mov r11, [rbp-24]
-  mov r10, [rbp-64]
+  mov r10, rax
+  xor rax, rax
   cmp r11, r10
   setle al
   jmp .L195
@@ -5136,9 +5136,10 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_upperFirst:
   mov rax, [rbp-40]
   cmp rax, 65
   jl .L245
+  mov r11, rax
+  mov r10, 90
   xor rax, rax
-  mov r11, [rbp-40]
-  cmp r11, 90
+  cmp r11, r10
   setle al
   jmp .L246
   .L245:
@@ -5196,9 +5197,10 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_underscoreCtorName:
   mov rax, [rbp-72]
   cmp rax, 65
   jl .L256
+  mov r11, rax
+  mov r10, 90
   xor rax, rax
-  mov r11, [rbp-72]
-  cmp r11, 90
+  cmp r11, r10
   setle al
   jmp .L257
   .L256:
@@ -6029,9 +6031,10 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_closesAtDepthOne:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov qword ptr [rbp-40], rax
+  mov r11, rax
+  mov r10, 0
   xor rax, rax
-  mov r11, [rbp-40]
-  test r11, r11
+  cmp r11, r10
   sete al
   jmp .L358
   .L357:
@@ -7154,9 +7157,9 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_canContinue:
   mov rax, 1
   jmp .L456
   .L455:
-  xor rax, rax
   mov r11, [rbp-80]
   mov r10, [rbp-56]
+  xor rax, rax
   cmp r11, r10
   setg al
   .L456:

@@ -766,9 +766,9 @@ vuna_Vunac_x46_Core_x46_NatView_x46_natTermArgs:
   mov qword ptr [rbp-144], 0
   mov rax, [rdx+8]
   mov qword ptr [rbp-160], rax
-  xor rax, rax
-  mov r11, [rbp-160]
+  mov r11, rax
   mov r10, [rip + rt_caf_Vunac_x46_Core_x46_NatView_x46_natLiteralMax]
+  xor rax, rax
   cmp r11, r10
   setge al
   test rax, rax

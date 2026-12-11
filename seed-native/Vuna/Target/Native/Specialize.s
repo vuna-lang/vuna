@@ -2260,9 +2260,10 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_divisorSafe:
   mov qword ptr [rbp-120], rax
   cmp qword ptr [rbp-120], 0
   jne .L136
-  xor rax, rax
   mov r11, [rbp-104]
-  test r11, r11
+  mov r10, 0
+  xor rax, rax
+  cmp r11, r10
   setne al
   jmp .L137
   .L136:

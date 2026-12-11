@@ -1217,9 +1217,10 @@ vuna_Base_x46_Data_x46_Float_x46_floatRender:
   mov rax, 1
   jmp .L74x
   .L73:
-  xor rax, rax
   mov r11, [rbp-744]
-  cmp r11, 12
+  mov r10, 12
+  xor rax, rax
+  cmp r11, r10
   setge al
   .L74:
   test rax, rax

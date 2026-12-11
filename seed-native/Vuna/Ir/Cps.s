@@ -18265,9 +18265,9 @@ vuna_Vuna_x46_Ir_x46_Cps_x46_sameIrTy:
   mov qword ptr [rbp-216], 0
   mov rax, [rdx+8]
   mov qword ptr [rbp-232], rax
-  xor rax, rax
   mov r11, [rbp-208]
-  mov r10, [rbp-232]
+  mov r10, rax
+  xor rax, rax
   cmp r11, r10
   sete al
   jmp .L955

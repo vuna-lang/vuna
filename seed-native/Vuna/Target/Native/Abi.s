@@ -1256,8 +1256,10 @@ vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_isNativeNameChar:
   mov rax, rdi
   cmp rax, 48
   jl .L28
+  mov r11, rdi
+  mov r10, 57
   xor rax, rax
-  cmp rdi, 57
+  cmp r11, r10
   setle al
   jmp .L29
   .L28:
@@ -1272,8 +1274,10 @@ vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_isNativeNameChar:
   mov rax, rdi
   cmp rax, 65
   jl .L32
+  mov r11, rdi
+  mov r10, 90
   xor rax, rax
-  cmp rdi, 90
+  cmp r11, r10
   setle al
   jmp .L33
   .L32:
@@ -1289,8 +1293,10 @@ vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_isNativeNameChar:
   mov rax, rdi
   cmp rax, 97
   jl .L36
+  mov r11, rdi
+  mov r10, 122
   xor rax, rax
-  cmp rdi, 122
+  cmp r11, r10
   setle al
   jmp .L37
   .L36:
@@ -1303,8 +1309,10 @@ vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_isNativeNameChar:
   mov rax, 1
   jmp .L39
   .L38:
+  mov r11, rdi
+  mov r10, 95
   xor rax, rax
-  cmp rdi, 95
+  cmp r11, r10
   sete al
   .L39:
   mov rsp, rbp

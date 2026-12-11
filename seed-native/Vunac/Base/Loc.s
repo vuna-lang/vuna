@@ -2071,17 +2071,19 @@ vuna_Vunac_x46_Base_x46_Loc_x46__similarName:
   mov rax, r12
   cmp rax, rbx
   jl .L166
-  xor rax, rax
   mov r11, r12
   sub r11, rbx
-  cmp r11, 2
+  mov r10, 2
+  xor rax, rax
+  cmp r11, r10
   setle al
   jmp .L167
   .L166:
-  xor rax, rax
   mov r11, rbx
   sub r11, r12
-  cmp r11, 2
+  mov r10, 2
+  xor rax, rax
+  cmp r11, r10
   setle al
   .L167:
   test rax, rax

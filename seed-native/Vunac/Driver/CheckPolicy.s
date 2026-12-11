@@ -887,9 +887,10 @@ vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_firstSpace:
   mov rax, 1
   jmp .L52x
   .L51:
-  xor rax, rax
   mov r11, [rbp-48]
-  cmp r11, 9
+  mov r10, 9
+  xor rax, rax
+  cmp r11, r10
   sete al
   .L52:
   test rax, rax

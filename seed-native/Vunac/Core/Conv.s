@@ -98,9 +98,9 @@ vuna_Vunac_x46_Core_x46_Conv_x46_sameNeutralAtom:
   call rt_str_eq
   test rax, rax
   je .L5
-  xor rax, rax
   mov r11, [rbp-56]
   mov r10, [rbp-96]
+  xor rax, rax
   cmp r11, r10
   sete al
   jmp .L6
@@ -250,9 +250,9 @@ vuna_Vunac_x46_Core_x46_Conv_x46_fastSame:
   mov rdx, [rbp-56]
   mov rax, [rdx+8]
   mov qword ptr [rbp-72], rax
-  xor rax, rax
   mov r11, [rbp-48]
-  mov r10, [rbp-72]
+  mov r10, rax
+  xor rax, rax
   cmp r11, r10
   sete al
   jmp .L31
@@ -277,9 +277,9 @@ vuna_Vunac_x46_Core_x46_Conv_x46_fastSame:
   mov rdx, [rbp-88]
   mov rax, [rdx+8]
   mov qword ptr [rbp-104], rax
-  xor rax, rax
   mov r11, [rbp-80]
-  mov r10, [rbp-104]
+  mov r10, rax
+  xor rax, rax
   cmp r11, r10
   sete al
   jmp .L35
@@ -304,9 +304,9 @@ vuna_Vunac_x46_Core_x46_Conv_x46_fastSame:
   mov rdx, [rbp-120]
   mov rax, [rdx+8]
   mov qword ptr [rbp-136], rax
-  xor rax, rax
   mov r11, [rbp-112]
-  mov r10, [rbp-136]
+  mov r10, rax
+  xor rax, rax
   cmp r11, r10
   sete al
   jmp .L39
@@ -333,9 +333,9 @@ vuna_Vunac_x46_Core_x46_Conv_x46_fastSame:
   mov rdx, [rbp-168]
   mov rax, [rdx+8]
   mov qword ptr [rbp-184], rax
-  xor rax, rax
   mov r11, [rbp-160]
-  mov r10, [rbp-184]
+  mov r10, rax
+  xor rax, rax
   cmp r11, r10
   sete al
   jmp .L43
@@ -752,9 +752,9 @@ vuna_Vunac_x46_Core_x46_Conv_x46_fastSame:
   mov rdx, [rbp-680]
   mov rax, [rdx+8]
   mov qword ptr [rbp-696], rax
-  xor rax, rax
   mov r11, [rbp-672]
-  mov r10, [rbp-696]
+  mov r10, rax
+  xor rax, rax
   cmp r11, r10
   sete al
   jmp .L113
@@ -917,9 +917,9 @@ vuna_Vunac_x46_Core_x46_Conv_x46_fastSame:
   mov rdx, [rbp-808]
   mov rax, [rdx+8]
   mov qword ptr [rbp-824], rax
-  xor rax, rax
   mov r11, [rbp-800]
-  mov r10, [rbp-824]
+  mov r10, rax
+  xor rax, rax
   cmp r11, r10
   sete al
   jmp .L143
@@ -1249,9 +1249,9 @@ vuna_Vunac_x46_Core_x46_Conv_x46_fastSame:
   mov rdx, [rbp-1240]
   mov rax, [rdx+8]
   mov qword ptr [rbp-1256], rax
-  xor rax, rax
   mov r11, [rbp-1232]
-  mov r10, [rbp-1256]
+  mov r10, rax
+  xor rax, rax
   cmp r11, r10
   sete al
   jmp .L199
@@ -1919,9 +1919,9 @@ vuna_Vunac_x46_Core_x46_Conv_x46_fastSameSols:
   call rt_str_eq
   test rax, rax
   je .L284
-  xor rax, rax
   mov r11, [rbp-592]
   mov r10, [rbp-632]
+  xor rax, rax
   cmp r11, r10
   sete al
   jmp .L285
@@ -2125,12 +2125,12 @@ vuna_Vunac_x46_Core_x46_Conv_x46_sameStuckAt:
   mov qword ptr [rbp-232], 0
   mov rax, [rdx+24]
   mov qword ptr [rbp-264], rax
-  xor rax, rax
   mov r11, [rbp-192]
   sub r11, r12
   mov r10, [rbp-256]
   mov r8, rbx
   sub r10, r8
+  xor rax, rax
   cmp r11, r10
   sete al
   test rax, rax
@@ -5895,10 +5895,11 @@ vuna_Vunac_x46_Core_x46_Conv_x46_convNatNeutral:
   cmp qword ptr [rbp-88], 0
   jne .L597
   .L589x:
-  xor rax, rax
   mov r11, r12
   sub r11, 1
-  test r11, r11
+  mov r10, 0
+  xor rax, rax
+  cmp r11, r10
   setle al
   test rax, rax
   je .L599
@@ -9142,9 +9143,9 @@ vuna_Vunac_x46_Core_x46_Conv_x46_convBothFuel:
   call rt_str_eq
   test rax, rax
   je .L805
-  xor rax, rax
   mov r11, [rbp-2064]
   mov r10, [rbp-2120]
+  xor rax, rax
   cmp r11, r10
   sete al
   jmp .L806

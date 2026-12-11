@@ -3851,9 +3851,9 @@ vuna_Vuna_x46_Target_x46_Native_x46_Params_x46_widenFact:
   mov rax, r13
   cmp rax, [rbp-72]
   jl .L270
-  xor rax, rax
   mov r11, r12
   mov r10, [rbp-80]
+  xor rax, rax
   cmp r11, r10
   setle al
   jmp .L271
@@ -4287,9 +4287,9 @@ vuna_Vuna_x46_Target_x46_Native_x46_Params_x46_sameFact:
   mov rax, [rbp-40]
   cmp rax, [rbp-72]
   jne .L289
-  xor rax, rax
   mov r11, [rbp-48]
   mov r10, [rbp-80]
+  xor rax, rax
   cmp r11, r10
   sete al
   jmp .L290
@@ -4299,9 +4299,9 @@ vuna_Vuna_x46_Target_x46_Native_x46_Params_x46_sameFact:
   test rax, rax
   je .L291
   .L290x:
-  xor rax, rax
   mov r11, [rbp-56]
   mov r10, [rbp-88]
+  xor rax, rax
   cmp r11, r10
   sete al
   jmp .L292

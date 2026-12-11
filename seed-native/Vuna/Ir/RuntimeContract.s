@@ -1265,9 +1265,10 @@ vuna_Vuna_x46_Ir_x46_RuntimeContract_x46_nonzeroIntDivisor:
   mov qword ptr [rbp-120], rax
   cmp qword ptr [rbp-120], 0
   jne .L62
-  xor rax, rax
   mov r11, [rbp-104]
-  test r11, r11
+  mov r10, 0
+  xor rax, rax
+  cmp r11, r10
   sete al
   mov qword ptr [rbp-128], rax
   mov rdi, rax

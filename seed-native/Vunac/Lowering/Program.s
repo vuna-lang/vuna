@@ -2582,11 +2582,12 @@ vuna_Vunac_x46_Lowering_x46_Program_x46_projFieldOf:
   cmovl rax, r11
   sub rax, rbx
   mov qword ptr [rbp-224], rax
-  test rbx, rbx
+  mov rax, rbx
+  test rax, rax
   jl .L177
-  xor rax, rax
   mov r11, rbx
   mov r10, [rbp-216]
+  xor rax, rax
   cmp r11, r10
   setl al
   jmp .L178

@@ -1478,9 +1478,10 @@ vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam78:
   mov rax, rsi
   mov rax, rdx
   mov qword ptr [rbp-56], rax
-  xor rax, rax
   mov r11, [rbp-40]
-  test r11, r11
+  mov r10, 0
+  xor rax, rax
+  cmp r11, r10
   setne al
   test rax, rax
   je .L79
@@ -2075,9 +2076,10 @@ vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam109:
   mov rax, rsi
   mov rax, rdx
   mov qword ptr [rbp-48], rax
-  xor rax, rax
   mov r11, [rbp-32]
-  test r11, r11
+  mov r10, 0
+  xor rax, rax
+  cmp r11, r10
   setne al
   test rax, rax
   je .L110
@@ -2660,9 +2662,10 @@ vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam140:
   mov rax, rsi
   mov rax, rdx
   mov qword ptr [rbp-48], rax
-  xor rax, rax
   mov r11, [rbp-32]
-  test r11, r11
+  mov r10, 0
+  xor rax, rax
+  cmp r11, r10
   setne al
   test rax, rax
   je .L141
@@ -3245,9 +3248,10 @@ vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam171:
   mov rax, rsi
   mov rax, rdx
   mov qword ptr [rbp-48], rax
-  xor rax, rax
   mov r11, [rbp-32]
-  test r11, r11
+  mov r10, 0
+  xor rax, rax
+  cmp r11, r10
   setne al
   test rax, rax
   je .L172
@@ -3845,9 +3849,10 @@ vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam202:
   mov rax, rsi
   mov rax, rdx
   mov qword ptr [rbp-48], rax
-  xor rax, rax
   mov r11, [rbp-32]
-  test r11, r11
+  mov r10, 0
+  xor rax, rax
+  cmp r11, r10
   setne al
   test rax, rax
   je .L203
@@ -4438,9 +4443,10 @@ vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam233:
   mov rax, rsi
   mov rax, rdx
   mov qword ptr [rbp-48], rax
-  xor rax, rax
   mov r11, [rbp-32]
-  test r11, r11
+  mov r10, 0
+  xor rax, rax
+  cmp r11, r10
   setne al
   test rax, rax
   je .L234
@@ -5074,8 +5080,10 @@ vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam264:
   mov rax, rsi
   mov rax, rdx
   mov qword ptr [rbp-48], rax
+  mov r11, rbx
+  mov r10, 1
   xor rax, rax
-  cmp rbx, 1
+  cmp r11, r10
   sete al
   test rax, rax
   je .L265
@@ -5129,8 +5137,10 @@ vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam264:
   .L269:
   jmp .L266
   .L265:
+  mov r11, rbx
+  mov r10, 2
   xor rax, rax
-  cmp rbx, 2
+  cmp r11, r10
   sete al
   test rax, rax
   je .L270
@@ -5184,8 +5194,10 @@ vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam264:
   .L274:
   jmp .L271
   .L270:
+  mov r11, rbx
+  mov r10, 0
   xor rax, rax
-  test rbx, rbx
+  cmp r11, r10
   setne al
   test rax, rax
   je .L275
@@ -5785,9 +5797,10 @@ vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam305:
   mov rax, rsi
   mov rax, rdx
   mov qword ptr [rbp-48], rax
-  xor rax, rax
   mov r11, [rbp-32]
-  test r11, r11
+  mov r10, 0
+  xor rax, rax
+  cmp r11, r10
   setne al
   test rax, rax
   je .L306
@@ -6395,9 +6408,10 @@ vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam336:
   mov rax, rsi
   mov rax, rdx
   mov qword ptr [rbp-48], rax
-  xor rax, rax
   mov r11, [rbp-32]
-  test r11, r11
+  mov r10, 0
+  xor rax, rax
+  cmp r11, r10
   setne al
   test rax, rax
   je .L337

@@ -11819,9 +11819,10 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_startsUpperName:
   mov rax, [rbp-40]
   cmp rax, 65
   jl .L687
+  mov r11, rax
+  mov r10, 90
   xor rax, rax
-  mov r11, [rbp-40]
-  cmp r11, 90
+  cmp r11, r10
   setle al
   jmp .L688
   .L687:

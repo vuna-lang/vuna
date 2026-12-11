@@ -8183,9 +8183,10 @@ vuna_Vunac_x46_Driver_x46_CompilerCli_x46_parseIntChars:
   mov rax, [rbp-64]
   cmp rax, 48
   jl .L417
+  mov r11, rax
+  mov r10, 57
   xor rax, rax
-  mov r11, [rbp-64]
-  cmp r11, 57
+  cmp r11, r10
   setle al
   jmp .L418
   .L417:
@@ -8277,9 +8278,10 @@ vuna_Vunac_x46_Driver_x46_CompilerCli_x46_parseWasmOptLevel:
   mov qword ptr [rbp-24], rax
   test rax, rax
   jl .L429
+  mov r11, rax
+  mov r10, 3
   xor rax, rax
-  mov r11, [rbp-24]
-  cmp r11, 3
+  cmp r11, r10
   setle al
   jmp .L430
   .L429:
@@ -14989,9 +14991,10 @@ vuna_Vunac_x46_Driver_x46_CompilerCli_x46_auditElabArgs_lam759:
   mov rdi, rax
   call vuna_Base_x46_Data_x46_List_x46_length
   mov qword ptr [rbp-64], rax
+  mov r11, rax
+  mov r10, 0
   xor rax, rax
-  mov r11, [rbp-64]
-  test r11, r11
+  cmp r11, r10
   sete al
   xor rax, 1
   mov qword ptr [rbp-72], rax
@@ -16318,9 +16321,10 @@ vuna_Vunac_x46_Driver_x46_CompilerCli_x46_auditIrArgs_lam820:
   mov rdi, rax
   call vuna_Base_x46_Data_x46_List_x46_length
   mov qword ptr [rbp-64], rax
+  mov r11, rax
+  mov r10, 0
   xor rax, rax
-  mov r11, [rbp-64]
-  test r11, r11
+  cmp r11, r10
   sete al
   xor rax, 1
   mov qword ptr [rbp-72], rax
@@ -18999,8 +19003,10 @@ vuna_Vunac_x46_Driver_x46_CompilerCli_x46_isLineSpace:
   mov rax, 1
   jmp .L942
   .L941:
+  mov r11, rdi
+  mov r10, 9
   xor rax, rax
-  cmp rdi, 9
+  cmp r11, r10
   sete al
   .L942:
   mov rsp, rbp
@@ -19196,9 +19202,10 @@ vuna_Vunac_x46_Driver_x46_CompilerCli_x46_lineEndAfterGo:
   mov rax, rbx
   cmp rax, r12
   jl .L964
-  xor rax, rax
   mov r11, [rbp-56]
-  cmp r11, 10
+  mov r10, 10
+  xor rax, rax
+  cmp r11, r10
   sete al
   jmp .L965
   .L964:
@@ -19291,8 +19298,10 @@ vuna_Vunac_x46_Driver_x46_CompilerCli_x46_offsetAtLineColGo:
   mov rax, r14
   cmp rax, r13
   jne .L974
+  mov r11, r15
+  mov r10, r12
   xor rax, rax
-  cmp r15, r12
+  cmp r11, r10
   sete al
   jmp .L975
   .L974:
@@ -19504,9 +19513,10 @@ vuna_Vunac_x46_Driver_x46_CompilerCli_x46_rangeEditOf:
   call rt_str_eq
   test rax, rax
   je .L990
-  xor rax, rax
   mov r11, [rbp-48]
-  test r11, r11
+  mov r10, 0
+  xor rax, rax
+  cmp r11, r10
   setge al
   jmp .L991
   .L990:
@@ -19515,9 +19525,9 @@ vuna_Vunac_x46_Driver_x46_CompilerCli_x46_rangeEditOf:
   test rax, rax
   je .L992
   .L991x:
-  xor rax, rax
   mov r11, [rbp-56]
   mov r10, [rbp-48]
+  xor rax, rax
   cmp r11, r10
   setge al
   jmp .L993
@@ -24602,9 +24612,10 @@ vuna_Vunac_x46_Driver_x46_CompilerCli_x46_collectTestDir_lam1252:
   mov rax, rsi
   mov rax, rdx
   mov qword ptr [rbp-48], rax
-  xor rax, rax
   mov r11, [rbp-32]
-  test r11, r11
+  mov r10, 0
+  xor rax, rax
+  cmp r11, r10
   setle al
   test rax, rax
   je .L1253
@@ -26039,8 +26050,10 @@ vuna_Vunac_x46_Driver_x46_CompilerCli_x46_collectTestNames_lam1276:
   mov qword ptr [rbp-64], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-88], rax
+  mov r11, rbx
+  mov r10, 0
   xor rax, rax
-  test rbx, rbx
+  cmp r11, r10
   setle al
   test rax, rax
   je .L1279
@@ -28699,9 +28712,10 @@ vuna_Vunac_x46_Driver_x46_CompilerCli_x46_handleEntryCheckError_lam1453:
   mov rdi, [rbp-40]
   call vuna_Base_x46_Data_x46_List_x46_length
   mov qword ptr [rbp-88], rax
+  mov r11, rax
+  mov r10, 0
   xor rax, rax
-  mov r11, [rbp-88]
-  test r11, r11
+  cmp r11, r10
   sete al
   test rax, rax
   je .L1454
@@ -32784,9 +32798,9 @@ vuna_Vunac_x46_Driver_x46_CompilerCli_x46_checkTestSources_lam1661:
   mov rdi, [rbp-72]
   call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-120], rax
-  xor rax, rax
-  mov r11, [rbp-120]
+  mov r11, rax
   mov r10, [rbp-56]
+  xor rax, rax
   cmp r11, r10
   setg al
   test rax, rax
@@ -42940,9 +42954,10 @@ vuna_Vunac_x46_Driver_x46_CompilerCli_x46_buildBackendOne_lam2056:
   mov rax, rsi
   mov rax, rdx
   mov qword ptr [rbp-88], rax
-  xor rax, rax
   mov r11, [rbp-72]
-  test r11, r11
+  mov r10, 0
+  xor rax, rax
+  cmp r11, r10
   sete al
   test rax, rax
   je .L2057
@@ -47306,9 +47321,9 @@ vuna_Vunac_x46_Driver_x46_CompilerCli_x46_buildTargets_lam2194:
   mov rdi, [rbp-104]
   call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-152], rax
-  xor rax, rax
-  mov r11, [rbp-152]
+  mov r11, rax
   mov r10, [rbp-88]
+  xor rax, rax
   cmp r11, r10
   setg al
   test rax, rax
@@ -52252,9 +52267,10 @@ vuna_Vunac_x46_Driver_x46_CompilerCli_x46_printRecovered_lam2381:
   mov rdi, [rbp-48]
   call vuna_Base_x46_Data_x46_List_x46_length
   mov qword ptr [rbp-96], rax
+  mov r11, rax
+  mov r10, 0
   xor rax, rax
-  mov r11, [rbp-96]
-  test r11, r11
+  cmp r11, r10
   sete al
   test rax, rax
   je .L2382
@@ -58273,9 +58289,10 @@ vuna_Vunac_x46_Driver_x46_CompilerCli_x46_checkRootsSeq_lam2621:
   mov rax, [rdx+112]
   test rax, rax
   je .L2622
-  xor rax, rax
   mov r11, [rbp-80]
-  test r11, r11
+  mov r10, 0
+  xor rax, rax
+  cmp r11, r10
   setne al
   jmp .L2623
   .L2622:

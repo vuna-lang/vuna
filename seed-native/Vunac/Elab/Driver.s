@@ -5623,9 +5623,10 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_termHasMeta:
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+8]
   mov qword ptr [rbp-472], rax
+  mov r11, rax
+  mov r10, rbx
   xor rax, rax
-  mov r11, [rbp-472]
-  cmp r11, rbx
+  cmp r11, r10
   sete al
   jmp .L402
   .L401:
@@ -10229,9 +10230,10 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_takeWhileDictChar:
   mov rax, 1
   jmp .L681x
   .L680:
-  xor rax, rax
   mov r11, [rbp-48]
-  cmp r11, 41
+  mov r10, 41
+  xor rax, rax
+  cmp r11, r10
   sete al
   .L681:
   test rax, rax

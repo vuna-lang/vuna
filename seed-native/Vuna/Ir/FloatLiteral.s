@@ -298,9 +298,9 @@ vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irDigitGeGo:
   mov rax, [rbp-48]
   cmp rax, [rbp-80]
   je .L33
-  xor rax, rax
-  mov r11, [rbp-48]
+  mov r11, rax
   mov r10, [rbp-80]
+  xor rax, rax
   cmp r11, r10
   setg al
   jmp .L34

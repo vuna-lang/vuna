@@ -2097,9 +2097,10 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_checkOneField:
   mov rax, [rbp-64]
   cmp rax, 1
   jle .L136
-  xor rax, rax
   mov r11, [rbp-72]
-  test r11, r11
+  mov r10, 0
+  xor rax, rax
+  cmp r11, r10
   sete al
   jmp .L137
   .L136:

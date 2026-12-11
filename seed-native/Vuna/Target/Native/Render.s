@@ -2980,11 +2980,13 @@ vuna_Vuna_x46_Target_x46_Native_x46_Render_x46_asmEscapeChar:
   lea rax, [rip + .Llit_88]
   jmp .L221
   .L220:
-  cmp rbx, 32
+  mov rax, rbx
+  cmp rax, 32
   jl .L222
-  .L220x:
+  mov r11, rbx
+  mov r10, 126
   xor rax, rax
-  cmp rbx, 126
+  cmp r11, r10
   setle al
   jmp .L223
   .L222:

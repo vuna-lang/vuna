@@ -3669,7 +3669,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_Regs_x46_odd:
   mov qword ptr [rbp-8], 0
   .p2align 4
   .L310:
-  xor rax, rax
   mov r11, rdi
   mov r10, rdi
   test r10, r10
@@ -3679,6 +3678,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Regs_x46_odd:
   lea r8, [r8+r8*1]
   sub r11, r8
   mov r8, 1
+  xor rax, rax
   cmp r11, r8
   sete al
   mov rsp, rbp
@@ -10604,16 +10604,18 @@ vuna_Vuna_x46_Target_x46_Native_x46_Regs_x46_needsImm64:
   mov rax, 1
   jmp .L888x
   .L887:
+  mov r11, rdi
+  mov r10, -2147483648
   xor rax, rax
-  cmp rdi, -2147483648
+  cmp r11, r10
   setl al
   .L888:
   test rax, rax
   je .L889
   .L888x:
-  xor rax, rax
   mov r11, rdi
   mov r10, 4294967295
+  xor rax, rax
   cmp r11, r10
   setne al
   jmp .L890
@@ -10865,9 +10867,9 @@ vuna_Vuna_x46_Target_x46_Native_x46_Regs_x46_hoistableAt:
   mov rdx, [rbp-136]
   mov rax, [rdx+8]
   mov qword ptr [rbp-152], rax
-  xor rax, rax
-  mov r11, [rbp-152]
+  mov r11, rax
   mov r10, [rbp-16]
+  xor rax, rax
   cmp r11, r10
   setg al
   jmp .L922
@@ -17764,9 +17766,10 @@ vuna_Vuna_x46_Target_x46_Native_x46_Regs_x46_fastGuardOnTest:
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_sameReg
   test rax, rax
   je .L1478
-  xor rax, rax
   mov r11, [rbp-200]
-  cmp r11, 1
+  mov r10, 1
+  xor rax, rax
+  cmp r11, r10
   setge al
   jmp .L1479
   .L1478:
@@ -23131,9 +23134,9 @@ vuna_Vuna_x46_Target_x46_Native_x46_Regs_x46_rotatedBlock:
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_sameReg
   test rax, rax
   je .L1834
-  xor rax, rax
   mov r11, [rbp-88]
   mov r10, [rbp-176]
+  xor rax, rax
   cmp r11, r10
   setl al
   jmp .L1835
@@ -23209,8 +23212,10 @@ vuna_Vuna_x46_Target_x46_Native_x46_Regs_x46_jccHoldsSigned:
   call rt_str_eq
   test rax, rax
   je .L1845
+  mov r11, r12
+  mov r10, rbx
   xor rax, rax
-  cmp r12, rbx
+  cmp r11, r10
   setg al
   mov qword ptr [rbp-56], rax
   call rt_alloc32
@@ -23232,8 +23237,10 @@ vuna_Vuna_x46_Target_x46_Native_x46_Regs_x46_jccHoldsSigned:
   call rt_str_eq
   test rax, rax
   je .L1847
+  mov r11, r12
+  mov r10, rbx
   xor rax, rax
-  cmp r12, rbx
+  cmp r11, r10
   setge al
   mov qword ptr [rbp-88], rax
   call rt_alloc32
@@ -23255,8 +23262,10 @@ vuna_Vuna_x46_Target_x46_Native_x46_Regs_x46_jccHoldsSigned:
   call rt_str_eq
   test rax, rax
   je .L1849
+  mov r11, r12
+  mov r10, rbx
   xor rax, rax
-  cmp r12, rbx
+  cmp r11, r10
   setl al
   mov qword ptr [rbp-120], rax
   call rt_alloc32
@@ -23278,8 +23287,10 @@ vuna_Vuna_x46_Target_x46_Native_x46_Regs_x46_jccHoldsSigned:
   call rt_str_eq
   test rax, rax
   je .L1851
+  mov r11, r12
+  mov r10, rbx
   xor rax, rax
-  cmp r12, rbx
+  cmp r11, r10
   setle al
   mov qword ptr [rbp-152], rax
   call rt_alloc32
@@ -23301,8 +23312,10 @@ vuna_Vuna_x46_Target_x46_Native_x46_Regs_x46_jccHoldsSigned:
   call rt_str_eq
   test rax, rax
   je .L1853
+  mov r11, r12
+  mov r10, rbx
   xor rax, rax
-  cmp r12, rbx
+  cmp r11, r10
   sete al
   mov qword ptr [rbp-184], rax
   call rt_alloc32
@@ -23324,8 +23337,10 @@ vuna_Vuna_x46_Target_x46_Native_x46_Regs_x46_jccHoldsSigned:
   call rt_str_eq
   test rax, rax
   je .L1855
+  mov r11, r12
+  mov r10, rbx
   xor rax, rax
-  cmp r12, rbx
+  cmp r11, r10
   sete al
   mov qword ptr [rbp-216], rax
   call rt_alloc32
@@ -23347,8 +23362,10 @@ vuna_Vuna_x46_Target_x46_Native_x46_Regs_x46_jccHoldsSigned:
   call rt_str_eq
   test rax, rax
   je .L1857
+  mov r11, r12
+  mov r10, rbx
   xor rax, rax
-  cmp r12, rbx
+  cmp r11, r10
   sete al
   mov qword ptr [rbp-248], rax
   mov rdi, rax
@@ -23373,8 +23390,10 @@ vuna_Vuna_x46_Target_x46_Native_x46_Regs_x46_jccHoldsSigned:
   call rt_str_eq
   test rax, rax
   je .L1859
+  mov r11, r12
+  mov r10, rbx
   xor rax, rax
-  cmp r12, rbx
+  cmp r11, r10
   sete al
   mov qword ptr [rbp-288], rax
   mov rdi, rax

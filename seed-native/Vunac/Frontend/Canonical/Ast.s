@@ -4966,9 +4966,10 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decListDigitsGo:
   mov rax, [rbp-64]
   cmp rax, 48
   jl .L267
+  mov r11, rax
+  mov r10, 57
   xor rax, rax
-  mov r11, [rbp-64]
-  cmp r11, 57
+  cmp r11, r10
   setle al
   jmp .L268
   .L267:

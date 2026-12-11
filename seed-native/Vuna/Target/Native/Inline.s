@@ -1728,9 +1728,10 @@ vuna_Vuna_x46_Target_x46_Native_x46_Inline_x46_divisorSafe:
   mov qword ptr [rbp-120], rax
   cmp qword ptr [rbp-120], 0
   jne .L128
-  xor rax, rax
   mov r11, [rbp-104]
-  test r11, r11
+  mov r10, 0
+  xor rax, rax
+  cmp r11, r10
   setne al
   jmp .L129
   .L128:
@@ -8322,9 +8323,10 @@ vuna_Vuna_x46_Target_x46_Native_x46_Inline_x46_lsrSubKs:
   call rt_eq_int
   test rax, rax
   je .L569
-  xor rax, rax
   mov r11, [rbp-576]
-  cmp r11, 1
+  mov r10, 1
+  xor rax, rax
+  cmp r11, r10
   setg al
   jmp .L570
   .L569:
@@ -13707,9 +13709,10 @@ vuna_Vuna_x46_Target_x46_Native_x46_Inline_x46_lsrRw:
   call rt_eq_int
   test rax, rax
   je .L943
-  xor rax, rax
   mov r11, [rbp-2104]
-  cmp r11, rbx
+  mov r10, rbx
+  xor rax, rax
+  cmp r11, r10
   sete al
   jmp .L944
   .L943:
@@ -19971,9 +19974,10 @@ vuna_Vuna_x46_Target_x46_Native_x46_Inline_x46_inlineReps:
   mov rax, 1
   jmp .L1248x
   .L1247:
-  xor rax, rax
   mov r11, [rbp-168]
-  cmp r11, 1
+  mov r10, 1
+  xor rax, rax
+  cmp r11, r10
   setle al
   .L1248:
   test rax, rax
@@ -25645,9 +25649,9 @@ vuna_Vuna_x46_Target_x46_Native_x46_Inline_x46_sameCond:
   mov qword ptr [rbp-472], 0
   mov rax, [rdx+8]
   mov qword ptr [rbp-488], rax
-  xor rax, rax
   mov r11, [rbp-464]
-  mov r10, [rbp-488]
+  mov r10, rax
+  xor rax, rax
   cmp r11, r10
   sete al
   jmp .L1482
@@ -30979,9 +30983,9 @@ vuna_Vuna_x46_Target_x46_Native_x46_Inline_x46_sameArg:
   mov qword ptr [rbp-424], 0
   mov rax, [rdx+8]
   mov qword ptr [rbp-440], rax
-  xor rax, rax
   mov r11, [rbp-416]
-  mov r10, [rbp-440]
+  mov r10, rax
+  xor rax, rax
   cmp r11, r10
   sete al
   jmp .L1838
