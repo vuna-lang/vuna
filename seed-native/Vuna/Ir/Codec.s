@@ -4020,6 +4020,51 @@ vuna_Vuna_x46_Ir_x46_Codec_x46_encodeProgram:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Base_x46_Encoding_x46_encTop
+.globl vuna_gv_Vuna_x46_Ir_x46_Codec_x46_encUnit
+vuna_gv_Vuna_x46_Ir_x46_Codec_x46_encUnit:
+  mov rdi, rsi
+  mov rsi, rdx
+  mov rdx, rcx
+  jmp vuna_Vuna_x46_Ir_x46_Codec_x46_encUnit
+.globl vuna_Vuna_x46_Ir_x46_Codec_x46_encodeUnit
+vuna_Vuna_x46_Ir_x46_Codec_x46_encodeUnit:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 48
+  mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-16], rdi
+  .L202:
+  lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Ir_x46_Codec_x46_encUnit_3]
+  mov qword ptr [rbp-24], rax
+  mov rax, [rip + rt_caf_Vuna_x46_Ir_x46_Codec_x46_irEncoderFuel]
+  mov qword ptr [rbp-32], rax
+  mov rax, [rbp-24]
+  mov rax, [rax+8]
+  cmp rax, 1
+  jne .L203
+  mov rsi, [rbp-32]
+  mov rdi, [rbp-24]
+  mov r11, [rdi]
+  call r11
+  jmp .L204
+  .L203:
+  sub rsp, 8
+  mov rax, [rbp-32]
+  push rax
+  mov rdx, rsp
+  mov rsi, 1
+  mov rdi, [rbp-24]
+  call rt_apply
+  add rsp, 16
+  .L204:
+  mov qword ptr [rbp-40], rax
+  mov rax, [rbp-16]
+  mov qword ptr [rbp-48], rax
+  mov rdi, [rbp-40]
+  mov rsi, rax
+  mov rsp, rbp
+  pop rbp
+  jmp vuna_Vunac_x46_Base_x46_Encoding_x46_encTop
 .globl vuna_gv_Vuna_x46_Ir_x46_Codec_x46_encodeProgram
 vuna_gv_Vuna_x46_Ir_x46_Codec_x46_encodeProgram:
   mov rdi, rsi

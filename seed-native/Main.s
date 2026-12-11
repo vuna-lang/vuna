@@ -28,9 +28,12 @@
   .quad 112
   .ascii "cmd\011audit-elab\011core\011yes\011yes\011\346\250\241\345\235\227\347\272\247\347\262\276\345\214\226\344\270\216\346\225\264\347\250\213\345\272\217\347\262\276\345\214\226\345\257\271\346\213\215\357\274\210\350\257\212\346\226\255\357\274\211\011vuna audit-elab (<package-dir>)\012"
 .Llit_8:
+  .quad 110
+  .ascii "cmd\011audit-ir\011core\011yes\011yes\011\346\250\241\345\235\227\347\272\247 lowering \344\270\216\346\225\264\347\250\213\345\272\217 IR \345\257\271\346\213\215\357\274\210\350\257\212\346\226\255\357\274\211\011vuna audit-ir (<package-dir>)\012"
+.Llit_9:
   .quad 15
   .ascii "--vuna-describe"
-.Llit_9:
+.Llit_10:
   .quad 7
   .ascii "default"
 .section .text
@@ -5646,7 +5649,7 @@ vuna_Traversable_8d5b00b732ee433e_Core_x36_46_x36_List_f_lam566:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Core_x46_liftA2_x36_s9033
+  jmp vuna_Core_x46_liftA2_x36_s9061
   .L573:
   call rt_trap_impossible
   .L574:
@@ -5953,6 +5956,11 @@ vuna_Main_x46_describeText:
   call rt_str_concat
   mov qword ptr [rbp-16], rax
   lea rax, [rip + .Llit_7]
+  mov rsi, rax
+  mov rdi, [rbp-16]
+  call rt_str_concat
+  mov qword ptr [rbp-16], rax
+  lea rax, [rip + .Llit_8]
   mov rsi, rax
   mov rdi, [rbp-16]
   call rt_str_concat
@@ -6420,7 +6428,7 @@ vuna_Main_x46_runMain:
   mov qword ptr [rbp-48], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-56], rax
-  lea rax, [rip + .Llit_8]
+  lea rax, [rip + .Llit_9]
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-56]
   mov rsi, rax
@@ -6438,7 +6446,7 @@ vuna_Main_x46_runMain:
   mov rax, [rdx+8]
   mov qword ptr [rbp-88], rax
   mov rax, [rdx+16]
-  lea rax, [rip + .Llit_9]
+  lea rax, [rip + .Llit_10]
   mov qword ptr [rbp-104], rax
   mov rax, [rbp-88]
   mov qword ptr [rbp-112], rax
@@ -6471,7 +6479,7 @@ vuna_Main_x46_runMain:
   cmp qword ptr [rbp-80], 0
   jne .L606
   .L596x:
-  lea rax, [rip + .Llit_9]
+  lea rax, [rip + .Llit_10]
   mov qword ptr [rbp-152], rax
   mov rax, [rip + rt_caf_Main_x46_describeText]
   mov qword ptr [rbp-160], rax
@@ -6505,7 +6513,7 @@ vuna_Main_x46_runMain:
   .L594:
   mov rax, [rbp-40]
   mov qword ptr [rbp-192], rax
-  lea rax, [rip + .Llit_8]
+  lea rax, [rip + .Llit_9]
   mov qword ptr [rbp-200], rax
   mov rdi, [rbp-192]
   mov rsi, rax
@@ -6523,7 +6531,7 @@ vuna_Main_x46_runMain:
   mov rax, [rdx+8]
   mov qword ptr [rbp-224], rax
   mov rax, [rdx+16]
-  lea rax, [rip + .Llit_9]
+  lea rax, [rip + .Llit_10]
   mov qword ptr [rbp-240], rax
   mov rax, [rbp-224]
   mov qword ptr [rbp-248], rax
@@ -6553,17 +6561,17 @@ vuna_Main_x46_runMain:
   mov rax, rdx
   jmp .L619
   .L618:
-  lea rax, [rip + .Llit_9]
+  lea rax, [rip + .Llit_10]
   mov qword ptr [rbp-288], rax
-  lea rax, [rip + .Llit_9]
+  lea rax, [rip + .Llit_10]
   mov qword ptr [rbp-296], rax
-  lea rax, [rip + .Llit_9]
+  lea rax, [rip + .Llit_10]
   mov qword ptr [rbp-304], rax
-  lea rax, [rip + .Llit_9]
+  lea rax, [rip + .Llit_10]
   mov qword ptr [rbp-312], rax
-  lea rax, [rip + .Llit_9]
+  lea rax, [rip + .Llit_10]
   mov qword ptr [rbp-320], rax
-  lea rax, [rip + .Llit_9]
+  lea rax, [rip + .Llit_10]
   mov qword ptr [rbp-328], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-336], rax
@@ -6580,17 +6588,17 @@ vuna_Main_x46_runMain:
   .L619:
   jmp .L617
   .L616:
-  lea rax, [rip + .Llit_9]
+  lea rax, [rip + .Llit_10]
   mov qword ptr [rbp-344], rax
-  lea rax, [rip + .Llit_9]
+  lea rax, [rip + .Llit_10]
   mov qword ptr [rbp-352], rax
-  lea rax, [rip + .Llit_9]
+  lea rax, [rip + .Llit_10]
   mov qword ptr [rbp-360], rax
-  lea rax, [rip + .Llit_9]
+  lea rax, [rip + .Llit_10]
   mov qword ptr [rbp-368], rax
-  lea rax, [rip + .Llit_9]
+  lea rax, [rip + .Llit_10]
   mov qword ptr [rbp-376], rax
-  lea rax, [rip + .Llit_9]
+  lea rax, [rip + .Llit_10]
   mov qword ptr [rbp-384], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-392], rax
@@ -6608,17 +6616,17 @@ vuna_Main_x46_runMain:
   .L595:
   jmp .L593
   .L592:
-  lea rax, [rip + .Llit_9]
+  lea rax, [rip + .Llit_10]
   mov qword ptr [rbp-400], rax
-  lea rax, [rip + .Llit_9]
+  lea rax, [rip + .Llit_10]
   mov qword ptr [rbp-408], rax
-  lea rax, [rip + .Llit_9]
+  lea rax, [rip + .Llit_10]
   mov qword ptr [rbp-416], rax
-  lea rax, [rip + .Llit_9]
+  lea rax, [rip + .Llit_10]
   mov qword ptr [rbp-424], rax
-  lea rax, [rip + .Llit_9]
+  lea rax, [rip + .Llit_10]
   mov qword ptr [rbp-432], rax
-  lea rax, [rip + .Llit_9]
+  lea rax, [rip + .Llit_10]
   mov qword ptr [rbp-440], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-448], rax
@@ -6751,7 +6759,7 @@ vuna_main_lam641:
   mov rax, rsi
   mov qword ptr [rbp-32], rdx
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Process_x46_selfExit_2]
-  lea rax, [rip + .Llit_9]
+  lea rax, [rip + .Llit_10]
   mov qword ptr [rbp-48], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-56], rax
@@ -7227,7 +7235,7 @@ vuna_main_lam633:
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
   mov rax, rsi
-  lea rax, [rip + .Llit_9]
+  lea rax, [rip + .Llit_10]
   mov qword ptr [rbp-32], rax
   mov rdi, rax
   call vuna_Base_x46_Effect_x46_Process_x46_selfArgs
@@ -7546,7 +7554,7 @@ vuna_main:
   mov rbp, rsp
   sub rsp, 48
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_9]
+  lea rax, [rip + .Llit_10]
   mov qword ptr [rbp-16], rax
   mov rdi, rax
   call vuna_Main_x46_sampleWanted
@@ -8746,6 +8754,8 @@ _start:
   mov [rip + rt_caf_Vuna_x46_Ir_x46_PassTable_x46_nativeEmit], rax
   call vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeInit
   mov [rip + rt_caf_Vuna_x46_Ir_x46_PassTable_x46_nativeInit], rax
+  call vuna_Vuna_x46_Ir_x46_Codec_x46_irEncoderFuel
+  mov [rip + rt_caf_Vuna_x46_Ir_x46_Codec_x46_irEncoderFuel], rax
   call vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_metaSchema
   mov [rip + rt_caf_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_metaSchema], rax
   call vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_metaFileName
@@ -8762,8 +8772,6 @@ _start:
   mov [rip + rt_caf_Vunac_x46_Driver_x46_Compile_x46_checkScopesTests], rax
   call vuna_Vunac_x46_Driver_x46_Compile_x46_checkScopesAll
   mov [rip + rt_caf_Vunac_x46_Driver_x46_Compile_x46_checkScopesAll], rax
-  call vuna_Vuna_x46_Ir_x46_Codec_x46_irEncoderFuel
-  mov [rip + rt_caf_Vuna_x46_Ir_x46_Codec_x46_irEncoderFuel], rax
   call vuna_Vuna_x46_Ir_x46_Cps_x46_irCpsPerformName
   mov [rip + rt_caf_Vuna_x46_Ir_x46_Cps_x46_irCpsPerformName], rax
   call vuna_Vuna_x46_Ir_x46_Cps_x46_irCpsHandleName
@@ -9200,22 +9208,22 @@ _start:
   mov [rip + rt_caf_Vunac_x46_Driver_x46_CompilerCli_x46_testWalkFuel], rax
   call vuna_Main_x46_describeText
   mov [rip + rt_caf_Main_x46_describeText], rax
-  call vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9040
-  mov [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9040], rax
-  call vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9049
-  mov [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9049], rax
-  call vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9054
-  mov [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9054], rax
-  call vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9056
-  mov [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9056], rax
-  call vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9057
-  mov [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9057], rax
-  call vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9065
-  mov [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9065], rax
-  call vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9067
-  mov [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9067], rax
-  call vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9070
-  mov [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9070], rax
+  call vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9068
+  mov [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9068], rax
+  call vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9077
+  mov [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9077], rax
+  call vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9082
+  mov [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9082], rax
+  call vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9084
+  mov [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9084], rax
+  call vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9085
+  mov [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9085], rax
+  call vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9093
+  mov [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9093], rax
+  call vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9095
+  mov [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9095], rax
+  call vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9098
+  mov [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9098], rax
   call vuna_Hashable_6a959e8f52297980_Core_x36_46_x36_String
   mov [rip + rt_caf_Hashable_6a959e8f52297980_Core_x36_46_x36_String], rax
   call vuna_Base_x46_Data_x46_Int_x46_minInt
