@@ -470,7 +470,7 @@ build =
 线性再保证令牌恰好消费一次。两者合起来，令牌一定在 body 内被 `finish` / `release` 消费，
 缓冲的释放点确定。这是 ST 风格的生成性参数，用现有的依赖 Pi + 隐式 binder 实现，**不需要
 新的类型系统原语**；`s` 是运行时 0 擦除的 phantom。回归锁
-`compiler/RegionSeal.vuna`。
+`vunac/RegionSeal.vuna`。
 
 **三端表示**：三个后端都只新增**纯原语**（写操作直接返回同一个隐藏句柄，避免 `Eff` thunk
 每次调用分配，也让优化器看到「结果被后续写链使用」而不会删掉写操作）。

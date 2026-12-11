@@ -117,7 +117,7 @@
 
 身份放在帧 tag 而不是输入摘要（codec）的原因：`cmAddr` 同时作为依赖方记录的 `euDepHashes`
 落进载荷，掺身份会让「编译器身份」进入 `.elab` 载荷；放 tag 则载荷仍只含源码级输入。
-同一源码不同二进制得到同一输入摘要（`compiler/steps_native/78_determinism` 的不变量），
+同一源码不同二进制得到同一输入摘要（`vunac/steps_native/78_determinism` 的不变量），
 tag 则让 `--explain` 能直接区分 `stale:compiler-identity` 与 `stale:input-changed`。
 
 ## 包状态与项目内包对象
@@ -186,7 +186,7 @@ tag 则让 `--explain` 能直接区分 `stale:compiler-identity` 与 `stale:inpu
   `workspace member dependency cycle`，没有静默兜底。
 - 擦除位未解元变量的共享不靠读侧重编号：写精化单元时 `Driver.Cache.freezeCachedProgram`
   按「模块名 + 首次出现顺序」冻结成负编号（fresh 编号从 0 起，二者天然不相交）；冻结 id
-  只由模块自身内容决定，与接口 / worker 顺序无关（`compiler/packages/vunac/tests/cases/66_meta_shift/case.toml`
+  只由模块自身内容决定，与接口 / worker 顺序无关（`packages/vunac/tests/cases/66_meta_shift/case.toml`
   锁定）。
 
 ## 观测

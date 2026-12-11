@@ -384,9 +384,9 @@ curried 多参数可以直接用嵌套 `LinFun`（`LinFun a (LinFun b c)`）。c
   的 body 对类型级参数 `s` 隐式全称量化，elaborator 把隐式 lambda binder 当刚性类型变量
   检查，因此返回类型 `a` 不能提到 `s`：令牌既不能直接返回，也不能经 helper / 线性包装返回
   （`TC_TypeMismatch`）。这是 ST 风格的生成性参数，用现有的依赖 Pi + 隐式 binder 实现，
-  不需要新的类型系统原语；`s` 运行时 0 擦除。回归锁 `compiler/RegionSeal.vuna`。
+  不需要新的类型系统原语；`s` 运行时 0 擦除。回归锁 `vunac/RegionSeal.vuna`。
   `Mut*` 的 `Scoped*` 变体与 `Scope.withScope` 用同一机制封印生命周期（回归锁
-  `compiler/ScopedHandles.vuna`）：`Scoped*` 句柄是线性值，所以闭包捕获也会被
+  `vunac/ScopedHandles.vuna`）：`Scoped*` 句柄是线性值，所以闭包捕获也会被
   `TC_LinearCaptureEscapes` 拒绝，逃逸有两个出口都被堵住。`Region` 是纯线性缓冲，
   `Scoped*` 是纯线性容器句柄；两者都不与 `Eff` 的捕获环境组合。
 - **非 GC 堆按后端**：`Region` 的 payload 在三端都**不被 GC 扫描**。OCaml 是 `bytes`

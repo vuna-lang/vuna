@@ -30,7 +30,7 @@ component 的后端执行模式：
 ```console
 nix run .#vuna -- test packages/obs                        # 包内模块 case
 nix run .#vuna -- test packages/ir --filter Codec
-nix run .#vuna-run-tests -- --only compiler/run/01_arithmetic   # component（与 CI 同口径）
+nix run .#vuna-run-tests -- --only vunac/run/01_arithmetic   # component（与 CI 同口径）
 nix run .#vuna-run-tests -- --only cli/steps_native/48_run_cmd_args  # sidecar
 nix run .#vuna -- test packages/vunac --only run/01        # 单个 suite 文件
 nix run .#vuna -- fmt <改动的文件或目录>                   # 写完格式化
@@ -194,7 +194,7 @@ suite、包内模块 case / sidecar 与 `vuna-dev verify run` 共用同一套逐
 立即写一行（native 的 print 是单次 `write(2)`，没有用户态缓冲），不攒到结束：
 
 ```text
-[23/2341] pass compiler/dt/03_lambda (123ms)
+[23/2341] pass vunac/dt/03_lambda (123ms)
 [24/2341] fail cli/foo/bar (12ms)
     expected: ...
   [2/7] pass test/Progress.vuna::progress/pretty-line (3ms)   # wrapper 内层 case
@@ -603,7 +603,7 @@ vuna test --all --pkg-tests-only --inventory  # 包内模块 case / sidecar 清�
 vuna test --all --names-file FILE      # 只跑文件里列出的 case 名（verify 切片执行用）
 vuna test --profile edit --host      # 仓库门禁 preset（等价 vuna-dev verify run --profile；需要 VUNA_DEV）
 vuna test --all --explain            # 列出每个 case 的输入、动作序列与断言来源（不执行）
-vuna test --all --filter compiler/dt/03  # 按 case 名/tag 子串（跨 suite）
+vuna test --all --filter vunac/dt/03  # 按 case 名/tag 子串（跨 suite）
 vuna test --all --cost fast|e2e      # 只跑 fast 层（golden/error/lint/fix）或 e2e 层（工具链 sidecar / 模块 case 用例）
 vuna test --all --backend wasm | --matrix pure-cross | --area compiler-frontend
 vuna test --all --shard 0/4          # 按耗时均衡切 4 份、只跑第 0 份（CI 分片）
