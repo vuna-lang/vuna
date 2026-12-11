@@ -3,7 +3,7 @@
 #
 # 断言（任一失败即失败）：
 #   1. 关闭口径不产 trace：`VUNA_OBS=0` 的 check 不写任何 trace 文件；
-#   2. 打开后 `VUNA_OBS=2` 的 `check packages/vunac` / `check packages/base` 各产出合法 trace：
+#   2. 打开后 `VUNA_OBS=2` 的 `check packages/vunac-driver` / `check packages/base` 各产出合法 trace：
 #      `vuna-dev obs validate` 退出码 0、事件数 > 0、元数据 schema 正确；
 #   3. `vuna-dev obs summarize --json` 输出单行 JSON 且含 `spans` / `wallUs`；
 #   4. 编译器自观测至少产出 `vuna.elab` + `vuna.codegen.check` 两个阶段跨度
@@ -58,15 +58,15 @@ run_with_obs() { # level pkg store-suffix trace-suffix [full-elab]
 }
 
 # ---------------------------------------------------------------- 1) 关闭口径
-off_dir=$(run_with_obs 0 packages/vunac off off)
+off_dir=$(run_with_obs 0 packages/vunac-driver off off)
 if [ -n "$(find "$off_dir" -name '*.jsonl' -type f 2>/dev/null)" ]; then
   find "$off_dir" -name '*.jsonl' -type f >&2
   fail "observation is off (VUNA_OBS=0) but a trace file was written"
 fi
 
 # ---------------------------------------------------------------- 2) 打开：结构 + 校验
-for case in vunac base; do
-  if [ "$case" = vunac ]; then suffix=c2; else suffix=b2; fi
+for case in vunac-driver base; do
+  if [ "$case" = vunac-driver ]; then suffix=c2; else suffix=b2; fi
   dir=$(run_with_obs 2 "packages/$case" "$suffix" "$suffix")
   trace=$(find "$dir" -name '*.jsonl' -type f | head -1)
   [ -n "$trace" ] || fail "no trace file produced for check $case at level 2"

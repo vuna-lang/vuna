@@ -48,7 +48,7 @@ description: vuna 仓库里命令/阶段慢、几分钟不返回或打超时时�
 2. **冷 / 热由 `VUNA_PKG_STATE` 决定，不由 `TMPDIR` 决定**。默认状态在包内 `.vuna/`
    （工作树反复跑过就是热的）；换新 `TMPDIR` 对命中率**没有影响**。真冷写法：
    ```console
-   d=$(mktemp -d /tmp/vp.XXXX); VUNA_PKG_STATE=$d/store TMPDIR=$d ./result/bin/vuna check packages/vunac
+   d=$(mktemp -d /tmp/vp.XXXX); VUNA_PKG_STATE=$d/store TMPDIR=$d ./result/bin/vuna check packages/vunac-driver
    ```
 3. **`VUNA_PKG_STATE` 未设 ⇒ 写入包内 `.vuna/`**；`VUNA_PKG_STATE=<dir>` 整体重定向。
    只读源码树 / 只读 HOME 下会直接 `Sys_error(".../iface/....tmp: Read-only file system")`，
@@ -64,7 +64,7 @@ description: vuna 仓库里命令/阶段慢、几分钟不返回或打超时时�
    ```console
    VUNA=$PWD/result/bin/vuna VUNA_PKG_STATE=$(mktemp -d) sh checks/compiler-growth.sh _scratch/out
    ```
-5. **`VUNA_LOG=debug` 的膨胀不是常数，负载比开关更响**。冷 `check packages/vunac` 同一窗口交替：
+5. **`VUNA_LOG=debug` 的膨胀不是常数，负载比开关更响**。冷 `check packages/vunac-driver` 同一窗口交替：
    clean 22.2 s / debug 45.3 s（`user+sys` 21.8 vs 37.7 s），下一轮却 42.5 s / 23.0 s
    （loadavg 15–17）。规则：绝对读数只用「`VUNA_LOG=off`、`VUNA_OBS=0`」；
    阶段**比例**可用 debug，但 A/B 必须同窗口交替；读数行同时记 `user+sys`。
@@ -111,7 +111,7 @@ VUNA_PKG_STATE=$(mktemp -d)/store ./result/bin/vuna check _scratch/probe/<slug>
 **c) 阶段切分**：`VUNA_OBS` 是当前唯一的结构化阶段通道；别再用临时插 `print` 的老办法。
 
 ```console
-VUNA_OBS=1 VUNA_OBS_DIR=$PWD/_scratch/trace VUNA_PKG_STATE=$(mktemp -d)/store ./result/bin/vuna check packages/vunac
+VUNA_OBS=1 VUNA_OBS_DIR=$PWD/_scratch/trace VUNA_PKG_STATE=$(mktemp -d)/store ./result/bin/vuna check packages/vunac-driver
 nix run .#vuna-dev -- obs summarize _scratch/trace/vuna-*.jsonl          # 阶段 span
 grep '"name":"vuna.def.elab"' _scratch/trace/*.jsonl \                # level 2 才有逐定义
   | sed -E 's/.*"dur":([0-9]+).*"def":"([^"]+)".*/\1 \2/' | sort -nr | head -20
@@ -121,7 +121,7 @@ grep '"name":"vuna.def.elab"' _scratch/trace/*.jsonl \                # level 2 
 （实测 16.0 s / 21.6 s），看不到 load/parse/iface/split；**level 3 的 CPU 采样当前拿不到
 样本**——`dtp_obs_sample_start` 在生成运行时里完整，但仓库内**没有调用点**，实测
 `vuna.sample.cpu` 为 0 条、`summarize` 打 `samples:cpu (none)`。要看阶段顺序就用
-`VUNA_LOG=debug`（冷 `check packages/vunac` 修后约 **18.8 万行**，其中逐 def ~1.1 万行 ×1 遍），
+`VUNA_LOG=debug`（冷 `check packages/vunac-driver` 修后约 **18.8 万行**，其中逐 def ~1.1 万行 ×1 遍），
 它成本远高于 obs level 1，只适合回答「几遍 / 什么顺序」。判读配方：`log! "debug"` 行带
 `<epoch-us> DEBUG <scope> <text>`，用两行相减得到**无日志开销的净阶段时长**（首行到
 `collectSigs-done` 是 load/parse 前缀、`collectSigs-done`→`bodies-done` 是逐 def 精化）；
@@ -178,7 +178,7 @@ grep '"name":"vuna.def.elab"' _scratch/trace/*.jsonl \                # level 2 
   loadavg 15–18 时 512 ms 而 `user+sys` 只 0.29 s ⇒ 多出来的是**等待**）：同一张表只收
   同一窗口的读数，跨窗口先看 `user+sys` 是否漂。
 - 本机参考量级（16 核、单进程、无 debug、空 store、空闲；只判「量级对不对」，跨机不可比）：
-  `check packages/base` 冷 ~0.40 s / 热 ~19 ms；`check packages/vunac` 冷 ~13 s / 热 ~36 ms；
+  `check packages/base` 冷 ~0.40 s / 热 ~19 ms；`check packages/vunac-driver` 冷 ~13 s / 热 ~36 ms；
   `check .` 18 s → 6.1 s → 6.1 s → 57 ms；单文件合成 500/1000/2000/4000/8000 def =
   154/164/187/254/397 ms；脏模块增量探针 1000/2000/4000/8000 = 231/435/1115/3116 ms；
   `map` 冷 2.2–2.5 s / 热 0.16–0.17 s。
