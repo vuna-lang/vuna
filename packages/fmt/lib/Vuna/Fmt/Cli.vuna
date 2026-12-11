@@ -2,8 +2,9 @@
 --
 -- 格式化本体在 `Vuna.Fmt`；本模块只做目标展开、逐文件错误累计与退出码。
 --
--- 一批文件在 worker 里各自完成「读 → 格式化 → 写」，结果保序回到调用线程报告。
--- worker 用 `runFsResult` 安装自己的 fs handler；调用线程不再读 / 写，只做顺序报告。
+-- 一批文件顺序完成「读 → 格式化 → 写」，每个文件用 `runFsResult` 把 fs 失败收成 `Result`，
+-- 再按输入顺序报告。格式化是分配密集型工作，native 运行时的分配有进程级堆锁：开 worker
+-- 线程只会把分配串行化并叠加锁开销，实测单线程更快。
 module Vuna.Fmt.Cli where
 
 import Base
@@ -22,7 +23,6 @@ import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
 import Base.Effect.CoreApi as EffTypes
-import Base.Thread.Par as Par
 
 -- | `vuna fmt [--check] [PATH]...` 的入口。
 export fmtArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> Eff r Int
@@ -137,11 +137,11 @@ dedupeInto seen [] = reverse seen
 dedupeInto seen (path :: rest) =
   if memName path seen then dedupeInto seen rest else dedupeInto (path :: seen) rest
 
--- | 内部：每批文件数。worker 各自只持有一个文件的文本；批次限制一次返回的结果数与报告粒度。
+-- | 内部：每批文件数。批次限制一次持有 / 返回的结果数与报告粒度。
 fmtBatchSize : Int
 fmtBatchSize = 256
 
--- | 内部：单个文件在 worker 里的结果。
+-- | 内部：单个文件的处理结果。
 data FmtDone : Type where
   -- | 原文已经是规范形。
   FmtSame : String -> FmtDone
@@ -150,7 +150,7 @@ data FmtDone : Type where
   -- | 失败：已拼好的报告文本（读盘失败自带路径，格式化失败补 `<path>: `）。
   FmtFailed : String -> FmtDone
 
--- | 内部：单文件 worker——读、格式化，必要时写；Fs 失败由 `runFsResult` 收成 `Err`。
+-- | 内部：单文件处理——读、格式化，必要时写；Fs 失败由 `runFsResult` 收成 `Err`。
 fmtOne : Bool -> String -> Eff [FsOp] FmtDone
 fmtOne check path =
   do
@@ -170,7 +170,7 @@ fmtOne check path =
                 _ <- fsWriteFile path formatted
                 pure (FmtChanged path)
 
--- | 内部：父线程顺序报告一批 worker 结果；返回（改写数, 失败数）。
+-- | 内部：顺序报告一批结果；返回（改写数, 失败数）。
 fmtReport : Member nConsole ConsoleOp r => Bool -> List (Result FmtDone) -> Int -> Int -> Eff r (Int, Int)
 fmtReport check [] changed failed = pure (changed, failed)
 fmtReport check (res :: rest) changed failed =
@@ -196,7 +196,7 @@ fmtReport check (res :: rest) changed failed =
               _ <- consolePrint "formatted ${path}\n"
               fmtReport check rest (changed + 1) failed
 
--- | 入口：按批在 worker 内「读 → 格式化 → 写」，父线程顺序报告，返回 0 / 1。
+-- | 入口：按批「读 → 格式化 → 写」并顺序报告，返回 0 / 1。
 --
 -- 单个文件出错（读盘 / 格式化 / 写盘）时**报告并继续**：否则第一个坏文件之后的一切都被跳过。
 -- 结束时只要出现过错误（或 `check` 下有差异）就返回非 0。
@@ -210,7 +210,7 @@ fmtFiles check fuel paths changed failed =
       [] => fmtFinish check changed failed
       _ =>
         do
-          results <- Par.parMapEff runFsResult (fmtOne check) (take fmtBatchSize paths)
+          results <- raise (mapM (\path => runFsResult (fmtOne check path)) (take fmtBatchSize paths))
           counts <- fmtReport check results changed failed
           fmtFiles check (fuel - 1) (drop fmtBatchSize paths) (firstOf counts) (secondOf counts)
 
