@@ -235,7 +235,7 @@ pkgArgv : List (String, String) -> String -> String -> String -> List String
 pkgArgv pairs vuna namesPath outDir =
   append
     ["env"]
-    (append (mapEnv pairs) [vuna, "test", "--all", "--pkg-tests-only", "--names-file", namesPath, "--jobs", "auto", "--cache-dir", "${outDir}/cache"])
+    (append (mapEnv pairs) [vuna, "test", "--all", "--pkg-tests-only", "--pkg-bundle", "--names-file", namesPath, "--jobs", "auto", "--cache-dir", "${outDir}/cache"])
 
 -- | 内部：case body：建输出目录，逐步执行并记录断言。
 gateBody : String -> String -> List (String, String) -> List (String, String) -> List GateStep -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
