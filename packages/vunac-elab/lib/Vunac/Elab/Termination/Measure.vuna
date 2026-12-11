@@ -134,6 +134,7 @@ funDeclsOf (d :: rest) =
     -- 实例方法体同样参与终止性分析：按方法短名分组建 SCC（同名方法在整个包内
     -- 共用一组，覆盖 class dispatch 的任意实例选择；方向保守）。
     DInstance _ctx _head methods _sp => append (funDeclsOf methods) (funDeclsOf rest)
+    DMetric _ _ _ => funDeclsOf rest
     DData _ _ _ _ _ _ _ _ _ _ => funDeclsOf rest
     DAxiom _ _ _ => funDeclsOf rest
     DSig _ _ _ _ => funDeclsOf rest
@@ -605,6 +606,7 @@ fwDeclF fuel fwds d =
       DSig _ _ _ _ => d
       DRecord _ _ _ _ _ _ _ => d
       DClass _ _ _ _ _ => d
+      DMetric _ _ _ => d
 
 -- | 把转发器调用 `g f a` 归约成 `f a`（只用于终止性分析；不改变精化/求值）。
 export expandForwarders : List Decl -> List Decl
@@ -645,6 +647,7 @@ ctorNamesOf (d :: rest) =
     DFun _ _ _ _ => ctorNamesOf rest
     DClass _ _ _ _ _ => ctorNamesOf rest
     DInstance _ _ _ _ => ctorNamesOf rest
+    DMetric _ _ _ => ctorNamesOf rest
 
 export ctorNameOf : Ctor -> String
 ctorNameOf (Ctor name ty arity sp) = name

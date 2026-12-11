@@ -788,6 +788,7 @@ isCtorTargetInDecls mname target dprefix cname (d :: rest) =
     DFun _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
     DClass _ _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
     DInstance _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
+    DMetric _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
 
 anyCtorNamed : String -> List Ctor -> Bool
 anyCtorNamed cname [] = False

@@ -15,6 +15,7 @@ import Vunac.Base.ErrorCatalog
 import Vunac.Elab.Data
 import Vunac.Elab.Case
 import Vunac.Elab.Derive
+import Vunac.Elab.Metric
 import Vunac.Elab.Dict
 import Vunac.Elab.Meta
 import Vunac.Elab.BuiltinEnv
@@ -402,6 +403,7 @@ elabBodies recover (d :: rest) globals doneDefs acc ec =
     DRecord _ _ _ _ _ _ _ => elabBodies recover rest globals doneDefs acc ec
     DClass _ _ _ _ _ => elabBodies recover rest globals doneDefs acc ec
     DInstance _ _ _ _ => elabBodies recover rest globals doneDefs acc ec
+    DMetric _ _ _ => elabBodies recover rest globals doneDefs acc ec
 
 -- 每个签名都必须有定义；`axiom`（DAxiom）是无体的可擦除顶层，不要求 DFun。
 -- 冷路径：decls/globals 的成员查询走一次性建表。逐签名线性扫全部 decls
@@ -452,6 +454,7 @@ axiomSpanPairs (d :: rest) =
     DRecord _ _ _ _ _ _ _ => axiomSpanPairs rest
     DClass _ _ _ _ _ => axiomSpanPairs rest
     DInstance _ _ _ _ => axiomSpanPairs rest
+    DMetric _ _ _ => axiomSpanPairs rest
 
 export hasFunClause : String -> List Decl -> Bool
 hasFunClause name [] = False
@@ -472,6 +475,7 @@ axiomSpanOf name (d :: rest) =
     DRecord _ _ _ _ _ _ _ => axiomSpanOf name rest
     DClass _ _ _ _ _ => axiomSpanOf name rest
     DInstance _ _ _ _ => axiomSpanOf name rest
+    DMetric _ _ _ => axiomSpanOf name rest
 
 -- REPL 表达式求值（`Vunac.Driver.Dt.dtEvalExpr` 的下半段）
 -- ---------------------------------------------------------------
@@ -940,81 +944,84 @@ record ElabCore where
 
 elabProgramCoreWithAux : Bool -> Ec -> List (String, Term) -> List RecordMeta -> List Decl -> Check ElabCore
 elabProgramCoreWithAux recover startEc startGlobals records decls =
-  Vunac.Base.Check.bind (obsCheck "vuna.elab.collectsigs" (\_ => collectSigs decls)) (
-      \sigs =>
-        let
-          _ = log! "info" "collectSigs-done"
-        in Vunac.Base.Check.bind (obsCheck "vuna.elab.datas" (\_ => elabDatas (collectDataDecls decls []) records startGlobals startEc)) (
-            \pd =>
-              case pd of
-                (datas, globals0, ec0) =>
-                  let
-                    -- data 精化完成后一次性建构造子索引（之后 ecAddData 增量维护）；
-                    -- 索引 miss 会回落线性扫 `ecDatas`，所以这里只影响速度。
-                    ec0b = ecPutCtorTbl ec0 $ ctorTblOfDatas $ ecDatas ec0
-                    _ = log! "info" "datas-done"
-                  in Vunac.Base.Check.bind (obsCheck "vuna.elab.classes" (\_ => elabClasses (collectClassDecls decls []) globals0 ec0b)) (
-                      \pt =>
-                        case pt of
-                          (classDatas, projGlobals, _, projSpans, ec1) =>
-                            let
-                              globals1 = append globals0 projGlobals
-                              datas1 = append datas classDatas
-                              -- 接口摘要路径：起始 Ec 已带依赖包的类表；实例头/体必须看**全部**类，
-                              -- 不能只看本包 `elabClasses` 新声明的那些（否则 `deriving (Eq)` 解析出的
-                              -- `Base.Class.Eq.Eq` 找不到）。全量路径下两者相同。
-                              classesAll = ecClasses ec1
-                              _ = log! "info" "classes-done"
-                            in Vunac.Base.Check.bind (obsCheck "vuna.elab.instheads" (\_ => checkInstanceHeads (map (\d => (d, declSpan d)) decls) (collectInstDecls decls []) classesAll globals1 ec1)) (
-                                \pih =>
-                                  case pih of
-                                    (instHeads, ec1b) =>
-                                      let
-                                        globals2 = append globals1 instHeads
-                                        _ = log! "info" "instheads-done"
-                                      in Vunac.Base.Check.bind (obsCheck "vuna.elab.sigs" (\_ => elabSigs sigs globals2 ec1b)) (
-                                          \p =>
-                                            case p of
-                                              (globals, ec2) =>
-                                                let
-                                                  -- 正文检查前的唯一一次建表：globals 此时已固定（sigs + inst heads）。
-                                                  ec2b = ecPutClausesTbl (ecSetGlobalsComplete (ecPutGlobalsTbl ec2 (globalsTableOf globals)) True) (clausesTblOf decls)
-                                                  _ = log! "info" "sigs-elab-done"
-                                                in Vunac.Base.Check.bind (obsCheck "vuna.elab.defined" (\_ => checkAllDefined sigs globals decls)) (
-                                                    \_ =>
-                                                      Vunac.Base.Check.bind (obsCheck "vuna.elab.bodies" (\_ => elabBodies recover decls globals [] [] ec2b)) (
-                                                          \q =>
-                                                            case q of
-                                                              -- 观测：逐定义精化是冷 check 的最大单项（约一半），单独包一个跨度
-                                                              -- （`vuna.elab` 仍覆盖整段，本 span 是它的子区间；两者并存，summarize
-                                                              -- 分别汇总）。`obsCheck` 关闭时只付一次 `Lazy.force` + 分支。
-                                                              (defs0, ec3a) =>
-                                                                let
-                                                                  -- 字典目标可能在「类参数刚被解出」之后才有唯一实例，而
-                                                                  -- resolveDictGoals 只在 checkByInfer 路径调用；每轮定义体之后先收敛
-                                                                  -- 一轮，定义体里的延迟字典实参要被替换成实例项（否则擦除检查会看到
-                                                                  -- 运行时位置的 TMeta）。
-                                                                  ec3 = obsPure "vuna.elab.dictfix" (\_ => resolveDictGoalsFix globals ec3a)
-                                                                  defs = obsPure "vuna.elab.rezonk" (\_ => rezonkDefs ec3 defs0)
-                                                                  _ = log! "info" "bodies-done g=${length globals} sols=${length (ecSols ec3a)} defs=${length (ecDefs ec3a)} metas=${ecNext ec3a} dgoals=${ecPendingCount ec3a} datas=${length (ecDatas ec3a)} insts=${length (ecInstList ec3a)} classes=${length (ecClasses ec3a)} counters=${showCounters (ecCounters ec3a)}"
-                                                                  -- 实例表索引自检（派生索引 == 权威表）。只在 VUNA_LOG=debug 下跑：
-                                                                  -- `ecInstsAudit` 会扫全实例表，生产路径不付这个成本。
-                                                                  _ = log! "debug" (if ecInstsAudit ec3a then "inst-index=ok" else "inst-index=MISMATCH")
-                                                                in Vunac.Base.Check.bind (obsCheck "vuna.elab.instbodies" (\_ => elabInstanceBodies recover decls classesAll datas1 globals ec3)) (
-                                                                    \pi =>
-                                                                      case pi of
-                                                                        (instDefs0, ec4a) =>
-                                                                          let
-                                                                            ec4 = obsPure "vuna.elab.dictfix" (\_ => resolveDictGoalsFix globals ec4a)
-                                                                            instDefs = obsPure "vuna.elab.rezonk" (\_ => rezonkDefs ec4 instDefs0)
-                                                                            _ = log! "info" "instbodies-done"
-                                                                          in OkC (ElabCore datas1 ec4 defs instDefs globals projSpans)
-                                                                  )
+  Vunac.Base.Check.bind (obsCheck "vuna.elab.metrics" (\_ => checkMetrics records decls)) (
+      \_ =>
+        Vunac.Base.Check.bind (obsCheck "vuna.elab.collectsigs" (\_ => collectSigs decls)) (
+            \sigs =>
+              let
+                _ = log! "info" "collectSigs-done"
+              in Vunac.Base.Check.bind (obsCheck "vuna.elab.datas" (\_ => elabDatas (collectDataDecls decls []) records startGlobals startEc)) (
+                  \pd =>
+                    case pd of
+                      (datas, globals0, ec0) =>
+                        let
+                          -- data 精化完成后一次性建构造子索引（之后 ecAddData 增量维护）；
+                          -- 索引 miss 会回落线性扫 `ecDatas`，所以这里只影响速度。
+                          ec0b = ecPutCtorTbl ec0 $ ctorTblOfDatas $ ecDatas ec0
+                          _ = log! "info" "datas-done"
+                        in Vunac.Base.Check.bind (obsCheck "vuna.elab.classes" (\_ => elabClasses (collectClassDecls decls []) globals0 ec0b)) (
+                            \pt =>
+                              case pt of
+                                (classDatas, projGlobals, _, projSpans, ec1) =>
+                                  let
+                                    globals1 = append globals0 projGlobals
+                                    datas1 = append datas classDatas
+                                    -- 接口摘要路径：起始 Ec 已带依赖包的类表；实例头/体必须看**全部**类，
+                                    -- 不能只看本包 `elabClasses` 新声明的那些（否则 `deriving (Eq)` 解析出的
+                                    -- `Base.Class.Eq.Eq` 找不到）。全量路径下两者相同。
+                                    classesAll = ecClasses ec1
+                                    _ = log! "info" "classes-done"
+                                  in Vunac.Base.Check.bind (obsCheck "vuna.elab.instheads" (\_ => checkInstanceHeads (map (\d => (d, declSpan d)) decls) (collectInstDecls decls []) classesAll globals1 ec1)) (
+                                      \pih =>
+                                        case pih of
+                                          (instHeads, ec1b) =>
+                                            let
+                                              globals2 = append globals1 instHeads
+                                              _ = log! "info" "instheads-done"
+                                            in Vunac.Base.Check.bind (obsCheck "vuna.elab.sigs" (\_ => elabSigs sigs globals2 ec1b)) (
+                                                \p =>
+                                                  case p of
+                                                    (globals, ec2) =>
+                                                      let
+                                                        -- 正文检查前的唯一一次建表：globals 此时已固定（sigs + inst heads）。
+                                                        ec2b = ecPutClausesTbl (ecSetGlobalsComplete (ecPutGlobalsTbl ec2 (globalsTableOf globals)) True) (clausesTblOf decls)
+                                                        _ = log! "info" "sigs-elab-done"
+                                                      in Vunac.Base.Check.bind (obsCheck "vuna.elab.defined" (\_ => checkAllDefined sigs globals decls)) (
+                                                          \_ =>
+                                                            Vunac.Base.Check.bind (obsCheck "vuna.elab.bodies" (\_ => elabBodies recover decls globals [] [] ec2b)) (
+                                                                \q =>
+                                                                  case q of
+                                                                    -- 观测：逐定义精化是冷 check 的最大单项（约一半），单独包一个跨度
+                                                                    -- （`vuna.elab` 仍覆盖整段，本 span 是它的子区间；两者并存，summarize
+                                                                    -- 分别汇总）。`obsCheck` 关闭时只付一次 `Lazy.force` + 分支。
+                                                                    (defs0, ec3a) =>
+                                                                      let
+                                                                        -- 字典目标可能在「类参数刚被解出」之后才有唯一实例，而
+                                                                        -- resolveDictGoals 只在 checkByInfer 路径调用；每轮定义体之后先收敛
+                                                                        -- 一轮，定义体里的延迟字典实参要被替换成实例项（否则擦除检查会看到
+                                                                        -- 运行时位置的 TMeta）。
+                                                                        ec3 = obsPure "vuna.elab.dictfix" (\_ => resolveDictGoalsFix globals ec3a)
+                                                                        defs = obsPure "vuna.elab.rezonk" (\_ => rezonkDefs ec3 defs0)
+                                                                        _ = log! "info" "bodies-done g=${length globals} sols=${length (ecSols ec3a)} defs=${length (ecDefs ec3a)} metas=${ecNext ec3a} dgoals=${ecPendingCount ec3a} datas=${length (ecDatas ec3a)} insts=${length (ecInstList ec3a)} classes=${length (ecClasses ec3a)} counters=${showCounters (ecCounters ec3a)}"
+                                                                        -- 实例表索引自检（派生索引 == 权威表）。只在 VUNA_LOG=debug 下跑：
+                                                                        -- `ecInstsAudit` 会扫全实例表，生产路径不付这个成本。
+                                                                        _ = log! "debug" (if ecInstsAudit ec3a then "inst-index=ok" else "inst-index=MISMATCH")
+                                                                      in Vunac.Base.Check.bind (obsCheck "vuna.elab.instbodies" (\_ => elabInstanceBodies recover decls classesAll datas1 globals ec3)) (
+                                                                          \pi =>
+                                                                            case pi of
+                                                                              (instDefs0, ec4a) =>
+                                                                                let
+                                                                                  ec4 = obsPure "vuna.elab.dictfix" (\_ => resolveDictGoalsFix globals ec4a)
+                                                                                  instDefs = obsPure "vuna.elab.rezonk" (\_ => rezonkDefs ec4 instDefs0)
+                                                                                  _ = log! "info" "instbodies-done"
+                                                                                in OkC (ElabCore datas1 ec4 defs instDefs globals projSpans)
+                                                                        )
+                                                              )
                                                         )
-                                                  )
-                                        )
-                              )
-                    )
+                                              )
+                                    )
+                          )
+                )
           )
     )
 

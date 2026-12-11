@@ -59,6 +59,7 @@ targetsOfDecl (DFun name pats body sp) =
   [DocTarget (spanStartLine (nodeRefSpan sp)) 1 "decl" name ""]
 targetsOfDecl (DAxiom name ty sp) = [DocTarget (spanStartLine (nodeRefSpan sp)) 1 "decl" name ""]
 targetsOfDecl (DInstance ctxE head methods sp) = []
+targetsOfDecl (DMetric _ _ _) = []
 
 -- | 内部：把 `data` 的构造子展开成成员目标。
 ctorTargets : String -> List Ctor -> List DocTarget

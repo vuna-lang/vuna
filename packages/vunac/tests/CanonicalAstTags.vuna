@@ -151,6 +151,12 @@ case_canonical_ast_tags_enc_DInstance =
   Test.Env.check
     (Test.Expect.expectTrue "enc-DInstance" (encD (DInstance [] (EVar "C" sp) [] sp) == "#7;[0:#0;s1:C[0:") "")
 
+-- | @name canonical-ast-tags/enc-DMetric
+export case_canonical_ast_tags_enc_DMetric : Test.Case.TestFn
+case_canonical_ast_tags_enc_DMetric =
+  Test.Env.check
+    (Test.Expect.expectTrue "enc-DMetric" (encD (DMetric "T" (MetricField "f") sp) == "#8;s1:T#1;s1:f") "")
+
 -- | @name canonical-ast-tags/rt-EVar
 export case_canonical_ast_tags_rt_EVar : Test.Case.TestFn
 case_canonical_ast_tags_rt_EVar =
@@ -267,6 +273,12 @@ export case_canonical_ast_tags_rt_DInstance : Test.Case.TestFn
 case_canonical_ast_tags_rt_DInstance =
   Test.Env.check
     (Test.Expect.expectTrue "rt-DInstance" (rtDecl (DInstance [] (EVar "C" sp) [] sp)) "")
+
+-- | @name canonical-ast-tags/rt-DMetric
+export case_canonical_ast_tags_rt_DMetric : Test.Case.TestFn
+case_canonical_ast_tags_rt_DMetric =
+  Test.Env.check
+    (Test.Expect.expectTrue "rt-DMetric" (rtDecl (DMetric "T" (MetricSum ["a", "b"]) sp)) "")
 
 -- 每个构造子编一遍再解一遍，重新编码必须逐字节相同（span 不进编码，判据是编码相同）。
 rtExpr : Expr -> Bool

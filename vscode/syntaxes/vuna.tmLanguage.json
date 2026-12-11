@@ -597,6 +597,10 @@
           "name": "keyword.declaration.deriving.vuna"
         },
         {
+          "match": "\\bmetric\\b",
+          "name": "keyword.declaration.metric.vuna"
+        },
+        {
           "match": "\\bmacro\\b",
           "name": "keyword.declaration.macro.vuna"
         },

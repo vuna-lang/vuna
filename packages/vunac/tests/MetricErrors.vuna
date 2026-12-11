@@ -1,0 +1,38 @@
+-- metric 声明的语义错误码：重复 / 外部类型 / 坏字段 / 非 data/record 目标。
+module MetricErrors where
+
+import Base
+import Test.Case
+import Test.Env
+import Test.Expect
+import Base.Effect.Core
+import Vunac.Base.Check
+import Vunac.Base.Diagnostic
+import Support.CompilerKit as CompilerKit
+
+-- | @cost slow
+-- | @name metric-errors/codes
+export case_metric_errors_codes : Test.Case.TestFn
+case_metric_errors_codes =
+  do
+    checkCode
+      "metric-duplicate"
+      "TC_MetricDuplicate"
+      "data T = A | B\n\nmetric T = struct\nmetric T = opaque\n"
+    checkCode "metric-foreign" "TC_MetricForeignType" "data T = A | B\n\nmetric U = struct\n"
+    checkCode
+      "metric-bad-field"
+      "TC_MetricBadField"
+      "record P where\n  x : Int\n\nmetric P = field y\n"
+    checkCode
+      "metric-misplaced"
+      "TC_MetricMisplaced"
+      "class C a where\n  m : a\n\nmetric C = struct\n"
+
+checkCode : String -> String -> String -> Eff [TestActionOp, TestEnv] Unit
+checkCode label want source =
+  do
+    res <- CompilerKit.checkSource label source
+    case res of
+      ErrC e => check (expectTrue label (diagCode e == want) (diagText e))
+      OkC ds => check (expectTrue label (mem want (map diagCode ds)) (join "; " (map diagText ds)))

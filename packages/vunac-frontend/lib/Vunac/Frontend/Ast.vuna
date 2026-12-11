@@ -236,6 +236,16 @@ export record Ctor(..) where
 export ctorSpan : Ctor -> Span
 ctorSpan c = nodeRefSpan c.ctorRef
 
+-- | `metric T = ...` 的六种形态（闭合集合）。`field` / `sum` 的名字是 T 的字段；
+-- 语义检查（同模块、字段存在）在 Elab。
+export data MetricKind(..) : Type where
+  MetricStruct : MetricKind
+  MetricField : String -> MetricKind
+  MetricSum : List String -> MetricKind
+  MetricSize : MetricKind
+  MetricIndex : MetricKind
+  MetricOpaque : MetricKind
+
 export data Decl(..) : Type where
   -- `data Name params : kind where`；kind 是索引族的类型表达式（只接受 `Type`）。
   -- `viaField` 后的 `DataKind` 是普通 data / newtype；`DataStyle` 记录 `where` 还是紧凑写法；
@@ -255,6 +265,8 @@ export data Decl(..) : Type where
   -- `supers` 是父类约束（`Functor f => Applicative f` 的前缀），放在参数与方法之间。
   DClass : String -> List ClassParam -> List Expr -> List ClassMethod -> NodeRef -> Decl
   DInstance : List Expr -> Expr -> List Decl -> NodeRef -> Decl
+  -- `metric T = <形态>`：给同模块的类型 T 标注尺寸度量。
+  DMetric : String -> MetricKind -> NodeRef -> Decl
 
 -- 模块头与导出项。
 -- XBare 是裸名导出，XTypeAll 是 `T(..)`，XModule 是 `module B` 整模块重导出。
@@ -473,6 +485,7 @@ declRef (DFun name pats body r) = r
 declRef (DRecord name params fields derivings viaField lin r) = r
 declRef (DClass name params supers methods r) = r
 declRef (DInstance ctxE head methods r) = r
+declRef (DMetric name kind r) = r
 
 export declSpan : Decl -> Span
 declSpan d = nodeRefSpan (declRef d)
@@ -565,6 +578,7 @@ declCtorArity name (d :: rest) =
     DFun name _pats _body _sp => declCtorArity name rest
     DClass _tname _params _supers _methods _sp => declCtorArity name rest
     DInstance _ctxE _head _methods _sp => declCtorArity name rest
+    DMetric _name _kind _sp => declCtorArity name rest
 
 export declNames : Decl -> List String
 declNames (DFun name pats body _) = [name]
@@ -575,6 +589,7 @@ declNames (DData dname params kind ctors derivings viaField dataKind style lin _
 declNames (DRecord dname params fields derivings viaField lin _) = [dname]
 declNames (DClass tname params supers methods _) = map classMethodName methods
 declNames (DInstance ctxE head methods _) = []
+declNames (DMetric _name _kind _sp) = []
 
 -- 顶层可见名字（把 data / record / class 的**类型名**也算进来）。
 -- Loader 用它判断「是不是本模块声明的名字」；DT 的类型名可以在值层位置出现
@@ -591,6 +606,7 @@ declAllNames (DFun name pats body _) = [name]
 declAllNames (DAxiom name ty _) = [name]
 declAllNames (DSig name ctx ty _) = [name]
 declAllNames (DInstance ctxE head methods _) = []
+declAllNames (DMetric _name _kind _sp) = []
 
 _declCtors : Decl -> List String
 _declCtors (DData dname params kind ctors derivings viaField dataKind style lin _) =
@@ -601,6 +617,7 @@ _declCtors (DFun name pats body _) = []
 _declCtors (DAxiom name ty _) = []
 _declCtors (DSig name ctx ty _) = []
 _declCtors (DInstance ctxE head methods _) = []
+_declCtors (DMetric _name _kind _sp) = []
 
 export ctorsOf : List Decl -> List String
 ctorsOf decls = concatMap _declCtors decls
@@ -613,6 +630,7 @@ declTypeNames (DFun name pats body _) = []
 declTypeNames (DAxiom name ty _) = []
 declTypeNames (DSig name ctx ty _) = []
 declTypeNames (DInstance ctxE head methods _) = []
+declTypeNames (DMetric _name _kind _sp) = []
 
 export typeNamesOf : List Decl -> List String
 typeNamesOf decls = concatMap declTypeNames decls
@@ -625,3 +643,4 @@ declDerivings (DSig name ctx ty _) = []
 declDerivings (DFun name pats body _) = []
 declDerivings (DClass name params supers methods _) = []
 declDerivings (DInstance ctxE head methods _) = []
+declDerivings (DMetric _name _kind _sp) = []

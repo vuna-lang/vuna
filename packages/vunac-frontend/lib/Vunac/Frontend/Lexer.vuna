@@ -231,6 +231,8 @@ isKeyword s =
     || s
     == "deriving"
     || s
+    == "metric"
+    || s
     == "macro"
     || s
     == "do" || s == "perform" || s == "handle" || s == "infixl" || s == "infixr" || s == "infix"

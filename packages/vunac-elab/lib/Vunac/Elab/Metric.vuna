@@ -1,0 +1,96 @@
+-- Vunac.Elab.Metric：metric 声明的语义校验。
+--
+-- 每个 metric 必须指向本模块的 data / record / newtype；同一类型只能有一个 metric；
+-- `field` / `sum` 的字段必须真实存在。`opaque` 也允许落在本模块的类型层 axiom 上。
+module Vunac.Elab.Metric where
+
+import Base
+import Base.Container.HashMap as HashMap
+import Vunac.Base.Check
+import Vunac.Base.ErrorCatalog
+import Vunac.Frontend.Ast
+import Vunac.Frontend.Name
+import Vunac.Elab.Records
+
+-- | 校验一个模块的全部 `metric` 声明；返回校验通过的声明数（观测计数用）。
+export checkMetrics : List RecordMeta -> List Decl -> Check Int
+checkMetrics records decls = checkMetricsGo decls decls records (HashMap.fromList []) 0
+
+checkMetricsGo : List Decl -> List Decl -> List RecordMeta -> HashMap String Bool -> Int -> Check Int
+checkMetricsGo [] _allDecls _records _seen n = OkC n
+checkMetricsGo ((DMetric name kind sp) :: rest) allDecls records seen n =
+  if HashMap.member name seen then
+    tcErr1 (nodeRefSpan sp) (MetricDuplicate name) name
+  else
+    case recordOfName name records of
+      Just rm =>
+        case missingMetricField kind rm of
+          Nothing => checkMetricsGo rest allDecls records (HashMap.insert name True seen) (n + 1)
+          Just bad => tcErr2 (nodeRefSpan sp) (MetricBadField name bad) name bad
+      Nothing =>
+        if isDataName name allDecls then
+          case fieldOnNonRecord kind of
+            Nothing => checkMetricsGo rest allDecls records (HashMap.insert name True seen) (n + 1)
+            Just bad => tcErr2 (nodeRefSpan sp) (MetricBadField name bad) name bad
+        else if isAxiomName name allDecls then if kindIsOpaque kind then checkMetricsGo rest allDecls records (HashMap.insert name True seen) (n + 1) else tcErr1 (nodeRefSpan sp) (MetricMisplaced name) name else if isLocalTypeName name allDecls then tcErr1 (nodeRefSpan sp) (MetricMisplaced name) name else tcErr1 (nodeRefSpan sp) (MetricForeignType name) name
+checkMetricsGo (_ :: rest) allDecls records seen n = checkMetricsGo rest allDecls records seen n
+
+kindIsOpaque : MetricKind -> Bool
+kindIsOpaque MetricOpaque = True
+kindIsOpaque _ = False
+
+-- | `field` / `sum` 在 record 上：第一个不存在的字段。
+missingMetricField : MetricKind -> RecordMeta -> Maybe String
+missingMetricField (MetricField f) rm = if recordHasField f rm then Nothing else Just f
+missingMetricField (MetricSum fs) rm = firstMissingSum fs rm
+missingMetricField _ _rm = Nothing
+
+firstMissingSum : List String -> RecordMeta -> Maybe String
+firstMissingSum [] _rm = Nothing
+firstMissingSum (f :: rest) rm = if recordHasField f rm then firstMissingSum rest rm else Just f
+
+recordHasField : String -> RecordMeta -> Bool
+recordHasField f rm = memName f (map recordFieldName rm.recordMetaFields)
+
+-- | `field` / `sum` 落在非 record 上：第一个字段就是坏字段（data/newtype 没有命名字段表）。
+fieldOnNonRecord : MetricKind -> Maybe String
+fieldOnNonRecord (MetricField f) = Just f
+fieldOnNonRecord (MetricSum []) = Just ""
+fieldOnNonRecord (MetricSum (f :: _rest)) = Just f
+fieldOnNonRecord _ = Nothing
+
+-- | 本模块的 data / record / newtype 类型名。
+isDataName : String -> List Decl -> Bool
+isDataName name decls = anyNamed name (filter isDataDecl decls)
+
+isDataDecl : Decl -> Bool
+isDataDecl (DData _ _ _ _ _ _ _ _ _ _) = True
+isDataDecl (DRecord _ _ _ _ _ _ _) = True
+isDataDecl _ = False
+
+-- | 本模块的类型层 axiom（`opaque` 允许落在它上面）。
+isAxiomName : String -> List Decl -> Bool
+isAxiomName name decls = anyAxiomNamed name decls
+
+anyAxiomNamed : String -> List Decl -> Bool
+anyAxiomNamed _name [] = False
+anyAxiomNamed name ((DAxiom n _ _) :: rest) = if n == name then True else anyAxiomNamed name rest
+anyAxiomNamed name (_ :: rest) = anyAxiomNamed name rest
+
+-- | 本模块声明过这个名字（类型层）：data / record / class。
+isLocalTypeName : String -> List Decl -> Bool
+isLocalTypeName name decls = memName name (typeNamesOf decls)
+
+anyNamed : String -> List Decl -> Bool
+anyNamed _name [] = False
+anyNamed name (d :: rest) = if declHasName name d then True else anyNamed name rest
+
+declHasName : String -> Decl -> Bool
+declHasName name (DData n _ _ _ _ _ _ _ _ _) = n == name
+declHasName name (DRecord n _ _ _ _ _ _) = n == name
+declHasName _ _ = False
+
+recordOfName : String -> List RecordMeta -> Maybe RecordMeta
+recordOfName _name [] = Nothing
+recordOfName name (rm :: rest) =
+  if rm.recordMetaName == name then Just rm else recordOfName name rest

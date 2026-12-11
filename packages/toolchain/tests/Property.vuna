@@ -23,7 +23,8 @@ declTemplates =
     "v : Int\nv = case 1 of\n  0 => 1\n  _ => 2",
     "data Color : Type where\n  Red : Color\n  Blue : Color",
     "pair : (Int, String)\npair = (1, \"a\")",
-    "v : Int -> Int\nv x = if x == 0 then 1 else x"
+    "v : Int -> Int\nv x = if x == 0 then 1 else x",
+    "record P where\n  x : Int\n  y : Int\n\nmetric P = sum x y"
   ]
 
 declGen : Gen String

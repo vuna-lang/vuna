@@ -186,6 +186,7 @@ findOwnData name (d :: rest) =
     DSig _ _ _ _ => findOwnData name rest
     DFun _ _ _ _ => findOwnData name rest
     DInstance _ _ _ _ => findOwnData name rest
+    DMetric _ _ _ => findOwnData name rest
 
 findOwnFn : String -> List Decl -> Maybe String
 findOwnFn name [] = Nothing
@@ -199,6 +200,7 @@ findOwnFn name (d :: rest) =
     DRecord _ _ _ _ _ _ _ => findOwnFn name rest
     DClass _ _ _ _ _ => findOwnFn name rest
     DInstance _ _ _ _ => findOwnFn name rest
+    DMetric _ _ _ => findOwnFn name rest
 
 -- | 类型级 axiom：kind 以 `Type` 结尾（如 `Eff : Row -> Type -> Type`）。
 -- 这类名字在**类型位置**是类型构造子，导出条目必须记成 `"type"`（与 data/record
@@ -250,6 +252,7 @@ findOwnCtorNames name (d :: rest) =
     DSig _ _ _ _ => findOwnCtorNames name rest
     DFun _ _ _ _ => findOwnCtorNames name rest
     DInstance _ _ _ _ => findOwnCtorNames name rest
+    DMetric _ _ _ => findOwnCtorNames name rest
 
 -- record / class 的「构造子」条目：target = parent（构造子名 = 类型名 / 方法名）。
 ownCtorEntries : String -> String -> List String -> List ExportEntry
@@ -296,6 +299,7 @@ ownTypeEntries all prefix (d :: rest) name =
     DSig _ _ _ _ => ownTypeEntries all prefix rest name
     DFun _ _ _ _ => ownTypeEntries all prefix rest name
     DInstance _ _ _ _ => ownTypeEntries all prefix rest name
+    DMetric _ _ _ => ownTypeEntries all prefix rest name
 
 -- 选择器作为 record 类型接口的一部分导出：`kind = "val"`，`parent` 是记录的 canonical 名。
 ownSelectorEntries : String -> List Decl -> String -> List ExportEntry
@@ -412,6 +416,7 @@ ownCtorEntriesNamed prefix name (d :: rest) =
     DSig _ _ _ _ => ownCtorEntriesNamed prefix name rest
     DFun _ _ _ _ => ownCtorEntriesNamed prefix name rest
     DInstance _ _ _ _ => ownCtorEntriesNamed prefix name rest
+    DMetric _ _ _ => ownCtorEntriesNamed prefix name rest
 
 -- 裸类型导出（`export R`）也要带上 R 生成的选择器：record 类型导出即导出它的字段接口。
 -- 非 record / 非本模块类型时 `ownSelectorEntries` 为空。
@@ -1688,6 +1693,7 @@ definedNamesOfDecl (DData dname params kind ctors derivings viaField dataKind st
 definedNamesOfDecl (DRecord dname params fields derivings viaField lin sp) = [dname]
 definedNamesOfDecl (DClass tname params supers methods sp) = tname :: classMethodNames methods
 definedNamesOfDecl (DInstance ctxE head methods sp) = []
+definedNamesOfDecl (DMetric _ _ _) = []
 definedNamesOfDecl (DSig name ctx ty sp) = [name]
 definedNamesOfDecl (DAxiom name ty sp) = [name]
 definedNamesOfDecl (DFun name pats body sp) = [name]
@@ -1785,6 +1791,7 @@ declRefTbl pred decls =
 declExtraNames : Decl -> List String
 declExtraNames (DData _ _ _ _ derivings _ _ _ _ _) = derivings
 declExtraNames (DRecord _ _ _ derivings _ _ _) = derivings
+declExtraNames (DMetric name _ _) = [name]
 declExtraNames _ = []
 
 exprRefStepWith : (a -> String -> a) -> a -> Expr -> a

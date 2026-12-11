@@ -415,6 +415,7 @@ definedNames (d :: rest) =
     DRecord _ _ _ _ _ _ _ => definedNames rest
     DClass _ _ _ _ _ => definedNames rest
     DInstance _ _ _ _ => definedNames rest
+    DMetric _ _ _ => definedNames rest
 
 -- 与某文件同源的顶层定义名（`Span` 的文件相同）。入口文件的顶层名没有模块前缀，
 -- 实例 head 里的同名裸小写名因此按全局解析、不当作 tele 变量；模块文件的顶层名
