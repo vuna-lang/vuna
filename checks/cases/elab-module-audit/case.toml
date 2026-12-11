@@ -1,0 +1,12 @@
+[case]
+name = "elab-module-audit"
+cost = "fast"
+tags = ["kind:static", "always"]
+weight = 30
+requires = ["seed"]
+description = "模块级精化与整程序精化产物一致（ElabUnit 前提）"
+
+[[observe]]
+exec = ["sh", "checks/elab-module-audit.sh", "$OUT"]
+merge = true
+exit = 0
