@@ -62,7 +62,7 @@ description = "`vuna check .` 自检"
 root = "repo"
 
 [[observe]]
-exec = ["sh", "checks/vuna-typecheck.sh", "$OUT"]
+exec = ["$VUNA", "check", "--lib", "--app", "--deny-warnings", "."]
 merge = true
 exit = 0
 ```
