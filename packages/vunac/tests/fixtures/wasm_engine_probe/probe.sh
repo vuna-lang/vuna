@@ -2,7 +2,7 @@
 # 引擎支持矩阵探针（suite case 用）。
 #
 # 用法：sh probe.sh <path-to-vuna>
-#   环境：VUNA_BASE（vuna-base 目录，默认 <repo>/base）
+#   环境：VUNA_BASE（vuna-base 目录，默认 <repo>/packages/base）
 #
 # 事实口径：产物用显式效应机器（`@ir@m@*`），不含 wasm stack-switching 类型与指令，
 # 所以纯程序、内建宿主效应、用户自定义 handler 在引擎默认配置下都直接可编译。
@@ -31,8 +31,8 @@ VUNA=$(abs_path "$1")
 }
 
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-REPO=$(CDPATH= cd -- "$HERE/../../../.." && pwd)
-VUNA_BASE=${VUNA_BASE:-$REPO/base}
+ROOT=${VUNA_SUITE_ROOT:-$(CDPATH= cd -- "$HERE/../../../../.." && pwd)}
+VUNA_BASE=${VUNA_BASE:-$ROOT/packages/base}
 VUNA_BASE=$(abs_path "$VUNA_BASE")
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/wprobe.XXXXXX") || exit 1
