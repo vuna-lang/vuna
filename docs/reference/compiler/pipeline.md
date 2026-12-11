@@ -1,6 +1,6 @@
 # 编译链与层职责
 
-本页覆盖 `packages/vunac/`（模块 `Vunac.*`）的编译流水线：层的顺序与职责、每层入口符号、
+本页覆盖编译器各层包（`vunac-frontend` / `vunac-core` / `vunac-loader` / `vunac-elab` / `vunac-lowering` / `vunac-native` / `vunac`）的编译流水线：层的顺序与职责、每层入口符号、
 `check` / `compile` 走哪段，以及 Core → IR → 后端的边界。逐模块签名与行数用
 `vuna-dev api` / `vuna-dev map find` 查，不在这里手写。精化器内部规则见
 [elaboration.md](elaboration.md)，IR 与后端契约见 [ir.md](ir.md) 与
@@ -18,19 +18,18 @@
  → Driver       装配 / 输出模型 / 缓存 / 后端分派 / 编译器 CLI
 ```
 
-代码按**目录即层**组织：层名 = 模块前缀，依赖方向由 `packages/vunac/vuna.toml` 的
-`[layers]` 声明、由 `Loader.Layers` 在 import 时强制（越层报 `LD_LayerViolation`；
-语义见 [../tooling/packages.md](../tooling/packages.md)「层约束」）。本包模块全部在 `[export]` 里，
-没有内部模块，消费方直接 import 具体子模块。native 后端内建在 `vunac` 里，
-wasm 后端插件在 `packages/target-wasm`，native 后端在
-`packages/vunac/lib/Vuna/Target/Native/`；三者都只消费 `vuna-ir`。
+代码按**消费者边界**拆包：每层一个包，包间依赖由各包 `vuna.toml` 的 `[dependencies]`
+声明、由 loader 在 import 时强制；包内方向用 `[layers]`（越层报 `LD_LayerViolation`；
+语义见 [../tooling/packages.md](../tooling/packages.md)「层约束」）。各包模块全部在 `[export]` 里，
+没有内部模块，消费方直接 import 具体子模块。native 后端在 `packages/vunac-native`，
+wasm 后端插件在 `packages/target-wasm`；两者都只消费 `vuna-ir`。
 
 ## 各层职责与入口
 
 | 层 | 职责 | 入口符号 |
 | --- | --- | --- |
 | Frontend | 字符游标与 token、带 trivia 的无损 CST（`renderCst` 可逐字节还原）、offside layout parser 同时产出 AST 与建树事件、`vuna.toml` 语义模型、包图与文件级包上下文、AST / 包内容的规范编码 | `Frontend.Parser.parseSource` / `parseSourceDetailed` / `parseHeaderTokens`、`Frontend.Packages.Pkg.contextForFile`、`Frontend.Canonical.*` |
-| Loader | 模块根与 import 边、flatten（`Core` 恒可见，`Base` 必须显式 import）、内置宏展开、按可见表重排 fixity、把完全应用的 `$` / `|>` 还原成普通应用、名字解析、符号选择器生成、内容地址与编译器身份、层约束检查 | `Loader.Load.loadProject` / `loadProjectModules` / `loadProjectSource`、`Loader.Resolve.resolveProgram`、`Loader.Expand.expandDecls`、`Loader.Fixity.reorderProgram`、`Loader.ContentAddress.addrOf`、`Loader.CompilerId.compilerIdOf` |
+| Loader | 模块根与 import 边、flatten（`Core` 恒可见，`Base` 必须显式 import）、内置宏展开、按可见表重排 fixity、把完全应用的 `$` / `|>` 还原成普通应用、名字解析、符号选择器生成、内容地址与编译器身份、层约束检查 | `Loader.Load.loadProject` / `loadProjectModules` / `loadProjectSource`、`Loader.Resolve.resolveProgram`、`Loader.Expand.expandDecls`、`Frontend.Fixity.reorderProgram`、`Loader.ContentAddress.addrOf`、`Loader.CompilerId.compilerIdOf` |
 | Core | `Term` / `Value` / `Rig` / `Level` / `Sols` 的唯一数据定义；beta 求值、delta 展开、内建归约、quote / normalize；定义性相等与元变量求解；Core 规范编码 | `Core.Eval.eval` / `force` / `normalize` / `quote`、`Core.Conv.conv` / `solveMeta` |
 | Elab | 签名量化与约束拆分、data / record / class / instance / deriving 精化、双向 term 检查、case 索引合一与覆盖性、实例搜索、终止性、整程序用量检查 | `Elab.Driver.elabProgramFull` / `elabProgramFullWithAux` / `goalsOfProgram`、`Elab.Term.inferE` / `checkE`、`Elab.Case` / `Elab.Match` / `Elab.Data` / `Elab.Class` / `Elab.Termination` |
 | Lowering | **Core 的唯一消费者**：擦除（binder / 实参 / 分支）、表示决策（record 字段表、newtype、构造子对齐与不透明 cast、Nat 降级）、形态判定（内建饱和内联、`++` 展平）、入口分类（动作 vs 值、展示函数、宿主 handler）；Core 侧程序级检查 | `Lowering.Program.lowerUnitOf` / `lowerProgramOf` / `lowerEntryOf`、`checkProgramOf` / `checkProgramCodegenOf`、`Lowering.ErasedView.eraseTerm`、`Lowering.Checks.*` |
@@ -119,8 +118,8 @@ effect 路径选择、CAF 序、形参区间）只能随整程序产物缓存；
 | 新增内建 / 原语 | `Vunac.Base.Intrinsics`（语义真源）+ `Ir.RuntimeContract`（契约名 / 桥接标记）+ 各后端运行时表（OCaml `Target.Ocaml.RuntimeSym`、wasm `Wasm.Runtime`、native `Native.Runtime`）；漏一处在下一次 check 报内部错 |
 | 新增 IR 节点 | `Ir.Model` + 全部显式遍历表（`irChildren` / `irSizeChildren` / 结果类型 / 作用域校验 / 三张收集表，均不用 `_` 兜底）+ `Ir.Validate` + `Ir.Codec` + 三个后端 |
 | 新增诊断码 | 对应 `Base.ErrorCatalog` 域枚举（构造子携带模板）→ 码映射 / 模板穷尽匹配 → 结构化夹具与 `checks/data/diag-*` 登记，见 [diagnostics.md](diagnostics.md) |
-| 改 seed 闭包（compiler / base / compiler-base / ir / native 后端） | 同一 PR 内轮换 `seed-native/`，见 [bootstrap.md](bootstrap.md) |
-| 改 `packages/vunac/` 源码 | 先确认旧种子能编译新源码；要用新语法时先以旧语法落地、rotate、再用新语法 |
+| 改 seed 闭包（`vunac*` / `compiler-base` / `ir` / `base` / `core`） | 同一 PR 内轮换 `seed-native/`，见 [bootstrap.md](bootstrap.md) |
+| 改 `packages/vunac*/` 源码 | 先确认旧种子能编译新源码；要用新语法时先以旧语法落地、rotate、再用新语法 |
 
 ## 相关阅读
 

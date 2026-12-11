@@ -114,11 +114,12 @@ dependencyHashes ctx =
 -- ---------------------------------------------------------------
 -- 编译器身份的归属与产物里的 `build-id`
 -- ---------------------------------------------------------------
--- 身份属于**编译器闭包**，不属于打包它的 CLI：本包模块含 `compilerClosureModule` 的包按
--- 源闭包定址（与谁构建它无关），其余包继承构建它的编译器身份。因此改 `lib/` 不会让
--- 编译器缓存换代，改 `compiler/` 会；同源跨目录、重建同源也一致。
+-- 身份属于**编译器闭包**，不属于打包它的 CLI：含编译器驱动标记模块的包按
+-- 「本包源闭包 + 依赖身份摘要」定址（与谁构建它无关），其余包继承构建它的编译器身份。
+-- 因此改驱动层会换编译器缓存，改被依赖层会经依赖身份换同一份摘要；同源跨目录、
+-- 重建同源也一致。
 compilerClosureModule : String
-compilerClosureModule = "Vunac.Loader.CompilerId"
+compilerClosureModule = "Vunac.Driver.Target"
 
 -- | 构建产物要写进 `build-id` 的身份。
 export buildIdForEff : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> Eff r String

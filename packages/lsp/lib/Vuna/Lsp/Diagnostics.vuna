@@ -47,7 +47,7 @@ import Vunac.Frontend.Packages.Pkg
 import Vunac.Loader.Modules
 import Vuna.Toolkit.SourceScan
 import Vuna.Toolkit.FixityCache
-import Vunac.Loader.Fixity
+import Vunac.Frontend.Fixity
 import Vunac.Loader.ClosureGraph
 import Vunac.Loader.Load as Flatten
 import Vuna.Json

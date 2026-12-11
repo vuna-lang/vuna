@@ -299,7 +299,7 @@ main = twice! 21
 ## 模块系统
 
 - **文件 = 模块**，加载语义由**包上下文**唯一决定：文件向上找最近的 `vuna.toml`，可用模块根
-  = 该包 `lib/` + 依赖闭包各包的 `lib/`，`packages/vunac/lib/Vunac/Frontend/Parser.vuna`
+  = 该包 `lib/` + 依赖闭包各包的 `lib/`，`packages/vunac-frontend/lib/Vunac/Frontend/Parser.vuna`
   ⇔ 模块 `Vunac.Frontend.Parser`。
 - **无 manifest 的文件只有 base 上下文**：base 由 `VUNA_BASE` 覆盖，否则按可执行文件相对
   布局探测 `<exeDir>/base` 到 `<exeDir>/../../../base`，都找不到时明确报错；这类 ad-hoc
@@ -439,16 +439,22 @@ main = twice! 21
 命名契约约束**包 → 模块根、模块名、类型名、跨包同名**四件事；新增包或新增公开模块前先核对。
 
 **包拥有唯一模块根**：模块名由路径决定；每个包必须把所有 `[export].modules` 放在自己的根
-下，跨包只通过依赖包的根引用。一个根只能属于一个包。
+下，跨包只通过依赖包的根引用。一个模块名只能属于一个包；层包可以共享顶层前缀（如
+`Vunac.Frontend.*` 在 `vunac-frontend`，`Vunac.Driver.*` 在 `vunac`）。
 
 | 目录 | `[package] name` | 模块根 |
 |---|---|---|
 | `packages/core` | `core` | `Core` |
 | `packages/base` | `vuna-base` | `Base.*` |
-| `packages/vunac` | `vunac` | `Vunac.*` |
-| `packages/compiler-base` | `vunac-base` | `Vunac.Base.*` |
+| `packages/vunac-frontend` | `vunac-frontend` | `Vunac.Frontend.*` |
+| `packages/vunac-core` | `vunac-core` | `Vunac.Core.*` |
+| `packages/vunac-loader` | `vunac-loader` | `Vunac.Loader.*` |
+| `packages/vunac-elab` | `vunac-elab` | `Vunac.Elab.*` |
+| `packages/vunac-lowering` | `vunac-lowering` | `Vunac.Lowering.*` |
+| `packages/vunac` | `vunac` | `Vunac.Driver.*` / `Vunac.Builtin.CoreState` |
+| `packages/compiler-base` | `vunac-base` | `Vunac.Base.*` / `Vunac.Builtin` |
 | `packages/ir` | `vuna-ir` | `Vuna.Ir.*` |
-| `packages/vunac/lib/Vuna/Target/Native` | `vunac`（lib 内，跨包导出） | `Vuna.Target.Native.*` |
+| `packages/vunac-native` | `vunac-native` | `Vuna.Target.Native.*` |
 | `packages/target-wasm` | `vuna-target-wasm` | `Vuna.Target.Wasm.*` |
 | `packages/cli` | `vuna` | `Vuna.Cli.*`（入口独占） |
 | `packages/toolchain` | `vuna-toolchain` | `Vuna.Toolchain.*` |

@@ -34,7 +34,7 @@ imports_of() {
 }
 
 # 规则 3：Lowering 存在且是唯一的 Core 消费者。
-LOWER=packages/vunac/lib/Vunac/Lowering/Program.vuna
+LOWER=packages/vunac-lowering/lib/Vunac/Lowering/Program.vuna
 if [ ! -f "$LOWER" ]; then
   echo "ir-boundary: missing $LOWER (Core -> IR lowering must exist)"
   fail=$((fail + 1))
@@ -62,8 +62,8 @@ done
 for f in \
   packages/ir/lib/Vuna/Ir/Model.vuna \
   packages/ir/lib/Vuna/Ir/RuntimeContract.vuna \
-  packages/vunac/lib/Vunac/Lowering/Program.vuna \
-  packages/vunac/lib/Vuna/Target/Native/Module.vuna
+  packages/vunac-lowering/lib/Vunac/Lowering/Program.vuna \
+  packages/vunac-native/lib/Vuna/Target/Native/Module.vuna
 do
   [ -f "$f" ] || continue
   if grep -nE '\bIrRuntime\b|\bIrBridge\b' "$f"; then
@@ -110,7 +110,7 @@ if [ -f "$LOWER" ] && ! imports_of "$LOWER" | grep -qE '^Vuna\.Ir\.(RuntimeContr
 fi
 
 # 规则 9（native 后端）：`Native.Module` 必须消费 IR。
-NATIVE_MODULE=packages/vunac/lib/Vuna/Target/Native/Module.vuna
+NATIVE_MODULE=packages/vunac-native/lib/Vuna/Target/Native/Module.vuna
 if [ -f "$NATIVE_MODULE" ]; then
   if ! imports_of "$NATIVE_MODULE" | grep -qE '^Vuna\.Ir(\.|$)'; then
     echo "ir-boundary: $NATIVE_MODULE does not import Vuna.Ir (native backend must consume IR)"

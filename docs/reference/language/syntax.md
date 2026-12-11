@@ -18,7 +18,7 @@
   载荷），不重读 token，也没有第二套文法。编译器路径（`parseSource`）只取 AST、不建主树。
 - **表面语法只活到 `Frontend.Ast`**：括号 / 中缀 / section 在 parser 里就降级成普通
   `EVar` / `EApp` / 单 binder λ；section 的书写形态记在 `Frontend.Cst.surfaceSections`，
-  `Loader.Fixity` 只按 fixity 重排并折叠立即应用，Elab 的输入里没有 section 构造子。
+  `Frontend.Fixity` 只按 fixity 重排并折叠立即应用，Elab 的输入里没有 section 构造子。
 - **纯书写形式不建 AST 节点**：括号（层数）与「哪些 token 是括号」由 parser 的建树事件
   按节点 id 记录在 `Frontend.Cst` 里；反引号链步同理（名字是普通标识符，形状认不出）。
   Fmt 打印与 fixity 重排的括号边界都读这份表面形状。
@@ -74,9 +74,9 @@
 | 应用 | `f a b` | `EApp` | `Frontend.Parser` |
 | 实例名覆盖（应用） | `f@audit x` | `f (@vuna@inst@arg audit) x`，在第一个隐式 String binder 处消费 | `Frontend.Parser`、`Elab.Term.Impl` |
 | 行条目实例名（后置） | `e @audit` | `@vuna@row@at` 编码，行展开期使用 | `Frontend.Parser`、`Elab.Term.Impl` |
-| 中缀 | `a + b` / `` a `f` b `` | parser 直接降级成 `EApp (EVar op) [l, r]`（源码顺序、右嵌套）；Loader 按可见 fixity 重排；未知符号运算符报错 | `Loader.Fixity`、[operators.md](operators.md) |
-| section | `(+)` / `(+ e)` / `(e +)` | `EVar op` / lambda；直接应用 `(+ e) a` 折叠成 `a + e` | `Loader.Fixity` |
-| `>>` | `a >> b` | `(>>=) a (\_ => b)`（用调用点可见的 `>>=`） | `Loader.Fixity.infixTerm` |
+| 中缀 | `a + b` / `` a `f` b `` | parser 直接降级成 `EApp (EVar op) [l, r]`（源码顺序、右嵌套）；Loader 按可见 fixity 重排；未知符号运算符报错 | `Frontend.Fixity`、[operators.md](operators.md) |
+| section | `(+)` / `(+ e)` / `(e +)` | `EVar op` / lambda；直接应用 `(+ e) a` 折叠成 `a + e` | `Frontend.Fixity` |
+| `>>` | `a >> b` | `(>>=) a (\_ => b)`（用调用点可见的 `>>=`） | `Frontend.Fixity.infixTerm` |
 | 一元负号 | `-1` / `-e` | 负字面量 / `negate e` | `Frontend.Parser` |
 | `if` | `if c then a else b` | `TIf`（三段必写） | `Elab.Term.Impl` |
 | `case` | `case e of pat => body` | `Elab.Match` 模式矩阵；字面量分支降成 `if` 链；单 scrutinee | `Elab.Match`、[language.md](language.md) |

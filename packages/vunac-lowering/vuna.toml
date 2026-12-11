@@ -1,0 +1,21 @@
+# vunac-lowering：Core → IR。
+
+[package]
+name = "vunac-lowering"
+
+[dependencies]
+vuna-base = "../base"
+vunac-base = "../compiler-base"
+vuna-ir = "../ir"
+vunac-core = "../vunac-core"
+vunac-elab = "../vunac-elab"
+
+[export]
+modules = [
+  "Vunac.Lowering.Checks",
+  "Vunac.Lowering.Context",
+  "Vunac.Lowering.Entry",
+  "Vunac.Lowering.ErasedView",
+  "Vunac.Lowering.Program",
+  "Vunac.Lowering.TypeRender",
+]

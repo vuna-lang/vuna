@@ -4,7 +4,7 @@ module FixityInstanceBody where
 
 import Vunac.Frontend.Cst
 import Vunac.Frontend.Ast
-import Vunac.Loader.Fixity
+import Vunac.Frontend.Fixity
 import Vunac.Base.Check
 import Base
 import Base.Effect.Core

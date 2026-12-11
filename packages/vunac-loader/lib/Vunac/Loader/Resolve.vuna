@@ -87,7 +87,7 @@ isBuiltinName name =
 isDtBuiltinName : String -> Bool
 isDtBuiltinName name = memName name dtBuiltinNames
 
--- 运算符别名替换与中缀重排已由 `Loader.Fixity` 在 resolve **之前**完成
+-- 运算符别名替换与中缀重排已由 `Frontend.Fixity` 在 resolve **之前**完成
 -- （`==` 等已变成 `eq` 等名字），这里没有运算符别名表。
 -- class 在库里定义，缺 import 是最常见的错误来源。除了常规的
 -- unbound/unknown 诊断，再给一条可操作提示（单文件 / 未 import 的场景）。
@@ -1120,7 +1120,7 @@ resolveExprRaw fuel modules label prefix ns imports scope expr =
       EVar name sp => if isHoleName name then OkC (EVar name sp) else if startsWith "!" name && strLength name > 1 then hiddenRef name sp else if isMacroRefName name then OkC (EVar (macroRefTarget name) sp) else if isMacroSyntaxName name then icInternal "unexpanded macro invocation ${name}" else if isInternalSyntaxName name then if isAllowedInternalName ns prefix name then OkC (EVar name sp) else onErrDiag (withFallbackSpan (nodeRefSpan sp)) (rnNoLoc1 (UnknownVariable name) name) else if containsDot name then resolveDottedExpr modules label prefix ns imports scope name sp else Vunac.Base.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveGlobal modules label prefix ns imports scope name)) (\n => checkDebugConstruct ns.nsRelease sp name n scope)
       -- 内置宏标记必须在 `Loader.Expand` 里展开；走到这里说明展开漏了（internal error，
       -- 不静默透传成普通内部名）。
-      -- section 必须在 Loader.Fixity 重排里消除（严格执行契约「rename 后不存在」），
+      -- section 必须在 Frontend.Fixity 重排里消除（严格执行契约「rename 后不存在」），
       -- 走到这里说明重排漏了，显式 internal error 不静默透传。
       EInt n sp => OkC (EInt n sp)
       EStr s sp => OkC (EStr s sp)

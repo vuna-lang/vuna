@@ -79,8 +79,8 @@ Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户�
 7. **唯一路径**：语言夹具、纯测试求值、包构建与 seed 全部走 DT（精化 + 擦除
    codegen，`vuna check --lib --app .` 也是 DT 自检）；没有可切换的检查器，也没有第二套 codegen；
 8. 编译器自检通过：`vuna check --lib --app .` 必须能检查自身源码（`checks.vuna-typecheck`）。
-9. **包内层方向**：`packages/vunac/` 的层依赖由 `packages/vunac/vuna.toml` 的 `[layers]` 声明、由 loader
-   在 import 时强制（越层报 `LD_LayerViolation`，语义见
+9. **包依赖方向**：层与层的依赖由各包 `vuna.toml` 的 `[dependencies]` 声明、由 loader
+   在 import 时强制；包内方向由 `[layers]` 声明（越层报 `LD_LayerViolation`，语义见
    [packages.md](docs/reference/tooling/packages.md)「层约束」）；`checks.ir-boundary` 只保留
    「必须 import 某模块」的正向断言与 IR 形状断言。
 10. **闭合集合用闭合类型**：符号集 / 码集 / 规则集这类**闭合清单**必须是 enum（需要遍历时
@@ -175,10 +175,15 @@ nix run .#vuna -- map find <Module.name> # 定位符号；另有 map impact / ap
 
 ## 目录速览
 
-`packages/vunac/` = 编译器包（`Vunac.*`，入口 `app/Main.vuna`，**进 seed**）；`packages/compiler-base/` =
-编译器与 IR 共用的最低层（`Vunac.Base.*`：位置 / 诊断 / 编码原语 / 摘要 / 落盘 / 内建符号表，**进 seed**）；
+`packages/vunac/` = 编译器驱动与入口（`Vunac.Driver.*` / `app/Main.vuna`，**进 seed**）；
+`packages/vunac-frontend/` = 词法 / 语法 / TOML / manifest / 包图；`packages/vunac-core/` =
+Core 项与求值；`packages/vunac-loader/` = 模块图 / 名字解析 / flatten；`packages/vunac-elab/` =
+双向精化；`packages/vunac-lowering/` = Core → IR；这些包与编译器驱动一起**进 seed**。
+`packages/compiler-base/` =
+编译器与 IR 共用的最低层（`Vunac.Base.*`：位置 / 诊断 / 编码原语 / 摘要 / 落盘 / 内建符号表，
+`Vunac.Builtin` 名字表，**进 seed**）；
 `packages/ir/` = 擦除后 IR 库 `vuna-ir`（`Vuna.Ir.*`：形状 / SCC / 运行时契约 / 校验 / 表示 / 变换 / **跨进程 codec**，
-**进 seed**；编译器与后端插件都依赖它）；`packages/vunac/lib/Vuna/Target/Native/` = native 后端（`Vuna.Target.Native.*`，**进 seed**：
+**进 seed**；编译器与后端插件都依赖它）；`packages/vunac-native/` = native 后端（`Vuna.Target.Native.*`，**进 seed**：
 `--target native` 在进程内完成，不再有单独的后端插件）；`packages/target-wasm/` = wasm 后端插件
 （`Vuna.Target.Wasm.*`，**不进 seed**：编译器按 `--target wasm` 把 IR 编码后起子进程，
 见 [cli.md](docs/reference/tooling/cli.md)「后端插件协议」）；`packages/dev/` = 开发/维护插件

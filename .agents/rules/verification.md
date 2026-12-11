@@ -24,7 +24,7 @@ nix run .#vuna-run-tests -- --only <owner/family>   # 按 owner/family 跑原生
   也仍是旧文件集。新增文件后先 `git add` 再跑验证。
 - **后端产物不缓存**：`pack --target <t>` 每次重跑都重新做 codegen；wasm 走
   `vuna-target-wasm` 插件进程，native 在编译器进程内。改
-  `packages/vunac/lib/Vuna/Target/Native/` / `packages/target-wasm/` 后直接
+  `packages/vunac-native/lib/Vuna/Target/Native/` / `packages/target-wasm/` 后直接
   重跑即可确认 `runtime.s` / `.wat` 这类文本真的变了；`vuna test` 每个 case 自带
   独立 store，是可靠口径。
 - 测试别为验证一处改动跑全量：先 `--only <owner/family>`，必要时再 `--filter PAT`。
@@ -40,7 +40,7 @@ nix run .#vuna-run-tests -- --only <owner/family>   # 按 owner/family 跑原生
 | --- | --- |
 | `packages/cli/`（工具链）/ `docs`/`nix` | 相关 family + `vuna check --lib --app .` |
 | `packages/base/`（含效应 monad、`dbgShow`/`assert`） | `--only dt` / `dt_base` / `dt_err` + `vuna check --lib --app .` |
-| `packages/vunac/`（语法 / 类型 / 精化 / 擦除） | 相关 family + `vuna check --lib --app .`；合并前 `checks.seed-selfhost` |
+| `packages/vunac*/`（语法 / 类型 / 精化 / 擦除 / 后端） | 相关 family + `vuna check --lib --app .`；合并前 `checks.seed-selfhost` |
 | codegen / 运行时 / `#line` / 观测 | 相关 family + `checks.vuna-obs-*` + `vuna check --lib --app .` |
 | CLI（`run`/`test`/REPL/LSP） | `--only cli/steps_native/14_cli` 这类具体 case（`42_repl` / `47_*` / `48_run_cmd` / `49_repl_debug` / `54_*` 同理）+ `vuna test packages/lsp --only lsp/` |
 
@@ -54,8 +54,9 @@ nix run .#vuna-run-tests -- --only <owner/family>   # 按 owner/family 跑原生
   只允许减少、不允许新增）；编译器/工具链不得用 `runPure` 在纯签名里隐藏 Eff 执行。
 - **格式化**：`vuna fmt --check <PATH>`；省略 PATH 时扫 workspace 各包 `lib/app/test`
   （`tests/cases/` 夹具跳过）。
-- **层方向**：`packages/vunac/vuna.toml` 的 `[layers]` 由 loader 在 `vuna check --lib --app .` 时强制（越层报
-  `LD_LayerViolation`）；`checks.ir-boundary` 只留正向断言与 IR 形状断言。
+- **包方向**：包间依赖由各包 `vuna.toml` 的 `[dependencies]`、包内方向由 `[layers]` 声明，loader 在
+  `vuna check --lib --app .` 时强制（越层报 `LD_LayerViolation`）；`checks.ir-boundary` 只留正向断言
+  与 IR 形状断言。
 - **TCB 边界**：`seed-native/` 只含 compiler 包入口闭包；工具链（整个 `packages/cli/`）不进 seed，
   黑名单见 `nix/seed/forbidden.txt`。
 
