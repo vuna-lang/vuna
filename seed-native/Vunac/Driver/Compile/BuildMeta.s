@@ -13,8 +13,8 @@
   .quad 7
   .ascii "<entry>"
 .Llit_3:
-  .quad 19
-  .ascii "Vunac.Driver.Target"
+  .quad 18
+  .ascii "Vunac.Driver.Entry"
 .Llit_4:
   .quad 0
   .ascii ""
