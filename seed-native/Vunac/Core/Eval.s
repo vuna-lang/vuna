@@ -16468,7 +16468,7 @@ vuna_Vunac_x46_Core_x46_Eval_x46_tblSolvedWith:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_Int]
   mov rsi, [rbp-40]
   mov rdx, [rbp-24]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9072
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9081
   mov qword ptr [rbp-48], rax
   mov rdx, rax
   mov rax, [rdx]

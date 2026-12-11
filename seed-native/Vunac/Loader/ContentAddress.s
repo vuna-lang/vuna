@@ -47,7 +47,7 @@ vuna_Vunac_x46_Loader_x46_ContentAddress_x46_addrOf:
   mov rax, rdx
   mov qword ptr [rbp-48], rax
   mov rdi, rax
-  call vuna_Vunac_x46_Base_x46_Encoding_x46_encTop_x36_s9088
+  call vuna_Vunac_x46_Base_x46_Encoding_x46_encTop_x36_s9097
   mov qword ptr [rbp-56], rax
   mov rdi, rax
   mov rsp, rbp
@@ -224,7 +224,7 @@ vuna_Vunac_x46_Loader_x46_ContentAddress_x46_importNamesOfHeader:
   call vuna_Base_x46_Data_x46_List_x46_map
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-24]
-  call vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9089
+  call vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9098
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-48]
   mov rsi, rax
