@@ -103,16 +103,17 @@ rangeProblems =
     rangeCheck "literal" (rangeOf [] (IrInt 7)) (7, 7),
     rangeCheck "env fact" (rangeOf [(10, 1, 5)] varX) (1, 5),
     rangeCheck "unknown var" (rangeOf [] varX) fullRange,
+    rangeCheck "add overflow -> full" (rangeOf [] (IrRtApp (RtC RtAdd) [varX, IrInt 1])) fullRange,
     rangeCheck
-      "add saturates"
-      (rangeOf [] (IrRtApp (RtC RtAdd) [varX, IrInt 1]))
-      (nativeMinInt + 1, nativeMaxInt),
+      "sub overflow -> full"
+      (rangeOf [] (IrRtApp (RtC RtSub) [IrInt nativeMaxInt, IrRtApp (RtC RtSub) [IrInt 0, IrInt nativeMaxInt]]))
+      fullRange,
     rangeCheck "mask" (rangeOf [] (IrRtApp (RtC RtBitAnd) [varX, IrInt 255])) (0, 255),
     rangeCheck "div nonneg" (rangeOf [(10, 4, 40)] (IrRtApp (RtC RtDiv) [varX, IrInt 2])) (2, 20),
     rangeCheck
       "div unknown"
       (rangeOf [] (IrRtApp (RtC RtDiv) [varX, IrInt 2]))
-      (0 - 2305843009213693952, 2305843009213693952),
+      (0 - 4611686018427387904, 4611686018427387904),
     rangeCheck
       "div negative side"
       (rangeOf [(10, 0 - 40, 40)] (IrRtApp (RtC RtDiv) [varX, IrInt 8]))

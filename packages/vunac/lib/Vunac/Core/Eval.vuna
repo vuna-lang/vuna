@@ -11,6 +11,7 @@ module Vunac.Core.Eval where
 import Base
 import Vunac.Base.Check
 import Base.Container.HashMap as HashMap
+import Base.Data.Int as Int
 import Vunac.Core.Term
 import Vunac.Core.NatView
 import Vunac.Base.Intrinsics
@@ -321,9 +322,9 @@ asInt (VInt n) = Just n
 asInt _ = Nothing
 
 -- 闭合 Nat 值是 `VNat`（`Zero` / `Succ` 是构造子视图）；Nat 原语在整数上计算并回到
--- `VNat`，因此与 codegen 的 OCaml int 语义一致。
+-- `VNat`，因此与 codegen 的 `Int` 语义一致。
 natMax : Int
-natMax = 4611686018427387903
+natMax = Int.maxInt
 
 natClamp : Int -> Int
 natClamp n = if n <= 0 then 0 else if n >= natMax then natMax else n
@@ -900,7 +901,7 @@ primReduce defs sols fuel g sp =
             case sp of
               [v] => Just v
               _ => Nothing
-          -- 位运算：与 codegen runtime 的 `bi_bit*` 同语义（63-bit 补码；移位越界 = 0）。
+          -- 位运算：与 codegen runtime 的 `bi_bit*` 同语义（64-bit 补码；移位越界 = 0）。
           -- 归约委托给同名原语：编译器自身运行时执行 `bi_bitShl` 等，语义只有一份。
           OpBitAnd => intPrim2 sp (\a, b => VInt (bitAnd a b))
           OpBitOr => intPrim2 sp (\a, b => VInt (bitOr a b))
@@ -945,7 +946,7 @@ obsReduce g sp =
   else
     Nothing
 
--- `strHash`：满 63-bit 多项式（与 runtime `dtp_strHash` 同一公式，溢出按 Int 回绕）。
+-- `strHash`：64-bit 多项式（与 runtime 同一公式，溢出按 2^64 回绕）。
 strHashOf : String -> Int
 strHashOf s = strHashChars (strUnpack s) 0
 

@@ -455,7 +455,7 @@ checking 位置的 `"..."` / `42` / `1.5` 在期望类型不是对应内建类�
   `mapM : (a -> f b) -> t a -> f (t b)`；实例形如
   `instance Applicative f => Traversable List f`。方法名不用 `traverse`，保留
   `Base.Data.Result.traverse`（List + Result 的具体组合子）。
-- `Hashable`：`hash : a -> Int`（满 63-bit），泛型 `HashMap` / `HashSet` 的键约束；HAMT 从
+- `Hashable`：`hash : a -> Int`（62-bit 非负），泛型 `HashMap` / `HashSet` 的键约束；HAMT 从
   低位起每 5 bit 取一段。用户类型可 `deriving (Hashable)`（复合字段用 `hashCombine`，结果再
   做 avalanche）。
 

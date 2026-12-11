@@ -1,7 +1,7 @@
 -- 标量指令选择（`Native.Select`）的单测。
 --
 -- 锁三件事：白名单符号与运行时标签/契约一致；每个算子的寄存器序列形状；
--- 算术的 63-bit wrap、位运算只在需要规范结果时补 wrap、Nat 饱和/夹取与比较结果
+-- 64-bit 算术、Nat 饱和/夹取与比较结果
 -- 寄存器（`rax` 先清零再 `setcc`）不被改坏；提升后 cleanup 的拷贝折叠不丢仍被读的 `rax`。
 module Select where
 
@@ -30,8 +30,8 @@ reportProblems (p :: rest) =
 problems : List String
 problems =
   append
-    (append (append wrapProblems (append bitProblems bitWrapProblems)) (append cmpProblems (append natProblems constProblems)))
-    (append obsPlanProblems (append planProblems (append peepholeProblems (append divProblems (append branchProblems (append noWrapProblems (append floatProblems (append cleanupProblems (append cleanupTestProblems readWriteProblems)))))))))
+    (append (append wrapProblems bitProblems) (append cmpProblems (append natProblems constProblems)))
+    (append obsPlanProblems (append planProblems (append peepholeProblems (append divProblems (append branchProblems (append floatProblems (append cleanupProblems (append cleanupTestProblems readWriteProblems))))))))
 
 -- | 逐指令锁 `instrWritesReg` / `instrReadsReg` 的显式与隐式寄存器。
 --   槽提升用它们判断「这个寄存器之后会不会被改写 / 还会不会被读」；漏一条
@@ -142,9 +142,8 @@ readProblems =
 wrapProblems : List String
 wrapProblems =
   case scalarInstrs (ScalarWrap "add") R11 R10 of
-    (R11, [IBinReg "add" R11 (OpReg R10), IBinReg "shl" R11 (OpImm 1), IBinReg "sar" R11 (OpImm 1)]) =>
-      []
-    (r, is) => ["wrap add: reg " ++ regText r ++ ", " ++ strFromInt (length is) ++ " instrs"]
+    (R11, [IBinReg "add" R11 (OpReg R10)]) => []
+    (r, is) => ["add: reg " ++ regText r ++ ", " ++ strFromInt (length is) ++ " instrs"]
 
 -- 原始位运算序列：只发一条 `and` / `or` / `xor`（或 `xor -1`），不跟 wrap；
 -- 操作数可以带未归一化高位。
@@ -164,39 +163,6 @@ bitNotProblems =
       if m == 0 - 1 then [] else ["bit not: imm " ++ strFromInt m]
     (r, is) => ["bit not: reg " ++ regText r ++ ", " ++ strFromInt (length is) ++ " instrs"]
 
--- 需要规范结果时，位运算也要在结果上补一次 wrap——操作数可以 dirty，
--- 但消费者（比较 / 除法 / 返回）拿到的是 sign-extended 63-bit 值。
-bitWrapProblems : List String
-bitWrapProblems = append bitWrapBinProblems bitWrapNotProblems
-
-bitWrapBinProblems : List String
-bitWrapBinProblems =
-  case scalarInstrsNormalized (ScalarBitOp "or") R11 R10 of
-    (R11, [IBinReg "or" R11 (OpReg R10), IBinReg "shl" R11 (OpImm 1), IBinReg "sar" R11 (OpImm 1)]) =>
-      []
-    (r, is) => ["normalized or: reg " ++ regText r ++ ", " ++ strFromInt (length is) ++ " instrs"]
-
-bitWrapNotProblems : List String
-bitWrapNotProblems =
-  case scalarInstrsNormalized ScalarBitNot R11 R10 of
-    (R11, [IBinReg "xor" R11 (OpImm m), IBinReg "shl" R11 (OpImm 1), IBinReg "sar" R11 (OpImm 1)]) =>
-      if m == 0 - 1 then [] else ["normalized not: imm " ++ strFromInt m]
-    (r, is) => ["normalized not: reg " ++ regText r ++ ", " ++ strFromInt (length is) ++ " instrs"]
-
--- 延时 wrap：中间值只被 mod 2^63 的操作消费时省掉本层的 `shl; sar`；
--- 位运算在 no-wrap 口径下保持原始逐位指令。
-noWrapProblems : List String
-noWrapProblems =
-  append (
-      case scalarInstrsNoWrap (ScalarWrap "imul") R11 R10 of
-        (R11, [IBinReg "imul" R11 (OpReg R10)]) => []
-        (r, is) => ["nowrap imul: reg " ++ regText r ++ ", " ++ strFromInt (length is) ++ " instrs"]
-    ) (
-      case scalarInstrsNoWrap (ScalarBitOp "xor") R11 R10 of
-        (R11, [IBinReg "xor" R11 (OpReg R10)]) => []
-        (r, is) => ["nowrap xor: reg " ++ regText r ++ ", " ++ strFromInt (length is) ++ " instrs"]
-    )
-
 cmpProblems : List String
 cmpProblems =
   case scalarInstrs (ScalarCmp "setl") R11 R10 of
@@ -212,18 +178,15 @@ natProblems =
 natAddProblems : List String
 natAddProblems =
   case scalarInstrs ScalarNatAdd R11 R10 of
-    (R11, [IBinReg "add" R11 (OpReg R10), IMov (OpReg R10) (OpImm m), ICmp (OpReg R11) (OpReg R10), ICmov "cmovg" R11 (OpReg R10)]) =>
-      if m == nativeMaxInt then [] else ["nat add: saturation constant drifted"]
+    (R11, [IBinReg "add" R11 (OpReg R10), IMov (OpReg R10) (OpRip ".Lnat_max"), ITest R11 R11, ICmov "cmovs" R11 (OpReg R10)]) =>
+      []
     (r, is) => ["nat add: reg " ++ regText r ++ ", " ++ strFromInt (length is) ++ " instrs"]
 
 natMulProblems : List String
 natMulProblems =
   case scalarInstrs ScalarNatMul R11 R10 of
-    (R11, [IBinReg "imul" R11 (OpReg R10), IMov (OpReg R10) (OpImm m1), ICmov "cmovno" R10 (OpReg R11), IMov (OpReg R11) (OpImm m2), ICmp (OpReg R10) (OpReg R11), ICmov "cmovle" R11 (OpReg R10)]) =>
-      if m1 == nativeMaxInt && m2 == nativeMaxInt then
-        []
-      else
-        ["nat mul: saturation constant drifted"]
+    (R11, [IBinReg "imul" R11 (OpReg R10), ICmov "cmovno" R10 (OpReg R11), IMov (OpReg R11) (OpRip ".Lnat_max"), ICmov "cmovno" R11 (OpReg R10)]) =>
+      []
     (r, is) => ["nat mul: reg " ++ regText r ++ ", " ++ strFromInt (length is) ++ " instrs"]
 
 natSubProblems : List String
@@ -354,7 +317,7 @@ scratchUsedProblems =
 
 bigImmProblems : List String
 bigImmProblems =
-  case peephole [IMov (OpReg R11) (OpImm 4611686018427387903), IBinReg "imul" R10 (OpReg R11)] of
+  case peephole [IMov (OpReg R11) (OpImm 9223372036854775807), IBinReg "imul" R10 (OpReg R11)] of
     [IMov (OpReg R11) (OpImm _), IBinReg "imul" R10 (OpReg R11)] => []
     is => ["large imm folded: " ++ strFromInt (length is) ++ " instrs"]
 
@@ -462,13 +425,12 @@ isTest (ITest r1 r2) = sameReg r1 r2
 isTest _ = False
 
 -- | 常数除法的展开判据：2 的幂走符号修正移位，其余走 magic 乘法；
---   d = 3（magic 超出 63-bit）与 `0` / `-1` / 负数走 `idiv` / 运行时
---   （除零 trap、`min_int / -1` 语义）。
+--   d < 5、`0` / `-1` / 负数走 `idiv` / 运行时（除零 trap、`min_int / -1` 语义）。
 divProblems : List String
 divProblems =
   filter
     (\s => s /= "")
-    [divCase "2" 2 (Just (DivShift 1)), divCase "8" 8 (Just (DivShift 3)), divCase "5" 5 (Just (DivMagic 5 3689348814741910324 0)), divCase "1000" 1000 (Just (DivMagic 1000 2361183241434822607 7)), divCase "7" 7 (Just (DivIdiv 7)), divCase "1001" 1001 (Just (DivIdiv 1001)), divCase "3" 3 (Just (DivIdiv 3)), divCase "0" 0 Nothing, divCase "-1" (0 - 1) Nothing, divCase "-1000" (0 - 1000) Nothing]
+    [divCase "2" 2 (Just (DivShift 1)), divCase "8" 8 (Just (DivShift 3)), divCase "5" 5 (Just (DivMagic 5 7378697629483820647 1)), divCase "1000" 1000 (Just (DivMagic 1000 4722366482869645214 8)), divCase "7" 7 (Just (DivMagic 7 5270498306774157605 1)), divCase "1001" 1001 (Just (DivIdiv 1001)), divCase "3" 3 (Just (DivIdiv 3)), divCase "0" 0 Nothing, divCase "-1" (0 - 1) Nothing, divCase "-1000" (0 - 1000) Nothing]
 
 divCase : String -> Int -> Maybe DivPlan -> String
 divCase label d want =

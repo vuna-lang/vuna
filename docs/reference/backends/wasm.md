@@ -66,7 +66,7 @@ IR 侧事实见 [../compiler/ir.md](../compiler/ir.md) 的「效应机器」一�
 
 | Vuna | wasm |
 | --- | --- |
-| Int / Nat | `(struct (field i64))`，63 位语义（wrap / 逻辑移位 / 除零 trap） |
+| Int / Nat | `(struct (field i64))`，64 位语义（按 2^64 回绕 / 逻辑移位 / 除零 trap） |
 | Bool | `i31`（`ref.i31`） |
 | String | `(array (mut i8))`；字面量 `array.new_data $str $d0` |
 | 数组 | `(array (mut anyref))`；不可变（`arraySet` 复制整块再写），越界 trap |
@@ -139,9 +139,9 @@ anyref 局部，结果位置按未装箱整数生成、直接落在 `i64` 上；
 
 | 组 | 已实现 |
 | --- | --- |
-| Int | `+ - * /`（63-bit wrap；除零 → `$rt_failStr` + `unreachable`）、`bitAnd/Or/Xor/Not/Shl/Shr`、`bi_eq_int` / `bi_neq_int` / `bi_lt_int` / `bi_le_int` / `bi_gt_int` / `bi_ge_int`、`&&` / `\|\|` |
+| Int | `+ - * /`（按 2^64 回绕；除零 → `$rt_failStr` + `unreachable`）、`bitAnd/Or/Xor/Not/Shl/Shr`、`bi_eq_int` / `bi_neq_int` / `bi_lt_int` / `bi_le_int` / `bi_gt_int` / `bi_ge_int`、`&&` / `\|\|` |
 | Nat | `@ir@natSucc`（饱和）、`natAdd` / `natSub` / `natMul` / `natDiv`（饱和与截断语义）、`natToInt`（恒等）/ `natFromInt`（负数钳 0） |
-| String | `++`（`array.copy`）、`strFromInt`、`strShow`（引号 + 转义，两遍扫描先定长度）、`strLength`、`strAt`（越界 `-1`）、`strSubstring(start, len, s)`（钳位后复制）、`strHash`（`h*131+byte` 的满 63-bit 多项式）、`bi_eq_str` / `bi_neq_str`、List 桥接 `strUnpack` / `strPack` / `strConcatMany` / `strSubstTemplate` / `arrayFromList` / `arrayToList` |
+| String | `++`（`array.copy`）、`strFromInt`、`strShow`（引号 + 转义，两遍扫描先定长度）、`strLength`、`strAt`（越界 `-1`）、`strSubstring(start, len, s)`（钳位后复制）、`strHash`（`h*131+byte` 的 64-bit 多项式）、`bi_eq_str` / `bi_neq_str`、List 桥接 `strUnpack` / `strPack` / `strConcatMany` / `strSubstTemplate` / `arrayFromList` / `arrayToList` |
 | 结构化比较 | `$rt_compare` 给三向 i32（`-1` / `0` / `1`），`bi_lt/le/gt/ge_str` / `bi_lt/le/gt/ge_bool` 包装成 Bool。分派按运行时类型；`null` 参与排序；分派末端与不可比的值对走 `$rt_cmpTrap`（exit 2） |
 | 入口 / 诊断 | `@ir@showInt` / `showNat` / `showBool` / `showStr`、`prim_erase`、`assert`、`prim_fail`、`todo` |
 | 宿主（WASI preview1 import） | `fd_write`（经 `$rt_writeChunked`，每次 ≤64 KiB）、`fd_read`、`fd_close`、`path_open`、`path_filestat_get`、`path_create_directory`、`path_remove_directory`、`path_unlink_file`、`path_rename`、`fd_readdir`、`environ_get` / `environ_sizes_get`、`args_get` / `args_sizes_get`、`clock_time_get`、`proc_exit` |

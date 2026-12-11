@@ -1,9 +1,10 @@
--- | `Float` primitive 类型的宿主模块（实例 + 字面量转换 class + 转换 helper）。运行时表示是 OCaml IEEE-754 double（编译器内建，没有 data 声明）。本模块经 `Base` 门面导出：`FromFloat`、转换 helper 与 `Eq` / `Ord` / `Show Float` 实例在 `import Base` 后可用。代价是 `Base` 闭包包含本模块，所有依赖 `Base` 的程序生成的运行时都会带浮点 helper；`main` 不含浮点的纯程序在核心求值路径（`vuna test` 纯测试 / REPL）下不受影响，细节见 docs/reference/floats.md。
+-- | `Float` primitive 类型的宿主模块（实例 + 字面量转换 class + 转换 helper）。运行时表示是 IEEE-754 double（编译器内建，没有 data 声明）。本模块经 `Base` 门面导出：`FromFloat`、转换 helper 与 `Eq` / `Ord` / `Show Float` 实例在 `import Base` 后可用。代价是 `Base` 闭包包含本模块，所有依赖 `Base` 的程序生成的运行时都会带浮点 helper；`main` 不含浮点的纯程序在核心求值路径（`vuna test` 纯测试 / REPL）下不受影响，细节见 docs/reference/floats.md。
 module Base.Data.Float where
 
 import Core
 import Base.Class.Eq
 import Base.Data.Bool
+import Base.Data.Int as Int
 import Base.Data.List
 import Base.Data.Maybe
 import Base.Data.Nat
@@ -37,23 +38,23 @@ intToFloat = floatFromInt
 export floatToIntTrunc : Float -> Int
 floatToIntTrunc = intFromFloat
 
--- | Float → Int，向零截断后饱和：NaN → 0，≥ 2^62 → max_int，< -2^62 → min_int。
+-- | Float → Int，向零截断后饱和：NaN → 0，≥ 2^63 → max_int，< -2^63 → min_int。
 export floatToIntSat : Float -> Int
 floatToIntSat x =
   if x /= x then
     0
-  else if x >= 4611686018427387903.0 then
-    4611686018427387903
-  else if x < 0.0 - 4611686018427387903.0 then 0 - 4611686018427387903 - 1 else floatToIntTrunc x
+  else if x >= 9223372036854775808.0 then
+    Int.maxInt
+  else if x < 0.0 - 9223372036854775808.0 then Int.minInt else floatToIntTrunc x
 
--- | Float → Int，可表示才给 `Just`：`-2^62 <= x < 2^62` 且非 NaN / ±inf；向零截断。
+-- | Float → Int，可表示才给 `Just`：`-2^63 <= x < 2^63` 且非 NaN / ±inf；向零截断。
 export floatToIntMaybe : Float -> Maybe Int
 floatToIntMaybe x =
   if x /= x then
     Nothing
-  else if x >= 4611686018427387903.0 then
+  else if x >= 9223372036854775808.0 then
     Nothing
-  else if x < 0.0 - 4611686018427387903.0 then Nothing else Just (floatToIntTrunc x)
+  else if x < 0.0 - 9223372036854775808.0 then Nothing else Just (floatToIntTrunc x)
 
 -- | 向零截断后夹到 `Nat`：NaN 与负数都变成 0。
 export floatToNat : Float -> Nat

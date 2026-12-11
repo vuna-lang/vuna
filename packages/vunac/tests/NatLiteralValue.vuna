@@ -20,7 +20,7 @@ case_nat_literal_value_roundtrip_100000 =
 -- | @name nat-literal-value/roundtrip-max-int
 export case_nat_literal_value_roundtrip_max_int : Test.Case.TestFn
 case_nat_literal_value_roundtrip_max_int =
-  check (expectTrue "roundtrip-max-int" (roundtrip 4611686018427387903) "")
+  check (expectTrue "roundtrip-max-int" (roundtrip 9223372036854775807) "")
 
 roundtrip : Int -> Bool
 roundtrip n =

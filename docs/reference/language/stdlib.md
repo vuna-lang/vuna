@@ -34,9 +34,9 @@ elab）。`vuna-base` 声明 `core` 依赖，`Base.Data.Bool` / `Base.Data.List`
 | `Base.Container.Queue` | 持久 FIFO 队列（双列表；`push` / `pop` O(1) 摊还） |
 | `Base.Container.PriorityQueue` | 键泛型的优先队列（左偏堆，min-heap；元素需 `Ord`） |
 | `Base.Data.Unit` | 单元素类型 `Unit(..)`（`MkUnit`）声明在 `Core`；本模块补 `Eq` / `Ord` / `Semigroup` / `Monoid` / `Hashable` 实例（`Show Unit` 在 `Core`） |
-| `Base.Class.Hashable` | `hash : a -> Int`（满 63-bit）、`hashStr`（String 满位宽多项式 + avalanche）、`hashCombine`；`String` / `Int` / `Bool` / `Nat` / `Unit` / `List` / `Maybe` / 元组 / `Result` / `Ordering` 实例，用户类型可 `deriving (Hashable)` |
+| `Base.Class.Hashable` | `hash : a -> Int`（62-bit 非负）、`hashStr`（String 64-bit 多项式 + 62-bit avalanche）、`hashCombine`；`String` / `Int` / `Bool` / `Nat` / `Unit` / `List` / `Maybe` / 元组 / `Result` / `Ordering` 实例，用户类型可 `deriving (Hashable)` |
 | `Base.Class.Enumerate` | 有限类型枚举 class：`allValues : List a`；`deriving (Enumerate)` 只接受无类型参数、全部构造子无字段的 data，顺序 = 声明顺序 |
-| `Base.Data.Bits` | 位运算命名库 + 32-bit 固定宽度包装：`band` / `bor` / `bxor` / `bnot` / `shl` / `shr`（63-bit 语义，移位越界 = 0）+ `mask8` / `mask32` / `shl32` / `shr32` / `add32` / `rotr32` / `rol32` |
+| `Base.Data.Bits` | 位运算命名库 + 32-bit 固定宽度包装：`band` / `bor` / `bxor` / `bnot` / `shl` / `shr`（64-bit 语义，移位越界 = 0）+ `mask8` / `mask32` / `shl32` / `shr32` / `add32` / `rotr32` / `rol32` |
 | `Base.Data.Sha1` | SHA-1（RFC 3174）：`sha1` 给 40 字符小写十六进制摘要，`sha1Raw` 给 20 字节；输入按 UTF-8 字节串处理 |
 | `Base.Data.Base64` | Base64（RFC 4648 标准字母表、带 padding）：`base64Encode` / `base64EncodeString` / `base64Decode`；解码严格，失败是 `Nothing` |
 | `Base.Container.Array` | 不可变数组（内建类型构造子 `Array`）：`fromList` / `toList` / `length` / `get` / `set` / `insertAt` / `removeAt` / `make` / `map` / `init` / `fromDynArray`，长度与下标是 `Nat`；`set` / `insertAt` / `removeAt` 返回新数组 |
@@ -196,7 +196,7 @@ import 同时绑定限定名与非限定名。
 - `HashMap k v` / `HashSet a` 是持久 HAMT 哈希容器：键需 `Eq` + `Hashable`；`insert` 即去重
   （同键命中就替换）、有 `remove`、`size` 由计数字段 O(1) 读；`toList` 按 fragment 序展开
   （不保证插入序）；分支是 32-bit bitmap + 紧凑 `Array`，同哈希的不同键进桶内链表；小表
-  （≤16 条）走扁平桶，删到 ≤8 条收回；深度由 63-bit 哈希决定，最多 13 层。
+  （≤16 条）走扁平桶，删到 ≤8 条收回；深度由 64-bit 哈希决定，最多 13 层。
 - **只有 `HashMap` 没有导出 `empty`**：空表统一写 `fromList []`；`HashSet.empty` 仍在。
 - **`fromList` 与 `insertAll` 的冲突语义不同**：`fromList` 列表**前面**的条目优先，`insertAll`
   **后面**的条目覆盖前面的。两者都是既定 API 语义，不要混用。

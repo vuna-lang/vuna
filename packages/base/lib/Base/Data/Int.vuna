@@ -8,9 +8,18 @@ import Base.Class.Hashable
 import Base.Class.Ord
 import Base.Class.Show
 
+-- | `Int` 的最大值（64 位二进制补码：`2^63 - 1`）。
+--   写成逻辑右移而不是字面量：本包会被当前 seed 编译，字面量 `2^63-1` 超出旧 63 位词法范围。
+export maxInt : Int
+maxInt = bitShr (0 - 1) 1
+
+-- | `Int` 的最小值（`-2^63`），写成 `-maxInt - 1` 避免物化超出旧词法范围的绝对值。
+export minInt : Int
+minInt = 0 - maxInt - 1
+
 -- primitive 没有构造子可匹配：实例体写内建运算符，由编译器特化，不会自递归。
 -- 方法体写内建运算符，由精化器特化成 `bi_*_int` 原语（`+` 是 `add` 别名，不自递归）。
 -- `Int` 的展示走内建 `strFromInt`（primitive 类型没有构造子可模式匹配）。
--- 哈希：Int 直接用自身值（满 63-bit，HAMT 按 5-bit 片段消费）。
+-- 哈希：Int 直接用自身值（HAMT 按 5-bit 片段消费）。
 instance Hashable Int where
   hash n = n

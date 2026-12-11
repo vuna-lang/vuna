@@ -1,4 +1,4 @@
-/* nat_bits 的 C 对照：与 vuna 同算法（Nat 饱和算术 + 63-bit 位运算）。
+/* nat_bits 的 C 对照：与 vuna 同算法（Nat 饱和算术 + 64-bit 位运算）。
  * N 从 argv 读，避免 GCC 把常量循环折成闭式。 */
 #include <stdio.h>
 #include <stdlib.h>
@@ -19,7 +19,7 @@ int main(int argc, char **argv) {
   long n = minus(loop(0, n0), 3);
   long m = clampNat(0 - 7);
   unsigned long x = 123456789UL;
-  for (int k = 0; k < 64; k++) x = (x >> 1) ^ ((x & 1UL) << 62);
+  for (int k = 0; k < 64; k++) x = (x >> 1) ^ ((x & 1UL) << 63);
   printf("%ld\n", n + (long)(x & 65535UL) + m);
   return 0;
 }

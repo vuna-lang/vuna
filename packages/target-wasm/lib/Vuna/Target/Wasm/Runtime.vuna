@@ -4,7 +4,7 @@
 -- `RtUnsupported`，代码生成在引用点报 `WasmUnsupported`（编译期拒绝，不生成坏代码）。
 --
 -- 表示约定（与 Wasm.Module 一致）：
---   * Int/Nat 是 `(struct (field i64))`，box/unbox 由 `$int` 完成；63-bit 语义。
+--   * Int/Nat 是 `(struct (field i64))`，box/unbox 由 `$int` 完成；64-bit 二补码语义。
 --   * String 是 `(array (mut i8))`；静态字节在 `$d0` passive data segment。
 --   * Bool 是 `i31`；Array 是 `(array (mut anyref))`。
 --   * 闭包 `$clo` = { code: (ref $ft), env: anyref }；`$ft` 是 (env, arg) -> anyref。
@@ -118,14 +118,11 @@ unboxInt i = [ILocalGet (localP i), IRefCast "$int", IStructGet "$int" 0]
 boxInt : List Instr
 boxInt = [IStructNew "$int"]
 
-wrap63 : List Instr
-wrap63 = [IConstI64 1, IBinop "i64.shl", IConstI64 1, IBinop "i64.shr_s"]
-
 binInt : String -> String -> WatFunc
 binInt name op =
   let
     params = [("$p0", WvAnyRef), ("$p1", WvAnyRef)]
-    body = cat [unboxInt 0, unboxInt 1, [IBinop op], wrap63, boxInt]
+    body = cat [unboxInt 0, unboxInt 1, [IBinop op], boxInt]
   in rtFunc name params [WvAnyRef] [] body
 
 cmpInt : String -> String -> WatFunc
@@ -1715,7 +1712,7 @@ rtDiv c =
     locals = [("$a", WvI64), ("$b", WvI64)]
     body =
       cat
-        [unboxInt 0, [ILocalSet "$a"], unboxInt 1, [ILocalSet "$b"], [ILocalGet "$b", IConstI64 0, IBinop "i64.eq", IIf "i64" (failWithConst c.rtcDivOff c.rtcDivLen) [ILocalGet "$a", IConstI64 (0 - 4611686018427387903 - 1), IBinop "i64.eq", ILocalGet "$b", IConstI64 (0 - 1), IBinop "i64.eq", IBinop "i32.and", IIf "i64" [IConstI64 (0 - 4611686018427387903 - 1)] [ILocalGet "$a", ILocalGet "$b", IBinop "i64.div_s"]]], boxInt]
+        [unboxInt 0, [ILocalSet "$a"], unboxInt 1, [ILocalSet "$b"], [ILocalGet "$b", IConstI64 0, IBinop "i64.eq", IIf "i64" (failWithConst c.rtcDivOff c.rtcDivLen) [ILocalGet "$a", IConstI64 Int.minInt, IBinop "i64.eq", ILocalGet "$b", IConstI64 (0 - 1), IBinop "i64.eq", IBinop "i32.and", IIf "i64" [IConstI64 Int.minInt] [ILocalGet "$a", ILocalGet "$b", IBinop "i64.div_s"]]], boxInt]
   in rtFunc "$rt_div" params [WvAnyRef] locals body
 
 rtAssert : RtConsts -> WatFunc
@@ -1804,15 +1801,12 @@ rtNatSucc =
     locals = [("$n", WvI64)]
     body =
       cat
-        [unboxInt 0, [ILocalSet "$n"], [ILocalGet "$n", IConstI64 4611686018427387903, IBinop "i64.ge_s", IIf "i64" [IConstI64 4611686018427387903] [ILocalGet "$n", IConstI64 1, IBinop "i64.add"]], boxInt]
+        [unboxInt 0, [ILocalSet "$n"], [ILocalGet "$n", IConstI64 Int.maxInt, IBinop "i64.ge_s", IIf "i64" [IConstI64 Int.maxInt] [ILocalGet "$n", IConstI64 1, IBinop "i64.add"]], boxInt]
   in rtFunc "$rt_natSucc" params [WvAnyRef] locals body
 
 -- ---------------------------------------------------------------
--- Nat 原语（饱和语义，参考 `Target.Ocaml.Term` 的 `bi_nat*`）
+-- Nat 原语（饱和语义）
 -- ---------------------------------------------------------------
-maxInt63 : Int
-maxInt63 = 4611686018427387903
-
 rtNatAdd : WatFunc
 rtNatAdd =
   let
@@ -1820,7 +1814,7 @@ rtNatAdd =
     locals = [("$a", WvI64), ("$b", WvI64)]
     body =
       cat
-        [unboxInt 0, [ILocalSet "$a"], unboxInt 1, [ILocalSet "$b"], [ILocalGet "$a", IConstI64 maxInt63, ILocalGet "$b", IBinop "i64.sub", IBinop "i64.gt_s", IIf "i64" [IConstI64 maxInt63] [ILocalGet "$a", ILocalGet "$b", IBinop "i64.add"]], boxInt]
+        [unboxInt 0, [ILocalSet "$a"], unboxInt 1, [ILocalSet "$b"], [ILocalGet "$a", IConstI64 Int.maxInt, ILocalGet "$b", IBinop "i64.sub", IBinop "i64.gt_s", IIf "i64" [IConstI64 Int.maxInt] [ILocalGet "$a", ILocalGet "$b", IBinop "i64.add"]], boxInt]
   in rtFunc "$rt_natAdd" params [WvAnyRef] locals body
 
 rtNatSub : WatFunc
@@ -1841,11 +1835,11 @@ rtNatMul =
     inner =
       [
         ILocalGet "$a",
-        IConstI64 maxInt63,
+        IConstI64 Int.maxInt,
         ILocalGet "$b",
         IBinop "i64.div_s",
         IBinop "i64.gt_s",
-        IIf "i64" [IConstI64 maxInt63] [ILocalGet "$a", ILocalGet "$b", IBinop "i64.mul"]
+        IIf "i64" [IConstI64 Int.maxInt] [ILocalGet "$a", ILocalGet "$b", IBinop "i64.mul"]
       ]
     body =
       cat
@@ -1961,8 +1955,7 @@ rtSubstring =
         [[ILocalGet "$p2", IRefCast "$str", ILocalSet "$s", ILocalGet "$s", IArrayLen, ILocalSet "$n"], unboxInt 0, [ILocalSet "$start"], unboxInt 1, [ILocalSet "$len"], clampStart, [ILocalSet "$st"], clampLen, [ILocalSet "$ln"], [ILocalGet "$ln", IArrayNewDefault "$str", ILocalSet "$out"], [ILocalGet "$out", IConstI32 0, ILocalGet "$s", ILocalGet "$st", ILocalGet "$ln", IArrayCopy "$str" "$str"], [ILocalGet "$out"]]
   in rtFunc "$rt_substring" params [WvAnyRef] locals body
 
--- | `strHash`：`h = h * 131 + byte` 的满 63-bit 多项式，与 OCaml 的 `dtp_strHash` 逐字一致。
---   循环内按 64-bit 回绕，最后 `wrap63` 成 63-bit 二补码；不再截断到 1024 桶。
+-- | `strHash`：`h = h * 131 + byte` 的 64-bit 多项式；与 native `str_hash` 逐字一致。
 rtStrHash : WatFunc
 rtStrHash =
   let
@@ -1977,7 +1970,7 @@ rtStrHash =
       ]
     body =
       cat
-        [[ILocalGet "$p0", IRefCast "$str", ILocalSet "$s", ILocalGet "$s", IArrayLen, ILocalSet "$n", IConstI32 0, ILocalSet "$i", IConstI64 0, ILocalSet "$h"], loop, [ILocalGet "$h"], wrap63, boxInt]
+        [[ILocalGet "$p0", IRefCast "$str", ILocalSet "$s", ILocalGet "$s", IArrayLen, ILocalSet "$n", IConstI32 0, ILocalSet "$i", IConstI64 0, ILocalSet "$h"], loop, [ILocalGet "$h"], boxInt]
   in rtFunc "$rt_strHash" params [WvAnyRef] locals body
 
 -- | `effectId`：FNV-1a 32 位、最后取低 30 位；与 OCaml `dtp_effectId` / native
@@ -2204,7 +2197,7 @@ rtBitNot : WatFunc
 rtBitNot =
   let
     params = [("$p0", WvAnyRef)]
-    body = cat [unboxInt 0, [IConstI64 (0 - 1), IBinop "i64.xor"], wrap63, boxInt]
+    body = cat [unboxInt 0, [IConstI64 (0 - 1), IBinop "i64.xor"], boxInt]
   in rtFunc "$rt_bitNot" params [WvAnyRef] [] body
 
 shiftCountOk : List Instr
@@ -2214,7 +2207,7 @@ shiftCountOk =
     IConstI64 0,
     IBinop "i64.lt_s",
     ILocalGet "$n",
-    IConstI64 63,
+    IConstI64 64,
     IBinop "i64.ge_s",
     IBinop "i32.or"
   ]
@@ -2226,7 +2219,7 @@ rtBitShl =
     locals = [("$a", WvI64), ("$n", WvI64)]
     body =
       cat
-        [unboxInt 0, [ILocalSet "$a"], unboxInt 1, [ILocalSet "$n"], shiftCountOk, [IIf "i64" [IConstI64 0] (cat [[ILocalGet "$a", ILocalGet "$n", IBinop "i64.shl"], wrap63])], boxInt]
+        [unboxInt 0, [ILocalSet "$a"], unboxInt 1, [ILocalSet "$n"], shiftCountOk, [IIf "i64" [IConstI64 0] [ILocalGet "$a", ILocalGet "$n", IBinop "i64.shl"]], boxInt]
   in rtFunc "$rt_bitShl" params [WvAnyRef] locals body
 
 rtBitShr : WatFunc
@@ -2236,7 +2229,7 @@ rtBitShr =
     locals = [("$a", WvI64), ("$n", WvI64)]
     body =
       cat
-        [unboxInt 0, [ILocalSet "$a"], unboxInt 1, [ILocalSet "$n"], shiftCountOk, [IIf "i64" [IConstI64 0] [ILocalGet "$a", IConstI64 1, IBinop "i64.shl", IConstI64 1, IBinop "i64.shr_u", ILocalGet "$n", IBinop "i64.shr_u"]], boxInt]
+        [unboxInt 0, [ILocalSet "$a"], unboxInt 1, [ILocalSet "$n"], shiftCountOk, [IIf "i64" [IConstI64 0] [ILocalGet "$a", ILocalGet "$n", IBinop "i64.shr_u"]], boxInt]
   in rtFunc "$rt_bitShr" params [WvAnyRef] locals body
 
 -- ---------------------------------------------------------------

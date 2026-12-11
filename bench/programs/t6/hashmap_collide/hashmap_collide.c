@@ -9,13 +9,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-/* vuna Int 是 63 位二进制补码（与 OCaml int 相同），先按 2^64 运算再符号扩展到 63 位。 */
-static int64_t wrap63(uint64_t u) {
-  const uint64_t mask = (UINT64_C(1) << 63) - 1;
-  u &= mask;
-  if (u & (UINT64_C(1) << 62)) u |= ~mask;
-  return (int64_t)u;
-}
+/* vuna Int 是 64 位二进制补码；C 侧用 -fwrapv 做同样的 2^64 回绕。 */
+static int64_t wrap64(uint64_t u) { return (int64_t)u; }
 
 static void *xmalloc(size_t n) {
   void *p = malloc(n);
@@ -91,12 +86,12 @@ int main(int argc, char **argv) {
   int64_t acc = 0;
   for (int64_t k = n; k > 0; k--) {
     int64_t v;
-    if (bucket_lookup(t, k, &v)) acc = wrap63((uint64_t)acc * 31u + (uint64_t)v);
+    if (bucket_lookup(t, k, &v)) acc = wrap64((uint64_t)acc * 31u + (uint64_t)v);
   }
 
   for (int64_t k = n / 2; k > 0; k--) t = bucket_remove(t, k * 2);
 
-  printf("%" PRId64 "\n", wrap63((uint64_t)acc + (uint64_t)bucket_size(t)));
+  printf("%" PRId64 "\n", wrap64((uint64_t)acc + (uint64_t)bucket_size(t)));
   while (t) {
     Node *next = t->next;
     free(t);

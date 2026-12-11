@@ -1,5 +1,5 @@
 import Base
--- 原子单元的三端对拍：exchange / CAS 成败 / store / load / fetchAdd 的 63-bit 回绕。
+-- 原子单元的三端对拍：exchange / CAS 成败 / store / load / fetchAdd 的 64-bit 回绕。
 import Base.Effect.Core
 import Base.Effect.Console
 import Base.Thread as Thread
@@ -13,7 +13,7 @@ main =
     o3 <- Thread.atomicCompareExchange a 20 40
     _ <- Thread.atomicStore a 5
     v <- Thread.atomicLoad a
-    wrap <- Thread.newAtomic 4611686018427387903
+    wrap <- Thread.newAtomic 9223372036854775807
     _ <- Thread.atomicFetchAdd wrap 1
     wv <- Thread.atomicLoad wrap
     _ <-

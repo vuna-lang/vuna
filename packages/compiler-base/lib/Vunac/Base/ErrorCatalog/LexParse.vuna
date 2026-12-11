@@ -60,7 +60,7 @@ export data LexError(..) : Nat -> Type where
   UnterminatedInterpolation : LexError 0
   UnknownEscape : LexError 0
   UnexpectedCharacter : LexError 0
-  -- 十进制字面量超出 63 位可表示范围（OCaml int 上界）。词法期直接报错，
+  -- 十进制字面量超出 `Int.maxInt`。词法期直接报错，
   -- 不再按 `acc * 10 + d` 静默回绕。
   IntLiteralOutOfRange : LexError 0
 
@@ -106,7 +106,7 @@ lexTemplate LX_UnterminatedInterpolation =
   "unterminated string interpolation (missing closing brace)"
 lexTemplate LX_UnknownEscape = "unknown escape sequence"
 lexTemplate LX_UnexpectedCharacter = "unexpected character"
-lexTemplate LX_IntLiteralOutOfRange = "integer literal is out of range (max is 4611686018427387903)"
+lexTemplate LX_IntLiteralOutOfRange = "integer literal is out of range (max is 9223372036854775807)"
 
 -- | 目录中文说明：按码给出（`explain` / `--lang zh` / `gen-errors` 共用）。
 lexDesc : LexCode -> String

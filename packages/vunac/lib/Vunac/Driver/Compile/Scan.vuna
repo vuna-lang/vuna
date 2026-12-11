@@ -26,7 +26,7 @@ import Vunac.Frontend.Ast
 import Vunac.Frontend.Packages.Pkg
 import Vunac.Frontend.Packages.Content
 
--- | 内容哈希：SHA-256 的 63-bit 派生键。
+-- | 内容哈希：SHA-256 的 62-bit 派生键。
 export textHash : String -> Int
 textHash s = contentKey s
 

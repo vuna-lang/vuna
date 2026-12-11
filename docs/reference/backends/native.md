@@ -15,7 +15,7 @@ IR 契约见 [../compiler/ir.md](../compiler/ir.md)。
   **随编译器进入 TCB**。`--target native` 在编译器进程内跑
   `Module.buildWith` → `Render.renderFiles`，不编码 IR、不起后端子进程。
 - 实现入口：`Vuna.Target.Native.{Model,Abi,Pal,Gc,Runtime,Module,Render}`，优化 pass 见
-  `{Specialize,Inline,Regs,Range,Affine,Dirty,Live,Select,Params,Repr,DirectEffect,Audit,Plugin}`。
+  `{Specialize,Inline,Regs,Range,Affine,Live,Select,Params,Repr,DirectEffect,Audit,Plugin}`。
 - 支持面：Int / Nat / Bool 纯值；`String`（字面量、`++` 及 `IrConcatMany` 展平、`strFromInt`、
   `strLength`、`strAt`、`strSubstring`、`strHash`、`strShow`、`bi_eq_str` / `bi_neq_str`、
   String 入口）；六种位运算；`assert` / `todo` / `prim_fail`；`log!` 的
@@ -48,10 +48,9 @@ IR 契约见 [../compiler/ir.md](../compiler/ir.md)。
 
 ## 值表示
 
-- `Int` / `Nat`：63-bit 有符号（与 OCaml `int` 同域），`+ - *` wrap，`/` 向零截断、除零
-  trap；`natAdd/natSub/natMul` 饱和，`natSucc` 饱和到 `max_int`。机器里的 `Int` 值始终保持
-  63-bit 符号扩展：位运算对规范化封闭，所以不再跟 `shl; sar` 的 wrap；`int_from_float` 也把
-  结果规范化一次。
+- `Int` / `Nat`：64 位二进制补码机器字，`+ - *` 按 2^64 回绕，`/` 向零截断、除零
+  trap；`natAdd/natSub/natMul` 饱和，`natSucc` 饱和到 `max_int`。`Int` 值就是完整的 64 位
+  字，算术与位运算都不需要归一化；`int_from_float` 直接使用转换结果。
 - `Bool`：0/1（不是变体）。
 - `String`：**指向长度头的指针**。堆对象布局 = `[0..7]` 字节数（i64）+ `[8..]` 字节；字符串
   不可变，任何构造（`++` / `strFromInt` / `strSubstring` / `strShow`）都分配新对象。字符是
@@ -157,10 +156,8 @@ IR 契约见 [../compiler/ir.md](../compiler/ir.md)。
 - **尾位置内联**：`Native.Inline.inlineTailDefs` 把互递归 SCC 沿定义序单向展开——只在尾位置、
   只把体代进 SCC 的入口成员。`even -> odd` / `narrow -> wide` 被代进来后，回边变成自调用，
   走上面的自递归 loop 与槽提升。
-- **延迟 63-bit 归一化**：`Native.Dirty` 对自递归循环的 Int 形参做 may-dirty 不动点；循环
-  守卫里的计数器保持 clean，其余参数允许带未归一化值跨迭代。只有**纯标量实参链**能带未
-  归一化值求值（`+ - *`、位运算、常量除数 `/`、比较与 `if` 选择）；实参里出现调用 / 构造 /
-  投影 / 非常量除数时按归一化值生成。比较 / 返回在使用点补 `shl/sar`。
+- **无归一化**：64 位算术没有「未规范化值」这一状态，自递归循环的标量形参直接按当前值
+  跨迭代；比较 / 除法 / 返回都读完整的 64 位字。
 - **有栈实参的槽提升**：prologue 的 callee-saved push 会把来参区整体上移；提升后把所有正
   偏移统一加 `saveBytes`，arity > 6 的循环也能把最热的标量槽放进寄存器。
 - **稠密 Int 分派**：同一 scrutinee 上连续 4 个以上的 `bi_eq_int` 链改发跳转表，兜底臂处理
@@ -195,10 +192,9 @@ pass 内按名找定义统一走一次性建好的索引（发射 / 特化 / 仿
   参数寄存器的标量槽优先留在原寄存器。指针槽必须留在帧里（GC 只扫栈帧）。随后做直线段内的
   寄存器合并、纯拷贝折叠、`lea` 强度削减与冗余 `test` 清理。只提升**循环携带**的槽；
   有栈实参的函数（arity > 6）不提升。
-- **范围信息**（`Native.Range`）：在 Int 域内做区间上近似，只用来**证明**某次 wrap 或符号
-  修正移位是多余的。事实来自 `IrIf` 的标量比较、`IrNatCase` 的 0 / 后继分支、单运行时 binder
-  的 `let`，以及 `Native.Params` 推出的形参区间（整程序不动点）。「不知道」就是全域，只会
-  少优化。
+- **范围信息**（`Native.Range`）：在 Int 域内做区间上近似，用来给非负性 / 常量除法选快路径。
+  事实来自 `IrIf` 的标量比较、`IrNatCase` 的 0 / 后继分支、单运行时 binder 的 `let`，以及
+  `Native.Params` 推出的形参区间（整程序不动点）。「不知道」就是全域，只会少优化。
 - **循环代数化**（`Native.Affine`）：仿射累加折叠、常量项移位、饱和求和拆分。
 - **尾位置 if 合并与 0/1 分派**（`Native.Inline.mergeTailIfs` / `Native.Module.BoolSelect`）：
   `if c then f (x+a) … else f (x+b) …` 合成一次调用并把差异实参绑成变量；
@@ -252,7 +248,7 @@ runtime app arity、多 binder `let`、effect bind），每类给计数与最多
 
 | IR 节点 | 当前 | 说明 |
 | --- | --- | --- |
-| `IrVar` / `IrInt` / `IrBool` / `IrCast` | 支持 | `IrInt` 检查 63-bit 范围 |
+| `IrVar` / `IrInt` / `IrBool` / `IrCast` | 支持 | `IrInt` 是完整的 64 位值，发 `mov reg, imm` |
 | `IrStr` | 支持 | `.rodata` 里 `{.quad len; .ascii bytes}`，求值成 `lea`（内容去重，首现顺序编号） |
 | `IrGlobal` | 支持 | 零参定义是 **CAF**：`_start` 求值一次写进 `.bss` 缓存槽（`rt_caf_<name>`），引用只读槽；作为函数值传递时生成闭包（wrapper） |
 | `IrLet` | 支持（≤1 运行时 binder） | 多运行时 binder（boxed case 降级）拒绝；body 按结果位置生成 |
@@ -286,8 +282,8 @@ runtime app arity、多 binder `let`、effect bind），每类给计数与最多
   `strAt` / `strSubstring` / `assert` / `todo` / `prim_fail` 这类**多参函数值**在 IR 里是
   `IrApp (IrRt sym) args`（`irInlineArity = 0`），由 `Native.Runtime.nativeRtValueArity` 给出
   arity；饱和直调，部分 / 过度应用与作为值都生成 wrapper 闭包。
-- 位运算是 `IrRtApp`（`irInlineArity` 用内建名 `bitAnd`…）；63-bit 语义与
-  `Target.Ocaml.Term.bi_bit*` 一致（`bitShr` 是保留 bit 62 的逻辑右移）。
+- 位运算是 `IrRtApp`（`irInlineArity` 用内建名 `bitAnd`…）；64-bit 语义
+  （`bitShr` 是逻辑右移，计数 `n < 0 || n >= 64` 返回 0）。
 - List 桥接符号（`strUnpack` / `strPack` / `strConcatMany` / `strSubstTemplate`）支持：函数体
   在 `Native.Module` 按 List 族的 tag 生成，复用对象表示（`head` 是未装箱 Int；两遍扫描：
   先算长度，再分配填充）。
@@ -301,10 +297,10 @@ runtime app arity、多 binder `let`、effect bind），每类给计数与最多
 （`scalarPlanOf : IrRtSym -> Maybe ...`，按符号穷尽），`RuntimeTable` 单测校验它与
 `nativeRtTarget` 指向同一实现。
 
-- 63-bit wrap 仍是 `shl 1 / sar 1`，算术与位运算共用延时 wrap 判定；Nat 饱和 / 夹取用
-  `cmov`；比较结果固定在 `rax`。除零、移位计数越界与 `natDiv` 仍走运行时。
+- 算术直接发 64 位指令；Nat 饱和 / 夹取用 `cmov` 或一个异常分支（饱和常量从每个文件
+  `.rodata` 的 `.Lnat_max` 装载）；比较结果固定在 `rax`。除零、移位计数越界与 `natDiv` 仍走运行时。
 - **除以编译期常量**（`Select.divPlanOf`）在调用点展开：2 的幂用符号修正移位；其余常量走
-  magic 乘法。`d = 3`（magic 超出 63-bit）、负常量与 `d = 0` / `-1` 仍走 `idiv` / `rt_div`。
+  magic 乘法。`d < 5`、负常量与 `d = 0` / `-1` 仍走 `idiv` / `rt_div`。
 - **零参运行时别名**（`Module.aliasRtTargetOf` + `Module.resolveDefAliases`，链判据与
   `Ir.Alias` 同义）：
   `Nat.plus = natAdd` 这类定义在应用位置改写成 `IrRtApp`；标量树因此能看到运行时叶子。

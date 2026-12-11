@@ -263,7 +263,7 @@ emptyStr = [IConstI32 0, IArrayNewDefault "$str"]
 -- 源码字面量原文直接作为 WAT 的 `f64.const` 操作数发出：十进制 → double 的舍入由
 -- 汇编器按 IEEE 完成，与 OCaml / 宿主的解析同一结果，`-0.0` 也直接得到负零。这比
 -- 「整数装盒 → `rt_floatFromInt` → `rt_floatDiv`」少了三条调用，且不会在长字面量上先按
--- 63 位 `Int` 截断。超出 double 范围的字面量由 `Ir.FloatLit` 改写成 `inf` / `-inf`
+-- 64 位 `Int` 截断。超出 double 范围的字面量由 `Ir.FloatLit` 改写成 `inf` / `-inf`
 -- （WAT 不接受会溢出的十进制常量，OCaml 读成 `inf`）。
 genFloatLit : GenState -> String -> Result (List Instr, GenState)
 genFloatLit st raw = Ok ([IConstF64 (irFloatLitText raw), IStructNew "$float"], st)

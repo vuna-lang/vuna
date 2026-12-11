@@ -37,7 +37,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/magicdiv\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"magicdiv\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base\\nimport Base.Data.String as String\\n\\nmain : String\\nmain =\\n  show (4611686018427387903 / 1000) ++ \\\" \\\" ++ show ((0 - 4611686018427387903 - 1) / 1000)\\n  ++ \\\" \\\" ++ show (123456789 / 5) ++ \\\" \\\" ++ show ((0 - 123456789) / 5)\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/magicdiv-n\" \"$d\"'"]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/magicdiv\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"magicdiv\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base\\nimport Base.Data.String as String\\n\\nmain : String\\nmain =\\n  show (9223372036854775807 / 1000) ++ \\\" \\\" ++ show ((0 - 9223372036854775807 - 1) / 1000)\\n  ++ \\\" \\\" ++ show (123456789 / 5) ++ \\\" \\\" ++ show ((0 - 123456789) / 5)\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/magicdiv-n\" \"$d\"'"]
 merge = true
 timeout = 300
 exit = 0
