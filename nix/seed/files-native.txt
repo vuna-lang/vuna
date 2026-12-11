@@ -25,6 +25,7 @@ Core.s
 Main.s
 Vuna/Ir/Alias.s
 Vuna/Ir/Analysis.s
+Vuna/Ir/Canonical.s
 Vuna/Ir/Codec.s
 Vuna/Ir/Cps.s
 Vuna/Ir/Direct.s
