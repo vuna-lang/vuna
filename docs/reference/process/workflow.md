@@ -96,12 +96,13 @@ scripts/github/pr.sh open --body-file <file> [--issue N | --no-issue]
 
 ## 5. 门禁
 
-必需检查是 `verify / gate`（fmt + lint + 自检）与 `verify / gate`（PR 上按 `type` + `pkg` / `area`
-选择切片；`merge_group` 上跑完整 gate-shard + units + area）。`pr-triage` 会自动维护
-type / pkg / area 标签，不需要手工加 `main` / `nightly` profile。
+必需检查是 `verify / gate`（fmt + lint + 自检）与 `verify / gate`（PR 上按 `type` 与
+`--changed` 的包图选择切片；`merge_group` 上跑完整 gate-shard + units + area）。
+`pr-triage` 会自动维护 `type:*`、`kind` 与 `c:<pkg>` 标签，不需要手工加
+`main` / `nightly` profile。
 
 ```console
-nix develop .#check -c vuna test --profile pr --plan --label type:bug --label pkg:compiler   # 预览本 PR 会跑哪些检查
+nix develop .#check -c vuna test --profile pr --plan --changed origin/main   # 预览本 PR 会跑哪些检查
 gh pr checks <n>                                          # PR 自己的检查
 scripts/github/pr.sh wait <n>                             # 守候到合并或失败
 scripts/github/merge-queue.sh status                      # 队列位置 / 状态 / ETA

@@ -1,6 +1,6 @@
 # GitHub 参考：issue、标签、门禁与合并队列
 
-本页是仓库的 GitHub **参考**：issue 状态机、标签含义、按 `type + area` 选择的 PR 门禁、
+本页是仓库的 GitHub **参考**：issue 状态机、标签含义、按改动面与包图选择的 PR 门禁、
 合并队列机制、Actions 事件策略与故障排查。**怎么做**（分支、提交整理、开 PR、合并、seed
 轮换、phase、break-glass）只在 [workflow.md](workflow.md)；门禁语义见
 [`../tooling/testing-gates.md`](../tooling/testing-gates.md)。
@@ -64,8 +64,8 @@ Backlog。Agent 处理时：
    ```
 2. 在 issue 里讨论，补全背景、目标 / 非目标、方案、验收标准。
 3. 补齐元信息：`gh issue edit <n> --type Bug`（或 Feature / Chore / Refactor / Perf /
-   Docs / Test / Epic）、`pkg:*` / `area:*` 标签、`scripts/github/issue.sh priority <n> P1`，
-   按需加 milestone。
+   Docs / Test / Epic）、`c:<pkg>` 标签（涉及多个包时加多个）、
+   `scripts/github/issue.sh priority <n> P1`，按需加 milestone。
 4. 建立关系：`gh issue edit <n> --parent <epic>`、`--add-blocked-by <m>`、
    `scripts/github/issue.sh relate <n> <m>`；来源链接写在正文。
 5. 移除 `needs-refinement`；未排期保持 Backlog，已排期 assign 或
@@ -81,7 +81,7 @@ Agent 在开发、评审或门禁失败时发现问题：
 
 1. 创建前搜索 open + closed issue；已有相同问题就评论补充，不重复建。
 2. 正文写清来源（PR / issue / commit / `file:line`）、影响面、建议方案、验收标准。
-3. 设原生类型（`gh issue edit <n> --type ...`）与 `pkg:*` / `area:*` 标签，默认 Backlog；
+3. 设原生类型（`gh issue edit <n> --type ...`）与 `c:<pkg>` 标签，默认 Backlog；
    属于方向时挂到 epic 的 sub-issue（`--parent`）。
 4. 与当前改动相关时在新 issue 里链接来源 PR / issue。
 
@@ -111,28 +111,34 @@ gh api "repos/vuna-lang/vuna/issues?issue_field_values=priority:High" --jq '.[].
 - relates to：`scripts/github/issue.sh relate <n> <m>`
 - duplicate：`gh issue close <n> --reason duplicate --duplicate-of <m>`
 
-### pkg（工作区包归属）
+### kind（改动类别）
 
-对应 `vuna.toml` 的成员包：`pkg:compiler`、`pkg:compiler-base`、`pkg:ir`、
-`pkg:target-wasm`、
-`pkg:dev`、`pkg:base`、`pkg:plugin-kit`、`pkg:toolchain`、`pkg:cli`、`pkg:obs`。
-（`pkg:target-native` 是历史标签，保留用于筛选旧 PR；新 PR 不再产生它。）
+`code` / `test` / `ci` / `docs` / `meta` / `seed` 是改动类别，由 `pr-triage` 从改动路径
+自动派生到 PR：
 
-`pkg:*` 表示“改到了哪个包”，由路径自动派生；主要用于筛选、归属和 fallback。
-一个 PR 可以有多个 `pkg:*`。关联 issue 的 `pkg:*` 不会复制到 PR。
+- `code`：包内 `lib/`、`app/` 或包 manifest（`vuna.toml`）；
+- `test`：`tests/`、根 `test/` / `bench/` 与测试执行面；
+- `ci`：GitHub Actions、`.githooks/`、`nix/`、`checks/`、`scripts/` 与 flake；
+- `docs`：`docs/`、`.agents/` 与 `.md`（包括只改注释的 `.vuna`）；
+- `meta`：仓库根未分类文件；
+- `seed`：`seed-native/` 信任锚点；带这个标签的 PR 优先合并。
 
-### area（门禁选择）
+只改注释 / 空白的 `.vuna` 在门禁分类里算 `docs`，但 PR 标签只按路径派生；权威判定以
+`vuna-dev verify --changed` / `vuna test --changed` 的 lexer 结果为准。
 
-`area:*` 表示包内子系统或跨包面：`compiler-frontend`（Canonical / 未知前端文件的
-兜底）、`compiler-frontend-syntax`（Parser / Lexer / Ast / Cst）、
-`compiler-frontend-load`（Packages / manifest / TOML / 宏）、`compiler-core`、`ir`、
-`codegen-native`、`codegen-wasm`、`base`、`runtime`、`toolchain`、
-`obs`、`editor`、`seed`、`tests`、`ci`、`docs`、`repo`。
+### c:<pkg>（工作区包归属）
 
-`area:*` 优先决定 `gates` 要跑哪些检查；suite 侧映射到 `checks/meta.toml` 的
-`[meta].areas`（只跑该影响面的夹具，完整覆盖由 nightly 的 `suite` 组兜底）。没有 area 时用
-`pkg:*` 映射到默认 scope，两者都没有时用 `area:repo`。area 只从改动路径派生（或手动
-给 PR 加），不从关联 issue 继承。
+`c:<pkg>` 对应 `vuna.toml` 的成员包：`c:vunac`、`c:compiler-base`、`c:ir`、
+`c:target-wasm`、`c:dev`、`c:base`、`c:core`、`c:plugin-kit`、`c:toolchain`、
+`c:cli`、`c:obs`、`c:test`、`c:toolkit`、`c:json`、`c:fmt`、`c:lint`、`c:lsp`、
+`c:repl`。
+
+PR 上表示“这次实际改到了哪个包”，由路径自动派生；一个 PR 可以有多个 `c:*`。
+关联 issue 的 `c:*` 不复制到 PR：issue 的包归属描述问题面，PR 只看本次改动面。
+
+`kind + c:<pkg>` 只用于筛选与归属，不决定门禁。依赖传播（`lib/` 改动沿包图反向闭包、
+`app/` 与 `tests/` 只影响本包）由 `Vuna.Toolkit.Changed` 在门禁侧计算，不编码进标签。
+`area:*` 与 `pkg:*` 已退役，由 `--migrate` 删除。
 
 ### 控制
 
@@ -143,10 +149,8 @@ gh api "repos/vuna-lang/vuna/issues?issue_field_values=priority:High" --jq '.[].
 - `nightly-red`：nightly / 手动全量失败事故单；不阻塞 PR。
 - `breaking`：破坏性改动。
 - `no-issue`：PR 不关联 issue（PR-only 改动的默认做法）。
-- `main` / `nightly` profile：手动强制跑整组门禁。
 - `backend`：后端矩阵提示；wasm / native 矩阵只在定时 / 手动跑，本地先跑
   `nix develop .#check -c vuna test --profile pr --check vuna-tests-wasm --check vuna-tests-native` / `nix develop .#check-native -c vuna test --profile pr --check vuna-native-conformance`。
-- `seed`：seed 轮换，优先合并。
 
 ### 债务
 
@@ -162,9 +166,10 @@ gh api "repos/vuna-lang/vuna/issues?issue_field_values=priority:High" --jq '.[].
 `scripts/github/github-labels.sh` 同步；旧标签用 `--migrate` 迁移。issue status、issue type 与
 Priority 字段不在标签表里。
 
-`pr-triage` 在 PR 打开/更新时自动从标题前缀同步 `type:*`、从改动路径派生 `pkg:*` /
-`area:*`、从关联 issue 继承 milestone，并按 draft / ready 推进关联 issue 的原生 status。
-关联 issue 的 `pkg` / `area` 不复制到 PR：issue 的 area 是问题面，PR 的门禁只按本次改动面选。
+`pr-triage` 在 PR 打开/更新时自动从标题前缀同步 `type:*`、从改动路径派生
+`code` / `test` / `ci` / `docs` / `meta` / `seed` 与 `c:<pkg>`、从关联 issue 继承
+milestone，并按 draft / ready 推进关联 issue 的原生 status。关联 issue 的 `c:<pkg>`
+不复制到 PR；门禁只按本次改动面用包图选择。
 开 PR 与 issue 联动的步骤见 [workflow.md](workflow.md) §4。
 
 ## 门禁：profile + 计划器
@@ -177,8 +182,8 @@ Priority 字段不在标签表里。
 
 | profile | 内容 | 事件 |
 | --- | --- | --- |
-| `pr` | `fast` + 命中 area 的 `standard` + 命中的 slow 样本；预算 8 分钟 | PR |
-| `merge` | `pr` + 命中 area 的其余 `standard` / `slow`；预算 18 分钟 | merge_group |
+| `pr` | `fast` + 命中改动面的 `standard` + 命中的 slow 样本；预算 8 分钟 | PR |
+| `merge` | `pr` + 命中改动面的其余 `standard` / `slow`；预算 18 分钟 | merge_group |
 | `main` | 全部 `fast` + `standard`（含完整 gate / 包内测试） | main push |
 | `nightly` | 全部 cost（含 e2e / verify / 自举 / 后端 / 浏览器） | schedule / 手动 |
 | `edit` | 改动面 `fast`；本地提交前 | 本地 |
@@ -191,10 +196,9 @@ Priority 字段不在标签表里。
 `verify.yml` 是唯一门禁 workflow，`_verify.yml` 只做三件事：
 
 1. `plan`：labels、工具链构建与计划折叠在同一个 runner 里。
-   - labels：PR 上从 diff 派生 pkg/area，从标题前缀（缺失时用关联 issue 的 issue type）
-     得到 type；`merge_group` 上从 `merge_group.base_sha...head_sha` 的完整 diff 取 area，
-     从 `head_ref` 里的组头 PR 取 type。关联 issue 的 pkg/area 不参与。这一步只做 git 与
-     gh 读操作，不装 Nix。
+   - labels：PR 上从标题前缀（缺失时用关联 issue 的 issue type）得到 `type:*`，并从 diff
+     判 `seed`；`merge_group` 上从 `head_ref` 里的组头 PR 取 type。路径维度不在这里算：
+     plan 的 `--changed` 用包图派生 area 与受影响包。这一步只做 git 与 gh 读操作，不装 Nix。
    - build：构建本 commit 的工具链并推 Cachix（命中时约 15 s）。
    - plan：`verify plan --profile pr|merge|main|nightly --matrix` 把计划展开成执行项；
      fast 项合成一个 `core` job，其余每项一个 job。`plan.json` 写进 step summary。
@@ -207,7 +211,7 @@ Priority 字段不在标签表里。
 ```console
 nix develop .#check -c vuna test --profile pr --plan --changed origin/main
 nix develop .#check -c vuna test --profile pr --changed origin/main
-nix develop .#check -c vuna test --profile merge --label type:perf --label area:base
+nix develop .#check -c vuna test --profile merge --changed origin/main --label type:perf
 ```
 
 需要强制完整层时用 `--profile main` / `--profile nightly`，或 `gh workflow run verify.yml --ref <branch>`；
@@ -352,7 +356,7 @@ gh issue list --search 'status:backlog' --label needs-refinement
 gh issue list --type Epic
 gh issue list --label main-red --state open
 gh issue list --milestone "native 自举"
-gh issue list --label pkg:compiler --state all --search "elab in:title,body"
+gh issue list --label c:vunac --state all --search "elab in:title,body"
 gh api "repos/vuna-lang/vuna/issues?issue_field_values=priority:High" --jq '.[].number'
 scripts/github/issue.sh show <n>
 gh pr view <n> --json autoMergeRequest,labels,isDraft
@@ -365,8 +369,8 @@ scripts/github/merge-queue.sh status
 
 - `verify / gate` 一直 Expected：确认 `verify.yml` 在当前分支已生效，且
   `prepare` job 有结论；首次上线时先在测试 PR 上确认实际 check 名，再写进 ruleset。
-- `gates` 选错检查：先在本地跑 `nix develop .#check -c vuna test --profile pr --plan --label ...`，再检查 PR 的 `type:*` /
-  `pkg:*` / `area:*` 是否完整。
+- `gates` 选错检查：先在本地跑 `nix develop .#check -c vuna test --profile pr --plan --changed origin/main`，
+  再看 `type:*` 与 diff 是否符合作者意图；`code` / `c:<pkg>` 等展示标签不参与选择。
 - PR 一直 `BEHIND`：正常；合并队列会在最新 main 上重新验证，不要 rebase。
 - PR 全绿（`CLEAN`）但一直不进队列：GitHub 回归（community#209348），armed PR
   不再自动入队。`merge-queue-sweep.yml` 在每次 `ci` / `gates` 完成时扫描全部 open PR；
@@ -393,5 +397,5 @@ scripts/github/merge-queue.sh status
   status 是 public preview，仓库未开通时 REST 会忽略该字段。
 - 标签迁移失败：先跑 `scripts/github/github-labels.sh --sync`，再跑 `--migrate`；脚本只加新标签、
   删旧标签，不直接重命名。
-- 没有 `pkg:*` / `area:*`：`scripts/github/pr-labels.sh` 对路径做映射；新增目录时同步补映射与
-  `checks/meta.toml` 的 area 词表。
+- PR 没有 `kind` / `c:<pkg>`：`scripts/github/pr-labels.sh` 对路径做映射；新增成员包时同步补
+  `.github/labels.yml` 的 `c:*` 条目（`c:*` 只对 `vuna.toml` 的 workspace 成员产生）。
