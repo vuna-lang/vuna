@@ -1,7 +1,7 @@
 [case]
 name = "vuna-lint"
 cost = "fast"
-tags = ["area:ci", "kind:static", "always"]
+tags = ["kind:static", "always"]
 weight = 30
 timeout = 300
 requires = ["vuna", "exec-path"]

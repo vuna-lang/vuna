@@ -1,7 +1,7 @@
 [case]
 name = "vuna-native-ir-stability"
 cost = "standard"
-tags = ["kind:backend", "area:codegen-native", "area:ir", "only:pr", "only:merge", "only:nightly"]
+tags = ["kind:backend", "pkg:vunac-native", "pkg:vunac", "pkg:vuna-ir", "only:pr", "only:merge", "only:nightly"]
 weight = 120
 requires = ["vuna", "exec-path", "alt-native"]
 description = "native IR payload 稳定性"

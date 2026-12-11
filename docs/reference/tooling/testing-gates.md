@@ -13,10 +13,11 @@ test / dev / toolchain / 包管理）的测试**暂不阻塞**；对应 slice �
 
 ## 登记、计划与执行
 
-check 的唯一登记是 `checks/cases/<name>/case.toml`；`checks/meta.toml` 只放 area 词表。
+check 的唯一登记是 `checks/cases/<name>/case.toml`；`checks/meta.toml` 只放 suite 用例的
+`[meta].areas` 词表（测试切片，不是 PR 门禁触发词）。
 
 - `[case]`：`id` / `cost` / `tags` / `requires` / `weight` / `description` / 可选 `env`。
-  `always` / `area:*` / `type:*` / `seed` tag 派生触发条件；`kind:*` / `sample` / `shard`
+  `always` / `pkg:*` / `kind:*` / `type:*` / `seed` tag 派生触发条件；`kind:*` / `sample` / `shard`
   tag 保留门禁语义。
 - `[[observe]]`：脚本 / `nix build` 等执行步骤，由 `Test.Exec` 执行，断言走
   `Test.Expect` / `Test.Observe`。
@@ -87,6 +88,6 @@ nix develop .#check -c vuna test --profile nightly --check vuna-tests-e2e@3/8
 
 `vuna test --profile` 是 verify 的本地 preset（`--plan` 只打印计划）；CI 仍直接调用
 `vuna-dev verify`。`--check` 接受 `id` 或 `id@i/N`。`--changed REV` 用
-`Vuna.Toolkit.Changed` 分类 diff：路径派生 area，`lib` 改动再沿依赖图反向闭包；
+`Vuna.Toolkit.Changed` 分类 diff：受影响包派生 `pkg:*`，非代码面派生 `kind:*`，`lib` 改动再沿依赖图反向闭包；
 有 `--changed` 时 `--label` 只接受 `type:*` / `seed` 等非路径维度（label 只做展示）。
 `--host` 标记 host 环境，结果不计入 CI 口径。

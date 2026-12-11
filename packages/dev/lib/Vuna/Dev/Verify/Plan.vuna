@@ -22,7 +22,7 @@ export record Plan where
   planDeferred : List (String, String)
   planEstimated : Int
 
--- | 计算计划。`labels` 是 `type:*` / `area:*` / `seed` 的并集（area 由 `--changed` 派生）。
+-- | 计算计划。`labels` 是 `pkg:*` / `kind:*` / `type:*` / `seed` 的并集（pkg/kind 由 `--changed` 派生）。
 export planOf : Registry -> Profile -> List String -> Plan
 planOf reg profile labels =
   let
@@ -74,10 +74,11 @@ triggersMatch : List String -> CheckSpec -> Bool
 triggersMatch labels spec =
   let
     tr = spec.checkTriggers
-    areaHit = anyLabel "area" tr.trigAreas labels
+    pkgHit = anyLabel "pkg" tr.trigPackages labels
+    kindHit = anyLabel "kind" tr.trigKinds labels
     typeHit = anyLabel "type" tr.trigTypes labels
     seedHit = tr.trigSeed && memName "seed" labels
-  in tr.trigAlways || areaHit || typeHit || seedHit
+  in tr.trigAlways || pkgHit || kindHit || typeHit || seedHit
 
 -- | 内部：标签前缀匹配。
 anyLabel : String -> List String -> List String -> Bool

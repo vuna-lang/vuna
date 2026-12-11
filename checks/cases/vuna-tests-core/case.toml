@@ -1,7 +1,7 @@
 [case]
 name = "vuna-tests-core"
 cost = "standard"
-tags = ["kind:test", "area:compiler-core", "only:pr", "only:merge"]
+tags = ["kind:test", "pkg:vunac-core", "pkg:vunac-elab", "pkg:vunac-loader", "pkg:vunac-lowering", "pkg:vunac", "only:pr", "only:merge"]
 weight = 500
 requires = ["vuna", "vuna-dev", "exec-path", "seed"]
 description = "compiler-core area 切片（按耗时自动分片）"

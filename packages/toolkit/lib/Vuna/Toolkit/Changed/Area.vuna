@@ -1,7 +1,6 @@
--- | 改动路径 → 门禁 area 词表（`checks/cases/*/case.toml` 的 `area:*` 触发条件）。
+-- | 改动路径 → suite 用例 area（`vuna test --area` 与 `vuna-dev changed` 的展示字段）。
 --
--- 只从路径派生，不读 GitHub label；label 只做展示。等 `vunac` 按层拆包后，
--- 这一层会被包名触发替代。
+-- 门禁触发已改用 `pkg:*` / `kind:*`；这里不再参与 verify 计划。
 module Vuna.Toolkit.Changed.Area where
 
 import Base

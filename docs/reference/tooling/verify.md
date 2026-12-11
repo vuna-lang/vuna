@@ -37,7 +37,7 @@ profile 是一组预算内的选择规则，不是检查清单：
 | `edit` | 本地编辑循环 | `fast` | ≤ 2 min |
 | `precommit` | 提交前 | `fast` + `standard` | 预算内 |
 | `pr` | PR 门禁 | `fast` + `standard` + `slow` 样本 | ≤ 10 min |
-| `merge` | 合并队列 | `pr` + 本次改动命中的 area | ≤ 20 min |
+| `merge` | 合并队列 | `pr` + 本次改动命中的包 / kind | ≤ 20 min |
 | `main` | 主分支推送兜底 | 全部 `fast` + `standard` | 预算内 |
 | `nightly` | 定时全量 | 全部 | ≤ 60 min |
 
@@ -54,7 +54,7 @@ case 用通用字段与 tag 声明轴、依赖与触发条件，执行步骤走 
 id = "vuna-typecheck"
 cost = "fast"
 weight = 60
-tags = ["area:ci", "kind:static", "always"]
+tags = ["kind:static", "always"]
 requires = ["vuna", "exec-path"]
 description = "`vuna check .` 自检"
 
@@ -68,7 +68,9 @@ exit = 0
 ```
 
 - `requires`：运行前必须就绪的环境能力；nix 环境下缺失直接失败，host 环境记 skip。
-- tag：`always`、`area:*`、`type:*`、`seed` 决定何时进入计划。
+- tag：`always`、`pkg:*`、`kind:*`、`type:*`、`seed` 决定何时进入计划。
+  `pkg:<name>` 是 workspace 包名；`kind:*` 是 `test` / `ci` / `docs` / `meta` / `editor` /
+  `web` 这类非包代码面，`kind:test` 同时是 kind:test 检查的自身 kind。
 - `shard` / `sample` / `kind:*`：是否可切分、是否作为 `slow` 样本参与 `pr`、检查性质。
 
 触发条件写在每条检查自己身上，新增检查时一并声明，不再维护一份与登记表分离的集中计划。
@@ -150,7 +152,7 @@ CI 不得用 `--host` 把缺依赖降级为跳过。
 | --- | --- | --- |
 | `tier` | `cost` | 按耗时分为 `fast` / `standard` / `slow` |
 | `smoke` | `样本`（`sample`） | `pr` 中抽取的 `slow` 子集，不是独立层级 |
-| `slices` | `slow` / area 选择 | 由 cost 与 `triggers.areas` 表达 |
+| `slices` | `slow` / 包选择 | 由 cost 与 `triggers.packages` / `triggers.kinds` 表达 |
 | `gate` | `check` | 单条登记检查 |
 | `suite 组` | `profile` | 选择规则与预算的集合 |
 | `pr 组` | `profile pr` | 由 profile 选择，而非固定分组 |

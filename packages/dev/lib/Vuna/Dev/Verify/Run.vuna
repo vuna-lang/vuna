@@ -127,7 +127,8 @@ replaceSlash shard =
 -- | 内部：报告的 tag。
 tagsOf : CheckSpec -> List String
 tagsOf spec =
-  append (map (\a => "area:${a}") spec.checkTriggers.trigAreas)
+  append (map (\p => "pkg:${p}") spec.checkTriggers.trigPackages)
+    $ append (map (\k => "kind:${k}") spec.checkTriggers.trigKinds)
     $ append (map (\t => "type:${t}") spec.checkTriggers.trigTypes)
     $ append ["kind:${spec.checkKind}"]
     $ append

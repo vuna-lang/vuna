@@ -1,7 +1,7 @@
 [case]
 name = "vuna-native-codegen-growth"
 cost = "standard"
-tags = ["kind:perf", "area:codegen-native", "type:perf", "only:nightly"]
+tags = ["kind:perf", "pkg:vunac-native", "pkg:vunac", "type:perf", "only:nightly"]
 weight = 60
 requires = ["vuna", "exec-path"]
 description = "native codegen 增长率"
