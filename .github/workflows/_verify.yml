@@ -78,7 +78,23 @@ jobs:
           if [ -n "${BASE_SHA:-}" ]; then changed=(--changed "$BASE_SHA"); fi
           mkdir -p .ci
           nix develop .#check -c vuna-dev verify plan --profile "$PROFILE" "${args[@]}" "${changed[@]}" --json > .ci/plan.json
-          matrix=$(nix develop .#check -c vuna-dev verify plan --profile "$PROFILE" "${args[@]}" "${changed[@]}" --matrix)
+          matrix=$(jq -c '
+            .items as $items
+            | ($items | map(select(.cost == "fast"))) as $fast
+            | ($items | map(select(.cost != "fast"))) as $heavy
+            | {item:
+                (if ($fast | length) == 0 then []
+                 else [{name:"core",
+                        refs:($fast | map(.id + (if .shard == "" then "" else "@" + .shard end)) | join(" ")),
+                        jobs:4}]
+                 end)
+                + ($heavy | map({name:(.id + (if .shard == "" then "" else "@" + .shard end)),
+                                 refs:(.id + (if .shard == "" then "" else "@" + .shard end)),
+                                 jobs:1}))
+              }
+            | if (.item | length) == 0 then
+                {item:[{name:"none",refs:"",jobs:1}]}
+              else . end' .ci/plan.json)
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
           echo "=== verify profile=$PROFILE" >> "$GITHUB_STEP_SUMMARY"
           cat .ci/plan.json >> "$GITHUB_STEP_SUMMARY"

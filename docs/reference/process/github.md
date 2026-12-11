@@ -200,8 +200,9 @@ milestone，并按 draft / ready 推进关联 issue 的原生 status。关联 is
      判 `seed`；`merge_group` 上从 `head_ref` 里的组头 PR 取 type。路径维度不在这里算：
      plan 的 `--changed` 用包图派生 area 与受影响包。这一步只做 git 与 gh 读操作，不装 Nix。
    - build：构建本 commit 的工具链并推 Cachix（命中时约 15 s）。
-   - plan：`verify plan --profile pr|merge|main|nightly --matrix` 把计划展开成执行项；
-     fast 项合成一个 `core` job，其余每项一个 job。`plan.json` 写进 step summary。
+   - plan：`verify plan --profile pr|merge|main|nightly --json` 写出 `plan.json`，CI 从
+     `plan.json` 派生执行 matrix；fast 项合成一个 `core` job，其余每项一个 job。`plan.json`
+     写进 step summary。
 2. `run`：按 matrix 执行，每项用自己的 `refs` 与片内并发；不重新选择。
 3. `gate`：不装 Nix、不跑检查，只聚合 `plan` / `run` 的结论。required check 是
    **`verify / gate`**；plan 失败、任一 run 失败都会让它失败，空计划允许 `run` skipped。
