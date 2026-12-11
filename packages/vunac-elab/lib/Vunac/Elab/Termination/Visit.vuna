@@ -83,7 +83,7 @@ siteCfg comp ctors projs caller facts =
 posCfg : HashMap String Bool -> String -> HashMap String (List Int) -> WalkCfg
 posCfg namesTbl caller facts = WalkCfg WalkPos [] [] [] 0 caller facts namesTbl []
 
--- 分支路径只对站点模式有意义；边 / 正性模式的遍历不读它，也不为它分配。
+-- | 分支路径只对站点模式有意义；边 / 正性模式的遍历不读它，也不为它分配。
 branchCfg : WalkCfg -> Int -> WalkCfg
 branchCfg cfg i =
   case cfg.wcMode of
@@ -200,6 +200,7 @@ walkFields fuel cfg sizes region ((fn, fe) :: rest) acc =
 walkAlts : Int -> WalkCfg -> List (String, Int, Int, List Int) -> List String -> Expr -> List Alt -> WalkAcc -> WalkAcc
 walkAlts fuel cfg sizes region scrut alts acc = walkAltsGo 0 fuel cfg sizes region scrut alts acc
 
+-- | `walkAlts` 的带下标版本：每个 alt 用 `branchCfg` 追一段分支路径。
 walkAltsGo : Int -> Int -> WalkCfg -> List (String, Int, Int, List Int) -> List String -> Expr -> List Alt -> WalkAcc -> WalkAcc
 walkAltsGo _i fuel cfg sizes region scrut [] acc = acc
 walkAltsGo i fuel cfg sizes region scrut (a :: rest) acc =

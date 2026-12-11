@@ -187,6 +187,7 @@ deriving (Eq, Enumerate)
 declTags : List DeclTag
 declTags = allValues
 
+-- | metric 形态的 wire tag（`MetricKind` 的编码序）。
 data MetricKindTag : Type where
   MetricKindTagStruct : MetricKindTag
   MetricKindTagField : MetricKindTag
@@ -196,6 +197,7 @@ data MetricKindTag : Type where
   MetricKindTagOpaque : MetricKindTag
 deriving (Eq, Enumerate)
 
+-- | `MetricKindTag` 的声明序（`allValues`）。
 metricKindTags : List MetricKindTag
 metricKindTags = allValues
 
