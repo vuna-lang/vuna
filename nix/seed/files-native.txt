@@ -157,6 +157,7 @@ Vunac/Frontend/Budget.s
 Vunac/Frontend/Canonical/Ast.s
 Vunac/Frontend/Canonical/Pkg.s
 Vunac/Frontend/Cst.s
+Vunac/Frontend/Fixity.s
 Vunac/Frontend/Lexer.s
 Vunac/Frontend/MacroMap.s
 Vunac/Frontend/Manifest.s
@@ -172,7 +173,6 @@ Vunac/Loader/ClosureGraph.s
 Vunac/Loader/CompilerId.s
 Vunac/Loader/ContentAddress.s
 Vunac/Loader/Expand.s
-Vunac/Loader/Fixity.s
 Vunac/Loader/Layers.s
 Vunac/Loader/Load.s
 Vunac/Loader/Macro.s

@@ -8112,8 +8112,8 @@ _start:
   mov [rip + rt_caf_Vunac_x46_Loader_x46_Modules_x46_entryModuleName], rax
   call vuna_Vunac_x46_Loader_x46_Modules_x46_entryMainName
   mov [rip + rt_caf_Vunac_x46_Loader_x46_Modules_x46_entryMainName], rax
-  call vuna_Vunac_x46_Loader_x46_Fixity_x46_fixityFuel
-  mov [rip + rt_caf_Vunac_x46_Loader_x46_Fixity_x46_fixityFuel], rax
+  call vuna_Vunac_x46_Frontend_x46_Fixity_x46_fixityFuel
+  mov [rip + rt_caf_Vunac_x46_Frontend_x46_Fixity_x46_fixityFuel], rax
   call vuna_Vunac_x46_Loader_x46_Selectors_x46_selectorDerivingName
   mov [rip + rt_caf_Vunac_x46_Loader_x46_Selectors_x46_selectorDerivingName], rax
   call vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveFuelBound
@@ -10028,8 +10028,8 @@ _start:
   mov [rip + rt_caf_Vunac_x46_Frontend_x46_Parser_x46_parseHeaderSource], rax
   call vuna_Vunac_x46_Frontend_x46_Packages_x46_Pkg_x46_emptyPackageMemo
   mov [rip + rt_caf_Vunac_x46_Frontend_x46_Packages_x46_Pkg_x46_emptyPackageMemo], rax
-  call vuna_Vunac_x46_Loader_x46_Fixity_x46_builtinFixityDecls
-  mov [rip + rt_caf_Vunac_x46_Loader_x46_Fixity_x46_builtinFixityDecls], rax
+  call vuna_Vunac_x46_Frontend_x46_Fixity_x46_builtinFixityDecls
+  mov [rip + rt_caf_Vunac_x46_Frontend_x46_Fixity_x46_builtinFixityDecls], rax
   call vuna_Vunac_x46_Elab_x46_Class_x46_isGlobalHeadType
   mov [rip + rt_caf_Vunac_x46_Elab_x46_Class_x46_isGlobalHeadType], rax
   call vuna_Vunac_x46_Driver_x46_BuiltinState_x46_builtinIfaces
@@ -10094,8 +10094,8 @@ _start:
   mov [rip + rt_caf_Vunac_x46_Elab_x46_BuiltinEnv_x46_intrinsicNamesOfAll], rax
   call vuna_Vunac_x46_Elab_x46_Types_x46_ecEmpty
   mov [rip + rt_caf_Vunac_x46_Elab_x46_Types_x46_ecEmpty], rax
-  call vuna_Vunac_x46_Loader_x46_Fixity_x46_builtinFixityOps
-  mov [rip + rt_caf_Vunac_x46_Loader_x46_Fixity_x46_builtinFixityOps], rax
+  call vuna_Vunac_x46_Frontend_x46_Fixity_x46_builtinFixityOps
+  mov [rip + rt_caf_Vunac_x46_Frontend_x46_Fixity_x46_builtinFixityOps], rax
   call vuna_Vuna_x46_Ir_x46_RuntimeContract_x46_irRtNames
   mov [rip + rt_caf_Vuna_x46_Ir_x46_RuntimeContract_x46_irRtNames], rax
   call vuna_Vunac_x46_Lowering_x46_Context_x46_intrinsicUseFlagsTbl
