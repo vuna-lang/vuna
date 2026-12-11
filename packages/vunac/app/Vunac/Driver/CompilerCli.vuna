@@ -641,6 +641,7 @@ runCompilerCliFor1 prog args o =
         "check" => checkArgs prog rest o
         "build" => checkArgs prog rest o
         "pack" => buildArgs prog rest o
+        "audit-elab" => auditElabArgs rest o
         "version" => withOpts o (printVersion 0)
         "--version" => withOpts o (printVersion 0)
         "seed" =>
@@ -928,6 +929,29 @@ compilePkgDir printResult dir outDir o =
                 case r of
                   ErrC e => printDiag o1 e
                   OkC p => finishWarningsDir (secondOf p) o1 outDir 0
+
+auditElabArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> CliOpts -> Eff r (Int, CliOpts)
+auditElabArgs [] o = withOpts o (usageErr "audit-elab")
+auditElabArgs (dir :: _) o =
+  do
+    pkgR <- loadPackage dir
+    case pkgR of
+      ErrC e => printDiag o e
+      OkC pkg =>
+        do
+          ctxR <- packageAppContext pkg
+          case ctxR of
+            ErrC e => printDiag o e
+            OkC ctx0 =>
+              do
+                lines <- auditModuleElabEff (contextWithRelease o.optRelease ctx0)
+                case lines of
+                  ErrC e => printDiag o e
+                  OkC ls =>
+                    do
+                      _ <- mapEff (\l => consolePrint (l ++ "\n")) ls
+                      let bad = length (filter (\l => not (endsWith " ok" l)) ls)
+                      pure (if bad == 0 then 0 else 1, o)
 
 -- ---------------------------------------------------------------
 -- check：文件入口（包上下文）或包目录（可执行包 check 入口；库包 check [export].modules）

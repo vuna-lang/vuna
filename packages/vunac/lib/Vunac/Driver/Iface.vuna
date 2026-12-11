@@ -608,6 +608,47 @@ progPartsOf oi prog =
     (partitionByOwner (\i => defOwnerOf oi (dtInstSym i)) (dtProgInsts prog))
     (partitionByOwner (\c => defOwnerOf oi (dtClassName c)) (dtProgClasses prog))
 
+-- | 单模块的语义段哈希（datas / defs / globals / insts / classes）。
+-- 只服务模块级精化的对拍：同一模块「全量精化」与「只带导入接口精化」的产出必须一致。
+-- | 单模块定义的（类型编码, 体编码）：区分类型面差异与体差异。
+-- | 单模块的语义段哈希（datas / defs / globals / insts / classes）。
+-- 只服务模块级精化对拍：残余 meta 先按模块名规范化冻结（与落盘口径一致），再比较。
+export moduleViewHashes : List ModuleState -> List ModuleState -> List Module -> DtProgram -> String -> Maybe (List String)
+moduleViewHashes prelude clean modules prog name =
+  let
+    declModules = map (unitOwnersOfModuleWith prelude clean) modules
+    oi = ownerIndexOf (splitMetaOf declModules []) (dtProgDatas prog)
+    parts = progPartsOf oi prog
+    ds = bucketOf name parts.ppDatas
+    defs0 = bucketOf name parts.ppDefs
+    defs = (freezeCachedProgram name (CachedProgram [] defs0 [] [] [] [])).cachedDefs
+    gs = bucketOf name parts.ppGlobals
+    is = bucketOf name parts.ppInsts
+    cs = bucketOf name parts.ppClasses
+  in if memName name (map moduleNameOf modules) then
+    Just [hashDatas ds, hashDefs [] defs, hashGlobals gs, hashInsts is, hashClasses cs]
+  else
+    Nothing
+
+-- | 单模块定义的（类型编码, 体编码）：区分类型面差异与体差异。
+export moduleDefParts : List ModuleState -> List ModuleState -> List Module -> DtProgram -> String -> Maybe (List (String, String, String))
+moduleDefParts prelude clean modules prog name =
+  let
+    declModules = map (unitOwnersOfModuleWith prelude clean) modules
+    oi = ownerIndexOf (splitMetaOf declModules []) (dtProgDatas prog)
+    defs0 = bucketOf name (progPartsOf oi prog).ppDefs
+    defs = (freezeCachedProgram name (CachedProgram [] defs0 [] [] [] [])).cachedDefs
+  in if memName name (map moduleNameOf modules) then Just (map partOfDef defs) else Nothing
+
+partOfDef : DtDef -> (String, String, String)
+partOfDef d =
+  let
+    body =
+      case d of
+        DtDef _ _ b _ => encTermBytes b
+        DtAxiom _ _ _ => ""
+  in (dtDefName d, encTermBytes (dtDefType d), body)
+
 -- 单模块的闭合产物：从预分桶取切片，再用整包 sols 做一次深度 zonk。sols 表与
 -- 实参 rig 表都由调用方整包建一次（`ProgParts` / `argRigsOfProgram`），不逐模块重建。
 -- zonk 后残留的擦除位 meta 按模块名冻结成负编号（`freezeCachedProgram`）——跨包共享
