@@ -1,5 +1,8 @@
 .intel_syntax noprefix
 .section .rodata
+.p2align 3
+.Lnat_max:
+.quad 0x7fffffffffffffff
 .Llit_0:
   .quad 1
   .ascii "."
@@ -1089,6 +1092,7 @@ vuna_Vunac_x46_Loader_x46_Layers_x46_checkImports_lam85:
   mov qword ptr [rbp-16], 0
   mov qword ptr [rbp-216], rax
   mov rdi, [rbp-80]
+  mov qword ptr [rbp-80], 0
   call vuna_Vunac_x46_Loader_x46_Modules_x46_moduleNameOf
   mov qword ptr [rbp-224], rax
   mov rdi, [rbp-216]
@@ -1358,6 +1362,7 @@ vuna_Vunac_x46_Loader_x46_Layers_x46_checkImports:
   mov qword ptr [rbp-96], 0
   mov qword ptr [rdx+72], rax
   mov rax, [rbp-232]
+  mov qword ptr [rbp-232], 0
   mov qword ptr [rdx+80], rax
   mov rax, rdx
   mov qword ptr [rbp-288], 0

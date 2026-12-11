@@ -1,5 +1,8 @@
 .intel_syntax noprefix
 .section .rodata
+.p2align 3
+.Lnat_max:
+.quad 0x7fffffffffffffff
 .Llit_0:
   .quad 11
   .ascii "PKG_Invalid"
@@ -1534,8 +1537,6 @@ vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_parseComments:
   mov rax, [rbp-80]
   mov qword ptr [rbp-80], 0
   add rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-416], rax
   mov rax, [rbp-360]
   mov qword ptr [rbp-424], rax
@@ -1913,8 +1914,10 @@ vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_parseComments:
   mov qword ptr [rbp-1024], rax
   lea rax, [rip + .Llit_23]
   mov qword ptr [rbp-1032], rax
-  mov rsi, [rbp-232]
-  mov rdi, rax
+  mov rax, [rbp-232]
+  mov qword ptr [rbp-232], 0
+  mov rsi, rax
+  mov rdi, [rbp-1032]
   mov qword ptr [rbp-1032], 0
   call rt_str_concat
   mov qword ptr [rbp-1032], rax

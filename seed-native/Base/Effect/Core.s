@@ -1,5 +1,8 @@
 .intel_syntax noprefix
 .section .rodata
+.p2align 3
+.Lnat_max:
+.quad 0x7fffffffffffffff
 .Llit_0:
   .quad 30
   .ascii "effect machine: fuel exhausted"
@@ -1655,7 +1658,7 @@ vuna_Base_x46_Effect_x46_Core_x46_usedEpoch:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_Int]
   mov rsi, [rbp-24]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9110
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9045
   mov qword ptr [rbp-112], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -2036,7 +2039,7 @@ vuna_Base_x46_Effect_x46_Core_x46_markUsed:
   je .L114
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_Int]
   mov rsi, [rbp-168]
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9111
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9046
   mov qword ptr [rbp-208], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -2071,7 +2074,7 @@ vuna_Base_x46_Effect_x46_Core_x46_markUsed:
   mov rsi, r12
   mov rdx, rbx
   mov rcx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9112
+  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9047
   mov qword ptr [rbp-248], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -3063,8 +3066,6 @@ vuna_Base_x46_Effect_x46_Core_x46_dropCleanups:
   mov qword ptr [rbp-144], 0
   mov qword ptr [rbp-32], rax
   sub rbx, 1
-  shl rbx, 1
-  sar rbx, 1
   jmp .L180
   .L187:
   call rt_trap_impossible
@@ -3235,8 +3236,6 @@ vuna_Base_x46_Effect_x46_Core_x46_finish:
   ret
 .globl vuna_Base_x46_Effect_x46_Core_x46_unwind
 vuna_Base_x46_Effect_x46_Core_x46_unwind:
-  push rbx
-  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 528
@@ -3258,7 +3257,7 @@ vuna_Base_x46_Effect_x46_Core_x46_unwind:
   jne .L197
   mov rdx, [rbp-56]
   mov rax, [rdx+8]
-  mov rbx, rax
+  mov qword ptr [rbp-72], rax
   mov qword ptr [rbp-80], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -3289,7 +3288,7 @@ vuna_Base_x46_Effect_x46_Core_x46_unwind:
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-152], rax
-  mov rax, rbx
+  mov rax, [rbp-72]
   mov qword ptr [rbp-160], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -3318,7 +3317,7 @@ vuna_Base_x46_Effect_x46_Core_x46_unwind:
   mov rdx, rax
   mov rax, [rdx+24]
   mov qword ptr [rbp-240], rax
-  mov rax, rbx
+  mov rax, [rbp-72]
   mov qword ptr [rbp-248], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -3387,7 +3386,7 @@ vuna_Base_x46_Effect_x46_Core_x46_unwind:
   mov rax, [rbp-368]
   mov qword ptr [rdx+56], rax
   mov qword ptr [rbp-384], rdx
-  mov rax, rbx
+  mov rax, [rbp-72]
   mov qword ptr [rbp-392], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -3453,8 +3452,6 @@ vuna_Base_x46_Effect_x46_Core_x46_unwind:
   mov rcx, rax
   mov rsp, rbp
   pop rbp
-  add rsp, 8
-  pop rbx
   jmp vuna_Base_x46_Effect_x46_Core_x46_finish
   .L202:
   jmp .L198
@@ -3476,8 +3473,6 @@ vuna_Base_x46_Effect_x46_Core_x46_unwind:
   mov rcx, rax
   mov rsp, rbp
   pop rbp
-  add rsp, 8
-  pop rbx
   jmp vuna_Base_x46_Effect_x46_Core_x46_finish
   .L211:
   call rt_trap_impossible
@@ -3485,8 +3480,6 @@ vuna_Base_x46_Effect_x46_Core_x46_unwind:
   .L198:
   mov rsp, rbp
   pop rbp
-  add rsp, 8
-  pop rbx
   ret
 .globl vuna_Base_x46_Effect_x46_Core_x46_machineScoped_lam216
 vuna_Base_x46_Effect_x46_Core_x46_machineScoped_lam216:
@@ -3696,8 +3689,6 @@ vuna_Base_x46_Effect_x46_Core_x46_machineScoped:
   mov qword ptr [rbp-216], rax
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-224], rax
   mov rax, [rbp-216]
   mov qword ptr [rbp-232], rax
@@ -4420,8 +4411,6 @@ vuna_Base_x46_Effect_x46_Core_x46_step_lam293:
   mov qword ptr [rbp-40], rsi
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-48], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
@@ -5139,8 +5128,6 @@ vuna_Base_x46_Effect_x46_Core_x46_step:
   mov qword ptr [rbp-1192], rax
   mov rax, r12
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-1200], rax
   mov rax, [rbp-1168]
   mov qword ptr [rbp-1208], rax
@@ -5532,8 +5519,6 @@ vuna_Base_x46_Effect_x46_Core_x46_step:
   jne .L298
   mov rax, r12
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-1856], rax
   mov rax, [rip + rt_caf_Base_x46_Effect_x46_Core_x46_tailSlot]
   mov qword ptr [rbp-1864], rax
@@ -5565,8 +5550,6 @@ vuna_Base_x46_Effect_x46_Core_x46_step:
   .L300:
   mov rax, r12
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-1904], rax
   mov rax, [rbp-1792]
   mov qword ptr [rbp-1792], 0
@@ -5592,8 +5575,6 @@ vuna_Base_x46_Effect_x46_Core_x46_step:
   mov qword ptr [rbp-1952], rax
   mov rax, r12
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-1960], rax
   mov rax, [rip + rt_caf_Base_x46_Effect_x46_Core_x46_tailSlot]
   mov qword ptr [rbp-1968], rax
@@ -5728,8 +5709,6 @@ vuna_Base_x46_Effect_x46_Core_x46_step:
   mov qword ptr [rbp-2136], rax
   mov rax, r12
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-2144], rax
   mov r11, r14
   mov r10, r13
@@ -5760,8 +5739,6 @@ vuna_Base_x46_Effect_x46_Core_x46_step:
   .L306:
   mov rax, r12
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-2192], rax
   mov rax, [rbp-1792]
   mov qword ptr [rbp-2200], rax
@@ -5824,8 +5801,6 @@ vuna_Base_x46_Effect_x46_Core_x46_step:
   mov qword ptr [rbp-2296], rax
   mov rax, r12
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-2304], rax
   mov r11, r14
   mov r10, r13

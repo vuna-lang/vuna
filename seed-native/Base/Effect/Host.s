@@ -1,4 +1,8 @@
 .intel_syntax noprefix
+.section .rodata
+.p2align 3
+.Lnat_max:
+.quad 0x7fffffffffffffff
 .section .text
 .globl vuna_Base_x46_Effect_x46_Host_x46_runHost
 vuna_Base_x46_Effect_x46_Host_x46_runHost:

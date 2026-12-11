@@ -1,5 +1,8 @@
 .intel_syntax noprefix
 .section .rodata
+.p2align 3
+.Lnat_max:
+.quad 0x7fffffffffffffff
 .Llit_0:
   .quad 8
   .ascii "build-id"
@@ -259,6 +262,7 @@ vuna_Vunac_x46_Loader_x46_CompilerId_x46_readFirstBuildId_lam11:
   jmp .L13
   .L12:
   mov rdi, [rbp-16]
+  mov qword ptr [rbp-16], 0
   call vuna_Base_x46_Data_x46_String_x46_trim
   mov qword ptr [rbp-40], rax
   call rt_alloc32

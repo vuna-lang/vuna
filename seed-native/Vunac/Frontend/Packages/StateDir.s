@@ -1,5 +1,8 @@
 .intel_syntax noprefix
 .section .rodata
+.p2align 3
+.Lnat_max:
+.quad 0x7fffffffffffffff
 .Llit_0:
   .quad 5
   .ascii ".vuna"
@@ -1049,8 +1052,6 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam38:
   mov qword ptr [rbp-48], rax
   mov rax, [rbp-24]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-32]
   call vuna_Vunac_x46_Base_x46_Loc_x46_parentOfPath

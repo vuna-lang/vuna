@@ -1,4 +1,8 @@
 .intel_syntax noprefix
+.section .rodata
+.p2align 3
+.Lnat_max:
+.quad 0x7fffffffffffffff
 .section .text
 .globl vuna_Vuna_x46_Ir_x46_Alias_x46_irDefAliasStep
 vuna_Vuna_x46_Ir_x46_Alias_x46_irDefAliasStep:

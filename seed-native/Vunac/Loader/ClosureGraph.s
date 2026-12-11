@@ -1,5 +1,8 @@
 .intel_syntax noprefix
 .section .rodata
+.p2align 3
+.Lnat_max:
+.quad 0x7fffffffffffffff
 .Llit_0:
   .quad 25
   .ascii "closure: dependency cycle"
@@ -463,6 +466,7 @@ vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_findByName:
   test rax, rax
   je .L29
   mov rax, [rbp-56]
+  mov qword ptr [rbp-56], 0
   mov qword ptr [rbp-104], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0

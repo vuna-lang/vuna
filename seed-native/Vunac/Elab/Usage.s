@@ -1,5 +1,8 @@
 .intel_syntax noprefix
 .section .rodata
+.p2align 3
+.Lnat_max:
+.quad 0x7fffffffffffffff
 .Llit_0:
   .quad 1
   .ascii "_"
@@ -107,8 +110,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_uVarAtGo:
   jmp .L8
   .L7:
   mov rax, [rbp-24]
-  shl rax, 1
-  sar rax, 1
   test rax, rax
   jne .L9
   call rt_alloc16
@@ -127,8 +128,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_uVarAtGo:
   mov qword ptr [rbp-48], rax
   mov rax, [rbp-24]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-48]
   mov rsi, rax
@@ -739,8 +738,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_capCheckFuel_lam106:
   je .L107
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-64], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
@@ -767,8 +764,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_capCheckFuel_lam106:
   .L107:
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-104], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
@@ -818,8 +813,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_capCheckFuel_lam118:
   mov rax, rsi
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-64], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
@@ -868,8 +861,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_capCheckFuel_lam117:
   mov rax, rsi
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-80], rax
@@ -942,8 +933,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_capCheckFuel_lam123:
   mov rax, rsi
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-64], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
@@ -1790,8 +1779,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_capArgsGo_lam133:
   mov rax, rsi
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-64], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
@@ -1864,8 +1851,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_capArgsGo:
   mov qword ptr [rbp-112], rax
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-120], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-128], rax
@@ -1960,8 +1945,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_capAltsFuel_lam139:
   mov rax, rsi
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-64], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
@@ -2026,8 +2009,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_capAltsFuel:
   mov qword ptr [rbp-112], rax
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-120], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-128], rax

@@ -1,4 +1,8 @@
 .intel_syntax noprefix
+.section .rodata
+.p2align 3
+.Lnat_max:
+.quad 0x7fffffffffffffff
 .section .text
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_contentTag
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_contentTag:

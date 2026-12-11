@@ -1,5 +1,8 @@
 .intel_syntax noprefix
 .section .rodata
+.p2align 3
+.Lnat_max:
+.quad 0x7fffffffffffffff
 .Llit_0:
   .quad 1
   .ascii "."
@@ -2108,14 +2111,10 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_withExtent:
   je .L29
   mov rax, rbx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   jmp .L30
   .L29:
   mov rax, rbx
   add rax, 1
-  shl rax, 1
-  sar rax, 1
   .L30:
   mov qword ptr [rbp-72], rax
   mov rdi, [rbp-32]
@@ -2680,8 +2679,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_stateFuelFor:
   mov rax, [rip + rt_caf_Vunac_x46_Frontend_x46_Parser_x46_State_x46_parserFuelPerToken]
   mov r11, [rip + rt_caf_Vunac_x46_Frontend_x46_Parser_x46_State_x46_parserFuelScale]
   imul rax, r11
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-24], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-32], rax
@@ -4062,8 +4059,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_piArrowAheadGo:
   test rax, rax
   je .L169
   add rbx, 1
-  shl rbx, 1
-  sar rbx, 1
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
   mov qword ptr [rbp-24], rax
@@ -4089,8 +4084,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_piArrowAheadGo:
   jmp vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_arrowAt
   .L173:
   sub rbx, 1
-  shl rbx, 1
-  sar rbx, 1
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
   mov qword ptr [rbp-24], rax
@@ -4720,8 +4713,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_tokBracketStep:
   je .L206
   mov rax, rbx
   add rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-72], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -4744,8 +4735,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_tokBracketStep:
   je .L208
   mov rax, rbx
   add rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-104], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -4768,8 +4757,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_tokBracketStep:
   je .L210
   mov rax, rbx
   add rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-136], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0

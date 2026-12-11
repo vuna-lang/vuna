@@ -1,5 +1,8 @@
 .intel_syntax noprefix
 .section .rodata
+.p2align 3
+.Lnat_max:
+.quad 0x7fffffffffffffff
 .Llit_0:
   .quad 0
   .ascii ""
@@ -3474,10 +3477,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_diagFileOf:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_diagText
-vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_diagText:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_diagText
 .globl vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_appendMessage
 vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_appendMessage:
   mov rdi, rsi
@@ -3488,6 +3487,10 @@ vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_withFallbackSpan:
   mov rdi, rsi
   mov rsi, rdx
   jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_withFallbackSpan
+.globl vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_diagText
+vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_diagText:
+  mov rdi, rsi
+  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_diagText
 .globl vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_err
 vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_err:
   mov rdi, rsi

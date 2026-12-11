@@ -1,4 +1,8 @@
 .intel_syntax noprefix
+.section .rodata
+.p2align 3
+.Lnat_max:
+.quad 0x7fffffffffffffff
 .section .text
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Plugin_x46_entryCapabilityWarnings
 vuna_Vuna_x46_Target_x46_Native_x46_Plugin_x46_entryCapabilityWarnings:

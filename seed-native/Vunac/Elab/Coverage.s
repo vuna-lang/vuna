@@ -1,5 +1,8 @@
 .intel_syntax noprefix
 .section .rodata
+.p2align 3
+.Lnat_max:
+.quad 0x7fffffffffffffff
 .Llit_0:
   .quad 0
   .ascii ""
@@ -1758,9 +1761,9 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_familyOfShortCtors:
 vuna_Vunac_x46_Elab_x46_Coverage_x46_firstTargetIn:
   push rbp
   mov rbp, rsp
-  sub rsp, 112
+  sub rsp, 96
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-112], 0
+  mov qword ptr [rbp-96], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .L179:
@@ -1780,14 +1783,9 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_firstTargetIn:
   mov qword ptr [rbp-56], rax
   mov rax, [rbp-48]
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_static_vuna_gv_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf_1]
+  mov rdi, [rbp-16]
+  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9052
   mov qword ptr [rbp-72], rax
-  mov rax, [rbp-16]
-  mov qword ptr [rbp-80], rax
-  mov rdi, [rbp-72]
-  mov rsi, rax
-  call vuna_Base_x46_Data_x46_List_x46_map
-  mov qword ptr [rbp-88], rax
   mov rdi, [rbp-64]
   mov rsi, rax
   call vuna_Base_x46_Data_x46_List_x46_memName
@@ -1795,17 +1793,17 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_firstTargetIn:
   je .L182
   mov rax, [rbp-48]
   mov qword ptr [rbp-48], 0
-  mov qword ptr [rbp-96], rax
+  mov qword ptr [rbp-80], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-104], rax
+  mov qword ptr [rbp-88], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-96]
-  mov qword ptr [rbp-96], 0
+  mov rax, [rbp-80]
+  mov qword ptr [rbp-80], 0
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  mov qword ptr [rbp-104], 0
+  mov qword ptr [rbp-88], 0
   jmp .L183
   .L182:
   mov rax, [rbp-16]
@@ -2929,8 +2927,6 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_clauseCover:
   mov qword ptr [rbp-272], rax
   mov rax, [rbp-200]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-280], rax
   mov rax, [rbp-208]
   mov qword ptr [rbp-288], rax

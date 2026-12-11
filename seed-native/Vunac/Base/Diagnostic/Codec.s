@@ -1,4 +1,8 @@
 .intel_syntax noprefix
+.section .rodata
+.p2align 3
+.Lnat_max:
+.quad 0x7fffffffffffffff
 .section .text
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_sevOfTag
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_sevOfTag:
@@ -887,17 +891,12 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_readCountGo:
   mov qword ptr [rbp-64], rax
   cmp rax, 58
   jne .L78
-  mov rax, r12
-  shl rax, 1
-  sar rax, 1
-  mov qword ptr [rbp-72], rax
+  mov qword ptr [rbp-72], r12
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov qword ptr [rbp-80], rax
   mov rax, rbx
   add rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-88], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -914,7 +913,7 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_readCountGo:
   call rt_alloc32
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-112], rax
-  mov rax, [rbp-72]
+  mov rax, r12
   mov rdx, [rbp-112]
   mov qword ptr [rdx], rax
   mov rax, [rbp-104]
@@ -957,8 +956,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_readCountGo:
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], rax
   add rbx, 1
-  shl rbx, 1
-  sar rbx, 1
   jmp .L71
   .L82:
   lea rax, [rip + rt_zero_ctor]
@@ -1035,8 +1032,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decCount:
   je .L88
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-48], rax
   mov rax, 0
   mov qword ptr [rbp-56], rax
@@ -1220,8 +1215,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decSpan_lam103:
   mov qword ptr [rbp-72], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-80], rax
   mov rax, rdx
   mov qword ptr [rbp-88], rax
@@ -1286,8 +1279,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decSpan_lam102:
   mov qword ptr [rbp-64], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-72], rax
   mov rax, rdx
   mov qword ptr [rbp-80], rax
@@ -1349,8 +1340,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decSpan_lam101:
   mov qword ptr [rbp-56], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-64], rax
   mov rax, rdx
   mov qword ptr [rbp-72], rax
@@ -1402,8 +1391,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decSpan_lam100:
   mov qword ptr [rbp-48], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-56], rax
   mov rax, rdx
   mov qword ptr [rbp-64], rax
@@ -1451,8 +1438,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decSpan_lam99:
   mov qword ptr [rbp-40], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-48], rax
   mov rax, rdx
   mov qword ptr [rbp-56], rax
@@ -1497,8 +1482,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decSpan_lam98:
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-40], rax
   mov rax, rdx
   mov qword ptr [rbp-48], rax
@@ -1541,8 +1524,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decSpan:
   .L97:
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-32], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-40], rax
@@ -1662,8 +1643,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decLabel_lam108:
   mov qword ptr [rbp-80], rax
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-88], rax
   mov rax, [rbp-48]
   mov qword ptr [rbp-96], rax
@@ -1715,8 +1694,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decLabel_lam107:
   mov qword ptr [rbp-40], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-48], rax
   mov rax, rdx
   mov qword ptr [rbp-56], rax
@@ -1761,8 +1738,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decLabel_lam106:
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-40], rax
   mov rax, rdx
   mov qword ptr [rbp-48], rax
@@ -1807,8 +1782,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decLabel:
   mov qword ptr [rbp-32], rax
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-40], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-48], rax
@@ -1890,8 +1863,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decEdit_lam115:
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-40], rax
   mov rax, rdx
   mov qword ptr [rbp-48], rax
@@ -1928,8 +1899,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decEdit:
   .L114:
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-32], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-40], rax
@@ -2041,8 +2010,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decSuggestion_lam119:
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-80], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-88], rax
@@ -2091,8 +2058,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decSuggestion_lam118:
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-40], rax
   mov rax, rdx
   mov qword ptr [rbp-48], rax
@@ -2135,8 +2100,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decSuggestion:
   .L117:
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-32], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-40], rax
@@ -2228,8 +2191,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decCandidate_lam127:
   mov qword ptr [rbp-48], rax
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-56], rax
   mov rax, rdx
   mov qword ptr [rbp-64], rax
@@ -2276,8 +2237,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decCandidate_lam126:
   mov qword ptr [rbp-40], rax
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-48], rax
   mov rax, rdx
   mov qword ptr [rbp-56], rax
@@ -2321,8 +2280,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decCandidate:
   .L125:
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-32], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-40], rax
@@ -2425,8 +2382,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decCall_lam132:
   mov qword ptr [rbp-56], rax
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-64], rax
   mov rax, rdx
   mov qword ptr [rbp-72], rax
@@ -2474,8 +2429,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decCall_lam131:
   mov qword ptr [rbp-40], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-48], rax
   mov rax, rdx
   mov qword ptr [rbp-56], rax
@@ -2520,8 +2473,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decCall_lam130:
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-40], rax
   mov rax, rdx
   mov qword ptr [rbp-48], rax
@@ -2564,8 +2515,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decCall:
   .L129:
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-32], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-40], rax
@@ -2874,8 +2823,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decField_lam155:
   mov qword ptr [rbp-40], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-48], rax
   mov rax, rdx
   mov qword ptr [rbp-56], rax
@@ -2919,8 +2866,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decField_lam154:
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-40], rax
   mov rax, rdx
   mov qword ptr [rbp-48], rax
@@ -3094,8 +3039,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decField_lam159:
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-40], rax
   mov rax, rdx
   mov qword ptr [rbp-48], rax
@@ -3196,8 +3139,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decField_lam135:
   .L136:
   mov rax, rbx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-40], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-48], rax
@@ -3218,8 +3159,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decField_lam135:
   .L137:
   mov rax, rbx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-80], rax
@@ -3240,8 +3179,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decField_lam135:
   .L138:
   mov rax, rbx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-104], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-112], rax
@@ -3264,8 +3201,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decField_lam135:
   mov qword ptr [rbp-136], rax
   mov rax, rbx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-144], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-152], rax
@@ -3287,8 +3222,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decField_lam135:
   .L140:
   mov rax, rbx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-176], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-184], rax
@@ -3309,8 +3242,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decField_lam135:
   .L141:
   mov rax, rbx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-208], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-216], rax
@@ -3339,8 +3270,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decField_lam135:
   .L142:
   mov rax, rbx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-248], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-256], rax
@@ -3361,8 +3290,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decField_lam135:
   .L143:
   mov rax, rbx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-280], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-288], rax
@@ -3383,8 +3310,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decField_lam135:
   .L144:
   mov rax, rbx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-312], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-320], rax
@@ -3413,8 +3338,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decField_lam135:
   .L145:
   mov rax, rbx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-352], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-360], rax
@@ -3451,8 +3374,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decField:
   .L134:
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-32], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-40], rax
@@ -3561,8 +3482,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decOrigin_lam163:
   mov qword ptr [rbp-80], rax
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-88], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-96], rax
@@ -3596,8 +3515,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decOrigin:
   .L162:
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-32], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-40], rax
@@ -3705,8 +3622,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decIce_lam177:
   mov qword ptr [rbp-56], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-64], rax
   mov rax, rdx
   mov qword ptr [rbp-72], rax
@@ -3757,8 +3672,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decIce_lam176:
   mov qword ptr [rbp-48], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-56], rax
   mov rax, rdx
   mov qword ptr [rbp-64], rax
@@ -3806,8 +3719,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decIce_lam175:
   mov qword ptr [rbp-40], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-48], rax
   mov rax, rdx
   mov qword ptr [rbp-56], rax
@@ -3868,8 +3779,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decIce_lam170:
   mov qword ptr [rbp-56], rax
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-64], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-72], rax
@@ -3916,8 +3825,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decIce:
   .L169:
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-32], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-40], rax
@@ -4031,8 +3938,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decTrace_lam186:
   mov qword ptr [rbp-48], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-56], rax
   mov rax, rdx
   mov qword ptr [rbp-64], rax
@@ -4082,8 +3987,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decTrace_lam185:
   mov qword ptr [rbp-48], rax
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-56], rax
   mov rax, rdx
   mov qword ptr [rbp-64], rax
@@ -4145,8 +4048,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decTrace_lam180:
   mov qword ptr [rbp-56], rax
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-64], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-72], rax
@@ -4193,8 +4094,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decTrace:
   .L179:
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-32], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-40], rax
@@ -4593,8 +4492,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decDiag_lam229:
   mov qword ptr [rbp-176], rax
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-184], rax
   mov rax, [rbp-152]
   mov qword ptr [rbp-152], 0
@@ -4728,8 +4625,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decDiag_lam228:
   mov qword ptr [rbp-152], rax
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-160], rax
   mov rax, rdx
   mov qword ptr [rbp-144], 0
@@ -4859,8 +4754,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decDiag_lam227:
   mov qword ptr [rbp-144], rax
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-152], rax
   mov rax, rdx
   mov qword ptr [rbp-136], 0
@@ -4984,8 +4877,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decDiag_lam226:
   mov qword ptr [rbp-128], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-136], rax
   mov rax, rdx
   mov qword ptr [rbp-128], 0
@@ -5103,8 +4994,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decDiag_lam225:
   mov qword ptr [rbp-120], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-128], rax
   mov rax, rdx
   mov qword ptr [rbp-120], 0
@@ -5203,8 +5092,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decDiag_lam224:
   mov qword ptr [rbp-112], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-120], rax
   mov rax, rdx
   mov qword ptr [rbp-112], 0
@@ -5301,8 +5188,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decDiag_lam223:
   mov qword ptr [rbp-112], rax
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-120], rax
   mov rax, rdx
   mov qword ptr [rbp-104], 0
@@ -5396,8 +5281,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decDiag_lam222:
   mov qword ptr [rbp-104], rax
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-112], rax
   mov rax, rdx
   mov qword ptr [rbp-96], 0
@@ -5488,8 +5371,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decDiag_lam221:
   mov qword ptr [rbp-96], rax
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-104], rax
   mov rax, rdx
   mov qword ptr [rbp-88], 0
@@ -5575,8 +5456,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decDiag_lam220:
   mov qword ptr [rbp-88], rax
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-96], rax
   mov rax, rdx
   mov qword ptr [rbp-80], 0
@@ -5659,8 +5538,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decDiag_lam219:
   mov qword ptr [rbp-80], rax
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-88], rax
   mov rax, rdx
   mov qword ptr [rbp-72], 0
@@ -5737,8 +5614,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decDiag_lam218:
   mov qword ptr [rbp-64], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-72], rax
   mov rax, rdx
   mov qword ptr [rbp-64], 0
@@ -5826,8 +5701,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decDiag_lam213:
   mov qword ptr [rbp-80], rax
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-88], rax
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
@@ -5906,8 +5779,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decDiag_lam208:
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-80], rax
   mov rax, [rbp-48]
   mov qword ptr [rbp-48], 0
@@ -5983,8 +5854,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decDiag_lam203:
   mov qword ptr [rbp-64], rax
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
@@ -6038,8 +5907,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decDiag_lam202:
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-40], rax
   mov rax, rdx
   mov qword ptr [rbp-32], 0

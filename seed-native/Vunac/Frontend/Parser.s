@@ -1,5 +1,8 @@
 .intel_syntax noprefix
 .section .rodata
+.p2align 3
+.Lnat_max:
+.quad 0x7fffffffffffffff
 .Llit_0:
   .quad 0
   .ascii ""
@@ -346,8 +349,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_dottedIdentRest_lam10:
   mov qword ptr [rbp-40], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-48], rax
   mov rax, rdx
   mov qword ptr [rbp-40], 0
@@ -2633,7 +2634,7 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_emptyDeclBlock:
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-32]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9097
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9044
   mov qword ptr [rbp-48], rax
   mov rax, 0
   mov qword ptr [rbp-56], rax
@@ -2744,90 +2745,84 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_dbClose:
 vuna_Vunac_x46_Frontend_x46_Parser_x46_dbOpenAt:
   push rbp
   mov rbp, rsp
-  sub rsp, 208
+  sub rsp, 192
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   .L104:
-  mov rax, [rip + rt_caf_Hashable_6a959e8f52297980_Core_x36_46_x36_String]
-  mov qword ptr [rbp-40], rax
   mov rax, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
-  mov qword ptr [rbp-48], rax
+  mov qword ptr [rbp-40], rax
   mov rax, [rbp-16]
-  mov qword ptr [rbp-56], rax
+  mov qword ptr [rbp-48], rax
   mov rax, [rbp-32]
-  mov qword ptr [rbp-64], rax
+  mov qword ptr [rbp-56], rax
   mov rdx, rax
   mov rax, [rdx+16]
-  mov qword ptr [rbp-72], rax
+  mov qword ptr [rbp-64], rax
   mov rdi, [rbp-40]
   mov rsi, [rbp-48]
-  mov rdx, [rbp-56]
-  mov rcx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_member
+  mov rdx, rax
+  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9073
   test rax, rax
   je .L105
   mov rax, [rbp-32]
-  mov qword ptr [rbp-80], rax
+  mov qword ptr [rbp-72], rax
   mov rdx, rax
   mov rax, [rdx+16]
   jmp .L106
   .L105:
-  mov rax, [rip + rt_caf_Hashable_6a959e8f52297980_Core_x36_46_x36_String]
-  mov qword ptr [rbp-88], rax
   mov rax, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
-  mov qword ptr [rbp-96], rax
+  mov qword ptr [rbp-80], rax
   mov rax, [rbp-16]
-  mov qword ptr [rbp-104], rax
+  mov qword ptr [rbp-88], rax
   mov rax, [rbp-24]
-  mov qword ptr [rbp-112], rax
+  mov qword ptr [rbp-96], rax
   mov rax, [rbp-32]
-  mov qword ptr [rbp-120], rax
+  mov qword ptr [rbp-104], rax
   mov rdx, rax
   mov rax, [rdx+16]
-  mov qword ptr [rbp-128], rax
-  mov rdi, [rbp-88]
-  mov rsi, [rbp-96]
-  mov rdx, [rbp-104]
-  mov rcx, [rbp-112]
-  mov r8, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_insert
+  mov qword ptr [rbp-112], rax
+  mov rdi, [rbp-80]
+  mov rsi, [rbp-88]
+  mov rdx, [rbp-96]
+  mov rcx, rax
+  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9072
   .L106:
-  mov qword ptr [rbp-136], rax
+  mov qword ptr [rbp-120], rax
   mov rax, [rbp-16]
-  mov qword ptr [rbp-144], rax
+  mov qword ptr [rbp-128], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-152], rax
+  mov qword ptr [rbp-136], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-144]
+  mov rax, [rbp-128]
   mov qword ptr [rdx+8], rax
-  mov qword ptr [rbp-160], rdx
+  mov qword ptr [rbp-144], rdx
   lea rax, [rip + rt_zero_ctor]
-  mov qword ptr [rbp-168], rax
-  mov rax, [rbp-136]
-  mov qword ptr [rbp-176], rax
+  mov qword ptr [rbp-152], rax
+  mov rax, [rbp-120]
+  mov qword ptr [rbp-160], rax
   mov rax, [rbp-32]
-  mov qword ptr [rbp-184], rax
+  mov qword ptr [rbp-168], rax
   mov rdx, rax
   mov rax, [rdx+24]
-  mov qword ptr [rbp-192], rax
+  mov qword ptr [rbp-176], rax
   mov rdi, 32
   call rt_alloc_fast
   mov qword ptr [rax+32], 0
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
-  mov qword ptr [rbp-200], rax
-  mov rax, [rbp-160]
-  mov rdx, [rbp-200]
+  mov qword ptr [rbp-184], rax
+  mov rax, [rbp-144]
+  mov rdx, [rbp-184]
   mov qword ptr [rdx], rax
-  mov rax, [rbp-168]
+  mov rax, [rbp-152]
   mov qword ptr [rdx+8], rax
-  mov rax, [rbp-176]
+  mov rax, [rbp-160]
   mov qword ptr [rdx+16], rax
-  mov rax, [rbp-192]
+  mov rax, [rbp-176]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov rsp, rbp
@@ -3424,7 +3419,7 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_reopenDiag:
   mov rdi, [rbp-40]
   mov rsi, [rbp-48]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9108
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9062
   mov qword ptr [rbp-72], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -5429,10 +5424,7 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_classSupersFollowGo:
   test rax, rax
   je .L311
   xor rax, rax
-  mov r11, rbx
-  shl r11, 1
-  sar r11, 1
-  test r11, r11
+  test rbx, rbx
   sete al
   jmp .L312
   .L311:
@@ -5461,10 +5453,7 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_classSupersFollowGo:
   call rt_str_eq
   test rax, rax
   je .L315
-  mov rax, rbx
-  shl rax, 1
-  sar rax, 1
-  test rax, rax
+  test rbx, rbx
   jle .L317
   mov rax, rbx
   sub rax, 1
@@ -6286,8 +6275,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseMemberNames_lam374:
   je .L375
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-32]
   mov qword ptr [rbp-32], 0
@@ -7299,8 +7286,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseExportItemsFrom_lam413:
   mov qword ptr [rbp-64], rax
   mov rax, [rbp-24]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-72], rax
   mov rdi, [rbp-40]
   mov qword ptr [rbp-40], 0
@@ -10668,8 +10653,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseImports_lam566:
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-40], rax
   mov rax, rdx
   mov qword ptr [rbp-32], 0
@@ -10809,8 +10792,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseImports_lam572:
   mov qword ptr [rbp-56], rax
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-64], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
@@ -10942,8 +10923,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseImports_lam578:
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-40], rax
   mov rax, rdx
   mov qword ptr [rbp-32], 0
@@ -11547,11 +11526,7 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_headerAttempts:
   je .L601
   .L600x:
   lea rbx, [rbx+rbx*1]
-  shl rbx, 1
-  sar rbx, 1
   sub r12, 1
-  shl r12, 1
-  sar r12, 1
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], rax
   mov rax, [rbp-40]
@@ -11770,8 +11745,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseDerivingNames_lam611:
   je .L612
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-32]
   mov qword ptr [rbp-32], 0
@@ -12712,8 +12685,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseParams_lam662:
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-40], rax
   mov rax, rdx
   mov qword ptr [rbp-32], 0
@@ -13064,8 +13035,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseFieldSuffix_lam698:
   mov qword ptr [rbp-48], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-56], rax
   mov rax, rdx
   mov qword ptr [rbp-64], rax
@@ -13330,8 +13299,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parsePostfixField_lam703:
   mov qword ptr [rbp-40], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-48], rax
   mov rax, rdx
   mov qword ptr [rbp-56], rax
@@ -14296,8 +14263,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parsePiNamesRest_lam747:
   mov qword ptr [rbp-40], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-48], rax
   mov rax, rdx
   mov qword ptr [rbp-40], 0
@@ -14446,8 +14411,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parsePiNames_lam751:
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-40], rax
   mov rax, rdx
   mov qword ptr [rbp-48], rax
@@ -15043,8 +15006,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseLambdaParams_lam791:
   mov qword ptr [rbp-40], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-48], rax
   mov rax, rdx
   mov qword ptr [rbp-40], 0
@@ -17370,8 +17331,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parsePatternCons_lam918:
   je .L921
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-40]
   mov qword ptr [rbp-40], 0
@@ -17760,8 +17719,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parsePatternHead_lam946:
   je .L949
   mov rax, rbx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-64], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
@@ -17803,8 +17760,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parsePatternHead_lam946:
   je .L952
   mov rax, rbx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-104], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
@@ -17853,8 +17808,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parsePatternHead_lam946:
   je .L955
   mov rax, rbx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-160], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-168], rax
@@ -17893,8 +17846,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parsePatternHead_lam946:
   .L955:
   mov rax, rbx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-216], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-224], rax
@@ -18301,8 +18252,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseRecordPatternFields_lam960:
   mov qword ptr [rbp-16], rax
   mov qword ptr [rbp-24], rsi
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-32], rax
   mov rax, rsi
   mov qword ptr [rbp-24], 0
@@ -18497,8 +18446,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseRecordPatternList_lam966:
   je .L967
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-32]
   mov qword ptr [rbp-32], 0
@@ -18733,8 +18680,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseRecordPatternField_lam979:
   mov qword ptr [rbp-32], rsi
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-40], rax
   mov rax, rsi
   mov qword ptr [rbp-32], 0
@@ -19044,8 +18989,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parsePatternAtoms_lam988:
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-40], rax
   mov rax, rdx
   mov qword ptr [rbp-32], 0
@@ -19192,8 +19135,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parsePatternAtom_lam993:
   mov qword ptr [rbp-40], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-48], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
@@ -19888,8 +19829,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parsePatternAtomBase_lam1017:
   je .L1018
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-40]
   mov qword ptr [rbp-40], 0
@@ -20916,8 +20855,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseListPattern_lam1047:
   .L1048:
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-160], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
@@ -21082,8 +21019,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseListPatternElems_lam1054:
   je .L1055
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-32]
   mov qword ptr [rbp-32], 0
@@ -21333,8 +21268,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parsePatternTupleRest_lam1063:
   je .L1064
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-40]
   mov qword ptr [rbp-40], 0
@@ -21536,8 +21469,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseClausePatterns_lam1074:
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-40], rax
   mov rax, rdx
   mov qword ptr [rbp-32], 0
@@ -21733,8 +21664,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseBindingItemsAt_lam1085:
   mov qword ptr [rbp-40], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-48], rax
   mov rax, rdx
   mov qword ptr [rbp-40], 0
@@ -22171,8 +22100,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseBindingItemBody_lam1103:
   mov qword ptr [rbp-40], rsi
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-48], rax
   mov rax, rsi
   mov qword ptr [rbp-40], 0
@@ -22399,8 +22326,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseBindingPattern_lam1106:
   mov qword ptr [rbp-40], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-48], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
@@ -22687,8 +22612,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseBindingDef_lam1118:
   mov qword ptr [rbp-56], rsi
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-64], rax
   mov rax, rsi
   mov qword ptr [rbp-56], 0
@@ -23261,8 +23184,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseBindingValue_lam1126:
   mov qword ptr [rbp-48], rsi
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-56], rax
   mov rax, rsi
   mov qword ptr [rbp-48], 0
@@ -23505,8 +23426,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseCtxThenExpr_lam1131:
   je .L1132
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-32]
   mov qword ptr [rbp-32], 0
@@ -23549,8 +23468,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseCtxThenExpr_lam1131:
   je .L1135
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-112], rax
   mov rdi, [rbp-32]
   mov qword ptr [rbp-32], 0
@@ -23830,8 +23747,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseCtxRest_lam1146:
   mov qword ptr [rbp-40], rsi
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-48], rax
   mov rax, rsi
   mov qword ptr [rbp-40], 0
@@ -23894,8 +23809,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseCtxRest_lam1143:
   je .L1144
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-40]
   mov qword ptr [rbp-40], 0
@@ -24303,8 +24216,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseExprBody_lam1162:
   mov qword ptr [rbp-40], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-48], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-56], rax
@@ -24461,8 +24372,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseInfix_lam1174:
   mov qword ptr [rbp-64], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-80], rax
@@ -24590,8 +24499,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseInfix_lam1173:
   mov qword ptr [rbp-56], rsi
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-64], rax
   mov rax, rsi
   mov qword ptr [rbp-56], 0
@@ -24819,8 +24726,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseInfix_lam1182:
   mov qword ptr [rbp-64], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-80], rax
@@ -25904,8 +25809,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseNegation:
   mov rax, 0
   mov r11, [rbp-240]
   sub rax, r11
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-248], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-256], rax
@@ -26199,8 +26102,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseApplication_lam1223:
   mov qword ptr [rbp-48], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-56], rax
   mov rax, rdx
   mov qword ptr [rbp-48], 0
@@ -26475,8 +26376,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseApplication_lam1225:
   je .L1228
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-176], rax
   mov rdi, [rbp-48]
   mov qword ptr [rbp-48], 0
@@ -26574,8 +26473,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseApplication_lam1220:
   je .L1221
   mov rax, rbx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-40]
   mov qword ptr [rbp-40], 0
@@ -26617,8 +26514,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseApplication_lam1220:
   .L1221:
   mov rax, rbx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-104], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
@@ -26897,8 +26792,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseArgs_lam1244:
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-40], rax
   mov rax, rdx
   mov qword ptr [rbp-32], 0
@@ -27338,8 +27231,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseAtomBase_lam1269:
   mov qword ptr [rbp-32], rsi
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-40], rax
   mov rax, rsi
   mov qword ptr [rbp-32], 0
@@ -27446,8 +27337,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseAtomBase_lam1288:
   mov qword ptr [rbp-40], rsi
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-48], rax
   mov rax, rsi
   mov qword ptr [rbp-40], 0
@@ -27547,8 +27436,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseAtomBase_lam1286:
   mov qword ptr [rbp-32], rsi
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-40], rax
   mov rax, rsi
   mov qword ptr [rbp-32], 0
@@ -27602,8 +27489,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseAtomBase_lam1296:
   mov qword ptr [rbp-48], rsi
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-56], rax
   mov rax, rsi
   mov qword ptr [rbp-48], 0
@@ -27718,8 +27603,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseAtomBase_lam1310:
   mov qword ptr [rbp-40], rsi
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-48], rax
   mov rax, rsi
   mov qword ptr [rbp-40], 0
@@ -27893,8 +27776,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseAtomBase_lam1305:
   je .L1312
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-200], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
@@ -29159,8 +29040,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseTemplateParts_lam1325:
   mov qword ptr [rbp-48], rsi
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-56], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
@@ -29469,13 +29348,10 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseTemplateParts:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_parseTemplateHole
 vuna_Vunac_x46_Frontend_x46_Parser_x46_parseTemplateHole:
-  push rbx
-  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 608
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-280], 0
   mov qword ptr [rbp-256], 0
   mov qword ptr [rbp-232], 0
   mov qword ptr [rbp-104], 0
@@ -29492,8 +29368,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseTemplateHole:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  add rsp, 8
-  pop rbx
   jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_icFuel
   .L1333:
   mov rax, [rbp-40]
@@ -29518,8 +29392,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseTemplateHole:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  add rsp, 8
-  pop rbx
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_LexParse_x46_psErr0At
   .L1335:
   cmp qword ptr [rbp-64], 1
@@ -29605,12 +29477,13 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseTemplateHole:
   mov rax, [rdx]
   mov qword ptr [rbp-272], rax
   mov qword ptr [rbp-264], 0
-  mov rbx, [rdx+8]
-  mov rdi, rbx
+  mov rax, [rdx+8]
+  mov qword ptr [rbp-280], rax
+  mov rdi, rax
   call vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_isEof
   test rax, rax
   je .L1341
-  mov rdi, rbx
+  mov rdi, [rbp-280]
   call vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_eventsOf
   mov qword ptr [rbp-288], rax
   mov rax, [rbp-24]
@@ -29641,23 +29514,28 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseTemplateHole:
   mov qword ptr [rbp-288], 0
   call vuna_Vunac_x46_Frontend_x46_Cst_x46_parenEntriesOf
   mov qword ptr [rbp-344], rax
-  mov qword ptr [rbp-352], rbx
-  mov rdx, rbx
+  mov rax, [rbp-280]
+  mov qword ptr [rbp-352], rax
+  mov rdx, rax
   mov qword ptr [rbp-352], 0
   mov rax, [rdx+88]
   mov qword ptr [rbp-360], rax
-  mov qword ptr [rbp-368], rbx
-  mov rdx, rbx
+  mov rax, [rbp-280]
+  mov qword ptr [rbp-368], rax
+  mov rdx, rax
   mov qword ptr [rbp-368], 0
   mov rax, [rdx+96]
   mov qword ptr [rbp-376], rax
-  mov qword ptr [rbp-384], rbx
-  mov rdx, rbx
+  mov rax, [rbp-280]
+  mov qword ptr [rbp-384], rax
+  mov rdx, rax
   mov qword ptr [rbp-384], 0
   mov rax, [rdx+104]
   mov qword ptr [rbp-392], rax
-  mov qword ptr [rbp-400], rbx
-  mov rdx, rbx
+  mov rax, [rbp-280]
+  mov qword ptr [rbp-280], 0
+  mov qword ptr [rbp-400], rax
+  mov rdx, rax
   mov qword ptr [rbp-400], 0
   mov rax, [rdx+112]
   mov qword ptr [rbp-408], rax
@@ -29833,8 +29711,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseTemplateHole:
   .L1334:
   mov rsp, rbp
   pop rbp
-  add rsp, 8
-  pop rbx
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_parseParenAtom_lam1355
 vuna_Vunac_x46_Frontend_x46_Parser_x46_parseParenAtom_lam1355:
@@ -30178,8 +30054,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseParenAtom_lam1351:
   je .L1352
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-40]
   mov qword ptr [rbp-40], 0
@@ -30242,8 +30116,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseParenAtom_lam1351:
   je .L1356
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-152], rax
   mov rdi, [rbp-40]
   call vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_advance
@@ -30405,8 +30277,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseParenAtom_lam1348:
   .L1349:
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-152], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
@@ -30585,8 +30455,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseParenTupleRest_lam1364:
   je .L1365
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-40]
   mov qword ptr [rbp-40], 0
@@ -31004,8 +30872,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseSectionAtom_lam1372:
   .L1373:
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-224], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
@@ -31251,8 +31117,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parsePiBinder_lam1388:
   mov qword ptr [rbp-64], rsi
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-72], rax
   mov rax, rsi
   mov qword ptr [rbp-64], 0
@@ -31456,8 +31320,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parsePiBinder_lam1385:
   mov qword ptr [rbp-64], rsi
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-72], rax
   mov rax, rsi
   mov qword ptr [rbp-64], 0
@@ -31598,8 +31460,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parsePiBinder_lam1383:
   mov qword ptr [rbp-56], rsi
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-64], rax
   mov rax, rsi
   mov qword ptr [rbp-56], 0
@@ -32077,8 +31937,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseRecordAssignList_lam1401:
   je .L1402
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-40]
   mov qword ptr [rbp-40], 0
@@ -32169,8 +32027,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseRecordAssignList_lam1400:
   mov qword ptr [rbp-32], rsi
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-40], rax
   mov rax, rsi
   mov qword ptr [rbp-32], 0
@@ -32440,8 +32296,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseListExpr_lam1409:
   .L1410:
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-152], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
@@ -32606,8 +32460,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseListExprElems_lam1417:
   je .L1418
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-32]
   mov qword ptr [rbp-32], 0
@@ -32727,8 +32579,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseListExprElems_lam1416:
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-40], rax
   mov rax, rsi
   mov qword ptr [rbp-24], 0
@@ -32828,8 +32678,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseListElemAt_lam1429:
   mov qword ptr [rbp-16], rax
   mov qword ptr [rbp-24], rsi
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-32], rax
   mov rax, rsi
   mov qword ptr [rbp-24], 0
@@ -33227,8 +33075,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseLambda_lam1437:
   mov qword ptr [rbp-40], rsi
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-48], rax
   mov rax, rsi
   mov qword ptr [rbp-40], 0
@@ -33576,8 +33422,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseLet_lam1444:
   mov qword ptr [rbp-40], rsi
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-48], rax
   mov rax, rsi
   mov qword ptr [rbp-40], 0
@@ -33679,8 +33523,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseLet_lam1442:
   mov qword ptr [rbp-32], rsi
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-40], rax
   mov rax, rsi
   mov qword ptr [rbp-32], 0
@@ -33855,8 +33697,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseLetBindings_lam1455:
   mov qword ptr [rbp-32], rsi
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-40], rax
   mov rax, rsi
   mov qword ptr [rbp-32], 0
@@ -34122,8 +33962,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseCase_lam1463:
   mov qword ptr [rbp-40], rsi
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-48], rax
   mov rax, rsi
   mov qword ptr [rbp-40], 0
@@ -34225,8 +34063,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseCase_lam1461:
   mov qword ptr [rbp-32], rsi
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-40], rax
   mov rax, rsi
   mov qword ptr [rbp-32], 0
@@ -34419,8 +34255,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseCaseAlts_lam1472:
   mov qword ptr [rbp-32], rsi
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-40], rax
   mov rax, rsi
   mov qword ptr [rbp-32], 0
@@ -34641,8 +34475,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseAltList_lam1485:
   mov qword ptr [rbp-40], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-48], rax
   mov rax, rdx
   mov qword ptr [rbp-40], 0
@@ -35109,8 +34941,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseAltBody_lam1493:
   mov qword ptr [rbp-40], rsi
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-48], rax
   mov rax, rsi
   mov qword ptr [rbp-40], 0
@@ -35449,8 +35279,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parsePerform_lam1498:
   mov qword ptr [rbp-32], rsi
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-40], rax
   mov rax, rsi
   mov qword ptr [rbp-32], 0
@@ -35647,8 +35475,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseHandle_lam1505:
   mov qword ptr [rbp-40], rsi
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-48], rax
   mov rax, rsi
   mov qword ptr [rbp-40], 0
@@ -35750,8 +35576,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseHandle_lam1503:
   mov qword ptr [rbp-32], rsi
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-40], rax
   mov rax, rsi
   mov qword ptr [rbp-32], 0
@@ -36225,8 +36049,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseHandleBody_lam1530:
   mov qword ptr [rbp-32], rsi
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-40], rax
   mov rax, rsi
   mov qword ptr [rbp-32], 0
@@ -36416,8 +36238,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseHandleClauses_lam1552:
   mov qword ptr [rbp-80], rax
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-88], rax
   mov rax, [rbp-48]
   mov qword ptr [rbp-48], 0
@@ -36494,8 +36314,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseHandleClauses_lam1553:
   mov qword ptr [rbp-56], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-64], rax
   mov rax, rdx
   mov qword ptr [rbp-56], 0
@@ -36980,8 +36798,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseHandleRetClause_lam1560:
   mov qword ptr [rbp-40], rsi
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-48], rax
   mov rax, rsi
   mov qword ptr [rbp-40], 0
@@ -37396,8 +37212,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseHandleOpClauseBody_lam1570:
   mov rax, [rdx+16]
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-192], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
@@ -37444,8 +37258,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseHandleOpClauseBody_lam1570:
   mov rax, [rdx+8]
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-264], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
@@ -37914,8 +37726,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_handleOpTail_lam1594:
   mov qword ptr [rbp-72], rsi
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-80], rax
   mov rax, rsi
   mov qword ptr [rbp-72], 0
@@ -38149,8 +37959,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseIf_lam1603:
   mov qword ptr [rbp-48], rsi
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-56], rax
   mov rax, rsi
   mov qword ptr [rbp-48], 0
@@ -38260,8 +38068,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseIf_lam1601:
   mov qword ptr [rbp-40], rsi
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-48], rax
   mov rax, rsi
   mov qword ptr [rbp-40], 0
@@ -38364,8 +38170,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseIf_lam1599:
   mov qword ptr [rbp-32], rsi
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-40], rax
   mov rax, rsi
   mov qword ptr [rbp-32], 0
@@ -38602,8 +38406,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseDo_lam1613:
   mov qword ptr [rbp-40], rsi
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-48], rax
   mov rax, rsi
   mov qword ptr [rbp-40], 0
@@ -38982,8 +38784,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseDoStmts_lam1628:
   .L1633:
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-264], rax
   mov rax, [rbp-48]
   mov qword ptr [rbp-48], 0
@@ -39399,8 +39199,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseDoStmtBody_lam1651:
   mov qword ptr [rbp-48], rsi
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-56], rax
   mov rax, rsi
   mov qword ptr [rbp-48], 0
@@ -39457,6 +39255,7 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseDoStmtBody_lam1650:
   mov qword ptr [rbp-48], rax
   mov rax, rsi
   mov rax, [rbp-48]
+  mov qword ptr [rbp-48], 0
   mov qword ptr [rbp-64], rax
   lea rax, [rip + .Llit_37]
   mov qword ptr [rbp-72], rax
@@ -39670,6 +39469,7 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseDoStmtBody:
   mov qword ptr [rbp-176], 0
   mov qword ptr [rdx+40], rax
   mov rax, [rbp-184]
+  mov qword ptr [rbp-184], 0
   mov qword ptr [rdx+48], rax
   mov rax, rdx
   mov qword ptr [rbp-256], 0
@@ -39868,6 +39668,7 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_doLetOrExpr:
   mov qword ptr [rbp-264], 0
   mov qword ptr [rbp-272], rax
   mov rax, [rbp-176]
+  mov qword ptr [rbp-176], 0
   mov qword ptr [rbp-280], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -40071,8 +39872,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseClassSupersRest_lam1676:
   mov qword ptr [rbp-40], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-48], rax
   mov rax, rdx
   mov qword ptr [rbp-40], 0
@@ -40120,8 +39919,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseClassSupersRest_lam1675:
   mov qword ptr [rbp-32], rsi
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-40], rax
   mov rax, rsi
   mov qword ptr [rbp-32], 0
@@ -40274,8 +40071,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseClassSupers_lam1681:
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-40], rax
   mov rax, rdx
   mov qword ptr [rbp-48], rax
@@ -44159,8 +43954,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseCompactCtorArgs_lam1795:
   mov qword ptr [rbp-16], rax
   mov qword ptr [rbp-24], rsi
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-32], rax
   mov rax, rsi
   mov qword ptr [rbp-24], 0
@@ -44190,8 +43983,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseCompactCtorArgs_lam1796:
   mov qword ptr [rbp-48], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-56], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-64], rax
@@ -44571,8 +44362,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseCompactCtorsRest_lam1805:
   mov qword ptr [rbp-56], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-64], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
@@ -45175,8 +44964,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseFieldList_lam1822:
   mov qword ptr [rbp-40], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-48], rax
   mov rax, rdx
   mov qword ptr [rbp-40], 0
@@ -46552,8 +46339,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseClassParams_lam1861:
   mov qword ptr [rbp-40], rsi
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-48], rax
   mov rax, rsi
   mov qword ptr [rbp-40], 0
@@ -46753,8 +46538,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseClassParams_lam1856:
   mov qword ptr [rbp-16], rax
   mov qword ptr [rbp-24], rsi
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-32], rax
   mov rax, rsi
   mov qword ptr [rbp-24], 0
@@ -46867,8 +46650,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseClassParams_lam1866:
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-40], rax
   mov rax, rdx
   mov qword ptr [rbp-32], 0
@@ -47698,8 +47479,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseMethodSigList_lam1889:
   mov qword ptr [rbp-40], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-48], rax
   mov rax, rdx
   mov qword ptr [rbp-40], 0
@@ -48865,8 +48644,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseInstanceDeclList_lam1927:
   mov qword ptr [rbp-40], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-48], rax
   mov rax, rdx
   mov qword ptr [rbp-40], 0
@@ -49833,8 +49610,6 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseCtorList_lam1957:
   mov qword ptr [rbp-40], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-48], rax
   mov rax, rdx
   mov qword ptr [rbp-40], 0

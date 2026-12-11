@@ -1,4 +1,8 @@
 .intel_syntax noprefix
+.section .rodata
+.p2align 3
+.Lnat_max:
+.quad 0x7fffffffffffffff
 .section .text
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_builtinIfacesForCodegen
 vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_builtinIfacesForCodegen:
