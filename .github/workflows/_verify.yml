@@ -77,7 +77,9 @@ jobs:
           changed=()
           if [ -n "${BASE_SHA:-}" ]; then changed=(--changed "$BASE_SHA"); fi
           mkdir -p .ci
-          nix develop .#check -c vuna-dev verify plan --profile "$PROFILE" "${args[@]}" "${changed[@]}" --json > .ci/plan.json
+          # plan 只读 git 与 checks/ 登记表，不跑检查：不进 `.#check` 那个 devShell（它会拉
+          # gdb / node / 工具链闭包并建 vuna-native-ir、vuna-builtin-artifact）。
+          nix run .#vuna-dev -- verify plan --profile "$PROFILE" "${args[@]}" "${changed[@]}" --json > .ci/plan.json
           matrix=$(jq -c '
             .items as $items
             | ($items | map(select(.cost == "fast"))) as $fast
