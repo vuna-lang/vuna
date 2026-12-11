@@ -1,6 +1,6 @@
 # `vuna fmt`：规范形与操作方式
 
-本文是 `vuna fmt` 的唯一规范页：命令行语义、并行与扫描规则、以及各语法构造的规范形。
+本文是 `vuna fmt` 的唯一规范页：命令行语义、执行与扫描规则、以及各语法构造的规范形。
 同类工具见 [lint.md](lint.md)，命令面与退出码总表见 [cli.md](cli.md)，中缀运算符语义见
 [operators.md](../language/operators.md)。
 
@@ -12,14 +12,15 @@
 `--check` 只报告差异（`would reformat: <path>`，exit 1）；不带 `--check` 时原地改写并
 打印 `formatted <path>`。非 workspace 且省略 PATH、路径不存在都是工具错误（exit 2）。
 
-## 并行
+## 执行与扫描
 
-按批（每批 256 个文件）把每个文件交给一个 worker：worker 内完成读盘、
-`Vuna.Fmt.formatSourceWith` 与必要的写盘，结果保序回到调用线程；调用线程只做顺序报告。
-worker 用 `Base.Effect.Fs.runFsResult` 安装自己的 fs handler，父线程的 handler 栈不继承；
-读 / 写不再串行经过调用线程。报告顺序始终是文件顺序，单文件失败（读 / 解析 / 写）不阻断
-同批与后续批次，失败状态汇总到退出码。展开后的路径先保序去重，避免并发写同一路径；
-重复的显式 PATH 只处理一次。
+按批（每批 256 个文件）顺序完成每个文件的读盘、`Vuna.Fmt.formatSourceWith` 与必要的写盘，
+结果按文件顺序报告。每个文件用 `Base.Effect.Fs.runFsResult` 把 fs 失败收成 `Result`；
+单文件失败（读 / 解析 / 写）不阻断同批与后续批次，失败状态汇总到退出码。展开后的路径
+先保序去重，重复的显式 PATH 只处理一次。
+
+格式化是分配密集型工作，native 运行时的分配经进程级堆锁串行化：按文件开 worker 线程
+只会叠加锁与调度开销，实测比单线程慢数倍，因此批次在调用线程内顺序执行。
 
 ## 基础排版
 
