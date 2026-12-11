@@ -1,7 +1,7 @@
 [case]
 name = "vunac-growth-incremental"
 cost = "standard"
-tags = ["kind:perf", "area:compiler-core", "type:perf", "only:nightly"]
+tags = ["kind:perf", "pkg:vunac-core", "pkg:vunac-elab", "pkg:vunac-loader", "pkg:vunac-lowering", "pkg:vunac", "type:perf", "only:nightly"]
 weight = 120
 requires = ["vuna", "exec-path"]
 description = "包路径增量 check 的增长率"

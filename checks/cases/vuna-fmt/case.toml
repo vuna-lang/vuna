@@ -1,7 +1,7 @@
 [case]
 name = "vuna-fmt"
 cost = "fast"
-tags = ["area:ci", "kind:static", "always"]
+tags = ["kind:static", "always"]
 weight = 20
 timeout = 60
 requires = ["vuna", "exec-path"]

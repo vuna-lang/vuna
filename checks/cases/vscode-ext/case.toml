@@ -1,7 +1,7 @@
 [case]
 name = "vscode-ext"
 cost = "standard"
-tags = ["kind:artifact", "area:editor", "only:nightly"]
+tags = ["kind:artifact", "kind:editor", "only:nightly"]
 weight = 60
 description = "VSCode 扩展离线自检（dist / 语法 / 服务端能力）"
 

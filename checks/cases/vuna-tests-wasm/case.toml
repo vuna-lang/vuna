@@ -1,7 +1,7 @@
 [case]
 name = "vuna-tests-wasm"
 cost = "standard"
-tags = ["kind:backend", "area:codegen-wasm", "only:merge", "only:nightly"]
+tags = ["kind:backend", "pkg:vuna-target-wasm", "pkg:vuna-ir", "kind:web", "only:merge", "only:nightly"]
 weight = 600
 requires = ["vuna", "vuna-dev", "exec-path", "seed"]
 env = { VUNA_TEST_ALLOW_FAIL = "checks/ledger/wasm-allow-fail.txt" }

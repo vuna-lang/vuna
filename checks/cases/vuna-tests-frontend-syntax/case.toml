@@ -1,7 +1,7 @@
 [case]
 name = "vuna-tests-frontend-syntax"
 cost = "standard"
-tags = ["kind:test", "area:compiler-frontend-syntax", "only:pr", "only:merge"]
+tags = ["kind:test", "pkg:vunac-frontend", "pkg:vunac-loader", "only:pr", "only:merge"]
 weight = 120
 requires = ["vuna", "vuna-dev", "exec-path", "seed"]
 description = "compiler-frontend 的语法 / 解析子切片"

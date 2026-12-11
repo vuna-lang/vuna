@@ -1,7 +1,7 @@
 [case]
 name = "vuna-tests-toolchain"
 cost = "standard"
-tags = ["kind:test", "area:toolchain", "only:deferred"]
+tags = ["kind:test", "pkg:vuna-toolkit", "pkg:vuna-toolchain", "pkg:vuna-cli", "pkg:vuna-fmt", "pkg:vuna-lint", "pkg:vuna-lsp", "pkg:vuna-repl", "pkg:vuna-test", "pkg:vuna-dev", "pkg:vuna-json", "pkg:vuna-plugin-kit", "only:deferred"]
 weight = 50
 requires = ["vuna", "vuna-dev", "exec-path", "seed"]
 description = "toolchain area 切片"

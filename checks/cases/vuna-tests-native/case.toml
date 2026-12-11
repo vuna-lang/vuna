@@ -1,7 +1,7 @@
 [case]
 name = "vuna-tests-native"
 cost = "standard"
-tags = ["kind:backend", "area:codegen-native", "only:merge", "only:nightly"]
+tags = ["kind:backend", "pkg:vunac-native", "pkg:vunac", "only:merge", "only:nightly"]
 weight = 600
 requires = ["vuna", "vuna-dev", "exec-path", "seed"]
 description = "native 后端矩阵（fast+integration）"

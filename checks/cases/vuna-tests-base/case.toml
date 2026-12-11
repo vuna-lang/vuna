@@ -1,7 +1,7 @@
 [case]
 name = "vuna-tests-base"
 cost = "standard"
-tags = ["kind:test", "area:base", "only:pr", "only:merge"]
+tags = ["kind:test", "pkg:vuna-base", "only:pr", "only:merge"]
 weight = 60
 requires = ["vuna", "vuna-dev", "exec-path", "seed"]
 description = "base area 切片（fast+integration）"
