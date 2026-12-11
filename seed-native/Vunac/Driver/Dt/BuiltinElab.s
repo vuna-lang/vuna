@@ -215,7 +215,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_elabProgramWithIfaces:
   mov rdi, [rbp-56]
   call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-72], rax
-  lea rax, [rip + vuna_static_vuna_gv_Vunac_x46_Driver_x46_Iface_x46_msRecordsOf_1]
+  lea rax, [rip + vuna_static_vuna_gv_Vunac_x46_Driver_x46_Iface_x46_euRecordsOf_1]
   mov qword ptr [rbp-80], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-88], rax
@@ -223,7 +223,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_elabProgramWithIfaces:
   mov rsi, rax
   call vuna_Base_x46_Data_x46_List_x46_concatMap
   mov qword ptr [rbp-96], rax
-  lea rax, [rip + vuna_static_vuna_gv_Vunac_x46_Driver_x46_Iface_x46_msPreparedOf_1]
+  lea rax, [rip + vuna_static_vuna_gv_Vunac_x46_Driver_x46_Iface_x46_euPreparedOf_1]
   mov qword ptr [rbp-104], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-112], rax
@@ -329,7 +329,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_elabProgramWithBuiltin:
   mov rdi, [rbp-64]
   call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-80], rax
-  lea rax, [rip + vuna_static_vuna_gv_Vunac_x46_Driver_x46_Iface_x46_msRecordsOf_1]
+  lea rax, [rip + vuna_static_vuna_gv_Vunac_x46_Driver_x46_Iface_x46_euRecordsOf_1]
   mov qword ptr [rbp-88], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-96], rax
@@ -337,7 +337,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_elabProgramWithBuiltin:
   mov rsi, rax
   call vuna_Base_x46_Data_x46_List_x46_concatMap
   mov qword ptr [rbp-104], rax
-  lea rax, [rip + vuna_static_vuna_gv_Vunac_x46_Driver_x46_Iface_x46_msPreparedOf_1]
+  lea rax, [rip + vuna_static_vuna_gv_Vunac_x46_Driver_x46_Iface_x46_euPreparedOf_1]
   mov qword ptr [rbp-112], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-120], rax

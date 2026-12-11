@@ -33,7 +33,7 @@ vuna_Vunac_x46_Driver_x46_BuiltinState_x46_builtinIfaces:
   sub rsp, 64
   mov qword ptr [rbp-8], 0
   mov rdi, [rip + rt_caf_Vunac_x46_Builtin_x46_CoreState_x46_coreStatePayload]
-  call vuna_Vunac_x46_Driver_x46_Iface_x46_decModuleStateComplete
+  call vuna_Vunac_x46_Driver_x46_Iface_x46_decElabUnitComplete
   mov qword ptr [rbp-16], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -190,7 +190,7 @@ vuna_Vunac_x46_Driver_x46_BuiltinState_x46_withBuiltinIfaces_lam21:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rsi
   mov rdi, rsi
-  call vuna_Vunac_x46_Driver_x46_Iface_x46_msNameOf
+  call vuna_Vunac_x46_Driver_x46_Iface_x46_euNameOf
   mov qword ptr [rbp-24], rax
   mov rdi, rax
   call vuna_Vunac_x46_Driver_x46_BuiltinState_x46_isBuiltinName

@@ -1760,7 +1760,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckOursParts:
   mov rsi, rax
   call vuna_Base_x46_Data_x46_List_x46_append
   mov qword ptr [rbp-160], rax
-  lea rax, [rip + vuna_static_vuna_gv_Vunac_x46_Driver_x46_Iface_x46_msRecordsOf_1]
+  lea rax, [rip + vuna_static_vuna_gv_Vunac_x46_Driver_x46_Iface_x46_euRecordsOf_1]
   mov qword ptr [rbp-168], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-176], rax
@@ -1768,7 +1768,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckOursParts:
   mov rsi, rax
   call vuna_Base_x46_Data_x46_List_x46_concatMap
   mov qword ptr [rbp-184], rax
-  lea rax, [rip + vuna_static_vuna_gv_Vunac_x46_Driver_x46_Iface_x46_msPreparedOf_1]
+  lea rax, [rip + vuna_static_vuna_gv_Vunac_x46_Driver_x46_Iface_x46_euPreparedOf_1]
   mov qword ptr [rbp-192], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-200], rax
@@ -2145,7 +2145,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtIncrementalSetup:
   mov rdi, [rbp-304]
   mov rsi, rax
   call vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsCounter
-  lea rax, [rip + vuna_static_vuna_gv_Vunac_x46_Driver_x46_Iface_x46_msRecordsOf_1]
+  lea rax, [rip + vuna_static_vuna_gv_Vunac_x46_Driver_x46_Iface_x46_euRecordsOf_1]
   mov qword ptr [rbp-336], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-344], rax
@@ -2270,7 +2270,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtIncrementalSetup:
   cmp qword ptr [rbp-584], 0
   jne .L92
   .L90x:
-  lea rax, [rip + vuna_static_vuna_gv_Vunac_x46_Driver_x46_Iface_x46_msCachedOf_1]
+  lea rax, [rip + vuna_static_vuna_gv_Vunac_x46_Driver_x46_Iface_x46_euCachedOf_1]
   mov qword ptr [rbp-608], rax
   mov rax, [rbp-64]
   mov qword ptr [rbp-616], rax
@@ -2283,7 +2283,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtIncrementalSetup:
   .L93:
   .L91:
   mov qword ptr [rbp-624], rax
-  lea rax, [rip + vuna_static_vuna_gv_Vunac_x46_Driver_x46_Iface_x46_msPreparedOf_1]
+  lea rax, [rip + vuna_static_vuna_gv_Vunac_x46_Driver_x46_Iface_x46_euPreparedOf_1]
   mov qword ptr [rbp-632], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-640], rax

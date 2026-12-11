@@ -23,7 +23,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_SessionCache_x46_auxKeyOne:
   .p2align 4
   .L0:
   mov rdi, [rbp-16]
-  call vuna_Vunac_x46_Driver_x46_Iface_x46_msNameOf
+  call vuna_Vunac_x46_Driver_x46_Iface_x46_euNameOf
   mov qword ptr [rbp-24], rax
   lea rax, [rip + .Llit_0]
   mov rsi, rax
@@ -31,7 +31,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_SessionCache_x46_auxKeyOne:
   call rt_str_concat
   mov qword ptr [rbp-24], rax
   mov rdi, [rbp-16]
-  call vuna_Vunac_x46_Driver_x46_Iface_x46_msIfaceHashOf
+  call vuna_Vunac_x46_Driver_x46_Iface_x46_euIfaceHashOf
   mov rsi, rax
   mov rdi, [rbp-24]
   call rt_str_concat
