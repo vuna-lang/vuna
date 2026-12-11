@@ -4,5 +4,5 @@
 [min_cases]
 base = 53
 cli = 48
-compiler = 961
+compiler = 962
 lint = 50
