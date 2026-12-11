@@ -12,7 +12,6 @@ packages/cli/tests/cases/44m_export_flip
 packages/cli/tests/cases/44n_env_fingerprint
 packages/cli/tests/cases/44o_iface_gc
 packages/cli/tests/cases/44p_tool_origin
-packages/cli/tests/cases/44q_iface_audit_selftest
 packages/cli/tests/cases/44r_lsp_test_ctx
 packages/cli/tests/cases/47c_test_jobs
 packages/cli/tests/cases/47d_test_case_select
@@ -41,14 +40,9 @@ packages/vunac/tests/cases/105f1b_native_artifacts
 packages/vunac/tests/cases/105f3a_native_artifacts
 packages/vunac/tests/cases/105f3b_native_artifacts
 packages/vunac/tests/cases/111_host_error
-packages/vunac/tests/cases/118_derived_bool_literal
 packages/vunac/tests/cases/118_native_stdin
 packages/vunac/tests/cases/120_cannot_redefine_builtin
 packages/vunac/tests/cases/120_entry_module
-packages/vunac/tests/cases/14b_binary_fingerprint
-packages/vunac/tests/cases/34a_repr
-packages/vunac/tests/cases/34c_dt_pkg
-packages/vunac/tests/cases/34d_build_split
 packages/vunac/tests/cases/44f_incremental
 packages/vunac/tests/cases/44i_visibility
 packages/vunac/tests/cases/44k_tool_closure

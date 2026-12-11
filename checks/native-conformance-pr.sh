@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/bin/sh
 # checks.vuna-native-conformance-pr：PR 增量档的 native 自举 conformance。
 #
 # `package:vuna-native-conformance`（`nix run .#ci -- native`）跑 `--scope all`，整轮十几分钟，

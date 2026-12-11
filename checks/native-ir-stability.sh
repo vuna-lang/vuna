@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/bin/sh
 # checks.vuna-native-ir-stability：native 编译器对同一输入反复编排，产出的 IR payload
 # 必须逐字节稳定（#296 的回归探针）。
 #

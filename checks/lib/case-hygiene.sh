@@ -5,8 +5,8 @@
 #    printf / heredoc / sed 现场生成；
 #  * 一个 case 只回答一个问题：超过行数或 observe 数上限必须拆。
 #
-# 迁移中的存量列在 `checks/data/case-hygiene.allowlist`（每行一个 case 目录），
-# 每轮迁移删掉对应行；新 case 不进基线。
+# 超过上限的存量 case 列在 `checks/data/case-hygiene.allowlist`（每行一个 case 目录）；
+# 修好后删掉对应行；新 case 不进基线。
 #
 # 单趟统计：`wc -l` 一次给出全部行数（与逐文件 `wc -l` 同口径，只数换行符），
 # awk 一次读完每个文件数 observe 与生成夹具的形态；不再逐文件起进程。

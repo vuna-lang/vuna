@@ -2,9 +2,8 @@
 # checks.vuna-toolchain-native-build：每个工具链包用 native 编译器构建，并通过 native
 # CLI 跑一轮功能冒烟。
 #
-# 覆盖 P4 的「包 × native 构建 + 功能」矩阵：fmt/lint/lsp/repl/test/dev/toolchain 这些包
-# 以前只由 ocaml 宿主编译器构建过，换后端后必须证明它们也能被 native 编译器编出来，
-# 而且组装到一起后命令真的能用（不只是 `--help` 不崩）。
+# 覆盖 fmt/lint/lsp/repl/test/dev/toolchain 这些包 × native 构建 + 功能：既证明它们能被
+# native 编译器编出来，也证明组装到一起后命令真的能用（不只是 `--help` 不崩）。
 #
 # 由 vuna-dev checks 调用：cwd 是已暂存的工作树，$1 是输出目录，$VUNA 是产品 CLI
 # （devShell 注入）。每个包独立 `VUNA_PKG_STATE`，不污染开发缓存。
