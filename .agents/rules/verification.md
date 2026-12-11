@@ -72,17 +72,17 @@ nix run .#vuna-run-tests -- --only <owner/family>   # 按 owner/family 跑原生
 
 ```console
 nix develop .#check -c vuna test --profile pr --changed origin/main                   # 快速检查：fmt + lint + 自检
-nix run .#vuna-dev -- verify plan --label type:bug --label pkg:compiler  # 预览 PR 会选的增量检查
-nix run .#vuna-dev -- verify plan --label type:bug --label pkg:compiler | sed 's/^check://' | xargs nix develop .#check -c vuna-dev verify run
+nix run .#vuna-dev -- verify plan --profile pr --changed origin/main  # 预览本 PR 会选的增量检查
+nix run .#vuna-dev -- verify plan --profile pr --changed origin/main | sed 's/^check://' | xargs nix develop .#check -c vuna-dev verify run
 nix develop .#check-native -c vuna test --profile nightly                 # 完整便宜门禁（静态 / 诊断 / 增长 / seed-selfhost）
 nix develop .#check -c vuna test --profile nightly                # ocaml suite（fast + integration + e2e）
 nix run .#vuna-run-tests             # 全量 suite（本地 runner）
 nix run .#vuna-dev -- verify list    # 查看登记与分组
 ```
 
-- GitHub 上 PR 的**必需检查是 `verify / gate`**；`gates` 按 `type` + `pkg` /
-  `area` 自动选择检查（计划里的完整 gate / e2e 由 `suite` matrix 按 shard 并行，
-  `verify / gate` 收齐结论），标签由 `pr-triage` 维护（技能 `vuna-pr`）。
+- GitHub 上 PR 的**必需检查是 `verify / gate`**；`gates` 按 `type` 与 `--changed` 的包图
+  自动选择检查（计划里的完整 gate / e2e 由 `suite` matrix 按 shard 并行，
+  `verify / gate` 收齐结论），展示标签由 `pr-triage` 维护（技能 `vuna-pr`）。
 - `main` / `nightly` profile 标签仍可手动强制整组；`backends` / `native` 只在定时 /
   手动（以及本地 `nix develop .#check -c vuna-dev verify run --check vuna-tests-wasm --check vuna-tests-native` / `nix run .#vuna-dev -- verify run --check vuna-native-conformance`）跑。
 - 清单、分组与选择规则见

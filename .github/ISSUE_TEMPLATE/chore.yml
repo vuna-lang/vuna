@@ -27,6 +27,6 @@ body:
     id: scope
     attributes:
       label: 影响面
-      description: 涉及的 pkg / area。
+      description: 涉及的 `c:<pkg>`。
     validations:
       required: false

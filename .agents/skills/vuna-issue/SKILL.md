@@ -22,7 +22,7 @@ issue 是任务、bug 与方向的载体；PR 通过 `Closes #N` / `Refs #N` 与
 
 ```console
 gh issue list --state all --search "<关键词> in:title,body" --limit 20
-gh issue list --state all --label pkg:compiler --search "<关键词>" --limit 20
+gh issue list --state all --label c:vunac --search "<关键词>" --limit 20
 ```
 
 - 已有相同 issue：评论补充信息，不新建。
@@ -36,8 +36,7 @@ gh issue list --state all --label pkg:compiler --search "<关键词>" --limit 20
 1. 在 issue 里和用户确认背景、目标 / 非目标、方案、验收标准。
 2. 补齐元信息：
    - issue type：`gh issue edit <n> --type Bug|Feature|Chore|Refactor|Perf|Docs|Test|Epic`
-   - `pkg:*`：涉及的 workspace 包，可多个
-   - `area:*`：包内子系统，决定 PR 门禁
+   - `c:<pkg>`：涉及的 workspace 包，可多个（如 `c:vunac`、`c:toolkit`）
    - 优先级：`scripts/github/issue.sh priority <n> P0..P3`（字段里显示 Urgent / High / Medium / Low）
    - milestone：按需
 3. 建立关系（全部原生）：
@@ -57,8 +56,7 @@ gh issue list --state all --label pkg:compiler --search "<关键词>" --limit 20
 ## 方案要点
 ## 验收标准
 ## 影响面
-- pkg:
-- area:
+- c:<pkg>:
 ## 来源
 ```
 
@@ -101,7 +99,7 @@ gh issue list --search 'status:todo'
 gh issue list --type Epic
 gh issue list --label needs-refinement --state open
 gh issue list --milestone "native 自举"
-gh issue list --label pkg:compiler --state all --search "elab in:title,body"
+gh issue list --label c:vunac --state all --search "elab in:title,body"
 scripts/github/issue.sh show <n>
 gh issue view <n> --comments
 ```

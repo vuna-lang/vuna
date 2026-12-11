@@ -48,12 +48,13 @@ scripts/github/pr.sh open --body-file /tmp/opencode/pr-body.md [--issue N | --no
 ## 3. 门禁：自动计划
 
 ```console
-nix run .#vuna-dev -- verify plan --label type:bug --label pkg:compiler   # 本 PR 会跑什么
+nix run .#vuna-dev -- verify plan --profile pr --changed origin/main          # 本 PR 会跑什么
 gh pr checks <n>
 scripts/github/pr.sh wait <n>
 ```
 
-- 必需检查是 `verify / gate`；`pr-triage` 自动维护 type / pkg / area。
+- 必需检查是 `verify / gate`；`pr-triage` 自动维护 `type:*`、`kind` 与 `c:<pkg>`，
+  门禁选择用 `--changed` 的包图，不看这些标签。
 - 不手工加 `main` / `nightly` profile；需要强制整组时才加标签并 `gh workflow run verify.yml --ref <branch>`。
 - `backend` / `native` 不进 PR 门禁；改后端时本地跑
   `nix develop .#check -c vuna-dev verify run --check vuna-tests-wasm --check vuna-tests-native` / `nix run .#vuna-dev -- verify run --check vuna-native-conformance`，
@@ -117,7 +118,7 @@ ruleset 没有 bypass。CI 自身坏了导致无法合并时：确认不是代�
 - 编号 / 链接：
 - 分支 → main
 - 提交：<sha> <subject> …
-- 标签：type / pkg / area / 手动 gate
+- 标签：type / kind / c:<pkg> / 手动 gate
 - 门禁：verify / gate 绿；verify / gate 绿或失败原因
 - 状态：auto-merge 已 arm / 队列 position N / 已合并 <sha> / 已 hold（原因）
 ```

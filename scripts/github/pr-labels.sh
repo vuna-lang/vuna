@@ -1,16 +1,22 @@
 #!/usr/bin/env bash
-# 按改动路径派生 PR 的 pkg/area 标签。
+# 从改动路径派生 PR 的 kind + `c:<pkg>` 标签。
 #
 # 用法:
 #   git diff --name-only origin/main...HEAD | scripts/github/pr-labels.sh
+#   scripts/github/pr-labels.sh --base origin/main
 #   scripts/github/pr-labels.sh packages/vunac/lib/Vunac/Frontend/Parser.vuna
 #
-# 输出一行一个标签，已排序去重。gate 计划器只读 pkg/area；type 由 PR 标题或
-# 关联 issue 决定，seed 是 seed 轮换的优先级标签。
+# 输出一行一个标签，已排序去重：`code` / `test` / `ci` / `docs` / `meta` / `seed`
+# 加 `c:<pkg>`。标签只做展示；门禁选择由 `vuna-dev verify --changed` 用包图计算。
+#
+# `--base` 优先调用 `vuna-dev changed --base REV --json`（按 lexer 判定注释-only），
+# 工具不可用时退回路径映射；只给路径时也走路径映射。
 set -euo pipefail
 
+ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
+
 usage() {
-  sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
@@ -18,115 +24,155 @@ if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
   exit 0
 fi
 
+base=""
+args=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --base)
+      base=${2:?--base 需要 REV}
+      shift
+      ;;
+    --)
+      shift
+      args+=("$@")
+      break
+      ;;
+    -*)
+      echo "pr-labels: 未知参数 $1" >&2
+      usage >&2
+      exit 2
+      ;;
+    *)
+      args+=("$1")
+      ;;
+  esac
+  shift
+done
+
 declare -A seen=()
 add() {
   [ -n "${1:-}" ] || return 0
   seen["$1"]=1
 }
 
-while IFS= read -r file; do
-  [ -n "$file" ] || continue
+# 工作区成员包（目录名）；非成员目录不产生 `c:*`，避免标签表漂移。
+declare -A members=()
+while IFS= read -r member; do
+  [ -n "$member" ] || continue
+  members["$member"]=1
+done < <(
+  sed -n '/^\[workspace\]/,/^\[/p' "$ROOT/vuna.toml" \
+    | tr ',' '\n' \
+    | sed -n 's/.*"packages\/\([^"/]*\)".*/\1/p'
+)
 
+add_pkg() {
+  if [ -n "${members[$1]:-}" ]; then
+    add "c:$1"
+  fi
+}
+
+add_kind() {
+  case "$1" in
+    code | app) add code ;;
+    test) add test ;;
+    ci) add ci ;;
+    docs) add docs ;;
+    meta) add meta ;;
+    seed) add seed ;;
+  esac
+}
+
+classify_path() {
+  local file=$1 pkg rel
   case "$file" in
-    .github/*|.githooks/*|nix/*|checks/*|flake.nix|flake.lock|vuna.toml)
-      add area:ci
-      ;;
     seed-native/*)
-      add area:seed
       add seed
       ;;
-    docs/*|README.md|AGENTS.md|CONTRIBUTING.md|.agents/*)
-      add area:docs
+    .github/* | .githooks/* | nix/* | checks/* | scripts/* | flake.nix | flake.lock)
+      add ci
       ;;
-    vscode/*)
-      add area:editor
+    docs/* | .agents/*)
+      add docs
       ;;
-    wasm-host/*)
-      add area:codegen-wasm
-      ;;
-    tests/*|bench/*)
-      add area:tests
-      ;;
-    packages/vunac/tests/*)
-      add pkg:compiler
-      add area:tests
-      ;;
-    packages/*/tests/*)
-      pkg=${file#packages/}
-      pkg=${pkg%%/*}
-      add "pkg:$pkg"
-      add area:tests
-      ;;
-    packages/vunac/lib/Vunac/Frontend/Packages/*|packages/vunac/lib/Vunac/Frontend/Manifest.vuna|packages/vunac/lib/Vunac/Frontend/Toml.vuna|packages/vunac/lib/Vunac/Frontend/MacroMap.vuna)
-      add pkg:compiler
-      add area:compiler-frontend-load
-      ;;
-    packages/vunac/lib/Vunac/Frontend/Canonical/*)
-      add pkg:compiler
-      add area:compiler-frontend
-      ;;
-    packages/vunac/lib/Vunac/Frontend/*)
-      add pkg:compiler
-      add area:compiler-frontend-syntax
-      ;;
-    packages/vunac/lib/Vunac/Elab/*|packages/vunac/lib/Vunac/Core/*|packages/vunac/lib/Vunac/Loader/*|packages/vunac/lib/Vunac/Lowering/*)
-      add pkg:compiler
-      add area:compiler-core
-      ;;
-    packages/vunac/lib/Vuna/Target/Native/*)
-      add pkg:compiler
-      add area:codegen-native
-      ;;
-    packages/vunac/*)
-      add pkg:compiler
-      add area:compiler-core
-      ;;
-    packages/compiler-base/*)
-      add pkg:compiler-base
-      add area:compiler-core
-      ;;
-    packages/ir/*)
-      add pkg:ir
-      ;;
-    packages/base/*)
-      add pkg:base
-      ;;
-    packages/target-wasm/*)
-      add pkg:target-wasm
-      add area:codegen-wasm
-      ;;
-    packages/toolchain/*)
-      add pkg:toolchain
-      ;;
-    packages/cli/*)
-      add pkg:cli
-      ;;
-    packages/dev/*)
-      add pkg:dev
-      ;;
-    packages/plugin-kit/*)
-      add pkg:plugin-kit
-      ;;
-    packages/obs/*)
-      add pkg:obs
-      ;;
-    packages/test/*)
-      add pkg:test
-      add area:tests
+    bench/* | test/* | tests/*)
+      add test
       ;;
     packages/*)
-      pkg=${file#packages/}
-      pkg=${pkg%%/*}
-      add "pkg:$pkg"
+      rel=${file#packages/}
+      pkg=${rel%%/*}
+      rel=${rel#*/}
+      case "$rel" in
+        tests/*)
+          add test
+          add_pkg "$pkg"
+          ;;
+        lib/* | app/* | vuna.toml)
+          add code
+          add_pkg "$pkg"
+          ;;
+        *.md)
+          add docs
+          ;;
+        *)
+          add meta
+          ;;
+      esac
+      ;;
+    *.md)
+      add docs
+      ;;
+    vscode/* | wasm-host/*)
+      add code
       ;;
     *)
-      add area:repo
+      add meta
       ;;
   esac
-done < <(if [ $# -gt 0 ]; then printf '%s\n' "$@"; else cat; fi)
+}
+
+# 优先用分类器：kind 已按 lexer 细化，`files[].kind` 能排除注释-only 的包。
+tool="${VUNA_DEV:-}"
+if [ -z "$tool" ] && command -v vuna-dev >/dev/null 2>&1; then
+  tool=vuna-dev
+fi
+
+used_classifier=0
+if [ -n "$base" ] && [ -n "$tool" ] && command -v jq >/dev/null 2>&1; then
+  json=$("$tool" changed --base "$base" --json 2>/dev/null | grep '^{' | tail -n 1 || true)
+  if [ -n "$json" ]; then
+    used_classifier=1
+    while IFS= read -r kind; do
+      add_kind "$kind"
+    done < <(printf '%s' "$json" | jq -r '.kinds[]?')
+    while IFS= read -r path; do
+      case "$path" in
+        packages/*)
+          rel=${path#packages/}
+          add_pkg "${rel%%/*}"
+          ;;
+      esac
+    done < <(printf '%s' "$json" | jq -r '.files[]? | select(.kind == "code" or .kind == "app" or .kind == "test") | .path')
+  fi
+fi
+
+if [ "$used_classifier" -eq 0 ]; then
+  if [ -n "$base" ]; then
+    while IFS= read -r file; do
+      classify_path "$file"
+    done < <(git diff --name-only "$base")
+  elif [ "${#args[@]}" -gt 0 ]; then
+    for file in "${args[@]}"; do
+      classify_path "$file"
+    done
+  else
+    while IFS= read -r file; do
+      classify_path "$file"
+    done
+  fi
+fi
 
 if [ "${#seen[@]}" -eq 0 ]; then
-  echo area:repo
   exit 0
 fi
 

@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# 为 gates 计算 PR 标签（merge_group / workflow_dispatch / pull_request）。
+# 为 gates 计算 PR 的 `type:*` / `seed` 标签（merge_group / pull_request）。
 #
-# 由 `.github/workflows/_verify.yml` 的 plan job 在 checkout 之后、装 Nix 之前调用：标签是纯文本
-# 与 gh 读操作，不需要工具链。输入全部来自环境变量（GitHub 事件字段）：
+# 由 `.github/workflows/_verify.yml` 的 plan job 在 checkout 之后、装 Nix 之前调用：这里只做
+# git 与 gh 读操作。路径维度由 `--changed` 在 plan 里用包图计算，不在这条链路上；
+# `code` / `test` / `ci` / `docs` / `meta` / `c:<pkg>` 只做展示（`pr-triage` 维护）。
+# 输入全部来自环境变量（GitHub 事件字段）：
 #
 #   GH_TOKEN REPO EVENT PR BASE BRANCH MERGE_BASE_SHA MERGE_HEAD_SHA MERGE_HEAD_REF
 #
@@ -39,10 +41,13 @@ pr_json=$(gh pr view "$PR" --repo "$REPO" --json title,body,labels)
 TITLE=$(jq -r '.title // ""' <<<"$pr_json")
 BODY=$(jq -r '.body // ""' <<<"$pr_json")
 current_labels=$(jq -r '.labels[].name' <<<"$pr_json")
-path_labels=$(printf '%s\n' "$files" | scripts/github/pr-labels.sh)
+seed_label=""
+if printf '%s\n' "$files" | grep -q '^seed-native/'; then
+  seed_label="seed"
+fi
 
-# 门禁只按改动面包：`pkg:*` / `area:*` 由 diff 派生，关联 issue 的
-# `pkg:` / `area:` 不参与（issue 的 area 是问题面，不是本次改动面）。
+# 门禁只按改动面包：路径维度来自 `--changed`（包图），`type:*` 与 `seed` 是这里唯一的
+# 非路径输入。关联 issue 的 `c:*` 不参与（issue 的包归属是问题面，不是本次改动面）。
 # issue 元信息只用来补 `type`。
 issue_number=$(printf '%s\n' "$BODY" |
   grep -Eio '(close[sd]?|fix(e[sd])?|resolve[sd]?|refs?|references?)[[:space:]]+#[0-9]+' |
@@ -92,10 +97,7 @@ if ! printf '%s\n' "$BODY" |
   fi
 fi
 
-labels=$(printf '%s\n' \
-  "$current_labels" \
-  "$path_labels" \
-  "$type_label" |
+labels=$(printf '%s\n' "$type_label" "$seed_label" |
   grep -v '^$' | sort -u | tr '\n' ' ')
 labels=${labels% }
 
@@ -107,5 +109,5 @@ echo "labels=$labels" >> "$GITHUB_OUTPUT"
   echo "- PR: #$PR"
   echo "- diff: \`$range\`"
   echo "- type: \`$type_label\`"
-  echo "- labels: \`$labels\`"
+  echo "- seed: \`${seed_label:-none}\`"
 } >> "$GITHUB_STEP_SUMMARY"
