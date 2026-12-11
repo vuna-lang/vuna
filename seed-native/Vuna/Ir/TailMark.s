@@ -1,4 +1,8 @@
 .intel_syntax noprefix
+.section .rodata
+.p2align 3
+.Lnat_max:
+.quad 0x7fffffffffffffff
 .section .text
 .globl vuna_Vuna_x46_Ir_x46_TailMark_x46_addDef
 vuna_Vuna_x46_Ir_x46_TailMark_x46_addDef:
@@ -27,14 +31,13 @@ vuna_Vuna_x46_Ir_x46_TailMark_x46_addDef:
   mov rax, [rdx+48]
   mov rax, [rdx+56]
   mov rax, [rdx+64]
-  mov rdi, [rip + rt_caf_Hashable_6a959e8f52297980_Core_x36_46_x36_String]
-  mov rsi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
-  mov rdx, [rbp-48]
-  mov rcx, [rbp-56]
-  mov r8, [rbp-16]
+  mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
+  mov rsi, [rbp-48]
+  mov rdx, [rbp-56]
+  mov rcx, [rbp-16]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_insert
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9072
   .L1:
   call rt_trap_impossible
   .L2:
@@ -62,7 +65,7 @@ vuna_Vuna_x46_Ir_x46_TailMark_x46_arityTableOf:
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-32]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9097
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9044
   mov qword ptr [rbp-48], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-56], rax
@@ -87,7 +90,7 @@ vuna_Vuna_x46_Ir_x46_TailMark_x46_arityOfTable:
   mov rdx, [rbp-16]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9108
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9062
 .globl vuna_Vuna_x46_Ir_x46_TailMark_x46_tailFuelOf
 vuna_Vuna_x46_Ir_x46_TailMark_x46_tailFuelOf:
   push rbp

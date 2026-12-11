@@ -1,4 +1,8 @@
 .intel_syntax noprefix
+.section .rodata
+.p2align 3
+.Lnat_max:
+.quad 0x7fffffffffffffff
 .section .text
 .globl vuna_Vunac_x46_Elab_x46_MetaSpans_x46_recordMetaSpan
 vuna_Vunac_x46_Elab_x46_MetaSpans_x46_recordMetaSpan:

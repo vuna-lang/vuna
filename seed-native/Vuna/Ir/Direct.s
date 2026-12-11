@@ -1,5 +1,8 @@
 .intel_syntax noprefix
 .section .rodata
+.p2align 3
+.Lnat_max:
+.quad 0x7fffffffffffffff
 .Llit_0:
   .quad 6
   .ascii "dtb__n"
@@ -2754,8 +2757,6 @@ vuna_Vuna_x46_Ir_x46_Direct_x46_runActionNode:
   mov qword ptr [rbp-184], rax
   mov rax, rbx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-192], rax
   mov rax, [rbp-176]
   mov qword ptr [rbp-200], rax
@@ -2859,8 +2860,6 @@ vuna_Vuna_x46_Ir_x46_Direct_x46_runActionNode:
   mov qword ptr [rbp-336], rax
   mov rax, rbx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-344], rax
   mov rax, [rbp-328]
   mov qword ptr [rbp-328], 0
@@ -2919,8 +2918,6 @@ vuna_Vuna_x46_Ir_x46_Direct_x46_runActionNode:
   mov qword ptr [rbp-392], rax
   mov rax, rbx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-400], rax
   mov rax, [rbp-384]
   mov qword ptr [rbp-384], 0
@@ -2979,8 +2976,6 @@ vuna_Vuna_x46_Ir_x46_Direct_x46_runActionNode:
   mov qword ptr [rbp-448], rax
   mov rax, rbx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-456], rax
   mov rax, [rbp-440]
   mov qword ptr [rbp-440], 0
@@ -3042,8 +3037,6 @@ vuna_Vuna_x46_Ir_x46_Direct_x46_runActionNode:
   mov qword ptr [rbp-520], rax
   mov rax, rbx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-528], rax
   mov rax, [rbp-496]
   mov qword ptr [rbp-496], 0
@@ -3105,8 +3098,6 @@ vuna_Vuna_x46_Ir_x46_Direct_x46_runActionNode:
   mov qword ptr [rbp-624], rax
   mov rax, rbx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-632], rax
   mov rax, [rbp-584]
   mov qword ptr [rbp-584], 0
@@ -3126,8 +3117,6 @@ vuna_Vuna_x46_Ir_x46_Direct_x46_runActionNode:
   mov qword ptr [rbp-664], rax
   mov rax, rbx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-672], rax
   mov rax, [rbp-592]
   mov qword ptr [rbp-592], 0
@@ -3148,8 +3137,6 @@ vuna_Vuna_x46_Ir_x46_Direct_x46_runActionNode:
   mov qword ptr [rbp-704], rax
   mov rax, rbx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-712], rax
   mov rax, [rbp-600]
   mov qword ptr [rbp-600], 0
@@ -3217,8 +3204,6 @@ vuna_Vuna_x46_Ir_x46_Direct_x46_runActionNode:
   mov qword ptr [rbp-808], rax
   mov rax, rbx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-816], rax
   mov rax, [rbp-776]
   mov qword ptr [rbp-776], 0
@@ -3276,8 +3261,6 @@ vuna_Vuna_x46_Ir_x46_Direct_x46_runActionNode:
   mov qword ptr [rbp-888], rax
   mov rax, rbx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-896], rax
   mov rax, [rbp-864]
   mov qword ptr [rbp-864], 0
@@ -3298,8 +3281,6 @@ vuna_Vuna_x46_Ir_x46_Direct_x46_runActionNode:
   mov qword ptr [rbp-928], rax
   mov rax, rbx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-936], rax
   mov rax, [rbp-872]
   mov qword ptr [rbp-872], 0
@@ -3359,8 +3340,6 @@ vuna_Vuna_x46_Ir_x46_Direct_x46_runActionNode:
   mov qword ptr [rbp-1016], rax
   mov rax, rbx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-1024], rax
   mov rax, [rbp-992]
   mov qword ptr [rbp-992], 0
@@ -3526,8 +3505,6 @@ vuna_Vuna_x46_Ir_x46_Direct_x46_runActionNode:
   mov qword ptr [rbp-1288], rax
   mov rax, rbx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-1296], rax
   mov rax, [rbp-1280]
   mov qword ptr [rbp-1280], 0
@@ -3586,8 +3563,6 @@ vuna_Vuna_x46_Ir_x46_Direct_x46_runActionNode:
   mov qword ptr [rbp-1344], rax
   mov rax, rbx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-1352], rax
   mov rax, [rbp-1336]
   mov qword ptr [rbp-1336], 0
@@ -3646,8 +3621,6 @@ vuna_Vuna_x46_Ir_x46_Direct_x46_runActionNode:
   mov qword ptr [rbp-1400], rax
   mov rax, rbx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-1408], rax
   mov rax, [rbp-1392]
   mov qword ptr [rbp-1392], 0
@@ -3706,8 +3679,6 @@ vuna_Vuna_x46_Ir_x46_Direct_x46_runActionNode:
   mov qword ptr [rbp-1456], rax
   mov rax, rbx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-1464], rax
   mov rax, [rbp-1448]
   mov qword ptr [rbp-1448], 0
@@ -3766,8 +3737,6 @@ vuna_Vuna_x46_Ir_x46_Direct_x46_runActionNode:
   mov qword ptr [rbp-1512], rax
   mov rax, rbx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-1520], rax
   mov rax, [rbp-1504]
   mov qword ptr [rbp-1504], 0
@@ -3826,8 +3795,6 @@ vuna_Vuna_x46_Ir_x46_Direct_x46_runActionNode:
   mov qword ptr [rbp-1568], rax
   mov rax, rbx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-1576], rax
   mov rax, [rbp-1560]
   mov qword ptr [rbp-1560], 0
@@ -4569,6 +4536,7 @@ vuna_Vuna_x46_Ir_x46_Direct_x46_matchBind:
   mov rax, [rdx+8]
   mov qword ptr [rbp-1000], rax
   mov rdi, [rbp-880]
+  mov qword ptr [rbp-880], 0
   mov rsi, [rbp-976]
   mov qword ptr [rbp-976], 0
   call vuna_Vuna_x46_Ir_x46_Model_x46_sameBinderId
@@ -4606,6 +4574,7 @@ vuna_Vuna_x46_Ir_x46_Direct_x46_matchBind:
   mov qword ptr [rbp-376], 0
   mov qword ptr [rbp-1056], rax
   mov rax, [rbp-568]
+  mov qword ptr [rbp-568], 0
   push rax
   mov rax, [rbp-1056]
   mov qword ptr [rbp-1056], 0
@@ -4960,8 +4929,6 @@ vuna_Vuna_x46_Ir_x46_Direct_x46_fuse:
   mov qword ptr [rbp-312], rax
   mov rax, [rbp-24]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-320], rax
   mov rax, [rbp-304]
   mov qword ptr [rbp-304], 0
@@ -8174,8 +8141,6 @@ vuna_Vuna_x46_Ir_x46_Direct_x46_safeAlt:
   mov qword ptr [rbp-128], rax
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-136], rax
   mov rax, [rbp-104]
   mov qword ptr [rbp-104], 0
@@ -8235,17 +8200,13 @@ vuna_Vuna_x46_Ir_x46_Direct_x46_irTyPeel:
   call rt_str_eq
   test rax, rax
   je .L504
-  mov rax, rbx
-  shl rax, 1
-  sar rax, 1
-  mov qword ptr [rbp-64], rax
+  mov qword ptr [rbp-64], rbx
   call rt_alloc32
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-72], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-64]
-  mov qword ptr [rdx+8], rax
+  mov qword ptr [rdx+8], rbx
   mov rax, rdx
   mov qword ptr [rbp-72], 0
   jmp .L505
@@ -8613,8 +8574,6 @@ vuna_Vuna_x46_Ir_x46_Direct_x46_etaTwin_lam543:
   mov r10, rsi
   add r11, r10
   sub rax, r11
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-24], rax
   lea rax, [rip + .Llit_3]
   mov qword ptr [rbp-32], rax
@@ -8890,8 +8849,6 @@ vuna_Vuna_x46_Ir_x46_Direct_x46_hasEffNodeField:
   .L554:
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-32], rax
   mov rdi, [rbp-24]
   mov qword ptr [rbp-24], 0
@@ -8983,8 +8940,6 @@ vuna_Vuna_x46_Ir_x46_Direct_x46_hasEffNodeAlt:
   .L564:
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-32], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
@@ -10102,8 +10057,6 @@ vuna_Vuna_x46_Ir_x46_Direct_x46_directTwin:
   mov qword ptr [rbp-568], rax
   mov rax, rbx
   add rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-576], rax
   mov rax, [rbp-64]
   mov qword ptr [rbp-584], rax

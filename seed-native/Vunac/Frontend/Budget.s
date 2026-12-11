@@ -1,4 +1,8 @@
 .intel_syntax noprefix
+.section .rodata
+.p2align 3
+.Lnat_max:
+.quad 0x7fffffffffffffff
 .section .text
 .globl vuna_Vunac_x46_Frontend_x46_Budget_x46_linearFuel
 vuna_Vunac_x46_Frontend_x46_Budget_x46_linearFuel:
@@ -11,8 +15,6 @@ vuna_Vunac_x46_Frontend_x46_Budget_x46_linearFuel:
   mov rax, rdi
   imul rax, rsi
   add rax, rdx
-  shl rax, 1
-  sar rax, 1
   mov rsp, rbp
   pop rbp
   ret

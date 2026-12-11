@@ -1,5 +1,8 @@
 .intel_syntax noprefix
 .section .rodata
+.p2align 3
+.Lnat_max:
+.quad 0x7fffffffffffffff
 .Llit_0:
   .quad 9
   .ascii "Selectors"
@@ -1780,8 +1783,6 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_fieldIndexOfGo:
   test rax, rax
   je .L127
   mov rax, rbx
-  shl rax, 1
-  sar rax, 1
   jmp .L128
   .L127:
   mov rax, [rbp-16]

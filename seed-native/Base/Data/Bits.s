@@ -1,4 +1,8 @@
 .intel_syntax noprefix
+.section .rodata
+.p2align 3
+.Lnat_max:
+.quad 0x7fffffffffffffff
 .section .text
 .globl vuna_Base_x46_Data_x46_Bits_x46_band
 vuna_Base_x46_Data_x46_Bits_x46_band:
@@ -26,32 +30,6 @@ vuna_Base_x46_Data_x46_Bits_x46_bor:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Data_x46_Bits_x46_bxor
-vuna_Base_x46_Data_x46_Bits_x46_bxor:
-  push rbp
-  mov rbp, rsp
-  sub rsp, 32
-  mov qword ptr [rbp-8], 0
-  .p2align 4
-  .L2:
-  mov rax, rdi
-  xor rax, rsi
-  mov rsp, rbp
-  pop rbp
-  ret
-.globl vuna_Base_x46_Data_x46_Bits_x46_bnot
-vuna_Base_x46_Data_x46_Bits_x46_bnot:
-  push rbp
-  mov rbp, rsp
-  sub rsp, 16
-  mov qword ptr [rbp-8], 0
-  .p2align 4
-  .L3:
-  mov rax, rdi
-  xor rax, -1
-  mov rsp, rbp
-  pop rbp
-  ret
 .globl vuna_Base_x46_Data_x46_Bits_x46_shl
 vuna_Base_x46_Data_x46_Bits_x46_shl:
   push rbp
@@ -61,7 +39,7 @@ vuna_Base_x46_Data_x46_Bits_x46_shl:
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .p2align 4
-  .L4:
+  .L2:
   mov rdi, [rbp-16]
   mov rsi, [rbp-24]
   mov rsp, rbp
@@ -76,50 +54,9 @@ vuna_Base_x46_Data_x46_Bits_x46_shr:
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .p2align 4
-  .L5:
+  .L3:
   mov rdi, [rbp-16]
   mov rsi, [rbp-24]
-  mov rsp, rbp
-  pop rbp
-  jmp rt_bit_shr
-.globl vuna_Base_x46_Data_x46_Bits_x46_shl32
-vuna_Base_x46_Data_x46_Bits_x46_shl32:
-  push rbp
-  mov rbp, rsp
-  sub rsp, 48
-  mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-16], rdi
-  mov qword ptr [rbp-24], rsi
-  .p2align 4
-  .L6:
-  mov rdi, [rbp-16]
-  mov rsi, [rbp-24]
-  call rt_bit_shl
-  mov qword ptr [rbp-32], rax
-  mov rax, 4294967295
-  mov qword ptr [rbp-40], rax
-  mov rdi, [rbp-32]
-  mov rsi, rax
-  mov rsp, rbp
-  pop rbp
-  jmp rt_bit_and
-.globl vuna_Base_x46_Data_x46_Bits_x46_shr32
-vuna_Base_x46_Data_x46_Bits_x46_shr32:
-  push rbp
-  mov rbp, rsp
-  sub rsp, 48
-  mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-16], rdi
-  mov qword ptr [rbp-24], rsi
-  .p2align 4
-  .L7:
-  mov rax, [rbp-16]
-  mov eax, eax
-  mov qword ptr [rbp-32], rax
-  mov rax, [rbp-24]
-  mov qword ptr [rbp-40], rax
-  mov rdi, [rbp-32]
-  mov rsi, rax
   mov rsp, rbp
   pop rbp
   jmp rt_bit_shr
@@ -130,7 +67,7 @@ vuna_Base_x46_Data_x46_Bits_x46_add32:
   sub rsp, 32
   mov qword ptr [rbp-8], 0
   .p2align 4
-  .L8:
+  .L4:
   mov rax, rdi
   add rax, rsi
   mov eax, eax
@@ -144,7 +81,7 @@ vuna_Base_x46_Data_x46_Bits_x46_popcount32:
   sub rsp, 208
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
-  .L9:
+  .L5:
   mov rax, [rbp-16]
   mov eax, eax
   mov qword ptr [rbp-24], rax

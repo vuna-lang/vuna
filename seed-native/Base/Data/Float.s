@@ -1,5 +1,8 @@
 .intel_syntax noprefix
 .section .rodata
+.p2align 3
+.Lnat_max:
+.quad 0x7fffffffffffffff
 .Llit_0:
   .quad 1
   .ascii "0"
@@ -88,8 +91,6 @@ vuna_Base_x46_Data_x46_Float_x46_normStep:
   je .L1
   mov rax, [rbp-56]
   add rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-96], rax
   mov rdi, 8
   call rt_alloc_leaf
@@ -122,8 +123,6 @@ vuna_Base_x46_Data_x46_Float_x46_normStep:
   je .L3
   mov rax, [rbp-56]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-120], rax
   mov rdi, 8
   call rt_alloc_leaf
@@ -301,8 +300,6 @@ vuna_Base_x46_Data_x46_Float_x46_carryRev:
   .L9:
   mov rax, [rbp-40]
   add rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-120], rax
   mov rax, [rbp-48]
   mov qword ptr [rbp-48], 0
@@ -465,8 +462,6 @@ vuna_Base_x46_Data_x46_Float_x46_expSuffix:
   .L29x:
   mov rax, 0
   sub rax, rbx
-  shl rax, 1
-  sar rax, 1
   jmp .L31
   .L30:
   mov rax, rbx
@@ -566,7 +561,7 @@ vuna_Base_x46_Data_x46_Float_x46_expForm:
   mov qword ptr [rbp-104], rax
   mov rdi, [rbp-96]
   mov rsi, rax
-  call vuna_Base_x46_Data_x46_List_x46_foldl_x36_s9083
+  call vuna_Base_x46_Data_x46_List_x46_foldl_x36_s9034
   mov rsi, rax
   mov rdi, [rbp-88]
   call rt_str_concat
@@ -609,8 +604,6 @@ vuna_Base_x46_Data_x46_Float_x46_fixedForm:
   .L43x:
   mov rbx, r13
   add rbx, 1
-  shl rbx, 1
-  sar rbx, 1
   mov rdi, [rbp-24]
   call vuna_Base_x46_Data_x46_Float_x46_dsLen
   mov qword ptr [rbp-40], rax
@@ -622,7 +615,7 @@ vuna_Base_x46_Data_x46_Float_x46_fixedForm:
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-48]
   mov rsi, rax
-  call vuna_Base_x46_Data_x46_List_x46_foldl_x36_s9083
+  call vuna_Base_x46_Data_x46_List_x46_foldl_x36_s9034
   mov qword ptr [rbp-64], rax
   lea rax, [rip + .Llit_6]
   mov qword ptr [rbp-72], rax
@@ -631,19 +624,17 @@ vuna_Base_x46_Data_x46_Float_x46_fixedForm:
   mov rax, rbx
   mov r11, [rbp-40]
   sub rax, r11
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-88], rax
   mov rdi, [rbp-80]
   mov rsi, rax
   call vuna_Base_x46_Data_x46_List_x46_rangeFrom
   mov qword ptr [rbp-96], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9084
+  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9035
   mov qword ptr [rbp-104], rax
   mov rdi, [rbp-72]
   mov rsi, rax
-  call vuna_Base_x46_Data_x46_List_x46_foldl_x36_s9083
+  call vuna_Base_x46_Data_x46_List_x46_foldl_x36_s9034
   mov rsi, rax
   mov rdi, [rbp-64]
   call rt_str_concat
@@ -663,7 +654,7 @@ vuna_Base_x46_Data_x46_Float_x46_fixedForm:
   mov qword ptr [rbp-120], rax
   mov rdi, [rbp-112]
   mov rsi, rax
-  call vuna_Base_x46_Data_x46_List_x46_foldl_x36_s9083
+  call vuna_Base_x46_Data_x46_List_x46_foldl_x36_s9034
   mov qword ptr [rbp-128], rax
   lea rax, [rip + .Llit_5]
   mov rsi, rax
@@ -678,7 +669,7 @@ vuna_Base_x46_Data_x46_Float_x46_fixedForm:
   mov qword ptr [rbp-144], rax
   mov rdi, [rbp-136]
   mov rsi, rax
-  call vuna_Base_x46_Data_x46_List_x46_foldl_x36_s9083
+  call vuna_Base_x46_Data_x46_List_x46_foldl_x36_s9034
   mov rsi, rax
   mov rdi, [rbp-128]
   call rt_str_concat
@@ -695,19 +686,17 @@ vuna_Base_x46_Data_x46_Float_x46_fixedForm:
   mov rax, 0
   sub rax, r13
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-176], rax
   mov rdi, [rbp-168]
   mov rsi, rax
   call vuna_Base_x46_Data_x46_List_x46_rangeFrom
   mov qword ptr [rbp-184], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9084
+  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9035
   mov qword ptr [rbp-192], rax
   mov rdi, [rbp-160]
   mov rsi, rax
-  call vuna_Base_x46_Data_x46_List_x46_foldl_x36_s9083
+  call vuna_Base_x46_Data_x46_List_x46_foldl_x36_s9034
   mov rsi, rax
   mov rdi, [rbp-152]
   call rt_str_concat
@@ -718,7 +707,7 @@ vuna_Base_x46_Data_x46_Float_x46_fixedForm:
   mov qword ptr [rbp-208], rax
   mov rdi, [rbp-200]
   mov rsi, rax
-  call vuna_Base_x46_Data_x46_List_x46_foldl_x36_s9083
+  call vuna_Base_x46_Data_x46_List_x46_foldl_x36_s9034
   mov rsi, rax
   mov rdi, [rbp-152]
   call rt_str_concat
@@ -892,7 +881,7 @@ vuna_Base_x46_Data_x46_Float_x46_floatRender:
   mov rdi, [rbp-104]
   mov rsi, rax
   movsd qword ptr [rbp-16], xmm8
-  call vuna_Base_x46_Data_x46_List_x46_foldl_x36_s9087
+  call vuna_Base_x46_Data_x46_List_x46_foldl_x36_s9038
   movsd xmm8, qword ptr [rbp-16]
   mov qword ptr [rbp-120], rax
   mov rdi, rax
@@ -927,7 +916,7 @@ vuna_Base_x46_Data_x46_Float_x46_floatRender:
   mov rdi, [rbp-168]
   mov rsi, rax
   movsd qword ptr [rbp-16], xmm8
-  call vuna_Base_x46_Data_x46_List_x46_foldl_x36_s9086
+  call vuna_Base_x46_Data_x46_List_x46_foldl_x36_s9037
   movsd xmm8, qword ptr [rbp-16]
   mov qword ptr [rbp-184], rax
   mov qword ptr [rbp-192], rax
@@ -1050,8 +1039,6 @@ vuna_Base_x46_Data_x46_Float_x46_floatRender:
   .L63x:
   mov rax, [rbp-128]
   add rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-440], rax
   mov rax, 1
   mov qword ptr [rbp-448], rax
@@ -1068,7 +1055,7 @@ vuna_Base_x46_Data_x46_Float_x46_floatRender:
   mov qword ptr [rbp-472], rax
   mov rdi, rax
   movsd qword ptr [rbp-16], xmm8
-  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9085
+  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9036
   movsd xmm8, qword ptr [rbp-16]
   mov qword ptr [rbp-480], rax
   movsd qword ptr [rbp-16], xmm8

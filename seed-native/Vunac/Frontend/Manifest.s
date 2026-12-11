@@ -1,5 +1,8 @@
 .intel_syntax noprefix
 .section .rodata
+.p2align 3
+.Lnat_max:
+.quad 0x7fffffffffffffff
 .Llit_0:
   .quad 4
   .ascii "url:"
@@ -533,6 +536,7 @@ vuna_Vunac_x46_Frontend_x46_Manifest_x46_sameSection:
   mov qword ptr [rbp-96], rax
   mov rdi, [rbp-16]
   mov rsi, [rbp-56]
+  mov qword ptr [rbp-56], 0
   mov rdx, [rbp-88]
   call vuna_Core_x46__x61__x61_
   test rax, rax

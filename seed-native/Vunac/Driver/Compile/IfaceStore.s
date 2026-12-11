@@ -1,5 +1,8 @@
 .intel_syntax noprefix
 .section .rodata
+.p2align 3
+.Lnat_max:
+.quad 0x7fffffffffffffff
 .Llit_0:
   .quad 11
   .ascii "elab-unit 1"
@@ -4895,8 +4898,6 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_IfaceStore_x46_writeElabUnits_lam236:
   jle .L237
   mov rax, rsi
   add rax, 1
-  shl rax, 1
-  sar rax, 1
   jmp .L238
   .L237:
   mov rax, [rbp-24]

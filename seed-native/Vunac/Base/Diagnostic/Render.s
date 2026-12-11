@@ -1,5 +1,8 @@
 .intel_syntax noprefix
 .section .rodata
+.p2align 3
+.Lnat_max:
+.quad 0x7fffffffffffffff
 .Llit_0:
   .quad 4
   .ascii "help"
@@ -911,10 +914,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_primarySpan:
   mov rbp, rsp
   sub rsp, 112
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-112], 0
-  mov qword ptr [rbp-96], 0
-  mov qword ptr [rbp-88], 0
-  mov qword ptr [rbp-72], 0
   mov qword ptr [rbp-16], rdi
   .L79:
   mov rax, [rbp-16]
@@ -974,10 +973,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_primaryText:
   mov rbp, rsp
   sub rsp, 112
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-112], 0
-  mov qword ptr [rbp-96], 0
-  mov qword ptr [rbp-88], 0
-  mov qword ptr [rbp-64], 0
   mov qword ptr [rbp-16], rdi
   .L86:
   mov rax, [rbp-16]
@@ -1039,8 +1034,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_lineAt:
   mov rbp, rsp
   sub rsp, 64
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-64], 0
-  mov qword ptr [rbp-24], 0
   mov qword ptr [rbp-16], rdi
   mov rbx, rsi
   .L93:
@@ -1137,7 +1130,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_repeatSpace:
   mov rbp, rsp
   sub rsp, 48
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-48], 0
   mov qword ptr [rbp-16], rdi
   .L104:
   mov rax, [rbp-16]
@@ -1238,8 +1230,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_displayColGo:
   mov rbp, rsp
   sub rsp, 64
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-32], 0
-  mov qword ptr [rbp-24], 0
   mov qword ptr [rbp-16], rdi
   mov r12, rsi
   mov rbx, rdx
@@ -1261,8 +1251,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_displayColGo:
   test r12, r12
   jg .L116
   mov rax, rbx
-  shl rax, 1
-  sar rax, 1
   jmp .L117
   .L116:
   mov rax, [rbp-64]
@@ -1274,14 +1262,10 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_displayColGo:
   test rax, rax
   je .L118
   mov rax, rbx
-  shl rax, 1
-  sar rax, 1
   jmp .L119
   .L118:
   mov rax, rbx
   add rax, 1
-  shl rax, 1
-  sar rax, 1
   .L119:
   mov rbx, rax
   jmp .L113
@@ -1292,8 +1276,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_displayColGo:
   jne .L120
   .L114x:
   mov rax, rbx
-  shl rax, 1
-  sar rax, 1
   jmp .L121
   .L120:
   call rt_trap_impossible
@@ -1489,8 +1471,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_snippetOf:
   mov qword ptr [rbp-152], rax
   mov rax, rbx
   add rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-160], rax
   mov rdi, rax
   call vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_repeatSpace
@@ -1517,8 +1497,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_snippetOf:
   mov qword ptr [rbp-200], rax
   mov rax, rbx
   add rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-208], rax
   mov rdi, rax
   call vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_repeatSpace
@@ -1530,8 +1508,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_snippetOf:
   mov qword ptr [rbp-216], rax
   mov rax, [rbp-144]
   add rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-224], rax
   mov rdi, rax
   call vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_repeatSpace
@@ -3438,8 +3414,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_relatedBlocks:
   mov rbp, rsp
   sub rsp, 144
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-144], 0
-  mov qword ptr [rbp-104], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
@@ -4178,8 +4152,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_hex2:
   mov qword ptr [rbp-24], r11
   imul r11, 16
   sub rax, r11
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-32], rax
   mov rdi, [rbp-24]
   call vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_hexDigit
@@ -6313,7 +6285,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_memCode:
   mov rbp, rsp
   sub rsp, 64
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-64], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .L410:
@@ -6697,7 +6668,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_callFieldsOf:
   mov rbp, rsp
   sub rsp, 96
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-72], 0
   mov qword ptr [rbp-16], rdi
   .L434:
   mov rax, [rbp-16]

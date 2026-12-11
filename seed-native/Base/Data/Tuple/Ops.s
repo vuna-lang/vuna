@@ -1,4 +1,8 @@
 .intel_syntax noprefix
+.section .rodata
+.p2align 3
+.Lnat_max:
+.quad 0x7fffffffffffffff
 .section .text
 .globl vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
 vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf:

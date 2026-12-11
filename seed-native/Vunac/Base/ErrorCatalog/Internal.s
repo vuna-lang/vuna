@@ -1,5 +1,8 @@
 .intel_syntax noprefix
 .section .rodata
+.p2align 3
+.Lnat_max:
+.quad 0x7fffffffffffffff
 .Llit_0:
   .quad 16
   .ascii "IC_FuelExhausted"
@@ -105,7 +108,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Internal_x46_icDesc:
   ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Internal_x46_allIcCodes
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Internal_x46_allIcCodes:
-  mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9093]
+  mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9040]
   ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Internal_x46_icAll
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Internal_x46_icAll:
@@ -116,5 +119,5 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Internal_x46_icAll:
   mov rdi, [rip + rt_caf_Vunac_x46_Base_x46_ErrorCatalog_x46_Internal_x46_allIcCodes]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Data_x46_List_x46_map_x36_s9094
+  jmp vuna_Base_x46_Data_x46_List_x46_map_x36_s9041
 .section .note.GNU-stack,"",@progbits

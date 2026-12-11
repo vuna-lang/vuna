@@ -1,4 +1,8 @@
 .intel_syntax noprefix
+.section .rodata
+.p2align 3
+.Lnat_max:
+.quad 0x7fffffffffffffff
 .section .text
 .globl vuna_Vuna_x46_Ir_x46_Simplify_x46_fuelOf
 vuna_Vuna_x46_Ir_x46_Simplify_x46_fuelOf:
@@ -3541,22 +3545,16 @@ vuna_Vuna_x46_Ir_x46_Simplify_x46_droppedTotal:
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
-  mov rax, rbx
-  shl rax, 1
-  sar rax, 1
-  test rax, rax
+  test rbx, rbx
   jne .L330
-  mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
   mov qword ptr [rbp-16], rax
   mov rbx, -1
   jmp .L327
   .L330:
-  mov rax, rbx
-  shl rax, 1
-  sar rax, 1
-  test rax, rax
+  test rbx, rbx
   jge .L332
+  .L330x:
   mov rdi, [rbp-48]
   mov qword ptr [rbp-48], 0
   call vuna_Vuna_x46_Ir_x46_Simplify_x46_isTotal

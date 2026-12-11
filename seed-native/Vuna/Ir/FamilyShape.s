@@ -1,4 +1,8 @@
 .intel_syntax noprefix
+.section .rodata
+.p2align 3
+.Lnat_max:
+.quad 0x7fffffffffffffff
 .section .text
 .globl vuna_Vuna_x46_Ir_x46_FamilyShape_x46_lenOf
 vuna_Vuna_x46_Ir_x46_FamilyShape_x46_lenOf:
@@ -236,17 +240,13 @@ vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irCtorTagGo:
   call rt_str_eq
   test rax, rax
   je .L25
-  mov rax, rbx
-  shl rax, 1
-  sar rax, 1
-  mov qword ptr [rbp-88], rax
+  mov qword ptr [rbp-88], rbx
   call rt_alloc32
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-96], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-88]
-  mov qword ptr [rdx+8], rax
+  mov qword ptr [rdx+8], rbx
   mov rax, rdx
   mov qword ptr [rbp-96], 0
   jmp .L26
@@ -459,17 +459,13 @@ vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irRecordPosGo:
   call rt_str_eq
   test rax, rax
   je .L47
-  mov rax, rbx
-  shl rax, 1
-  sar rax, 1
-  mov qword ptr [rbp-88], rax
+  mov qword ptr [rbp-88], rbx
   call rt_alloc32
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-96], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-88]
-  mov qword ptr [rdx+8], rax
+  mov qword ptr [rdx+8], rbx
   mov rax, rdx
   mov qword ptr [rbp-96], 0
   jmp .L48

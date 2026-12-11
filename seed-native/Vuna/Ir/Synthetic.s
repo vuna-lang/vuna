@@ -1,5 +1,8 @@
 .intel_syntax noprefix
 .section .rodata
+.p2align 3
+.Lnat_max:
+.quad 0x7fffffffffffffff
 .Llit_0:
   .quad 10
   .ascii "effUnitArg"
@@ -82,8 +85,6 @@ vuna_Vuna_x46_Ir_x46_Synthetic_x46_backendBinderId:
   mov r11, 200000000000000000
   add r11, rdi
   sub rax, r11
-  shl rax, 1
-  sar rax, 1
   mov rsp, rbp
   pop rbp
   ret
@@ -139,8 +140,6 @@ vuna_Vuna_x46_Ir_x46_Synthetic_x46_effArgBinders_lam7:
   mov rax, 100
   mov r11, rsi
   add rax, r11
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-24], rax
   mov rdi, rax
   call vuna_Vuna_x46_Ir_x46_Synthetic_x46_backendBinderId

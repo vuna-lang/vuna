@@ -1,4 +1,8 @@
 .intel_syntax noprefix
+.section .rodata
+.p2align 3
+.Lnat_max:
+.quad 0x7fffffffffffffff
 .section .text
 .globl vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtFieldMeta
 vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtFieldMeta:
@@ -290,8 +294,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decSpan_lam13:
   mov qword ptr [rbp-72], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-80], rax
   mov rax, rdx
   mov qword ptr [rbp-88], rax
@@ -356,8 +358,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decSpan_lam12:
   mov qword ptr [rbp-64], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-72], rax
   mov rax, rdx
   mov qword ptr [rbp-80], rax
@@ -419,8 +419,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decSpan_lam11:
   mov qword ptr [rbp-56], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-64], rax
   mov rax, rdx
   mov qword ptr [rbp-72], rax
@@ -472,8 +470,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decSpan_lam10:
   mov qword ptr [rbp-48], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-56], rax
   mov rax, rdx
   mov qword ptr [rbp-64], rax
@@ -521,8 +517,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decSpan_lam9:
   mov qword ptr [rbp-40], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-48], rax
   mov rax, rdx
   mov qword ptr [rbp-56], rax
@@ -567,8 +561,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decSpan_lam8:
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-40], rax
   mov rax, rdx
   mov qword ptr [rbp-48], rax
@@ -611,8 +603,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decSpan:
   .L7:
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-32], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-40], rax
@@ -1442,8 +1432,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decBinder_lam33:
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-40], rax
   mov rax, rdx
   mov qword ptr [rbp-48], rax
@@ -1575,8 +1563,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decTelePair_lam36:
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-40], rax
   mov rax, rdx
   mov qword ptr [rbp-48], rax
@@ -1613,8 +1599,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decTelePair:
   .L35:
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-32], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-40], rax
@@ -1720,8 +1704,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtCtor_lam41:
   mov qword ptr [rbp-48], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-56], rax
   mov rax, rdx
   mov qword ptr [rbp-64], rax
@@ -1771,8 +1753,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtCtor_lam40:
   mov qword ptr [rbp-48], rax
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-56], rax
   mov rax, rdx
   mov qword ptr [rbp-64], rax
@@ -1818,8 +1798,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtCtor_lam39:
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-40], rax
   mov rax, rdx
   mov qword ptr [rbp-48], rax
@@ -1862,8 +1840,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtCtor:
   .L38:
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-32], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-40], rax
@@ -1952,8 +1928,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtFieldMeta_lam45:
   mov qword ptr [rbp-40], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-48], rax
   mov rax, rdx
   mov qword ptr [rbp-56], rax
@@ -1997,8 +1971,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtFieldMeta_lam44:
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-40], rax
   mov rax, rdx
   mov qword ptr [rbp-48], rax
@@ -2041,8 +2013,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtFieldMeta:
   .L43:
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-32], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-40], rax
@@ -2201,8 +2171,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtData_lam55:
   mov qword ptr [rbp-88], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-96], rax
   mov rax, rdx
   mov qword ptr [rbp-104], rax
@@ -2274,8 +2242,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtData_lam54:
   mov qword ptr [rbp-88], rax
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-96], rax
   mov rax, rdx
   mov qword ptr [rbp-104], rax
@@ -2344,8 +2310,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtData_lam53:
   mov qword ptr [rbp-72], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-80], rax
   mov rax, rdx
   mov qword ptr [rbp-88], rax
@@ -2411,8 +2375,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtData_lam52:
   mov qword ptr [rbp-64], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-72], rax
   mov rax, rdx
   mov qword ptr [rbp-80], rax
@@ -2477,8 +2439,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtData_lam51:
   mov qword ptr [rbp-64], rax
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-72], rax
   mov rax, rdx
   mov qword ptr [rbp-80], rax
@@ -2531,8 +2491,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtData_lam50:
   mov qword ptr [rbp-48], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-56], rax
   mov rax, rdx
   mov qword ptr [rbp-64], rax
@@ -2583,8 +2541,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtData_lam49:
   mov qword ptr [rbp-48], rax
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-56], rax
   mov rax, rdx
   mov qword ptr [rbp-64], rax
@@ -2632,8 +2588,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtData_lam48:
   mov qword ptr [rbp-40], rax
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-48], rax
   mov rax, rdx
   mov qword ptr [rbp-56], rax
@@ -2677,8 +2631,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtData:
   .L47:
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-32], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-40], rax
@@ -2776,8 +2728,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtDef_lam64:
   mov qword ptr [rbp-40], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-48], rax
   mov rax, rdx
   mov qword ptr [rbp-56], rax
@@ -2821,8 +2771,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtDef_lam63:
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-40], rax
   mov rax, rdx
   mov qword ptr [rbp-48], rax
@@ -2921,8 +2869,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtDef_lam68:
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-40], rax
   mov rax, rdx
   mov qword ptr [rbp-48], rax
@@ -2965,8 +2911,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtDef_lam60:
   jne .L61
   mov rax, rbx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-40], rax
   mov rax, rdx
   mov qword ptr [rbp-48], rax
@@ -2997,8 +2941,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtDef_lam60:
   jne .L66
   mov rax, rbx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-80], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-88], rax
@@ -3177,8 +3119,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtInst_lam76:
   mov qword ptr [rbp-80], rax
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-88], rax
   mov rax, rdx
   mov qword ptr [rbp-96], rax
@@ -3244,8 +3184,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtInst_lam75:
   mov qword ptr [rbp-64], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-72], rax
   mov rax, rdx
   mov qword ptr [rbp-80], rax
@@ -3310,8 +3248,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtInst_lam74:
   mov qword ptr [rbp-64], rax
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-72], rax
   mov rax, rdx
   mov qword ptr [rbp-80], rax
@@ -3365,8 +3301,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtInst_lam73:
   mov qword ptr [rbp-56], rax
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-64], rax
   mov rax, rdx
   mov qword ptr [rbp-72], rax
@@ -3415,8 +3349,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtInst_lam72:
   mov qword ptr [rbp-40], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-48], rax
   mov rax, rdx
   mov qword ptr [rbp-56], rax
@@ -3461,8 +3393,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtInst_lam71:
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-40], rax
   mov rax, rdx
   mov qword ptr [rbp-48], rax
@@ -3505,8 +3435,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtInst:
   .L70:
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-32], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-40], rax
@@ -3660,8 +3588,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtClass_lam83:
   mov qword ptr [rbp-96], rax
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-104], rax
   mov rax, [rbp-64]
   mov qword ptr [rbp-112], rax
@@ -3718,8 +3644,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtClass_lam82:
   mov qword ptr [rbp-64], rax
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-72], rax
   mov rax, rdx
   mov qword ptr [rbp-80], rax
@@ -3773,8 +3697,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtClass_lam81:
   mov qword ptr [rbp-56], rax
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-64], rax
   mov rax, rdx
   mov qword ptr [rbp-72], rax
@@ -3826,8 +3748,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtClass_lam80:
   mov qword ptr [rbp-48], rax
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-56], rax
   mov rax, rdx
   mov qword ptr [rbp-64], rax
@@ -3875,8 +3795,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtClass_lam79:
   mov qword ptr [rbp-40], rax
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-48], rax
   mov rax, rdx
   mov qword ptr [rbp-56], rax
@@ -3920,8 +3838,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtClass:
   .L78:
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-32], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-40], rax
@@ -4023,8 +3939,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decExportEntry_lam90:
   mov qword ptr [rbp-48], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-56], rax
   mov rax, rdx
   mov qword ptr [rbp-64], rax
@@ -4071,8 +3985,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decExportEntry_lam89:
   mov qword ptr [rbp-40], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-48], rax
   mov rax, rdx
   mov qword ptr [rbp-56], rax
@@ -4117,8 +4029,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decExportEntry_lam88:
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-40], rax
   mov rax, rdx
   mov qword ptr [rbp-48], rax
@@ -4161,8 +4071,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decExportEntry:
   .L87:
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-32], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-40], rax
@@ -4251,8 +4159,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decRecordFieldMeta_lam94:
   mov qword ptr [rbp-40], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-48], rax
   mov rax, rdx
   mov qword ptr [rbp-56], rax
@@ -4296,8 +4202,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decRecordFieldMeta_lam93:
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-40], rax
   mov rax, rdx
   mov qword ptr [rbp-48], rax
@@ -4340,8 +4244,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decRecordFieldMeta:
   .L92:
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-32], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-40], rax
@@ -4468,8 +4370,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decRecordMeta_lam102:
   mov qword ptr [rbp-72], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-80], rax
   mov rax, rdx
   mov qword ptr [rbp-88], rax
@@ -4534,8 +4434,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decRecordMeta_lam101:
   mov qword ptr [rbp-64], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-72], rax
   mov rax, rdx
   mov qword ptr [rbp-80], rax
@@ -4597,8 +4495,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decRecordMeta_lam100:
   mov qword ptr [rbp-56], rdx
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-64], rax
   mov rax, rdx
   mov qword ptr [rbp-72], rax
@@ -4651,8 +4547,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decRecordMeta_lam99:
   mov qword ptr [rbp-56], rax
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-64], rax
   mov rax, rdx
   mov qword ptr [rbp-72], rax
@@ -4704,8 +4598,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decRecordMeta_lam98:
   mov qword ptr [rbp-48], rax
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-56], rax
   mov rax, rdx
   mov qword ptr [rbp-64], rax
@@ -4753,8 +4645,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decRecordMeta_lam97:
   mov qword ptr [rbp-40], rax
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-48], rax
   mov rax, rdx
   mov qword ptr [rbp-56], rax
@@ -4798,8 +4688,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decRecordMeta:
   .L96:
   mov rax, [rbp-16]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-32], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-40], rax

@@ -1,5 +1,8 @@
 .intel_syntax noprefix
 .section .rodata
+.p2align 3
+.Lnat_max:
+.quad 0x7fffffffffffffff
 .Llit_0:
   .quad 12
   .ascii "@ir@showBool"
@@ -2050,7 +2053,7 @@ vuna_Vunac_x46_Base_x46_RuntimeSym_x46_irRtContractSymText:
   ret
 .globl vuna_Vunac_x46_Base_x46_RuntimeSym_x46_irRtContractAllSyms
 vuna_Vunac_x46_Base_x46_RuntimeSym_x46_irRtContractAllSyms:
-  mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9098]
+  mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9056]
   ret
 .globl vuna_Vunac_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf
 vuna_Vunac_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:

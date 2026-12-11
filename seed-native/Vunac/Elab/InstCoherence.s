@@ -1,5 +1,8 @@
 .intel_syntax noprefix
 .section .rodata
+.p2align 3
+.Lnat_max:
+.quad 0x7fffffffffffffff
 .Llit_0:
   .quad 0
   .ascii ""
@@ -52,8 +55,6 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_classMarkOfKeyGo:
   mov qword ptr [rbp-56], rax
   mov rax, rbx
   add rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-64], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
@@ -70,8 +71,6 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_classMarkOfKeyGo:
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], rax
   add rbx, 1
-  shl rbx, 1
-  sar rbx, 1
   jmp .L0
   .L2:
   mov rsp, rbp
@@ -141,8 +140,6 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_teleAlphaEnvGo:
   mov rax, [rip + rt_caf_Vunac_x46_Frontend_x46_Reserved_x46_teleProbeBinderName]
   mov qword ptr [rbp-32], rax
   mov rax, [rbp-24]
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-40], rax
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-48], rax
@@ -181,8 +178,6 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_teleAlphaEnvGo:
   mov qword ptr [rbp-88], rax
   mov rax, [rbp-24]
   add rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-96], rax
   mov rdi, [rbp-88]
   mov rsi, rax
@@ -446,7 +441,7 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_instanceExactQuiet:
 vuna_Vunac_x46_Elab_x46_InstCoherence_x46_instanceKey:
   push rbp
   mov rbp, rsp
-  sub rsp, 144
+  sub rsp, 160
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
@@ -488,12 +483,17 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_instanceKey:
   mov rdi, [rbp-120]
   call rt_str_concat
   mov qword ptr [rbp-120], rax
-  mov rdi, [rbp-112]
-  call vuna_Vunac_x46_Base_x46_Encoding_x46_encTop_x36_s9118
+  lea rax, [rip + vuna_static_vuna_gv_Vunac_x46_Core_x46_Canonical_x46_encTerm_2]
   mov qword ptr [rbp-128], rax
+  mov rax, [rbp-112]
+  mov qword ptr [rbp-136], rax
+  mov rdi, [rbp-128]
+  mov rsi, rax
+  call vuna_Vunac_x46_Base_x46_Encoding_x46_encTop
+  mov qword ptr [rbp-144], rax
   mov rdi, rax
   call vuna_Vunac_x46_Base_x46_Hash_x46_digestOfString
-  mov qword ptr [rbp-136], rax
+  mov qword ptr [rbp-152], rax
   mov rdi, rax
   call vuna_Vunac_x46_Base_x46_Hash_x46_digestHex
   mov rsi, rax
@@ -509,6 +509,7 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_teleGlobalEnvGo:
   mov rbp, rsp
   sub rsp, 112
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-112], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .L31:
@@ -518,60 +519,54 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_teleGlobalEnvGo:
   lea rax, [rip + rt_zero_ctor]
   jmp .L33
   .L32:
-  mov rax, [rbp-24]
-  shl rax, 1
-  sar rax, 1
-  mov qword ptr [rbp-32], rax
-  mov rdi, rax
+  mov rdi, [rbp-24]
   call vuna_Vunac_x46_Frontend_x46_Reserved_x46_ovProbeName
-  mov qword ptr [rbp-40], rax
+  mov qword ptr [rbp-32], rax
   lea rax, [rip + rt_zero_ctor]
-  mov qword ptr [rbp-48], rax
+  mov qword ptr [rbp-40], rax
   call rt_alloc32
-  mov qword ptr [rbp-56], rax
+  mov qword ptr [rbp-48], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
+  mov rax, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  mov qword ptr [rdx+8], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
-  mov qword ptr [rdx+8], rax
-  mov rax, [rbp-48]
-  mov qword ptr [rbp-48], 0
   mov qword ptr [rdx+16], rax
   mov rax, rdx
-  mov qword ptr [rbp-56], 0
-  mov qword ptr [rbp-64], rax
+  mov qword ptr [rbp-48], 0
+  mov qword ptr [rbp-56], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-72], rax
+  mov qword ptr [rbp-64], rax
   mov rdx, rax
   mov qword ptr [rdx], 3
-  mov rax, [rbp-64]
-  mov qword ptr [rbp-64], 0
+  mov rax, [rbp-56]
+  mov qword ptr [rbp-56], 0
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  mov qword ptr [rbp-72], 0
-  mov qword ptr [rbp-80], rax
+  mov qword ptr [rbp-64], 0
+  mov qword ptr [rbp-72], rax
   mov rax, [rbp-16]
   sub rax, 1
-  mov qword ptr [rbp-88], rax
+  mov qword ptr [rbp-80], rax
   mov rax, [rbp-24]
   add rax, 1
-  shl rax, 1
-  sar rax, 1
-  mov qword ptr [rbp-96], rax
-  mov rdi, [rbp-88]
+  mov qword ptr [rbp-88], rax
+  mov rdi, [rbp-80]
   mov rsi, rax
   call vuna_Vunac_x46_Elab_x46_InstCoherence_x46_teleGlobalEnvGo
-  mov qword ptr [rbp-104], rax
+  mov qword ptr [rbp-96], rax
   call rt_alloc32
-  mov qword ptr [rbp-112], rax
+  mov qword ptr [rbp-104], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-80]
-  mov qword ptr [rbp-80], 0
+  mov rax, [rbp-72]
+  mov qword ptr [rbp-72], 0
   mov qword ptr [rdx+8], rax
-  mov rax, [rbp-104]
-  mov qword ptr [rbp-104], 0
+  mov rax, [rbp-96]
+  mov qword ptr [rbp-96], 0
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   .L33:

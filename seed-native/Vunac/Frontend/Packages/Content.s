@@ -1,5 +1,8 @@
 .intel_syntax noprefix
 .section .rodata
+.p2align 3
+.Lnat_max:
+.quad 0x7fffffffffffffff
 .Llit_0:
   .quad 7
   .ascii "sha256:"
@@ -1098,6 +1101,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_collectDirFiles_lam34:
   test rax, rax
   je .L35
   mov rax, rsi
+  mov qword ptr [rbp-72], 0
   jmp .L36
   .L35:
   mov rax, 0
@@ -2902,8 +2906,6 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_walkName_lam119:
   mov qword ptr [rbp-112], rax
   mov rax, [rbp-32]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-120], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0

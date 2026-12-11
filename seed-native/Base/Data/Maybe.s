@@ -1,4 +1,8 @@
 .intel_syntax noprefix
+.section .rodata
+.p2align 3
+.Lnat_max:
+.quad 0x7fffffffffffffff
 .section .text
 .globl vuna_Base_x46_Data_x46_Maybe_x46_fromMaybe
 vuna_Base_x46_Data_x46_Maybe_x46_fromMaybe:

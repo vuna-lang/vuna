@@ -1,4 +1,8 @@
 .intel_syntax noprefix
+.section .rodata
+.p2align 3
+.Lnat_max:
+.quad 0x7fffffffffffffff
 .section .text
 .globl vuna_Vunac_x46_Frontend_x46_AstView_x46_modHeadOf
 vuna_Vunac_x46_Frontend_x46_AstView_x46_modHeadOf:

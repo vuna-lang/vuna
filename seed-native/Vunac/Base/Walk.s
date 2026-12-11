@@ -1,5 +1,8 @@
 .intel_syntax noprefix
 .section .rodata
+.p2align 3
+.Lnat_max:
+.quad 0x7fffffffffffffff
 .Llit_0:
   .quad 16
   .ascii "vuna: internal: "
@@ -1062,8 +1065,6 @@ vuna_Vunac_x46_Base_x46_Walk_x46_collectGo_lam51:
   mov qword ptr [rbp-104], rax
   mov rax, [rbp-40]
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-112], rax
   mov rax, [rbp-64]
   mov qword ptr [rbp-64], 0
@@ -1910,6 +1911,7 @@ vuna_Vunac_x46_Base_x46_Walk_x46_walkName_lam86:
   mov qword ptr [rbp-72], 0
   mov qword ptr [rbp-152], rax
   mov rax, [rbp-64]
+  mov qword ptr [rbp-64], 0
   mov qword ptr [rbp-160], rax
   sub rsp, 8
   mov qword ptr [rbp-160], 0
@@ -2192,6 +2194,7 @@ vuna_Vunac_x46_Base_x46_Walk_x46_walkName_lam82:
   mov qword ptr [rbp-64], 0
   mov qword ptr [rdx+56], rax
   mov rax, [rbp-72]
+  mov qword ptr [rbp-72], 0
   mov qword ptr [rdx+64], rax
   mov rax, [rbp-112]
   mov qword ptr [rbp-112], 0

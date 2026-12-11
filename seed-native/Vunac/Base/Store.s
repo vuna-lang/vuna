@@ -1,5 +1,8 @@
 .intel_syntax noprefix
 .section .rodata
+.p2align 3
+.Lnat_max:
+.quad 0x7fffffffffffffff
 .Llit_0:
   .quad 18
   .ascii "vuna-cache-frame 2"
@@ -337,8 +340,6 @@ vuna_Vunac_x46_Base_x46_Store_x46_breakFirstNewline:
   .L23:
   sub r13, 1
   add rbx, 1
-  shl rbx, 1
-  sar rbx, 1
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], rax
   jmp .L16
@@ -373,8 +374,6 @@ vuna_Vunac_x46_Base_x46_Store_x46_frameSplit:
   .L27:
   mov qword ptr [rbp-32], rax
   add rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-40], rax
   mov rax, 0
   mov qword ptr [rbp-48], rax
@@ -408,14 +407,10 @@ vuna_Vunac_x46_Base_x46_Store_x46_frameSplit:
   mov qword ptr [rbp-96], rax
   mov rax, rbx
   add rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-104], rax
   mov rax, [rbp-24]
   sub rax, rbx
   sub rax, 1
-  shl rax, 1
-  sar rax, 1
   mov qword ptr [rbp-112], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-120], rax
@@ -1119,8 +1114,6 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeDecode_lam89:
   ret
 .globl vuna_Vunac_x46_Base_x46_Store_x46_storeDecode
 vuna_Vunac_x46_Base_x46_Store_x46_storeDecode:
-  push rbx
-  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 192
@@ -1144,15 +1137,16 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeDecode:
   jne .L85
   .L83x:
   mov rdx, [rbp-40]
-  mov rbx, [rdx+8]
-  mov rdi, rbx
+  mov rax, [rdx+8]
+  mov qword ptr [rbp-56], rax
+  mov rdi, rax
   call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-64], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-80], rax
-  mov rdi, rbx
+  mov rdi, [rbp-56]
   call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-88], rax
   mov rax, [rbp-64]
@@ -1167,7 +1161,7 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeDecode:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   call vuna_Eq_e3b81211eb806eeb_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_a
   mov qword ptr [rbp-104], rax
-  mov rdi, rbx
+  mov rdi, [rbp-56]
   call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-112], rax
   mov rdi, rax
@@ -1233,8 +1227,6 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeDecode:
   .L84:
   mov rsp, rbp
   pop rbp
-  add rsp, 8
-  pop rbx
   ret
 .globl vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam99
 vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam99:

@@ -1,5 +1,8 @@
 .intel_syntax noprefix
 .section .rodata
+.p2align 3
+.Lnat_max:
+.quad 0x7fffffffffffffff
 .Llit_0:
   .quad 113
   .ascii "#!/bin/sh\012set -eu\012cd \"$(dirname \"$0\")\"\012OUT=\"\"\012if [ $# -gt 0 ]; then OUT=\"$1\"; fi\012if [ -z \"$OUT\" ]; then OUT=\"bin/"
