@@ -7,6 +7,9 @@
 #
 # 迁移中的存量列在 `checks/data/case-hygiene.allowlist`（每行一个 case 目录），
 # 每轮迁移删掉对应行；新 case 不进基线。
+#
+# 单趟统计：`wc -l` 一次给出全部行数（与逐文件 `wc -l` 同口径，只数换行符），
+# awk 一次读完每个文件数 observe 与生成夹具的形态；不再逐文件起进程。
 set -eu
 
 OUT=${1:?usage: case-hygiene.sh OUT}
@@ -14,34 +17,57 @@ OUT=${1:?usage: case-hygiene.sh OUT}
 max_lines=60
 max_observes=8
 base="checks/data/case-hygiene.allowlist"
-bad=0
 
-in_baseline() {
-  [ -f "$base" ] || return 1
-  grep -qxF "$1" "$base"
-}
-
+files=""
 for f in packages/*/tests/cases/*/case.toml; do
   [ -e "$f" ] || continue
-  dir=$(dirname "$f")
-  in_baseline "$dir" && continue
-
-  lines=$(wc -l <"$f" | tr -d ' ')
-  observes=$(grep -c '^\[\[observe\]\]' "$f" || true)
-
-  if [ "$lines" -gt "$max_lines" ]; then
-    echo "case-hygiene: $f: $lines 行（上限 $max_lines），拆成多个 case" >&2
-    bad=1
-  fi
-  if [ "$observes" -gt "$max_observes" ]; then
-    echo "case-hygiene: $f: $observes 条 observe（上限 $max_observes），拆成多个 case" >&2
-    bad=1
-  fi
-  if grep -qE '(printf|cat)[^|]*>[^|]*\.(vuna|toml)|<<|sed -i' "$f"; then
-    echo "case-hygiene: $f: 在 case.toml 里生成夹具；把源码放进 fixture/ 并用 [input].fixture" >&2
-    bad=1
-  fi
+  files="$files $f"
 done
 
-[ "$bad" -eq 0 ] || exit 1
+if [ -z "$files" ]; then
+  echo "case-hygiene: ok"
+  exit 0
+fi
+
+tmp="${TMPDIR:-/tmp}/case-hygiene.$$"
+trap 'rm -f "$tmp"' EXIT
+
+wc -l --total=never $files >"$tmp"
+skip="$base"
+[ -f "$skip" ] || skip=/dev/null
+
+bad=0
+awk -v maxl="$max_lines" -v maxo="$max_observes" '
+  FILENAME == ARGV[1] { skip[$0] = 1; next }
+  { order[++n] = $2; lines[$2] = $1 + 0 }
+  END {
+    for (i = 1; i <= n; i++) {
+      f = order[i]
+      d = f
+      sub(/\/[^\/]*$/, "", d)
+      if (d in skip) continue
+      obs = 0
+      gen = 0
+      while ((getline line < f) > 0) {
+        if (line ~ /^\[\[observe\]\]$/) obs++
+        if (line ~ /(printf|cat)[^|]*>[^|]*\.(vuna|toml)|<<|sed -i/) gen = 1
+      }
+      close(f)
+      if (lines[f] > maxl) {
+        printf "case-hygiene: %s: %d 行（上限 %d），拆成多个 case\n", f, lines[f], maxl > "/dev/stderr"
+        bad = 1
+      }
+      if (obs > maxo) {
+        printf "case-hygiene: %s: %d 条 observe（上限 %d），拆成多个 case\n", f, obs, maxo > "/dev/stderr"
+        bad = 1
+      }
+      if (gen) {
+        printf "case-hygiene: %s: 在 case.toml 里生成夹具；把源码放进 fixture/ 并用 [input].fixture\n", f > "/dev/stderr"
+        bad = 1
+      }
+    }
+    exit bad
+  }
+' "$skip" "$tmp"
+
 echo "case-hygiene: ok"
