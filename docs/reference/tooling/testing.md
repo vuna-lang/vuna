@@ -188,6 +188,29 @@ interp 与 run 都跑时才比较两边输出（不再有 `compare_interp` 键�
   的 `isolation` 没有执行语义（隔离由 `store-isolated` 或显式私有目录完成）；`Lane = Process`
   没有独立硬超时 / 崩溃隔离。
 
+## 实时进度与报告
+
+suite、包内模块 case / sidecar 与 `vuna-dev verify run` 共用同一套逐条报告：每条 case 完成时
+立即写一行（native 的 print 是单次 `write(2)`，没有用户态缓冲），不攒到结束：
+
+```text
+[23/2341] pass compiler/dt/03_lambda (123ms)
+[24/2341] fail cli/foo/bar (12ms)
+    expected: ...
+  [2/7] pass test/Progress.vuna::progress/pretty-line (3ms)   # wrapper 内层 case
+```
+
+- `done` / `total` 是**本次 run 内**的全局完成序号与选中总数；并行桶共享一个原子计数，
+  取号与写行在同一互斥内完成，因此按完成顺序输出且行本身原子。
+- `--quiet`：pretty 只保留失败行与汇总。
+- `--json`：JSONL，每条 case 一行，结束时一条汇总记录（三种记录用 `kind` 区分）：
+  - case：`{"kind":"case","done":N,"total":M,"name":…,"status":…,"pass":…,"fail":…,"checks":…,"ms":…,"runs":…,"minMs":…,"maxMs":…,"flips":…}`
+  - wrapper 内层：`{"kind":"inner","done":…,"total":…,"name":…,"status":…,"ms":…}`
+  - 汇总：`{"kind":"summary","suite":…,"total":…,"failed":…,"checks":…,"skipped":…}`
+- 模块 wrapper 的 inner 结果由 `Test.Harness` 每完成一条原子追加到 `inner.tsv`，并写
+  `<path>.total`；外层用 `childSpawn` 启动 wrapper、轮询该文件实时转发。`--json` 下不转发
+  子进程原始文本，stdout 保持纯 JSONL。
+
 ## 模块 case（`tests/**/*.vuna`）
 
 `tests/` 下路径各段都是模块名（大写开头）的 `.vuna` 是一个普通模块（`module <Name> where`），
@@ -219,8 +242,9 @@ case_eq = check (expectEq "eq" "a" "a")
 `vuna test` 会为每个模块 case 生成 wrapper 入口，wrapper 只 import 模块并调用
 `Test.Harness.runCaseModule`：运行目录与选择条件都在运行时从环境读（`VUNA_CASE_*`），
 模块内部用 `Test.Engine.runProjectMixed` + `Test.RealHost` 逐条执行 `case_*`（wrapper 内
-jobs=1；外层 `Test.Driver` 仍按 `--jobs` 在模块之间并行）。失败时 wrapper 打印一次 pretty
-报告并 `exit 1`，外层把这份输出并入失败详情。
+jobs=1；外层 `Test.Driver` 仍按 `--jobs` 在模块之间并行）。每条 inner case 完成时写一行 TSV，
+外层实时转发为缩进的进度行；失败时 wrapper 额外打印一次 pretty 报告并 `exit 1`，外层把这份
+输出并入失败详情。
 
 `--list` 只到模块级（`ir/Codec.vuna`）；模块内部 case 名在运行时加上
 `"<模块名>::"` 前缀（例如 `ir/Codec.vuna::ir-codec/roundtrip`），
@@ -582,7 +606,7 @@ vuna test --all --filter compiler/dt/03  # 按 case 名/tag 子串（跨 suite�
 vuna test --all --cost fast|e2e      # 只跑 fast 层（golden/error/lint/fix）或 e2e 层（工具链 sidecar / 模块 case 用例）
 vuna test --all --backend wasm | --matrix pure-cross | --area compiler-frontend
 vuna test --all --shard 0/4          # 按耗时均衡切 4 份、只跑第 0 份（CI 分片）
-vuna test --all --json               # 机器可读汇总（每个 suite 一行）
+vuna test --all --json               # 逐条 JSONL（kind=case/inner）+ 末尾 kind=summary
 vuna test --all --audit-ledger       # 校验覆盖率账本与耗时基线（不执行 case）
 vuna test --all --changed HEAD       # 仅跑 git diff 影响到的 case
 vuna test --all --last-failed        # 重跑上次失败
