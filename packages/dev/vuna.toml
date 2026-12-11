@@ -17,7 +17,7 @@ vuna-toolchain = "../toolchain"
 vuna-fmt = "../fmt"
 vuna-lint = "../lint"
 vuna-json = "../json"
-vuna-toolkit = "../toolkit"
+vuna-toolkit-core = "../toolkit-core"
 vuna-test = "../test"
 
 [export]

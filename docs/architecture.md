@@ -49,9 +49,9 @@ packages/vunac-driver/lib/Vunac/              （独立包 vunac-driver：驱动
 packages/vunac/app/Main.vuna   薄入口（seed 与 stage 1 编译器共用）
 入口包 vuna（`packages/cli/`，入口 `packages/cli/app/Main.vuna`）：只有 `Vuna.Cli` / `Vuna.Cli.Discover`，
   负责插件发现、命令表合并与 argv 路由（见 [cli.md](reference/tooling/cli.md) §0）。
-共享工具库 vuna-toolkit（`packages/toolkit/lib/`）：SourceScan / FixityCache / Index（+子模块）/ Interp /
-  EffectExec / TypeRender / Doc.{Comments,Types} / Cli.Args；JSON 在 vuna-json（`packages/json/lib/`）：
-  Vuna.Json（+ Frame/Rpc/Server）。
+共享工具库 `vuna-toolkit-core`（`packages/toolkit-core/lib/`：SourceScan / FixityCache / Changed /
+  EffectExec / Cli.Args）与 `vuna-toolkit-semantic`（`packages/toolkit-semantic/lib/`：Index（+子模块）/
+  Interp / TypeRender）；JSON 在 vuna-json（`packages/json/lib/`）：Vuna.Json（+ Frame/Rpc/Server）。
 产品工具链包 vuna-toolchain（`packages/toolchain/lib/`）：Doc / Search / Run / Add / Clean / Fetch /
   PackageStore / PackageIndex / Inspect.{Errors,Map,Spec} 与 {Commands,Wiring,Help,Err}。
 测试入口（包内模块 case / family / sidecar）在独立插件 `packages/test`（二进制 `vuna-test`）；
@@ -236,7 +236,7 @@ vuna.toml → Frontend.{Toml.parseToml, Manifest.parseManifest/validateManifest}
   `vuna-*` 插件，用 `--vuna-describe` 取回命令表，再把 argv 原样转交拥有该命令的插件进程。
   余下命令与 `Vuna.Toolchain.{Commands,Wiring,Help}` 在 `packages/toolchain/`（二进制 `vuna-toolchain`）；
   `fmt` / `lint` / `lsp` / `repl` 各自是独立插件包（`vuna-fmt` / `vuna-lint` / `vuna-lsp` / `vuna-repl`；
-  `vuna-fmt` 同时拥有格式化引擎 `Vuna.Fmt.*`），共享实现在 `packages/toolkit/`，JSON 在
+  `vuna-fmt` 同时拥有格式化引擎 `Vuna.Fmt.*`），共享实现在 `packages/toolkit-core/` / `packages/toolkit-semantic/`，JSON 在
   `packages/json/`；命令面数据模型与纯解析在
   `packages/plugin-kit/`（协议见 [cli.md](reference/tooling/cli.md) §0）。
 - `Vuna.Toolkit.Interp.interpretFile/evalExprInfoWithAux`（`PackageContext` 入参，
@@ -322,7 +322,7 @@ seed 闭包时再加 `checks.seed-selfhost`。默认先跑小范围，合并前�
 
 | 你改了什么 | 最小验证 |
 | --- | --- |
-| `packages/cli/` / `packages/toolchain/` / `packages/toolkit/` | `--area toolchain` + `vuna check --lib --app .` |
+| `packages/cli/` / `packages/toolchain/` / `packages/toolkit-core/` / `packages/toolkit-semantic/` | `--area toolchain` + `vuna check --lib --app .` |
 | `packages/base/`（含效应 monad / `log!` / `dbgShow` / `assert`） | `--area base` + `vuna check --lib --app .` |
 | `packages/vunac*/` 语法 / 类型 / 精化 / 擦除 | `--area compiler-frontend*` / `compiler-core` + `checks.seed-selfhost` |
 | `packages/ir/` | `--area ir` + `checks.ir-boundary` |

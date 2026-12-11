@@ -458,7 +458,8 @@ main = twice! 21
 | `packages/target-wasm` | `vuna-target-wasm` | `Vuna.Target.Wasm.*` |
 | `packages/cli` | `vuna` | `Vuna.Cli.*`（入口独占） |
 | `packages/toolchain` | `vuna-toolchain` | `Vuna.Toolchain.*` |
-| `packages/toolkit` | `vuna-toolkit` | `Vuna.Toolkit.*` |
+| `packages/toolkit-core` | `vuna-toolkit-core` | `Vuna.Toolkit.*`（SourceScan / FixityCache / Changed / EffectExec / Cli） |
+| `packages/toolkit-semantic` | `vuna-toolkit-semantic` | `Vuna.Toolkit.*`（Index / Interp / TypeRender） |
 | `packages/plugin-kit` | `vuna-plugin-kit` | `Vuna.Plugin.*` |
 | `packages/dev` | `vuna-dev` | `Vuna.Dev.*` |
 | `packages/fmt` | `vuna-fmt` | `Vuna.Fmt.*`（引擎 + 命令层同包） |

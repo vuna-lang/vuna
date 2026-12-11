@@ -2,7 +2,7 @@
 # 成员包都在 packages/：cli/（入口，vuna）、vunac/（编译器，vunac）、
 # base/（标准库，vuna-base）。
 [workspace]
-members = ["packages/vunac", "packages/vunac-driver", "packages/vunac-frontend", "packages/vunac-core", "packages/vunac-loader", "packages/vunac-elab", "packages/vunac-lowering", "packages/vunac-native", "packages/compiler-base", "packages/ir", "packages/target-wasm", "packages/dev", "packages/base", "packages/core", "packages/plugin-kit", "packages/toolchain", "packages/cli", "packages/obs", "packages/test", "packages/json", "packages/toolkit", "packages/fmt", "packages/lint", "packages/lsp", "packages/repl"]
+members = ["packages/vunac", "packages/vunac-driver", "packages/vunac-frontend", "packages/vunac-core", "packages/vunac-loader", "packages/vunac-elab", "packages/vunac-lowering", "packages/vunac-native", "packages/compiler-base", "packages/ir", "packages/target-wasm", "packages/dev", "packages/base", "packages/core", "packages/plugin-kit", "packages/toolchain", "packages/cli", "packages/obs", "packages/test", "packages/json", "packages/toolkit-core", "packages/toolkit-semantic", "packages/fmt", "packages/lint", "packages/lsp", "packages/repl"]
 
 # lint 配置由 `vuna lint` 消费；编译器只做 TOML 结构解析，不校验规则语义。
 [lint]

@@ -196,7 +196,8 @@ Core 项与求值；`packages/vunac-loader/` = 模块图 / 名字解析 / flatte
 是推荐入口，需要时显式 `import Base`）；`packages/obs/` = 应用面观测库 `vuna-obs`（模块 `Obs`，生态包，
 **不进 seed**，显式依赖后使用）；`packages/test/` = 测试引擎通用层 `vuna-test`（模块 `Test.*`：Case / Expect /
 Host / Schedule / Engine / Report / Bundle / Project / Property，lib 只依赖 base；`test` 命令在 `app/`（用 `[app-dependencies]`）；**不进 seed**）；`packages/cli/` = 入口包 `vuna`（`Vuna.Cli` / `Vuna.Cli.Discover`，只做发现与路由；**不进 seed**）；
-`packages/toolkit/` = 共享库 `vuna-toolkit`（SourceScan/FixityCache/Index/Interp/EffectExec/TypeRender/Doc/Cli 参数）；
+`packages/toolkit-core/` = 工具链共享库 `vuna-toolkit-core`（SourceScan/FixityCache/Changed/EffectExec/Cli 参数）；
+`packages/toolkit-semantic/` = `vuna-toolkit-semantic`（Index/Interp/TypeRender）；
 `packages/json/` = `vuna-json`（Json + Frame/Rpc/Server）；`packages/{fmt,lint,lsp,repl}/` = 对应命令插件（`vuna-{fmt,lint,lsp,repl}`）；
 `packages/toolchain/` = 产品工具链实现与命令接线表（二进制 `vuna-toolchain`）；
 `packages/plugin-kit/` = 命令面数据模型、纯参数解析与 describe 协议（编译器与产品入口共用，只依赖 base）；

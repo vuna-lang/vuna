@@ -7,7 +7,7 @@ vuna-base = "../base"
 vunac-base = "../compiler-base"
 vunac-frontend = "../vunac-frontend"
 vuna-plugin-kit = "../plugin-kit"
-vuna-toolkit = "../toolkit"
+vuna-toolkit-core = "../toolkit-core"
 vuna-obs = "../obs"
 
 [export]

@@ -26,7 +26,7 @@ report() {
 
 # 产品侧（入口 + 工具链）不得 import 开发命名空间。
 for f in $(grep -rlE '^import Vuna\.Dev\.' --include='*.vuna' \
-  packages/cli/lib packages/cli/app packages/toolchain/lib packages/toolkit/lib \
+  packages/cli/lib packages/cli/app packages/toolchain/lib packages/toolkit-core/lib packages/toolkit-semantic/lib \
   packages/json/lib packages/fmt/lib packages/lint/lib packages/lsp/lib packages/repl/lib \
   2>/dev/null | sort); do
   report "$f imports a Vuna.Dev.* module (dev commands live in packages/dev)"
