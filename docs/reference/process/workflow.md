@@ -193,7 +193,7 @@ scripts/github/pr.sh open --body-file <body>          # 在 phase-1 worktree 内
 
 ```console
 scripts/github/github-branch-protection.sh --dry-run   # 先看将写入的规则
-scripts/github/github-branch-protection.sh --consolidate
+scripts/github/github-branch-protection.sh
 ```
 
 脚本默认启用合并队列（REBASE / HEADGREEN / min 2 / max 6 / wait 5）并关闭 strict

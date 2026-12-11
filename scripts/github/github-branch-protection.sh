@@ -9,12 +9,11 @@
 # 依赖：gh（已登录，且有仓库 admin 权限）、jq。
 #
 # 用法:
-#   scripts/github/github-branch-protection.sh [--dry-run] [--consolidate] [--no-repo-settings]
+#   scripts/github/github-branch-protection.sh [--dry-run] [--no-repo-settings]
 #     [--no-merge-queue] [--repo OWNER/REPO] [--branch main]
 #     [--checks "verify / gate"] [--approvals N]
 #
-# 默认只创建/更新名为 main-pr-flow 的 ruleset；--consolidate 会删除旧的
-# disable-force-push-main / liner-commit（新 ruleset 已包含它们的规则）。
+# 默认创建/更新名为 main-pr-flow 的 ruleset。
 # --no-merge-queue 用于回滚：移除 merge_queue 并恢复 strict up-to-date。
 set -euo pipefail
 
@@ -23,7 +22,6 @@ usage() {
 usage: github-branch-protection.sh [options]
 
   --dry-run            打印将写入的 ruleset / 仓库设置，不做修改
-  --consolidate        创建新 ruleset 后删除旧的 disable-force-push-main / liner-commit
   --no-repo-settings   不改仓库的 merge 方式设置
   --no-merge-queue     不启用合并队列，并恢复 strict up-to-date
   --repo OWNER/REPO    默认取当前仓库
@@ -40,14 +38,12 @@ ruleset_name="main-pr-flow"
 required_checks="verify / gate"
 approvals="0"
 dry_run=0
-consolidate=0
 repo_settings=1
 merge_queue=1
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --dry-run) dry_run=1 ;;
-    --consolidate) consolidate=1 ;;
     --no-repo-settings) repo_settings=0 ;;
     --no-merge-queue) merge_queue=0 ;;
     --repo) repo="${2:?--repo 需要 OWNER/REPO}"; shift ;;
@@ -173,16 +169,6 @@ ruleset_id=$(printf '%s' "$response" | jq -r .id)
   echo "github-branch-protection: ruleset 写入失败" >&2
   exit 1
 }
-
-if [ "$consolidate" -eq 1 ]; then
-  for legacy in disable-force-push-main liner-commit; do
-    legacy_id=$(gh api "repos/$repo/rulesets" --jq ".[] | select(.name == \"$legacy\") | .id")
-    if [ -n "$legacy_id" ] && [ "$legacy_id" != "$ruleset_id" ]; then
-      gh api --method DELETE "repos/$repo/rulesets/$legacy_id" >/dev/null
-      echo "github-branch-protection: 已删除旧 ruleset $legacy ($legacy_id)" >&2
-    fi
-  done
-fi
 
 gh api "repos/$repo/rulesets/$ruleset_id" --jq '{
   name,
