@@ -642,6 +642,7 @@ runCompilerCliFor1 prog args o =
         "build" => checkArgs prog rest o
         "pack" => buildArgs prog rest o
         "audit-elab" => auditElabArgs rest o
+        "audit-ir" => auditIrArgs rest o
         "version" => withOpts o (printVersion 0)
         "--version" => withOpts o (printVersion 0)
         "seed" =>
@@ -956,6 +957,30 @@ auditElabArgs (dir :: _) o =
 -- ---------------------------------------------------------------
 -- check：文件入口（包上下文）或包目录（可执行包 check 入口；库包 check [export].modules）
 -- ---------------------------------------------------------------
+-- | `audit-ir <包>`：模块级 lowering 与整程序 unit 的对拍（诊断）。
+auditIrArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> CliOpts -> Eff r (Int, CliOpts)
+auditIrArgs [] o = withOpts o (usageErr "audit-ir")
+auditIrArgs (dir :: _) o =
+  do
+    pkgR <- loadPackage dir
+    case pkgR of
+      ErrC e => printDiag o e
+      OkC pkg =>
+        do
+          ctxR <- packageAppContext pkg
+          case ctxR of
+            ErrC e => printDiag o e
+            OkC ctx0 =>
+              do
+                lines <- auditModuleIrEff (contextWithRelease o.optRelease ctx0)
+                case lines of
+                  ErrC e => printDiag o e
+                  OkC ls =>
+                    do
+                      _ <- mapEff (\l => consolePrint (l ++ "\n")) ls
+                      let bad = length (filter (\l => startsWith "audit-ir " l && not (endsWith " ok" l) && not (endsWith " xmodule" l)) ls)
+                      pure (if bad == 0 then 0 else 1, o)
+
 -- | CLI 辅助：checkArgs（参数/退出码约定见 tooling.md）。
 checkArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> List String -> CliOpts -> Eff r (Int, CliOpts)
 checkArgs prog [] o = withOpts o (usageErr prog)

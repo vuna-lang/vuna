@@ -212,6 +212,11 @@ tag 则让 `--explain` 能直接区分 `stale:compiler-identity` 与 `stale:inpu
   与整程序精化的同一模块比较 datas / defs / globals / insts / classes（defs 先按模块名
   规范化冻结残余 meta）。全部一致打印 `ok`，否则打印差异段与首个差异 def 的类型/体规模。
   `checks.elab-module-audit` 对 `packages/base` 守这条不变量。
+- **模块级 IR 对拍**：`vuna audit-ir <包目录>` 对每个本包模块用整程序的 `LwEnv` /
+  `IrShared` 单独 lowering，与整程序 `IrUnit` 的同一模块切片比较定义元数据（名字 / arity /
+  deps / recOk / initGuard）、SCC 分区与类型声明；定义体只差 per-unit binder 编号，不做
+  字节比较。`IrShared` 与入口是程序级，不按模块切分。跨模块 SCC 单独报告（这些模块不能
+  独立成单元）。`checks.ir-module-audit` 对 `packages/base` 守「无跨模块 SCC + 每模块一致」。
 
 `VUNA_OBS>=1` 时 `Driver/Compile` 与 `Driver/Dt` 的阶段跨度（`vuna.load` / `vuna.elab` /
 `vuna.iface.compute` / `vuna.codegen.split` …）与缓存读写跨度（`vuna.cache.lookup` /

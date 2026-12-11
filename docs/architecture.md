@@ -40,7 +40,7 @@ packages/vunac/lib/Vunac/   （目录即层：层名 = 模块前缀；依赖方�
 │               BuiltinEnv Match Records Derive Coverage Representation Usage Canonical   双向精化
 ├─ Lowering/    Program Context TypeRender Entry ErasedView Checks    Core→IR 唯一入口（程序级表/类型表面/入口形态）+ 擦除视图 + Core 侧检查
 └─ Driver/      Dt/* Compile Cache Iface Owner CompilerCli
-                Split SplitGen Graph Target NativeBuild  输出模型 / facade / 后端驱动 / CLI
+                Graph Target NativeBuild  输出模型 / facade / 后端驱动 / CLI
 入口包 vuna（`packages/cli/`，入口 `packages/cli/app/Main.vuna`）：只有 `Vuna.Cli` / `Vuna.Cli.Discover`，
   负责插件发现、命令表合并与 argv 路由（见 [cli.md](reference/tooling/cli.md) §0）。
 共享工具库 vuna-toolkit（`packages/toolkit/lib/`）：SourceScan / FixityCache / Index（+子模块）/ Interp /
@@ -162,12 +162,12 @@ fmt/lint/index/doc 只 parse，仍按 `EInterp` 处理。详见
 （洞目标 `goalsOfProgram`）、`Elab.Termination.checkTerminationDecls`、`Elab.Match.multiToExpr`、
 `Core.Eval` / `Core.Conv`；`Vunac.Base.Intrinsics.findIntrinsic`；
 `Lowering.Program.*`（Core→IR）、`Vuna.Target.Native.*`；
-`Driver.SplitGen.generateDtSplitProgram`；
-`Driver.Split.SplitFile` / `buildScript`；CLI 经 `Driver.Compile.*` 接 `Driver.CompilerCli`。
+`Driver.Owner.splitMetaOf`（声明归属）、`Lowering.Program.lowerUnitCheckedFrom`（模块级
+lowering）；CLI 经 `Driver.Compile.*` 接 `Driver.CompilerCli`。
 
 **通常连带改动**：语法 = `Frontend.{Lexer,Parser,Ast}` + `Fmt` + `Elab.Term` / `Elab.Match` +
 `Codegen`；名字解析 = `Loader.{Modules,Resolve,Flatten,Expand}`；类型规则 = `Elab.*` +
-`Elab.{Records,Derive}` + `Codegen`；split = `Driver.SplitGen` + `Driver.Split`；诊断 =
+`Elab.{Records,Derive}` + `Codegen`；单元归属 = `Driver.Owner`；诊断 =
 `Base.Diagnostic` / `Base.Loc` + 各阶段 `Diagnostic` + golden（模型见
 [diagnostics.md](reference/compiler/diagnostics.md)）。测试：`--area compiler-frontend*` / `compiler-core`；包构建 / split 与上下文回归用 `--area tests`。
 
