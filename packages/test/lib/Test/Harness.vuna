@@ -28,7 +28,7 @@ import Test.Report
 -- | 跑一个 模块 case。
 --
 -- `caseKey` 只用于隔离本次 run 的临时目录；`casePrefix` 是模块 id，运行时给每条 inner
--- case id 加 `"<模块 id>::"` 前缀，保证跨模块唯一，也让文件级 `--filter` 能命中模块内
+-- case 名 加 `"<模块 id>::"` 前缀，保证跨模块唯一，也让文件级 `--filter` 能命中模块内
 -- 全部 case。
 export runCaseModule : Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nFs FsOp r, Member nProcess ProcessOp r, Member nEnv EnvOp r => String -> String -> List Case -> Eff r String
 runCaseModule caseKey casePrefix cases =
@@ -81,7 +81,7 @@ printInnerCases prefix (c :: rest) =
 printInnerCase : Member nConsole ConsoleOp r => String -> Case -> Eff r Unit
 printInnerCase prefix c =
   do
-    _ <- consolePrint "  inner: ${prefix}::${c.caseId}\n"
+    _ <- consolePrint "  inner: ${prefix}::${c.caseName}\n"
     pure MkUnit
 
 -- | 把 inner case 结果写成 TSV（`id<TAB>status<TAB>ms`），供外层做结构化报告。
@@ -99,7 +99,7 @@ writeInnerResults results =
 
 -- | 一条 inner case 结果 → TSV 行（detail 中的换行 / tab 折叠成单行）。
 innerResultLine : CaseResult -> String
-innerResultLine r = "${resultIdOf r}\t${statusText (statusOf r)}\t${strFromInt (resultMsOf r)}"
+innerResultLine r = "${resultNameOf r}\t${statusText (statusOf r)}\t${strFromInt (resultMsOf r)}"
 
 -- | 读运行目录；`VUNA_CASE_REPO` 由适配层注入，不再把路径烧进 wrapper 源码。
 readRunEnv : Member n EnvOp r => String -> Eff r Env
@@ -130,12 +130,12 @@ envFlag key =
     raw <- envGetEnv key
     pure (raw == "1")
 
--- | 给 inner case id 加模块前缀（空前缀 = 原样）。
+-- | 给 inner case 名 加模块前缀（空前缀 = 原样）。
 namespaceCases : String -> List Case -> List Case
 namespaceCases _ [] = []
 namespaceCases "" cases = cases
 namespaceCases prefix (c :: rest) =
-  { c | caseId = "${prefix}::${c.caseId}" } :: namespaceCases prefix rest
+  { c | caseName = "${prefix}::${c.caseName}" } :: namespaceCases prefix rest
 
 -- | 列表是否为空。
 listEmpty : List a -> Bool

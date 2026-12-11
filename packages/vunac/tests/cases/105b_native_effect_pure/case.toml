@@ -1,5 +1,5 @@
 [case]
-id = "steps_native/105b_native_effect_pure"
+name = "steps_native/105b_native_effect_pure"
 cost = "slow"
 matrix = "effect-native"
 areas = ["tests"]

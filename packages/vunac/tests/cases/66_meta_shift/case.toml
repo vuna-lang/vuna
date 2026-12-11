@@ -1,5 +1,5 @@
 [case]
-id = "steps_native/66_meta_shift"
+name = "steps_native/66_meta_shift"
 cost = "slow"
 matrix = "tool"
 areas = ["tests"]

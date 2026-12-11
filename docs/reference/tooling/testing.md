@@ -49,7 +49,7 @@ sidecar。module case wrapper 注入 `VUNA` / `VUNA_SUITE_ROOT` /
 
 ```toml
 [case]
-id = "cases/greet"
+name = "cases/greet"
 
 [input]
 fixture = "fixture"        # 递归复制到 $TMPDIR/work；cwd 与 run 目标默认指向副本
@@ -86,7 +86,7 @@ timeout = 60
 - `[[observe]] timeout`（秒）是单条观测的硬超时，省略时继承 `[policy].timeout`；包内 case 的
   实际超时是它与 `--timeout` / `VUNA_TEST_TIMEOUT` 的较小非零值。
 - 未知键（拼错或已删除的字段）是 discovery 失败（`Broken`），不静默忽略；`--filter` / `--only`
-  同时作用于模块 case 与 sidecar（sidecar 的相对 id 是 `<scope>/<[case].id>`）。
+  同时作用于模块 case 与 sidecar（sidecar 的相对 id 是 `<scope>/<[case].name>`）。
 - **书写面守卫**：`checks.case-hygiene` 要求 `case.toml` ≤ 60 行、`[[observe]]` ≤ 8 条，
   并禁止 `printf` / heredoc / `sed -i` 现场生成夹具；超限就拆 case，存量列在
   `checks/data/case-hygiene.allowlist`（随迁移删行）。
@@ -110,7 +110,7 @@ tests/cases/dt/
 
 ```toml
 [case]
-id = "dt"                   # family id；最终 case id = <owner>/<case.id>/<case_name>
+name = "dt"                   # family id；最终 case 名 = <owner>/<case.name>/<case_name>
 cost = "fast"
 areas = ["compiler-frontend", "compiler-core"]
 matrix = "pure"
@@ -133,7 +133,7 @@ timeout = 120
 - 每个 case 目录的期望文件固定为 `expected.out` / `expected.run.out` /
   `expected.diag.json` / `expected.run.err`（fix 用 `expected.fixed.vuna`）。
 - 同一 family 内的 case 必须在流程与结构上同构；期望形态、cost 或 area 不同就拆 family。
-  拆分后的 family 可以用同一个 `[case].id` 保留原 case id。
+  拆分后的 family 可以用同一个 `[case].name` 保留原 case 名。
 - 单 case 仍是 `tests/cases/<name>/case.toml`：顶层 `[input]` / `[policy]` / `[[observe]]`，
   不解析 `${case_name}`；一个 `case.toml` 要么是单 case，要么是 family。
 
@@ -145,7 +145,7 @@ interp 与 run 都跑时才比较两边输出（不再有 `compare_interp` 键�
 不再 `compile + build + run`；需要同时验证 codegen / runtime 时加 `--verify-compile`
 （夜间 `checks.vuna-tests-verify` / 发布前全量）。`.run.out` / `.run.err`
 仍然只走编译执行，`effect-*` 与跨后端矩阵也不受影响。暂时不能解释的 case 逐行列在
-`checks/ledger/interp-compile.txt`（case id，不含 `.vuna`）；未登记的 interp 失败按用例失败处理，
+`checks/ledger/interp-compile.txt`（case 名，不含 `.vuna`）；未登记的 interp 失败按用例失败处理，
 防止把真实回归静默降级成编译。`--exec=compile` 可对单次 run 强制编译执行。
 
 ## 引擎分层与执行路径
@@ -167,7 +167,7 @@ interp 与 run 都跑时才比较两边输出（不再有 `compare_interp` 键�
   **选择 / 分片 / LPT / 报告 / 退出码全部交给 `Test.Driver`**（与 family / sidecar 同一条接缝）。
 - 没有持久化的 verdict 缓存：golden / error / sidecar 每次都真正执行；可复用的只有输入寻址的
   模块状态（对象库）与包内测试的二进制构建缓存——命中缓存仍会真正执行二进制。
-- case 模型 `Test.Case`：`caseId`（`<owner>/<family>/<name>`）、`caseMeta`（tag / tier /
+- case 模型 `Test.Case`：`caseName`（`<owner>/<family>/<name>`）、`caseMeta`（tag / tier /
   `layer:` / `matrix:` / `backend:` 标签 / lane / isolation / 超时预算）、`caseState`
   （`Ready` / `Skipped why` / `Broken why`）、`caseBody : Eff [TestActionOp, TestEnv] Unit`
   （断言写进 `Bundle`）。`Meta` 默认 `Meta [] "fast" [] InProc Shared 0 0`。
@@ -382,7 +382,7 @@ sidecar 用 `[case] areas` 声明 area tag。
 
 ```toml
 [case]
-id = "steps_native/48_run_cmd_args"   # 保留的 id 前缀；owner 由包派生
+name = "steps_native/48_run_cmd_args"   # 保留的 id 前缀；owner 由包派生
 matrix = "tool"
 areas = ["toolchain", "tests"]
 requires = ["node"]              # PATH 上必须存在；缺项 skip
@@ -445,7 +445,7 @@ file-contains = ["<path> <fragment>"]
   并发 run 的标记仍存活则跳过）。只在有 `/proc` 的平台生效。
 - 单次 `build.sh` 的并行度由 `VUNA_BUILD_JOBS` 控制（测试环境默认 1）：桶已经按
   `--jobs` 并行，单个 case 再按 `NIX_BUILD_CORES` 展开会把核数乘进每一路。
-- 失败行带 case id；汇总也列出失败 case id（`N checks, M failed case(s): <id>, ...`）；
+- 失败行带 case 名；汇总也列出失败 case 名（`N checks, M failed case(s): <id>, ...`）；
   桶内异常记成 `row-error`（崩溃 / OOM / 被杀），不会静默少跑。sidecar 观测的退出码/超时失败
   额外附**该步命令**与**捕获输出尾部**。
 - 本地没有结果缓存：每次 suite 都真正执行 golden / error / sidecar，也没有 `(cached)` 行。
@@ -491,7 +491,7 @@ file-contains = ["<path> <fragment>"]
 
 family 与共享 fixture 都按 owner 分布在 `packages/*/tests/cases/`：`packages/vunac` 是语言 / 精化 / DT / IR / 后端
 主体，`packages/base` 是 `Base.*` / `Core` 公开面，`lint` / `fmt` / `toolchain` / `toolkit` /
-`lsp` / `repl` / `cli` 各自的工具语料。case id 是 `<owner>/<family>/<相对路径>`，完整清单用
+`lsp` / `repl` / `cli` 各自的工具语料。case 名 是 `<owner>/<family>/<相对路径>`，完整清单用
 `vuna test --all --list`（或 `--inventory`）看，不在文档里手写。
 
 分类维度：
@@ -565,10 +565,10 @@ golden/runtime case 的 codegen 产物按「生成模块集」分桶（`set-<key
 vuna test --all                      # workspace 全部包（family + 包内模块 case）
 vuna test --all --list | --inventory # 列出 case（id 带 owner 前缀）/ discovery JSONL
 vuna test --all --pkg-tests-only --inventory  # 包内模块 case / sidecar 清单（suite 清单仍走 --inventory）
-vuna test --all --ids-file FILE      # 只跑文件里列出的 case id（verify 切片执行用）
+vuna test --all --names-file FILE      # 只跑文件里列出的 case 名（verify 切片执行用）
 vuna test --profile edit --host      # 仓库门禁 preset（等价 vuna-dev verify run --profile；需要 VUNA_DEV）
 vuna test --all --explain            # 列出每个 case 的输入、动作序列与断言来源（不执行）
-vuna test --all --filter compiler/dt/03  # 按 case id/tag 子串（跨 suite）
+vuna test --all --filter compiler/dt/03  # 按 case 名/tag 子串（跨 suite）
 vuna test --all --cost fast|e2e      # 只跑 fast 层（golden/error/lint/fix）或 e2e 层（工具链 sidecar / 模块 case 用例）
 vuna test --all --backend wasm | --matrix pure-cross | --area compiler-frontend
 vuna test --all --shard 0/4          # 按耗时均衡切 4 份、只跑第 0 份（CI 分片）
@@ -585,11 +585,11 @@ vuna test --all --repeat 5 --seed 1  # 每个 case 重复 5 次，打印抖动�
 
 - `--explain` 只做 discovery 与静态计划：family / sidecar 列出输入、由期望后缀推导的动作与期望
   文件；sidecar 列出 `run` / `exec` 与每条观测的 `Expect` 来源；模块 case 先列模块与源文件，再以
-  `VUNA_CASE_EXPLAIN=1` 运行 wrapper 列出 inner case id（不执行 inner case）。
+  `VUNA_CASE_EXPLAIN=1` 运行 wrapper 列出 inner case 名（不执行 inner case）。
 - `--changed REV`：`git diff --name-only REV`；`packages/` 源码（`tests/` 之外）或 suite 执行器
   配置变更跑全量，夹具变更只跑对应 family case；无变更时不跑 case。按影响面切子集用 `--area`
   （sidecar 不参与 `--changed`）。
-- `--last-failed`：失败 case id 写到 `.local/test-suite/last-failed`，重跑时按 id 过滤；
+- `--last-failed`：失败 case 名 写到 `.local/test-suite/last-failed`，重跑时按 id 过滤；
   空结果不会清空已有失败列表。
 - `--bless`：golden 失败时把实际输出写回对应 `.out`；`--bless-diag` 用 `check/compile --json`
   的实际聚合文档写回 `.diag.json`（源码路径相对 cwd；环境路径归一化为 `<ROOT>`/`<BASE>`，
@@ -616,7 +616,7 @@ discovery 里报 `__missing__`，也会让孤儿审计误报。
   `owner/family/prefix*` 前缀与完整 id，`[aux]` 放刻意不认领的辅助 case。
   `vuna test --all --audit-ledger` 校验：每个 discovery case 至少被一个 feature / aux 认领；
   每个选择器至少命中一个 case（stale selector 失败）；`checks/ledger/costs.baseline` 没有已删除的
-  case id。
+  case 名。
 - `nix/tools/test-inventory.sh --write` 从 `vuna test --all --inventory`（suite）与
   `--pkg-tests-only --inventory`（包内）重写 `checks/ledger/ledger.toml` 的 `min_cases`、
   `checks/data/area-counts.json`、各 case 的 `[suite].min-cases` 与 `[pkg].min-cases`；

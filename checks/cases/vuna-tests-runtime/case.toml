@@ -1,5 +1,5 @@
 [case]
-id = "vuna-tests-runtime"
+name = "vuna-tests-runtime"
 cost = "standard"
 tags = ["kind:test", "area:runtime", "only:pr", "only:merge"]
 weight = 60

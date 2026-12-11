@@ -24,8 +24,8 @@ export record SidecarObserve where
 
 -- | 一个侧车 case。
 export record Sidecar where
-  -- | case id。
-  scId : String
+  -- | case 名。
+  scName : String
   -- | case 目录（绝对路径）。
   scDir : String
   -- | 被测包目录（`run` 的目标）。
@@ -128,7 +128,7 @@ parseSidecar caseDir pkgDir text =
 buildSidecar : String -> String -> List TomlEntry -> Sidecar
 buildSidecar caseDir pkgDir entries =
   let
-    id = fromMaybe (baseName caseDir) (entryStr ["case"] "id" entries)
+    id = fromMaybe (baseName caseDir) (entryStr ["case"] "name" entries)
     executor = fromMaybe "" (entryStr ["case"] "executor" entries)
     inputPkg = entryStr ["input"] "package" entries
     inputCwd = entryStr ["input"] "cwd" entries
@@ -214,7 +214,7 @@ unknownKeyErrors ((TomlEntry sec key _ line) :: rest) =
 -- | 内部：各段允许的键。
 allowedKey : List String -> String -> Bool
 allowedKey ["case"] key =
-  member key ["id", "executor", "cost", "areas", "matrix", "requires", "requires-env"]
+  member key ["name", "executor", "cost", "areas", "matrix", "requires", "requires-env"]
 allowedKey ["input"] key = member key ["package", "cwd", "root", "fixture"]
 allowedKey ["policy"] key = member key ["timeout", "isolation"]
 allowedKey ["cross"] key = key == "of"

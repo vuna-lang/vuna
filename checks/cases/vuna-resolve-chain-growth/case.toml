@@ -1,5 +1,5 @@
 [case]
-id = "vuna-resolve-chain-growth"
+name = "vuna-resolve-chain-growth"
 cost = "standard"
 tags = ["kind:perf", "area:compiler-frontend", "type:perf", "only:nightly"]
 weight = 60

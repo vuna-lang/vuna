@@ -1,5 +1,5 @@
 [case]
-id = "effect_wasm"
+name = "effect_wasm"
 cost = "fast"
 areas = ["codegen-wasm", "compiler-core", "ir", "runtime"]
 matrix = "effect-wasm"

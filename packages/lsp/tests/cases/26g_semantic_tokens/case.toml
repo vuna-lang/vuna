@@ -1,5 +1,5 @@
 [case]
-id = "corpus/lsp/26g_semantic_tokens"
+name = "corpus/lsp/26g_semantic_tokens"
 executor = "Exec.Lsp"
 cost = "slow"
 matrix = "tool"

@@ -1,5 +1,5 @@
 [case]
-id = "vuna-native-conformance-pr"
+name = "vuna-native-conformance-pr"
 cost = "standard"
 tags = ["kind:backend", "area:codegen-native", "area:ir", "only:pr", "only:merge", "only:nightly"]
 weight = 180

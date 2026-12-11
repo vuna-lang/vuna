@@ -1,5 +1,5 @@
 [case]
-id = "term"
+name = "term"
 cost = "fast"
 areas = ["compiler-core", "compiler-frontend"]
 matrix = "tool"

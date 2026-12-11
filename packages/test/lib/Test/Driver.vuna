@@ -50,7 +50,7 @@ export record DriverOpts where
   driverShard : Maybe (Int, Int)
   -- | 报告形态。
   driverReport : ReportKind
-  -- | 「允许失败」的 case id（子串命中）：失败结果按 skip 计。
+  -- | 「允许失败」的 case 名（子串命中）：失败结果按 skip 计。
   driverAllowFail : List String
 
 -- | 默认选项。
@@ -117,7 +117,7 @@ selectedOf d =
 
 -- | 选中 case 的 id（`--list`）。
 export selectedIds : Driver -> List String
-selectedIds d = map caseIdOf (selectedOf d).projectCases
+selectedIds d = map caseNameOf (selectedOf d).projectCases
 
 -- | 内部：按 `(i, n)` 取一片（空 = 不切；n ≤ 0 给空片）。
 applyShardCost : (Case -> Int) -> Maybe (Int, Int) -> CaseSet -> CaseSet
@@ -212,7 +212,7 @@ renderSummaryLine d results =
   in if failed == 0 && badCases == 0 && strictBad == 0 then
     "vuna tests passed (${strFromInt checks} checks)${skipNote}"
   else
-    "${strFromInt checks} checks, ${strFromInt (badCases + strictBad)} failed case(s): ${join ", " (map resultIdOf bad)}"
+    "${strFromInt checks} checks, ${strFromInt (badCases + strictBad)} failed case(s): ${join ", " (map resultNameOf bad)}"
 
 -- | 内部：一组结果的断言总数。
 expectationCountOf : CaseResult -> Int
@@ -228,8 +228,8 @@ sumOf [] = 0
 sumOf (x :: rest) = x + sumOf rest
 
 -- | 内部：结果的 id。
-resultIdOf : CaseResult -> String
-resultIdOf r = r.resultId
+resultNameOf : CaseResult -> String
+resultNameOf r = r.resultName
 
 -- | 内部：渲染选中 case 的 id（`--list`）。
 export renderList : Driver -> String
@@ -242,7 +242,7 @@ reportResults d results = map (allowReport d.driverOpts.driverAllowFail) results
 -- | 内部：允许失败的失败结果在报告里显示为 skip。
 allowReport : List String -> CaseResult -> CaseResult
 allowReport allowIds r =
-  if isFailure (statusOf r) && anyIdMatches allowIds r.resultId then
+  if isFailure (statusOf r) && anyIdMatches allowIds r.resultName then
     { r | resultStatus = Skipped }
   else
     r
@@ -252,6 +252,6 @@ anyIdMatches : List String -> String -> Bool
 anyIdMatches [] _ = False
 anyIdMatches (id :: rest) rid = if id /= "" && contains id rid then True else anyIdMatches rest rid
 
--- | 内部：case id 投影。
-caseIdOf : Case -> String
-caseIdOf c = c.caseId
+-- | 内部：case 名 投影。
+caseNameOf : Case -> String
+caseNameOf c = c.caseName

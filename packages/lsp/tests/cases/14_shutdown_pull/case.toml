@@ -1,5 +1,5 @@
 [case]
-id = "corpus/lsp/14_shutdown_pull"
+name = "corpus/lsp/14_shutdown_pull"
 executor = "Exec.Lsp"
 cost = "slow"
 matrix = "tool"

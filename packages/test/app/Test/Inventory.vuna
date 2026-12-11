@@ -7,18 +7,18 @@ import Base
 import Base.Data.List
 import Base.Data.String
 
--- | 一行 inventory JSON（id / owner / family / cost / matrix / areas / backends）。
+-- | 一行 inventory JSON（name / owner / family / cost / matrix / areas / backends）。
 export inventoryJson : String -> String -> String -> List String -> List String -> String
-inventoryJson id cost matrix areas backends =
+inventoryJson name cost matrix areas backends =
   let
-    parts = split "/" id
+    parts = split "/" name
     owner = segmentAt 0 parts
     family = segmentAt 1 parts
     areaText = jsonStrings areas
     backendText = jsonStrings backends
-  in "{\"id\":\"${id}\",\"owner\":\"${owner}\",\"family\":\"${family}\",\"cost\":\"${cost}\",\"matrix\":\"${matrix}\",\"areas\":[${areaText}],\"backends\":[${backendText}]}"
+  in "{\"name\":\"${name}\",\"owner\":\"${owner}\",\"family\":\"${family}\",\"cost\":\"${cost}\",\"matrix\":\"${matrix}\",\"areas\":[${areaText}],\"backends\":[${backendText}]}"
 
--- | 内部：字符串数组 → JSON 数组元素（id / area / backend 只含安全字符）。
+-- | 内部：字符串数组 → JSON 数组元素（name / area / backend 只含安全字符）。
 jsonStrings : List String -> String
 jsonStrings xs = join "," (map (\x => "\"${x}\"") xs)
 

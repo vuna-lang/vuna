@@ -1,5 +1,5 @@
 [case]
-id = "vuna-lint"
+name = "vuna-lint"
 cost = "fast"
 tags = ["area:ci", "kind:static", "always"]
 groups = ["gate"]

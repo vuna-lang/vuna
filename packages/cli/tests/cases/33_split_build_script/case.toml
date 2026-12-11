@@ -1,5 +1,5 @@
 [case]
-id = "steps_native/33_split_build_script"
+name = "steps_native/33_split_build_script"
 cost = "slow"
 matrix = "tool"
 areas = ["toolchain", "tests"]

@@ -1,5 +1,5 @@
 [case]
-id = "corpus/lsp/40_type_position_hole"
+name = "corpus/lsp/40_type_position_hole"
 executor = "Exec.Lsp"
 cost = "slow"
 matrix = "tool"

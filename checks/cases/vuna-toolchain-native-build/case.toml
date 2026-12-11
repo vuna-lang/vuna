@@ -1,5 +1,5 @@
 [case]
-id = "vuna-toolchain-native-build"
+name = "vuna-toolchain-native-build"
 cost = "standard"
 tags = ["kind:build", "area:toolchain", "only:deferred"]
 weight = 180

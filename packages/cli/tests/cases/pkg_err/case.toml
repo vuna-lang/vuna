@@ -1,5 +1,5 @@
 [case]
-id = "pkg_err"
+name = "pkg_err"
 cost = "fast"
 areas = ["compiler-core", "toolchain"]
 matrix = "tool"

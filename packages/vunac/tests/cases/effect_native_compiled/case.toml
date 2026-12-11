@@ -1,5 +1,5 @@
 [case]
-id = "effect_native"
+name = "effect_native"
 cost = "standard"
 areas = ["codegen-native", "compiler-core", "ir", "runtime"]
 matrix = "effect-native"

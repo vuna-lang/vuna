@@ -1,5 +1,5 @@
 [case]
-id = "corpus/lsp/04_lint_diag"
+name = "corpus/lsp/04_lint_diag"
 executor = "Exec.Lsp"
 cost = "slow"
 matrix = "tool"

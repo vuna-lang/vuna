@@ -1,5 +1,5 @@
 [case]
-id = "steps_native/106_wasm_tco"
+name = "steps_native/106_wasm_tco"
 cost = "slow"
 matrix = "effect-wasm"
 areas = ["tests"]

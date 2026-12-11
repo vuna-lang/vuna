@@ -1,5 +1,5 @@
 [case]
-id = "vuna-tests-e2e"
+name = "vuna-tests-e2e"
 cost = "slow"
 tags = ["kind:test", "always", "only:deferred"]
 weight = 900

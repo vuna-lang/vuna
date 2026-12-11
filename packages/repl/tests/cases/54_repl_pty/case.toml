@@ -1,5 +1,5 @@
 [case]
-id = "steps_native/54_repl_pty"
+name = "steps_native/54_repl_pty"
 executor = "Exec.Repl"
 cost = "slow"
 matrix = "tool"

@@ -160,7 +160,7 @@ fixIn path text = Test.App.InProc.fixFile path text
 export uniqueOutDir : VEnv.Env -> String -> String
 uniqueOutDir env id = "${env.envTmp}/out-${safeName id}"
 
--- | 文件名安全化：把 case id 里的 `/` 等字符替换成 `_`。
+-- | 文件名安全化：把 case 名 里的 `/` 等字符替换成 `_`。
 export safeName : String -> String
 safeName s = strPack $ map safeChar $ strUnpack s
 

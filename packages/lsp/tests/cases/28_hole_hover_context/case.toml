@@ -1,5 +1,5 @@
 [case]
-id = "corpus/lsp/28_hole_hover_context"
+name = "corpus/lsp/28_hole_hover_context"
 executor = "Exec.Lsp"
 cost = "slow"
 matrix = "tool"

@@ -1,5 +1,5 @@
 [case]
-id = "corpus/lsp/38_pattern_binders"
+name = "corpus/lsp/38_pattern_binders"
 executor = "Exec.Lsp"
 cost = "slow"
 matrix = "tool"

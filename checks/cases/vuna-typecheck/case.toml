@@ -1,5 +1,5 @@
 [case]
-id = "vuna-typecheck"
+name = "vuna-typecheck"
 cost = "fast"
 tags = ["area:ci", "kind:static", "always"]
 groups = ["gate"]

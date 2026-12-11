@@ -1,5 +1,5 @@
 [case]
-id = "corpus/lsp/19_symbol_hover_range"
+name = "corpus/lsp/19_symbol_hover_range"
 executor = "Exec.Lsp"
 cost = "slow"
 matrix = "tool"

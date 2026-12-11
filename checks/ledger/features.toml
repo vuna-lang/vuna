@@ -3,7 +3,7 @@
 # 选择器三种写法：
 #   * `owner/family/`          前缀（整个 family）
 #   * `owner/family/prefix*`   前缀（family 内一组 case）
-#   * `owner/family/name`      精确 id
+#   * `owner/family/name`      精确 case 名
 #
 # 约束（`Test.App.Features.ledgerProblems`）：
 #   * 每个 discovery case 至少被一个 feature 或 [aux] 认领；

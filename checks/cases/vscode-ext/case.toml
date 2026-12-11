@@ -1,5 +1,5 @@
 [case]
-id = "vscode-ext"
+name = "vscode-ext"
 cost = "standard"
 tags = ["kind:artifact", "area:editor", "only:nightly"]
 weight = 60

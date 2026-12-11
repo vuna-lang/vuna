@@ -1,7 +1,7 @@
 -- | 模块 case 发现：把 `tests/` 下导出 `export case_*` 的模块变成用例规格。
 --
 -- 契约：一个模块导出若干 `case_<binding> : TestFn`；每个声明的 docstring 用 `@tag` 给出
--- 元数据（`@name` 必填，其余可继承模块 docstring）。绑定名只用于发现，case id 只看 `@name`。
+-- 元数据（`@name` 必填，其余可继承模块 docstring）。绑定名只用于发现，case 名 只看 `@name`。
 -- 解析发生在发现期（不编译、不运行），所以 `--list` / 账本不需要执行模块。
 module Test.App.CaseModule where
 
@@ -26,7 +26,7 @@ import Test.Case as TCase
 export record ModuleCaseSpec where
   -- | 源码里的声明名（`case_xxx`）。
   mcBinding : String
-  -- | `@name`：case id 的模块内部分。
+  -- | `@name`：case 名 的模块内部分。
   mcName : String
   -- | 解析后的运行时元数据。
   mcMeta : TCase.Meta

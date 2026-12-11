@@ -1,5 +1,5 @@
 [case]
-id = "corpus/lsp/41_export_case_split"
+name = "corpus/lsp/41_export_case_split"
 executor = "Exec.Lsp"
 cost = "slow"
 matrix = "tool"

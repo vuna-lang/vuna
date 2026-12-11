@@ -1,5 +1,5 @@
 [case]
-id = "steps_native/107_obs_convert_speedscope"
+name = "steps_native/107_obs_convert_speedscope"
 cost = "slow"
 matrix = "tool"
 areas = ["toolchain", "tests"]

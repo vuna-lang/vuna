@@ -1,5 +1,5 @@
 [case]
-id = "corpus/lsp/22b_unused_import"
+name = "corpus/lsp/22b_unused_import"
 executor = "Exec.Lsp"
 cost = "slow"
 matrix = "tool"

@@ -22,7 +22,7 @@ import Test.App.Pipeline.Judge as Judge
 -- | 从 `.diag.json` 取期望；目录型走包检查，`wantCheck` 走全量 check，只声明 compile
 -- 时取 compile 的诊断。
 export errorBody : VEnv.Env -> Int -> String -> String -> String -> Bool -> Bool -> Bool -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
-errorBody env timeout caseId source diagPath wantInterp wantCheck wantCompile =
+errorBody env timeout caseName source diagPath wantInterp wantCheck wantCompile =
   do
     start <- TEnv.hostClockNow
     expectedR <- Diag.expectKeysOf env diagPath
@@ -31,16 +31,16 @@ errorBody env timeout caseId source diagPath wantInterp wantCheck wantCompile =
     actualR <-
       if endsWith "expected.diag.json" diagPath && packageMode then
         Action.checkPackage (Vuna.Toolkit.Cli.Args.parentOf diagPath)
-      else if wantCheck then Action.check source else compileFresh env source caseId
+      else if wantCheck then Action.check source else compileFresh env source caseName
     interpR <- if wantInterp then Action.interp source else pure (Judge.skippedCheck "interp off")
     compileR <-
       if wantCompile && wantCheck then
-        compileFresh env source caseId
+        compileFresh env source caseName
       else
         pure (Judge.skippedCheck "compile off")
     hasOutDir <-
       if wantCompile && wantCheck then
-        Action.pathExists (Action.uniqueOutDir env caseId)
+        Action.pathExists (Action.uniqueOutDir env caseName)
       else
         pure False
     end <- TEnv.hostClockNow
@@ -50,7 +50,7 @@ errorBody env timeout caseId source diagPath wantInterp wantCheck wantCompile =
         if errExpected then
           append
             [TObserve.namedStage "check" (Judge.observationOfCheck actualR) [TExpect.EExitNonZero]]
-            (append (if wantInterp then [TObserve.namedStage "interp" (Judge.observationOfEval interpR) [TExpect.EExitNonZero]] else []) (if wantCompile && wantCheck then [TObserve.namedStage "compile" (Judge.observationOfCheck compileR) [TExpect.EExitNonZero], TObserve.namedStage "output dir" (Judge.observationOfFile (Action.uniqueOutDir env caseId) hasOutDir) [TExpect.EFileAbsent (Action.uniqueOutDir env caseId)]] else []))
+            (append (if wantInterp then [TObserve.namedStage "interp" (Judge.observationOfEval interpR) [TExpect.EExitNonZero]] else []) (if wantCompile && wantCheck then [TObserve.namedStage "compile" (Judge.observationOfCheck compileR) [TExpect.EExitNonZero], TObserve.namedStage "output dir" (Judge.observationOfFile (Action.uniqueOutDir env caseName) hasOutDir) [TExpect.EFileAbsent (Action.uniqueOutDir env caseName)]] else []))
         else
           []
     Judge.recordAll
@@ -70,9 +70,9 @@ anyKey (k :: rest) = if startsWith "error|PKG_" k then True else anyKey rest
 
 -- | 内部：清空输出目录后进程内 compile，并取出 compile 诊断。
 compileFresh : VEnv.Env -> String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check (List Diagnostic))
-compileFresh env source caseId =
+compileFresh env source caseName =
   do
-    let outdir = Action.uniqueOutDir env caseId
+    let outdir = Action.uniqueOutDir env caseName
     Action.removeTree outdir
     cr <- Action.compile source outdir
     pure (compileDiags cr)

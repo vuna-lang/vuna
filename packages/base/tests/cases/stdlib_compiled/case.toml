@@ -1,5 +1,5 @@
 [case]
-id = "stdlib"
+name = "stdlib"
 cost = "standard"
 areas = ["base", "codegen-native", "codegen-wasm", "ir", "runtime"]
 matrix = "pure-cross"

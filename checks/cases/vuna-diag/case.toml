@@ -1,5 +1,5 @@
 [case]
-id = "vuna-diag"
+name = "vuna-diag"
 cost = "fast"
 tags = ["kind:static", "always"]
 weight = 30

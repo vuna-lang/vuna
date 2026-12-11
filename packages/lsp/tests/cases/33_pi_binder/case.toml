@@ -1,5 +1,5 @@
 [case]
-id = "corpus/lsp/33_pi_binder"
+name = "corpus/lsp/33_pi_binder"
 executor = "Exec.Lsp"
 cost = "slow"
 matrix = "tool"

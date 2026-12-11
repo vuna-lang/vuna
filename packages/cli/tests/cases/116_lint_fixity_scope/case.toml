@@ -1,5 +1,5 @@
 [case]
-id = "steps_native/116_lint_fixity_scope"
+name = "steps_native/116_lint_fixity_scope"
 cost = "slow"
 matrix = "tool"
 areas = ["toolchain", "tests"]

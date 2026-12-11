@@ -1,5 +1,5 @@
 [case]
-id = "vuna-obs-overhead"
+name = "vuna-obs-overhead"
 cost = "standard"
 tags = ["kind:perf", "area:obs", "only:nightly"]
 weight = 120

@@ -23,10 +23,10 @@ check 的唯一登记是 `checks/cases/<name>/case.toml`；`checks/meta.toml` �
 - `[suite]`：family 切片，`areas` / `costs` / `backends` / `owners` / `min-cases` /
   `shards` / `verify-compile` 选择 `vuna test --all --no-pkg-tests --inventory` 的 case；
   plan 产生 `id@i/N`，执行时把桶内 id 写进 `ids.txt`，调用
-  `vuna test --all --no-pkg-tests --ids-file`。
+  `vuna test --all --no-pkg-tests --names-file`。
 - `[pkg]`：包内模块 case / sidecar 切片，`owners` / `areas` / `costs` / `min-cases` / `shards`
   选择 `vuna test --all --pkg-tests-only --inventory` 的 case；执行走同一 `ids.txt` 与
-  `--pkg-tests-only --ids-file`。
+  `--pkg-tests-only --names-file`。
 
 门禁与测试共用 `Test.Case` / `Test.Driver` / `Test.Report` 的调度与报告；verify 只保留
 profile / 预算 / 触发选择与环境适配。`checks/cases` 覆盖全部静态 / 性能 / backend / suite /

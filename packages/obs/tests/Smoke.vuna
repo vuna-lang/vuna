@@ -1,4 +1,4 @@
--- 模块 case 前端 冒烟：模块导出若干 `case_*` 声明，docstring 的 `@name` 是 case id。
+-- 模块 case 前端 冒烟：模块导出若干 `case_*` 声明，docstring 的 `@name` 是 case 名。
 module Smoke where
 
 import Base

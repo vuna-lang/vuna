@@ -1,5 +1,5 @@
 [case]
-id = "steps_native/117_build_core"
+name = "steps_native/117_build_core"
 cost = "slow"
 matrix = "tool"
 areas = ["compiler-core"]

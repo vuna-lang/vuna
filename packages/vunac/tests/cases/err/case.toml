@@ -1,5 +1,5 @@
 [case]
-id = "err"
+name = "err"
 cost = "fast"
 areas = ["compiler-core", "compiler-frontend", "compiler-frontend-syntax"]
 matrix = "tool"

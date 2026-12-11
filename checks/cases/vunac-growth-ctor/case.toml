@@ -1,5 +1,5 @@
 [case]
-id = "vunac-growth-ctor"
+name = "vunac-growth-ctor"
 cost = "standard"
 tags = ["kind:perf", "area:compiler-core", "type:perf", "only:nightly"]
 weight = 60

@@ -1,5 +1,5 @@
 [case]
-id = "vuna-obs-schema"
+name = "vuna-obs-schema"
 cost = "fast"
 tags = ["kind:static", "always"]
 weight = 20

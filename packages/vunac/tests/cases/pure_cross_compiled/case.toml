@@ -1,5 +1,5 @@
 [case]
-id = "pure_cross"
+name = "pure_cross"
 cost = "standard"
 areas = ["codegen-native", "codegen-wasm", "compiler-core", "ir"]
 matrix = "pure-cross"

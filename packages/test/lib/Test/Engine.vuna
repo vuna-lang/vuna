@@ -84,7 +84,9 @@ selectFilters pats p =
   if listEmpty pats then
     p
   else
-    { p | projectCases = filter (\c => matchesAny (caseIdOf c) (caseTagsOf c) pats) p.projectCases }
+    { p
+      | projectCases = filter (\c => matchesAny (caseNameOf c) (caseTagsOf c) pats) p.projectCases
+    }
 
 -- | 按条件选择 case（过滤顺序：id → tag → cost → 矩阵 → 后端 → 子串）。
 export selectProject : EngineOpts -> CaseSet -> CaseSet
@@ -124,8 +126,8 @@ runCaseWith host env c =
   case c.caseState of
     Broken msg =>
       pure
-        (CaseResult c.caseId Failed (addExpectation (expectTrue "discovery" False msg) emptyBundle) 0)
-    Skipped why => pure (CaseResult c.caseId Skipped (addEvent "skip" why emptyBundle) 0)
+        (CaseResult c.caseName Failed (addExpectation (expectTrue "discovery" False msg) emptyBundle) 0)
+    Skipped why => pure (CaseResult c.caseName Skipped (addEvent "skip" why emptyBundle) 0)
     Ready => runReadyWith host env c
 
 -- | 兼容入口：只装时钟，宿主操作被拒绝（纯 case 用）。
@@ -140,8 +142,8 @@ runReadyWith host env c =
     bundle <- runBodyWith host env c.caseBody
     end <- host Int HostClockNow
     case bundle.bundleSkip of
-      Just why => pure (CaseResult c.caseId Skipped (addEvent "skip" why bundle) ((end - start) / 1000))
-      Nothing => pure $ applyTimeout (timeoutOf c) $ CaseResult c.caseId (if bundleFailed bundle then Failed else Passed) bundle ((end - start) / 1000)
+      Just why => pure (CaseResult c.caseName Skipped (addEvent "skip" why bundle) ((end - start) / 1000))
+      Nothing => pure $ applyTimeout (timeoutOf c) $ CaseResult c.caseName (if bundleFailed bundle then Failed else Passed) bundle ((end - start) / 1000)
 
 -- | 跑完后的超时判定：预算 `<= 0` 或未超时原样返回；超时把结果记成失败并附原因。
 export applyTimeout : Int -> CaseResult -> CaseResult
@@ -188,7 +190,7 @@ parOne : List Case -> Env -> Job Case -> Eff [] (Int, CaseResult)
 parOne all env j =
   do
     r <- runCaseWith runHostPure env j.jobValue
-    pure (indexOfCase all j.jobValue.caseId, r)
+    pure (indexOfCase all j.jobValue.caseName, r)
 
 -- | 内部：case 在选中列表里的全局下标。
 indexOfCase : List Case -> String -> Int
@@ -197,7 +199,7 @@ indexOfCase all id = indexOfCaseGo all id 0
 -- | 内部：下标扫描。
 indexOfCaseGo : List Case -> String -> Int -> Int
 indexOfCaseGo [] id i = 0
-indexOfCaseGo (c :: rest) id i = if c.caseId == id then i else indexOfCaseGo rest id (i + 1)
+indexOfCaseGo (c :: rest) id i = if c.caseName == id then i else indexOfCaseGo rest id (i + 1)
 
 -- | 执行选中的 case，结果按输入顺序返回；`optsFailFast` 后剩余 case 记 skip。
 export runProjectWith : {r : Row} -> ((i : Type) -> TestHostOp i -> Eff r i) -> EngineOpts -> Env -> CaseSet -> Eff r (List CaseResult)
@@ -260,7 +262,7 @@ runBucketIO opts env all idx jobs =
     res <- runRowPure (runProjectWith runHostReal opts bucketEnv project)
     pure (
         case res of
-          Err e => map (\c => (indexOfCase all (caseIdOf c), rowFailure (caseIdOf c) e)) cases
+          Err e => map (\c => (indexOfCase all (caseNameOf c), rowFailure (caseNameOf c) e)) cases
           Ok rs => map (pairResult all) (zip cases rs)
       )
 
@@ -270,7 +272,7 @@ runRowPure comp = RowRun.runTestRow comp
 
 -- | 内部：行收口失败时给每个 case 记失败。
 rowFailures : List Case -> String -> List CaseResult
-rowFailures cases msg = map (\c => rowFailure (caseIdOf c) msg) cases
+rowFailures cases msg = map (\c => rowFailure (caseNameOf c) msg) cases
 
 -- | 内部：单 case 的行收口失败。
 rowFailure : String -> String -> CaseResult
@@ -285,7 +287,7 @@ pairResult : List Case -> (Case, CaseResult) -> (Int, CaseResult)
 pairResult all pair =
   let
     c = firstOf pair
-  in (indexOfCase all c.caseId, secondOf pair)
+  in (indexOfCase all c.caseName, secondOf pair)
 
 -- | 内部：纯 `InProc` case 只依赖计算，不触发宿主操作。
 isPureInProc : Case -> Bool
@@ -318,7 +320,7 @@ runCasesWith : {r : Row} -> ((i : Type) -> TestHostOp i -> Eff r i) -> EngineOpt
 runCasesWith host opts env [] acc = pure (reverse acc)
 runCasesWith host opts env (c :: rest) acc =
   if opts.optsFailFast && anyFailedResult acc then
-    runCasesWith host opts env rest (CaseResult c.caseId Skipped (addEvent "skip" "fail-fast" emptyBundle) 0 :: acc)
+    runCasesWith host opts env rest (CaseResult c.caseName Skipped (addEvent "skip" "fail-fast" emptyBundle) 0 :: acc)
   else
     do
       r <- runCaseWith host env c
@@ -421,9 +423,9 @@ casesOf p = p.projectCases
 jobsOf : EngineOpts -> Int
 jobsOf o = o.optsJobs
 
--- | 内部：case id（显式投影）。
-caseIdOf : Case -> String
-caseIdOf c = c.caseId
+-- | 内部：case 名（显式投影）。
+caseNameOf : Case -> String
+caseNameOf c = c.caseName
 
 -- | 内部：case tag 表（显式投影）。
 caseTagsOf : Case -> List String

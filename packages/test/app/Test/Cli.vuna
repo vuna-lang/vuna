@@ -121,7 +121,7 @@ testExecOf parsed =
 
 -- | 内部：解析结果摊平成包内测试选项。
 testOptsOf : Parsed -> Int -> Int -> Maybe (Int, Int) -> Maybe (List String) -> PkgTestOpts
-testOptsOf parsed jobs timeout shard ids =
+testOptsOf parsed jobs timeout shard names =
   PkgTestOpts
     (append (flagValues parsed "filter") (flagValues parsed "only"))
     (flagValues parsed "cost")
@@ -138,19 +138,19 @@ testOptsOf parsed jobs timeout shard ids =
     (flagSet parsed "strict-skips")
     (flagValue parsed "cache-dir")
     (flagSet parsed "explain")
-    ids
+    names
     (flagSet parsed "inventory")
 
--- | 内部：`--ids-file` 的 case id 列表（每行一个；空行忽略）。
-readIdsFile : Member nFs FsOp r => Parsed -> Eff r (Check (Maybe (List String)))
-readIdsFile parsed =
-  case flagValue parsed "ids-file" of
+-- | 内部：`--names-file` 的 case 名列表（每行一个；空行忽略）。
+readNamesFile : Member nFs FsOp r => Parsed -> Eff r (Check (Maybe (List String)))
+readNamesFile parsed =
+  case flagValue parsed "names-file" of
     Nothing => pure (OkC Nothing)
     Just path =>
       do
         exists <- fsFileExists path
         if not exists then
-          pure (err "找不到 --ids-file：${path}")
+          pure (err "找不到 --names-file：${path}")
         else
           do
             text <- fsReadFile path
@@ -228,10 +228,10 @@ runCombined parsed jobs timeout exec pkgTestsOnly noPkgTests pkgs root =
             ErrC e => toolError (diagText e)
             OkC seed =>
               do
-                idsR <- readIdsFile parsed
-                case idsR of
+                namesR <- readNamesFile parsed
+                case namesR of
                   ErrC e => toolError (diagText e)
-                  OkC ids =>
+                  OkC names =>
                     do
                       suiteRc <-
                         if pkgTestsOnly then
@@ -241,23 +241,23 @@ runCombined parsed jobs timeout exec pkgTestsOnly noPkgTests pkgs root =
                             suitesR <- collectSuites pkgs
                             case suitesR of
                               ErrC e => toolError (diagText e)
-                              OkC suites => runSuites parsed jobs timeout exec shard repeat seed ids suites 0
+                              OkC suites => runSuites parsed jobs timeout exec shard repeat seed names suites 0
                       if noPkgTests then
                         pure suiteRc
                       else
                         do
-                          pkgRcR <- runPkgTests parsed jobs timeout shard ids root pkgs False
+                          pkgRcR <- runPkgTests parsed jobs timeout shard names root pkgs False
                           combineRc suiteRc pkgRcR
 
 -- | 内部：跑包内模块 case / sidecar 阶段。
 runPkgTests : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Parsed -> Int -> Int -> Maybe (Int, Int) -> Maybe (List String) -> String -> List Package -> Bool -> Eff r (Check Int)
-runPkgTests parsed jobs timeout shard ids root pkgs skipped =
+runPkgTests parsed jobs timeout shard names root pkgs skipped =
   if skipped then
     pure (OkC 0)
   else
     do
       pkgTimeout <- testTimeoutSecs timeout
-      runWorkspaceTests (testOptsOf parsed jobs pkgTimeout shard ids) root pkgs
+      runWorkspaceTests (testOptsOf parsed jobs pkgTimeout shard names) root pkgs
 
 -- | 内部：合并 suite / 包内测试退出码。
 combineRc : Member nConsole ConsoleOp r => Int -> Check Int -> Eff r Int
@@ -287,13 +287,13 @@ collectSuites (pkg :: rest) =
 -- | 内部：依次跑包 suite；桶下标按序号轮转。
 runSuites : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Parsed -> Int -> Int -> String -> Maybe (Int, Int) -> Int -> Int -> Maybe (List String) -> List Suite -> Int -> Eff r Int
 runSuites _ _ _ _ _ _ _ _ [] _ = pure 0
-runSuites parsed jobs timeout exec shard repeat seed ids (suite :: rest) k =
+runSuites parsed jobs timeout exec shard repeat seed names (suite :: rest) k =
   do
     rc <-
       runSuite
-        (suiteOptsOf parsed jobs timeout exec (fmap (shiftShard k) shard) repeat seed ids)
+        (suiteOptsOf parsed jobs timeout exec (fmap (shiftShard k) shard) repeat seed names)
         suite
-    more <- runSuites parsed jobs timeout exec shard repeat seed ids rest (k + 1)
+    more <- runSuites parsed jobs timeout exec shard repeat seed names rest (k + 1)
     pure (if rc /= 0 then rc else more)
 
 -- | 内部：桶下标轮转——`(i + k) mod n`。
@@ -307,7 +307,7 @@ shiftShard k pair =
 
 -- | 内部：拆包选项（字段顺序与 `SuiteOpts` 一致）。
 suiteOptsOf : Parsed -> Int -> Int -> String -> Maybe (Int, Int) -> Int -> Int -> Maybe (List String) -> SuiteOpts
-suiteOptsOf parsed jobs timeout exec shard repeat seed ids =
+suiteOptsOf parsed jobs timeout exec shard repeat seed names =
   SuiteOpts
     jobs
     (flagSet parsed "list")
@@ -332,7 +332,7 @@ suiteOptsOf parsed jobs timeout exec shard repeat seed ids =
     (flagValues parsed "matrix")
     (flagValues parsed "backend")
     (flagValues parsed "area")
-    ids
+    names
     (flagSet parsed "inventory")
     repeat
     seed
@@ -405,14 +405,14 @@ auditLedger _parsed =
                           do
                             baselineText <- fsReadFile "checks/ledger/costs.baseline"
                             let
-                              ids = map caseIdOfCase cases
-                              problems = Features.ledgerProblems l ids
+                              names = map caseNameOf cases
+                              problems = Features.ledgerProblems l names
                               costs = Features.parseCosts baselineText
-                              stale = Features.staleCostIds costs ids
-                              unweighted = Features.unweightedCount costs ids
+                              stale = Features.staleCostIds costs names
+                              unweighted = Features.unweightedCount costs names
                             _ <- mapM (\s => consolePrint "${s}\n") problems
-                            _ <- mapM (\id => consolePrint "stale cost id: ${id}\n") stale
-                            _ <- consolePrint "ledger: ${strFromInt (List.length l.ledgerFeatures)} feature(s), ${strFromInt (List.length ids)} case(s), ${strFromInt (List.length problems)} problem(s), ${strFromInt (List.length stale)} stale cost id(s), ${strFromInt unweighted} unweighted\n"
+                            _ <- mapM (\name => consolePrint "stale cost name: ${name}\n") stale
+                            _ <- consolePrint "ledger: ${strFromInt (List.length l.ledgerFeatures)} feature(s), ${strFromInt (List.length names)} case(s), ${strFromInt (List.length problems)} problem(s), ${strFromInt (List.length stale)} stale cost name(s), ${strFromInt unweighted} unweighted\n"
                             pure (if List.length problems + List.length stale == 0 then 0 else 1)
 
 -- | 内部：逐个 suite discovery。
@@ -428,6 +428,6 @@ discoverAll (suite :: rest) =
           OkC xs => OkC (append here xs)
       )
 
--- | 内部：case id 投影。
-caseIdOfCase : Case -> String
-caseIdOfCase c = c.caseId
+-- | 内部：case 名投影。
+caseNameOf : Case -> String
+caseNameOf c = c.caseName

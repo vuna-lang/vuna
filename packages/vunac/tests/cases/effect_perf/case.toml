@@ -1,5 +1,5 @@
 [case]
-id = "effect_perf"
+name = "effect_perf"
 cost = "fast"
 areas = ["codegen-native", "codegen-wasm", "compiler-core", "runtime"]
 matrix = "effect-common"

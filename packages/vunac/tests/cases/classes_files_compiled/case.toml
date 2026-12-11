@@ -1,5 +1,5 @@
 [case]
-id = "classes_files"
+name = "classes_files"
 cost = "standard"
 areas = ["compiler-core", "compiler-frontend", "compiler-frontend-syntax"]
 matrix = "pure"

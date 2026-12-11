@@ -1,5 +1,5 @@
 # wasm 后端矩阵（Node/V8 = 浏览器可跑面）的「允许失败」清单（`VUNA_TEST_ALLOW_FAIL`）。
-# 一行一条、按 case id 子串匹配；命中且失败的结果按状态 `allow` 计（不算 skip，
+# 一行一条、按 case 名 子串匹配；命中且失败的结果按状态 `allow` 计（不算 skip，
 # `--strict-skips` 不抓）。
 #
 # 现在为空：所有效应形态（宿主家族、用户 handler、作用域 handler）都走显式效应机器，
