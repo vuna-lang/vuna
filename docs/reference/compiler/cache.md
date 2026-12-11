@@ -208,6 +208,10 @@ tag 则让 `--explain` 能直接区分 `stale:compiler-identity` 与 `stale:inpu
 `explain <包> <模块> hit|stale:<原因>`（`no-iface` / `input-changed` / `compiler-identity` /
 `corrupt-payload` / `reexport-dirty`）。
 
+- **模块级精化对拍**：`vuna audit-elab <包目录>` 对每个本包模块用「只带导入接口」精化一次，
+  与整程序精化的同一模块比较 datas / defs / globals / insts / classes（defs 先按模块名
+  规范化冻结残余 meta）。全部一致打印 `ok`，否则打印差异段与首个差异 def 的类型/体规模。
+
 `VUNA_OBS>=1` 时 `Driver/Compile` 与 `Driver/Dt` 的阶段跨度（`vuna.load` / `vuna.elab` /
 `vuna.iface.compute` / `vuna.codegen.split` …）与缓存读写跨度（`vuna.cache.lookup` /
 `vuna.cache.write`）走观测通道；另有 `vuna.cache.digest`（载荷内容地址重算）与

@@ -1162,6 +1162,105 @@ cleanForWrite wantWarnings ctx mods =
             Nothing => []
         )
 
+-- | 模块级精化对拍：对每个本包模块，用「只带导入接口」精化一次，与全量程序里的
+-- 同一模块比较 datas / defs / globals / insts / classes 的规范哈希。
+export auditModuleElabEff : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> Eff r (Check (List String))
+auditModuleElabEff ctx =
+  do
+    mods <- ifaceModsEff ctx
+    let names = map modNameOf (selfModsOf ctx mods)
+    fullR <- dtCheckTargetParts ctx (TargetModules names)
+    case fullR of
+      ErrC e => pure (ErrC e)
+      OkC (_, fullPkg) =>
+        let
+          states = mapMaybe (auditIfOf ctx fullPkg) names
+        in do
+          let
+            haveNames = map msNameOf states
+            missingNames = filter (\n => not (memName n haveNames)) names
+            header = ["audit-states ${strFromInt (length states)}/${strFromInt (length names)} missing=${join "," missingNames}"]
+          lines <- mapEff (auditOne ctx fullPkg states) names
+          pure (OkC (append header lines))
+
+auditIfOf : PackageContext -> CheckedPackage -> String -> Maybe ModuleState
+auditIfOf ctx fullPkg n =
+  case stateOfModule (contextPackageName ctx) (SourceInfo "" "" 0 0) [] [] [] (builtinIfacesFor ctx) fullPkg.checkedModules fullPkg.checkedProgram (ifaceLocNorm ctx) n of
+    OkC st => Just st
+    ErrC _ => Nothing
+
+auditOne : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> CheckedPackage -> List ModuleState -> String -> Eff r String
+auditOne ctx fullPkg states name =
+  let
+    clean = filter (\st => msNameOf st /= name) states
+  in do
+    r <- dtCheckTargetIncrementalParts ctx (TargetModules [name]) [] clean
+    pure (
+        case r of
+          ErrC e => "audit ${name} error ${diagText e}"
+          OkC (_, pkg) =>
+            let
+              hashesF = moduleViewHashes (builtinIfacesFor ctx) [] fullPkg.checkedModules fullPkg.checkedProgram name
+              hashesI = moduleViewHashes (builtinIfacesFor ctx) clean pkg.checkedModules pkg.checkedProgram name
+            in case (hashesF, hashesI) of
+              (Just a, Just b) =>
+                let
+                  line = auditLine name a b
+                in if line == "audit ${name} ok" then line else line ++ partDiffs (moduleDefParts (builtinIfacesFor ctx) [] fullPkg.checkedModules fullPkg.checkedProgram name) (moduleDefParts (builtinIfacesFor ctx) clean pkg.checkedModules pkg.checkedProgram name)
+              _ => "audit ${name} no-view"
+      )
+
+partDiffs : Maybe (List (String, String, String)) -> Maybe (List (String, String, String)) -> String
+partDiffs Nothing _ = ""
+partDiffs _ Nothing = ""
+partDiffs (Just a) (Just b) =
+  let
+    tblB = HashMap.insertAll (map (\p => (keyOf p, p)) b) (HashMap.fromList [])
+    tblA = HashMap.insertAll (map (\p => (keyOf p, True)) a) (HashMap.fromList [])
+    tyDiffer = filter (\p => recTy p /= tyOfPart p tblB) a
+    bodyDiffer = filter (\p => recBody p /= bodyOfPart p tblB) a
+    missingB = filter (\p => not (HashMap.member (keyOf p) tblA)) b
+    firsts = filter (\p => recTy p /= tyOfPart p tblB || recBody p /= bodyOfPart p tblB) a
+    first =
+      case firsts of
+        [] => ""
+        x :: _ => keyOf x
+  in " dpart ty=${strFromInt (length tyDiffer)} body=${strFromInt (length bodyDiffer)} missing=${strFromInt (length missingB)} first=${first}"
+
+keyOf : (String, String, String) -> String
+keyOf p = p.t3_0
+
+recTy : (String, String, String) -> String
+recTy p = p.t3_1
+
+recBody : (String, String, String) -> String
+recBody p = p.t3_2
+
+tyOfPart : (String, String, String) -> HashMap String (String, String, String) -> String
+tyOfPart p tbl =
+  case HashMap.lookup p.t3_0 tbl of
+    Just q => q.t3_1
+    Nothing => ""
+
+bodyOfPart : (String, String, String) -> HashMap String (String, String, String) -> String
+bodyOfPart p tbl =
+  case HashMap.lookup p.t3_0 tbl of
+    Just q => q.t3_2
+    Nothing => ""
+
+auditLine : String -> List String -> List String -> String
+auditLine name a b =
+  let
+    diffs = diffFields ["datas", "defs", "globals", "insts", "classes"] a b
+  in if length diffs == 0 then "audit ${name} ok" else "audit ${name} diff ${join "," diffs}"
+
+diffFields : List String -> List String -> List String -> List String
+diffFields [] _ _ = []
+diffFields (_ :: _) [] _ = []
+diffFields (_ :: _) _ [] = []
+diffFields (n :: ns) (x :: xs) (y :: ys) =
+  if x == y then diffFields ns xs ys else n :: diffFields ns xs ys
+
 -- | 一次 build 命令共用的输入：闭包扫描 + 依赖接口。
 export record SplitInputs(..) where
   siClosure : List ClosureMod
