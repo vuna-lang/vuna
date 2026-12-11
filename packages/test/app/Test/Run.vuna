@@ -964,7 +964,6 @@ ownerOf name =
 
 -- | 内部：测试 owner 别名 → 包目录。
 ownerPackage : String -> String
-ownerPackage "compiler" = "vunac"
 ownerPackage "vunac-base" = "compiler-base"
 ownerPackage owner = owner
 

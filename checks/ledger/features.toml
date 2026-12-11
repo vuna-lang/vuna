@@ -15,59 +15,59 @@
 
 [feature.frontend]
 cases = [
-  "compiler/float/",
-  "compiler/term/",
-  "compiler/term_err/",
+  "vunac/float/",
+  "vunac/term/",
+  "vunac/term_err/",
 ]
 
 [feature.elaboration]
 cases = [
-  "compiler/dt/",
-  "compiler/dt_base/",
-  "compiler/dt_err/",
-  "compiler/classes_files/",
-  "compiler/classes_dirs/",
-  "compiler/records_files/",
-  "compiler/records_dirs/",
-  "compiler/monad/",
-  "compiler/elab_perf/",
-  "compiler/session_warn/",
-  "compiler/type_ok/",
-  "compiler/run_ok/",
+  "vunac/dt/",
+  "vunac/dt_base/",
+  "vunac/dt_err/",
+  "vunac/classes_files/",
+  "vunac/classes_dirs/",
+  "vunac/records_files/",
+  "vunac/records_dirs/",
+  "vunac/monad/",
+  "vunac/elab_perf/",
+  "vunac/session_warn/",
+  "vunac/type_ok/",
+  "vunac/run_ok/",
 ]
 
 [feature.diagnostics]
 cases = [
-  "compiler/err/",
-  "compiler/warn_err/",
-  "compiler/type_err/",
+  "vunac/err/",
+  "vunac/warn_err/",
+  "vunac/type_err/",
 ]
 
 [feature.effects]
 cases = [
-  "compiler/effect_common/",
-  "compiler/effect_native/",
-  "compiler/effect_perf/",
-  "compiler/effect_wasm/",
+  "vunac/effect_common/",
+  "vunac/effect_native/",
+  "vunac/effect_perf/",
+  "vunac/effect_wasm/",
 ]
 
 [feature.modules]
 cases = [
-  "compiler/modules/",
-  "compiler/type_modules/",
+  "vunac/modules/",
+  "vunac/type_modules/",
 ]
 
 [feature.codegen]
 cases = [
-  "compiler/pure_cross/",
-  "compiler/run/",
-  "compiler/run_err/",
+  "vunac/pure_cross/",
+  "vunac/run/",
+  "vunac/run_err/",
 ]
 
 
 [feature.seed-selfhost]
 cases = [
-  "compiler/seed",
+  "vunac/seed",
 ]
 
 [feature.stdlib-base]
