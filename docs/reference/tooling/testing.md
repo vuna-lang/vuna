@@ -281,8 +281,8 @@ wrapper 导入包内全部 module case，运行时用 `VUNA_CASE_MODULE` 选模�
 独立进程里执行，inner case 名、超时与失败归因不变。缓存键是整包闭包 + wrapper
 （`bundle-<hash>`），任一 module case 变化都会重建整包二进制。
 
-取舍：冷缓存一次编译覆盖全部模块；热缓存下每次启动的二进制更大；默认关闭，
-本地 `vuna test` 仍按模块缓存。
+取舍：冷缓存一次编译覆盖全部模块；热缓存下每次启动的二进制更大。仓库 verify 的包内切片
+（每次用新的 `--cache-dir`）固定带 `--pkg-bundle`；本地 `vuna test` 默认仍按模块缓存。
 
 ## 属性测试（`Test.Property`）
 
