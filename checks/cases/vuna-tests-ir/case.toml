@@ -6,12 +6,6 @@ weight = 150
 requires = ["vuna", "vuna-dev", "exec-path", "seed"]
 description = "ir area 切片"
 
-# native 的 fiber 表与当前 fiber 仍是进程级（gh#810）；多线程并行跑
-# `Thread.spawn` + handler 的 case 与并发编译会偶发 `impossible branch`，
-# 这条切片固定单核。
-[case.env]
-VUNA_NATIVE_CPUS = "1"
-
 [suite]
 areas = ["ir"]
 costs = ["fast", "standard"]
