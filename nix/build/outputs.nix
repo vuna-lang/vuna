@@ -69,6 +69,7 @@ let
               e2eTools
               ++ [
                 pkgs.nixfmt
+                pkgs.gdb
                 automation.cli
                 automation.dev
                 packages.vunac-native-seed
@@ -104,7 +105,7 @@ let
         # default 是全量开发环境；需要种子时显式 `nix shell .#vunac-native-seed`。
         devShells = {
           default = pkgs.mkShell {
-            packages = e2eTools;
+            packages = e2eTools ++ [ pkgs.gdb ];
             # 单一包状态口径：默认包内 `.vuna`（`VUNA_PKG_STATE` 可整体重定向）。
             # 测试用独立根（`nix/build/run-tests.nix`），因为 suite 会故意破坏对象。
             shellHook = ''

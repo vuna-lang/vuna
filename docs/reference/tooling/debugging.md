@@ -165,6 +165,33 @@ native 后端已内建进编译器，这些视图不跨包可见。`vuna-dev` �
 
 只用于调试与工具对齐，不展开、不写产物。
 
+### native 崩溃：`scripts/gdb/vuna.py`
+
+native 编译器的崩溃（`rt_trap_*`）直接看堆 / 寄存器 / 栈最省事。用未 strip 的
+`vunac-native-debug` 起 gdb，`-x scripts/gdb/vuna.py` 加载调试命令（加载时自动
+`disable-randomization`、放行 SIGPROF / SIGALRM、在 `rt_trap_*` 上断点）：
+
+```console
+$ dbg=$(nix build .#vunac-native-debug --no-link --print-out-paths)/bin/vunac
+$ gdb -x scripts/gdb/vuna.py --args "$dbg" compile src.vuna out --target native
+(gdb) run
+```
+
+非交互（CI 复现）用 `gdb -batch -x scripts/gdb/vuna.py -ex run --args …`。
+
+| 命令 | 用途 |
+| --- | --- |
+| `vuna-trap` / `vuna-untrap` | 开关 `rt_trap_*` 断点（加载时默认开，命中打印 vuna 栈） |
+| `vuna-segs` | heap 段：块区范围与卡表 |
+| `vuna-header ADDR` | 堆块头（size / flags：mark、free、leaf、old） |
+| `vuna-heap-find ADDR` | 找堆里指向 `ADDR` 的字（所在块 / flags / 卡位） |
+| `vuna-watch-free ADDR` | 监视块头，free / promote 时打印栈 |
+| `vuna-fibers` | fiber 槽的 sp / hi / state |
+
+`vunac-native-debug` 与 `vunac-native` 同源，只多保留 `.symtab` / `.debug_*`；它是开发产物，
+不进 seed / TCB。gdb 只覆盖 native；wasm / interp 的阶段归属与性能读数仍用 obs（见
+[observability.md](observability.md)）。
+
 ## 相关原语
 
 `Vunac.Base.Intrinsics` 的调试 / 诊断内建（真源在 Intrinsics，语义见
