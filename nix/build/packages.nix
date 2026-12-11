@@ -45,6 +45,8 @@ let
       description,
       mainProgram,
       build,
+      # 调试产物（`vunac-native-debug`）保留 `.symtab` / `.debug_*` 给 gdb；其余 stage 照旧 strip。
+      strip ? true,
     }:
     pkgs.runCommand name {
       nativeBuildInputs = [
@@ -55,7 +57,7 @@ let
         inherit description mainProgram;
         license = lib.licenses.mit;
       };
-    } (build + stripBins);
+    } (build + (if strip then stripBins else ""));
 
   # 包依赖闭包由 vuna.toml 派生（`nix/build/graph.nix`）；属性名保持 `<短目录名>`
   # 的旧形状，供 `srcFor` 过滤源码输入。
@@ -517,26 +519,37 @@ let
   # 需要它直接产 native 的消费者依赖那个组装产物；多个后端用 `VUNA_EXEC_PATH` 组合。
   # `build-id` 由 `pack` 写进产物目录（编译器源码闭包身份），`cache-tag` 是二进制摘要
   # （Loader.Fingerprint 分别读它们）。
+  vunacNativeBuild = ''
+    mkdir -p "$out/bin"
+    cp -r ${srcFor "native" pkgDeps.vunac}/packages packages
+    chmod -R u+w packages
+    export VUNA_PKG_STATE="$TMPDIR/vuna-state"
+    export VUNA_ELAB_FULL=1
+    mkdir -p "$VUNA_PKG_STATE"
+    # 复用 vunac-lib 的包状态：接口与目标无关（`--target native` 只影响 codegen），
+    # 这里只算 compiler 自己的模块。
+    cp -a --reflink=auto --no-preserve=mode ${libPkgs.vunac}/store/. "$VUNA_PKG_STATE/"
+    chmod -R u+w "$VUNA_PKG_STATE"
+    ${vunac-native-seed}/bin/vunac-seed pack packages/vunac --target native --out "$TMPDIR/native"
+    cp "$TMPDIR/native/bin/vunac" "$out/bin/vunac"
+    if [ -f "$TMPDIR/native/build-id" ]; then cp "$TMPDIR/native/build-id" "$out/build-id"; fi
+    sha256sum "$out/bin/vunac" | cut -d' ' -f1 > "$out/cache-tag"
+  '';
+
   vunac-native = mkStage {
     name = "vunac-native-${version}";
     description = "vuna compiler built for x86-64 native (self-host checks)";
     mainProgram = "vunac";
-    build = ''
-      mkdir -p "$out/bin"
-      cp -r ${srcFor "native" pkgDeps.vunac}/packages packages
-      chmod -R u+w packages
-      export VUNA_PKG_STATE="$TMPDIR/vuna-state"
-      export VUNA_ELAB_FULL=1
-      mkdir -p "$VUNA_PKG_STATE"
-      # 复用 vunac-lib 的包状态：接口与目标无关（`--target native` 只影响 codegen），
-      # 这里只算 compiler 自己的模块。
-      cp -a --reflink=auto --no-preserve=mode ${libPkgs.vunac}/store/. "$VUNA_PKG_STATE/"
-      chmod -R u+w "$VUNA_PKG_STATE"
-      ${vunac-native-seed}/bin/vunac-seed pack packages/vunac --target native --out "$TMPDIR/native"
-      cp "$TMPDIR/native/bin/vunac" "$out/bin/vunac"
-      if [ -f "$TMPDIR/native/build-id" ]; then cp "$TMPDIR/native/build-id" "$out/build-id"; fi
-      sha256sum "$out/bin/vunac" | cut -d' ' -f1 > "$out/cache-tag"
-    '';
+    build = vunacNativeBuild;
+  };
+
+  # 未 strip 的同源编译器：只给 gdb / DWARF 级调试（不进 seed / TCB，也不参与门禁）。
+  vunac-native-debug = mkStage {
+    name = "vunac-native-debug-${version}";
+    description = "vuna compiler built for x86-64 native, unstripped (gdb)";
+    mainProgram = "vunac";
+    build = vunacNativeBuild;
+    strip = false;
   };
 
   # 编译器 + 选定后端插件：产物目录里装哪些 `vuna-target-*` 就是它能直接编哪些目标。
@@ -726,6 +739,7 @@ in
     vunac-seed
     vunac-native-seed
     vunac-native
+    vunac-native-debug
     vunac-native-with-wasm
     vunac-native-with-native
     vuna-bench
