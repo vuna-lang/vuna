@@ -22,6 +22,10 @@ export record Site where
   siteArgs : List Expr
   siteSizes : List (String, Int, Int, List Int)
   siteRegion : List String
+  -- 从函数体根到该调用点的分支选择序列（`EIf` 的 then / else 记 0 / 1，`case` 的
+  -- alt 记下标）。两个站点互斥 ⟺ 两条序列互不为前缀；根位置是空序列，因此与任何
+  -- 下降后的位置都不互斥。
+  siteBranch : List Int
   -- 编译期看不见实参位置的调用（callee 以值传递 / 遍历预算耗尽）：只落全弱边。
   siteBlind : Bool
   -- 调用点位置：放弃时按它给用户面诊断定位（遍历预算兜底的合成站点没有位置）。
@@ -29,9 +33,9 @@ export record Site where
 
 -- 遍历预算耗尽或 callee 以值传递时，用「全弱边」占位站点覆盖该 caller 到组内每个
 -- 成员：漏掉的调用边仍留在图上，且不可能贡献严格下降（sound 方向）。
-blindSitesOf : List String -> String -> List (String, Int, Int, List Int) -> List String -> List Site
-blindSitesOf comp caller sizes region =
-  map (\g => Site caller g [] sizes region True spanEmpty) comp
+blindSitesOf : List String -> String -> List (String, Int, Int, List Int) -> List String -> List Int -> List Site
+blindSitesOf comp caller sizes region branch =
+  map (\g => Site caller g [] sizes region branch True spanEmpty) comp
 
 data WalkMode : Type where
   WalkStr : WalkMode
@@ -47,6 +51,8 @@ record WalkCfg where
   wcCaller : String
   wcFacts : HashMap String (List Int)
   wcNames : HashMap String Bool
+  -- 当前下降位置的分支路径：只有 `WalkSite` 在 `EIf` / `case` 处扩展，其余模式恒为空。
+  wcBranch : List Int
 
 -- 单一累加器：每种模式只写自己那几格（`WalkPos` 只动 `waPos` / `waNeg`，
 -- `WalkSite` 只动 `waSites`，`WalkStr` 只动 `waValid` / `waEdges`）。
@@ -68,14 +74,21 @@ walkAccOfSites sites = WalkAcc True [] sites [] []
 
 strCfg : List String -> List String -> List (String, List Int) -> Int -> String -> HashMap String (List Int) -> WalkCfg
 strCfg comp ctors projs p caller facts =
-  WalkCfg WalkStr comp ctors projs p caller facts (HashMap.fromList [])
+  WalkCfg WalkStr comp ctors projs p caller facts (HashMap.fromList []) []
 
 siteCfg : List String -> List String -> List (String, List Int) -> String -> HashMap String (List Int) -> WalkCfg
 siteCfg comp ctors projs caller facts =
-  WalkCfg WalkSite comp ctors projs 0 caller facts (HashMap.fromList [])
+  WalkCfg WalkSite comp ctors projs 0 caller facts (HashMap.fromList []) []
 
 posCfg : HashMap String Bool -> String -> HashMap String (List Int) -> WalkCfg
-posCfg namesTbl caller facts = WalkCfg WalkPos [] [] [] 0 caller facts namesTbl
+posCfg namesTbl caller facts = WalkCfg WalkPos [] [] [] 0 caller facts namesTbl []
+
+-- 分支路径只对站点模式有意义；边 / 正性模式的遍历不读它，也不为它分配。
+branchCfg : WalkCfg -> Int -> WalkCfg
+branchCfg cfg i =
+  case cfg.wcMode of
+    WalkSite => { cfg | wcBranch = append cfg.wcBranch [i] }
+    _ => cfg
 
 -- 尺寸策略：只有 `WalkPos` 不扩投影 / 绑定，`WalkStr` 与 `WalkSite` 用完整尺寸表。
 strictSizes : WalkCfg -> Bool
@@ -90,7 +103,10 @@ exhausted cfg sizes region acc =
   case cfg.wcMode of
     WalkStr => { acc | waValid = False }
     WalkSite =>
-      { acc | waSites = append (blindSitesOf cfg.wcComp cfg.wcCaller sizes region) acc.waSites }
+      { acc
+        | waSites =
+          append (blindSitesOf cfg.wcComp cfg.wcCaller sizes region cfg.wcBranch) acc.waSites
+      }
     WalkPos => acc
 
 -- `posWalk` 不携带投影表：只有变量 scrutinee 能扩尺寸（`case r.field of …` 的下降由
@@ -124,7 +140,9 @@ addEdgeAcc cfg callee m sp acc =
 
 pushSiteAcc : WalkCfg -> String -> List Expr -> List (String, Int, Int, List Int) -> List String -> Bool -> Span -> WalkAcc -> WalkAcc
 pushSiteAcc cfg callee args sizes region blind sp acc =
-  { acc | waSites = Site cfg.wcCaller callee args sizes region blind sp :: acc.waSites }
+  { acc
+    | waSites = Site cfg.wcCaller callee args sizes region cfg.wcBranch blind sp :: acc.waSites
+  }
 
 walkVar : WalkCfg -> List (String, Int, Int, List Int) -> List String -> String -> NodeRef -> WalkAcc -> WalkAcc
 walkVar cfg sizes region n sp acc =
@@ -148,8 +166,8 @@ walk fuel cfg sizes region e acc =
       EIf c t el _sp =>
         let
           acc1 = walk (fuel - 1) cfg sizes region c acc
-          acc2 = walk (fuel - 1) cfg sizes (append (guardThenPosVars c) region) t acc1
-        in walk (fuel - 1) cfg sizes (append (guardElsePosVars c) region) el acc2
+          acc2 = walk (fuel - 1) (branchCfg cfg 0) sizes (append (guardThenPosVars c) region) t acc1
+        in walk (fuel - 1) (branchCfg cfg 1) sizes (append (guardElsePosVars c) region) el acc2
       ELam _ns b _sp => walk (fuel - 1) cfg sizes region b acc
       ELet binds body _rec_ _sp => walk (fuel - 1) cfg (sizesAfterBinds cfg sizes binds) region body (walkBinds (fuel - 1) cfg sizes region binds acc)
       EPi _n _implicit _ dom cod _sp => walk (fuel - 1) cfg sizes region cod (walk (fuel - 1) cfg sizes region dom acc)
@@ -180,19 +198,23 @@ walkFields fuel cfg sizes region ((fn, fe) :: rest) acc =
     walkFields (fuel - 1) cfg sizes region rest (walk (fuel - 1) cfg sizes region fe acc)
 
 walkAlts : Int -> WalkCfg -> List (String, Int, Int, List Int) -> List String -> Expr -> List Alt -> WalkAcc -> WalkAcc
-walkAlts fuel cfg sizes region scrut [] acc = acc
-walkAlts fuel cfg sizes region scrut (a :: rest) acc =
+walkAlts fuel cfg sizes region scrut alts acc = walkAltsGo 0 fuel cfg sizes region scrut alts acc
+
+walkAltsGo : Int -> Int -> WalkCfg -> List (String, Int, Int, List Int) -> List String -> Expr -> List Alt -> WalkAcc -> WalkAcc
+walkAltsGo _i fuel cfg sizes region scrut [] acc = acc
+walkAltsGo i fuel cfg sizes region scrut (a :: rest) acc =
   if fuel <= 0 then
     exhausted cfg sizes region acc
   else
-    walkAlts
+    walkAltsGo
+      (i + 1)
       (fuel - 1)
       cfg
       sizes
       region
       scrut
       rest
-      (walk (fuel - 1) cfg (sizesAfterCase cfg sizes scrut a.altPat) region a.altBody acc)
+      (walk (fuel - 1) (branchCfg cfg i) (sizesAfterCase cfg sizes scrut a.altPat) region a.altBody acc)
 
 walkBinds : Int -> WalkCfg -> List (String, Int, Int, List Int) -> List String -> List Binding -> WalkAcc -> WalkAcc
 walkBinds fuel cfg sizes region [] acc = acc
