@@ -1768,7 +1768,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_LexParse_x46_psDesc:
   ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_LexParse_x46_allLexDiagCodes
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_LexParse_x46_allLexDiagCodes:
-  mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9143]
+  mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9170]
   ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_LexParse_x46_lexAll_lam291
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_LexParse_x46_lexAll_lam291:

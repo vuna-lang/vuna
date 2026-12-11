@@ -157,7 +157,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Warn_x46_projectedFieldAt:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-64]
   mov rdx, [rbp-16]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9135
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9162
   mov qword ptr [rbp-96], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -628,7 +628,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Warn_x46_warnUnusedDefsTbl:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-72]
   mov rdx, [rbp-32]
-  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9146
+  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9173
   test rax, rax
   je .L50
   mov rax, [rbp-16]
@@ -872,7 +872,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Warn_x46_packageDefsOf_lam63:
   mov rdi, [rbp-32]
   mov rsi, [rbp-48]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9146
+  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9173
   mov rsp, rbp
   pop rbp
   ret
@@ -1009,7 +1009,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Warn_x46_pkgExportedNamesOf_lam75:
   mov rdi, [rbp-32]
   mov rsi, [rbp-40]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9146
+  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9173
   mov rsp, rbp
   pop rbp
   ret
@@ -1193,7 +1193,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Warn_x46_unusedWarns_lam80:
   mov qword ptr [rbp-24], rsi
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9146
+  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9173
   mov rsp, rbp
   pop rbp
   ret
@@ -1237,7 +1237,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Warn_x46_unusedWarns:
   mov qword ptr [rbp-120], rax
   mov rdi, [rbp-96]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9117
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9144
   mov qword ptr [rbp-128], rax
   lea rax, [rip + vuna_static_vuna_gv_Vunac_x46_Driver_x46_Dt_x46_Warn_x46_selectorNamesOf_1]
   mov qword ptr [rbp-136], rax

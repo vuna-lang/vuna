@@ -3270,7 +3270,7 @@ vuna_Vunac_x46_Driver_x46_Target_x46_emitNativeProgram_lam157:
   mov qword ptr [rbp-24], rax
   mov rax, rsi
   mov rdi, [rbp-24]
-  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9125
+  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9152
   mov qword ptr [rbp-40], rax
   lea rax, [rip + .Llit_22]
   mov qword ptr [rbp-48], rax

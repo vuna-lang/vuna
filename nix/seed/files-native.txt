@@ -137,6 +137,7 @@ Vunac/Elab/InstName.s
 Vunac/Elab/Match.s
 Vunac/Elab/Meta.s
 Vunac/Elab/MetaSpans.s
+Vunac/Elab/Metric.s
 Vunac/Elab/Records.s
 Vunac/Elab/Representation.s
 Vunac/Elab/Sig.s
