@@ -318,6 +318,15 @@ ifaceModsEff ctx =
     pkgs <- pkgTableEff ctx
     ifaceModsWithEff ctx pkgs
 
+-- | 同一份闭包扫描，但不进入 check 阶段的计时标记：codegen 只需要模块输入摘要
+-- （缓存键），不重复承担 `vuna.iface.compute` 的观测口径。
+export ifaceModsWithoutClockEff : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> Eff r (List ClosureMod)
+ifaceModsWithoutClockEff ctx =
+  do
+    pkgs <- pkgTableEff ctx
+    mods0 <- closureModsEff ctx pkgs
+    pure (ifaceModsWithRaw pkgs mods0)
+
 -- | 纯投影：给闭包模块补隐式导入边并算输入摘要。与扫描分离，调用方可以复用
 -- 一次原始扫描，按各上下文的 roots / 包表投影（隐式边只看**该上下文**的闭包）。
 ifaceModsWithRaw : List ClosurePkg -> List ClosureMod -> List ClosureMod

@@ -1,15 +1,16 @@
 # 缓存与精化单元
 
-本页覆盖 vuna 的两类持久状态：取包对象库（`<项目根>/.vuna/packages/`）与编译产生的
-**精化单元**（`<pkg>/.vuna/elab/<pkgKey>/<模块>.elab`），以及命中判定、编译器身份、
+本页覆盖 vuna 的持久状态：取包对象库（`<项目根>/.vuna/packages/`）、编译产生的
+**精化单元**（`<pkg>/.vuna/elab/<pkgKey>/<模块>.elab`）与模块 **IR 单元**
+（`<pkg>/.vuna/ir/<pkgKey>/<模块>.ir`，opt-in），以及命中判定、编译器身份、
 查询图的边界与相关门禁。包构建产物与 build meta 见 [../tooling/packages.md](../tooling/packages.md)；
 接口摘要精化路径的用法见 [pipeline.md](pipeline.md)。
 
 ## 形态
 
 - 取包对象仍是「按输入摘要寻址、存在即命中」。
-- 编译产生的精化单元是**固定路径 + 帧头输入摘要**：路径由包身份与模块名决定，帧头 codec
-  里的输入摘要不匹配即 miss。
+- 编译产生的精化单元 / IR 单元是**固定路径 + 帧头输入摘要**：路径由包身份与模块名决定，
+  帧头 codec 里的输入摘要不匹配即 miss。
 - 进程内另有 `Driver.Graph` 的查询图，只决定「读什么、按什么层、是否复用」；没有会话索引、
   没有依赖快照比较、没有写锁，节点也不单独落盘。
 
@@ -26,11 +27,16 @@
 | 域 | 落盘位置 | 类型 |
 | --- | --- | --- |
 | `elab-unit` | `<pkg>/.vuna/elab/<pkgKey>/<模块名路径>.elab` | `Driver.Iface.ElabUnit` |
+| `ir-unit` | `<pkg>/.vuna/ir/<pkgKey>/<模块名路径>.ir` | `Vuna.Ir.Model.IrUnit` |
 | `pkg-source` | `<项目根>/.vuna/packages/objects/pkg/<64hex>` | `Frontend.Packages.Pkg.PackageFile` 列表 |
 
 准入要求：生产耗时 > 读取耗时、高频路径净省 ≥ 1 s、域名有对应阶段模型类型。
-**中间表示**（`Cst` / `Ast` / `Rast` / `Core` / `Ir` / 效应机器）不建域。
-`addrOf [kind, …]` 的**地址分段**是寻址规则，不是 Store tag 族，不进域名白名单。
+**中间表示**（`Cst` / `Ast` / `Rast` / `Core` / `Ir` / 效应机器）默认不建域；唯一例外是
+模块级 `ir-unit`：它是 codegen 的稳定单元产物（已规范化 binder、与单元顺序无关），不是
+pass 快照。`ir-unit` 目前是 opt-in（`VUNA_IR_CACHE=1`），pack 的默认路径不读也不写它：
+lowering 在 native 产码总耗时里占比很小，实测净收益为负；保留它是为了验证跨进程复用，
+并给后续 native 侧单元复用提供稳定输入。`addrOf [kind, …]` 的**地址分段**是寻址规则，
+不是 Store tag 族，不进域名白名单。
 
 ## 存储布局
 
@@ -46,7 +52,7 @@
 包目录里还有两类按包存放的状态：
 
 - `<pkg>/.output/`：构建产物（见 [../tooling/packages.md](../tooling/packages.md)）；
-- `<pkg>/.vuna/`：包状态。精化单元只有一个域：
+- `<pkg>/.vuna/`：包状态。两个模块产物域：
   - `elab/<pkgKey>/<模块名路径>.elab`：一个模块一个文件（覆盖写），帧头是
     tag `vuna-object 1/elab-unit/<编译器身份摘要>` + codec `elab-unit 1@<输入摘要>`。
     输入摘要 = `ClosureMod.cmAddr`（包身份 / 模块名 / 源摘要 / 包环境 / 直接依赖源摘要）；
@@ -57,6 +63,11 @@
     一个有界前缀（512 字节）就能拿到头，脏模块不必读载荷。
     模块删除 / 改名会在 `elab/` 下留下孤儿文件；它们不会被读取，可直接删除或整体
     `rm -rf <pkg>/.vuna/elab`（只影响命中率，删了重算）。
+  - `ir/<pkgKey>/<模块名路径>.ir`：模块级 `IrUnit`（opt-in）。帧头是
+    tag `vuna-object 1/ir-unit/<编译器身份摘要>` + codec `ir-unit 1@<输入摘要>`；
+    输入摘要 = `irUnitKeyOf`（`ir-unit` 域 + `ClosureMod.cmAddr`）。载荷是
+    `Vuna.Ir.Codec.encodeUnit`，单元已按定义规范化 binder，装配时再重算程序级 SCC
+    并串编号。`VUNA_IR_CACHE=1` 时读写；默认不启用，孤儿文件同样可直接删除。
 
   `VUNA_PKG_STATE=<dir>` 把包状态目录整体重定向（测试 / 只读沙箱；所有包写同一个目录，靠
   `<pkgKey>` 子目录隔离）。固定路径下同名包会互相覆盖：正确性由帧头输入摘要保证，命中率
@@ -237,8 +248,8 @@ tag 则让 `--explain` 能直接区分 `stale:compiler-identity` 与 `stale:inpu
   classes 一致，但 `dtProgDefs` 的规范编码仍有约 130 个定义不同（rig / 元变量解法的
   表示差异）。因此 `build` / `compile` / `pack` 的输入仍走 `dtCheckTargetParts` 全量
   精化，模块装配只发生在 lowering / IR 边界；增量装配继续只服务诊断与接口写回。
-  让 codegen 直接消费模块级 `ElabUnit`、并把 `IrUnit` 落盘复用还需要先把两侧统一到同一份
-  可落盘的 codegen 输入（gh#974）。
+  让 codegen 直接消费模块级 `ElabUnit` 仍是 gh#974 的后续步骤；`IrUnit` 落盘已经可用
+  （opt-in），但 native 侧还没有按单元复用产码，pack 默认不经过它。
 - **warning 可能不完整**：`-W` / `--deny-warnings` 强制本包模块重新精化（依赖包仍复用接口），
   普通 `vuna check` 不显示 warning。
 - **依赖源码变化（含注释）会让依赖方多一次未命中**：依赖身份是
