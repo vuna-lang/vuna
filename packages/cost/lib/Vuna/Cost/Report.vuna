@@ -1,0 +1,449 @@
+-- | 定义的代价报告与差分检查。
+--
+-- 报告粒度是一个顶层定义：`(pkg, module, def)`。分析只做模块内：同模块 helper 会被
+-- 内联，跨模块调用落到代价表或 `⊤`（见 [Vuna.Cost.Analyze]）。基线是排序后的
+-- JSONL，界按结构化单项式编码，读回后直接参与 [Vuna.Cost.Bound] 的偏序比较。
+--
+-- 差分口径：`worse(old, new) = not (new ⪯ old)`；`concrete → ⊤` 是回归。分析预算
+-- 耗尽（`GaveUp "fuel-cap"`）单独报 `COST_FUEL_CAP`，与「未知调用给 ⊤」区分。
+module Vuna.Cost.Report where
+
+import Base
+import Base.Container.HashMap as HashMap
+import Base.Data.List as List
+import Base.Data.String as String
+import Base.Effect.Fs as EffFs
+import Vuna.Json
+import Vunac.Base.Check
+import Vunac.Base.Diagnostic
+import Vunac.Frontend.Ast
+import Vunac.Frontend.Parser
+import Vuna.Cost.Analyze
+import Vuna.Cost.Bound as Bound
+import Vuna.Cost.Solve
+import Vuna.Cost.Table
+import Vuna.Toolkit.SourceScan
+
+-- | 源码分析使用的默认 fuel；与单测的 16 分开，报告需要覆盖更深的表达式。
+export reportFuel : Int
+reportFuel = 32
+
+-- | 一个定义的代价（只含 time 通道；alloc / live 尚未分析）。
+export record DefCost where
+  -- | 包名（由扫描根推导，仅用于展示与定位）。
+  defCostPkg : String
+  -- | 模块名。
+  defCostModule : String
+  -- | 定义名。
+  defCostDef : String
+  -- | time 通道的求解结果。
+  defCostTime : SolveResult
+  -- | 最贵路径（分支序列或链式递归的被调名）；没有递归站点时为空。
+  defCostWitness : Maybe String
+
+-- | 差分发现的三类。
+export data FindingKind(..) : Type where
+  -- | 界变差（含 concrete → ⊤）。
+  CostIncrease : FindingKind
+  -- | 超出预算（预留；当前没有预算输入，不会产生）。
+  CostOverBudget : FindingKind
+  -- | 分析预算耗尽（fuel 用尽），失去证明能力。
+  CostFuelCap : FindingKind
+deriving (Eq, Show)
+
+-- | 发现的稳定文本。
+export findingKindText : FindingKind -> String
+findingKindText CostIncrease = "COST_INCREASE"
+findingKindText CostOverBudget = "COST_OVER_BUDGET"
+findingKindText CostFuelCap = "COST_FUEL_CAP"
+
+-- | 一条差分发现。
+export record Finding where
+  -- | 类别。
+  findingKind : FindingKind
+  -- | 包名。
+  findingPkg : String
+  -- | 模块名。
+  findingModule : String
+  -- | 定义名。
+  findingDef : String
+  -- | 基线的界。
+  findingOld : Bound.Bound
+  -- | 当前的界。
+  findingNew : Bound.Bound
+  -- | 当前最贵路径。
+  findingWitness : Maybe String
+
+-- | 基线 ↔ 当前的比较结果。
+export record CheckReport where
+  -- | 变差或耗尽预算的定义。
+  checkFindings : List Finding
+  -- | 当前有、基线没有的定义。
+  checkMissing : List String
+  -- | 基线有、当前没有的定义。
+  checkStale : List String
+
+-- | 定义键：`module.def`。
+export defCostKey : DefCost -> String
+defCostKey dc = "${dc.defCostModule}.${dc.defCostDef}"
+
+-- | 结果的界；放弃按 `⊤` 处理。
+export resultBound : SolveResult -> Bound.Bound
+resultBound result =
+  case boundOf result of
+    Just bound => bound
+    Nothing => Bound.Top
+
+-- | 两个界的差分：`new` 不 `⪯` `old` 即变差。
+export worse : Bound.Bound -> Bound.Bound -> Bool
+worse old new = not (Bound.leq new old)
+
+-- | 比较基线与当前。
+export deltaOf : List DefCost -> List DefCost -> CheckReport
+deltaOf baseline current =
+  let
+    baselineMap = HashMap.fromList (map (\dc => (defCostKey dc, dc)) baseline)
+    currentMap = HashMap.fromList (map (\dc => (defCostKey dc, dc)) current)
+    missing = filter (\dc => not (HashMap.member (defCostKey dc) baselineMap)) current
+    stale = filter (\dc => not (HashMap.member (defCostKey dc) currentMap)) baseline
+  in CheckReport
+    (mapMaybe (findingFor baselineMap) current)
+    (map defCostKey missing)
+    (map defCostKey stale)
+
+-- | 单个当前定义的发现。
+findingFor : HashMap String DefCost -> DefCost -> Maybe Finding
+findingFor baselineMap dc =
+  case HashMap.lookup (defCostKey dc) baselineMap of
+    Nothing => Nothing
+    Just old =>
+      let
+        oldBound = resultBound old.defCostTime
+        newBound = resultBound dc.defCostTime
+        oldReason = reasonOf old.defCostTime
+        newReason = reasonOf dc.defCostTime
+      in if worse oldBound newBound then
+        if newReason == Just "fuel-cap" && oldReason /= Just "fuel-cap" then
+          Just
+            (Finding CostFuelCap dc.defCostPkg dc.defCostModule dc.defCostDef oldBound newBound dc.defCostWitness)
+        else
+          Just
+            (Finding CostIncrease dc.defCostPkg dc.defCostModule dc.defCostDef oldBound newBound dc.defCostWitness)
+      else
+        Nothing
+
+-- | 是否有失败项。
+export checkFailed : CheckReport -> Bool
+checkFailed report =
+  length report.checkFindings > 0 || length report.checkMissing > 0 || length report.checkStale > 0
+
+-- | 一条发现的文本行。
+export renderFinding : Finding -> String
+renderFinding finding =
+  "${findingKindText finding.findingKind}\t${finding.findingPkg}\t${finding.findingModule}.${finding.findingDef}\t${Bound.render finding.findingOld}\t${Bound.render finding.findingNew}${witnessSuffix finding.findingWitness}"
+
+-- | 内部：最贵路径的文本后缀。
+witnessSuffix : Maybe String -> String
+witnessSuffix Nothing = ""
+witnessSuffix (Just path) = "\twitness=${path}"
+
+-- | 一条定义报告的文本行。
+export renderDefCost : DefCost -> String
+renderDefCost dc =
+  "${dc.defCostPkg}\t${dc.defCostModule}.${dc.defCostDef}\t${renderSolve dc.defCostTime}${witnessSuffix dc.defCostWitness}"
+
+-- | 定义报告的多行文本（调用方已排序）。
+export renderDefCosts : List DefCost -> String
+renderDefCosts costs = join "" (map (\dc => renderDefCost dc ++ "\n") (sortDefCosts costs))
+
+-- | 差分报告的 JSON。
+export checkReportJson : CheckReport -> Json
+checkReportJson report =
+  JObj
+    [("findings", JArr (map findingJson report.checkFindings)), ("missing", JArr (map JStr report.checkMissing)), ("stale", JArr (map JStr report.checkStale))]
+
+-- | 一条发现的 JSON。
+export findingJson : Finding -> Json
+findingJson finding =
+  JObj
+    [("kind", JStr (findingKindText finding.findingKind)), ("pkg", JStr finding.findingPkg), ("module", JStr finding.findingModule), ("def", JStr finding.findingDef), ("old", JStr (Bound.render finding.findingOld)), ("new", JStr (Bound.render finding.findingNew)), ("witness", witnessJson finding.findingWitness)]
+
+-- | 基线文本 → 定义列表；每行一个 JSON 对象。
+export baselineOfText : String -> Check (List DefCost)
+baselineOfText text = baselineLines 1 (String.lines text)
+
+-- | 内部：逐行解析基线。
+baselineLines : Int -> List String -> Check (List DefCost)
+baselineLines _ [] = OkC []
+baselineLines lineNo (line :: rest) =
+  if String.trim line == "" then
+    baselineLines (lineNo + 1) rest
+  else
+    case parseJson line of
+      ErrC e => err "cost baseline: line ${show lineNo}: ${diagText e}"
+      OkC json =>
+        case defCostOfJson json of
+          Nothing => err "cost baseline: line ${show lineNo}: invalid definition record"
+          Just dc =>
+            do
+              more <- baselineLines (lineNo + 1) rest
+              pure (dc :: more)
+
+-- | 分析一个源码文件；没有模块头的文件不产出定义。
+export analyzeModule : Int -> String -> String -> String -> Check (List DefCost)
+analyzeModule fuel pkg path text =
+  case parseSource path text of
+    ErrC e => ErrC e
+    OkC sf =>
+      case sf.sourceFileModDecl of
+        Nothing => OkC []
+        Just md =>
+          let
+            defs = defTableOf sf.sourceFileDecls
+            names = sortBy (\a, b => a <= b) (map firstOf defs.defGroups)
+            analyses = analyzeDeclsFuel fuel sf.sourceFileDecls names
+          in OkC (map (analysisToDefCost pkg md.modDeclName) analyses)
+
+-- | 内部：单个分析结果 → 报告记录。
+analysisToDefCost : String -> String -> Analysis -> DefCost
+analysisToDefCost pkg moduleName analysis =
+  DefCost pkg moduleName analysis.analysisDef analysis.analysisResult (witnessText analysis)
+
+-- | 内部：最贵路径的展示文本。
+witnessText : Analysis -> Maybe String
+witnessText analysis =
+  case analysis.analysisWitness of
+    Just [] =>
+      case analysis.analysisCallees of
+        callee :: _ => Just "${analysis.analysisDef} -> ${callee}"
+        [] => Nothing
+    Just path => Just ("branch=" ++ join "." (map show path))
+    Nothing => Nothing
+
+-- | 递归分析多个扫描根；目录缺失按空处理（[Vuna.Toolkit.SourceScan] 的口径）。
+export analyzeRoots : Member nFs FsOp r => Int -> List String -> Eff r (Check (List DefCost))
+analyzeRoots fuel roots =
+  do
+    checked <- analyzeRootsGo fuel roots
+    pure (fmap sortDefCosts checked)
+
+-- | 内部：按顺序分析各根并拼接。
+analyzeRootsGo : Member nFs FsOp r => Int -> List String -> Eff r (Check (List DefCost))
+analyzeRootsGo _ [] = pure (OkC [])
+analyzeRootsGo fuel (root :: rest) =
+  do
+    here <- analyzeRoot fuel root
+    more <- analyzeRootsGo fuel rest
+    case here of
+      ErrC e => pure (ErrC e)
+      OkC left =>
+        case more of
+          ErrC e => pure (ErrC e)
+          OkC right => pure (OkC (append left right))
+
+-- | 内部：分析一个扫描根。
+analyzeRoot : Member nFs FsOp r => Int -> String -> Eff r (Check (List DefCost))
+analyzeRoot fuel root =
+  do
+    files <- collectVunaFiles root
+    texts <- mapM (\path => fmap (\text => (path, text)) (fsReadFile path)) files
+    pure (analyzeTexts fuel (pkgOfRoot root) texts)
+
+-- | 内部：分析读入的文件列表。
+analyzeTexts : Int -> String -> List (String, String) -> Check (List DefCost)
+analyzeTexts _ _ [] = OkC []
+analyzeTexts fuel pkg ((path, text) :: rest) =
+  do
+    here <- analyzeModule fuel pkg path text
+    more <- analyzeTexts fuel pkg rest
+    pure (append here more)
+
+-- | 内部：扫描根的包名：`<pkg>/lib` 取 `<pkg>`，否则取目录名。
+pkgOfRoot : String -> String
+pkgOfRoot root =
+  case reverse (filter (\part => part /= "") (String.split "/" root)) of
+    last :: parent :: _ => if last == "lib" then parent else last
+    [last] => last
+    [] => root
+
+-- | 内部：按 `module.def` 排序。
+sortDefCosts : List DefCost -> List DefCost
+sortDefCosts costs = sortBy (\a, b => defCostKey a <= defCostKey b) costs
+
+-- ---------------------------------------------------------------
+-- JSON 编码
+-- ---------------------------------------------------------------
+
+-- | 定义列表的 JSONL；每条一行，按 `module.def` 排序。
+export renderJsonl : List DefCost -> String
+renderJsonl costs =
+  String.join "" (map (\dc => renderJson (defCostJson dc) ++ "\n") (sortDefCosts costs))
+
+-- | 单个定义的 JSON。
+export defCostJson : DefCost -> Json
+defCostJson dc =
+  let
+    base =
+      [
+        ("pkg", JStr dc.defCostPkg),
+        ("module", JStr dc.defCostModule),
+        ("def", JStr dc.defCostDef),
+        ("vars", JArr (map JStr (varsOf (resultBound dc.defCostTime)))),
+        ("monos", JObj [("time", boundJson (resultBound dc.defCostTime)), ("alloc", JNull)]),
+        ("witness", witnessJson dc.defCostWitness)
+      ]
+  in case reasonOf dc.defCostTime of
+    Just reason => JObj (append base [("reason", JStr reason)])
+    Nothing => JObj base
+
+-- | 界 → JSON：`"top"` 或单项式数组；每个幂次是 `[origin, metric, exponent, log]`。
+export boundJson : Bound.Bound -> Json
+boundJson bound =
+  case Bound.normalize bound of
+    Bound.Top => JStr "top"
+    Bound.Monos monos => JArr (map monoJson monos)
+
+-- | 内部：单个单项式。
+monoJson : Bound.Mono -> Json
+monoJson (Bound.Mono powers) = JArr (map powerJson powers)
+
+-- | 内部：单个符号幂。
+powerJson : Bound.SymPower -> Json
+powerJson p =
+  JArr
+    [JStr (originTag p.powerSymbol.symbolOrigin), JStr (metricTag p.powerSymbol.symbolMetric), JNum p.powerExponent, JNum p.powerLog]
+
+-- | 内部：变量来源的稳定标签（同时用于解码）。
+originTag : Bound.Origin -> String
+originTag (Bound.Param i) = "p${show i}"
+originTag (Bound.Iter name) = "iter:${name}"
+originTag (Bound.Fuel i) = "fuel${show i}"
+
+-- | 内部：计量单位的稳定标签。
+metricTag : Bound.Metric -> String
+metricTag Bound.Elem = "elem"
+metricTag Bound.Bytes = "bytes"
+metricTag Bound.Nodes = "nodes"
+metricTag Bound.Units = "units"
+
+-- | 内部：最贵路径。
+witnessJson : Maybe String -> Json
+witnessJson Nothing = JNull
+witnessJson (Just path) = JStr path
+
+-- | 界里出现的变量名（`n/m/k/...`），按字典序去重。
+varsOf : Bound.Bound -> List String
+varsOf bound =
+  case Bound.normalize bound of
+    Bound.Top => []
+    Bound.Monos monos => List.nubNames (sortBy (\a, b => a <= b) (concatMap monoVars monos))
+
+-- | 内部：一个单项式的变量名。
+monoVars : Bound.Mono -> List String
+monoVars (Bound.Mono powers) = map powerVar powers
+
+-- | 内部：单个幂次的变量名。
+powerVar : Bound.SymPower -> String
+powerVar p = originDisplay p.powerSymbol.symbolOrigin
+
+-- | 内部：变量来源的展示名，与 [Vuna.Cost.Bound.render] 一致。
+originDisplay : Bound.Origin -> String
+originDisplay (Bound.Param 0) = "n"
+originDisplay (Bound.Param 1) = "m"
+originDisplay (Bound.Param 2) = "k"
+originDisplay (Bound.Param i) = "p${show i}"
+originDisplay (Bound.Iter name) = name
+originDisplay (Bound.Fuel i) = "fuel${show i}"
+
+-- ---------------------------------------------------------------
+-- JSON 解码
+-- ---------------------------------------------------------------
+
+-- | 单个定义的 JSON → 记录；字段缺失或形状不对给 `Nothing`。
+export defCostOfJson : Json -> Maybe DefCost
+defCostOfJson json =
+  let
+    jsonReason =
+      case jsonGet "reason" json of
+        Just (JStr value) => Just (Just value)
+        _ => Just Nothing
+    jsonWitness =
+      case jsonGet "witness" json of
+        Just (JStr value) => Just (Just value)
+        _ => Just Nothing
+  in do
+    pkg <- jsonGet "pkg" json >>= jsonAsStr
+    mod <- jsonGet "module" json >>= jsonAsStr
+    def <- jsonGet "def" json >>= jsonAsStr
+    timeJson <- jsonGetIn ["monos", "time"] json
+    timeBound <- boundOfJson timeJson
+    reason <- jsonReason
+    witness <- jsonWitness
+    let
+      time =
+        case reason of
+          Just value => GaveUp value
+          Nothing => Solved timeBound
+    pure (DefCost pkg mod def time witness)
+
+-- | JSON → 界。
+export boundOfJson : Json -> Maybe Bound.Bound
+boundOfJson (JStr "top") = Just Bound.Top
+boundOfJson (JArr monos) = fmap Bound.Monos (traverseMaybe monoOfJson monos)
+boundOfJson _ = Nothing
+
+-- | 内部：单项式解码。
+monoOfJson : Json -> Maybe Bound.Mono
+monoOfJson (JArr powers) = fmap Bound.Mono (traverseMaybe powerOfJson powers)
+monoOfJson _ = Nothing
+
+-- | 内部：符号幂解码。
+powerOfJson : Json -> Maybe Bound.SymPower
+powerOfJson (JArr [p1, p2, p3, p4]) =
+  case p1 of
+    JStr origin =>
+      case p2 of
+        JStr metricName =>
+          case p3 of
+            JNum exponent =>
+              case p4 of
+                JNum logPower =>
+                  do
+                    symbolOrigin' <- originOfTag origin
+                    symbolMetric' <- metricOfTag metricName
+                    pure
+                      (Bound.SymPower (Bound.Symbol symbolOrigin' symbolMetric') exponent logPower)
+                _ => Nothing
+            _ => Nothing
+        _ => Nothing
+    _ => Nothing
+powerOfJson _ = Nothing
+
+-- | 内部：标签 → 变量来源。
+originOfTag : String -> Maybe Bound.Origin
+originOfTag tag =
+  if startsWith "iter:" tag then
+    Just (Bound.Iter (substring 5 (byteLength tag - 5) tag))
+  else if startsWith "fuel" tag then
+    fmap Bound.Fuel (String.parseInt (substring 4 (byteLength tag - 4) tag))
+  else if startsWith "p" tag then
+    fmap Bound.Param (String.parseInt (substring 1 (byteLength tag - 1) tag))
+  else
+    Nothing
+
+-- | 内部：标签 → 计量单位。
+metricOfTag : String -> Maybe Bound.Metric
+metricOfTag "elem" = Just Bound.Elem
+metricOfTag "bytes" = Just Bound.Bytes
+metricOfTag "nodes" = Just Bound.Nodes
+metricOfTag "units" = Just Bound.Units
+metricOfTag _ = Nothing
+
+-- | 内部：`Maybe` 版 traverse。
+traverseMaybe : (a -> Maybe b) -> List a -> Maybe (List b)
+traverseMaybe _ [] = Just []
+traverseMaybe f (x :: rest) =
+  do
+    head <- f x
+    tail <- traverseMaybe f rest
+    pure (head :: tail)

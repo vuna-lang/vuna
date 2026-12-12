@@ -1,0 +1,8 @@
+module CostFixture where
+
+import Base
+
+-- | 等价于把常数查找换成逐项线性扫描。
+scan : List Int -> Int
+scan [] = 0
+scan (_ :: rest) = 1 + scan rest

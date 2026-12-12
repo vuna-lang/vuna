@@ -48,6 +48,8 @@ export record Analysis where
   analysisResult : SolveResult
   -- | 最贵路径（分支选择序列）。
   analysisWitness : Maybe (List Int)
+  -- | 递归站点上的被调名（去重、排序）；链式递归没有分支路径时用它做见证。
+  analysisCallees : List String
 
 -- | 构造定义表。
 export defTableOf : List Decl -> DefTable
@@ -82,8 +84,10 @@ lookupCallback ((n, i) :: rest) name = if n == name then Just i else lookupCallb
 -- ---------------------------------------------------------------
 -- CostTerm 组合
 -- ---------------------------------------------------------------
--- | 和式：任一回调项优先保留（回调为未知加项，保守）。
+-- | 和式：预算耗尽优先保留，其次是回调洞（两者都是未知加项，保守）。
 export sumTerm : CostTerm -> CostTerm -> CostTerm
+sumTerm CtFuel _ = CtFuel
+sumTerm _ CtFuel = CtFuel
 sumTerm (CtBound a) (CtBound b) = CtBound (sumBound a b)
 sumTerm (CtCallback i) _ = CtCallback i
 sumTerm _ (CtCallback i) = CtCallback i
@@ -107,10 +111,11 @@ termBound : SolveResult -> Bound
 termBound (Solved b) = b
 termBound (GaveUp _) = Top
 
--- | CostTerm → Bound；回调项给 ⊤。
+-- | CostTerm → Bound；回调项与预算耗尽都给 ⊤。
 export costTermBound : CostTerm -> Bound
 costTermBound (CtBound b) = b
 costTermBound (CtCallback _) = Top
+costTermBound CtFuel = Top
 
 -- ---------------------------------------------------------------
 -- 表实例化
@@ -199,7 +204,7 @@ costOfExpr env expr = costOfExprFuel env env.anFuel expr
 costOfExprFuel : AnalyzeEnv -> Int -> Expr -> CostTerm
 costOfExprFuel env fuel expr =
   if fuel <= 0 then
-    CtBound Top
+    CtFuel
   else
     case expr of
       EVar _ _ => CtBound one
@@ -248,6 +253,7 @@ entryCost : AnalyzeEnv -> Int -> CostEntry -> List Expr -> CostTerm
 entryCost env fuel entry args =
   case entry.entryTime of
     CtBound bound => CtBound (instantiateBound env.anSizes args bound)
+    CtFuel => CtFuel
     CtCallback i =>
       case List.nth i args of
         Nothing => CtBound Top
@@ -258,6 +264,7 @@ entryCost env fuel entry args =
                 iter = iterationBound entry env.anSizes args
               in CtBound (mul iter cb)
             CtCallback j => CtCallback j
+            CtFuel => CtFuel
 
 -- | 内部：回调实参的代价。
 callbackCost : AnalyzeEnv -> Int -> Expr -> CostTerm
@@ -275,7 +282,7 @@ callbackCost _ _ _ = CtBound Top
 costOfDef : AnalyzeEnv -> Int -> String -> CostTerm
 costOfDef env fuel name =
   if fuel <= 0 then
-    CtBound Top
+    CtFuel
   else
     case lookupDef env.anDefs name of
       Nothing => CtBound Top
@@ -285,7 +292,9 @@ costOfDef env fuel name =
           (pats, _body) :: _ =>
             let
               sub = AnalyzeEnv env.anDefs [name] env.anTable [] (paramEnvOf pats) (fuel - 1)
-            in CtBound (termBound (solveDef sub (fuel - 1) name))
+            in case solveDef sub (fuel - 1) name of
+              GaveUp "fuel-cap" => CtFuel
+              result => CtBound (termBound result)
 
 -- | 内部：`case` 分支的代价。
 maxAltsCost : AnalyzeEnv -> Int -> List Alt -> CostTerm
@@ -377,6 +386,7 @@ solveDef env fuel name =
             flags = flagsOf sites calls
           in solve (Recurrence base calls flags)
         CtCallback _ => GaveUp "callback-bound"
+        CtFuel => GaveUp "fuel-cap"
 
 -- | 内部：一个子句的每层代价。
 clauseCost : AnalyzeEnv -> Int -> String -> (List Pat, Expr) -> CostTerm
@@ -493,12 +503,16 @@ memPath : List Int -> List (List Int) -> Bool
 memPath _ [] = False
 memPath k (x :: rest) = if k == x then True else memPath k rest
 
--- | 分析一个模块的全部（或指定）定义。
+-- | 分析一个模块的全部（或指定）定义，使用默认 fuel。
 export analyzeDecls : List Decl -> List String -> List Analysis
-analyzeDecls decls names =
+analyzeDecls decls names = analyzeDeclsFuel 16 decls names
+
+-- | 用指定 fuel 分析一个模块的定义；耗尽预算的定义给 `GaveUp "fuel-cap"`。
+export analyzeDeclsFuel : Int -> List Decl -> List String -> List Analysis
+analyzeDeclsFuel fuel decls names =
   let
     defs = defTableOf decls
-    baseEnv = AnalyzeEnv defs [] baseEntries [] emptySizeEnv 16
+    baseEnv = AnalyzeEnv defs [] baseEntries [] emptySizeEnv fuel
   in map (\name => analyzeDef baseEnv name) names
 
 -- | 分析单个定义。
@@ -513,4 +527,8 @@ analyzeDef env name =
         env.anDefs.defProjs
         (HashMap.fromList env.anDefs.defGroups)
         (HashMap.fromList [])
-  in Analysis name result (branchWitness (map (siteCall env) sites))
+  in Analysis
+    name
+    result
+    (branchWitness (map (siteCall env) sites))
+    (List.nubNames (sortBy (\a, b => a <= b) (map Visit.siteCallee sites)))
