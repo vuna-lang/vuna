@@ -223,7 +223,7 @@ genSection root =
     fresh <- runDevIn root "errors" "errors" ["gen", errroot]
     Command.checkObs fresh [EExit 0]
     errors <- readText "${errroot}/docs/.generated/errors.md"
-    Command.checkObs (textObs errors) [EContains "TC_"]
+    Command.checkObs (textObs errors) [EContains "TC_", EContains "TOOL_Error"]
 
 -- ---------------------------------------------------------------
 -- 5) test / lint
