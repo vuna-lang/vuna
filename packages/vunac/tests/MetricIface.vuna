@@ -1,0 +1,99 @@
+-- | base 容器的 metric 事实必须跨包可见：消费方从 `ElabUnit.euPrepared` 读到的
+-- | `DMetric` 与声明处一致（构建块不允许把度量留在源码里）。
+-- |
+-- | 直接按落盘帧自证读取：测试进程不是产生该帧的编译器，帧 tag 里的编译器身份不能用
+-- | 消费方的 `envExecPath` 重算；用帧头自带的 tag / codec 校验载荷即可。
+module MetricIface where
+
+import Base
+import Base.Effect.Clock as EffClock
+import Base.Effect.Env as EffEnv
+import Base.Effect.Fs as EffFs
+import Base.Effect.Process as EffProcess
+import Vunac.Base.Check
+import Vunac.Base.Store
+import Vunac.Driver.Compile
+import Vunac.Driver.Compile.IfaceStore
+import Vunac.Driver.Iface
+import Vunac.Frontend.Ast
+import Vunac.Frontend.Packages.Pkg
+import Vunac.Loader.ClosureGraph
+import Test.Case
+import Test.Env
+import Test.Expect
+import Support.CompilerKit
+
+-- | @name metric-iface/tree-map-count
+export case_metric_iface_tree_map_count : Test.Case.TestFn
+case_metric_iface_tree_map_count =
+  do
+    env <- askEnv
+    res <-
+      CompilerKit.withPkgCheck (
+          \_ctx =>
+            do
+              baseR <- contextForDir env.envBase
+              case baseR of
+                ErrC e => pure (ErrC e)
+                OkC baseCtx =>
+                  do
+                    mods <- ifaceModsEff baseCtx
+                    let treeMapMods = filter (\m => modNameOf m == "Base.Container.TreeMap") mods
+                    case treeMapMods of
+                      [] => pure (OkC [])
+                      m :: _ => readIfaceUnit baseCtx m
+        )
+    case res of
+      ErrC e => check (expectTrue "tree-map-count" False (diagText e))
+      OkC units => check (expectTrue "tree-map-count" (anyHasTreeMapCount units) (missingText units))
+
+-- | 读一个模块的落盘精化单元：帧头自证 + 约定编码解码。
+readIfaceUnit : PackageContext -> ClosureMod -> Eff [FsOp, EnvOp, ProcessOp, ClockOp] (Check (List ElabUnit))
+readIfaceUnit ctx m =
+  do
+    path <- elabUnitPathEff ctx m
+    hdrR <- storeReadHeaderEff path
+    case hdrR of
+      Nothing => pure (OkC [])
+      Just hdr =>
+        do
+          raw <- fsReadFile path
+          pure (
+              case storeDecode (headerTag hdr) (headerCodec hdr) raw of
+                Nothing => OkC []
+                Just payload =>
+                  case decElabUnitComplete payload of
+                    Nothing => OkC []
+                    Just unit => OkC [unit]
+            )
+
+headerTag : Header -> String
+headerTag h = h.hTag
+
+headerCodec : Header -> String
+headerCodec h = h.hCodec
+
+-- | 任一精化单元带度量。
+anyHasTreeMapCount : List ElabUnit -> Bool
+anyHasTreeMapCount [] = False
+anyHasTreeMapCount (unit :: rest) = if hasTreeMapCount unit then True else anyHasTreeMapCount rest
+
+-- | 该精化单元是否带 `metric TreeMap = field treeMapCount`。
+hasTreeMapCount : ElabUnit -> Bool
+hasTreeMapCount unit = anyIsTreeMapCount (euPreparedOf unit)
+
+anyIsTreeMapCount : List Decl -> Bool
+anyIsTreeMapCount [] = False
+anyIsTreeMapCount (decl :: rest) = if isTreeMapCount decl then True else anyIsTreeMapCount rest
+
+-- | 精化后的目标名带模块限定（`Base.Container.TreeMap.TreeMap`），两种形态都接受。
+isTreeMapCount : Decl -> Bool
+isTreeMapCount (DMetric name (MetricField field) _) =
+  (name == "TreeMap" || endsWith ".TreeMap" name) && field == "treeMapCount"
+isTreeMapCount _ = False
+
+-- | 失败时的可读原因。
+missingText : List ElabUnit -> String
+missingText [] = "Base.Container.TreeMap iface not found or not decodable"
+missingText units =
+  "iface has no `metric TreeMap = field treeMapCount`: ${join ", " (map euNameOf units)}"
