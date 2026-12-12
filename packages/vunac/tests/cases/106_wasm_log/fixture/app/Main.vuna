@@ -1,0 +1,16 @@
+import Base
+import Lib.A as A
+import Lib.AB as AB
+
+main : Int
+main =
+  let
+    _ = log! "error" "E line"
+    _ = log! "warn" "W line"
+    _ = log! "info" "I line"
+    _ = log! "debug" "D line"
+    _ = log! "trace" "T line"
+    _ = log! "warn" "q:\" b:\\ n:\n t:\t"
+    _ = A.aLog
+    _ = AB.abLog
+  in 0
