@@ -1,0 +1,67 @@
+# base 导出类型里没有显式 metric 的清单（`checks/vuna-cost-table.sh` 覆盖门禁）。
+#
+# 列：type<TAB>module<TAB>reason
+# 覆盖门禁要求每个 base 导出 data/record/newtype 恰好落在这里或 `vuna-cost-metrics.tsv`。
+# 新增 / 改名 base 类型必须同步这张表，否则门禁失败。
+#
+# reason 取值：
+#   default-struct          data/record 的默认结构度量就是想要的尺寸
+#   inherit                 newtype 继承内层类型的度量
+#   effect-op               效应操作 GADT，不是可度量尺寸的数据
+#   effect-internal         效应处理器的内部表示
+#   error-payload           诊断 / 错误载荷
+#   runtime-representation  容器的内部节点表示；容器度量看计数字段
+#   runtime-value           宿主交互的返回数据
+#   opaque                  分析器按 ⊤ 处理
+ChildReadResult	Base.Effect.Process	runtime-value
+Cleanup	Base.Effect.Core	effect-internal
+ClockOp	Base.Effect.Clock	effect-op
+ConsoleOp	Base.Effect.Console	effect-op
+Control	Base.Effect.Core	effect-internal
+Ctx	Base.Effect.Core	effect-internal
+Cursor	Base.Effect.Cursor	opaque
+EffSig	Base.Effect.Core	effect-internal
+EnvOp	Base.Effect.Env	effect-op
+Error	Base.Effect.Pure.Error	error-payload
+ErrorOp	Base.Effect.Error	effect-op
+ExnOp	Base.Effect.ScopedError	effect-op
+Frame	Base.Effect.Core	effect-internal
+FsError	Base.Effect.Fs	error-payload
+FsErrorOp	Base.Effect.Fs	effect-op
+FsOp	Base.Effect.Fs	effect-op
+Hamt	Base.Container.HashMap	runtime-representation
+HashSet	Base.Container.HashSet	inherit
+Heap	Base.Container.PriorityQueue	runtime-representation
+Maybe	Base.Data.Maybe	default-struct
+MSt	Base.Effect.Core	effect-internal
+MutArray	Base.Container.MutArray	inherit
+MutBuffer	Base.Container.MutBuffer	inherit
+MutDynArray	Base.Container.MutDynArray	inherit
+MutOp	Base.Effect.MutOp	effect-op
+MutRef	Base.Container.MutRef	inherit
+MutVec	Base.Container.MutVec	inherit
+ProcessError	Base.Effect.Process	error-payload
+ProcessErrorOp	Base.Effect.Process	effect-op
+ProcessOp	Base.Effect.Process	effect-op
+Reader	Base.Effect.Pure.Reader	effect-internal
+ReaderOp	Base.Effect.Reader	effect-op
+Rest	Base.Effect.Core	effect-internal
+Result	Base.Data.Result	default-struct
+Scope	Base.Container.Scope	effect-internal
+Scoped	Base.Effect.Core	effect-internal
+State	Base.Effect.Pure.State	effect-internal
+StateOp	Base.Effect.State	effect-op
+StdinOp	Base.Effect.Stdin	effect-op
+Stream	Base.Data.Stream	opaque
+StreamStep	Base.Data.Stream	opaque
+Tree	Base.Container.TreeMap	runtime-representation
+TreeSet	Base.Container.TreeSet	inherit
+TtyOp	Base.Effect.Tty	effect-op
+Tuple2	Base.Data.Tuple	default-struct
+Tuple3	Base.Data.Tuple	default-struct
+Tuple4	Base.Data.Tuple	default-struct
+Tuple5	Base.Data.Tuple	default-struct
+Tuple6	Base.Data.Tuple	default-struct
+Tuple7	Base.Data.Tuple	default-struct
+Tuple8	Base.Data.Tuple	default-struct
+Obj	Base.Effect.Core	opaque

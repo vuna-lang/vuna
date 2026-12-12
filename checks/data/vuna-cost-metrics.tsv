@@ -1,0 +1,15 @@
+# base 容器度量表（`checks/vuna-cost-table.sh` 的唯一数据源）。
+#
+# 列：type<TAB>module<TAB>form<TAB>probe<TAB>source<TAB>note
+#   form   = `field f` / `sum f g` / `size` / `size:<accessor>` / `index:<accessor>`
+#   probe  = `checks/fixtures/vuna-cost-probe` 里的探针名
+#   source = `decl`（base 内的 metric 声明）或 `builtin`（Core 原语，由分析器原生建模）
+#
+# `field` / `sum` 必须带探针；探针在 N/2N/4N 上实测，低估 FAIL、高估 WARN。
+TreeMap	Base.Container.TreeMap	field treeMapCount	tree_map	decl	条目数，不是树高
+Queue	Base.Container.Queue	sum queueFront queueBack	queue	decl	front 与 back 的长度之和
+PriorityQueue	Base.Container.PriorityQueue	field priorityQueueCount	priority_queue	decl	条目数，不是堆节点数
+HashMap	Base.Container.HashMap	size	hash_map	decl	条目数，不是 HAMT 节点数
+String	Core	size:byteLength	string_bytes	builtin	UTF-8 字节长度
+Array	Core	size:length	array_length	builtin	元素个数
+Vec	Core	index:vlen	vec_index	builtin	类型索引 n
