@@ -924,6 +924,7 @@ trapAppendSlot slot =
     IMov (OpReg R13) (OpReg Rax)
   ]
 
+-- | 十进制的寄存器值接到当前行。
 trapDecReg : Reg -> List Instr
 trapDecReg r =
   [
@@ -933,6 +934,7 @@ trapDecReg r =
     IMov (OpReg R13) (OpReg Rax)
   ]
 
+-- | 十进制的 `.bss` 读数接到当前行。
 trapDecLabel : String -> List Instr
 trapDecLabel label =
   [
@@ -942,6 +944,7 @@ trapDecLabel label =
     IMov (OpReg R13) (OpReg Rax)
   ]
 
+-- | 十进制的帧槽值接到当前行。
 trapDecSlot : Int -> List Instr
 trapDecSlot slot =
   [
@@ -951,6 +954,7 @@ trapDecSlot slot =
     IMov (OpReg R13) (OpReg Rax)
   ]
 
+-- | 十六进制的帧槽值接到当前行。
 trapHexSlot : Int -> List Instr
 trapHexSlot slot =
   [
@@ -960,6 +964,7 @@ trapHexSlot slot =
     IMov (OpReg R13) (OpReg Rax)
   ]
 
+-- | 写当前行并把行尾复位到缓冲起点。
 trapEndLine : List Instr
 trapEndLine =
   [
@@ -969,12 +974,14 @@ trapEndLine =
     IMov (OpReg R13) (OpReg R12)
   ]
 
+-- | 按位追加一个 flag 名（`slot` 里是 header 的 flag 位）。
 trapFlag : Int -> Int -> String -> String -> List Instr
 trapFlag slot bit label skip =
   append
     [IMov (OpReg R10) (OpMem Rbp (nativeSlotOff slot)), IBinReg "and" R10 (OpImm bit), ITest R10 R10, IJcc "jz" skip]
     (append (trapAppend label) [ILabel skip])
 
+-- | 同 `trapDecSlot`，值在 `r14` 指向的记录里。
 trapDecMem : Int -> List Instr
 trapDecMem off =
   [
@@ -984,6 +991,7 @@ trapDecMem off =
     IMov (OpReg R13) (OpReg Rax)
   ]
 
+-- | 同 `trapDecMem`，十六进制。
 trapHexMem : Int -> List Instr
 trapHexMem off =
   [

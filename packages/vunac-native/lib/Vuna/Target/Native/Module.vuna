@@ -481,6 +481,7 @@ moduleKeyOf name = join "." (modulePathOf name)
 modulePools : List IrDef -> List (String, List (String, String))
 modulePools defs = modulePoolsOf nativeStringsOfDef nativeStrLitLabel defs
 
+-- | 字面量池的本模块条目：IR 里出现的字符串，加上含 `IrCase` 的定义名（供 case 兜底报告）。
 nativeStringsOfDef : IrDef -> List String
 nativeStringsOfDef d =
   let
@@ -489,9 +490,11 @@ nativeStringsOfDef d =
     Just body => if hasCaseIn body then (irDefName d ++ strPack [0]) :: lits else lits
     Nothing => lits
 
+-- | 定义体（含嵌套 lambda / case 臂）里是否还有 `IrCase`。
 hasCaseIn : Ir -> Bool
 hasCaseIn ir = hasCaseGo (irSize ir + 1) ir
 
+-- | 带 fuel 的 `hasCaseIn`：`irChildren` 不是结构子项，终止性靠 fuel 递减。
 hasCaseGo : Int -> Ir -> Bool
 hasCaseGo fuel ir =
   if fuel <= 0 then
@@ -501,6 +504,7 @@ hasCaseGo fuel ir =
       IrCase _ _ _ _ => True
       _ => hasCaseList (fuel - 1) (irChildren ir)
 
+-- | 同 `hasCaseGo` 的列表遍历。
 hasCaseList : Int -> List Ir -> Bool
 hasCaseList _ [] = False
 hasCaseList fuel (x :: rest) = if hasCaseGo (fuel - 1) x then True else hasCaseList (fuel - 1) rest
