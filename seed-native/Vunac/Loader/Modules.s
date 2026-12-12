@@ -1984,7 +1984,7 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_entriesByName:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-16]
   mov rdx, [rbp-24]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9369
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9429
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -2097,7 +2097,7 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_exportIndexOfGo:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9379
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9439
   .L166:
   test rbx, rbx
   jne .L168
@@ -2136,7 +2136,7 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_exportIndexOf:
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-32]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9351
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9411
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-24]
   mov rsi, rax
@@ -2157,7 +2157,7 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_moduleExportIdxOpt:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-24]
   mov rdx, [rbp-16]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9369
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9429
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -3353,7 +3353,7 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_unifyEntryPairs:
   mov rax, rdx
   mov qword ptr [rbp-136], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9359
+  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9419
   mov qword ptr [rbp-144], rax
   mov rdi, rax
   call vuna_Vunac_x46_Loader_x46_Modules_x46__joinNames
@@ -5358,14 +5358,14 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_moduleTblOf:
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-56]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9351
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9411
   mov qword ptr [rbp-72], rax
   mov rdi, [rbp-24]
   mov rsi, [rbp-48]
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9349
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9409
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_walkNamespaceIndexInFuel
 vuna_Vunac_x46_Loader_x46_Modules_x46_walkNamespaceIndexInFuel:
   push rbx
@@ -5392,7 +5392,7 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_walkNamespaceIndexInFuel:
   mov rsi, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rdx, [rbp-24]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9369
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9429
   mov qword ptr [rbp-48], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -5577,7 +5577,7 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_resolvePathModuleIn:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, rax
   mov rdx, [rbp-16]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9369
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9429
   mov qword ptr [rbp-56], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -5647,7 +5647,7 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_resolveModuleNameIn:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-24]
   mov rdx, [rbp-16]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9369
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9429
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -5725,7 +5725,7 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_findModuleIn:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-24]
   mov rdx, [rbp-16]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9369
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9429
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -5787,7 +5787,7 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_findModuleIn:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9369
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9429
   .L382:
   test rbx, rbx
   jne .L384

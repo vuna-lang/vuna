@@ -3121,7 +3121,7 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_emptyDeclBlock:
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-32]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9351
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9411
   mov qword ptr [rbp-48], rax
   mov rax, 0
   mov qword ptr [rbp-56], rax
@@ -3250,7 +3250,7 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_dbOpenAt:
   mov rdi, [rbp-40]
   mov rsi, [rbp-48]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9380
+  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9440
   test rax, rax
   je .L105
   mov rax, [rbp-32]
@@ -3274,7 +3274,7 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_dbOpenAt:
   mov rsi, [rbp-88]
   mov rdx, [rbp-96]
   mov rcx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9379
+  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9439
   .L106:
   mov qword ptr [rbp-120], rax
   mov rax, [rbp-16]
@@ -3926,7 +3926,7 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_reopenDiag:
   mov rdi, [rbp-40]
   mov rsi, [rbp-48]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9369
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9429
   mov qword ptr [rbp-72], rax
   mov rdx, rax
   mov rax, [rdx]

@@ -50,6 +50,7 @@ Vuna/Target/Native/DirectEffect.s
 Vuna/Target/Native/Gc.s
 Vuna/Target/Native/Inline.s
 Vuna/Target/Native/Live.s
+Vuna/Target/Native/LogRuntime.s
 Vuna/Target/Native/Model.s
 Vuna/Target/Native/Module.s
 Vuna/Target/Native/ObsRuntime.s

@@ -53,34 +53,34 @@
   .ascii "Base.Container.HashMap.size\000"
 .Llit_16:
   .quad 39
-  .ascii "Base.Container.HashMap.insertAll$s9349\000"
+  .ascii "Base.Container.HashMap.insertAll$s9409\000"
 .Llit_17:
   .quad 38
-  .ascii "Base.Container.HashMap.fromList$s9351\000"
+  .ascii "Base.Container.HashMap.fromList$s9411\000"
 .Llit_18:
   .quad 36
-  .ascii "Base.Container.HashMap.lookup$s9352\000"
+  .ascii "Base.Container.HashMap.lookup$s9412\000"
 .Llit_19:
   .quad 38
-  .ascii "Base.Container.HashMap.fromList$s9353\000"
+  .ascii "Base.Container.HashMap.fromList$s9413\000"
 .Llit_20:
   .quad 36
-  .ascii "Base.Container.HashMap.insert$s9354\000"
+  .ascii "Base.Container.HashMap.insert$s9414\000"
 .Llit_21:
   .quad 36
-  .ascii "Base.Container.HashMap.lookup$s9369\000"
+  .ascii "Base.Container.HashMap.lookup$s9429\000"
 .Llit_22:
   .quad 36
-  .ascii "Base.Container.HashMap.insert$s9379\000"
+  .ascii "Base.Container.HashMap.insert$s9439\000"
 .Llit_23:
   .quad 36
-  .ascii "Base.Container.HashMap.member$s9380\000"
+  .ascii "Base.Container.HashMap.member$s9440\000"
 .Llit_24:
   .quad 36
-  .ascii "Base.Container.HashMap.member$s9383\000"
+  .ascii "Base.Container.HashMap.member$s9443\000"
 .Llit_25:
   .quad 39
-  .ascii "Base.Container.HashMap.insertAll$s9387\000"
+  .ascii "Base.Container.HashMap.insertAll$s9447\000"
 .section .text
 .globl vuna_Base_x46_Container_x46_HashMap_x46__smallLimit
 vuna_Base_x46_Container_x46_HashMap_x46__smallLimit:
@@ -4221,7 +4221,7 @@ vuna_Base_x46_Container_x46_HashMap_x46_ofNames:
   mov rax, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov qword ptr [rbp-24], rax
   mov rdi, [rbp-16]
-  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9350
+  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9410
   mov qword ptr [rbp-32], rax
   mov rax, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov qword ptr [rbp-40], rax
@@ -4229,14 +4229,14 @@ vuna_Base_x46_Container_x46_HashMap_x46_ofNames:
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-40]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9351
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9411
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-24]
   mov rsi, [rbp-32]
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9349
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9409
 .globl vuna_Base_x46_Container_x46_HashMap_x46__toListFuel_lam213
 vuna_Base_x46_Container_x46_HashMap_x46__toListFuel_lam213:
   push rbp
@@ -4745,8 +4745,8 @@ vuna_gv_Base_x46_Container_x46_HashMap_x46_insert:
   mov rcx, r8
   mov r8, r9
   jmp vuna_Base_x46_Container_x46_HashMap_x46_insert
-.globl vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9349
-vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9349:
+.globl vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9409
+vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9409:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -4786,7 +4786,7 @@ vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9349:
   mov rdx, [rbp-88]
   mov rcx, [rbp-32]
   mov qword ptr [rbp-32], 0
-  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9379
+  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9439
   mov qword ptr [rbp-32], rax
   mov rax, [rbp-96]
   mov qword ptr [rbp-16], rax
@@ -4810,8 +4810,8 @@ vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9349:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9351
-vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9351:
+.globl vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9411
+vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9411:
   push rbx
   sub rsp, 8
   push rbp
@@ -4858,7 +4858,7 @@ vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9351:
   mov qword ptr [rbp-16], 0
   mov rsi, [rbp-56]
   mov qword ptr [rbp-56], 0
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9351
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9411
   mov qword ptr [rbp-112], rax
   mov rdi, [rbp-88]
   mov qword ptr [rbp-88], 0
@@ -4871,7 +4871,7 @@ vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9351:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9379
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9439
   .L256:
   test rbx, rbx
   jne .L258
@@ -4906,8 +4906,8 @@ vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9351:
   add rsp, 8
   pop rbx
   ret
-.globl vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9352
-vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9352:
+.globl vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9412
+vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9412:
   push rbx
   sub rsp, 8
   push rbp
@@ -4983,8 +4983,8 @@ vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9352:
   add rsp, 8
   pop rbx
   ret
-.globl vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9353
-vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9353:
+.globl vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9413
+vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9413:
   push rbx
   sub rsp, 8
   push rbp
@@ -5031,7 +5031,7 @@ vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9353:
   mov qword ptr [rbp-16], 0
   mov rsi, [rbp-56]
   mov qword ptr [rbp-56], 0
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9353
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9413
   mov qword ptr [rbp-112], rax
   mov rdi, [rbp-88]
   mov qword ptr [rbp-88], 0
@@ -5044,7 +5044,7 @@ vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9353:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9354
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9414
   .L266:
   test rbx, rbx
   jne .L268
@@ -5079,8 +5079,8 @@ vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9353:
   add rsp, 8
   pop rbx
   ret
-.globl vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9354
-vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9354:
+.globl vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9414
+vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9414:
   push rbx
   push r12
   push rbp
@@ -5238,8 +5238,8 @@ vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9354:
   pop r12
   pop rbx
   ret
-.globl vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9369
-vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9369:
+.globl vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9429
+vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9429:
   push rbx
   sub rsp, 8
   push rbp
@@ -5315,8 +5315,8 @@ vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9369:
   add rsp, 8
   pop rbx
   ret
-.globl vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9379
-vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9379:
+.globl vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9439
+vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9439:
   push rbx
   push r12
   push rbp
@@ -5474,8 +5474,8 @@ vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9379:
   pop r12
   pop rbx
   ret
-.globl vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9380
-vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9380:
+.globl vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9440
+vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9440:
   push rbx
   sub rsp, 8
   push rbp
@@ -5489,7 +5489,7 @@ vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9380:
   mov rdi, [rbp-16]
   mov rsi, [rbp-24]
   mov rdx, [rbp-32]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9369
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9429
   mov qword ptr [rbp-40], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -5519,8 +5519,8 @@ vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9380:
   add rsp, 8
   pop rbx
   ret
-.globl vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9383
-vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9383:
+.globl vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9443
+vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9443:
   push rbx
   sub rsp, 8
   push rbp
@@ -5534,7 +5534,7 @@ vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9383:
   mov rdi, [rbp-16]
   mov rsi, [rbp-24]
   mov rdx, [rbp-32]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9352
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9412
   mov qword ptr [rbp-40], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -5564,8 +5564,8 @@ vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9383:
   add rsp, 8
   pop rbx
   ret
-.globl vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9387
-vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9387:
+.globl vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9447
+vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9447:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -5605,7 +5605,7 @@ vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9387:
   mov rdx, [rbp-88]
   mov rcx, [rbp-32]
   mov qword ptr [rbp-32], 0
-  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9354
+  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9414
   mov qword ptr [rbp-32], rax
   mov rax, [rbp-96]
   mov qword ptr [rbp-16], rax
