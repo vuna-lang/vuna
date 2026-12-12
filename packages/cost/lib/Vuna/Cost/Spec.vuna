@@ -1,0 +1,32 @@
+-- | `vuna-cost` 的命令表（插件 `vuna-cost` 的 describe 面）。
+module Vuna.Cost.Spec where
+
+import Base
+import Vuna.Plugin.Command
+
+-- | 本插件注册的命令：父命令 `cost` 供 `vuna cost --help`，两条子命令真正执行。
+export commands : List Cmd
+commands =
+  [
+    topCmd
+      ["cost"]
+      GInspect
+      "代价分析（报告与基线检查）"
+      "vuna cost report|check"
+      []
+      ["`vuna cost report` 输出当前代价摘要；`vuna cost check` 与基线比较。"],
+    subCmd
+      ["cost", "report"]
+      GInspect
+      "输出代价摘要"
+      "vuna cost report [--format text|json] [PATH]"
+      [valueFlag "format" "text|json" "输出格式（缺省 json）"]
+      ["PATH 缺省为 `.`。"],
+    subCmd
+      ["cost", "check"]
+      GInspect
+      "与基线比较代价"
+      "vuna cost check --baseline FILE [--format text|json]"
+      [valueFlag "baseline" "FILE" "基线文件（必填）", valueFlag "format" "text|json" "输出格式（缺省 json）"]
+      ["没有基线时以退出码 2 报用法错误。"]
+  ]

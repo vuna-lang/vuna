@@ -1,0 +1,103 @@
+-- | `vuna cost` 的 CLI 门面：参数解析、格式选择与输出。
+--
+-- 命令表在 [Vuna.Cost.Spec]；本模块只做分发。分析结果尚未接入，`report` / `check`
+-- 输出空 JSON 对象并返回 0。退出码：0 成功，2 用法错误。
+module Vuna.Cost where
+
+import Base
+import Vuna.Plugin.Args
+import Vuna.Plugin.Command
+import Vuna.Plugin.Err
+import Vuna.Cost.Spec
+import Base.Effect.Console as EffConsole
+import Base.Effect.CoreApi as EffTypes
+
+-- | 输出格式。
+data Format : Type where
+  -- | 行式文本。
+  FText : Format
+  -- | 单行 JSON。
+  FJson : Format
+
+-- | `vuna cost <...>` 的执行入口（argv 已去掉程序名与 `cost` 段）。
+export runCost : List String -> Eff [ConsoleOp] Int
+runCost ("report" :: rest) = runReport rest
+runCost ("check" :: rest) = runCheck rest
+runCost [] = usageErrorIn commands usageFallback ["cost"]
+runCost (bad :: _) = unknownSubcommand ["cost"] bad ["report", "check"]
+
+-- | 内部：未登记路径的兜底用法。
+usageFallback : String
+usageFallback = "usage:\n  vuna cost report|check\nrun `vuna cost --help` for details\n"
+
+-- | 内部：`cost report`。
+runReport : List String -> Eff [ConsoleOp] Int
+runReport rest =
+  case parseCmdArgsOut "cost report" (flagsAt ["cost", "report"]) rest of
+    PErr e =>
+      toolError (argErrTextHinted noRemovedHint "cost report" (flagsAt ["cost", "report"]) e)
+    POk parsed =>
+      case formatOf parsed of
+        Nothing => usageErrorIn commands usageFallback ["cost", "report"]
+        Just format =>
+          case parsed.positionals of
+            [] => emitReport format
+            [_] => emitReport format
+            _ => toolError "cost report accepts at most one PATH"
+
+-- | 内部：`cost check`；缺少 `--baseline` 是用法错误。
+runCheck : List String -> Eff [ConsoleOp] Int
+runCheck rest =
+  case parseCmdArgsOut "cost check" (flagsAt ["cost", "check"]) rest of
+    PErr e => toolError (argErrTextHinted noRemovedHint "cost check" (flagsAt ["cost", "check"]) e)
+    POk parsed =>
+      case flagValue parsed "baseline" of
+        Nothing => usageErrorIn commands usageFallback ["cost", "check"]
+        Just _ =>
+          case formatOf parsed of
+            Nothing => usageErrorIn commands usageFallback ["cost", "check"]
+            Just format =>
+              case parsed.positionals of
+                [] => emitCheck format
+                _ => toolError "cost check takes no positional arguments"
+
+-- | 内部：`report` 的输出。
+emitReport : Format -> Eff [ConsoleOp] Int
+emitReport FJson = emitJson
+emitReport FText = emitText "cost: no entries\n"
+
+-- | 内部：`check` 的输出。
+emitCheck : Format -> Eff [ConsoleOp] Int
+emitCheck FJson = emitJson
+emitCheck FText = emitText "cost: no entries\n"
+
+-- | 内部：空 JSON 对象。
+emitJson : Eff [ConsoleOp] Int
+emitJson = emitText "{}\n"
+
+-- | 内部：打印文本并返回 0。
+emitText : String -> Eff [ConsoleOp] Int
+emitText text =
+  do
+    _ <- consolePrint text
+    pure 0
+
+-- | 内部：取某条命令声明的 flag 解析形态；路径未登记时为空表。
+flagsAt : List String -> List ArgSpec
+flagsAt path =
+  case findCmdIn path commands of
+    Nothing => []
+    Just cmd => flagSpecsIn cmd.cmdFlags
+
+-- | 内部：解析 `--format`；缺省 JSON，未知取值给 `Nothing`。
+formatOf : Parsed -> Maybe Format
+formatOf parsed =
+  case flagValue parsed "format" of
+    Nothing => Just FJson
+    Just "json" => Just FJson
+    Just "text" => Just FText
+    Just _ => Nothing
+
+-- | 内部：没有已删除 flag 的迁移提示。
+noRemovedHint : String -> Maybe String
+noRemovedHint _ = Nothing

@@ -1,0 +1,21 @@
+# vuna-cost：代价分析插件（二进制 `vuna-cost`，命令面 `vuna cost`）。
+#
+# 纯数据与纯函数（`Vuna.Cost.Bound`）与插件骨架分开：前者没有效应，后者只做命令分发。
+[package]
+name = "vuna-cost"
+
+[dependencies]
+vuna-base = "../base"
+vunac-base = "../compiler-base"
+vuna-plugin-kit = "../plugin-kit"
+vuna-json = "../json"
+
+[export]
+modules = [
+  "Vuna.Cost",
+  "Vuna.Cost.Plugin",
+  "Vuna.Cost.Spec",
+]
+
+[test-dependencies]
+vuna-test = "../test"

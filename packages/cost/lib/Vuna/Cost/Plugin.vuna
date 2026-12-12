@@ -1,0 +1,83 @@
+-- | `vuna-cost` 插件入口：describe / help / 分发。
+module Vuna.Cost.Plugin where
+
+import Base
+import Vuna.Cost
+import Vuna.Cost.Spec
+import Vuna.Plugin.Command
+import Vuna.Plugin.Describe
+import Vuna.Plugin.Help
+import Vuna.Plugin.Suggest
+import Base.Effect.Console as EffConsole
+import Base.Effect.Fs as EffFs
+import Base.Effect.Process as EffProcess
+import Base.Effect.CoreApi as EffTypes
+
+-- | 独立入口：读 argv，处理 describe / help，其余交给 `runCost`。
+export runPlugin : Eff [FsOp, ConsoleOp, ProcessOp] Int
+runPlugin =
+  do
+    args <- selfArgs
+    runArgs args
+
+-- | 按 argv 执行；`--vuna-describe [FILE]` 与 `--help` 优先。
+export runArgs : List String -> Eff [FsOp, ConsoleOp, ProcessOp] Int
+runArgs raw = runArgsClean raw
+
+-- | 内部：`runArgs` 的主体。
+runArgsClean : List String -> Eff [FsOp, ConsoleOp, ProcessOp] Int
+runArgsClean args =
+  case args of
+    ["--vuna-describe"] => printText (Describe.render "cost" commands)
+    "--vuna-describe" :: file :: more => writeDescribe file
+    _ =>
+      case helpPathIn 3 commands args of
+        Just [] => printText (renderOverviewAs "vuna-cost" commands)
+        Just path => printHelp path
+        Nothing => dispatch args
+
+-- | 内部：把命令表写到 `file`。
+writeDescribe : String -> Eff [FsOp, ConsoleOp, ProcessOp] Int
+writeDescribe file =
+  do
+    _ <- fsWriteFileAtomic file (Describe.render "cost" commands)
+    pure 0
+
+-- | 内部：打印某路径的帮助。
+printHelp : List String -> Eff [FsOp, ConsoleOp, ProcessOp] Int
+printHelp path =
+  case helpForPathIn commands noDelegated path of
+    Just text => printText text
+    Nothing => printText $ unknownCommandText $ join " " path
+
+-- | 内部：分派——本插件只有 `cost` 一条顶层命令。
+dispatch : List String -> Eff [FsOp, ConsoleOp, ProcessOp] Int
+dispatch ("cost" :: rest) = runCost rest
+dispatch (arg :: _) = unknownExit arg
+dispatch [] = unknownExit ""
+
+-- | 内部：打印文本并返回 0。
+printText : String -> Eff [FsOp, ConsoleOp, ProcessOp] Int
+printText text =
+  do
+    _ <- consolePrint text
+    pure 0
+
+-- | 内部：未知命令以退出码 2 结束。
+unknownExit : String -> Eff [FsOp, ConsoleOp, ProcessOp] Int
+unknownExit arg =
+  do
+    _ <- consolePrint (unknownCommandText arg)
+    pure 2
+
+-- | 内部：未知命令文案（附最近候选）。
+unknownCommandText : String -> String
+unknownCommandText arg =
+  case suggestOne (topLevelNamesOf commands) arg of
+    Just guess =>
+      "error: unknown command `${arg}`; did you mean `${guess}`?\nrun `vuna-cost help`\n"
+    Nothing => "error: unknown command `${arg}`\nrun `vuna-cost help`\n"
+
+-- | 内部：本插件的命令都不是 delegated。
+noDelegated : Cmd -> String
+noDelegated _ = ""

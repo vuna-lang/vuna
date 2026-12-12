@@ -70,6 +70,7 @@ let
     "toolchain"
     "fmt"
     "lint"
+    "cost"
     "lsp"
     "repl"
     "test"
@@ -347,6 +348,15 @@ let
     propagateStore = true;
   };
 
+  vuna-cost = mkPlugin {
+    name = "vuna-cost-${version}";
+    pkg = "vuna-cost";
+    dir = "cost";
+    deps = pkgDeps.cost;
+    description = "vuna cost analysis plugin";
+    propagateStore = true;
+  };
+
   vuna-lsp = mkPlugin {
     name = "vuna-lsp-${version}";
     pkg = "vuna-lsp";
@@ -423,6 +433,7 @@ let
         cp ${vuna-toolchain}/bin/vuna-toolchain "$out/bin/vuna-toolchain"
         cp ${vuna-fmt}/bin/vuna-fmt "$out/bin/vuna-fmt"
         cp ${vuna-lint}/bin/vuna-lint "$out/bin/vuna-lint"
+        cp ${vuna-cost}/bin/vuna-cost "$out/bin/vuna-cost"
         cp ${vuna-lsp}/bin/vuna-lsp "$out/bin/vuna-lsp"
         cp ${vuna-repl}/bin/vuna-repl "$out/bin/vuna-repl"
         cp ${vuna-test}/bin/vuna-test "$out/bin/vuna-test"
@@ -446,6 +457,7 @@ let
     vuna-toolchain
     vuna-fmt
     vuna-lint
+    vuna-cost
     vuna-lsp
     vuna-repl
     vuna-test
@@ -709,6 +721,7 @@ let
       vuna-toolchain
       vuna-fmt
       vuna-lint
+      vuna-cost
       vuna-lsp
       vuna-repl
       vuna-test
@@ -732,6 +745,7 @@ in
     vuna-toolchain
     vuna-fmt
     vuna-lint
+    vuna-cost
     vuna-lsp
     vuna-repl
     vuna-test
