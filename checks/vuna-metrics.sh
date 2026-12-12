@@ -4,6 +4,8 @@
 # 固定输入是 `packages/vunac/tests/cases/codegen`（覆盖 data/record/class/instance/
 # deriving/动作），比较 native 的 `.s` 文件集与 wasm 的 `main.wat` 的「相对路径 + 内容
 # 摘要」。不直接比链接后的 ELF / wasm 二进制：那会带上宿主 `cc` / `wasm-tools` 版本。
+# `runtime.s` 不属于观测面：它由后端按运行时契约生成，随编译器 / 运行时实现变化，是所有
+# 产物共享的移动靶；把它计入基线只会让每次 seed 轮换都要重签。
 #
 # 基线更新必须与改动同提交（只比较文本，`--no-compile` 不跑链接）。
 set -eu
@@ -45,6 +47,7 @@ hash_tree() {
   find "$dir" -type f \( -name '*.s' -o -name 'main.wat' \) | LC_ALL=C sort |
     while IFS= read -r f; do
       rel=${f#"$dir/"}
+      if [ "$rel" = "runtime.s" ]; then continue; fi
       printf '%s/%s %s\n' "$prefix" "$rel" "$(sha256sum "$f" | cut -d' ' -f1)"
     done
 }
