@@ -22,7 +22,7 @@
 | [logging.md](logging.md) | `log!` 宏、`VUNA_LOG` 阈值与 scope 过滤、text / jsonl 输出、关闭路径成本、后端差异 |
 | [debugging.md](debugging.md) | 诊断源码片段、运行期异常报告与 `#line`、`log!` / `dbgShow` / `assert` / `todo`、`vuna-dev ir dump` / `macro` |
 | [performance.md](performance.md) | 测量纪律、`vuna-perf`、`bench/compiler.sh` / `native.sh` / `artifact.sh`、基线文件、对比方式、增长率门槛、测量陷阱 |
-| [cost.md](cost.md) | `vuna cost` 代价模型、类别 1 / 2 条目、`vuna cost recompute` 与 ratchet 基线、分析器边界与假设 |
+| [cost.md](cost.md) | `vuna cost` 的 sound / class-only / differential 口径、`Bound` 与偏序、求解规则 R1–R7、表的两个类别与覆盖、`analyze` / `check` / `recompute` 与两道基线门禁、`⊤` 计数与已知边界 |
 
 ## 树内开发循环
 

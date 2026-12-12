@@ -54,6 +54,9 @@ packages/vunac/app/Main.vuna   薄入口（seed 与 stage 1 编译器共用）
   EffectExec / Cli.Args；`Vuna.Toolkit.CoreSurface` 是 `Core` 的构建期表面投影（导出表 + fixity，
   不入库），`FixityCache` 只消费它，不依赖 `vunac-driver`）与 `vuna-toolkit-semantic`（`packages/toolkit-semantic/lib/`：Index（+子模块）/
   Interp / TypeRender）；JSON 在 vuna-json（`packages/json/lib/`）：Vuna.Json（+ Frame/Rpc/Server）。
+代价分析插件 vuna-cost（`packages/cost/lib/`）：Vuna.Cost.{Bound,Size,Solve,Analyze,Table,Report,Recompute,Spec,Plugin}，
+  独立插件、不进 seed；命令面 `vuna cost report|analyze|check|recompute`，口径见
+  [cost.md](reference/tooling/cost.md)。
 产品工具链包 vuna-toolchain（`packages/toolchain/lib/`）：Doc / Search / Run / Add / Clean / Fetch /
   PackageStore / PackageIndex / Inspect.{Errors,Map,Spec} 与 {Commands,Wiring,Help,Err}。
 测试入口（包内模块 case / family / sidecar）在独立插件 `packages/test`（二进制 `vuna-test`）；
@@ -252,6 +255,12 @@ vuna.toml → Frontend.{Toml.parseToml, Manifest.parseManifest/validateManifest}
   `CliOpts` 是显式参数；`Base.Diagnostic.Render` 语言也是显式 `lang` 参数。
   API 文档与检索见
   [doc.md](reference/tooling/doc.md)，调试工作流见 [debugging.md](reference/tooling/debugging.md)。
+- **代价分析（`vuna-cost`，工具链侧，不进 seed）**：`Vuna.Cost.Spec` 注册
+  `vuna cost report|analyze|check|recompute`；`Vuna.Cost.Report.analyzeRoots` 逐定义分析源码、
+  `deltaOf` 做基线差分，`Vuna.Cost.Recompute.recomputeAll` 做表条目重算，表与偏序在
+  `Vuna.Cost.Table` / `Vuna.Cost.Bound`。两道基线分别由 `checks.vuna-cost-recompute`（表侧）与
+  `checks.vuna-cost-regression`（差分，nightly）守；覆盖与探针见 `checks.vuna-cost-entries` /
+  `checks.vuna-cost-table`。语义与已知边界见 [cost.md](reference/tooling/cost.md)。
 - 进程执行只在 `Driver.CompilerCli.runIn`（`@vuna@prim_eff_runIn`）。
 - **stdio / socket server 公共层**（工具链，不进 seed）：`Vuna.Json.Frame`（字节级
   `Content-Length` 帧 + 16 MiB 上界）、`Vuna.Json.Rpc`（JSON-RPC 信封与错误码）、
@@ -328,6 +337,7 @@ seed 闭包时再加 `checks.seed-selfhost`。默认先跑小范围，合并前�
 | `packages/base/`（含效应 monad / `log!` / `dbgShow` / `assert`） | `--area base` + `vuna check --lib --app .` |
 | `packages/vunac*/` 语法 / 类型 / 精化 / 擦除 | `--area compiler-frontend*` / `compiler-core` + `checks.seed-selfhost` |
 | `packages/ir/` | `--area ir` + `checks.ir-boundary` |
+| 代价分析（`packages/cost/`、表 / 基线） | `--area cost` + `vuna test packages/cost` + `checks.vuna-cost-*` |
 | codegen 运行时 / main 钩子 / 位置表 | `--area codegen-native` / `runtime` + seed rotation |
 | 观测 / 日志（`VUNA_OBS*` / `VUNA_LOG*`） | `--area obs` + `checks.vuna-obs-*` + `vuna check --lib --app .` |
 | 多线程原语（`Base.Thread` / OCaml `Domain` / native `clone`+futex） | `--area runtime` + `vuna test packages/base` |
