@@ -15,6 +15,7 @@ import Vuna.Ir.Model
 import Vuna.Ir.RuntimeContract
 import Vuna.Ir.Sym
 import Vuna.Target.Native.Abi
+import Vuna.Target.Native.Gc
 import Vuna.Target.Native.Model
 import Vuna.Target.Native.Runtime
 import Vuna.Target.Native.Select
@@ -32,7 +33,7 @@ trapProblems =
   let
     codes = map trapKindCode allValues
     tags = map trapKindTag allValues
-    expectedCodes = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    expectedCodes = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
     wrappers = filter isTrapWrapper nativeRtFuncs
     missing = filter missingReport wrappers
   in append
@@ -55,6 +56,51 @@ mentionsReport ((ICall label) :: rest) =
 mentionsReport ((IJmp label) :: rest) =
   label == nativeRtLabel "gc_trap_report" || mentionsReport rest
 mentionsReport (_ :: rest) = mentionsReport rest
+
+-- | @name runtime-table/gc-waits
+export case_gc_waits : Test.Case.TestFn
+case_gc_waits = reportProblems gcWaitProblems
+
+-- GC 等待必须有上限：两个等待点在超时后都要能按对应 kind 出报告。
+gcWaitProblems : List String
+gcWaitProblems =
+  append
+    (waitProblem "gc_workers_run" (trapKindCode TrapGcWorkerWait))
+    (waitProblem "gc_collect" (trapKindCode TrapGcPark))
+
+waitProblem : String -> Int -> List String
+waitProblem name kind =
+  let
+    label = nativeRtLabel name
+    bodies = map funcBody (filter (funcLabelIs label) nativeRtFuncs)
+  in case bodies of
+    [] => ["runtime function ${label} is missing"]
+    body :: _ =>
+      append
+        (if hasWaitBound body then [] else ["${label} does not read ${gcWaitUsLabel}"])
+        (if hasKindReport body kind then [] else ["${label} cannot report trap kind code ${strFromInt kind}"])
+
+funcLabelIs : String -> NativeFunc -> Bool
+funcLabelIs label f = f.nfLabel == label
+
+funcBody : NativeFunc -> List Instr
+funcBody f = f.nfBody
+
+hasWaitBound : List Instr -> Bool
+hasWaitBound [] = False
+hasWaitBound ((IMov _ (OpRip label)) :: rest) = label == gcWaitUsLabel || hasWaitBound rest
+hasWaitBound (_ :: rest) = hasWaitBound rest
+
+hasKindReport : List Instr -> Int -> Bool
+hasKindReport [] _ = False
+hasKindReport ((IMov (OpReg Rdi) (OpImm code)) :: rest) kind =
+  (code == kind && hasTrapReport rest) || hasKindReport rest kind
+hasKindReport (_ :: rest) kind = hasKindReport rest kind
+
+hasTrapReport : List Instr -> Bool
+hasTrapReport [] = False
+hasTrapReport ((IJmp label) :: _) = label == nativeRtLabel "gc_trap_report"
+hasTrapReport (_ :: rest) = hasTrapReport rest
 
 -- | @name runtime-table/problems
 export case_runtime_table_problems : Test.Case.TestFn
