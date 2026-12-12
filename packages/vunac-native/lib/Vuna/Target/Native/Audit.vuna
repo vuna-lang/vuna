@@ -183,3 +183,4 @@ nativeAuditEnrich (err@(NativeUnsupported msg)) defs =
     NativeUnsupported (msg ++ "\n" ++ foldl (\acc, l => acc ++ "\n" ++ l) "" lines)
 nativeAuditEnrich (err@NativeNoMain) _ = err
 nativeAuditEnrich (err@(NativeInternal _)) defs = err
+nativeAuditEnrich (NativeAt sp name err) defs = NativeAt sp name (nativeAuditEnrich err defs)

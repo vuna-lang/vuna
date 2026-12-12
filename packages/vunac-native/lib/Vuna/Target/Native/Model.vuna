@@ -8,8 +8,8 @@
 --   * 带长度头的只读字符串字面量（`NativeStrLit`）；
 --   * 字节级读写、`rep movsb` / `repe cmpsb` 与 `[rip + label]` 操作数。
 --
--- 边界：本模块只 import Base；不 import Core/Elab/Intrinsics/Codegen（由
--- `checks.ir-boundary` 的 native 规则守护）。
+-- 边界：本模块 import Base 的纯数据结构与 `Vunac.Base.Loc` 的 `Span`；不 import
+-- Core/Elab/Intrinsics/Codegen（由 `checks.ir-boundary` 的 native 规则守护）。
 module Vuna.Target.Native.Model where
 
 import Base
@@ -18,17 +18,26 @@ import Base.Data.Int as Int
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
 import Base.Data.String as String
+import Vunac.Base.Loc
 
--- | native 后端的可预期失败：目标能力限制/不支持的输入。驱动把它变成 CLI 普通错误。
+-- | native 后端的可预期失败：目标能力限制 / 不支持的输入 / 生成器不变量破坏。
 export data NativeErr(..) : Type where
   NativeUnsupported : String -> NativeErr
   NativeNoMain : NativeErr
   NativeInternal : String -> NativeErr
+  -- | 失败发生在某个定义上：附该定义的源码位置与名字，文本分类不变。
+  NativeAt : Maybe Span -> String -> NativeErr -> NativeErr
 
 export nativeErrText : NativeErr -> String
 nativeErrText (NativeUnsupported msg) = msg
 nativeErrText NativeNoMain = "native target: no main definition"
 nativeErrText (NativeInternal msg) = "internal native backend error: " ++ msg
+nativeErrText (NativeAt _ _ err) = nativeErrText err
+
+-- | 失败点（定义 span + 名字）；没有定位信息时 `Nothing`。
+export nativeErrSite : NativeErr -> Maybe (Maybe Span, String)
+nativeErrSite (NativeAt sp name _) = Just (sp, name)
+nativeErrSite _ = Nothing
 
 -- ---------------------------------------------------------------
 -- 运行时 trap 的闭合种类
