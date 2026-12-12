@@ -245,6 +245,9 @@ pass 内按名找定义统一走一次性建好的索引（发射 / 特化 / 仿
 即使含不支持构造也不拒绝（与 wasm 同策略）。生成失败时，诊断后面附一次静态审计
 （`Native.Audit`）：把可达定义里**全部**不支持的构造按种类计数（缺失符号、运行时符号当值、
 runtime app arity、多 binder `let`、effect bind），每类给计数与最多三个例子。
+生成失败按分类给稳定码：生成器不变量破坏走 `IC_InvariantViolated` / `IC_FuelExhausted`
+（ICE，exit 2），失败点属于某个定义时带该定义的源 span 与 `in \`<name>\`` 上下文；目标/后端
+拒绝走 `CG_BackendRejected`。诊断不再出现空 code。
 
 | IR 节点 | 当前 | 说明 |
 | --- | --- | --- |
