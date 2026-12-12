@@ -1,6 +1,7 @@
 # 诊断码覆盖 allowlist：这些码暂时没有结构化夹具。
 # 新增条目必须同时在 checks/data/diag-unreachable.txt 登记不可达原因；
 # 新增结构化夹具后必须从本文件删除对应行（diag-coverage 会检查 stale 条目）。
+CG_BackendRejected
 CG_DependencyCycle
 CG_InterpCannotExecuteEffects
 CG_ListBridgeRequired

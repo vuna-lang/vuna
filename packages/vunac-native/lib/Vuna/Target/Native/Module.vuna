@@ -3983,18 +3983,31 @@ genDefs defTbl defIdx recSet all pools floats allocSet fams labels threaded pfac
       case pfacts of
         pf :: _ => pf
         [] => []
-  in nbind
-    (genDefFunc all defTbl defIdx recSet pools floats allocSet fams start threaded defFacts obsSites d)
-    (
-      \p =>
-        let
-          (funcs, next, statics) = p
-          restFacts =
-            case pfacts of
-              _ :: more => more
-              [] => []
-        in genDefs defTbl defIdx recSet all pools floats allocSet fams (putLabelCount key next labels) threaded restFacts obsSites rest (funcs :: acc) (append statics statAcc)
-    )
+  in case genDefFunc all defTbl defIdx recSet pools floats allocSet fams start threaded defFacts obsSites d of
+    NFail e => NFail (NativeAt (irDefSpan d) (irDefName d) e)
+    NOk p =>
+      let
+        (funcs, next, statics) = p
+        restFacts =
+          case pfacts of
+            _ :: more => more
+            [] => []
+      in genDefs
+        defTbl
+        defIdx
+        recSet
+        all
+        pools
+        floats
+        allocSet
+        fams
+        (putLabelCount key next labels)
+        threaded
+        restFacts
+        obsSites
+        rest
+        (funcs :: acc)
+        (append statics statAcc)
 
 -- | 不会分配堆的运行时符号（整数 / 位运算 / 比较 / 字符串只读 / obs / 打印 / 陷阱）。
 --   名单之外的符号一律按「可能分配」处理：`Native.Live.unwrittenSlots` 的清零只在
