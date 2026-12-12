@@ -309,9 +309,9 @@ scalarInstrs ScalarArrayGet a b =
   (a,
     [
       ICmp (OpReg b) (OpImm 0),
-      IJcc "jl" (nativeRtLabel "trap_array_oob"),
+      IJcc "jl" (nativeRtLabel "trap_array_oob_codegen"),
       ICmp (OpReg b) (OpMem a 0),
-      IJcc "jge" (nativeRtLabel "trap_array_oob"),
+      IJcc "jge" (nativeRtLabel "trap_array_oob_codegen"),
       ILeaMem a a 8,
       IMov (OpReg a) (OpMemS a b 8)
     ])
