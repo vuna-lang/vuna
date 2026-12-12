@@ -54,6 +54,13 @@ export record RtConsts(..) where
   -- | CPS 模式下没有匹配 handler 的 perform。
   rtcUnhandledOff : Int
   rtcUnhandledLen : Int
+  -- | 非穷尽 case 的兜底文本：短文本 / 带站点前缀 / tag 后缀。
+  rtcCaseOff : Int
+  rtcCaseLen : Int
+  rtcCaseSiteOff : Int
+  rtcCaseSiteLen : Int
+  rtcCaseTagOff : Int
+  rtcCaseTagLen : Int
 
 -- | 运行时符号的实现形态。
 export data RtImpl(..) : Type where
@@ -158,7 +165,8 @@ boolValue b = [IConstI32 (if b then 1 else 0), II31New]
 dataSegmentName : String
 dataSegmentName = "$d0"
 
-mkString : Int -> Int -> List Instr
+-- | `$d0` 的静态字符串切片（偏移 + 长度）。
+export mkString : Int -> Int -> List Instr
 mkString off len = [IConstI32 off, IConstI32 len, IArrayNewData "$str" dataSegmentName]
 
 -- ---------------------------------------------------------------

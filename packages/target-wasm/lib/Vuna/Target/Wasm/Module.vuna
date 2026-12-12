@@ -63,6 +63,8 @@ record GenState where
   gsI64 : Bool
   -- | 下一个闭包函数编号。
   gsNextLam : Int
+  -- | 当前正在生成的顶层定义名（`case` 兜底报告用）。
+  gsOwner : String
 
 binderErasedOf : IrBinder -> Bool
 binderErasedOf b = b.irBinderErased
@@ -1139,6 +1141,33 @@ caseFamilyOfAlts (alt :: rest) =
     Nothing => caseFamilyOfAlts rest
     Just p => Just (firstOf p)
 
+-- | 非穷尽 case 的兜底消息：`vuna: runtime error: non-exhaustive case in <owner>`。
+--   站点名是生成期已知的顶层定义名；没有站点（入口）时只报短文本。
+caseMsgStack : GenState -> List Instr
+caseMsgStack st =
+  let
+    c = st.gsConsts
+  in if strLength st.gsOwner == 0 then
+    mkString c.rtcCaseOff c.rtcCaseLen
+  else
+    case poolLookup st.gsOwner st.gsPoolTbl of
+      Nothing => mkString c.rtcCaseOff c.rtcCaseLen
+      Just p => catI [mkString c.rtcCaseSiteOff c.rtcCaseSiteLen, [IConstI32 (firstOf p), IConstI32 (secondOf p), IArrayNewData "$str" "$d0"], [ICall "$rt_strConcat"]]
+
+-- | 无 tag 的 case 兜底（catch-all / record）。
+caseFail : GenState -> List Instr
+caseFail st = append (caseMsgStack st) [ICall "$rt_failStr", IUnreachable]
+
+-- | 变体 case 的兜底：消息里带上运行期 tag（与 native 的 case 报告同类）。
+caseFailVariant : GenState -> String -> String -> (List Instr, GenState)
+caseFailVariant st family scLocal =
+  let
+    (msg, st1) = freshLocal st WvAnyRef
+    ty = watFamName family
+  in (catI
+      [caseMsgStack st, [ILocalSet msg, ILocalGet msg], mkString st.gsConsts.rtcCaseTagOff st.gsConsts.rtcCaseTagLen, [ICall "$rt_strConcat"], [ILocalGet scLocal, IRefCast ty, IStructGet ty 0, IPlain "i64.extend_i32_u", IStructNew "$int", ICall "$rt_strFromInt"], [ICall "$rt_strConcat", ICall "$rt_failStr", IUnreachable]],
+    st1)
+
 -- 全是 catch-all：只绑 scrutinee 本身，求值第一臂。
 genCatchAllOnly : Int -> GenState -> String -> List IrAlt -> Result (List Instr, GenState)
 genCatchAllOnly fuel st scLocal alts =
@@ -1146,7 +1175,7 @@ genCatchAllOnly fuel st scLocal alts =
     Err "wasm codegen fuel exhausted"
   else
     case alts of
-      [] => Ok ([IUnreachable], st)
+      [] => Ok (caseFail st, st)
       alt :: _ =>
         case bindScrutBinder (irAltBindersOf alt) scLocal st of
           Err e => Err e
@@ -1170,7 +1199,10 @@ genVariantCase fuel st scLocal family fam alts =
     Err "wasm codegen fuel exhausted"
   else
     case alts of
-      [] => Ok ([IUnreachable], st)
+      [] =>
+        let
+          (ins, st1) = caseFailVariant st family scLocal
+        in Ok (ins, st1)
       alt :: rest =>
         case irAltCtorOf alt of
           Nothing =>
@@ -1222,7 +1254,7 @@ genRecordCase fuel st scLocal family _fam alts =
     Err "wasm codegen fuel exhausted"
   else
     case alts of
-      [] => Ok ([IUnreachable], st)
+      [] => Ok (caseFail st, st)
       alt :: rest =>
         case irAltCtorOf alt of
           Nothing => genCatchAllOnly (fuel - 1) st scLocal (alt :: rest)
@@ -1663,7 +1695,7 @@ genDefFuncBody fuel st name arity body =
     savedLocals = st.gsLocals
     savedNext = st.gsNextLocal
     savedScope = st.gsScope
-    st1 = beginFuncScope st
+    st1 = { (beginFuncScope st) | gsOwner = name }
   in case body of
     IrLam bs _ inner =>
       case runtimeBinders bs of
@@ -1774,7 +1806,7 @@ genDefInit fuel st (IrDef name arity _deps _ty body _recOk _initGuard _span) =
     Ok ([], st)
   else
     let
-      st1 = restoreScope [] st
+      st1 = { (restoreScope [] st) | gsOwner = name }
     in case genExpr (fuel - 1) st1 (stripTail body) of
       Err e => Err e
       Ok p => Ok (append (firstOf p) [IGlobalSet (watGlobalNameOf name)], secondOf p)
@@ -1809,7 +1841,7 @@ genStartBody fuel st entry ordered printResult =
       Nothing => Ok ([], st)
       Just e =>
         let
-          st1 = beginFuncScope st
+          st1 = { (beginFuncScope st) | gsOwner = "" }
           handlerSeeds = irEntryHandlersOf e
           runInstrs =
             case irEntryRunMainOf e of
@@ -2264,10 +2296,14 @@ buildWith program printResult dump =
         "unhandled effect",
         "wasm host operation is not implemented",
         ".tmp",
-        "/"
+        "/",
+        "non-exhaustive case",
+        "non-exhaustive case in ",
+        ": tag="
       ]
     users = concatMap irStringsOfDef defs
-    offsets = poolOf (append statics users)
+    owners = emptyCaseDefNames defs
+    offsets = poolOf (append statics (append owners users))
     famTbl = HashMap.fromList (map (\f => (famNameOf f, f)) fams)
     poolTbl = HashMap.fromList (map poolEntry offsets)
     consts = mkConsts poolTbl
@@ -2275,7 +2311,7 @@ buildWith program printResult dump =
     mkSt ds =
       let
         dt = HashMap.fromList (map (\d => (irDefName d, d)) ds)
-      in GenState fams famTbl ds dt offsets poolTbl [] [] 0 [] consts [] False False 0
+      in GenState fams famTbl ds dt offsets poolTbl [] [] 0 [] consts [] False False 0 ""
     buildAnf : List IrDef -> Maybe IrEntry -> Maybe WasmListFam -> WasmBuildResult
     buildAnf ds entry0 lf =
       case PassTable.passSpan PassTable.wasmAnf (\_ => anfProgramDefs ds) of
@@ -2425,6 +2461,38 @@ mkConsts offsets =
     (lenOf "/")
     (offOf "unhandled effect")
     (lenOf "unhandled effect")
+    (offOf "non-exhaustive case")
+    (lenOf "non-exhaustive case")
+    (offOf "non-exhaustive case in ")
+    (lenOf "non-exhaustive case in ")
+    (offOf ": tag=")
+    (lenOf ": tag=")
 
 joinWith : String -> List String -> String
 joinWith sep xs = String.join sep xs
+
+-- | 只在真会用到 case 兜底文本时才把定义名放进数据池（避免给每个产物加名字）。
+emptyCaseDefNames : List IrDef -> List String
+emptyCaseDefNames = concatMap namesOfDef
+
+-- | 定义体含空 case 时返回定义名（只给这些定义名进数据池）。
+namesOfDef : IrDef -> List String
+namesOfDef d =
+  case irDefBody d of
+    Nothing => []
+    Just body => if containsEmptyCase 100000 body then [irDefName d] else []
+
+-- | 定义体（含嵌套表达式）是否含空 `case`。
+containsEmptyCase : Int -> Ir -> Bool
+containsEmptyCase fuel ir =
+  if fuel <= 0 then
+    False
+  else
+    case ir of
+      IrCase _ _ _ [] => True
+      _ => anyEmptyCase (fuel - 1) (irChildren ir)
+
+-- | 子表达式列表里是否有空 `case`。
+anyEmptyCase : Int -> List Ir -> Bool
+anyEmptyCase _ [] = False
+anyEmptyCase fuel (x :: rest) = containsEmptyCase fuel x || anyEmptyCase fuel rest
