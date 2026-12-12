@@ -4,8 +4,8 @@
 -- （消息模板 + 说明 + 严重度 / 阶段 / 分类，能查到示例时再给示例）。
 --
 -- 数据源是各域的枚举条目（`tcAll` / `cgAll` / `icAll` / `lexAll` / `psAll` / `rnAll` /
--- `pkgAll` / `warnAll` / `ldAll` / `lintAll`），与 `vuna-dev errors gen` 同源，不另维护第二份
--- 错误码文档。
+-- `pkgAll` / `warnAll` / `ldAll` / `toolAll` / `lintAll`），与 `vuna-dev errors gen` 同源，
+-- 不另维护第二份错误码文档。
 module Vuna.Toolchain.Inspect.Errors where
 
 import Base
@@ -74,16 +74,20 @@ rnInfo e = Info e.rnEntryCode e.rnEntryTemplate e.rnEntryDesc
 ldInfo : LdEntry -> Info
 ldInfo e = Info e.ldEntryCode e.ldEntryTemplate e.ldEntryDesc
 
+-- | 内部：工具命令条目 → `Info`。
+toolInfo : ToolEntry -> Info
+toolInfo e = Info e.toolEntryCode e.toolEntryTemplate e.toolEntryDesc
+
 -- | 内部：lint 规则条目 → `Info`（码取规则名，没有消息模板）。
 lintInfo : LintEntry -> Info
 lintInfo e = Info e.lintEntryCode "" e.lintEntryDesc
 
--- | 内部：所有域的条目，按 TC_ / CG_ / IC_ / LX_ / PS_ / RN_ / PKG_ / UN_ / LD_ / LN_ 的顺序拼接。
+-- | 内部：所有域的条目，按 TC_ / CG_ / IC_ / LX_ / PS_ / RN_ / PKG_ / UN_ / LD_ / TOOL_ / LN_ 的顺序拼接。
 allInfos : List Info
 allInfos =
   append
     (map tcInfo tcAll)
-    (append (map cgInfo cgAll) $ append (map icInfo icAll) $ append (map lexInfo lexAll) $ append (map psInfo psAll) $ append (map rnInfo rnAll) $ append (map pkgInfo pkgAll) $ append (map warnInfo warnAll) $ append (map ldInfo ldAll) $ map lintInfo lintAll)
+    (append (map cgInfo cgAll) $ append (map icInfo icAll) $ append (map lexInfo lexAll) $ append (map psInfo psAll) $ append (map rnInfo rnAll) $ append (map pkgInfo pkgAll) $ append (map warnInfo warnAll) $ append (map ldInfo ldAll) $ append (map toolInfo toolAll) $ map lintInfo lintAll)
 
 -- | 内部：按错误码精确查找。
 findInfo : String -> List Info -> Maybe Info
