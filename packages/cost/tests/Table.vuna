@@ -115,6 +115,41 @@ case_table_invariants =
     check (expectTrue "no-overlap" (noOverlap entryKeys unmodeledKeys) "")
     check (expectTrue "entry-count" (length baseEntries >= 60 && length baseEntries <= 100) "")
 
+findEntry : String -> List CostEntry -> Maybe CostEntry
+findEntry _ [] = Nothing
+findEntry key (e :: rest) = if e.entryKey == key then Just e else findEntry key rest
+
+-- | 内部：条目的假设。
+assumptionOfKey : String -> Maybe Assumption
+assumptionOfKey key =
+  case findEntry key baseEntries of
+    Just e => assumptionOf e.entryClass
+    Nothing => Nothing
+
+-- | 内部：时间界的单项式个数。
+monomialCountOf : String -> Int
+monomialCountOf key =
+  case findEntry key baseEntries of
+    Just e =>
+      case e.entryTime of
+        CtBound (Monos ms) => length ms
+        _ => 0
+    Nothing => 0
+
+-- | 零可灭的度量不能单独作为上界：join / unlines 用输出字节，split / repeat 补线性项。
+-- | @area cost
+-- | @name table/metric-zero-bounds
+export case_table_metric_zero_bounds : Test.Case.TestFn
+case_table_metric_zero_bounds =
+  do
+    check
+      (expectEq "join-output-size" (show (Just AssumedOutputSize)) (show (assumptionOfKey "Base.Data.String.join")))
+    check
+      (expectEq "unlines-output-size" (show (Just AssumedOutputSize)) (show (assumptionOfKey "Base.Data.String.unlines")))
+    check
+      (expectEq "split-nonempty-separator" (show (Just AssumedNonEmptySeparator)) (show (assumptionOfKey "Base.Data.String.split")))
+    check (expectTrue "repeat-linear-base" (monomialCountOf "Base.Data.String.repeat" > 1) "")
+
 -- | JSON 渲染稳定，且带 entries / unmodeled 两个顶层字段。
 -- | @area cost
 -- | @name table/json-deterministic

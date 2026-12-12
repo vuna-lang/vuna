@@ -77,13 +77,13 @@ Base.Data.Sort.sortBy	measured	O(m log m)	-	divide-conquer
 Base.Data.String.byteLength	exact	O(1)	O(1)	-
 Base.Data.String.contains	exact	O(n@bytes*m@bytes)	O(n@bytes*m@bytes)	-
 Base.Data.String.endsWith	exact	O(n@bytes)	O(n@bytes)	-
-Base.Data.String.join	exact	O(m@bytes)	O(m@bytes)	-
+Base.Data.String.join	measured	O(out@bytes)	-	output-size
 Base.Data.String.lines	exact	O(n@bytes)	O(n@bytes)	-
 Base.Data.String.parseInt	exact	O(n@bytes)	O(n@bytes)	-
 Base.Data.String.parseNat	exact	O(n@bytes)	O(n@bytes)	-
-Base.Data.String.repeat	measured	O(n@units*m@bytes)	-	amortized
-Base.Data.String.split	exact	O(n@bytes*m@bytes)	O(n@bytes*m@bytes)	-
+Base.Data.String.repeat	measured	O(n@units*m@bytes + loops@units)	-	amortized
+Base.Data.String.split	measured	O(n@bytes*m@bytes)	-	non-empty-separator
 Base.Data.String.startsWith	exact	O(n@bytes)	O(n@bytes)	-
 Base.Data.String.substring	exact	O(m@units)	O(m@units)	-
 Base.Data.String.trim	exact	O(n@bytes)	O(n@bytes)	-
-Base.Data.String.unlines	exact	O(n@bytes)	O(n@bytes)	-
+Base.Data.String.unlines	measured	O(out@bytes)	-	output-size

@@ -146,6 +146,8 @@ export data Assumption(..) : Type where
   AssumedOutputSize : Assumption
   -- | 平衡分治：`T(n) = a·T(n/2) + O(n)`，总代价 O(n log n)。
   AssumedDivideConquer : Assumption
+  -- | 分隔符非空：`split` 的 `text × sep` 界；空分隔符走单独的 O(text) 路径。
+  AssumedNonEmptySeparator : Assumption
 deriving (Eq, Show)
 
 -- | 假设的稳定文本。
@@ -156,6 +158,7 @@ renderAssumption AssumedAmortized = "amortized"
 renderAssumption AssumedExpectedHash = "expected-hash"
 renderAssumption AssumedOutputSize = "output-size"
 renderAssumption AssumedDivideConquer = "divide-conquer"
+renderAssumption AssumedNonEmptySeparator = "non-empty-separator"
 
 -- | 观测证据：后端、模式（`obs` / `probe`）、档位与实测类。
 export record Evidence(..) where
@@ -466,22 +469,24 @@ baseEntries =
       Nothing
       "字节长度由运行时长度字段直接给出"
       "packages/base/lib/Base/Data/String.vuna",
-    cachedEntry
+    assumedEntry
       "Base.Data.String.split"
       [stringFormal 0, stringFormal 1]
       (CtBound (mul (var 1 Bytes) (var 0 Bytes)))
       (CtBound (var 1 Bytes))
       Nothing
-      "每个文本位置试一次分隔符前缀比较；分配至多按文本字节数"
-      "packages/base/lib/Base/Data/String.vuna",
-    cachedEntry
+      "分隔符非空：每个文本位置试一次分隔符前缀比较；空分隔符走单独的 O(text) 逐字节路径"
+      "packages/base/lib/Base/Data/String.vuna"
+      AssumedNonEmptySeparator,
+    assumedEntry
       "Base.Data.String.join"
       [stringFormal 0, listBytesFormal 1]
-      (CtBound (var 1 Bytes))
-      (CtBound (var 1 Bytes))
+      (CtBound (named "out" Bytes))
+      (CtBound (named "out" Bytes))
       Nothing
-      "列表总字节数为输出字节数的上界；分隔符按常数因子"
-      "packages/base/lib/Base/Data/String.vuna",
+      "输出字节数（元素字节 + 分隔符）；一次 strConcatMany"
+      "packages/base/lib/Base/Data/String.vuna"
+      AssumedOutputSize,
     cachedEntry
       "Base.Data.String.lines"
       [stringFormal 0]
@@ -490,14 +495,15 @@ baseEntries =
       Nothing
       "按换行切分，逐字节扫描"
       "packages/base/lib/Base/Data/String.vuna",
-    cachedEntry
+    assumedEntry
       "Base.Data.String.unlines"
       [listBytesFormal 0]
-      (CtBound (var 0 Bytes))
-      (CtBound (var 0 Bytes))
+      (CtBound (named "out" Bytes))
+      (CtBound (named "out" Bytes))
       Nothing
-      "列表总字节数为输出字节数的上界"
-      "packages/base/lib/Base/Data/String.vuna",
+      "输出字节数（元素字节 + 每行换行）"
+      "packages/base/lib/Base/Data/String.vuna"
+      AssumedOutputSize,
     cachedEntry
       "Base.Data.String.trim"
       [stringFormal 0]
@@ -533,10 +539,10 @@ baseEntries =
     assumedEntry
       "Base.Data.String.repeat"
       [countFormal 0, stringFormal 1]
-      (CtBound (mul (var 0 Units) (var 1 Bytes)))
-      (CtBound (mul (var 0 Units) (var 1 Bytes)))
+      (CtBound (sumB (named "loops" Units) (mul (var 0 Units) (var 1 Bytes))))
+      (CtBound (sumB (named "loops" Units) (mul (var 0 Units) (var 1 Bytes))))
       Nothing
-      "二进制倍增拼接，总字节数为重复次数乘原串长度"
+      "输出 n×|s| 字节；loops = 二进制倍增循环次数 O(log n)，覆盖空串"
       "packages/base/lib/Base/Data/String.vuna"
       AssumedAmortized,
     cachedEntry
