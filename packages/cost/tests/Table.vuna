@@ -1,0 +1,143 @@
+-- | 代价表的结构契约。
+-- | @cost fast
+-- | @area cost
+module Table where
+
+import Base
+import Base.Effect.Core
+import Test.Case
+import Test.Env
+import Test.Expect
+import Vuna.Cost.Bound
+import Vuna.Cost.Table
+
+-- | 内部：列表全称。
+allList : (a -> Bool) -> List a -> Bool
+allList _ [] = True
+allList p (x :: rest) = p x && allList p rest
+
+-- | 内部：字符串键唯一。
+uniqueKeys : List String -> Bool
+uniqueKeys [] = True
+uniqueKeys (x :: rest) = not (memName x rest) && uniqueKeys rest
+
+-- | 内部：形式参数的下标。
+formalIndexOf : Formal -> Int
+formalIndexOf f = f.formalIndex
+
+-- | 内部：形式参数下标唯一。
+uniqueIndices : List Formal -> Bool
+uniqueIndices [] = True
+uniqueIndices (f :: rest) = not (mem f.formalIndex (map formalIndexOf rest)) && uniqueIndices rest
+
+-- | 内部：条目的形式参数下标唯一。
+formalsUnique : CostEntry -> Bool
+formalsUnique e = uniqueIndices e.entryFormals
+
+-- | 内部：条目的 key 非空。
+keyNonEmpty : CostEntry -> Bool
+keyNonEmpty e = e.entryKey /= ""
+
+-- | 内部：条目的 key。
+entryKeyOf : CostEntry -> String
+entryKeyOf e = e.entryKey
+
+-- | 内部：存活界保留 `Top`。
+liveTop : CostEntry -> Bool
+liveTop e =
+  case e.entryLive of
+    CtBound Top => True
+    _ => False
+
+-- | 内部：类别字段完整（缓存条目有摘要，实测条目有证据）。
+classOk : CostEntry -> Bool
+classOk e =
+  case e.entryClass of
+    SrcCached digest => digest /= ""
+    SrcMeasured evidence =>
+      evidence.evidenceBackend /= "" && evidence.evidenceMode /= "" && evidence.evidenceClass /= ""
+
+-- | 内部：条目 key 表。
+entryKeys : List String
+entryKeys = map entryKeyOf baseEntries
+
+-- | 内部：未建模 key 表。
+unmodeledKeys : List String
+unmodeledKeys = map (\p => firstOf p) unmodeled
+
+-- | 内部：两个 key 表不重叠。
+noOverlap : List String -> List String -> Bool
+noOverlap [] _ = True
+noOverlap (k :: rest) others = not (memName k others) && noOverlap rest others
+
+-- | 回调洞的渲染与偏序；`Bound` 的代数不被包装改变。
+-- | @area cost
+-- | @name table/cost-term
+export case_table_cost_term : Test.Case.TestFn
+case_table_cost_term =
+  do
+    check (expectEq "render-one" "O(1)" (renderCostTerm (CtBound one)))
+    check (expectEq "render-callback" "cost#0" (renderCostTerm (CtCallback 0)))
+    check (expectTrue "callback-vs-top" (costTermLeq (CtCallback 0) (CtBound Top)) "")
+    check (expectTrue "callback-distinct" (not (costTermLeq (CtCallback 0) (CtCallback 1))) "")
+    check (expectTrue "top-not-vs-callback" (not (costTermLeq (CtBound Top) (CtCallback 0))) "")
+
+-- | 度量引用与形式参数的构造。
+-- | @area cost
+-- | @name table/metric-ref
+export case_table_metric_ref : Test.Case.TestFn
+case_table_metric_ref =
+  let
+    builtin = MetricBuiltin "String" Bytes
+    declared = MetricDecl "Base.Container.Queue" "Queue" Elem
+    formal = Formal 0 builtin
+  in do
+    check (expectEq "builtin-unit" "Bytes" (show (metricOf builtin)))
+    check (expectEq "declared-unit" "Elem" (show (metricOf declared)))
+    check (expectEq "builtin-text" "String@bytes" (renderMetricRef builtin))
+    check (expectEq "declared-text" "Base.Container.Queue.Queue" (renderMetricRef declared))
+    check (expectEq "formal-index" "0" (show formal.formalIndex))
+    check (expectEq "formal-metric" "String@bytes" (renderMetricRef formal.formalMetric))
+
+-- | 表的不变量：key、摘要、证据、formals、存活界与规模。
+-- | @area cost
+-- | @name table/invariants
+export case_table_invariants : Test.Case.TestFn
+case_table_invariants =
+  do
+    check (expectTrue "keys-nonempty" (allList keyNonEmpty baseEntries) "")
+    check (expectTrue "entry-keys-unique" (uniqueKeys entryKeys) "")
+    check (expectTrue "formals-unique" (allList formalsUnique baseEntries) "")
+    check (expectTrue "live-top" (allList liveTop baseEntries) "")
+    check (expectTrue "class-fields" (allList classOk baseEntries) "")
+    check
+      (expectTrue "unmodeled-nonempty" (allList (\p => firstOf p /= "" && secondOf p /= "") unmodeled) "")
+    check (expectTrue "no-overlap" (noOverlap entryKeys unmodeledKeys) "")
+    check (expectTrue "entry-count" (length baseEntries >= 60 && length baseEntries <= 100) "")
+
+-- | JSON 渲染稳定，且带 entries / unmodeled 两个顶层字段。
+-- | @area cost
+-- | @name table/json-deterministic
+export case_table_json_deterministic : Test.Case.TestFn
+case_table_json_deterministic =
+  let
+    once = renderTableJson baseEntries unmodeled
+    twice = renderTableJson baseEntries unmodeled
+  in do
+    check (expectTrue "render-stable" (once == twice) "")
+    check (expectTrue "has-entries" (startsWith "{\"entries\":[" once) "")
+    check (expectTrue "has-unmodeled" (contains "\"unmodeled\":[" once) "")
+
+-- | 实测比较：声明 `O(1)` 的线性实测判劣，声明线性时判一致。
+-- | @area cost
+-- | @name table/compare-measured
+export case_table_compare_measured : Test.Case.TestFn
+case_table_compare_measured =
+  let
+    lin = atom (Symbol (Param 0) Elem)
+  in do
+    check (expectEq "one-vs-linear" "Worse" (show (compareMeasured one 64 64)))
+    check (expectEq "linear-vs-linear" "Match" (show (compareMeasured lin 64 64)))
+    check (expectEq "linear-vs-short" "Better" (show (compareMeasured lin 64 32)))
+    check (expectEq "declared-one" "1" (show (declaredAt one 64)))
+    check (expectEq "declared-linear" "64" (show (declaredAt lin 64)))

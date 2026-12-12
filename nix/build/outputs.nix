@@ -27,6 +27,7 @@ let
         packages.vuna-toolchain
         packages.vuna-fmt
         packages.vuna-lint
+        packages.vuna-cost
         packages.vuna-lsp
         packages.vuna-repl
         packages.vuna-test

@@ -1,0 +1,12 @@
+[case]
+name = "vuna-cost-entries"
+cost = "standard"
+tags = ["kind:test", "pkg:vuna-base", "pkg:vuna-cost"]
+weight = 60
+requires = ["vuna", "exec-path", "base"]
+description = "代价表条目：键可解析 / 覆盖与未建模 / 探针可证伪"
+
+[[observe]]
+exec = ["sh", "checks/vuna-cost-entries.sh", "$OUT", "--self-test"]
+merge = true
+exit = 0

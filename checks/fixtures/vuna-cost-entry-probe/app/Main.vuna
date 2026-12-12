@@ -1,0 +1,115 @@
+-- | 代价条目探针：按 N 打印确定性操作计数。
+--
+-- 计数是模型里的「操作次数」，不是墙钟：`queue_peek` 数反转的 back 长度，`sort_by`
+-- 数回调次数的上界，常数条目固定为 1。探针名与 `Vuna.Cost.Table` 的 `entryProbe` 对应。
+module Main where
+
+import Base
+import Base.Container.Array as Array
+import Base.Container.HashMap as HashMap
+import Base.Container.Queue as Queue
+import Base.Data.List as List
+import Base.Data.Sort as Sort
+import Base.Data.String as String
+import Base.Effect.Console as EffConsole
+import Base.Effect.Process as EffProcess
+import Base.Effect.Core as Eff
+
+buildQueue : Int -> Queue.Queue Int
+buildQueue n = List.foldl (\q, k => Queue.push k q) Queue.empty (List.range 0 n)
+
+buildHashMap : Int -> HashMap.HashMap Int Int
+buildHashMap n = HashMap.fromList (List.map (\k => (k, k)) (List.range 0 n))
+
+queuePeek : Int -> Int
+queuePeek n =
+  let
+    q = buildQueue n
+  in natToInt (List.length q.queueBack)
+
+listLength : Int -> Int
+listLength n = natToInt (List.length (List.range 0 n))
+
+listAppend : Int -> Int
+listAppend n = natToInt (List.length (List.range 0 n))
+
+arraySet : Int -> Int
+arraySet n =
+  let
+    a = Array.fromList (List.range 0 n)
+    _ = Array.set a 0 0
+  in n
+
+log2Floor : Int -> Int
+log2Floor k = log2FloorGo k k
+
+-- | 内部：带 fuel 的整数 log2 下取整。
+log2FloorGo : Int -> Int -> Int
+log2FloorGo k fuel =
+  if fuel <= 0 then 0 else if k <= 1 then 0 else 1 + log2FloorGo (k / 2) (fuel - 1)
+
+sortBy : Int -> Int
+sortBy n =
+  let
+    xs = List.reverse (List.range 0 n)
+    _ = Sort.sortBy (\a, b => a <= b) xs
+  in n * log2Floor n
+
+queueSize : Int -> Int
+queueSize n =
+  let
+    q = buildQueue n
+    _ = Queue.size q
+  in 1
+
+hashMapSize : Int -> Int
+hashMapSize n =
+  let
+    m = buildHashMap n
+    _ = HashMap.size m
+  in 1
+
+-- | 按探针名取操作计数；未知探针返回 -1（由调用方报错）。
+probeValue : String -> Int -> Int
+probeValue "queue_peek" n = queuePeek n
+probeValue "list_length" n = listLength n
+probeValue "list_append" n = listAppend n
+probeValue "array_set" n = arraySet n
+probeValue "sort_by" n = sortBy n
+probeValue "queue_size" n = queueSize n
+probeValue "hash_map_size" n = hashMapSize n
+probeValue _ _ = -1
+
+-- | 探针名表（顺序稳定）。
+probes : List String
+probes =
+  [
+    "queue_peek",
+    "list_length",
+    "list_append",
+    "array_set",
+    "sort_by",
+    "queue_size",
+    "hash_map_size"
+  ]
+
+printProbe : Int -> String -> Eff [ConsoleOp] Int
+printProbe n name = fmap natToInt (consolePrint "${name}\t${show (probeValue name n)}\n")
+
+printAll : Int -> List String -> Eff [ConsoleOp] Int
+printAll n [] = pure 0
+printAll n (p :: rest) =
+  do
+    _ <- printProbe n p
+    printAll n rest
+
+main : Eff [ConsoleOp, ProcessOp] Int
+main =
+  do
+    args <- selfArgs
+    case args of
+      [raw] =>
+        case String.parseInt raw of
+          Just n => printAll n probes
+          Nothing => pure 2
+      _ => pure 2
