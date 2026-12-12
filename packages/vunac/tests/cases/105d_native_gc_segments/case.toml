@@ -33,3 +33,8 @@ exec = ["sh", "-c", "VUNA_NATIVE_GC_MIN=4096 \"$TMPDIR/out/bin/gcseg\" 2>&1"]
 merge = true
 exit = 0
 out-equals = "1"
+[[observe]]
+exec = ["sh", "-c", "VUNA_NATIVE_GC_CHECK=1 VUNA_NATIVE_GC_WORKERS=4 \"$TMPDIR/out/bin/gcseg\" 2>&1"]
+merge = true
+exit = 0
+out-equals = "1"

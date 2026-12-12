@@ -127,6 +127,16 @@ gcSeedEndLabel = "rt_gc_seed_end"
 gcPhaseLabel : String
 gcPhaseLabel = "rt_gc_phase"
 
+-- | `VUNA_NATIVE_GC_CHECK`：清扫后审计全局自由链（O(free blocks)），
+--   坏块头立即 trap。默认关。
+export gcCheckLabel : String
+gcCheckLabel = "rt_gc_check"
+
+-- | 最近一次结构性损坏：[count][kind][wid][header][blk][seg][class]。
+--   kind 1 = 清扫遇到非法块头，2 = 自由链损坏。trap 报告与 `GC_CHECK` 都读它。
+export gcBadHeadLabel : String
+gcBadHeadLabel = "rt_gc_bad_head"
+
 gcParLabel : String
 gcParLabel = "rt_gc_par"
 
@@ -465,6 +475,8 @@ nativeGcBss =
     NativeBss gcSeedEndLabel 8 8,
     NativeBss gcPhaseLabel 8 8,
     NativeBss gcParLabel 8 8,
+    NativeBss gcCheckLabel 8 8,
+    NativeBss gcBadHeadLabel 56 8,
     NativeBss gcCpuMaskLabel 128 8
   ]
 
@@ -480,6 +492,18 @@ nativeGcRodata =
     NativeRodata (nativeDataLabel "env_gc_cards_all") ("VUNA_NATIVE_GC_CARDS_ALL" ++ strPack [0]),
     NativeRodata (nativeDataLabel "env_gc_nopromote") ("VUNA_NATIVE_GC_NOPROMOTE" ++ strPack [0]),
     NativeRodata (nativeDataLabel "env_gc_workers") ("VUNA_NATIVE_GC_WORKERS" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "env_gc_check") ("VUNA_NATIVE_GC_CHECK" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "gc_bad") ("  gc.bad: kind=" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "gc_bad_count") (" count=" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "gc_bad_class") (" class=" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "gc_bad_wid") (" wid=" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "gc_blk") (" blk=0x" ++ strPack [0]),
+    NativeRodata
+      (nativeDataLabel "gc_corrupt_free")
+      ("vuna: runtime error: gc free list corrupt\n" ++ strPack [0]),
+    NativeRodata
+      (nativeDataLabel "gc_corrupt_header")
+      ("vuna: runtime error: gc bad block header\n" ++ strPack [0]),
     NativeRodata (nativeDataLabel "gc_n") ("gc n=" ++ strPack [0]),
     NativeRodata (nativeDataLabel "gc_live") (" live=" ++ strPack [0]),
     NativeRodata (nativeDataLabel "gc_alloc") (" alloc=" ++ strPack [0]),
@@ -497,7 +521,68 @@ nativeGcRodata =
     NativeRodata (nativeDataLabel "gc_count") (" n=" ++ strPack [0]),
     NativeRodata (nativeDataLabel "gc_alloc_prefix") ("alloc " ++ strPack [0]),
     NativeRodata (nativeDataLabel "gc_eq") ("=" ++ strPack [0]),
-    NativeRodata (nativeDataLabel "gc_nl") ("\n" ++ strPack [0])
+    NativeRodata (nativeDataLabel "gc_nl") ("\n" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "gc_hex_digits") "0123456789abcdef",
+    NativeRodata (nativeDataLabel "gc_site") ("  site: " ++ strPack [0]),
+    NativeRodata (nativeDataLabel "gc_tag") (" tag=" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "gc_obj") (" obj=0x" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "gc_header") (" header=0x" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "gc_size") (" size=" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "gc_flags") (" flags=0x" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "gc_not_heap") (" (not in heap)" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "gc_thread") ("  thread=" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "gc_pc") (" pc=0x" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "gc_rsp") (" rsp=0x" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "gc_rbp") (" rbp=0x" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "gc_state") ("  gc: running=" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "gc_phase") (" phase=" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "gc_phase_idle") ("idle" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "gc_phase_sweep") ("sweep" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "gc_phase_mark") ("mark" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "gc_last") (" last=" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "gc_last_minor") ("minor" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "gc_last_full") ("full" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "gc_count_kv") (" count=" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "gc_workers_kv") (" workers=" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "gc_live_kv") (" live=" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "gc_mapped_kv") (" mapped=" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "gc_segs_kv") (" segs=" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "gc_threads_kv") (" threads=" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "gc_parked_kv") (" parked=" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "gc_trace") ("  trace:" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "gc_trace_na") (" (unavailable)" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "gc_space") (" " ++ strPack [0]),
+    NativeRodata (nativeDataLabel "gc_dash") ("-" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "gc_free_flag") (" free" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "gc_old_flag") (" old" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "gc_mark_flag") (" mark" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "gc_leaf_flag") (" leaf" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "trap_site_unknown") ("unknown" ++ strPack [0]),
+    NativeRodata
+      (nativeDataLabel "site_fperform_none")
+      ("fiber_perform: no handler for effect" ++ strPack [0]),
+    NativeRodata
+      (nativeDataLabel "site_dhandle_status")
+      ("d_handle: handler status is neither done nor performed" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "site_dself_none") ("d_self: no current handler" ++ strPack [0]),
+    NativeRodata
+      (nativeDataLabel "site_dresume_used")
+      ("d_resume: resumption already used" ++ strPack [0]),
+    NativeRodata
+      (nativeDataLabel "site_dresume_tail")
+      ("d_resume: tail fiber_switch returned" ++ strPack [0]),
+    NativeRodata
+      (nativeDataLabel "site_dresume_nt_used")
+      ("d_resume_nt: resumption already used" ++ strPack [0]),
+    NativeRodata
+      (nativeDataLabel "site_dresume_nt_kind")
+      ("d_resume_nt: resumption is not inline" ++ strPack [0]),
+    NativeRodata
+      (nativeDataLabel "site_dresume_nt_status")
+      ("d_resume_nt: handler status is neither done nor performed" ++ strPack [0]),
+    NativeRodata
+      (nativeDataLabel "site_fselftest_resume")
+      ("fiber_selftest: d_resume returned" ++ strPack [0])
   ]
 
 -- ---------------------------------------------------------------
@@ -510,7 +595,7 @@ initGcFn : NativeFunc
 initGcFn =
   rtRawFunc
     "init_gc"
-    [ILea Rax fiberMainLabel, IMov (OpMem Rax fiberHiOff) (OpReg Rsp), IMov (OpMem Rax fiberLoOff) (OpImm 0), IMov (OpMem Rax fiberStateOff) (OpImm fiberStateRunning), IBinReg "xor" Rcx (OpReg Rcx), IMov (OpMem Rax fiberSpOff) (OpReg Rcx), IMov (OpMem Rax fiberHandlersOff) (OpReg Rcx), IMov (OpMem Rax fiberCleanupsOff) (OpReg Rcx), IMov (OpRip fiberCurLabel) (OpReg Rax), ILea Rdi (nativeDataLabel "env_gc_min"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jz" ".Lgc_init_def", IMov (OpReg Rdi) (OpReg Rax), ICall (nativeRtLabel "parse_u64"), ITest Rdx Rdx, IJcc "jnz" ".Lgc_init_min", ILabel ".Lgc_init_def", IMov (OpReg Rax) (OpImm nativeGcMinDefaultBytes), ILabel ".Lgc_init_min", ICmp (OpReg Rax) (OpImm nativeMinBlockBytes), IJcc "jae" ".Lgc_init_min_ok", IMov (OpReg Rax) (OpImm nativeMinBlockBytes), ILabel ".Lgc_init_min_ok", IMov (OpRip gcMinLabel) (OpReg Rax), IMov (OpRip gcThresholdLabel) (OpReg Rax), ILea Rdi (nativeDataLabel "env_gc_log"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jz" ".Lgc_init_nolog", IMov (OpReg Rcx) (OpImm 1), IMov (OpRip gcLogLabel) (OpReg Rcx), ILabel ".Lgc_init_nolog", ILea Rdi (nativeDataLabel "env_gc_stress"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jz" ".Lgc_init_nostress", IMov (OpReg Rdi) (OpReg Rax), ICall (nativeRtLabel "parse_u64"), ITest Rdx Rdx, IJcc "jz" ".Lgc_init_stress_default", ITest Rax Rax, IJcc "jz" ".Lgc_init_nostress", IJmp ".Lgc_init_stress_set", ILabel ".Lgc_init_stress_default", IMov (OpReg Rax) (OpImm 1), ILabel ".Lgc_init_stress_set", IMov (OpRip gcStressLabel) (OpReg Rax), IMov (OpRip gcStressNextLabel) (OpReg Rax), IMov (OpReg Rcx) (OpReg Rax), IBinReg "shr" Rcx (OpImm 3), ITest Rcx Rcx, IJcc "jz" ".Lgc_init_stress_nojitter", IBinReg "sub" Rcx (OpImm 1), IJmp ".Lgc_init_stress_jitter", ILabel ".Lgc_init_stress_nojitter", IBinReg "xor" Rcx (OpReg Rcx), ILabel ".Lgc_init_stress_jitter", IMov (OpRip gcStressJitterLabel) (OpReg Rcx), IMov (OpReg Rcx) (OpImm 1000003), IMov (OpRip gcStressRandLabel) (OpReg Rcx), ILabel ".Lgc_init_nostress", IBinReg "xor" Rcx (OpReg Rcx), IMov (OpRip gcParLabel) (OpReg Rcx), ILea Rdi (nativeDataLabel "env_gc_par"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jz" ".Lgc_init_nopar", IMov (OpReg Rdi) (OpReg Rax), ICall (nativeRtLabel "parse_u64"), ITest Rdx Rdx, IJcc "jz" ".Lgc_init_nopar", IMov (OpRip gcParLabel) (OpReg Rax), ILabel ".Lgc_init_nopar", IMov (OpReg Rcx) (OpImm 1), IMov (OpRip gcPaceLabel) (OpReg Rcx), ILea Rdi (nativeDataLabel "env_gc_pace"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jz" ".Lgc_init_nopace", IMov (OpReg Rdi) (OpReg Rax), ICall (nativeRtLabel "parse_u64"), ITest Rdx Rdx, IJcc "jz" ".Lgc_init_nopace", IMov (OpRip gcPaceLabel) (OpReg Rax), ILabel ".Lgc_init_nopace", ILea Rdi (nativeDataLabel "env_gc_nofree"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jz" ".Lgc_init_nonofree", IMov (OpReg Rcx) (OpImm 1), IMov (OpRip gcNoFreeLabel) (OpReg Rcx), ILabel ".Lgc_init_nonofree", ILea Rdi (nativeDataLabel "env_gc_cards_all"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jz" ".Lgc_init_nocardsall", IMov (OpReg Rcx) (OpImm 1), IMov (OpRip gcCardsAllLabel) (OpReg Rcx), ILabel ".Lgc_init_nocardsall", ILea Rdi (nativeDataLabel "env_gc_nopromote"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jz" ".Lgc_init_nopromo", IMov (OpReg Rcx) (OpImm 1), IMov (OpRip gcNoPromoteLabel) (OpReg Rcx), ILabel ".Lgc_init_nopromo", ILea Rdi (nativeDataLabel "env_gc_workers"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jz" ".Lgc_init_workers_auto", IMov (OpReg Rdi) (OpReg Rax), ICall (nativeRtLabel "parse_u64"), ITest Rdx Rdx, IJcc "jz" ".Lgc_init_workers_auto", IMov (OpReg R8) (OpReg Rax), IJmp ".Lgc_init_workers_have", ILabel ".Lgc_init_workers_auto", ICall (nativeRtLabel "gc_count_cpus"), IMov (OpReg R8) (OpReg Rax), ICmp (OpReg R8) (OpImm gcWorkerDefaultCap), IJcc "jbe" ".Lgc_init_workers_have", IMov (OpReg R8) (OpImm gcWorkerDefaultCap), ILabel ".Lgc_init_workers_have", ICmp (OpReg R8) (OpImm gcWorkerMax), IJcc "jbe" ".Lgc_init_workers_cap", IMov (OpReg R8) (OpImm gcWorkerMax), ILabel ".Lgc_init_workers_cap", IMov (OpRip gcWorkerCountLabel) (OpReg R8), IRet]
+    [ILea Rax fiberMainLabel, IMov (OpMem Rax fiberHiOff) (OpReg Rsp), IMov (OpMem Rax fiberLoOff) (OpImm 0), IMov (OpMem Rax fiberStateOff) (OpImm fiberStateRunning), IBinReg "xor" Rcx (OpReg Rcx), IMov (OpMem Rax fiberSpOff) (OpReg Rcx), IMov (OpMem Rax fiberHandlersOff) (OpReg Rcx), IMov (OpMem Rax fiberCleanupsOff) (OpReg Rcx), IMov (OpRip fiberCurLabel) (OpReg Rax), ILea Rdi (nativeDataLabel "env_gc_min"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jz" ".Lgc_init_def", IMov (OpReg Rdi) (OpReg Rax), ICall (nativeRtLabel "parse_u64"), ITest Rdx Rdx, IJcc "jnz" ".Lgc_init_min", ILabel ".Lgc_init_def", IMov (OpReg Rax) (OpImm nativeGcMinDefaultBytes), ILabel ".Lgc_init_min", ICmp (OpReg Rax) (OpImm nativeMinBlockBytes), IJcc "jae" ".Lgc_init_min_ok", IMov (OpReg Rax) (OpImm nativeMinBlockBytes), ILabel ".Lgc_init_min_ok", IMov (OpRip gcMinLabel) (OpReg Rax), IMov (OpRip gcThresholdLabel) (OpReg Rax), ILea Rdi (nativeDataLabel "env_gc_log"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jz" ".Lgc_init_nolog", IMov (OpReg Rcx) (OpImm 1), IMov (OpRip gcLogLabel) (OpReg Rcx), ILabel ".Lgc_init_nolog", ILea Rdi (nativeDataLabel "env_gc_stress"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jz" ".Lgc_init_nostress", IMov (OpReg Rdi) (OpReg Rax), ICall (nativeRtLabel "parse_u64"), ITest Rdx Rdx, IJcc "jz" ".Lgc_init_stress_default", ITest Rax Rax, IJcc "jz" ".Lgc_init_nostress", IJmp ".Lgc_init_stress_set", ILabel ".Lgc_init_stress_default", IMov (OpReg Rax) (OpImm 1), ILabel ".Lgc_init_stress_set", IMov (OpRip gcStressLabel) (OpReg Rax), IMov (OpRip gcStressNextLabel) (OpReg Rax), IMov (OpReg Rcx) (OpReg Rax), IBinReg "shr" Rcx (OpImm 3), ITest Rcx Rcx, IJcc "jz" ".Lgc_init_stress_nojitter", IBinReg "sub" Rcx (OpImm 1), IJmp ".Lgc_init_stress_jitter", ILabel ".Lgc_init_stress_nojitter", IBinReg "xor" Rcx (OpReg Rcx), ILabel ".Lgc_init_stress_jitter", IMov (OpRip gcStressJitterLabel) (OpReg Rcx), IMov (OpReg Rcx) (OpImm 1000003), IMov (OpRip gcStressRandLabel) (OpReg Rcx), ILabel ".Lgc_init_nostress", IBinReg "xor" Rcx (OpReg Rcx), IMov (OpRip gcParLabel) (OpReg Rcx), ILea Rdi (nativeDataLabel "env_gc_par"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jz" ".Lgc_init_nopar", IMov (OpReg Rdi) (OpReg Rax), ICall (nativeRtLabel "parse_u64"), ITest Rdx Rdx, IJcc "jz" ".Lgc_init_nopar", IMov (OpRip gcParLabel) (OpReg Rax), ILabel ".Lgc_init_nopar", IMov (OpReg Rcx) (OpImm 1), IMov (OpRip gcPaceLabel) (OpReg Rcx), ILea Rdi (nativeDataLabel "env_gc_pace"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jz" ".Lgc_init_nopace", IMov (OpReg Rdi) (OpReg Rax), ICall (nativeRtLabel "parse_u64"), ITest Rdx Rdx, IJcc "jz" ".Lgc_init_nopace", IMov (OpRip gcPaceLabel) (OpReg Rax), ILabel ".Lgc_init_nopace", ILea Rdi (nativeDataLabel "env_gc_nofree"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jz" ".Lgc_init_nonofree", IMov (OpReg Rcx) (OpImm 1), IMov (OpRip gcNoFreeLabel) (OpReg Rcx), ILabel ".Lgc_init_nonofree", ILea Rdi (nativeDataLabel "env_gc_cards_all"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jz" ".Lgc_init_nocardsall", IMov (OpReg Rcx) (OpImm 1), IMov (OpRip gcCardsAllLabel) (OpReg Rcx), ILabel ".Lgc_init_nocardsall", ILea Rdi (nativeDataLabel "env_gc_nopromote"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jz" ".Lgc_init_nopromo", IMov (OpReg Rcx) (OpImm 1), IMov (OpRip gcNoPromoteLabel) (OpReg Rcx), ILabel ".Lgc_init_nopromo", ILea Rdi (nativeDataLabel "env_gc_workers"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jz" ".Lgc_init_workers_auto", IMov (OpReg Rdi) (OpReg Rax), ICall (nativeRtLabel "parse_u64"), ITest Rdx Rdx, IJcc "jz" ".Lgc_init_workers_auto", IMov (OpReg R8) (OpReg Rax), IJmp ".Lgc_init_workers_have", ILabel ".Lgc_init_workers_auto", ICall (nativeRtLabel "gc_count_cpus"), IMov (OpReg R8) (OpReg Rax), ICmp (OpReg R8) (OpImm gcWorkerDefaultCap), IJcc "jbe" ".Lgc_init_workers_have", IMov (OpReg R8) (OpImm gcWorkerDefaultCap), ILabel ".Lgc_init_workers_have", ICmp (OpReg R8) (OpImm gcWorkerMax), IJcc "jbe" ".Lgc_init_workers_cap", IMov (OpReg R8) (OpImm gcWorkerMax), ILabel ".Lgc_init_workers_cap", IMov (OpRip gcWorkerCountLabel) (OpReg R8), ILea Rdi (nativeDataLabel "env_gc_check"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jz" ".Lgc_init_nocheck", IMov (OpReg Rcx) (OpImm 1), IMov (OpRip gcCheckLabel) (OpReg Rcx), ILabel ".Lgc_init_nocheck", IRet]
 
 -- | `sched_getaffinity(0, 128, mask)` 之后数掩码里的置位数，结果在 `rax`。
 --   失败时退化成 1（比如被 seccomp 挡住），不抛。
@@ -609,7 +694,7 @@ gcWorkersStartFn : NativeFunc
 gcWorkersStartFn =
   rtRawFunc
     "gc_workers_start"
-    [IPush R13, IPush R14, IPush R15, IMov (OpReg R8) (OpRip gcWorkerCountLabel), IMov (OpReg R9) (OpImm 1), ILabel ".Lgc_ws_loop", ICmp (OpReg R9) (OpReg R8), IJcc "jae" ".Lgc_ws_done", IPush R8, IPush R9, IBinReg "xor" Rdi (OpReg Rdi), IMov (OpReg Rsi) (OpImm gcWorkerStackBytes), IMov (OpReg Rdx) (OpImm mmapProtReadWrite), IMov (OpReg R10) (OpImm mmapFlagsAnonNoReserve), IMov (OpReg R8) (OpImm (0 - 1)), IBinReg "xor" R9 (OpReg R9), IMov (OpReg Rax) (OpImm (sysNr "mmap")), ISyscall, ICmp (OpReg Rax) (OpImm 0), IJcc "jl" ".Lgc_ws_fail_pop", IMov (OpReg R13) (OpReg Rax), IMov (OpReg Rdi) (OpReg Rax), IMov (OpReg Rsi) (OpImm 4096), IMov (OpReg Rdx) (OpImm protNone), IMov (OpReg Rax) (OpImm (sysNr "mprotect")), ISyscall, IMov (OpReg Rax) (OpReg R13), IBinReg "add" Rax (OpImm gcWorkerStackBytes), IBinReg "and" Rax (OpImm (0 - 16)), IMov (OpReg R14) (OpReg Rax), IBinReg "sub" R14 (OpImm 512), IMov (OpReg R15) (OpReg Rax), IBinReg "sub" R15 (OpImm 256), IMov (OpMem R15 nativeTcbSelfOff) (OpReg R15), IMov (OpReg Rcx) (OpImm nativeTcbMagic), IMov (OpMem R15 nativeTcbMagicOff) (OpReg Rcx), IPop R9, IPop R8, IPush R8, IPush R9, IMov (OpMem R15 nativeTcbIdOff) (OpReg R9), IMov (OpReg R9) (OpReg R15), IMov (OpReg Rsi) (OpReg R14), IMov (OpReg R8) (OpReg R15), IMov (OpReg Rdi) (OpImm cloneThreadFlags), IBinReg "xor" Rdx (OpReg Rdx), IBinReg "xor" R10 (OpReg R10), IMov (OpReg Rax) (OpImm (sysNr "clone")), ISyscall, IPop R9, IPop R8, ITest Rax Rax, IJcc "jz" ".Lgc_ws_child", ICmp (OpReg Rax) (OpImm 0), IJcc "jl" ".Lgc_ws_fail", IBinReg "add" R9 (OpImm 1), IJmp ".Lgc_ws_loop", ILabel ".Lgc_ws_child", IBinReg "xor" Rbp (OpReg Rbp), IBinReg "and" Rsp (OpImm (0 - 16)), IPush Rbp, IMov (OpReg Rbp) (OpReg Rsp), IBinReg "sub" Rsp (OpImm 24), ILea Rax (nativeRtLabel "gc_worker_entry"), IMov (OpReg Rdi) (OpMem R15 nativeTcbIdOff), ICallReg Rax, IBinReg "xor" Rdi (OpReg Rdi), IMov (OpReg Rax) (OpImm (sysNr "exit")), ISyscall, ILabel ".Lgc_ws_fail_pop", IPop R9, IPop R8, IJmp ".Lgc_ws_fail", ILabel ".Lgc_ws_fail", IMov (OpReg R9) (OpImm 1), IMov (OpRip gcWorkerCountLabel) (OpReg R9), ILabel ".Lgc_ws_done", IPop R15, IPop R14, IPop R13, IRet]
+    [IPush R13, IPush R14, IPush R15, IMov (OpReg R8) (OpRip gcWorkerCountLabel), IMov (OpReg R9) (OpImm 1), ILabel ".Lgc_ws_loop", ICmp (OpReg R9) (OpReg R8), IJcc "jae" ".Lgc_ws_done", IPush R8, IPush R9, IBinReg "xor" Rdi (OpReg Rdi), IMov (OpReg Rsi) (OpImm gcWorkerStackBytes), IMov (OpReg Rdx) (OpImm mmapProtReadWrite), IMov (OpReg R10) (OpImm mmapFlagsAnonNoReserve), IMov (OpReg R8) (OpImm (0 - 1)), IBinReg "xor" R9 (OpReg R9), IMov (OpReg Rax) (OpImm (sysNr "mmap")), ISyscall, ICmp (OpReg Rax) (OpImm 0), IJcc "jl" ".Lgc_ws_fail_pop", IMov (OpReg R13) (OpReg Rax), IMov (OpReg Rdi) (OpReg Rax), IMov (OpReg Rsi) (OpImm 4096), IMov (OpReg Rdx) (OpImm protNone), IMov (OpReg Rax) (OpImm (sysNr "mprotect")), ISyscall, IMov (OpReg Rax) (OpReg R13), IBinReg "add" Rax (OpImm gcWorkerStackBytes), IBinReg "and" Rax (OpImm (0 - 16)), IMov (OpReg R14) (OpReg Rax), IBinReg "sub" R14 (OpImm 512), IMov (OpReg R15) (OpReg Rax), IBinReg "sub" R15 (OpImm 256), IMov (OpMem R15 nativeTcbSelfOff) (OpReg R15), IMov (OpReg Rcx) (OpImm nativeTcbMagic), IMov (OpMem R15 nativeTcbMagicOff) (OpReg Rcx), IMov (OpMem R15 nativeTcbStackTopOff) (OpReg R14), IPop R9, IPop R8, IPush R8, IPush R9, IMov (OpMem R15 nativeTcbIdOff) (OpReg R9), IMov (OpReg R9) (OpReg R15), IMov (OpReg Rsi) (OpReg R14), IMov (OpReg R8) (OpReg R15), IMov (OpReg Rdi) (OpImm cloneThreadFlags), IBinReg "xor" Rdx (OpReg Rdx), IBinReg "xor" R10 (OpReg R10), IMov (OpReg Rax) (OpImm (sysNr "clone")), ISyscall, IPop R9, IPop R8, ITest Rax Rax, IJcc "jz" ".Lgc_ws_child", ICmp (OpReg Rax) (OpImm 0), IJcc "jl" ".Lgc_ws_fail", IBinReg "add" R9 (OpImm 1), IJmp ".Lgc_ws_loop", ILabel ".Lgc_ws_child", IBinReg "xor" Rbp (OpReg Rbp), IBinReg "and" Rsp (OpImm (0 - 16)), IPush Rbp, IMov (OpReg Rbp) (OpReg Rsp), IBinReg "sub" Rsp (OpImm 24), ILea Rax (nativeRtLabel "gc_worker_entry"), IMov (OpReg Rdi) (OpMem R15 nativeTcbIdOff), ICallReg Rax, IBinReg "xor" Rdi (OpReg Rdi), IMov (OpReg Rax) (OpImm (sysNr "exit")), ISyscall, ILabel ".Lgc_ws_fail_pop", IPop R9, IPop R8, IJmp ".Lgc_ws_fail", ILabel ".Lgc_ws_fail", IMov (OpReg R9) (OpImm 1), IMov (OpRip gcWorkerCountLabel) (OpReg R9), ILabel ".Lgc_ws_done", IPop R15, IPop R14, IPop R13, IRet]
 
 -- | `rdi` = wid。循环：代数变了就扫自己那片、把 `ack[wid]` 写成这一代并唤醒主线程，
 --   否则 `futex_wait` 等下一代。
@@ -634,7 +719,7 @@ gcSweepSliceFn =
   rtFunc
     "gc_sweep_slice"
     64
-    [IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rdi), IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg Rsi), IMov (OpReg Rax) (OpReg Rdi), IBinReg "shl" Rax (OpImm 6), IBinReg "xor" R8 (OpReg R8), ILea Rdx gcWorkerLiveLabel, IBinReg "add" Rdx (OpReg Rax), IMov (OpMem Rdx 0) (OpReg R8), ILea Rdx gcWorkerPromotedLabel, IBinReg "add" Rdx (OpReg Rax), IMov (OpMem Rdx 0) (OpReg R8), ILea Rdx gcWorkerObjsLabel, IBinReg "add" Rdx (OpReg Rax), IMov (OpMem Rdx 0) (OpReg R8), IMov (OpReg R10) (OpRip nativeSegsLabel), IMov (OpMem Rbp (nativeSlotOff 2)) (OpReg R10), IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg R8), ILabel ".Lgc_ss_seg", IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 2)), ITest R10 R10, IJcc "jz" ".Lgc_ss_done", IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 3)), IBinReg "xor" Rdx (OpReg Rdx), IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 1)), IDivUnsigned Rcx, ICmp (OpReg Rdx) (OpMem Rbp (nativeSlotOff 0)), IJcc "jne" ".Lgc_ss_nextseg", IMov (OpReg R11) (OpReg R10), IBinReg "add" R11 (OpImm nativeSegHeaderBytes), IMov (OpMem Rbp (nativeSlotOff 4)) (OpReg R11), IMov (OpReg R9) (OpMem R10 16), IMov (OpMem Rbp (nativeSlotOff 5)) (OpReg R9), ILabel ".Lgc_ss_blk", IMov (OpReg R11) (OpMem Rbp (nativeSlotOff 4)), IMov (OpReg R9) (OpMem Rbp (nativeSlotOff 5)), ICmp (OpReg R11) (OpReg R9), IJcc "jae" ".Lgc_ss_nextseg", IMov (OpReg R8) (OpMem R11 0), IMov (OpReg Rcx) (OpReg R8), IBinReg "and" Rcx (OpImm (0 - 16)), IMov (OpMem Rbp (nativeSlotOff 6)) (OpReg Rcx), ICmp (OpReg Rcx) (OpImm nativeMinBlockBytes), IJcc "jb" ".Lgc_ss_bad", IMov (OpReg Rdx) (OpReg R8), IBinReg "and" Rdx (OpImm 15), IMov (OpReg R10) (OpReg Rdx), IBinReg "and" R10 (OpImm nativeFreeFlag), ITest R10 R10, IJcc "jnz" ".Lgc_ss_adv", IMov (OpReg R10) (OpRip gcMinorLabel), ITest R10 R10, IJcc "jz" ".Lgc_ss_major", IMov (OpReg R10) (OpReg Rdx), IBinReg "and" R10 (OpImm nativeOldFlag), ITest R10 R10, IJcc "jnz" ".Lgc_ss_count", IMov (OpReg R10) (OpReg Rdx), IBinReg "and" R10 (OpImm nativeMarkFlag), ITest R10 R10, IJcc "jz" ".Lgc_ss_free", IJmp ".Lgc_ss_promote", ILabel ".Lgc_ss_major", IMov (OpReg R10) (OpReg Rdx), IBinReg "and" R10 (OpImm nativeMarkFlag), ITest R10 R10, IJcc "jz" ".Lgc_ss_free", ILabel ".Lgc_ss_promote", IMov (OpReg R8) (OpReg Rcx), IBinReg "and" Rdx (OpImm nativeLeafFlag), IBinReg "or" R8 (OpReg Rdx), IMov (OpReg R10) (OpRip gcNoPromoteLabel), ITest R10 R10, IJcc "jnz" ".Lgc_ss_promoted", IBinReg "or" R8 (OpImm nativeOldFlag), ILabel ".Lgc_ss_promoted", IMov (OpMem R11 0) (OpReg R8), IMov (OpReg R10) (OpRip gcMinorLabel), ITest R10 R10, IJcc "jz" ".Lgc_ss_count", IMov (OpReg R9) (OpMem Rbp (nativeSlotOff 0)), IBinReg "shl" R9 (OpImm 6), ILea Rdx gcWorkerPromotedLabel, IBinReg "add" Rdx (OpReg R9), IMov (OpReg R10) (OpMem Rdx 0), IBinReg "add" R10 (OpReg Rcx), IMov (OpMem Rdx 0) (OpReg R10), ILabel ".Lgc_ss_count", IMov (OpReg R9) (OpMem Rbp (nativeSlotOff 0)), IBinReg "shl" R9 (OpImm 6), ILea Rdx gcWorkerObjsLabel, IBinReg "add" Rdx (OpReg R9), IMov (OpReg R10) (OpMem Rdx 0), IBinReg "add" R10 (OpImm 1), IMov (OpMem Rdx 0) (OpReg R10), IMov (OpReg R9) (OpMem Rbp (nativeSlotOff 0)), IBinReg "shl" R9 (OpImm 6), ILea Rdx gcWorkerLiveLabel, IBinReg "add" Rdx (OpReg R9), IMov (OpReg R10) (OpMem Rdx 0), IBinReg "add" R10 (OpReg Rcx), IMov (OpMem Rdx 0) (OpReg R10), IJmp ".Lgc_ss_adv", ILabel ".Lgc_ss_free", IMov (OpReg R10) (OpRip gcNoFreeLabel), ITest R10 R10, IJcc "jnz" ".Lgc_ss_adv", IMov (OpReg R10) (OpReg Rcx), IBinReg "or" R10 (OpImm nativeFreeFlag), IMov (OpMem R11 0) (OpReg R10), ICmp (OpReg Rcx) (OpImm nativeMaxClassBytes), IJcc "ja" ".Lgc_ss_free_huge", IMov (OpReg R9) (OpImm nativeMinBlockBytes), IBinReg "xor" R8 (OpReg R8), ILabel ".Lgc_ss_free_idx", ICmp (OpReg R9) (OpReg Rcx), IJcc "jae" ".Lgc_ss_free_idx_done", IBinReg "shl" R9 (OpImm 1), IBinReg "add" R8 (OpImm 1), IJmp ".Lgc_ss_free_idx", ILabel ".Lgc_ss_free_idx_done", IJmp ".Lgc_ss_free_push", ILabel ".Lgc_ss_free_huge", IMov (OpReg R8) (OpImm gcWorkerFreeHuge), ILabel ".Lgc_ss_free_push", IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 0)), IMov (OpReg R9) (OpImm gcWorkerFreeStride), IMulSigned R9, IBinReg "shl" R8 (OpImm 4), IBinReg "add" Rax (OpReg R8), ILea Rdx gcWorkerFreeLabel, IBinReg "add" Rdx (OpReg Rax), IMov (OpReg Rax) (OpMem Rdx 0), IMov (OpMem R11 8) (OpReg Rax), ITest Rax Rax, IJcc "jnz" ".Lgc_ss_free_head", IMov (OpMem Rdx 8) (OpReg R11), ILabel ".Lgc_ss_free_head", IMov (OpMem Rdx 0) (OpReg R11), IJmp ".Lgc_ss_adv", ILabel ".Lgc_ss_bad", IJmp ".Lgc_ss_nextseg", ILabel ".Lgc_ss_adv", IMov (OpReg R11) (OpMem Rbp (nativeSlotOff 4)), IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 6)), IBinReg "add" R11 (OpReg Rcx), IMov (OpMem Rbp (nativeSlotOff 4)) (OpReg R11), IJmp ".Lgc_ss_blk", ILabel ".Lgc_ss_nextseg", IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 2)), IMov (OpReg R10) (OpMem R10 0), IMov (OpMem Rbp (nativeSlotOff 2)) (OpReg R10), IMov (OpReg R8) (OpMem Rbp (nativeSlotOff 3)), IBinReg "add" R8 (OpImm 1), IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg R8), IJmp ".Lgc_ss_seg", ILabel ".Lgc_ss_done", IRet]
+    [IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rdi), IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg Rsi), IMov (OpReg Rax) (OpReg Rdi), IBinReg "shl" Rax (OpImm 6), IBinReg "xor" R8 (OpReg R8), ILea Rdx gcWorkerLiveLabel, IBinReg "add" Rdx (OpReg Rax), IMov (OpMem Rdx 0) (OpReg R8), ILea Rdx gcWorkerPromotedLabel, IBinReg "add" Rdx (OpReg Rax), IMov (OpMem Rdx 0) (OpReg R8), ILea Rdx gcWorkerObjsLabel, IBinReg "add" Rdx (OpReg Rax), IMov (OpMem Rdx 0) (OpReg R8), IMov (OpReg R10) (OpRip nativeSegsLabel), IMov (OpMem Rbp (nativeSlotOff 2)) (OpReg R10), IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg R8), ILabel ".Lgc_ss_seg", IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 2)), ITest R10 R10, IJcc "jz" ".Lgc_ss_done", IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 3)), IBinReg "xor" Rdx (OpReg Rdx), IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 1)), IDivUnsigned Rcx, ICmp (OpReg Rdx) (OpMem Rbp (nativeSlotOff 0)), IJcc "jne" ".Lgc_ss_nextseg", IMov (OpReg R11) (OpReg R10), IBinReg "add" R11 (OpImm nativeSegHeaderBytes), IMov (OpMem Rbp (nativeSlotOff 4)) (OpReg R11), IMov (OpReg R9) (OpMem R10 16), IMov (OpMem Rbp (nativeSlotOff 5)) (OpReg R9), ILabel ".Lgc_ss_blk", IMov (OpReg R11) (OpMem Rbp (nativeSlotOff 4)), IMov (OpReg R9) (OpMem Rbp (nativeSlotOff 5)), ICmp (OpReg R11) (OpReg R9), IJcc "jae" ".Lgc_ss_nextseg", IMov (OpReg R8) (OpMem R11 0), IMov (OpReg Rcx) (OpReg R8), IBinReg "and" Rcx (OpImm (0 - 16)), IMov (OpMem Rbp (nativeSlotOff 6)) (OpReg Rcx), ICmp (OpReg Rcx) (OpImm nativeMinBlockBytes), IJcc "jb" ".Lgc_ss_bad", IMov (OpReg Rdx) (OpReg R8), IBinReg "and" Rdx (OpImm 15), IMov (OpReg R10) (OpReg Rdx), IBinReg "and" R10 (OpImm nativeFreeFlag), ITest R10 R10, IJcc "jnz" ".Lgc_ss_adv", IMov (OpReg R10) (OpRip gcMinorLabel), ITest R10 R10, IJcc "jz" ".Lgc_ss_major", IMov (OpReg R10) (OpReg Rdx), IBinReg "and" R10 (OpImm nativeOldFlag), ITest R10 R10, IJcc "jnz" ".Lgc_ss_count", IMov (OpReg R10) (OpReg Rdx), IBinReg "and" R10 (OpImm nativeMarkFlag), ITest R10 R10, IJcc "jz" ".Lgc_ss_free", IJmp ".Lgc_ss_promote", ILabel ".Lgc_ss_major", IMov (OpReg R10) (OpReg Rdx), IBinReg "and" R10 (OpImm nativeMarkFlag), ITest R10 R10, IJcc "jz" ".Lgc_ss_free", ILabel ".Lgc_ss_promote", IMov (OpReg R8) (OpReg Rcx), IBinReg "and" Rdx (OpImm nativeLeafFlag), IBinReg "or" R8 (OpReg Rdx), IMov (OpReg R10) (OpRip gcNoPromoteLabel), ITest R10 R10, IJcc "jnz" ".Lgc_ss_promoted", IBinReg "or" R8 (OpImm nativeOldFlag), ILabel ".Lgc_ss_promoted", IMov (OpMem R11 0) (OpReg R8), IMov (OpReg R10) (OpRip gcMinorLabel), ITest R10 R10, IJcc "jz" ".Lgc_ss_count", IMov (OpReg R9) (OpMem Rbp (nativeSlotOff 0)), IBinReg "shl" R9 (OpImm 6), ILea Rdx gcWorkerPromotedLabel, IBinReg "add" Rdx (OpReg R9), IMov (OpReg R10) (OpMem Rdx 0), IBinReg "add" R10 (OpReg Rcx), IMov (OpMem Rdx 0) (OpReg R10), ILabel ".Lgc_ss_count", IMov (OpReg R9) (OpMem Rbp (nativeSlotOff 0)), IBinReg "shl" R9 (OpImm 6), ILea Rdx gcWorkerObjsLabel, IBinReg "add" Rdx (OpReg R9), IMov (OpReg R10) (OpMem Rdx 0), IBinReg "add" R10 (OpImm 1), IMov (OpMem Rdx 0) (OpReg R10), IMov (OpReg R9) (OpMem Rbp (nativeSlotOff 0)), IBinReg "shl" R9 (OpImm 6), ILea Rdx gcWorkerLiveLabel, IBinReg "add" Rdx (OpReg R9), IMov (OpReg R10) (OpMem Rdx 0), IBinReg "add" R10 (OpReg Rcx), IMov (OpMem Rdx 0) (OpReg R10), IJmp ".Lgc_ss_adv", ILabel ".Lgc_ss_free", IMov (OpReg R10) (OpRip gcNoFreeLabel), ITest R10 R10, IJcc "jnz" ".Lgc_ss_adv", IMov (OpReg R10) (OpReg Rcx), IBinReg "or" R10 (OpImm nativeFreeFlag), IMov (OpMem R11 0) (OpReg R10), ICmp (OpReg Rcx) (OpImm nativeMaxClassBytes), IJcc "ja" ".Lgc_ss_free_huge", IMov (OpReg R9) (OpImm nativeMinBlockBytes), IBinReg "xor" R8 (OpReg R8), ILabel ".Lgc_ss_free_idx", ICmp (OpReg R9) (OpReg Rcx), IJcc "jae" ".Lgc_ss_free_idx_done", IBinReg "shl" R9 (OpImm 1), IBinReg "add" R8 (OpImm 1), IJmp ".Lgc_ss_free_idx", ILabel ".Lgc_ss_free_idx_done", IJmp ".Lgc_ss_free_push", ILabel ".Lgc_ss_free_huge", IMov (OpReg R8) (OpImm gcWorkerFreeHuge), ILabel ".Lgc_ss_free_push", IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 0)), IMov (OpReg R9) (OpImm gcWorkerFreeStride), IMulSigned R9, IBinReg "shl" R8 (OpImm 4), IBinReg "add" Rax (OpReg R8), ILea Rdx gcWorkerFreeLabel, IBinReg "add" Rdx (OpReg Rax), IMov (OpReg Rax) (OpMem Rdx 0), IMov (OpMem R11 8) (OpReg Rax), ITest Rax Rax, IJcc "jnz" ".Lgc_ss_free_head", IMov (OpMem Rdx 8) (OpReg R11), ILabel ".Lgc_ss_free_head", IMov (OpMem Rdx 0) (OpReg R11), IJmp ".Lgc_ss_adv", ILabel ".Lgc_ss_bad", IMov (OpMem Rbp (nativeSlotOff 7)) (OpReg R10), ILea R9 gcBadHeadLabel, IMov (OpReg R10) (OpMem R9 0), IBinReg "add" R10 (OpImm 1), IMov (OpMem R9 0) (OpReg R10), IMov (OpReg R10) (OpImm 1), IMov (OpMem R9 8) (OpReg R10), IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 0)), IMov (OpMem R9 16) (OpReg R10), IMov (OpMem R9 24) (OpReg R8), IMov (OpMem R9 32) (OpReg R11), IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 7)), IMov (OpMem R9 40) (OpReg R10), IBinReg "xor" R10 (OpReg R10), IMov (OpMem R9 48) (OpReg R10), IMov (OpReg R10) (OpRip gcCheckLabel), ITest R10 R10, IJcc "jz" ".Lgc_ss_nextseg", ICall (nativeRtLabel "gc_trap_bad"), IJmp ".Lgc_ss_nextseg", ILabel ".Lgc_ss_adv", IMov (OpReg R11) (OpMem Rbp (nativeSlotOff 4)), IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 6)), IBinReg "add" R11 (OpReg Rcx), IMov (OpMem Rbp (nativeSlotOff 4)) (OpReg R11), IJmp ".Lgc_ss_blk", ILabel ".Lgc_ss_nextseg", IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 2)), IMov (OpReg R10) (OpMem R10 0), IMov (OpMem Rbp (nativeSlotOff 2)) (OpReg R10), IMov (OpReg R8) (OpMem Rbp (nativeSlotOff 3)), IBinReg "add" R8 (OpImm 1), IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg R8), IJmp ".Lgc_ss_seg", ILabel ".Lgc_ss_done", IRet]
 
 -- | `rdi` = worker 数：把每个 worker 的私有空闲链并进全局尺寸类表 / `rt_huge_free`。
 --   只搬每个 (worker, 类) 的 head/tail，所以是 O(worker × 类)，**不是** O(死块数)：
@@ -645,7 +730,7 @@ gcWorkersMergeFn =
   rtFunc
     "gc_workers_merge"
     32
-    [IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rdi), IBinReg "xor" R10 (OpReg R10), IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg R10), ILabel ".Lgc_gm_wid", IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 1)), ICmp (OpReg R10) (OpMem Rbp (nativeSlotOff 0)), IJcc "jae" ".Lgc_gm_done", IBinReg "xor" R11 (OpReg R11), IMov (OpMem Rbp (nativeSlotOff 2)) (OpReg R11), ILabel ".Lgc_gm_cls", IMov (OpReg R11) (OpMem Rbp (nativeSlotOff 2)), ICmp (OpReg R11) (OpImm (gcWorkerFreeHuge + 1)), IJcc "jae" ".Lgc_gm_next_wid", IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 1)), IMov (OpReg Rax) (OpReg R10), IMov (OpReg R9) (OpImm gcWorkerFreeStride), IMulSigned R9, ILea R8 gcWorkerFreeLabel, IBinReg "add" R8 (OpReg Rax), IMov (OpReg R9) (OpReg R11), IBinReg "shl" R9 (OpImm 4), IBinReg "add" R8 (OpReg R9), IMov (OpReg R9) (OpMem R8 0), ITest R9 R9, IJcc "jz" ".Lgc_gm_next_cls", IMov (OpReg Rcx) (OpMem R8 8), IBinReg "xor" Rdx (OpReg Rdx), IMov (OpMem R8 0) (OpReg Rdx), IMov (OpMem R8 8) (OpReg Rdx), ICmp (OpReg R11) (OpImm gcWorkerFreeHuge), IJcc "jae" ".Lgc_gm_huge", ILea Rdx nativeFreeTableLabel, IMov (OpReg Rax) (OpReg R11), IBinReg "shl" Rax (OpImm 3), IBinReg "add" Rdx (OpReg Rax), IMov (OpReg Rax) (OpMem Rdx 0), IMov (OpMem Rcx 8) (OpReg Rax), IMov (OpMem Rdx 0) (OpReg R9), IJmp ".Lgc_gm_next_cls", ILabel ".Lgc_gm_huge", ILea Rdx nativeHugeFreeLabel, IMov (OpReg Rax) (OpMem Rdx 0), IMov (OpMem Rcx 8) (OpReg Rax), IMov (OpMem Rdx 0) (OpReg R9), ILabel ".Lgc_gm_next_cls", IMov (OpReg R11) (OpMem Rbp (nativeSlotOff 2)), IBinReg "add" R11 (OpImm 1), IMov (OpMem Rbp (nativeSlotOff 2)) (OpReg R11), IJmp ".Lgc_gm_cls", ILabel ".Lgc_gm_next_wid", IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 1)), IBinReg "add" R10 (OpImm 1), IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg R10), IJmp ".Lgc_gm_wid", ILabel ".Lgc_gm_done", IRet]
+    [IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rdi), IBinReg "xor" R10 (OpReg R10), IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg R10), ILabel ".Lgc_gm_wid", IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 1)), ICmp (OpReg R10) (OpMem Rbp (nativeSlotOff 0)), IJcc "jae" ".Lgc_gm_done", IBinReg "xor" R11 (OpReg R11), IMov (OpMem Rbp (nativeSlotOff 2)) (OpReg R11), ILabel ".Lgc_gm_cls", IMov (OpReg R11) (OpMem Rbp (nativeSlotOff 2)), ICmp (OpReg R11) (OpImm (gcWorkerFreeHuge + 1)), IJcc "jae" ".Lgc_gm_next_wid", IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 1)), IMov (OpReg Rax) (OpReg R10), IMov (OpReg R9) (OpImm gcWorkerFreeStride), IMulSigned R9, ILea R8 gcWorkerFreeLabel, IBinReg "add" R8 (OpReg Rax), IMov (OpReg R9) (OpReg R11), IBinReg "shl" R9 (OpImm 4), IBinReg "add" R8 (OpReg R9), IMov (OpReg R9) (OpMem R8 0), ITest R9 R9, IJcc "jz" ".Lgc_gm_next_cls", IMov (OpReg Rcx) (OpMem R8 8), IBinReg "xor" Rdx (OpReg Rdx), IMov (OpMem R8 0) (OpReg Rdx), IMov (OpMem R8 8) (OpReg Rdx), IMov (OpReg R8) (OpRip heapLoLabel), ICmp (OpReg R9) (OpReg R8), IJcc "jb" ".Lgc_gm_bad", IMov (OpReg R8) (OpRip heapHiLabel), ICmp (OpReg R9) (OpReg R8), IJcc "jae" ".Lgc_gm_bad", IMov (OpReg R8) (OpReg R9), IBinReg "and" R8 (OpImm 15), ITest R8 R8, IJcc "jnz" ".Lgc_gm_bad", IMov (OpReg R8) (OpReg Rcx), IBinReg "and" R8 (OpImm 15), ITest R8 R8, IJcc "jnz" ".Lgc_gm_bad", IMov (OpReg R8) (OpMem Rcx 8), ITest R8 R8, IJcc "jnz" ".Lgc_gm_bad", IMov (OpReg R8) (OpMem Rcx 0), IBinReg "and" R8 (OpImm nativeFreeFlag), ITest R8 R8, IJcc "jz" ".Lgc_gm_bad", IMov (OpReg R8) (OpMem R9 0), IBinReg "and" R8 (OpImm nativeFreeFlag), ITest R8 R8, IJcc "jz" ".Lgc_gm_bad", ICmp (OpReg R11) (OpImm gcWorkerFreeHuge), IJcc "jae" ".Lgc_gm_huge", ILea Rdx nativeFreeTableLabel, IMov (OpReg Rax) (OpReg R11), IBinReg "shl" Rax (OpImm 3), IBinReg "add" Rdx (OpReg Rax), IMov (OpReg Rax) (OpMem Rdx 0), IMov (OpMem Rcx 8) (OpReg Rax), IMov (OpMem Rdx 0) (OpReg R9), IJmp ".Lgc_gm_next_cls", ILabel ".Lgc_gm_huge", ILea Rdx nativeHugeFreeLabel, IMov (OpReg Rax) (OpMem Rdx 0), IMov (OpMem Rcx 8) (OpReg Rax), IMov (OpMem Rdx 0) (OpReg R9), ILabel ".Lgc_gm_next_cls", IMov (OpReg R11) (OpMem Rbp (nativeSlotOff 2)), IBinReg "add" R11 (OpImm 1), IMov (OpMem Rbp (nativeSlotOff 2)) (OpReg R11), IJmp ".Lgc_gm_cls", ILabel ".Lgc_gm_next_wid", IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 1)), IBinReg "add" R10 (OpImm 1), IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg R10), IJmp ".Lgc_gm_wid", ILabel ".Lgc_gm_done", IRet, ILabel ".Lgc_gm_bad", ILea R14 gcBadHeadLabel, IMov (OpReg R8) (OpMem R14 0), IBinReg "add" R8 (OpImm 1), IMov (OpMem R14 0) (OpReg R8), IMov (OpReg R8) (OpImm 2), IMov (OpMem R14 8) (OpReg R8), IMov (OpMem R14 16) (OpReg R10), IMov (OpMem R14 48) (OpReg R11), IBinReg "xor" R8 (OpReg R8), IMov (OpMem R14 24) (OpReg R8), IMov (OpMem R14 32) (OpReg Rcx), IBinReg "xor" R8 (OpReg R8), IMov (OpMem R14 40) (OpReg R8), ICall (nativeRtLabel "gc_trap_bad")]
 
 -- | `rdi` = worker 数：把每个 worker 的局部计数汇总回 `rt_gc_live` / `_promoted` / `objs`。
 gcWorkersSumFn : NativeFunc
@@ -660,7 +745,7 @@ gcSweepFn =
   rtFunc
     "gc_sweep"
     64
-    [IMov (OpReg R8) (OpRip gcStressLabel), ITest R8 R8, IJcc "jnz" ".Lgc_sw_serial", IMov (OpReg R8) (OpRip gcWorkerCountLabel), ICmp (OpReg R8) (OpImm 1), IJcc "jbe" ".Lgc_sw_serial", IMov (OpReg R9) (OpReg R8), IBinReg "shl" R9 (OpImm 1), ICmp (OpReg R9) (OpImm gcWorkerMinSegs), IJcc "jae" ".Lgc_sw_gate_ok", IMov (OpReg R9) (OpImm gcWorkerMinSegs), ILabel ".Lgc_sw_gate_ok", IMov (OpReg R10) (OpRip nativeSegsLabel), IBinReg "xor" Rax (OpReg Rax), ILabel ".Lgc_sw_count_seg", ITest R10 R10, IJcc "jz" ".Lgc_sw_count_done", ICmp (OpReg Rax) (OpReg R9), IJcc "jae" ".Lgc_sw_count_done", IMov (OpReg R10) (OpMem R10 0), IBinReg "add" Rax (OpImm 1), IJmp ".Lgc_sw_count_seg", ILabel ".Lgc_sw_count_done", ICmp (OpReg Rax) (OpReg R9), IJcc "jb" ".Lgc_sw_serial", IMov (OpReg R9) (OpRip gcWorkerStartedLabel), ITest R9 R9, IJcc "jnz" ".Lgc_sw_started", ICall (nativeRtLabel "gc_workers_start"), IMov (OpReg R9) (OpImm 1), IMov (OpRip gcWorkerStartedLabel) (OpReg R9), ILabel ".Lgc_sw_started", IMov (OpReg R8) (OpRip gcWorkerCountLabel), ICmp (OpReg R8) (OpImm 1), IJcc "jbe" ".Lgc_sw_serial", IMov (OpReg Rdi) (OpImm 1), ICall (nativeRtLabel "gc_workers_run"), IMov (OpReg Rdi) (OpRip gcWorkerCountLabel), ICall (nativeRtLabel "gc_workers_merge"), IMov (OpReg Rdi) (OpRip gcWorkerCountLabel), ICall (nativeRtLabel "gc_workers_sum"), IRet, ILabel ".Lgc_sw_serial", IBinReg "xor" Rax (OpReg Rax), IMov (OpRip gcLiveLabel) (OpReg Rax), IMov (OpRip gcPromotedLabel) (OpReg Rax), IMov (OpMem Rbp (nativeSlotOff 4)) (OpReg Rax), IMov (OpReg R10) (OpRip nativeSegsLabel), IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg R10), ILabel ".Lgc_sw_seg", IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 0)), ITest R10 R10, IJcc "jz" ".Lgc_sw_done", IMov (OpReg R11) (OpReg R10), IBinReg "add" R11 (OpImm nativeSegHeaderBytes), IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg R11), IMov (OpReg R9) (OpMem R10 16), IMov (OpMem Rbp (nativeSlotOff 2)) (OpReg R9), ILabel ".Lgc_sw_blk", IMov (OpReg R11) (OpMem Rbp (nativeSlotOff 1)), IMov (OpReg R9) (OpMem Rbp (nativeSlotOff 2)), ICmp (OpReg R11) (OpReg R9), IJcc "jae" ".Lgc_sw_next_seg", IMov (OpReg R8) (OpMem R11 0), IMov (OpReg Rcx) (OpReg R8), IBinReg "and" Rcx (OpImm (0 - 16)), IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg Rcx), ICmp (OpReg Rcx) (OpImm nativeMinBlockBytes), IJcc "jb" ".Lgc_sw_next_seg", IMov (OpReg Rdx) (OpReg R8), IBinReg "and" Rdx (OpImm 15), IMov (OpReg Rax) (OpReg Rdx), IBinReg "and" Rax (OpImm nativeFreeFlag), ITest Rax Rax, IJcc "jnz" ".Lgc_sw_adv", IMov (OpReg R10) (OpRip gcMinorLabel), ITest R10 R10, IJcc "jz" ".Lgc_sw_major", IMov (OpReg R10) (OpReg Rdx), IBinReg "and" R10 (OpImm nativeOldFlag), ITest R10 R10, IJcc "jnz" ".Lgc_sw_count", IMov (OpReg R10) (OpReg Rdx), IBinReg "and" R10 (OpImm nativeMarkFlag), ITest R10 R10, IJcc "jz" ".Lgc_sw_free", IJmp ".Lgc_sw_promote", ILabel ".Lgc_sw_major", IMov (OpReg R10) (OpReg Rdx), IBinReg "and" R10 (OpImm nativeMarkFlag), ITest R10 R10, IJcc "jz" ".Lgc_sw_free", ILabel ".Lgc_sw_promote", IMov (OpReg R8) (OpReg Rcx), IBinReg "and" Rdx (OpImm nativeLeafFlag), IBinReg "or" R8 (OpReg Rdx), IMov (OpReg R10) (OpRip gcNoPromoteLabel), ITest R10 R10, IJcc "jnz" ".Lgc_sw_promoted", IBinReg "or" R8 (OpImm nativeOldFlag), ILabel ".Lgc_sw_promoted", IMov (OpMem R11 0) (OpReg R8), IMov (OpReg R10) (OpRip gcMinorLabel), ITest R10 R10, IJcc "jz" ".Lgc_sw_count", IMov (OpReg R10) (OpRip gcPromotedLabel), IBinReg "add" R10 (OpReg Rcx), IMov (OpRip gcPromotedLabel) (OpReg R10), ILabel ".Lgc_sw_count", IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 4)), IBinReg "add" R10 (OpImm 1), IMov (OpMem Rbp (nativeSlotOff 4)) (OpReg R10), IMov (OpReg R10) (OpRip gcLiveLabel), IBinReg "add" R10 (OpReg Rcx), IMov (OpRip gcLiveLabel) (OpReg R10), IJmp ".Lgc_sw_adv", ILabel ".Lgc_sw_free", IMov (OpReg R10) (OpRip gcNoFreeLabel), ITest R10 R10, IJcc "jnz" ".Lgc_sw_adv", IMov (OpReg R8) (OpReg Rcx), IBinReg "or" R8 (OpImm nativeFreeFlag), IMov (OpMem R11 0) (OpReg R8), ICmp (OpReg Rcx) (OpImm nativeMaxClassBytes), IJcc "ja" ".Lgc_sw_huge", IMov (OpReg R8) (OpImm nativeMinBlockBytes), IBinReg "xor" R9 (OpReg R9), ILabel ".Lgc_sw_idx", ICmp (OpReg R8) (OpReg Rcx), IJcc "jae" ".Lgc_sw_idx_done", IBinReg "shl" R8 (OpImm 1), IBinReg "add" R9 (OpImm 1), IJmp ".Lgc_sw_idx", ILabel ".Lgc_sw_idx_done", IMov (OpReg Rax) (OpReg R9), IBinReg "shl" Rax (OpImm 3), ILea Rdx nativeFreeTableLabel, IBinReg "add" Rdx (OpReg Rax), IMov (OpReg Rax) (OpMem Rdx 0), IMov (OpMem R11 8) (OpReg Rax), IMov (OpMem Rdx 0) (OpReg R11), IJmp ".Lgc_sw_adv", ILabel ".Lgc_sw_huge", IMov (OpReg Rax) (OpRip nativeHugeFreeLabel), IMov (OpMem R11 8) (OpReg Rax), IMov (OpRip nativeHugeFreeLabel) (OpReg R11), ILabel ".Lgc_sw_adv", IMov (OpReg R11) (OpMem Rbp (nativeSlotOff 1)), IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 3)), IBinReg "add" R11 (OpReg Rcx), IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg R11), IJmp ".Lgc_sw_blk", ILabel ".Lgc_sw_next_seg", IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 0)), IMov (OpReg R10) (OpMem R10 0), IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg R10), IJmp ".Lgc_sw_seg", ILabel ".Lgc_sw_done", IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 4)), IMov (OpRip gcObjsLabel) (OpReg R10), IMov (OpReg Rax) (OpRip gcLiveLabel), IRet]
+    [IMov (OpReg R8) (OpRip gcStressLabel), ITest R8 R8, IJcc "jnz" ".Lgc_sw_serial", IMov (OpReg R8) (OpRip gcWorkerCountLabel), ICmp (OpReg R8) (OpImm 1), IJcc "jbe" ".Lgc_sw_serial", IMov (OpReg R9) (OpReg R8), IBinReg "shl" R9 (OpImm 1), ICmp (OpReg R9) (OpImm gcWorkerMinSegs), IJcc "jae" ".Lgc_sw_gate_ok", IMov (OpReg R9) (OpImm gcWorkerMinSegs), ILabel ".Lgc_sw_gate_ok", IMov (OpReg R10) (OpRip nativeSegsLabel), IBinReg "xor" Rax (OpReg Rax), ILabel ".Lgc_sw_count_seg", ITest R10 R10, IJcc "jz" ".Lgc_sw_count_done", ICmp (OpReg Rax) (OpReg R9), IJcc "jae" ".Lgc_sw_count_done", IMov (OpReg R10) (OpMem R10 0), IBinReg "add" Rax (OpImm 1), IJmp ".Lgc_sw_count_seg", ILabel ".Lgc_sw_count_done", ICmp (OpReg Rax) (OpReg R9), IJcc "jb" ".Lgc_sw_serial", IMov (OpReg R9) (OpRip gcWorkerStartedLabel), ITest R9 R9, IJcc "jnz" ".Lgc_sw_started", ICall (nativeRtLabel "gc_workers_start"), IMov (OpReg R9) (OpImm 1), IMov (OpRip gcWorkerStartedLabel) (OpReg R9), ILabel ".Lgc_sw_started", IMov (OpReg R8) (OpRip gcWorkerCountLabel), ICmp (OpReg R8) (OpImm 1), IJcc "jbe" ".Lgc_sw_serial", IMov (OpReg Rdi) (OpImm 1), ICall (nativeRtLabel "gc_workers_run"), IMov (OpReg Rdi) (OpRip gcWorkerCountLabel), ICall (nativeRtLabel "gc_workers_merge"), IMov (OpReg Rdi) (OpRip gcWorkerCountLabel), ICall (nativeRtLabel "gc_workers_sum"), IRet, ILabel ".Lgc_sw_serial", IBinReg "xor" Rax (OpReg Rax), IMov (OpRip gcLiveLabel) (OpReg Rax), IMov (OpRip gcPromotedLabel) (OpReg Rax), IMov (OpMem Rbp (nativeSlotOff 4)) (OpReg Rax), IMov (OpReg R10) (OpRip nativeSegsLabel), IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg R10), ILabel ".Lgc_sw_seg", IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 0)), ITest R10 R10, IJcc "jz" ".Lgc_sw_done", IMov (OpReg R11) (OpReg R10), IBinReg "add" R11 (OpImm nativeSegHeaderBytes), IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg R11), IMov (OpReg R9) (OpMem R10 16), IMov (OpMem Rbp (nativeSlotOff 2)) (OpReg R9), ILabel ".Lgc_sw_blk", IMov (OpReg R11) (OpMem Rbp (nativeSlotOff 1)), IMov (OpReg R9) (OpMem Rbp (nativeSlotOff 2)), ICmp (OpReg R11) (OpReg R9), IJcc "jae" ".Lgc_sw_next_seg", IMov (OpReg R8) (OpMem R11 0), IMov (OpReg Rcx) (OpReg R8), IBinReg "and" Rcx (OpImm (0 - 16)), IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg Rcx), ICmp (OpReg Rcx) (OpImm nativeMinBlockBytes), IJcc "jb" ".Lgc_sw_bad", IMov (OpReg Rdx) (OpReg R8), IBinReg "and" Rdx (OpImm 15), IMov (OpReg Rax) (OpReg Rdx), IBinReg "and" Rax (OpImm nativeFreeFlag), ITest Rax Rax, IJcc "jnz" ".Lgc_sw_adv", IMov (OpReg R10) (OpRip gcMinorLabel), ITest R10 R10, IJcc "jz" ".Lgc_sw_major", IMov (OpReg R10) (OpReg Rdx), IBinReg "and" R10 (OpImm nativeOldFlag), ITest R10 R10, IJcc "jnz" ".Lgc_sw_count", IMov (OpReg R10) (OpReg Rdx), IBinReg "and" R10 (OpImm nativeMarkFlag), ITest R10 R10, IJcc "jz" ".Lgc_sw_free", IJmp ".Lgc_sw_promote", ILabel ".Lgc_sw_major", IMov (OpReg R10) (OpReg Rdx), IBinReg "and" R10 (OpImm nativeMarkFlag), ITest R10 R10, IJcc "jz" ".Lgc_sw_free", ILabel ".Lgc_sw_promote", IMov (OpReg R8) (OpReg Rcx), IBinReg "and" Rdx (OpImm nativeLeafFlag), IBinReg "or" R8 (OpReg Rdx), IMov (OpReg R10) (OpRip gcNoPromoteLabel), ITest R10 R10, IJcc "jnz" ".Lgc_sw_promoted", IBinReg "or" R8 (OpImm nativeOldFlag), ILabel ".Lgc_sw_promoted", IMov (OpMem R11 0) (OpReg R8), IMov (OpReg R10) (OpRip gcMinorLabel), ITest R10 R10, IJcc "jz" ".Lgc_sw_count", IMov (OpReg R10) (OpRip gcPromotedLabel), IBinReg "add" R10 (OpReg Rcx), IMov (OpRip gcPromotedLabel) (OpReg R10), ILabel ".Lgc_sw_count", IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 4)), IBinReg "add" R10 (OpImm 1), IMov (OpMem Rbp (nativeSlotOff 4)) (OpReg R10), IMov (OpReg R10) (OpRip gcLiveLabel), IBinReg "add" R10 (OpReg Rcx), IMov (OpRip gcLiveLabel) (OpReg R10), IJmp ".Lgc_sw_adv", ILabel ".Lgc_sw_free", IMov (OpReg R10) (OpRip gcNoFreeLabel), ITest R10 R10, IJcc "jnz" ".Lgc_sw_adv", IMov (OpReg R8) (OpReg Rcx), IBinReg "or" R8 (OpImm nativeFreeFlag), IMov (OpMem R11 0) (OpReg R8), ICmp (OpReg Rcx) (OpImm nativeMaxClassBytes), IJcc "ja" ".Lgc_sw_huge", IMov (OpReg R8) (OpImm nativeMinBlockBytes), IBinReg "xor" R9 (OpReg R9), ILabel ".Lgc_sw_idx", ICmp (OpReg R8) (OpReg Rcx), IJcc "jae" ".Lgc_sw_idx_done", IBinReg "shl" R8 (OpImm 1), IBinReg "add" R9 (OpImm 1), IJmp ".Lgc_sw_idx", ILabel ".Lgc_sw_idx_done", IMov (OpReg Rax) (OpReg R9), IBinReg "shl" Rax (OpImm 3), ILea Rdx nativeFreeTableLabel, IBinReg "add" Rdx (OpReg Rax), IMov (OpReg Rax) (OpMem Rdx 0), IMov (OpMem R11 8) (OpReg Rax), IMov (OpMem Rdx 0) (OpReg R11), IJmp ".Lgc_sw_adv", ILabel ".Lgc_sw_huge", IMov (OpReg Rax) (OpRip nativeHugeFreeLabel), IMov (OpMem R11 8) (OpReg Rax), IMov (OpRip nativeHugeFreeLabel) (OpReg R11), ILabel ".Lgc_sw_adv", IMov (OpReg R11) (OpMem Rbp (nativeSlotOff 1)), IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 3)), IBinReg "add" R11 (OpReg Rcx), IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg R11), IJmp ".Lgc_sw_blk", ILabel ".Lgc_sw_bad", IMov (OpMem Rbp (nativeSlotOff 7)) (OpReg R10), ILea R9 gcBadHeadLabel, IMov (OpReg R10) (OpMem R9 0), IBinReg "add" R10 (OpImm 1), IMov (OpMem R9 0) (OpReg R10), IMov (OpReg R10) (OpImm 1), IMov (OpMem R9 8) (OpReg R10), IBinReg "xor" R10 (OpReg R10), IMov (OpMem R9 16) (OpReg R10), IMov (OpMem R9 24) (OpReg R8), IMov (OpMem R9 32) (OpReg R11), IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 7)), IMov (OpMem R9 40) (OpReg R10), IBinReg "xor" R10 (OpReg R10), IMov (OpMem R9 48) (OpReg R10), IMov (OpReg R10) (OpRip gcCheckLabel), ITest R10 R10, IJcc "jz" ".Lgc_sw_next_seg", ICall (nativeRtLabel "gc_trap_bad"), ILabel ".Lgc_sw_next_seg", IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 0)), IMov (OpReg R10) (OpMem R10 0), IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg R10), IJmp ".Lgc_sw_seg", ILabel ".Lgc_sw_done", IMov (OpReg R10) (OpRip gcCheckLabel), ITest R10 R10, IJcc "jz" ".Lgc_sw_noaudit2", ICall (nativeRtLabel "gc_free_audit"), ILabel ".Lgc_sw_noaudit2", IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 4)), IMov (OpRip gcObjsLabel) (OpReg R10), IMov (OpReg Rax) (OpRip gcLiveLabel), IRet]
 
 -- ---------------------------------------------------------------
 -- 并行标记
@@ -798,6 +883,142 @@ gcProbeStartFn = gcProbeFn "start" "gc_start"
 gcProbeEndFn : NativeFunc
 gcProbeEndFn = gcProbeFn "end" "gc_end"
 
+-- ---------------------------------------------------------------
+-- trap 诊断报告（impossible branch）
+-- ---------------------------------------------------------------
+-- 报告只走 `write` / `gc_append` / `u64_to_dec` / `gc_hex`，不分配、不回收。
+-- 每行拼在 `gc_trap_report` 的栈帧缓冲里、写完立即落 stderr：格式化中途出错时，
+-- 前面的行已经可见。
+
+-- | `rdi` = 行尾、`rsi` = 行首；`write(2, rsi, rdi - rsi)`。
+gcTrapLineFn : NativeFunc
+gcTrapLineFn =
+  rtRawFunc
+    "gc_trap_line"
+    [IMov (OpReg Rdx) (OpReg Rdi), IBinReg "sub" Rdx (OpReg Rsi), IMov (OpReg Rdi) (OpImm 2), IMov (OpReg Rax) (OpImm (sysNr "write")), ISyscall, IRet]
+
+-- | `rdi` = 值、`rsi` = 缓冲尾 → `rax` = 新缓冲尾；小写十六进制、去前导 0。
+gcHexFn : NativeFunc
+gcHexFn =
+  rtRawFunc
+    "gc_hex"
+    [IMov (OpReg R8) (OpReg Rdi), IMov (OpReg Rcx) (OpImm 60), ILabel ".Lghex_find", IMov (OpReg Rax) (OpReg R8), IBinReg "shr" Rax (OpReg Rcx), IBinReg "and" Rax (OpImm 15), ITest Rax Rax, IJcc "jnz" ".Lghex_emit", ICmp (OpReg Rcx) (OpImm 0), IJcc "je" ".Lghex_zero", IBinReg "sub" Rcx (OpImm 4), IJmp ".Lghex_find", ILabel ".Lghex_zero", IMovByteOp (OpMem Rsi 0) 48, IBinReg "add" Rsi (OpImm 1), IMov (OpReg Rax) (OpReg Rsi), IRet, ILabel ".Lghex_emit", ILea R10 (nativeDataLabel "gc_hex_digits"), ILabel ".Lghex_loop", IMov (OpReg Rax) (OpReg R8), IBinReg "shr" Rax (OpReg Rcx), IBinReg "and" Rax (OpImm 15), IMovzx Rax (OpMemX R10 Rax 0), IMovByteRegOp (OpMem Rsi 0) Rax, IBinReg "add" Rsi (OpImm 1), IBinReg "sub" Rcx (OpImm 4), ICmp (OpReg Rcx) (OpImm (0 - 4)), IJcc "jne" ".Lghex_loop", IMov (OpReg Rax) (OpReg Rsi), IRet]
+
+-- | 当前行尾在 `r13`：接一个 `.rodata` 里的 NUL 结尾串。
+trapAppend : String -> List Instr
+trapAppend label =
+  [
+    IMov (OpReg Rdi) (OpReg R13),
+    ILea Rsi (nativeDataLabel label),
+    ICall (nativeRtLabel "gc_append"),
+    IMov (OpReg R13) (OpReg Rax)
+  ]
+
+-- | 同 `trapAppend`，源指针来自帧槽（case 定义名）。
+trapAppendSlot : Int -> List Instr
+trapAppendSlot slot =
+  [
+    IMov (OpReg Rdi) (OpReg R13),
+    IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff slot)),
+    ICall (nativeRtLabel "gc_append"),
+    IMov (OpReg R13) (OpReg Rax)
+  ]
+
+trapDecReg : Reg -> List Instr
+trapDecReg r =
+  [
+    IMov (OpReg Rdi) (OpReg r),
+    IMov (OpReg Rsi) (OpReg R13),
+    ICall (nativeRtLabel "u64_to_dec"),
+    IMov (OpReg R13) (OpReg Rax)
+  ]
+
+trapDecLabel : String -> List Instr
+trapDecLabel label =
+  [
+    IMov (OpReg Rdi) (OpRip label),
+    IMov (OpReg Rsi) (OpReg R13),
+    ICall (nativeRtLabel "u64_to_dec"),
+    IMov (OpReg R13) (OpReg Rax)
+  ]
+
+trapDecSlot : Int -> List Instr
+trapDecSlot slot =
+  [
+    IMov (OpReg Rdi) (OpMem Rbp (nativeSlotOff slot)),
+    IMov (OpReg Rsi) (OpReg R13),
+    ICall (nativeRtLabel "u64_to_dec"),
+    IMov (OpReg R13) (OpReg Rax)
+  ]
+
+trapHexSlot : Int -> List Instr
+trapHexSlot slot =
+  [
+    IMov (OpReg Rdi) (OpMem Rbp (nativeSlotOff slot)),
+    IMov (OpReg Rsi) (OpReg R13),
+    ICall (nativeRtLabel "gc_hex"),
+    IMov (OpReg R13) (OpReg Rax)
+  ]
+
+trapEndLine : List Instr
+trapEndLine =
+  [
+    IMov (OpReg Rdi) (OpReg R13),
+    IMov (OpReg Rsi) (OpReg R12),
+    ICall (nativeRtLabel "gc_trap_line"),
+    IMov (OpReg R13) (OpReg R12)
+  ]
+
+trapFlag : Int -> Int -> String -> String -> List Instr
+trapFlag slot bit label skip =
+  append
+    [IMov (OpReg R10) (OpMem Rbp (nativeSlotOff slot)), IBinReg "and" R10 (OpImm bit), ITest R10 R10, IJcc "jz" skip]
+    (append (trapAppend label) [ILabel skip])
+
+trapDecMem : Int -> List Instr
+trapDecMem off =
+  [
+    IMov (OpReg Rdi) (OpMem R14 off),
+    IMov (OpReg Rsi) (OpReg R13),
+    ICall (nativeRtLabel "u64_to_dec"),
+    IMov (OpReg R13) (OpReg Rax)
+  ]
+
+trapHexMem : Int -> List Instr
+trapHexMem off =
+  [
+    IMov (OpReg Rdi) (OpMem R14 off),
+    IMov (OpReg Rsi) (OpReg R13),
+    ICall (nativeRtLabel "gc_hex"),
+    IMov (OpReg R13) (OpReg Rax)
+  ]
+
+-- | 结构性损坏的独立报告：`gc_bad_head` 里已有 kind / class / wid / header / blk。
+gcTrapBadFn : NativeFunc
+gcTrapBadFn =
+  rtFunc
+    "gc_trap_bad"
+    264
+    (append [ILeaMem R12 Rbp (nativeSlotOff 31), IMov (OpReg R13) (OpReg R12), ILea R14 gcBadHeadLabel, IMov (OpReg R10) (OpMem R14 8), ICmp (OpReg R10) (OpImm 2), IJcc "je" ".Lgtb_free"] (append (trapAppend "gc_corrupt_header") (append [IJmp ".Lgtb_msg", ILabel ".Lgtb_free"] (append (trapAppend "gc_corrupt_free") (append [ILabel ".Lgtb_msg"] (append (append (trapAppend "gc_bad_class") (trapDecMem 48)) (append (append (trapAppend "gc_bad_wid") (trapDecMem 16)) (append (append (trapAppend "gc_header") (trapHexMem 24)) (append (append (trapAppend "gc_blk") (trapHexMem 32)) (append (append (trapAppend "gc_nl") trapEndLine) [IMov (OpReg Rax) (OpImm (sysNr "exit_group")), IMov (OpReg Rdi) (OpImm 2), ISyscall]))))))))))
+
+-- | `VUNA_NATIVE_GC_CHECK`：线性走一遍全局自由链。结构对不上就记录并 trap。
+--   步数上界 1 MiB 用来兜住环；类大小、2 的幂、free 标志、段边界逐项核对。
+gcFreeAuditFn : NativeFunc
+gcFreeAuditFn =
+  rtFunc
+    "gc_free_audit"
+    128
+    [IBinReg "xor" R10 (OpReg R10), IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg R10), IMov (OpMem Rbp (nativeSlotOff 2)) (OpReg R10), ILabel ".Lgfa_class", IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 0)), ICmp (OpReg R10) (OpImm 24), IJcc "jae" ".Lgfa_done", ICmp (OpReg R10) (OpImm gcWorkerFreeHuge), IJcc "je" ".Lgfa_huge", IMov (OpReg R11) (OpImm nativeMinBlockBytes), IMov (OpReg Rcx) (OpReg R10), IBinReg "shl" R11 (OpReg Rcx), IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg R11), ILea R11 nativeFreeTableLabel, IBinReg "shl" R10 (OpImm 3), IBinReg "add" R11 (OpReg R10), IMov (OpReg R11) (OpMem R11 0), IJmp ".Lgfa_have", ILabel ".Lgfa_huge", IBinReg "xor" R11 (OpReg R11), IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg R11), ILea R11 nativeHugeFreeLabel, IMov (OpReg R11) (OpMem R11 0), ILabel ".Lgfa_have", ITest R11 R11, IJcc "jz" ".Lgfa_next", IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg R11), ILabel ".Lgfa_node", IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 2)), IBinReg "add" R10 (OpImm 1), IMov (OpMem Rbp (nativeSlotOff 2)) (OpReg R10), ICmp (OpReg R10) (OpImm 1048576), IJcc "ja" ".Lgfa_bad", IMov (OpReg R11) (OpMem Rbp (nativeSlotOff 1)), IMov (OpReg R10) (OpReg R11), IBinReg "and" R10 (OpImm 15), ITest R10 R10, IJcc "jnz" ".Lgfa_bad", IMov (OpMem Rbp (nativeSlotOff 5)) (OpReg R11), IMov (OpReg R10) (OpReg R11), IBinReg "and" R10 (OpImm 15), ITest R10 R10, IJcc "jnz" ".Lgfa_bad", IMov (OpReg R8) (OpMem R11 0), IMov (OpMem Rbp (nativeSlotOff 4)) (OpReg R8), IMov (OpReg R10) (OpReg R8), IBinReg "and" R10 (OpImm nativeFreeFlag), ITest R10 R10, IJcc "jz" ".Lgfa_bad", IMov (OpReg R9) (OpReg R8), IBinReg "and" R9 (OpImm (0 - 16)), IMov (OpMem Rbp (nativeSlotOff 7)) (OpReg R9), ICmp (OpReg R9) (OpImm nativeMinBlockBytes), IJcc "jb" ".Lgfa_bad", IMov (OpReg R10) (OpReg R9), IBinReg "sub" R10 (OpImm 1), IBinReg "and" R10 (OpReg R9), ITest R10 R10, IJcc "jnz" ".Lgfa_bad", IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 0)), ICmp (OpReg R10) (OpImm gcWorkerFreeHuge), IJcc "je" ".Lgfa_huge_size", IMov (OpReg R11) (OpMem Rbp (nativeSlotOff 3)), ICmp (OpReg R9) (OpReg R11), IJcc "jne" ".Lgfa_bad", IJmp ".Lgfa_seg", ILabel ".Lgfa_huge_size", ICmp (OpReg R9) (OpImm nativeMaxClassBytes), IJcc "jbe" ".Lgfa_bad", ILabel ".Lgfa_seg", IMov (OpReg Rdi) (OpMem Rbp (nativeSlotOff 5)), ICall (nativeRtLabel "seg_find"), ITest Rax Rax, IJcc "jz" ".Lgfa_bad", IMov (OpMem Rbp (nativeSlotOff 6)) (OpReg Rax), IMov (OpReg R10) (OpMem Rax 8), IMov (OpReg R11) (OpMem Rbp (nativeSlotOff 5)), IMov (OpReg R9) (OpMem Rbp (nativeSlotOff 7)), IBinReg "add" R11 (OpReg R9), ICmp (OpReg R11) (OpReg R10), IJcc "ja" ".Lgfa_bad", IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 1)), IMov (OpReg R10) (OpMem R10 8), ITest R10 R10, IJcc "jz" ".Lgfa_next", IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg R10), IJmp ".Lgfa_node", ILabel ".Lgfa_next", IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 0)), IBinReg "add" R10 (OpImm 1), IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg R10), IJmp ".Lgfa_class", ILabel ".Lgfa_done", IRet, ILabel ".Lgfa_bad", ILea R14 gcBadHeadLabel, IMov (OpReg R10) (OpMem R14 0), IBinReg "add" R10 (OpImm 1), IMov (OpMem R14 0) (OpReg R10), IMov (OpReg R10) (OpImm 2), IMov (OpMem R14 8) (OpReg R10), IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 0)), IMov (OpMem R14 48) (OpReg R10), IBinReg "xor" R10 (OpReg R10), IMov (OpMem R14 16) (OpReg R10), IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 4)), IMov (OpMem R14 24) (OpReg R10), IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 5)), IMov (OpMem R14 32) (OpReg R10), IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 6)), IMov (OpMem R14 40) (OpReg R10), ICall (nativeRtLabel "gc_trap_bad")]
+
+-- | `rdi` = site（NUL 结尾）、`rsi` = tag（-1 = 无）、`rdx` = scrutinee、`rcx` = 调用点
+--   PC、`r8` = 调用者 rbp。写完报告后 `exit_group(2)`。
+gcTrapReportFn : NativeFunc
+gcTrapReportFn =
+  rtFunc
+    "gc_trap_report"
+    1160
+    (append (append [IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rdx), IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg Rcx), IMov (OpMem Rbp (nativeSlotOff 2)) (OpReg R8), IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg Rdi), IMov (OpReg R15) (OpReg Rsi), ILeaMem R12 Rbp (nativeSlotOff 143), IMov (OpReg R13) (OpReg R12)] (append (append (append (trapAppend "gc_site") (append (trapAppendSlot 3) (append (trapAppend "gc_nl") trapEndLine))) (append [ILea R14 gcBadHeadLabel, IMov (OpReg R11) (OpMem R14 0), ITest R11 R11, IJcc "jz" ".Lgtr_no_bad"] (append (append (trapAppend "gc_bad") (trapDecMem 8)) (append (append (trapAppend "gc_bad_count") (trapDecMem 0)) (append (append (trapAppend "gc_bad_class") (trapDecMem 48)) (append (append (trapAppend "gc_bad_wid") (trapDecMem 16)) (append (append (trapAppend "gc_header") (trapHexMem 24)) (append (append (trapAppend "gc_blk") (trapHexMem 32)) (append (append (trapAppend "gc_nl") trapEndLine) [ILabel ".Lgtr_no_bad"]))))))))) (append (append (trapAppend "gc_tag") (append [ICmp (OpReg R15) (OpImm (0 - 1)), IJcc "je" ".Lgtr_tag_none"] (append (trapDecReg R15) (append [IJmp ".Lgtr_tag_done", ILabel ".Lgtr_tag_none"] (append (trapAppend "gc_dash") (append [ILabel ".Lgtr_tag_done"] (append (trapAppend "gc_obj") (append (trapHexSlot 0) (append [IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 0)), ICmp (OpReg R10) (OpImm 0), IJcc "je" ".Lgtr_obj_none", IMov (OpReg R11) (OpReg R10), IBinReg "and" R11 (OpImm 15), ICmp (OpReg R11) (OpImm 8), IJcc "jne" ".Lgtr_obj_none", IMov (OpReg R11) (OpRip heapLoLabel), ICmp (OpReg R10) (OpReg R11), IJcc "jb" ".Lgtr_obj_none", IMov (OpReg R11) (OpRip heapHiLabel), ITest R11 R11, IJcc "jz" ".Lgtr_obj_none", ICmp (OpReg R10) (OpReg R11), IJcc "jae" ".Lgtr_obj_none", IMov (OpReg R10) (OpMem R10 (0 - 8)), IMov (OpMem Rbp (nativeSlotOff 5)) (OpReg R10)] (append (append (trapAppend "gc_header") (trapHexSlot 5)) (append [IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 5)), IBinReg "and" R10 (OpImm (0 - 16)), IMov (OpMem Rbp (nativeSlotOff 13)) (OpReg R10)] (append (append (trapAppend "gc_size") (trapDecSlot 13)) (append [IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 5)), IBinReg "and" R10 (OpImm 15), IMov (OpMem Rbp (nativeSlotOff 11)) (OpReg R10)] (append (append (trapAppend "gc_flags") (trapHexSlot 11)) (append (trapFlag 11 nativeFreeFlag "gc_free_flag" ".Lgtr_f_free") (append (trapFlag 11 nativeOldFlag "gc_old_flag" ".Lgtr_f_old") (append (trapFlag 11 nativeMarkFlag "gc_mark_flag" ".Lgtr_f_mark") (trapFlag 11 nativeLeafFlag "gc_leaf_flag" ".Lgtr_f_leaf")))))))))))))))))) (append [IJmp ".Lgtr_obj_done", ILabel ".Lgtr_obj_none"] (append (trapAppend "gc_not_heap") (append [ILabel ".Lgtr_obj_done"] (append (append (trapAppend "gc_nl") trapEndLine) (append (append (trapAppend "gc_thread") (append [IMovFsLoad R10 nativeTcbMagicOff, ICmp (OpReg R10) (OpImm nativeTcbMagic), IJcc "jne" ".Lgtr_tid_none", IMovFsLoad R10 nativeTcbIdOff, IJmp ".Lgtr_tid_done", ILabel ".Lgtr_tid_none", IBinReg "xor" R10 (OpReg R10), ILabel ".Lgtr_tid_done", IMov (OpMem Rbp (nativeSlotOff 4)) (OpReg R10)] (append (trapDecSlot 4) (append (append (trapAppend "gc_pc") (trapHexSlot 1)) (append [IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 2)), IBinReg "add" R10 (OpImm 16), IMov (OpMem Rbp (nativeSlotOff 6)) (OpReg R10)] (append (append (trapAppend "gc_rsp") (trapHexSlot 6)) (append (append (trapAppend "gc_rbp") (trapHexSlot 2)) (append (trapAppend "gc_nl") trapEndLine)))))))) (append (append (trapAppend "gc_state") (trapDecLabel gcRunningLabel)) (append (append (trapAppend "gc_phase") (append [IMov (OpReg R10) (OpRip gcRunningLabel), ITest R10 R10, IJcc "jz" ".Lgtr_phase_idle", IMov (OpReg R10) (OpRip gcPhaseLabel), ITest R10 R10, IJcc "jnz" ".Lgtr_phase_mark"] (append (trapAppend "gc_phase_sweep") (append [IJmp ".Lgtr_phase_done", ILabel ".Lgtr_phase_idle"] (append (trapAppend "gc_phase_idle") (append [IJmp ".Lgtr_phase_done", ILabel ".Lgtr_phase_mark"] (append (trapAppend "gc_phase_mark") [ILabel ".Lgtr_phase_done"]))))))) (append (append (trapAppend "gc_last") (append [IMov (OpReg R10) (OpRip gcMinorLabel), ITest R10 R10, IJcc "jz" ".Lgtr_last_full"] (append (trapAppend "gc_last_minor") (append [IJmp ".Lgtr_last_done", ILabel ".Lgtr_last_full"] (append (trapAppend "gc_last_full") [ILabel ".Lgtr_last_done"]))))) (append (append (trapAppend "gc_count_kv") (trapDecLabel gcCountLabel)) (append (append (trapAppend "gc_workers_kv") (trapDecLabel gcWorkerCountLabel)) (append (append (trapAppend "gc_live_kv") (trapDecLabel gcLiveLabel)) (append (append (trapAppend "gc_mapped_kv") (trapDecLabel heapMappedLabel)) (append [IBinReg "xor" R10 (OpReg R10), IMov (OpReg R11) (OpRip nativeSegsLabel), ILabel ".Lgtr_seg_loop", ITest R11 R11, IJcc "jz" ".Lgtr_seg_done", IBinReg "add" R10 (OpImm 1), IMov (OpReg R11) (OpMem R11 0), ICmp (OpReg R10) (OpImm 1048576), IJcc "jb" ".Lgtr_seg_loop", ILabel ".Lgtr_seg_done", IMov (OpMem Rbp (nativeSlotOff 12)) (OpReg R10)] (append (append (trapAppend "gc_segs_kv") (trapDecSlot 12)) (append (append (trapAppend "gc_threads_kv") (trapDecLabel nativeLiveThreadsLabel)) (append (append (trapAppend "gc_parked_kv") (trapDecLabel nativeParkedLabel)) (append (trapAppend "gc_nl") trapEndLine)))))))))))))))))))) (append (append (trapAppend "gc_trace") (append [IMovFsLoad R10 nativeTcbMagicOff, ICmp (OpReg R10) (OpImm nativeTcbMagic), IJcc "jne" ".Lgtr_tr_na", IMovFsLoad R10 nativeTcbStackTopOff, ITest R10 R10, IJcc "jz" ".Lgtr_tr_na", IMov (OpMem Rbp (nativeSlotOff 9)) (OpReg R10), IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 2)), IMov (OpMem Rbp (nativeSlotOff 7)) (OpReg R10), IBinReg "xor" R10 (OpReg R10), IMov (OpMem Rbp (nativeSlotOff 8)) (OpReg R10), ILabel ".Lgtr_tr_loop", IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 7)), ITest R10 R10, IJcc "jz" ".Lgtr_tr_done", ICmp (OpReg R10) (OpReg Rsp), IJcc "jbe" ".Lgtr_tr_done", ICmp (OpReg R10) (OpMem Rbp (nativeSlotOff 9)), IJcc "jae" ".Lgtr_tr_done", IMov (OpReg R11) (OpReg R10), IBinReg "and" R11 (OpImm 7), ITest R11 R11, IJcc "jnz" ".Lgtr_tr_done", IMov (OpReg R11) (OpMem R10 8), ITest R11 R11, IJcc "jz" ".Lgtr_tr_done", IMov (OpMem Rbp (nativeSlotOff 10)) (OpReg R11)] (append (append (trapAppend "gc_space") (trapHexSlot 10)) (append [IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 7)), IMov (OpReg R10) (OpMem R10 0), IMov (OpMem Rbp (nativeSlotOff 7)) (OpReg R10), IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 8)), IBinReg "add" R10 (OpImm 1), IMov (OpMem Rbp (nativeSlotOff 8)) (OpReg R10), ICmp (OpReg R10) (OpImm 8), IJcc "jb" ".Lgtr_tr_loop", IJmp ".Lgtr_tr_done", ILabel ".Lgtr_tr_na"] (append (trapAppend "gc_trace_na") [ILabel ".Lgtr_tr_done"]))))) (append (append (trapAppend "gc_nl") trapEndLine) [IMov (OpReg Rax) (OpImm (sysNr "exit_group")), IMov (OpReg Rdi) (OpImm 2), ISyscall])))
+
 export nativeGcFuncs : List NativeFunc
 nativeGcFuncs =
   [
@@ -828,5 +1049,10 @@ nativeGcFuncs =
     gcProbeEndFn,
     gcDiagCountFn,
     gcSweepFn,
-    gcAppendFn
+    gcAppendFn,
+    gcTrapLineFn,
+    gcHexFn,
+    gcTrapBadFn,
+    gcFreeAuditFn,
+    gcTrapReportFn
   ]

@@ -1,0 +1,27 @@
+[case]
+name = "steps_native/105a_native_trap_site"
+cost = "slow"
+matrix = "effect-native"
+areas = ["tests"]
+requires = ["cc"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "native", "--out", "$TMPDIR/out", "$WORK"]
+merge = true
+exit = 0
+file-contains = [
+  "$TMPDIR/out/Main.s call rt_trap_case",
+  "$TMPDIR/out/Main.s Main.pick"
+]
+
+[[observe]]
+exec = ["$TMPDIR/out/bin/trapsite"]
+merge = true
+exit = 0
+out-equals = "1"
