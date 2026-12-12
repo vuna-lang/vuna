@@ -1,0 +1,70 @@
+-- | 代价度量探针：按 N 构造容器并打印各度量的实测值。
+--
+-- 每个 `metricValue` 分支必须与 `checks/data/vuna-cost-metrics.tsv` 的 `form` 一致：
+-- `field f` 读字段、`sum f g` 求和、`size` 调 `size`、builtin 调对应原语。
+module Main where
+
+import Base
+import Base.Container.ArrayCore as Array
+import Base.Container.HashMap as HashMap
+import Base.Container.PriorityQueue as PriorityQueue
+import Base.Container.Queue as Queue
+import Base.Container.TreeMap as TreeMap
+import Base.Data.List as List
+import Base.Data.Nat as Nat
+import Base.Data.String as String
+import Base.Data.Vec as Vec
+import Base.Effect.Console as EffConsole
+import Base.Effect.Process as EffProcess
+import Base.Effect.Core as Eff
+
+buildHashMap : Int -> HashMap.HashMap Int Int
+buildHashMap n = List.foldl (\m, k => HashMap.insert k k m) (HashMap.fromList []) (List.range 0 n)
+
+buildTreeMap : Int -> TreeMap.TreeMap Int Int
+buildTreeMap n = List.foldl (\t, k => TreeMap.insert k k t) TreeMap.empty (List.range 0 n)
+
+buildQueue : Int -> Queue.Queue Int
+buildQueue n = List.foldl (\q, k => Queue.push k q) Queue.empty (List.range 0 n)
+
+buildPriorityQueue : Int -> PriorityQueue.PriorityQueue Int
+buildPriorityQueue n =
+  List.foldl (\q, k => PriorityQueue.push k q) PriorityQueue.empty (List.range 0 n)
+
+-- | 按探针名取度量值；未知探针返回 -1（由调用方报错）。
+metricValue : String -> Int -> Int
+metricValue "tree_map" n = (buildTreeMap n).treeMapCount
+metricValue "queue" n =
+  natToInt (List.length (buildQueue n).queueFront) + natToInt (List.length (buildQueue n).queueBack)
+metricValue "priority_queue" n = (buildPriorityQueue n).priorityQueueCount
+metricValue "hash_map" n = natToInt (HashMap.size (buildHashMap n))
+metricValue "string_bytes" n = natToInt (String.byteLength (String.repeat (natFromInt n) "a"))
+metricValue "array_length" n = natToInt (Array.length (Array.fromList (List.range 0 n)))
+metricValue "vec_index" n = natToInt (Vec.vlen (Vec.tabulate (natFromInt n) (\_ => 0)))
+metricValue _ _ = -1
+
+-- | 探针名表（顺序稳定）。
+probes : List String
+probes =
+  ["tree_map", "queue", "priority_queue", "hash_map", "string_bytes", "array_length", "vec_index"]
+
+printProbe : Int -> String -> Eff [ConsoleOp] Int
+printProbe n name = fmap natToInt (consolePrint "${name}\t${show (metricValue name n)}\n")
+
+printAll : Int -> List String -> Eff [ConsoleOp] Int
+printAll n [] = pure 0
+printAll n (p :: rest) =
+  do
+    _ <- printProbe n p
+    printAll n rest
+
+main : Eff [ConsoleOp, ProcessOp] Int
+main =
+  do
+    args <- selfArgs
+    case args of
+      [raw] =>
+        case String.parseInt raw of
+          Just n => printAll n probes
+          Nothing => pure 2
+      _ => pure 2
