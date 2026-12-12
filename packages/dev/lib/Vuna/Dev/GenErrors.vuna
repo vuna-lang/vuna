@@ -88,12 +88,16 @@ rnEntryToEntry e = Entry e.rnEntryCode e.rnEntryTemplate e.rnEntryDesc "" "" Fal
 ldEntryToEntry : LdEntry -> Entry
 ldEntryToEntry e = Entry e.ldEntryCode e.ldEntryTemplate e.ldEntryDesc "" "" False
 
--- | 内部：所有域的条目，按 TC_ / CG_ / LN_ / LX_ / PS_ / IC_ / RN_ / PKG_ / UN_ / LD_ 的顺序拼接。
+-- | 内部：工具命令条目 → `Entry`。
+toolEntryToEntry : ToolEntry -> Entry
+toolEntryToEntry e = Entry e.toolEntryCode e.toolEntryTemplate e.toolEntryDesc "" "" False
+
+-- | 内部：所有域的条目，按 TC_ / CG_ / LN_ / LX_ / PS_ / IC_ / TOOL_ / RN_ / PKG_ / UN_ / LD_ 的顺序拼接。
 allEntries : List Entry
 allEntries =
   append
     (map tcEntryToEntry tcAll)
-    (append (map cgEntryToEntry cgAll) $ append (map lintEntryToEntry lintAll) $ append (map lexEntryToEntry lexAll) $ append (map psEntryToEntry psAll) $ append (map icEntryToEntry icAll) $ append (map rnEntryToEntry rnAll) $ append (map pkgEntryToEntry pkgAll) $ append (map warnEntryToEntry warnAll) $ map ldEntryToEntry ldAll)
+    (append (map cgEntryToEntry cgAll) $ append (map lintEntryToEntry lintAll) $ append (map lexEntryToEntry lexAll) $ append (map psEntryToEntry psAll) $ append (map icEntryToEntry icAll) $ append (map toolEntryToEntry toolAll) $ append (map rnEntryToEntry rnAll) $ append (map pkgEntryToEntry pkgAll) $ append (map warnEntryToEntry warnAll) $ map ldEntryToEntry ldAll)
 
 -- | 生成 `errors.md` 与 `errors.json` 并打印写出的码条数。`root` 必须是目录，否则打印
 -- `error: ...` 并返回 2。
@@ -134,6 +138,7 @@ renderDoc examples entries =
     pss = renderTable examples (filter (isDomain "PS_") entries)
     lds = renderTable examples (filter (isDomain "LD_") entries)
     ics = renderTable examples (filter (isDomain "IC_") entries)
+    toolss = renderTable examples (filter (isDomain "TOOL_") entries)
     rns = renderTable examples (filter (isDomain "RN_") entries)
     pkgs = renderTable examples (filter (isDomain "PKG_") entries)
     uns = renderTable examples (filter (isDomain "UN_") entries)
@@ -143,10 +148,11 @@ renderDoc examples entries =
 
 由 `vuna-dev errors gen` 从枚举真源（`Vunac.Base.ErrorCatalog` 的 `tcAll`/`cgAll`、
 `Vunac.Base.ErrorCatalog.LexParse` 的 `lexAll`/`psAll`、`Vunac.Base.ErrorCatalog.Load` 的 `ldAll`、
-`Vuna.Lint.Diagnostics` 的 `lintAll`）生成；**勿手改**（生成物，不纳入 git）。
+`Vunac.Base.ErrorCatalog.Tool` 的 `toolAll`、`Vuna.Lint.Diagnostics` 的 `lintAll`）生成；
+**勿手改**（生成物，不纳入 git）。
 
 约定：运行诊断输出 `[CODE] 消息`；符号语义稳定、只增不删；
-域前缀 TC_/CG_/LX_/PS_/RN_/PKG_/LD_/IC_/UN_/LN_/FX_。
+域前缀 TC_/CG_/LX_/PS_/RN_/PKG_/LD_/IC_/TOOL_/UN_/LN_/FX_。
 模板中 `<0>`/`<1>` 是插值占位符，arity 由枚举构造子的类型索引在编译期锁定。
 
 ## 类型检查 / 精化（TC_）
@@ -176,6 +182,9 @@ ${lds}
 ## 内部错误（IC_）
 
 ${ics}
+## 工具命令（TOOL_）
+
+${toolss}
 ## Lint 规则（LN_）
 
 ${lns}

@@ -26,6 +26,7 @@ modules = [
   "Vunac.Base.ErrorCatalog.Resolve",
   "Vunac.Base.Diagnostic.Dedupe",
   "Vunac.Base.ErrorCatalog.Elab",
+  "Vunac.Base.ErrorCatalog.Tool",
   "Vunac.Base.ErrorCatalog.Usage",
   "Vunac.Base.Hash",
   "Vunac.Base.GitIgnore",

@@ -43,4 +43,21 @@ if [ -n "$badloc" ]; then
   exit 1
 fi
 
+# 工具链 / 后端不得再用无码构造器（空 code）或 raw 诊断。
+tool_dirs='packages/toolchain packages/cli packages/dev packages/fmt packages/lint packages/lsp packages/repl packages/toolkit-core packages/toolkit-semantic packages/plugin-kit packages/json packages/test packages/target-wasm'
+badempty_tool=$(grep -rnE 'rawNoLoc|rawAt|diagNoLoc[^)]*""|diagAt[^)]*""' --include='*.vuna' $tool_dirs 2>/dev/null || true)
+if [ -n "$badempty_tool" ]; then
+  echo "diag-raw: toolchain diagnostics must be coded (TOOL_ / domain code, no raw/no-code):" >&2
+  printf '%s\n' "$badempty_tool" >&2
+  exit 1
+fi
+
+# 编译器/后端也不得用空 code 的 diagNoLoc/diagAt（`rawAt`/`rawNoLoc` 的既有调用见 elab）。
+badempty_code=$(grep -rnE 'diagNoLoc[^)]*""|diagAt[^)]*""' --include='*.vuna' packages/vunac/lib packages/vunac-driver/lib packages/vunac-frontend/lib packages/vunac-core/lib packages/vunac-loader/lib packages/vunac-elab/lib packages/vunac-lowering/lib packages/vunac-native/lib packages/compiler-base/lib packages/ir/lib packages/vunac/app packages/target-wasm/lib 2>/dev/null | grep -v '/Diagnostic.vuna:' || true)
+if [ -n "$badempty_code" ]; then
+  echo "diag-raw: compiler/backend diagnostics must not use an empty code:" >&2
+  printf '%s\n' "$badempty_code" >&2
+  exit 1
+fi
+
 echo "diag-raw: ok (no raw diagnostics; positions rendered in Diagnostic.Render only)"
