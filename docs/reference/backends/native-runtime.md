@@ -35,7 +35,8 @@ trace，最后 `exit_group(2)`。新增一种 trap 必须补 `TrapKind`、head/f
 case 无匹配臂（`TrapImpossible`）报定义名、tag、scrutinee 指针与块头（指针在堆内时）；
 OOM / 内存预算报 live / limit / requested；除零报 lhs / rhs；数组越界报 index / length / array；
 未处理 perform 报 effect_key / effect_name；线程 trap 报 limit / live 或 thread / state；
-路径 / 递归报 len / cap 或 path / stack_left。
+路径 / 递归报 len / cap 或 path / stack_left；GC 等待超时报未确认 worker 的 wid / gen / ack
+或未停车线程的 slot / tid / rsp。
 - 效应叶子：`@vuna@prim_mrefNew` / `_mrefRead` / `_mrefWrite`（`@vuna@Cell`，单槽对象）、
   `@vuna@prim_eff_print` / `_eprint`（写 fd 后返回字节数）、`@vuna@prim_eff_exit`；预装宿主
   handler 用到的 `@vuna@host@*` / `@vuna@prim_eff_*_host` 名字映射到同一批叶子。
@@ -132,12 +133,13 @@ codegen**（同一 IR 的产物逐字节确定）。判定只看已发射的指�
 | `VUNA_NATIVE_GC_MIN` | `4194304`（4 MiB） | 回收阈值的下限：回收后阈值 = `max(GC_MIN, live, 上次扫到的栈字节数)`。清扫按 `mapped` 走，下限太小会让每个分配字节被扫多次；4 MiB 下小存活集程序的回收 CPU 时间降 30–40%，RSS 不变 |
 | `VUNA_NATIVE_GC_PAR` | `0` | 并行标记：`1` 时 full 回收的整堆标记按 worker 分片；缺省串行 |
 | `VUNA_NATIVE_GC_PACE` | `1`（`mapped / 2`） | 年轻代回收节奏：回收后阈值 = `max(live, mapped >> n, GC_MIN, 栈字节数)`，`mapped >> n` 封顶 256 MiB；`0` = 关 |
-| `VUNA_NATIVE_GC_LOG` | 关 | 存在即向 stderr 打诊断行 `gc n=… live=… alloc=… cards=… gen=… span=… segs=… mapped=… objs=… gcus=…`；程序入口（CAF 求值之后、`vuna_main` 之前）与退出各再打一行 `gcstart total=… n=… gcus=…` / `gcend total=… n=… gcus=…`，字段是进程累计分配字节 / 回收次数 / 累计回收微秒，两行之差即入口期间的稳态读数。用 `--obs-sample` 编译的归因产物另在退出时打印 `alloc <定义>=<次数>`（按分配发生时的当前定义计数） |
+| `VUNA_NATIVE_GC_LOG` | 关 | 存在即向 stderr 打诊断行 `gc n=… live=… alloc=… cards=… gen=… span=… segs=… mapped=… objs=… gcus=… workers=… sweep=… mark=…`：`sweep` / `mark` 是本轮的分片方式（`par` 或 `serial_stress` / `serial_workers` / `serial_segs` / `serial_minor` / `serial_paroff`），`workers` 是 worker 数；程序入口（CAF 求值之后、`vuna_main` 之前）与退出各再打一行 `gcstart total=… n=… gcus=…` / `gcend total=… n=… gcus=…`，字段是进程累计分配字节 / 回收次数 / 累计回收微秒，两行之差即入口期间的稳态读数。用 `--obs-sample` 编译的归因产物另在退出时打印 `alloc <定义>=<次数>`（按分配发生时的当前定义计数） |
 | `VUNA_NATIVE_GC_STRESS` | 关 | 采样回收探针：`1` = 每次分配前都回收；`N > 1` = 每 ~N 次分配抽样一次、间隔按固定种子 LCG 抖动；`0` = 关。采样模式停用阈值触发。抓漏根 / 漏屏障的调试开关，不是运行模式 |
 | `VUNA_NATIVE_GC_NOFREE` | 关 | 清扫**不回收**任何块（只标记 / 晋升），区分「过早回收」与「漏标记」 |
 | `VUNA_NATIVE_GC_NOPROMOTE` | 关 | 年轻代回收不晋升，判定缺陷是否依赖「老代 + 卡片覆盖」 |
 | `VUNA_NATIVE_GC_CARDS_ALL` | 关 | 年轻代回收把每段所有卡片区间都当根扫（minor 变 O(mapped)），判定卡片覆盖是否漏区间 |
 | `VUNA_NATIVE_GC_WORKERS` | `auto` | 清扫 / 标记的 worker 数（上限 64）。`auto` = `min(sched_getaffinity 核数, 4)`；`0` / `1` = 串行。worker 常驻，主线程是 0 号分片；段数 < max(2×worker, 32) 或 `GC_STRESS` 打开时自动走串行 |
+| `VUNA_NATIVE_GC_WAIT_MS` | `30000` | worker ack / STW 停车等待的上限（毫秒）；超时按 `TrapGcWorkerWait` / `TrapGcPark` 报告并 exit 2。`0` = 不限（只用于确知不会挂起的场景） |
 | `VUNA_NATIVE_GC_CHECK` | 关 | 清扫后线性审计全局自由链（O(free blocks)）：对齐 / 段边界 / `free` 标志 / 尺寸类 / 2 的幂 / 环；清扫遇到非法块头立即报告。默认关，只用于诊断；合并点的 head/tail 一致性检查不受它控制 |
 | `VUNA_NATIVE_NO_VDSO` | 关 | 跳过 vDSO 查找，`now_us` 走 `clock_gettime` syscall |
 | `VUNA_NATIVE_CPUS` | `auto` | `auto` = min(`sched_getaffinity` 计数, cgroup v2 `cpu.max` 的 `ceil(quota/period)`)，下限 1；`N` = 取前 N 个可用核；`0` = 不动亲和性；只缩小不放大 |
@@ -185,7 +187,9 @@ codegen**（同一 IR 的产物逐字节确定）。判定只看已发射的指�
      线程在 safepoint / `block_begin` 停车，扫本线程 `[rsp, stack_top)`，再按线程表逐个扫
      未结束线程的 `[saved_rsp, stack_top)`。停车 / 恢复的握手顺序固定为 **发布 `state` →
      推进 `rt_thread_event` → 复查 `rt_gc_requested`**；`block_begin` 先写 `saved_rsp` 再写
-     `state = 1`。
+     `state = 1`。停车等待与 worker ack 等待都有上限（`VUNA_NATIVE_GC_WAIT_MS`，缺省
+     30 s）：超时按 `TrapGcPark` / `TrapGcWorkerWait` 报告仍未停车的线程或仍未确认的
+     worker，不无限挂起。
   4. **fiber 栈段与 handler 帧**：`rt_fiber_tab` 每槽 64 字节（4096 槽），只扫 `state = 1`
      （挂起）的 `[sp, hi)`，并扫槽里的 `handlers` / `cleanups` 两个堆链头；每个槽（含主
      fiber 的 `rt_fiber_main` 静态槽）都作为根扫。每个 handler 的子 fiber 栈固定 512 KiB +
