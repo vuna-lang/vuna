@@ -15,6 +15,7 @@ dirNamesFn                       "getdents64"
 dirOpenFn                        "openat"
 effExitFn                        "exit_group"
 effPrintFn                       "write"
+emitFn                           "getpid" "write"
 execArgvPathFn                   "execve" "execve"
 execPathFn                       "readlink"
 exitWithFn                       "exit_group"
@@ -51,6 +52,7 @@ sigBlockFn                       "rt_sigprocmask"
 sigUnblockFn                     "rt_sigprocmask"
 sigalrmFn                        "write" "exit_group"
 sigreturnStubFn                  "rt_sigreturn"
+sinkFn                           "openat"
 sleepUsFn                        "nanosleep"
 spawnExecFn                      "fork" "setpgid" "wait4" "setpgid" "execve" "exit_group"
 spawnPipedFn                     "pipe2" "pipe2" "fork" "close" "close" "setpgid" "close" "close" "wait4" "close" "close" "dup2" "dup2" "close" "close" "setpgid" "exit_group" "close" "close" "close" "close" "close" "close"
@@ -133,12 +135,23 @@ threadStackBytesLabel 8
 timeoutArmedLabel 8
 vdsoClockPtrLabel 8
 zeroCtorLabel 8
+logFdLabel 8
+logFormatLabel 8
+logLevelLabel 8
+logLineLabel 65536
+logPathLabel 4096
+logPidLabel 8
+logScopeLabel 8
 # 内核路径 / env 键
 /bin/sh
 /dev/ptmx
 /dev/pts/
 /proc/self/exe
 /sys/fs/cgroup/cpu.max
+VUNA_LOG
+VUNA_LOG_FILE
+VUNA_LOG_FORMAT
+VUNA_LOG_SCOPE
 VUNA_NATIVE_
 VUNA_NATIVE_CPUS
 VUNA_NATIVE_FIBER_SELFTEST

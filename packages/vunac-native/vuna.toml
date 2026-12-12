@@ -18,6 +18,7 @@ modules = [
   "Vuna.Target.Native.Gc",
   "Vuna.Target.Native.Inline",
   "Vuna.Target.Native.Live",
+  "Vuna.Target.Native.LogRuntime",
   "Vuna.Target.Native.Model",
   "Vuna.Target.Native.Module",
   "Vuna.Target.Native.ObsRuntime",
