@@ -20,6 +20,9 @@ FLAG_NAMES = (
 )
 TRAPS = (
     "rt_trap_impossible",
+    "rt_trap_impossible_at",
+    "rt_trap_case",
+    "rt_gc_trap_bad",
     "rt_trap_divzero",
     "rt_trap_array_oob",
     "rt_trap_oom",
