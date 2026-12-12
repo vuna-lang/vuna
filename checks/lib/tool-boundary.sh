@@ -1,0 +1,38 @@
+#!/bin/sh
+# checks.vuna-static 的一部分：工具层（fmt / lint / toolkit-core）与编译器内部的边界。
+#
+# fmt / lint 是轻量工具插件：它们的生产闭包只应有 frontend / loader / plugin-kit / base。
+# 编译器驱动、精化、求值与 lowering 只服务编译器本身；工具需要的内建 Core 数据由
+# 构建期生成的表面投影（`Vuna.Toolkit.CoreSurface`：导出表 + fixity）提供，不读完整 `ElabUnit`。
+#
+# 这里只做**直接** import / manifest 断言；传递闭包由各包 `[dependencies]` 与 Nix 派生保证。
+set -eu
+export LC_ALL=C
+
+cd "$(pwd)"
+
+fail=0
+
+report() {
+  echo "tool-boundary: $1" >&2
+  fail=1
+}
+
+for f in $(grep -rlE '^(export )?import Vunac\.(Driver|Elab|Core|Lowering)\.' --include='*.vuna' \
+  packages/toolkit-core/lib packages/fmt/lib packages/lint/lib \
+  2>/dev/null | sort); do
+  report "$f imports a compiler-internal module"
+done
+
+for manifest in packages/toolkit-core/vuna.toml packages/fmt/vuna.toml packages/lint/vuna.toml; do
+  [ -f "$manifest" ] || {
+    report "missing $manifest"
+    continue
+  }
+  if grep -qE '^vunac-(driver|elab) *=' "$manifest"; then
+    report "$manifest declares a compiler-internal dependency"
+  fi
+done
+
+[ "$fail" -eq 0 ] || exit 1
+echo "tool-boundary: ok"

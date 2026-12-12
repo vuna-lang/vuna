@@ -18,18 +18,74 @@ module Vuna.Toolkit.FixityCache where
 
 import Base
 import Vuna.Toolkit.Cli.Args
+import Vuna.Toolkit.CoreSurface
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vunac.Base.Check
 import Vunac.Frontend.Ast
+import Vunac.Frontend.Cst
+import Vunac.Frontend.Parser
+import Vunac.Frontend.Packages.Pkg
 import Vunac.Loader.Load
 import Vunac.Loader.Modules
-import Vunac.Frontend.Packages.Pkg
-import Vunac.Driver.BuiltinState
-import Vunac.Frontend.Parser
 import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
+
+-- | 一条 fixity 投影 → `FixityDecl`（生成物只存 `(op, level, assoc)`）。
+coreFixityDecl : (String, Int, Int) -> FixityDecl
+coreFixityDecl p = FixityDecl p.t3_0 p.t3_1 p.t3_2 noNodeRef
+
+-- | `Core` 的 fixity 声明（生成物 → AST 的桥）。
+canonicalCoreFixities : List FixityDecl
+canonicalCoreFixities = map coreFixityDecl coreFixities
+
+-- | 一条导出表投影 → `ExportEntry`（生成物只存 `(kind, public, target, parent)`）。
+coreExportEntry : (String, String, String, String) -> ExportEntry
+coreExportEntry p = ExportEntry p.t4_0 p.t4_1 p.t4_2 p.t4_3
+
+-- | `Core` 的导出表（生成物 → loader 模块的桥）。工具加载模块图时会校验
+-- `export import Core (...)`，所以投影必须带上导出名。
+canonicalCoreExports : List ExportEntry
+canonicalCoreExports = map coreExportEntry coreExports
+
+-- | 内建 `Core` 的工具侧模块：导出表 + fixity。类型 / 类 / 实例 / 定义体仍只由
+-- 完整 `CoreState` 提供，工具不读它们。
+builtinCoreModule : Module
+builtinCoreModule =
+  Module
+    "Core"
+    "core"
+    []
+    []
+    []
+    canonicalCoreExports
+    canonicalCoreFixities
+    []
+    []
+    []
+    (exportIndexOf canonicalCoreExports)
+    emptyFixityFacts
+    True
+
+-- | 当前包自己导出 `Core` 时不注入（与编译器的内建注入口径一致）。
+contextOwnsCore : PackageContext -> Bool
+contextOwnsCore ctx =
+  case contextPackageOf ctx of
+    Nothing => False
+    Just pkg =>
+      case packageExports pkg of
+        Nothing => False
+        Just names => memName "Core" names
+
+-- | 预置内建 `Core` 的工具侧投影：同名模块先剔除，再放投影版本。
+-- 完整内建接口只服务编译器（[Vunac.Driver.BuiltinState]）；工具侧只需要导出表 + fixity。
+withCoreSurface : PackageContext -> List Module -> List Module
+withCoreSurface ctx preloaded =
+  if contextOwnsCore ctx then
+    preloaded
+  else
+    append [builtinCoreModule] (filter (\m => moduleNameOf m /= "Core") preloaded)
 
 -- | per-file fixity 解析的缓存。表示抽象：只有 [Vuna.Toolkit.FixityCache.emptyFixityEnv] 与
 -- [Vuna.Toolkit.FixityCache.fixitiesForFile] 能构造与推进它。
@@ -100,7 +156,7 @@ fixitiesForParsed (FixityEnv ctxCache modCache) path sf =
             case cacheLookup modKey modCache of
               Just ms => ms
               Nothing => []
-          modsWithBuiltin = withBuiltinModules ctx mods
+          modsWithBuiltin = withCoreSurface ctx mods
         in do
           fxR <- fixitiesFromParsed ctx modsWithBuiltin path sf
           pure (
@@ -124,7 +180,7 @@ fixitiesForCtx (FixityEnv ctxCache modCache) ctx path sf =
         Nothing => []
     -- 显式 import 闭包不含自动注入的 `Core`：包里没有 `core` 依赖时（最小包 / 单文件）
     -- 磁盘上找不到它。预置内建模块，fixity 解析与完整加载路径保持同一条「Core 总是可见」口径。
-    modsWithBuiltin = withBuiltinModules ctx mods
+    modsWithBuiltin = withCoreSurface ctx mods
   in do
     fxR <- fixitiesFromParsed ctx modsWithBuiltin path sf
     pure (
@@ -140,12 +196,16 @@ fixitiesForCtx (FixityEnv ctxCache modCache) ctx path sf =
 -- （调用方据此退化为「只认同文件声明」）。
 export fixityEnvModulesOf : String -> FixityEnv -> List Module
 fixityEnvModulesOf path env =
-  case cacheLookup (dirKey path) env.fixityEnvCtxCache of
+  case fixityEnvContextOf path env of
     Nothing => []
     Just ctx =>
       case cacheLookup (contextKey ctx) env.fixityEnvModCache of
         Nothing => []
         Just ms => ms
+
+-- | 内部：某个文件最近一次解析用的包上下文（与模块图缓存同一对键）。
+fixityEnvContextOf : String -> FixityEnv -> Maybe PackageContext
+fixityEnvContextOf path env = cacheLookup (dirKey path) env.fixityEnvCtxCache
 
 -- | 该文件**显式 import 闭包**里各模块的声明（不含本文件的声明、不含自动注入的 Core）。
 --
