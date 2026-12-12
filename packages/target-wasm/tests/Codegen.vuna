@@ -1,0 +1,113 @@
+-- wasm case 兜底：空 case 必须带站点 / tag 文本，而不是裸 `unreachable`。
+module Codegen where
+
+import Base
+import Vuna.Ir.Model
+import Vuna.Ir.RuntimeContract
+import Vuna.Ir.Sym
+import Vuna.Target.Wasm.Instr
+import Vuna.Target.Wasm.Model
+import Vuna.Target.Wasm.Module
+import Test.Case
+import Test.Env
+import Test.Expect
+
+probeTy : IrTy
+probeTy = IrTyData "Probe" []
+
+probeBinder : IrBinder
+probeBinder = IrBinder 1 (IrBUser "v") False (Just probeTy)
+
+emptyCase : Ir
+emptyCase = IrCase (Just probeTy) (Just probeTy) (IrVar probeBinder) []
+
+probeDef : IrDef
+probeDef =
+  IrDef "caseProbe" 1 [] Nothing (IrLam [probeBinder] Nothing emptyCase) False False Nothing
+
+mainDef : IrDef
+mainDef =
+  IrDef
+    "main"
+    0
+    ["caseProbe"]
+    Nothing
+    (IrApp Nothing (IrGlobal "caseProbe") (IrCtor "Probe" "P" Nothing []))
+    False
+    True
+    Nothing
+
+probeEntry : IrEntry
+probeEntry = IrEntry (IrRt (RtC RtIrShowInt)) "main" False Nothing [] []
+
+probeUnit : IrUnit
+probeUnit =
+  IrUnit
+    [IrVariantDecl "Probe" 0 [("P", [])]]
+    [IrGroup False [probeDef, mainDef]]
+    False
+    ["Probe"]
+    (Just probeEntry)
+
+probeShared : IrShared
+probeShared = IrShared [] Nothing False False False [] [] False False False False
+
+probeModule : Maybe WasmModule
+probeModule =
+  case build (IrProgram probeShared probeUnit) False of
+    WasmRejected _ => Nothing
+    WasmOk m => Just m
+
+probeData : String
+probeData =
+  case probeModule of
+    Nothing => ""
+    Just m =>
+      case m.wmData of
+        Nothing => ""
+        Just d => d.watDataBytes
+
+probeBody : List Instr
+probeBody =
+  case probeModule of
+    Nothing => []
+    Just m =>
+      case filter (funcNamed "$f_caseProbe") m.wmFuncs of
+        [] => []
+        f :: _ => f.watFuncBody
+
+funcNamed : String -> WatFunc -> Bool
+funcNamed n f = f.watFuncName == n
+
+hasCall : String -> List Instr -> Bool
+hasCall n [] = False
+hasCall n ((ICall m) :: rest) = n == m || hasCall n rest
+hasCall n (_ :: rest) = hasCall n rest
+
+hasUnreachable : List Instr -> Bool
+hasUnreachable [] = False
+hasUnreachable (IUnreachable :: _) = True
+hasUnreachable (_ :: rest) = hasUnreachable rest
+
+hasTagGet : String -> List Instr -> Bool
+hasTagGet ty [] = False
+hasTagGet ty ((IStructGet t 0) :: rest) = ty == t || hasTagGet ty rest
+hasTagGet ty (_ :: rest) = hasTagGet ty rest
+
+-- | @name wasm-codegen/case-fallback
+export case_case_fallback : Test.Case.TestFn
+case_case_fallback =
+  do
+    Test.Env.check
+      (Test.Expect.expectTrue "case-fallback/site-prefix" (contains "non-exhaustive case in " probeData) "")
+    Test.Env.check
+      (Test.Expect.expectTrue "case-fallback/def-name" (contains "caseProbe" probeData) "")
+    Test.Env.check
+      (Test.Expect.expectTrue "case-fallback/tag-prefix" (contains ": tag=" probeData) "")
+    Test.Env.check
+      (Test.Expect.expectTrue "case-fallback/tag-get" (hasTagGet "$t_Probe" probeBody) "")
+    Test.Env.check
+      (Test.Expect.expectTrue "case-fallback/tag-format" (hasCall "$rt_strFromInt" probeBody) "")
+    Test.Env.check
+      (Test.Expect.expectTrue "case-fallback/fail-str" (hasCall "$rt_failStr" probeBody) "")
+    Test.Env.check (Test.Expect.expectTrue "case-fallback/traps" (hasUnreachable probeBody) "")
