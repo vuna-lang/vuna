@@ -47,6 +47,7 @@ logPidLabel = "rt_log_state_pid"
 logLineLabel : String
 logLineLabel = "rt_log_state_line"
 
+-- | 行缓冲上限（超长消息截断）。
 logLineBytes : Int
 logLineBytes = 65536
 
@@ -54,6 +55,7 @@ logLineBytes = 65536
 logPathLabel : String
 logPathLabel = "rt_log_state_path"
 
+-- | 日志运行时占用的 `.bss`（状态 + 行缓冲 + 路径缓冲）。
 export logBss : List NativeBss
 logBss =
   [
@@ -69,108 +71,143 @@ logBss =
 -- ---------------------------------------------------------------
 -- 只读片段（C 字符串：`c_strcpy` / 比较读到 NUL）
 -- ---------------------------------------------------------------
+-- | C 串结尾。
 nul : String
 nul = strPack [0]
 
+-- | 给片段补 NUL，供 `c_strcpy` / 比较读取。
 csv : String -> String
 csv s = s ++ nul
 
+-- | `VUNA_LOG` 的 C 串键。
 envLevelKey : String
 envLevelKey = csv "VUNA_LOG"
 
+-- | `VUNA_LOG_SCOPE` 的 C 串键。
 envScopeKey : String
 envScopeKey = csv "VUNA_LOG_SCOPE"
 
+-- | `VUNA_LOG_FORMAT` 的 C 串键。
 envFormatKey : String
 envFormatKey = csv "VUNA_LOG_FORMAT"
 
+-- | `VUNA_LOG_FILE` 的 C 串键。
 envFileKey : String
 envFileKey = csv "VUNA_LOG_FILE"
 
+-- | 阈值名 `off`。
 nameOff : String
 nameOff = csv "off"
 
+-- | 阈值名 `none`（`off` 的别名）。
 nameNone : String
 nameNone = csv "none"
 
+-- | 阈值名 `error`。
 nameError : String
 nameError = csv "error"
 
+-- | 阈值名 `warn`。
 nameWarn : String
 nameWarn = csv "warn"
 
+-- | 阈值名 `info`。
 nameInfo : String
 nameInfo = csv "info"
 
+-- | 阈值名 `debug`。
 nameDebug : String
 nameDebug = csv "debug"
 
+-- | 阈值名 `trace`。
 nameTrace : String
 nameTrace = csv "trace"
 
+-- | 格式名 `jsonl`。
 nameJsonl : String
 nameJsonl = csv "jsonl"
 
+-- | text 行的大写级别名。
 upperError : String
 upperError = csv "ERROR"
 
+-- | text 行的大写级别名。
 upperWarn : String
 upperWarn = csv "WARN"
 
+-- | text 行的大写级别名。
 upperInfo : String
 upperInfo = csv "INFO"
 
+-- | text 行的大写级别名。
 upperDebug : String
 upperDebug = csv "DEBUG"
 
+-- | text 行的大写级别名。
 upperTrace : String
 upperTrace = csv "TRACE"
 
+-- | jsonl 行的小写级别名。
 lowerError : String
 lowerError = csv "error"
 
+-- | jsonl 行的小写级别名。
 lowerWarn : String
 lowerWarn = csv "warn"
 
+-- | jsonl 行的小写级别名。
 lowerInfo : String
 lowerInfo = csv "info"
 
+-- | jsonl 行的小写级别名。
 lowerDebug : String
 lowerDebug = csv "debug"
 
+-- | jsonl 行的小写级别名。
 lowerTrace : String
 lowerTrace = csv "trace"
 
+-- | text 行的分隔空格。
 fragSpace : String
 fragSpace = csv " "
 
+-- | 行尾换行。
 fragNl : String
 fragNl = csv "\n"
 
+-- | jsonl 片段：`{"ts":`。
 fragJsonTs : String
 fragJsonTs = csv "{\"ts\":"
 
+-- | jsonl 片段：`,"pid":`。
 fragJsonPid : String
 fragJsonPid = csv ",\"pid\":"
 
+-- | jsonl 片段：`,"level":"`。
 fragJsonLevel : String
 fragJsonLevel = csv ",\"level\":\""
 
+-- | jsonl 片段：`","scope":"`。
 fragJsonScope : String
 fragJsonScope = csv "\",\"scope\":\""
 
+-- | jsonl 片段：`","text":"`。
 fragJsonText : String
 fragJsonText = csv "\",\"text\":\""
 
+-- | jsonl 片段：`"}`（保留给需要分段的调用方）。
 fragJsonClose : String
 fragJsonClose = csv "\"}"
 
+-- | jsonl 行尾：`"}\n`。
 fragJsonEnd : String
 fragJsonEnd = csv "\"}\n"
 
+-- | JSON `\u00xx` 的十六进制表。
 hexDigits : String
 hexDigits = "0123456789abcdef"
 
+-- | 日志运行时的只读片段。
 export logRodata : List NativeRodata
 logRodata =
   [
@@ -360,6 +397,7 @@ emitFn =
     88
     [IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rdi), IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg Rsi), IMov (OpMem Rbp (nativeSlotOff 2)) (OpReg Rdx), IMov (OpReg Rdi) (OpMem Rbp (nativeSlotOff 0)), IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff 1)), ICall (nativeRtLabel "log_gate"), ITest Rax Rax, IJcc "jz" ".Lrt_log_emit_zero", ICall (nativeRtLabel "log_sink"), IMov (OpMem Rbp (nativeSlotOff 4)) (OpReg Rax), IMov (OpReg Rax) (OpRip logPidLabel), ITest Rax Rax, IJcc "jnz" ".Lrt_log_emit_pid", IMov (OpReg Rax) (OpImm (sysNr "getpid")), ISyscall, IMov (OpRip logPidLabel) (OpReg Rax), ILabel ".Lrt_log_emit_pid", ICall (nativeRtLabel "now_us"), IMov (OpMem Rbp (nativeSlotOff 8)) (OpReg Rax), ILea Rsi logLineLabel, IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg Rsi), ILea Rax logLineLabel, IBinReg "add" Rax (OpImm logLineBytes), IMov (OpMem Rbp (nativeSlotOff 5)) (OpReg Rax), IMov (OpReg Rax) (OpRip logFormatLabel), ICmp (OpReg Rax) (OpImm 2), IJcc "je" ".Lrt_log_emit_json", IMov (OpReg Rdi) (OpMem Rbp (nativeSlotOff 8)), IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff 3)), ICall (nativeRtLabel "u64_to_dec"), IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg Rax), ILea Rdi (nativeDataLabel "log.frag.space"), IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff 3)), IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff 5)), ICall (nativeRtLabel "log_put_cstr"), IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg Rax), IMov (OpReg Rdi) (OpMem Rbp (nativeSlotOff 0)), ICall (nativeRtLabel "log_name_upper"), IMov (OpReg Rdi) (OpReg Rax), IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff 3)), IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff 5)), ICall (nativeRtLabel "log_put_cstr"), IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg Rax), ILea Rdi (nativeDataLabel "log.frag.space"), IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff 3)), IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff 5)), ICall (nativeRtLabel "log_put_cstr"), IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg Rax), IMov (OpReg Rdi) (OpMem Rbp (nativeSlotOff 1)), IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff 3)), IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff 5)), ICall (nativeRtLabel "log_put_raw"), IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg Rax), ILea Rdi (nativeDataLabel "log.frag.space"), IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff 3)), IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff 5)), ICall (nativeRtLabel "log_put_cstr"), IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg Rax), IMov (OpReg Rdi) (OpMem Rbp (nativeSlotOff 2)), IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff 3)), IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff 5)), ICall (nativeRtLabel "log_put_raw"), IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg Rax), ILea Rdi (nativeDataLabel "log.frag.nl"), IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff 3)), IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff 5)), ICall (nativeRtLabel "log_put_cstr"), IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg Rax), IJmp ".Lrt_log_emit_write", ILabel ".Lrt_log_emit_json", ILea Rdi (nativeDataLabel "log.json.ts"), IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff 3)), IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff 5)), ICall (nativeRtLabel "log_put_cstr"), IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg Rax), IMov (OpReg Rdi) (OpMem Rbp (nativeSlotOff 8)), IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff 3)), ICall (nativeRtLabel "u64_to_dec"), IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg Rax), ILea Rdi (nativeDataLabel "log.json.pid"), IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff 3)), IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff 5)), ICall (nativeRtLabel "log_put_cstr"), IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg Rax), IMov (OpReg Rdi) (OpRip logPidLabel), IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff 3)), ICall (nativeRtLabel "u64_to_dec"), IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg Rax), ILea Rdi (nativeDataLabel "log.json.level"), IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff 3)), IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff 5)), ICall (nativeRtLabel "log_put_cstr"), IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg Rax), IMov (OpReg Rdi) (OpMem Rbp (nativeSlotOff 0)), ICall (nativeRtLabel "log_name_lower"), IMov (OpReg Rdi) (OpReg Rax), IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff 3)), IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff 5)), ICall (nativeRtLabel "log_put_cstr"), IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg Rax), ILea Rdi (nativeDataLabel "log.json.scope"), IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff 3)), IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff 5)), ICall (nativeRtLabel "log_put_cstr"), IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg Rax), IMov (OpReg Rdi) (OpMem Rbp (nativeSlotOff 1)), IMov (OpReg Rcx) (OpMem Rdi 0), ILeaMem Rdi Rdi 8, IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff 3)), IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff 5)), ICall (nativeRtLabel "log_esc"), IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg Rax), ILea Rdi (nativeDataLabel "log.json.text"), IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff 3)), IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff 5)), ICall (nativeRtLabel "log_put_cstr"), IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg Rax), IMov (OpReg Rdi) (OpMem Rbp (nativeSlotOff 2)), IMov (OpReg Rcx) (OpMem Rdi 0), ILeaMem Rdi Rdi 8, IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff 3)), IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff 5)), ICall (nativeRtLabel "log_esc"), IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg Rax), ILea Rdi (nativeDataLabel "log.json.end"), IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff 3)), IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff 5)), ICall (nativeRtLabel "log_put_cstr"), IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg Rax), ILabel ".Lrt_log_emit_write", ICall (nativeRtLabel "block_begin_if_parallel"), IMov (OpReg Rdi) (OpMem Rbp (nativeSlotOff 4)), ILea Rsi logLineLabel, IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff 3)), IBinReg "sub" Rdx (OpReg Rsi), IMov (OpReg Rax) (OpImm (sysNr "write")), ISyscall, IPush Rax, ICall (nativeRtLabel "block_end_if_parallel"), IPop Rax, IBinReg "xor" Rax (OpReg Rax), IRet, ILabel ".Lrt_log_emit_zero", IBinReg "xor" Rax (OpReg Rax)]
 
+-- | 日志运行时函数表（并入 `nativeRtFuncs`）。
 export logRuntimeFuncs : List NativeFunc
 logRuntimeFuncs =
   [

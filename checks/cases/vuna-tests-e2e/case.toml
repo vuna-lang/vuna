@@ -8,5 +8,5 @@ description = "包内 e2e cost（sidecar / 模块 case）完整集合"
 
 [pkg]
 costs = ["slow"]
-min-cases = 360
+min-cases = 362
 shards = 3
