@@ -322,6 +322,7 @@ error。调试与运行时错误的整体工作流见 [debugging.md](debugging.m
 | `PKG_` | `vuna.toml` 清单解析/校验、包图 | `Base/ErrorCatalog/Package.vuna` |
 | `LD_` | Loader / 包 / 加载诊断 | `Base/ErrorCatalog/Load.vuna` |
 | `IC_` | 编译器内部错误（不变量/燃料耗尽；internal compiler error，exit 2） | `Base/ErrorCatalog/Internal.vuna` |
+| `TOOL_` | 工具命令失败（CLI / 插件参数、输入、环境；无源码 span，exit 2） | `Base/ErrorCatalog/Tool.vuna` |
 | `UN_` | 告警（未使用/冗余/遮蔽；severity = warning） | `Base/ErrorCatalog/Usage.vuna` |
 | `LN_` | lint 规则 | `packages/lint/lib/Vuna/Lint/Diagnostics.vuna` |
 | `FX_` | 错误修复规则（从可修复 `LN_` 推导，`FX_` + 规则名去 `-`） | `packages/lint/lib/Vuna/Lint/Diagnostics.vuna` |
@@ -329,7 +330,8 @@ error。调试与运行时错误的整体工作流见 [debugging.md](debugging.m
 约定：符号**语义稳定**；同语义消息**共享**一个符号；**一个码只承载一种语义**。没有
 「诊断码只增不删」约定：vuna 未发布、无兼容义务，允许删除/重命名码（同步目录与夹具）。
 
-内部不变量已收进 `IC_`（`icFuel`/`icInternal`）；**工具/构建/清单错误**仍用 `err`（phase = Tool，exit 2，不进目录）。
+内部不变量已收进 `IC_`（`icFuel`/`icInternal`）；**工具/构建/清单错误**用 `err`，码为
+`TOOL_Error`（phase = Tool，exit 2，无源码 span）。
 **错误包装器**（给下层错误加上下文，如 `in \`<def>\`: <inner>`、`json: <inner>`）、
 **工具链 CLI 错误**（`no such symbol` / `file not found` / `json: ...` 等）不属编译器诊断。
 
