@@ -32,7 +32,7 @@ out-equals = "777784"
 exec = ["sh", "-c", "VUNA_NATIVE_MEM_LIMIT=1048576 VUNA_NATIVE_GC_LOG=1 \"$TMPDIR/out/bin/gcgrow\" 2>&1"]
 merge = true
 exit = 0
-out-contains = ["gc n=", "live=", "span=", "segs=", "mapped=", "objs=", "gcus="]
+out-contains = ["gc n=", "live=", "span=", "segs=", "mapped=", "objs=", "gcus=", "workers=", "sweep=", "mark="]
 
 [[observe]]
 exec = ["sh", "-c", "VUNA_NATIVE_GC_LOG=1 \"$TMPDIR/out/bin/gcgrow\" 2>&1 >/dev/null | awk -F'[ =]' '/^gcstart/{a=$3} /^gcend/{e=$3} END{exit !(e>a)}'"]
