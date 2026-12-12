@@ -155,6 +155,26 @@
 
 不支持：`type` 关键字、`mutual`、`syntax` / `notation` 规则。
 
+### `metric` 尺寸度量声明
+
+`metric T = ...` 贴在类型声明旁，给 `T` 一个尺寸度量。声明必须与 `T` 同模块，且每个类型
+最多一条。六种形态是闭合枚举：
+
+| 形态 | 含义 |
+| --- | --- |
+| `struct` | 结构度量：`data` / `record` 的默认形态 |
+| `field f` | 读 `record` 的计数字段 `f` |
+| `sum f1 f2 ...` | 若干字段之和，例如 `Queue = sum queueFront queueBack` |
+| `size` | 容器的 `size` 计数 |
+| `index` | 类型索引 `n`，例如 `Vec n a` 的 `n` |
+| `opaque` | 分析器按 `⊤` 处理，不猜尺寸 |
+
+`field` / `sum` 要求目标是带字段表的 `record`：字段不存在或落在 `data` / `newtype` 上
+报 `TC_MetricBadField`，目标不是类型声明报 `TC_MetricMisplaced`。`opaque` 也可以落在本模块
+的类型层 `axiom` 上；指向别的模块的类型报 `TC_MetricForeignType`。度量由代价分析消费：
+表条目用 `MetricDecl` 绑定形式参数的度量，逐定义分析的口径与当前边界见
+[cost.md](../tooling/cost.md)。
+
 ## 模块、导入与导出
 
 | 形式 | 例子 | 说明 | 入口 |
