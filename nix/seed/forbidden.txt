@@ -5,6 +5,9 @@
 # nix/seed/tcb-check.sh 同时检查扁平产物（`<dir>/Vuna_d<name>*.ml`）与目录布局
 # （`<dir>/Vuna/<name as path>`）。
 # 新增工具模块时必须追加到这里；删除模块后也同步移除，避免清单腐化。
+#
+# 例外：`Vuna/Plugin/*`（vuna-plugin-kit）是编译器与工具共用的命令面协议，只依赖 base；
+# 编译器 CLI 用到的那几个模块属于信任锚点，不按工具链处理。
 Cli
 Fmt
 Lint

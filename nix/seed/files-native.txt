@@ -41,6 +41,7 @@ Vuna/Ir/Sym.s
 Vuna/Ir/Synthetic.s
 Vuna/Ir/TailMark.s
 Vuna/Ir/Validate.s
+Vuna/Plugin/RemovedFlags.s
 Vuna/Target/Native/Abi.s
 Vuna/Target/Native/Affine.s
 Vuna/Target/Native/Audit.s
@@ -101,7 +102,6 @@ Vunac/Core/Term.s
 Vunac/Driver/BuiltinState.s
 Vunac/Driver/Cache.s
 Vunac/Driver/CheckPolicy.s
-Vunac/Driver/CliSupport.s
 Vunac/Driver/Compile.s
 Vunac/Driver/Compile/BuildMeta.s
 Vunac/Driver/Compile/IfaceStore.s
