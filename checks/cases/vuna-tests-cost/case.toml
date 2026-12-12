@@ -9,5 +9,5 @@ description = "cost area 切片"
 [pkg]
 costs = ["fast", "standard"]
 owners = ["cost"]
-min-cases = 5
+min-cases = 6
 shards = 1

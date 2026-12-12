@@ -1,0 +1,516 @@
+-- | 源码级代价分析：把解析后的定义变成 [Vuna.Cost.Solve] 的递归方程。
+--
+-- 只做一层保守抽象：非递归表达式按表 / 同模块定义 / 回调求值；给不出界一律 ⊤。
+-- 递归调用本身记 O(1)，其体由求解器处理。尺寸变化从 `Site.siteSizes` 与实参形状
+-- 推导：严格子项、`n-k`、`n/2`、累积器（`append acc _` / `x :: acc`）。
+module Vuna.Cost.Analyze where
+
+import Base
+import Base.Container.HashMap as HashMap
+import Base.Data.List as List
+import qualified Vunac.Elab.Termination.Measure as Measure
+import Vunac.Elab.Termination.Visit as Visit
+import Vunac.Frontend.Ast
+import Vuna.Cost.Bound
+import Vuna.Cost.Size
+import Vuna.Cost.Solve
+import Vuna.Cost.Table
+
+-- | 定义表：名字 → 子句（模式 + 体）。
+export record DefTable where
+  -- | 分组后的定义。
+  defGroups : List (String, List (List Pat, Expr))
+  -- | 构造子名（`siteCollect` 用）。
+  defCtors : List String
+  -- | 投影表（`siteCollect` 用）。
+  defProjs : List (String, List Int)
+
+-- | 分析环境。
+export record AnalyzeEnv where
+  -- | 同模块定义。
+  anDefs : DefTable
+  -- | 当前递归组。
+  anGroup : List String
+  -- | 代价表。
+  anTable : List CostEntry
+  -- | 回调形参：名字 → 下标。
+  anCallbacks : List (String, Int)
+  -- | 当前函数的形参尺寸环境。
+  anSizes : SizeEnv
+  -- | 递归预算。
+  anFuel : Int
+
+-- | 一个定义的分析结果。
+export record Analysis where
+  -- | 定义名。
+  analysisDef : String
+  -- | 求解结果。
+  analysisResult : SolveResult
+  -- | 最贵路径（分支选择序列）。
+  analysisWitness : Maybe (List Int)
+
+-- | 构造定义表。
+export defTableOf : List Decl -> DefTable
+defTableOf decls =
+  let
+    groups = Measure.groupDefs decls
+  in DefTable groups (Measure.ctorNamesOf decls) (mapMaybe Measure.projectionOfDef groups)
+
+-- | 内部：查同模块定义。
+lookupDef : DefTable -> String -> Maybe (List (List Pat, Expr))
+lookupDef defs name =
+  case lookupDefGo name defs.defGroups of
+    Just clauses => Just clauses
+    Nothing => Nothing
+
+-- | 内部：按名查定义。
+lookupDefGo : String -> List (String, List (List Pat, Expr)) -> Maybe (List (List Pat, Expr))
+lookupDefGo _ [] = Nothing
+lookupDefGo name ((n, clauses) :: rest) = if n == name then Just clauses else lookupDefGo name rest
+
+-- | 内部：按最后一段匹配代价表条目。
+lookupEntry : List CostEntry -> String -> Maybe CostEntry
+lookupEntry [] _ = Nothing
+lookupEntry (entry :: rest) name =
+  if opName entry.entryKey == opName name then Just entry else lookupEntry rest name
+
+-- | 内部：查回调形参下标。
+lookupCallback : List (String, Int) -> String -> Maybe Int
+lookupCallback [] _ = Nothing
+lookupCallback ((n, i) :: rest) name = if n == name then Just i else lookupCallback rest name
+
+-- ---------------------------------------------------------------
+-- CostTerm 组合
+-- ---------------------------------------------------------------
+-- | 和式：任一回调项优先保留（回调为未知加项，保守）。
+export sumTerm : CostTerm -> CostTerm -> CostTerm
+sumTerm (CtBound a) (CtBound b) = CtBound (sumBound a b)
+sumTerm (CtCallback i) _ = CtCallback i
+sumTerm _ (CtCallback i) = CtCallback i
+
+-- | 互斥分支取 max；与和式在渐近类上一致。
+export maxTerm : CostTerm -> CostTerm -> CostTerm
+maxTerm = sumTerm
+
+-- | 内部：一组 CostTerm 的和。
+sumTerms : List CostTerm -> CostTerm
+sumTerms [] = CtBound one
+sumTerms (t :: rest) = foldl sumTerm t rest
+
+-- | 内部：一组 CostTerm 的 max。
+maxTerms : List CostTerm -> CostTerm
+maxTerms [] = CtBound one
+maxTerms (t :: rest) = foldl maxTerm t rest
+
+-- | 内部：求解结果 → 界；放弃给 ⊤。
+termBound : SolveResult -> Bound
+termBound (Solved b) = b
+termBound (GaveUp _) = Top
+
+-- | CostTerm → Bound；回调项给 ⊤。
+export costTermBound : CostTerm -> Bound
+costTermBound (CtBound b) = b
+costTermBound (CtCallback _) = Top
+
+-- ---------------------------------------------------------------
+-- 表实例化
+-- ---------------------------------------------------------------
+-- | 内部：把表中的 `Param j` 换成第 `j` 个实参的尺寸界。
+instantiateBound : SizeEnv -> List Expr -> Bound -> Bound
+instantiateBound sizes args bound =
+  case normalize bound of
+    Top => Top
+    Monos monos =>
+      case mapMaybe (substituteMono sizes args) monos of
+        ms => normalize (Monos ms)
+
+-- | 内部：单个单项式的 `Param` 替换；复杂尺寸给 `Nothing`（整体 ⊤）。
+substituteMono : SizeEnv -> List Expr -> Mono -> Maybe Mono
+substituteMono sizes args (Mono powers) = fmap Mono (concatMapM (substitutePower sizes args) powers)
+
+-- | 内部：单个幂次的替换。
+substitutePower : SizeEnv -> List Expr -> SymPower -> Maybe (List SymPower)
+substitutePower sizes args power =
+  case power.powerSymbol.symbolOrigin of
+    Param j =>
+      case List.nth j args of
+        Nothing => Nothing
+        Just arg =>
+          case sizeOfExpr sizes arg of
+            SzVar symbol => Just [SymPower symbol power.powerExponent power.powerLog]
+            SzConst _ => Just []
+            SzUnknown _ => Nothing
+            SzAdd _ _ => Nothing
+            SzMul _ _ => Nothing
+            SzMax _ _ => Nothing
+    _ => Just [power]
+
+-- | 内部：`concatMap` 的 `Maybe` 版本。
+concatMapM : (a -> Maybe (List b)) -> List a -> Maybe (List b)
+concatMapM _ [] = Just []
+concatMapM f (x :: rest) =
+  case f x of
+    Nothing => Nothing
+    Just ys =>
+      case concatMapM f rest of
+        Nothing => Nothing
+        Just zs => Just (append ys zs)
+
+-- | 内部：表的回调迭代次数（第一个 `Elem` 形参的实参尺寸；排序乘 log）。
+iterationBound : CostEntry -> SizeEnv -> List Expr -> Bound
+iterationBound entry sizes args =
+  case firstElemIndex entry.entryFormals of
+    Nothing => one
+    Just i =>
+      case List.nth i args of
+        Nothing => one
+        Just arg =>
+          let
+            base = sizeToBound (sizeOfExpr sizes arg)
+          in if isSortEntry entry.entryKey then mul base logBound else base
+
+-- | 内部：第一个元素计数的形参下标。
+firstElemIndex : List Formal -> Maybe Int
+firstElemIndex [] = Nothing
+firstElemIndex (formal :: rest) =
+  case metricOf formal.formalMetric of
+    Elem => Just formal.formalIndex
+    _ => firstElemIndex rest
+
+-- | 内部：排序类条目（回调数 n log n）。
+isSortEntry : String -> Bool
+isSortEntry key =
+  let
+    last = opName key
+  in last == "sortBy" || last == "mergeSort"
+
+-- | 内部：`log n` 的代价界。
+logBound : Bound
+logBound = Monos [Mono [SymPower (Symbol (Param 0) Elem) 0 1]]
+
+-- ---------------------------------------------------------------
+-- 表达式代价
+-- ---------------------------------------------------------------
+-- | 一个非递归表达式的代价。
+export costOfExpr : AnalyzeEnv -> Expr -> CostTerm
+costOfExpr env expr = costOfExprFuel env env.anFuel expr
+
+-- | 内部：带 fuel 的表达式代价。
+costOfExprFuel : AnalyzeEnv -> Int -> Expr -> CostTerm
+costOfExprFuel env fuel expr =
+  if fuel <= 0 then
+    CtBound Top
+  else
+    case expr of
+      EVar _ _ => CtBound one
+      EInt _ _ => CtBound one
+      EStr _ _ => CtBound one
+      EFloat _ _ => CtBound one
+      EApp fn args _ => costOfApp env (fuel - 1) fn args
+      EIf c t e _ => sumTerm (costOfExprFuel env (fuel - 1) c) (maxTerm (costOfExprFuel env (fuel - 1) t) (costOfExprFuel env (fuel - 1) e))
+      ECase scrut alts _ => sumTerm (costOfExprFuel env (fuel - 1) scrut) (maxAltsCost env (fuel - 1) alts)
+      ELet binds body _ _ => sumTerm (sumTerms (map (\b => bindingCost env (fuel - 1) b) binds)) (costOfExprFuel env (fuel - 1) body)
+      EDo stmts _ => sumTerms (map (\stmt => stmtCost env (fuel - 1) stmt) stmts)
+      ELam _ body _ => costOfExprFuel env (fuel - 1) body
+      EPi _ _ _ _ _ _ => CtBound one
+      EField base _ _ => costOfExprFuel env (fuel - 1) base
+      ERecord _ fields _ => sumTerms (map (\field => costOfExprFuel env (fuel - 1) (secondOf field)) fields)
+      ERecUpdate base fields _ => sumTerm (costOfExprFuel env (fuel - 1) base) (sumTerms (map (\field => costOfExprFuel env (fuel - 1) (secondOf field)) fields))
+      EInterp _ _ => CtBound one
+
+-- | 内部：应用形态的代价。
+costOfApp : AnalyzeEnv -> Int -> Expr -> List Expr -> CostTerm
+costOfApp env fuel (EVar name _) args =
+  let
+    argCost = sumTerms (map (\arg => costOfExprFuel env fuel arg) args)
+    base =
+      case lookupCallback env.anCallbacks (opName name) of
+        Just i => CtCallback i
+        Nothing =>
+          if memName (opName name) env.anGroup then
+            CtBound one
+          else if memName (opName name) env.anDefs.defCtors then
+            CtBound one
+          else
+            case lookupEntry env.anTable name of
+              Just entry => entryCost env (fuel - 1) entry args
+              Nothing =>
+                case lookupDef env.anDefs name of
+                  Just _ => costOfDef env (fuel - 1) name
+                  Nothing => if isPrimitiveShape (opName name) then CtBound one else CtBound Top
+  in sumTerm base argCost
+costOfApp env fuel (ELam _ body _) args =
+  sumTerm (costOfExprFuel env fuel body) (sumTerms (map (\arg => costOfExprFuel env fuel arg) args))
+costOfApp _ _ _ _ = CtBound Top
+
+-- | 内部：表的调用代价（含回调乘迭代次数）。
+entryCost : AnalyzeEnv -> Int -> CostEntry -> List Expr -> CostTerm
+entryCost env fuel entry args =
+  case entry.entryTime of
+    CtBound bound => CtBound (instantiateBound env.anSizes args bound)
+    CtCallback i =>
+      case List.nth i args of
+        Nothing => CtBound Top
+        Just callback =>
+          case callbackCost env (fuel - 1) callback of
+            CtBound cb =>
+              let
+                iter = iterationBound entry env.anSizes args
+              in CtBound (mul iter cb)
+            CtCallback j => CtCallback j
+
+-- | 内部：回调实参的代价。
+callbackCost : AnalyzeEnv -> Int -> Expr -> CostTerm
+callbackCost env fuel (ELam _ body _) = costOfExprFuel env fuel body
+callbackCost env fuel (EVar name _) =
+  case lookupCallback env.anCallbacks (opName name) of
+    Just i => CtCallback i
+    Nothing =>
+      case lookupDef env.anDefs name of
+        Just _ => costOfDef env (fuel - 1) name
+        Nothing => CtBound Top
+callbackCost _ _ _ = CtBound Top
+
+-- | 内部：同模块非递归组定义的整体代价。
+costOfDef : AnalyzeEnv -> Int -> String -> CostTerm
+costOfDef env fuel name =
+  if fuel <= 0 then
+    CtBound Top
+  else
+    case lookupDef env.anDefs name of
+      Nothing => CtBound Top
+      Just clauses =>
+        case clauses of
+          [] => CtBound Top
+          (pats, _body) :: _ =>
+            let
+              sub = AnalyzeEnv env.anDefs [name] env.anTable [] (paramEnvOf pats) (fuel - 1)
+            in CtBound (termBound (solveDef sub (fuel - 1) name))
+
+-- | 内部：`case` 分支的代价。
+maxAltsCost : AnalyzeEnv -> Int -> List Alt -> CostTerm
+maxAltsCost _ _ [] = CtBound one
+maxAltsCost env fuel (alt :: rest) =
+  maxTerm (costOfExprFuel env fuel alt.altBody) (maxAltsCost env fuel rest)
+
+-- | 内部：绑定项的代价。
+bindingCost : AnalyzeEnv -> Int -> Binding -> CostTerm
+bindingCost env fuel b =
+  case b.bindValue of
+    BVal e => costOfExprFuel env fuel e
+    BClauses _ => CtBound one
+
+-- | 内部：do 语句的代价。
+stmtCost : AnalyzeEnv -> Int -> DoStmt -> CostTerm
+stmtCost env fuel (DBind _ e _) = costOfExprFuel env fuel e
+stmtCost env fuel (DExpr e _) = costOfExprFuel env fuel e
+stmtCost env fuel (DLet binds _) = sumTerms (map (\b => bindingCost env fuel b) binds)
+
+-- | 内部：语言内建的构造子 / 运算符 / 原语调用一律 O(1)。
+isPrimitiveShape : String -> Bool
+isPrimitiveShape name =
+  name
+    == "::"
+    || name
+    == "Nil"
+    || name
+    == "Cons"
+    || name
+    == "Just"
+    || name
+    == "Nothing"
+    || name
+    == "Ok"
+    || name
+    == "Err"
+    || name
+    == "MkUnit"
+    || name
+    == "+"
+    || name
+    == "-"
+    || name
+    == "*"
+    || name
+    == "/"
+    || name
+    == "%"
+    || name
+    == "=="
+    || name
+    == "/="
+    || name
+    == "<"
+    || name
+    == "<="
+    || name
+    == ">"
+    || name
+    == ">="
+    || name == "&&" || name == "||" || name == "not" || name == "natFromInt" || name == "natToInt"
+
+-- ---------------------------------------------------------------
+-- 递归方程
+-- ---------------------------------------------------------------
+-- | 内部：解一个定义。
+solveDef : AnalyzeEnv -> Int -> String -> SolveResult
+solveDef env fuel name =
+  case lookupDef env.anDefs name of
+    Nothing => GaveUp "unknown-size"
+    Just clauses =>
+      let
+        sites =
+          Visit.siteCollect
+            [name]
+            env.anDefs.defCtors
+            env.anDefs.defProjs
+            (HashMap.fromList env.anDefs.defGroups)
+            (HashMap.fromList [])
+        baseCost =
+          case clauses of
+            [] => CtBound one
+            _ => maxTerms (map (\clause => clauseCost env (fuel - 1) name clause) clauses)
+      in case baseCost of
+        CtBound base =>
+          let
+            calls = map (siteCall env) sites
+            flags = flagsOf sites calls
+          in solve (Recurrence base calls flags)
+        CtCallback _ => GaveUp "callback-bound"
+
+-- | 内部：一个子句的每层代价。
+clauseCost : AnalyzeEnv -> Int -> String -> (List Pat, Expr) -> CostTerm
+clauseCost env fuel name clause =
+  let
+    sizes = paramEnvOf (firstOf clause)
+    sub = { env | anGroup = [name], anSizes = sizes }
+  in costOfExprFuel sub fuel (secondOf clause)
+
+-- | 内部：站点 → 求解器调用。
+siteCall : AnalyzeEnv -> Visit.Site -> Call
+siteCall _env site = Call site.siteBranch one (siteChange site)
+
+-- | 内部：从站点实参推导尺寸变化；累积器优先。
+siteChange : Visit.Site -> SizeChange
+siteChange site = chooseChange (changesOf site.siteSizes site.siteArgs 0)
+
+-- | 内部：逐实参列出尺寸变化。
+changesOf : List (String, Int, Int, List Int) -> List Expr -> Int -> List SizeChange
+changesOf _ [] _ = []
+changesOf sizes (arg :: rest) i = argChange sizes arg i :: changesOf sizes rest (i + 1)
+
+-- | 内部：累积器优先，其次第一个非平凡变化。
+chooseChange : List SizeChange -> SizeChange
+chooseChange changes =
+  case firstAccChange changes of
+    Just change => change
+    Nothing => firstKnownChange changes
+
+-- | 内部：第一个累积器变化。
+firstAccChange : List SizeChange -> Maybe SizeChange
+firstAccChange [] = Nothing
+firstAccChange (c :: rest) =
+  case c of
+    ChangeAcc _ _ => Just c
+    _ => firstAccChange rest
+
+-- | 内部：第一个非 `ChangeUnknown`。
+firstKnownChange : List SizeChange -> SizeChange
+firstKnownChange [] = ChangeUnknown
+firstKnownChange (c :: rest) =
+  case c of
+    ChangeUnknown => firstKnownChange rest
+    _ => c
+
+-- | 内部：单个实参的尺寸变化。
+argChange : List (String, Int, Int, List Int) -> Expr -> Int -> SizeChange
+argChange _ (EApp (EVar "-" _) [EVar _ _, EInt k _] _) _ =
+  if k >= 1 then ChangeSub k else ChangeUnknown
+argChange _ (EApp (EVar "/" _) [EVar _ _, EInt 2 _] _) _ = ChangeHalf
+argChange _ (EApp (EVar "append" _) [EVar _ _, _] _) i = ChangeAcc i (SzConst 1)
+argChange _ (EApp (EVar "++" _) [EVar _ _, _] _) i = ChangeAcc i (SzConst 1)
+argChange _ (EApp (EVar "::" _) [_, EVar _ _] _) i = ChangeAcc i (SzConst 1)
+argChange sizes (EVar n _) i =
+  case Measure.sizeOfVarStrict n sizes of
+    Just (base, _depth, path) =>
+      if base == i then if path == [] then ChangeUnknown else ChangeSub 1 else ChangeUnknown
+    Nothing => ChangeUnknown
+argChange _ _ _ = ChangeUnknown
+
+-- | 内部：求解器事实。
+flagsOf : List Visit.Site -> List Call -> RecurFlags
+flagsOf sites calls =
+  { defaultFlags | flagGrowing = anyGrows sites, flagDisjoint = disjointCalls sites calls }
+
+-- | 内部：是否有实参在增长（构造器包住形参）。
+anyGrows : List Visit.Site -> Bool
+anyGrows [] = False
+anyGrows (site :: rest) = anyGrowsArgs site.siteArgs || anyGrows rest
+
+-- | 内部：实参列表里是否有构造器包住形参。
+anyGrowsArgs : List Expr -> Bool
+anyGrowsArgs [] = False
+anyGrowsArgs ((EApp (EVar "::" _) [_, EVar _ _] _) :: rest) = True
+anyGrowsArgs (_ :: rest) = anyGrowsArgs rest
+
+-- | 内部：树式调用是否落在互不重叠的子项上。
+disjointCalls : List Visit.Site -> List Call -> Bool
+disjointCalls sites calls =
+  if maxPathCalls calls < 2 then False else distinctKeys (concatMap siteKeys sites)
+
+-- | 内部：站点递归实参的键（严格子项路径或语法变化的哨兵）。
+siteKeys : Visit.Site -> List (List Int)
+siteKeys site = firstKeys site.siteSizes site.siteArgs
+
+-- | 内部：取第一个有键的实参。
+firstKeys : List (String, Int, Int, List Int) -> List Expr -> List (List Int)
+firstKeys _ [] = []
+firstKeys sizes (arg :: rest) =
+  case argKey sizes arg of
+    Just key => [key]
+    Nothing => firstKeys sizes rest
+
+-- | 内部：实参的路径键；未变化 / 未知给 `Nothing`。
+argKey : List (String, Int, Int, List Int) -> Expr -> Maybe (List Int)
+argKey sizes (EVar n _) =
+  case Measure.sizeOfVarStrict n sizes of
+    Just (_, _, path) => if path == [] then Nothing else Just path
+    Nothing => Nothing
+argKey _ (EApp (EVar "-" _) [EVar _ _, EInt _ _] _) = Just [-3]
+argKey _ (EApp (EVar "/" _) [EVar _ _, EInt _ _] _) = Just [-4]
+argKey _ (EApp (EVar "append" _) [EVar _ _, _] _) = Just [-5]
+argKey _ (EApp (EVar "++" _) [EVar _ _, _] _) = Just [-5]
+argKey _ (EApp (EVar "::" _) [_, EVar _ _] _) = Just [-6]
+argKey _ _ = Nothing
+
+-- | 内部：键互不相同。
+distinctKeys : List (List Int) -> Bool
+distinctKeys [] = True
+distinctKeys (k :: rest) = if memPath k rest then False else distinctKeys rest
+
+-- | 内部：列表里是否有同一个路径键。
+memPath : List Int -> List (List Int) -> Bool
+memPath _ [] = False
+memPath k (x :: rest) = if k == x then True else memPath k rest
+
+-- | 分析一个模块的全部（或指定）定义。
+export analyzeDecls : List Decl -> List String -> List Analysis
+analyzeDecls decls names =
+  let
+    defs = defTableOf decls
+    baseEnv = AnalyzeEnv defs [] baseEntries [] emptySizeEnv 16
+  in map (\name => analyzeDef baseEnv name) names
+
+-- | 分析单个定义。
+export analyzeDef : AnalyzeEnv -> String -> Analysis
+analyzeDef env name =
+  let
+    result = solveDef env env.anFuel name
+    sites =
+      Visit.siteCollect
+        [name]
+        env.anDefs.defCtors
+        env.anDefs.defProjs
+        (HashMap.fromList env.anDefs.defGroups)
+        (HashMap.fromList [])
+  in Analysis name result (branchWitness (map (siteCall env) sites))
