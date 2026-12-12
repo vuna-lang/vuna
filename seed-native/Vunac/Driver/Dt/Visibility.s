@@ -314,10 +314,6 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Visibility_x46_closureGo:
   add rsp, 8
   pop rbx
   ret
-.globl vuna_gv_Vunac_x46_Driver_x46_Dt_x46_Visibility_x46_findModuleNameField
-vuna_gv_Vunac_x46_Driver_x46_Dt_x46_Visibility_x46_findModuleNameField:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Driver_x46_Dt_x46_Visibility_x46_findModuleNameField
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Visibility_x46_filterProjectToImports_lam22
 vuna_Vunac_x46_Driver_x46_Dt_x46_Visibility_x46_filterProjectToImports_lam22:
   push rbp

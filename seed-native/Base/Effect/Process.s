@@ -6378,16 +6378,6 @@ vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam326:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Base_x46_Effect_x46_Process_x46_processFail
-vuna_gv_Base_x46_Effect_x46_Process_x46_processFail:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Base_x46_Effect_x46_Process_x46_processFail
-.globl vuna_gv_Base_x46_Effect_x46_Process_x46_processErrorOfCode
-vuna_gv_Base_x46_Effect_x46_Process_x46_processErrorOfCode:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Base_x46_Effect_x46_Process_x46_processErrorOfCode
 .globl vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam339
 vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam339:
   push rbp
@@ -7418,13 +7408,6 @@ vuna_Base_x46_Effect_x46_Process_x46_handleProcessHostWithHost_lam344:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost
-vuna_gv_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost:
-  mov rdi, rsi
-  mov rsi, rdx
-  mov rdx, rcx
-  mov rcx, r8
-  jmp vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost
 .globl vuna_Base_x46_Effect_x46_Process_x46_handleProcessHostWithHost_lam343
 vuna_Base_x46_Effect_x46_Process_x46_handleProcessHostWithHost_lam343:
   push rbp
@@ -7508,11 +7491,6 @@ vuna_Base_x46_Effect_x46_Process_x46_handleProcessHostWithHost:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Base_x46_Effect_x46_Process_x46_handleProcessHostWithHost
-vuna_gv_Base_x46_Effect_x46_Process_x46_handleProcessHostWithHost:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Base_x46_Effect_x46_Process_x46_handleProcessHostWithHost
 .globl vuna_Base_x46_Effect_x46_Process_x46_runProcessHost_lam347
 vuna_Base_x46_Effect_x46_Process_x46_runProcessHost_lam347:
   push rbp
@@ -7644,17 +7622,6 @@ vuna_Base_x46_Effect_x46_Process_x46_processErrorOpHR:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Base_x46_Effect_x46_Process_x46_processErrorRet
-vuna_gv_Base_x46_Effect_x46_Process_x46_processErrorRet:
-  mov rdi, rsi
-  jmp vuna_Base_x46_Effect_x46_Process_x46_processErrorRet
-.globl vuna_gv_Base_x46_Effect_x46_Process_x46_processErrorOpHR
-vuna_gv_Base_x46_Effect_x46_Process_x46_processErrorOpHR:
-  mov rdi, rsi
-  mov rsi, rdx
-  mov rdx, rcx
-  mov rcx, r8
-  jmp vuna_Base_x46_Effect_x46_Process_x46_processErrorOpHR
 .globl vuna_Base_x46_Effect_x46_Process_x46_runProcessError_lam353
 vuna_Base_x46_Effect_x46_Process_x46_runProcessError_lam353:
   push rbp
@@ -8344,14 +8311,4 @@ vuna_Base_x46_Effect_x46_Process_x46_runProcessErrorHost:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Base_x46_Effect_x46_Process_x46_childWait
-vuna_gv_Base_x46_Effect_x46_Process_x46_childWait:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Base_x46_Effect_x46_Process_x46_childWait
-.globl vuna_gv_Base_x46_Effect_x46_Process_x46_selfExit
-vuna_gv_Base_x46_Effect_x46_Process_x46_selfExit:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Base_x46_Effect_x46_Process_x46_selfExit
 .section .note.GNU-stack,"",@progbits

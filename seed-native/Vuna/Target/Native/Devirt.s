@@ -835,12 +835,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_Devirt_x46_substOne_lam89:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vuna_x46_Target_x46_Native_x46_Devirt_x46_substAltOne
-vuna_gv_Vuna_x46_Target_x46_Native_x46_Devirt_x46_substAltOne:
-  mov rdi, rsi
-  mov rsi, rdx
-  mov rdx, rcx
-  jmp vuna_Vuna_x46_Target_x46_Native_x46_Devirt_x46_substAltOne
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Devirt_x46_substOne
 vuna_Vuna_x46_Target_x46_Native_x46_Devirt_x46_substOne:
   push rbx
@@ -3011,7 +3005,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Devirt_x46_cafCtorOf:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-24]
   mov rdx, [rbp-16]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9433
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9488
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov r12, [rdx]
@@ -6795,12 +6789,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Devirt_x46_devirtualizeDefs:
   mov qword ptr [rbp-72], rax
   mov rdi, [rbp-64]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9415
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9468
   mov qword ptr [rbp-80], rax
   mov rdi, [rbp-32]
   mov rsi, [rbp-56]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9413
+  call vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9466
   mov qword ptr [rbp-96], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-104], rax

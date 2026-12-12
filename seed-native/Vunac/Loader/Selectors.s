@@ -1031,12 +1031,6 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_fieldNameSelected:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Loader_x46_Selectors_x46_fieldNameSelected
-vuna_gv_Vunac_x46_Loader_x46_Selectors_x46_fieldNameSelected:
-  mov rdi, rsi
-  mov rsi, rdx
-  mov rdx, rcx
-  jmp vuna_Vunac_x46_Loader_x46_Selectors_x46_fieldNameSelected
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_selectedFieldNamesOf
 vuna_Vunac_x46_Loader_x46_Selectors_x46_selectedFieldNamesOf:
   push rbp
@@ -1340,8 +1334,7 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_joinWithComma:
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-48], rax
-  mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
-  call vuna_Eq_e3b81211eb806eeb_Core_x36_46_x36_List_a
+  mov rax, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_List_a_x36_s9478]
   mov qword ptr [rbp-56], rax
   mov rax, [rbp-48]
   mov qword ptr [rbp-64], rax

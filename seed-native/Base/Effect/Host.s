@@ -67,8 +67,4 @@ vuna_Base_x46_Effect_x46_Host_x46_hostSync:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Base_x46_Effect_x46_Host_x46_hostSync
-vuna_gv_Base_x46_Effect_x46_Host_x46_hostSync:
-  mov rdi, rsi
-  jmp vuna_Base_x46_Effect_x46_Host_x46_hostSync
 .section .note.GNU-stack,"",@progbits

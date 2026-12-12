@@ -1108,12 +1108,6 @@ vuna_Base_x46_Effect_x46_Core_x46_bracket:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Base_x46_Effect_x46_Core_x46_bracket
-vuna_gv_Base_x46_Effect_x46_Core_x46_bracket:
-  mov rdi, rsi
-  mov rsi, rdx
-  mov rdx, rcx
-  jmp vuna_Base_x46_Effect_x46_Core_x46_bracket
 .globl vuna_Base_x46_Effect_x46_Core_x46_finally_lam50
 vuna_Base_x46_Effect_x46_Core_x46_finally_lam50:
   push rbp
@@ -1760,7 +1754,7 @@ vuna_Base_x46_Effect_x46_Core_x46_usedEpoch:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_Int]
   mov rsi, [rbp-24]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9416
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9469
   mov qword ptr [rbp-112], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -2172,7 +2166,7 @@ vuna_Base_x46_Effect_x46_Core_x46_markUsed:
   je .L114
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_Int]
   mov rsi, [rbp-168]
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9417
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9470
   mov qword ptr [rbp-208], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -2207,7 +2201,7 @@ vuna_Base_x46_Effect_x46_Core_x46_markUsed:
   mov rsi, r13
   mov rdx, r12
   mov rcx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9418
+  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9471
   mov qword ptr [rbp-248], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -3313,10 +3307,6 @@ vuna_Base_x46_Effect_x46_Core_x46_dropCleanups:
   pop r12
   pop rbx
   ret
-.globl vuna_gv_Base_x46_Effect_x46_Core_x46_frameKOuter
-vuna_gv_Base_x46_Effect_x46_Core_x46_frameKOuter:
-  mov rdi, rsi
-  jmp vuna_Base_x46_Effect_x46_Core_x46_frameKOuter
 .globl vuna_Base_x46_Effect_x46_Core_x46_finish
 vuna_Base_x46_Effect_x46_Core_x46_finish:
   push rbp
@@ -7023,9 +7013,4 @@ vuna_Base_x46_Effect_x46_Core_x46_runDetached:
   mov rsp, rbp
   pop rbp
   jmp vuna_Base_x46_Effect_x46_Core_x46_machineRun
-.globl vuna_gv_Base_x46_Effect_x46_Core_x46_finally
-vuna_gv_Base_x46_Effect_x46_Core_x46_finally:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Base_x46_Effect_x46_Core_x46_finally
 .section .note.GNU-stack,"",@progbits

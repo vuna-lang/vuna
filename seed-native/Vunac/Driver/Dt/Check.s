@@ -3554,12 +3554,6 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckSourceChecked_lam131:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckPartsWithProgram
-vuna_gv_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckPartsWithProgram:
-  mov rdi, rsi
-  mov rsi, rdx
-  mov rdx, rcx
-  jmp vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckPartsWithProgram
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckSourceChecked_lam137
 vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckSourceChecked_lam137:
   push rbp
@@ -6091,36 +6085,4 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckLibraryRecovering:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckTargetParts
-vuna_gv_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckTargetParts:
-  mov rdi, rsi
-  mov rsi, rdx
-  mov rdx, rcx
-  mov rcx, r8
-  mov r8, r9
-  jmp vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckTargetParts
-.globl vuna_gv_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckModuleFile
-vuna_gv_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckModuleFile:
-  mov rdi, rsi
-  mov rsi, rdx
-  mov rdx, rcx
-  mov rcx, r8
-  mov r8, r9
-  jmp vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckModuleFile
-.globl vuna_gv_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheck
-vuna_gv_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheck:
-  mov rdi, rsi
-  mov rsi, rdx
-  mov rdx, rcx
-  mov rcx, r8
-  mov r8, r9
-  jmp vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheck
-.globl vuna_gv_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckRecovering
-vuna_gv_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckRecovering:
-  mov rdi, rsi
-  mov rsi, rdx
-  mov rdx, rcx
-  mov rcx, r8
-  mov r8, r9
-  jmp vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckRecovering
 .section .note.GNU-stack,"",@progbits

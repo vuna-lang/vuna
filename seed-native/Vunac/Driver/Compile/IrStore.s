@@ -2309,10 +2309,6 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_IrStore_x46_readIrUnitOfModEff:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Driver_x46_Compile_x46_IrStore_x46_irUnitCodecOf
-vuna_gv_Vunac_x46_Driver_x46_Compile_x46_IrStore_x46_irUnitCodecOf:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Driver_x46_Compile_x46_IrStore_x46_irUnitCodecOf
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_IrStore_x46_writeIrUnitOfModEff_lam106
 vuna_Vunac_x46_Driver_x46_Compile_x46_IrStore_x46_writeIrUnitOfModEff_lam106:
   push rbp

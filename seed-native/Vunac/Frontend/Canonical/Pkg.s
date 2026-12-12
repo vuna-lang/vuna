@@ -42,11 +42,6 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encFile:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Base_x46_Encoding_x46_encStr
-.globl vuna_gv_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encFile
-vuna_gv_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encFile:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encFile
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encFiles
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encFiles:
   push rbp
@@ -74,11 +69,6 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encFiles:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Base_x46_Encoding_x46_encTag
-.globl vuna_gv_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encFiles
-vuna_gv_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encFiles:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encFiles
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encPackageContent
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encPackageContent:
   push rbp
@@ -130,10 +120,6 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_hashFile:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_hashFile
-vuna_gv_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_hashFile:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_hashFile
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_identityOfSource
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_identityOfSource:
   push rbp
@@ -213,11 +199,6 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encStrPair:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Base_x46_Encoding_x46_encStr
-.globl vuna_gv_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encStrPair
-vuna_gv_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encStrPair:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encStrPair
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encIdentity
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encIdentity:
   push rbp
@@ -281,11 +262,6 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encIdentity:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Base_x46_Encoding_x46_encTag
-.globl vuna_gv_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encIdentity
-vuna_gv_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encIdentity:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encIdentity
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encPackageIdentity
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encPackageIdentity:
   push rbp

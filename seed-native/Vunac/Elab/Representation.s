@@ -739,8 +739,9 @@ vuna_Vunac_x46_Elab_x46_Representation_x46_substFamArgs:
 vuna_Vunac_x46_Elab_x46_Representation_x46_termIsFunctionFuel:
   push rbp
   mov rbp, rsp
-  sub rsp, 176
+  sub rsp, 192
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-192], 0
   mov qword ptr [rbp-96], 0
   mov qword ptr [rbp-88], 0
   mov qword ptr [rbp-80], 0
@@ -801,14 +802,18 @@ vuna_Vunac_x46_Elab_x46_Representation_x46_termIsFunctionFuel:
   mov rax, [rbp-128]
   mov qword ptr [rbp-128], 0
   mov qword ptr [rbp-160], rax
+  lea rax, [rip + vuna_static_vuna_gv_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf_1]
+  mov qword ptr [rbp-168], rax
   mov rdi, [rbp-104]
   mov qword ptr [rbp-104], 0
   call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
-  mov qword ptr [rbp-168], rax
-  mov rdi, rax
-  mov qword ptr [rbp-168], 0
-  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9423
   mov qword ptr [rbp-176], rax
+  mov rdi, [rbp-168]
+  mov qword ptr [rbp-168], 0
+  mov rsi, rax
+  mov qword ptr [rbp-176], 0
+  call vuna_Base_x46_Data_x46_List_x46_map
+  mov qword ptr [rbp-184], rax
   mov rdi, [rbp-136]
   mov rsi, [rbp-144]
   mov qword ptr [rbp-144], 0
@@ -1308,11 +1313,6 @@ vuna_Vunac_x46_Elab_x46_Representation_x46_unboxedCandidateOfData:
   pop r12
   pop rbx
   ret
-.globl vuna_gv_Vunac_x46_Elab_x46_Representation_x46_unboxedCandidateOfData
-vuna_gv_Vunac_x46_Elab_x46_Representation_x46_unboxedCandidateOfData:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Elab_x46_Representation_x46_unboxedCandidateOfData
 .globl vuna_Vunac_x46_Elab_x46_Representation_x46_unboxedCandidates
 vuna_Vunac_x46_Elab_x46_Representation_x46_unboxedCandidates:
   push rbp
@@ -1857,10 +1857,6 @@ vuna_Vunac_x46_Elab_x46_Representation_x46_unboxedCandName:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Elab_x46_Representation_x46_unboxedCandName
-vuna_gv_Vunac_x46_Elab_x46_Representation_x46_unboxedCandName:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Elab_x46_Representation_x46_unboxedCandName
 .globl vuna_Vunac_x46_Elab_x46_Representation_x46_candidateNames
 vuna_Vunac_x46_Elab_x46_Representation_x46_candidateNames:
   push rbp
@@ -2200,10 +2196,6 @@ vuna_Vunac_x46_Elab_x46_Representation_x46_unboxedInfoOf:
   mov rsp, rbp
   pop rbp
   jmp vuna_Base_x46_Data_x46_List_x46_map
-.globl vuna_gv_Vunac_x46_Elab_x46_Representation_x46_unboxedInfoName
-vuna_gv_Vunac_x46_Elab_x46_Representation_x46_unboxedInfoName:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Elab_x46_Representation_x46_unboxedInfoName
 .globl vuna_Vunac_x46_Elab_x46_Representation_x46_unboxedFamilySet
 vuna_Vunac_x46_Elab_x46_Representation_x46_unboxedFamilySet:
   push rbp

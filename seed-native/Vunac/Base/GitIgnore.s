@@ -25,39 +25,42 @@
   .quad 5
   .ascii "/.git"
 .Llit_7:
+  .quad 1
+  .ascii "\012"
+.Llit_8:
   .quad 11
   .ascii "/.gitignore"
-.Llit_8:
+.Llit_9:
   .quad 1
   .ascii "."
-.Llit_9:
+.Llit_10:
   .quad 2
   .ascii "./"
-.Llit_10:
+.Llit_11:
   .quad 31
   .ascii "Vunac.Base.GitIgnore.loadChain\000"
-.Llit_11:
+.Llit_12:
   .quad 37
   .ascii "Vunac.Base.GitIgnore.ignoreContextAt\000"
-.Llit_12:
+.Llit_13:
   .quad 39
   .ascii "Vunac.Base.GitIgnore.matchSegmentChars\000"
-.Llit_13:
+.Llit_14:
   .quad 38
   .ascii "Vunac.Base.GitIgnore.matchSegmentStar\000"
-.Llit_14:
+.Llit_15:
   .quad 35
   .ascii "Vunac.Base.GitIgnore.matchSegments\000"
-.Llit_15:
+.Llit_16:
   .quad 2
   .ascii "**"
-.Llit_16:
+.Llit_17:
   .quad 38
   .ascii "Vunac.Base.GitIgnore.matchAnySegments\000"
-.Llit_17:
+.Llit_18:
   .quad 33
   .ascii "Vunac.Base.GitIgnore.ruleMatches\000"
-.Llit_18:
+.Llit_19:
   .quad 31
   .ascii "Vunac.Base.GitIgnore.lastMatch\000"
 .section .text
@@ -190,18 +193,39 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_buildRule:
 vuna_Vunac_x46_Base_x46_GitIgnore_x46_parseGitignoreLine:
   push rbp
   mov rbp, rsp
-  sub rsp, 416
+  sub rsp, 480
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .L7:
-  mov rdi, [rbp-24]
-  call vuna_Base_x46_Data_x46_String_x46_trimRight
+  mov rax, [rbp-24]
   mov qword ptr [rbp-32], rax
+  mov rax, [rax]
   mov qword ptr [rbp-40], rax
-  lea rax, [rip + .Llit_1]
+  mov rax, 1
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-40]
+  mov rsi, rax
+  call rt_sub
+  mov qword ptr [rbp-56], rax
+  mov rax, [rbp-24]
+  mov rax, [rax]
+  mov qword ptr [rbp-64], rax
+  mov rax, 1
+  mov qword ptr [rbp-72], rax
+  mov rdi, [rbp-64]
+  mov rsi, rax
+  call rt_add
+  mov qword ptr [rbp-80], rax
+  mov rdi, [rbp-32]
+  mov rsi, [rbp-56]
+  mov rdx, rax
+  call vuna_Base_x46_Data_x46_String_x46_trimRightGo
+  mov qword ptr [rbp-88], rax
+  mov qword ptr [rbp-96], rax
+  lea rax, [rip + .Llit_1]
+  mov qword ptr [rbp-104], rax
+  mov rdi, [rbp-96]
   mov rsi, rax
   call rt_str_eq
   test rax, rax
@@ -210,10 +234,10 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_parseGitignoreLine:
   jmp .L9x
   .L8:
   lea rax, [rip + .Llit_2]
-  mov qword ptr [rbp-56], rax
-  mov rax, [rbp-32]
-  mov qword ptr [rbp-64], rax
-  mov rdi, [rbp-56]
+  mov qword ptr [rbp-112], rax
+  mov rax, [rbp-88]
+  mov qword ptr [rbp-120], rax
+  mov rdi, [rbp-112]
   mov rsi, rax
   call vuna_Base_x46_Data_x46_String_x46_startsWith
   .L9:
@@ -224,82 +248,82 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_parseGitignoreLine:
   jmp .L11
   .L10:
   lea rax, [rip + .Llit_3]
-  mov qword ptr [rbp-72], rax
-  mov rax, [rbp-32]
-  mov qword ptr [rbp-80], rax
-  mov rdi, [rbp-72]
+  mov qword ptr [rbp-128], rax
+  mov rax, [rbp-88]
+  mov qword ptr [rbp-136], rax
+  mov rdi, [rbp-128]
   mov rsi, rax
   call vuna_Base_x46_Data_x46_String_x46_startsWith
   test rax, rax
   je .L12
   mov rax, [rbp-16]
-  mov qword ptr [rbp-88], rax
+  mov qword ptr [rbp-144], rax
   mov rax, 1
-  mov qword ptr [rbp-96], rax
-  mov rax, [rbp-32]
+  mov qword ptr [rbp-152], rax
+  mov rax, [rbp-88]
   mov rax, [rax]
-  mov qword ptr [rbp-104], rax
+  mov qword ptr [rbp-160], rax
   mov rax, 1
-  mov qword ptr [rbp-112], rax
-  mov rdi, [rbp-104]
+  mov qword ptr [rbp-168], rax
+  mov rdi, [rbp-160]
   mov rsi, rax
   call rt_sub
-  mov qword ptr [rbp-120], rax
-  mov rax, [rbp-32]
-  mov qword ptr [rbp-128], rax
-  mov rdi, [rbp-96]
-  mov rsi, [rbp-120]
+  mov qword ptr [rbp-176], rax
+  mov rax, [rbp-88]
+  mov qword ptr [rbp-184], rax
+  mov rdi, [rbp-152]
+  mov rsi, [rbp-176]
   mov rdx, rax
   call rt_str_substring
-  mov qword ptr [rbp-136], rax
+  mov qword ptr [rbp-192], rax
   mov rax, 0
-  mov qword ptr [rbp-144], rax
-  mov rdi, [rbp-88]
-  mov rsi, [rbp-136]
+  mov qword ptr [rbp-200], rax
+  mov rdi, [rbp-144]
+  mov rsi, [rbp-192]
   mov rdx, rax
   call vuna_Vunac_x46_Base_x46_GitIgnore_x46_buildRule
-  mov qword ptr [rbp-152], rax
+  mov qword ptr [rbp-208], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-160], rax
+  mov qword ptr [rbp-216], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-152]
+  mov rax, [rbp-208]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   jmp .L13
   .L12:
   lea rax, [rip + .Llit_4]
-  mov qword ptr [rbp-168], rax
-  mov rax, [rbp-32]
-  mov qword ptr [rbp-176], rax
-  mov rdi, [rbp-168]
+  mov qword ptr [rbp-224], rax
+  mov rax, [rbp-88]
+  mov qword ptr [rbp-232], rax
+  mov rdi, [rbp-224]
   mov rsi, rax
   call vuna_Base_x46_Data_x46_String_x46_startsWith
   test rax, rax
   je .L14
   mov rax, 1
-  mov qword ptr [rbp-184], rax
-  mov rax, [rbp-32]
+  mov qword ptr [rbp-240], rax
+  mov rax, [rbp-88]
   mov rax, [rax]
-  mov qword ptr [rbp-192], rax
+  mov qword ptr [rbp-248], rax
   mov rax, 1
-  mov qword ptr [rbp-200], rax
-  mov rdi, [rbp-192]
+  mov qword ptr [rbp-256], rax
+  mov rdi, [rbp-248]
   mov rsi, rax
   call rt_sub
-  mov qword ptr [rbp-208], rax
-  mov rax, [rbp-32]
-  mov qword ptr [rbp-216], rax
-  mov rdi, [rbp-184]
-  mov rsi, [rbp-208]
+  mov qword ptr [rbp-264], rax
+  mov rax, [rbp-88]
+  mov qword ptr [rbp-272], rax
+  mov rdi, [rbp-240]
+  mov rsi, [rbp-264]
   mov rdx, rax
   call rt_str_substring
-  mov qword ptr [rbp-224], rax
-  mov qword ptr [rbp-232], rax
+  mov qword ptr [rbp-280], rax
+  mov qword ptr [rbp-288], rax
   lea rax, [rip + .Llit_1]
-  mov qword ptr [rbp-240], rax
-  mov rdi, [rbp-232]
+  mov qword ptr [rbp-296], rax
+  mov rdi, [rbp-288]
   mov rsi, rax
   call rt_str_eq
   test rax, rax
@@ -308,90 +332,90 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_parseGitignoreLine:
   jmp .L17
   .L16:
   mov rax, [rbp-16]
-  mov qword ptr [rbp-248], rax
-  mov rax, [rbp-224]
-  mov qword ptr [rbp-256], rax
+  mov qword ptr [rbp-304], rax
+  mov rax, [rbp-280]
+  mov qword ptr [rbp-312], rax
   mov rax, 1
-  mov qword ptr [rbp-264], rax
-  mov rdi, [rbp-248]
-  mov rsi, [rbp-256]
+  mov qword ptr [rbp-320], rax
+  mov rdi, [rbp-304]
+  mov rsi, [rbp-312]
   mov rdx, rax
   call vuna_Vunac_x46_Base_x46_GitIgnore_x46_buildRule
-  mov qword ptr [rbp-272], rax
+  mov qword ptr [rbp-328], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-280], rax
+  mov qword ptr [rbp-336], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-272]
+  mov rax, [rbp-328]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   .L17:
   jmp .L15
   .L14:
   lea rax, [rip + .Llit_5]
-  mov qword ptr [rbp-288], rax
-  mov rax, [rbp-32]
-  mov qword ptr [rbp-296], rax
-  mov rdi, [rbp-288]
+  mov qword ptr [rbp-344], rax
+  mov rax, [rbp-88]
+  mov qword ptr [rbp-352], rax
+  mov rdi, [rbp-344]
   mov rsi, rax
   call vuna_Base_x46_Data_x46_String_x46_startsWith
   test rax, rax
   je .L18
   mov rax, [rbp-16]
-  mov qword ptr [rbp-304], rax
+  mov qword ptr [rbp-360], rax
   mov rax, 1
-  mov qword ptr [rbp-312], rax
-  mov rax, [rbp-32]
+  mov qword ptr [rbp-368], rax
+  mov rax, [rbp-88]
   mov rax, [rax]
-  mov qword ptr [rbp-320], rax
+  mov qword ptr [rbp-376], rax
   mov rax, 1
-  mov qword ptr [rbp-328], rax
-  mov rdi, [rbp-320]
+  mov qword ptr [rbp-384], rax
+  mov rdi, [rbp-376]
   mov rsi, rax
   call rt_sub
-  mov qword ptr [rbp-336], rax
-  mov rax, [rbp-32]
-  mov qword ptr [rbp-344], rax
-  mov rdi, [rbp-312]
-  mov rsi, [rbp-336]
+  mov qword ptr [rbp-392], rax
+  mov rax, [rbp-88]
+  mov qword ptr [rbp-400], rax
+  mov rdi, [rbp-368]
+  mov rsi, [rbp-392]
   mov rdx, rax
   call rt_str_substring
-  mov qword ptr [rbp-352], rax
+  mov qword ptr [rbp-408], rax
   mov rax, 0
-  mov qword ptr [rbp-360], rax
-  mov rdi, [rbp-304]
-  mov rsi, [rbp-352]
+  mov qword ptr [rbp-416], rax
+  mov rdi, [rbp-360]
+  mov rsi, [rbp-408]
   mov rdx, rax
   call vuna_Vunac_x46_Base_x46_GitIgnore_x46_buildRule
-  mov qword ptr [rbp-368], rax
+  mov qword ptr [rbp-424], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-376], rax
+  mov qword ptr [rbp-432], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-368]
+  mov rax, [rbp-424]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   jmp .L19
   .L18:
   mov rax, [rbp-16]
-  mov qword ptr [rbp-384], rax
-  mov rax, [rbp-32]
-  mov qword ptr [rbp-392], rax
+  mov qword ptr [rbp-440], rax
+  mov rax, [rbp-88]
+  mov qword ptr [rbp-448], rax
   mov rax, 0
-  mov qword ptr [rbp-400], rax
-  mov rdi, [rbp-384]
-  mov rsi, [rbp-392]
+  mov qword ptr [rbp-456], rax
+  mov rdi, [rbp-440]
+  mov rsi, [rbp-448]
   mov rdx, rax
   call vuna_Vunac_x46_Base_x46_GitIgnore_x46_buildRule
-  mov qword ptr [rbp-408], rax
+  mov qword ptr [rbp-464], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-416], rax
+  mov qword ptr [rbp-472], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-408]
+  mov rax, [rbp-464]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   .L19:
@@ -401,52 +425,6 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_parseGitignoreLine:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Base_x46_GitIgnore_x46_parseGitignoreLine
-vuna_gv_Vunac_x46_Base_x46_GitIgnore_x46_parseGitignoreLine:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Base_x46_GitIgnore_x46_parseGitignoreLine
-.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_parseGitignore
-vuna_Vunac_x46_Base_x46_GitIgnore_x46_parseGitignore:
-  push rbp
-  mov rbp, rsp
-  sub rsp, 64
-  mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-16], rdi
-  mov qword ptr [rbp-24], rsi
-  .L20:
-  lea rax, [rip + vuna_static_vuna_gv_Vunac_x46_Base_x46_GitIgnore_x46_parseGitignoreLine_2]
-  mov qword ptr [rbp-32], rax
-  mov rax, [rbp-16]
-  mov qword ptr [rbp-40], rax
-  mov rax, [rbp-32]
-  mov rax, [rax+8]
-  cmp rax, 1
-  jne .L21
-  mov rsi, [rbp-40]
-  mov rdi, [rbp-32]
-  mov r11, [rdi]
-  call r11
-  jmp .L22
-  .L21:
-  sub rsp, 8
-  mov rax, [rbp-40]
-  push rax
-  mov rdx, rsp
-  mov rsi, 1
-  mov rdi, [rbp-32]
-  call rt_apply
-  add rsp, 16
-  .L22:
-  mov qword ptr [rbp-48], rax
-  mov rdi, [rbp-24]
-  call vuna_Base_x46_Data_x46_String_x46_lines
-  mov qword ptr [rbp-56], rax
-  mov rdi, [rbp-48]
-  mov rsi, rax
-  mov rsp, rbp
-  pop rbp
-  jmp vuna_Base_x46_Data_x46_List_x46_mapMaybe
 .globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_trimTrailingSlash
 vuna_Vunac_x46_Base_x46_GitIgnore_x46_trimTrailingSlash:
   push rbp
@@ -454,7 +432,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_trimTrailingSlash:
   sub rsp, 96
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
-  .L23:
+  .L20:
   mov rax, [rbp-16]
   mov rax, [rax]
   mov qword ptr [rbp-24], rax
@@ -464,7 +442,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_trimTrailingSlash:
   mov rsi, rax
   call rt_gt_int
   test rax, rax
-  je .L24
+  je .L21
   lea rax, [rip + .Llit_0]
   mov qword ptr [rbp-40], rax
   mov rax, [rbp-16]
@@ -472,13 +450,13 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_trimTrailingSlash:
   mov rdi, [rbp-40]
   mov rsi, rax
   call vuna_Base_x46_Data_x46_String_x46_endsWith
-  jmp .L25
-  .L24:
+  jmp .L22
+  .L21:
   mov rax, 0
-  .L25:
+  .L22:
   test rax, rax
-  je .L26
-  .L25x:
+  je .L23
+  .L22x:
   mov rax, 0
   mov qword ptr [rbp-56], rax
   mov rax, [rbp-16]
@@ -498,9 +476,9 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_trimTrailingSlash:
   mov rsp, rbp
   pop rbp
   jmp rt_str_substring
-  .L26:
+  .L23:
   mov rax, [rbp-16]
-  .L27:
+  .L24:
   mov rsp, rbp
   pop rbp
   ret
@@ -513,10 +491,10 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_ancestorChain:
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
-  .L28:
+  .L25:
   mov rax, [rbp-16]
   test rax, rax
-  jg .L29
+  jg .L26
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov qword ptr [rbp-40], rax
@@ -534,13 +512,13 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_ancestorChain:
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-56], 0
-  jmp .L30
-  .L29:
+  jmp .L27
+  .L26:
   mov rdi, [rbp-32]
   mov rsi, [rbp-24]
   call rt_str_eq
   test rax, rax
-  je .L31
+  je .L28
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov qword ptr [rbp-64], rax
@@ -558,8 +536,8 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_ancestorChain:
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-80], 0
-  jmp .L32
-  .L31:
+  jmp .L29
+  .L28:
   mov rdi, [rbp-32]
   call vuna_Vunac_x46_Base_x46_Loc_x46_parentOfPath
   mov qword ptr [rbp-88], rax
@@ -567,7 +545,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_ancestorChain:
   mov rsi, [rbp-32]
   call rt_str_eq
   test rax, rax
-  je .L33
+  je .L30
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov qword ptr [rbp-96], rax
@@ -585,8 +563,8 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_ancestorChain:
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-112], 0
-  jmp .L34
-  .L33:
+  jmp .L31
+  .L30:
   mov rax, [rbp-16]
   sub rax, 1
   mov qword ptr [rbp-120], rax
@@ -627,14 +605,14 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_ancestorChain:
   mov rsp, rbp
   pop rbp
   jmp vuna_Base_x46_Data_x46_List_x46_append
-  .L34:
-  .L32:
-  .L30:
+  .L31:
+  .L29:
+  .L27:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam38
-vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam38:
+.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam35
+vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam35:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -659,8 +637,8 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam38:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam42
-vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam42:
+.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam39
+vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam39:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -700,8 +678,8 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam42:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam45
-vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam45:
+.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam42
+vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam42:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -726,8 +704,8 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam45:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam39
-vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam39:
+.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam36
+vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam36:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -740,10 +718,10 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam39:
   mov rax, [rdi+32]
   mov qword ptr [rbp-32], rax
   test rsi, rsi
-  je .L40
+  je .L37
   call rt_alloc32
   mov qword ptr [rbp-48], rax
-  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam42]
+  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam39]
   mov rdx, [rbp-48]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -752,8 +730,8 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam39:
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-48], 0
-  jmp .L41
-  .L40:
+  jmp .L38
+  .L37:
   mov rdi, [rbp-32]
   call vuna_Vunac_x46_Base_x46_Loc_x46_parentOfPath
   mov qword ptr [rbp-56], rax
@@ -762,10 +740,10 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam39:
   mov qword ptr [rbp-32], 0
   call rt_str_eq
   test rax, rax
-  je .L43
-  lea rax, [rip + vuna_static_vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam45_2]
-  jmp .L44
-  .L43:
+  je .L40
+  lea rax, [rip + vuna_static_vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam42_2]
+  jmp .L41
+  .L40:
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
   mov qword ptr [rbp-64], rax
@@ -782,13 +760,13 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam39:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot
-  .L44:
   .L41:
+  .L38:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam47
-vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam47:
+.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam44
+vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam44:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -824,7 +802,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam47:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L48
+  jne .L45
   mov rsi, [rbp-80]
   mov qword ptr [rbp-80], 0
   mov rdx, [rbp-88]
@@ -833,8 +811,8 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam47:
   mov qword ptr [rbp-72], 0
   mov r11, [rdi]
   call r11
-  jmp .L49
-  .L48:
+  jmp .L46
+  .L45:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -844,12 +822,12 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam47:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L49:
+  .L46:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam46
-vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam46:
+.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam43
+vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam43:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -871,7 +849,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam46:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam47]
+  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam44]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -890,7 +868,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam46:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L50
+  jne .L47
   mov rsi, [rbp-56]
   mov qword ptr [rbp-56], 0
   mov rdx, [rbp-72]
@@ -899,8 +877,8 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam46:
   mov qword ptr [rbp-48], 0
   mov r11, [rdi]
   call r11
-  jmp .L51
-  .L50:
+  jmp .L48
+  .L47:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -910,7 +888,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam46:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L51:
+  .L48:
   mov rsp, rbp
   pop rbp
   ret
@@ -923,13 +901,13 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot:
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
-  .L35:
+  .L32:
   mov rax, [rbp-24]
   test rax, rax
-  jg .L36
-  lea rax, [rip + vuna_static_vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam38_2]
-  jmp .L37
-  .L36:
+  jg .L33
+  lea rax, [rip + vuna_static_vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam35_2]
+  jmp .L34
+  .L33:
   mov rax, [rbp-16]
   mov qword ptr [rbp-40], rax
   mov rax, [rbp-32]
@@ -953,7 +931,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-80], rax
-  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam39]
+  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam36]
   mov rdx, [rbp-80]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -974,7 +952,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-96], rax
-  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam46]
+  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot_lam43]
   mov rdx, [rbp-96]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -985,39 +963,12 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_findGitRoot:
   mov qword ptr [rbp-88], 0
   mov qword ptr [rdx+24], rax
   mov rax, rdx
-  .L37:
+  .L34:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam59
-vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam59:
-  push rbp
-  mov rbp, rsp
-  sub rsp, 64
-  mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-64], 0
-  mov qword ptr [rbp-32], 0
-  mov qword ptr [rbp-24], 0
-  mov rax, [rdi+16]
-  mov qword ptr [rbp-16], rax
-  mov rax, rsi
-  mov qword ptr [rbp-40], rdx
-  mov rax, [rbp-16]
-  mov qword ptr [rbp-48], rax
-  call rt_alloc32
-  mov qword ptr [rbp-56], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 1
-  mov rax, [rbp-40]
-  mov qword ptr [rdx+8], rax
-  mov rax, [rbp-48]
-  mov qword ptr [rdx+16], rax
-  mov rax, rdx
-  mov rsp, rbp
-  pop rbp
-  ret
-.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam61
-vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam61:
+.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam56
+vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam56:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1047,9 +998,36 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam61:
 vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam60:
   push rbp
   mov rbp, rsp
-  sub rsp, 128
+  sub rsp, 64
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-128], 0
+  mov qword ptr [rbp-64], 0
+  mov qword ptr [rbp-32], 0
+  mov qword ptr [rbp-24], 0
+  mov rax, [rdi+16]
+  mov qword ptr [rbp-16], rax
+  mov rax, rsi
+  mov qword ptr [rbp-40], rdx
+  mov rax, [rbp-16]
+  mov qword ptr [rbp-48], rax
+  call rt_alloc32
+  mov qword ptr [rbp-56], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-40]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-48]
+  mov qword ptr [rdx+16], rax
+  mov rax, rdx
+  mov rsp, rbp
+  pop rbp
+  ret
+.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam57
+vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam57:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 176
+  mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-176], 0
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
   mov rax, [rdi+24]
@@ -1069,38 +1047,71 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam60:
   mov rdx, rax
   mov rax, [rdx+16]
   mov qword ptr [rbp-80], rax
-  mov rdi, [rbp-16]
-  call vuna_Vunac_x46_Base_x46_GitIgnore_x46_parseGitignore
+  lea rax, [rip + vuna_static_vuna_gv_Vunac_x46_Base_x46_GitIgnore_x46_parseGitignoreLine_2]
   mov qword ptr [rbp-88], rax
+  mov rax, [rbp-16]
+  mov qword ptr [rbp-96], rax
+  mov rax, [rbp-88]
+  mov rax, [rax+8]
+  cmp rax, 1
+  jne .L58
+  mov rsi, [rbp-96]
+  mov rdi, [rbp-88]
+  mov r11, [rdi]
+  call r11
+  jmp .L59
+  .L58:
+  sub rsp, 8
+  mov rax, [rbp-96]
+  push rax
+  mov rdx, rsp
+  mov rsi, 1
+  mov rdi, [rbp-88]
+  call rt_apply
+  add rsp, 16
+  .L59:
+  mov qword ptr [rbp-104], rax
+  lea rax, [rip + .Llit_7]
+  mov qword ptr [rbp-112], rax
+  mov rax, [rbp-32]
+  mov qword ptr [rbp-120], rax
+  mov rdi, [rbp-112]
+  mov rsi, rax
+  call vuna_Base_x46_Data_x46_String_x46_split
+  mov qword ptr [rbp-128], rax
+  mov rdi, [rbp-104]
+  mov rsi, rax
+  call vuna_Base_x46_Data_x46_List_x46_mapMaybe
+  mov qword ptr [rbp-136], rax
   mov rdi, [rbp-80]
   mov rsi, rax
   call vuna_Base_x46_Data_x46_List_x46_append
-  mov qword ptr [rbp-96], rax
+  mov qword ptr [rbp-144], rax
   call rt_alloc32
-  mov qword ptr [rbp-104], rax
+  mov qword ptr [rbp-152], rax
   mov rax, [rbp-48]
-  mov rdx, [rbp-104]
+  mov rdx, [rbp-152]
   mov qword ptr [rdx], rax
   mov rax, [rbp-64]
   mov qword ptr [rdx+8], rax
-  mov rax, [rbp-96]
+  mov rax, [rbp-144]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
-  mov qword ptr [rbp-112], rax
+  mov qword ptr [rbp-160], rax
   call rt_alloc32
-  mov qword ptr [rbp-120], rax
-  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam61]
-  mov rdx, [rbp-120]
+  mov qword ptr [rbp-168], rax
+  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam60]
+  mov rdx, [rbp-168]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
-  mov rax, [rbp-112]
+  mov rax, [rbp-160]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam63
-vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam63:
+.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam62
+vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam62:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1130,14 +1141,14 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam63:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L64
+  jne .L63
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
   mov r11, [rdi]
   call r11
-  jmp .L65
-  .L64:
+  jmp .L64
+  .L63:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -1147,12 +1158,12 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam63:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L65:
+  .L64:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam62
-vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam62:
+.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam61
+vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam61:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1173,7 +1184,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam62:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam63]
+  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam62]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -1188,14 +1199,14 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam62:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L66
+  jne .L65
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L67
-  .L66:
+  jmp .L66
+  .L65:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -1205,12 +1216,12 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam62:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L67:
+  .L66:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam56
-vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam56:
+.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam53
+vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam53:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1226,18 +1237,18 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam56:
   mov rax, [rdi+40]
   mov qword ptr [rbp-40], rax
   test rsi, rsi
-  je .L57
+  je .L54
   call rt_alloc32
   mov qword ptr [rbp-56], rax
-  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam59]
+  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam56]
   mov rdx, [rbp-56]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
   mov rax, [rbp-32]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
-  jmp .L58
-  .L57:
+  jmp .L55
+  .L54:
   mov rdi, [rbp-16]
   mov rsi, [rbp-40]
   call vuna_Base_x46_Effect_x46_Fs_x46_fsReadFile
@@ -1248,7 +1259,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam56:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-72], rax
-  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam60]
+  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam57]
   mov rdx, [rbp-72]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -1264,7 +1275,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam56:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-88], rax
-  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam62]
+  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam61]
   mov rdx, [rbp-88]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -1273,12 +1284,12 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam56:
   mov rax, [rbp-80]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
-  .L58:
+  .L55:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam69
-vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam69:
+.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam68
+vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam68:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1308,14 +1319,14 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam69:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L70
+  jne .L69
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
   mov r11, [rdi]
   call r11
-  jmp .L71
-  .L70:
+  jmp .L70
+  .L69:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -1325,12 +1336,12 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam69:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L71:
+  .L70:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam68
-vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam68:
+.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam67
+vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam67:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1351,7 +1362,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam68:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam69]
+  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam68]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -1366,14 +1377,14 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam68:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L72
+  jne .L71
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L73
-  .L72:
+  jmp .L72
+  .L71:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -1383,12 +1394,12 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam68:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L73:
+  .L72:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam74
-vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam74:
+.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam73
+vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam73:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1414,8 +1425,8 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam74:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam53
-vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam53:
+.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam50
+vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam50:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1431,7 +1442,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam53:
   mov rax, [rdi+40]
   mov qword ptr [rbp-40], rax
   test rsi, rsi
-  je .L54
+  je .L51
   mov rdi, [rbp-16]
   mov rsi, rax
   call vuna_Base_x46_Effect_x46_Fs_x46_fsIsDirectory
@@ -1440,7 +1451,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam53:
   call rt_alloc_fast
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam56]
+  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam53]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -1460,7 +1471,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam53:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-80], rax
-  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam68]
+  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam67]
   mov rdx, [rbp-80]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -1469,23 +1480,23 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam53:
   mov rax, [rbp-72]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
-  jmp .L55
-  .L54:
+  jmp .L52
+  .L51:
   call rt_alloc32
   mov qword ptr [rbp-88], rax
-  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam74]
+  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam73]
   mov rdx, [rbp-88]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
   mov rax, [rbp-32]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
-  .L55:
+  .L52:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam76
-vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam76:
+.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam75
+vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam75:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1515,14 +1526,14 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam76:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L77
+  jne .L76
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
   mov r11, [rdi]
   call r11
-  jmp .L78
-  .L77:
+  jmp .L77
+  .L76:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -1532,12 +1543,12 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam76:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L78:
+  .L77:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam75
-vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam75:
+.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam74
+vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam74:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1558,7 +1569,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam75:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam76]
+  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam75]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -1573,14 +1584,14 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam75:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L79
+  jne .L78
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L80
-  .L79:
+  jmp .L79
+  .L78:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -1590,7 +1601,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam75:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L80:
+  .L79:
   mov rsp, rbp
   pop rbp
   ret
@@ -1604,10 +1615,10 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile:
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   mov qword ptr [rbp-40], rcx
-  .L52:
+  .L49:
   mov rax, [rbp-24]
   mov qword ptr [rbp-48], rax
-  lea rax, [rip + .Llit_7]
+  lea rax, [rip + .Llit_8]
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-48]
   mov rsi, rax
@@ -1621,7 +1632,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile:
   call rt_alloc_fast
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-80], rax
-  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam53]
+  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam50]
   mov rdx, [rbp-80]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -1640,7 +1651,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-96], rax
-  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam75]
+  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile_lam74]
   mov rdx, [rbp-96]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -1660,25 +1671,25 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_relUnder:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
-  .L81:
+  .L80:
   mov rdi, [rbp-16]
   mov rsi, [rbp-24]
   call rt_str_eq
   test rax, rax
-  je .L82
+  je .L81
   lea rax, [rip + .Llit_1]
-  jmp .L83
-  .L82:
+  jmp .L82
+  .L81:
   mov rax, [rbp-16]
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + .Llit_8]
+  lea rax, [rip + .Llit_9]
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-32]
   mov rsi, rax
   call rt_str_eq
   test rax, rax
-  je .L84
-  lea rax, [rip + .Llit_9]
+  je .L83
+  lea rax, [rip + .Llit_10]
   mov qword ptr [rbp-48], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-56], rax
@@ -1686,7 +1697,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_relUnder:
   mov rsi, rax
   call vuna_Base_x46_Data_x46_String_x46_startsWith
   test rax, rax
-  je .L86
+  je .L85
   mov rax, 2
   mov qword ptr [rbp-64], rax
   mov rax, [rbp-24]
@@ -1706,11 +1717,11 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_relUnder:
   mov rsp, rbp
   pop rbp
   jmp rt_str_substring
-  .L86:
+  .L85:
   mov rax, [rbp-24]
-  .L87:
-  jmp .L85
-  .L84:
+  .L86:
+  jmp .L84
+  .L83:
   mov rax, [rbp-16]
   mov qword ptr [rbp-104], rax
   lea rax, [rip + .Llit_0]
@@ -1725,7 +1736,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_relUnder:
   mov rsi, rax
   call vuna_Base_x46_Data_x46_String_x46_startsWith
   test rax, rax
-  je .L88
+  je .L87
   mov rax, [rbp-16]
   mov rax, [rax]
   mov qword ptr [rbp-136], rax
@@ -1759,16 +1770,16 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_relUnder:
   mov rsp, rbp
   pop rbp
   jmp rt_str_substring
-  .L88:
+  .L87:
   mov rax, [rbp-24]
-  .L89:
-  .L85:
-  .L83:
+  .L88:
+  .L84:
+  .L82:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam95
-vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam95:
+.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam104
+vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam104:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1797,8 +1808,8 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam95:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam97
-vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam97:
+.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam106
+vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam106:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1836,8 +1847,8 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam97:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam96
-vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam96:
+.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam105
+vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam105:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1853,7 +1864,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam96:
   call rt_alloc_fast
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-48], rax
-  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam97]
+  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam106]
   mov rdx, [rbp-48]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -1873,8 +1884,8 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam96:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam99
-vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam99:
+.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam108
+vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam108:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1910,7 +1921,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam99:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L100
+  jne .L109
   mov rsi, [rbp-80]
   mov qword ptr [rbp-80], 0
   mov rdx, [rbp-88]
@@ -1919,8 +1930,8 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam99:
   mov qword ptr [rbp-72], 0
   mov r11, [rdi]
   call r11
-  jmp .L101
-  .L100:
+  jmp .L110
+  .L109:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -1930,12 +1941,12 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam99:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L101:
+  .L110:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam98
-vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam98:
+.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam107
+vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam107:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1957,7 +1968,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam98:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam99]
+  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam108]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -1976,7 +1987,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam98:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L102
+  jne .L111
   mov rsi, [rbp-56]
   mov qword ptr [rbp-56], 0
   mov rdx, [rbp-72]
@@ -1985,8 +1996,8 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam98:
   mov qword ptr [rbp-48], 0
   mov r11, [rdi]
   call r11
-  jmp .L103
-  .L102:
+  jmp .L112
+  .L111:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -1996,12 +2007,12 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam98:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L103:
+  .L112:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam106
-vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam106:
+.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam115
+vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam115:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -2033,89 +2044,156 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam106:
 .globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain
 vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain:
   push rbx
-  sub rsp, 8
+  push r12
   push rbp
   mov rbp, rsp
-  sub rsp, 176
+  sub rsp, 240
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-152], 0
+  mov qword ptr [rbp-96], 0
   mov qword ptr [rbp-56], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   mov qword ptr [rbp-40], rcx
-  .L90:
+  .L89:
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov qword ptr [rbp-48], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov rbx, rax
-  cmp rbx, 1
-  jne .L91
+  mov r12, rax
+  cmp r12, 1
+  jne .L90
   mov rdx, [rbp-48]
   mov rax, [rdx+8]
   mov qword ptr [rbp-64], rax
   mov qword ptr [rbp-48], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-72], rax
-  mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
-  call vuna_Eq_e3b81211eb806eeb_Core_x36_46_x36_List_a
+  lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-80], rax
   mov rax, [rbp-72]
   mov qword ptr [rbp-88], rax
-  lea rax, [rip + rt_zero_ctor]
-  mov qword ptr [rbp-96], rax
-  mov rdi, [rbp-80]
-  mov qword ptr [rbp-80], 0
-  mov rsi, [rbp-88]
-  mov qword ptr [rbp-88], 0
   mov rdx, rax
-  mov qword ptr [rbp-96], 0
+  mov rax, [rdx]
+  mov rbx, rax
+  cmp rbx, 1
+  jne .L92
+  mov rdx, [rbp-88]
+  mov rax, [rdx+8]
+  mov qword ptr [rbp-104], rax
+  mov qword ptr [rbp-88], 0
+  mov rax, [rdx+16]
+  mov qword ptr [rbp-112], rax
+  mov rax, [rbp-80]
+  mov qword ptr [rbp-80], 0
+  mov qword ptr [rbp-120], rax
+  mov rdx, rax
+  mov rax, [rdx]
+  mov qword ptr [rbp-128], rax
+  cmp qword ptr [rbp-128], 1
+  jne .L94
+  mov rdx, [rbp-120]
+  mov rax, [rdx+8]
+  mov qword ptr [rbp-136], rax
+  mov qword ptr [rbp-120], 0
+  mov rax, [rdx+16]
+  mov qword ptr [rbp-144], rax
+  mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
+  mov rsi, [rbp-104]
+  mov qword ptr [rbp-104], 0
+  mov rdx, [rbp-136]
+  mov qword ptr [rbp-136], 0
   call vuna_Core_x46__x61__x61_
   test rax, rax
-  je .L93
+  je .L96
+  mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_List_a_x36_s9478]
+  mov rsi, [rbp-112]
+  mov qword ptr [rbp-112], 0
+  mov rdx, [rbp-144]
+  mov qword ptr [rbp-144], 0
+  call vuna_Core_x46__x61__x61_
+  jmp .L97
+  .L96:
+  mov rax, 0
+  .L97:
+  jmp .L95
+  .L94:
+  mov rax, 0
+  .L95:
+  jmp .L93
+  .L92:
+  test rbx, rbx
+  jne .L98
+  .L92x:
+  mov rax, [rbp-80]
+  mov qword ptr [rbp-80], 0
+  mov rdx, rax
+  mov rax, [rdx]
+  mov qword ptr [rbp-160], rax
+  cmp qword ptr [rbp-160], 0
+  jne .L100
+  mov rax, 1
+  jmp .L101
+  .L100:
+  mov rax, 0
+  .L101:
+  jmp .L99
+  .L98:
+  lea rdi, [rip + .Llit_11]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-88]
+  mov qword ptr [rbp-88], 0
+  call rt_trap_case
+  .L99:
+  .L93:
+  test rax, rax
+  je .L102
+  .L93x:
   call rt_alloc32
-  mov qword ptr [rbp-104], rax
-  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam95]
-  mov rdx, [rbp-104]
+  mov qword ptr [rbp-168], rax
+  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam104]
+  mov rdx, [rbp-168]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
   mov qword ptr [rdx+16], rax
   mov rax, rdx
-  mov qword ptr [rbp-104], 0
-  jmp .L94
-  .L93:
+  mov qword ptr [rbp-168], 0
+  jmp .L103
+  .L102:
   mov rax, [rbp-16]
-  mov qword ptr [rbp-112], rax
+  mov qword ptr [rbp-176], rax
   mov rax, [rbp-64]
-  mov qword ptr [rbp-120], rax
+  mov qword ptr [rbp-184], rax
   mov rdi, [rbp-32]
   mov rsi, rax
   mov qword ptr [rbp-64], 0
   call vuna_Vunac_x46_Base_x46_GitIgnore_x46_relUnder
-  mov qword ptr [rbp-128], rax
+  mov qword ptr [rbp-192], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
-  mov qword ptr [rbp-136], rax
-  mov rdi, [rbp-112]
-  mov qword ptr [rbp-112], 0
-  mov rsi, [rbp-120]
-  mov qword ptr [rbp-120], 0
-  mov rdx, [rbp-128]
-  mov qword ptr [rbp-128], 0
+  mov qword ptr [rbp-200], rax
+  mov rdi, [rbp-176]
+  mov qword ptr [rbp-176], 0
+  mov rsi, [rbp-184]
+  mov qword ptr [rbp-184], 0
+  mov rdx, [rbp-192]
+  mov qword ptr [rbp-192], 0
   mov rcx, rax
-  mov qword ptr [rbp-136], 0
+  mov qword ptr [rbp-200], 0
   call vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile
-  mov qword ptr [rbp-144], rax
+  mov qword ptr [rbp-208], rax
   mov rdi, 40
   call rt_alloc_fast
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
-  mov qword ptr [rbp-152], rax
-  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam96]
-  mov rdx, [rbp-152]
+  mov qword ptr [rbp-216], rax
+  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam105]
+  mov rdx, [rbp-216]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
@@ -2128,66 +2206,59 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain:
   mov qword ptr [rbp-72], 0
   mov qword ptr [rdx+32], rax
   mov rax, rdx
-  mov qword ptr [rbp-152], 0
-  mov qword ptr [rbp-160], rax
+  mov qword ptr [rbp-216], 0
+  mov qword ptr [rbp-224], rax
   mov rdi, 32
   call rt_alloc_fast
   mov qword ptr [rax+32], 0
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
-  mov qword ptr [rbp-168], rax
-  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam98]
-  mov rdx, [rbp-168]
+  mov qword ptr [rbp-232], rax
+  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam107]
+  mov rdx, [rbp-232]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
-  mov rax, [rbp-144]
-  mov qword ptr [rbp-144], 0
+  mov rax, [rbp-208]
+  mov qword ptr [rbp-208], 0
   mov qword ptr [rdx+16], rax
-  mov rax, [rbp-160]
-  mov qword ptr [rbp-160], 0
+  mov rax, [rbp-224]
+  mov qword ptr [rbp-224], 0
   mov qword ptr [rdx+24], rax
   mov rax, rdx
-  .L94:
-  jmp .L92
-  .L91:
-  test rbx, rbx
-  jne .L104
-  .L91x:
+  .L103:
+  jmp .L91
+  .L90:
+  test r12, r12
+  jne .L113
+  .L90x:
   call rt_alloc32
-  mov qword ptr [rbp-176], rax
-  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam106]
-  mov rdx, [rbp-176]
+  mov qword ptr [rbp-240], rax
+  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain_lam115]
+  mov rdx, [rbp-240]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
   mov qword ptr [rdx+16], rax
   mov rax, rdx
-  mov qword ptr [rbp-176], 0
-  jmp .L105
-  .L104:
-  lea rdi, [rip + .Llit_10]
+  mov qword ptr [rbp-240], 0
+  jmp .L114
+  .L113:
+  lea rdi, [rip + .Llit_11]
   add rdi, 8
-  mov rsi, rbx
+  mov rsi, r12
   mov rdx, [rbp-48]
   mov qword ptr [rbp-48], 0
   call rt_trap_case
-  .L105:
-  .L92:
+  .L114:
+  .L91:
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   ret
-.globl vuna_gv_Vunac_x46_Base_x46_GitIgnore_x46_loadChain
-vuna_gv_Vunac_x46_Base_x46_GitIgnore_x46_loadChain:
-  mov rdi, rsi
-  mov rsi, rdx
-  mov rdx, rcx
-  mov rcx, r8
-  jmp vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain
-.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam113
-vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam113:
+.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam122
+vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam122:
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -2238,8 +2309,8 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam113:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam112
-vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam112:
+.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam121
+vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam121:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -2255,7 +2326,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam112:
   call rt_alloc_fast
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-48], rax
-  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam113]
+  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam122]
   mov rdx, [rbp-48]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -2271,14 +2342,8 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam112:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Base_x46_GitIgnore_x46_ancestorChain
-vuna_gv_Vunac_x46_Base_x46_GitIgnore_x46_ancestorChain:
-  mov rdi, rsi
-  mov rsi, rdx
-  mov rdx, rcx
-  jmp vuna_Vunac_x46_Base_x46_GitIgnore_x46_ancestorChain
-.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam111
-vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam111:
+.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam120
+vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam120:
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -2299,7 +2364,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam111:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-56], rax
-  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam112]
+  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam121]
   mov rdx, [rbp-56]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -2334,8 +2399,8 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam111:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam110
-vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam110:
+.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam119
+vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam119:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -2351,7 +2416,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam110:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-40], rax
-  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam111]
+  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam120]
   mov rdx, [rbp-40]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -2365,8 +2430,8 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam110:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam109
-vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam109:
+.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam118
+vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam118:
   push rbx
   sub rsp, 8
   push rbp
@@ -2390,7 +2455,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam109:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-56], rax
-  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam110]
+  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam119]
   mov rdx, [rbp-56]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -2405,7 +2470,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam109:
   mov rdx, rax
   mov rbx, [rdx]
   test rbx, rbx
-  jne .L114
+  jne .L123
   mov rax, [rbp-64]
   mov qword ptr [rbp-88], rax
   mov rax, [rbp-24]
@@ -2422,9 +2487,9 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam109:
   add rsp, 8
   pop rbx
   jmp rt_m_run_eff
-  .L114:
+  .L123:
   cmp rbx, 1
-  jne .L116
+  jne .L125
   mov rdx, [rbp-72]
   mov rax, [rdx+8]
   mov qword ptr [rbp-112], rax
@@ -2444,21 +2509,21 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam109:
   add rsp, 8
   pop rbx
   jmp rt_m_run_eff
-  .L116:
-  lea rdi, [rip + .Llit_11]
+  .L125:
+  lea rdi, [rip + .Llit_12]
   add rdi, 8
   mov rsi, rbx
   mov rdx, [rbp-72]
   call rt_trap_case
-  .L117:
-  .L115:
+  .L126:
+  .L124:
   mov rsp, rbp
   pop rbp
   add rsp, 8
   pop rbx
   ret
-.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam108
-vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam108:
+.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam117
+vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam117:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -2474,7 +2539,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam108:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-40], rax
-  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam109]
+  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam118]
   mov rdx, [rbp-40]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -2488,8 +2553,8 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam108:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam119
-vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam119:
+.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam128
+vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam128:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -2519,14 +2584,14 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam119:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L120
+  jne .L129
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
   mov r11, [rdi]
   call r11
-  jmp .L121
-  .L120:
+  jmp .L130
+  .L129:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -2536,12 +2601,12 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam119:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L121:
+  .L130:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam118
-vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam118:
+.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam127
+vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam127:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -2562,7 +2627,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam118:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam119]
+  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam128]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -2577,14 +2642,14 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam118:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L122
+  jne .L131
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L123
-  .L122:
+  jmp .L132
+  .L131:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -2594,7 +2659,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam118:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L123:
+  .L132:
   mov rsp, rbp
   pop rbp
   ret
@@ -2606,7 +2671,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
-  .L107:
+  .L116:
   mov rdi, [rbp-16]
   mov rsi, 512
   mov rdx, [rbp-24]
@@ -2618,7 +2683,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-40], rax
-  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam108]
+  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam117]
   mov rdx, [rbp-40]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -2633,7 +2698,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-56], rax
-  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam118]
+  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt_lam127]
   mov rdx, [rbp-56]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -2645,17 +2710,8 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt
-vuna_gv_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextAt
-.globl vuna_gv_Vunac_x46_Base_x46_GitIgnore_x46_trimTrailingSlash
-vuna_gv_Vunac_x46_Base_x46_GitIgnore_x46_trimTrailingSlash:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Base_x46_GitIgnore_x46_trimTrailingSlash
-.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextEff_lam125
-vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextEff_lam125:
+.globl vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextEff_lam134
+vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextEff_lam134:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -2695,14 +2751,14 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextEff:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
-  .L124:
+  .L133:
   mov rdi, 32
   call rt_alloc_fast
   mov qword ptr [rax+32], 0
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextEff_lam125]
+  lea rax, [rip + vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignoreContextEff_lam134]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -2722,7 +2778,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignorePathOf:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
-  .L126:
+  .L135:
   mov rax, [rbp-16]
   mov qword ptr [rbp-32], rax
   mov rdx, rax
@@ -2734,10 +2790,10 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignorePathOf:
   mov rsi, rax
   call rt_str_eq
   test rax, rax
-  je .L127
+  je .L136
   mov rax, [rbp-24]
-  jmp .L128
-  .L127:
+  jmp .L137
+  .L136:
   mov rax, [rbp-16]
   mov qword ptr [rbp-56], rax
   mov rdx, rax
@@ -2752,7 +2808,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignorePathOf:
   mov rdi, rax
   call rt_str_concat
   mov qword ptr [rbp-64], rax
-  .L128:
+  .L137:
   mov rsp, rbp
   pop rbp
   ret
@@ -2764,7 +2820,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_stripBase:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
-  .L129:
+  .L138:
   mov rax, [rbp-16]
   mov qword ptr [rbp-32], rax
   lea rax, [rip + .Llit_1]
@@ -2773,7 +2829,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_stripBase:
   mov rsi, rax
   call rt_str_eq
   test rax, rax
-  je .L130
+  je .L139
   mov rax, [rbp-24]
   mov qword ptr [rbp-48], rax
   call rt_alloc32
@@ -2784,13 +2840,13 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_stripBase:
   mov rax, [rbp-48]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L131
-  .L130:
+  jmp .L140
+  .L139:
   mov rdi, [rbp-24]
   mov rsi, [rbp-16]
   call rt_str_eq
   test rax, rax
-  je .L132
+  je .L141
   lea rax, [rip + .Llit_1]
   mov qword ptr [rbp-64], rax
   call rt_alloc32
@@ -2801,8 +2857,8 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_stripBase:
   mov rax, [rbp-64]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L133
-  .L132:
+  jmp .L142
+  .L141:
   mov rax, [rbp-16]
   mov qword ptr [rbp-80], rax
   lea rax, [rip + .Llit_0]
@@ -2817,7 +2873,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_stripBase:
   mov rsi, rax
   call vuna_Base_x46_Data_x46_String_x46_startsWith
   test rax, rax
-  je .L134
+  je .L143
   mov rax, [rbp-16]
   mov rax, [rax]
   mov qword ptr [rbp-112], rax
@@ -2858,12 +2914,12 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_stripBase:
   mov rax, [rbp-184]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L135
-  .L134:
+  jmp .L144
+  .L143:
   lea rax, [rip + rt_zero_ctor]
-  .L135:
-  .L133:
-  .L131:
+  .L144:
+  .L142:
+  .L140:
   mov rsp, rbp
   pop rbp
   ret
@@ -2882,13 +2938,13 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_matchSegmentChars:
   mov rbx, rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
-  .L136:
+  .L145:
   test rbx, rbx
-  jg .L137
-  .L136x:
+  jg .L146
+  .L145x:
   mov rax, 0
-  jmp .L138
-  .L137:
+  jmp .L147
+  .L146:
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov qword ptr [rbp-40], rax
@@ -2896,7 +2952,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_matchSegmentChars:
   mov rax, [rdx]
   mov qword ptr [rbp-48], rax
   cmp qword ptr [rbp-48], 1
-  jne .L139
+  jne .L148
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
   mov qword ptr [rbp-56], rax
@@ -2905,7 +2961,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_matchSegmentChars:
   mov qword ptr [rbp-64], rax
   mov rax, [rbp-56]
   cmp rax, 42
-  jne .L141
+  jne .L150
   mov rax, rbx
   sub rax, 2
   mov qword ptr [rbp-72], rax
@@ -2924,10 +2980,10 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_matchSegmentChars:
   add rsp, 8
   pop rbx
   jmp vuna_Vunac_x46_Base_x46_GitIgnore_x46_matchSegmentStar
-  .L141:
+  .L150:
   mov rax, [rbp-56]
   cmp rax, 63
-  jne .L143
+  jne .L152
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov qword ptr [rbp-96], rax
@@ -2935,7 +2991,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_matchSegmentChars:
   mov rax, [rdx]
   mov qword ptr [rbp-104], rax
   cmp qword ptr [rbp-104], 1
-  jne .L145
+  jne .L154
   mov rdx, [rbp-96]
   mov rax, [rdx+8]
   mov qword ptr [rbp-96], 0
@@ -2947,24 +3003,24 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_matchSegmentChars:
   mov qword ptr [rbp-24], rax
   mov rax, [rbp-120]
   mov qword ptr [rbp-32], rax
-  jmp .L136
-  .L145:
+  jmp .L145
+  .L154:
   cmp qword ptr [rbp-104], 0
-  jne .L147
-  .L145x:
+  jne .L156
+  .L154x:
   mov rax, 0
-  jmp .L148
-  .L147:
-  lea rdi, [rip + .Llit_12]
+  jmp .L157
+  .L156:
+  lea rdi, [rip + .Llit_13]
   add rdi, 8
   mov rsi, [rbp-104]
   mov rdx, [rbp-96]
   mov qword ptr [rbp-96], 0
   call rt_trap_case
-  .L148:
-  .L146:
-  jmp .L144
-  .L143:
+  .L157:
+  .L155:
+  jmp .L153
+  .L152:
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov qword ptr [rbp-128], rax
@@ -2972,7 +3028,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_matchSegmentChars:
   mov rax, [rdx]
   mov qword ptr [rbp-136], rax
   cmp qword ptr [rbp-136], 1
-  jne .L149
+  jne .L158
   mov rdx, [rbp-128]
   mov rax, [rdx+8]
   mov qword ptr [rbp-144], rax
@@ -2981,7 +3037,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_matchSegmentChars:
   mov qword ptr [rbp-152], rax
   mov rax, [rbp-56]
   cmp rax, [rbp-144]
-  jne .L151
+  jne .L160
   sub rbx, 2
   mov rax, [rbp-64]
   mov qword ptr [rbp-64], 0
@@ -2989,56 +3045,56 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_matchSegmentChars:
   mov rax, [rbp-152]
   mov qword ptr [rbp-152], 0
   mov qword ptr [rbp-32], rax
-  jmp .L136
-  .L151:
+  jmp .L145
+  .L160:
   mov rax, 0
-  .L152:
-  jmp .L150
-  .L149:
+  .L161:
+  jmp .L159
+  .L158:
   cmp qword ptr [rbp-136], 0
-  jne .L153
-  .L149x:
+  jne .L162
+  .L158x:
   mov rax, 0
-  jmp .L154
-  .L153:
-  lea rdi, [rip + .Llit_12]
+  jmp .L163
+  .L162:
+  lea rdi, [rip + .Llit_13]
   add rdi, 8
   mov rsi, [rbp-136]
   mov rdx, [rbp-128]
   mov qword ptr [rbp-128], 0
   call rt_trap_case
-  .L154:
-  .L150:
-  .L144:
-  .L142:
-  jmp .L140
-  .L139:
+  .L163:
+  .L159:
+  .L153:
+  .L151:
+  jmp .L149
+  .L148:
   cmp qword ptr [rbp-48], 0
-  jne .L155
-  .L139x:
+  jne .L164
+  .L148x:
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-168], rax
   cmp qword ptr [rbp-168], 0
-  jne .L157
+  jne .L166
   mov rax, 1
-  jmp .L158
-  .L157:
+  jmp .L167
+  .L166:
   mov rax, 0
-  .L158:
-  jmp .L156
-  .L155:
-  lea rdi, [rip + .Llit_12]
+  .L167:
+  jmp .L165
+  .L164:
+  lea rdi, [rip + .Llit_13]
   add rdi, 8
   mov rsi, [rbp-48]
   mov rdx, [rbp-40]
   mov qword ptr [rbp-40], 0
   call rt_trap_case
-  .L156:
-  .L140:
-  .L138:
+  .L165:
+  .L149:
+  .L147:
   mov rsp, rbp
   pop rbp
   add rsp, 8
@@ -3057,22 +3113,22 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_matchSegmentStar:
   mov rbx, rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
-  .L159:
+  .L168:
   test rbx, rbx
-  jg .L160
-  .L159x:
+  jg .L169
+  .L168x:
   mov rax, 0
-  jmp .L161
-  .L160:
+  jmp .L170
+  .L169:
   mov rdi, rbx
   mov rsi, [rbp-24]
   mov rdx, [rbp-32]
   call vuna_Vunac_x46_Base_x46_GitIgnore_x46_matchSegmentChars
   test rax, rax
-  je .L162
+  je .L171
   mov rax, 1
-  jmp .L163
-  .L162:
+  jmp .L172
+  .L171:
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov qword ptr [rbp-40], rax
@@ -3080,7 +3136,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_matchSegmentStar:
   mov rax, [rdx]
   mov qword ptr [rbp-48], rax
   cmp qword ptr [rbp-48], 1
-  jne .L164
+  jne .L173
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
   mov qword ptr [rbp-40], 0
@@ -3091,24 +3147,24 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_matchSegmentStar:
   mov qword ptr [rbp-24], rax
   mov rax, [rbp-64]
   mov qword ptr [rbp-32], rax
-  jmp .L159
-  .L164:
+  jmp .L168
+  .L173:
   cmp qword ptr [rbp-48], 0
-  jne .L166
-  .L164x:
+  jne .L175
+  .L173x:
   mov rax, 0
-  jmp .L167
-  .L166:
-  lea rdi, [rip + .Llit_13]
+  jmp .L176
+  .L175:
+  lea rdi, [rip + .Llit_14]
   add rdi, 8
   mov rsi, [rbp-48]
   mov rdx, [rbp-40]
   mov qword ptr [rbp-40], 0
   call rt_trap_case
-  .L167:
-  .L165:
-  .L163:
-  .L161:
+  .L176:
+  .L174:
+  .L172:
+  .L170:
   mov rsp, rbp
   pop rbp
   add rsp, 8
@@ -3122,7 +3178,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_matchSegment:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
-  .L168:
+  .L177:
   mov rax, [rbp-16]
   mov rax, [rax]
   mov qword ptr [rbp-32], rax
@@ -3173,7 +3229,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_matchSegments:
   mov qword ptr [rbp-112], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
-  .L169:
+  .L178:
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
   mov qword ptr [rbp-32], rax
@@ -3181,7 +3237,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_matchSegments:
   mov rax, [rdx]
   mov qword ptr [rbp-40], rax
   cmp qword ptr [rbp-40], 1
-  jne .L170
+  jne .L179
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
@@ -3190,20 +3246,20 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_matchSegments:
   mov qword ptr [rbp-56], rax
   mov rax, [rbp-48]
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + .Llit_15]
+  lea rax, [rip + .Llit_16]
   mov qword ptr [rbp-72], rax
   mov rdi, [rbp-64]
   mov rsi, rax
   call rt_str_eq
   test rax, rax
-  je .L172
+  je .L181
   mov rdi, [rbp-56]
   mov qword ptr [rbp-56], 0
   mov rsi, [rbp-24]
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Base_x46_GitIgnore_x46_matchAnySegments
-  .L172:
+  .L181:
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov qword ptr [rbp-80], rax
@@ -3211,13 +3267,13 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_matchSegments:
   mov rax, [rdx]
   mov qword ptr [rbp-88], rax
   cmp qword ptr [rbp-88], 0
-  jne .L174
+  jne .L183
   mov rax, 0
-  jmp .L175
-  .L174:
+  jmp .L184
+  .L183:
   cmp qword ptr [rbp-88], 1
-  jne .L176
-  .L174x:
+  jne .L185
+  .L183x:
   mov rdx, [rbp-80]
   mov rax, [rdx+8]
   mov qword ptr [rbp-96], rax
@@ -3228,55 +3284,55 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_matchSegments:
   mov rsi, [rbp-96]
   call vuna_Vunac_x46_Base_x46_GitIgnore_x46_matchSegment
   test rax, rax
-  je .L178
+  je .L187
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
   mov qword ptr [rbp-16], rax
   mov rax, [rbp-104]
   mov qword ptr [rbp-104], 0
   mov qword ptr [rbp-24], rax
-  jmp .L169
-  .L178:
+  jmp .L178
+  .L187:
   mov rax, 0
-  .L179:
-  jmp .L177
-  .L176:
-  lea rdi, [rip + .Llit_14]
+  .L188:
+  jmp .L186
+  .L185:
+  lea rdi, [rip + .Llit_15]
   add rdi, 8
   mov rsi, [rbp-88]
   mov rdx, [rbp-80]
   mov qword ptr [rbp-80], 0
   call rt_trap_case
-  .L177:
-  .L175:
-  .L173:
-  jmp .L171
-  .L170:
+  .L186:
+  .L184:
+  .L182:
+  jmp .L180
+  .L179:
   cmp qword ptr [rbp-40], 0
-  jne .L180
-  .L170x:
+  jne .L189
+  .L179x:
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-120], rax
   cmp qword ptr [rbp-120], 0
-  jne .L182
+  jne .L191
   mov rax, 1
-  jmp .L183
-  .L182:
+  jmp .L192
+  .L191:
   mov rax, 0
-  .L183:
-  jmp .L181
-  .L180:
-  lea rdi, [rip + .Llit_14]
+  .L192:
+  jmp .L190
+  .L189:
+  lea rdi, [rip + .Llit_15]
   add rdi, 8
   mov rsi, [rbp-40]
   mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   call rt_trap_case
-  .L181:
-  .L171:
+  .L190:
+  .L180:
   mov rsp, rbp
   pop rbp
   ret
@@ -3288,7 +3344,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_matchAnySegments:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
-  .L184:
+  .L193:
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov qword ptr [rbp-32], rax
@@ -3296,7 +3352,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_matchAnySegments:
   mov rax, [rdx]
   mov qword ptr [rbp-40], rax
   cmp qword ptr [rbp-40], 1
-  jne .L185
+  jne .L194
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
@@ -3323,21 +3379,21 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_matchAnySegments:
   mov rsi, rax
   call vuna_Vunac_x46_Base_x46_GitIgnore_x46_matchSegments
   test rax, rax
-  je .L187
+  je .L196
   mov rax, 1
-  jmp .L188
-  .L187:
+  jmp .L197
+  .L196:
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], rax
   mov rax, [rbp-56]
   mov qword ptr [rbp-24], rax
-  jmp .L184
-  .L188:
-  jmp .L186
-  .L185:
+  jmp .L193
+  .L197:
+  jmp .L195
+  .L194:
   cmp qword ptr [rbp-40], 0
-  jne .L189
-  .L185x:
+  jne .L198
+  .L194x:
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
   mov qword ptr [rbp-104], rax
@@ -3349,15 +3405,15 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_matchAnySegments:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Base_x46_GitIgnore_x46_matchSegments
-  .L189:
-  lea rdi, [rip + .Llit_16]
+  .L198:
+  lea rdi, [rip + .Llit_17]
   add rdi, 8
   mov rsi, [rbp-40]
   mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   call rt_trap_case
-  .L190:
-  .L186:
+  .L199:
+  .L195:
   mov rsp, rbp
   pop rbp
   ret
@@ -3367,30 +3423,30 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_ruleMatches:
   sub rsp, 8
   push rbp
   mov rbp, rsp
-  sub rsp, 208
+  sub rsp, 256
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
-  .L191:
+  .L200:
   mov rax, [rbp-16]
   mov qword ptr [rbp-40], rax
   mov rdx, rax
   mov rax, [rdx+16]
   test rax, rax
-  je .L192
-  mov rdi, [rbp-32]
-  call vuna_Core_x46_not
-  jmp .L193
-  .L192:
+  je .L201
+  mov rax, [rbp-32]
+  xor rax, 1
+  jmp .L202
+  .L201:
   mov rax, 0
-  .L193:
+  .L202:
   test rax, rax
-  je .L194
-  .L193x:
+  je .L203
+  .L202x:
   mov rax, 0
-  jmp .L195
-  .L194:
+  jmp .L204
+  .L203:
   mov rax, [rbp-16]
   mov qword ptr [rbp-48], rax
   mov rdx, rax
@@ -3405,13 +3461,13 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_ruleMatches:
   mov rdx, rax
   mov rbx, [rdx]
   test rbx, rbx
-  jne .L196
+  jne .L205
   mov rax, 0
-  jmp .L197
-  .L196:
+  jmp .L206
+  .L205:
   cmp rbx, 1
-  jne .L198
-  .L196x:
+  jne .L207
+  .L205x:
   mov rdx, [rbp-72]
   mov rax, [rdx+8]
   mov qword ptr [rbp-88], rax
@@ -3422,16 +3478,16 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_ruleMatches:
   mov rsi, rax
   call rt_str_eq
   test rax, rax
-  je .L200
+  je .L209
   mov rax, 0
-  jmp .L201
-  .L200:
+  jmp .L210
+  .L209:
   mov rax, [rbp-16]
   mov qword ptr [rbp-112], rax
   mov rdx, rax
   mov rax, [rdx+24]
   test rax, rax
-  je .L202
+  je .L211
   mov rax, [rbp-16]
   mov qword ptr [rbp-120], rax
   mov rdx, rax
@@ -3452,27 +3508,40 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_ruleMatches:
   add rsp, 8
   pop rbx
   jmp vuna_Vunac_x46_Base_x46_GitIgnore_x46_matchSegments
-  .L202:
+  .L211:
   mov rax, [rbp-16]
   mov qword ptr [rbp-160], rax
   mov rdx, rax
   mov rax, [rdx+32]
   mov qword ptr [rbp-168], rax
-  mov rdi, [rbp-88]
-  call vuna_Vunac_x46_Base_x46_Loc_x46_baseName
+  mov rax, [rbp-88]
   mov qword ptr [rbp-176], rax
-  lea rax, [rip + rt_zero_ctor]
+  mov rax, 0
   mov qword ptr [rbp-184], rax
-  call rt_alloc32
+  mov rax, [rbp-88]
+  mov rax, [rax]
   mov qword ptr [rbp-192], rax
+  mov rdi, [rbp-176]
+  mov rsi, [rbp-184]
+  mov rdx, rax
+  call vuna_Vunac_x46_Base_x46_Loc_x46_splitPathAt
+  mov qword ptr [rbp-200], rax
+  mov rdx, rax
+  mov rax, [rdx]
+  mov rax, [rdx+8]
+  mov qword ptr [rbp-224], rax
+  lea rax, [rip + rt_zero_ctor]
+  mov qword ptr [rbp-232], rax
+  call rt_alloc32
+  mov qword ptr [rbp-240], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-176]
+  mov rax, [rbp-224]
   mov qword ptr [rdx+8], rax
-  mov rax, [rbp-184]
+  mov rax, [rbp-232]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
-  mov qword ptr [rbp-200], rax
+  mov qword ptr [rbp-248], rax
   mov rdi, [rbp-168]
   mov rsi, rax
   mov rsp, rbp
@@ -3480,17 +3549,17 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_ruleMatches:
   add rsp, 8
   pop rbx
   jmp vuna_Vunac_x46_Base_x46_GitIgnore_x46_matchSegments
-  .L201:
-  jmp .L199
-  .L198:
-  lea rdi, [rip + .Llit_17]
+  .L210:
+  jmp .L208
+  .L207:
+  lea rdi, [rip + .Llit_18]
   add rdi, 8
   mov rsi, rbx
   mov rdx, [rbp-72]
   call rt_trap_case
-  .L199:
-  .L197:
-  .L195:
+  .L208:
+  .L206:
+  .L204:
   mov rsp, rbp
   pop rbp
   add rsp, 8
@@ -3512,7 +3581,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_lastMatch:
   mov qword ptr [rbp-24], rsi
   mov r12, rdx
   mov rbx, rcx
-  .L204:
+  .L213:
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
   mov qword ptr [rbp-48], rax
@@ -3520,7 +3589,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_lastMatch:
   mov rax, [rdx]
   mov qword ptr [rbp-56], rax
   cmp qword ptr [rbp-56], 1
-  jne .L205
+  jne .L214
   mov rdx, [rbp-48]
   mov rax, [rdx+8]
   mov qword ptr [rbp-64], rax
@@ -3536,7 +3605,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_lastMatch:
   mov rdx, r12
   call vuna_Vunac_x46_Base_x46_GitIgnore_x46_ruleMatches
   test rax, rax
-  je .L207
+  je .L216
   mov rax, [rbp-64]
   mov qword ptr [rbp-96], rax
   mov rdx, rax
@@ -3544,10 +3613,10 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_lastMatch:
   mov qword ptr [rbp-104], rax
   mov rdi, rax
   call vuna_Core_x46_not
-  jmp .L208
-  .L207:
+  jmp .L217
+  .L216:
   mov rax, rbx
-  .L208:
+  .L217:
   mov rbx, rax
   mov rax, [rbp-80]
   mov qword ptr [rbp-80], 0
@@ -3555,22 +3624,22 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_lastMatch:
   mov rax, [rbp-88]
   mov qword ptr [rbp-88], 0
   mov r12, rax
-  jmp .L204
-  .L205:
+  jmp .L213
+  .L214:
   cmp qword ptr [rbp-56], 0
-  jne .L209
-  .L205x:
+  jne .L218
+  .L214x:
   mov rax, rbx
-  jmp .L210
-  .L209:
-  lea rdi, [rip + .Llit_18]
+  jmp .L219
+  .L218:
+  lea rdi, [rip + .Llit_19]
   add rdi, 8
   mov rsi, [rbp-56]
   mov rdx, [rbp-48]
   mov qword ptr [rbp-48], 0
   call rt_trap_case
-  .L210:
-  .L206:
+  .L219:
+  .L215:
   mov rsp, rbp
   pop rbp
   pop r12
@@ -3580,42 +3649,57 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_lastMatch:
 vuna_Vunac_x46_Base_x46_GitIgnore_x46_isIgnored:
   push rbp
   mov rbp, rsp
-  sub rsp, 80
+  sub rsp, 112
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
-  .L211:
+  .L220:
   mov rax, [rbp-16]
   mov qword ptr [rbp-40], rax
   mov rdx, rax
   mov rax, [rdx+16]
   mov qword ptr [rbp-48], rax
-  mov rdi, [rbp-16]
-  mov rsi, [rbp-24]
-  call vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignorePathOf
+  mov rax, [rbp-16]
   mov qword ptr [rbp-56], rax
-  mov rax, [rbp-32]
+  mov rdx, rax
+  mov rax, [rdx+8]
   mov qword ptr [rbp-64], rax
-  mov rax, 0
+  lea rax, [rip + .Llit_1]
   mov qword ptr [rbp-72], rax
+  mov rdi, [rbp-64]
+  mov rsi, rax
+  call rt_str_eq
+  test rax, rax
+  je .L221
+  mov rax, [rbp-24]
+  jmp .L222
+  .L221:
+  mov rax, [rbp-16]
+  mov qword ptr [rbp-80], rax
+  mov rdx, rax
+  mov rax, [rdx+8]
+  mov qword ptr [rbp-88], rax
+  lea rax, [rip + .Llit_0]
+  mov rsi, rax
+  mov rdi, [rbp-88]
+  call rt_str_concat
+  mov qword ptr [rbp-88], rax
+  mov rsi, [rbp-24]
+  mov rdi, rax
+  call rt_str_concat
+  mov qword ptr [rbp-88], rax
+  .L222:
+  mov qword ptr [rbp-96], rax
+  mov rax, [rbp-32]
+  mov qword ptr [rbp-104], rax
+  mov rax, 0
+  mov qword ptr [rbp-112], rax
   mov rdi, [rbp-48]
-  mov rsi, [rbp-56]
-  mov rdx, [rbp-64]
+  mov rsi, [rbp-96]
+  mov rdx, [rbp-104]
   mov rcx, rax
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Base_x46_GitIgnore_x46_lastMatch
-.globl vuna_gv_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile
-vuna_gv_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile:
-  mov rdi, rsi
-  mov rsi, rdx
-  mov rdx, rcx
-  mov rcx, r8
-  jmp vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadIgnoreFile
-.globl vuna_gv_Vunac_x46_Base_x46_GitIgnore_x46_ignorePathOf
-vuna_gv_Vunac_x46_Base_x46_GitIgnore_x46_ignorePathOf:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Base_x46_GitIgnore_x46_ignorePathOf
 .section .note.GNU-stack,"",@progbits

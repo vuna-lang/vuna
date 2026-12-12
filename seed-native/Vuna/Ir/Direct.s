@@ -8556,10 +8556,6 @@ vuna_Vuna_x46_Ir_x46_Direct_x46_safeAltM:
   add rsp, 8
   pop rbx
   ret
-.globl vuna_gv_Vuna_x46_Ir_x46_Direct_x46_safeBinder
-vuna_gv_Vuna_x46_Ir_x46_Direct_x46_safeBinder:
-  mov rdi, rsi
-  jmp vuna_Vuna_x46_Ir_x46_Direct_x46_safeBinder
 .globl vuna_Vuna_x46_Ir_x46_Direct_x46_safeAlt
 vuna_Vuna_x46_Ir_x46_Direct_x46_safeAlt:
   push rbp
@@ -10694,16 +10690,6 @@ vuna_Vuna_x46_Ir_x46_Direct_x46_directTwin:
   pop r12
   pop rbx
   ret
-.globl vuna_gv_Vuna_x46_Ir_x46_Direct_x46_directOriginal
-vuna_gv_Vuna_x46_Ir_x46_Direct_x46_directOriginal:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vuna_x46_Ir_x46_Direct_x46_directOriginal
-.globl vuna_gv_Vuna_x46_Ir_x46_Direct_x46_directTwin
-vuna_gv_Vuna_x46_Ir_x46_Direct_x46_directTwin:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vuna_x46_Ir_x46_Direct_x46_directTwin
 .globl vuna_Vuna_x46_Ir_x46_Direct_x46_directGroup
 vuna_Vuna_x46_Ir_x46_Direct_x46_directGroup:
   push rbp
@@ -10895,21 +10881,6 @@ vuna_Vuna_x46_Ir_x46_Direct_x46_directGroup:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vuna_x46_Ir_x46_Direct_x46_effPairsOfGroup
-vuna_gv_Vuna_x46_Ir_x46_Direct_x46_effPairsOfGroup:
-  mov rdi, rsi
-  jmp vuna_Vuna_x46_Ir_x46_Direct_x46_effPairsOfGroup
-.globl vuna_gv_Vuna_x46_Ir_x46_Direct_x46_effWithUnit
-vuna_gv_Vuna_x46_Ir_x46_Direct_x46_effWithUnit:
-  mov rdi, rsi
-  mov rsi, rdx
-  mov rdx, rcx
-  jmp vuna_Vuna_x46_Ir_x46_Direct_x46_effWithUnit
-.globl vuna_gv_Vuna_x46_Ir_x46_Direct_x46_directGroup
-vuna_gv_Vuna_x46_Ir_x46_Direct_x46_directGroup:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vuna_x46_Ir_x46_Direct_x46_directGroup
 .globl vuna_Vuna_x46_Ir_x46_Direct_x46_directUnit
 vuna_Vuna_x46_Ir_x46_Direct_x46_directUnit:
   push rbp

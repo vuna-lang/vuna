@@ -244,14 +244,6 @@ vuna_Vunac_x46_Loader_x46_ContentAddress_x46_dedupNames:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Loader_x46_ContentAddress_x46_importNameOf
-vuna_gv_Vunac_x46_Loader_x46_ContentAddress_x46_importNameOf:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Loader_x46_ContentAddress_x46_importNameOf
-.globl vuna_gv_Vunac_x46_Loader_x46_ContentAddress_x46_exportItemDep
-vuna_gv_Vunac_x46_Loader_x46_ContentAddress_x46_exportItemDep:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Loader_x46_ContentAddress_x46_exportItemDep
 .globl vuna_Vunac_x46_Loader_x46_ContentAddress_x46_importNamesOfHeader
 vuna_Vunac_x46_Loader_x46_ContentAddress_x46_importNamesOfHeader:
   push rbp

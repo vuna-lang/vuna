@@ -998,14 +998,4 @@ vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_cmName:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Loader_x46_ClosureGraph_x46_cmName
-vuna_gv_Vunac_x46_Loader_x46_ClosureGraph_x46_cmName:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_cmName
-.globl vuna_gv_Vunac_x46_Loader_x46_ClosureGraph_x46_topoLayers
-vuna_gv_Vunac_x46_Loader_x46_ClosureGraph_x46_topoLayers:
-  mov rdi, rsi
-  mov rsi, rdx
-  mov rdx, rcx
-  jmp vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoLayers
 .section .note.GNU-stack,"",@progbits

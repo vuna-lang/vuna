@@ -942,16 +942,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtClassSem:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Base_x46_Encoding_x46_encStr
-.globl vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_encTelePair
-vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_encTelePair:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Elab_x46_Canonical_x46_encTelePair
-.globl vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_encSpan
-vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_encSpan:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Elab_x46_Canonical_x46_encSpan
 .globl vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtClass
 vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtClass:
   push rbp
@@ -1130,21 +1120,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtCtor:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Base_x46_Encoding_x46_encStr
-.globl vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_encBinder
-vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_encBinder:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Elab_x46_Canonical_x46_encBinder
-.globl vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_encDtCtor
-vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_encDtCtor:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtCtor
-.globl vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_encDtFieldMeta
-vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_encDtFieldMeta:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtFieldMeta
 .globl vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtData
 vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtData:
   push rbp
@@ -1327,11 +1302,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_encRecordFieldMeta:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Base_x46_Encoding_x46_encStr
-.globl vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_encRecordFieldMeta
-vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_encRecordFieldMeta:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Elab_x46_Canonical_x46_encRecordFieldMeta
 .globl vuna_Vunac_x46_Elab_x46_Canonical_x46_encRecordMeta
 vuna_Vunac_x46_Elab_x46_Canonical_x46_encRecordMeta:
   push rbp
@@ -2077,21 +2047,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtFieldMeta:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Base_x46_Encoding_x46_thenPair
-.globl vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_decBinder
-vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_decBinder:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Elab_x46_Canonical_x46_decBinder
-.globl vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_decDtCtor
-vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_decDtCtor:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtCtor
-.globl vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_decDtFieldMeta
-vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_decDtFieldMeta:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtFieldMeta
 .globl vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtData_lam56
 vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtData_lam56:
   push rbp
@@ -3499,16 +3454,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtInst:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Base_x46_Encoding_x46_thenPair
-.globl vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_decTelePair
-vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_decTelePair:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Elab_x46_Canonical_x46_decTelePair
-.globl vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_decSpan
-vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_decSpan:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Elab_x46_Canonical_x46_decSpan
 .globl vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtClass_lam86
 vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtClass_lam86:
   push rbp
@@ -4308,11 +4253,6 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decRecordFieldMeta:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Base_x46_Encoding_x46_thenPair
-.globl vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_decRecordFieldMeta
-vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_decRecordFieldMeta:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Elab_x46_Canonical_x46_decRecordFieldMeta
 .globl vuna_Vunac_x46_Elab_x46_Canonical_x46_decRecordMeta_lam103
 vuna_Vunac_x46_Elab_x46_Canonical_x46_decRecordMeta_lam103:
   push rbp
@@ -4752,74 +4692,4 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_decRecordMeta:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Base_x46_Encoding_x46_thenPair
-.globl vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_encDtDef
-vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_encDtDef:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtDef
-.globl vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_encDtInst
-vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_encDtInst:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtInst
-.globl vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_encDtClass
-vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_encDtClass:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtClass
-.globl vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_decDtData
-vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_decDtData:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtData
-.globl vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_decDtDef
-vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_decDtDef:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtDef
-.globl vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_decDtInst
-vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_decDtInst:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtInst
-.globl vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_decDtClass
-vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_decDtClass:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Elab_x46_Canonical_x46_decDtClass
-.globl vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_encDtData
-vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_encDtData:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtData
-.globl vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_encDtInstSem
-vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_encDtInstSem:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtInstSem
-.globl vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_encDtClassSem
-vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_encDtClassSem:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtClassSem
-.globl vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_encExportEntry
-vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_encExportEntry:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Elab_x46_Canonical_x46_encExportEntry
-.globl vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_encRecordMeta
-vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_encRecordMeta:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Elab_x46_Canonical_x46_encRecordMeta
-.globl vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_decExportEntry
-vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_decExportEntry:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Elab_x46_Canonical_x46_decExportEntry
-.globl vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_decRecordMeta
-vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_decRecordMeta:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Elab_x46_Canonical_x46_decRecordMeta
 .section .note.GNU-stack,"",@progbits

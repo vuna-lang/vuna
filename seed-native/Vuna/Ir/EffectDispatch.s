@@ -2575,10 +2575,6 @@ vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchDef:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchDef
-vuna_gv_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchDef:
-  mov rdi, rsi
-  jmp vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchDef
 .globl vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchGroup
 vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchGroup:
   push rbp
@@ -2738,10 +2734,6 @@ vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchEntryM:
   add rsp, 8
   pop rbx
   ret
-.globl vuna_gv_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchGroup
-vuna_gv_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchGroup:
-  mov rdi, rsi
-  jmp vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchGroup
 .globl vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchIdsUnit
 vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchIdsUnit:
   push rbp

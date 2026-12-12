@@ -469,7 +469,7 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_instanceExactQuiet:
 vuna_Vunac_x46_Elab_x46_InstCoherence_x46_instanceKey:
   push rbp
   mov rbp, rsp
-  sub rsp, 160
+  sub rsp, 144
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
@@ -511,17 +511,12 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_instanceKey:
   mov rdi, [rbp-120]
   call rt_str_concat
   mov qword ptr [rbp-120], rax
-  lea rax, [rip + vuna_static_vuna_gv_Vunac_x46_Core_x46_Canonical_x46_encTerm_2]
+  mov rdi, [rbp-112]
+  call vuna_Vunac_x46_Base_x46_Encoding_x46_encTop_x36_s9495
   mov qword ptr [rbp-128], rax
-  mov rax, [rbp-112]
-  mov qword ptr [rbp-136], rax
-  mov rdi, [rbp-128]
-  mov rsi, rax
-  call vuna_Vunac_x46_Base_x46_Encoding_x46_encTop
-  mov qword ptr [rbp-144], rax
   mov rdi, rax
   call vuna_Vunac_x46_Base_x46_Hash_x46_digestOfString
-  mov qword ptr [rbp-152], rax
+  mov qword ptr [rbp-136], rax
   mov rdi, rax
   call vuna_Vunac_x46_Base_x46_Hash_x46_digestHex
   mov rsi, rax
@@ -1277,11 +1272,6 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_anyInstanceOverlap:
   add rsp, 8
   pop rbx
   ret
-.globl vuna_gv_Vunac_x46_Elab_x46_InstCoherence_x46_instKeyHasClass
-vuna_gv_Vunac_x46_Elab_x46_InstCoherence_x46_instKeyHasClass:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Elab_x46_InstCoherence_x46_instKeyHasClass
 .globl vuna_Vunac_x46_Elab_x46_InstCoherence_x46_findInstanceClash
 vuna_Vunac_x46_Elab_x46_InstCoherence_x46_findInstanceClash:
   push rbp

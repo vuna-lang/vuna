@@ -4077,10 +4077,6 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_IfaceStore_x46_writeElabUnitOfModEff_lam19
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Driver_x46_Compile_x46_IfaceStore_x46_elabUnitCodecOf
-vuna_gv_Vunac_x46_Driver_x46_Compile_x46_IfaceStore_x46_elabUnitCodecOf:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Driver_x46_Compile_x46_IfaceStore_x46_elabUnitCodecOf
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_IfaceStore_x46_writeElabUnitOfModEff_lam199
 vuna_Vunac_x46_Driver_x46_Compile_x46_IfaceStore_x46_writeElabUnitOfModEff_lam199:
   push rbp
@@ -4826,14 +4822,6 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_IfaceStore_x46_writeElabUnitOfModEff:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Driver_x46_Compile_x46_IfaceStore_x46_writeElabUnits
-vuna_gv_Vunac_x46_Driver_x46_Compile_x46_IfaceStore_x46_writeElabUnits:
-  mov rdi, rsi
-  mov rsi, rdx
-  mov rdx, rcx
-  mov rcx, r8
-  mov r8, r9
-  jmp vuna_Vunac_x46_Driver_x46_Compile_x46_IfaceStore_x46_writeElabUnits
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_IfaceStore_x46_writeElabUnits_lam228
 vuna_Vunac_x46_Driver_x46_Compile_x46_IfaceStore_x46_writeElabUnits_lam228:
   push rbp
@@ -5004,14 +4992,6 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_IfaceStore_x46_writeElabUnits_lam226:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Driver_x46_Compile_x46_IfaceStore_x46_writeElabUnitOfModEff
-vuna_gv_Vunac_x46_Driver_x46_Compile_x46_IfaceStore_x46_writeElabUnitOfModEff:
-  mov rdi, rsi
-  mov rsi, rdx
-  mov rdx, rcx
-  mov rcx, r8
-  mov r8, r9
-  jmp vuna_Vunac_x46_Driver_x46_Compile_x46_IfaceStore_x46_writeElabUnitOfModEff
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_IfaceStore_x46_writeElabUnits_lam239
 vuna_Vunac_x46_Driver_x46_Compile_x46_IfaceStore_x46_writeElabUnits_lam239:
   push rbp
@@ -5545,8 +5525,4 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_IfaceStore_x46_writeElabUnits:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Driver_x46_Compile_x46_IfaceStore_x46_modNameOf
-vuna_gv_Vunac_x46_Driver_x46_Compile_x46_IfaceStore_x46_modNameOf:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Driver_x46_Compile_x46_IfaceStore_x46_modNameOf
 .section .note.GNU-stack,"",@progbits

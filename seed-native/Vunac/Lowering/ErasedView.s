@@ -3356,10 +3356,6 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_validateErasedArgs:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Lowering_x46_ErasedView_x46_binderKept
-vuna_gv_Vunac_x46_Lowering_x46_ErasedView_x46_binderKept:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Lowering_x46_ErasedView_x46_binderKept
 .globl vuna_Vunac_x46_Lowering_x46_ErasedView_x46_validateErasedAlts_lam161
 vuna_Vunac_x46_Lowering_x46_ErasedView_x46_validateErasedAlts_lam161:
   push rbp

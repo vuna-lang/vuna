@@ -4222,14 +4222,6 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_namesAllDistinct:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Elab_x46_Dict_x46_labelCandName
-vuna_gv_Vunac_x46_Elab_x46_Dict_x46_labelCandName:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Elab_x46_Dict_x46_labelCandName
-.globl vuna_gv_Vunac_x46_Elab_x46_Dict_x46_labelCandFull
-vuna_gv_Vunac_x46_Elab_x46_Dict_x46_labelCandFull:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Elab_x46_Dict_x46_labelCandFull
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_labelCandTexts
 vuna_Vunac_x46_Elab_x46_Dict_x46_labelCandTexts:
   push rbp
@@ -5978,12 +5970,6 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_dictSolvedAt:
   add rsp, 8
   pop rbx
   ret
-.globl vuna_gv_Vunac_x46_Elab_x46_Dict_x46_dictSolvedAt
-vuna_gv_Vunac_x46_Elab_x46_Dict_x46_dictSolvedAt:
-  mov rdi, rsi
-  mov rsi, rdx
-  mov rdx, rcx
-  jmp vuna_Vunac_x46_Elab_x46_Dict_x46_dictSolvedAt
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_substDictTerm
 vuna_Vunac_x46_Elab_x46_Dict_x46_substDictTerm:
   push rbp
@@ -10953,10 +10939,6 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_finishInstanceSearch_lam810:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Elab_x46_Dict_x46_instMatchInst
-vuna_gv_Vunac_x46_Elab_x46_Dict_x46_instMatchInst:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Elab_x46_Dict_x46_instMatchInst
 .globl vuna_Vunac_x46_Elab_x46_Dict_x46_finishInstanceSearch
 vuna_Vunac_x46_Elab_x46_Dict_x46_finishInstanceSearch:
   push rbx

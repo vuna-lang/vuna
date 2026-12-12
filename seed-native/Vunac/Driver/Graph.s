@@ -138,10 +138,6 @@ vuna_Vunac_x46_Driver_x46_Graph_x46_sourceNodeOf:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Driver_x46_Graph_x46_sourceNodeOf
-vuna_gv_Vunac_x46_Driver_x46_Graph_x46_sourceNodeOf:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Driver_x46_Graph_x46_sourceNodeOf
 .globl vuna_Vunac_x46_Driver_x46_Graph_x46_sourceNodesOf
 vuna_Vunac_x46_Driver_x46_Graph_x46_sourceNodesOf:
   push rbp
@@ -290,11 +286,6 @@ vuna_Vunac_x46_Driver_x46_Graph_x46_ifaceDepKey:
   add rsp, 8
   pop rbx
   ret
-.globl vuna_gv_Vunac_x46_Driver_x46_Graph_x46_ifaceDepKey
-vuna_gv_Vunac_x46_Driver_x46_Graph_x46_ifaceDepKey:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Driver_x46_Graph_x46_ifaceDepKey
 .globl vuna_Vunac_x46_Driver_x46_Graph_x46_ifaceNodeOf
 vuna_Vunac_x46_Driver_x46_Graph_x46_ifaceNodeOf:
   push rbp
@@ -395,11 +386,6 @@ vuna_Vunac_x46_Driver_x46_Graph_x46_ifaceNodeOf:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Driver_x46_Graph_x46_ifaceNodeOf
-vuna_gv_Vunac_x46_Driver_x46_Graph_x46_ifaceNodeOf:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Driver_x46_Graph_x46_ifaceNodeOf
 .globl vuna_Vunac_x46_Driver_x46_Graph_x46_ifaceNodesOf
 vuna_Vunac_x46_Driver_x46_Graph_x46_ifaceNodesOf:
   push rbp
@@ -701,10 +687,6 @@ vuna_Vunac_x46_Driver_x46_Graph_x46_extKey:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Driver_x46_Graph_x46_extKey
-vuna_gv_Vunac_x46_Driver_x46_Graph_x46_extKey:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Driver_x46_Graph_x46_extKey
 .globl vuna_Vunac_x46_Driver_x46_Graph_x46_countExternal
 vuna_Vunac_x46_Driver_x46_Graph_x46_countExternal:
   push rbx
@@ -887,14 +869,6 @@ vuna_Vunac_x46_Driver_x46_Graph_x46_gnDeps:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Driver_x46_Graph_x46_gnKey
-vuna_gv_Vunac_x46_Driver_x46_Graph_x46_gnKey:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Driver_x46_Graph_x46_gnKey
-.globl vuna_gv_Vunac_x46_Driver_x46_Graph_x46_gnDeps
-vuna_gv_Vunac_x46_Driver_x46_Graph_x46_gnDeps:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Driver_x46_Graph_x46_gnDeps
 .globl vuna_Vunac_x46_Driver_x46_Graph_x46_graphLayers
 vuna_Vunac_x46_Driver_x46_Graph_x46_graphLayers:
   push rbp

@@ -2437,10 +2437,6 @@ vuna_Vunac_x46_Frontend_x46_Ast_x46_declTypeNames:
   add rsp, 8
   pop rbx
   ret
-.globl vuna_gv_Vunac_x46_Frontend_x46_Ast_x46_declTypeNames
-vuna_gv_Vunac_x46_Frontend_x46_Ast_x46_declTypeNames:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Frontend_x46_Ast_x46_declTypeNames
 .globl vuna_Vunac_x46_Frontend_x46_Ast_x46_typeNamesOf
 vuna_Vunac_x46_Frontend_x46_Ast_x46_typeNamesOf:
   push rbp
@@ -3303,10 +3299,6 @@ vuna_Vunac_x46_Frontend_x46_Ast_x46__declCtors:
   add rsp, 8
   pop rbx
   ret
-.globl vuna_gv_Vunac_x46_Frontend_x46_Ast_x46__declCtors
-vuna_gv_Vunac_x46_Frontend_x46_Ast_x46__declCtors:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Frontend_x46_Ast_x46__declCtors
 .globl vuna_Vunac_x46_Frontend_x46_Ast_x46_ctorsOf
 vuna_Vunac_x46_Frontend_x46_Ast_x46_ctorsOf:
   push rbp
@@ -3349,28 +3341,4 @@ vuna_Vunac_x46_Frontend_x46_Ast_x46_importName:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Frontend_x46_Ast_x46_ctorDisplayName
-vuna_gv_Vunac_x46_Frontend_x46_Ast_x46_ctorDisplayName:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Frontend_x46_Ast_x46_ctorDisplayName
-.globl vuna_gv_Vunac_x46_Frontend_x46_Ast_x46_classParamName
-vuna_gv_Vunac_x46_Frontend_x46_Ast_x46_classParamName:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Frontend_x46_Ast_x46_classParamName
-.globl vuna_gv_Vunac_x46_Frontend_x46_Ast_x46_ctorName
-vuna_gv_Vunac_x46_Frontend_x46_Ast_x46_ctorName:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Frontend_x46_Ast_x46_ctorName
-.globl vuna_gv_Vunac_x46_Frontend_x46_Ast_x46_importName
-vuna_gv_Vunac_x46_Frontend_x46_Ast_x46_importName:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Frontend_x46_Ast_x46_importName
-.globl vuna_gv_Vunac_x46_Frontend_x46_Ast_x46_classMethodName
-vuna_gv_Vunac_x46_Frontend_x46_Ast_x46_classMethodName:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Frontend_x46_Ast_x46_classMethodName
-.globl vuna_gv_Vunac_x46_Frontend_x46_Ast_x46_macroName
-vuna_gv_Vunac_x46_Frontend_x46_Ast_x46_macroName:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Frontend_x46_Ast_x46_macroName
 .section .note.GNU-stack,"",@progbits

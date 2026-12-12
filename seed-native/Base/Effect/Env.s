@@ -1741,13 +1741,6 @@ vuna_Base_x46_Effect_x46_Env_x46_handleEnvHostHost_lam81:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Base_x46_Effect_x46_Env_x46_envOpHIOHost
-vuna_gv_Base_x46_Effect_x46_Env_x46_envOpHIOHost:
-  mov rdi, rsi
-  mov rsi, rdx
-  mov rdx, rcx
-  mov rcx, r8
-  jmp vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost
 .globl vuna_Base_x46_Effect_x46_Env_x46_handleEnvHostHost_lam80
 vuna_Base_x46_Effect_x46_Env_x46_handleEnvHostHost_lam80:
   push rbp
@@ -1831,11 +1824,6 @@ vuna_Base_x46_Effect_x46_Env_x46_handleEnvHostHost:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Base_x46_Effect_x46_Env_x46_handleEnvHostHost
-vuna_gv_Base_x46_Effect_x46_Env_x46_handleEnvHostHost:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Base_x46_Effect_x46_Env_x46_handleEnvHostHost
 .globl vuna_Base_x46_Effect_x46_Env_x46_runEnvHost_lam84
 vuna_Base_x46_Effect_x46_Env_x46_runEnvHost_lam84:
   push rbp
@@ -1891,9 +1879,4 @@ vuna_Base_x46_Effect_x46_Env_x46_runEnvHost:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Base_x46_Effect_x46_Env_x46_envRealPath
-vuna_gv_Base_x46_Effect_x46_Env_x46_envRealPath:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Base_x46_Effect_x46_Env_x46_envRealPath
 .section .note.GNU-stack,"",@progbits

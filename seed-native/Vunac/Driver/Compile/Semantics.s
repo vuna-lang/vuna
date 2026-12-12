@@ -143,10 +143,6 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_depSemanticText:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_depSemanticText
-vuna_gv_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_depSemanticText:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_depSemanticText
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_manifestSemanticText
 vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_manifestSemanticText:
   push rbx

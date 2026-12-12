@@ -46,12 +46,4 @@ vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
-vuna_gv_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf:
-  mov rdi, rsi
-  jmp vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
-.globl vuna_gv_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
-vuna_gv_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf:
-  mov rdi, rsi
-  jmp vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
 .section .note.GNU-stack,"",@progbits

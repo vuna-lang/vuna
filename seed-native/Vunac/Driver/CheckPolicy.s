@@ -2415,8 +2415,4 @@ vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_checkSuppressed:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Driver_x46_CheckPolicy_x46_parseCheckSuppression
-vuna_gv_Vunac_x46_Driver_x46_CheckPolicy_x46_parseCheckSuppression:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_parseCheckSuppression
 .section .note.GNU-stack,"",@progbits
