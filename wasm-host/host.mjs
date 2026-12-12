@@ -370,11 +370,24 @@ export function createHost({ rootDir, env = {}, args = [], fs, sink }) {
     },
   };
 
+  const flush = () => {
+    for (const entry of open.values()) {
+      if (entry.kind !== "file" || !entry.dirty) continue;
+      try {
+        fs.writeFile(entry.absPath, entry.data.subarray(0, entry.size));
+        entry.dirty = false;
+      } catch {
+        // 进程退出路径：写失败没有可报告的通道，交给宿主 sink。
+      }
+    }
+  };
+
   return {
     imports,
     attach(mem) {
       memory = mem;
     },
+    flush,
   };
 }
 

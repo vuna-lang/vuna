@@ -424,6 +424,37 @@ firstExisting (path :: rest) =
     exists <- pathExistsFile path
     if exists then pure (Just path) else firstExisting rest
 
+-- | 转发给 wasm guest 的 env 键（runner 的 `--env`；不把宿主环境整体透传，
+--   保持 suite / bench 的 hermetic）。
+wasmGuestEnvKeys : List String
+wasmGuestEnvKeys =
+  [
+    "VUNA_LOG",
+    "VUNA_LOG_SCOPE",
+    "VUNA_LOG_FORMAT",
+    "VUNA_LOG_FILE",
+    "VUNA_OBS",
+    "VUNA_OBS_FILE",
+    "VUNA_OBS_DIR",
+    "VUNA_OBS_PROC",
+    "VUNA_OBS_MAX_BYTES",
+    "VUNA_OBS_SAMPLE",
+    "VUNA_OBS_INTERVAL"
+  ]
+
+wasmEnvArgs : Member n EnvOp r => Eff r (List String)
+wasmEnvArgs = wasmEnvArgsGo wasmGuestEnvKeys []
+
+wasmEnvArgsGo : Member n EnvOp r => List String -> List String -> Eff r (List String)
+wasmEnvArgsGo [] acc = pure (reverse acc)
+wasmEnvArgsGo (k :: rest) acc =
+  do
+    v <- envGetEnv k
+    if strLength v == 0 then
+      wasmEnvArgsGo rest acc
+    else
+      wasmEnvArgsGo rest ("${k}=${v}" :: ("--env" :: acc))
+
 -- | 内部：执行产物 —— wasm 目标跑 `node wasm-host/run.mjs <OUT>/main.wasm`（preopen 根是
 -- 进程 cwd，即包目录）；native 跑 `<OUT>/bin/<包名>`。产物或宿主缺失时打印
 -- 提示（先构建或去掉 `--no-build`）并返回 2。
@@ -436,7 +467,10 @@ execArtifact prefix targetName passthrough pkgDir name relOut absOut =
         do
           runner <- wasmRunner
           case runner of
-            Just r => childRunIn pkgDir $ append prefix $ append ["node", r, "${relOut}/main.wasm"] passthrough
+            Just r =>
+              do
+                envArgs <- wasmEnvArgs
+                childRunIn pkgDir $ append prefix $ append ["node", r, "${relOut}/main.wasm"] (append envArgs passthrough)
             Nothing => runError "wasm runner not found: set VUNA_WASM_RUNNER to wasm-host/run.mjs (Node is required for --target wasm)"
       else
         runError "wasm artifact not found: ${absOut}/main.wasm (build the package first, or drop --no-build)"

@@ -84,6 +84,7 @@ try {
     process.exitCode = 2;
   }
 }
+host.flush();
 const startMs = performance.now() - startT0;
 
 // bench 用：退出时报告线性内存大小与启动四段耗时（与 OCaml/native 的峰值口径分开记录）。
