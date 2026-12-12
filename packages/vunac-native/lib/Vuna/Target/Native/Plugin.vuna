@@ -28,9 +28,16 @@ import Base.Effect.Process as EffProcess
 import Base.Effect.CoreApi as EffTypes
 
 -- | 后端错误 → 诊断（插件侧构造，编译器只消费编码后的诊断）。
-nativeErrDiag : NativeErr -> Diagnostic
+-- 生成器不变量破坏走 ICE（`IC_`），目标/后端拒绝走 `CG_BackendRejected`。
+export nativeErrDiag : NativeErr -> Diagnostic
 nativeErrDiag NativeNoMain = cgMsg NoMain []
-nativeErrDiag err = diagNoLoc SevError PhCodegen CatCodegen "" (nativeErrText err)
+nativeErrDiag (NativeUnsupported msg) = cgMsg (BackendRejected msg) [msg]
+nativeErrDiag (NativeInternal msg) =
+  if startsWith "native codegen fuel exhausted" msg then
+    icFuelDiag Nothing "native codegen"
+  else
+    icInternalDiag Nothing ("native backend: " ++ msg)
+nativeErrDiag (NativeAt sp name err) = withContext sp name (nativeErrDiag err)
 
 -- | 入口行里在当前目标上不可用的内建效应（stdin / net）：产物能生成，但这些效应一旦
 -- 执行就 trap（不可用家族在 IR 校验阶段已被拒，这里是行级后备）。能力表与告警构造在
