@@ -9,10 +9,10 @@
 #
 # 断言（绝对时间跨机器不可比，增长率可比；线性路径比值 ≈2）：
 #   - `fmt --check` CPU：相邻档（N→2N）≤ 2.5（同 compiler-growth 的噪声余量）；
-#   - trace 的 lex / syntax：只作 N→4N 的窗口断言（≤ 8）。它们按 span 名聚合，
-#     包含整个 base 闭包的解析，而 M 个基础模块是固定成本；编译器自身运行时的
-#     16MB minor heap 在 2k→4k 还会跨过一次回收台阶，相邻档容易被固定成本与 GC
-#     台阶拉成假超线性。4x 窗口里线性 ≈4、n² ≈16，仍能稳定区分。
+#   - trace 的 lex / syntax：只作 8000→32000 的 4x 窗口断言（≤ 8）。它们按 span 名
+#     聚合、是墙钟，小档（2k→8k）会跨过一次 minor heap 回收台阶；固定成本与台阶把
+#     比值抬到 ~8，和 n² 分不开。台阶之上的 4x 窗口实测 ~3.8（线性 ≈4、n² ≈16），
+#     仍能稳定区分。
 # 可用 `VUNA_FRONTEND_MAX_RATIO_MILLI` / `VUNA_FRONTEND_MAX_OVERALL_MILLI` 覆盖。
 #
 # 计时口径是 **CPU**，不是墙钟：trace 里的 `totalUs` 是墙钟，`checks` 门禁 并发构建
@@ -166,8 +166,13 @@ report="$out/frontend-growth.txt"
 # 采样必须**按轮交错**：每轮依次跑 2000/4000/8000，再各档取多轮最小值。
 # 若先把一档的五次跑完再跑下一档，宿主降频 / 负载漂移只会压慢后测的大档，
 # 把相邻档比值拉成假超线性（本机实测 2000→4000 可到 3x，而原始 span 是线性的）。
+#
+# parse span 的硬门槛用 8000→32000：小档到 8000 之间还有一次 minor heap 回收台阶，
+# 台阶之上同形定义的比值才落回线性；32000 只采 parse，不采 fmt。
 ns="2000 4000 8000"
-for n in $ns; do
+parse_first=8000
+parse_last=32000
+for n in $ns $parse_last; do
   gen_probe "$n" "$probe/p$n.vuna"
   printf '%s\n' 999999999 >"$work/lex.$n"
   printf '%s\n' 999999999 >"$work/syn.$n"
@@ -185,16 +190,16 @@ EOF
     fmt_ms=$(one_fmt_ms "$f")
     update_min "$work/fmt.$n" "$fmt_ms"
   done
+  read -r lex syn <<EOF
+$(one_us "$probe/p$parse_last.vuna")
+EOF
+  update_min "$work/lex.$parse_last" "$lex"
+  update_min "$work/syn.$parse_last" "$syn"
   k=$((k + 1))
 done
 
 prev_n=0
 prev_fmt=0
-first_n=0
-first_lex=0
-first_syn=0
-last_lex=0
-last_syn=0
 for n in $ns; do
   lex=$(cat "$work/lex.$n")
   syn=$(cat "$work/syn.$n")
@@ -203,17 +208,12 @@ for n in $ns; do
   if [ "$prev_n" -gt 0 ]; then
     # parse span 的相邻档只用于诊断（见头注释）；硬门槛是下面的 4x 窗口与 fmt。
     check_ratio "fmt --check (n=$prev_n -> $n)" "$prev_fmt" "$fmt_ms" || exit 1
-  else
-    first_n=$n
-    first_lex=$lex
-    first_syn=$syn
   fi
   prev_n=$n
   prev_fmt=$fmt_ms
-  last_lex=$lex
-  last_syn=$syn
 done
-check_overall "parse.lex (n=$first_n -> $prev_n)" "$first_lex" "$last_lex" "$MAX_OVERALL_MILLI" || exit 1
-check_overall "parse.syntax (n=$first_n -> $prev_n)" "$first_syn" "$last_syn" "$MAX_OVERALL_MILLI" || exit 1
+printf 'n=%-5s lex=%sus syntax=%sus\n' "$parse_last" "$(cat "$work/lex.$parse_last")" "$(cat "$work/syn.$parse_last")" | tee -a "$report"
+check_overall "parse.lex (n=$parse_first -> $parse_last)" "$(cat "$work/lex.$parse_first")" "$(cat "$work/lex.$parse_last")" "$MAX_OVERALL_MILLI" || exit 1
+check_overall "parse.syntax (n=$parse_first -> $parse_last)" "$(cat "$work/syn.$parse_first")" "$(cat "$work/syn.$parse_last")" "$MAX_OVERALL_MILLI" || exit 1
 
 echo "frontend-growth: ok (fmt adjacent max $((MAX_RATIO_MILLI / 1000)).$((MAX_RATIO_MILLI % 1000 / 100))x, parse 4x window max $((MAX_OVERALL_MILLI / 1000))x, report in $report)"

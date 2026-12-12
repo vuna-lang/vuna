@@ -117,7 +117,7 @@ hello world）、`defs-{10,100,1000}`（单文件顶层定义数）、`mods-{10,
 | --- | --- |
 | `vunac-growth` | 单文件全量 `check`：500/1000/2000/4000 同形定义，相邻档 ≤2.3×（脚本上限 4000） |
 | `vunac-growth-incremental` | 包路径增量收尾：改一行后的第二次 `check`，1000/2000/4000/8000 每翻倍 ≤2.6–3.3× |
-| `vuna-frontend-growth` | `fmt --check` 的 CPU 相邻档 ≤2.5×；trace 的 `vuna.parse.*` 4x 窗口 ≤8× |
+| `vuna-frontend-growth` | `fmt --check` 的 CPU 相邻档 ≤2.5×；trace 的 `vuna.parse.*` 在 8000→32000 的 4x 窗口 ≤8× |
 | `vuna-resolve-chain-growth` | 单文件中缀链的 `vuna.resolve.warn` 分配字数，相邻档 ≤2.5× |
 | `vuna-container-growth` | HashMap / Queue / TreeMap / PriorityQueue / Sort 各三档，只测运行 CPU，相邻档 ≤3.0× |
 | `vuna-effect-machine-growth` | `frames`（100k/200k/400k，相邻档 ≤3.0× + 每档硬上限）与 `answer-row`（native 单档绝对上限） |
