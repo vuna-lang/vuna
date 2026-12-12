@@ -73,13 +73,13 @@ DEC-cost-no-sig）。分析粒度是 `(pkg, module, def)`，逐定义只比较 `
 [`Vuna.Cost.Table`](../../../packages/cost/lib/Vuna/Cost/Table.vuna) 收录 `Base.*` 的公开
 操作与内建原语，共 **100** 条；按来源分两类：
 
-- **类别 1（`SrcCached`，50 条）**：界可由源码结构推导，条目带 `(key, source)` 摘要。
+- **类别 1（`SrcCached`，47 条）**：界可由源码结构推导，条目带 `(key, source)` 摘要。
   重算必须与条目一致（`exact`），否则门禁失败。例：`List.length`、`List.append`、
   `ArrayCore.foldl`、`Queue.pushAll`。
-- **类别 2（`SrcMeasured`，50 条）**：界依赖源码最坏情况模型之外的事实。
-  - **带结构假设（38 条）**：假设进基线，改动即回归。闭合枚举
-    `Assumption` 与当前条数：`balanced-avl` 11、`expected-hash` 10、`output-size` 8、
-    `leftist-rank` 4、`amortized` 4、`divide-conquer` 1；
+- **类别 2（`SrcMeasured`，53 条）**：界依赖源码最坏情况模型之外的事实。
+  - **带结构假设（41 条）**：假设进基线，改动即回归。闭合枚举
+    `Assumption` 与当前条数：`balanced-avl` 11、`expected-hash` 10、`output-size` 10、
+    `leftist-rank` 4、`amortized` 4、`divide-conquer` 1、`non-empty-separator` 1；
   - **纯内建 / 表示层实测（12 条）**：不进入重算基线。
 
 没有进表、也不在 `unmodeled` 里的符号必须能被分析；`unmodeled` 当前 **66** 条，每条带
@@ -151,8 +151,8 @@ nix run .#vuna -- cost recompute [--format text|json] [--check FILE] [--write FI
 
 - `checks.vuna-cost-entries`、`checks.vuna-cost-table` 守覆盖、键解析与探针；
 - `checks.vuna-cost-recompute` 跑 `recompute --check`，基线
-  `checks/data/cost-recompute-baseline.txt` 当前 **88** 条（类别 1 的 50 条全 `exact`，
-  类别 2 带假设的 38 条全 `measured`）；
+  `checks/data/cost-recompute-baseline.txt` 当前 **88** 条（类别 1 的 47 条全 `exact`，
+  类别 2 带假设的 41 条全 `measured`）；
 - `--self-test` 把一条基线 key 降级成 `looser` 或追加缺失 key，要求门禁能失败。
 
 **差分回归**（nightly）：
