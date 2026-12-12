@@ -14,11 +14,47 @@ import Base.Data.List as List
 import Vuna.Ir.Model
 import Vuna.Ir.RuntimeContract
 import Vuna.Ir.Sym
+import Vuna.Target.Native.Abi
+import Vuna.Target.Native.Model
 import Vuna.Target.Native.Runtime
 import Vuna.Target.Native.Select
 import Test.Case
 import Test.Env
 import Test.Expect
+
+-- | @name runtime-table/trap-kinds
+export case_trap_kinds : Test.Case.TestFn
+case_trap_kinds = reportProblems trapProblems
+
+-- | TrapKind 编码/标签的闭合集合自检。
+trapProblems : List String
+trapProblems =
+  let
+    codes = map trapKindCode allValues
+    tags = map trapKindTag allValues
+    expectedCodes = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    wrappers = filter isTrapWrapper nativeRtFuncs
+    missing = filter missingReport wrappers
+  in append
+    (if codes == expectedCodes then [] else ["trapKindCode is not 0..N in declaration order"])
+    (append (append (if length (nubNames tags) == length tags then [] else ["trapKindTag has duplicates"]) (if length (filter (\t => strLength t == 0) tags) == 0 then [] else ["trapKindTag has an empty name"])) (map missingLabel missing))
+
+isTrapWrapper : NativeFunc -> Bool
+isTrapWrapper f = startsWith "rt_trap_" f.nfLabel || f.nfLabel == "rt_gc_trap_bad"
+
+missingReport : NativeFunc -> Bool
+missingReport f = not (mentionsReport f.nfBody)
+
+missingLabel : NativeFunc -> String
+missingLabel f = "trap entry ${f.nfLabel} does not call gc_trap_report"
+
+mentionsReport : List Instr -> Bool
+mentionsReport [] = False
+mentionsReport ((ICall label) :: rest) =
+  label == nativeRtLabel "gc_trap_report" || mentionsReport rest
+mentionsReport ((IJmp label) :: rest) =
+  label == nativeRtLabel "gc_trap_report" || mentionsReport rest
+mentionsReport (_ :: rest) = mentionsReport rest
 
 -- | @name runtime-table/problems
 export case_runtime_table_problems : Test.Case.TestFn

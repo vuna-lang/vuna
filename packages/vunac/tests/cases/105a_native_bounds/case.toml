@@ -20,4 +20,4 @@ exit = 0
 exec = ["$TMPDIR/out/bin/arr"]
 merge = true
 exit = 2
-out-equals = "vuna: runtime error: Invalid_argument(\"index out of bounds\")"
+out-contains = ["vuna: runtime error: Invalid_argument(\"index out of bounds\")", "site: array", "index=5", "length=2"]

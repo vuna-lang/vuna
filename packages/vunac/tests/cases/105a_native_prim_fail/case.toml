@@ -20,4 +20,4 @@ exit = 0
 exec = ["$TMPDIR/out/bin/traps"]
 merge = true
 exit = 2
-out-equals = "vuna: runtime error: boom"
+out-contains = ["vuna: runtime error: boom", "site: prim_fail"]
