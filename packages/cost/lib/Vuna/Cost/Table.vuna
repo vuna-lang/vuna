@@ -61,33 +61,43 @@ deriving (Eq, Show)
 listFormal : Int -> Formal
 listFormal i = Formal i (MetricDecl "Base.Data.List" "List" Elem)
 
+-- | 字符串参数。
 stringFormal : Int -> Formal
 stringFormal i = Formal i (MetricBuiltin "String" Bytes)
 
+-- | 数组参数。
 arrayFormal : Int -> Formal
 arrayFormal i = Formal i (MetricBuiltin "Array" Elem)
 
+-- | 哈希映射参数。
 hashMapFormal : Int -> Formal
 hashMapFormal i = Formal i (MetricDecl "Base.Container.HashMap" "HashMap" Elem)
 
+-- | 哈希集合参数。
 hashSetFormal : Int -> Formal
 hashSetFormal i = Formal i (MetricDecl "Base.Container.HashSet" "HashSet" Elem)
 
+-- | 有序映射参数。
 treeMapFormal : Int -> Formal
 treeMapFormal i = Formal i (MetricDecl "Base.Container.TreeMap" "TreeMap" Elem)
 
+-- | 有序集合参数。
 treeSetFormal : Int -> Formal
 treeSetFormal i = Formal i (MetricDecl "Base.Container.TreeSet" "TreeSet" Elem)
 
+-- | 队列参数。
 queueFormal : Int -> Formal
 queueFormal i = Formal i (MetricDecl "Base.Container.Queue" "Queue" Elem)
 
+-- | 优先队列参数。
 priorityQueueFormal : Int -> Formal
 priorityQueueFormal i = Formal i (MetricDecl "Base.Container.PriorityQueue" "PriorityQueue" Elem)
 
+-- | 计数量参数。
 countFormal : Int -> Formal
 countFormal i = Formal i (MetricBuiltin "Int" Units)
 
+-- | 回调参数。
 callbackFormal : Int -> Formal
 callbackFormal i = Formal i (MetricBuiltin "Function" Units)
 
