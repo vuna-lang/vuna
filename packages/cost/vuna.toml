@@ -13,6 +13,7 @@ vuna-json = "../json"
 [export]
 modules = [
   "Vuna.Cost",
+  "Vuna.Cost.Bound",
   "Vuna.Cost.Plugin",
   "Vuna.Cost.Spec",
 ]

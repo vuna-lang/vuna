@@ -1,0 +1,379 @@
+-- | 代价界（`Bound`）的规范化、偏序、乘法与稳定渲染。
+--
+-- 语义：`Bound = Top | Monos [Mono]`，一个界表示「若干单项式的最大值」，
+-- 空单项式列表表示 `O(1)`。单项式是 `Π s^e · (log s)^l`，系数丢弃；变量
+-- `s = (origin, metric)`，`origin` 由参数、迭代名或 fuel 给出，`metric` 是计量单位。
+-- 同一单项式内每个符号最多出现一次；指数与 log 幂次相加后合并。
+--
+-- 偏序按「每个单项式都被对面某个单项式支配」判定，支配是逐符号的：
+-- `e < e'` 时 log 因子被吸收；`e == e' >= 1` 比较 log 幂次；`e == e' == 0` 时
+-- log 的有无必须一致，否则不可比。`Top` 只与 `Top` 互达，且任何具体界都 `⪯ Top`。
+--
+-- 规范化是确定性的：单项式内符号按 `(origin, metric)` 排序，单项式按符号表字典序
+-- 排序、去重，再删除被支配项直到不动点。超过 64 个单项式时按同一顺序截断，并把
+-- 丢弃个数记录在 `Normalized` / `MulResult` 里（`cost.bound.truncated`）；截断不会
+-- 退化成 `Top`。
+--
+-- 渲染格式：`O(1)`、`O(n^2 log n + m)`；符号名 `Param 0/1/2` 记为 `n/m/k`，其余参数为
+-- `p<i>`，`Iter s` 直接用 `s`，`Fuel i` 记为 `fuel<i>`；非 `Elem` 单位追加 `@bytes` /
+-- `@nodes` / `@units`。`Top` 渲染为 `O(top)`。
+--
+-- 已知不完备：乘积累加与和式比较不可判定，`n·m` 对 `{n^2, m^2}` 会报不可比
+-- （两者双向都不 `⪯`）。log 的嵌套（`log log n`）不表示，出现时按上近似记为单个
+-- `log` 因子。
+module Vuna.Cost.Bound where
+
+import Base
+
+-- | 变量来源：参数位置、迭代名或 fuel 计数。
+export data Origin(..) : Type where
+  -- | 第 `i` 个参数。
+  Param : Int -> Origin
+  -- | 名字为 `s` 的迭代。
+  Iter : String -> Origin
+  -- | 第 `i` 个 fuel 计数。
+  Fuel : Int -> Origin
+deriving (Eq, Ord, Show)
+
+-- | 计量单位。
+export data Metric(..) : Type where
+  -- | 元素个数。
+  Elem : Metric
+  -- | 字节数。
+  Bytes : Metric
+  -- | 节点数。
+  Nodes : Metric
+  -- | 逻辑单位数。
+  Units : Metric
+deriving (Eq, Ord, Show)
+
+-- | 变量身份。
+export record Symbol(..) where
+  -- | 来源。
+  symbolOrigin : Origin
+  -- | 计量单位。
+  symbolMetric : Metric
+deriving (Eq, Ord, Show)
+
+-- | 一个符号的幂：`s^exponent · log(s)^logPower`。
+export record SymPower(..) where
+  -- | 符号。
+  powerSymbol : Symbol
+  -- | 指数（`>= 0`）。
+  powerExponent : Int
+  -- | log 幂次（`>= 0`；`1` 表示一个 `log` 因子）。
+  powerLog : Int
+deriving (Eq, Ord, Show)
+
+-- | 单项式：符号幂的乘积，规范化后符号唯一且有序。
+export record Mono(..) where
+  -- | 各符号的幂。
+  monoPowers : List SymPower
+
+-- | 代价界：`Top` 或单项式集合（语义为最大值）。
+export data Bound(..) : Type where
+  -- | 上界 `⊤`。
+  Top : Bound
+  -- | 单项式集合；空表示 `O(1)`。
+  Monos : List Mono -> Bound
+
+-- | 单项式上限。
+export monoCap : Int
+monoCap = 64
+
+-- | 截断计数的名字（观测与报告共用这一处文本）。
+export truncationCounter : String
+truncationCounter = "cost.bound.truncated"
+
+-- | 规范化的结果：界与被截断丢弃的单项式个数。
+export record Normalized(..) where
+  -- | 规范化后的界。
+  normalizedBound : Bound
+  -- | 因超过 `monoCap` 丢弃的单项式个数。
+  normalizedDropped : Int
+
+-- | 乘法的结果：界与截断累计。
+export record MulResult(..) where
+  -- | 乘积的规范化结果。
+  mulBound : Bound
+  -- | 整个乘法过程因截断丢弃的单项式个数。
+  mulDropped : Int
+
+-- | `O(1)`。
+export one : Bound
+one = Monos []
+
+-- | 单个变量 `s`（指数 1、无 log）。
+export atom : Symbol -> Bound
+atom symbol = Monos [Mono [SymPower symbol 1 0]]
+
+-- | 内部：把已按符号排序的幂表合并同类项。
+mergePowers : List SymPower -> List SymPower
+mergePowers [] = []
+mergePowers (p :: rest) = mergeOnto p rest
+
+-- | 内部：合并当前幂与后续同类项。
+mergeOnto : SymPower -> List SymPower -> List SymPower
+mergeOnto p [] = [p]
+mergeOnto p (q :: qs) =
+  if p.powerSymbol == q.powerSymbol then
+    mergeOnto
+      (SymPower p.powerSymbol (p.powerExponent + q.powerExponent) (p.powerLog + q.powerLog))
+      qs
+  else
+    p :: mergeOnto q qs
+
+-- | 内部：把一个单项式化成符号有序、唯一的形态。
+canonMono : Mono -> Mono
+canonMono (Mono powers) = Mono (mergePowers (sortBy (\a, b => a <= b) powers))
+
+-- | 内部：逐符号幂比较（`SymPower` 的派生 `Ord` 按符号、指数、log 幂次排序）。
+comparePowerLists : List SymPower -> List SymPower -> Ordering
+comparePowerLists [] [] = EQ
+comparePowerLists [] (_ :: _) = LT
+comparePowerLists (_ :: _) [] = GT
+comparePowerLists (p :: ps) (q :: qs) =
+  case compare p q of
+    EQ => comparePowerLists ps qs
+    other => other
+
+-- | 单项式次序：符号幂表字典序。
+export monoCompare : Mono -> Mono -> Ordering
+monoCompare (Mono a) (Mono b) = comparePowerLists a b
+
+-- | 内部：单项式 `<=`。
+monoLe : Mono -> Mono -> Bool
+monoLe a b =
+  case monoCompare a b of
+    GT => False
+    _ => True
+
+-- | 内部：逐符号幂相等。
+powerListsEq : List SymPower -> List SymPower -> Bool
+powerListsEq [] [] = True
+powerListsEq (p :: ps) (q :: qs) = p == q && powerListsEq ps qs
+powerListsEq _ _ = False
+
+-- | 单项式结构相等。
+export monoEq : Mono -> Mono -> Bool
+monoEq (Mono a) (Mono b) = powerListsEq a b
+
+-- | 内部：单项式列表结构相等。
+monosEq : List Mono -> List Mono -> Bool
+monosEq [] [] = True
+monosEq (x :: xs) (y :: ys) = monoEq x y && monosEq xs ys
+monosEq _ _ = False
+
+-- | 内部：单项式是否为空（常数 1）。
+emptyMono : Mono -> Bool
+emptyMono (Mono []) = True
+emptyMono (Mono (_ :: _)) = False
+
+-- | 内部：排序后去重。
+dedupeSorted : List Mono -> List Mono
+dedupeSorted [] = []
+dedupeSorted [x] = [x]
+dedupeSorted (x :: y :: rest) =
+  if monoEq x y then dedupeSorted (y :: rest) else x :: dedupeSorted (y :: rest)
+
+-- | 内部：两个幂次对的次序；返回 `Nothing` 表示不可比。
+pairLeq : Int -> Int -> Int -> Int -> Bool
+pairLeq e l e' l' =
+  if e < e' then
+    True
+  else if e > e' then
+    False
+  else if e > 0 then l <= l' else if l == 0 then l' == 0 else if l' == 0 then False else l <= l'
+
+-- | 内部：单符号支配：缺省符号的幂次对是 `(0, 0)`。
+powerLeq : SymPower -> SymPower -> Bool
+powerLeq p q = pairLeq p.powerExponent p.powerLog q.powerExponent q.powerLog
+
+-- | 内部：合并扫描两个有序幂表，逐符号比较。
+monoLeqPowers : List SymPower -> List SymPower -> Bool
+monoLeqPowers left right = monoLeqPowersGo (listLen left + listLen right + 1) left right
+
+-- | 内部：`monoLeqPowers` 的 fuel 实现。
+monoLeqPowersGo : Int -> List SymPower -> List SymPower -> Bool
+monoLeqPowersGo fuel left right =
+  if fuel <= 0 then
+    False
+  else
+    case (left, right) of
+      ([], []) => True
+      ([], q :: qs) => pairLeq 0 0 q.powerExponent q.powerLog && monoLeqPowersGo (fuel - 1) [] qs
+      (p :: ps, []) => pairLeq p.powerExponent p.powerLog 0 0 && monoLeqPowersGo (fuel - 1) ps []
+      (p :: ps, q :: qs) =>
+        case compare p.powerSymbol q.powerSymbol of
+          LT => pairLeq p.powerExponent p.powerLog 0 0 && monoLeqPowersGo (fuel - 1) ps (q :: qs)
+          GT => pairLeq 0 0 q.powerExponent q.powerLog && monoLeqPowersGo (fuel - 1) (p :: ps) qs
+          EQ => powerLeq p q && monoLeqPowersGo (fuel - 1) ps qs
+
+-- | 单项式支配：`a ⪯ b` 当且仅当每个符号的幂次对都满足 `⪯`。
+export monoLeq : Mono -> Mono -> Bool
+monoLeq (Mono a) (Mono b) = monoLeqPowers (sortBy (\x, y => x <= y) a) (sortBy (\x, y => x <= y) b)
+
+-- | 内部：`m` 是否未被同一集合里的其它单项式支配。
+undominated : Mono -> List Mono -> Bool
+undominated m [] = True
+undominated m (other :: rest) =
+  if monoEq m other then
+    undominated m rest
+  else if monoLeq m other then False else undominated m rest
+
+-- | 内部：删除被支配项直到不动点（每轮至少少一项，fuel 取初始长度足够）。
+pruneFix : List Mono -> List Mono
+pruneFix monos = pruneFixGo (listLen monos) monos
+
+-- | 内部：`pruneFix` 的 fuel 实现。
+pruneFixGo : Int -> List Mono -> List Mono
+pruneFixGo fuel monos =
+  if fuel <= 0 then
+    monos
+  else
+    let
+      kept = filter (\m => undominated m monos) monos
+    in if monosEq kept monos then monos else pruneFixGo (fuel - 1) kept
+
+-- | 内部：以 `Int` 计列表长度。
+listLen : List a -> Int
+listLen [] = 0
+listLen (_ :: rest) = 1 + listLen rest
+
+-- | 规范化并报告截断个数。
+export normalizeCounted : Bound -> Normalized
+normalizeCounted Top = Normalized Top 0
+normalizeCounted (Monos monos) =
+  let
+    canon = dedupeSorted (sortBy monoLe (map canonMono (filter (\m => not (emptyMono m)) monos)))
+    pruned = pruneFix canon
+    kept = take monoCap pruned
+    dropped = listLen pruned - listLen kept
+  in Normalized (Monos kept) dropped
+
+-- | 规范化；超过 `monoCap` 的部分按确定顺序截断。
+export normalize : Bound -> Bound
+normalize bound = (normalizeCounted bound).normalizedBound
+
+-- | 单项式个数；`Top` 记 0。
+export monomialCount : Bound -> Int
+monomialCount Top = 0
+monomialCount (Monos monos) = listLen monos
+
+-- | 偏序 `⪯`：`Top` 只与 `Top` 互达；具体界逐单项式被对面支配。
+--
+-- 空单项式列表是 `O(1)`，比较时按常数单项式 `{{}}` 参与（否则空表会因「每个成员」
+-- 空洞成立而与任何界可比）。
+export leq : Bound -> Bound -> Bool
+leq a b =
+  case (normalize a, normalize b) of
+    (Top, Top) => True
+    (Top, Monos _) => False
+    (Monos _, Top) => True
+    (Monos left, Monos right) =>
+      allMono (\x => anyMono (\y => monoLeq x y) (orderMonos right)) (orderMonos left)
+
+-- | 内部：比较语义把空表当成常数单项式；非空表原样返回。
+orderMonos : List Mono -> List Mono
+orderMonos [] = [Mono []]
+orderMonos monos = monos
+
+-- | 内部：乘法语义把空表当成乘法单位元 `{{}}`；非空表原样返回。
+mulMonos : List Mono -> List Mono
+mulMonos [] = [Mono []]
+mulMonos monos = monos
+
+-- | 内部：列表全称。
+allMono : (a -> Bool) -> List a -> Bool
+allMono _ [] = True
+allMono p (x :: rest) = p x && allMono p rest
+
+-- | 内部：列表存在。
+anyMono : (a -> Bool) -> List a -> Bool
+anyMono _ [] = False
+anyMono p (x :: rest) = p x || anyMono p rest
+
+-- | 规范化后结构相等。
+export eqUpToConst : Bound -> Bound -> Bool
+eqUpToConst a b =
+  case (normalize a, normalize b) of
+    (Top, Top) => True
+    (Monos left, Monos right) => monosEq left right
+    _ => False
+
+-- | 单项式乘法：拼接幂表后合并同类项。
+monoMul : Mono -> Mono -> Mono
+monoMul (Mono a) (Mono b) = canonMono (Mono (append a b))
+
+-- | 乘法并报告截断累计。
+export mulStats : Bound -> Bound -> MulResult
+mulStats a b =
+  let
+    na = normalizeCounted a
+    nb = normalizeCounted b
+  in case (na.normalizedBound, nb.normalizedBound) of
+    (Top, _) => MulResult Top (na.normalizedDropped + nb.normalizedDropped)
+    (_, Top) => MulResult Top (na.normalizedDropped + nb.normalizedDropped)
+    (Monos left, Monos right) =>
+      let
+        product = concatMap (\x => map (\y => monoMul x y) (mulMonos right)) (mulMonos left)
+        out = normalizeCounted (Monos product)
+      in MulResult
+        out.normalizedBound
+        (na.normalizedDropped + nb.normalizedDropped + out.normalizedDropped)
+
+-- | 乘法：单项式两两相乘、合并同类项、规范化。
+export mul : Bound -> Bound -> Bound
+mul a b = (mulStats a b).mulBound
+
+-- | 稳定渲染。
+export render : Bound -> String
+render bound =
+  case normalize bound of
+    Top => "O(top)"
+    Monos [] => "O(1)"
+    Monos monos => "O(${join " + " (map renderMono monos)})"
+
+-- | 内部：单项式渲染；空单项式（只会在未规范化输入里出现）渲染为 `1`。
+renderMono : Mono -> String
+renderMono (Mono []) = "1"
+renderMono (Mono powers) = join "*" (filter (\part => part /= "") (map renderPower powers))
+
+-- | 内部：`s^e log^l s` 的一段；指数 0 时只保留 log 因子。
+renderPower : SymPower -> String
+renderPower p =
+  let
+    base = renderSymbol p.powerSymbol
+    symbolPart =
+      case p.powerExponent of
+        0 => ""
+        1 => base
+        _ => "${base}^${show p.powerExponent}"
+    logPart =
+      case p.powerLog of
+        0 => ""
+        1 => "log ${base}"
+        _ => "log^${show p.powerLog} ${base}"
+  in case p.powerExponent of
+    0 => logPart
+    _ => if logPart == "" then symbolPart else "${symbolPart} ${logPart}"
+
+-- | 内部：符号的稳定文本。
+renderSymbol : Symbol -> String
+renderSymbol symbol = "${renderOrigin symbol.symbolOrigin}${renderMetric symbol.symbolMetric}"
+
+-- | 内部：来源名；前三个参数用 `n/m/k`。
+renderOrigin : Origin -> String
+renderOrigin (Param 0) = "n"
+renderOrigin (Param 1) = "m"
+renderOrigin (Param 2) = "k"
+renderOrigin (Param i) = "p${show i}"
+renderOrigin (Iter name) = name
+renderOrigin (Fuel i) = "fuel${show i}"
+
+-- | 内部：单位后缀；`Elem` 不写。
+renderMetric : Metric -> String
+renderMetric Elem = ""
+renderMetric Bytes = "@bytes"
+renderMetric Nodes = "@nodes"
+renderMetric Units = "@units"
