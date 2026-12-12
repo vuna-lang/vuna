@@ -26,7 +26,7 @@ span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个�
 | O9 | 采样覆盖**所有 domain**：每个 domain 一条样本环（按 `Domain.self_index` 注册到全局表，信号处理器不碰 `Domain.DLS`），`ITIMER_PROF` + `SIGPROF` 由内核投递到正在消耗 CPU 的 domain，`args.domain` 记录来源，停止时合并所有环 | 信号投递由内核调度，短窗口内不保证每个 domain 都命中；阻塞 I/O 的归因靠 span 墙钟，不靠采样 |
 | O10 | 内存观测 = `Gc` 计数器差（便宜、确定）+ 可选的 `Gc.Memprof` 分配栈（level 3）+ 进程 RSS / 峰值 RSS（`${VUNA_OBS_PROC}/self/status` 的 `VmRSS` / `VmHWM`） | 宿主 `Unix` 没有 `getrusage`；非 Linux / procfs 读不到时写 `vuna.mark.mem.rss.unavailable`，不伪造读数 |
 | O11 | **不提供 live 调试服务**：trace 只经离线工具消费——`summarize` / `validate` / `convert`（含 `--to cpuprofile`，供 Chrome DevTools 之类的外部工具打开） | 观测面只维护一条离线 trace 通道，不引入第二套调试协议 |
-| O12 | **native 后端实现 level 1–2 的叶子事件**（mark / counter / span，含 label 与嵌套；`obsSpan` 应用 thunk 并包住事件）、**CPU / 内存采样**（样本带沿 `rbp` 链展开的栈）与 **GC / RSS 读数**：CPU 走 `ITIMER_PROF` + SIGPROF，内存走分配钩子按字节数抽样，`sampleStop` 写 `heap.words` / `alloc.words` / `rss_bytes` / `peak_rss_bytes`；所有事件受 `VUNA_OBS_MAX_BYTES` 硬上限保护；wasm 仍是全 no-op 桩 | native 的 trace 走与 OCaml 同一 schema；每事件一次 `write`、关闭路径一次整数比较。栈帧是 PC 字符串（叶在前，返回地址已 `-1` 指回 `call`），用 `addr2line -e <bin> <pc>` 归因（静态产物保留符号）。wasm 的 span 只透传 thunk，不写事件 |
+| O12 | **native 后端实现 level 1–2 的叶子事件**（mark / counter / span，含 label 与嵌套；`obsSpan` 应用 thunk 并包住事件）、**CPU / 内存采样**（样本带沿 `rbp` 链展开的栈）与 **GC / RSS 读数**：CPU 走 `ITIMER_PROF` + SIGPROF，内存走分配钩子按字节数抽样，`sampleStop` 写 `heap.words` / `alloc.words` / `rss_bytes` / `peak_rss_bytes`；所有事件受 `VUNA_OBS_MAX_BYTES` 硬上限保护；wasm 的 **obs** 仍是全 no-op 桩（文本日志不受影响） | native 的 trace 走 `vuna-obs 1` schema；每事件一次 `write`、关闭路径一次整数比较。栈帧是 PC 字符串（叶在前，返回地址已 `-1` 指回 `call`），用 `addr2line -e <bin> <pc>` 归因（静态产物保留符号）。wasm 的 span 只透传 thunk，不写事件 |
 | O13 | `--obs` 系旗标由**运行时读原始 argv**；跨进程只认 env（`VUNA_OBS`）；文本日志只认 `VUNA_LOG*` env，没有 argv 开关 | ambient 配置是既定取舍（DEC-log-ambient）；子进程由 `vuna-dev obs run` 负责设 env |
 | O14 | 应用面库层放在生态包 `vuna-obs`（模块 `Obs`），**标准库不内置观测 API** | 标准库只留语言/运行时；运行时原语仍是契约，编译器用 `Vunac.Base.CompilerObs` 自带包装，不依赖生态包 |
 
@@ -175,9 +175,9 @@ span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个�
 
 ## 语言层 API
 
-### 隐藏原语（`Base.Intrinsics` / `Ir.RuntimeContract` / `Target.Ocaml.RuntimeSym` 三处对齐）
+### 隐藏原语（`Vunac.Base.Intrinsics` / `Ir.RuntimeContract` / `Vunac.Base.RuntimeSym` 三处对齐）
 
-| 名字 | 签名 | 语义（OCaml 运行时） |
+| 名字 | 签名 | 语义（各后端 runtime 一致；核心求值静默） |
 | --- | --- | --- |
 | `@vuna@log@on` | `Int -> String -> Bool` | 文本日志门控：级别 ≤ `VUNA_LOG` 阈值且 scope 通过 `VUNA_LOG_SCOPE` |
 | `@vuna@log@emit` | `Int -> String -> String -> Int` | `(level, scope, text)`：写一行 text/jsonl，返回 `0` |
@@ -215,8 +215,8 @@ span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个�
   `VmRSS` / `VmHWM`，读不到写 `vuna.mark.mem.rss.unavailable`）。
   所有事件都受 `VUNA_OBS_MAX_BYTES`（缺省 64 MiB）硬上限保护：超过后写一条
   `vuna.mark.obs.trace.truncated` 并停止继续写，采样槽数与单条栈深（16 帧）另有固定上限。
-- **wasm** 仍是全 no-op：`log@on` 恒 `False`、`log@emit` 恒 `0`，`span` / `spanLab` 应用
-  thunk 后返回结果，不写事件。
+- **wasm** 的 obs 仍是全 no-op：`span` / `spanLab` 应用 thunk 后返回结果，不写事件；
+  文本日志 `log@on` / `log@emit` 已按 `VUNA_LOG*` 实现（见 [logging.md](logging.md)）。
 
 隐藏原语的源码级放行按包归属（第一方包清单），不看模块名前缀。
 
@@ -260,9 +260,9 @@ obsSample     : String -> Int -> (Int -> a) -> a
 
 ## 成本纪律
 
-- 关闭路径：`dtp_obs_level` 在模块初始化时读入（多 domain 下不并发 `Lazy.force`——OCaml 的
-  lazy 不是线程安全的）；`dtp_obs_span` 关闭时只 `f 0`；`counter/mark` 关闭时直接 `0`。
-  都不分配、不读时钟、不碰文件。文本日志的关闭路径另算（一次整数比较，阈值在模块初始化时
+- 关闭路径：`obs_level` 首次读 env 并缓存（native 是一次 `.bss` 读取 + 整数比较）；
+  高阶 `obs_span_run` 关闭时只调 thunk；`counter/mark` 关闭时直接 `0`。
+  都不分配、不读时钟、不碰文件。文本日志的关闭路径另算（一次整数比较，阈值在首次门控时
   读入，见 [logging.md](logging.md)），不进 trace。
 - 打开时事件走 `Buffer`（256 事件或 `sampleStop` / `at_exit` flush），写失败只警告一次并降级
   丢事件（**不中止程序**、不改退出码）。
