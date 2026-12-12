@@ -4632,7 +4632,7 @@ vuna_Vunac_x46_Elab_x46_Class_x46_keepOutBanned:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-48]
   mov rdx, [rbp-16]
-  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9440
+  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9444
   test rax, rax
   je .L258
   mov rax, [rbp-16]
@@ -17612,7 +17612,7 @@ vuna_Vunac_x46_Elab_x46_Class_x46_defTypeOfTbl:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-24]
   mov rdx, [rbp-16]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9429
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9433
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -17985,7 +17985,7 @@ vuna_Vunac_x46_Elab_x46_Class_x46_instanceDefsOf:
   mov qword ptr [rbp-56], rax
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-40]
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9411
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9415
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-24]
   call vuna_Vunac_x46_Elab_x46_Types_x46_ecDefTbl
@@ -18145,7 +18145,7 @@ vuna_Vunac_x46_Elab_x46_Class_x46_extraDefsGo:
   mov rdi, [rbp-88]
   mov rsi, [rbp-96]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9440
+  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9444
   test rax, rax
   je .L873
   mov rax, [rbp-16]
@@ -24419,7 +24419,7 @@ vuna_Vunac_x46_Elab_x46_Class_x46_elabInstanceBodiesGo_lam1076:
   mov qword ptr [rbp-112], 0
   mov rdx, rax
   mov qword ptr [rbp-120], 0
-  call vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9409
+  call vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9413
   mov qword ptr [rbp-128], rax
   mov rdi, [rbp-96]
   mov qword ptr [rbp-96], 0

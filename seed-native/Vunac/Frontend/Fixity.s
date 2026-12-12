@@ -470,7 +470,7 @@ vuna_Vunac_x46_Frontend_x46_Fixity_x46_checkUniqueFixitiesGo:
   mov qword ptr [rbp-192], 0
   mov rdx, rax
   mov qword ptr [rbp-200], 0
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9429
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9433
   mov qword ptr [rbp-208], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -572,7 +572,7 @@ vuna_Vunac_x46_Frontend_x46_Fixity_x46_checkUniqueFixitiesGo:
   mov rdx, [rbp-344]
   mov rcx, rax
   mov qword ptr [rbp-352], 0
-  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9439
+  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9443
   mov qword ptr [rbp-360], rax
   mov rdi, [rbp-312]
   mov qword ptr [rbp-312], 0
@@ -659,7 +659,7 @@ vuna_Vunac_x46_Frontend_x46_Fixity_x46_checkUniqueFixities:
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-32]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9411
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9415
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-24]
   mov rsi, rax

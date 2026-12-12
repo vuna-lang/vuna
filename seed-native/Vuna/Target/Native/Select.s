@@ -7510,7 +7510,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Select_x46_dropRedundantTests:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-336]
   mov rdx, [rbp-16]
-  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9440
+  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9444
   mov qword ptr [rbp-472], rax
   mov rdi, rax
   mov qword ptr [rbp-472], 0
@@ -9026,7 +9026,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Select_x46_dropUnreachableGo:
   mov rsi, rax
   mov qword ptr [rbp-88], 0
   mov rdx, [rbp-24]
-  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9440
+  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9444
   mov qword ptr [rbp-96], rax
   mov rdi, rax
   call vuna_Core_x46_not
@@ -9326,7 +9326,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Select_x46_addJumpTarget:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9439
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9443
   .L865:
   cmp rbx, 19
   jne .L867
@@ -9351,7 +9351,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Select_x46_addJumpTarget:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9439
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9443
   .L867:
   cmp rbx, 38
   jne .L869
@@ -9376,7 +9376,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Select_x46_addJumpTarget:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9439
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9443
   .L869:
   cmp rbx, 36
   jne .L871
@@ -9400,7 +9400,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Select_x46_addJumpTarget:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9439
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9443
   .L871:
   mov rax, [rbp-24]
   .L872:
