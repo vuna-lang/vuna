@@ -119,4 +119,26 @@ if ! diff -r "$work/cache3" "$work/nocache3" >"$work/cache3.diff"; then
   exit 1
 fi
 
-echo "ir-module-audit: ok（$n 个模块一致，无跨模块 SCC；native 文本一致；ir-unit 缓存一致）" >&2
+# native 模块产码缓存：冷 / 暖 / 关闭三条路径必须逐字节一致。
+pack_to "$work/native-cache1" >"$work/native-cache1.log" 2>&1 || {
+  cat "$work/native-cache1.log" >&2
+  echo "ir-module-audit: native 缓存冷构建失败" >&2
+  exit 1
+}
+pack_to "$work/native-cache2" >"$work/native-cache2.log" 2>&1 || {
+  cat "$work/native-cache2.log" >&2
+  echo "ir-module-audit: native 缓存暖构建失败" >&2
+  exit 1
+}
+pack_to "$work/native-full" env VUNA_NATIVE_UNIT_CACHE=0 >"$work/native-full.log" 2>&1 || {
+  cat "$work/native-full.log" >&2
+  echo "ir-module-audit: native 不缓存构建失败" >&2
+  exit 1
+}
+if ! diff -r "$work/native-cache1" "$work/native-cache2" >"$work/native-cache.diff" || ! diff -r "$work/native-cache2" "$work/native-full" >>"$work/native-cache.diff"; then
+  cat "$work/native-cache.diff" >&2
+  echo "ir-module-audit: native 模块缓存产物与不缓存路径不一致" >&2
+  exit 1
+fi
+
+echo "ir-module-audit: ok（$n 个模块一致，无跨模块 SCC；native 文本一致；ir-unit / native-unit 缓存一致）" >&2

@@ -38,7 +38,7 @@ compileTestWrapper ctx entry outDir name =
             ErrC e => pure (ErrC e)
             OkC irProgram =>
               do
-                r <- runNativeBackend Opt2 irProgram False outDir
+                r <- runNativeBackend Opt2 ctx irProgram False outDir
                 case r of
                   ErrC e => pure (ErrC e)
                   OkC files =>

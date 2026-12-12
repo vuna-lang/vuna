@@ -56,6 +56,14 @@ irDirOf stateDir = "${stateDir}/ir"
 export pkgIrDirOf : String -> String -> String
 pkgIrDirOf stateDir pkgKey = "${irDirOf stateDir}/${pkgKey}"
 
+-- | native 模块产物根目录。
+export nativeDirOf : String -> String
+nativeDirOf stateDir = "${stateDir}/native"
+
+-- | 某个包的 native 模块产物目录。
+export pkgNativeDirOf : String -> String -> String
+pkgNativeDirOf stateDir pkgKey = "${nativeDirOf stateDir}/${pkgKey}"
+
 -- | 递归建目录（`fsMakeDir` 只建一层）；fuel 用路径长度上界守卫。
 export ensureDirEff : Member nFs FsOp r => Int -> String -> Eff r Int
 ensureDirEff fuel path =

@@ -381,11 +381,21 @@ export record NativeClosure(..) where
   ncCode : String
   ncArity : Int
 
+-- | 一个待写回的模块单元（缓存 miss 的 codegen 结果）。
+export record NativeUnitWrite(..) where
+  nuwModule : String
+  nuwKey : String
+  nuwClosures : List NativeClosure
+  nuwRefs : List String
+  nuwRuntimeFuncs : List NativeFunc
+
 -- | 一个 native 程序（渲染前的结构）。
 --   `npFuncs` 的顺序固定：runtime 函数 → 用户函数（按生成顺序）→ `_start`；
 --   `npModuleLits` / `npModuleFloats` 是每个模块自己的字符串 / 浮点字面量池
 --   （`.Llit_<n>` / `.Lflt_<n>` 是文件局部标签，所以池按模块切分，新增字面量不会
 --   重编号其它模块）。
+--   `npCachedModuleTexts` 是命中的模块 `.s` 原文（渲染时直接使用，不再按 funcs 生成）；
+--   `npUnitWrites` 是本次 miss 的模块产物，供调用方写回缓存。
 export record NativeProgram(..) where
   npRodata : List NativeRodata
   npBss : List NativeBss
@@ -393,6 +403,10 @@ export record NativeProgram(..) where
   npFuncs : List NativeFunc
   npModuleLits : List (List String, List NativeStrLit)
   npModuleFloats : List (List String, List NativeFloatLit)
+  npCachedModuleTexts : List (String, String)
+  npCachedRefs : List String
+  npCachedRuntimeLines : List (List String)
+  npUnitWrites : List NativeUnitWrite
 
 export data NativeOutcome(..) : Type where
   NativeOk : NativeProgram -> NativeOutcome

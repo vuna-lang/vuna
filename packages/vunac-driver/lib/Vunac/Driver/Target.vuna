@@ -18,14 +18,17 @@ import Vunac.Base.Check
 import Vunac.Base.Diagnostic
 import Vunac.Base.ErrorCatalog.Codegen
 import Vunac.Base.Diagnostic.Codec
+import Vunac.Base.Walk
 import Vunac.Driver.Compile
 import Vunac.Driver.Compile.IrStore
+import Vunac.Driver.Compile.NativeStore
 import Vunac.Driver.Dt.Check
 import Vunac.Driver.Dt.Load
 import Vunac.Core.Term
 import Vunac.Elab.Types
 import Vunac.Frontend.Packages.Pkg
 import Vunac.Loader.ClosureGraph
+import Vunac.Loader.CompilerId
 import Vunac.Lowering.Program
 import Vuna.Ir.Codec
 import Vuna.Ir.Model
@@ -36,6 +39,7 @@ import Vuna.Target.Native.Model as NativeModel
 import Vuna.Target.Native.Module as NativeModule
 import Vuna.Target.Native.Render as NativeRender
 import Vuna.Target.Native.Plugin as NativePlugin
+import Vuna.Target.Native.UnitCache
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
@@ -104,7 +108,7 @@ compileBackendWithObs level ctx target entry printResult outDir forceObs =
           lowered <- lowerProgramForCodegenEff ctx pkg.checkedProgram.dtProgDatas pkg.checkedProgram.dtProgDefs pkg.checkedProgram.dtProgGlobals
           case lowered of
             ErrC e => pure (ErrC e)
-            OkC program => dispatch level target (forceObsProgram forceObs program) printResult outDir
+            OkC program => dispatch level ctx target (forceObsProgram forceObs program) printResult outDir
 
 -- | codegen 的 lowering 入口：默认模块级装配，`useWhole` 保留整程序单单元路径作对拍开关。
 export lowerProgramForCodegen : Bool -> List DtData -> List DtDef -> List (String, Term) -> Check IrProgram
@@ -199,10 +203,10 @@ forceObsProgram : Bool -> IrProgram -> IrProgram
 forceObsProgram False p = p
 forceObsProgram True p = { p | irProgShared = { p.irProgShared | irSharedObsSites = True } }
 
-dispatch : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PassTable.OptLevel -> String -> IrProgram -> Bool -> String -> Eff r (Check (List String, List Diagnostic))
-dispatch level "native" program printResult outDir =
-  runNativeBackend level program printResult outDir
-dispatch _level target program printResult outDir =
+dispatch : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PassTable.OptLevel -> PackageContext -> String -> IrProgram -> Bool -> String -> Eff r (Check (List String, List Diagnostic))
+dispatch level ctx "native" program printResult outDir =
+  runNativeBackend level ctx program printResult outDir
+dispatch _level _ctx target program printResult outDir =
   let
     -- 表达式级位置标注只服务旧 OCaml split codegen；其余目标在能力校验与编码前剥掉。
     program0 = stripLocProgram program
@@ -218,13 +222,13 @@ dispatch _level target program printResult outDir =
 -- | native 内建：直接在进程内跑后端，不再编码 IR / 起插件进程。
 -- 与插件同一实现（`Module.buildWith` + `Render.renderFiles`），`VUNA_STAGE_CHECK=all`
 -- 的逐步校验语义保留。统一在这里剥位置标注并做目标能力校验，CLI 与测试入口共用。
-export runNativeBackend : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PassTable.OptLevel -> IrProgram -> Bool -> String -> Eff r (Check (List String, List Diagnostic))
-runNativeBackend level program printResult outDir =
+export runNativeBackend : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PassTable.OptLevel -> PackageContext -> IrProgram -> Bool -> String -> Eff r (Check (List String, List Diagnostic))
+runNativeBackend level ctx program printResult outDir =
   let
     program0 = stripLocProgram program
   in case validateTarget "native" program0.irProgUnit of
     ErrC e => pure (ErrC e)
-    OkC _ => emitNativeProgram level program0 printResult outDir
+    OkC _ => emitNativeProgram level ctx program0 printResult outDir
 
 -- | native 后端错误 → 结构化诊断：ICE 走 `IC_`，目标/后端拒绝走 `CG_BackendRejected`；
 --   失败点有定义 span 时补主位置与 `in \`<name>\`` 上下文。
@@ -245,21 +249,64 @@ nativeErrDiag err =
     Nothing => base
     Just (sp, name) => withContext sp name base
 
-emitNativeProgram : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PassTable.OptLevel -> IrProgram -> Bool -> String -> Eff r (Check (List String, List Diagnostic))
-emitNativeProgram level program printResult outDir =
+emitNativeProgram : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PassTable.OptLevel -> PackageContext -> IrProgram -> Bool -> String -> Eff r (Check (List String, List Diagnostic))
+emitNativeProgram level ctx program printResult outDir =
   do
     stage <- envGetEnv "VUNA_STAGE_CHECK"
+    cacheSwitch <- envGetEnv "VUNA_NATIVE_UNIT_CACHE"
+    identity <- cacheTagEff
     let
-      fullChecks = stage == "all"
-    in case NativeModule.buildWithLevel level fullChecks program printResult of
-      NativeModel.NativeRejected err => pure $ ErrC $ nativeErrDiag err
-      NativeModel.NativeOk mod =>
-        let
-          files = NativeRender.renderFiles mod
-        in do
-          _ <- keepPluginIr outDir "native" program
-          _ <- writeNativeFiles outDir files
-          pure (OkC (map firstOf files, NativePlugin.entryCapabilityWarnings "native" program))
+      useCache = cacheSwitch /= "0"
+    in do
+      mods <- if useCache then ifaceModsWithoutClockEff ctx else pure []
+      cached <- if useCache then readNativeCachesEff ctx mods else pure []
+      let
+        fullChecks = stage == "all"
+        salt = "${identity}|${strFromInt (optLevelToInt level)}"
+      in case NativeModule.buildWithLevelCache level fullChecks salt cached program printResult of
+        NativeModel.NativeRejected err => pure $ ErrC $ nativeErrDiag err
+        NativeModel.NativeOk mod =>
+          let
+            files = NativeRender.renderFiles mod
+          in do
+            _ <- keepPluginIr outDir "native" program
+            _ <- writeNativeFiles outDir files
+            _ <- writeNativeCachesEff ctx mods files mod.npUnitWrites
+            pure (OkC (map firstOf files, NativePlugin.entryCapabilityWarnings "native" program))
+
+-- | 读闭包内所有模块的 native 产物；缺失 / 过期 / 损坏的模块直接跳过（build 时再算）。
+readNativeCachesEff : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> List ClosureMod -> Eff r (List (String, NativeUnitCache))
+readNativeCachesEff ctx mods = mapMaybeEff (readNativeCacheOne ctx) mods
+
+-- | 读一个模块的 native 产物；缺失 / 损坏按没命中处理。
+readNativeCacheOne : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> ClosureMod -> Eff r (Maybe (String, NativeUnitCache))
+readNativeCacheOne ctx m =
+  do
+    c <- readNativeUnitEff ctx m
+    pure (
+        case c of
+          Just u => Just (m.cmName, u)
+          Nothing => Nothing
+      )
+
+-- | 写回本次 miss 的模块产物；文本从本次渲染结果里按模块 key 取。
+writeNativeCachesEff : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> List ClosureMod -> List (String, String) -> List NativeUnitWrite -> Eff r Int
+writeNativeCachesEff _ _ _ [] = pure 0
+writeNativeCachesEff ctx mods files (w :: rest) =
+  case findModByName w.nuwModule mods of
+    Nothing => writeNativeCachesEff ctx mods files rest
+    Just m =>
+      case lookupPair (nativeFileOfKey w.nuwModule) files of
+        Nothing => writeNativeCachesEff ctx mods files rest
+        Just text =>
+          do
+            let runtimeLines = concatMap NativeRender.renderFunc w.nuwRuntimeFuncs
+            _ <-
+              writeNativeUnitEff
+                ctx
+                m
+                (NativeUnitCache w.nuwKey text w.nuwClosures w.nuwRefs runtimeLines)
+            writeNativeCachesEff ctx mods files rest
 
 -- | `VUNA_KEEP_PLUGIN_IR` 非空时把载荷落盘（`.vuna-ir-<target>`）：native 已内建、不再编码，
 -- 但编码路径本身仍是 GC 敏感的回归面（#296），调试与稳定性探针都要能重放同一份载荷。
