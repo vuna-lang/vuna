@@ -226,6 +226,25 @@ runNativeBackend level program printResult outDir =
     ErrC e => pure (ErrC e)
     OkC _ => emitNativeProgram level program0 printResult outDir
 
+-- | native 后端错误 → 结构化诊断：ICE 走 `IC_`，目标/后端拒绝走 `CG_BackendRejected`；
+--   失败点有定义 span 时补主位置与 `in \`<name>\`` 上下文。
+export nativeErrDiag : NativeModel.NativeErr -> Diagnostic
+nativeErrDiag err =
+  let
+    base =
+      case err of
+        NativeModel.NativeNoMain => cgMsg NoMain []
+        NativeModel.NativeUnsupported msg => cgMsg (BackendRejected msg) [msg]
+        NativeModel.NativeInternal msg =>
+          if startsWith "native codegen fuel exhausted" msg then
+            icFuelDiag Nothing "native codegen"
+          else
+            icInternalDiag Nothing ("native backend: " ++ msg)
+        NativeModel.NativeAt _ _ inner => nativeErrDiag inner
+  in case NativeModel.nativeErrSite err of
+    Nothing => base
+    Just (sp, name) => withContext sp name base
+
 emitNativeProgram : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PassTable.OptLevel -> IrProgram -> Bool -> String -> Eff r (Check (List String, List Diagnostic))
 emitNativeProgram level program printResult outDir =
   do
@@ -233,8 +252,7 @@ emitNativeProgram level program printResult outDir =
     let
       fullChecks = stage == "all"
     in case NativeModule.buildWithLevel level fullChecks program printResult of
-      NativeModel.NativeRejected NativeModel.NativeNoMain => pure $ ErrC $ cgMsg NoMain []
-      NativeModel.NativeRejected err => pure $ ErrC $ diagNoLoc SevError PhCodegen CatCodegen "" $ NativeModel.nativeErrText err
+      NativeModel.NativeRejected err => pure $ ErrC $ nativeErrDiag err
       NativeModel.NativeOk mod =>
         let
           files = NativeRender.renderFiles mod

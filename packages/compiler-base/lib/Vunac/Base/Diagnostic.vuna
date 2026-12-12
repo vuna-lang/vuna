@@ -637,15 +637,30 @@ markInternal fn invariant d =
 
 -- | 内部：燃料耗尽（`phase` = 阶段/函数名）。
 export icFuel : String -> Check a
-icFuel phase =
-  ErrC
+icFuel phase = ErrC (icFuelDiag Nothing phase)
+
+-- | 燃料耗尽诊断（可选源码位置）；后端把能定位到定义的 ICE 交给驱动。
+export icFuelDiag : Maybe Span -> String -> Diagnostic
+icFuelDiag sp phase =
+  attachSpan
+    sp
     (markInternal "fuel" phase (diagNoLoc SevError PhInternal CatInternal (icCode (FuelExhausted phase)) "${phase} ran out of fuel (compiler invariant: the phase must make progress)"))
 
 -- | 内部：不变量违例。
 export icInternal : String -> Check a
-icInternal what =
-  ErrC
+icInternal what = ErrC (icInternalDiag Nothing what)
+
+-- | 不变量违例诊断（可选源码位置）。
+export icInternalDiag : Maybe Span -> String -> Diagnostic
+icInternalDiag sp what =
+  attachSpan
+    sp
     (markInternal "invariant" what (diagNoLoc SevError PhInternal CatInternal (icCode (InvariantViolated what)) "internal invariant violated: ${what}"))
+
+-- | 内部错误附加可选主 span；有 span 时清掉「无位置」理由。
+attachSpan : Maybe Span -> Diagnostic -> Diagnostic
+attachSpan Nothing d = d
+attachSpan (Just sp) d = withLabel (Label (Just sp) "" LabelPrimary Nothing) d
 
 -- | 在 `Check` 的 ErrC 载荷上做变换（保留 OkC 与错误语义）。
 export onErrDiag : (Diagnostic -> Diagnostic) -> Check a -> Check a

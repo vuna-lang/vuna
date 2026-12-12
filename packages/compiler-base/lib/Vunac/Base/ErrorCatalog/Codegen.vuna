@@ -30,6 +30,7 @@ export data CgError(..) : Nat -> Type where
   TypeLevelBindingRuntime : String -> CgError 1
   TypeLevelNameRuntime : String -> CgError 1
   UnsolvedMetavarRuntime : String -> CgError 1
+  BackendRejected : String -> CgError 1
   -- arity 2
   RuntimeSymbolUnsupported : String -> String -> CgError 2
 
@@ -49,6 +50,7 @@ data CgCode : Type where
   CG_TypeLevelBindingRuntime : CgCode
   CG_TypeLevelNameRuntime : CgCode
   CG_UnsolvedMetavarRuntime : CgCode
+  CG_BackendRejected : CgCode
   CG_RuntimeSymbolUnsupported : CgCode
 deriving (Show, Enumerate)
 
@@ -71,6 +73,7 @@ cgCodeOf (RecursiveValueDefinition _) = CG_RecursiveValueDefinition
 cgCodeOf (TypeLevelBindingRuntime _) = CG_TypeLevelBindingRuntime
 cgCodeOf (TypeLevelNameRuntime _) = CG_TypeLevelNameRuntime
 cgCodeOf (UnsolvedMetavarRuntime _) = CG_UnsolvedMetavarRuntime
+cgCodeOf (BackendRejected _) = CG_BackendRejected
 cgCodeOf (RuntimeSymbolUnsupported _ _) = CG_RuntimeSymbolUnsupported
 
 -- | 诊断码派生：cgCode。
@@ -95,6 +98,7 @@ cgTemplate CG_RecursiveValueDefinition =
 cgTemplate CG_TypeLevelBindingRuntime = "type-level binding <0> is used at runtime"
 cgTemplate CG_TypeLevelNameRuntime = "type-level name <0> is used at runtime"
 cgTemplate CG_UnsolvedMetavarRuntime = "unsolved metavariable in runtime code<0>"
+cgTemplate CG_BackendRejected = "<0>"
 cgTemplate CG_RuntimeSymbolUnsupported = "runtime symbol <1> is not supported by this target (<0>)"
 
 -- | 目录中文说明：按码给出（`explain` / `--lang zh` / `gen-errors` 共用）。
@@ -111,6 +115,7 @@ cgDesc CG_RecursiveValueDefinition = "递归组中的零参值定义无法安全
 cgDesc CG_TypeLevelBindingRuntime = "类型级绑定出现在运行时"
 cgDesc CG_TypeLevelNameRuntime = "类型级名字出现在运行时"
 cgDesc CG_UnsolvedMetavarRuntime = "运行时代码中存在未解元变量"
+cgDesc CG_BackendRejected = "后端拒绝生成该程序（目标能力或后端不变式）"
 cgDesc CG_RuntimeSymbolUnsupported = "运行时符号在该目标上不可用"
 
 export record CgEntry(..) where
