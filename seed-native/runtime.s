@@ -18867,7 +18867,7 @@ rt_gc_grow_mark_w:
   push r12
   push r13
   mov rax, rdi
-  mov r9, 32
+  mov r9, 33
   imul r9
   lea r13, [rip + rt_gc_wmark]
   add r13, rax
@@ -21253,6 +21253,10 @@ rt_gc_try_par:
   and r11, -16
   cmp r11, 16
   jb .Lgc_tp_ret
+  mov r10, r11
+  sub r10, 1
+  test r11, r10
+  jnz .Lgc_tp_ret
   mov rdx, rax
   add rdx, r11
   cmp rdx, r9
