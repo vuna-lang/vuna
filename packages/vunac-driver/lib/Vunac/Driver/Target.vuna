@@ -19,11 +19,13 @@ import Vunac.Base.Diagnostic
 import Vunac.Base.ErrorCatalog.Codegen
 import Vunac.Base.Diagnostic.Codec
 import Vunac.Driver.Compile
+import Vunac.Driver.Compile.IrStore
 import Vunac.Driver.Dt.Check
 import Vunac.Driver.Dt.Load
 import Vunac.Core.Term
 import Vunac.Elab.Types
 import Vunac.Frontend.Packages.Pkg
+import Vunac.Loader.ClosureGraph
 import Vunac.Lowering.Program
 import Vuna.Ir.Codec
 import Vuna.Ir.Model
@@ -98,10 +100,8 @@ compileBackendWithObs level ctx target entry printResult outDir forceObs =
       ErrC e => pure (ErrC e)
       OkC pair =>
         do
-          assembly <- envGetEnv "VUNA_IR_ASSEMBLY"
-          let
-            pkg = secondOf pair
-            lowered = lowerProgramForCodegen (assembly == "0") pkg.checkedProgram.dtProgDatas pkg.checkedProgram.dtProgDefs pkg.checkedProgram.dtProgGlobals
+          let pkg = secondOf pair
+          lowered <- lowerProgramForCodegenEff ctx pkg.checkedProgram.dtProgDatas pkg.checkedProgram.dtProgDefs pkg.checkedProgram.dtProgGlobals
           case lowered of
             ErrC e => pure (ErrC e)
             OkC program => dispatch level target (forceObsProgram forceObs program) printResult outDir
@@ -111,6 +111,89 @@ export lowerProgramForCodegen : Bool -> List DtData -> List DtDef -> List (Strin
 lowerProgramForCodegen True datas defs globals = lowerProgramCheckedOf datas defs globals
 lowerProgramForCodegen False datas defs globals =
   Vunac.Base.Check.bind (mkLwEnv datas defs globals "") (\env => lowerModulesProgramOf env)
+
+-- | codegen 的 Eff 入口：读装配 / 缓存开关；`VUNA_IR_CACHE=1` 时启用模块 `IrUnit` 复用。
+export lowerProgramForCodegenEff : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> List DtData -> List DtDef -> List (String, Term) -> Eff r (Check IrProgram)
+lowerProgramForCodegenEff ctx datas defs globals =
+  do
+    assembly <- envGetEnv "VUNA_IR_ASSEMBLY"
+    if assembly == "0" then
+      pure (lowerProgramForCodegen True datas defs globals)
+    else
+      do
+        cache <- envGetEnv "VUNA_IR_CACHE"
+        if cache == "1" then
+          do
+            mods <- ifaceModsWithoutClockEff ctx
+            lowerProgramCachedEff ctx mods datas defs globals
+        else
+          pure (lowerProgramForCodegen False datas defs globals)
+
+-- | 模块级 lowering + `IrUnit` 缓存：命中的单元直接复用，未命中的现场 lowering 后写回。
+lowerProgramCachedEff : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> List ClosureMod -> List DtData -> List DtDef -> List (String, Term) -> Eff r (Check IrProgram)
+lowerProgramCachedEff ctx mods datas defs globals =
+  case mkLwEnv datas defs globals "" of
+    ErrC e => pure (ErrC e)
+    OkC env =>
+      case checkProgramOf env of
+        ErrC e => pure (ErrC e)
+        OkC _ =>
+          do
+            unitsR <- loadUnitsEff ctx mods env (moduleBucketsOf env.lwDatas env.lwDefs)
+            pure (
+                case unitsR of
+                  ErrC e => ErrC e
+                  OkC units =>
+                    case lowerEntryOf env.lwDefs of
+                      ErrC e => ErrC e
+                      OkC entry => assembleProgramOf (lwEnvShared env) (map dtDefName env.lwDefs) (map dtDataName env.lwDatas) (map secondOf units) entry
+              )
+
+-- | 逐单元取缓存或 lowering；miss 成功后立即写回（内容不变时写入为 0）。
+loadUnitsEff : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> List ClosureMod -> LwEnv -> List (String, List DtData, List DtDef) -> Eff r (Check (List (String, IrUnit)))
+loadUnitsEff ctx mods env [] = pure (OkC [])
+loadUnitsEff ctx mods env (bucket :: rest) =
+  do
+    p <- loadUnitEff ctx mods env bucket
+    case p of
+      ErrC e => pure (ErrC e)
+      OkC unit =>
+        do
+          r <- loadUnitsEff ctx mods env rest
+          pure (
+              case r of
+                ErrC e => ErrC e
+                OkC units => OkC (unit :: units)
+            )
+
+-- | 单个装配单元：有同名闭包模块时按 `cmAddr` 查缓存，否则只做现场 lowering。
+loadUnitEff : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> List ClosureMod -> LwEnv -> (String, List DtData, List DtDef) -> Eff r (Check (String, IrUnit))
+loadUnitEff ctx mods env (bucket@(name, _datas, _defs)) =
+  case findModByName name mods of
+    Nothing => pure (lowerModuleUnitOf env bucket)
+    Just m =>
+      do
+        let key = irUnitKeyOf m
+        cached <- readIrUnitOfModEff ctx m key
+        case cached of
+          Just unit =>
+            let
+              _ = log! "debug" "ir-cache-hit ${name}"
+            in pure (OkC (name, unit))
+          Nothing =>
+            let
+              _ = log! "debug" "ir-cache-miss ${name}"
+            in case lowerModuleUnitOf env bucket of
+              ErrC e => pure (ErrC e)
+              OkC unit =>
+                do
+                  _ <- writeIrUnitOfModEff ctx m key (secondOf unit)
+                  pure (OkC unit)
+
+-- | 装配单元名 → 闭包模块（单元名就是模块名；同名的依赖包模块在 loader 侧已消歧）。
+findModByName : String -> List ClosureMod -> Maybe ClosureMod
+findModByName _ [] = Nothing
+findModByName name (m :: rest) = if m.cmName == name then Just m else findModByName name rest
 
 forceObsProgram : Bool -> IrProgram -> IrProgram
 forceObsProgram False p = p

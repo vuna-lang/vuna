@@ -1,0 +1,137 @@
+-- 模块级 `IrUnit` 的落盘位置与读写。
+--
+-- 与精化单元同一套对象库约定：物理路径 `<包状态>/ir/<pkgKey>/<模块名路径>.ir`，
+-- 文件是标准 `Store` framing；codec 写 `ir-unit 1@<输入摘要>`，tag 写编译器身份。
+-- 输入摘要以 `ClosureMod.cmAddr` 为基础（包身份 / 模块源摘要 / 包环境 / 直接依赖源摘要），
+-- 因此源不变、编译器不变时可以直接复用 lowering 结果；任一变化都按 miss 回退现场 lowering。
+--
+-- 载荷是 `Vuna.Ir.Codec.encodeUnit`：单元的 binder 已按定义规范化，产物与单元顺序 /
+-- 其它单元无关；装配时再重算程序级 SCC 并串编号。
+module Vunac.Driver.Compile.IrStore where
+
+import Base
+import Vunac.Base.Check
+import Vunac.Base.CompilerObs
+import Vunac.Base.Store
+import Vunac.Driver.Compile.IfaceStore
+import Vunac.Frontend.Packages.Pkg
+import Vunac.Frontend.Packages.StateDir
+import Vunac.Loader.ClosureGraph
+import Vunac.Loader.CompilerId
+import Vunac.Loader.ContentAddress
+import Vunac.Loader.Modules
+import Vuna.Ir.Codec
+import Vuna.Ir.Model
+import Base.Effect.Env as EffEnv
+import Base.Effect.Fs as EffFs
+import Base.Effect.CoreApi as EffTypes
+
+-- ---------------------------------------------------------------
+-- 对象族与路径
+-- ---------------------------------------------------------------
+-- | 对象族的 codec 版本段。
+export irUnitObjectCodec : String
+irUnitObjectCodec = "ir-unit 1"
+
+-- | 模块 IR 的输入摘要：域 + 模块闭包输入摘要（含直接依赖的源摘要）。
+export irUnitKeyOf : ClosureMod -> String
+irUnitKeyOf m = addrOf ["ir-unit", irUnitObjectCodec, m.cmAddr]
+
+-- | 帧 codec：`ir-unit 1@<输入摘要>`。
+export irUnitCodecOf : String -> String
+irUnitCodecOf key = "${irUnitObjectCodec}@${key}"
+
+-- | 帧 tag 的域前缀。
+-- | 对象族的 Store tag 域。
+export irUnitTagDomain : String
+irUnitTagDomain = storeObjectTag "ir-unit"
+
+-- | 当前编译器身份的帧 tag：`vuna-object 1/ir-unit/<身份摘要>`。
+export irUnitTagOf : String -> String
+irUnitTagOf identity = "${irUnitTagDomain}/${hashHex identity}"
+
+-- | 帧头命中判定（纯函数，读侧与单测共用）。
+export irUnitFrameMatches : String -> String -> String -> String -> Bool
+irUnitFrameMatches identity tag codec key =
+  tag == irUnitTagOf identity && codec == irUnitCodecOf key
+
+-- | 模块所属包的状态根。
+irUnitBaseDirEff : Member nEnv EnvOp r => PackageContext -> ClosureMod -> Eff r String
+irUnitBaseDirEff ctx m =
+  case rootOfName m.cmPkg (contextAllRoots ctx) of
+    Just root => pkgStateDirEff (rootPkgDir root)
+    Nothing => pkgStateDirEff (contextDir ctx)
+
+-- | 模块 IR 目录（读路径，不创建）。
+export irUnitDirEff : Member nEnv EnvOp r => PackageContext -> ClosureMod -> Eff r String
+irUnitDirEff ctx m =
+  do
+    state <- irUnitBaseDirEff ctx m
+    pure (pkgIrDirOf state m.cmPkgKey)
+
+-- | 模块 IR 文件（读路径，不创建）。
+export irUnitPathEff : Member nEnv EnvOp r => PackageContext -> ClosureMod -> Eff r String
+irUnitPathEff ctx m =
+  do
+    dir <- irUnitDirEff ctx m
+    pure "${dir}/${modulePathOf m.cmName}.ir"
+
+-- | 本包模块 IR 文件（写路径：创建包状态 / 模块上级目录）。
+export ownIrUnitPathEff : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> ClosureMod -> Eff r String
+ownIrUnitPathEff ctx m =
+  do
+    state <- ensurePkgStateDirEff (contextDir ctx)
+    let
+      path = "${pkgIrDirOf state m.cmPkgKey}/${modulePathOf m.cmName}.ir"
+    in do
+      _ <- ensureDirEff (strLength path + 2) (parentOfPath path)
+      pure path
+
+-- ---------------------------------------------------------------
+-- 读 / 写
+-- ---------------------------------------------------------------
+-- | 当前编译器身份的帧 tag。
+currentIrUnitTagEff : Member nFs FsOp r, Member nEnv EnvOp r => Eff r String
+currentIrUnitTagEff =
+  do
+    identity <- cacheTagEff
+    pure (irUnitTagOf identity)
+
+-- | 从整段字节解析模块 IR：帧头 tag / codec 必须匹配，载荷必须可解码。
+decodeIrUnitOfMod : String -> String -> String -> Maybe IrUnit
+decodeIrUnitOfMod tag key raw =
+  case storeHeaderOfRaw raw of
+    Nothing => Nothing
+    Just hdr =>
+      if hdr.hTag == tag && hdr.hCodec == irUnitCodecOf key then
+        case storeDecode tag (irUnitCodecOf key) raw of
+          Nothing => Nothing
+          Just payload => obsSpan "vuna.cache.decode" "vuna.cache" (\_ => decodeUnit (strLength payload + 1) payload)
+      else
+        Nothing
+
+-- | 读一个模块 IR；帧头不匹配 / 缺失 / 损坏都当没有。
+export readIrUnitOfModEff : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> ClosureMod -> String -> Eff r (Maybe IrUnit)
+readIrUnitOfModEff ctx m key =
+  do
+    path <- irUnitPathEff ctx m
+    tag <- currentIrUnitTagEff
+    obsSpanEff "vuna.cache.lookup" "vuna.cache" (
+        do
+          exists <- fsFileExists path
+          if exists then
+            do
+              raw <- fsReadFile path
+              pure (decodeIrUnitOfMod tag key raw)
+          else
+            pure Nothing
+      )
+
+-- | 写一个模块 IR（内容不变返回 0）。
+export writeIrUnitOfModEff : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> ClosureMod -> String -> IrUnit -> Eff r Int
+writeIrUnitOfModEff ctx m key unit =
+  do
+    path <- ownIrUnitPathEff ctx m
+    tag <- currentIrUnitTagEff
+    obsSpanEff "vuna.cache.write" "vuna.cache"
+      $ storeWriteIfChangedEff tag (irUnitCodecOf key) path (encodeUnit unit)

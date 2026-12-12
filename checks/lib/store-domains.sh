@@ -3,8 +3,8 @@
 #
 # 规则（docs/reference/cache.md「域与准入」）：
 #   * 域名 = `Base.Store` framing 的 tag 族，每个域对应一个阶段模型类型；
-#   * 域名必须进白名单：中间表示（Cst / Ast / Rast / Core / Ir / 效应机器）不在白名单，
-#     以它们的名字建域会作为「unknown object domain」失败。
+#   * 域名必须进白名单：中间表示（Cst / Ast / Rast / Core / Ir / 效应机器）默认不在白名单，
+#     以它们的名字建域会作为「unknown object domain」失败；模块级 `ir-unit` 是显式例外。
 #
 # 扫三处 tag 来源（任一处的改名都必须同步本门禁）：
 #   1. `storeObjectTag "<kind>"`：对象 tag 由 kind 构造；

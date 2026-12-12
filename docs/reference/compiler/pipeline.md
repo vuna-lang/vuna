@@ -54,8 +54,9 @@ wasm 后端插件在 `packages/target-wasm`；两者都只消费 `vuna-ir`。
 6. `Lowering.Program.lowerModulesProgramOf` 按模块 lowering 后装配成 `IrProgram`：每个
    单元先得到规范化 binder 身份的 `IrUnit`，装配时重算程序级 SCC、把各定义的 binder
    编号串成互不相交的区间，再摊平成后端的单单元形状（`IrShared` + 一个 `IrUnit` +
-   入口）。`VUNA_IR_ASSEMBLY=0` 保留整程序单单元 lowering 作对拍开关
-   （`checks.ir-module-audit` 同时守模块切片与 native 文本）。native / wasm 走
+   入口）。`VUNA_IR_ASSEMBLY=0` 保留整程序单单元 lowering 作对拍开关；`VUNA_IR_CACHE=1`
+   额外读写模块级 `IrUnit`（opt-in，见 [cache.md](cache.md)）。`checks.ir-module-audit`
+   同时守模块切片、native 文本与缓存一致性。native / wasm 走
    `Driver.Target.compileBackend`（native 进程内 codegen，wasm 编码 IR 后交
    `vuna-target-wasm` 插件进程）。
 

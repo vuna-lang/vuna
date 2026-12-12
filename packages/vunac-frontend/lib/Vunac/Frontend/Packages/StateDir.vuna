@@ -48,6 +48,14 @@ elabDirOf stateDir = "${stateDir}/elab"
 export pkgElabDirOf : String -> String -> String
 pkgElabDirOf stateDir pkgKey = "${elabDirOf stateDir}/${pkgKey}"
 
+-- | 模块 IR 单元根目录。
+export irDirOf : String -> String
+irDirOf stateDir = "${stateDir}/ir"
+
+-- | 某个包的 IR 单元目录（与精化单元同一 `pkgKey` 隔离）。
+export pkgIrDirOf : String -> String -> String
+pkgIrDirOf stateDir pkgKey = "${irDirOf stateDir}/${pkgKey}"
+
 -- | 递归建目录（`fsMakeDir` 只建一层）；fuel 用路径长度上界守卫。
 export ensureDirEff : Member nFs FsOp r => Int -> String -> Eff r Int
 ensureDirEff fuel path =
