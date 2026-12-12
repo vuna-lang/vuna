@@ -32,7 +32,7 @@
   .ascii "Core.interp\000"
 .Llit_9:
   .quad 18
-  .ascii "Core.liftA2$s9307\000"
+  .ascii "Core.liftA2$s9320\000"
 .section .text
 .globl vuna_Core_x46__x61__x61_
 vuna_Core_x46__x61__x61_:
@@ -599,9 +599,9 @@ vuna_Core_x46_vecToList:
   mov rax, [rbp-16]
   mov r11, 0
   test r11, r11
-  jl rt_trap_array_oob
+  jl rt_trap_array_oob_codegen
   cmp r11, [rax]
-  jge rt_trap_array_oob
+  jge rt_trap_array_oob_codegen
   lea rax, [rax+8]
   mov rax, [rax+r11*8]
   mov qword ptr [rbp-40], rax
@@ -1240,8 +1240,8 @@ vuna_gv_Core_x46_joinEff:
 vuna_gv_Core_x46_not:
   mov rdi, rsi
   jmp vuna_Core_x46_not
-.globl vuna_Core_x46_liftA2_x36_s9307_lam80
-vuna_Core_x46_liftA2_x36_s9307_lam80:
+.globl vuna_Core_x46_liftA2_x36_s9320_lam80
+vuna_Core_x46_liftA2_x36_s9320_lam80:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1264,8 +1264,8 @@ vuna_Core_x46_liftA2_x36_s9307_lam80:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Core_x46_liftA2_x36_s9307
-vuna_Core_x46_liftA2_x36_s9307:
+.globl vuna_Core_x46_liftA2_x36_s9320
+vuna_Core_x46_liftA2_x36_s9320:
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -1286,7 +1286,7 @@ vuna_Core_x46_liftA2_x36_s9307:
   mov rax, [rdx+16]
   mov rax, [rdx+24]
   mov qword ptr [rbp-80], rax
-  lea rax, [rip + vuna_static_vuna_Core_x46_liftA2_x36_s9307_lam80_2]
+  lea rax, [rip + vuna_static_vuna_Core_x46_liftA2_x36_s9320_lam80_2]
   mov qword ptr [rbp-88], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-96], rax

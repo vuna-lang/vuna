@@ -322,7 +322,7 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Input_x46_tblOfPairs:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9346
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9359
   .L8:
   test rbx, rbx
   jne .L10
@@ -338,7 +338,7 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Input_x46_tblOfPairs:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9318
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9331
   .L10:
   lea rdi, [rip + .Llit_1]
   add rdi, 8
@@ -536,7 +536,7 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Input_x46_lookupDictClass:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9336
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9349
 .globl vuna_Vunac_x46_Elab_x46_Termination_x46_Input_x46_shapeGo
 vuna_Vunac_x46_Elab_x46_Termination_x46_Input_x46_shapeGo:
   push rbx
@@ -1455,7 +1455,7 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Input_x46_dictFieldsOf:
   mov rdi, [rbp-64]
   mov rsi, [rbp-72]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9336
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9349
   mov qword ptr [rbp-104], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -1818,7 +1818,7 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Input_x46_fieldNameAt:
   mov rdi, [rbp-48]
   mov rsi, [rbp-56]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9336
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9349
   mov qword ptr [rbp-88], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -2130,7 +2130,7 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Input_x46_applyNamed:
   mov rdi, [rbp-40]
   mov rsi, [rbp-48]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9336
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9349
   mov qword ptr [rbp-80], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -2315,7 +2315,7 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Input_x46_appGlobal:
   mov rdi, [rbp-40]
   mov rsi, [rbp-48]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9336
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9349
   mov qword ptr [rbp-80], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -2375,7 +2375,7 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Input_x46_appGlobal:
   mov rdi, [rbp-192]
   mov rsi, [rbp-200]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9336
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9349
   mov qword ptr [rbp-232], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -4758,7 +4758,7 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Input_x46_dictFieldGroupsGo:
   mov rdi, [rbp-112]
   mov rsi, [rbp-120]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9336
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9349
   mov qword ptr [rbp-152], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -5062,7 +5062,7 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Input_x46_groupsOfDefGo:
   mov rdi, [rbp-56]
   mov rsi, [rbp-64]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9347
+  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9360
   test rax, rax
   je .L311
   lea rax, [rip + rt_zero_ctor]

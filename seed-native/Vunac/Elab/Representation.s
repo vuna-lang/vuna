@@ -823,7 +823,7 @@ vuna_Vunac_x46_Elab_x46_Representation_x46_termIsFunctionFuel:
   mov qword ptr [rbp-232], rax
   mov rdi, rax
   mov qword ptr [rbp-232], 0
-  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9326
+  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9339
   mov qword ptr [rbp-240], rax
   mov rdi, [rbp-176]
   mov rsi, [rbp-184]

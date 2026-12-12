@@ -1713,7 +1713,7 @@ vuna_Vunac_x46_Loader_x46_Macro_x46_qualifyVar:
   mov rax, [rbp-24]
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-32]
-  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9326
+  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9339
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-56]
   mov rsi, rax
