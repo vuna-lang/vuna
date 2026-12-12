@@ -1,0 +1,125 @@
+-- native 后端错误 → 诊断：ICE 带 IC_ 码 / span，目标拒绝带 CG_ 码。
+module NativeDiag where
+
+import Base
+import Vunac.Base.Diagnostic
+import Vunac.Base.Loc
+import Vuna.Ir.Model
+import Vuna.Ir.RuntimeContract
+import Vuna.Ir.Sym
+import Vuna.Target.Native.Model
+import Vuna.Target.Native.Module as NativeModule
+import Vunac.Driver.Target
+import Test.Case
+import Test.Env
+import Test.Expect
+
+siteSpan : Span
+siteSpan = Span "Main.vuna" 3 5 3 9 12 16
+
+hasLabelText : String -> List Label -> Bool
+hasLabelText _ [] = False
+hasLabelText text ((Label _ t _ _) :: rest) = text == t || hasLabelText text rest
+
+-- | @name native-diag/internal
+export case_native_diag_internal : Test.Case.TestFn
+case_native_diag_internal =
+  let
+    d = nativeErrDiag (NativeAt (Just siteSpan) "boom" (NativeInternal "slot mismatch"))
+  in do
+    Test.Env.check
+      (Test.Expect.expectTrue "native-diag/internal-code" (d.diagCode == "IC_InvariantViolated") d.diagCode)
+    Test.Env.check (Test.Expect.expectTrue "native-diag/internal-flag" d.diagInternal "")
+    Test.Env.check
+      (Test.Expect.expectContains "native-diag/internal-message" "native backend: slot mismatch" d.diagMessage)
+    Test.Env.check
+      (Test.Expect.expectTrue "native-diag/internal-span" (diagFileOf d == "Main.vuna") (diagFileOf d))
+    Test.Env.check
+      (Test.Expect.expectTrue "native-diag/internal-context" (hasLabelText "in `boom`" d.diagLabels) "")
+
+-- | @name native-diag/fuel
+export case_native_diag_fuel : Test.Case.TestFn
+case_native_diag_fuel =
+  let
+    d = nativeErrDiag (NativeInternal "native codegen fuel exhausted")
+  in do
+    Test.Env.check
+      (Test.Expect.expectTrue "native-diag/fuel-code" (d.diagCode == "IC_FuelExhausted") d.diagCode)
+    Test.Env.check (Test.Expect.expectTrue "native-diag/fuel-flag" d.diagInternal "")
+
+-- | @name native-diag/unsupported
+export case_native_diag_unsupported : Test.Case.TestFn
+case_native_diag_unsupported =
+  let
+    d =
+      nativeErrDiag
+        (NativeAt Nothing "broken" (NativeUnsupported "native target: unsupported thing"))
+  in do
+    Test.Env.check
+      (Test.Expect.expectTrue "native-diag/unsupported-code" (d.diagCode == "CG_BackendRejected") d.diagCode)
+    Test.Env.check
+      (Test.Expect.expectTrue "native-diag/unsupported-not-ice" (not d.diagInternal) "")
+    Test.Env.check
+      (Test.Expect.expectTrue "native-diag/unsupported-message" (d.diagMessage == "native target: unsupported thing") d.diagMessage)
+    Test.Env.check
+      (Test.Expect.expectTrue "native-diag/unsupported-context" (hasLabelText "in `broken`" d.diagLabels) "")
+
+badSpan : Span
+badSpan = Span "Boom.vuna" 7 1 7 12 100 111
+
+badBinder : IrBinder
+badBinder = IrBinder 1 (IrBUser "x") False (Just IrTyInt)
+
+badDef : IrDef
+badDef =
+  IrDef
+    "bad"
+    1
+    []
+    (Just (IrTyFun IrTyInt IrTyInt))
+    (IrLam [badBinder] Nothing (IrGlobal "missing"))
+    False
+    False
+    (Just badSpan)
+
+badMain : IrDef
+badMain =
+  IrDef "main" 0 ["bad"] Nothing (IrApp Nothing (IrGlobal "bad") (IrInt 0)) False True Nothing
+
+badEntry : IrEntry
+badEntry = IrEntry (IrRt (RtC RtIrShowInt)) "main" False Nothing [] []
+
+badProgram : IrProgram
+badProgram =
+  IrProgram
+    (IrShared [] Nothing False False False [] [] False False False False)
+    (IrUnit [] [IrGroup False [badDef, badMain]] False [] (Just badEntry))
+
+-- | @name native-diag/site-from-build
+export case_native_diag_site : Test.Case.TestFn
+case_native_diag_site =
+  case NativeModule.build badProgram True of
+    NativeOk _ =>
+      Test.Env.check
+        (Test.Expect.expectTrue "native-diag/site-build" False "expected the backend to reject an undefined global")
+    NativeRejected err =>
+      case nativeErrSite err of
+        Nothing =>
+          Test.Env.check
+            (Test.Expect.expectTrue "native-diag/site-present" False "missing definition site")
+        Just (sp, name) =>
+          case sp of
+            Nothing =>
+              Test.Env.check (Test.Expect.expectTrue "native-diag/site-span" False "missing span")
+            Just s =>
+              do
+                Test.Env.check (Test.Expect.expectTrue "native-diag/site-name" (name == "bad") name)
+                Test.Env.check
+                  (Test.Expect.expectTrue "native-diag/site-file" (spanFile s == "Boom.vuna") (spanFile s))
+                Test.Env.check
+                  (Test.Expect.expectTrue "native-diag/site-line" (spanStartLine s == 7) "")
+                let d = nativeErrDiag err
+                Test.Env.check
+                  (Test.Expect.expectTrue "native-diag/site-ice" (d.diagCode == "IC_InvariantViolated") d.diagCode)
+                Test.Env.check
+                  (Test.Expect.expectTrue "native-diag/site-diag-file" (diagFileOf d == "Boom.vuna") (diagFileOf d))
