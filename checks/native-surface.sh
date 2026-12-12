@@ -18,9 +18,11 @@ export LC_ALL=C
 
 OUT=${1:?usage: vuna-native-surface.sh OUT}
 SRC=packages/vunac-native/lib/Vuna/Target/Native/Runtime.vuna
+LOG_SRC=packages/vunac-native/lib/Vuna/Target/Native/LogRuntime.vuna
 BASE=checks/data/native-surface.baseline
 
 [ -f "$SRC" ] || { echo "native-surface: 缺少 $SRC" >&2; exit 1; }
+[ -f "$LOG_SRC" ] || { echo "native-surface: 缺少 $LOG_SRC" >&2; exit 1; }
 
 gen() {
   echo "# syscall sites（函数名: 该站点的 syscall 号）"
@@ -52,7 +54,7 @@ gen() {
     END {
       for (d in sites) printf "%-32s %s\n", d, sites[d]
     }
-  ' "$SRC" | sort
+  ' "$SRC" "$LOG_SRC" | sort
 
   echo "# bss buffers（标签 字节数）"
   awk '
@@ -68,11 +70,24 @@ gen() {
       if ($0 ~ /nativeGcBss/) grab = 0
     }
   ' "$SRC" | sort
+  awk '
+    /^logBss =/ { grab = 1 }
+    grab {
+      line = $0
+      while (match(line, /NativeBss [A-Za-z0-9_]+ [0-9]+/)) {
+        seg = substr(line, RSTART, RLENGTH)
+        sub(/^NativeBss /, "", seg)
+        print seg
+        line = substr(line, RSTART + RLENGTH)
+      }
+      if ($0 ~ /^[[:space:]]*\]/) grab = 0
+    }
+  ' "$LOG_SRC" | sort
 
   echo "# 内核路径 / env 键"
-  grep -o '"[^"]*"' "$SRC" \
-    | sed 's/^"//; s/"$//' \
-    | grep -E '^(/.+|VUNA_NATIVE_.*)' \
+  grep -o '"[^"]*"' "$SRC" "$LOG_SRC" \
+    | sed 's/^[^:]*://; s/^"//; s/"$//' \
+    | grep -E '^(/.+|VUNA_.*)' \
     | sort -u
 }
 

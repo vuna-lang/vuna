@@ -236,19 +236,18 @@ expectedPlans =
     ("natSub", nativeRtLabel "nat_sub"),
     ("arrayGet", nativeRtLabel "array_get"),
     ("@vuna@prim_vecGet", nativeRtLabel "array_get"),
-    ("@vuna@prim_marrGet", nativeRtLabel "array_get"),
-    ("@vuna@log@on", nativeRtLabel "log_on")
+    ("@vuna@prim_marrGet", nativeRtLabel "array_get")
   ]
 
 planProblems : List String
 planProblems = concatMap planProblem expectedPlans
 
--- | obs 原语必须走真调用：`@vuna@obs@*` 在 native 有实现，不能被常量折叠成 0。
+-- | obs / 文本日志原语必须走真调用：它们在 native 有实现，不能被常量折叠成 0。
 obsPlanProblems : List String
 obsPlanProblems =
   concatMap
     obsPlanProblem
-    ["@vuna@obs@level", "@vuna@obs@counter", "@vuna@obs@mark", "@vuna@obs@spanBegin", "@vuna@obs@spanEnd", "@vuna@obs@sampleStart", "@vuna@obs@sampleStop"]
+    ["@vuna@obs@level", "@vuna@obs@counter", "@vuna@obs@mark", "@vuna@obs@spanBegin", "@vuna@obs@spanEnd", "@vuna@obs@sampleStart", "@vuna@obs@sampleStop", "@vuna@log@on", "@vuna@log@emit"]
 
 obsPlanProblem : String -> List String
 obsPlanProblem sym =
