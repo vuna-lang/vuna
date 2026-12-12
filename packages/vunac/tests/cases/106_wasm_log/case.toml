@@ -1,0 +1,23 @@
+[case]
+name = "steps_native/106_wasm_log"
+cost = "slow"
+matrix = "effect-wasm"
+areas = ["tests"]
+requires = ["node", "wasm-tools", "wasm-opt"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "wasm", "--out", "$TMPDIR/out", "$WORK"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "$WORK/check.sh", "$TMPDIR/out", "$VUNA_SUITE_ROOT/wasm-host/run.mjs"]
+merge = true
+exit = 0
+out-equals = "ok"
