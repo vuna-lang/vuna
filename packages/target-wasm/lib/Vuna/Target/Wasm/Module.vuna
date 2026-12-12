@@ -2067,7 +2067,12 @@ buildModule fuel st ordered entry printResult listFamM =
                 WatGlobal "$g_cleanups" WvAnyRef [IRefNull],
                 WatGlobal "$g_hostStatus" WvI32 [IConstI32 0],
                 WatGlobal "$g_cleanDepth" WvI32 [IConstI32 0],
-                WatGlobal "$g_tmpSeq" WvI32 [IConstI32 0]
+                WatGlobal "$g_tmpSeq" WvI32 [IConstI32 0],
+                WatGlobal "$g_logLevel" WvI32 [IConstI32 0],
+                WatGlobal "$g_logFormat" WvI32 [IConstI32 0],
+                WatGlobal "$g_logFd" WvI32 [IConstI32 0],
+                WatGlobal "$g_logScope" WvAnyRef [IRefNull],
+                WatGlobal "$g_logReady" WvI32 [IConstI32 0]
               ]
             globals = append baseGlobals (globalsOf ordered)
             dataText = poolBytes st.gsPool
@@ -2284,23 +2289,9 @@ buildWith program printResult dump =
     entry = unit.irUnitEntry
     fams = wasmFamsOf unit.irUnitTyDecls
     statics =
-      [
-        "True",
-        "False",
-        "TODO: ",
-        "division by zero",
-        "vuna: runtime error: ",
-        "assertion failed: ",
-        "Invalid_argument(\"index out of bounds\")",
-        "continuation already resumed",
-        "unhandled effect",
-        "wasm host operation is not implemented",
-        ".tmp",
-        "/",
-        "non-exhaustive case",
-        "non-exhaustive case in ",
-        ": tag="
-      ]
+      append
+        ["True", "False", "TODO: ", "division by zero", "vuna: runtime error: ", "assertion failed: ", "Invalid_argument(\"index out of bounds\")", "continuation already resumed", "unhandled effect", "wasm host operation is not implemented", ".tmp", "/", "non-exhaustive case", "non-exhaustive case in ", ": tag="]
+        logConstStrings
     users = concatMap irStringsOfDef defs
     owners = emptyCaseDefNames defs
     offsets = poolOf (append statics (append owners users))
@@ -2467,6 +2458,7 @@ mkConsts offsets =
     (lenOf "non-exhaustive case in ")
     (offOf ": tag=")
     (lenOf ": tag=")
+    (map (\s => (s, offOf s, lenOf s)) logConstStrings)
 
 joinWith : String -> List String -> String
 joinWith sep xs = String.join sep xs

@@ -61,6 +61,8 @@ export record RtConsts(..) where
   rtcCaseSiteLen : Int
   rtcCaseTagOff : Int
   rtcCaseTagLen : Int
+  -- | 文本日志固定串 → (offset, len)。
+  rtcLogTexts : List (String, Int, Int)
 
 -- | 运行时符号的实现形态。
 export data RtImpl(..) : Type where
@@ -2265,6 +2267,298 @@ rtCpsUnhandled2 c =
 
 -- | 一次性 continuation：第二次调用直接 trap。
 -- ---------------------------------------------------------------
+-- 文本日志运行时（`@vuna@log@on` / `@vuna@log@emit`）
+-- ---------------------------------------------------------------
+-- 语义与 native 一致：`VUNA_LOG` 阈值、`VUNA_LOG_SCOPE` 过滤、`VUNA_LOG_FORMAT`
+-- （`text` / `jsonl`）、`VUNA_LOG_FILE`。WASI preview1 没有 getpid，jsonl 的 `pid` 固定 0；
+-- 文件路径相对 preopen 根，打不开回退 stderr。
+
+-- | 日志运行时用到的固定串（`Module` 把它们并入 `$d0`，`mkConsts` 记录偏移）。
+export logConstStrings : List String
+logConstStrings =
+  [
+    "VUNA_LOG",
+    "VUNA_LOG_SCOPE",
+    "VUNA_LOG_FORMAT",
+    "VUNA_LOG_FILE",
+    "off",
+    "none",
+    "error",
+    "warn",
+    "info",
+    "debug",
+    "trace",
+    "jsonl",
+    "ERROR",
+    "WARN",
+    "INFO",
+    "DEBUG",
+    "TRACE",
+    " ",
+    "\n",
+    "{\"ts\":",
+    ",\"pid\":",
+    ",\"level\":\"",
+    "\",\"scope\":\"",
+    "\",\"text\":\"",
+    "\"}\n"
+  ]
+
+logLookup : List (String, Int, Int) -> String -> (Int, Int)
+logLookup [] _ = (0, 0)
+logLookup ((k, o, l) :: rest) name = if k == name then (o, l) else logLookup rest name
+
+rtLogStr : RtConsts -> String -> List Instr
+rtLogStr c name =
+  let
+    p = logLookup c.rtcLogTexts name
+  in mkString (firstOf p) (secondOf p)
+
+logEqCheck : RtConsts -> String -> Int -> List Instr
+logEqCheck c name value =
+  cat
+    [[ILocalGet "$a"], rtLogStr c name, [ICall "$rt_log_eq_ci", IIf "" [IConstI32 value, IReturn] [INop]]]
+
+logTwoByte : Int -> Int -> List Instr
+logTwoByte a b =
+  [
+    ILocalGet "$out",
+    ILocalGet "$j",
+    IConstI32 a,
+    IArraySet "$str",
+    ILocalGet "$out",
+    ILocalGet "$j",
+    IConstI32 1,
+    IBinop "i32.add",
+    IConstI32 b,
+    IArraySet "$str",
+    ILocalGet "$j",
+    IConstI32 2,
+    IBinop "i32.add",
+    ILocalSet "$j"
+  ]
+
+logStep : List Instr -> List Instr
+logStep arg = append (append [ILocalGet "$line"] arg) [ICall "$rt_strConcat", ILocalSet "$line"]
+
+-- | ASCII 大小写不敏感比较。
+rtLogEqCi : WatFunc
+rtLogEqCi =
+  let
+    params = [("$p0", WvAnyRef), ("$p1", WvAnyRef)]
+    locals =
+      [
+        ("$a", WvRef "$str"),
+        ("$b", WvRef "$str"),
+        ("$na", WvI32),
+        ("$nb", WvI32),
+        ("$i", WvI32),
+        ("$ca", WvI32),
+        ("$cb", WvI32)
+      ]
+    body =
+      cat
+        [[ILocalGet "$p0", IRefCast "$str", ILocalSet "$a", ILocalGet "$p1", IRefCast "$str", ILocalSet "$b", ILocalGet "$a", IArrayLen, ILocalSet "$na", ILocalGet "$b", IArrayLen, ILocalSet "$nb", ILocalGet "$na", ILocalGet "$nb", IBinop "i32.ne", IIf "" [IConstI32 0, IReturn] [INop], IConstI32 0, ILocalSet "$i"], [IBlock "$done" "" [ILoop "$l" "" [ILocalGet "$i", ILocalGet "$na", IBinop "i32.ge_s", IBrIf "$done", ILocalGet "$a", ILocalGet "$i", IArrayGetU "$str", ILocalSet "$ca", ILocalGet "$b", ILocalGet "$i", IArrayGetU "$str", ILocalSet "$cb", ILocalGet "$ca", IConstI32 65, IBinop "i32.ge_s", ILocalGet "$ca", IConstI32 90, IBinop "i32.le_s", IBinop "i32.and", IIf "" [ILocalGet "$ca", IConstI32 32, IBinop "i32.add", ILocalSet "$ca"] [INop], ILocalGet "$cb", IConstI32 65, IBinop "i32.ge_s", ILocalGet "$cb", IConstI32 90, IBinop "i32.le_s", IBinop "i32.and", IIf "" [ILocalGet "$cb", IConstI32 32, IBinop "i32.add", ILocalSet "$cb"] [INop], ILocalGet "$ca", ILocalGet "$cb", IBinop "i32.ne", IIf "" [IConstI32 0, IReturn] [INop], ILocalGet "$i", IConstI32 1, IBinop "i32.add", ILocalSet "$i", IBr "$l"]]], [IConstI32 1]]
+  in rtFunc "$rt_log_eq_ci" params [WvI32] locals body
+
+-- | `String.trim` 的空白集合。
+rtLogIsWs : WatFunc
+rtLogIsWs =
+  let
+    params = [("$c", WvI32)]
+    body =
+      [
+        ILocalGet "$c",
+        IConstI32 32,
+        IBinop "i32.eq",
+        ILocalGet "$c",
+        IConstI32 9,
+        IBinop "i32.eq",
+        IBinop "i32.or",
+        ILocalGet "$c",
+        IConstI32 10,
+        IBinop "i32.eq",
+        IBinop "i32.or",
+        ILocalGet "$c",
+        IConstI32 13,
+        IBinop "i32.eq",
+        IBinop "i32.or",
+        ILocalGet "$c",
+        IConstI32 12,
+        IBinop "i32.eq",
+        IBinop "i32.or"
+      ]
+  in rtFunc "$rt_log_is_ws" params [WvI32] [] body
+
+-- | `VUNA_LOG` 解析：`off`/`none` = -1，五级 = 0..4，整数按原值，空/未知回落 1。
+rtLogParseLevel : RtConsts -> WatFunc
+rtLogParseLevel c =
+  let
+    params = [("$p0", WvAnyRef)]
+    locals =
+      [
+        ("$a", WvRef "$str"),
+        ("$n", WvI32),
+        ("$i", WvI32),
+        ("$c", WvI32),
+        ("$neg", WvI32),
+        ("$acc", WvI32),
+        ("$digits", WvI32)
+      ]
+    body =
+      cat
+        [[ILocalGet "$p0", IRefCast "$str", ILocalSet "$a", ILocalGet "$a", IArrayLen, ILocalSet "$n", ILocalGet "$n", IConstI32 0, IBinop "i32.eq", IIf "" [IConstI32 1, IReturn] [INop]], logEqCheck c "off" (0 - 1), logEqCheck c "none" (0 - 1), logEqCheck c "error" 0, logEqCheck c "warn" 1, logEqCheck c "info" 2, logEqCheck c "debug" 3, logEqCheck c "trace" 4, [IConstI32 0, ILocalSet "$i", IConstI32 0, ILocalSet "$neg", IConstI32 0, ILocalSet "$acc", IConstI32 0, ILocalSet "$digits", ILocalGet "$a", IConstI32 0, IArrayGetU "$str", IConstI32 45, IBinop "i32.eq", IIf "" [IConstI32 1, ILocalSet "$neg", IConstI32 1, ILocalSet "$i"] [ILocalGet "$a", IConstI32 0, IArrayGetU "$str", IConstI32 43, IBinop "i32.eq", IIf "" [IConstI32 1, ILocalSet "$i"] [INop]]], [IBlock "$num_done" "" [ILoop "$num" "" [ILocalGet "$i", ILocalGet "$n", IBinop "i32.ge_s", IBrIf "$num_done", ILocalGet "$a", ILocalGet "$i", IArrayGetU "$str", ILocalSet "$c", ILocalGet "$c", IConstI32 48, IBinop "i32.lt_s", ILocalGet "$c", IConstI32 57, IBinop "i32.gt_s", IBinop "i32.or", IIf "" [IConstI32 1, IReturn] [INop], ILocalGet "$acc", IConstI32 10, IBinop "i32.mul", ILocalGet "$c", IConstI32 48, IBinop "i32.sub", IBinop "i32.add", ILocalSet "$acc", ILocalGet "$digits", IConstI32 1, IBinop "i32.add", ILocalSet "$digits", ILocalGet "$i", IConstI32 1, IBinop "i32.add", ILocalSet "$i", IBr "$num"]]], [ILocalGet "$digits", IConstI32 0, IBinop "i32.eq", IIf "" [IConstI32 1, IReturn] [INop], ILocalGet "$neg", IConstI32 0, IBinop "i32.ne", IIf "i32" [IConstI32 0, ILocalGet "$acc", IBinop "i32.sub"] [ILocalGet "$acc"]]]
+  in rtFunc "$rt_log_parse_level" params [WvI32] locals body
+
+-- | 级别 → 大写名（text 行）。
+rtLogNameUpper : RtConsts -> WatFunc
+rtLogNameUpper c =
+  let
+    params = [("$p0", WvAnyRef)]
+    locals = [("$lvl", WvI64)]
+    body =
+      cat
+        [[ILocalGet "$p0", IRefCast "$int", IStructGet "$int" 0, ILocalSet "$lvl", ILocalGet "$lvl", IConstI64 0, IBinop "i64.le_s", IIf "anyref" (rtLogStr c "ERROR") [ILocalGet "$lvl", IConstI64 1, IBinop "i64.eq", IIf "anyref" (rtLogStr c "WARN") [ILocalGet "$lvl", IConstI64 2, IBinop "i64.eq", IIf "anyref" (rtLogStr c "INFO") [ILocalGet "$lvl", IConstI64 3, IBinop "i64.eq", IIf "anyref" (rtLogStr c "DEBUG") (rtLogStr c "TRACE")]]]]]
+  in rtFunc "$rt_log_name_upper" params [WvAnyRef] locals body
+
+-- | 级别 → 小写名（jsonl 行）。
+rtLogNameLower : RtConsts -> WatFunc
+rtLogNameLower c =
+  let
+    params = [("$p0", WvAnyRef)]
+    locals = [("$lvl", WvI64)]
+    body =
+      cat
+        [[ILocalGet "$p0", IRefCast "$int", IStructGet "$int" 0, ILocalSet "$lvl", ILocalGet "$lvl", IConstI64 0, IBinop "i64.le_s", IIf "anyref" (rtLogStr c "error") [ILocalGet "$lvl", IConstI64 1, IBinop "i64.eq", IIf "anyref" (rtLogStr c "warn") [ILocalGet "$lvl", IConstI64 2, IBinop "i64.eq", IIf "anyref" (rtLogStr c "info") [ILocalGet "$lvl", IConstI64 3, IBinop "i64.eq", IIf "anyref" (rtLogStr c "debug") (rtLogStr c "trace")]]]]]
+  in rtFunc "$rt_log_name_lower" params [WvAnyRef] locals body
+
+-- | JSON 字符串体转义：两遍扫描（先算长度再填）。
+rtLogEsc : WatFunc
+rtLogEsc =
+  let
+    params = [("$p0", WvAnyRef)]
+    locals =
+      [
+        ("$s", WvRef "$str"),
+        ("$n", WvI32),
+        ("$m", WvI32),
+        ("$i", WvI32),
+        ("$j", WvI32),
+        ("$c", WvI32),
+        ("$hi", WvI32),
+        ("$lo", WvI32),
+        ("$out", WvRef "$str")
+      ]
+    body =
+      cat
+        [[ILocalGet "$p0", IRefCast "$str", ILocalSet "$s", ILocalGet "$s", IArrayLen, ILocalSet "$n", IConstI32 0, ILocalSet "$m", IConstI32 0, ILocalSet "$i"], [IBlock "$cnt_done" "" [ILoop "$cnt" "" [ILocalGet "$i", ILocalGet "$n", IBinop "i32.ge_s", IBrIf "$cnt_done", ILocalGet "$s", ILocalGet "$i", IArrayGetU "$str", ILocalSet "$c", ILocalGet "$c", IConstI32 34, IBinop "i32.eq", ILocalGet "$c", IConstI32 92, IBinop "i32.eq", IBinop "i32.or", ILocalGet "$c", IConstI32 10, IBinop "i32.eq", IBinop "i32.or", ILocalGet "$c", IConstI32 13, IBinop "i32.eq", IBinop "i32.or", ILocalGet "$c", IConstI32 9, IBinop "i32.eq", IBinop "i32.or", IIf "" [ILocalGet "$m", IConstI32 2, IBinop "i32.add", ILocalSet "$m"] [ILocalGet "$c", IConstI32 32, IBinop "i32.lt_s", IIf "" [ILocalGet "$m", IConstI32 6, IBinop "i32.add", ILocalSet "$m"] [ILocalGet "$m", IConstI32 1, IBinop "i32.add", ILocalSet "$m"]], ILocalGet "$i", IConstI32 1, IBinop "i32.add", ILocalSet "$i", IBr "$cnt"]]], [ILocalGet "$m", IArrayNewDefault "$str", ILocalSet "$out", IConstI32 0, ILocalSet "$i", IConstI32 0, ILocalSet "$j"], [IBlock "$esc_done" "" [ILoop "$esc" "" [ILocalGet "$i", ILocalGet "$n", IBinop "i32.ge_s", IBrIf "$esc_done", ILocalGet "$s", ILocalGet "$i", IArrayGetU "$str", ILocalSet "$c", ILocalGet "$c", IConstI32 34, IBinop "i32.eq", IIf "" (logTwoByte 92 34) [ILocalGet "$c", IConstI32 92, IBinop "i32.eq", IIf "" (logTwoByte 92 92) [ILocalGet "$c", IConstI32 10, IBinop "i32.eq", IIf "" (logTwoByte 92 110) [ILocalGet "$c", IConstI32 13, IBinop "i32.eq", IIf "" (logTwoByte 92 114) [ILocalGet "$c", IConstI32 9, IBinop "i32.eq", IIf "" (logTwoByte 92 116) [ILocalGet "$c", IConstI32 32, IBinop "i32.lt_s", IIf "" [ILocalGet "$c", IConstI32 4, IBinop "i32.shr_u", IConstI32 15, IBinop "i32.and", ILocalSet "$hi", ILocalGet "$c", IConstI32 15, IBinop "i32.and", ILocalSet "$lo", ILocalGet "$hi", IConstI32 10, IBinop "i32.lt_s", IIf "" [IConstI32 48, ILocalGet "$hi", IBinop "i32.add", ILocalSet "$hi"] [IConstI32 87, ILocalGet "$hi", IBinop "i32.add", ILocalSet "$hi"], ILocalGet "$lo", IConstI32 10, IBinop "i32.lt_s", IIf "" [IConstI32 48, ILocalGet "$lo", IBinop "i32.add", ILocalSet "$lo"] [IConstI32 87, ILocalGet "$lo", IBinop "i32.add", ILocalSet "$lo"], ILocalGet "$out", ILocalGet "$j", IConstI32 92, IArraySet "$str", ILocalGet "$out", ILocalGet "$j", IConstI32 1, IBinop "i32.add", IConstI32 117, IArraySet "$str", ILocalGet "$out", ILocalGet "$j", IConstI32 2, IBinop "i32.add", IConstI32 48, IArraySet "$str", ILocalGet "$out", ILocalGet "$j", IConstI32 3, IBinop "i32.add", IConstI32 48, IArraySet "$str", ILocalGet "$out", ILocalGet "$j", IConstI32 4, IBinop "i32.add", ILocalGet "$hi", IArraySet "$str", ILocalGet "$out", ILocalGet "$j", IConstI32 5, IBinop "i32.add", ILocalGet "$lo", IArraySet "$str", ILocalGet "$j", IConstI32 6, IBinop "i32.add", ILocalSet "$j"] [ILocalGet "$out", ILocalGet "$j", ILocalGet "$c", IArraySet "$str", ILocalGet "$j", IConstI32 1, IBinop "i32.add", ILocalSet "$j"]]]]]], ILocalGet "$i", IConstI32 1, IBinop "i32.add", ILocalSet "$i", IBr "$esc"]]], [ILocalGet "$out"]]
+  in rtFunc "$rt_log_esc" params [WvAnyRef] locals body
+
+-- | 一个 scope 模式（`f[start, start+plen)`）是否命中。
+rtLogMatch : WatFunc
+rtLogMatch =
+  let
+    params = [("$p0", WvAnyRef), ("$p1", WvI32), ("$p2", WvI32), ("$p3", WvAnyRef)]
+    locals =
+      [
+        ("$f", WvRef "$str"),
+        ("$s", WvRef "$str"),
+        ("$slen", WvI32),
+        ("$k", WvI32),
+        ("$c", WvI32),
+        ("$sc", WvI32),
+        ("$glob", WvI32),
+        ("$dot", WvI32),
+        ("$pi", WvI32),
+        ("$si", WvI32),
+        ("$star", WvI32),
+        ("$match", WvI32)
+      ]
+    globBody =
+      cat
+        [[IConstI32 0, ILocalSet "$pi", IConstI32 0, ILocalSet "$si", IConstI32 (0 - 1), ILocalSet "$star", IConstI32 0, ILocalSet "$match"], [IBlock "$g_done" "" [ILoop "$g" "" [ILocalGet "$pi", ILocalGet "$p2", IBinop "i32.ge_s", ILocalGet "$si", ILocalGet "$slen", IBinop "i32.eq", IBinop "i32.and", IIf "" [IConstI32 1, IReturn] [INop], ILocalGet "$pi", ILocalGet "$p2", IBinop "i32.lt_s", IIf "" [ILocalGet "$f", ILocalGet "$p1", ILocalGet "$pi", IBinop "i32.add", IArrayGetU "$str", ILocalSet "$c", ILocalGet "$c", IConstI32 42, IBinop "i32.eq", IIf "" [ILocalGet "$pi", ILocalSet "$star", ILocalGet "$si", ILocalSet "$match", ILocalGet "$pi", IConstI32 1, IBinop "i32.add", ILocalSet "$pi", IBr "$g"] [ILocalGet "$si", ILocalGet "$slen", IBinop "i32.lt_s", IIf "" [ILocalGet "$s", ILocalGet "$si", IArrayGetU "$str", ILocalSet "$sc", ILocalGet "$c", IConstI32 63, IBinop "i32.eq", ILocalGet "$c", ILocalGet "$sc", IBinop "i32.eq", IBinop "i32.or", IIf "" [ILocalGet "$pi", IConstI32 1, IBinop "i32.add", ILocalSet "$pi", ILocalGet "$si", IConstI32 1, IBinop "i32.add", ILocalSet "$si", IBr "$g"] [INop]] [INop]]] [INop], ILocalGet "$star", IConstI32 0, IBinop "i32.ge_s", IIf "" [ILocalGet "$star", IConstI32 1, IBinop "i32.add", ILocalSet "$pi", ILocalGet "$match", IConstI32 1, IBinop "i32.add", ILocalSet "$match", ILocalGet "$match", ILocalSet "$si", ILocalGet "$si", ILocalGet "$slen", IBinop "i32.le_s", IIf "" [IBr "$g"] [INop]] [INop], IConstI32 0, IReturn]]], [ILocalGet "$si", ILocalGet "$slen", IBinop "i32.eq"]]
+    rawBody =
+      cat
+        [[ILocalGet "$p2", ILocalGet "$slen", IBinop "i32.gt_s", IIf "" [IConstI32 0, IReturn] [INop], IConstI32 0, ILocalSet "$k", IConstI32 0, ILocalSet "$dot"], [IBlock "$raw_done" "" [ILoop "$raw" "" [ILocalGet "$k", ILocalGet "$p2", IBinop "i32.ge_s", IBrIf "$raw_done", ILocalGet "$f", ILocalGet "$p1", ILocalGet "$k", IBinop "i32.add", IArrayGetU "$str", ILocalSet "$c", ILocalGet "$c", ILocalGet "$s", ILocalGet "$k", IArrayGetU "$str", IBinop "i32.ne", IIf "" [IConstI32 0, IReturn] [INop], ILocalGet "$c", IConstI32 46, IBinop "i32.eq", IIf "" [IConstI32 1, ILocalSet "$dot"] [INop], ILocalGet "$k", IConstI32 1, IBinop "i32.add", ILocalSet "$k", IBr "$raw"]]], [ILocalGet "$dot", IConstI32 0, IBinop "i32.ne", ILocalGet "$p2", ILocalGet "$slen", IBinop "i32.lt_s", IBinop "i32.and", IIf "" [ILocalGet "$s", ILocalGet "$p2", IArrayGetU "$str", IConstI32 46, IBinop "i32.ne", IIf "" [IConstI32 0, IReturn] [INop]] [INop], IConstI32 1]]
+    body =
+      cat
+        [[ILocalGet "$p0", IRefCast "$str", ILocalSet "$f", ILocalGet "$p3", IRefCast "$str", ILocalSet "$s", ILocalGet "$s", IArrayLen, ILocalSet "$slen", IConstI32 0, ILocalSet "$k", IConstI32 0, ILocalSet "$glob"], [IBlock "$cls_done" "" [ILoop "$cls" "" [ILocalGet "$k", ILocalGet "$p2", IBinop "i32.ge_s", IBrIf "$cls_done", ILocalGet "$f", ILocalGet "$p1", ILocalGet "$k", IBinop "i32.add", IArrayGetU "$str", ILocalSet "$c", ILocalGet "$c", IConstI32 42, IBinop "i32.eq", ILocalGet "$c", IConstI32 63, IBinop "i32.eq", IBinop "i32.or", IIf "" [IConstI32 1, ILocalSet "$glob", IBr "$cls_done"] [INop], ILocalGet "$k", IConstI32 1, IBinop "i32.add", ILocalSet "$k", IBr "$cls"]]], [ILocalGet "$glob", IIf "i32" globBody rawBody]]
+  in rtFunc "$rt_log_match" params [WvI32] locals body
+
+-- | `VUNA_LOG_SCOPE` 过滤器（逗号分隔 + trim + `!` 否定）。
+rtLogScopeOn : WatFunc
+rtLogScopeOn =
+  let
+    params = [("$p0", WvAnyRef), ("$p1", WvAnyRef)]
+    locals =
+      [
+        ("$f", WvRef "$str"),
+        ("$s", WvRef "$str"),
+        ("$n", WvI32),
+        ("$i", WvI32),
+        ("$start", WvI32),
+        ("$stop", WvI32),
+        ("$hasInc", WvI32),
+        ("$inc", WvI32),
+        ("$exc", WvI32),
+        ("$neg", WvI32),
+        ("$c", WvI32),
+        ("$m", WvI32)
+      ]
+    wsExpr = [ILocalGet "$c", ICall "$rt_log_is_ws"]
+    body =
+      cat
+        [[ILocalGet "$p0", IRefCast "$str", ILocalSet "$f", ILocalGet "$p1", IRefCast "$str", ILocalSet "$s", ILocalGet "$f", IArrayLen, ILocalSet "$n", IConstI32 0, ILocalSet "$hasInc", IConstI32 0, ILocalSet "$inc", IConstI32 0, ILocalSet "$exc", IConstI32 0, ILocalSet "$i"], [IBlock "$done" "" [ILoop "$outer" "" [ILocalGet "$i", ILocalGet "$n", IBinop "i32.ge_s", IBrIf "$done", ILocalGet "$i", ILocalSet "$start", ILocalGet "$i", ILocalSet "$stop", IBlock "$scan_done" "" [ILoop "$scan" "" [ILocalGet "$stop", ILocalGet "$n", IBinop "i32.ge_s", IBrIf "$scan_done", ILocalGet "$f", ILocalGet "$stop", IArrayGetU "$str", ILocalSet "$c", ILocalGet "$c", IConstI32 44, IBinop "i32.eq", IBrIf "$scan_done", ILocalGet "$stop", IConstI32 1, IBinop "i32.add", ILocalSet "$stop", IBr "$scan"]], IBlock "$tl_done" "" [ILoop "$tl" "" (cat [[ILocalGet "$start", ILocalGet "$stop", IBinop "i32.ge_s", IBrIf "$tl_done", ILocalGet "$f", ILocalGet "$start", IArrayGetU "$str", ILocalSet "$c"], wsExpr, [IIf "" [ILocalGet "$start", IConstI32 1, IBinop "i32.add", ILocalSet "$start", IBr "$tl"] [IBr "$tl_done"]]])], IBlock "$tr_done" "" [ILoop "$tr" "" (cat [[ILocalGet "$stop", ILocalGet "$start", IBinop "i32.le_s", IBrIf "$tr_done", ILocalGet "$f", ILocalGet "$stop", IConstI32 1, IBinop "i32.sub", IArrayGetU "$str", ILocalSet "$c"], wsExpr, [IIf "" [ILocalGet "$stop", IConstI32 1, IBinop "i32.sub", ILocalSet "$stop", IBr "$tr"] [IBr "$tr_done"]]])], IConstI32 0, ILocalSet "$neg", ILocalGet "$start", ILocalGet "$stop", IBinop "i32.lt_s", IIf "" [ILocalGet "$f", ILocalGet "$start", IArrayGetU "$str", IConstI32 33, IBinop "i32.eq", IIf "" [IConstI32 1, ILocalSet "$neg", ILocalGet "$start", IConstI32 1, IBinop "i32.add", ILocalSet "$start"] [INop]] [INop], ILocalGet "$start", ILocalGet "$stop", IBinop "i32.lt_s", IIf "" [ILocalGet "$f", ILocalGet "$start", ILocalGet "$stop", ILocalGet "$start", IBinop "i32.sub", ILocalGet "$s", ICall "$rt_log_match", ILocalSet "$m", ILocalGet "$neg", IConstI32 0, IBinop "i32.ne", IIf "" [ILocalGet "$m", IConstI32 0, IBinop "i32.ne", IIf "" [IConstI32 1, ILocalSet "$exc"] [INop]] [IConstI32 1, ILocalSet "$hasInc", ILocalGet "$m", IConstI32 0, IBinop "i32.ne", IIf "" [IConstI32 1, ILocalSet "$inc"] [INop]]] [ILocalGet "$neg", IConstI32 0, IBinop "i32.ne", IIf "" [IConstI32 1, ILocalSet "$exc"] [INop]], ILocalGet "$stop", ILocalSet "$i", ILocalGet "$i", ILocalGet "$n", IBinop "i32.lt_s", IIf "" [ILocalGet "$f", ILocalGet "$i", IArrayGetU "$str", IConstI32 44, IBinop "i32.eq", IIf "" [ILocalGet "$i", IConstI32 1, IBinop "i32.add", ILocalSet "$i"] [INop]] [INop], IBr "$outer"]]], [ILocalGet "$hasInc", IConstI32 0, IBinop "i32.eq", IIf "" [IConstI32 1, ILocalSet "$inc"] [INop], ILocalGet "$exc", IConstI32 0, IBinop "i32.ne", IIf "" [IConstI32 0, IReturn] [INop], ILocalGet "$inc", IConstI32 0, IBinop "i32.ne"]]
+  in rtFunc "$rt_log_scope_on" params [WvI32] locals body
+
+-- | 门控：阈值 + scope。首次调用读 env 并缓存。
+rtLogGate : RtConsts -> WatFunc
+rtLogGate c =
+  let
+    params = [("$p0", WvAnyRef), ("$p1", WvAnyRef)]
+    locals = [("$lvl", WvI64), ("$f", WvAnyRef), ("$n", WvI32), ("$th", WvI32)]
+    body =
+      cat
+        [[IGlobalGet "$g_logReady", IConstI32 0, IBinop "i32.eq", IIf "" (cat [rtLogStr c "VUNA_LOG", [ICall "$rt_getEnv", ICall "$rt_log_parse_level", IGlobalSet "$g_logLevel"], rtLogStr c "VUNA_LOG_FORMAT", [ICall "$rt_getEnv", ILocalSet "$f", IConstI32 1, IGlobalSet "$g_logFormat", ILocalGet "$f", IRefCast "$str", IArrayLen, IConstI32 0, IBinop "i32.ne", IIf "" (cat [[ILocalGet "$f"], rtLogStr c "jsonl", [ICall "$rt_log_eq_ci", IIf "" [IConstI32 2, IGlobalSet "$g_logFormat"] [INop]]]) [INop]], rtLogStr c "VUNA_LOG_SCOPE", [ICall "$rt_getEnv", IGlobalSet "$g_logScope", IConstI32 1, IGlobalSet "$g_logReady"]]) [INop]], [ILocalGet "$p0", IRefCast "$int", IStructGet "$int" 0, ILocalSet "$lvl", IGlobalGet "$g_logLevel", ILocalSet "$th", ILocalGet "$lvl", ILocalGet "$th", IPlain "i64.extend_i32_s", IBinop "i64.gt_s", IIf "" [IConstI32 0, IReturn] [INop], IGlobalGet "$g_logScope", ILocalSet "$f", ILocalGet "$f", IRefCast "$str", IArrayLen, ILocalSet "$n", ILocalGet "$n", IConstI32 0, IBinop "i32.eq", IIf "" [IConstI32 1, IReturn] [INop], ILocalGet "$f", ILocalGet "$p1", ICall "$rt_log_scope_on"]]
+  in rtFunc "$rt_log_gate" params [WvI32] locals body
+
+-- | 输出 fd：首次写时打开 `VUNA_LOG_FILE`，失败回退 stderr（2）。
+rtLogSink : RtConsts -> WatFunc
+rtLogSink c =
+  let
+    locals = [("$path", WvAnyRef), ("$n", WvI32), ("$fd", WvI32)]
+    body =
+      cat
+        [[IGlobalGet "$g_logFd", IConstI32 0, IBinop "i32.ne", IIf "" [IGlobalGet "$g_logFd", IConstI32 1, IBinop "i32.eq", IIf "i32" [IConstI32 2] [IGlobalGet "$g_logFd"], IReturn] [INop]], rtLogStr c "VUNA_LOG_FILE", [ICall "$rt_getEnv", ILocalSet "$path", ILocalGet "$path", IRefCast "$str", IArrayLen, ILocalSet "$n", ILocalGet "$n", IConstI32 0, IBinop "i32.eq", IIf "" [IConstI32 1, IGlobalSet "$g_logFd", IConstI32 2, IReturn] [INop], ILocalGet "$path", IConstI32 9, IConstI64 150994943, ICall "$rt_pathOpen", ILocalSet "$fd", ILocalGet "$fd", IConstI32 0, IBinop "i32.ge_s", IIf "" [ILocalGet "$fd", IGlobalSet "$g_logFd", ILocalGet "$fd", IReturn] [IConstI32 1, IGlobalSet "$g_logFd", IConstI32 2, IReturn]]]
+  in rtFunc "$rt_log_sink" [] [WvI32] locals body
+
+-- | `log@emit(level, scope, text)`：门控放行后写一行，返回盒装 `Int 0`。
+rtLogEmit : RtConsts -> WatFunc
+rtLogEmit c =
+  let
+    params = [("$p0", WvAnyRef), ("$p1", WvAnyRef), ("$p2", WvAnyRef)]
+    locals = [("$fd", WvI32), ("$ts", WvAnyRef), ("$line", WvAnyRef)]
+    textBody =
+      cat
+        [[ILocalGet "$ts", ICall "$rt_strFromInt", ILocalSet "$line"], logStep (rtLogStr c " "), logStep [ILocalGet "$p0", ICall "$rt_log_name_upper"], logStep (rtLogStr c " "), logStep [ILocalGet "$p1"], logStep (rtLogStr c " "), logStep [ILocalGet "$p2"], logStep (rtLogStr c "\n")]
+    jsonBody =
+      cat
+        [rtLogStr c "{\"ts\":", [ILocalSet "$line"], logStep [ILocalGet "$ts", ICall "$rt_strFromInt"], logStep (rtLogStr c ",\"pid\":"), logStep [IConstI64 0, IStructNew "$int", ICall "$rt_strFromInt"], logStep (rtLogStr c ",\"level\":\""), logStep [ILocalGet "$p0", ICall "$rt_log_name_lower"], logStep (rtLogStr c "\",\"scope\":\""), logStep [ILocalGet "$p1", ICall "$rt_log_esc"], logStep (rtLogStr c "\",\"text\":\""), logStep [ILocalGet "$p2", ICall "$rt_log_esc"], logStep (rtLogStr c "\"}\n")]
+    body =
+      cat
+        [[ILocalGet "$p0", ILocalGet "$p1", ICall "$rt_log_gate", IPlain "i32.eqz", IIf "" [IConstI64 0, IStructNew "$int", IReturn] [INop], ICall "$rt_log_sink", ILocalSet "$fd", ICall "$rt_timeUs", ILocalSet "$ts", IGlobalGet "$g_logFormat", IConstI32 2, IBinop "i32.eq", IIf "" jsonBody textBody, ILocalGet "$fd", ILocalGet "$line", IConstI32 0, ICall "$rt_write", IConstI64 0, IStructNew "$int"]]
+  in rtFunc "$rt_log_emit" params [WvAnyRef] locals body
+
+rtLogOn : WatFunc
+rtLogOn =
+  rtFunc
+    "$rt_log_on"
+    [("$p0", WvAnyRef), ("$p1", WvAnyRef)]
+    [WvAnyRef]
+    []
+    [ILocalGet "$p0", ILocalGet "$p1", ICall "$rt_log_gate", II31New]
+
+-- ---------------------------------------------------------------
 -- 已实现函数清单（固定顺序）
 -- ---------------------------------------------------------------
 export rtFunctions : RtConsts -> List WatFunc
@@ -2423,7 +2717,19 @@ rtFunctions c =
     rtErase,
     rtAssert c,
     rtPrimFail,
-    rtTodo c
+    rtTodo c,
+    rtLogOn,
+    rtLogEmit c,
+    rtLogGate c,
+    rtLogSink c,
+    rtLogScopeOn,
+    rtLogMatch,
+    rtLogEsc,
+    rtLogNameLower c,
+    rtLogNameUpper c,
+    rtLogParseLevel c,
+    rtLogIsWs,
+    rtLogEqCi
   ]
 
 -- ---------------------------------------------------------------
@@ -2575,8 +2881,8 @@ rtImplOf (RtC RtPrimEffGetenv) = RtFunc 1 "$rt_getEnv"
 rtImplOf (RtC RtPrimEffGetcwd) = RtFunc 0 "$rt_getCwd"
 rtImplOf (RtC RtPrimEffExecPath) = RtFunc 0 "$rt_execPath"
 rtImplOf (RtC RtPrimEffRealPath) = RtFunc 1 "$rt_realPath"
-rtImplOf (RtC RtLogOn) = RtFunc 2 "$rt_constFalse2"
-rtImplOf (RtC RtLogEmit) = RtFunc 3 "$rt_boxZero3"
+rtImplOf (RtC RtLogOn) = RtFunc 2 "$rt_log_on"
+rtImplOf (RtC RtLogEmit) = RtFunc 3 "$rt_log_emit"
 rtImplOf (RtC RtObsLevel) = RtFunc 1 "$rt_boxZero"
 rtImplOf (RtC RtObsSpan) = RtFunc 3 "$rt_obsSpan"
 rtImplOf (RtC RtObsCounter) = RtFunc 2 "$rt_boxZero2"
