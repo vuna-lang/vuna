@@ -17,6 +17,7 @@ import Vuna.Ir.Codec
 import Vuna.Ir.Model
 import Vunac.Base.Capabilities
 import Vunac.Base.Diagnostic
+import Vunac.Base.ErrorCatalog.Codegen
 import Vunac.Base.Diagnostic.Codec
 import Base.Data.List as List
 import Base.Data.String as String
@@ -28,8 +29,14 @@ import Base.Effect.Process as EffProcess
 import Base.Effect.CoreApi as EffTypes
 
 -- | 后端错误 → 诊断（插件侧构造，编译器只消费编码后的诊断）。
-wasmErrDiag : WasmErr -> Diagnostic
-wasmErrDiag err = diagNoLoc SevError PhCodegen CatCodegen "" (wasmErrText err)
+-- 生成器不变量破坏走 ICE（`IC_`），目标/后端拒绝走 `CG_BackendRejected`。
+export wasmErrDiag : WasmErr -> Diagnostic
+wasmErrDiag (WasmUnsupported msg) = cgMsg (BackendRejected msg) [msg]
+wasmErrDiag (WasmInternal msg) =
+  if startsWith "wasm codegen fuel exhausted" msg then
+    icFuelDiag Nothing "wasm codegen"
+  else
+    icInternalDiag Nothing ("wasm backend: " ++ msg)
 
 -- | 入口行里在当前目标上不可用的内建效应：产物能生成，但这些效应一旦执行就 trap，
 -- 所以在构建期给出告警。能力表与告警构造在 `Compiler.Base.Capabilities`（三端共用一份）。
