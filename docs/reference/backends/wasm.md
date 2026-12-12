@@ -117,7 +117,7 @@ anyref 局部，结果位置按未装箱整数生成、直接落在 `i64` 上；
 | `IrRtApp` | 支持白名单 | 参数左→右；`&&` / `\|\|` 短路在 Lowering 已降成 `IrIf` |
 | `IrConcatMany` | 支持 | 左折叠到 `$rt_strConcat` |
 | `IrRt` | 支持 | `RtValue` 直接内联；`RtFunc` 作值 eta 展开成闭包；符号表外的符号在引用点拒绝 |
-| `IrCtor` / `IrProj` / `IrRecUpd` / `IrCase` | 支持 | WasmGC struct：变体 `(field i32 tag) (field anyref...)`；record 纯字段（构造走 `IrCtor`） |
+| `IrCtor` / `IrProj` / `IrRecUpd` / `IrCase` | 支持 | WasmGC struct：变体 `(field i32 tag) (field anyref...)`；record 纯字段（构造走 `IrCtor`）。空 `case`（无分支）报 `non-exhaustive case in <定义>: tag=<tag>`（`$rt_failStr` + `unreachable`），不裸 `unreachable` |
 | Float | 支持 | `$float` struct + f64 指令；比较按 IEEE 语义；展示走 `Base.Data.Float.floatRender` |
 | Eff thunk / 可变单元 | 支持 | `Eff` 就是 thunk（`MkEff` 与 `case` 恒等展开，不分配）；`@vuna@Cell` 是长度 1 的 `$arr` |
 | Effect handlers | 支持 | 泛型 tag + `resume` / `suspend`；key/name 不匹配时转发外层 |
