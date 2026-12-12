@@ -46,8 +46,8 @@
   .quad 9
   .ascii "typecheck"
 .section .text
-.globl vuna_Vunac_x46_Driver_x46_CliSupport_x46_dashFlag
-vuna_Vunac_x46_Driver_x46_CliSupport_x46_dashFlag:
+.globl vuna_Vuna_x46_Plugin_x46_RemovedFlags_x46_dashFlag
+vuna_Vuna_x46_Plugin_x46_RemovedFlags_x46_dashFlag:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -64,8 +64,8 @@ vuna_Vunac_x46_Driver_x46_CliSupport_x46_dashFlag:
   mov rsp, rbp
   pop rbp
   jmp rt_str_concat
-.globl vuna_Vunac_x46_Driver_x46_CliSupport_x46_removedFlagHint
-vuna_Vunac_x46_Driver_x46_CliSupport_x46_removedFlagHint:
+.globl vuna_Vuna_x46_Plugin_x46_RemovedFlags_x46_removedFlagHint
+vuna_Vuna_x46_Plugin_x46_RemovedFlags_x46_removedFlagHint:
   push rbp
   mov rbp, rsp
   sub rsp, 304
@@ -77,7 +77,7 @@ vuna_Vunac_x46_Driver_x46_CliSupport_x46_removedFlagHint:
   lea rax, [rip + .Llit_1]
   mov qword ptr [rbp-32], rax
   mov rdi, rax
-  call vuna_Vunac_x46_Driver_x46_CliSupport_x46_dashFlag
+  call vuna_Vuna_x46_Plugin_x46_RemovedFlags_x46_dashFlag
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-24]
   mov rsi, rax
@@ -101,7 +101,7 @@ vuna_Vunac_x46_Driver_x46_CliSupport_x46_removedFlagHint:
   lea rax, [rip + .Llit_3]
   mov qword ptr [rbp-72], rax
   mov rdi, rax
-  call vuna_Vunac_x46_Driver_x46_CliSupport_x46_dashFlag
+  call vuna_Vuna_x46_Plugin_x46_RemovedFlags_x46_dashFlag
   mov qword ptr [rbp-80], rax
   mov rdi, [rbp-64]
   mov rsi, rax
@@ -125,7 +125,7 @@ vuna_Vunac_x46_Driver_x46_CliSupport_x46_removedFlagHint:
   lea rax, [rip + .Llit_5]
   mov qword ptr [rbp-112], rax
   mov rdi, rax
-  call vuna_Vunac_x46_Driver_x46_CliSupport_x46_dashFlag
+  call vuna_Vuna_x46_Plugin_x46_RemovedFlags_x46_dashFlag
   mov qword ptr [rbp-120], rax
   mov rdi, [rbp-104]
   mov rsi, rax
@@ -149,7 +149,7 @@ vuna_Vunac_x46_Driver_x46_CliSupport_x46_removedFlagHint:
   lea rax, [rip + .Llit_7]
   mov qword ptr [rbp-152], rax
   mov rdi, rax
-  call vuna_Vunac_x46_Driver_x46_CliSupport_x46_dashFlag
+  call vuna_Vuna_x46_Plugin_x46_RemovedFlags_x46_dashFlag
   mov qword ptr [rbp-160], rax
   mov rdi, [rbp-144]
   mov rsi, rax
@@ -173,7 +173,7 @@ vuna_Vunac_x46_Driver_x46_CliSupport_x46_removedFlagHint:
   lea rax, [rip + .Llit_9]
   mov qword ptr [rbp-192], rax
   mov rdi, rax
-  call vuna_Vunac_x46_Driver_x46_CliSupport_x46_dashFlag
+  call vuna_Vuna_x46_Plugin_x46_RemovedFlags_x46_dashFlag
   mov qword ptr [rbp-200], rax
   mov rdi, [rbp-184]
   mov rsi, rax
@@ -197,7 +197,7 @@ vuna_Vunac_x46_Driver_x46_CliSupport_x46_removedFlagHint:
   lea rax, [rip + .Llit_11]
   mov qword ptr [rbp-232], rax
   mov rdi, rax
-  call vuna_Vunac_x46_Driver_x46_CliSupport_x46_dashFlag
+  call vuna_Vuna_x46_Plugin_x46_RemovedFlags_x46_dashFlag
   mov qword ptr [rbp-240], rax
   mov rdi, [rbp-224]
   mov rsi, rax
@@ -221,7 +221,7 @@ vuna_Vunac_x46_Driver_x46_CliSupport_x46_removedFlagHint:
   lea rax, [rip + .Llit_13]
   mov qword ptr [rbp-272], rax
   mov rdi, rax
-  call vuna_Vunac_x46_Driver_x46_CliSupport_x46_dashFlag
+  call vuna_Vuna_x46_Plugin_x46_RemovedFlags_x46_dashFlag
   mov qword ptr [rbp-280], rax
   mov rdi, [rbp-264]
   mov rsi, rax
@@ -251,8 +251,8 @@ vuna_Vunac_x46_Driver_x46_CliSupport_x46_removedFlagHint:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Driver_x46_CliSupport_x46_removedFlagHint
-vuna_gv_Vunac_x46_Driver_x46_CliSupport_x46_removedFlagHint:
+.globl vuna_gv_Vuna_x46_Plugin_x46_RemovedFlags_x46_removedFlagHint
+vuna_gv_Vuna_x46_Plugin_x46_RemovedFlags_x46_removedFlagHint:
   mov rdi, rsi
-  jmp vuna_Vunac_x46_Driver_x46_CliSupport_x46_removedFlagHint
+  jmp vuna_Vuna_x46_Plugin_x46_RemovedFlags_x46_removedFlagHint
 .section .note.GNU-stack,"",@progbits
