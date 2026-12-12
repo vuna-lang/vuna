@@ -27,7 +27,9 @@ import Base.Data.Maybe as Maybe
 import Base.Data.String as String
 import Base.Container.HashMap as HashMap
 import Vunac.Base.Check
+import Vunac.Base.Hash
 import Vuna.Ir.Model
+import Vuna.Ir.Codec
 import Vuna.Ir.Sym
 import Vuna.Ir.Kinds as Kinds
 import Vuna.Ir.PassTable
@@ -59,6 +61,7 @@ import Vuna.Target.Native.Select
 import Vuna.Target.Native.Specialize
 import Vuna.Target.Native.Inline
 import Vuna.Target.Native.Affine
+import Vuna.Target.Native.UnitCache
 
 -- ---------------------------------------------------------------
 -- 结果类型：区分「目标不支持」与「生成器不变式破坏」
@@ -859,6 +862,9 @@ depsPlaced placedSet (d :: rest) = HashMap.member d placedSet && depsPlaced plac
 
 -- | 把「顶层函数 / 运行时符号」求值成闭包对象：`[code][arity]`（无捕获）。
 --   无捕获闭包是只读静态对象，引用点只 `lea`，不分配堆。
+--
+--   包装函数一律落在 `runtime.s`：同一个全局值可能被多个模块引用，包装定义只能有一份；
+--   运行时文件的函数块按标签去重（fresh / 缓存片段合并后），不会因模块重排产生重复符号。
 genValueClosure : FGen -> List String -> String -> Int -> String -> NRes (List Instr, FGen)
 genValueClosure st modPath label arity target =
   let
@@ -2531,7 +2537,7 @@ genExprAt fuel st isTail ir =
       IrGlobal name =>
         case lookupDef st name of
           Nothing => internal "undefined global in native codegen: ${name}"
-          Just d => if isCafDef d then NOk ([IMov (OpReg Rax) (OpRip (nativeCafCellLabel name))], st) else if irDefArity d == 0 then if isTail then NOk (tailCallSlotsInstrs (nativeFuncLabel name) [], st) else NOk ([ICall (nativeFuncLabel name)], st) else genValueClosure st (modulePathOf name) (nativeGlobalValueLabel name) (irDefArity d) (nativeFuncLabel name)
+          Just d => if isCafDef d then NOk ([IMov (OpReg Rax) (OpRip (nativeCafCellLabel name))], st) else if irDefArity d == 0 then if isTail then NOk (tailCallSlotsInstrs (nativeFuncLabel name) [], st) else NOk ([ICall (nativeFuncLabel name)], st) else genValueClosure st nativeRuntimeModule (nativeGlobalValueLabel name) (irDefArity d) (nativeFuncLabel name)
       IrInt n => NOk ([IMov (OpReg Rax) (OpImm n)], st)
       IrStr s =>
         case poolLabelOf s st.fgPool of
@@ -4009,6 +4015,160 @@ genDefs defTbl defIdx recSet all pools floats allocSet fams labels threaded pfac
         (funcs :: acc)
         (append statics statAcc)
 
+-- ---------------------------------------------------------------
+-- 模块产码缓存
+-- ---------------------------------------------------------------
+-- | 一个模块的 codegen 输入键：salt（编译器身份 / 优化级）+ 模块自身定义 + 可达定义闭包
+-- + 形参事实 + 类型声明 + 影响 codegen 的全局旗标。
+--
+-- `reachableDefs` 沿 `irDefDeps` 展开，覆盖 `valueCls` / `aliasTargetOf` 会查的顶层定义；
+-- 调用者（例如入口 `Main`）不在被调模块的依赖里，因此改 `Main` 不会让共享模块失效。
+nativeUnitKeyOf : String -> List IrDef -> List (List (Int, Int, Int)) -> List IrDef -> List IrTyDecl -> HashMap String Bool -> HashMap String Bool -> Bool -> Bool -> HashMap String Int -> String
+nativeUnitKeyOf salt ownDefs ownFacts allDefs fams allocSet recSet threaded obsSites defIdx =
+  let
+    keyVersion = "native-unit-codegen 3"
+    closureDefs = reachableDefs (map irDefName ownDefs) allDefs
+    closureUnit = encodeUnit (IrUnit [] [IrGroup False closureDefs] False [] Nothing)
+    famUnit = encodeUnit (IrUnit fams [] False [] Nothing)
+    allocFlags = map (\d => if HashMap.member (irDefName d) allocSet then "1" else "0") closureDefs
+    recFlags = map (\d => if HashMap.member (irDefName d) recSet then "1" else "0") closureDefs
+    factsText = String.join "" (concatMap (\pf => map factText pf) ownFacts)
+    idxText =
+      if obsSites then
+        String.join
+          ""
+          (concatMap (\d => ["${irDefName d}:${strFromInt (lookupIdx defIdx (irDefName d))}"]) ownDefs)
+      else
+        ""
+    flags = append allocFlags (append recFlags [boolText threaded, boolText obsSites])
+    flagText = String.join "" (map (\x => x ++ ",") flags)
+  in digestHex
+    (digestOfString (String.join "" [keyVersion, "|", salt, "|", closureUnit, "|", famUnit, "|", factsText, "|", idxText, "|", flagText]))
+
+-- | 形参事实的缓存键文本。
+factText : (Int, Int, Int) -> String
+factText (a, b, c) = "${strFromInt a},${strFromInt b},${strFromInt c};"
+
+-- | 按名字查程序级定义序号（obs owner 索引用）。
+lookupIdx : HashMap String Int -> String -> Int
+lookupIdx tbl name =
+  case HashMap.lookup name tbl of
+    Just i => i
+    Nothing => 0
+
+-- | 布尔 → 缓存键里的稳定文本。
+boolText : Bool -> String
+boolText True = "1"
+boolText False = "0"
+
+-- | 按模块切成 `(模块 key, 定义, 形参事实)`；组内保持原顺序，组间按首现顺序。
+groupDefsByModule : List IrDef -> List (List (Int, Int, Int)) -> List (String, List IrDef, List (List (Int, Int, Int)))
+groupDefsByModule defs pfacts = reverse (reverseGroups (groupDefsGo defs pfacts [] 0))
+
+-- | 按模块分组的累加器。
+groupDefsGo : List IrDef -> List (List (Int, Int, Int)) -> List (String, List IrDef, List (List (Int, Int, Int))) -> Int -> List (String, List IrDef, List (List (Int, Int, Int)))
+groupDefsGo [] _ acc _ = acc
+groupDefsGo (d :: rest) pfacts acc seen =
+  let
+    facts =
+      case pfacts of
+        f :: _ => f
+        [] => []
+    restFacts =
+      case pfacts of
+        _ :: fs => fs
+        [] => []
+    key = moduleKeyOf (irDefName d)
+  in groupDefsGo rest restFacts (addGroup key d facts acc) (seen + 1)
+
+-- | 把一个定义放进对应模块组。
+addGroup : String -> IrDef -> List (Int, Int, Int) -> List (String, List IrDef, List (List (Int, Int, Int))) -> List (String, List IrDef, List (List (Int, Int, Int)))
+addGroup key d facts [] = [(key, [d], [facts])]
+addGroup key d facts ((k, ds, pfs) :: rest) =
+  if k == key then (k, d :: ds, facts :: pfs) :: rest else (k, ds, pfs) :: addGroup key d facts rest
+
+-- | 把分组内/组间的逆序累积恢复成源码顺序。
+reverseGroups : List (String, List IrDef, List (List (Int, Int, Int))) -> List (String, List IrDef, List (List (Int, Int, Int)))
+reverseGroups [] = []
+reverseGroups ((k, ds, pfs) :: rest) = (k, reverse ds, reverse pfs) :: reverseGroups rest
+
+-- | 静态闭包的代码标签（可达性分析按它取根）。
+closureCodeOf : NativeClosure -> String
+closureCodeOf c = c.ncCode
+
+-- | 按模块 key 查缓存条目。
+findCachedUnit : String -> List (String, NativeUnitCache) -> Maybe NativeUnitCache
+findCachedUnit _ [] = Nothing
+findCachedUnit key ((k, u) :: rest) = if k == key then Just u else findCachedUnit key rest
+
+-- | 模块产码缓存的上下文（键盐 / 缓存条目 / codegen 查表）。
+record UnitGenCtx where
+  ugSalt : String
+  ugCached : List (String, NativeUnitCache)
+  ugNoCache : List String
+  ugDefTbl : HashMap String IrDef
+  ugDefIdx : HashMap String Int
+  ugRecSet : HashMap String Bool
+  ugAll : List IrDef
+  ugPools : List (String, List (String, String))
+  ugFloats : List (String, List (String, String))
+  ugAllocSet : HashMap String Bool
+  ugFams : List IrTyDecl
+  ugThreaded : Bool
+  ugObsSites : Bool
+
+-- | 按模块取缓存或生成：命中直接复用 `.s` 文本 / 闭包 / runtime 片段，miss 调
+-- `genDefs` 并返回写回记录。
+genUnitsCached : UnitGenCtx -> List (List (Int, Int, Int)) -> List IrDef -> NRes (List NativeFunc, List NativeClosure, List (String, String), List String, List (List String), List NativeUnitWrite)
+genUnitsCached ctx pfacts defs = genUnitsGo ctx (groupDefsByModule defs pfacts) [] [] [] [] [] []
+
+-- | 逐模块取缓存或生成；累积函数 / 闭包 / 文本 / 引用 / runtime 片段。
+genUnitsGo : UnitGenCtx -> List (String, List IrDef, List (List (Int, Int, Int))) -> List (List NativeFunc) -> List (List NativeClosure) -> List (String, String) -> List (List String) -> List (List String) -> List NativeUnitWrite -> NRes (List NativeFunc, List NativeClosure, List (String, String), List String, List (List String), List NativeUnitWrite)
+genUnitsGo _ [] funcs closures texts refs runtimeLines writes =
+  NOk
+    (concatMap (\x => x) (reverse funcs), concatMap (\x => x) (reverse closures), reverse texts, concatMap (\x => x) (reverse refs), reverse runtimeLines, reverse writes)
+genUnitsGo ctx ((key, ds, facts) :: rest) funcs closures texts refs runtimeLines writes =
+  let
+    cacheable = not (memName key ctx.ugNoCache)
+    unitKey =
+      nativeUnitKeyOf
+        ctx.ugSalt
+        ds
+        facts
+        ctx.ugAll
+        ctx.ugFams
+        ctx.ugAllocSet
+        ctx.ugRecSet
+        ctx.ugThreaded
+        ctx.ugObsSites
+        ctx.ugDefIdx
+  in if not cacheable then
+    runUnit ctx key ds facts unitKey rest funcs closures texts refs runtimeLines writes False
+  else
+    case findCachedUnit key ctx.ugCached of
+      Just hit => if hit.nucKey == unitKey then genUnitsGo ctx rest funcs (hit.nucClosures :: closures) ((key, hit.nucText) :: texts) (hit.nucRefs :: refs) (hit.nucRuntimeLines :: runtimeLines) writes else runUnit ctx key ds facts unitKey rest funcs closures texts refs runtimeLines writes True
+      Nothing => runUnit ctx key ds facts unitKey rest funcs closures texts refs runtimeLines writes True
+
+-- | 生成一个模块，并记录写回缓存需要的闭包 / 引用 / runtime 函数。
+runUnit : UnitGenCtx -> String -> List IrDef -> List (List (Int, Int, Int)) -> String -> List (String, List IrDef, List (List (Int, Int, Int))) -> List (List NativeFunc) -> List (List NativeClosure) -> List (String, String) -> List (List String) -> List (List String) -> List NativeUnitWrite -> Bool -> NRes (List NativeFunc, List NativeClosure, List (String, String), List String, List (List String), List NativeUnitWrite)
+runUnit ctx key ds facts unitKey rest funcs closures texts refs runtimeLines writes cacheable =
+  nbind
+    (genDefs ctx.ugDefTbl ctx.ugDefIdx ctx.ugRecSet ctx.ugAll ctx.ugPools ctx.ugFloats ctx.ugAllocSet ctx.ugFams [] ctx.ugThreaded facts ctx.ugObsSites ds [] [])
+    (
+      \p =>
+        let
+          (generated, _next, genClosures) = p
+          runtimeFuncs = filter isRuntimeFunc generated
+          unitRefs = append (concatMap funcLabelRefs generated) (map closureCodeOf genClosures)
+          write = NativeUnitWrite key unitKey genClosures unitRefs runtimeFuncs
+          writes2 = if cacheable then write :: writes else writes
+        in genUnitsGo ctx rest (generated :: funcs) (genClosures :: closures) ((key, "") :: texts) (unitRefs :: refs) runtimeLines writes2
+    )
+
+-- | 函数是否属于 `runtime.s`（包装 / 运行时叶子）。
+isRuntimeFunc : NativeFunc -> Bool
+isRuntimeFunc f = f.nfModule == nativeRuntimeModule
+
 -- | 不会分配堆的运行时符号（整数 / 位运算 / 比较 / 字符串只读 / obs / 打印 / 陷阱）。
 --   名单之外的符号一律按「可能分配」处理：`Native.Live.unwrittenSlots` 的清零只在
 --   **传递闭包里可能分配**的函数上发，判错方向是多清零（只多花几条 store），不会漏。
@@ -4143,6 +4303,7 @@ recursiveDefNames unit =
 dedupeFuncs : List NativeFunc -> List NativeFunc
 dedupeFuncs fs = reverse (dedupeFuncsGo (HashMap.fromList []) (reverse fs))
 
+-- | 按标签去重（保留最后一次出现）。
 dedupeFuncsGo : HashMap String Bool -> List NativeFunc -> List NativeFunc
 dedupeFuncsGo _ [] = []
 dedupeFuncsGo seen (f :: rest) =
@@ -4880,7 +5041,13 @@ buildWith fullChecks program printResult = buildWithLevel Opt2 fullChecks progra
 
 export buildWithLevel : OptLevel -> Bool -> IrProgram -> Bool -> NativeOutcome
 buildWithLevel level fullChecks program printResult =
-  case buildWithDump level fullChecks program printResult Nothing of
+  buildWithLevelCache level fullChecks "" [] program printResult
+
+-- | 带模块产码缓存的构建入口：`salt` 是编译器身份 / 优化级，`cached` 按模块 key 提供
+--   上一次的 `.s` / 闭包 / 运行时引用。
+export buildWithLevelCache : OptLevel -> Bool -> String -> List (String, NativeUnitCache) -> IrProgram -> Bool -> NativeOutcome
+buildWithLevelCache level fullChecks salt cached program printResult =
+  case buildWithDump level fullChecks salt cached program printResult Nothing of
     NativeBuildOutcome o => o
     NativeBuildDump _ =>
       NativeRejected (NativeUnsupported "native target: internal: dump result leaked into build")
@@ -4891,7 +5058,7 @@ buildDump program name = buildDumpLevel Opt2 program name
 
 export buildDumpLevel : OptLevel -> IrProgram -> String -> Maybe (List IrDef)
 buildDumpLevel level program name =
-  case buildWithDump level False program False (Just name) of
+  case buildWithDump level False "" [] program False (Just name) of
     NativeBuildDump ds => Just ds
     NativeBuildOutcome _ => Nothing
 
@@ -5165,8 +5332,8 @@ runNativePipeline shared unit seeds (p :: rest) st =
     tailP = runNativePipeline shared unit seeds rest st1
   in (firstOf tailP, (nativePassSpec p, st1.nsDefs) :: secondOf tailP)
 
-buildWithDump : OptLevel -> Bool -> IrProgram -> Bool -> Maybe String -> NativeBuildResult
-buildWithDump level fullChecks program printResult dump =
+buildWithDump : OptLevel -> Bool -> String -> List (String, NativeUnitCache) -> IrProgram -> Bool -> Maybe String -> NativeBuildResult
+buildWithDump level fullChecks cacheSalt cachedUnits program printResult dump =
   let
     -- 表达式级位置标注是 OCaml 专用的：native 在进入 pass 链前剥掉，产物与原 IR 一致。
     program0 = Synthetic.stripRtLocsProgram program
@@ -5268,11 +5435,13 @@ buildWithDump level fullChecks program printResult dump =
                                 Nothing => NativeBuildOutcome $ NativeRejected $ NativeUnsupported "unknown pass: ${name}"
                             Nothing =>
                               NativeBuildOutcome (
-                                  case PassTable.passSpan PassTable.nativeEmit (\_ => genDefs (defTblOf cpsFloatLets) (defIdxOf cpsFloatLets) (HashMap.ofNames recNamesAll) cpsFloatLets pools fpools (HashMap.ofNames allocs) unit.irUnitTyDecls [] threaded pfacts obsSites cpsFloatLets [] []) of
+                                  let
+                                    unitCtx = UnitGenCtx cacheSalt cachedUnits [moduleKeyOf mainName] (defTblOf cpsFloatLets) (defIdxOf cpsFloatLets) (HashMap.ofNames recNamesAll) cpsFloatLets pools fpools (HashMap.ofNames allocs) unit.irUnitTyDecls threaded obsSites
+                                  in case PassTable.passSpan PassTable.nativeEmit (\_ => genUnitsCached unitCtx pfacts cpsFloatLets) of
                                     NFail err => NativeRejected (nativeAuditEnrich err cpsOrdered)
-                                    NOk pair =>
+                                    NOk q =>
                                       let
-                                        (progFuncs, _next, statics0) = pair
+                                        (progFuncs, statics0, cachedTexts, cachedRefs, cachedRuntimeLines, unitWrites) = q
                                         statics = dedupeClosures statics0
                                         bridgeFuncs = nativeBridgeFuncs (irProgSharedOf program).irSharedListFam unit.irUnitTyDecls
                                         baseFuncs = dedupeFuncs $ append bridgeFuncs $ append nativeRtFuncs progFuncs
@@ -5283,7 +5452,7 @@ buildWithDump level fullChecks program printResult dump =
                                             "str" => ["rt_show_str", "rt_print_str"]
                                             "float" => ["rt_print_str"]
                                             _ => ["rt_print_int"]
-                                        renderSeeds = append (map nativeFuncLabelOf progFuncs) printerSeeds
+                                        renderSeeds = append (append (map nativeFuncLabelOf progFuncs) cachedRefs) printerSeeds
                                         initRes =
                                           PassTable.passSpan PassTable.nativeInit (
                                               \_ =>
@@ -5316,6 +5485,6 @@ buildWithDump level fullChecks program printResult dump =
                                         usesLog = anyMem (map nativeFuncLabelOf keptFuncs) [nativeRtLabel "log_on", nativeRtLabel "log_emit"]
                                         logBssAll = if usesLog then logBss else []
                                         logRodataAll = if usesLog then logRodata else []
-                                      in if drift then NativeRejected (NativeUnsupported "native target: internal: scratch gating drifted") else NativeOk (NativeProgram (append nativeRodata (append logRodataAll (append obsRodataAll obsSiteRodata))) (append nativeBss $ append logBssAll $ append obsBssAll $ append obsSiteBss $ cafBssOf cpsOrdered) statics (append keptFuncs [start]) moduleLits moduleFloats)
+                                      in if drift then NativeRejected (NativeUnsupported "native target: internal: scratch gating drifted") else NativeOk (NativeProgram (append nativeRodata (append logRodataAll (append obsRodataAll obsSiteRodata))) (append nativeBss $ append logBssAll $ append obsBssAll $ append obsSiteBss $ cafBssOf cpsOrdered) statics (append keptFuncs [start]) moduleLits moduleFloats cachedTexts cachedRefs cachedRuntimeLines unitWrites)
                                 )
                       )

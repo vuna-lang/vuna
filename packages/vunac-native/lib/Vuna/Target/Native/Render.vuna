@@ -17,6 +17,7 @@ import Base.Data.Bool as Bool
 import Base.Data.Int as Int
 import Base.Data.List as List
 import Base.Data.String as String
+import Base.Data.Sort as Sort
 import Vuna.Target.Native.Model
 
 -- ---------------------------------------------------------------
@@ -226,8 +227,57 @@ renderClosure c =
     indent ".quad ${strFromInt c.ncArity}"
   ]
 
+-- | 缓存模块的 runtime 片段按函数标签去重（多个模块可能生成同一个 `rt_gv_*` 包装）。
+--   与 `dedupeFuncs` 同口径：保留最后一次出现。
+-- | 缓存 runtime 片段按标签去重（保留最后一次出现）。
+dedupeFuncLines : List String -> List String
+dedupeFuncLines lines =
+  concatMap (\b => b) (dedupeBlocks (reverse (blocksOf lines)) (HashMap.fromList []) [])
+
+-- | 运行时函数块按标签排序（缓存冷 / 暖 / 关闭三种路径输出一致）。
+sortFuncLines : List String -> List String
+sortFuncLines lines =
+  concatMap secondOf (Sort.sortBy (\a, b => firstOf a <= firstOf b) (blocksOf lines))
+
+-- | 把扁平的函数行切成 `(标签, 块)`。
+blocksOf : List String -> List (String, List String)
+blocksOf lines = blocksOfFuel (length lines + 1) lines
+
+-- | 带 fuel 的切块（结构下降 + 燃料守卫）。
+blocksOfFuel : Int -> List String -> List (String, List String)
+blocksOfFuel fuel [] = []
+blocksOfFuel fuel (l :: rest) =
+  if fuel <= 0 then
+    []
+  else if startsWith ".globl " l then
+    let
+      p = takeBlockBody rest
+    in (String.substring (natFromInt 7) (natFromInt (strLength l - 7)) l, l :: firstOf p) :: blocksOfFuel (fuel - 1) (secondOf p)
+  else
+    blocksOfFuel (fuel - 1) rest
+
+-- | 取一个函数的行，直到下一个 `.globl`。
+takeBlockBody : List String -> (List String, List String)
+takeBlockBody [] = ([], [])
+takeBlockBody (l :: rest) =
+  if startsWith ".globl " l then
+    ([], l :: rest)
+  else
+    let
+      p = takeBlockBody rest
+    in (l :: firstOf p, secondOf p)
+
+-- | 按标签去重函数块（保留最后一次出现）。
+dedupeBlocks : List (String, List String) -> HashMap String Bool -> List (List String) -> List (List String)
+dedupeBlocks [] _ acc = acc
+dedupeBlocks ((label, block) :: rest) seen acc =
+  if HashMap.member label seen then
+    dedupeBlocks rest seen acc
+  else
+    dedupeBlocks rest (HashMap.insert label True seen) (block :: acc)
+
 -- | 函数标签跨文件可见（模块之间的调用、`_start` 调 `main`），所以全部 `.globl`。
-renderFunc : NativeFunc -> List String
+export renderFunc : NativeFunc -> List String
 renderFunc f =
   append [".globl ${f.nfLabel}", "${f.nfLabel}:"] (map (\i => indent (renderInstr i)) f.nfBody)
 
@@ -256,7 +306,13 @@ moduleKeysOf p =
   let
     withFuncs = foldl pushModuleKey [] (map moduleKeyOfFunc p.npFuncs)
     withLits = foldl pushModuleKey withFuncs (map (\q => join "." (firstOf q)) p.npModuleLits)
-  in foldl pushModuleKey withLits (map (\q => join "." (firstOf q)) p.npModuleFloats)
+    withFloats = foldl pushModuleKey withLits (map (\q => join "." (firstOf q)) p.npModuleFloats)
+    keys = foldl pushModuleKey withFloats (map firstOf p.npCachedModuleTexts)
+  in Sort.sortBy (\a, b => moduleKeyOrder a <= moduleKeyOrder b) keys
+
+-- | `runtime.s` 永远排第一，其余按模块 key 字典序；与是否命中缓存无关。
+moduleKeyOrder : String -> String
+moduleKeyOrder key = if key == "runtime" then "" else key
 
 -- | 分组表里的值按**逆序**保存（cons 构建），取用时统一 `reverse`。
 lookupList : String -> HashMap String (List a) -> List a
@@ -300,6 +356,14 @@ fileOfKey key = join "/" (split "." key) ++ ".s"
 
 renderProgramFile : NativeProgram -> HashMap String (List NativeFunc) -> HashMap String (List NativeStrLit) -> HashMap String (List NativeFloatLit) -> String -> String
 renderProgramFile p funcsTbl litsTbl floatsTbl key =
+  case lookupPair key p.npCachedModuleTexts of
+    Just text =>
+      if text == "" then renderFreshProgramFile p funcsTbl litsTbl floatsTbl key else text
+    Nothing => renderFreshProgramFile p funcsTbl litsTbl floatsTbl key
+
+-- | 按模块从函数 / 字面量表现场渲染一份文件（缓存未命中或文本为空时走这里）。
+renderFreshProgramFile : NativeProgram -> HashMap String (List NativeFunc) -> HashMap String (List NativeStrLit) -> HashMap String (List NativeFloatLit) -> String -> String
+renderFreshProgramFile p funcsTbl litsTbl floatsTbl key =
   let
     isRuntime = key == "runtime"
     funcs = reverse (lookupList key funcsTbl)
@@ -315,7 +379,16 @@ renderProgramFile p funcsTbl litsTbl floatsTbl key =
     rodataSection = if isEmpty rodataPart then [] else ".section .rodata" :: rodataPart
     bssPart = if isRuntime then concatMap renderBss p.npBss else []
     bssSection = if isEmpty bssPart then [] else ".section .bss" :: bssPart
-    textSection = ".section .text" :: concatMap renderFunc funcs
+    freshLines = concatMap renderFunc funcs
+    cachedRuntime = if isRuntime then concatMap (\x => x) p.npCachedRuntimeLines else []
+    -- 运行时文件同时收 fresh 函数与各模块缓存片段；同一标签（如值包装）可能两边都有。
+    -- 合并后按标签去重 + 排序：定义只有一份，且输出顺序与缓存命中与否无关。
+    textLines =
+      if isRuntime then
+        sortFuncLines (dedupeFuncLines (append freshLines cachedRuntime))
+      else
+        freshLines
+    textSection = ".section .text" :: textLines
     body = append [".intel_syntax noprefix"] $ append rodataSection $ append bssSection textSection
   in join "\n" (append body [".section .note.GNU-stack,\"\",@progbits"]) ++ "\n"
 

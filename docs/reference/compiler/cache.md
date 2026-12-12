@@ -28,6 +28,7 @@
 | --- | --- | --- |
 | `elab-unit` | `<pkg>/.vuna/elab/<pkgKey>/<模块名路径>.elab` | `Driver.Iface.ElabUnit` |
 | `ir-unit` | `<pkg>/.vuna/ir/<pkgKey>/<模块名路径>.ir` | `Vuna.Ir.Model.IrUnit` |
+| `native-unit` | `<pkg>/.vuna/native/<pkgKey>/<模块名路径>.s` | `Vuna.Target.Native.UnitCache.NativeUnitCache` |
 | `pkg-source` | `<项目根>/.vuna/packages/objects/pkg/<64hex>` | `Frontend.Packages.Pkg.PackageFile` 列表 |
 
 准入要求：生产耗时 > 读取耗时、高频路径净省 ≥ 1 s、域名有对应阶段模型类型。
@@ -35,7 +36,10 @@
 模块级 `ir-unit`：它是 codegen 的稳定单元产物（已规范化 binder、与单元顺序无关），不是
 pass 快照。`ir-unit` 目前是 opt-in（`VUNA_IR_CACHE=1`），pack 的默认路径不读也不写它：
 lowering 在 native 产码总耗时里占比很小，实测净收益为负；保留它是为了验证跨进程复用，
-并给后续 native 侧单元复用提供稳定输入。`addrOf [kind, …]` 的**地址分段**是寻址规则，
+并给后续 native 侧单元复用提供稳定输入。`native-unit` 是默认开启的模块产码缓存：
+键覆盖模块自身的 post-pipeline IR、可达定义闭包、形参事实、类型声明与影响 codegen 的
+全局旗标；入口 `Main` 或调用方变化不会使被调模块失效。`VUNA_NATIVE_UNIT_CACHE=0`
+可关闭（对拍 / 排障）。`addrOf [kind, …]` 的**地址分段**是寻址规则，
 不是 Store tag 族，不进域名白名单。
 
 ## 存储布局
@@ -68,6 +72,10 @@ lowering 在 native 产码总耗时里占比很小，实测净收益为负；保
     输入摘要 = `irUnitKeyOf`（`ir-unit` 域 + `ClosureMod.cmAddr`）。载荷是
     `Vuna.Ir.Codec.encodeUnit`，单元已按定义规范化 binder，装配时再重算程序级 SCC
     并串编号。`VUNA_IR_CACHE=1` 时读写；默认不启用，孤儿文件同样可直接删除。
+  - `native/<pkgKey>/<模块名路径>.s`：模块级 native 产物。帧头 tag 带编译器身份；
+    载荷是模块 `.s` 原文 + 静态闭包 + 运行时引用 + runtime 片段。模块键覆盖
+    post-pipeline IR / 可达闭包 / 形参事实 / 类型声明 / 全局旗标；命中时跳过该模块的
+    `genDefs`，直接把 `.s` 与 runtime 片段拼回产物。`VUNA_NATIVE_UNIT_CACHE=0` 关闭。
 
   `VUNA_PKG_STATE=<dir>` 把包状态目录整体重定向（测试 / 只读沙箱；所有包写同一个目录，靠
   `<pkgKey>` 子目录隔离）。固定路径下同名包会互相覆盖：正确性由帧头输入摘要保证，命中率
