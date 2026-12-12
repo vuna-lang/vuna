@@ -105,12 +105,14 @@ callbackFormal i = Formal i (MetricBuiltin "Function" Units)
 -- 代价项与证据
 -- ---------------------------------------------------------------
 
--- | 代价项：普通界或回调洞。
+-- | 代价项：普通界、回调洞或分析预算耗尽。
 export data CostTerm(..) : Type where
   -- | 可直接求值的界。
   CtBound : Bound -> CostTerm
   -- | 第 `i` 个参数是回调；调用次数由条目笔记给出。
   CtCallback : Int -> CostTerm
+  -- | 表达式分析用尽了 fuel；与「未知调用给 ⊤」区分，供差分门禁报 `COST_FUEL_CAP`。
+  CtFuel : CostTerm
 
 -- | 代价项的偏序。回调只与同一回调可比；任何回调都低于 `CtBound Top`。
 export costTermLeq : CostTerm -> CostTerm -> Bool
@@ -123,6 +125,7 @@ costTermLeq _ _ = False
 export renderCostTerm : CostTerm -> String
 renderCostTerm (CtBound bound) = render bound
 renderCostTerm (CtCallback i) = "cost#${show i}"
+renderCostTerm CtFuel = "fuel-cap"
 
 -- | 观测证据：后端、模式（`obs` / `probe`）、档位与实测类。
 export record Evidence(..) where

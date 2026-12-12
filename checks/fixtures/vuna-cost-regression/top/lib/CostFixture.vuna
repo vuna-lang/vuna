@@ -1,0 +1,7 @@
+module CostFixture where
+
+import Base
+
+-- | 未知调用：从具体界退化成 ⊤。
+scan : List Int -> Int
+scan xs = mystery xs

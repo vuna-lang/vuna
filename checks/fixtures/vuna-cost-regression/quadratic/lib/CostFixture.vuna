@@ -1,0 +1,8 @@
+module CostFixture where
+
+import Base
+
+-- | 每层再扫一遍剩余列表。
+scan : List Int -> Int
+scan [] = 0
+scan (_ :: rest) = length rest + scan rest
