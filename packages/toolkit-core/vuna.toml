@@ -10,7 +10,6 @@ vuna-base = "../base"
 vunac-base = "../compiler-base"
 vunac-frontend = "../vunac-frontend"
 vunac-loader = "../vunac-loader"
-vunac-driver = "../vunac-driver"
 vuna-plugin-kit = "../plugin-kit"
 
 [export]

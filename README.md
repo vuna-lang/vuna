@@ -137,7 +137,7 @@ manifest，不向上找。命令语义与包格式
 │   ├── compiler-base/  # Vunac.Base.*：位置 / 诊断 / 编码 / 摘要 / 落盘
 │   ├── ir/             # vuna-ir：擦除后的 IR 与跨进程 codec
 │   ├── target-wasm/    # wasm 后端插件
-│   ├── core/           # 语言内建层 core（构建期生成内嵌精化产物 CoreState，不入库）
+│   ├── core/           # 语言内建层 core（构建期生成 CoreState 与工具侧 CoreSurface，不入库）
 │   ├── base/           # 标准库包 vuna-base：lib/Base.* + Base 门面
 │   ├── cli/            # 入口包 vuna：只做插件发现与路由
 │   ├── toolchain/      # 产品工具链实现与命令接线表
