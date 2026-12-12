@@ -3079,7 +3079,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgInvalid:
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgNoLoc
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_allPkgCodes
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_allPkgCodes:
-  mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9354]
+  mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9374]
   ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgAll_lam409
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgAll_lam409:
