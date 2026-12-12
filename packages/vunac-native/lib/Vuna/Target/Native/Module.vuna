@@ -474,8 +474,36 @@ moduleKeyOf name = join "." (modulePathOf name)
 
 -- | 每个模块一份字面量池（模块按首现顺序；池内首现顺序固定）。`.Llit_<n>` / `.Lflt_<n>`
 --   是文件局部标签，所以字面量池按模块切分，新增字面量不会重编号其它模块。
+--
+--   含 `IrCase` 的定义额外把**定义名 + NUL**放进池：case 兜底 trap 用它在运行时报出
+--   站点。定义名是跨定义稳定的源码名，不含路径，不破坏产物确定性；不含 case 的定义
+--   不加，纯算术程序的 `Main.s` 保持原样。
 modulePools : List IrDef -> List (String, List (String, String))
-modulePools defs = modulePoolsOf irStringsOfDef nativeStrLitLabel defs
+modulePools defs = modulePoolsOf nativeStringsOfDef nativeStrLitLabel defs
+
+nativeStringsOfDef : IrDef -> List String
+nativeStringsOfDef d =
+  let
+    lits = irStringsOfDef d
+  in case irDefBody d of
+    Just body => if hasCaseIn body then (irDefName d ++ strPack [0]) :: lits else lits
+    Nothing => lits
+
+hasCaseIn : Ir -> Bool
+hasCaseIn ir = hasCaseGo (irSize ir + 1) ir
+
+hasCaseGo : Int -> Ir -> Bool
+hasCaseGo fuel ir =
+  if fuel <= 0 then
+    False
+  else
+    case ir of
+      IrCase _ _ _ _ => True
+      _ => hasCaseList (fuel - 1) (irChildren ir)
+
+hasCaseList : Int -> List Ir -> Bool
+hasCaseList _ [] = False
+hasCaseList fuel (x :: rest) = if hasCaseGo (fuel - 1) x then True else hasCaseList (fuel - 1) rest
 
 moduleFloatPools : List IrDef -> List (String, List (String, String))
 moduleFloatPools defs = modulePoolsOf irFloatLitsOfDef nativeFloatLitLabel defs
@@ -3342,7 +3370,7 @@ genCaseAlts fuel st isTail caseTy sc alts =
     internal "native codegen fuel exhausted"
   else
     case caseFamilyOf caseTy alts of
-      Nothing => genDefault fuel st isTail sc alts
+      Nothing => genDefault fuel st isTail sc Nothing alts
       Just family =>
         case Layout.irDeclOf family st.fgFams of
           Nothing => internal "unknown data family in native codegen: ${family}"
@@ -3371,13 +3399,29 @@ findCatchAll (alt :: rest) =
 trapImpossible : List Instr
 trapImpossible = [ICall (nativeRtLabel "trap_impossible")]
 
-genDefault : Int -> FGen -> Bool -> Int -> List IrAlt -> NRes (List Instr, FGen)
-genDefault fuel st isTail sc alts =
+-- | case 兜底：把定义名、变体 tag、scrutinee 指针交给运行时报告。
+--   定义名取自模块字面量池（`nativeStringsOfDef` 保证有）；`ILea` 拿到的是带长度头的
+--   字面量，跳过 8 字节头得到 NUL 结尾的字节串。
+trapCaseAt : FGen -> Int -> Maybe Int -> List Instr
+trapCaseAt st sc tagSlot =
+  case poolLabelOf (st.fgOwner ++ strPack [0]) st.fgPool of
+    Nothing => trapImpossible
+    Just label =>
+      append [ILea Rdi label, IBinReg "add" Rdi (OpImm nativeStrHeaderBytes)] (
+          append (
+              case tagSlot of
+                Just ts => [IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff ts))]
+                Nothing => [IMov (OpReg Rsi) (OpImm (0 - 1))]
+            ) [IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff sc)), ICall (nativeRtLabel "trap_case")]
+        )
+
+genDefault : Int -> FGen -> Bool -> Int -> Maybe Int -> List IrAlt -> NRes (List Instr, FGen)
+genDefault fuel st isTail sc tagSlot alts =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
   else
     case findCatchAll alts of
-      Nothing => NOk (trapImpossible, st)
+      Nothing => NOk (trapCaseAt st sc tagSlot, st)
       Just alt => genArm fuel st isTail sc alt
 
 genArm : Int -> FGen -> Bool -> Int -> IrAlt -> NRes (List Instr, FGen)
@@ -3418,7 +3462,7 @@ genVariantAltsGo fuel st isTail sc tagSlot ctors alts all =
     internal "native codegen fuel exhausted"
   else
     case alts of
-      [] => genDefault (fuel - 1) st isTail sc all
+      [] => genDefault (fuel - 1) st isTail sc (Just tagSlot) all
       alt :: rest =>
         case irAltCtorOf alt of
           Nothing => genVariantAltsGo (fuel - 1) st isTail sc tagSlot ctors rest all
@@ -3461,10 +3505,10 @@ genRecordAlts fuel st isTail sc alts =
     internal "native codegen fuel exhausted"
   else
     case alts of
-      [] => genDefault (fuel - 1) st isTail sc []
+      [] => genDefault (fuel - 1) st isTail sc Nothing []
       alt :: _rest =>
         case irAltCtorOf alt of
-          Nothing => genDefault (fuel - 1) st isTail sc alts
+          Nothing => genDefault (fuel - 1) st isTail sc Nothing alts
           Just _ => nbind (bindFields (irAltBodyOf alt) st sc 0 $ runtimeBinders $ irAltBindersOf alt) (\bp => nbind (genExprAt (fuel - 1) (secondOf bp) isTail (irAltBodyOf alt)) (\q => NOk (append (firstOf bp) (firstOf q), restoreBinderScope (secondOf q) st.fgSlots)))
 
 genNatArm : Int -> FGen -> Bool -> Maybe IrAlt -> String -> Int -> Maybe Int -> NRes (List Instr, FGen)
@@ -4005,6 +4049,9 @@ pureRtLabels =
     nativeRtLabel "trap_divzero",
     nativeRtLabel "trap_array_oob",
     nativeRtLabel "trap_impossible",
+    nativeRtLabel "trap_impossible_at",
+    nativeRtLabel "trap_case",
+    nativeRtLabel "gc_trap_report",
     nativeRtLabel "trap_oom",
     nativeRtLabel "trap_mem_limit"
   ]

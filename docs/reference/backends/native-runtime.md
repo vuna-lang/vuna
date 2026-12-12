@@ -28,7 +28,10 @@ ABI、栈帧与优化 pass 见 [native.md](native.md)；IR 契约见 [../compile
   新段，越界 trap OOM）；`alloc_fast` 是同一语义的叶子快入口；16 / 32 字节尺寸类由 `alloc16`
   / `alloc32` 两个**共享叶子**服务（检查 / 空闲链 / bump 只发射一次，分配点只留一条 `call`）；
   `alloc_leaf`（字符串 / Float）在块头上打 `leaf` 标志。分配后 codegen 会把尺寸类末尾那几个
-  不属于本对象的槽位清 0（见下文 GC）。`trap_impossible` 是 case 无匹配臂时的兜底 trap。
+  不属于本对象的槽位清 0（见下文 GC）。`trap_impossible` 是 case 无匹配臂时的兜底 trap：
+  报告定义名、变体 tag、scrutinee 指针与块头（指针在堆内时）、线程 / PC / 栈帧，以及 GC 的
+  running / phase / 最近一次回收模式 / worker 数 / live / mapped / 段数；逐行 `write` 到 stderr
+  后 `exit_group(2)`。报告与 `gc.bad` 字段见「GC」一节末尾。
 - 效应叶子：`@vuna@prim_mrefNew` / `_mrefRead` / `_mrefWrite`（`@vuna@Cell`，单槽对象）、
   `@vuna@prim_eff_print` / `_eprint`（写 fd 后返回字节数）、`@vuna@prim_eff_exit`；预装宿主
   handler 用到的 `@vuna@host@*` / `@vuna@prim_eff_*_host` 名字映射到同一批叶子。
@@ -131,6 +134,7 @@ codegen**（同一 IR 的产物逐字节确定）。判定只看已发射的指�
 | `VUNA_NATIVE_GC_NOPROMOTE` | 关 | 年轻代回收不晋升，判定缺陷是否依赖「老代 + 卡片覆盖」 |
 | `VUNA_NATIVE_GC_CARDS_ALL` | 关 | 年轻代回收把每段所有卡片区间都当根扫（minor 变 O(mapped)），判定卡片覆盖是否漏区间 |
 | `VUNA_NATIVE_GC_WORKERS` | `auto` | 清扫 / 标记的 worker 数（上限 64）。`auto` = `min(sched_getaffinity 核数, 4)`；`0` / `1` = 串行。worker 常驻，主线程是 0 号分片；段数 < max(2×worker, 32) 或 `GC_STRESS` 打开时自动走串行 |
+| `VUNA_NATIVE_GC_CHECK` | 关 | 清扫后线性审计全局自由链（O(free blocks)）：对齐 / 段边界 / `free` 标志 / 尺寸类 / 2 的幂 / 环；清扫遇到非法块头立即报告。默认关，只用于诊断；合并点的 head/tail 一致性检查不受它控制 |
 | `VUNA_NATIVE_NO_VDSO` | 关 | 跳过 vDSO 查找，`now_us` 走 `clock_gettime` syscall |
 | `VUNA_NATIVE_CPUS` | `auto` | `auto` = min(`sched_getaffinity` 计数, cgroup v2 `cpu.max` 的 `ceil(quota/period)`)，下限 1；`N` = 取前 N 个可用核；`0` = 不动亲和性；只缩小不放大 |
 | `VUNA_NATIVE_FIBER_SELFTEST` | 关 | 堆存在时在 TCB 初始化后跑栈切换自检（切换次数、堆增量、GC 扫挂起栈、槽复用、perform / resume、嵌套 handler 帧）；失败按阶段 exit 1/7/8。不参与用户程序语义 |
@@ -216,6 +220,12 @@ codegen**（同一 IR 的产物逐字节确定）。判定只看已发射的指�
 - **动态实参**：`rt_apply` 慢路径把实参压成调用栈数组；同一批值在调用方的实参槽里各有一份，
   整帧保守扫会把它们留住。
 - **标记栈**：首次 GC 时 `mmap` 1 MiB，溢出翻倍并拷贝；GC 内部只用 `mmap`，不走 `alloc`。
+- **结构性损坏的可见性**：清扫遇到 `< min` 的块头不再静默跳过整段，而是把
+  `kind / wid / header / blk / seg / class` 记进 `rt_gc_bad_head`；`GC_CHECK` 打开时立即
+  报 `gc bad block header` 并 exit 2。并行清扫合并前检查每个非空私有链的 head / tail：
+  指针在堆包络内、8 对齐、tail 的 next 为 0、头块带 `free`。`GC_CHECK` 再审计全局自由链，
+  失败报 `gc free list corrupt`。`trap_impossible` 报告在同一次运行里会带上已记录的
+  `gc.bad: kind=… count=… class=… wid=… header=0x… blk=0x…`。
 
 **可观测性**（规范见 [../tooling/observability.md](../tooling/observability.md)）：
 `@vuna@obs@*` 叶子是 **no-op 桩**（返回 `Int 0`）；高阶的 `@vuna@obs@span` / `spanLab` 调

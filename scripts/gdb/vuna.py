@@ -90,7 +90,12 @@ class TrapBreak(gdb.Breakpoint):
 
     def stop(self):
         print("vuna trap: %s" % self.location)
-        gdb.execute("bt 40")
+        # 并发场景下真正的原因常在别的线程上：先给全线程栈，再给 GC 状态。
+        gdb.execute("thread apply all bt 16")
+        try:
+            gdb.execute("vuna-gc")
+        except gdb.error:
+            pass
         return True
 
 
@@ -243,6 +248,71 @@ class Fibers(gdb.Command):
             print("  #%d state=%d sp=%#x hi=%#x" % (i, state, sp, hi))
 
 
+class Gc(gdb.Command):
+    """vuna-gc：GC 运行状态、worker ack 与最近一次结构性损坏记录。"""
+
+    def __init__(self):
+        super().__init__("vuna-gc", gdb.COMMAND_USER)
+
+    def _get(self, name):
+        addr = _sym(name)
+        return _u64(addr) if addr else 0
+
+    def invoke(self, arg, from_tty):
+        workers = self._get("rt_gc_workers")
+        print(
+            "gc: running=%d phase=%d workers=%d gen=%d count=%d minor=%d "
+            "live=%d mapped=%d segs=%d threads=%d parked=%d check=%d"
+            % (
+                self._get("rt_gc_running"),
+                self._get("rt_gc_phase"),
+                workers,
+                self._get("rt_gc_worker_gen"),
+                self._get("rt_gc_count"),
+                self._get("rt_gc_minor"),
+                self._get("rt_gc_live"),
+                self._get("rt_heap_mapped"),
+                self._count_segs(),
+                self._get("rt_live_threads"),
+                self._get("rt_parked"),
+                self._get("rt_gc_check"),
+            )
+        )
+        ack = _sym("rt_gc_worker_ack")
+        if ack and workers:
+            n = min(workers, 64)
+            print("acks: " + " ".join(str(_u64(ack + 64 * i)) for i in range(n)))
+        bad = _sym("rt_gc_bad_head")
+        if bad:
+            count = _u64(bad)
+            if count:
+                print(
+                    "bad: count=%d kind=%d wid=%d header=%#x blk=%#x seg=%#x class=%d"
+                    % (
+                        count,
+                        _u64(bad + 8),
+                        _u64(bad + 16),
+                        _u64(bad + 24),
+                        _u64(bad + 32),
+                        _u64(bad + 40),
+                        _u64(bad + 48),
+                    )
+                )
+            else:
+                print("bad: none")
+
+    def _count_segs(self):
+        addr = _sym("rt_segs")
+        n = 0
+        while addr and n < 1048576:
+            seg = _u64(addr)
+            if not seg:
+                break
+            addr = seg
+            n += 1
+        return n
+
+
 trap = Trap()
 Untrap()
 Segs()
@@ -250,6 +320,7 @@ Header()
 HeapFind()
 WatchFree()
 Fibers()
+Gc()
 
 for _cmd in (
     "set pagination off",
@@ -266,5 +337,5 @@ for _cmd in (
 trap.invoke("", False)
 print(
     "vuna-gdb: 命令 vuna-trap / vuna-untrap / vuna-segs / vuna-header / "
-    "vuna-heap-find / vuna-watch-free / vuna-fibers"
+    "vuna-heap-find / vuna-watch-free / vuna-fibers / vuna-gc"
 )

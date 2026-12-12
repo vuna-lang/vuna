@@ -181,12 +181,18 @@ $ gdb -x scripts/gdb/vuna.py --args "$dbg" compile src.vuna out --target native
 
 | 命令 | 用途 |
 | --- | --- |
-| `vuna-trap` / `vuna-untrap` | 开关 `rt_trap_*` 断点（加载时默认开，命中打印 vuna 栈） |
+| `vuna-trap` / `vuna-untrap` | 开关 `rt_trap_*` 断点（加载时默认开；命中时打印全线程栈与 GC 状态） |
 | `vuna-segs` | heap 段：块区范围与卡表 |
 | `vuna-header ADDR` | 堆块头（size / flags：mark、free、leaf、old） |
 | `vuna-heap-find ADDR` | 找堆里指向 `ADDR` 的字（所在块 / flags / 卡位） |
 | `vuna-watch-free ADDR` | 监视块头，free / promote 时打印栈 |
 | `vuna-fibers` | fiber 槽的 sp / hi / state |
+| `vuna-gc` | GC running / phase / worker ack / live / mapped / 段数，以及 `rt_gc_bad_head` 最近一次结构性损坏 |
+
+`impossible branch` 的运行时报告本身已经不依赖未 strip 产物：`site`（定义名）、`tag`、
+`obj` / `header` / `flags`、线程、PC 与 GC 快照都在 stderr；`trace` 里的返回地址用
+`addr2line -e <bin> <pc>`（未 strip 产物）或 `vuna-gc` / gdb 对照。`gc.bad` 行出现即说明
+本次运行里清扫已经见过非法块头或自由链损坏。
 
 `vunac-native-debug` 与 `vunac-native` 同源，只多保留 `.symtab` / `.debug_*`；它是开发产物，
 不进 seed / TCB。gdb 只覆盖 native；wasm / interp 的阶段归属与性能读数仍用 obs（见
