@@ -27,6 +27,9 @@ export record Queue a where
   -- | 元素个数（`size` 的 O(1) 来源）。
   queueCount : Int
 
+-- | 度量：队列元素数（`front` 与 `back` 的长度之和），不含计数字段。
+metric Queue = sum queueFront queueBack
+
 -- | 内部：把 `xs` 的尾前插到 `acc`（尾递归）。
 revOnto : List a -> List a -> List a
 revOnto [] acc = acc
