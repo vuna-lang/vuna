@@ -31,6 +31,75 @@ nativeErrText NativeNoMain = "native target: no main definition"
 nativeErrText (NativeInternal msg) = "internal native backend error: " ++ msg
 
 -- ---------------------------------------------------------------
+-- 运行时 trap 的闭合种类
+-- ---------------------------------------------------------------
+-- | 所有 native 运行时失败的闭合种类。`trap_report` 按 kind 决定首行文本与字段，
+--   site 给出定义/子系统，a/b/c 是 kind 对应的三个值。新增一种 trap 必须同时补
+--   这里、`Gc` 的 head/fields 分支与 golden 测试，漏接会编译失败。
+export data TrapKind(..) : Type where
+  TrapImpossible : TrapKind
+  TrapOom : TrapKind
+  TrapMemLimit : TrapKind
+  TrapDivZero : TrapKind
+  TrapArrayOob : TrapKind
+  TrapUnhandled : TrapKind
+  TrapThreadLimit : TrapKind
+  TrapThreadTable : TrapKind
+  TrapJoinAfterDetach : TrapKind
+  TrapDetachAfterJoin : TrapKind
+  TrapThreadJoining : TrapKind
+  TrapPathLong : TrapKind
+  TrapRmtreeDeep : TrapKind
+  TrapAssert : TrapKind
+  TrapTodo : TrapKind
+  TrapFail : TrapKind
+  TrapGcBadHeader : TrapKind
+  TrapGcFreeList : TrapKind
+deriving (Enumerate)
+
+-- | 运行时入口的数值编码（与 `Gc.trap_report` 的分派链一致）。
+export trapKindCode : TrapKind -> Int
+trapKindCode TrapImpossible = 0
+trapKindCode TrapOom = 1
+trapKindCode TrapMemLimit = 2
+trapKindCode TrapDivZero = 3
+trapKindCode TrapArrayOob = 4
+trapKindCode TrapUnhandled = 5
+trapKindCode TrapThreadLimit = 6
+trapKindCode TrapThreadTable = 7
+trapKindCode TrapJoinAfterDetach = 8
+trapKindCode TrapDetachAfterJoin = 9
+trapKindCode TrapThreadJoining = 10
+trapKindCode TrapPathLong = 11
+trapKindCode TrapRmtreeDeep = 12
+trapKindCode TrapAssert = 13
+trapKindCode TrapTodo = 14
+trapKindCode TrapFail = 15
+trapKindCode TrapGcBadHeader = 16
+trapKindCode TrapGcFreeList = 17
+
+-- | 生成内部 label 用的稳定短名；与 `trapKindCode` 同序。
+export trapKindTag : TrapKind -> String
+trapKindTag TrapImpossible = "impossible"
+trapKindTag TrapOom = "oom"
+trapKindTag TrapMemLimit = "mem_limit"
+trapKindTag TrapDivZero = "divzero"
+trapKindTag TrapArrayOob = "array_oob"
+trapKindTag TrapUnhandled = "unhandled"
+trapKindTag TrapThreadLimit = "thread_limit"
+trapKindTag TrapThreadTable = "thread_table"
+trapKindTag TrapJoinAfterDetach = "join_after_detach"
+trapKindTag TrapDetachAfterJoin = "detach_after_join"
+trapKindTag TrapThreadJoining = "thread_joining"
+trapKindTag TrapPathLong = "path_long"
+trapKindTag TrapRmtreeDeep = "rmtree_deep"
+trapKindTag TrapAssert = "assert"
+trapKindTag TrapTodo = "todo"
+trapKindTag TrapFail = "fail"
+trapKindTag TrapGcBadHeader = "gc_bad_header"
+trapKindTag TrapGcFreeList = "gc_free_list"
+
+-- ---------------------------------------------------------------
 -- 寄存器与操作数
 -- ---------------------------------------------------------------
 -- | x86-64 通用寄存器。`rbx` / `r12`–`r15` 是 callee-saved：运行时不用它们，
