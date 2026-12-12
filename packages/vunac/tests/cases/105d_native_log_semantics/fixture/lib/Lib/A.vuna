@@ -1,0 +1,7 @@
+module Lib.A where
+
+import Base
+import Base.Log
+
+export aLog : Int
+aLog = logInfo "Lib.A" "A line"
