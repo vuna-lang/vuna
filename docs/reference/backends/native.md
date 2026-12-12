@@ -276,7 +276,8 @@ runtime app arity、多 binder `let`、effect bind），每类给计数与最多
 - 白名单（`Native.Runtime.nativeRtTarget`，按 `IrRtSym` 穷尽匹配，不支持写显式 `Nothing`）：
   算术 `+ - * /`、六种位运算、`++`、Int / String / Bool 比较、`strFromInt` / `strLength` /
   `strAt` / `strSubstring` / `strHash` / `strShow`、`nat*`、`assert` / `todo` / `prim_fail`、
-  `@vuna@log@on` / `@vuna@log@emit`（恒 `False` / `0`）、可观测性叶子桩。其余 `IrRtApp` 符号
+  `@vuna@log@on` / `@vuna@log@emit`（文本日志，见 [native-runtime.md](native-runtime.md)）、
+  可观测性原语（见 [native-runtime.md](native-runtime.md)「观测」）。其余 `IrRtApp` 符号
   拒绝。
 - **两种调用形态**都要覆盖：内建饱和应用走 `IrRtApp sym args`（`irInlineArity`）；
   `strAt` / `strSubstring` / `assert` / `todo` / `prim_fail` 这类**多参函数值**在 IR 里是
@@ -293,7 +294,8 @@ runtime app arity、多 binder `let`、effect bind），每类给计数与最多
 `Native.Select` 把白名单里无分配、无 GC 的标量叶子在调用点展开成寄存器序列，不走
 `call rt_*`：算术、位运算、Int / Bool 比较、`natAdd` / `natSub` / `natFromInt` / `natToInt`、
 `arrayGet` / `prim_vecGet` / `prim_marrGet`（上界从长度头读，元素按 `[base + index*8]` 装载，
-越界仍走 `trap_array_oob`）、调试 / 可观测性零参桩。符号词表只有一份
+越界仍走 `trap_array_oob`）。日志 / 观测原语都走真实调用（scope 解析、行拼接与写不在内联
+计划里）。符号词表只有一份
 （`scalarPlanOf : IrRtSym -> Maybe ...`，按符号穷尽），`RuntimeTable` 单测校验它与
 `nativeRtTarget` 指向同一实现。
 
