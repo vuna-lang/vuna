@@ -1702,10 +1702,14 @@ bundleBuildDirOf env ctx =
 compilePreparedUnit : PkgTestCache -> PackageContext -> String -> String -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Maybe String)
 compilePreparedUnit cache ctx wrapper outDir timeout =
   do
-    let argv = [cache.pcVuna, "compile", "--no-print", "--target", "native", wrapper, outDir]
-    run <- TEnv.hostRun (procReq argv (contextDir ctx) timeout outDir)
+    let
+      -- bundle wrapper 一次要精化整个包的全部 module case（分片后仍有几十个模块），
+      -- 实测已超过单 case 的默认预算（120s）；给编译单独抬高下限，外层 check 墙钟仍兜底。
+      compileTimeout = if timeout > 600 then timeout else 600
+      argv = [cache.pcVuna, "compile", "--no-print", "--target", "native", wrapper, outDir]
+    run <- TEnv.hostRun (procReq argv (contextDir ctx) compileTimeout outDir)
     if run.procTimedOut then
-      pure (Just "timed out after ${strFromInt timeout}s (compile)")
+      pure (Just "timed out after ${strFromInt compileTimeout}s (compile)")
     else if run.procExit /= 0 then
       pure (Just "compile failed (exit ${strFromInt run.procExit})${combined run}")
     else
