@@ -51,6 +51,9 @@ export record PriorityQueue a where
   -- | 元素个数（`size` 的 O(1) 来源）。
   priorityQueueCount : Int
 
+-- | 度量：队列元素数（计数字段），不是堆节点数。
+metric PriorityQueue = field priorityQueueCount
+
 -- | 空队列。
 export empty : PriorityQueue a
 empty = PriorityQueue HEmpty 0

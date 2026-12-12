@@ -188,8 +188,14 @@ import 同时绑定限定名与非限定名。
 | `PriorityQueue` | `push` / `pop` | O(log n) | 左偏堆（min-heap）；`peek` / `size` O(1) |
 | `Sort` | `sortBy` / `mergeSort` | O(n log n) 最坏 | 已有序输入 O(n) 且零分配；长度 ≤16 走插入排序 |
 
-契约由 `checks.vuna-container-growth`（相邻档 ≤3.0×）与 `bench/programs` 的三端 ratio 基线
-共同锁住。
+每个容器的尺寸度量由 `metric` 声明给出：`TreeMap = field treeMapCount`、
+`Queue = sum queueFront queueBack`、`PriorityQueue = field priorityQueueCount`、
+`HashMap = size`；`TreeSet` / `HashSet` 继承内层容器的度量。`String` / `Array` / `Vec`
+是 Core 原语，由分析器按字节长度 / 元素个数 / 类型索引 `n` 原生建模，不写 `metric` 声明。
+
+`checks.vuna-cost-table` 锁住三类事实：声明键（类型 / 字段 / `size`）可解析、base 导出
+类型全覆盖（未建模的类型在 `checks/data/vuna-cost-unmodeled.tsv` 带 reason）、每条带探针的
+度量在 N/2N/4N 上实测不低估；运行期增长率的基线在 `bench/`。
 
 ## 已知边界
 

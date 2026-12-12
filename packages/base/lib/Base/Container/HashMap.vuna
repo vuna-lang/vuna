@@ -47,6 +47,9 @@ export data HashMap k v : Type where
   -- | HAMT 根 + 计数字段。
   HashMapTrie : Hamt k v -> Int -> HashMap k v
 
+-- | 度量：映射的条目数（构造子里的计数字段），不是 HAMT 节点数。
+metric HashMap = size
+
 -- | 内部：小表增长阈值；超过后展开成 HAMT。
 _smallLimit : Int
 _smallLimit = 16
