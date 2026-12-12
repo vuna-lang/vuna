@@ -51,7 +51,8 @@ metaOf matrix =
     0
     0
 
--- | 内部：临时包的 manifest；`vunac` 指向本仓库。
+-- | 内部：临时包的 manifest；三个依赖分别对应夹具的 `Base` / `Vunac.Base.Check` /
+-- `Vunac.Core.Term` 来源包。
 manifestOf : String -> String
 manifestOf repo =
-  "[package]\nname = \"termsize\"\n\n[dependencies]\nvunac = \"${repo}/packages/vunac\"\n"
+  "[package]\nname = \"termsize\"\n\n[dependencies]\nvuna-base = \"${repo}/packages/base\"\nvunac-base = \"${repo}/packages/compiler-base\"\nvunac-core = \"${repo}/packages/vunac-core\"\n"

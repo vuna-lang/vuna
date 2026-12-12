@@ -1,5 +1,5 @@
 -- 包内容收集的跳过口径（`Base.SkipDir` 的包内容角色）在真实遍历上的表现：
--- `lib` / `app` / `test` 收，`.vuna` / `corpus` / `node_modules` 不收。
+-- `lib` / `app` / `tests` 收，`.vuna` / `corpus` / `node_modules` 不收。
 --
 -- 纯谓词的逐角色断言在 `compiler-base/tests/SkipDirTest.vuna`；这里补一条端到端路径，
 -- 锁住 `packageFilesEff` 的消费点确实按角色走。
@@ -31,7 +31,7 @@ checkCase =
     _ <- hostEnsureDir "${root}/lib/node_modules"
     _ <- hostEnsureDir "${root}/lib/corpus"
     _ <- hostEnsureDir "${root}/app"
-    _ <- hostEnsureDir "${root}/test"
+    _ <- hostEnsureDir "${root}/tests"
     _ <- hostWriteFile "${root}/vuna.toml" "[package]\nname = \"probe\"\n"
     _ <- hostWriteFile "${root}/lib/A.vuna" "module A where\n"
     _ <- hostWriteFile "${root}/lib/.vuna/state.vuna" "module State where\n"
