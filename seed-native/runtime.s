@@ -573,6 +573,102 @@ rt_data_trap_site_gc_worker:
 .globl rt_data_trap_site_gc_park
 rt_data_trap_site_gc_park:
   .ascii "gc.park\000"
+.globl rt_data_log_x46_env_x46_level
+rt_data_log_x46_env_x46_level:
+  .ascii "VUNA_LOG\000"
+.globl rt_data_log_x46_env_x46_scope
+rt_data_log_x46_env_x46_scope:
+  .ascii "VUNA_LOG_SCOPE\000"
+.globl rt_data_log_x46_env_x46_format
+rt_data_log_x46_env_x46_format:
+  .ascii "VUNA_LOG_FORMAT\000"
+.globl rt_data_log_x46_env_x46_file
+rt_data_log_x46_env_x46_file:
+  .ascii "VUNA_LOG_FILE\000"
+.globl rt_data_log_x46_name_x46_off
+rt_data_log_x46_name_x46_off:
+  .ascii "off\000"
+.globl rt_data_log_x46_name_x46_none
+rt_data_log_x46_name_x46_none:
+  .ascii "none\000"
+.globl rt_data_log_x46_name_x46_error
+rt_data_log_x46_name_x46_error:
+  .ascii "error\000"
+.globl rt_data_log_x46_name_x46_warn
+rt_data_log_x46_name_x46_warn:
+  .ascii "warn\000"
+.globl rt_data_log_x46_name_x46_info
+rt_data_log_x46_name_x46_info:
+  .ascii "info\000"
+.globl rt_data_log_x46_name_x46_debug
+rt_data_log_x46_name_x46_debug:
+  .ascii "debug\000"
+.globl rt_data_log_x46_name_x46_trace
+rt_data_log_x46_name_x46_trace:
+  .ascii "trace\000"
+.globl rt_data_log_x46_name_x46_jsonl
+rt_data_log_x46_name_x46_jsonl:
+  .ascii "jsonl\000"
+.globl rt_data_log_x46_upper_x46_error
+rt_data_log_x46_upper_x46_error:
+  .ascii "ERROR\000"
+.globl rt_data_log_x46_upper_x46_warn
+rt_data_log_x46_upper_x46_warn:
+  .ascii "WARN\000"
+.globl rt_data_log_x46_upper_x46_info
+rt_data_log_x46_upper_x46_info:
+  .ascii "INFO\000"
+.globl rt_data_log_x46_upper_x46_debug
+rt_data_log_x46_upper_x46_debug:
+  .ascii "DEBUG\000"
+.globl rt_data_log_x46_upper_x46_trace
+rt_data_log_x46_upper_x46_trace:
+  .ascii "TRACE\000"
+.globl rt_data_log_x46_lower_x46_error
+rt_data_log_x46_lower_x46_error:
+  .ascii "error\000"
+.globl rt_data_log_x46_lower_x46_warn
+rt_data_log_x46_lower_x46_warn:
+  .ascii "warn\000"
+.globl rt_data_log_x46_lower_x46_info
+rt_data_log_x46_lower_x46_info:
+  .ascii "info\000"
+.globl rt_data_log_x46_lower_x46_debug
+rt_data_log_x46_lower_x46_debug:
+  .ascii "debug\000"
+.globl rt_data_log_x46_lower_x46_trace
+rt_data_log_x46_lower_x46_trace:
+  .ascii "trace\000"
+.globl rt_data_log_x46_frag_x46_space
+rt_data_log_x46_frag_x46_space:
+  .ascii " \000"
+.globl rt_data_log_x46_frag_x46_nl
+rt_data_log_x46_frag_x46_nl:
+  .ascii "\012\000"
+.globl rt_data_log_x46_json_x46_ts
+rt_data_log_x46_json_x46_ts:
+  .ascii "{\"ts\":\000"
+.globl rt_data_log_x46_json_x46_pid
+rt_data_log_x46_json_x46_pid:
+  .ascii ",\"pid\":\000"
+.globl rt_data_log_x46_json_x46_level
+rt_data_log_x46_json_x46_level:
+  .ascii ",\"level\":\"\000"
+.globl rt_data_log_x46_json_x46_scope
+rt_data_log_x46_json_x46_scope:
+  .ascii "\",\"scope\":\"\000"
+.globl rt_data_log_x46_json_x46_text
+rt_data_log_x46_json_x46_text:
+  .ascii "\",\"text\":\"\000"
+.globl rt_data_log_x46_json_x46_close
+rt_data_log_x46_json_x46_close:
+  .ascii "\"}\000"
+.globl rt_data_log_x46_json_x46_end
+rt_data_log_x46_json_x46_end:
+  .ascii "\"}\012\000"
+.globl rt_data_log_x46_hex
+rt_data_log_x46_hex:
+  .ascii "0123456789abcdef"
 .globl rt_data_obs_x46_env_x46_level
 rt_data_obs_x46_env_x46_level:
   .ascii "VUNA_OBS\000"
@@ -710,21 +806,21 @@ vuna_static_vuna_gv_Vunac_x46_Core_x46_Term_x46_freeVarAt_2:
 vuna_static_vuna_gv_Vunac_x46_Core_x46_Term_x46_termGlobalNameAt_2:
   .quad vuna_gv_Vunac_x46_Core_x46_Term_x46_termGlobalNameAt
   .quad 2
-.globl vuna_static_vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9385_lam239_1
-vuna_static_vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9385_lam239_1:
-  .quad vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9385_lam239
+.globl vuna_static_vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9445_lam239_1
+vuna_static_vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9445_lam239_1:
+  .quad vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9445_lam239
   .quad 1
-.globl vuna_static_vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9382_lam231_1
-vuna_static_vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9382_lam231_1:
-  .quad vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9382_lam231
+.globl vuna_static_vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9442_lam231_1
+vuna_static_vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9442_lam231_1:
+  .quad vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9442_lam231
   .quad 1
-.globl vuna_static_vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9381_lam228_1
-vuna_static_vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9381_lam228_1:
-  .quad vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9381_lam228
+.globl vuna_static_vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9441_lam228_1
+vuna_static_vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9441_lam228_1:
+  .quad vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9441_lam228
   .quad 1
-.globl vuna_static_vuna_Core_x46_liftA2_x36_s9340_lam80_2
-vuna_static_vuna_Core_x46_liftA2_x36_s9340_lam80_2:
-  .quad vuna_Core_x46_liftA2_x36_s9340_lam80
+.globl vuna_static_vuna_Core_x46_liftA2_x36_s9400_lam80_2
+vuna_static_vuna_Core_x46_liftA2_x36_s9400_lam80_2:
+  .quad vuna_Core_x46_liftA2_x36_s9400_lam80
   .quad 2
 .globl vuna_static_vuna_main_lam690_2
 vuna_static_vuna_main_lam690_2:
@@ -4566,17 +4662,17 @@ vuna_static_vuna_gv_Vunac_x46_Base_x46_Encoding_x46_encMaybe_3:
 vuna_static_vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_encSpan_2:
   .quad vuna_gv_Vunac_x46_Elab_x46_Canonical_x46_encSpan
   .quad 2
-.globl vuna_static_vuna_Vunac_x46_Elab_x46_Driver_x46_elabProgramErrors_lam783_1
-vuna_static_vuna_Vunac_x46_Elab_x46_Driver_x46_elabProgramErrors_lam783_1:
-  .quad vuna_Vunac_x46_Elab_x46_Driver_x46_elabProgramErrors_lam783
+.globl vuna_static_vuna_Vunac_x46_Elab_x46_Driver_x46_elabProgramErrors_lam785_1
+vuna_static_vuna_Vunac_x46_Elab_x46_Driver_x46_elabProgramErrors_lam785_1:
+  .quad vuna_Vunac_x46_Elab_x46_Driver_x46_elabProgramErrors_lam785
   .quad 1
 .globl vuna_static_vuna_gv_Vunac_x46_Elab_x46_Driver_x46_withMetaCreated_3
 vuna_static_vuna_gv_Vunac_x46_Elab_x46_Driver_x46_withMetaCreated_3:
   .quad vuna_gv_Vunac_x46_Elab_x46_Driver_x46_withMetaCreated
   .quad 3
-.globl vuna_static_vuna_Vunac_x46_Elab_x46_Driver_x46_finishCore_lam768_1
-vuna_static_vuna_Vunac_x46_Elab_x46_Driver_x46_finishCore_lam768_1:
-  .quad vuna_Vunac_x46_Elab_x46_Driver_x46_finishCore_lam768
+.globl vuna_static_vuna_Vunac_x46_Elab_x46_Driver_x46_finishCore_lam770_1
+vuna_static_vuna_Vunac_x46_Elab_x46_Driver_x46_finishCore_lam770_1:
+  .quad vuna_Vunac_x46_Elab_x46_Driver_x46_finishCore_lam770
   .quad 1
 .globl vuna_static_vuna_gv_Vunac_x46_Elab_x46_Driver_x46_instCandidate_2
 vuna_static_vuna_gv_Vunac_x46_Elab_x46_Driver_x46_instCandidate_2:
@@ -7146,13 +7242,17 @@ vuna_static_vuna_gv_Vunac_x46_Frontend_x46_Cst_x46_nodeSpan_1:
 vuna_static_vuna_gv_Vunac_x46_Frontend_x46_Cst_x46_commentStartsAtOrAfter_2:
   .quad vuna_gv_Vunac_x46_Frontend_x46_Cst_x46_commentStartsAtOrAfter
   .quad 2
-.globl vuna_static_vuna_Vunac_x46_Elab_x46_Dict_x46_tryMatchInst_lam893_1
-vuna_static_vuna_Vunac_x46_Elab_x46_Dict_x46_tryMatchInst_lam893_1:
-  .quad vuna_Vunac_x46_Elab_x46_Dict_x46_tryMatchInst_lam893
+.globl vuna_static_vuna_Vunac_x46_Elab_x46_Dict_x46_tryMatchInst_lam896_1
+vuna_static_vuna_Vunac_x46_Elab_x46_Dict_x46_tryMatchInst_lam896_1:
+  .quad vuna_Vunac_x46_Elab_x46_Dict_x46_tryMatchInst_lam896
   .quad 1
-.globl vuna_static_vuna_Vunac_x46_Elab_x46_Dict_x46_tryViaArgs_lam855_1
-vuna_static_vuna_Vunac_x46_Elab_x46_Dict_x46_tryViaArgs_lam855_1:
-  .quad vuna_Vunac_x46_Elab_x46_Dict_x46_tryViaArgs_lam855
+.globl vuna_static_vuna_Vunac_x46_Elab_x46_Dict_x46_tryViaArgs_lam858_1
+vuna_static_vuna_Vunac_x46_Elab_x46_Dict_x46_tryViaArgs_lam858_1:
+  .quad vuna_Vunac_x46_Elab_x46_Dict_x46_tryViaArgs_lam858
+  .quad 1
+.globl vuna_static_vuna_Vunac_x46_Elab_x46_Dict_x46_finishInstanceSearch_lam810_1
+vuna_static_vuna_Vunac_x46_Elab_x46_Dict_x46_finishInstanceSearch_lam810_1:
+  .quad vuna_Vunac_x46_Elab_x46_Dict_x46_finishInstanceSearch_lam810
   .quad 1
 .globl vuna_static_vuna_gv_Vunac_x46_Elab_x46_Dict_x46_instMatchInst_1
 vuna_static_vuna_gv_Vunac_x46_Elab_x46_Dict_x46_instMatchInst_1:
@@ -8577,6 +8677,34 @@ rt_gc_bad_head:
 .align 8
 rt_gc_cpu_mask:
   .zero 128
+.globl rt_log_state_level
+.align 8
+rt_log_state_level:
+  .zero 8
+.globl rt_log_state_format
+.align 8
+rt_log_state_format:
+  .zero 8
+.globl rt_log_state_fd
+.align 8
+rt_log_state_fd:
+  .zero 8
+.globl rt_log_state_scope
+.align 8
+rt_log_state_scope:
+  .zero 8
+.globl rt_log_state_pid
+.align 8
+rt_log_state_pid:
+  .zero 8
+.globl rt_log_state_line
+.align 8
+rt_log_state_line:
+  .zero 65536
+.globl rt_log_state_path
+.align 8
+rt_log_state_path:
+  .zero 4096
 .globl rt_obs_state_level
 .align 8
 rt_obs_state_level:
@@ -11872,6 +12000,250 @@ rt_caf_Vuna_x46_Ir_x46_Cps_x46_machineSeedRoots:
 .align 8
 rt_caf_Vuna_x46_Ir_x46_FloatLiteral_x46_irFloatOverflowMidDigits:
   .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_logLevelLabel
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_logLevelLabel:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_logFormatLabel
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_logFormatLabel:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_logFdLabel
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_logFdLabel:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_logScopeLabel
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_logScopeLabel:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_logPidLabel
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_logPidLabel:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_logLineLabel
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_logLineLabel:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_logLineBytes
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_logLineBytes:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_logPathLabel
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_logPathLabel:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_logBss
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_logBss:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_nul
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_nul:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_envLevelKey
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_envLevelKey:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_envScopeKey
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_envScopeKey:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_envFormatKey
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_envFormatKey:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_envFileKey
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_envFileKey:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_nameOff
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_nameOff:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_nameNone
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_nameNone:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_nameError
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_nameError:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_nameWarn
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_nameWarn:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_nameInfo
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_nameInfo:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_nameDebug
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_nameDebug:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_nameTrace
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_nameTrace:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_nameJsonl
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_nameJsonl:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_upperError
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_upperError:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_upperWarn
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_upperWarn:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_upperInfo
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_upperInfo:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_upperDebug
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_upperDebug:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_upperTrace
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_upperTrace:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_lowerError
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_lowerError:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_lowerWarn
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_lowerWarn:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_lowerInfo
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_lowerInfo:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_lowerDebug
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_lowerDebug:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_lowerTrace
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_lowerTrace:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_fragSpace
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_fragSpace:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_fragNl
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_fragNl:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_fragJsonTs
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_fragJsonTs:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_fragJsonPid
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_fragJsonPid:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_fragJsonLevel
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_fragJsonLevel:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_fragJsonScope
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_fragJsonScope:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_fragJsonText
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_fragJsonText:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_fragJsonClose
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_fragJsonClose:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_fragJsonEnd
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_fragJsonEnd:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_hexDigits
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_hexDigits:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_logRodata
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_logRodata:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_cstrLenFn
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_cstrLenFn:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_eqCiFn
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_eqCiFn:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_isWsFn
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_isWsFn:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_putCstrFn
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_putCstrFn:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_putRawFn
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_putRawFn:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_escFn
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_escFn:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_levelParseFn
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_levelParseFn:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_nameUpperFn
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_nameUpperFn:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_nameLowerFn
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_nameLowerFn:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_prefixFn
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_prefixFn:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_globFn
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_globFn:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_scopeMatchFn
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_scopeMatchFn:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_scopeOnFn
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_scopeOnFn:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_gateFn
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_gateFn:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_sinkFn
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_sinkFn:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_onFn
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_onFn:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_emitFn
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_emitFn:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_logRuntimeFuncs
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_LogRuntime_x46_logRuntimeFuncs:
+  .zero 8
 .globl rt_caf_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_obsLevelLabel
 .align 8
 rt_caf_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_obsLevelLabel:
@@ -12591,14 +12963,6 @@ rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_bitShrFn:
 .globl rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_natToIntFn
 .align 8
 rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_natToIntFn:
-  .zero 8
-.globl rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_logOnFn
-.align 8
-rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_logOnFn:
-  .zero 8
-.globl rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_logEmitFn
-.align 8
-rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_logEmitFn:
   .zero 8
 .globl rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_divFn
 .align 8
@@ -13936,37 +14300,37 @@ rt_caf_Main_x46_describeText:
 .align 8
 rt_caf_main:
   .zero 8
-.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9347
+.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9407
 .align 8
-rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9347:
+rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9407:
   .zero 8
-.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9356
+.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9416
 .align 8
-rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9356:
+rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9416:
   .zero 8
-.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9361
+.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9421
 .align 8
-rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9361:
+rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9421:
   .zero 8
-.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9363
+.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9423
 .align 8
-rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9363:
+rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9423:
   .zero 8
-.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9364
+.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9424
 .align 8
-rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9364:
+rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9424:
   .zero 8
-.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9372
+.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9432
 .align 8
-rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9372:
+rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9432:
   .zero 8
-.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9374
+.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9434
 .align 8
-rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9374:
+rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9434:
   .zero 8
-.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9377
+.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9437
 .align 8
-rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9377:
+rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9437:
   .zero 8
 .globl rt_caf_end
 .align 8
@@ -27320,6 +27684,953 @@ rt_obs_gc_counters:
   call rt_obs_sample_counter
   xor rax, rax
   rt_obs_gc_counters_end:
+  mov rsp, rbp
+  pop rbp
+  ret
+.globl rt_log_cstr_len
+rt_log_cstr_len:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 8
+  mov qword ptr [rbp-8], 0
+  xor rax, rax
+  .Lrt_log_len_loop:
+  cmp rax, 4096
+  jae .Lrt_log_len_done
+  movzx r8, byte ptr [rdi+rax]
+  test r8, r8
+  jz .Lrt_log_len_done
+  add rax, 1
+  jmp .Lrt_log_len_loop
+  .Lrt_log_len_done:
+  jmp rt_log_cstr_len_end
+  rt_log_cstr_len_end:
+  mov rsp, rbp
+  pop rbp
+  ret
+.globl rt_log_eq_ci
+rt_log_eq_ci:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 8
+  mov qword ptr [rbp-8], 0
+  .Lrt_log_ci_loop:
+  movzx r8, byte ptr [rdi]
+  movzx r9, byte ptr [rsi]
+  cmp r8, 65
+  jl .Lrt_log_ci_a_low
+  cmp r8, 90
+  jg .Lrt_log_ci_a_low
+  add r8, 32
+  .Lrt_log_ci_a_low:
+  cmp r9, 65
+  jl .Lrt_log_ci_b_low
+  cmp r9, 90
+  jg .Lrt_log_ci_b_low
+  add r9, 32
+  .Lrt_log_ci_b_low:
+  cmp r8, r9
+  jne .Lrt_log_ci_no
+  test r8, r8
+  jz .Lrt_log_ci_yes
+  add rdi, 1
+  add rsi, 1
+  jmp .Lrt_log_ci_loop
+  .Lrt_log_ci_yes:
+  mov rax, 1
+  jmp rt_log_eq_ci_end
+  .Lrt_log_ci_no:
+  xor rax, rax
+  jmp rt_log_eq_ci_end
+  rt_log_eq_ci_end:
+  mov rsp, rbp
+  pop rbp
+  ret
+.globl rt_log_is_ws
+rt_log_is_ws:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 8
+  mov qword ptr [rbp-8], 0
+  mov rax, 1
+  cmp rdi, 32
+  je .Lrt_log_ws_ret
+  cmp rdi, 9
+  je .Lrt_log_ws_ret
+  cmp rdi, 10
+  je .Lrt_log_ws_ret
+  cmp rdi, 13
+  je .Lrt_log_ws_ret
+  cmp rdi, 12
+  je .Lrt_log_ws_ret
+  xor rax, rax
+  .Lrt_log_ws_ret:
+  jmp rt_log_is_ws_end
+  rt_log_is_ws_end:
+  mov rsp, rbp
+  pop rbp
+  ret
+.globl rt_log_put_cstr
+rt_log_put_cstr:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 8
+  mov qword ptr [rbp-8], 0
+  .Lrt_log_pcs_loop:
+  cmp rsi, rdx
+  jae .Lrt_log_pcs_done
+  movzx rax, byte ptr [rdi]
+  test rax, rax
+  jz .Lrt_log_pcs_done
+  mov byte ptr [rsi], al
+  add rdi, 1
+  add rsi, 1
+  jmp .Lrt_log_pcs_loop
+  .Lrt_log_pcs_done:
+  mov rax, rsi
+  jmp rt_log_put_cstr_end
+  rt_log_put_cstr_end:
+  mov rsp, rbp
+  pop rbp
+  ret
+.globl rt_log_put_raw
+rt_log_put_raw:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 8
+  mov qword ptr [rbp-8], 0
+  mov rcx, [rdi]
+  lea r9, [rdi+8]
+  mov r11, rdx
+  sub r11, rsi
+  cmp rcx, r11
+  jbe .Lrt_log_praw_fit
+  mov rcx, r11
+  .Lrt_log_praw_fit:
+  xor r10, r10
+  .Lrt_log_praw_loop:
+  cmp r10, rcx
+  jae .Lrt_log_praw_done
+  movzx r8, byte ptr [r9+r10]
+  mov byte ptr [rsi+r10], r8b
+  add r10, 1
+  jmp .Lrt_log_praw_loop
+  .Lrt_log_praw_done:
+  mov rax, rsi
+  add rax, rcx
+  jmp rt_log_put_raw_end
+  rt_log_put_raw_end:
+  mov rsp, rbp
+  pop rbp
+  ret
+.globl rt_log_esc
+rt_log_esc:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 8
+  mov qword ptr [rbp-8], 0
+  .Lrt_log_esc_loop:
+  test rcx, rcx
+  jz .Lrt_log_esc_done
+  mov r8, rsi
+  add r8, 8
+  cmp r8, rdx
+  jge .Lrt_log_esc_done
+  movzx rax, byte ptr [rdi]
+  cmp rax, 34
+  je .Lrt_log_esc_quote
+  cmp rax, 92
+  je .Lrt_log_esc_slash
+  cmp rax, 10
+  je .Lrt_log_esc_nl
+  cmp rax, 13
+  je .Lrt_log_esc_cr
+  cmp rax, 9
+  je .Lrt_log_esc_tab
+  cmp rax, 32
+  jl .Lrt_log_esc_ctrl
+  mov byte ptr [rsi], al
+  add rsi, 1
+  jmp .Lrt_log_esc_next
+  .Lrt_log_esc_quote:
+  mov byte ptr [rsi], 92
+  mov byte ptr [rsi+1], 34
+  add rsi, 2
+  jmp .Lrt_log_esc_next
+  .Lrt_log_esc_slash:
+  mov byte ptr [rsi], 92
+  mov byte ptr [rsi+1], 92
+  add rsi, 2
+  jmp .Lrt_log_esc_next
+  .Lrt_log_esc_nl:
+  mov byte ptr [rsi], 92
+  mov byte ptr [rsi+1], 110
+  add rsi, 2
+  jmp .Lrt_log_esc_next
+  .Lrt_log_esc_cr:
+  mov byte ptr [rsi], 92
+  mov byte ptr [rsi+1], 114
+  add rsi, 2
+  jmp .Lrt_log_esc_next
+  .Lrt_log_esc_tab:
+  mov byte ptr [rsi], 92
+  mov byte ptr [rsi+1], 116
+  add rsi, 2
+  jmp .Lrt_log_esc_next
+  .Lrt_log_esc_ctrl:
+  mov r8, rax
+  shr r8, 4
+  and r8, 15
+  and rax, 15
+  lea r10, [rip + rt_data_log_x46_hex]
+  mov byte ptr [rsi], 92
+  mov byte ptr [rsi+1], 117
+  mov byte ptr [rsi+2], 48
+  mov byte ptr [rsi+3], 48
+  movzx r8, byte ptr [r10+r8]
+  mov byte ptr [rsi+4], r8b
+  movzx r8, byte ptr [r10+rax]
+  mov byte ptr [rsi+5], r8b
+  add rsi, 6
+  jmp .Lrt_log_esc_next
+  .Lrt_log_esc_next:
+  add rdi, 1
+  sub rcx, 1
+  jmp .Lrt_log_esc_loop
+  .Lrt_log_esc_done:
+  mov rax, rsi
+  jmp rt_log_esc_end
+  rt_log_esc_end:
+  mov rsp, rbp
+  pop rbp
+  ret
+.globl rt_log_level_parse
+rt_log_level_parse:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 16
+  mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-16], rdi
+  movzx r8, byte ptr [rdi]
+  test r8, r8
+  jz .Lrt_log_lp_warn
+  mov rdi, [rbp-16]
+  lea rsi, [rip + rt_data_log_x46_name_x46_off]
+  call rt_log_eq_ci
+  test rax, rax
+  jnz .Lrt_log_lp_off
+  mov rdi, [rbp-16]
+  lea rsi, [rip + rt_data_log_x46_name_x46_none]
+  call rt_log_eq_ci
+  test rax, rax
+  jnz .Lrt_log_lp_off
+  mov rdi, [rbp-16]
+  lea rsi, [rip + rt_data_log_x46_name_x46_error]
+  call rt_log_eq_ci
+  test rax, rax
+  jnz .Lrt_log_lp_zero
+  mov rdi, [rbp-16]
+  lea rsi, [rip + rt_data_log_x46_name_x46_warn]
+  call rt_log_eq_ci
+  test rax, rax
+  jnz .Lrt_log_lp_warn
+  mov rdi, [rbp-16]
+  lea rsi, [rip + rt_data_log_x46_name_x46_info]
+  call rt_log_eq_ci
+  test rax, rax
+  jnz .Lrt_log_lp_info
+  mov rdi, [rbp-16]
+  lea rsi, [rip + rt_data_log_x46_name_x46_debug]
+  call rt_log_eq_ci
+  test rax, rax
+  jnz .Lrt_log_lp_debug
+  mov rdi, [rbp-16]
+  lea rsi, [rip + rt_data_log_x46_name_x46_trace]
+  call rt_log_eq_ci
+  test rax, rax
+  jnz .Lrt_log_lp_trace
+  mov rdi, [rbp-16]
+  xor r8, r8
+  movzx rax, byte ptr [rdi]
+  cmp rax, 45
+  jne .Lrt_log_lp_plus
+  mov r8, 1
+  add rdi, 1
+  jmp .Lrt_log_lp_digits
+  .Lrt_log_lp_plus:
+  cmp rax, 43
+  jne .Lrt_log_lp_digits
+  add rdi, 1
+  .Lrt_log_lp_digits:
+  xor r9, r9
+  xor r10, r10
+  .Lrt_log_lp_loop:
+  movzx rax, byte ptr [rdi]
+  test rax, rax
+  jz .Lrt_log_lp_end
+  cmp rax, 48
+  jl .Lrt_log_lp_warn
+  cmp rax, 57
+  jg .Lrt_log_lp_warn
+  sub rax, 48
+  imul r9, 10
+  add r9, rax
+  add r10, 1
+  add rdi, 1
+  jmp .Lrt_log_lp_loop
+  .Lrt_log_lp_end:
+  test r10, r10
+  jz .Lrt_log_lp_warn
+  mov rax, r9
+  test r8, r8
+  jz .Lrt_log_lp_ret
+  neg rax
+  .Lrt_log_lp_ret:
+  jmp rt_log_level_parse_end
+  .Lrt_log_lp_off:
+  mov rax, -1
+  jmp rt_log_level_parse_end
+  .Lrt_log_lp_zero:
+  xor rax, rax
+  jmp rt_log_level_parse_end
+  .Lrt_log_lp_warn:
+  mov rax, 1
+  jmp rt_log_level_parse_end
+  .Lrt_log_lp_info:
+  mov rax, 2
+  jmp rt_log_level_parse_end
+  .Lrt_log_lp_debug:
+  mov rax, 3
+  jmp rt_log_level_parse_end
+  .Lrt_log_lp_trace:
+  mov rax, 4
+  rt_log_level_parse_end:
+  mov rsp, rbp
+  pop rbp
+  ret
+.globl rt_log_name_upper
+rt_log_name_upper:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 8
+  mov qword ptr [rbp-8], 0
+  cmp rdi, 0
+  jle .Lrt_log_nu_error
+  cmp rdi, 1
+  je .Lrt_log_nu_warn
+  cmp rdi, 2
+  je .Lrt_log_nu_info
+  cmp rdi, 3
+  je .Lrt_log_nu_debug
+  lea rax, [rip + rt_data_log_x46_upper_x46_trace]
+  jmp rt_log_name_upper_end
+  .Lrt_log_nu_error:
+  lea rax, [rip + rt_data_log_x46_upper_x46_error]
+  jmp rt_log_name_upper_end
+  .Lrt_log_nu_warn:
+  lea rax, [rip + rt_data_log_x46_upper_x46_warn]
+  jmp rt_log_name_upper_end
+  .Lrt_log_nu_info:
+  lea rax, [rip + rt_data_log_x46_upper_x46_info]
+  jmp rt_log_name_upper_end
+  .Lrt_log_nu_debug:
+  lea rax, [rip + rt_data_log_x46_upper_x46_debug]
+  rt_log_name_upper_end:
+  mov rsp, rbp
+  pop rbp
+  ret
+.globl rt_log_name_lower
+rt_log_name_lower:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 8
+  mov qword ptr [rbp-8], 0
+  cmp rdi, 0
+  jle .Lrt_log_nl_error
+  cmp rdi, 1
+  je .Lrt_log_nl_warn
+  cmp rdi, 2
+  je .Lrt_log_nl_info
+  cmp rdi, 3
+  je .Lrt_log_nl_debug
+  lea rax, [rip + rt_data_log_x46_lower_x46_trace]
+  jmp rt_log_name_lower_end
+  .Lrt_log_nl_error:
+  lea rax, [rip + rt_data_log_x46_lower_x46_error]
+  jmp rt_log_name_lower_end
+  .Lrt_log_nl_warn:
+  lea rax, [rip + rt_data_log_x46_lower_x46_warn]
+  jmp rt_log_name_lower_end
+  .Lrt_log_nl_info:
+  lea rax, [rip + rt_data_log_x46_lower_x46_info]
+  jmp rt_log_name_lower_end
+  .Lrt_log_nl_debug:
+  lea rax, [rip + rt_data_log_x46_lower_x46_debug]
+  rt_log_name_lower_end:
+  mov rsp, rbp
+  pop rbp
+  ret
+.globl rt_log_scope_prefix
+rt_log_scope_prefix:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 8
+  mov qword ptr [rbp-8], 0
+  mov r8, [rsi]
+  cmp rcx, r8
+  ja .Lrt_log_pfx_no
+  xor r9, r9
+  .Lrt_log_pfx_loop:
+  cmp r9, rcx
+  jae .Lrt_log_pfx_done
+  movzx r10, byte ptr [rdi+r9]
+  movzx r11, byte ptr [rsi+r9+8]
+  cmp r10, r11
+  jne .Lrt_log_pfx_no
+  add r9, 1
+  jmp .Lrt_log_pfx_loop
+  .Lrt_log_pfx_done:
+  cmp rdx, 0
+  je .Lrt_log_pfx_yes
+  cmp rcx, r8
+  je .Lrt_log_pfx_yes
+  movzx r10, byte ptr [rsi+rcx+8]
+  cmp r10, 46
+  jne .Lrt_log_pfx_no
+  .Lrt_log_pfx_yes:
+  mov rax, 1
+  jmp rt_log_scope_prefix_end
+  .Lrt_log_pfx_no:
+  xor rax, rax
+  jmp rt_log_scope_prefix_end
+  rt_log_scope_prefix_end:
+  mov rsp, rbp
+  pop rbp
+  ret
+.globl rt_log_glob
+rt_log_glob:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 16
+  mov qword ptr [rbp-8], 0
+  mov rax, [rsi]
+  mov qword ptr [rbp-16], rax
+  xor r8, r8
+  xor r9, r9
+  xor r10, r10
+  xor r11, r11
+  .Lrt_log_glob_loop:
+  cmp r10, rcx
+  jae .Lrt_log_glob_after
+  movzx rax, byte ptr [rdi+r10]
+  cmp rax, 42
+  je .Lrt_log_glob_star
+  cmp r11, [rbp-16]
+  jae .Lrt_log_glob_back
+  movzx rdx, byte ptr [rsi+r11+8]
+  cmp rax, 63
+  je .Lrt_log_glob_adv
+  cmp rax, rdx
+  jne .Lrt_log_glob_back
+  .Lrt_log_glob_adv:
+  add r10, 1
+  add r11, 1
+  jmp .Lrt_log_glob_loop
+  .Lrt_log_glob_star:
+  mov r8, r10
+  add r8, 1
+  mov r9, r11
+  add r10, 1
+  jmp .Lrt_log_glob_loop
+  .Lrt_log_glob_after:
+  cmp r11, [rbp-16]
+  jne .Lrt_log_glob_back
+  mov rax, 1
+  jmp rt_log_glob_end
+  .Lrt_log_glob_back:
+  test r8, r8
+  jz .Lrt_log_glob_no
+  mov r10, r8
+  add r9, 1
+  mov r11, r9
+  cmp r11, [rbp-16]
+  jbe .Lrt_log_glob_loop
+  .Lrt_log_glob_no:
+  xor rax, rax
+  jmp rt_log_glob_end
+  rt_log_glob_end:
+  mov rsp, rbp
+  pop rbp
+  ret
+.globl rt_log_scope_match
+rt_log_scope_match:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 8
+  mov qword ptr [rbp-8], 0
+  xor r8, r8
+  .Lrt_log_sm_scan:
+  cmp r8, rcx
+  jae .Lrt_log_sm_dot
+  movzx rax, byte ptr [rdi+r8]
+  cmp rax, 42
+  je .Lrt_log_sm_glob
+  cmp rax, 63
+  je .Lrt_log_sm_glob
+  add r8, 1
+  jmp .Lrt_log_sm_scan
+  .Lrt_log_sm_dot:
+  xor rdx, rdx
+  xor r8, r8
+  .Lrt_log_sm_dot_loop:
+  cmp r8, rcx
+  jae .Lrt_log_sm_prefix
+  movzx rax, byte ptr [rdi+r8]
+  cmp rax, 46
+  je .Lrt_log_sm_set_dot
+  add r8, 1
+  jmp .Lrt_log_sm_dot_loop
+  .Lrt_log_sm_set_dot:
+  mov rdx, 1
+  .Lrt_log_sm_prefix:
+  call rt_log_scope_prefix
+  jmp rt_log_scope_match_end
+  .Lrt_log_sm_glob:
+  call rt_log_glob
+  rt_log_scope_match_end:
+  mov rsp, rbp
+  pop rbp
+  ret
+.globl rt_log_scope_on
+rt_log_scope_on:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 96
+  mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-16], rdi
+  mov qword ptr [rbp-24], rsi
+  xor rax, rax
+  mov qword ptr [rbp-56], rax
+  mov qword ptr [rbp-64], rax
+  mov qword ptr [rbp-72], rax
+  mov qword ptr [rbp-32], rax
+  .Lrt_log_so_outer:
+  mov r8, [rbp-16]
+  add r8, [rbp-32]
+  movzx rax, byte ptr [r8]
+  test rax, rax
+  jz .Lrt_log_so_done
+  mov rax, [rbp-32]
+  mov qword ptr [rbp-40], rax
+  mov qword ptr [rbp-48], rax
+  .Lrt_log_so_scan:
+  mov r8, [rbp-16]
+  add r8, [rbp-48]
+  movzx rax, byte ptr [r8]
+  test rax, rax
+  jz .Lrt_log_so_trim_l
+  cmp rax, 44
+  je .Lrt_log_so_trim_l
+  mov rax, [rbp-48]
+  add rax, 1
+  mov qword ptr [rbp-48], rax
+  jmp .Lrt_log_so_scan
+  .Lrt_log_so_trim_l:
+  mov rax, [rbp-40]
+  cmp rax, [rbp-48]
+  jae .Lrt_log_so_trim_r
+  mov r8, [rbp-16]
+  add r8, rax
+  movzx rdi, byte ptr [r8]
+  call rt_log_is_ws
+  test rax, rax
+  jz .Lrt_log_so_trim_r
+  mov rax, [rbp-40]
+  add rax, 1
+  mov qword ptr [rbp-40], rax
+  jmp .Lrt_log_so_trim_l
+  .Lrt_log_so_trim_r:
+  mov rax, [rbp-48]
+  cmp rax, [rbp-40]
+  jbe .Lrt_log_so_neg
+  sub rax, 1
+  mov r8, [rbp-16]
+  add r8, rax
+  movzx rdi, byte ptr [r8]
+  call rt_log_is_ws
+  test rax, rax
+  jz .Lrt_log_so_neg
+  mov rax, [rbp-48]
+  sub rax, 1
+  mov qword ptr [rbp-48], rax
+  jmp .Lrt_log_so_trim_r
+  .Lrt_log_so_neg:
+  xor rax, rax
+  mov qword ptr [rbp-80], rax
+  mov rax, [rbp-40]
+  cmp rax, [rbp-48]
+  jae .Lrt_log_so_advance
+  mov r8, [rbp-16]
+  add r8, rax
+  movzx r9, byte ptr [r8]
+  cmp r9, 33
+  jne .Lrt_log_so_pat
+  mov rcx, 1
+  mov qword ptr [rbp-80], rcx
+  add rax, 1
+  mov qword ptr [rbp-40], rax
+  .Lrt_log_so_pat:
+  mov rax, [rbp-40]
+  cmp rax, [rbp-48]
+  jae .Lrt_log_so_empty_pat
+  mov r8, [rbp-16]
+  add r8, rax
+  mov qword ptr [rbp-88], r8
+  mov rcx, [rbp-48]
+  sub rcx, rax
+  mov qword ptr [rbp-96], rcx
+  mov rdi, [rbp-88]
+  mov rsi, [rbp-24]
+  call rt_log_scope_match
+  mov rcx, [rbp-80]
+  test rcx, rcx
+  jz .Lrt_log_so_positive
+  test rax, rax
+  jz .Lrt_log_so_advance
+  mov rcx, 1
+  mov qword ptr [rbp-72], rcx
+  jmp .Lrt_log_so_advance
+  .Lrt_log_so_positive:
+  mov rcx, 1
+  mov qword ptr [rbp-56], rcx
+  test rax, rax
+  jz .Lrt_log_so_advance
+  mov qword ptr [rbp-64], rcx
+  jmp .Lrt_log_so_advance
+  .Lrt_log_so_empty_pat:
+  mov rcx, [rbp-80]
+  test rcx, rcx
+  jz .Lrt_log_so_advance
+  mov rcx, 1
+  mov qword ptr [rbp-72], rcx
+  .Lrt_log_so_advance:
+  mov rax, [rbp-48]
+  mov qword ptr [rbp-32], rax
+  mov r8, [rbp-16]
+  add r8, rax
+  movzx r9, byte ptr [r8]
+  cmp r9, 44
+  jne .Lrt_log_so_outer
+  add rax, 1
+  mov qword ptr [rbp-32], rax
+  jmp .Lrt_log_so_outer
+  .Lrt_log_so_done:
+  mov rax, [rbp-56]
+  test rax, rax
+  jnz .Lrt_log_so_check_exc
+  mov rcx, 1
+  mov qword ptr [rbp-64], rcx
+  .Lrt_log_so_check_exc:
+  mov rax, [rbp-72]
+  test rax, rax
+  jnz .Lrt_log_so_no
+  mov rax, [rbp-64]
+  test rax, rax
+  jz .Lrt_log_so_no
+  mov rax, 1
+  jmp rt_log_scope_on_end
+  .Lrt_log_so_no:
+  xor rax, rax
+  rt_log_scope_on_end:
+  mov rsp, rbp
+  pop rbp
+  ret
+.globl rt_log_gate
+rt_log_gate:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 32
+  mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-16], rdi
+  mov qword ptr [rbp-24], rsi
+  mov rax, [rip + rt_log_state_level]
+  test rax, rax
+  jnz .Lrt_log_gate_ready
+  lea rdi, [rip + rt_data_log_x46_env_x46_level]
+  call rt_env_lookup
+  test rax, rax
+  jz .Lrt_log_gate_default
+  mov rdi, rax
+  call rt_log_level_parse
+  jmp .Lrt_log_gate_store
+  .Lrt_log_gate_default:
+  mov rax, 1
+  .Lrt_log_gate_store:
+  mov rcx, rax
+  add rcx, 1
+  mov [rip + rt_log_state_level], rcx
+  lea rdi, [rip + rt_data_log_x46_env_x46_format]
+  call rt_env_lookup
+  mov r8, 1
+  test rax, rax
+  jz .Lrt_log_gate_fmt
+  mov rdi, rax
+  lea rsi, [rip + rt_data_log_x46_name_x46_jsonl]
+  call rt_log_eq_ci
+  test rax, rax
+  jz .Lrt_log_gate_fmt
+  mov r8, 2
+  .Lrt_log_gate_fmt:
+  mov [rip + rt_log_state_format], r8
+  lea rdi, [rip + rt_data_log_x46_env_x46_scope]
+  call rt_env_lookup
+  mov rcx, 1
+  test rax, rax
+  jz .Lrt_log_gate_scope
+  mov rcx, rax
+  add rcx, 1
+  .Lrt_log_gate_scope:
+  mov [rip + rt_log_state_scope], rcx
+  .Lrt_log_gate_ready:
+  mov rax, [rip + rt_log_state_level]
+  sub rax, 1
+  mov rdi, [rbp-16]
+  cmp rdi, rax
+  jg .Lrt_log_gate_off
+  mov rcx, [rip + rt_log_state_scope]
+  sub rcx, 1
+  test rcx, rcx
+  jz .Lrt_log_gate_on
+  mov rdi, rcx
+  mov rsi, [rbp-24]
+  call rt_log_scope_on
+  jmp rt_log_gate_end
+  .Lrt_log_gate_on:
+  mov rax, 1
+  jmp rt_log_gate_end
+  .Lrt_log_gate_off:
+  xor rax, rax
+  rt_log_gate_end:
+  mov rsp, rbp
+  pop rbp
+  ret
+.globl rt_log_sink
+rt_log_sink:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 16
+  mov qword ptr [rbp-8], 0
+  mov rax, [rip + rt_log_state_fd]
+  test rax, rax
+  jnz .Lrt_log_sink_cached
+  lea rdi, [rip + rt_data_log_x46_env_x46_file]
+  call rt_env_lookup
+  test rax, rax
+  jz .Lrt_log_sink_stderr
+  mov qword ptr [rbp-16], rax
+  mov rdi, rax
+  call rt_log_cstr_len
+  cmp rax, 4096
+  jae .Lrt_log_sink_stderr
+  mov rdi, [rbp-16]
+  lea rsi, [rip + rt_log_state_path]
+  mov rdx, 4096
+  call rt_c_strcpy
+  mov rdi, -100
+  lea rsi, [rip + rt_log_state_path]
+  mov rdx, 524865
+  mov r10, 438
+  mov rax, 257
+  syscall
+  cmp rax, 0
+  jl .Lrt_log_sink_stderr
+  cmp rax, 3
+  jge .Lrt_log_sink_store
+  mov rax, 1
+  jmp .Lrt_log_sink_stderr_store
+  .Lrt_log_sink_store:
+  mov [rip + rt_log_state_fd], rax
+  jmp rt_log_sink_end
+  .Lrt_log_sink_stderr:
+  mov rax, 1
+  .Lrt_log_sink_stderr_store:
+  mov [rip + rt_log_state_fd], rax
+  mov rax, 2
+  jmp rt_log_sink_end
+  .Lrt_log_sink_cached:
+  mov rax, [rip + rt_log_state_fd]
+  cmp rax, 1
+  jne .Lrt_log_sink_ret
+  mov rax, 2
+  .Lrt_log_sink_ret:
+  jmp rt_log_sink_end
+  rt_log_sink_end:
+  mov rsp, rbp
+  pop rbp
+  ret
+.globl rt_log_on
+rt_log_on:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 8
+  mov qword ptr [rbp-8], 0
+  call rt_log_gate
+  jmp rt_log_on_end
+  rt_log_on_end:
+  mov rsp, rbp
+  pop rbp
+  ret
+.globl rt_log_emit
+rt_log_emit:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 96
+  mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-16], rdi
+  mov qword ptr [rbp-24], rsi
+  mov qword ptr [rbp-32], rdx
+  mov rdi, [rbp-16]
+  mov rsi, [rbp-24]
+  call rt_log_gate
+  test rax, rax
+  jz .Lrt_log_emit_zero
+  call rt_log_sink
+  mov qword ptr [rbp-48], rax
+  mov rax, [rip + rt_log_state_pid]
+  test rax, rax
+  jnz .Lrt_log_emit_pid
+  mov rax, 39
+  syscall
+  mov [rip + rt_log_state_pid], rax
+  .Lrt_log_emit_pid:
+  call rt_now_us
+  mov qword ptr [rbp-80], rax
+  lea rsi, [rip + rt_log_state_line]
+  mov qword ptr [rbp-40], rsi
+  lea rax, [rip + rt_log_state_line]
+  add rax, 65536
+  mov qword ptr [rbp-56], rax
+  mov rax, [rip + rt_log_state_format]
+  cmp rax, 2
+  je .Lrt_log_emit_json
+  mov rdi, [rbp-80]
+  mov rsi, [rbp-40]
+  call rt_u64_to_dec
+  mov qword ptr [rbp-40], rax
+  lea rdi, [rip + rt_data_log_x46_frag_x46_space]
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-56]
+  call rt_log_put_cstr
+  mov qword ptr [rbp-40], rax
+  mov rdi, [rbp-16]
+  call rt_log_name_upper
+  mov rdi, rax
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-56]
+  call rt_log_put_cstr
+  mov qword ptr [rbp-40], rax
+  lea rdi, [rip + rt_data_log_x46_frag_x46_space]
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-56]
+  call rt_log_put_cstr
+  mov qword ptr [rbp-40], rax
+  mov rdi, [rbp-24]
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-56]
+  call rt_log_put_raw
+  mov qword ptr [rbp-40], rax
+  lea rdi, [rip + rt_data_log_x46_frag_x46_space]
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-56]
+  call rt_log_put_cstr
+  mov qword ptr [rbp-40], rax
+  mov rdi, [rbp-32]
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-56]
+  call rt_log_put_raw
+  mov qword ptr [rbp-40], rax
+  lea rdi, [rip + rt_data_log_x46_frag_x46_nl]
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-56]
+  call rt_log_put_cstr
+  mov qword ptr [rbp-40], rax
+  jmp .Lrt_log_emit_write
+  .Lrt_log_emit_json:
+  lea rdi, [rip + rt_data_log_x46_json_x46_ts]
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-56]
+  call rt_log_put_cstr
+  mov qword ptr [rbp-40], rax
+  mov rdi, [rbp-80]
+  mov rsi, [rbp-40]
+  call rt_u64_to_dec
+  mov qword ptr [rbp-40], rax
+  lea rdi, [rip + rt_data_log_x46_json_x46_pid]
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-56]
+  call rt_log_put_cstr
+  mov qword ptr [rbp-40], rax
+  mov rdi, [rip + rt_log_state_pid]
+  mov rsi, [rbp-40]
+  call rt_u64_to_dec
+  mov qword ptr [rbp-40], rax
+  lea rdi, [rip + rt_data_log_x46_json_x46_level]
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-56]
+  call rt_log_put_cstr
+  mov qword ptr [rbp-40], rax
+  mov rdi, [rbp-16]
+  call rt_log_name_lower
+  mov rdi, rax
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-56]
+  call rt_log_put_cstr
+  mov qword ptr [rbp-40], rax
+  lea rdi, [rip + rt_data_log_x46_json_x46_scope]
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-56]
+  call rt_log_put_cstr
+  mov qword ptr [rbp-40], rax
+  mov rdi, [rbp-24]
+  mov rcx, [rdi]
+  lea rdi, [rdi+8]
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-56]
+  call rt_log_esc
+  mov qword ptr [rbp-40], rax
+  lea rdi, [rip + rt_data_log_x46_json_x46_text]
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-56]
+  call rt_log_put_cstr
+  mov qword ptr [rbp-40], rax
+  mov rdi, [rbp-32]
+  mov rcx, [rdi]
+  lea rdi, [rdi+8]
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-56]
+  call rt_log_esc
+  mov qword ptr [rbp-40], rax
+  lea rdi, [rip + rt_data_log_x46_json_x46_end]
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-56]
+  call rt_log_put_cstr
+  mov qword ptr [rbp-40], rax
+  .Lrt_log_emit_write:
+  call rt_block_begin_if_parallel
+  mov rdi, [rbp-48]
+  lea rsi, [rip + rt_log_state_line]
+  mov rdx, [rbp-40]
+  sub rdx, rsi
+  mov rax, 1
+  syscall
+  push rax
+  call rt_block_end_if_parallel
+  pop rax
+  xor rax, rax
+  jmp rt_log_emit_end
+  .Lrt_log_emit_zero:
+  xor rax, rax
+  rt_log_emit_end:
   mov rsp, rbp
   pop rbp
   ret

@@ -639,7 +639,7 @@ vuna_Vunac_x46_Lowering_x46_Entry_x46_mainShowIr:
   .L57:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-16]
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9351
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9411
   mov qword ptr [rbp-32], rax
   mov rax, [rip + rt_caf_Vunac_x46_Core_x46_Term_x46_solsEmpty]
   mov qword ptr [rbp-40], rax

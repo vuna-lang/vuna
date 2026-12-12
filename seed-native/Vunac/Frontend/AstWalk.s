@@ -15158,7 +15158,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr:
   mov rax, [rbp-16]
   mov qword ptr [rbp-760], rax
   mov rdi, [rbp-736]
-  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9359
+  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9419
   mov qword ptr [rbp-768], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-776], rax
