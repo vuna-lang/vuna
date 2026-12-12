@@ -1004,10 +1004,9 @@ trapHexMem off =
 -- | 结构性损坏的独立报告：`gc_bad_head` 里已有 kind / class / wid / header / blk。
 gcTrapBadFn : NativeFunc
 gcTrapBadFn =
-  rtFunc
+  rtRawFunc
     "gc_trap_bad"
-    264
-    (append [ILeaMem R12 Rbp (nativeSlotOff 31), IMov (OpReg R13) (OpReg R12), ILea R14 gcBadHeadLabel, IMov (OpReg R10) (OpMem R14 8), ICmp (OpReg R10) (OpImm 2), IJcc "je" ".Lgtb_free"] (append (trapAppend "gc_corrupt_header") (append [IJmp ".Lgtb_msg", ILabel ".Lgtb_free"] (append (trapAppend "gc_corrupt_free") (append [ILabel ".Lgtb_msg"] (append (append (trapAppend "gc_bad_class") (trapDecMem 48)) (append (append (trapAppend "gc_bad_wid") (trapDecMem 16)) (append (append (trapAppend "gc_header") (trapHexMem 24)) (append (append (trapAppend "gc_blk") (trapHexMem 32)) (append (append (trapAppend "gc_nl") trapEndLine) [IMov (OpReg Rax) (OpImm (sysNr "exit_group")), IMov (OpReg Rdi) (OpImm 2), ISyscall]))))))))))
+    [ILea R14 gcBadHeadLabel, IMov (OpReg R10) (OpMem R14 8), ICmp (OpReg R10) (OpImm 2), IJcc "je" ".Lgtb_free", IMov (OpReg Rdi) (OpImm (trapKindCode TrapGcBadHeader)), IJmp ".Lgtb_common", ILabel ".Lgtb_free", IMov (OpReg Rdi) (OpImm (trapKindCode TrapGcFreeList)), ILabel ".Lgtb_common", ILea Rsi (nativeDataLabel "trap_site_gc"), IBinReg "xor" Rdx (OpReg Rdx), IBinReg "xor" Rcx (OpReg Rcx), IBinReg "xor" R8 (OpReg R8), IJmp (nativeRtLabel "gc_trap_report")]
 
 -- | `VUNA_NATIVE_GC_CHECK`：线性走一遍全局自由链。结构对不上就记录并 trap。
 --   步数上界 1 MiB 用来兜住环；类大小、2 的幂、free 标志、段边界逐项核对。
@@ -1020,12 +1019,245 @@ gcFreeAuditFn =
 
 -- | `rdi` = site（NUL 结尾）、`rsi` = tag（-1 = 无）、`rdx` = scrutinee、`rcx` = 调用点
 --   PC、`r8` = 调用者 rbp。写完报告后 `exit_group(2)`。
+-- | 把长度头字符串（`Rsi` 槽）拷进当前行，超过 900 字节截断。
+trapAppendMsgSlot : Int -> List Instr
+trapAppendMsgSlot slot =
+  [
+    IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff slot)),
+    IMov (OpReg Rcx) (OpMem Rsi 0),
+    IMov (OpReg R11) (OpImm 900),
+    ICmp (OpReg Rcx) (OpReg R11),
+    ICmov "cmovae" Rcx (OpReg R11),
+    ILeaMem Rsi Rsi 8,
+    IMov (OpReg Rdi) (OpReg R13),
+    IRepMovsb,
+    IMov (OpReg R13) (OpReg Rdi)
+  ]
+
+-- | 每个 trap kind 的 head/fields 内部 label。
+trapBlockLabel : String -> TrapKind -> String
+trapBlockLabel prefix kind = ".Ltrap_${prefix}_${trapKindTag kind}"
+
+-- | 按 `TrapKind` 生成 compare chain + 每 kind 的 block；新增 kind 由 `allValues` 自动纳入。
+trapDispatch : String -> (TrapKind -> List Instr) -> String -> List Instr -> List Instr
+trapDispatch prefix block next unknown =
+  let
+    unknownLabel = ".Ltrap_${prefix}_unknown"
+    compares =
+      concatMap
+        (\k => [ICmp (OpMem Rbp (nativeSlotOff 0)) (OpImm (trapKindCode k)), IJcc "je" (trapBlockLabel prefix k)])
+        allValues
+    blocks =
+      concatMap
+        (\k => append [ILabel (trapBlockLabel prefix k)] (append (block k) [IJmp next]))
+        allValues
+  in append
+    (append compares [IJmp unknownLabel])
+    (append blocks (append [ILabel unknownLabel] (append unknown [IJmp next])))
+
+-- | 每个 kind 的首行文本（assert/todo/fail 把用户 msg 拷进首行）。
+trapHead : TrapKind -> List Instr
+trapHead TrapImpossible = append (trapAppend "trap_msg_impossible") trapEndLine
+trapHead TrapOom = append (trapAppend "trap_msg_oom") trapEndLine
+trapHead TrapMemLimit = append (trapAppend "trap_msg_mem_limit") trapEndLine
+trapHead TrapDivZero = append (trapAppend "trap_msg_divzero") trapEndLine
+trapHead TrapArrayOob = append (trapAppend "trap_msg_array_oob") trapEndLine
+trapHead TrapUnhandled = append (trapAppend "trap_msg_unhandled") trapEndLine
+trapHead TrapThreadLimit = append (trapAppend "trap_msg_thread_limit") trapEndLine
+trapHead TrapThreadTable = append (trapAppend "trap_msg_thread_table") trapEndLine
+trapHead TrapJoinAfterDetach = append (trapAppend "trap_msg_join_after_detach") trapEndLine
+trapHead TrapDetachAfterJoin = append (trapAppend "trap_msg_detach_after_join") trapEndLine
+trapHead TrapThreadJoining = append (trapAppend "trap_msg_thread_joining") trapEndLine
+trapHead TrapPathLong = append (trapAppend "trap_msg_path_long") trapEndLine
+trapHead TrapRmtreeDeep = append (trapAppend "trap_msg_rmtree_deep") trapEndLine
+trapHead TrapAssert =
+  append
+    (trapAppend "trap_prefix_err")
+    (append (trapAppend "trap_prefix_assert") (append (trapAppendMsgSlot 2) (append (trapAppend "gc_nl") trapEndLine)))
+trapHead TrapTodo =
+  append
+    (trapAppend "trap_prefix_err")
+    (append (trapAppend "trap_prefix_todo") (append (trapAppendMsgSlot 2) (append (trapAppend "gc_nl") trapEndLine)))
+trapHead TrapFail =
+  append
+    (trapAppend "trap_prefix_err")
+    (append (trapAppendMsgSlot 2) (append (trapAppend "gc_nl") trapEndLine))
+trapHead TrapGcBadHeader = append (trapAppend "gc_corrupt_header") trapEndLine
+trapHead TrapGcFreeList = append (trapAppend "gc_corrupt_free") trapEndLine
+
+-- | 每个 kind 的字段行；`TrapAssert`/`Todo`/`Fail` 没有额外字段。
+trapFields : TrapKind -> List Instr
+trapFields TrapImpossible =
+  let
+    tagPart =
+      append
+        [IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 2)), ICmp (OpReg R10) (OpImm (0 - 1)), IJcc "je" ".Ltrap_imp_tag_none"]
+        (append (trapDecReg R10) (append [IJmp ".Ltrap_imp_tag_done", ILabel ".Ltrap_imp_tag_none"] (append (trapAppend "gc_dash") [ILabel ".Ltrap_imp_tag_done"])))
+    headerPart =
+      append
+        [IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 3)), ICmp (OpReg R10) (OpImm 0), IJcc "je" ".Ltrap_imp_obj_none", IMov (OpReg R11) (OpReg R10), IBinReg "and" R11 (OpImm 15), ICmp (OpReg R11) (OpImm 8), IJcc "jne" ".Ltrap_imp_obj_none", IMov (OpReg R11) (OpRip heapLoLabel), ICmp (OpReg R10) (OpReg R11), IJcc "jb" ".Ltrap_imp_obj_none", IMov (OpReg R11) (OpRip heapHiLabel), ITest R11 R11, IJcc "jz" ".Ltrap_imp_obj_none", ICmp (OpReg R10) (OpReg R11), IJcc "jae" ".Ltrap_imp_obj_none", IMov (OpReg R10) (OpMem R10 (0 - 8)), IMov (OpMem Rbp (nativeSlotOff 10)) (OpReg R10)]
+        (append (append (trapAppend "gc_header") (trapHexSlot 10)) (append [IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 10)), IBinReg "and" R10 (OpImm (0 - 16)), IMov (OpMem Rbp (nativeSlotOff 12)) (OpReg R10)] (append (append (trapAppend "gc_size") (trapDecSlot 12)) (append [IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 10)), IBinReg "and" R10 (OpImm 15), IMov (OpMem Rbp (nativeSlotOff 11)) (OpReg R10)] (append (append (trapAppend "gc_flags") (trapHexSlot 11)) (append (trapFlag 11 nativeFreeFlag "gc_free_flag" ".Ltrap_imp_f_free") (append (trapFlag 11 nativeOldFlag "gc_old_flag" ".Ltrap_imp_f_old") (append (trapFlag 11 nativeMarkFlag "gc_mark_flag" ".Ltrap_imp_f_mark") (trapFlag 11 nativeLeafFlag "gc_leaf_flag" ".Ltrap_imp_f_leaf")))))))))
+  in append
+    (trapAppend "gc_tag")
+    (append tagPart (append (trapAppend "gc_obj") (append (trapHexSlot 3) (append headerPart (append [IJmp ".Ltrap_imp_obj_done", ILabel ".Ltrap_imp_obj_none"] (append (trapAppend "gc_not_heap") [ILabel ".Ltrap_imp_obj_done"]))))))
+trapFields TrapOom =
+  append
+    (trapAppend "trap_field_requested")
+    (append (trapDecSlot 2) (append (trapAppend "trap_field_live") (append (trapDecSlot 3) (append (trapAppend "trap_field_limit") (trapDecSlot 4)))))
+trapFields TrapMemLimit =
+  append
+    (trapAppend "trap_field_live")
+    (append (trapDecSlot 2) (append (trapAppend "trap_field_limit") (append (trapDecSlot 3) (append (trapAppend "trap_field_requested") (trapDecSlot 4)))))
+trapFields TrapDivZero =
+  append
+    (trapAppend "trap_field_lhs")
+    (append (trapHexSlot 2) (append (trapAppend "trap_field_rhs") (trapHexSlot 3)))
+trapFields TrapArrayOob =
+  append
+    (trapAppend "trap_field_index")
+    (append (trapDecSlot 2) (append (trapAppend "trap_field_length") (append (trapDecSlot 3) (append (trapAppend "trap_field_array") (trapHexSlot 4)))))
+trapFields TrapUnhandled =
+  append
+    (trapAppend "trap_field_effect_key")
+    (append (trapDecSlot 2) (append (trapAppend "trap_field_effect_name") (trapDecSlot 3)))
+trapFields TrapThreadLimit =
+  append
+    (trapAppend "trap_field_limit")
+    (append (trapDecSlot 2) (append (trapAppend "trap_field_live") (trapDecSlot 3)))
+trapFields TrapThreadTable =
+  append
+    (trapAppend "trap_field_slot")
+    (append (trapDecSlot 2) (append (trapAppend "trap_field_tcb") (append (trapHexSlot 3) (append (trapAppend "trap_field_magic") (trapHexSlot 4)))))
+trapFields TrapJoinAfterDetach =
+  append
+    (trapAppend "trap_field_thread")
+    (append (trapHexSlot 2) (append (trapAppend "trap_field_state") (trapDecSlot 3)))
+trapFields TrapDetachAfterJoin =
+  append
+    (trapAppend "trap_field_thread")
+    (append (trapHexSlot 2) (append (trapAppend "trap_field_state") (trapDecSlot 3)))
+trapFields TrapThreadJoining =
+  append
+    (trapAppend "trap_field_thread")
+    (append (trapHexSlot 2) (append (trapAppend "trap_field_state") (trapDecSlot 3)))
+trapFields TrapPathLong =
+  append
+    (trapAppend "trap_field_len")
+    (append (trapDecSlot 2) (append (trapAppend "trap_field_cap") (trapDecSlot 3)))
+trapFields TrapRmtreeDeep =
+  append
+    (trapAppend "trap_field_path")
+    (append (trapHexSlot 2) (append (trapAppend "trap_field_stack_left") (trapDecSlot 3)))
+trapFields TrapAssert = []
+trapFields TrapTodo = []
+trapFields TrapFail = []
+trapFields TrapGcBadHeader =
+  append
+    [ILea R14 gcBadHeadLabel]
+    (append (trapAppend "trap_field_class") (append (trapDecMem 48) (append (trapAppend "trap_field_wid") (append (trapDecMem 16) (append (trapAppend "gc_header") (append (trapHexMem 24) (append (trapAppend "gc_blk") (trapHexMem 32))))))))
+trapFields TrapGcFreeList =
+  append
+    [ILea R14 gcBadHeadLabel]
+    (append (trapAppend "trap_field_class") (append (trapDecMem 48) (append (trapAppend "trap_field_wid") (append (trapDecMem 16) (append (trapAppend "gc_header") (append (trapHexMem 24) (append (trapAppend "gc_blk") (trapHexMem 32))))))))
+
+-- | 字段行 + 换行；无字段的 kind 返回空（首行已经结束）。
+trapFieldsLine : TrapKind -> List Instr
+trapFieldsLine TrapAssert = []
+trapFieldsLine TrapTodo = []
+trapFieldsLine TrapFail = []
+trapFieldsLine kind = append (trapFields kind) (append (trapAppend "gc_nl") trapEndLine)
+
+-- | 统一的 `site` 行。
+trapSiteLine : List Instr
+trapSiteLine =
+  append
+    [ILabel ".Ltrap_site"]
+    (append (trapAppend "gc_site") (append (trapAppendSlot 1) (append (trapAppend "gc_nl") trapEndLine)))
+
+-- | 统一的 thread / pc / rsp / rbp 行。
+trapThreadLine : List Instr
+trapThreadLine =
+  append
+    (trapAppend "gc_thread")
+    (append [IMovFsLoad R10 nativeTcbMagicOff, ICmp (OpReg R10) (OpImm nativeTcbMagic), IJcc "jne" ".Ltrap_tid_none", IMovFsLoad R10 nativeTcbIdOff, IJmp ".Ltrap_tid_done", ILabel ".Ltrap_tid_none", IBinReg "xor" R10 (OpReg R10), ILabel ".Ltrap_tid_done", IMov (OpMem Rbp (nativeSlotOff 8)) (OpReg R10)] (append (trapDecSlot 8) (append (trapAppend "gc_pc") (append (trapHexSlot 5) (append (trapAppend "gc_rsp") (append (trapHexSlot 7) (append (trapAppend "gc_rbp") (append (trapHexSlot 6) (append (trapAppend "gc_nl") trapEndLine)))))))))
+
+-- | 统一的 GC 状态行。
+trapGcLine : List Instr
+trapGcLine =
+  let
+    phasePart =
+      append
+        [IMov (OpReg R10) (OpRip gcRunningLabel), ITest R10 R10, IJcc "jz" ".Ltrap_phase_idle", IMov (OpReg R10) (OpRip gcPhaseLabel), ITest R10 R10, IJcc "jnz" ".Ltrap_phase_mark"]
+        (append (trapAppend "gc_phase_sweep") (append [IJmp ".Ltrap_phase_done", ILabel ".Ltrap_phase_idle"] (append (trapAppend "gc_phase_idle") (append [IJmp ".Ltrap_phase_done", ILabel ".Ltrap_phase_mark"] (append (trapAppend "gc_phase_mark") [ILabel ".Ltrap_phase_done"])))))
+    lastPart =
+      append
+        [IMov (OpReg R10) (OpRip gcMinorLabel), ITest R10 R10, IJcc "jz" ".Ltrap_last_full"]
+        (append (trapAppend "gc_last_minor") (append [IJmp ".Ltrap_last_done", ILabel ".Ltrap_last_full"] (append (trapAppend "gc_last_full") [ILabel ".Ltrap_last_done"])))
+    segsPart =
+      [
+        IBinReg "xor" R10 (OpReg R10),
+        IMov (OpReg R11) (OpRip nativeSegsLabel),
+        ILabel ".Ltrap_seg_loop",
+        ITest R11 R11,
+        IJcc "jz" ".Ltrap_seg_done",
+        IBinReg "add" R10 (OpImm 1),
+        IMov (OpReg R11) (OpMem R11 0),
+        ICmp (OpReg R10) (OpImm 1048576),
+        IJcc "jb" ".Ltrap_seg_loop",
+        ILabel ".Ltrap_seg_done",
+        IMov (OpMem Rbp (nativeSlotOff 9)) (OpReg R10)
+      ]
+  in append
+    (trapAppend "gc_state")
+    (append (trapDecLabel gcRunningLabel) (append (trapAppend "gc_phase") (append phasePart (append (trapAppend "gc_last") (append lastPart (append (trapAppend "gc_count_kv") (append (trapDecLabel gcCountLabel) (append (trapAppend "gc_workers_kv") (append (trapDecLabel gcWorkerCountLabel) (append (trapAppend "gc_live_kv") (append (trapDecLabel gcLiveLabel) (append (trapAppend "gc_mapped_kv") (append (trapDecLabel heapMappedLabel) (append segsPart (append (trapAppend "gc_segs_kv") (append (trapDecSlot 9) (append (trapAppend "gc_threads_kv") (append (trapDecLabel nativeLiveThreadsLabel) (append (trapAppend "gc_parked_kv") (append (trapDecLabel nativeParkedLabel) (append (trapAppend "gc_nl") trapEndLine)))))))))))))))))))))
+
+-- | 已记录的 GC 结构性损坏行（`gc.bad`）。
+trapBadLine : List Instr
+trapBadLine =
+  append
+    [ILea R14 gcBadHeadLabel, IMov (OpReg R11) (OpMem R14 0), ITest R11 R11, IJcc "jz" ".Ltrap_no_bad"]
+    (append (trapAppend "gc_bad") (append (trapDecMem 8) (append (trapAppend "gc_bad_count") (append (trapDecMem 0) (append (trapAppend "gc_bad_class") (append (trapDecMem 48) (append (trapAppend "gc_bad_wid") (append (trapDecMem 16) (append (trapAppend "gc_header") (append (trapHexMem 24) (append (trapAppend "gc_blk") (append (trapHexMem 32) (append (trapAppend "gc_nl") (append trapEndLine [ILabel ".Ltrap_no_bad"]))))))))))))))
+
+-- | 沿 rbp 链输出最多 8 帧返回地址。
+trapTraceLine : List Instr
+trapTraceLine =
+  let
+    setup =
+      [
+        IMovFsLoad R10 nativeTcbMagicOff,
+        ICmp (OpReg R10) (OpImm nativeTcbMagic),
+        IJcc "jne" ".Ltrap_tr_na",
+        IMovFsLoad R10 nativeTcbStackTopOff,
+        ITest R10 R10,
+        IJcc "jz" ".Ltrap_tr_na",
+        IMov (OpMem Rbp (nativeSlotOff 13)) (OpReg R10),
+        IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 6)),
+        IMov (OpMem Rbp (nativeSlotOff 10)) (OpReg R10),
+        IBinReg "xor" R10 (OpReg R10),
+        IMov (OpMem Rbp (nativeSlotOff 11)) (OpReg R10)
+      ]
+    loop =
+      append
+        [ILabel ".Ltrap_tr_loop", IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 10)), ITest R10 R10, IJcc "jz" ".Ltrap_tr_done", ICmp (OpReg R10) (OpReg Rsp), IJcc "jbe" ".Ltrap_tr_done", ICmp (OpReg R10) (OpMem Rbp (nativeSlotOff 13)), IJcc "jae" ".Ltrap_tr_done", IMov (OpReg R11) (OpReg R10), IBinReg "and" R11 (OpImm 7), ITest R11 R11, IJcc "jnz" ".Ltrap_tr_done", IMov (OpReg R11) (OpMem R10 8), ITest R11 R11, IJcc "jz" ".Ltrap_tr_done", IMov (OpMem Rbp (nativeSlotOff 14)) (OpReg R11)]
+        (append (append (trapAppend "gc_space") (trapHexSlot 14)) [IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 10)), IMov (OpReg R10) (OpMem R10 0), IMov (OpMem Rbp (nativeSlotOff 10)) (OpReg R10), IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 11)), IBinReg "add" R10 (OpImm 1), IMov (OpMem Rbp (nativeSlotOff 11)) (OpReg R10), ICmp (OpReg R10) (OpImm 8), IJcc "jb" ".Ltrap_tr_loop", IJmp ".Ltrap_tr_done"])
+  in append
+    (trapAppend "gc_trace")
+    (append setup (append loop (append [ILabel ".Ltrap_tr_na"] (append (trapAppend "gc_trace_na") (append [ILabel ".Ltrap_tr_done"] (append (trapAppend "gc_nl") trapEndLine))))))
+
+-- | 所有 kind 共享的尾部：线程 / GC / gc.bad / trace / exit。
+trapTail : List Instr
+trapTail =
+  append
+    [ILabel ".Ltrap_tail"]
+    (append trapThreadLine (append trapGcLine (append trapBadLine (append trapTraceLine [IMov (OpReg Rax) (OpImm (sysNr "exit_group")), IMov (OpReg Rdi) (OpImm 2), ISyscall]))))
+
+-- | `rdi=kind`、`rsi=site`、`rdx/rcx/r8` = 三个字段值；进入后不再返回。
 gcTrapReportFn : NativeFunc
 gcTrapReportFn =
   rtFunc
     "gc_trap_report"
     1160
-    (append (append [IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rdx), IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg Rcx), IMov (OpMem Rbp (nativeSlotOff 2)) (OpReg R8), IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg Rdi), IMov (OpReg R15) (OpReg Rsi), ILeaMem R12 Rbp (nativeSlotOff 143), IMov (OpReg R13) (OpReg R12)] (append (append (append (trapAppend "gc_site") (append (trapAppendSlot 3) (append (trapAppend "gc_nl") trapEndLine))) (append [ILea R14 gcBadHeadLabel, IMov (OpReg R11) (OpMem R14 0), ITest R11 R11, IJcc "jz" ".Lgtr_no_bad"] (append (append (trapAppend "gc_bad") (trapDecMem 8)) (append (append (trapAppend "gc_bad_count") (trapDecMem 0)) (append (append (trapAppend "gc_bad_class") (trapDecMem 48)) (append (append (trapAppend "gc_bad_wid") (trapDecMem 16)) (append (append (trapAppend "gc_header") (trapHexMem 24)) (append (append (trapAppend "gc_blk") (trapHexMem 32)) (append (append (trapAppend "gc_nl") trapEndLine) [ILabel ".Lgtr_no_bad"]))))))))) (append (append (trapAppend "gc_tag") (append [ICmp (OpReg R15) (OpImm (0 - 1)), IJcc "je" ".Lgtr_tag_none"] (append (trapDecReg R15) (append [IJmp ".Lgtr_tag_done", ILabel ".Lgtr_tag_none"] (append (trapAppend "gc_dash") (append [ILabel ".Lgtr_tag_done"] (append (trapAppend "gc_obj") (append (trapHexSlot 0) (append [IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 0)), ICmp (OpReg R10) (OpImm 0), IJcc "je" ".Lgtr_obj_none", IMov (OpReg R11) (OpReg R10), IBinReg "and" R11 (OpImm 15), ICmp (OpReg R11) (OpImm 8), IJcc "jne" ".Lgtr_obj_none", IMov (OpReg R11) (OpRip heapLoLabel), ICmp (OpReg R10) (OpReg R11), IJcc "jb" ".Lgtr_obj_none", IMov (OpReg R11) (OpRip heapHiLabel), ITest R11 R11, IJcc "jz" ".Lgtr_obj_none", ICmp (OpReg R10) (OpReg R11), IJcc "jae" ".Lgtr_obj_none", IMov (OpReg R10) (OpMem R10 (0 - 8)), IMov (OpMem Rbp (nativeSlotOff 5)) (OpReg R10)] (append (append (trapAppend "gc_header") (trapHexSlot 5)) (append [IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 5)), IBinReg "and" R10 (OpImm (0 - 16)), IMov (OpMem Rbp (nativeSlotOff 13)) (OpReg R10)] (append (append (trapAppend "gc_size") (trapDecSlot 13)) (append [IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 5)), IBinReg "and" R10 (OpImm 15), IMov (OpMem Rbp (nativeSlotOff 11)) (OpReg R10)] (append (append (trapAppend "gc_flags") (trapHexSlot 11)) (append (trapFlag 11 nativeFreeFlag "gc_free_flag" ".Lgtr_f_free") (append (trapFlag 11 nativeOldFlag "gc_old_flag" ".Lgtr_f_old") (append (trapFlag 11 nativeMarkFlag "gc_mark_flag" ".Lgtr_f_mark") (trapFlag 11 nativeLeafFlag "gc_leaf_flag" ".Lgtr_f_leaf")))))))))))))))))) (append [IJmp ".Lgtr_obj_done", ILabel ".Lgtr_obj_none"] (append (trapAppend "gc_not_heap") (append [ILabel ".Lgtr_obj_done"] (append (append (trapAppend "gc_nl") trapEndLine) (append (append (trapAppend "gc_thread") (append [IMovFsLoad R10 nativeTcbMagicOff, ICmp (OpReg R10) (OpImm nativeTcbMagic), IJcc "jne" ".Lgtr_tid_none", IMovFsLoad R10 nativeTcbIdOff, IJmp ".Lgtr_tid_done", ILabel ".Lgtr_tid_none", IBinReg "xor" R10 (OpReg R10), ILabel ".Lgtr_tid_done", IMov (OpMem Rbp (nativeSlotOff 4)) (OpReg R10)] (append (trapDecSlot 4) (append (append (trapAppend "gc_pc") (trapHexSlot 1)) (append [IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 2)), IBinReg "add" R10 (OpImm 16), IMov (OpMem Rbp (nativeSlotOff 6)) (OpReg R10)] (append (append (trapAppend "gc_rsp") (trapHexSlot 6)) (append (append (trapAppend "gc_rbp") (trapHexSlot 2)) (append (trapAppend "gc_nl") trapEndLine)))))))) (append (append (trapAppend "gc_state") (trapDecLabel gcRunningLabel)) (append (append (trapAppend "gc_phase") (append [IMov (OpReg R10) (OpRip gcRunningLabel), ITest R10 R10, IJcc "jz" ".Lgtr_phase_idle", IMov (OpReg R10) (OpRip gcPhaseLabel), ITest R10 R10, IJcc "jnz" ".Lgtr_phase_mark"] (append (trapAppend "gc_phase_sweep") (append [IJmp ".Lgtr_phase_done", ILabel ".Lgtr_phase_idle"] (append (trapAppend "gc_phase_idle") (append [IJmp ".Lgtr_phase_done", ILabel ".Lgtr_phase_mark"] (append (trapAppend "gc_phase_mark") [ILabel ".Lgtr_phase_done"]))))))) (append (append (trapAppend "gc_last") (append [IMov (OpReg R10) (OpRip gcMinorLabel), ITest R10 R10, IJcc "jz" ".Lgtr_last_full"] (append (trapAppend "gc_last_minor") (append [IJmp ".Lgtr_last_done", ILabel ".Lgtr_last_full"] (append (trapAppend "gc_last_full") [ILabel ".Lgtr_last_done"]))))) (append (append (trapAppend "gc_count_kv") (trapDecLabel gcCountLabel)) (append (append (trapAppend "gc_workers_kv") (trapDecLabel gcWorkerCountLabel)) (append (append (trapAppend "gc_live_kv") (trapDecLabel gcLiveLabel)) (append (append (trapAppend "gc_mapped_kv") (trapDecLabel heapMappedLabel)) (append [IBinReg "xor" R10 (OpReg R10), IMov (OpReg R11) (OpRip nativeSegsLabel), ILabel ".Lgtr_seg_loop", ITest R11 R11, IJcc "jz" ".Lgtr_seg_done", IBinReg "add" R10 (OpImm 1), IMov (OpReg R11) (OpMem R11 0), ICmp (OpReg R10) (OpImm 1048576), IJcc "jb" ".Lgtr_seg_loop", ILabel ".Lgtr_seg_done", IMov (OpMem Rbp (nativeSlotOff 12)) (OpReg R10)] (append (append (trapAppend "gc_segs_kv") (trapDecSlot 12)) (append (append (trapAppend "gc_threads_kv") (trapDecLabel nativeLiveThreadsLabel)) (append (append (trapAppend "gc_parked_kv") (trapDecLabel nativeParkedLabel)) (append (trapAppend "gc_nl") trapEndLine)))))))))))))))))))) (append (append (trapAppend "gc_trace") (append [IMovFsLoad R10 nativeTcbMagicOff, ICmp (OpReg R10) (OpImm nativeTcbMagic), IJcc "jne" ".Lgtr_tr_na", IMovFsLoad R10 nativeTcbStackTopOff, ITest R10 R10, IJcc "jz" ".Lgtr_tr_na", IMov (OpMem Rbp (nativeSlotOff 9)) (OpReg R10), IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 2)), IMov (OpMem Rbp (nativeSlotOff 7)) (OpReg R10), IBinReg "xor" R10 (OpReg R10), IMov (OpMem Rbp (nativeSlotOff 8)) (OpReg R10), ILabel ".Lgtr_tr_loop", IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 7)), ITest R10 R10, IJcc "jz" ".Lgtr_tr_done", ICmp (OpReg R10) (OpReg Rsp), IJcc "jbe" ".Lgtr_tr_done", ICmp (OpReg R10) (OpMem Rbp (nativeSlotOff 9)), IJcc "jae" ".Lgtr_tr_done", IMov (OpReg R11) (OpReg R10), IBinReg "and" R11 (OpImm 7), ITest R11 R11, IJcc "jnz" ".Lgtr_tr_done", IMov (OpReg R11) (OpMem R10 8), ITest R11 R11, IJcc "jz" ".Lgtr_tr_done", IMov (OpMem Rbp (nativeSlotOff 10)) (OpReg R11)] (append (append (trapAppend "gc_space") (trapHexSlot 10)) (append [IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 7)), IMov (OpReg R10) (OpMem R10 0), IMov (OpMem Rbp (nativeSlotOff 7)) (OpReg R10), IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 8)), IBinReg "add" R10 (OpImm 1), IMov (OpMem Rbp (nativeSlotOff 8)) (OpReg R10), ICmp (OpReg R10) (OpImm 8), IJcc "jb" ".Lgtr_tr_loop", IJmp ".Lgtr_tr_done", ILabel ".Lgtr_tr_na"] (append (trapAppend "gc_trace_na") [ILabel ".Lgtr_tr_done"]))))) (append (append (trapAppend "gc_nl") trapEndLine) [IMov (OpReg Rax) (OpImm (sysNr "exit_group")), IMov (OpReg Rdi) (OpImm 2), ISyscall])))
+    (append [IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rdi), IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg Rsi), IMov (OpMem Rbp (nativeSlotOff 2)) (OpReg Rdx), IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg Rcx), IMov (OpMem Rbp (nativeSlotOff 4)) (OpReg R8), IMov (OpReg Rax) (OpMem Rbp 8), IMov (OpMem Rbp (nativeSlotOff 5)) (OpReg Rax), IMov (OpReg Rax) (OpMem Rbp 0), IMov (OpMem Rbp (nativeSlotOff 6)) (OpReg Rax), IBinReg "add" Rax (OpImm 16), IMov (OpMem Rbp (nativeSlotOff 7)) (OpReg Rax), ILeaMem R12 Rbp (nativeSlotOff 143), IMov (OpReg R13) (OpReg R12)] (append (trapDispatch "head" trapHead ".Ltrap_site" (append (trapAppend "trap_msg_unknown_kind") trapEndLine)) (append trapSiteLine (append (trapDispatch "fields" trapFieldsLine ".Ltrap_tail" []) trapTail))))
 
 export nativeGcFuncs : List NativeFunc
 nativeGcFuncs =
