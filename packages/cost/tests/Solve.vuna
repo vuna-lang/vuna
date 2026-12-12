@@ -1,0 +1,138 @@
+-- | 方程求解与归因（R1–R7）的契约。
+-- | @cost fast
+-- | @area cost
+module Solve where
+
+import Base
+import Vuna.Cost.Bound
+import Vuna.Cost.Size
+import Vuna.Cost.Solve
+import Test.Case
+import Test.Env
+import Test.Expect
+
+nSym : Symbol
+nSym = Symbol (Param 0) Elem
+
+n : Bound
+n = atom nSym
+
+n2 : Bound
+n2 = Monos [Mono [SymPower nSym 2 0]]
+
+-- | 带给定事实的单链方程。
+withFlags : (RecurFlags -> RecurFlags) -> Recurrence
+withFlags change = Recurrence one [Call [] one (ChangeSub 1)] (change defaultFlags)
+
+-- | @name solve/r1-chain
+export case_solve_r1_chain : Test.Case.TestFn
+case_solve_r1_chain =
+  let
+    rec = Recurrence one [Call [] one (ChangeSub 1)] defaultFlags
+  in check (expectEq "r1-chain" "O(n)" (renderSolve (solve rec)))
+
+-- | @name solve/r2-constant-minus
+export case_solve_r2_constant_minus : Test.Case.TestFn
+case_solve_r2_constant_minus =
+  let
+    rec = Recurrence one [Call [] one (ChangeSub 3)] defaultFlags
+  in check (expectEq "r2-constant-minus" "O(n)" (renderSolve (solve rec)))
+
+-- | @name solve/linear-per-level
+export case_solve_linear_per_level : Test.Case.TestFn
+case_solve_linear_per_level =
+  let
+    rec = Recurrence n [Call [] n (ChangeSub 1)] defaultFlags
+  in check (expectEq "linear-per-level" "O(n^2)" (renderSolve (solve rec)))
+
+-- | @name solve/r3-half
+export case_solve_r3_half : Test.Case.TestFn
+case_solve_r3_half =
+  let
+    single = Recurrence one [Call [] one ChangeHalf] defaultFlags
+    halfLinear = Recurrence n [Call [] n ChangeHalf] defaultFlags
+  in do
+    check (expectEq "r3-half" "O(log n)" (renderSolve (solve single)))
+    check (expectEq "r3-half-linear" "O(n log n)" (renderSolve (solve halfLinear)))
+
+-- | @name solve/r7-balanced-divide
+export case_solve_r7_balanced_divide : Test.Case.TestFn
+case_solve_r7_balanced_divide =
+  let
+    rec = Recurrence n [Call [] n ChangeHalf, Call [] n ChangeHalf] defaultFlags
+  in check (expectEq "r7-balanced-divide" "⊤(balanced-divide)" (renderSolve (solve rec)))
+
+-- | @name solve/r4-accumulator
+export case_solve_r4_accumulator : Test.Case.TestFn
+case_solve_r4_accumulator =
+  let
+    grow = Recurrence one [Call [] one (ChangeAcc (SzConst 1))] defaultFlags
+    flat = Recurrence one [Call [] one (ChangeAcc (SzConst 0))] defaultFlags
+    unbounded = Recurrence one [Call [] one (ChangeAcc (SzUnknown "acc"))] defaultFlags
+  in do
+    check (expectEq "accumulator" "O(n^2)" (renderSolve (solve grow)))
+    check (expectEq "accumulator-flat" "O(n)" (renderSolve (solve flat)))
+    check
+      (expectEq "accumulator-unbounded" "⊤(accumulator-unbounded)" (renderSolve (solve unbounded)))
+
+-- | @name solve/r6-overlap
+export case_solve_r6_overlap : Test.Case.TestFn
+case_solve_r6_overlap =
+  let
+    rec = Recurrence one [Call [] one (ChangeSub 1), Call [] one (ChangeSub 1)] defaultFlags
+  in check (expectEq "r6-overlap" "⊤(overlap-recursion)" (renderSolve (solve rec)))
+
+-- | @name solve/r5-tree-disjoint
+export case_solve_r5_tree_disjoint : Test.Case.TestFn
+case_solve_r5_tree_disjoint =
+  let
+    flags = { defaultFlags | flagDisjoint = True }
+    rec = Recurrence one [Call [] one (ChangeSub 1), Call [] one (ChangeSub 1)] flags
+  in check (expectEq "r5-tree-disjoint" "O(n)" (renderSolve (solve rec)))
+
+-- | @name solve/giveup-flags
+export case_solve_giveup_flags : Test.Case.TestFn
+case_solve_giveup_flags =
+  do
+    check
+      (expectEq "mutual" "⊤(mutual-recursion)" (renderSolve (solve (withFlags (\f => { f | flagMutual = True })))))
+    check
+      (expectEq "lambda" "⊤(recursion-in-lambda)" (renderSolve (solve (withFlags (\f => { f | flagInLambda = True })))))
+    check
+      (expectEq "non-additive" "⊤(non-additive-metric)" (renderSolve (solve (withFlags (\f => { f | flagAdditive = False })))))
+    check
+      (expectEq "tree-metric" "⊤(tree-metric)" (renderSolve (solve (withFlags (\f => { f | flagTreeMetric = True })))))
+    check
+      (expectEq "growing" "⊤(growing-arg)" (renderSolve (solve (withFlags (\f => { f | flagGrowing = True })))))
+    check
+      (expectEq "non-monotone" "⊤(iter-non-monotone)" (renderSolve (solve (withFlags (\f => { f | flagMonotone = False })))))
+
+-- | @name solve/unknown-size
+export case_solve_unknown_size : Test.Case.TestFn
+case_solve_unknown_size =
+  let
+    rec = Recurrence one [Call [] one ChangeUnknown] defaultFlags
+  in check (expectEq "unknown-size" "⊤(unknown-size)" (renderSolve (solve rec)))
+
+-- | @name solve/branch-trie
+export case_solve_branch_trie : Test.Case.TestFn
+case_solve_branch_trie =
+  let
+    exclusive = [Call [0] one ChangeUnknown, Call [1] n ChangeUnknown]
+    sequential = [Call [] one ChangeUnknown, Call [0] n ChangeUnknown]
+    nested = [Call [0, 0] n ChangeUnknown, Call [0, 1] n2 ChangeUnknown]
+  in do
+    check (expectEq "exclusive-max" "O(n)" (render (branchTrieCost exclusive)))
+    check (expectEq "sequential-sum" "O(n)" (render (branchTrieCost sequential)))
+    check (expectEq "nested-max" "O(n^2)" (render (branchTrieCost nested)))
+    check (expectTrue "witness-exclusive" (branchWitness exclusive == Just [1]) "")
+    check (expectTrue "witness-sequential" (branchWitness sequential == Just [0]) "")
+
+-- | @name solve/deterministic
+export case_solve_deterministic : Test.Case.TestFn
+case_solve_deterministic =
+  let
+    rec = Recurrence n [Call [0] n (ChangeSub 1), Call [1] n2 (ChangeAcc (SzConst 1))] defaultFlags
+    first = renderSolve (solve rec)
+    second = renderSolve (solve rec)
+  in check (expectEq "deterministic" first second)
