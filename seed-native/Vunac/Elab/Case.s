@@ -8687,7 +8687,7 @@ vuna_Vunac_x46_Elab_x46_Case_x46_checkCaseDone_lam616:
   lea rax, [rip + .Llit_3]
   mov qword ptr [rbp-264], rax
   mov rdi, [rbp-56]
-  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9152
+  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9302
   mov qword ptr [rbp-272], rax
   mov rdi, [rbp-264]
   mov rsi, rax
@@ -8709,7 +8709,7 @@ vuna_Vunac_x46_Elab_x46_Case_x46_checkCaseDone_lam616:
   lea rax, [rip + .Llit_3]
   mov qword ptr [rbp-312], rax
   mov rdi, [rbp-56]
-  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9152
+  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9302
   mov qword ptr [rbp-320], rax
   mov rdi, [rbp-312]
   mov rsi, rax
