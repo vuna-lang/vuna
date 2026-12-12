@@ -29,6 +29,20 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
+# 编译器源码里的 `Vunac.Builtin.CoreState` 是构建产物（不入库）。rotation 的源码输入
+# 必须先在仓库根生成它，否则 `packages/vunac-driver` 缺模块。用当前 flake 源的
+# `vuna-core-state` 派生（而不是 shell 里可能过期的生成器），产物也留在工作树里供
+# 后续自检 / 工具面读取。
+core_state_rel=packages/vunac-driver/lib/Vunac/Builtin/CoreState.vuna
+core_state_out=$(nix build --no-link --print-out-paths .#vuna-core-state | tail -n 1)
+[ -f "$core_state_out/CoreState.vuna" ] || {
+  echo "seed-native-rotate: 找不到 Core 产物：${core_state_out:-<空>}" >&2
+  exit 1
+}
+mkdir -p "$(dirname "$core_state_rel")"
+cp "$core_state_out/CoreState.vuna" "$core_state_rel"
+chmod u+w "$core_state_rel"
+
 # 两遍生成使用各自全新的包状态目录，避免共享缓存改变路径归一。
 export VUNA_PKG_STATE="$tmp/store-a"
 VUNA_BASE="$PWD/packages/base" "$VUNA" pack --no-compile --target native --out "$tmp/seed" packages/vunac
@@ -36,9 +50,9 @@ VUNA_BASE="$PWD/packages/base" "$VUNA" pack --no-compile --target native --out "
 sh nix/seed/tcb-check.sh nix/seed/forbidden.txt "$tmp/seed"
 
 seed_pkgs="packages/vunac packages/vunac-driver packages/vunac-frontend packages/vunac-core packages/vunac-loader packages/vunac-elab packages/vunac-lowering packages/vunac-native packages/ir packages/compiler-base packages/base"
-source_files=$(find $seed_pkgs -type f -name '*.vuna' | wc -l | tr -d ' ')
+source_files=$(find $seed_pkgs -type f -name '*.vuna' ! -path "$core_state_rel" | wc -l | tr -d ' ')
 source_digest=$(
-  find $seed_pkgs -type f -name '*.vuna' -print |
+  find $seed_pkgs -type f -name '*.vuna' ! -path "$core_state_rel" -print |
     LC_ALL=C sort |
     while IFS= read -r f; do sha256sum "$f"; done |
     sha256sum | cut -d' ' -f1

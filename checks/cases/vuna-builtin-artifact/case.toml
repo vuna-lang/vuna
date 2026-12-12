@@ -4,7 +4,7 @@ cost = "fast"
 tags = ["kind:static", "always"]
 weight = 30
 requires = ["builtin-artifact"]
-description = "内嵌 Core 精化产物与 packages/core/lib/Core.vuna 同步、无构建路径"
+description = "Core 精化产物生成器可重复、无构建路径（产物是构建输出，不入库）"
 
 [[observe]]
 exec = ["sh", "checks/builtin-artifact.sh", "$OUT"]

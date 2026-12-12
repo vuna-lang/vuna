@@ -1,8 +1,9 @@
 -- | `vunac` 的备用入口：把 `packages/core` 的精化产物生成为 Vuna 模块。
 --
 -- 产物是 `ElabUnit` 的规范编码（`encElabUnit`）：它随编译器二进制分发，冷启动时
--- 直接解码成已精化的内建模块，不再 parse / resolve / elab `Core.vuna`。生成物与
--- `packages/core/lib/Core.vuna` 的同步由 `checks.vuna-builtin-artifact` 校验。
+-- 直接解码成已精化的内建模块，不再 parse / resolve / elab `Core.vuna`。产物是构建
+-- 输出（不入库）；`packages/core/lib/Core.vuna` 是唯一真源，`checks.vuna-builtin-artifact`
+-- 守生成器的可重复性与载荷卫生。
 --
 -- 入口与 `Main` 分开：`vunac pack --entry app/Debug/BuiltinArtifact.vuna` 走同一条
 -- build.sh + 链接路径，但产出的二进制只服务这个生成器，不进 compiler 入口闭包/种子。
@@ -44,8 +45,11 @@ main =
       Nothing =>
         do
           _ <- consolePrint "usage: vunac builtin-artifact --pkg DIR --out FILE\n"
-          pure 2
-      Just (pkgDir, outFile) => runBuiltinArtifact pkgDir outFile
+          selfExit 2
+      Just (pkgDir, outFile) =>
+        do
+          code <- runBuiltinArtifact pkgDir outFile
+          selfExit code
 
 -- | 只认 `--pkg` / `--out`（各一次），不接受位置参数。
 parseArgs : List String -> Maybe (String, String)

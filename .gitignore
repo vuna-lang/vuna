@@ -85,4 +85,6 @@ packages/*/tests/fixtures/**/main
 /b1/
 /vuna-stage1
 
-# 构建期生成：编译器内嵌的 Core 源码（nix/tools/gen-core-source.sh）。
+# 构建期生成：编译器内嵌的 Core 精化产物（真源 packages/core/lib/Core.vuna）。
+# 由 `vuna-core-state` 派生 / devShell / rotation 生成，不入库。
+/packages/vunac-driver/lib/Vunac/Builtin/CoreState.vuna

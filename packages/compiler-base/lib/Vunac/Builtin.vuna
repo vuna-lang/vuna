@@ -5,7 +5,7 @@ import Base
 -- Vunac.Builtin：编译器提供的内建模块**名单**。
 --
 -- 唯一内建模块是语言层 `Core`：它不再有源码注入，精化产物在
--- [Vunac.Builtin.CoreState]（构建期生成），由 [Vunac.Driver.BuiltinState] 解码后
+-- [Vunac.Builtin.CoreState]（构建期生成，不入库），由 [Vunac.Driver.BuiltinState] 解码后
 -- 以已精化依赖模块的身份进入加载与精化。本模块只保留下层（Loader）需要的名字判据。
 -- | 编译器提供的内建模块名。
 export builtinModuleNames : List String

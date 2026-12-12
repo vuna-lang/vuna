@@ -27,6 +27,20 @@ report_failure() {
 }
 trap report_failure EXIT
 
+# `Vunac.Builtin.CoreState` 是构建产物（不入库）：先按当前源码生成到工作树，
+# 否则 `check --lib --app .` 读 `packages/vunac-driver` 时会缺模块。
+if [ -f packages/core/lib/Core.vuna ]; then
+  core_state=packages/vunac-driver/lib/Vunac/Builtin/CoreState.vuna
+  core_state_out=$(nix build .#vuna-core-state --no-link --print-out-paths 2>/dev/null | tail -n 1)
+  if [ -z "$core_state_out" ]; then
+    echo "pre-commit: 无法生成 $core_state" >&2
+    exit 1
+  fi
+  mkdir -p "$(dirname "$core_state")"
+  cp "$core_state_out/CoreState.vuna" "$core_state"
+  chmod u+w "$core_state"
+fi
+
 echo "pre-commit: 全仓库 fmt/lint/check（源码有改动时会先重建 vuna）…" >&2
 nix run .#vuna -- fmt --check
 nix run .#vuna -- lint --max-warnings 0
