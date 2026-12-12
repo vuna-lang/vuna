@@ -164,11 +164,11 @@ checkCoverage spec =
   let
     nightly =
       case profileOf "nightly" of
-        Just p => planOf (Registry "" [spec] []) p []
+        Just p => planOf (Registry "" [spec]) p []
         Nothing => Plan "" [] [] 0
     edit =
       case profileOf "edit" of
-        Just p => planOf (Registry "" [spec] []) p []
+        Just p => planOf (Registry "" [spec]) p []
         Nothing => Plan "" [] [] 0
     nightlyMissing =
       if isJust spec.checkSelect then

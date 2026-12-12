@@ -15,7 +15,7 @@
 - 新增 check：入口脚本放 `checks/`，共享实现放 `checks/lib/`，`checks/cases/<name>/case.toml`
   写 `description` 与 `[[observe]]` / `[suite]`；`vuna-dev verify validate` 检查脚本、能力、
   id、cost 与字段完整性。
-- `build/outputs.nix` 求值只确认 `checks/cases` 目录与 `checks/meta.toml` 存在；字段合法性由
+- `build/outputs.nix` 求值只确认 `checks/cases` 目录完整；字段合法性由
   `verify validate` 负责。
 - 门禁数据（allowlist / min / budget / baseline）放 `checks/data/`，由对应脚本读取。
 - 独立工具只放 `tools/`，不直接作为 check；check 通过 shell 调用。
