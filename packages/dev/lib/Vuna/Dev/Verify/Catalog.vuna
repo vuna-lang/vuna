@@ -1,4 +1,4 @@
--- | 验证登记（`checks/meta.toml` + `checks/cases/`）的解析与查询。
+-- | 验证登记（`checks/cases/`）的解析与查询。
 --
 -- 一个 check 只描述四件事：验什么（`kind`）、多贵（`cost`）、怎么跑（`observe` / `suite`）、
 -- 什么时候该跑（tags）。选择由 [Vuna.Dev.Verify.Plan] 计算，执行由
@@ -75,11 +75,10 @@ export record CheckSpec where
   checkDescription : String
   checkSelect : Maybe SelectSpec
 
--- | 登记表快照：仓库根、全部 check、area 词表。
+-- | 登记表快照：仓库根、全部 check。
 export record Registry where
   registryRoot : String
   registryChecks : List CheckSpec
-  registryAreas : List String
 
 -- | 一个执行档案：允许的 cost、预算（秒，0 = 不限）、是否全量、是否带 slow 样本。
 export record Profile where
@@ -154,27 +153,10 @@ loadRegistry =
     envRoot <- envGetEnv "VUNA_REPO_ROOT"
     cwd <- envGetCwd
     let root = if envRoot == "" then cwd else envRoot
-    exists <- fsFileExists "${root}/checks/meta.toml"
-    if not exists then
-      pure (err "找不到 ${root}/checks/meta.toml：请在仓库根运行，或设置 VUNA_REPO_ROOT")
-    else
-      do
-        text <- fsReadFile "${root}/checks/meta.toml"
-        cases <- loadCaseChecks root
-        case cases of
-          ErrC e => pure (ErrC e)
-          OkC checks => pure (buildRegistry root text checks)
-
--- | 内部：解析 `checks/meta.toml` 与 case 声明。
-buildRegistry : String -> String -> List CheckSpec -> Check Registry
-buildRegistry root text checks =
-  bind (parseTomlDoc "${root}/checks/meta.toml" text) (
-      \doc =>
-        case lookupValue "meta" doc of
-          Just (TTable meta) => bind (metaAreas meta) (\areas => OkC (Registry root checks areas))
-          Just _ => err "[meta] 必须是表"
-          Nothing => err "缺少 [meta]"
-    )
+    cases <- loadCaseChecks root
+    case cases of
+      ErrC e => pure (ErrC e)
+      OkC checks => pure (OkC (Registry root checks))
 
 -- | 内部：读 `checks/cases/<name>/case.toml`；目录不存在时为空。
 loadCaseChecks : Member nFs FsOp r => String -> Eff r (Check (List CheckSpec))
@@ -439,17 +421,6 @@ boolOf key fields =
 maybeList : Maybe a -> List a
 maybeList Nothing = []
 maybeList (Just x) = [x]
-
--- | 内部：解析 [meta].areas。
-metaAreas : List (String, TomlValue) -> Check (List String)
-metaAreas meta =
-  case lookupValue "areas" meta of
-    Just (TArray xs) =>
-      case arrayStrings xs of
-        Just ss => OkC ss
-        Nothing => err "[meta].areas 必须是字符串数组"
-    Just _ => err "[meta].areas 必须是字符串数组"
-    Nothing => err "缺少 [meta].areas"
 
 -- | 内部：树视图里按键取值。
 lookupValue : String -> List (String, TomlValue) -> Maybe TomlValue

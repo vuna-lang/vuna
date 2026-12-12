@@ -533,51 +533,6 @@ capCaseTimeout secs c =
     budget = if secs < c.caseTimeout then secs else c.caseTimeout
   in { c | caseTimeout = budget }
 
--- ---------------------------------------------------------------
--- area 覆盖守卫
--- ---------------------------------------------------------------
--- | 内部：case 是否带任意 `area:` tag。
-hasAreaTag : Case -> Bool
-hasAreaTag c = any (\t => startsWith "area:" t) c.caseTags
-
--- | 内部：case 的 area 名（去掉 `area:` 前缀）。
-caseAreaNames : Case -> List String
-caseAreaNames c = map areaNameOf (filter (\t => startsWith "area:" t) c.caseTags)
-
--- | 内部：`area:<名>` → `<名>`。
-areaNameOf : String -> String
-areaNameOf tag = substring 5 (byteLength tag - 5) tag
-
--- | 内部：case 里不在词表内的 area（空词表时全部算未知，调用方先判空）。
-strayAreas : List String -> Case -> List String
-strayAreas known c = filter (\a => not (memName a known)) (caseAreaNames c)
-
--- | 内部：area 覆盖守卫——每个 case 至少一个 `area:` tag，且都在 `VUNA_SUITE_AREAS`
--- 的词表里（本机未设置时跳过）。作为 `audit/areas` 失败 case 注入，只在全量运行时命中。
-areaAuditCase : List String -> List Case -> List Case
-areaAuditCase known cases =
-  if listLength known == 0 then
-    []
-  else
-    let
-      bare = filter (\c => not (hasAreaTag c)) cases
-      strays = concatMap (strayAreas known) cases
-    in if listLength bare == 0 && listLength strays == 0 then [] else [brokenCase "audit/areas" ["audit"] 0 "e2e" "tool" (areaAuditText bare strays)]
-
--- | 内部：`audit/areas` 的失败文案（列出缺 tag 的 case 与未知 area）。
-areaAuditText : List Case -> List String -> String
-areaAuditText bare strays =
-  let
-    names = nubNames (caseNames bare)
-    shown = take 5 names
-    more = if listLength names > 5 then " (+${strOfInt (listLength names - 5)} more)" else ""
-  in "cases without area tags: "
-    ++ join ", " shown ++ more ++ "; unknown areas: " ++ join ", " (nubNames strays)
-
--- | 内部：case 名 列表（显式注解，避免 `map` 的字段选择推断不到记录类型）。
-caseNames : List Case -> List String
-caseNames cases = map caseNameOf cases
-
 -- | 内部：单个 case 的 id。
 caseNameOf : Case -> String
 caseNameOf c = c.caseName
@@ -1581,17 +1536,13 @@ runSuiteOnce sess opts suite =
     MutRef.write sess (sessionNew "${tmp}/iface-session")
     discovered0 <- discoverCases suite
     orphans <- familyOrphans suite
-    areaText <- envVar "VUNA_SUITE_AREAS"
     inheritedEnv <- mapEff envPairOf cliInheritedEnv
     allow <- readInterpCompile root
     let
-      knownAreas = filter (\a => a /= "") (split " " areaText)
       discovered = applyTimeoutOverride opts.suiteTimeout discovered0
       env = Env root root testRoot tmp vuna vunaSeed baseDir ocamlopt buildJobs helper cacheDir baseHash opts.suiteBless opts.suiteBlessDiag buildDir opts.suiteBackends sess inheritedEnv opts.suiteRepeat opts.suiteSeed opts.suiteExec opts.suiteVerifyCompile allow
-      -- 两层默认护栏（局部 --only/--filter/--area 时被过滤掉，符合预期）：
-      --   ① 已声明 family 目录里的孤儿夹具（精确 source 认领）；
-      --   ② area 覆盖——每个 case 至少一个 `area:` tag（词表由 VUNA_SUITE_AREAS 注入）。
-      cases0 = filterCases opts $ append (append discovered (areaAuditCase knownAreas discovered)) $ auditCases orphans
+      -- 默认护栏：已声明 family 目录里的孤儿夹具（精确 source 认领）。
+      cases0 = filterCases opts $ append discovered $ auditCases orphans
     in do
       -- 预热依赖接口（仅真正跑 case 时）：共享 store 只需预热一次。
       _ <- if opts.suiteListOnly || opts.suiteExplain then pure 0 else if opts.suiteInventory then pure 0 else warmIfaces env

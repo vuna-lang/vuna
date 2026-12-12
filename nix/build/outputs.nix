@@ -38,11 +38,8 @@ let
         dev = packages.vuna-dev;
         execPath = lib.concatMapStringsSep ":" (p: "${p}/bin") automationPlugins;
       };
-      # check 登记：`checks/meta.toml` 放 area 词表，`checks/cases/<name>/case.toml`
-      # 是每条检查的声明。求值期只确认 case 目录完整；字段合法性由
-      # `vuna-dev verify validate` 校验。
-      meta = builtins.fromTOML (builtins.readFile ../../checks/meta.toml);
-      areas = meta.meta.areas;
+      # check 登记：`checks/cases/<name>/case.toml` 是每条检查的声明。
+      # 求值期只确认 case 目录完整；字段合法性由 `vuna-dev verify validate` 校验。
       caseRoot = ../../checks/cases;
       caseEntries = builtins.readDir caseRoot;
       caseDirs = builtins.filter (n: caseEntries.${n} == "directory") (builtins.attrNames caseEntries);

@@ -98,7 +98,7 @@ case_changed_area_native =
 export case_changed_area_base_ci : Test.Case.TestFn
 case_changed_area_base_ci =
   check
-    (expectTrue "area-base-ci" (joinNames (areaOfPath "packages/base/lib/Base/Data/Unit.vuna") == "base" && joinNames (areaOfPath "checks/meta.toml") == "ci") "")
+    (expectTrue "area-base-ci" (joinNames (areaOfPath "packages/base/lib/Base/Data/Unit.vuna") == "base" && joinNames (areaOfPath "checks/cases/vuna-static/case.toml") == "ci") "")
 
 -- | 内部：分类用的包目录表。
 testPkgs : List (String, String)

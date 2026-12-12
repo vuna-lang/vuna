@@ -96,7 +96,7 @@ casesOfPlanGo reg suiteCases pkgCases host timeout (item :: rest) acc =
             let
               baseName = itemName item
               outDir = "${reg.registryRoot}/.ci/checks/${baseName}"
-              basePairs = append spec.checkEnv [("VUNA_SUITE_AREAS", join " " reg.registryAreas), ("VUNA_VERIFY_ENV", if host then "host" else "nix")]
+              basePairs = append spec.checkEnv [("VUNA_VERIFY_ENV", if host then "host" else "nix")]
               expansions = [("$ROOT", reg.registryRoot), ("$OUT", outDir), ("$VUNA_BASE", base), ("$VUNA", vuna)]
               steps = stepsOf reg spec outDir timeout
               bin = selectBinOf spec item suiteCases pkgCases

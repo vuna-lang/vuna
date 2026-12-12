@@ -317,7 +317,7 @@ seed-native/ →（seed-native/build.sh + cc）→ vunac-seed
 
 ## 改一处 → 跑什么
 
-测试按 `--area` 选影响面（area 词表见 `checks/meta.toml` 的 `[meta].areas`）；改到
+测试按 `--area` 选影响面（family 的 `[case].areas` / `@tag area:`）；改到
 seed 闭包时再加 `checks.seed-selfhost`。默认先跑小范围，合并前再跑完整门禁。
 
 | 你改了什么 | 最小验证 |

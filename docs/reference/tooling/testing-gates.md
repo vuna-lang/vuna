@@ -13,8 +13,8 @@ test / dev / toolchain / 包管理）的测试**暂不阻塞**；对应 slice �
 
 ## 登记、计划与执行
 
-check 的唯一登记是 `checks/cases/<name>/case.toml`；`checks/meta.toml` 只放 suite 用例的
-`[meta].areas` 词表（测试切片，不是 PR 门禁触发词）。
+check 的唯一登记是 `checks/cases/<name>/case.toml`。suite / family 的 area 切片写在各自的
+`[suite].areas` / `[case].areas`（测试切片，不是 PR 门禁触发词）。
 
 - `[case]`：`id` / `cost` / `tags` / `requires` / `weight` / `description` / 可选 `env`。
   `always` / `pkg:*` / `kind:*` / `type:*` / `seed` tag 派生触发条件；`kind:*` / `sample` / `shard`

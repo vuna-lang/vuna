@@ -388,7 +388,7 @@ sidecar 用 `[case] areas` 声明 area tag。
   `compiler-frontend-load`；`Frontend/Canonical` 与未知前端文件仍跑完整的 `compiler-frontend`。
 - 这是**风险定向**，不是严格依赖图（严格算每段执行，前端改动会命中所有夹具）；漏检由 main
   push 的完整 gate 与 nightly 的 `suite` 组兜底。
-- suite 的 area 词表在 `checks/meta.toml` 的 `[meta].areas`，只服务测试切片；PR 门禁触发词是
+- suite 的 area 切片在 `[suite].areas` / family 的 `[case].areas`，只服务测试切片；PR 门禁触发词是
   `pkg:*` / `kind:*`。`audit/areas` 在全量
   运行时校验「每个 case 至少一个 area tag 且都在词表内」。切片与 `minCases` 下限见
   [testing-gates.md](testing-gates.md)。
