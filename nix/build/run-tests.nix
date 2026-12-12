@@ -12,6 +12,7 @@
   vuna-cli,
   vunaExecPath,
   vunac-native-seed,
+  vuna-core-state,
   vuna-dev,
   vuna-native-ir,
 }:
@@ -29,6 +30,12 @@ pkgs.writeShellScriptBin "vuna-run-tests" ''
     fi
     repo=$(dirname "$repo")
   done
+  # `Vunac.Builtin.CoreState` 是构建输出（不入库）：把当前 flake 源的产物补进工作树。
+  if [ -d "$repo/packages/vunac-driver" ]; then
+    mkdir -p "$repo/packages/vunac-driver/lib/Vunac/Builtin"
+    cp ${vuna-core-state}/CoreState.vuna "$repo/packages/vunac-driver/lib/Vunac/Builtin/CoreState.vuna"
+    chmod u+w "$repo/packages/vunac-driver/lib/Vunac/Builtin/CoreState.vuna"
+  fi
   export VUNA_BASE="$repo/packages/base"
   export VUNA_OBS_PKG="$repo/packages/obs"
   export VUNA="${vuna-cli}/bin/vuna"

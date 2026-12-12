@@ -12,8 +12,8 @@ roots 与 GC / 编译器身份；排障用 `VUNA_IFACE_AUDIT=1` 双路径对拍�
 ## 仓库分层
 
 ```text
-packages/core/lib/Core.vuna   （包 core：语言内建层；精化产物内嵌在
-                                   Vunac.Builtin.CoreState，Loader 以已精化模块预置）
+packages/core/lib/Core.vuna   （包 core：语言内建层；精化产物构建期生成为
+                                   Vunac.Builtin.CoreState（不入库），Loader 以已精化模块预置）
 packages/compiler-base/lib/Vunac/Base/   （独立包 vunac-base：IR 与编译器共用的最低层）
 ├─ Loc Check Diagnostic{,.Codec,.Render,.Dedupe} Encoding Hash Version Store CompilerObs Intrinsics RuntimeSym
 │               ErrorCatalog.vuna ErrorCatalog/{CatalogSupport,Internal,Codegen,Package,Resolve,Usage,Elab,Load,LexParse}
@@ -45,7 +45,7 @@ packages/vunac-lowering/lib/Vunac/Lowering/   （独立包 vunac-lowering：Core
 packages/vunac-driver/lib/Vunac/              （独立包 vunac-driver：驱动 / 构建缓存 / CLI）
 ├─ Driver/      Dt/* Compile Cache Iface Owner CompilerCli
 │               Split SplitGen Graph Target NativeBuild  输出模型 / facade / 后端驱动 / CLI
-└─ Builtin/CoreState.vuna       packages/core 的内建精化产物（构建期生成）
+└─ Builtin/CoreState.vuna       packages/core 的内建精化产物（构建期生成，不入库）
 packages/vunac/app/Main.vuna   薄入口（seed 与 stage 1 编译器共用）
 入口包 vuna（`packages/cli/`，入口 `packages/cli/app/Main.vuna`）：只有 `Vuna.Cli` / `Vuna.Cli.Discover`，
   负责插件发现、命令表合并与 argv 路由（见 [cli.md](reference/tooling/cli.md) §0）。

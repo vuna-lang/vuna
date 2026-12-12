@@ -56,6 +56,22 @@ let
       throw "checks: ${checksError}"
     else
       let
+        # 工作树里的 `Vunac.Builtin.CoreState` 是构建产物（不入库）。进入 devShell 时用
+        # Nix 构建的生成器刷一遍，保证自检 / 工具面读到的包源码完整。
+        coreStateHook = ''
+          if [ -f "$root/packages/core/lib/Core.vuna" ] && [ -n "''${VUNA_BUILTIN_ARTIFACT:-}" ]; then
+            mkdir -p "$root/packages/vunac-driver/lib/Vunac/Builtin"
+            _core_state_state=$(mktemp -d)
+            if VUNA_ELAB_FULL=1 VUNA_PKG_STATE="$_core_state_state" \
+              "$VUNA_BUILTIN_ARTIFACT" --pkg "$root/packages/core" \
+              --out "$root/packages/vunac-driver/lib/Vunac/Builtin/CoreState.vuna" >/dev/null; then
+              :
+            else
+              echo "warning: 生成 Vunac.Builtin.CoreState 失败（自检可能报缺模块）" >&2
+            fi
+            rm -rf "$_core_state_state"
+          fi
+        '';
         # 门禁环境：`vuna-dev checks` 需要的二进制与工具都在 PATH / 环境变量里。
         # 检查逻辑在 `checks/*.sh`（POSIX sh）与 `vuna-dev`，这里只负责“有工具可用”。
         # `extraPackages` / `extraHook` 给 `check-native` 这类更重的 profile 追加能力。
@@ -89,6 +105,7 @@ let
               export VUNA_WASM_RUNNER="$root/wasm-host/run.mjs"
               # suite check 的预热包状态：与 Nix 派生的 `pkgState` 同源。
               export VUNA_PKG_STATE_SEED="${packages.vunac-lib}/store"
+              ${coreStateHook}
               if [ -t 1 ] && [ -z "''${NIX_DEVSHELL_QUIET:-}" ]; then
                 echo "vuna check shell — vuna-dev verify list|validate|plan|run"
               fi
@@ -102,7 +119,10 @@ let
         # default 是全量开发环境；需要种子时显式 `nix shell .#vunac-native-seed`。
         devShells = {
           default = pkgs.mkShell {
-            packages = e2eTools ++ [ pkgs.gdb ];
+            packages = e2eTools ++ [
+              pkgs.gdb
+              packages.vuna-builtin-artifact
+            ];
             # 单一包状态口径：默认包内 `.vuna`（`VUNA_PKG_STATE` 可整体重定向）。
             # 测试用独立根（`nix/build/run-tests.nix`），因为 suite 会故意破坏对象。
             shellHook = ''
@@ -110,9 +130,11 @@ let
               if git rev-parse --git-dir >/dev/null 2>&1 && [ "$(git config --get core.hooksPath || true)" != ".githooks" ]; then
                 git config core.hooksPath .githooks
               fi
+              export VUNA_BUILTIN_ARTIFACT="${packages.vuna-builtin-artifact}/bin/vunac"
               # 无 manifest 的单文件编译只认 base：指向当前仓库，而不是安装布局。
               if root=$(git rev-parse --show-toplevel 2>/dev/null); then
                 export VUNA_BASE="$root/packages/base"
+                ${coreStateHook}
               fi
               # 横幅只在交互式终端出现：`nix develop --command` 之类调用（含 NIX_DEVSHELL_QUIET=1）保持静默。
               if [ -t 1 ] && [ -z "''${NIX_DEVSHELL_QUIET:-}" ]; then
