@@ -183,6 +183,12 @@ nativeTrapRodata =
     NativeRodata (nativeDataLabel "trap_msg_thread_joining") (threadJoiningMessage ++ strPack [0]),
     NativeRodata (nativeDataLabel "trap_msg_path_long") (pathTooLongMessage ++ strPack [0]),
     NativeRodata (nativeDataLabel "trap_msg_rmtree_deep") (rmtreeDeepMessage ++ strPack [0]),
+    NativeRodata
+      (nativeDataLabel "trap_msg_gc_worker_wait")
+      ("vuna: runtime error: gc worker did not acknowledge\n" ++ strPack [0]),
+    NativeRodata
+      (nativeDataLabel "trap_msg_gc_park")
+      ("vuna: runtime error: gc stop-the-world wait timed out\n" ++ strPack [0]),
     NativeRodata (nativeDataLabel "trap_prefix_err") (errPrefix ++ strPack [0]),
     NativeRodata (nativeDataLabel "trap_prefix_assert") (assertPrefix ++ strPack [0]),
     NativeRodata (nativeDataLabel "trap_prefix_todo") (todoPrefix ++ strPack [0]),
@@ -210,6 +216,9 @@ nativeTrapRodata =
     NativeRodata (nativeDataLabel "trap_field_stack_left") (" stack_left=" ++ strPack [0]),
     NativeRodata (nativeDataLabel "trap_field_class") (" class=" ++ strPack [0]),
     NativeRodata (nativeDataLabel "trap_field_wid") (" wid=" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "trap_field_gen") (" gen=" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "trap_field_ack") (" ack=" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "trap_field_tid") (" tid=" ++ strPack [0]),
     NativeRodata (nativeDataLabel "trap_site_div") ("div" ++ strPack [0]),
     NativeRodata (nativeDataLabel "trap_site_array") ("array" ++ strPack [0]),
     NativeRodata (nativeDataLabel "trap_site_alloc") ("alloc" ++ strPack [0]),
@@ -225,7 +234,9 @@ nativeTrapRodata =
     NativeRodata (nativeDataLabel "trap_site_assert") ("assert" ++ strPack [0]),
     NativeRodata (nativeDataLabel "trap_site_todo") ("todo" ++ strPack [0]),
     NativeRodata (nativeDataLabel "trap_site_fail") ("prim_fail" ++ strPack [0]),
-    NativeRodata (nativeDataLabel "trap_site_gc") ("gc" ++ strPack [0])
+    NativeRodata (nativeDataLabel "trap_site_gc") ("gc" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "trap_site_gc_worker") ("gc.worker" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "trap_site_gc_park") ("gc.park" ++ strPack [0])
   ]
 
 export nativeRodata : List NativeRodata
