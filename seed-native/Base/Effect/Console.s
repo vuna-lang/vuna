@@ -7,6 +7,9 @@
   .quad 7
   .ascii "console"
 .Llit_1:
+  .quad 35
+  .ascii "Base.Effect.Console.consoleOpHILib\000"
+.Llit_2:
   .quad 7
   .ascii "default"
 .section .text
@@ -913,6 +916,8 @@ vuna_Base_x46_Effect_x46_Console_x46_consoleOpHILib_lam43:
   ret
 .globl vuna_Base_x46_Effect_x46_Console_x46_consoleOpHILib
 vuna_Base_x46_Effect_x46_Console_x46_consoleOpHILib:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 320
@@ -926,8 +931,8 @@ vuna_Base_x46_Effect_x46_Console_x46_consoleOpHILib:
   mov qword ptr [rbp-48], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-56], rax
-  cmp qword ptr [rbp-56], 0
+  mov rbx, rax
+  test rbx, rbx
   jne .L5
   mov rdx, [rbp-48]
   mov rax, [rdx+8]
@@ -991,7 +996,7 @@ vuna_Base_x46_Effect_x46_Console_x46_consoleOpHILib:
   mov rax, rdx
   jmp .L6
   .L5:
-  cmp qword ptr [rbp-56], 1
+  cmp rbx, 1
   jne .L30
   .L5x:
   mov rdx, [rbp-48]
@@ -1042,11 +1047,17 @@ vuna_Base_x46_Effect_x46_Console_x46_consoleOpHILib:
   mov rax, rdx
   jmp .L31
   .L30:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_1]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-48]
+  call rt_trap_case
   .L31:
   .L6:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Base_x46_Effect_x46_Console_x46_handleConsoleHostHost_lam51
 vuna_Base_x46_Effect_x46_Console_x46_handleConsoleHostHost_lam51:
@@ -1205,7 +1216,7 @@ vuna_Base_x46_Effect_x46_Console_x46_runConsoleHost_lam53:
   mov qword ptr [rbp-32], rdx
   lea rax, [rip + vuna_static_vuna_gv_Core_x46_joinEff_1]
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Console_x46_handleConsoleHostHost_2]
-  lea rax, [rip + .Llit_1]
+  lea rax, [rip + .Llit_2]
   mov qword ptr [rbp-56], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-64], rax

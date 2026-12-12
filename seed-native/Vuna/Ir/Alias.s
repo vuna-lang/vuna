@@ -3,11 +3,14 @@
 .p2align 3
 .Lnat_max:
 .quad 0x7fffffffffffffff
+.Llit_0:
+  .quad 29
+  .ascii "Vuna.Ir.Alias.irDefAliasStep\000"
 .section .text
 .globl vuna_Vuna_x46_Ir_x46_Alias_x46_irDefAliasStep
 vuna_Vuna_x46_Ir_x46_Alias_x46_irDefAliasStep:
   push rbx
-  sub rsp, 8
+  push r12
   push rbp
   mov rbp, rsp
   sub rsp, 560
@@ -31,14 +34,13 @@ vuna_Vuna_x46_Ir_x46_Alias_x46_irDefAliasStep:
   call vuna_Vuna_x46_Ir_x46_Model_x46_irDefBody
   mov qword ptr [rbp-40], rax
   mov rdx, rax
-  mov rax, [rdx]
-  mov qword ptr [rbp-48], rax
-  cmp qword ptr [rbp-48], 0
+  mov r12, [rdx]
+  test r12, r12
   jne .L3
   lea rax, [rip + rt_zero_ctor]
   jmp .L4
   .L3:
-  cmp qword ptr [rbp-48], 1
+  cmp r12, 1
   jne .L5
   .L3x:
   mov rdx, [rbp-40]
@@ -280,7 +282,11 @@ vuna_Vuna_x46_Ir_x46_Alias_x46_irDefAliasStep:
   lea rax, [rip + rt_zero_ctor]
   jmp .L48
   .L47:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_0]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-64]
+  call rt_trap_case
   .L48:
   .L46:
   .L44:
@@ -304,13 +310,17 @@ vuna_Vuna_x46_Ir_x46_Alias_x46_irDefAliasStep:
   .L8:
   jmp .L6
   .L5:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_0]
+  add rdi, 8
+  mov rsi, r12
+  mov rdx, [rbp-40]
+  call rt_trap_case
   .L6:
   .L4:
   .L2:
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   ret
 .section .note.GNU-stack,"",@progbits

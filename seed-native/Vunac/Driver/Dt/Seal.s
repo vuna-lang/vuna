@@ -7,11 +7,20 @@
   .quad 6
   .ascii "<seal>"
 .Llit_1:
+  .quad 35
+  .ascii "Vunac.Driver.Dt.Seal.opaqueSigType\000"
+.Llit_2:
+  .quad 32
+  .ascii "Vunac.Driver.Dt.Seal.sealDeclOf\000"
+.Llit_3:
   .quad 10
   .ascii "vuna_seal_"
-.Llit_2:
+.Llit_4:
   .quad 4
   .ascii "Type"
+.Llit_5:
+  .quad 39
+  .ascii "Vunac.Driver.Dt.Seal.sealAbstractAfter\000"
 .section .text
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_sealSpan
 vuna_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_sealSpan:
@@ -140,7 +149,12 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_opaqueSigType:
   lea rax, [rip + rt_zero_ctor]
   jmp .L8
   .L7:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_1]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L8:
   .L2:
   mov rsp, rbp
@@ -148,6 +162,8 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_opaqueSigType:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_sealDeclOf
 vuna_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_sealDeclOf:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -161,17 +177,17 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_sealDeclOf:
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L10
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   jmp .L11
   .L10:
-  cmp qword ptr [rbp-40], 0
+  test rbx, rbx
   jne .L12
   .L10x:
-  lea rax, [rip + .Llit_2]
+  lea rax, [rip + .Llit_4]
   mov qword ptr [rbp-56], rax
   mov rdi, [rip + rt_caf_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_sealSpan]
   call vuna_Vunac_x46_Frontend_x46_Ast_x46_detachedNodeRef
@@ -187,11 +203,15 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_sealDeclOf:
   mov rax, rdx
   jmp .L13
   .L12:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_2]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-32]
+  call rt_trap_case
   .L13:
   .L11:
   mov qword ptr [rbp-80], rax
-  lea rax, [rip + .Llit_1]
+  lea rax, [rip + .Llit_3]
   mov qword ptr [rbp-88], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-96], rax
@@ -221,9 +241,13 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_sealDeclOf:
   mov rax, rdx
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_sealAbstractAfter
 vuna_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_sealAbstractAfter:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 240
@@ -231,6 +255,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_sealAbstractAfter:
   mov qword ptr [rbp-104], 0
   mov qword ptr [rbp-96], 0
   mov qword ptr [rbp-88], 0
+  mov qword ptr [rbp-40], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .L14:
@@ -239,8 +264,8 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_sealAbstractAfter:
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L15
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
@@ -374,17 +399,24 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_sealAbstractAfter:
   .L18:
   jmp .L16
   .L15:
-  cmp qword ptr [rbp-40], 0
+  test rbx, rbx
   jne .L21
   .L15x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L22
   .L21:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_5]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L22:
   .L16:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_sealModule_lam24
 vuna_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_sealModule_lam24:

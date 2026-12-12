@@ -4,26 +4,46 @@
 .Lnat_max:
 .quad 0x7fffffffffffffff
 .Llit_0:
+  .quad 49
+  .ascii "Vunac.Driver.Compile.Semantics.maybeSemanticText\000"
+.Llit_1:
   .quad 0
   .ascii ""
-.Llit_1:
-  .quad 1
-  .ascii "|"
 .Llit_2:
   .quad 1
-  .ascii "\012"
+  .ascii "|"
 .Llit_3:
+  .quad 52
+  .ascii "Vunac.Driver.Compile.Semantics.manifestSemanticText\000"
+.Llit_4:
+  .quad 1
+  .ascii "\012"
+.Llit_5:
   .quad 5
   .ascii "name:"
-.Llit_4:
+.Llit_6:
   .quad 8
   .ascii "exports:"
-.Llit_5:
+.Llit_7:
   .quad 1
   .ascii ","
+.Llit_8:
+  .quad 45
+  .ascii "Vunac.Driver.Compile.Semantics.depPackagesOf\000"
+.Llit_9:
+  .quad 50
+  .ascii "Vunac.Driver.Compile.Semantics.collectDepPackages\000"
+.Llit_10:
+  .quad 42
+  .ascii "Vunac.Driver.Compile.Semantics.allNamesIn\000"
+.Llit_11:
+  .quad 46
+  .ascii "Vunac.Driver.Compile.Semantics.depPackageList\000"
 .section .text
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_maybeSemanticText
 vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_maybeSemanticText:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -34,24 +54,30 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_maybeSemanticText:
   mov qword ptr [rbp-24], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-32], rax
-  cmp qword ptr [rbp-32], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L1
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
   jmp .L2
   .L1:
-  cmp qword ptr [rbp-32], 0
+  test rbx, rbx
   jne .L3
   .L1x:
-  lea rax, [rip + .Llit_0]
+  lea rax, [rip + .Llit_1]
   jmp .L4
   .L3:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_0]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-24]
+  call rt_trap_case
   .L4:
   .L2:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_depSemanticText
 vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_depSemanticText:
@@ -66,7 +92,7 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_depSemanticText:
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + .Llit_1]
+  lea rax, [rip + .Llit_2]
   mov rsi, rax
   mov rdi, [rbp-32]
   call rt_str_concat
@@ -82,7 +108,7 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_depSemanticText:
   mov rdi, [rbp-32]
   call rt_str_concat
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + .Llit_1]
+  lea rax, [rip + .Llit_2]
   mov rsi, rax
   mov rdi, [rbp-32]
   call rt_str_concat
@@ -98,7 +124,7 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_depSemanticText:
   mov rdi, [rbp-32]
   call rt_str_concat
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + .Llit_1]
+  lea rax, [rip + .Llit_2]
   mov rsi, rax
   mov rdi, [rbp-32]
   call rt_str_concat
@@ -123,6 +149,8 @@ vuna_gv_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_depSemanticText:
   jmp vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_depSemanticText
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_manifestSemanticText
 vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_manifestSemanticText:
+  push rbx
+  push r12
   push rbp
   mov rbp, rsp
   sub rsp, 256
@@ -133,8 +161,8 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_manifestSemanticText:
   mov qword ptr [rbp-24], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-32], rax
-  cmp qword ptr [rbp-32], 1
+  mov r12, rax
+  cmp r12, 1
   jne .L7
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
@@ -147,20 +175,19 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_manifestSemanticText:
   mov rax, [rdx+24]
   mov qword ptr [rbp-72], rax
   mov rdx, rax
-  mov rax, [rdx]
-  mov qword ptr [rbp-80], rax
-  cmp qword ptr [rbp-80], 0
+  mov rbx, [rdx]
+  test rbx, rbx
   jne .L9
-  lea rax, [rip + .Llit_0]
+  lea rax, [rip + .Llit_1]
   jmp .L10
   .L9:
-  cmp qword ptr [rbp-80], 1
+  cmp rbx, 1
   jne .L11
   .L9x:
   mov rdx, [rbp-72]
   mov rax, [rdx+8]
   mov qword ptr [rbp-88], rax
-  lea rax, [rip + .Llit_5]
+  lea rax, [rip + .Llit_7]
   mov qword ptr [rbp-96], rax
   mov rax, [rbp-88]
   mov qword ptr [rbp-104], rax
@@ -169,13 +196,17 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_manifestSemanticText:
   call vuna_Base_x46_Data_x46_String_x46_join
   jmp .L12
   .L11:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_3]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-72]
+  call rt_trap_case
   .L12:
   .L10:
   mov qword ptr [rbp-112], rax
-  lea rax, [rip + .Llit_2]
+  lea rax, [rip + .Llit_4]
   mov qword ptr [rbp-120], rax
-  lea rax, [rip + .Llit_3]
+  lea rax, [rip + .Llit_5]
   mov qword ptr [rbp-128], rax
   mov rax, [rbp-56]
   mov qword ptr [rbp-136], rax
@@ -189,7 +220,7 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_manifestSemanticText:
   mov rsi, rax
   call rt_str_concat
   mov qword ptr [rbp-160], rax
-  lea rax, [rip + .Llit_4]
+  lea rax, [rip + .Llit_6]
   mov qword ptr [rbp-168], rax
   mov rax, [rbp-112]
   mov qword ptr [rbp-176], rax
@@ -231,19 +262,27 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_manifestSemanticText:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  pop r12
+  pop rbx
   jmp vuna_Base_x46_Data_x46_String_x46_join
   .L7:
-  cmp qword ptr [rbp-32], 0
+  test r12, r12
   jne .L13
   .L7x:
-  lea rax, [rip + .Llit_0]
+  lea rax, [rip + .Llit_1]
   jmp .L14
   .L13:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_3]
+  add rdi, 8
+  mov rsi, r12
+  mov rdx, [rbp-24]
+  call rt_trap_case
   .L14:
   .L8:
   mov rsp, rbp
   pop rbp
+  pop r12
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_depPackagesOf
 vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_depPackagesOf:
@@ -420,7 +459,12 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_collectDepPackages:
   mov qword ptr [rbp-248], 0
   jmp .L22
   .L21:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_9]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L22:
   .L18:
   mov rsp, rbp
@@ -472,7 +516,12 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_allNamesIn:
   mov rax, 1
   jmp .L29
   .L28:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_10]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L29:
   .L25:
   mov rsp, rbp
@@ -480,6 +529,8 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_allNamesIn:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_depPackageList
 vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_depPackageList:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -492,14 +543,13 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_depPackageList:
   mov rax, [rdx+8]
   mov qword ptr [rbp-32], rax
   mov rdx, rax
-  mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 0
+  mov rbx, [rdx]
+  test rbx, rbx
   jne .L31
   lea rax, [rip + rt_zero_ctor]
   jmp .L32
   .L31:
-  cmp qword ptr [rbp-40], 1
+  cmp rbx, 1
   jne .L33
   .L31x:
   mov rdx, [rbp-32]
@@ -519,13 +569,21 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_depPackageList:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   .L33:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_11]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-32]
+  call rt_trap_case
   .L34:
   .L32:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_depPackageCount
 vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_depPackageCount:

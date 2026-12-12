@@ -7,8 +7,29 @@
   .quad 6
   .ascii "source"
 .Llit_1:
+  .quad 27
+  .ascii "Vunac.Driver.Graph.findMod\000"
+.Llit_2:
+  .quad 31
+  .ascii "Vunac.Driver.Graph.ifaceDepKey\000"
+.Llit_3:
   .quad 4
   .ascii "ext:"
+.Llit_4:
+  .quad 27
+  .ascii "Vunac.Driver.Graph.sumDeps\000"
+.Llit_5:
+  .quad 37
+  .ascii "Vunac.Driver.Graph.countExternalDeps\000"
+.Llit_6:
+  .quad 33
+  .ascii "Vunac.Driver.Graph.countExternal\000"
+.Llit_7:
+  .quad 25
+  .ascii "Vunac.Driver.Graph.gnKey\000"
+.Llit_8:
+  .quad 26
+  .ascii "Vunac.Driver.Graph.gnDeps\000"
 .section .text
 .globl vuna_Vunac_x46_Driver_x46_Graph_x46_sourceKeyOf
 vuna_Vunac_x46_Driver_x46_Graph_x46_sourceKeyOf:
@@ -204,7 +225,12 @@ vuna_Vunac_x46_Driver_x46_Graph_x46_findMod:
   lea rax, [rip + rt_zero_ctor]
   jmp .L9
   .L8:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_1]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L9:
   .L5:
   mov rsp, rbp
@@ -212,6 +238,8 @@ vuna_Vunac_x46_Driver_x46_Graph_x46_findMod:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Graph_x46_ifaceDepKey
 vuna_Vunac_x46_Driver_x46_Graph_x46_ifaceDepKey:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -225,8 +253,8 @@ vuna_Vunac_x46_Driver_x46_Graph_x46_ifaceDepKey:
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L11
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
@@ -235,10 +263,10 @@ vuna_Vunac_x46_Driver_x46_Graph_x46_ifaceDepKey:
   mov rax, [rdx+64]
   jmp .L12
   .L11:
-  cmp qword ptr [rbp-40], 0
+  test rbx, rbx
   jne .L13
   .L11x:
-  lea rax, [rip + .Llit_1]
+  lea rax, [rip + .Llit_3]
   mov qword ptr [rbp-64], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-72], rax
@@ -246,13 +274,21 @@ vuna_Vunac_x46_Driver_x46_Graph_x46_ifaceDepKey:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp rt_str_concat
   .L13:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_2]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-32]
+  call rt_trap_case
   .L14:
   .L12:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_gv_Vunac_x46_Driver_x46_Graph_x46_ifaceDepKey
 vuna_gv_Vunac_x46_Driver_x46_Graph_x46_ifaceDepKey:
@@ -425,11 +461,14 @@ vuna_Vunac_x46_Driver_x46_Graph_x46_ifaceGraphOf:
   jmp vuna_Base_x46_Data_x46_List_x46_append
 .globl vuna_Vunac_x46_Driver_x46_Graph_x46_sumDeps
 vuna_Vunac_x46_Driver_x46_Graph_x46_sumDeps:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 96
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-96], 0
+  mov qword ptr [rbp-32], 0
   mov qword ptr [rbp-16], rdi
   .L22:
   mov rax, [rbp-16]
@@ -437,8 +476,8 @@ vuna_Vunac_x46_Driver_x46_Graph_x46_sumDeps:
   mov qword ptr [rbp-24], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-32], rax
-  cmp qword ptr [rbp-32], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L23
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
@@ -469,19 +508,28 @@ vuna_Vunac_x46_Driver_x46_Graph_x46_sumDeps:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp rt_add
   .L23:
-  cmp qword ptr [rbp-32], 0
+  test rbx, rbx
   jne .L25
   .L23x:
   mov rax, 0
   jmp .L26
   .L25:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_4]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-24]
+  mov qword ptr [rbp-24], 0
+  call rt_trap_case
   .L26:
   .L24:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Driver_x46_Graph_x46_isExternalKey
 vuna_Vunac_x46_Driver_x46_Graph_x46_isExternalKey:
@@ -492,7 +540,7 @@ vuna_Vunac_x46_Driver_x46_Graph_x46_isExternalKey:
   mov qword ptr [rbp-16], rdi
   .p2align 4
   .L27:
-  lea rax, [rip + .Llit_1]
+  lea rax, [rip + .Llit_3]
   mov qword ptr [rbp-24], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-32], rax
@@ -503,10 +551,13 @@ vuna_Vunac_x46_Driver_x46_Graph_x46_isExternalKey:
   jmp vuna_Base_x46_Data_x46_String_x46_startsWith
 .globl vuna_Vunac_x46_Driver_x46_Graph_x46_countExternalDeps
 vuna_Vunac_x46_Driver_x46_Graph_x46_countExternalDeps:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 176
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-40], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .L28:
@@ -515,8 +566,8 @@ vuna_Vunac_x46_Driver_x46_Graph_x46_countExternalDeps:
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L29
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
@@ -576,6 +627,8 @@ vuna_Vunac_x46_Driver_x46_Graph_x46_countExternalDeps:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp rt_add
   .L33:
   mov rax, 0
@@ -612,19 +665,28 @@ vuna_Vunac_x46_Driver_x46_Graph_x46_countExternalDeps:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp rt_add
   .L29:
-  cmp qword ptr [rbp-40], 0
+  test rbx, rbx
   jne .L35
   .L29x:
   mov rax, 0
   jmp .L36
   .L35:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_5]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L36:
   .L30:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Driver_x46_Graph_x46_extKey
 vuna_Vunac_x46_Driver_x46_Graph_x46_extKey:
@@ -645,11 +707,14 @@ vuna_gv_Vunac_x46_Driver_x46_Graph_x46_extKey:
   jmp vuna_Vunac_x46_Driver_x46_Graph_x46_extKey
 .globl vuna_Vunac_x46_Driver_x46_Graph_x46_countExternal
 vuna_Vunac_x46_Driver_x46_Graph_x46_countExternal:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 160
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-160], 0
+  mov qword ptr [rbp-40], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .L38:
@@ -658,8 +723,8 @@ vuna_Vunac_x46_Driver_x46_Graph_x46_countExternal:
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L39
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
@@ -719,19 +784,28 @@ vuna_Vunac_x46_Driver_x46_Graph_x46_countExternal:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp rt_add
   .L39:
-  cmp qword ptr [rbp-40], 0
+  test rbx, rbx
   jne .L41
   .L39x:
   mov rax, 0
   jmp .L42
   .L41:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_6]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L42:
   .L40:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Driver_x46_Graph_x46_graphStats
 vuna_Vunac_x46_Driver_x46_Graph_x46_graphStats:

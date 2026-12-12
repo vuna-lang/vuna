@@ -7,6 +7,9 @@
   .quad 5
   .ascii "clock"
 .Llit_1:
+  .quad 33
+  .ascii "Base.Effect.Clock.clockOpHIOHost\000"
+.Llit_2:
   .quad 7
   .ascii "default"
 .section .text
@@ -652,6 +655,8 @@ vuna_Base_x46_Effect_x46_Clock_x46_clockOpHIOHost_lam33:
   ret
 .globl vuna_Base_x46_Effect_x46_Clock_x46_clockOpHIOHost
 vuna_Base_x46_Effect_x46_Clock_x46_clockOpHIOHost:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 256
@@ -664,9 +669,8 @@ vuna_Base_x46_Effect_x46_Clock_x46_clockOpHIOHost:
   mov rax, [rbp-16]
   mov qword ptr [rbp-48], rax
   mov rdx, rax
-  mov rax, [rdx]
-  mov qword ptr [rbp-56], rax
-  cmp qword ptr [rbp-56], 0
+  mov rbx, [rdx]
+  test rbx, rbx
   jne .L3
   lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Clock_x46_clockOpHIOHost_lam5_2]
   mov qword ptr [rbp-64], rax
@@ -706,7 +710,7 @@ vuna_Base_x46_Effect_x46_Clock_x46_clockOpHIOHost:
   mov rax, rdx
   jmp .L4
   .L3:
-  cmp qword ptr [rbp-56], 1
+  cmp rbx, 1
   jne .L20
   .L3x:
   mov rdx, [rbp-48]
@@ -757,11 +761,17 @@ vuna_Base_x46_Effect_x46_Clock_x46_clockOpHIOHost:
   mov rax, rdx
   jmp .L21
   .L20:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_1]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-48]
+  call rt_trap_case
   .L21:
   .L4:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Base_x46_Effect_x46_Clock_x46_handleClockHostHost_lam41
 vuna_Base_x46_Effect_x46_Clock_x46_handleClockHostHost_lam41:
@@ -920,7 +930,7 @@ vuna_Base_x46_Effect_x46_Clock_x46_runClockHost_lam43:
   mov qword ptr [rbp-32], rdx
   lea rax, [rip + vuna_static_vuna_gv_Core_x46_joinEff_1]
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Clock_x46_handleClockHostHost_2]
-  lea rax, [rip + .Llit_1]
+  lea rax, [rip + .Llit_2]
   mov qword ptr [rbp-56], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-64], rax

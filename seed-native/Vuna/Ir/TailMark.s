@@ -3,6 +3,24 @@
 .p2align 3
 .Lnat_max:
 .quad 0x7fffffffffffffff
+.Llit_0:
+  .quad 24
+  .ascii "Vuna.Ir.TailMark.addDef\000"
+.Llit_1:
+  .quad 29
+  .ascii "Vuna.Ir.TailMark.stripTailAt\000"
+.Llit_2:
+  .quad 27
+  .ascii "Vuna.Ir.TailMark.stripAltM\000"
+.Llit_3:
+  .quad 28
+  .ascii "Vuna.Ir.TailMark.annotateAt\000"
+.Llit_4:
+  .quad 34
+  .ascii "Vuna.Ir.TailMark.annotateAltMaybe\000"
+.Llit_5:
+  .quad 29
+  .ascii "Vuna.Ir.TailMark.annotateDef\000"
 .section .text
 .globl vuna_Vuna_x46_Ir_x46_TailMark_x46_addDef
 vuna_Vuna_x46_Ir_x46_TailMark_x46_addDef:
@@ -37,9 +55,13 @@ vuna_Vuna_x46_Ir_x46_TailMark_x46_addDef:
   mov rcx, [rbp-16]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9322
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9346
   .L1:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_0]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  call rt_trap_case
   .L2:
   mov rsp, rbp
   pop rbp
@@ -65,7 +87,7 @@ vuna_Vuna_x46_Ir_x46_TailMark_x46_arityTableOf:
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-32]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9294
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9318
   mov qword ptr [rbp-48], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-56], rax
@@ -90,7 +112,7 @@ vuna_Vuna_x46_Ir_x46_TailMark_x46_arityOfTable:
   mov rdx, [rbp-16]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9312
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9336
 .globl vuna_Vuna_x46_Ir_x46_TailMark_x46_tailFuelOf
 vuna_Vuna_x46_Ir_x46_TailMark_x46_tailFuelOf:
   push rbp
@@ -1092,7 +1114,12 @@ vuna_Vuna_x46_Ir_x46_TailMark_x46_stripTailAt:
   mov qword ptr [rbp-1344], 0
   jmp .L60
   .L59:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_1]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L60:
   .L56:
   .L54:
@@ -1210,10 +1237,13 @@ vuna_Vuna_x46_Ir_x46_TailMark_x46_stripAlt:
   ret
 .globl vuna_Vuna_x46_Ir_x46_TailMark_x46_stripAltM
 vuna_Vuna_x46_Ir_x46_TailMark_x46_stripAltM:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 64
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-40], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .L63:
@@ -1222,8 +1252,8 @@ vuna_Vuna_x46_Ir_x46_TailMark_x46_stripAltM:
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L64
   mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
@@ -1246,17 +1276,24 @@ vuna_Vuna_x46_Ir_x46_TailMark_x46_stripAltM:
   mov qword ptr [rbp-64], 0
   jmp .L65
   .L64:
-  cmp qword ptr [rbp-40], 0
+  test rbx, rbx
   jne .L66
   .L64x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L67
   .L66:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_2]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L67:
   .L65:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vuna_x46_Ir_x46_TailMark_x46_stripTail
 vuna_Vuna_x46_Ir_x46_TailMark_x46_stripTail:
@@ -2703,7 +2740,12 @@ vuna_Vuna_x46_Ir_x46_TailMark_x46_annotateAt:
   mov qword ptr [rbp-2040], 0
   jmp .L137
   .L136:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_3]
+  add rdi, 8
+  mov rsi, r12
+  mov rdx, [rbp-48]
+  mov qword ptr [rbp-48], 0
+  call rt_trap_case
   .L137:
   .L133:
   .L131:
@@ -2843,10 +2885,13 @@ vuna_Vuna_x46_Ir_x46_TailMark_x46_annotateAlt:
   ret
 .globl vuna_Vuna_x46_Ir_x46_TailMark_x46_annotateAltMaybe
 vuna_Vuna_x46_Ir_x46_TailMark_x46_annotateAltMaybe:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 80
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-56], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
@@ -2857,8 +2902,8 @@ vuna_Vuna_x46_Ir_x46_TailMark_x46_annotateAltMaybe:
   mov qword ptr [rbp-48], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-56], rax
-  cmp qword ptr [rbp-56], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L141
   mov rdx, [rbp-48]
   mov qword ptr [rbp-48], 0
@@ -2884,17 +2929,24 @@ vuna_Vuna_x46_Ir_x46_TailMark_x46_annotateAltMaybe:
   mov qword ptr [rbp-80], 0
   jmp .L142
   .L141:
-  cmp qword ptr [rbp-56], 0
+  test rbx, rbx
   jne .L143
   .L141x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L144
   .L143:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_4]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-48]
+  mov qword ptr [rbp-48], 0
+  call rt_trap_case
   .L144:
   .L142:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vuna_x46_Ir_x46_TailMark_x46_annotateDef
 vuna_Vuna_x46_Ir_x46_TailMark_x46_annotateDef:
@@ -2988,7 +3040,11 @@ vuna_Vuna_x46_Ir_x46_TailMark_x46_annotateDef:
   mov rax, rdx
   jmp .L147
   .L146:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_5]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  call rt_trap_case
   .L147:
   mov rsp, rbp
   pop rbp

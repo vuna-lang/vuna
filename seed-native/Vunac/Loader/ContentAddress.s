@@ -6,6 +6,15 @@
 .Llit_0:
   .quad 11
   .ascii "vuna-addr 1"
+.Llit_1:
+  .quad 41
+  .ascii "Vunac.Loader.ContentAddress.importNameOf\000"
+.Llit_2:
+  .quad 42
+  .ascii "Vunac.Loader.ContentAddress.exportItemDep\000"
+.Llit_3:
+  .quad 39
+  .ascii "Vunac.Loader.ContentAddress.dedupNames\000"
 .section .text
 .globl vuna_Vunac_x46_Loader_x46_ContentAddress_x46_addrSchema
 vuna_Vunac_x46_Loader_x46_ContentAddress_x46_addrSchema:
@@ -224,7 +233,12 @@ vuna_Vunac_x46_Loader_x46_ContentAddress_x46_dedupNames:
   lea rax, [rip + rt_zero_ctor]
   jmp .L16
   .L15:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_3]
+  add rdi, 8
+  mov rsi, [rbp-32]
+  mov rdx, [rbp-24]
+  mov qword ptr [rbp-24], 0
+  call rt_trap_case
   .L16:
   .L12:
   mov rsp, rbp

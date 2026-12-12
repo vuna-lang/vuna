@@ -3,6 +3,36 @@
 .p2align 3
 .Lnat_max:
 .quad 0x7fffffffffffffff
+.Llit_0:
+  .quad 36
+  .ascii "Vunac.Elab.Canonical.encDtFieldMeta\000"
+.Llit_1:
+  .quad 30
+  .ascii "Vunac.Elab.Canonical.encDtDef\000"
+.Llit_2:
+  .quad 33
+  .ascii "Vunac.Elab.Canonical.encTelePair\000"
+.Llit_3:
+  .quad 34
+  .ascii "Vunac.Elab.Canonical.encDtInstSem\000"
+.Llit_4:
+  .quad 31
+  .ascii "Vunac.Elab.Canonical.encDtInst\000"
+.Llit_5:
+  .quad 35
+  .ascii "Vunac.Elab.Canonical.encDtClassSem\000"
+.Llit_6:
+  .quad 32
+  .ascii "Vunac.Elab.Canonical.encDtClass\000"
+.Llit_7:
+  .quad 31
+  .ascii "Vunac.Elab.Canonical.encBinder\000"
+.Llit_8:
+  .quad 31
+  .ascii "Vunac.Elab.Canonical.encDtCtor\000"
+.Llit_9:
+  .quad 31
+  .ascii "Vunac.Elab.Canonical.encDtData\000"
 .section .text
 .globl vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtFieldMeta
 vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtFieldMeta:
@@ -41,6 +71,8 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtFieldMeta:
   jmp vuna_Vunac_x46_Base_x46_Encoding_x46_encStr
 .globl vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtDef
 vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtDef:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -52,8 +84,8 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtDef:
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L2
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
@@ -77,9 +109,11 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtDef:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_Encoding_x46_encTag
   .L2:
-  cmp qword ptr [rbp-40], 0
+  test rbx, rbx
   jne .L4
   .L2x:
   mov rdx, [rbp-32]
@@ -112,13 +146,21 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtDef:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_Encoding_x46_encTag
   .L4:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_1]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-32]
+  call rt_trap_case
   .L5:
   .L3:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Elab_x46_Canonical_x46_encSpan
 vuna_Vunac_x46_Elab_x46_Canonical_x46_encSpan:

@@ -19,12 +19,15 @@
   .quad 8
   .ascii "vuna-obs"
 .Llit_5:
+  .quad 43
+  .ascii "Vunac.Frontend.Name.isMemberConstraintExpr\000"
+.Llit_6:
   .quad 4
   .ascii "Type"
-.Llit_6:
+.Llit_7:
   .quad 2
   .ascii "->"
-.Llit_7:
+.Llit_8:
   .quad 1
   .ascii "_"
 .section .text
@@ -337,9 +340,9 @@ vuna_Vunac_x46_Frontend_x46_Name_x46_typeFormNameTypes:
   mov rbp, rsp
   sub rsp, 64
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_5]
-  mov qword ptr [rbp-16], rax
   lea rax, [rip + .Llit_6]
+  mov qword ptr [rbp-16], rax
+  lea rax, [rip + .Llit_7]
   mov qword ptr [rbp-24], rax
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-32], rax
@@ -372,7 +375,7 @@ vuna_Vunac_x46_Frontend_x46_Name_x46_dtBuiltinNames:
   mov qword ptr [rbp-8], 0
   mov rax, [rip + rt_caf_Vunac_x46_Frontend_x46_Name_x46_typeFormNameTypes]
   mov qword ptr [rbp-16], rax
-  lea rax, [rip + .Llit_7]
+  lea rax, [rip + .Llit_8]
   mov qword ptr [rbp-24], rax
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-32], rax

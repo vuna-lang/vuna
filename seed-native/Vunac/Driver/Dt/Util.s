@@ -4,6 +4,9 @@
 .Lnat_max:
 .quad 0x7fffffffffffffff
 .Llit_0:
+  .quad 44
+  .ascii "Vunac.Driver.Dt.Util.dtElabFullWithPrepared\000"
+.Llit_1:
   .quad 18
   .ascii "vuna.codegen.check"
 .section .text
@@ -105,7 +108,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Util_x46_cachedNamesOne:
   call vuna_Vunac_x46_Driver_x46_Cache_x46_cachedGlobals
   mov qword ptr [rbp-96], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9302
+  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9326
   mov qword ptr [rbp-104], rax
   lea rax, [rip + vuna_static_vuna_gv_Vunac_x46_Elab_x46_Types_x46_dtInstSym_1]
   mov qword ptr [rbp-112], rax
@@ -412,7 +415,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Util_x46_dtCheckScoped:
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   .L12:
-  lea rax, [rip + .Llit_0]
+  lea rax, [rip + .Llit_1]
   mov qword ptr [rbp-40], rax
   mov rdi, 40
   call rt_alloc_fast

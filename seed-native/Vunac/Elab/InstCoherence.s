@@ -7,8 +7,23 @@
   .quad 0
   .ascii ""
 .Llit_1:
+  .quad 41
+  .ascii "Vunac.Elab.InstCoherence.headsAlphaEqual\000"
+.Llit_2:
+  .quad 42
+  .ascii "Vunac.Elab.InstCoherence.anyInstanceExact\000"
+.Llit_3:
   .quad 1
   .ascii "#"
+.Llit_4:
+  .quad 41
+  .ascii "Vunac.Elab.InstCoherence.headsOverlapOne\000"
+.Llit_5:
+  .quad 38
+  .ascii "Vunac.Elab.InstCoherence.headsOverlap\000"
+.Llit_6:
+  .quad 44
+  .ascii "Vunac.Elab.InstCoherence.anyInstanceOverlap\000"
 .section .text
 .globl vuna_Vunac_x46_Elab_x46_InstCoherence_x46_classMarkOfKeyGo
 vuna_Vunac_x46_Elab_x46_InstCoherence_x46_classMarkOfKeyGo:
@@ -214,6 +229,8 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_teleAlphaEnv:
   jmp vuna_Vunac_x46_Elab_x46_InstCoherence_x46_teleAlphaEnvGo
 .globl vuna_Vunac_x46_Elab_x46_InstCoherence_x46_headsAlphaEqual
 vuna_Vunac_x46_Elab_x46_InstCoherence_x46_headsAlphaEqual:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -258,15 +275,15 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_headsAlphaEqual:
   mov qword ptr [rbp-120], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-128], rax
-  cmp qword ptr [rbp-128], 0
+  mov rbx, rax
+  test rbx, rbx
   jne .L14
   mov rdx, [rbp-120]
   mov rax, [rdx+8]
   mov rax, 1
   jmp .L15
   .L14:
-  cmp qword ptr [rbp-128], 1
+  cmp rbx, 1
   jne .L16
   .L14x:
   mov rdx, [rbp-120]
@@ -274,11 +291,17 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_headsAlphaEqual:
   mov rax, 0
   jmp .L17
   .L16:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_1]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-120]
+  call rt_trap_case
   .L17:
   .L15:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Elab_x46_InstCoherence_x46_anyInstanceExact
 vuna_Vunac_x46_Elab_x46_InstCoherence_x46_anyInstanceExact:
@@ -376,7 +399,12 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_anyInstanceExact:
   mov rax, 0
   jmp .L26
   .L25:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_2]
+  add rdi, 8
+  mov rsi, [rbp-56]
+  mov rdx, [rbp-48]
+  mov qword ptr [rbp-48], 0
+  call rt_trap_case
   .L26:
   .L20:
   mov rsp, rbp
@@ -478,7 +506,7 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_instanceKey:
   mov qword ptr [rbp-112], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-120], rax
-  lea rax, [rip + .Llit_1]
+  lea rax, [rip + .Llit_3]
   mov rsi, rax
   mov rdi, [rbp-120]
   call rt_str_concat
@@ -612,6 +640,8 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_headsOverlapOne_lam36:
   ret
 .globl vuna_Vunac_x46_Elab_x46_InstCoherence_x46_headsOverlapOne
 vuna_Vunac_x46_Elab_x46_InstCoherence_x46_headsOverlapOne:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 288
@@ -683,8 +713,8 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_headsOverlapOne:
   mov qword ptr [rbp-200], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-208], rax
-  cmp qword ptr [rbp-208], 0
+  mov rbx, rax
+  test rbx, rbx
   jne .L37
   mov rdx, [rbp-200]
   mov rax, [rdx+8]
@@ -711,7 +741,7 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_headsOverlapOne:
   mov rax, rdx
   jmp .L38
   .L37:
-  cmp qword ptr [rbp-208], 1
+  cmp rbx, 1
   jne .L39
   .L37x:
   mov rdx, [rbp-200]
@@ -731,11 +761,17 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_headsOverlapOne:
   mov rax, rdx
   jmp .L40
   .L39:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_4]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-200]
+  call rt_trap_case
   .L40:
   .L38:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Elab_x46_InstCoherence_x46_headsOverlap
 vuna_Vunac_x46_Elab_x46_InstCoherence_x46_headsOverlap:
@@ -1018,7 +1054,12 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_anyInstanceOverlap:
   mov qword ptr [rbp-360], 0
   jmp .L60
   .L59:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_6]
+  add rdi, 8
+  mov rsi, [rbp-96]
+  mov rdx, [rbp-88]
+  mov qword ptr [rbp-88], 0
+  call rt_trap_case
   .L60:
   .L50:
   jmp .L48
@@ -1213,12 +1254,22 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_anyInstanceOverlap:
   mov qword ptr [rbp-640], 0
   jmp .L74
   .L73:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_6]
+  add rdi, 8
+  mov rsi, [rbp-376]
+  mov rdx, [rbp-368]
+  mov qword ptr [rbp-368], 0
+  call rt_trap_case
   .L74:
   .L64:
   jmp .L62
   .L61:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_6]
+  add rdi, 8
+  mov rsi, [rbp-64]
+  mov rdx, [rbp-56]
+  mov qword ptr [rbp-56], 0
+  call rt_trap_case
   .L62:
   .L48:
   mov rsp, rbp

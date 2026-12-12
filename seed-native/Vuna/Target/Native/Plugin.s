@@ -3,9 +3,14 @@
 .p2align 3
 .Lnat_max:
 .quad 0x7fffffffffffffff
+.Llit_0:
+  .quad 50
+  .ascii "Vuna.Target.Native.Plugin.entryCapabilityWarnings\000"
 .section .text
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Plugin_x46_entryCapabilityWarnings
 vuna_Vuna_x46_Target_x46_Native_x46_Plugin_x46_entryCapabilityWarnings:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -22,14 +27,13 @@ vuna_Vuna_x46_Target_x46_Native_x46_Plugin_x46_entryCapabilityWarnings:
   mov rax, [rdx+32]
   mov qword ptr [rbp-48], rax
   mov rdx, rax
-  mov rax, [rdx]
-  mov qword ptr [rbp-56], rax
-  cmp qword ptr [rbp-56], 0
+  mov rbx, [rdx]
+  test rbx, rbx
   jne .L1
   lea rax, [rip + rt_zero_ctor]
   jmp .L2
   .L1:
-  cmp qword ptr [rbp-56], 1
+  cmp rbx, 1
   jne .L3
   .L1x:
   mov rdx, [rbp-48]
@@ -46,12 +50,20 @@ vuna_Vuna_x46_Target_x46_Native_x46_Plugin_x46_entryCapabilityWarnings:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_Capabilities_x46_rowCapabilityWarnings
   .L3:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_0]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-48]
+  call rt_trap_case
   .L4:
   .L2:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .section .note.GNU-stack,"",@progbits

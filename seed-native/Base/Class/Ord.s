@@ -3,6 +3,9 @@
 .p2align 3
 .Lnat_max:
 .quad 0x7fffffffffffffff
+.Llit_0:
+  .quad 19
+  .ascii "Base.Class.Ord.max\000"
 .section .text
 .globl vuna_Base_x46_Class_x46_Ord_x46_max
 vuna_Base_x46_Class_x46_Ord_x46_max:
@@ -56,7 +59,11 @@ vuna_Base_x46_Class_x46_Ord_x46_max:
   .L4:
   jmp .L2
   .L1:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_0]
+  add rdi, 8
+  mov rsi, [rbp-48]
+  mov rdx, [rbp-40]
+  call rt_trap_case
   .L2:
   test rax, rax
   je .L5

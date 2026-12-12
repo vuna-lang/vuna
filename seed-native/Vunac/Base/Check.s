@@ -3,9 +3,20 @@
 .p2align 3
 .Lnat_max:
 .quad 0x7fffffffffffffff
+.Llit_0:
+  .quad 22
+  .ascii "Vunac.Base.Check.bind\000"
+.Llit_1:
+  .quad 22
+  .ascii "Vunac.Base.Check.step\000"
+.Llit_2:
+  .quad 26
+  .ascii "Vunac.Base.Check.traverse\000"
 .section .text
 .globl vuna_Vunac_x46_Base_x46_Check_x46_bind
 vuna_Vunac_x46_Base_x46_Check_x46_bind:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -17,8 +28,8 @@ vuna_Vunac_x46_Base_x46_Check_x46_bind:
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L1
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
@@ -33,7 +44,7 @@ vuna_Vunac_x46_Base_x46_Check_x46_bind:
   mov rax, rdx
   jmp .L2
   .L1:
-  cmp qword ptr [rbp-40], 0
+  test rbx, rbx
   jne .L3
   .L1x:
   mov rdx, [rbp-32]
@@ -52,6 +63,8 @@ vuna_Vunac_x46_Base_x46_Check_x46_bind:
   mov r11, [rdi]
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp r11
   .L5:
   sub rsp, 8
@@ -65,14 +78,22 @@ vuna_Vunac_x46_Base_x46_Check_x46_bind:
   .L6:
   jmp .L4
   .L3:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_0]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-32]
+  call rt_trap_case
   .L4:
   .L2:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Base_x46_Check_x46_step
 vuna_Vunac_x46_Base_x46_Check_x46_step:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -84,8 +105,8 @@ vuna_Vunac_x46_Base_x46_Check_x46_step:
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L8
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
@@ -100,7 +121,7 @@ vuna_Vunac_x46_Base_x46_Check_x46_step:
   mov rax, rdx
   jmp .L9
   .L8:
-  cmp qword ptr [rbp-40], 0
+  test rbx, rbx
   jne .L10
   .L8x:
   mov rdx, [rbp-32]
@@ -127,6 +148,8 @@ vuna_Vunac_x46_Base_x46_Check_x46_step:
   mov r11, [rdi]
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp r11
   .L12:
   mov rax, [rbp-120]
@@ -141,20 +164,33 @@ vuna_Vunac_x46_Base_x46_Check_x46_step:
   .L13:
   jmp .L11
   .L10:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_1]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-32]
+  call rt_trap_case
   .L11:
   .L9:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Base_x46_Check_x46_traverse
 vuna_Vunac_x46_Base_x46_Check_x46_traverse:
+  push rbx
+  push r12
+  push r13
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 224
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-144], 0
+  mov qword ptr [rbp-136], 0
   mov qword ptr [rbp-96], 0
+  mov qword ptr [rbp-88], 0
+  mov qword ptr [rbp-40], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .L14:
@@ -163,8 +199,8 @@ vuna_Vunac_x46_Base_x46_Check_x46_traverse:
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 1
+  mov r13, rax
+  cmp r13, 1
   jne .L15
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
@@ -201,8 +237,8 @@ vuna_Vunac_x46_Base_x46_Check_x46_traverse:
   mov qword ptr [rbp-80], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-88], rax
-  cmp qword ptr [rbp-88], 1
+  mov r12, rax
+  cmp r12, 1
   jne .L19
   mov rdx, [rbp-80]
   mov qword ptr [rbp-80], 0
@@ -220,7 +256,7 @@ vuna_Vunac_x46_Base_x46_Check_x46_traverse:
   mov qword ptr [rbp-112], 0
   jmp .L20
   .L19:
-  cmp qword ptr [rbp-88], 0
+  test r12, r12
   jne .L21
   .L19x:
   mov rdx, [rbp-80]
@@ -235,8 +271,8 @@ vuna_Vunac_x46_Base_x46_Check_x46_traverse:
   mov qword ptr [rbp-128], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-136], rax
-  cmp qword ptr [rbp-136], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L23
   mov rdx, [rbp-128]
   mov qword ptr [rbp-128], 0
@@ -254,7 +290,7 @@ vuna_Vunac_x46_Base_x46_Check_x46_traverse:
   mov qword ptr [rbp-160], 0
   jmp .L24
   .L23:
-  cmp qword ptr [rbp-136], 0
+  test rbx, rbx
   jne .L25
   .L23x:
   mov rdx, [rbp-128]
@@ -292,17 +328,27 @@ vuna_Vunac_x46_Base_x46_Check_x46_traverse:
   mov qword ptr [rbp-208], 0
   jmp .L26
   .L25:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_2]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-128]
+  mov qword ptr [rbp-128], 0
+  call rt_trap_case
   .L26:
   .L24:
   jmp .L22
   .L21:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_2]
+  add rdi, 8
+  mov rsi, r12
+  mov rdx, [rbp-80]
+  mov qword ptr [rbp-80], 0
+  call rt_trap_case
   .L22:
   .L20:
   jmp .L16
   .L15:
-  cmp qword ptr [rbp-40], 0
+  test r13, r13
   jne .L27
   .L15x:
   lea rax, [rip + rt_zero_ctor]
@@ -319,10 +365,19 @@ vuna_Vunac_x46_Base_x46_Check_x46_traverse:
   mov qword ptr [rbp-224], 0
   jmp .L28
   .L27:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_2]
+  add rdi, 8
+  mov rsi, r13
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L28:
   .L16:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop r13
+  pop r12
+  pop rbx
   ret
 .section .note.GNU-stack,"",@progbits

@@ -3,6 +3,9 @@
 .p2align 3
 .Lnat_max:
 .quad 0x7fffffffffffffff
+.Llit_0:
+  .quad 32
+  .ascii "Vunac.Elab.MetaSpans.lookupMeta\000"
 .section .text
 .globl vuna_Vunac_x46_Elab_x46_MetaSpans_x46_recordMetaSpan
 vuna_Vunac_x46_Elab_x46_MetaSpans_x46_recordMetaSpan:
@@ -111,7 +114,12 @@ vuna_Vunac_x46_Elab_x46_MetaSpans_x46_lookupMeta:
   lea rax, [rip + rt_zero_ctor]
   jmp .L7
   .L6:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_0]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L7:
   .L3:
   mov rsp, rbp

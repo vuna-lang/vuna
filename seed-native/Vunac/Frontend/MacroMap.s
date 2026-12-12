@@ -3,6 +3,21 @@
 .p2align 3
 .Lnat_max:
 .quad 0x7fffffffffffffff
+.Llit_0:
+  .quad 34
+  .ascii "Vunac.Frontend.MacroMap.foldDecls\000"
+.Llit_1:
+  .quad 37
+  .ascii "Vunac.Frontend.MacroMap.addMacroName\000"
+.Llit_2:
+  .quad 32
+  .ascii "Vunac.Frontend.MacroMap.addExpr\000"
+.Llit_3:
+  .quad 35
+  .ascii "Vunac.Frontend.MacroMap.addVarName\000"
+.Llit_4:
+  .quad 41
+  .ascii "Vunac.Frontend.MacroMap.macroBodyNamesOf\000"
 .section .text
 .globl vuna_Vunac_x46_Frontend_x46_MacroMap_x46_foldDecls
 vuna_Vunac_x46_Frontend_x46_MacroMap_x46_foldDecls:
@@ -76,7 +91,12 @@ vuna_Vunac_x46_Frontend_x46_MacroMap_x46_foldDecls:
   mov qword ptr [rbp-24], 0
   jmp .L6
   .L5:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_0]
+  add rdi, 8
+  mov rsi, [rbp-48]
+  mov rdx, [rbp-40]
+  mov qword ptr [rbp-40], 0
+  call rt_trap_case
   .L6:
   .L2:
   mov rsp, rbp
@@ -98,6 +118,8 @@ vuna_Vunac_x46_Frontend_x46_MacroMap_x46_ignorePat:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_MacroMap_x46_addMacroName
 vuna_Vunac_x46_Frontend_x46_MacroMap_x46_addMacroName:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -110,8 +132,8 @@ vuna_Vunac_x46_Frontend_x46_MacroMap_x46_addMacroName:
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L9
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
@@ -140,17 +162,23 @@ vuna_Vunac_x46_Frontend_x46_MacroMap_x46_addMacroName:
   .L12:
   jmp .L10
   .L9:
-  cmp qword ptr [rbp-40], 0
+  test rbx, rbx
   jne .L13
   .L9x:
   mov rax, [rbp-24]
   jmp .L14
   .L13:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_1]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-32]
+  call rt_trap_case
   .L14:
   .L10:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Frontend_x46_MacroMap_x46_addExpr
 vuna_Vunac_x46_Frontend_x46_MacroMap_x46_addExpr:
@@ -330,10 +358,13 @@ vuna_gv_Vunac_x46_Frontend_x46_MacroMap_x46_addVarName:
   jmp vuna_Vunac_x46_Frontend_x46_MacroMap_x46_addVarName
 .globl vuna_Vunac_x46_Frontend_x46_MacroMap_x46_macroBodyNamesOf
 vuna_Vunac_x46_Frontend_x46_MacroMap_x46_macroBodyNamesOf:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 96
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-32], 0
   mov qword ptr [rbp-16], rdi
   .L29:
   mov rax, [rbp-16]
@@ -341,8 +372,8 @@ vuna_Vunac_x46_Frontend_x46_MacroMap_x46_macroBodyNamesOf:
   mov qword ptr [rbp-24], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-32], rax
-  cmp qword ptr [rbp-32], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L30
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
@@ -378,18 +409,27 @@ vuna_Vunac_x46_Frontend_x46_MacroMap_x46_macroBodyNamesOf:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Base_x46_Data_x46_List_x46_append
   .L30:
-  cmp qword ptr [rbp-32], 0
+  test rbx, rbx
   jne .L32
   .L30x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L33
   .L32:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_4]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-24]
+  mov qword ptr [rbp-24], 0
+  call rt_trap_case
   .L33:
   .L31:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .section .note.GNU-stack,"",@progbits

@@ -3,6 +3,36 @@
 .p2align 3
 .Lnat_max:
 .quad 0x7fffffffffffffff
+.Llit_0:
+  .quad 8
+  .ascii "Core.==\000"
+.Llit_1:
+  .quad 8
+  .ascii "Core./=\000"
+.Llit_2:
+  .quad 7
+  .ascii "Core.<\000"
+.Llit_3:
+  .quad 8
+  .ascii "Core.<=\000"
+.Llit_4:
+  .quad 7
+  .ascii "Core.+\000"
+.Llit_5:
+  .quad 10
+  .ascii "Core.fmap\000"
+.Llit_6:
+  .quad 10
+  .ascii "Core.pure\000"
+.Llit_7:
+  .quad 9
+  .ascii "Core.>>=\000"
+.Llit_8:
+  .quad 12
+  .ascii "Core.interp\000"
+.Llit_9:
+  .quad 18
+  .ascii "Core.liftA2$s9307\000"
 .section .text
 .globl vuna_Core_x46__x61__x61_
 vuna_Core_x46__x61__x61_:
@@ -55,7 +85,11 @@ vuna_Core_x46__x61__x61_:
   .L4:
   jmp .L2
   .L1:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_0]
+  add rdi, 8
+  mov rsi, [rbp-48]
+  mov rdx, [rbp-40]
+  call rt_trap_case
   .L2:
   mov rsp, rbp
   pop rbp
@@ -109,7 +143,11 @@ vuna_Core_x46__x47__x61_:
   .L9:
   jmp .L7
   .L6:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_1]
+  add rdi, 8
+  mov rsi, [rbp-48]
+  mov rdx, [rbp-40]
+  call rt_trap_case
   .L7:
   mov rsp, rbp
   pop rbp
@@ -167,7 +205,11 @@ vuna_Core_x46__x60_:
   .L14:
   jmp .L12
   .L11:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_2]
+  add rdi, 8
+  mov rsi, [rbp-48]
+  mov rdx, [rbp-40]
+  call rt_trap_case
   .L12:
   mov rsp, rbp
   pop rbp
@@ -225,7 +267,11 @@ vuna_Core_x46__x60__x61_:
   .L19:
   jmp .L17
   .L16:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_3]
+  add rdi, 8
+  mov rsi, [rbp-48]
+  mov rdx, [rbp-40]
+  call rt_trap_case
   .L17:
   mov rsp, rbp
   pop rbp
@@ -283,7 +329,11 @@ vuna_Core_x46__x43_:
   .L24:
   jmp .L22
   .L21:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_4]
+  add rdi, 8
+  mov rsi, [rbp-48]
+  mov rdx, [rbp-40]
+  call rt_trap_case
   .L22:
   mov rsp, rbp
   pop rbp
@@ -336,7 +386,11 @@ vuna_Core_x46_fmap:
   .L29:
   jmp .L27
   .L26:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_5]
+  add rdi, 8
+  mov rsi, [rbp-48]
+  mov rdx, [rbp-40]
+  call rt_trap_case
   .L27:
   mov rsp, rbp
   pop rbp
@@ -388,7 +442,11 @@ vuna_Core_x46_pure:
   .L34:
   jmp .L32
   .L31:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_6]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  call rt_trap_case
   .L32:
   mov rsp, rbp
   pop rbp
@@ -441,7 +499,11 @@ vuna_Core_x46__x62__x62__x61_:
   .L39:
   jmp .L37
   .L36:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_7]
+  add rdi, 8
+  mov rsi, [rbp-48]
+  mov rdx, [rbp-40]
+  call rt_trap_case
   .L37:
   mov rsp, rbp
   pop rbp
@@ -489,7 +551,11 @@ vuna_Core_x46_interp:
   .L44:
   jmp .L42
   .L41:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_8]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  call rt_trap_case
   .L42:
   mov rsp, rbp
   pop rbp
@@ -1174,8 +1240,8 @@ vuna_gv_Core_x46_joinEff:
 vuna_gv_Core_x46_not:
   mov rdi, rsi
   jmp vuna_Core_x46_not
-.globl vuna_Core_x46_liftA2_x36_s9283_lam80
-vuna_Core_x46_liftA2_x36_s9283_lam80:
+.globl vuna_Core_x46_liftA2_x36_s9307_lam80
+vuna_Core_x46_liftA2_x36_s9307_lam80:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1198,8 +1264,8 @@ vuna_Core_x46_liftA2_x36_s9283_lam80:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Core_x46_liftA2_x36_s9283
-vuna_Core_x46_liftA2_x36_s9283:
+.globl vuna_Core_x46_liftA2_x36_s9307
+vuna_Core_x46_liftA2_x36_s9307:
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -1220,7 +1286,7 @@ vuna_Core_x46_liftA2_x36_s9283:
   mov rax, [rdx+16]
   mov rax, [rdx+24]
   mov qword ptr [rbp-80], rax
-  lea rax, [rip + vuna_static_vuna_Core_x46_liftA2_x36_s9283_lam80_2]
+  lea rax, [rip + vuna_static_vuna_Core_x46_liftA2_x36_s9307_lam80_2]
   mov qword ptr [rbp-88], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-96], rax
@@ -1254,7 +1320,11 @@ vuna_Core_x46_liftA2_x36_s9283:
   .L82:
   jmp .L79
   .L78:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_9]
+  add rdi, 8
+  mov rsi, [rbp-48]
+  mov rdx, [rbp-40]
+  call rt_trap_case
   .L79:
   mov rsp, rbp
   pop rbp

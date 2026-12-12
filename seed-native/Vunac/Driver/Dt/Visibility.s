@@ -3,6 +3,15 @@
 .p2align 3
 .Lnat_max:
 .quad 0x7fffffffffffffff
+.Llit_0:
+  .quad 44
+  .ascii "Vunac.Driver.Dt.Visibility.importsEdgeCount\000"
+.Llit_1:
+  .quad 37
+  .ascii "Vunac.Driver.Dt.Visibility.closureGo\000"
+.Llit_2:
+  .quad 50
+  .ascii "Vunac.Driver.Dt.Visibility.filterProjectToImports\000"
 .section .text
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Visibility_x46_findModuleNameField
 vuna_Vunac_x46_Driver_x46_Dt_x46_Visibility_x46_findModuleNameField:
@@ -51,10 +60,13 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Visibility_x46_importsOfModuleNames:
   jmp vuna_Base_x46_Data_x46_List_x46_map
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Visibility_x46_importsEdgeCount
 vuna_Vunac_x46_Driver_x46_Dt_x46_Visibility_x46_importsEdgeCount:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 80
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-32], 0
   mov qword ptr [rbp-16], rdi
   .L2:
   mov rax, [rbp-16]
@@ -62,8 +74,8 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Visibility_x46_importsEdgeCount:
   mov qword ptr [rbp-24], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-32], rax
-  cmp qword ptr [rbp-32], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L3
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
@@ -91,19 +103,28 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Visibility_x46_importsEdgeCount:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp rt_add
   .L3:
-  cmp qword ptr [rbp-32], 0
+  test rbx, rbx
   jne .L5
   .L3x:
   mov rax, 0
   jmp .L6
   .L5:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_0]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-24]
+  mov qword ptr [rbp-24], 0
+  call rt_trap_case
   .L6:
   .L4:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Visibility_x46_closureFuel
 vuna_Vunac_x46_Driver_x46_Dt_x46_Visibility_x46_closureFuel:
@@ -261,7 +282,12 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Visibility_x46_closureGo:
   mov qword ptr [rbp-40], rax
   jmp .L8
   .L17:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_1]
+  add rdi, 8
+  mov rsi, [rbp-88]
+  mov rdx, [rbp-80]
+  mov qword ptr [rbp-80], 0
+  call rt_trap_case
   .L18:
   .L16:
   .L14:
@@ -275,7 +301,12 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Visibility_x46_closureGo:
   mov qword ptr [rbp-32], 0
   jmp .L20
   .L19:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_1]
+  add rdi, 8
+  mov rsi, [rbp-56]
+  mov rdx, [rbp-48]
+  mov qword ptr [rbp-48], 0
+  call rt_trap_case
   .L20:
   .L10:
   mov rsp, rbp

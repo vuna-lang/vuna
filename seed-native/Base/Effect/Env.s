@@ -7,6 +7,9 @@
   .quad 3
   .ascii "env"
 .Llit_1:
+  .quad 29
+  .ascii "Base.Effect.Env.envOpHIOHost\000"
+.Llit_2:
   .quad 7
   .ascii "default"
 .section .text
@@ -1677,7 +1680,11 @@ vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost:
   mov rax, rdx
   jmp .L62
   .L61:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_1]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-48]
+  call rt_trap_case
   .L62:
   .L45:
   .L28:
@@ -1844,7 +1851,7 @@ vuna_Base_x46_Effect_x46_Env_x46_runEnvHost_lam84:
   mov qword ptr [rbp-32], rdx
   lea rax, [rip + vuna_static_vuna_gv_Core_x46_joinEff_1]
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Env_x46_handleEnvHostHost_2]
-  lea rax, [rip + .Llit_1]
+  lea rax, [rip + .Llit_2]
   mov qword ptr [rbp-56], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-64], rax

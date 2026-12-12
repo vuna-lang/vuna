@@ -37,17 +37,44 @@
   .quad 12
   .ascii "bi_neq_float"
 .Llit_11:
+  .quad 36
+  .ascii "Vunac.Elab.BuiltinEnv.indexOfNameGo\000"
+.Llit_12:
+  .quad 35
+  .ascii "Vunac.Elab.BuiltinEnv.ityToTermEnv\000"
+.Llit_13:
   .quad 0
   .ascii ""
-.Llit_12:
-  .quad 1
-  .ascii "_"
-.Llit_13:
-  .quad 1
-  .ascii "a"
 .Llit_14:
   .quad 1
+  .ascii "_"
+.Llit_15:
+  .quad 41
+  .ascii "Vunac.Elab.BuiltinEnv.builtinTypeGlobals\000"
+.Llit_16:
+  .quad 42
+  .ascii "Vunac.Elab.BuiltinEnv.builtinValueGlobals\000"
+.Llit_17:
+  .quad 43
+  .ascii "Vunac.Elab.BuiltinEnv.internalValueGlobals\000"
+.Llit_18:
+  .quad 1
+  .ascii "a"
+.Llit_19:
+  .quad 1
   .ascii "b"
+.Llit_20:
+  .quad 38
+  .ascii "Vunac.Elab.BuiltinEnv.builtinEqTyName\000"
+.Llit_21:
+  .quad 39
+  .ascii "Vunac.Elab.BuiltinEnv.cmpBuiltinTyName\000"
+.Llit_22:
+  .quad 36
+  .ascii "Vunac.Elab.BuiltinEnv.prependParams\000"
+.Llit_23:
+  .quad 46
+  .ascii "Vunac.Elab.BuiltinEnv.classMethodProjectionGo\000"
 .section .text
 .globl vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_intTy
 vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_intTy:
@@ -445,7 +472,12 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_indexOfNameGo:
   lea rax, [rip + rt_zero_ctor]
   jmp .L25
   .L24:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_11]
+  add rdi, 8
+  mov rsi, [rbp-48]
+  mov rdx, [rbp-40]
+  mov qword ptr [rbp-40], 0
+  call rt_trap_case
   .L25:
   .L21:
   mov rsp, rbp
@@ -456,13 +488,14 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_indexOfNameGo:
 .globl vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_ityToTermEnv
 vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_ityToTermEnv:
   push rbx
-  sub rsp, 8
+  push r12
   push rbp
   mov rbp, rsp
   sub rsp, 1888
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-1888], 0
   mov qword ptr [rbp-1264], 0
+  mov qword ptr [rbp-800], 0
   mov qword ptr [rbp-40], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
@@ -1065,8 +1098,8 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_ityToTermEnv:
   mov qword ptr [rbp-792], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-800], rax
-  cmp qword ptr [rbp-800], 1
+  mov r12, rax
+  cmp r12, 1
   jne .L53
   mov rdx, [rbp-792]
   mov qword ptr [rbp-792], 0
@@ -1078,7 +1111,7 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_ityToTermEnv:
   mov rax, [rbp-808]
   mov qword ptr [rbp-808], 0
   mov qword ptr [rbp-824], rax
-  lea rax, [rip + .Llit_11]
+  lea rax, [rip + .Llit_13]
   mov qword ptr [rbp-832], rax
   mov rax, 0
   mov qword ptr [rbp-840], rax
@@ -1135,7 +1168,7 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_ityToTermEnv:
   mov qword ptr [rbp-904], 0
   jmp .L54
   .L53:
-  cmp qword ptr [rbp-800], 0
+  test r12, r12
   jne .L55
   .L53x:
   mov rax, [rbp-784]
@@ -1153,7 +1186,12 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_ityToTermEnv:
   mov qword ptr [rbp-920], 0
   jmp .L56
   .L55:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_12]
+  add rdi, 8
+  mov rsi, r12
+  mov rdx, [rbp-792]
+  mov qword ptr [rbp-792], 0
+  call rt_trap_case
   .L56:
   .L54:
   jmp .L52
@@ -1253,7 +1291,7 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_ityToTermEnv:
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-1048], rax
-  lea rax, [rip + .Llit_12]
+  lea rax, [rip + .Llit_14]
   mov qword ptr [rbp-1056], rax
   mov rax, 0
   mov qword ptr [rbp-1064], rax
@@ -1269,7 +1307,7 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_ityToTermEnv:
   mov qword ptr [rbp-1040], 0
   call vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_ityToTermEnv
   mov qword ptr [rbp-1088], rax
-  lea rax, [rip + .Llit_12]
+  lea rax, [rip + .Llit_14]
   mov qword ptr [rbp-1096], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
@@ -1329,7 +1367,7 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_ityToTermEnv:
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-1160], rax
-  lea rax, [rip + .Llit_12]
+  lea rax, [rip + .Llit_14]
   mov qword ptr [rbp-1168], rax
   mov rax, 0
   mov qword ptr [rbp-1176], rax
@@ -1345,7 +1383,7 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_ityToTermEnv:
   mov qword ptr [rbp-1152], 0
   call vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_ityToTermEnv
   mov qword ptr [rbp-1200], rax
-  lea rax, [rip + .Llit_12]
+  lea rax, [rip + .Llit_14]
   mov qword ptr [rbp-1208], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
@@ -1881,7 +1919,12 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_ityToTermEnv:
   mov qword ptr [rbp-1880], 0
   jmp .L82
   .L81:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_12]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L82:
   .L80:
   .L78:
@@ -1910,7 +1953,7 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_ityToTermEnv:
   .L28:
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   ret
 .globl vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_typeCtorKindTerm
@@ -1938,7 +1981,7 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_typeCtorKindTerm:
   mov qword ptr [rbp-32], 0
   jmp .L85
   .L84:
-  lea rax, [rip + .Llit_12]
+  lea rax, [rip + .Llit_14]
   mov qword ptr [rbp-40], rax
   mov rax, 0
   mov qword ptr [rbp-48], rax
@@ -2233,11 +2276,11 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_compilerHelperGlobals:
   mov qword ptr [rbp-16], rax
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-24], rax
-  lea rax, [rip + .Llit_13]
+  lea rax, [rip + .Llit_18]
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + .Llit_14]
+  lea rax, [rip + .Llit_19]
   mov qword ptr [rbp-40], rax
-  lea rax, [rip + .Llit_13]
+  lea rax, [rip + .Llit_18]
   mov qword ptr [rbp-48], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -2247,7 +2290,7 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_compilerHelperGlobals:
   mov rax, [rbp-48]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-64], rdx
-  lea rax, [rip + .Llit_14]
+  lea rax, [rip + .Llit_19]
   mov qword ptr [rbp-72], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -2426,6 +2469,8 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_redeclareBannedName:
   ret
 .globl vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_builtinEqTyName
 vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_builtinEqTyName:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 192
@@ -2493,8 +2538,8 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_builtinEqTyName:
   mov qword ptr [rbp-128], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-136], rax
-  cmp qword ptr [rbp-136], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L101
   mov rdx, [rbp-128]
   mov rax, [rdx+8]
@@ -2556,20 +2601,28 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_builtinEqTyName:
   .L104:
   jmp .L102
   .L101:
-  cmp qword ptr [rbp-136], 0
+  test rbx, rbx
   jne .L109
   .L101x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L110
   .L109:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_20]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-128]
+  call rt_trap_case
   .L110:
   .L102:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_cmpBuiltinTyName
 vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_cmpBuiltinTyName:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -2637,8 +2690,8 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_cmpBuiltinTyName:
   mov qword ptr [rbp-128], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-136], rax
-  cmp qword ptr [rbp-136], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L118
   mov rdx, [rbp-128]
   mov rax, [rdx+8]
@@ -2664,25 +2717,34 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_cmpBuiltinTyName:
   .L121:
   jmp .L119
   .L118:
-  cmp qword ptr [rbp-136], 0
+  test rbx, rbx
   jne .L122
   .L118x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L123
   .L122:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_21]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-128]
+  call rt_trap_case
   .L123:
   .L119:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_prependParams
 vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_prependParams:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 128
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-128], 0
+  mov qword ptr [rbp-40], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .L124:
@@ -2691,8 +2753,8 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_prependParams:
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L125
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
@@ -2749,18 +2811,25 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_prependParams:
   mov qword ptr [rbp-120], 0
   jmp .L126
   .L125:
-  cmp qword ptr [rbp-40], 0
+  test rbx, rbx
   jne .L127
   .L125x:
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
   jmp .L128
   .L127:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_22]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L128:
   .L126:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_classMethodProjectionGo
 vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_classMethodProjectionGo:
@@ -2856,7 +2925,12 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_classMethodProjectionGo:
   mov qword ptr [rbp-32], 0
   jmp .L135
   .L134:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_23]
+  add rdi, 8
+  mov rsi, [rbp-48]
+  mov rdx, [rbp-40]
+  mov qword ptr [rbp-40], 0
+  call rt_trap_case
   .L135:
   .L131:
   mov rsp, rbp

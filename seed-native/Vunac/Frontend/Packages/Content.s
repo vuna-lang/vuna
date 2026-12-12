@@ -22,26 +22,44 @@
   .quad 1
   .ascii "/"
 .Llit_6:
+  .quad 45
+  .ascii "Vunac.Frontend.Packages.Content.collectNames\000"
+.Llit_7:
   .quad 1
   .ascii "."
-.Llit_7:
+.Llit_8:
   .quad 2
   .ascii ".."
-.Llit_8:
+.Llit_9:
   .quad 5
   .ascii ".vuna"
-.Llit_9:
+.Llit_10:
+  .quad 48
+  .ascii "Vunac.Frontend.Packages.Content.packageFilesEff\000"
+.Llit_11:
   .quad 3
   .ascii "lib"
-.Llit_10:
+.Llit_12:
   .quad 3
   .ascii "app"
-.Llit_11:
+.Llit_13:
   .quad 5
   .ascii "tests"
-.Llit_12:
+.Llit_14:
+  .quad 46
+  .ascii "Vunac.Frontend.Packages.Content.packageNameOf\000"
+.Llit_15:
+  .quad 42
+  .ascii "Vunac.Frontend.Packages.Content.exportsOf\000"
+.Llit_16:
+  .quad 41
+  .ascii "Vunac.Frontend.Packages.Content.depKeyOf\000"
+.Llit_17:
   .quad 4
   .ascii "path"
+.Llit_18:
+  .quad 49
+  .ascii "Vunac.Frontend.Packages.Content.packageSourceEff\000"
 .section .text
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_skipSourceDir
 vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_skipSourceDir:
@@ -1784,10 +1802,13 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_collectNames_lam85:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_collectNames_lam79
 vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_collectNames_lam79:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 96
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-40], 0
   mov qword ptr [rbp-24], 0
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
@@ -1795,8 +1816,8 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_collectNames_lam79:
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L80
   mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
@@ -1815,7 +1836,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_collectNames_lam79:
   mov qword ptr [rbp-56], 0
   jmp .L81
   .L80:
-  cmp qword ptr [rbp-40], 0
+  test rbx, rbx
   jne .L83
   mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
@@ -1851,11 +1872,18 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_collectNames_lam79:
   mov qword ptr [rbp-96], 0
   jmp .L84
   .L83:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_6]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L84:
   .L81:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_collectNames_lam87
 vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_collectNames_lam87:
@@ -1986,11 +2014,14 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_collectNames_lam86:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_collectNames_lam73
 vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_collectNames_lam73:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 144
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-144], 0
+  mov qword ptr [rbp-80], 0
   mov qword ptr [rbp-64], 0
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
@@ -2008,8 +2039,8 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_collectNames_lam73:
   mov qword ptr [rbp-72], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-80], rax
-  cmp qword ptr [rbp-80], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L74
   mov rdx, [rbp-72]
   mov qword ptr [rbp-72], 0
@@ -2028,7 +2059,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_collectNames_lam73:
   mov qword ptr [rbp-96], 0
   jmp .L75
   .L74:
-  cmp qword ptr [rbp-80], 0
+  test rbx, rbx
   jne .L77
   mov rdx, [rbp-72]
   mov qword ptr [rbp-72], 0
@@ -2079,11 +2110,18 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_collectNames_lam73:
   mov qword ptr [rbp-136], 0
   jmp .L78
   .L77:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_6]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-72]
+  mov qword ptr [rbp-72], 0
+  call rt_trap_case
   .L78:
   .L75:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_collectNames_lam93
 vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_collectNames_lam93:
@@ -2252,15 +2290,16 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_collectNames_lam100:
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_collectNames
 vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_collectNames:
   push rbx
-  sub rsp, 8
+  push r12
   push rbp
   mov rbp, rsp
   sub rsp, 144
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-72], 0
   mov qword ptr [rbp-32], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
-  mov rbx, rdx
+  mov r12, rdx
   mov qword ptr [rbp-40], rcx
   mov qword ptr [rbp-48], r8
   mov qword ptr [rbp-56], r9
@@ -2270,8 +2309,8 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_collectNames:
   mov qword ptr [rbp-64], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-72], rax
-  cmp qword ptr [rbp-72], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L68
   mov rdx, [rbp-64]
   mov rax, [rdx+8]
@@ -2279,7 +2318,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_collectNames:
   mov qword ptr [rbp-64], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-88], rax
-  test rbx, rbx
+  test r12, r12
   jg .L70
   lea rax, [rip + .Llit_3]
   mov qword ptr [rbp-96], rax
@@ -2302,7 +2341,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_collectNames:
   .L70:
   mov rdi, [rbp-16]
   mov rsi, [rbp-24]
-  mov rdx, rbx
+  mov rdx, r12
   mov rcx, [rbp-40]
   mov r8, [rbp-48]
   mov r9, [rbp-80]
@@ -2329,7 +2368,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_collectNames:
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov qword ptr [rdx+24], rax
-  mov qword ptr [rdx+32], rbx
+  mov qword ptr [rdx+32], r12
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
   mov qword ptr [rdx+40], rax
@@ -2362,18 +2401,23 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_collectNames:
   .L71:
   jmp .L69
   .L68:
-  cmp qword ptr [rbp-72], 0
+  test rbx, rbx
   jne .L98
   .L68x:
   lea rax, [rip + vuna_static_vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_collectNames_lam100_2]
   jmp .L99
   .L98:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_6]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-64]
+  mov qword ptr [rbp-64], 0
+  call rt_trap_case
   .L99:
   .L69:
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_walkName_lam104
@@ -2926,7 +2970,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_walkName_lam119:
   .L123:
   jmp .L121
   .L120:
-  lea rax, [rip + .Llit_8]
+  lea rax, [rip + .Llit_9]
   mov qword ptr [rbp-144], rax
   mov rax, [rbp-48]
   mov qword ptr [rbp-48], 0
@@ -3147,7 +3191,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_walkName:
   .L102:
   mov rax, [rbp-56]
   mov qword ptr [rbp-88], rax
-  lea rax, [rip + .Llit_6]
+  lea rax, [rip + .Llit_7]
   mov qword ptr [rbp-96], rax
   mov rdi, [rbp-88]
   mov qword ptr [rbp-88], 0
@@ -3161,7 +3205,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_walkName:
   .L105:
   mov rax, [rbp-56]
   mov qword ptr [rbp-104], rax
-  lea rax, [rip + .Llit_7]
+  lea rax, [rip + .Llit_8]
   mov qword ptr [rbp-112], rax
   mov rdi, [rbp-104]
   mov qword ptr [rbp-104], 0
@@ -3491,11 +3535,14 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageFilesEff_lam166:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageFilesEff_lam160
 vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageFilesEff_lam160:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 160
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-160], 0
+  mov qword ptr [rbp-56], 0
   mov qword ptr [rbp-40], 0
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
@@ -3507,8 +3554,8 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageFilesEff_lam160:
   mov qword ptr [rbp-48], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-56], rax
-  cmp qword ptr [rbp-56], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L161
   mov rdx, [rbp-48]
   mov rax, [rdx+8]
@@ -3524,7 +3571,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageFilesEff_lam160:
   mov rax, rdx
   jmp .L162
   .L161:
-  cmp qword ptr [rbp-56], 0
+  test rbx, rbx
   jne .L164
   mov rdx, [rbp-48]
   mov rax, [rdx+8]
@@ -3568,11 +3615,17 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageFilesEff_lam160:
   mov rax, rdx
   jmp .L165
   .L164:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_10]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-48]
+  call rt_trap_case
   .L165:
   .L162:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageFilesEff_lam168
 vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageFilesEff_lam168:
@@ -3686,11 +3739,14 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageFilesEff_lam167:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageFilesEff_lam154
 vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageFilesEff_lam154:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 176
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-176], 0
+  mov qword ptr [rbp-72], 0
   mov qword ptr [rbp-56], 0
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
@@ -3706,8 +3762,8 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageFilesEff_lam154:
   mov qword ptr [rbp-64], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-72], rax
-  cmp qword ptr [rbp-72], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L155
   mov rdx, [rbp-64]
   mov rax, [rdx+8]
@@ -3723,7 +3779,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageFilesEff_lam154:
   mov rax, rdx
   jmp .L156
   .L155:
-  cmp qword ptr [rbp-72], 0
+  test rbx, rbx
   jne .L158
   mov rdx, [rbp-64]
   mov rax, [rdx+8]
@@ -3736,7 +3792,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageFilesEff_lam154:
   mov qword ptr [rbp-120], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-128], rax
-  lea rax, [rip + .Llit_11]
+  lea rax, [rip + .Llit_13]
   mov qword ptr [rbp-136], rax
   mov rdi, [rbp-104]
   mov rsi, [rbp-112]
@@ -3779,11 +3835,17 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageFilesEff_lam154:
   mov rax, rdx
   jmp .L159
   .L158:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_10]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-64]
+  call rt_trap_case
   .L159:
   .L156:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageFilesEff_lam174
 vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageFilesEff_lam174:
@@ -3897,10 +3959,13 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageFilesEff_lam173:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageFilesEff_lam148
 vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageFilesEff_lam148:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 160
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-64], 0
   mov qword ptr [rbp-48], 0
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
@@ -3914,8 +3979,8 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageFilesEff_lam148:
   mov qword ptr [rbp-56], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-64], rax
-  cmp qword ptr [rbp-64], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L149
   mov rdx, [rbp-56]
   mov rax, [rdx+8]
@@ -3931,7 +3996,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageFilesEff_lam148:
   mov rax, rdx
   jmp .L150
   .L149:
-  cmp qword ptr [rbp-64], 0
+  test rbx, rbx
   jne .L152
   mov rdx, [rbp-56]
   mov rax, [rdx+8]
@@ -3944,7 +4009,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageFilesEff_lam148:
   mov qword ptr [rbp-112], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-120], rax
-  lea rax, [rip + .Llit_10]
+  lea rax, [rip + .Llit_12]
   mov qword ptr [rbp-128], rax
   mov rdi, [rbp-96]
   mov rsi, [rbp-104]
@@ -3989,11 +4054,17 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageFilesEff_lam148:
   mov rax, rdx
   jmp .L153
   .L152:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_10]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-56]
+  call rt_trap_case
   .L153:
   .L150:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageFilesEff_lam180
 vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageFilesEff_lam180:
@@ -4126,7 +4197,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageFilesEff_lam147:
   mov qword ptr [rbp-64], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-72], rax
-  lea rax, [rip + .Llit_9]
+  lea rax, [rip + .Llit_11]
   mov qword ptr [rbp-80], rax
   mov rdi, [rbp-48]
   mov rsi, [rbp-56]
@@ -4664,6 +4735,8 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageFilesEff:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageNameOf
 vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageNameOf:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -4676,28 +4749,35 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageNameOf:
   mov rax, [rdx]
   mov qword ptr [rbp-32], rax
   mov rdx, rax
-  mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 0
+  mov rbx, [rdx]
+  test rbx, rbx
   jne .L204
   lea rax, [rip + .Llit_4]
   jmp .L205
   .L204:
-  cmp qword ptr [rbp-40], 1
+  cmp rbx, 1
   jne .L206
   .L204x:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   jmp .L207
   .L206:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_14]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-32]
+  call rt_trap_case
   .L207:
   .L205:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_exportsOf
 vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_exportsOf:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -4710,28 +4790,35 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_exportsOf:
   mov rax, [rdx+24]
   mov qword ptr [rbp-32], rax
   mov rdx, rax
-  mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 0
+  mov rbx, [rdx]
+  test rbx, rbx
   jne .L209
   lea rax, [rip + rt_zero_ctor]
   jmp .L210
   .L209:
-  cmp qword ptr [rbp-40], 1
+  cmp rbx, 1
   jne .L211
   .L209x:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   jmp .L212
   .L211:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_15]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-32]
+  call rt_trap_case
   .L212:
   .L210:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_depKeyOf
 vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_depKeyOf:
+  push rbx
+  push r12
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -4743,8 +4830,8 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_depKeyOf:
   mov qword ptr [rbp-24], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-32], rax
-  cmp qword ptr [rbp-32], 1
+  mov r12, rax
+  cmp r12, 1
   jne .L214
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
@@ -4753,21 +4840,20 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_depKeyOf:
   call vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_normalizeHash
   jmp .L215
   .L214:
-  cmp qword ptr [rbp-32], 0
+  test r12, r12
   jne .L216
   .L214x:
   mov rdi, [rbp-16]
   call vuna_Vunac_x46_Frontend_x46_Manifest_x46_depHashOf
   mov qword ptr [rbp-48], rax
   mov rdx, rax
-  mov rax, [rdx]
-  mov qword ptr [rbp-56], rax
-  cmp qword ptr [rbp-56], 0
+  mov rbx, [rdx]
+  test rbx, rbx
   jne .L218
-  lea rax, [rip + .Llit_12]
+  lea rax, [rip + .Llit_17]
   jmp .L219
   .L218:
-  cmp qword ptr [rbp-56], 1
+  cmp rbx, 1
   jne .L220
   .L218x:
   mov rdx, [rbp-48]
@@ -4777,12 +4863,20 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_depKeyOf:
   call vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_normalizeHash
   jmp .L221
   .L220:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_16]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-48]
+  call rt_trap_case
   .L221:
   .L219:
   jmp .L217
   .L216:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_16]
+  add rdi, 8
+  mov rsi, r12
+  mov rdx, [rbp-24]
+  call rt_trap_case
   .L217:
   .L215:
   mov qword ptr [rbp-72], rax
@@ -4802,6 +4896,8 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_depKeyOf:
   mov rax, rdx
   mov rsp, rbp
   pop rbp
+  pop r12
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageSourceEff_lam226
 vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageSourceEff_lam226:
@@ -4872,10 +4968,13 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageSourceEff_lam229:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageSourceEff_lam223
 vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageSourceEff_lam223:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 160
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-40], 0
   mov qword ptr [rbp-24], 0
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
@@ -4883,8 +4982,8 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageSourceEff_lam223:
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L224
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
@@ -4900,7 +4999,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageSourceEff_lam223:
   mov rax, rdx
   jmp .L225
   .L224:
-  cmp qword ptr [rbp-40], 0
+  test rbx, rbx
   jne .L227
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
@@ -4961,11 +5060,17 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageSourceEff_lam223:
   mov rax, rdx
   jmp .L228
   .L227:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_18]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-32]
+  call rt_trap_case
   .L228:
   .L225:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageSourceEff_lam231
 vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageSourceEff_lam231:
