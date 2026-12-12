@@ -35,8 +35,8 @@ vuna_Base_x46_Class_x46_Enumerate_x46_allValues:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9459
-vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9459:
+.globl vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9470
+vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9470:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -71,8 +71,30 @@ vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9459:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9479
-vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9479:
+.globl vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9473
+vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9473:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 32
+  mov qword ptr [rbp-8], 0
+  lea rax, [rip + rt_zero_ctor]
+  mov qword ptr [rbp-16], rax
+  lea rax, [rip + rt_zero_ctor]
+  mov qword ptr [rbp-24], rax
+  call rt_alloc32
+  mov qword ptr [rbp-32], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-16]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-24]
+  mov qword ptr [rdx+16], rax
+  mov rax, rdx
+  mov rsp, rbp
+  pop rbp
+  ret
+.globl vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9493
+vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9493:
   push rbp
   mov rbp, rsp
   sub rsp, 6496
@@ -2921,8 +2943,8 @@ vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9479:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9480
-vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9480:
+.globl vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9494
+vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9494:
   push rbp
   mov rbp, rsp
   sub rsp, 224
@@ -3027,8 +3049,8 @@ vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9480:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9502
-vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9502:
+.globl vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9515
+vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9515:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -3077,8 +3099,8 @@ vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9502:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9503
-vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9503:
+.globl vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9516
+vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9516:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -3113,8 +3135,8 @@ vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9503:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9504
-vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9504:
+.globl vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9517
+vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9517:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -3149,8 +3171,8 @@ vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9504:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9505
-vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9505:
+.globl vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9518
+vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9518:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -3180,112 +3202,6 @@ vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9505:
   mov rax, [rbp-16]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-56]
-  mov qword ptr [rdx+16], rax
-  mov rax, rdx
-  mov rsp, rbp
-  pop rbp
-  ret
-.globl vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9506
-vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9506:
-  push rbp
-  mov rbp, rsp
-  sub rsp, 224
-  mov qword ptr [rbp-8], 0
-  lea rax, [rip + rt_zero_ctor]
-  mov qword ptr [rbp-16], rax
-  call rt_alloc16
-  mov qword ptr [rbp-24], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 1
-  mov qword ptr [rbp-32], rdx
-  call rt_alloc16
-  mov qword ptr [rbp-40], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 2
-  mov qword ptr [rbp-48], rdx
-  call rt_alloc16
-  mov qword ptr [rbp-56], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 3
-  mov qword ptr [rbp-64], rdx
-  call rt_alloc16
-  mov qword ptr [rbp-72], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 4
-  mov qword ptr [rbp-80], rdx
-  call rt_alloc16
-  mov qword ptr [rbp-88], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 5
-  mov qword ptr [rbp-96], rdx
-  call rt_alloc16
-  mov qword ptr [rbp-104], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 6
-  mov qword ptr [rbp-112], rdx
-  lea rax, [rip + rt_zero_ctor]
-  mov qword ptr [rbp-120], rax
-  call rt_alloc32
-  mov qword ptr [rbp-128], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 1
-  mov rax, [rbp-112]
-  mov qword ptr [rdx+8], rax
-  mov rax, [rbp-120]
-  mov qword ptr [rdx+16], rax
-  mov qword ptr [rbp-136], rdx
-  call rt_alloc32
-  mov qword ptr [rbp-144], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 1
-  mov rax, [rbp-96]
-  mov qword ptr [rdx+8], rax
-  mov rax, [rbp-136]
-  mov qword ptr [rdx+16], rax
-  mov qword ptr [rbp-152], rdx
-  call rt_alloc32
-  mov qword ptr [rbp-160], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 1
-  mov rax, [rbp-80]
-  mov qword ptr [rdx+8], rax
-  mov rax, [rbp-152]
-  mov qword ptr [rdx+16], rax
-  mov qword ptr [rbp-168], rdx
-  call rt_alloc32
-  mov qword ptr [rbp-176], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 1
-  mov rax, [rbp-64]
-  mov qword ptr [rdx+8], rax
-  mov rax, [rbp-168]
-  mov qword ptr [rdx+16], rax
-  mov qword ptr [rbp-184], rdx
-  call rt_alloc32
-  mov qword ptr [rbp-192], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 1
-  mov rax, [rbp-48]
-  mov qword ptr [rdx+8], rax
-  mov rax, [rbp-184]
-  mov qword ptr [rdx+16], rax
-  mov qword ptr [rbp-200], rdx
-  call rt_alloc32
-  mov qword ptr [rbp-208], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 1
-  mov rax, [rbp-32]
-  mov qword ptr [rdx+8], rax
-  mov rax, [rbp-200]
-  mov qword ptr [rdx+16], rax
-  mov qword ptr [rbp-216], rdx
-  call rt_alloc32
-  mov qword ptr [rbp-224], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 1
-  mov rax, [rbp-16]
-  mov qword ptr [rdx+8], rax
-  mov rax, [rbp-216]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov rsp, rbp
