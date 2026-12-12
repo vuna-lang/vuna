@@ -155,6 +155,9 @@ export record TreeMap k v where
   -- | 键值对个数（`size` 的 O(1) 来源）。
   treeMapCount : Int
 
+-- | 度量：映射的条目数（计数字段），不是树高。
+metric TreeMap = field treeMapCount
+
 -- | 空映射。
 export empty : TreeMap k v
 empty = TreeMap Leaf 0
