@@ -335,9 +335,9 @@ baseEntries =
       "Base.Data.List.concatMap"
       [callbackFormal 0, listFormal 1]
       (CtCallback 0)
-      (CtBound (var 1 Elem))
+      (CtBound (named "out" Elem))
       Nothing
-      "每个元素一次回调；分配按输入元素数上界，实际随各段长度"
+      "每个元素一次回调；out = 所有段长之和"
       "packages/base/lib/Base/Data/List.vuna",
     cachedEntry
       "Base.Data.List.mem"
@@ -390,10 +390,10 @@ baseEntries =
     cachedEntry
       "Base.Data.List.range"
       [countFormal 0, countFormal 1]
-      (CtBound (var 0 Units))
-      (CtBound (var 0 Units))
+      (CtBound (named "len" Elem))
+      (CtBound (named "len" Elem))
       Nothing
-      "长度 = to - from，逐元素构造 cons"
+      "len = to - from，逐元素构造 cons"
       "packages/base/lib/Base/Data/List.vuna",
     cachedEntry
       "Base.Data.List.mapMaybe"
@@ -422,10 +422,10 @@ baseEntries =
     cachedEntry
       "Base.Data.String.join"
       [listFormal 1]
-      (CtBound (var 1 Elem))
-      (CtBound (var 1 Elem))
+      (CtBound (named "bytes" Bytes))
+      (CtBound (named "bytes" Bytes))
       Nothing
-      "元素数 n；各段字节数另行计入输出长度"
+      "bytes = 输出字节数（含分隔符），一次拼接"
       "packages/base/lib/Base/Data/String.vuna",
     cachedEntry
       "Base.Data.String.lines"
