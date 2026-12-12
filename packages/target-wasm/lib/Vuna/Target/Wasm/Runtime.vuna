@@ -2304,21 +2304,25 @@ logConstStrings =
     "\"}\n"
   ]
 
+-- | 按名字查日志固定串的 `(offset, len)`。
 logLookup : List (String, Int, Int) -> String -> (Int, Int)
 logLookup [] _ = (0, 0)
 logLookup ((k, o, l) :: rest) name = if k == name then (o, l) else logLookup rest name
 
+-- | 生成「把日志固定串放进 `$d0`」的指令。
 rtLogStr : RtConsts -> String -> List Instr
 rtLogStr c name =
   let
     p = logLookup c.rtcLogTexts name
   in mkString (firstOf p) (secondOf p)
 
+-- | 生成「`$a` 等于某个级别名就返回阈值」的指令。
 logEqCheck : RtConsts -> String -> Int -> List Instr
 logEqCheck c name value =
   cat
     [[ILocalGet "$a"], rtLogStr c name, [ICall "$rt_log_eq_ci", IIf "" [IConstI32 value, IReturn] [INop]]]
 
+-- | JSON 转义的两字节写入（`\` + 字符）。
 logTwoByte : Int -> Int -> List Instr
 logTwoByte a b =
   [
@@ -2338,6 +2342,7 @@ logTwoByte a b =
     ILocalSet "$j"
   ]
 
+-- | 把一段指令的结果拼到 `$line` 末尾。
 logStep : List Instr -> List Instr
 logStep arg = append (append [ILocalGet "$line"] arg) [ICall "$rt_strConcat", ILocalSet "$line"]
 
@@ -2549,6 +2554,7 @@ rtLogEmit c =
         [[ILocalGet "$p0", ILocalGet "$p1", ICall "$rt_log_gate", IPlain "i32.eqz", IIf "" [IConstI64 0, IStructNew "$int", IReturn] [INop], ICall "$rt_log_sink", ILocalSet "$fd", ICall "$rt_timeUs", ILocalSet "$ts", IGlobalGet "$g_logFormat", IConstI32 2, IBinop "i32.eq", IIf "" jsonBody textBody, ILocalGet "$fd", ILocalGet "$line", IConstI32 0, ICall "$rt_write", IConstI64 0, IStructNew "$int"]]
   in rtFunc "$rt_log_emit" params [WvAnyRef] locals body
 
+-- | `log@on(level, scope)`：门控结果转成 i31 Bool。
 rtLogOn : WatFunc
 rtLogOn =
   rtFunc
@@ -2561,6 +2567,7 @@ rtLogOn =
 -- ---------------------------------------------------------------
 -- 已实现函数清单（固定顺序）
 -- ---------------------------------------------------------------
+-- | 运行时函数表（固定顺序；wasm 不按可达性裁剪）。
 export rtFunctions : RtConsts -> List WatFunc
 rtFunctions c =
   [

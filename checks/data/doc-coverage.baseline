@@ -19,8 +19,8 @@ vunac-elab	1694
 vunac-frontend	893
 vunac-loader	335
 vunac-lowering	270
-vunac-native	1137
-vunac-driver	556
+vunac-native	1135
+vunac-driver	554
 compiler-base	231
 dev	13
 fmt	32

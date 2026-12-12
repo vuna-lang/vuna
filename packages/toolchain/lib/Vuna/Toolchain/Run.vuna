@@ -442,9 +442,11 @@ wasmGuestEnvKeys =
     "VUNA_OBS_INTERVAL"
   ]
 
+-- | 组装 runner 的 `--env K=V` 参数（空值跳过）。
 wasmEnvArgs : Member n EnvOp r => Eff r (List String)
 wasmEnvArgs = wasmEnvArgsGo wasmGuestEnvKeys []
 
+-- | `wasmEnvArgs` 的累加器。
 wasmEnvArgsGo : Member n EnvOp r => List String -> List String -> Eff r (List String)
 wasmEnvArgsGo [] acc = pure (reverse acc)
 wasmEnvArgsGo (k :: rest) acc =
