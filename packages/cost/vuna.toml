@@ -18,6 +18,7 @@ modules = [
   "Vuna.Cost.Bound",
   "Vuna.Cost.Size",
   "Vuna.Cost.Solve",
+  "Vuna.Cost.Analyze",
   "Vuna.Cost.Plugin",
   "Vuna.Cost.Spec",
   "Vuna.Cost.Table",

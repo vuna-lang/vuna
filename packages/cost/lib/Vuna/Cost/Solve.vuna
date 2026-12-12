@@ -26,8 +26,8 @@ export data SizeChange(..) : Type where
   ChangeSub : Int -> SizeChange
   -- | 语法上的 `n → n / 2`。
   ChangeHalf : SizeChange
-  -- | 累积器：`|acc| → |acc| + g`。
-  ChangeAcc : Size -> SizeChange
+  -- | 累积器：第 `i` 个形参 `|acc| → |acc| + g`。
+  ChangeAcc : Int -> Size -> SizeChange
   -- | 证不出关系。
   ChangeUnknown : SizeChange
 
@@ -275,7 +275,7 @@ hasAcc : List SizeChange -> Bool
 hasAcc [] = False
 hasAcc (c :: rest) =
   case c of
-    ChangeAcc _ => True
+    ChangeAcc _ _ => True
     _ => hasAcc rest
 
 -- | 内部：是否有证不出关系的调用。
@@ -286,12 +286,20 @@ hasUnknown (c :: rest) =
     ChangeUnknown => True
     _ => hasUnknown rest
 
+-- | 内部：累积器的形参下标。
+accFormalOf : List SizeChange -> Maybe Int
+accFormalOf [] = Nothing
+accFormalOf (c :: rest) =
+  case c of
+    ChangeAcc i _ => Just i
+    _ => accFormalOf rest
+
 -- | 内部：累积器单轮增长量。
 accGrowth : List SizeChange -> Maybe Size
 accGrowth [] = Nothing
 accGrowth (c :: rest) =
   case c of
-    ChangeAcc g => Just g
+    ChangeAcc _ g => Just g
     _ => accGrowth rest
 
 -- | 内部：增长量是否为零（不增长的「累积器」不是累积器）。
@@ -357,10 +365,38 @@ solveAccumulator rec calls =
         case growth of
           SzUnknown _ => GaveUp "accumulator-unbounded"
           _ =>
-            let
-              base = withCallCost rec.recBase calls
-              g = sizeToBound growth
-            in Solved (mul nBound (sumBound base (mul nBound g)))
+            case accFormalOf (map callChange calls) of
+              Nothing => GaveUp "accumulator-unbounded"
+              Just idx =>
+                let
+                  g = sizeToBound growth
+                  base0 = withCallCost rec.recBase calls
+                  baseSub = substituteParam idx (mul nBound g) base0
+                in if eqUpToConst baseSub base0 then Solved (mul nBound base0) else Solved (mul nBound (sumBound baseSub (mul nBound g)))
+
+-- | 内部：把 `Param i` 替换成给定界（只支持单单项式，复杂界给 ⊤）。
+substituteParam : Int -> Bound -> Bound -> Bound
+substituteParam i replacement bound =
+  case (normalize replacement, normalize bound) of
+    (Monos [Mono [SymPower sym e l]], Monos monos) =>
+      normalize (Monos (map (substMono i sym e l) monos))
+    (Monos [], _) => bound
+    _ => Top
+
+-- | 内部：单项式里的 `Param i` 替换。
+substMono : Int -> Symbol -> Int -> Int -> Mono -> Mono
+substMono i sym e l (Mono powers) = Mono (concatMap (substPower i sym e l) powers)
+
+-- | 内部：幂次里的 `Param i` 替换。
+substPower : Int -> Symbol -> Int -> Int -> SymPower -> List SymPower
+substPower i sym e l power =
+  case power.powerSymbol.symbolOrigin of
+    Param j =>
+      if j == i then
+        [SymPower sym (e * power.powerExponent) (l * power.powerExponent + power.powerLog)]
+      else
+        [power]
+    _ => [power]
 
 -- | 内部：调用点的非递归代价并入每层代价 `a`。
 withCallCost : Bound -> List Call -> Bound

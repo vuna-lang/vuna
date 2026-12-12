@@ -1,0 +1,105 @@
+-- | 源码级代价分析：列表递归、累积器、树遍历与 HOF 回调。
+-- | @cost fast
+-- | @area cost
+module Analyze where
+
+import Base
+import Vunac.Base.Check
+import Vunac.Base.Diagnostic
+import Vunac.Base.Loc
+import Vunac.Frontend.Ast
+import Vunac.Frontend.Parser
+import Vuna.Cost.Analyze
+import Vuna.Cost.Bound
+import Vuna.Cost.Size
+import Vuna.Cost.Solve
+import Vuna.Cost.Table
+import Test.Case
+import Test.Env
+import Test.Expect
+
+parseDecls : String -> Check (List Decl)
+parseDecls source =
+  case parseSource "AnalyzeFixture.vuna" source of
+    ErrC e => ErrC e
+    OkC sf => OkC sf.sourceFileDecls
+
+oneResult : List Analysis -> String
+oneResult [] = "<none>"
+oneResult (a :: _) = renderSolve a.analysisResult
+
+appendSource : String
+appendSource =
+  "append : List Int -> List Int -> List Int\nappend [] ys = ys\nappend (x :: xs) ys = x :: append xs ys\n"
+
+-- | @name analyze/append
+export case_analyze_append : Test.Case.TestFn
+case_analyze_append =
+  case parseDecls appendSource of
+    ErrC e => check (expectTrue "parse" False (diagText e))
+    OkC decls => check (expectEq "append" "O(n)" (oneResult (analyzeDecls decls ["append"])))
+
+lengthSource : String
+lengthSource =
+  "length : List Int -> Int\nlength xs = lengthInt xs\n\nlengthInt : List Int -> Int\nlengthInt [] = 0\nlengthInt (x :: xs) = 1 + lengthInt xs\n"
+
+-- | @name analyze/length
+export case_analyze_length : Test.Case.TestFn
+case_analyze_length =
+  case parseDecls lengthSource of
+    ErrC e => check (expectTrue "parse" False (diagText e))
+    OkC decls => check (expectEq "length" "O(n)" (oneResult (analyzeDecls decls ["length"])))
+
+accumulatorSource : String
+accumulatorSource =
+  "go : List Int -> List Int -> List Int\ngo [] acc = acc\ngo (d :: rest) acc = go rest (append acc (d :: []))\n"
+
+-- | @name analyze/accumulator
+export case_analyze_accumulator : Test.Case.TestFn
+case_analyze_accumulator =
+  case parseDecls accumulatorSource of
+    ErrC e => check (expectTrue "parse" False (diagText e))
+    OkC decls => check (expectEq "accumulator" "O(n^2)" (oneResult (analyzeDecls decls ["go"])))
+
+treeSource : String
+treeSource =
+  "data Tree = Leaf | Node Tree Tree\n\nsumTree : Tree -> Int\nsumTree Leaf = 0\nsumTree (Node l r) = sumTree l + sumTree r\n"
+
+-- | @name analyze/tree-traversal
+export case_analyze_tree_traversal : Test.Case.TestFn
+case_analyze_tree_traversal =
+  case parseDecls treeSource of
+    ErrC e => check (expectTrue "parse" False (diagText e))
+    OkC decls =>
+      check (expectEq "tree-traversal" "O(n)" (oneResult (analyzeDecls decls ["sumTree"])))
+
+treeScanSource : String
+treeScanSource =
+  "data Tree = Leaf | Node Tree Tree\n\ncountNodes : Tree -> Int\ncountNodes Leaf = 0\ncountNodes (Node l r) = 1 + countNodes l + countNodes r\n\nscanTree : Tree -> Int\nscanTree Leaf = 0\nscanTree (Node l r) = countNodes (Node l r) + scanTree l + scanTree r\n"
+
+-- | @name analyze/tree-scan
+export case_analyze_tree_scan : Test.Case.TestFn
+case_analyze_tree_scan =
+  case parseDecls treeScanSource of
+    ErrC e => check (expectTrue "parse" False (diagText e))
+    OkC decls => check (expectEq "tree-scan" "O(n^2)" (oneResult (analyzeDecls decls ["scanTree"])))
+
+-- | @name analyze/map-call-site
+export case_analyze_map_call_site : Test.Case.TestFn
+case_analyze_map_call_site =
+  let
+    env = AnalyzeEnv (defTableOf []) [] baseEntries [] (bindSize "xs" (szParam 0) emptySizeEnv) 16
+    constantCallback =
+      EApp
+        (EVar "map" noNodeRef)
+        [ELam [("x", spanEmpty)] (EApp (EVar "+" noNodeRef) [EVar "x" noNodeRef, EInt 1 noNodeRef] noNodeRef) noNodeRef, EVar "xs" noNodeRef]
+        noNodeRef
+    linearCallback =
+      EApp
+        (EVar "map" noNodeRef)
+        [ELam [("x", spanEmpty)] (EApp (EVar "length" noNodeRef) [EVar "xs" noNodeRef] noNodeRef) noNodeRef, EVar "xs" noNodeRef]
+        noNodeRef
+  in do
+    check
+      (expectEq "map-constant" "O(n)" (render (costTermBound (costOfExpr env constantCallback))))
+    check (expectEq "map-linear" "O(n^2)" (render (costTermBound (costOfExpr env linearCallback))))
