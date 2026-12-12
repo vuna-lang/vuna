@@ -28,10 +28,14 @@ ABI、栈帧与优化 pass 见 [native.md](native.md)；IR 契约见 [../compile
   新段，越界 trap OOM）；`alloc_fast` 是同一语义的叶子快入口；16 / 32 字节尺寸类由 `alloc16`
   / `alloc32` 两个**共享叶子**服务（检查 / 空闲链 / bump 只发射一次，分配点只留一条 `call`）；
   `alloc_leaf`（字符串 / Float）在块头上打 `leaf` 标志。分配后 codegen 会把尺寸类末尾那几个
-  不属于本对象的槽位清 0（见下文 GC）。`trap_impossible` 是 case 无匹配臂时的兜底 trap：
-  报告定义名、变体 tag、scrutinee 指针与块头（指针在堆内时）、线程 / PC / 栈帧，以及 GC 的
-  running / phase / 最近一次回收模式 / worker 数 / live / mapped / 段数；逐行 `write` 到 stderr
-  后 `exit_group(2)`。报告与 `gc.bad` 字段见「GC」一节末尾。
+  不属于本对象的槽位清 0（见下文 GC）。所有 native 运行时失败都走同一个 `trap_report`：
+`kind`（闭合 `TrapKind`）+ `site`（定义名 / 子系统）+ 至多三个字段；报告首行是 kind 对应的
+错误文本，随后是 `site`、字段、`thread / pc / rsp / rbp`、GC 快照、`gc.bad` 与最多 8 帧
+trace，最后 `exit_group(2)`。新增一种 trap 必须补 `TrapKind`、head/fields 分支与 golden；
+case 无匹配臂（`TrapImpossible`）报定义名、tag、scrutinee 指针与块头（指针在堆内时）；
+OOM / 内存预算报 live / limit / requested；除零报 lhs / rhs；数组越界报 index / length / array；
+未处理 perform 报 effect_key / effect_name；线程 trap 报 limit / live 或 thread / state；
+路径 / 递归报 len / cap 或 path / stack_left。
 - 效应叶子：`@vuna@prim_mrefNew` / `_mrefRead` / `_mrefWrite`（`@vuna@Cell`，单槽对象）、
   `@vuna@prim_eff_print` / `_eprint`（写 fd 后返回字节数）、`@vuna@prim_eff_exit`；预装宿主
   handler 用到的 `@vuna@host@*` / `@vuna@prim_eff_*_host` 名字映射到同一批叶子。
@@ -224,7 +228,7 @@ codegen**（同一 IR 的产物逐字节确定）。判定只看已发射的指�
   `kind / wid / header / blk / seg / class` 记进 `rt_gc_bad_head`；`GC_CHECK` 打开时立即
   报 `gc bad block header` 并 exit 2。并行清扫合并前检查每个非空私有链的 head / tail：
   指针在堆包络内、8 对齐、tail 的 next 为 0、头块带 `free`。`GC_CHECK` 再审计全局自由链，
-  失败报 `gc free list corrupt`。`trap_impossible` 报告在同一次运行里会带上已记录的
+  失败报 `gc free list corrupt`。`trap_report` 在同一次运行里会带上已记录的
   `gc.bad: kind=… count=… class=… wid=… header=0x… blk=0x…`。
 
 **可观测性**（规范见 [../tooling/observability.md](../tooling/observability.md)）：
