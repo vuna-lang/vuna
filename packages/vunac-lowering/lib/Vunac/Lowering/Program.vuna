@@ -1869,11 +1869,11 @@ export lowerModulesOf : LwEnv -> List (String, List DtData, List DtDef) -> Check
 lowerModulesOf env units =
   Vunac.Base.Check.bind
     (checkProgramOf env)
-    (\_ => Vunac.Base.Check.traverse (lowerModuleOne env) units)
+    (\_ => Vunac.Base.Check.traverse (lowerModuleUnitOf env) units)
 
 -- | 单个模块的 lowering：单元名进 `lwUnit`，结果按定义规范化。
-lowerModuleOne : LwEnv -> (String, List DtData, List DtDef) -> Check (String, IrUnit)
-lowerModuleOne env (name, datas, defs) =
+export lowerModuleUnitOf : LwEnv -> (String, List DtData, List DtDef) -> Check (String, IrUnit)
+lowerModuleUnitOf env (name, datas, defs) =
   Vunac.Base.Check.bind
     (lowerUnitCheckedFrom (lwEnvWithUnit name env) datas defs)
     (\u => OkC (name, canonicalizeUnit u))

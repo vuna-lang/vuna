@@ -56,17 +56,25 @@ n=$(grep -c '^audit-ir .* ok$' "$work/out")
 # 模块装配必须与整程序单单元 lowering 产出同一份 native 文本（--no-compile 不链接，
 # 不依赖 cc）。`VUNA_IR_ASSEMBLY=0` 是整程序旧路径的对拍开关。
 app="$work/app"
-mkdir -p "$app/app"
-printf '[package]\nname = "ir-assembly"\n\n[dependencies]\nvuna-base = "%s"\n' \
+mkdir -p "$app/app" "$app/lib"
+printf '[package]\nname = "ir-assembly"\n\n[dependencies]\nvuna-base = "%s"\n\n[export]\nmodules = ["A", "B"]\n' \
   "$(pwd)/packages/base" > "$app/vuna.toml"
-printf 'module Main where\n\nimport Base\n\nmain : Int\nmain = 42\n' > "$app/app/Main.vuna"
+printf 'module A where\n\nexport add : Int -> Int -> Int\nadd x y = x + y\n' > "$app/lib/A.vuna"
+printf 'module B where\n\nexport mul : Int -> Int -> Int\nmul x y = x * y\n' > "$app/lib/B.vuna"
+printf 'module Main where\n\nimport Base\nimport A\nimport B\n\nmain : Int\nmain = A.add (B.mul 2 3) 4\n' > "$app/app/Main.vuna"
 
-VUNA_PKG_STATE="$work/store" "$VUNA_SEED" pack --no-compile --target native --out "$work/asm" "$app" >"$work/asm.log" 2>&1 || {
+pack_to() {
+  out=$1
+  shift
+  VUNA_PKG_STATE="$work/store" "$@" "$VUNA_SEED" pack --no-compile --target native --out "$out" "$app"
+}
+
+pack_to "$work/asm" >"$work/asm.log" 2>&1 || {
   cat "$work/asm.log" >&2
   echo "ir-module-audit: 模块装配 pack 失败" >&2
   exit 1
 }
-VUNA_PKG_STATE="$work/store" VUNA_IR_ASSEMBLY=0 "$VUNA_SEED" pack --no-compile --target native --out "$work/whole" "$app" >"$work/whole.log" 2>&1 || {
+pack_to "$work/whole" env VUNA_IR_ASSEMBLY=0 >"$work/whole.log" 2>&1 || {
   cat "$work/whole.log" >&2
   echo "ir-module-audit: 整程序 pack 失败" >&2
   exit 1
@@ -77,4 +85,38 @@ if ! diff -r "$work/asm" "$work/whole" >"$work/native.diff"; then
   exit 1
 fi
 
-echo "ir-module-audit: ok（$n 个模块一致，无跨模块 SCC；native 文本一致）" >&2
+# `ir-unit` 缓存（opt-in）：冷 / 暖两次必须与不缓存路径一致；改一个模块源码后，
+# 旧缓存不能被静默复用。
+pack_to "$work/cache1" env VUNA_IR_CACHE=1 >"$work/cache1.log" 2>&1 || {
+  cat "$work/cache1.log" >&2
+  echo "ir-module-audit: IR 缓存冷构建失败" >&2
+  exit 1
+}
+pack_to "$work/cache2" env VUNA_IR_CACHE=1 >"$work/cache2.log" 2>&1 || {
+  cat "$work/cache2.log" >&2
+  echo "ir-module-audit: IR 缓存暖构建失败" >&2
+  exit 1
+}
+if ! diff -r "$work/asm" "$work/cache1" >"$work/cache1.diff" || ! diff -r "$work/asm" "$work/cache2" >"$work/cache2.diff"; then
+  cat "$work/cache1.diff" "$work/cache2.diff" >&2
+  echo "ir-module-audit: IR 缓存产物与不缓存路径不一致" >&2
+  exit 1
+fi
+printf 'module A where\n\nexport add : Int -> Int -> Int\nadd x y = x + y + 1\n' > "$app/lib/A.vuna"
+pack_to "$work/cache3" env VUNA_IR_CACHE=1 >"$work/cache3.log" 2>&1 || {
+  cat "$work/cache3.log" >&2
+  echo "ir-module-audit: IR 缓存改源后构建失败" >&2
+  exit 1
+}
+pack_to "$work/nocache3" env VUNA_IR_CACHE=0 >"$work/nocache3.log" 2>&1 || {
+  cat "$work/nocache3.log" >&2
+  echo "ir-module-audit: 改源后不缓存构建失败" >&2
+  exit 1
+}
+if ! diff -r "$work/cache3" "$work/nocache3" >"$work/cache3.diff"; then
+  cat "$work/cache3.diff" >&2
+  echo "ir-module-audit: 改源后仍复用了旧 IR 缓存" >&2
+  exit 1
+fi
+
+echo "ir-module-audit: ok（$n 个模块一致，无跨模块 SCC；native 文本一致；ir-unit 缓存一致）" >&2

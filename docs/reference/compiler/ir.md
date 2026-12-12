@@ -144,7 +144,8 @@ binder 的**身份**在 Lowering 分配，前缀与编号渲染属后端：
   `typeRefs` + 可选 `IrEntry`。`IrProgram`：`IrShared` + 一个 `IrUnit`。codegen 默认先按
   模块 lowering 出 `List IrUnit`，`assembleProgramOf` 重算全局 SCC / 重编号 / 摊平成这个
   单单元形状；`vuna-dev ir` 与后端插件边界仍只看到摊平后的 `IrProgram`。
-  `VUNA_IR_ASSEMBLY=0` 可退回整程序单单元 lowering（对拍 / 排障）。
+  `VUNA_IR_ASSEMBLY=0` 可退回整程序单单元 lowering（对拍 / 排障）；`VUNA_IR_CACHE=1` 可
+  启用模块 `IrUnit` 落盘复用（opt-in，域与布局见 [cache.md](cache.md)）。
 - `IrShared`：record 运行时字段表、canonical List 族、`usesFloat` / `usesTrace` / `usesObs` /
   `usesHost` / `usesEff`、定义位置行。它只承载**后端渲染要消费**的表示决策结果；构造子形状、
   去装箱集合、类型参数槽是 Lowering 内部的查表输入，不进 IR。

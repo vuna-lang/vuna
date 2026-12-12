@@ -30,11 +30,11 @@ compileTestWrapper ctx entry outDir name =
       ErrC e => pure (ErrC e)
       OkC pair =>
         do
-          assembly <- envGetEnv "VUNA_IR_ASSEMBLY"
           let
             checked = secondOf pair
             program = checked.checkedProgram
-          case lowerProgramForCodegen (assembly == "0") program.dtProgDatas program.dtProgDefs program.dtProgGlobals of
+          lowered <- lowerProgramForCodegenEff ctx program.dtProgDatas program.dtProgDefs program.dtProgGlobals
+          case lowered of
             ErrC e => pure (ErrC e)
             OkC irProgram =>
               do
