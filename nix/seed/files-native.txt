@@ -64,6 +64,7 @@ Vuna/Target/Native/Repr.s
 Vuna/Target/Native/Runtime.s
 Vuna/Target/Native/Select.s
 Vuna/Target/Native/Specialize.s
+Vuna/Target/Native/UnitCache.s
 Vunac/Base/Capabilities.s
 Vunac/Base/Check.s
 Vunac/Base/CompilerObs.s
@@ -107,6 +108,7 @@ Vunac/Driver/Compile.s
 Vunac/Driver/Compile/BuildMeta.s
 Vunac/Driver/Compile/IfaceStore.s
 Vunac/Driver/Compile/IrStore.s
+Vunac/Driver/Compile/NativeStore.s
 Vunac/Driver/Compile/Scan.s
 Vunac/Driver/Compile/Semantics.s
 Vunac/Driver/CompilerCli.s
