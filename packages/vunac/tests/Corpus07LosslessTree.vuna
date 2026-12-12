@@ -326,6 +326,7 @@ declExprSites fuel d =
       DRecord _ _ fields _ _ _ _ => concatMap (fieldTypeSites (fuel - 1)) fields
       DClass _ params supers methods _ => append (concatMap (classParamSites (fuel - 1)) params) (append (concatMap (exprSitesAt (fuel - 1)) supers) (concatMap (methodTypeSites (fuel - 1)) methods))
       DInstance ctx head methods _ => append (concatMap (exprSitesAt (fuel - 1)) ctx) (append (exprSitesAt (fuel - 1) head) (concatMap (declExprSites (fuel - 1)) methods))
+      DMetric _ _ _ => []
 
 ctorTypeSites : Int -> Ctor -> List Site
 ctorTypeSites fuel (Ctor _ ty _ r) = if fuel <= 0 then [] else exprSitesAt (fuel - 1) ty
