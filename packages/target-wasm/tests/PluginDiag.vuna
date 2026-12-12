@@ -1,0 +1,40 @@
+-- wasm 后端错误 → 诊断：ICE 带 `IC_` 码，目标拒绝带 `CG_` 码，不再有空 code。
+module PluginDiag where
+
+import Base
+import Vunac.Base.Diagnostic
+import Vuna.Target.Wasm.Model
+import Vuna.Target.Wasm.Plugin
+import Test.Case
+import Test.Env
+import Test.Expect
+
+-- | @name wasm-plugin-diag/unsupported
+export case_unsupported : Test.Case.TestFn
+case_unsupported =
+  let
+    d = wasmErrDiag (WasmUnsupported "wasm target: unsupported thing")
+  in do
+    check (expectTrue "unsupported-code" (d.diagCode == "CG_BackendRejected") d.diagCode)
+    check
+      (expectTrue "unsupported-message" (d.diagMessage == "wasm target: unsupported thing") d.diagMessage)
+    check (expectTrue "unsupported-not-ice" (not d.diagInternal) "")
+
+-- | @name wasm-plugin-diag/internal
+export case_internal : Test.Case.TestFn
+case_internal =
+  let
+    d = wasmErrDiag (WasmInternal "slot mismatch")
+  in do
+    check (expectTrue "internal-code" (d.diagCode == "IC_InvariantViolated") d.diagCode)
+    check (expectTrue "internal-flag" d.diagInternal "")
+    check (expectContains "internal-message" "wasm backend: slot mismatch" d.diagMessage)
+
+-- | @name wasm-plugin-diag/fuel
+export case_fuel : Test.Case.TestFn
+case_fuel =
+  let
+    d = wasmErrDiag (WasmInternal "wasm codegen fuel exhausted")
+  in do
+    check (expectTrue "fuel-code" (d.diagCode == "IC_FuelExhausted") d.diagCode)
+    check (expectTrue "fuel-flag" d.diagInternal "")

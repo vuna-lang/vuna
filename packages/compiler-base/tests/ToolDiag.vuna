@@ -1,0 +1,37 @@
+-- `err` 走 `TOOL_` 码：工具命令失败是结构化诊断，不再是空 code。
+module ToolDiag where
+
+import Base
+import Vunac.Base.Diagnostic
+import Vunac.Base.ErrorCatalog
+import Test.Case
+import Test.Env
+import Test.Expect
+
+isToolPhase : Phase -> Bool
+isToolPhase PhTool = True
+isToolPhase _ = False
+
+isToolAbsent : Maybe NoSourceReason -> Bool
+isToolAbsent (Just NsToolUsage) = True
+isToolAbsent _ = False
+
+hasToolCode : List ToolEntry -> Bool
+hasToolCode [] = False
+hasToolCode (e :: rest) = e.toolEntryCode == "TOOL_Error" || hasToolCode rest
+
+-- | @name tool-diag/err
+export case_tool_diag_err : Test.Case.TestFn
+case_tool_diag_err =
+  case err "missing input" of
+    ErrC d =>
+      do
+        check (expectTrue "err-code" (d.diagCode == "TOOL_Error") d.diagCode)
+        check (expectTrue "err-message" (d.diagMessage == "missing input") d.diagMessage)
+        check (expectTrue "err-phase" (isToolPhase d.diagPhase) "")
+        check (expectTrue "err-absent" (isToolAbsent d.diagAbsent) "")
+    OkC _ => check (expectTrue "err-is-error" False "err returned OkC")
+
+-- | @name tool-diag/catalog
+export case_tool_diag_catalog : Test.Case.TestFn
+case_tool_diag_catalog = check (expectTrue "catalog-has-tool-error" (hasToolCode toolAll) "")
