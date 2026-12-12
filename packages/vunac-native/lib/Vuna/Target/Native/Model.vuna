@@ -55,6 +55,8 @@ export data TrapKind(..) : Type where
   TrapFail : TrapKind
   TrapGcBadHeader : TrapKind
   TrapGcFreeList : TrapKind
+  TrapGcWorkerWait : TrapKind
+  TrapGcPark : TrapKind
 deriving (Enumerate)
 
 -- | 运行时入口的数值编码（与 `Gc.trap_report` 的分派链一致）。
@@ -77,6 +79,8 @@ trapKindCode TrapTodo = 14
 trapKindCode TrapFail = 15
 trapKindCode TrapGcBadHeader = 16
 trapKindCode TrapGcFreeList = 17
+trapKindCode TrapGcWorkerWait = 18
+trapKindCode TrapGcPark = 19
 
 -- | 生成内部 label 用的稳定短名；与 `trapKindCode` 同序。
 export trapKindTag : TrapKind -> String
@@ -98,6 +102,8 @@ trapKindTag TrapTodo = "todo"
 trapKindTag TrapFail = "fail"
 trapKindTag TrapGcBadHeader = "gc_bad_header"
 trapKindTag TrapGcFreeList = "gc_free_list"
+trapKindTag TrapGcWorkerWait = "gc_worker_wait"
+trapKindTag TrapGcPark = "gc_park"
 
 -- ---------------------------------------------------------------
 -- 寄存器与操作数
