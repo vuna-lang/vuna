@@ -5,6 +5,6 @@ set -eu
 
 OUT=${1:?usage: static.sh OUT}
 
-for s in diag-raw ir-boundary store-domains eff-boundary product-boundary name-prefixes suite-inventory case-hygiene; do
+for s in diag-raw ir-boundary store-domains eff-boundary product-boundary tool-boundary name-prefixes suite-inventory case-hygiene; do
   sh "checks/lib/$s.sh" "$OUT"
 done

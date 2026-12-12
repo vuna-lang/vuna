@@ -190,7 +190,8 @@ Core 项与求值；`packages/vunac-loader/` = 模块图 / 名字解析 / flatte
 见 [cli.md](docs/reference/tooling/cli.md)「后端插件协议」）；`packages/dev/` = 开发/维护插件
 （二进制 `vuna-dev`，提供 `vuna-dev …`；测试账本 / obs / 错误码文档 / IR dump，**不进 seed**）；`packages/core/` =
 语言内建层 `core`（源码 `lib/Core.vuna`，构建期生成编译器内嵌的
-`Vunac.Builtin.CoreState`（精化产物，构建期生成、不入库）；**进 seed**）；`packages/base/` =
+`Vunac.Builtin.CoreState` 与工具侧的 `Vuna.Toolkit.CoreSurface`（导出表 + fixity；都是
+构建输出、不入库）；CoreState **进 seed**）；`packages/base/` =
 标准库 `vuna-base`（`Base.*`，**进 seed**；跨包可见全部 `Base.*` 模块，
 门面 `Base` / `Base.Data` / `Base.Class` / `Base.Container` / `Base.Effect(.Core/.Pure)`
 是推荐入口，需要时显式 `import Base`）；`packages/obs/` = 应用面观测库 `vuna-obs`（模块 `Obs`，生态包，

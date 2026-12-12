@@ -12,14 +12,22 @@
 命名空间 `Base.*` 是两回事。
 
 语言内建层是独立的 `Core`（包 `core`，源码 `packages/core/lib/Core.vuna`）。构建期由
-`vunac builtin-artifact` 把该文件的**精化产物**（`ElabUnit` 的规范编码 + docstring）生成
-为 `packages/vunac-driver/lib/Vunac/Builtin/CoreState.vuna`（构建输出，不入库；Nix 派生
+`vunac builtin-artifact` 一次精化生成两份产物（都是构建输出，不入库；Nix 派生
 `vuna-core-state` / devShell / rotation 生成，`checks.vuna-builtin-artifact` 校验生成器的
-可重复性与载荷卫生）；Loader 以已精化依赖模块的身份预置 `Core`（没有 parse / resolve /
-elab）。工作树里的生成物由 devShell / pre-commit / `vuna-run-tests` 自动补齐；裸 checkout
-手动跑自检时可用 `nix run .#vuna-builtin-artifact -- --pkg packages/core --out
-packages/vunac-driver/lib/Vunac/Builtin/CoreState.vuna` 生成。`vuna-base` 声明 `core` 依赖，
-`Base.Data.Bool` / `Base.Data.List` / `Base.Data.Nat` 等模块从 `Core` 重导出类型与核心 class。
+可重复性与载荷卫生）：
+
+- `packages/vunac-driver/lib/Vunac/Builtin/CoreState.vuna`：完整**精化产物**
+  （`ElabUnit` 的规范编码 + docstring），Loader 以已精化依赖模块的身份预置 `Core`
+  （没有 parse / resolve / elab）；
+- `packages/toolkit-core/lib/Vuna/Toolkit/CoreSurface.vuna`：工具侧**表面投影**
+  （导出表 + fixity），给 `FixityCache` 做 per-file fixity 解析与模块图校验用；
+  类型 / 类 / 实例 / 定义体仍只来自完整 `CoreState`。
+
+工作树里的生成物由 devShell / pre-commit / `vuna-run-tests` 自动补齐；裸 checkout 手动跑
+自检时可用 `nix run .#vuna-builtin-artifact -- --pkg packages/core --out
+packages/vunac-driver/lib/Vunac/Builtin/CoreState.vuna --surface-out
+packages/toolkit-core/lib/Vuna/Toolkit/CoreSurface.vuna` 生成。`vuna-base` 声明 `core`
+依赖，`Base.Data.Bool` / `Base.Data.List` / `Base.Data.Nat` 等模块从 `Core` 重导出类型与核心 class。
 
 ## 模块
 

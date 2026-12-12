@@ -13,7 +13,8 @@ roots 与 GC / 编译器身份；排障用 `VUNA_IFACE_AUDIT=1` 双路径对拍�
 
 ```text
 packages/core/lib/Core.vuna   （包 core：语言内建层；精化产物构建期生成为
-                                   Vunac.Builtin.CoreState（不入库），Loader 以已精化模块预置）
+                                   Vunac.Builtin.CoreState（不入库），Loader 以已精化模块预置；
+                                   工具侧另有 CoreSurface 表面投影：导出表 + fixity）
 packages/compiler-base/lib/Vunac/Base/   （独立包 vunac-base：IR 与编译器共用的最低层）
 ├─ Loc Check Diagnostic{,.Codec,.Render,.Dedupe} Encoding Hash Version Store CompilerObs Intrinsics RuntimeSym
 │               ErrorCatalog.vuna ErrorCatalog/{CatalogSupport,Internal,Codegen,Package,Resolve,Usage,Elab,Load,LexParse}
@@ -50,7 +51,8 @@ packages/vunac/app/Main.vuna   薄入口（seed 与 stage 1 编译器共用）
 入口包 vuna（`packages/cli/`，入口 `packages/cli/app/Main.vuna`）：只有 `Vuna.Cli` / `Vuna.Cli.Discover`，
   负责插件发现、命令表合并与 argv 路由（见 [cli.md](reference/tooling/cli.md) §0）。
 共享工具库 `vuna-toolkit-core`（`packages/toolkit-core/lib/`：SourceScan / FixityCache / Changed /
-  EffectExec / Cli.Args）与 `vuna-toolkit-semantic`（`packages/toolkit-semantic/lib/`：Index（+子模块）/
+  EffectExec / Cli.Args；`Vuna.Toolkit.CoreSurface` 是 `Core` 的构建期表面投影（导出表 + fixity，
+  不入库），`FixityCache` 只消费它，不依赖 `vunac-driver`）与 `vuna-toolkit-semantic`（`packages/toolkit-semantic/lib/`：Index（+子模块）/
   Interp / TypeRender）；JSON 在 vuna-json（`packages/json/lib/`）：Vuna.Json（+ Frame/Rpc/Server）。
 产品工具链包 vuna-toolchain（`packages/toolchain/lib/`）：Doc / Search / Run / Add / Clean / Fetch /
   PackageStore / PackageIndex / Inspect.{Errors,Map,Spec} 与 {Commands,Wiring,Help,Err}。
