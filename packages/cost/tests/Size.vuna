@@ -1,0 +1,122 @@
+-- | 尺寸抽象与累积器增长的契约。
+-- | @cost fast
+-- | @area cost
+module Size where
+
+import Base
+import Vunac.Base.Check
+import Vunac.Base.Diagnostic
+import Vunac.Base.Loc
+import Vunac.Frontend.Ast
+import Vunac.Frontend.Parser
+import Vuna.Cost.Bound
+import Vuna.Cost.Size
+import Test.Case
+import Test.Env
+import Test.Expect
+
+var : String -> Expr
+var name = EVar name noNodeRef
+
+app : Expr -> List Expr -> Expr
+app fn args = EApp fn args noNodeRef
+
+-- | `xs = n`、`ys = m`、`m = k` 的环境。
+env : SizeEnv
+env = bindSize "m" (szParam 2) (bindSize "ys" (szParam 1) (bindSize "xs" (szParam 0) emptySizeEnv))
+
+-- | @name size/cons
+export case_size_cons : Test.Case.TestFn
+case_size_cons =
+  check (expectEq "cons" "1 + n" (renderSize (sizeOfExpr env (app (var "::") [var "x", var "xs"]))))
+
+-- | @name size/append
+export case_size_append : Test.Case.TestFn
+case_size_append =
+  do
+    check
+      (expectEq "append" "n + m" (renderSize (sizeOfExpr env (app (var "append") [var "xs", var "ys"]))))
+    check
+      (expectEq "plus-plus" "n + m" (renderSize (sizeOfExpr env (app (var "++") [var "xs", var "ys"]))))
+
+-- | @name size/map-filter
+export case_size_map_filter : Test.Case.TestFn
+case_size_map_filter =
+  do
+    check (expectEq "map" "n" (renderSize (sizeOfExpr env (app (var "map") [var "f", var "xs"]))))
+    check
+      (expectEq "filter" "n" (renderSize (sizeOfExpr env (app (var "filter") [var "p", var "xs"]))))
+
+-- | @name size/concat-map
+export case_size_concat_map : Test.Case.TestFn
+case_size_concat_map =
+  let
+    singleton = ELam [("x", spanEmpty)] (app (var "::") [var "x", var "Nil"]) noNodeRef
+  in check
+    (expectEq "concat-map" "n" (renderSize (sizeOfExpr env (app (var "concatMap") [singleton, var "xs"]))))
+
+-- | @name size/insert
+export case_size_insert : Test.Case.TestFn
+case_size_insert =
+  check
+    (expectEq "insert" "k + 1" (renderSize (sizeOfExpr env (app (var "insert") [var "key", var "val", var "m"]))))
+
+goPats : List Pat
+goPats = [PCon "::" [PVar "d" noNodeRef, PVar "rest" noNodeRef] noNodeRef, PVar "acc" noNodeRef]
+
+goBody : Expr
+goBody =
+  app (var "go") [var "rest", app (var "append") [var "acc", app (var "::") [var "d", var "Nil"]]]
+
+-- | @name size/accumulator
+export case_size_accumulator : Test.Case.TestFn
+case_size_accumulator =
+  case accumulatorOf "go" (paramEnvOf goPats) goBody of
+    Nothing => check (expectTrue "accumulator" False "no accumulator")
+    Just acc =>
+      do
+        check (expectTrue "accumulator-formal" (acc.accFormal == 1) (show acc.accFormal))
+        check (expectEq "accumulator-bound" "i" (renderSize (accumulatorBound acc "i")))
+
+treeSource : String
+treeSource = "data Tree = Leaf | Node Tree Tree\n"
+
+-- | @name size/tree-metric
+export case_size_tree_metric : Test.Case.TestFn
+case_size_tree_metric =
+  case parseSource "SizeTree.vuna" treeSource of
+    ErrC e => check (expectTrue "parse-tree" False (diagText e))
+    OkC sf =>
+      do
+        check
+          (expectTrue "tree-depth" (depthRelOfType sf.sourceFileDecls "Tree" == DepthExponential) "")
+        check
+          (expectEq "tree-size-source" "⊤(tree-metric)" (renderSize (sizeSourceOf sf.sourceFileDecls "Tree" (Symbol (Param 0) Elem))))
+
+opaqueSource : String
+opaqueSource = "data Hidden = MkHidden Int\n\nmetric Hidden = opaque\n"
+
+-- | @name size/opaque-metric
+export case_size_opaque_metric : Test.Case.TestFn
+case_size_opaque_metric =
+  case parseSource "SizeOpaque.vuna" opaqueSource of
+    ErrC e => check (expectTrue "parse-opaque" False (diagText e))
+    OkC sf =>
+      check
+        (expectEq "opaque-size-source" "⊤(opaque-metric)" (renderSize (sizeSourceOf sf.sourceFileDecls "Hidden" (Symbol (Param 0) Elem))))
+
+-- | @name size/constant-fuel
+export case_size_constant_fuel : Test.Case.TestFn
+case_size_constant_fuel =
+  let
+    constantCall = app (var "go") [EInt 100 noNodeRef, var "xs"]
+    dynamicCall = app (var "go") [var "fuel", var "xs"]
+    constant = constantFuelFinding "go" 0 constantCall
+    dynamic = constantFuelFinding "go" 0 dynamicCall
+  in do
+    check (expectTrue "constant-fuel" (isFuelCap constant) "")
+    check (expectTrue "dynamic-fuel" (not (isFuelCap dynamic)) "")
+
+isFuelCap : Maybe CostFinding -> Bool
+isFuelCap Nothing = False
+isFuelCap (Just (CostFuelCap _)) = True

@@ -1,0 +1,641 @@
+-- | 尺寸抽象：把表达式映射到「值尺寸的上界」，并识别递归里的累积器增长。
+--
+-- 尺寸只关心**上界**：未知 / 无法用度量表达的一律 `SzUnknown reason`（分析器把它当 ⊤）。
+-- 度量坐标系复用 [Vuna.Cost.Bound] 的 `Symbol = (Origin, Metric)`；`Origin` 的
+-- `Param` / `Iter` / `Fuel` 三态与代价界一致。
+--
+-- 规则只覆盖结构可推导的形态：列表 cons / `append` / `++` / `map` / `filter` /
+-- `concatMap` / 容器 `insert`；其余调用、投影、lambda、record 一律 ⊤。树形递归类型
+-- （同一类型里 ≥2 个递归字段）的度量是节点数，不能当 depth 用，作为尺寸来源直接给
+-- `tree-metric`。
+module Vuna.Cost.Size where
+
+import Base
+import Base.Class.Eq
+import Base.Data.List as List
+import Base.Data.Nat as Nat
+import Base.Data.String as String
+import Vuna.Cost.Bound
+import Vunac.Frontend.Ast
+
+-- | 尺寸上界。
+export data Size(..) : Type where
+  -- | 无法给出上界；`reason` 给分析器与报告用。
+  SzUnknown : String -> Size
+  -- | 常数。
+  SzConst : Int -> Size
+  -- | 变量（`(origin, metric)`）。
+  SzVar : Symbol -> Size
+  -- | 两个尺寸相加。
+  SzAdd : Size -> Size -> Size
+  -- | 两个尺寸相乘。
+  SzMul : Size -> Size -> Size
+  -- | 两支取较大者。
+  SzMax : Size -> Size -> Size
+
+-- | `O(1)` 尺寸。
+export szOne : Size
+szOne = SzConst 1
+
+-- | 第 `i` 个参数的尺寸符号（元素计数）。
+export szParam : Int -> Size
+szParam i = SzVar (Symbol (Param i) Elem)
+
+-- | 名为 `name` 的迭代符号。
+export szIter : String -> Size
+szIter name = SzVar (Symbol (Iter name) Elem)
+
+-- | 第 `i` 个 fuel 符号。
+export szFuel : Int -> Size
+szFuel i = SzVar (Symbol (Fuel i) Elem)
+
+-- | 加法：常数折叠，`0` 是单位元。
+export szAdd : Size -> Size -> Size
+szAdd (SzConst 0) b = b
+szAdd a (SzConst 0) = a
+szAdd (SzConst a) (SzConst b) = SzConst (a + b)
+szAdd a b = SzAdd a b
+
+-- | 乘法：常数折叠，`0` / `1` 是吸收元 / 单位元。
+export szMul : Size -> Size -> Size
+szMul (SzConst 0) _ = SzConst 0
+szMul _ (SzConst 0) = SzConst 0
+szMul (SzConst 1) b = b
+szMul a (SzConst 1) = a
+szMul (SzConst a) (SzConst b) = SzConst (a * b)
+szMul a b = SzMul a b
+
+-- | 取较大者：常数折叠。
+export szMax : Size -> Size -> Size
+szMax (SzConst a) (SzConst b) = SzConst (if a >= b then a else b)
+szMax a b = SzMax a b
+
+-- | 结构相等（只用于累积器识别）。
+export sizeEq : Size -> Size -> Bool
+sizeEq (SzUnknown a) (SzUnknown b) = a == b
+sizeEq (SzConst a) (SzConst b) = a == b
+sizeEq (SzVar a) (SzVar b) = a == b
+sizeEq (SzAdd a b) (SzAdd c d) = sizeEq a c && sizeEq b d
+sizeEq (SzMul a b) (SzMul c d) = sizeEq a c && sizeEq b d
+sizeEq (SzMax a b) (SzMax c d) = sizeEq a c && sizeEq b d
+sizeEq _ _ = False
+
+-- | 未知原因；已知尺寸给 `Nothing`。
+export unknownReason : Size -> Maybe String
+unknownReason (SzUnknown reason) = Just reason
+unknownReason _ = Nothing
+
+-- | 稳定渲染（测试与报告共用）。
+export renderSize : Size -> String
+renderSize (SzUnknown reason) = "⊤(${reason})"
+renderSize (SzConst n) = show n
+renderSize (SzVar symbol) = renderSymbolName symbol
+renderSize (SzAdd a b) = "${renderSize a} + ${renderSize b}"
+renderSize (SzMul a b) = "${renderSize a} * ${renderSize b}"
+renderSize (SzMax a b) = "max(${renderSize a}, ${renderSize b})"
+
+-- | 符号的稳定文本。
+renderSymbolName : Symbol -> String
+renderSymbolName symbol =
+  "${renderOriginName symbol.symbolOrigin}${renderMetricName symbol.symbolMetric}"
+
+-- | 参数 / 迭代 / fuel 的名字。
+renderOriginName : Origin -> String
+renderOriginName (Param 0) = "n"
+renderOriginName (Param 1) = "m"
+renderOriginName (Param 2) = "k"
+renderOriginName (Param i) = "p${show i}"
+renderOriginName (Iter name) = name
+renderOriginName (Fuel i) = "fuel${show i}"
+
+-- | 度量单位后缀；元素计数不写后缀。
+renderMetricName : Metric -> String
+renderMetricName Elem = ""
+renderMetricName Bytes = "@bytes"
+renderMetricName Nodes = "@nodes"
+renderMetricName Units = "@units"
+
+-- ---------------------------------------------------------------
+-- 环境
+-- ---------------------------------------------------------------
+-- | 名字 → 尺寸上界。
+export record SizeEnv where
+  sizeBindings : List (String, Size)
+
+-- | 空环境。
+export emptySizeEnv : SizeEnv
+emptySizeEnv = SizeEnv []
+
+-- | 查名字的上界。
+export lookupSize : String -> SizeEnv -> Maybe Size
+lookupSize name env = lookupSizeGo name env.sizeBindings
+
+-- | 内部：按名字查尺寸绑定。
+lookupSizeGo : String -> List (String, Size) -> Maybe Size
+-- | 内部：按名字查尺寸绑定。
+lookupSizeGo _ [] = Nothing
+-- | 内部：按名字查尺寸绑定。
+lookupSizeGo name ((n, s) :: rest) = if n == name then Just s else lookupSizeGo name rest
+
+-- | 绑定一个名字。
+export bindSize : String -> Size -> SizeEnv -> SizeEnv
+bindSize name size env = { env | sizeBindings = (name, size) :: env.sizeBindings }
+
+-- ---------------------------------------------------------------
+-- 表达式 → 尺寸
+-- ---------------------------------------------------------------
+-- | 一个表达式的尺寸上界。
+export sizeOfExpr : SizeEnv -> Expr -> Size
+sizeOfExpr env expr = sizeOfExprFuel env 128 expr
+
+-- | 带 fuel 的尺寸遍历：递归组只靠 fuel 下降。
+sizeOfExprFuel : SizeEnv -> Int -> Expr -> Size
+sizeOfExprFuel env fuel expr =
+  if fuel <= 0 then
+    SzUnknown "fuel"
+  else
+    case expr of
+      EVar name _ =>
+        if name == "Nil" || name == "[]" then
+          SzConst 0
+        else
+          case lookupSize name env of
+            Just size => size
+            Nothing => SzUnknown "unbound"
+      EInt _ _ => SzConst 1
+      EStr s _ => SzConst (natToInt (String.byteLength s))
+      EFloat _ _ => SzConst 1
+      EApp fn args _ => sizeOfAppFuel env (fuel - 1) fn args
+      EIf _ thenE elseE _ => szMax (sizeOfExprFuel env (fuel - 1) thenE) (sizeOfExprFuel env (fuel - 1) elseE)
+      ECase _ alts _ => maxAltsFuel env (fuel - 1) alts
+      ELet binds body _ _ => sizeOfExprFuel (extendBindingsFuel env (fuel - 1) binds) (fuel - 1) body
+      EDo stmts _ => sizeOfDoFuel env (fuel - 1) stmts
+      ELam _ _ _ => SzUnknown "lambda"
+      EPi _ _ _ _ _ _ => SzUnknown "type"
+      EField _ _ _ => SzUnknown "projection"
+      ERecord _ _ _ => SzUnknown "record"
+      ERecUpdate _ _ _ => SzUnknown "record-update"
+      EInterp _ _ => SzUnknown "interp"
+
+-- | 应用形态的尺寸规则。
+sizeOfAppFuel : SizeEnv -> Int -> Expr -> List Expr -> Size
+sizeOfAppFuel env fuel (EVar name _) args =
+  case opName name of
+    "::" => consSizeFuel env fuel args
+    "Cons" => consSizeFuel env fuel args
+    "Nil" => SzConst 0
+    "append" => appendSizeFuel env fuel args
+    "++" => appendSizeFuel env fuel args
+    "map" => firstArgSizeFuel env fuel args
+    "filter" => firstArgSizeFuel env fuel args
+    "concatMap" => concatMapSizeFuel env fuel args
+    "insert" => insertSizeFuel env fuel args
+    "fromList" => firstArgSizeFuel env fuel args
+    "toList" => firstArgSizeFuel env fuel args
+    "length" => SzConst 1
+    "size" => SzConst 1
+    "vlen" => SzConst 1
+    _ => SzUnknown "unknown-call"
+sizeOfAppFuel _ _ _ _ = SzUnknown "unknown-call"
+
+-- | 列表 cons：`1 + |tail|`。
+consSizeFuel : SizeEnv -> Int -> List Expr -> Size
+consSizeFuel env fuel (_head :: tail :: _) = szAdd (SzConst 1) (sizeOfExprFuel env fuel tail)
+consSizeFuel _ _ _ = SzUnknown "cons"
+
+-- | `append` / `++`：`|xs| + |ys|`。
+appendSizeFuel : SizeEnv -> Int -> List Expr -> Size
+appendSizeFuel env fuel (xs :: ys :: _) =
+  szAdd (sizeOfExprFuel env fuel xs) (sizeOfExprFuel env fuel ys)
+appendSizeFuel _ _ _ = SzUnknown "append"
+
+-- | `map` / `filter` / `fromList` / `toList`：结果尺寸 ≤ 输入容器尺寸（取第二个实参）。
+firstArgSizeFuel : SizeEnv -> Int -> List Expr -> Size
+firstArgSizeFuel env fuel (_fn :: xs :: _) = sizeOfExprFuel env fuel xs
+firstArgSizeFuel _ _ _ = SzUnknown "map"
+
+-- | `concatMap f xs`：`|xs| * |f x|`；回调不是单参 lambda 时给 ⊤。
+concatMapSizeFuel : SizeEnv -> Int -> List Expr -> Size
+concatMapSizeFuel env fuel (fn :: xs :: _) =
+  case fn of
+    ELam (p :: _) body _ =>
+      let
+        elemEnv = bindSize (firstOf p) (SzConst 1) env
+      in szMul (sizeOfExprFuel env fuel xs) (sizeOfExprFuel elemEnv fuel body)
+    _ => SzUnknown "concatMap"
+concatMapSizeFuel _ _ _ = SzUnknown "concatMap"
+
+-- | 容器 `insert k v m`：`|m| + 1`。
+insertSizeFuel : SizeEnv -> Int -> List Expr -> Size
+insertSizeFuel env fuel (_k :: _v :: m :: _) = szAdd (sizeOfExprFuel env fuel m) (SzConst 1)
+insertSizeFuel _ _ _ = SzUnknown "insert"
+
+-- | `case` 各分支取 max。
+maxAltsFuel : SizeEnv -> Int -> List Alt -> Size
+maxAltsFuel _ _ [] = SzConst 0
+maxAltsFuel env fuel (alt :: rest) =
+  szMax
+    (sizeOfExprFuel (bindPatSize env (SzUnknown "case") alt.altPat) fuel alt.altBody)
+    (maxAltsFuel env fuel rest)
+
+-- | `do` 块：最后一条表达式的结果；绑定按顺序扩展环境。
+sizeOfDoFuel : SizeEnv -> Int -> List DoStmt -> Size
+sizeOfDoFuel _ _ [] = SzConst 0
+sizeOfDoFuel env fuel (stmt :: rest) =
+  case stmt of
+    DExpr e _ =>
+      case rest of
+        [] => sizeOfExprFuel env fuel e
+        _ => sizeOfDoFuel env fuel rest
+    DBind pat e _ => sizeOfDoFuel (bindPatSize env (sizeOfExprFuel env fuel e) pat) fuel rest
+    DLet binds _ => sizeOfDoFuel (extendBindingsFuel env fuel binds) fuel rest
+
+-- | 顺序绑定块。
+extendBindingsFuel : SizeEnv -> Int -> List Binding -> SizeEnv
+extendBindingsFuel env _ [] = env
+extendBindingsFuel env fuel (b :: rest) =
+  extendBindingsFuel (extendBindingFuel env fuel b) (fuel - 1) rest
+
+-- | 内部：带 fuel 的绑定块扩展。
+extendBindingFuel : SizeEnv -> Int -> Binding -> SizeEnv
+-- | 内部：带 fuel 的绑定块扩展。
+extendBindingFuel env fuel b =
+  case b.bindValue of
+    BVal e => bindPatSize env (sizeOfExprFuel env fuel e) b.bindPat
+    BClauses _ => env
+
+-- | 模式绑定的尺寸：cons 的头是 1、尾继承 scrutinee；其它构造子里的变量给 ⊤。
+bindPatSize : SizeEnv -> Size -> Pat -> SizeEnv
+bindPatSize env size (PVar name _) = bindSize name size env
+bindPatSize env size (PAs name inner _) = bindPatSize (bindSize name size env) size inner
+bindPatSize env size (PCon ctor pats _) =
+  case ctor of
+    "::" => consPat env size pats
+    "Cons" => consPat env size pats
+    "Nil" => env
+    _ => bindUnknownVars env pats
+bindPatSize env _ (PRecord _ fields _) = bindUnknownVars env (map secondOf fields)
+bindPatSize env _ _ = env
+
+-- | 内部：cons 模式的变量绑定。
+consPat : SizeEnv -> Size -> List Pat -> SizeEnv
+-- | 内部：cons 模式的变量绑定。
+consPat env size (head :: tail :: _) = bindPatSize (bindPatSize env (SzConst 1) head) size tail
+-- | 内部：cons 模式的变量绑定。
+consPat env _ _ = env
+
+-- | 内部：把模式里的变量绑成 ⊤。
+bindUnknownVars : SizeEnv -> List Pat -> SizeEnv
+-- | 内部：把模式里的变量绑成 ⊤。
+bindUnknownVars env [] = env
+-- | 内部：把模式里的变量绑成 ⊤。
+bindUnknownVars env (p :: rest) = bindUnknownVars (bindPatSize env (SzUnknown "pattern") p) rest
+
+-- ---------------------------------------------------------------
+-- 形参环境 / 累积器
+-- ---------------------------------------------------------------
+-- | 顶层形参的模式 → 尺寸环境：第 `i` 个形参及其子项都以 `Param i` 为上界。
+export paramEnvOf : List Pat -> SizeEnv
+paramEnvOf pats = paramEnvGo 0 pats emptySizeEnv
+
+-- | 内部：逐形参构造尺寸环境。
+paramEnvGo : Int -> List Pat -> SizeEnv -> SizeEnv
+-- | 内部：逐形参构造尺寸环境。
+paramEnvGo _ [] env = env
+-- | 内部：逐形参构造尺寸环境。
+paramEnvGo i (p :: rest) env = paramEnvGo (i + 1) rest (bindPatParam env i p)
+
+-- | 内部：单个形参模式的尺寸绑定。
+bindPatParam : SizeEnv -> Int -> Pat -> SizeEnv
+-- | 内部：单个形参模式的尺寸绑定。
+bindPatParam env i (PVar name _) = bindSize name (szParam i) env
+-- | 内部：单个形参模式的尺寸绑定。
+bindPatParam env i (PAs name inner _) = bindPatParam (bindSize name (szParam i) env) i inner
+-- | 内部：单个形参模式的尺寸绑定。
+bindPatParam env i (PCon ctor pats _) =
+  case ctor of
+    "::" => consPatParam env i pats
+    "Cons" => consPatParam env i pats
+    "Nil" => env
+    _ => bindUnknownVars env pats
+-- | 内部：单个形参模式的尺寸绑定。
+bindPatParam env _ (PRecord _ fields _) = bindUnknownVars env (map secondOf fields)
+-- | 内部：单个形参模式的尺寸绑定。
+bindPatParam env _ _ = env
+
+-- | 内部：cons 形参模式的尺寸绑定。
+consPatParam : SizeEnv -> Int -> List Pat -> SizeEnv
+-- | 内部：cons 形参模式的尺寸绑定。
+consPatParam env i (head :: tail :: _) = bindPatParam (bindPatParam env 0 head) i tail
+-- | 内部：cons 形参模式的尺寸绑定。
+consPatParam env _ _ = env
+
+-- | 一个累积器形参：递归调用里收到构造表达式、且尺寸不下降。
+export record Accumulator where
+  -- | 形参下标。
+  accFormal : Int
+  -- | 每轮迭代的尺寸增量 `g`。
+  accIncrement : Size
+
+-- | 在递归调用里找累积器。
+export accumulatorOf : String -> SizeEnv -> Expr -> Maybe Accumulator
+accumulatorOf fn env body =
+  case recursiveArgs fn body of
+    Nothing => Nothing
+    Just args => findAccumulator env args 0
+
+-- | 递归调用实参逐个匹配形参；第 `i` 个形参的尺寸是 `Param i`。
+findAccumulator : SizeEnv -> List Expr -> Int -> Maybe Accumulator
+findAccumulator _ [] _ = Nothing
+findAccumulator env (arg :: rest) i =
+  case incrementOf (szParam i) (sizeOfExpr env arg) of
+    Just g => Just (Accumulator i g)
+    Nothing => findAccumulator env rest (i + 1)
+
+-- | `argSize = formal + g` 时返回 `g`。
+incrementOf : Size -> Size -> Maybe Size
+incrementOf formal (SzAdd a b) =
+  if sizeEq a formal then Just b else if sizeEq b formal then Just a else Nothing
+incrementOf _ _ = Nothing
+
+-- | `|acc_i| ≤ |acc_0| + i·g`；`acc_0` 未知时按 0。
+export accumulatorBound : Accumulator -> String -> Size
+accumulatorBound acc iterName = accumulatorBoundFrom (SzConst 0) acc iterName
+
+-- | 带初值的累积器上界。
+export accumulatorBoundFrom : Size -> Accumulator -> String -> Size
+accumulatorBoundFrom initial acc iterName = szAdd initial (szMul (szIter iterName) acc.accIncrement)
+
+-- | 在表达式里找对 `fn` 的第一个递归调用实参。
+export recursiveArgs : String -> Expr -> Maybe (List Expr)
+recursiveArgs fn expr = recursiveArgsFuel fn 64 expr
+
+-- | 带 fuel 的遍历：递归组只靠 fuel 下降。
+recursiveArgsFuel : String -> Int -> Expr -> Maybe (List Expr)
+recursiveArgsFuel fn fuel expr =
+  if fuel <= 0 then
+    Nothing
+  else
+    case expr of
+      EApp (EVar name _) args _ => if opName name == fn then Just args else firstArgsInFuel fn (fuel - 1) args
+      EApp f args _ => firstArgsInFuel fn (fuel - 1) (f :: args)
+      EIf _ thenE elseE _ => firstMaybe (recursiveArgsFuel fn (fuel - 1) thenE) (recursiveArgsFuel fn (fuel - 1) elseE)
+      ELet binds body _ _ => firstMaybe (firstBindingArgsFuel fn (fuel - 1) binds) (recursiveArgsFuel fn (fuel - 1) body)
+      ECase _ alts _ => firstAltArgsFuel fn (fuel - 1) alts
+      EDo stmts _ => firstStmtArgsFuel fn (fuel - 1) stmts
+      _ => Nothing
+
+-- | 内部：在实参列表里找递归调用。
+firstArgsInFuel : String -> Int -> List Expr -> Maybe (List Expr)
+-- | 内部：在实参列表里找递归调用。
+firstArgsInFuel _ fuel [] = Nothing
+-- | 内部：在实参列表里找递归调用。
+firstArgsInFuel fn fuel (e :: rest) =
+  if fuel <= 0 then
+    Nothing
+  else
+    firstMaybe (recursiveArgsFuel fn (fuel - 1) e) (firstArgsInFuel fn (fuel - 1) rest)
+
+-- | 内部：在绑定块里找递归调用。
+firstBindingArgsFuel : String -> Int -> List Binding -> Maybe (List Expr)
+-- | 内部：在绑定块里找递归调用。
+firstBindingArgsFuel _ fuel [] = Nothing
+-- | 内部：在绑定块里找递归调用。
+firstBindingArgsFuel fn fuel (b :: rest) =
+  if fuel <= 0 then
+    Nothing
+  else
+    case b.bindValue of
+      BVal e => firstMaybe (recursiveArgsFuel fn (fuel - 1) e) (firstBindingArgsFuel fn (fuel - 1) rest)
+      BClauses _ => firstBindingArgsFuel fn (fuel - 1) rest
+
+-- | 内部：在 case 分支里找递归调用。
+firstAltArgsFuel : String -> Int -> List Alt -> Maybe (List Expr)
+-- | 内部：在 case 分支里找递归调用。
+firstAltArgsFuel _ fuel [] = Nothing
+-- | 内部：在 case 分支里找递归调用。
+firstAltArgsFuel fn fuel (alt :: rest) =
+  if fuel <= 0 then
+    Nothing
+  else
+    firstMaybe (recursiveArgsFuel fn (fuel - 1) alt.altBody) (firstAltArgsFuel fn (fuel - 1) rest)
+
+-- | 内部：在 do 语句里找递归调用。
+firstStmtArgsFuel : String -> Int -> List DoStmt -> Maybe (List Expr)
+-- | 内部：在 do 语句里找递归调用。
+firstStmtArgsFuel _ fuel [] = Nothing
+-- | 内部：在 do 语句里找递归调用。
+firstStmtArgsFuel fn fuel (stmt :: rest) =
+  if fuel <= 0 then
+    Nothing
+  else
+    case stmt of
+      DBind _ e _ => firstMaybe (recursiveArgsFuel fn (fuel - 1) e) (firstStmtArgsFuel fn (fuel - 1) rest)
+      DExpr e _ => firstMaybe (recursiveArgsFuel fn (fuel - 1) e) (firstStmtArgsFuel fn (fuel - 1) rest)
+      DLet _ _ => firstStmtArgsFuel fn (fuel - 1) rest
+
+-- | 内部：两个 `Maybe` 取第一个存在的。
+firstMaybe : Maybe a -> Maybe a -> Maybe a
+-- | 内部：两个 `Maybe` 取第一个存在的。
+firstMaybe Nothing b = b
+-- | 内部：两个 `Maybe` 取第一个存在的。
+firstMaybe a _ = a
+
+-- ---------------------------------------------------------------
+-- 深度关系 / 树形度量
+-- ---------------------------------------------------------------
+-- | 类型的递归形状：单递归字段是 Linear，同族 ≥2 个递归字段是 Exponential。
+export data DepthRel(..) : Type where
+  DepthLinear : DepthRel
+  DepthExponential : DepthRel
+deriving (Eq, Show)
+
+-- | 按同一模块的类型声明判断递归形状。
+export depthRelOfType : List Decl -> String -> DepthRel
+depthRelOfType decls name =
+  if recursiveFieldsOf decls name >= 2 then DepthExponential else DepthLinear
+
+-- | 同族递归字段数：`data` 构造子里除结果类型外提及该类型的次数；`record` 直接数字段。
+recursiveFieldsOf : List Decl -> String -> Int
+recursiveFieldsOf [] _ = 0
+recursiveFieldsOf (d :: rest) name =
+  case d of
+    DData n _ _ ctors _ _ _ _ _ _ =>
+      if n == name then maxCtorRecursion name ctors else recursiveFieldsOf rest name
+    DRecord n _ fields _ _ _ _ =>
+      if n == name then countFieldMentions name fields else recursiveFieldsOf rest name
+    DAxiom _ _ _ => recursiveFieldsOf rest name
+    DSig _ _ _ _ => recursiveFieldsOf rest name
+    DFun _ _ _ _ => recursiveFieldsOf rest name
+    DClass _ _ _ _ _ => recursiveFieldsOf rest name
+    DInstance _ _ _ _ => recursiveFieldsOf rest name
+    DMetric _ _ _ => recursiveFieldsOf rest name
+
+-- | 内部：各构造子的最大同族递归字段数。
+maxCtorRecursion : String -> List Ctor -> Int
+-- | 内部：各构造子的最大同族递归字段数。
+maxCtorRecursion name ctors = maxCtorRecursionGo name ctors 0
+
+-- | 内部：`maxCtorRecursion` 的累加。
+maxCtorRecursionGo : String -> List Ctor -> Int -> Int
+-- | 内部：`maxCtorRecursion` 的累加。
+maxCtorRecursionGo _ [] best = best
+-- | 内部：`maxCtorRecursion` 的累加。
+maxCtorRecursionGo name (c :: rest) best =
+  let
+    count = mentionsType name c.ctorType - 1
+    next = if count > best then count else best
+  in maxCtorRecursionGo name rest next
+
+-- | 内部：record 字段里提及目标类型的个数。
+countFieldMentions : String -> List Field -> Int
+-- | 内部：record 字段里提及目标类型的个数。
+countFieldMentions _ [] = 0
+-- | 内部：record 字段里提及目标类型的个数。
+countFieldMentions name (f :: rest) =
+  (if mentionsType name f.fieldType > 0 then 1 else 0) + countFieldMentions name rest
+
+-- | 类型表达式里提及 `name` 的次数（限定名按最后一段匹配）。
+export mentionsType : String -> Expr -> Int
+mentionsType name expr = mentionsTypeFuel name 256 expr
+
+-- | 带 fuel 的遍历：递归组只靠 fuel 下降，终止性检查不依赖类型表达式的子项关系。
+mentionsTypeFuel : String -> Int -> Expr -> Int
+mentionsTypeFuel name fuel expr =
+  if fuel <= 0 then
+    0
+  else
+    case expr of
+      EVar n _ => if nameOf n == name then 1 else 0
+      EApp f args _ => mentionsTypeFuel name (fuel - 1) f + mentionsListFuel name (fuel - 1) args
+      EPi _ _ _ a b _ => mentionsTypeFuel name (fuel - 1) a + mentionsTypeFuel name (fuel - 1) b
+      EField base _ _ => mentionsTypeFuel name (fuel - 1) base
+      ERecord _ fields _ => mentionsListFuel name (fuel - 1) (map secondOf fields)
+      ERecUpdate base fields _ => mentionsTypeFuel name (fuel - 1) base + mentionsListFuel name (fuel - 1) (map secondOf fields)
+      ELam _ body _ => mentionsTypeFuel name (fuel - 1) body
+      ELet binds body _ _ => bindingsMentionsFuel name (fuel - 1) binds + mentionsTypeFuel name (fuel - 1) body
+      EIf _ t e _ => mentionsTypeFuel name (fuel - 1) t + mentionsTypeFuel name (fuel - 1) e
+      ECase scrut alts _ => mentionsTypeFuel name (fuel - 1) scrut + altsMentionsFuel name (fuel - 1) alts
+      EDo stmts _ => stmtsMentionsFuel name (fuel - 1) stmts
+      EInt _ _ => 0
+      EStr _ _ => 0
+      EInterp _ _ => 0
+      EFloat _ _ => 0
+
+-- | 内部：表达式列表的提及计数。
+mentionsListFuel : String -> Int -> List Expr -> Int
+-- | 内部：表达式列表的提及计数。
+mentionsListFuel _ fuel [] = 0
+-- | 内部：表达式列表的提及计数。
+mentionsListFuel name fuel (e :: rest) =
+  if fuel <= 0 then
+    0
+  else
+    mentionsTypeFuel name (fuel - 1) e + mentionsListFuel name (fuel - 1) rest
+
+-- | 内部：绑定列表的提及计数。
+bindingsMentionsFuel : String -> Int -> List Binding -> Int
+-- | 内部：绑定列表的提及计数。
+bindingsMentionsFuel _ fuel [] = 0
+-- | 内部：绑定列表的提及计数。
+bindingsMentionsFuel name fuel (b :: rest) =
+  if fuel <= 0 then
+    0
+  else
+    bindingMentionsFuel name (fuel - 1) b + bindingsMentionsFuel name (fuel - 1) rest
+
+-- | 内部：单条绑定的提及计数。
+bindingMentionsFuel : String -> Int -> Binding -> Int
+-- | 内部：单条绑定的提及计数。
+bindingMentionsFuel name fuel b =
+  if fuel <= 0 then
+    0
+  else
+    case b.bindValue of
+      BVal e => mentionsTypeFuel name (fuel - 1) e
+      BClauses _ => 0
+
+-- | 内部：case 分支的提及计数。
+altsMentionsFuel : String -> Int -> List Alt -> Int
+-- | 内部：case 分支的提及计数。
+altsMentionsFuel _ fuel [] = 0
+-- | 内部：case 分支的提及计数。
+altsMentionsFuel name fuel (alt :: rest) =
+  if fuel <= 0 then
+    0
+  else
+    mentionsTypeFuel name (fuel - 1) alt.altBody + altsMentionsFuel name (fuel - 1) rest
+
+-- | 内部：do 语句列表的提及计数。
+stmtsMentionsFuel : String -> Int -> List DoStmt -> Int
+-- | 内部：do 语句列表的提及计数。
+stmtsMentionsFuel _ fuel [] = 0
+-- | 内部：do 语句列表的提及计数。
+stmtsMentionsFuel name fuel (stmt :: rest) =
+  if fuel <= 0 then
+    0
+  else
+    stmtMentionsFuel name (fuel - 1) stmt + stmtsMentionsFuel name (fuel - 1) rest
+
+-- | 内部：单条 do 语句的提及计数。
+stmtMentionsFuel : String -> Int -> DoStmt -> Int
+-- | 内部：单条 do 语句的提及计数。
+stmtMentionsFuel name fuel stmt =
+  if fuel <= 0 then
+    0
+  else
+    case stmt of
+      DBind _ e _ => mentionsTypeFuel name (fuel - 1) e
+      DExpr e _ => mentionsTypeFuel name (fuel - 1) e
+      DLet binds _ => bindingsMentionsFuel name (fuel - 1) binds
+
+-- | 该类型是否声明了 `metric = opaque`（分析器必须按 ⊤ 处理）。
+export hasOpaqueMetric : List Decl -> String -> Bool
+hasOpaqueMetric [] _ = False
+hasOpaqueMetric (d :: rest) typeName =
+  case d of
+    DMetric name MetricOpaque _ =>
+      if nameOf name == typeName then True else hasOpaqueMetric rest typeName
+    _ => hasOpaqueMetric rest typeName
+
+-- | 作为尺寸来源的值：树形类型给 `tree-metric`，`opaque` 给 ⊤，其余用给定符号。
+export sizeSourceOf : List Decl -> String -> Symbol -> Size
+sizeSourceOf decls typeName symbol =
+  if hasOpaqueMetric decls typeName then
+    SzUnknown "opaque-metric"
+  else
+    case depthRelOfType decls typeName of
+      DepthExponential => SzUnknown "tree-metric"
+      DepthLinear => SzVar symbol
+
+-- ---------------------------------------------------------------
+-- fuel
+-- ---------------------------------------------------------------
+-- | 代价分析的放弃 / 降级 finding。
+export data CostFinding(..) : Type where
+  -- | 调用点传了常数 fuel，但被调函数随输入增长：不许报成 O(1)。
+  CostFuelCap : String -> CostFinding
+deriving (Eq, Show)
+
+-- | 在第 `fuelIndex` 个实参是整数字面量时给出 `COST_FUEL_CAP`。
+-- 调用方负责确认被调函数的体确实随输入增长（求解器按调用点传这个事实）。
+export constantFuelFinding : String -> Int -> Expr -> Maybe CostFinding
+constantFuelFinding fn fuelIndex (EApp (EVar name _) args _) =
+  if opName name == fn then
+    case List.nth fuelIndex args of
+      Just (EInt _ _) => Just (CostFuelCap fn)
+      _ => Nothing
+  else
+    Nothing
+constantFuelFinding _ _ _ = Nothing
+
+-- | 限定名的最后一段（`Base.Data.List.append` → `append`）。
+export opName : String -> String
+opName name =
+  case reverse (String.split "." name) of
+    last :: _ => last
+    [] => name
+
+-- | 名字的最后一段。
+nameOf : String -> String
+nameOf = opName
