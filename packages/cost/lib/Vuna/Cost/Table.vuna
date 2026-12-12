@@ -65,6 +65,10 @@ listFormal i = Formal i (MetricDecl "Base.Data.List" "List" Elem)
 stringFormal : Int -> Formal
 stringFormal i = Formal i (MetricBuiltin "String" Bytes)
 
+-- | 字符串列表参数：总字节数是元素字节数之和。
+listBytesFormal : Int -> Formal
+listBytesFormal i = Formal i (MetricBuiltin "List String" Bytes)
+
 -- | 数组参数。
 arrayFormal : Int -> Formal
 arrayFormal i = Formal i (MetricBuiltin "Array" Elem)
@@ -127,6 +131,32 @@ renderCostTerm (CtBound bound) = render bound
 renderCostTerm (CtCallback i) = "cost#${show i}"
 renderCostTerm CtFuel = "fuel-cap"
 
+-- | 类别 2 的结构假设：这些条目的界依赖源码最坏情况模型之外的事实，
+-- 必须在表里显式声明，不能被当成类别 1 的源码重算结果。
+export data Assumption(..) : Type where
+  -- | AVL 平衡：`height ≤ 2·log2(size+1)`。
+  AssumedBalancedAvl : Assumption
+  -- | 左偏堆 rank：右脊长度 O(log n)。
+  AssumedLeftistRank : Assumption
+  -- | 摊还界：单次最坏 O(n)，序列摊还 O(1)。
+  AssumedAmortized : Assumption
+  -- | 期望界：哈希冲突按期望 O(1) 计。
+  AssumedExpectedHash : Assumption
+  -- | 输出量界：`k` 是命中条目数 / 输出长度。
+  AssumedOutputSize : Assumption
+  -- | 平衡分治：`T(n) = a·T(n/2) + O(n)`，总代价 O(n log n)。
+  AssumedDivideConquer : Assumption
+deriving (Eq, Show)
+
+-- | 假设的稳定文本。
+export renderAssumption : Assumption -> String
+renderAssumption AssumedBalancedAvl = "balanced-avl"
+renderAssumption AssumedLeftistRank = "leftist-rank"
+renderAssumption AssumedAmortized = "amortized"
+renderAssumption AssumedExpectedHash = "expected-hash"
+renderAssumption AssumedOutputSize = "output-size"
+renderAssumption AssumedDivideConquer = "divide-conquer"
+
 -- | 观测证据：后端、模式（`obs` / `probe`）、档位与实测类。
 export record Evidence(..) where
   -- | 观测所用后端。
@@ -137,18 +167,25 @@ export record Evidence(..) where
   evidenceSizes : List Int
   -- | 实测类文本。
   evidenceClass : String
+  -- | 类别 2 的结构假设；纯原语条目为 `Nothing`。
+  evidenceAssumption : Maybe Assumption
 deriving (Eq, Show)
 
 -- | 条目来源：源码分析摘要或实测证据。
 export data CostClass(..) : Type where
   -- | 可从源码结构分析并缓存的条目；字符串是摘要。
   SrcCached : String -> CostClass
-  -- | 内建原语、表示层代价与编译器特化。
+  -- | 内建原语、表示层代价、编译器特化与结构假设条目。
   SrcMeasured : Evidence -> CostClass
+
+-- | 类别 2 条目的结构假设；类别 1 给 `Nothing`。
+export assumptionOf : CostClass -> Maybe Assumption
+assumptionOf (SrcCached _) = Nothing
+assumptionOf (SrcMeasured evidence) = evidence.evidenceAssumption
 
 -- | 内部：实测条目的默认证据（后端契约，档位由具体条目补）。
 observed : String -> Evidence
-observed cls = Evidence "native" "obs" [] cls
+observed cls = Evidence "native" "obs" [] cls Nothing
 
 -- | 条目来源的文本标签。
 export classTag : CostClass -> String
@@ -198,6 +235,19 @@ cachedEntry key formals time alloc probe note source =
 measuredEntry : String -> List Formal -> CostTerm -> CostTerm -> String -> String -> String -> CostEntry
 measuredEntry key formals time alloc cls note source =
   entry key (SrcMeasured (observed cls)) formals time alloc Nothing note source
+
+-- | 内部：带结构假设的类别 2 条目。
+assumedEntry : String -> List Formal -> CostTerm -> CostTerm -> Maybe String -> String -> String -> Assumption -> CostEntry
+assumedEntry key formals time alloc probe note source assumption =
+  entry
+    key
+    (SrcMeasured (Evidence "native" "obs" [] (renderAssumption assumption) (Just assumption)))
+    formals
+    time
+    alloc
+    probe
+    note
+    source
 
 -- ---------------------------------------------------------------
 -- 界构造
@@ -281,8 +331,8 @@ baseEntries =
     cachedEntry
       "Base.Data.List.append"
       [listFormal 0, listFormal 1]
-      (CtBound (sumB (var 0 Elem) (var 1 Elem)))
-      (CtBound (sumB (var 0 Elem) (var 1 Elem)))
+      (CtBound (var 0 Elem))
+      (CtBound (var 0 Elem))
       (Just "list_append")
       "复制第一个列表的 cons 单元，共享第二个列表"
       "packages/base/lib/Base/Data/List.vuna",
@@ -334,14 +384,15 @@ baseEntries =
       Nothing
       "每个元素一次回调，非尾递归；不含递归栈"
       "packages/base/lib/Base/Data/List.vuna",
-    cachedEntry
+    assumedEntry
       "Base.Data.List.concatMap"
       [callbackFormal 0, listFormal 1]
       (CtCallback 0)
       (CtBound (named "out" Elem))
       Nothing
       "每个元素一次回调；out = 所有段长之和"
-      "packages/base/lib/Base/Data/List.vuna",
+      "packages/base/lib/Base/Data/List.vuna"
+      AssumedOutputSize,
     cachedEntry
       "Base.Data.List.mem"
       [listFormal 1]
@@ -390,14 +441,15 @@ baseEntries =
       Nothing
       "至多 k 步，越界返回 Nothing"
       "packages/base/lib/Base/Data/List.vuna",
-    cachedEntry
+    assumedEntry
       "Base.Data.List.range"
       [countFormal 0, countFormal 1]
       (CtBound (named "len" Elem))
       (CtBound (named "len" Elem))
       Nothing
       "len = to - from，逐元素构造 cons"
-      "packages/base/lib/Base/Data/List.vuna",
+      "packages/base/lib/Base/Data/List.vuna"
+      AssumedOutputSize,
     cachedEntry
       "Base.Data.List.mapMaybe"
       [callbackFormal 0, listFormal 1]
@@ -424,11 +476,11 @@ baseEntries =
       "packages/base/lib/Base/Data/String.vuna",
     cachedEntry
       "Base.Data.String.join"
-      [listFormal 1]
-      (CtBound (named "bytes" Bytes))
-      (CtBound (named "bytes" Bytes))
+      [stringFormal 0, listBytesFormal 1]
+      (CtBound (var 1 Bytes))
+      (CtBound (var 1 Bytes))
       Nothing
-      "bytes = 输出字节数（含分隔符），一次拼接"
+      "列表总字节数为输出字节数的上界；分隔符按常数因子"
       "packages/base/lib/Base/Data/String.vuna",
     cachedEntry
       "Base.Data.String.lines"
@@ -440,11 +492,11 @@ baseEntries =
       "packages/base/lib/Base/Data/String.vuna",
     cachedEntry
       "Base.Data.String.unlines"
-      [listFormal 0]
-      (CtBound (named "bytes" Bytes))
-      (CtBound (named "bytes" Bytes))
+      [listBytesFormal 0]
+      (CtBound (var 0 Bytes))
+      (CtBound (var 0 Bytes))
       Nothing
-      "拼接所有行并补换行；记为输出字节数"
+      "列表总字节数为输出字节数的上界"
       "packages/base/lib/Base/Data/String.vuna",
     cachedEntry
       "Base.Data.String.trim"
@@ -478,14 +530,15 @@ baseEntries =
       Nothing
       "比较后缀字节，短于后缀时直接失败"
       "packages/base/lib/Base/Data/String.vuna",
-    cachedEntry
+    assumedEntry
       "Base.Data.String.repeat"
       [countFormal 0, stringFormal 1]
       (CtBound (mul (var 0 Units) (var 1 Bytes)))
       (CtBound (mul (var 0 Units) (var 1 Bytes)))
       Nothing
       "二进制倍增拼接，总字节数为重复次数乘原串长度"
-      "packages/base/lib/Base/Data/String.vuna",
+      "packages/base/lib/Base/Data/String.vuna"
+      AssumedAmortized,
     cachedEntry
       "Base.Data.String.substring"
       [countFormal 1]
@@ -510,14 +563,15 @@ baseEntries =
       Nothing
       "可带符号的逐位扫描"
       "packages/base/lib/Base/Data/String.vuna",
-    cachedEntry
+    assumedEntry
       "Base.Data.Sort.sortBy"
       [callbackFormal 0, listFormal 1]
       (CtCallback 0)
       (CtBound (var 1 Elem))
       Nothing
       "至多 n log n 次回调；已有序输入直接返回，短表走插入排序"
-      "packages/base/lib/Base/Data/Sort.vuna",
+      "packages/base/lib/Base/Data/Sort.vuna"
+      AssumedDivideConquer,
     cachedEntry
       "Base.Data.Sort.mergeSort"
       [listFormal 0]
@@ -574,22 +628,24 @@ baseEntries =
       Nothing
       "按数组长度复制成列表"
       "packages/base/lib/Base/Container/ArrayCore.vuna",
-    cachedEntry
+    assumedEntry
       "Base.Container.Array.map"
       [callbackFormal 0, arrayFormal 1]
       (CtCallback 0)
       (CtBound (var 1 Elem))
       Nothing
       "每个元素一次回调，构建期经 MutDynArray 后一次拷贝"
-      "packages/base/lib/Base/Container/Array.vuna",
-    cachedEntry
+      "packages/base/lib/Base/Container/Array.vuna"
+      AssumedAmortized,
+    assumedEntry
       "Base.Container.Array.init"
       [countFormal 0, callbackFormal 1]
       (CtCallback 1)
       (CtBound (var 0 Units))
       Nothing
       "n 次回调；构建期经 MutDynArray 后一次拷贝"
-      "packages/base/lib/Base/Container/Array.vuna",
+      "packages/base/lib/Base/Container/Array.vuna"
+      AssumedAmortized,
     cachedEntry
       "Base.Container.ArrayCore.insertAt"
       [arrayFormal 0]
@@ -622,62 +678,69 @@ baseEntries =
       Nothing
       "每个元素一次回调，倒序索引循环"
       "packages/base/lib/Base/Container/ArrayCore.vuna",
-    cachedEntry
+    assumedEntry
       "Base.Container.HashMap.insert"
       [hashMapFormal 2]
       (CtBound one)
       (CtBound one)
       Nothing
       "期望 O(1)；路径复制，不含键哈希与比较成本"
-      "packages/base/lib/Base/Container/HashMap.vuna",
-    cachedEntry
+      "packages/base/lib/Base/Container/HashMap.vuna"
+      AssumedExpectedHash,
+    assumedEntry
       "Base.Container.HashMap.insertIfAbsent"
       [hashMapFormal 2]
       (CtBound one)
       (CtBound one)
       Nothing
       "期望 O(1)；命中时原样返回原表"
-      "packages/base/lib/Base/Container/HashMap.vuna",
-    cachedEntry
+      "packages/base/lib/Base/Container/HashMap.vuna"
+      AssumedExpectedHash,
+    assumedEntry
       "Base.Container.HashMap.lookup"
       [hashMapFormal 1]
       (CtBound one)
       (CtBound one)
       Nothing
       "期望 O(1)；不含键哈希与比较成本"
-      "packages/base/lib/Base/Container/HashMap.vuna",
-    cachedEntry
+      "packages/base/lib/Base/Container/HashMap.vuna"
+      AssumedExpectedHash,
+    assumedEntry
       "Base.Container.HashMap.member"
       [hashMapFormal 1]
       (CtBound one)
       (CtBound one)
       Nothing
       "lookup 的 Bool 投影，期望 O(1)"
-      "packages/base/lib/Base/Container/HashMap.vuna",
-    cachedEntry
+      "packages/base/lib/Base/Container/HashMap.vuna"
+      AssumedExpectedHash,
+    assumedEntry
       "Base.Container.HashMap.remove"
       [hashMapFormal 1]
       (CtBound one)
       (CtBound one)
       Nothing
       "期望 O(1)；路径复制，不含键哈希与比较成本"
-      "packages/base/lib/Base/Container/HashMap.vuna",
-    cachedEntry
+      "packages/base/lib/Base/Container/HashMap.vuna"
+      AssumedExpectedHash,
+    assumedEntry
       "Base.Container.HashMap.fromList"
       [listFormal 0]
       (CtBound (var 0 Elem))
       (CtBound (var 0 Elem))
       Nothing
       "逐项插入，期望线性；前面条目优先"
-      "packages/base/lib/Base/Container/HashMap.vuna",
-    cachedEntry
+      "packages/base/lib/Base/Container/HashMap.vuna"
+      AssumedExpectedHash,
+    assumedEntry
       "Base.Container.HashMap.toList"
       [hashMapFormal 0]
       (CtBound (var 0 Elem))
       (CtBound (var 0 Elem))
       Nothing
       "按 fragment 序展开，不保证插入序"
-      "packages/base/lib/Base/Container/HashMap.vuna",
+      "packages/base/lib/Base/Container/HashMap.vuna"
+      AssumedOutputSize,
     cachedEntry
       "Base.Container.HashMap.size"
       [hashMapFormal 0]
@@ -686,46 +749,51 @@ baseEntries =
       (Just "hash_map_size")
       "计数字段直接读取"
       "packages/base/lib/Base/Container/HashMap.vuna",
-    cachedEntry
+    assumedEntry
       "Base.Container.HashSet.insert"
       [hashSetFormal 1]
       (CtBound one)
       (CtBound one)
       Nothing
       "内部 insertIfAbsent，期望 O(1)"
-      "packages/base/lib/Base/Container/HashSet.vuna",
-    cachedEntry
+      "packages/base/lib/Base/Container/HashSet.vuna"
+      AssumedExpectedHash,
+    assumedEntry
       "Base.Container.HashSet.remove"
       [hashSetFormal 1]
       (CtBound one)
       (CtBound one)
       Nothing
       "内部 HashMap.remove，期望 O(1)"
-      "packages/base/lib/Base/Container/HashSet.vuna",
-    cachedEntry
+      "packages/base/lib/Base/Container/HashSet.vuna"
+      AssumedExpectedHash,
+    assumedEntry
       "Base.Container.HashSet.member"
       [hashSetFormal 1]
       (CtBound one)
       (CtBound one)
       Nothing
       "内部 HashMap.member，期望 O(1)"
-      "packages/base/lib/Base/Container/HashSet.vuna",
-    cachedEntry
+      "packages/base/lib/Base/Container/HashSet.vuna"
+      AssumedExpectedHash,
+    assumedEntry
       "Base.Container.HashSet.fromList"
       [listFormal 0]
       (CtBound (var 0 Elem))
       (CtBound (var 0 Elem))
       Nothing
       "逐项插入，重复元素自然去重"
-      "packages/base/lib/Base/Container/HashSet.vuna",
-    cachedEntry
+      "packages/base/lib/Base/Container/HashSet.vuna"
+      AssumedExpectedHash,
+    assumedEntry
       "Base.Container.HashSet.toList"
       [hashSetFormal 0]
       (CtBound (var 0 Elem))
       (CtBound (var 0 Elem))
       Nothing
       "按 fragment 序展开，不保证插入序"
-      "packages/base/lib/Base/Container/HashSet.vuna",
+      "packages/base/lib/Base/Container/HashSet.vuna"
+      AssumedOutputSize,
     cachedEntry
       "Base.Container.HashSet.size"
       [hashSetFormal 0]
@@ -734,46 +802,51 @@ baseEntries =
       Nothing
       "底层计数字段直接读取"
       "packages/base/lib/Base/Container/HashSet.vuna",
-    cachedEntry
+    assumedEntry
       "Base.Container.TreeMap.insert"
       [treeMapFormal 2]
       (CtBound (logOf 2 Elem))
       (CtBound (logOf 2 Elem))
       Nothing
       "AVL 路径复制；已存在的键只替换值"
-      "packages/base/lib/Base/Container/TreeMap.vuna",
-    cachedEntry
+      "packages/base/lib/Base/Container/TreeMap.vuna"
+      AssumedBalancedAvl,
+    assumedEntry
       "Base.Container.TreeMap.insertIfAbsent"
       [treeMapFormal 2]
       (CtBound (logOf 2 Elem))
       (CtBound (logOf 2 Elem))
       Nothing
       "AVL 路径复制；命中时原样返回原表"
-      "packages/base/lib/Base/Container/TreeMap.vuna",
-    cachedEntry
+      "packages/base/lib/Base/Container/TreeMap.vuna"
+      AssumedBalancedAvl,
+    assumedEntry
       "Base.Container.TreeMap.remove"
       [treeMapFormal 1]
       (CtBound (logOf 1 Elem))
       (CtBound (logOf 1 Elem))
       Nothing
       "AVL 删除与再平衡，路径复制"
-      "packages/base/lib/Base/Container/TreeMap.vuna",
-    cachedEntry
+      "packages/base/lib/Base/Container/TreeMap.vuna"
+      AssumedBalancedAvl,
+    assumedEntry
       "Base.Container.TreeMap.lookup"
       [treeMapFormal 1]
       (CtBound (logOf 1 Elem))
       (CtBound one)
       Nothing
       "沿树下降，不复制"
-      "packages/base/lib/Base/Container/TreeMap.vuna",
-    cachedEntry
+      "packages/base/lib/Base/Container/TreeMap.vuna"
+      AssumedBalancedAvl,
+    assumedEntry
       "Base.Container.TreeMap.member"
       [treeMapFormal 1]
       (CtBound (logOf 1 Elem))
       (CtBound one)
       Nothing
       "lookup 的 Bool 投影"
-      "packages/base/lib/Base/Container/TreeMap.vuna",
+      "packages/base/lib/Base/Container/TreeMap.vuna"
+      AssumedBalancedAvl,
     cachedEntry
       "Base.Container.TreeMap.size"
       [treeMapFormal 0]
@@ -790,62 +863,69 @@ baseEntries =
       Nothing
       "根节点高度字段直接读取"
       "packages/base/lib/Base/Container/TreeMap.vuna",
-    cachedEntry
+    assumedEntry
       "Base.Container.TreeMap.toAscList"
       [treeMapFormal 0]
       (CtBound (var 0 Elem))
       (CtBound (var 0 Elem))
       Nothing
       "中序遍历，构造 n 个键值对"
-      "packages/base/lib/Base/Container/TreeMap.vuna",
-    cachedEntry
+      "packages/base/lib/Base/Container/TreeMap.vuna"
+      AssumedOutputSize,
+    assumedEntry
       "Base.Container.TreeMap.toDescList"
       [treeMapFormal 0]
       (CtBound (var 0 Elem))
       (CtBound (var 0 Elem))
       Nothing
       "逆中序遍历，构造 n 个键值对"
-      "packages/base/lib/Base/Container/TreeMap.vuna",
-    cachedEntry
+      "packages/base/lib/Base/Container/TreeMap.vuna"
+      AssumedOutputSize,
+    assumedEntry
       "Base.Container.TreeMap.range"
       [treeMapFormal 2]
       (CtBound (sumB (logOf 2 Elem) (named "k" Elem)))
       (CtBound (named "k" Elem))
       Nothing
       "k = 命中条目数；越界子树整棵剪掉"
-      "packages/base/lib/Base/Container/TreeMap.vuna",
-    cachedEntry
+      "packages/base/lib/Base/Container/TreeMap.vuna"
+      AssumedBalancedAvl,
+    assumedEntry
       "Base.Container.TreeMap.fromList"
       [listFormal 0]
       (CtBound (sLogS 0 Elem))
       (CtBound (var 0 Elem))
       Nothing
       "逐项插入，同键后面的条目覆盖前面的"
-      "packages/base/lib/Base/Container/TreeMap.vuna",
-    cachedEntry
+      "packages/base/lib/Base/Container/TreeMap.vuna"
+      AssumedBalancedAvl,
+    assumedEntry
       "Base.Container.TreeSet.insert"
       [treeSetFormal 1]
       (CtBound (logOf 1 Elem))
       (CtBound (logOf 1 Elem))
       Nothing
       "内部 TreeMap.insertIfAbsent，重复插入幂等"
-      "packages/base/lib/Base/Container/TreeSet.vuna",
-    cachedEntry
+      "packages/base/lib/Base/Container/TreeSet.vuna"
+      AssumedBalancedAvl,
+    assumedEntry
       "Base.Container.TreeSet.remove"
       [treeSetFormal 1]
       (CtBound (logOf 1 Elem))
       (CtBound (logOf 1 Elem))
       Nothing
       "内部 TreeMap.remove"
-      "packages/base/lib/Base/Container/TreeSet.vuna",
-    cachedEntry
+      "packages/base/lib/Base/Container/TreeSet.vuna"
+      AssumedBalancedAvl,
+    assumedEntry
       "Base.Container.TreeSet.member"
       [treeSetFormal 1]
       (CtBound (logOf 1 Elem))
       (CtBound one)
       Nothing
       "内部 TreeMap.member"
-      "packages/base/lib/Base/Container/TreeSet.vuna",
+      "packages/base/lib/Base/Container/TreeSet.vuna"
+      AssumedBalancedAvl,
     cachedEntry
       "Base.Container.TreeSet.size"
       [treeSetFormal 0]
@@ -854,30 +934,33 @@ baseEntries =
       Nothing
       "底层计数字段直接读取"
       "packages/base/lib/Base/Container/TreeSet.vuna",
-    cachedEntry
+    assumedEntry
       "Base.Container.TreeSet.toAscList"
       [treeSetFormal 0]
       (CtBound (var 0 Elem))
       (CtBound (var 0 Elem))
       Nothing
       "升序遍历并取键"
-      "packages/base/lib/Base/Container/TreeSet.vuna",
-    cachedEntry
+      "packages/base/lib/Base/Container/TreeSet.vuna"
+      AssumedOutputSize,
+    assumedEntry
       "Base.Container.TreeSet.toDescList"
       [treeSetFormal 0]
       (CtBound (var 0 Elem))
       (CtBound (var 0 Elem))
       Nothing
       "降序遍历并取键"
-      "packages/base/lib/Base/Container/TreeSet.vuna",
-    cachedEntry
+      "packages/base/lib/Base/Container/TreeSet.vuna"
+      AssumedOutputSize,
+    assumedEntry
       "Base.Container.TreeSet.fromList"
       [listFormal 0]
       (CtBound (sLogS 0 Elem))
       (CtBound (var 0 Elem))
       Nothing
       "逐项插入，重复元素自然去重"
-      "packages/base/lib/Base/Container/TreeSet.vuna",
+      "packages/base/lib/Base/Container/TreeSet.vuna"
+      AssumedBalancedAvl,
     cachedEntry
       "Base.Container.Queue.push"
       [queueFormal 1]
@@ -894,14 +977,15 @@ baseEntries =
       Nothing
       "逐项 push，O(列表长度)"
       "packages/base/lib/Base/Container/Queue.vuna",
-    cachedEntry
+    assumedEntry
       "Base.Container.Queue.pop"
       [queueFormal 0]
       (CtBound one)
       (CtBound one)
       Nothing
       "摊还 O(1)；front 为空时反转 back"
-      "packages/base/lib/Base/Container/Queue.vuna",
+      "packages/base/lib/Base/Container/Queue.vuna"
+      AssumedAmortized,
     cachedEntry
       "Base.Container.Queue.peek"
       [queueFormal 0]
@@ -934,22 +1018,24 @@ baseEntries =
       Nothing
       "列表直接作为 front，并遍历一次填计数"
       "packages/base/lib/Base/Container/Queue.vuna",
-    cachedEntry
+    assumedEntry
       "Base.Container.PriorityQueue.push"
       [priorityQueueFormal 1]
       (CtBound (logOf 1 Elem))
       (CtBound (logOf 1 Elem))
       Nothing
       "左偏堆 meld，路径长度 O(log n)"
-      "packages/base/lib/Base/Container/PriorityQueue.vuna",
-    cachedEntry
+      "packages/base/lib/Base/Container/PriorityQueue.vuna"
+      AssumedLeftistRank,
+    assumedEntry
       "Base.Container.PriorityQueue.pop"
       [priorityQueueFormal 0]
       (CtBound (logOf 0 Elem))
       (CtBound (logOf 0 Elem))
       Nothing
       "取根后 meld 左右子树"
-      "packages/base/lib/Base/Container/PriorityQueue.vuna",
+      "packages/base/lib/Base/Container/PriorityQueue.vuna"
+      AssumedLeftistRank,
     cachedEntry
       "Base.Container.PriorityQueue.peek"
       [priorityQueueFormal 0]
@@ -966,22 +1052,24 @@ baseEntries =
       Nothing
       "计数字段直接读取"
       "packages/base/lib/Base/Container/PriorityQueue.vuna",
-    cachedEntry
+    assumedEntry
       "Base.Container.PriorityQueue.toAscList"
       [priorityQueueFormal 0]
       (CtBound (sLogS 0 Elem))
       (CtBound (var 0 Elem))
       Nothing
       "逐个出队，n 次 O(log n)"
-      "packages/base/lib/Base/Container/PriorityQueue.vuna",
-    cachedEntry
+      "packages/base/lib/Base/Container/PriorityQueue.vuna"
+      AssumedLeftistRank,
+    assumedEntry
       "Base.Container.PriorityQueue.fromList"
       [listFormal 0]
       (CtBound (sLogS 0 Elem))
       (CtBound (var 0 Elem))
       Nothing
       "逐项入队，n 次 O(log n)"
-      "packages/base/lib/Base/Container/PriorityQueue.vuna",
+      "packages/base/lib/Base/Container/PriorityQueue.vuna"
+      AssumedLeftistRank,
     measuredEntry
       "@vuna@prim_mrefNew"
       []
@@ -1237,7 +1325,7 @@ classJson (SrcMeasured evidence) =
   [
     ("evidence",
       JObj
-        [("backend", JStr evidence.evidenceBackend), ("mode", JStr evidence.evidenceMode), ("sizes", JArr (map JNum evidence.evidenceSizes)), ("class", JStr evidence.evidenceClass)])
+        [("backend", JStr evidence.evidenceBackend), ("mode", JStr evidence.evidenceMode), ("sizes", JArr (map JNum evidence.evidenceSizes)), ("class", JStr evidence.evidenceClass), ("assumption", maybeJson (fmap renderAssumption evidence.evidenceAssumption))])
   ]
 
 -- | 内部：可选字符串。
