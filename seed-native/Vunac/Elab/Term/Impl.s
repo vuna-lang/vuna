@@ -22273,7 +22273,7 @@ vuna_Vunac_x46_Elab_x46_Term_x46_Impl_x46_ctorSpineOfType:
   mov qword ptr [rbp-88], rax
   mov rdi, [rbp-80]
   mov qword ptr [rbp-80], 0
-  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9339
+  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9359
   mov qword ptr [rbp-96], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -42803,7 +42803,7 @@ vuna_Vunac_x46_Elab_x46_Term_x46_Impl_x46_elabLocalSigType_lam2308:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9360
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9380
   .L2310:
   mov rsp, rbp
   pop rbp

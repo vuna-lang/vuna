@@ -2043,7 +2043,7 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_firstTargetIn:
   mov rax, [rbp-48]
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-16]
-  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9339
+  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9359
   mov qword ptr [rbp-72], rax
   mov rdi, [rbp-64]
   mov rsi, rax

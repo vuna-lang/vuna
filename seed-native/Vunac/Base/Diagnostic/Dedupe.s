@@ -396,7 +396,7 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_dedupeGo:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, rax
   mov rdx, [rbp-24]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9349
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9369
   mov qword ptr [rbp-80], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -434,7 +434,7 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_dedupeGo:
   mov rsi, [rbp-112]
   mov rdx, [rbp-120]
   mov rcx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9359
+  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9379
   mov qword ptr [rbp-24], rax
   mov rax, [rbp-56]
   mov qword ptr [rbp-136], rax
@@ -497,7 +497,7 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_dedupeWarnings:
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-32]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9331
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9351
   mov qword ptr [rbp-48], rax
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-56], rax

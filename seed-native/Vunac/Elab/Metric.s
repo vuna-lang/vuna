@@ -734,7 +734,7 @@ vuna_Vunac_x46_Elab_x46_Metric_x46_checkMetricsGo:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-104]
   mov rdx, [rbp-40]
-  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9360
+  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9380
   test rax, rax
   je .L68
   mov rdi, [rbp-120]
@@ -811,7 +811,7 @@ vuna_Vunac_x46_Elab_x46_Metric_x46_checkMetricsGo:
   mov rsi, [rbp-216]
   mov rdx, [rbp-224]
   mov rcx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9359
+  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9379
   mov qword ptr [rbp-40], rax
   add rbx, 1
   jmp .L63
@@ -910,7 +910,7 @@ vuna_Vunac_x46_Elab_x46_Metric_x46_checkMetricsGo:
   mov rsi, [rbp-328]
   mov rdx, [rbp-336]
   mov rcx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9359
+  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9379
   mov qword ptr [rbp-40], rax
   add rbx, 1
   jmp .L63
@@ -1002,7 +1002,7 @@ vuna_Vunac_x46_Elab_x46_Metric_x46_checkMetricsGo:
   mov rsi, [rbp-424]
   mov rdx, [rbp-432]
   mov rcx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9359
+  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9379
   mov qword ptr [rbp-40], rax
   add rbx, 1
   jmp .L63
@@ -1180,7 +1180,7 @@ vuna_Vunac_x46_Elab_x46_Metric_x46_checkMetrics:
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-56]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9331
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9351
   mov qword ptr [rbp-72], rax
   mov rax, 0
   mov qword ptr [rbp-80], rax
