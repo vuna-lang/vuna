@@ -62,6 +62,7 @@ RN_DuplicateImport	只在 Catalog 里定义，当前无构造点（重复 import
 RN_DuplicateModuleAlias	只在 Catalog 里定义，当前无构造点（别名重复先由 RN_AmbiguousModule 收口）
 RN_ModuleAliasConflict	只在 Catalog 里定义，当前无构造点（别名冲突先由 RN_AmbiguousModule 收口）
 TC_EffResFamilyMissing	op 族的形状检查已先由 TC_HandleFamilyUnsupported 收口，无合法语法触发
+TOOL_Error	工具命令失败（参数/输入/环境）；需要真实 CLI 环境，源码夹具不触发
 
 # 记录字段选择器（a530de1）：构造需要同名字段 / 选择器名冲突的专门夹具，尚未补。
 RN_SelectorConflict	记录字段选择器冲突：同一字段被多个 record claim；尚无结构化夹具

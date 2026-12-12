@@ -55,6 +55,7 @@ TC_UnsolvedMetavarInfer
 PS_ExpectedExportItem
 RN_AmbiguousConstructorExport
 RN_CannotExportUnknownName
+TOOL_Error
 
 # 解析顺序/效应族重排后失去触发的具体码：对应夹具现在先报更粗的码
 # （modules/76、97、98 报 RN_AmbiguousModule；dt_err/101 报

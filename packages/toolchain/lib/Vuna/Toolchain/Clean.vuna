@@ -107,7 +107,7 @@ collectRootDigests dir =
 walkMemberDirs : Member nFs FsOp r => Int -> List String -> List String -> Eff r (Check (List String))
 walkMemberDirs fuel queue seen =
   if fuel <= 0 then
-    pure (rawNoLoc "workspace member walk exceeded its fuel bound")
+    pure (err "workspace member walk exceeded its fuel bound")
   else
     case queue of
       [] => pure (OkC [])
@@ -146,7 +146,7 @@ manifestInfoEff path =
                   OkC valid => OkC (depHashesOf valid.manifestDependencies, valid.manifestMembers)
           )
     else
-      pure (rawNoLoc "cannot read ${path}; DIR must be a package or workspace root")
+      pure (err "cannot read ${path}; DIR must be a package or workspace root")
 
 -- | 内部：依赖列表里 git / url 源的摘要（归一化后）；path 依赖与无摘要的依赖跳过。
 depHashesOf : List Dependency -> List String

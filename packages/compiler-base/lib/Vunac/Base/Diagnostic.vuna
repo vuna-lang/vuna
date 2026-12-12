@@ -15,6 +15,7 @@ module Vunac.Base.Diagnostic where
 import Base
 import Vunac.Base.Loc
 import Vunac.Base.ErrorCatalog.Internal
+import Vunac.Base.ErrorCatalog.Tool
 import Base.Class.Monad as Monad
 import Base.Data.List as List
 
@@ -232,11 +233,31 @@ diagAt sp sev phase cat code msg =
     Nothing
     Stable
 
--- | 工具/用法错误（phase = Tool，无位置，无码）。
+-- | 工具错误诊断：`TOOL_Error` + 命令自己的完整文本（phase = Tool，无源码位置）。
+export toolMsg : String -> Diagnostic
+toolMsg msg =
+  Diagnostic
+    0
+    SevError
+    PhTool
+    CatTool
+    (toolCode (ToolFailure msg))
+    msg
+    []
+    []
+    []
+    []
+    []
+    OriginDirect
+    []
+    False
+    Nothing
+    (Just NsToolUsage)
+    Volatile
+
+-- | 工具命令失败：把命令自己的完整文本包装成 `TOOL_Error` 诊断。
 export err : String -> Check a
-err msg =
-  ErrC
-    (Diagnostic 0 SevError PhTool CatTool "" msg [] [] [] [] [] OriginDirect [] False Nothing (Just NsToolUsage) Volatile)
+err msg = ErrC (toolMsg msg)
 
 -- | 尚未分类但带位置的裸消息。
 export rawAt : Span -> String -> Check a
