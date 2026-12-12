@@ -190,12 +190,13 @@ let
     '';
   };
 
-  # 真正的 `Vunac.Builtin.CoreState`：构建期从 `packages/core` 生成，不入库。
+  # 真正的内建 `Core` 产物：构建期从 `packages/core` 生成，不入库。
+  # 一份完整精化接口（编译器用），一份表面投影（导出表 + fixity，工具链用）；同一次精化、同一份真源。
   # 输入只有当前源码与种子编译器；产物路径里的逻辑名不携带构建根，可以安全放进 store。
   vuna-core-state =
     pkgs.runCommand "vuna-core-state-${version}"
       {
-        meta.description = "generated Vunac.Builtin.CoreState from packages/core";
+        meta.description = "generated Core artifacts from packages/core (elab unit + tool surface)";
       }
       ''
         mkdir -p "$out"
@@ -204,15 +205,23 @@ let
         export VUNA_ELAB_FULL=1
         export VUNA_PKG_STATE="$TMPDIR/state"
         mkdir -p "$VUNA_PKG_STATE"
-        ${vuna-builtin-artifact}/bin/vunac --pkg packages/core --out "$out/CoreState.vuna"
+        ${vuna-builtin-artifact}/bin/vunac --pkg packages/core \
+          --out "$out/CoreState.vuna" \
+          --surface-out "$out/CoreSurface.vuna"
       '';
 
-  # 把生成的 CoreState 装回被拷贝的包源码树：所有会编译 `vunac-driver` 的派生都要它。
-  installCoreState = ''
+  # 把生成的内建产物装回被拷贝的包源码树：编译 `vunac-driver` 的派生要 CoreState，
+  # 编译 / 消费 `vuna-toolkit-core` 的派生要表面投影。
+  installBuiltinArtifacts = ''
     if [ -d packages/vunac-driver ]; then
       mkdir -p packages/vunac-driver/lib/Vunac/Builtin
       cp ${vuna-core-state}/CoreState.vuna packages/vunac-driver/lib/Vunac/Builtin/CoreState.vuna
       chmod u+w packages/vunac-driver/lib/Vunac/Builtin/CoreState.vuna
+    fi
+    if [ -d packages/toolkit-core ]; then
+      mkdir -p packages/toolkit-core/lib/Vuna/Toolkit
+      cp ${vuna-core-state}/CoreSurface.vuna packages/toolkit-core/lib/Vuna/Toolkit/CoreSurface.vuna
+      chmod u+w packages/toolkit-core/lib/Vuna/Toolkit/CoreSurface.vuna
     fi
   '';
 
@@ -226,7 +235,7 @@ let
       mkdir -p "$out/bin"
       cp -r ${srcFor "vunac" pkgDeps.vunac}/packages packages
       chmod -R u+w .
-      ${installCoreState}
+      ${installBuiltinArtifacts}
       export VUNA_ELAB_FULL=1
       export VUNA_PKG_STATE="$TMPDIR/state"
       mkdir -p "$VUNA_PKG_STATE"
@@ -263,7 +272,7 @@ let
         mkdir -p "$out"
         cp -r ${srcFor pkg deps}/packages packages
         chmod -R u+w packages
-        ${installCoreState}
+        ${installBuiltinArtifacts}
           export VUNA_PKG_STATE="$TMPDIR/vuna-state"
         # 内建 `Core` 的身份切换后，旧接口缓存可能把 core 的类型按旧包身份复用；
         # 构建期强制全量精化，避免读到不兼容的接口。
@@ -337,7 +346,7 @@ let
         mkdir -p "$out/bin"
         cp -r ${srcFor pkg deps}/packages packages
         chmod -R u+w packages
-        ${installCoreState}
+        ${installBuiltinArtifacts}
           mkdir -p "$TMPDIR/vuna-state"
         ${lib.concatMapStringsSep "\n" (
           s: ''cp -a --reflink=auto --no-preserve=mode ${s}/store/. "$TMPDIR/vuna-state/"''
@@ -583,7 +592,7 @@ let
     mkdir -p "$out/bin"
     cp -r ${srcFor "native" pkgDeps.vunac}/packages packages
     chmod -R u+w packages
-    ${installCoreState}
+    ${installBuiltinArtifacts}
     export VUNA_PKG_STATE="$TMPDIR/vuna-state"
     export VUNA_ELAB_FULL=1
     mkdir -p "$VUNA_PKG_STATE"
@@ -692,7 +701,7 @@ let
         cp -r ${srcRoot} repo
         cd repo
         chmod -R u+w .
-        ${installCoreState}
+        ${installBuiltinArtifacts}
         export VUNA_BASE="$PWD/packages/base"
         export VUNA_CHROMIUM="$(ls -d ${pkgs.playwright-driver.browsers-chromium}/chromium-*/chrome-linux64/chrome)"
         export TMPDIR="$PWD/.tmp"
@@ -754,7 +763,7 @@ let
         cp -r ${srcRoot} repo
         cd repo
         chmod -R u+w .
-        ${installCoreState}
+        ${installBuiltinArtifacts}
         export TMPDIR="$PWD/.tmp"
         mkdir -p "$TMPDIR"
         bash nix/tools/backend-check.sh --compiler native --scope all --jobs 8

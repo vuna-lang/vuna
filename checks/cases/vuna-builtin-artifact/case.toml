@@ -4,7 +4,7 @@ cost = "fast"
 tags = ["kind:static", "always"]
 weight = 30
 requires = ["builtin-artifact"]
-description = "Core 精化产物生成器可重复、无构建路径（产物是构建输出，不入库）"
+description = "Core 精化产物与工具侧表面投影生成器可重复、无构建路径（构建输出，不入库）"
 
 [[observe]]
 exec = ["sh", "checks/builtin-artifact.sh", "$OUT"]

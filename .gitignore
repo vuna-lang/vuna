@@ -88,3 +88,7 @@ packages/*/tests/fixtures/**/main
 # 构建期生成：编译器内嵌的 Core 精化产物（真源 packages/core/lib/Core.vuna）。
 # 由 `vuna-core-state` 派生 / devShell / rotation 生成，不入库。
 /packages/vunac-driver/lib/Vunac/Builtin/CoreState.vuna
+
+# 构建期生成：`Core` 的 fixity 投影（真源 packages/core/lib/Core.vuna）。
+# 由 `vuna-core-state` 派生 / devShell / rotation 生成，不入库。
+/packages/toolkit-core/lib/Vuna/Toolkit/CoreSurface.vuna

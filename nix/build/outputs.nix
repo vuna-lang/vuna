@@ -57,20 +57,22 @@ let
       throw "checks: ${checksError}"
     else
       let
-        # 工作树里的 `Vunac.Builtin.CoreState` 是构建产物（不入库）。进入 devShell 时用
-        # Nix 构建的生成器刷一遍，保证自检 / 工具面读到的包源码完整。
-        coreStateHook = ''
+        # 工作树里的内建 `Core` 产物是构建输出（不入库）：一份完整精化接口、一份表面投影（导出表 + fixity）。
+        # 进入 devShell 时用 Nix 构建的生成器刷一遍，保证自检 / 工具面读到的包源码完整。
+        builtinArtifactsHook = ''
           if [ -f "$root/packages/core/lib/Core.vuna" ] && [ -n "''${VUNA_BUILTIN_ARTIFACT:-}" ]; then
-            mkdir -p "$root/packages/vunac-driver/lib/Vunac/Builtin"
-            _core_state_state=$(mktemp -d)
-            if VUNA_ELAB_FULL=1 VUNA_PKG_STATE="$_core_state_state" \
+            mkdir -p "$root/packages/vunac-driver/lib/Vunac/Builtin" \
+              "$root/packages/toolkit-core/lib/Vuna/Toolkit"
+            _builtin_state=$(mktemp -d)
+            if VUNA_ELAB_FULL=1 VUNA_PKG_STATE="$_builtin_state" \
               "$VUNA_BUILTIN_ARTIFACT" --pkg "$root/packages/core" \
-              --out "$root/packages/vunac-driver/lib/Vunac/Builtin/CoreState.vuna" >/dev/null; then
+              --out "$root/packages/vunac-driver/lib/Vunac/Builtin/CoreState.vuna" \
+              --surface-out "$root/packages/toolkit-core/lib/Vuna/Toolkit/CoreSurface.vuna" >/dev/null; then
               :
             else
-              echo "warning: 生成 Vunac.Builtin.CoreState 失败（自检可能报缺模块）" >&2
+              echo "warning: 生成内建 Core 产物失败（自检可能报缺模块）" >&2
             fi
-            rm -rf "$_core_state_state"
+            rm -rf "$_builtin_state"
           fi
         '';
         # 门禁环境：`vuna-dev checks` 需要的二进制与工具都在 PATH / 环境变量里。
@@ -106,7 +108,7 @@ let
               export VUNA_WASM_RUNNER="$root/wasm-host/run.mjs"
               # suite check 的预热包状态：与 Nix 派生的 `pkgState` 同源。
               export VUNA_PKG_STATE_SEED="${packages.vunac-lib}/store"
-              ${coreStateHook}
+              ${builtinArtifactsHook}
               if [ -t 1 ] && [ -z "''${NIX_DEVSHELL_QUIET:-}" ]; then
                 echo "vuna check shell — vuna-dev verify list|validate|plan|run"
               fi
@@ -135,7 +137,7 @@ let
               # 无 manifest 的单文件编译只认 base：指向当前仓库，而不是安装布局。
               if root=$(git rev-parse --show-toplevel 2>/dev/null); then
                 export VUNA_BASE="$root/packages/base"
-                ${coreStateHook}
+                ${builtinArtifactsHook}
               fi
               # 横幅只在交互式终端出现：`nix develop --command` 之类调用（含 NIX_DEVSHELL_QUIET=1）保持静默。
               if [ -t 1 ] && [ -z "''${NIX_DEVSHELL_QUIET:-}" ]; then

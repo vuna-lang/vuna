@@ -20,6 +20,7 @@ import Vunac.Driver.Cache
 import Vunac.Frontend.Lexer
 import Vunac.Frontend.Packages.Pkg
 import Vunac.Frontend.Parser
+import Vunac.Loader.Modules
 import Vunac.Frontend.DocComments
 import Vunac.Frontend.DocTypes
 import Base.Data.List as List
@@ -36,7 +37,7 @@ import Base.Effect.CoreApi as EffTypes
 coreLogicalPath : String
 coreLogicalPath = "@builtin/Core.vuna"
 
--- | `vunac builtin-artifact --pkg DIR --out FILE`：参数错误打印用法并返回 2。
+-- | `vunac builtin-artifact --pkg DIR --out FILE --surface-out FILE`：参数错误打印用法并返回 2。
 main : Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, TtyOp] Int
 main =
   do
@@ -44,25 +45,26 @@ main =
     case parseArgs args of
       Nothing =>
         do
-          _ <- consolePrint "usage: vunac builtin-artifact --pkg DIR --out FILE\n"
+          _ <- consolePrint "usage: vunac builtin-artifact --pkg DIR --out FILE --surface-out FILE\n"
           selfExit 2
-      Just (pkgDir, outFile) =>
+      Just (pkgDir, outFile, surfaceOut) =>
         do
-          code <- runBuiltinArtifact pkgDir outFile
+          code <- runBuiltinArtifact pkgDir outFile surfaceOut
           selfExit code
 
--- | 只认 `--pkg` / `--out`（各一次），不接受位置参数。
-parseArgs : List String -> Maybe (String, String)
-parseArgs args = parseArgsGo args Nothing Nothing
+-- | 只认 `--pkg` / `--out` / `--surface-out`（各一次），不接受位置参数。
+parseArgs : List String -> Maybe (String, String, String)
+parseArgs args = parseArgsGo args Nothing Nothing Nothing
 
-parseArgsGo : List String -> Maybe String -> Maybe String -> Maybe (String, String)
-parseArgsGo [] pkg out =
-  case (pkg, out) of
-    (Just p, Just o) => Just (p, o)
+parseArgsGo : List String -> Maybe String -> Maybe String -> Maybe String -> Maybe (String, String, String)
+parseArgsGo [] pkg out surfaceOut =
+  case (pkg, out, surfaceOut) of
+    (Just p, Just o, Just f) => Just (p, o, f)
     _ => Nothing
-parseArgsGo ("--pkg" :: v :: rest) _ out = parseArgsGo rest (Just v) out
-parseArgsGo ("--out" :: v :: rest) pkg _ = parseArgsGo rest pkg (Just v)
-parseArgsGo (_ :: rest) pkg out = parseArgsGo rest pkg out
+parseArgsGo ("--pkg" :: v :: rest) _ out surfaceOut = parseArgsGo rest (Just v) out surfaceOut
+parseArgsGo ("--out" :: v :: rest) pkg _ surfaceOut = parseArgsGo rest pkg (Just v) surfaceOut
+parseArgsGo ("--surface-out" :: v :: rest) pkg out _ = parseArgsGo rest pkg out (Just v)
+parseArgsGo (_ :: rest) pkg out surfaceOut = parseArgsGo rest pkg out surfaceOut
 
 -- | 工具错误：打印 `error: ...` 并返回 1。
 toolError : Member nConsole ConsoleOp r => String -> Eff r Int
@@ -72,8 +74,8 @@ toolError msg =
     pure 1
 
 -- | 生成产物：精化 `pkgDir`，取 `Core` 精化单元，换成逻辑源信息 + docstring 后写模块。
-runBuiltinArtifact : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nClock ClockOp r => String -> String -> Eff r Int
-runBuiltinArtifact pkgDir outFile =
+runBuiltinArtifact : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nClock ClockOp r => String -> String -> String -> Eff r Int
+runBuiltinArtifact pkgDir outFile surfaceOut =
   do
     pkgR <- loadPackage pkgDir
     case pkgR of
@@ -96,15 +98,15 @@ runBuiltinArtifact pkgDir outFile =
                         Just ifaces =>
                           case findState "Core" ifaces of
                             Nothing => toolError "builtin-artifact: package does not export module Core"
-                            Just st => buildArtifact pkgDir outFile st
+                            Just st => buildArtifact pkgDir outFile surfaceOut st
 
 -- | 按模块名找状态。
 findState : String -> List ElabUnit -> Maybe ElabUnit
 findState _ [] = Nothing
 findState name (st :: rest) = if euNameOf st == name then Just st else findState name rest
 
-buildArtifact : Member nFs FsOp r, Member nConsole ConsoleOp r => String -> String -> ElabUnit -> Eff r Int
-buildArtifact pkgDir outFile st =
+buildArtifact : Member nFs FsOp r, Member nConsole ConsoleOp r => String -> String -> String -> ElabUnit -> Eff r Int
+buildArtifact pkgDir outFile surfaceOut st =
   do
     src <- fsReadFile (coreSourcePath pkgDir)
     let
@@ -118,7 +120,9 @@ buildArtifact pkgDir outFile st =
         if encElabUnit back == payload then
           do
             _ <- fsWriteFileAtomic outFile (renderModule digest payload)
+            _ <- fsWriteFileAtomic surfaceOut (renderSurfaceModule (euExportsOf st) (euFixitiesOf st))
             _ <- consolePrint "wrote ${outFile}\n"
+            _ <- consolePrint "wrote ${surfaceOut}\n"
             pure 0
         else
           toolError "builtin-artifact: payload roundtrip mismatch"
@@ -200,6 +204,52 @@ dotKey (k, v) =
   in case parts of
     [parent, member] => ("${parent}.${member}", v)
     _ => (k, v)
+
+-- | 生成 `Core` 的工具侧表面投影：导出表 + fixity，纯数据，不引用 AST / Module 形状。
+--
+-- 工具（fmt / lint / LSP 名字解析）加载模块图时会校验 `export import Core (...)`，所以
+-- 不能只有 fixity；但也不需要类型、类、实例、定义体 —— 那些仍只由完整 `CoreState` 提供。
+renderSurfaceModule : List ExportEntry -> List FixityDecl -> String
+renderSurfaceModule exports fixities =
+  "module Vuna.Toolkit.CoreSurface where\n"
+    ++ "\n"
+    ++ "import Base\n"
+    ++ "\n"
+    ++ "-- | `Core` 的工具侧表面投影（构建期生成，不要手改）：导出表 + fixity。\n"
+    ++ "-- 真源：`packages/core/lib/Core.vuna`；生成：\n"
+    ++ "-- `vunac builtin-artifact --pkg packages/core --out <CoreState> --surface-out <本文件>`。\n"
+    ++ "export coreExports : List (String, String, String, String)\n"
+    ++ "coreExports =\n"
+    ++ renderExports exports
+    ++ "\n"
+    ++ "export coreFixities : List (String, Int, Int)\n"
+    ++ "coreFixities =\n" ++ renderFixities fixities
+
+renderExports : List ExportEntry -> String
+renderExports [] = "  []\n"
+renderExports entries = "  [\n" ++ renderExportsGo entries ++ "  ]\n"
+
+renderExportsGo : List ExportEntry -> String
+renderExportsGo [] = ""
+renderExportsGo [e] = renderExportEntry e ++ "\n"
+renderExportsGo (e :: rest) = renderExportEntry e ++ ",\n" ++ renderExportsGo rest
+
+renderExportEntry : ExportEntry -> String
+renderExportEntry e =
+  "    (\"${escapePayload e.kind}\", \"${escapePayload e.public}\", \"${escapePayload e.target}\", \"${escapePayload e.parent}\")"
+
+renderFixities : List FixityDecl -> String
+renderFixities [] = "  []\n"
+renderFixities decls = "  [\n" ++ renderFixitiesGo decls ++ "  ]\n"
+
+renderFixitiesGo : List FixityDecl -> String
+renderFixitiesGo [] = ""
+renderFixitiesGo [d] = renderFixityEntry d ++ "\n"
+renderFixitiesGo (d :: rest) = renderFixityEntry d ++ ",\n" ++ renderFixitiesGo rest
+
+renderFixityEntry : FixityDecl -> String
+renderFixityEntry d =
+  "    (\"${escapePayload d.fixityOp}\", ${strFromInt d.fixityLevel}, ${strFromInt d.fixityAssoc})"
 
 -- | 生成模块文本。转义 `\` / `"` / `$`（插值），其余逐字。
 renderModule : String -> String -> String
