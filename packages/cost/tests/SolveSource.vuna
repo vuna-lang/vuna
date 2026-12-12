@@ -1,0 +1,92 @@
+-- | 从解析后的源码收集 `siteBranch` 并接进求解器。
+-- | @cost fast
+-- | @area cost
+module SolveSource where
+
+import Base
+import Base.Container.HashMap as HashMap
+import Vunac.Base.Check
+import Vunac.Base.Diagnostic
+import Vunac.Elab.Termination.Measure as Measure
+import Vunac.Elab.Termination.Visit as Visit
+import Vunac.Frontend.Ast
+import Vunac.Frontend.Parser
+import Vuna.Cost.Bound
+import Vuna.Cost.Solve
+import Test.Case
+import Test.Env
+import Test.Expect
+
+-- | 内部：一个函数组的分支站点。
+sitesOf : String -> List Decl -> List Visit.Site
+sitesOf fn decls =
+  let
+    groups = Measure.groupDefs decls
+    defs = HashMap.fromList groups
+    projs = mapMaybe Measure.projectionOfDef groups
+  in Visit.siteCollect [fn] (Measure.ctorNamesOf decls) projs defs (HashMap.fromList [])
+
+-- | 内部：站点分支路径。
+branchOf : Visit.Site -> List Int
+branchOf site = site.siteBranch
+
+-- | 内部：是否有指定分支路径的站点。
+memBranch : List Int -> List Visit.Site -> Bool
+memBranch _ [] = False
+memBranch branch (site :: rest) = if branchOf site == branch then True else memBranch branch rest
+
+-- | 内部：站点 → 求解器调用（尺寸变化由调用方给）。
+callsOf : SizeChange -> List Visit.Site -> List Call
+callsOf change sites = map (\site => Call (branchOf site) one change) sites
+
+oneFixture : String
+oneFixture = "f : Int -> Int\nf n = if n == 0 then 0 else f (n - 1)\n"
+
+-- | @name solve-source/else-branch
+export case_solve_source_else_branch : Test.Case.TestFn
+case_solve_source_else_branch =
+  case parseSource "SolveSourceOne.vuna" oneFixture of
+    ErrC e => check (expectTrue "parse" False (diagText e))
+    OkC sf =>
+      let
+        sites = sitesOf "f" sf.sourceFileDecls
+      in do
+        check (expectEq "site-count" "1" (show (length sites)))
+        check (expectTrue "else-branch" (memBranch [1] sites) "")
+        check
+          (expectEq "solved" "O(n)" (renderSolve (solve (Recurrence one (callsOf (ChangeSub 1) sites) defaultFlags))))
+
+twoBranchFixture : String
+twoBranchFixture = "g : Int -> Int\ng n = if p n then g (n - 1) else g (n - 1)\n"
+
+-- | @name solve-source/mutually-exclusive
+export case_solve_source_mutually_exclusive : Test.Case.TestFn
+case_solve_source_mutually_exclusive =
+  case parseSource "SolveSourceTwo.vuna" twoBranchFixture of
+    ErrC e => check (expectTrue "parse" False (diagText e))
+    OkC sf =>
+      let
+        sites = sitesOf "g" sf.sourceFileDecls
+        calls = callsOf (ChangeSub 1) sites
+      in do
+        check (expectTrue "both-branches" (memBranch [0] sites && memBranch [1] sites) "")
+        check (expectEq "one-per-path" "1" (show (maxPathCalls calls)))
+        check (expectEq "solved" "O(n)" (renderSolve (solve (Recurrence one calls defaultFlags))))
+
+overlapFixture : String
+overlapFixture = "h : Int -> Int\nh n = h (n - 1) + h (n - 1)\n"
+
+-- | @name solve-source/overlap
+export case_solve_source_overlap : Test.Case.TestFn
+case_solve_source_overlap =
+  case parseSource "SolveSourceOverlap.vuna" overlapFixture of
+    ErrC e => check (expectTrue "parse" False (diagText e))
+    OkC sf =>
+      let
+        sites = sitesOf "h" sf.sourceFileDecls
+        calls = callsOf (ChangeSub 1) sites
+      in do
+        check (expectEq "two-calls" "2" (show (length calls)))
+        check (expectEq "same-path" "2" (show (maxPathCalls calls)))
+        check
+          (expectEq "overlap" "⊤(overlap-recursion)" (renderSolve (solve (Recurrence one calls defaultFlags))))
