@@ -22,14 +22,19 @@ import Vuna.Cost.Size
 
 -- | 递归实参相对形参的尺寸变化。
 export data SizeChange(..) : Type where
-  -- | `n → n - k`（`k >= 1`，守卫减法已证）。
+  -- | `n → n - k`（`k >= 1`，守卫减法已证）；第 0 个形参。
   ChangeSub : Int -> SizeChange
-  -- | 语法上的 `n → n / 2`。
+  -- | 第 `i` 个形参 `n → n - k`。
+  ChangeSubAt : Int -> Metric -> Int -> SizeChange
+  -- | 语法上的 `n → n / 2`；第 0 个形参。
   ChangeHalf : SizeChange
+  -- | 第 `i` 个形参 `n → n / 2`。
+  ChangeHalfAt : Int -> Metric -> SizeChange
   -- | 累积器：第 `i` 个形参 `|acc| → |acc| + g`。
   ChangeAcc : Int -> Size -> SizeChange
   -- | 证不出关系。
   ChangeUnknown : SizeChange
+deriving (Eq, Show)
 
 -- | 一个递归调用：分支路径、调用点的非递归代价、递归实参的尺寸变化。
 export record Call where
@@ -56,10 +61,13 @@ export record RecurFlags where
   flagGrowing : Bool
   -- | 迭代次数单调。
   flagMonotone : Bool
+  -- | 有显式两路拆分证据（`splitHalves` / 大小 ≤ n/2）。
+  flagBalanced : Bool
+deriving (Eq, Show)
 
--- | 默认事实：可加、非互递归、非树、迭代单调、无增长。
+-- | 默认事实：可加、非互递归、非树、迭代单调、无增长、无拆分证据。
 export defaultFlags : RecurFlags
-defaultFlags = RecurFlags False False True False False False True
+defaultFlags = RecurFlags False False True False False False True False
 
 -- | 一条递归方程。
 export record Recurrence where
@@ -104,13 +112,33 @@ renderSolve (GaveUp reason) = "⊤(${reason})"
 nSym : Symbol
 nSym = Symbol (Param 0) Elem
 
--- | 内部：`n` 的代价界。
-nBound : Bound
-nBound = atom nSym
+-- | 内部：`log s`。
+logBoundAt : Symbol -> Bound
+logBoundAt symbol = Monos [Mono [SymPower symbol 0 1]]
 
--- | 内部：`log n` 的代价界。
-logBound : Bound
-logBound = Monos [Mono [SymPower nSym 0 1]]
+-- | 内部：递归驱动形参的符号；找不到时退回 `Param 0`。
+changeSymbol : List Call -> Symbol
+changeSymbol [] = nSym
+changeSymbol (call :: rest) =
+  case call.callChange of
+    ChangeSubAt i m _ => Symbol (Param i) m
+    ChangeHalfAt i m => Symbol (Param i) m
+    ChangeSub _ => nSym
+    ChangeHalf => nSym
+    ChangeAcc _ _ => changeSymbol rest
+    ChangeUnknown => changeSymbol rest
+
+-- | 从原始尺寸变化里取第一个严格下降形参的符号（累积器优先时仍用它作迭代计数）。
+export strictSymbol : List SizeChange -> Symbol
+strictSymbol [] = nSym
+strictSymbol (change :: rest) =
+  case change of
+    ChangeSubAt i m _ => Symbol (Param i) m
+    ChangeHalfAt i m => Symbol (Param i) m
+    ChangeSub _ => nSym
+    ChangeHalf => nSym
+    ChangeAcc _ _ => strictSymbol rest
+    ChangeUnknown => strictSymbol rest
 
 -- | 和式（非负量的上界）：单项式集合取并。
 export sumBound : Bound -> Bound -> Bound
@@ -268,7 +296,11 @@ hasHalf [] = False
 hasHalf (c :: rest) =
   case c of
     ChangeHalf => True
-    _ => hasHalf rest
+    ChangeHalfAt _ _ => True
+    ChangeSub _ => hasHalf rest
+    ChangeSubAt _ _ _ => hasHalf rest
+    ChangeAcc _ _ => hasHalf rest
+    ChangeUnknown => hasHalf rest
 
 -- | 内部：是否有累积器调用。
 hasAcc : List SizeChange -> Bool
@@ -276,7 +308,11 @@ hasAcc [] = False
 hasAcc (c :: rest) =
   case c of
     ChangeAcc _ _ => True
-    _ => hasAcc rest
+    ChangeSub _ => hasAcc rest
+    ChangeSubAt _ _ _ => hasAcc rest
+    ChangeHalf => hasAcc rest
+    ChangeHalfAt _ _ => hasAcc rest
+    ChangeUnknown => hasAcc rest
 
 -- | 内部：是否有证不出关系的调用。
 hasUnknown : List SizeChange -> Bool
@@ -310,9 +346,13 @@ isZeroGrowth _ = False
 -- ---------------------------------------------------------------
 -- 求解
 -- ---------------------------------------------------------------
--- | 解一条递归方程。
+-- | 解一条递归方程（迭代符号取调用里第一个严格下降形参）。
 export solve : Recurrence -> SolveResult
-solve rec =
+solve rec = solveWithIter rec (changeSymbol rec.recCalls)
+
+-- | 解一条递归方程，显式指定迭代计数符号。
+export solveWithIter : Recurrence -> Symbol -> SolveResult
+solveWithIter rec iterSym =
   if rec.recFlags.flagMutual then
     GaveUp "mutual-recursion"
   else if rec.recFlags.flagInLambda then
@@ -331,36 +371,38 @@ solve rec =
       calls =>
         let
           changes = map callChange calls
-        in if hasUnknown changes then GaveUp "unknown-size" else if hasHalf changes then solveDivide rec calls else if hasAcc changes then solveAccumulator rec calls else if maxPathCalls calls >= 2 then solveTree rec calls else solveChain rec calls
+        in if hasUnknown changes then GaveUp "unknown-size" else if hasHalf changes then solveDivide rec calls iterSym else if hasAcc changes then solveAccumulator rec calls iterSym else if maxPathCalls calls >= 2 then solveTree rec calls iterSym else solveChain rec calls iterSym
 
 -- | 内部：R1 / R2，单链 `a + C(n-k)` ⟹ `n·a`。
-solveChain : Recurrence -> List Call -> SolveResult
-solveChain rec calls = Solved (mul nBound (withCallCost rec.recBase calls))
+solveChain : Recurrence -> List Call -> Symbol -> SolveResult
+solveChain rec calls iterSym = Solved (mul (atom iterSym) (withCallCost rec.recBase calls))
 
--- | 内部：R3 / R7。同路径 ≥2 个半分调用 ⟹ ⊤；单链 ⟹ `a·log n`。
-solveDivide : Recurrence -> List Call -> SolveResult
-solveDivide rec calls =
-  if maxPathCalls calls >= 2 then
+-- | 内部：R3 / R8。同路径 ≥2 个半分调用且无拆分证据 ⟹ ⊤；否则 `a·log n`。
+solveDivide : Recurrence -> List Call -> Symbol -> SolveResult
+solveDivide rec calls iterSym =
+  if maxPathCalls calls >= 2 && not rec.recFlags.flagBalanced then
     GaveUp "balanced-divide"
   else
-    Solved (mul (withCallCost rec.recBase calls) logBound)
+    Solved (mul (withCallCost rec.recBase calls) (logBoundAt iterSym))
 
 -- | 内部：R5 / R6。分割证据成立 ⟹ `n·a`；否则重叠 / 未知 ⟹ ⊤。
-solveTree : Recurrence -> List Call -> SolveResult
-solveTree rec calls =
+solveTree : Recurrence -> List Call -> Symbol -> SolveResult
+solveTree rec calls iterSym =
   if rec.recFlags.flagDisjoint then
-    Solved (mul nBound (withCallCost rec.recBase calls))
+    Solved (mul (atom iterSym) (withCallCost rec.recBase calls))
   else
     GaveUp "overlap-recursion"
 
 -- | 内部：R4。累积器总代价 `n·(a + n·g)`；增长量未知 ⟹ `accumulator-unbounded`。
-solveAccumulator : Recurrence -> List Call -> SolveResult
-solveAccumulator rec calls =
+solveAccumulator : Recurrence -> List Call -> Symbol -> SolveResult
+solveAccumulator rec calls iterSym =
   case accGrowth (map callChange calls) of
     Nothing => GaveUp "accumulator-unbounded"
     Just growth =>
-      if isZeroGrowth growth then
-        Solved (mul nBound (withCallCost rec.recBase calls))
+      let
+        iterBound = atom iterSym
+      in if isZeroGrowth growth then
+        Solved (mul iterBound (withCallCost rec.recBase calls))
       else
         case growth of
           SzUnknown _ => GaveUp "accumulator-unbounded"
@@ -371,8 +413,8 @@ solveAccumulator rec calls =
                 let
                   g = sizeToBound growth
                   base0 = withCallCost rec.recBase calls
-                  baseSub = substituteParam idx (mul nBound g) base0
-                in if eqUpToConst baseSub base0 then Solved (mul nBound base0) else Solved (mul nBound (sumBound baseSub (mul nBound g)))
+                  baseSub = substituteParam idx (mul iterBound g) base0
+                in if eqUpToConst baseSub base0 then Solved (mul iterBound base0) else Solved (mul iterBound (sumBound baseSub (mul iterBound g)))
 
 -- | 内部：把 `Param i` 替换成给定界（只支持单单项式，复杂界给 ⊤）。
 substituteParam : Int -> Bound -> Bound -> Bound

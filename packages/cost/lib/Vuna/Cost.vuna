@@ -6,15 +6,18 @@
 module Vuna.Cost where
 
 import Base
+import Base.Data.String as String
 import Vuna.Plugin.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Err
 import Vuna.Cost.Report
+import Vuna.Cost.Recompute
 import Vuna.Cost.Spec
 import Vuna.Cost.Table
 import Vuna.Json
 import Vunac.Base.Check
 import Vunac.Base.Diagnostic
+import Vunac.Frontend.Ast
 import Base.Effect.Console as EffConsole
 import Base.Effect.Fs as EffFs
 import Base.Effect.CoreApi as EffTypes
@@ -38,12 +41,14 @@ export runCost : List String -> Eff [FsOp, ConsoleOp] Int
 runCost ("report" :: rest) = runReport rest
 runCost ("analyze" :: rest) = runAnalyze rest
 runCost ("check" :: rest) = runCheck rest
+runCost ("recompute" :: rest) = runRecompute rest
 runCost [] = usageErrorIn commands usageFallback ["cost"]
-runCost (bad :: _) = unknownSubcommand ["cost"] bad ["report", "analyze", "check"]
+runCost (bad :: _) = unknownSubcommand ["cost"] bad ["report", "analyze", "check", "recompute"]
 
 -- | 内部：未登记路径的兜底用法。
 usageFallback : String
-usageFallback = "usage:\n  vuna cost report|analyze|check\nrun `vuna cost --help` for details\n"
+usageFallback =
+  "usage:\n  vuna cost report|analyze|check|recompute\nrun `vuna cost --help` for details\n"
 
 -- | 内部：`cost report`。
 runReport : List String -> Eff [FsOp, ConsoleOp] Int
@@ -88,6 +93,141 @@ runCheck rest =
 pathsOrCurrent : List String -> List String
 pathsOrCurrent [] = ["."]
 pathsOrCurrent paths = paths
+
+-- | 内部：`recompute`。
+runRecompute : List String -> Eff [FsOp, ConsoleOp] Int
+runRecompute rest =
+  case parseCmdArgsOut "cost recompute" (flagsAt ["cost", "recompute"]) rest of
+    PErr e =>
+      toolError (argErrTextHinted noRemovedHint "cost recompute" (flagsAt ["cost", "recompute"]) e)
+    POk parsed =>
+      case recomputeFormatOf parsed of
+        Nothing => usageErrorIn commands usageFallback ["cost", "recompute"]
+        Just format =>
+          case flagValue parsed "check" of
+            Just baseline =>
+              case flagValue parsed "write" of
+                Just _ => toolError "cost recompute: --check and --write are mutually exclusive"
+                Nothing =>
+                  case parsed.positionals of
+                    [] => doRecomputeCheck format "." baseline
+                    [path] => doRecomputeCheck format path baseline
+                    _ => toolError "cost recompute accepts at most one PATH"
+            Nothing =>
+              case flagValue parsed "write" of
+                Just file =>
+                  case parsed.positionals of
+                    [] => doRecomputeWrite format "." file
+                    [path] => doRecomputeWrite format path file
+                    _ => toolError "cost recompute accepts at most one PATH"
+                Nothing =>
+                  case parsed.positionals of
+                    [] => doRecomputePrint format "."
+                    [path] => doRecomputePrint format path
+                    _ => toolError "cost recompute accepts at most one PATH"
+
+-- | 内部：重算并打印。
+doRecomputePrint : Format -> String -> Eff [FsOp, ConsoleOp] Int
+doRecomputePrint format base =
+  do
+    sources <- loadSources base recomputeEntries
+    emitResults format (recomputeAll sources recomputeEntries)
+
+-- | 内部：重算并写 baseline。
+doRecomputeWrite : Format -> String -> String -> Eff [FsOp, ConsoleOp] Int
+doRecomputeWrite _format base file =
+  do
+    sources <- loadSources base recomputeEntries
+    let results = recomputeAll sources recomputeEntries
+    _ <- fsWriteFileAtomic file (renderBaseline results)
+    _ <- consolePrint ("cost recompute: wrote ${show (length results)} entries to ${file}\n")
+    pure 0
+
+-- | 内部：重算并与 baseline 比较。
+doRecomputeCheck : Format -> String -> String -> Eff [FsOp, ConsoleOp] Int
+doRecomputeCheck _format base file =
+  do
+    exists <- fsFileExists file
+    if exists then
+      do
+        sources <- loadSources base recomputeEntries
+        text <- fsReadFile file
+        let issues = gateIssues (parseBaseline text) (recomputeAll sources recomputeEntries)
+        printIssues issues
+        if gateFailed issues then
+          do
+            _ <- consolePrint "cost recompute: FAILED\n"
+            pure 1
+        else
+          do
+            _ <- consolePrint "cost recompute: ok\n"
+            pure 0
+    else
+      toolError ("cost recompute: baseline not found: ${file}")
+
+-- | 内部：打印 gate 结论。
+printIssues : List GateIssue -> Eff [ConsoleOp] Unit
+printIssues [] = pure MkUnit
+printIssues (issue :: rest) =
+  do
+    _ <- consolePrint (renderGateIssue issue ++ "\n")
+    printIssues rest
+
+-- | 内部：输出重算结果。
+emitResults : Format -> List RecomputeResult -> Eff [FsOp, ConsoleOp] Int
+emitResults FText results = emitText (String.join "\n" (map renderResultLine results) ++ "\n")
+emitResults FJson results = emitText (renderResultsJson results ++ "\n")
+
+-- | 内部：重算范围（类别 1 + 带假设的类别 2）。
+recomputeEntries : List CostEntry
+recomputeEntries = filter inRecomputeScope baseEntries
+
+-- | 内部：`recompute` 的 `--format`；缺省 text。
+recomputeFormatOf : Parsed -> Maybe Format
+recomputeFormatOf parsed =
+  case flagValue parsed "format" of
+    Nothing => Just FText
+    Just "text" => Just FText
+    Just "json" => Just FJson
+    Just _ => Nothing
+
+-- | 内部：读取每个源码模块一次。
+loadSources : String -> List CostEntry -> Eff [FsOp] (List (String, Maybe (List Decl)))
+loadSources base entries = loadSourcesGo base (uniqueSources (map entrySourceOf entries))
+
+-- | 内部：取条目的源码路径。
+entrySourceOf : CostEntry -> String
+entrySourceOf entry = entry.entrySource
+
+-- | 内部：逐源码读取并解析。
+loadSourcesGo : String -> List String -> Eff [FsOp] (List (String, Maybe (List Decl)))
+loadSourcesGo _ [] = pure []
+loadSourcesGo base (source :: rest) =
+  do
+    more <- loadSourcesGo base rest
+    let path = sourcePath base source
+    exists <- fsFileExists path
+    if exists then
+      do
+        text <- fsReadFile path
+        pure ((source, parseDecls path text) :: more)
+    else
+      pure ((source, Nothing) :: more)
+
+-- | 内部：源码路径。
+sourcePath : String -> String -> String
+sourcePath base source = if base == "." then source else base ++ "/" ++ source
+
+-- | 内部：去掉重复源码路径，保持首次出现顺序。
+uniqueSources : List String -> List String
+uniqueSources [] = []
+uniqueSources (source :: rest) =
+  if memSource source rest then uniqueSources rest else source :: uniqueSources rest
+
+-- | 内部：源码路径是否已在后面出现。
+memSource : String -> List String -> Bool
+memSource _ [] = False
+memSource source (x :: rest) = if source == x then True else memSource source rest
 
 -- | 内部：`report` 的输出。
 emitReport : Format -> Eff [FsOp, ConsoleOp] Int

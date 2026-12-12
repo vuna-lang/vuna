@@ -84,11 +84,62 @@ case_analyze_tree_scan =
     ErrC e => check (expectTrue "parse" False (diagText e))
     OkC decls => check (expectEq "tree-scan" "O(n^2)" (oneResult (analyzeDecls decls ["scanTree"])))
 
+mutualSource : String
+mutualSource = "a : Int -> Int\na n = b n\n\nb : Int -> Int\nb n = a n\n"
+
+-- | @name analyze/mutual
+export case_analyze_mutual : Test.Case.TestFn
+case_analyze_mutual =
+  case parseDecls mutualSource of
+    ErrC e => check (expectTrue "parse" False (diagText e))
+    OkC decls =>
+      check (expectEq "mutual" "⊤(mutual-recursion)" (oneResult (analyzeDecls decls ["a"])))
+
+-- | @name analyze/let-size
+export case_analyze_let_size : Test.Case.TestFn
+case_analyze_let_size =
+  let
+    source =
+      "scan : String -> String -> Bool\nscan prefix text =\n  let lp = strLength prefix\n  in sameBytes 0 prefix text 0 lp lp\n"
+  in case parseDecls source of
+    ErrC e => check (expectTrue "parse" False (diagText e))
+    OkC decls => check (expectEq "let-size" "O(n)" (oneResult (analyzeDecls decls ["scan"])))
+
+-- | @name analyze/list-literal
+export case_analyze_list_literal : Test.Case.TestFn
+case_analyze_list_literal =
+  let
+    source = "wrap : Int -> List Int\nwrap x = [x]\n"
+  in case parseDecls source of
+    ErrC e => check (expectTrue "parse" False (diagText e))
+    OkC decls => check (expectEq "list-literal" "O(1)" (oneResult (analyzeDecls decls ["wrap"])))
+
+-- | @name analyze/leaf-once
+export case_analyze_leaf_once : Test.Case.TestFn
+case_analyze_leaf_once =
+  let
+    source =
+      "trimFixture : Int -> String -> Int -> String\ntrimFixture n s i =\n  if n <= 0 then\n    strSubstring i 1 s\n  else if strAt s i == 32 then\n    trimFixture (n - 1) s (i + 1)\n  else\n    strSubstring i 1 s\n"
+  in case parseDecls source of
+    ErrC e => check (expectTrue "parse" False (diagText e))
+    OkC decls =>
+      check (expectEq "leaf-once" "O(n)" (oneResult (analyzeDecls decls ["trimFixture"])))
+
 -- | @name analyze/map-call-site
 export case_analyze_map_call_site : Test.Case.TestFn
 case_analyze_map_call_site =
   let
-    env = AnalyzeEnv (defTableOf []) [] baseEntries [] (bindSize "xs" (szParam 0) emptySizeEnv) 16
+    env =
+      AnalyzeEnv
+        (defTableOf [])
+        []
+        baseEntries
+        []
+        (bindSize "xs" (szParam 0) emptySizeEnv)
+        []
+        []
+        False
+        16
     constantCallback =
       EApp
         (EVar "map" noNodeRef)

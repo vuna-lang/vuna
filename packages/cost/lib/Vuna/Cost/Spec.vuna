@@ -11,10 +11,10 @@ commands =
     topCmd
       ["cost"]
       GInspect
-      "代价分析（报告、定义分析与基线检查）"
-      "vuna cost report|analyze|check"
+      "代价分析（报告、定义分析、基线检查与重算）"
+      "vuna cost report|analyze|check|recompute"
       []
-      ["`report` 输出代价表摘要；`analyze` 输出逐定义界；`check` 与基线比较。"],
+      ["`report` 输出代价表摘要；`analyze` 输出逐定义界；`check` 与基线比较；`recompute` 重算表条目。"],
     subCmd
       ["cost", "report"]
       GInspect
@@ -35,5 +35,12 @@ commands =
       "与基线比较代价"
       "vuna cost check --baseline FILE [--format text|json] [PATH...]"
       [valueFlag "baseline" "FILE" "基线文件（必填）", valueFlag "format" "text|json" "输出格式（缺省 text）"]
-      ["PATH 缺省为 `.`；有发现或基线漂移时以退出码 1 结束。"]
+      ["PATH 缺省为 `.`；有发现或基线漂移时以退出码 1 结束。"],
+    subCmd
+      ["cost", "recompute"]
+      GInspect
+      "重算类别 1 表条目并检查 ratchet"
+      "vuna cost recompute [--format text|json] [--check FILE] [--write FILE] [PATH]"
+      [valueFlag "format" "text|json" "输出格式（缺省 text）", valueFlag "check" "FILE" "与基线比较（回归失败）", valueFlag "write" "FILE" "重写基线"]
+      ["PATH 缺省为 `.`；`--check` 与 `--write` 互斥。"]
   ]

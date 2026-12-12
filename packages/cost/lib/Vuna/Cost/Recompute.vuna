@@ -1,0 +1,441 @@
+-- | 类别 1 条目的源码重算与 ratchet 比较。
+--
+-- 分类器只处理两类条目：`SrcCached`（类别 1，必须重算出与表一致的界）与带结构假设的
+-- `SrcMeasured`（类别 2，只校验 assumption / 界不漂移）。纯原语条目不在重算范围内。
+--
+-- 输出是稳定的：结果按 `entryKey` 排序，界用 `Bound.render`，不依赖哈希遍历序。
+module Vuna.Cost.Recompute where
+
+import Base
+import Base.Data.String as String
+import Vunac.Base.Check
+import Vunac.Elab.Termination.Measure as Measure
+import Vunac.Frontend.Ast
+import Vunac.Frontend.Parser
+import Vuna.Cost.Analyze
+import Vuna.Cost.Bound
+import Vuna.Cost.Size
+import Vuna.Cost.Solve
+import Vuna.Cost.Table
+import Vuna.Json
+
+-- | 分析器给不出界的原因（闭合集合）。
+export data GapReason(..) : Type where
+  -- | 互递归 SCC。
+  GapMutualRecursion : GapReason
+  -- | 平衡分治 / 树高度。
+  GapBalancedDivide : GapReason
+  -- | 树形度量不能当 depth。
+  GapTreeMetric : GapReason
+  -- | 同路径重叠递归。
+  GapOverlapRecursion : GapReason
+  -- | 递归实参增长。
+  GapGrowingArg : GapReason
+  -- | 证不出尺寸关系。
+  GapUnknownSize : GapReason
+  -- | 非加性度量。
+  GapNonAdditiveMetric : GapReason
+  -- | lambda 内递归。
+  GapRecursionInLambda : GapReason
+  -- | 累积器增长无界。
+  GapAccumulatorUnbounded : GapReason
+  -- | 迭代不单调。
+  GapIterNonMonotone : GapReason
+  -- | 回调代价未知。
+  GapCallbackBound : GapReason
+  -- | 无法归约的调用 / 原语。
+  GapUnknownCall : GapReason
+  -- | 名字无法消歧。
+  GapNameAmbiguous : GapReason
+  -- | fuel 耗尽。
+  GapFuel : GapReason
+  -- | 其它分析器缺口。
+  GapOther : GapReason
+deriving (Eq, Show)
+
+-- | 重算分类。
+export data RecomputeClass(..) : Type where
+  -- | 与表一致。
+  RcExact : RecomputeClass
+  -- | 分析器比表松。
+  RcLooser : Bound -> RecomputeClass
+  -- | 分析器比表紧。
+  RcTighter : Bound -> RecomputeClass
+  -- | 偏序不可比。
+  RcIncomparable : Bound -> RecomputeClass
+  -- | 给不出界。
+  RcGap : GapReason -> RecomputeClass
+  -- | 类别 2 的结构假设。
+  RcMeasured : Assumption -> RecomputeClass
+  -- | 源码解析失败。
+  RcParseError : String -> RecomputeClass
+  -- | 源码里找不到定义。
+  RcMissingDef : RecomputeClass
+
+-- | 一条条目的重算结果。
+export record RecomputeResult where
+  -- | 完全限定符号。
+  rrKey : String
+  -- | 分类。
+  rrClass : RecomputeClass
+  -- | 表里的界。
+  rrTable : Bound
+  -- | 分析器重算的界；给不出时为 `Nothing`。
+  rrAnalyzed : Maybe Bound
+  -- | 稳定详情：assumption 或 gap 原因。
+  rrDetail : String
+
+-- | 分析器放弃原因 → 闭合 gap。
+export gapOf : String -> GapReason
+gapOf "mutual-recursion" = GapMutualRecursion
+gapOf "balanced-divide" = GapBalancedDivide
+gapOf "tree-metric" = GapTreeMetric
+gapOf "overlap-recursion" = GapOverlapRecursion
+gapOf "growing-arg" = GapGrowingArg
+gapOf "unknown-size" = GapUnknownSize
+gapOf "non-additive-metric" = GapNonAdditiveMetric
+gapOf "recursion-in-lambda" = GapRecursionInLambda
+gapOf "accumulator-unbounded" = GapAccumulatorUnbounded
+gapOf "iter-non-monotone" = GapIterNonMonotone
+gapOf "callback-bound" = GapCallbackBound
+gapOf "fuel" = GapFuel
+gapOf "fuel-cap" = GapFuel
+gapOf _ = GapOther
+
+-- | gap 原因的稳定文本。
+export renderGap : GapReason -> String
+renderGap GapMutualRecursion = "mutual-recursion"
+renderGap GapBalancedDivide = "balanced-divide"
+renderGap GapTreeMetric = "tree-metric"
+renderGap GapOverlapRecursion = "overlap-recursion"
+renderGap GapGrowingArg = "growing-arg"
+renderGap GapUnknownSize = "unknown-size"
+renderGap GapNonAdditiveMetric = "non-additive-metric"
+renderGap GapRecursionInLambda = "recursion-in-lambda"
+renderGap GapAccumulatorUnbounded = "accumulator-unbounded"
+renderGap GapIterNonMonotone = "iter-non-monotone"
+renderGap GapCallbackBound = "callback-bound"
+renderGap GapUnknownCall = "unknown-call"
+renderGap GapNameAmbiguous = "name-ambiguous"
+renderGap GapFuel = "fuel"
+renderGap GapOther = "other"
+
+-- | 分类的稳定文本。
+export classTag : RecomputeClass -> String
+classTag RcExact = "exact"
+classTag (RcLooser _) = "looser"
+classTag (RcTighter _) = "tighter"
+classTag (RcIncomparable _) = "incomparable"
+classTag (RcGap _) = "gap"
+classTag (RcMeasured _) = "measured"
+classTag (RcParseError _) = "parse-error"
+classTag RcMissingDef = "missing-def"
+
+-- | 分类的稳定详情。
+export classDetail : RecomputeClass -> String
+classDetail RcExact = "-"
+classDetail (RcLooser _) = "-"
+classDetail (RcTighter _) = "-"
+classDetail (RcIncomparable _) = "-"
+classDetail (RcGap reason) = renderGap reason
+classDetail (RcMeasured assumption) = renderAssumption assumption
+classDetail (RcParseError text) = text
+classDetail RcMissingDef = "-"
+
+-- | 重算结果是否属于最终验收状态。
+export isSettled : RecomputeClass -> Bool
+isSettled RcExact = True
+isSettled (RcMeasured _) = True
+isSettled _ = False
+
+-- | 类别 1 的 `CtCallback` 展开成“回调调用次数”的界；类别 2 不展开。
+export tableBoundOf : CostEntry -> Bound
+tableBoundOf entry =
+  case entry.entryTime of
+    CtBound bound => bound
+    CtCallback _ => callbackIterationBound entry
+    CtFuel => Top
+
+-- | 内部：第一个非回调形参的迭代次数；排序类乘 `log`。
+callbackIterationBound : CostEntry -> Bound
+callbackIterationBound entry =
+  case firstIterationFormal entry.entryFormals of
+    Nothing => one
+    Just formal =>
+      let
+        symbol = Symbol (Param formal.formalIndex) (metricOf formal.formalMetric)
+        base = atom symbol
+      in if isSortKey entry.entryKey then mul base (logOfSymbol symbol) else base
+
+-- | 内部：迭代计数的形参：跳过 Function/Units 的回调本身。
+firstIterationFormal : List Formal -> Maybe Formal
+firstIterationFormal [] = Nothing
+firstIterationFormal (formal :: rest) =
+  if isCallbackFormal formal then firstIterationFormal rest else Just formal
+
+-- | 内部：形参是不是回调洞。
+isCallbackFormal : Formal -> Bool
+isCallbackFormal formal =
+  case formal.formalMetric of
+    MetricBuiltin "Function" _ => True
+    _ => False
+
+-- | 内部：排序类条目。
+isSortKey : String -> Bool
+isSortKey key =
+  let
+    last = opName key
+  in last == "sortBy" || last == "mergeSort"
+
+-- | 内部：`log s`。
+logOfSymbol : Symbol -> Bound
+logOfSymbol symbol = Monos [Mono [SymPower symbol 0 1]]
+
+-- | 表条目是否进入重算范围：类别 1 全部；类别 2 只收有结构假设的条目。
+export inRecomputeScope : CostEntry -> Bool
+inRecomputeScope entry =
+  case entry.entryClass of
+    SrcCached _ => True
+    SrcMeasured evidence =>
+      case evidence.evidenceAssumption of
+        Just _ => True
+        Nothing => False
+
+-- | 比较表界与分析界。
+export compareBounds : Bound -> Bound -> RecomputeClass
+compareBounds table analyzed =
+  if leq table analyzed && leq analyzed table then
+    RcExact
+  else if leq analyzed table then
+    RcTighter analyzed
+  else if leq table analyzed then RcLooser analyzed else RcIncomparable analyzed
+
+-- | 重算一条条目；`decls` 是该条目源码模块的解析结果。
+export recomputeEntry : Maybe (List Decl) -> CostEntry -> RecomputeResult
+recomputeEntry loaded entry =
+  case entry.entryClass of
+    SrcMeasured evidence =>
+      case evidence.evidenceAssumption of
+        Just assumption =>
+          RecomputeResult
+            entry.entryKey
+            (RcMeasured assumption)
+            (tableBoundOf entry)
+            Nothing
+            (renderAssumption assumption)
+        Nothing =>
+          RecomputeResult
+            entry.entryKey
+            (RcGap GapOther)
+            (tableBoundOf entry)
+            Nothing
+            "measured-without-assumption"
+    SrcCached _ =>
+      case loaded of
+        Nothing =>
+          RecomputeResult
+            entry.entryKey
+            (RcParseError "source-unavailable")
+            (tableBoundOf entry)
+            Nothing
+            "source-unavailable"
+        Just decls =>
+          case lookupDefName (lastName entry.entryKey) decls of
+            Nothing => RecomputeResult entry.entryKey RcMissingDef (tableBoundOf entry) Nothing "-"
+            Just _ =>
+              let
+                analysis = analyzeEntry entry decls
+                tableBound = tableBoundOf entry
+                cls =
+                  case analysis.analysisResult of
+                    Solved bound => compareBounds tableBound bound
+                    GaveUp reason => RcGap (gapOf reason)
+                analyzed = boundOf analysis.analysisResult
+              in RecomputeResult entry.entryKey cls tableBound analyzed (classDetail cls)
+
+-- | 内部：按最后一段查定义。
+lookupDefName : String -> List Decl -> Maybe (List (List Pat, Expr))
+lookupDefName name decls = lookupGroup name (Measure.groupDefs decls)
+
+-- | 内部：按名查组。
+lookupGroup : String -> List (String, List (List Pat, Expr)) -> Maybe (List (List Pat, Expr))
+lookupGroup _ [] = Nothing
+lookupGroup name ((n, clauses) :: rest) = if n == name then Just clauses else lookupGroup name rest
+
+-- | 条目的最后一段。
+export lastName : String -> String
+lastName key = opName key
+
+-- | 重算全部条目；结果按 key 排序。
+export recomputeAll : List (String, Maybe (List Decl)) -> List CostEntry -> List RecomputeResult
+recomputeAll sources entries =
+  sortResults
+    (map (\entry => recomputeEntry (sourceDecls entry sources) entry) (filter inRecomputeScope entries))
+
+-- | 内部：条目源码对应的解析结果。
+sourceDecls : CostEntry -> List (String, Maybe (List Decl)) -> Maybe (List Decl)
+sourceDecls _ [] = Nothing
+sourceDecls entry ((source, decls) :: rest) =
+  if source == entry.entrySource then decls else sourceDecls entry rest
+
+-- | 内部：按 key 插入排序；结果集很小，稳定且确定。
+sortResults : List RecomputeResult -> List RecomputeResult
+sortResults [] = []
+sortResults (x :: rest) = insertResult x (sortResults rest)
+
+-- | 内部：插入一条结果。
+insertResult : RecomputeResult -> List RecomputeResult -> List RecomputeResult
+insertResult x [] = [x]
+insertResult x (y :: rest) = if x.rrKey <= y.rrKey then x :: y :: rest else y :: insertResult x rest
+
+-- | 解析一段源码；失败给 `Nothing`。
+export parseDecls : String -> String -> Maybe (List Decl)
+parseDecls source text =
+  case parseSource source text of
+    ErrC _ => Nothing
+    OkC sf => Just sf.sourceFileDecls
+
+-- ---------------------------------------------------------------
+-- 稳定输出
+-- ---------------------------------------------------------------
+
+-- | 结果的文本行：`key<TAB>class<TAB>table<TAB>analyzed<TAB>detail`。
+export renderResultLine : RecomputeResult -> String
+renderResultLine result =
+  "${result.rrKey}\t${classTag result.rrClass}\t${render result.rrTable}\t${maybeDash (fmap render result.rrAnalyzed)}\t${result.rrDetail}"
+
+-- | 内部：可选值渲染。
+maybeDash : Maybe String -> String
+maybeDash Nothing = "-"
+maybeDash (Just text) = text
+
+-- | 完整 baseline 文本。
+export renderBaseline : List RecomputeResult -> String
+renderBaseline results =
+  "# vuna-cost-recompute v1\n" ++ String.join "\n" (map renderResultLine results) ++ "\n"
+
+-- | 结果的 JSON 对象。
+export resultJson : RecomputeResult -> Json
+resultJson result =
+  JObj
+    [("key", JStr result.rrKey), ("class", JStr (classTag result.rrClass)), ("table", JStr (render result.rrTable)), ("analyzed", maybeJson result.rrAnalyzed), ("detail", JStr result.rrDetail)]
+
+-- | 内部：可选界。
+maybeJson : Maybe Bound -> Json
+maybeJson Nothing = JNull
+maybeJson (Just bound) = JStr (render bound)
+
+-- | 结果数组的 JSON。
+export renderResultsJson : List RecomputeResult -> String
+renderResultsJson results = renderJson (JArr (map resultJson results))
+
+-- ---------------------------------------------------------------
+-- Baseline / ratchet
+-- ---------------------------------------------------------------
+
+-- | 基线的一行。
+export record BaselineRow where
+  -- | 条目 key。
+  brKey : String
+  -- | 分类标签。
+  brTag : String
+  -- | 详情（assumption / gap）。
+  brDetail : String
+
+-- | 解析 baseline 文本。
+export parseBaseline : String -> List BaselineRow
+parseBaseline text = mapMaybe baselineRow (String.lines text)
+
+-- | 内部：解析一行。
+baselineRow : String -> Maybe BaselineRow
+baselineRow line =
+  if line == "" || startsWith "#" line then
+    Nothing
+  else
+    case String.split "\t" line of
+      key :: tag :: _table :: _analyzed :: detail :: _ => Just (BaselineRow key tag detail)
+      key :: tag :: _ => Just (BaselineRow key tag "-")
+      _ => Nothing
+
+-- | 重算结果与基线的比较结论。
+export data GateIssue(..) : Type where
+  -- | 基线已有但本次缺失（源码/条目被删）。
+  GateMissing : String -> GateIssue
+  -- | 新条目不在基线里。
+  GateNew : String -> GateIssue
+  -- | 类别 1 不再是 exact。
+  GateRegressed : String -> String -> GateIssue
+  -- | 类别 2 的 assumption 变了。
+  GateAssumptionChanged : String -> String -> GateIssue
+  -- | 基线过期（分析器变强），提示更新。
+  GateImproved : String -> String -> GateIssue
+  -- | baseline 里不属于重算范围的 key。
+  GateOutOfScope : String -> GateIssue
+
+-- | 比较一次重算结果与基线。
+export gateIssues : List BaselineRow -> List RecomputeResult -> List GateIssue
+gateIssues baseline results =
+  append
+    (missingIssues baseline results)
+    (append (newIssues baseline results) (mapMaybe (\row => rowIssue row (findResult row.brKey results)) baseline))
+
+-- | 内部：基线里有、本次没有。
+missingIssues : List BaselineRow -> List RecomputeResult -> List GateIssue
+missingIssues [] _ = []
+missingIssues (row :: rest) results =
+  case findResult row.brKey results of
+    Nothing => GateMissing row.brKey :: missingIssues rest results
+    Just _ => missingIssues rest results
+
+-- | 内部：本次有、基线没有。
+newIssues : List BaselineRow -> List RecomputeResult -> List GateIssue
+newIssues _ [] = []
+newIssues baseline (result :: rest) =
+  case findBaseline result.rrKey baseline of
+    Nothing => GateNew result.rrKey :: newIssues baseline rest
+    Just _ => newIssues baseline rest
+
+-- | 内部：单行的比较。
+rowIssue : BaselineRow -> Maybe RecomputeResult -> Maybe GateIssue
+rowIssue _ Nothing = Nothing
+rowIssue row (Just result) =
+  if row.brTag == "exact" then
+    if classTag result.rrClass == "exact" then Nothing else Just (GateRegressed row.brKey (classTag result.rrClass))
+  else if row.brTag == "measured" then
+    case result.rrClass of
+      RcMeasured assumption => if renderAssumption assumption == row.brDetail then Nothing else Just (GateAssumptionChanged row.brKey (renderAssumption assumption))
+      RcExact => Just (GateImproved row.brKey "exact")
+      RcLooser _ => Just (GateRegressed row.brKey (classTag result.rrClass))
+      RcTighter _ => Just (GateRegressed row.brKey (classTag result.rrClass))
+      RcIncomparable _ => Just (GateRegressed row.brKey (classTag result.rrClass))
+      RcGap _ => Just (GateRegressed row.brKey (classTag result.rrClass))
+      RcParseError _ => Just (GateRegressed row.brKey (classTag result.rrClass))
+      RcMissingDef => Just (GateRegressed row.brKey (classTag result.rrClass))
+  else if classTag result.rrClass == "exact" || classTag result.rrClass == "measured" then Just (GateImproved row.brKey (classTag result.rrClass)) else if classTag result.rrClass == row.brTag then Nothing else Just (GateRegressed row.brKey (classTag result.rrClass))
+
+-- | 内部：按 key 查结果。
+findResult : String -> List RecomputeResult -> Maybe RecomputeResult
+findResult _ [] = Nothing
+findResult key (result :: rest) = if result.rrKey == key then Just result else findResult key rest
+
+-- | 内部：按 key 查基线行。
+findBaseline : String -> List BaselineRow -> Maybe BaselineRow
+findBaseline _ [] = Nothing
+findBaseline key (row :: rest) = if row.brKey == key then Just row else findBaseline key rest
+
+-- | gate 是否有硬失败（`GateImproved` 只提示）。
+export gateFailed : List GateIssue -> Bool
+gateFailed [] = False
+gateFailed ((GateImproved _ _) :: rest) = gateFailed rest
+gateFailed (_ :: _) = True
+
+-- | gate 的文本行。
+export renderGateIssue : GateIssue -> String
+renderGateIssue (GateMissing key) = "FAIL ${key}: missing from recompute"
+renderGateIssue (GateNew key) = "FAIL ${key}: new entry not in baseline"
+renderGateIssue (GateRegressed key cls) = "FAIL ${key}: regressed to ${cls}"
+renderGateIssue (GateAssumptionChanged key assumption) =
+  "FAIL ${key}: assumption changed to ${assumption}"
+renderGateIssue (GateImproved key cls) =
+  "WARN ${key}: improved to ${cls}; run `vuna cost recompute --write`"
+renderGateIssue (GateOutOfScope key) = "FAIL ${key}: baseline entry is out of recompute scope"

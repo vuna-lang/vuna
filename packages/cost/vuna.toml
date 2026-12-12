@@ -22,6 +22,7 @@ modules = [
   "Vuna.Cost.Analyze",
   "Vuna.Cost.Plugin",
   "Vuna.Cost.Report",
+  "Vuna.Cost.Recompute",
   "Vuna.Cost.Spec",
   "Vuna.Cost.Table",
 ]

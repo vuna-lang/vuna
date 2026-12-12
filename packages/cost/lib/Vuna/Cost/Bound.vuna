@@ -302,7 +302,7 @@ eqUpToConst a b =
     _ => False
 
 -- | 单项式乘法：拼接幂表后合并同类项。
-monoMul : Mono -> Mono -> Mono
+export monoMul : Mono -> Mono -> Mono
 monoMul (Mono a) (Mono b) = canonMono (Mono (append a b))
 
 -- | 乘法并报告截断累计。
