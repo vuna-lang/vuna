@@ -1,0 +1,1254 @@
+-- | 代价表：声明式条目、未建模清单、JSON 与文本渲染。
+--
+-- 条目把 `Base.*` 的公开操作与内建原语对应到 [Vuna.Cost.Bound] 的渐近界。界里的
+-- `Param i` 是第 `i` 个参数，`Iter "k"` 是条目笔记里命名的量；系数丢弃，单位由
+-- `Metric` 给出。分配与存活界同样用 `Bound` 表达，存活界统一保留 `Top`。
+--
+-- 条目分两类：
+--
+--   * `SrcCached`：可从源码结构分析的条目，带一个由 key 与源码路径得到的稳定摘要；
+--   * `SrcMeasured`：内建原语与表示层代价，带后端 / 观测模式 / 档位 / 实测类。
+--
+-- 高阶函数的回调单独表示：`CtCallback i` 指向第 `i` 个参数（回调），调用次数由条目
+-- 笔记给出，调用方把回调代价乘上次数。`CtCallback` 是 `Bound` 外的一层包装，不改变
+-- `Bound` 的代数；它的偏序只承认相同回调、以及任意回调 `⪯ CtBound Top`。
+module Vuna.Cost.Table where
+
+import Base
+import Core
+import Base.Data.Int
+import Vuna.Cost.Bound
+import Vuna.Json
+
+-- ---------------------------------------------------------------
+-- 指标引用
+-- ---------------------------------------------------------------
+
+-- | 条目形式参数的度量来源：容器 `metric` 声明或内建表示。
+export data MetricRef(..) : Type where
+  -- | 容器声明的度量：模块、类型、单位。
+  MetricDecl : String -> String -> Metric -> MetricRef
+  -- | 内建表示：名字与单位。
+  MetricBuiltin : String -> Metric -> MetricRef
+deriving (Eq, Show)
+
+-- | 度量单位。
+export metricOf : MetricRef -> Metric
+metricOf (MetricDecl _ _ unit) = unit
+metricOf (MetricBuiltin _ unit) = unit
+
+-- | 度量引用的稳定文本（JSON 与报错共用）。
+export renderMetricRef : MetricRef -> String
+renderMetricRef (MetricDecl modName typeName unit) = "${modName}.${typeName}${metricSuffix unit}"
+renderMetricRef (MetricBuiltin name unit) = "${name}${metricSuffix unit}"
+
+-- | 内部：单位后缀；`Elem` 不写。
+metricSuffix : Metric -> String
+metricSuffix Elem = ""
+metricSuffix Bytes = "@bytes"
+metricSuffix Nodes = "@nodes"
+metricSuffix Units = "@units"
+
+-- | 形式参数：参数下标与它的度量。
+export record Formal(..) where
+  -- | 参数位置。
+  formalIndex : Int
+  -- | 参数度量。
+  formalMetric : MetricRef
+deriving (Eq, Show)
+
+-- | 条目里出现的形式参数构造器。
+listFormal : Int -> Formal
+listFormal i = Formal i (MetricDecl "Base.Data.List" "List" Elem)
+
+stringFormal : Int -> Formal
+stringFormal i = Formal i (MetricBuiltin "String" Bytes)
+
+arrayFormal : Int -> Formal
+arrayFormal i = Formal i (MetricBuiltin "Array" Elem)
+
+hashMapFormal : Int -> Formal
+hashMapFormal i = Formal i (MetricDecl "Base.Container.HashMap" "HashMap" Elem)
+
+hashSetFormal : Int -> Formal
+hashSetFormal i = Formal i (MetricDecl "Base.Container.HashSet" "HashSet" Elem)
+
+treeMapFormal : Int -> Formal
+treeMapFormal i = Formal i (MetricDecl "Base.Container.TreeMap" "TreeMap" Elem)
+
+treeSetFormal : Int -> Formal
+treeSetFormal i = Formal i (MetricDecl "Base.Container.TreeSet" "TreeSet" Elem)
+
+queueFormal : Int -> Formal
+queueFormal i = Formal i (MetricDecl "Base.Container.Queue" "Queue" Elem)
+
+priorityQueueFormal : Int -> Formal
+priorityQueueFormal i = Formal i (MetricDecl "Base.Container.PriorityQueue" "PriorityQueue" Elem)
+
+countFormal : Int -> Formal
+countFormal i = Formal i (MetricBuiltin "Int" Units)
+
+callbackFormal : Int -> Formal
+callbackFormal i = Formal i (MetricBuiltin "Function" Units)
+
+-- ---------------------------------------------------------------
+-- 代价项与证据
+-- ---------------------------------------------------------------
+
+-- | 代价项：普通界或回调洞。
+export data CostTerm(..) : Type where
+  -- | 可直接求值的界。
+  CtBound : Bound -> CostTerm
+  -- | 第 `i` 个参数是回调；调用次数由条目笔记给出。
+  CtCallback : Int -> CostTerm
+
+-- | 代价项的偏序。回调只与同一回调可比；任何回调都低于 `CtBound Top`。
+export costTermLeq : CostTerm -> CostTerm -> Bool
+costTermLeq (CtBound a) (CtBound b) = leq a b
+costTermLeq (CtCallback i) (CtCallback j) = i == j
+costTermLeq (CtCallback _) (CtBound Top) = True
+costTermLeq _ _ = False
+
+-- | 代价项的稳定渲染：普通界走 `Bound.render`，回调写成 `cost#i`。
+export renderCostTerm : CostTerm -> String
+renderCostTerm (CtBound bound) = render bound
+renderCostTerm (CtCallback i) = "cost#${show i}"
+
+-- | 观测证据：后端、模式（`obs` / `probe`）、档位与实测类。
+export record Evidence(..) where
+  -- | 观测所用后端。
+  evidenceBackend : String
+  -- | 观测模式。
+  evidenceMode : String
+  -- | 档位。
+  evidenceSizes : List Int
+  -- | 实测类文本。
+  evidenceClass : String
+deriving (Eq, Show)
+
+-- | 条目来源：源码分析摘要或实测证据。
+export data CostClass(..) : Type where
+  -- | 可从源码结构分析并缓存的条目；字符串是摘要。
+  SrcCached : String -> CostClass
+  -- | 内建原语、表示层代价与编译器特化。
+  SrcMeasured : Evidence -> CostClass
+
+-- | 内部：实测条目的默认证据（后端契约，档位由具体条目补）。
+observed : String -> Evidence
+observed cls = Evidence "native" "obs" [] cls
+
+-- | 条目来源的文本标签。
+export classTag : CostClass -> String
+classTag (SrcCached _) = "cached"
+classTag (SrcMeasured _) = "measured"
+
+-- | 条目的稳定摘要；同 key 与 source 给同一文本。
+entryDigest : String -> String -> String
+entryDigest key source = show (hashStr "${key}|${source}")
+
+-- ---------------------------------------------------------------
+-- 条目
+-- ---------------------------------------------------------------
+
+-- | 一条代价声明。
+export record CostEntry(..) where
+  -- | 完全限定符号。
+  entryKey : String
+  -- | 来源类别。
+  entryClass : CostClass
+  -- | 形式参数（只列带度量的参数与回调）。
+  entryFormals : List Formal
+  -- | 时间界。
+  entryTime : CostTerm
+  -- | 分配界。
+  entryAlloc : CostTerm
+  -- | 存活界；当前全部为 `Top`。
+  entryLive : CostTerm
+  -- | 确定性探针名。
+  entryProbe : Maybe String
+  -- | 条目笔记（调用次数、界的前提）。
+  entryNote : String
+  -- | 仓库相对源码路径。
+  entrySource : String
+
+-- | 内部：构造一条存活界为 `Top` 的条目。
+entry : String -> CostClass -> List Formal -> CostTerm -> CostTerm -> Maybe String -> String -> String -> CostEntry
+entry key cls formals time alloc probe note source =
+  CostEntry key cls formals time alloc (CtBound Top) probe note source
+
+-- | 内部：源码分析条目。
+cachedEntry : String -> List Formal -> CostTerm -> CostTerm -> Maybe String -> String -> String -> CostEntry
+cachedEntry key formals time alloc probe note source =
+  entry key (SrcCached (entryDigest key source)) formals time alloc probe note source
+
+-- | 内部：实测条目。
+measuredEntry : String -> List Formal -> CostTerm -> CostTerm -> String -> String -> String -> CostEntry
+measuredEntry key formals time alloc cls note source =
+  entry key (SrcMeasured (observed cls)) formals time alloc Nothing note source
+
+-- ---------------------------------------------------------------
+-- 界构造
+-- ---------------------------------------------------------------
+
+-- | 内部：参数变量。
+var : Int -> Metric -> Bound
+var i m = atom (Symbol (Param i) m)
+
+-- | 内部：参数变量的 `e` 次幂。
+power : Int -> Metric -> Int -> Bound
+power i m exponent = Monos [Mono [SymPower (Symbol (Param i) m) exponent 0]]
+
+-- | 内部：`log s`。
+logOf : Int -> Metric -> Bound
+logOf i m = Monos [Mono [SymPower (Symbol (Param i) m) 0 1]]
+
+-- | 内部：`s log s`。
+sLogS : Int -> Metric -> Bound
+sLogS i m = Monos [Mono [SymPower (Symbol (Param i) m) 1 1]]
+
+-- | 内部：和式界。`Bound` 的单项式集合语义是取最大项，非负量下 `O(n+m) = O(max(n,m))`。
+sumB : Bound -> Bound -> Bound
+sumB a b =
+  case (normalize a, normalize b) of
+    (Top, _) => Top
+    (_, Top) => Top
+    (Monos xs, Monos ys) => normalize (Monos (append xs ys))
+
+-- | 内部：按条目笔记命名的量。
+named : String -> Metric -> Bound
+named name m = atom (Symbol (Iter name) m)
+
+-- ---------------------------------------------------------------
+-- 表内容：Base.Data.List
+-- ---------------------------------------------------------------
+
+-- | Base 公开操作与内建原语的代价条目。
+export baseEntries : List CostEntry
+-- -------------------------------------------------------------
+-- 表内容：Base.Data.String
+-- -------------------------------------------------------------
+
+-- -------------------------------------------------------------
+-- 表内容：Base.Data.Sort
+-- -------------------------------------------------------------
+
+-- -------------------------------------------------------------
+-- 表内容：Base.Container.ArrayCore / Array
+-- -------------------------------------------------------------
+
+-- -------------------------------------------------------------
+-- 表内容：Base.Container.HashMap
+-- -------------------------------------------------------------
+
+-- -------------------------------------------------------------
+-- 表内容：Base.Container.HashSet
+-- -------------------------------------------------------------
+
+-- -------------------------------------------------------------
+-- 表内容：Base.Container.TreeMap
+-- -------------------------------------------------------------
+
+-- -------------------------------------------------------------
+-- 表内容：Base.Container.TreeSet
+-- -------------------------------------------------------------
+
+-- -------------------------------------------------------------
+-- 表内容：Base.Container.Queue
+-- -------------------------------------------------------------
+
+-- -------------------------------------------------------------
+-- 表内容：Base.Container.PriorityQueue
+-- -------------------------------------------------------------
+
+-- -------------------------------------------------------------
+-- 表内容：内建原语（表示层代价）
+-- -------------------------------------------------------------
+baseEntries =
+  [
+    cachedEntry
+      "Base.Data.List.append"
+      [listFormal 0, listFormal 1]
+      (CtBound (sumB (var 0 Elem) (var 1 Elem)))
+      (CtBound (sumB (var 0 Elem) (var 1 Elem)))
+      (Just "list_append")
+      "复制第一个列表的 cons 单元，共享第二个列表"
+      "packages/base/lib/Base/Data/List.vuna",
+    cachedEntry
+      "Base.Data.List.reverse"
+      [listFormal 0]
+      (CtBound (var 0 Elem))
+      (CtBound (var 0 Elem))
+      Nothing
+      "尾递归前插，构造等长新列表"
+      "packages/base/lib/Base/Data/List.vuna",
+    cachedEntry
+      "Base.Data.List.length"
+      [listFormal 0]
+      (CtBound (var 0 Elem))
+      (CtBound one)
+      (Just "list_length")
+      "线性遍历，累加 Int 后一次转 Nat"
+      "packages/base/lib/Base/Data/List.vuna",
+    cachedEntry
+      "Base.Data.List.map"
+      [callbackFormal 0, listFormal 1]
+      (CtCallback 0)
+      (CtBound (var 1 Elem))
+      Nothing
+      "每个元素一次回调，构造等长新列表"
+      "packages/base/lib/Base/Data/List.vuna",
+    cachedEntry
+      "Base.Data.List.filter"
+      [callbackFormal 0, listFormal 1]
+      (CtCallback 0)
+      (CtBound (var 1 Elem))
+      Nothing
+      "每个元素一次回调，最多保留 n 个元素"
+      "packages/base/lib/Base/Data/List.vuna",
+    cachedEntry
+      "Base.Data.List.foldl"
+      [callbackFormal 0, listFormal 2]
+      (CtCallback 0)
+      (CtBound one)
+      Nothing
+      "每个元素一次回调，尾递归"
+      "packages/base/lib/Base/Data/List.vuna",
+    cachedEntry
+      "Base.Data.List.foldr"
+      [callbackFormal 0, listFormal 2]
+      (CtCallback 0)
+      (CtBound one)
+      Nothing
+      "每个元素一次回调，非尾递归；不含递归栈"
+      "packages/base/lib/Base/Data/List.vuna",
+    cachedEntry
+      "Base.Data.List.concatMap"
+      [callbackFormal 0, listFormal 1]
+      (CtCallback 0)
+      (CtBound (var 1 Elem))
+      Nothing
+      "每个元素一次回调；分配按输入元素数上界，实际随各段长度"
+      "packages/base/lib/Base/Data/List.vuna",
+    cachedEntry
+      "Base.Data.List.mem"
+      [listFormal 1]
+      (CtBound (var 1 Elem))
+      (CtBound one)
+      Nothing
+      "命中即停，最坏遍历整表"
+      "packages/base/lib/Base/Data/List.vuna",
+    cachedEntry
+      "Base.Data.List.lookupPair"
+      [listFormal 1]
+      (CtBound (var 1 Elem))
+      (CtBound one)
+      Nothing
+      "按键线性扫描 Pair 列表，命中即停"
+      "packages/base/lib/Base/Data/List.vuna",
+    cachedEntry
+      "Base.Data.List.nubNames"
+      [listFormal 0]
+      (CtBound (power 0 Elem 2))
+      (CtBound (var 0 Elem))
+      Nothing
+      "每个元素对剩余后缀做一次线性成员判断"
+      "packages/base/lib/Base/Data/List.vuna",
+    cachedEntry
+      "Base.Data.List.take"
+      [countFormal 0, listFormal 1]
+      (CtBound (var 0 Units))
+      (CtBound (var 0 Units))
+      Nothing
+      "至多 k 个元素，列表更短时提前结束"
+      "packages/base/lib/Base/Data/List.vuna",
+    cachedEntry
+      "Base.Data.List.drop"
+      [countFormal 0, listFormal 1]
+      (CtBound (var 0 Units))
+      (CtBound one)
+      Nothing
+      "至多 k 步，返回共享尾"
+      "packages/base/lib/Base/Data/List.vuna",
+    cachedEntry
+      "Base.Data.List.nth"
+      [countFormal 0, listFormal 1]
+      (CtBound (var 0 Units))
+      (CtBound one)
+      Nothing
+      "至多 k 步，越界返回 Nothing"
+      "packages/base/lib/Base/Data/List.vuna",
+    cachedEntry
+      "Base.Data.List.range"
+      [countFormal 0, countFormal 1]
+      (CtBound (var 0 Units))
+      (CtBound (var 0 Units))
+      Nothing
+      "长度 = to - from，逐元素构造 cons"
+      "packages/base/lib/Base/Data/List.vuna",
+    cachedEntry
+      "Base.Data.List.mapMaybe"
+      [callbackFormal 0, listFormal 1]
+      (CtCallback 0)
+      (CtBound (var 1 Elem))
+      Nothing
+      "每个元素一次回调，只为 Just 构造 cons"
+      "packages/base/lib/Base/Data/List.vuna",
+    cachedEntry
+      "Base.Data.String.byteLength"
+      [stringFormal 0]
+      (CtBound one)
+      (CtBound one)
+      Nothing
+      "字节长度由运行时长度字段直接给出"
+      "packages/base/lib/Base/Data/String.vuna",
+    cachedEntry
+      "Base.Data.String.split"
+      [stringFormal 0, stringFormal 1]
+      (CtBound (mul (var 1 Bytes) (var 0 Bytes)))
+      (CtBound (var 1 Bytes))
+      Nothing
+      "每个文本位置试一次分隔符前缀比较；分配至多按文本字节数"
+      "packages/base/lib/Base/Data/String.vuna",
+    cachedEntry
+      "Base.Data.String.join"
+      [listFormal 1]
+      (CtBound (var 1 Elem))
+      (CtBound (var 1 Elem))
+      Nothing
+      "元素数 n；各段字节数另行计入输出长度"
+      "packages/base/lib/Base/Data/String.vuna",
+    cachedEntry
+      "Base.Data.String.lines"
+      [stringFormal 0]
+      (CtBound (var 0 Bytes))
+      (CtBound (var 0 Bytes))
+      Nothing
+      "按换行切分，逐字节扫描"
+      "packages/base/lib/Base/Data/String.vuna",
+    cachedEntry
+      "Base.Data.String.unlines"
+      [listFormal 0]
+      (CtBound (named "bytes" Bytes))
+      (CtBound (named "bytes" Bytes))
+      Nothing
+      "拼接所有行并补换行；记为输出字节数"
+      "packages/base/lib/Base/Data/String.vuna",
+    cachedEntry
+      "Base.Data.String.trim"
+      [stringFormal 0]
+      (CtBound (var 0 Bytes))
+      (CtBound (var 0 Bytes))
+      Nothing
+      "从两端扫描空白，返回子串"
+      "packages/base/lib/Base/Data/String.vuna",
+    cachedEntry
+      "Base.Data.String.contains"
+      [stringFormal 0, stringFormal 1]
+      (CtBound (mul (var 1 Bytes) (var 0 Bytes)))
+      (CtBound one)
+      Nothing
+      "逐位置试匹配子串，最坏为文本与子串长度之积"
+      "packages/base/lib/Base/Data/String.vuna",
+    cachedEntry
+      "Base.Data.String.startsWith"
+      [stringFormal 0]
+      (CtBound (var 0 Bytes))
+      (CtBound one)
+      Nothing
+      "比较前缀字节，短于前缀时直接失败"
+      "packages/base/lib/Base/Data/String.vuna",
+    cachedEntry
+      "Base.Data.String.endsWith"
+      [stringFormal 0]
+      (CtBound (var 0 Bytes))
+      (CtBound one)
+      Nothing
+      "比较后缀字节，短于后缀时直接失败"
+      "packages/base/lib/Base/Data/String.vuna",
+    cachedEntry
+      "Base.Data.String.repeat"
+      [countFormal 0, stringFormal 1]
+      (CtBound (mul (var 0 Units) (var 1 Bytes)))
+      (CtBound (mul (var 0 Units) (var 1 Bytes)))
+      Nothing
+      "二进制倍增拼接，总字节数为重复次数乘原串长度"
+      "packages/base/lib/Base/Data/String.vuna",
+    cachedEntry
+      "Base.Data.String.substring"
+      [countFormal 1]
+      (CtBound (var 1 Units))
+      (CtBound (var 1 Units))
+      Nothing
+      "按字节切片，越界由原语 clamp"
+      "packages/base/lib/Base/Data/String.vuna",
+    cachedEntry
+      "Base.Data.String.parseNat"
+      [stringFormal 0]
+      (CtBound (var 0 Bytes))
+      (CtBound one)
+      Nothing
+      "逐位扫描，不构造列表"
+      "packages/base/lib/Base/Data/String.vuna",
+    cachedEntry
+      "Base.Data.String.parseInt"
+      [stringFormal 0]
+      (CtBound (var 0 Bytes))
+      (CtBound one)
+      Nothing
+      "可带符号的逐位扫描"
+      "packages/base/lib/Base/Data/String.vuna",
+    cachedEntry
+      "Base.Data.Sort.sortBy"
+      [callbackFormal 0, listFormal 1]
+      (CtCallback 0)
+      (CtBound (var 1 Elem))
+      Nothing
+      "至多 n log n 次回调；已有序输入直接返回，短表走插入排序"
+      "packages/base/lib/Base/Data/Sort.vuna",
+    cachedEntry
+      "Base.Data.Sort.mergeSort"
+      [listFormal 0]
+      (CtBound (sLogS 0 Elem))
+      (CtBound (var 0 Elem))
+      Nothing
+      "以 Ord 的 <= 调用 sortBy，界为 n log n"
+      "packages/base/lib/Base/Data/Sort.vuna",
+    cachedEntry
+      "Base.Container.ArrayCore.get"
+      [arrayFormal 0]
+      (CtBound one)
+      (CtBound one)
+      Nothing
+      "内建数组下标，越界是宿主异常"
+      "packages/base/lib/Base/Container/ArrayCore.vuna",
+    cachedEntry
+      "Base.Container.ArrayCore.set"
+      [arrayFormal 0]
+      (CtBound (var 0 Elem))
+      (CtBound (var 0 Elem))
+      (Just "array_set")
+      "copy-on-write：复制整块后写一个位置"
+      "packages/base/lib/Base/Container/ArrayCore.vuna",
+    cachedEntry
+      "Base.Container.ArrayCore.length"
+      [arrayFormal 0]
+      (CtBound one)
+      (CtBound one)
+      Nothing
+      "数组长度字段直接读取"
+      "packages/base/lib/Base/Container/ArrayCore.vuna",
+    cachedEntry
+      "Base.Container.ArrayCore.make"
+      [countFormal 0]
+      (CtBound (var 0 Units))
+      (CtBound (var 0 Units))
+      Nothing
+      "分配并填充 n 个元素"
+      "packages/base/lib/Base/Container/ArrayCore.vuna",
+    cachedEntry
+      "Base.Container.ArrayCore.fromList"
+      [listFormal 0]
+      (CtBound (var 0 Elem))
+      (CtBound (var 0 Elem))
+      Nothing
+      "按列表长度复制成数组"
+      "packages/base/lib/Base/Container/ArrayCore.vuna",
+    cachedEntry
+      "Base.Container.ArrayCore.toList"
+      [arrayFormal 0]
+      (CtBound (var 0 Elem))
+      (CtBound (var 0 Elem))
+      Nothing
+      "按数组长度复制成列表"
+      "packages/base/lib/Base/Container/ArrayCore.vuna",
+    cachedEntry
+      "Base.Container.Array.map"
+      [callbackFormal 0, arrayFormal 1]
+      (CtCallback 0)
+      (CtBound (var 1 Elem))
+      Nothing
+      "每个元素一次回调，构建期经 MutDynArray 后一次拷贝"
+      "packages/base/lib/Base/Container/Array.vuna",
+    cachedEntry
+      "Base.Container.Array.init"
+      [countFormal 0, callbackFormal 1]
+      (CtCallback 1)
+      (CtBound (var 0 Units))
+      Nothing
+      "n 次回调；构建期经 MutDynArray 后一次拷贝"
+      "packages/base/lib/Base/Container/Array.vuna",
+    cachedEntry
+      "Base.Container.ArrayCore.insertAt"
+      [arrayFormal 0]
+      (CtBound (var 0 Elem))
+      (CtBound (var 0 Elem))
+      Nothing
+      "复制后插入，长度加一"
+      "packages/base/lib/Base/Container/ArrayCore.vuna",
+    cachedEntry
+      "Base.Container.ArrayCore.removeAt"
+      [arrayFormal 0]
+      (CtBound (var 0 Elem))
+      (CtBound (var 0 Elem))
+      Nothing
+      "复制后删除，长度减一"
+      "packages/base/lib/Base/Container/ArrayCore.vuna",
+    cachedEntry
+      "Base.Container.ArrayCore.foldl"
+      [callbackFormal 0, arrayFormal 2]
+      (CtCallback 0)
+      (CtBound one)
+      Nothing
+      "每个元素一次回调，索引循环"
+      "packages/base/lib/Base/Container/ArrayCore.vuna",
+    cachedEntry
+      "Base.Container.ArrayCore.foldr"
+      [callbackFormal 0, arrayFormal 2]
+      (CtCallback 0)
+      (CtBound one)
+      Nothing
+      "每个元素一次回调，倒序索引循环"
+      "packages/base/lib/Base/Container/ArrayCore.vuna",
+    cachedEntry
+      "Base.Container.HashMap.insert"
+      [hashMapFormal 2]
+      (CtBound one)
+      (CtBound one)
+      Nothing
+      "期望 O(1)；路径复制，不含键哈希与比较成本"
+      "packages/base/lib/Base/Container/HashMap.vuna",
+    cachedEntry
+      "Base.Container.HashMap.insertIfAbsent"
+      [hashMapFormal 2]
+      (CtBound one)
+      (CtBound one)
+      Nothing
+      "期望 O(1)；命中时原样返回原表"
+      "packages/base/lib/Base/Container/HashMap.vuna",
+    cachedEntry
+      "Base.Container.HashMap.lookup"
+      [hashMapFormal 1]
+      (CtBound one)
+      (CtBound one)
+      Nothing
+      "期望 O(1)；不含键哈希与比较成本"
+      "packages/base/lib/Base/Container/HashMap.vuna",
+    cachedEntry
+      "Base.Container.HashMap.member"
+      [hashMapFormal 1]
+      (CtBound one)
+      (CtBound one)
+      Nothing
+      "lookup 的 Bool 投影，期望 O(1)"
+      "packages/base/lib/Base/Container/HashMap.vuna",
+    cachedEntry
+      "Base.Container.HashMap.remove"
+      [hashMapFormal 1]
+      (CtBound one)
+      (CtBound one)
+      Nothing
+      "期望 O(1)；路径复制，不含键哈希与比较成本"
+      "packages/base/lib/Base/Container/HashMap.vuna",
+    cachedEntry
+      "Base.Container.HashMap.fromList"
+      [listFormal 0]
+      (CtBound (var 0 Elem))
+      (CtBound (var 0 Elem))
+      Nothing
+      "逐项插入，期望线性；前面条目优先"
+      "packages/base/lib/Base/Container/HashMap.vuna",
+    cachedEntry
+      "Base.Container.HashMap.toList"
+      [hashMapFormal 0]
+      (CtBound (var 0 Elem))
+      (CtBound (var 0 Elem))
+      Nothing
+      "按 fragment 序展开，不保证插入序"
+      "packages/base/lib/Base/Container/HashMap.vuna",
+    cachedEntry
+      "Base.Container.HashMap.size"
+      [hashMapFormal 0]
+      (CtBound one)
+      (CtBound one)
+      (Just "hash_map_size")
+      "计数字段直接读取"
+      "packages/base/lib/Base/Container/HashMap.vuna",
+    cachedEntry
+      "Base.Container.HashSet.insert"
+      [hashSetFormal 1]
+      (CtBound one)
+      (CtBound one)
+      Nothing
+      "内部 insertIfAbsent，期望 O(1)"
+      "packages/base/lib/Base/Container/HashSet.vuna",
+    cachedEntry
+      "Base.Container.HashSet.remove"
+      [hashSetFormal 1]
+      (CtBound one)
+      (CtBound one)
+      Nothing
+      "内部 HashMap.remove，期望 O(1)"
+      "packages/base/lib/Base/Container/HashSet.vuna",
+    cachedEntry
+      "Base.Container.HashSet.member"
+      [hashSetFormal 1]
+      (CtBound one)
+      (CtBound one)
+      Nothing
+      "内部 HashMap.member，期望 O(1)"
+      "packages/base/lib/Base/Container/HashSet.vuna",
+    cachedEntry
+      "Base.Container.HashSet.fromList"
+      [listFormal 0]
+      (CtBound (var 0 Elem))
+      (CtBound (var 0 Elem))
+      Nothing
+      "逐项插入，重复元素自然去重"
+      "packages/base/lib/Base/Container/HashSet.vuna",
+    cachedEntry
+      "Base.Container.HashSet.toList"
+      [hashSetFormal 0]
+      (CtBound (var 0 Elem))
+      (CtBound (var 0 Elem))
+      Nothing
+      "按 fragment 序展开，不保证插入序"
+      "packages/base/lib/Base/Container/HashSet.vuna",
+    cachedEntry
+      "Base.Container.HashSet.size"
+      [hashSetFormal 0]
+      (CtBound one)
+      (CtBound one)
+      Nothing
+      "底层计数字段直接读取"
+      "packages/base/lib/Base/Container/HashSet.vuna",
+    cachedEntry
+      "Base.Container.TreeMap.insert"
+      [treeMapFormal 2]
+      (CtBound (logOf 2 Elem))
+      (CtBound (logOf 2 Elem))
+      Nothing
+      "AVL 路径复制；已存在的键只替换值"
+      "packages/base/lib/Base/Container/TreeMap.vuna",
+    cachedEntry
+      "Base.Container.TreeMap.insertIfAbsent"
+      [treeMapFormal 2]
+      (CtBound (logOf 2 Elem))
+      (CtBound (logOf 2 Elem))
+      Nothing
+      "AVL 路径复制；命中时原样返回原表"
+      "packages/base/lib/Base/Container/TreeMap.vuna",
+    cachedEntry
+      "Base.Container.TreeMap.remove"
+      [treeMapFormal 1]
+      (CtBound (logOf 1 Elem))
+      (CtBound (logOf 1 Elem))
+      Nothing
+      "AVL 删除与再平衡，路径复制"
+      "packages/base/lib/Base/Container/TreeMap.vuna",
+    cachedEntry
+      "Base.Container.TreeMap.lookup"
+      [treeMapFormal 1]
+      (CtBound (logOf 1 Elem))
+      (CtBound one)
+      Nothing
+      "沿树下降，不复制"
+      "packages/base/lib/Base/Container/TreeMap.vuna",
+    cachedEntry
+      "Base.Container.TreeMap.member"
+      [treeMapFormal 1]
+      (CtBound (logOf 1 Elem))
+      (CtBound one)
+      Nothing
+      "lookup 的 Bool 投影"
+      "packages/base/lib/Base/Container/TreeMap.vuna",
+    cachedEntry
+      "Base.Container.TreeMap.size"
+      [treeMapFormal 0]
+      (CtBound one)
+      (CtBound one)
+      Nothing
+      "计数字段直接读取"
+      "packages/base/lib/Base/Container/TreeMap.vuna",
+    cachedEntry
+      "Base.Container.TreeMap.height"
+      [treeMapFormal 0]
+      (CtBound one)
+      (CtBound one)
+      Nothing
+      "根节点高度字段直接读取"
+      "packages/base/lib/Base/Container/TreeMap.vuna",
+    cachedEntry
+      "Base.Container.TreeMap.toAscList"
+      [treeMapFormal 0]
+      (CtBound (var 0 Elem))
+      (CtBound (var 0 Elem))
+      Nothing
+      "中序遍历，构造 n 个键值对"
+      "packages/base/lib/Base/Container/TreeMap.vuna",
+    cachedEntry
+      "Base.Container.TreeMap.toDescList"
+      [treeMapFormal 0]
+      (CtBound (var 0 Elem))
+      (CtBound (var 0 Elem))
+      Nothing
+      "逆中序遍历，构造 n 个键值对"
+      "packages/base/lib/Base/Container/TreeMap.vuna",
+    cachedEntry
+      "Base.Container.TreeMap.range"
+      [treeMapFormal 2]
+      (CtBound (sumB (logOf 2 Elem) (named "k" Elem)))
+      (CtBound (named "k" Elem))
+      Nothing
+      "k = 命中条目数；越界子树整棵剪掉"
+      "packages/base/lib/Base/Container/TreeMap.vuna",
+    cachedEntry
+      "Base.Container.TreeMap.fromList"
+      [listFormal 0]
+      (CtBound (sLogS 0 Elem))
+      (CtBound (var 0 Elem))
+      Nothing
+      "逐项插入，同键后面的条目覆盖前面的"
+      "packages/base/lib/Base/Container/TreeMap.vuna",
+    cachedEntry
+      "Base.Container.TreeSet.insert"
+      [treeSetFormal 1]
+      (CtBound (logOf 1 Elem))
+      (CtBound (logOf 1 Elem))
+      Nothing
+      "内部 TreeMap.insertIfAbsent，重复插入幂等"
+      "packages/base/lib/Base/Container/TreeSet.vuna",
+    cachedEntry
+      "Base.Container.TreeSet.remove"
+      [treeSetFormal 1]
+      (CtBound (logOf 1 Elem))
+      (CtBound (logOf 1 Elem))
+      Nothing
+      "内部 TreeMap.remove"
+      "packages/base/lib/Base/Container/TreeSet.vuna",
+    cachedEntry
+      "Base.Container.TreeSet.member"
+      [treeSetFormal 1]
+      (CtBound (logOf 1 Elem))
+      (CtBound one)
+      Nothing
+      "内部 TreeMap.member"
+      "packages/base/lib/Base/Container/TreeSet.vuna",
+    cachedEntry
+      "Base.Container.TreeSet.size"
+      [treeSetFormal 0]
+      (CtBound one)
+      (CtBound one)
+      Nothing
+      "底层计数字段直接读取"
+      "packages/base/lib/Base/Container/TreeSet.vuna",
+    cachedEntry
+      "Base.Container.TreeSet.toAscList"
+      [treeSetFormal 0]
+      (CtBound (var 0 Elem))
+      (CtBound (var 0 Elem))
+      Nothing
+      "升序遍历并取键"
+      "packages/base/lib/Base/Container/TreeSet.vuna",
+    cachedEntry
+      "Base.Container.TreeSet.toDescList"
+      [treeSetFormal 0]
+      (CtBound (var 0 Elem))
+      (CtBound (var 0 Elem))
+      Nothing
+      "降序遍历并取键"
+      "packages/base/lib/Base/Container/TreeSet.vuna",
+    cachedEntry
+      "Base.Container.TreeSet.fromList"
+      [listFormal 0]
+      (CtBound (sLogS 0 Elem))
+      (CtBound (var 0 Elem))
+      Nothing
+      "逐项插入，重复元素自然去重"
+      "packages/base/lib/Base/Container/TreeSet.vuna",
+    cachedEntry
+      "Base.Container.Queue.push"
+      [queueFormal 1]
+      (CtBound one)
+      (CtBound one)
+      Nothing
+      "前插到 back，并递增计数"
+      "packages/base/lib/Base/Container/Queue.vuna",
+    cachedEntry
+      "Base.Container.Queue.pushAll"
+      [listFormal 0]
+      (CtBound (var 0 Elem))
+      (CtBound (var 0 Elem))
+      Nothing
+      "逐项 push，O(列表长度)"
+      "packages/base/lib/Base/Container/Queue.vuna",
+    cachedEntry
+      "Base.Container.Queue.pop"
+      [queueFormal 0]
+      (CtBound one)
+      (CtBound one)
+      Nothing
+      "摊还 O(1)；front 为空时反转 back"
+      "packages/base/lib/Base/Container/Queue.vuna",
+    cachedEntry
+      "Base.Container.Queue.peek"
+      [queueFormal 0]
+      (CtBound (var 0 Elem))
+      (CtBound (var 0 Elem))
+      (Just "queue_peek")
+      "最坏 O(n)：front 为空时反转 back 取头，不缓存结果"
+      "packages/base/lib/Base/Container/Queue.vuna",
+    cachedEntry
+      "Base.Container.Queue.size"
+      [queueFormal 0]
+      (CtBound one)
+      (CtBound one)
+      (Just "queue_size")
+      "计数字段直接读取"
+      "packages/base/lib/Base/Container/Queue.vuna",
+    cachedEntry
+      "Base.Container.Queue.toList"
+      [queueFormal 0]
+      (CtBound (var 0 Elem))
+      (CtBound (var 0 Elem))
+      Nothing
+      "front 与反转后的 back 拼接"
+      "packages/base/lib/Base/Container/Queue.vuna",
+    cachedEntry
+      "Base.Container.Queue.fromList"
+      [listFormal 0]
+      (CtBound (var 0 Elem))
+      (CtBound one)
+      Nothing
+      "列表直接作为 front，并遍历一次填计数"
+      "packages/base/lib/Base/Container/Queue.vuna",
+    cachedEntry
+      "Base.Container.PriorityQueue.push"
+      [priorityQueueFormal 1]
+      (CtBound (logOf 1 Elem))
+      (CtBound (logOf 1 Elem))
+      Nothing
+      "左偏堆 meld，路径长度 O(log n)"
+      "packages/base/lib/Base/Container/PriorityQueue.vuna",
+    cachedEntry
+      "Base.Container.PriorityQueue.pop"
+      [priorityQueueFormal 0]
+      (CtBound (logOf 0 Elem))
+      (CtBound (logOf 0 Elem))
+      Nothing
+      "取根后 meld 左右子树"
+      "packages/base/lib/Base/Container/PriorityQueue.vuna",
+    cachedEntry
+      "Base.Container.PriorityQueue.peek"
+      [priorityQueueFormal 0]
+      (CtBound one)
+      (CtBound one)
+      Nothing
+      "读堆根"
+      "packages/base/lib/Base/Container/PriorityQueue.vuna",
+    cachedEntry
+      "Base.Container.PriorityQueue.size"
+      [priorityQueueFormal 0]
+      (CtBound one)
+      (CtBound one)
+      Nothing
+      "计数字段直接读取"
+      "packages/base/lib/Base/Container/PriorityQueue.vuna",
+    cachedEntry
+      "Base.Container.PriorityQueue.toAscList"
+      [priorityQueueFormal 0]
+      (CtBound (sLogS 0 Elem))
+      (CtBound (var 0 Elem))
+      Nothing
+      "逐个出队，n 次 O(log n)"
+      "packages/base/lib/Base/Container/PriorityQueue.vuna",
+    cachedEntry
+      "Base.Container.PriorityQueue.fromList"
+      [listFormal 0]
+      (CtBound (sLogS 0 Elem))
+      (CtBound (var 0 Elem))
+      Nothing
+      "逐项入队，n 次 O(log n)"
+      "packages/base/lib/Base/Container/PriorityQueue.vuna",
+    measuredEntry
+      "@vuna@prim_mrefNew"
+      []
+      (CtBound one)
+      (CtBound one)
+      "O(1)"
+      "新建可变单元"
+      "packages/base/lib/Base/Container/MutRef.vuna",
+    measuredEntry
+      "@vuna@prim_mrefRead"
+      []
+      (CtBound one)
+      (CtBound one)
+      "O(1)"
+      "读取可变单元"
+      "packages/base/lib/Base/Container/MutRef.vuna",
+    measuredEntry
+      "@vuna@prim_mrefWrite"
+      []
+      (CtBound one)
+      (CtBound one)
+      "O(1)"
+      "原地写入可变单元"
+      "packages/base/lib/Base/Container/MutRef.vuna",
+    measuredEntry
+      "@vuna@prim_marrNew"
+      [countFormal 0]
+      (CtBound (var 0 Units))
+      (CtBound (var 0 Units))
+      "O(n)"
+      "分配并初始化定长可变数组"
+      "packages/base/lib/Base/Container/MutArray.vuna",
+    measuredEntry
+      "@vuna@prim_marrGet"
+      []
+      (CtBound one)
+      (CtBound one)
+      "O(1)"
+      "可变数组下标读"
+      "packages/base/lib/Base/Container/MutArray.vuna",
+    measuredEntry
+      "@vuna@prim_marrSet"
+      []
+      (CtBound one)
+      (CtBound one)
+      "O(1)"
+      "可变数组下标写，原地更新"
+      "packages/base/lib/Base/Container/MutArray.vuna",
+    measuredEntry
+      "@vuna@prim_dynNew"
+      []
+      (CtBound one)
+      (CtBound one)
+      "O(1)"
+      "新建可增长数组"
+      "packages/base/lib/Base/Container/MutDynArray.vuna",
+    measuredEntry
+      "@vuna@prim_dynPush"
+      []
+      (CtBound one)
+      (CtBound one)
+      "O(1)"
+      "摊还 O(1)：容量按倍数增长"
+      "packages/base/lib/Base/Container/MutDynArray.vuna",
+    measuredEntry
+      "@vuna@prim_dynGet"
+      []
+      (CtBound one)
+      (CtBound one)
+      "O(1)"
+      "可增长数组下标读"
+      "packages/base/lib/Base/Container/MutDynArray.vuna",
+    measuredEntry
+      "@vuna@prim_dynToArray"
+      []
+      (CtBound (named "n" Elem))
+      (CtBound (named "n" Elem))
+      "O(n)"
+      "n = 已用长度；复制已用前缀为不可变数组"
+      "packages/base/lib/Base/Container/MutDynArray.vuna",
+    measuredEntry
+      "@vuna@prim_mbufAppend"
+      [stringFormal 1]
+      (CtBound (var 1 Bytes))
+      (CtBound (var 1 Bytes))
+      "O(bytes)"
+      "按追加字符串的字节数复制"
+      "packages/base/lib/Base/Container/MutBuffer.vuna",
+    measuredEntry
+      "@vuna@prim_mbufToString"
+      []
+      (CtBound (named "n" Bytes))
+      (CtBound (named "n" Bytes))
+      "O(n)"
+      "n = 已用字节数；复制整个缓冲"
+      "packages/base/lib/Base/Container/MutBuffer.vuna"
+  ]
+
+-- ---------------------------------------------------------------
+-- 未建模清单
+-- ---------------------------------------------------------------
+
+-- | 有意不建模的符号：key 与原因。覆盖门禁要求每个枚举符号落在这里或 `baseEntries`。
+export unmodeled : List (String, String)
+unmodeled =
+  [
+    ("@vuna@prim_dynClear", "可变容器内部原语；清空代价由句柄容量决定"),
+    ("@vuna@prim_dynLen", "可变容器内部原语；长度字段读取"),
+    ("@vuna@prim_dynSet", "可变容器内部原语；已有容器条目的调用点覆盖"),
+    ("@vuna@prim_eff_atomicCompareExchange", "宿主效应原语；代价由宿主运行时决定"),
+    ("@vuna@prim_eff_atomicExchange", "宿主效应原语；代价由宿主运行时决定"),
+    ("@vuna@prim_eff_atomicFetchAdd", "宿主效应原语；代价由宿主运行时决定"),
+    ("@vuna@prim_eff_atomicLoad", "宿主效应原语；代价由宿主运行时决定"),
+    ("@vuna@prim_eff_atomicNew", "宿主效应原语；代价由宿主运行时决定"),
+    ("@vuna@prim_eff_atomicStore", "宿主效应原语；代价由宿主运行时决定"),
+    ("@vuna@prim_eff_childClose", "宿主效应原语；代价由宿主运行时决定"),
+    ("@vuna@prim_eff_childRead", "宿主效应原语；代价由宿主运行时决定"),
+    ("@vuna@prim_eff_childResize", "宿主效应原语；代价由宿主运行时决定"),
+    ("@vuna@prim_eff_childWrite", "宿主效应原语；代价由宿主运行时决定"),
+    ("@vuna@prim_eff_condvarBroadcast", "宿主效应原语；代价由宿主运行时决定"),
+    ("@vuna@prim_eff_condvarNew", "宿主效应原语；代价由宿主运行时决定"),
+    ("@vuna@prim_eff_condvarSignal", "宿主效应原语；代价由宿主运行时决定"),
+    ("@vuna@prim_eff_condvarWait", "宿主效应原语；代价由宿主运行时决定"),
+    ("@vuna@prim_eff_eprint", "宿主效应原语；代价由宿主运行时决定"),
+    ("@vuna@prim_eff_execPath", "宿主效应原语；代价由宿主运行时决定"),
+    ("@vuna@prim_eff_exit", "宿主效应原语；代价由宿主运行时决定"),
+    ("@vuna@prim_eff_exit_process_host", "宿主效应原语；代价由宿主运行时决定"),
+    ("@vuna@prim_eff_getArgs", "宿主效应原语；代价由宿主运行时决定"),
+    ("@vuna@prim_eff_getArgs_process_host", "宿主效应原语；代价由宿主运行时决定"),
+    ("@vuna@prim_eff_getcwd", "宿主效应原语；代价由宿主运行时决定"),
+    ("@vuna@prim_eff_getenv", "宿主效应原语；代价由宿主运行时决定"),
+    ("@vuna@prim_eff_hostStatus", "宿主效应原语；代价由宿主运行时决定"),
+    ("@vuna@prim_eff_mutexLock", "宿主效应原语；代价由宿主运行时决定"),
+    ("@vuna@prim_eff_mutexNew", "宿主效应原语；代价由宿主运行时决定"),
+    ("@vuna@prim_eff_mutexTryLock", "宿主效应原语；代价由宿主运行时决定"),
+    ("@vuna@prim_eff_mutexUnlock", "宿主效应原语；代价由宿主运行时决定"),
+    ("@vuna@prim_eff_print", "宿主效应原语；代价由宿主运行时决定"),
+    ("@vuna@prim_eff_realPath", "宿主效应原语；代价由宿主运行时决定"),
+    ("@vuna@prim_eff_runIn", "宿主效应原语；代价由宿主运行时决定"),
+    ("@vuna@prim_eff_sleep", "宿主效应原语；代价由宿主运行时决定"),
+    ("@vuna@prim_eff_spawn", "宿主效应原语；代价由宿主运行时决定"),
+    ("@vuna@prim_eff_spawnPiped", "宿主效应原语；代价由宿主运行时决定"),
+    ("@vuna@prim_eff_spawnPty", "宿主效应原语；代价由宿主运行时决定"),
+    ("@vuna@prim_eff_threadDetach", "宿主效应原语；代价由宿主运行时决定"),
+    ("@vuna@prim_eff_threadId", "宿主效应原语；代价由宿主运行时决定"),
+    ("@vuna@prim_eff_threadJoin", "宿主效应原语；代价由宿主运行时决定"),
+    ("@vuna@prim_eff_threadParallelism", "宿主效应原语；代价由宿主运行时决定"),
+    ("@vuna@prim_eff_threadSpawn", "宿主效应原语；代价由宿主运行时决定"),
+    ("@vuna@prim_eff_threadYield", "宿主效应原语；代价由宿主运行时决定"),
+    ("@vuna@prim_eff_wait", "宿主效应原语；代价由宿主运行时决定"),
+    ("@vuna@prim_marrFromArray", "定长可变数组桥接原语；复制整块"),
+    ("@vuna@prim_marrLen", "定长可变数组内部原语；长度字段读取"),
+    ("@vuna@prim_marrToArray", "定长可变数组桥接原语；复制整块"),
+    ("@vuna@prim_mbufAppendChar", "字节缓冲内部原语；单字节追加摊还 O(1)"),
+    ("@vuna@prim_mbufClear", "字节缓冲内部原语；清空保留容量"),
+    ("@vuna@prim_mbufLen", "字节缓冲内部原语；长度字段读取"),
+    ("@vuna@prim_mbufNew", "字节缓冲内部原语；新建空缓冲"),
+    ("@vuna@prim_regionAppend", "作用域字节缓冲原语；代价随 payload 字节数"),
+    ("@vuna@prim_regionAppendChar", "作用域字节缓冲原语；单字节追加"),
+    ("@vuna@prim_regionClear", "作用域字节缓冲原语；清空保留容量"),
+    ("@vuna@prim_regionFinish", "作用域字节缓冲原语；冻结 payload"),
+    ("@vuna@prim_regionNew", "作用域字节缓冲原语；新建空 region"),
+    ("@vuna@prim_regionRelease", "作用域字节缓冲原语；释放 payload"),
+    ("@vuna@prim_vecFromArray", "Vec 内建表示的桥接原语；复制元素数组"),
+    ("@vuna@prim_vecToArray", "Vec 内建表示的桥接原语；复制元素数组"),
+    ("Base.Data.Vec.get", "内建元素数组下标；表示层原语"),
+    ("Base.Data.Vec.tabulate", "按长度分配元素数组"),
+    ("Base.Data.Vec.vtail", "复制去首元素数组"),
+    ("Base.Data.Stream.map", "拉式流；代价随消费步数展开"),
+    ("Base.Data.Stream.toList", "拉式流；代价随消费步数展开"),
+    ("Base.Data.Sha1.sha1", "按固定块迭代；摘要长度固定"),
+    ("Base.Data.Base64.base64Encode", "按输入字节线性；编码块大小固定")
+  ]
+
+-- ---------------------------------------------------------------
+-- 比较与渲染
+-- ---------------------------------------------------------------
+
+-- | 把界里的参数代入 `n`，忽略 log 因子与系数，用于粗粒度比较。
+export declaredAt : Bound -> Int -> Int
+declaredAt bound n =
+  case normalize bound of
+    Top => maxInt
+    Monos [] => 1
+    Monos (first :: rest) => maxMonoAt (monoAt first n) rest n
+
+-- | 内部：单项式代入 `n`（log 因子记 1）。
+monoAt : Mono -> Int -> Int
+monoAt (Mono powers) n = monoAtGo 1 powers n
+
+-- | 内部：逐符号累乘。
+monoAtGo : Int -> List SymPower -> Int -> Int
+monoAtGo acc [] _ = acc
+monoAtGo acc (p :: ps) n =
+  let
+    factor = if p.powerExponent == 0 then 1 else powInt n p.powerExponent
+  in monoAtGo (acc * factor) ps n
+
+-- | 内部：单项式集合的最大值。
+maxMonoAt : Int -> List Mono -> Int -> Int
+maxMonoAt acc [] _ = acc
+maxMonoAt acc (m :: rest) n = maxMonoAt (maxIntOf acc (monoAt m n)) rest n
+
+-- | 内部：整数较大者。
+maxIntOf : Int -> Int -> Int
+maxIntOf a b = if a >= b then a else b
+
+-- | 内部：整数幂。
+powInt : Int -> Int -> Int
+powInt base exponent = if exponent <= 0 then 1 else base * powInt base (exponent - 1)
+
+-- | 实测值与声明界在 `n` 处的比较。
+export data Verdict(..) : Type where
+  -- | 实测优于声明界。
+  Better : Verdict
+  -- | 实测与声明界一致。
+  Match : Verdict
+  -- | 实测劣于声明界。
+  Worse : Verdict
+deriving (Eq, Show)
+
+-- | 用 `n` 处的声明值比较实测计数。
+export compareMeasured : Bound -> Int -> Int -> Verdict
+compareMeasured declared n measured =
+  let
+    expected = declaredAt declared n
+  in if measured > expected then Worse else if measured < expected then Better else Match
+
+-- | 条目的单行文本。
+export renderEntry : CostEntry -> String
+renderEntry e =
+  "${e.entryKey}\t${classTag e.entryClass}\ttime ${renderCostTerm e.entryTime}\talloc ${renderCostTerm e.entryAlloc}\tlive ${renderCostTerm e.entryLive}\tsource ${e.entrySource}"
+
+-- ---------------------------------------------------------------
+-- JSON
+-- ---------------------------------------------------------------
+
+-- | 形式参数的 JSON。
+formalJson : Formal -> Json
+formalJson f =
+  JObj [("index", JNum f.formalIndex), ("metric", JStr (renderMetricRef f.formalMetric))]
+
+-- | 条目的 JSON。
+export entryJson : CostEntry -> Json
+entryJson e =
+  JObj
+    ([("key", JStr e.entryKey), ("class", JStr (classTag e.entryClass)), ("formals", JArr (map formalJson e.entryFormals)), ("time", JStr (renderCostTerm e.entryTime)), ("alloc", JStr (renderCostTerm e.entryAlloc)), ("live", JStr (renderCostTerm e.entryLive)), ("probe", maybeJson e.entryProbe), ("note", JStr e.entryNote), ("source", JStr e.entrySource)] `append` classJson e.entryClass)
+
+-- | 内部：类别专属字段（摘要或证据）。
+classJson : CostClass -> List (String, Json)
+classJson (SrcCached digest) = [("digest", JStr digest)]
+classJson (SrcMeasured evidence) =
+  [
+    ("evidence",
+      JObj
+        [("backend", JStr evidence.evidenceBackend), ("mode", JStr evidence.evidenceMode), ("sizes", JArr (map JNum evidence.evidenceSizes)), ("class", JStr evidence.evidenceClass)])
+  ]
+
+-- | 内部：可选字符串。
+maybeJson : Maybe String -> Json
+maybeJson Nothing = JNull
+maybeJson (Just value) = JStr value
+
+-- | 条目数组。
+export entriesJson : List CostEntry -> Json
+entriesJson entries = JArr (map entryJson entries)
+
+-- | 未建模清单的数组。
+export unmodeledJson : List (String, String) -> Json
+unmodeledJson items = JArr (map pairJson items)
+
+-- | 内部：一条未建模记录。
+pairJson : (String, String) -> Json
+pairJson item = JObj [("key", JStr (firstOf item)), ("reason", JStr (secondOf item))]
+
+-- | 完整表对象。
+export tableJson : List CostEntry -> List (String, String) -> Json
+tableJson entries missing =
+  JObj [("entries", entriesJson entries), ("unmodeled", unmodeledJson missing)]
+
+-- | 完整表的紧凑 JSON。
+export renderTableJson : List CostEntry -> List (String, String) -> String
+renderTableJson entries missing = renderJson (tableJson entries missing)

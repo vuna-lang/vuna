@@ -1,7 +1,7 @@
 -- | `vuna cost` 的 CLI 门面：参数解析、格式选择与输出。
 --
--- 命令表在 [Vuna.Cost.Spec]；本模块只做分发。分析结果尚未接入，`report` / `check`
--- 输出空 JSON 对象并返回 0。退出码：0 成功，2 用法错误。
+-- 命令表在 [Vuna.Cost.Spec]；本模块只做分发。`report` 输出 [Vuna.Cost.Table] 的
+-- 条目与未建模清单，`check` 仍输出空 JSON 对象并返回 0。退出码：0 成功，2 用法错误。
 module Vuna.Cost where
 
 import Base
@@ -9,6 +9,7 @@ import Vuna.Plugin.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Err
 import Vuna.Cost.Spec
+import Vuna.Cost.Table
 import Base.Effect.Console as EffConsole
 import Base.Effect.CoreApi as EffTypes
 
@@ -63,8 +64,28 @@ runCheck rest =
 
 -- | 内部：`report` 的输出。
 emitReport : Format -> Eff [ConsoleOp] Int
-emitReport FJson = emitJson
-emitReport FText = emitText "cost: no entries\n"
+emitReport FJson = emitText (renderTableJson baseEntries unmodeled ++ "\n")
+emitReport FText = printEntries baseEntries
+
+-- | 内部：文本模式先打印计数，再逐条打印。
+printEntries : List CostEntry -> Eff [ConsoleOp] Int
+printEntries entries =
+  do
+    _ <- consolePrint (summaryLine entries)
+    printEntryLines entries
+
+-- | 内部：计数摘要。
+summaryLine : List CostEntry -> String
+summaryLine entries =
+  "cost: ${show (length entries)} entries, ${show (length unmodeled)} unmodeled\n"
+
+-- | 内部：逐条打印文本行。
+printEntryLines : List CostEntry -> Eff [ConsoleOp] Int
+printEntryLines [] = pure 0
+printEntryLines (e :: rest) =
+  do
+    _ <- consolePrint (renderEntry e ++ "\n")
+    printEntryLines rest
 
 -- | 内部：`check` 的输出。
 emitCheck : Format -> Eff [ConsoleOp] Int

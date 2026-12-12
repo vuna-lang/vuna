@@ -16,6 +16,7 @@ modules = [
   "Vuna.Cost.Bound",
   "Vuna.Cost.Plugin",
   "Vuna.Cost.Spec",
+  "Vuna.Cost.Table",
 ]
 
 [test-dependencies]
