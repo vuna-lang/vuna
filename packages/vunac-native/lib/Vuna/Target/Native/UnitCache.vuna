@@ -1,0 +1,54 @@
+-- | native 模块产物的缓存载荷：模块 `.s` 文本 + 静态闭包 + 运行时引用。
+--
+-- 模块 `.s` 是渲染后的最终文本；闭包与引用不参与模块文件（闭包统一进 `runtime.s`），
+-- 但缓存命中时必须一起恢复，才能保持 `runtime.s` 的字节与可达性分析不变。
+module Vuna.Target.Native.UnitCache where
+
+import Base
+import Base.Data.String as String
+import Vunac.Base.Encoding
+import Vuna.Target.Native.Model
+
+-- | native 模块产物：键、`.s` 原文、闭包、运行时引用、runtime 片段。
+export record NativeUnitCache(..) where
+  nucKey : String
+  nucText : String
+  nucClosures : List NativeClosure
+  nucRefs : List String
+  nucRuntimeLines : List String
+
+-- | 模块 key（`A.B`）→ native 文件路径（`A/B.s`），与 `Native.Render.fileOfKey` 同口径。
+export nativeFileOfKey : String -> String
+nativeFileOfKey key = String.join "/" (String.split "." key) ++ ".s"
+
+-- | 静态闭包编码。
+encClosure : NativeClosure -> List String -> List String
+encClosure c acc = encStr c.ncLabel (encStr c.ncCode (encInt c.ncArity acc))
+
+-- | 静态闭包解码。
+decClosure : Int -> Cur -> Maybe (NativeClosure, Cur)
+decClosure fuel c =
+  thenPair
+    (decStr (fuel - 1) c)
+    (\label, c1 => thenPair (decStr (fuel - 1) c1) (\code, c2 => thenPair (decInt (fuel - 1) c2) (\arity, c3 => Just (NativeClosure label code arity, c3))))
+
+-- | 模块产物编码。
+export encUnitCache : NativeUnitCache -> List String -> List String
+encUnitCache u acc =
+  encStr
+    u.nucKey
+    (encStr u.nucText (encList encClosure u.nucClosures (encList encStr u.nucRefs (encList encStr u.nucRuntimeLines acc))))
+
+-- | 整串解码（要求恰好消费完）。
+export decUnitCacheComplete : String -> Maybe NativeUnitCache
+decUnitCacheComplete s =
+  case decUnitCache (strLength s) (curOf s) of
+    Nothing => Nothing
+    Just (u, rest) => if curAtEnd rest then Just u else Nothing
+
+-- | 模块产物解码（带 fuel / Cur）。
+decUnitCache : Int -> Cur -> Maybe (NativeUnitCache, Cur)
+decUnitCache fuel c =
+  thenPair
+    (decStr (fuel - 1) c)
+    (\key, c1 => thenPair (decStr (fuel - 1) c1) (\text, c2 => thenPair (decList decClosure (fuel - 1) c2) (\closures, c3 => thenPair (decList decStr (fuel - 1) c3) (\refs, c4 => thenPair (decList decStr (fuel - 1) c4) (\runtimeLines, c5 => Just (NativeUnitCache key text closures refs runtimeLines, c5))))))

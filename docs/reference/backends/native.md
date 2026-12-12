@@ -31,6 +31,11 @@ IR 契约见 [../compiler/ir.md](../compiler/ir.md)。
   审查、可 diff，不嵌入时间戳 / 绝对路径；同一 IR 的文件集逐字节确定。
 - 渲染按模块一次分组：模块键只对每个函数 / 字面量算一次，写文件时直接取该模块的列表，
   不按模块重扫整份函数表。
+- **模块产码缓存**：`Module.buildWithLevelCache` 在整程序 pass 链之后按模块计算 codegen
+  键（post-pipeline IR / 可达闭包 / 形参事实 / 类型声明 / 全局旗标），命中时直接复用该模块
+  的 `.s`、静态闭包与 runtime 片段，跳过 `genDefs`；入口 / 调用方变化不会使被调模块失效。
+  产物落在 `<pkg>/.vuna/native/`，`VUNA_NATIVE_UNIT_CACHE=0` 可关闭。`checks.ir-module-audit`
+  守「缓存冷 / 暖 / 关闭三种路径逐字节一致」。
 - 可达根 = 入口 `main` + 入口预装的 handler。`Base.Effect.Core.machineRun` 只在程序里出现
   handler 组合子 / `runThunk` 跳板时才进根集（`Ir.Cps.usesMachineLoop`），纯程序不带机器。
 - `vuna compile <ENTRY|PKG> <OUT> --target native` → 写出上述 `.s` 文件集 + `build.sh`（只落盘，不调用 `cc`）。

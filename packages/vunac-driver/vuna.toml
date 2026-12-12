@@ -26,6 +26,7 @@ modules = [
   "Vunac.Driver.Compile.IfaceStore",
   "Vunac.Driver.Compile.IrStore",
   "Vunac.Driver.Compile.NativeEntry",
+  "Vunac.Driver.Compile.NativeStore",
   "Vunac.Driver.Compile.Scan",
   "Vunac.Driver.Compile.Semantics",
   "Vunac.Driver.Compile.ToolSession",

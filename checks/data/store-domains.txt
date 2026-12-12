@@ -4,4 +4,5 @@
 # `ir-unit` 是模块级 codegen 产物（不是 pass 快照），当前 opt-in；见 cache.md「域与准入」。
 elab-unit
 ir-unit
+native-unit
 pkg-source

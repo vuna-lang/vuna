@@ -1,0 +1,117 @@
+-- | native 模块产物（`.s` + 静态闭包 + 运行时引用）的落盘位置与读写。
+--
+-- 路径固定为 `<包状态>/native/<pkgKey>/<模块名路径>.s`；帧 tag 带编译器身份，
+-- 载荷里的 `NativeUnitCache.nucKey` 是 codegen 输入摘要（由 `Native.Module` 计算）。
+-- 读侧只有帧头 + 载荷都匹配才复用；写侧内容不变返回 0。
+module Vunac.Driver.Compile.NativeStore where
+
+import Base
+import Vunac.Base.Check
+import Vunac.Base.Encoding
+import Vunac.Base.CompilerObs
+import Vunac.Base.Store
+import Vunac.Driver.Compile.IfaceStore
+import Vunac.Frontend.Packages.Pkg
+import Vunac.Frontend.Packages.StateDir
+import Vunac.Loader.ClosureGraph
+import Vunac.Loader.CompilerId
+import Vunac.Loader.ContentAddress
+import Vunac.Loader.Modules
+import Vuna.Target.Native.UnitCache
+import Base.Effect.Env as EffEnv
+import Base.Effect.Fs as EffFs
+import Base.Effect.CoreApi as EffTypes
+
+-- | native 产物的 codec 版本段。
+export nativeUnitObjectCodec : String
+nativeUnitObjectCodec = "native-unit 1"
+
+-- | 帧 codec（常量；输入摘要与模块键都在载荷里）。
+export nativeUnitCodecOf : String
+nativeUnitCodecOf = nativeUnitObjectCodec
+
+-- | 对象族的 Store tag 域。
+export nativeUnitTagDomain : String
+nativeUnitTagDomain = storeObjectTag "native-unit"
+
+-- | 当前编译器身份的帧 tag。
+export nativeUnitTagOf : String -> String
+nativeUnitTagOf identity = "${nativeUnitTagDomain}/${hashHex identity}"
+
+-- | 模块所属包的状态根。
+nativeBaseDirEff : Member nEnv EnvOp r => PackageContext -> ClosureMod -> Eff r String
+nativeBaseDirEff ctx m =
+  case rootOfName m.cmPkg (contextAllRoots ctx) of
+    Just root => pkgStateDirEff (rootPkgDir root)
+    Nothing => pkgStateDirEff (contextDir ctx)
+
+-- | 模块 native 产物目录（读路径，不创建）。
+export nativeUnitDirEff : Member nEnv EnvOp r => PackageContext -> ClosureMod -> Eff r String
+nativeUnitDirEff ctx m =
+  do
+    state <- nativeBaseDirEff ctx m
+    pure (pkgNativeDirOf state m.cmPkgKey)
+
+-- | 模块 native 产物文件（读路径，不创建）。
+export nativeUnitPathEff : Member nEnv EnvOp r => PackageContext -> ClosureMod -> Eff r String
+nativeUnitPathEff ctx m =
+  do
+    dir <- nativeUnitDirEff ctx m
+    pure "${dir}/${modulePathOf m.cmName}.s"
+
+-- | 本包模块 native 产物文件（写路径：创建目录）。
+export ownNativeUnitPathEff : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> ClosureMod -> Eff r String
+ownNativeUnitPathEff ctx m =
+  do
+    state <- ensurePkgStateDirEff (contextDir ctx)
+    let
+      path = "${pkgNativeDirOf state m.cmPkgKey}/${modulePathOf m.cmName}.s"
+    in do
+      _ <- ensureDirEff (strLength path + 2) (parentOfPath path)
+      pure path
+
+-- | 当前编译器身份的帧 tag。
+currentNativeTagEff : Member nFs FsOp r, Member nEnv EnvOp r => Eff r String
+currentNativeTagEff =
+  do
+    identity <- cacheTagEff
+    pure (nativeUnitTagOf identity)
+
+-- | 从整段字节解析模块产物；帧头 tag / codec 必须匹配。
+decodeNativeUnit : String -> String -> Maybe NativeUnitCache
+decodeNativeUnit tag raw =
+  case storeHeaderOfRaw raw of
+    Nothing => Nothing
+    Just hdr =>
+      if hdr.hTag == tag && hdr.hCodec == nativeUnitCodecOf then
+        case storeDecode tag nativeUnitCodecOf raw of
+          Nothing => Nothing
+          Just payload => obsSpan "vuna.cache.decode" "vuna.cache" (\_ => decUnitCacheComplete payload)
+      else
+        Nothing
+
+-- | 读一个模块的 native 产物；帧头不匹配 / 缺失 / 损坏都当没有。
+export readNativeUnitEff : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> ClosureMod -> Eff r (Maybe NativeUnitCache)
+readNativeUnitEff ctx m =
+  do
+    path <- nativeUnitPathEff ctx m
+    tag <- currentNativeTagEff
+    obsSpanEff "vuna.cache.lookup" "vuna.cache" (
+        do
+          exists <- fsFileExists path
+          if exists then
+            do
+              raw <- fsReadFile path
+              pure (decodeNativeUnit tag raw)
+          else
+            pure Nothing
+      )
+
+-- | 写一个模块的 native 产物（内容不变返回 0）。
+export writeNativeUnitEff : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> ClosureMod -> NativeUnitCache -> Eff r Int
+writeNativeUnitEff ctx m cache =
+  do
+    path <- ownNativeUnitPathEff ctx m
+    tag <- currentNativeTagEff
+    obsSpanEff "vuna.cache.write" "vuna.cache"
+      $ storeWriteIfChangedEff tag nativeUnitCodecOf path (encTop encUnitCache cache)
