@@ -62,7 +62,7 @@ rt_data_thread_joining:
   .ascii "vuna: runtime error: thread is already joining\012"
 .globl rt_data_rmtree_deep
 rt_data_rmtree_deep:
-  .ascii "vuna: runtime error: directory tree too deep\012"
+  .ascii "vuna: runtime error: directory tree too deep or stack too low\012"
 .globl rt_data_proc_self_exe
 rt_data_proc_self_exe:
   .ascii "/proc/self/exe\000"
@@ -354,6 +354,168 @@ rt_data_site_dresume_nt_status:
 .globl rt_data_site_fselftest_resume
 rt_data_site_fselftest_resume:
   .ascii "fiber_selftest: d_resume returned\000"
+.globl rt_data_trap_msg_impossible
+rt_data_trap_msg_impossible:
+  .ascii "vuna: runtime error: impossible branch\012\000"
+.globl rt_data_trap_msg_oom
+rt_data_trap_msg_oom:
+  .ascii "vuna: runtime error: out of memory\012\000"
+.globl rt_data_trap_msg_mem_limit
+rt_data_trap_msg_mem_limit:
+  .ascii "vuna: runtime error: memory limit exceeded\012\000"
+.globl rt_data_trap_msg_divzero
+rt_data_trap_msg_divzero:
+  .ascii "vuna: runtime error: division by zero\012\000"
+.globl rt_data_trap_msg_array_oob
+rt_data_trap_msg_array_oob:
+  .ascii "vuna: runtime error: Invalid_argument(\"index out of bounds\")\012\000"
+.globl rt_data_trap_msg_unhandled
+rt_data_trap_msg_unhandled:
+  .ascii "vuna: runtime error: unhandled effect\012\000"
+.globl rt_data_trap_msg_thread_limit
+rt_data_trap_msg_thread_limit:
+  .ascii "vuna: runtime error: too many threads\012\000"
+.globl rt_data_trap_msg_thread_table
+rt_data_trap_msg_thread_table:
+  .ascii "vuna: runtime error: corrupt thread table entry\012\000"
+.globl rt_data_trap_msg_join_after_detach
+rt_data_trap_msg_join_after_detach:
+  .ascii "vuna: runtime error: join after detach\012\000"
+.globl rt_data_trap_msg_detach_after_join
+rt_data_trap_msg_detach_after_join:
+  .ascii "vuna: runtime error: detach after join\012\000"
+.globl rt_data_trap_msg_thread_joining
+rt_data_trap_msg_thread_joining:
+  .ascii "vuna: runtime error: thread is already joining\012\000"
+.globl rt_data_trap_msg_path_long
+rt_data_trap_msg_path_long:
+  .ascii "vuna: runtime error: path too long\012\000"
+.globl rt_data_trap_msg_rmtree_deep
+rt_data_trap_msg_rmtree_deep:
+  .ascii "vuna: runtime error: directory tree too deep or stack too low\012\000"
+.globl rt_data_trap_prefix_err
+rt_data_trap_prefix_err:
+  .ascii "vuna: runtime error: \000"
+.globl rt_data_trap_prefix_assert
+rt_data_trap_prefix_assert:
+  .ascii "assertion failed: \000"
+.globl rt_data_trap_prefix_todo
+rt_data_trap_prefix_todo:
+  .ascii "TODO: \000"
+.globl rt_data_trap_msg_unknown_kind
+rt_data_trap_msg_unknown_kind:
+  .ascii "vuna: runtime error: unknown trap kind\012\000"
+.globl rt_data_trap_field_requested
+rt_data_trap_field_requested:
+  .ascii " requested=\000"
+.globl rt_data_trap_field_live
+rt_data_trap_field_live:
+  .ascii " live=\000"
+.globl rt_data_trap_field_limit
+rt_data_trap_field_limit:
+  .ascii " limit=\000"
+.globl rt_data_trap_field_lhs
+rt_data_trap_field_lhs:
+  .ascii " lhs=0x\000"
+.globl rt_data_trap_field_rhs
+rt_data_trap_field_rhs:
+  .ascii " rhs=0x\000"
+.globl rt_data_trap_field_index
+rt_data_trap_field_index:
+  .ascii " index=\000"
+.globl rt_data_trap_field_length
+rt_data_trap_field_length:
+  .ascii " length=\000"
+.globl rt_data_trap_field_array
+rt_data_trap_field_array:
+  .ascii " array=0x\000"
+.globl rt_data_trap_field_effect_key
+rt_data_trap_field_effect_key:
+  .ascii " effect_key=\000"
+.globl rt_data_trap_field_effect_name
+rt_data_trap_field_effect_name:
+  .ascii " effect_name=\000"
+.globl rt_data_trap_field_slot
+rt_data_trap_field_slot:
+  .ascii " slot=\000"
+.globl rt_data_trap_field_tcb
+rt_data_trap_field_tcb:
+  .ascii " tcb=0x\000"
+.globl rt_data_trap_field_magic
+rt_data_trap_field_magic:
+  .ascii " magic=0x\000"
+.globl rt_data_trap_field_thread
+rt_data_trap_field_thread:
+  .ascii " thread=0x\000"
+.globl rt_data_trap_field_state
+rt_data_trap_field_state:
+  .ascii " state=\000"
+.globl rt_data_trap_field_len
+rt_data_trap_field_len:
+  .ascii " len=\000"
+.globl rt_data_trap_field_cap
+rt_data_trap_field_cap:
+  .ascii " cap=\000"
+.globl rt_data_trap_field_path
+rt_data_trap_field_path:
+  .ascii " path=0x\000"
+.globl rt_data_trap_field_stack_left
+rt_data_trap_field_stack_left:
+  .ascii " stack_left=\000"
+.globl rt_data_trap_field_class
+rt_data_trap_field_class:
+  .ascii " class=\000"
+.globl rt_data_trap_field_wid
+rt_data_trap_field_wid:
+  .ascii " wid=\000"
+.globl rt_data_trap_site_div
+rt_data_trap_site_div:
+  .ascii "div\000"
+.globl rt_data_trap_site_array
+rt_data_trap_site_array:
+  .ascii "array\000"
+.globl rt_data_trap_site_alloc
+rt_data_trap_site_alloc:
+  .ascii "alloc\000"
+.globl rt_data_trap_site_mmap
+rt_data_trap_site_mmap:
+  .ascii "mmap\000"
+.globl rt_data_trap_site_thread
+rt_data_trap_site_thread:
+  .ascii "thread\000"
+.globl rt_data_trap_site_thread_table
+rt_data_trap_site_thread_table:
+  .ascii "thread.table\000"
+.globl rt_data_trap_site_join
+rt_data_trap_site_join:
+  .ascii "thread.join\000"
+.globl rt_data_trap_site_detach
+rt_data_trap_site_detach:
+  .ascii "thread.detach\000"
+.globl rt_data_trap_site_joining
+rt_data_trap_site_joining:
+  .ascii "thread.joining\000"
+.globl rt_data_trap_site_path
+rt_data_trap_site_path:
+  .ascii "path\000"
+.globl rt_data_trap_site_rmtree
+rt_data_trap_site_rmtree:
+  .ascii "fs.removeTree\000"
+.globl rt_data_trap_site_perform
+rt_data_trap_site_perform:
+  .ascii "perform\000"
+.globl rt_data_trap_site_assert
+rt_data_trap_site_assert:
+  .ascii "assert\000"
+.globl rt_data_trap_site_todo
+rt_data_trap_site_todo:
+  .ascii "todo\000"
+.globl rt_data_trap_site_fail
+rt_data_trap_site_fail:
+  .ascii "prim_fail\000"
+.globl rt_data_trap_site_gc
+rt_data_trap_site_gc:
+  .ascii "gc\000"
 .globl rt_data_obs_x46_env_x46_level
 rt_data_obs_x46_env_x46_level:
   .ascii "VUNA_OBS\000"
@@ -491,21 +653,21 @@ vuna_static_vuna_gv_Vunac_x46_Core_x46_Term_x46_freeVarAt_2:
 vuna_static_vuna_gv_Vunac_x46_Core_x46_Term_x46_termGlobalNameAt_2:
   .quad vuna_gv_Vunac_x46_Core_x46_Term_x46_termGlobalNameAt
   .quad 2
-.globl vuna_static_vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9352_lam239_1
-vuna_static_vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9352_lam239_1:
-  .quad vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9352_lam239
+.globl vuna_static_vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9365_lam239_1
+vuna_static_vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9365_lam239_1:
+  .quad vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9365_lam239
   .quad 1
-.globl vuna_static_vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9349_lam231_1
-vuna_static_vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9349_lam231_1:
-  .quad vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9349_lam231
+.globl vuna_static_vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9362_lam231_1
+vuna_static_vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9362_lam231_1:
+  .quad vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9362_lam231
   .quad 1
-.globl vuna_static_vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9348_lam228_1
-vuna_static_vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9348_lam228_1:
-  .quad vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9348_lam228
+.globl vuna_static_vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9361_lam228_1
+vuna_static_vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9361_lam228_1:
+  .quad vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9361_lam228
   .quad 1
-.globl vuna_static_vuna_Core_x46_liftA2_x36_s9307_lam80_2
-vuna_static_vuna_Core_x46_liftA2_x36_s9307_lam80_2:
-  .quad vuna_Core_x46_liftA2_x36_s9307_lam80
+.globl vuna_static_vuna_Core_x46_liftA2_x36_s9320_lam80_2
+vuna_static_vuna_Core_x46_liftA2_x36_s9320_lam80_2:
+  .quad vuna_Core_x46_liftA2_x36_s9320_lam80
   .quad 2
 .globl vuna_static_vuna_main_lam690_2
 vuna_static_vuna_main_lam690_2:
@@ -2319,13 +2481,13 @@ vuna_static_vuna_gv_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditAltKeys_2:
 vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditRuntimeBinders_lam2_1:
   .quad vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditRuntimeBinders_lam2
   .quad 1
-.globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fsCodesOf_lam21_2
-vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fsCodesOf_lam21_2:
-  .quad vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fsCodesOf_lam21
+.globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fsCodesOf_lam19_2
+vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fsCodesOf_lam19_2:
+  .quad vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fsCodesOf_lam19
   .quad 2
-.globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fsFailCmpInstrs_lam12_1
-vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fsFailCmpInstrs_lam12_1:
-  .quad vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fsFailCmpInstrs_lam12
+.globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fsFailCmpInstrs_lam10_1
+vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fsFailCmpInstrs_lam10_1:
+  .quad vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fsFailCmpInstrs_lam10
   .quad 1
 .globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Select_x46_jumpTargets_lam874_2
 vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Select_x46_jumpTargets_lam874_2:
@@ -3183,6 +3345,14 @@ vuna_static_vuna_gv_Vunac_x46_Driver_x46_Dt_x46_Warn_x46_exportTargetName_1:
 vuna_static_vuna_gv_Vunac_x46_Driver_x46_Dt_x46_Warn_x46_usedNameAt_3:
   .quad vuna_gv_Vunac_x46_Driver_x46_Dt_x46_Warn_x46_usedNameAt
   .quad 3
+.globl vuna_static_vuna_gv_Vuna_x46_Target_x46_Native_x46_Gc_x46_trapHead_1
+vuna_static_vuna_gv_Vuna_x46_Target_x46_Native_x46_Gc_x46_trapHead_1:
+  .quad vuna_gv_Vuna_x46_Target_x46_Native_x46_Gc_x46_trapHead
+  .quad 1
+.globl vuna_static_vuna_gv_Vuna_x46_Target_x46_Native_x46_Gc_x46_trapFieldsLine_1
+vuna_static_vuna_gv_Vuna_x46_Target_x46_Native_x46_Gc_x46_trapFieldsLine_1:
+  .quad vuna_gv_Vuna_x46_Target_x46_Native_x46_Gc_x46_trapFieldsLine
+  .quad 1
 .globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeName_lam44_1
 vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeName_lam44_1:
   .quad vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeName_lam44
@@ -8545,6 +8715,10 @@ rt_caf_Eq_e3b81211eb806eeb_Vunac_x36_46_x36_Frontend_x36_46_x36_Canonical_x36_46
 .align 8
 rt_caf_Enumerate_6f4d383ea39441f9_Vunac_x36_46_x36_Frontend_x36_46_x36_Canonical_x36_46_x36_Ast_x36_46_x36_MetricKindTag:
   .zero 8
+.globl rt_caf_Enumerate_6f4d383ea39441f9_Vuna_x36_46_x36_Target_x36_46_x36_Native_x36_46_x36_Model_x36_46_x36_TrapKind
+.align 8
+rt_caf_Enumerate_6f4d383ea39441f9_Vuna_x36_46_x36_Target_x36_46_x36_Native_x36_46_x36_Model_x36_46_x36_TrapKind:
+  .zero 8
 .globl rt_caf_Base_x46_Class_x46_Hashable_x46__hashMask
 .align 8
 rt_caf_Base_x46_Class_x46_Hashable_x46__hashMask:
@@ -11221,6 +11395,30 @@ rt_caf_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcTrapBadFn:
 .align 8
 rt_caf_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcFreeAuditFn:
   .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_Gc_x46_trapSiteLine
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_Gc_x46_trapSiteLine:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_Gc_x46_trapThreadLine
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_Gc_x46_trapThreadLine:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_Gc_x46_trapGcLine
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_Gc_x46_trapGcLine:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_Gc_x46_trapBadLine
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_Gc_x46_trapBadLine:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_Gc_x46_trapTraceLine
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_Gc_x46_trapTraceLine:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_Gc_x46_trapTail
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_Gc_x46_trapTail:
+  .zero 8
 .globl rt_caf_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcTrapReportFn
 .align 8
 rt_caf_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcTrapReportFn:
@@ -12085,6 +12283,10 @@ rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadJoiningMessage:
 .align 8
 rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_rmtreeDeepMessage:
   .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeTrapRodata
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeTrapRodata:
+  .zero 8
 .globl rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_argcLabel
 .align 8
 rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_argcLabel:
@@ -12585,6 +12787,10 @@ rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_trapDivZeroFn:
 .align 8
 rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_trapArrayOobFn:
   .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_trapArrayOobCodegenFn
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_trapArrayOobCodegenFn:
+  .zero 8
 .globl rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_trapOomFn
 .align 8
 rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_trapOomFn:
@@ -12612,14 +12818,6 @@ rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_trapDetachAfterJoinFn:
 .globl rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_trapThreadJoiningFn
 .align 8
 rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_trapThreadJoiningFn:
-  .zero 8
-.globl rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_writeErrMsg
-.align 8
-rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_writeErrMsg:
-  .zero 8
-.globl rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_errFinish
-.align 8
-rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_errFinish:
   .zero 8
 .globl rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_trapMsgFn
 .align 8
@@ -13593,37 +13791,37 @@ rt_caf_Main_x46_describeText:
 .align 8
 rt_caf_main:
   .zero 8
-.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9314
+.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9327
 .align 8
-rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9314:
+rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9327:
   .zero 8
-.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9323
+.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9336
 .align 8
-rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9323:
-  .zero 8
-.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9328
-.align 8
-rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9328:
-  .zero 8
-.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9330
-.align 8
-rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9330:
-  .zero 8
-.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9331
-.align 8
-rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9331:
-  .zero 8
-.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9339
-.align 8
-rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9339:
+rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9336:
   .zero 8
 .globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9341
 .align 8
 rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9341:
   .zero 8
+.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9343
+.align 8
+rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9343:
+  .zero 8
 .globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9344
 .align 8
 rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9344:
+  .zero 8
+.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9352
+.align 8
+rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9352:
+  .zero 8
+.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9354
+.align 8
+rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9354:
+  .zero 8
+.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9357
+.align 8
+rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9357:
   .zero 8
 .globl rt_caf_end
 .align 8
@@ -15451,25 +15649,12 @@ rt_prim_fail:
   ret
 .globl rt_trap_msg
 rt_trap_msg:
-  mov r8, rdi
-  mov rax, 1
-  mov rdi, 2
-  lea rsi, [rip + rt_data_err_prefix]
-  mov rdx, 21
-  syscall
-  mov rdx, [r8]
-  lea rsi, [r8+8]
-  mov rax, 1
-  mov rdi, 2
-  syscall
-  mov rax, 1
-  mov rdi, 2
-  lea rsi, [rip + rt_data_nl]
-  mov rdx, 1
-  syscall
-  mov rax, 231
-  mov rdi, 2
-  syscall
+  mov rdx, rdi
+  mov rdi, 15
+  lea rsi, [rip + rt_data_trap_site_fail]
+  xor rcx, rcx
+  xor r8, r8
+  jmp rt_gc_trap_report
 .globl rt_alloc
 rt_alloc:
   mov rcx, [rip + rt_alloc_sites_ptr]
@@ -15575,7 +15760,7 @@ rt_alloc:
   mov r9, [rip + rt_gc_live]
   add r9, rcx
   cmp r9, r10
-  ja rt_trap_mem_limit
+  ja .Lrt_alloc_memlimit
   .Lrt_alloc_go:
   cmp rcx, 67108864
   ja .Lrt_alloc_huge
@@ -15767,6 +15952,14 @@ rt_alloc:
   call rt_heap_unlock
   .Lrt_alloc_unlocked:
   ret
+  .Lrt_alloc_memlimit:
+  mov rdx, r9
+  sub rdx, rcx
+  mov r8, rcx
+  mov rcx, r10
+  mov rdi, 2
+  lea rsi, [rip + rt_data_trap_site_alloc]
+  call rt_gc_trap_report
 .globl rt_alloc_fast
 rt_alloc_fast:
   mov rcx, [rip + rt_alloc_sites_ptr]
@@ -19262,130 +19455,70 @@ rt_exit_with:
   ret
 .globl rt_trap_impossible_at
 rt_trap_impossible_at:
-  push rbp
-  mov rbp, rsp
-  sub rsp, 24
-  mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-16], rdi
-  mov rax, [rbp+8]
-  mov qword ptr [rbp-24], rax
-  mov rax, 1
-  mov rdi, 2
-  lea rsi, [rip + rt_data_impossible]
-  mov rdx, 39
-  syscall
-  mov rdi, [rbp-16]
-  mov rsi, -1
-  xor rdx, rdx
-  mov rcx, [rbp-24]
-  mov r8, [rbp]
-  call rt_gc_trap_report
-  mov rax, 231
-  mov rdi, 2
-  syscall
-  rt_trap_impossible_at_end:
-  mov rsp, rbp
-  pop rbp
-  ret
+  mov rsi, rdi
+  mov rdx, -1
+  xor rcx, rcx
+  xor r8, r8
+  mov rdi, 0
+  jmp rt_gc_trap_report
 .globl rt_trap_case
 rt_trap_case:
-  push rbp
-  mov rbp, rsp
-  sub rsp, 40
-  mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-16], rdi
-  mov qword ptr [rbp-24], rsi
-  mov qword ptr [rbp-32], rdx
-  mov rax, [rbp+8]
-  mov qword ptr [rbp-40], rax
-  mov rax, 1
-  mov rdi, 2
-  lea rsi, [rip + rt_data_impossible]
-  mov rdx, 39
-  syscall
-  mov rdi, [rbp-16]
-  mov rsi, [rbp-24]
-  mov rdx, [rbp-32]
-  mov rcx, [rbp-40]
-  mov r8, [rbp]
-  call rt_gc_trap_report
-  mov rax, 231
-  mov rdi, 2
-  syscall
-  rt_trap_case_end:
-  mov rsp, rbp
-  pop rbp
-  ret
-.globl rt_trap_unhandled
-rt_trap_unhandled:
-  mov rax, 1
-  mov rdi, 2
-  lea rsi, [rip + rt_data_unhandled]
-  mov rdx, 38
-  syscall
-  mov rax, 231
-  mov rdi, 2
-  syscall
+  mov r8, rdx
+  mov rcx, rsi
+  mov rdx, rcx
+  mov rcx, r8
+  xor r8, r8
+  mov rsi, rdi
+  mov rdi, 0
+  jmp rt_gc_trap_report
 .globl rt_trap_divzero
 rt_trap_divzero:
-  mov rax, 1
-  mov rdi, 2
-  lea rsi, [rip + rt_data_divzero]
-  mov rdx, 38
-  syscall
-  mov rax, 231
-  mov rdi, 2
-  syscall
+  mov rdx, rdi
+  mov rcx, rsi
+  mov rdi, 3
+  lea rsi, [rip + rt_data_trap_site_div]
+  xor r8, r8
+  jmp rt_gc_trap_report
 .globl rt_trap_array_oob
 rt_trap_array_oob:
-  mov rax, 1
-  mov rdi, 2
-  lea rsi, [rip + rt_data_array_oob]
-  mov rdx, 61
-  syscall
-  mov rax, 231
-  mov rdi, 2
-  syscall
+  mov rdx, rsi
+  mov rcx, [rdi]
+  mov r8, rdi
+  mov rdi, 4
+  lea rsi, [rip + rt_data_trap_site_array]
+  jmp rt_gc_trap_report
+.globl rt_trap_array_oob_codegen
+rt_trap_array_oob_codegen:
+  mov rdi, 4
+  lea rsi, [rip + rt_data_trap_site_array]
+  xor rdx, rdx
+  xor rcx, rcx
+  xor r8, r8
+  jmp rt_gc_trap_report
 .globl rt_trap_oom
 rt_trap_oom:
-  mov rax, 1
-  mov rdi, 2
-  lea rsi, [rip + rt_data_oom]
-  mov rdx, 35
-  syscall
-  mov rax, 231
-  mov rdi, 2
-  syscall
+  xor rdx, rdx
+  mov rcx, [rip + rt_gc_live]
+  mov r8, [rip + rt_mem_limit]
+  mov rdi, 1
+  lea rsi, [rip + rt_data_trap_site_alloc]
+  jmp rt_gc_trap_report
 .globl rt_trap_path_long
 rt_trap_path_long:
-  mov rax, 1
-  mov rdi, 2
-  lea rsi, [rip + rt_data_path_long]
-  mov rdx, 35
-  syscall
-  mov rax, 231
-  mov rdi, 2
-  syscall
+  mov rdx, rcx
+  mov rcx, 4095
+  mov rdi, 11
+  lea rsi, [rip + rt_data_trap_site_path]
+  xor r8, r8
+  jmp rt_gc_trap_report
 .globl rt_trap_thread_table
 rt_trap_thread_table:
-  mov rax, 1
-  mov rdi, 2
-  lea rsi, [rip + rt_data_thread_table]
-  mov rdx, 48
-  syscall
-  mov rax, 231
-  mov rdi, 2
-  syscall
-.globl rt_trap_mem_limit
-rt_trap_mem_limit:
-  mov rax, 1
-  mov rdi, 2
-  lea rsi, [rip + rt_data_mem_limit]
-  mov rdx, 43
-  syscall
-  mov rax, 231
-  mov rdi, 2
-  syscall
+  mov rdx, r9
+  mov rcx, r10
+  xor r8, r8
+  mov rdi, 7
+  lea rsi, [rip + rt_data_trap_site_thread_table]
+  jmp rt_gc_trap_report
 .globl rt_init_stack
 rt_init_stack:
   lea rdi, [rip + rt_data_env_stack]
@@ -20121,14 +20254,12 @@ rt_array_remove_at:
   ret
 .globl rt_trap_rmtree_deep
 rt_trap_rmtree_deep:
-  mov rax, 1
-  mov rdi, 2
-  lea rsi, [rip + rt_data_rmtree_deep]
-  mov rdx, 45
-  syscall
-  mov rax, 231
-  mov rdi, 2
-  syscall
+  mov rdi, 12
+  lea rsi, [rip + rt_data_trap_site_rmtree]
+  xor rdx, rdx
+  xor rcx, rcx
+  xor r8, r8
+  jmp rt_gc_trap_report
 .globl rt_m_run_eff
 rt_m_run_eff:
   push rbp
@@ -21218,7 +21349,12 @@ rt_d_perform:
   mov rax, [rax+32]
   jmp .Ldp_loop
   .Ldp_unhandled:
-  call rt_trap_unhandled
+  mov rdx, [rbp-16]
+  mov rcx, [rbp-24]
+  mov rdi, 5
+  lea rsi, [rip + rt_data_trap_site_perform]
+  xor r8, r8
+  call rt_gc_trap_report
   .Ldp_inline:
   mov rdx, [rbp-32]
   sub rsp, 64
@@ -23845,74 +23981,20 @@ rt_gc_hex:
   ret
 .globl rt_gc_trap_bad
 rt_gc_trap_bad:
-  push rbp
-  mov rbp, rsp
-  sub rsp, 272
-  mov qword ptr [rbp-8], 0
-  lea r12, [rbp-264]
-  mov r13, r12
   lea r14, [rip + rt_gc_bad_head]
   mov r10, [r14+8]
   cmp r10, 2
   je .Lgtb_free
-  mov rdi, r13
-  lea rsi, [rip + rt_data_gc_corrupt_header]
-  call rt_gc_append
-  mov r13, rax
-  jmp .Lgtb_msg
+  mov rdi, 16
+  jmp .Lgtb_common
   .Lgtb_free:
-  mov rdi, r13
-  lea rsi, [rip + rt_data_gc_corrupt_free]
-  call rt_gc_append
-  mov r13, rax
-  .Lgtb_msg:
-  mov rdi, r13
-  lea rsi, [rip + rt_data_gc_bad_class]
-  call rt_gc_append
-  mov r13, rax
-  mov rdi, [r14+48]
-  mov rsi, r13
-  call rt_u64_to_dec
-  mov r13, rax
-  mov rdi, r13
-  lea rsi, [rip + rt_data_gc_bad_wid]
-  call rt_gc_append
-  mov r13, rax
-  mov rdi, [r14+16]
-  mov rsi, r13
-  call rt_u64_to_dec
-  mov r13, rax
-  mov rdi, r13
-  lea rsi, [rip + rt_data_gc_header]
-  call rt_gc_append
-  mov r13, rax
-  mov rdi, [r14+24]
-  mov rsi, r13
-  call rt_gc_hex
-  mov r13, rax
-  mov rdi, r13
-  lea rsi, [rip + rt_data_gc_blk]
-  call rt_gc_append
-  mov r13, rax
-  mov rdi, [r14+32]
-  mov rsi, r13
-  call rt_gc_hex
-  mov r13, rax
-  mov rdi, r13
-  lea rsi, [rip + rt_data_gc_nl]
-  call rt_gc_append
-  mov r13, rax
-  mov rdi, r13
-  mov rsi, r12
-  call rt_gc_trap_line
-  mov r13, r12
-  mov rax, 231
-  mov rdi, 2
-  syscall
-  rt_gc_trap_bad_end:
-  mov rsp, rbp
-  pop rbp
-  ret
+  mov rdi, 17
+  .Lgtb_common:
+  lea rsi, [rip + rt_data_trap_site_gc]
+  xor rdx, rdx
+  xor rcx, rcx
+  xor r8, r8
+  jmp rt_gc_trap_report
 .globl rt_gc_free_audit
 rt_gc_free_audit:
   push rbp
@@ -24041,20 +24123,1080 @@ rt_gc_trap_report:
   mov rbp, rsp
   sub rsp, 1168
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-16], rdx
-  mov qword ptr [rbp-24], rcx
-  mov qword ptr [rbp-32], r8
-  mov qword ptr [rbp-40], rdi
-  mov r15, rsi
+  mov qword ptr [rbp-16], rdi
+  mov qword ptr [rbp-24], rsi
+  mov qword ptr [rbp-32], rdx
+  mov qword ptr [rbp-40], rcx
+  mov qword ptr [rbp-48], r8
+  mov rax, [rbp+8]
+  mov qword ptr [rbp-56], rax
+  mov rax, [rbp]
+  mov qword ptr [rbp-64], rax
+  add rax, 16
+  mov qword ptr [rbp-72], rax
   lea r12, [rbp-1160]
   mov r13, r12
+  cmp qword ptr [rbp-16], 0
+  je .Ltrap_head_impossible
+  cmp qword ptr [rbp-16], 1
+  je .Ltrap_head_oom
+  cmp qword ptr [rbp-16], 2
+  je .Ltrap_head_mem_limit
+  cmp qword ptr [rbp-16], 3
+  je .Ltrap_head_divzero
+  cmp qword ptr [rbp-16], 4
+  je .Ltrap_head_array_oob
+  cmp qword ptr [rbp-16], 5
+  je .Ltrap_head_unhandled
+  cmp qword ptr [rbp-16], 6
+  je .Ltrap_head_thread_limit
+  cmp qword ptr [rbp-16], 7
+  je .Ltrap_head_thread_table
+  cmp qword ptr [rbp-16], 8
+  je .Ltrap_head_join_after_detach
+  cmp qword ptr [rbp-16], 9
+  je .Ltrap_head_detach_after_join
+  cmp qword ptr [rbp-16], 10
+  je .Ltrap_head_thread_joining
+  cmp qword ptr [rbp-16], 11
+  je .Ltrap_head_path_long
+  cmp qword ptr [rbp-16], 12
+  je .Ltrap_head_rmtree_deep
+  cmp qword ptr [rbp-16], 13
+  je .Ltrap_head_assert
+  cmp qword ptr [rbp-16], 14
+  je .Ltrap_head_todo
+  cmp qword ptr [rbp-16], 15
+  je .Ltrap_head_fail
+  cmp qword ptr [rbp-16], 16
+  je .Ltrap_head_gc_bad_header
+  cmp qword ptr [rbp-16], 17
+  je .Ltrap_head_gc_free_list
+  jmp .Ltrap_head_unknown
+  .Ltrap_head_impossible:
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_msg_impossible]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, r13
+  mov rsi, r12
+  call rt_gc_trap_line
+  mov r13, r12
+  jmp .Ltrap_site
+  .Ltrap_head_oom:
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_msg_oom]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, r13
+  mov rsi, r12
+  call rt_gc_trap_line
+  mov r13, r12
+  jmp .Ltrap_site
+  .Ltrap_head_mem_limit:
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_msg_mem_limit]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, r13
+  mov rsi, r12
+  call rt_gc_trap_line
+  mov r13, r12
+  jmp .Ltrap_site
+  .Ltrap_head_divzero:
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_msg_divzero]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, r13
+  mov rsi, r12
+  call rt_gc_trap_line
+  mov r13, r12
+  jmp .Ltrap_site
+  .Ltrap_head_array_oob:
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_msg_array_oob]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, r13
+  mov rsi, r12
+  call rt_gc_trap_line
+  mov r13, r12
+  jmp .Ltrap_site
+  .Ltrap_head_unhandled:
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_msg_unhandled]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, r13
+  mov rsi, r12
+  call rt_gc_trap_line
+  mov r13, r12
+  jmp .Ltrap_site
+  .Ltrap_head_thread_limit:
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_msg_thread_limit]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, r13
+  mov rsi, r12
+  call rt_gc_trap_line
+  mov r13, r12
+  jmp .Ltrap_site
+  .Ltrap_head_thread_table:
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_msg_thread_table]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, r13
+  mov rsi, r12
+  call rt_gc_trap_line
+  mov r13, r12
+  jmp .Ltrap_site
+  .Ltrap_head_join_after_detach:
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_msg_join_after_detach]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, r13
+  mov rsi, r12
+  call rt_gc_trap_line
+  mov r13, r12
+  jmp .Ltrap_site
+  .Ltrap_head_detach_after_join:
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_msg_detach_after_join]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, r13
+  mov rsi, r12
+  call rt_gc_trap_line
+  mov r13, r12
+  jmp .Ltrap_site
+  .Ltrap_head_thread_joining:
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_msg_thread_joining]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, r13
+  mov rsi, r12
+  call rt_gc_trap_line
+  mov r13, r12
+  jmp .Ltrap_site
+  .Ltrap_head_path_long:
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_msg_path_long]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, r13
+  mov rsi, r12
+  call rt_gc_trap_line
+  mov r13, r12
+  jmp .Ltrap_site
+  .Ltrap_head_rmtree_deep:
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_msg_rmtree_deep]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, r13
+  mov rsi, r12
+  call rt_gc_trap_line
+  mov r13, r12
+  jmp .Ltrap_site
+  .Ltrap_head_assert:
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_prefix_err]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_prefix_assert]
+  call rt_gc_append
+  mov r13, rax
+  mov rsi, [rbp-32]
+  mov rcx, [rsi]
+  mov r11, 900
+  cmp rcx, r11
+  cmovae rcx, r11
+  lea rsi, [rsi+8]
+  mov rdi, r13
+  rep movsb
+  mov r13, rdi
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_nl]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, r13
+  mov rsi, r12
+  call rt_gc_trap_line
+  mov r13, r12
+  jmp .Ltrap_site
+  .Ltrap_head_todo:
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_prefix_err]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_prefix_todo]
+  call rt_gc_append
+  mov r13, rax
+  mov rsi, [rbp-32]
+  mov rcx, [rsi]
+  mov r11, 900
+  cmp rcx, r11
+  cmovae rcx, r11
+  lea rsi, [rsi+8]
+  mov rdi, r13
+  rep movsb
+  mov r13, rdi
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_nl]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, r13
+  mov rsi, r12
+  call rt_gc_trap_line
+  mov r13, r12
+  jmp .Ltrap_site
+  .Ltrap_head_fail:
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_prefix_err]
+  call rt_gc_append
+  mov r13, rax
+  mov rsi, [rbp-32]
+  mov rcx, [rsi]
+  mov r11, 900
+  cmp rcx, r11
+  cmovae rcx, r11
+  lea rsi, [rsi+8]
+  mov rdi, r13
+  rep movsb
+  mov r13, rdi
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_nl]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, r13
+  mov rsi, r12
+  call rt_gc_trap_line
+  mov r13, r12
+  jmp .Ltrap_site
+  .Ltrap_head_gc_bad_header:
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_corrupt_header]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, r13
+  mov rsi, r12
+  call rt_gc_trap_line
+  mov r13, r12
+  jmp .Ltrap_site
+  .Ltrap_head_gc_free_list:
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_corrupt_free]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, r13
+  mov rsi, r12
+  call rt_gc_trap_line
+  mov r13, r12
+  jmp .Ltrap_site
+  .Ltrap_head_unknown:
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_msg_unknown_kind]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, r13
+  mov rsi, r12
+  call rt_gc_trap_line
+  mov r13, r12
+  jmp .Ltrap_site
+  .Ltrap_site:
   mov rdi, r13
   lea rsi, [rip + rt_data_gc_site]
   call rt_gc_append
   mov r13, rax
   mov rdi, r13
-  mov rsi, [rbp-40]
+  mov rsi, [rbp-24]
   call rt_gc_append
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_nl]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, r13
+  mov rsi, r12
+  call rt_gc_trap_line
+  mov r13, r12
+  cmp qword ptr [rbp-16], 0
+  je .Ltrap_fields_impossible
+  cmp qword ptr [rbp-16], 1
+  je .Ltrap_fields_oom
+  cmp qword ptr [rbp-16], 2
+  je .Ltrap_fields_mem_limit
+  cmp qword ptr [rbp-16], 3
+  je .Ltrap_fields_divzero
+  cmp qword ptr [rbp-16], 4
+  je .Ltrap_fields_array_oob
+  cmp qword ptr [rbp-16], 5
+  je .Ltrap_fields_unhandled
+  cmp qword ptr [rbp-16], 6
+  je .Ltrap_fields_thread_limit
+  cmp qword ptr [rbp-16], 7
+  je .Ltrap_fields_thread_table
+  cmp qword ptr [rbp-16], 8
+  je .Ltrap_fields_join_after_detach
+  cmp qword ptr [rbp-16], 9
+  je .Ltrap_fields_detach_after_join
+  cmp qword ptr [rbp-16], 10
+  je .Ltrap_fields_thread_joining
+  cmp qword ptr [rbp-16], 11
+  je .Ltrap_fields_path_long
+  cmp qword ptr [rbp-16], 12
+  je .Ltrap_fields_rmtree_deep
+  cmp qword ptr [rbp-16], 13
+  je .Ltrap_fields_assert
+  cmp qword ptr [rbp-16], 14
+  je .Ltrap_fields_todo
+  cmp qword ptr [rbp-16], 15
+  je .Ltrap_fields_fail
+  cmp qword ptr [rbp-16], 16
+  je .Ltrap_fields_gc_bad_header
+  cmp qword ptr [rbp-16], 17
+  je .Ltrap_fields_gc_free_list
+  jmp .Ltrap_fields_unknown
+  .Ltrap_fields_impossible:
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_tag]
+  call rt_gc_append
+  mov r13, rax
+  mov r10, [rbp-32]
+  cmp r10, -1
+  je .Ltrap_imp_tag_none
+  mov rdi, r10
+  mov rsi, r13
+  call rt_u64_to_dec
+  mov r13, rax
+  jmp .Ltrap_imp_tag_done
+  .Ltrap_imp_tag_none:
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_dash]
+  call rt_gc_append
+  mov r13, rax
+  .Ltrap_imp_tag_done:
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_obj]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [rbp-40]
+  mov rsi, r13
+  call rt_gc_hex
+  mov r13, rax
+  mov r10, [rbp-40]
+  cmp r10, 0
+  je .Ltrap_imp_obj_none
+  mov r11, r10
+  and r11, 15
+  cmp r11, 8
+  jne .Ltrap_imp_obj_none
+  mov r11, [rip + rt_heap_lo]
+  cmp r10, r11
+  jb .Ltrap_imp_obj_none
+  mov r11, [rip + rt_heap_hi]
+  test r11, r11
+  jz .Ltrap_imp_obj_none
+  cmp r10, r11
+  jae .Ltrap_imp_obj_none
+  mov r10, [r10-8]
+  mov qword ptr [rbp-96], r10
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_header]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [rbp-96]
+  mov rsi, r13
+  call rt_gc_hex
+  mov r13, rax
+  mov r10, [rbp-96]
+  and r10, -16
+  mov qword ptr [rbp-112], r10
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_size]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [rbp-112]
+  mov rsi, r13
+  call rt_u64_to_dec
+  mov r13, rax
+  mov r10, [rbp-96]
+  and r10, 15
+  mov qword ptr [rbp-104], r10
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_flags]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [rbp-104]
+  mov rsi, r13
+  call rt_gc_hex
+  mov r13, rax
+  mov r10, [rbp-104]
+  and r10, 2
+  test r10, r10
+  jz .Ltrap_imp_f_free
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_free_flag]
+  call rt_gc_append
+  mov r13, rax
+  .Ltrap_imp_f_free:
+  mov r10, [rbp-104]
+  and r10, 8
+  test r10, r10
+  jz .Ltrap_imp_f_old
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_old_flag]
+  call rt_gc_append
+  mov r13, rax
+  .Ltrap_imp_f_old:
+  mov r10, [rbp-104]
+  and r10, 1
+  test r10, r10
+  jz .Ltrap_imp_f_mark
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_mark_flag]
+  call rt_gc_append
+  mov r13, rax
+  .Ltrap_imp_f_mark:
+  mov r10, [rbp-104]
+  and r10, 4
+  test r10, r10
+  jz .Ltrap_imp_f_leaf
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_leaf_flag]
+  call rt_gc_append
+  mov r13, rax
+  .Ltrap_imp_f_leaf:
+  jmp .Ltrap_imp_obj_done
+  .Ltrap_imp_obj_none:
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_not_heap]
+  call rt_gc_append
+  mov r13, rax
+  .Ltrap_imp_obj_done:
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_nl]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, r13
+  mov rsi, r12
+  call rt_gc_trap_line
+  mov r13, r12
+  jmp .Ltrap_tail
+  .Ltrap_fields_oom:
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_field_requested]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [rbp-32]
+  mov rsi, r13
+  call rt_u64_to_dec
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_field_live]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [rbp-40]
+  mov rsi, r13
+  call rt_u64_to_dec
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_field_limit]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [rbp-48]
+  mov rsi, r13
+  call rt_u64_to_dec
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_nl]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, r13
+  mov rsi, r12
+  call rt_gc_trap_line
+  mov r13, r12
+  jmp .Ltrap_tail
+  .Ltrap_fields_mem_limit:
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_field_live]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [rbp-32]
+  mov rsi, r13
+  call rt_u64_to_dec
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_field_limit]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [rbp-40]
+  mov rsi, r13
+  call rt_u64_to_dec
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_field_requested]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [rbp-48]
+  mov rsi, r13
+  call rt_u64_to_dec
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_nl]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, r13
+  mov rsi, r12
+  call rt_gc_trap_line
+  mov r13, r12
+  jmp .Ltrap_tail
+  .Ltrap_fields_divzero:
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_field_lhs]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [rbp-32]
+  mov rsi, r13
+  call rt_gc_hex
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_field_rhs]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [rbp-40]
+  mov rsi, r13
+  call rt_gc_hex
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_nl]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, r13
+  mov rsi, r12
+  call rt_gc_trap_line
+  mov r13, r12
+  jmp .Ltrap_tail
+  .Ltrap_fields_array_oob:
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_field_index]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [rbp-32]
+  mov rsi, r13
+  call rt_u64_to_dec
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_field_length]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [rbp-40]
+  mov rsi, r13
+  call rt_u64_to_dec
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_field_array]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [rbp-48]
+  mov rsi, r13
+  call rt_gc_hex
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_nl]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, r13
+  mov rsi, r12
+  call rt_gc_trap_line
+  mov r13, r12
+  jmp .Ltrap_tail
+  .Ltrap_fields_unhandled:
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_field_effect_key]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [rbp-32]
+  mov rsi, r13
+  call rt_u64_to_dec
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_field_effect_name]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [rbp-40]
+  mov rsi, r13
+  call rt_u64_to_dec
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_nl]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, r13
+  mov rsi, r12
+  call rt_gc_trap_line
+  mov r13, r12
+  jmp .Ltrap_tail
+  .Ltrap_fields_thread_limit:
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_field_limit]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [rbp-32]
+  mov rsi, r13
+  call rt_u64_to_dec
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_field_live]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [rbp-40]
+  mov rsi, r13
+  call rt_u64_to_dec
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_nl]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, r13
+  mov rsi, r12
+  call rt_gc_trap_line
+  mov r13, r12
+  jmp .Ltrap_tail
+  .Ltrap_fields_thread_table:
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_field_slot]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [rbp-32]
+  mov rsi, r13
+  call rt_u64_to_dec
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_field_tcb]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [rbp-40]
+  mov rsi, r13
+  call rt_gc_hex
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_field_magic]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [rbp-48]
+  mov rsi, r13
+  call rt_gc_hex
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_nl]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, r13
+  mov rsi, r12
+  call rt_gc_trap_line
+  mov r13, r12
+  jmp .Ltrap_tail
+  .Ltrap_fields_join_after_detach:
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_field_thread]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [rbp-32]
+  mov rsi, r13
+  call rt_gc_hex
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_field_state]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [rbp-40]
+  mov rsi, r13
+  call rt_u64_to_dec
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_nl]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, r13
+  mov rsi, r12
+  call rt_gc_trap_line
+  mov r13, r12
+  jmp .Ltrap_tail
+  .Ltrap_fields_detach_after_join:
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_field_thread]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [rbp-32]
+  mov rsi, r13
+  call rt_gc_hex
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_field_state]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [rbp-40]
+  mov rsi, r13
+  call rt_u64_to_dec
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_nl]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, r13
+  mov rsi, r12
+  call rt_gc_trap_line
+  mov r13, r12
+  jmp .Ltrap_tail
+  .Ltrap_fields_thread_joining:
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_field_thread]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [rbp-32]
+  mov rsi, r13
+  call rt_gc_hex
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_field_state]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [rbp-40]
+  mov rsi, r13
+  call rt_u64_to_dec
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_nl]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, r13
+  mov rsi, r12
+  call rt_gc_trap_line
+  mov r13, r12
+  jmp .Ltrap_tail
+  .Ltrap_fields_path_long:
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_field_len]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [rbp-32]
+  mov rsi, r13
+  call rt_u64_to_dec
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_field_cap]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [rbp-40]
+  mov rsi, r13
+  call rt_u64_to_dec
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_nl]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, r13
+  mov rsi, r12
+  call rt_gc_trap_line
+  mov r13, r12
+  jmp .Ltrap_tail
+  .Ltrap_fields_rmtree_deep:
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_field_path]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [rbp-32]
+  mov rsi, r13
+  call rt_gc_hex
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_field_stack_left]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [rbp-40]
+  mov rsi, r13
+  call rt_u64_to_dec
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_nl]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, r13
+  mov rsi, r12
+  call rt_gc_trap_line
+  mov r13, r12
+  jmp .Ltrap_tail
+  .Ltrap_fields_assert:
+  jmp .Ltrap_tail
+  .Ltrap_fields_todo:
+  jmp .Ltrap_tail
+  .Ltrap_fields_fail:
+  jmp .Ltrap_tail
+  .Ltrap_fields_gc_bad_header:
+  lea r14, [rip + rt_gc_bad_head]
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_field_class]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [r14+48]
+  mov rsi, r13
+  call rt_u64_to_dec
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_field_wid]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [r14+16]
+  mov rsi, r13
+  call rt_u64_to_dec
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_header]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [r14+24]
+  mov rsi, r13
+  call rt_gc_hex
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_blk]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [r14+32]
+  mov rsi, r13
+  call rt_gc_hex
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_nl]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, r13
+  mov rsi, r12
+  call rt_gc_trap_line
+  mov r13, r12
+  jmp .Ltrap_tail
+  .Ltrap_fields_gc_free_list:
+  lea r14, [rip + rt_gc_bad_head]
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_field_class]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [r14+48]
+  mov rsi, r13
+  call rt_u64_to_dec
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_trap_field_wid]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [r14+16]
+  mov rsi, r13
+  call rt_u64_to_dec
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_header]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [r14+24]
+  mov rsi, r13
+  call rt_gc_hex
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_blk]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [r14+32]
+  mov rsi, r13
+  call rt_gc_hex
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_nl]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, r13
+  mov rsi, r12
+  call rt_gc_trap_line
+  mov r13, r12
+  jmp .Ltrap_tail
+  .Ltrap_fields_unknown:
+  jmp .Ltrap_tail
+  .Ltrap_tail:
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_thread]
+  call rt_gc_append
+  mov r13, rax
+  mov r10, qword ptr fs:[64]
+  cmp r10, 1413697057
+  jne .Ltrap_tid_none
+  mov r10, qword ptr fs:[56]
+  jmp .Ltrap_tid_done
+  .Ltrap_tid_none:
+  xor r10, r10
+  .Ltrap_tid_done:
+  mov qword ptr [rbp-80], r10
+  mov rdi, [rbp-80]
+  mov rsi, r13
+  call rt_u64_to_dec
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_pc]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [rbp-56]
+  mov rsi, r13
+  call rt_gc_hex
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_rsp]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [rbp-72]
+  mov rsi, r13
+  call rt_gc_hex
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_rbp]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [rbp-64]
+  mov rsi, r13
+  call rt_gc_hex
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_nl]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, r13
+  mov rsi, r12
+  call rt_gc_trap_line
+  mov r13, r12
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_state]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [rip + rt_gc_running]
+  mov rsi, r13
+  call rt_u64_to_dec
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_phase]
+  call rt_gc_append
+  mov r13, rax
+  mov r10, [rip + rt_gc_running]
+  test r10, r10
+  jz .Ltrap_phase_idle
+  mov r10, [rip + rt_gc_phase]
+  test r10, r10
+  jnz .Ltrap_phase_mark
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_phase_sweep]
+  call rt_gc_append
+  mov r13, rax
+  jmp .Ltrap_phase_done
+  .Ltrap_phase_idle:
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_phase_idle]
+  call rt_gc_append
+  mov r13, rax
+  jmp .Ltrap_phase_done
+  .Ltrap_phase_mark:
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_phase_mark]
+  call rt_gc_append
+  mov r13, rax
+  .Ltrap_phase_done:
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_last]
+  call rt_gc_append
+  mov r13, rax
+  mov r10, [rip + rt_gc_minor]
+  test r10, r10
+  jz .Ltrap_last_full
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_last_minor]
+  call rt_gc_append
+  mov r13, rax
+  jmp .Ltrap_last_done
+  .Ltrap_last_full:
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_last_full]
+  call rt_gc_append
+  mov r13, rax
+  .Ltrap_last_done:
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_count_kv]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [rip + rt_gc_count]
+  mov rsi, r13
+  call rt_u64_to_dec
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_workers_kv]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [rip + rt_gc_workers]
+  mov rsi, r13
+  call rt_u64_to_dec
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_live_kv]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [rip + rt_gc_live]
+  mov rsi, r13
+  call rt_u64_to_dec
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_mapped_kv]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [rip + rt_heap_mapped]
+  mov rsi, r13
+  call rt_u64_to_dec
+  mov r13, rax
+  xor r10, r10
+  mov r11, [rip + rt_segs]
+  .Ltrap_seg_loop:
+  test r11, r11
+  jz .Ltrap_seg_done
+  add r10, 1
+  mov r11, [r11]
+  cmp r10, 1048576
+  jb .Ltrap_seg_loop
+  .Ltrap_seg_done:
+  mov qword ptr [rbp-88], r10
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_segs_kv]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [rbp-88]
+  mov rsi, r13
+  call rt_u64_to_dec
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_threads_kv]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [rip + rt_live_threads]
+  mov rsi, r13
+  call rt_u64_to_dec
+  mov r13, rax
+  mov rdi, r13
+  lea rsi, [rip + rt_data_gc_parked_kv]
+  call rt_gc_append
+  mov r13, rax
+  mov rdi, [rip + rt_parked_threads]
+  mov rsi, r13
+  call rt_u64_to_dec
   mov r13, rax
   mov rdi, r13
   lea rsi, [rip + rt_data_gc_nl]
@@ -24067,7 +25209,7 @@ rt_gc_trap_report:
   lea r14, [rip + rt_gc_bad_head]
   mov r11, [r14]
   test r11, r11
-  jz .Lgtr_no_bad
+  jz .Ltrap_no_bad
   mov rdi, r13
   lea rsi, [rip + rt_data_gc_bad]
   call rt_gc_append
@@ -24124,364 +25266,61 @@ rt_gc_trap_report:
   mov rsi, r12
   call rt_gc_trap_line
   mov r13, r12
-  .Lgtr_no_bad:
-  mov rdi, r13
-  lea rsi, [rip + rt_data_gc_tag]
-  call rt_gc_append
-  mov r13, rax
-  cmp r15, -1
-  je .Lgtr_tag_none
-  mov rdi, r15
-  mov rsi, r13
-  call rt_u64_to_dec
-  mov r13, rax
-  jmp .Lgtr_tag_done
-  .Lgtr_tag_none:
-  mov rdi, r13
-  lea rsi, [rip + rt_data_gc_dash]
-  call rt_gc_append
-  mov r13, rax
-  .Lgtr_tag_done:
-  mov rdi, r13
-  lea rsi, [rip + rt_data_gc_obj]
-  call rt_gc_append
-  mov r13, rax
-  mov rdi, [rbp-16]
-  mov rsi, r13
-  call rt_gc_hex
-  mov r13, rax
-  mov r10, [rbp-16]
-  cmp r10, 0
-  je .Lgtr_obj_none
-  mov r11, r10
-  and r11, 15
-  cmp r11, 8
-  jne .Lgtr_obj_none
-  mov r11, [rip + rt_heap_lo]
-  cmp r10, r11
-  jb .Lgtr_obj_none
-  mov r11, [rip + rt_heap_hi]
-  test r11, r11
-  jz .Lgtr_obj_none
-  cmp r10, r11
-  jae .Lgtr_obj_none
-  mov r10, [r10-8]
-  mov qword ptr [rbp-56], r10
-  mov rdi, r13
-  lea rsi, [rip + rt_data_gc_header]
-  call rt_gc_append
-  mov r13, rax
-  mov rdi, [rbp-56]
-  mov rsi, r13
-  call rt_gc_hex
-  mov r13, rax
-  mov r10, [rbp-56]
-  and r10, -16
-  mov qword ptr [rbp-120], r10
-  mov rdi, r13
-  lea rsi, [rip + rt_data_gc_size]
-  call rt_gc_append
-  mov r13, rax
-  mov rdi, [rbp-120]
-  mov rsi, r13
-  call rt_u64_to_dec
-  mov r13, rax
-  mov r10, [rbp-56]
-  and r10, 15
-  mov qword ptr [rbp-104], r10
-  mov rdi, r13
-  lea rsi, [rip + rt_data_gc_flags]
-  call rt_gc_append
-  mov r13, rax
-  mov rdi, [rbp-104]
-  mov rsi, r13
-  call rt_gc_hex
-  mov r13, rax
-  mov r10, [rbp-104]
-  and r10, 2
-  test r10, r10
-  jz .Lgtr_f_free
-  mov rdi, r13
-  lea rsi, [rip + rt_data_gc_free_flag]
-  call rt_gc_append
-  mov r13, rax
-  .Lgtr_f_free:
-  mov r10, [rbp-104]
-  and r10, 8
-  test r10, r10
-  jz .Lgtr_f_old
-  mov rdi, r13
-  lea rsi, [rip + rt_data_gc_old_flag]
-  call rt_gc_append
-  mov r13, rax
-  .Lgtr_f_old:
-  mov r10, [rbp-104]
-  and r10, 1
-  test r10, r10
-  jz .Lgtr_f_mark
-  mov rdi, r13
-  lea rsi, [rip + rt_data_gc_mark_flag]
-  call rt_gc_append
-  mov r13, rax
-  .Lgtr_f_mark:
-  mov r10, [rbp-104]
-  and r10, 4
-  test r10, r10
-  jz .Lgtr_f_leaf
-  mov rdi, r13
-  lea rsi, [rip + rt_data_gc_leaf_flag]
-  call rt_gc_append
-  mov r13, rax
-  .Lgtr_f_leaf:
-  jmp .Lgtr_obj_done
-  .Lgtr_obj_none:
-  mov rdi, r13
-  lea rsi, [rip + rt_data_gc_not_heap]
-  call rt_gc_append
-  mov r13, rax
-  .Lgtr_obj_done:
-  mov rdi, r13
-  lea rsi, [rip + rt_data_gc_nl]
-  call rt_gc_append
-  mov r13, rax
-  mov rdi, r13
-  mov rsi, r12
-  call rt_gc_trap_line
-  mov r13, r12
-  mov rdi, r13
-  lea rsi, [rip + rt_data_gc_thread]
-  call rt_gc_append
-  mov r13, rax
-  mov r10, qword ptr fs:[64]
-  cmp r10, 1413697057
-  jne .Lgtr_tid_none
-  mov r10, qword ptr fs:[56]
-  jmp .Lgtr_tid_done
-  .Lgtr_tid_none:
-  xor r10, r10
-  .Lgtr_tid_done:
-  mov qword ptr [rbp-48], r10
-  mov rdi, [rbp-48]
-  mov rsi, r13
-  call rt_u64_to_dec
-  mov r13, rax
-  mov rdi, r13
-  lea rsi, [rip + rt_data_gc_pc]
-  call rt_gc_append
-  mov r13, rax
-  mov rdi, [rbp-24]
-  mov rsi, r13
-  call rt_gc_hex
-  mov r13, rax
-  mov r10, [rbp-32]
-  add r10, 16
-  mov qword ptr [rbp-64], r10
-  mov rdi, r13
-  lea rsi, [rip + rt_data_gc_rsp]
-  call rt_gc_append
-  mov r13, rax
-  mov rdi, [rbp-64]
-  mov rsi, r13
-  call rt_gc_hex
-  mov r13, rax
-  mov rdi, r13
-  lea rsi, [rip + rt_data_gc_rbp]
-  call rt_gc_append
-  mov r13, rax
-  mov rdi, [rbp-32]
-  mov rsi, r13
-  call rt_gc_hex
-  mov r13, rax
-  mov rdi, r13
-  lea rsi, [rip + rt_data_gc_nl]
-  call rt_gc_append
-  mov r13, rax
-  mov rdi, r13
-  mov rsi, r12
-  call rt_gc_trap_line
-  mov r13, r12
-  mov rdi, r13
-  lea rsi, [rip + rt_data_gc_state]
-  call rt_gc_append
-  mov r13, rax
-  mov rdi, [rip + rt_gc_running]
-  mov rsi, r13
-  call rt_u64_to_dec
-  mov r13, rax
-  mov rdi, r13
-  lea rsi, [rip + rt_data_gc_phase]
-  call rt_gc_append
-  mov r13, rax
-  mov r10, [rip + rt_gc_running]
-  test r10, r10
-  jz .Lgtr_phase_idle
-  mov r10, [rip + rt_gc_phase]
-  test r10, r10
-  jnz .Lgtr_phase_mark
-  mov rdi, r13
-  lea rsi, [rip + rt_data_gc_phase_sweep]
-  call rt_gc_append
-  mov r13, rax
-  jmp .Lgtr_phase_done
-  .Lgtr_phase_idle:
-  mov rdi, r13
-  lea rsi, [rip + rt_data_gc_phase_idle]
-  call rt_gc_append
-  mov r13, rax
-  jmp .Lgtr_phase_done
-  .Lgtr_phase_mark:
-  mov rdi, r13
-  lea rsi, [rip + rt_data_gc_phase_mark]
-  call rt_gc_append
-  mov r13, rax
-  .Lgtr_phase_done:
-  mov rdi, r13
-  lea rsi, [rip + rt_data_gc_last]
-  call rt_gc_append
-  mov r13, rax
-  mov r10, [rip + rt_gc_minor]
-  test r10, r10
-  jz .Lgtr_last_full
-  mov rdi, r13
-  lea rsi, [rip + rt_data_gc_last_minor]
-  call rt_gc_append
-  mov r13, rax
-  jmp .Lgtr_last_done
-  .Lgtr_last_full:
-  mov rdi, r13
-  lea rsi, [rip + rt_data_gc_last_full]
-  call rt_gc_append
-  mov r13, rax
-  .Lgtr_last_done:
-  mov rdi, r13
-  lea rsi, [rip + rt_data_gc_count_kv]
-  call rt_gc_append
-  mov r13, rax
-  mov rdi, [rip + rt_gc_count]
-  mov rsi, r13
-  call rt_u64_to_dec
-  mov r13, rax
-  mov rdi, r13
-  lea rsi, [rip + rt_data_gc_workers_kv]
-  call rt_gc_append
-  mov r13, rax
-  mov rdi, [rip + rt_gc_workers]
-  mov rsi, r13
-  call rt_u64_to_dec
-  mov r13, rax
-  mov rdi, r13
-  lea rsi, [rip + rt_data_gc_live_kv]
-  call rt_gc_append
-  mov r13, rax
-  mov rdi, [rip + rt_gc_live]
-  mov rsi, r13
-  call rt_u64_to_dec
-  mov r13, rax
-  mov rdi, r13
-  lea rsi, [rip + rt_data_gc_mapped_kv]
-  call rt_gc_append
-  mov r13, rax
-  mov rdi, [rip + rt_heap_mapped]
-  mov rsi, r13
-  call rt_u64_to_dec
-  mov r13, rax
-  xor r10, r10
-  mov r11, [rip + rt_segs]
-  .Lgtr_seg_loop:
-  test r11, r11
-  jz .Lgtr_seg_done
-  add r10, 1
-  mov r11, [r11]
-  cmp r10, 1048576
-  jb .Lgtr_seg_loop
-  .Lgtr_seg_done:
-  mov qword ptr [rbp-112], r10
-  mov rdi, r13
-  lea rsi, [rip + rt_data_gc_segs_kv]
-  call rt_gc_append
-  mov r13, rax
-  mov rdi, [rbp-112]
-  mov rsi, r13
-  call rt_u64_to_dec
-  mov r13, rax
-  mov rdi, r13
-  lea rsi, [rip + rt_data_gc_threads_kv]
-  call rt_gc_append
-  mov r13, rax
-  mov rdi, [rip + rt_live_threads]
-  mov rsi, r13
-  call rt_u64_to_dec
-  mov r13, rax
-  mov rdi, r13
-  lea rsi, [rip + rt_data_gc_parked_kv]
-  call rt_gc_append
-  mov r13, rax
-  mov rdi, [rip + rt_parked_threads]
-  mov rsi, r13
-  call rt_u64_to_dec
-  mov r13, rax
-  mov rdi, r13
-  lea rsi, [rip + rt_data_gc_nl]
-  call rt_gc_append
-  mov r13, rax
-  mov rdi, r13
-  mov rsi, r12
-  call rt_gc_trap_line
-  mov r13, r12
+  .Ltrap_no_bad:
   mov rdi, r13
   lea rsi, [rip + rt_data_gc_trace]
   call rt_gc_append
   mov r13, rax
   mov r10, qword ptr fs:[64]
   cmp r10, 1413697057
-  jne .Lgtr_tr_na
+  jne .Ltrap_tr_na
   mov r10, qword ptr fs:[8]
   test r10, r10
-  jz .Lgtr_tr_na
-  mov qword ptr [rbp-88], r10
-  mov r10, [rbp-32]
-  mov qword ptr [rbp-72], r10
+  jz .Ltrap_tr_na
+  mov qword ptr [rbp-120], r10
+  mov r10, [rbp-64]
+  mov qword ptr [rbp-96], r10
   xor r10, r10
-  mov qword ptr [rbp-80], r10
-  .Lgtr_tr_loop:
-  mov r10, [rbp-72]
+  mov qword ptr [rbp-104], r10
+  .Ltrap_tr_loop:
+  mov r10, [rbp-96]
   test r10, r10
-  jz .Lgtr_tr_done
+  jz .Ltrap_tr_done
   cmp r10, rsp
-  jbe .Lgtr_tr_done
-  cmp r10, [rbp-88]
-  jae .Lgtr_tr_done
+  jbe .Ltrap_tr_done
+  cmp r10, [rbp-120]
+  jae .Ltrap_tr_done
   mov r11, r10
   and r11, 7
   test r11, r11
-  jnz .Lgtr_tr_done
+  jnz .Ltrap_tr_done
   mov r11, [r10+8]
   test r11, r11
-  jz .Lgtr_tr_done
-  mov qword ptr [rbp-96], r11
+  jz .Ltrap_tr_done
+  mov qword ptr [rbp-128], r11
   mov rdi, r13
   lea rsi, [rip + rt_data_gc_space]
   call rt_gc_append
   mov r13, rax
-  mov rdi, [rbp-96]
+  mov rdi, [rbp-128]
   mov rsi, r13
   call rt_gc_hex
   mov r13, rax
-  mov r10, [rbp-72]
+  mov r10, [rbp-96]
   mov r10, [r10]
-  mov qword ptr [rbp-72], r10
-  mov r10, [rbp-80]
+  mov qword ptr [rbp-96], r10
+  mov r10, [rbp-104]
   add r10, 1
-  mov qword ptr [rbp-80], r10
+  mov qword ptr [rbp-104], r10
   cmp r10, 8
-  jb .Lgtr_tr_loop
-  jmp .Lgtr_tr_done
-  .Lgtr_tr_na:
+  jb .Ltrap_tr_loop
+  jmp .Ltrap_tr_done
+  .Ltrap_tr_na:
   mov rdi, r13
   lea rsi, [rip + rt_data_gc_trace_na]
   call rt_gc_append
   mov r13, rax
-  .Lgtr_tr_done:
+  .Ltrap_tr_done:
   mov rdi, r13
   lea rsi, [rip + rt_data_gc_nl]
   call rt_gc_append

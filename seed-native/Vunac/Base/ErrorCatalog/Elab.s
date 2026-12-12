@@ -6045,7 +6045,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcDesc:
   ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_allTcCodes
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_allTcCodes:
-  mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9323]
+  mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9336]
   ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcAll
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcAll:
@@ -6056,7 +6056,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcAll:
   mov rdi, [rip + rt_caf_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_allTcCodes]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Data_x46_List_x46_map_x36_s9324
+  jmp vuna_Base_x46_Data_x46_List_x46_map_x36_s9337
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcMsg
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcMsg:
   push rbx
@@ -7656,7 +7656,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcCoverageMissing:
   lea rax, [rip + .Llit_368]
   mov qword ptr [rbp-32], rax
   mov rdi, [rbp-24]
-  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9326
+  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9339
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-32]
   mov rsi, rax
@@ -7666,7 +7666,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcCoverageMissing:
   call rt_strConcatMany
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-24]
-  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9325
+  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9338
   mov qword ptr [rbp-72], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0

@@ -949,7 +949,7 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_partitionDefs:
   .L77:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-16]
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9318
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9331
   mov qword ptr [rbp-32], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-40], rax
@@ -1569,7 +1569,7 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_checkErasureNode:
   mov rsi, rax
   mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
-  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9347
+  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9360
   test rax, rax
   je .L100
   mov rax, [rbp-232]
@@ -3011,7 +3011,7 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_termDepsIntoFuel:
   mov rsi, rax
   mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
-  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9347
+  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9360
   test rax, rax
   je .L188
   mov rdi, [rbp-64]
@@ -3959,7 +3959,7 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_addRuntimeDep:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-32]
   mov rdx, [rbp-16]
-  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9347
+  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9360
   jmp .L266
   .L265:
   mov rax, 0
