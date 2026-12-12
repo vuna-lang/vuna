@@ -53,11 +53,11 @@ Diagnostic = { id, severity, phase, category, code, message, labels, fields, tra
   门面重导出的 `Base.Data.Result` 冲突。
 - `Base.Data.Result`（字符串错误）只留给 `packages/base/` 标准库内部；compiler 与根工具链
   统一 `Check`。
-- 构造函数：`err : String -> Check a`（工具错误，phase = Tool，无码）；`rawAt` / `rawNoLoc`
-  （未分类的源码裸消息，新代码不要使用）；`icFuel` / `icInternal`（编译器内部错误，
-  phase = Internal，`diagInternal = True`）。
-- 源码与清单诊断全部走域码（`TC_` / `CG_` / `RN_` / `PKG_` / `LD_` / `IC_`）；裸 `err` 只剩
-  工具 / 构建白名单（`CompilerCli` / `Compile` / `Dt`，exit 2、无源码 span），
+- 构造函数：`err : String -> Check a`（工具错误，`TOOL_Error`，phase = Tool，无源码 span）；
+  `rawAt` / `rawNoLoc`（未分类的源码裸消息，新代码不要使用）；`icFuel` / `icInternal`
+  （编译器内部错误，phase = Internal，`diagInternal = True`）。
+- 源码与清单诊断全部走域码（`TC_` / `CG_` / `RN_` / `PKG_` / `LD_` / `IC_`）；`err` 只剩
+  工具 / 构建路径（`CompilerCli` / `Compile` / `Dt`，exit 2、无源码 span，码为 `TOOL_Error`），
   `rawAt` 只剩 `Elab/Types.errAt` 的记录 / 派生兜底路径。
 
 **前端位置**：Lexer 在字符游标处、Parser 在**产生点**用当前 token 的 span 构造 `LX_` / `PS_`
@@ -78,6 +78,7 @@ Resolver 在 `EVar` / 模式 / 限定名 / 类型表达式边界 `withFallbackSp
 | `TC_` | 精化 / 覆盖性 / 终止性 / 用量 | `Base/ErrorCatalog/Elab.vuna` |
 | `CG_` | codegen / 驱动 | `Base/ErrorCatalog/Codegen.vuna` |
 | `IC_` | 编译器内部错误 | `Base/ErrorCatalog/Internal.vuna` |
+| `TOOL_` | 工具命令失败（CLI / 插件，无源码 span） | `Base/ErrorCatalog/Tool.vuna` |
 | `UN_` | 告警（未使用 / 冗余 / 遮蔽），severity = warning | `Base/ErrorCatalog/Usage.vuna` |
 | `LN_` / `FX_` | lint 规则 / 修复 | `packages/lint/lib/Vuna/Lint/Diagnostics.vuna` |
 
@@ -86,7 +87,7 @@ Resolver 在 `EVar` / 模式 / 限定名 / 类型表达式边界 `withFallbackSp
 `vuna-dev errors gen` 都从这些枚举条目读取，不维护第二份列表。
 
 每个域另有一个**闭合码枚举**（`TcCode` / `RnCode` / `PkgCode` / `LdCode` / `LexCode` /
-`PsCode` / `CgCode` / `IcCode` / `WarnCode`），`deriving (Show, Enumerate)`：构造子名就是
+`PsCode` / `CgCode` / `IcCode` / `ToolCode` / `WarnCode`），`deriving (Show, Enumerate)`：构造子名就是
 码文本，`allValues` 就是码集；`xxxCode` 由错误构造子映射到码，模板 / 说明按码穷尽匹配，
 `xxxAll` 由 `allValues` 推导。新增错误构造子时漏接码、模板或说明都会**编译失败**。
 
