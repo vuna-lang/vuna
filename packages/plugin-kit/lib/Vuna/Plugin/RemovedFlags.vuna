@@ -1,8 +1,8 @@
--- | 编译器 CLI 的共享纯辅助（库面）。
+-- | 已删除 CLI flag 的迁移提示（编译器 CLI 与工具命令共用）。
 --
--- 只放**不解析 argv、不打印、不 exit** 的小函数：二进制入口（`app/CompilerCli`）与工具链
--- 插件都从同一份实现取用，避免工具链源码级依赖整个 `CompilerCli`。
-module Vunac.Driver.CliSupport where
+-- 只放**不解析 argv、不打印、不 exit** 的纯查表：调用方先查自己的工具侧条目，
+-- 再回落到这份编译器侧真源。
+module Vuna.Plugin.RemovedFlags where
 
 import Base
 
@@ -10,6 +10,7 @@ import Base
 dashFlag : String -> String
 dashFlag name = "--${name}"
 
+-- | 编译器侧已删 flag → 提示；不认识的 flag 返回 `Nothing`。
 export removedFlagHint : String -> Maybe String
 removedFlagHint flag =
   if flag == dashFlag "dt" then

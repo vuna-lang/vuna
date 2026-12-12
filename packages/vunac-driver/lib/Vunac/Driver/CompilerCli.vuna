@@ -12,8 +12,8 @@
 module Vunac.Driver.CompilerCli where
 
 import Base
+import Vuna.Plugin.RemovedFlags
 import Vunac.Base.Check
-import Vunac.Driver.CliSupport
 import Vunac.Loader.ClosureGraph
 import Vunac.Loader.Modules
 import Vunac.Loader.CompilerId

@@ -12,6 +12,7 @@ vuna-base = "../base"
 modules = [
   "Vuna.Plugin.Command",
   "Vuna.Plugin.Parse",
+  "Vuna.Plugin.RemovedFlags",
   "Vuna.Plugin.Suggest",
   "Vuna.Plugin.Args",
   "Vuna.Plugin.Err",

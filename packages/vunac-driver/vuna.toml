@@ -14,13 +14,13 @@ vunac-loader = "../vunac-loader"
 vunac-elab = "../vunac-elab"
 vunac-lowering = "../vunac-lowering"
 vunac-native = "../vunac-native"
+vuna-plugin-kit = "../plugin-kit"
 
 [export]
 modules = [
   "Vunac.Driver.BuiltinState",
   "Vunac.Driver.Cache",
   "Vunac.Driver.CheckPolicy",
-  "Vunac.Driver.CliSupport",
   "Vunac.Driver.Compile",
   "Vunac.Driver.Compile.BuildMeta",
   "Vunac.Driver.Compile.IfaceStore",

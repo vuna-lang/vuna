@@ -13,8 +13,8 @@ module Vuna.Toolkit.Cli.Args where
 import Base
 import Vuna.Plugin.Args
 import Vuna.Plugin.Command
+import Vuna.Plugin.RemovedFlags
 import Vunac.Base.Check
-import Vunac.Driver.CliSupport
 import Base.Effect.Fs as EffFs
 import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Process as EffProcess
@@ -46,7 +46,7 @@ dashFlag : String -> String
 dashFlag name = "--${name}"
 
 -- | 内部：工具命令侧已删 / 已迁移的 flag → 迁移提示。编译器 flag 的真源仍是
--- `CliSupport.removedFlagHint`；这里只放「只属于工具命令」的条目。
+-- `Vuna.Plugin.RemovedFlags.removedFlagHint`；这里只放「只属于工具命令」的条目。
 toolRemovedFlagHint : String -> Maybe String
 toolRemovedFlagHint flag =
   if flag == dashFlag "with-comments" then
