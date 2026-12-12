@@ -1,0 +1,367 @@
+-- | 递归代价方程的求解与归因（R1–R7）。
+--
+-- 输入是一条递归定义的「每层非递归代价 + 递归调用」形状：调用带 `siteBranch` 分支
+-- 路径（互斥判定）与递归实参的尺寸变化。求解只推渐近类，系数丢弃；给不出界时返回
+-- `GaveUp reason`，由报告层计数。`Bound` 的单项式集合语义是 max，和式与互斥分支都
+-- 归到同一组单项式（非负量下 `O(a+b) = O(max(a,b))`，是 sound 上界）。
+--
+-- 规则：
+--   R1 `C(n)=a+C(n-1)` ⟹ `n·a`
+--   R2 `C(n)=a+C(n-k)` ⟹ `n·a`（k 来自守卫减法证据；调用方传 `ChangeSub`）
+--   R3 `C(n)=a+C(n/2)` ⟹ `a·log n`（只认语法上的 `n/2`）
+--   R4 累积器 `|acc_i| ≤ |acc_0| + i·g` ⟹ `n·(a + n·g)`（g>0 即 n²）
+--   R5 树式 + 分割证据 `Σ n_j ≤ n-1` ⟹ `n·a`
+--   R6 树式 + 重叠 / 未知 ⟹ ⊤（`overlap-recursion`）
+--   R7 平衡分治（同一路径 ≥2 个 `n/2` 调用）⟹ ⊤（`balanced-divide`）
+module Vuna.Cost.Solve where
+
+import Base
+import Base.Data.List as List
+import Vuna.Cost.Bound
+import Vuna.Cost.Size
+
+-- | 递归实参相对形参的尺寸变化。
+export data SizeChange(..) : Type where
+  -- | `n → n - k`（`k >= 1`，守卫减法已证）。
+  ChangeSub : Int -> SizeChange
+  -- | 语法上的 `n → n / 2`。
+  ChangeHalf : SizeChange
+  -- | 累积器：`|acc| → |acc| + g`。
+  ChangeAcc : Size -> SizeChange
+  -- | 证不出关系。
+  ChangeUnknown : SizeChange
+
+-- | 一个递归调用：分支路径、调用点的非递归代价、递归实参的尺寸变化。
+export record Call where
+  -- | `siteBranch`：从函数体根到调用点的分支选择序列。
+  callBranch : List Int
+  -- | 调用点自身的非递归代价。
+  callCost : Bound
+  -- | 递归实参的尺寸变化。
+  callChange : SizeChange
+
+-- | 求解需要的额外事实（由尺寸 / 终止性分析提供）。
+export record RecurFlags where
+  -- | 互递归 SCC（非目标，直接 ⊤）。
+  flagMutual : Bool
+  -- | 递归出现在 lambda 内（非目标）。
+  flagInLambda : Bool
+  -- | 度量方程可加（否则非加性度量，⊤）。
+  flagAdditive : Bool
+  -- | 类型度量是树形节点数（不能当 depth）。
+  flagTreeMetric : Bool
+  -- | 树式分割证据 `Σ n_j ≤ n-1`。
+  flagDisjoint : Bool
+  -- | 某个递归实参在增长（尺寸不下降）。
+  flagGrowing : Bool
+  -- | 迭代次数单调。
+  flagMonotone : Bool
+
+-- | 默认事实：可加、非互递归、非树、迭代单调、无增长。
+export defaultFlags : RecurFlags
+defaultFlags = RecurFlags False False True False False False True
+
+-- | 一条递归方程。
+export record Recurrence where
+  -- | 每层 / 基例的非递归代价 `a`。
+  recBase : Bound
+  -- | 递归调用。
+  recCalls : List Call
+  -- | 额外事实。
+  recFlags : RecurFlags
+
+-- | 求解结果。
+export data SolveResult(..) : Type where
+  -- | 推出来的渐近上界。
+  Solved : Bound -> SolveResult
+  -- | 放弃：`reason` 进 giveup 计数。
+  GaveUp : String -> SolveResult
+
+-- | 结果是否已推出。
+export isSolved : SolveResult -> Bool
+isSolved (Solved _) = True
+isSolved (GaveUp _) = False
+
+-- | 推出的界；放弃时 `Nothing`。
+export boundOf : SolveResult -> Maybe Bound
+boundOf (Solved b) = Just b
+boundOf (GaveUp _) = Nothing
+
+-- | 放弃原因；已推出时 `Nothing`。
+export reasonOf : SolveResult -> Maybe String
+reasonOf (Solved _) = Nothing
+reasonOf (GaveUp r) = Just r
+
+-- | 稳定渲染：`O(...)` 或 `⊤(reason)`。
+export renderSolve : SolveResult -> String
+renderSolve (Solved b) = render b
+renderSolve (GaveUp reason) = "⊤(${reason})"
+
+-- ---------------------------------------------------------------
+-- 基本量
+-- ---------------------------------------------------------------
+-- | 内部：主参数 `n` 的符号。
+nSym : Symbol
+nSym = Symbol (Param 0) Elem
+
+-- | 内部：`n` 的代价界。
+nBound : Bound
+nBound = atom nSym
+
+-- | 内部：`log n` 的代价界。
+logBound : Bound
+logBound = Monos [Mono [SymPower nSym 0 1]]
+
+-- | 和式（非负量的上界）：单项式集合取并。
+export sumBound : Bound -> Bound -> Bound
+sumBound a b =
+  case (normalize a, normalize b) of
+    (Top, _) => Top
+    (_, Top) => Top
+    (Monos xs, Monos ys) => normalize (Monos (append xs ys))
+
+-- | 互斥分支的 max；与和式在渐近类上同一组单项式。
+export maxBound : Bound -> Bound -> Bound
+maxBound = sumBound
+
+-- | `g` 的单轮增长量转成代价界：常数增长按常数处理，未知给 ⊤。
+export sizeToBound : Size -> Bound
+sizeToBound (SzUnknown _) = Top
+sizeToBound (SzConst _) = one
+sizeToBound (SzVar symbol) = atom symbol
+sizeToBound (SzAdd a b) = sumBound (sizeToBound a) (sizeToBound b)
+sizeToBound (SzMul a b) = mul (sizeToBound a) (sizeToBound b)
+sizeToBound (SzMax a b) = sumBound (sizeToBound a) (sizeToBound b)
+
+-- ---------------------------------------------------------------
+-- 分支 trie：互斥取 max，同叶顺序取 sum
+-- ---------------------------------------------------------------
+-- | 一组调用的代价：同一前缀下，空分支调用按顺序相加；不同下一分支互斥取 max。
+export branchTrieCost : List Call -> Bound
+branchTrieCost calls = branchCostFuel 64 calls
+
+-- | 内部：带 fuel 的分支 trie 代价。
+branchCostFuel : Int -> List Call -> Bound
+branchCostFuel fuel calls =
+  if fuel <= 0 then
+    Top
+  else
+    let
+      here = map callCost (filter isHereCall calls)
+      children = groupByHead calls
+      childCosts = map (\group => branchCostFuel (fuel - 1) (dropHeadOf (groupCallsOf group))) children
+    in maxBound (sumCosts here) (sumCosts childCosts)
+
+-- | 内部：分支路径为空（当前节点上的调用）。
+isHereCall : Call -> Bool
+isHereCall call =
+  case call.callBranch of
+    [] => True
+    _ => False
+
+-- | 最贵路径（分支选择序列）；并列取最小分支下标的路径。
+export branchWitness : List Call -> Maybe (List Int)
+branchWitness calls = witnessFuel 64 [] calls
+
+-- | 内部：带 fuel 的见证路径搜索。
+witnessFuel : Int -> List Int -> List Call -> Maybe (List Int)
+witnessFuel fuel prefix calls =
+  if fuel <= 0 then
+    Nothing
+  else
+    case groupByHead calls of
+      [] => Just prefix
+      children =>
+        case bestChild children of
+          Nothing => Just prefix
+          Just group => witnessFuel (fuel - 1) (append prefix [groupIndexOf group]) (dropHeadOf (groupCallsOf group))
+
+-- | 内部：按分支路径的第一段分组的调用。
+record ChildGroup where
+  -- | 分支下标。
+  groupIndex : Int
+  -- | 以该下标开头的调用。
+  groupCalls : List Call
+
+-- | 内部：组的分支下标。
+groupIndexOf : ChildGroup -> Int
+groupIndexOf g = g.groupIndex
+
+-- | 内部：组的调用列表。
+groupCallsOf : ChildGroup -> List Call
+groupCallsOf g = g.groupCalls
+
+-- | 内部：按分支路径第一段分组；空路径调用不进入分组。
+groupByHead : List Call -> List ChildGroup
+groupByHead [] = []
+groupByHead (call :: rest) =
+  case call.callBranch of
+    [] => groupByHead rest
+    i :: _ => addToGroup i call (groupByHead rest)
+
+-- | 内部：把调用并入对应下标的组。
+addToGroup : Int -> Call -> List ChildGroup -> List ChildGroup
+addToGroup i call [] = [ChildGroup i [call]]
+addToGroup i call (g :: rest) =
+  if g.groupIndex == i then
+    ChildGroup i (append g.groupCalls [call]) :: rest
+  else
+    g :: addToGroup i call rest
+
+-- | 内部：去掉每个调用的分支路径第一段。
+dropHeadOf : List Call -> List Call
+dropHeadOf [] = []
+dropHeadOf (call :: rest) =
+  case call.callBranch of
+    [] => call :: dropHeadOf rest
+    _ :: tail => { call | callBranch = tail } :: dropHeadOf rest
+
+-- | 内部：顺序代价相加。
+sumCosts : List Bound -> Bound
+sumCosts [] = one
+sumCosts (b :: rest) = foldl sumBound b rest
+
+-- | 内部：最贵子分支；并列取下标较小的。
+bestChild : List ChildGroup -> Maybe ChildGroup
+bestChild [] = Nothing
+bestChild (g :: rest) =
+  case bestChild rest of
+    Nothing => Just g
+    Just best => if render (costOfGroup g) >= render (costOfGroup best) then Just g else Just best
+
+-- | 内部：子分支的代价。
+costOfGroup : ChildGroup -> Bound
+costOfGroup g = branchTrieCost (groupCallsOf g)
+
+-- ---------------------------------------------------------------
+-- 形状判定
+-- ---------------------------------------------------------------
+-- | 同一执行路径上的最多调用数（前缀可比链的最大长度）。
+export maxPathCalls : List Call -> Int
+maxPathCalls calls = maxPathCallFuel 64 calls
+
+-- | 内部：带 fuel 的路径调用数。
+maxPathCallFuel : Int -> List Call -> Int
+maxPathCallFuel fuel calls =
+  if fuel <= 0 then
+    1
+  else
+    length (filter isHereCall calls) + bestPathChild (fuel - 1) (groupByHead calls)
+
+-- | 内部：子分支里最长的路径调用数；`fuel` 保证递归组终止。
+bestPathChild : Int -> List ChildGroup -> Int
+bestPathChild fuel groups =
+  if fuel <= 0 then
+    0
+  else
+    case groups of
+      [] => 0
+      g :: rest =>
+        let
+          here = maxPathCallFuel (fuel - 1) (dropHeadOf (groupCallsOf g))
+          best = bestPathChild (fuel - 1) rest
+        in if here >= best then here else best
+
+-- | 内部：是否有 `n/2` 调用。
+hasHalf : List SizeChange -> Bool
+hasHalf [] = False
+hasHalf (c :: rest) =
+  case c of
+    ChangeHalf => True
+    _ => hasHalf rest
+
+-- | 内部：是否有累积器调用。
+hasAcc : List SizeChange -> Bool
+hasAcc [] = False
+hasAcc (c :: rest) =
+  case c of
+    ChangeAcc _ => True
+    _ => hasAcc rest
+
+-- | 内部：是否有证不出关系的调用。
+hasUnknown : List SizeChange -> Bool
+hasUnknown [] = False
+hasUnknown (c :: rest) =
+  case c of
+    ChangeUnknown => True
+    _ => hasUnknown rest
+
+-- | 内部：累积器单轮增长量。
+accGrowth : List SizeChange -> Maybe Size
+accGrowth [] = Nothing
+accGrowth (c :: rest) =
+  case c of
+    ChangeAcc g => Just g
+    _ => accGrowth rest
+
+-- | 内部：增长量是否为零（不增长的「累积器」不是累积器）。
+isZeroGrowth : Size -> Bool
+isZeroGrowth (SzConst 0) = True
+isZeroGrowth _ = False
+
+-- ---------------------------------------------------------------
+-- 求解
+-- ---------------------------------------------------------------
+-- | 解一条递归方程。
+export solve : Recurrence -> SolveResult
+solve rec =
+  if rec.recFlags.flagMutual then
+    GaveUp "mutual-recursion"
+  else if rec.recFlags.flagInLambda then
+    GaveUp "recursion-in-lambda"
+  else if not rec.recFlags.flagAdditive then
+    GaveUp "non-additive-metric"
+  else if rec.recFlags.flagTreeMetric then
+    GaveUp "tree-metric"
+  else if rec.recFlags.flagGrowing then
+    GaveUp "growing-arg"
+  else if not rec.recFlags.flagMonotone then
+    GaveUp "iter-non-monotone"
+  else
+    case rec.recCalls of
+      [] => Solved rec.recBase
+      calls =>
+        let
+          changes = map callChange calls
+        in if hasUnknown changes then GaveUp "unknown-size" else if hasHalf changes then solveDivide rec calls else if hasAcc changes then solveAccumulator rec calls else if maxPathCalls calls >= 2 then solveTree rec calls else solveChain rec calls
+
+-- | 内部：R1 / R2，单链 `a + C(n-k)` ⟹ `n·a`。
+solveChain : Recurrence -> List Call -> SolveResult
+solveChain rec calls = Solved (mul nBound (withCallCost rec.recBase calls))
+
+-- | 内部：R3 / R7。同路径 ≥2 个半分调用 ⟹ ⊤；单链 ⟹ `a·log n`。
+solveDivide : Recurrence -> List Call -> SolveResult
+solveDivide rec calls =
+  if maxPathCalls calls >= 2 then
+    GaveUp "balanced-divide"
+  else
+    Solved (mul (withCallCost rec.recBase calls) logBound)
+
+-- | 内部：R5 / R6。分割证据成立 ⟹ `n·a`；否则重叠 / 未知 ⟹ ⊤。
+solveTree : Recurrence -> List Call -> SolveResult
+solveTree rec calls =
+  if rec.recFlags.flagDisjoint then
+    Solved (mul nBound (withCallCost rec.recBase calls))
+  else
+    GaveUp "overlap-recursion"
+
+-- | 内部：R4。累积器总代价 `n·(a + n·g)`；增长量未知 ⟹ `accumulator-unbounded`。
+solveAccumulator : Recurrence -> List Call -> SolveResult
+solveAccumulator rec calls =
+  case accGrowth (map callChange calls) of
+    Nothing => GaveUp "accumulator-unbounded"
+    Just growth =>
+      if isZeroGrowth growth then
+        Solved (mul nBound (withCallCost rec.recBase calls))
+      else
+        case growth of
+          SzUnknown _ => GaveUp "accumulator-unbounded"
+          _ =>
+            let
+              base = withCallCost rec.recBase calls
+              g = sizeToBound growth
+            in Solved (mul nBound (sumBound base (mul nBound g)))
+
+-- | 内部：调用点的非递归代价并入每层代价 `a`。
+withCallCost : Bound -> List Call -> Bound
+withCallCost base calls = foldl sumBound base (map callCost calls)

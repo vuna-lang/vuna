@@ -8,6 +8,7 @@ name = "vuna-cost"
 vuna-base = "../base"
 vunac-base = "../compiler-base"
 vunac-frontend = "../vunac-frontend"
+vunac-elab = "../vunac-elab"
 vuna-plugin-kit = "../plugin-kit"
 vuna-json = "../json"
 
@@ -16,6 +17,7 @@ modules = [
   "Vuna.Cost",
   "Vuna.Cost.Bound",
   "Vuna.Cost.Size",
+  "Vuna.Cost.Solve",
   "Vuna.Cost.Plugin",
   "Vuna.Cost.Spec",
   "Vuna.Cost.Table",
