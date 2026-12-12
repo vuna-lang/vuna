@@ -196,8 +196,18 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+ensure_core_state() {
+  local out
+  out=$(nix build --no-link --print-out-paths "$ROOT#vuna-core-state" | tail -n 1)
+  [ -f "$out/CoreState.vuna" ] || die "找不到 .#vuna-core-state 产物: ${out:-<空>}"
+  mkdir -p "$ROOT/packages/vunac-driver/lib/Vunac/Builtin"
+  cp "$out/CoreState.vuna" "$ROOT/packages/vunac-driver/lib/Vunac/Builtin/CoreState.vuna"
+  chmod u+w "$ROOT/packages/vunac-driver/lib/Vunac/Builtin/CoreState.vuna"
+}
+
 COMPILER=$(resolve_compiler)
 log "compiler: $COMPILER"
+ensure_core_state
 
 if [ "$no_build" -eq 0 ]; then
   if [ "$all" -eq 1 ]; then

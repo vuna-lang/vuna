@@ -1,6 +1,6 @@
 -- | 编译器内建模块的接口视图（`Core` 的精化产物）。
 --
--- 产物常量在 [Vunac.Builtin.CoreState]（构建期生成），这里只负责解码与包级注入规则：
+-- 产物常量在 [Vunac.Builtin.CoreState]（构建期生成，不入库），这里只负责解码与包级注入规则：
 -- **正在编译的包自己导出 `Core` 时不注入**（编译 `packages/core` 与生成产物都走这条）。
 -- 解码失败视为编译器损坏：内建模块缺失会让加载直接报未知模块。
 module Vunac.Driver.BuiltinState where

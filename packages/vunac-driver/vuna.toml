@@ -17,7 +17,6 @@ vunac-native = "../vunac-native"
 
 [export]
 modules = [
-  "Vunac.Builtin.CoreState",
   "Vunac.Driver.BuiltinState",
   "Vunac.Driver.Cache",
   "Vunac.Driver.CheckPolicy",

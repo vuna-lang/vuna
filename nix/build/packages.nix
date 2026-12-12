@@ -151,10 +151,25 @@ let
     '';
   };
 
+  # 生成器自身的构建占位：`BuiltinArtifact` 静态 import 驱动，驱动又 import
+  # `Vunac.Builtin.CoreState`。生成器只编译 `packages/core`（`packageOwnsBuiltin` 为真），
+  # 不会读 payload，所以占位模块足以打破「生成器依赖自己的产物」这个环。
+  coreStateStub = pkgs.writeText "Vunac-Builtin-CoreState-stub.vuna" ''
+    module Vunac.Builtin.CoreState where
+
+    export coreStateCodec : String
+    coreStateCodec = "elab-unit 1"
+
+    export coreStateSrcDigest : String
+    coreStateSrcDigest = ""
+
+    export coreStatePayload : String
+    coreStatePayload = "@core-state-stub"
+  '';
+
   # Core 内建产物生成器：用**种子**编译器把 `packages/vunac/app/Debug/BuiltinArtifact.vuna`
-  # 编成独立二进制。二进制只装在 `$out/bin/vunac`，**不在 Nix 构建目录里运行**：
-  # 产物里的 iface 摘要与包根路径相关，必须在仓库根（`--pkg packages/core`）运行时才与
-  # 入库的 `CoreState.vuna` 一致。`checks.vuna-builtin-artifact` 在仓库根调用它。
+  # 编成独立二进制。二进制只装在 `$out/bin/vunac`；`vuna-core-state` 与 devShell /
+  # rotation 在仓库根布局里运行它生成真实产物。
   vuna-builtin-artifact = mkStage {
     name = "vuna-builtin-artifact-${version}";
     description = "generate Vunac.Builtin.CoreState from packages/core";
@@ -163,6 +178,9 @@ let
       mkdir -p "$out/bin"
       cp -r ${srcFor "vunac" pkgDeps.vunac}/packages packages
       chmod -R u+w .
+      mkdir -p packages/vunac-driver/lib/Vunac/Builtin
+      cp ${coreStateStub} packages/vunac-driver/lib/Vunac/Builtin/CoreState.vuna
+      chmod u+w packages/vunac-driver/lib/Vunac/Builtin/CoreState.vuna
       export VUNA_ELAB_FULL=1
       # 全新包状态：产物必须只由当前源码 + 当前编译器决定，不能吃上一次构建的接口缓存。
       export VUNA_PKG_STATE="$TMPDIR/state"
@@ -171,6 +189,32 @@ let
       cp "$TMPDIR/gen/bin/vunac" "$out/bin/vunac"
     '';
   };
+
+  # 真正的 `Vunac.Builtin.CoreState`：构建期从 `packages/core` 生成，不入库。
+  # 输入只有当前源码与种子编译器；产物路径里的逻辑名不携带构建根，可以安全放进 store。
+  vuna-core-state =
+    pkgs.runCommand "vuna-core-state-${version}"
+      {
+        meta.description = "generated Vunac.Builtin.CoreState from packages/core";
+      }
+      ''
+        mkdir -p "$out"
+        cp -r ${srcFor "core" pkgDeps.core}/packages packages
+        chmod -R u+w packages
+        export VUNA_ELAB_FULL=1
+        export VUNA_PKG_STATE="$TMPDIR/state"
+        mkdir -p "$VUNA_PKG_STATE"
+        ${vuna-builtin-artifact}/bin/vunac --pkg packages/core --out "$out/CoreState.vuna"
+      '';
+
+  # 把生成的 CoreState 装回被拷贝的包源码树：所有会编译 `vunac-driver` 的派生都要它。
+  installCoreState = ''
+    if [ -d packages/vunac-driver ]; then
+      mkdir -p packages/vunac-driver/lib/Vunac/Builtin
+      cp ${vuna-core-state}/CoreState.vuna packages/vunac-driver/lib/Vunac/Builtin/CoreState.vuna
+      chmod u+w packages/vunac-driver/lib/Vunac/Builtin/CoreState.vuna
+    fi
+  '';
 
   # native 后端的 IR 调试入口（`packages/vunac/app/Debug/NativeIr.vuna`）：只服务
   # 工具 / 排障（`vuna-dev ir dump --after native.*` 转发到这里），不发布、不进 bundle。
@@ -182,6 +226,7 @@ let
       mkdir -p "$out/bin"
       cp -r ${srcFor "vunac" pkgDeps.vunac}/packages packages
       chmod -R u+w .
+      ${installCoreState}
       export VUNA_ELAB_FULL=1
       export VUNA_PKG_STATE="$TMPDIR/state"
       mkdir -p "$VUNA_PKG_STATE"
@@ -218,6 +263,7 @@ let
         mkdir -p "$out"
         cp -r ${srcFor pkg deps}/packages packages
         chmod -R u+w packages
+        ${installCoreState}
           export VUNA_PKG_STATE="$TMPDIR/vuna-state"
         # 内建 `Core` 的身份切换后，旧接口缓存可能把 core 的类型按旧包身份复用；
         # 构建期强制全量精化，避免读到不兼容的接口。
@@ -291,6 +337,7 @@ let
         mkdir -p "$out/bin"
         cp -r ${srcFor pkg deps}/packages packages
         chmod -R u+w packages
+        ${installCoreState}
           mkdir -p "$TMPDIR/vuna-state"
         ${lib.concatMapStringsSep "\n" (
           s: ''cp -a --reflink=auto --no-preserve=mode ${s}/store/. "$TMPDIR/vuna-state/"''
@@ -515,6 +562,7 @@ let
     inherit
       pkgs
       vunac-native-seed
+      vuna-core-state
       ;
     vuna-cli = vuna-cli;
     vuna-dev = vuna-dev;
@@ -535,6 +583,7 @@ let
     mkdir -p "$out/bin"
     cp -r ${srcFor "native" pkgDeps.vunac}/packages packages
     chmod -R u+w packages
+    ${installCoreState}
     export VUNA_PKG_STATE="$TMPDIR/vuna-state"
     export VUNA_ELAB_FULL=1
     mkdir -p "$VUNA_PKG_STATE"
@@ -643,6 +692,7 @@ let
         cp -r ${srcRoot} repo
         cd repo
         chmod -R u+w .
+        ${installCoreState}
         export VUNA_BASE="$PWD/packages/base"
         export VUNA_CHROMIUM="$(ls -d ${pkgs.playwright-driver.browsers-chromium}/chromium-*/chrome-linux64/chrome)"
         export TMPDIR="$PWD/.tmp"
@@ -704,6 +754,7 @@ let
         cp -r ${srcRoot} repo
         cd repo
         chmod -R u+w .
+        ${installCoreState}
         export TMPDIR="$PWD/.tmp"
         mkdir -p "$TMPDIR"
         bash nix/tools/backend-check.sh --compiler native --scope all --jobs 8
@@ -730,6 +781,7 @@ let
       vuna-target-wasm
       # `devShells.check` 的两个调试入口：每个 check job 都要用，不预热就各自重编一次。
       vuna-builtin-artifact
+      vuna-core-state
       vuna-native-ir
       # `devShells.check` 用它的 store 做 suite 预热（VUNA_PKG_STATE_SEED）。
       libPkgs.vunac
@@ -751,6 +803,7 @@ in
     vuna-test
     vuna-dev
     vuna-builtin-artifact
+    vuna-core-state
     vuna-native-ir
     vuna-target-wasm
     vunac-seed
