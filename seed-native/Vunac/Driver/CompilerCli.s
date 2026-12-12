@@ -10296,9 +10296,9 @@ vuna_Vunac_x46_Driver_x46_CompilerCli_x46_removedFlag_lam502:
   mov qword ptr [rbp-32], rax
   mov rax, rsi
   mov qword ptr [rbp-48], rdx
-  lea rax, [rip + vuna_static_vuna_gv_Vunac_x46_Driver_x46_CliSupport_x46_removedFlagHint_1]
+  lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Plugin_x46_RemovedFlags_x46_removedFlagHint_1]
   mov rdi, [rbp-32]
-  call vuna_Vunac_x46_Driver_x46_CliSupport_x46_removedFlagHint
+  call vuna_Vuna_x46_Plugin_x46_RemovedFlags_x46_removedFlagHint
   mov qword ptr [rbp-72], rax
   mov rdx, rax
   mov rbx, [rdx]
