@@ -105,6 +105,7 @@ Vunac/Driver/CliSupport.s
 Vunac/Driver/Compile.s
 Vunac/Driver/Compile/BuildMeta.s
 Vunac/Driver/Compile/IfaceStore.s
+Vunac/Driver/Compile/IrStore.s
 Vunac/Driver/Compile/Scan.s
 Vunac/Driver/Compile/Semantics.s
 Vunac/Driver/CompilerCli.s
