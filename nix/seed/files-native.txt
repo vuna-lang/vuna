@@ -82,6 +82,7 @@ Vunac/Base/ErrorCatalog/LexParse.s
 Vunac/Base/ErrorCatalog/Load.s
 Vunac/Base/ErrorCatalog/Package.s
 Vunac/Base/ErrorCatalog/Resolve.s
+Vunac/Base/ErrorCatalog/Tool.s
 Vunac/Base/ErrorCatalog/Usage.s
 Vunac/Base/GitIgnore.s
 Vunac/Base/Hash.s
