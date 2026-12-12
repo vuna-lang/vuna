@@ -3,6 +3,51 @@
 .p2align 3
 .Lnat_max:
 .quad 0x7fffffffffffffff
+.Llit_0:
+  .quad 36
+  .ascii "Vunac.Frontend.AstWeight.patWeightF\000"
+.Llit_1:
+  .quad 40
+  .ascii "Vunac.Frontend.AstWeight.patWeightListF\000"
+.Llit_2:
+  .quad 42
+  .ascii "Vunac.Frontend.AstWeight.patWeightFieldsF\000"
+.Llit_3:
+  .quad 37
+  .ascii "Vunac.Frontend.AstWeight.exprWeightF\000"
+.Llit_4:
+  .quad 41
+  .ascii "Vunac.Frontend.AstWeight.exprWeightListF\000"
+.Llit_5:
+  .quad 41
+  .ascii "Vunac.Frontend.AstWeight.bindingWeightsF\000"
+.Llit_6:
+  .quad 40
+  .ascii "Vunac.Frontend.AstWeight.bindingWeightF\000"
+.Llit_7:
+  .quad 38
+  .ascii "Vunac.Frontend.AstWeight.exprWeightsF\000"
+.Llit_8:
+  .quad 40
+  .ascii "Vunac.Frontend.AstWeight.clauseWeightsF\000"
+.Llit_9:
+  .quad 37
+  .ascii "Vunac.Frontend.AstWeight.altWeightsF\000"
+.Llit_10:
+  .quad 43
+  .ascii "Vunac.Frontend.AstWeight.exprWeightFieldsF\000"
+.Llit_11:
+  .quad 39
+  .ascii "Vunac.Frontend.AstWeight.doStmtWeightF\000"
+.Llit_12:
+  .quad 42
+  .ascii "Vunac.Frontend.AstWeight.oneDoStmtWeightF\000"
+.Llit_13:
+  .quad 39
+  .ascii "Vunac.Frontend.AstWeight.interpWeightF\000"
+.Llit_14:
+  .quad 42
+  .ascii "Vunac.Frontend.AstWeight.oneInterpWeightF\000"
 .section .text
 .globl vuna_Vunac_x46_Frontend_x46_AstWeight_x46_weightCap
 vuna_Vunac_x46_Frontend_x46_AstWeight_x46_weightCap:
@@ -175,7 +220,12 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_patWeightF:
   pop rbx
   jmp rt_add
   .L15:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_0]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L16:
   .L14:
   .L12:
@@ -192,14 +242,15 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_patWeightF:
 .globl vuna_Vunac_x46_Frontend_x46_AstWeight_x46_patWeightListF
 vuna_Vunac_x46_Frontend_x46_AstWeight_x46_patWeightListF:
   push rbx
-  sub rsp, 8
+  push r12
   push rbp
   mov rbp, rsp
   sub rsp, 112
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-112], 0
+  mov qword ptr [rbp-40], 0
   mov qword ptr [rbp-16], 0
-  mov rbx, rdi
+  mov r12, rdi
   mov qword ptr [rbp-24], rsi
   .L17:
   mov rax, [rbp-24]
@@ -207,8 +258,8 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_patWeightListF:
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L18
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
@@ -216,12 +267,12 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_patWeightListF:
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
-  test rbx, rbx
+  test r12, r12
   jg .L20
   mov rax, 1
   jmp .L21
   .L20:
-  mov rax, rbx
+  mov rax, r12
   sub rax, 1
   mov qword ptr [rbp-64], rax
   mov rax, [rbp-48]
@@ -232,7 +283,7 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_patWeightListF:
   mov qword ptr [rbp-72], 0
   call vuna_Vunac_x46_Frontend_x46_AstWeight_x46_patWeightF
   mov qword ptr [rbp-80], rax
-  mov rax, rbx
+  mov rax, r12
   sub rax, 1
   mov qword ptr [rbp-88], rax
   mov rax, [rbp-56]
@@ -248,37 +299,43 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_patWeightListF:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   jmp rt_add
   .L21:
   jmp .L19
   .L18:
-  cmp qword ptr [rbp-40], 0
+  test rbx, rbx
   jne .L22
   .L18x:
   mov rax, 0
   jmp .L23
   .L22:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_1]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L23:
   .L19:
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWeight_x46_patWeightFieldsF
 vuna_Vunac_x46_Frontend_x46_AstWeight_x46_patWeightFieldsF:
   push rbx
-  sub rsp, 8
+  push r12
   push rbp
   mov rbp, rsp
   sub rsp, 112
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-112], 0
+  mov qword ptr [rbp-40], 0
   mov qword ptr [rbp-16], 0
-  mov rbx, rdi
+  mov r12, rdi
   mov qword ptr [rbp-24], rsi
   .L24:
   mov rax, [rbp-24]
@@ -286,8 +343,8 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_patWeightFieldsF:
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L25
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
@@ -295,12 +352,12 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_patWeightFieldsF:
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
-  test rbx, rbx
+  test r12, r12
   jg .L27
   mov rax, 1
   jmp .L28
   .L27:
-  mov rax, rbx
+  mov rax, r12
   sub rax, 1
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-48]
@@ -312,7 +369,7 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_patWeightFieldsF:
   mov qword ptr [rbp-72], 0
   call vuna_Vunac_x46_Frontend_x46_AstWeight_x46_patWeightF
   mov qword ptr [rbp-80], rax
-  mov rax, rbx
+  mov rax, r12
   sub rax, 1
   mov qword ptr [rbp-88], rax
   mov rax, [rbp-56]
@@ -328,24 +385,29 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_patWeightFieldsF:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   jmp rt_add
   .L28:
   jmp .L26
   .L25:
-  cmp qword ptr [rbp-40], 0
+  test rbx, rbx
   jne .L29
   .L25x:
   mov rax, 0
   jmp .L30
   .L29:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_2]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L30:
   .L26:
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWeight_x46_patWeight
@@ -905,7 +967,12 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_exprWeightF:
   pop rbx
   jmp rt_add
   .L63:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_3]
+  add rdi, 8
+  mov rsi, r12
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L64:
   .L62:
   .L60:
@@ -930,14 +997,15 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_exprWeightF:
 .globl vuna_Vunac_x46_Frontend_x46_AstWeight_x46_exprWeightListF
 vuna_Vunac_x46_Frontend_x46_AstWeight_x46_exprWeightListF:
   push rbx
-  sub rsp, 8
+  push r12
   push rbp
   mov rbp, rsp
   sub rsp, 112
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-112], 0
+  mov qword ptr [rbp-40], 0
   mov qword ptr [rbp-16], 0
-  mov rbx, rdi
+  mov r12, rdi
   mov qword ptr [rbp-24], rsi
   .L65:
   mov rax, [rbp-24]
@@ -945,8 +1013,8 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_exprWeightListF:
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L66
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
@@ -954,12 +1022,12 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_exprWeightListF:
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
-  test rbx, rbx
+  test r12, r12
   jg .L68
   mov rax, 1
   jmp .L69
   .L68:
-  mov rax, rbx
+  mov rax, r12
   sub rax, 1
   mov qword ptr [rbp-64], rax
   mov rax, [rbp-48]
@@ -970,7 +1038,7 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_exprWeightListF:
   mov qword ptr [rbp-72], 0
   call vuna_Vunac_x46_Frontend_x46_AstWeight_x46_exprWeightF
   mov qword ptr [rbp-80], rax
-  mov rax, rbx
+  mov rax, r12
   sub rax, 1
   mov qword ptr [rbp-88], rax
   mov rax, [rbp-56]
@@ -986,37 +1054,43 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_exprWeightListF:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   jmp rt_add
   .L69:
   jmp .L67
   .L66:
-  cmp qword ptr [rbp-40], 0
+  test rbx, rbx
   jne .L70
   .L66x:
   mov rax, 0
   jmp .L71
   .L70:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_4]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L71:
   .L67:
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWeight_x46_bindingWeightsF
 vuna_Vunac_x46_Frontend_x46_AstWeight_x46_bindingWeightsF:
   push rbx
-  sub rsp, 8
+  push r12
   push rbp
   mov rbp, rsp
   sub rsp, 112
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-112], 0
+  mov qword ptr [rbp-40], 0
   mov qword ptr [rbp-16], 0
-  mov rbx, rdi
+  mov r12, rdi
   mov qword ptr [rbp-24], rsi
   .L72:
   mov rax, [rbp-24]
@@ -1024,8 +1098,8 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_bindingWeightsF:
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L73
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
@@ -1033,12 +1107,12 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_bindingWeightsF:
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
-  test rbx, rbx
+  test r12, r12
   jg .L75
   mov rax, 1
   jmp .L76
   .L75:
-  mov rax, rbx
+  mov rax, r12
   sub rax, 1
   mov qword ptr [rbp-64], rax
   mov rax, [rbp-48]
@@ -1049,7 +1123,7 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_bindingWeightsF:
   mov qword ptr [rbp-72], 0
   call vuna_Vunac_x46_Frontend_x46_AstWeight_x46_bindingWeightF
   mov qword ptr [rbp-80], rax
-  mov rax, rbx
+  mov rax, r12
   sub rax, 1
   mov qword ptr [rbp-88], rax
   mov rax, [rbp-56]
@@ -1065,35 +1139,44 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_bindingWeightsF:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   jmp rt_add
   .L76:
   jmp .L74
   .L73:
-  cmp qword ptr [rbp-40], 0
+  test rbx, rbx
   jne .L77
   .L73x:
   mov rax, 0
   jmp .L78
   .L77:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_5]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L78:
   .L74:
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWeight_x46_bindingWeightF
 vuna_Vunac_x46_Frontend_x46_AstWeight_x46_bindingWeightF:
   push rbx
+  push r12
+  push r13
   sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 320
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-320], 0
+  mov qword ptr [rbp-168], 0
+  mov qword ptr [rbp-80], 0
   mov qword ptr [rbp-64], 0
   mov qword ptr [rbp-16], 0
   mov rbx, rdi
@@ -1121,8 +1204,8 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_bindingWeightF:
   mov qword ptr [rbp-72], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-80], rax
-  cmp qword ptr [rbp-80], 0
+  mov r13, rax
+  test r13, r13
   jne .L82
   mov rdx, [rbp-72]
   mov qword ptr [rbp-72], 0
@@ -1140,7 +1223,7 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_bindingWeightF:
   call vuna_Vunac_x46_Frontend_x46_AstWeight_x46_exprWeightF
   jmp .L83
   .L82:
-  cmp qword ptr [rbp-80], 1
+  cmp r13, 1
   jne .L84
   .L82x:
   mov rdx, [rbp-72]
@@ -1166,7 +1249,12 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_bindingWeightF:
   call rt_add
   jmp .L85
   .L84:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_6]
+  add rdi, 8
+  mov rsi, r13
+  mov rdx, [rbp-72]
+  mov qword ptr [rbp-72], 0
+  call rt_trap_case
   .L85:
   .L83:
   mov qword ptr [rbp-152], rax
@@ -1175,8 +1263,8 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_bindingWeightF:
   mov qword ptr [rbp-160], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-168], rax
-  cmp qword ptr [rbp-168], 1
+  mov r12, rax
+  cmp r12, 1
   jne .L86
   mov rdx, [rbp-160]
   mov qword ptr [rbp-160], 0
@@ -1218,13 +1306,18 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_bindingWeightF:
   call rt_add
   jmp .L87
   .L86:
-  cmp qword ptr [rbp-168], 0
+  test r12, r12
   jne .L88
   .L86x:
   mov rax, 0
   jmp .L89
   .L88:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_6]
+  add rdi, 8
+  mov rsi, r12
+  mov rdx, [rbp-160]
+  mov qword ptr [rbp-160], 0
+  call rt_trap_case
   .L89:
   .L87:
   mov qword ptr [rbp-248], rax
@@ -1260,25 +1353,30 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_bindingWeightF:
   mov rsp, rbp
   pop rbp
   add rsp, 8
+  pop r13
+  pop r12
   pop rbx
   jmp rt_add
   .L81:
   mov rsp, rbp
   pop rbp
   add rsp, 8
+  pop r13
+  pop r12
   pop rbx
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWeight_x46_exprWeightsF
 vuna_Vunac_x46_Frontend_x46_AstWeight_x46_exprWeightsF:
   push rbx
-  sub rsp, 8
+  push r12
   push rbp
   mov rbp, rsp
   sub rsp, 112
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-112], 0
+  mov qword ptr [rbp-40], 0
   mov qword ptr [rbp-16], 0
-  mov rbx, rdi
+  mov r12, rdi
   mov qword ptr [rbp-24], rsi
   .L90:
   mov rax, [rbp-24]
@@ -1286,8 +1384,8 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_exprWeightsF:
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L91
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
@@ -1295,12 +1393,12 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_exprWeightsF:
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
-  test rbx, rbx
+  test r12, r12
   jg .L93
   mov rax, 1
   jmp .L94
   .L93:
-  mov rax, rbx
+  mov rax, r12
   sub rax, 1
   mov qword ptr [rbp-64], rax
   mov rax, [rbp-48]
@@ -1311,7 +1409,7 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_exprWeightsF:
   mov qword ptr [rbp-72], 0
   call vuna_Vunac_x46_Frontend_x46_AstWeight_x46_exprWeightF
   mov qword ptr [rbp-80], rax
-  mov rax, rbx
+  mov rax, r12
   sub rax, 1
   mov qword ptr [rbp-88], rax
   mov rax, [rbp-56]
@@ -1327,35 +1425,41 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_exprWeightsF:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   jmp rt_add
   .L94:
   jmp .L92
   .L91:
-  cmp qword ptr [rbp-40], 0
+  test rbx, rbx
   jne .L95
   .L91x:
   mov rax, 0
   jmp .L96
   .L95:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_7]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L96:
   .L92:
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWeight_x46_clauseWeightsF
 vuna_Vunac_x46_Frontend_x46_AstWeight_x46_clauseWeightsF:
   push rbx
-  sub rsp, 8
+  push r12
   push rbp
   mov rbp, rsp
   sub rsp, 176
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-176], 0
+  mov qword ptr [rbp-40], 0
   mov qword ptr [rbp-16], 0
   mov rbx, rdi
   mov qword ptr [rbp-24], rsi
@@ -1365,8 +1469,8 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_clauseWeightsF:
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 1
+  mov r12, rax
+  cmp r12, 1
   jne .L98
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
@@ -1435,35 +1539,41 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_clauseWeightsF:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   jmp rt_add
   .L101:
   jmp .L99
   .L98:
-  cmp qword ptr [rbp-40], 0
+  test r12, r12
   jne .L102
   .L98x:
   mov rax, 0
   jmp .L103
   .L102:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_8]
+  add rdi, 8
+  mov rsi, r12
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L103:
   .L99:
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWeight_x46_altWeightsF
 vuna_Vunac_x46_Frontend_x46_AstWeight_x46_altWeightsF:
   push rbx
-  sub rsp, 8
+  push r12
   push rbp
   mov rbp, rsp
   sub rsp, 176
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-176], 0
+  mov qword ptr [rbp-40], 0
   mov qword ptr [rbp-16], 0
   mov rbx, rdi
   mov qword ptr [rbp-24], rsi
@@ -1473,8 +1583,8 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_altWeightsF:
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 1
+  mov r12, rax
+  cmp r12, 1
   jne .L105
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
@@ -1543,37 +1653,43 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_altWeightsF:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   jmp rt_add
   .L108:
   jmp .L106
   .L105:
-  cmp qword ptr [rbp-40], 0
+  test r12, r12
   jne .L109
   .L105x:
   mov rax, 0
   jmp .L110
   .L109:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_9]
+  add rdi, 8
+  mov rsi, r12
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L110:
   .L106:
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWeight_x46_exprWeightFieldsF
 vuna_Vunac_x46_Frontend_x46_AstWeight_x46_exprWeightFieldsF:
   push rbx
-  sub rsp, 8
+  push r12
   push rbp
   mov rbp, rsp
   sub rsp, 112
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-112], 0
+  mov qword ptr [rbp-40], 0
   mov qword ptr [rbp-16], 0
-  mov rbx, rdi
+  mov r12, rdi
   mov qword ptr [rbp-24], rsi
   .L111:
   mov rax, [rbp-24]
@@ -1581,8 +1697,8 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_exprWeightFieldsF:
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L112
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
@@ -1590,12 +1706,12 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_exprWeightFieldsF:
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
-  test rbx, rbx
+  test r12, r12
   jg .L114
   mov rax, 1
   jmp .L115
   .L114:
-  mov rax, rbx
+  mov rax, r12
   sub rax, 1
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-48]
@@ -1607,7 +1723,7 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_exprWeightFieldsF:
   mov qword ptr [rbp-72], 0
   call vuna_Vunac_x46_Frontend_x46_AstWeight_x46_exprWeightF
   mov qword ptr [rbp-80], rax
-  mov rax, rbx
+  mov rax, r12
   sub rax, 1
   mov qword ptr [rbp-88], rax
   mov rax, [rbp-56]
@@ -1623,37 +1739,43 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_exprWeightFieldsF:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   jmp rt_add
   .L115:
   jmp .L113
   .L112:
-  cmp qword ptr [rbp-40], 0
+  test rbx, rbx
   jne .L116
   .L112x:
   mov rax, 0
   jmp .L117
   .L116:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_10]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L117:
   .L113:
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWeight_x46_doStmtWeightF
 vuna_Vunac_x46_Frontend_x46_AstWeight_x46_doStmtWeightF:
   push rbx
-  sub rsp, 8
+  push r12
   push rbp
   mov rbp, rsp
   sub rsp, 112
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-112], 0
+  mov qword ptr [rbp-40], 0
   mov qword ptr [rbp-16], 0
-  mov rbx, rdi
+  mov r12, rdi
   mov qword ptr [rbp-24], rsi
   .L118:
   mov rax, [rbp-24]
@@ -1661,8 +1783,8 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_doStmtWeightF:
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L119
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
@@ -1670,12 +1792,12 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_doStmtWeightF:
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
-  test rbx, rbx
+  test r12, r12
   jg .L121
   mov rax, 1
   jmp .L122
   .L121:
-  mov rax, rbx
+  mov rax, r12
   sub rax, 1
   mov qword ptr [rbp-64], rax
   mov rax, [rbp-48]
@@ -1686,7 +1808,7 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_doStmtWeightF:
   mov qword ptr [rbp-72], 0
   call vuna_Vunac_x46_Frontend_x46_AstWeight_x46_oneDoStmtWeightF
   mov qword ptr [rbp-80], rax
-  mov rax, rbx
+  mov rax, r12
   sub rax, 1
   mov qword ptr [rbp-88], rax
   mov rax, [rbp-56]
@@ -1702,24 +1824,29 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_doStmtWeightF:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   jmp rt_add
   .L122:
   jmp .L120
   .L119:
-  cmp qword ptr [rbp-40], 0
+  test rbx, rbx
   jne .L123
   .L119x:
   mov rax, 0
   jmp .L124
   .L123:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_11]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L124:
   .L120:
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWeight_x46_oneDoStmtWeightF
@@ -1869,7 +1996,12 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_oneDoStmtWeightF:
   .L137:
   jmp .L135
   .L134:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_12]
+  add rdi, 8
+  mov rsi, r12
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L135:
   .L131:
   .L127:
@@ -1881,14 +2013,15 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_oneDoStmtWeightF:
 .globl vuna_Vunac_x46_Frontend_x46_AstWeight_x46_interpWeightF
 vuna_Vunac_x46_Frontend_x46_AstWeight_x46_interpWeightF:
   push rbx
-  sub rsp, 8
+  push r12
   push rbp
   mov rbp, rsp
   sub rsp, 112
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-112], 0
+  mov qword ptr [rbp-40], 0
   mov qword ptr [rbp-16], 0
-  mov rbx, rdi
+  mov r12, rdi
   mov qword ptr [rbp-24], rsi
   .L138:
   mov rax, [rbp-24]
@@ -1896,8 +2029,8 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_interpWeightF:
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L139
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
@@ -1905,12 +2038,12 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_interpWeightF:
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
-  test rbx, rbx
+  test r12, r12
   jg .L141
   mov rax, 1
   jmp .L142
   .L141:
-  mov rax, rbx
+  mov rax, r12
   sub rax, 1
   mov qword ptr [rbp-64], rax
   mov rax, [rbp-48]
@@ -1921,7 +2054,7 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_interpWeightF:
   mov qword ptr [rbp-72], 0
   call vuna_Vunac_x46_Frontend_x46_AstWeight_x46_oneInterpWeightF
   mov qword ptr [rbp-80], rax
-  mov rax, rbx
+  mov rax, r12
   sub rax, 1
   mov qword ptr [rbp-88], rax
   mov rax, [rbp-56]
@@ -1937,34 +2070,42 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_interpWeightF:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   jmp rt_add
   .L142:
   jmp .L140
   .L139:
-  cmp qword ptr [rbp-40], 0
+  test rbx, rbx
   jne .L143
   .L139x:
   mov rax, 0
   jmp .L144
   .L143:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_13]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L144:
   .L140:
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWeight_x46_oneInterpWeightF
 vuna_Vunac_x46_Frontend_x46_AstWeight_x46_oneInterpWeightF:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 96
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-96], 0
   mov qword ptr [rbp-88], 0
+  mov qword ptr [rbp-40], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .L145:
@@ -1973,8 +2114,8 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_oneInterpWeightF:
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L146
   mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
@@ -2003,11 +2144,13 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_oneInterpWeightF:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp rt_add
   .L149:
   jmp .L147
   .L146:
-  cmp qword ptr [rbp-40], 0
+  test rbx, rbx
   jne .L150
   .L146x:
   mov rdx, [rbp-32]
@@ -2016,11 +2159,18 @@ vuna_Vunac_x46_Frontend_x46_AstWeight_x46_oneInterpWeightF:
   mov rax, 1
   jmp .L151
   .L150:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_14]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L151:
   .L147:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Frontend_x46_AstWeight_x46_exprWeight
 vuna_Vunac_x46_Frontend_x46_AstWeight_x46_exprWeight:

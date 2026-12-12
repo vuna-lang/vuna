@@ -3,6 +3,12 @@
 .p2align 3
 .Lnat_max:
 .quad 0x7fffffffffffffff
+.Llit_0:
+  .quad 28
+  .ascii "Base.Data.Tuple.Ops.firstOf\000"
+.Llit_1:
+  .quad 29
+  .ascii "Base.Data.Tuple.Ops.secondOf\000"
 .section .text
 .globl vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
 vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf:

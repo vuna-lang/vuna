@@ -4,35 +4,47 @@
 .Lnat_max:
 .quad 0x7fffffffffffffff
 .Llit_0:
-  .quad 1
-  .ascii "H"
+  .quad 41
+  .ascii "Vunac.Base.Diagnostic.Dedupe.severityTag\000"
 .Llit_1:
   .quad 1
-  .ascii "N"
+  .ascii "H"
 .Llit_2:
   .quad 1
-  .ascii "W"
+  .ascii "N"
 .Llit_3:
   .quad 1
-  .ascii "E"
+  .ascii "W"
 .Llit_4:
   .quad 1
-  .ascii ":"
+  .ascii "E"
 .Llit_5:
-  .quad 2
-  .ascii "1:"
-.Llit_6:
   .quad 1
-  .ascii ","
+  .ascii ":"
+.Llit_6:
+  .quad 38
+  .ascii "Vunac.Base.Diagnostic.Dedupe.spanPart\000"
 .Llit_7:
   .quad 2
-  .ascii "0,"
+  .ascii "1:"
 .Llit_8:
+  .quad 1
+  .ascii ","
+.Llit_9:
+  .quad 2
+  .ascii "0,"
+.Llit_10:
+  .quad 38
+  .ascii "Vunac.Base.Diagnostic.Dedupe.spansKey\000"
+.Llit_11:
   .quad 0
   .ascii ""
-.Llit_9:
+.Llit_12:
   .quad 1
   .ascii "|"
+.Llit_13:
+  .quad 38
+  .ascii "Vunac.Base.Diagnostic.Dedupe.dedupeGo\000"
 .section .text
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_severityTag
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_severityTag:
@@ -44,32 +56,38 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_severityTag:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   .L0:
-  mov rdx, [rbp-16]
+  mov rax, [rbp-16]
+  mov qword ptr [rbp-24], rax
+  mov rdx, rax
   mov rbx, [rdx]
   cmp rbx, 3
   jne .L1
-  lea rax, [rip + .Llit_0]
+  lea rax, [rip + .Llit_1]
   jmp .L2
   .L1:
   cmp rbx, 2
   jne .L3
   .L1x:
-  lea rax, [rip + .Llit_1]
+  lea rax, [rip + .Llit_2]
   jmp .L4
   .L3:
   cmp rbx, 1
   jne .L5
   .L3x:
-  lea rax, [rip + .Llit_2]
+  lea rax, [rip + .Llit_3]
   jmp .L6
   .L5:
   test rbx, rbx
   jne .L7
   .L5x:
-  lea rax, [rip + .Llit_3]
+  lea rax, [rip + .Llit_4]
   jmp .L8
   .L7:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_0]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-24]
+  call rt_trap_case
   .L8:
   .L6:
   .L4:
@@ -93,7 +111,7 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_tagPart:
   mov rdi, rax
   call rt_str_from_int
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + .Llit_4]
+  lea rax, [rip + .Llit_5]
   mov rsi, rax
   mov rdi, [rbp-32]
   call rt_str_concat
@@ -107,6 +125,8 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_tagPart:
   ret
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_spanPart
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_spanPart:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -117,13 +137,13 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_spanPart:
   mov qword ptr [rbp-24], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-32], rax
-  cmp qword ptr [rbp-32], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L11
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov qword ptr [rbp-40], rax
-  lea rax, [rip + .Llit_5]
+  lea rax, [rip + .Llit_7]
   mov qword ptr [rbp-48], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-56], rax
@@ -136,7 +156,7 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_spanPart:
   mov rdi, [rbp-48]
   call rt_str_concat
   mov qword ptr [rbp-48], rax
-  lea rax, [rip + .Llit_4]
+  lea rax, [rip + .Llit_5]
   mov rsi, rax
   mov rdi, [rbp-48]
   call rt_str_concat
@@ -152,7 +172,7 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_spanPart:
   mov rdi, [rbp-48]
   call rt_str_concat
   mov qword ptr [rbp-48], rax
-  lea rax, [rip + .Llit_4]
+  lea rax, [rip + .Llit_5]
   mov rsi, rax
   mov rdi, [rbp-48]
   call rt_str_concat
@@ -168,7 +188,7 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_spanPart:
   mov rdi, [rbp-48]
   call rt_str_concat
   mov qword ptr [rbp-48], rax
-  lea rax, [rip + .Llit_4]
+  lea rax, [rip + .Llit_5]
   mov rsi, rax
   mov rdi, [rbp-48]
   call rt_str_concat
@@ -184,31 +204,40 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_spanPart:
   mov rdi, [rbp-48]
   call rt_str_concat
   mov qword ptr [rbp-48], rax
-  lea rax, [rip + .Llit_6]
+  lea rax, [rip + .Llit_8]
   mov rsi, rax
   mov rdi, [rbp-48]
   call rt_str_concat
   mov qword ptr [rbp-48], rax
   jmp .L12
   .L11:
-  cmp qword ptr [rbp-32], 0
+  test rbx, rbx
   jne .L13
   .L11x:
-  lea rax, [rip + .Llit_7]
+  lea rax, [rip + .Llit_9]
   jmp .L14
   .L13:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_6]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-24]
+  call rt_trap_case
   .L14:
   .L12:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_spansKey
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_spansKey:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 80
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-32], 0
   mov qword ptr [rbp-16], rdi
   .L15:
   mov rax, [rbp-16]
@@ -216,8 +245,8 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_spansKey:
   mov qword ptr [rbp-24], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-32], rax
-  cmp qword ptr [rbp-32], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L16
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
@@ -245,19 +274,28 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_spansKey:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp rt_str_concat
   .L16:
-  cmp qword ptr [rbp-32], 0
+  test rbx, rbx
   jne .L18
   .L16x:
-  lea rax, [rip + .Llit_8]
+  lea rax, [rip + .Llit_11]
   jmp .L19
   .L18:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_10]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-24]
+  mov qword ptr [rbp-24], 0
+  call rt_trap_case
   .L19:
   .L17:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_diagKey
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_diagKey:
@@ -275,7 +313,7 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_diagKey:
   mov rdi, rax
   call vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_severityTag
   mov qword ptr [rbp-40], rax
-  lea rax, [rip + .Llit_9]
+  lea rax, [rip + .Llit_12]
   mov rsi, rax
   mov rdi, [rbp-40]
   call rt_str_concat
@@ -291,7 +329,7 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_diagKey:
   mov rdi, [rbp-40]
   call rt_str_concat
   mov qword ptr [rbp-40], rax
-  lea rax, [rip + .Llit_9]
+  lea rax, [rip + .Llit_12]
   mov rsi, rax
   mov rdi, [rbp-40]
   call rt_str_concat
@@ -307,7 +345,7 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_diagKey:
   mov rdi, [rbp-40]
   call rt_str_concat
   mov qword ptr [rbp-40], rax
-  lea rax, [rip + .Llit_9]
+  lea rax, [rip + .Llit_12]
   mov rsi, rax
   mov rdi, [rbp-40]
   call rt_str_concat
@@ -358,7 +396,7 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_dedupeGo:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, rax
   mov rdx, [rbp-24]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9312
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9336
   mov qword ptr [rbp-80], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -396,7 +434,7 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_dedupeGo:
   mov rsi, [rbp-112]
   mov rdx, [rbp-120]
   mov rcx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9322
+  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9346
   mov qword ptr [rbp-24], rax
   mov rax, [rbp-56]
   mov qword ptr [rbp-136], rax
@@ -414,7 +452,12 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_dedupeGo:
   mov qword ptr [rbp-32], rdx
   jmp .L21
   .L26:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_13]
+  add rdi, 8
+  mov rsi, [rbp-88]
+  mov rdx, [rbp-80]
+  mov qword ptr [rbp-80], 0
+  call rt_trap_case
   .L27:
   .L25:
   jmp .L23
@@ -427,7 +470,12 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_dedupeGo:
   pop rbp
   jmp vuna_Base_x46_Data_x46_List_x46_reverse
   .L28:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_13]
+  add rdi, 8
+  mov rsi, [rbp-48]
+  mov rdx, [rbp-40]
+  mov qword ptr [rbp-40], 0
+  call rt_trap_case
   .L29:
   .L23:
   mov rsp, rbp
@@ -449,7 +497,7 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Dedupe_x46_dedupeWarnings:
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-32]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9294
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9318
   mov qword ptr [rbp-48], rax
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-56], rax

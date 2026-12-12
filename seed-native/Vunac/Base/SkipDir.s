@@ -4,47 +4,56 @@
 .Lnat_max:
 .quad 0x7fffffffffffffff
 .Llit_0:
+  .quad 31
+  .ascii "Vunac.Base.SkipDir.skipDirName\000"
+.Llit_1:
   .quad 5
   .ascii "cases"
-.Llit_1:
-  .quad 6
-  .ascii "corpus"
 .Llit_2:
   .quad 6
-  .ascii "result"
+  .ascii "corpus"
 .Llit_3:
+  .quad 6
+  .ascii "result"
+.Llit_4:
   .quad 4
   .ascii "seed"
-.Llit_4:
+.Llit_5:
   .quad 8
   .ascii "_scratch"
-.Llit_5:
+.Llit_6:
   .quad 12
   .ascii ".dsh-plugins"
-.Llit_6:
+.Llit_7:
   .quad 7
   .ascii ".vscode"
-.Llit_7:
+.Llit_8:
   .quad 12
   .ascii "node_modules"
-.Llit_8:
+.Llit_9:
   .quad 7
   .ascii ".direnv"
-.Llit_9:
+.Llit_10:
   .quad 11
   .ascii ".vuna-build"
-.Llit_10:
+.Llit_11:
   .quad 5
   .ascii ".vuna"
-.Llit_11:
+.Llit_12:
   .quad 7
   .ascii ".output"
-.Llit_12:
+.Llit_13:
   .quad 6
   .ascii ".local"
-.Llit_13:
+.Llit_14:
   .quad 4
   .ascii ".git"
+.Llit_15:
+  .quad 32
+  .ascii "Vunac.Base.SkipDir.skipDirRoles\000"
+.Llit_16:
+  .quad 31
+  .ascii "Vunac.Base.SkipDir.skipDirInGo\000"
 .section .text
 .globl vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirName
 vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirName:
@@ -56,92 +65,98 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirName:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   .L0:
-  mov rdx, [rbp-16]
+  mov rax, [rbp-16]
+  mov qword ptr [rbp-24], rax
+  mov rdx, rax
   mov rbx, [rdx]
   cmp rbx, 13
   jne .L1
-  lea rax, [rip + .Llit_0]
+  lea rax, [rip + .Llit_1]
   jmp .L2
   .L1:
   cmp rbx, 12
   jne .L3
   .L1x:
-  lea rax, [rip + .Llit_1]
+  lea rax, [rip + .Llit_2]
   jmp .L4
   .L3:
   cmp rbx, 11
   jne .L5
   .L3x:
-  lea rax, [rip + .Llit_2]
+  lea rax, [rip + .Llit_3]
   jmp .L6
   .L5:
   cmp rbx, 10
   jne .L7
   .L5x:
-  lea rax, [rip + .Llit_3]
+  lea rax, [rip + .Llit_4]
   jmp .L8
   .L7:
   cmp rbx, 9
   jne .L9
   .L7x:
-  lea rax, [rip + .Llit_4]
+  lea rax, [rip + .Llit_5]
   jmp .L10
   .L9:
   cmp rbx, 8
   jne .L11
   .L9x:
-  lea rax, [rip + .Llit_5]
+  lea rax, [rip + .Llit_6]
   jmp .L12
   .L11:
   cmp rbx, 7
   jne .L13
   .L11x:
-  lea rax, [rip + .Llit_6]
+  lea rax, [rip + .Llit_7]
   jmp .L14
   .L13:
   cmp rbx, 6
   jne .L15
   .L13x:
-  lea rax, [rip + .Llit_7]
+  lea rax, [rip + .Llit_8]
   jmp .L16
   .L15:
   cmp rbx, 5
   jne .L17
   .L15x:
-  lea rax, [rip + .Llit_8]
+  lea rax, [rip + .Llit_9]
   jmp .L18
   .L17:
   cmp rbx, 4
   jne .L19
   .L17x:
-  lea rax, [rip + .Llit_9]
+  lea rax, [rip + .Llit_10]
   jmp .L20
   .L19:
   cmp rbx, 3
   jne .L21
   .L19x:
-  lea rax, [rip + .Llit_10]
+  lea rax, [rip + .Llit_11]
   jmp .L22
   .L21:
   cmp rbx, 2
   jne .L23
   .L21x:
-  lea rax, [rip + .Llit_11]
+  lea rax, [rip + .Llit_12]
   jmp .L24
   .L23:
   cmp rbx, 1
   jne .L25
   .L23x:
-  lea rax, [rip + .Llit_12]
+  lea rax, [rip + .Llit_13]
   jmp .L26
   .L25:
   test rbx, rbx
   jne .L27
   .L25x:
-  lea rax, [rip + .Llit_13]
+  lea rax, [rip + .Llit_14]
   jmp .L28
   .L27:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_0]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-24]
+  call rt_trap_case
   .L28:
   .L26:
   .L24:
@@ -171,7 +186,9 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   .L29:
-  mov rdx, [rbp-16]
+  mov rax, [rbp-16]
+  mov qword ptr [rbp-24], rax
+  mov rdx, rax
   mov rbx, [rdx]
   cmp rbx, 13
   jne .L30
@@ -856,7 +873,11 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles:
   mov rax, rdx
   jmp .L57
   .L56:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_15]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-24]
+  call rt_trap_case
   .L57:
   .L55:
   .L53:
@@ -949,7 +970,12 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirInGo:
   mov rax, 0
   jmp .L66
   .L65:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_16]
+  add rdi, 8
+  mov rsi, [rbp-48]
+  mov rdx, [rbp-40]
+  mov qword ptr [rbp-40], 0
+  call rt_trap_case
   .L66:
   .L60:
   mov rsp, rbp

@@ -3,6 +3,9 @@
 .p2align 3
 .Lnat_max:
 .quad 0x7fffffffffffffff
+.Llit_0:
+  .quad 28
+  .ascii "Base.Class.Traversable.mapM\000"
 .section .text
 .globl vuna_Base_x46_Class_x46_Traversable_x46_mapM
 vuna_Base_x46_Class_x46_Traversable_x46_mapM:
@@ -52,7 +55,11 @@ vuna_Base_x46_Class_x46_Traversable_x46_mapM:
   .L4:
   jmp .L2
   .L1:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_0]
+  add rdi, 8
+  mov rsi, [rbp-48]
+  mov rdx, [rbp-40]
+  call rt_trap_case
   .L2:
   mov rsp, rbp
   pop rbp

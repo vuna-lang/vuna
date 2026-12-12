@@ -15,6 +15,9 @@
 .Llit_3:
   .quad 1
   .ascii ";"
+.Llit_4:
+  .quad 42
+  .ascii "Vunac.Driver.Dt.SessionCache.dtAuxOfCache\000"
 .section .text
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_SessionCache_x46_auxKeyOne
 vuna_Vunac_x46_Driver_x46_Dt_x46_SessionCache_x46_auxKeyOne:
@@ -116,6 +119,8 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_SessionCache_x46_dtAuxKey:
   jmp rt_str_from_int
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_SessionCache_x46_dtAuxOfCache
 vuna_Vunac_x46_Driver_x46_Dt_x46_SessionCache_x46_dtAuxOfCache:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -127,8 +132,8 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_SessionCache_x46_dtAuxOfCache:
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L3
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
@@ -160,16 +165,22 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_SessionCache_x46_dtAuxOfCache:
   .L6:
   jmp .L4
   .L3:
-  cmp qword ptr [rbp-40], 0
+  test rbx, rbx
   jne .L7
   .L3x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L8
   .L7:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_4]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-32]
+  call rt_trap_case
   .L8:
   .L4:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .section .note.GNU-stack,"",@progbits

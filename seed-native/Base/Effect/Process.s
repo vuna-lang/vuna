@@ -10,57 +10,69 @@
   .quad 13
   .ascii "process-error"
 .Llit_2:
+  .quad 37
+  .ascii "Base.Effect.Process.processErrorText\000"
+.Llit_3:
   .quad 9
   .ascii "process: "
-.Llit_3:
+.Llit_4:
   .quad 16
   .ascii ": host I/O error"
-.Llit_4:
+.Llit_5:
   .quad 37
   .ascii ": too many concurrent child processes"
-.Llit_5:
-  .quad 19
-  .ascii ": permission denied"
 .Llit_6:
   .quad 19
-  .ascii ": no such directory"
+  .ascii ": permission denied"
 .Llit_7:
+  .quad 19
+  .ascii ": no such directory"
+.Llit_8:
+  .quad 41
+  .ascii "Base.Effect.Process.processOpHIOWithHost\000"
+.Llit_9:
   .quad 6
   .ascii "runIn "
-.Llit_8:
+.Llit_10:
   .quad 5
   .ascii "spawn"
-.Llit_9:
+.Llit_11:
   .quad 4
   .ascii "wait"
-.Llit_10:
+.Llit_12:
   .quad 10
   .ascii "spawnPiped"
-.Llit_11:
+.Llit_13:
   .quad 8
   .ascii "spawnPty"
-.Llit_12:
-  .quad 5
-  .ascii "write"
-.Llit_13:
-  .quad 4
-  .ascii "read"
 .Llit_14:
   .quad 5
-  .ascii "close"
+  .ascii "write"
 .Llit_15:
-  .quad 6
-  .ascii "resize"
+  .quad 4
+  .ascii "read"
 .Llit_16:
-  .quad 7
-  .ascii "default"
+  .quad 5
+  .ascii "close"
 .Llit_17:
   .quad 6
-  .ascii "vuna: "
+  .ascii "resize"
 .Llit_18:
+  .quad 7
+  .ascii "default"
+.Llit_19:
+  .quad 37
+  .ascii "Base.Effect.Process.processErrorOpHR\000"
+.Llit_20:
+  .quad 40
+  .ascii "Base.Effect.Process.runProcessErrorHost\000"
+.Llit_21:
+  .quad 6
+  .ascii "vuna: "
+.Llit_22:
   .quad 1
   .ascii "\012"
-.Llit_19:
+.Llit_23:
   .quad 34
   .ascii "unreachable: process error handler"
 .section .text
@@ -627,13 +639,13 @@ vuna_Base_x46_Effect_x46_Process_x46_processErrorText:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov qword ptr [rbp-40], rax
-  lea rax, [rip + .Llit_2]
+  lea rax, [rip + .Llit_3]
   mov qword ptr [rbp-48], rax
   mov rsi, [rbp-40]
   mov rdi, rax
   call rt_str_concat
   mov qword ptr [rbp-48], rax
-  lea rax, [rip + .Llit_3]
+  lea rax, [rip + .Llit_4]
   mov rsi, rax
   mov rdi, [rbp-48]
   call rt_str_concat
@@ -646,13 +658,13 @@ vuna_Base_x46_Effect_x46_Process_x46_processErrorText:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov qword ptr [rbp-56], rax
-  lea rax, [rip + .Llit_2]
+  lea rax, [rip + .Llit_3]
   mov qword ptr [rbp-64], rax
   mov rsi, [rbp-56]
   mov rdi, rax
   call rt_str_concat
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + .Llit_4]
+  lea rax, [rip + .Llit_5]
   mov rsi, rax
   mov rdi, [rbp-64]
   call rt_str_concat
@@ -665,13 +677,13 @@ vuna_Base_x46_Effect_x46_Process_x46_processErrorText:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov qword ptr [rbp-72], rax
-  lea rax, [rip + .Llit_2]
+  lea rax, [rip + .Llit_3]
   mov qword ptr [rbp-80], rax
   mov rsi, [rbp-72]
   mov rdi, rax
   call rt_str_concat
   mov qword ptr [rbp-80], rax
-  lea rax, [rip + .Llit_5]
+  lea rax, [rip + .Llit_6]
   mov rsi, rax
   mov rdi, [rbp-80]
   call rt_str_concat
@@ -684,20 +696,24 @@ vuna_Base_x46_Effect_x46_Process_x46_processErrorText:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov qword ptr [rbp-88], rax
-  lea rax, [rip + .Llit_2]
+  lea rax, [rip + .Llit_3]
   mov qword ptr [rbp-96], rax
   mov rsi, [rbp-88]
   mov rdi, rax
   call rt_str_concat
   mov qword ptr [rbp-96], rax
-  lea rax, [rip + .Llit_6]
+  lea rax, [rip + .Llit_7]
   mov rsi, rax
   mov rdi, [rbp-96]
   call rt_str_concat
   mov qword ptr [rbp-96], rax
   jmp .L27
   .L26:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_2]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-24]
+  call rt_trap_case
   .L27:
   .L25:
   .L23:
@@ -1487,7 +1503,7 @@ vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam78:
   je .L79
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Process_x46_processFail_2]
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Process_x46_processErrorOfCode_2]
-  lea rax, [rip + .Llit_7]
+  lea rax, [rip + .Llit_9]
   mov qword ptr [rbp-88], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-96], rax
@@ -2085,7 +2101,7 @@ vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam109:
   je .L110
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Process_x46_processFail_2]
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Process_x46_processErrorOfCode_2]
-  lea rax, [rip + .Llit_8]
+  lea rax, [rip + .Llit_10]
   mov qword ptr [rbp-80], rax
   mov rax, r11
   mov qword ptr [rbp-88], rax
@@ -2671,7 +2687,7 @@ vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam140:
   je .L141
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Process_x46_processFail_2]
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Process_x46_processErrorOfCode_2]
-  lea rax, [rip + .Llit_9]
+  lea rax, [rip + .Llit_11]
   mov qword ptr [rbp-80], rax
   mov rax, r11
   mov qword ptr [rbp-88], rax
@@ -3257,7 +3273,7 @@ vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam171:
   je .L172
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Process_x46_processFail_2]
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Process_x46_processErrorOfCode_2]
-  lea rax, [rip + .Llit_10]
+  lea rax, [rip + .Llit_12]
   mov qword ptr [rbp-80], rax
   mov rax, r11
   mov qword ptr [rbp-88], rax
@@ -3858,7 +3874,7 @@ vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam202:
   je .L203
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Process_x46_processFail_2]
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Process_x46_processErrorOfCode_2]
-  lea rax, [rip + .Llit_11]
+  lea rax, [rip + .Llit_13]
   mov qword ptr [rbp-80], rax
   mov rax, r11
   mov qword ptr [rbp-88], rax
@@ -4452,7 +4468,7 @@ vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam233:
   je .L234
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Process_x46_processFail_2]
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Process_x46_processErrorOfCode_2]
-  lea rax, [rip + .Llit_12]
+  lea rax, [rip + .Llit_14]
   mov qword ptr [rbp-80], rax
   mov rax, r11
   mov qword ptr [rbp-88], rax
@@ -5203,7 +5219,7 @@ vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam264:
   je .L275
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Process_x46_processFail_2]
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Process_x46_processErrorOfCode_2]
-  lea rax, [rip + .Llit_13]
+  lea rax, [rip + .Llit_15]
   mov qword ptr [rbp-208], rax
   mov qword ptr [rbp-216], rbx
   mov rdi, rax
@@ -5806,7 +5822,7 @@ vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam305:
   je .L306
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Process_x46_processFail_2]
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Process_x46_processErrorOfCode_2]
-  lea rax, [rip + .Llit_14]
+  lea rax, [rip + .Llit_16]
   mov qword ptr [rbp-80], rax
   mov rax, r11
   mov qword ptr [rbp-88], rax
@@ -6417,7 +6433,7 @@ vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam336:
   je .L337
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Process_x46_processFail_2]
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Process_x46_processErrorOfCode_2]
-  lea rax, [rip + .Llit_15]
+  lea rax, [rip + .Llit_17]
   mov qword ptr [rbp-80], rax
   mov rax, r11
   mov qword ptr [rbp-88], rax
@@ -7334,7 +7350,11 @@ vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost:
   mov rax, rdx
   jmp .L312
   .L311:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_8]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-48]
+  call rt_trap_case
   .L312:
   .L281:
   .L240:
@@ -7508,7 +7528,7 @@ vuna_Base_x46_Effect_x46_Process_x46_runProcessHost_lam347:
   mov qword ptr [rbp-32], rdx
   lea rax, [rip + vuna_static_vuna_gv_Core_x46_joinEff_1]
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Process_x46_handleProcessHostWithHost_2]
-  lea rax, [rip + .Llit_16]
+  lea rax, [rip + .Llit_18]
   mov qword ptr [rbp-56], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-64], rax
@@ -7615,7 +7635,11 @@ vuna_Base_x46_Effect_x46_Process_x46_processErrorOpHR:
   mov rax, rdx
   jmp .L351
   .L350:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_19]
+  add rdi, 8
+  mov rsi, [rbp-56]
+  mov rdx, [rbp-48]
+  call rt_trap_case
   .L351:
   mov rsp, rbp
   pop rbp
@@ -7804,7 +7828,7 @@ vuna_Base_x46_Effect_x46_Process_x46_runProcessErrorHost_lam365:
   mov qword ptr [rbp-16], 0
   mov rax, rsi
   mov qword ptr [rbp-24], rdx
-  lea rax, [rip + .Llit_19]
+  lea rax, [rip + .Llit_23]
   mov qword ptr [rbp-32], rax
   mov rdi, rax
   call rt_prim_fail
@@ -8084,17 +8108,20 @@ vuna_Base_x46_Effect_x46_Process_x46_runProcessErrorHost_lam372:
   ret
 .globl vuna_Base_x46_Effect_x46_Process_x46_runProcessErrorHost_lam355
 vuna_Base_x46_Effect_x46_Process_x46_runProcessErrorHost_lam355:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 112
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-32], 0
   mov qword ptr [rbp-16], 0
   mov rax, rsi
   mov qword ptr [rbp-24], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-32], rax
-  cmp qword ptr [rbp-32], 0
+  mov rbx, rax
+  test rbx, rbx
   jne .L356
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
@@ -8110,18 +8137,18 @@ vuna_Base_x46_Effect_x46_Process_x46_runProcessErrorHost_lam355:
   mov rax, rdx
   jmp .L357
   .L356:
-  cmp qword ptr [rbp-32], 1
+  cmp rbx, 1
   jne .L359
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov qword ptr [rbp-56], rax
-  lea rax, [rip + .Llit_17]
+  lea rax, [rip + .Llit_21]
   mov qword ptr [rbp-64], rax
   mov rsi, [rbp-56]
   mov rdi, rax
   call rt_str_concat
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + .Llit_18]
+  lea rax, [rip + .Llit_22]
   mov rsi, rax
   mov rdi, [rbp-64]
   call rt_str_concat
@@ -8159,11 +8186,17 @@ vuna_Base_x46_Effect_x46_Process_x46_runProcessErrorHost_lam355:
   mov rax, rdx
   jmp .L360
   .L359:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_20]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-24]
+  call rt_trap_case
   .L360:
   .L357:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Base_x46_Effect_x46_Process_x46_runProcessErrorHost_lam379
 vuna_Base_x46_Effect_x46_Process_x46_runProcessErrorHost_lam379:

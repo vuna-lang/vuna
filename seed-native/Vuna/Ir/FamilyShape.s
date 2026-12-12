@@ -3,14 +3,44 @@
 .p2align 3
 .Lnat_max:
 .quad 0x7fffffffffffffff
+.Llit_0:
+  .quad 26
+  .ascii "Vuna.Ir.FamilyShape.lenOf\000"
+.Llit_1:
+  .quad 31
+  .ascii "Vuna.Ir.FamilyShape.irDeclName\000"
+.Llit_2:
+  .quad 29
+  .ascii "Vuna.Ir.FamilyShape.irDeclOf\000"
+.Llit_3:
+  .quad 34
+  .ascii "Vuna.Ir.FamilyShape.irDeclCtorsOf\000"
+.Llit_4:
+  .quad 32
+  .ascii "Vuna.Ir.FamilyShape.irCtorTagGo\000"
+.Llit_5:
+  .quad 34
+  .ascii "Vuna.Ir.FamilyShape.irCtorArityIn\000"
+.Llit_6:
+  .quad 33
+  .ascii "Vuna.Ir.FamilyShape.irMaxArityIn\000"
+.Llit_7:
+  .quad 34
+  .ascii "Vuna.Ir.FamilyShape.irRecordPosGo\000"
+.Llit_8:
+  .quad 34
+  .ascii "Vuna.Ir.FamilyShape.irListShapeOf\000"
 .section .text
 .globl vuna_Vuna_x46_Ir_x46_FamilyShape_x46_lenOf
 vuna_Vuna_x46_Ir_x46_FamilyShape_x46_lenOf:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 64
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-40], 0
+  mov qword ptr [rbp-32], 0
   mov qword ptr [rbp-16], rdi
   .L0:
   mov rax, [rbp-16]
@@ -18,8 +48,8 @@ vuna_Vuna_x46_Ir_x46_FamilyShape_x46_lenOf:
   mov qword ptr [rbp-24], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-32], rax
-  cmp qword ptr [rbp-32], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L1
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
@@ -36,19 +66,28 @@ vuna_Vuna_x46_Ir_x46_FamilyShape_x46_lenOf:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp rt_add
   .L1:
-  cmp qword ptr [rbp-32], 0
+  test rbx, rbx
   jne .L3
   .L1x:
   mov rax, 0
   jmp .L4
   .L3:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_0]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-24]
+  mov qword ptr [rbp-24], 0
+  call rt_trap_case
   .L4:
   .L2:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irDeclName
 vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irDeclName:
@@ -98,7 +137,11 @@ vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irDeclName:
   mov rax, [rbp-96]
   jmp .L11
   .L10:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_1]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-24]
+  call rt_trap_case
   .L11:
   .L9:
   .L7:
@@ -171,7 +214,12 @@ vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irDeclOf:
   lea rax, [rip + rt_zero_ctor]
   jmp .L18
   .L17:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_2]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L18:
   .L14:
   mov rsp, rbp
@@ -267,7 +315,12 @@ vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irCtorTagGo:
   lea rax, [rip + rt_zero_ctor]
   jmp .L28
   .L27:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_4]
+  add rdi, 8
+  mov rsi, [rbp-48]
+  mov rdx, [rbp-40]
+  mov qword ptr [rbp-40], 0
+  call rt_trap_case
   .L28:
   .L24:
   mov rsp, rbp
@@ -359,7 +412,12 @@ vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irCtorArityIn:
   lea rax, [rip + rt_zero_ctor]
   jmp .L36
   .L35:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_5]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L36:
   .L32:
   mov rsp, rbp
@@ -367,11 +425,14 @@ vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irCtorArityIn:
   ret
 .globl vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irMaxArityIn
 vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irMaxArityIn:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 80
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-80], 0
+  mov qword ptr [rbp-32], 0
   mov qword ptr [rbp-16], rdi
   .L37:
   mov rax, [rbp-16]
@@ -379,8 +440,8 @@ vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irMaxArityIn:
   mov qword ptr [rbp-24], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-32], rax
-  cmp qword ptr [rbp-32], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L38
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
@@ -410,17 +471,24 @@ vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irMaxArityIn:
   .L41:
   jmp .L39
   .L38:
-  cmp qword ptr [rbp-32], 0
+  test rbx, rbx
   jne .L42
   .L38x:
   mov rax, 0
   jmp .L43
   .L42:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_6]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-24]
+  mov qword ptr [rbp-24], 0
+  call rt_trap_case
   .L43:
   .L39:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irRecordPosGo
 vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irRecordPosGo:
@@ -486,7 +554,12 @@ vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irRecordPosGo:
   lea rax, [rip + rt_zero_ctor]
   jmp .L50
   .L49:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_7]
+  add rdi, 8
+  mov rsi, [rbp-48]
+  mov rdx, [rbp-40]
+  mov qword ptr [rbp-40], 0
+  call rt_trap_case
   .L50:
   .L46:
   mov rsp, rbp
@@ -512,6 +585,12 @@ vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irRecordPosOf:
   jmp vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irRecordPosGo
 .globl vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irListShapeOf
 vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irListShapeOf:
+  push rbx
+  push r12
+  push r13
+  push r14
+  push r15
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 272
@@ -523,8 +602,8 @@ vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irListShapeOf:
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 1
+  mov r15, rax
+  cmp r15, 1
   jne .L53
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
@@ -543,14 +622,13 @@ vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irListShapeOf:
   call vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irDeclOf
   mov qword ptr [rbp-80], rax
   mov rdx, rax
-  mov rax, [rdx]
-  mov qword ptr [rbp-88], rax
-  cmp qword ptr [rbp-88], 0
+  mov r14, [rdx]
+  test r14, r14
   jne .L55
   lea rax, [rip + rt_zero_ctor]
   jmp .L56
   .L55:
-  cmp qword ptr [rbp-88], 1
+  cmp r14, 1
   jne .L57
   .L55x:
   mov rdx, [rbp-80]
@@ -566,14 +644,13 @@ vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irListShapeOf:
   call vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irCtorTagIn
   mov qword ptr [rbp-120], rax
   mov rdx, rax
-  mov rax, [rdx]
-  mov qword ptr [rbp-128], rax
-  cmp qword ptr [rbp-128], 0
+  mov r13, [rdx]
+  test r13, r13
   jne .L59
   lea rax, [rip + rt_zero_ctor]
   jmp .L60
   .L59:
-  cmp qword ptr [rbp-128], 1
+  cmp r13, 1
   jne .L61
   .L59x:
   mov rdx, [rbp-120]
@@ -589,14 +666,13 @@ vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irListShapeOf:
   call vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irCtorTagIn
   mov qword ptr [rbp-160], rax
   mov rdx, rax
-  mov rax, [rdx]
-  mov qword ptr [rbp-168], rax
-  cmp qword ptr [rbp-168], 0
+  mov r12, [rdx]
+  test r12, r12
   jne .L63
   lea rax, [rip + rt_zero_ctor]
   jmp .L64
   .L63:
-  cmp qword ptr [rbp-168], 1
+  cmp r12, 1
   jne .L65
   .L63x:
   mov rdx, [rbp-160]
@@ -612,14 +688,13 @@ vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irListShapeOf:
   call vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irCtorArityIn
   mov qword ptr [rbp-200], rax
   mov rdx, rax
-  mov rax, [rdx]
-  mov qword ptr [rbp-208], rax
-  cmp qword ptr [rbp-208], 0
+  mov rbx, [rdx]
+  test rbx, rbx
   jne .L67
   lea rax, [rip + rt_zero_ctor]
   jmp .L68
   .L67:
-  cmp qword ptr [rbp-208], 1
+  cmp rbx, 1
   jne .L69
   .L67x:
   mov rdx, [rbp-200]
@@ -659,36 +734,62 @@ vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irListShapeOf:
   mov rax, rdx
   jmp .L70
   .L69:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_8]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-200]
+  call rt_trap_case
   .L70:
   .L68:
   jmp .L66
   .L65:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_8]
+  add rdi, 8
+  mov rsi, r12
+  mov rdx, [rbp-160]
+  call rt_trap_case
   .L66:
   .L64:
   jmp .L62
   .L61:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_8]
+  add rdi, 8
+  mov rsi, r13
+  mov rdx, [rbp-120]
+  call rt_trap_case
   .L62:
   .L60:
   jmp .L58
   .L57:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_8]
+  add rdi, 8
+  mov rsi, r14
+  mov rdx, [rbp-80]
+  call rt_trap_case
   .L58:
   .L56:
   jmp .L54
   .L53:
-  cmp qword ptr [rbp-40], 0
+  test r15, r15
   jne .L71
   .L53x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L72
   .L71:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_8]
+  add rdi, 8
+  mov rsi, r15
+  mov rdx, [rbp-32]
+  call rt_trap_case
   .L72:
   .L54:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop r15
+  pop r14
+  pop r13
+  pop r12
+  pop rbx
   ret
 .section .note.GNU-stack,"",@progbits

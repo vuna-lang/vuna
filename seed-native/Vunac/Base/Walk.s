@@ -10,21 +10,24 @@
   .quad 15
   .ascii " fuel exhausted"
 .Llit_2:
+  .quad 29
+  .ascii "Vunac.Base.Walk.concatMapEff\000"
+.Llit_3:
   .quad 14
   .ascii "directory walk"
-.Llit_3:
+.Llit_4:
   .quad 1
   .ascii "/"
-.Llit_4:
+.Llit_5:
   .quad 0
   .ascii ""
-.Llit_5:
+.Llit_6:
   .quad 4
   .ascii ".git"
-.Llit_6:
+.Llit_7:
   .quad 2
   .ascii ".."
-.Llit_7:
+.Llit_8:
   .quad 1
   .ascii "."
 .section .text
@@ -724,11 +727,14 @@ vuna_Vunac_x46_Base_x46_Walk_x46_concatMapEff_lam36:
   ret
 .globl vuna_Vunac_x46_Base_x46_Walk_x46_concatMapEff
 vuna_Vunac_x46_Base_x46_Walk_x46_concatMapEff:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 112
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-112], 0
+  mov qword ptr [rbp-40], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .L14:
@@ -737,8 +743,8 @@ vuna_Vunac_x46_Base_x46_Walk_x46_concatMapEff:
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L15
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
@@ -812,17 +818,24 @@ vuna_Vunac_x46_Base_x46_Walk_x46_concatMapEff:
   mov qword ptr [rbp-104], 0
   jmp .L16
   .L15:
-  cmp qword ptr [rbp-40], 0
+  test rbx, rbx
   jne .L34
   .L15x:
   lea rax, [rip + vuna_static_vuna_Vunac_x46_Base_x46_Walk_x46_concatMapEff_lam36_2]
   jmp .L35
   .L34:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_2]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L35:
   .L16:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Base_x46_Walk_x46_collectGo_lam43
 vuna_Vunac_x46_Base_x46_Walk_x46_collectGo_lam43:
@@ -1377,7 +1390,7 @@ vuna_Vunac_x46_Base_x46_Walk_x46_collectGo_lam38:
   test rax, rax
   je .L39
   lea rax, [rip + vuna_static_vuna_gv_Vunac_x46_Base_x46_Walk_x46_walkFuelExhausted_1]
-  lea rax, [rip + .Llit_2]
+  lea rax, [rip + .Llit_3]
   mov qword ptr [rbp-104], rax
   mov rdi, rax
   mov qword ptr [rbp-104], 0
@@ -2149,7 +2162,7 @@ vuna_Vunac_x46_Base_x46_Walk_x46_walkName_lam82:
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
   mov qword ptr [rbp-104], rax
-  lea rax, [rip + .Llit_3]
+  lea rax, [rip + .Llit_4]
   mov rsi, rax
   mov rdi, [rbp-104]
   mov qword ptr [rbp-104], 0
@@ -2269,7 +2282,7 @@ vuna_Vunac_x46_Base_x46_Walk_x46_walkName_lam61:
   test rax, rax
   je .L62
   lea rax, [rip + vuna_static_vuna_gv_Vunac_x46_Base_x46_Walk_x46_walkFuelExhausted_1]
-  lea rax, [rip + .Llit_2]
+  lea rax, [rip + .Llit_3]
   mov qword ptr [rbp-112], rax
   mov rdi, rax
   mov qword ptr [rbp-112], 0
@@ -2284,7 +2297,7 @@ vuna_Vunac_x46_Base_x46_Walk_x46_walkName_lam61:
   .L62:
   mov rax, [rbp-72]
   mov qword ptr [rbp-128], rax
-  lea rax, [rip + .Llit_7]
+  lea rax, [rip + .Llit_8]
   mov qword ptr [rbp-136], rax
   mov rdi, [rbp-128]
   mov qword ptr [rbp-128], 0
@@ -2313,7 +2326,7 @@ vuna_Vunac_x46_Base_x46_Walk_x46_walkName_lam61:
   .L64:
   mov rax, [rbp-72]
   mov qword ptr [rbp-184], rax
-  lea rax, [rip + .Llit_6]
+  lea rax, [rip + .Llit_7]
   mov qword ptr [rbp-192], rax
   mov rdi, [rbp-184]
   mov qword ptr [rbp-184], 0
@@ -2342,7 +2355,7 @@ vuna_Vunac_x46_Base_x46_Walk_x46_walkName_lam61:
   .L68:
   mov rax, [rbp-72]
   mov qword ptr [rbp-240], rax
-  lea rax, [rip + .Llit_5]
+  lea rax, [rip + .Llit_6]
   mov qword ptr [rbp-248], rax
   mov rdi, [rbp-240]
   mov qword ptr [rbp-240], 0
@@ -2451,7 +2464,7 @@ vuna_Vunac_x46_Base_x46_Walk_x46_walkName_lam61:
   mov qword ptr [rbp-360], rax
   mov rax, [rbp-64]
   mov qword ptr [rbp-368], rax
-  lea rax, [rip + .Llit_4]
+  lea rax, [rip + .Llit_5]
   mov qword ptr [rbp-376], rax
   mov rdi, [rbp-368]
   mov qword ptr [rbp-368], 0
@@ -2483,7 +2496,7 @@ vuna_Vunac_x46_Base_x46_Walk_x46_walkName_lam61:
   mov rax, [rbp-64]
   mov qword ptr [rbp-64], 0
   mov qword ptr [rbp-416], rax
-  lea rax, [rip + .Llit_3]
+  lea rax, [rip + .Llit_4]
   mov rsi, rax
   mov rdi, [rbp-416]
   mov qword ptr [rbp-416], 0
@@ -2670,7 +2683,7 @@ vuna_Vunac_x46_Base_x46_Walk_x46_collectFilesEff_lam117:
   mov qword ptr [rbp-112], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-120], rax
-  lea rax, [rip + .Llit_4]
+  lea rax, [rip + .Llit_5]
   mov qword ptr [rbp-128], rax
   sub rsp, 8
   push rax

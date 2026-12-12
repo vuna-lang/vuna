@@ -4,186 +4,372 @@
 .Lnat_max:
 .quad 0x7fffffffffffffff
 .Llit_0:
-  .quad 1
-  .ascii ","
+  .quad 29
+  .ascii "Vunac.Elab.Driver.countNames\000"
 .Llit_1:
   .quad 1
-  .ascii "="
+  .ascii ","
 .Llit_2:
+  .quad 1
+  .ascii "="
+.Llit_3:
+  .quad 33
+  .ascii "Vunac.Elab.Driver.splitMemberCtx\000"
+.Llit_4:
+  .quad 34
+  .ascii "Vunac.Elab.Driver.memberSugarExpr\000"
+.Llit_5:
+  .quad 43
+  .ascii "Vunac.Elab.Driver.elabMemberConstraintDoms\000"
+.Llit_6:
   .quad 7
   .ascii "_member"
-.Llit_3:
+.Llit_7:
+  .quad 36
+  .ascii "Vunac.Elab.Driver.prependSigMembers\000"
+.Llit_8:
+  .quad 38
+  .ascii "Vunac.Elab.Driver.insertSigMembersRev\000"
+.Llit_9:
+  .quad 35
+  .ascii "Vunac.Elab.Driver.insertSigMembers\000"
+.Llit_10:
+  .quad 37
+  .ascii "Vunac.Elab.Driver.elabSigDictBinders\000"
+.Llit_11:
+  .quad 29
+  .ascii "Vunac.Elab.Driver.elabSigsGo\000"
+.Llit_12:
+  .quad 40
+  .ascii "Vunac.Elab.Driver.declaredDictBindersGo\000"
+.Llit_13:
+  .quad 33
+  .ascii "Vunac.Elab.Driver.dictDomMatches\000"
+.Llit_14:
+  .quad 39
+  .ascii "Vunac.Elab.Driver.firstMatchDictBinder\000"
+.Llit_15:
+  .quad 43
+  .ascii "Vunac.Elab.Driver.solveDeclaredDictGoalsGo\000"
+.Llit_16:
+  .quad 42
+  .ascii "Vunac.Elab.Driver.applyDeclaredDictSubsts\000"
+.Llit_17:
+  .quad 41
+  .ascii "Vunac.Elab.Driver.solveDeclaredDictGoals\000"
+.Llit_18:
+  .quad 31
+  .ascii "Vunac.Elab.Driver.clausesTblGo\000"
+.Llit_19:
+  .quad 31
+  .ascii "Vunac.Elab.Driver.clausesOfTbl\000"
+.Llit_20:
+  .quad 33
+  .ascii "Vunac.Elab.Driver.defAlreadyDone\000"
+.Llit_21:
+  .quad 36
+  .ascii "Vunac.Elab.Driver.checkAllDefinedGo\000"
+.Llit_22:
+  .quad 33
+  .ascii "Vunac.Elab.Driver.axiomSpanPairs\000"
+.Llit_23:
+  .quad 35
+  .ascii "Vunac.Elab.Driver.hasHasFieldDecls\000"
+.Llit_24:
+  .quad 35
+  .ascii "Vunac.Elab.Driver.shortRecordMetas\000"
+.Llit_25:
+  .quad 46
+  .ascii "Vunac.Elab.Driver.hasExplicitHasFieldInstance\000"
+.Llit_26:
+  .quad 44
+  .ascii "Vunac.Elab.Driver.maybeAddHasFieldInstances\000"
+.Llit_27:
+  .quad 32
+  .ascii "Vunac.Elab.Driver.findDefByName\000"
+.Llit_28:
+  .quad 31
+  .ascii "Vunac.Elab.Driver.mainActionOf\000"
+.Llit_29:
   .quad 3
   .ascii "eff"
-.Llit_4:
+.Llit_30:
   .quad 5
   .ascii "other"
-.Llit_5:
+.Llit_31:
+  .quad 37
+  .ascii "Vunac.Elab.Driver.isBuiltinHostLabel\000"
+.Llit_32:
+  .quad 37
+  .ascii "Vunac.Elab.Driver.builtinHostLabelOf\000"
+.Llit_33:
+  .quad 40
+  .ascii "Vunac.Elab.Driver.isBuiltinHostRowValue\000"
+.Llit_34:
+  .quad 36
+  .ascii "Vunac.Elab.Driver.mainEntryRowCheck\000"
+.Llit_35:
+  .quad 36
+  .ascii "Vunac.Elab.Driver.mainShowBuiltinTy\000"
+.Llit_36:
+  .quad 32
+  .ascii "Vunac.Elab.Driver.mainHasParams\000"
+.Llit_37:
+  .quad 32
+  .ascii "Vunac.Elab.Driver.matchedBodies\000"
+.Llit_38:
+  .quad 38
+  .ascii "Vunac.Elab.Driver.resolveDictGoalsFix\000"
+.Llit_39:
+  .quad 30
+  .ascii "Vunac.Elab.Driver.termHasMeta\000"
+.Llit_40:
+  .quad 32
+  .ascii "Vunac.Elab.Driver.anyArgHasMeta\000"
+.Llit_41:
+  .quad 32
+  .ascii "Vunac.Elab.Driver.anyAltHasMeta\000"
+.Llit_42:
+  .quad 35
+  .ascii "Vunac.Elab.Driver.termHasMetaMaybe\000"
+.Llit_43:
+  .quad 34
+  .ascii "Vunac.Elab.Driver.findDefWithMeta\000"
+.Llit_44:
   .quad 6
   .ascii " body="
-.Llit_6:
+.Llit_45:
+  .quad 32
+  .ascii "Vunac.Elab.Driver.metaOwnerHint\000"
+.Llit_46:
   .quad 6
   .ascii " (in `"
-.Llit_7:
+.Llit_47:
   .quad 2
   .ascii "`)"
-.Llit_8:
+.Llit_48:
   .quad 0
   .ascii ""
-.Llit_9:
+.Llit_49:
+  .quad 33
+  .ascii "Vunac.Elab.Driver.termHasAnyMeta\000"
+.Llit_50:
+  .quad 35
+  .ascii "Vunac.Elab.Driver.anyArgHasAnyMeta\000"
+.Llit_51:
+  .quad 35
+  .ascii "Vunac.Elab.Driver.anyAltHasAnyMeta\000"
+.Llit_52:
+  .quad 38
+  .ascii "Vunac.Elab.Driver.termHasAnyMetaMaybe\000"
+.Llit_53:
+  .quad 29
+  .ascii "Vunac.Elab.Driver.elabOneDef\000"
+.Llit_54:
   .quad 13
   .ascii "vuna.def.elab"
-.Llit_10:
+.Llit_55:
   .quad 14
   .ascii "vuna.elab.post"
-.Llit_11:
+.Llit_56:
   .quad 17
   .ascii "Vunac.Elab.Driver"
-.Llit_12:
+.Llit_57:
   .quad 4
   .ascii "FUN "
-.Llit_13:
+.Llit_58:
   .quad 4
   .ascii "DEF "
-.Llit_14:
+.Llit_59:
+  .quad 29
+  .ascii "Vunac.Elab.Driver.elabBodies\000"
+.Llit_60:
   .quad 10
   .ascii "vuna_seal_"
-.Llit_15:
+.Llit_61:
+  .quad 29
+  .ascii "Vunac.Elab.Driver.rezonkDefs\000"
+.Llit_62:
+  .quad 41
+  .ascii "Vunac.Elab.Driver.elabProgramCoreWithAux\000"
+.Llit_63:
   .quad 17
   .ascii "vuna.elab.metrics"
-.Llit_16:
+.Llit_64:
   .quad 21
   .ascii "vuna.elab.collectsigs"
-.Llit_17:
+.Llit_65:
   .quad 15
   .ascii "vuna.elab.datas"
-.Llit_18:
+.Llit_66:
   .quad 17
   .ascii "vuna.elab.classes"
-.Llit_19:
+.Llit_67:
   .quad 19
   .ascii "vuna.elab.instheads"
-.Llit_20:
+.Llit_68:
   .quad 14
   .ascii "vuna.elab.sigs"
-.Llit_21:
+.Llit_69:
   .quad 17
   .ascii "vuna.elab.defined"
-.Llit_22:
+.Llit_70:
   .quad 16
   .ascii "vuna.elab.bodies"
-.Llit_23:
+.Llit_71:
   .quad 20
   .ascii "vuna.elab.instbodies"
-.Llit_24:
+.Llit_72:
   .quad 15
   .ascii "instbodies-done"
-.Llit_25:
+.Llit_73:
   .quad 16
   .ascii "vuna.elab.rezonk"
-.Llit_26:
+.Llit_74:
   .quad 17
   .ascii "vuna.elab.dictfix"
-.Llit_27:
+.Llit_75:
   .quad 13
   .ascii "inst-index=ok"
-.Llit_28:
+.Llit_76:
   .quad 19
   .ascii "inst-index=MISMATCH"
-.Llit_29:
+.Llit_77:
   .quad 14
   .ascii "bodies-done g="
-.Llit_30:
+.Llit_78:
   .quad 6
   .ascii " sols="
-.Llit_31:
+.Llit_79:
   .quad 6
   .ascii " defs="
-.Llit_32:
+.Llit_80:
   .quad 7
   .ascii " metas="
-.Llit_33:
+.Llit_81:
   .quad 8
   .ascii " dgoals="
-.Llit_34:
+.Llit_82:
   .quad 7
   .ascii " datas="
-.Llit_35:
+.Llit_83:
   .quad 7
   .ascii " insts="
-.Llit_36:
+.Llit_84:
   .quad 9
   .ascii " classes="
-.Llit_37:
+.Llit_85:
   .quad 10
   .ascii " counters="
-.Llit_38:
+.Llit_86:
   .quad 14
   .ascii "sigs-elab-done"
-.Llit_39:
+.Llit_87:
   .quad 14
   .ascii "instheads-done"
-.Llit_40:
+.Llit_88:
   .quad 12
   .ascii "classes-done"
-.Llit_41:
+.Llit_89:
   .quad 10
   .ascii "datas-done"
-.Llit_42:
+.Llit_90:
   .quad 16
   .ascii "collectSigs-done"
-.Llit_43:
+.Llit_91:
+  .quad 34
+  .ascii "Vunac.Elab.Driver.synthMainShowGo\000"
+.Llit_92:
   .quad 1
   .ascii "x"
-.Llit_44:
+.Llit_93:
   .quad 4
   .ascii "show"
-.Llit_45:
+.Llit_94:
+  .quad 32
+  .ascii "Vunac.Elab.Driver.synthMainShow\000"
+.Llit_95:
   .quad 4
   .ascii "main"
-.Llit_46:
+.Llit_96:
+  .quad 27
+  .ascii "Vunac.Elab.Driver.findGoal\000"
+.Llit_97:
+  .quad 41
+  .ascii "Vunac.Elab.Driver.unsolvedFromRelevantGo\000"
+.Llit_98:
+  .quad 29
+  .ascii "Vunac.Elab.Driver.addDatasEc\000"
+.Llit_99:
+  .quad 29
+  .ascii "Vunac.Elab.Driver.addInstsEc\000"
+.Llit_100:
+  .quad 31
+  .ascii "Vunac.Elab.Driver.addClassesEc\000"
+.Llit_101:
+  .quad 30
+  .ascii "Vunac.Elab.Driver.candidateLe\000"
+.Llit_102:
   .quad 14
   .ascii "instance head "
-.Llit_47:
+.Llit_103:
   .quad 21
   .ascii " does not match goal "
-.Llit_48:
+.Llit_104:
+  .quad 36
+  .ascii "Vunac.Elab.Driver.takeWhileDictChar\000"
+.Llit_105:
+  .quad 36
+  .ascii "Vunac.Elab.Driver.dictFamilyOfShown\000"
+.Llit_106:
+  .quad 34
+  .ascii "Vunac.Elab.Driver.withMetaCreated\000"
+.Llit_107:
   .quad 7
   .ascii "created"
-.Llit_49:
+.Llit_108:
   .quad 25
   .ascii "metavariable created here"
-.Llit_50:
+.Llit_109:
+  .quad 34
+  .ascii "Vunac.Elab.Driver.unsolvedMessage\000"
+.Llit_110:
   .quad 4
   .ascii "goal"
-.Llit_51:
+.Llit_111:
   .quad 6
   .ascii "goal: "
-.Llit_52:
+.Llit_112:
   .quad 11
   .ascii " with goal "
-.Llit_53:
+.Llit_113:
   .quad 1
   .ascii "?"
-.Llit_54:
+.Llit_114:
+  .quad 29
+  .ascii "Vunac.Elab.Driver.finishCore\000"
+.Llit_115:
   .quad 15
   .ascii "vuna.elab.extra"
-.Llit_55:
+.Llit_116:
   .quad 19
   .ascii "vuna.elab.main.show"
-.Llit_56:
+.Llit_117:
   .quad 15
   .ascii "vuna.elab.usage"
-.Llit_57:
+.Llit_118:
   .quad 9
   .ascii "vuna.term"
-.Llit_58:
+.Llit_119:
   .quad 16
   .ascii "termination-done"
-.Llit_59:
+.Llit_120:
   .quad 14
   .ascii "extradefs-done"
-.Llit_60:
+.Llit_121:
+  .quad 36
+  .ascii "Vunac.Elab.Driver.elabProgramErrors\000"
+.Llit_122:
   .quad 14
   .ascii "vuna.elab.tail"
 .section .text
@@ -215,7 +401,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_countNames:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-48]
   mov rdx, [rbp-24]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9312
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9336
   mov qword ptr [rbp-64], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -233,7 +419,12 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_countNames:
   mov rax, 0
   jmp .L6
   .L5:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_0]
+  add rdi, 8
+  mov rsi, [rbp-72]
+  mov rdx, [rbp-64]
+  mov qword ptr [rbp-64], 0
+  call rt_trap_case
   .L6:
   .L4:
   mov qword ptr [rbp-88], rax
@@ -254,7 +445,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_countNames:
   mov rsi, [rbp-104]
   mov rdx, [rbp-112]
   mov rcx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9322
+  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9346
   mov qword ptr [rbp-24], rax
   jmp .L0
   .L1:
@@ -265,7 +456,12 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_countNames:
   mov qword ptr [rbp-24], 0
   jmp .L8
   .L7:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_0]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L8:
   .L2:
   mov rsp, rbp
@@ -290,7 +486,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_showCounters_lam10:
   mov rsi, rax
   call vuna_Core_x46_interp
   mov qword ptr [rbp-48], rax
-  lea rax, [rip + .Llit_1]
+  lea rax, [rip + .Llit_2]
   mov rsi, rax
   mov rdi, [rbp-48]
   call rt_str_concat
@@ -350,7 +546,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_showCounters:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   .L9:
-  lea rax, [rip + .Llit_0]
+  lea rax, [rip + .Llit_1]
   mov qword ptr [rbp-24], rax
   lea rax, [rip + vuna_static_vuna_Vunac_x46_Elab_x46_Driver_x46_showCounters_lam10_1]
   mov qword ptr [rbp-32], rax
@@ -364,7 +560,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_showCounters:
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-56]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9294
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9318
   mov qword ptr [rbp-72], rax
   mov rdi, [rbp-48]
   mov rsi, rax
@@ -388,10 +584,13 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_showCounters:
   jmp vuna_Base_x46_Data_x46_String_x46_join
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_splitMemberCtx
 vuna_Vunac_x46_Elab_x46_Driver_x46_splitMemberCtx:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 176
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-32], 0
   mov qword ptr [rbp-16], rdi
   .L12:
   mov rax, [rbp-16]
@@ -399,8 +598,8 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_splitMemberCtx:
   mov qword ptr [rbp-24], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-32], rax
-  cmp qword ptr [rbp-32], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L13
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
@@ -490,7 +689,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_splitMemberCtx:
   .L16:
   jmp .L14
   .L13:
-  cmp qword ptr [rbp-32], 0
+  test rbx, rbx
   jne .L17
   .L13x:
   lea rax, [rip + rt_zero_ctor]
@@ -511,11 +710,18 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_splitMemberCtx:
   mov qword ptr [rbp-176], 0
   jmp .L18
   .L17:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_3]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-24]
+  mov qword ptr [rbp-24], 0
+  call rt_trap_case
   .L18:
   .L14:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_memberSugarExpr
 vuna_Vunac_x46_Elab_x46_Driver_x46_memberSugarExpr:
@@ -852,10 +1058,13 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabMemberConstraintDoms_lam37:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_elabMemberConstraintDoms
 vuna_Vunac_x46_Elab_x46_Driver_x46_elabMemberConstraintDoms:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 176
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-64], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
@@ -867,8 +1076,8 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabMemberConstraintDoms:
   mov qword ptr [rbp-56], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-64], rax
-  cmp qword ptr [rbp-64], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L35
   mov rdx, [rbp-56]
   mov rax, [rdx+8]
@@ -926,9 +1135,11 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabMemberConstraintDoms:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L35:
-  cmp qword ptr [rbp-64], 0
+  test rbx, rbx
   jne .L39
   .L35x:
   lea rax, [rip + rt_zero_ctor]
@@ -961,11 +1172,18 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabMemberConstraintDoms:
   mov qword ptr [rbp-176], 0
   jmp .L40
   .L39:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_5]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-56]
+  mov qword ptr [rbp-56], 0
+  call rt_trap_case
   .L40:
   .L36:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_sigMemberName
 vuna_Vunac_x46_Elab_x46_Driver_x46_sigMemberName:
@@ -976,7 +1194,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_sigMemberName:
   mov qword ptr [rbp-16], rdi
   .p2align 4
   .L41:
-  lea rax, [rip + .Llit_2]
+  lea rax, [rip + .Llit_6]
   mov qword ptr [rbp-24], rax
   mov rdi, [rbp-16]
   call rt_str_from_int
@@ -988,11 +1206,14 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_sigMemberName:
   jmp rt_str_concat
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_prependSigMembers
 vuna_Vunac_x46_Elab_x46_Driver_x46_prependSigMembers:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 144
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-144], 0
+  mov qword ptr [rbp-48], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
@@ -1002,8 +1223,8 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_prependSigMembers:
   mov qword ptr [rbp-40], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-48], rax
-  cmp qword ptr [rbp-48], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L43
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
@@ -1061,18 +1282,25 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_prependSigMembers:
   mov qword ptr [rbp-136], 0
   jmp .L44
   .L43:
-  cmp qword ptr [rbp-48], 0
+  test rbx, rbx
   jne .L45
   .L43x:
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
   jmp .L46
   .L45:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_7]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-40]
+  mov qword ptr [rbp-40], 0
+  call rt_trap_case
   .L46:
   .L44:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_insertSigMembersRev
 vuna_Vunac_x46_Elab_x46_Driver_x46_insertSigMembersRev:
@@ -1134,7 +1362,12 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_insertSigMembersRev:
   mov qword ptr [rbp-16], 0
   jmp .L51
   .L50:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_8]
+  add rdi, 8
+  mov rsi, [rbp-56]
+  mov rdx, [rbp-48]
+  mov qword ptr [rbp-48], 0
+  call rt_trap_case
   .L51:
   .L49:
   mov rsp, rbp
@@ -1575,7 +1808,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabSigsGo_lam67:
   mov qword ptr [rbp-176], 0
   mov rcx, rax
   mov qword ptr [rbp-184], 0
-  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9322
+  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9346
   mov qword ptr [rbp-192], rax
   mov rdi, [rbp-152]
   mov qword ptr [rbp-152], 0
@@ -1705,10 +1938,13 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabSigsGo_lam66:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_elabSigsGo
 vuna_Vunac_x46_Elab_x46_Driver_x46_elabSigsGo:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 192
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-56], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
@@ -1719,8 +1955,8 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabSigsGo:
   mov qword ptr [rbp-48], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-56], rax
-  cmp qword ptr [rbp-56], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L64
   mov rdx, [rbp-48]
   mov rax, [rdx+8]
@@ -1789,9 +2025,11 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabSigsGo:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L64:
-  cmp qword ptr [rbp-56], 0
+  test rbx, rbx
   jne .L68
   .L64x:
   mov rax, [rbp-24]
@@ -1835,11 +2073,18 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabSigsGo:
   mov qword ptr [rbp-192], 0
   jmp .L69
   .L68:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_11]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-48]
+  mov qword ptr [rbp-48], 0
+  call rt_trap_case
   .L69:
   .L65:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_elabSigs
 vuna_Vunac_x46_Elab_x46_Driver_x46_elabSigs:
@@ -2024,6 +2269,8 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_declaredDictBinders:
   jmp vuna_Vunac_x46_Elab_x46_Driver_x46_declaredDictBindersGo
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_dictDomMatches
 vuna_Vunac_x46_Elab_x46_Driver_x46_dictDomMatches:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -2057,15 +2304,15 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_dictDomMatches:
   mov qword ptr [rbp-80], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-88], rax
-  cmp qword ptr [rbp-88], 0
+  mov rbx, rax
+  test rbx, rbx
   jne .L80
   mov rdx, [rbp-80]
   mov rax, [rdx+8]
   mov rax, 1
   jmp .L81
   .L80:
-  cmp qword ptr [rbp-88], 1
+  cmp rbx, 1
   jne .L82
   .L80x:
   mov rdx, [rbp-80]
@@ -2073,11 +2320,17 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_dictDomMatches:
   mov rax, 0
   jmp .L83
   .L82:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_13]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-80]
+  call rt_trap_case
   .L83:
   .L81:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_firstMatchDictBinder
 vuna_Vunac_x46_Elab_x46_Driver_x46_firstMatchDictBinder:
@@ -2150,7 +2403,12 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_firstMatchDictBinder:
   lea rax, [rip + rt_zero_ctor]
   jmp .L90
   .L89:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_14]
+  add rdi, 8
+  mov rsi, [rbp-48]
+  mov rdx, [rbp-40]
+  mov qword ptr [rbp-40], 0
+  call rt_trap_case
   .L90:
   .L86:
   mov rsp, rbp
@@ -2452,17 +2710,32 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_solveDeclaredDictGoalsGo:
   mov qword ptr [rbp-48], rax
   jmp .L91
   .L104:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_15]
+  add rdi, 8
+  mov rsi, [rbp-432]
+  mov rdx, [rbp-424]
+  mov qword ptr [rbp-424], 0
+  call rt_trap_case
   .L105:
   .L103:
   jmp .L101
   .L100:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_15]
+  add rdi, 8
+  mov rsi, [rbp-216]
+  mov rdx, [rbp-208]
+  mov qword ptr [rbp-208], 0
+  call rt_trap_case
   .L101:
   .L99:
   jmp .L97
   .L96:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_15]
+  add rdi, 8
+  mov rsi, [rbp-168]
+  mov rdx, [rbp-160]
+  mov qword ptr [rbp-160], 0
+  call rt_trap_case
   .L97:
   .L95:
   jmp .L93
@@ -2501,7 +2774,12 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_solveDeclaredDictGoalsGo:
   mov qword ptr [rbp-592], 0
   jmp .L107
   .L106:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_15]
+  add rdi, 8
+  mov rsi, [rbp-64]
+  mov rdx, [rbp-56]
+  mov qword ptr [rbp-56], 0
+  call rt_trap_case
   .L107:
   .L93:
   mov rsp, rbp
@@ -2564,7 +2842,12 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_applyDeclaredDictSubsts:
   mov qword ptr [rbp-24], 0
   jmp .L112
   .L111:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_16]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L112:
   .L110:
   mov rsp, rbp
@@ -2717,7 +3000,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_clausesTblGo:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-80]
   mov rdx, [rbp-24]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9312
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9336
   mov qword ptr [rbp-112], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -2735,7 +3018,12 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_clausesTblGo:
   lea rax, [rip + rt_zero_ctor]
   jmp .L126
   .L125:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_18]
+  add rdi, 8
+  mov rsi, [rbp-120]
+  mov rdx, [rbp-112]
+  mov qword ptr [rbp-112], 0
+  call rt_trap_case
   .L126:
   .L124:
   mov qword ptr [rbp-136], rax
@@ -2786,7 +3074,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_clausesTblGo:
   mov rsi, [rbp-152]
   mov rdx, [rbp-224]
   mov rcx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9322
+  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9346
   mov qword ptr [rbp-24], rax
   jmp .L118
   .L121:
@@ -2804,7 +3092,12 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_clausesTblGo:
   mov qword ptr [rbp-24], 0
   jmp .L128
   .L127:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_18]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L128:
   .L120:
   mov rsp, rbp
@@ -2827,7 +3120,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_clausesTblOf:
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-32]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9294
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9318
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-24]
   mov rsi, rax
@@ -2836,6 +3129,8 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_clausesTblOf:
   jmp vuna_Vunac_x46_Elab_x46_Driver_x46_clausesTblGo
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_clausesOfTbl
 vuna_Vunac_x46_Elab_x46_Driver_x46_clausesOfTbl:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -2856,34 +3151,44 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_clausesOfTbl:
   mov rdi, [rbp-40]
   mov rsi, [rbp-48]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9312
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9336
   mov qword ptr [rbp-72], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-80], rax
-  cmp qword ptr [rbp-80], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L131
   mov rdx, [rbp-72]
   mov rax, [rdx+8]
   jmp .L132
   .L131:
-  cmp qword ptr [rbp-80], 0
+  test rbx, rbx
   jne .L133
   .L131x:
   mov rdi, [rbp-24]
   mov rsi, [rbp-32]
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Frontend_x46_Ast_x46_clausesFor
   .L133:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_19]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-72]
+  call rt_trap_case
   .L134:
   .L132:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_defAlreadyDone
 vuna_Vunac_x46_Elab_x46_Driver_x46_defAlreadyDone:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -2901,29 +3206,35 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_defAlreadyDone:
   mov rdi, [rbp-32]
   mov rsi, [rbp-40]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9312
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9336
   mov qword ptr [rbp-56], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-64], rax
-  cmp qword ptr [rbp-64], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L136
   mov rdx, [rbp-56]
   mov rax, [rdx+8]
   mov rax, 1
   jmp .L137
   .L136:
-  cmp qword ptr [rbp-64], 0
+  test rbx, rbx
   jne .L138
   .L136x:
   mov rax, 0
   jmp .L139
   .L138:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_20]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-56]
+  call rt_trap_case
   .L139:
   .L137:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_checkAllDefinedGo
 vuna_Vunac_x46_Elab_x46_Driver_x46_checkAllDefinedGo:
@@ -2964,7 +3275,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_checkAllDefinedGo:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-88]
   mov rdx, [rbp-40]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9312
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9336
   mov qword ptr [rbp-120], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -2978,7 +3289,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_checkAllDefinedGo:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-88]
   mov rdx, [rbp-32]
-  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9323
+  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9347
   test rax, rax
   je .L145
   mov rax, [rbp-136]
@@ -3026,13 +3337,13 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_checkAllDefinedGo:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-88]
   mov rdx, [rbp-32]
-  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9323
+  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9347
   test rax, rax
   je .L149
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-88]
   mov rdx, [rbp-24]
-  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9323
+  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9347
   test rax, rax
   je .L151
   mov rax, [rbp-72]
@@ -3152,7 +3463,12 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_checkAllDefinedGo:
   .L150:
   jmp .L148
   .L147:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_21]
+  add rdi, 8
+  mov rsi, [rbp-128]
+  mov rdx, [rbp-120]
+  mov qword ptr [rbp-120], 0
+  call rt_trap_case
   .L148:
   .L144:
   jmp .L142
@@ -3174,7 +3490,12 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_checkAllDefinedGo:
   mov qword ptr [rbp-368], 0
   jmp .L154
   .L153:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_21]
+  add rdi, 8
+  mov rsi, [rbp-56]
+  mov rdx, [rbp-48]
+  mov qword ptr [rbp-48], 0
+  call rt_trap_case
   .L154:
   .L142:
   mov rsp, rbp
@@ -3415,7 +3736,12 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_axiomSpanPairs:
   mov qword ptr [rbp-16], rax
   jmp .L156
   .L173:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_22]
+  add rdi, 8
+  mov rsi, [rbp-64]
+  mov rdx, [rbp-56]
+  mov qword ptr [rbp-56], 0
+  call rt_trap_case
   .L174:
   .L172:
   .L170:
@@ -3432,7 +3758,12 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_axiomSpanPairs:
   lea rax, [rip + rt_zero_ctor]
   jmp .L176
   .L175:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_22]
+  add rdi, 8
+  mov rsi, [rbp-32]
+  mov rdx, [rbp-24]
+  mov qword ptr [rbp-24], 0
+  call rt_trap_case
   .L176:
   .L158:
   mov rsp, rbp
@@ -3456,7 +3787,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_axiomSpansTbl:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9294
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9318
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_checkAllDefined
 vuna_Vunac_x46_Elab_x46_Driver_x46_checkAllDefined:
   push rbp
@@ -3470,7 +3801,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_checkAllDefined:
   mov rax, [rbp-16]
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-24]
-  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9302
+  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9326
   mov qword ptr [rbp-48], rax
   mov rdi, rax
   call vuna_Base_x46_Container_x46_HashMap_x46_ofNames
@@ -3558,7 +3889,12 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_hasHasFieldDecls:
   mov rax, 0
   jmp .L187
   .L186:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_23]
+  add rdi, 8
+  mov rsi, [rbp-32]
+  mov rdx, [rbp-24]
+  mov qword ptr [rbp-24], 0
+  call rt_trap_case
   .L187:
   .L181:
   mov rsp, rbp
@@ -3638,7 +3974,12 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_shortRecordMetas:
   lea rax, [rip + rt_zero_ctor]
   jmp .L194
   .L193:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_24]
+  add rdi, 8
+  mov rsi, [rbp-32]
+  mov rdx, [rbp-24]
+  mov qword ptr [rbp-24], 0
+  call rt_trap_case
   .L194:
   .L190:
   mov rsp, rbp
@@ -3984,7 +4325,12 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_hasExplicitHasFieldInstance:
   .L236:
   jmp .L234
   .L233:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_25]
+  add rdi, 8
+  mov rsi, [rbp-112]
+  mov rdx, [rbp-104]
+  mov qword ptr [rbp-104], 0
+  call rt_trap_case
   .L234:
   .L232:
   .L230:
@@ -4015,7 +4361,12 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_hasExplicitHasFieldInstance:
   mov rax, 0
   jmp .L238
   .L237:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_25]
+  add rdi, 8
+  mov rsi, [rbp-32]
+  mov rdx, [rbp-24]
+  mov qword ptr [rbp-24], 0
+  call rt_trap_case
   .L238:
   .L198:
   mov rsp, rbp
@@ -4023,6 +4374,8 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_hasExplicitHasFieldInstance:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_maybeAddHasFieldInstances
 vuna_Vunac_x46_Elab_x46_Driver_x46_maybeAddHasFieldInstances:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -4043,8 +4396,8 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_maybeAddHasFieldInstances:
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L242
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
@@ -4057,9 +4410,11 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_maybeAddHasFieldInstances:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Base_x46_Data_x46_List_x46_append
   .L242:
-  cmp qword ptr [rbp-40], 0
+  test rbx, rbx
   jne .L244
   .L242x:
   mov rdi, [rbp-24]
@@ -4075,18 +4430,26 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_maybeAddHasFieldInstances:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Base_x46_Data_x46_List_x46_append
   .L246:
   mov rax, [rbp-24]
   .L247:
   jmp .L245
   .L244:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_26]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-32]
+  call rt_trap_case
   .L245:
   .L243:
   .L241:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_findDefByName
 vuna_Vunac_x46_Elab_x46_Driver_x46_findDefByName:
@@ -4152,7 +4515,12 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_findDefByName:
   lea rax, [rip + rt_zero_ctor]
   jmp .L254
   .L253:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_27]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L254:
   .L250:
   mov rsp, rbp
@@ -4208,7 +4576,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_mainActionOf:
   call rt_str_eq
   test rax, rax
   je .L262
-  lea rax, [rip + .Llit_3]
+  lea rax, [rip + .Llit_29]
   mov qword ptr [rbp-144], rax
   mov rax, [rbp-48]
   mov qword ptr [rbp-152], rax
@@ -4223,7 +4591,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_mainActionOf:
   mov rax, rdx
   jmp .L263
   .L262:
-  lea rax, [rip + .Llit_4]
+  lea rax, [rip + .Llit_30]
   mov qword ptr [rbp-168], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-176], rax
@@ -4239,7 +4607,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_mainActionOf:
   .L263:
   jmp .L261
   .L260:
-  lea rax, [rip + .Llit_4]
+  lea rax, [rip + .Llit_30]
   mov qword ptr [rbp-192], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-200], rax
@@ -4255,7 +4623,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_mainActionOf:
   .L261:
   jmp .L259
   .L258:
-  lea rax, [rip + .Llit_4]
+  lea rax, [rip + .Llit_30]
   mov qword ptr [rbp-216], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-224], rax
@@ -4271,7 +4639,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_mainActionOf:
   .L259:
   jmp .L257
   .L256:
-  lea rax, [rip + .Llit_4]
+  lea rax, [rip + .Llit_30]
   mov qword ptr [rbp-240], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-248], rax
@@ -4537,7 +4905,12 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_isBuiltinHostRowValue:
   mov rax, 0
   jmp .L296
   .L295:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_33]
+  add rdi, 8
+  mov rsi, [rbp-128]
+  mov rdx, [rbp-120]
+  mov qword ptr [rbp-120], 0
+  call rt_trap_case
   .L296:
   .L292:
   jmp .L290
@@ -4562,6 +4935,8 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_isBuiltinHostRowValue:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_mainEntryRowCheck
 vuna_Vunac_x46_Elab_x46_Driver_x46_mainEntryRowCheck:
+  push rbx
+  push r12
   push rbp
   mov rbp, rsp
   sub rsp, 544
@@ -4661,8 +5036,8 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_mainEntryRowCheck:
   mov qword ptr [rbp-248], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-256], rax
-  cmp qword ptr [rbp-256], 1
+  mov r12, rax
+  cmp r12, 1
   jne .L308
   mov rdx, [rbp-248]
   mov rax, [rdx+8]
@@ -4688,9 +5063,11 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_mainEntryRowCheck:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
+  pop r12
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1
   .L308:
-  cmp qword ptr [rbp-256], 0
+  test r12, r12
   jne .L310
   .L308x:
   mov rdi, [rbp-216]
@@ -4716,8 +5093,8 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_mainEntryRowCheck:
   mov qword ptr [rbp-336], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-344], rax
-  cmp qword ptr [rbp-344], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L314
   mov rdx, [rbp-336]
   mov rax, [rdx+8]
@@ -4768,11 +5145,13 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_mainEntryRowCheck:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
+  pop r12
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1
   .L317:
   jmp .L315
   .L314:
-  cmp qword ptr [rbp-344], 0
+  test rbx, rbx
   jne .L318
   .L314x:
   mov rax, [rbp-32]
@@ -4796,15 +5175,25 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_mainEntryRowCheck:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
+  pop r12
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1
   .L318:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_34]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-336]
+  call rt_trap_case
   .L319:
   .L315:
   .L313:
   jmp .L311
   .L310:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_34]
+  add rdi, 8
+  mov rsi, r12
+  mov rdx, [rbp-248]
+  call rt_trap_case
   .L311:
   .L309:
   .L307:
@@ -4862,6 +5251,8 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_mainEntryRowCheck:
   .L299:
   mov rsp, rbp
   pop rbp
+  pop r12
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_mainShowBuiltinTy
 vuna_Vunac_x46_Elab_x46_Driver_x46_mainShowBuiltinTy:
@@ -5036,19 +5427,22 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_mainArityErr:
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_matchedBodies_lam332
 vuna_Vunac_x46_Elab_x46_Driver_x46_matchedBodies_lam332:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 96
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-96], 0
+  mov qword ptr [rbp-32], 0
   mov qword ptr [rbp-16], rsi
   mov rdi, rsi
   call vuna_Vunac_x46_Elab_x46_Types_x46_dtDefBody
   mov qword ptr [rbp-24], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-32], rax
-  cmp qword ptr [rbp-32], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L333
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
@@ -5081,16 +5475,22 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_matchedBodies_lam332:
   mov rax, rdx
   jmp .L334
   .L333:
-  cmp qword ptr [rbp-32], 0
+  test rbx, rbx
   jne .L335
   lea rax, [rip + rt_zero_ctor]
   jmp .L336
   .L335:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_37]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-24]
+  call rt_trap_case
   .L336:
   .L334:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_matchedBodies
 vuna_Vunac_x46_Elab_x46_Driver_x46_matchedBodies:
@@ -5563,7 +5963,12 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_termHasMeta:
   mov rax, 0
   jmp .L390
   .L389:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_39]
+  add rdi, 8
+  mov rsi, [rbp-336]
+  mov rdx, [rbp-328]
+  mov qword ptr [rbp-328], 0
+  call rt_trap_case
   .L390:
   .L386:
   test rax, rax
@@ -5649,7 +6054,12 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_termHasMeta:
   sete al
   jmp .L404
   .L403:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_39]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L404:
   .L402:
   .L400:
@@ -5728,7 +6138,12 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_anyArgHasMeta:
   mov rax, 0
   jmp .L411
   .L410:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_40]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L411:
   .L407:
   mov rsp, rbp
@@ -5788,7 +6203,12 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_anyAltHasMeta:
   mov rax, 0
   jmp .L418
   .L417:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_41]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L418:
   .L414:
   mov rsp, rbp
@@ -5798,10 +6218,13 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_anyAltHasMeta:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_termHasMetaMaybe
 vuna_Vunac_x46_Elab_x46_Driver_x46_termHasMetaMaybe:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 48
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-40], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .L419:
@@ -5810,8 +6233,8 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_termHasMetaMaybe:
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L420
   mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
@@ -5821,19 +6244,28 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_termHasMetaMaybe:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Elab_x46_Driver_x46_termHasMeta
   .L420:
-  cmp qword ptr [rbp-40], 0
+  test rbx, rbx
   jne .L422
   .L420x:
   mov rax, 0
   jmp .L423
   .L422:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_42]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L423:
   .L421:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_findDefWithMeta
 vuna_Vunac_x46_Elab_x46_Driver_x46_findDefWithMeta:
@@ -5877,7 +6309,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_findDefWithMeta:
   mov rax, [rbp-72]
   mov qword ptr [rbp-72], 0
   mov qword ptr [rbp-88], rax
-  lea rax, [rip + .Llit_5]
+  lea rax, [rip + .Llit_44]
   mov rsi, rax
   mov rdi, [rbp-88]
   mov qword ptr [rbp-88], 0
@@ -5917,7 +6349,12 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_findDefWithMeta:
   lea rax, [rip + rt_zero_ctor]
   jmp .L430
   .L429:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_43]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L430:
   .L426:
   mov rsp, rbp
@@ -5927,6 +6364,8 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_findDefWithMeta:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_metaOwnerHint
 vuna_Vunac_x46_Elab_x46_Driver_x46_metaOwnerHint:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -5945,36 +6384,42 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_metaOwnerHint:
   mov qword ptr [rbp-48], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-56], rax
-  cmp qword ptr [rbp-56], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L432
   mov rdx, [rbp-48]
   mov rax, [rdx+8]
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + .Llit_6]
+  lea rax, [rip + .Llit_46]
   mov qword ptr [rbp-72], rax
   mov rsi, [rbp-64]
   mov rdi, rax
   call rt_str_concat
   mov qword ptr [rbp-72], rax
-  lea rax, [rip + .Llit_7]
+  lea rax, [rip + .Llit_47]
   mov rsi, rax
   mov rdi, [rbp-72]
   call rt_str_concat
   mov qword ptr [rbp-72], rax
   jmp .L433
   .L432:
-  cmp qword ptr [rbp-56], 0
+  test rbx, rbx
   jne .L434
   .L432x:
-  lea rax, [rip + .Llit_8]
+  lea rax, [rip + .Llit_48]
   jmp .L435
   .L434:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_45]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-48]
+  call rt_trap_case
   .L435:
   .L433:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_termHasAnyMeta
 vuna_Vunac_x46_Elab_x46_Driver_x46_termHasAnyMeta:
@@ -6278,7 +6723,12 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_termHasAnyMeta:
   mov rax, 0
   jmp .L480
   .L479:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_49]
+  add rdi, 8
+  mov rsi, [rbp-328]
+  mov rdx, [rbp-320]
+  mov qword ptr [rbp-320], 0
+  call rt_trap_case
   .L480:
   .L476:
   test rax, rax
@@ -6358,7 +6808,12 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_termHasAnyMeta:
   mov rax, 1
   jmp .L494
   .L493:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_49]
+  add rdi, 8
+  mov rsi, [rbp-32]
+  mov rdx, [rbp-24]
+  mov qword ptr [rbp-24], 0
+  call rt_trap_case
   .L494:
   .L492:
   .L490:
@@ -6431,7 +6886,12 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_anyArgHasAnyMeta:
   mov rax, 0
   jmp .L501
   .L500:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_50]
+  add rdi, 8
+  mov rsi, [rbp-32]
+  mov rdx, [rbp-24]
+  mov qword ptr [rbp-24], 0
+  call rt_trap_case
   .L501:
   .L497:
   mov rsp, rbp
@@ -6483,7 +6943,12 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_anyAltHasAnyMeta:
   mov rax, 0
   jmp .L508
   .L507:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_51]
+  add rdi, 8
+  mov rsi, [rbp-32]
+  mov rdx, [rbp-24]
+  mov qword ptr [rbp-24], 0
+  call rt_trap_case
   .L508:
   .L504:
   mov rsp, rbp
@@ -6491,11 +6956,14 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_anyAltHasAnyMeta:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_termHasAnyMetaMaybe
 vuna_Vunac_x46_Elab_x46_Driver_x46_termHasAnyMetaMaybe:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 48
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-48], 0
+  mov qword ptr [rbp-32], 0
   mov qword ptr [rbp-16], rdi
   .L509:
   mov rax, [rbp-16]
@@ -6503,8 +6971,8 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_termHasAnyMetaMaybe:
   mov qword ptr [rbp-24], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-32], rax
-  cmp qword ptr [rbp-32], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L510
   mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
@@ -6513,19 +6981,28 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_termHasAnyMetaMaybe:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Elab_x46_Driver_x46_termHasAnyMeta
   .L510:
-  cmp qword ptr [rbp-32], 0
+  test rbx, rbx
   jne .L512
   .L510x:
   mov rax, 0
   jmp .L513
   .L512:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_52]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-24]
+  mov qword ptr [rbp-24], 0
+  call rt_trap_case
   .L513:
   .L511:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_elabOneDef_lam517
 vuna_Vunac_x46_Elab_x46_Driver_x46_elabOneDef_lam517:
@@ -6655,7 +7132,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabOneDef_lam521:
   mov rsi, [rbp-176]
   mov rdx, [rbp-184]
   mov rcx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9322
+  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9346
   mov qword ptr [rbp-200], rax
   mov rdi, [rbp-160]
   mov rsi, rax
@@ -6760,7 +7237,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabOneDef_lam518:
   .L519:
   mov rax, 0
   .L520:
-  lea rax, [rip + .Llit_10]
+  lea rax, [rip + .Llit_55]
   mov qword ptr [rbp-64], rax
   mov rdi, 56
   call rt_alloc_fast
@@ -6811,7 +7288,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabOneDef:
   mov rdi, [rbp-56]
   call vuna_Vunac_x46_Elab_x46_Types_x46_ecNextConstraintId
   mov qword ptr [rbp-72], rax
-  lea rax, [rip + .Llit_9]
+  lea rax, [rip + .Llit_54]
   mov qword ptr [rbp-80], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-88], rax
@@ -7122,7 +7599,12 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabBodies:
   add rsp, 16
   jmp .L537
   .L536:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_59]
+  add rdi, 8
+  mov rsi, [rbp-208]
+  mov rdx, [rbp-200]
+  mov qword ptr [rbp-200], 0
+  call rt_trap_case
   .L537:
   .L535:
   jmp .L533
@@ -7293,13 +7775,23 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabBodies:
   add rsp, 16
   jmp .L545
   .L544:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_59]
+  add rdi, 8
+  mov rsi, [rbp-376]
+  mov rdx, [rbp-368]
+  mov qword ptr [rbp-368], 0
+  call rt_trap_case
   .L545:
   .L543:
   .L541:
   jmp .L539
   .L538:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_59]
+  add rdi, 8
+  mov rsi, [rbp-152]
+  mov rdx, [rbp-144]
+  mov qword ptr [rbp-144], 0
+  call rt_trap_case
   .L539:
   .L533:
   jmp .L531
@@ -7314,7 +7806,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabBodies:
   mov qword ptr [rbp-96], 0
   mov rax, [rdx+24]
   mov qword ptr [rbp-568], rax
-  lea rax, [rip + .Llit_14]
+  lea rax, [rip + .Llit_60]
   mov qword ptr [rbp-576], rax
   mov rax, [rbp-552]
   mov qword ptr [rbp-584], rax
@@ -7453,7 +7945,12 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabBodies:
   add rsp, 16
   jmp .L555
   .L554:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_59]
+  add rdi, 8
+  mov rsi, [rbp-704]
+  mov rdx, [rbp-696]
+  mov qword ptr [rbp-696], 0
+  call rt_trap_case
   .L555:
   .L553:
   jmp .L551
@@ -7519,7 +8016,12 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabBodies:
   mov qword ptr [rbp-56], rax
   jmp .L527
   .L556:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_59]
+  add rdi, 8
+  mov rsi, [rbp-648]
+  mov rdx, [rbp-640]
+  mov qword ptr [rbp-640], 0
+  call rt_trap_case
   .L557:
   .L551:
   .L549:
@@ -7666,7 +8168,12 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabBodies:
   mov qword ptr [rbp-56], rax
   jmp .L527
   .L568:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_59]
+  add rdi, 8
+  mov rsi, [rbp-104]
+  mov rdx, [rbp-96]
+  mov qword ptr [rbp-96], 0
+  call rt_trap_case
   .L569:
   .L567:
   .L565:
@@ -7712,7 +8219,12 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabBodies:
   mov qword ptr [rbp-1160], 0
   jmp .L571
   .L570:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_59]
+  add rdi, 8
+  mov rsi, [rbp-72]
+  mov rdx, [rbp-64]
+  mov qword ptr [rbp-64], 0
+  call rt_trap_case
   .L571:
   .L529:
   mov rsp, rbp
@@ -7722,11 +8234,14 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabBodies:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_rezonkDefs_lam573
 vuna_Vunac_x46_Elab_x46_Driver_x46_rezonkDefs_lam573:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 96
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-96], 0
+  mov qword ptr [rbp-40], 0
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
   mov qword ptr [rbp-24], rsi
@@ -7735,8 +8250,8 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_rezonkDefs_lam573:
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L574
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
@@ -7780,16 +8295,22 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_rezonkDefs_lam573:
   .L577:
   jmp .L575
   .L574:
-  cmp qword ptr [rbp-40], 0
+  test rbx, rbx
   jne .L578
   mov rax, [rbp-24]
   jmp .L579
   .L578:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_61]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-32]
+  call rt_trap_case
   .L579:
   .L575:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_rezonkDefs
 vuna_Vunac_x46_Elab_x46_Driver_x46_rezonkDefs:
@@ -8205,7 +8726,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabProgramCoreWithAux_lam615:
   mov qword ptr [rbp-64], rax
   mov rax, [rdx+8]
   mov qword ptr [rbp-72], rax
-  lea rax, [rip + .Llit_26]
+  lea rax, [rip + .Llit_74]
   mov qword ptr [rbp-80], rax
   mov rdi, 32
   call rt_alloc_fast
@@ -8227,7 +8748,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabProgramCoreWithAux_lam615:
   mov rsi, rax
   call vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsPure
   mov qword ptr [rbp-104], rax
-  lea rax, [rip + .Llit_25]
+  lea rax, [rip + .Llit_73]
   mov qword ptr [rbp-112], rax
   mov rdi, 32
   call rt_alloc_fast
@@ -8327,7 +8848,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabProgramCoreWithAux_lam607:
   mov qword ptr [rbp-80], rax
   mov rax, [rdx+8]
   mov qword ptr [rbp-88], rax
-  lea rax, [rip + .Llit_26]
+  lea rax, [rip + .Llit_74]
   mov qword ptr [rbp-96], rax
   mov rdi, 32
   call rt_alloc_fast
@@ -8349,7 +8870,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabProgramCoreWithAux_lam607:
   mov rsi, rax
   call vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsPure
   mov qword ptr [rbp-120], rax
-  lea rax, [rip + .Llit_25]
+  lea rax, [rip + .Llit_73]
   mov qword ptr [rbp-128], rax
   mov rdi, 32
   call rt_alloc_fast
@@ -8387,7 +8908,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabProgramCoreWithAux_lam607:
   .L612:
   mov rax, 0
   .L613:
-  lea rax, [rip + .Llit_23]
+  lea rax, [rip + .Llit_71]
   mov qword ptr [rbp-176], rax
   mov rdi, 64
   call rt_alloc_fast
@@ -8468,7 +8989,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabProgramCoreWithAux_lam605:
   mov rax, [rdi+64]
   mov qword ptr [rbp-64], rax
   mov rax, rsi
-  lea rax, [rip + .Llit_22]
+  lea rax, [rip + .Llit_70]
   mov qword ptr [rbp-80], rax
   mov rdi, 48
   call rt_alloc_fast
@@ -8582,7 +9103,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabProgramCoreWithAux_lam601:
   .L602:
   mov rax, 0
   .L603:
-  lea rax, [rip + .Llit_21]
+  lea rax, [rip + .Llit_69]
   mov qword ptr [rbp-160], rax
   mov rdi, 40
   call rt_alloc_fast
@@ -8680,7 +9201,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabProgramCoreWithAux_lam597:
   .L598:
   mov rax, 0
   .L599:
-  lea rax, [rip + .Llit_20]
+  lea rax, [rip + .Llit_68]
   mov qword ptr [rbp-120], rax
   mov rdi, 40
   call rt_alloc_fast
@@ -8787,7 +9308,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabProgramCoreWithAux_lam592:
   .L593:
   mov rax, 0
   .L594:
-  lea rax, [rip + .Llit_19]
+  lea rax, [rip + .Llit_67]
   mov qword ptr [rbp-144], rax
   mov rdi, 48
   call rt_alloc_fast
@@ -8887,7 +9408,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabProgramCoreWithAux_lam588:
   .L589:
   mov rax, 0
   .L590:
-  lea rax, [rip + .Llit_18]
+  lea rax, [rip + .Llit_66]
   mov qword ptr [rbp-120], rax
   mov rdi, 40
   call rt_alloc_fast
@@ -8961,7 +9482,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabProgramCoreWithAux_lam584:
   .L585:
   mov rax, 0
   .L586:
-  lea rax, [rip + .Llit_17]
+  lea rax, [rip + .Llit_65]
   mov qword ptr [rbp-72], rax
   mov rdi, 48
   call rt_alloc_fast
@@ -9029,7 +9550,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabProgramCoreWithAux_lam582:
   mov rax, [rdi+48]
   mov qword ptr [rbp-48], rax
   mov rax, rsi
-  lea rax, [rip + .Llit_16]
+  lea rax, [rip + .Llit_64]
   mov qword ptr [rbp-64], rax
   call rt_alloc32
   mov qword ptr [rbp-72], rax
@@ -9084,7 +9605,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabProgramCoreWithAux:
   mov qword ptr [rbp-40], rcx
   mov qword ptr [rbp-48], r8
   .L580:
-  lea rax, [rip + .Llit_15]
+  lea rax, [rip + .Llit_63]
   mov qword ptr [rbp-56], rax
   mov rdi, 32
   call rt_alloc_fast
@@ -9132,6 +9653,8 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabProgramCoreWithAux:
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_synthMainShowGo
 vuna_Vunac_x46_Elab_x46_Driver_x46_synthMainShowGo:
+  push rbx
+  push r12
   push rbp
   mov rbp, rsp
   sub rsp, 816
@@ -9153,16 +9676,18 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_synthMainShowGo:
   mov qword ptr [rbp-72], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-80], rax
-  cmp qword ptr [rbp-80], 0
+  mov r12, rax
+  test r12, r12
   jne .L621
   mov rdi, [rbp-40]
   mov rsi, [rbp-48]
   mov rsp, rbp
   pop rbp
+  pop r12
+  pop rbx
   jmp vuna_Vunac_x46_Elab_x46_Driver_x46_mainShowMissing
   .L621:
-  cmp qword ptr [rbp-80], 1
+  cmp r12, 1
   jne .L623
   .L621x:
   mov rdx, [rbp-72]
@@ -9172,7 +9697,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_synthMainShowGo:
   mov rdx, rax
   mov rax, [rdx+24]
   mov qword ptr [rbp-104], rax
-  lea rax, [rip + .Llit_44]
+  lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-112], rax
   mov rdi, [rbp-104]
   mov rsi, rax
@@ -9224,8 +9749,8 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_synthMainShowGo:
   mov qword ptr [rbp-216], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-224], rax
-  cmp qword ptr [rbp-224], 0
+  mov rbx, rax
+  test rbx, rbx
   jne .L625
   mov rdx, [rbp-216]
   mov rax, [rdx+8]
@@ -9246,7 +9771,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_synthMainShowGo:
   mov r11, [rdi]
   call r11
   mov qword ptr [rbp-288], rax
-  lea rax, [rip + .Llit_43]
+  lea rax, [rip + .Llit_92]
   mov qword ptr [rbp-296], rax
   call rt_alloc16
   mov qword ptr [rbp-304], rax
@@ -9314,11 +9839,11 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_synthMainShowGo:
   mov rax, [rbp-424]
   mov qword ptr [rdx+32], rax
   mov qword ptr [rbp-440], rdx
-  lea rax, [rip + .Llit_43]
+  lea rax, [rip + .Llit_92]
   mov qword ptr [rbp-448], rax
   mov rax, 0
   mov qword ptr [rbp-456], rax
-  lea rax, [rip + .Llit_8]
+  lea rax, [rip + .Llit_48]
   mov qword ptr [rbp-464], rax
   mov rax, 0
   mov qword ptr [rbp-472], rax
@@ -9408,7 +9933,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_synthMainShowGo:
   mov qword ptr [rbp-600], rdx
   mov rax, [rip + rt_caf_Vunac_x46_Base_x46_Intrinsics_x46_mainShowDefName]
   mov qword ptr [rbp-608], rax
-  lea rax, [rip + .Llit_43]
+  lea rax, [rip + .Llit_92]
   mov qword ptr [rbp-616], rax
   mov rax, 0
   mov qword ptr [rbp-624], rax
@@ -9510,7 +10035,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_synthMainShowGo:
   mov rax, rdx
   jmp .L626
   .L625:
-  cmp qword ptr [rbp-224], 1
+  cmp rbx, 1
   jne .L627
   .L625x:
   mov rdx, [rbp-216]
@@ -9519,18 +10044,30 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_synthMainShowGo:
   mov rsi, [rbp-48]
   mov rsp, rbp
   pop rbp
+  pop r12
+  pop rbx
   jmp vuna_Vunac_x46_Elab_x46_Driver_x46_mainShowMissing
   .L627:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_91]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-216]
+  call rt_trap_case
   .L628:
   .L626:
   jmp .L624
   .L623:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_91]
+  add rdi, 8
+  mov rsi, r12
+  mov rdx, [rbp-72]
+  call rt_trap_case
   .L624:
   .L622:
   mov rsp, rbp
   pop rbp
+  pop r12
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_synthMainShowInner
 vuna_Vunac_x46_Elab_x46_Driver_x46_synthMainShowInner:
@@ -9548,7 +10085,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_synthMainShowInner:
   .L629:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-40]
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9294
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9318
   mov qword ptr [rbp-72], rax
   mov rdi, [rbp-16]
   call vuna_Vunac_x46_Elab_x46_Types_x46_ecSolsP
@@ -9659,6 +10196,8 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_synthMainShow_lam643:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_synthMainShow
 vuna_Vunac_x46_Elab_x46_Driver_x46_synthMainShow:
+  push rbx
+  push r12
   push rbp
   mov rbp, rsp
   sub rsp, 256
@@ -9667,7 +10206,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_synthMainShow:
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   .L632:
-  lea rax, [rip + .Llit_45]
+  lea rax, [rip + .Llit_95]
   mov qword ptr [rbp-40], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-48], rax
@@ -9676,9 +10215,8 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_synthMainShow:
   call vuna_Vunac_x46_Elab_x46_Driver_x46_findDefByName
   mov qword ptr [rbp-56], rax
   mov rdx, rax
-  mov rax, [rdx]
-  mov qword ptr [rbp-64], rax
-  cmp qword ptr [rbp-64], 0
+  mov r12, [rdx]
+  test r12, r12
   jne .L633
   mov rax, [rbp-32]
   mov qword ptr [rbp-72], rax
@@ -9692,7 +10230,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_synthMainShow:
   mov rax, rdx
   jmp .L634
   .L633:
-  cmp qword ptr [rbp-64], 1
+  cmp r12, 1
   jne .L635
   .L633x:
   mov rdx, [rbp-56]
@@ -9703,17 +10241,17 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_synthMainShow:
   mov qword ptr [rbp-96], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-104], rax
-  cmp qword ptr [rbp-104], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L637
   mov rdx, [rbp-96]
   mov rax, [rdx+8]
   jmp .L638
   .L637:
-  cmp qword ptr [rbp-104], 0
+  test rbx, rbx
   jne .L639
   .L637x:
-  lea rax, [rip + .Llit_8]
+  lea rax, [rip + .Llit_48]
   mov qword ptr [rbp-120], rax
   mov rax, 0
   mov qword ptr [rbp-128], rax
@@ -9748,7 +10286,11 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_synthMainShow:
   mov rax, rdx
   jmp .L640
   .L639:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_94]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-96]
+  call rt_trap_case
   .L640:
   .L638:
   mov qword ptr [rbp-184], rax
@@ -9775,6 +10317,8 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_synthMainShow:
   mov rsi, [rbp-216]
   mov rsp, rbp
   pop rbp
+  pop r12
+  pop rbx
   jmp vuna_Vunac_x46_Elab_x46_Driver_x46_mainArityErr
   .L641:
   mov rdi, [rbp-16]
@@ -9816,13 +10360,21 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_synthMainShow:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  pop r12
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L635:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_94]
+  add rdi, 8
+  mov rsi, r12
+  mov rdx, [rbp-56]
+  call rt_trap_case
   .L636:
   .L634:
   mov rsp, rbp
   pop rbp
+  pop r12
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_ctxDepthOf
 vuna_Vunac_x46_Elab_x46_Driver_x46_ctxDepthOf:
@@ -9911,7 +10463,12 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_findGoal:
   lea rax, [rip + rt_zero_ctor]
   jmp .L651
   .L650:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_96]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L651:
   .L647:
   mov rsp, rbp
@@ -10013,7 +10570,12 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_unsolvedFromRelevantGo:
   .L662:
   jmp .L658
   .L657:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_97]
+  add rdi, 8
+  mov rsi, [rbp-72]
+  mov rdx, [rbp-64]
+  mov qword ptr [rbp-64], 0
+  call rt_trap_case
   .L658:
   .L656:
   .L654:
@@ -10124,7 +10686,12 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_addDatasEc:
   mov qword ptr [rbp-16], 0
   jmp .L669
   .L668:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_98]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L669:
   .L667:
   mov rsp, rbp
@@ -10170,7 +10737,12 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_addInstsEc:
   mov qword ptr [rbp-16], 0
   jmp .L674
   .L673:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_99]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L674:
   .L672:
   mov rsp, rbp
@@ -10216,7 +10788,12 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_addClassesEc:
   mov qword ptr [rbp-16], 0
   jmp .L679
   .L678:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_100]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L679:
   .L677:
   mov rsp, rbp
@@ -10290,7 +10867,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_instCandidate:
   mov rdx, rax
   mov rax, [rdx+48]
   mov qword ptr [rbp-48], rax
-  lea rax, [rip + .Llit_46]
+  lea rax, [rip + .Llit_102]
   mov qword ptr [rbp-56], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-64], rax
@@ -10303,7 +10880,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_instCandidate:
   mov rdi, [rbp-56]
   call rt_str_concat
   mov qword ptr [rbp-56], rax
-  lea rax, [rip + .Llit_47]
+  lea rax, [rip + .Llit_103]
   mov rsi, rax
   mov rdi, [rbp-56]
   call rt_str_concat
@@ -10404,7 +10981,12 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_takeWhileDictChar:
   pop rbp
   jmp vuna_Base_x46_Data_x46_List_x46_reverse
   .L690:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_104]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L691:
   .L685:
   mov rsp, rbp
@@ -10412,6 +10994,8 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_takeWhileDictChar:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_dictFamilyOfShown
 vuna_Vunac_x46_Elab_x46_Driver_x46_dictFamilyOfShown:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -10424,8 +11008,8 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_dictFamilyOfShown:
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L693
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
@@ -10442,13 +11026,17 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_dictFamilyOfShown:
   .L696:
   jmp .L694
   .L693:
-  cmp qword ptr [rbp-40], 0
+  test rbx, rbx
   jne .L697
   .L693x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L698
   .L697:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_105]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-32]
+  call rt_trap_case
   .L698:
   .L694:
   mov qword ptr [rbp-72], rax
@@ -10461,6 +11049,8 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_dictFamilyOfShown:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp rt_strPack
 .globl vuna_gv_Vunac_x46_Elab_x46_Driver_x46_instCandidate
 vuna_gv_Vunac_x46_Elab_x46_Driver_x46_instCandidate:
@@ -10480,7 +11070,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_dictCandidatesOf:
   call vuna_Vunac_x46_Elab_x46_Driver_x46_dictFamilyOfShown
   mov qword ptr [rbp-32], rax
   mov qword ptr [rbp-40], rax
-  lea rax, [rip + .Llit_8]
+  lea rax, [rip + .Llit_48]
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-40]
   mov rsi, rax
@@ -10532,6 +11122,8 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_dictCandidatesOf:
   jmp vuna_Vunac_x46_Elab_x46_Driver_x46_sortCandidates
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_withMetaCreated
 vuna_Vunac_x46_Elab_x46_Driver_x46_withMetaCreated:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -10545,20 +11137,19 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_withMetaCreated:
   call vuna_Vunac_x46_Elab_x46_MetaSpans_x46_metaSpanOf
   mov qword ptr [rbp-40], rax
   mov rdx, rax
-  mov rax, [rdx]
-  mov qword ptr [rbp-48], rax
-  cmp qword ptr [rbp-48], 0
+  mov rbx, [rdx]
+  test rbx, rbx
   jne .L705
   mov rax, [rbp-32]
   jmp .L706
   .L705:
-  cmp qword ptr [rbp-48], 1
+  cmp rbx, 1
   jne .L707
   .L705x:
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
   mov qword ptr [rbp-56], rax
-  lea rax, [rip + .Llit_48]
+  lea rax, [rip + .Llit_107]
   mov qword ptr [rbp-64], rax
   mov rax, [rbp-56]
   mov qword ptr [rbp-72], rax
@@ -10571,7 +11162,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_withMetaCreated:
   mov rax, [rbp-72]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-88], rdx
-  lea rax, [rip + .Llit_49]
+  lea rax, [rip + .Llit_108]
   mov qword ptr [rbp-96], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -10591,18 +11182,26 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_withMetaCreated:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_withField
   .L707:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_106]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-40]
+  call rt_trap_case
   .L708:
   .L706:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_unsolvedMessage
 vuna_Vunac_x46_Elab_x46_Driver_x46_unsolvedMessage:
   push rbx
-  sub rsp, 8
+  push r12
   push rbp
   mov rbp, rsp
   sub rsp, 576
@@ -10620,8 +11219,8 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_unsolvedMessage:
   mov qword ptr [rbp-48], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-56], rax
-  cmp qword ptr [rbp-56], 1
+  mov r12, rax
+  cmp r12, 1
   jne .L710
   mov rdx, [rbp-48]
   mov rax, [rdx+8]
@@ -10630,17 +11229,17 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_unsolvedMessage:
   mov rdx, rax
   mov rax, [rdx+32]
   mov qword ptr [rbp-80], rax
-  lea rax, [rip + .Llit_8]
+  lea rax, [rip + .Llit_48]
   mov qword ptr [rbp-88], rax
   mov rdi, [rbp-80]
   mov rsi, rax
   call rt_str_eq
   test rax, rax
   je .L712
-  lea rax, [rip + .Llit_53]
+  lea rax, [rip + .Llit_113]
   jmp .L713
   .L712:
-  lea rax, [rip + .Llit_53]
+  lea rax, [rip + .Llit_113]
   mov qword ptr [rbp-96], rax
   mov rax, [rbp-64]
   mov qword ptr [rbp-104], rax
@@ -10666,7 +11265,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_unsolvedMessage:
   mov qword ptr [rbp-152], rax
   mov rax, [rbp-120]
   mov qword ptr [rbp-160], rax
-  lea rax, [rip + .Llit_52]
+  lea rax, [rip + .Llit_112]
   mov rsi, rax
   mov rdi, [rbp-160]
   call rt_str_concat
@@ -10688,7 +11287,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_unsolvedMessage:
   mov rdx, rax
   mov rax, [rdx+8]
   mov qword ptr [rbp-208], rax
-  lea rax, [rip + .Llit_50]
+  lea rax, [rip + .Llit_110]
   mov qword ptr [rbp-216], rax
   mov rax, [rbp-64]
   mov qword ptr [rbp-224], rax
@@ -10704,7 +11303,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_unsolvedMessage:
   mov rax, [rbp-232]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-248], rdx
-  lea rax, [rip + .Llit_51]
+  lea rax, [rip + .Llit_111]
   mov qword ptr [rbp-256], rax
   mov rax, [rbp-152]
   mov qword ptr [rbp-264], rax
@@ -10762,11 +11361,11 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_unsolvedMessage:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   jmp vuna_Vunac_x46_Elab_x46_Driver_x46_withMetaCreated
   .L710:
-  cmp qword ptr [rbp-56], 0
+  test r12, r12
   jne .L714
   .L710x:
   mov rdi, rbx
@@ -10849,16 +11448,20 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_unsolvedMessage:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   jmp vuna_Vunac_x46_Elab_x46_Driver_x46_withMetaCreated
   .L714:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_109]
+  add rdi, 8
+  mov rsi, r12
+  mov rdx, [rbp-48]
+  call rt_trap_case
   .L715:
   .L711:
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   ret
 .globl vuna_gv_Vunac_x46_Elab_x46_Driver_x46_withMetaCreated
@@ -11092,10 +11695,13 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_finishCore_lam768:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_finishCore_lam769
 vuna_Vunac_x46_Elab_x46_Driver_x46_finishCore_lam769:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 96
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-64], 0
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
   mov qword ptr [rbp-24], rsi
@@ -11109,12 +11715,12 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_finishCore_lam769:
   mov rdi, [rbp-32]
   mov rsi, [rbp-40]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9312
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9336
   mov qword ptr [rbp-56], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-64], rax
-  cmp qword ptr [rbp-64], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L770
   mov rdx, [rbp-56]
   mov rax, [rdx+8]
@@ -11135,16 +11741,22 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_finishCore_lam769:
   mov rax, rdx
   jmp .L771
   .L770:
-  cmp qword ptr [rbp-64], 0
+  test rbx, rbx
   jne .L772
   mov rax, [rbp-24]
   jmp .L773
   .L772:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_114]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-56]
+  call rt_trap_case
   .L773:
   .L771:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_finishCore_lam776
 vuna_Vunac_x46_Elab_x46_Driver_x46_finishCore_lam776:
@@ -11321,7 +11933,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_finishCore_lam777:
   mov rdx, rax
   call vuna_Vunac_x46_Elab_x46_Termination_x46_Input_x46_elabTermInput
   mov qword ptr [rbp-88], rax
-  lea rax, [rip + .Llit_57]
+  lea rax, [rip + .Llit_118]
   mov qword ptr [rbp-96], rax
   mov rdi, 40
   call rt_alloc_fast
@@ -11402,12 +12014,12 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_finishCore_lam767:
   mov qword ptr [rbp-104], rax
   mov rdi, [rbp-96]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9294
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9318
   mov qword ptr [rbp-112], rax
   mov rdi, [rbp-64]
   mov rsi, [rbp-88]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9292
+  call vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9316
   mov qword ptr [rbp-120], rax
   call rt_alloc32
   mov qword ptr [rbp-128], rax
@@ -11433,7 +12045,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_finishCore_lam767:
   .L774:
   mov rax, 0
   .L775:
-  lea rax, [rip + .Llit_56]
+  lea rax, [rip + .Llit_117]
   mov qword ptr [rbp-168], rax
   mov rdi, 32
   call rt_alloc_fast
@@ -11502,7 +12114,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_finishCore_lam764:
   mov rax, [rdi+64]
   mov qword ptr [rbp-64], rax
   mov qword ptr [rbp-72], rsi
-  lea rax, [rip + .Llit_25]
+  lea rax, [rip + .Llit_73]
   mov qword ptr [rbp-80], rax
   mov rdi, 48
   call rt_alloc_fast
@@ -11526,7 +12138,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_finishCore_lam764:
   mov rsi, rax
   call vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsPure
   mov qword ptr [rbp-104], rax
-  lea rax, [rip + .Llit_55]
+  lea rax, [rip + .Llit_116]
   mov qword ptr [rbp-112], rax
   mov rdi, 40
   call rt_alloc_fast
@@ -11576,6 +12188,12 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_finishCore_lam764:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_finishCore
 vuna_Vunac_x46_Elab_x46_Driver_x46_finishCore:
+  push rbx
+  push r12
+  push r13
+  push r14
+  push r15
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 736
@@ -11648,6 +12266,12 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_finishCore:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop r15
+  pop r14
+  pop r13
+  pop r12
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1
   .L719:
   cmp qword ptr [rbp-152], 0
@@ -11669,9 +12293,19 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_finishCore:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop r15
+  pop r14
+  pop r13
+  pop r12
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1NoLoc
   .L721:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_114]
+  add rdi, 8
+  mov rsi, [rbp-152]
+  mov rdx, [rbp-144]
+  call rt_trap_case
   .L722:
   .L720:
   jmp .L718
@@ -11718,6 +12352,12 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_finishCore:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop r15
+  pop r14
+  pop r13
+  pop r12
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1
   .L727:
   cmp qword ptr [rbp-272], 0
@@ -11739,9 +12379,19 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_finishCore:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop r15
+  pop r14
+  pop r13
+  pop r12
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1NoLoc
   .L729:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_114]
+  add rdi, 8
+  mov rsi, [rbp-272]
+  mov rdx, [rbp-264]
+  call rt_trap_case
   .L730:
   .L728:
   jmp .L726
@@ -11754,8 +12404,8 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_finishCore:
   mov qword ptr [rbp-360], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-368], rax
-  cmp qword ptr [rbp-368], 1
+  mov r15, rax
+  cmp r15, 1
   jne .L733
   mov rdx, [rbp-360]
   mov rax, [rdx+8]
@@ -11766,8 +12416,8 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_finishCore:
   mov qword ptr [rbp-384], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-392], rax
-  cmp qword ptr [rbp-392], 1
+  mov r14, rax
+  cmp r14, 1
   jne .L735
   mov rdx, [rbp-384]
   mov rax, [rdx+8]
@@ -11787,7 +12437,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_finishCore:
   mov rax, rdx
   jmp .L736
   .L735:
-  cmp qword ptr [rbp-392], 0
+  test r14, r14
   jne .L737
   .L735x:
   mov rdi, [rbp-48]
@@ -11795,8 +12445,8 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_finishCore:
   mov qword ptr [rbp-424], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-432], rax
-  cmp qword ptr [rbp-432], 1
+  mov r13, rax
+  cmp r13, 1
   jne .L739
   mov rdx, [rbp-424]
   mov rax, [rdx+8]
@@ -11810,8 +12460,8 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_finishCore:
   mov qword ptr [rbp-456], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-464], rax
-  cmp qword ptr [rbp-464], 1
+  mov r12, rax
+  cmp r12, 1
   jne .L741
   mov rdx, [rbp-456]
   mov rax, [rdx+8]
@@ -11845,7 +12495,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_finishCore:
   .L744:
   jmp .L742
   .L741:
-  cmp qword ptr [rbp-464], 0
+  test r12, r12
   jne .L745
   .L741x:
   lea rax, [rip + vuna_static_vuna_gv_Vunac_x46_Elab_x46_Driver_x46_withMetaCreated_3]
@@ -11877,7 +12527,11 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_finishCore:
   .L748:
   jmp .L746
   .L745:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_114]
+  add rdi, 8
+  mov rsi, r12
+  mov rdx, [rbp-456]
+  call rt_trap_case
   .L746:
   .L742:
   mov qword ptr [rbp-528], rax
@@ -11886,8 +12540,8 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_finishCore:
   mov qword ptr [rbp-536], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-544], rax
-  cmp qword ptr [rbp-544], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L749
   mov rdx, [rbp-536]
   mov rax, [rdx+8]
@@ -11930,9 +12584,15 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_finishCore:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop r15
+  pop r14
+  pop r13
+  pop r12
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_onErrDiag
   .L749:
-  cmp qword ptr [rbp-544], 0
+  test rbx, rbx
   jne .L754
   .L749x:
   mov rdi, 32
@@ -11970,14 +12630,24 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_finishCore:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop r15
+  pop r14
+  pop r13
+  pop r12
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_onErrDiag
   .L754:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_114]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-536]
+  call rt_trap_case
   .L755:
   .L750:
   jmp .L740
   .L739:
-  cmp qword ptr [rbp-432], 0
+  test r13, r13
   jne .L759
   .L739x:
   mov rdi, [rbp-48]
@@ -11994,20 +12664,28 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_finishCore:
   mov rax, rdx
   jmp .L760
   .L759:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_114]
+  add rdi, 8
+  mov rsi, r13
+  mov rdx, [rbp-424]
+  call rt_trap_case
   .L760:
   .L740:
   jmp .L738
   .L737:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_114]
+  add rdi, 8
+  mov rsi, r14
+  mov rdx, [rbp-384]
+  call rt_trap_case
   .L738:
   .L736:
   jmp .L734
   .L733:
-  cmp qword ptr [rbp-368], 0
+  test r15, r15
   jne .L761
   .L733x:
-  lea rax, [rip + .Llit_54]
+  lea rax, [rip + .Llit_115]
   mov qword ptr [rbp-696], rax
   mov rdi, 56
   call rt_alloc_fast
@@ -12065,26 +12743,52 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_finishCore:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop r15
+  pop r14
+  pop r13
+  pop r12
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L761:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_114]
+  add rdi, 8
+  mov rsi, r15
+  mov rdx, [rbp-360]
+  call rt_trap_case
   .L762:
   .L734:
   jmp .L732
   .L731:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_114]
+  add rdi, 8
+  mov rsi, [rbp-248]
+  mov rdx, [rbp-240]
+  call rt_trap_case
   .L732:
   .L726:
   jmp .L724
   .L723:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_114]
+  add rdi, 8
+  mov rsi, [rbp-128]
+  mov rdx, [rbp-120]
+  call rt_trap_case
   .L724:
   .L718:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop r15
+  pop r14
+  pop r13
+  pop r12
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_elabProgramErrors_lam785
 vuna_Vunac_x46_Elab_x46_Driver_x46_elabProgramErrors_lam785:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 192
@@ -12092,6 +12796,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabProgramErrors_lam785:
   mov qword ptr [rbp-192], 0
   mov qword ptr [rbp-168], 0
   mov qword ptr [rbp-120], 0
+  mov qword ptr [rbp-112], 0
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
   mov rax, rsi
@@ -12135,8 +12840,8 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabProgramErrors_lam785:
   mov qword ptr [rbp-104], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-112], rax
-  cmp qword ptr [rbp-112], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L788
   mov rdx, [rbp-104]
   mov rax, [rdx+8]
@@ -12163,7 +12868,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabProgramErrors_lam785:
   mov rax, rdx
   jmp .L789
   .L788:
-  cmp qword ptr [rbp-112], 0
+  test rbx, rbx
   jne .L790
   mov rdx, [rbp-104]
   mov rax, [rdx+8]
@@ -12179,12 +12884,18 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabProgramErrors_lam785:
   mov rax, rdx
   jmp .L791
   .L790:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_121]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-104]
+  call rt_trap_case
   .L791:
   .L789:
   .L787:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Elab_x46_Driver_x46_elabProgramErrors_lam784
 vuna_Vunac_x46_Elab_x46_Driver_x46_elabProgramErrors_lam784:
@@ -12320,7 +13031,7 @@ vuna_Vunac_x46_Elab_x46_Driver_x46_elabProgramGoWithAux_lam793:
   mov rax, [rdi+24]
   mov qword ptr [rbp-24], rax
   mov qword ptr [rbp-32], rsi
-  lea rax, [rip + .Llit_60]
+  lea rax, [rip + .Llit_122]
   mov qword ptr [rbp-40], rax
   mov rdi, 40
   call rt_alloc_fast

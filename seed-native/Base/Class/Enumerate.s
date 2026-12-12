@@ -3,6 +3,9 @@
 .p2align 3
 .Lnat_max:
 .quad 0x7fffffffffffffff
+.Llit_0:
+  .quad 31
+  .ascii "Base.Class.Enumerate.allValues\000"
 .section .text
 .globl vuna_Base_x46_Class_x46_Enumerate_x46_allValues
 vuna_Base_x46_Class_x46_Enumerate_x46_allValues:
@@ -11,7 +14,6 @@ vuna_Base_x46_Class_x46_Enumerate_x46_allValues:
   sub rsp, 48
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
-  .p2align 4
   .L0:
   mov rax, [rbp-16]
   mov qword ptr [rbp-24], rax
@@ -24,13 +26,17 @@ vuna_Base_x46_Class_x46_Enumerate_x46_allValues:
   mov rax, [rdx+8]
   jmp .L2
   .L1:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_0]
+  add rdi, 8
+  mov rsi, [rbp-32]
+  mov rdx, [rbp-24]
+  call rt_trap_case
   .L2:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9290
-vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9290:
+.globl vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9314
+vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9314:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -65,8 +71,8 @@ vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9290:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9299
-vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9299:
+.globl vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9323
+vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9323:
   push rbp
   mov rbp, rsp
   sub rsp, 3808
@@ -1739,8 +1745,8 @@ vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9299:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9304
-vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9304:
+.globl vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9328
+vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9328:
   push rbp
   mov rbp, rsp
   sub rsp, 288
@@ -1873,8 +1879,8 @@ vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9304:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9306
-vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9306:
+.globl vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9330
+vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9330:
   push rbp
   mov rbp, rsp
   sub rsp, 6496
@@ -4723,8 +4729,8 @@ vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9306:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9307
-vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9307:
+.globl vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9331
+vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9331:
   push rbp
   mov rbp, rsp
   sub rsp, 224
@@ -4829,8 +4835,8 @@ vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9307:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9315
-vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9315:
+.globl vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9339
+vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9339:
   push rbp
   mov rbp, rsp
   sub rsp, 1312
@@ -5411,8 +5417,8 @@ vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9315:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9317
-vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9317:
+.globl vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9341
+vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9341:
   push rbp
   mov rbp, rsp
   sub rsp, 1472
@@ -6063,8 +6069,8 @@ vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9317:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9320
-vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9320:
+.globl vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9344
+vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9344:
   push rbp
   mov rbp, rsp
   sub rsp, 192

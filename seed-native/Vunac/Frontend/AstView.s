@@ -3,6 +3,30 @@
 .p2align 3
 .Lnat_max:
 .quad 0x7fffffffffffffff
+.Llit_0:
+  .quad 33
+  .ascii "Vunac.Frontend.AstView.modHeadOf\000"
+.Llit_1:
+  .quad 32
+  .ascii "Vunac.Frontend.AstView.importOf\000"
+.Llit_2:
+  .quad 32
+  .ascii "Vunac.Frontend.AstView.fixityOf\000"
+.Llit_3:
+  .quad 30
+  .ascii "Vunac.Frontend.AstView.declOf\000"
+.Llit_4:
+  .quad 35
+  .ascii "Vunac.Frontend.AstView.macroDeclOf\000"
+.Llit_5:
+  .quad 32
+  .ascii "Vunac.Frontend.AstView.exportOf\000"
+.Llit_6:
+  .quad 33
+  .ascii "Vunac.Frontend.AstView.opacityOf\000"
+.Llit_7:
+  .quad 35
+  .ascii "Vunac.Frontend.AstView.reexportsOf\000"
 .section .text
 .globl vuna_Vunac_x46_Frontend_x46_AstView_x46_modHeadOf
 vuna_Vunac_x46_Frontend_x46_AstView_x46_modHeadOf:

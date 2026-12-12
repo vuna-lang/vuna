@@ -7,23 +7,77 @@
   .quad 9
   .ascii "Selectors"
 .Llit_1:
+  .quad 42
+  .ascii "Vunac.Loader.Selectors.findSelectorRecord\000"
+.Llit_2:
+  .quad 39
+  .ascii "Vunac.Loader.Selectors.selectorRecords\000"
+.Llit_3:
+  .quad 42
+  .ascii "Vunac.Loader.Selectors.checkDataSelectors\000"
+.Llit_4:
+  .quad 40
+  .ascii "Vunac.Loader.Selectors.classMethodNames\000"
+.Llit_5:
+  .quad 33
+  .ascii "Vunac.Loader.Selectors.ctorNames\000"
+.Llit_6:
+  .quad 36
+  .ascii "Vunac.Loader.Selectors.declTopNames\000"
+.Llit_7:
+  .quad 37
+  .ascii "Vunac.Loader.Selectors.topLevelNames\000"
+.Llit_8:
+  .quad 36
+  .ascii "Vunac.Loader.Selectors.fieldNamesOf\000"
+.Llit_9:
+  .quad 39
+  .ascii "Vunac.Loader.Selectors.fieldOwnerCount\000"
+.Llit_10:
+  .quad 42
+  .ascii "Vunac.Loader.Selectors.selectedFieldNames\000"
+.Llit_11:
+  .quad 39
+  .ascii "Vunac.Loader.Selectors.fieldClaimCount\000"
+.Llit_12:
+  .quad 32
+  .ascii "Vunac.Loader.Selectors.ownersOf\000"
+.Llit_13:
+  .quad 37
+  .ascii "Vunac.Loader.Selectors.joinWithComma\000"
+.Llit_14:
   .quad 2
   .ascii ", "
-.Llit_2:
+.Llit_15:
   .quad 0
   .ascii ""
-.Llit_3:
+.Llit_16:
+  .quad 32
+  .ascii "Vunac.Loader.Selectors.paramPis\000"
+.Llit_17:
   .quad 4
   .ascii "Type"
-.Llit_4:
+.Llit_18:
+  .quad 38
+  .ascii "Vunac.Loader.Selectors.recordTypeExpr\000"
+.Llit_19:
   .quad 1
   .ascii "p"
-.Llit_5:
+.Llit_20:
   .quad 1
   .ascii "s"
-.Llit_6:
+.Llit_21:
   .quad 2
   .ascii "_s"
+.Llit_22:
+  .quad 38
+  .ascii "Vunac.Loader.Selectors.fieldIndexOfGo\000"
+.Llit_23:
+  .quad 40
+  .ascii "Vunac.Loader.Selectors.checkFieldClaims\000"
+.Llit_24:
+  .quad 37
+  .ascii "Vunac.Loader.Selectors.checkClaimsGo\000"
 .section .text
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_selectorDerivingName
 vuna_Vunac_x46_Loader_x46_Selectors_x46_selectorDerivingName:
@@ -94,7 +148,12 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_findSelectorRecord:
   lea rax, [rip + rt_zero_ctor]
   jmp .L6
   .L5:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_1]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L6:
   .L2:
   mov rsp, rbp
@@ -221,7 +280,12 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_selectorRecords:
   lea rax, [rip + rt_zero_ctor]
   jmp .L13
   .L12:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_2]
+  add rdi, 8
+  mov rsi, [rbp-32]
+  mov rdx, [rbp-24]
+  mov qword ptr [rbp-24], 0
+  call rt_trap_case
   .L13:
   .L9:
   mov rsp, rbp
@@ -341,7 +405,12 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_checkDataSelectors:
   mov qword ptr [rbp-200], 0
   jmp .L22
   .L21:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_3]
+  add rdi, 8
+  mov rsi, [rbp-32]
+  mov rdx, [rbp-24]
+  mov qword ptr [rbp-24], 0
+  call rt_trap_case
   .L22:
   .L16:
   mov rsp, rbp
@@ -349,10 +418,13 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_checkDataSelectors:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_classMethodNames
 vuna_Vunac_x46_Loader_x46_Selectors_x46_classMethodNames:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 80
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-32], 0
   mov qword ptr [rbp-16], rdi
   .L23:
   mov rax, [rbp-16]
@@ -360,8 +432,8 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_classMethodNames:
   mov qword ptr [rbp-24], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-32], rax
-  cmp qword ptr [rbp-32], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L24
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
@@ -394,24 +466,34 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_classMethodNames:
   mov qword ptr [rbp-80], 0
   jmp .L25
   .L24:
-  cmp qword ptr [rbp-32], 0
+  test rbx, rbx
   jne .L26
   .L24x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L27
   .L26:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_4]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-24]
+  mov qword ptr [rbp-24], 0
+  call rt_trap_case
   .L27:
   .L25:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_ctorNames
 vuna_Vunac_x46_Loader_x46_Selectors_x46_ctorNames:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 80
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-32], 0
   mov qword ptr [rbp-16], rdi
   .L28:
   mov rax, [rbp-16]
@@ -419,8 +501,8 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_ctorNames:
   mov qword ptr [rbp-24], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-32], rax
-  cmp qword ptr [rbp-32], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L29
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
@@ -453,17 +535,24 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_ctorNames:
   mov qword ptr [rbp-80], 0
   jmp .L30
   .L29:
-  cmp qword ptr [rbp-32], 0
+  test rbx, rbx
   jne .L31
   .L29x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L32
   .L31:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_5]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-24]
+  mov qword ptr [rbp-24], 0
+  call rt_trap_case
   .L32:
   .L30:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_declTopNames
 vuna_Vunac_x46_Loader_x46_Selectors_x46_declTopNames:
@@ -657,7 +746,11 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_declTopNames:
   mov rax, rdx
   jmp .L49
   .L48:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_6]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-24]
+  call rt_trap_case
   .L49:
   .L47:
   .L45:
@@ -673,10 +766,13 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_declTopNames:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_topLevelNames
 vuna_Vunac_x46_Loader_x46_Selectors_x46_topLevelNames:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 64
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-32], 0
   mov qword ptr [rbp-16], rdi
   .L50:
   mov rax, [rbp-16]
@@ -684,8 +780,8 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_topLevelNames:
   mov qword ptr [rbp-24], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-32], rax
-  cmp qword ptr [rbp-32], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L51
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
@@ -706,26 +802,38 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_topLevelNames:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Base_x46_Data_x46_List_x46_append
   .L51:
-  cmp qword ptr [rbp-32], 0
+  test rbx, rbx
   jne .L53
   .L51x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L54
   .L53:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_7]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-24]
+  mov qword ptr [rbp-24], 0
+  call rt_trap_case
   .L54:
   .L52:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_fieldNamesOf
 vuna_Vunac_x46_Loader_x46_Selectors_x46_fieldNamesOf:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 80
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-32], 0
   mov qword ptr [rbp-16], rdi
   .L55:
   mov rax, [rbp-16]
@@ -733,8 +841,8 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_fieldNamesOf:
   mov qword ptr [rbp-24], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-32], rax
-  cmp qword ptr [rbp-32], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L56
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
@@ -767,17 +875,24 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_fieldNamesOf:
   mov qword ptr [rbp-80], 0
   jmp .L57
   .L56:
-  cmp qword ptr [rbp-32], 0
+  test rbx, rbx
   jne .L58
   .L56x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L59
   .L58:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_8]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-24]
+  mov qword ptr [rbp-24], 0
+  call rt_trap_case
   .L59:
   .L57:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_recordFieldNames
 vuna_Vunac_x46_Loader_x46_Selectors_x46_recordFieldNames:
@@ -858,7 +973,12 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_fieldOwnerCount:
   mov rax, 0
   jmp .L67
   .L66:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_9]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L67:
   .L63:
   mov rsp, rbp
@@ -977,6 +1097,8 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_selectedFieldNamesOf:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_selectedFieldNames
 vuna_Vunac_x46_Loader_x46_Selectors_x46_selectedFieldNames:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -992,14 +1114,13 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_selectedFieldNames:
   call vuna_Vunac_x46_Loader_x46_Selectors_x46_findSelectorRecord
   mov qword ptr [rbp-40], rax
   mov rdx, rax
-  mov rax, [rdx]
-  mov qword ptr [rbp-48], rax
-  cmp qword ptr [rbp-48], 0
+  mov rbx, [rdx]
+  test rbx, rbx
   jne .L79
   lea rax, [rip + rt_zero_ctor]
   jmp .L80
   .L79:
-  cmp qword ptr [rbp-48], 1
+  cmp rbx, 1
   jne .L81
   .L79x:
   mov rdx, [rbp-40]
@@ -1009,13 +1130,21 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_selectedFieldNames:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Loader_x46_Selectors_x46_selectedFieldNamesOf
   .L81:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_10]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-40]
+  call rt_trap_case
   .L82:
   .L80:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_fieldClaimCount
 vuna_Vunac_x46_Loader_x46_Selectors_x46_fieldClaimCount:
@@ -1088,7 +1217,12 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_fieldClaimCount:
   mov rax, 0
   jmp .L91
   .L90:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_11]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L91:
   .L85:
   mov rsp, rbp
@@ -1170,7 +1304,12 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_ownersOf:
   lea rax, [rip + rt_zero_ctor]
   jmp .L98
   .L97:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_12]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L98:
   .L94:
   mov rsp, rbp
@@ -1178,10 +1317,13 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_ownersOf:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_joinWithComma
 vuna_Vunac_x46_Loader_x46_Selectors_x46_joinWithComma:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 80
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-32], 0
   mov qword ptr [rbp-16], rdi
   .L99:
   mov rax, [rbp-16]
@@ -1189,8 +1331,8 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_joinWithComma:
   mov qword ptr [rbp-24], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-32], rax
-  cmp qword ptr [rbp-32], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L100
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
@@ -1221,7 +1363,7 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_joinWithComma:
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
   mov qword ptr [rbp-80], rax
-  lea rax, [rip + .Llit_1]
+  lea rax, [rip + .Llit_14]
   mov rsi, rax
   mov rdi, [rbp-80]
   mov qword ptr [rbp-80], 0
@@ -1238,17 +1380,24 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_joinWithComma:
   .L103:
   jmp .L101
   .L100:
-  cmp qword ptr [rbp-32], 0
+  test rbx, rbx
   jne .L104
   .L100x:
-  lea rax, [rip + .Llit_2]
+  lea rax, [rip + .Llit_15]
   jmp .L105
   .L104:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_13]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-24]
+  mov qword ptr [rbp-24], 0
+  call rt_trap_case
   .L105:
   .L101:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_ownersText
 vuna_Vunac_x46_Loader_x46_Selectors_x46_ownersText:
@@ -1270,10 +1419,13 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_ownersText:
   jmp vuna_Vunac_x46_Loader_x46_Selectors_x46_joinWithComma
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_paramPis
 vuna_Vunac_x46_Loader_x46_Selectors_x46_paramPis:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 144
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-48], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
@@ -1283,8 +1435,8 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_paramPis:
   mov qword ptr [rbp-40], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-48], rax
-  cmp qword ptr [rbp-48], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L108
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
@@ -1299,7 +1451,7 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_paramPis:
   mov qword ptr [rbp-80], rax
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-88], rax
-  lea rax, [rip + .Llit_3]
+  lea rax, [rip + .Llit_17]
   mov qword ptr [rbp-96], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-104], rax
@@ -1352,18 +1504,25 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_paramPis:
   mov qword ptr [rbp-144], 0
   jmp .L109
   .L108:
-  cmp qword ptr [rbp-48], 0
+  test rbx, rbx
   jne .L110
   .L108x:
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
   jmp .L111
   .L110:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_16]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-40]
+  mov qword ptr [rbp-40], 0
+  call rt_trap_case
   .L111:
   .L109:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_recordTypeExpr_lam115
 vuna_Vunac_x46_Loader_x46_Selectors_x46_recordTypeExpr_lam115:
@@ -1510,7 +1669,7 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_selectorSigType:
   mov rdx, rax
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
-  lea rax, [rip + .Llit_4]
+  lea rax, [rip + .Llit_19]
   mov qword ptr [rbp-64], rax
   mov rax, 0
   mov qword ptr [rbp-72], rax
@@ -1607,7 +1766,7 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_selectorArgName:
   mov qword ptr [rbp-16], rdi
   .p2align 4
   .L118:
-  lea rax, [rip + .Llit_5]
+  lea rax, [rip + .Llit_20]
   mov qword ptr [rbp-24], rax
   mov rdi, [rbp-16]
   call rt_str_from_int
@@ -1626,7 +1785,7 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_selectorWildName:
   mov qword ptr [rbp-16], rdi
   .p2align 4
   .L119:
-  lea rax, [rip + .Llit_6]
+  lea rax, [rip + .Llit_21]
   mov qword ptr [rbp-24], rax
   mov rdi, [rbp-16]
   call rt_str_from_int
@@ -1812,7 +1971,12 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_fieldIndexOfGo:
   mov rax, 0
   jmp .L132
   .L131:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_22]
+  add rdi, 8
+  mov rsi, [rbp-48]
+  mov rdx, [rbp-40]
+  mov qword ptr [rbp-40], 0
+  call rt_trap_case
   .L132:
   .L128:
   mov rsp, rbp
@@ -1864,7 +2028,7 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_selectorFunDecl:
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-80], rax
-  lea rax, [rip + .Llit_4]
+  lea rax, [rip + .Llit_19]
   mov qword ptr [rbp-88], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-96], rax
@@ -1891,7 +2055,7 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_selectorFunDecl:
   mov rax, [rbp-128]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-144], rdx
-  lea rax, [rip + .Llit_4]
+  lea rax, [rip + .Llit_19]
   mov qword ptr [rbp-152], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-160], rax
@@ -2341,10 +2505,13 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_checkFieldClaims_lam149:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_checkFieldClaims
 vuna_Vunac_x46_Loader_x46_Selectors_x46_checkFieldClaims:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 112
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-56], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
@@ -2355,8 +2522,8 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_checkFieldClaims:
   mov qword ptr [rbp-48], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-56], rax
-  cmp qword ptr [rbp-56], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L147
   mov rdx, [rbp-48]
   mov rax, [rdx+8]
@@ -2399,9 +2566,11 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_checkFieldClaims:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L147:
-  cmp qword ptr [rbp-56], 0
+  test rbx, rbx
   jne .L151
   .L147x:
   lea rax, [rip + rt_zero_ctor]
@@ -2418,11 +2587,18 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_checkFieldClaims:
   mov qword ptr [rbp-112], 0
   jmp .L152
   .L151:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_23]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-48]
+  mov qword ptr [rbp-48], 0
+  call rt_trap_case
   .L152:
   .L148:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_checkRecordClaims
 vuna_Vunac_x46_Loader_x46_Selectors_x46_checkRecordClaims:
@@ -2584,11 +2760,14 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_checkClaimsGo_lam161:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_checkClaimsGo
 vuna_Vunac_x46_Loader_x46_Selectors_x46_checkClaimsGo:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 112
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-112], 0
+  mov qword ptr [rbp-48], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
@@ -2598,8 +2777,8 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_checkClaimsGo:
   mov qword ptr [rbp-40], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-48], rax
-  cmp qword ptr [rbp-48], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L159
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
@@ -2639,9 +2818,11 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_checkClaimsGo:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L159:
-  cmp qword ptr [rbp-48], 0
+  test rbx, rbx
   jne .L163
   .L159x:
   lea rax, [rip + rt_zero_ctor]
@@ -2658,11 +2839,18 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_checkClaimsGo:
   mov qword ptr [rbp-104], 0
   jmp .L164
   .L163:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_24]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-40]
+  mov qword ptr [rbp-40], 0
+  call rt_trap_case
   .L164:
   .L160:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_checkClaims
 vuna_Vunac_x46_Loader_x46_Selectors_x46_checkClaims:

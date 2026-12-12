@@ -4,9 +4,12 @@
 .Lnat_max:
 .quad 0x7fffffffffffffff
 .Llit_0:
+  .quad 29
+  .ascii "Base.Data.String._interleave\000"
+.Llit_1:
   .quad 1
   .ascii "\012"
-.Llit_1:
+.Llit_2:
   .quad 0
   .ascii ""
 .section .text
@@ -115,11 +118,14 @@ vuna_Base_x46_Data_x46_String_x46_splitChars:
   jmp .L1
 .globl vuna_Base_x46_Data_x46_String_x46__interleave
 vuna_Base_x46_Data_x46_String_x46__interleave:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 144
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-64], 0
+  mov qword ptr [rbp-40], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .L6:
@@ -128,8 +134,8 @@ vuna_Base_x46_Data_x46_String_x46__interleave:
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L7
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
@@ -199,17 +205,24 @@ vuna_Base_x46_Data_x46_String_x46__interleave:
   .L10:
   jmp .L8
   .L7:
-  cmp qword ptr [rbp-40], 0
+  test rbx, rbx
   jne .L11
   .L7x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L12
   .L11:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_0]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L12:
   .L8:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Base_x46_Data_x46_String_x46_join
 vuna_Base_x46_Data_x46_String_x46_join:
@@ -605,7 +618,7 @@ vuna_Base_x46_Data_x46_String_x46_lines:
   mov qword ptr [rbp-16], rdi
   .p2align 4
   .L36:
-  lea rax, [rip + .Llit_0]
+  lea rax, [rip + .Llit_1]
   mov qword ptr [rbp-24], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-32], rax
@@ -882,14 +895,14 @@ vuna_Base_x46_Data_x46_String_x46_repeat:
   mov qword ptr [rbp-32], rax
   test rax, rax
   jg .L59
-  lea rax, [rip + .Llit_1]
+  lea rax, [rip + .Llit_2]
   jmp .L60
   .L59:
   mov rax, [rbp-32]
   mov qword ptr [rbp-40], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-48], rax
-  lea rax, [rip + .Llit_1]
+  lea rax, [rip + .Llit_2]
   mov qword ptr [rbp-56], rax
   mov rax, [rbp-32]
   add rax, 1

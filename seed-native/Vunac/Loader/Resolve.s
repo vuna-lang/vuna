@@ -4,183 +4,477 @@
 .Lnat_max:
 .quad 0x7fffffffffffffff
 .Llit_0:
+  .quad 34
+  .ascii "Vunac.Loader.Resolve.builtinArity\000"
+.Llit_1:
   .quad 4
   .ascii "Type"
-.Llit_1:
+.Llit_2:
   .quad 3
   .ascii "Nil"
-.Llit_2:
+.Llit_3:
   .quad 4
   .ascii "Cons"
-.Llit_3:
+.Llit_4:
   .quad 2
   .ascii "::"
-.Llit_4:
+.Llit_5:
+  .quad 35
+  .ascii "Vunac.Loader.Resolve.isBuiltinName\000"
+.Llit_6:
   .quad 4
   .ascii "Show"
-.Llit_5:
+.Llit_7:
   .quad 59
   .ascii " (class Show is not in scope; add `import Base.Class.Show`)"
-.Llit_6:
+.Llit_8:
   .quad 2
   .ascii "Eq"
-.Llit_7:
+.Llit_9:
   .quad 55
   .ascii " (class Eq is not in scope; add `import Base.Class.Eq`)"
-.Llit_8:
+.Llit_10:
   .quad 3
   .ascii "Ord"
-.Llit_9:
+.Llit_11:
   .quad 57
   .ascii " (class Ord is not in scope; add `import Base.Class.Ord`)"
-.Llit_10:
+.Llit_12:
   .quad 4
   .ascii "show"
-.Llit_11:
+.Llit_13:
   .quad 50
   .ascii " (class method show; add `import Base.Class.Show`)"
-.Llit_12:
+.Llit_14:
   .quad 2
   .ascii "eq"
-.Llit_13:
+.Llit_15:
   .quad 46
   .ascii " (class method eq; add `import Base.Class.Eq`)"
-.Llit_14:
+.Llit_16:
   .quad 3
   .ascii "neq"
-.Llit_15:
-  .quad 47
-  .ascii " (class method neq; add `import Base.Class.Eq`)"
-.Llit_16:
-  .quad 2
-  .ascii "lt"
 .Llit_17:
   .quad 47
-  .ascii " (class method lt; add `import Base.Class.Ord`)"
+  .ascii " (class method neq; add `import Base.Class.Eq`)"
 .Llit_18:
   .quad 2
-  .ascii "le"
+  .ascii "lt"
 .Llit_19:
   .quad 47
-  .ascii " (class method le; add `import Base.Class.Ord`)"
+  .ascii " (class method lt; add `import Base.Class.Ord`)"
 .Llit_20:
   .quad 2
-  .ascii "gt"
+  .ascii "le"
 .Llit_21:
   .quad 47
-  .ascii " (class method gt; add `import Base.Class.Ord`)"
+  .ascii " (class method le; add `import Base.Class.Ord`)"
 .Llit_22:
   .quad 2
-  .ascii "ge"
+  .ascii "gt"
 .Llit_23:
   .quad 47
-  .ascii " (class method ge; add `import Base.Class.Ord`)"
+  .ascii " (class method gt; add `import Base.Class.Ord`)"
 .Llit_24:
+  .quad 2
+  .ascii "ge"
+.Llit_25:
+  .quad 47
+  .ascii " (class method ge; add `import Base.Class.Ord`)"
+.Llit_26:
   .quad 0
   .ascii ""
-.Llit_25:
+.Llit_27:
+  .quad 36
+  .ascii "Vunac.Loader.Resolve.declValueNames\000"
+.Llit_28:
+  .quad 33
+  .ascii "Vunac.Loader.Resolve.ctorCandsOf\000"
+.Llit_29:
   .quad 1
   .ascii "."
-.Llit_26:
-  .quad 1
-  .ascii "|"
-.Llit_27:
-  .quad 2
-  .ascii ", "
-.Llit_28:
-  .quad 4
-  .ascii "ctor"
-.Llit_29:
-  .quad 14
-  .ascii "namespace path"
 .Llit_30:
-  .quad 5
-  .ascii "value"
+  .quad 34
+  .ascii "Vunac.Loader.Resolve.notEmptyList\000"
 .Llit_31:
-  .quad 4
-  .ascii "type"
+  .quad 36
+  .ascii "Vunac.Loader.Resolve.realModuleName\000"
 .Llit_32:
-  .quad 11
-  .ascii "constructor"
+  .quad 29
+  .ascii "Vunac.Loader.Resolve.pathKey\000"
 .Llit_33:
   .quad 1
-  .ascii "_"
+  .ascii "|"
 .Llit_34:
+  .quad 32
+  .ascii "Vunac.Loader.Resolve.memPathKey\000"
+.Llit_35:
+  .quad 37
+  .ascii "Vunac.Loader.Resolve.uniqPathResults\000"
+.Llit_36:
+  .quad 31
+  .ascii "Vunac.Loader.Resolve.commaJoin\000"
+.Llit_37:
+  .quad 2
+  .ascii ", "
+.Llit_38:
+  .quad 33
+  .ascii "Vunac.Loader.Resolve.memberLabel\000"
+.Llit_39:
+  .quad 35
+  .ascii "Vunac.Loader.Resolve.firstModuleOf\000"
+.Llit_40:
+  .quad 31
+  .ascii "Vunac.Loader.Resolve.entryHits\000"
+.Llit_41:
+  .quad 38
+  .ascii "Vunac.Loader.Resolve.pickValueEntries\000"
+.Llit_42:
+  .quad 37
+  .ascii "Vunac.Loader.Resolve.pickTypeEntries\000"
+.Llit_43:
+  .quad 34
+  .ascii "Vunac.Loader.Resolve.anyCtorNamed\000"
+.Llit_44:
+  .quad 39
+  .ascii "Vunac.Loader.Resolve.ctorTargetInDecls\000"
+.Llit_45:
+  .quad 45
+  .ascii "Vunac.Loader.Resolve.findFamilyCtorInModules\000"
+.Llit_46:
+  .quad 40
+  .ascii "Vunac.Loader.Resolve.ctorTargetInFamily\000"
+.Llit_47:
+  .quad 27
+  .ascii "Vunac.Loader.Resolve.allEq\000"
+.Llit_48:
+  .quad 35
+  .ascii "Vunac.Loader.Resolve.allSameTarget\000"
+.Llit_49:
+  .quad 38
+  .ascii "Vunac.Loader.Resolve.uniqueCtorTarget\000"
+.Llit_50:
+  .quad 35
+  .ascii "Vunac.Loader.Resolve.ctorEntryHits\000"
+.Llit_51:
+  .quad 4
+  .ascii "ctor"
+.Llit_52:
+  .quad 36
+  .ascii "Vunac.Loader.Resolve.ctorFamilyHits\000"
+.Llit_53:
+  .quad 35
+  .ascii "Vunac.Loader.Resolve.exportsTarget\000"
+.Llit_54:
+  .quad 42
+  .ascii "Vunac.Loader.Resolve.selectorRecordTarget\000"
+.Llit_55:
+  .quad 36
+  .ascii "Vunac.Loader.Resolve.foldFieldChain\000"
+.Llit_56:
+  .quad 41
+  .ascii "Vunac.Loader.Resolve.dottedFieldSelector\000"
+.Llit_57:
+  .quad 30
+  .ascii "Vunac.Loader.Resolve.takeSegs\000"
+.Llit_58:
+  .quad 45
+  .ascii "Vunac.Loader.Resolve.longestNamespaceEntryGo\000"
+.Llit_59:
+  .quad 30
+  .ascii "Vunac.Loader.Resolve.dropSegs\000"
+.Llit_60:
+  .quad 44
+  .ascii "Vunac.Loader.Resolve.walkNamespacePathsFuel\000"
+.Llit_61:
+  .quad 14
+  .ascii "namespace path"
+.Llit_62:
+  .quad 45
+  .ascii "Vunac.Loader.Resolve.walkNamespaceCandidates\000"
+.Llit_63:
+  .quad 44
+  .ascii "Vunac.Loader.Resolve.resolvePathPrefixesTry\000"
+.Llit_64:
+  .quad 38
+  .ascii "Vunac.Loader.Resolve.resolveQualified\000"
+.Llit_65:
+  .quad 5
+  .ascii "value"
+.Llit_66:
+  .quad 35
+  .ascii "Vunac.Loader.Resolve.pathEntryHits\000"
+.Llit_67:
+  .quad 37
+  .ascii "Vunac.Loader.Resolve.uniqPathTargets\000"
+.Llit_68:
+  .quad 34
+  .ascii "Vunac.Loader.Resolve.isEmptyPaths\000"
+.Llit_69:
+  .quad 49
+  .ascii "Vunac.Loader.Resolve.resolveDottedTypeTargetOnly\000"
+.Llit_70:
+  .quad 4
+  .ascii "type"
+.Llit_71:
+  .quad 39
+  .ascii "Vunac.Loader.Resolve.resolveTypeTarget\000"
+.Llit_72:
+  .quad 48
+  .ascii "Vunac.Loader.Resolve.resolveFamilyQualifiedCtor\000"
+.Llit_73:
+  .quad 39
+  .ascii "Vunac.Loader.Resolve.resolveCtorDotted\000"
+.Llit_74:
+  .quad 11
+  .ascii "constructor"
+.Llit_75:
+  .quad 42
+  .ascii "Vunac.Loader.Resolve.resolveQualifiedPath\000"
+.Llit_76:
+  .quad 38
+  .ascii "Vunac.Loader.Resolve.valuePairTargets\000"
+.Llit_77:
+  .quad 37
+  .ascii "Vunac.Loader.Resolve.pickValueOrOver\000"
+.Llit_78:
+  .quad 36
+  .ascii "Vunac.Loader.Resolve.pickCtorOrOver\000"
+.Llit_79:
+  .quad 33
+  .ascii "Vunac.Loader.Resolve.resolveCtor\000"
+.Llit_80:
+  .quad 1
+  .ascii "_"
+.Llit_81:
   .quad 4
   .ascii "main"
-.Llit_35:
+.Llit_82:
+  .quad 36
+  .ascii "Vunac.Loader.Resolve.templateChunks\000"
+.Llit_83:
+  .quad 32
+  .ascii "Vunac.Loader.Resolve.concatLeft\000"
+.Llit_84:
   .quad 2
   .ascii "++"
-.Llit_36:
+.Llit_85:
+  .quad 35
+  .ascii "Vunac.Loader.Resolve.lowerTemplate\000"
+.Llit_86:
+  .quad 37
+  .ascii "Vunac.Loader.Resolve.modulePackageIn\000"
+.Llit_87:
+  .quad 40
+  .ascii "Vunac.Loader.Resolve.isParserSyntaxName\000"
+.Llit_88:
+  .quad 35
+  .ascii "Vunac.Loader.Resolve.resolvePatAlg\000"
+.Llit_89:
   .quad 6
   .ascii "MkUnit"
-.Llit_37:
+.Llit_90:
   .quad 8
   .ascii "resolver"
-.Llit_38:
+.Llit_91:
+  .quad 38
+  .ascii "Vunac.Loader.Resolve.resolveLocalPats\000"
+.Llit_92:
+  .quad 37
+  .ascii "Vunac.Loader.Resolve.collectRecBinds\000"
+.Llit_93:
+  .quad 31
+  .ascii "Vunac.Loader.Resolve.hiddenRef\000"
+.Llit_94:
   .quad 38
   .ascii "hidden reference to unknown intrinsic "
-.Llit_39:
+.Llit_95:
+  .quad 42
+  .ascii "Vunac.Loader.Resolve.normalizeSyntaxNames\000"
+.Llit_96:
   .quad 3
   .ascii ">>="
-.Llit_40:
+.Llit_97:
   .quad 4
   .ascii "bind"
-.Llit_41:
+.Llit_98:
+  .quad 37
+  .ascii "Vunac.Loader.Resolve.isLowerTypeName\000"
+.Llit_99:
+  .quad 37
+  .ascii "Vunac.Loader.Resolve.startsUpperName\000"
+.Llit_100:
+  .quad 37
+  .ascii "Vunac.Loader.Resolve.localCtorResult\000"
+.Llit_101:
+  .quad 42
+  .ascii "Vunac.Loader.Resolve.resolveLowerTypeName\000"
+.Llit_102:
   .quad 4
   .ascii "name"
-.Llit_42:
+.Llit_103:
+  .quad 43
+  .ascii "Vunac.Loader.Resolve.resolveDottedTypeName\000"
+.Llit_104:
+  .quad 45
+  .ascii "Vunac.Loader.Resolve.resolveNonLowerTypeName\000"
+.Llit_105:
+  .quad 37
+  .ascii "Vunac.Loader.Resolve.resolveTypeName\000"
+.Llit_106:
+  .quad 38
+  .ascii "Vunac.Loader.Resolve.constraintHeadOf\000"
+.Llit_107:
+  .quad 46
+  .ascii "Vunac.Loader.Resolve.normalizeTypeSyntaxNames\000"
+.Llit_108:
   .quad 4
   .ascii "Unit"
-.Llit_43:
+.Llit_109:
+  .quad 36
+  .ascii "Vunac.Loader.Resolve.exprLowerNames\000"
+.Llit_110:
+  .quad 34
+  .ascii "Vunac.Loader.Resolve.scopeNamesOf\000"
+.Llit_111:
+  .quad 29
+  .ascii "Vunac.Loader.Resolve.tyShape\000"
+.Llit_112:
   .quad 2
   .ascii "do"
-.Llit_44:
+.Llit_113:
   .quad 2
   .ascii "if"
-.Llit_45:
+.Llit_114:
   .quad 4
   .ascii "case"
-.Llit_46:
+.Llit_115:
   .quad 3
   .ascii "let"
-.Llit_47:
+.Llit_116:
   .quad 3
   .ascii "lam"
-.Llit_48:
+.Llit_117:
   .quad 5
   .ascii "float"
-.Llit_49:
+.Llit_118:
   .quad 3
   .ascii "str"
-.Llit_50:
+.Llit_119:
   .quad 3
   .ascii "int"
-.Llit_51:
+.Llit_120:
   .quad 3
   .ascii "app"
-.Llit_52:
+.Llit_121:
   .quad 4
   .ascii "var "
-.Llit_53:
+.Llit_122:
   .quad 5
   .ascii "other"
-.Llit_54:
+.Llit_123:
+  .quad 37
+  .ascii "Vunac.Loader.Resolve.ctorPairTargets\000"
+.Llit_124:
+  .quad 35
+  .ascii "Vunac.Loader.Resolve.resolveGlobal\000"
+.Llit_125:
+  .quad 39
+  .ascii "Vunac.Loader.Resolve.resolveDottedExpr\000"
+.Llit_126:
   .quad 17
   .ascii "empty dotted name"
-.Llit_55:
+.Llit_127:
+  .quad 38
+  .ascii "Vunac.Loader.Resolve.resolveDoBindTry\000"
+.Llit_128:
+  .quad 40
+  .ascii "Vunac.Loader.Resolve.typeProjectionBase\000"
+.Llit_129:
+  .quad 43
+  .ascii "Vunac.Loader.Resolve.resolveDottedTypeExpr\000"
+.Llit_130:
+  .quad 43
+  .ascii "Vunac.Loader.Resolve.resolveTypeExprScoped\000"
+.Llit_131:
+  .quad 46
+  .ascii "Vunac.Loader.Resolve.resolveTypeExprScopedRaw\000"
+.Llit_132:
   .quad 28
   .ascii "unexpanded macro invocation "
-.Llit_56:
+.Llit_133:
+  .quad 49
+  .ascii "Vunac.Loader.Resolve.resolveConstraintExprScoped\000"
+.Llit_134:
+  .quad 39
+  .ascii "Vunac.Loader.Resolve.resolveBindingSig\000"
+.Llit_135:
+  .quad 41
+  .ascii "Vunac.Loader.Resolve.resolveBindingValue\000"
+.Llit_136:
+  .quad 40
+  .ascii "Vunac.Loader.Resolve.resolveLocalClause\000"
+.Llit_137:
+  .quad 35
+  .ascii "Vunac.Loader.Resolve.resolveLetSeq\000"
+.Llit_138:
+  .quad 35
+  .ascii "Vunac.Loader.Resolve.resolveRecLet\000"
+.Llit_139:
+  .quad 38
+  .ascii "Vunac.Loader.Resolve.resolveRecValues\000"
+.Llit_140:
+  .quad 33
+  .ascii "Vunac.Loader.Resolve.resolveExpr\000"
+.Llit_141:
+  .quad 36
+  .ascii "Vunac.Loader.Resolve.resolveExprRaw\000"
+.Llit_142:
   .quad 1
   .ascii "!"
-.Llit_57:
+.Llit_143:
+  .quad 31
+  .ascii "Vunac.Loader.Resolve.resolveDo\000"
+.Llit_144:
+  .quad 36
+  .ascii "Vunac.Loader.Resolve.resolveDoChain\000"
+.Llit_145:
+  .quad 34
+  .ascii "Vunac.Loader.Resolve.resolveDoLet\000"
+.Llit_146:
+  .quad 37
+  .ascii "Vunac.Loader.Resolve.resolveCtorSpec\000"
+.Llit_147:
+  .quad 40
+  .ascii "Vunac.Loader.Resolve.resolveRecordField\000"
+.Llit_148:
+  .quad 40
+  .ascii "Vunac.Loader.Resolve.resolveClassMethod\000"
+.Llit_149:
+  .quad 43
+  .ascii "Vunac.Loader.Resolve.resolveInstanceMethod\000"
+.Llit_150:
   .quad 36
   .ascii "unexpected instance body declaration"
-.Llit_58:
+.Llit_151:
+  .quad 33
+  .ascii "Vunac.Loader.Resolve.resolveDecl\000"
+.Llit_152:
+  .quad 51
+  .ascii "Vunac.Loader.Resolve.resolveDeclWithImplicitScopes\000"
+.Llit_153:
   .quad 3
   .ascii "Row"
-.Llit_59:
+.Llit_154:
+  .quad 44
+  .ascii "Vunac.Loader.Resolve.isImplicitBinderDomain\000"
+.Llit_155:
+  .quad 42
+  .ascii "Vunac.Loader.Resolve.leadingImplicitNames\000"
+.Llit_156:
+  .quad 40
+  .ascii "Vunac.Loader.Resolve.implicitScopeTable\000"
+.Llit_157:
   .quad 7
   .ascii "<entry>"
 .section .text
@@ -190,6 +484,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveFuelBound:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_builtinArity
 vuna_Vunac_x46_Loader_x46_Resolve_x46_builtinArity:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -201,8 +497,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_builtinArity:
   mov qword ptr [rbp-24], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-32], rax
-  cmp qword ptr [rbp-32], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L1
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
@@ -228,17 +524,23 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_builtinArity:
   .L4:
   jmp .L2
   .L1:
-  cmp qword ptr [rbp-32], 0
+  test rbx, rbx
   jne .L5
   .L1x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L6
   .L5:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_0]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-24]
+  call rt_trap_case
   .L6:
   .L2:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_isTypeFormName
 vuna_Vunac_x46_Loader_x46_Resolve_x46_isTypeFormName:
@@ -265,7 +567,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_isUniverseName:
   .L8:
   mov rax, [rbp-16]
   mov qword ptr [rbp-24], rax
-  lea rax, [rip + .Llit_0]
+  lea rax, [rip + .Llit_1]
   mov qword ptr [rbp-32], rax
   mov rdi, [rbp-24]
   mov rsi, rax
@@ -278,11 +580,11 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_listCtorShortNames:
   mov rbp, rsp
   sub rsp, 80
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_1]
-  mov qword ptr [rbp-16], rax
   lea rax, [rip + .Llit_2]
-  mov qword ptr [rbp-24], rax
+  mov qword ptr [rbp-16], rax
   lea rax, [rip + .Llit_3]
+  mov qword ptr [rbp-24], rax
+  lea rax, [rip + .Llit_4]
   mov qword ptr [rbp-32], rax
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-40], rax
@@ -332,6 +634,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_isListCtorShortName:
   jmp vuna_Base_x46_Data_x46_List_x46_memName
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_isBuiltinName
 vuna_Vunac_x46_Loader_x46_Resolve_x46_isBuiltinName:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -343,25 +647,31 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_isBuiltinName:
   mov qword ptr [rbp-24], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-32], rax
-  cmp qword ptr [rbp-32], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L11
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov rax, 1
   jmp .L12
   .L11:
-  cmp qword ptr [rbp-32], 0
+  test rbx, rbx
   jne .L13
   .L11x:
   mov rax, 0
   jmp .L14
   .L13:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_5]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-24]
+  call rt_trap_case
   .L14:
   .L12:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_isDtBuiltinName
 vuna_Vunac_x46_Loader_x46_Resolve_x46_isDtBuiltinName:
@@ -387,125 +697,125 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_classImportHint:
   .L16:
   mov rax, [rbp-16]
   mov qword ptr [rbp-24], rax
-  lea rax, [rip + .Llit_4]
+  lea rax, [rip + .Llit_6]
   mov qword ptr [rbp-32], rax
   mov rdi, [rbp-24]
   mov rsi, rax
   call rt_str_eq
   test rax, rax
   je .L17
-  lea rax, [rip + .Llit_5]
+  lea rax, [rip + .Llit_7]
   jmp .L18
   .L17:
   mov rax, [rbp-16]
   mov qword ptr [rbp-40], rax
-  lea rax, [rip + .Llit_6]
+  lea rax, [rip + .Llit_8]
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-40]
   mov rsi, rax
   call rt_str_eq
   test rax, rax
   je .L19
-  lea rax, [rip + .Llit_7]
+  lea rax, [rip + .Llit_9]
   jmp .L20
   .L19:
   mov rax, [rbp-16]
   mov qword ptr [rbp-56], rax
-  lea rax, [rip + .Llit_8]
+  lea rax, [rip + .Llit_10]
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-56]
   mov rsi, rax
   call rt_str_eq
   test rax, rax
   je .L21
-  lea rax, [rip + .Llit_9]
+  lea rax, [rip + .Llit_11]
   jmp .L22
   .L21:
   mov rax, [rbp-16]
   mov qword ptr [rbp-72], rax
-  lea rax, [rip + .Llit_10]
+  lea rax, [rip + .Llit_12]
   mov qword ptr [rbp-80], rax
   mov rdi, [rbp-72]
   mov rsi, rax
   call rt_str_eq
   test rax, rax
   je .L23
-  lea rax, [rip + .Llit_11]
+  lea rax, [rip + .Llit_13]
   jmp .L24
   .L23:
   mov rax, [rbp-16]
   mov qword ptr [rbp-88], rax
-  lea rax, [rip + .Llit_12]
+  lea rax, [rip + .Llit_14]
   mov qword ptr [rbp-96], rax
   mov rdi, [rbp-88]
   mov rsi, rax
   call rt_str_eq
   test rax, rax
   je .L25
-  lea rax, [rip + .Llit_13]
+  lea rax, [rip + .Llit_15]
   jmp .L26
   .L25:
   mov rax, [rbp-16]
   mov qword ptr [rbp-104], rax
-  lea rax, [rip + .Llit_14]
+  lea rax, [rip + .Llit_16]
   mov qword ptr [rbp-112], rax
   mov rdi, [rbp-104]
   mov rsi, rax
   call rt_str_eq
   test rax, rax
   je .L27
-  lea rax, [rip + .Llit_15]
+  lea rax, [rip + .Llit_17]
   jmp .L28
   .L27:
   mov rax, [rbp-16]
   mov qword ptr [rbp-120], rax
-  lea rax, [rip + .Llit_16]
+  lea rax, [rip + .Llit_18]
   mov qword ptr [rbp-128], rax
   mov rdi, [rbp-120]
   mov rsi, rax
   call rt_str_eq
   test rax, rax
   je .L29
-  lea rax, [rip + .Llit_17]
+  lea rax, [rip + .Llit_19]
   jmp .L30
   .L29:
   mov rax, [rbp-16]
   mov qword ptr [rbp-136], rax
-  lea rax, [rip + .Llit_18]
+  lea rax, [rip + .Llit_20]
   mov qword ptr [rbp-144], rax
   mov rdi, [rbp-136]
   mov rsi, rax
   call rt_str_eq
   test rax, rax
   je .L31
-  lea rax, [rip + .Llit_19]
+  lea rax, [rip + .Llit_21]
   jmp .L32
   .L31:
   mov rax, [rbp-16]
   mov qword ptr [rbp-152], rax
-  lea rax, [rip + .Llit_20]
+  lea rax, [rip + .Llit_22]
   mov qword ptr [rbp-160], rax
   mov rdi, [rbp-152]
   mov rsi, rax
   call rt_str_eq
   test rax, rax
   je .L33
-  lea rax, [rip + .Llit_21]
+  lea rax, [rip + .Llit_23]
   jmp .L34
   .L33:
   mov rax, [rbp-16]
   mov qword ptr [rbp-168], rax
-  lea rax, [rip + .Llit_22]
+  lea rax, [rip + .Llit_24]
   mov qword ptr [rbp-176], rax
   mov rdi, [rbp-168]
   mov rsi, rax
   call rt_str_eq
   test rax, rax
   je .L35
-  lea rax, [rip + .Llit_23]
+  lea rax, [rip + .Llit_25]
   jmp .L36
   .L35:
-  lea rax, [rip + .Llit_24]
+  lea rax, [rip + .Llit_26]
   .L36:
   .L34:
   .L32:
@@ -668,7 +978,11 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_declValueNames:
   lea rax, [rip + rt_zero_ctor]
   jmp .L53
   .L52:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_27]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-24]
+  call rt_trap_case
   .L53:
   .L51:
   .L49:
@@ -720,7 +1034,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_ctorCandsOf_lam60:
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
   mov qword ptr [rbp-40], rax
-  lea rax, [rip + .Llit_25]
+  lea rax, [rip + .Llit_29]
   mov rsi, rax
   mov rdi, [rbp-40]
   mov qword ptr [rbp-40], 0
@@ -993,7 +1307,12 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_ctorCandsOf:
   mov qword ptr [rbp-16], rax
   jmp .L55
   .L73:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_28]
+  add rdi, 8
+  mov rsi, [rbp-64]
+  mov rdx, [rbp-56]
+  mov qword ptr [rbp-56], 0
+  call rt_trap_case
   .L74:
   .L72:
   .L70:
@@ -1010,7 +1329,12 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_ctorCandsOf:
   lea rax, [rip + rt_zero_ctor]
   jmp .L76
   .L75:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_28]
+  add rdi, 8
+  mov rsi, [rbp-32]
+  mov rdx, [rbp-24]
+  mov qword ptr [rbp-24], 0
+  call rt_trap_case
   .L76:
   .L57:
   mov rsp, rbp
@@ -1069,9 +1393,9 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_namespacesOfWithTbl:
   mov qword ptr [rbp-160], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-168], rax
-  lea rax, [rip + .Llit_24]
+  lea rax, [rip + .Llit_26]
   mov qword ptr [rbp-176], rax
-  lea rax, [rip + .Llit_24]
+  lea rax, [rip + .Llit_26]
   mov qword ptr [rbp-184], rax
   mov rdi, 104
   call rt_alloc_fast
@@ -1357,6 +1681,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_importedCtorTargets:
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_notEmptyList
 vuna_Vunac_x46_Loader_x46_Resolve_x46_notEmptyList:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1367,8 +1693,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_notEmptyList:
   mov qword ptr [rbp-24], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-32], rax
-  cmp qword ptr [rbp-32], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L89
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
@@ -1376,17 +1702,23 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_notEmptyList:
   mov rax, 1
   jmp .L90
   .L89:
-  cmp qword ptr [rbp-32], 0
+  test rbx, rbx
   jne .L91
   .L89x:
   mov rax, 0
   jmp .L92
   .L91:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_30]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-24]
+  call rt_trap_case
   .L92:
   .L90:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_ctorCandidates_lam94
 vuna_Vunac_x46_Loader_x46_Resolve_x46_ctorCandidates_lam94:
@@ -1502,6 +1834,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_ctorCandidates:
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_realModuleName
 vuna_Vunac_x46_Loader_x46_Resolve_x46_realModuleName:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1515,24 +1849,30 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_realModuleName:
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L100
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   jmp .L101
   .L100:
-  cmp qword ptr [rbp-40], 0
+  test rbx, rbx
   jne .L102
   .L100x:
   mov rax, [rbp-24]
   jmp .L103
   .L102:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_31]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-32]
+  call rt_trap_case
   .L103:
   .L101:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_pathKey
 vuna_Vunac_x46_Loader_x46_Resolve_x46_pathKey:
@@ -1551,7 +1891,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_pathKey:
   mov qword ptr [rbp-40], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-48], rax
-  lea rax, [rip + .Llit_26]
+  lea rax, [rip + .Llit_33]
   mov rsi, rax
   mov rdi, [rbp-48]
   call rt_str_concat
@@ -1617,7 +1957,12 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_memPathKey:
   mov rax, 0
   jmp .L111
   .L110:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_34]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L111:
   .L107:
   mov rsp, rbp
@@ -1687,7 +2032,12 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_uniqPathResults:
   lea rax, [rip + rt_zero_ctor]
   jmp .L118
   .L117:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_35]
+  add rdi, 8
+  mov rsi, [rbp-32]
+  mov rdx, [rbp-24]
+  mov qword ptr [rbp-24], 0
+  call rt_trap_case
   .L118:
   .L114:
   mov rsp, rbp
@@ -1695,12 +2045,15 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_uniqPathResults:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_commaJoin
 vuna_Vunac_x46_Loader_x46_Resolve_x46_commaJoin:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 80
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-80], 0
   mov qword ptr [rbp-56], 0
+  mov qword ptr [rbp-32], 0
   mov qword ptr [rbp-16], rdi
   .L119:
   mov rax, [rbp-16]
@@ -1708,8 +2061,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_commaJoin:
   mov qword ptr [rbp-24], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-32], rax
-  cmp qword ptr [rbp-32], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L120
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
@@ -1729,7 +2082,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_commaJoin:
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
   mov qword ptr [rbp-72], rax
-  lea rax, [rip + .Llit_27]
+  lea rax, [rip + .Llit_37]
   mov rsi, rax
   mov rdi, [rbp-72]
   mov qword ptr [rbp-72], 0
@@ -1746,17 +2099,24 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_commaJoin:
   .L123:
   jmp .L121
   .L120:
-  cmp qword ptr [rbp-32], 0
+  test rbx, rbx
   jne .L124
   .L120x:
-  lea rax, [rip + .Llit_24]
+  lea rax, [rip + .Llit_26]
   jmp .L125
   .L124:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_36]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-24]
+  mov qword ptr [rbp-24], 0
+  call rt_trap_case
   .L125:
   .L121:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_lastSegmentOf
 vuna_Vunac_x46_Loader_x46_Resolve_x46_lastSegmentOf:
@@ -1827,7 +2187,12 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_memberLabel:
   mov qword ptr [rbp-24], rax
   jmp .L127
   .L132:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_38]
+  add rdi, 8
+  mov rsi, [rbp-96]
+  mov rdx, [rbp-88]
+  mov qword ptr [rbp-88], 0
+  call rt_trap_case
   .L133:
   .L131:
   jmp .L129
@@ -1839,7 +2204,12 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_memberLabel:
   mov qword ptr [rbp-16], 0
   jmp .L135
   .L134:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_38]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L135:
   .L129:
   mov rsp, rbp
@@ -1847,6 +2217,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_memberLabel:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_firstModuleOf
 vuna_Vunac_x46_Loader_x46_Resolve_x46_firstModuleOf:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1858,8 +2230,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_firstModuleOf:
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L137
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
@@ -1874,17 +2246,23 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_firstModuleOf:
   mov rax, [rbp-72]
   jmp .L138
   .L137:
-  cmp qword ptr [rbp-40], 0
+  test rbx, rbx
   jne .L139
   .L137x:
   mov rax, [rbp-16]
   jmp .L140
   .L139:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_39]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-32]
+  call rt_trap_case
   .L140:
   .L138:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_entryHits_lam156
 vuna_Vunac_x46_Loader_x46_Resolve_x46_entryHits_lam156:
@@ -2221,7 +2599,12 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_entryHits:
   mov qword ptr [rbp-184], 0
   jmp .L158
   .L157:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_40]
+  add rdi, 8
+  mov rsi, [rbp-56]
+  mov rdx, [rbp-48]
+  mov qword ptr [rbp-48], 0
+  call rt_trap_case
   .L158:
   .L143:
   mov rsp, rbp
@@ -2337,7 +2720,12 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_anyCtorNamed:
   mov rax, 0
   jmp .L171
   .L170:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_43]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L171:
   .L167:
   mov rsp, rbp
@@ -2665,7 +3053,12 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_ctorTargetInDecls:
   mov qword ptr [rbp-40], rax
   jmp .L172
   .L197:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_44]
+  add rdi, 8
+  mov rsi, [rbp-88]
+  mov rdx, [rbp-80]
+  mov qword ptr [rbp-80], 0
+  call rt_trap_case
   .L198:
   .L196:
   .L194:
@@ -2682,7 +3075,12 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_ctorTargetInDecls:
   lea rax, [rip + rt_zero_ctor]
   jmp .L200
   .L199:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_44]
+  add rdi, 8
+  mov rsi, [rbp-56]
+  mov rdx, [rbp-48]
+  mov qword ptr [rbp-48], 0
+  call rt_trap_case
   .L200:
   .L174:
   mov rsp, rbp
@@ -2763,7 +3161,12 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_findFamilyCtorInModules:
   mov qword ptr [rbp-32], rax
   jmp .L201
   .L206:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_45]
+  add rdi, 8
+  mov rsi, [rbp-112]
+  mov rdx, [rbp-104]
+  mov qword ptr [rbp-104], 0
+  call rt_trap_case
   .L207:
   .L205:
   jmp .L203
@@ -2774,7 +3177,12 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_findFamilyCtorInModules:
   lea rax, [rip + rt_zero_ctor]
   jmp .L209
   .L208:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_45]
+  add rdi, 8
+  mov rsi, [rbp-48]
+  mov rdx, [rbp-40]
+  mov qword ptr [rbp-40], 0
+  call rt_trap_case
   .L209:
   .L203:
   mov rsp, rbp
@@ -2999,7 +3407,12 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_allEq:
   mov rax, 1
   jmp .L226
   .L225:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_47]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L226:
   .L222:
   mov rsp, rbp
@@ -3007,6 +3420,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_allEq:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_allSameTarget
 vuna_Vunac_x46_Loader_x46_Resolve_x46_allSameTarget:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -3017,8 +3432,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_allSameTarget:
   mov qword ptr [rbp-24], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-32], rax
-  cmp qword ptr [rbp-32], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L228
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
@@ -3029,19 +3444,27 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_allSameTarget:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Loader_x46_Resolve_x46_allEq
   .L228:
-  cmp qword ptr [rbp-32], 0
+  test rbx, rbx
   jne .L230
   .L228x:
   mov rax, 1
   jmp .L231
   .L230:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_48]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-24]
+  call rt_trap_case
   .L231:
   .L229:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_gv_Vunac_x46_Loader_x46_Resolve_x46_exportTarget
 vuna_gv_Vunac_x46_Loader_x46_Resolve_x46_exportTarget:
@@ -3049,6 +3472,8 @@ vuna_gv_Vunac_x46_Loader_x46_Resolve_x46_exportTarget:
   jmp vuna_Vunac_x46_Loader_x46_Resolve_x46_exportTarget
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_uniqueCtorTarget
 vuna_Vunac_x46_Loader_x46_Resolve_x46_uniqueCtorTarget:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 256
@@ -3061,8 +3486,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_uniqueCtorTarget:
   mov qword ptr [rbp-40], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-48], rax
-  cmp qword ptr [rbp-48], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L233
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
@@ -3155,7 +3580,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_uniqueCtorTarget:
   .L236:
   jmp .L234
   .L233:
-  cmp qword ptr [rbp-48], 0
+  test rbx, rbx
   jne .L237
   .L233x:
   mov rax, [rbp-24]
@@ -3174,13 +3599,21 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_uniqueCtorTarget:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Resolve_x46_rnNoLoc1
   .L237:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_49]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-40]
+  call rt_trap_case
   .L238:
   .L234:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_ctorEntryHits_lam252
 vuna_Vunac_x46_Loader_x46_Resolve_x46_ctorEntryHits_lam252:
@@ -3479,7 +3912,12 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_ctorEntryHits:
   mov qword ptr [rbp-176], 0
   jmp .L254
   .L253:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_50]
+  add rdi, 8
+  mov rsi, [rbp-48]
+  mov rdx, [rbp-40]
+  mov qword ptr [rbp-40], 0
+  call rt_trap_case
   .L254:
   .L241:
   mov rsp, rbp
@@ -3500,7 +3938,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_ctorFamilyEntryOf:
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-48], rax
-  lea rax, [rip + .Llit_28]
+  lea rax, [rip + .Llit_51]
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-48]
   mov rsi, rax
@@ -3567,7 +4005,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_ctorFamilyHits_lam280:
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov qword ptr [rbp-56], rax
-  lea rax, [rip + .Llit_28]
+  lea rax, [rip + .Llit_51]
   mov qword ptr [rbp-64], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
@@ -3667,7 +4105,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_ctorFamilyHits_lam286:
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov qword ptr [rbp-56], rax
-  lea rax, [rip + .Llit_28]
+  lea rax, [rip + .Llit_51]
   mov qword ptr [rbp-64], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
@@ -3747,11 +4185,14 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_ctorFamilyHits_lam286:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_ctorFamilyHits_lam283
 vuna_Vunac_x46_Loader_x46_Resolve_x46_ctorFamilyHits_lam283:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 160
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-160], 0
+  mov qword ptr [rbp-120], 0
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
   mov rax, [rdi+24]
@@ -3790,8 +4231,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_ctorFamilyHits_lam283:
   mov qword ptr [rbp-112], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-120], rax
-  cmp qword ptr [rbp-120], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L284
   mov rdx, [rbp-112]
   mov qword ptr [rbp-112], 0
@@ -3834,9 +4275,11 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_ctorFamilyHits_lam283:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L284:
-  cmp qword ptr [rbp-120], 0
+  test rbx, rbx
   jne .L287
   mov rdi, [rbp-16]
   mov qword ptr [rbp-16], 0
@@ -3847,21 +4290,34 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_ctorFamilyHits_lam283:
   mov rcx, [rbp-32]
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Loader_x46_Resolve_x46_ctorFamilyHits
   .L287:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_52]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-112]
+  mov qword ptr [rbp-112], 0
+  call rt_trap_case
   .L288:
   .L285:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_ctorFamilyHits_lam273
 vuna_Vunac_x46_Loader_x46_Resolve_x46_ctorFamilyHits_lam273:
+  push rbx
+  push r12
   push rbp
   mov rbp, rsp
   sub rsp, 208
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-160], 0
+  mov qword ptr [rbp-144], 0
+  mov qword ptr [rbp-72], 0
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
   mov rax, [rdi+24]
@@ -3879,8 +4335,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_ctorFamilyHits_lam273:
   mov qword ptr [rbp-64], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-72], rax
-  cmp qword ptr [rbp-72], 1
+  mov r12, rax
+  cmp r12, 1
   jne .L274
   mov rdx, [rbp-64]
   mov qword ptr [rbp-64], 0
@@ -3932,8 +4388,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_ctorFamilyHits_lam273:
   mov qword ptr [rbp-136], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-144], rax
-  cmp qword ptr [rbp-144], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L278
   mov rdx, [rbp-136]
   mov rax, [rdx+8]
@@ -3977,9 +4433,11 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_ctorFamilyHits_lam273:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  pop r12
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L278:
-  cmp qword ptr [rbp-144], 0
+  test rbx, rbx
   jne .L281
   mov rdi, [rbp-16]
   mov rsi, [rbp-48]
@@ -4025,14 +4483,21 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_ctorFamilyHits_lam273:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  pop r12
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L281:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_52]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-136]
+  mov qword ptr [rbp-136], 0
+  call rt_trap_case
   .L282:
   .L279:
   jmp .L275
   .L274:
-  cmp qword ptr [rbp-72], 0
+  test r12, r12
   jne .L289
   mov rdi, [rbp-16]
   mov qword ptr [rbp-16], 0
@@ -4043,13 +4508,22 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_ctorFamilyHits_lam273:
   mov rcx, [rbp-32]
   mov rsp, rbp
   pop rbp
+  pop r12
+  pop rbx
   jmp vuna_Vunac_x46_Loader_x46_Resolve_x46_ctorFamilyHits
   .L289:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_52]
+  add rdi, 8
+  mov rsi, r12
+  mov rdx, [rbp-64]
+  mov qword ptr [rbp-64], 0
+  call rt_trap_case
   .L290:
   .L275:
   mov rsp, rbp
   pop rbp
+  pop r12
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_ctorFamilyHits
 vuna_Vunac_x46_Loader_x46_Resolve_x46_ctorFamilyHits:
@@ -4233,7 +4707,12 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_ctorFamilyHits:
   mov qword ptr [rbp-216], 0
   jmp .L292
   .L291:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_52]
+  add rdi, 8
+  mov rsi, [rbp-56]
+  mov rdx, [rbp-48]
+  mov qword ptr [rbp-48], 0
+  call rt_trap_case
   .L292:
   .L262:
   mov rsp, rbp
@@ -4299,7 +4778,12 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_exportsTarget:
   mov rax, 0
   jmp .L299
   .L298:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_53]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L299:
   .L295:
   mov rsp, rbp
@@ -4399,6 +4883,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveTupleSugar:
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_selectorRecordTarget
 vuna_Vunac_x46_Loader_x46_Resolve_x46_selectorRecordTarget:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 240
@@ -4419,7 +4905,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_selectorRecordTarget:
   mov rdi, [rbp-40]
   mov rsi, [rbp-48]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9323
+  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9347
   test rax, rax
   je .L305
   mov rdi, [rbp-16]
@@ -4449,8 +4935,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_selectorRecordTarget:
   mov qword ptr [rbp-112], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-120], rax
-  cmp qword ptr [rbp-120], 0
+  mov rbx, rax
+  test rbx, rbx
   jne .L307
   mov rdx, [rbp-112]
   mov rax, [rdx+8]
@@ -4499,7 +4985,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_selectorRecordTarget:
   .L310:
   jmp .L308
   .L307:
-  cmp qword ptr [rbp-120], 1
+  cmp rbx, 1
   jne .L313
   .L307x:
   mov rdx, [rbp-112]
@@ -4507,12 +4993,18 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_selectorRecordTarget:
   lea rax, [rip + rt_zero_ctor]
   jmp .L314
   .L313:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_54]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-112]
+  call rt_trap_case
   .L314:
   .L308:
   .L306:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_foldFieldChain
 vuna_Vunac_x46_Loader_x46_Resolve_x46_foldFieldChain:
@@ -4573,7 +5065,12 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_foldFieldChain:
   mov qword ptr [rbp-16], 0
   jmp .L319
   .L318:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_55]
+  add rdi, 8
+  mov rsi, [rbp-48]
+  mov rdx, [rbp-40]
+  mov qword ptr [rbp-40], 0
+  call rt_trap_case
   .L319:
   .L317:
   mov rsp, rbp
@@ -4581,6 +5078,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_foldFieldChain:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_dottedFieldSelector
 vuna_Vunac_x46_Loader_x46_Resolve_x46_dottedFieldSelector:
+  push rbx
+  push r12
   push rbp
   mov rbp, rsp
   sub rsp, 208
@@ -4595,8 +5094,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_dottedFieldSelector:
   mov qword ptr [rbp-56], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-64], rax
-  cmp qword ptr [rbp-64], 1
+  mov r12, rax
+  cmp r12, 1
   jne .L321
   mov rdx, [rbp-56]
   mov rax, [rdx+8]
@@ -4610,8 +5109,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_dottedFieldSelector:
   mov qword ptr [rbp-88], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-96], rax
-  cmp qword ptr [rbp-96], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L323
   mov rdx, [rbp-88]
   mov rax, [rdx+8]
@@ -4661,35 +5160,48 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_dottedFieldSelector:
   mov rax, rdx
   jmp .L324
   .L323:
-  cmp qword ptr [rbp-96], 0
+  test rbx, rbx
   jne .L325
   .L323x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L326
   .L325:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_56]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-88]
+  call rt_trap_case
   .L326:
   .L324:
   jmp .L322
   .L321:
-  cmp qword ptr [rbp-64], 0
+  test r12, r12
   jne .L327
   .L321x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L328
   .L327:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_56]
+  add rdi, 8
+  mov rsi, r12
+  mov rdx, [rbp-56]
+  call rt_trap_case
   .L328:
   .L322:
   mov rsp, rbp
   pop rbp
+  pop r12
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_takeSegs
 vuna_Vunac_x46_Loader_x46_Resolve_x46_takeSegs:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 96
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-40], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .L329:
@@ -4698,8 +5210,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_takeSegs:
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L330
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
@@ -4741,17 +5253,24 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_takeSegs:
   .L333:
   jmp .L331
   .L330:
-  cmp qword ptr [rbp-40], 0
+  test rbx, rbx
   jne .L334
   .L330x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L335
   .L334:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_57]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L335:
   .L331:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_longestNamespaceEntryGo
 vuna_Vunac_x46_Loader_x46_Resolve_x46_longestNamespaceEntryGo:
@@ -4833,7 +5352,12 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_longestNamespaceEntryGo:
   sub rbx, 1
   jmp .L336
   .L341:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_58]
+  add rdi, 8
+  mov rsi, [rbp-72]
+  mov rdx, [rbp-64]
+  mov qword ptr [rbp-64], 0
+  call rt_trap_case
   .L342:
   .L340:
   .L338:
@@ -4930,7 +5454,12 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_dropSegs:
   lea rax, [rip + rt_zero_ctor]
   jmp .L350
   .L349:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_59]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L350:
   .L346:
   mov rsp, rbp
@@ -4940,11 +5469,14 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_dropSegs:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_walkNamespacePathsFuel_lam356
 vuna_Vunac_x46_Loader_x46_Resolve_x46_walkNamespacePathsFuel_lam356:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 176
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-80], 0
+  mov qword ptr [rbp-72], 0
   mov qword ptr [rbp-56], 0
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
@@ -4962,8 +5494,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_walkNamespacePathsFuel_lam356:
   mov qword ptr [rbp-64], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-72], rax
-  cmp qword ptr [rbp-72], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L357
   mov rdx, [rbp-64]
   mov qword ptr [rbp-64], 0
@@ -4998,9 +5530,11 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_walkNamespacePathsFuel_lam356:
   mov rcx, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Loader_x46_Resolve_x46_walkNamespacePathsFuel
   .L357:
-  cmp qword ptr [rbp-72], 0
+  test rbx, rbx
   jne .L359
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
@@ -5033,11 +5567,18 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_walkNamespacePathsFuel_lam356:
   mov qword ptr [rbp-176], 0
   jmp .L360
   .L359:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_60]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-64]
+  mov qword ptr [rbp-64], 0
+  call rt_trap_case
   .L360:
   .L358:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_walkNamespacePathsFuel
 vuna_Vunac_x46_Loader_x46_Resolve_x46_walkNamespacePathsFuel:
@@ -5053,7 +5594,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_walkNamespacePathsFuel:
   mov rax, [rbp-16]
   test rax, rax
   jg .L352
-  lea rax, [rip + .Llit_29]
+  lea rax, [rip + .Llit_61]
   mov qword ptr [rbp-48], rax
   mov rdi, rax
   mov rsp, rbp
@@ -5224,10 +5765,13 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_walkNamespaceCandidates_lam365:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_walkNamespaceCandidates
 vuna_Vunac_x46_Loader_x46_Resolve_x46_walkNamespaceCandidates:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 112
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-56], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
@@ -5238,8 +5782,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_walkNamespaceCandidates:
   mov qword ptr [rbp-48], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-56], rax
-  cmp qword ptr [rbp-56], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L363
   mov rdx, [rbp-48]
   mov rax, [rdx+8]
@@ -5281,9 +5825,11 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_walkNamespaceCandidates:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L363:
-  cmp qword ptr [rbp-56], 0
+  test rbx, rbx
   jne .L366
   .L363x:
   mov rdi, [rbp-40]
@@ -5302,11 +5848,18 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_walkNamespaceCandidates:
   mov qword ptr [rbp-112], 0
   jmp .L367
   .L366:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_62]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-48]
+  mov qword ptr [rbp-48], 0
+  call rt_trap_case
   .L367:
   .L364:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_gv_Vunac_x46_Loader_x46_Resolve_x46_realModuleName
 vuna_gv_Vunac_x46_Loader_x46_Resolve_x46_realModuleName:
@@ -5648,7 +6201,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveQualified_lam383:
   .L384:
   mov rax, [rbp-16]
   mov qword ptr [rbp-112], rax
-  lea rax, [rip + .Llit_30]
+  lea rax, [rip + .Llit_65]
   mov qword ptr [rbp-120], rax
   mov rdi, [rbp-24]
   mov rsi, [rbp-32]
@@ -6255,7 +6808,12 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_pathEntryHits:
   .L395:
   jmp .L393
   .L392:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_66]
+  add rdi, 8
+  mov rsi, [rbp-104]
+  mov rdx, [rbp-96]
+  mov qword ptr [rbp-96], 0
+  call rt_trap_case
   .L393:
   .L391:
   jmp .L389
@@ -6277,7 +6835,12 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_pathEntryHits:
   mov qword ptr [rbp-200], 0
   jmp .L411
   .L410:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_66]
+  add rdi, 8
+  mov rsi, [rbp-48]
+  mov rdx, [rbp-40]
+  mov qword ptr [rbp-40], 0
+  call rt_trap_case
   .L411:
   .L389:
   mov rsp, rbp
@@ -6347,7 +6910,12 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_uniqPathTargets:
   lea rax, [rip + rt_zero_ctor]
   jmp .L418
   .L417:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_67]
+  add rdi, 8
+  mov rsi, [rbp-32]
+  mov rdx, [rbp-24]
+  mov qword ptr [rbp-24], 0
+  call rt_trap_case
   .L418:
   .L414:
   mov rsp, rbp
@@ -6355,6 +6923,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_uniqPathTargets:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_isEmptyPaths
 vuna_Vunac_x46_Loader_x46_Resolve_x46_isEmptyPaths:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -6365,8 +6935,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_isEmptyPaths:
   mov qword ptr [rbp-24], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-32], rax
-  cmp qword ptr [rbp-32], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L420
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
@@ -6374,17 +6944,23 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_isEmptyPaths:
   mov rax, 0
   jmp .L421
   .L420:
-  cmp qword ptr [rbp-32], 0
+  test rbx, rbx
   jne .L422
   .L420x:
   mov rax, 1
   jmp .L423
   .L422:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_68]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-24]
+  call rt_trap_case
   .L423:
   .L421:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedTypeTargetOnly_lam431
 vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedTypeTargetOnly_lam431:
@@ -6467,7 +7043,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedTypeTargetOnly_lam428:
   .L429:
   mov rax, [rbp-16]
   mov qword ptr [rbp-112], rax
-  lea rax, [rip + .Llit_31]
+  lea rax, [rip + .Llit_70]
   mov qword ptr [rbp-120], rax
   mov rdi, [rbp-24]
   mov rsi, [rbp-32]
@@ -6679,7 +7255,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveTypeTarget_lam445:
   .L446:
   mov rax, [rbp-16]
   mov qword ptr [rbp-88], rax
-  lea rax, [rip + .Llit_31]
+  lea rax, [rip + .Llit_70]
   mov qword ptr [rbp-96], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-104], rax
@@ -6704,6 +7280,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveTypeTarget_lam445:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveTypeTarget
 vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveTypeTarget:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 256
@@ -6726,7 +7304,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveTypeTarget:
   mov rdi, [rbp-56]
   mov rsi, [rbp-64]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9323
+  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9347
   test rax, rax
   je .L433
   mov rdi, [rbp-24]
@@ -6748,8 +7326,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveTypeTarget:
   mov qword ptr [rbp-104], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-112], rax
-  cmp qword ptr [rbp-112], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L435
   mov rdx, [rbp-104]
   mov rax, [rdx+8]
@@ -6764,7 +7342,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveTypeTarget:
   mov rax, rdx
   jmp .L436
   .L435:
-  cmp qword ptr [rbp-112], 0
+  test rbx, rbx
   jne .L437
   .L435x:
   mov rdi, [rbp-48]
@@ -6820,6 +7398,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveTypeTarget:
   mov rcx, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedTypeTargetOnly
   .L443:
   mov rax, [rbp-32]
@@ -6853,25 +7433,36 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveTypeTarget:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L442:
   .L440:
   jmp .L438
   .L437:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_71]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-104]
+  call rt_trap_case
   .L438:
   .L436:
   .L434:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveFamilyQualifiedCtor_lam450
 vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveFamilyQualifiedCtor_lam450:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 144
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-80], 0
+  mov qword ptr [rbp-72], 0
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
   mov rax, [rdi+24]
@@ -6892,8 +7483,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveFamilyQualifiedCtor_lam450:
   mov qword ptr [rbp-64], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-72], rax
-  cmp qword ptr [rbp-72], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L451
   mov rdx, [rbp-64]
   mov rax, [rdx+8]
@@ -6908,7 +7499,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveFamilyQualifiedCtor_lam450:
   mov rax, rdx
   jmp .L452
   .L451:
-  cmp qword ptr [rbp-72], 0
+  test rbx, rbx
   jne .L453
   mov rax, [rbp-40]
   mov qword ptr [rbp-104], rax
@@ -6934,11 +7525,17 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveFamilyQualifiedCtor_lam450:
   call vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Resolve_x46_rnNoLoc2
   jmp .L454
   .L453:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_72]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-64]
+  call rt_trap_case
   .L454:
   .L452:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveFamilyQualifiedCtor
 vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveFamilyQualifiedCtor:
@@ -7071,7 +7668,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveCtorDotted_lam466:
   .L467:
   mov rax, [rbp-16]
   mov qword ptr [rbp-112], rax
-  lea rax, [rip + .Llit_32]
+  lea rax, [rip + .Llit_74]
   mov qword ptr [rbp-120], rax
   mov rdi, [rbp-24]
   call vuna_Vunac_x46_Loader_x46_Resolve_x46_lastSegmentOf
@@ -7261,6 +7858,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveCtorDotted_lam460:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveCtorDotted
 vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveCtorDotted:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -7277,8 +7876,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveCtorDotted:
   mov qword ptr [rbp-64], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-72], rax
-  cmp qword ptr [rbp-72], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L456
   mov rdx, [rbp-64]
   mov rax, [rdx+8]
@@ -7287,9 +7886,11 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveCtorDotted:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveTupleSugar
   .L456:
-  cmp qword ptr [rbp-72], 0
+  test rbx, rbx
   jne .L458
   .L456x:
   mov rax, [rbp-40]
@@ -7339,16 +7940,26 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveCtorDotted:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L458:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_73]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-64]
+  call rt_trap_case
   .L459:
   .L457:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveQualifiedPath_lam474
 vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveQualifiedPath_lam474:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 592
@@ -7357,6 +7968,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveQualifiedPath_lam474:
   mov qword ptr [rbp-288], 0
   mov qword ptr [rbp-120], 0
   mov qword ptr [rbp-104], 0
+  mov qword ptr [rbp-56], 0
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
   mov rax, [rdi+24]
@@ -7368,8 +7980,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveQualifiedPath_lam474:
   mov qword ptr [rbp-48], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-56], rax
-  cmp qword ptr [rbp-56], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L475
   mov rdx, [rbp-48]
   mov rax, [rdx+8]
@@ -7426,7 +8038,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveQualifiedPath_lam474:
   mov rax, rdx
   jmp .L480
   .L479:
-  lea rax, [rip + .Llit_24]
+  lea rax, [rip + .Llit_26]
   mov qword ptr [rbp-192], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-200], rax
@@ -7435,7 +8047,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveQualifiedPath_lam474:
   call vuna_Vunac_x46_Loader_x46_Resolve_x46_memberLabel
   mov qword ptr [rbp-208], rax
   mov rdi, [rbp-40]
-  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9302
+  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9326
   mov qword ptr [rbp-216], rax
   mov rdi, rax
   call vuna_Vunac_x46_Loader_x46_Resolve_x46_commaJoin
@@ -7450,7 +8062,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveQualifiedPath_lam474:
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-240], rax
-  lea rax, [rip + .Llit_24]
+  lea rax, [rip + .Llit_26]
   mov qword ptr [rbp-248], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-256], rax
@@ -7459,7 +8071,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveQualifiedPath_lam474:
   call vuna_Vunac_x46_Loader_x46_Resolve_x46_memberLabel
   mov qword ptr [rbp-264], rax
   mov rdi, [rbp-40]
-  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9302
+  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9326
   mov qword ptr [rbp-272], rax
   mov rdi, rax
   call vuna_Vunac_x46_Loader_x46_Resolve_x46_commaJoin
@@ -7469,6 +8081,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveQualifiedPath_lam474:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Resolve_x46_rnNoLoc2
   .L480:
   jmp .L478
@@ -7520,7 +8134,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveQualifiedPath_lam474:
   mov rax, rdx
   jmp .L482
   .L481:
-  lea rax, [rip + .Llit_24]
+  lea rax, [rip + .Llit_26]
   mov qword ptr [rbp-384], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-392], rax
@@ -7529,7 +8143,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveQualifiedPath_lam474:
   call vuna_Vunac_x46_Loader_x46_Resolve_x46_memberLabel
   mov qword ptr [rbp-400], rax
   mov rdi, [rbp-40]
-  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9302
+  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9326
   mov qword ptr [rbp-408], rax
   mov rdi, rax
   call vuna_Vunac_x46_Loader_x46_Resolve_x46_commaJoin
@@ -7544,7 +8158,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveQualifiedPath_lam474:
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-432], rax
-  lea rax, [rip + .Llit_24]
+  lea rax, [rip + .Llit_26]
   mov qword ptr [rbp-440], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-448], rax
@@ -7553,7 +8167,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveQualifiedPath_lam474:
   call vuna_Vunac_x46_Loader_x46_Resolve_x46_memberLabel
   mov qword ptr [rbp-456], rax
   mov rdi, [rbp-40]
-  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9302
+  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9326
   mov qword ptr [rbp-464], rax
   mov rdi, rax
   call vuna_Vunac_x46_Loader_x46_Resolve_x46_commaJoin
@@ -7563,14 +8177,16 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveQualifiedPath_lam474:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Resolve_x46_rnNoLoc2
   .L482:
   .L478:
   jmp .L476
   .L475:
-  cmp qword ptr [rbp-56], 0
+  test rbx, rbx
   jne .L483
-  lea rax, [rip + .Llit_24]
+  lea rax, [rip + .Llit_26]
   mov qword ptr [rbp-480], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-488], rax
@@ -7578,7 +8194,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveQualifiedPath_lam474:
   mov rsi, rax
   call vuna_Vunac_x46_Loader_x46_Resolve_x46_memberLabel
   mov qword ptr [rbp-496], rax
-  lea rax, [rip + .Llit_24]
+  lea rax, [rip + .Llit_26]
   mov qword ptr [rbp-504], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-512], rax
@@ -7596,7 +8212,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveQualifiedPath_lam474:
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-536], rax
-  lea rax, [rip + .Llit_24]
+  lea rax, [rip + .Llit_26]
   mov qword ptr [rbp-544], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-552], rax
@@ -7604,7 +8220,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveQualifiedPath_lam474:
   mov rsi, rax
   call vuna_Vunac_x46_Loader_x46_Resolve_x46_memberLabel
   mov qword ptr [rbp-560], rax
-  lea rax, [rip + .Llit_24]
+  lea rax, [rip + .Llit_26]
   mov qword ptr [rbp-568], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-576], rax
@@ -7617,13 +8233,21 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveQualifiedPath_lam474:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Resolve_x46_rnNoLoc2
   .L483:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_75]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-48]
+  call rt_trap_case
   .L484:
   .L476:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveQualifiedPath_lam471
 vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveQualifiedPath_lam471:
@@ -7656,7 +8280,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveQualifiedPath_lam471:
   mov qword ptr [rbp-56], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + .Llit_24]
+  lea rax, [rip + .Llit_26]
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-80], rax
@@ -7777,7 +8401,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_valuePairTargets:
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-96], rax
-  lea rax, [rip + .Llit_28]
+  lea rax, [rip + .Llit_51]
   mov qword ptr [rbp-104], rax
   mov rdi, [rbp-96]
   mov rsi, rax
@@ -7841,7 +8465,12 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_valuePairTargets:
   lea rax, [rip + rt_zero_ctor]
   jmp .L493
   .L492:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_76]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L493:
   .L487:
   mov rsp, rbp
@@ -7849,6 +8478,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_valuePairTargets:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_pickValueOrOver
 vuna_Vunac_x46_Loader_x46_Resolve_x46_pickValueOrOver:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -7870,8 +8501,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_pickValueOrOver:
   mov qword ptr [rbp-64], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-72], rax
-  cmp qword ptr [rbp-72], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L495
   mov rdx, [rbp-64]
   mov rax, [rdx+8]
@@ -7901,11 +8532,13 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_pickValueOrOver:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Frontend_x46_Reserved_x46_reservedText
   .L498:
   jmp .L496
   .L495:
-  cmp qword ptr [rbp-72], 0
+  test rbx, rbx
   jne .L499
   .L495x:
   mov rax, [rbp-16]
@@ -7925,16 +8558,26 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_pickValueOrOver:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Frontend_x46_Reserved_x46_reservedText
   .L499:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_77]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-64]
+  call rt_trap_case
   .L500:
   .L496:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_pickCtorOrOver
 vuna_Vunac_x46_Loader_x46_Resolve_x46_pickCtorOrOver:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -7946,8 +8589,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_pickCtorOrOver:
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L502
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
@@ -7977,11 +8620,13 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_pickCtorOrOver:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Frontend_x46_Reserved_x46_reservedText
   .L505:
   jmp .L503
   .L502:
-  cmp qword ptr [rbp-40], 0
+  test rbx, rbx
   jne .L506
   .L502x:
   mov rax, [rbp-16]
@@ -8001,13 +8646,21 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_pickCtorOrOver:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Frontend_x46_Reserved_x46_reservedText
   .L506:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_78]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-32]
+  call rt_trap_case
   .L507:
   .L503:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveCtor_lam520
 vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveCtor_lam520:
@@ -8145,7 +8798,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveCtor_lam513:
   mov rdi, [rbp-64]
   mov rsi, [rbp-72]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9323
+  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9347
   test rax, rax
   je .L516
   mov rdi, [rbp-16]
@@ -8363,14 +9016,14 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_checkTopName:
   .L528:
   mov rax, [rbp-24]
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + .Llit_33]
+  lea rax, [rip + .Llit_80]
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-32]
   mov rsi, rax
   call rt_str_eq
   test rax, rax
   je .L529
-  lea rax, [rip + .Llit_33]
+  lea rax, [rip + .Llit_80]
   mov qword ptr [rbp-48], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -8380,7 +9033,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_checkTopName:
   mov rax, [rbp-48]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-64], rdx
-  lea rax, [rip + .Llit_33]
+  lea rax, [rip + .Llit_80]
   mov qword ptr [rbp-72], rax
   mov rdi, [rbp-64]
   mov rsi, rax
@@ -8499,7 +9152,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_mangleEntryValue:
   .L535:
   mov rax, [rbp-16]
   mov qword ptr [rbp-40], rax
-  lea rax, [rip + .Llit_24]
+  lea rax, [rip + .Llit_26]
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-40]
   mov rsi, rax
@@ -8518,7 +9171,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_mangleEntryValue:
   .L537x:
   mov rax, [rbp-32]
   mov qword ptr [rbp-56], rax
-  lea rax, [rip + .Llit_34]
+  lea rax, [rip + .Llit_81]
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-56]
   mov rsi, rax
@@ -8740,7 +9393,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_templateChunks:
   mov rax, [rdx+8]
   mov qword ptr [rbp-192], rax
   mov qword ptr [rbp-200], rax
-  lea rax, [rip + .Llit_24]
+  lea rax, [rip + .Llit_26]
   mov qword ptr [rbp-208], rax
   mov rdi, [rbp-200]
   mov rsi, rax
@@ -8792,7 +9445,12 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_templateChunks:
   .L552:
   jmp .L550
   .L549:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_82]
+  add rdi, 8
+  mov rsi, [rbp-72]
+  mov rdx, [rbp-64]
+  mov qword ptr [rbp-64], 0
+  call rt_trap_case
   .L550:
   .L548:
   jmp .L546
@@ -8803,7 +9461,12 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_templateChunks:
   lea rax, [rip + rt_zero_ctor]
   jmp .L554
   .L553:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_82]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L554:
   .L546:
   mov rsp, rbp
@@ -8835,7 +9498,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_concatLeft:
   mov qword ptr [rbp-64], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-72], rax
-  lea rax, [rip + .Llit_35]
+  lea rax, [rip + .Llit_84]
   mov qword ptr [rbp-80], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-88], rax
@@ -8904,7 +9567,12 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_concatLeft:
   mov qword ptr [rbp-24], 0
   jmp .L559
   .L558:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_83]
+  add rdi, 8
+  mov rsi, [rbp-48]
+  mov rdx, [rbp-40]
+  mov qword ptr [rbp-40], 0
+  call rt_trap_case
   .L559:
   .L557:
   mov rsp, rbp
@@ -8912,6 +9580,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_concatLeft:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_lowerTemplate
 vuna_Vunac_x46_Loader_x46_Resolve_x46_lowerTemplate:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -8924,11 +9594,10 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_lowerTemplate:
   call vuna_Vunac_x46_Loader_x46_Resolve_x46_templateChunks
   mov qword ptr [rbp-32], rax
   mov rdx, rax
-  mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 0
+  mov rbx, [rdx]
+  test rbx, rbx
   jne .L561
-  lea rax, [rip + .Llit_24]
+  lea rax, [rip + .Llit_26]
   mov qword ptr [rbp-48], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-56], rax
@@ -8943,7 +9612,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_lowerTemplate:
   mov rax, rdx
   jmp .L562
   .L561:
-  cmp qword ptr [rbp-40], 1
+  cmp rbx, 1
   jne .L563
   .L561x:
   mov rdx, [rbp-32]
@@ -8956,13 +9625,21 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_lowerTemplate:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Loader_x46_Resolve_x46_concatLeft
   .L563:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_85]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-32]
+  call rt_trap_case
   .L564:
   .L562:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_checkDebugConstruct
 vuna_Vunac_x46_Loader_x46_Resolve_x46_checkDebugConstruct:
@@ -9086,6 +9763,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_checkDebugConstruct:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_modulePackageIn
 vuna_Vunac_x46_Loader_x46_Resolve_x46_modulePackageIn:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -9105,12 +9784,12 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_modulePackageIn:
   mov rdi, [rbp-32]
   mov rsi, [rbp-40]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9312
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9336
   mov qword ptr [rbp-64], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-72], rax
-  cmp qword ptr [rbp-72], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L573
   mov rdx, [rbp-64]
   mov rax, [rdx+8]
@@ -9118,19 +9797,27 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_modulePackageIn:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Loader_x46_Modules_x46_modulePackageOf
   .L573:
-  cmp qword ptr [rbp-72], 0
+  test rbx, rbx
   jne .L575
   .L573x:
-  lea rax, [rip + .Llit_24]
+  lea rax, [rip + .Llit_26]
   jmp .L576
   .L575:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_86]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-64]
+  call rt_trap_case
   .L576:
   .L574:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_unitPackage
 vuna_Vunac_x46_Loader_x46_Resolve_x46_unitPackage:
@@ -9145,7 +9832,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_unitPackage:
   mov rsi, [rbp-24]
   call vuna_Vunac_x46_Loader_x46_Resolve_x46_modulePackageIn
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + .Llit_24]
+  lea rax, [rip + .Llit_26]
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-32]
   mov rsi, rax
@@ -9169,6 +9856,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_unitPackage:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_isParserSyntaxName
 vuna_Vunac_x46_Loader_x46_Resolve_x46_isParserSyntaxName:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -9180,8 +9869,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_isParserSyntaxName:
   mov qword ptr [rbp-24], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-32], rax
-  cmp qword ptr [rbp-32], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L581
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
@@ -9189,9 +9878,11 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_isParserSyntaxName:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Frontend_x46_Reserved_x46_isParserSurface
   .L581:
-  cmp qword ptr [rbp-32], 0
+  test rbx, rbx
   jne .L583
   .L581x:
   mov rdi, [rbp-16]
@@ -9206,15 +9897,23 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_isParserSyntaxName:
   mov rsi, [rip + rt_caf_Vunac_x46_Frontend_x46_Reserved_x46_handleOpIndexBinderName]
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp rt_str_eq
   .L586:
   jmp .L584
   .L583:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_87]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-24]
+  call rt_trap_case
   .L584:
   .L582:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_isAllowedInternalName
 vuna_Vunac_x46_Loader_x46_Resolve_x46_isAllowedInternalName:
@@ -9650,7 +10349,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolvePatAlg_lam611:
   mov qword ptr [rbp-24], rax
   mov qword ptr [rbp-40], rsi
   mov rdi, [rbp-16]
-  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9302
+  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9326
   mov qword ptr [rbp-48], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-56], rax
@@ -9713,7 +10412,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolvePatAlg_lam622:
   mov qword ptr [rbp-24], rax
   mov qword ptr [rbp-40], rsi
   mov rdi, [rbp-16]
-  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9302
+  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9326
   mov qword ptr [rbp-48], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-56], rax
@@ -9776,7 +10475,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolvePatAlg_lam633:
   mov qword ptr [rbp-24], rax
   mov qword ptr [rbp-40], rsi
   mov rdi, [rbp-16]
-  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9302
+  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9326
   mov qword ptr [rbp-48], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-56], rax
@@ -9897,7 +10596,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolvePatAlg_lam599:
   mov qword ptr [rbp-176], rax
   mov rax, [rbp-48]
   mov qword ptr [rbp-184], rax
-  lea rax, [rip + .Llit_36]
+  lea rax, [rip + .Llit_89]
   mov qword ptr [rbp-192], rax
   mov rdi, [rbp-152]
   mov rsi, [rbp-160]
@@ -10012,7 +10711,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolvePatAlg_lam599:
   call vuna_Vunac_x46_Frontend_x46_Reserved_x46_macroRefTarget
   mov qword ptr [rbp-344], rax
   mov rdi, [rbp-64]
-  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9302
+  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9326
   mov qword ptr [rbp-352], rax
   mov rax, [rbp-72]
   mov qword ptr [rbp-360], rax
@@ -10073,7 +10772,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolvePatAlg_lam599:
   mov rax, [rbp-56]
   mov qword ptr [rbp-432], rax
   mov rdi, [rbp-64]
-  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9302
+  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9326
   mov qword ptr [rbp-440], rax
   mov rax, [rbp-72]
   mov qword ptr [rbp-448], rax
@@ -10243,7 +10942,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolvePatAlg_lam599:
   call vuna_Vunac_x46_Frontend_x46_Reserved_x46_macroRefTarget
   mov qword ptr [rbp-640], rax
   mov rdi, [rbp-64]
-  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9302
+  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9326
   mov qword ptr [rbp-648], rax
   mov rax, [rbp-72]
   mov qword ptr [rbp-656], rax
@@ -10304,7 +11003,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolvePatAlg_lam599:
   mov rax, [rbp-56]
   mov qword ptr [rbp-728], rax
   mov rdi, [rbp-64]
-  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9302
+  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9326
   mov qword ptr [rbp-736], rax
   mov rax, [rbp-72]
   mov qword ptr [rbp-744], rax
@@ -10480,7 +11179,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolvePatAlg_lam639:
   mov qword ptr [rbp-24], rax
   mov qword ptr [rbp-40], rsi
   mov rdi, [rbp-16]
-  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9302
+  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9326
   mov qword ptr [rbp-48], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-56], rax
@@ -10557,7 +11256,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolvePatAlg_lam634:
   call vuna_Vunac_x46_Frontend_x46_Reserved_x46_macroRefTarget
   mov qword ptr [rbp-80], rax
   mov rdi, [rbp-64]
-  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9302
+  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9326
   mov qword ptr [rbp-88], rax
   mov rax, [rbp-72]
   mov qword ptr [rbp-96], rax
@@ -10773,7 +11472,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolvePattern:
   mov rax, [rbp-16]
   test rax, rax
   jg .L641
-  lea rax, [rip + .Llit_37]
+  lea rax, [rip + .Llit_90]
   mov qword ptr [rbp-72], rax
   mov rdi, rax
   mov rsp, rbp
@@ -10961,12 +11660,13 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveLocalPats_lam648:
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveLocalPats
 vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveLocalPats:
   push rbx
-  sub rsp, 8
+  push r12
   push rbp
   mov rbp, rsp
   sub rsp, 240
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-240], 0
+  mov qword ptr [rbp-80], 0
   mov qword ptr [rbp-16], 0
   mov rbx, rdi
   mov qword ptr [rbp-24], rsi
@@ -10982,8 +11682,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveLocalPats:
   mov qword ptr [rbp-72], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-80], rax
-  cmp qword ptr [rbp-80], 1
+  mov r12, rax
+  cmp r12, 1
   jne .L644
   mov rdx, [rbp-72]
   mov rax, [rdx+8]
@@ -10993,12 +11693,12 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveLocalPats:
   mov qword ptr [rbp-96], rax
   test rbx, rbx
   jg .L646
-  lea rax, [rip + .Llit_37]
+  lea rax, [rip + .Llit_90]
   mov qword ptr [rbp-104], rax
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_icFuel
   .L646:
@@ -11075,21 +11775,21 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveLocalPats:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L644:
-  cmp qword ptr [rbp-80], 0
+  test r12, r12
   jne .L650
   .L644x:
   test rbx, rbx
   jg .L652
-  lea rax, [rip + .Llit_37]
+  lea rax, [rip + .Llit_90]
   mov qword ptr [rbp-192], rax
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_icFuel
   .L652:
@@ -11122,12 +11822,17 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveLocalPats:
   .L653:
   jmp .L651
   .L650:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_91]
+  add rdi, 8
+  mov rsi, r12
+  mov rdx, [rbp-72]
+  mov qword ptr [rbp-72], 0
+  call rt_trap_case
   .L651:
   .L645:
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_collectRecBinds_lam658
@@ -11316,11 +12021,14 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_collectRecBinds_lam657:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_collectRecBinds
 vuna_Vunac_x46_Loader_x46_Resolve_x46_collectRecBinds:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 224
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-224], 0
+  mov qword ptr [rbp-72], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
@@ -11333,8 +12041,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_collectRecBinds:
   mov qword ptr [rbp-64], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-72], rax
-  cmp qword ptr [rbp-72], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L655
   mov rdx, [rbp-64]
   mov rax, [rdx+8]
@@ -11419,9 +12127,11 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_collectRecBinds:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L655:
-  cmp qword ptr [rbp-72], 0
+  test rbx, rbx
   jne .L659
   .L655x:
   lea rax, [rip + rt_zero_ctor]
@@ -11453,14 +12163,23 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_collectRecBinds:
   mov qword ptr [rbp-216], 0
   jmp .L660
   .L659:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_92]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-64]
+  mov qword ptr [rbp-64], 0
+  call rt_trap_case
   .L660:
   .L656:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_hiddenRef
 vuna_Vunac_x46_Loader_x46_Resolve_x46_hiddenRef:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -11488,8 +12207,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_hiddenRef:
   mov qword ptr [rbp-72], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-80], rax
-  cmp qword ptr [rbp-80], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L662
   mov rdx, [rbp-72]
   mov rax, [rdx+8]
@@ -11516,10 +12235,10 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_hiddenRef:
   mov rax, rdx
   jmp .L663
   .L662:
-  cmp qword ptr [rbp-80], 0
+  test rbx, rbx
   jne .L664
   .L662x:
-  lea rax, [rip + .Llit_38]
+  lea rax, [rip + .Llit_94]
   mov qword ptr [rbp-136], rax
   mov rax, [rbp-64]
   mov qword ptr [rbp-144], rax
@@ -11530,13 +12249,21 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_hiddenRef:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_icInternal
   .L664:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_93]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-72]
+  call rt_trap_case
   .L665:
   .L663:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_normalizeSyntaxNames
 vuna_Vunac_x46_Loader_x46_Resolve_x46_normalizeSyntaxNames:
@@ -11668,7 +12395,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_normalizeSyntaxNames:
   mov qword ptr [rbp-280], rax
   cmp qword ptr [rbp-280], 3
   jne .L679
-  lea rax, [rip + .Llit_36]
+  lea rax, [rip + .Llit_89]
   mov qword ptr [rbp-288], rax
   mov rax, [rbp-232]
   mov qword ptr [rbp-296], rax
@@ -11711,9 +12438,9 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_doBindNameCandidates:
   mov rbp, rsp
   sub rsp, 64
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_39]
+  lea rax, [rip + .Llit_96]
   mov qword ptr [rbp-16], rax
-  lea rax, [rip + .Llit_40]
+  lea rax, [rip + .Llit_97]
   mov qword ptr [rbp-24], rax
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-32], rax
@@ -11808,6 +12535,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveCtorDecl:
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_isLowerTypeName
 vuna_Vunac_x46_Loader_x46_Resolve_x46_isLowerTypeName:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -11818,14 +12547,13 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_isLowerTypeName:
   call rt_strUnpack
   mov qword ptr [rbp-24], rax
   mov rdx, rax
-  mov rax, [rdx]
-  mov qword ptr [rbp-32], rax
-  cmp qword ptr [rbp-32], 0
+  mov rbx, [rdx]
+  test rbx, rbx
   jne .L684
   mov rax, 0
   jmp .L685
   .L684:
-  cmp qword ptr [rbp-32], 1
+  cmp rbx, 1
   jne .L686
   .L684x:
   mov rdx, [rbp-24]
@@ -11835,16 +12563,26 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_isLowerTypeName:
   mov rdi, [rbp-40]
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Frontend_x46_Lexer_x46_isLowerChar
   .L686:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_98]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-24]
+  call rt_trap_case
   .L687:
   .L685:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_startsUpperName
 vuna_Vunac_x46_Loader_x46_Resolve_x46_startsUpperName:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -11855,14 +12593,13 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_startsUpperName:
   call rt_strUnpack
   mov qword ptr [rbp-24], rax
   mov rdx, rax
-  mov rax, [rdx]
-  mov qword ptr [rbp-32], rax
-  cmp qword ptr [rbp-32], 0
+  mov rbx, [rdx]
+  test rbx, rbx
   jne .L689
   mov rax, 0
   jmp .L690
   .L689:
-  cmp qword ptr [rbp-32], 1
+  cmp rbx, 1
   jne .L691
   .L689x:
   mov rdx, [rbp-24]
@@ -11883,14 +12620,22 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_startsUpperName:
   .L694:
   jmp .L692
   .L691:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_99]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-24]
+  call rt_trap_case
   .L692:
   .L690:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_localCtorResult
 vuna_Vunac_x46_Loader_x46_Resolve_x46_localCtorResult:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 192
@@ -11908,8 +12653,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_localCtorResult:
   mov qword ptr [rbp-56], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-64], rax
-  cmp qword ptr [rbp-64], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L696
   mov rdx, [rbp-56]
   mov rax, [rdx+8]
@@ -11967,7 +12712,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_localCtorResult:
   .L699:
   jmp .L697
   .L696:
-  cmp qword ptr [rbp-64], 0
+  test rbx, rbx
   jne .L700
   .L696x:
   lea rax, [rip + rt_zero_ctor]
@@ -11982,11 +12727,17 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_localCtorResult:
   mov rax, rdx
   jmp .L701
   .L700:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_100]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-56]
+  call rt_trap_case
   .L701:
   .L697:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveLowerTypeName_lam719
 vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveLowerTypeName_lam719:
@@ -12045,7 +12796,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveLowerTypeName_lam716:
   .L717:
   mov rax, [rbp-16]
   mov qword ptr [rbp-72], rax
-  lea rax, [rip + .Llit_41]
+  lea rax, [rip + .Llit_102]
   mov qword ptr [rbp-80], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-88], rax
@@ -12149,7 +12900,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveLowerTypeName_lam713:
   .L714:
   mov rax, [rbp-16]
   mov qword ptr [rbp-112], rax
-  lea rax, [rip + .Llit_41]
+  lea rax, [rip + .Llit_102]
   mov qword ptr [rbp-120], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-128], rax
@@ -12254,7 +13005,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveLowerTypeName_lam710:
   .L711:
   mov rax, [rbp-16]
   mov qword ptr [rbp-112], rax
-  lea rax, [rip + .Llit_41]
+  lea rax, [rip + .Llit_102]
   mov qword ptr [rbp-120], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-128], rax
@@ -12279,11 +13030,14 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveLowerTypeName_lam710:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveLowerTypeName_lam705
 vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveLowerTypeName_lam705:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 128
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-64], 0
+  mov qword ptr [rbp-56], 0
   mov qword ptr [rbp-40], 0
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
@@ -12295,8 +13049,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveLowerTypeName_lam705:
   mov qword ptr [rbp-48], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-56], rax
-  cmp qword ptr [rbp-56], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L706
   mov rdx, [rbp-48]
   mov rax, [rdx+8]
@@ -12311,7 +13065,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveLowerTypeName_lam705:
   mov rax, rdx
   jmp .L707
   .L706:
-  cmp qword ptr [rbp-56], 0
+  test rbx, rbx
   jne .L708
   mov rax, [rbp-24]
   mov qword ptr [rbp-88], rax
@@ -12345,13 +13099,21 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveLowerTypeName_lam705:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L708:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_101]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-48]
+  call rt_trap_case
   .L709:
   .L707:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveLowerTypeName
 vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveLowerTypeName:
@@ -12378,7 +13140,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveLowerTypeName:
   mov rdi, [rbp-64]
   mov rsi, [rbp-72]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9323
+  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9347
   test rax, rax
   je .L703
   mov rdi, [rbp-32]
@@ -12459,6 +13221,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedTypeName_lam737:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedTypeName_lam730
 vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedTypeName_lam730:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 240
@@ -12466,6 +13230,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedTypeName_lam730:
   mov qword ptr [rbp-240], 0
   mov qword ptr [rbp-136], 0
   mov qword ptr [rbp-112], 0
+  mov qword ptr [rbp-104], 0
   mov qword ptr [rbp-80], 0
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
@@ -12498,8 +13263,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedTypeName_lam730:
   mov qword ptr [rbp-96], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-104], rax
-  cmp qword ptr [rbp-104], 0
+  mov rbx, rax
+  test rbx, rbx
   jne .L733
   mov rdx, [rbp-96]
   mov rax, [rdx+8]
@@ -12514,7 +13279,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedTypeName_lam730:
   mov rax, rdx
   jmp .L734
   .L733:
-  cmp qword ptr [rbp-104], 1
+  cmp rbx, 1
   jne .L735
   mov rdx, [rbp-96]
   mov rax, [rdx+8]
@@ -12549,16 +13314,22 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedTypeName_lam730:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Resolve_x46_rnNoLoc2
   .L735:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_103]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-96]
+  call rt_trap_case
   .L736:
   .L734:
   jmp .L732
   .L731:
   mov rax, [rbp-24]
   mov qword ptr [rbp-192], rax
-  lea rax, [rip + .Llit_31]
+  lea rax, [rip + .Llit_70]
   mov qword ptr [rbp-200], rax
   mov rdi, [rbp-56]
   mov rsi, [rbp-64]
@@ -12578,10 +13349,14 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedTypeName_lam730:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L732:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedTypeName_lam727
 vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedTypeName_lam727:
@@ -12675,6 +13450,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedTypeName_lam727:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedTypeName
 vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedTypeName:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -12691,8 +13468,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedTypeName:
   mov qword ptr [rbp-64], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-72], rax
-  cmp qword ptr [rbp-72], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L723
   mov rdx, [rbp-64]
   mov rax, [rdx+8]
@@ -12701,9 +13478,11 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedTypeName:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveTupleSugar
   .L723:
-  cmp qword ptr [rbp-72], 0
+  test rbx, rbx
   jne .L725
   .L723x:
   mov rax, [rbp-40]
@@ -12753,13 +13532,21 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedTypeName:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L725:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_103]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-64]
+  call rt_trap_case
   .L726:
   .L724:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveNonLowerTypeName_lam755
 vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveNonLowerTypeName_lam755:
@@ -12788,11 +13575,14 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveNonLowerTypeName_lam755:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveNonLowerTypeName_lam746
 vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveNonLowerTypeName_lam746:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 240
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-104], 0
+  mov qword ptr [rbp-96], 0
   mov qword ptr [rbp-72], 0
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
@@ -12823,8 +13613,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveNonLowerTypeName_lam746:
   mov qword ptr [rbp-88], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-96], rax
-  cmp qword ptr [rbp-96], 0
+  mov rbx, rax
+  test rbx, rbx
   jne .L749
   mov rdx, [rbp-88]
   mov rax, [rdx+8]
@@ -12839,7 +13629,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveNonLowerTypeName_lam746:
   mov rax, rdx
   jmp .L750
   .L749:
-  cmp qword ptr [rbp-96], 1
+  cmp rbx, 1
   jne .L751
   mov rdx, [rbp-88]
   mov rax, [rdx+8]
@@ -12856,7 +13646,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveNonLowerTypeName_lam746:
   mov rdi, [rbp-136]
   mov rsi, [rbp-144]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9323
+  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9347
   test rax, rax
   je .L753
   mov rdi, [rbp-32]
@@ -12886,14 +13676,18 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveNonLowerTypeName_lam746:
   .L754:
   jmp .L752
   .L751:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_104]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-88]
+  call rt_trap_case
   .L752:
   .L750:
   jmp .L748
   .L747:
   mov rax, [rbp-24]
   mov qword ptr [rbp-200], rax
-  lea rax, [rip + .Llit_31]
+  lea rax, [rip + .Llit_70]
   mov qword ptr [rbp-208], rax
   mov rax, [rbp-56]
   mov qword ptr [rbp-216], rax
@@ -12911,19 +13705,26 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveNonLowerTypeName_lam746:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L748:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveNonLowerTypeName_lam739
 vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveNonLowerTypeName_lam739:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 160
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-160], 0
   mov qword ptr [rbp-88], 0
+  mov qword ptr [rbp-80], 0
   mov qword ptr [rbp-64], 0
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
@@ -12941,8 +13742,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveNonLowerTypeName_lam739:
   mov qword ptr [rbp-72], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-80], rax
-  cmp qword ptr [rbp-80], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L740
   mov rdx, [rbp-72]
   mov rax, [rdx+8]
@@ -12957,7 +13758,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveNonLowerTypeName_lam739:
   mov rax, rdx
   jmp .L741
   .L740:
-  cmp qword ptr [rbp-80], 0
+  test rbx, rbx
   jne .L742
   mov rdi, [rbp-56]
   call vuna_Vunac_x46_Base_x46_Loc_x46_containsDot
@@ -12971,6 +13772,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveNonLowerTypeName_lam739:
   mov r9, [rbp-56]
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedTypeName
   .L744:
   mov rax, [rbp-40]
@@ -13016,15 +13819,23 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveNonLowerTypeName_lam739:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L745:
   jmp .L743
   .L742:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_104]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-72]
+  call rt_trap_case
   .L743:
   .L741:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveNonLowerTypeName
 vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveNonLowerTypeName:
@@ -13080,6 +13891,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveNonLowerTypeName:
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveTypeName
 vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveTypeName:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -13103,7 +13916,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveTypeName:
   mov rdi, [rbp-64]
   mov rsi, [rbp-72]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9323
+  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9347
   test rax, rax
   je .L757
   mov rdi, [rbp-32]
@@ -13125,8 +13938,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveTypeName:
   mov qword ptr [rbp-112], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-120], rax
-  cmp qword ptr [rbp-120], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L759
   mov rdx, [rbp-112]
   mov rax, [rdx+8]
@@ -13141,7 +13954,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveTypeName:
   mov rax, rdx
   jmp .L760
   .L759:
-  cmp qword ptr [rbp-120], 0
+  test rbx, rbx
   jne .L761
   .L759x:
   mov rdi, [rbp-56]
@@ -13188,6 +14001,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveTypeName:
   mov r9, [rbp-56]
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveLowerTypeName
   .L767:
   mov rdi, [rbp-16]
@@ -13198,17 +14013,25 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveTypeName:
   mov r9, [rbp-56]
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveNonLowerTypeName
   .L766:
   .L764:
   jmp .L762
   .L761:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_105]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-112]
+  call rt_trap_case
   .L762:
   .L760:
   .L758:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveRecordDeriving
 vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveRecordDeriving:
@@ -13325,7 +14148,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveMetricTypeName:
   mov rdi, [rbp-64]
   mov rsi, [rbp-72]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9323
+  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9347
   test rax, rax
   je .L776
   mov rdi, [rbp-16]
@@ -13554,7 +14377,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_normalizeTypeSyntaxNames:
   mov qword ptr [rbp-280], rax
   cmp qword ptr [rbp-280], 3
   jne .L798
-  lea rax, [rip + .Llit_42]
+  lea rax, [rip + .Llit_108]
   mov qword ptr [rbp-288], rax
   mov rax, [rbp-232]
   mov qword ptr [rbp-296], rax
@@ -13808,7 +14631,12 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_scopeNamesOf:
   lea rax, [rip + rt_zero_ctor]
   jmp .L816
   .L815:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_110]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L816:
   .L812:
   mov rsp, rbp
@@ -13834,7 +14662,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_tyShape:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov rax, [rdx+16]
-  lea rax, [rip + .Llit_43]
+  lea rax, [rip + .Llit_112]
   jmp .L819
   .L818:
   cmp rbx, 8
@@ -13845,7 +14673,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_tyShape:
   mov rax, [rdx+16]
   mov rax, [rdx+24]
   mov rax, [rdx+32]
-  lea rax, [rip + .Llit_44]
+  lea rax, [rip + .Llit_113]
   jmp .L821
   .L820:
   cmp rbx, 7
@@ -13855,7 +14683,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_tyShape:
   mov rax, [rdx+8]
   mov rax, [rdx+16]
   mov rax, [rdx+24]
-  lea rax, [rip + .Llit_45]
+  lea rax, [rip + .Llit_114]
   jmp .L823
   .L822:
   cmp rbx, 6
@@ -13866,7 +14694,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_tyShape:
   mov rax, [rdx+16]
   mov rax, [rdx+24]
   mov rax, [rdx+32]
-  lea rax, [rip + .Llit_46]
+  lea rax, [rip + .Llit_115]
   jmp .L825
   .L824:
   cmp rbx, 3
@@ -13876,7 +14704,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_tyShape:
   mov rax, [rdx+8]
   mov rax, [rdx+16]
   mov rax, [rdx+24]
-  lea rax, [rip + .Llit_47]
+  lea rax, [rip + .Llit_116]
   jmp .L827
   .L826:
   cmp rbx, 14
@@ -13885,7 +14713,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_tyShape:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov rax, [rdx+16]
-  lea rax, [rip + .Llit_48]
+  lea rax, [rip + .Llit_117]
   jmp .L829
   .L828:
   cmp rbx, 2
@@ -13894,7 +14722,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_tyShape:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov rax, [rdx+16]
-  lea rax, [rip + .Llit_49]
+  lea rax, [rip + .Llit_118]
   jmp .L831
   .L830:
   cmp rbx, 1
@@ -13903,7 +14731,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_tyShape:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov rax, [rdx+16]
-  lea rax, [rip + .Llit_50]
+  lea rax, [rip + .Llit_119]
   jmp .L833
   .L832:
   cmp rbx, 4
@@ -13913,7 +14741,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_tyShape:
   mov rax, [rdx+8]
   mov rax, [rdx+16]
   mov rax, [rdx+24]
-  lea rax, [rip + .Llit_51]
+  lea rax, [rip + .Llit_120]
   jmp .L835
   .L834:
   test rbx, rbx
@@ -13923,7 +14751,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_tyShape:
   mov rax, [rdx+8]
   mov qword ptr [rbp-240], rax
   mov rax, [rdx+16]
-  lea rax, [rip + .Llit_52]
+  lea rax, [rip + .Llit_121]
   mov qword ptr [rbp-256], rax
   mov rax, [rbp-240]
   mov qword ptr [rbp-264], rax
@@ -13935,7 +14763,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_tyShape:
   pop rbx
   jmp rt_str_concat
   .L836:
-  lea rax, [rip + .Llit_53]
+  lea rax, [rip + .Llit_122]
   .L837:
   .L835:
   .L833:
@@ -14043,7 +14871,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_ctorPairTargets:
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-96], rax
-  lea rax, [rip + .Llit_28]
+  lea rax, [rip + .Llit_51]
   mov qword ptr [rbp-104], rax
   mov rdi, [rbp-96]
   mov rsi, rax
@@ -14109,7 +14937,12 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_ctorPairTargets:
   lea rax, [rip + rt_zero_ctor]
   jmp .L849
   .L848:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_123]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L849:
   .L843:
   mov rsp, rbp
@@ -14298,7 +15131,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveGlobal_lam877:
   .L878:
   mov rax, [rbp-16]
   mov qword ptr [rbp-256], rax
-  lea rax, [rip + .Llit_41]
+  lea rax, [rip + .Llit_102]
   mov qword ptr [rbp-264], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-272], rax
@@ -14364,7 +15197,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveGlobal_lam872:
   mov rdi, [rbp-88]
   mov rsi, [rbp-96]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9323
+  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9347
   test rax, rax
   je .L875
   mov rdi, [rbp-32]
@@ -14512,6 +15345,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveGlobal_lam872:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveGlobal
 vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveGlobal:
+  push rbx
+  push r12
   push rbp
   mov rbp, rsp
   sub rsp, 432
@@ -14522,7 +15357,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveGlobal:
   mov qword ptr [rbp-40], rcx
   mov qword ptr [rbp-48], r8
   mov qword ptr [rbp-56], r9
-  mov rax, [rbp+16]
+  mov rax, [rbp+32]
   mov qword ptr [rbp-64], rax
   .L850:
   mov rdi, [rbp-64]
@@ -14554,7 +15389,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveGlobal:
   mov rdi, [rbp-88]
   mov rsi, [rbp-96]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9323
+  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9347
   test rax, rax
   je .L853
   mov rax, [rbp-40]
@@ -14588,8 +15423,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveGlobal:
   mov qword ptr [rbp-168], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-176], rax
-  cmp qword ptr [rbp-176], 1
+  mov r12, rax
+  cmp r12, 1
   jne .L855
   mov rdx, [rbp-168]
   mov rax, [rdx+8]
@@ -14615,9 +15450,11 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveGlobal:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  pop r12
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L855:
-  cmp qword ptr [rbp-176], 0
+  test r12, r12
   jne .L858
   .L855x:
   mov rax, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
@@ -14632,7 +15469,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveGlobal:
   mov rdi, [rbp-224]
   mov rsi, [rbp-232]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9323
+  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9347
   test rax, rax
   je .L860
   mov rdi, [rbp-32]
@@ -14670,6 +15507,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveGlobal:
   mov rcx, rax
   mov rsp, rbp
   pop rbp
+  pop r12
+  pop rbx
   jmp vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveQualified
   .L862:
   mov rdi, [rbp-64]
@@ -14677,8 +15516,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveGlobal:
   mov qword ptr [rbp-312], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-320], rax
-  cmp qword ptr [rbp-320], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L864
   mov rdx, [rbp-312]
   mov rax, [rdx+8]
@@ -14693,7 +15532,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveGlobal:
   mov rax, rdx
   jmp .L865
   .L864:
-  cmp qword ptr [rbp-320], 0
+  test rbx, rbx
   jne .L866
   .L864x:
   mov rdi, [rbp-64]
@@ -14771,25 +15610,37 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveGlobal:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  pop r12
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L871:
   .L869:
   jmp .L867
   .L866:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_124]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-312]
+  call rt_trap_case
   .L867:
   .L865:
   .L863:
   .L861:
   jmp .L859
   .L858:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_124]
+  add rdi, 8
+  mov rsi, r12
+  mov rdx, [rbp-168]
+  call rt_trap_case
   .L859:
   .L856:
   .L854:
   .L852:
   mov rsp, rbp
   pop rbp
+  pop r12
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedExpr_lam892
 vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedExpr_lam892:
@@ -14869,15 +15720,22 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedExpr_lam926:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedExpr_lam903
 vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedExpr_lam903:
+  push rbx
+  push r12
+  push r13
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 624
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-624], 0
   mov qword ptr [rbp-424], 0
+  mov qword ptr [rbp-416], 0
   mov qword ptr [rbp-400], 0
   mov qword ptr [rbp-352], 0
+  mov qword ptr [rbp-344], 0
   mov qword ptr [rbp-120], 0
+  mov qword ptr [rbp-112], 0
   mov qword ptr [rbp-96], 0
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
@@ -14903,8 +15761,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedExpr_lam903:
   mov qword ptr [rbp-104], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-112], rax
-  cmp qword ptr [rbp-112], 1
+  mov r13, rax
+  cmp r13, 1
   jne .L904
   mov rdx, [rbp-104]
   mov rax, [rdx+8]
@@ -14919,7 +15777,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedExpr_lam903:
   mov rax, rdx
   jmp .L905
   .L904:
-  cmp qword ptr [rbp-112], 0
+  test r13, r13
   jne .L906
   mov rax, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov qword ptr [rbp-144], rax
@@ -14933,7 +15791,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedExpr_lam903:
   mov rdi, [rbp-144]
   mov rsi, [rbp-152]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9323
+  call vuna_Base_x46_Container_x46_HashMap_x46_member_x36_s9347
   test rax, rax
   je .L908
   mov rax, [rbp-40]
@@ -15032,8 +15890,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedExpr_lam903:
   mov qword ptr [rbp-336], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-344], rax
-  cmp qword ptr [rbp-344], 0
+  mov r12, rax
+  test r12, r12
   jne .L914
   mov rdx, [rbp-336]
   mov rax, [rdx+8]
@@ -15060,7 +15918,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedExpr_lam903:
   mov rax, rdx
   jmp .L915
   .L914:
-  cmp qword ptr [rbp-344], 1
+  cmp r12, 1
   jne .L916
   mov rdx, [rbp-336]
   mov rax, [rdx+8]
@@ -15073,8 +15931,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedExpr_lam903:
   mov qword ptr [rbp-408], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-416], rax
-  cmp qword ptr [rbp-416], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L918
   mov rdx, [rbp-408]
   mov rax, [rdx+8]
@@ -15089,7 +15947,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedExpr_lam903:
   mov rax, rdx
   jmp .L919
   .L918:
-  cmp qword ptr [rbp-416], 0
+  test rbx, rbx
   jne .L920
   lea rax, [rip + vuna_static_vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_withFallbackSpan_2]
   mov qword ptr [rbp-448], rax
@@ -15138,12 +15996,20 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedExpr_lam903:
   call vuna_Vunac_x46_Base_x46_Diagnostic_x46_onErrDiag
   jmp .L921
   .L920:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_125]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-408]
+  call rt_trap_case
   .L921:
   .L919:
   jmp .L917
   .L916:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_125]
+  add rdi, 8
+  mov rsi, r12
+  mov rdx, [rbp-336]
+  call rt_trap_case
   .L917:
   .L915:
   jmp .L913
@@ -15226,14 +16092,24 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedExpr_lam903:
   .L909:
   jmp .L907
   .L906:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_125]
+  add rdi, 8
+  mov rsi, r13
+  mov rdx, [rbp-104]
+  call rt_trap_case
   .L907:
   .L905:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop r13
+  pop r12
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedExpr
 vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedExpr:
+  push rbx
+  push r12
   push rbp
   mov rbp, rsp
   sub rsp, 352
@@ -15244,9 +16120,9 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedExpr:
   mov qword ptr [rbp-40], rcx
   mov qword ptr [rbp-48], r8
   mov qword ptr [rbp-56], r9
-  mov rax, [rbp+16]
+  mov rax, [rbp+32]
   mov qword ptr [rbp-64], rax
-  mov rax, [rbp+24]
+  mov rax, [rbp+40]
   mov qword ptr [rbp-72], rax
   .L889:
   mov rdi, [rbp-64]
@@ -15254,8 +16130,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedExpr:
   mov qword ptr [rbp-80], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-88], rax
-  cmp qword ptr [rbp-88], 1
+  mov r12, rax
+  cmp r12, 1
   jne .L890
   mov rdx, [rbp-80]
   mov rax, [rdx+8]
@@ -15278,9 +16154,11 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedExpr:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  pop r12
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L890:
-  cmp qword ptr [rbp-88], 0
+  test r12, r12
   jne .L893
   .L890x:
   mov rdi, [rbp-64]
@@ -15288,18 +16166,19 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedExpr:
   mov qword ptr [rbp-128], rax
   mov qword ptr [rbp-136], rax
   mov rdx, rax
-  mov rax, [rdx]
-  mov qword ptr [rbp-144], rax
-  cmp qword ptr [rbp-144], 0
+  mov rbx, [rdx]
+  test rbx, rbx
   jne .L895
-  lea rax, [rip + .Llit_54]
+  lea rax, [rip + .Llit_126]
   mov qword ptr [rbp-152], rax
   mov rdi, rax
   mov rsp, rbp
   pop rbp
+  pop r12
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_icInternal
   .L895:
-  cmp qword ptr [rbp-144], 1
+  cmp rbx, 1
   jne .L897
   .L895x:
   mov rdx, [rbp-136]
@@ -15436,20 +16315,32 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedExpr:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  pop r12
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L900:
   jmp .L898
   .L897:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_125]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-136]
+  call rt_trap_case
   .L898:
   .L896:
   jmp .L894
   .L893:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_125]
+  add rdi, 8
+  mov rsi, r12
+  mov rdx, [rbp-80]
+  call rt_trap_case
   .L894:
   .L891:
   mov rsp, rbp
   pop rbp
+  pop r12
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDoBindTry
 vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDoBindTry:
@@ -15635,7 +16526,12 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDoBindTry:
   mov qword ptr [rbp-72], rax
   jmp .L927
   .L936:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_127]
+  add rdi, 8
+  mov rsi, [rbp-280]
+  mov rdx, [rbp-272]
+  mov qword ptr [rbp-272], 0
+  call rt_trap_case
   .L937:
   .L935:
   .L931:
@@ -15647,7 +16543,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDoBindTry:
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
   mov qword ptr [rbp-320], rax
-  lea rax, [rip + .Llit_39]
+  lea rax, [rip + .Llit_96]
   mov qword ptr [rbp-328], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -15660,7 +16556,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDoBindTry:
   mov rax, rdx
   mov qword ptr [rbp-336], 0
   mov qword ptr [rbp-344], rax
-  lea rax, [rip + .Llit_39]
+  lea rax, [rip + .Llit_96]
   mov qword ptr [rbp-352], rax
   mov rdi, [rbp-320]
   mov qword ptr [rbp-320], 0
@@ -15671,7 +16567,12 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDoBindTry:
   pop rbp
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Resolve_x46_rnAt1
   .L938:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_127]
+  add rdi, 8
+  mov rsi, [rbp-88]
+  mov rdx, [rbp-80]
+  mov qword ptr [rbp-80], 0
+  call rt_trap_case
   .L939:
   .L929:
   mov rsp, rbp
@@ -15723,6 +16624,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDoBind:
   jmp vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDoBindTry
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_typeProjectionBase
 vuna_Vunac_x46_Loader_x46_Resolve_x46_typeProjectionBase:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -15733,7 +16636,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_typeProjectionBase:
   mov qword ptr [rbp-40], rcx
   mov qword ptr [rbp-48], r8
   mov qword ptr [rbp-56], r9
-  mov rax, [rbp+16]
+  mov rax, [rbp+32]
   mov qword ptr [rbp-64], rax
   .L941:
   mov rax, [rbp-16]
@@ -15763,14 +16666,14 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_typeProjectionBase:
   mov qword ptr [rbp-128], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-136], rax
-  cmp qword ptr [rbp-136], 0
+  mov rbx, rax
+  test rbx, rbx
   jne .L942
   mov rdx, [rbp-128]
   mov rax, [rdx+8]
   jmp .L943
   .L942:
-  cmp qword ptr [rbp-136], 1
+  cmp rbx, 1
   jne .L944
   .L942x:
   mov rdx, [rbp-128]
@@ -15778,14 +16681,24 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_typeProjectionBase:
   mov rax, [rbp-64]
   jmp .L945
   .L944:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_128]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-128]
+  call rt_trap_case
   .L945:
   .L943:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedTypeExpr
 vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedTypeExpr:
+  push rbx
+  push r12
+  push r13
+  push r14
   push rbp
   mov rbp, rsp
   sub rsp, 496
@@ -15796,27 +16709,30 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedTypeExpr:
   mov qword ptr [rbp-40], rcx
   mov qword ptr [rbp-48], r8
   mov qword ptr [rbp-56], r9
-  mov rax, [rbp+16]
+  mov rax, [rbp+48]
   mov qword ptr [rbp-64], rax
-  mov rax, [rbp+24]
+  mov rax, [rbp+56]
   mov qword ptr [rbp-72], rax
   .L946:
   mov rdi, [rbp-64]
   call vuna_Vunac_x46_Base_x46_Loc_x46_splitOnDot
   mov qword ptr [rbp-80], rax
   mov rdx, rax
-  mov rax, [rdx]
-  mov qword ptr [rbp-88], rax
-  cmp qword ptr [rbp-88], 0
+  mov r14, [rdx]
+  test r14, r14
   jne .L947
-  lea rax, [rip + .Llit_54]
+  lea rax, [rip + .Llit_126]
   mov qword ptr [rbp-96], rax
   mov rdi, rax
   mov rsp, rbp
   pop rbp
+  pop r14
+  pop r13
+  pop r12
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_icInternal
   .L947:
-  cmp qword ptr [rbp-88], 1
+  cmp r14, 1
   jne .L949
   .L947x:
   mov rdx, [rbp-80]
@@ -15874,8 +16790,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedTypeExpr:
   mov qword ptr [rbp-184], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-192], rax
-  cmp qword ptr [rbp-192], 1
+  mov r13, rax
+  cmp r13, 1
   jne .L955
   mov rdx, [rbp-184]
   mov rax, [rdx+8]
@@ -15890,7 +16806,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedTypeExpr:
   mov rax, rdx
   jmp .L956
   .L955:
-  cmp qword ptr [rbp-192], 0
+  test r13, r13
   jne .L957
   .L955x:
   mov rax, [rbp-16]
@@ -15948,7 +16864,11 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedTypeExpr:
   mov rax, rdx
   jmp .L958
   .L957:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_129]
+  add rdi, 8
+  mov rsi, r13
+  mov rdx, [rbp-184]
+  call rt_trap_case
   .L958:
   .L956:
   jmp .L954
@@ -15963,8 +16883,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedTypeExpr:
   mov qword ptr [rbp-344], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-352], rax
-  cmp qword ptr [rbp-352], 0
+  mov r12, rax
+  test r12, r12
   jne .L959
   mov rdx, [rbp-344]
   mov rax, [rdx+8]
@@ -15990,7 +16910,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedTypeExpr:
   mov rax, rdx
   jmp .L960
   .L959:
-  cmp qword ptr [rbp-352], 1
+  cmp r12, 1
   jne .L961
   .L959x:
   mov rdx, [rbp-344]
@@ -16005,8 +16925,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedTypeExpr:
   mov qword ptr [rbp-416], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-424], rax
-  cmp qword ptr [rbp-424], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L963
   mov rdx, [rbp-416]
   mov rax, [rdx+8]
@@ -16021,7 +16941,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedTypeExpr:
   mov rax, rdx
   jmp .L964
   .L963:
-  cmp qword ptr [rbp-424], 0
+  test rbx, rbx
   jne .L965
   .L963x:
   lea rax, [rip + vuna_static_vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_withFallbackSpan_2]
@@ -16064,25 +16984,45 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDottedTypeExpr:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  pop r14
+  pop r13
+  pop r12
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_onErrDiag
   .L965:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_129]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-416]
+  call rt_trap_case
   .L966:
   .L964:
   jmp .L962
   .L961:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_129]
+  add rdi, 8
+  mov rsi, r12
+  mov rdx, [rbp-344]
+  call rt_trap_case
   .L962:
   .L960:
   .L954:
   .L952:
   jmp .L950
   .L949:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_129]
+  add rdi, 8
+  mov rsi, r14
+  mov rdx, [rbp-80]
+  call rt_trap_case
   .L950:
   .L948:
   mov rsp, rbp
   pop rbp
+  pop r14
+  pop r13
+  pop r12
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveTypeExprScoped
 vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveTypeExprScoped:
@@ -16109,7 +17049,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveTypeExprScoped:
   test rbx, rbx
   jg .L970
   .L969x:
-  lea rax, [rip + .Llit_37]
+  lea rax, [rip + .Llit_90]
   mov qword ptr [rbp-80], rax
   mov rdi, rax
   mov rsp, rbp
@@ -16194,7 +17134,12 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveTypeExprScoped:
   pop rbx
   jmp vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveTypeExprScopedRaw
   .L974:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_130]
+  add rdi, 8
+  mov rsi, [rbp-96]
+  mov rdx, [rbp-88]
+  mov qword ptr [rbp-88], 0
+  call rt_trap_case
   .L975:
   .L973:
   .L971:
@@ -16467,7 +17412,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveTypeExprScopedRaw:
   test r12, r12
   jg .L977
   .L976x:
-  lea rax, [rip + .Llit_37]
+  lea rax, [rip + .Llit_90]
   mov qword ptr [rbp-80], rax
   mov rdi, rax
   mov rsp, rbp
@@ -16803,7 +17748,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveTypeExprScopedRaw:
   call vuna_Vunac_x46_Frontend_x46_Reserved_x46_isMacroSyntaxName
   test rax, rax
   je .L995
-  lea rax, [rip + .Llit_55]
+  lea rax, [rip + .Llit_132]
   mov qword ptr [rbp-544], rax
   mov rax, [rbp-472]
   mov qword ptr [rbp-472], 0
@@ -17415,6 +18360,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveTypeApp:
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveConstraintExprScoped
 vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveConstraintExprScoped:
+  push rbx
+  push r12
   push rbp
   mov rbp, rsp
   sub rsp, 320
@@ -17425,7 +18372,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveConstraintExprScoped:
   mov qword ptr [rbp-40], rcx
   mov qword ptr [rbp-48], r8
   mov qword ptr [rbp-56], r9
-  mov rax, [rbp+16]
+  mov rax, [rbp+32]
   mov qword ptr [rbp-64], rax
   .L1016:
   mov rdi, [rbp-64]
@@ -17433,8 +18380,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveConstraintExprScoped:
   mov qword ptr [rbp-72], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-80], rax
-  cmp qword ptr [rbp-80], 1
+  mov r12, rax
+  cmp r12, 1
   jne .L1017
   mov rdx, [rbp-72]
   mov rax, [rdx+8]
@@ -17449,8 +18396,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveConstraintExprScoped:
   mov qword ptr [rbp-96], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-104], rax
-  cmp qword ptr [rbp-104], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L1019
   mov rdx, [rbp-96]
   mov rax, [rdx+8]
@@ -17499,9 +18446,11 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveConstraintExprScoped:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  pop r12
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_onErrDiag
   .L1019:
-  cmp qword ptr [rbp-104], 0
+  test rbx, rbx
   jne .L1023
   .L1019x:
   mov rdx, [rbp-96]
@@ -17523,9 +18472,9 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveConstraintExprScoped:
   mov rax, [rbp-64]
   mov qword ptr [rbp-248], rax
   mov rax, [rbp-240]
-  mov qword ptr [rbp+16], rax
+  mov qword ptr [rbp+32], rax
   mov rax, [rbp-248]
-  mov qword ptr [rbp+24], rax
+  mov qword ptr [rbp+40], rax
   mov rdi, [rbp-192]
   mov rsi, [rbp-200]
   mov rdx, [rbp-208]
@@ -17534,14 +18483,20 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveConstraintExprScoped:
   mov r9, [rbp-232]
   mov rsp, rbp
   pop rbp
+  pop r12
+  pop rbx
   jmp vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveTypeExprScoped
   .L1023:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_133]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-96]
+  call rt_trap_case
   .L1024:
   .L1020:
   jmp .L1018
   .L1017:
-  cmp qword ptr [rbp-80], 0
+  test r12, r12
   jne .L1025
   .L1017x:
   mov rax, [rip + rt_caf_Vunac_x46_Loader_x46_Resolve_x46_resolveFuelBound]
@@ -17561,9 +18516,9 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveConstraintExprScoped:
   mov rax, [rbp-64]
   mov qword ptr [rbp-312], rax
   mov rax, [rbp-304]
-  mov qword ptr [rbp+16], rax
+  mov qword ptr [rbp+32], rax
   mov rax, [rbp-312]
-  mov qword ptr [rbp+24], rax
+  mov qword ptr [rbp+40], rax
   mov rdi, [rbp-256]
   mov rsi, [rbp-264]
   mov rdx, [rbp-272]
@@ -17572,13 +18527,21 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveConstraintExprScoped:
   mov r9, [rbp-296]
   mov rsp, rbp
   pop rbp
+  pop r12
+  pop rbx
   jmp vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveTypeExprScoped
   .L1025:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_133]
+  add rdi, 8
+  mov rsi, r12
+  mov rdx, [rbp-72]
+  call rt_trap_case
   .L1026:
   .L1018:
   mov rsp, rbp
   pop rbp
+  pop r12
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveBindingSig_lam1031
 vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveBindingSig_lam1031:
@@ -17761,6 +18724,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveBindingSig_lam1030:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveBindingSig
 vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveBindingSig:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 208
@@ -17771,17 +18736,17 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveBindingSig:
   mov qword ptr [rbp-40], rcx
   mov qword ptr [rbp-48], r8
   mov qword ptr [rbp-56], r9
-  mov rax, [rbp+16]
+  mov rax, [rbp+32]
   mov qword ptr [rbp-64], rax
-  mov rax, [rbp+24]
+  mov rax, [rbp+40]
   mov qword ptr [rbp-72], rax
   .L1027:
   mov rax, [rbp-72]
   mov qword ptr [rbp-80], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-88], rax
-  cmp qword ptr [rbp-88], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L1028
   mov rdx, [rbp-80]
   mov rax, [rdx+8]
@@ -17850,9 +18815,11 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveBindingSig:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L1028:
-  cmp qword ptr [rbp-88], 0
+  test rbx, rbx
   jne .L1033
   .L1028x:
   lea rax, [rip + rt_zero_ctor]
@@ -17867,11 +18834,17 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveBindingSig:
   mov rax, rdx
   jmp .L1034
   .L1033:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_134]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-80]
+  call rt_trap_case
   .L1034:
   .L1029:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveBindingValue_lam1038
 vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveBindingValue_lam1038:
@@ -18003,20 +18976,23 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveBindingValue_lam1042:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveBindingValue
 vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveBindingValue:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 224
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-208], 0
+  mov qword ptr [rbp-88], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   mov qword ptr [rbp-40], rcx
   mov qword ptr [rbp-48], r8
   mov qword ptr [rbp-56], r9
-  mov rax, [rbp+16]
+  mov rax, [rbp+32]
   mov qword ptr [rbp-64], rax
-  mov rax, [rbp+24]
+  mov rax, [rbp+40]
   mov qword ptr [rbp-72], rax
   .L1035:
   mov rax, [rbp-72]
@@ -18024,8 +19000,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveBindingValue:
   mov qword ptr [rbp-80], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-88], rax
-  cmp qword ptr [rbp-88], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L1036
   mov rdx, [rbp-80]
   mov qword ptr [rbp-80], 0
@@ -18083,9 +19059,11 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveBindingValue:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L1036:
-  cmp qword ptr [rbp-88], 0
+  test rbx, rbx
   jne .L1040
   .L1036x:
   mov rdx, [rbp-80]
@@ -18140,13 +19118,22 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveBindingValue:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L1040:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_135]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-80]
+  mov qword ptr [rbp-80], 0
+  call rt_trap_case
   .L1041:
   .L1037:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveLocalClause_lam1047
 vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveLocalClause_lam1047:
@@ -18343,7 +19330,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveLocalClause:
   test rbx, rbx
   jg .L1044
   .L1043x:
-  lea rax, [rip + .Llit_37]
+  lea rax, [rip + .Llit_90]
   mov qword ptr [rbp-80], rax
   mov rdi, rax
   mov rsp, rbp
@@ -18460,7 +19447,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveLet:
   test rbx, rbx
   jg .L1049
   .L1048x:
-  lea rax, [rip + .Llit_37]
+  lea rax, [rip + .Llit_90]
   mov qword ptr [rbp-96], rax
   mov rdi, rax
   mov rsp, rbp
@@ -19083,7 +20070,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveLetSeq_lam1061:
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveLetSeq
 vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveLetSeq:
   push rbx
-  sub rsp, 8
+  push r12
   push rbp
   mov rbp, rsp
   sub rsp, 304
@@ -19091,6 +20078,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveLetSeq:
   mov qword ptr [rbp-304], 0
   mov qword ptr [rbp-272], 0
   mov qword ptr [rbp-168], 0
+  mov qword ptr [rbp-104], 0
   mov qword ptr [rbp-16], 0
   mov rbx, rdi
   mov qword ptr [rbp-24], rsi
@@ -19108,12 +20096,12 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveLetSeq:
   test rbx, rbx
   jg .L1054
   .L1053x:
-  lea rax, [rip + .Llit_37]
+  lea rax, [rip + .Llit_90]
   mov qword ptr [rbp-88], rax
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_icFuel
   .L1054:
@@ -19121,9 +20109,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveLetSeq:
   mov qword ptr [rbp-72], 0
   mov qword ptr [rbp-96], rax
   mov rdx, rax
-  mov rax, [rdx]
-  mov qword ptr [rbp-104], rax
-  cmp qword ptr [rbp-104], 0
+  mov r12, [rdx]
+  test r12, r12
   jne .L1056
   mov rax, rbx
   sub rax, 1
@@ -19173,11 +20160,11 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveLetSeq:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L1056:
-  cmp qword ptr [rbp-104], 1
+  cmp r12, 1
   jne .L1059
   .L1056x:
   mov rdx, [rbp-96]
@@ -19270,17 +20257,22 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveLetSeq:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L1059:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_137]
+  add rdi, 8
+  mov rsi, r12
+  mov rdx, [rbp-96]
+  mov qword ptr [rbp-96], 0
+  call rt_trap_case
   .L1060:
   .L1057:
   .L1055:
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveRecLet_lam1071
@@ -19411,7 +20403,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveRecLet_lam1070:
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveRecLet
 vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveRecLet:
   push rbx
-  sub rsp, 8
+  push r12
   push rbp
   mov rbp, rsp
   sub rsp, 272
@@ -19420,9 +20412,10 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveRecLet:
   mov qword ptr [rbp-248], 0
   mov qword ptr [rbp-216], 0
   mov qword ptr [rbp-120], 0
+  mov qword ptr [rbp-112], 0
   mov qword ptr [rbp-96], 0
   mov qword ptr [rbp-16], 0
-  mov rbx, rdi
+  mov r12, rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   mov qword ptr [rbp-40], rcx
@@ -19435,15 +20428,15 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveRecLet:
   mov rax, [rbp+48]
   mov qword ptr [rbp-80], rax
   .L1065:
-  test rbx, rbx
+  test r12, r12
   jg .L1066
   .L1065x:
-  lea rax, [rip + .Llit_37]
+  lea rax, [rip + .Llit_90]
   mov qword ptr [rbp-88], rax
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_icFuel
   .L1066:
@@ -19458,8 +20451,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveRecLet:
   mov qword ptr [rbp-104], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-112], rax
-  cmp qword ptr [rbp-112], 0
+  mov rbx, rax
+  test rbx, rbx
   jne .L1068
   mov rdx, [rbp-104]
   mov qword ptr [rbp-104], 0
@@ -19477,7 +20470,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveRecLet:
   mov qword ptr [rbp-64], 0
   call vuna_Base_x46_Data_x46_List_x46_append
   mov qword ptr [rbp-152], rax
-  mov rax, rbx
+  mov rax, r12
   sub rax, 1
   mov qword ptr [rbp-160], rax
   mov rax, [rbp-24]
@@ -19524,7 +20517,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveRecLet:
   mov rdx, [rbp-232]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
-  mov qword ptr [rdx+16], rbx
+  mov qword ptr [rdx+16], r12
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov qword ptr [rdx+24], rax
@@ -19554,11 +20547,11 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveRecLet:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L1068:
-  cmp qword ptr [rbp-112], 1
+  cmp rbx, 1
   jne .L1072
   .L1068x:
   mov rdx, [rbp-104]
@@ -19577,13 +20570,18 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveRecLet:
   mov qword ptr [rbp-264], 0
   jmp .L1073
   .L1072:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_138]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-104]
+  mov qword ptr [rbp-104], 0
+  call rt_trap_case
   .L1073:
   .L1069:
   .L1067:
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveRecValues_lam1081
@@ -19888,13 +20886,14 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveRecValues_lam1079:
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveRecValues
 vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveRecValues:
   push rbx
-  sub rsp, 8
+  push r12
   push rbp
   mov rbp, rsp
   sub rsp, 240
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-240], 0
   mov qword ptr [rbp-184], 0
+  mov qword ptr [rbp-88], 0
   mov qword ptr [rbp-16], 0
   mov rbx, rdi
   mov qword ptr [rbp-24], rsi
@@ -19912,8 +20911,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveRecValues:
   mov qword ptr [rbp-80], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-88], rax
-  cmp qword ptr [rbp-88], 1
+  mov r12, rax
+  cmp r12, 1
   jne .L1075
   mov rdx, [rbp-80]
   mov rax, [rdx+8]
@@ -19923,12 +20922,12 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveRecValues:
   mov qword ptr [rbp-104], rax
   test rbx, rbx
   jg .L1077
-  lea rax, [rip + .Llit_37]
+  lea rax, [rip + .Llit_90]
   mov qword ptr [rbp-112], rax
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_icFuel
   .L1077:
@@ -20014,21 +21013,21 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveRecValues:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L1075:
-  cmp qword ptr [rbp-88], 0
+  test r12, r12
   jne .L1082
   .L1075x:
   test rbx, rbx
   jg .L1084
-  lea rax, [rip + .Llit_37]
+  lea rax, [rip + .Llit_90]
   mov qword ptr [rbp-216], rax
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_icFuel
   .L1084:
@@ -20046,12 +21045,17 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveRecValues:
   .L1085:
   jmp .L1083
   .L1082:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_139]
+  add rdi, 8
+  mov rsi, r12
+  mov rdx, [rbp-80]
+  mov qword ptr [rbp-80], 0
+  call rt_trap_case
   .L1083:
   .L1076:
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveExpr
@@ -20079,7 +21083,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveExpr:
   test rbx, rbx
   jg .L1087
   .L1086x:
-  lea rax, [rip + .Llit_37]
+  lea rax, [rip + .Llit_90]
   mov qword ptr [rbp-80], rax
   mov rdi, rax
   mov rsp, rbp
@@ -20164,7 +21168,12 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveExpr:
   pop rbx
   jmp vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveExprRaw
   .L1091:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_140]
+  add rdi, 8
+  mov rsi, [rbp-96]
+  mov rdx, [rbp-88]
+  mov qword ptr [rbp-88], 0
+  call rt_trap_case
   .L1092:
   .L1090:
   .L1088:
@@ -20694,7 +21703,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveExprRaw:
   test r12, r12
   jg .L1094
   .L1093x:
-  lea rax, [rip + .Llit_37]
+  lea rax, [rip + .Llit_90]
   mov qword ptr [rbp-80], rax
   mov rdi, rax
   mov rsp, rbp
@@ -20752,7 +21761,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveExprRaw:
   mov qword ptr [rbp-152], 0
   jmp .L1099
   .L1098:
-  lea rax, [rip + .Llit_56]
+  lea rax, [rip + .Llit_142]
   mov qword ptr [rbp-160], rax
   mov rax, [rbp-104]
   mov qword ptr [rbp-168], rax
@@ -20827,7 +21836,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveExprRaw:
   call vuna_Vunac_x46_Frontend_x46_Reserved_x46_isMacroSyntaxName
   test rax, rax
   je .L1106
-  lea rax, [rip + .Llit_55]
+  lea rax, [rip + .Llit_132]
   mov qword ptr [rbp-232], rax
   mov rax, [rbp-104]
   mov qword ptr [rbp-104], 0
@@ -21400,7 +22409,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveExprRaw:
   .L1135:
   mov qword ptr [rbp-888], rax
   mov rdi, [rbp-824]
-  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9302
+  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9326
   mov qword ptr [rbp-896], rax
   mov rdi, [rbp-888]
   mov qword ptr [rbp-888], 0
@@ -22504,7 +23513,12 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveExprRaw:
   add rsp, 32
   jmp .L1177
   .L1176:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_141]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-88]
+  mov qword ptr [rbp-88], 0
+  call rt_trap_case
   .L1177:
   .L1173:
   .L1165:
@@ -22693,13 +23707,14 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDo_lam1188:
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDo
 vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDo:
   push rbx
-  sub rsp, 8
+  push r12
   push rbp
   mov rbp, rsp
   sub rsp, 416
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-160], 0
   mov qword ptr [rbp-152], 0
+  mov qword ptr [rbp-104], 0
   mov qword ptr [rbp-16], 0
   mov rbx, rdi
   mov qword ptr [rbp-24], rsi
@@ -22717,12 +23732,12 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDo:
   test rbx, rbx
   jg .L1179
   .L1178x:
-  lea rax, [rip + .Llit_37]
+  lea rax, [rip + .Llit_90]
   mov qword ptr [rbp-88], rax
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_icFuel
   .L1179:
@@ -22730,8 +23745,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDo:
   mov qword ptr [rbp-96], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-104], rax
-  cmp qword ptr [rbp-104], 1
+  mov r12, rax
+  cmp r12, 1
   jne .L1181
   mov rdx, [rbp-96]
   mov rax, [rdx+8]
@@ -22801,7 +23816,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDo:
   mov r9, [rbp-216]
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   jmp vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveExpr
   .L1185:
@@ -22881,7 +23896,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDo:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L1183:
@@ -22961,13 +23976,13 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDo:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L1184:
   jmp .L1182
   .L1181:
-  cmp qword ptr [rbp-104], 0
+  test r12, r12
   jne .L1189
   .L1181x:
   mov rax, [rbp-80]
@@ -22985,17 +24000,22 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDo:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_LexParse_x46_psErr0At
   .L1189:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_143]
+  add rdi, 8
+  mov rsi, r12
+  mov rdx, [rbp-96]
+  mov qword ptr [rbp-96], 0
+  call rt_trap_case
   .L1190:
   .L1182:
   .L1180:
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDoChain_lam1201
@@ -23052,7 +24072,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDoChain_lam1201:
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov qword ptr [rbp-112], rax
-  lea rax, [rip + .Llit_33]
+  lea rax, [rip + .Llit_80]
   mov qword ptr [rbp-120], rax
   mov rax, [rip + rt_caf_Vunac_x46_Base_x46_Loc_x46_spanEmpty]
   mov qword ptr [rbp-128], rax
@@ -24381,7 +25401,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDoChain_lam1218:
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov qword ptr [rbp-112], rax
-  lea rax, [rip + .Llit_33]
+  lea rax, [rip + .Llit_80]
   mov qword ptr [rbp-120], rax
   mov rax, [rip + rt_caf_Vunac_x46_Base_x46_Loc_x46_spanEmpty]
   mov qword ptr [rbp-128], rax
@@ -24627,6 +25647,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDoChain_lam1217:
 vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDoChain:
   push rbx
   push r12
+  push r13
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 784
@@ -24639,6 +25661,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDoChain:
   mov qword ptr [rbp-256], 0
   mov qword ptr [rbp-192], 0
   mov qword ptr [rbp-144], 0
+  mov qword ptr [rbp-112], 0
   mov qword ptr [rbp-16], 0
   mov rbx, rdi
   mov qword ptr [rbp-24], rsi
@@ -24646,23 +25669,25 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDoChain:
   mov qword ptr [rbp-40], rcx
   mov qword ptr [rbp-48], r8
   mov qword ptr [rbp-56], r9
-  mov rax, [rbp+32]
-  mov qword ptr [rbp-64], rax
-  mov rax, [rbp+40]
-  mov qword ptr [rbp-72], rax
   mov rax, [rbp+48]
-  mov qword ptr [rbp-80], rax
+  mov qword ptr [rbp-64], rax
   mov rax, [rbp+56]
+  mov qword ptr [rbp-72], rax
+  mov rax, [rbp+64]
+  mov qword ptr [rbp-80], rax
+  mov rax, [rbp+72]
   mov qword ptr [rbp-88], rax
   .L1191:
   test rbx, rbx
   jg .L1192
   .L1191x:
-  lea rax, [rip + .Llit_37]
+  lea rax, [rip + .Llit_90]
   mov qword ptr [rbp-96], rax
   mov rdi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop r13
   pop r12
   pop rbx
   jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_icFuel
@@ -24672,8 +25697,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDoChain:
   mov qword ptr [rbp-104], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-112], rax
-  cmp qword ptr [rbp-112], 1
+  mov r13, rax
+  cmp r13, 1
   jne .L1194
   mov rdx, [rbp-104]
   mov rax, [rdx+8]
@@ -24790,6 +25815,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDoChain:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop r13
   pop r12
   pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
@@ -24890,6 +25917,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDoChain:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop r13
   pop r12
   pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
@@ -24976,6 +26005,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDoChain:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop r13
   pop r12
   pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
@@ -25072,6 +26103,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDoChain:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop r13
   pop r12
   pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
@@ -25116,10 +26149,10 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDoChain:
   mov qword ptr [rbp-664], rax
   mov rax, [rbp-656]
   mov qword ptr [rbp-656], 0
-  mov qword ptr [rbp+32], rax
+  mov qword ptr [rbp+48], rax
   mov rax, [rbp-664]
   mov qword ptr [rbp-664], 0
-  mov qword ptr [rbp+40], rax
+  mov qword ptr [rbp+56], rax
   mov rdi, [rbp-608]
   mov rsi, [rbp-616]
   mov qword ptr [rbp-616], 0
@@ -25132,6 +26165,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDoChain:
   mov r9, [rbp-648]
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop r13
   pop r12
   pop rbx
   jmp vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveExpr
@@ -25219,17 +26254,24 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDoChain:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop r13
   pop r12
   pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L1213:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_144]
+  add rdi, 8
+  mov rsi, r12
+  mov rdx, [rbp-136]
+  mov qword ptr [rbp-136], 0
+  call rt_trap_case
   .L1214:
   .L1210:
   .L1197:
   jmp .L1195
   .L1194:
-  cmp qword ptr [rbp-112], 0
+  test r13, r13
   jne .L1219
   .L1194x:
   mov rax, [rbp-88]
@@ -25247,16 +26289,25 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDoChain:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop r13
   pop r12
   pop rbx
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_LexParse_x46_psErr0At
   .L1219:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_144]
+  add rdi, 8
+  mov rsi, r13
+  mov rdx, [rbp-104]
+  mov qword ptr [rbp-104], 0
+  call rt_trap_case
   .L1220:
   .L1195:
   .L1193:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop r13
   pop r12
   pop rbx
   ret
@@ -25719,15 +26770,16 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDoLet_lam1228:
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDoLet
 vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDoLet:
   push rbx
-  sub rsp, 8
+  push r12
   push rbp
   mov rbp, rsp
   sub rsp, 256
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-256], 0
   mov qword ptr [rbp-224], 0
+  mov qword ptr [rbp-96], 0
   mov qword ptr [rbp-16], 0
-  mov rbx, rdi
+  mov r12, rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   mov qword ptr [rbp-40], rcx
@@ -25738,15 +26790,15 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDoLet:
   mov rax, [rbp+40]
   mov qword ptr [rbp-72], rax
   .L1221:
-  test rbx, rbx
+  test r12, r12
   jg .L1222
   .L1221x:
-  lea rax, [rip + .Llit_37]
+  lea rax, [rip + .Llit_90]
   mov qword ptr [rbp-80], rax
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_icFuel
   .L1222:
@@ -25754,9 +26806,8 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDoLet:
   mov qword ptr [rbp-72], 0
   mov qword ptr [rbp-88], rax
   mov rdx, rax
-  mov rax, [rdx]
-  mov qword ptr [rbp-96], rax
-  cmp qword ptr [rbp-96], 0
+  mov rbx, [rdx]
+  test rbx, rbx
   jne .L1224
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-104], rax
@@ -25787,7 +26838,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDoLet:
   mov qword ptr [rbp-136], 0
   jmp .L1225
   .L1224:
-  cmp qword ptr [rbp-96], 1
+  cmp rbx, 1
   jne .L1226
   .L1224x:
   mov rdx, [rbp-88]
@@ -25796,7 +26847,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDoLet:
   mov qword ptr [rbp-88], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-152], rax
-  mov rax, rbx
+  mov rax, r12
   sub rax, 1
   mov qword ptr [rbp-160], rax
   mov rax, [rbp-24]
@@ -25845,7 +26896,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDoLet:
   mov rdx, [rbp-240]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
-  mov qword ptr [rdx+16], rbx
+  mov qword ptr [rdx+16], r12
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov qword ptr [rdx+24], rax
@@ -25878,17 +26929,22 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDoLet:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L1226:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_145]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-88]
+  mov qword ptr [rbp-88], 0
+  call rt_trap_case
   .L1227:
   .L1225:
   .L1223:
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveConstraintExpr
@@ -26779,7 +27835,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveInstanceMethod_lam1260:
   mov rax, [rbp-16]
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-32]
-  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9302
+  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9326
   mov qword ptr [rbp-56], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-64], rax
@@ -27441,7 +28497,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveInstanceMethod:
   pop rbp
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L1261:
-  lea rax, [rip + .Llit_57]
+  lea rax, [rip + .Llit_150]
   mov qword ptr [rbp-256], rax
   mov rdi, rax
   mov rsp, rbp
@@ -29415,7 +30471,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDecl_lam1338:
   mov rax, [rbp-24]
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-32]
-  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9302
+  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9326
   mov qword ptr [rbp-56], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-64], rax
@@ -30374,7 +31430,11 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDecl:
   pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L1330:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_151]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-64]
+  call rt_trap_case
   .L1331:
   .L1325:
   .L1317:
@@ -30435,7 +31495,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDeclWithImplicitScopes_lam1348:
   mov rax, [rbp-24]
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-32]
-  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9302
+  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9326
   mov qword ptr [rbp-56], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-64], rax
@@ -30811,9 +31871,9 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_implicitBinderDomainNames:
   mov qword ptr [rbp-16], rax
   mov rax, [rip + rt_caf_Vunac_x46_Base_x46_Intrinsics_x46_strTypeName]
   mov qword ptr [rbp-24], rax
-  lea rax, [rip + .Llit_0]
+  lea rax, [rip + .Llit_1]
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + .Llit_58]
+  lea rax, [rip + .Llit_153]
   mov qword ptr [rbp-40], rax
   mov rax, [rip + rt_caf_Vunac_x46_Base_x46_Intrinsics_x46_effRowFamilyName]
   mov qword ptr [rbp-48], rax
@@ -30933,7 +31993,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_leadingImplicitNames:
   je .L1355
   mov rax, [rbp-40]
   mov qword ptr [rbp-88], rax
-  lea rax, [rip + .Llit_33]
+  lea rax, [rip + .Llit_80]
   mov qword ptr [rbp-96], rax
   mov rdi, [rbp-88]
   mov rsi, rax
@@ -31110,7 +32170,12 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_implicitScopeTable:
   lea rax, [rip + rt_zero_ctor]
   jmp .L1369
   .L1368:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_156]
+  add rdi, 8
+  mov rsi, [rbp-32]
+  mov rdx, [rbp-24]
+  mov qword ptr [rbp-24], 0
+  call rt_trap_case
   .L1369:
   .L1363:
   mov rsp, rbp
@@ -31236,7 +32301,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveEntry:
   .L1373:
   mov rax, [rbp-24]
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + .Llit_59]
+  lea rax, [rip + .Llit_157]
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-80], rax

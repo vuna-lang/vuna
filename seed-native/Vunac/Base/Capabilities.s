@@ -4,9 +4,12 @@
 .Lnat_max:
 .quad 0x7fffffffffffffff
 .Llit_0:
+  .quad 46
+  .ascii "Vunac.Base.Capabilities.rowCapabilityWarnings\000"
+.Llit_1:
   .quad 4
   .ascii "wasm"
-.Llit_1:
+.Llit_2:
   .quad 6
   .ascii "native"
 .section .text
@@ -17,9 +20,6 @@ vuna_Vunac_x46_Base_x46_Capabilities_x46_rowCapabilityWarnings:
   sub rsp, 208
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-208], 0
-  mov qword ptr [rbp-168], 0
-  mov qword ptr [rbp-152], 0
-  mov qword ptr [rbp-104], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .L0:
@@ -38,7 +38,7 @@ vuna_Vunac_x46_Base_x46_Capabilities_x46_rowCapabilityWarnings:
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-48]
-  mov rsi, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9307]
+  mov rsi, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9331]
   call vuna_Vunac_x46_Base_x46_Intrinsics_x46_builtinKindOfTagRest
   mov qword ptr [rbp-64], rax
   mov rdx, rax
@@ -52,7 +52,7 @@ vuna_Vunac_x46_Base_x46_Capabilities_x46_rowCapabilityWarnings:
   mov qword ptr [rbp-80], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-88], rax
-  lea rax, [rip + .Llit_0]
+  lea rax, [rip + .Llit_1]
   mov qword ptr [rbp-96], rax
   mov rdi, [rbp-88]
   mov rsi, rax
@@ -61,6 +61,7 @@ vuna_Vunac_x46_Base_x46_Capabilities_x46_rowCapabilityWarnings:
   je .L5
   mov rax, [rbp-80]
   mov qword ptr [rbp-80], 0
+  mov qword ptr [rbp-104], rax
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-112], rax
@@ -113,7 +114,12 @@ vuna_Vunac_x46_Base_x46_Capabilities_x46_rowCapabilityWarnings:
   lea rax, [rip + rt_zero_ctor]
   jmp .L20
   .L19:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_0]
+  add rdi, 8
+  mov rsi, [rbp-112]
+  mov rdx, [rbp-104]
+  mov qword ptr [rbp-104], 0
+  call rt_trap_case
   .L20:
   .L18:
   .L16:
@@ -125,7 +131,7 @@ vuna_Vunac_x46_Base_x46_Capabilities_x46_rowCapabilityWarnings:
   .L5:
   mov rax, [rbp-16]
   mov qword ptr [rbp-136], rax
-  lea rax, [rip + .Llit_1]
+  lea rax, [rip + .Llit_2]
   mov qword ptr [rbp-144], rax
   mov rdi, [rbp-136]
   mov rsi, rax
@@ -134,6 +140,7 @@ vuna_Vunac_x46_Base_x46_Capabilities_x46_rowCapabilityWarnings:
   je .L21
   mov rax, [rbp-80]
   mov qword ptr [rbp-80], 0
+  mov qword ptr [rbp-152], rax
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-160], rax
@@ -178,7 +185,12 @@ vuna_Vunac_x46_Base_x46_Capabilities_x46_rowCapabilityWarnings:
   lea rax, [rip + rt_zero_ctor]
   jmp .L36
   .L35:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_0]
+  add rdi, 8
+  mov rsi, [rbp-160]
+  mov rdx, [rbp-152]
+  mov qword ptr [rbp-152], 0
+  call rt_trap_case
   .L36:
   .L34:
   .L32:
@@ -199,9 +211,15 @@ vuna_Vunac_x46_Base_x46_Capabilities_x46_rowCapabilityWarnings:
   lea rax, [rip + rt_zero_ctor]
   jmp .L38
   .L37:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_0]
+  add rdi, 8
+  mov rsi, [rbp-72]
+  mov rdx, [rbp-64]
+  mov qword ptr [rbp-64], 0
+  call rt_trap_case
   .L38:
   .L4:
+  mov qword ptr [rbp-168], rax
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-176], rax
@@ -216,7 +234,12 @@ vuna_Vunac_x46_Base_x46_Capabilities_x46_rowCapabilityWarnings:
   mov rax, 1
   jmp .L42
   .L41:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_0]
+  add rdi, 8
+  mov rsi, [rbp-176]
+  mov rdx, [rbp-168]
+  mov qword ptr [rbp-168], 0
+  call rt_trap_case
   .L42:
   .L40:
   test rax, rax
@@ -262,7 +285,12 @@ vuna_Vunac_x46_Base_x46_Capabilities_x46_rowCapabilityWarnings:
   lea rax, [rip + rt_zero_ctor]
   jmp .L46
   .L45:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_0]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L46:
   .L2:
   mov rsp, rbp

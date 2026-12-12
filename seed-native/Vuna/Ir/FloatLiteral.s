@@ -4,15 +4,27 @@
 .Lnat_max:
 .quad 0x7fffffffffffffff
 .Llit_0:
+  .quad 37
+  .ascii "Vuna.Ir.FloatLiteral.irDropFirstChar\000"
+.Llit_1:
+  .quad 36
+  .ascii "Vuna.Ir.FloatLiteral.irStripZerosGo\000"
+.Llit_2:
+  .quad 40
+  .ascii "Vuna.Ir.FloatLiteral.irFloatIntDigitsOf\000"
+.Llit_3:
   .quad 1
   .ascii "."
-.Llit_1:
+.Llit_4:
+  .quad 33
+  .ascii "Vuna.Ir.FloatLiteral.irDigitGeGo\000"
+.Llit_5:
   .quad 309
   .ascii "179769313486231580793728971405303415079934132710037826936173778980444968292764750946649017977587207096330286416692887910946555547851940402630657488671505820681908902000708383676273854845817711531764475730270069855571366959622842914819860834936475292719074168444365510704342711559699508093042880177904174497792"
-.Llit_2:
+.Llit_6:
   .quad 4
   .ascii "-inf"
-.Llit_3:
+.Llit_7:
   .quad 3
   .ascii "inf"
 .section .text
@@ -46,6 +58,8 @@ vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irFloatLitNegative:
   jmp rt_eq_int
 .globl vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irDropFirstChar
 vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irDropFirstChar:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -56,25 +70,31 @@ vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irDropFirstChar:
   mov qword ptr [rbp-24], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-32], rax
-  cmp qword ptr [rbp-32], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L4
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov rax, [rdx+16]
   jmp .L5
   .L4:
-  cmp qword ptr [rbp-32], 0
+  test rbx, rbx
   jne .L6
   .L4x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L7
   .L6:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_0]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-24]
+  call rt_trap_case
   .L7:
   .L5:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irStrDropFirst
 vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irStrDropFirst:
@@ -150,7 +170,12 @@ vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irStripZerosGo:
   lea rax, [rip + rt_zero_ctor]
   jmp .L15
   .L14:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_1]
+  add rdi, 8
+  mov rsi, [rbp-32]
+  mov rdx, [rbp-24]
+  mov qword ptr [rbp-24], 0
+  call rt_trap_case
   .L15:
   .L11:
   mov rsp, rbp
@@ -194,7 +219,7 @@ vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irFloatIntDigitsOf:
   mov rax, [rbp-16]
   .L19:
   mov qword ptr [rbp-24], rax
-  lea rax, [rip + .Llit_0]
+  lea rax, [rip + .Llit_3]
   mov qword ptr [rbp-32], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-40], rax
@@ -315,7 +340,12 @@ vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irDigitGeGo:
   .L34:
   jmp .L32
   .L31:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_4]
+  add rdi, 8
+  mov rsi, [rbp-72]
+  mov rdx, [rbp-64]
+  mov qword ptr [rbp-64], 0
+  call rt_trap_case
   .L32:
   .L30:
   jmp .L28
@@ -344,12 +374,22 @@ vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irDigitGeGo:
   mov rax, 1
   jmp .L40
   .L39:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_4]
+  add rdi, 8
+  mov rsi, [rbp-104]
+  mov rdx, [rbp-96]
+  mov qword ptr [rbp-96], 0
+  call rt_trap_case
   .L40:
   .L38:
   jmp .L36
   .L35:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_4]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L36:
   .L28:
   mov rsp, rbp
@@ -400,7 +440,7 @@ vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irDigitsGe:
   jmp vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irDigitGeGo
 .globl vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irFloatOverflowMidDigits
 vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irFloatOverflowMidDigits:
-  lea rax, [rip + .Llit_1]
+  lea rax, [rip + .Llit_5]
   ret
 .globl vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irFloatLitOverflows
 vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irFloatLitOverflows:
@@ -437,10 +477,10 @@ vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irFloatLitText:
   call vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irFloatLitNegative
   test rax, rax
   je .L48
-  lea rax, [rip + .Llit_2]
+  lea rax, [rip + .Llit_6]
   jmp .L49
   .L48:
-  lea rax, [rip + .Llit_3]
+  lea rax, [rip + .Llit_7]
   .L49:
   jmp .L47
   .L46:

@@ -3,6 +3,27 @@
 .p2align 3
 .Lnat_max:
 .quad 0x7fffffffffffffff
+.Llit_0:
+  .quad 29
+  .ascii "Base.Container.Queue.revOnto\000"
+.Llit_1:
+  .quad 30
+  .ascii "Base.Container.Queue.lenIntGo\000"
+.Llit_2:
+  .quad 26
+  .ascii "Base.Container.Queue.push\000"
+.Llit_3:
+  .quad 29
+  .ascii "Base.Container.Queue.pushAll\000"
+.Llit_4:
+  .quad 25
+  .ascii "Base.Container.Queue.pop\000"
+.Llit_5:
+  .quad 26
+  .ascii "Base.Container.Queue.size\000"
+.Llit_6:
+  .quad 28
+  .ascii "Base.Container.Queue.toList\000"
 .section .text
 .globl vuna_Base_x46_Container_x46_Queue_x46_revOnto
 vuna_Base_x46_Container_x46_Queue_x46_revOnto:
@@ -51,7 +72,12 @@ vuna_Base_x46_Container_x46_Queue_x46_revOnto:
   mov qword ptr [rbp-24], 0
   jmp .L4
   .L3:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_0]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L4:
   .L2:
   mov rsp, rbp
@@ -94,7 +120,12 @@ vuna_Base_x46_Container_x46_Queue_x46_lenIntGo:
   mov rax, rbx
   jmp .L9
   .L8:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_1]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L9:
   .L7:
   mov rsp, rbp
@@ -247,7 +278,12 @@ vuna_Base_x46_Container_x46_Queue_x46_pushAll:
   mov qword ptr [rbp-24], 0
   jmp .L15
   .L14:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_3]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L15:
   .L13:
   mov rsp, rbp
@@ -255,6 +291,8 @@ vuna_Base_x46_Container_x46_Queue_x46_pushAll:
   ret
 .globl vuna_Base_x46_Container_x46_Queue_x46_pop
 vuna_Base_x46_Container_x46_Queue_x46_pop:
+  push rbx
+  push r12
   push rbp
   mov rbp, rsp
   sub rsp, 272
@@ -273,9 +311,8 @@ vuna_Base_x46_Container_x46_Queue_x46_pop:
   mov rax, [rbp-32]
   mov qword ptr [rbp-56], rax
   mov rdx, rax
-  mov rax, [rdx]
-  mov qword ptr [rbp-64], rax
-  cmp qword ptr [rbp-64], 0
+  mov r12, [rdx]
+  test r12, r12
   jne .L17
   mov rax, [rbp-40]
   mov qword ptr [rbp-72], rax
@@ -286,14 +323,13 @@ vuna_Base_x46_Container_x46_Queue_x46_pop:
   call vuna_Base_x46_Data_x46_List_x46_reverseOnto
   mov qword ptr [rbp-88], rax
   mov rdx, rax
-  mov rax, [rdx]
-  mov qword ptr [rbp-96], rax
-  cmp qword ptr [rbp-96], 0
+  mov rbx, [rdx]
+  test rbx, rbx
   jne .L19
   lea rax, [rip + rt_zero_ctor]
   jmp .L20
   .L19:
-  cmp qword ptr [rbp-96], 1
+  cmp rbx, 1
   jne .L21
   .L19x:
   mov rdx, [rbp-88]
@@ -339,12 +375,16 @@ vuna_Base_x46_Container_x46_Queue_x46_pop:
   mov rax, rdx
   jmp .L22
   .L21:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_4]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-88]
+  call rt_trap_case
   .L22:
   .L20:
   jmp .L18
   .L17:
-  cmp qword ptr [rbp-64], 1
+  cmp r12, 1
   jne .L23
   .L17x:
   mov rdx, [rbp-56]
@@ -390,11 +430,17 @@ vuna_Base_x46_Container_x46_Queue_x46_pop:
   mov rax, rdx
   jmp .L24
   .L23:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_4]
+  add rdi, 8
+  mov rsi, r12
+  mov rdx, [rbp-56]
+  call rt_trap_case
   .L24:
   .L18:
   mov rsp, rbp
   pop rbp
+  pop r12
+  pop rbx
   ret
 .globl vuna_Base_x46_Container_x46_Queue_x46_size
 vuna_Base_x46_Container_x46_Queue_x46_size:

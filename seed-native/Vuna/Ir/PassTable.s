@@ -118,14 +118,29 @@
   .quad 11
   .ascii "native.init"
 .Llit_38:
+  .quad 33
+  .ascii "Vuna.Ir.PassTable.checkPassAfter\000"
+.Llit_39:
   .quad 5
   .ascii "pass "
-.Llit_39:
+.Llit_40:
   .quad 2
   .ascii ": "
-.Llit_40:
+.Llit_41:
+  .quad 34
+  .ascii "Vuna.Ir.PassTable.checkPassBefore\000"
+.Llit_42:
   .quad 11
   .ascii " (before): "
+.Llit_43:
+  .quad 34
+  .ascii "Vuna.Ir.PassTable.checkHeadBefore\000"
+.Llit_44:
+  .quad 32
+  .ascii "Vuna.Ir.PassTable.checkAfterAll\000"
+.Llit_45:
+  .quad 31
+  .ascii "Vuna.Ir.PassTable.selectStages\000"
 .section .text
 .globl vuna_Vuna_x46_Ir_x46_PassTable_x46_optLevelOfInt
 vuna_Vuna_x46_Ir_x46_PassTable_x46_optLevelOfInt:
@@ -2056,6 +2071,8 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_nativeInit:
   ret
 .globl vuna_Vuna_x46_Ir_x46_PassTable_x46_checkPassAfter
 vuna_Vuna_x46_Ir_x46_PassTable_x46_checkPassAfter:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -2074,105 +2091,13 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_checkPassAfter:
   mov qword ptr [rbp-40], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-48], rax
-  cmp qword ptr [rbp-48], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L13
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
   mov qword ptr [rbp-56], rax
-  lea rax, [rip + .Llit_38]
-  mov qword ptr [rbp-64], rax
-  mov rax, [rbp-16]
-  mov qword ptr [rbp-72], rax
-  mov rdx, rax
-  mov rsi, [rdx]
-  mov rdi, [rbp-64]
-  call rt_str_concat
-  mov qword ptr [rbp-64], rax
   lea rax, [rip + .Llit_39]
-  mov rsi, rax
-  mov rdi, [rbp-64]
-  call rt_str_concat
-  mov qword ptr [rbp-64], rax
-  mov rdi, [rbp-56]
-  call vuna_Vunac_x46_Base_x46_Diagnostic_x46_diagText
-  mov rsi, rax
-  mov rdi, [rbp-64]
-  call rt_str_concat
-  mov qword ptr [rbp-64], rax
-  mov qword ptr [rbp-80], rax
-  call rt_alloc32
-  mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-88], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 1
-  mov rax, [rbp-80]
-  mov qword ptr [rdx+8], rax
-  mov rax, rdx
-  jmp .L14
-  .L13:
-  cmp qword ptr [rbp-48], 0
-  jne .L15
-  .L13x:
-  mov rdx, [rbp-40]
-  mov rax, [rdx+8]
-  mov qword ptr [rbp-104], rax
-  call rt_alloc32
-  mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-112], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, [rbp-104]
-  mov qword ptr [rdx+8], rax
-  mov rax, rdx
-  jmp .L16
-  .L15:
-  call rt_trap_impossible
-  .L16:
-  .L14:
-  jmp .L12
-  .L11:
-  mov rax, 0
-  mov qword ptr [rbp-120], rax
-  call rt_alloc32
-  mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-128], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, [rbp-120]
-  mov qword ptr [rdx+8], rax
-  mov rax, rdx
-  .L12:
-  mov rsp, rbp
-  pop rbp
-  ret
-.globl vuna_Vuna_x46_Ir_x46_PassTable_x46_checkPassBefore
-vuna_Vuna_x46_Ir_x46_PassTable_x46_checkPassBefore:
-  push rbp
-  mov rbp, rsp
-  sub rsp, 128
-  mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-16], rdi
-  mov qword ptr [rbp-24], rsi
-  .L17:
-  mov rax, [rbp-16]
-  mov qword ptr [rbp-32], rax
-  mov rdx, rax
-  mov rax, [rdx+40]
-  test rax, rax
-  je .L18
-  mov rdi, [rbp-24]
-  call vuna_Vuna_x46_Ir_x46_Validate_x46_validateScopedDefs
-  mov qword ptr [rbp-40], rax
-  mov rdx, rax
-  mov rax, [rdx]
-  mov qword ptr [rbp-48], rax
-  cmp qword ptr [rbp-48], 1
-  jne .L20
-  mov rdx, [rbp-40]
-  mov rax, [rdx+8]
-  mov qword ptr [rbp-56], rax
-  lea rax, [rip + .Llit_38]
   mov qword ptr [rbp-64], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-72], rax
@@ -2201,9 +2126,109 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_checkPassBefore:
   mov rax, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
+  jmp .L14
+  .L13:
+  test rbx, rbx
+  jne .L15
+  .L13x:
+  mov rdx, [rbp-40]
+  mov rax, [rdx+8]
+  mov qword ptr [rbp-104], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-112], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-104]
+  mov qword ptr [rdx+8], rax
+  mov rax, rdx
+  jmp .L16
+  .L15:
+  lea rdi, [rip + .Llit_38]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-40]
+  call rt_trap_case
+  .L16:
+  .L14:
+  jmp .L12
+  .L11:
+  mov rax, 0
+  mov qword ptr [rbp-120], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-128], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-120]
+  mov qword ptr [rdx+8], rax
+  mov rax, rdx
+  .L12:
+  mov rsp, rbp
+  pop rbp
+  add rsp, 8
+  pop rbx
+  ret
+.globl vuna_Vuna_x46_Ir_x46_PassTable_x46_checkPassBefore
+vuna_Vuna_x46_Ir_x46_PassTable_x46_checkPassBefore:
+  push rbx
+  sub rsp, 8
+  push rbp
+  mov rbp, rsp
+  sub rsp, 128
+  mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-16], rdi
+  mov qword ptr [rbp-24], rsi
+  .L17:
+  mov rax, [rbp-16]
+  mov qword ptr [rbp-32], rax
+  mov rdx, rax
+  mov rax, [rdx+40]
+  test rax, rax
+  je .L18
+  mov rdi, [rbp-24]
+  call vuna_Vuna_x46_Ir_x46_Validate_x46_validateScopedDefs
+  mov qword ptr [rbp-40], rax
+  mov rdx, rax
+  mov rax, [rdx]
+  mov rbx, rax
+  cmp rbx, 1
+  jne .L20
+  mov rdx, [rbp-40]
+  mov rax, [rdx+8]
+  mov qword ptr [rbp-56], rax
+  lea rax, [rip + .Llit_39]
+  mov qword ptr [rbp-64], rax
+  mov rax, [rbp-16]
+  mov qword ptr [rbp-72], rax
+  mov rdx, rax
+  mov rsi, [rdx]
+  mov rdi, [rbp-64]
+  call rt_str_concat
+  mov qword ptr [rbp-64], rax
+  lea rax, [rip + .Llit_42]
+  mov rsi, rax
+  mov rdi, [rbp-64]
+  call rt_str_concat
+  mov qword ptr [rbp-64], rax
+  mov rdi, [rbp-56]
+  call vuna_Vunac_x46_Base_x46_Diagnostic_x46_diagText
+  mov rsi, rax
+  mov rdi, [rbp-64]
+  call rt_str_concat
+  mov qword ptr [rbp-64], rax
+  mov qword ptr [rbp-80], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-88], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-80]
+  mov qword ptr [rdx+8], rax
+  mov rax, rdx
   jmp .L21
   .L20:
-  cmp qword ptr [rbp-48], 0
+  test rbx, rbx
   jne .L22
   .L20x:
   mov rdx, [rbp-40]
@@ -2219,7 +2244,11 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_checkPassBefore:
   mov rax, rdx
   jmp .L23
   .L22:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_41]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-40]
+  call rt_trap_case
   .L23:
   .L21:
   jmp .L19
@@ -2237,9 +2266,13 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_checkPassBefore:
   .L19:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vuna_x46_Ir_x46_PassTable_x46_checkHeadBefore
 vuna_Vuna_x46_Ir_x46_PassTable_x46_checkHeadBefore:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -2251,8 +2284,8 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_checkHeadBefore:
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L25
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
@@ -2268,9 +2301,11 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_checkHeadBefore:
   mov rsi, [rbp-24]
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vuna_x46_Ir_x46_PassTable_x46_checkPassBefore
   .L25:
-  cmp qword ptr [rbp-40], 0
+  test rbx, rbx
   jne .L27
   .L25x:
   mov rax, 0
@@ -2285,11 +2320,17 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_checkHeadBefore:
   mov rax, rdx
   jmp .L28
   .L27:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_43]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-32]
+  call rt_trap_case
   .L28:
   .L26:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vuna_x46_Ir_x46_PassTable_x46_checkAfterAll
 vuna_Vuna_x46_Ir_x46_PassTable_x46_checkAfterAll:
@@ -2359,7 +2400,12 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_checkAfterAll:
   mov qword ptr [rbp-16], rax
   jmp .L29
   .L34:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_44]
+  add rdi, 8
+  mov rsi, [rbp-88]
+  mov rdx, [rbp-80]
+  mov qword ptr [rbp-80], 0
+  call rt_trap_case
   .L35:
   .L33:
   jmp .L31
@@ -2380,7 +2426,12 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_checkAfterAll:
   mov qword ptr [rbp-136], 0
   jmp .L37
   .L36:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_44]
+  add rdi, 8
+  mov rsi, [rbp-32]
+  mov rdx, [rbp-24]
+  mov qword ptr [rbp-24], 0
+  call rt_trap_case
   .L37:
   .L31:
   mov rsp, rbp
@@ -2408,6 +2459,8 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_takeLast:
   jmp vuna_Base_x46_Data_x46_List_x46_take
 .globl vuna_Vuna_x46_Ir_x46_PassTable_x46_selectStages
 vuna_Vuna_x46_Ir_x46_PassTable_x46_selectStages:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -2424,14 +2477,13 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_selectStages:
   mov rax, [rbp-24]
   mov qword ptr [rbp-32], rax
   mov rdx, rax
-  mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 0
+  mov rbx, [rdx]
+  test rbx, rbx
   jne .L42
   lea rax, [rip + rt_zero_ctor]
   jmp .L43
   .L42:
-  cmp qword ptr [rbp-40], 1
+  cmp rbx, 1
   jne .L44
   .L42x:
   mov rdx, [rbp-32]
@@ -2456,11 +2508,17 @@ vuna_Vuna_x46_Ir_x46_PassTable_x46_selectStages:
   mov rax, rdx
   jmp .L45
   .L44:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_45]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-32]
+  call rt_trap_case
   .L45:
   .L43:
   .L41:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .section .note.GNU-stack,"",@progbits

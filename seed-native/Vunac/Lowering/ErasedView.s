@@ -4,23 +4,47 @@
 .Lnat_max:
 .quad 0x7fffffffffffffff
 .Llit_0:
+  .quad 41
+  .ascii "Vunac.Lowering.ErasedView.runtimeIndexGo\000"
+.Llit_1:
+  .quad 36
+  .ascii "Vunac.Lowering.ErasedView.countKept\000"
+.Llit_2:
+  .quad 38
+  .ascii "Vunac.Lowering.ErasedView.eraseTermIn\000"
+.Llit_3:
   .quad 27
   .ascii "erased core: erased binder "
-.Llit_1:
+.Llit_4:
   .quad 16
   .ascii " used at runtime"
-.Llit_2:
+.Llit_5:
+  .quad 36
+  .ascii "Vunac.Lowering.ErasedView.eraseAlts\000"
+.Llit_6:
+  .quad 36
+  .ascii "Vunac.Lowering.ErasedView.eraseArgs\000"
+.Llit_7:
+  .quad 43
+  .ascii "Vunac.Lowering.ErasedView.validateErasedIn\000"
+.Llit_8:
   .quad 42
   .ascii "erased core: runtime variable out of scope"
-.Llit_3:
+.Llit_9:
   .quad 26
   .ascii "erased core: Pi at runtime"
-.Llit_4:
+.Llit_10:
   .quad 28
   .ascii "erased core: Type at runtime"
-.Llit_5:
+.Llit_11:
   .quad 37
   .ascii "erased core: unsolved meta at runtime"
+.Llit_12:
+  .quad 45
+  .ascii "Vunac.Lowering.ErasedView.validateErasedArgs\000"
+.Llit_13:
+  .quad 45
+  .ascii "Vunac.Lowering.ErasedView.validateErasedAlts\000"
 .section .text
 .globl vuna_Vunac_x46_Lowering_x46_ErasedView_x46_runtimeIndexGo
 vuna_Vunac_x46_Lowering_x46_ErasedView_x46_runtimeIndexGo:
@@ -94,7 +118,12 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_runtimeIndexGo:
   lea rax, [rip + rt_zero_ctor]
   jmp .L10
   .L9:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_0]
+  add rdi, 8
+  mov rsi, [rbp-48]
+  mov rdx, [rbp-40]
+  mov qword ptr [rbp-40], 0
+  call rt_trap_case
   .L10:
   .L2:
   mov rsp, rbp
@@ -166,7 +195,12 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_countKept:
   mov rax, 0
   jmp .L18
   .L17:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_1]
+  add rdi, 8
+  mov rsi, [rbp-32]
+  mov rdx, [rbp-24]
+  mov qword ptr [rbp-24], 0
+  call rt_trap_case
   .L18:
   .L14:
   mov rsp, rbp
@@ -901,6 +935,8 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseTermIn_lam72:
 vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseTermIn:
   push rbx
   push r12
+  push r13
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 1232
@@ -916,6 +952,7 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseTermIn:
   mov qword ptr [rbp-296], 0
   mov qword ptr [rbp-256], 0
   mov qword ptr [rbp-216], 0
+  mov qword ptr [rbp-88], 0
   mov qword ptr [rbp-48], 0
   mov qword ptr [rbp-16], 0
   mov r12, rdi
@@ -945,8 +982,8 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseTermIn:
   mov qword ptr [rbp-80], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-88], rax
-  cmp qword ptr [rbp-88], 1
+  mov r13, rax
+  cmp r13, 1
   jne .L23
   mov rdx, [rbp-80]
   mov qword ptr [rbp-80], 0
@@ -993,7 +1030,7 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseTermIn:
   mov qword ptr [rbp-144], 0
   jmp .L24
   .L23:
-  cmp qword ptr [rbp-88], 0
+  test r13, r13
   jne .L25
   .L23x:
   test r12, r12
@@ -1037,7 +1074,7 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseTermIn:
   mov qword ptr [rbp-192], 0
   jmp .L28
   .L27:
-  lea rax, [rip + .Llit_0]
+  lea rax, [rip + .Llit_3]
   mov qword ptr [rbp-200], rax
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
@@ -1046,7 +1083,7 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseTermIn:
   mov qword ptr [rbp-200], 0
   call rt_str_concat
   mov qword ptr [rbp-200], rax
-  lea rax, [rip + .Llit_1]
+  lea rax, [rip + .Llit_4]
   mov rsi, rax
   mov rdi, [rbp-200]
   mov qword ptr [rbp-200], 0
@@ -1056,13 +1093,20 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseTermIn:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop r13
   pop r12
   pop rbx
   jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_icInternal
   .L28:
   jmp .L26
   .L25:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_2]
+  add rdi, 8
+  mov rsi, r13
+  mov rdx, [rbp-80]
+  mov qword ptr [rbp-80], 0
+  call rt_trap_case
   .L26:
   .L24:
   jmp .L22
@@ -1287,6 +1331,8 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseTermIn:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop r13
   pop r12
   pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
@@ -1368,6 +1414,8 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseTermIn:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop r13
   pop r12
   pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
@@ -1419,6 +1467,8 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseTermIn:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop r13
   pop r12
   pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
@@ -1454,6 +1504,8 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseTermIn:
   mov r8, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop r13
   pop r12
   pop rbx
   jmp vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseCtorArgs
@@ -1489,6 +1541,8 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseTermIn:
   mov r8, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop r13
   pop r12
   pop rbx
   jmp vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseCtorArgs
@@ -1526,6 +1580,8 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseTermIn:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop r13
   pop r12
   pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
@@ -1578,6 +1634,8 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseTermIn:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop r13
   pop r12
   pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
@@ -1656,6 +1714,8 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseTermIn:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop r13
   pop r12
   pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
@@ -1699,6 +1759,8 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseTermIn:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop r13
   pop r12
   pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
@@ -1825,7 +1887,12 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseTermIn:
   mov qword ptr [rbp-1224], 0
   jmp .L79
   .L78:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_2]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-40]
+  mov qword ptr [rbp-40], 0
+  call rt_trap_case
   .L79:
   .L77:
   .L75:
@@ -1847,6 +1914,8 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseTermIn:
   .L22:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop r13
   pop r12
   pop rbx
   ret
@@ -1970,11 +2039,14 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseAlts_lam83:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseAlts
 vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseAlts:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 192
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-192], 0
+  mov qword ptr [rbp-48], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
@@ -1984,8 +2056,8 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseAlts:
   mov qword ptr [rbp-40], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-48], rax
-  cmp qword ptr [rbp-48], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L81
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
@@ -2062,9 +2134,11 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseAlts:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L81:
-  cmp qword ptr [rbp-48], 0
+  test rbx, rbx
   jne .L85
   .L81x:
   lea rax, [rip + rt_zero_ctor]
@@ -2081,11 +2155,18 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseAlts:
   mov qword ptr [rbp-184], 0
   jmp .L86
   .L85:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_5]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-40]
+  mov qword ptr [rbp-40], 0
+  call rt_trap_case
   .L86:
   .L82:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseCtorArgs_lam88
 vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseCtorArgs_lam88:
@@ -2365,13 +2446,14 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseArgs_lam97:
 .globl vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseArgs
 vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseArgs:
   push rbx
-  sub rsp, 8
+  push r12
   push rbp
   mov rbp, rsp
   sub rsp, 160
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-48], 0
   mov qword ptr [rbp-16], 0
-  mov rbx, rdi
+  mov r12, rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   .L91:
@@ -2380,8 +2462,8 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseArgs:
   mov qword ptr [rbp-40], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-48], rax
-  cmp qword ptr [rbp-48], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L92
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
@@ -2397,7 +2479,7 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseArgs:
   call vuna_Vunac_x46_Core_x46_Term_x46_rigIsErased
   test rax, rax
   je .L94
-  mov rdi, rbx
+  mov rdi, r12
   mov rsi, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rdx, [rbp-64]
@@ -2421,17 +2503,17 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseArgs:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L94:
-  mov qword ptr [rbp-104], rbx
+  mov qword ptr [rbp-104], r12
   mov rax, [rbp-24]
   mov qword ptr [rbp-112], rax
   mov rdi, [rbp-56]
   call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-120], rax
-  mov rdi, rbx
+  mov rdi, r12
   mov rsi, [rbp-112]
   mov qword ptr [rbp-112], 0
   mov rdx, rax
@@ -2446,7 +2528,7 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseArgs:
   mov rdx, [rbp-136]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
-  mov qword ptr [rdx+16], rbx
+  mov qword ptr [rdx+16], r12
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov qword ptr [rdx+24], rax
@@ -2464,11 +2546,11 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseArgs:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L92:
-  cmp qword ptr [rbp-48], 0
+  test rbx, rbx
   jne .L99
   .L92x:
   lea rax, [rip + rt_zero_ctor]
@@ -2485,12 +2567,17 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseArgs:
   mov qword ptr [rbp-160], 0
   jmp .L100
   .L99:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_6]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-40]
+  mov qword ptr [rbp-40], 0
+  call rt_trap_case
   .L100:
   .L93:
   mov rsp, rbp
   pop rbp
-  add rsp, 8
+  pop r12
   pop rbx
   ret
 .globl vuna_Vunac_x46_Lowering_x46_ErasedView_x46_validateErasedIn_lam123
@@ -2698,7 +2785,7 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_validateErasedIn:
   test rax, rax
   je .L106
   .L105x:
-  lea rax, [rip + .Llit_2]
+  lea rax, [rip + .Llit_8]
   mov qword ptr [rbp-88], rax
   mov rdi, rax
   mov rsp, rbp
@@ -3084,7 +3171,7 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_validateErasedIn:
   mov rax, [rdx+32]
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+40]
-  lea rax, [rip + .Llit_3]
+  lea rax, [rip + .Llit_9]
   mov qword ptr [rbp-640], rax
   mov rdi, rax
   mov rsp, rbp
@@ -3097,7 +3184,7 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_validateErasedIn:
   mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+8]
-  lea rax, [rip + .Llit_4]
+  lea rax, [rip + .Llit_10]
   mov qword ptr [rbp-656], rax
   mov rdi, rax
   mov rsp, rbp
@@ -3110,14 +3197,19 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_validateErasedIn:
   mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+8]
-  lea rax, [rip + .Llit_5]
+  lea rax, [rip + .Llit_11]
   mov qword ptr [rbp-672], rax
   mov rdi, rax
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_icInternal
   .L148:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_7]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L149:
   .L147:
   .L145:
@@ -3253,7 +3345,12 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_validateErasedArgs:
   mov qword ptr [rbp-120], 0
   jmp .L157
   .L156:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_12]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L157:
   .L152:
   mov rsp, rbp
@@ -3286,12 +3383,15 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_validateErasedAlts_lam161:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_ErasedView_x46_validateErasedAlts
 vuna_Vunac_x46_Lowering_x46_ErasedView_x46_validateErasedAlts:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 192
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-192], 0
   mov qword ptr [rbp-72], 0
+  mov qword ptr [rbp-40], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .L158:
@@ -3300,8 +3400,8 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_validateErasedAlts:
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L159
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
@@ -3375,9 +3475,11 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_validateErasedAlts:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L159:
-  cmp qword ptr [rbp-40], 0
+  test rbx, rbx
   jne .L162
   .L159x:
   mov rax, 0
@@ -3393,11 +3495,18 @@ vuna_Vunac_x46_Lowering_x46_ErasedView_x46_validateErasedAlts:
   mov qword ptr [rbp-184], 0
   jmp .L163
   .L162:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_13]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L163:
   .L160:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseTerm_lam166
 vuna_Vunac_x46_Lowering_x46_ErasedView_x46_eraseTerm_lam166:

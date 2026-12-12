@@ -4,11 +4,20 @@
 .Lnat_max:
 .quad 0x7fffffffffffffff
 .Llit_0:
+  .quad 38
+  .ascii "Vunac.Base.TupleArity.tupleFamilyName\000"
+.Llit_1:
   .quad 21
   .ascii "Base.Data.Tuple.Tuple"
-.Llit_1:
+.Llit_2:
+  .quad 36
+  .ascii "Vunac.Base.TupleArity.tupleCtorName\000"
+.Llit_3:
   .quad 5
   .ascii "Tuple"
+.Llit_4:
+  .quad 43
+  .ascii "Vunac.Base.TupleArity.tupleArityOfFamilyGo\000"
 .section .text
 .globl vuna_Vunac_x46_Base_x46_TupleArity_x46_tupleArities
 vuna_Vunac_x46_Base_x46_TupleArity_x46_tupleArities:
@@ -276,9 +285,11 @@ vuna_Vunac_x46_Base_x46_TupleArity_x46_tupleFamilyName:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   .L15:
-  lea rax, [rip + .Llit_0]
+  lea rax, [rip + .Llit_1]
   mov qword ptr [rbp-24], rax
-  mov rdx, [rbp-16]
+  mov rax, [rbp-16]
+  mov qword ptr [rbp-32], rax
+  mov rdx, rax
   mov rbx, [rdx]
   cmp rbx, 6
   jne .L16
@@ -321,7 +332,11 @@ vuna_Vunac_x46_Base_x46_TupleArity_x46_tupleFamilyName:
   mov rax, 2
   jmp .L29
   .L28:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_0]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-32]
+  call rt_trap_case
   .L29:
   .L27:
   .L25:
@@ -350,9 +365,11 @@ vuna_Vunac_x46_Base_x46_TupleArity_x46_tupleCtorName:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   .L30:
-  lea rax, [rip + .Llit_1]
+  lea rax, [rip + .Llit_3]
   mov qword ptr [rbp-24], rax
-  mov rdx, [rbp-16]
+  mov rax, [rbp-16]
+  mov qword ptr [rbp-32], rax
+  mov rdx, rax
   mov rbx, [rdx]
   cmp rbx, 6
   jne .L31
@@ -395,7 +412,11 @@ vuna_Vunac_x46_Base_x46_TupleArity_x46_tupleCtorName:
   mov rax, 2
   jmp .L44
   .L43:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_2]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-32]
+  call rt_trap_case
   .L44:
   .L42:
   .L40:
@@ -420,7 +441,6 @@ vuna_Vunac_x46_Base_x46_TupleArity_x46_tupleArityOfFamilyGo:
   mov rbp, rsp
   sub rsp, 128
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-72], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .L45:
@@ -438,9 +458,11 @@ vuna_Vunac_x46_Base_x46_TupleArity_x46_tupleArityOfFamilyGo:
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
-  lea rax, [rip + .Llit_0]
+  lea rax, [rip + .Llit_1]
   mov qword ptr [rbp-64], rax
-  mov rdx, [rbp-48]
+  mov rax, [rbp-48]
+  mov qword ptr [rbp-72], rax
+  mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-80], rax
   cmp qword ptr [rbp-80], 6
@@ -484,7 +506,12 @@ vuna_Vunac_x46_Base_x46_TupleArity_x46_tupleArityOfFamilyGo:
   mov rax, 2
   jmp .L61
   .L60:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_4]
+  add rdi, 8
+  mov rsi, [rbp-80]
+  mov rdx, [rbp-72]
+  mov qword ptr [rbp-72], 0
+  call rt_trap_case
   .L61:
   .L59:
   .L57:
@@ -538,7 +565,12 @@ vuna_Vunac_x46_Base_x46_TupleArity_x46_tupleArityOfFamilyGo:
   lea rax, [rip + rt_zero_ctor]
   jmp .L65
   .L64:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_4]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L65:
   .L47:
   mov rsp, rbp

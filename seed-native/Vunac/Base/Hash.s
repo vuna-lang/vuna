@@ -4,6 +4,21 @@
 .Lnat_max:
 .quad 0x7fffffffffffffff
 .Llit_0:
+  .quad 25
+  .ascii "Vunac.Base.Hash.expand16\000"
+.Llit_1:
+  .quad 25
+  .ascii "Vunac.Base.Hash.rounds16\000"
+.Llit_2:
+  .quad 29
+  .ascii "Vunac.Base.Hash.rounds16Next\000"
+.Llit_3:
+  .quad 25
+  .ascii "Vunac.Base.Hash.compress\000"
+.Llit_4:
+  .quad 23
+  .ascii "Vunac.Base.Hash.zipAdd\000"
+.Llit_5:
   .quad 1
   .ascii ","
 .section .text
@@ -2414,7 +2429,12 @@ vuna_Vunac_x46_Base_x46_Hash_x46_rounds16:
   mov qword ptr [rbp-544], 0
   jmp .L46
   .L45:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_1]
+  add rdi, 8
+  mov rsi, [rbp-136]
+  mov rdx, [rbp-128]
+  mov qword ptr [rbp-128], 0
+  call rt_trap_case
   .L46:
   .L44:
   jmp .L42
@@ -2527,7 +2547,12 @@ vuna_Vunac_x46_Base_x46_Hash_x46_rounds16:
   mov qword ptr [rbp-736], 0
   jmp .L48
   .L47:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_1]
+  add rdi, 8
+  mov rsi, [rbp-104]
+  mov rdx, [rbp-96]
+  mov qword ptr [rbp-96], 0
+  call rt_trap_case
   .L48:
   .L42:
   mov rsp, rbp
@@ -3921,7 +3946,7 @@ vuna_Vunac_x46_Base_x46_Hash_x46_prehashGo:
   mov rdi, r14
   call rt_str_from_int
   mov qword ptr [rbp-72], rax
-  lea rax, [rip + .Llit_0]
+  lea rax, [rip + .Llit_5]
   mov rsi, rax
   mov rdi, [rbp-72]
   mov qword ptr [rbp-72], 0
@@ -3934,7 +3959,7 @@ vuna_Vunac_x46_Base_x46_Hash_x46_prehashGo:
   mov qword ptr [rbp-72], 0
   call rt_str_concat
   mov qword ptr [rbp-72], rax
-  lea rax, [rip + .Llit_0]
+  lea rax, [rip + .Llit_5]
   mov rsi, rax
   mov rdi, [rbp-72]
   mov qword ptr [rbp-72], 0
@@ -3947,7 +3972,7 @@ vuna_Vunac_x46_Base_x46_Hash_x46_prehashGo:
   mov qword ptr [rbp-72], 0
   call rt_str_concat
   mov qword ptr [rbp-72], rax
-  lea rax, [rip + .Llit_0]
+  lea rax, [rip + .Llit_5]
   mov rsi, rax
   mov rdi, [rbp-72]
   mov qword ptr [rbp-72], 0

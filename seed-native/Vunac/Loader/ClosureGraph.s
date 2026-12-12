@@ -4,8 +4,26 @@
 .Lnat_max:
 .quad 0x7fffffffffffffff
 .Llit_0:
+  .quad 38
+  .ascii "Vunac.Loader.ClosureGraph.depsReadyGo\000"
+.Llit_1:
+  .quad 39
+  .ascii "Vunac.Loader.ClosureGraph.topoLayersGo\000"
+.Llit_2:
   .quad 25
   .ascii "closure: dependency cycle"
+.Llit_3:
+  .quad 37
+  .ascii "Vunac.Loader.ClosureGraph.findByName\000"
+.Llit_4:
+  .quad 36
+  .ascii "Vunac.Loader.ClosureGraph.topoVisit\000"
+.Llit_5:
+  .quad 39
+  .ascii "Vunac.Loader.ClosureGraph.topoVisitAll\000"
+.Llit_6:
+  .quad 33
+  .ascii "Vunac.Loader.ClosureGraph.cmName\000"
 .section .text
 .globl vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_depsReadyGo
 vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_depsReadyGo:
@@ -69,7 +87,12 @@ vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_depsReadyGo:
   mov rax, 1
   jmp .L8
   .L7:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_0]
+  add rdi, 8
+  mov rsi, [rbp-48]
+  mov rdx, [rbp-40]
+  mov qword ptr [rbp-40], 0
+  call rt_trap_case
   .L8:
   .L2:
   mov rsp, rbp
@@ -225,7 +248,7 @@ vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoLayersGo:
   test rbx, rbx
   jg .L15
   .L13x:
-  lea rax, [rip + .Llit_0]
+  lea rax, [rip + .Llit_2]
   mov qword ptr [rbp-96], rax
   mov rdi, rax
   mov rsp, rbp
@@ -301,7 +324,7 @@ vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoLayersGo:
   call rt_eq_int
   test rax, rax
   je .L20
-  lea rax, [rip + .Llit_0]
+  lea rax, [rip + .Llit_2]
   mov qword ptr [rbp-200], rax
   mov rdi, rax
   mov rsp, rbp
@@ -497,7 +520,12 @@ vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_findByName:
   lea rax, [rip + rt_zero_ctor]
   jmp .L32
   .L31:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_3]
+  add rdi, 8
+  mov rsi, [rbp-48]
+  mov rdx, [rbp-40]
+  mov qword ptr [rbp-40], 0
+  call rt_trap_case
   .L32:
   .L26:
   mov rsp, rbp
@@ -505,17 +533,20 @@ vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_findByName:
   ret
 .globl vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoVisit
 vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoVisit:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 352
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-128], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   mov qword ptr [rbp-40], rcx
   mov qword ptr [rbp-48], r8
   mov qword ptr [rbp-56], r9
-  mov rax, [rbp+16]
+  mov rax, [rbp+32]
   mov qword ptr [rbp-64], rax
   .L33:
   mov rax, [rbp-16]
@@ -572,9 +603,8 @@ vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoVisit:
   call vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_findByName
   mov qword ptr [rbp-120], rax
   mov rdx, rax
-  mov rax, [rdx]
-  mov qword ptr [rbp-128], rax
-  cmp qword ptr [rbp-128], 0
+  mov rbx, [rdx]
+  test rbx, rbx
   jne .L38
   mov rax, [rbp-48]
   mov qword ptr [rbp-48], 0
@@ -612,7 +642,7 @@ vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoVisit:
   mov qword ptr [rbp-176], 0
   jmp .L39
   .L38:
-  cmp qword ptr [rbp-128], 1
+  cmp rbx, 1
   jne .L40
   .L38x:
   mov rdx, [rbp-120]
@@ -741,13 +771,20 @@ vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoVisit:
   mov qword ptr [rbp-352], 0
   jmp .L41
   .L40:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_4]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-120]
+  mov qword ptr [rbp-120], 0
+  call rt_trap_case
   .L41:
   .L39:
   .L37:
   .L35:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoVisitAll
 vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoVisitAll:
@@ -871,7 +908,12 @@ vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoVisitAll:
   mov qword ptr [rbp-64], rax
   jmp .L44
   .L49:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_5]
+  add rdi, 8
+  mov rsi, [rbp-104]
+  mov rdx, [rbp-96]
+  mov qword ptr [rbp-96], 0
+  call rt_trap_case
   .L50:
   .L48:
   .L46:

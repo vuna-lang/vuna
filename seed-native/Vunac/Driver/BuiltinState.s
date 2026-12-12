@@ -6,6 +6,12 @@
 .Llit_0:
   .quad 4
   .ascii "Core"
+.Llit_1:
+  .quad 40
+  .ascii "Vunac.Driver.BuiltinState.builtinIfaces\000"
+.Llit_2:
+  .quad 45
+  .ascii "Vunac.Driver.BuiltinState.packageOwnsBuiltin\000"
 .section .text
 .globl vuna_Vunac_x46_Driver_x46_BuiltinState_x46_builtinIfaceNames
 vuna_Vunac_x46_Driver_x46_BuiltinState_x46_builtinIfaceNames:
@@ -31,6 +37,8 @@ vuna_Vunac_x46_Driver_x46_BuiltinState_x46_builtinIfaceNames:
   ret
 .globl vuna_Vunac_x46_Driver_x46_BuiltinState_x46_builtinIfaces
 vuna_Vunac_x46_Driver_x46_BuiltinState_x46_builtinIfaces:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -40,8 +48,8 @@ vuna_Vunac_x46_Driver_x46_BuiltinState_x46_builtinIfaces:
   mov qword ptr [rbp-16], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-24], rax
-  cmp qword ptr [rbp-24], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L0
   mov rdx, [rbp-16]
   mov rax, [rdx+8]
@@ -59,20 +67,28 @@ vuna_Vunac_x46_Driver_x46_BuiltinState_x46_builtinIfaces:
   mov rax, rdx
   jmp .L1
   .L0:
-  cmp qword ptr [rbp-24], 0
+  test rbx, rbx
   jne .L2
   .L0x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L3
   .L2:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_1]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-16]
+  call rt_trap_case
   .L3:
   .L1:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Driver_x46_BuiltinState_x46_packageOwnsBuiltin
 vuna_Vunac_x46_Driver_x46_BuiltinState_x46_packageOwnsBuiltin:
+  push rbx
+  push r12
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -83,14 +99,13 @@ vuna_Vunac_x46_Driver_x46_BuiltinState_x46_packageOwnsBuiltin:
   call vuna_Vunac_x46_Frontend_x46_Packages_x46_Pkg_x46_contextPackageOf
   mov qword ptr [rbp-24], rax
   mov rdx, rax
-  mov rax, [rdx]
-  mov qword ptr [rbp-32], rax
-  cmp qword ptr [rbp-32], 0
+  mov r12, [rdx]
+  test r12, r12
   jne .L5
   mov rax, 0
   jmp .L6
   .L5:
-  cmp qword ptr [rbp-32], 1
+  cmp r12, 1
   jne .L7
   .L5x:
   mov rdx, [rbp-24]
@@ -100,14 +115,13 @@ vuna_Vunac_x46_Driver_x46_BuiltinState_x46_packageOwnsBuiltin:
   call vuna_Vunac_x46_Frontend_x46_Packages_x46_Pkg_x46_packageExports
   mov qword ptr [rbp-48], rax
   mov rdx, rax
-  mov rax, [rdx]
-  mov qword ptr [rbp-56], rax
-  cmp qword ptr [rbp-56], 0
+  mov rbx, [rdx]
+  test rbx, rbx
   jne .L9
   mov rax, 0
   jmp .L10
   .L9:
-  cmp qword ptr [rbp-56], 1
+  cmp rbx, 1
   jne .L11
   .L9x:
   mov rdx, [rbp-48]
@@ -121,18 +135,30 @@ vuna_Vunac_x46_Driver_x46_BuiltinState_x46_packageOwnsBuiltin:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  pop r12
+  pop rbx
   jmp vuna_Base_x46_Data_x46_List_x46_memName
   .L11:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_2]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-48]
+  call rt_trap_case
   .L12:
   .L10:
   jmp .L8
   .L7:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_2]
+  add rdi, 8
+  mov rsi, r12
+  mov rdx, [rbp-24]
+  call rt_trap_case
   .L8:
   .L6:
   mov rsp, rbp
   pop rbp
+  pop r12
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Driver_x46_BuiltinState_x46_builtinIfacesFor
 vuna_Vunac_x46_Driver_x46_BuiltinState_x46_builtinIfacesFor:

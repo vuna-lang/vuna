@@ -7,11 +7,41 @@
   .quad 1
   .ascii "."
 .Llit_1:
+  .quad 32
+  .ascii "Vunac.Loader.Layers.usesOfLayer\000"
+.Llit_2:
+  .quad 30
+  .ascii "Vunac.Loader.Layers.closureGo\000"
+.Llit_3:
   .quad 28
   .ascii "layer closure fuel exhausted"
-.Llit_2:
+.Llit_4:
+  .quad 30
+  .ascii "Vunac.Loader.Layers.usesTotal\000"
+.Llit_5:
+  .quad 28
+  .ascii "Vunac.Loader.Layers.covered\000"
+.Llit_6:
+  .quad 34
+  .ascii "Vunac.Loader.Layers.importAllowed\000"
+.Llit_7:
+  .quad 30
+  .ascii "Vunac.Loader.Layers.labelBest\000"
+.Llit_8:
+  .quad 28
+  .ascii "Vunac.Loader.Layers.labelOf\000"
+.Llit_9:
+  .quad 33
+  .ascii "Vunac.Loader.Layers.layersOfRoot\000"
+.Llit_10:
   .quad 0
   .ascii ""
+.Llit_11:
+  .quad 33
+  .ascii "Vunac.Loader.Layers.checkImports\000"
+.Llit_12:
+  .quad 33
+  .ascii "Vunac.Loader.Layers.checkModules\000"
 .section .text
 .globl vuna_Vunac_x46_Loader_x46_Layers_x46_isLayerPrefix
 vuna_Vunac_x46_Loader_x46_Layers_x46_isLayerPrefix:
@@ -108,7 +138,12 @@ vuna_Vunac_x46_Loader_x46_Layers_x46_usesOfLayer:
   lea rax, [rip + rt_zero_ctor]
   jmp .L9
   .L8:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_1]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L9:
   .L5:
   mov rsp, rbp
@@ -134,7 +169,7 @@ vuna_Vunac_x46_Loader_x46_Layers_x46_closureGo:
   test rbx, rbx
   jg .L11
   .L10x:
-  lea rax, [rip + .Llit_1]
+  lea rax, [rip + .Llit_3]
   mov qword ptr [rbp-48], rax
   mov rdi, rax
   mov rsp, rbp
@@ -227,7 +262,12 @@ vuna_Vunac_x46_Loader_x46_Layers_x46_closureGo:
   mov qword ptr [rbp-168], 0
   jmp .L18
   .L17:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_2]
+  add rdi, 8
+  mov rsi, [rbp-72]
+  mov rdx, [rbp-64]
+  mov qword ptr [rbp-64], 0
+  call rt_trap_case
   .L18:
   .L14:
   .L12:
@@ -238,11 +278,14 @@ vuna_Vunac_x46_Loader_x46_Layers_x46_closureGo:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Layers_x46_usesTotal
 vuna_Vunac_x46_Loader_x46_Layers_x46_usesTotal:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 96
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-96], 0
+  mov qword ptr [rbp-32], 0
   mov qword ptr [rbp-16], rdi
   .L19:
   mov rax, [rbp-16]
@@ -250,8 +293,8 @@ vuna_Vunac_x46_Loader_x46_Layers_x46_usesTotal:
   mov qword ptr [rbp-24], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-32], rax
-  cmp qword ptr [rbp-32], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L20
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
@@ -282,19 +325,28 @@ vuna_Vunac_x46_Loader_x46_Layers_x46_usesTotal:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp rt_add
   .L20:
-  cmp qword ptr [rbp-32], 0
+  test rbx, rbx
   jne .L22
   .L20x:
   mov rax, 0
   jmp .L23
   .L22:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_4]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-24]
+  mov qword ptr [rbp-24], 0
+  call rt_trap_case
   .L23:
   .L21:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Layers_x46_closureBound
 vuna_Vunac_x46_Loader_x46_Layers_x46_closureBound:
@@ -417,7 +469,12 @@ vuna_Vunac_x46_Loader_x46_Layers_x46_covered:
   mov rax, 0
   jmp .L32
   .L31:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_5]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L32:
   .L28:
   mov rsp, rbp
@@ -468,11 +525,14 @@ vuna_Vunac_x46_Loader_x46_Layers_x46_importAllowed_lam36:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Layers_x46_importAllowed
 vuna_Vunac_x46_Loader_x46_Layers_x46_importAllowed:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 112
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-112], 0
+  mov qword ptr [rbp-48], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
@@ -482,8 +542,8 @@ vuna_Vunac_x46_Loader_x46_Layers_x46_importAllowed:
   mov qword ptr [rbp-40], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-48], rax
-  cmp qword ptr [rbp-48], 1
+  mov rbx, rax
+  cmp rbx, 1
   jne .L34
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
@@ -522,9 +582,11 @@ vuna_Vunac_x46_Loader_x46_Layers_x46_importAllowed:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L34:
-  cmp qword ptr [rbp-48], 0
+  test rbx, rbx
   jne .L39
   .L34x:
   mov rax, 1
@@ -540,11 +602,18 @@ vuna_Vunac_x46_Loader_x46_Layers_x46_importAllowed:
   mov qword ptr [rbp-104], 0
   jmp .L40
   .L39:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_6]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-40]
+  mov qword ptr [rbp-40], 0
+  call rt_trap_case
   .L40:
   .L35:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Layers_x46_layerMatches
 vuna_Vunac_x46_Loader_x46_Layers_x46_layerMatches:
@@ -682,7 +751,12 @@ vuna_Vunac_x46_Loader_x46_Layers_x46_labelBest:
   mov rax, [rdx]
   jmp .L51
   .L50:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_7]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L51:
   .L47:
   mov rsp, rbp
@@ -690,6 +764,8 @@ vuna_Vunac_x46_Loader_x46_Layers_x46_labelBest:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Layers_x46_labelOf
 vuna_Vunac_x46_Loader_x46_Layers_x46_labelOf:
+  push rbx
+  sub rsp, 8
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -703,15 +779,17 @@ vuna_Vunac_x46_Loader_x46_Layers_x46_labelOf:
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 0
+  mov rbx, rax
+  test rbx, rbx
   jne .L53
   mov rdi, [rbp-24]
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Base_x46_Loc_x46_prefixOfName
   .L53:
-  cmp qword ptr [rbp-40], 1
+  cmp rbx, 1
   jne .L55
   .L53x:
   mov rdx, [rbp-32]
@@ -723,13 +801,21 @@ vuna_Vunac_x46_Loader_x46_Layers_x46_labelOf:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   jmp vuna_Vunac_x46_Loader_x46_Layers_x46_labelBest
   .L55:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_8]
+  add rdi, 8
+  mov rsi, rbx
+  mov rdx, [rbp-32]
+  call rt_trap_case
   .L56:
   .L54:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop rbx
   ret
 .globl vuna_Vunac_x46_Loader_x46_Layers_x46_layersOfRoot
 vuna_Vunac_x46_Loader_x46_Layers_x46_layersOfRoot:
@@ -783,7 +869,12 @@ vuna_Vunac_x46_Loader_x46_Layers_x46_layersOfRoot:
   lea rax, [rip + rt_zero_ctor]
   jmp .L63
   .L62:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_9]
+  add rdi, 8
+  mov rsi, [rbp-40]
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  call rt_trap_case
   .L63:
   .L59:
   mov rsp, rbp
@@ -804,7 +895,7 @@ vuna_Vunac_x46_Loader_x46_Layers_x46_withImportSpan:
   mov rdi, rax
   call vuna_Vunac_x46_Base_x46_Loc_x46_spanFile
   mov qword ptr [rbp-40], rax
-  lea rax, [rip + .Llit_2]
+  lea rax, [rip + .Llit_10]
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-40]
   mov rsi, rax
@@ -1374,7 +1465,12 @@ vuna_Vunac_x46_Loader_x46_Layers_x46_checkImports:
   pop rbp
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L81:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_11]
+  add rdi, 8
+  mov rsi, [rbp-128]
+  mov rdx, [rbp-120]
+  mov qword ptr [rbp-120], 0
+  call rt_trap_case
   .L82:
   .L71:
   jmp .L69
@@ -1396,7 +1492,12 @@ vuna_Vunac_x46_Loader_x46_Layers_x46_checkImports:
   mov qword ptr [rbp-312], 0
   jmp .L91
   .L90:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_11]
+  add rdi, 8
+  mov rsi, [rbp-80]
+  mov rdx, [rbp-72]
+  mov qword ptr [rbp-72], 0
+  call rt_trap_case
   .L91:
   .L69:
   mov rsp, rbp
@@ -1538,7 +1639,12 @@ vuna_Vunac_x46_Loader_x46_Layers_x46_checkModules:
   mov qword ptr [rbp-40], rax
   jmp .L92
   .L99:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_12]
+  add rdi, 8
+  mov rsi, [rbp-216]
+  mov rdx, [rbp-208]
+  mov qword ptr [rbp-208], 0
+  call rt_trap_case
   .L100:
   .L98:
   .L96:
@@ -1561,7 +1667,12 @@ vuna_Vunac_x46_Loader_x46_Layers_x46_checkModules:
   mov qword ptr [rbp-264], 0
   jmp .L102
   .L101:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_12]
+  add rdi, 8
+  mov rsi, [rbp-56]
+  mov rdx, [rbp-48]
+  mov qword ptr [rbp-48], 0
+  call rt_trap_case
   .L102:
   .L94:
   mov rsp, rbp

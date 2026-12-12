@@ -7,6 +7,9 @@
   .quad 3
   .ascii "tty"
 .Llit_1:
+  .quad 29
+  .ascii "Base.Effect.Tty.ttyOpHIOHost\000"
+.Llit_2:
   .quad 7
   .ascii "default"
 .section .text
@@ -364,7 +367,9 @@ vuna_Base_x46_Effect_x46_Tty_x46_ttyOpHIOHost:
   mov qword ptr [rbp-32], rdx
   mov rax, rcx
   .L2:
-  mov rdx, [rbp-16]
+  mov rax, [rbp-16]
+  mov qword ptr [rbp-48], rax
+  mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-56], rax
   cmp qword ptr [rbp-56], 0
@@ -407,7 +412,11 @@ vuna_Base_x46_Effect_x46_Tty_x46_ttyOpHIOHost:
   mov rax, rdx
   jmp .L4
   .L3:
-  call rt_trap_impossible
+  lea rdi, [rip + .Llit_1]
+  add rdi, 8
+  mov rsi, [rbp-56]
+  mov rdx, [rbp-48]
+  call rt_trap_case
   .L4:
   mov rsp, rbp
   pop rbp
@@ -569,7 +578,7 @@ vuna_Base_x46_Effect_x46_Tty_x46_runTtyHost_lam25:
   mov qword ptr [rbp-32], rdx
   lea rax, [rip + vuna_static_vuna_gv_Core_x46_joinEff_1]
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Tty_x46_handleTtyHostHost_2]
-  lea rax, [rip + .Llit_1]
+  lea rax, [rip + .Llit_2]
   mov qword ptr [rbp-56], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-64], rax
