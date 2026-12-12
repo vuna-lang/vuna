@@ -11,6 +11,7 @@ vunac-frontend = "../vunac-frontend"
 vunac-elab = "../vunac-elab"
 vuna-plugin-kit = "../plugin-kit"
 vuna-json = "../json"
+vuna-toolkit-core = "../toolkit-core"
 
 [export]
 modules = [
@@ -20,6 +21,7 @@ modules = [
   "Vuna.Cost.Solve",
   "Vuna.Cost.Analyze",
   "Vuna.Cost.Plugin",
+  "Vuna.Cost.Report",
   "Vuna.Cost.Spec",
   "Vuna.Cost.Table",
 ]
