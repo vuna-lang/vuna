@@ -92,7 +92,9 @@ OOM / 内存预算报 live / limit / requested；除零报 lhs / rhs；数组越
   `${VUNA_OBS_DIR}/vuna-<pid>.jsonl`（目录不存在就 `mkdirat`；`O_APPEND|O_CLOEXEC`，
   打开时先写 `M` 头行）。level 首次读 `VUNA_OBS` 缓存，关闭路径是一次整数比较；每个事件
   在进程级行缓冲里拼好后**一次** `write`，写入用 `block_begin_if_parallel` 包住。文本日志
-  （`log@on` / `log@emit`）仍是 no-op；native 只认 env，不解析 `--obs*` argv。打开中的
+  （`log@on` / `log@emit`）同样只认 `VUNA_LOG*` env：阈值 / scope 首次门控时读入，
+  `text` / `jsonl` 行在 `rt_log_state_line` 里拼好后一次 `write`；`VUNA_LOG_FILE`
+  首次真正写时打开，失败回退 stderr。native 不解析 `--obs*` / `--log*` argv。打开中的
   span 用 256 个固定槽（token = 槽下标），并发线程竞争时最多丢一条 span，不会写坏内存。
   CPU 采样（`sampleStart/Stop`，`ITIMER_PROF` + SIGPROF）的 handler 原子自增后从
   `ucontext` 取 `REG_RIP` / `REG_RBP` / `REG_RSP`，沿 `rbp` 链把最多 16 帧（叶在前，
@@ -236,8 +238,8 @@ codegen**（同一 IR 的产物逐字节确定）。判定只看已发射的指�
   `gc.bad: kind=… count=… class=… wid=… header=0x… blk=0x…`。
 
 **可观测性**（规范见 [../tooling/observability.md](../tooling/observability.md)）：
-`@vuna@obs@*` 叶子是 **no-op 桩**（返回 `Int 0`）；高阶的 `@vuna@obs@span` / `spanLab` 调
-thunk 后原样返回结果，不写事件。因此 native 产物上 `VUNA_OBS` 不生效。
+`@vuna@obs@*` 的叶子和高阶 span 都由 `Vuna.Target.Native.ObsRuntime` 实现，见上节
+「观测」；native 产物上 `VUNA_OBS` 生效。
 
 ## 模块布局与确定性
 

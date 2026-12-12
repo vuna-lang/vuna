@@ -67,7 +67,7 @@ log! "level" msg
 | `VUNA_LOG_FORMAT` | `text`（缺省）/ `jsonl` |
 | `VUNA_LOG_FILE` | 输出文件；缺省 stderr。文件打不开时退回 stderr |
 
-阈值与 scope 在模块初始化时读一次，所以进程内改环境变量对已启动的进程无效。
+阈值与 scope 在**首次门控**时读一次（native / wasm 都是惰性初始化），所以进程内改环境变量对已启动的进程无效。
 
 ## `VUNA_LOG_SCOPE` 过滤
 
@@ -89,7 +89,7 @@ VUNA_LOG_SCOPE='!Vunac'              # 全开，只排除 compiler
 VUNA_LOG_SCOPE='Vuna.*.Dt,Main'      # glob + 点边界前缀
 ```
 
-匹配结果是按 scope 字符串记忆的（模块名是有限常量），同一 scope 只算一次。
+匹配在门控通过时按调用计算（scope 是有限常量，成本可忽略；不维护跨调用缓存）。
 
 ## 输出格式
 
@@ -113,7 +113,7 @@ VUNA_LOG_SCOPE='Vuna.*.Dt,Main'      # glob + 点边界前缀
   键序固定为 `ts` / `pid` / `level` / `scope` / `text`；`level` 是小写名字；字符串按 JSON
   转义（`"`、`\`、换行、回车、制表，其余 C0 控制字符写成 `\u00xx`），非 ASCII 原样输出。
 
-`VUNA_LOG_FILE` 在第一次真正要写时打开（lazy），进程退出时关闭。
+`VUNA_LOG_FILE` 在第一次真正要写时打开（lazy）；进程退出时由运行时 / wasm 宿主关闭并 flush。
 
 ## 关闭路径的成本
 
@@ -162,14 +162,19 @@ logTrace : String -> String -> Int          -- 级别 4
 
 | 后端 | `log@on` | `log@emit` |
 | --- | --- | --- |
-| OCaml | 按 `VUNA_LOG*` 计算 | 写一行（text / jsonl） |
-| wasm | 恒 `False` | 恒 `0` |
-| native | 恒 `False` | 恒 `0` |
+| native | 按 `VUNA_LOG*` 计算 | 写一行（text / jsonl），单次 `write` |
+| wasm | 按 `VUNA_LOG*` 计算 | 写一行（text / jsonl） |
+| 核心求值（`vuna test` 纯测试 / REPL） | 归约成 `False` | 归约成 `0` |
 
-即文本日志**只在 OCaml 后端输出**；wasm / native 上门控恒为假，`log!` 不产生任何输出
-（见 [后端与运行时](../backends/index.md) 的运行时符号表）。
-核心求值（`vuna test` 的纯测试、REPL）把 `log@on` 归约成 `False`、`log@emit` 归约成 `0`，
-所以纯测试里没有日志输出。
+native / wasm 都输出到 stderr 或 `VUNA_LOG_FILE`。平台差异：
+
+- **wasm** 的 jsonl `pid` 固定 `0`（WASI preview1 没有 `getpid`）；`VUNA_LOG_FILE`
+  相对路径落在 `--dir` 的 preopen 根，绝对路径也按该根解析；文件在进程退出时由
+  `wasm-host/run.mjs` flush。
+- **native** 的 `pid` 是真实进程号；超长 `VUNA_LOG_FILE`（≥ 4096 字节）按「打不开」
+  回退 stderr，不触发 trap。
+- 核心求值（`vuna test` 的纯测试、REPL）仍把 `log@on` 归约成 `False`、`log@emit`
+  归约成 `0`，所以纯测试里没有日志输出。
 
 ## 相关阅读
 

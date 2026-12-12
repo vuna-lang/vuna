@@ -148,7 +148,7 @@ anyref 局部，结果位置按未装箱整数生成、直接落在 `i64` 上；
 | 宿主叶子（`@vuna@host@*`） | `tryReadFile` / `tryWriteFile` / `tryWriteFileAtomic` / `tryReadDir` / `tryIsDirectory` / `tryMakeDir` / `tryMakeDirExclusive` / `tryRemoveFile` / `tryRemoveTree` / `tryRename`、`fileExists` / `fileSize`、`getenv` / `getcwd` / `execPath` / `realPath`（恒等）/ `getArgs`、`print` / `exitOp`、`newRef` / `readRef` / `writeRef`、`isTty`（恒 `False`） |
 | 运行期降级（trap） | `trySymlink`、`tryReadFileRange`、`sleep`、`readLine` / `readBytes`、`runIn` / `spawn` / `wait`；`fileMtime` 状态置不可用（`FsOp.FileMtime` 得 `Nothing`） |
 | 硬拒绝（IR 校验） | Mutex / Condvar / Atomic / Sched 家族：`CG_RuntimeSymbolUnsupported`，不生成产物 |
-| 其它 | `arrayEmpty`；`@vuna@log@on`（恒 `False`）/ `@vuna@log@emit`（恒 `0`）；obs 叶子桩 |
+| 其它 | `arrayEmpty`；`@vuna@log@on` / `@vuna@log@emit`（文本日志，按 `VUNA_LOG*` 写 stderr / `VUNA_LOG_FILE`）；obs 叶子桩 |
 
 契约 ↔ 表的一致性（`irInlineArity` 的 arity、未实现符号清单）由
 `packages/target-wasm/tests/RuntimeTable.vuna` 冻结。
@@ -191,6 +191,11 @@ anyref 局部，结果位置按未装箱整数生成、直接落在 `i64` 上；
 `@vuna@obs@level` / `log` / `counter` / `mark` / `spanBegin` / `spanEnd` / `sampleStart` /
 `sampleStop` 是 **no-op 桩**（返回盒装 `Int 0`）；`@vuna@obs@span` / `spanLab` 把最后一个
 thunk 应用到 unit 后返回，不产生计时数据。wasm 产物上 `VUNA_OBS` 不生效。
+
+**文本日志**（[logging.md](../tooling/logging.md)）：`@vuna@log@on` / `@vuna@log@emit` 按
+`VUNA_LOG*` 计算并写 stderr 或 `VUNA_LOG_FILE`，语义与 native 一致；WASI 没有 `getpid`，
+jsonl 的 `pid` 固定 `0`，文件路径相对 `--dir` 的 preopen 根，退出时由
+`wasm-host/run.mjs` flush。`vuna run --target wasm` 会转发 `VUNA_LOG*` / `VUNA_OBS*`。
 
 ## 实现约束
 
@@ -389,7 +394,8 @@ stdin / terminal。浏览器宿主层在 `wasm-host/`；Chromium 实跑由 `.#vu
 `vuna run --target wasm`、suite 的 wasm matrix、bench 与浏览器冒烟共用；不进 seed）。
 
 代价（按引擎管理，不按后端分叉）：无 `-W max-wasm-stack`（栈上限、递归深度、GC 阈值都是
-引擎参数）；观测面为零（`VUNA_OBS` 在 wasm 上是 no-op 桩）；能力矩阵按宿主取值。
+引擎参数）；观测面为零（`VUNA_OBS` 在 wasm 上是 no-op 桩），文本日志按 `VUNA_LOG*` 可用；
+能力矩阵按宿主取值。
 
 ## 插件形态
 

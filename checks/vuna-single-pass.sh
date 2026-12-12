@@ -4,7 +4,7 @@
 # 背景：`checkPackage` 在入口闭包覆盖导出面时跳过补做的 lib check；
 # 覆盖不全时 `writeIfaceShadow` 判 `iface-skip partial`（不写包接口），于是同一份源码
 # 再精化一遍，并且依赖方读不到导出面、只能整体回退全量。两者都**不报错**，只留下
-# 结构化观测事件；native 后端的文本日志恒关，所以门禁读 `VUNA_OBS=2` 的 trace。
+# 结构化观测事件；这条门禁读 `VUNA_OBS=2` 的 trace（不依赖文本日志格式）。
 # 包级入口加载会把本包 `[export].modules` 当额外根并入入口闭包（`Loader.Flatten`），
 # 所以正常情况不会出现 `iface-skip`；这条门禁守的是「额外根失效」这类回归。
 #
