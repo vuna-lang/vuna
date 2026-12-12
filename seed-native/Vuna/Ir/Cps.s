@@ -10813,10 +10813,6 @@ vuna_Vuna_x46_Ir_x46_Cps_x46_isEffResultTy:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vuna_x46_Ir_x46_Cps_x46_isEffResultTy
-vuna_gv_Vuna_x46_Ir_x46_Cps_x46_isEffResultTy:
-  mov rdi, rsi
-  jmp vuna_Vuna_x46_Ir_x46_Cps_x46_isEffResultTy
 .globl vuna_Vuna_x46_Ir_x46_Cps_x46_isEffContLambda
 vuna_Vuna_x46_Ir_x46_Cps_x46_isEffContLambda:
   lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Ir_x46_Cps_x46_isEffResultTy_1]
@@ -34013,10 +34009,6 @@ vuna_Vuna_x46_Ir_x46_Cps_x46_cpsMachineStages_lam1895:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vuna_x46_Ir_x46_Cps_x46_mMarkedDef
-vuna_gv_Vuna_x46_Ir_x46_Cps_x46_mMarkedDef:
-  mov rdi, rsi
-  jmp vuna_Vuna_x46_Ir_x46_Cps_x46_mMarkedDef
 .globl vuna_Vuna_x46_Ir_x46_Cps_x46_cpsMachineStages_lam1896
 vuna_Vuna_x46_Ir_x46_Cps_x46_cpsMachineStages_lam1896:
   push rbp
@@ -34043,10 +34035,6 @@ vuna_Vuna_x46_Ir_x46_Cps_x46_cpsMachineStages_lam1896:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vuna_x46_Ir_x46_Cps_x46_mApplysDef
-vuna_gv_Vuna_x46_Ir_x46_Cps_x46_mApplysDef:
-  mov rdi, rsi
-  jmp vuna_Vuna_x46_Ir_x46_Cps_x46_mApplysDef
 .globl vuna_Vuna_x46_Ir_x46_Cps_x46_cpsMachineStages_lam1897
 vuna_Vuna_x46_Ir_x46_Cps_x46_cpsMachineStages_lam1897:
   push rbp
@@ -34073,10 +34061,6 @@ vuna_Vuna_x46_Ir_x46_Cps_x46_cpsMachineStages_lam1897:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vuna_x46_Ir_x46_Cps_x46_mStepsDef
-vuna_gv_Vuna_x46_Ir_x46_Cps_x46_mStepsDef:
-  mov rdi, rsi
-  jmp vuna_Vuna_x46_Ir_x46_Cps_x46_mStepsDef
 .globl vuna_Vuna_x46_Ir_x46_Cps_x46_cpsMachineStages_lam1898
 vuna_Vuna_x46_Ir_x46_Cps_x46_cpsMachineStages_lam1898:
   push rbp

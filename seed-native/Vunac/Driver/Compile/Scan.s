@@ -191,10 +191,6 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_slashToDot:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_slashToDot
-vuna_gv_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_slashToDot:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_slashToDot
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_slashesToDots
 vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_slashesToDots:
   push rbp
@@ -670,10 +666,6 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_appendBuiltinClosureMods_lam34:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_closureModName
-vuna_gv_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_closureModName:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_closureModName
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_appendBuiltinClosureMods_lam39
 vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_appendBuiltinClosureMods_lam39:
   push rbp
@@ -1561,14 +1553,6 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_scanModEff:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_scanModEff
-vuna_gv_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_scanModEff:
-  mov rdi, rsi
-  mov rsi, rdx
-  mov rdx, rcx
-  mov rcx, r8
-  mov r8, r9
-  jmp vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_scanModEff
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_scanRootEff_lam73
 vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_scanRootEff_lam73:
   push rbp
@@ -2033,14 +2017,6 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_scanRootsEff_lam81:
   pop r12
   pop rbx
   ret
-.globl vuna_gv_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_appendBuiltinClosureMods
-vuna_gv_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_appendBuiltinClosureMods:
-  mov rdi, rsi
-  mov rsi, rdx
-  mov rdx, rcx
-  mov rcx, r8
-  mov r8, r9
-  jmp vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_appendBuiltinClosureMods
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_scanRootsEff_lam93
 vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_scanRootsEff_lam93:
   push rbp
@@ -2312,13 +2288,6 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_scanRootsEff:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_scanRootsEff
-vuna_gv_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_scanRootsEff:
-  mov rdi, rsi
-  mov rsi, rdx
-  mov rdx, rcx
-  mov rcx, r8
-  jmp vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_scanRootsEff
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_closureModsEff_lam101
 vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_closureModsEff_lam101:
   push rbp
@@ -2397,9 +2366,4 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_closureModsEff:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_findClosureMod
-vuna_gv_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_findClosureMod:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_findClosureMod
 .section .note.GNU-stack,"",@progbits

@@ -1702,7 +1702,7 @@ vuna_Vunac_x46_Loader_x46_Macro_x46_qualifyVar_lam95:
 vuna_Vunac_x46_Loader_x46_Macro_x46_qualifyVar:
   push rbp
   mov rbp, rsp
-  sub rsp, 192
+  sub rsp, 208
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
@@ -1712,61 +1712,66 @@ vuna_Vunac_x46_Loader_x46_Macro_x46_qualifyVar:
   .L94:
   mov rax, [rbp-24]
   mov qword ptr [rbp-56], rax
-  mov rdi, [rbp-32]
-  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9423
+  lea rax, [rip + vuna_static_vuna_gv_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf_1]
   mov qword ptr [rbp-64], rax
+  mov rax, [rbp-32]
+  mov qword ptr [rbp-72], rax
+  mov rdi, [rbp-64]
+  mov rsi, rax
+  call vuna_Base_x46_Data_x46_List_x46_map
+  mov qword ptr [rbp-80], rax
   mov rdi, [rbp-56]
   mov rsi, rax
   call vuna_Base_x46_Data_x46_List_x46_append
-  mov qword ptr [rbp-72], rax
-  mov rax, [rbp-16]
-  mov qword ptr [rbp-80], rax
-  mov rdx, rax
-  mov rax, [rdx+24]
   mov qword ptr [rbp-88], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-96], rax
   mov rdx, rax
-  mov rax, [rdx+8]
+  mov rax, [rdx+24]
   mov qword ptr [rbp-104], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-112], rax
   mov rdx, rax
-  mov rax, [rdx+16]
+  mov rax, [rdx+8]
   mov qword ptr [rbp-120], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-128], rax
   mov rdx, rax
-  mov rax, [rdx+32]
+  mov rax, [rdx+16]
   mov qword ptr [rbp-136], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-144], rax
   mov rdx, rax
-  mov rax, [rdx+40]
+  mov rax, [rdx+32]
   mov qword ptr [rbp-152], rax
-  mov rax, [rbp-72]
+  mov rax, [rbp-16]
   mov qword ptr [rbp-160], rax
-  mov rax, [rbp-40]
+  mov rdx, rax
+  mov rax, [rdx+40]
   mov qword ptr [rbp-168], rax
+  mov rax, [rbp-88]
+  mov qword ptr [rbp-176], rax
+  mov rax, [rbp-40]
+  mov qword ptr [rbp-184], rax
   sub rsp, 8
   push rax
-  mov rdi, [rbp-88]
-  mov rsi, [rbp-104]
-  mov rdx, [rbp-120]
-  mov rcx, [rbp-136]
-  mov r8, [rbp-152]
-  mov r9, [rbp-160]
+  mov rdi, [rbp-104]
+  mov rsi, [rbp-120]
+  mov rdx, [rbp-136]
+  mov rcx, [rbp-152]
+  mov r8, [rbp-168]
+  mov r9, [rbp-176]
   call vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveGlobal
   add rsp, 16
-  mov qword ptr [rbp-176], rax
+  mov qword ptr [rbp-192], rax
   mov rdi, 32
   call rt_alloc_fast
   mov qword ptr [rax+32], 0
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
-  mov qword ptr [rbp-184], rax
+  mov qword ptr [rbp-200], rax
   lea rax, [rip + vuna_Vunac_x46_Loader_x46_Macro_x46_qualifyVar_lam95]
-  mov rdx, [rbp-184]
+  mov rdx, [rbp-200]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-40]
@@ -1774,8 +1779,8 @@ vuna_Vunac_x46_Loader_x46_Macro_x46_qualifyVar:
   mov rax, [rbp-48]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
-  mov qword ptr [rbp-192], rax
-  mov rdi, [rbp-176]
+  mov qword ptr [rbp-208], rax
+  mov rdi, [rbp-192]
   mov rsi, rax
   mov rsp, rbp
   pop rbp
@@ -6737,34 +6742,6 @@ vuna_Vunac_x46_Loader_x46_Macro_x46_processExpr_lam260:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Loader_x46_Macro_x46_processExpr
-vuna_gv_Vunac_x46_Loader_x46_Macro_x46_processExpr:
-  push rbp
-  mov rbp, rsp
-  sub rsp, 64
-  mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-64], 0
-  mov rax, rsi
-  mov qword ptr [rbp-16], rax
-  mov rax, rdx
-  mov qword ptr [rbp-24], rax
-  mov rax, rcx
-  mov qword ptr [rbp-32], rax
-  mov rax, r8
-  mov qword ptr [rbp-40], rax
-  mov rax, r9
-  mov qword ptr [rbp-48], rax
-  mov rax, [rbp+16]
-  mov qword ptr [rbp-56], rax
-  mov rdi, [rbp-16]
-  mov rsi, [rbp-24]
-  mov rdx, [rbp-32]
-  mov rcx, [rbp-40]
-  mov r8, [rbp-48]
-  mov r9, [rbp-56]
-  mov rsp, rbp
-  pop rbp
-  jmp vuna_Vunac_x46_Loader_x46_Macro_x46_processExpr
 .globl vuna_Vunac_x46_Loader_x46_Macro_x46_processExpr_lam269
 vuna_Vunac_x46_Loader_x46_Macro_x46_processExpr_lam269:
   push rbp
@@ -13091,8 +13068,4 @@ vuna_Vunac_x46_Loader_x46_Macro_x46_processDecls:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
-.globl vuna_gv_Vunac_x46_Loader_x46_Macro_x46_macroDeclOfDef
-vuna_gv_Vunac_x46_Loader_x46_Macro_x46_macroDeclOfDef:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Loader_x46_Macro_x46_macroDeclOfDef
 .section .note.GNU-stack,"",@progbits

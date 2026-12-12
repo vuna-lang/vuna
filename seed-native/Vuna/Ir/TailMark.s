@@ -49,13 +49,14 @@ vuna_Vuna_x46_Ir_x46_TailMark_x46_addDef:
   mov rax, [rdx+48]
   mov rax, [rdx+56]
   mov rax, [rdx+64]
-  mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
-  mov rsi, [rbp-48]
-  mov rdx, [rbp-56]
-  mov rcx, [rbp-16]
+  mov rdi, [rip + rt_caf_Hashable_6a959e8f52297980_Core_x36_46_x36_String]
+  mov rsi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
+  mov rdx, [rbp-48]
+  mov rcx, [rbp-56]
+  mov r8, [rbp-16]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9443
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_insert
   .L1:
   lea rdi, [rip + .Llit_0]
   add rdi, 8
@@ -66,11 +67,6 @@ vuna_Vuna_x46_Ir_x46_TailMark_x46_addDef:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vuna_x46_Ir_x46_TailMark_x46_addDef
-vuna_gv_Vuna_x46_Ir_x46_TailMark_x46_addDef:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vuna_x46_Ir_x46_TailMark_x46_addDef
 .globl vuna_Vuna_x46_Ir_x46_TailMark_x46_arityTableOf
 vuna_Vuna_x46_Ir_x46_TailMark_x46_arityTableOf:
   push rbp
@@ -87,7 +83,7 @@ vuna_Vuna_x46_Ir_x46_TailMark_x46_arityTableOf:
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-32]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9415
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9468
   mov qword ptr [rbp-48], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-56], rax
@@ -112,7 +108,7 @@ vuna_Vuna_x46_Ir_x46_TailMark_x46_arityOfTable:
   mov rdx, [rbp-16]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9433
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9488
 .globl vuna_Vuna_x46_Ir_x46_TailMark_x46_tailFuelOf
 vuna_Vuna_x46_Ir_x46_TailMark_x46_tailFuelOf:
   push rbp
@@ -138,21 +134,6 @@ vuna_Vuna_x46_Ir_x46_TailMark_x46_tailFuelOf:
   mov rsp, rbp
   pop rbp
   jmp rt_add
-.globl vuna_gv_Vuna_x46_Ir_x46_TailMark_x46_stripTailAt
-vuna_gv_Vuna_x46_Ir_x46_TailMark_x46_stripTailAt:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vuna_x46_Ir_x46_TailMark_x46_stripTailAt
-.globl vuna_gv_Vuna_x46_Ir_x46_TailMark_x46_stripField
-vuna_gv_Vuna_x46_Ir_x46_TailMark_x46_stripField:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vuna_x46_Ir_x46_TailMark_x46_stripField
-.globl vuna_gv_Vuna_x46_Ir_x46_TailMark_x46_stripAlt
-vuna_gv_Vuna_x46_Ir_x46_TailMark_x46_stripAlt:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vuna_x46_Ir_x46_TailMark_x46_stripAlt
 .globl vuna_Vuna_x46_Ir_x46_TailMark_x46_stripTailAt
 vuna_Vuna_x46_Ir_x46_TailMark_x46_stripTailAt:
   push rbx
@@ -1314,26 +1295,6 @@ vuna_Vuna_x46_Ir_x46_TailMark_x46_stripTail:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vuna_x46_Ir_x46_TailMark_x46_stripTailAt
-.globl vuna_gv_Vuna_x46_Ir_x46_TailMark_x46_annotateAt
-vuna_gv_Vuna_x46_Ir_x46_TailMark_x46_annotateAt:
-  mov rdi, rsi
-  mov rsi, rdx
-  mov rdx, rcx
-  mov rcx, r8
-  jmp vuna_Vuna_x46_Ir_x46_TailMark_x46_annotateAt
-.globl vuna_gv_Vuna_x46_Ir_x46_TailMark_x46_annotateField
-vuna_gv_Vuna_x46_Ir_x46_TailMark_x46_annotateField:
-  mov rdi, rsi
-  mov rsi, rdx
-  mov rdx, rcx
-  jmp vuna_Vuna_x46_Ir_x46_TailMark_x46_annotateField
-.globl vuna_gv_Vuna_x46_Ir_x46_TailMark_x46_annotateAlt
-vuna_gv_Vuna_x46_Ir_x46_TailMark_x46_annotateAlt:
-  mov rdi, rsi
-  mov rsi, rdx
-  mov rdx, rcx
-  mov rcx, r8
-  jmp vuna_Vuna_x46_Ir_x46_TailMark_x46_annotateAlt
 .globl vuna_Vuna_x46_Ir_x46_TailMark_x46_annotateAt
 vuna_Vuna_x46_Ir_x46_TailMark_x46_annotateAt:
   push rbx
@@ -3049,11 +3010,6 @@ vuna_Vuna_x46_Ir_x46_TailMark_x46_annotateDef:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vuna_x46_Ir_x46_TailMark_x46_annotateDef
-vuna_gv_Vuna_x46_Ir_x46_TailMark_x46_annotateDef:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vuna_x46_Ir_x46_TailMark_x46_annotateDef
 .globl vuna_Vuna_x46_Ir_x46_TailMark_x46_annotateDefsWith
 vuna_Vuna_x46_Ir_x46_TailMark_x46_annotateDefsWith:
   push rbp
@@ -3120,11 +3076,6 @@ vuna_Vuna_x46_Ir_x46_TailMark_x46_annotateBody:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vuna_x46_Ir_x46_TailMark_x46_annotateAt
-.globl vuna_gv_Vuna_x46_Ir_x46_TailMark_x46_arityOfTable
-vuna_gv_Vuna_x46_Ir_x46_TailMark_x46_arityOfTable:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vuna_x46_Ir_x46_TailMark_x46_arityOfTable
 .globl vuna_Vuna_x46_Ir_x46_TailMark_x46_annotateDefs
 vuna_Vuna_x46_Ir_x46_TailMark_x46_annotateDefs:
   push rbp

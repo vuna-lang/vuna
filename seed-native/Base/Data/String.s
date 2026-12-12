@@ -1536,39 +1536,6 @@ vuna_Base_x46_Data_x46_String_x46_trimRightGo:
   pop r12
   pop rbx
   jmp rt_str_substring
-.globl vuna_Base_x46_Data_x46_String_x46_trimRight
-vuna_Base_x46_Data_x46_String_x46_trimRight:
-  push rbp
-  mov rbp, rsp
-  sub rsp, 80
-  mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-16], rdi
-  .L126:
-  mov rax, [rbp-16]
-  mov qword ptr [rbp-24], rax
-  mov rax, [rax]
-  mov qword ptr [rbp-32], rax
-  mov rax, 1
-  mov qword ptr [rbp-40], rax
-  mov rdi, [rbp-32]
-  mov rsi, rax
-  call rt_sub
-  mov qword ptr [rbp-48], rax
-  mov rax, [rbp-16]
-  mov rax, [rax]
-  mov qword ptr [rbp-56], rax
-  mov rax, 1
-  mov qword ptr [rbp-64], rax
-  mov rdi, [rbp-56]
-  mov rsi, rax
-  call rt_add
-  mov qword ptr [rbp-72], rax
-  mov rdi, [rbp-24]
-  mov rsi, [rbp-48]
-  mov rdx, rax
-  mov rsp, rbp
-  pop rbp
-  jmp vuna_Base_x46_Data_x46_String_x46_trimRightGo
 .globl vuna_Base_x46_Data_x46_String_x46_trim
 vuna_Base_x46_Data_x46_String_x46_trim:
   push rbp
@@ -1576,7 +1543,7 @@ vuna_Base_x46_Data_x46_String_x46_trim:
   sub rsp, 128
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
-  .L127:
+  .L126:
   mov rax, [rbp-16]
   mov qword ptr [rbp-24], rax
   mov rax, [rax]
@@ -1623,14 +1590,4 @@ vuna_Base_x46_Data_x46_String_x46_trim:
   mov rsp, rbp
   pop rbp
   jmp vuna_Base_x46_Data_x46_String_x46_trimLeftGo
-.globl vuna_gv_Base_x46_Data_x46_String_x46_split
-vuna_gv_Base_x46_Data_x46_String_x46_split:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Base_x46_Data_x46_String_x46_split
-.globl vuna_gv_Base_x46_Data_x46_String_x46_startsWith
-vuna_gv_Base_x46_Data_x46_String_x46_startsWith:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Base_x46_Data_x46_String_x46_startsWith
 .section .note.GNU-stack,"",@progbits

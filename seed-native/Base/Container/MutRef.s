@@ -65,10 +65,6 @@ vuna_Base_x46_Container_x46_MutRef_x46_read_lam3:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Base_x46_Container_x46_MutRef_x46_cell
-vuna_gv_Base_x46_Container_x46_MutRef_x46_cell:
-  mov rdi, rsi
-  jmp vuna_Base_x46_Container_x46_MutRef_x46_cell
 .globl vuna_Base_x46_Container_x46_MutRef_x46_read_lam2
 vuna_Base_x46_Container_x46_MutRef_x46_read_lam2:
   push rbp
@@ -440,14 +436,4 @@ vuna_Base_x46_Container_x46_MutRef_x46_withMutRef:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Base_x46_Container_x46_MutRef_x46_write
-vuna_gv_Base_x46_Container_x46_MutRef_x46_write:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Base_x46_Container_x46_MutRef_x46_write
-.globl vuna_gv_Base_x46_Container_x46_MutRef_x46_withMutRef
-vuna_gv_Base_x46_Container_x46_MutRef_x46_withMutRef:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Base_x46_Container_x46_MutRef_x46_withMutRef
 .section .note.GNU-stack,"",@progbits

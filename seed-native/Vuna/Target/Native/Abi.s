@@ -1747,12 +1747,4 @@ vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeFloatLitLabel:
   mov rsp, rbp
   pop rbp
   jmp rt_str_concat
-.globl vuna_gv_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeStrLitLabel
-vuna_gv_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeStrLitLabel:
-  mov rdi, rsi
-  jmp vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeStrLitLabel
-.globl vuna_gv_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeFloatLitLabel
-vuna_gv_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeFloatLitLabel:
-  mov rdi, rsi
-  jmp vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeFloatLitLabel
 .section .note.GNU-stack,"",@progbits

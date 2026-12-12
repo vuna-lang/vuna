@@ -322,8 +322,4 @@ vuna_Vunac_x46_Driver_x46_BuiltinState_x46_withBuiltinModules:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Driver_x46_BuiltinState_x46_builtinIfacesFor
-vuna_gv_Vunac_x46_Driver_x46_BuiltinState_x46_builtinIfacesFor:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Driver_x46_BuiltinState_x46_builtinIfacesFor
 .section .note.GNU-stack,"",@progbits

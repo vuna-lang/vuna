@@ -241,16 +241,6 @@ vuna_Vunac_x46_Frontend_x46_MacroMap_x46_addExpr:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Frontend_x46_MacroMap_x46_addExpr
-vuna_gv_Vunac_x46_Frontend_x46_MacroMap_x46_addExpr:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Frontend_x46_MacroMap_x46_addExpr
-.globl vuna_gv_Vunac_x46_Frontend_x46_MacroMap_x46_ignorePat
-vuna_gv_Vunac_x46_Frontend_x46_MacroMap_x46_ignorePat:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Frontend_x46_MacroMap_x46_ignorePat
 .globl vuna_Vunac_x46_Frontend_x46_MacroMap_x46_addCall
 vuna_Vunac_x46_Frontend_x46_MacroMap_x46_addCall:
   push rbp
@@ -276,11 +266,6 @@ vuna_Vunac_x46_Frontend_x46_MacroMap_x46_addCall:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldDecl
-.globl vuna_gv_Vunac_x46_Frontend_x46_MacroMap_x46_addCall
-vuna_gv_Vunac_x46_Frontend_x46_MacroMap_x46_addCall:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Frontend_x46_MacroMap_x46_addCall
 .globl vuna_Vunac_x46_Frontend_x46_MacroMap_x46_macroCallNamesOfDecls
 vuna_Vunac_x46_Frontend_x46_MacroMap_x46_macroCallNamesOfDecls:
   push rbp
@@ -351,11 +336,6 @@ vuna_Vunac_x46_Frontend_x46_MacroMap_x46_addVarName:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Frontend_x46_MacroMap_x46_addVarName
-vuna_gv_Vunac_x46_Frontend_x46_MacroMap_x46_addVarName:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Frontend_x46_MacroMap_x46_addVarName
 .globl vuna_Vunac_x46_Frontend_x46_MacroMap_x46_macroBodyNamesOf
 vuna_Vunac_x46_Frontend_x46_MacroMap_x46_macroBodyNamesOf:
   push rbx

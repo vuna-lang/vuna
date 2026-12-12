@@ -2087,14 +2087,6 @@ vuna_Vuna_x46_Ir_x46_Synthetic_x46_effCaseToLetDef:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vuna_x46_Ir_x46_Synthetic_x46_stripRtLocs
-vuna_gv_Vuna_x46_Ir_x46_Synthetic_x46_stripRtLocs:
-  mov rdi, rsi
-  jmp vuna_Vuna_x46_Ir_x46_Synthetic_x46_stripRtLocs
-.globl vuna_gv_Vuna_x46_Ir_x46_Synthetic_x46_stripRtLocsAlt
-vuna_gv_Vuna_x46_Ir_x46_Synthetic_x46_stripRtLocsAlt:
-  mov rdi, rsi
-  jmp vuna_Vuna_x46_Ir_x46_Synthetic_x46_stripRtLocsAlt
 .globl vuna_Vuna_x46_Ir_x46_Synthetic_x46_stripRtLocs_lam137
 vuna_Vuna_x46_Ir_x46_Synthetic_x46_stripRtLocs_lam137:
   push rbp
@@ -3237,10 +3229,6 @@ vuna_Vuna_x46_Ir_x46_Synthetic_x46_stripDef:
   add rsp, 8
   pop rbx
   ret
-.globl vuna_gv_Vuna_x46_Ir_x46_Synthetic_x46_stripDef
-vuna_gv_Vuna_x46_Ir_x46_Synthetic_x46_stripDef:
-  mov rdi, rsi
-  jmp vuna_Vuna_x46_Ir_x46_Synthetic_x46_stripDef
 .globl vuna_Vuna_x46_Ir_x46_Synthetic_x46_stripGroup
 vuna_Vuna_x46_Ir_x46_Synthetic_x46_stripGroup:
   push rbp
@@ -3365,10 +3353,6 @@ vuna_Vuna_x46_Ir_x46_Synthetic_x46_stripEntry:
   add rsp, 8
   pop rbx
   ret
-.globl vuna_gv_Vuna_x46_Ir_x46_Synthetic_x46_stripGroup
-vuna_gv_Vuna_x46_Ir_x46_Synthetic_x46_stripGroup:
-  mov rdi, rsi
-  jmp vuna_Vuna_x46_Ir_x46_Synthetic_x46_stripGroup
 .globl vuna_Vuna_x46_Ir_x46_Synthetic_x46_stripUnit
 vuna_Vuna_x46_Ir_x46_Synthetic_x46_stripUnit:
   push rbp
@@ -3459,12 +3443,4 @@ vuna_Vuna_x46_Ir_x46_Synthetic_x46_stripRtLocsProgram:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vuna_x46_Ir_x46_Synthetic_x46_effCaseToLetDef
-vuna_gv_Vuna_x46_Ir_x46_Synthetic_x46_effCaseToLetDef:
-  mov rdi, rsi
-  jmp vuna_Vuna_x46_Ir_x46_Synthetic_x46_effCaseToLetDef
-.globl vuna_gv_Vuna_x46_Ir_x46_Synthetic_x46_stripRtLocsProgram
-vuna_gv_Vuna_x46_Ir_x46_Synthetic_x46_stripRtLocsProgram:
-  mov rdi, rsi
-  jmp vuna_Vuna_x46_Ir_x46_Synthetic_x46_stripRtLocsProgram
 .section .note.GNU-stack,"",@progbits

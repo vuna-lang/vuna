@@ -3350,12 +3350,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_warnAt1Mod:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Elab_x46_Types_x46_ecAddWarning
-.globl vuna_gv_Vunac_x46_Elab_x46_Usage_x46_renameSuggestion
-vuna_gv_Vunac_x46_Elab_x46_Usage_x46_renameSuggestion:
-  mov rdi, rsi
-  mov rsi, rdx
-  mov rdx, rcx
-  jmp vuna_Vunac_x46_Elab_x46_Usage_x46_renameSuggestion
 .globl vuna_Vunac_x46_Elab_x46_Usage_x46_warnUnusedBinder
 vuna_Vunac_x46_Elab_x46_Usage_x46_warnUnusedBinder:
   push rbp

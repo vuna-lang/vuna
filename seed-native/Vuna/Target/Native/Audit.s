@@ -385,16 +385,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditRtAppKeys:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditKeys
-vuna_gv_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditKeys:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditKeys
-.globl vuna_gv_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditAltKeys
-vuna_gv_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditAltKeys:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditAltKeys
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditKeys_lam57
 vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditKeys_lam57:
   push rbp
@@ -1588,10 +1578,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditInCategory:
   mov rsp, rbp
   pop rbp
   jmp rt_str_eq
-.globl vuna_gv_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditRestOf
-vuna_gv_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditRestOf:
-  mov rdi, rsi
-  jmp vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditRestOf
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditCategoryExamples
 vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditCategoryExamples:
   push rbp
@@ -1734,11 +1720,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditExamplesText:
   add rsp, 8
   pop rbx
   ret
-.globl vuna_gv_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditInCategory
-vuna_gv_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditInCategory:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditInCategory
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditCategoryLine
 vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditCategoryLine:
   push rbp
@@ -1828,11 +1809,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditCategoryLine:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditDefKeys
-vuna_gv_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditDefKeys:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditDefKeys
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_nativeAuditLines_lam140
 vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_nativeAuditLines_lam140:
   push rbp

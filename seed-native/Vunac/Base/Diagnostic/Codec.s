@@ -1972,11 +1972,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decEdit:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_thenPair
-.globl vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decEdit
-vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decEdit:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decEdit
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decSuggestion_lam124
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decSuggestion_lam124:
   push rbp
@@ -2724,11 +2719,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decField_lam151:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decCandidate
-vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decCandidate:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decCandidate
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decField_lam152
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decField_lam152:
   push rbp
@@ -3918,11 +3908,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decIce:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_thenPair
-.globl vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decSpan
-vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decSpan:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decSpan
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decTrace_lam187
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decTrace_lam187:
   push rbp
@@ -4287,31 +4272,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_mtAbsent:
   pop r12
   pop rbx
   ret
-.globl vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decLabel
-vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decLabel:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decLabel
-.globl vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decField
-vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decField:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decField
-.globl vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decTrace
-vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decTrace:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decTrace
-.globl vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decSuggestion
-vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decSuggestion:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decSuggestion
-.globl vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decIce
-vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decIce:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decIce
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decDiag_lam234
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decDiag_lam234:
   push rbx

@@ -637,11 +637,6 @@ vuna_Vunac_x46_Loader_x46_Layers_x46_layerMatches:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Loader_x46_Layers_x46_isLayerPrefix
-.globl vuna_gv_Vunac_x46_Loader_x46_Layers_x46_layerMatches
-vuna_gv_Vunac_x46_Loader_x46_Layers_x46_layerMatches:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Loader_x46_Layers_x46_layerMatches
 .globl vuna_Vunac_x46_Loader_x46_Layers_x46_matchingLayers
 vuna_Vunac_x46_Loader_x46_Layers_x46_matchingLayers:
   push rbp
@@ -1063,11 +1058,6 @@ vuna_Vunac_x46_Loader_x46_Layers_x46_checkImports_lam76:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Loader_x46_Layers_x46_withImportSpan
-vuna_gv_Vunac_x46_Loader_x46_Layers_x46_withImportSpan:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Loader_x46_Layers_x46_withImportSpan
 .globl vuna_Vunac_x46_Loader_x46_Layers_x46_checkImports_lam85
 vuna_Vunac_x46_Loader_x46_Layers_x46_checkImports_lam85:
   push rbp

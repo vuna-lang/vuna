@@ -1106,13 +1106,6 @@ vuna_Base_x46_Effect_x46_Console_x46_handleConsoleHostHost_lam50:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Base_x46_Effect_x46_Console_x46_consoleOpHILib
-vuna_gv_Base_x46_Effect_x46_Console_x46_consoleOpHILib:
-  mov rdi, rsi
-  mov rsi, rdx
-  mov rdx, rcx
-  mov rcx, r8
-  jmp vuna_Base_x46_Effect_x46_Console_x46_consoleOpHILib
 .globl vuna_Base_x46_Effect_x46_Console_x46_handleConsoleHostHost_lam49
 vuna_Base_x46_Effect_x46_Console_x46_handleConsoleHostHost_lam49:
   push rbp
@@ -1196,11 +1189,6 @@ vuna_Base_x46_Effect_x46_Console_x46_handleConsoleHostHost:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Base_x46_Effect_x46_Console_x46_handleConsoleHostHost
-vuna_gv_Base_x46_Effect_x46_Console_x46_handleConsoleHostHost:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Base_x46_Effect_x46_Console_x46_handleConsoleHostHost
 .globl vuna_Base_x46_Effect_x46_Console_x46_runConsoleHost_lam53
 vuna_Base_x46_Effect_x46_Console_x46_runConsoleHost_lam53:
   push rbp
@@ -1256,9 +1244,4 @@ vuna_Base_x46_Effect_x46_Console_x46_runConsoleHost:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Base_x46_Effect_x46_Console_x46_consolePrint
-vuna_gv_Base_x46_Effect_x46_Console_x46_consolePrint:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Base_x46_Effect_x46_Console_x46_consolePrint
 .section .note.GNU-stack,"",@progbits

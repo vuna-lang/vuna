@@ -3537,9 +3537,4 @@ vuna_Vuna_x46_Target_x46_Native_x46_Range_x46_factsLet:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vuna_x46_Target_x46_Native_x46_Range_x46_rangeOf
-vuna_gv_Vuna_x46_Target_x46_Native_x46_Range_x46_rangeOf:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vuna_x46_Target_x46_Native_x46_Range_x46_rangeOf
 .section .note.GNU-stack,"",@progbits

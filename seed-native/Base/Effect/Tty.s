@@ -468,13 +468,6 @@ vuna_Base_x46_Effect_x46_Tty_x46_handleTtyHostHost_lam22:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Base_x46_Effect_x46_Tty_x46_ttyOpHIOHost
-vuna_gv_Base_x46_Effect_x46_Tty_x46_ttyOpHIOHost:
-  mov rdi, rsi
-  mov rsi, rdx
-  mov rdx, rcx
-  mov rcx, r8
-  jmp vuna_Base_x46_Effect_x46_Tty_x46_ttyOpHIOHost
 .globl vuna_Base_x46_Effect_x46_Tty_x46_handleTtyHostHost_lam21
 vuna_Base_x46_Effect_x46_Tty_x46_handleTtyHostHost_lam21:
   push rbp
@@ -558,11 +551,6 @@ vuna_Base_x46_Effect_x46_Tty_x46_handleTtyHostHost:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Base_x46_Effect_x46_Tty_x46_handleTtyHostHost
-vuna_gv_Base_x46_Effect_x46_Tty_x46_handleTtyHostHost:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Base_x46_Effect_x46_Tty_x46_handleTtyHostHost
 .globl vuna_Base_x46_Effect_x46_Tty_x46_runTtyHost_lam25
 vuna_Base_x46_Effect_x46_Tty_x46_runTtyHost_lam25:
   push rbp

@@ -733,10 +733,4 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsCountEff:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff
-vuna_gv_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff:
-  mov rdi, rsi
-  mov rsi, rdx
-  mov rdx, rcx
-  jmp vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff
 .section .note.GNU-stack,"",@progbits

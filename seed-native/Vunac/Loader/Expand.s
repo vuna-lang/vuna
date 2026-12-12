@@ -177,18 +177,6 @@ vuna_Vunac_x46_Loader_x46_Expand_x46_stampPat:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
-.globl vuna_gv_Vunac_x46_Loader_x46_Expand_x46_stampExpr
-vuna_gv_Vunac_x46_Loader_x46_Expand_x46_stampExpr:
-  mov rdi, rsi
-  mov rsi, rdx
-  mov rdx, rcx
-  jmp vuna_Vunac_x46_Loader_x46_Expand_x46_stampExpr
-.globl vuna_gv_Vunac_x46_Loader_x46_Expand_x46_stampPat
-vuna_gv_Vunac_x46_Loader_x46_Expand_x46_stampPat:
-  mov rdi, rsi
-  mov rsi, rdx
-  mov rdx, rcx
-  jmp vuna_Vunac_x46_Loader_x46_Expand_x46_stampPat
 .globl vuna_Vunac_x46_Loader_x46_Expand_x46_stampExpr_lam13
 vuna_Vunac_x46_Loader_x46_Expand_x46_stampExpr_lam13:
   push rbp
@@ -2695,12 +2683,6 @@ vuna_Vunac_x46_Loader_x46_Expand_x46_expandUserMacro:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
-.globl vuna_gv_Vunac_x46_Loader_x46_Expand_x46_expandExpr
-vuna_gv_Vunac_x46_Loader_x46_Expand_x46_expandExpr:
-  mov rdi, rsi
-  mov rsi, rdx
-  mov rdx, rcx
-  jmp vuna_Vunac_x46_Loader_x46_Expand_x46_expandExpr
 .globl vuna_Vunac_x46_Loader_x46_Expand_x46_expandDecl_lam138
 vuna_Vunac_x46_Loader_x46_Expand_x46_expandDecl_lam138:
   push rbp
@@ -2850,12 +2832,6 @@ vuna_Vunac_x46_Loader_x46_Expand_x46_expandDecl:
   add rsp, 8
   pop rbx
   jmp vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith
-.globl vuna_gv_Vunac_x46_Loader_x46_Expand_x46_expandDecl
-vuna_gv_Vunac_x46_Loader_x46_Expand_x46_expandDecl:
-  mov rdi, rsi
-  mov rsi, rdx
-  mov rdx, rcx
-  jmp vuna_Vunac_x46_Loader_x46_Expand_x46_expandDecl
 .globl vuna_Vunac_x46_Loader_x46_Expand_x46_expandDecls
 vuna_Vunac_x46_Loader_x46_Expand_x46_expandDecls:
   push rbp

@@ -820,13 +820,6 @@ vuna_Base_x46_Effect_x46_Clock_x46_handleClockHostHost_lam40:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Base_x46_Effect_x46_Clock_x46_clockOpHIOHost
-vuna_gv_Base_x46_Effect_x46_Clock_x46_clockOpHIOHost:
-  mov rdi, rsi
-  mov rsi, rdx
-  mov rdx, rcx
-  mov rcx, r8
-  jmp vuna_Base_x46_Effect_x46_Clock_x46_clockOpHIOHost
 .globl vuna_Base_x46_Effect_x46_Clock_x46_handleClockHostHost_lam39
 vuna_Base_x46_Effect_x46_Clock_x46_handleClockHostHost_lam39:
   push rbp
@@ -910,11 +903,6 @@ vuna_Base_x46_Effect_x46_Clock_x46_handleClockHostHost:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Base_x46_Effect_x46_Clock_x46_handleClockHostHost
-vuna_gv_Base_x46_Effect_x46_Clock_x46_handleClockHostHost:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Base_x46_Effect_x46_Clock_x46_handleClockHostHost
 .globl vuna_Base_x46_Effect_x46_Clock_x46_runClockHost_lam43
 vuna_Base_x46_Effect_x46_Clock_x46_runClockHost_lam43:
   push rbp

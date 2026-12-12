@@ -2076,10 +2076,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_Params_x46_walkBodies:
   add rsp, 8
   pop rbx
   ret
-.globl vuna_gv_Vuna_x46_Target_x46_Native_x46_Params_x46_bodyOfDef
-vuna_gv_Vuna_x46_Target_x46_Native_x46_Params_x46_bodyOfDef:
-  mov rdi, rsi
-  jmp vuna_Vuna_x46_Target_x46_Native_x46_Params_x46_bodyOfDef
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Params_x46_walkDefs
 vuna_Vuna_x46_Target_x46_Native_x46_Params_x46_walkDefs:
   push rbp
@@ -2172,10 +2168,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_Params_x46_isRuntime:
   mov rsp, rbp
   pop rbp
   jmp vuna_Core_x46_not
-.globl vuna_gv_Vuna_x46_Target_x46_Native_x46_Params_x46_isRuntime
-vuna_gv_Vuna_x46_Target_x46_Native_x46_Params_x46_isRuntime:
-  mov rdi, rsi
-  jmp vuna_Vuna_x46_Target_x46_Native_x46_Params_x46_isRuntime
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Params_x46_runtimeParams
 vuna_Vuna_x46_Target_x46_Native_x46_Params_x46_runtimeParams:
   push rbp
@@ -3060,11 +3052,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_Params_x46_rangesOf:
   add rsp, 8
   pop rbx
   ret
-.globl vuna_gv_Vuna_x46_Target_x46_Native_x46_Params_x46_unionRange
-vuna_gv_Vuna_x46_Target_x46_Native_x46_Params_x46_unionRange:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vuna_x46_Target_x46_Native_x46_Params_x46_unionRange
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Params_x46_unionAt
 vuna_Vuna_x46_Target_x46_Native_x46_Params_x46_unionAt:
   push rbx
@@ -3699,11 +3686,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_Params_x46_mergeFact:
   pop r12
   pop rbx
   ret
-.globl vuna_gv_Vuna_x46_Target_x46_Native_x46_Params_x46_mergeFact
-vuna_gv_Vuna_x46_Target_x46_Native_x46_Params_x46_mergeFact:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vuna_x46_Target_x46_Native_x46_Params_x46_mergeFact
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Params_x46_mergeGroup
 vuna_Vuna_x46_Target_x46_Native_x46_Params_x46_mergeGroup:
   push rbp
@@ -4940,10 +4922,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_Params_x46_solve:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vuna_x46_Target_x46_Native_x46_Params_x46_go
-.globl vuna_gv_Vuna_x46_Target_x46_Native_x46_Params_x46_declOf
-vuna_gv_Vuna_x46_Target_x46_Native_x46_Params_x46_declOf:
-  mov rdi, rsi
-  jmp vuna_Vuna_x46_Target_x46_Native_x46_Params_x46_declOf
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Params_x46_paramFactsOf_lam326
 vuna_Vuna_x46_Target_x46_Native_x46_Params_x46_paramFactsOf_lam326:
   push rbp

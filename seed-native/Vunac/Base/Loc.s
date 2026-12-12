@@ -2864,18 +2864,4 @@ vuna_Vunac_x46_Base_x46_Loc_x46_spanAtName:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Base_x46_Loc_x46_normalizePath
-vuna_gv_Vunac_x46_Base_x46_Loc_x46_normalizePath:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Base_x46_Loc_x46_normalizePath
-.globl vuna_gv_Vunac_x46_Base_x46_Loc_x46_parentOfPath
-vuna_gv_Vunac_x46_Base_x46_Loc_x46_parentOfPath:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Base_x46_Loc_x46_parentOfPath
-.globl vuna_gv_Vunac_x46_Base_x46_Loc_x46_locationPathUnder
-vuna_gv_Vunac_x46_Base_x46_Loc_x46_locationPathUnder:
-  mov rdi, rsi
-  mov rsi, rdx
-  mov rdx, rcx
-  jmp vuna_Vunac_x46_Base_x46_Loc_x46_locationPathUnder
 .section .note.GNU-stack,"",@progbits

@@ -1837,11 +1837,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_withLabelFileIfEmpty:
   add rsp, 8
   pop rbx
   ret
-.globl vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_withLabelFileIfEmpty
-vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_withLabelFileIfEmpty:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_withLabelFileIfEmpty
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_withSpanFileIfEmpty
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_withSpanFileIfEmpty:
   push rbp
@@ -3707,22 +3702,4 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_diagFileOf:
   add rsp, 8
   pop rbx
   ret
-.globl vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_appendMessage
-vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_appendMessage:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_appendMessage
-.globl vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_withFallbackSpan
-vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_withFallbackSpan:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_withFallbackSpan
-.globl vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_diagText
-vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_diagText:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_diagText
-.globl vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_err
-vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_err:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_err
 .section .note.GNU-stack,"",@progbits

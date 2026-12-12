@@ -1487,18 +1487,6 @@ vuna_Vuna_x46_Ir_x46_RuntimeContract_x46_irListLength:
   add rsp, 8
   pop rbx
   ret
-.globl vuna_gv_Vuna_x46_Ir_x46_RuntimeContract_x46_irSymbolsOf
-vuna_gv_Vuna_x46_Ir_x46_RuntimeContract_x46_irSymbolsOf:
-  mov rdi, rsi
-  jmp vuna_Vuna_x46_Ir_x46_RuntimeContract_x46_irSymbolsOf
-.globl vuna_gv_Vuna_x46_Ir_x46_RuntimeContract_x46_irSymbolsOfAlt
-vuna_gv_Vuna_x46_Ir_x46_RuntimeContract_x46_irSymbolsOfAlt:
-  mov rdi, rsi
-  jmp vuna_Vuna_x46_Ir_x46_RuntimeContract_x46_irSymbolsOfAlt
-.globl vuna_gv_Vuna_x46_Ir_x46_RuntimeContract_x46_irSymbolsOfField
-vuna_gv_Vuna_x46_Ir_x46_RuntimeContract_x46_irSymbolsOfField:
-  mov rdi, rsi
-  jmp vuna_Vuna_x46_Ir_x46_RuntimeContract_x46_irSymbolsOfField
 .globl vuna_Vuna_x46_Ir_x46_RuntimeContract_x46_irSymbolsOf
 vuna_Vuna_x46_Ir_x46_RuntimeContract_x46_irSymbolsOf:
   push rbp
@@ -2255,8 +2243,4 @@ vuna_Vuna_x46_Ir_x46_RuntimeContract_x46_irSymbolsOfUnit:
   mov rsp, rbp
   pop rbp
   jmp vuna_Base_x46_Data_x46_List_x46_append
-.globl vuna_gv_Vuna_x46_Ir_x46_RuntimeContract_x46_irSymbolsOfDef
-vuna_gv_Vuna_x46_Ir_x46_RuntimeContract_x46_irSymbolsOfDef:
-  mov rdi, rsi
-  jmp vuna_Vuna_x46_Ir_x46_RuntimeContract_x46_irSymbolsOfDef
 .section .note.GNU-stack,"",@progbits

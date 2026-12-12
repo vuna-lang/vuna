@@ -1259,10 +1259,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_tabToSpace:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_tabToSpace
-vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_tabToSpace:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_tabToSpace
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_displayLine
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_displayLine:
   push rbp
@@ -3987,10 +3983,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_ghChar:
   add rsp, 8
   pop rbx
   ret
-.globl vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_ghChar
-vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_ghChar:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_ghChar
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_githubEscape
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_githubEscape:
   push rbp
@@ -4463,10 +4455,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonEscapeChar:
   add rsp, 8
   pop rbx
   ret
-.globl vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonEscapeChar
-vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonEscapeChar:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonEscapeChar
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonEscape
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonEscape:
   push rbp
@@ -4892,10 +4880,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonCandidate:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonCandidate
-vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonCandidate:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonCandidate
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonField
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonField:
   push rbx
@@ -5288,10 +5272,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonDiagEdit:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonDiagEdit
-vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonDiagEdit:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonDiagEdit
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonSuggestion
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonSuggestion:
   push rbp
@@ -5365,11 +5345,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonSuggestion:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonTraceFuel
-vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonTraceFuel:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonTraceFuel
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonTraceFuel
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonTraceFuel:
   push rbp
@@ -6294,11 +6269,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_sarifResult_lam402:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_sarifRelated
-vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_sarifRelated:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_sarifRelated
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_sarifResult_lam407
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_sarifResult_lam407:
   push rbp
@@ -6881,10 +6851,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_ruleJson:
   add rsp, 8
   pop rbx
   ret
-.globl vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_ruleJson
-vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_ruleJson:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_ruleJson
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_sarifRules
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_sarifRules:
   push rbp
@@ -6910,10 +6876,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_sarifRules:
   mov rsp, rbp
   pop rbp
   jmp vuna_Base_x46_Data_x46_String_x46_join
-.globl vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_sarifResult
-vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_sarifResult:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_sarifResult
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_renderSarif
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_renderSarif:
   push rbp
@@ -7302,10 +7264,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_callSpanSuffix:
   add rsp, 8
   pop rbx
   ret
-.globl vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_candidateTextOf
-vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_candidateTextOf:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_candidateTextOf
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_fieldLine
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_fieldLine:
   push rbx
@@ -7656,10 +7614,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_renderHuman_lam485:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_suggestionLine
-vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_suggestionLine:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_suggestionLine
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_renderHuman_lam488
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_renderHuman_lam488:
   push rbp
@@ -8373,10 +8327,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_renderHuman:
   add rsp, 8
   pop rbx
   ret
-.globl vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_fieldLine
-vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_fieldLine:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_fieldLine
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_callFieldBlock
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_callFieldBlock:
   push rbp
@@ -8475,26 +8425,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_localizedJsonField:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonLabel
-vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonLabel:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonLabel
-.globl vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonField
-vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonField:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonField
-.globl vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonTrace
-vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonTrace:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonTrace
-.globl vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonStr
-vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonStr:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonStr
-.globl vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonSuggestion
-vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonSuggestion:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonSuggestion
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonDiag
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonDiag:
   push rbp
@@ -8977,15 +8907,6 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_renderJsonList:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonSource
-vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonSource:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonSource
-.globl vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonDiag
-vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonDiag:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_jsonDiag
 .globl vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_renderJsonListWithSources
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_Render_x46_renderJsonListWithSources:
   push rbp

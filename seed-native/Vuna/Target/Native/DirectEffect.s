@@ -9501,10 +9501,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_isRuntimeBinder:
   mov rsp, rbp
   pop rbp
   jmp vuna_Core_x46_not
-.globl vuna_gv_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_isRuntimeBinder
-vuna_gv_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_isRuntimeBinder:
-  mov rdi, rsi
-  jmp vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_isRuntimeBinder
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_runtimeBindersOf
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_runtimeBindersOf:
   push rbp
@@ -20544,10 +20540,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_collectClauseClonesGo:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGlobalsOfDef
-vuna_gv_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGlobalsOfDef:
-  mov rdi, rsi
-  jmp vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGlobalsOfDef
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_collectClauseClones
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_collectClauseClones:
   push rbp
@@ -24655,10 +24647,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_rewriteDefs:
   mov rsp, rbp
   pop rbp
   jmp vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
-.globl vuna_gv_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_cloneDefOf
-vuna_gv_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_cloneDefOf:
-  mov rdi, rsi
-  jmp vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_cloneDefOf
 .globl vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_lowerFromSeeds_lam1458
 vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_lowerFromSeeds_lam1458:
   push rbp

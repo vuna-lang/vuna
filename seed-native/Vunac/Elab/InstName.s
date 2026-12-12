@@ -191,10 +191,6 @@ vuna_Vunac_x46_Elab_x46_InstName_x46_instNameChar:
   add rsp, 8
   pop rbx
   ret
-.globl vuna_gv_Vunac_x46_Elab_x46_InstName_x46_instNameChar
-vuna_gv_Vunac_x46_Elab_x46_InstName_x46_instNameChar:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Elab_x46_InstName_x46_instNameChar
 .globl vuna_Vunac_x46_Elab_x46_InstName_x46_sanitizeInstName
 vuna_Vunac_x46_Elab_x46_InstName_x46_sanitizeInstName:
   push rbp

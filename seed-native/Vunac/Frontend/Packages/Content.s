@@ -611,34 +611,6 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_collectDirFiles_lam33:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_collectNames
-vuna_gv_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_collectNames:
-  push rbp
-  mov rbp, rsp
-  sub rsp, 64
-  mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-64], 0
-  mov rax, rsi
-  mov qword ptr [rbp-16], rax
-  mov rax, rdx
-  mov qword ptr [rbp-24], rax
-  mov rax, rcx
-  mov qword ptr [rbp-32], rax
-  mov rax, r8
-  mov qword ptr [rbp-40], rax
-  mov rax, r9
-  mov qword ptr [rbp-48], rax
-  mov rax, [rbp+16]
-  mov qword ptr [rbp-56], rax
-  mov rdi, [rbp-16]
-  mov rsi, [rbp-24]
-  mov rdx, [rbp-32]
-  mov rcx, [rbp-40]
-  mov r8, [rbp-48]
-  mov r9, [rbp-56]
-  mov rsp, rbp
-  pop rbp
-  jmp vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_collectNames
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_collectDirFiles_lam41
 vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_collectDirFiles_lam41:
   push rbp
@@ -3375,11 +3347,6 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_filePathLe:
   mov rsp, rbp
   pop rbp
   jmp rt_str_le
-.globl vuna_gv_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_filePathLe
-vuna_gv_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_filePathLe:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_filePathLe
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_sortByPath
 vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_sortByPath:
   push rbp
@@ -4935,10 +4902,6 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageSourceEff_lam226:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_depKeyOf
-vuna_gv_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_depKeyOf:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_depKeyOf
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageSourceEff_lam229
 vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_packageSourceEff_lam229:
   push rbp
@@ -5263,8 +5226,4 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_identityHashOf:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Base_x46_Hash_x46_contentAddress
-.globl vuna_gv_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_skipSourceDir
-vuna_gv_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_skipSourceDir:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_skipSourceDir
 .section .note.GNU-stack,"",@progbits

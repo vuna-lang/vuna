@@ -2456,11 +2456,6 @@ vuna_Vunac_x46_Frontend_x46_Manifest_x46_isDepTableSectionFor:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Frontend_x46_Manifest_x46_isDepTableSectionFor
-vuna_gv_Vunac_x46_Frontend_x46_Manifest_x46_isDepTableSectionFor:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Frontend_x46_Manifest_x46_isDepTableSectionFor
 .globl vuna_Vunac_x46_Frontend_x46_Manifest_x46_isDepTableSection
 vuna_Vunac_x46_Frontend_x46_Manifest_x46_isDepTableSection:
   push rbp
@@ -3436,36 +3431,6 @@ vuna_Vunac_x46_Frontend_x46_Manifest_x46_setAccIdentity:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Frontend_x46_Manifest_x46_setAccPath
-vuna_gv_Vunac_x46_Frontend_x46_Manifest_x46_setAccPath:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Frontend_x46_Manifest_x46_setAccPath
-.globl vuna_gv_Vunac_x46_Frontend_x46_Manifest_x46_setAccGit
-vuna_gv_Vunac_x46_Frontend_x46_Manifest_x46_setAccGit:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Frontend_x46_Manifest_x46_setAccGit
-.globl vuna_gv_Vunac_x46_Frontend_x46_Manifest_x46_setAccRev
-vuna_gv_Vunac_x46_Frontend_x46_Manifest_x46_setAccRev:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Frontend_x46_Manifest_x46_setAccRev
-.globl vuna_gv_Vunac_x46_Frontend_x46_Manifest_x46_setAccUrl
-vuna_gv_Vunac_x46_Frontend_x46_Manifest_x46_setAccUrl:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Frontend_x46_Manifest_x46_setAccUrl
-.globl vuna_gv_Vunac_x46_Frontend_x46_Manifest_x46_setAccHash
-vuna_gv_Vunac_x46_Frontend_x46_Manifest_x46_setAccHash:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Frontend_x46_Manifest_x46_setAccHash
-.globl vuna_gv_Vunac_x46_Frontend_x46_Manifest_x46_setAccIdentity
-vuna_gv_Vunac_x46_Frontend_x46_Manifest_x46_setAccIdentity:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Frontend_x46_Manifest_x46_setAccIdentity
 .globl vuna_Vunac_x46_Frontend_x46_Manifest_x46_manifestSchema
 vuna_Vunac_x46_Frontend_x46_Manifest_x46_manifestSchema:
   push rbp
@@ -4338,10 +4303,6 @@ vuna_Vunac_x46_Frontend_x46_Manifest_x46_readField:
   pop r12
   pop rbx
   ret
-.globl vuna_gv_Vunac_x46_Frontend_x46_Manifest_x46_fvString
-vuna_gv_Vunac_x46_Frontend_x46_Manifest_x46_fvString:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Frontend_x46_Manifest_x46_fvString
 .globl vuna_Vunac_x46_Frontend_x46_Manifest_x46_stringField_lam236
 vuna_Vunac_x46_Frontend_x46_Manifest_x46_stringField_lam236:
   push rbp
@@ -4397,10 +4358,6 @@ vuna_Vunac_x46_Frontend_x46_Manifest_x46_stringField:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
-.globl vuna_gv_Vunac_x46_Frontend_x46_Manifest_x46_fvStringList
-vuna_gv_Vunac_x46_Frontend_x46_Manifest_x46_fvStringList:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Frontend_x46_Manifest_x46_fvStringList
 .globl vuna_Vunac_x46_Frontend_x46_Manifest_x46_stringListField_lam238
 vuna_Vunac_x46_Frontend_x46_Manifest_x46_stringListField_lam238:
   push rbp
@@ -4456,10 +4413,6 @@ vuna_Vunac_x46_Frontend_x46_Manifest_x46_stringListField:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
-.globl vuna_gv_Vunac_x46_Frontend_x46_Manifest_x46_fvInt
-vuna_gv_Vunac_x46_Frontend_x46_Manifest_x46_fvInt:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Frontend_x46_Manifest_x46_fvInt
 .globl vuna_Vunac_x46_Frontend_x46_Manifest_x46_intField_lam240
 vuna_Vunac_x46_Frontend_x46_Manifest_x46_intField_lam240:
   push rbp
@@ -4515,10 +4468,6 @@ vuna_Vunac_x46_Frontend_x46_Manifest_x46_intField:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
-.globl vuna_gv_Vunac_x46_Frontend_x46_Manifest_x46_fvBool
-vuna_gv_Vunac_x46_Frontend_x46_Manifest_x46_fvBool:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Frontend_x46_Manifest_x46_fvBool
 .globl vuna_Vunac_x46_Frontend_x46_Manifest_x46_boolField_lam242
 vuna_Vunac_x46_Frontend_x46_Manifest_x46_boolField_lam242:
   push rbp
@@ -6771,10 +6720,6 @@ vuna_Vunac_x46_Frontend_x46_Manifest_x46_depOfString:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Frontend_x46_Manifest_x46_depOfString
-vuna_gv_Vunac_x46_Frontend_x46_Manifest_x46_depOfString:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Frontend_x46_Manifest_x46_depOfString
 .globl vuna_Vunac_x46_Frontend_x46_Manifest_x46_collectDependenciesNamed
 vuna_Vunac_x46_Frontend_x46_Manifest_x46_collectDependenciesNamed:
   push rbx
@@ -8415,8 +8360,7 @@ vuna_Vunac_x46_Frontend_x46_Manifest_x46_validateRootShape:
   pop rbx
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgPath0
   .L507:
-  mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
-  call vuna_Eq_e3b81211eb806eeb_Core_x36_46_x36_List_a
+  mov rax, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_List_a_x36_s9478]
   mov qword ptr [rbp-112], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-120], rax
@@ -12266,8 +12210,4 @@ vuna_Vunac_x46_Frontend_x46_Manifest_x46_parseManifest:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
-.globl vuna_gv_Vunac_x46_Frontend_x46_Manifest_x46_manifestDir
-vuna_gv_Vunac_x46_Frontend_x46_Manifest_x46_manifestDir:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Frontend_x46_Manifest_x46_manifestDir
 .section .note.GNU-stack,"",@progbits

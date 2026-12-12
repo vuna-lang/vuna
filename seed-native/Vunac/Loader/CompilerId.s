@@ -79,36 +79,30 @@ vuna_Vunac_x46_Loader_x46_CompilerId_x46_sourceFrag:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Loader_x46_CompilerId_x46_sourceFrag
-vuna_gv_Vunac_x46_Loader_x46_CompilerId_x46_sourceFrag:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Loader_x46_CompilerId_x46_sourceFrag
 .globl vuna_Vunac_x46_Loader_x46_CompilerId_x46_compilerIdOf_lam2
 vuna_Vunac_x46_Loader_x46_CompilerId_x46_compilerIdOf_lam2:
   push rbp
   mov rbp, rsp
   sub rsp, 64
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-64], 0
   mov qword ptr [rbp-16], rsi
   mov qword ptr [rbp-24], rdx
-  mov rax, [rip + rt_caf_Ord_a2c7c5ae522c2e5b_Core_x36_46_x36_String]
-  mov qword ptr [rbp-32], rax
   mov rax, rsi
+  mov qword ptr [rbp-32], rax
+  mov rdi, rax
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-40], rax
-  mov rdi, rax
-  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
-  mov qword ptr [rbp-48], rax
   mov rax, [rbp-24]
-  mov qword ptr [rbp-56], rax
+  mov qword ptr [rbp-48], rax
   mov rdi, rax
   call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
-  mov qword ptr [rbp-64], rax
-  mov rdi, [rbp-32]
-  mov rsi, [rbp-48]
-  mov rdx, rax
+  mov qword ptr [rbp-56], rax
+  mov rdi, [rbp-40]
+  mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Core_x46__x60__x61_
+  jmp vuna_Core_x46__x60__x61__x36_s9475
   mov rsp, rbp
   pop rbp
   ret
@@ -722,11 +716,6 @@ vuna_Vunac_x46_Loader_x46_CompilerId_x46_readFirstBuildId:
   add rsp, 8
   pop rbx
   ret
-.globl vuna_gv_Vunac_x46_Loader_x46_CompilerId_x46_readFirstBuildId
-vuna_gv_Vunac_x46_Loader_x46_CompilerId_x46_readFirstBuildId:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Loader_x46_CompilerId_x46_readFirstBuildId
 .globl vuna_Vunac_x46_Loader_x46_CompilerId_x46_readNamedNear_lam35
 vuna_Vunac_x46_Loader_x46_CompilerId_x46_readNamedNear_lam35:
   push rbp
@@ -1006,12 +995,6 @@ vuna_Vunac_x46_Loader_x46_CompilerId_x46_readNamedNear:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Loader_x46_CompilerId_x46_readNamedNear
-vuna_gv_Vunac_x46_Loader_x46_CompilerId_x46_readNamedNear:
-  mov rdi, rsi
-  mov rsi, rdx
-  mov rdx, rcx
-  jmp vuna_Vunac_x46_Loader_x46_CompilerId_x46_readNamedNear
 .globl vuna_Vunac_x46_Loader_x46_CompilerId_x46_readBuildIdNear_lam37
 vuna_Vunac_x46_Loader_x46_CompilerId_x46_readBuildIdNear_lam37:
   push rbp
@@ -1123,6 +1106,10 @@ vuna_Vunac_x46_Loader_x46_CompilerId_x46_compilerTagEff_lam47:
   mov rsp, rbp
   pop rbp
   ret
+.globl vuna_partial_shim_Base_x46_Data_x46_Maybe_x46_fromMaybe_2_1_0_
+vuna_partial_shim_Base_x46_Data_x46_Maybe_x46_fromMaybe_2_1_0_:
+  mov rdi, 0
+  jmp vuna_Base_x46_Data_x46_Maybe_x46_fromMaybe
 .globl vuna_Vunac_x46_Loader_x46_CompilerId_x46_compilerTagEff_lam52
 vuna_Vunac_x46_Loader_x46_CompilerId_x46_compilerTagEff_lam52:
   push rbp

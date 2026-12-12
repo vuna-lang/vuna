@@ -45,7 +45,7 @@ vuna_Vuna_x46_Ir_x46_Canonical_x46_emptyBinders:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9417
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9470
 .globl vuna_Vuna_x46_Ir_x46_Canonical_x46_canonName
 vuna_Vuna_x46_Ir_x46_Canonical_x46_canonName:
   push rbp
@@ -288,7 +288,7 @@ vuna_Vuna_x46_Ir_x46_Canonical_x46_canonBinders:
   mov qword ptr [rbp-152], 0
   mov rcx, rax
   mov qword ptr [rbp-160], 0
-  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9418
+  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9471
   .L16:
   mov qword ptr [rbp-168], rax
   mov rdi, [rbp-88]
@@ -489,7 +489,7 @@ vuna_Vuna_x46_Ir_x46_Canonical_x46_canonIr:
   mov rsi, [rbp-152]
   mov rdx, rax
   mov qword ptr [rbp-160], 0
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9416
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9469
   mov qword ptr [rbp-168], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -2678,10 +2678,6 @@ vuna_Vuna_x46_Ir_x46_Canonical_x46_canonicalizeDef:
   mov rsp, rbp
   pop rbp
   jmp vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
-.globl vuna_gv_Vuna_x46_Ir_x46_Canonical_x46_canonicalizeDef
-vuna_gv_Vuna_x46_Ir_x46_Canonical_x46_canonicalizeDef:
-  mov rdi, rsi
-  jmp vuna_Vuna_x46_Ir_x46_Canonical_x46_canonicalizeDef
 .globl vuna_Vuna_x46_Ir_x46_Canonical_x46_canonGroup
 vuna_Vuna_x46_Ir_x46_Canonical_x46_canonGroup:
   push rbp
@@ -2718,10 +2714,6 @@ vuna_Vuna_x46_Ir_x46_Canonical_x46_canonGroup:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vuna_x46_Ir_x46_Canonical_x46_canonGroup
-vuna_gv_Vuna_x46_Ir_x46_Canonical_x46_canonGroup:
-  mov rdi, rsi
-  jmp vuna_Vuna_x46_Ir_x46_Canonical_x46_canonGroup
 .globl vuna_Vuna_x46_Ir_x46_Canonical_x46_canonicalizeUnit
 vuna_Vuna_x46_Ir_x46_Canonical_x46_canonicalizeUnit:
   push rbp

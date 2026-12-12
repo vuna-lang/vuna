@@ -4425,10 +4425,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcSweepModeRodataEntry:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcSweepModeRodataEntry
-vuna_gv_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcSweepModeRodataEntry:
-  mov rdi, rsi
-  jmp vuna_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcSweepModeRodataEntry
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcSweepModeRodata
 vuna_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcSweepModeRodata:
   push rbp
@@ -4495,10 +4491,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcMarkModeRodataEntry:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcMarkModeRodataEntry
-vuna_gv_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcMarkModeRodataEntry:
-  mov rdi, rsi
-  jmp vuna_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcMarkModeRodataEntry
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcMarkModeRodata
 vuna_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcMarkModeRodata:
   push rbp
@@ -59543,30 +59535,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcModeField:
   mov rsp, rbp
   pop rbp
   jmp vuna_Base_x46_Data_x46_List_x46_append
-.globl vuna_gv_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcSweepModeCode
-vuna_gv_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcSweepModeCode:
-  mov rdi, rsi
-  jmp vuna_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcSweepModeCode
-.globl vuna_gv_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcSweepModeTag
-vuna_gv_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcSweepModeTag:
-  mov rdi, rsi
-  jmp vuna_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcSweepModeTag
-.globl vuna_gv_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcSweepModeDataLabel
-vuna_gv_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcSweepModeDataLabel:
-  mov rdi, rsi
-  jmp vuna_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcSweepModeDataLabel
-.globl vuna_gv_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcMarkModeCode
-vuna_gv_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcMarkModeCode:
-  mov rdi, rsi
-  jmp vuna_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcMarkModeCode
-.globl vuna_gv_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcMarkModeTag
-vuna_gv_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcMarkModeTag:
-  mov rdi, rsi
-  jmp vuna_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcMarkModeTag
-.globl vuna_gv_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcMarkModeDataLabel
-vuna_gv_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcMarkModeDataLabel:
-  mov rdi, rsi
-  jmp vuna_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcMarkModeDataLabel
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcLogFn
 vuna_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcLogFn:
   push rbp
@@ -99575,14 +99543,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_Gc_x46_trapTail:
   mov rsp, rbp
   pop rbp
   jmp vuna_Base_x46_Data_x46_List_x46_append
-.globl vuna_gv_Vuna_x46_Target_x46_Native_x46_Gc_x46_trapHead
-vuna_gv_Vuna_x46_Target_x46_Native_x46_Gc_x46_trapHead:
-  mov rdi, rsi
-  jmp vuna_Vuna_x46_Target_x46_Native_x46_Gc_x46_trapHead
-.globl vuna_gv_Vuna_x46_Target_x46_Native_x46_Gc_x46_trapFieldsLine
-vuna_gv_Vuna_x46_Target_x46_Native_x46_Gc_x46_trapFieldsLine:
-  mov rdi, rsi
-  jmp vuna_Vuna_x46_Target_x46_Native_x46_Gc_x46_trapFieldsLine
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcTrapReportFn
 vuna_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcTrapReportFn:
   push rbp

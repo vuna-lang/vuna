@@ -45,10 +45,6 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_SessionCache_x46_auxKeyOne:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Driver_x46_Dt_x46_SessionCache_x46_auxKeyOne
-vuna_gv_Vunac_x46_Driver_x46_Dt_x46_SessionCache_x46_auxKeyOne:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Driver_x46_Dt_x46_SessionCache_x46_auxKeyOne
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_SessionCache_x46_dtAuxKey
 vuna_Vunac_x46_Driver_x46_Dt_x46_SessionCache_x46_dtAuxKey:
   push rbp

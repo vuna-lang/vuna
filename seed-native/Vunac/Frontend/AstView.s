@@ -462,38 +462,6 @@ vuna_Vunac_x46_Frontend_x46_AstView_x46_reexportsOf:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Frontend_x46_AstView_x46_modHeadOf
-vuna_gv_Vunac_x46_Frontend_x46_AstView_x46_modHeadOf:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Frontend_x46_AstView_x46_modHeadOf
-.globl vuna_gv_Vunac_x46_Frontend_x46_AstView_x46_importOf
-vuna_gv_Vunac_x46_Frontend_x46_AstView_x46_importOf:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Frontend_x46_AstView_x46_importOf
-.globl vuna_gv_Vunac_x46_Frontend_x46_AstView_x46_fixityOf
-vuna_gv_Vunac_x46_Frontend_x46_AstView_x46_fixityOf:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Frontend_x46_AstView_x46_fixityOf
-.globl vuna_gv_Vunac_x46_Frontend_x46_AstView_x46_macroDeclOf
-vuna_gv_Vunac_x46_Frontend_x46_AstView_x46_macroDeclOf:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Frontend_x46_AstView_x46_macroDeclOf
-.globl vuna_gv_Vunac_x46_Frontend_x46_AstView_x46_declOf
-vuna_gv_Vunac_x46_Frontend_x46_AstView_x46_declOf:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Frontend_x46_AstView_x46_declOf
-.globl vuna_gv_Vunac_x46_Frontend_x46_AstView_x46_exportOf
-vuna_gv_Vunac_x46_Frontend_x46_AstView_x46_exportOf:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Frontend_x46_AstView_x46_exportOf
-.globl vuna_gv_Vunac_x46_Frontend_x46_AstView_x46_reexportsOf
-vuna_gv_Vunac_x46_Frontend_x46_AstView_x46_reexportsOf:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Frontend_x46_AstView_x46_reexportsOf
-.globl vuna_gv_Vunac_x46_Frontend_x46_AstView_x46_opacityOf
-vuna_gv_Vunac_x46_Frontend_x46_AstView_x46_opacityOf:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Frontend_x46_AstView_x46_opacityOf
 .globl vuna_Vunac_x46_Frontend_x46_AstView_x46_ofTree
 vuna_Vunac_x46_Frontend_x46_AstView_x46_ofTree:
   push rbp

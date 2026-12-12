@@ -251,8 +251,4 @@ vuna_Vuna_x46_Plugin_x46_RemovedFlags_x46_removedFlagHint:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vuna_x46_Plugin_x46_RemovedFlags_x46_removedFlagHint
-vuna_gv_Vuna_x46_Plugin_x46_RemovedFlags_x46_removedFlagHint:
-  mov rdi, rsi
-  jmp vuna_Vuna_x46_Plugin_x46_RemovedFlags_x46_removedFlagHint
 .section .note.GNU-stack,"",@progbits

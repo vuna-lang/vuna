@@ -434,11 +434,6 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_sealModule_lam24:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_sealDeclOf
-vuna_gv_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_sealDeclOf:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_sealDeclOf
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_sealModule
 vuna_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_sealModule:
   push rbp
@@ -546,8 +541,4 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_sealOpaqueDecls:
   mov rsp, rbp
   pop rbp
   jmp vuna_Base_x46_Data_x46_List_x46_append
-.globl vuna_gv_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_sealModule
-vuna_gv_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_sealModule:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_sealModule
 .section .note.GNU-stack,"",@progbits
