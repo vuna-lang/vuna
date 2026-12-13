@@ -946,15 +946,33 @@ handleSigArg canon k sp =
     [ELam [(handleSigBinderName, spanEmpty)] (EApp (handleOpArg canon k sp) [EVar (handleSigBinderName) sp] sp) sp]
     sp
 
--- | 降级调用构造：`headMode` 选 `handleWith`（rowRem 版）或 `handleWithAt`（行首条目版）；
--- `nameArg` 是该版本的实例名实参（rowRem 版与行首洞版用 `_`，行首默认版用 default）。
-handleCall : Bool -> Expr -> String -> Int -> Expr -> Expr -> Expr -> NodeRef -> Expr
-handleCall headMode nameArg canon k comp ret opH sp =
-  let
-    fnName = if headMode then effHandleWithAtName else effHandleWithName
-  in EApp
-    (EVar (fnName) sp)
-    [nameArg, EStr canon sp, handleSigArg canon k sp, comp, handleRetArg ret, opH]
+-- | handle 的降级目标：行条目写法（裸标签 `EffLabel` / 显式命名 `Named`）
+-- × 版本（rowRem / 行首条目）。
+export data HandleTarget(..) : Type where
+  HandleTargetAtLabel : HandleTarget
+  HandleTargetAtNamed : HandleTarget
+  HandleTargetRowRemLabel : HandleTarget
+  HandleTargetRowRemNamed : HandleTarget
+
+handleTargetFn : HandleTarget -> String
+handleTargetFn HandleTargetAtLabel = effHandleWithAtLabelName
+handleTargetFn HandleTargetAtNamed = effHandleWithAtName
+handleTargetFn HandleTargetRowRemLabel = effHandleWithLabelName
+handleTargetFn HandleTargetRowRemNamed = effHandleWithName
+
+-- | 命名版的目标把实例名留成洞，由 comp 行首条目的实例名解出。
+handleTargetNameArgs : HandleTarget -> NodeRef -> List Expr
+handleTargetNameArgs HandleTargetAtLabel _ = []
+handleTargetNameArgs HandleTargetRowRemLabel _ = []
+handleTargetNameArgs HandleTargetAtNamed sp = [EVar ("_") sp]
+handleTargetNameArgs HandleTargetRowRemNamed sp = [EVar ("_") sp]
+
+-- | 降级调用构造：`target` 选版本与行条目写法。
+handleCall : HandleTarget -> String -> Int -> Expr -> Expr -> Expr -> NodeRef -> Expr
+handleCall target canon k comp ret opH sp =
+  EApp
+    (EVar (handleTargetFn target) sp)
+    (append (handleTargetNameArgs target sp) [EStr canon sp, handleSigArg canon k sp, comp, handleRetArg ret, opH])
     sp
 
 -- | op 族的 kind：data 族优先（含导入模块），否则查 globals。
@@ -985,10 +1003,9 @@ opFamilyArityOf globals ec canon sp =
         Nothing => tcErr1 sp (HandleFamilyUnsupported canon) canon
         Just k => OkC k
 
--- | 从 handle 标记构造降级调用；`headMode` 选 rowRem 版（`handleWith`）或行首条目版
--- （`handleWithAt`）。形状校验见 `opFamilyArityOf`。
-handleCallExprWith : List (String, Term) -> Ec -> Expr -> NodeRef -> Bool -> Expr -> Check Expr
-handleCallExprWith globals ec expr sp headMode nameArg =
+-- | 从 handle 标记构造降级调用；`target` 选版本与行条目写法。
+handleCallExprWith : List (String, Term) -> Ec -> Expr -> NodeRef -> HandleTarget -> Check Expr
+handleCallExprWith globals ec expr sp target =
   case handleOperand expr of
     Nothing => icInternal "handle marker expected"
     Just (comp, ret, opH) =>
@@ -998,62 +1015,37 @@ handleCallExprWith globals ec expr sp headMode nameArg =
               \fam =>
                 case perfFamilyOfCanonical fam of
                   Nothing => tcErr1 (nodeRefSpan sp) (HandleFamilyUnsupported fam) fam
-                  Just (PerfFamily canon _ _) => Vunac.Base.Check.bind (opFamilyArityOf globals ec canon (nodeRefSpan sp)) (\k => OkC (handleCall headMode nameArg canon k comp ret opH sp))
+                  Just (PerfFamily canon _ _) => Vunac.Base.Check.bind (opFamilyArityOf globals ec canon (nodeRefSpan sp)) (\k => OkC (handleCall target canon k comp ret opH sp))
             )
         _ => icInternal "malformed handle marker"
-
--- | rowRem 版降级入口：被处理条目可在 comp 行中任意位置。
-handleCallExpr : List (String, Term) -> Ec -> Expr -> NodeRef -> Check Expr
-handleCallExpr globals ec expr sp = handleCallExprWith globals ec expr sp False (EVar ("_") sp)
-
--- | 行首条目版降级入口：名字用默认实例名（comp 的行首条目未命名时用）。
-handleCallExprAt : List (String, Term) -> Ec -> Expr -> NodeRef -> Check Expr
-handleCallExprAt globals ec expr sp =
-  handleCallExprWith globals ec expr sp True (EStr effDefaultInstance sp)
-
--- | 行首条目版 + 名字洞：comp 的行首实例名已确定但不是默认名时由合一解出。
-handleCallExprAtHole : List (String, Term) -> Ec -> Expr -> NodeRef -> Check Expr
-handleCallExprAtHole globals ec expr sp = handleCallExprWith globals ec expr sp True (EVar ("_") sp)
 
 -- ---------------------------------------------------------------
 -- handle 降级候选表
 -- ---------------------------------------------------------------
--- 三个候选 = 降级函数 × 实例名实参：
---   * `HandleAtDefault`：`handleWithAt` + 默认实例名 —— comp 的行首条目是未命名（默认）实例；
---   * `HandleAtHole`：`handleWithAt` + 名字洞 —— comp 的行首条目名已确定但不是默认名；
---   * `HandleRowRem`：`handleWith` + 名字洞 —— 被处理条目在行中任意位置。
--- 行首版把被处理条目放在 comp 行首、结果行就是剩余行，不需要 `rowRem` 归约（comp 的行仍是
--- 未解 meta 时只有它能收口）；rowRem 版才允许条目不在行首。三者都构造同一个 `handleCall`
--- 形状，差别只在函数与名字实参。
-export data HandleCandidate(..) : Type where
-  HandleAtDefault : HandleCandidate
-  HandleAtHole : HandleCandidate
-  HandleRowRem : HandleCandidate
-
+-- 四个候选 = 行条目写法（裸标签 / 显式命名）× 版本（行首条目 / rowRem）：
+--   * 裸标签版处理 `EffLabel f` 条目；命名版把实例名留成洞，处理 `Named n f` 条目。
+--   * 行首版把被处理条目放在 comp 行首、结果行就是剩余行，不需要 `rowRem` 归约
+--     （comp 的行仍是未解 meta 时只有它能收口）；rowRem 版才允许条目不在行首。
+-- comp 是裸变量、行已具体时先试 rowRem；行多态 comp 先试行首版。
 -- | comp 是裸变量：行通常已具体，rowRem 版让被处理条目可以在行中任意位置。
 export isSimpleComp : Expr -> Bool
 isSimpleComp (EVar _ _) = True
 isSimpleComp _ = False
 
--- | 候选 → 降级调用（唯一的候选到函数/名字实参的映射）。
-handleCandidateCall : List (String, Term) -> Ec -> Expr -> NodeRef -> HandleCandidate -> Check Expr
-handleCandidateCall globals ec expr sp HandleAtDefault = handleCallExprAt globals ec expr sp
-handleCandidateCall globals ec expr sp HandleAtHole = handleCallExprAtHole globals ec expr sp
-handleCandidateCall globals ec expr sp HandleRowRem = handleCallExpr globals ec expr sp
+-- | 候选 → 降级调用。
+handleCandidateCall : List (String, Term) -> Ec -> Expr -> NodeRef -> HandleTarget -> Check Expr
+handleCandidateCall globals ec expr sp target = handleCallExprWith globals ec expr sp target
 
--- | 顺序 A（行首版优先）：推断位没有期望类型，rowRem 的结果行 `rowRem (Named n e) r` 只能是
--- 未解 meta；check 位的行多态 comp（`pure e` / 内联 do 块）同样要靠期望行把 comp 的行定成
--- `Named n e :: er`。先试默认实例名版，行首名字已确定但不是默认名时由名字洞版接住。
-handleCandidatesHeadFirst : List HandleCandidate
-handleCandidatesHeadFirst = [HandleAtDefault, HandleAtHole, HandleRowRem]
+handleCandidatesHeadFirst : List HandleTarget
+handleCandidatesHeadFirst =
+  [HandleTargetAtLabel, HandleTargetRowRemLabel, HandleTargetAtNamed, HandleTargetRowRemNamed]
 
--- | 顺序 B（rowRem 优先）：裸变量 comp 的行已具体，条目可在任意位置；行首版只会在条目不在
--- 行首时失败，所以放在最后。
-handleCandidatesRowFirst : List HandleCandidate
-handleCandidatesRowFirst = [HandleRowRem, HandleAtHole, HandleAtDefault]
+handleCandidatesRowFirst : List HandleTarget
+handleCandidatesRowFirst =
+  [HandleTargetRowRemLabel, HandleTargetRowRemNamed, HandleTargetAtLabel, HandleTargetAtNamed]
 
 -- | 裸变量 comp 用顺序 B，其余（行多态 comp）用顺序 A；推断位固定用顺序 A。
-export handleCandidateOrder : Bool -> List HandleCandidate
+export handleCandidateOrder : Bool -> List HandleTarget
 handleCandidateOrder True = handleCandidatesRowFirst
 handleCandidateOrder False = handleCandidatesHeadFirst
 
@@ -1072,14 +1064,14 @@ firstSuccessElseFirstError run (candidate :: rest) =
         ErrC _ => ErrC e1
 
 -- | 一次推断尝试：构造候选调用后按推断检查。
-handleInferCandidate : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> HandleCandidate -> Check (Term, Value, Ec)
+handleInferCandidate : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> HandleTarget -> Check (Term, Value, Ec)
 handleInferCandidate fuel globals ctx ec expr candidate =
   Vunac.Base.Check.bind
     (handleCandidateCall globals ec expr (exprRef expr) candidate)
     (\callExpr => inferEFuel (fuel - 1) globals ctx ec callExpr)
 
 -- | 一次 check 尝试：构造候选调用后按期望类型检查。
-handleCheckCandidate : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Value -> HandleCandidate -> Check (Term, Ec)
+handleCheckCandidate : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Value -> HandleTarget -> Check (Term, Ec)
 handleCheckCandidate fuel globals ctx ec expr expected candidate =
   Vunac.Base.Check.bind
     (handleCandidateCall globals ec expr (exprRef expr) candidate)
@@ -1847,12 +1839,6 @@ rowLitNameArg e =
     Just (_, n) => Just n
     Nothing => Nothing
 
-rowLitNameExpr : Expr -> Span -> Expr
-rowLitNameExpr e sp =
-  case rowLitNameArg e of
-    Just nExpr => nExpr
-    Nothing => EStr effDefaultInstance (detachedNodeRef sp)
-
 expandRowListLitGo : String -> String -> List Expr -> Span -> Check Expr
 expandRowListLitGo nilName consName [] sp = OkC $ EVar (nilName) $ detachedNodeRef sp
 expandRowListLitGo nilName consName (e :: rest) sp =
@@ -1875,10 +1861,10 @@ rowConsEntry e sp = wrapRowEntry e sp
 
 wrapRowEntry : Expr -> Span -> Expr
 wrapRowEntry e sp =
-  EApp
-    (EVar (effNamedName) (detachedNodeRef sp))
-    [rowLitNameExpr e sp, rowLitLabel e]
-    (detachedNodeRef sp)
+  case rowLitNameArg e of
+    Just nExpr =>
+      EApp (EVar (effNamedName) (detachedNodeRef sp)) [nExpr, rowLitLabel e] (detachedNodeRef sp)
+    Nothing => EApp (EVar (effLabelName) (detachedNodeRef sp)) [rowLitLabel e] (detachedNodeRef sp)
 
 -- | 列表族的 cons 构造子：`::` 为主，`Cons` 供同形用户族。
 litFamilyCons : Ec -> String -> Maybe DtCtor
@@ -3344,11 +3330,26 @@ namedLabelParts ec v =
         Nothing
     _ => Nothing
 
+bareLabelParts : Ec -> Value -> Maybe Value
+bareLabelParts ec v =
+  case forceVal ec v of
+    VNeutral (NGlobal g sp) =>
+      if g == effLabelName then
+        case sp of
+          e :: _ => Just e
+          _ => Nothing
+      else
+        Nothing
+    _ => Nothing
+
 rowEntryTextOf : Ec -> Value -> String
 rowEntryTextOf ec label =
   case namedLabelParts ec label of
     Just (n, e) => rowEntryText ec n e
-    Nothing => rowLabelText ec label
+    Nothing =>
+      case bareLabelParts ec label of
+        Just e => rowLabelText ec e
+        Nothing => rowLabelText ec label
 
 -- | 具体行里的标签列表；遇到未解元变量/未知形态返回 Nothing（不猜）。
 export rowEffectLabels : Int -> Ec -> Value -> Maybe (List String)
