@@ -15,7 +15,7 @@ prog =
     fsReadFile "worker-host.txt"
 
 worker : Eff [] (Result String)
-worker = runFsError "fs-error" (runFsHost prog)
+worker = runFsError (runFsHost prog)
 
 main : Eff [ConsoleOp] Int
 main =

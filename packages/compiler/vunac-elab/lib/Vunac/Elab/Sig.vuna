@@ -186,25 +186,18 @@ sigArityOf tbl n =
 sigArgKindOf : SigScanTbl -> String -> Maybe Expr
 sigArgKindOf tbl n = HashMap.lookup n tbl.stArgKind
 
--- 签名约束里的 `Member n e r`：收集 n/r 的域覆盖（String/Row），供量化使用。
--- 只有顶层签名 ctx 走这里；`Member` 本身仍是 Base.Effect.Core 的 data family，不是 class。
+-- 签名约束里的 `Member n e r`：只收集 `r` 的域覆盖（Row），供量化使用。
+-- `n` 不再参与类型；`Member` 本身仍是 Base.Effect.Core 的 data family，不是 class。
 memberDomainOverrides : List Expr -> List (String, Expr)
 memberDomainOverrides [] = []
 memberDomainOverrides (e :: rest) = append (memberDomainOverridesOne e) (memberDomainOverrides rest)
 
 memberDomainOverridesOne : Expr -> List (String, Expr)
-memberDomainOverridesOne (EApp (EVar g _) [nExpr, _, rExpr] sp) =
+memberDomainOverridesOne (EApp (EVar g _) [_, _, rExpr] sp) =
   if g == effMemberFamilyName then
-    let
-      nPart =
-        case nExpr of
-          EVar n nsp => [(n, EVar (strTypeName) nsp)]
-          _ => []
-      rPart =
-        case rExpr of
-          EVar r rsp => [(r, EVar (effRowFamilyName) rsp)]
-          _ => []
-    in append nPart rPart
+    case rExpr of
+      EVar r rsp => [(r, EVar (effRowFamilyName) rsp)]
+      _ => []
   else
     []
 memberDomainOverridesOne _ = []

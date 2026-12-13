@@ -61,7 +61,7 @@ export makeDirExclusive : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Bool
 makeDirExclusive path = TEnv.runScoped $ scope $ makeDirExclusiveIn path
 
 -- | 内部：原子建目录的实际动作行。
-makeDirExclusiveIn : String -> Eff (Named "default" FsOp :: Core.Row.Nil) Bool
+makeDirExclusiveIn : String -> Eff (EffLabel FsOp :: Core.Row.Nil) Bool
 makeDirExclusiveIn path = EffFs.fsMakeDirExclusive path
 
 -- | 等待若干微秒。
@@ -72,7 +72,7 @@ sleepMicros n =
     pure MkUnit
 
 -- | 内部：sleep 的实际动作行。
-sleepMicrosIn : Int -> Eff (Named "default" ClockOp :: Core.Row.Nil) Int
+sleepMicrosIn : Int -> Eff (EffLabel ClockOp :: Core.Row.Nil) Int
 sleepMicrosIn n = EffClock.clockSleepMicros n
 
 -- | 收集目录下的源码文件。
@@ -80,7 +80,7 @@ export collectSourceFiles : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Lis
 collectSourceFiles dir = TEnv.runScoped $ scope $ collectSourceFilesIn dir
 
 -- | 内部：收集源码文件的实际动作行。
-collectSourceFilesIn : String -> Eff (Named "default" FsOp :: Core.Row.Nil) (List String)
+collectSourceFilesIn : String -> Eff (EffLabel FsOp :: Core.Row.Nil) (List String)
 collectSourceFilesIn dir = Vuna.Toolkit.SourceScan.collectSourceFiles dir
 
 -- | 全量进程内 check。
@@ -88,7 +88,7 @@ export check : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check (List Diag
 check path = TEnv.runScoped $ scope $ checkIn path
 
 -- | 内部：check 的实际动作行。
-checkIn : String -> Eff (Named "default" FsOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Core.Row.Nil) (Check (List Diagnostic))
+checkIn : String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: Core.Row.Nil) (Check (List Diagnostic))
 checkIn path = Test.App.InProc.checkFile path
 
 -- | 全量进程内 interp。
@@ -96,7 +96,7 @@ export interp : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check String)
 interp path = TEnv.runScoped $ scope $ interpIn path
 
 -- | 内部：interp 的实际动作行。
-interpIn : String -> Eff (Named "default" FsOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Core.Row.Nil) (Check String)
+interpIn : String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: Core.Row.Nil) (Check String)
 interpIn path = Test.App.InProc.interpFile path
 
 -- | 会话优先的 interp（不可用时同进程内回退全量）。
@@ -104,7 +104,7 @@ export interpSession : VEnv.Env -> String -> Eff [TEnv.TestActionOp, TEnv.TestEn
 interpSession env source = TEnv.runScoped $ scope $ interpSessionIn env source
 
 -- | 内部：会话 interp 的实际动作行。
-interpSessionIn : VEnv.Env -> String -> Eff (Named "default" FsOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Named "default" ClockOp :: MutOp :: Core.Row.Nil) (Check String)
+interpSessionIn : VEnv.Env -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: EffLabel ClockOp :: MutOp :: Core.Row.Nil) (Check String)
 interpSessionIn env source = Test.App.InProc.interpFileSessioned env.envSession env.envBase source
 
 -- | 会话优先的 check（不可用时同进程内回退全量）。
@@ -112,7 +112,7 @@ export checkSessionOnly : VEnv.Env -> String -> Eff [TEnv.TestActionOp, TEnv.Tes
 checkSessionOnly env source = TEnv.runScoped $ scope $ checkSessionOnlyIn env source
 
 -- | 内部：会话 check 的实际动作行。
-checkSessionOnlyIn : VEnv.Env -> String -> Eff (Named "default" FsOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Named "default" ClockOp :: MutOp :: Core.Row.Nil) (Check (List Diagnostic))
+checkSessionOnlyIn : VEnv.Env -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: EffLabel ClockOp :: MutOp :: Core.Row.Nil) (Check (List Diagnostic))
 checkSessionOnlyIn env source = Test.App.InProc.checkFileSessioned env.envSession env.envBase source
 
 -- | 进程内 compile 到输出目录。
@@ -120,7 +120,7 @@ export compile : String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Chec
 compile path outDir = TEnv.runScoped $ scope $ compileIn path outDir
 
 -- | 内部：compile 的实际动作行。
-compileIn : String -> String -> Eff (Named "default" FsOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Named "default" ConsoleOp :: Named "default" ClockOp :: Core.Row.Nil) (Check (Int, List Diagnostic))
+compileIn : String -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: Core.Row.Nil) (Check (Int, List Diagnostic))
 compileIn path outDir = Test.App.InProc.compileFile path outDir
 
 -- | 进程内检查一个包目录。
@@ -128,7 +128,7 @@ export checkPackage : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check (Li
 checkPackage dir = TEnv.runScoped $ scope $ checkPackageIn dir
 
 -- | 内部：包目录 check 的实际动作行。
-checkPackageIn : String -> Eff (Named "default" FsOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Named "default" ClockOp :: Core.Row.Nil) (Check (List Diagnostic))
+checkPackageIn : String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: EffLabel ClockOp :: Core.Row.Nil) (Check (List Diagnostic))
 checkPackageIn dir = Test.App.InProc.checkPackageAt dir
 
 -- | 进程内会话 check；返回是否命中会话与诊断。
@@ -136,7 +136,7 @@ export checkSession : VEnv.Env -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv
 checkSession env source = TEnv.runScoped $ scope $ checkSessionIn env source
 
 -- | 内部：会话 check 的实际动作行。
-checkSessionIn : VEnv.Env -> String -> Eff (Named "default" FsOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Named "default" ClockOp :: MutOp :: Core.Row.Nil) (Bool, Check (List Diagnostic))
+checkSessionIn : VEnv.Env -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: EffLabel ClockOp :: MutOp :: Core.Row.Nil) (Bool, Check (List Diagnostic))
 checkSessionIn env source =
   Test.App.InProc.checkFileSessionedTracked env.envSession env.envBase source
 
@@ -145,7 +145,7 @@ export lint : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check (List Findi
 lint path = TEnv.runScoped $ scope $ lintIn path
 
 -- | 内部：lint 的实际动作行。
-lintIn : String -> Eff [Named "default" FsOp, Named "default" EnvOp] (Check (List Finding))
+lintIn : String -> Eff [EffLabel FsOp, EffLabel EnvOp] (Check (List Finding))
 lintIn path = Test.App.InProc.lintFile path
 
 -- | 进程内 fix。
@@ -153,7 +153,7 @@ export fix : String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check (I
 fix path text = TEnv.runScoped $ scope $ fixIn path text
 
 -- | 内部：fix 的实际动作行。
-fixIn : String -> String -> Eff [Named "default" FsOp, Named "default" EnvOp] (Check (Int, String))
+fixIn : String -> String -> Eff [EffLabel FsOp, EffLabel EnvOp] (Check (Int, String))
 fixIn path text = Test.App.InProc.fixFile path text
 
 -- | case 私有的 codegen 输出目录。

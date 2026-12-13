@@ -476,6 +476,10 @@ isSendCoreName name = name == effSendCoreName || name == effSendCoreIdName
 export effPerformCoreName : String
 effPerformCoreName = langItemText LiEffPerformCoreName
 
+-- | `perform` 的无实例名降级目标：`Base.Effect.Core.performCoreLabel`。
+export effPerformCoreLabelName : String
+effPerformCoreLabelName = langItemText LiEffPerformCoreLabelName
+
 -- | handle 的效应签名包装：`Base.Effect.Core.sigFn`。
 export effSigFnName : String
 effSigFnName = langItemText LiEffSigFnName
@@ -635,10 +639,6 @@ effRowNilCtor = langItemText LiEffRowNilCtor
 export effRowConsCtor : String
 effRowConsCtor = langItemText LiEffRowConsCtor
 
--- | 命名标签 `Base.Effect.Core.Named`（二元行）：`Named n e` 把实例名并进标签类型。
-export effNamedName : String
-effNamedName = langItemText LiEffNamedName
-
 -- | 行删除 `Base.Effect.Core.rowRem`（axiom，由编译器归约）。
 export effRowRemName : String
 effRowRemName = langItemText LiEffRowRemName
@@ -658,14 +658,6 @@ effMemberHereCtor = langItemText LiEffMemberHereCtor
 -- | 行成员证明构造子 `Base.Effect.Core.Member.There`（跳过头部）。
 export effMemberThereCtor : String
 effMemberThereCtor = langItemText LiEffMemberThereCtor
-
--- | 行成员证明构造子 `Member.HereDefault`：`Named "default" f` 命中 `Label f` 条目。
-export effMemberHereDefaultCtor : String
-effMemberHereDefaultCtor = langItemText LiEffMemberHereDefaultCtor
-
--- | 行成员证明构造子 `Member.HereBare`：`Label f` 命中 `Named "default" f` 条目。
-export effMemberHereBareCtor : String
-effMemberHereBareCtor = langItemText LiEffMemberHereBareCtor
 
 -- | 无实例名的行标签 `Core.EffLabel`（`EffLabel : (Type -> Type) -> Type`）。
 export effLabelName : String
@@ -689,7 +681,7 @@ effUnitTypeName = langItemText LiEffUnitTypeName
 export effMkCtor : String
 effMkCtor = langItemText LiEffMkCtor
 
--- | 默认实例名：裸标签条目 `Named "default" e :: Nil` 与 `handleWithAt` 共用；
+-- | 默认实例名：裸标签条目 `EffLabel e :: Nil` 与 `handleWithAt` 共用；
 -- 单点定义在 `Base.Effect.Core.defaultInstance`，此处是编译器侧的镜像常量。
 export effDefaultInstance : String
 effDefaultInstance = "default"

@@ -16,7 +16,7 @@ import Base.Class.Monad
 import Base.Data.Result
 
 -- | 收口标准测试行：`MutOp` → fs → console → clock → env → process。
-export runTestRow : {a : Type} -> Eff (MutOp :: Named "default" FsOp :: Named "default" ConsoleOp :: Named "default" ClockOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Nil) a -> Eff [] (Result a)
+export runTestRow : {a : Type} -> Eff (MutOp :: EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: Nil) a -> Eff [] (Result a)
 runTestRow comp0 =
   let
     comp1 = dropEffHead comp0

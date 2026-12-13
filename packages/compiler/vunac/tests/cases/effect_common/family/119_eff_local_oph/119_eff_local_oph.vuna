@@ -5,11 +5,11 @@ import Base
 import Base.Effect.Core as Eff
 import Base.Effect.Reader as EffReader
 
-prog : Eff [Eff.Named "r" (EffReader.ReaderOp Int)] Int
+prog : Eff [Eff.EffLabel (EffReader.ReaderOp Int)] Int
 prog =
   do
-    a <- EffReader.ask "r" Int
-    b <- EffReader.ask "r" Int
+    a <- EffReader.ask Int
+    b <- EffReader.ask Int
     pure (a + b)
 
 ret : Int -> Int
@@ -21,4 +21,4 @@ opH i op k =
     EffReader.Ask => k 21
 
 main : Int
-main = Eff.runPure (EffReader.handleReader "r" Int ret opH prog)
+main = Eff.runPure (EffReader.handleReader Int ret opH prog)

@@ -961,7 +961,7 @@ runNext env opts suite knownIds cases =
       total = listLength (TDriver.selectedOf driver).projectCases
       sink : Int -> TReport.CaseResult -> Eff r Unit
       sink = progressSink driver total
-      sinkIO : Int -> TReport.CaseResult -> Eff (Named "default" ConsoleOp :: Nil) Unit
+      sinkIO : Int -> TReport.CaseResult -> Eff (EffLabel ConsoleOp :: Nil) Unit
       sinkIO = progressSink driver total
     results <- runDriverWith sink sinkIO env driver
     finishResults env opts suite knownIds allowIds results
@@ -1054,7 +1054,7 @@ costOfCase costs c =
 
 -- | 内部：Driver 在 `--jobs <= 1` / fail-fast 时顺序执行，否则按 LPT 桶并行（桶 `Env`
 -- 由 `driverOf` 的 `withBuckets` 注入）。两种路径都在每条完成时回调 sink。
-runDriverWith : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member MutOp r => (Int -> TReport.CaseResult -> Eff r Unit) -> (Int -> TReport.CaseResult -> Eff (Named "default" ConsoleOp :: Nil) Unit) -> Env -> TDriver.Driver -> Eff r (List TReport.CaseResult)
+runDriverWith : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member MutOp r => (Int -> TReport.CaseResult -> Eff r Unit) -> (Int -> TReport.CaseResult -> Eff (EffLabel ConsoleOp :: Nil) Unit) -> Env -> TDriver.Driver -> Eff r (List TReport.CaseResult)
 runDriverWith sink sinkIO env driver =
   do
     store <- driverStore env

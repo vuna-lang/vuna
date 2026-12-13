@@ -48,7 +48,7 @@ runPlan reg suiteCases pkgCases host jobs timeout items =
           pure $ OkC $ TDriver.exitCode driver results
 
 -- | 内部：逐条进度 sink。
-progressSink : TDriver.Driver -> Int -> Int -> TReport.CaseResult -> Eff (Named "default" EffConsole.ConsoleOp :: Nil) Unit
+progressSink : TDriver.Driver -> Int -> Int -> TReport.CaseResult -> Eff (EffLabel EffConsole.ConsoleOp :: Nil) Unit
 progressSink driver total done r =
   let
     line = TDriver.renderProgressLine driver done total r

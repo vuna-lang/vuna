@@ -18,7 +18,7 @@ bump counter =
     MutRef.write counter (v + 1)
     pure 0
 
-loop : {r : Row} -> {w : Member MutOp r} -> MutRef Int -> Nat -> Int -> Eff (Eff.Named "default" TickOp :: r) Int
+loop : {r : Row} -> {w : Member MutOp r} -> MutRef Int -> Nat -> Int -> Eff (Eff.EffLabel TickOp :: r) Int
 loop counter 0 acc = pure acc
 loop counter (Succ m) acc =
   do

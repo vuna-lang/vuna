@@ -571,13 +571,6 @@ hereCtorName = effMemberHereCtor
 thereCtorName : String
 thereCtorName = effMemberThereCtor
 
--- | 默认名归一的两个构造子（`EffLabel f` ↔ `Named "default" f`）。
-hereDefaultCtorName : String
-hereDefaultCtorName = effMemberHereDefaultCtor
-
-hereBareCtorName : String
-hereBareCtorName = effMemberHereBareCtor
-
 export data MemberLookup(..) : Type where
   MemberFound : Value -> Ec -> MemberLookup
   MemberAbsent : MemberLookup
@@ -630,50 +623,6 @@ memberProbe ec depth a b =
     OkC _ => True
     ErrC _ => False
 
--- | 默认实例的裸标签 `EffLabel f` 的载荷 `f`。
-bareLabelArg : Ec -> Value -> Maybe Value
-bareLabelArg ec v =
-  case forceVal ec v of
-    VNeutral (NGlobal g sp) =>
-      if g == effLabelName then
-        case sp of
-          f :: _ => Just f
-          _ => Nothing
-      else
-        Nothing
-    _ => Nothing
-
--- | 默认实例的命名标签 `Named "default" f` 的载荷 `f`。
-namedDefaultArg : Ec -> Value -> Maybe Value
-namedDefaultArg ec v =
-  case forceVal ec v of
-    VNeutral (NGlobal g sp) =>
-      if g == effNamedName then
-        case sp of
-          n :: f :: _ =>
-            case forceVal ec n of
-              VStr s => if s == effDefaultInstance then Just f else Nothing
-              _ => Nothing
-          _ => Nothing
-      else
-        Nothing
-    _ => Nothing
-
--- | 成员匹配用的归一形态：`EffLabel f` 按 `Named "default" f` 参与合一，
--- 于是 `perform` 的名字洞与显式 `Named` 约束都能命中裸标签条目。
-labelMatchValue : Ec -> Value -> Value
-labelMatchValue ec v =
-  case bareLabelArg ec v of
-    Just f => VNeutral (NGlobal effNamedName [VStr effDefaultInstance, f])
-    Nothing => v
-
--- | 行条目的实例名文本：String 字面量去引号，其余用值展示。
-memberNameText : Ec -> Value -> String
-memberNameText ec v =
-  case forceVal ec v of
-    VStr s => s
-    _ => showValueAt 6 v
-
 -- | 行条目标签的紧凑文本（head 去模块前缀 + 逐实参展示）。
 -- 与 `Elab.Term.Impl` 的 `rowLabelText` 同口径；`Dict` 在 `Elab.Term` 之前，
 -- 不能反向 import，故这里保留一份最小实现（只用 `lastSeg` + `showValueAt`）。
@@ -688,62 +637,21 @@ labelCandHeadArgs head [] = head
 labelCandHeadArgs head (a :: rest) = labelCandHeadArgs (head ++ " " ++ showValueAt 6 a) rest
 
 -- 二元行（`Member label r`）：先按标签候选计数，拒绝贪婪匹配；唯一候选才提交合一。
--- `MkLabelCand` 同时存**实例名文本**（原有展示，如 `a`）与**完整条目文本**
--- （`ConsoleOp@a`）。诊断里默认用实例名，只有多个候选实例名相同时才换成完整条目
--- 文本 —— 这样同名的不同行条目（`StateOp Nat@x` / `StateOp Bool@x`）可区分，
--- 又不必给本来就可区分的候选（`a` / `b`）加冗余标签。
+-- 同一行里重复同一标签时，候选文本相同，正好用于 `TC_AmbiguousInstance`。
 data LabelCand : Type where
-  MkLabelCand : String -> String -> Int -> LabelCand
+  MkLabelCand : String -> Int -> LabelCand
 
 labelCandName : LabelCand -> String
-labelCandName (MkLabelCand n _ _) = n
-
-labelCandFull : LabelCand -> String
-labelCandFull (MkLabelCand _ fullText _) = fullText
+labelCandName (MkLabelCand n _) = n
 
 labelCandIdx : LabelCand -> Int
-labelCandIdx (MkLabelCand _ _ i) = i
+labelCandIdx (MkLabelCand _ i) = i
 
--- 候选展示：`Named n f` 显示实例名文本（`audit`），其它显示标签文本。
 labelCandText : Ec -> Value -> String
-labelCandText ec v =
-  case forceVal ec v of
-    VNeutral (NGlobal g sp) =>
-      if g == effNamedName then
-        case sp of
-          n :: _ => memberNameText ec n
-          _ => showValueAt 6 v
-      else
-        showValueAt 6 v
-    _ => showValueAt 6 v
+labelCandText ec v = rowLabelCandText ec v
 
--- 候选的完整条目文本：`Named n f` 显示「标签@实例名」（`ConsoleOp@audit`），
--- 其它与 `labelCandText` 相同。
-labelCandFullText : Ec -> Value -> String
-labelCandFullText ec v =
-  case forceVal ec v of
-    VNeutral (NGlobal g sp) =>
-      if g == effNamedName then
-        case sp of
-          n :: h :: _ => rowLabelCandText ec h ++ "@" ++ memberNameText ec n
-          n :: _ => memberNameText ec n
-          _ => showValueAt 6 v
-      else
-        showValueAt 6 v
-    _ => showValueAt 6 v
-
--- 歧义候选的展示列表：实例名互不相同 ⇒ 用实例名；有重名 ⇒ 全部换成完整条目文本
--- （同名的不同条目才分得开）。
 labelCandTexts : List LabelCand -> List String
-labelCandTexts cands =
-  if namesAllDistinct (map labelCandName cands) then
-    map labelCandName cands
-  else
-    map labelCandFull cands
-
-namesAllDistinct : List String -> Bool
-namesAllDistinct [] = True
-namesAllDistinct (n :: rest) = not (memName n rest) && namesAllDistinct rest
+labelCandTexts cands = map labelCandName cands
 
 labelScan : Int -> Int -> Sols -> Ec -> Value -> Value -> Int -> List LabelCand -> Maybe (List LabelCand, Bool)
 labelScan fuel depth sols ec eF rF idx acc =
@@ -761,8 +669,8 @@ labelScan fuel depth sols ec eF rF idx acc =
                 Nothing
               else
                 let
-                  matched = memberProbe ec depth (labelMatchValue ec eF) (labelMatchValue ec h)
-                  acc2 = if matched then (::) (MkLabelCand (labelCandText ec h) (labelCandFullText ec h) idx) acc else acc
+                  matched = memberProbe ec depth eF h
+                  acc2 = if matched then (::) (MkLabelCand (labelCandText ec h) idx) acc else acc
                 in labelScan (fuel - 1) depth sols ec eF t (idx + 1) acc2
             _ => Nothing
         else
@@ -782,23 +690,6 @@ labelScan fuel depth sols ec eF rF idx acc =
       VIf _ _ _ => Nothing
       VFloat _ => Nothing
 
--- | 头部命中的证明：默认实例的两种写法各用一个归一构造子（`HereDefault` / `HereBare`），
--- 其余条目直接用 `Here`。
-memberHereProof : Ec -> Value -> Value -> Value -> Value
-memberHereProof ec eF h t =
-  case namedDefaultArg ec eF of
-    Just f =>
-      case bareLabelArg ec h of
-        Just _ => ctorValue ec hereDefaultCtorName [f, t]
-        Nothing => ctorValue ec hereCtorName [eF, t]
-    Nothing =>
-      case bareLabelArg ec eF of
-        Just f =>
-          case namedDefaultArg ec h of
-            Just _ => ctorValue ec hereBareCtorName [f, t]
-            Nothing => ctorValue ec hereCtorName [eF, t]
-        Nothing => ctorValue ec hereCtorName [eF, t]
-
 memberProofAtLabel : Int -> Int -> Ec -> Value -> Value -> Int -> Check (Value, Ec)
 memberProofAtLabel fuel depth ec eF rF target =
   if fuel <= 0 then
@@ -808,7 +699,7 @@ memberProofAtLabel fuel depth ec eF rF target =
       VCon cname cargs =>
         if cname == effRowConsCtor then
           case cargs of
-            h :: t :: _ => if target <= 0 then Vunac.Base.Check.bind (convEc ec depth (labelMatchValue ec eF) (labelMatchValue ec h)) (\ec1 => OkC (memberHereProof ec1 eF h t, ec1)) else Vunac.Base.Check.bind (memberProofAtLabel (fuel - 1) depth ec eF t (target - 1)) (\p => OkC (ctorValue (secondOf p) thereCtorName [eF, h, t, firstOf p], secondOf p))
+            h :: t :: _ => if target <= 0 then Vunac.Base.Check.bind (convEc ec depth eF h) (\ec1 => OkC (ctorValue ec1 hereCtorName [eF, t], ec1)) else Vunac.Base.Check.bind (memberProofAtLabel (fuel - 1) depth ec eF t (target - 1)) (\p => OkC (ctorValue (secondOf p) thereCtorName [eF, h, t, firstOf p], secondOf p))
             _ => icInternal "malformed row in member proof"
         else
           icInternal "member proof target out of range"

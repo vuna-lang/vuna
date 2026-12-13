@@ -10,7 +10,7 @@ opH : POp Int -> (Int -> Int) -> Int
 opH (P v) k = k (v + 1)
 
 handleP : Eff [POp] Int -> Eff [] Int
-handleP comp = Eff.handleCore (Eff.Named "default" POp) "Main.POp" "default" (\x => x) opH comp
+handleP comp = Eff.handleCore (Eff.EffLabel POp) "Main.POp" defaultInstance (\x => x) opH comp
 
 main : Int
 main = runPure (handleP (perform (P 1)))

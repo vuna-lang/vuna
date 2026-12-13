@@ -44,18 +44,18 @@ envScore set empty missing =
   )
     + (if isNothing missing then 1 else 0)
 
-envProbe : (n : String) -> Eff (Named n EnvOp :: []) Int
-envProbe n =
+envProbe : Eff (EffLabel EnvOp :: []) Int
+envProbe =
   do
-    set <- envGetEnvNonEmpty@(n) "SET"
-    empty <- envGetEnvNonEmpty@(n) "EMPTY"
-    missing <- envGetEnvNonEmpty@(n) "MISSING"
+    set <- envGetEnvNonEmpty "SET"
+    empty <- envGetEnvNonEmpty "EMPTY"
+    missing <- envGetEnvNonEmpty "MISSING"
     pure (envScore set empty missing)
 
 envTotal : Int
 envTotal =
   runPure
-    (handleEnv "mock" (\s => s) (mockOpH [("SET", "/s"), ("EMPTY", "")]) (envProbe "mock"))
+    (handleEnv (\s => s) (mockOpH [("SET", "/s"), ("EMPTY", "")]) envProbe)
 
 main : Int
 main =

@@ -147,11 +147,11 @@ splitMemberCtx (e :: rest) =
   in if isMemberConstraintExpr e then (e :: firstOf r, secondOf r) else (firstOf r, e :: secondOf r)
 
 -- `Member` 约束的形状识别在 `Frontend.Name`（`Elab.Sig` 的域覆盖用同一份判定）。
--- `Member n e r` 表面糖展开为 `Member (Named n e) r`。
+-- `Member n e r` 表面糖展开为 `Member (EffLabel e) r`：`n` 只为兼容旧签名保留，不参与类型。
 memberSugarExpr : Ec -> Expr -> Expr
-memberSugarExpr ec (e@(EApp (EVar g a) [n, x, r] sp)) =
+memberSugarExpr ec (e@(EApp (EVar g a) [_, x, r] sp)) =
   if g == effMemberFamilyName then
-    EApp (EVar g a) [EApp (EVar (effNamedName) sp) [n, x] sp, r] sp
+    EApp (EVar g a) [EApp (EVar (effLabelName) sp) [x] sp, r] sp
   else
     e
 memberSugarExpr ec e = e
@@ -1054,14 +1054,10 @@ isBuiltinHostLabel : Value -> Bool
 isBuiltinHostLabel (VNeutral (NGlobal g _)) = isBuiltinEffectTag g
 isBuiltinHostLabel _ = False
 
--- 行条目拆出真正的效应标签（`Named n e` / `EffLabel e`）；其它形态原样返回。
+-- 行条目拆出真正的效应标签（`EffLabel e`）；其它形态原样返回。
 builtinHostLabelOf : Value -> Maybe Value
 builtinHostLabelOf (VNeutral (NGlobal g sp)) =
-  if g == effNamedName then
-    case sp of
-      _ :: label :: _ => Just label
-      _ => Nothing
-  else if g == effLabelName then
+  if g == effLabelName then
     case sp of
       label :: _ => Just label
       _ => Nothing
@@ -1092,19 +1088,14 @@ mainEntryRowCheck ec bodies sp (TApp (TApp fn row _ _sp) _ _ _sp2) =
       if g == effTypeName then
         let
           rowV = force (ecDefTbl ec) (ecSolsP ec) defaultFuel (eval [] row)
-          named = rowNonDefaultHostEntries 64 ec rowV
         in if isNilRowValue ec rowV then
           OkC 0
+        else if isBuiltinHostRowValue rowV then
+          OkC 0
         else
-          case named of
-            _ :: _ => tcErr1 sp (EntryInstanceNotDefault (joinEffectLabels named)) (joinEffectLabels named)
-            [] =>
-              if isBuiltinHostRowValue rowV then
-                OkC 0
-              else
-                case rowEffectLabels 64 ec rowV of
-                  Just labels => if labels == [] then OkC 0 else tcErr1 sp (UnhandledEffects (joinEffectLabels labels)) (joinEffectLabels labels)
-                  Nothing => tcErr1 sp (UnhandledEffects (showTerm row)) (showTerm row)
+          case rowEffectLabels 64 ec rowV of
+            Just labels => if labels == [] then OkC 0 else tcErr1 sp (UnhandledEffects (joinEffectLabels labels)) (joinEffectLabels labels)
+            Nothing => tcErr1 sp (UnhandledEffects (showTerm row)) (showTerm row)
       else
         OkC 0
     _ => OkC 0

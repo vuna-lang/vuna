@@ -4,15 +4,15 @@ import Base.Effect.Core as Eff
 import Base.Effect.Error as EffError
 import Base.Data.Result as Result
 
-prog : Eff [ErrorOp@default] Int
-prog = catch "default" (throw "boom") (\_ => pure 42)
+prog : Eff [ErrorOp] Int
+prog = catch (throw "boom") (\_ => pure 42)
 
-prog2 : Eff [ErrorOp@default] Int
+prog2 : Eff [ErrorOp] Int
 prog2 =
-  catch "default" (catch "default" (throw "a") (\_ => throw "b")) (\_ => pure 7)
+  catch (catch (throw "a") (\_ => throw "b")) (\_ => pure 7)
 
 main : Int
-main = case (runPure (runError "default" (do
+main = case (runPure (runError (do
   a <- prog
   b <- prog2
   pure (a * 100 + b)

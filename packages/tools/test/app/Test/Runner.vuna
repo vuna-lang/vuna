@@ -476,7 +476,7 @@ sidecarInventoryLine sidecar =
     []
 
 -- | 内部：逐条进度 sink；空串表示当前报告口径不输出。
-progressSink : TDriver.Driver -> Int -> Int -> TReport.CaseResult -> Eff (Named "default" EffConsole.ConsoleOp :: Nil) Unit
+progressSink : TDriver.Driver -> Int -> Int -> TReport.CaseResult -> Eff (EffLabel EffConsole.ConsoleOp :: Nil) Unit
 progressSink driver total done r =
   let
     line = TDriver.renderProgressLine driver done total r
@@ -1653,7 +1653,7 @@ recordBuildFailure cacheDir name msg =
     TEnv.check (TExpect.expectTrue name False msg)
 
 -- | 内部：原子建目录的实际动作行。
-makeDirExclusiveIn : String -> Eff (Named "default" FsOp :: Nil) Bool
+makeDirExclusiveIn : String -> Eff (EffLabel FsOp :: Nil) Bool
 makeDirExclusiveIn path = EffFs.fsMakeDirExclusive path
 
 -- | 内部：原子建目录（缓存锁用）。
@@ -1661,7 +1661,7 @@ makeDirExclusive : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Bool
 makeDirExclusive path = TEnv.runScoped $ scope $ makeDirExclusiveIn path
 
 -- | 内部：等待若干微秒的实际动作行。
-sleepMicrosIn : Int -> Eff (Named "default" ClockOp :: Nil) Int
+sleepMicrosIn : Int -> Eff (EffLabel ClockOp :: Nil) Int
 sleepMicrosIn micros = EffClock.clockSleepMicros micros
 
 -- | 内部：等待若干微秒（缓存锁轮询用）。
@@ -1913,15 +1913,15 @@ launchScript =
     ++ "code=$?\n" ++ "printf '%s\\n' \"$code\" >\"$marker\"\n" ++ "exit \"$code\"\n"
 
 -- | 内部：实际启动子进程（管道会话：stdout 接管、stderr 继承；启动脚本自己落盘）。
-spawnIn : List String -> Eff (Named "default" EffProcess.ProcessOp :: Nil) Int
+spawnIn : List String -> Eff (EffLabel EffProcess.ProcessOp :: Nil) Int
 spawnIn argv = EffProcess.childSpawnPiped argv
 
 -- | 内部：等待子进程退出码。
-waitIn : Int -> Eff (Named "default" EffProcess.ProcessOp :: Nil) Int
+waitIn : Int -> Eff (EffLabel EffProcess.ProcessOp :: Nil) Int
 waitIn child = EffProcess.childWait child
 
 -- | 内部：关掉父进程端的会话 fd。
-closeIn : Int -> Eff (Named "default" EffProcess.ProcessOp :: Nil) Int
+closeIn : Int -> Eff (EffLabel EffProcess.ProcessOp :: Nil) Int
 closeIn child = EffProcess.childClose child
 
 -- | 内部：异步启动（cwd / 环境由 argv 里的启动脚本处理）。

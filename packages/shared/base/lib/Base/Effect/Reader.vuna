@@ -13,9 +13,9 @@ export data ReaderOp(..) : Type -> Type -> Type where
   -- | 读取当前环境（结果：环境 `s`）。
   Ask : {s : Type} -> ReaderOp s s
 
--- | 通过命名实例读环境；行里需要 `Member (Named n (ReaderOp s)) r` 证明。
-export ask : (n : String) -> (s : Type) -> {r : Row} -> {w : Member (Named n (ReaderOp s)) r} -> Eff r s
-ask n s = sendCore (Named n (ReaderOp s)) "reader" n Ask
+-- | 通过命名实例读环境；行里需要 `Member (EffLabel (ReaderOp s)) r` 证明。
+export ask : (s : Type) -> {r : Row} -> {w : Member (EffLabel (ReaderOp s)) r} -> Eff r s
+ask s = sendCore (EffLabel (ReaderOp s)) "reader" defaultInstance Ask
 
 -- | 内部：`local` 的操作解释——`Ask` 返回 `f env`（即在修改后的环境下读）。
 readerLocalOp : {s : Type} -> {a : Type} -> (env : s) -> (s -> s) -> (i : Type) -> (o : ReaderOp s i) -> (Base.Effect.Core.resIdx i o -> a) -> a
@@ -24,21 +24,24 @@ readerLocalOp env f i op k =
     Ask => k (f env)
 
 -- | 内部：用给定 env 安装一个只对 `comp` 生效的 handler（`weaken` 把结果行放回原行）。
-localWith : (n : String) -> (s : Type) -> {a : Type} -> {r : Row} -> (s -> s) -> (env : s) -> Eff (Named n (ReaderOp s) :: r) a -> Eff (Named n (ReaderOp s) :: r) a
-localWith n s f env comp =
-  weaken (handleCoreAt (Named n (ReaderOp s)) "reader" n (\a => a) (readerLocalOp env f) comp)
+localWith : (s : Type) -> {a : Type} -> {r : Row} -> (s -> s) -> (env : s) -> Eff (EffLabel (ReaderOp s) :: r) a -> Eff (EffLabel (ReaderOp s) :: r) a
+localWith s f env comp =
+  weaken
+    (handleCoreAt (EffLabel (ReaderOp s)) "reader" defaultInstance (\a => a) (readerLocalOp env f) comp)
 
 -- | 在 `f` 修改后的环境下运行 `comp`：先 `ask` 取当前 env，再装作用域 handler；改写不逃逸该动作。
-export local : (n : String) -> (s : Type) -> {a : Type} -> {r : Row} -> (s -> s) -> Eff (Named n (ReaderOp s) :: r) a -> Eff (Named n (ReaderOp s) :: r) a
-local n s f comp =
+export local : (s : Type) -> {a : Type} -> {r : Row} -> (s -> s) -> Eff (EffLabel (ReaderOp s) :: r) a -> Eff (EffLabel (ReaderOp s) :: r) a
+local s f comp =
   do
-    env <- ask n s
-    localWith n s f env comp
+    env <- ask s
+    localWith s f env comp
 
 -- | 一阶 handler：`ret` / `opH` 由调用方给出，结果行删除 `ReaderOp s`。
-export handleReader : {a : Type} -> {b : Type} -> {r : Row} -> (n : String) -> (s : Type) -> {w : Member (Named n (ReaderOp s)) r} -> (a -> b) -> ((i : Type) -> (o : ReaderOp s i) -> (Base.Effect.Core.resIdx i o -> b) -> b) -> Eff r a -> Eff (rowRem (Named n (ReaderOp s)) r) b
-handleReader n s ret opH comp = handleCore (Named n (ReaderOp s)) "reader" n ret opH comp
+export handleReader : {a : Type} -> {b : Type} -> {r : Row} -> (s : Type) -> {w : Member (EffLabel (ReaderOp s)) r} -> (a -> b) -> ((i : Type) -> (o : ReaderOp s i) -> (Base.Effect.Core.resIdx i o -> b) -> b) -> Eff r a -> Eff (rowRem (EffLabel (ReaderOp s)) r) b
+handleReader s ret opH comp =
+  handleCore (EffLabel (ReaderOp s)) "reader" defaultInstance ret opH comp
 
 -- | 线性 handler 版：`opH` 的续延是一次性闭包 `LinFun`，resume 两次会被用量检查拒绝。
-export handleReaderLin : {a : Type} -> {b : Type} -> {r : Row} -> (n : String) -> (s : Type) -> {w : Member (Named n (ReaderOp s)) r} -> (a -> b) -> ((i : Type) -> (o : ReaderOp s i) -> (1 k : LinFun i b) -> b) -> Eff r a -> Eff (rowRem (Named n (ReaderOp s)) r) b
-handleReaderLin n s ret opH comp = handleCoreLin (Named n (ReaderOp s)) "reader" n ret opH comp
+export handleReaderLin : {a : Type} -> {b : Type} -> {r : Row} -> (s : Type) -> {w : Member (EffLabel (ReaderOp s)) r} -> (a -> b) -> ((i : Type) -> (o : ReaderOp s i) -> (1 k : LinFun i b) -> b) -> Eff r a -> Eff (rowRem (EffLabel (ReaderOp s)) r) b
+handleReaderLin s ret opH comp =
+  handleCoreLin (EffLabel (ReaderOp s)) "reader" defaultInstance ret opH comp
