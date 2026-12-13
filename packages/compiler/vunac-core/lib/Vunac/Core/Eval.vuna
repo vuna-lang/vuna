@@ -769,7 +769,7 @@ isHostLabel (VNeutral (NGlobal g sp)) =
 isHostLabel _ = False
 
 -- | 默认实例的两种行写法：`EffLabel f` 与 `Named "default" f`。返回载荷族 `f`。
-defaultLabelArg : HashMap String Term -> Sols -> Int -> Value -> Maybe Value
+export defaultLabelArg : HashMap String Term -> Sols -> Int -> Value -> Maybe Value
 defaultLabelArg defs sols fuel v =
   case force defs sols fuel v of
     VNeutral (NGlobal g sp) =>

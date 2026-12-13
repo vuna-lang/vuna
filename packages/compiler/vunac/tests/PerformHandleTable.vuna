@@ -19,13 +19,13 @@ import Test.Expect
 export case_perform_handle_table_row_first_order : Test.Case.TestFn
 case_perform_handle_table_row_first_order =
   check
-    (expectTrue "row-first-order" (orderIs (handleCandidateOrder True) [HandleRowRem, HandleAtHole, HandleAtDefault]) "")
+    (expectTrue "row-first-order" (orderIs (handleCandidateOrder True) [HandleTargetRowRemLabel, HandleTargetRowRemNamed, HandleTargetAtLabel, HandleTargetAtNamed]) "")
 
 -- | @name perform-handle-table/head-first-order
 export case_perform_handle_table_head_first_order : Test.Case.TestFn
 case_perform_handle_table_head_first_order =
   check
-    (expectTrue "head-first-order" (orderIs (handleCandidateOrder False) [HandleAtDefault, HandleAtHole, HandleRowRem]) "")
+    (expectTrue "head-first-order" (orderIs (handleCandidateOrder False) [HandleTargetAtLabel, HandleTargetRowRemLabel, HandleTargetAtNamed, HandleTargetRowRemNamed]) "")
 
 -- | @name perform-handle-table/bare-var-is-simple
 export case_perform_handle_table_bare_var_is_simple : Test.Case.TestFn
@@ -53,7 +53,7 @@ export case_perform_handle_table_later_success_wins : Test.Case.TestFn
 case_perform_handle_table_later_success_wins =
   check (expectTrue "later-success-wins" (laterSuccessWins) "")
 
-orderIs : List HandleCandidate -> List HandleCandidate -> Bool
+orderIs : List HandleTarget -> List HandleTarget -> Bool
 orderIs [] expected =
   case expected of
     [] => True
@@ -63,12 +63,13 @@ orderIs (a :: rest) expected =
     [] => False
     e :: erest => sameCandidate a e && orderIs rest erest
 
-sameCandidate : HandleCandidate -> HandleCandidate -> Bool
+sameCandidate : HandleTarget -> HandleTarget -> Bool
 sameCandidate a b =
   case (a, b) of
-    (HandleAtDefault, HandleAtDefault) => True
-    (HandleAtHole, HandleAtHole) => True
-    (HandleRowRem, HandleRowRem) => True
+    (HandleTargetAtLabel, HandleTargetAtLabel) => True
+    (HandleTargetAtNamed, HandleTargetAtNamed) => True
+    (HandleTargetRowRemLabel, HandleTargetRowRemLabel) => True
+    (HandleTargetRowRemNamed, HandleTargetRowRemNamed) => True
     _ => False
 
 -- | 三个候选全失败：报第一个候选的错误（`TC_first`），不是最后一个。

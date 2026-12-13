@@ -99,10 +99,10 @@ ityToTermEnv env (IEff elem) =
     (ityToTermEnv env elem)
     Rig0
     spanEmpty
--- 宿主原语的类型：`Eff [Named "default" HostOp] a`（裸标签补默认实例名，与源码写法一致）。
+-- 宿主原语的类型：`Eff [EffLabel HostOp] a`（裸标签包成无实例名的行条目）。
 ityToTermEnv env (IEffHost elem) =
   TApp
-    (TApp (TGlobal effTypeName) (TCon effRowConsCtor [(TApp (TApp (TGlobal effNamedName) (TStr effDefaultInstance) Rig0 spanEmpty) (TGlobal effHostOpName) Rig0 spanEmpty, Rig0), (TCon effRowNilCtor [], Rig0)]) Rig0 spanEmpty)
+    (TApp (TGlobal effTypeName) (TCon effRowConsCtor [(TApp (TGlobal effLabelName) (TGlobal effHostOpName) Rig0 spanEmpty, Rig0), (TCon effRowNilCtor [], Rig0)]) Rig0 spanEmpty)
     (ityToTermEnv env elem)
     Rig0
     spanEmpty

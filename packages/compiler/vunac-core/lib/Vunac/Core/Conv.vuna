@@ -384,7 +384,13 @@ convNeutralFuel fuel defs sols depth n1 n2 v1 v2 =
           _ => mismatchAt depth v1 v2
       NGlobal g sp =>
         case n2 of
-          NGlobal g2 sp2 => if g == g2 then convSpinesFuel (fuel - 1) defs sols depth sp sp2 v1 v2 else mismatchAt depth v1 v2
+          NGlobal g2 sp2 =>
+            if g == g2 then
+              convSpinesFuel (fuel - 1) defs sols depth sp sp2 v1 v2
+            else
+              case (defaultLabelArg defs sols (fuel - 1) v1, defaultLabelArg defs sols (fuel - 1) v2) of
+                (Just f1, Just f2) => convFuel (fuel - 1) defs sols depth f1 f2
+                _ => mismatchAt depth v1 v2
           _ => mismatchAt depth v1 v2
 
 convSpinesFuel : Int -> HashMap String Term -> Sols -> Int -> List Value -> List Value -> Value -> Value -> Check Sols
