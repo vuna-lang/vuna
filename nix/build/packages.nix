@@ -775,30 +775,43 @@ let
   # CI 前置 build job 的预热集合：同一棵树的工具链只建一次，其余 job 从 Cachix 取。
   # 只含 CI job 实际消费的包；native 编译器由定时 / 手动的 `native` job 单独推，
   # 面向用户的产品捆绑包 `vuna` 不进预热。
-  prewarm = pkgs.runCommand "vuna-prewarm-${version}" { } ''
-    mkdir -p "$out"
-    ${lib.concatMapStringsSep "\n" (p: ''ln -s ${p} "$out"/${p.name}'') [
-      vunac-native-seed
-      vuna-cli
-      vuna-toolchain
-      vuna-fmt
-      vuna-lint
-      vuna-cost
-      vuna-lsp
-      vuna-repl
-      vuna-test
-      vuna-gate
-      vuna-dev
-      vunac-seed
-      vuna-target-wasm
-      # `devShells.check` 的两个调试入口：每个 check job 都要用，不预热就各自重编一次。
-      vuna-builtin-artifact
-      vuna-core-state
-      vuna-native-ir
-      # `devShells.check` 用它的 store 做 suite 预热（VUNA_PKG_STATE_SEED）。
-      libPkgs.vunac
-    ]}
-  '';
+  #
+  # compiler 组：编译器 + 跨区仓库检查（fmt / lint / doc / obs / 测试引擎）与后端；
+  # tools 组再加产品入口与 cost / lsp / repl（工具面 + 产品面测试）。
+  prewarmCompilerDeps = [
+    vunac-native-seed
+    vunac-seed
+    vuna-gate
+    vuna-fmt
+    vuna-lint
+    vuna-toolchain
+    vuna-test
+    vuna-dev
+    vuna-target-wasm
+    # `devShells.check*` 的两个调试入口：每个 check job 都要用，不预热就各自重编一次。
+    vuna-builtin-artifact
+    vuna-core-state
+    vuna-native-ir
+    # `devShells.check*` 用它的 store 做 suite 预热（VUNA_PKG_STATE_SEED）。
+    libPkgs.vunac
+  ];
+  prewarmToolsDeps = [
+    vuna-cli
+    vuna-cost
+    vuna-lsp
+    vuna-repl
+  ];
+  mkPrewarm =
+    name: deps:
+    pkgs.runCommand name { } ''
+      mkdir -p "$out"
+      ${lib.concatMapStringsSep "\n" (p: ''ln -s ${p} "$out"/${p.name}'') deps}
+    '';
+
+  prewarm-compiler = mkPrewarm "vuna-prewarm-compiler-${version}" prewarmCompilerDeps;
+  prewarm-tools = mkPrewarm "vuna-prewarm-tools-${version}" (prewarmCompilerDeps ++ prewarmToolsDeps);
+  # 本地脚本（`pr.sh warm`）用的并集。
+  prewarm = prewarm-tools;
 in
 {
   default = vuna;
@@ -833,6 +846,8 @@ in
     backend-check
     vuna-native-conformance
     prewarm
+    prewarm-compiler
+    prewarm-tools
     ;
 }
 // libOutputs

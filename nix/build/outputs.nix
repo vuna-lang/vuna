@@ -75,42 +75,72 @@ let
             rm -rf "$_builtin_state"
           fi
         '';
-        # 门禁环境：`vuna-dev checks` 需要的二进制与工具都在 PATH / 环境变量里。
-        # 检查逻辑在 `checks/*.sh`（POSIX sh）与 `vuna-dev`，这里只负责“有工具可用”。
-        # `extraPackages` / `extraHook` 给 `check-native` 这类更重的 profile 追加能力。
-        checkShell =
-          extraPackages: extraHook:
+        # 门禁环境：检查需要的二进制与工具都在 PATH / 环境变量里。
+        # `toolsScope` 决定装不装工具插件（cli / cost / lsp / repl）：编译器侧的检查只跑
+        # fmt / lint / toolchain / dev / test + 后端，工具侧才加产品面与 lsp/repl/cost。
+        # `extraPackages` / `extraHook` 给 native profile 追加能力。
+        checkShellOf =
+          {
+            toolsScope,
+            extraPackages ? [ ],
+            extraHook ? "",
+          }:
+          let
+            pluginPackages = [
+              packages.vunac-seed
+              packages.vuna-gate
+              packages.vuna-fmt
+              packages.vuna-lint
+              packages.vuna-test
+              packages.vuna-toolchain
+              packages.vuna-dev
+              packages.vuna-target-wasm
+              packages.vuna-builtin-artifact
+              packages.vuna-native-ir
+              packages.vunac-native-seed
+            ]
+            ++ (
+              if toolsScope then
+                [
+                  automation.cli
+                  packages.vuna-cost
+                  packages.vuna-lsp
+                  packages.vuna-repl
+                ]
+              else
+                [ ]
+            );
+            execPath =
+              if toolsScope then
+                automation.execPath
+              else
+                lib.concatMapStringsSep ":" (p: "${p}/bin") [ packages.vuna-target-wasm ];
+          in
           pkgs.mkShell {
             packages =
               e2eTools
               ++ [
                 pkgs.nixfmt
                 pkgs.gdb
-                automation.cli
-                automation.dev
-                packages.vunac-native-seed
-                packages.vuna-target-wasm
-                packages.vuna-gate
-                packages.vuna-builtin-artifact
-                packages.vuna-native-ir
               ]
+              ++ pluginPackages
               ++ extraPackages;
             shellHook = ''
               root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
               export VUNA_REPO_ROOT="$root"
-              export VUNA="${automation.cli}/bin/vuna"
               export VUNAC="${packages.vunac-seed}/bin/vunac"
               export VUNA_GATE="${packages.vuna-gate}/bin/vuna-gate"
-              export VUNA_DEV="${automation.dev}/bin/vuna-dev"
+              export VUNA_DEV="${packages.vuna-dev}/bin/vuna-dev"
               export VUNA_FMT="${packages.vuna-fmt}/bin/vuna-fmt"
               export VUNA_LINT="${packages.vuna-lint}/bin/vuna-lint"
               export VUNA_TEST="${packages.vuna-test}/bin/vuna-test"
               export VUNA_TOOLCHAIN="${packages.vuna-toolchain}/bin/vuna-toolchain"
-              export VUNA_COST="${packages.vuna-cost}/bin/vuna-cost"
-              export VUNA_LSP="${packages.vuna-lsp}/bin/vuna-lsp"
-              export VUNA_REPL="${packages.vuna-repl}/bin/vuna-repl"
+              ${lib.optionalString toolsScope ''export VUNA="${automation.cli}/bin/vuna"''}
+              ${lib.optionalString toolsScope ''export VUNA_COST="${packages.vuna-cost}/bin/vuna-cost"''}
+              ${lib.optionalString toolsScope ''export VUNA_LSP="${packages.vuna-lsp}/bin/vuna-lsp"''}
+              ${lib.optionalString toolsScope ''export VUNA_REPL="${packages.vuna-repl}/bin/vuna-repl"''}
               export VUNA_BUILTIN_ARTIFACT="${packages.vuna-builtin-artifact}/bin/vunac"
-              export VUNA_EXEC_PATH="${automation.execPath}"
+              export VUNA_EXEC_PATH="${execPath}"
               export VUNA_SEED="${packages.vunac-native-seed}/bin/vunac-seed"
               export VUNA_NATIVE_IR="${packages.vuna-native-ir}/bin/vuna-native-ir"
               export VUNA_BASE="$root/packages/base"
@@ -120,7 +150,9 @@ let
               export VUNA_PKG_STATE_SEED="${packages.vunac-lib}/store"
               ${builtinArtifactsHook}
               if [ -t 1 ] && [ -z "''${NIX_DEVSHELL_QUIET:-}" ]; then
-                echo "vuna check shell — vuna-gate verify list|validate|plan|run"
+                echo "vuna check shell (${
+                  if toolsScope then "tools" else "compiler"
+                }) — vuna-gate verify list|validate|plan|run"
               fi
             ''
             + extraHook;
@@ -147,14 +179,26 @@ let
             '';
           };
 
-          # 门禁环境：`vuna-dev checks` 需要的二进制与工具都在 PATH / 环境变量里。
-          # 检查逻辑在 `checks/*.sh`（POSIX sh）与 `vuna-dev`，这里只负责“有工具可用”。
-          # native 自举类检查需要 stage1 native 编译器，放在 `check-native`，避免 `pr`
-          # 档被迫构建它。
-          check = checkShell [ ] "";
-          check-native = checkShell [ packages.vunac-native-with-native ] ''
-            export VUNA_ALT_NATIVE="${packages.vunac-native-with-native}/bin/vunac"
-          '';
+          # 门禁环境：检查逻辑在 `checks/*.sh`（POSIX sh）与 `vuna-gate`，这里只负责
+          # “有工具可用”。`check` = 工具面全量（本地默认）；`check-compiler` 只装编译器侧
+          # 需要的插件；native 自举类检查在 check-native / check-native-compiler。
+          check = checkShellOf { toolsScope = true; };
+          check-tools = checkShellOf { toolsScope = true; };
+          check-compiler = checkShellOf { toolsScope = false; };
+          check-native = checkShellOf {
+            toolsScope = true;
+            extraPackages = [ packages.vunac-native-with-native ];
+            extraHook = ''
+              export VUNA_ALT_NATIVE="${packages.vunac-native-with-native}/bin/vunac"
+            '';
+          };
+          check-native-compiler = checkShellOf {
+            toolsScope = false;
+            extraPackages = [ packages.vunac-native-with-native ];
+            extraHook = ''
+              export VUNA_ALT_NATIVE="${packages.vunac-native-with-native}/bin/vunac"
+            '';
+          };
         };
       };
 
