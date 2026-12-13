@@ -624,7 +624,7 @@ isDebugOnlyName name = name == assertIntrinsicName || name == todoIntrinsicName
 -- 通用效应系统把行/成员证明/行删除编码在 `vuna-base` 的数据里；编译器
 -- 按**这些全名**识别该编码（不是内建：base 是唯一真源，名字集中在此处，不再散落）。
 -- 消费方：`Core/Eval.rowRemReduce`（行删除归约）、`Elab/Dict`（行成员证明构造）。
--- 形状：`Row : Type 1`（`Nil` / `(::)`；二元行的标签可包 `Named`），
+-- 形状：`Row : Type 1`（`Nil` / `(::)`；行条目是 `EffLabel f`），
 -- `Member` 3 索引（实例名、标签、行）或 2 索引（标签、行），
 -- `rowRem : Type -> Row -> Row`（axiom，由编译器按标签值结构相等归约）。
 -- | 效应行族 `Base.Effect.Core.Row`（Type-1 数据）。
@@ -681,7 +681,7 @@ effUnitTypeName = langItemText LiEffUnitTypeName
 export effMkCtor : String
 effMkCtor = langItemText LiEffMkCtor
 
--- | 默认实例名：裸标签条目 `EffLabel e :: Nil` 与 `handleWithAt` 共用；
+-- | 运行时路由名：所有实例统一使用 `"default"`；
 -- 单点定义在 `Base.Effect.Core.defaultInstance`，此处是编译器侧的镜像常量。
 export effDefaultInstance : String
 effDefaultInstance = "default"

@@ -13,7 +13,7 @@
 - **类型表达式里的字面量**：签名、族 kind、构造子索引里只放行 `Int` / `String` 字面量
   （`Vec 3 a`、`Box "books"`）；其它字面量（包括浮点）报 `invalid type expression`。
 - **列表 / 行字面量与模板串**：列表字面量按**期望族**展开（`List` / `Vec` / `Row` / 用户
-  同形族），行位置的元素补默认实例名或 `@name`；模板串降级成
+  同形族），行位置的裸标签包成 `EffLabel`；模板串降级成
   `Base.Class.Template.interp` 调用（见 [syntax.md](syntax.md)）。
 - **`record` 不降级成 `data`**：`Elab.Data` 直接精化 `DRecord`，内部保留合成位置构造子服务
   构造 / 模式 / 字段投影；语义见 [records.md](records.md)。
@@ -161,21 +161,19 @@ instance 方法签名写 `=>` 报 `[PS_ConstraintUnsupportedHere]`。
 组内的多个名字展开成嵌套 Pi，解析器把这段 Pi 前缀搬到返回类型上，约束本身仍是 `C a b`。
 多名字 binder 同样适用于普通 `(x y : T) -> ...` / `{x y : T} -> ...` 形态。
 
-## 成员约束与实例名
+## 成员约束
 
-`Member n e r => ...` 是签名糖，不是 class：它展开成 `Member (Named n e) r`（`Member` 是
-2 个索引的归纳族：行条目 + 行）。编译器生成隐式 `{_member : Member (Named n e) r}` 证明
-binder（`Rig0`），并把 `n` / `r` 的域分别量化为 `String` / `Row`。
+`Member n e r => ...` 是签名糖，不是 class：它展开成 `Member (EffLabel e) r`（`Member` 是
+2 个索引的归纳族：行条目 + 行）。编译器生成隐式 `{_member : Member (EffLabel e) r}` 证明
+binder（`Rig0`），并把 `r` 的域量化为 `Row`；`n` 是占位，不参与类型。
 
 ```vuna
 consolePrint : Member n ConsoleOp r => String -> Eff r Nat
-consolePrint s = sendCore (Named n ConsoleOp) "console" n (Print s)
+consolePrint s = sendCore (EffLabel ConsoleOp) "console" defaultInstance (Print s)
 ```
 
-- 隐式 `String` 实例名按 `RigOmega` 运行，定义体可按名字引用；resolver 只把 String 域隐式
-  名与 `Member` ctx 的自由小写名加进子句作用域。
-- 调用点不写实例名：裸标签行取默认 `"default"`，命名行按行解；多实例行用 `f@name` 显式选。
-  实例名是静态的（行解或字面量），`@` 是可选隐式实参覆盖，不参与位置实参。
+- 行里没有实例名：每族一个实例，调用点不选实例；新代码直接写
+  `{w : Member (EffLabel e) r}`，不写 `Member n e r =>`。
 - `Member` 约束只在顶层签名支持，`where` / `let` 绑定签名里报 `[TC_ConstraintNotDict]`。
 - 行、求解与 `rowRem` 的完整规则见 [effects.md](effects.md)。
 
@@ -392,8 +390,8 @@ main = twice! 21
 - **`::` 的家族定向解析**：`::` 是普通构造子名，`List`、`Vec` 与 `Core.Row` 都声明了它；写
   `x :: xs` 时按期望族 / scrutinee 族选 canonical 构造子，期望族未知时报
   `[TC_AmbiguousCtor]`。这也是 `Eff [..]` 行字面量与普通列表字面量能共用同一套糖的原因。
-- **`Named` 是普通类型构造子**：`Named : String -> Type -> Type`，在类型位置正常引用；它只在
-  行条目 / `Member` 语境下被编译器当作「带实例名的标签」解读，不做特殊名字放行。
+- **`EffLabel` 是普通类型构造子**：`EffLabel : (Type -> Type) -> Type`，在类型位置正常引用；
+  行字面量对裸标签自动包一层，已写 `EffLabel f` 的原样使用。
 - 限定名用**完整模块名**或 alias，永远不会歧义，但同样只解析目标模块的导出项；import 只算
   直接依赖，**不传递**：A import B，C import A 看不到 B 的名字——除非 A 用
   `export module B [as X]` / `export import B (x)` 显式重导出；`export module B as X` 导出的

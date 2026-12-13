@@ -24,7 +24,7 @@ bench/programs/
 | t5 | 分配与 GC（年轻代 / 晋升 / 大对象 / 存活集） | 手写 OCaml / C | `gc_low_live` `gc_pressure` `gc_retain` `gc_array_churn` `gc_promote` `gc_large_obj` `gc_large_live` |
 | t6 | 容器与算法 | 手写 OCaml / C | `list_recursion` `list_hof` `hashmap` `hashmap_remove` `hashmap_collide` `hashset` `treemap` `treeset` `queue` `priority_queue` `stream` `sorting` `sort_lib` `graph_bfs` |
 | t7 | 文本（扫描 / 切分 / 解析 / 编码 / 插值） | 手写 OCaml / C | `micro_concat` `string_ops` `text_scan` `text_split` `text_parse` `text_base64` `micro_interp` |
-| t8 | 效应机器 | 手写 OCaml / C | `eff_tick` `eff_deep` `eff_deepseq` `eff_bracket` `eff_nested` `eff_host` `eff_abort` `eff_install` `eff_entry_host` `eff_linear` `eff_exn` `eff_named` `eff_payload` |
+| t8 | 效应机器 | 手写 OCaml / C | `eff_tick` `eff_deep` `eff_deepseq` `eff_bracket` `eff_nested` `eff_host` `eff_abort` `eff_install` `eff_entry_host` `eff_linear` `eff_exn` `eff_payload` |
 | t9 | 类型类与多态 | 手写 OCaml / 单态对照 | `traits` `trait_derive` `trait_via_field` `trait_hkt` `trait_num` `trait_hasfield` |
 | t10 | 可变状态与原地容器 | 手写 OCaml / C | `micro_mut_ref` `mut_array` `mut_barrier` `mut_dyn` `mut_buffer` `mut_vec` |
 | t11 | 并发（线程 / 同步原语 / 并行组合子） | 手写 OCaml `Domain` / C `pthread` | `thread_spawn_join` `thread_mutex_counter` `thread_atomic_counter` `thread_parallel_sum` `thread_par_map` `thread_condvar` `thread_cas` `thread_trylock` `thread_par_fold` `thread_par_map_eff` `thread_nested` |
@@ -66,7 +66,6 @@ bench/programs/
 | t8 | 每轮安装 handler | `eff_install` |
 | t8 | 线性续延 | `eff_linear` |
 | t8 | scoped `Try` / catch / bracketExn | `eff_exn` |
-| t8 | 命名实例路由 | `eff_named` |
 | t8 | 带 payload 的 op | `eff_payload` |
 | t9 | 约束多态 / 多方法字典 | `traits` |
 | t9 | `deriving` 生成实例 | `trait_derive` |
@@ -131,7 +130,7 @@ bench/programs/
 ## 对照机制（`ref=`）
 
 `.ml` 是「手写 OCaml 等价实现」，但有些用例的等价实现**根本不用该层机制**（t8 的
-`eff_abort` / `eff_bracket` / `eff_entry_host` / `eff_exn` / `eff_linear` / `eff_named`
+`eff_abort` / `eff_bracket` / `eff_entry_host` / `eff_exn` / `eff_linear`
 用 `try` / `Fun.protect` / 普通闭包/纯参数，不走 OCaml `Effect`）。这类对照测的是
 「effect 抽象的代价」，不是「同机制的生成质量」，所以在 `.bench` 里标 `ref=direct`：
 

@@ -11,7 +11,7 @@ prog : Int
 prog =
   MutRef.withMutRefPure 0 (\counter =>
       do
-        r <- runExn "boom" (bracket (pure 0) (\_ => fmap (\_ => 0) (MutRef.write counter 7)) (\_ => throwExn "boom" "x"))
+        r <- runExn (bracket (pure 0) (\_ => fmap (\_ => 0) (MutRef.write counter 7)) (\_ => throwExn "x"))
         v <- MutRef.read counter
         case r of
           Err _ => pure (v * 10 + 1)

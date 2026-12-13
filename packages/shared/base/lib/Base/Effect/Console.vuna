@@ -1,4 +1,4 @@
--- | 一阶 console 效应：行标签 = `ConsoleOp`，实例名在行的 `Named n ConsoleOp :: r` 条目里，操作只有 `Print` / `EPrint`。
+-- | 一阶 console 效应：行标签是 `EffLabel ConsoleOp`，操作只有 `Print` / `EPrint`。
 --
 -- 同一程序里可以同时安装多个 console handler（例如 "mock" = 收集器、"real" = 真实
 -- stdout/stderr），行里按实例名区分。真实 handler 直调 `@vuna@prim_eff_print` /

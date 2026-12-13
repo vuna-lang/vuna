@@ -68,7 +68,7 @@ export data Reserved(..) : Type where
   -- 局部签名（`where` / `let` 的 `name : [C a =>] Ty`）：精化器内部合成
   -- `@vuna@localSig [value, ty, ctx...]`，由 Elab 量化自由名、插隐式字典 Pi 后按签名检查。
   RsLocalSig : Reserved
-  -- `perform <op>`：Elab 推导 key / 实例名 / 效应签名后降级到 `performCore`。
+  -- `perform <op>`：Elab 推导 key / 效应签名后降级到 `performCoreLabel`。
   RsPerform : Reserved
   -- `handle <comp> { ... }`：`EApp [comp, ret, opH]`。
   RsHandle : Reserved

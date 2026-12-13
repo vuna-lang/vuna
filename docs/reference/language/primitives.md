@@ -268,7 +268,7 @@
 - **线程体是 `Eff [] a`**：任务内效应必须由任务自己的 handler 处理干净，不继承父线程的
   handler 栈；续延不跨线程恢复。线程内未捕获错误按运行时错误报告并 exit 2；`join` 不做
   `Result` 包装。宿主效应要在任务体内显式安装真实 handler，例如
-  `runFsError "fs-error" (runFsHost comp)`；native 的宿主 scratch（路径 / stat / 读缓冲）按
+  `runFsError (runFsHost comp)`；native 的宿主 scratch（路径 / stat / 读缓冲）按
   线程隔离，多个 worker 并行 fs 互不覆盖。
 - **同步**：`Atomic` 操作顺序一致（64-bit `Int`，按 2^64 回绕）；`Mutex` 非公平、非递归、无 owner
   检查；`Condvar` 允许虚假唤醒；`join` / `lock` / `wait` 建立 happens-before。
