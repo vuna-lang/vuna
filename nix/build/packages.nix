@@ -75,10 +75,12 @@ let
     "repl"
     "test"
     "dev"
+    "gate"
     "target-wasm"
   ];
-  libDirs = builtins.filter (d: !(builtins.elem d pluginDirs)) graph.topo;
-  # 每个库包一个派生，集合与顺序都由 manifest 派生（依赖在前）。
+  # 每个包（含插件包）都有一个只构建 lib / 写包状态的派生；插件二进制派生只依赖它们，
+  # 所以插件之间不再互相构建二进制。
+  libDirs = graph.topo;
   libPkgDirs = libDirs;
 
   # 去掉 store-path 字符串的 context：`builtins.path` 会把复制出来的子树作为依赖，
@@ -310,7 +312,10 @@ let
         pkg = graph.nameOf.${d};
         dir = d;
         deps = pkgDeps.${d};
-        stores = map (x: libPkgs.${x}) (builtins.filter (x: builtins.elem x libPkgDirs) graph.direct.${d});
+        # 库 store 只需要 `[dependencies]` 的接口；app-dependencies 只服务插件的 app 构建。
+        stores = map (x: libPkgs.${x}) (
+          builtins.filter (x: builtins.elem x libPkgDirs) graph.directLib.${d}
+        );
         description = "vuna library ${graph.nameOf.${d}} (package state for plugin builds)";
       };
     }) libPkgDirs
@@ -327,7 +332,7 @@ let
 
   # 单个插件派生：拷贝工作树 + 直接依赖的库 store，只构建一个包，安装成
   # `$out/bin/<installAs>`。`propagateStore` 把构建后的包状态留在 `$out/store`，供依赖它的
-  # 插件派生复用（`extraStores`）。
+  # 插件派生复用（直接依赖的 lib store）。
   mkPlugin =
     {
       name,
@@ -336,7 +341,6 @@ let
       deps,
       installAs ? pkg,
       description,
-      extraStores ? [ ],
       propagateStore ? false,
     }:
     mkStage {
@@ -350,7 +354,7 @@ let
           mkdir -p "$TMPDIR/vuna-state"
         ${lib.concatMapStringsSep "\n" (
           s: ''cp -a --reflink=auto --no-preserve=mode ${s}/store/. "$TMPDIR/vuna-state/"''
-        ) (libStoresFor dir ++ extraStores)}
+        ) (libStoresFor dir)}
         chmod -R u+w "$TMPDIR/vuna-state"
         export VUNA_PKG_STATE="$TMPDIR/vuna-state"
         export VUNA_ELAB_FULL=1
@@ -383,7 +387,6 @@ let
     deps = pkgDeps.toolchain;
     description = "vuna product toolchain plugin";
     propagateStore = true;
-    extraStores = [ vuna-lint ];
   };
 
   vuna-fmt = mkPlugin {
@@ -420,10 +423,6 @@ let
     deps = pkgDeps.lsp;
     description = "vuna LSP plugin";
     propagateStore = true;
-    extraStores = [
-      vuna-fmt
-      vuna-lint
-    ];
   };
 
   vuna-repl = mkPlugin {
@@ -432,7 +431,6 @@ let
     dir = "repl";
     deps = pkgDeps.repl;
     description = "vuna REPL plugin";
-    extraStores = [ vuna-toolchain ];
   };
 
   vuna-test = mkPlugin {
@@ -453,19 +451,20 @@ let
     propagateStore = true;
   };
 
+  vuna-gate = mkPlugin {
+    name = "vuna-gate-${version}";
+    pkg = "vuna-gate";
+    dir = "gate";
+    deps = pkgDeps.gate;
+    description = "vuna CI gate runner (plan + run, raw binaries)";
+  };
+
   vuna-dev = mkPlugin {
     name = "vuna-dev-${version}";
     pkg = "vuna-dev";
     dir = "dev";
     deps = pkgDeps.dev;
     description = "vuna repository-only dev plugin";
-    extraStores = [
-      vuna-toolchain
-      vuna-fmt
-      vuna-lint
-      vuna-test
-      vuna-target-wasm
-    ];
   };
 
   # 面向最终用户的完整捆绑包：入口 + 工具链 + 编译器 + 两个后端插件
@@ -788,6 +787,7 @@ let
       vuna-lsp
       vuna-repl
       vuna-test
+      vuna-gate
       vuna-dev
       vunac-seed
       vuna-target-wasm
@@ -813,6 +813,7 @@ in
     vuna-lsp
     vuna-repl
     vuna-test
+    vuna-gate
     vuna-dev
     vuna-builtin-artifact
     vuna-core-state

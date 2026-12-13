@@ -34,9 +34,9 @@
 set -euo pipefail
 
 ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
-CORE_PKGS=(vuna vuna-toolchain vuna-fmt vuna-lint vuna-lsp vuna-repl vuna-test vuna-cost vuna-dev vuna-target-wasm)
+CORE_PKGS=(vuna vuna-toolchain vuna-fmt vuna-lint vuna-lsp vuna-repl vuna-test vuna-cost vuna-dev vuna-gate vuna-target-wasm)
 # 插件发现按目录顺序去重（同一域只取先出现的目录）；compiler 目录由 `--compiler` 决定。
-PLUGIN_DIRS=(cli toolchain fmt lint lsp repl test cost target-wasm)
+PLUGIN_DIRS=(cli toolchain fmt lint lsp repl test cost gate target-wasm)
 
 log() { printf '[dev-loop] %s\n' "$*" >&2; }
 die() { printf '[dev-loop] error: %s\n' "$*" >&2; exit 2; }
@@ -57,6 +57,7 @@ pkg_of_alias() {
     test) printf 'vuna-test\n' ;;
     cost) printf 'vuna-cost\n' ;;
     dev) printf 'vuna-dev\n' ;;
+    gate) printf 'vuna-gate\n' ;;
     wasm) printf 'vuna-target-wasm\n' ;;
     *) printf '%s\n' "$1" ;;
   esac
@@ -74,6 +75,7 @@ dir_of_pkg() {
     vuna-test) printf 'test\n' ;;
     vuna-cost) printf 'cost\n' ;;
     vuna-dev) printf 'dev\n' ;;
+    vuna-gate) printf 'gate\n' ;;
     vuna-target-wasm) printf 'target-wasm\n' ;;
     *) printf '' ;;
   esac
@@ -108,6 +110,7 @@ owner_of_cmd() {
     cost) printf 'vuna-cost\n' ;;
     doc | run | deps | search | inspect | add | clean | fetch | new) printf 'vuna-toolchain\n' ;;
     obs | errors | ir | map | api | macro | changed) printf 'vuna-dev\n' ;;
+    verify) printf 'vuna-gate\n' ;;
     *) return 1 ;;
   esac
 }
@@ -295,7 +298,8 @@ if [ "$print_env" -eq 1 ]; then
   fi
   # 工作树里已经构建出的插件也一并导出，便于 `eval "$(… --print-env)"` 后直接用。
   for pair in VUNA_TOOLCHAIN:toolchain:vuna-toolchain VUNA_FMT:fmt:vuna-fmt VUNA_LINT:lint:vuna-lint \
-    VUNA_LSP:lsp:vuna-lsp VUNA_REPL:repl:vuna-repl VUNA_TEST:test:vuna-test VUNA_COST:cost:vuna-cost; do
+    VUNA_LSP:lsp:vuna-lsp VUNA_REPL:repl:vuna-repl VUNA_TEST:test:vuna-test VUNA_COST:cost:vuna-cost \
+    VUNA_GATE:gate:vuna-gate; do
     key=${pair%%:*}
     rest=${pair#*:}
     dir=${rest%%:*}
@@ -317,5 +321,16 @@ fi
 if [ -x "$dev_bin" ]; then
   env_args+=("VUNA_DEV=$dev_bin")
 fi
+for pair in VUNA_TOOLCHAIN:toolchain:vuna-toolchain VUNA_FMT:fmt:vuna-fmt VUNA_LINT:lint:vuna-lint \
+  VUNA_LSP:lsp:vuna-lsp VUNA_REPL:repl:vuna-repl VUNA_TEST:test:vuna-test VUNA_COST:cost:vuna-cost \
+  VUNA_GATE:gate:vuna-gate; do
+  key=${pair%%:*}
+  rest=${pair#*:}
+  dir=${rest%%:*}
+  bin=${rest#*:}
+  if [ -x "$ROOT/packages/$dir/.output/bin/$bin" ]; then
+    env_args+=("$key=$ROOT/packages/$dir/.output/bin/$bin")
+  fi
+done
 
 exec env "${env_args[@]}" "$TARGET" "${args[@]}"

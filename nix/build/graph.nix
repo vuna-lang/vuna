@@ -98,12 +98,11 @@ let
     else
       throw "nix/build/graph.nix: ${dir} 的依赖值既不是路径字符串也没有 path 字段";
 
-  depsOf =
-    dir:
+  # 某一节的依赖（`dependencies` / `app-dependencies`）。
+  depsOfSection =
+    section: dir:
     let
-      libDeps = manifests.${dir}.dependencies or { };
-      appDeps = manifests.${dir}."app-dependencies" or { };
-      deps = libDeps // appDeps;
+      deps = manifests.${dir}.${section} or { };
     in
     map (
       alias:
@@ -115,6 +114,8 @@ let
       else
         target
     ) (attrNames deps);
+
+  depsOf = dir: (depsOfSection "dependencies" dir) ++ (depsOfSection "app-dependencies" dir);
 
   # 依赖优先的 DFS：`visiting` 是当前路径（环检测），`acc` 是已访问集合（保序）。
   visit =
@@ -131,6 +132,14 @@ let
     map (dir: {
       name = dir;
       value = depsOf dir;
+    }) dirs
+  );
+
+  # 只含 `[dependencies]`：库 store 的输入（lib 不会 import app-dependencies）。
+  directLib = listToAttrs (
+    map (dir: {
+      name = dir;
+      value = depsOfSection "dependencies" dir;
     }) dirs
   );
 
@@ -157,6 +166,7 @@ in
   inherit
     closure
     direct
+    directLib
     dirOfName
     dirs
     hasApp
