@@ -410,7 +410,7 @@ runCmdMerged env tag cwd secs argv = runCmdWith True env tag cwd secs argv
 withEnv : Env -> List String -> List String
 withEnv env argv =
   append
-    ["env", "VUNA=${env.envVuna}", "VUNA_SEED=${env.envSeed}", "VUNA_TEST_SEED=${strOfInt env.envTestSeed}", "VUNA_BASE=${env.envBase}", "OCAMLOPT=${env.envOcamlopt}", "VUNA_BUILD_JOBS=${env.envBuildJobs}", "VUNA_SUITE_ROOT=${env.envRoot}", "VUNA_TEST_ROOT=${env.envTestRoot}"]
+    ["env", "VUNA=${env.envVuna}", "VUNAC=${env.envVunac}", "VUNA_SEED=${env.envSeed}", "VUNA_TEST_SEED=${strOfInt env.envTestSeed}", "VUNA_BASE=${env.envBase}", "OCAMLOPT=${env.envOcamlopt}", "VUNA_BUILD_JOBS=${env.envBuildJobs}", "VUNA_SUITE_ROOT=${env.envRoot}", "VUNA_TEST_ROOT=${env.envTestRoot}"]
     argv
 
 -- 对象库是输入寻址的：同一输入同一路径、原子写，日常 check/build 与测试共用同一根
@@ -440,7 +440,7 @@ warmIfaces env =
         "iface-warmup"
         env.envCwd
         300
-        (withEnvIface env [env.envVuna, "check", env.envBase])
+        (withEnvIface env [env.envVunac, "check", env.envBase])
     pure r.cmdCode
 
 -- ---------------------------------------------------------------
@@ -647,7 +647,7 @@ printCompiler : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvO
 printCompiler env =
   do
     fp <- compilerFingerprintEff
-    printLine "compiler: ${env.envVuna} (fingerprint ${strOfInt fp})"
+    printLine "compiler: ${env.envVunac} (fingerprint ${strOfInt fp})"
 
 not : Bool -> Bool
 not True = False
@@ -1525,6 +1525,7 @@ runSuiteOnce sess opts suite =
     -- 未设置时各包写自己的 `.vuna`。
     vunaSelf <- envExecPath
     vuna <- envOr "VUNA" "${Vuna.Toolkit.Cli.Args.parentOf vunaSelf}/vuna"
+    vunac <- envOr "VUNAC" vuna
     vunaSeed <- envOr "VUNA_SEED" "vunac-seed"
     ocamlopt <- envOr "OCAMLOPT" "ocamlopt"
     -- 每个 case 的 build.sh 单线程：并行度由 worker 数（`--jobs`）提供。
@@ -1540,7 +1541,7 @@ runSuiteOnce sess opts suite =
     allow <- readInterpCompile root
     let
       discovered = applyTimeoutOverride opts.suiteTimeout discovered0
-      env = Env root root testRoot tmp vuna vunaSeed baseDir ocamlopt buildJobs helper cacheDir baseHash opts.suiteBless opts.suiteBlessDiag buildDir opts.suiteBackends sess inheritedEnv opts.suiteRepeat opts.suiteSeed opts.suiteExec opts.suiteVerifyCompile allow
+      env = Env root root testRoot tmp vuna vunac vunaSeed baseDir ocamlopt buildJobs helper cacheDir baseHash opts.suiteBless opts.suiteBlessDiag buildDir opts.suiteBackends sess inheritedEnv opts.suiteRepeat opts.suiteSeed opts.suiteExec opts.suiteVerifyCompile allow
       -- 默认护栏：已声明 family 目录里的孤儿夹具（精确 source 认领）。
       cases0 = filterCases opts $ append discovered $ auditCases orphans
     in do

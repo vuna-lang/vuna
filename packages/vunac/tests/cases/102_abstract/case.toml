@@ -29,20 +29,20 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "check", "$TMPDIR/abs-pkg/lib/D.vuna"]
+exec = ["$VUNAC", "check", "$TMPDIR/abs-pkg/lib/D.vuna"]
 merge = true
 timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "check", "$TMPDIR/abs-pkg/lib/A.vuna"]
+exec = ["$VUNAC", "check", "$TMPDIR/abs-pkg/lib/A.vuna"]
 merge = true
 timeout = 300
 exit = 1
 out-contains = ["got A.T"]
 
 [[observe]]
-exec = ["$VUNA", "check", "$TMPDIR/abs-pkg"]
+exec = ["$VUNAC", "check", "$TMPDIR/abs-pkg"]
 merge = true
 timeout = 300
 exit = 1

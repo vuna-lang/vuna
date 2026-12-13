@@ -25,8 +25,8 @@ abs_path() {
 }
 
 VUNA=$(abs_path "$1")
-[ -x "$VUNA" ] || {
-  echo "probe: not an executable vuna: $VUNA" >&2
+[ -x "$VUNAC" ] || {
+  echo "probe: not an executable vuna: $VUNAC" >&2
   exit 2
 }
 
@@ -66,7 +66,7 @@ build_pkg() {
   mkdir -p "$d/app" || return 1
   printf '[package]\nname = "%s"\n\n[dependencies]\nvuna-base = "%s"\n' "$2" "$VUNA_BASE" >"$d/vuna.toml"
   printf '%s' "$3" >"$d/app/Main.vuna"
-  (cd "$d" && "$VUNA" pack --target wasm --out "$d/out" . >"$d/build.log" 2>&1)
+  (cd "$d" && "$VUNAC" pack --target wasm --out "$d/out" . >"$d/build.log" 2>&1)
 }
 
 build_pkg "$tmp/pure" "pure" 'main : Int

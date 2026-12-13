@@ -12,7 +12,7 @@ fixture = "fixture"
 timeout = 300
 
 [[observe]]
-exec = ["$VUNA", "pack", "--target", "native", "--out", "$TMPDIR/out", "$WORK"]
+exec = ["$VUNAC", "pack", "--target", "native", "--out", "$TMPDIR/out", "$WORK"]
 merge = true
 exit = 0
 
@@ -51,6 +51,6 @@ merge = true
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" compile \"$WORK/app/Main.vuna\" \"$TMPDIR/a\" --target native && VUNA_NATIVE_GC_MIN=4096 VUNA_NATIVE_GC_LOG=1 VUNA_NATIVE_GC_STRESS=1 \"$VUNA\" compile \"$WORK/app/Main.vuna\" \"$TMPDIR/b\" --target native && diff -r \"$TMPDIR/a\" \"$TMPDIR/b\""]
+exec = ["sh", "-c", "\"$VUNAC\" compile \"$WORK/app/Main.vuna\" \"$TMPDIR/a\" --target native && VUNA_NATIVE_GC_MIN=4096 VUNA_NATIVE_GC_LOG=1 VUNA_NATIVE_GC_STRESS=1 \"$VUNAC\" compile \"$WORK/app/Main.vuna\" \"$TMPDIR/b\" --target native && diff -r \"$TMPDIR/a\" \"$TMPDIR/b\""]
 merge = true
 exit = 0

@@ -24,38 +24,38 @@ out-equals = "3"
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "check", "$VUNA_BASE"]
+exec = ["$VUNAC", "check", "$VUNA_BASE"]
 merge = true
 timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "check", "$TMPDIR/vis-pkg/dep"]
+exec = ["$VUNAC", "check", "$TMPDIR/vis-pkg/dep"]
 merge = true
 timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "pack", "--no-compile", "--out", "$TMPDIR/vis-root-out", "$TMPDIR/vis-pkg/root"]
+exec = ["$VUNAC", "pack", "--no-compile", "--out", "$TMPDIR/vis-root-out", "$TMPDIR/vis-pkg/root"]
 merge = true
 timeout = 300
 exit = "nonzero"
 out-contains = ["unbound variable"]
 
 [[observe]]
-exec = ["env", "VUNA_ELAB_FULL=1", "$VUNA", "pack", "--no-compile", "--out", "$TMPDIR/vis-root-out-full", "$TMPDIR/vis-pkg/root"]
+exec = ["env", "VUNA_ELAB_FULL=1", "$VUNAC", "pack", "--no-compile", "--out", "$TMPDIR/vis-root-out-full", "$TMPDIR/vis-pkg/root"]
 merge = true
 timeout = 300
 exit = "nonzero"
 
 [[observe]]
-exec = ["$VUNA", "pack", "--no-compile", "--out", "$TMPDIR/vis-root2-out", "$TMPDIR/vis-pkg/root2"]
+exec = ["$VUNAC", "pack", "--no-compile", "--out", "$TMPDIR/vis-root2-out", "$TMPDIR/vis-pkg/root2"]
 merge = true
 timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["env", "VUNA_ELAB_FULL=1", "$VUNA", "pack", "--no-compile", "--out", "$TMPDIR/vis-root2-out-full", "$TMPDIR/vis-pkg/root2"]
+exec = ["env", "VUNA_ELAB_FULL=1", "$VUNAC", "pack", "--no-compile", "--out", "$TMPDIR/vis-root2-out-full", "$TMPDIR/vis-pkg/root2"]
 merge = true
 timeout = 300
 exit = 0

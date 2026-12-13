@@ -17,7 +17,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "check", "$TMPDIR/opq/dep"]
+exec = ["$VUNAC", "check", "$TMPDIR/opq/dep"]
 merge = true
 timeout = 300
 exit = 0
@@ -29,7 +29,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "check", "$TMPDIR/opq/app"]
+exec = ["$VUNAC", "check", "$TMPDIR/opq/app"]
 merge = true
 timeout = 300
 exit = 1
@@ -42,7 +42,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "check", "$TMPDIR/opq/app"]
+exec = ["$VUNAC", "check", "$TMPDIR/opq/app"]
 merge = true
 timeout = 300
 exit = 0
@@ -54,7 +54,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "check", "$TMPDIR/opq/app/app/Main.vuna"]
+exec = ["$VUNAC", "check", "$TMPDIR/opq/app/app/Main.vuna"]
 merge = true
 timeout = 300
 exit = 1

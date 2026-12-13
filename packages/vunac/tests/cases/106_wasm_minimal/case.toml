@@ -12,7 +12,7 @@ fixture = "fixture"
 timeout = 300
 
 [[observe]]
-exec = ["$VUNA", "pack", "--target", "wasm", "--out", "$TMPDIR/min", "$WORK/min"]
+exec = ["$VUNAC", "pack", "--target", "wasm", "--out", "$TMPDIR/min", "$WORK/min"]
 merge = true
 exit = 0
 file-exists = ["$TMPDIR/min/main.wat", "$TMPDIR/min/build.sh", "$TMPDIR/min/main.wasm"]
@@ -25,7 +25,7 @@ exit = 0
 out-equals = "42"
 
 [[observe]]
-exec = ["$VUNA", "pack", "--target", "wasm", "--wasm-opt", "0", "--out", "$TMPDIR/o0", "$WORK/o0"]
+exec = ["$VUNAC", "pack", "--target", "wasm", "--wasm-opt", "0", "--out", "$TMPDIR/o0", "$WORK/o0"]
 merge = true
 exit = 0
 file-contains = ["$TMPDIR/o0/build.sh wasm-tools parse"]

@@ -12,17 +12,17 @@ isolation = "private"
 timeout = 300
 
 [[observe]]
-exec = ["$VUNA", "check", "$WORK/d1"]
+exec = ["$VUNAC", "check", "$WORK/d1"]
 merge = true
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "check", "$WORK/d2"]
+exec = ["$VUNAC", "check", "$WORK/d2"]
 merge = true
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "check", "$WORK/p"]
+exec = ["$VUNAC", "check", "$WORK/p"]
 merge = true
 exit = 1
 out-contains = ["RN_DuplicateFixity"]

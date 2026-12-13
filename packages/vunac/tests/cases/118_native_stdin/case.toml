@@ -17,7 +17,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" pack --target native --out \"$TMPDIR/rl-out\" \"$TMPDIR/rl\""]
+exec = ["sh", "-c", "\"$VUNAC\" pack --target native --out \"$TMPDIR/rl-out\" \"$TMPDIR/rl\""]
 merge = true
 timeout = 300
 exit = 0
@@ -43,7 +43,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" pack --target native --out \"$TMPDIR/rb-out\" \"$TMPDIR/rb\""]
+exec = ["sh", "-c", "\"$VUNAC\" pack --target native --out \"$TMPDIR/rb-out\" \"$TMPDIR/rb\""]
 merge = true
 timeout = 300
 exit = 0

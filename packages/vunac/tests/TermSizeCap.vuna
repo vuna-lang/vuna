@@ -34,7 +34,7 @@ body =
     src <- hostReadFile "${repo}/packages/vunac/tests/fixtures/term_size/Main.vuna"
     _ <- hostWriteFile "${app}/Main.vuna" (fromMaybe "" src)
     _ <- hostWriteFile "${pkg}/vuna.toml" (manifestOf repo)
-    run <- Command.runVuna "term-size" [("TMPDIR", cache)] Nothing ["run", pkg]
+    run <- Command.runToolchain "term-size" [("TMPDIR", cache)] Nothing ["run", pkg]
     Command.checkObs
       run
       [EExit 0, EContains "SIZE_CAP", EContains "SIZE_EXACT", ENotContains "SIZE_BAD", ENotContains "SIZE_OFF"]

@@ -12,7 +12,7 @@ root = "repo"
 timeout = 300
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/natinline\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"natinline\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base\\nimport Base.Data.Nat as Nat\\nimport Base.Data.String as String\\n\\nloop : Nat -> Int -> Nat\\nloop acc n = if n <= 0 then acc else loop (Nat.plus acc (Nat.mult (Nat.fromIntClamp n) (Nat.fromIntClamp 3))) (n - 1)\\n\\nmain : String\\nmain = show (Nat.toInt (loop Zero 100))\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/natinline-n\" \"$d\"'"]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/natinline\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"natinline\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base\\nimport Base.Data.Nat as Nat\\nimport Base.Data.String as String\\n\\nloop : Nat -> Int -> Nat\\nloop acc n = if n <= 0 then acc else loop (Nat.plus acc (Nat.mult (Nat.fromIntClamp n) (Nat.fromIntClamp 3))) (n - 1)\\n\\nmain : String\\nmain = show (Nat.toInt (loop Zero 100))\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNAC\" pack --target native --out \"$TMPDIR/natinline-n\" \"$d\"'"]
 merge = true
 timeout = 300
 exit = 0
@@ -44,7 +44,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/noscratch\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"noscratch\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"main : String\\nmain = \\\"hi\\\"\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --no-compile --out \"$TMPDIR/noscratch-out\" \"$d\"'"]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/noscratch\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"noscratch\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"main : String\\nmain = \\\"hi\\\"\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNAC\" pack --target native --no-compile --out \"$TMPDIR/noscratch-out\" \"$d\"'"]
 merge = true
 timeout = 300
 exit = 0
@@ -57,14 +57,14 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/scratchfs\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"scratchfs\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Effect.Core as Eff\\nimport Base.Effect.Fs as EffFs\\n\\nmain : Eff [FsOp] Int\\nmain = do\\n  s <- fsReadFile \\\"/dev/null\\\"\\n  pure (strLength s)\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --no-compile --out \"$TMPDIR/scratchfs-out\" \"$d\"'"]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/scratchfs\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"scratchfs\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Effect.Core as Eff\\nimport Base.Effect.Fs as EffFs\\n\\nmain : Eff [FsOp] Int\\nmain = do\\n  s <- fsReadFile \\\"/dev/null\\\"\\n  pure (strLength s)\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNAC\" pack --target native --no-compile --out \"$TMPDIR/scratchfs-out\" \"$d\"'"]
 merge = true
 timeout = 300
 exit = 0
 file-contains = ["$TMPDIR/scratchfs-out/runtime.s rt_init_tcb_scratch"]
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/nothreads\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"nothreads\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Data.String as String\\n\\nmain : Int\\nmain = strLength (strFromInt 42)\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --no-compile --out \"$TMPDIR/nothreads-out\" \"$d\"'"]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/nothreads\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"nothreads\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Data.String as String\\n\\nmain : Int\\nmain = strLength (strFromInt 42)\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNAC\" pack --target native --no-compile --out \"$TMPDIR/nothreads-out\" \"$d\"'"]
 merge = true
 timeout = 300
 exit = 0
@@ -76,7 +76,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/looprot\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"looprot\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"loop : Int -> Int -> Int\\nloop acc n = if n <= 0 then acc else loop (acc + n) (n - 1)\\n\\nmain : Int\\nmain = loop 0 1000\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/looprot-n\" \"$d\"'"]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/looprot\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"looprot\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"loop : Int -> Int -> Int\\nloop acc n = if n <= 0 then acc else loop (acc + n) (n - 1)\\n\\nmain : Int\\nmain = loop 0 1000\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNAC\" pack --target native --out \"$TMPDIR/looprot-n\" \"$d\"'"]
 merge = true
 timeout = 300
 exit = 0

@@ -47,7 +47,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "check", "-W", "$TMPDIR/warn-reexp"]
+exec = ["$VUNAC", "check", "-W", "$TMPDIR/warn-reexp"]
 merge = true
 timeout = 300
 exit = 0
@@ -97,7 +97,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "check", "-W", "$TMPDIR/warn-cache"]
+exec = ["$VUNAC", "check", "-W", "$TMPDIR/warn-cache"]
 merge = true
 timeout = 300
 exit = 0
@@ -105,7 +105,7 @@ out-contains = ["[UN_ShadowedBinder]", "binder x is never used"]
 out-not-contains = ["vuna_do_ignore", "binder f0", "binder _f0", "Sel.vuna"]
 
 [[observe]]
-exec = ["$VUNA", "check", "-W", "$TMPDIR/warn-cache"]
+exec = ["$VUNAC", "check", "-W", "$TMPDIR/warn-cache"]
 merge = true
 timeout = 300
 exit = 0
@@ -113,14 +113,14 @@ out-contains = ["[UN_ShadowedBinder]", "binder x is never used"]
 out-not-contains = ["vuna_do_ignore", "Sel.vuna"]
 
 [[observe]]
-exec = ["$VUNA", "check", "--deny-warnings", "$TMPDIR/warn-cache"]
+exec = ["$VUNAC", "check", "--deny-warnings", "$TMPDIR/warn-cache"]
 merge = true
 timeout = 300
 exit = 1
 out-contains = ["[UN_ShadowedBinder]"]
 
 [[observe]]
-exec = ["$VUNA", "check", "$TMPDIR/warn-cache"]
+exec = ["$VUNAC", "check", "$TMPDIR/warn-cache"]
 merge = true
 timeout = 300
 exit = 0

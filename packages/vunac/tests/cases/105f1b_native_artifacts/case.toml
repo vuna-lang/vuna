@@ -18,7 +18,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/deeptree\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"deeptree\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Effect.Fs as EffFs\\nimport Base.Effect.Core as Eff\\n\\nmain : Eff [FsOp] Int\\nmain = fsRemoveTree \\\"$TMPDIR/deep-tree\\\"\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/deeptree-out\" \"$d\"'"]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/deeptree\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"deeptree\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Effect.Fs as EffFs\\nimport Base.Effect.Core as Eff\\n\\nmain : Eff [FsOp] Int\\nmain = fsRemoveTree \\\"$TMPDIR/deep-tree\\\"\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNAC\" pack --target native --out \"$TMPDIR/deeptree-out\" \"$d\"'"]
 merge = true
 timeout = 300
 exit = 0
@@ -37,7 +37,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/bigread\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"bigread\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Effect.Core as Eff\\nimport Base.Effect.Fs as EffFs\\n\\nmain : Eff [FsOp] Int\\nmain = do\\n  s <- fsReadFile \\\"$TMPDIR/big-read.dat\\\"\\n  pure (strLength s)\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/bigread-out\" \"$d\"'"]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/bigread\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"bigread\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Effect.Core as Eff\\nimport Base.Effect.Fs as EffFs\\n\\nmain : Eff [FsOp] Int\\nmain = do\\n  s <- fsReadFile \\\"$TMPDIR/big-read.dat\\\"\\n  pure (strLength s)\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNAC\" pack --target native --out \"$TMPDIR/bigread-out\" \"$d\"'"]
 merge = true
 timeout = 300
 exit = 0
