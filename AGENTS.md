@@ -36,7 +36,7 @@ vuna 写成；性能的度量方式与读数位置见 [performance.md](docs/refe
 | 任务 | 先读 | 默认跳过 |
 | --- | --- | --- |
 | 语言 / 类型 / 编译器 / IR | `packages/vunac-*`、`packages/{compiler-base,ir,core}`、`docs/reference/{language,compiler,backends}` | `fmt` / `lint` / `cost` / `lsp` / `repl` / `dev` / `toolchain` / `toolkit-*` |
-| 工具链 / 插件 | 目标包 + 它直接 import 的模块（签名用 `vuna-dev api`） | 编译器其余实现（按符号下钻，不通读） |
+| 工具链 / 插件 | 目标包 + `Vunac.Tool.*` 投影面（[tool-api.md](docs/reference/tooling/tool-api.md)） | 编译器内部实现（按符号下钻，不通读） |
 | 门禁 / CI | `checks/`、`.github/workflows/`、`nix/build/`、`docs/reference/process/` | 语言与编译器实现 |
 | 文档 / 流程 | `docs/reference/`、`.agents/` | 源码 |
 | 测试语料 | `packages/<pkg>/tests/cases`（`rg --no-ignore`） | 其他包 |
@@ -211,7 +211,8 @@ Core 项与求值；`packages/vunac-loader/` = 模块图 / 名字解析 / flatte
 **进 seed**；编译器与后端插件都依赖它）；`packages/vunac-native/` = native 后端（`Vuna.Target.Native.*`，**进 seed**：
 `--target native` 在进程内完成，不再有单独的后端插件）；`packages/target-wasm/` = wasm 后端插件
 （`Vuna.Target.Wasm.*`，**不进 seed**：编译器按 `--target wasm` 把 IR 编码后起子进程，
-见 [cli.md](docs/reference/tooling/cli.md)「后端插件协议」）；`packages/gate/` = 门禁执行器 `vuna-gate`（plan / run，只读 git、`checks/` 与测试 inventory，**不进 seed**）；
+见 [cli.md](docs/reference/tooling/cli.md)「后端插件协议」）；`packages/vunac-tool-api/` = 工具侧编译器投影 `Vunac.Tool.*`（唯一允许工具包 import
+驱动 / 精化的包，**不进 seed**）；`packages/gate/` = 门禁执行器 `vuna-gate`（plan / run，只读 git、`checks/` 与测试 inventory，**不进 seed**）；
 `packages/dev/` = 开发/维护插件
 （二进制 `vuna-dev`，提供 `vuna-dev …`；测试账本 / obs / 错误码文档 / IR dump，**不进 seed**）；`packages/core/` =
 语言内建层 `core`（源码 `lib/Core.vuna`，构建期生成编译器内嵌的
