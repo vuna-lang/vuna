@@ -154,9 +154,6 @@ export (|>) : a -> (a -> b) -> b
 -- ---------------------------------------------------------------
 -- 效应行与动作
 -- ---------------------------------------------------------------
--- | 带实例名的效应标签（迁移期保留；源码不再使用）。
-export data Named : String -> (Type -> Type) -> Type where
-
 -- | 行条目：把 op 族 `Type -> Type` 包成 `Type`。
 export data EffLabel : (Type -> Type) -> Type where
 
@@ -169,9 +166,6 @@ export data Row(..) : Type 1 where
 export data Member(..) : Type -> Row -> Type 1 where
   Here : {e : Type} -> {r : Row} -> Member e (e :: r)
   There : {e : Type} -> {x : Type} -> {r : Row} -> Member e r -> Member e (x :: r)
-  -- 迁移期保留：让旧 seed 的 `Named "default"` 约束/行与 `EffLabel` 互通。
-  HereDefault : {f : Type -> Type} -> {r : Row} -> Member (Named "default" f) (EffLabel f :: r)
-  HereBare : {f : Type -> Type} -> {r : Row} -> Member (EffLabel f) (Named "default" f :: r)
 
 -- | 从行中删除一个标签（编译器归约）。
 export axiom rowRem : Type -> Row -> Row
