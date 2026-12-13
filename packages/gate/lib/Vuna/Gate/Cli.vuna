@@ -1,19 +1,20 @@
--- | `vuna-dev verify`：计算并执行验证计划。
+-- | `vuna-gate verify`：计算并执行验证计划。
 --
 -- 同一个 planner 服务本地与 CI：`verify plan` 输出契约，`verify run` 在本地执行同一份
 -- 计划；CI 只把 items 切成 matrix。脚本以仓库根为 cwd，环境由 devShell 提供。
-module Vuna.Dev.Verify.Cli where
+module Vuna.Gate.Cli where
 
 import Base
-import Vuna.Toolchain.Commands
-import Vuna.Dev.Commands as DevSpec
+import Vuna.Gate.Commands as GateSpec
 import Vuna.Plugin.Command
+import Vuna.Plugin.Help
+import Vuna.Plugin.Err
 import Vuna.Plugin.Args
-import Vuna.Toolchain.Err
-import Vuna.Dev.Verify.Catalog
-import Vuna.Dev.Verify.Inventory
-import Vuna.Dev.Verify.Plan
-import Vuna.Dev.Verify.Run as Run
+import Vuna.Toolkit.Cli.Args
+import Vuna.Gate.Catalog
+import Vuna.Gate.Inventory
+import Vuna.Gate.Plan
+import Vuna.Gate.Run as Run
 import Vuna.Toolkit.Changed.Compute
 import Vuna.Toolkit.Changed.Model
 import Vunac.Base.Check
@@ -25,22 +26,32 @@ import Base.Effect.Process as EffProcess
 import Base.Effect.CoreApi as EffTypes
 import Base.Data.List as List
 
--- | `vuna-dev verify` 的入口。
+-- | `vuna-gate verify` 的入口。
+-- | 内部：按 gate 自己的命令表解析参数。
+parseArgsIn : List String -> List String -> Check Parsed
+parseArgsIn path more = parseTableArgs "vuna-gate" GateSpec.commands path more
+
+-- | 内部：gate 的用法错误。
+usageFor : Member nConsole ConsoleOp r => List String -> Eff r Int
+usageFor path =
+  usageErrorInAs "vuna-gate" GateSpec.commands (renderOverviewAs "vuna-gate" GateSpec.commands) path
+
+-- | `vuna-gate verify` 的入口。
 export verifyArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> Eff r Int
 verifyArgs ("validate" :: more) = validateArgs more
 verifyArgs ("plan" :: more) = planArgs more
 verifyArgs ("run" :: more) = runArgs more
 verifyArgs ("list" :: more) = listArgs more
-verifyArgs _ = usageErrorForInAs "vuna-dev" DevSpec.commands ["verify"]
+verifyArgs _ = usageFor ["verify"]
 
 -- | `verify list`：按登记顺序打印名字、kind、cost。
 listArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r => List String -> Eff r Int
 listArgs more =
-  case parseCmdArgsIn DevSpec.commands ["verify", "list"] more of
+  case parseArgsIn ["verify", "list"] more of
     ErrC e => toolError (diagText e)
     OkC parsed =>
       if parsed.positionals /= [] then
-        usageErrorForInAs "vuna-dev" DevSpec.commands ["verify", "list"]
+        usageFor ["verify", "list"]
       else
         do
           loaded <- loadRegistry
@@ -60,11 +71,11 @@ printSpecs (spec :: rest) =
 -- | `verify validate`：登记表、脚本、能力名与 profile 覆盖的一致性。
 validateArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r => List String -> Eff r Int
 validateArgs more =
-  case parseCmdArgsIn DevSpec.commands ["verify", "validate"] more of
+  case parseArgsIn ["verify", "validate"] more of
     ErrC e => toolError (diagText e)
     OkC parsed =>
       if parsed.positionals /= [] then
-        usageErrorForInAs "vuna-dev" DevSpec.commands ["verify", "validate"]
+        usageFor ["verify", "validate"]
       else
         do
           loaded <- loadRegistry
@@ -204,7 +215,7 @@ collectUnknownNeeds specs = nubNames (concatMap unknownNeedsOf specs)
 -- | `verify plan`：输出计划。
 planArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> Eff r Int
 planArgs more =
-  case parseCmdArgsIn DevSpec.commands ["verify", "plan"] more of
+  case parseArgsIn ["verify", "plan"] more of
     ErrC e => toolError (diagText e)
     OkC parsed =>
       do
@@ -224,7 +235,7 @@ planArgs more =
 -- | `verify run`：计算计划并在本地执行。
 runArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> Eff r Int
 runArgs more =
-  case parseCmdArgsIn DevSpec.commands ["verify", "run"] more of
+  case parseArgsIn ["verify", "run"] more of
     ErrC e => toolError (diagText e)
     OkC parsed =>
       do

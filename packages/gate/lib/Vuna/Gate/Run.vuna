@@ -1,13 +1,13 @@
--- | `vuna-dev verify run` 的统一执行层：把计划项物化成 `Test.Case`，交给
+-- | `vuna-gate verify run` 的统一执行层：把计划项物化成 `Test.Case`，交给
 -- `Test.Driver` 调度与报告。
 --
 -- 门禁与产品测试共用 `Test.Engine` / `Test.Report`；本模块只保留 verify 的选择与
 -- 环境适配：能力检查、`env` / 分片变量注入、仓库根 cwd 与每项输出目录。
-module Vuna.Dev.Verify.Run where
+module Vuna.Gate.Run where
 
 import Base
-import Vuna.Dev.Verify.Catalog
-import Vuna.Dev.Verify.Plan
+import Vuna.Gate.Catalog
+import Vuna.Gate.Plan
 import Vunac.Base.Check
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole

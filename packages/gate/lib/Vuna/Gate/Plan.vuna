@@ -1,10 +1,10 @@
 -- | 验证计划：把 profile + 改动标签 + 登记表折叠成确定的一串执行项。
 --
 -- 计划是本地与 CI 的唯一契约：同一份 `plan.json` 两地执行，分片只是执行层的参数。
-module Vuna.Dev.Verify.Plan where
+module Vuna.Gate.Plan where
 
 import Base
-import Vuna.Dev.Verify.Catalog
+import Vuna.Gate.Catalog
 import Base.Data.List as List
 
 -- | 一个执行项；`itemShard` 是 `i/N`，非分片为空。

@@ -7,6 +7,7 @@ module Vuna.Toolchain.Err where
 import Base
 import Vuna.Toolchain.Help
 import Vuna.Plugin.Suggest
+import Vuna.Plugin.Err as PE
 import Vuna.Plugin.Command
 import Vuna.Plugin.Help
 import Base.Effect.Console as EffConsole
@@ -50,17 +51,7 @@ usageErrorForIn cmds path = usageErrorForInAs "vuna" cmds path
 
 -- | 用法错误（给定程序名与命令表）：独立二进制（如 `vuna-dev`）用。
 export usageErrorForInAs : Member nConsole ConsoleOp r => String -> List Cmd -> List String -> Eff r Int
-usageErrorForInAs prog cmds path =
-  do
-    _ <- consolePrint (usageTextInAs prog cmds path)
-    pure 2
-
--- | 内部：`usage:` 段（给定程序名与命令表）。
-usageTextInAs : String -> List Cmd -> List String -> String
-usageTextInAs prog cmds path =
-  case synopsisIn cmds path of
-    Just line => "usage:\n  ${line}\nrun `${prog} help ${joinWords path}` for details\n"
-    Nothing => renderOverviewAs prog cmds
+usageErrorForInAs prog cmds path = PE.usageErrorInAs prog cmds (renderOverviewAs prog cmds) path
 
 -- | 内部：命令路径用空格拼接。
 joinWords : List String -> String
