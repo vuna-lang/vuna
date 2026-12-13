@@ -35,11 +35,19 @@ binary_of() {
   esac
 }
 
+# 包目录名 → 仓库内路径（区域是目录事实）。
+pkg_path_of() {
+  case "$1" in
+    vunac) printf 'packages/compiler/vunac\n' ;;
+    *) printf 'packages/tools/%s\n' "$1" ;;
+  esac
+}
+
 for pkg in $packages; do
   bin=$(binary_of "$pkg")
   out="$work/$pkg"
   log="$work/$pkg.log"
-  if ! "$VUNAC" pack --target native --out "$out" "packages/$pkg" >"$log" 2>&1; then
+  if ! "$VUNAC" pack --target native --out "$out" "$(pkg_path_of "$pkg")" >"$log" 2>&1; then
     echo "toolchain-native: $pkg build failed" >&2
     tail -20 "$log" >&2
     exit 1
