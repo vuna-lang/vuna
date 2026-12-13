@@ -1,11 +1,11 @@
 [case]
-name = "vuna-typecheck"
+name = "vuna-typecheck-all"
 cost = "fast"
-tags = ["kind:static", "always"]
+tags = ["kind:static", "always", "only:merge", "only:nightly"]
 weight = 60
 timeout = 300
 requires = ["vunac"]
-description = "`vuna check .` 自检"
+description = "全仓类型检查（merge / nightly）"
 
 [input]
 root = "repo"

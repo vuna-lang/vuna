@@ -21,6 +21,10 @@ export record Plan where
   planItems : List PlanItem
   planDeferred : List (String, String)
   planEstimated : Int
+  -- | 本次改动的分区（`compiler` / `tools` / `both`；无改动时为空）。
+  planSide : String
+  -- | 执行这些检查需要的预热组（`compiler` / `tools`）。
+  planWarm : String
 
 -- | 计算计划。`labels` 是 `pkg:*` / `kind:*` / `type:*` / `seed` 的并集（pkg/kind 由 `--changed` 派生）。
 export planOf : Registry -> Profile -> List String -> Plan
@@ -33,11 +37,25 @@ planOf reg profile labels =
     deferred = budgetDeferred kept
     total = foldl addEstimate 0 items
     estimated = ceilDiv total profile.profileParallel
-  in Plan profile.profileName items deferred estimated
+  in Plan profile.profileName items deferred estimated (sideOfLabels labels) (warmOf selected)
 
 -- | 内部：累加估算。
 addEstimate : Int -> PlanItem -> Int
 addEstimate acc item = acc + item.itemEstimate
+
+-- | 内部：从 `side:*` 标签还原分区。
+sideOfLabels : List String -> String
+sideOfLabels labels =
+  if memName "side:compiler" labels && memName "side:tools" labels then
+    "both"
+  else if memName "side:compiler" labels then
+    "compiler"
+  else if memName "side:tools" labels then "tools" else ""
+
+-- | 内部：被选中的检查里是否有需要 tools 预热的。
+warmOf : List CheckSpec -> String
+warmOf [] = "compiler"
+warmOf (spec :: rest) = if spec.checkWarm == "tools" then "tools" else warmOf rest
 
 -- | 本 profile + 改动标签选中的 check。
 export selectedSpecs : Profile -> List String -> List CheckSpec -> List CheckSpec
@@ -52,8 +70,8 @@ anyHasSelect : List CheckSpec -> Bool
 anyHasSelect [] = False
 anyHasSelect (spec :: rest) = if isJust spec.checkSelect then True else anyHasSelect rest
 
--- | 内部：单个 check 是否进入本 profile。
-selectedBy : Profile -> List String -> CheckSpec -> Bool
+-- | 单个 check 是否进入本 profile（本地 validate 的覆盖检查也用它）。
+export selectedBy : Profile -> List String -> CheckSpec -> Bool
 selectedBy profile labels spec =
   allowedByOnly profile spec
     && allowedByCost profile spec
@@ -77,8 +95,9 @@ triggersMatch labels spec =
     pkgHit = anyLabel "pkg" tr.trigPackages labels
     kindHit = anyLabel "kind" tr.trigKinds labels
     typeHit = anyLabel "type" tr.trigTypes labels
+    sideHit = anyLabel "side" tr.trigSides labels
     seedHit = tr.trigSeed && memName "seed" labels
-  in tr.trigAlways || pkgHit || kindHit || typeHit || seedHit
+  in tr.trigAlways || pkgHit || kindHit || typeHit || sideHit || seedHit
 
 -- | 内部：标签前缀匹配。
 anyLabel : String -> List String -> List String -> Bool

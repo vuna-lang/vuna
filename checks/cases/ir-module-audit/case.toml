@@ -1,7 +1,7 @@
 [case]
 name = "ir-module-audit"
 cost = "fast"
-tags = ["kind:static", "always"]
+tags = ["kind:static", "side:compiler"]
 weight = 30
 requires = ["seed"]
 description = "模块级 lowering 与整程序 IR 分区一致"

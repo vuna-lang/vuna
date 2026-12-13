@@ -38,6 +38,8 @@ export record ChangedResult where
   crTestImpacted : List String
   -- | 全部受影响包 = lib 闭包 ∪ app 影响 ∪ test 改动 ∪ test 影响。
   crImpacted : List String
+  -- | 改动包落在哪一侧（编译器闭包 / 工具包 / 跨区）。
+  crSide : ChangeSide
   -- | `crLibImpacted ∪ crAppImpacted` 的包目录（case owner 用目录名）。
   crCodeDirs : List String
   -- | `crTestImpacted` 的包目录。
@@ -71,11 +73,36 @@ computeChanged root base =
               let appImpacted = nubNames $ append appPkgs $ oneHopOf pnAppDepsOf nodes libImpacted
               let testImpacted = oneHopOf pnTestDepsOf nodes libImpacted
               let impacted = nubNames $ append libImpacted $ append appImpacted $ append testPkgs testImpacted
+              let changedPkgs = nubNames $ append libPkgs $ append appPkgs testPkgs
+              let compilerSet = closureOf pnLibDepsOf nodes ["vunac"]
+              let side = sideOf compilerSet changedPkgs
               let codeDirs = dirsOf nodes $ nubNames $ append libImpacted appImpacted
               let testDirs = dirsOf nodes testImpacted
               let kinds = nubNames (map kindOfChange changes)
               let areas = areasOf changes
-              pure $ OkC $ ChangedResult kinds areas libPkgs appPkgs testPkgs libImpacted appImpacted testImpacted impacted codeDirs testDirs changes
+              pure $ OkC $ ChangedResult kinds areas libPkgs appPkgs testPkgs libImpacted appImpacted testImpacted impacted side codeDirs testDirs changes
+
+-- | 内部：改动包的归属。空集按编译器侧（保守：只跑更省的一组预热）。
+sideOf : List String -> List String -> ChangeSide
+sideOf _ [] = SideCompiler
+sideOf compilerSet changed =
+  let
+    sides = map (\name => if memName name compilerSet then SideCompiler else SideTools) changed
+  in if allSides SideCompiler sides then
+    SideCompiler
+  else if allSides SideTools sides then SideTools else SideBoth
+
+-- | 内部：列表元素是否全为给定侧。
+allSides : ChangeSide -> List ChangeSide -> Bool
+allSides _ [] = True
+allSides want (x :: rest) = if sameSide want x then allSides want rest else False
+
+-- | 内部：两个侧相等。
+sameSide : ChangeSide -> ChangeSide -> Bool
+sameSide SideCompiler SideCompiler = True
+sameSide SideTools SideTools = True
+sameSide SideBoth SideBoth = True
+sameSide _ _ = False
 
 -- | 内部：解析 `git diff --name-status` 的一行；rename/copy 取新路径。
 parseStatusLine : String -> Maybe (String, String)

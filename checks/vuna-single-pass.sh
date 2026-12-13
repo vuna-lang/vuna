@@ -13,10 +13,11 @@
 #   * 写接口时出现 `vuna.iface.write` 标记（没写接口 = 不满足）。
 set -eu
 
-OUT=${1:?usage: vuna-single-pass.sh OUT}
+OUT=${1:?usage: vuna-single-pass.sh OUT [PACKAGES...]}
 : "${VUNAC:?VUNAC 未设置}"
 
-PACKAGES="packages/vunac-driver packages/toolchain"
+# 默认两侧都查；分区门禁按 side 传入自己的包。
+PACKAGES=${2:-"packages/vunac-driver packages/toolchain"}
 
 mkdir -p "$OUT"
 fail=0

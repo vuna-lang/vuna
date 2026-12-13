@@ -1,7 +1,7 @@
 [case]
 name = "elab-module-audit"
 cost = "fast"
-tags = ["kind:static", "always"]
+tags = ["kind:static", "side:compiler"]
 weight = 30
 requires = ["seed"]
 description = "模块级精化与整程序精化产物一致（ElabUnit 前提）"

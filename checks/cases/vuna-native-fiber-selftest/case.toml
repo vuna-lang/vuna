@@ -1,7 +1,7 @@
 [case]
 name = "vuna-native-fiber-selftest"
 cost = "fast"
-tags = ["kind:static", "always"]
+tags = ["kind:static", "side:compiler"]
 weight = 20
 requires = ["vunac"]
 description = "栈切换 0 分配 + 挂起 fiber 的 GC 根 + 槽复用"

@@ -16,6 +16,7 @@ import Vuna.Gate.Inventory
 import Vuna.Gate.Plan
 import Vuna.Gate.Run as Run
 import Vuna.Toolkit.Changed.Compute
+import Vuna.Toolkit.Changed.Graph
 import Vuna.Toolkit.Changed.Model
 import Vunac.Base.Check
 import Base.Effect.Clock as EffClock
@@ -91,7 +92,8 @@ validateArgs more =
                 missingCase <- missingCaseScripts reg caseScripts
                 dir <- fsReadDir "${reg.registryRoot}/checks"
                 let orphans = filter (\f => endsWith ".sh" f && not (memName f referenced)) dir
-                let problems = append (map (\n => "登记项 ${n} 的脚本不存在") missing) $ append (map (\p => "case 引用的脚本不存在：${p}") missingCase) $ append badSpecs $ append (map (\n => "登记项 ${n} 引用了未知能力") unknownNeeds) $ append (map (\f => "脚本 checks/${f} 未被任何登记项引用") orphans) $ coverageProblems reg
+                sideProblems <- sideCoverageProblems reg
+                let problems = append (map (\n => "登记项 ${n} 的脚本不存在") missing) $ append (map (\p => "case 引用的脚本不存在：${p}") missingCase) $ append badSpecs $ append (map (\n => "登记项 ${n} 引用了未知能力") unknownNeeds) $ append (map (\f => "脚本 checks/${f} 未被任何登记项引用") orphans) $ append (coverageProblems reg) sideProblems
                 if problems == [] then
                   do
                     _ <- consolePrint "validate: ok (${strOfInt (length reg.registryChecks)} checks, ${strOfInt (length referenced)} scripts)\n"
@@ -176,11 +178,11 @@ checkCoverage spec =
     nightly =
       case profileOf "nightly" of
         Just p => planOf (Registry "" [spec]) p []
-        Nothing => Plan "" [] [] 0
-    edit =
-      case profileOf "edit" of
-        Just p => planOf (Registry "" [spec]) p []
-        Nothing => Plan "" [] [] 0
+        Nothing => Plan "" [] [] 0 "" "compiler"
+    precommit =
+      case profileOf "precommit" of
+        Just p => p
+        Nothing => Profile "precommit" ["fast"] 0 False False 1 ""
     nightlyMissing =
       if isJust spec.checkSelect then
         False
@@ -188,10 +190,88 @@ checkCoverage spec =
         isEmpty nightly.planItems
       else
         False
-    editMissing = spec.checkCost == "fast" && isEmpty spec.checkOnly && isEmpty edit.planItems
+    -- 可达性：fast 登记项必须能由自己的 triggers 合成的标签在 precommit 选中
+    -- （不再要求空标签的 edit 选中：`side:*` 这类分区触发器只在有改动时命中）。
+    reachable = selectedBy precommit (triggerLabelsOf spec) spec
+    editMissing = spec.checkCost == "fast" && isEmpty spec.checkOnly && not reachable
   in append
     (if nightlyMissing then ["登记项 ${spec.checkName} 在 nightly 下不会被选中"] else [])
-    (if editMissing then ["fast 登记项 ${spec.checkName} 不会在任何改动下被 edit 选中"] else [])
+    (if editMissing then ["fast 登记项 ${spec.checkName} 不会被自己的 triggers 在 precommit 选中"] else [])
+
+-- | 内部：分区检查必须覆盖各自 side 的包闭包（根包从 observe 的 `packages/<dir>` 推出）。
+sideCoverageProblems : Member nFs FsOp r, Member nEnv EnvOp r => Registry -> Eff r (List String)
+sideCoverageProblems reg =
+  do
+    nodesR <- loadNodes reg.registryRoot
+    case nodesR of
+      ErrC e => pure ["无法加载包图：${diagText e}"]
+      OkC nodes =>
+        let
+          compilerSet = closureOf pnLibDepsOf nodes ["vunac"]
+          allNames = map nodeNameOf nodes
+          toolsSet = filter (\n => not (memName n compilerSet)) allNames
+        in pure $ append (sideProblem reg nodes "vuna-typecheck-compiler" "compiler" compilerSet) $ sideProblem reg nodes "vuna-typecheck-tools" "tools" toolsSet
+
+-- | 内部：单个 side 的覆盖问题。
+sideProblem : Registry -> List PkgNode -> String -> String -> List String -> List String
+sideProblem reg nodes caseName label expected =
+  case findCheck reg caseName of
+    Nothing => ["缺少分区检查 ${caseName}（${label} 侧类型检查）"]
+    Just spec =>
+      let
+        roots = checkedRoots spec
+        covered = closureOf pnLibDepsOf nodes (mapMaybe (nameOfDir nodes) roots)
+        missing = filter (\n => not (memName n covered)) expected
+      in if roots == [] then
+        ["${caseName} 没有 packages/<dir> 根包参数"]
+      else if missing /= [] then ["${caseName} 的包闭包缺少：${join " " missing}"] else []
+
+-- | 内部：observe 里 `packages/<dir>` 形式的根包（相对仓库根）。
+checkedRoots : CheckSpec -> List String
+checkedRoots spec = nubNames (concatMap stepRoots spec.checkSteps)
+
+-- | 内部：单步里的 `packages/<dir>` 参数。
+stepRoots : GateStep -> List String
+stepRoots step = mapMaybe pkgDirOfArg step.stepArgv
+
+-- | 内部：`packages/<dir>` → `<dir>`。
+pkgDirOfArg : String -> Maybe String
+pkgDirOfArg arg =
+  case split "/" arg of
+    ["packages", dir] => Just dir
+    _ => Nothing
+
+-- | 内部：目录 → 包名。
+nameOfDir : List PkgNode -> String -> Maybe String
+nameOfDir nodes dir = firstJust (map (nodeNameIfDir dir) nodes)
+
+-- | 内部：节点目录命中时给包名。
+nodeNameIfDir : String -> PkgNode -> Maybe String
+nodeNameIfDir dir n =
+  if n.pnDir == "packages/${dir}" || n.pnDir == dir then Just n.pnName else Nothing
+
+-- | 内部：节点的包名。
+nodeNameOf : PkgNode -> String
+nodeNameOf n = n.pnName
+
+-- | 内部：第一个 `Just`。
+firstJust : List (Maybe a) -> Maybe a
+firstJust [] = Nothing
+firstJust ((Just x) :: _) = Just x
+firstJust (Nothing :: rest) = firstJust rest
+
+-- | 内部：由 check 自己的 triggers 合成一组标签（可达性检查用）。
+triggerLabelsOf : CheckSpec -> List String
+triggerLabelsOf spec =
+  let
+    tr = spec.checkTriggers
+  in nubNames
+    (append (map (\p => "pkg:${p}") tr.trigPackages) $ append (map (\k => "kind:${k}") tr.trigKinds) $ append (map (\t => "type:${t}") tr.trigTypes) $ append (map (\s => "side:${s}") tr.trigSides) (if tr.trigSeed then ["seed"] else []))
+
+-- | 内部：一组登记的预热组（任一条需要 tools 就是 tools）。
+warmOfSpecs : List CheckSpec -> String
+warmOfSpecs [] = "compiler"
+warmOfSpecs (spec :: rest) = if spec.checkWarm == "tools" then "tools" else warmOfSpecs rest
 
 -- | 内部：登记了但文件不存在的脚本。
 missingScripts : Member nFs FsOp r => Registry -> Eff r (List String)
@@ -359,7 +439,7 @@ namedPlan reg profile names =
       specs = mapMaybe (findCheck reg) baseNames
       items = concatMap2 (\spec, ref => namedItem spec ref) specs names
       estimated = foldl addEstimate 0 items
-    in OkC (Plan profile.profileName items [] estimated)
+    in OkC $ Plan profile.profileName items [] estimated "" $ warmOfSpecs specs
 
 -- | 内部：去掉 `@i/N` 后的 check 名。
 refName : String -> String
@@ -428,9 +508,15 @@ changedLabels reg parsed =
 -- | 内部：改动结果 → 计划标签（受影响包 + 非代码 kind + 非包代码面）。
 changedPlanLabels : ChangedResult -> List String
 changedPlanLabels changed =
-  append
-    (map (\p => "pkg:${p}") changed.crImpacted)
-    (append (kindLabels changed.crKinds) (surfaceLabels changed.crFiles))
+  append (map (\p => "pkg:${p}") changed.crImpacted)
+    $ append (sideLabels changed.crSide)
+    $ append (kindLabels changed.crKinds) (surfaceLabels changed.crFiles)
+
+-- | 内部：分区标签（both 展开成两侧，触发器只需做成员判断）。
+sideLabels : ChangeSide -> List String
+sideLabels SideCompiler = ["side:compiler"]
+sideLabels SideTools = ["side:tools"]
+sideLabels SideBoth = ["side:compiler", "side:tools"]
 
 -- | 内部：非代码 kind → 触发标签。
 kindLabels : List String -> List String
@@ -488,7 +574,7 @@ renderDeferred (id, owner) = "${id}->${owner}"
 -- | 内部：计划 JSON。
 renderJson : Plan -> String
 renderJson plan =
-  "{\"profile\":\"${plan.planProfile}\",\"estimatedSeconds\":${strOfInt plan.planEstimated},\"items\":["
+  "{\"profile\":\"${plan.planProfile}\",\"side\":\"${plan.planSide}\",\"warm\":\"${plan.planWarm}\",\"estimatedSeconds\":${strOfInt plan.planEstimated},\"items\":["
     ++ join "," (map jsonItem plan.planItems)
     ++ "],\"deferred\":[" ++ join "," (map jsonDeferred plan.planDeferred) ++ "]}\n"
 

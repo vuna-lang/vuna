@@ -1,7 +1,7 @@
 [case]
 name = "vuna-tests-verify"
 cost = "slow"
-tags = ["kind:test", "always", "only:deferred"]
+tags = ["kind:test", "warm:tools", "always", "only:deferred"]
 weight = 1200
 requires = ["vuna", "vunac", "vuna-dev", "exec-path", "seed"]
 description = "纯 case 的 interp 与 compile+run 逐字对拍（nightly / 发布前）"
