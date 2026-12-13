@@ -3971,7 +3971,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Render_x46_sortFuncLines_lam255:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Core_x46__x60__x61__x36_s9491
+  jmp vuna_Core_x46__x60__x61__x36_s9492
   mov rsp, rbp
   pop rbp
   ret
@@ -4136,7 +4136,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Render_x46_dedupeFuncLines:
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-48]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9484
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9485
   mov qword ptr [rbp-64], rax
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-72], rax
@@ -4576,7 +4576,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Render_x46_lookupList:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-16]
   mov rdx, [rbp-24]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9503
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9504
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -4664,7 +4664,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Render_x46_groupFuncs:
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-32]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9484
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9485
   mov qword ptr [rbp-48], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-56], rax
@@ -4769,7 +4769,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Render_x46_groupLits:
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-32]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9484
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9485
   mov qword ptr [rbp-48], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-56], rax
@@ -4874,7 +4874,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Render_x46_groupFloats:
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-32]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9484
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9485
   mov qword ptr [rbp-48], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-56], rax
