@@ -305,6 +305,13 @@ wrapper 导入包内全部 module case，运行时用 `VUNA_CASE_MODULE` 选模�
 独立进程里执行，inner case 名、超时与失败归因不变。缓存键是整包闭包 + wrapper
 （`bundle-<hash>`），任一 module case 变化都会重建整包二进制。
 
+冷缓存的那次编译按 `<cache-dir>/pkg-test/<owner>/<key>/.lock` **单飞**：并行桶共享同一份
+产物，只有一个桶真正编译，其余等到 `built` 标记出现直接执行缓存二进制；等待上限是构建
+预算（`max(case 预算, 600s)`），不是默认的 60s 抢锁轮询上限。构建失败写同目录的 `failed`
+戳，同键的其余 module case 复用这条结论，不再各投一次编译。构建预算与 case 自身的运行
+预算分开：模块 case 的引擎墙钟预算为 0，运行超时与构建超时分别由 runner 记 `timeout` /
+`compile` / `build` 断言，冷包首个 case 不会因为「把一次性构建算进 case 墙钟」而误判超时。
+
 取舍：冷缓存一次编译覆盖全部模块；热缓存下每次启动的二进制更大。仓库 verify 的包内切片
 （每次用新的 `--cache-dir`）固定带 `--pkg-bundle`；本地 `vuna test` 默认仍按模块缓存。
 
