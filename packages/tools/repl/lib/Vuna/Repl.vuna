@@ -1466,7 +1466,7 @@ findSigLine name (line :: rest) =
     findSigLine name rest
 
 -- `showTypeSig` 把 `Eff [] a` 渲染成 `((Core.Eff Core.Row.Nil) Int)`；
--- 带行的动作同理，只是行参数是 `Named …` / 行拼接。
+-- 带行的动作同理，只是行参数是 `EffLabel …` / 行拼接。
 -- | 顶层类型文本是否是 canonical 动作类型（`Eff <row> a`，行不必是 Nil）。
 isIOTypeText : String -> Bool
 isIOTypeText tyText =

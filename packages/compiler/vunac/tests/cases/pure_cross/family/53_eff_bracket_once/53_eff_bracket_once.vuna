@@ -20,7 +20,7 @@ main : Int
 main =
   MutRef.withMutRefPure 0 (\counter =>
       do
-        _ <- runExn "boom" (bracket (pure 0) (\_ => bump counter) (\_ => pure 5))
-        _ <- runExn "boom" (bracket (pure 0) (\_ => bump counter) (\_ => throwExn "boom" "x"))
+        _ <- runExn (bracket (pure 0) (\_ => bump counter) (\_ => pure 5))
+        _ <- runExn (bracket (pure 0) (\_ => bump counter) (\_ => throwExn "x"))
         MutRef.read counter
   )

@@ -4,7 +4,7 @@ import Base.Effect.ScopedError as EffExn
 import Base.Data.Result as Result
 
 bad : Eff [] (Result Int)
-bad = tryWith "default" (pure 1)
+bad = tryWith (pure 1)
 
 main : Int
 main = 1

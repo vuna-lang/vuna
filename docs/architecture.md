@@ -276,7 +276,7 @@ vuna.toml → Frontend.{Toml.parseToml, Manifest.parseManifest/validateManifest}
   `Vuna.Json.Server.serveConnection`（读帧 → 分发 → 发帧的连接循环）；LSP 共用这一层，
   传输与退出策略由调用方传入。
 - **运行时效应（Layer 1–3）**：`prim_effectPerformId` / `prim_effectHandleId`
-  把 OCaml 5 一次性续延接入 `Base.Effect.Core`（开放行 + 命名实例 + 一阶效应）；
+  把一次性续延接入 `Base.Effect.Core`（开放行 + 单实例效应族 + 一阶效应）；
   `Vuna_runtime` 声明通用 `Perform (keyId, nameId, key, name, payload)`（路由用整数 id，
   key/name 只作展示），handler 按 id 过滤并 `continue` 一次；handler 壳是
   `dtp_effect_handle_id`，它在 handler 退出时执行

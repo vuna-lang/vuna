@@ -2,8 +2,8 @@
 import Base.Effect.Core as Eff
 import Base.Effect.State as EffState
 
-bad : Eff [StateOp Int@handled] Int
-bad = get "wanted" Int
+bad : Eff [StateOp Int] Int
+bad = get Int
 
 main : Int
 main = 1

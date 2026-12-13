@@ -1,7 +1,6 @@
 -- | 一阶 Reader 效应：标签 = `ReaderOp s`（`s` 是环境类型，实例名在行的条目里），操作只有 `Ask`，结果索引是 `s`。
 --
--- 同一 `s` 可以有多个独立实例，行里以实例名区分：`Named "counter" (ReaderOp Int) :: r` /
--- `Named "config" (ReaderOp Int) :: r`。
+-- 每个 `s` 只有一个默认实例，行里写 `EffLabel (ReaderOp s)`。
 module Base.Effect.Reader where
 
 import Core

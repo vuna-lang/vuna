@@ -1,4 +1,4 @@
--- | 一阶终端元数据效应：标签 = `TtyOp`（实例名在行的 `Named n TtyOp :: r` 条目里），
+-- | 一阶终端元数据效应：行标签是 `EffLabel TtyOp`，
 -- 操作只有 `IsTty`（stdout 是否连接终端）；真实 handler 用 `@vuna@host@isTty`。
 --
 -- 诊断格式（`human` / `short`）需要这个判断，所以它必须是一个正常效应：调用方留在自己的行里，

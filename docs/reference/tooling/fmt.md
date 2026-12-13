@@ -84,7 +84,7 @@ main =
 
 ## 语法糖只认 parser 保留名
 
-`[]`、`[a, b]`、`(a, b)`、`()`、`(e : T)`、`perform`、`handle`、`f@name`、`name!` 都还原自
+`[]`、`[a, b]`、`(a, b)`、`()`、`(e : T)`、`perform`、`handle`、`name!` 都还原自
 `@vuna@…` 保留名（源码不直接书写这些编码名）。裸 `Nil` / `Cons` 是**普通构造子名**，
 用户 `data` 里同名的构造子原样保留——按名字猜成 `[]` / `::` 会让 `Cons` / `Nil` 换族解析
 （`TC_UnknownConstructorInCase`），保存后才能发现的语义漂移。

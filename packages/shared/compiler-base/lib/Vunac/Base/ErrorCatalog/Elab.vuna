@@ -157,7 +157,6 @@ export data TcError(..) : Nat -> Type where
   -- `deriving (Enumerate)` 只接受无类型参数、全部构造子无字段的 data。
   DeriveNotEnumerable : String -> TcError 1
   -- 入口行的内建宿主效应用了非 `default` 的显式实例名：entry 只预装默认实例。
-  EntryInstanceNotDefault : String -> TcError 1
   -- `metric` 声明：同一类型只能有一个；目标必须在本模块且是 data/record/newtype；
   -- `field` / `sum` 的字段必须真实存在。
   MetricDuplicate : String -> TcError 1
@@ -284,7 +283,6 @@ data TcCode : Type where
   TC_DeriveSingleCtor : TcCode
   TC_DeriveUnsupportedKind : TcCode
   TC_DeriveNotEnumerable : TcCode
-  TC_EntryInstanceNotDefault : TcCode
   TC_MetricDuplicate : TcCode
   TC_MetricForeignType : TcCode
   TC_MetricBadField : TcCode
@@ -417,7 +415,6 @@ tcCodeOf (DeriveFieldType _ _ _) = TC_DeriveFieldType
 tcCodeOf (DeriveSingleCtor _) = TC_DeriveSingleCtor
 tcCodeOf (DeriveUnsupportedKind _) = TC_DeriveUnsupportedKind
 tcCodeOf (DeriveNotEnumerable _) = TC_DeriveNotEnumerable
-tcCodeOf (EntryInstanceNotDefault _) = TC_EntryInstanceNotDefault
 
 -- | 诊断码派生：tcCode。
 export tcCode : {n : Nat} -> TcError n -> String
@@ -575,8 +572,6 @@ tcTemplate TC_UnhandledEffects =
 tcTemplate TC_DebugConstructInRelease =
   "<0> is only available in debug builds (remove it before a release build)"
 tcTemplate TC_MainArity = "main must not take parameters (got <0>)"
-tcTemplate TC_EntryInstanceNotDefault =
-  "a builtin effect in main's row may only use the default instance (got <0>)"
 
 -- | 目录中文说明：按码给出（`explain` / `--lang zh` / `gen-errors` 共用）。
 tcDesc : TcCode -> String
@@ -703,8 +698,6 @@ tcDesc TC_DeriveFieldType = "deriving 的字段类型不符"
 tcDesc TC_DeriveSingleCtor = "deriving 需要单构造子"
 tcDesc TC_DeriveUnsupportedKind = "不支持该 deriving 类型"
 tcDesc TC_DeriveNotEnumerable = "Enumerate 只接受无参数、全空构造子的 data"
-tcDesc TC_EntryInstanceNotDefault =
-  "入口行里的内建宿主效应用了非 default 的实例名（entry 只预装默认实例）"
 
 -- ---------------------------------------------------------------
 -- 文档遍历源（`gen-errors` 遍历渲染；不承载 arity——arity 在构造子类型里）
