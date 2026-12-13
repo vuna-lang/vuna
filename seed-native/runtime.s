@@ -7934,17 +7934,17 @@ vuna_static_vuna_gv_Vunac_x46_Core_x46_Canonical_x46_decBinder_2:
 vuna_static_vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_withLabelFileIfEmpty_2:
   .quad vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_withLabelFileIfEmpty
   .quad 2
-.globl vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9488_lam86_2
-vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9488_lam86_2:
-  .quad vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9488_lam86
+.globl vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9489_lam86_2
+vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9489_lam86_2:
+  .quad vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9489_lam86
   .quad 2
-.globl vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9488_lam91_2
-vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9488_lam91_2:
-  .quad vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9488_lam91
+.globl vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9489_lam91_2
+vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9489_lam91_2:
+  .quad vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9489_lam91
   .quad 2
-.globl vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9488_lam92_2
-vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9488_lam92_2:
-  .quad vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9488_lam92
+.globl vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9489_lam92_2
+vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9489_lam92_2:
+  .quad vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9489_lam92
   .quad 2
 .globl vuna_static_rt_gv_intFromFloat_1
 vuna_static_rt_gv_intFromFloat_1:
@@ -7954,9 +7954,9 @@ vuna_static_rt_gv_intFromFloat_1:
 vuna_static_rt_gv_floatFromInt_1:
   .quad rt_gv_floatFromInt
   .quad 1
-.globl vuna_static_vuna_Core_x46_liftA2_x36_s9463_lam85_2
-vuna_static_vuna_Core_x46_liftA2_x36_s9463_lam85_2:
-  .quad vuna_Core_x46_liftA2_x36_s9463_lam85
+.globl vuna_static_vuna_Core_x46_liftA2_x36_s9464_lam85_2
+vuna_static_vuna_Core_x46_liftA2_x36_s9464_lam85_2:
+  .quad vuna_Core_x46_liftA2_x36_s9464_lam85
   .quad 2
 .globl vuna_static_vuna_Core_x46_runMain_lam63_1
 vuna_static_vuna_Core_x46_runMain_lam63_1:
@@ -7966,21 +7966,21 @@ vuna_static_vuna_Core_x46_runMain_lam63_1:
 vuna_static_vuna_Core_x46_runEff_lam59_1:
   .quad vuna_Core_x46_runEff_lam59
   .quad 1
-.globl vuna_static_vuna_Eq_e3b81211eb806eeb_Core_x36_46_x36_List_a_x36_s9492_lam1072_2
-vuna_static_vuna_Eq_e3b81211eb806eeb_Core_x36_46_x36_List_a_x36_s9492_lam1072_2:
-  .quad vuna_Eq_e3b81211eb806eeb_Core_x36_46_x36_List_a_x36_s9492_lam1072
+.globl vuna_static_vuna_Eq_e3b81211eb806eeb_Core_x36_46_x36_List_a_x36_s9493_lam1072_2
+vuna_static_vuna_Eq_e3b81211eb806eeb_Core_x36_46_x36_List_a_x36_s9493_lam1072_2:
+  .quad vuna_Eq_e3b81211eb806eeb_Core_x36_46_x36_List_a_x36_s9493_lam1072
   .quad 2
-.globl vuna_static_vuna_Eq_e3b81211eb806eeb_Core_x36_46_x36_List_a_x36_s9492_lam1083_2
-vuna_static_vuna_Eq_e3b81211eb806eeb_Core_x36_46_x36_List_a_x36_s9492_lam1083_2:
-  .quad vuna_Eq_e3b81211eb806eeb_Core_x36_46_x36_List_a_x36_s9492_lam1083
+.globl vuna_static_vuna_Eq_e3b81211eb806eeb_Core_x36_46_x36_List_a_x36_s9493_lam1083_2
+vuna_static_vuna_Eq_e3b81211eb806eeb_Core_x36_46_x36_List_a_x36_s9493_lam1083_2:
+  .quad vuna_Eq_e3b81211eb806eeb_Core_x36_46_x36_List_a_x36_s9493_lam1083
   .quad 2
-.globl vuna_static_vuna_Eq_e3b81211eb806eeb_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_a_x36_s9491_lam1062_2
-vuna_static_vuna_Eq_e3b81211eb806eeb_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_a_x36_s9491_lam1062_2:
-  .quad vuna_Eq_e3b81211eb806eeb_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_a_x36_s9491_lam1062
+.globl vuna_static_vuna_Eq_e3b81211eb806eeb_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_a_x36_s9492_lam1062_2
+vuna_static_vuna_Eq_e3b81211eb806eeb_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_a_x36_s9492_lam1062_2:
+  .quad vuna_Eq_e3b81211eb806eeb_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_a_x36_s9492_lam1062
   .quad 2
-.globl vuna_static_vuna_Eq_e3b81211eb806eeb_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_a_x36_s9491_lam1071_2
-vuna_static_vuna_Eq_e3b81211eb806eeb_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_a_x36_s9491_lam1071_2:
-  .quad vuna_Eq_e3b81211eb806eeb_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_a_x36_s9491_lam1071
+.globl vuna_static_vuna_Eq_e3b81211eb806eeb_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_a_x36_s9492_lam1071_2
+vuna_static_vuna_Eq_e3b81211eb806eeb_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_a_x36_s9492_lam1071_2:
+  .quad vuna_Eq_e3b81211eb806eeb_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_a_x36_s9492_lam1071
   .quad 2
 .globl vuna_static_vuna_main_lam1022_2
 vuna_static_vuna_main_lam1022_2:
@@ -8556,6 +8556,10 @@ rt_d_alloc:
 .globl rt_gc_live
 .align 8
 rt_gc_live:
+  .zero 8
+.globl rt_gc_live_full
+.align 8
+rt_gc_live_full:
   .zero 8
 .globl rt_gc_since
 .align 8
@@ -11343,6 +11347,10 @@ rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeEntryLabel:
 .globl rt_caf_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcLiveLabel
 .align 8
 rt_caf_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcLiveLabel:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcLiveFullLabel
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcLiveFullLabel:
   .zero 8
 .globl rt_caf_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcSinceLabel
 .align 8
@@ -14512,33 +14520,29 @@ rt_caf_Main_x46_describeText:
 .align 8
 rt_caf_main:
   .zero 8
-.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9470
+.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9471
 .align 8
-rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9470:
+rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9471:
   .zero 8
-.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9473
+.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9474
 .align 8
-rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9473:
+rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9474:
   .zero 8
-.globl rt_caf_Eq_e3b81211eb806eeb_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_a_x36_s9491
+.globl rt_caf_Eq_e3b81211eb806eeb_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_a_x36_s9492
 .align 8
-rt_caf_Eq_e3b81211eb806eeb_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_a_x36_s9491:
+rt_caf_Eq_e3b81211eb806eeb_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_a_x36_s9492:
   .zero 8
-.globl rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_List_a_x36_s9492
+.globl rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_List_a_x36_s9493
 .align 8
-rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_List_a_x36_s9492:
-  .zero 8
-.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9493
-.align 8
-rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9493:
+rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_List_a_x36_s9493:
   .zero 8
 .globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9494
 .align 8
 rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9494:
   .zero 8
-.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9515
+.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9495
 .align 8
-rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9515:
+rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9495:
   .zero 8
 .globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9516
 .align 8
@@ -14551,6 +14555,10 @@ rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9517:
 .globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9518
 .align 8
 rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9518:
+  .zero 8
+.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9519
+.align 8
+rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9519:
   .zero 8
 .globl rt_caf_end
 .align 8
@@ -18578,6 +18586,12 @@ rt_gc_collect:
   jmp .Lgc_mark
   .Lgc_mark_done:
   call rt_gc_sweep
+  mov r10, [rip + rt_gc_minor]
+  test r10, r10
+  jnz .Lgc_livefull_skip
+  mov r10, [rip + rt_gc_live]
+  mov [rip + rt_gc_live_full], r10
+  .Lgc_livefull_skip:
   mov rax, [rip + rt_gc_count]
   add rax, 1
   mov [rip + rt_gc_count], rax
@@ -18585,7 +18599,7 @@ rt_gc_collect:
   mov r10, [rip + rt_mem_auto]
   test r10, r10
   jz .Lgc_budget_ok
-  mov r10, [rip + rt_gc_live]
+  mov r10, [rip + rt_gc_live_full]
   shl r10, 1
   add r10, 268435456
   mov r11, [rip + rt_mem_limit]
@@ -18601,7 +18615,7 @@ rt_gc_collect:
   mov rax, [rip + rt_gc_minor_runs]
   add rax, 1
   mov [rip + rt_gc_minor_runs], rax
-  mov rax, [rip + rt_gc_live]
+  mov rax, [rip + rt_gc_live_full]
   mov rcx, [rip + rt_gc_pace]
   test rcx, rcx
   jz .Lgc_thr_minor_nopace
