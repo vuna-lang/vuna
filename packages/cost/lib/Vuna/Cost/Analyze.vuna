@@ -8,8 +8,7 @@ module Vuna.Cost.Analyze where
 import Base
 import Base.Container.HashMap as HashMap
 import Base.Data.List as List
-import qualified Vunac.Elab.Termination.Measure as Measure
-import Vunac.Elab.Termination.Visit as Visit
+import Vunac.Tool.Elab as Elab
 import Vunac.Frontend.Ast
 import Vuna.Cost.Bound
 import Vuna.Cost.Size
@@ -61,8 +60,8 @@ export record Analysis where
 export defTableOf : List Decl -> DefTable
 defTableOf decls =
   let
-    groups = Measure.groupDefs decls
-  in DefTable groups (Measure.ctorNamesOf decls) (mapMaybe Measure.projectionOfDef groups)
+    groups = Elab.groupDefs decls
+  in DefTable groups (Elab.ctorNamesOf decls) (mapMaybe Elab.projectionOfDef groups)
 
 -- | 内部：查同模块定义。
 lookupDef : DefTable -> String -> Maybe (List (List Pat, Expr))
@@ -883,14 +882,14 @@ isPrimitiveShape name =
 splitVarsOfClause : (List Pat, Expr) -> List (String, Int)
 splitVarsOfClause clause =
   let
-    entries = Measure.strSizeEntries (firstOf clause)
+    entries = Elab.strSizeEntries (firstOf clause)
     triples = splitCases (secondOf clause)
   in concatMap (splitVarIndex entries) triples
 
 -- | 内部：把拆分变量映射到形参下标。
 splitVarIndex : List (String, Int, Int, List Int) -> (String, String, String) -> List (String, Int)
 splitVarIndex entries (left, right, listVar) =
-  case Measure.sizeOfVarStrict listVar entries of
+  case Elab.sizeOfVarStrict listVar entries of
     Just (base, _depth, _path) => [(left, base), (right, base)]
     Nothing => []
 
@@ -985,7 +984,7 @@ patName (PAs n _ _) = Just n
 patName _ = Nothing
 
 -- | 内部：站点带拆分证据的调用。
-siteCallWithSplit : AnalyzeEnv -> List (String, Int) -> Visit.Site -> Call
+siteCallWithSplit : AnalyzeEnv -> List (String, Int) -> Elab.Site -> Call
 siteCallWithSplit env splitVars site =
   let
     branch = site.siteBranch
@@ -1020,7 +1019,7 @@ isMutual env name =
   let
     names = map firstOf env.anDefs.defGroups
     sites =
-      Visit.siteCollect
+      Elab.siteCollect
         names
         env.anDefs.defCtors
         env.anDefs.defProjs
@@ -1030,7 +1029,7 @@ isMutual env name =
   in anyMutualCallee sites name callees
 
 -- | 内部：某个 caller 的直接 callee。
-calleesOf : String -> List Visit.Site -> List String
+calleesOf : String -> List Elab.Site -> List String
 calleesOf _ [] = []
 calleesOf caller (site :: rest) =
   if site.siteCaller == caller then
@@ -1039,7 +1038,7 @@ calleesOf caller (site :: rest) =
     calleesOf caller rest
 
 -- | 内部：callee 是否能回到 target。
-anyMutualCallee : List Visit.Site -> String -> List String -> Bool
+anyMutualCallee : List Elab.Site -> String -> List String -> Bool
 anyMutualCallee _ _ [] = False
 anyMutualCallee sites target (callee :: rest) =
   if callee == target then
@@ -1047,7 +1046,7 @@ anyMutualCallee sites target (callee :: rest) =
   else if reaches sites target 64 callee [target] then True else anyMutualCallee sites target rest
 
 -- | 内部：带 fuel 的可达性。
-reaches : List Visit.Site -> String -> Int -> String -> List String -> Bool
+reaches : List Elab.Site -> String -> Int -> String -> List String -> Bool
 reaches sites target fuel current visited =
   if fuel <= 0 then
     False
@@ -1059,7 +1058,7 @@ reaches sites target fuel current visited =
     anyReach sites target (fuel - 1) (calleesOf current sites) (current :: visited)
 
 -- | 内部：任一后继可达。
-anyReach : List Visit.Site -> String -> Int -> List String -> List String -> Bool
+anyReach : List Elab.Site -> String -> Int -> List String -> List String -> Bool
 anyReach _ _ _ [] _ = False
 anyReach sites target fuel (next :: rest) visited =
   if reaches sites target fuel next visited then True else anyReach sites target fuel rest visited
@@ -1074,7 +1073,7 @@ solveDef env fuel name =
       Nothing => GaveUp "unknown-size"
       Just clauses =>
         let
-          sites = Visit.siteCollect [name] env.anDefs.defCtors env.anDefs.defProjs (HashMap.fromList env.anDefs.defGroups) (HashMap.fromList [])
+          sites = Elab.siteCollect [name] env.anDefs.defCtors env.anDefs.defProjs (HashMap.fromList env.anDefs.defGroups) (HashMap.fromList [])
           splitVars = concatMap splitVarsOfClause clauses
           pats =
             case clauses of
@@ -1127,7 +1126,7 @@ solveDef env fuel name =
             CtFuel => GaveUp "fuel-cap"
 
 -- | 内部：站点的全部实参变化（不做累积器优先选择）。
-siteRawChanges : AnalyzeEnv -> Visit.Site -> List SizeChange
+siteRawChanges : AnalyzeEnv -> Elab.Site -> List SizeChange
 siteRawChanges env site = changesOf env.anParamMetrics site.siteSizes site.siteArgs 0
 
 -- | 内部：严格下降的是 `fuel` 守卫时，循环计数改用长度形参。
@@ -1190,11 +1189,11 @@ isEmptyList [] = True
 isEmptyList _ = False
 
 -- | 内部：站点 → 求解器调用。
-siteCall : AnalyzeEnv -> Visit.Site -> Call
+siteCall : AnalyzeEnv -> Elab.Site -> Call
 siteCall env site = Call site.siteBranch one (siteChange env site)
 
 -- | 内部：从站点实参推导尺寸变化；累积器优先。
-siteChange : AnalyzeEnv -> Visit.Site -> SizeChange
+siteChange : AnalyzeEnv -> Elab.Site -> SizeChange
 siteChange env site = chooseChange (changesOf env.anParamMetrics site.siteSizes site.siteArgs 0)
 
 -- | 内部：逐实参列出尺寸变化。
@@ -1252,7 +1251,7 @@ argChange metrics sizes (EApp (EVar "::" _) [_, EVar n _] _) i =
 argChange metrics sizes (EApp (EVar "@vuna@list@cons" _) [_, EVar n _] _) i =
   strictOrAcc metrics sizes n i (SzConst 1)
 argChange metrics sizes (EVar n _) _ =
-  case Measure.sizeOfVarStrict n sizes of
+  case Elab.sizeOfVarStrict n sizes of
     Just (base, _depth, path) =>
       if path == [] then ChangeUnknown else ChangeSubAt base (metricOfIndex base metrics) 1
     Nothing => ChangeUnknown
@@ -1279,7 +1278,7 @@ consGrowth _ = Nothing
 -- | 内部：`x :: n` / `append _ n` 的尾变量是严格子项时按下降，否则按累积器。
 strictOrAcc : List Metric -> List (String, Int, Int, List Int) -> String -> Int -> Size -> SizeChange
 strictOrAcc metrics sizes name argIndex growth =
-  case Measure.sizeOfVarStrict name sizes of
+  case Elab.sizeOfVarStrict name sizes of
     Just (base, _depth, path) =>
       if path == [] then
         ChangeAcc argIndex growth
@@ -1288,7 +1287,7 @@ strictOrAcc metrics sizes name argIndex growth =
     Nothing => ChangeAcc argIndex growth
 
 -- | 内部：求解器事实。
-flagsOf : List Visit.Site -> List Call -> RecurFlags
+flagsOf : List Elab.Site -> List Call -> RecurFlags
 flagsOf sites calls =
   { defaultFlags
     | flagGrowing = allUnknown calls && anyGrows sites,
@@ -1304,7 +1303,7 @@ allUnknown (call :: rest) =
     _ => False
 
 -- | 内部：是否有实参在增长（构造器包住形参）。
-anyGrows : List Visit.Site -> Bool
+anyGrows : List Elab.Site -> Bool
 anyGrows [] = False
 anyGrows (site :: rest) = anyGrowsArgs site.siteArgs || anyGrows rest
 
@@ -1316,12 +1315,12 @@ anyGrowsArgs ((EApp (EVar "@vuna@list@cons" _) [_, EVar _ _] _) :: rest) = True
 anyGrowsArgs (_ :: rest) = anyGrowsArgs rest
 
 -- | 内部：树式调用是否落在互不重叠的子项上。
-disjointCalls : List Visit.Site -> List Call -> Bool
+disjointCalls : List Elab.Site -> List Call -> Bool
 disjointCalls sites calls =
   if maxPathCalls calls < 2 then False else distinctKeys (concatMap siteKeys sites)
 
 -- | 内部：站点递归实参的键（严格子项路径或语法变化的哨兵）。
-siteKeys : Visit.Site -> List (List Int)
+siteKeys : Elab.Site -> List (List Int)
 siteKeys site = firstKeys site.siteSizes site.siteArgs
 
 -- | 内部：取第一个有键的实参。
@@ -1335,7 +1334,7 @@ firstKeys sizes (arg :: rest) =
 -- | 内部：实参的路径键；未变化 / 未知给 `Nothing`。
 argKey : List (String, Int, Int, List Int) -> Expr -> Maybe (List Int)
 argKey sizes (EVar n _) =
-  case Measure.sizeOfVarStrict n sizes of
+  case Elab.sizeOfVarStrict n sizes of
     Just (_, _, path) => if path == [] then Nothing else Just path
     Nothing => Nothing
 argKey _ (EApp (EVar "-" _) [EVar _ _, EInt _ _] _) = Just [-3]
@@ -1463,7 +1462,7 @@ analyzeDef env name =
     env2 = { env | anSizes = sizes, anParamMetrics = metrics }
     result = solveDef env2 env.anFuel name
     sites =
-      Visit.siteCollect
+      Elab.siteCollect
         [name]
         env.anDefs.defCtors
         env.anDefs.defProjs
@@ -1473,7 +1472,7 @@ analyzeDef env name =
     name
     result
     (branchWitness (map (siteCall env2) sites))
-    (List.nubNames $ sortBy (\a, b => a <= b) $ map Visit.siteCallee sites)
+    (List.nubNames $ sortBy (\a, b => a <= b) $ map Elab.siteCallee sites)
 
 -- | 内部：全部形参按 `Elem`。
 allElemMetrics : List Pat -> List Metric

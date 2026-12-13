@@ -35,11 +35,7 @@ import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vunac.Base.Check
-import Vunac.Driver.Dt.SessionCache
-import Vunac.Driver.Dt.Eval
-import Vunac.Driver.Compile
-import Vunac.Driver.Compile.ToolSession
-import Vunac.Driver.Iface
+import Vunac.Tool.Session
 import Vunac.Frontend.Ast
 import Vunac.Frontend.Parser
 import Vunac.Loader.Load
