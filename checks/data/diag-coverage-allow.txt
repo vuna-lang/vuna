@@ -22,6 +22,7 @@ PS_ExpectedEndOfInput
 RN_AmbiguousConstructor
 RN_AmbiguousConstructorInExport
 RN_AmbiguousImplicit
+TC_AmbiguousInstance
 TC_AppliedNotType
 TC_CannotSolveHigherOrder
 TC_CannotSolveMetavar
