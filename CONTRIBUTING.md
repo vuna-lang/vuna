@@ -13,14 +13,16 @@
 ```console
 git fetch origin
 git switch -c <type>/<slug> origin/main     # 在副 worktree 内；issue 可选
-nix run .#vuna -- check --lib --app .
-nix run .#vuna -- fmt <改动的文件/目录>
+nix develop .#check -c vunac check --lib --app .
+nix develop .#check -c vuna-fmt <改动的文件/目录>
 nix run .#vuna-run-tests -- --only <owner/family>
-nix develop .#check -c vuna test --profile pr --changed origin/main
+nix develop .#check -c vuna-test --profile pr --changed origin/main
 git rebase -i origin/main                   # 开 PR 前整理提交
 scripts/github/pr.sh open --body-file <file> [--issue N | --no-issue]
 ```
 
+- 门禁与本地循环直接调插件二进制（`vunac` / `vuna-fmt` / `vuna-lint` / `vuna-test` /
+  `vuna-toolchain` / `vuna-dev`）；产品面 `vuna` 只用于产品行为与产品面测试。
 - 分支名用 `<type>/<slug>`（`feat/`、`fix/`、`docs/`、`chore/`、`refactor/`、`test/`）。
 - 提交信息用 `type(scope): 中文描述`；一次提交只做一件事，PR 是完整交付单元。
 - 验证按改动面选，矩阵见 [`docs/architecture.md`](docs/architecture.md) 的「改一处 → 跑什么」
@@ -32,11 +34,12 @@ scripts/github/pr.sh open --body-file <file> [--issue N | --no-issue]
 ## 本地环境
 
 ```console
-nix develop                                  # OCaml 工具链 + VUNA_BASE
-git config core.hooksPath .githooks          # devShell / direnv 会自动设置
+nix develop .#check                          # 门禁环境：vunac / vuna-* 插件 / cc
+git config core.hooksPath .githooks          # 一次性；default shell 不再自动设置
 ```
 
-`pre-commit` 会跑全仓库 `fmt --check`、`lint --max-warnings 0`、`check --lib --app .`；
+`default` devShell 是空 shell：不注入任何二进制或环境变量。`pre-commit` 会跑全仓库
+`fmt --check`、`lint --max-warnings 0`、`check --lib --app .`（全部走插件二进制）；
 `pre-push` 会拒绝 merge commit 与直推 `main`。不要用 `--no-verify` 掩盖失败。
 
 ## 需要读的口径
