@@ -29,10 +29,11 @@ actionResultTyIn (TApp (TApp fn row _ _sp) arg _ _sp2) =
     _ => Nothing
 actionResultTyIn _ = Nothing
 
--- | 二元行的 Named 标签拆出效应标签项；其它形态原样返回。
+-- | 行条目拆出效应标签项（`Named n e` / `EffLabel e`）；其它形态原样返回。
 unwrapNamedTerm : Term -> Term
 unwrapNamedTerm (t@(TApp (TApp (TGlobal g) _ _ _sp) label _ _sp2)) =
   if g == effNamedName then label else t
+unwrapNamedTerm (t@(TApp (TGlobal g) label _ _sp)) = if g == effLabelName then label else t
 unwrapNamedTerm t = t
 
 collectBuiltinRowTags : Term -> List String

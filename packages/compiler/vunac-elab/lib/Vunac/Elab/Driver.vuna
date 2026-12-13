@@ -1054,12 +1054,16 @@ isBuiltinHostLabel : Value -> Bool
 isBuiltinHostLabel (VNeutral (NGlobal g _)) = isBuiltinEffectTag g
 isBuiltinHostLabel _ = False
 
--- 二元行的 Named 标签拆出真正的效应标签；其它形态原样返回。
+-- 行条目拆出真正的效应标签（`Named n e` / `EffLabel e`）；其它形态原样返回。
 builtinHostLabelOf : Value -> Maybe Value
 builtinHostLabelOf (VNeutral (NGlobal g sp)) =
   if g == effNamedName then
     case sp of
       _ :: label :: _ => Just label
+      _ => Nothing
+  else if g == effLabelName then
+    case sp of
+      label :: _ => Just label
       _ => Nothing
   else
     Just $ VNeutral $ NGlobal g sp
