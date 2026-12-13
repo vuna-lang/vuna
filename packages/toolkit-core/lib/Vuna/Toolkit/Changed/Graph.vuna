@@ -23,7 +23,7 @@ loadNodes root =
     pure (
         case wsR of
           ErrC e => ErrC e
-          OkC ws => OkC (map (nodeOf root) (Pkg.workspaceAllPackages ws))
+          OkC ws => OkC $ map (nodeOf root) $ Pkg.workspaceAllPackages ws
       )
 
 -- | 内部：`Package` → 节点；依赖别名按声明保留（manifest 校验保证别名 = 包名）。

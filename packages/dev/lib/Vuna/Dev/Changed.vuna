@@ -51,7 +51,7 @@ repoRoot =
 
 -- | 内部：所有改动包（lib + app + test）。
 allChanged : ChangedResult -> List String
-allChanged c = nubNames (append c.crLib (append c.crApp c.crTest))
+allChanged c = nubNames $ append c.crLib $ append c.crApp c.crTest
 
 -- | 内部：文本输出。
 renderTextChanged : ChangedResult -> String

@@ -150,11 +150,11 @@ impactedOf depsOf nodes seeds =
   in if next == [] then
     nubNames seeds
   else
-    go depsOf (natToInt (length nodes) + 1) nodes next (nubNames (append seeds next))
+    go depsOf (natToInt (length nodes) + 1) nodes next $ nubNames $ append seeds next
 
 -- | 只走一跳：直接依赖 `seeds` 的包（不含 seeds 自身）。
 export oneHopOf : (PkgNode -> List String) -> List PkgNode -> List String -> List String
-oneHopOf depsOf nodes seeds = nubNames (map nameOfNode (filter (usesDeps depsOf seeds) nodes))
+oneHopOf depsOf nodes seeds = nubNames $ map nameOfNode $ filter (usesDeps depsOf seeds) nodes
 
 -- | 内部：闭包不动点迭代；`fuel` 以节点数为上界。
 go : (PkgNode -> List String) -> Int -> List PkgNode -> List String -> List String -> List String

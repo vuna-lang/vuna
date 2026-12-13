@@ -2294,7 +2294,7 @@ buildWith program printResult dump =
         logConstStrings
     users = concatMap irStringsOfDef defs
     owners = emptyCaseDefNames defs
-    offsets = poolOf (append statics (append owners users))
+    offsets = poolOf $ append statics $ append owners users
     famTbl = HashMap.fromList (map (\f => (famNameOf f, f)) fams)
     poolTbl = HashMap.fromList (map poolEntry offsets)
     consts = mkConsts poolTbl

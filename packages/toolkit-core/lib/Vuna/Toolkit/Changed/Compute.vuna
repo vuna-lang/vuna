@@ -68,14 +68,14 @@ computeChanged root base =
               let appPkgs = pkgsWith CApp changes
               let testPkgs = pkgsWith CTest changes
               let libImpacted = impactedOf pnLibDepsOf nodes libPkgs
-              let appImpacted = nubNames (append appPkgs (oneHopOf pnAppDepsOf nodes libImpacted))
+              let appImpacted = nubNames $ append appPkgs $ oneHopOf pnAppDepsOf nodes libImpacted
               let testImpacted = oneHopOf pnTestDepsOf nodes libImpacted
-              let impacted = nubNames (append libImpacted (append appImpacted (append testPkgs testImpacted)))
-              let codeDirs = dirsOf nodes (nubNames (append libImpacted appImpacted))
+              let impacted = nubNames $ append libImpacted $ append appImpacted $ append testPkgs testImpacted
+              let codeDirs = dirsOf nodes $ nubNames $ append libImpacted appImpacted
               let testDirs = dirsOf nodes testImpacted
               let kinds = nubNames (map kindOfChange changes)
               let areas = areasOf changes
-              pure (OkC (ChangedResult kinds areas libPkgs appPkgs testPkgs libImpacted appImpacted testImpacted impacted codeDirs testDirs changes))
+              pure $ OkC $ ChangedResult kinds areas libPkgs appPkgs testPkgs libImpacted appImpacted testImpacted impacted codeDirs testDirs changes
 
 -- | 内部：解析 `git diff --name-status` 的一行；rename/copy 取新路径。
 parseStatusLine : String -> Maybe (String, String)

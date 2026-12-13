@@ -40,7 +40,7 @@ runPlan reg suiteCases pkgCases host jobs timeout items =
             dopts = { TDriver.defaultDriverOpts | driverEngine = engine }
             source = TSource.Source "verify" reg.registryRoot cases
             driver = TDriver.withCost costOfCase $ TDriver.withOpts dopts $ TDriver.addSource source TDriver.emptyDriver
-          results <- raise (TDriver.runIOWith (progressSink driver (natToInt (List.length (TDriver.selectedOf driver).projectCases))) tenv driver)
+          results <- raise (TDriver.runIOWith (progressSink driver $ natToInt $ List.length (TDriver.selectedOf driver).projectCases) tenv driver)
           let s = TReport.summarize results
           let passed = s.summaryTotal - s.summaryFailed - s.summarySkipped
           _ <- consolePrint "verify: ${strFromInt passed} passed, ${strFromInt s.summaryFailed} failed, ${strFromInt s.summarySkipped} skipped\n"

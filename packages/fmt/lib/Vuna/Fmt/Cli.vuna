@@ -210,7 +210,7 @@ fmtFiles check fuel paths changed failed =
       [] => fmtFinish check changed failed
       _ =>
         do
-          results <- raise (mapM (\path => runFsResult (fmtOne check path)) (take fmtBatchSize paths))
+          results <- raise $ mapM (\path => runFsResult (fmtOne check path)) $ take fmtBatchSize paths
           counts <- fmtReport check results changed failed
           fmtFiles check (fuel - 1) (drop fmtBatchSize paths) (firstOf counts) (secondOf counts)
 

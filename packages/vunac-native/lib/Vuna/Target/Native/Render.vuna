@@ -237,7 +237,7 @@ dedupeFuncLines lines =
 -- | 运行时函数块按标签排序（缓存冷 / 暖 / 关闭三种路径输出一致）。
 sortFuncLines : List String -> List String
 sortFuncLines lines =
-  concatMap secondOf (Sort.sortBy (\a, b => firstOf a <= firstOf b) (blocksOf lines))
+  concatMap secondOf $ Sort.sortBy (\a, b => firstOf a <= firstOf b) $ blocksOf lines
 
 -- | 把扁平的函数行切成 `(标签, 块)`。
 blocksOf : List String -> List (String, List String)
@@ -370,8 +370,8 @@ renderFreshProgramFile p funcsTbl litsTbl floatsTbl key =
     -- 每个文件都带 `Int.maxInt` 常量（`.rodata`，mov 装载，不改标志位）：标量计划里的
     -- Nat 饱和需要它，而 `2^63-1` 不能作为编译器侧字面量出现在源码里。
     maxConst = [".p2align 3", ".Lnat_max:", ".quad 0x7fffffffffffffff"]
-    rodataLits = concatMap renderStrLit (reverse (lookupList key litsTbl))
-    rodataFloats = concatMap renderFloatLit (reverse (lookupList key floatsTbl))
+    rodataLits = concatMap renderStrLit $ reverse $ lookupList key litsTbl
+    rodataFloats = concatMap renderFloatLit $ reverse $ lookupList key floatsTbl
     rodataConsts = if isRuntime then concatMap renderRodata p.npRodata else []
     rodataClosures = if isRuntime then concatMap renderClosure p.npClosures else []
     rodataPart =
@@ -385,7 +385,7 @@ renderFreshProgramFile p funcsTbl litsTbl floatsTbl key =
     -- 合并后按标签去重 + 排序：定义只有一份，且输出顺序与缓存命中与否无关。
     textLines =
       if isRuntime then
-        sortFuncLines (dedupeFuncLines (append freshLines cachedRuntime))
+        sortFuncLines $ dedupeFuncLines $ append freshLines cachedRuntime
       else
         freshLines
     textSection = ".section .text" :: textLines

@@ -300,13 +300,13 @@ runProjectParIOWith sink opts cost env p =
                 do
                   let failures = map (\c => rowFailure (caseNameOf c) e) cases
                   _ <- emitAll failures
-                  pure (map (pairResult selected) (zip cases failures))
-              Ok rs => pure (map (pairResult selected) (zip cases rs))
+                  pure $ map (pairResult selected) $ zip cases failures
+              Ok rs => pure $ map (pairResult selected) $ zip cases rs
       Schedule.runPar workers jobs runBucket
 
 -- | 内部：顺序路径的回调提升到标准行（`runConsoleIn` 就地收口 console）。
 liftProgress : (Int -> CaseResult -> Eff (Named "default" EffConsole.ConsoleOp :: Nil) Unit) -> Int -> CaseResult -> Eff (EffMut.MutOp :: Named "default" EffFs.FsOp :: Named "default" EffConsole.ConsoleOp :: Named "default" EffClock.ClockOp :: Named "default" EffEnv.EnvOp :: Named "default" EffProcess.ProcessOp :: Nil) Unit
-liftProgress sink done r = raise (EffConsole.runConsoleIn (sink done r))
+liftProgress sink done r = raise $ EffConsole.runConsoleIn $ sink done r
 
 -- | 内部：闭合行里的回调（`Eff []` 上下文用）。
 closeProgress : (Int -> CaseResult -> Eff (Named "default" EffConsole.ConsoleOp :: Nil) Unit) -> Int -> CaseResult -> Eff [] Unit
