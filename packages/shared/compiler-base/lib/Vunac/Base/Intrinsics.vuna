@@ -651,6 +651,18 @@ effMemberHereCtor = langItemText LiEffMemberHereCtor
 export effMemberThereCtor : String
 effMemberThereCtor = langItemText LiEffMemberThereCtor
 
+-- | 行成员证明构造子 `Member.HereDefault`：`Named "default" f` 命中 `Label f` 条目。
+export effMemberHereDefaultCtor : String
+effMemberHereDefaultCtor = langItemText LiEffMemberHereDefaultCtor
+
+-- | 行成员证明构造子 `Member.HereBare`：`Label f` 命中 `Named "default" f` 条目。
+export effMemberHereBareCtor : String
+effMemberHereBareCtor = langItemText LiEffMemberHereBareCtor
+
+-- | 无实例名的行标签 `Core.EffLabel`（`EffLabel : (Type -> Type) -> Type`）。
+export effLabelName : String
+effLabelName = langItemText LiEffLabelName
+
 -- | 效应动作类型 `Base.Effect.Core.Eff`（`Eff : Row -> Type -> Type`，用户面效果类型）。
 export effTypeName : String
 effTypeName = langItemText LiEffTypeName
