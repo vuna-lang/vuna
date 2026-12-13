@@ -124,7 +124,7 @@ gh api "repos/vuna-lang/vuna/issues?issue_field_values=priority:High" --jq '.[].
 - `seed`：`seed-native/` 信任锚点；带这个标签的 PR 优先合并。
 
 只改注释 / 空白的 `.vuna` 在门禁分类里算 `docs`，但 PR 标签只按路径派生；权威判定以
-`vuna-dev verify --changed` / `vuna test --changed` 的 lexer 结果为准。
+`vuna-dev verify --changed` / `vuna-test --changed` 的 lexer 结果为准。
 
 ### c:<pkg>（工作区包归属）
 
@@ -150,7 +150,7 @@ PR 上表示“这次实际改到了哪个包”，由路径自动派生；一�
 - `breaking`：破坏性改动。
 - `no-issue`：PR 不关联 issue（PR-only 改动的默认做法）。
 - `backend`：后端矩阵提示；wasm / native 矩阵只在定时 / 手动跑，本地先跑
-  `nix develop .#check -c vuna test --profile pr --check vuna-tests-wasm --check vuna-tests-native` / `nix develop .#check-native -c vuna test --profile pr --check vuna-native-conformance`。
+  `nix develop .#check -c vuna-test --profile pr --check vuna-tests-wasm --check vuna-tests-native` / `nix develop .#check-native -c vuna-test --profile pr --check vuna-native-conformance`。
 
 ### 债务
 
@@ -212,9 +212,9 @@ milestone，并按 draft / ready 推进关联 issue 的原生 status。关联 is
 本地预览与执行：
 
 ```console
-nix develop .#check -c vuna test --profile pr --plan --changed origin/main
-nix develop .#check -c vuna test --profile pr --changed origin/main
-nix develop .#check -c vuna test --profile merge --changed origin/main --label type:perf
+nix develop .#check -c vuna-test --profile pr --plan --changed origin/main
+nix develop .#check -c vuna-test --profile pr --changed origin/main
+nix develop .#check -c vuna-test --profile merge --changed origin/main --label type:perf
 ```
 
 需要强制完整层时用 `--profile main` / `--profile nightly`，或 `gh workflow run verify.yml --ref <branch>`；
@@ -373,7 +373,7 @@ scripts/github/merge-queue.sh status
 
 - `verify / gate` 一直 Expected：确认 `verify.yml` 在当前分支已生效，且
   `plan` / `run` job 有结论；首次上线时先在测试 PR 上确认实际 check 名，再写进 ruleset。
-- `gates` 选错检查：先在本地跑 `nix develop .#check -c vuna test --profile pr --plan --changed origin/main`，
+- `gates` 选错检查：先在本地跑 `nix develop .#check -c vuna-test --profile pr --plan --changed origin/main`，
   再看 `type:*` 与 diff 是否符合作者意图；`code` / `c:<pkg>` 等展示标签不参与选择。
 - PR 一直 `BEHIND`：正常；合并队列会在最新 main 上重新验证，不要 rebase。
 - PR 全绿（`CLEAN`）但一直不进队列：GitHub 回归（community#209348），armed PR
