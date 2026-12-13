@@ -48,11 +48,18 @@ record LintNameEnv where
   lintNameTupleUser : Bool
 
 -- | 源码上下文：原文、行表、行首偏移与 token 流。文本切片只走字节偏移。
+-- 行表 / token 流同时保留列表与数组：列表供按序遍历，数组供按位置取（O(1)）；
+-- token 起点与括号 / 方括号前缀和预先算好，避免每次切片都从 token 流头部扫描。
 record LintSrc where
   lintSrcText : String
   lintSrcLines : List String
+  lintSrcLineArr : Array String
   lintSrcToks : List PTok
-  lintSrcLineStarts : List Int
+  lintSrcTokArr : Array PTok
+  lintSrcLineStartArr : Array Int
+  lintSrcTokStartArr : Array Int
+  lintSrcParenPrefix : Array Int
+  lintSrcBracketPrefix : Array Int
   -- | 名字候选环境（nat / bool / tuple 规则用）。
   lintNameEnv : LintNameEnv
   -- | 直接作为 `Nat` 签名绑定体的表达式 span；只有这些位置允许表达式级 nat 字面量修复。
@@ -61,7 +68,21 @@ record LintSrc where
 -- | 构造源码上下文（行表仍供 edit 行范围渲染；span 切片走偏移）。
 mkLintSrc : String -> List PTok -> LintNameEnv -> List Span -> LintSrc
 mkLintSrc source toks names natSpans =
-  LintSrc source (splitLines source) toks (lineStartsOf source) names natSpans
+  let
+    lines = splitLines source
+    starts = lineStartsOf source
+  in LintSrc
+    source
+    lines
+    (arrayFromList lines)
+    toks
+    (arrayFromList toks)
+    (arrayFromList starts)
+    (arrayFromList (map tokStartOf toks))
+    (arrayFromList (prefixOf parenDelta toks))
+    (arrayFromList (prefixOf bracketDelta toks))
+    names
+    natSpans
 
 -- | 内部：本地 / import 闭包里的族声明（族短名 + 构造子短名）；record 的构造子就是记录名。
 ctorFamiliesOf : List Decl -> List (String, List String)
@@ -182,14 +203,62 @@ lineStartsGo [] _ acc = acc
 lineStartsGo (c :: rest) i acc =
   if c == 10 then lineStartsGo rest (i + 1) (i + 1 :: acc) else lineStartsGo rest (i + 1) acc
 
--- | 内部：第 n 个元素（0 基；越界给默认值）。
-nthInt : Int -> List Int -> Int -> Int
-nthInt n [] d = d
-nthInt n (x :: rest) d = if n <= 0 then x else nthInt (n - 1) rest d
+-- | 内部：数组长度（`Int`）。
+arrayLen : Array a -> Int
+arrayLen a = arrayLength a
+
+-- | 内部：按 0 基 `Int` 下标取数组元素。
+arrAt : Array a -> Int -> a
+arrAt a i = arrayGet a i
+
+-- | 内部：token 起点（字节偏移）。
+tokStartOf : PTok -> Int
+tokStartOf t = posOffset t.ptokPos
+
+-- | 内部：`(` 记负、`)` 记正。
+parenDelta : PTok -> Int
+parenDelta (PTok (TSym "(") _) = -1
+parenDelta (PTok (TSym ")") _) = 1
+parenDelta _ = 0
+
+-- | 内部：`[` 记负、`]` 记正。
+bracketDelta : PTok -> Int
+bracketDelta (PTok (TSym "[") _) = -1
+bracketDelta (PTok (TSym "]") _) = 1
+bracketDelta _ = 0
+
+-- | 内部：token 流的前缀和（长度 n+1；第 k 项是前 k 个 token 的增量之和）。
+prefixOf : (PTok -> Int) -> List PTok -> List Int
+prefixOf delta toks = prefixGo delta toks 0 []
+
+prefixGo : (PTok -> Int) -> List PTok -> Int -> List Int -> List Int
+prefixGo delta [] acc rev = reverse (acc :: rev)
+prefixGo delta (t :: rest) acc rev = prefixGo delta rest (acc + delta t) (acc :: rev)
+
+-- | 内部：有序数组里第一个 `>= off` 的下标；没有时返回长度。
+lowerBoundStart : Array Int -> Int -> Int -> Int -> Int -> Int
+lowerBoundStart starts off lo hi fuel =
+  if fuel <= 0 then
+    lo
+  else if hi <= lo then
+    lo
+  else
+    let
+      mid = (lo + hi) / 2
+    in if arrAt starts mid < off then lowerBoundStart starts off (mid + 1) hi (fuel - 1) else lowerBoundStart starts off lo mid (fuel - 1)
+
+-- | 内部：第一个起点 `>= off` 的 token 下标。
+tokLowerBound : LintSrc -> Int -> Int
+tokLowerBound src off =
+  lowerBoundStart src.lintSrcTokStartArr off 0 (arrayLen src.lintSrcTokStartArr) lintFuel
 
 -- | 内部：行列 → 字节偏移（列 1 基、UTF-8 字节）。
 offsetOfLineCol : LintSrc -> Int -> Int -> Int
-offsetOfLineCol src line col = nthInt (line - 1) src.lintSrcLineStarts 0 + (col - 1)
+offsetOfLineCol src line col =
+  let
+    starts = src.lintSrcLineStartArr
+    i = line - 1
+  in if i < 0 || i >= arrayLen starts then col - 1 else arrAt starts i + (col - 1)
 
 -- | 内部：从 start 取到 end（开区间）。
 sliceOffsets : LintSrc -> Int -> Int -> String
@@ -198,12 +267,13 @@ sliceOffsets src start end =
 
 -- | 内部：起点字节偏移上的 token；没有给 `Nothing`。
 tokenAtOffset : LintSrc -> Int -> Maybe PTok
-tokenAtOffset src off = tokenAtOffsetGo off src.lintSrcToks
-
-tokenAtOffsetGo : Int -> List PTok -> Maybe PTok
-tokenAtOffsetGo off [] = Nothing
-tokenAtOffsetGo off (t :: rest) =
-  if posOffset t.ptokPos == off then Just t else tokenAtOffsetGo off rest
+tokenAtOffset src off =
+  let
+    i = tokLowerBound src off
+  in if i < arrayLen src.lintSrcTokArr && arrAt src.lintSrcTokStartArr i == off then
+    Just (arrAt src.lintSrcTokArr i)
+  else
+    Nothing
 
 -- | 内部：span 右边界（落在末 token 的起点）→ 该 token 的结束偏移。
 -- 先找「起点正好等于 off」的 token：紧贴前一个 token 的符号（`]` / `)`）与前一个
@@ -213,7 +283,20 @@ tokenEndAt : LintSrc -> Int -> Int
 tokenEndAt src off =
   case tokenAtOffset src off of
     Just t => posEndOffset t.ptokPos
-    Nothing => tokenEndCovering off src.lintSrcToks
+    Nothing => tokenEndCoveringAt src off
+
+-- | 内部：覆盖 `off` 的 token 的结束偏移（按起点定位候选 token）。
+tokenEndCoveringAt : LintSrc -> Int -> Int
+tokenEndCoveringAt src off =
+  let
+    i = tokLowerBound src (off + 1) - 1
+  in if i < 0 then
+    off
+  else
+    let
+      t = arrAt src.lintSrcTokArr i
+      end = posEndOffset t.ptokPos
+    in if end >= off then end else off
 
 tokenEndCovering : Int -> List PTok -> Int
 tokenEndCovering off [] = off
@@ -225,12 +308,10 @@ tokenEndCovering off (t :: rest) =
 
 -- | 内部：起点严格大于 off 的第一个 token。
 nextTokenAfterOffset : LintSrc -> Int -> Maybe PTok
-nextTokenAfterOffset src off = nextTokenAfterOffsetGo off src.lintSrcToks
-
-nextTokenAfterOffsetGo : Int -> List PTok -> Maybe PTok
-nextTokenAfterOffsetGo off [] = Nothing
-nextTokenAfterOffsetGo off (t :: rest) =
-  if posOffset t.ptokPos > off then Just t else nextTokenAfterOffsetGo off rest
+nextTokenAfterOffset src off =
+  let
+    i = tokLowerBound src (off + 1)
+  in if i < arrayLen src.lintSrcTokArr then Just (arrAt src.lintSrcTokArr i) else Nothing
 
 -- | 内部：工具链 fuel 耗尽说明内部不变量被破坏，按硬失败处理（与编译器一致）。
 lintFuelExhausted : String -> a
@@ -372,6 +453,11 @@ nthLine (line :: rest) n = if n <= 1 then line else nthLine rest (n - 1)
 -- | 内部：按 1 基行号取行（`nthLine` 的同义入口）。
 lineAt : List String -> Int -> String
 lineAt lines n = nthLine lines n
+
+-- | 内部：按 1 基行号取行（走行数组，O(1)）。
+lineAtSrc : LintSrc -> Int -> String
+lineAtSrc src n =
+  if n <= 0 || n > arrayLen src.lintSrcLineArr then "" else arrAt src.lintSrcLineArr (n - 1)
 
 -- | 内部：前 n 个元素（n <= 0 时为空）。
 takeChars : Int -> List a -> List a
@@ -576,7 +662,7 @@ spanText src sp =
 spanTextLine : LintSrc -> Span -> String
 spanTextLine src sp =
   let
-    line = lineAt src.lintSrcLines (spanStartLine sp)
+    line = lineAtSrc src (spanStartLine sp)
     col = spanStartCol sp
   in case nextTokAfter src.lintSrcToks (spanEndLine sp) sp.spanEndCol of
     Nothing => trimEnd (tailFromCol line col)
@@ -740,20 +826,9 @@ exprSingleLine e = exprStartLine e == spanEndLine (exprSpan e)
 -- token，跨行时返回空串。
 -- | 内部：范围内括号 token 的净差（`)` 数 - `(` 数）。
 parenDeficit : LintSrc -> Int -> Int -> Int
-parenDeficit src start end = parenDeficitGo src.lintSrcToks start end 0
-
-parenDeficitGo : List PTok -> Int -> Int -> Int -> Int
-parenDeficitGo [] start end acc = acc
-parenDeficitGo (t :: rest) start end acc =
-  let
-    off = posOffset t.ptokPos
-  in if off < start || off >= end then
-    parenDeficitGo rest start end acc
-  else
-    case t of
-      PTok (TSym "(") _ => parenDeficitGo rest start end (acc - 1)
-      PTok (TSym ")") _ => parenDeficitGo rest start end (acc + 1)
-      _ => parenDeficitGo rest start end acc
+parenDeficit src start end =
+  arrAt src.lintSrcParenPrefix (tokLowerBound src end)
+    - arrAt src.lintSrcParenPrefix (tokLowerBound src start)
 
 -- | 内部：表达式 span 不保证含源码括号（括号不在 AST 里、也不是表达式的语义位置），
 -- 所以父节点由子 span 派生的区间可能从括号内部开始；直接按 span 切会漏掉左括号、留下
@@ -762,18 +837,24 @@ widenStart : LintSrc -> Int -> Int -> Int
 widenStart src start end =
   let
     deficit = parenDeficit src start end
-  in if deficit <= 0 then start else widenStartGo (reverse src.lintSrcToks) start deficit
-
-widenStartGo : List PTok -> Int -> Int -> Int
-widenStartGo [] start n = start
-widenStartGo (t :: rest) start n =
-  if n <= 0 then
+  in if deficit <= 0 then
     start
-  else if posOffset t.ptokPos >= start then
-    widenStartGo rest start n
   else
-    case t of
-      PTok (TSym "(") _ => widenStartGo rest (posOffset t.ptokPos) (n - 1)
+    widenStartGo src (arrayLen src.lintSrcTokArr) (tokLowerBound src start - 1) start deficit
+
+widenStartGo : LintSrc -> Int -> Int -> Int -> Int -> Int
+widenStartGo src fuel j start n =
+  if fuel <= 0 then
+    start
+  else if n <= 0 then
+    start
+  else if j < 0 then
+    start
+  else
+    let
+      t = arrAt src.lintSrcTokArr j
+    in case t of
+      PTok (TSym "(") _ => widenStartGo src (fuel - 1) (j - 1) (posOffset t.ptokPos) (n - 1)
       _ => start
 
 -- | 内部：反向不平衡（切片里多出左括号）时把紧跟的 `)` 补进末偏移。
@@ -781,18 +862,24 @@ widenEnd : LintSrc -> Int -> Int -> Int
 widenEnd src start end =
   let
     deficit = parenDeficit src start end
-  in if deficit >= 0 then end else widenEndGo src.lintSrcToks end deficit
-
-widenEndGo : List PTok -> Int -> Int -> Int
-widenEndGo [] end n = end
-widenEndGo (t :: rest) end n =
-  if n >= 0 then
+  in if deficit >= 0 then
     end
-  else if posOffset t.ptokPos < end then
-    widenEndGo rest end n
   else
-    case t of
-      PTok (TSym ")") _ => widenEndGo rest (posEndOffset t.ptokPos) (n + 1)
+    widenEndGo src (arrayLen src.lintSrcTokArr) (tokLowerBound src end) end deficit
+
+widenEndGo : LintSrc -> Int -> Int -> Int -> Int -> Int
+widenEndGo src fuel j end n =
+  if fuel <= 0 then
+    end
+  else if n >= 0 then
+    end
+  else if j >= arrayLen src.lintSrcTokArr then
+    end
+  else
+    let
+      t = arrAt src.lintSrcTokArr j
+    in case t of
+      PTok (TSym ")") _ => widenEndGo src (fuel - 1) (j + 1) (posEndOffset t.ptokPos) (n + 1)
       _ => end
 
 exprText : LintSrc -> Expr -> String
@@ -811,7 +898,7 @@ exprText src e =
 exprTextLine : LintSrc -> Expr -> String
 exprTextLine src e =
   let
-    line = lineAt src.lintSrcLines (exprStartLine e)
+    line = lineAtSrc src (exprStartLine e)
     col = exprStartCol e
     endLine = spanEndLine (exprSpan e)
   in case nextTokAfter src.lintSrcToks endLine (exprSpan e).spanEndCol of
@@ -826,38 +913,33 @@ exprTextLine src e =
 
 -- | 内部：范围内方括号净差（`]` 数 - `[` 数）。
 bracketDeficit : LintSrc -> Int -> Int -> Int
-bracketDeficit src start end = bracketDeficitGo src.lintSrcToks start end 0
-
-bracketDeficitGo : List PTok -> Int -> Int -> Int -> Int
-bracketDeficitGo [] start end acc = acc
-bracketDeficitGo (t :: rest) start end acc =
-  let
-    off = posOffset t.ptokPos
-  in if off < start || off >= end then
-    bracketDeficitGo rest start end acc
-  else
-    case t of
-      PTok (TSym "[") _ => bracketDeficitGo rest start end (acc - 1)
-      PTok (TSym "]") _ => bracketDeficitGo rest start end (acc + 1)
-      _ => bracketDeficitGo rest start end acc
+bracketDeficit src start end =
+  arrAt src.lintSrcBracketPrefix (tokLowerBound src end)
+    - arrAt src.lintSrcBracketPrefix (tokLowerBound src start)
 
 -- | 内部：范围里 `[` 多于 `]` 时把紧跟的 `]` 补进末偏移（列表字面量的 span 末尾不含 `]`）。
 widenBracketEnd : LintSrc -> Int -> Int -> Int
 widenBracketEnd src start end =
   let
     deficit = bracketDeficit src start end
-  in if deficit >= 0 then end else widenBracketEndGo src.lintSrcToks end deficit
-
-widenBracketEndGo : List PTok -> Int -> Int -> Int
-widenBracketEndGo [] end n = end
-widenBracketEndGo (t :: rest) end n =
-  if n >= 0 then
+  in if deficit >= 0 then
     end
-  else if posOffset t.ptokPos < end then
-    widenBracketEndGo rest end n
   else
-    case t of
-      PTok (TSym "]") _ => widenBracketEndGo rest (posEndOffset t.ptokPos) (n + 1)
+    widenBracketEndGo src (arrayLen src.lintSrcTokArr) (tokLowerBound src end) end deficit
+
+widenBracketEndGo : LintSrc -> Int -> Int -> Int -> Int -> Int
+widenBracketEndGo src fuel j end n =
+  if fuel <= 0 then
+    end
+  else if n >= 0 then
+    end
+  else if j >= arrayLen src.lintSrcTokArr then
+    end
+  else
+    let
+      t = arrAt src.lintSrcTokArr j
+    in case t of
+      PTok (TSym "]") _ => widenBracketEndGo src (fuel - 1) (j + 1) (posEndOffset t.ptokPos) (n + 1)
       _ => end
 
 -- | 内部：表达式是否收束在自己的行片段末尾：同行后随 token 只能是 `else`（inline 链尾）或
@@ -1286,7 +1368,7 @@ chainFindings src sp name items defaultPat defaultText defaultExpr =
     let
       startLine = spanStartLine sp
       endLine = spanEndLine sp
-      line = lineAt src.lintSrcLines startLine
+      line = lineAtSrc src startLine
       indent = indentOf line
       prefix = prefixBeforeCol line (spanStartCol sp)
       newLines = append ["${prefix}case ${name} of"] (append (map (\item => renderChainItem indent item) items) ["${spaces (indent + 2)}${defaultPat} => ${defaultText}"])
@@ -1580,7 +1662,7 @@ liftBodyPlacementOk src altPat body =
   else if exprStartLine body > spanStartLine (patSpan altPat) then
     True
   else
-    exprStartCol body > indentOf (lineAt src.lintSrcLines (exprStartLine body)) + 1
+    exprStartCol body > indentOf (lineAtSrc src (exprStartLine body)) + 1
 
 -- | 内部：case 提升的可行判据：alt 是最后一个、head 与 alt 模式单行、行区间干净、body
 -- 放置安全。
@@ -1600,8 +1682,7 @@ liftEdit src lane pat body name sp =
     ownLine = startsOwnLine src.lintSrcLines (spanStartLine sp) (spanStartCol sp)
     patTextValue = if exprMentions name body then asPatText src name pat else patReplacement src pat
     newHead = laneReplace src lane name patTextValue (spanStartLine sp) (spanStartCol sp)
-    target =
-      if ownLine then spanStartCol sp - 1 else indentOf (lineAt src.lintSrcLines headLine) + 2
+    target = if ownLine then spanStartCol sp - 1 else indentOf (lineAtSrc src headLine) + 2
     newLines =
       if ownLine then
         if exprSingleLine body then
@@ -1683,7 +1764,7 @@ liftLetEdit src lane pat body name sp =
     headLine = laneHeadLine lane
     patTextValue = if exprMentions name body then asPatText src name pat else patReplacement src pat
     newHead = laneReplace src lane name patTextValue (spanStartLine sp) (spanStartCol sp)
-    target = indentOf (lineAt src.lintSrcLines headLine) + 2
+    target = indentOf (lineAtSrc src headLine) + 2
     -- let 解构没有既有语料约束，单行 body 直接按 fmt 规范形态与 clause/alt 头同行。
     newLines =
       if exprSingleLine body then
@@ -1791,7 +1872,7 @@ anySubsumedBy p (alt :: rest) = patSubsumes p alt.altPat || anySubsumedBy p rest
 caseToClausesEdit : LintSrc -> String -> List Pat -> Int -> Span -> List Alt -> Edit
 caseToClausesEdit src x pats headLine sp alts =
   let
-    headText = lineAt src.lintSrcLines headLine
+    headText = lineAtSrc src headLine
     caseStartLine = spanStartLine sp
     headPrefix =
       if caseStartLine == headLine then
@@ -1975,13 +2056,10 @@ exprOffsets src e =
 
 -- | 内部：`off` 之前最近的 token（按起始偏移）。
 prevTokBefore : LintSrc -> Int -> Maybe PTok
-prevTokBefore src off = prevTokBeforeGo off src.lintSrcToks Nothing
-
--- | 内部：`prevTokBefore` 的累加器实现。
-prevTokBeforeGo : Int -> List PTok -> Maybe PTok -> Maybe PTok
-prevTokBeforeGo off [] acc = acc
-prevTokBeforeGo off (t :: rest) acc =
-  if posOffset t.ptokPos >= off then acc else prevTokBeforeGo off rest (Just t)
+prevTokBefore src off =
+  let
+    i = tokLowerBound src off - 1
+  in if i < 0 then Nothing else Just (arrAt src.lintSrcTokArr i)
 
 -- | 内部：`off` 起最近的 token。
 nextTokAt : LintSrc -> Int -> Maybe PTok
@@ -2024,7 +2102,7 @@ dollarBoundaryOk src e =
                 TFloat _ => True
                 TEof => True
         line = exprStartLine e
-        lineIndent = indentOf (lineAt src.lintSrcLines line)
+        lineIndent = indentOf (lineAtSrc src line)
         nextOk =
           case nextTokAt src end of
             Nothing => True
@@ -2092,12 +2170,14 @@ matchSuffix fuel core suffix =
           Nothing => Nothing
       _ => Nothing
 
+-- | 内部：函数位置是否是普通应用头（不是符号名、也不是 `@vuna@` 保留名）。
+ordinaryAppHead : Expr -> Bool
+ordinaryAppHead (EVar name _) = not (isSymbolName name) && not (startsWith "@vuna@" name)
+ordinaryAppHead _ = True
+
 -- | 内部：普通应用（函数位置不是符号名、也不是 `@vuna@` 保留名）。
 ordinaryApp : Expr -> Bool
-ordinaryApp (EApp fn _ _) =
-  case fn of
-    EVar name _ => not (isSymbolName name) && not (startsWith "@vuna@" name)
-    _ => True
+ordinaryApp (EApp fn _ _) = ordinaryAppHead fn
 ordinaryApp _ = False
 
 -- | 内部：按源码原文折右尾脊柱；返回（不含外层括号的文本，折出的 `$` 数）。
@@ -2119,40 +2199,54 @@ dollarSpine fuel src e =
         case e of
           EApp _ args _ =>
             case lastOfList args of
-              Just last =>
-                if not (ordinaryApp last) then
-                  Just (core, 0)
-                else
-                  let
-                    lastText = exprText src last
-                  in if lastText == "" then
-                    Just (core, 0)
-                  else
-                    case matchSuffix fuel core lastText of
-                      Nothing => Just (core, 0)
-                      Just q =>
-                        let
-                          noClose = takeStringChars (strLength core - q) core
-                          before = takeStringChars (strLength noClose - strLength lastText) noClose
-                          beforeTrim = trimEnd before
-                          p = countTrailingChar 40 beforeTrim
-                        in if p > 0 && q == p then
-                          let
-                            prefix = trimEnd (takeStringChars (strLength beforeTrim - p) beforeTrim)
-                          in if prefix == "" then
-                            Just (core, 0)
-                          else
-                            case dollarSpine (fuel - 1) src last of
-                              Just (inner, k) => Just (prefix ++ " $ " ++ inner, k + 1)
-                              Nothing => Just (core, 0)
-                        else if p == 0 && q == 0 then
-                          case dollarSpine (fuel - 1) src last of
-                            Just (inner, k) => Just (beforeTrim ++ " $ " ++ inner, k + 1)
-                            Nothing => Just (core, 0)
-                        else
-                          Just (core, 0)
+              Just last => if ordinaryApp last then dollarSpineOf fuel src last core else Just (core, 0)
               Nothing => Just (core, 0)
           _ => Just (core, 0)
+
+-- | 内部：`dollarSpine` 的脊柱层：把最后一层实参折进 `core` 并继续向里。
+dollarSpineOf : Int -> LintSrc -> Expr -> String -> Maybe (String, Int)
+dollarSpineOf fuel src last core =
+  let
+    lastText = exprText src last
+  in if lastText == "" then
+    Just (core, 0)
+  else
+    case matchSuffix fuel core lastText of
+      Nothing => Just (core, 0)
+      Just q =>
+        let
+          noClose = takeStringChars (strLength core - q) core
+          before = takeStringChars (strLength noClose - strLength lastText) noClose
+          beforeTrim = trimEnd before
+          p = countTrailingChar 40 beforeTrim
+        in if p > 0 && q == p then
+          let
+            prefix = trimEnd (takeStringChars (strLength beforeTrim - p) beforeTrim)
+          in if prefix == "" then
+            Just (core, 0)
+          else
+            case dollarSpine (fuel - 1) src last of
+              Just (inner, k) => Just (prefix ++ " $ " ++ inner, k + 1)
+              Nothing => Just (core, 0)
+        else if p == 0 && q == 0 then
+          case dollarSpine (fuel - 1) src last of
+            Just (inner, k) => Just (beforeTrim ++ " $ " ++ inner, k + 1)
+            Nothing => Just (core, 0)
+        else
+          Just (core, 0)
+
+-- | 内部：最后一个实参是否还是普通应用（脊柱可以继续向里）。
+lastIsOrdinary : List Expr -> Bool
+lastIsOrdinary args =
+  case lastOfList args of
+    Just last => ordinaryApp last
+    Nothing => False
+
+-- | 内部：只有右尾脊柱的根（最后一个实参也是普通应用）才可能折出至少一个 `$`；
+-- 其它表达式直接跳过，避免为每个节点都切片一次源码。
+dollarCandidate : Expr -> Bool
+dollarCandidate (EApp fn args _) = ordinaryAppHead fn && lastIsOrdinary args
+dollarCandidate _ = False
 
 -- | 内部：给文本包上 n 层括号。
 wrapParens : Int -> String -> String
@@ -2170,7 +2264,7 @@ dollarEdit src e replacement =
         Nothing
       else
         let
-          lineText = lineAt src.lintSrcLines line
+          lineText = lineAtSrc src line
           lineStart = offsetOfLineCol src line 1
           lineEnd = lineStart + strLength lineText
           prefix = sliceOffsets src lineStart start
@@ -2180,21 +2274,25 @@ dollarEdit src e replacement =
 -- | 内部：一个应用位置的 dollar finding。
 dollarFinding : LintSrc -> Expr -> List Finding
 dollarFinding src e =
-  case dollarSpine lintFuel src e of
-    Just (core, n) =>
-      let
-        layers = firstOf $ peelParens lintFuel $ exprText src e
-      in if n < 2 then
-        []
-      else if layers == 0 && not (dollarBoundaryOk src e) then
-        []
-      else
-        let
-          replacement = wrapParens layers core
-        in case dollarEdit src e replacement of
-          Just edit => [mkFinding (exprSpan e) DollarApplication (lintMsg DollarApplication replacement) (Just edit)]
-          Nothing => []
-    Nothing => []
+  if not (dollarCandidate e) then
+    []
+  else
+    case dollarSpine lintFuel src e of
+      Just (core, n) =>
+        if n < 2 then
+          []
+        else
+          let
+            layers = firstOf $ peelParens lintFuel $ exprText src e
+          in if layers == 0 && not (dollarBoundaryOk src e) then
+            []
+          else
+            let
+              replacement = wrapParens layers core
+            in case dollarEdit src e replacement of
+              Just edit => [mkFinding (exprSpan e) DollarApplication (lintMsg DollarApplication replacement) (Just edit)]
+              Nothing => []
+      Nothing => []
 
 -- | 内部：中缀应用（`fn` 是已声明运算符、恰好两个操作数）。
 isInfixApp : List String -> Expr -> Bool
@@ -2517,7 +2615,7 @@ exprEdit src e replacement =
   else
     let
       endCol = (exprSpan e).spanEndCol
-      line = lineAt src.lintSrcLines (exprStartLine e)
+      line = lineAtSrc src (exprStartLine e)
       prefix = prefixBeforeCol line (exprStartCol e)
       suffix = tailFromCol line endCol
       stripped = stripParens (strLength line + 1) prefix suffix
@@ -2619,7 +2717,7 @@ subtreeEdit : LintSrc -> Expr -> String -> Maybe Edit
 subtreeEdit src e replacement =
   let
     lineNo = exprStartLine e
-    line = lineAt src.lintSrcLines lineNo
+    line = lineAtSrc src lineNo
     lineStart = offsetOfLineCol src lineNo 1
     lineEnd = lineStart + byteLength line
     start0 = offsetOfLineCol src lineNo (exprStartCol e)
@@ -2686,7 +2784,7 @@ patSubtreeEdit src pat replacement =
   let
     sp = patSpan pat
     lineNo = spanStartLine sp
-    line = lineAt src.lintSrcLines lineNo
+    line = lineAtSrc src lineNo
     lineStart = offsetOfLineCol src lineNo 1
     lineEnd = lineStart + byteLength line
     start0 = spanStartOffset sp
