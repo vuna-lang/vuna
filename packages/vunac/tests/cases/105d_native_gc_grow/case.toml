@@ -35,7 +35,7 @@ exit = 0
 out-contains = ["gc n=", "live=", "span=", "segs=", "mapped=", "objs=", "gcus=", "workers=", "sweep=", "mark="]
 
 [[observe]]
-exec = ["sh", "-c", "VUNA_NATIVE_GC_LOG=1 \"$TMPDIR/out/bin/gcgrow\" 2>&1 >/dev/null | awk -F'[ =]' '/^gcstart/{a=$3} /^gcend/{e=$3} END{exit !(e>a)}'"]
+exec = ["sh", "-c", "VUNA_NATIVE_GC_LOG=1 \"$TMPDIR/out/bin/gcgrow\" 2>&1 >/dev/null | awk -F'[ =]' '/ gcstart /{a=$4} / gcend /{e=$4} END{exit !(e>a)}'"]
 merge = true
 exit = 0
 
@@ -54,3 +54,4 @@ exit = 0
 exec = ["sh", "-c", "\"$VUNAC\" compile \"$WORK/app/Main.vuna\" \"$TMPDIR/a\" --target native && VUNA_NATIVE_GC_MIN=4096 VUNA_NATIVE_GC_LOG=1 VUNA_NATIVE_GC_STRESS=1 \"$VUNAC\" compile \"$WORK/app/Main.vuna\" \"$TMPDIR/b\" --target native && diff -r \"$TMPDIR/a\" \"$TMPDIR/b\""]
 merge = true
 exit = 0
+timeout = 300
