@@ -40,7 +40,7 @@ let
         execPath = lib.concatMapStringsSep ":" (p: "${p}/bin") automationPlugins;
       };
       # check 登记：`checks/cases/<name>/case.toml` 是每条检查的声明。
-      # 求值期只确认 case 目录完整；字段合法性由 `vuna-dev verify validate` 校验。
+      # 求值期只确认 case 目录完整；字段合法性由 `vuna-gate verify validate` 校验。
       caseRoot = ../../checks/cases;
       caseEntries = builtins.readDir caseRoot;
       caseDirs = builtins.filter (n: caseEntries.${n} == "directory") (builtins.attrNames caseEntries);
@@ -90,6 +90,7 @@ let
                 automation.dev
                 packages.vunac-native-seed
                 packages.vuna-target-wasm
+                packages.vuna-gate
                 packages.vuna-builtin-artifact
                 packages.vuna-native-ir
               ]
@@ -99,6 +100,7 @@ let
               export VUNA_REPO_ROOT="$root"
               export VUNA="${automation.cli}/bin/vuna"
               export VUNAC="${packages.vunac-seed}/bin/vunac"
+              export VUNA_GATE="${packages.vuna-gate}/bin/vuna-gate"
               export VUNA_DEV="${automation.dev}/bin/vuna-dev"
               export VUNA_FMT="${packages.vuna-fmt}/bin/vuna-fmt"
               export VUNA_LINT="${packages.vuna-lint}/bin/vuna-lint"
@@ -118,7 +120,7 @@ let
               export VUNA_PKG_STATE_SEED="${packages.vunac-lib}/store"
               ${builtinArtifactsHook}
               if [ -t 1 ] && [ -z "''${NIX_DEVSHELL_QUIET:-}" ]; then
-                echo "vuna check shell — vuna-dev verify list|validate|plan|run"
+                echo "vuna check shell — vuna-gate verify list|validate|plan|run"
               fi
             ''
             + extraHook;
@@ -132,16 +134,16 @@ let
         devShells = {
           default = pkgs.mkShellNoCC { };
 
-          # plan 环境：CI 的 plan 步骤只跑 `vuna-dev verify plan`（读 git、`checks/` 与
-          # `vuna test --inventory` 的 case 清单），不需要 check shell 的工具链闭包。
+          # plan 环境：CI 的 plan 步骤只跑 `vuna-gate verify plan`（读 git、`checks/` 与
+          # `vuna-test --inventory` 的 case 清单），不需要 check shell 的工具链闭包。
           plan = pkgs.mkShellNoCC {
             packages = [
-              automation.cli
-              automation.dev
+              packages.vuna-gate
+              packages.vuna-test
             ];
             shellHook = ''
-              export VUNA="${automation.cli}/bin/vuna"
-              export VUNA_EXEC_PATH="${automation.execPath}"
+              export VUNA_GATE="${packages.vuna-gate}/bin/vuna-gate"
+              export VUNA_TEST="${packages.vuna-test}/bin/vuna-test"
             '';
           };
 

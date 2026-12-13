@@ -1,7 +1,7 @@
 name: verify
 
 # PR / merge_group / main push / 定时 / 手动的唯一门禁入口。
-# 事件只决定 profile；检查的选择由 `vuna-dev verify plan` 计算，本地与 CI 共用同一份
+# 事件只决定 profile；检查的选择由 `vuna-gate verify plan` 计算，本地与 CI 共用同一份
 # 计划。这里只做三件事：算计划、按 matrix 执行、汇总成一个 required check。
 on:
   pull_request:

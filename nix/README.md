@@ -8,12 +8,12 @@
 | `checks/` | 门禁：`cases/` 与 `meta.toml` 是登记，`*.sh` 是入口脚本，`lib/` 是共享实现，`data/` 是基线 / 白名单 / 预算 |
 | `nix/seed/` | seed rotation 与 TCB 断言：`rotate-native.sh`、`tcb-check.sh`、`tcb-allowlist.sh`、`forbidden.txt`、`files-native.txt`、`rotation-native.txt` |
 | `tools/` | 非门禁的开发工具：`context-budget.sh`、`obs.sh`、`backend-check.sh`（跨编译器 conformance，`nix run .#backend-check`） |
-| `checks/cases/` | 门禁登记；`vuna-dev verify plan|run` 是本地与 CI 的同一入口 |
+| `checks/cases/` | 门禁登记；`vuna-gate verify plan|run` 是本地与 CI 的同一入口 |
 
 ## 约定
 
 - 新增 check：入口脚本放 `checks/`，共享实现放 `checks/lib/`，`checks/cases/<name>/case.toml`
-  写 `description` 与 `[[observe]]` / `[suite]`；`vuna-dev verify validate` 检查脚本、能力、
+  写 `description` 与 `[[observe]]` / `[suite]`；`vuna-gate verify validate` 检查脚本、能力、
   id、cost 与字段完整性。
 - `build/outputs.nix` 求值只确认 `checks/cases` 目录完整；字段合法性由
   `verify validate` 负责。
