@@ -5,7 +5,7 @@
 # 原生 issue status / type / priority 不在这里：status 与 priority 走 REST，
 # type 是 org 级 issue type；type:* 标签只出现在 PR 上，用于门禁路由。
 # `code` / `test` / `ci` / `docs` / `meta` / `seed` 与 `c:<pkg>` 由改动路径派生，
-# 只做展示；门禁选择用包图（`vuna-dev verify --changed`），不看这些标签。
+# 只做展示；门禁选择用包图（`vuna-gate verify --changed`），不看这些标签。
 #
 # 每个条目只使用 name / color / description 三个字段；脚本按这个固定形状解析。
 
