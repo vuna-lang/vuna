@@ -750,16 +750,12 @@ forceLabelArgs defs sols fuel v =
     VNeutral (NVar name lvl sp) => VNeutral $ NVar name lvl $ map (\a => force defs sols fuel a) sp
     other => other
 
--- | 标签值是不是宿主标记（`HostOp`，含 `Named n HostOp`）。按值形状判断，不做 delta
--- 展开：行条目来自源码里的类型表达式（`Named n Op` / `HostOp` / 行变量），没有别名层。
+-- | 标签值是不是宿主标记（`HostOp`）。按值形状判断，不做 delta 展开：
+-- 行条目来自源码里的类型表达式（`HostOp` / 行变量），没有别名层。
 isHostLabel : Value -> Bool
 isHostLabel (VNeutral (NGlobal g sp)) =
   if g == effHostOpName then
     True
-  else if g == effNamedName then
-    case sp of
-      _ :: inner :: _ => isHostLabel inner
-      _ => False
   else if g == effLabelName then
     case sp of
       inner :: _ => isHostLabel inner
@@ -767,36 +763,6 @@ isHostLabel (VNeutral (NGlobal g sp)) =
   else
     False
 isHostLabel _ = False
-
--- | 默认实例的两种行写法：`EffLabel f` 与 `Named "default" f`。返回载荷族 `f`。
-export defaultLabelArg : HashMap String Term -> Sols -> Int -> Value -> Maybe Value
-defaultLabelArg defs sols fuel v =
-  case force defs sols fuel v of
-    VNeutral (NGlobal g sp) =>
-      if g == effLabelName then
-        case sp of
-          f :: _ => Just f
-          _ => Nothing
-      else if g == effNamedName then
-        case sp of
-          n :: f :: _ =>
-            case force defs sols (fuel - 1) n of
-              VStr s => if s == effDefaultInstance then Just f else Nothing
-              _ => Nothing
-          _ => Nothing
-      else
-        Nothing
-    _ => Nothing
-
--- | 行条目相等：结构相等，外加默认实例的两种写法归一（`EffLabel f` ≡ `Named "default" f`）。
-labelEqFuel : HashMap String Term -> Sols -> Int -> Value -> Value -> Maybe Bool
-labelEqFuel defs sols fuel a b =
-  case defaultLabelArg defs sols fuel a of
-    Just fa =>
-      case defaultLabelArg defs sols fuel b of
-        Just fb => valueEqFuel fuel fa fb
-        Nothing => valueEqFuel fuel a b
-    Nothing => valueEqFuel fuel a b
 
 -- 行删除：`rowRem label r` 按标签值结构相等删除条目。
 -- 宿主标记 `HostOp` 例外：不归约，源码层没有移除路径（只有 entry 的 `runMain` 关闭它）。
@@ -810,7 +776,7 @@ rowRemReduce defs sols fuel e r =
     case force defs sols (fuel - 1) r of
       VCon consName (h :: t :: _) =>
         if consName == effRowConsCtor then
-          case labelEqFuel defs sols (fuel - 1) e h of
+          case valueEqFuel (fuel - 1) e h of
             Just True => Just t
             Just False =>
               case rowRemReduce defs sols (fuel - 1) e t of

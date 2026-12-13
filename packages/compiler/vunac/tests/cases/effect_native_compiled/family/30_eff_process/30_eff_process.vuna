@@ -6,11 +6,11 @@ import Base.Effect.Process as EffProcess
 import Base.Effect.Console as EffConsole
 import Base.Data.List as List
 
-prog : (n : String) -> Eff (Named n ProcessOp :: []) String
-prog n =
+prog : Eff (EffLabel ProcessOp :: []) String
+prog =
   do
-    args <- selfArgs@(n)
-    code <- childRunIn@(n) "." ["true"]
+    args <- selfArgs
+    code <- childRunIn "." ["true"]
     pure (join "," args ++ "|" ++ strFromInt code)
 
 progReal : Eff [ConsoleOp, ProcessOp] String
@@ -40,7 +40,7 @@ mopH i op k =
 
 main : Eff [ConsoleOp, ProcessOp] Int
 main =
-  case runPure (handleProcess "mock" mret mopH (prog "mock")) of
+  case runPure (handleProcess mret mopH prog) of
     mockLog =>
       do
         _ <- consolePrint ("mock " ++ mockLog ++ "\n")

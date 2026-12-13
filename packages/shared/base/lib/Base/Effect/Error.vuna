@@ -13,11 +13,11 @@ export data ErrorOp(..) : Type -> Type where
 
 -- | 通过命名实例抛出错误；返回类型任意（直接丢弃续延，不恢复）。
 export throw : Member n ErrorOp r => String -> Eff r a
-throw msg = sendCore (Named n ErrorOp) "error" n (Throw msg)
+throw msg = sendCore (EffLabel ErrorOp) "error" defaultInstance (Throw msg)
 
 -- | 一阶 handler：`ret` / `opH` 由调用方给出，结果行删除 `ErrorOp`。
-export handleError : {a : Type} -> {b : Type} -> {r : Row} -> (n : String) -> (a -> b) -> ((i : Type) -> (o : ErrorOp i) -> (Base.Effect.Core.resIdx i o -> b) -> b) -> Eff r a -> Eff (rowRem (Named n ErrorOp) r) b
-handleError n ret opH comp = handleCore (Named n ErrorOp) "error" n ret opH comp
+export handleError : {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : ErrorOp i) -> (Base.Effect.Core.resIdx i o -> b) -> b) -> Eff r a -> Eff (rowRem (EffLabel ErrorOp) r) b
+handleError ret opH comp = handleCore (EffLabel ErrorOp) "error" defaultInstance ret opH comp
 
 -- | 内部：默认 `ret`——成功值包装成 `Ok`。
 errorRet : {a : Type} -> a -> Result a
@@ -30,19 +30,19 @@ errorOpH i op _k =
     Throw s => Err s
 
 -- | 内部：`catch` 的续段——`Ok a` 原样返回，`Err s` 交给 fallback。
-catchResult : (n : String) -> {a : Type} -> {r : Row} -> (String -> Eff (Named n ErrorOp :: r) a) -> Result a -> Eff (Named n ErrorOp :: r) a
-catchResult _n fallback res =
+catchResult : {a : Type} -> {r : Row} -> (String -> Eff (EffLabel ErrorOp :: r) a) -> Result a -> Eff (EffLabel ErrorOp :: r) a
+catchResult fallback res =
   case res of
     Ok a => pure a
     Err s => fallback s
 
 -- | 把 `ErrorOp` 收成 `Result`：`Ok a` / `Err msg`；结果行删除 `ErrorOp`。
-export runError : (n : String) -> {a : Type} -> {r : Row} -> Eff (Named n ErrorOp :: r) a -> Eff r (Result a)
-runError n comp = handleCoreAt (Named n ErrorOp) "error" n errorRet errorOpH comp
+export runError : {a : Type} -> {r : Row} -> Eff (EffLabel ErrorOp :: r) a -> Eff r (Result a)
+runError comp = handleCoreAt (EffLabel ErrorOp) "error" defaultInstance errorRet errorOpH comp
 
 -- | 作用域 catch：在 `comp` 内安装临时 handler；Throw 截获后丢弃续延、在 handler 之外执行 `fallback`，成功时原样返回。
-export catch : (n : String) -> {a : Type} -> {r : Row} -> Eff (Named n ErrorOp :: r) a -> (String -> Eff (Named n ErrorOp :: r) a) -> Eff (Named n ErrorOp :: r) a
-catch n comp fallback =
+export catch : {a : Type} -> {r : Row} -> Eff (EffLabel ErrorOp :: r) a -> (String -> Eff (EffLabel ErrorOp :: r) a) -> Eff (EffLabel ErrorOp :: r) a
+catch comp fallback =
   do
-    res <- weaken (handleError n errorRet errorOpH comp)
-    catchResult n fallback res
+    res <- weaken (handleError errorRet errorOpH comp)
+    catchResult fallback res

@@ -5,12 +5,12 @@ import Base.Effect.Core as Eff
 import Base.Effect.Env as EffEnv
 import Base.Effect.Console as EffConsole
 
-prog : (n : String) -> Eff (Named n EnvOp :: []) Int
-prog n =
+prog : Eff (EffLabel EnvOp :: []) Int
+prog =
   do
-    m <- envGetEnv@(n) "VUNA_W10_MISSING_ENV_VAR"
-    c <- envGetCwd@(n)
-    e <- envExecPath@(n)
+    m <- envGetEnv "VUNA_W10_MISSING_ENV_VAR"
+    c <- envGetCwd
+    e <- envExecPath
     pure ((if m == "" then 1 else 0) + (if c /= "" then 1 else 0) + (if e /= "" then 1 else 0))
 
 progReal : Eff [ConsoleOp, EnvOp] Int
@@ -34,7 +34,7 @@ mopH i op k =
 
 main : Eff [ConsoleOp, EnvOp] Int
 main =
-  case runPure (handleEnv "mock" mret mopH (prog "mock")) of
+  case runPure (handleEnv mret mopH prog) of
     mockScore =>
       do
         _ <- consolePrint ("mock " ++ strFromInt mockScore ++ "\n")

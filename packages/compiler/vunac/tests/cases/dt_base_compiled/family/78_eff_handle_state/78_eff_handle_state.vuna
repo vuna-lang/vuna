@@ -11,19 +11,19 @@ import Base.Data.Nat as Nat
 oneN : Nat
 oneN = 1
 
-getN : Eff [StateOp Nat@counter] Nat
+getN : Eff [StateOp Nat] Nat
 getN = perform Get
 
-putOne : Eff [StateOp Nat@counter] Int
+putOne : Eff [StateOp Nat] Int
 putOne = perform Put oneN
 
-prog : Eff [StateOp Nat@counter] Nat
+prog : Eff [StateOp Nat] Nat
 prog = do
   n <- getN
   _ <- putOne
   pure n
 
-run : {r : Row} -> Eff (Named "counter" (StateOp Nat) :: r) Nat -> Eff r Nat
+run : {r : Row} -> Eff (EffLabel (StateOp Nat) :: r) Nat -> Eff r Nat
 run comp = handle comp {
   Get k -> k 5
   Put x k -> k 6

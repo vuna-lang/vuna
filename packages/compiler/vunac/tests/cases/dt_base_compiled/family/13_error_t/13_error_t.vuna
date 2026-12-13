@@ -7,13 +7,13 @@ import Base.Effect.Core as Eff
 import Base.Effect.Error as EffError
 import Base.Data.Result as Result
 
-prog : Eff [ErrorOp@e] Int
-prog = throw@e "boom"
+prog : Eff [ErrorOp] Int
+prog = throw "boom"
 
 main : Eff [ConsoleOp, ProcessOp] Int
 main = do
   _ <- consolePrint "error\n"
-  r <- pure (runPure (runError "e" (catch "e" prog (\msg => pure 7))))
+  r <- pure (runPure (runError (catch prog (\msg => pure 7))))
   case r of
     Ok a => do
       _ <- consolePrint ("ok " ++ strFromInt a ++ "\n")

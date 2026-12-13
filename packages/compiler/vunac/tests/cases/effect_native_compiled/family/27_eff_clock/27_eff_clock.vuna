@@ -5,12 +5,12 @@ import Base.Effect.Core as Eff
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
 
-prog : (n : String) -> Eff (Named n ClockOp :: []) Int
-prog n =
+prog : Eff (EffLabel ClockOp :: []) Int
+prog =
   do
-    t0 <- clockNow@(n)
-    _ <- clockSleepMicros@(n) 2000
-    t1 <- clockNow@(n)
+    t0 <- clockNow
+    _ <- clockSleepMicros 2000
+    t1 <- clockNow
     pure (t1 - t0)
 
 progReal : Eff [ConsoleOp, ClockOp] Int
@@ -32,7 +32,7 @@ mopH i op k =
 
 main : Eff [ConsoleOp, ClockOp] Int
 main =
-  case runPure (handleClock "mock" mret mopH (prog "mock")) of
+  case runPure (handleClock mret mopH prog) of
     mockElapsed =>
       do
         _ <- consolePrint ("mock " ++ strFromInt mockElapsed ++ "\n")

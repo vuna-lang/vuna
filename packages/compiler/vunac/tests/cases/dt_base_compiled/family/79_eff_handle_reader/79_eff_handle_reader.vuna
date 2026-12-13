@@ -3,10 +3,10 @@ import Base
 import Base.Effect.Core as Eff
 import Base.Effect.Reader as EffReader
 
-askEnv : Eff [ReaderOp String@env] String
+askEnv : Eff [ReaderOp String] String
 askEnv = perform Ask
 
-run : {r : Row} -> Eff (Named "env" (ReaderOp String) :: r) String -> Eff r String
+run : {r : Row} -> Eff (EffLabel (ReaderOp String) :: r) String -> Eff r String
 run comp = handle comp {
   Ask k -> k "hello"
 }

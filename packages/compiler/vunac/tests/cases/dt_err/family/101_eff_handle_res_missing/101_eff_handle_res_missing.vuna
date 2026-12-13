@@ -10,7 +10,7 @@ data BoomOp : Type where
 data Boom : String -> Type -> Type where
 
 prog : Eff [Boom "default"] Nat
-prog = sendCore (Named "default" (Boom "default")) "BoomOp" "default" BoomIt
+prog = sendCore (EffLabel (Boom "default")) "BoomOp" "default" BoomIt
 
 run : Eff [Boom "default"] Nat -> Nat
 run comp = runPure (handle comp {

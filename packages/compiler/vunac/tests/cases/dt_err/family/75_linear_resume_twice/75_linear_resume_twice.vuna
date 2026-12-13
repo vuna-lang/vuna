@@ -2,7 +2,7 @@
 import Base.Effect.Core as Eff
 import Base.Effect.Reader as EffReader
 
-prog : Eff [ReaderOp Int@counter] Int
+prog : Eff [ReaderOp Int] Int
 prog = ask "counter" Int
 
 opH : (i : Type) -> (o : ReaderOp Int i) -> (1 k : LinFun i Int) -> Int

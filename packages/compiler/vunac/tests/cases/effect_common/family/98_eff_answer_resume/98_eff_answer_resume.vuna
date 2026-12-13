@@ -4,9 +4,9 @@ import Base
 import Base.Effect.Core as Eff
 import Base.Effect.Console as EffConsole
 
-prog : Eff [ConsoleOp@real] Int
+prog : Eff [ConsoleOp] Int
 prog = do
-  _ <- consolePrint@real "a"
+  _ <- consolePrint "a"
   pure 1
 
 ret : Int -> Eff [ConsoleOp] Int
@@ -22,4 +22,4 @@ opH i op k = case op of
     k 0
 
 main : Eff [ConsoleOp] Int
-main = joinEff (handleConsole "real" ret opH prog)
+main = joinEff (handleConsole ret opH prog)

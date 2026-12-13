@@ -7,13 +7,13 @@ data AOp : Type -> Type where
 data BOp : Type -> Type where
   B : Int -> BOp Int
 
-prog : Eff (Named "a" AOp :: [BOp@b]) Int
+prog : Eff (EffLabel AOp :: [BOp]) Int
 prog =
   do
     x <- perform (A 1)
     pure x
 
-inner : Eff (Named "a" AOp :: [BOp@b]) Int -> Eff [BOp@b] Int
+inner : Eff (EffLabel AOp :: [BOp]) Int -> Eff [BOp] Int
 inner comp =
   handle comp {
     A n k -> k (n + 10)

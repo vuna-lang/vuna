@@ -5,7 +5,7 @@ import Base.Effect.Core as Eff
 import Base.Effect.Reader as EffReader
 
 prog : Eff [ReaderOp Int] Int
-prog = EffReader.ask "default" Int
+prog = EffReader.ask Int
 
 innerRet : Int -> Eff [ReaderOp Int] Int
 innerRet a = pure a
@@ -14,7 +14,7 @@ innerOpH : (i : Type) -> (o : ReaderOp Int i) -> (Eff.resIdx i o -> Eff [ReaderO
 innerOpH i op k =
   case op of
     Ask => do
-      x <- EffReader.ask "default" Int
+      x <- EffReader.ask Int
       k (x + 1)
 
 outerRet : Int -> Int
@@ -28,6 +28,6 @@ outerOpH i op k =
 main : Int
 main =
   runPure
-    (EffReader.handleReader "default" Int outerRet outerOpH
+    (EffReader.handleReader Int outerRet outerOpH
       (joinEff
-        (EffReader.handleReader "default" Int innerRet innerOpH prog)))
+        (EffReader.handleReader Int innerRet innerOpH prog)))
