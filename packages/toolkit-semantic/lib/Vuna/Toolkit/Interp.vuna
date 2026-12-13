@@ -15,12 +15,8 @@ module Vuna.Toolkit.Interp where
 
 import Base
 import Vunac.Base.Check
-import Vunac.Driver.Dt.SessionCache
-import Vunac.Driver.Dt.Eval
 import Vunac.Frontend.Packages.Pkg
-import Vunac.Driver.Dt.Check
-import Vunac.Driver.Dt.Repl
-import Vunac.Driver.Compile.ToolSession
+import Vunac.Tool.Session
 import Base.Effect.Clock as EffClock
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
