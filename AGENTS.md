@@ -27,6 +27,20 @@ vuna 写成；性能的度量方式与读数位置见 [performance.md](docs/refe
 **定位符号**用 `vuna-dev map find` / `vuna-dev map impact` / `vuna-dev api`（规程见技能 `repo-navigation`）；
 **不要做的事**：通读全仓、读 `seed-native/` 或 `docs/api.html`（生成物）。
 
+### 按任务选读（默认搜索面）
+
+根 `.ignore` 把 `seed-native/` 与包内测试语料排除在 `rg` 默认搜索面之外；需要语料时显式
+`rg --no-ignore <PAT> packages/<pkg>/tests/cases`。构建产物（`.vuna` / `result*` / `.output` /
+`docs/api.html`）已由 `.gitignore` 排除。
+
+| 任务 | 先读 | 默认跳过 |
+| --- | --- | --- |
+| 语言 / 类型 / 编译器 / IR | `packages/vunac-*`、`packages/{compiler-base,ir,core}`、`docs/reference/{language,compiler,backends}` | `fmt` / `lint` / `cost` / `lsp` / `repl` / `dev` / `toolchain` / `toolkit-*` |
+| 工具链 / 插件 | 目标包 + 它直接 import 的模块（签名用 `vuna-dev api`） | 编译器其余实现（按符号下钻，不通读） |
+| 门禁 / CI | `checks/`、`.github/workflows/`、`nix/build/`、`docs/reference/process/` | 语言与编译器实现 |
+| 文档 / 流程 | `docs/reference/`、`.agents/` | 源码 |
+| 测试语料 | `packages/<pkg>/tests/cases`（`rg --no-ignore`） | 其他包 |
+
 ## 编译器选取规则
 
 1. **默认**用 `nix run .#vuna -- <subcommand>`：按当前 worktree 的源码构建（store 缓存命中时很快），
