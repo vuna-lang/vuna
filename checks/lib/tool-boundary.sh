@@ -24,12 +24,13 @@ report() {
 
 for f in $(grep -rlE '^(export )?import Vunac\.(Driver|Elab|Core|Lowering)\.' --include='*.vuna' \
   packages/toolkit-core/lib packages/toolkit-semantic/lib packages/fmt/lib packages/lint/lib \
-  packages/test/app packages/toolchain/lib \
+  packages/test/app packages/toolchain/lib packages/repl/lib packages/cost/lib \
   2>/dev/null | sort); do
   report "$f imports a compiler-internal module"
 done
 
-for manifest in packages/toolkit-core/vuna.toml packages/toolkit-semantic/vuna.toml packages/fmt/vuna.toml packages/lint/vuna.toml packages/test/vuna.toml packages/dev/vuna.toml packages/toolchain/vuna.toml; do
+for manifest in packages/toolkit-core/vuna.toml packages/toolkit-semantic/vuna.toml packages/fmt/vuna.toml packages/lint/vuna.toml packages/test/vuna.toml packages/dev/vuna.toml packages/toolchain/vuna.toml \
+  packages/repl/vuna.toml packages/cost/vuna.toml; do
   [ -f "$manifest" ] || {
     report "missing $manifest"
     continue

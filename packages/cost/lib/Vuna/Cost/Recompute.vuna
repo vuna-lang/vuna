@@ -9,7 +9,6 @@ module Vuna.Cost.Recompute where
 import Base
 import Base.Data.String as String
 import Vunac.Base.Check
-import Vunac.Elab.Termination.Measure as Measure
 import Vunac.Frontend.Ast
 import Vunac.Frontend.Parser
 import Vuna.Cost.Analyze
@@ -18,6 +17,7 @@ import Vuna.Cost.Size
 import Vuna.Cost.Solve
 import Vuna.Cost.Table
 import Vuna.Json
+import Vunac.Tool.Elab as Elab
 
 -- | 分析器给不出界的原因（闭合集合）。
 export data GapReason(..) : Type where
@@ -255,7 +255,7 @@ recomputeEntry loaded entry =
 
 -- | 内部：按最后一段查定义。
 lookupDefName : String -> List Decl -> Maybe (List (List Pat, Expr))
-lookupDefName name decls = lookupGroup name (Measure.groupDefs decls)
+lookupDefName name decls = lookupGroup name (Elab.groupDefs decls)
 
 -- | 内部：按名查组。
 lookupGroup : String -> List (String, List (List Pat, Expr)) -> Maybe (List (List Pat, Expr))

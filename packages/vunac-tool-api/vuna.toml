@@ -10,9 +10,11 @@ vuna-base = "../base"
 vunac-base = "../compiler-base"
 vunac-frontend = "../vunac-frontend"
 vunac-driver = "../vunac-driver"
+vunac-elab = "../vunac-elab"
 
 [export]
 modules = [
   "Vunac.Tool.Build",
+  "Vunac.Tool.Elab",
   "Vunac.Tool.Session",
 ]
