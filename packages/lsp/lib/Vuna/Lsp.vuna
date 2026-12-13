@@ -67,8 +67,7 @@ import Base.Effect.Stdin as EffStdin
 import Base.Class.Hashable
 import Base.Data.Nat as Nat
 import Obs as Obs
-import Vunac.Elab.Driver
-import Vunac.Elab.Term
+import Vunac.Tool.Elab
 
 -- ---------------------------------------------------------------
 -- 常量
