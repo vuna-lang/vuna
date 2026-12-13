@@ -12,7 +12,7 @@ fixture = "fixture"
 timeout = 300
 
 [[observe]]
-exec = ["$VUNA", "pack", "--target", "wasm", "--out", "$TMPDIR/dz", "$WORK/dz"]
+exec = ["$VUNAC", "pack", "--target", "wasm", "--out", "$TMPDIR/dz", "$WORK/dz"]
 merge = true
 exit = 0
 
@@ -23,7 +23,7 @@ exit = "nonzero"
 out-contains = ["division by zero"]
 
 [[observe]]
-exec = ["$VUNA", "pack", "--target", "wasm", "--out", "$TMPDIR/arr", "$WORK/arr"]
+exec = ["$VUNAC", "pack", "--target", "wasm", "--out", "$TMPDIR/arr", "$WORK/arr"]
 merge = true
 exit = 0
 

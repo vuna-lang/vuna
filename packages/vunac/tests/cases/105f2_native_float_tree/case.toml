@@ -12,7 +12,7 @@ fixture = "fixture"
 timeout = 300
 
 [[observe]]
-exec = ["$VUNA", "pack", "--target", "native", "--out", "$TMPDIR/n", "$WORK"]
+exec = ["$VUNAC", "pack", "--target", "native", "--out", "$TMPDIR/n", "$WORK"]
 merge = true
 exit = 0
 
@@ -29,7 +29,7 @@ merge = true
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "pack", "--out", "$TMPDIR/o", "$WORK"]
+exec = ["$VUNAC", "pack", "--out", "$TMPDIR/o", "$WORK"]
 merge = true
 exit = 0
 

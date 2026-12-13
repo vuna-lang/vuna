@@ -27,9 +27,9 @@ body =
     _ <- hostEnsureDir "${pkg}/app"
     _ <- hostWriteFile "${pkg}/vuna.toml" (manifestOf env.envBase)
     _ <- hostWriteFile "${pkg}/app/Main.vuna" source
-    empty <- Command.runVuna "stdin-eof" [] (Just "") ["run", pkg]
+    empty <- Command.runToolchain "stdin-eof" [] (Just "") ["run", pkg]
     Command.checkObs empty [EExit 0, EContains "line=eof bytes=eof"]
-    oneLine <- Command.runVuna "stdin-eof" [] (Just "abc\n") ["run", pkg]
+    oneLine <- Command.runToolchain "stdin-eof" [] (Just "abc\n") ["run", pkg]
     Command.checkObs oneLine [EExit 0, EContains "line=val bytes=eof"]
 
 -- | 内部：e2e 元数据。

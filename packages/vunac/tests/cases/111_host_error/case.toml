@@ -17,7 +17,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c '\"$VUNA\" run \"$TMPDIR/h111\" -- 2>&1'"]
+exec = ["sh", "-c", "sh -c '\"$VUNAC\" run \"$TMPDIR/h111\" -- 2>&1'"]
 merge = true
 timeout = 300
 exit = 1
@@ -31,7 +31,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c '\"$VUNA\" run \"$TMPDIR/h111\" -- 2>&1'"]
+exec = ["sh", "-c", "sh -c '\"$VUNAC\" run \"$TMPDIR/h111\" -- 2>&1'"]
 merge = true
 timeout = 300
 exit = 1
@@ -44,7 +44,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c '\"$VUNA\" run \"$TMPDIR/h111\" -- 2>&1'"]
+exec = ["sh", "-c", "sh -c '\"$VUNAC\" run \"$TMPDIR/h111\" -- 2>&1'"]
 merge = true
 timeout = 300
 exit = 0

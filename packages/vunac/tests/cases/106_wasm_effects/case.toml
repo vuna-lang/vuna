@@ -12,7 +12,7 @@ fixture = "fixture"
 timeout = 300
 
 [[observe]]
-exec = ["$VUNA", "pack", "--target", "wasm", "--out", "$TMPDIR/twice", "$WORK/efftwice"]
+exec = ["$VUNAC", "pack", "--target", "wasm", "--out", "$TMPDIR/twice", "$WORK/efftwice"]
 merge = true
 exit = 0
 
@@ -23,7 +23,7 @@ exit = 2
 out-equals = "vuna: runtime error: continuation already resumed"
 
 [[observe]]
-exec = ["$VUNA", "pack", "--target", "wasm", "--out", "$TMPDIR/depth", "$WORK/effdepth"]
+exec = ["$VUNAC", "pack", "--target", "wasm", "--out", "$TMPDIR/depth", "$WORK/effdepth"]
 merge = true
 exit = 0
 

@@ -12,17 +12,17 @@ fixture = "fixture"
 timeout = 300
 
 [[observe]]
-exec = ["$VUNA", "pack", "--target", "native", "--out", "$TMPDIR/out", "$WORK"]
+exec = ["$VUNAC", "pack", "--target", "native", "--out", "$TMPDIR/out", "$WORK"]
 merge = true
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "compile", "$WORK/app/Main.vuna", "$TMPDIR/a", "--target", "native"]
+exec = ["$VUNAC", "compile", "$WORK/app/Main.vuna", "$TMPDIR/a", "--target", "native"]
 merge = true
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "compile", "$WORK/app/Main.vuna", "$TMPDIR/b", "--target", "native"]
+exec = ["$VUNAC", "compile", "$WORK/app/Main.vuna", "$TMPDIR/b", "--target", "native"]
 merge = true
 exit = 0
 

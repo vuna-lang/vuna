@@ -11,7 +11,7 @@ fixture = "fixture"
 timeout = 300
 
 [[observe]]
-exec = ["$VUNA", "check", "$WORK"]
+exec = ["$VUNAC", "check", "$WORK"]
 merge = true
 exit = 1
 out-contains = ["unbound variable B"]

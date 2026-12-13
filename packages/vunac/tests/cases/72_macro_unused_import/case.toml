@@ -17,7 +17,7 @@ merge = true
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "check", "-W", "--lib", "--app", "$WORK"]
+exec = ["$VUNAC", "check", "-W", "--lib", "--app", "$WORK"]
 merge = true
 exit = 0
 out-not-contains = ["lib/Macros.vuna"]
@@ -28,7 +28,7 @@ merge = true
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "check", "-W", "--lib", "--app", "$WORK"]
+exec = ["$VUNAC", "check", "-W", "--lib", "--app", "$WORK"]
 merge = true
 exit = 0
 out-contains = ["lib/Macros.vuna", "[UN_UnusedImport]"]

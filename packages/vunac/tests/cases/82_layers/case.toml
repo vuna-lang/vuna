@@ -18,60 +18,60 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "check", "$TMPDIR/lay/lay1"]
+exec = ["$VUNAC", "check", "$TMPDIR/lay/lay1"]
 merge = true
 timeout = 300
 exit = 1
 out-contains = ["LD_LayerViolation", "L.A.One", "L.B.Two"]
 
 [[observe]]
-exec = ["$VUNA", "check", "$TMPDIR/lay/lay2"]
+exec = ["$VUNAC", "check", "$TMPDIR/lay/lay2"]
 merge = true
 timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "check", "$TMPDIR/lay/lay3"]
+exec = ["$VUNAC", "check", "$TMPDIR/lay/lay3"]
 merge = true
 timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "check", "$TMPDIR/lay/lay7"]
+exec = ["$VUNAC", "check", "$TMPDIR/lay/lay7"]
 merge = true
 timeout = 300
 exit = 1
 out-contains = ["LD_LayerViolation"]
 
 [[observe]]
-exec = ["$VUNA", "fmt", "$TMPDIR/lay/lay1"]
+exec = ["$VUNAC", "fmt", "$TMPDIR/lay/lay1"]
 merge = true
 timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "check", "$TMPDIR/lay/lay4"]
+exec = ["$VUNAC", "check", "$TMPDIR/lay/lay4"]
 merge = true
 timeout = 300
 exit = 1
 out-contains = ["PKG_LayerKeyMustBeQuoted"]
 
 [[observe]]
-exec = ["$VUNA", "check", "$TMPDIR/lay/lay6"]
+exec = ["$VUNAC", "check", "$TMPDIR/lay/lay6"]
 merge = true
 timeout = 300
 exit = 1
 out-contains = ["PKG_LayerInvalidName"]
 
 [[observe]]
-exec = ["$VUNA", "check", "$TMPDIR/lay/lay5"]
+exec = ["$VUNAC", "check", "$TMPDIR/lay/lay5"]
 merge = true
 timeout = 300
 exit = 1
 out-contains = ["PKG_LayerCycle"]
 
 [[observe]]
-exec = ["$VUNA", "check", "$TMPDIR/lay/lay8"]
+exec = ["$VUNAC", "check", "$TMPDIR/lay/lay8"]
 merge = true
 timeout = 300
 exit = 1
@@ -84,7 +84,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "check", "$TMPDIR/lay/lay9"]
+exec = ["$VUNAC", "check", "$TMPDIR/lay/lay9"]
 merge = true
 timeout = 300
 exit = 0
@@ -96,7 +96,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "check", "$TMPDIR/lay/lay10"]
+exec = ["$VUNAC", "check", "$TMPDIR/lay/lay10"]
 merge = true
 timeout = 300
 exit = 1

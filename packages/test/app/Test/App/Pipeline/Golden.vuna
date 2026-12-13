@@ -165,7 +165,7 @@ runTarget env timeout caseName dir expected backend =
         buildTag
         dir
         timeout
-        (VEnv.withCaseEnv env dir False [] [env.envVuna, "pack", "--target", backend, "--out", out, dir])
+        (VEnv.withCaseEnv env dir False [] [env.envVunac, "pack", "--target", backend, "--out", out, dir])
     if build.procExit /= 0 then
       pure [TObserve.namedStage "build[${backend}]" (TObserve.observationOfMerged build) [TExpect.EExit 0]]
     else

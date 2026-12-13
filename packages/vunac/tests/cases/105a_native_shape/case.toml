@@ -12,7 +12,7 @@ fixture = "fixture"
 timeout = 300
 
 [[observe]]
-exec = ["$VUNA", "pack", "--target", "native", "--out", "$TMPDIR/out", "$WORK"]
+exec = ["$VUNAC", "pack", "--target", "native", "--out", "$TMPDIR/out", "$WORK"]
 merge = true
 exit = 0
 file-exists = ["$TMPDIR/out/Main.s", "$TMPDIR/out/runtime.s", "$TMPDIR/out/build.sh"]

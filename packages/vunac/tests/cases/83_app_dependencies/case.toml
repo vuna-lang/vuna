@@ -11,23 +11,23 @@ fixture = "fixture"
 timeout = 300
 
 [[observe]]
-exec = ["$VUNA", "check", "--app", "$WORK/root"]
+exec = ["$VUNAC", "check", "--app", "$WORK/root"]
 merge = true
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "check", "$WORK/root/tests/Smoke.vuna"]
+exec = ["$VUNAC", "check", "$WORK/root/tests/Smoke.vuna"]
 merge = true
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "check", "$WORK/root/lib/BadLib.vuna"]
+exec = ["$VUNAC", "check", "$WORK/root/lib/BadLib.vuna"]
 merge = true
 exit = 1
 out-contains = ["LD_ModuleNotFound"]
 
 [[observe]]
-exec = ["$VUNA", "check", "$WORK/user/lib/U.vuna"]
+exec = ["$VUNAC", "check", "$WORK/user/lib/U.vuna"]
 merge = true
 exit = 1
 out-contains = ["LD_ModuleNotFound"]

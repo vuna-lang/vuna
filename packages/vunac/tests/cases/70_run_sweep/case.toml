@@ -19,7 +19,7 @@ exec = ["sh", "-c", "child=$(cat \"$TMPDIR/sweep/child.pid\"); if kill -0 \"$chi
 merge = true
 timeout = 300
 [[observe]]
-exec = ["sh", "-c", "TMPDIR=\"$TMPDIR/sweep-base\" \"$VUNA\" test \"$TMPDIR/sweep/pkg\" 2>&1"]
+exec = ["sh", "-c", "TMPDIR=\"$TMPDIR/sweep-base\" \"$VUNAC\" test \"$TMPDIR/sweep/pkg\" 2>&1"]
 merge = true
 timeout = 300
 exit = 0
