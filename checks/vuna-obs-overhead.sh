@@ -31,7 +31,7 @@ OUT=$(CDPATH= cd -- "$OUT" && pwd)
 export VUNA_BASE="$PWD/packages/base"
 export VUNA_OBS_PKG="$PWD/packages/obs"
 export VUNA_PKG_STATE="$OUT/state"
-: "${VUNA:?VUNA 未设置}"
+: "${VUNAC:?VUNAC 未设置}"
 
 fail() {
   echo "vuna-obs-overhead: $*" >&2
@@ -40,11 +40,11 @@ fail() {
 
 # ---------------------------------------------------------------- 1) 关闭路径产物逐字节一致
 fixture=packages/vunac/tests/cases/codegen
-"$VUNA" pack --no-compile --out "$OUT/out-unset" "$fixture" >"$OUT/build-unset.out" 2>&1 || {
+"$VUNAC" pack --no-compile --out "$OUT/out-unset" "$fixture" >"$OUT/build-unset.out" 2>&1 || {
   cat "$OUT/build-unset.out" >&2
   fail "build (VUNA_OBS unset) failed"
 }
-VUNA_OBS=0 "$VUNA" pack --no-compile --out "$OUT/out-zero" "$fixture" >"$OUT/build-zero.out" 2>&1 || {
+VUNA_OBS=0 "$VUNAC" pack --no-compile --out "$OUT/out-zero" "$fixture" >"$OUT/build-zero.out" 2>&1 || {
   cat "$OUT/build-zero.out" >&2
   fail "build (VUNA_OBS=0) failed"
 }
@@ -71,7 +71,7 @@ main : Int
 main = obsSpan "app.work" "vuna.user" (\_ => 7)
 EOF
 
-"$VUNA" pack --out "$OUT/app-out" "$app" >"$OUT/build-app.out" 2>&1 || {
+"$VUNAC" pack --out "$OUT/app-out" "$app" >"$OUT/build-app.out" 2>&1 || {
   cat "$OUT/build-app.out" >&2
   fail "obs app build failed"
 }
@@ -127,7 +127,7 @@ grep -q 'jz .Lrt_obs_sp_call' "$OUT/obs-span.txt" || {
 
 # ---------------------------------------------------------------- 4) native 后端行为口径
 # 同一个 obs 应用再验行为：关闭不写 trace、打开必须产出可解析的 schema 行与 X 事件。
-"$VUNA" pack --target native --out "$OUT/app-native" "$app" >"$OUT/build-app-native.out" 2>&1 || {
+"$VUNAC" pack --target native --out "$OUT/app-native" "$app" >"$OUT/build-app-native.out" 2>&1 || {
   cat "$OUT/build-app-native.out" >&2
   fail "obs app native build failed"
 }

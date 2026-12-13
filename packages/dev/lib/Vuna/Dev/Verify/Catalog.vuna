@@ -95,7 +95,15 @@ export knownNeeds : List String
 knownNeeds =
   [
     "vuna",
+    "vunac",
     "vuna-dev",
+    "vuna-fmt",
+    "vuna-lint",
+    "vuna-test",
+    "vuna-toolchain",
+    "vuna-cost",
+    "vuna-lsp",
+    "vuna-repl",
     "builtin-artifact",
     "exec-path",
     "wasm-runner",
@@ -108,7 +116,15 @@ knownNeeds =
 -- | 能力名 → 环境变量名。
 export needEnvName : String -> String
 needEnvName "vuna" = "VUNA"
+needEnvName "vunac" = "VUNAC"
 needEnvName "vuna-dev" = "VUNA_DEV"
+needEnvName "vuna-fmt" = "VUNA_FMT"
+needEnvName "vuna-lint" = "VUNA_LINT"
+needEnvName "vuna-test" = "VUNA_TEST"
+needEnvName "vuna-toolchain" = "VUNA_TOOLCHAIN"
+needEnvName "vuna-cost" = "VUNA_COST"
+needEnvName "vuna-lsp" = "VUNA_LSP"
+needEnvName "vuna-repl" = "VUNA_REPL"
 needEnvName "builtin-artifact" = "VUNA_BUILTIN_ARTIFACT"
 needEnvName "exec-path" = "VUNA_EXEC_PATH"
 needEnvName "wasm-runner" = "VUNA_WASM_RUNNER"

@@ -12,7 +12,7 @@ SELF_TEST=0
 if [ "${2:-}" = "--self-test" ]; then
   SELF_TEST=1
 fi
-: "${VUNA:?VUNA 未设置}"
+: "${VUNA_COST:?VUNA_COST 未设置}"
 
 BASELINE=checks/data/cost-recompute-baseline.txt
 mkdir -p "$OUT"
@@ -25,7 +25,7 @@ fail() {
 [ -f "$BASELINE" ] || fail "missing baseline: $BASELINE"
 
 status=0
-"$VUNA" cost recompute --check "$BASELINE" . >"$OUT/recompute.txt" 2>&1 || status=$?
+"$VUNA_COST" cost recompute --check "$BASELINE" . >"$OUT/recompute.txt" 2>&1 || status=$?
 cat "$OUT/recompute.txt" >&2
 if [ "$status" -ne 0 ]; then
   fail "category 1 recompute regressed (see $OUT/recompute.txt)"
@@ -35,7 +35,7 @@ if [ "$SELF_TEST" = "1" ]; then
   tmp="$OUT/baseline-self-test.txt"
   cp "$BASELINE" "$tmp"
   printf 'Base.Data.List.__missing__\texact\tO(1)\tO(1)\t-\n' >>"$tmp"
-  if "$VUNA" cost recompute --check "$tmp" . >"$OUT/self-test.txt" 2>&1; then
+  if "$VUNA_COST" cost recompute --check "$tmp" . >"$OUT/self-test.txt" 2>&1; then
     fail "self-test: baseline-only missing key was not detected"
   fi
   echo "vuna-cost-recompute: self-test ok (missing key detected)" >>"$OUT/self-test.txt"

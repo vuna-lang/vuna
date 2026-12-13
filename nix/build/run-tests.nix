@@ -10,6 +10,8 @@
   pkgs,
   tools,
   vuna-cli,
+  vuna-test,
+  vuna-toolchain,
   vunaExecPath,
   vunac-native-seed,
   vuna-core-state,
@@ -44,7 +46,9 @@ pkgs.writeShellScriptBin "vuna-run-tests" ''
   export VUNA_BASE="$repo/packages/base"
   export VUNA_OBS_PKG="$repo/packages/obs"
   export VUNA="${vuna-cli}/bin/vuna"
+  export VUNAC="${vunac-native-seed}/bin/vunac-seed"
   export VUNA_DEV="${vuna-dev}/bin/vuna-dev"
+  export VUNA_TOOLCHAIN="${vuna-toolchain}/bin/vuna-toolchain"
   export VUNA_SEED="${vunac-native-seed}/bin/vunac-seed"
   export VUNA_WASM_RUNNER="''${VUNA_WASM_RUNNER:-$repo/wasm-host/run.mjs}"
   export VUNA_EXEC_PATH="${vunaExecPath}"
@@ -56,8 +60,8 @@ pkgs.writeShellScriptBin "vuna-run-tests" ''
   export VUNA_PKG_STATE="''${VUNA_PKG_STATE:-$HOME/.vuna/test-state}"
   mkdir -p "$VUNA_PKG_STATE"
   cd "$repo"
-  # 唯一测试入口：suite 与 unit 都由 `vuna test --all` 执行。
-  exec "${vuna-cli}/bin/vuna" test --all "$@"
+  # 唯一测试入口：suite 与 unit 都由 `vuna-test` 执行（不走产品 CLI 路由）。
+  exec "${vuna-test}/bin/vuna-test" --all "$@"
 ''
 // {
   meta = {

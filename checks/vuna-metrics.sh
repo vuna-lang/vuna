@@ -13,15 +13,12 @@ set -eu
 export LC_ALL=C
 
 OUT=${1:?usage: vuna-metrics.sh OUT}
-: "${VUNA:?VUNA 未设置}"
+: "${VUNAC:?VUNAC 未设置}"
 BASE=checks/data/vuna-metrics.sha
 fixture=packages/vunac/tests/cases/codegen
 
 export VUNA_BASE="$PWD/packages/base"
-if [ -z "${VUNA_EXEC_PATH:-}" ]; then
-  VUNA_EXEC_PATH=$(CDPATH= cd -- "$(dirname "$VUNA")" && pwd)
-  export VUNA_EXEC_PATH
-fi
+: "${VUNA_EXEC_PATH:?VUNA_EXEC_PATH 未设置（后端插件目录）}"
 mkdir -p "$OUT/state"
 export VUNA_PKG_STATE="$OUT/state"
 export VUNA_IFACE_WRITE=1
@@ -35,7 +32,7 @@ build() {
   target=$1
   out=$2
   log=$3
-  "$VUNA" pack --no-compile --target "$target" --out "$out" "$fixture" >"$log" 2>&1 || {
+  "$VUNAC" pack --no-compile --target "$target" --out "$out" "$fixture" >"$log" 2>&1 || {
     cat "$log" >&2
     fail "$target build failed"
   }

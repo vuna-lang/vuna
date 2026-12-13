@@ -15,7 +15,7 @@
 set -eu
 out=${1:?usage: compiler-growth-ctor.sh OUT}
 mkdir -p "$out"
-: "${VUNA:?VUNA 未设置}"
+: "${VUNAC:?VUNAC 未设置}"
 
 MAX_RATIO_MILLI=${VUNA_GROWTH_MAX_RATIO_MILLI:-3500}
 BASE=$PWD/packages/base
@@ -53,7 +53,7 @@ time_check() { # file -> ms (min of 2 independent cold runs)
   while [ "$k" -lt 2 ]; do
     cache=$(mktemp -d "$work/cache.XXXXXX")
     t0=$(date +%s%3N)
-    VUNA_PKG_STATE="$cache/store" TMPDIR="$cache" "$VUNA" check "$f" >/dev/null 2>&1 || {
+    VUNA_PKG_STATE="$cache/store" TMPDIR="$cache" "$VUNAC" check "$f" >/dev/null 2>&1 || {
       echo "compiler-growth-ctor: check failed for $f" >&2
       exit 1
     }

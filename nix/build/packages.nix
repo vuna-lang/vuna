@@ -574,6 +574,8 @@ let
       vuna-core-state
       ;
     vuna-cli = vuna-cli;
+    vuna-test = vuna-test;
+    vuna-toolchain = vuna-toolchain;
     vuna-dev = vuna-dev;
     vuna-native-ir = vuna-native-ir;
     vunaExecPath = automationExecPath;
@@ -689,6 +691,7 @@ let
       {
         nativeBuildInputs = [ vuna-cli ] ++ e2eTools ++ [ pkgs.playwright-driver.browsers-chromium ];
         VUNA = "${vuna-cli}/bin/vuna";
+        VUNAC = "${vunac-seed}/bin/vunac";
         VUNA_EXEC_PATH = "${automationExecPath}";
         VUNA_WASM_RUNNER = "${wasmHostSrc}/run.mjs";
         VUNA_PLAYWRIGHT = "${pkgs.playwright}";

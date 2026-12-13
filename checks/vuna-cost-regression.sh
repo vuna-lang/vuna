@@ -15,16 +15,13 @@ export LC_ALL=C
 
 OUT=${1:?usage: vuna-cost-regression.sh OUT [--write|--self-test]}
 MODE=${2:-}
-: "${VUNA:?VUNA 未设置}"
+: "${VUNA_COST:?VUNA_COST 未设置}"
 
 BASE=checks/data/vuna-cost-baseline.jsonl
 SCOPE="packages/base/lib packages/obs/lib"
 SELF=checks/fixtures/vuna-cost-regression
 
-if [ -z "${VUNA_EXEC_PATH:-}" ]; then
-  VUNA_EXEC_PATH=$(CDPATH= cd -- "$(dirname "$VUNA")" && pwd)
-  export VUNA_EXEC_PATH
-fi
+: "${VUNA_EXEC_PATH:?VUNA_EXEC_PATH 未设置（后端插件目录）}"
 
 mkdir -p "$OUT"
 
@@ -34,7 +31,7 @@ fail() {
 }
 
 analyze_to() {
-  "$VUNA" cost analyze --format jsonl $SCOPE > "$1"
+  "$VUNA_COST" cost analyze --format jsonl $SCOPE > "$1"
 }
 
 write_baseline() {
@@ -45,7 +42,7 @@ write_baseline() {
 
 check_real() {
   status=0
-  "$VUNA" cost check --baseline "$BASE" --format text $SCOPE > "$OUT/check.txt" 2>&1 || status=$?
+  "$VUNA_COST" cost check --baseline "$BASE" --format text $SCOPE > "$OUT/check.txt" 2>&1 || status=$?
   if [ "$status" -ne 0 ]; then
     cat "$OUT/check.txt" >&2
     fail "代价回归或基线漂移（更新基线用 --write，需与改动同提交）"
@@ -55,7 +52,7 @@ check_real() {
 check_fixture() {
   # $1 基线，$2 源码根，$3 期望退出码，$4 输出文件
   status=0
-  "$VUNA" cost check --baseline "$1" --format json "$2" > "$4" 2> "$4.err" || status=$?
+  "$VUNA_COST" cost check --baseline "$1" --format json "$2" > "$4" 2> "$4.err" || status=$?
   if [ "$status" -ne "$3" ]; then
     cat "$4.err" >&2
     fail "fixture $2: expected exit $3, got $status"
@@ -83,8 +80,8 @@ self_test() {
   jq -e '.findings | any(.kind == "COST_FUEL_CAP")' "$OUT/self/fuel.json" >/dev/null ||
     fail "fuel exhaustion was not reported as COST_FUEL_CAP"
 
-  "$VUNA" cost analyze --format jsonl "$SELF/good" > "$OUT/self/a.jsonl"
-  "$VUNA" cost analyze --format jsonl "$SELF/good" > "$OUT/self/b.jsonl"
+  "$VUNA_COST" cost analyze --format jsonl "$SELF/good" > "$OUT/self/a.jsonl"
+  "$VUNA_COST" cost analyze --format jsonl "$SELF/good" > "$OUT/self/b.jsonl"
   cmp -s "$OUT/self/a.jsonl" "$OUT/self/b.jsonl" ||
     fail "two analyses of the same tree are not byte-identical"
 

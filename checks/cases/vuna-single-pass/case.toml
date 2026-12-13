@@ -3,7 +3,7 @@ name = "vuna-single-pass"
 cost = "fast"
 tags = ["kind:static", "always"]
 weight = 30
-requires = ["vuna", "exec-path"]
+requires = ["vunac"]
 description = "带导出面的包一遍精化"
 
 [[observe]]

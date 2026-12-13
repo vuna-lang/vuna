@@ -4,13 +4,13 @@ cost = "fast"
 tags = ["kind:static", "always"]
 weight = 30
 timeout = 300
-requires = ["vuna", "exec-path"]
+requires = ["vuna-lint"]
 description = "workspace lint 零 finding（含 recommended 规则）"
 
 [input]
 root = "repo"
 
 [[observe]]
-exec = ["$VUNA", "lint", "--max-warnings", "0"]
+exec = ["$VUNA_LINT", "--max-warnings", "0"]
 merge = true
 exit = 0

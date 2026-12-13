@@ -25,7 +25,7 @@
 # 读数，两者相除是碎片读数（见 `mods=` 行）。
 set -eu
 out=${1:?usage: compiler-growth.sh OUT}
-: "${VUNA:?VUNA 未设置}"
+: "${VUNAC:?VUNAC 未设置}"
 
 MAX_RATIO_MILLI=${VUNA_GROWTH_MAX_RATIO_MILLI:-2500}
 MAX_HEAP_RATIO_MILLI=${VUNA_GROWTH_MAX_HEAP_RATIO_MILLI:-3000}
@@ -121,7 +121,7 @@ time_check() { # file
     t0=$(date +%s%3N)
     rc=0
     VUNA_PKG_STATE="$cache/store" TMPDIR="$cache" VUNA_NATIVE_GC_LOG=1 \
-      timeout "${VUNA_GROWTH_TIMEOUT:-120}" "$VUNA" check "$f" >"$cache/check.log" 2>"$cache/gc.log" || rc=$?
+      timeout "${VUNA_GROWTH_TIMEOUT:-120}" "$VUNAC" check "$f" >"$cache/check.log" 2>"$cache/gc.log" || rc=$?
     if [ "$rc" -ne 0 ]; then
       echo "compiler-growth: check failed for $f (rc=$rc, 超时上限 ${VUNA_GROWTH_TIMEOUT:-120}s)" >&2
       sed -n '1,20p' "$cache/check.log" >&2

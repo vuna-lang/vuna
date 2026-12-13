@@ -3,7 +3,7 @@ name = "vuna-diag"
 cost = "fast"
 tags = ["kind:static", "always"]
 weight = 30
-requires = ["vuna", "vuna-dev", "exec-path"]
+requires = ["vuna-dev"]
 description = "诊断码覆盖 / 位置 / 文案策略"
 
 [[observe]]

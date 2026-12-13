@@ -18,7 +18,7 @@ set -eu
 export LC_ALL=C
 
 OUT=${1:?usage: vuna-native-fiber-selftest.sh OUT}
-: "${VUNA:?VUNA 未设置}"
+: "${VUNAC:?VUNAC 未设置}"
 
 WORK="$OUT/work"
 mkdir -p "$WORK/app"
@@ -30,7 +30,7 @@ main = strLength (strFromInt 42)
 EOF
 
 PACK="$OUT/pack"
-if ! "$VUNA" pack --target native --out "$PACK" "$WORK" >"$OUT/pack.log" 2>&1; then
+if ! "$VUNAC" pack --target native --out "$PACK" "$WORK" >"$OUT/pack.log" 2>&1; then
   cat "$OUT/pack.log" >&2
   echo "native-fiber-selftest: 构建失败" >&2
   exit 1

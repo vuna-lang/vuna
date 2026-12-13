@@ -4,13 +4,13 @@ cost = "fast"
 tags = ["kind:static", "always"]
 weight = 20
 timeout = 60
-requires = ["vuna", "exec-path"]
+requires = ["vuna-fmt"]
 description = "全仓格式化一致"
 
 [input]
 root = "repo"
 
 [[observe]]
-exec = ["$VUNA", "fmt", "--check"]
+exec = ["$VUNA_FMT", "--check"]
 merge = true
 exit = 0
