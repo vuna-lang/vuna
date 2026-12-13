@@ -38,11 +38,11 @@ nix run .#vuna-run-tests -- --only <owner/family>   # 按 owner/family 跑原生
 
 | 你改了什么 | 至少跑 |
 | --- | --- |
-| `packages/cli/`（工具链）/ `docs`/`nix` | 相关 family + `vuna check --lib --app .` |
-| `packages/base/`（含效应 monad、`dbgShow`/`assert`） | `--only dt` / `dt_base` / `dt_err` + `vuna check --lib --app .` |
-| `packages/vunac*/`（语法 / 类型 / 精化 / 擦除 / 后端） | 相关 family + `vuna check --lib --app .`；合并前 `checks.seed-selfhost` |
-| codegen / 运行时 / `#line` / 观测 | 相关 family + `checks.vuna-obs-*` + `vuna check --lib --app .` |
-| CLI（`run`/`test`/REPL/LSP） | `--only cli/steps_native/14_cli` 这类具体 case（`42_repl` / `47_*` / `48_run_cmd` / `49_repl_debug` / `54_*` 同理）+ `vuna test packages/lsp --only lsp/` |
+| `packages/cli/`（工具链）/ `docs`/`nix` | 相关 family + `vunac check --lib --app .` |
+| `packages/base/`（含效应 monad、`dbgShow`/`assert`） | `--only dt` / `dt_base` / `dt_err` + `vunac check --lib --app .` |
+| `packages/vunac*/`（语法 / 类型 / 精化 / 擦除 / 后端） | 相关 family + `vunac check --lib --app .`；合并前 `checks.seed-selfhost` |
+| codegen / 运行时 / `#line` / 观测 | 相关 family + `checks.vuna-obs-*` + `vunac check --lib --app .` |
+| CLI（`run`/`test`/REPL/LSP） | `--only cli/steps_native/14_cli` 这类具体 case（`42_repl` / `47_*` / `48_run_cmd` / `49_repl_debug` / `54_*` 同理）+ `vuna-test packages/lsp --only lsp/` |
 
 ## 硬门禁（改到相关面时必须确认）
 
@@ -52,10 +52,10 @@ nix run .#vuna-run-tests -- --only <owner/family>   # 按 owner/family 跑原生
   `seed-ocaml/` 与 `seed-native/`。
 - **隐藏效果守卫**：`sh checks/lib/eff-boundary.sh`（基线 `checks/data/eff-boundary.allowlist` 为空，
   只允许减少、不允许新增）；编译器/工具链不得用 `runPure` 在纯签名里隐藏 Eff 执行。
-- **格式化**：`vuna fmt --check <PATH>`；省略 PATH 时扫 workspace 各包 `lib/app/test`
+- **格式化**：`vuna-fmt --check <PATH>`；省略 PATH 时扫 workspace 各包 `lib/app/test`
   （`tests/cases/` 夹具跳过）。
 - **包方向**：包间依赖由各包 `vuna.toml` 的 `[dependencies]`、包内方向由 `[layers]` 声明，loader 在
-  `vuna check --lib --app .` 时强制（越层报 `LD_LayerViolation`）；`checks.ir-boundary` 只留正向断言
+  `vunac check --lib --app .` 时强制（越层报 `LD_LayerViolation`）；`checks.ir-boundary` 只留正向断言
   与 IR 形状断言。
 - **TCB 边界**：`seed-native/` 只含 compiler 包入口闭包；工具链（整个 `packages/cli/`）不进 seed，
   黑名单见 `nix/seed/forbidden.txt`。
@@ -72,11 +72,11 @@ nix run .#vuna-run-tests -- --only <owner/family>   # 按 owner/family 跑原生
 ## CI 口径（PR）
 
 ```console
-nix develop .#check -c vuna test --profile pr --changed origin/main                   # 快速检查：fmt + lint + 自检
+nix develop .#check -c vuna-test --profile pr --changed origin/main               # 快速检查：fmt + lint + 自检
 nix run .#vuna-dev -- verify plan --profile pr --changed origin/main  # 预览本 PR 会选的增量检查
 nix run .#vuna-dev -- verify plan --profile pr --changed origin/main | sed 's/^check://' | xargs nix develop .#check -c vuna-dev verify run
-nix develop .#check-native -c vuna test --profile nightly                 # 完整便宜门禁（静态 / 诊断 / 增长 / seed-selfhost）
-nix develop .#check -c vuna test --profile nightly                # ocaml suite（fast + integration + e2e）
+nix develop .#check-native -c vuna-test --profile nightly             # 完整便宜门禁（静态 / 诊断 / 增长 / seed-selfhost）
+nix develop .#check -c vuna-test --profile nightly            # ocaml suite（fast + integration + e2e）
 nix run .#vuna-run-tests             # 全量 suite（本地 runner）
 nix run .#vuna-dev -- verify list    # 查看登记与分组
 ```

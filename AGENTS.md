@@ -41,26 +41,33 @@ vuna 写成；性能的度量方式与读数位置见 [performance.md](docs/refe
 | 文档 / 流程 | `docs/reference/`、`.agents/` | 源码 |
 | 测试语料 | `packages/<pkg>/tests/cases`（`rg --no-ignore`） | 其他包 |
 
-## 编译器选取规则
+## 命令选取规则
 
-1. **默认**用 `nix run .#vuna -- <subcommand>`：按当前 worktree 的源码构建（store 缓存命中时很快），
-   永远对应你手里的代码；
-2. `./result/bin/vuna` 只在刚跑过 `nix build .#vuna --out-link result` 之后用；`result` 是共享
-   out-link，可能指向别的产物或旧二进制，需要固定二进制时先显式重建；
-3. 远端稳定版（`nix registry list` 的别名）：`nix run vuna -- <subcommand>`；
-4. 测试：`nix run .#vuna-run-tests`（`nix/build/run-tests.nix`；`--list` / `--only <owner/family>` 过滤，
-   无参数等价 `vuna test --all`；`--jobs auto` 用全部可用核）；
+1. **门禁与本地循环用原始二进制**（`nix develop .#check` 注入 `VUNA_*` 环境）：
+   `vunac`（check / build / compile / pack）、`vuna-fmt`、`vuna-lint`、`vuna-test`、
+   `vuna-toolchain`（doc / run / deps / search / inspect）、`vuna-cost`、`vuna-lsp`、
+   `vuna-repl`、`vuna-dev`（obs / errors / ir / map）。单命令插件可省略命令名：
+   `vuna-fmt --check .` ≡ `vuna-fmt fmt --check .`。
+2. **产品面 `vuna` 只用于产品行为**：安装布局、CLI 路由 / 插件发现、产品面测试
+   （`packages/cli/tests`、`checks/toolchain-native.sh` 的组装冒烟、e2e）。不写进门禁脚本与
+   本地循环。
+3. `./result/bin/vuna` 只在刚跑过 `nix build .#vuna --out-link result` 之后用；`result` 是共享
+   out-link，可能指向别的产物或旧二进制，需要固定二进制时先显式重建；远端稳定版用
+   `nix run vuna -- <subcommand>`。
+4. 测试：`nix run .#vuna-run-tests`（= `vuna-test --all`；`--list` / `--only <owner/family>` 过滤，
+   `--jobs auto` 用全部可用核）。
 5. 改**工具链 / 插件**（`packages/{cli,toolchain,dev,target-*}`）时有两种循环：`nix build .#vuna`
    已按插件拆分派生（只重建改动的插件 + 安装拷贝）；要绕开 Nix、直接用宿主对象库时用
    `nix/tools/dev-loop.sh`。口径与读数见 [tooling.md §0](docs/reference/tooling/index.md)。
 
 `vunac-seed`（stage 0）来自 `nix build .#vunac-native-seed`，stage 1 是
 `nix build .#vunac-native`；需要同目录带后端插件时用 `vunac-native-with-<backend>`。
-测试只需要 `cc`（`nix develop` 提供）。
+`cc` 由 `nix develop .#check` 提供（`default` shell 不注入任何工具或变量）。
 
 Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户的完整安装）：构建 Vuna 代码用
-`vunac-native*`，跑 CLI 命令用 `vuna-cli` + `VUNA_EXEC_PATH`（组合见
-`nix/build/packages.nix` 的 `automationPlugins`）。
+`vunac-native*`，门禁直接调各插件二进制（`VUNA_*` 由 devShell 注入）；`VUNA_EXEC_PATH` 只给
+后端插件（`vuna-target-*`）与产品面路由使用（组合见 `nix/build/packages.nix` 的
+`automationPlugins`）。
 
 ## 硬不变量（改坏了必须自己发现）
 
@@ -125,7 +132,8 @@ Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户�
   `nix build .#vunac-native --out-link result-compiler` 固定二进制），且独立成
   `chore(seed): ...` 提交；含 seed 的 PR 加 `seed` 标签并优先合并
   （[workflow.md](.agents/rules/workflow.md)）。
-- **改完代码跑 `nix run .#vuna -- fmt <改动的文件/目录>`**；验证按改动面选，别为自测跑全量
+- **改完代码跑 `nix develop .#check -c vuna-fmt <改动的文件/目录>`**（或 `nix run .#vuna-fmt -- …`）；
+  验证按改动面选，别为自测跑全量
   `nix build` / `checks` 门禁（[verification.md](.agents/rules/verification.md)）。
 - **改 `packages/vunac/` 后先验证「旧种子能编译新源码」**（`nix build .#vunac-native-seed` 或 CI 的
   `checks.seed-native-selfhost`）；要用的新语法先以旧语法落地 → rotate → 再用新语法
@@ -153,9 +161,9 @@ Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户�
 ## 高频命令
 
 ```console
-nix run .#vuna -- check --lib --app .                 # 包级类型检查（自检）；check <pkg> 只查该包闭包
-nix run .#vuna -- fmt <改动的文件/目录>     # 格式化；--check 只检查
-nix run .#vuna -- run <pkg> -- ARGS...    # 增量 build + 执行入口（透传参数/退出码）
+nix develop .#check -c vunac check --lib --app .   # 包级类型检查（自检）；check <pkg> 只查该包闭包
+nix develop .#check -c vuna-fmt <改动文件/目录>    # 格式化；--check 只检查
+nix develop .#check -c vuna-toolchain run <pkg> -- ARGS... # 增量 build + 执行入口（透传参数/退出码）
 nix/tools/dev-loop.sh -p toolchain -- fmt --check . # 树内增量循环（改工具/插件；tooling.md §0）
 nix run .#vuna-run-tests -- --only <owner/family> # 按 owner/family 跑 suite（--list 看 id；用 ~/.vuna/test-state）
 nix run .#vuna-run-tests -- --area compiler-frontend --cost fast # 只跑一个 area 影响面（PR 切片同口径）
@@ -163,13 +171,13 @@ nix run .#vuna-run-tests -- --backend wasm # 后端矩阵：只跑 matrix 允许
 nix build .#vuna --out-link result        # 产品捆绑包（面向用户）；需要固定二进制时才构建
 nix build .#vunac-native --out-link result-compiler  # 构建用编译器
 sh nix/seed/rotate-native.sh ./result-compiler/bin/vunac  # 改 seed 闭包时轮换 native seed（上面那条先跑过）
-nix run .#vuna -- deps prune --dry-run      # 只报项目内未引用的包对象（不带 --dry-run 才真删）
+nix develop .#check -c vuna-toolchain deps prune --dry-run # 只报项目内未引用的包对象（不带 --dry-run 才真删）
                                           # 另有 deps clean 清整族；编译器包状态在 <pkg>/.vuna
-nix develop .#check -c vuna test --profile pr --changed origin/main  # push / PR 的最小门禁（fmt + lint + 自检）
-nix develop .#check-native -c vuna test --profile nightly  # 本地完整便宜门禁（含 native 自举）
+nix develop .#check -c vuna-test --profile pr --changed origin/main  # push / PR 的最小门禁（fmt + lint + 自检）
+nix develop .#check-native -c vuna-test --profile nightly  # 本地完整便宜门禁（含 native 自举）
 nix run .#vuna-dev -- verify list         # 门禁登记：名字 / kind / cost
 nix develop .#check -c vuna-dev verify validate        # 登记表 ↔ 脚本 ↔ 能力名一致性
-git config core.hooksPath .githooks       # 启用 pre-commit / pre-push（devShell/direnv 自动设置）
+git config core.hooksPath .githooks       # 启用 pre-commit / pre-push（一次性；default shell 不再自动设）
 git switch -c <type>/<slug> origin/main   # 从 main 切分支（副 worktree 内）
 gh issue list --search 'status:todo'       # 可开工 issue；流程见技能 vuna-issue
 scripts/github/pr.sh open --body-file <file> [--issue N | --no-issue]
@@ -180,11 +188,11 @@ scripts/github/merge-queue.sh sweep            # 给已 arm 且 CLEAN 的 PR 补
 gh pr merge <n> --rebase                  # 仅 break-glass
 git pull --ff-only                        # 主仓同步
 scripts/github/github-branch-protection.sh     # 应用 main 的 ruleset（幂等；见技能 vuna-pr）
-nix run .#vuna -- map find <Module.name> # 定位符号；另有 map impact / api
+nix run .#vuna-dev -- map find <Module.name> # 定位符号；另有 map impact / api
 ```
 
-全部命令与 flag 以 `nix run .#vuna -- help` 为准；完整清单见
-[README.md](README.md) 的「工具与自举链」、[tooling.md](docs/reference/tooling/index.md)、
+产品 CLI 的 flag 以 `nix run .#vuna -- help` 为准；编译器 flag 以 `vunac` 的用法文本为准。
+完整清单见 [README.md](README.md) 的「工具与自举链」、[tooling.md](docs/reference/tooling/index.md)、
 [packages.md](docs/reference/tooling/packages.md)。编译后端用 `compile/build --target native|wasm`。
 
 ## 目录速览

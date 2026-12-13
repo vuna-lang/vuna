@@ -32,11 +32,11 @@
 - **Nix 侧**：每个插件一个派生，库包各自一个派生并接成 store 链；插件按 manifest 的直接
   依赖取库 store，所以 `nix build .#vuna` 只重建改动的插件与安装拷贝。
 - **树内**：`nix/tools/dev-loop.sh` 不经 Nix，直接用宿主对象库。它用当前工作树源码构建出的
-  stage 1 编译器增量构建指定包，再组装 `VUNA_BASE` / `VUNA_EXEC_PATH`（以及
-  `VUNA_WASM_RUNNER`）把命令交给 `packages/cli/.output/bin/vuna`：
+  stage 1 编译器增量构建指定包，再按命令 exec 对应的插件二进制（编译器命令直接 exec
+  编译器），并组装 `VUNA_BASE` / `VUNAC` / `VUNA_EXEC_PATH`（以及 `VUNA_WASM_RUNNER`）：
 
   ```console
-  $ nix/tools/dev-loop.sh -p toolchain -- fmt --check packages/toolchain
+  $ nix/tools/dev-loop.sh -p fmt -- --check packages/fmt
   $ nix/tools/dev-loop.sh -p wasm -- compile bench/programs/t1/arith/arith.vuna /tmp/out --target wasm
   $ nix/tools/dev-loop.sh -p compiler -- version      # 构建工作树编译器（不切换默认编译器）
   $ nix/tools/dev-loop.sh --all -- version

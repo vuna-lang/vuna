@@ -27,7 +27,7 @@
 
 - 模块清单与签名：`vuna-dev map` / `vuna-dev api`；
 - 命令与 flag：`vuna help` / `vuna help <command>`；
-- 测试清单：`vuna test --all --list`；
+- 测试清单：`vuna-test --all --list`；
 - 错误码：`vuna-dev errors gen`；
 - 基准读数：`bench/baselines/*.json` 与 CI artifact；
 - 包成员：`vuna.toml` 的 `[workspace].members`。
@@ -56,7 +56,7 @@
 ## 生成物：不读、不手改
 
 - `seed-native/`：信任锚点，只能经 `nix/seed/rotate-native.sh` 轮换；改 seed 闭包时轮换它；
-- `docs/api.html`、`docs/.generated/errors.md`：由 `vuna doc` / `vuna-dev errors gen` 生成；
+- `docs/api.html`、`docs/.generated/errors.md`：由 `vuna-toolchain doc` / `vuna-dev errors gen` 生成；
 - `result`、`.output`、`_scratch/`、`.local/`：本地产物，已 gitignore。
 
 `docs/api.html` 是发布产物，不是探索工具；查接口用 `vuna-dev api <Module>`。

@@ -36,10 +36,10 @@ git config core.hooksPath .githooks       # devShell / direnv 会自动设置
 ## 2. 开发与本地验证
 
 ```console
-nix run .#vuna -- check --lib --app .
-nix run .#vuna -- fmt <改动的文件/目录>
+nix develop .#check -c vunac check --lib --app .
+nix develop .#check -c vuna-fmt <改动的文件/目录>
 nix run .#vuna-run-tests -- --only <owner/family>
-nix develop .#check -c vuna test --profile pr --changed origin/main
+nix develop .#check -c vuna-test --profile pr --changed origin/main
 ```
 
 按改动面选测试，矩阵见 [`docs/architecture.md`](../../architecture.md) 的「改一处 → 跑什么」与
@@ -55,7 +55,7 @@ nix develop .#check -c vuna test --profile pr --changed origin/main
 git fetch origin
 git rebase origin/main
 git rebase -i origin/main
-nix develop .#check -c vuna test --profile pr --changed origin/main
+nix develop .#check -c vuna-test --profile pr --changed origin/main
 ```
 
 - 用 squash / fixup 合并 WIP，reword 写清意图，按逻辑重排；分支里不允许残留
@@ -102,7 +102,7 @@ scripts/github/pr.sh open --body-file <file> [--issue N | --no-issue]
 `main` / `nightly` profile。
 
 ```console
-nix develop .#check -c vuna test --profile pr --plan --changed origin/main   # 预览本 PR 会跑哪些检查
+nix develop .#check -c vuna-test --profile pr --plan --changed origin/main   # 预览本 PR 会跑哪些检查
 gh pr checks <n>                                          # PR 自己的检查
 scripts/github/pr.sh wait <n>                             # 守候到合并或失败
 scripts/github/merge-queue.sh status                      # 队列位置 / 状态 / ETA
@@ -110,7 +110,7 @@ scripts/github/merge-queue.sh status                      # 队列位置 / 状�
 
 需要强制整组时再加 `main` / `nightly` profile，并用 `gh workflow run verify.yml --ref <branch>`
 重跑。`backends` / `native` 不进 PR 门禁，只在定时 / 手动跑；改后端时本地先跑
-`nix develop .#check -c vuna test --profile pr --check vuna-tests-wasm --check vuna-tests-native` / `nix develop .#check-native -c vuna test --profile pr --check vuna-native-conformance`，
+`nix develop .#check -c vuna-test --profile pr --check vuna-tests-wasm --check vuna-tests-native` / `nix develop .#check-native -c vuna-test --profile pr --check vuna-native-conformance`，
 并在 PR 描述里写清跑过哪些。分组与清单见
 [`testing-gates.md`](../tooling/testing-gates.md)，选择规则见 [`github.md`](github.md)。
 
@@ -206,7 +206,7 @@ up-to-date；`--no-merge-queue` 回滚到 strict + 无队列。ruleset 没有 by
 - 直推 `main` / `master`，或对 `main` 执行 force push。
 - 在 PR 合并前把提交 cherry-pick 回本地 `main`。
 - 用主仓的编译器验证副 worktree 的源码：版本不匹配，会静默跑旧编译器。副 worktree 里用
-  `nix run .#vuna --`。
+  `nix develop .#check -c vunac` / `vuna-fmt` / `vuna-test` 这些原始二进制。
 - 把「这次没超时 / CI 绿了」当成验证完成；本地能跑的检查先跑，跑不了要明说。
 - 为了过 CI 手改 `seed-native/` / `seed-native/` 或其中的生成文件。
 - 在提交信息 / PR 标题里写「update」「fix bug」这类无法回溯意图的描述。
