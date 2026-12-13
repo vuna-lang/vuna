@@ -27,6 +27,8 @@ export data LangItem(..) : Type where
   LiEffSigFnName : LangItem
   LiEffHandleWithName : LangItem
   LiEffHandleWithAtName : LangItem
+  LiEffHandleWithLabelName : LangItem
+  LiEffHandleWithAtLabelName : LangItem
   LiEffWeakenName : LangItem
   LiEffRaiseName : LangItem
   LiEffRunName : LangItem
@@ -109,6 +111,8 @@ langItemText LiEffPerformCoreName = "Base.Effect.Core.performCore"
 langItemText LiEffSigFnName = "Base.Effect.Core.sigFn"
 langItemText LiEffHandleWithName = "Base.Effect.Core.handleWith"
 langItemText LiEffHandleWithAtName = "Base.Effect.Core.handleWithAt"
+langItemText LiEffHandleWithLabelName = "Base.Effect.Core.handleWithLabel"
+langItemText LiEffHandleWithAtLabelName = "Base.Effect.Core.handleWithAtLabel"
 langItemText LiEffWeakenName = "Core.weaken"
 langItemText LiEffRaiseName = "Core.raise"
 langItemText LiEffRunName = "Core.runPure"

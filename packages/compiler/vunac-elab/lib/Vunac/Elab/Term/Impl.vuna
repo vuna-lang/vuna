@@ -1866,8 +1866,11 @@ expandRowListLitGo nilName consName (e :: rest) sp =
 rowConsArgs : Expr -> Expr -> Span -> List Expr
 rowConsArgs e t sp = [rowConsEntry e sp, t]
 
+-- | 行条目：裸标签暂时包成 `Named "default"`（种子仍按命名实例派发）；
+-- 显式写的 `Named n f` / `EffLabel f` 不再包一层。
 rowConsEntry : Expr -> Span -> Expr
 rowConsEntry (e@(EApp (EVar n _) [_, _] _)) sp = if n == effNamedName then e else wrapRowEntry e sp
+rowConsEntry (e@(EApp (EVar n _) [_] _)) sp = if n == effLabelName then e else wrapRowEntry e sp
 rowConsEntry e sp = wrapRowEntry e sp
 
 wrapRowEntry : Expr -> Span -> Expr

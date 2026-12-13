@@ -16,7 +16,7 @@
 -- 它不是类型族，由编译器按标签类型的值结构相等归约。
 module Base.Effect.Core where
 
-export import Core (Eff(..), Row(..), Named(..), Member(..), rowRem, rowAppend, effPrim, effUnit, weaken, runThunk, runPure, runEff, joinEff, joinEffNilOuter, joinEffNilInner, dropEffHead, weakenRow, raise, raiseTo)
+export import Core (Eff(..), Row(..), Named(..), EffLabel(..), Member(..), rowRem, rowAppend, effPrim, effUnit, weaken, runThunk, runPure, runEff, joinEff, joinEffNilOuter, joinEffNilInner, dropEffHead, weakenRow, raise, raiseTo)
 import Base.Class.Monad
 import Base.Container.HashMap as HashMap
 import Base.Data.Bool
@@ -170,6 +170,40 @@ handleWithAt n key sig comp ret opH =
 export handleWithAtId : (n : String) -> (key : String) -> (nId : Int) -> (keyId : Int) -> (0 sig : EffSig) -> {er : Row} -> {a : Type} -> {b : Type} -> Eff (Named n (sigOf sig) :: er) a -> (a -> b) -> ((i : Type) -> (o : sigOf sig i) -> (resIdx i o -> b) -> b) -> Eff er b
 handleWithAtId n key nId keyId sig comp ret opH =
   handleCoreAtId (Named n (sigOf sig)) key n keyId nId ret opH comp
+
+-- | 无实例名的 `handleWith`：被处理条目是 `EffLabel (sigOf sig)`。
+export handleWithLabel : (key : String) -> (0 sig : EffSig) -> {r : Row} -> {a : Type} -> {b : Type} -> Eff r a -> {w : Member (EffLabel (sigOf sig)) r} -> (a -> b) -> ((i : Type) -> (o : sigOf sig i) -> (resIdx i o -> b) -> b) -> Eff (rowRem (EffLabel (sigOf sig)) r) b
+handleWithLabel key sig comp ret opH = handleWithLabelId key (effectId key) sig comp ret opH
+
+-- | 派发 id 版 `handleWithLabel`。
+export handleWithLabelId : (key : String) -> (keyId : Int) -> (0 sig : EffSig) -> {r : Row} -> {a : Type} -> {b : Type} -> Eff r a -> {w : Member (EffLabel (sigOf sig)) r} -> (a -> b) -> ((i : Type) -> (o : sigOf sig i) -> (resIdx i o -> b) -> b) -> Eff (rowRem (EffLabel (sigOf sig)) r) b
+handleWithLabelId key keyId sig comp ret opH =
+  handleCoreId
+    (EffLabel (sigOf sig))
+    key
+    defaultInstance
+    keyId
+    (effectId defaultInstance)
+    ret
+    opH
+    comp
+
+-- | 无实例名的行首 `handle`：`comp : Eff (EffLabel (sigOf sig) :: er) a`。
+export handleWithAtLabel : (key : String) -> (0 sig : EffSig) -> {er : Row} -> {a : Type} -> {b : Type} -> Eff (EffLabel (sigOf sig) :: er) a -> (a -> b) -> ((i : Type) -> (o : sigOf sig i) -> (resIdx i o -> b) -> b) -> Eff er b
+handleWithAtLabel key sig comp ret opH = handleWithAtLabelId key (effectId key) sig comp ret opH
+
+-- | 派发 id 版 `handleWithAtLabel`。
+export handleWithAtLabelId : (key : String) -> (keyId : Int) -> (0 sig : EffSig) -> {er : Row} -> {a : Type} -> {b : Type} -> Eff (EffLabel (sigOf sig) :: er) a -> (a -> b) -> ((i : Type) -> (o : sigOf sig i) -> (resIdx i o -> b) -> b) -> Eff er b
+handleWithAtLabelId key keyId sig comp ret opH =
+  handleCoreAtId
+    (EffLabel (sigOf sig))
+    key
+    defaultInstance
+    keyId
+    (effectId defaultInstance)
+    ret
+    opH
+    comp
 
 -- ---------------------------------------------------------------
 -- 通用 bracket
