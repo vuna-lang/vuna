@@ -11,7 +11,8 @@
 --
 -- 计数（`ph:"C"`）按 name 汇总 `args.value` 的求和与末值，并记出现次数。采样（`ph:"i"` 的
 -- `vuna.sample.cpu` / `vuna.sample.mem`）的栈是叶在前，热点键是栈首帧（`name@file:line`）；
--- 每个种类取 top 20（`count` 降序、帧名升序）。数字一律整数微秒：不引入 `Float`，格式化
+-- 每个种类取 top 20（`count` 降序、帧名升序），并附 `kept` / `seen` 与保留样本的捕获窗口
+-- （样本环只保留最后 N 条，`ts` 是捕获时刻）。数字一律整数微秒：不引入 `Float`，格式化
 -- 确定、跨机器逐字节一致；`wallUs` = 最晚结束 − 最早开始（结束 = `ts + dur`，非 span 事件取
 -- `ts`，无事件 = 0）。
 --
@@ -70,6 +71,14 @@ export record SampleTable(..) where
   sampleTableKind : String
   -- | 热点条目（按命中次数降序、帧名升序，最多 20 条）。
   sampleTableEntries : List SampleEntry
+  -- | trace 里实际保留的样本数（≤ 环槽数）。
+  sampleTableKept : Int
+  -- | 抽样前的样本总数（同一进程的 `vuna.counter.sample.*`）。
+  sampleTableSeen : Int
+  -- | 保留样本里最早的捕获时刻（epoch 微秒；无样本 = 0）。
+  sampleTableFirstTs : Int
+  -- | 保留样本里最晚的捕获时刻（epoch 微秒；无样本 = 0）。
+  sampleTableLastTs : Int
 
 -- | 一份完整摘要（`--json` 与 baseline 差值的共同输入）。
 export record ObsSummary(..) where
@@ -350,10 +359,49 @@ counterLt a b = a.counterName <= b.counterName
 -- ---------------------------------------------------------------
 -- 采样热点
 -- ---------------------------------------------------------------
--- | 内部：`cpu` / `mem` 两张热点表（无采样时条目为空）。
+-- | 内部：`cpu` / `mem` 两张热点表（无采样时条目为空）。保留数 / 总数 / 覆盖窗口
+--   来自采样事件与同一进程的 `vuna.counter.sample.*`：环只保留最后 N 条，样本的
+--   `ts` 是捕获时刻，所以窗口就是保留样本的时间范围。
 sampleTablesOf : List (Int, ObsEvent) -> List SampleTable
-sampleTablesOf evs =
-  [SampleTable "cpu" (hotEntries "cpu" evs), SampleTable "mem" (hotEntries "mem" evs)]
+sampleTablesOf evs = [sampleTableOf "cpu" evs, sampleTableOf "mem" evs]
+
+-- | 内部：一个种类的热点表 + 覆盖读数。
+sampleTableOf : String -> List (Int, ObsEvent) -> SampleTable
+sampleTableOf kind evs =
+  let
+    rows = filterSamples kind evs
+    tss = filterMapEvents eventTs rows
+  in SampleTable
+    kind
+    (hotEntries kind evs)
+    (length rows)
+    (sampleSeenOf kind evs)
+    (firstOf tss)
+    (lastOf tss)
+
+-- | 内部：某类采样事件的最后一个 `vuna.counter.sample.<kind>` 值（没有 = 0）。
+sampleSeenOf : String -> List (Int, ObsEvent) -> Int
+sampleSeenOf kind evs = foldl (sampleSeenStep kind) 0 evs
+
+-- | 内部：`sampleSeenOf` 的一步。
+sampleSeenStep : String -> Int -> (Int, ObsEvent) -> Int
+sampleSeenStep kind acc (_, ev) =
+  if eventName ev == "vuna.counter.sample.${kind}" then
+    case eventValue ev of
+      Just v => v
+      Nothing => acc
+  else
+    acc
+
+-- | 内部：列表最小值（空表 = 0）。
+firstOf : List Int -> Int
+firstOf [] = 0
+firstOf (x :: rest) = foldl min x rest
+
+-- | 内部：列表最大值（空表 = 0）。
+lastOf : List Int -> Int
+lastOf [] = 0
+lastOf (x :: rest) = foldl max x rest
 
 -- | 内部：某个种类取 top 20 热点（命中次数降序、帧名升序）。
 hotEntries : String -> List (Int, ObsEvent) -> List SampleEntry
@@ -520,10 +568,16 @@ sampleEntryLine e = "${padRight 7 (strFromInt e.sampleEntryCount)}  ${e.sampleEn
 -- | 内部：一个种类的热点小节（标题 + 每行；无条目时显示 `(none)`）。
 sampleTableLines : SampleTable -> List String
 sampleTableLines t =
-  if length t.sampleTableEntries == 0 then
-    ["samples:${t.sampleTableKind}  (none)"]
+  let
+    header =
+      if t.sampleTableKept == 0 then
+        "samples:${t.sampleTableKind}  (none)"
+      else
+        "samples:${t.sampleTableKind}  kept=${strFromInt t.sampleTableKept} / seen=${strFromInt t.sampleTableSeen}  window=${strFromInt t.sampleTableFirstTs}..${strFromInt t.sampleTableLastTs}  (ring: last ${strFromInt t.sampleTableKept})"
+  in if length t.sampleTableEntries == 0 then
+    [header]
   else
-    "samples:${t.sampleTableKind}" :: map sampleEntryLine t.sampleTableEntries
+    header :: map sampleEntryLine t.sampleTableEntries
 
 -- | baseline 差值表（`+` / `-` 前缀，百分比取整）。
 export renderDeltaTable : List StageDelta -> List String
@@ -547,11 +601,12 @@ signed n = if n > 0 then "+${strFromInt n}" else strFromInt n
 -- ---------------------------------------------------------------
 -- JSON（单行、稳定：键顺序固定，数组按渲染顺序）
 -- ---------------------------------------------------------------
--- | `--json` 载荷：`{"schema":"vuna-obs-summary 1","wallUs":N,"spans":[...],"counters":[...],"samples":{"cpu":[...],"mem":[...]}}`。
+-- | `--json` 载荷：`{"schema":"vuna-obs-summary 1","wallUs":N,"spans":[...],"counters":[...],
+--   "samples":{"cpu":[...],"mem":[...]},"sampleCoverage":{"cpu":{...},"mem":{...}}}`。
 export summaryJson : ObsSummary -> Json
 summaryJson s =
   JObj
-    [("schema", JStr obsSummarySchema), ("wallUs", JNum s.summaryWallUs), ("spans", JArr (map stageJson s.summaryStages)), ("counters", JArr (map counterJson s.summaryCounters)), ("samples", samplesJson s.summarySamples)]
+    [("schema", JStr obsSummarySchema), ("wallUs", JNum s.summaryWallUs), ("spans", JArr (map stageJson s.summaryStages)), ("counters", JArr (map counterJson s.summaryCounters)), ("samples", samplesJson s.summarySamples), ("sampleCoverage", sampleCoverageJson s.summarySamples)]
 
 -- | 内部：阶段表一行的 JSON 对象（含 `selfPct`）。
 stageJson : StageStat -> Json
@@ -576,6 +631,25 @@ entriesOf : String -> List SampleTable -> List SampleEntry
 entriesOf kind [] = []
 entriesOf kind (t :: rest) =
   if t.sampleTableKind == kind then t.sampleTableEntries else entriesOf kind rest
+
+-- | 内部：两类采样的覆盖读数（`kept` / `seen` / 捕获窗口）。
+sampleCoverageJson : List SampleTable -> Json
+sampleCoverageJson tables =
+  JObj [("cpu", coverageOf "cpu" tables), ("mem", coverageOf "mem" tables)]
+
+-- | 内部：一个种类的覆盖读数；没有该种类时四个字段都是 0。
+coverageOf : String -> List SampleTable -> Json
+coverageOf kind tables =
+  case tableOf kind tables of
+    Nothing => JObj [("kept", JNum 0), ("seen", JNum 0), ("firstTs", JNum 0), ("lastTs", JNum 0)]
+    Just t =>
+      JObj
+        [("kept", JNum t.sampleTableKept), ("seen", JNum t.sampleTableSeen), ("firstTs", JNum t.sampleTableFirstTs), ("lastTs", JNum t.sampleTableLastTs)]
+
+-- | 内部：按种类取整张表。
+tableOf : String -> List SampleTable -> Maybe SampleTable
+tableOf kind [] = Nothing
+tableOf kind (t :: rest) = if t.sampleTableKind == kind then Just t else tableOf kind rest
 
 -- | 内部：一条热点的 JSON 对象。
 sampleEntryJson : SampleEntry -> Json
