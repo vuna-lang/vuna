@@ -23,5 +23,5 @@ exit = 0
 out-equals = "959998800000"
 
 [[observe]]
-exec = ["sh", "-c", "! grep -q cmovno \"$TMPDIR/out/Main.s\""]
+exec = ["sh", "-c", "grep -q 'imul' \"$TMPDIR/out/Main.s\" && ! grep -q 'call rt_nat_mul' \"$TMPDIR/out/Main.s\""]
 exit = 0
