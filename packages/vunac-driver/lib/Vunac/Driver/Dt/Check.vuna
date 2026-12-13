@@ -79,6 +79,22 @@ dtCheckTargetParts ctx target =
         (dtLoadParts ctx target)
     pure (addUnusedWarns ctx r)
 
+-- | 与 `dtCheckTargetParts` 同一条精化路径，但只把 codegen 需要的东西带出这一帧：
+--   `DtProgram` 与诊断。模块表（整棵解析后的 AST）与入口声明随本函数的帧一起消失，
+--   lowering / 发码期间不再被保守扫描当成根。
+export dtCheckTargetProgram : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> CheckTarget -> Eff r (Check (List Diagnostic, DtProgram))
+dtCheckTargetProgram ctx target =
+  do
+    r <- dtCheckTargetParts ctx target
+    pure (
+        case r of
+          ErrC e => ErrC e
+          OkC pair =>
+            let
+              pkg = secondOf pair
+            in OkC (firstOf pair, pkg.checkedProgram)
+      )
+
 -- | 全量路径：依赖模块从源码加载、`Core` 以产物作为起始依赖；整条闭包按源码精化。
 dtCheckPartsWithProgram : {r : Row} -> String -> List ElabUnit -> Eff r (Check ResolvedProject) -> Eff r (Check (List Diagnostic, CheckedPackage))
 dtCheckPartsWithProgram _pkg builtin loaded =
