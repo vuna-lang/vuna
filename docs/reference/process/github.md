@@ -199,12 +199,13 @@ milestone，并按 draft / ready 推进关联 issue 的原生 status。关联 is
    - labels：PR 上从标题前缀（缺失时用关联 issue 的 issue type）得到 `type:*`，并从 diff
      判 `seed`；`merge_group` 上从 `head_ref` 里的组头 PR 取 type。路径维度不在这里算：
      plan 的 `--changed` 用包图派生 area 与受影响包。这一步只做 git 与 gh 读操作，不装 Nix。
-   - build：`nix build .#prewarm` 预建本 commit 的工具链并推 Cachix（命中时约 15 s）。
    - plan：`verify plan --profile pr|merge|main|nightly --json` 写出 `plan.json`，CI 从
      `plan.json` 派生执行 matrix；fast 项合成一个 `core` job，其余每项一个 job。`plan.json`
      写进 step summary。这一步只读 git、`checks/` 登记表与 case 清单，用最小化的
-     `.#plan` devShell（`vuna-dev` + `vuna` + 插件目录）跑，不进 `.#check` 那个会拉
+     `.#plan` devShell（`vuna-gate` + `vuna-test`）跑，不进 `.#check` 那个会拉
      gdb / node 等工具闭包的 shell。
+   - build：按计划的 `warm` 预建 `.#prewarm-compiler` 或 `.#prewarm-tools` 并推 Cachix。
+   - 统计：`side` / `warm` / 估算写进 step summary，并上传 `ci-scope` artifact。
 2. `run`：按 matrix 执行，每项用自己的 `refs` 与片内并发；不重新选择。
 3. `gate`：不装 Nix、不跑检查，只聚合 `plan` / `run` 的结论。required check 是
    **`verify / gate`**；plan 失败、任一 run 失败都会让它失败，空计划允许 `run` skipped。
@@ -220,22 +221,37 @@ nix develop .#check -c vuna-test --profile merge --changed origin/main --label t
 需要强制完整层时用 `--profile main` / `--profile nightly`，或 `gh workflow run verify.yml --ref <branch>`；
 不再有人工 `main` / `nightly` profile 标签。
 
+## 分区统计
+
+每次 verify 运行在 plan job 里上传 `ci-scope` artifact（`profile` / `side` / `warm` / 估算 /
+items）。按侧汇总最近一个窗口：
+
+```console
+scripts/github/ci-scope.sh week            # 文本表：side / runs / warm / 中位估算 / 墙钟 / 排队
+scripts/github/ci-scope.sh week --json     # 一行 JSON，贴进 issue / 决策记录
+```
+
+`side=both` 的运行占比就是跨区 PR 比例；一周数据齐后再决定物理分区与拆仓（#1039 Phase 4/5）。
+
 ## 二进制缓存
 
 公开 Cachix 缓存 `vuna-lang`（OSS 免费档 5 GB，满额按 LRU 淘汰旧代）。它只承担本仓的
-CI 产物：`.#prewarm`（seed、编译器、各插件、`vuna-builtin-artifact` / `vuna-core-state` /
-`vuna-native-ir` 三个构建期入口；定时构建还推 native 编译器），写入者是 `plan` job（`_verify.yml`，所有事件）。
+CI 产物：`.#prewarm-compiler`（编译器 + fmt / lint / doc / dev / test / 后端）或
+`.#prewarm-tools`（再加产品入口与 cost / lsp / repl）、`vuna-builtin-artifact` /
+`vuna-core-state` / `vuna-native-ir` 三个构建期入口（定时构建还推 native 编译器），写入者是
+`plan` job（`_verify.yml`，所有事件）。
 面向用户的产品捆绑包 `vuna` 不预热：没有 CI job 消费它，本地 `nix build .#vuna` 直接构建。
 
 - 第三方工具闭包（ocaml / gcc / node / git …）直接从 `cache.nixos.org` 取，不另设 GHA
   store 缓存：实测从 cache.nixos.org 冷取与恢复 477 MB 的 GHA 存档总耗时相当
   （8–14s vs 9–12s），恢复还要多付解压与 store 注册，净亏约 7–10s/job。
-- 工具链每个事件只建一次：`plan` job 的预热步骤构建并推 Cachix（PR / `merge_group` /
-  main push / 定时 / 手动都在这里）；`run` 的每个 matrix job 都 `needs: plan`，从
-  substituter 取，不再各自预热。
+- 工具链每个事件只建一次：`plan` job 的预热步骤按计划的 `warm` 构建并推 Cachix（PR /
+  `merge_group` / main push / 定时 / 手动都在这里）；`run` 的每个 matrix job 都
+  `needs: plan`，用同一组 `.#prewarm-<warm>` 从 substituter 取，不再各自预热。
 - fork PR 拿不到 secret，写不进缓存：`plan` 仍会建一次，`run` 的每个 job 也各自重编。
-- 本地（维护者）：`scripts/github/pr.sh open` 在 push 前检查 `.#prewarm`，缺则本地构建并推缓存；
-  手动更新分支用 `scripts/github/pr.sh warm`。没有 `cachix` / 写 token 时自动跳过，不影响开 PR。
+- 本地（维护者）：`scripts/github/pr.sh open` 在 push 前检查 `.#prewarm`（并集），缺则本地构建
+  并推缓存；手动更新分支用 `scripts/github/pr.sh warm`。没有 `cachix` / 写 token 时自动跳过，
+  不影响开 PR。
 - `drvPath` 只依赖源码树，所以 PR head 与 rebase 后的 `merge_group` 树相同时直接命中同一批
   store path；main push 也能复用 PR 已推的产物。
 - **check 不再是派生**：门禁由 `vuna-gate verify run` 实跑脚本，缓存里只有工具链与包派生；
