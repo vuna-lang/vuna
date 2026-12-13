@@ -571,6 +571,13 @@ hereCtorName = effMemberHereCtor
 thereCtorName : String
 thereCtorName = effMemberThereCtor
 
+-- | 默认名归一的两个构造子（`EffLabel f` ↔ `Named "default" f`）。
+hereDefaultCtorName : String
+hereDefaultCtorName = effMemberHereDefaultCtor
+
+hereBareCtorName : String
+hereBareCtorName = effMemberHereBareCtor
+
 export data MemberLookup(..) : Type where
   MemberFound : Value -> Ec -> MemberLookup
   MemberAbsent : MemberLookup
@@ -622,6 +629,43 @@ memberProbe ec depth a b =
   case convEc ec depth a b of
     OkC _ => True
     ErrC _ => False
+
+-- | 默认实例的裸标签 `EffLabel f` 的载荷 `f`。
+bareLabelArg : Ec -> Value -> Maybe Value
+bareLabelArg ec v =
+  case forceVal ec v of
+    VNeutral (NGlobal g sp) =>
+      if g == effLabelName then
+        case sp of
+          f :: _ => Just f
+          _ => Nothing
+      else
+        Nothing
+    _ => Nothing
+
+-- | 默认实例的命名标签 `Named "default" f` 的载荷 `f`。
+namedDefaultArg : Ec -> Value -> Maybe Value
+namedDefaultArg ec v =
+  case forceVal ec v of
+    VNeutral (NGlobal g sp) =>
+      if g == effNamedName then
+        case sp of
+          n :: f :: _ =>
+            case forceVal ec n of
+              VStr s => if s == effDefaultInstance then Just f else Nothing
+              _ => Nothing
+          _ => Nothing
+      else
+        Nothing
+    _ => Nothing
+
+-- | 成员匹配用的归一形态：`EffLabel f` 按 `Named "default" f` 参与合一，
+-- 于是 `perform` 的名字洞与显式 `Named` 约束都能命中裸标签条目。
+labelMatchValue : Ec -> Value -> Value
+labelMatchValue ec v =
+  case bareLabelArg ec v of
+    Just f => VNeutral (NGlobal effNamedName [VStr effDefaultInstance, f])
+    Nothing => v
 
 -- | 行条目的实例名文本：String 字面量去引号，其余用值展示。
 memberNameText : Ec -> Value -> String
@@ -717,7 +761,7 @@ labelScan fuel depth sols ec eF rF idx acc =
                 Nothing
               else
                 let
-                  matched = memberProbe ec depth eF h
+                  matched = memberProbe ec depth (labelMatchValue ec eF) (labelMatchValue ec h)
                   acc2 = if matched then (::) (MkLabelCand (labelCandText ec h) (labelCandFullText ec h) idx) acc else acc
                 in labelScan (fuel - 1) depth sols ec eF t (idx + 1) acc2
             _ => Nothing
@@ -738,6 +782,23 @@ labelScan fuel depth sols ec eF rF idx acc =
       VIf _ _ _ => Nothing
       VFloat _ => Nothing
 
+-- | 头部命中的证明：默认实例的两种写法各用一个归一构造子（`HereDefault` / `HereBare`），
+-- 其余条目直接用 `Here`。
+memberHereProof : Ec -> Value -> Value -> Value -> Value
+memberHereProof ec eF h t =
+  case namedDefaultArg ec eF of
+    Just f =>
+      case bareLabelArg ec h of
+        Just _ => ctorValue ec hereDefaultCtorName [f, t]
+        Nothing => ctorValue ec hereCtorName [eF, t]
+    Nothing =>
+      case bareLabelArg ec eF of
+        Just f =>
+          case namedDefaultArg ec h of
+            Just _ => ctorValue ec hereBareCtorName [f, t]
+            Nothing => ctorValue ec hereCtorName [eF, t]
+        Nothing => ctorValue ec hereCtorName [eF, t]
+
 memberProofAtLabel : Int -> Int -> Ec -> Value -> Value -> Int -> Check (Value, Ec)
 memberProofAtLabel fuel depth ec eF rF target =
   if fuel <= 0 then
@@ -747,7 +808,7 @@ memberProofAtLabel fuel depth ec eF rF target =
       VCon cname cargs =>
         if cname == effRowConsCtor then
           case cargs of
-            h :: t :: _ => if target <= 0 then Vunac.Base.Check.bind (convEc ec depth eF h) (\ec1 => OkC (ctorValue ec1 hereCtorName [eF, t], ec1)) else Vunac.Base.Check.bind (memberProofAtLabel (fuel - 1) depth ec eF t (target - 1)) (\p => OkC (ctorValue (secondOf p) thereCtorName [eF, h, t, firstOf p], secondOf p))
+            h :: t :: _ => if target <= 0 then Vunac.Base.Check.bind (convEc ec depth (labelMatchValue ec eF) (labelMatchValue ec h)) (\ec1 => OkC (memberHereProof ec1 eF h t, ec1)) else Vunac.Base.Check.bind (memberProofAtLabel (fuel - 1) depth ec eF t (target - 1)) (\p => OkC (ctorValue (secondOf p) thereCtorName [eF, h, t, firstOf p], secondOf p))
             _ => icInternal "malformed row in member proof"
         else
           icInternal "member proof target out of range"

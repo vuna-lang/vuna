@@ -627,7 +627,11 @@ coreHandlerNames =
     "Base.Effect.Core.handleCoreAt",
     "Base.Effect.Core.handleCoreLin",
     "Base.Effect.Core.handleWith",
-    "Base.Effect.Core.handleWithAt"
+    "Base.Effect.Core.handleWithAt",
+    "Base.Effect.Core.handleWithLabel",
+    "Base.Effect.Core.handleWithAtLabel",
+    "Base.Effect.Core.handleWithLabelId",
+    "Base.Effect.Core.handleWithAtLabelId"
   ]
 
 -- | Id 版入口（能直接展开成 `d_handle`）。

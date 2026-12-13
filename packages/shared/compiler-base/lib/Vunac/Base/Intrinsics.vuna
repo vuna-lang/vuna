@@ -488,6 +488,14 @@ effHandleWithName = langItemText LiEffHandleWithName
 export effHandleWithAtName : String
 effHandleWithAtName = langItemText LiEffHandleWithAtName
 
+-- | 无实例名的 rowRem 版降级目标：`Base.Effect.Core.handleWithLabel`。
+export effHandleWithLabelName : String
+effHandleWithLabelName = langItemText LiEffHandleWithLabelName
+
+-- | 无实例名的行首版本：`Base.Effect.Core.handleWithAtLabel`。
+export effHandleWithAtLabelName : String
+effHandleWithAtLabelName = langItemText LiEffHandleWithAtLabelName
+
 -- | 行扩展入口：`Base.Effect.Core.weaken`（运行时恒等，只改类型）。
 export effWeakenName : String
 effWeakenName = langItemText LiEffWeakenName
