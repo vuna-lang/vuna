@@ -28,8 +28,8 @@ fi
 OUT=$(CDPATH= cd -- "$OUT" && pwd)
 
 # 依赖包状态目录必须可写：check 工作树已拷 base / obs，状态重定向到 $OUT。
-export VUNA_BASE="$PWD/packages/base"
-export VUNA_OBS_PKG="$PWD/packages/obs"
+export VUNA_BASE="$PWD/packages/shared/base"
+export VUNA_OBS_PKG="$PWD/packages/tools/obs"
 export VUNA_PKG_STATE="$OUT/state"
 : "${VUNAC:?VUNAC 未设置}"
 
@@ -39,7 +39,7 @@ fail() {
 }
 
 # ---------------------------------------------------------------- 1) 关闭路径产物逐字节一致
-fixture=packages/vunac/tests/cases/codegen
+fixture=packages/compiler/vunac/tests/cases/codegen
 "$VUNAC" pack --no-compile --out "$OUT/out-unset" "$fixture" >"$OUT/build-unset.out" 2>&1 || {
   cat "$OUT/build-unset.out" >&2
   fail "build (VUNA_OBS unset) failed"

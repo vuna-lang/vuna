@@ -1,5 +1,0 @@
-[package]
-name = "symlink"
-
-[dependencies]
-vuna-base = "../../../../../../../packages/base"

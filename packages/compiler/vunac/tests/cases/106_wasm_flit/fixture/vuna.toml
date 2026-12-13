@@ -1,0 +1,5 @@
+[package]
+name = "flit"
+
+[dependencies]
+vuna-base = "../../../../../../../packages/shared/base"

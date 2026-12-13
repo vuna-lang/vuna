@@ -24,10 +24,17 @@ nix run .#vuna-run-tests -- --only <owner/family>   # 按 owner/family 跑原生
   也仍是旧文件集。新增文件后先 `git add` 再跑验证。
 - **后端产物不缓存**：`pack --target <t>` 每次重跑都重新做 codegen；wasm 走
   `vuna-target-wasm` 插件进程，native 在编译器进程内。改
-  `packages/vunac-native/lib/Vuna/Target/Native/` / `packages/target-wasm/` 后直接
+  `packages/compiler/vunac-native/lib/Vuna/Target/Native/` / `packages/tools/target-wasm/` 后直接
   重跑即可确认 `runtime.s` / `.wat` 这类文本真的变了；`vuna test` 每个 case 自带
   独立 store，是可靠口径。
 - 测试别为验证一处改动跑全量：先 `--only <owner/family>`，必要时再 `--filter PAT`。
+- **PR 前不跑本地全集**：完整门禁交给 `scripts/github/pr.sh open` 之后的 CI（`verify`
+  工作流）；本地只跑到「自检 + fmt + 受影响 family」为止。只有 CI 排队不可用、CI 自身故障，
+  或要单独排查某个检查时，才在本地跑 `vuna-gate verify run` 的全集。
+- **长跑命令把输出重定向到文件**，不要接 `| tail -n`：`tail` 要等 EOF 才输出，进度与
+  中途失败都会被吞掉，长跑时无法判断是卡住还是在推进。用
+  `CMD > /tmp/opencode/<name>.log 2>&1`（后台）或 `CMD 2>&1 | tee <log>`；看进度读日志末尾 /
+  mtime。
 - 只有纯 `Int`/`String`/`Bool` 的夹具能走核心求值（进程内 interp 阶段）；`main : Eff [] a` 走
   `compile`/`pack` + 运行产物。
 
@@ -38,11 +45,11 @@ nix run .#vuna-run-tests -- --only <owner/family>   # 按 owner/family 跑原生
 
 | 你改了什么 | 至少跑 |
 | --- | --- |
-| `packages/cli/`（工具链）/ `docs`/`nix` | 相关 family + `vunac check --lib --app .` |
-| `packages/base/`（含效应 monad、`dbgShow`/`assert`） | `--only dt` / `dt_base` / `dt_err` + `vunac check --lib --app .` |
-| `packages/vunac*/`（语法 / 类型 / 精化 / 擦除 / 后端） | 相关 family + `vunac check --lib --app .`；合并前 `checks.seed-selfhost` |
+| `packages/tools/cli/`（工具链）/ `docs`/`nix` | 相关 family + `vunac check --lib --app .` |
+| `packages/shared/base/`（含效应 monad、`dbgShow`/`assert`） | `--only dt` / `dt_base` / `dt_err` + `vunac check --lib --app .` |
+| `packages/compiler/vunac*/`（语法 / 类型 / 精化 / 擦除 / 后端） | 相关 family + `vunac check --lib --app .`；合并前 `checks.seed-selfhost` |
 | codegen / 运行时 / `#line` / 观测 | 相关 family + `checks.vuna-obs-*` + `vunac check --lib --app .` |
-| CLI（`run`/`test`/REPL/LSP） | `--only cli/steps_native/14_cli` 这类具体 case（`42_repl` / `47_*` / `48_run_cmd` / `49_repl_debug` / `54_*` 同理）+ `vuna-test packages/lsp --only lsp/` |
+| CLI（`run`/`test`/REPL/LSP） | `--only cli/steps_native/14_cli` 这类具体 case（`42_repl` / `47_*` / `48_run_cmd` / `49_repl_debug` / `54_*` 同理）+ `vuna-test packages/tools/lsp --only lsp/` |
 
 ## 硬门禁（改到相关面时必须确认）
 
@@ -57,7 +64,7 @@ nix run .#vuna-run-tests -- --only <owner/family>   # 按 owner/family 跑原生
 - **包方向**：包间依赖由各包 `vuna.toml` 的 `[dependencies]`、包内方向由 `[layers]` 声明，loader 在
   `vunac check --lib --app .` 时强制（越层报 `LD_LayerViolation`）；`checks.ir-boundary` 只留正向断言
   与 IR 形状断言。
-- **TCB 边界**：`seed-native/` 只含 compiler 包入口闭包；工具链（整个 `packages/cli/`）不进 seed，
+- **TCB 边界**：`seed-native/` 只含 compiler 包入口闭包；工具链（整个 `packages/tools/`）不进 seed，
   黑名单见 `nix/seed/forbidden.txt`。
 
 ## 跨后端变更（原语 / 运行时）

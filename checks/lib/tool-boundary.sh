@@ -1,15 +1,18 @@
 #!/bin/sh
-# checks.vuna-static 的一部分：工具层（fmt / lint / toolkit-*）与编译器内部的边界。
+# checks.vuna-static 的一部分：包区域（`packages/<region>/<pkg>`）的依赖方向。
 #
-# fmt / lint / toolkit-core / toolkit-semantic 是轻量工具层：它们的生产闭包只应有
-# frontend / loader / plugin-kit / base；工具需要的行为投影在 `Vunac.Tool.*`
-# （`packages/vunac-tool-api`，唯一允许 import 驱动 / 精化的工具侧包）。
-# 编译器驱动、精化、求值与 lowering 只服务编译器本身；工具需要的内建 Core 数据由
-# 构建期生成的表面投影（`Vuna.Toolkit.CoreSurface`：导出表 + fixity）提供，不读完整 `ElabUnit`。
+#   shared   → 只依赖 shared
+#   compiler → 依赖 shared / compiler
+#   tools    → 依赖 shared / tools
 #
-# `packages/dev` 是仓库专用调试工具（`ir dump` 直接用 lowering / IR），不在本守卫范围。
+# 区域是**目录事实**：新包放进哪个区域，规则自动适用，不维护包清单。
+# 两个有意的例外（仍是 tools 区的包）：
+#   * `vunac-tool-api` 是工具侧唯一的编译器投影（`Vunac.Tool.*`），必须依赖 driver / elab；
+#   * `dev` 是仓库专用调试工具（`ir dump` 直接用 lowering / native / IR）。
+# `[test-dependencies]` 是夹具边（`vuna-test` 等），不参与区域方向。
 #
-# 这里只做**直接** import / manifest 断言；传递闭包由各包 `[dependencies]` 与 Nix 派生保证。
+# 源码面：`packages/tools` 下只许 import `Vunac.Tool.*` 投影，不许直接 import
+# `Vunac.{Driver,Elab,Core,Lowering,Native}.*`（上面两个例外包除外）。
 set -eu
 export LC_ALL=C
 
@@ -22,22 +25,50 @@ report() {
   fail=1
 }
 
-for f in $(grep -rlE '^(export )?import Vunac\.(Driver|Elab|Core|Lowering)\.' --include='*.vuna' \
-  packages/toolkit-core/lib packages/toolkit-semantic/lib packages/fmt/lib packages/lint/lib \
-  packages/test/app packages/toolchain/lib packages/repl/lib packages/cost/lib packages/lsp/lib \
-  2>/dev/null | sort); do
-  report "$f imports a compiler-internal module"
+regions="shared compiler tools"
+
+for region in $regions; do
+  [ -d "packages/$region" ] || report "缺少区域目录 packages/$region"
 done
 
-for manifest in packages/toolkit-core/vuna.toml packages/toolkit-semantic/vuna.toml packages/fmt/vuna.toml packages/lint/vuna.toml packages/test/vuna.toml packages/dev/vuna.toml packages/toolchain/vuna.toml \
-  packages/repl/vuna.toml packages/cost/vuna.toml packages/lsp/vuna.toml; do
-  [ -f "$manifest" ] || {
-    report "missing $manifest"
-    continue
-  }
-  if grep -qE '^vunac-(driver|elab) *=' "$manifest"; then
-    report "$manifest declares a compiler-internal dependency"
-  fi
+# 1) 每个成员都必须在已知区域下（`packages/<region>/<pkg>/vuna.toml`）。
+for manifest in packages/*/vuna.toml; do
+  [ -f "$manifest" ] || continue
+  report "包不在 packages/<shared|compiler|tools>/<pkg> 下：$manifest"
+done
+
+# 2) 区域依赖方向。
+for manifest in packages/*/*/vuna.toml; do
+  region=$(printf '%s\n' "$manifest" | cut -d/ -f2)
+  case " $regions " in
+    *" $region "*) ;;
+    *)
+      report "未知区域：$manifest"
+      continue
+      ;;
+  esac
+  deps=$(awk '/^\[/ { section = $0; next } /\.\.\/\.\.\// && section !~ /test-dependencies/ { print }' "$manifest")
+  dep_regions=$(printf '%s\n' "$deps" | sed -n 's#.*\.\./\.\./\([a-z]*\)/.*#\1#p')
+  for dep_region in $dep_regions; do
+    case "$region:$dep_region" in
+      shared:shared | compiler:shared | compiler:compiler | tools:shared | tools:tools) ;;
+      tools:compiler)
+        case "$manifest" in
+          packages/tools/vunac-tool-api/vuna.toml | packages/tools/dev/vuna.toml) ;;
+          *) report "$manifest 依赖 compiler 区的包（tools 只能依赖 shared / tools）" ;;
+        esac
+        ;;
+      *) report "$manifest 依赖 $dep_region 区的包（$region 的区域方向不允许）" ;;
+    esac
+  done
+done
+
+# 3) tools 的源码面：编译器内部只经 `Vunac.Tool.*`（`tests/` 是自带 manifest 的夹具，不扫）。
+for f in $(grep -rlE '^(export )?import Vunac\.(Driver|Elab|Core|Lowering|Native)\.' --include='*.vuna' packages/tools/*/lib packages/tools/*/app 2>/dev/null | sort); do
+  case "$f" in
+    packages/tools/vunac-tool-api/* | packages/tools/dev/*) ;;
+    *) report "$f imports a compiler-internal module" ;;
+  esac
 done
 
 [ "$fail" -eq 0 ] || exit 1

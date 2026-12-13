@@ -17,7 +17,7 @@ OUT=${1:?usage: vuna-single-pass.sh OUT [PACKAGES...]}
 : "${VUNAC:?VUNAC 未设置}"
 
 # 默认两侧都查；分区门禁按 side 传入自己的包。
-PACKAGES=${2:-"packages/vunac-driver packages/toolchain"}
+PACKAGES=${2:-"packages/compiler/vunac-driver packages/tools/toolchain"}
 
 mkdir -p "$OUT"
 fail=0

@@ -13,10 +13,10 @@ description: 在 vuna 仓库新增或修改 `vuna lint` 规则（含自动修复
 | 内容 | 位置 |
 | --- | --- |
 | 机制、可修复判据、既有规则边界 | [docs/reference/tooling/lint.md](../../../docs/reference/tooling/lint.md)（§2 实现模型、§3 规则） |
-| 规则枚举 / code / 消息 / 修复描述 | `packages/lint/lib/Vuna/Lint/Diagnostics.vuna` |
-| 检测、源码切片、Edit 生成 | `packages/lint/lib/Vuna/Lint/Rules.vuna` |
+| 规则枚举 / code / 消息 / 修复描述 | `packages/tools/lint/lib/Vuna/Lint/Diagnostics.vuna` |
+| 检测、源码切片、Edit 生成 | `packages/tools/lint/lib/Vuna/Lint/Rules.vuna` |
 
-lint 属于 `packages/toolchain`（**不进 seed**）；改它不影响自举链，也不需要 rotate。
+lint 属于 `packages/tools/toolchain`（**不进 seed**）；改它不影响自举链，也不需要 rotate。
 
 ## 1. 先定性：规则属于哪一类
 
@@ -57,8 +57,8 @@ lint 属于 `packages/toolchain`（**不进 seed**）；改它不影响自举链
 - **进 recommended**（`lintRecommended = True`）：`checks.vuna-lint` 会对全部包的 lib/app 跑
   `--max-warnings 0`，所以**仓库必须先迁移干净**（见 §8）。
 - **opt-in**（`False`）：按 `todo-marker` / `redundant-if` 的先例，测试走
-  `packages/cli/tests/cases/39_lint_*/case.toml` 的 `--select`，并在
-  `packages/cli/tests/cases/39_lint_*/diagcodes` 登记 `LN_` 码——
+  `packages/tools/cli/tests/cases/39_lint_*/case.toml` 的 `--select`，并在
+  `packages/tools/cli/tests/cases/39_lint_*/diagcodes` 登记 `LN_` 码——
   `diag-coverage` 门禁要求每个码在 family `expected.out` 或 case 的 `diagcodes` 里出现。
 
 ## 3. 检测与遍历接线
@@ -108,13 +108,13 @@ finding 的位置用子树真实起点（`mkFindingAt`）。
 
 | 夹具 | 何时 | 生成/断言方式 |
 | --- | --- | --- |
-| `packages/lint/tests/cases/lint/NN_*.vuna` + `.out` | 规则默认开启，或想锁报告形态 | runner 用默认配置跑 in-process lint，逐字比对 `.out`；`.out` 可用 `nix run .#vuna -- lint --no-config <file> \| sed 's#packages/lint/tests/##'` 生成（runner 与 CLI 共用 `renderFinding`，路径前缀是 `packages/lint/tests/`） |
-| `packages/lint/tests/cases/fix/NN_*.vuna` + `.expected` | 自动修复 | runner 跑两遍：第一遍等于 `.expected`，第二遍无改动（幂等）。`--select` 单规则修复不适用这里（runner 用默认配置） |
-| `packages/cli/tests/cases/39_lint_*/case.toml` | 规则默认关闭，或要测 CLI 面 | `--select <rule>` 报告 → `--fix` → 再 lint 为 0 → `check` 通过 |
-| `packages/cli/tests/cases/39_lint_*/diagcodes` | 默认关闭且没有 family `expected.out` | 每个 `LN_` 码必须至少有一个夹具，否则 `diag-coverage` 失败 |
+| `packages/tools/lint/tests/cases/lint/NN_*.vuna` + `.out` | 规则默认开启，或想锁报告形态 | runner 用默认配置跑 in-process lint，逐字比对 `.out`；`.out` 可用 `nix run .#vuna -- lint --no-config <file> \| sed 's#packages/tools/lint/tests/##'` 生成（runner 与 CLI 共用 `renderFinding`，路径前缀是 `packages/tools/lint/tests/`） |
+| `packages/tools/lint/tests/cases/fix/NN_*.vuna` + `.expected` | 自动修复 | runner 跑两遍：第一遍等于 `.expected`，第二遍无改动（幂等）。`--select` 单规则修复不适用这里（runner 用默认配置） |
+| `packages/tools/cli/tests/cases/39_lint_*/case.toml` | 规则默认关闭，或要测 CLI 面 | `--select <rule>` 报告 → `--fix` → 再 lint 为 0 → `check` 通过 |
+| `packages/tools/cli/tests/cases/39_lint_*/diagcodes` | 默认关闭且没有 family `expected.out` | 每个 `LN_` 码必须至少有一个夹具，否则 `diag-coverage` 失败 |
 
 语料约定：文件可以没有 `module` 头（lint 只 parse，不做类型检查）；`.out` 的行列必须精确；
-显式点名的文件不受 `exclude` 影响；目录扫描 `packages/*/tests/**` 这类被排除的对象时用
+显式点名的文件不受 `exclude` 影响；目录扫描 `packages/*/*/tests/**` 这类被排除的对象时用
 `--no-config` 绕过根 `vuna.toml` 的 `exclude`。
 
 ## 6. 文档落点
@@ -139,9 +139,9 @@ nix run .#vuna -- check --lib --app .
 nix run .#vuna -- fmt --check
 
 # 3) 语料（--only 按 owner/family；case 名 形如 lint/lint/21_pair_sugar）
-nix run .#vuna -- test packages/lint --only lint/lint
-nix run .#vuna -- test packages/lint --only lint/fix
-nix run .#vuna -- test packages/cli --only cli --filter 39_lint
+nix run .#vuna -- test packages/tools/lint --only lint/lint
+nix run .#vuna -- test packages/tools/lint --only lint/fix
+nix run .#vuna -- test packages/tools/cli --only cli --filter 39_lint
 ```
 
 改了规则逻辑后第一次 `nix run` 会重建 toolchain，慢是正常的；反复手测用
@@ -154,11 +154,11 @@ nix run .#vuna -- test packages/cli --only cli --filter 39_lint
 ```console
 # 1) 迁移：显式路径 + --select（单文件显式点名不受 exclude 影响；目录扫描 tests/ 这类
 #    被排除的目标时加 --no-config）
-nix run .#vuna -- lint --fix --select <rule> packages/base packages/compiler-base packages/ir \
-  packages/target-ocaml packages/vunac
-nix run .#vuna -- lint --fix --select <rule> packages/toolchain packages/dev \
-  packages/target-wasm packages/plugin-kit packages/cli
-nix run .#vuna -- lint --no-config --fix --select <rule> packages/cli/tests/fixtures
+nix run .#vuna -- lint --fix --select <rule> packages/shared/base packages/shared/compiler-base packages/shared/ir \
+  packages/target-ocaml packages/compiler/vunac
+nix run .#vuna -- lint --fix --select <rule> packages/tools/toolchain packages/tools/dev \
+  packages/tools/target-wasm packages/shared/plugin-kit packages/tools/cli
+nix run .#vuna -- lint --no-config --fix --select <rule> packages/tools/cli/tests/fixtures
 ```
 
 要点：
@@ -167,7 +167,7 @@ nix run .#vuna -- lint --no-config --fix --select <rule> packages/cli/tests/fixt
 2. **`fmt` 之后再跑一轮**：fmt 会把跨行应用折成单行，可能变成可修复；
 3. 剩余 `(not auto-fixable)` 按形状处理：`Rule\n e1\n e2` 脚本合并成 `(e1, e2)`（各剥一层外层
    括号），`Rule x (\n case … \n)` 手工改成 `let` 绑定或 tuple + 多行 case，字符串含 `--`/注释行手工；
-4. **残余人工审**：`grep -rn '\b<Rule>\b' packages/*/lib packages/*/app`，只允许
+4. **残余人工审**：`grep -rn '\b<Rule>\b' packages/*/*/lib packages/*/*/app`，只允许
    import / 注释 / 字符串字面量 / 裸构造子（值传递、部分应用）；
 5. `nix run .#vuna -- check --lib --app .` 验证语义（两种写法在 Loader 里落到同一 AST，但仍要跑）；
 6. 翻转 `lintRecommended`，把语料 fixture 改成新写法（fix 语料的 `.expected` 要同步），

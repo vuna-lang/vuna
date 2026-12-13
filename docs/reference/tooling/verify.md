@@ -30,7 +30,7 @@
 
 | tag | 取值 | 含义 |
 | --- | --- | --- |
-| `side:*` | `compiler` / `tools` | 改动分区触发：编译器闭包（`closure(vunac)`）的改动只进 `side:compiler`，其余包进 `side:tools`，跨区两侧都进 |
+| `side:*` | `compiler` / `tools` | 改动分区触发：`packages/tools/` 之外的包改动只进 `side:compiler`，`packages/tools/` 里的进 `side:tools`，跨区两侧都进 |
 | `warm:*` | `compiler`（默认）/ `tools` | 执行前需要的预热组：`tools` 额外要产品入口与 cost / lsp / repl |
 
 `cost` 只描述耗时，不描述重要性；重要性由 profile 的选择规则与覆盖不变量保证。
@@ -114,10 +114,11 @@ exit = 0
 
 ## 分区与预热
 
-- **分区**：`side` 由**改动的包**推出（不是受影响闭包）——包名在 `closure(vunac)` 里算
-  `compiler`，否则算 `tools`；两侧都有是 `both`，无包改动（docs / CI / meta）按 `compiler`。
+- **分区**：`side` 由**改动的包目录**推出（不是受影响闭包）——`packages/tools/` 里的包算
+  `tools`，`packages/{shared,compiler}/` 算 `compiler`；两侧都有是 `both`，无包改动
+  （docs / CI / meta）按 `compiler`。
   `side:*` 只用于选择检查，不改变包图的传播（`pkg:*` 仍按反向闭包）。
-- **检查集合**：`vuna-typecheck-compiler` 查 `packages/vunac` 的闭包，`vuna-typecheck-tools`
+- **检查集合**：`vuna-typecheck-compiler` 查 `packages/compiler/vunac` 的闭包，`vuna-typecheck-tools`
   查 cli / lsp / repl / cost / dev / gate 的闭包；`vuna-typecheck-all` 只在 merge / nightly
   跑全仓 `.`。`verify validate` 会断言两个分区检查的根包闭包各自覆盖对应 side。
 - **预热**：`.#prewarm-compiler` = 编译器 + fmt / lint / doc / dev / test / 后端；

@@ -30,7 +30,7 @@ out=${1:?usage: compiler-growth-pkg.sh OUT}
 : "${VUNAC:?VUNAC 未设置}"
 
 MAX_RATIO_MILLI=${VUNA_GROWTH_MAX_RATIO_MILLI:-3300}
-BASE=$PWD/packages/base
+BASE=$PWD/packages/shared/base
 work=$(mktemp -d "${TMPDIR:-/tmp}/vuna-growth-pkg.XXXXXX")
 trap 'rm -rf "$work"' EXIT INT TERM
 

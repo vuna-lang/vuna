@@ -22,8 +22,8 @@ fi
 : "${VUNA_COST:?VUNA_COST 未设置}"
 : "${VUNA_TOOLCHAIN:?VUNA_TOOLCHAIN 未设置}"
 
-BASE=${VUNA_BASE:-$PWD/packages/base}
-CORE=$PWD/packages/core/lib
+BASE=${VUNA_BASE:-$PWD/packages/shared/base}
+CORE=$PWD/packages/shared/core/lib
 PROBE_SRC=checks/fixtures/vuna-cost-entry-probe/app/Main.vuna
 SIZES="64 128 256"
 TAB=$(printf '\t')

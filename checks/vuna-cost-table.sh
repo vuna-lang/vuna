@@ -3,7 +3,7 @@
 #
 #   1. 键可解析：`checks/data/vuna-cost-metrics.tsv` 的每个 type / field / size / 原语访问器
 #      都能在源码里定位到；改名即失败。
-#   2. 覆盖：`packages/base/lib` 的每个导出 data/record/newtype 要么有显式 metric，要么在
+#   2. 覆盖：`packages/shared/base/lib` 的每个导出 data/record/newtype 要么有显式 metric，要么在
 #      `checks/data/vuna-cost-unmodeled.tsv` 里带 reason；新类型不许静默漏掉。
 #   3. 可证伪：每条带 Probe 的声明在 N/2N/4N 上实测（确定性计数，不看墙钟）。
 #      实测 < N → FAIL（度量低估）；实测 > N → WARN（精度债）。
@@ -20,8 +20,8 @@ if [ "${2:-}" = "--self-test" ]; then
 fi
 : "${VUNA_TOOLCHAIN:?VUNA_TOOLCHAIN 未设置}"
 
-BASE=${VUNA_BASE:-$PWD/packages/base}
-CORE=$PWD/packages/core/lib/Core.vuna
+BASE=${VUNA_BASE:-$PWD/packages/shared/base}
+CORE=$PWD/packages/shared/core/lib/Core.vuna
 METRICS=checks/data/vuna-cost-metrics.tsv
 UNMODELED=checks/data/vuna-cost-unmodeled.tsv
 PROBE_SRC=checks/fixtures/vuna-cost-probe/app/Main.vuna
@@ -84,7 +84,7 @@ check_keys() {
         case "$form" in
           *:*)
             acc=${form#*:}
-            grep -rqE "^export ${acc} :" "$BASE/lib" packages/core/lib ||
+            grep -rqE "^export ${acc} :" "$BASE/lib" packages/shared/core/lib ||
               fail "$type: builtin accessor not found: $acc"
             ;;
           *)
@@ -199,7 +199,7 @@ check_probes() {
     cp -R "$BASE" "$mut"
     rm -rf "$mut/.vuna"
     # 复制后的 base 在别处，manifest 里的相对依赖要改成原仓库的绝对路径。
-    sed -i "s#\"../core\"#\"$PWD/packages/core\"#" "$mut/vuna.toml"
+    sed -i "s#\"../core\"#\"$PWD/packages/shared/core\"#" "$mut/vuna.toml"
     sed -i 's/TreeMap root2 (if added then n + 1 else n)/TreeMap root2 n/' \
       "$mut/lib/Base/Container/TreeMap.vuna"
     grep -q 'TreeMap root2 n' "$mut/lib/Base/Container/TreeMap.vuna" ||

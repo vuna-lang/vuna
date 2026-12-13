@@ -1,0 +1,31 @@
+# vunac：编译器入口（seed 的来源）；驱动实现与各层在独立包里。
+#
+# 本包只有 app 入口、debug 入口与编译器入口标记；依赖通过 [app-dependencies] 声明。
+
+[package]
+name = "vunac"
+
+[export]
+modules = [
+  "Vunac.Driver.Entry",
+]
+
+[app-dependencies]
+vuna-base = "../../shared/base"
+vuna-ir = "../../shared/ir"
+vunac-base = "../../shared/compiler-base"
+vunac-frontend = "../../shared/vunac-frontend"
+vunac-elab = "../../compiler/vunac-elab"
+vunac-lowering = "../../compiler/vunac-lowering"
+vunac-native = "../../compiler/vunac-native"
+vunac-driver = "../../compiler/vunac-driver"
+
+[test-dependencies]
+vuna-test = "../../tools/test"
+vunac-frontend = "../../shared/vunac-frontend"
+vunac-core = "../../compiler/vunac-core"
+vunac-loader = "../../shared/vunac-loader"
+vunac-elab = "../../compiler/vunac-elab"
+vunac-lowering = "../../compiler/vunac-lowering"
+vunac-native = "../../compiler/vunac-native"
+vunac-driver = "../../compiler/vunac-driver"

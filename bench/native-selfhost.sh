@@ -31,7 +31,7 @@ options:
   --native PATH      native 编译器（默认 $VUNA_NATIVE 或 ./result-native/bin/vunac）
   --ocaml PATH       OCaml 编译器（默认 $VUNA_OCAML 或 ./result-compiler/bin/vunac）
   --runs N           每个成员冷/热重复次数（默认 3）
-  --only PKG         只测一个成员（可重复；PKG 是 basename 或 packages/ 下的路径）
+  --only PKG         只测一个成员（可重复；PKG 是 basename 或 packages/<region>/<pkg> 路径）
   --mode app|lib     check 的口径：app = --lib --app（默认），lib = 只查库面
   --selfhost         额外跑一次 backend-check selfhost，记录总墙钟与日志
   --json FILE|-      写出 JSON 报告；- 表示只输出 JSON
@@ -117,7 +117,7 @@ selected() { # member basename
 
 run_check() { # bin mode pkg store log
   local bin=$1 mode=$2 pkg=$3 store=$4 log=$5 start end rc=0
-  local -a envs=(VUNA_BASE="$ROOT/packages/base" VUNA_PKG_STATE="$store" TMPDIR="$store.tmp")
+  local -a envs=(VUNA_BASE="$ROOT/packages/shared/base" VUNA_PKG_STATE="$store" TMPDIR="$store.tmp")
   [ "$bin" = "$NATIVE" ] && envs+=(VUNA_NATIVE_GC_LOG=1)
   mkdir -p "$store" "$store.tmp"
   start=$(now_ns)
@@ -255,7 +255,7 @@ if [ "$SELFHOST" = 1 ]; then
   for member in $(workspace_members); do
     name=$(basename "$member")
     s=$(now_ns)
-    VUNA_BASE="$ROOT/packages/base" VUNA_PKG_STATE="$WORK/ocaml-selfhost-store" TMPDIR="$WORK" \
+    VUNA_BASE="$ROOT/packages/shared/base" VUNA_PKG_STATE="$WORK/ocaml-selfhost-store" TMPDIR="$WORK" \
       "$OCAML" check --lib --app "$ROOT/$member" >/dev/null 2>"$WORK/ocaml-selfhost.$name.log" || ocaml_rc=1
     e=$(now_ns)
     ms=$(( (e - s + 500000) / 1000000 ))

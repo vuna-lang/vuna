@@ -4,7 +4,7 @@
 # 用法:
 #   git diff --name-only origin/main...HEAD | scripts/github/pr-labels.sh
 #   scripts/github/pr-labels.sh --base origin/main
-#   scripts/github/pr-labels.sh packages/vunac-frontend/lib/Vunac/Frontend/Parser.vuna
+#   scripts/github/pr-labels.sh packages/shared/vunac-frontend/lib/Vunac/Frontend/Parser.vuna
 #
 # 输出一行一个标签，已排序去重：`code` / `test` / `ci` / `docs` / `meta` / `seed`
 # 加 `c:<pkg>`。标签只做展示；门禁选择由 `vuna-gate verify --changed` 用包图计算。
@@ -99,7 +99,9 @@ classify_path() {
       add test
       ;;
     packages/*)
+      # `packages/<region>/<pkg>/...`：先跳过区域段。
       rel=${file#packages/}
+      rel=${rel#*/}
       pkg=${rel%%/*}
       rel=${rel#*/}
       case "$rel" in
@@ -149,6 +151,7 @@ if [ -n "$base" ] && [ -n "$tool" ] && command -v jq >/dev/null 2>&1; then
       case "$path" in
         packages/*)
           rel=${path#packages/}
+          rel=${rel#*/}
           add_pkg "${rel%%/*}"
           ;;
       esac

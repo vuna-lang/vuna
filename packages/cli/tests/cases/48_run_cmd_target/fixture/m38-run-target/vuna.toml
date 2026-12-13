@@ -1,5 +1,0 @@
-[package]
-name = "m38-run-target"
-
-[dependencies]
-vuna-base = "../../../../../../../packages/base"

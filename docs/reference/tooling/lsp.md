@@ -7,7 +7,7 @@
 ## 进程与传输
 
 `vuna lsp` 是一个 **JSON-RPC 2.0 over stdio** 的语言服务：从 stdin 读帧、向 stdout 写帧，
-日志一律走 stderr。它是产品 CLI 工具链模块（`packages/lsp/lib/Vuna/Lsp.vuna` + `Lsp.Protocol` /
+日志一律走 stderr。它是产品 CLI 工具链模块（`packages/tools/lsp/lib/Vuna/Lsp.vuna` + `Lsp.Protocol` /
 `Lsp.Diagnostics` / `Lsp.Query` / `Lsp.Bindings` / `Lsp.Macro`），**永不进入 seed 闭包**。
 
 启动参数只有 `--stdio`（空操作）：LSP 客户端惯例会把它加进 argv（例如
@@ -172,8 +172,8 @@ LSP 直接复用这两份事实，不另建调用表或展开模板：
   didOpen/didChange/didClose 不发 `publishDiagnostics`；未声明的客户端（含
   `capabilities: {}` 的冒烟脚本）继续走 push。`serverCapabilities` 始终声明
   `diagnosticProvider`（客户端据此决定用哪条通道）。回归测试：
-  `packages/cli/tests/cases/64_lsp_pull/case.toml`（pull 客户端 0 条 push）与
-  `packages/cli/tests/cases/44l1_lsp_inc/case.toml`（push 客户端）。
+  `packages/tools/cli/tests/cases/64_lsp_pull/case.toml`（pull 客户端 0 条 push）与
+  `packages/tools/cli/tests/cases/44l1_lsp_inc/case.toml`（push 客户端）。
 - 错误串 `<file>:<line>:<col>: message` 转成 LSP 的 0-based range；依赖模块的错误按
   `spanFile` 过滤（只发当前文件），无位置的错误归当前文件。
 - lint findings 合并进同一 `publishDiagnostics`：severity 按 `vuna.toml [lint]` 的有效规则
@@ -255,17 +255,17 @@ LSP 直接复用这两份事实，不另建调用表或展开模板：
 
 LSP 冒烟分两层，都通过测试账本跑，不再有自包含脚本：
 
-- **表驱动 case**：`packages/lsp/tests/cases/<NN>_<name>/case.toml`，执行器 `Exec.Lsp`，把帧从 stdin
+- **表驱动 case**：`packages/tools/lsp/tests/cases/<NN>_<name>/case.toml`，执行器 `Exec.Lsp`，把帧从 stdin
   喂给 `vuna lsp` 并断言 stdout 上的 JSON 转录（id 形如 `corpus/lsp/<NN>_<name>`，见各 `case.toml`
   的 `id`）。只能喂合法帧、只看 stdout，覆盖常规请求面。
-- **模块 case 的传输测试**：`packages/lsp/tests/Transport.vuna`（id 形如
+- **模块 case 的传输测试**：`packages/tools/lsp/tests/Transport.vuna`（id 形如
   `lsp/Transport.vuna::<name>`），需要看 stderr、喂原始/畸形字节或直接驱动交互式会话时使用，
   子进程与帧读取分别走 `Test.Command` / `Test.Session`。
 
 用测试账本跑这一族（`--only lsp/` 匹配所有 LSP case，`--jobs auto` 用全部可用核）：
 
 ```console
-nix run .#vuna -- test packages/lsp --only lsp/ --jobs auto
+nix run .#vuna -- test packages/tools/lsp --only lsp/ --jobs auto
 ```
 
 等价的全量入口是 `vuna test --all --only lsp/`。构建细节（固定二进制等）见
@@ -288,7 +288,7 @@ formatting、definition、references、workspace symbol；`codeAction` 的 quick
 （构造子 / 函数 / 字段 / 关键字 / 宏 / 洞 modifier）、`documentHighlight` 的局部 binder 两处与
 关键字回空、`foldingRange` 的 `let` 块与顶层函数体范围。legend 与 `vscode/package.json` 的
 `contributes.semanticTokenScopes` 按名字对应，改 legend 顺序必须两边同步
-（`packages/cli/tests/cases/83_vscode_grammar/case.toml` 锁关键字表同源，`cases/26g_semantic_tokens` 锁 legend 的形状与覆盖）。
+（`packages/tools/cli/tests/cases/83_vscode_grammar/case.toml` 锁关键字表同源，`cases/26g_semantic_tokens` 锁 legend 的形状与覆盖）。
 
 ## 相关阅读
 

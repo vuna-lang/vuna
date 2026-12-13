@@ -74,10 +74,10 @@ fi
 max_module_lines=0
 max_module_path=""
 module_files=$( {
-  for d in packages/*/lib; do
+  for d in packages/*/*/lib; do
     [ -d "$d" ] && find "$d" -name '*.vuna'
   done
-  [ -d packages/vunac/app/Vuna ] && find packages/vunac/app/Vuna -name '*.vuna'
+  [ -d packages/compiler/vunac/app/Vuna ] && find packages/compiler/vunac/app/Vuna -name '*.vuna'
 } | sort)
 if [ -n "$module_files" ]; then
   max_module_path=$(printf '%s\n' "$module_files" | tr '\n' '\0' |

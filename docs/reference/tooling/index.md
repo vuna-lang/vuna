@@ -27,7 +27,7 @@
 
 ## 树内开发循环
 
-改 `packages/{cli,toolchain,dev,target-wasm}` 与编译器包 `packages/vunac*`（含内建的 native
+改 `packages/tools/` 下的插件与编译器包 `packages/compiler/vunac*`（含内建的 native
 后端）有两条循环：
 
 - **Nix 侧**：每个插件一个派生，库包各自一个派生并接成 store 链；插件按 manifest 的直接
@@ -37,7 +37,7 @@
   编译器），并组装 `VUNA_BASE` / `VUNAC` / `VUNA_EXEC_PATH`（以及 `VUNA_WASM_RUNNER`）：
 
   ```console
-  $ nix/tools/dev-loop.sh -p fmt -- --check packages/fmt
+  $ nix/tools/dev-loop.sh -p fmt -- --check packages/tools/fmt
   $ nix/tools/dev-loop.sh -p wasm -- compile bench/programs/t1/arith/arith.vuna /tmp/out --target wasm
   $ nix/tools/dev-loop.sh -p compiler -- version      # 构建工作树编译器（不切换默认编译器）
   $ nix/tools/dev-loop.sh --all -- version
@@ -48,7 +48,7 @@
 - 包状态与包对象都在包 / 项目内（`<pkg>/.vuna`、`<项目根>/.vuna/packages`；`VUNA_PKG_STATE`
   覆盖包状态）。依赖包按接口复用；`--no-build` 只组装环境。
 - 构建和执行固定用同一个 stage 1 编译器（路径缓存在 `.local/dev-loop/compiler`）；要试刚
-  编出的工作树编译器，用 `--compiler packages/vunac/.output/bin/vunac`。
+  编出的工作树编译器，用 `--compiler packages/compiler/vunac/.output/bin/vunac`。
 - 换分支 / rebase 后旧编译器可能读不懂新源码：删 `.local/dev-loop/compiler` 重新取 stage 1。
 - 稳态速度的前提是对象库已经热过；空 store 上第一次 `check .` 要付完整精化。读数自己量，
   不要跨机器比较（口径见 [performance.md](performance.md)）。

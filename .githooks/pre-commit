@@ -28,16 +28,16 @@ report_failure() {
 trap report_failure EXIT
 
 # 内建 `Core` 产物是构建输出（不入库）：先按当前源码生成到工作树，
-# 否则 `check --lib --app .` 读 `packages/vunac-driver` / `packages/toolkit-core` 时会缺模块。
-if [ -f packages/core/lib/Core.vuna ]; then
+# 否则 `check --lib --app .` 读 `packages/compiler/vunac-driver` / `packages/tools/toolkit-core` 时会缺模块。
+if [ -f packages/shared/core/lib/Core.vuna ]; then
   builtin_out=$(nix build .#vuna-core-state --no-link --print-out-paths 2>/dev/null | tail -n 1)
   if [ -z "$builtin_out" ]; then
     echo "pre-commit: 无法生成内建 Core 产物" >&2
     exit 1
   fi
   for pair in \
-    "CoreState.vuna:packages/vunac-driver/lib/Vunac/Builtin/CoreState.vuna" \
-    "CoreSurface.vuna:packages/toolkit-core/lib/Vuna/Toolkit/CoreSurface.vuna"
+    "CoreState.vuna:packages/compiler/vunac-driver/lib/Vunac/Builtin/CoreState.vuna" \
+    "CoreSurface.vuna:packages/tools/toolkit-core/lib/Vuna/Toolkit/CoreSurface.vuna"
   do
     src=${pair%%:*}
     dst=${pair#*:}

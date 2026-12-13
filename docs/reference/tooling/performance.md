@@ -25,7 +25,7 @@ IR 视图见 [debugging.md](debugging.md)；门禁分组见 [testing-gates.md](t
   不用绝对墙钟。
 - 每个档位用**独立空 `VUNA_PKG_STATE`**（`VUNA_PKG_STATE=$(mktemp -d)`），否则上一档的缓存会
   混进读数。
-- `fmt --check` 省略 PATH 时会扫到 `packages/*/tests/fixtures` 并因夹具缺 manifest 以 exit 2 结束
+- `fmt --check` 省略 PATH 时会扫到 `packages/*/*/tests/fixtures` 并因夹具缺 manifest 以 exit 2 结束
   （不是格式漂移）；测整仓格式化用 `checks.vuna-fmt` 的口径（各包，含 `tests/fixtures` 夹具）。
 
 ## 生成程序运行时：`vuna-perf`
@@ -101,7 +101,7 @@ nix run .#vuna-artifacts -- --json bench/baselines/artifacts.json
 
 用固定输入测三端产物，基线 `bench/baselines/artifacts.json`。用例按规模分档：`hello`（最小
 hello world）、`defs-{10,100,1000}`（单文件顶层定义数）、`mods-{10,100}`（包内模块数）、
-`self`（`packages/vunac`；wasm 后端不支持编译器目标，基线里记 `skip_reason`）。
+`self`（`packages/compiler/vunac`；wasm 后端不支持编译器目标，基线里记 `skip_reason`）。
 
 口径：
 
@@ -133,7 +133,7 @@ bash bench/compiler.sh --check          # 动 Core / elab / 名字求解时
   一次 handler 派发，或反过来）按 CPU 中位数逐项复核，超过 10% 的回归先给出原因和替代方案，
   不能靠放宽阈值过。
 - `eff_named` 的基准是**字面名**；`Member n e r =>` 的变量名会在运行时走
-  `effectId`（`packages/ir/lib/Vuna/Ir/EffectDispatch.vuna` 的 `dispatchIdArg`）。改名字
+  `effectId`（`packages/shared/ir/lib/Vuna/Ir/EffectDispatch.vuna` 的 `dispatchIdArg`）。改名字
   求解时要么消掉这条路径，要么补一个覆盖变量名的 microbench，不能只看 `eff_named`。
 - `mut_*` / `micro_mut_ref` 是直接原语的预算：容器操作保持隐藏原语 + 擦除标记，不按操作
   付 handler 派发。

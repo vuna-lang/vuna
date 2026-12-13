@@ -19,18 +19,18 @@
 #   --               之后的参数原样交给目标二进制
 #
 # 例:
-#   nix/tools/dev-loop.sh -p fmt -- --check packages/fmt
-#   nix/tools/dev-loop.sh -p lint -- --max-warnings 0 packages/lint
+#   nix/tools/dev-loop.sh -p fmt -- --check packages/tools/fmt
+#   nix/tools/dev-loop.sh -p lint -- --max-warnings 0 packages/tools/lint
 #   nix/tools/dev-loop.sh -p toolchain -- run bench/programs/t1/arith
 #   nix/tools/dev-loop.sh -p wasm -- compile bench/programs/t1/arith/arith.vuna /tmp/out --target wasm
 #   nix/tools/dev-loop.sh -p compiler -- version        # 构建工作树编译器
-#   nix/tools/dev-loop.sh --compiler packages/vunac/.output/bin/vunac -- check .
+#   nix/tools/dev-loop.sh --compiler packages/compiler/vunac/.output/bin/vunac -- check .
 #   nix/tools/dev-loop.sh --all -- version
 #   eval "$(nix/tools/dev-loop.sh --print-env)"
 #
 # 构建与执行用同一个编译器（默认 stage 1，路径缓存在 .local/dev-loop/compiler）：
 # 两处用不同身份会让包状态互相 miss。要试刚构建出的工作树编译器，用
-# `--compiler packages/vunac/.output/bin/vunac`。
+# `--compiler packages/compiler/vunac/.output/bin/vunac`。
 set -euo pipefail
 
 ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -65,18 +65,18 @@ pkg_of_alias() {
 
 dir_of_pkg() {
   case $1 in
-    vunac) printf 'compiler\n' ;;
-    vuna) printf 'cli\n' ;;
-    vuna-toolchain) printf 'toolchain\n' ;;
-    vuna-fmt) printf 'fmt\n' ;;
-    vuna-lint) printf 'lint\n' ;;
-    vuna-lsp) printf 'lsp\n' ;;
-    vuna-repl) printf 'repl\n' ;;
-    vuna-test) printf 'test\n' ;;
-    vuna-cost) printf 'cost\n' ;;
-    vuna-dev) printf 'dev\n' ;;
-    vuna-gate) printf 'gate\n' ;;
-    vuna-target-wasm) printf 'target-wasm\n' ;;
+    vunac) printf 'compiler/vunac\n' ;;
+    vuna) printf 'tools/cli\n' ;;
+    vuna-toolchain) printf 'tools/toolchain\n' ;;
+    vuna-fmt) printf 'tools/fmt\n' ;;
+    vuna-lint) printf 'tools/lint\n' ;;
+    vuna-lsp) printf 'tools/lsp\n' ;;
+    vuna-repl) printf 'tools/repl\n' ;;
+    vuna-test) printf 'tools/test\n' ;;
+    vuna-cost) printf 'tools/cost\n' ;;
+    vuna-dev) printf 'tools/dev\n' ;;
+    vuna-gate) printf 'tools/gate\n' ;;
+    vuna-target-wasm) printf 'tools/target-wasm\n' ;;
     *) printf '' ;;
   esac
 }
@@ -126,7 +126,7 @@ resolve_target() {
       ;;
   esac
   if [ ${#pkgs[@]} -eq 1 ] && [ "${pkgs[0]}" = vuna ]; then
-    printf '%s\n' "$ROOT/packages/cli/.output/bin/vuna"
+    printf '%s\n' "$ROOT/packages/tools/cli/.output/bin/vuna"
     return 0
   fi
   if owner=$(owner_of_cmd "$cmd"); then
@@ -247,12 +247,12 @@ ensure_builtin_artifacts() {
   out=$(nix build --no-link --print-out-paths "$ROOT#vuna-core-state" | tail -n 1)
   [ -f "$out/CoreState.vuna" ] || die "找不到 .#vuna-core-state 产物: ${out:-<空>}"
   [ -f "$out/CoreSurface.vuna" ] || die "找不到 .#vuna-core-state 的表面投影: ${out:-<空>}"
-  mkdir -p "$ROOT/packages/vunac-driver/lib/Vunac/Builtin" \
-    "$ROOT/packages/toolkit-core/lib/Vuna/Toolkit"
-  cp "$out/CoreState.vuna" "$ROOT/packages/vunac-driver/lib/Vunac/Builtin/CoreState.vuna"
-  chmod u+w "$ROOT/packages/vunac-driver/lib/Vunac/Builtin/CoreState.vuna"
-  cp "$out/CoreSurface.vuna" "$ROOT/packages/toolkit-core/lib/Vuna/Toolkit/CoreSurface.vuna"
-  chmod u+w "$ROOT/packages/toolkit-core/lib/Vuna/Toolkit/CoreSurface.vuna"
+  mkdir -p "$ROOT/packages/compiler/vunac-driver/lib/Vunac/Builtin" \
+    "$ROOT/packages/tools/toolkit-core/lib/Vuna/Toolkit"
+  cp "$out/CoreState.vuna" "$ROOT/packages/compiler/vunac-driver/lib/Vunac/Builtin/CoreState.vuna"
+  chmod u+w "$ROOT/packages/compiler/vunac-driver/lib/Vunac/Builtin/CoreState.vuna"
+  cp "$out/CoreSurface.vuna" "$ROOT/packages/tools/toolkit-core/lib/Vuna/Toolkit/CoreSurface.vuna"
+  chmod u+w "$ROOT/packages/tools/toolkit-core/lib/Vuna/Toolkit/CoreSurface.vuna"
 }
 
 COMPILER=$(resolve_compiler)
@@ -277,7 +277,7 @@ for dir in "${PLUGIN_DIRS[@]}"; do
   add_exec_dir "$ROOT/packages/$dir/.output/bin"
 done
 
-base_dir=$ROOT/packages/base
+base_dir=$ROOT/packages/shared/base
 [ -f "$base_dir/vuna.toml" ] || die "找不到 base: $base_dir"
 
 wasm_runner=${VUNA_WASM_RUNNER:-}
@@ -285,7 +285,7 @@ if [ -z "$wasm_runner" ] && [ -f "$ROOT/wasm-host/run.mjs" ]; then
   wasm_runner=$ROOT/wasm-host/run.mjs
 fi
 
-dev_bin=$ROOT/packages/dev/.output/bin/vuna-dev
+dev_bin=$ROOT/packages/tools/dev/.output/bin/vuna-dev
 if [ "$print_env" -eq 1 ]; then
   printf 'export VUNA_BASE=%q\n' "$base_dir"
   printf 'export VUNAC=%q\n' "$COMPILER"

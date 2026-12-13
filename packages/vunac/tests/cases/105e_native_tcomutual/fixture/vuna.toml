@@ -1,5 +1,0 @@
-[package]
-name = "tcomutual"
-
-[dependencies]
-vuna-base = "../../../../../../packages/base"

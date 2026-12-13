@@ -11,31 +11,31 @@ description = "工具侧包闭包自检（根包的闭包覆盖全部工具包�
 root = "repo"
 
 [[observe]]
-exec = ["$VUNAC", "check", "--lib", "--app", "--deny-warnings", "packages/cli"]
+exec = ["$VUNAC", "check", "--lib", "--app", "--deny-warnings", "packages/tools/cli"]
 merge = true
 exit = 0
 
 [[observe]]
-exec = ["$VUNAC", "check", "--lib", "--app", "--deny-warnings", "packages/lsp"]
+exec = ["$VUNAC", "check", "--lib", "--app", "--deny-warnings", "packages/tools/lsp"]
 merge = true
 exit = 0
 
 [[observe]]
-exec = ["$VUNAC", "check", "--lib", "--app", "--deny-warnings", "packages/repl"]
+exec = ["$VUNAC", "check", "--lib", "--app", "--deny-warnings", "packages/tools/repl"]
 merge = true
 exit = 0
 
 [[observe]]
-exec = ["$VUNAC", "check", "--lib", "--app", "--deny-warnings", "packages/cost"]
+exec = ["$VUNAC", "check", "--lib", "--app", "--deny-warnings", "packages/tools/cost"]
 merge = true
 exit = 0
 
 [[observe]]
-exec = ["$VUNAC", "check", "--lib", "--app", "--deny-warnings", "packages/dev"]
+exec = ["$VUNAC", "check", "--lib", "--app", "--deny-warnings", "packages/tools/dev"]
 merge = true
 exit = 0
 
 [[observe]]
-exec = ["$VUNAC", "check", "--lib", "--app", "--deny-warnings", "packages/gate"]
+exec = ["$VUNAC", "check", "--lib", "--app", "--deny-warnings", "packages/tools/gate"]
 merge = true
 exit = 0

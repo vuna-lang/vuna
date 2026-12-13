@@ -1,32 +1,32 @@
 # 标准库（vuna-base）
 
-本页是 `vuna-base`（模块 `Base.*`，模块根 `packages/base/lib/`）的模块清单与使用规则：门面、
+本页是 `vuna-base`（模块 `Base.*`，模块根 `packages/shared/base/lib/`）的模块清单与使用规则：门面、
 自动导入、度量用 `Nat` 的边界、内建与库的分工、容器复杂度契约。容器选型与每个成员的表示 /
 复杂度见 [data.md](data.md)；效应语义见 [effects.md](effects.md)；原语语义见
 [primitives.md](primitives.md)。
 
-标准库是独立成员包。编译器是它的第一个用户：`packages/compiler-base/lib/Vunac/Base/Check.vuna`
+标准库是独立成员包。编译器是它的第一个用户：`packages/shared/compiler-base/lib/Vunac/Base/Check.vuna`
 只是门面（整模块重导出 `Base.Data.Tuple.Ops` / `Base.Data.Bool` / `Base.Data.List` /
 `Base.Data.Maybe` / `Base.Data.Result` / `Base.Data.String` + 保留编译器的 `Pos` / `Span`、
 模块路径与诊断工具），编译器不再私自重复定义 `Maybe` / `List` 等类型。包名 `vuna-base` 与模块
 命名空间 `Base.*` 是两回事。
 
-语言内建层是独立的 `Core`（包 `core`，源码 `packages/core/lib/Core.vuna`）。构建期由
+语言内建层是独立的 `Core`（包 `core`，源码 `packages/shared/core/lib/Core.vuna`）。构建期由
 `vunac builtin-artifact` 一次精化生成两份产物（都是构建输出，不入库；Nix 派生
 `vuna-core-state` / devShell / rotation 生成，`checks.vuna-builtin-artifact` 校验生成器的
 可重复性与载荷卫生）：
 
-- `packages/vunac-driver/lib/Vunac/Builtin/CoreState.vuna`：完整**精化产物**
+- `packages/compiler/vunac-driver/lib/Vunac/Builtin/CoreState.vuna`：完整**精化产物**
   （`ElabUnit` 的规范编码 + docstring），Loader 以已精化依赖模块的身份预置 `Core`
   （没有 parse / resolve / elab）；
-- `packages/toolkit-core/lib/Vuna/Toolkit/CoreSurface.vuna`：工具侧**表面投影**
+- `packages/tools/toolkit-core/lib/Vuna/Toolkit/CoreSurface.vuna`：工具侧**表面投影**
   （导出表 + fixity），给 `FixityCache` 做 per-file fixity 解析与模块图校验用；
   类型 / 类 / 实例 / 定义体仍只来自完整 `CoreState`。
 
 工作树里的生成物由 devShell / pre-commit / `vuna-run-tests` 自动补齐；裸 checkout 手动跑
-自检时可用 `nix run .#vuna-builtin-artifact -- --pkg packages/core --out
-packages/vunac-driver/lib/Vunac/Builtin/CoreState.vuna --surface-out
-packages/toolkit-core/lib/Vuna/Toolkit/CoreSurface.vuna` 生成。`vuna-base` 声明 `core`
+自检时可用 `nix run .#vuna-builtin-artifact -- --pkg packages/shared/core --out
+packages/compiler/vunac-driver/lib/Vunac/Builtin/CoreState.vuna --surface-out
+packages/tools/toolkit-core/lib/Vuna/Toolkit/CoreSurface.vuna` 生成。`vuna-base` 声明 `core`
 依赖，`Base.Data.Bool` / `Base.Data.List` / `Base.Data.Nat` 等模块从 `Core` 重导出类型与核心 class。
 
 ## 模块
@@ -88,7 +88,7 @@ packages/toolkit-core/lib/Vuna/Toolkit/CoreSurface.vuna` 生成。`vuna-base` �
 | `Base.Container` | 容器门面（只提供路径）：`HashMap` / `HashSet` / `TreeMap` / `TreeSet` / `Queue` / `PriorityQueue` / `Array` / `Region` / `Sort`，用路径区分 `insert` / `fromList` / `toList` / `size` 等同名操作 |
 | `Base.Effect` | 效应门面（只提供路径）：`Core` / `CoreApi`（类型面）/ `State` / `Reader` / `Error` / `ScopedError` / `Ref` / `Fs` / `Console` / `Clock` / `Env` / `Stdin` / `Net` / `Process`，以及 `Pure` 子树 |
 | `Base.Effect.Pure` | 纯效应表示门面（只提供路径，无运行时 handler） |
-| `Core` | 语言内建层（`packages/core/lib/Core.vuna`，包 `core`）：`Int` / `String` / `Float` / `Array` / `LinFun`（`axiom` 声明类型身份）与 `Bool` / `Nat` / `List` / `Fin` / `Unit` / `Vec` / `Ordering` / `Named` / `Row` / `Member` / `Eff` / `HostOp` / `FieldLabel`，`Eq` / `Ord` / `Num` / `Neg` / `Show` / `Functor` / `Applicative` / `Monad` / `Interp` / `FromString` / `FromInt` / `FromFloat` / `HasField`，内置类型的 `Show` / `Eq` / `Ord` / `Num` / `Neg` 实例、`Monad (Eff r)`、`Interp` blanket、核心算子 fixity（含 `++` / `$` / `|>`）、`$` / `|>` 定义与 `Eff` 接口。对每个模块自动可见 |
+| `Core` | 语言内建层（`packages/shared/core/lib/Core.vuna`，包 `core`）：`Int` / `String` / `Float` / `Array` / `LinFun`（`axiom` 声明类型身份）与 `Bool` / `Nat` / `List` / `Fin` / `Unit` / `Vec` / `Ordering` / `Named` / `Row` / `Member` / `Eff` / `HostOp` / `FieldLabel`，`Eq` / `Ord` / `Num` / `Neg` / `Show` / `Functor` / `Applicative` / `Monad` / `Interp` / `FromString` / `FromInt` / `FromFloat` / `HasField`，内置类型的 `Show` / `Eq` / `Ord` / `Num` / `Neg` 实例、`Monad (Eff r)`、`Interp` blanket、核心算子 fixity（含 `++` / `$` / `|>`）、`$` / `|>` 定义与 `Eff` 接口。对每个模块自动可见 |
 | `Base` | 包门面：整模块重导出核心模块（`Core` + `Base.Data.*` / `Base.Class.*` 等；核心类型含 `Vec` / `Fin`，不含哈希容器）；不自动注入，需要时显式 `import Base` |
 
 推荐入口层：每个模块自动可见 `Core`（语言必需的类型、class、运算符）；标准库需要显式
@@ -96,10 +96,10 @@ packages/toolkit-core/lib/Vuna/Toolkit/CoreSurface.vuna` 生成。`vuna-base` �
 `Base.Container.X`、效应用 `Base.Effect.X`，统一写 `import <门面>.<路径> as <别名>`。别名
 import 同时绑定限定名与非限定名。
 
-`packages/base/vuna.toml` 的 `[export]` 列出**全部** `Base.*` 模块：标准库没有「跨包不可见」
+`packages/shared/base/vuna.toml` 的 `[export]` 列出**全部** `Base.*` 模块：标准库没有「跨包不可见」
 的叶子，`import Base.Effect.Fs` / `Base.Container.HashMap` 等跨包都合法。门面是推荐入口（它们
 做扁平重导出），leaf 只在需要具体实现 / 类型时 import。新增 leaf 必须同时加进 `[export]`，
-否则依赖方会报 `LD_ModuleNotExported`。`[export]` 名单与 `packages/base/lib/**` 的模块头一一
+否则依赖方会报 `LD_ModuleNotExported`。`[export]` 名单与 `packages/shared/base/lib/**` 的模块头一一
 对应；各门面内部的模块清单以门面模块头为真源。
 
 抽象类型（`HashMap`、`HashSet`、`TreeMap`、`TreeSet`、`Queue`、`PriorityQueue`）的构造器保持

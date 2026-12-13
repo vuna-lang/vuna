@@ -207,8 +207,8 @@
 | 文件可见 fixity（lint / index / doc / 符号排序） | `Loader.Load.fixitiesForSource` + `Frontend.Fixity.reorderProgram` |
 | 方法投影判定 / 特化 | `Elab.Dict.isEqMethod` / `isCmpMethod` / `specializeEqTy` / `specializeCmpTy` |
 | 内建 runtime 名 | `Vunac.Base.Intrinsics.allIntrinsics`（`bi_*` 仅内部可见） |
-| 核心 class 声明 | `packages/core/lib/Core.vuna` |
-| 核心 fixity | `packages/core/lib/Core.vuna`（含 `++` / `$` / `|>`） |
+| 核心 class 声明 | `packages/shared/core/lib/Core.vuna` |
+| 核心 fixity | `packages/shared/core/lib/Core.vuna`（含 `++` / `$` / `|>`） |
 | `>>` 的展开 | `Frontend.Fixity.infixTerm`（`bind a (\_ -> b)`） |
 | 终止性守卫识别 | `Elab.Termination.Measure.guardPosVar`（按 `Ord` 方法短名；实现也接受 `lt` / `le` / `ge` 形状） |
 

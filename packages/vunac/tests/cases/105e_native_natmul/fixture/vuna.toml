@@ -1,5 +1,0 @@
-[package]
-name = "natmul"
-
-[dependencies]
-vuna-base = "../../../../../../packages/base"

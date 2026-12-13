@@ -7,22 +7,25 @@
 
 # 语言与类型
 /docs/reference/language/ @running-grass
-/packages/core/ @running-grass
-/packages/base/ @running-grass
+/packages/shared/core/ @running-grass
+/packages/shared/base/ @running-grass
 
 # 编译器与 IR
 /docs/reference/compiler/ @running-grass
-/packages/vunac/ @running-grass
-/packages/compiler-base/ @running-grass
-/packages/ir/ @running-grass
+/packages/compiler/ @running-grass
+/packages/shared/compiler-base/ @running-grass
+/packages/shared/ir/ @running-grass
+/packages/shared/vunac-frontend/ @running-grass
+/packages/shared/vunac-loader/ @running-grass
 
 # 后端
 /docs/reference/backends/ @running-grass
-/packages/target-wasm/ @running-grass
+/packages/tools/target-wasm/ @running-grass
 
 # 工具链、测试、构建
 /docs/reference/tooling/ @running-grass
-/packages/{cli,toolchain,toolkit,plugin-kit,fmt,lint,lsp,repl,test,dev,json,obs}/ @running-grass
+/packages/tools/ @running-grass
+/packages/shared/plugin-kit/ @running-grass
 /checks/ @running-grass
 /nix/ @running-grass
 /scripts/ @running-grass

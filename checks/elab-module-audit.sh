@@ -17,8 +17,8 @@ mkdir -p "$work/tmp"
 
 # 空包状态：对拍不能靠旧缓存命中「看起来一致」。
 if ! TMPDIR="$work/tmp" VUNA_PKG_STATE="$work/store" \
-  "$VUNA_SEED" audit-elab packages/base >"$work/out" 2>"$work/err"; then
-  echo "elab-module-audit: audit-elab packages/base 失败" >&2
+  "$VUNA_SEED" audit-elab packages/shared/base >"$work/out" 2>"$work/err"; then
+  echo "elab-module-audit: audit-elab packages/shared/base 失败" >&2
   grep -v ' ok$' "$work/out" | head -20 >&2
   tail -20 "$work/err" >&2
   exit 1

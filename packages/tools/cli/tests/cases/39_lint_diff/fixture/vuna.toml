@@ -1,0 +1,9 @@
+[package]
+name = "lint-pkg"
+
+[dependencies]
+vuna-base = "../../../../../../../packages/shared/base"
+
+[lint]
+preset = "recommended"
+max-warnings = 0

@@ -25,7 +25,7 @@
 | `Vuna.Fmt` / `Vuna.Lint` / `Vuna.Toolchain.Doc` / … | `fmt` / `lint` / `toolchain` | 工具实现 |
 
 命令实现只调用 `Vuna.Toolchain.Commands.parseCmdArgs`：flag 表来自命令表，未知 flag 的校验与
-帮助文本不会各写一份。新增命令 = 命令表一条 + Registry 一条；`packages/cli/tests/cases/14_cli_*/case.toml`
+帮助文本不会各写一份。新增命令 = 命令表一条 + Registry 一条；`packages/tools/cli/tests/cases/14_cli_*/case.toml`
 逐条跑 `vuna help <path>` 与分组命令，漏接线会红。
 
 ## 插件发现
@@ -54,12 +54,12 @@
 | `vuna-repl` | `repl` | repl |
 | `vuna-test` | `test` | test |
 | `vunac` | `compiler` | check / build / pack / compile；裸 flag（未知 flag 提示）也转给它（已删 flag 提示的真源） |
-| `vuna-dev` | `dev` | 仓库专用的 `vuna-dev …`（obs / errors gen / ir dump；`map`/`api`/`errors` 共用 `Vuna.Inspect.*`）；独立包 `packages/dev`，不随产品安装 |
-| `vuna-gate` | `gate` | 仓库门禁 `vuna-gate verify list\|validate\|plan\|run`；独立包 `packages/gate`，只读 git / `checks/` / 测试 inventory |
+| `vuna-dev` | `dev` | 仓库专用的 `vuna-dev …`（obs / errors gen / ir dump；`map`/`api`/`errors` 共用 `Vuna.Inspect.*`）；独立包 `packages/tools/dev`，不随产品安装 |
+| `vuna-gate` | `gate` | 仓库门禁 `vuna-gate verify list\|validate\|plan\|run`；独立包 `packages/tools/gate`，只读 git / `checks/` / 测试 inventory |
 | `vuna-target-wasm` | `target-wasm` | `--target wasm` 的后端：读 IR 编码、写 `main.wat` + 能力告警 |
 
 `--target native` 在 `vunac` 进程内完成（`Vuna.Target.Native.Module` + `Render.renderFiles`），
-没有独立插件、也不编码 IR；native 的 IR 调试入口是 `packages/vunac/app/Debug/NativeIr.vuna`
+没有独立插件、也不编码 IR；native 的 IR 调试入口是 `packages/compiler/vunac/app/Debug/NativeIr.vuna`
 （构建为 `vuna-native-ir`，见 [debugging.md](debugging.md)）。
 
 `vunac` 与自举 stage-1 是**同一个产物**：包的入口就是产品插件入口，nix 把它装成两个名字。
@@ -315,7 +315,7 @@ error。调试与运行时错误的整体工作流见 [debugging.md](debugging.m
 
 | 域 | 含义 | 真源 |
 | --- | --- | --- |
-| `TC_` | Elab 精化 / 终止性 / 覆盖性诊断 | `packages/compiler-base/lib/Vunac/Base/ErrorCatalog/Elab.vuna` |
+| `TC_` | Elab 精化 / 终止性 / 覆盖性诊断 | `packages/shared/compiler-base/lib/Vunac/Base/ErrorCatalog/Elab.vuna` |
 | `CG_` | Codegen / Driver / Dt 诊断 | `Base/ErrorCatalog/Codegen.vuna` |
 | `LX_` | 词法诊断 | `Base/ErrorCatalog/LexParse.vuna` |
 | `PS_` | 语法诊断 | 同上 |
@@ -325,8 +325,8 @@ error。调试与运行时错误的整体工作流见 [debugging.md](debugging.m
 | `IC_` | 编译器内部错误（不变量/燃料耗尽；internal compiler error，exit 2） | `Base/ErrorCatalog/Internal.vuna` |
 | `TOOL_` | 工具命令失败（CLI / 插件参数、输入、环境；无源码 span，exit 2） | `Base/ErrorCatalog/Tool.vuna` |
 | `UN_` | 告警（未使用/冗余/遮蔽；severity = warning） | `Base/ErrorCatalog/Usage.vuna` |
-| `LN_` | lint 规则 | `packages/lint/lib/Vuna/Lint/Diagnostics.vuna` |
-| `FX_` | 错误修复规则（从可修复 `LN_` 推导，`FX_` + 规则名去 `-`） | `packages/lint/lib/Vuna/Lint/Diagnostics.vuna` |
+| `LN_` | lint 规则 | `packages/tools/lint/lib/Vuna/Lint/Diagnostics.vuna` |
+| `FX_` | 错误修复规则（从可修复 `LN_` 推导，`FX_` + 规则名去 `-`） | `packages/tools/lint/lib/Vuna/Lint/Diagnostics.vuna` |
 
 约定：符号**语义稳定**；同语义消息**共享**一个符号；**一个码只承载一种语义**。没有
 「诊断码只增不删」约定：vuna 未发布、无兼容义务，允许删除/重命名码（同步目录与夹具）。

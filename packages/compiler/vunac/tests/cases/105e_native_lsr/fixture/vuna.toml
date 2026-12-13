@@ -1,0 +1,5 @@
+[package]
+name = "lsr"
+
+[dependencies]
+vuna-base = "../../../../../../../packages/shared/base"

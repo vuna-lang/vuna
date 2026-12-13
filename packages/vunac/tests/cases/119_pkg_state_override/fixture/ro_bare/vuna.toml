@@ -1,7 +1,0 @@
-[package]
-name = "state-ro-bare"
-[export]
-modules = ["M"]
-
-[dependencies]
-vuna-base = "../../../../../../../packages/base"

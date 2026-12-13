@@ -14,7 +14,7 @@ trap 'rm -rf "$tmp"' EXIT
 build_pkg() {
   d=$1
   mkdir -p "$d/app"
-  printf '[package]\nname = "%s"\n\n[dependencies]\nvuna-base = "%s"\n' "$2" "${VUNA_BASE:-$PWD/packages/base}" >"$d/vuna.toml"
+  printf '[package]\nname = "%s"\n\n[dependencies]\nvuna-base = "%s"\n' "$2" "${VUNA_BASE:-$PWD/packages/shared/base}" >"$d/vuna.toml"
   printf '%s' "$3" >"$d/app/Main.vuna"
   (cd "$d" && "$VUNAC" pack --target wasm --out "$d/out" . >/dev/null)
 }
@@ -59,11 +59,11 @@ done
 if [ -n "${VUNA_PLAYWRIGHT:-}" ]; then
   # 用命令替换收集输出（`>file` 重定向下 Playwright 的 chromium 包装脚本会挂住）。
   browser_log=""
-  if browser_log="$(node packages/vunac/tests/fixtures/wasm_js_host/browser.mjs \
+  if browser_log="$(node packages/compiler/vunac/tests/fixtures/wasm_js_host/browser.mjs \
     "$tmp/host/out/main.wasm" --expect 'hi2
 ' 2>&1)"; then
     printf '%s\n' "$browser_log" | sed 's/^/     /'
-    if browser_log="$(node packages/vunac/tests/fixtures/wasm_js_host/browser.mjs \
+    if browser_log="$(node packages/compiler/vunac/tests/fixtures/wasm_js_host/browser.mjs \
       "$tmp/mixed/out/main.wasm" --expect 'done4
 ' 2>&1)"; then
       printf '%s\n' "$browser_log" | sed 's/^/     /'

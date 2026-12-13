@@ -3,7 +3,7 @@
 #
 # 断言（任一失败即失败）：
 #   1. 关闭口径不产 trace：`VUNA_OBS=0` 的 check 不写任何 trace 文件；
-#   2. 打开后 `VUNA_OBS=2` 的 `check packages/vunac-driver` / `check packages/base` 各产出合法 trace：
+#   2. 打开后 `VUNA_OBS=2` 的 `check packages/compiler/vunac-driver` / `check packages/shared/base` 各产出合法 trace：
 #      `vuna-dev obs validate` 退出码 0、事件数 > 0、元数据 schema 正确；
 #   3. `vuna-dev obs summarize --json` 输出单行 JSON 且含 `spans` / `wallUs`；
 #   4. 编译器自观测至少产出 `vuna.elab` + `vuna.codegen.check` 两个阶段跨度
@@ -49,7 +49,7 @@ run_with_obs() { # level pkg store-suffix trace-suffix [full-elab]
   dir="$trace_root/$4"
   full=${5:-1}
   rm -rf "$store" "$dir"
-  # `VUNA_ELAB_FULL=1`：`check packages/base` 等库包默认走「依赖序覆盖」捷径跳过精化，
+  # `VUNA_ELAB_FULL=1`：`check packages/shared/base` 等库包默认走「依赖序覆盖」捷径跳过精化，
   # 那样不产生任何阶段跨度；门禁要验的是「打开观测后确实有跨度」，因此默认强制全量。
   VUNA_PKG_STATE="$store" VUNA_ELAB_FULL="$full" VUNA_OBS="$level" VUNA_OBS_DIR="$dir" \
     "$VUNAC" check "$pkg" >"$OUT/check-$4.out" 2>&1 || {
@@ -61,7 +61,7 @@ run_with_obs() { # level pkg store-suffix trace-suffix [full-elab]
 }
 
 # ---------------------------------------------------------------- 1) 关闭口径
-off_dir=$(run_with_obs 0 packages/vunac-driver off off)
+off_dir=$(run_with_obs 0 packages/compiler/vunac-driver off off)
 if [ -n "$(find "$off_dir" -name '*.jsonl' -type f 2>/dev/null)" ]; then
   find "$off_dir" -name '*.jsonl' -type f >&2
   fail "observation is off (VUNA_OBS=0) but a trace file was written"
@@ -129,7 +129,7 @@ done
 spkg="$OUT/sample-app"
 mkdir -p "$spkg/app"
 printf '[package]\nname = "obs-sample"\n\n[dependencies]\nvuna-base = "%s"\nvuna-obs = "%s"\n' \
-  "$PWD/packages/base" "$PWD/packages/obs" >"$spkg/vuna.toml"
+  "$PWD/packages/shared/base" "$PWD/packages/tools/obs" >"$spkg/vuna.toml"
 cat >"$spkg/app/Main.vuna" <<'VEOF'
 import Base
 import Obs
@@ -228,7 +228,7 @@ csize=$(wc -c <"$ctrace" | tr -d ' ')
 # `selfExit` 直接走退出原语，普通返回路径的 probe 不会再执行；`gcend` 必须由退出原语写出。
 gcpkg="$OUT/gc-exit-app"
 mkdir -p "$gcpkg/app"
-printf '[package]\nname = "gc-exit"\n\n[dependencies]\nvuna-base = "%s"\n' "$PWD/packages/base" >"$gcpkg/vuna.toml"
+printf '[package]\nname = "gc-exit"\n\n[dependencies]\nvuna-base = "%s"\n' "$PWD/packages/shared/base" >"$gcpkg/vuna.toml"
 cat >"$gcpkg/app/Main.vuna" <<'VEOF'
 import Base
 import Base.Effect.Process

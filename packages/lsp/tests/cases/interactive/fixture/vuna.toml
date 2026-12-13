@@ -1,5 +1,0 @@
-[package]
-name = "lsp-interactive"
-
-[dependencies]
-vuna-base = "../../../../../../packages/base"

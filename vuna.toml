@@ -2,13 +2,13 @@
 # 成员包都在 packages/：cli/（入口，vuna）、vunac/（编译器，vunac）、
 # base/（标准库，vuna-base）。
 [workspace]
-members = ["packages/vunac", "packages/vunac-driver", "packages/vunac-frontend", "packages/vunac-core", "packages/vunac-loader", "packages/vunac-elab", "packages/vunac-lowering", "packages/vunac-native", "packages/compiler-base", "packages/ir", "packages/target-wasm", "packages/dev", "packages/gate", "packages/vunac-tool-api", "packages/base", "packages/core", "packages/plugin-kit", "packages/toolchain", "packages/cli", "packages/obs", "packages/test", "packages/json", "packages/toolkit-core", "packages/toolkit-semantic", "packages/fmt", "packages/lint", "packages/cost", "packages/lsp", "packages/repl"]
+members = ["packages/compiler/vunac", "packages/compiler/vunac-driver", "packages/shared/vunac-frontend", "packages/compiler/vunac-core", "packages/shared/vunac-loader", "packages/compiler/vunac-elab", "packages/compiler/vunac-lowering", "packages/compiler/vunac-native", "packages/shared/compiler-base", "packages/shared/ir", "packages/tools/target-wasm", "packages/tools/dev", "packages/tools/gate", "packages/tools/vunac-tool-api", "packages/shared/base", "packages/shared/core", "packages/shared/plugin-kit", "packages/tools/toolchain", "packages/tools/cli", "packages/tools/obs", "packages/tools/test", "packages/tools/json", "packages/tools/toolkit-core", "packages/tools/toolkit-semantic", "packages/tools/fmt", "packages/tools/lint", "packages/tools/cost", "packages/tools/lsp", "packages/tools/repl"]
 
 # lint 配置由 `vuna lint` 消费；编译器只做 TOML 结构解析，不校验规则语义。
 [lint]
 preset = "recommended"
 max-warnings = 0
-exclude = ["packages/*/tests/**"]
+exclude = ["packages/*/*/tests/**"]
 
 # 仓库测试默认并行度与单 case 预算；包级 family 可覆盖 timeout。
 [test]

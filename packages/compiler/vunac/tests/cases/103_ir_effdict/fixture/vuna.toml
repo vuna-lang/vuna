@@ -1,0 +1,5 @@
+[package]
+name = "effdict"
+
+[dependencies]
+vuna-base = "../../../../../../../packages/shared/base"

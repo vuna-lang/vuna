@@ -223,7 +223,7 @@ Elab / codegen 看不到模板节点。
 `"text ${e} rest"` 中每个 `${e}` 求值后拼进结果：文本块保持原样；洞是
 `Base.Class.Template.interp e`；整体用 `++` 左结合链起（空文本块跳过；只有洞时直接返回
 该洞）。转换语义**完全由 base 的 `Interp` 实例决定**
-（`packages/base/lib/Base/Class/Template.vuna`）：
+（`packages/shared/base/lib/Base/Class/Template.vuna`）：
 
 ```vuna
 class Interp a where

@@ -19,7 +19,7 @@ max_observes=8
 base="checks/data/case-hygiene.allowlist"
 
 files=""
-for f in packages/*/tests/cases/*/case.toml; do
+for f in packages/*/*/tests/cases/*/case.toml; do
   [ -e "$f" ] || continue
   files="$files $f"
 done

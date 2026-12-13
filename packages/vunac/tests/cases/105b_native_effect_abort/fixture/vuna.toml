@@ -1,5 +1,0 @@
-[package]
-name = "effabort"
-
-[dependencies]
-vuna-base = "../../../../../../packages/base"
