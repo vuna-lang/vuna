@@ -484,19 +484,19 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_qtyTags
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_qtyTags:
-  mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9532]
+  mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9526]
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_dataKindTags
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_dataKindTags:
-  mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9533]
+  mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9527]
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_dataStyleTags
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_dataStyleTags:
-  mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9534]
+  mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9528]
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_interpPartTags
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_interpPartTags:
-  mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9535]
+  mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9529]
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_patTags
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_patTags:
