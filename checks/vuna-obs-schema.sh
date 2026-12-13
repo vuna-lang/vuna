@@ -17,7 +17,7 @@
 #      关闭时不写 trace。
 #
 # 由 vuna-dev checks 调用：cwd 是已暂存的工作树，$1 是输出目录，
-# $VUNA 由 Nix 注入。
+# $VUNAC 由 Nix 注入。
 set -eu
 
 OUT=${1:?usage: check.sh OUT}
@@ -28,7 +28,8 @@ if [ ! -d "$OUT" ]; then
   mkdir -p "$OUT"
 fi
 OUT=$(CDPATH= cd -- "$OUT" && pwd)
-: "${VUNA:?VUNA 未设置}"
+: "${VUNAC:?VUNAC 未设置}"
+: "${VUNA_DEV:?VUNA_DEV 未设置}"
 
 trace_root=$OUT/traces
 mkdir -p "$trace_root"
@@ -49,7 +50,7 @@ run_with_obs() { # level pkg store-suffix trace-suffix [full-elab]
   # `VUNA_ELAB_FULL=1`：`check packages/base` 等库包默认走「依赖序覆盖」捷径跳过精化，
   # 那样不产生任何阶段跨度；门禁要验的是「打开观测后确实有跨度」，因此默认强制全量。
   VUNA_PKG_STATE="$store" VUNA_ELAB_FULL="$full" VUNA_OBS="$level" VUNA_OBS_DIR="$dir" \
-    "$VUNA" check "$pkg" >"$OUT/check-$4.out" 2>&1 || {
+    "$VUNAC" check "$pkg" >"$OUT/check-$4.out" 2>&1 || {
     echo "vuna-obs-schema: check $pkg failed (level $level)" >&2
     cat "$OUT/check-$4.out" >&2
     exit 1
@@ -156,7 +157,7 @@ allocLoop n acc =
 main : Int
 main = obsSample "both" 1000 (\_ => deep 100 + allocLoop 200000 0)
 VEOF
-"$VUNA" pack --target native --out "$OUT/sample-out" "$spkg" >"$OUT/sample-build.out" 2>&1 || {
+"$VUNAC" pack --target native --out "$OUT/sample-out" "$spkg" >"$OUT/sample-build.out" 2>&1 || {
   cat "$OUT/sample-build.out" >&2
   fail "native sampling app build failed"
 }

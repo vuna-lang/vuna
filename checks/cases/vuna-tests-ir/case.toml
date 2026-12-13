@@ -3,7 +3,7 @@ name = "vuna-tests-ir"
 cost = "standard"
 tags = ["kind:test", "pkg:vuna-ir", "only:pr", "only:merge"]
 weight = 150
-requires = ["vuna", "vuna-dev", "exec-path", "seed"]
+requires = ["vunac", "vuna-dev", "exec-path", "seed"]
 description = "ir area 切片"
 
 [suite]

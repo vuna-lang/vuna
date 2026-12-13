@@ -10,7 +10,6 @@ set -eu
 root=$(pwd)
 cd "$root"
 
-: "${VUNA:?VUNA must point to the vuna binary}"
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT

@@ -4,13 +4,13 @@ cost = "fast"
 tags = ["kind:static", "always"]
 weight = 60
 timeout = 300
-requires = ["vuna", "exec-path"]
+requires = ["vunac"]
 description = "`vuna check .` 自检"
 
 [input]
 root = "repo"
 
 [[observe]]
-exec = ["$VUNA", "check", "--lib", "--app", "--deny-warnings", "."]
+exec = ["$VUNAC", "check", "--lib", "--app", "--deny-warnings", "."]
 merge = true
 exit = 0

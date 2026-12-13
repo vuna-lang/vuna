@@ -7,7 +7,7 @@
 set -eu
 
 OUT=${1:?usage: vuna-jitter.sh OUT}
-: "${VUNA:?VUNA 未设置}"
+: "${VUNA_TEST:?VUNA_TEST 未设置}"
 : "${VUNA_DEV:?VUNA_DEV 未设置}"
 : "${VUNA_SEED:?VUNA_SEED 未设置}"
 VUNA_BASE=$PWD/packages/base
@@ -33,7 +33,7 @@ for id in $TOP; do
 done
 
 mkdir -p "$OUT"
-"$VUNA" test --all --no-pkg-tests --jobs "$JOBS" --repeat "$REPEAT" --seed "$SEED" "$@" \
+"$VUNA_TEST" --all --no-pkg-tests --jobs "$JOBS" --repeat "$REPEAT" --seed "$SEED" "$@" \
   | tee "$OUT/jitter.log" \
   | grep '^jitter:' > "$OUT/jitter.tsv" || true
 

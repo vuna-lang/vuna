@@ -18,7 +18,7 @@ SELF_TEST=0
 if [ "${2:-}" = "--self-test" ]; then
   SELF_TEST=1
 fi
-: "${VUNA:?VUNA 未设置}"
+: "${VUNA_TOOLCHAIN:?VUNA_TOOLCHAIN 未设置}"
 
 BASE=${VUNA_BASE:-$PWD/packages/base}
 CORE=$PWD/packages/core/lib/Core.vuna
@@ -156,7 +156,7 @@ write_manifest() { # base-dir manifest
 }
 
 run_probe() { # dir n
-  "$VUNA" run "$1" -- "$2"
+  "$VUNA_TOOLCHAIN" run "$1" -- "$2"
 }
 
 check_probes() {

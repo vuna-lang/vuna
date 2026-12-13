@@ -3,7 +3,7 @@ name = "vuna-native-ir-stability"
 cost = "standard"
 tags = ["kind:backend", "pkg:vunac-native", "pkg:vunac", "pkg:vuna-ir", "only:pr", "only:merge", "only:nightly"]
 weight = 120
-requires = ["vuna", "exec-path", "alt-native"]
+requires = ["exec-path", "alt-native"]
 description = "native IR payload 稳定性"
 
 [[observe]]

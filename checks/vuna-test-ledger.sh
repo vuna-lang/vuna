@@ -7,8 +7,8 @@
 set -eu
 
 OUT=${1:?usage: vuna-test-ledger.sh OUT}
-: "${VUNA:?VUNA 未设置}"
+: "${VUNA_TEST:?VUNA_TEST 未设置}"
 
-"$VUNA" test --all --audit-ledger
+"$VUNA_TEST" --all --audit-ledger
 sh nix/tools/test-inventory.sh --check
 mkdir -p "$OUT"

@@ -98,7 +98,15 @@ let
               root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
               export VUNA_REPO_ROOT="$root"
               export VUNA="${automation.cli}/bin/vuna"
+              export VUNAC="${packages.vunac-seed}/bin/vunac"
               export VUNA_DEV="${automation.dev}/bin/vuna-dev"
+              export VUNA_FMT="${packages.vuna-fmt}/bin/vuna-fmt"
+              export VUNA_LINT="${packages.vuna-lint}/bin/vuna-lint"
+              export VUNA_TEST="${packages.vuna-test}/bin/vuna-test"
+              export VUNA_TOOLCHAIN="${packages.vuna-toolchain}/bin/vuna-toolchain"
+              export VUNA_COST="${packages.vuna-cost}/bin/vuna-cost"
+              export VUNA_LSP="${packages.vuna-lsp}/bin/vuna-lsp"
+              export VUNA_REPL="${packages.vuna-repl}/bin/vuna-repl"
               export VUNA_BUILTIN_ARTIFACT="${packages.vuna-builtin-artifact}/bin/vunac"
               export VUNA_EXEC_PATH="${automation.execPath}"
               export VUNA_SEED="${packages.vunac-native-seed}/bin/vunac-seed"
@@ -119,32 +127,10 @@ let
       {
         inherit packages;
 
-        # default 是全量开发环境；需要种子时显式 `nix shell .#vunac-native-seed`。
+        # default 只给一个空 shell：工具与门禁命令都在 `.#check` / `.#check-native`
+        # 的 `VUNA_*` 环境里，不在这里注入任何二进制或变量。
         devShells = {
-          default = pkgs.mkShell {
-            packages = e2eTools ++ [
-              pkgs.gdb
-              packages.vuna-builtin-artifact
-            ];
-            # 单一包状态口径：默认包内 `.vuna`（`VUNA_PKG_STATE` 可整体重定向）。
-            # 测试用独立根（`nix/build/run-tests.nix`），因为 suite 会故意破坏对象。
-            shellHook = ''
-              # 仓库内（含副 worktree）把 hooks 路径指向 .githooks：pre-commit 跑全仓库 fmt/lint/check。
-              if git rev-parse --git-dir >/dev/null 2>&1 && [ "$(git config --get core.hooksPath || true)" != ".githooks" ]; then
-                git config core.hooksPath .githooks
-              fi
-              export VUNA_BUILTIN_ARTIFACT="${packages.vuna-builtin-artifact}/bin/vunac"
-              # 无 manifest 的单文件编译只认 base：指向当前仓库，而不是安装布局。
-              if root=$(git rev-parse --show-toplevel 2>/dev/null); then
-                export VUNA_BASE="$root/packages/base"
-                ${builtinArtifactsHook}
-              fi
-              # 横幅只在交互式终端出现：`nix develop --command` 之类调用（含 NIX_DEVSHELL_QUIET=1）保持静默。
-              if [ -t 1 ] && [ -z "''${NIX_DEVSHELL_QUIET:-}" ]; then
-                echo "vuna dev shell（VUNA_PKG_STATE=''${VUNA_PKG_STATE:-默认包内 .vuna}）"
-              fi
-            '';
-          };
+          default = pkgs.mkShellNoCC { };
 
           # plan 环境：CI 的 plan 步骤只跑 `vuna-dev verify plan`（读 git、`checks/` 与
           # `vuna test --inventory` 的 case 清单），不需要 check shell 的工具链闭包。

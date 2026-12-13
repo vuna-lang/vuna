@@ -27,7 +27,7 @@
 # 没有 `VUNA_PKG_STATE`、`HOME=/homeless-shelter`，天然落 `$TMPDIR/vuna-store`。
 set -eu
 out=${1:?usage: compiler-growth-pkg.sh OUT}
-: "${VUNA:?VUNA 未设置}"
+: "${VUNAC:?VUNAC 未设置}"
 
 MAX_RATIO_MILLI=${VUNA_GROWTH_MAX_RATIO_MILLI:-3300}
 BASE=$PWD/packages/base
@@ -48,7 +48,7 @@ gen_mod() { # n file
 # 测的就变成冷精化而不是增量收尾（本门槛要守的正是后者）。接口对象在 `VUNA_PKG_STATE`，
 # 所以这份预热**必须落在本次计时用的那个 store 里**。
 warm_dep() { # store dir
-  VUNA_PKG_STATE="$1" TMPDIR="$2" "$VUNA" check "$BASE" >/dev/null 2>&1 || {
+  VUNA_PKG_STATE="$1" TMPDIR="$2" "$VUNAC" check "$BASE" >/dev/null 2>&1 || {
     echo "compiler-growth-pkg: dependency check failed for $BASE" >&2
     exit 1
   }
@@ -77,14 +77,14 @@ time_incremental() { # dir -> ms
     cache=$(mktemp -d "$work/cache.XXXXXX")
     warm_dep "$cache/store" "$cache"
     # 先冷跑一次：建立包对象 + 单元/接口缓存（下一次才是增量路径）。
-    VUNA_PKG_STATE="$cache/store" TMPDIR="$cache" "$VUNA" check "$dir" >/dev/null 2>&1 || {
+    VUNA_PKG_STATE="$cache/store" TMPDIR="$cache" "$VUNAC" check "$dir" >/dev/null 2>&1 || {
       echo "compiler-growth-pkg: cold check failed for $dir" >&2
       exit 1
     }
     # 改一行 → 本模块缓存失效，计时的是「重精化本模块 + 收尾」，而不是全命中。
     touch_def "$dir" "$((k + 1))"
     t0=$(date +%s%3N)
-    VUNA_PKG_STATE="$cache/store" TMPDIR="$cache" "$VUNA" check "$dir" >/dev/null 2>&1 || {
+    VUNA_PKG_STATE="$cache/store" TMPDIR="$cache" "$VUNAC" check "$dir" >/dev/null 2>&1 || {
       echo "compiler-growth-pkg: incremental check failed for $dir" >&2
       exit 1
     }

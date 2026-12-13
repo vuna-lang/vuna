@@ -3,7 +3,7 @@ name = "vuna-cost-recompute"
 cost = "standard"
 tags = ["kind:test", "pkg:vuna-cost"]
 weight = 60
-requires = ["vuna", "exec-path", "base"]
+requires = ["vuna-cost", "base"]
 description = "类别 1 表条目源码重算 ratchet"
 
 [[observe]]

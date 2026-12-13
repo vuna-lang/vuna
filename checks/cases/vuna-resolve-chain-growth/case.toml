@@ -3,7 +3,7 @@ name = "vuna-resolve-chain-growth"
 cost = "standard"
 tags = ["kind:perf", "pkg:vunac-frontend", "pkg:vunac-loader", "type:perf", "only:nightly"]
 weight = 60
-requires = ["vuna", "vuna-dev", "exec-path"]
+requires = ["vunac", "vuna-dev"]
 description = "长中缀链名字收集增长率"
 
 [[observe]]

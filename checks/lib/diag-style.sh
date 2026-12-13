@@ -8,7 +8,7 @@
 #   - 无首尾空白、无双空格、不以 `error`/`Error`/`ERR` 开头；
 #   - 插值占位符只允许 `<0>`..`<9>`（模板 arity 由类型索引保证，这里只查拼写）。
 set -eu
-: "${VUNA:?VUNA must point to a vuna binary}"
+: "${VUNA_DEV:?VUNA_DEV must point to the vuna-dev binary}"
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT

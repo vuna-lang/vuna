@@ -24,7 +24,8 @@
 # n² 的前端会被精化的固定成本掩盖；这里把 lex / syntax / fmt 的读数直接拿出来比。
 set -eu
 out=${1:?usage: frontend-growth.sh OUT}
-: "${VUNA:?VUNA 未设置}"
+: "${VUNAC:?VUNAC 未设置}"
+: "${VUNA_FMT:?VUNA_FMT 未设置}"
 
 MAX_RATIO_MILLI=${VUNA_FRONTEND_MAX_RATIO_MILLI:-2500}
 MAX_OVERALL_MILLI=${VUNA_FRONTEND_MAX_OVERALL_MILLI:-8000}
@@ -81,7 +82,7 @@ one_us() { # file -> "lex syntax"（单次独立冷跑，span 折算成 CPU µs�
   stamp_times "$cache/times-before"
   t0=$(date +%s%3N)
   VUNA_PKG_STATE="$cache/store" TMPDIR="$cache" VUNA_OBS=1 VUNA_OBS_DIR="$dir" \
-    "$VUNA" check "$f" >"$cache/check.out" 2>&1 || {
+    "$VUNAC" check "$f" >"$cache/check.out" 2>&1 || {
     echo "frontend-growth: check failed for $f" >&2
     cat "$cache/check.out" >&2
     exit 1
@@ -122,7 +123,7 @@ one_fmt_ms() { # file -> CPU ms（单次独立冷跑；fmt --check 只做「是�
   f=$1
   cache=$(mktemp -d "$work/cache.XXXXXX")
   stamp_times "$cache/times-before"
-  VUNA_PKG_STATE="$cache/store" TMPDIR="$cache" "$VUNA" fmt --check "$f" >"$cache/fmt.out" 2>&1 || {
+  VUNA_PKG_STATE="$cache/store" TMPDIR="$cache" "$VUNA_FMT" --check "$f" >"$cache/fmt.out" 2>&1 || {
     echo "frontend-growth: fmt --check failed for $f (probe should be canonical)" >&2
     cat "$cache/fmt.out" >&2
     exit 1

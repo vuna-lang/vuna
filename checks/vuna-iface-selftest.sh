@@ -12,7 +12,7 @@
 set -eu
 
 OUT=${1:?usage: vuna-iface-selftest.sh OUT}
-: "${VUNA:?VUNA 未设置}"
+: "${VUNAC:?VUNAC 未设置}"
 
 work=$(mktemp -d "$OUT/iface-selftest.XXXXXX")
 export VUNA_PKG_STATE="$work/store"
@@ -20,7 +20,7 @@ export TMPDIR="$work/tmp"
 mkdir -p "$TMPDIR"
 
 for pkg in packages/base packages/vunac-driver; do
-  if ! VUNA_IFACE_SELFTEST=1 VUNA_LOG=debug "$VUNA" check "$pkg" \
+  if ! VUNA_IFACE_SELFTEST=1 VUNA_LOG=debug "$VUNAC" check "$pkg" \
     >"$work/out" 2>"$work/err"; then
     echo "iface-selftest: check $pkg 失败（自证失败时写侧不写接口）" >&2
     tail -40 "$work/out" "$work/err" >&2
