@@ -103,7 +103,7 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_depSemanticText:
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
   mov rdi, rax
-  call vuna_Vunac_x46_Frontend_x46_Manifest_x46_depSourceText
+  call vuna_Vunac_x46_Frontend_x46_Manifest_x46_depSourceIdentityText
   mov rsi, rax
   mov rdi, [rbp-32]
   call rt_str_concat
