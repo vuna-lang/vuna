@@ -1,0 +1,33 @@
+import Base
+-- handler 的 opH 里再发同族默认实例的操作：当前帧在执行 opH，必须落到外层 handler，
+-- 不能重入自己。
+import Base.Effect.Core as Eff
+import Base.Effect.Reader as EffReader
+
+prog : Eff [ReaderOp Int] Int
+prog = EffReader.ask "default" Int
+
+innerRet : Int -> Eff [ReaderOp Int] Int
+innerRet a = pure a
+
+innerOpH : (i : Type) -> (o : ReaderOp Int i) -> (Eff.resIdx i o -> Eff [ReaderOp Int] Int) -> Eff [ReaderOp Int] Int
+innerOpH i op k =
+  case op of
+    Ask => do
+      x <- EffReader.ask "default" Int
+      k (x + 1)
+
+outerRet : Int -> Int
+outerRet a = a
+
+outerOpH : (i : Type) -> (o : ReaderOp Int i) -> (Eff.resIdx i o -> Int) -> Int
+outerOpH i op k =
+  case op of
+    Ask => k 41
+
+main : Int
+main =
+  runPure
+    (EffReader.handleReader "default" Int outerRet outerOpH
+      (joinEff
+        (EffReader.handleReader "default" Int innerRet innerOpH prog)))
