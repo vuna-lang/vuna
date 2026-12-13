@@ -171,7 +171,7 @@ checkPackageAt ctx raw fuel wantWarnings scopes pkg =
               -- 是这些模块唯一的告警来源（重复条目由驱动层 dedupe）。
               full <- elabFullRequested
               let
-                covered = scopes.csApp && allNamesIn names (map euNameOf written)
+                covered = scopes.csApp && allNamesIn names written
               in if not full && covered then
                 do
                   let
@@ -608,8 +608,22 @@ ifaceLocNorm ctx = locationPathUnder (map rootDir (contextScanRoots ctx)) (conte
 -- | 包级 check 入口：直接精化；`VUNA_ELAB_FULL=1` 强制全量。
 --
 -- 可执行包与库包只差「检查什么」（`CheckTarget`）；加载、摘要、审计、写回全在同一份。
-checkUncachedAt : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List ClosureMod -> Int -> Bool -> PackageContext -> CheckTarget -> Eff r (Check (List Diagnostic, List ElabUnit))
+-- | 包级 check 的**写回名字**：依赖递归只往上带「本包写出了哪些模块」，不带回
+-- `List ElabUnit`。`ElabUnit` 持有该包精化后的 Core 分区（`euCached`），把它返回给父包会
+-- 让整条依赖链的 Core 在整个检查期间同时在场——那是峰值 live 里最大的一块，而父包只用
+-- 这份列表算一次覆盖性（`allNamesIn`）。名字随本帧返回，单元在本帧结束时就地回收。
+checkUncachedAt : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List ClosureMod -> Int -> Bool -> PackageContext -> CheckTarget -> Eff r (Check (List Diagnostic, List String))
 checkUncachedAt raw fuel wantWarnings ctx target =
+  do
+    r <- checkUncachedUnitsAt raw fuel wantWarnings ctx target
+    pure (
+        case r of
+          ErrC e => ErrC e
+          OkC pair => OkC (firstOf pair, map euNameOf (secondOf pair))
+      )
+
+checkUncachedUnitsAt : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List ClosureMod -> Int -> Bool -> PackageContext -> CheckTarget -> Eff r (Check (List Diagnostic, List ElabUnit))
+checkUncachedUnitsAt raw fuel wantWarnings ctx target =
   do
     full <- elabFullRequested
     if full then
