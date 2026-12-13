@@ -2528,13 +2528,17 @@ rtLogGate c =
   in rtFunc "$rt_log_gate" params [WvI32] locals body
 
 -- | 输出 fd：首次写时打开 `VUNA_LOG_FILE`，失败回退 stderr（2）。
+--
+-- 两条返回路径都在 `if` 的两臂里 `return`，但 `if` 自身不带结果：函数 fallthru 仍要求
+-- 一个 `i32`，校验器会报 `expected 1 elements on the stack for fallthru`。末尾补
+-- `unreachable` 把 fallthru 标成不可达（与运行时其它「两臂都返回」的函数同口径）。
 rtLogSink : RtConsts -> WatFunc
 rtLogSink c =
   let
     locals = [("$path", WvAnyRef), ("$n", WvI32), ("$fd", WvI32)]
     body =
       cat
-        [[IGlobalGet "$g_logFd", IConstI32 0, IBinop "i32.ne", IIf "" [IGlobalGet "$g_logFd", IConstI32 1, IBinop "i32.eq", IIf "i32" [IConstI32 2] [IGlobalGet "$g_logFd"], IReturn] [INop]], rtLogStr c "VUNA_LOG_FILE", [ICall "$rt_getEnv", ILocalSet "$path", ILocalGet "$path", IRefCast "$str", IArrayLen, ILocalSet "$n", ILocalGet "$n", IConstI32 0, IBinop "i32.eq", IIf "" [IConstI32 1, IGlobalSet "$g_logFd", IConstI32 2, IReturn] [INop], ILocalGet "$path", IConstI32 9, IConstI64 150994943, ICall "$rt_pathOpen", ILocalSet "$fd", ILocalGet "$fd", IConstI32 0, IBinop "i32.ge_s", IIf "" [ILocalGet "$fd", IGlobalSet "$g_logFd", ILocalGet "$fd", IReturn] [IConstI32 1, IGlobalSet "$g_logFd", IConstI32 2, IReturn]]]
+        [[IGlobalGet "$g_logFd", IConstI32 0, IBinop "i32.ne", IIf "" [IGlobalGet "$g_logFd", IConstI32 1, IBinop "i32.eq", IIf "i32" [IConstI32 2] [IGlobalGet "$g_logFd"], IReturn] [INop]], rtLogStr c "VUNA_LOG_FILE", [ICall "$rt_getEnv", ILocalSet "$path", ILocalGet "$path", IRefCast "$str", IArrayLen, ILocalSet "$n", ILocalGet "$n", IConstI32 0, IBinop "i32.eq", IIf "" [IConstI32 1, IGlobalSet "$g_logFd", IConstI32 2, IReturn] [INop], ILocalGet "$path", IConstI32 9, IConstI64 150994943, ICall "$rt_pathOpen", ILocalSet "$fd", ILocalGet "$fd", IConstI32 0, IBinop "i32.ge_s", IIf "" [ILocalGet "$fd", IGlobalSet "$g_logFd", ILocalGet "$fd", IReturn] [IConstI32 1, IGlobalSet "$g_logFd", IConstI32 2, IReturn], IUnreachable]]
   in rtFunc "$rt_log_sink" [] [WvI32] locals body
 
 -- | `log@emit(level, scope, text)`：门控放行后写一行，返回盒装 `Int 0`。
