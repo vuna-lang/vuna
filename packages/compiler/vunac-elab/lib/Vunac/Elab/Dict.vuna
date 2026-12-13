@@ -575,7 +575,7 @@ export data MemberLookup(..) : Type where
   MemberFound : Value -> Ec -> MemberLookup
   MemberAbsent : MemberLookup
   MemberStuck : MemberLookup
-  -- 命名行：标签候选 ≥2，推迟到最终化报 TC_AmbiguousInstance；携带候选文本。
+  -- 标签候选 ≥2，推迟到最终化报 TC_AmbiguousInstance；携带候选文本。
   MemberAmbiguous : List String -> MemberLookup
 
 -- 字典域判定只看头部（`Member` 族的 2 参应用），不引化整个值：dom 的脊椎形态是

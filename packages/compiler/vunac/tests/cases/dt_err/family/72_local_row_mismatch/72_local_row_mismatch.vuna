@@ -3,7 +3,7 @@ import Base.Effect.Core as Eff
 import Base.Effect.Reader as EffReader
 
 bad : Eff [] Int
-bad = local "counter" Int (\v => v) (pure 1)
+bad = local Int (\v => v) (pure 1)
 
 main : Int
 main = 1

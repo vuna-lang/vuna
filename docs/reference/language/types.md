@@ -141,10 +141,9 @@ vuna 只有一套类型检查器：依赖类型（DT）的双向精化 + NbE 定
 ## 证明与索引
 
 - **隐式值参数 `{x : a}`**：域是类型 / 索引 / 证明域时可用；隐式 binder 默认擦除（`Rig0`），
-  值只参与类型 / 索引 / 证明，子句体不能按名字引用。例外：隐式 `String` 实例名（effect
-  wrapper 的 `{n : String}`）是运行时值，rig 为 `RigOmega`，子句体可按名字引用；
-  `Member n e r =>` 签名糖会生成隐式证明 binder（`Rig0`）并把 `n` / `r` 量化为
-  `String` / `Row`（见 [effects.md](effects.md)）。其它值类型隐式仍拒绝。
+  值只参与类型 / 索引 / 证明，子句体不能按名字引用。隐式 `String` binder（写成
+  `{n : String}` 时）按 `RigOmega` 保留；`Member n e r =>` 签名糖只生成隐式证明 binder
+  （`Rig0`），`n` 不参与类型（见 [effects.md](effects.md)）。其它值类型隐式仍拒绝。
 - **构造子的 η**：构造子的未饱和引用 / 应用按 η 展开参与 `conv`，因此 `cong ... Succ ...`、
   裸构造子当值传递后再应用都可用。
 - **Tarski 式存在式**：依赖索引取值用运行时类型码 `Ty` + 指标族 `Tm : Ty -> Type` +
@@ -261,8 +260,8 @@ linear data Token : Type where
   与命名洞 `?name` 不冲突：binder 位置由 `binderHead` 先匹配（`?` 后紧跟名字且以 `:` 收尾）。
 - `(x : A)`：ω，运行时任意次（含 0 次），但**类型线性时自动取 1**。
 - 隐式 binder `{x : A}` 与类型层域（`Type` / 高阶 kind）恒为 0；写 `{1 ...}` 报错。例外：
-  隐式 String 实例名（`{n : String}`）按 `RigOmega` 保留；`Member n e r =>` 生成 `Rig0`
-  证明 binder。
+  隐式 `String` binder（`{n : String}`）按 `RigOmega` 保留；`Member n e r =>` 生成 `Rig0`
+  证明 binder（`n` 不参与类型）。
 - `linear data` / `linear record` / `linear newtype` 把族标记为线性；该族的值只能被 quantity
   1 的 binder 绑定（`0` / `?` / `ω` 都不行：`?` 允许不消费，线性令牌会泄漏）。
 
@@ -285,7 +284,7 @@ linear data Token : Type where
 `Elab/Meta` 集中实现：`rigOfQty` 是「源码 quantity → `Rig`」的唯一映射；`binderRig` 是未带
 标注时的默认入口（隐式 / 类型层域 ⇒ 0，显式未标注 ⇒ ω）；线性类型域另有
 `rigForLinearDomain`（强制 1）、`rigOfLinearValue`（值类型线性 ⇒ 1）与 `implicitBinderRig`
-（隐式 `String` 实例名 ⇒ ω）。所有 binder 构造点（`inferPi`、`checkLam`、`checkBinders`、
+（隐式 `String` binder ⇒ ω）。所有 binder 构造点（`inferPi`、`checkLam`、`checkBinders`、
 `inferArgsGo`、`TCon` 构造、case 分支、记录投影、eta、`let`）都走同一入口：
 
 1. 隐式或类型层域 ⇒ 0；显式非 0 标注报 `TC_MultiplicityImplicit` /

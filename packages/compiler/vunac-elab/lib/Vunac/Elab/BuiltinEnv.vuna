@@ -159,7 +159,7 @@ typeCtorKindTerm arity =
 --
 -- `Int` / `String` / `Float` / `Array` / `LinFun` 同时由 `Core` 用 `axiom` 声明。
 -- 这里先登记它们的类型头，是因为 data / class 的 kind 在 `elabSigs` 之前就要解析
--- （`Named : String -> ...`、`show : a -> String` 等）；两份条目同名同 kind，
+-- （`EffLabel`、`show : a -> String` 等）；两份条目同名同 kind，
 -- `dedupGlobals` 按名字合并成同一个 canonical global，不会产生第二份类型身份。
 builtinTypeGlobals : List (String, Term)
 builtinTypeGlobals =

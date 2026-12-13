@@ -24,7 +24,7 @@
   Fmt 打印与 fixity 重排的括号边界都读这份表面形状。
 - **部分糖用保留名编码**，不新增 AST 构造子：`@vuna@list@*` / `@vuna@handle` /
   `@vuna@macro@*` / `@vuna@tuple@*` / `@vuna@ascribe` / `@vuna@do@*` / `?hole` 等覆盖
-  列表字面量、`perform` / `handle`、`f@name`、行条目、元组 / unit、类型标注、do 链与洞。
+  列表字面量、`perform` / `handle`、元组 / unit、类型标注、do 链与洞。
   前缀常量与编解码集中在 `Frontend.Reserved`（`data Reserved` + `classify` /
   `reservedText` 这一对线上字符串编解码）。
 - **工具面看 `Frontend.Ast` 原形**：`Fmt` 按源码顺序打印、`Index` / `Lsp` 扫 binder 与引用、
@@ -72,8 +72,6 @@
 | 形式 | 例子 | 降级 / 语义落点 | 入口 |
 | --- | --- | --- | --- |
 | 应用 | `f a b` | `EApp` | `Frontend.Parser` |
-| 实例名覆盖（应用） | `f@audit x` | `f (@vuna@inst@arg audit) x`，在第一个隐式 String binder 处消费 | `Frontend.Parser`、`Elab.Term.Impl` |
-| 行条目实例名（后置） | `e @audit` | `@vuna@row@at` 编码，行展开期使用 | `Frontend.Parser`、`Elab.Term.Impl` |
 | 中缀 | `a + b` / `` a `f` b `` | parser 直接降级成 `EApp (EVar op) [l, r]`（源码顺序、右嵌套）；Loader 按可见 fixity 重排；未知符号运算符报错 | `Frontend.Fixity`、[operators.md](operators.md) |
 | section | `(+)` / `(+ e)` / `(e +)` | `EVar op` / lambda；直接应用 `(+ e) a` 折叠成 `a + e` | `Frontend.Fixity` |
 | `>>` | `a >> b` | `(>>=) a (\_ => b)`（用调用点可见的 `>>=`） | `Frontend.Fixity.infixTerm` |
@@ -84,13 +82,13 @@
 | `where` | `f x = e where` + 绑定块 | 函数体后的绑定块（每个绑定必须写签名） | `Elab.Term.Support`、[language.md](language.md) |
 | lambda | `\x, y => e` | `ELam`；参数只能是名字（逗号分隔，无 `->` 形式、无参数模式） | `Frontend.Parser` |
 | `do` | `let pat = e` / `pat <- e` / 裸表达式 | do 链（`@vuna@do@bind@*` 标记）；**最后一条必须是裸表达式**；`let` 是纯绑定；`pat <- e` 接受任意不可反驳模式，可反驳模式按普通 `case` 报穷尽性错误 | `Frontend.Parser`、`Loader.Resolve`、[records.md](records.md) |
-| `perform` | `perform (Print s)` | `Base.Effect.Core.performCore` | `Elab.Term.Impl`、[effects.md](effects.md) |
-| `handle` | `handle c { return x -> e`，随后每个 `C p k -> e` 一行，`}` 收尾 | `handleWith` / `handleWithAt` | `Elab.Term.Impl`、[effects.md](effects.md) |
+| `perform` | `perform (Print s)` | `Base.Effect.Core.performCoreLabel` | `Elab.Term.Impl`、[effects.md](effects.md) |
+| `handle` | `handle c { return x -> e`，随后每个 `C p k -> e` 一行，`}` 收尾 | `handleWithLabel` / `handleWithAtLabel` | `Elab.Term.Impl`、[effects.md](effects.md) |
 | 记录构造 | `Point { y = 2, x = 1 }` | 合成位置构造子应用；字段必须写全、必须写 `=` | `Elab.Records`、[records.md](records.md) |
 | 记录更新 | `{ p \| x = 3 }`；可直接作实参 `f { p \| x = 3 }` | `TRecUpd`（语义 = 单分支 case）。实参位置的 `{ name \|` 按更新解析，`{ field = …` 仍是记录字面量 | `Elab.Term.Impl` |
 | 字段访问 | `p.x` / `s.start.x` | `TProj`；刚性类型变量走 `HasField` | `Elab.Term.Impl`、[records.md](records.md) |
 | 列表字面量 | `[]` / `[a, b]` | 保留名 `@vuna@list@nil` / `@vuna@list@cons`，按期望族展开成 `Nil` / `(::)` | `Elab.Term.Impl`、[language.md](language.md) |
-| 行字面量 | `[Fetch]` / `[ConsoleOp@audit]` | 与列表同一语法；行位置的元素展开成 `Named "default"/"audit" ...` | `Elab.Term.Impl`、[effects.md](effects.md) |
+| 行字面量 | `[Fetch]` / `[EffLabel ConsoleOp]` | 与列表同一语法；行位置的裸标签包成 `EffLabel`，已写 `EffLabel f` 的原样使用 | `Elab.Term.Impl`、[effects.md](effects.md) |
 | 模板字符串 | `"hi ${name}"` | `Base.Class.Template.interp e` + `++` 链 | `Loader.Resolve`、本页「模板字符串」 |
 | 洞 | `_` / `?name` | goal（check 位必须有期望类型） | `Elab.Term.Support`、[language.md](language.md) |
 | 内置宏 | `log! "level" msg` / `mark! name` | `Loader.Expand` 展开成隐藏 runtime 原语 | `Loader.Expand` |
@@ -127,7 +125,7 @@
 | QTT 量词 | `(0 x : T) -> U` / `(1 x : T) -> U` / `(? x : T) -> U` | 0 = 擦除，1 = 线性（恰好一次），`?` = 仿射（至多一次），缺省 = ω | [types.md](types.md) |
 | 自由小写名 | `vhead : Vec n a -> a` | 自动量化为隐式参数（`{a : Type}` 等），不需要显式 `forall` | `Elab.Driver`、[types.md](types.md) |
 | 约束前缀 | `f : Eq a, Show a => a -> String` | 允许顶层签名、`where` / `let` 绑定签名、class 方法与 class 头；`axiom` / 构造子 / 字段 / instance 方法报 `PS_ConstraintUnsupportedHere` | [records.md](records.md) |
-| `Member` 签名糖 | `Member n ConsoleOp r => ...` | 展开成 `Member (Named n e) r` + 隐式 `Rig0` 证明 binder | [effects.md](effects.md) |
+| `Member` 签名糖 | `Member n ConsoleOp r => ...` | 展开成 `Member (EffLabel ConsoleOp) r` + 隐式 `Rig0` 证明 binder；`n` 不参与类型 | [effects.md](effects.md) |
 | 类型层字面量 | `Vec 3 a`、`Box "books"` | 只放行 `Int` / `String`；其它（含浮点）报 invalid type expression | [types.md](types.md) |
 | 索引族应用 | `Vec (Succ n) a` | 索引构造子按名字解析 | [types.md](types.md) |
 | 元组类型 | `(Int, String)` | `Base.Data.Tuple.Tuple2 Int String`（扁平，不嵌套；糖绑定 canonical 族） | `Loader.Resolve` |
@@ -190,13 +188,14 @@
 
 | 形式 | 例子 | 说明 | 入口 |
 | --- | --- | --- | --- |
-| 行类型 | `Eff [ConsoleOp@audit, StateOp Nat@counter] Nat` | 行就是列表字面量，元素可带实例名 | [effects.md](effects.md) |
-| 裸标签 | `Member n ConsoleOp r` | 实例名默认 `"default"` | [effects.md](effects.md) |
-| 显式实例名 | `f@audit` / `[ConsoleOp@audit]` | 只允许行解或字面量；不参与位置实参 | `Elab.Term.Impl` |
+| 行类型 | `Eff [ConsoleOp, StateOp Nat] Nat` | 行就是列表字面量，元素是效应族（裸标签自动包成 `EffLabel`） | [effects.md](effects.md) |
+| 显式标签条目 | `Eff [EffLabel ConsoleOp] Nat` | 与 `Eff [ConsoleOp]` 等价；每族只出现一次 | [effects.md](effects.md) |
+| `Member` 约束 | `Member (EffLabel ConsoleOp) r` / `Member n ConsoleOp r =>` | 后者是签名糖：`n` 不参与类型，展开为 `Member (EffLabel ConsoleOp) r` | [effects.md](effects.md) |
 | `perform` | `perform (Print s)` | 结果类型 = op 的索引 | `Elab.Term.Impl` |
 | `handle` | `handle comp { return x -> pure x`，随后每个 `Print msg k -> ...` 一行，`}` 收尾 | 省略 `return` 时是 `\x => x` | `Elab.Term.Impl` |
 
-不支持：`consolePrintAt` 形式的具名调用、`Defaulted` / `:=` 默认参数、`a ->{r} b` 箭头效应。
+不支持：`Op@name` / `f@name` 实例名（已移除）、`consolePrintAt` 形式的具名调用、
+`Defaulted` / `:=` 默认参数、`a ->{r} b` 箭头效应。
 
 ## 洞与宏
 
@@ -292,8 +291,9 @@ instance Interp String where        -- 具体实例覆盖 blanket：String 原�
   归一成 `[..]`；裸 `Nil` / `Cons` 是普通构造子名，不当语法糖，模式里的 `::` 保持原样。
   `pair-sugar` 把表达式 / 类型 / 模式位置的显式 `Tuple2 a b` 应用归一成 `(a, b)`。
   `nat-literal` 把闭合 `Zero` / `Succ` 链归一成十进制字面量；开放链 `Succ n` 不动。
-- **Index / Lsp**：洞名与宏标记不算引用；`@` 实例名是静态名字；任何引入新 binder 的形式
-  （tuple 模式、类型层 binder 等）都要在绑定扫描与 rename 里有对应分支。
+- **Index / Lsp**：洞名与宏标记不算引用；`@` 在模式里是 as-pattern 绑定（不是引用）；
+  行字面量里的 `X@name` 报错（实例名已移除）；任何引入新 binder 的形式（tuple 模式、类型层
+  binder 等）都要在绑定扫描与 rename 里有对应分支。
 - **Parser 工具模式**：`PmTool` 跳过部分严格检查（如重复 binder），供 fmt / lint / index /
   doc / LSP 在源码有错时仍能工作；编译器路径（`PmStrict`）仍然拒绝。**例外是子句块规则**
   （`PS_ClauseNotAdjacent` / `PS_DefinitionDuplicate` / `PS_ClauseShadowed`）：那是语法形状，
@@ -313,7 +313,7 @@ instance Interp String where        -- 具体实例覆盖 blanket：String 原�
 | `with` / `rewrite` / `sym` / `trans` 糖 | 无 |
 | list range / comprehension | 无（`List.range` 是库函数） |
 | `RecordWildCards` `{..}` | 无（模式 pun 已支持） |
-| `TypeApplications` `@T` | `@` 已被实例名占用 |
+| `TypeApplications` `@T` | `@` 已用于 as-pattern 与解析器保留语法 |
 | `MultiWayIf` / `ado` / unicode 语法 | 无 |
 | 十六进制 / 下划线数字 / 指数 | 无 |
 | `type` 关键字 | `newtype` 支持，`type` 不做 |

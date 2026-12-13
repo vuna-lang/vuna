@@ -1,7 +1,7 @@
 -- | 库级通用效应的核心：效应行 `Row`、抽象动作 `Eff r a`、行成员证明 `Member`，以及一阶 handler 原语 `sendCore` / `handleCore`。
 --
 -- 表示：行是 Type-1 数据，只存**效应标签**（`Type`），本身是擦除索引；实例名与效应签名用
--- `Named n f` 并进标签（`f : Type -> Type`，以结果类型为索引），运行时靠 `send` / `handle`
+-- 行条目是 `EffLabel f`（`f : Type -> Type`，以结果类型为索引），运行时靠 `send` / `handle`
 -- 的 (key, name) 找到已安装的 handler。
 -- `Eff r a` 是不导出构造子的抽象动作，内部只是私有 dummy thunk——没有世界令牌，dummy
 -- 参数只用于延迟执行。
@@ -32,7 +32,7 @@ import Base.Class.Num
 import Base.Class.Ord
 
 -- 编译器侧镜像 `Intrinsics.effDefaultInstance`。
--- | 默认实例名：行字面量的裸标签展开为 `EffLabel e`；`handleWithAt` 共用。
+-- | 运行时路由名：所有实例统一使用这个固定名字（行里不再出现名字）。
 export defaultInstance : String
 defaultInstance = "default"
 
@@ -68,7 +68,7 @@ export sendCore : (e : Type) -> {r : Row} -> {op : Type} -> {x : Type} -> (key :
 sendCore e key name o = sendCoreId e key name (effectId key) (effectId name) o
 
 -- | 派发 id 版核心发送：keyId/nameId 由 lowering 的派发 pass 填好（字面量在编译期折叠）。
--- 名字、key、标签与效应签名都由编译器按 op 族推导：key = op 族规范名；标签 = `Named n sigOf sig`（`sig` 是 `op 族应用`）；结果类型 = op 的索引。
+-- key、标签与效应签名都由编译器按 op 族推导：key = op 族规范名；标签 = `EffLabel (sigOf sig)`（`sig` 是 `op 族应用`）；结果类型 = op 的索引。
 -- | 效应签名包装：把家族 `Type -> Type` 包成可作擦除量传递的值。类型级函数不能作显式实参，降级点只能经 `sigFn` 构造、在类型位置经 `sigOf` 取回。
 export data EffSig : Type 1 where
   -- | 包住结果索引族 `Type -> Type`。

@@ -282,7 +282,6 @@ vunac/dt_err/10_impossible	1073
 vunac/dt_err/110_builtin_fixity	600
 vunac/dt_err/111_eff_result_type_mismatch	909
 vunac/dt_err/111_fixity_alias_target	923
-vunac/dt_err/112_entry_instance_not_default	756
 vunac/dt_err/113_def_fewer_params	671
 vunac/dt_err/114_record_field_dep	1004
 vunac/dt_err/115_case_family_not_defeq	670
