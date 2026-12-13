@@ -6,17 +6,17 @@ import Base.Effect.Reader as EffReader
 import Base.Effect.ScopedError as EffExn
 import Base.Data.Result as Result
 
-prog : Eff [ExnOp@default, ReaderOp Int@counter] Int
+prog : Eff [ExnOp, ReaderOp Int] Int
 prog = do
-  res <- tryWith "default" (do
-    x <- ask "counter" Int
-    _ <- throwExn "default" "boom"
+  res <- tryWith (do
+    x <- ask Int
+    _ <- throwExn "boom"
     pure x
   )
   case res of
     Ok a => pure a
     Err _ => do
-      x <- ask "counter" Int
+      x <- ask Int
       pure (x + 100)
 
 opH : (i : Type) -> (o : ReaderOp Int i) -> (Eff.resIdx i o -> Int) -> Int
@@ -24,8 +24,8 @@ opH i op k = case op of
   Ask => k 7
 
 main : Int
-main = runPure (handleReader "counter" Int (\a => a) opH (do
-  res <- runExn "default" prog
+main = runPure (handleReader Int (\a => a) opH (do
+  res <- runExn prog
   case res of
     Ok n => pure n
     Err _ => pure 0

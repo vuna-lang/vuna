@@ -13,18 +13,18 @@ import Base.Data.Result
 release : {r : Row} -> {w : Member MutOp r} -> MutRef Int -> Eff r Int
 release counter = MutRef.modify counter (\c => c + 1) >> pure 0
 
-step : {r : Row} -> {w : Member MutOp r} -> MutRef Int -> Nat -> Int -> Eff (Named "default" ExnOp :: r) Int
+step : {r : Row} -> {w : Member MutOp r} -> MutRef Int -> Nat -> Int -> Eff (EffLabel ExnOp :: r) Int
 step counter 0 acc = pure acc
 step counter (Succ m) acc =
   do
     res <-
       catchExn "default" (
-          tryWith "default" (
-              bracketExn "default" (pure 0) (\_ => release counter) (
+          tryWith (
+              bracketExn (pure 0) (\_ => release counter) (
                   \_ =>
                     if m - m / 2 * 2 == 0 then
                       do
-                        _ <- throwExn "default" "even"
+                        _ <- throwExn "even"
                         pure 1
                     else
                       pure 1
@@ -40,7 +40,7 @@ main =
   MutRef.withMutRefPure 0 (
       \counter =>
         do
-          res <- runExn "default" (step counter (natFromInt 4000) 0)
+          res <- runExn (step counter (natFromInt 4000) 0)
           c <- MutRef.read counter
           case res of
             Ok a => pure (a * 100000 + c)

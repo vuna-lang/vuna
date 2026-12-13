@@ -6,26 +6,26 @@ import Base.Effect.Console as EffConsole
 import Base.Effect.Fs as EffFs
 import Base.Thread as Thread
 
-prog : Eff [FsOp@inner] String
+prog : Eff [FsOp] String
 prog =
   do
-    _ <- fsWriteFile@inner "worker.txt" "hello"
-    fsReadFile@inner "worker.txt"
+    _ <- fsWriteFile "worker.txt" "hello"
+    fsReadFile "worker.txt"
 
-retInner : String -> Eff [FsOp@outer] String
+retInner : String -> Eff [FsOp] String
 retInner a = pure a
 
-opHInner : (i : Type) -> (o : FsOp i) -> (Eff.resIdx i o -> Eff [FsOp@outer] String) -> Eff [FsOp@outer] String
+opHInner : (i : Type) -> (o : FsOp i) -> (Eff.resIdx i o -> Eff [FsOp] String) -> Eff [FsOp] String
 opHInner i op k =
   case op of
     ReadFile p =>
       do
-        _ <- fsWriteFile@outer p "mock"
-        s <- fsReadFile@outer p
+        _ <- fsWriteFile p "mock"
+        s <- fsReadFile p
         k ("read:" ++ s)
     WriteFile p s =>
       do
-        _ <- fsWriteFile@outer p s
+        _ <- fsWriteFile p s
         k 5
     _ => prim_fail "unexpected inner fs op"
 
@@ -40,7 +40,7 @@ opHOuter i op k =
     _ => prim_fail "unexpected outer fs op"
 
 worker : Eff [] String
-worker = handleFs "outer" retOuter opHOuter (joinEff (handleFs "inner" retInner opHInner prog))
+worker = handleFs retOuter opHOuter (joinEff (handleFs retInner opHInner prog))
 
 main : Eff [ConsoleOp] Int
 main =

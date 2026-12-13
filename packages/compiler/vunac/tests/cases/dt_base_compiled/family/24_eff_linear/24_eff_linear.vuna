@@ -3,8 +3,8 @@ import Base
 import Base.Effect.Core as Eff
 import Base.Effect.Reader as EffReader
 
-prog : Eff [ReaderOp Int@counter] Int
-prog = ask "counter" Int
+prog : Eff [ReaderOp Int] Int
+prog = ask Int
 
 opH : (i : Type) -> (o : ReaderOp Int i) -> (1 k : LinFun i Int) -> Int
 opH i op k =
@@ -12,4 +12,4 @@ opH i op k =
     Ask => k 7
 
 main : Int
-main = runPure (handleReaderLin "counter" Int (\a => a) opH prog)
+main = runPure (handleReaderLin Int (\a => a) opH prog)

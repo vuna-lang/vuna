@@ -20,11 +20,11 @@ abortOnce : {r : Row} -> {w : Member MutOp r} -> MutRef Int -> Int -> Eff r Int
 abortOnce counter k =
   do
     _ <-
-      runExn "boom" (
+      runExn (
           bracket (pure 0) (\_ => bump counter 0) (
               \_ =>
                 do
-                  _ <- throwExn "boom" "x"
+                  _ <- throwExn "x"
                   pure k
             )
         )

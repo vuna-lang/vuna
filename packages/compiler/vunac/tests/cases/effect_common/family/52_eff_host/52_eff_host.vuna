@@ -8,13 +8,13 @@ import Base.Data.Nat as Nat
 data TickOp : Type -> Type where
   Tick : Int -> TickOp Int
 
-loop : Nat -> Eff [ConsoleOp@mock] Int
+loop : Nat -> Eff [ConsoleOp] Int
 loop n =
   case n of
     Zero => pure 0
     Succ m =>
       do
-        _ <- consolePrint@mock "x"
+        _ <- consolePrint "x"
         y <- loop m
         pure (y + 1)
 
@@ -36,7 +36,7 @@ opH i op k =
 main : Int
 main =
   runPure (
-      handle (joinEffNilOuter (handleConsole "mock" ret opH (loop (natFromInt 5000)))) {
+      handle (joinEffNilOuter (handleConsole ret opH (loop (natFromInt 5000)))) {
         Tick n k -> k n
       }
     )

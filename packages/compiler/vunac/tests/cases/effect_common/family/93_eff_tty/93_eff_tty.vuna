@@ -4,8 +4,8 @@ import Base.Effect.Core as Eff
 import Base.Effect.Tty as EffTty
 import Base.Effect.Core
 
-prog : (n : String) -> Eff (Named n TtyOp :: []) Bool
-prog n = ttyIsTty@(n)
+prog : Eff [TtyOp] Bool
+prog = ttyIsTty
 
 fakeTty : (i : Type) -> (o : TtyOp i) -> (Base.Effect.Core.resIdx i o -> Bool) -> Bool
 fakeTty i op k =
@@ -13,4 +13,4 @@ fakeTty i op k =
     IsTty => k True
 
 main : Bool
-main = runPure (handleTty "fake" (\b => b) fakeTty (prog "fake"))
+main = runPure (handleTty (\b => b) fakeTty prog)

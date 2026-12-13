@@ -8,10 +8,10 @@ import Base.Effect.Process as EffProcess
 import Base.Effect.Console as EffConsole
 import Base.Data.List as List
 
-prog : (n : String) -> Eff (Named n ProcessOp :: []) Int
-prog n =
+prog : Eff (EffLabel ProcessOp :: []) Int
+prog =
   do
-    c <- selfExit@(n) 7
+    c <- selfExit 7
     pure c
 
 mret : Int -> Int
@@ -37,7 +37,7 @@ main =
   do
     _ <-
       consolePrint
-        ("mock " ++ strFromInt (runPure (handleProcess "mock" mret mopH (prog "mock"))) ++ "\n")
-    observed <- pure (runHost (joinEff (handleProcessHostWith "observed" (prog "observed"))))
+        ("mock " ++ strFromInt (runPure (handleProcess mret mopH prog)) ++ "\n")
+    observed <- pure (runHost (joinEff (handleProcessHostWith prog)))
     _ <- consolePrint ("observed " ++ strFromInt observed ++ "\n")
     pure 0

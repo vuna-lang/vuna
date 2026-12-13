@@ -5,10 +5,10 @@ import Base.Effect.Core as Eff
 import Base.Effect.Fs as EffFs
 import Base.Data.Nat as Nat
 
-prog : Eff [FsOp@real] Int
+prog : Eff [FsOp] Int
 prog = do
-  _ <- fsWriteFile@real "eff_fs_io.txt" "hello"
-  s <- fsReadFile@real "eff_fs_io.txt"
+  _ <- fsWriteFile "eff_fs_io.txt" "hello"
+  s <- fsReadFile "eff_fs_io.txt"
   pure (toInt (byteLength s))
 
 ret : Int -> Eff [FsOp] Int
@@ -25,4 +25,4 @@ opH i op k = case op of
   _ => prim_fail "unexpected fs op in 18_eff_fs_io"
 
 main : Eff [FsOp] Int
-main = joinEff (handleFs "real" ret opH prog)
+main = joinEff (handleFs ret opH prog)

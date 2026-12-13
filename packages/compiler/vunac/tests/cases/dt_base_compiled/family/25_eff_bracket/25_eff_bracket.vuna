@@ -5,9 +5,9 @@ import Base.Effect.ScopedError as EffExn
 import Base.Effect.State as EffState
 import Base.Data.Result as Result
 
-prog : Eff [ExnOp@default, StateOp Int@counter] Int
-prog = bracketExn "default" (pure 0) (\_ => put "counter" Int 99) (\_ => do
-  _ <- throwExn "default" "boom"
+prog : Eff [ExnOp, StateOp Int] Int
+prog = bracketExn (pure 0) (\_ => put Int 99) (\_ => do
+  _ <- throwExn "boom"
   pure 1
 )
 
@@ -20,7 +20,7 @@ opH i op k s = case op of
   Put x => k 0 x
 
 run : (Result.Result Int, Int)
-run = runPure (handleState "counter" Int ret opH (runExn "default" prog)) 3
+run = runPure (handleState Int ret opH (runExn prog)) 3
 
 main : Int
 main = case run of

@@ -154,11 +154,10 @@ export (|>) : a -> (a -> b) -> b
 -- ---------------------------------------------------------------
 -- 效应行与动作
 -- ---------------------------------------------------------------
--- | 带实例名的效应标签。
+-- | 带实例名的效应标签（迁移期保留；源码不再使用）。
 export data Named : String -> (Type -> Type) -> Type where
 
--- | 无实例名的效应标签：把 op 族 `Type -> Type` 包成行条目。
--- 默认实例在行里写 `EffLabel f`；显式命名实例仍写 `Named n f`（后者由调用方在名字消除后删除）。
+-- | 行条目：把 op 族 `Type -> Type` 包成 `Type`。
 export data EffLabel : (Type -> Type) -> Type where
 
 -- | 开放效应行。
@@ -170,7 +169,7 @@ export data Row(..) : Type 1 where
 export data Member(..) : Type -> Row -> Type 1 where
   Here : {e : Type} -> {r : Row} -> Member e (e :: r)
   There : {e : Type} -> {x : Type} -> {r : Row} -> Member e r -> Member e (x :: r)
-  -- 默认实例的两种行写法：`EffLabel f` 与 `Named "default" f`；命名实例消除后删除。
+  -- 迁移期保留：让旧 seed 的 `Named "default"` 约束/行与 `EffLabel` 互通。
   HereDefault : {f : Type -> Type} -> {r : Row} -> Member (Named "default" f) (EffLabel f :: r)
   HereBare : {f : Type -> Type} -> {r : Row} -> Member (EffLabel f) (Named "default" f :: r)
 

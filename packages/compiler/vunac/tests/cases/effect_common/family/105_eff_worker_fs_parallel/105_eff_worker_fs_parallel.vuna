@@ -38,7 +38,7 @@ body : Int -> Eff [FsOp] Bool
 body k = loop k 16
 
 worker : Int -> Eff [] (Result Bool)
-worker k = runFsError "fs-error" (runFsHost (body k))
+worker k = runFsError (runFsHost (body k))
 
 reportErr : String -> Eff [ConsoleOp] Int
 reportErr e =

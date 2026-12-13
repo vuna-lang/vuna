@@ -24,6 +24,7 @@ export data LangItem(..) : Type where
   LiEffSendCoreName : LangItem
   LiEffSendCoreIdName : LangItem
   LiEffPerformCoreName : LangItem
+  LiEffPerformCoreLabelName : LangItem
   LiEffSigFnName : LangItem
   LiEffHandleWithName : LangItem
   LiEffHandleWithAtName : LangItem
@@ -38,14 +39,11 @@ export data LangItem(..) : Type where
   LiEffRowFamilyName : LangItem
   LiEffRowNilCtor : LangItem
   LiEffRowConsCtor : LangItem
-  LiEffNamedName : LangItem
   LiEffRowRemName : LangItem
   LiEffRowAppendName : LangItem
   LiEffMemberFamilyName : LangItem
   LiEffMemberHereCtor : LangItem
   LiEffMemberThereCtor : LangItem
-  LiEffMemberHereDefaultCtor : LangItem
-  LiEffMemberHereBareCtor : LangItem
   LiEffLabelName : LangItem
   LiEffTypeName : LangItem
   LiEffHostOpName : LangItem
@@ -108,6 +106,7 @@ langItemText LiAtomicTypeName = "Atomic"
 langItemText LiEffSendCoreName = "Base.Effect.Core.sendCore"
 langItemText LiEffSendCoreIdName = "Core.sendCoreId"
 langItemText LiEffPerformCoreName = "Base.Effect.Core.performCore"
+langItemText LiEffPerformCoreLabelName = "Base.Effect.Core.performCoreLabel"
 langItemText LiEffSigFnName = "Base.Effect.Core.sigFn"
 langItemText LiEffHandleWithName = "Base.Effect.Core.handleWith"
 langItemText LiEffHandleWithAtName = "Base.Effect.Core.handleWithAt"
@@ -122,14 +121,11 @@ langItemText LiTodoIntrinsicName = "todo"
 langItemText LiEffRowFamilyName = "Core.Row"
 langItemText LiEffRowNilCtor = "Core.Row.Nil"
 langItemText LiEffRowConsCtor = "Core.Row.::"
-langItemText LiEffNamedName = "Core.Named"
 langItemText LiEffRowRemName = "Core.rowRem"
 langItemText LiEffRowAppendName = "Core.rowAppend"
 langItemText LiEffMemberFamilyName = "Core.Member"
 langItemText LiEffMemberHereCtor = "Core.Member.Here"
 langItemText LiEffMemberThereCtor = "Core.Member.There"
-langItemText LiEffMemberHereDefaultCtor = "Core.Member.HereDefault"
-langItemText LiEffMemberHereBareCtor = "Core.Member.HereBare"
 langItemText LiEffLabelName = "Core.EffLabel"
 langItemText LiEffTypeName = "Core.Eff"
 langItemText LiEffHostOpName = "Core.HostOp"

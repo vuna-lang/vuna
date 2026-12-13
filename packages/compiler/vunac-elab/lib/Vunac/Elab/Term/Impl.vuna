@@ -838,7 +838,7 @@ performCallExpr globals ec opTy op sp =
     Just (PerfFamily canon _ _) =>
       Vunac.Base.Check.bind
         (opFamilyArityOf globals ec canon sp)
-        (\k => OkC (EApp (EVar (effPerformCoreName) (detachedNodeRef sp)) [EVar ("_") (detachedNodeRef sp), EStr canon (detachedNodeRef sp), handleSigArg canon k (detachedNodeRef sp), op] (detachedNodeRef sp)))
+        (\k => OkC (EApp (EVar (effPerformCoreLabelName) (detachedNodeRef sp)) [EStr canon (detachedNodeRef sp), handleSigArg canon k (detachedNodeRef sp), op] (detachedNodeRef sp)))
 
 -- ---------------------------------------------------------------
 -- 标记：`EApp (EVar "@vuna@handle") [comp, ret, opH]`（Ast.handleSyntax）。`opH` 是
@@ -946,33 +946,21 @@ handleSigArg canon k sp =
     [ELam [(handleSigBinderName, spanEmpty)] (EApp (handleOpArg canon k sp) [EVar (handleSigBinderName) sp] sp) sp]
     sp
 
--- | handle 的降级目标：行条目写法（裸标签 `EffLabel` / 显式命名 `Named`）
--- × 版本（rowRem / 行首条目）。
+-- | handle 的降级目标：rowRem 版或行首条目版。
 export data HandleTarget(..) : Type where
   HandleTargetAtLabel : HandleTarget
-  HandleTargetAtNamed : HandleTarget
   HandleTargetRowRemLabel : HandleTarget
-  HandleTargetRowRemNamed : HandleTarget
 
 handleTargetFn : HandleTarget -> String
 handleTargetFn HandleTargetAtLabel = effHandleWithAtLabelName
-handleTargetFn HandleTargetAtNamed = effHandleWithAtName
 handleTargetFn HandleTargetRowRemLabel = effHandleWithLabelName
-handleTargetFn HandleTargetRowRemNamed = effHandleWithName
 
--- | 命名版的目标把实例名留成洞，由 comp 行首条目的实例名解出。
-handleTargetNameArgs : HandleTarget -> NodeRef -> List Expr
-handleTargetNameArgs HandleTargetAtLabel _ = []
-handleTargetNameArgs HandleTargetRowRemLabel _ = []
-handleTargetNameArgs HandleTargetAtNamed sp = [EVar ("_") sp]
-handleTargetNameArgs HandleTargetRowRemNamed sp = [EVar ("_") sp]
-
--- | 降级调用构造：`target` 选版本与行条目写法。
+-- | 降级调用构造：`target` 选版本。
 handleCall : HandleTarget -> String -> Int -> Expr -> Expr -> Expr -> NodeRef -> Expr
 handleCall target canon k comp ret opH sp =
   EApp
     (EVar (handleTargetFn target) sp)
-    (append (handleTargetNameArgs target sp) [EStr canon sp, handleSigArg canon k sp, comp, handleRetArg ret, opH])
+    [EStr canon sp, handleSigArg canon k sp, comp, handleRetArg ret, opH]
     sp
 
 -- | op 族的 kind：data 族优先（含导入模块），否则查 globals。
@@ -1003,7 +991,7 @@ opFamilyArityOf globals ec canon sp =
         Nothing => tcErr1 sp (HandleFamilyUnsupported canon) canon
         Just k => OkC k
 
--- | 从 handle 标记构造降级调用；`target` 选版本与行条目写法。
+-- | 从 handle 标记构造降级调用；`target` 选版本。
 handleCallExprWith : List (String, Term) -> Ec -> Expr -> NodeRef -> HandleTarget -> Check Expr
 handleCallExprWith globals ec expr sp target =
   case handleOperand expr of
@@ -1022,8 +1010,7 @@ handleCallExprWith globals ec expr sp target =
 -- ---------------------------------------------------------------
 -- handle 降级候选表
 -- ---------------------------------------------------------------
--- 四个候选 = 行条目写法（裸标签 / 显式命名）× 版本（行首条目 / rowRem）：
---   * 裸标签版处理 `EffLabel f` 条目；命名版把实例名留成洞，处理 `Named n f` 条目。
+-- 两个候选 = 版本（行首条目 / rowRem）：
 --   * 行首版把被处理条目放在 comp 行首、结果行就是剩余行，不需要 `rowRem` 归约
 --     （comp 的行仍是未解 meta 时只有它能收口）；rowRem 版才允许条目不在行首。
 -- comp 是裸变量、行已具体时先试 rowRem；行多态 comp 先试行首版。
@@ -1037,12 +1024,10 @@ handleCandidateCall : List (String, Term) -> Ec -> Expr -> NodeRef -> HandleTarg
 handleCandidateCall globals ec expr sp target = handleCallExprWith globals ec expr sp target
 
 handleCandidatesHeadFirst : List HandleTarget
-handleCandidatesHeadFirst =
-  [HandleTargetAtLabel, HandleTargetRowRemLabel, HandleTargetAtNamed, HandleTargetRowRemNamed]
+handleCandidatesHeadFirst = [HandleTargetAtLabel, HandleTargetRowRemLabel]
 
 handleCandidatesRowFirst : List HandleTarget
-handleCandidatesRowFirst =
-  [HandleTargetRowRemLabel, HandleTargetRowRemNamed, HandleTargetAtLabel, HandleTargetAtNamed]
+handleCandidatesRowFirst = [HandleTargetRowRemLabel, HandleTargetAtLabel]
 
 -- | 裸变量 comp 用顺序 B，其余（行多态 comp）用顺序 A；推断位固定用顺序 A。
 export handleCandidateOrder : Bool -> List HandleTarget
@@ -1842,29 +1827,24 @@ rowLitNameArg e =
 expandRowListLitGo : String -> String -> List Expr -> Span -> Check Expr
 expandRowListLitGo nilName consName [] sp = OkC $ EVar (nilName) $ detachedNodeRef sp
 expandRowListLitGo nilName consName (e :: rest) sp =
-  Vunac.Base.Check.bind
-    (expandRowListLitGo nilName consName rest sp)
-    (\t => OkC (EApp (EVar (consName) (detachedNodeRef sp)) (rowConsArgs e t sp) (detachedNodeRef sp)))
+  case rowLitNameArg e of
+    Just _ => tcErr1 sp (UnknownName (effMemberFamilyName)) "实例名已移除"
+    Nothing =>
+      Vunac.Base.Check.bind
+        (expandRowListLitGo nilName consName rest sp)
+        (\t => OkC (EApp (EVar (consName) (detachedNodeRef sp)) (rowConsArgs e t sp) (detachedNodeRef sp)))
 
--- | 行 cons 的实参：条目已经是显式 `Named <name> <label>` 时原样使用（列表字面量不再
--- 包一层默认名，`[Named "audit" Op]` 与 `Named "audit" Op :: []` 等价）；否则把实例名
--- 包进 `Named`，标签接尾行。
+-- | 行 cons 的实参：显式写的 `EffLabel f` 原样使用，其余裸标签包成 `EffLabel`。
 rowConsArgs : Expr -> Expr -> Span -> List Expr
 rowConsArgs e t sp = [rowConsEntry e sp, t]
 
--- | 行条目：裸标签暂时包成 `Named "default"`（种子仍按命名实例派发）；
--- 显式写的 `Named n f` / `EffLabel f` 不再包一层。
 rowConsEntry : Expr -> Span -> Expr
-rowConsEntry (e@(EApp (EVar n _) [_, _] _)) sp = if n == effNamedName then e else wrapRowEntry e sp
 rowConsEntry (e@(EApp (EVar n _) [_] _)) sp = if n == effLabelName then e else wrapRowEntry e sp
 rowConsEntry e sp = wrapRowEntry e sp
 
 wrapRowEntry : Expr -> Span -> Expr
 wrapRowEntry e sp =
-  case rowLitNameArg e of
-    Just nExpr =>
-      EApp (EVar (effNamedName) (detachedNodeRef sp)) [nExpr, rowLitLabel e] (detachedNodeRef sp)
-    Nothing => EApp (EVar (effLabelName) (detachedNodeRef sp)) [rowLitLabel e] (detachedNodeRef sp)
+  EApp (EVar (effLabelName) (detachedNodeRef sp)) [rowLitLabel e] (detachedNodeRef sp)
 
 -- | 列表族的 cons 构造子：`::` 为主，`Cons` 供同形用户族。
 litFamilyCons : Ec -> String -> Maybe DtCtor
@@ -3303,33 +3283,6 @@ labelHeadArgs head [] = head
 labelHeadArgs head (a :: rest) = labelHeadArgs (head ++ " " ++ showValueAt 6 a) rest
 
 -- | 行条目的实例名文本（String 去引号）。
-rowNameText : Ec -> Value -> String
-rowNameText ec v =
-  case forceVal ec v of
-    VStr s => s
-    _ => showValueAt 6 v
-
--- | 行条目展示：默认名省略（`ConsoleOp`），显式名写 `ConsoleOp@audit`。
-rowEntryText : Ec -> Value -> Value -> String
-rowEntryText ec n h =
-  if rowNameText ec n == "default" then
-    rowLabelText ec h
-  else
-    rowLabelText ec h ++ "@" ++ rowNameText ec n
-
--- | 二元行的 `Named n e` 拆成 (名字, 标签)。
-namedLabelParts : Ec -> Value -> Maybe (Value, Value)
-namedLabelParts ec v =
-  case forceVal ec v of
-    VNeutral (NGlobal g sp) =>
-      if g == effNamedName then
-        case sp of
-          n :: e :: _ => Just (n, e)
-          _ => Nothing
-      else
-        Nothing
-    _ => Nothing
-
 bareLabelParts : Ec -> Value -> Maybe Value
 bareLabelParts ec v =
   case forceVal ec v of
@@ -3344,12 +3297,9 @@ bareLabelParts ec v =
 
 rowEntryTextOf : Ec -> Value -> String
 rowEntryTextOf ec label =
-  case namedLabelParts ec label of
-    Just (n, e) => rowEntryText ec n e
-    Nothing =>
-      case bareLabelParts ec label of
-        Just e => rowLabelText ec e
-        Nothing => rowLabelText ec label
+  case bareLabelParts ec label of
+    Just e => rowLabelText ec e
+    Nothing => rowLabelText ec label
 
 -- | 具体行里的标签列表；遇到未解元变量/未知形态返回 Nothing（不猜）。
 export rowEffectLabels : Int -> Ec -> Value -> Maybe (List String)
@@ -3374,34 +3324,6 @@ rowEffectLabels fuel ec row =
         else
           Nothing
       _ => Nothing
-
--- | 具体行里「内建宿主效应、但实例名不是 default」的条目文本（`ConsoleOp@mock`）。
--- 入口只预装 `Named "default"` 的宿主 handler；显式命名实例在运行期没有 handler，
--- 所以入口行要在编译期拒绝，而不是等到运行期报 unhandled effect。
-export rowNonDefaultHostEntries : Int -> Ec -> Value -> List String
-rowNonDefaultHostEntries fuel ec row =
-  if fuel <= 0 then
-    []
-  else
-    case forceVal ec row of
-      VCon consName cargs =>
-        if consName == effRowNilCtor then
-          []
-        else if consName == effRowConsCtor then
-          case rowEntryLabelTail (VCon consName cargs) of
-            Just (label, t) =>
-              let
-                rest = rowNonDefaultHostEntries (fuel - 1) ec t
-              in case namedLabelParts ec label of
-                Just (n, h) =>
-                  case forceVal ec h of
-                    VNeutral (NGlobal g _) => if isBuiltinEffectTag g then if rowNameText ec n == "default" then rest else (::) (rowEntryText ec n h) rest else rest
-                    _ => rest
-                Nothing => rest
-            Nothing => []
-        else
-          []
-      _ => []
 
 -- | 标签列表拼成逗号分隔（不引入 Base.Data.String 依赖）。
 export joinEffectLabels : List String -> String

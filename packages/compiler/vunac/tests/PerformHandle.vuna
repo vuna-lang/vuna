@@ -35,17 +35,17 @@ checkOk name source =
       ErrC e => check (expectTrue name False (diagText e))
       OkC ds => check (expectTrue name (length ds == 0) (join "; " (map diagText ds)))
 
--- comp 是 `pure e`：行仍是 meta，行首默认版把条目定成 `Named "default" ConsoleOp`。
+-- comp 是 `pure e`：行仍是 meta，行首版把条目定成 `EffLabel ConsoleOp`。
 headDefaultSource : String
 headDefaultSource =
   "import Base\nimport Base.Effect.Core\nimport Base.Effect.Console\n\nfortyOne : Nat\nfortyOne = 41\n\np : Nat\np = runPure (handle (pure fortyOne) {\n  Print _ k -> k 1\n  EPrint _ k -> k 2\n})\n\nmain : Nat\nmain = p\n"
 
--- comp 是应用、行首条目名是 `"audit"`：默认名版对不上，名字洞版接住。
+-- comp 是应用：行首版对不上时由 rowRem 版接住。
 headHoleSource : String
 headHoleSource =
-  "import Base\nimport Base.Effect.Core\nimport Base.Effect.Console\n\nmk : {a : Type} -> a -> Eff [ConsoleOp@audit] a\nmk x = pure x\n\nfortyOne : Nat\nfortyOne = 41\n\np : Nat\np = runPure (handle (mk fortyOne) {\n  Print _ k -> k 1\n  EPrint _ k -> k 2\n})\n\nmain : Nat\nmain = p\n"
+  "import Base\nimport Base.Effect.Core\nimport Base.Effect.Console\n\nmk : {a : Type} -> a -> Eff [ConsoleOp] a\nmk x = pure x\n\nfortyOne : Nat\nfortyOne = 41\n\np : Nat\np = runPure (handle (mk fortyOne) {\n  Print _ k -> k 1\n  EPrint _ k -> k 2\n})\n\nmain : Nat\nmain = p\n"
 
 -- comp 是裸变量：先走 rowRem 版，删掉行首条目、保留尾部行变量。
 rowFirstSource : String
 rowFirstSource =
-  "import Base\nimport Base.Effect.Core\nimport Base.Effect.Console\n\nrunHead : {r : Row} -> {a : Type} -> Eff (Named \"audit\" ConsoleOp :: r) a -> Eff r a\nrunHead comp = handle comp {\n  Print _ k -> k 1\n  EPrint _ k -> k 2\n}\n\nprog : Eff [ConsoleOp@audit] Nat\nprog = consolePrint@audit \"hi\"\n\nmain : Nat\nmain = runPure (runHead prog)\n"
+  "import Base\nimport Base.Effect.Core\nimport Base.Effect.Console\n\nrunHead : {r : Row} -> {a : Type} -> Eff (EffLabel ConsoleOp :: r) a -> Eff r a\nrunHead comp = handle comp {\n  Print _ k -> k 1\n  EPrint _ k -> k 2\n}\n\nprog : Eff [ConsoleOp] Nat\nprog = consolePrint \"hi\"\n\nmain : Nat\nmain = runPure (runHead prog)\n"

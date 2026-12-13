@@ -5,19 +5,19 @@ import Base.Effect.Core as Eff
 import Base.Effect.Fs as EffFs
 import Base.Data.Result as Result
 
-failProg : Eff ([FsErrorOp@"fs-error"]) Int
+failProg : Eff ([FsErrorOp]) Int
 failProg = do
   _ <- fsFail (FsMissing "/missing")
   pure 0
 
-okProg : Eff ([FsErrorOp@"fs-error"]) Int
+okProg : Eff ([FsErrorOp]) Int
 okProg = pure 7
 
 failed : Result Int
-failed = runPure (runFsError "fs-error" failProg)
+failed = runPure (runFsError failProg)
 
 succeeded : Result Int
-succeeded = runPure (runFsError "fs-error" okProg)
+succeeded = runPure (runFsError okProg)
 
 -- 错误种类在类型上可区分（`FsError` 构造函数），文本只是渲染。
 kindScore : FsError -> Int

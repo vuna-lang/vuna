@@ -3,7 +3,7 @@ import Base.Effect.Core as Eff
 import Base.Effect.Core
 import Base.Effect.Host
 
-strip : Eff (rowRem (Named "default" HostOp) [HostOp]) Int -> Eff [] Int
+strip : Eff (rowRem (EffLabel HostOp) [HostOp]) Int -> Eff [] Int
 strip e = e
 
 bad : Eff [] Int

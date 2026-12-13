@@ -4,11 +4,11 @@ import Base
 import Base.Effect.Core as Eff
 import Base.Effect.Console as EffConsole
 
-prog : (n : String) -> Eff (Named n ConsoleOp :: []) Int
-prog n = do
-  _ <- consolePrint@(n) "hello"
-  _ <- consoleEprint@(n) "oops"
-  _ <- consolePrint@(n) "!"
+prog : Eff [ConsoleOp] Int
+prog = do
+  _ <- consolePrint "hello"
+  _ <- consoleEprint "oops"
+  _ <- consolePrint "!"
   pure 7
 
 progReal : Eff [ConsoleOp] Int
@@ -29,7 +29,7 @@ mopH i op k = case op of
     (a, log) => (a, ("err:" ++ s ++ ";") ++ log)
 
 main : Eff [ConsoleOp] Int
-main = case runPure (handleConsole "mock" mret mopH (prog "mock")) of
+main = case runPure (handleConsole mret mopH prog) of
   (n, log) => do
     _ <- consolePrint ("mock " ++ log ++ "value " ++ strFromInt n ++ "\n")
     progReal

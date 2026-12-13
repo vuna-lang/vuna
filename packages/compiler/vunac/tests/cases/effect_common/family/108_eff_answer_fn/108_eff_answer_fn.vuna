@@ -4,11 +4,11 @@ import Base
 import Base.Effect.Core as Eff
 import Base.Effect.State as EffState
 
-prog : Eff [StateOp Int@n] Int
+prog : Eff [StateOp Int] Int
 prog = do
-  x <- get "n" Int
-  _ <- put "n" Int (x + 1)
-  get "n" Int
+  x <- get Int
+  _ <- put Int (x + 1)
+  get Int
 
 ret : Int -> Int -> (Int, Int)
 ret a s = (a, s)
@@ -19,6 +19,6 @@ opH i op k s = case op of
   Put x => k 0 x
 
 main : Eff [] Int
-main = pure (case runPure (handleState "n" Int ret opH prog) 41 of
+main = pure (case runPure (handleState Int ret opH prog) 41 of
   (a, s) => a + s
 )

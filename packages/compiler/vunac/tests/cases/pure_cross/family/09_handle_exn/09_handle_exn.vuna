@@ -6,10 +6,10 @@ import Base.Effect.ScopedError as EffExn
 import Base.Data.Nat as Nat
 import Base.Data.Result as Result
 
-sub : Eff [ExnOp@boom] Nat
+sub : Eff [ExnOp] Nat
 sub = perform (ThrowExn "inner")
 
-prog : Eff [ExnOp@boom] Nat
+prog : Eff [ExnOp] Nat
 prog =
   do
     r <- perform (Try (scope sub))
@@ -17,7 +17,7 @@ prog =
       Ok n => pure n
       Err _ => pure 7
 
-run : Eff [ExnOp@boom] Nat -> Result Nat
+run : Eff [ExnOp] Nat -> Result Nat
 run comp =
   runPure (
       handle comp {

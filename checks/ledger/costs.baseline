@@ -217,7 +217,6 @@ vunac/dt_base/09_containers	1530
 vunac/dt_base/10_linear_record	1732
 vunac/dt_base/11_state_t	1952
 vunac/dt_base/13_error_t	1908
-vunac/dt_base/16_eff_reader	1685
 vunac/dt_base/17_eff_state	2278
 vunac/dt_base/19_eff_monad	1811
 vunac/dt_base/21_eff_catch	2638
@@ -244,7 +243,6 @@ vunac/dt_base/72_eff_auto_lift	1513
 vunac/dt_base/73_nat_big	2161
 vunac/dt_base/74_eff_perform_syntax	2789
 vunac/dt_base/74_nat_index	2429
-vunac/dt_base/75_eff_row_at_sugar	1686
 vunac/dt_base/75_class_opaque_projection	2083
 vunac/dt_base/76_main_show_record	1790
 vunac/dt_base/77_eff_handle_answer	2783
@@ -252,17 +250,12 @@ vunac/dt_base/78_eff_handle_state	2361
 vunac/dt_base/79_eff_handle_reader	2754
 vunac/dt_base/80_eff_handle_unknown_row	1276
 vunac/dt_base/81_eff_named_row_default	2627
-vunac/dt_base/82_eff_named_row_multi	1708
-vunac/dt_base/83_eff_implicit_instance	1743
 vunac/dt_base/84_first_success	1944
 vunac/dt_base/85_fs_error	3293
-vunac/dt_base/88_eff_named_label_explicit	1285
 vunac/dt_base/89_qualified_ctor_index	1592
 vunac/dt_base/90_sha1	2600
 vunac/dt_base/91_base64	2811
 vunac/dt_base/92_list_dead_clause	1981
-vunac/dt_base/93_eff_named_row_handled	2800
-vunac/dt_base/94_eff_named_row_default_explicit	3048
 vunac/dt_base/95_hint_nat_literal	1674
 vunac/dt_base/96_eff_duplicate_marker	2929
 vunac/dt_err/01_universe	1062
@@ -284,9 +277,7 @@ vunac/dt_err/104_eff_handle_return_misplaced	592
 vunac/dt_err/105_eff_handle_needs_op_clause	713
 vunac/dt_err/106_eff_handle_clause_not_indented	727
 vunac/dt_err/107_eff_handle_clause_needs_ctor	942
-vunac/dt_err/108_eff_ambiguous_console	1166
 vunac/dt_err/109_clause_unreachable	1061
-vunac/dt_err/109_eff_ambiguous_state	904
 vunac/dt_err/10_impossible	1073
 vunac/dt_err/110_builtin_fixity	600
 vunac/dt_err/111_eff_result_type_mismatch	909
@@ -421,7 +412,6 @@ vunac/effect_common/16_file_exists	2168
 vunac/effect_common/18_eff_fs_io	2239
 vunac/effect_common/26_eff_console	1208
 vunac/effect_common/29_eff_fs_ext	2511
-vunac/effect_common/40_eff_fs_named	2185
 vunac/effect_common/50_eff_deepseq	1577
 vunac/effect_common/52_eff_host	1675
 vunac/effect_common/53_eff_abort	2056
