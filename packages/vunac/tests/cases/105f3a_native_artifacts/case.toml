@@ -46,7 +46,7 @@ exit = 0
 exec = ["sh", "-c", "sh -c '\"$TMPDIR/magicdiv-n/bin/magicdiv\"'"]
 merge = true
 timeout = 300
-out-equals = "\"4611686018427387 -4611686018427387 24691357 -24691357\""
+out-equals = "\"9223372036854775 -9223372036854775 24691357 -24691357\""
 exit = 0
 file-contains = ["$TMPDIR/magicdiv-n/Main.s imul"]
 

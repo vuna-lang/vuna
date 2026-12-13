@@ -47,7 +47,7 @@ timeout = 300
 exit = 0
 out-equals = "4"
 [[observe]]
-exec = ["sh", "-c", "TMPDIR=\"$TMPDIR/shard-base\" \"$VUNA\" test \"$TMPDIR/shard/pkg\" --jobs 1 --shard 0/2 2>&1 | grep -c \"^pass \""]
+exec = ["sh", "-c", "TMPDIR=\"$TMPDIR/shard-base\" \"$VUNA\" test \"$TMPDIR/shard/pkg\" --jobs 1 --shard 0/2 2>&1 | grep -c \"\\] pass \""]
 merge = true
 timeout = 300
 exit = 0

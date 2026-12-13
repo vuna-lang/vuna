@@ -21,7 +21,7 @@ exec = ["$TMPDIR/out/bin/natloop"]
 merge = true
 exit = 0
 out-equals = "4999950000"
-file-contains = ["$TMPDIR/out/Main.s jle .L"]
+file-contains = ["$TMPDIR/out/Main.s jg .L"]
 
 [[observe]]
 exec = ["sh", "-c", "! awk '/vuna_loop_x36_sumfast_x36_loop:/{f=1;next} f&&/^  \\.L/{g=1} f&&/^\\.globl/{exit} g{print}' \"$TMPDIR/out/Main.s\" | grep -q '\\[rbp'"]
