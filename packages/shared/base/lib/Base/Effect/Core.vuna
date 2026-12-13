@@ -16,7 +16,7 @@
 -- 它不是类型族，由编译器按标签类型的值结构相等归约。
 module Base.Effect.Core where
 
-export import Core (Eff(..), Row(..), Named(..), EffLabel(..), Member(..), rowRem, rowAppend, effPrim, effUnit, weaken, runThunk, runPure, runEff, joinEff, joinEffNilOuter, joinEffNilInner, dropEffHead, weakenRow, raise, raiseTo)
+export import Core (Eff(..), Row(..), EffLabel(..), Member(..), rowRem, rowAppend, effPrim, effUnit, weaken, runThunk, runPure, runEff, joinEff, joinEffNilOuter, joinEffNilInner, dropEffHead, weakenRow, raise, raiseTo)
 import Base.Class.Monad
 import Base.Container.HashMap as HashMap
 import Base.Data.Bool
@@ -87,15 +87,6 @@ resIdx i o = i
 -- | 从包装里取出签名族：`sigOf sig i` 在类型位置按 `sig` 的族求值（NbE 归约）。
 export sigOf : (0 sig : EffSig) -> Type -> Type
 sigOf (MkEffSig f) = f
-
--- | `perform <op>` 的降级目标：`o : sigOf sig i` 是操作值，结果类型就是它的索引 `i`；行条目必须是 `EffLabel (sigOf sig)`。
--- 迁移期：`n` 仍由旧 seed 的名字洞解出，标签按 `EffLabel` 发送。
-export performCore : (n : String) -> (key : String) -> (0 sig : EffSig) -> {r : Row} -> {w : Member (Named n (sigOf sig)) r} -> {i : Type} -> (o : sigOf sig i) -> Eff r i
-performCore n key sig o = performCoreId n key (effectId n) (effectId key) sig o
-
--- | 派发 id 版：`nId`/`keyId` 由派发 pass 填。
-export performCoreId : (n : String) -> (key : String) -> (nId : Int) -> (keyId : Int) -> (0 sig : EffSig) -> {r : Row} -> {w : Member (Named n (sigOf sig)) r} -> {i : Type} -> (o : sigOf sig i) -> Eff r i
-performCoreId n key nId keyId sig o = sendCoreId (EffLabel (sigOf sig)) key n keyId nId o
 
 -- | 无实例名的 `perform` 降级目标：被发送的条目是 `EffLabel (sigOf sig)`。
 export performCoreLabel : (key : String) -> (0 sig : EffSig) -> {r : Row} -> {w : Member (EffLabel (sigOf sig)) r} -> {i : Type} -> (o : sigOf sig i) -> Eff r i
