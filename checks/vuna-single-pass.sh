@@ -14,7 +14,7 @@
 set -eu
 
 OUT=${1:?usage: vuna-single-pass.sh OUT}
-: "${VUNA:?VUNA 未设置}"
+: "${VUNAC:?VUNAC 未设置}"
 
 PACKAGES="packages/vunac-driver packages/toolchain"
 
@@ -85,7 +85,7 @@ for pkg in $PACKAGES; do
     # 状态已由 VUNA_PKG_STATE 重定向到本次 work（空目录），不再删除源码树里的
     # `<pkg>/.vuna`：verify 会并行跑其它写对象库的检查，删除共享状态会让它们
     # 在 writeFileAtomic 时撞上「父目录不存在」。
-    if ! VUNA_OBS=0 VUNA_LOG=off "$VUNA" check "$d" >"$work/prewarm.out" 2>"$work/prewarm.err"; then
+    if ! VUNA_OBS=0 VUNA_LOG=off "$VUNAC" check "$d" >"$work/prewarm.out" 2>"$work/prewarm.err"; then
       echo "single-pass: prewarm $d 失败" >&2
       tail -n 40 "$work/prewarm.out" "$work/prewarm.err" >&2
       exit 1
@@ -93,7 +93,7 @@ for pkg in $PACKAGES; do
   done
 
   mkdir -p "$work/traces"
-  if ! VUNA_OBS=2 VUNA_OBS_DIR="$work/traces" "$VUNA" check --lib --app "$pkg" >"$work/stdout" 2>"$work/stderr"; then
+  if ! VUNA_OBS=2 VUNA_OBS_DIR="$work/traces" "$VUNAC" check --lib --app "$pkg" >"$work/stdout" 2>"$work/stderr"; then
     echo "single-pass: check $pkg 失败" >&2
     tail -40 "$work/stdout" "$work/stderr" >&2
     exit 1

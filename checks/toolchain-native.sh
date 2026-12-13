@@ -6,11 +6,13 @@
 # native 编译器编出来，也证明组装到一起后命令真的能用（不只是 `--help` 不崩）。
 #
 # 由 vuna-dev checks 调用：cwd 是已暂存的工作树，$1 是输出目录，$VUNA 是产品 CLI
-# （devShell 注入）。每个包独立 `VUNA_PKG_STATE`，不污染开发缓存。
+# （组装冒烟：验证装到一起后命令能用），$VUNAC 是编译器（pack 用）。每个包独立
+# `VUNA_PKG_STATE`，不污染开发缓存。
 set -eu
 
 OUT=${1:?usage: vuna-toolchain-native.sh OUT}
 : "${VUNA:?VUNA 未设置}"
+: "${VUNAC:?VUNAC 未设置}"
 : "${VUNA_BASE:?VUNA_BASE 未设置}"
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/vuna-toolchain-native.XXXXXX")
@@ -37,7 +39,7 @@ for pkg in $packages; do
   bin=$(binary_of "$pkg")
   out="$work/$pkg"
   log="$work/$pkg.log"
-  if ! "$VUNA" pack --target native --out "$out" "packages/$pkg" >"$log" 2>&1; then
+  if ! "$VUNAC" pack --target native --out "$out" "packages/$pkg" >"$log" 2>&1; then
     echo "toolchain-native: $pkg build failed" >&2
     tail -20 "$log" >&2
     exit 1

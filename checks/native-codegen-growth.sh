@@ -12,7 +12,7 @@
 # 磨平成常数（口径同 compiler-growth）。可用 `VUNA_NATIVE_GROWTH_TIMEOUT`（秒）覆盖上限。
 set -eu
 out=${1:?usage: native-codegen-growth.sh OUT}
-: "${VUNA:?VUNA 未设置}"
+: "${VUNAC:?VUNAC 未设置}"
 
 BASE=${VUNA_BASE:-$PWD/packages/base}
 LIMIT=${VUNA_NATIVE_GROWTH_TIMEOUT:-120}
@@ -57,7 +57,7 @@ measure() { # probe pkg dest -> 墙钟 ms 到 stdout
   t0=$(date +%s%3N)
   rc=0
   VUNA_PKG_STATE="$cache/store" TMPDIR="$cache" timeout "$LIMIT" \
-    "$VUNA" pack --target native --out "$dest" "$pkg" >"$cache/build.log" 2>&1 || rc=$?
+    "$VUNAC" pack --target native --out "$dest" "$pkg" >"$cache/build.log" 2>&1 || rc=$?
   t1=$(date +%s%3N)
   if [ "$rc" -ne 0 ]; then
     if [ "$rc" -eq 124 ]; then

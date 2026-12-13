@@ -18,7 +18,7 @@
 # `VUNA_RESOLVE_CHAIN_MAX_RATIO_MILLI` 覆盖阈值。
 set -eu
 out=${1:?usage: resolve-chain-growth.sh OUT}
-: "${VUNA:?VUNA 未设置}"
+: "${VUNAC:?VUNAC 未设置}"
 
 MAX_RATIO_MILLI=${VUNA_RESOLVE_CHAIN_MAX_RATIO_MILLI:-2500}
 BASE=$PWD/packages/base
@@ -64,7 +64,7 @@ best_case() { # file -> "<allocWords> <µs>"（两次独立冷跑取分配量最
     cache=$(mktemp -d "$work/cache.XXXXXX")
     dir="$cache/trace"
     VUNA_PKG_STATE="$cache/store" TMPDIR="$cache" VUNA_OBS=1 VUNA_OBS_DIR="$dir" \
-      "$VUNA" check "$f" >"$cache/check.out" 2>&1 || {
+      "$VUNAC" check "$f" >"$cache/check.out" 2>&1 || {
       echo "resolve-chain-growth: check failed for $f" >&2
       cat "$cache/check.out" >&2
       exit 1

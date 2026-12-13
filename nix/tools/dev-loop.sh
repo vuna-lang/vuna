@@ -1,23 +1,27 @@
 #!/usr/bin/env bash
-# 树内开发循环：用同一个编译器（默认 stage 1）增量构建插件包，再把命令交给工作树里的 vuna 入口。
+# 树内开发循环：用同一个编译器（默认 stage 1）增量构建插件包，然后直接 exec 目标插件二进制。
 #
 # 为什么不直接 `nix run .#vuna`：产品派生一次构建 7 个插件（十几秒到两分钟），而这里只重建
 # 你指定的包；包状态默认写包内 `.vuna`（`VUNA_PKG_STATE` 可覆盖），所以依赖包走接口复用。
+# 门禁与本地循环不走产品 CLI：命令按 `cmd` 解析到拥有它的插件二进制（编译器命令直接 exec
+# 编译器），`vuna` 只在 `-p cli` 显式点名时使用。
 # 同机读数与口径见 docs/reference/tooling.md「树内开发循环」。
 #
 # 用法:
-#   nix/tools/dev-loop.sh [-p PKG]... [--all] [--no-build] [--no-cache] [--print-env] [--compiler PATH] -- VUNA_ARGS...
+#   nix/tools/dev-loop.sh [-p PKG]... [--all] [--no-build] [--no-cache] [--print-env] [--compiler PATH] -- ARGS...
 #
-#   -p, --pkg PKG    构建该包（可重复）。短名: cli / toolchain / fmt / lint / lsp / repl / test / dev / native / wasm / compiler
+#   -p, --pkg PKG    构建该包（可重复）。短名: cli / toolchain / fmt / lint / lsp / repl / test / cost / dev / native / wasm / compiler
 #       --all        构建全部插件（cli / toolchain / dev / native / wasm；不含 compiler）
 #       --no-build   只组装环境，不构建
 #       --no-cache   忽略缓存的编译器路径，重新解析 stage 1
 #       --print-env  打印 `export KEY=VALUE`（可 eval）后退出
 #       --compiler P 指定构建/执行用的编译器；默认 stage 1（路径缓存在 .local/dev-loop/compiler）
-#   --               之后的参数原样交给 vuna
+#   --               之后的参数原样交给目标二进制
 #
 # 例:
-#   nix/tools/dev-loop.sh -p toolchain -- fmt --check packages/toolchain
+#   nix/tools/dev-loop.sh -p fmt -- --check packages/fmt
+#   nix/tools/dev-loop.sh -p lint -- --max-warnings 0 packages/lint
+#   nix/tools/dev-loop.sh -p toolchain -- run bench/programs/t1/arith
 #   nix/tools/dev-loop.sh -p wasm -- compile bench/programs/t1/arith/arith.vuna /tmp/out --target wasm
 #   nix/tools/dev-loop.sh -p compiler -- version        # 构建工作树编译器
 #   nix/tools/dev-loop.sh --compiler packages/vunac/.output/bin/vunac -- check .
@@ -30,10 +34,9 @@
 set -euo pipefail
 
 ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
-ENTRY_REL=packages/cli/.output/bin/vuna
-CORE_PKGS=(vuna vuna-toolchain vuna-fmt vuna-lint vuna-lsp vuna-repl vuna-test vuna-dev vuna-target-wasm)
+CORE_PKGS=(vuna vuna-toolchain vuna-fmt vuna-lint vuna-lsp vuna-repl vuna-test vuna-cost vuna-dev vuna-target-wasm)
 # 插件发现按目录顺序去重（同一域只取先出现的目录）；compiler 目录由 `--compiler` 决定。
-PLUGIN_DIRS=(cli toolchain fmt lint lsp repl test target-wasm)
+PLUGIN_DIRS=(cli toolchain fmt lint lsp repl test cost target-wasm)
 
 log() { printf '[dev-loop] %s\n' "$*" >&2; }
 die() { printf '[dev-loop] error: %s\n' "$*" >&2; exit 2; }
@@ -52,6 +55,7 @@ pkg_of_alias() {
     lsp) printf 'vuna-lsp\n' ;;
     repl) printf 'vuna-repl\n' ;;
     test) printf 'vuna-test\n' ;;
+    cost) printf 'vuna-cost\n' ;;
     dev) printf 'vuna-dev\n' ;;
     wasm) printf 'vuna-target-wasm\n' ;;
     *) printf '%s\n' "$1" ;;
@@ -68,6 +72,7 @@ dir_of_pkg() {
     vuna-lsp) printf 'lsp\n' ;;
     vuna-repl) printf 'repl\n' ;;
     vuna-test) printf 'test\n' ;;
+    vuna-cost) printf 'cost\n' ;;
     vuna-dev) printf 'dev\n' ;;
     vuna-target-wasm) printf 'target-wasm\n' ;;
     *) printf '' ;;
@@ -92,10 +97,48 @@ build_pkg() {
   fi
 }
 
-has_output() {
-  local dir
-  dir=$(dir_of_pkg "$1")
-  [ -n "$dir" ] && [ -d "$ROOT/packages/$dir/.output" ]
+# 命令 → 拥有它的插件（门禁与本地循环不走产品 CLI 路由）。
+owner_of_cmd() {
+  case $1 in
+    fmt) printf 'vuna-fmt\n' ;;
+    lint) printf 'vuna-lint\n' ;;
+    lsp) printf 'vuna-lsp\n' ;;
+    repl) printf 'vuna-repl\n' ;;
+    test) printf 'vuna-test\n' ;;
+    cost) printf 'vuna-cost\n' ;;
+    doc | run | deps | search | inspect | add | clean | fetch | new) printf 'vuna-toolchain\n' ;;
+    obs | errors | ir | map | api | macro | changed) printf 'vuna-dev\n' ;;
+    *) return 1 ;;
+  esac
+}
+
+# 目标二进制：编译器命令直接 exec 编译器；插件命令 exec 对应插件二进制；
+# `-p cli` 或单个 `-p` 可显式点名。
+resolve_target() {
+  local cmd=${args[0]:-} owner dir
+  case "$cmd" in
+    '' | -h | --help | help | version | --version | check | build | compile | pack | audit-elab | audit-ir | explain)
+      printf '%s\n' "$COMPILER"
+      return 0
+      ;;
+  esac
+  if [ ${#pkgs[@]} -eq 1 ] && [ "${pkgs[0]}" = vuna ]; then
+    printf '%s\n' "$ROOT/packages/cli/.output/bin/vuna"
+    return 0
+  fi
+  if owner=$(owner_of_cmd "$cmd"); then
+    dir=$(dir_of_pkg "$owner")
+    [ -n "$dir" ] || return 1
+    printf '%s\n' "$ROOT/packages/$dir/.output/bin/$owner"
+    return 0
+  fi
+  if [ ${#pkgs[@]} -eq 1 ]; then
+    dir=$(dir_of_pkg "${pkgs[0]}")
+    [ -n "$dir" ] || return 1
+    printf '%s\n' "$ROOT/packages/$dir/.output/bin/${pkgs[0]}"
+    return 0
+  fi
+  return 1
 }
 
 resolve_compiler() {
@@ -222,17 +265,8 @@ if [ "$no_build" -eq 0 ]; then
     for pkg in "${pkgs[@]}"; do
       build_pkg "$pkg"
     done
-    if ! has_output vuna; then
-      build_pkg vuna
-    fi
-    if [ ${#pkgs[@]} -eq 0 ] && ! has_output vuna-toolchain; then
-      log 'in-tree toolchain not built yet; building it once'
-      build_pkg vuna-toolchain
-    fi
   fi
 fi
-
-ENTRY=$ROOT/$ENTRY_REL
 
 exec_path=
 add_exec_dir "$(dirname -- "$COMPILER")"
@@ -251,6 +285,7 @@ fi
 dev_bin=$ROOT/packages/dev/.output/bin/vuna-dev
 if [ "$print_env" -eq 1 ]; then
   printf 'export VUNA_BASE=%q\n' "$base_dir"
+  printf 'export VUNAC=%q\n' "$COMPILER"
   printf 'export VUNA_EXEC_PATH=%q\n' "$exec_path"
   if [ -n "$wasm_runner" ]; then
     printf 'export VUNA_WASM_RUNNER=%q\n' "$wasm_runner"
@@ -258,12 +293,24 @@ if [ "$print_env" -eq 1 ]; then
   if [ -x "$dev_bin" ]; then
     printf 'export VUNA_DEV=%q\n' "$dev_bin"
   fi
+  # 工作树里已经构建出的插件也一并导出，便于 `eval "$(… --print-env)"` 后直接用。
+  for pair in VUNA_TOOLCHAIN:toolchain:vuna-toolchain VUNA_FMT:fmt:vuna-fmt VUNA_LINT:lint:vuna-lint \
+    VUNA_LSP:lsp:vuna-lsp VUNA_REPL:repl:vuna-repl VUNA_TEST:test:vuna-test VUNA_COST:cost:vuna-cost; do
+    key=${pair%%:*}
+    rest=${pair#*:}
+    dir=${rest%%:*}
+    bin=${rest#*:}
+    if [ -x "$ROOT/packages/$dir/.output/bin/$bin" ]; then
+      printf 'export %s=%q\n' "$key" "$ROOT/packages/$dir/.output/bin/$bin"
+    fi
+  done
   exit 0
 fi
 
-[ -x "$ENTRY" ] || die "找不到工作树入口 $ENTRY_REL；去掉 --no-build，或先 -p cli"
+TARGET=$(resolve_target) || die '无法确定目标二进制：用 -p 指定插件，或把编译器命令放在 -- 之后'
+[ -x "$TARGET" ] || die "找不到目标二进制 $TARGET；去掉 --no-build 并加 -p <包> 构建它"
 
-env_args=("VUNA_BASE=$base_dir" "VUNA_EXEC_PATH=$exec_path")
+env_args=("VUNA_BASE=$base_dir" "VUNAC=$COMPILER" "VUNA_EXEC_PATH=$exec_path")
 if [ -n "$wasm_runner" ]; then
   env_args+=("VUNA_WASM_RUNNER=$wasm_runner")
 fi
@@ -271,4 +318,4 @@ if [ -x "$dev_bin" ]; then
   env_args+=("VUNA_DEV=$dev_bin")
 fi
 
-exec env "${env_args[@]}" "$ENTRY" "${args[@]}"
+exec env "${env_args[@]}" "$TARGET" "${args[@]}"

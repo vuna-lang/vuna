@@ -3,7 +3,7 @@ name = "vuna-cost-regression"
 cost = "slow"
 tags = ["kind:test", "pkg:vuna-cost", "only:nightly"]
 weight = 120
-requires = ["vuna", "exec-path", "base"]
+requires = ["vuna-cost", "base"]
 description = "定义代价差分：只报变差，concrete→⊤ 与 fuel 耗尽都算回归"
 
 [[observe]]

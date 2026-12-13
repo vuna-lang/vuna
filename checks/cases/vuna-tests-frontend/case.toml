@@ -3,7 +3,7 @@ name = "vuna-tests-frontend"
 cost = "standard"
 tags = ["kind:test", "only:pr", "only:merge", "pkg:vunac-frontend", "pkg:vunac-loader"]
 weight = 250
-requires = ["vuna", "vuna-dev", "exec-path", "seed"]
+requires = ["vunac", "vuna-dev", "exec-path", "seed"]
 description = "compiler-frontend suite（fast + standard）"
 
 [suite]

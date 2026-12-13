@@ -19,7 +19,8 @@ SELF_TEST=0
 if [ "${2:-}" = "--self-test" ]; then
   SELF_TEST=1
 fi
-: "${VUNA:?VUNA 未设置}"
+: "${VUNA_COST:?VUNA_COST 未设置}"
+: "${VUNA_TOOLCHAIN:?VUNA_TOOLCHAIN 未设置}"
 
 BASE=${VUNA_BASE:-$PWD/packages/base}
 CORE=$PWD/packages/core/lib
@@ -44,7 +45,7 @@ warn() {
 }
 
 report="$OUT/table.json"
-"$VUNA" cost report --format json "$BASE" >"$report" || fail "cost report failed"
+"$VUNA_COST" cost report --format json "$BASE" >"$report" || fail "cost report failed"
 jq -e '.entries and .unmodeled' "$report" >/dev/null || fail "cost report JSON missing entries/unmodeled"
 
 jq -r '.entries[].key' "$report" >"$OUT/entry-keys.txt"
@@ -149,7 +150,7 @@ run_probes() {
   export VUNA_PKG_STATE="$WORK/state"
 
   for n in $SIZES; do
-    if ! "$VUNA" run "$probe" -- "$n" >"$WORK/probe-$n.txt"; then
+    if ! "$VUNA_TOOLCHAIN" run "$probe" -- "$n" >"$WORK/probe-$n.txt"; then
       cat "$WORK/probe-$n.txt" >&2
       fail "probe failed at N=$n"
     fi

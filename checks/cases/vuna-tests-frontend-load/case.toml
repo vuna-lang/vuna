@@ -3,7 +3,7 @@ name = "vuna-tests-frontend-load"
 cost = "standard"
 tags = ["kind:test", "pkg:vunac-frontend", "pkg:vunac-loader", "only:pr", "only:merge"]
 weight = 40
-requires = ["vuna", "vuna-dev", "exec-path", "seed"]
+requires = ["vunac", "vuna-dev", "exec-path", "seed"]
 description = "compiler-frontend 的包加载 / manifest / 宏子切片"
 
 [suite]

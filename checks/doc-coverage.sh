@@ -5,11 +5,11 @@
 # 按路径归到 `packages/<包>`。任一包超过基线即失败；低于基线只打印 WARN，
 # 基线由人工下调。口径与基线格式见 `checks/data/doc-coverage.baseline` 头部。
 #
-# 由 vuna-dev checks 调用：cwd 是已暂存的工作树，$1 是输出目录，$VUNA 由 Nix 注入。
+# 由 vuna-dev checks 调用：cwd 是已暂存的工作树，$1 是输出目录，$VUNA_TOOLCHAIN 由 Nix 注入。
 set -eu
 
 OUT=${1:?usage: doc-coverage.sh OUT}
-: "${VUNA:?VUNA 未设置}"
+: "${VUNA_TOOLCHAIN:?VUNA_TOOLCHAIN 未设置}"
 
 baseline=checks/data/doc-coverage.baseline
 if [ ! -f "$baseline" ]; then
@@ -21,7 +21,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 status=0
-"$VUNA" doc --check . >"$tmp/stdout" 2>"$tmp/stderr" || status=$?
+"$VUNA_TOOLCHAIN" doc --check . >"$tmp/stdout" 2>"$tmp/stderr" || status=$?
 case "$status" in
   0 | 1) ;;
   *)

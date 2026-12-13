@@ -14,7 +14,7 @@ set -eu
 export LC_ALL=C
 
 OUT=${1:?usage: vuna-native-alloc-size.sh OUT}
-: "${VUNA:?VUNA 未设置}"
+: "${VUNAC:?VUNAC 未设置}"
 
 WORK="$OUT/work"
 mkdir -p "$WORK"
@@ -44,7 +44,7 @@ gen_case() { # n dir
 
 measure() { # dir out -> bytes
   dir=$1 out=$2
-  "$VUNA" pack --no-compile --target native --out "$out" "$dir" >"$out.log" 2>&1 || {
+  "$VUNAC" pack --no-compile --target native --out "$out" "$dir" >"$out.log" 2>&1 || {
     cat "$out.log" >&2
     echo "native-alloc-size: 构建失败" >&2
     exit 1
