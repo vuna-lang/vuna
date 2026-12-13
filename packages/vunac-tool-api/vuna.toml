@@ -13,5 +13,6 @@ vunac-driver = "../vunac-driver"
 
 [export]
 modules = [
+  "Vunac.Tool.Build",
   "Vunac.Tool.Session",
 ]

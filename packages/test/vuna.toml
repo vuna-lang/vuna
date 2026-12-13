@@ -13,7 +13,7 @@ core = "../core"
 vuna-base = "../base"
 
 [app-dependencies]
-vunac-driver = "../vunac-driver"
+vunac-tool-api = "../vunac-tool-api"
 vunac-loader = "../vunac-loader"
 vunac-frontend = "../vunac-frontend"
 vunac-base = "../compiler-base"
