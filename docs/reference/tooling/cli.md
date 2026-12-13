@@ -154,7 +154,7 @@ family / cost / matrix 词汇、`VUNA_OBS` 自采样、错误码枚举文档生�
 | `--json` | 单行 JSON 输出（`lint --format json`、`map search`、`errors`、`dev suite`、`dev obs summarize`） |
 | `--format text\|json\|github\|sarif` | 诊断渲染格式（`lint`） |
 | `--jobs auto\|N` | 并行度（`test`；未给出时用 `[test].jobs`，`auto` 强制探测） |
-| `--timeout SECS` | 单个 case 预算的上限（`test`；更紧的 family `timeout` 仍生效） |
+| `--timeout SECS` | 单个 case 预算的上限（`test`；更紧的 family `timeout` 仍生效；模块 case 只约束运行，wrapper 构建另有构建预算） |
 | `--shard i/N` | 把选中 case 按耗时均分成 N 份、只跑第 i 份（`test`；CI 并行分片） |
 | `--filter` / `--select` / `--ignore` / `--only` / `--cost` / `--matrix` / `--backend` | 可重复筛选（按命令声明） |
 | `--lib` / `--app` / `--tests` / `--all` | `check` 的检查面（默认 `--lib`；多个可叠加，`--all` = 三者全开） |
