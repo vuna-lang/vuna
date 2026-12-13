@@ -1016,7 +1016,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Regs_x46_scoreBump:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_Int]
   mov rsi, r12
   mov rdx, [rbp-16]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9483
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9484
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -1042,7 +1042,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Regs_x46_scoreBump:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9485
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9486
   .L30:
   test rbx, rbx
   jne .L32
@@ -1055,7 +1055,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Regs_x46_scoreBump:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9485
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9486
   .L32:
   lea rdi, [rip + .Llit_3]
   add rdi, 8
@@ -1102,7 +1102,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Regs_x46_slotScoresOf:
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-32]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9484
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9485
   mov qword ptr [rbp-48], rax
   lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Target_x46_Native_x46_Regs_x46_instrSlotOffs_1]
   mov qword ptr [rbp-56], rax
@@ -1132,7 +1132,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Regs_x46_slotScoreOf:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_Int]
   mov rsi, [rbp-24]
   mov rdx, [rbp-16]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9483
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9484
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -5838,7 +5838,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Regs_x46_slotCountOf:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_Int]
   mov rsi, [rbp-24]
   mov rdx, [rbp-16]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9483
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9484
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -14118,7 +14118,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Regs_x46_foldSlotFuel:
   mov rsi, [rbp-120]
   mov rdx, [rbp-128]
   mov rcx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9485
+  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9486
   mov qword ptr [rbp-32], rax
   mov rdi, [rbp-64]
   call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
@@ -28461,7 +28461,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Regs_x46_zeroOneEdge:
   mov rax, rdx
   .L2199:
   mov qword ptr [rbp-232], rax
-  mov rax, [rip + rt_caf_Eq_e3b81211eb806eeb_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_a_x36_s9491]
+  mov rax, [rip + rt_caf_Eq_e3b81211eb806eeb_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_a_x36_s9492]
   mov qword ptr [rbp-240], rax
   mov rdi, [rbp-48]
   call vuna_Vuna_x46_Target_x46_Native_x46_Regs_x46_nextBlockLabel
@@ -28783,7 +28783,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Regs_x46_threadBlock:
   mov rdi, [rbp-184]
   call vuna_Vuna_x46_Target_x46_Native_x46_Regs_x46_fallLabelOf
   mov qword ptr [rbp-336], rax
-  mov rax, [rip + rt_caf_Eq_e3b81211eb806eeb_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_a_x36_s9491]
+  mov rax, [rip + rt_caf_Eq_e3b81211eb806eeb_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_a_x36_s9492]
   mov qword ptr [rbp-344], rax
   mov rdi, [rbp-72]
   call vuna_Vuna_x46_Target_x46_Native_x46_Regs_x46_nextBlockLabel

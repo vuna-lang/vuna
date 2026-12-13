@@ -3113,7 +3113,7 @@ vuna_Vunac_x46_Driver_x46_CompilerCli_x46_applyManifestOpts:
   mov rax, [rbp-112]
   jmp .L51
   .L50:
-  mov rax, [rip + rt_caf_Eq_e3b81211eb806eeb_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_a_x36_s9491]
+  mov rax, [rip + rt_caf_Eq_e3b81211eb806eeb_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_a_x36_s9492]
   mov qword ptr [rbp-216], rax
   mov rax, [rbp-64]
   mov qword ptr [rbp-224], rax
