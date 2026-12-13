@@ -94,8 +94,8 @@ Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户�
    可变单元的隐藏原语（`@vuna@prim_mref*` 等）实现全是 `Eff []`。
    **无 manifest 门控**：没有能力/特权/信任机制；`prim_*`（纯原语）任何包（含 ad-hoc 文件）都可直调。
    **隐藏效果守卫**：编译器/工具链不得用 `runPure` 在纯签名里隐藏 Eff 执行，也不得在 base
-   之外用 `runHost` / `hostSync` / 宿主原语就地关闭宿主行（宿主探测要补成正常效应族，如
-   `Base.Effect.Tty`）；`checks.eff-boundary` 两项基线都为 0
+   之外用 `runHost` / `hostSync` / `dropEffHead` / 宿主原语就地关闭宿主行（宿主探测要补成
+   正常效应族，如 `Base.Effect.Tty`）；`checks.eff-boundary` 两项基线都为 0
    （`checks/data/eff-boundary.allowlist` 为空），无例外；tracing 走隐藏 runtime 原语。
 7. **唯一路径**：语言夹具、纯测试求值、包构建与 seed 全部走 DT（精化 + 擦除
    codegen，`vuna check --lib --app .` 也是 DT 自检）；没有可切换的检查器，也没有第二套 codegen；
