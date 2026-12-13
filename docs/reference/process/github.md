@@ -124,7 +124,7 @@ gh api "repos/vuna-lang/vuna/issues?issue_field_values=priority:High" --jq '.[].
 - `seed`：`seed-native/` 信任锚点；带这个标签的 PR 优先合并。
 
 只改注释 / 空白的 `.vuna` 在门禁分类里算 `docs`，但 PR 标签只按路径派生；权威判定以
-`vuna-dev verify --changed` / `vuna-test --changed` 的 lexer 结果为准。
+`vuna-gate verify --changed` / `vuna-test --changed` 的 lexer 结果为准。
 
 ### c:<pkg>（工作区包归属）
 
@@ -175,7 +175,7 @@ milestone，并按 draft / ready 推进关联 issue 的原生 status。关联 is
 ## 门禁：profile + 计划器
 
 检查登记在 `checks/cases/<name>/case.toml`：`cost` / `tags` / `requires` / `[[observe]]`
-或 `[suite]`。没有固定分组表，也没有手写分片条目；选择由 `vuna-dev verify plan` 计算，本地与 CI
+或 `[suite]`。没有固定分组表，也没有手写分片条目；选择由 `vuna-gate verify plan` 计算，本地与 CI
 共用同一份计划。模型与词汇见 [verify.md](../tooling/verify.md)。
 
 事件只决定 profile：
@@ -238,7 +238,7 @@ CI 产物：`.#prewarm`（seed、编译器、各插件、`vuna-builtin-artifact`
   手动更新分支用 `scripts/github/pr.sh warm`。没有 `cachix` / 写 token 时自动跳过，不影响开 PR。
 - `drvPath` 只依赖源码树，所以 PR head 与 rebase 后的 `merge_group` 树相同时直接命中同一批
   store path；main push 也能复用 PR 已推的产物。
-- **check 不再是派生**：门禁由 `vuna-dev verify run` 实跑脚本，缓存里只有工具链与包派生；
+- **check 不再是派生**：门禁由 `vuna-gate verify run` 实跑脚本，缓存里只有工具链与包派生；
   同树不会 substitute 出「已通过」的 check 结果。
 - 本地：`flake.nix` 的 `nixConfig` 已声明 `vuna-lang`（公开只读，无需 token）；受信用户或
   启用 `accept-flake-config` 的环境自动命中，不受信环境用 `cachix use vuna-lang` 手动加。

@@ -62,7 +62,8 @@ packages/vunac/app/Main.vuna   薄入口（seed 与 stage 1 编译器共用）
 测试入口（包内模块 case / family / sidecar）在独立插件 `packages/test`（二进制 `vuna-test`）；
 维护命令（测试 inventory / audit / ledger、obs（+子模块 Types/Read/Validate/Summarize/Run；
 可观测性工具链，见 [observability.md](reference/tooling/observability.md)）、错误码文档、IR dump）
-在 `packages/dev`（二进制 `vuna-dev`）。
+在 `packages/dev`（二进制 `vuna-dev`）；门禁的规划与执行器 `vuna-gate` 在 `packages/gate`
+（只读 git、`checks/` 与测试 inventory，直接 exec 插件二进制）。
 依赖图：vuna → vunac → {vunac-frontend, vunac-core, vunac-loader, vunac-elab,
   vunac-lowering, vunac-native, vuna-ir, vunac-base} → vuna-base（vuna 也直接依赖 base）；
   native 后端在 `vunac-native` 包内（`--target native` 进程内完成）；vuna-target-wasm 只依赖

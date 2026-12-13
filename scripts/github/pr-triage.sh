@@ -3,7 +3,7 @@
 #
 # `type:*` / milestone 可以从关联 issue 继承；`code` / `test` / `ci` / `docs` / `meta` /
 # `seed` 与 `c:<pkg>` 只从改动路径派生，不从 issue 复制——issue 的 `c:*` 是问题面，
-# 标记的是“改到了哪个包”，门禁由 `vuna-dev verify --changed` 的包图决定。
+# 标记的是“改到了哪个包”，门禁由 `vuna-gate verify --changed` 的包图决定。
 # 这里只使用 GitHub API 给出的路径列表，不接触 PR 代码。
 #
 # 用法:

@@ -54,7 +54,8 @@
 | `vuna-repl` | `repl` | repl |
 | `vuna-test` | `test` | test |
 | `vunac` | `compiler` | check / build / pack / compile；裸 flag（未知 flag 提示）也转给它（已删 flag 提示的真源） |
-| `vuna-dev` | `dev` | 仓库专用的 `vuna-dev …`（obs / errors gen / ir dump；`map`/`api`/`errors` 共用 `Vuna.Inspect.*`）；独立包 `packages/dev`，默认随产品安装 |
+| `vuna-dev` | `dev` | 仓库专用的 `vuna-dev …`（obs / errors gen / ir dump；`map`/`api`/`errors` 共用 `Vuna.Inspect.*`）；独立包 `packages/dev`，不随产品安装 |
+| `vuna-gate` | `gate` | 仓库门禁 `vuna-gate verify list\|validate\|plan\|run`；独立包 `packages/gate`，只读 git / `checks/` / 测试 inventory |
 | `vuna-target-wasm` | `target-wasm` | `--target wasm` 的后端：读 IR 编码、写 `main.wat` + 能力告警 |
 
 `--target native` 在 `vunac` 进程内完成（`Vuna.Target.Native.Module` + `Render.renderFiles`），
@@ -128,7 +129,7 @@ vuna help [<command>...]
 
 ```text
 vuna test [DIR] [--all]         测试入口（包内模块 case / sidecar 与 family；--inventory 走 suite 清单，--pkg-tests-only --inventory 走包内清单）
-vuna test --profile NAME [...]  仓库门禁 preset（等价 vuna-dev verify run --profile；--plan 只看计划；需要 VUNA_DEV）
+vuna test --profile NAME [...]  仓库门禁 preset（等价 vuna-gate verify run --profile；--plan 只看计划；需要 VUNA_GATE）
 vuna-dev map | map find <M> | map impact <M>   源码符号索引（定义 / 引用 / 影响面）
                                                （实现 `Vuna.Toolchain.Inspect.Map`，`vuna run` 与 sidecar `run` 也用它）
 vuna-dev api <Module.name>          模块签名面

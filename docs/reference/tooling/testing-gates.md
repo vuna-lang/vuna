@@ -33,11 +33,11 @@ check 的唯一登记是 `checks/cases/<name>/case.toml`。suite / family 的 ar
 profile / 预算 / 触发选择与环境适配。`checks/cases` 覆盖全部静态 / 性能 / backend / suite /
 包内切片条目。
 
-- 计划：`vuna-dev verify plan --profile <name> --label <l>...` 输出 `plan.json`；
+- 计划：`vuna-gate verify plan --profile <name> --label <l>...` 输出 `plan.json`；
   含切片时在 devShell 里执行（`vuna test --inventory` 提供对应 case 清单）；
-- 执行：`vuna-dev verify run` 用同一份选择在本地跑；CI 把 items 切成 matrix；
-- 校验：`vuna-dev verify validate` 检查脚本存在、能力名、kind/cost、trigger 覆盖；
-  `vuna-dev verify plan` 同时检查每个切片选中的 case 数不低于 `min-cases`。
+- 执行：`vuna-gate verify run` 用同一份选择在本地跑；CI 把 items 切成 matrix；
+- 校验：`vuna-gate verify validate` 检查脚本存在、能力名、kind/cost、trigger 覆盖；
+  `vuna-gate verify plan` 同时检查每个切片选中的 case 数不低于 `min-cases`。
 
 CI 的 `.github/workflows/verify.yml` 只做事件 → profile、plan → matrix、结论汇总三件事；
 required check 是 **`verify / gate`**。main push 用 `main` profile，nightly 用 `nightly`，
@@ -87,7 +87,7 @@ nix develop .#check -c vuna test --profile nightly --check vuna-tests-e2e@3/8
 ```
 
 `vuna test --profile` 是 verify 的本地 preset（`--plan` 只打印计划）；CI 仍直接调用
-`vuna-dev verify`。`--check` 接受 `id` 或 `id@i/N`。`--changed REV` 用
+`vuna-gate verify`。`--check` 接受 `id` 或 `id@i/N`。`--changed REV` 用
 `Vuna.Toolkit.Changed` 分类 diff：受影响包派生 `pkg:*`，非代码面派生 `kind:*`，`lib` 改动再沿依赖图反向闭包；
 有 `--changed` 时 `--label` 只接受 `type:*` / `seed` 等非路径维度（label 只做展示）。
 `--host` 标记 host 环境，结果不计入 CI 口径。
