@@ -130,7 +130,7 @@ time_check() { # file
     fi
     t1=$(date +%s%3N)
     mapped=$(awk '
-      /^gc / {
+      / gc n=/ {
         for (i = 1; i <= NF; i++) {
           split($i, kv, "=")
           if (kv[1] == "mapped" && kv[2] + 0 > m) m = kv[2] + 0
@@ -139,7 +139,7 @@ time_check() { # file
       END { printf "%d", m + 0 }
     ' "$cache/gc.log")
     live=$(awk '
-      /^gc / && / gen=full / {
+      / gc n=/ && / gen=full / {
         for (i = 1; i <= NF; i++) {
           split($i, kv, "=")
           if (kv[1] == "live" && kv[2] + 0 > l) l = kv[2] + 0

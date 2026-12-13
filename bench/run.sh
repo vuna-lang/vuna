@@ -671,7 +671,7 @@ gc_measure() { # name target
     native)
       local agg alloc cmin cfull gc_time live mapped
       local stline enline stot etot sn en sgc egc sm st
-      agg=$(grep '^gc ' "$log" | awk '
+      agg=$(grep ' gc n=' "$log" | awk '
         {
           seen = 1
           for (i = 1; i <= NF; i++) {
@@ -690,8 +690,8 @@ gc_measure() { # name target
           else { printf "%d %d %d %d %d %d", sumalloc, minor, full, gcus, maxlive, maxmapped }
         }
       ' || true)
-      stline=$(grep '^gcstart ' "$log" | tail -n 1 || true)
-      enline=$(grep '^gcend ' "$log" | tail -n 1 || true)
+      stline=$(grep ' gcstart ' "$log" | tail -n 1 || true)
+      enline=$(grep ' gcend ' "$log" | tail -n 1 || true)
       if [ "$agg" = "NA" ]; then
         # 没有堆（或进程没分配到触发 GC 的量）：启动与稳态分配都按 0 记。
         GCU_STEADY_ALLOC[$key]=0
@@ -717,7 +717,7 @@ gc_measure() { # name target
           GCU_STARTUP_ALLOC[$key]=${stot:-}
           GCU_STEADY_ALLOC[$key]=$(( ${etot:-0} - ${stot:-0} ))
           GCU_STEADY_TIME[$key]=$(( ${egc:-0} - ${sgc:-0} ))
-          sm=$(grep '^gc ' "$log" | awk -v s="${sn:-0}" '
+          sm=$(grep ' gc n=' "$log" | awk -v s="${sn:-0}" '
             {
               n = 0; gen = ""
               for (i = 1; i <= NF; i++) {

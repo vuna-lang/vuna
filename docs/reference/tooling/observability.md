@@ -54,7 +54,7 @@ span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个�
 | 0 | 无 | 每次探针一次整数比较（无分配、无 I/O） |
 | 1 | 阶段 span + 计数器 | 每 span 两次时钟读 + 一行 JSON |
 | 2 | + 逐定义 span | 每定义两次时钟读 |
-| 3 | + 逐表达式节点 span（`vuna.elab.term.core`）+ 高频计数器 + CPU/内存采样 | 每表达式节点一次时钟读；采样 1%/默认 1 ms、每个 domain 一条固定 8192 槽 reservoir（全程均匀抽样） |
+| 3 | + 逐表达式节点 span（`vuna.elab.term.core`）+ 高频计数器 + CPU/内存采样 | 每表达式节点一次时钟读；采样 1%/默认 1 ms、每个 domain 一条固定 4096 槽环（只保留最后 4096 条样本，样本带捕获时刻） |
 
 级差是**探针侧**的（`VUNA_OBS` 只被运行时读一次）：level 1 不发逐定义事件、level 1/2 不
 启采样。逐表达式节点与高频计数放 level 3 是因为量级比逐定义再大一个数量级，放 level 2
@@ -162,8 +162,9 @@ span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个�
   `vuna.counter.mem.peak_rss_bytes` 在 `sampleStop` / 退出时写出；
 - 采样（`ph:"i"`，`args.stack` + `args.domain`）：`vuna.sample.cpu`、`vuna.sample.mem`；每个 domain 一条样本环，
   停止时合并为同一份 trace，`args.domain` 是 `Domain.self_index`（终止后下标可被复用）；停止时各发一条
-  `ph:"C"` `vuna.counter.sample.cpu` / `.mem`，`args.value` 是**所有 domain 合计**的 reservoir 之前样本数
-  （每个 domain 各自保留 8192 槽的均匀抽样）；
+  `ph:"C"` `vuna.counter.sample.cpu` / `.mem`，`args.value` 是**所有 domain 合计**的样本数；每个 domain
+  的环只保留最后 4096 条，`vuna.mark.obs.sample.window.<kind>` 给出 `seen` / `kept` / `first` / `last`
+  覆盖窗口（不是全程均匀抽样）；
 - 进程内存（`ph:"C"`）：`vuna.counter.mem.rss_bytes` / `vuna.counter.mem.peak_rss_bytes`，`args.value`
   是字节数；在 `sampleStop` 读一次；若进程已有事件（trace 已启动）但没走过 `sampleStop`，退出时再读一次。
   读不到（非 Linux / `VUNA_OBS_PROC` 指向的路径没有 `self/status`）时发 `ph:"i"` `vuna.mark.mem.rss.unavailable`，
@@ -204,7 +205,8 @@ span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个�
   打开中的 span 用固定 256 槽（并发线程竞争时最多丢一条 span，不破坏内存）。
   `sampleStart/Stop` 实现 CPU 与内存采样。CPU：`ITIMER_PROF` 每 interval 一次 SIGPROF，
   handler 原子自增后从 `ucontext` 取 `REG_RIP` / `REG_RBP` / `REG_RSP`，沿 `rbp` 链把
-  被中断点与至多 15 个调用者的 PC 写进 4096 槽样本环（返回地址 `-1` 指回 `call`）。
+  被中断点与至多 15 个调用者的 PC 写进 4096 槽样本环（返回地址 `-1` 指回 `call`），
+  槽里同时记录捕获时刻 `ts`；写满后覆盖最早的一条，停止时按 `ts` 归并写出。
   内存：`alloc` 入口检查一个全局标志，开启时按分配字节数原子累加，每 64 KiB 记一条样本
   （同样带栈）。`sampleStop` 停表后写出 `vuna.sample.cpu` / `vuna.sample.mem`
   （`args.stack` 叶在前、`args.domain` = tid）与 `vuna.counter.sample.{cpu,mem}`。
@@ -266,11 +268,11 @@ obsSample     : String -> Int -> (Int -> a) -> a
   读入，见 [logging.md](logging.md)），不进 trace。
 - 打开时事件走 `Buffer`（256 事件或 `sampleStop` / `at_exit` flush），写失败只警告一次并降级
   丢事件（**不中止程序**、不改退出码）。
-- 采样：`SIGPROF` handler 只 `Printexc.get_callstack 32`，memprof 分配回调只存
-  `callstack`；两边按 domain 各用一个固定的 8192 槽 reservoir（Algorithm R：前 8192 个直接落槽，
-  之后按 `seen` 均匀替换），随机状态也在 domain 内，停止时批量序列化。handler 里不做 I/O、
-  不做格式化，回调里不分配。trace 体积因此有上限，且样本覆盖整段运行而不是只有开头；抽样前
-  总数（所有 domain 合计）见 `vuna.counter.sample.{cpu,mem}`。
+- 采样：native 的 `SIGPROF` handler 只取栈帧与一个 `clock_gettime` 时间戳，内存分配钩子只存
+  `callstack`；两边按 domain 各用一个固定的 4096 槽环（写满覆盖最早的一条，只保留最后 4096 条
+  样本），停止时按捕获 `ts` 归并序列化。handler 里不做 I/O、不做格式化，回调里不分配。trace
+  体积因此有上限，但覆盖范围是**最后 N 条**而不是全程均匀；抽样前后的总数（所有 domain 合计）见
+  `vuna.counter.sample.{cpu,mem}`，实际覆盖窗口见 `vuna.mark.obs.sample.window.{cpu,mem}`。
 - 进程内存：只在 `sampleStop` / `at_exit`（trace 已启动时）读一次 `${VUNA_OBS_PROC:-/proc}/self/status`，
   不进探针热路径；读不到时不写读数、只写一条 `vuna.mark.mem.rss.unavailable`。
 - **关闭路径的实测口径**是 `checks/vuna-obs-overhead.sh`：`VUNA_OBS=0` 与不设观测的产物
@@ -299,9 +301,11 @@ nix run .#vuna-dev -- obs convert --to cpuprofile --out "$d/tool.cpuprofile" "$d
 ```
 
 采样事件的 `args.stack` 以信号处理帧 `dtp_obs_cpu_tick` 开头，取第二帧起才是用户栈；
-`args.domain` 是样本所属 domain。每个 domain 最多保留 8192 条采样，但它是**全程均匀抽样**
-（reservoir），不是只覆盖开头一段；抽样前的总数（所有 domain 合计）看同一进程的
-`vuna.counter.sample.{cpu,mem}`，热点计数是保留样本的计数（相对排名有效，绝对规模按总数/8192 外推）。
+`args.domain` 是样本所属 domain。每个 domain 的样本环只保留**最后 4096 条**（写满覆盖最早），
+事件的 `ts` 是捕获时刻；覆盖窗口看 `vuna.mark.obs.sample.window.<kind>` 的
+`seen` / `kept` / `first` / `last`，或 `summarize` 的
+`samples:<kind> kept=… / seen=… window=…`。热点计数是保留样本的计数（相对排名有效，
+绝对规模按 `seen / kept` 外推）。
 
 ## 工具链 `vuna-dev obs`
 
@@ -338,7 +342,7 @@ vuna-dev obs validate TRACE
   - `self = dur − 直接子 dur 之和`；按 `name` 聚合 `count` / `total` / `self`；
   - 数字**一律整数微秒**（不引入 Float，跨机器逐字节可比）；`wallUs` = 最晚结束 − 最早开始；
   - 采样热点按叶子帧 `name@file:line` 聚合，每个种类 top 20（count 降序、帧名升序）；
-    count 是保留样本数（全程均匀抽样），规模看同一进程的 `vuna.counter.sample.*`；
+    count 是保留样本数（环里最后 N 条），规模看同一进程的 `vuna.counter.sample.*` 的 `seen`；
   - `%self` 整数百分比；`--threshold` 只比较阶段 `total`（含子）的差值百分比。
 - `validate`：schema 版本、元数据首行、`ts` 同一 `pid`/`tid` 单调不减、`X` 的 `dur` 非负、
   `C` 的 `args.value` 是整数、采样有 `args.stack`（字符串数组）、
