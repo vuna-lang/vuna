@@ -34,6 +34,20 @@ usageErrorIn cmds fallback path =
     _ <- consolePrint (usageTextIn cmds fallback path)
     pure 2
 
+-- | 用法错误（指定程序名；独立二进制用）。未登记路径给 `fallback`（通常是总览）。
+export usageErrorInAs : Member nConsole ConsoleOp r => String -> List Cmd -> String -> List String -> Eff r Int
+usageErrorInAs prog cmds fallback path =
+  do
+    _ <- consolePrint (usageTextInAs prog cmds fallback path)
+    pure 2
+
+-- | 内部：给定程序名的 `usage:` 段。
+usageTextInAs : String -> List Cmd -> String -> List String -> String
+usageTextInAs prog cmds fallback path =
+  case findCmdIn path cmds of
+    Just c => "usage:\n  ${c.cmdSynopsis}\nrun `${prog} help ${joinWords path}` for details\n"
+    Nothing => fallback
+
 -- | 内部：`usage:` 段——已登记的命令给 synopsis + 帮助提示，未登记的给 `fallback`。
 usageTextIn : List Cmd -> String -> List String -> String
 usageTextIn cmds fallback path =

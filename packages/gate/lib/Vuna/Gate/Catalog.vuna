@@ -1,9 +1,9 @@
 -- | 验证登记（`checks/cases/`）的解析与查询。
 --
 -- 一个 check 只描述四件事：验什么（`kind`）、多贵（`cost`）、怎么跑（`observe` / `suite`）、
--- 什么时候该跑（tags）。选择由 [Vuna.Dev.Verify.Plan] 计算，执行由
--- [Vuna.Dev.Verify.Cli] 负责；本模块只做解析与静态查询。
-module Vuna.Dev.Verify.Catalog where
+-- 什么时候该跑（tags）。选择由 [Vuna.Gate.Plan] 计算，执行由
+-- [Vuna.Gate.Cli] 负责；本模块只做解析与静态查询。
+module Vuna.Gate.Catalog where
 
 import Base
 import Vunac.Base.Check

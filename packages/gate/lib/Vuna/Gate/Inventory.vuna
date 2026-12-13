@@ -1,12 +1,12 @@
--- | 产品测试切片：通过 `vuna test --inventory` 读取 case 清单。
+-- | 产品测试切片：通过 `vuna-test --inventory` 读取 case 清单。
 --
--- verify 不在进程内复制测试 discovery；清单是唯一接缝，选择与分桶留在 verify，
--- 执行仍由 `vuna test` 的 Test 引擎负责。suite 与包内 case 各走一个清单，
+-- gate 不在进程内复制测试 discovery；清单是唯一接缝，选择与分桶留在 gate，
+-- 执行仍由 `vuna-test` 的 Test 引擎负责。suite 与包内 case 各走一个清单，
 -- 形状相同（[InventoryCase]）。
-module Vuna.Dev.Verify.Inventory where
+module Vuna.Gate.Inventory where
 
 import Base
-import Vuna.Dev.Verify.Catalog
+import Vuna.Gate.Catalog
 import Vunac.Base.Check
 import Vuna.Json
 import Base.Data.String as String
@@ -16,28 +16,28 @@ import Base.Effect.Process as EffProcess
 
 -- | 读取 suite case 清单（`--no-pkg-tests` 只要 family / cases）。
 export loadSuiteCases : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Registry -> Eff r (Check (List InventoryCase))
-loadSuiteCases reg = loadCases reg ["test", "--all", "--no-pkg-tests"] "inventory.jsonl"
+loadSuiteCases reg = loadCases reg ["--all", "--no-pkg-tests"] "inventory.jsonl"
 
 -- | 读取包内模块 case / sidecar 清单（`--pkg-tests-only`）。
 export loadPkgCases : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Registry -> Eff r (Check (List InventoryCase))
-loadPkgCases reg = loadCases reg ["test", "--all", "--pkg-tests-only"] "pkg-inventory.jsonl"
+loadPkgCases reg = loadCases reg ["--all", "--pkg-tests-only"] "pkg-inventory.jsonl"
 
--- | 内部：跑一次 `vuna test ... --inventory`，把 JSONL 解析成 case 列表。
+-- | 内部：跑一次 `vuna-test ... --inventory`，把 JSONL 解析成 case 列表。
 loadCases : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Registry -> List String -> String -> Eff r (Check (List InventoryCase))
 loadCases reg args file =
   do
-    vuna <- envGetEnv "VUNA"
-    if vuna == "" then
-      pure (err "产品切片需要 VUNA（请在 `nix develop .#check` 中运行 verify）")
+    vunaTest <- envGetEnv "VUNA_TEST"
+    if vunaTest == "" then
+      pure (err "产品切片需要 VUNA_TEST（请在 `nix develop .#check` 中运行 gate）")
     else
       do
         let
           dir = "${reg.registryRoot}/.ci"
           path = "${dir}/${file}"
         _ <- fsEnsureDir dir
-        code <- childRunIn reg.registryRoot ["sh", "-c", "\"$VUNA\" ${join " " args} --inventory > \"$1\"", "inventory", path]
+        code <- childRunIn reg.registryRoot ["sh", "-c", "\"$VUNA_TEST\" ${join " " args} --inventory > \"$1\"", "inventory", path]
         if code /= 0 then
-          pure (err "vuna test --inventory 失败（exit ${strFromInt code}）")
+          pure (err "vuna-test --inventory 失败（exit ${strFromInt code}）")
         else
           do
             text <- fsReadFile path

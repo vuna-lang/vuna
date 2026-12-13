@@ -60,7 +60,7 @@ testArgs rest =
 
 -- | 内部：`vuna test --profile P [--plan] ...` → verify preset。
 --
--- 这是仓库门禁的本地入口；计划与执行仍由 `vuna-dev verify` 计算，`--all` 由
+-- 这是仓库门禁的本地入口；计划与执行仍由 `vuna-gate verify` 计算，`--all` 由
 -- preset 隐含，其余参数原样转发。
 profilePresetOf : List String -> Maybe (Bool, String, List String)
 profilePresetOf args = profilePresetGo args False Nothing []
@@ -76,17 +76,17 @@ profilePresetGo ("--plan" :: rest) _ profile acc = profilePresetGo rest True pro
 profilePresetGo ("--all" :: rest) plan profile acc = profilePresetGo rest plan profile acc
 profilePresetGo (arg :: rest) plan profile acc = profilePresetGo rest plan profile (arg :: acc)
 
--- | 内部：把 preset 转发给 `vuna-dev verify plan|run`。
+-- | 内部：把 preset 转发给 `vuna-gate verify plan|run`。
 runVerifyPreset : Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => (Bool, String, List String) -> Eff r Int
 runVerifyPreset (isPlan, profile, forwarded) =
   do
-    dev <- envGetEnv "VUNA_DEV"
-    if dev == "" then
-      toolError "vuna test --profile 需要 VUNA_DEV（在 `nix develop .#check` 或 devShell 中运行）"
+    gate <- envGetEnv "VUNA_GATE"
+    if gate == "" then
+      toolError "vuna test --profile 需要 VUNA_GATE（在 `nix develop .#check` 或 devShell 中运行）"
     else
       do
         let verb = if isPlan then "plan" else "run"
-        EffProcess.childRunIn "." (append [dev, "verify", verb, "--profile", profile] forwarded)
+        EffProcess.childRunIn "." (append [gate, "verify", verb, "--profile", profile] forwarded)
 
 -- | 内部：`--jobs N|auto`——包内测试缺省 1；`auto` = -1（交给 suite 的解析器）。
 testJobsOf : Parsed -> Check Int
