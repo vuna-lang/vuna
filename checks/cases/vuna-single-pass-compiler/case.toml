@@ -1,0 +1,16 @@
+[case]
+name = "vuna-single-pass-compiler"
+cost = "fast"
+tags = ["kind:static", "side:compiler"]
+weight = 30
+timeout = 300
+requires = ["vunac"]
+description = "compiler 侧：带导出面的包一遍精化"
+
+[input]
+root = "repo"
+
+[[observe]]
+exec = ["sh", "checks/vuna-single-pass.sh", "$OUT", "packages/vunac-driver"]
+merge = true
+exit = 0

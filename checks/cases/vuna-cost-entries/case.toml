@@ -1,7 +1,7 @@
 [case]
 name = "vuna-cost-entries"
 cost = "standard"
-tags = ["kind:test", "pkg:vuna-base", "pkg:vuna-cost"]
+tags = ["kind:test", "warm:tools", "pkg:vuna-base", "pkg:vuna-cost"]
 weight = 60
 requires = ["vuna-cost", "vuna-toolchain", "base"]
 description = "代价表条目：键可解析 / 覆盖与未建模 / 探针可证伪"

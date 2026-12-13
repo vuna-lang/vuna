@@ -1,7 +1,7 @@
 [case]
 name = "vuna-tests-gate"
 cost = "standard"
-tags = ["kind:test", "always", "only:main", "only:nightly"]
+tags = ["kind:test", "warm:tools", "always", "only:main", "only:nightly"]
 weight = 600
 requires = ["vuna", "vunac", "vuna-dev", "exec-path", "seed"]
 description = "完整 fast+integration（main push / 本地）"

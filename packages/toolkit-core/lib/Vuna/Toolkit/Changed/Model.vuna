@@ -45,6 +45,18 @@ kindEq CMeta CMeta = True
 kindEq CSeed CSeed = True
 kindEq _ _ = False
 
+-- | 改动落在哪一侧（分区）：编译器闭包 / 工具包 / 跨区。
+export data ChangeSide(..) : Type where
+  SideCompiler : ChangeSide
+  SideTools : ChangeSide
+  SideBoth : ChangeSide
+
+-- | 分区的对外名字。
+export sideName : ChangeSide -> String
+sideName SideCompiler = "compiler"
+sideName SideTools = "tools"
+sideName SideBoth = "both"
+
 -- | 一个改动文件的分类结果；`fcPkg` 为空串表示不属于任何包。
 export record FileChange where
   fcPath : String
@@ -151,6 +163,36 @@ impactedOf depsOf nodes seeds =
     nubNames seeds
   else
     go depsOf (natToInt (length nodes) + 1) nodes next $ nubNames $ append seeds next
+
+-- | 沿依赖边做正向闭包（依赖优先），`seeds` 自身也在结果里。
+export closureOf : (PkgNode -> List String) -> List PkgNode -> List String -> List String
+closureOf depsOf nodes seeds =
+  let
+    start =
+      nubNames $ append seeds $ nubNames $ concatMap (\name => depsByName depsOf nodes name) seeds
+  in closureStep (natToInt (length nodes) + 1) depsOf nodes start start
+
+-- | 内部：闭包的不动点迭代；`fuel` 以节点数为上界。
+closureStep : Int -> (PkgNode -> List String) -> List PkgNode -> List String -> List String -> List String
+closureStep fuel depsOf nodes frontier acc =
+  if fuel <= 0 then
+    acc
+  else
+    let
+      next = nubNames (concatMap (\name => depsByName depsOf nodes name) frontier)
+    in if next == [] then acc else closureStep (fuel - 1) depsOf nodes next $ nubNames $ append acc next
+
+-- | 内部：按名字取节点的依赖边（节点不存在时为空）。
+depsByName : (PkgNode -> List String) -> List PkgNode -> String -> List String
+depsByName depsOf nodes name =
+  case findNode name nodes of
+    Nothing => []
+    Just n => depsOf n
+
+-- | 内部：按名字找节点。
+findNode : String -> List PkgNode -> Maybe PkgNode
+findNode _ [] = Nothing
+findNode name (n :: rest) = if n.pnName == name then Just n else findNode name rest
 
 -- | 只走一跳：直接依赖 `seeds` 的包（不含 seeds 自身）。
 export oneHopOf : (PkgNode -> List String) -> List PkgNode -> List String -> List String
