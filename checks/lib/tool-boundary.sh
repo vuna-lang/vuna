@@ -7,6 +7,8 @@
 # 编译器驱动、精化、求值与 lowering 只服务编译器本身；工具需要的内建 Core 数据由
 # 构建期生成的表面投影（`Vuna.Toolkit.CoreSurface`：导出表 + fixity）提供，不读完整 `ElabUnit`。
 #
+# `packages/dev` 是仓库专用调试工具（`ir dump` 直接用 lowering / IR），不在本守卫范围。
+#
 # 这里只做**直接** import / manifest 断言；传递闭包由各包 `[dependencies]` 与 Nix 派生保证。
 set -eu
 export LC_ALL=C
@@ -22,11 +24,12 @@ report() {
 
 for f in $(grep -rlE '^(export )?import Vunac\.(Driver|Elab|Core|Lowering)\.' --include='*.vuna' \
   packages/toolkit-core/lib packages/toolkit-semantic/lib packages/fmt/lib packages/lint/lib \
+  packages/test/app packages/toolchain/lib \
   2>/dev/null | sort); do
   report "$f imports a compiler-internal module"
 done
 
-for manifest in packages/toolkit-core/vuna.toml packages/toolkit-semantic/vuna.toml packages/fmt/vuna.toml packages/lint/vuna.toml; do
+for manifest in packages/toolkit-core/vuna.toml packages/toolkit-semantic/vuna.toml packages/fmt/vuna.toml packages/lint/vuna.toml packages/test/vuna.toml packages/dev/vuna.toml packages/toolchain/vuna.toml; do
   [ -f "$manifest" ] || {
     report "missing $manifest"
     continue
