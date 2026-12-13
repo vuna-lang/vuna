@@ -267,7 +267,6 @@ vunac/dt_err/06_unknown	738
 vunac/dt_err/07_lambda	1061
 vunac/dt_err/08_arity	1089
 vunac/dt_err/100_eff_handle_family_unsupported	897
-vunac/dt_err/100_inst_arg_no_param	1073
 vunac/dt_err/100_macro_unknown	611
 vunac/dt_err/101_eff_handle_res_missing	1151
 vunac/dt_err/101_macro_arity	601
@@ -373,7 +372,6 @@ vunac/dt_err/72_local_row_mismatch	734
 vunac/dt_err/72_needs_two_args	834
 vunac/dt_err/74_try_row_mismatch	893
 vunac/dt_err/75_linear_resume_twice	994
-vunac/dt_err/78_eff_fs_instance_mismatch	1207
 vunac/dt_err/79_linear_closure_escape	1180
 vunac/dt_err/80_linear_nonlinear_field	1183
 vunac/dt_err/82_nat_literal_not_exhaustive	1046

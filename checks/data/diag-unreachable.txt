@@ -24,6 +24,7 @@ PS_ExpectedEndOfInput	解析器防御路径；正常源码不可达
 RN_AmbiguousConstructor	需要构造未归一 AST/模块图内部状态
 RN_AmbiguousConstructorInExport	需要构造未归一 AST/模块图内部状态
 RN_AmbiguousImplicit	删除 implicit-prelude 后不存在自动导入候选；`AmbiguousImplicit` 无构造点
+TC_AmbiguousInstance	实例头重叠在声明处报 TC_OverlappingInstances；行条目去名后同一族重复条目是同一候选，源码夹具不再触发
 TC_AppliedNotType	精化/Core 内部不变量防御（Conv/Meta/Index/Pattern fuel 等）；合法源码不可构造
 TC_CannotSolveHigherOrder	精化/Core 内部不变量防御（Conv/Meta/Index/Pattern fuel 等）；合法源码不可构造
 TC_CannotSolveMetavar	精化/Core 内部不变量防御（Conv/Meta/Index/Pattern fuel 等）；合法源码不可构造
