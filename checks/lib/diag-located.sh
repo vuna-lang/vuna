@@ -1,5 +1,5 @@
 #!/bin/sh
-# 诊断位置门禁：每条结构化诊断（packages/*/tests/cases/**/*.diag.json）必须有主 span；
+# 诊断位置门禁：每条结构化诊断（packages/*/*/tests/cases/**/*.diag.json）必须有主 span；
 # 没有主 span 的必须带显式 `absent` 理由，且该码登记在 checks/data/diag-located.allow
 # （逐码审计，只减不增）。
 #

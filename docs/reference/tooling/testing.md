@@ -3,7 +3,7 @@
 本页覆盖测试的**写法与运行口径**：形态怎么选、family 配置、期望文件、后端矩阵与 area、
 执行模型、构建缓存与共享对象库、断言口径。门禁分组、CI 分片、后端自举
 conformance 与本地 check 命令见 [testing-gates.md](testing-gates.md)；测试引擎的分层实现见
-`packages/test/`（模块清单用 `vuna-dev api Test.Engine` 查）。
+`packages/tools/test/`（模块清单用 `vuna-dev api Test.Engine` 查）。
 
 ## 选择测试形态
 
@@ -20,19 +20,19 @@ component 的后端执行模式：
 目录里有 `vuna.toml` → 嵌套夹具包，不进入（`tests/cases/` 的共享上下文除外）；小写开头的
 目录不产出模块 case，只继续往下找 `case.toml`。
 
-真实示例：`packages/obs/tests/Smoke.vuna`、`packages/ir/tests/Codec.vuna`、
-`packages/cli/tests/fixtures/multi/tests/cases/greet/case.toml`、
-`packages/cli/tests/cases/48_run_cmd_args/case.toml`、
-`packages/vunac/tests/cases/pure_cross_compiled/family/02_dobind_reuse/02_dobind_reuse.vuna`。
+真实示例：`packages/tools/obs/tests/Smoke.vuna`、`packages/shared/ir/tests/Codec.vuna`、
+`packages/tools/cli/tests/fixtures/multi/tests/cases/greet/case.toml`、
+`packages/tools/cli/tests/cases/48_run_cmd_args/case.toml`、
+`packages/compiler/vunac/tests/cases/pure_cross_compiled/family/02_dobind_reuse/02_dobind_reuse.vuna`。
 
 最短路径：
 
 ```console
-nix run .#vuna -- test packages/obs                        # 包内模块 case
-nix run .#vuna -- test packages/ir --filter Codec
+nix run .#vuna -- test packages/tools/obs                        # 包内模块 case
+nix run .#vuna -- test packages/shared/ir --filter Codec
 nix run .#vuna-run-tests -- --only vunac/run/01_arithmetic   # component（与 CI 同口径）
 nix run .#vuna-run-tests -- --only cli/steps_native/48_run_cmd_args  # sidecar
-nix run .#vuna -- test packages/vunac --only run/01        # 单个 suite 文件
+nix run .#vuna -- test packages/compiler/vunac --only run/01        # 单个 suite 文件
 nix run .#vuna -- fmt <改动的文件或目录>                   # 写完格式化
 ```
 
@@ -73,8 +73,8 @@ timeout = 60
 - **夹具落盘**：case 目录下的 `fixture/` 是入库的真实源码树（可直接编辑、走 fmt/lint），
   运行前复制到 case 私有的 `$TMPDIR/work`，`--fix` / build 不污染仓库；`$WORK` 与 `cwd`
   都指向这份副本。副本按「仓库相对路径 + 同级条目软链」摆放，夹具 manifest 里的相对依赖
-  （如 `../../../../../../packages/base`）仍然指向真实仓库，但仓库根的 `vuna.toml` 不挂载，
-  所以仓库级 `[lint] exclude`（`packages/*/tests/**`）不会让夹具目录扫描变成空操作。
+  （如 `../../../../../../../packages/shared/base`）仍然指向真实仓库，但仓库根的 `vuna.toml` 不挂载，
+  所以仓库级 `[lint] exclude`（`packages/*/*/tests/**`）不会让夹具目录扫描变成空操作。
   `fixture` 不能与 `[input].package` / `cwd` / `root` 组合，也不能和 `[case].executor`
   同时出现。
 - 观测产出统一形状：退出码 / stdout / stderr / 超时 / 进程内值 / 会话逐轮输出 / 产物；
@@ -152,8 +152,8 @@ interp 与 run 都跑时才比较两边输出（不再有 `compare_interp` 键�
 
 | 层 | 位置 | 职责 |
 | --- | --- | --- |
-| 通用测试库 | `packages/test/lib/Test/*`（只依赖 `vuna-base`） | `Case` / `Source` / `Driver` / `Meta` / `Engine` / `Expect` / `Observe` / `Exec` / `Session` / `Bundle` / `Host` / `Schedule` / `Report` / `Property` |
-| 仓库测试适配器 | `packages/test/app/Test/*`（插件 `vuna-test`） | 发现包内模块 case / family / sidecar，适配成 `Test.Case`，经 `Test.Driver` / `Test.Engine` 执行，维护构建桶 |
+| 通用测试库 | `packages/tools/test/lib/Test/*`（只依赖 `vuna-base`） | `Case` / `Source` / `Driver` / `Meta` / `Engine` / `Expect` / `Observe` / `Exec` / `Session` / `Bundle` / `Host` / `Schedule` / `Report` / `Property` |
+| 仓库测试适配器 | `packages/tools/test/app/Test/*`（插件 `vuna-test`） | 发现包内模块 case / family / sidecar，适配成 `Test.Case`，经 `Test.Driver` / `Test.Engine` 执行，维护构建桶 |
 
 两条执行路径：**suite**（`vuna test --all` → `Test.Cli` → `Test.Run.runSuite` → `Test.Driver`，
 单进程，`--jobs > 1` 且非 fail-fast 时按 LPT 分桶、桶体在 `parMapEffWith` 里顺序执行，每桶
@@ -253,7 +253,7 @@ jobs=1；外层 `Test.Driver` 仍按 `--jobs` 在模块之间并行）。每条 
 选择条件走环境变量，不改变 wrapper 源码或缓存键。
 
 需要跑编译器进程内路径（parser / elab / check / interp）时用 `runScoped (scope …)` 包住
-`Eff [FsOp, EnvOp, ProcessOp]` 的调用（示例见 `packages/vunac/tests/PackageFilesSkip.vuna`）。
+`Eff [FsOp, EnvOp, ProcessOp]` 的调用（示例见 `packages/compiler/vunac/tests/PackageFilesSkip.vuna`）。
 模块要 import `Test.*` 时在包 manifest 里声明 test-only 依赖：
 
 ```toml
@@ -262,7 +262,7 @@ vuna-test = "../test"
 ```
 
 `[test-dependencies]` 只在 `vuna test` 的测试上下文加载（正常 build / seed 不加载）；示例见
-`packages/obs/tests/Smoke.vuna`。进 seed 的包加这个 section 时先确认当前 seed 仍能
+`packages/tools/obs/tests/Smoke.vuna`。进 seed 的包加这个 section 时先确认当前 seed 仍能
 构建该包（`nix build .#vunac-native-seed`），需要时先按 [bootstrap.md](../compiler/bootstrap.md)
 轮换。
 
@@ -317,7 +317,7 @@ wrapper 导入包内全部 module case，运行时用 `VUNA_CASE_MODULE` 选模�
 
 ## 属性测试（`Test.Property`）
 
-`packages/test/lib/Test/Property.vuna` 提供确定性生成器 `Gen a`（`genRun seed size`，配
+`packages/tools/test/lib/Test/Property.vuna` 提供确定性生成器 `Gen a`（`genRun seed size`，配
 `mapGen` / `genConst` / `genIntRange` / `genBool` / `genChar` / `genString` / `genList` /
 `genMaybe` / `genPair` / `oneOfGen`）与收缩器 `Shrink a`（`shrinkRun`，配 `noShrink` /
 `shrinkInt` / `shrinkList` / `shrinkString`）。
@@ -502,7 +502,7 @@ file-contains = ["<path> <fragment>"]
 
 - 默认根：**测试专用** `~/.vuna/test-state`（`nix run .#vuna-run-tests` 导出；`VUNA_PKG_STATE`
   可覆盖）。子进程 `TMPDIR` 仍按 worker/case 隔离，对象库共用；父进程只预热一次
-  `vuna check packages/base`（需要时 `check .`），桶不各自 warmIfaces。
+  `vuna check packages/shared/base`（需要时 `check .`），桶不各自 warmIfaces。
 - 精化单元（`$VUNA_PKG_STATE/elab` 或各包 `.vuna/elab`）是固定路径 + 帧头输入摘要 +
   原子写：同一输入命中同一文件，不同输入覆盖同一路径、读侧按帧头拒绝。包对象布局见
   [cache.md](../compiler/cache.md)；断言缓存布局的 sidecar 用 `[policy] isolation = "private"`。
@@ -526,13 +526,13 @@ file-contains = ["<path> <fragment>"]
   `List` helper 时必须显式 `import Base`（`==` / 比较 / 字面量由 `Core` 提供）；
 - 夹具 manifest 只有 `[package]` / `[export]` / `[dependencies]`（没有能力 / 信任 / 特权
   section）：效果只经标签 + handler，纯原语 `prim_*` 可直接调用（正例
-  `tests/cases/packages/07_prim_direct`）；`packages/fmt/tests/Corpus.vuna` 与主 runner 用同一套约定
+  `tests/cases/packages/07_prim_direct`）；`packages/tools/fmt/tests/Corpus.vuna` 与主 runner 用同一套约定
   （`VUNA_BASE` + 目录化 compile），不接受模块根参数。
 
 ## family 的组织
 
-family 与共享 fixture 都按 owner 分布在 `packages/*/tests/cases/`：`packages/vunac` 是语言 / 精化 / DT / IR / 后端
-主体，`packages/base` 是 `Base.*` / `Core` 公开面，`lint` / `fmt` / `toolchain` / `toolkit` /
+family 与共享 fixture 都按 owner 分布在 `packages/*/*/tests/cases/`：`packages/compiler/vunac` 是语言 / 精化 / DT / IR / 后端
+主体，`packages/shared/base` 是 `Base.*` / `Core` 公开面，`lint` / `fmt` / `toolchain` / `toolkit` /
 `lsp` / `repl` / `cli` 各自的工具语料。case 名 是 `<owner>/<family>/<相对路径>`，完整清单用
 `vuna test --all --list`（或 `--inventory`）看，不在文档里手写。
 
@@ -562,12 +562,12 @@ runner 直接调用编译器 / 工具链的导出函数，断言它们的**返�
 | 会话 check | `InProc.checkFileSessioned`（会话优先） | 诊断 == `.diag.json`；会话未命中即失败 |
 | lint / fix | `Lint.Rules.lintSourceWith`（fixities 经 `FixityEnv.fixitiesForFile`）/ `Lint.Fix.fixLoop` | 文本 == `.out`；fix 后源码 == `.expected` 且再跑一遍幂等 |
 
-**断言口径**（`packages/test/app/Test/App/Expect.vuna`）：负例只比
+**断言口径**（`packages/tools/test/app/Test/App/Expect.vuna`）：负例只比
 `(severity, code, file, line, col)` 的**多重集** + 条数，不比 `message` / `fields` /
 `labels.text`——文案由 `checks/lib/diag-style.sh` / `diag-raw.sh` 两个门禁守。顺序不锁
 （`flushSarif` 与 `diagChildren` 的装配序不同，两列排序后逐项比）。路径归一：期望文件里的
 `<ROOT>/tests/...`、`cases/...`、`./vuna.toml`、`<BASE>/lib/...` 由 `Expect.projFile` 压到
-「相对 `tests/`」或 `packages/base/`；无源位置的诊断投影成 `||0|0!<absent 理由>`。
+「相对 `tests/`」或 `packages/shared/base/`；无源位置的诊断投影成 `||0|0!<absent 理由>`。
 
 **没有子进程回退**：进程内只有两条路径——增量会话（`Test/Pipeline/Session.vuna`，依赖接口 +
 `AuxCache`）优先，不可用时**在同一进程内**退回全量精化；两条都不可用即用例失败（`ErrC`）。

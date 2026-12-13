@@ -1,11 +1,11 @@
 # `vuna lint`：AST 驱动的 dispatch 提升、字面量归一与自动修复
 
 本页是 `vuna lint` 的唯一规范：规则、可修复判据、配置与抑制、语料。实现入口是
-`packages/lint/lib/Vuna/Lint/Rules.vuna`（dispatch 判定、提升渲染、列表链与元组应用检测、
-源码切片）、`packages/lint/lib/Vuna/Lint/Fix.vuna`（应用 Edit 的多轮循环）、
-`packages/lint/lib/Vuna/Lint.vuna`（CLI 与输出）、`packages/lint/lib/Vuna/Lint/Config.vuna`
-（`vuna.toml [lint]`）、`packages/lint/lib/Vuna/Lint/Suppress.vuna`（源码抑制）、
-`packages/lint/lib/Vuna/Lint/Diagnostics.vuna`（规则枚举：code / rule / 消息的唯一真源）。
+`packages/tools/lint/lib/Vuna/Lint/Rules.vuna`（dispatch 判定、提升渲染、列表链与元组应用检测、
+源码切片）、`packages/tools/lint/lib/Vuna/Lint/Fix.vuna`（应用 Edit 的多轮循环）、
+`packages/tools/lint/lib/Vuna/Lint.vuna`（CLI 与输出）、`packages/tools/lint/lib/Vuna/Lint/Config.vuna`
+（`vuna.toml [lint]`）、`packages/tools/lint/lib/Vuna/Lint/Suppress.vuna`（源码抑制）、
+`packages/tools/lint/lib/Vuna/Lint/Diagnostics.vuna`（规则枚举：code / rule / 消息的唯一真源）。
 格式化规范见 [fmt.md](fmt.md)，诊断码与退出码见 [cli.md](cli.md)。
 
 ## 用法与输出
@@ -24,7 +24,7 @@ vuna lint --list | --explain <RULE>
 
 - 文本格式：`路径:行:列: [LN_xxx] rule-name: 消息`（列 1-based）；`--fix` 模式下不可修复的
   finding 追加 ` (not auto-fixable)`。LSP 用同一批 finding（含结束位置与 severity），见
-  `packages/lsp/lib/Vuna/Lsp/Diagnostics.vuna`。
+  `packages/tools/lsp/lib/Vuna/Lsp/Diagnostics.vuna`。
 - 退出码：0 = 无 error 且 warning 未超 `max-warnings`；1 = 有 error / warning 超限；2 = 用法、
   配置、读盘、解析或 fixity 上下文错误。error/warning 由规则配置决定。
 - 目录会递归收集 `.vuna`（遵守 `.gitignore`，并跳过生成物 / cases）；重复路径去重，顺序保持
@@ -47,7 +47,7 @@ vuna lint --list | --explain <RULE>
 [lint]
 preset = "recommended"          # recommended | all | none
 max-warnings = -1               # -1 = 不限；0 = 任何 warning 也失败
-exclude = ["tests/**", "packages/*/tests/**"]
+exclude = ["tests/**", "packages/*/*/tests/**"]
 
 [lint.rules]
 literal-if-chain = "error"      # off | warn | error
@@ -258,7 +258,7 @@ clause（多 alt 拆分）；外层是嵌套 alt 时该 alt 是父 case 的最�
 - 语法等价性由「列表字面量按期望族展开」保证：`[..]` 与 `::` 链在 List / Vec / Row /
   用户同形族上落到同一组构造子。`::` 仍是源码运算符名，规则不做作用域解析：同名自定义
   `(::)` 由 `vuna check` 裁决。模式里的 `::` 保持原样。
-- 一个已知边界：仓库里 `packages/vunac-frontend/lib/Vunac/Frontend/Parser.vuna` 的 4 处
+- 一个已知边界：仓库里 `packages/shared/vunac-frontend/lib/Vunac/Frontend/Parser.vuna` 的 4 处
   `(name :: [])` 位于模板插值 `${...}` 内，规则跳过；这 4 处已手工改写为 `[name]`。
 - 显式 `Cons` / `Nil` 不属于本规则：它们是普通构造子名，`--fix` 在没有期望类型时会按
   `Base.Data.List` 展开（换族）。语料中 `dt/67` / `dt_err/70` 的显式 `Cons`/`Nil` 与
@@ -323,11 +323,11 @@ clause（多 alt 拆分）；外层是嵌套 alt 时该 alt 是父 case 的最�
 
 包 manifest 的 `[test.family.*]` 里有两个 family：`lint`（kind `lint`）与 `fix`（kind `fix`）。
 
-- `packages/lint/tests/cases/lint/*.vuna` + `.out`：报告 golden 与退出码，覆盖 dispatch 两条
+- `packages/tools/lint/tests/cases/lint/*.vuna` + `.out`：报告 golden 与退出码，覆盖 dispatch 两条
   规则、Bool 变量 if 的 clause/alt 报告与不报形态、`list-literal`、`pair-sugar`、`nat-literal`
   的正例与「不报」形态。
-- `packages/lint/tests/cases/fix/*.vuna` + `.expected`：`--fix` 产物与二次运行幂等。
-- `packages/cli/tests/cases/39_lint_*/case.toml`：`vuna.toml [lint]`、源码抑制、`--format json`
+- `packages/tools/lint/tests/cases/fix/*.vuna` + `.expected`：`--fix` 产物与二次运行幂等。
+- `packages/tools/cli/tests/cases/39_lint_*/case.toml`：`vuna.toml [lint]`、源码抑制、`--format json`
   （含结束位置与 fixable）、「未知规则只由 lint 认领、`vuna check` 仍通过」、`--select` /
   `--fix` / 幂等 / 修完 `check` 通过。
 - `checks.vuna-lint`：workspace 默认目标 + `--max-warnings 0`（零 finding）。

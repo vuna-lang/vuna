@@ -1,5 +1,0 @@
-[package]
-name = "tcotail"
-
-[dependencies]
-vuna-base = "../../../../../../packages/base"

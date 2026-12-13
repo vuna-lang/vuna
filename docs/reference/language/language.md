@@ -299,7 +299,7 @@ main = twice! 21
 ## 模块系统
 
 - **文件 = 模块**，加载语义由**包上下文**唯一决定：文件向上找最近的 `vuna.toml`，可用模块根
-  = 该包 `lib/` + 依赖闭包各包的 `lib/`，`packages/vunac-frontend/lib/Vunac/Frontend/Parser.vuna`
+  = 该包 `lib/` + 依赖闭包各包的 `lib/`，`packages/shared/vunac-frontend/lib/Vunac/Frontend/Parser.vuna`
   ⇔ 模块 `Vunac.Frontend.Parser`。
 - **无 manifest 的文件只有 base 上下文**：base 由 `VUNA_BASE` 覆盖，否则按可执行文件相对
   布局探测 `<exeDir>/base` 到 `<exeDir>/../../../base`，都找不到时明确报错；这类 ad-hoc
@@ -368,7 +368,7 @@ main = twice! 21
   _helper` 是合法的。裸 `_` 仍不能作顶层名。
 - **抽象类型**：导出项 `T` 只导出类型、不导出构造器，跨模块既不能构造也不能模式匹配。
 - **模块路径不变式**：模块路径的最后一段是文件名、中间段是目录，目录本身不是模块。因此
-  `packages/base/lib/Base.vuna`（模块 `Base`）与 `packages/base/lib/Base/Data/List.vuna`
+  `packages/shared/base/lib/Base.vuna`（模块 `Base`）与 `packages/shared/base/lib/Base/Data/List.vuna`
   （模块 `Base.Data.List`）能在同一个根下共存；包门面可以直接命名为 `Base` 或 `Vuna`。
 - 非限定名的查找顺序（值位置）：局部绑定 → 本模块值定义（定义 / 签名 / 实例名）→ 本模块
   构造子 → 内建（intrinsic）/ 精化器 prelude → 已自动 open 的 import 导出（先值项、再构造
@@ -444,31 +444,31 @@ main = twice! 21
 
 | 目录 | `[package] name` | 模块根 |
 |---|---|---|
-| `packages/core` | `core` | `Core` |
-| `packages/base` | `vuna-base` | `Base.*` |
-| `packages/vunac-frontend` | `vunac-frontend` | `Vunac.Frontend.*` |
-| `packages/vunac-core` | `vunac-core` | `Vunac.Core.*` |
-| `packages/vunac-loader` | `vunac-loader` | `Vunac.Loader.*` |
-| `packages/vunac-elab` | `vunac-elab` | `Vunac.Elab.*` |
-| `packages/vunac-lowering` | `vunac-lowering` | `Vunac.Lowering.*` |
-| `packages/vunac` | `vunac` | `Vunac.Driver.*` / `Vunac.Builtin.CoreState` |
-| `packages/compiler-base` | `vunac-base` | `Vunac.Base.*` / `Vunac.Builtin` |
-| `packages/ir` | `vuna-ir` | `Vuna.Ir.*` |
-| `packages/vunac-native` | `vunac-native` | `Vuna.Target.Native.*` |
-| `packages/target-wasm` | `vuna-target-wasm` | `Vuna.Target.Wasm.*` |
-| `packages/cli` | `vuna` | `Vuna.Cli.*`（入口独占） |
-| `packages/toolchain` | `vuna-toolchain` | `Vuna.Toolchain.*` |
-| `packages/toolkit-core` | `vuna-toolkit-core` | `Vuna.Toolkit.*`（SourceScan / FixityCache / Changed / EffectExec / Cli） |
-| `packages/toolkit-semantic` | `vuna-toolkit-semantic` | `Vuna.Toolkit.*`（Index / Interp / TypeRender） |
-| `packages/plugin-kit` | `vuna-plugin-kit` | `Vuna.Plugin.*` |
-| `packages/dev` | `vuna-dev` | `Vuna.Dev.*` |
-| `packages/fmt` | `vuna-fmt` | `Vuna.Fmt.*`（引擎 + 命令层同包） |
-| `packages/lint` | `vuna-lint` | `Vuna.Lint.*`（命令层 `Vuna.Lint.Plugin` / `Spec`） |
-| `packages/lsp` | `vuna-lsp` | `Vuna.Lsp.*`（命令层 `Vuna.Lsp.Plugin` / `Spec`） |
-| `packages/repl` | `vuna-repl` | `Vuna.Repl.*`（命令层 `Vuna.Repl.Cli` / `Plugin` / `Spec`） |
-| `packages/test` | `vuna-test` | `Test.*`（app 用 `Test.App.*` / `Test.Cli.*` / `Test.Runner`） |
-| `packages/json` | `vuna-json` | `Vuna.Json.*` |
-| `packages/obs` | `vuna-obs` | `Obs` |
+| `packages/shared/core` | `core` | `Core` |
+| `packages/shared/base` | `vuna-base` | `Base.*` |
+| `packages/shared/vunac-frontend` | `vunac-frontend` | `Vunac.Frontend.*` |
+| `packages/compiler/vunac-core` | `vunac-core` | `Vunac.Core.*` |
+| `packages/shared/vunac-loader` | `vunac-loader` | `Vunac.Loader.*` |
+| `packages/compiler/vunac-elab` | `vunac-elab` | `Vunac.Elab.*` |
+| `packages/compiler/vunac-lowering` | `vunac-lowering` | `Vunac.Lowering.*` |
+| `packages/compiler/vunac` | `vunac` | `Vunac.Driver.*` / `Vunac.Builtin.CoreState` |
+| `packages/shared/compiler-base` | `vunac-base` | `Vunac.Base.*` / `Vunac.Builtin` |
+| `packages/shared/ir` | `vuna-ir` | `Vuna.Ir.*` |
+| `packages/compiler/vunac-native` | `vunac-native` | `Vuna.Target.Native.*` |
+| `packages/tools/target-wasm` | `vuna-target-wasm` | `Vuna.Target.Wasm.*` |
+| `packages/tools/cli` | `vuna` | `Vuna.Cli.*`（入口独占） |
+| `packages/tools/toolchain` | `vuna-toolchain` | `Vuna.Toolchain.*` |
+| `packages/tools/toolkit-core` | `vuna-toolkit-core` | `Vuna.Toolkit.*`（SourceScan / FixityCache / Changed / EffectExec / Cli） |
+| `packages/tools/toolkit-semantic` | `vuna-toolkit-semantic` | `Vuna.Toolkit.*`（Index / Interp / TypeRender） |
+| `packages/shared/plugin-kit` | `vuna-plugin-kit` | `Vuna.Plugin.*` |
+| `packages/tools/dev` | `vuna-dev` | `Vuna.Dev.*` |
+| `packages/tools/fmt` | `vuna-fmt` | `Vuna.Fmt.*`（引擎 + 命令层同包） |
+| `packages/tools/lint` | `vuna-lint` | `Vuna.Lint.*`（命令层 `Vuna.Lint.Plugin` / `Spec`） |
+| `packages/tools/lsp` | `vuna-lsp` | `Vuna.Lsp.*`（命令层 `Vuna.Lsp.Plugin` / `Spec`） |
+| `packages/tools/repl` | `vuna-repl` | `Vuna.Repl.*`（命令层 `Vuna.Repl.Cli` / `Plugin` / `Spec`） |
+| `packages/tools/test` | `vuna-test` | `Test.*`（app 用 `Test.App.*` / `Test.Cli.*` / `Test.Runner`） |
+| `packages/tools/json` | `vuna-json` | `Vuna.Json.*` |
+| `packages/tools/obs` | `vuna-obs` | `Obs` |
 
 **命令插件三段式**：每个命令插件 `<Root>`（Fmt/Lint/Lsp/Repl/Dev/Test）用同一组模块名——
 `<Root>.Cli`（命令分发入口，有独立分发壳时才拆出）、`<Root>.Spec`（命令表）、

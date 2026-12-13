@@ -1,0 +1,9 @@
+[package]
+name = "wmapp"
+
+[dependencies]
+vuna-base = "../../../../../../../../packages/shared/base"
+wmlib = "../wmlib"
+
+[test-dependencies]
+vuna-test = "../../../../../../../../packages/tools/test"

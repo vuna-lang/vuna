@@ -3,7 +3,7 @@
 #
 # `vuna audit-ir <pkg>` 对每个模块单独 lowering（共享整程序的 `LwEnv` / `IrShared`），
 # 与整程序 unit 的同一模块切片比较定义元数据 / SCC 分区 / 类型声明；跨模块 SCC 单独
-# 报告（跨模块 SCC 下模块不能独立成单元）。这里对 `packages/base` 守「无跨模块 SCC +
+# 报告（跨模块 SCC 下模块不能独立成单元）。这里对 `packages/shared/base` 守「无跨模块 SCC +
 # 每模块一致」。
 set -eu
 
@@ -16,8 +16,8 @@ trap 'rm -rf "$work"' EXIT INT TERM
 mkdir -p "$work/tmp"
 
 if ! TMPDIR="$work/tmp" VUNA_PKG_STATE="$work/store" \
-  "$VUNA_SEED" audit-ir packages/base >"$work/out" 2>"$work/err"; then
-  echo "ir-module-audit: audit-ir packages/base 失败" >&2
+  "$VUNA_SEED" audit-ir packages/shared/base >"$work/out" 2>"$work/err"; then
+  echo "ir-module-audit: audit-ir packages/shared/base 失败" >&2
   grep -v ' ok$' "$work/out" | head -20 >&2
   tail -20 "$work/err" >&2
   exit 1
@@ -58,7 +58,7 @@ n=$(grep -c '^audit-ir .* ok$' "$work/out")
 app="$work/app"
 mkdir -p "$app/app" "$app/lib"
 printf '[package]\nname = "ir-assembly"\n\n[dependencies]\nvuna-base = "%s"\n\n[export]\nmodules = ["A", "B"]\n' \
-  "$(pwd)/packages/base" > "$app/vuna.toml"
+  "$(pwd)/packages/shared/base" > "$app/vuna.toml"
 printf 'module A where\n\nexport add : Int -> Int -> Int\nadd x y = x + y\n' > "$app/lib/A.vuna"
 printf 'module B where\n\nexport mul : Int -> Int -> Int\nmul x y = x * y\n' > "$app/lib/B.vuna"
 printf 'module Main where\n\nimport Base\nimport A\nimport B\n\nmain : Int\nmain = A.add (B.mul 2 3) 4\n' > "$app/app/Main.vuna"

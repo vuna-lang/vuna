@@ -1,7 +1,7 @@
 #!/bin/sh
 # checks.vuna-metrics：metric 声明不得改变编译产物。
 #
-# 固定输入是 `packages/vunac/tests/cases/codegen`（覆盖 data/record/class/instance/
+# 固定输入是 `packages/compiler/vunac/tests/cases/codegen`（覆盖 data/record/class/instance/
 # deriving/动作），比较 native 的 `.s` 文件集与 wasm 的 `main.wat` 的「相对路径 + 内容
 # 摘要」。不直接比链接后的 ELF / wasm 二进制：那会带上宿主 `cc` / `wasm-tools` 版本。
 # `runtime.s` 不属于观测面：它由后端按运行时契约生成，随编译器 / 运行时实现变化，是所有
@@ -15,9 +15,9 @@ export LC_ALL=C
 OUT=${1:?usage: vuna-metrics.sh OUT}
 : "${VUNAC:?VUNAC 未设置}"
 BASE=checks/data/vuna-metrics.sha
-fixture=packages/vunac/tests/cases/codegen
+fixture=packages/compiler/vunac/tests/cases/codegen
 
-export VUNA_BASE="$PWD/packages/base"
+export VUNA_BASE="$PWD/packages/shared/base"
 : "${VUNA_EXEC_PATH:?VUNA_EXEC_PATH 未设置（后端插件目录）}"
 mkdir -p "$OUT/state"
 export VUNA_PKG_STATE="$OUT/state"

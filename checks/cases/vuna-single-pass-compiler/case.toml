@@ -11,6 +11,6 @@ description = "compiler 侧：带导出面的包一遍精化"
 root = "repo"
 
 [[observe]]
-exec = ["sh", "checks/vuna-single-pass.sh", "$OUT", "packages/vunac-driver"]
+exec = ["sh", "checks/vuna-single-pass.sh", "$OUT", "packages/compiler/vunac-driver"]
 merge = true
 exit = 0

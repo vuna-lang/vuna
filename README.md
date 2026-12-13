@@ -13,14 +13,14 @@ vuna 是一个函数式编程语言，本仓库是它的编译器与工具链。
 > **任何设计、接口、命令、实现、哲学都允许被推翻**。终态是**单一依赖类型路径**（唯一
 > 检查器与 codegen）。
 
-编译器完全用 vuna 自己写：编译器驱动 `packages/vunac-driver/`（`vunac-driver`）+
-薄入口 `packages/vunac/`（`vunac`）+ 按层拆开的 `packages/vunac-frontend/`、`vunac-core/`、
+编译器完全用 vuna 自己写：编译器驱动 `packages/compiler/vunac-driver/`（`vunac-driver`）+
+薄入口 `packages/compiler/vunac/`（`vunac`）+ 按层拆开的 `packages/shared/vunac-frontend/`、`vunac-core/`、
 `vunac-loader/`、`vunac-elab/`、`vunac-lowering/`、`vunac-native/`（模块 `Vunac.*` /
 `Vuna.Target.Native.*`）
-+ 成员包 `packages/cli/`（产品 CLI 与工具链 fmt/lint/repl/doc/test/lsp，包名 `vuna`）
-+ 成员包 `packages/plugin-kit/`（命令面协议与纯参数解析，包名 `vuna-plugin-kit`）
-+ 成员包 `packages/toolchain/`（产品工具链实现与命令接线表，二进制 `vuna-toolchain`）+ 语言内建层
-`packages/core/`（`core`，源码 `Core`）+ 成员包 `packages/base/`（`vuna-base`）。
++ 成员包 `packages/tools/cli/`（产品 CLI 与工具链 fmt/lint/repl/doc/test/lsp，包名 `vuna`）
++ 成员包 `packages/shared/plugin-kit/`（命令面协议与纯参数解析，包名 `vuna-plugin-kit`）
++ 成员包 `packages/tools/toolchain/`（产品工具链实现与命令接线表，二进制 `vuna-toolchain`）+ 语言内建层
+`packages/shared/core/`（`core`，源码 `Core`）+ 成员包 `packages/shared/base/`（`vuna-base`）。
 `seed-native/` 只由 vunac 包的入口闭包生成——**可固化成种子的部分与产品工具链明确分开**；
 仓库通过提交入库的 OCaml 种子自举，不依赖外部编译器。
 
@@ -62,7 +62,7 @@ nix run .#vuna-run-tests                            # 原生 suite（vuna test -
 nix run .#vuna-run-tests -- --list                  # 列出章节/case（--only <章节>/--filter PAT）
 nix run .#backend-check -- --compiler native --scope parity  # 自举编译器跑 parity（CI 同款；见 `docs/reference/tooling/testing-gates.md`）
 nix run .#vuna -- fmt --check hello-pkg        # 格式化检查（也可逐个给文件/目录）
-nix run .#vuna -- lint packages/vunac-elab/lib/Vunac/Elab/Term.vuna   # 风格检查（文件或目录）
+nix run .#vuna -- lint packages/compiler/vunac-elab/lib/Vunac/Elab/Term.vuna   # 风格检查（文件或目录）
 nix run .#vuna -- doc                          # 生成 docs/api.html（gitignored）
 ```
 
@@ -132,22 +132,29 @@ manifest，不向上找。命令语义与包格式
 
 ```text
 .
-├── packages/  # workspace 成员包（完整清单见 vuna.toml）
-│   ├── vunac/          # 编译器包 vunac（seed 唯一来源）：app/Main.vuna + lib/Vunac/
-│   ├── compiler-base/  # Vunac.Base.*：位置 / 诊断 / 编码 / 摘要 / 落盘
-│   ├── ir/             # vuna-ir：擦除后的 IR 与跨进程 codec
-│   ├── target-wasm/    # wasm 后端插件
-│   ├── core/           # 语言内建层 core（构建期生成 CoreState 与工具侧 CoreSurface，不入库）
-│   ├── base/           # 标准库包 vuna-base：lib/Base.* + Base 门面
-│   ├── cli/            # 入口包 vuna：只做插件发现与路由
-│   ├── toolchain/      # 产品工具链实现与命令接线表
-│   ├── toolkit/        # 共享工具库（索引 / 解释器 / 文档 / CLI 参数）
-│   ├── plugin-kit/     # 命令面数据模型与 describe 协议
-│   ├── fmt/ lint/ lsp/ repl/  # 命令插件
-│   ├── test/            # 测试引擎通用层
-│   ├── dev/            # vuna-dev：测试账本 / obs / 错误码 / IR dump
-│   ├── json/           # vuna-json
-│   └── obs/            # vuna-obs
+├── packages/  # workspace 成员包，按区域分目录（完整清单见 vuna.toml）
+│   ├── shared/         # 编译器与工具都直接消费的基础层（只依赖自身）
+│   │   ├── core/       # 语言内建层 core（构建期生成 CoreState 与工具侧 CoreSurface，不入库）
+│   │   ├── base/       # 标准库包 vuna-base：lib/Base.* + Base 门面
+│   │   ├── compiler-base/  # Vunac.Base.*：位置 / 诊断 / 编码 / 摘要 / 落盘
+│   │   ├── ir/         # vuna-ir：擦除后的 IR 与跨进程 codec
+│   │   ├── plugin-kit/ # 命令面数据模型与 describe 协议
+│   │   ├── vunac-frontend/ # 词法 / 语法 / TOML / manifest / 包图
+│   │   └── vunac-loader/   # 模块图 / 名字解析 / flatten
+│   ├── compiler/       # 编译流水线 + 驱动 + 入口（= seed 闭包）
+│   │   ├── vunac/      # 编译器包 vunac（seed 唯一来源）：app/Main.vuna + lib/Vunac/
+│   │   ├── vunac-driver/ vunac-core/ vunac-elab/ vunac-lowering/
+│   │   └── vunac-native/   # native 后端（随编译器进 seed）
+│   └── tools/          # 插件、产品入口与工具库（永不进 seed）
+│       ├── cli/        # 入口包 vuna：只做插件发现与路由
+│       ├── toolchain/  # 产品工具链实现与命令接线表
+│       ├── toolkit-core/ toolkit-semantic/  # 共享工具库
+│       ├── fmt/ lint/ lsp/ repl/ cost/ gate/  # 命令插件与门禁执行器
+│       ├── test/       # 测试引擎通用层
+│       ├── dev/        # vuna-dev：测试账本 / obs / 错误码 / IR dump
+│       ├── vunac-tool-api/  # 工具侧编译器投影 Vunac.Tool.*
+│       ├── target-wasm/     # wasm 后端插件
+│       └── json/ obs/
 ├── seed-native/      # vunac 入口闭包的多文件自举信任锚点（生成物，禁止手改）
 ├── wasm-host/ # wasm 产物的 WASI preview1 宿主（Node / 浏览器共用）+ Node loader
 ├── checks/ledger/ # 测试账本与 suite 全局名单（各包 tests/ 有自己的 suite）
@@ -162,10 +169,9 @@ manifest，不向上找。命令语义与包格式
 
 逐模块职责见 [docs/architecture.md](docs/architecture.md)，成员清单以 `vuna.toml` 的
 `[workspace].members` 为准。仓库本身是一个 workspace（虚拟根：根目录只有 `[workspace]`，
-不是包）。进入 seed 的包只有 `vunac` / `compiler-base` / `ir` / `core` /
-`base`，以及 `vunac` 内的 native 后端；工具链、测试、fmt/lint/lsp/repl、json、obs、dev
-都不进 seed。这些都是 vuna 模块根，不是 OCaml 库目录；`packages/cli/app/`、
-`packages/vunac/app/` 是入口目录
+不是包）。区域是目录事实：`packages/shared/` 与 `packages/compiler/` 进 seed，
+`packages/tools/` 永不进 seed；依赖方向由 `checks/lib/tool-boundary.sh` 断言。这些都是 vuna 模块根，不是 OCaml 库目录；`packages/tools/cli/app/`、
+`packages/compiler/vunac/app/` 是入口目录
 （`app/` 是本包模块根，入口恒为 `app/Main.vuna`）。仓库里没有任何
 dune/OCaml 项目，只用 `cc` 编译生成的种子和程序。
 

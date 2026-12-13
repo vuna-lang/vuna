@@ -1,0 +1,5 @@
+[package]
+name = "irtail"
+
+[dependencies]
+vuna-base = "../../../../../../../packages/shared/base"

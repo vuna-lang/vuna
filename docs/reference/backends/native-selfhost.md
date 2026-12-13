@@ -19,7 +19,7 @@ rotation 在 [../compiler/bootstrap.md](../compiler/bootstrap.md)；后端实现
 ## 构建
 
 - `vunac-native` 派生（`nix/build/packages.nix`）：用 `vunac-native-seed`（stage 0，来自
-  `seed-native/`）把 `packages/vunac` 编到 native，产出 `bin/vunac`；不再经过 ocaml 宿主编译器。
+  `seed-native/`）把 `packages/compiler/vunac` 编到 native，产出 `bin/vunac`；不再经过 ocaml 宿主编译器。
   `--target native` 在编译器进程内完成，产物只装二进制与身份文件；
   `vunac-native-with-native` 只是宿主别名（`vunac-native`），多个后端用 `VUNA_EXEC_PATH`
   组合（例如 parity 的 wasm 侧）。
@@ -69,11 +69,11 @@ nix run .#backend-check -- --compiler native --scope cases --jobs 8
   ```
 
 - **codegen 每步耗时**：`--target native` 在编译器进程内完成，
-  `VUNA_OBS=1 vuna pack --no-compile --target native packages/vunac` 的
+  `VUNA_OBS=1 vuna pack --no-compile --target native packages/compiler/vunac` 的
   `vuna.pass.native.*` 跨度就是每步耗时：
 
   ```console
-  VUNA_OBS=1 vuna pack --no-compile --target native packages/vunac --out OUT
+  VUNA_OBS=1 vuna pack --no-compile --target native packages/compiler/vunac --out OUT
   vuna-dev obs summarize <VUNA_OBS_DIR>/vuna-*.jsonl
   ```
 
@@ -89,7 +89,7 @@ nix run .#backend-check -- --compiler native --scope cases --jobs 8
   `--target ocaml` 的比值上限）。
 - **IR 稳定性 / 重放**：`VUNA_KEEP_PLUGIN_IR=1` 会把 `<out>/.vuna-ir-native` 载荷落盘，它是
   `checks.vuna-native-ir-stability` 的重放输入；native 的 pass 链也可以脱离整条编译命令单独
-  重跑（`vuna-native-ir --after native.<pass> packages/vunac`，见
+  重跑（`vuna-native-ir --after native.<pass> packages/compiler/vunac`，见
   [../tooling/index.md](../tooling/index.md)）。
 
 读数口径的通用约定（冷 / 热、二进制身份核对、`VUNA_PKG_STATE` 隔离、跨机器只比比值）见

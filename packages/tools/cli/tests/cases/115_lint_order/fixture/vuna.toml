@@ -1,0 +1,8 @@
+[package]
+name = "lint-order"
+
+[dependencies]
+vuna-base = "../../../../../../../packages/shared/base"
+
+[lint]
+preset = "recommended"

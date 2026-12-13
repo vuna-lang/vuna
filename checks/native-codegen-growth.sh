@@ -14,7 +14,7 @@ set -eu
 out=${1:?usage: native-codegen-growth.sh OUT}
 : "${VUNAC:?VUNAC 未设置}"
 
-BASE=${VUNA_BASE:-$PWD/packages/base}
+BASE=${VUNA_BASE:-$PWD/packages/shared/base}
 LIMIT=${VUNA_NATIVE_GROWTH_TIMEOUT:-120}
 RATIO_MAX=6
 SLACK_MS=5000

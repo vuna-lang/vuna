@@ -1,5 +1,0 @@
-[package]
-name = "fixture-input"
-
-[dependencies]
-vuna-base = "../../../../../../packages/base"

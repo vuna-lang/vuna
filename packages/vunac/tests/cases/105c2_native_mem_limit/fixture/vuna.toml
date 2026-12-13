@@ -1,5 +1,0 @@
-[package]
-name = "memlim"
-
-[dependencies]
-vuna-base = "../../../../../../packages/base"

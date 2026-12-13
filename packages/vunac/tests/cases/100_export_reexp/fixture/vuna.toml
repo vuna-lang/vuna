@@ -1,8 +1,0 @@
-[package]
-name = "export-reexp"
-
-[export]
-modules = ["P", "Q", "R"]
-
-[dependencies]
-vuna-base = "../../../../../../packages/base"

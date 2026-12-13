@@ -1,0 +1,5 @@
+[package]
+name = "tcofb"
+
+[dependencies]
+vuna-base = "../../../../../../../packages/shared/base"

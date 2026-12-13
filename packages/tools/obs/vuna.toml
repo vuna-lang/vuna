@@ -1,0 +1,13 @@
+# vuna-obs：应用面结构化可观测性库（标准库之外的生态包，显式依赖后使用）。
+[package]
+name = "vuna-obs"
+
+[dependencies]
+vuna-base = "../../shared/base"
+
+[export]
+modules = [
+  "Obs"
+]
+[test-dependencies]
+vuna-test = "../../tools/test"

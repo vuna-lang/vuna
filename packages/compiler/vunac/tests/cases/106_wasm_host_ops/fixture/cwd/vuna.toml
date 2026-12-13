@@ -1,0 +1,5 @@
+[package]
+name = "cwd"
+
+[dependencies]
+vuna-base = "../../../../../../../../packages/shared/base"

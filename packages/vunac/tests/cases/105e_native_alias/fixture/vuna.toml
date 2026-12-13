@@ -1,5 +1,0 @@
-[package]
-name = "alias"
-
-[dependencies]
-vuna-base = "../../../../../../packages/base"

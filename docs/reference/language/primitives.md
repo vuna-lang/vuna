@@ -37,7 +37,7 @@
 
   | 声明 | canonical 符号 | 来源 | 常量 |
   | --- | --- | --- | --- |
-  | `Bool` | `Core.Bool` | `packages/core/lib/Core.vuna` | `Base.Intrinsics.boolTypeName` |
+  | `Bool` | `Core.Bool` | `packages/shared/core/lib/Core.vuna` | `Base.Intrinsics.boolTypeName` |
   | `True` / `False` | `Core.Bool.True` / `Core.Bool.False` | 同上 | `boolTrueCtor` / `boolFalseCtor` |
   | `List` | `Core.List`（`(::)` / `Nil`） | 同上 | `listFamilyName` / `listConsCtor` / `listNilCtor` |
   | `Nat` | `Core.Nat`（`Zero` / `Succ`） | 同上 | `natTypeName` / `natZeroCtor` / `natSuccCtor` |
@@ -150,7 +150,7 @@
   `@vuna@main_show : a -> String`（body 是方法投影）。入口 lowering 的 `mainShowRtIr` 对它
   回退到这条定义名；核心求值对 main 值应用同一份定义后打印。找不到实例在**精化期**报
   `[TC_NoInstanceFound] no instance found for <T>`。
-- **`vuna test` 的 main 判据不变**：`packages/test/app/Test/Runner.vuna` 只认 `Int` / `Nat` /
+- **`vuna test` 的 main 判据不变**：`packages/tools/test/app/Test/Runner.vuna` 只认 `Int` / `Nat` /
   `String` / `Bool`（按返回 0 / 空串 / True 判通过）与动作入口（退出码 0）；其它类型报
   `unsupported test main type`。
 - 核心求值展示（`Core.Eval.showValue`，字符串走 `Core.Term.showCoreString`）与 `strShow` 同

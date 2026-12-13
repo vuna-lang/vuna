@@ -1,0 +1,8 @@
+[package]
+name = "b"
+
+[dependencies]
+vuna-base = "../../../../../../../../packages/shared/base"
+
+[lint]
+max-warnings = -1

@@ -1,5 +1,0 @@
-[package]
-name = "efftwice"
-
-[dependencies]
-vuna-base = "../../../../../../packages/base"

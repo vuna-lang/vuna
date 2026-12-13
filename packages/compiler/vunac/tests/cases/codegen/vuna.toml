@@ -1,0 +1,12 @@
+# codegen 夹具包（`checks.vuna-obs-overhead` 的固定输入）。
+#
+# 覆盖 data/case、record、class/instance/deriving、as-pattern、where/let 多 clause、
+# List 结构递归、Int 相等、动作/do、prim_* 的 `Eff` 包装与跨模块 split；详见各模块头注释。
+[package]
+name = "codegen-fixture"
+
+[export]
+modules = ["Geo", "Fancy", "Effects"]
+
+[dependencies]
+vuna-base = "../../../../../../packages/shared/base"

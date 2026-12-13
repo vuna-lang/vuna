@@ -60,14 +60,14 @@ let
         # 工作树里的内建 `Core` 产物是构建输出（不入库）：一份完整精化接口、一份表面投影（导出表 + fixity）。
         # 进入 devShell 时用 Nix 构建的生成器刷一遍，保证自检 / 工具面读到的包源码完整。
         builtinArtifactsHook = ''
-          if [ -f "$root/packages/core/lib/Core.vuna" ] && [ -n "''${VUNA_BUILTIN_ARTIFACT:-}" ]; then
-            mkdir -p "$root/packages/vunac-driver/lib/Vunac/Builtin" \
-              "$root/packages/toolkit-core/lib/Vuna/Toolkit"
+          if [ -f "$root/packages/shared/core/lib/Core.vuna" ] && [ -n "''${VUNA_BUILTIN_ARTIFACT:-}" ]; then
+            mkdir -p "$root/packages/compiler/vunac-driver/lib/Vunac/Builtin" \
+              "$root/packages/tools/toolkit-core/lib/Vuna/Toolkit"
             _builtin_state=$(mktemp -d)
             if VUNA_ELAB_FULL=1 VUNA_PKG_STATE="$_builtin_state" \
-              "$VUNA_BUILTIN_ARTIFACT" --pkg "$root/packages/core" \
-              --out "$root/packages/vunac-driver/lib/Vunac/Builtin/CoreState.vuna" \
-              --surface-out "$root/packages/toolkit-core/lib/Vuna/Toolkit/CoreSurface.vuna" >/dev/null; then
+              "$VUNA_BUILTIN_ARTIFACT" --pkg "$root/packages/shared/core" \
+              --out "$root/packages/compiler/vunac-driver/lib/Vunac/Builtin/CoreState.vuna" \
+              --surface-out "$root/packages/tools/toolkit-core/lib/Vuna/Toolkit/CoreSurface.vuna" >/dev/null; then
               :
             else
               echo "warning: 生成内建 Core 产物失败（自检可能报缺模块）" >&2
@@ -143,8 +143,8 @@ let
               export VUNA_EXEC_PATH="${execPath}"
               export VUNA_SEED="${packages.vunac-native-seed}/bin/vunac-seed"
               export VUNA_NATIVE_IR="${packages.vuna-native-ir}/bin/vuna-native-ir"
-              export VUNA_BASE="$root/packages/base"
-              export VUNA_OBS_PKG="$root/packages/obs"
+              export VUNA_BASE="$root/packages/shared/base"
+              export VUNA_OBS_PKG="$root/packages/tools/obs"
               export VUNA_WASM_RUNNER="$root/wasm-host/run.mjs"
               # suite check 的预热包状态：与 Nix 派生的 `pkgState` 同源。
               export VUNA_PKG_STATE_SEED="${packages.vunac-lib}/store"

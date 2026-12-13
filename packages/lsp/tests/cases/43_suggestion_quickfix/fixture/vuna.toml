@@ -1,8 +1,0 @@
-[package]
-name = "lsp-43-suggestion-quickfix"
-
-[export]
-modules = ["Lib"]
-
-[dependencies]
-vuna-base = "../../../../../../packages/base"

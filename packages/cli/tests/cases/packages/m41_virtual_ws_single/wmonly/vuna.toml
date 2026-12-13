@@ -1,8 +1,0 @@
-[package]
-name = "wmonly"
-
-[dependencies]
-vuna-base = "../../../../../../../packages/base"
-
-[test-dependencies]
-vuna-test = "../../../../../../../packages/test"

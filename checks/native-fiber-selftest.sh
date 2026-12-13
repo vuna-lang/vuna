@@ -22,7 +22,7 @@ OUT=${1:?usage: vuna-native-fiber-selftest.sh OUT}
 
 WORK="$OUT/work"
 mkdir -p "$WORK/app"
-printf '[package]\nname = "fiber-selftest"\n\n[dependencies]\nvuna-base = "%s/packages/base"\n' \
+printf '[package]\nname = "fiber-selftest"\n\n[dependencies]\nvuna-base = "%s/packages/shared/base"\n' \
   "$(pwd)" >"$WORK/vuna.toml"
 cat >"$WORK/app/Main.vuna" <<'EOF'
 main : Int

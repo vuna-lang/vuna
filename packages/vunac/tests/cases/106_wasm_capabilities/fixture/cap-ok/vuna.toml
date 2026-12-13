@@ -1,5 +1,0 @@
-[package]
-name = "capok"
-
-[dependencies]
-vuna-base = "../../../../../../../packages/base"

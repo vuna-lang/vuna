@@ -105,7 +105,7 @@ options:
   -h, --help             显示帮助
 
 环境：
-  VUNA / OCAMLOPT / CC  工具路径；VUNA_BASE 覆盖 base 包位置（默认 <repo>/packages/base）
+  VUNA / OCAMLOPT / CC  工具路径；VUNA_BASE 覆盖 base 包位置（默认 <repo>/packages/shared/base）
   TMPDIR                 临时目录根
 EOF
 }
@@ -207,7 +207,7 @@ esac
 
 REPO=$PWD
 [ -d "$REPO/bench/programs" ] || die "run from the repo root (bench/programs not found)"
-[ -d "$REPO/packages/base" ] || die "run from the repo root (packages/base not found)"
+[ -d "$REPO/packages/shared/base" ] || die "run from the repo root (packages/shared/base not found)"
 
 # 后端构建与产物度量（与 bench/artifact.sh 共用）。
 . "$REPO/bench/lib/targets.sh"
@@ -329,7 +329,7 @@ case " $TARGETS " in
     ;;
 esac
 
-VUNA_BASE=${VUNA_BASE_OVERRIDE:-$REPO/packages/base}
+VUNA_BASE=${VUNA_BASE_OVERRIDE:-$REPO/packages/shared/base}
 export VUNA_BASE
 
 if [ "$CHECK" = 1 ] && [ -z "$BASELINE" ]; then

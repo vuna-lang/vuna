@@ -21,7 +21,7 @@ out=${1:?usage: resolve-chain-growth.sh OUT}
 : "${VUNAC:?VUNAC 未设置}"
 
 MAX_RATIO_MILLI=${VUNA_RESOLVE_CHAIN_MAX_RATIO_MILLI:-2500}
-BASE=$PWD/packages/base
+BASE=$PWD/packages/shared/base
 work=$(mktemp -d "${TMPDIR:-/tmp}/vuna-resolve-chain.XXXXXX")
 trap 'rm -rf "$work"' EXIT INT TERM
 mkdir -p "$out"

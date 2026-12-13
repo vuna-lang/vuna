@@ -1,0 +1,6 @@
+[package]
+name = "appdep-user"
+
+[dependencies]
+vuna-base = "../../../../../../../../packages/shared/base"
+root = "../root"

@@ -55,8 +55,8 @@ _scratch/
 docs/api.html
 # 由 `vuna gen-errors` 生成的错误码文档（生成物，勿提交）
 docs/.generated/
-packages/*/tests/fixtures/**/Main.ml
-packages/*/tests/fixtures/**/main
+packages/*/*/tests/fixtures/**/Main.ml
+packages/*/*/tests/fixtures/**/main
 /Main.ml
 
 # vuna 包级 compile 输出（真目录：文本 / build.sh / 二进制 / build-meta.json），不入库。
@@ -85,10 +85,10 @@ packages/*/tests/fixtures/**/main
 /b1/
 /vuna-stage1
 
-# 构建期生成：编译器内嵌的 Core 精化产物（真源 packages/core/lib/Core.vuna）。
+# 构建期生成：编译器内嵌的 Core 精化产物（真源 packages/shared/core/lib/Core.vuna）。
 # 由 `vuna-core-state` 派生 / devShell / rotation 生成，不入库。
-/packages/vunac-driver/lib/Vunac/Builtin/CoreState.vuna
+/packages/compiler/vunac-driver/lib/Vunac/Builtin/CoreState.vuna
 
-# 构建期生成：`Core` 的 fixity 投影（真源 packages/core/lib/Core.vuna）。
+# 构建期生成：`Core` 的 fixity 投影（真源 packages/shared/core/lib/Core.vuna）。
 # 由 `vuna-core-state` 派生 / devShell / rotation 生成，不入库。
-/packages/toolkit-core/lib/Vuna/Toolkit/CoreSurface.vuna
+/packages/tools/toolkit-core/lib/Vuna/Toolkit/CoreSurface.vuna

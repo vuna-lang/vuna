@@ -1,0 +1,27 @@
+# vuna-gate：仓库门禁的规划与执行器（`vuna-gate verify list|validate|plan|run`）。
+#
+# 只读 git、`checks/` 与测试 inventory；执行时用原始二进制（`vuna-*` / `vunac`），
+# 不依赖产品入口 `vuna`，也不 import 编译器驱动 / 精化。
+[package]
+name = "vuna-gate"
+
+[dependencies]
+vuna-base = "../../shared/base"
+vuna-obs = "../../tools/obs"
+vunac-base = "../../shared/compiler-base"
+vunac-frontend = "../../shared/vunac-frontend"
+vuna-toolkit-core = "../../tools/toolkit-core"
+vuna-json = "../../tools/json"
+vuna-plugin-kit = "../../shared/plugin-kit"
+vuna-test = "../../tools/test"
+
+[export]
+modules = [
+  "Vuna.Gate.Catalog",
+  "Vuna.Gate.Cli",
+  "Vuna.Gate.Commands",
+  "Vuna.Gate.Inventory",
+  "Vuna.Gate.Plan",
+  "Vuna.Gate.Run",
+  "Vuna.Gate.Wiring",
+]

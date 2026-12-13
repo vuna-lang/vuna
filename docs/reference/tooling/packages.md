@@ -39,8 +39,11 @@ TOML 子集支持子表、引号段名（`[releases."1.2.0"]`）、点键、内�
   没有单一包身份（`contextPackageName` 为空串）；成员目录内的文件仍用最近的包上下文。
   workspace 上下文同样自动获得 `Core`；`Base` 由各文件显式 import。
 - **成员路径可以嵌套**：`members` 是相对 workspace 根的相对路径（如
-  `packages/vunac`），不要求是根目录的直接子目录。本仓库的成员统一放在 `packages/` 下；
-  新增包 = 在 `packages/` 下建目录并在 `[workspace].members` 加一行。
+  `packages/compiler/vunac`），不要求是根目录的直接子目录。本仓库的成员统一放在
+  `packages/<region>/<pkg>`（`region` ∈ `shared` / `compiler` / `tools`，含义见
+  [architecture.md](../architecture.md)「仓库分层」）；新增包 = 在对应区域下建目录并在
+  `[workspace].members` 加一行。区域是目录事实：`packages/tools/` 永不进 seed，区域依赖方向由
+  `checks/lib/tool-boundary.sh` 断言，不需要另行登记。
 - **每包固定三目录**：`lib/`（库模块根）、`app/`（本包模块根，入口恒为 `app/Main.vuna`）、
   `tests/`（测试模块）。依赖只向下流：`app`/`test` 可用本包 `lib` + 依赖包 `lib`；
   `lib/` 不能 import 本包 `app/`（`LD_ModuleNotFound`，消息只列库根）；可执行包里模块名
@@ -49,7 +52,7 @@ TOML 子集支持子表、引号段名（`[releases."1.2.0"]`）、点键、内�
   依赖包之间是 DAG（循环依赖报错）。包内容收集（`check` / 内容摘要 / 语义身份）遵守
   `.gitignore`，并跳过生成物目录（`.output`、`.vuna`、`node_modules` 等）：被忽略的源文件
   不进入包内容，生成物与包状态不会改变包摘要。
-- **包名 ≠ 模块命名空间**：模块名仍由路径决定（`packages/base/lib/Base/Data/List.vuna` ⇔
+- **包名 ≠ 模块命名空间**：模块名仍由路径决定（`packages/shared/base/lib/Base/Data/List.vuna` ⇔
   `Base.Data.List`）；每个源文件按**包上下文**解析 import——向上找最近的 `vuna.toml`，
   可用模块根 = 本包 `lib/` + 依赖闭包的 `lib/`（DFS 后序、按包名去重；入口与 `app/` 模块
   另外加上本包 `app/`），跨包只认依赖包 `[export]` 列表，隐藏模块报
@@ -352,7 +355,7 @@ vuna deps add greet@1.2.0 [DIR] [--dry-run] [--no-fetch]
 - **静态索引单根**：只有 `[registry].index` 一个入口；多源/优先级/镜像/撤销列表不做。
 - **git/curl 由宿主提供**：缺失时是宿主错误（与 `vuna pack` 依赖 `cc` 同级）。
 - **导出面**：`Frontend.Canonical.Pkg` / `Frontend.Packages.Content` 在
-  `packages/vunac/vuna.toml` 的 `[export]` 列表里，跨包（如
+  `packages/compiler/vunac/vuna.toml` 的 `[export]` 列表里，跨包（如
   `cli/steps_native/64_infra` 的夹具）可直接 import。
 
 回归由 `vuna test` 的包管理 case（`cli/steps_native/67`–`70`、`81`、`64`）覆盖，
@@ -366,11 +369,11 @@ vuna deps add greet@1.2.0 [DIR] [--dry-run] [--no-fetch]
 name = "vuna"
 
 [workspace]
-members = ["packages/vunac", "packages/base"]
+members = ["packages/compiler/vunac", "packages/shared/base"]
 
 [dependencies]
-vunac = "packages/vunac"
-vuna-base = "packages/base"
+vunac = "packages/compiler/vunac"
+vuna-base = "packages/shared/base"
 ```
 
 成员包 manifest 以 `[package]` + `[export]` 为核心（`[package]` 里只允许 `name`；其余可选段

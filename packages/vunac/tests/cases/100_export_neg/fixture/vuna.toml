@@ -1,8 +1,0 @@
-[package]
-name = "export-neg"
-
-[export]
-modules = ["P", "R"]
-
-[dependencies]
-vuna-base = "../../../../../../packages/base"
