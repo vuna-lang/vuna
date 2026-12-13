@@ -622,6 +622,7 @@ checkUncachedAt raw fuel wantWarnings ctx target =
           OkC pair => OkC (firstOf pair, map euNameOf (secondOf pair))
       )
 
+-- | 同 `checkUncachedAt`，但返回写回的 `ElabUnit`（需要单元本身的路径用）。
 checkUncachedUnitsAt : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List ClosureMod -> Int -> Bool -> PackageContext -> CheckTarget -> Eff r (Check (List Diagnostic, List ElabUnit))
 checkUncachedUnitsAt raw fuel wantWarnings ctx target =
   do
