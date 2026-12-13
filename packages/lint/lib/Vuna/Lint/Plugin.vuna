@@ -52,11 +52,11 @@ printHelp path =
     Just text => printText text
     Nothing => printText $ unknownCommandText $ join " " path
 
--- | 内部：分派——本插件只有 `lint` 一条命令。
+-- | 内部：分派——本插件只有 `lint` 一条命令，`vuna-lint [FLAGS] [PATH]` 与
+-- `vuna-lint lint [FLAGS] [PATH]` 等价（门禁与本地循环直接调插件二进制）。
 dispatch : List String -> Eff [FsOp, ConsoleOp, EnvOp, ProcessOp, StdinOp] Int
 dispatch ("lint" :: rest) = runLint rest
-dispatch (arg :: _) = printText (unknownCommandText arg)
-dispatch [] = printText (unknownCommandText "")
+dispatch args = runLint args
 
 -- | 内部：打印文本并返回 0。
 printText : String -> Eff [FsOp, ConsoleOp, EnvOp, ProcessOp, StdinOp] Int
