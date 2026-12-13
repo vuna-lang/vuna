@@ -99,16 +99,16 @@ export compileBackendWithObs : Member nFs FsOp r, Member nEnv EnvOp r, Member nP
 compileBackendWithObs level ctx target entry printResult outDir forceObs =
   do
     _ <- ensureDirPath outDir
-    checked <- dtCheckTargetParts ctx (TargetEntry entry)
+    checked <- dtCheckTargetProgram ctx (TargetEntry entry)
     case checked of
       ErrC e => pure (ErrC e)
       OkC pair =>
         do
-          let pkg = secondOf pair
-          lowered <- lowerProgramForCodegenEff ctx pkg.checkedProgram.dtProgDatas pkg.checkedProgram.dtProgDefs pkg.checkedProgram.dtProgGlobals
+          let program = secondOf pair
+          lowered <- lowerProgramForCodegenEff ctx program.dtProgDatas program.dtProgDefs program.dtProgGlobals
           case lowered of
             ErrC e => pure (ErrC e)
-            OkC program => dispatch level ctx target (forceObsProgram forceObs program) printResult outDir
+            OkC loweredProgram => dispatch level ctx target (forceObsProgram forceObs loweredProgram) printResult outDir
 
 -- | codegen 的 lowering 入口：默认模块级装配，`useWhole` 保留整程序单单元路径作对拍开关。
 export lowerProgramForCodegen : Bool -> List DtData -> List DtDef -> List (String, Term) -> Check IrProgram
