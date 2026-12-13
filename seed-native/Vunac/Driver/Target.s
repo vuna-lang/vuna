@@ -14408,8 +14408,9 @@ vuna_Vunac_x46_Driver_x46_Target_x46_compileBackendWithObs_lam601:
   sub rsp, 8
   push rbp
   mov rbp, rsp
-  sub rsp, 272
+  sub rsp, 256
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-256], 0
   mov qword ptr [rbp-104], 0
   mov qword ptr [rbp-88], 0
   mov rax, [rdi+16]
@@ -14472,45 +14473,36 @@ vuna_Vunac_x46_Driver_x46_Target_x46_compileBackendWithObs_lam601:
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-184], rax
-  mov rdx, rax
-  mov rax, [rdx]
-  mov qword ptr [rbp-192], rax
   mov rax, [rbp-136]
-  mov qword ptr [rbp-200], rax
-  mov rdx, rax
-  mov rax, [rdx]
-  mov qword ptr [rbp-208], rax
+  mov qword ptr [rbp-192], rax
   mov rdx, rax
   mov rax, [rdx+8]
-  mov qword ptr [rbp-216], rax
+  mov qword ptr [rbp-200], rax
   mov rax, [rbp-136]
-  mov qword ptr [rbp-224], rax
-  mov rdx, rax
-  mov rax, [rdx]
-  mov qword ptr [rbp-232], rax
+  mov qword ptr [rbp-208], rax
   mov rdx, rax
   mov rax, [rdx+32]
-  mov qword ptr [rbp-240], rax
+  mov qword ptr [rbp-216], rax
   sub rsp, 8
   push rax
   mov rdi, [rbp-144]
   mov rsi, [rbp-152]
   mov rdx, [rbp-160]
   mov rcx, [rbp-168]
-  mov r8, [rbp-192]
-  mov r9, [rbp-216]
+  mov r8, [rbp-184]
+  mov r9, [rbp-200]
   call vuna_Vunac_x46_Driver_x46_Target_x46_lowerProgramForCodegenEff
   add rsp, 16
-  mov qword ptr [rbp-248], rax
+  mov qword ptr [rbp-224], rax
   mov rdi, 88
   call rt_alloc_fast
   mov qword ptr [rax+88], 0
   mov qword ptr [rax+96], 0
   mov qword ptr [rax+104], 0
   mov qword ptr [rax+112], 0
-  mov qword ptr [rbp-256], rax
+  mov qword ptr [rbp-232], rax
   lea rax, [rip + vuna_Vunac_x46_Driver_x46_Target_x46_compileBackendWithObs_lam607]
-  mov rdx, [rbp-256]
+  mov rdx, [rbp-232]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
@@ -14532,20 +14524,20 @@ vuna_Vunac_x46_Driver_x46_Target_x46_compileBackendWithObs_lam601:
   mov rax, [rbp-80]
   mov qword ptr [rdx+80], rax
   mov rax, rdx
-  mov qword ptr [rbp-264], rax
+  mov qword ptr [rbp-240], rax
   mov rdi, 32
   call rt_alloc_fast
   mov qword ptr [rax+32], 0
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
-  mov qword ptr [rbp-272], rax
+  mov qword ptr [rbp-248], rax
   lea rax, [rip + vuna_Vunac_x46_Driver_x46_Target_x46_compileBackendWithObs_lam613]
-  mov rdx, [rbp-272]
+  mov rdx, [rbp-248]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
-  mov rax, [rbp-248]
+  mov rax, [rbp-224]
   mov qword ptr [rdx+16], rax
-  mov rax, [rbp-264]
+  mov rax, [rbp-240]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   jmp .L606
@@ -14725,7 +14717,7 @@ vuna_Vunac_x46_Driver_x46_Target_x46_compileBackendWithObs_lam600:
   mov rdx, [rbp-120]
   mov rcx, [rbp-128]
   mov r8, rax
-  call vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckTargetParts
+  call vuna_Vunac_x46_Driver_x46_Dt_x46_Check_x46_dtCheckTargetProgram
   mov qword ptr [rbp-160], rax
   mov rdi, 88
   call rt_alloc_fast
