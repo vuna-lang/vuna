@@ -25,12 +25,45 @@ caseDir tag =
     env <- TEnv.askEnv
     pure "${fromMaybe env.envTmp base}/cmd-${safeName tag}"
 
--- | 被测 `vuna`；缺省用 `PATH` 上的 `vuna`。
+-- | 被测 `vuna`（产品面：CLI 路由与插件发现）。`VUNA` 未设置时退回编译器：
+-- 编译器包内的模块 case 只跑 `check` / `pack`，不需要产品入口。
 export vunaPath : Member n TestEnv r => Eff r String
 vunaPath =
   do
-    p <- TEnv.hostGetEnv "VUNA"
-    pure (fromMaybe "vuna" p)
+    declared <- TEnv.hostGetEnv "VUNA"
+    compiler <- compilerPath
+    pure (
+        case declared of
+          Just p => if p == "" then compiler else p
+          Nothing => compiler
+      )
+
+-- | 被测编译器（`VUNAC`；`check` / `pack` / `compile`）。
+export compilerPath : Member n TestEnv r => Eff r String
+compilerPath =
+  do
+    declared <- TEnv.hostGetEnv "VUNAC"
+    pure (
+        case declared of
+          Just p => if p == "" then "vunac" else p
+          Nothing => "vunac"
+      )
+
+-- | 被测 `vuna-toolchain`（`run` / `doc` / `search`；`VUNA_TOOLCHAIN`）。
+export toolchainPath : Member n TestEnv r => Eff r String
+toolchainPath =
+  do
+    declared <- TEnv.hostGetEnv "VUNA_TOOLCHAIN"
+    case declared of
+      Just p => if p == "" then toolchainFallback else pure p
+      Nothing => toolchainFallback
+
+-- | 内部：`vuna` 同目录的 `vuna-toolchain`。
+toolchainFallback : Member n TestEnv r => Eff r String
+toolchainFallback =
+  do
+    vuna <- vunaPath
+    pure "${dirName vuna}/vuna-toolchain"
 
 -- | 被测 `vuna-dev`：优先 `VUNA_DEV`，否则取 `vuna` 同目录。
 export devPath : Member n TestEnv r => Eff r String
@@ -65,6 +98,13 @@ export runVuna : Member n TestEnv r => String -> List (String, String) -> Maybe 
 runVuna tag extra stdin args =
   do
     exe <- vunaPath
+    runArgv tag extra stdin (exe :: args)
+
+-- | 跑 `vuna-toolchain <args>`（`run` / `doc` / `search`；stdout + stderr 合并）。
+export runToolchain : Member n TestEnv r => String -> List (String, String) -> Maybe String -> List String -> Eff r TObserve.Observation
+runToolchain tag extra stdin args =
+  do
+    exe <- toolchainPath
     runArgv tag extra stdin (exe :: args)
 
 -- | 在指定 cwd 跑 `vuna <args>`。

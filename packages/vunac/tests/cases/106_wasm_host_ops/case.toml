@@ -12,7 +12,7 @@ fixture = "fixture"
 timeout = 300
 
 [[observe]]
-exec = ["$VUNA", "pack", "--target", "wasm", "--out", "$TMPDIR/symlink", "$WORK/symlink"]
+exec = ["$VUNAC", "pack", "--target", "wasm", "--out", "$TMPDIR/symlink", "$WORK/symlink"]
 merge = true
 exit = 0
 
@@ -23,7 +23,7 @@ exit = 2
 out-equals = "vuna: runtime error: wasm host operation is not implemented"
 
 [[observe]]
-exec = ["$VUNA", "pack", "--target", "wasm", "--out", "$TMPDIR/sleep", "$WORK/sleep"]
+exec = ["$VUNAC", "pack", "--target", "wasm", "--out", "$TMPDIR/sleep", "$WORK/sleep"]
 merge = true
 exit = 0
 
@@ -34,7 +34,7 @@ exit = 2
 out-equals = "vuna: runtime error: wasm host operation is not implemented"
 
 [[observe]]
-exec = ["$VUNA", "pack", "--target", "wasm", "--out", "$TMPDIR/cwd", "$WORK/cwd"]
+exec = ["$VUNAC", "pack", "--target", "wasm", "--out", "$TMPDIR/cwd", "$WORK/cwd"]
 merge = true
 exit = 0
 
@@ -45,7 +45,7 @@ exit = 0
 out-equals = "\"/\""
 
 [[observe]]
-exec = ["$VUNA", "pack", "--target", "wasm", "--out", "$TMPDIR/mtime", "$WORK/mtime"]
+exec = ["$VUNAC", "pack", "--target", "wasm", "--out", "$TMPDIR/mtime", "$WORK/mtime"]
 merge = true
 exit = 0
 

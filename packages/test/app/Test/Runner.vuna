@@ -514,9 +514,10 @@ warmBaseStore env =
     else
       do
         exe <- EffEnv.envExecPath
-        declared <- EffEnv.envGetEnv "VUNA"
-        let vuna = if declared == "" then vunaOf exe else declared
-        _ <- EffProcess.childRunIn env.envRepo ["env", "VUNA_PKG_STATE=${env.envStore}", "VUNA_BASE=${env.envBase}", vuna, "check", env.envBase]
+        declared <- EffEnv.envGetEnv "VUNAC"
+        fallback <- EffEnv.envGetEnv "VUNA"
+        let compiler = if declared /= "" then declared else if fallback /= "" then fallback else vunaOf exe
+        _ <- EffProcess.childRunIn env.envRepo ["env", "VUNA_PKG_STATE=${env.envStore}", "VUNA_BASE=${env.envBase}", compiler, "check", env.envBase]
         pure MkUnit
 
 -- | 内部：构造驱动器选项。
@@ -771,13 +772,15 @@ materializePackage opts pkg specs sidecars =
     exe <- EffEnv.envExecPath
     declared <- EffEnv.envGetEnv "VUNA"
     vuna <- pure (if declared == "" then vunaOf exe else declared)
+    declaredC <- EffEnv.envGetEnv "VUNAC"
+    vunac <- pure (if declaredC == "" then vuna else declaredC)
     repo <- projectRootEff (packageDir pkg)
     seed <- EffEnv.envGetEnv "VUNA_SEED"
     ocamlopt <- EffEnv.envGetEnv "OCAMLOPT"
     buildJobs <- EffEnv.envGetEnv "VUNA_BUILD_JOBS"
     dev <- EffEnv.envGetEnv "VUNA_DEV"
     let
-      sctx = SideCtx vuna repo "${packageDir pkg}/tests" seed ocamlopt buildJobs dev
+      sctx = SideCtx vuna vunac repo "${packageDir pkg}/tests" seed ocamlopt buildJobs dev
       builtinSides = filter isBuiltinSidecar sidecars
       execSides = filter (\s => not (isBuiltinSidecar s)) sidecars
       builtinCases = sideCasesOf sctx opts.pkgTimeout builtinSides
@@ -881,8 +884,10 @@ caseOf cache ctx inputs spec bundle =
 -- ---------------------------------------------------------------
 -- | 内部：侧车执行需要的项目路径与工具（发现期算一次）。
 record SideCtx where
-  -- | 被测 `vuna`。
+  -- | 被测 `vuna`（产品面：CLI 路由与插件发现）。
   sctxVuna : String
+  -- | 编译器（`$VUNAC`：check / pack / compile）。
+  sctxVunac : String
   -- | 项目（workspace）根。
   sctxRepo : String
   -- | 本包 `tests/` 根。
@@ -1327,6 +1332,7 @@ sideEnvPrefix sctx env sidecar caseTmp =
         "XDG_CACHE_HOME=${caseTmp}/cache",
         "XDG_STATE_HOME=${caseTmp}/state",
         "VUNA=${sctx.sctxVuna}",
+        "VUNAC=${sctx.sctxVunac}",
         "VUNA_BASE=${env.envBase}",
         "VUNA_SUITE_ROOT=${sctx.sctxRepo}",
         "VUNA_TEST_ROOT=${sctx.sctxTestRoot}",
@@ -1350,7 +1356,7 @@ effectiveTimeout cap declared =
     declared
   else if declared <= 0 then cap else if cap < declared then cap else declared
 
--- | 内部：展开侧车文本里的变量（`$VUNA_SUITE_ROOT` 必须先于 `$VUNA`）。
+-- | 内部：展开侧车文本里的变量（`$VUNA_SUITE_ROOT` 必须先于 `$VUNA`；`$VUNAC` 先于两者）。
 substSideText : SideCtx -> TEnv.Env -> CaseToml.Sidecar -> String -> String -> String
 substSideText sctx env sidecar caseTmp text =
   let
@@ -1360,7 +1366,8 @@ substSideText sctx env sidecar caseTmp text =
         "$VUNA_BASE"
         env.envBase
         (replaceAll "$VUNA_TEST_ROOT" sctx.sctxTestRoot (replaceAll "$VUNA_SUITE_ROOT" sctx.sctxRepo text))
-    masked = replaceAll "$VUNA_" sentinel prepared
+    withVunac = replaceAll "$VUNAC" sctx.sctxVunac prepared
+    masked = replaceAll "$VUNA_" sentinel withVunac
     withVuna = replaceAll "$VUNA" sctx.sctxVuna masked
     restored = replaceAll sentinel "$VUNA_" withVuna
   in replaceAll

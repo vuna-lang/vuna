@@ -17,7 +17,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "compile", "--no-print", "$TMPDIR/redef-builtin/Main.vuna", "$TMPDIR/redef-builtin/out"]
+exec = ["$VUNAC", "compile", "--no-print", "$TMPDIR/redef-builtin/Main.vuna", "$TMPDIR/redef-builtin/out"]
 merge = true
 timeout = 300
 exit = 1

@@ -12,7 +12,7 @@ isolation = "private"
 timeout = 300
 
 [[observe]]
-exec = ["sh", "-c", "env -u VUNA_PKG_STATE \"$VUNA\" check \"$WORK\""]
+exec = ["sh", "-c", "env -u VUNA_PKG_STATE \"$VUNAC\" check \"$WORK\""]
 merge = true
 exit = 0
 file-exists = [".vuna", ".vuna/elab"]

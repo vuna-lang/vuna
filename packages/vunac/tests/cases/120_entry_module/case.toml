@@ -47,27 +47,27 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "check", "$TMPDIR/entry-module/app/Helper.vuna"]
+exec = ["$VUNAC", "check", "$TMPDIR/entry-module/app/Helper.vuna"]
 merge = true
 timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "check", "$TMPDIR/entry-module/app/Bad.vuna"]
+exec = ["$VUNAC", "check", "$TMPDIR/entry-module/app/Bad.vuna"]
 merge = true
 timeout = 300
 exit = 1
 out-contains = ["main is not exported by Main"]
 
 [[observe]]
-exec = ["$VUNA", "check", "--lib", "$TMPDIR/entry-module"]
+exec = ["$VUNAC", "check", "--lib", "$TMPDIR/entry-module"]
 merge = true
 timeout = 300
 exit = 1
 out-contains = ["LD_ModuleNotFound"]
 
 [[observe]]
-exec = ["$VUNA", "compile", "--no-print", "$TMPDIR/entry-module", "$TMPDIR/entry-module-out"]
+exec = ["$VUNAC", "compile", "--no-print", "$TMPDIR/entry-module", "$TMPDIR/entry-module-out"]
 merge = true
 timeout = 300
 exit = 0

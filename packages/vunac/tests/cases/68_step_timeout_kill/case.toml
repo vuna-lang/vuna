@@ -15,7 +15,7 @@ exec = ["sh", "-c", "rm -rf \"$TMPDIR/tk\"\nmkdir -p \"$TMPDIR/tk/pkg/tests/case
 merge = true
 timeout = 300
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/tk/pkg\" 2>&1"]
+exec = ["sh", "-c", "\"$VUNAC\" test \"$TMPDIR/tk/pkg\" 2>&1"]
 merge = true
 timeout = 300
 exit = 1

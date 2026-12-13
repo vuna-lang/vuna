@@ -12,11 +12,11 @@ isolation = "private"
 timeout = 300
 
 [[observe]]
-exec = ["$VUNA", "fmt", "$WORK/Main.vuna"]
+exec = ["$VUNAC", "fmt", "$WORK/Main.vuna"]
 merge = true
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "fmt", "--check", "$WORK/Main.vuna"]
+exec = ["$VUNAC", "fmt", "--check", "$WORK/Main.vuna"]
 merge = true
 exit = 0

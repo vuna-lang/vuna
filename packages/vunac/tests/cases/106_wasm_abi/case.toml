@@ -12,7 +12,7 @@ fixture = "fixture"
 timeout = 300
 
 [[observe]]
-exec = ["$VUNA", "pack", "--target", "wasm", "--out", "$TMPDIR/abi", "$WORK"]
+exec = ["$VUNAC", "pack", "--target", "wasm", "--out", "$TMPDIR/abi", "$WORK"]
 merge = true
 exit = 0
 file-contains = ["$TMPDIR/abi/main.wat (func $f_Main_x46_loop (param $p0 i64) (param $p1 i64) (result i64)", "$TMPDIR/abi/main.wat return_call $f_Main_x46_loop", "$TMPDIR/abi/main.wat struct.new $int"]
@@ -24,7 +24,7 @@ exit = 0
 out-equals = "15"
 
 [[observe]]
-exec = ["$VUNA", "pack", "--target", "wasm", "--out", "$TMPDIR/leaf", "$WORK/abi-leaf"]
+exec = ["$VUNAC", "pack", "--target", "wasm", "--out", "$TMPDIR/leaf", "$WORK/abi-leaf"]
 merge = true
 exit = 0
 file-contains = ["$TMPDIR/leaf/main.wat (func $f_Main_x46_inc (param $p0 anyref) (result anyref)"]

@@ -12,7 +12,7 @@ fixture = "fixture"
 timeout = 300
 
 [[observe]]
-exec = ["$VUNA", "pack", "--target", "wasm", "--out", "$TMPDIR/out", "$WORK"]
+exec = ["$VUNAC", "pack", "--target", "wasm", "--out", "$TMPDIR/out", "$WORK"]
 merge = true
 exit = 1
 out-contains = ["is not supported by this target", "CG_RuntimeSymbolUnsupported"]

@@ -12,27 +12,27 @@ timeout = 300
 
 # app 面先写同包 app 模块的 state；随后的 lib 面不能把它们的 state 预置进 lib target。
 [[observe]]
-exec = ["$VUNA", "check", "--app", "$WORK"]
+exec = ["$VUNAC", "check", "--app", "$WORK"]
 merge = true
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "check", "$WORK"]
+exec = ["$VUNAC", "check", "$WORK"]
 merge = true
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "check", "--all", "$WORK"]
+exec = ["$VUNAC", "check", "--all", "$WORK"]
 merge = true
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "check", "$WORK"]
+exec = ["$VUNAC", "check", "$WORK"]
 merge = true
 exit = 0
 
 # 反向顺序也必须成立。
 [[observe]]
-exec = ["$VUNA", "check", "--app", "$WORK"]
+exec = ["$VUNAC", "check", "--app", "$WORK"]
 merge = true
 exit = 0

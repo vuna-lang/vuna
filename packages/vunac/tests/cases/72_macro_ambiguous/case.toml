@@ -12,7 +12,7 @@ isolation = "private"
 timeout = 300
 
 [[observe]]
-exec = ["$VUNA", "check", "--lib", "--app", "$WORK"]
+exec = ["$VUNAC", "check", "--lib", "--app", "$WORK"]
 merge = true
 exit = "nonzero"
 out-contains = ["RN_AmbiguousMacro", "imported from A and B"]

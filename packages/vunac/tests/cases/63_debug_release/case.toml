@@ -18,33 +18,33 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" check \"$TMPDIR/debug-constructs/ok.vuna\" >/dev/null 2>&1"]
+exec = ["sh", "-c", "\"$VUNAC\" check \"$TMPDIR/debug-constructs/ok.vuna\" >/dev/null 2>&1"]
 merge = true
 timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" check --release \"$TMPDIR/debug-constructs/assert.vuna\" 2>&1"]
+exec = ["sh", "-c", "\"$VUNAC\" check --release \"$TMPDIR/debug-constructs/assert.vuna\" 2>&1"]
 merge = true
 timeout = 300
 exit = 1
 out-contains = ["TC_DebugConstructInRelease"]
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" check --release \"$TMPDIR/debug-constructs/todo.vuna\" 2>&1"]
+exec = ["sh", "-c", "\"$VUNAC\" check --release \"$TMPDIR/debug-constructs/todo.vuna\" 2>&1"]
 merge = true
 timeout = 300
 exit = 1
 out-contains = ["TC_DebugConstructInRelease"]
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" check --release \"$TMPDIR/debug-constructs/dbg.vuna\" >/dev/null 2>&1"]
+exec = ["sh", "-c", "\"$VUNAC\" check --release \"$TMPDIR/debug-constructs/dbg.vuna\" >/dev/null 2>&1"]
 merge = true
 timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" check --release \"$TMPDIR/debug-constructs/assert.vuna\" 2>&1"]
+exec = ["sh", "-c", "\"$VUNAC\" check --release \"$TMPDIR/debug-constructs/assert.vuna\" 2>&1"]
 merge = true
 timeout = 300
 exit = 1
@@ -57,14 +57,14 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "TMPDIR=\"$TMPDIR/rel-ws-cache\" \"$VUNA\" check --release \"$TMPDIR/rel-ws\" 2>&1"]
+exec = ["sh", "-c", "TMPDIR=\"$TMPDIR/rel-ws-cache\" \"$VUNAC\" check --release \"$TMPDIR/rel-ws\" 2>&1"]
 merge = true
 timeout = 300
 exit = 1
 out-contains = ["TC_DebugConstructInRelease", "[m]"]
 
 [[observe]]
-exec = ["sh", "-c", "TMPDIR=\"$TMPDIR/rel-ws-cache2\" \"$VUNA\" check \"$TMPDIR/rel-ws\" >/dev/null 2>&1"]
+exec = ["sh", "-c", "TMPDIR=\"$TMPDIR/rel-ws-cache2\" \"$VUNAC\" check \"$TMPDIR/rel-ws\" >/dev/null 2>&1"]
 merge = true
 timeout = 300
 exit = 0
