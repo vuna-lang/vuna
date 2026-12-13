@@ -7,7 +7,7 @@
 #   scripts/github/pr-labels.sh packages/vunac-frontend/lib/Vunac/Frontend/Parser.vuna
 #
 # 输出一行一个标签，已排序去重：`code` / `test` / `ci` / `docs` / `meta` / `seed`
-# 加 `c:<pkg>`。标签只做展示；门禁选择由 `vuna-dev verify --changed` 用包图计算。
+# 加 `c:<pkg>`。标签只做展示；门禁选择由 `vuna-gate verify --changed` 用包图计算。
 #
 # `--base` 优先调用 `vuna-dev changed --base REV --json`（按 lexer 判定注释-only），
 # 工具不可用时退回路径映射；只给路径时也走路径映射。
