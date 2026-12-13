@@ -26,8 +26,9 @@
   （`with*` 关闭），所以 `Eff []` 里读不到任何可变句柄。
 - **信任入口只有两个**：`Core.runEff : {r : Row} -> Eff r a -> a`（任意行，供库内 handler /
   `bracket` 实现）与 `Base.Effect.Host.runHost : Eff [HostOp] a -> a`（只接受宿主行）。
-  `hostSync` 把宿主原语放回任意行。这些名字只允许出现在 base 内
-  （`checks.eff-boundary` 守）。
+  `hostSync` 把宿主原语放回任意行；`dropEffHead` 对行首条目做结构性删除（标记关闭与
+  `hostSync` 的实现）。这些名字只允许出现在 base 内（`checks.eff-boundary` 把
+  `dropEffHead` 与 `runEff` / `runHost` / `hostSync` 一起守）。
 - **代数**：`Monad (Eff r)` / `Applicative` / `Functor` 实例已内建（`Core` 声明
   `instance Monad (Eff r)`，实例方法直接构造私有 `MkEff`）；用户用 `pure` / `do` / `>>=` /
   `fmap`，动作的构造入口只有这些实例方法，不提供 `bindEff` / `pureEff` 专用组合子。

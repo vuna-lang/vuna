@@ -9,8 +9,9 @@
 #   - 跨行调用也计数（fmt 可能把 `runPure` 与 `(` 拆成两行）；
 #   - nix/eff-boundary.exceptions（若存在）里的文件是显式 sanctioned 例外；当前为零例外。
 #
-# 另外检查 base 之外的信任入口（`runEff` / `runHost` / `hostSync`）与隐藏宿主原语：
-# 它们只允许出现在 base 内部，见下方 hostClosers 段。
+# 另外检查 base 之外的信任入口（`runEff` / `runHost` / `hostSync` / `dropEffHead`）与
+# 隐藏宿主原语：它们只允许出现在 base 内部，见下方 hostClosers 段。`dropEffHead` 对任意
+# 行首条目做结构性删除（含 `HostOp` / `MutOp`），与 `hostSync` 同属“就地把行关掉”的信任面。
 #
 # 扫描方式：每个检查一条流（awk 加 `@FILE@` 哨兵行保留文件归属，sed 剥字符串/注释，
 # grep 选行），不再逐文件起进程。
@@ -127,7 +128,7 @@ fi
 # 两段（可见名 / 信任入口）共用一次扫描：`@FILE@` 哨兵行跟着内容一起过 sed 与 grep，
 # 最后按哨兵归属文件。
 p_old='(^|[^@[:alnum:]_])prim_eff_'
-p_host='(^|[^@[:alnum:]_])(runEff|runHost|hostSync)([^[:alnum:]_]|$)|@vuna@(host|prim_eff)[@_]'
+p_host='(^|[^@[:alnum:]_])(runEff|runHost|hostSync|dropEffHead)([^[:alnum:]_]|$)|@vuna@(host|prim_eff)[@_]'
 (
   cd "$root" || exit 1
   find $scan_dirs -name '*.vuna' ! -path '*/Vunac/Builtin/CoreState.vuna' 2>/dev/null |
@@ -152,16 +153,17 @@ if [ -n "$oldNames" ]; then
   fail=1
 fi
 
-# 信任入口只能在 base 里使用：`runEff` / `runHost` / `hostSync` / `@vuna@host@_*` /
-# `@vuna@prim_eff_*` 出现在 base 之外的 lib 代码位置即违规。`runEff`（任意行）与
-# `runHost`（`Eff [HostOp]`，实现就是 `runEff`）是仅有的两个信任入口；`hostSync` 是
-# 宿主行关闭器。允许的口子是正常效应（`Base.Effect.*` 标签 + handler），不是就地执行 /
-# 关闭效应行——否则 `Eff []` 会重新出现“类型说纯、实际摸宿主”。
+# 信任入口只能在 base 里使用：`runEff` / `runHost` / `hostSync` / `dropEffHead` /
+# `@vuna@host@_*` / `@vuna@prim_eff_*` 出现在 base 之外的 lib 代码位置即违规。`runEff`
+# （任意行）与 `runHost`（`Eff [HostOp]`，实现就是 `runEff`）是仅有的两个执行入口；
+# `hostSync` 是宿主行关闭器，`dropEffHead` 是标记 / 行首的通用关闭器。允许的口子是正常效应
+# （`Base.Effect.*` 标签 + handler），不是就地执行 / 关闭效应行——否则 `Eff []` 会重新出现
+# “类型说纯、实际摸宿主”。
 # 判定口径同上（剥字符串与行注释）；诊断旁路 `@vuna@obs@*` 不在其中。
 hostClosers=""
 [ -s "$tmp.host" ] && hostClosers=$(cat "$tmp.host")
 if [ -n "$hostClosers" ]; then
-  echo "eff-boundary: base 之外出现信任入口（runEff / runHost / hostSync / 宿主原语；应改成 Base.Effect.* 标签 + handler）：" >&2
+  echo "eff-boundary: base 之外出现信任入口（runEff / runHost / hostSync / dropEffHead / 宿主原语；应改成 Base.Effect.* 标签 + handler）：" >&2
   printf '%s\n' "$hostClosers" | head -10 | sed 's/^/  /' >&2
   fail=1
 fi
