@@ -23,10 +23,10 @@ merge = true
 timeout = 300
 out-equals = "\"15150\""
 exit = 0
-file-contains = ["$TMPDIR/natinline-n/Main.s cmova"]
+file-contains = ["$TMPDIR/natinline-n/Main.s imul", "$TMPDIR/natinline-n/Main.s cmovno"]
 
 [[observe]]
-exec = ["sh", "-c", "sh -c '! grep -q \"cmovno\" \"$TMPDIR/natinline-n/Main.s\"'"]
+exec = ["sh", "-c", "sh -c '! grep -q \"call rt_nat_mul\" \"$TMPDIR/natinline-n/Main.s\"'"]
 merge = true
 timeout = 300
 exit = 0
