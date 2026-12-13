@@ -233,7 +233,7 @@ dtCheckOursParts ctx resolved deps ifaces =
         let
           -- 与 `assembleWithIfaces` / `dtFinishPackageScoped` 同一装配口径：依赖（含内建）
           -- 的 datas / defs / globals / insts / classes 全部并入，codegen 才能消费。
-          assembledGlobals = dedupGlobals (append (concatMap cachedGlobals deps) (dtProgGlobals prog))
+          assembledGlobals = dedupGlobals $ append (concatMap cachedGlobals deps) $ dtProgGlobals prog
           assembled = DtProgram (append (concatMap cachedDatas deps) (dtProgDatas prog)) (append (concatMap cachedDefs deps) (dtProgDefs prog)) (dtProgGoals prog) (dtProgSols prog) assembledGlobals (append (concatMap cachedInsts deps) (dtProgInsts prog)) (append (concatMap cachedClasses deps) (dtProgClasses prog)) prog.dtProgNext prog.dtProgDepths (dtProgWarnings prog)
           -- codegen 的 check（擦除/名字/构造子护栏）需要依赖包的 datas（构造子与标签信息）；
           -- 只生成本包 defs（依赖包 body 不重精化、不重新生成）。
@@ -317,7 +317,7 @@ dtIncrementalSetup inp =
     _ = obsCounter "vuna.elab.incr.clean" (length cleanIfaces)
     _ = obsCounter "vuna.elab.incr.dirty" (length dirtyOurs)
     _ = obsCounter "vuna.elab.incr.decls" (length decls)
-    termRecords = concatMap euRecordsOf (append inp.diBuiltinIfaces (append depIfaces cleanIfaces))
+    termRecords = concatMap euRecordsOf $ append inp.diBuiltinIfaces $ append depIfaces cleanIfaces
     key = dtAuxKey pkgName depIfaces cleanIfaces
     cacheable = length depIfaces + length cleanIfaces > 0
     hit = if cacheable then dtAuxOfCache key cache else Nothing
@@ -335,7 +335,7 @@ dtIncrementalSetup inp =
     -- 终止性上下文优先取接口里持久化的版本（每个模块自己一份，写侧算好）：
     -- 「编辑一个模块」只让该模块脏，其余干净模块的上下文仍有效 ⇒ 不必每次重算。
     ifacePrepared =
-      concatMap euPreparedOf (append inp.diBuiltinIfaces (append depIfaces cleanIfaces))
+      concatMap euPreparedOf $ append inp.diBuiltinIfaces $ append depIfaces cleanIfaces
     start =
       case hit of
         Just c => c.auxCacheStart
@@ -570,7 +570,7 @@ dtCheckTargetWithIfacesParts ctx target ifaces =
           OkC resolved =>
             let
               -- 内建（`Core`）接口不在 resolved 的依赖表里，装配视图必须显式补在最前。
-              deps = append (depProgramsOf (builtinIfacesFor ctx)) (depProgramsOf (materializedDeps (contextPackageName ctx) (resolvedParts resolved) (restoreDefLocsSpans ifaces)))
+              deps = append (depProgramsOf (builtinIfacesFor ctx)) $ depProgramsOf $ materializedDeps (contextPackageName ctx) (resolvedParts resolved) $ restoreDefLocsSpans ifaces
             in Vunac.Base.Check.bind (dtCheckOursParts ctx resolved deps ifaces) (\p => OkC (addUnusedWarnsPair ctx p))
       )
 

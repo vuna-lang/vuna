@@ -125,7 +125,7 @@ mergeOnto p (q :: qs) =
 
 -- | 内部：把一个单项式化成符号有序、唯一的形态。
 canonMono : Mono -> Mono
-canonMono (Mono powers) = Mono (mergePowers (sortBy (\a, b => a <= b) powers))
+canonMono (Mono powers) = Mono $ mergePowers $ sortBy (\a, b => a <= b) powers
 
 -- | 内部：逐符号幂比较（`SymPower` 的派生 `Ord` 按符号、指数、log 幂次排序）。
 comparePowerLists : List SymPower -> List SymPower -> Ordering
@@ -245,7 +245,7 @@ export normalizeCounted : Bound -> Normalized
 normalizeCounted Top = Normalized Top 0
 normalizeCounted (Monos monos) =
   let
-    canon = dedupeSorted (sortBy monoLe (map canonMono (filter (\m => not (emptyMono m)) monos)))
+    canon = dedupeSorted $ sortBy monoLe $ map canonMono $ filter (\m => not (emptyMono m)) monos
     pruned = pruneFix canon
     kept = take monoCap pruned
     dropped = listLen pruned - listLen kept
@@ -303,7 +303,7 @@ eqUpToConst a b =
 
 -- | 单项式乘法：拼接幂表后合并同类项。
 export monoMul : Mono -> Mono -> Mono
-monoMul (Mono a) (Mono b) = canonMono (Mono (append a b))
+monoMul (Mono a) (Mono b) = canonMono $ Mono $ append a b
 
 -- | 乘法并报告截断累计。
 export mulStats : Bound -> Bound -> MulResult
@@ -337,7 +337,7 @@ render bound =
 -- | 内部：单项式渲染；空单项式（只会在未规范化输入里出现）渲染为 `1`。
 renderMono : Mono -> String
 renderMono (Mono []) = "1"
-renderMono (Mono powers) = join "*" (filter (\part => part /= "") (map renderPower powers))
+renderMono (Mono powers) = join "*" $ filter (\part => part /= "") $ map renderPower powers
 
 -- | 内部：`s^e log^l s` 的一段；指数 0 时只保留 log 因子。
 renderPower : SymPower -> String

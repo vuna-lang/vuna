@@ -251,7 +251,7 @@ costOfExprFuel env fuel expr =
       EIf c t e _ =>
         let
           thenCost = if isSmallListGuard c then CtBound one else costOfExprFuel env (fuel - 1) t
-        in sumTerm (costOfExprFuel env (fuel - 1) c) (maxTerm thenCost (costOfExprFuel env (fuel - 1) e))
+        in sumTerm (costOfExprFuel env (fuel - 1) c) $ maxTerm thenCost $ costOfExprFuel env (fuel - 1) e
       ECase scrut alts _ => sumTerm (costOfExprFuel env (fuel - 1) scrut) (maxAltsCost env (fuel - 1) (sizeOfExpr env.anSizes scrut) alts)
       ELet binds body _ _ =>
         let
@@ -262,7 +262,7 @@ costOfExprFuel env fuel expr =
       EPi _ _ _ _ _ _ => CtBound one
       EField base _ _ => costOfExprFuel env (fuel - 1) base
       ERecord _ fields _ => sumTerms (map (\field => costOfExprFuel env (fuel - 1) (secondOf field)) fields)
-      ERecUpdate base fields _ => sumTerm (costOfExprFuel env (fuel - 1) base) (sumTerms (map (\field => costOfExprFuel env (fuel - 1) (secondOf field)) fields))
+      ERecUpdate base fields _ => sumTerm (costOfExprFuel env (fuel - 1) base) $ sumTerms $ map (\field => costOfExprFuel env (fuel - 1) (secondOf field)) fields
       EInterp _ _ => CtBound one
 
 -- | 内部：应用形态的代价。
@@ -296,7 +296,7 @@ costOfAppGo env fuel (EVar name _) args =
                       Nothing => CtBound Top
   in sumTerm base argCost
 costOfAppGo env fuel (ELam _ body _) args =
-  sumTerm (costOfExprFuel env fuel body) (sumTerms (map (\arg => costOfExprFuel env fuel arg) args))
+  sumTerm (costOfExprFuel env fuel body) $ sumTerms $ map (\arg => costOfExprFuel env fuel arg) args
 costOfAppGo _ _ _ _ = CtBound Top
 
 -- | 内部：表的调用代价（含回调乘迭代次数）。
@@ -356,7 +356,7 @@ costOfDef env fuel name args =
               sub = AnalyzeEnv env.anDefs [name] env.anTable calleeCallbacks calleeSizes calleeMetrics [] env.anEntryMode (fuel - 1)
             in case solveDef sub (fuel - 1) name of
               GaveUp "fuel-cap" => CtFuel
-              result => CtBound (substituteCallArgs argSizes (termBound result))
+              result => CtBound $ substituteCallArgs argSizes $ termBound result
 
 -- | 内部：按实参尺寸绑定 helper 的形参模式。
 paramEnvFromArgs : List Pat -> List Size -> SizeEnv
@@ -493,20 +493,20 @@ primCost env fuel name args =
       "strAt" => Just (CtBound one)
       "natFromInt" => Just (CtBound one)
       "natToInt" => Just (CtBound one)
-      "arrayFromList" => Just (CtBound (primArgCost env 0 args))
-      "arrayToList" => Just (CtBound (primArgCost env 0 args))
-      "arrayMake" => Just (CtBound (primArgCost env 0 args))
-      "arraySet" => Just (CtBound (primArgCost env 0 args))
-      "arrayInsertAt" => Just (CtBound (primArgCost env 0 args))
-      "arrayRemoveAt" => Just (CtBound (primArgCost env 0 args))
-      "strSubstring" => Just (CtBound (primArgCost env 1 args))
-      "strConcat" => Just (CtBound (sumBound (primArgCost env 0 args) (primArgCost env 1 args)))
-      "strConcatMany" => Just (CtBound (primArgCost env 0 args))
-      "repeat" => Just (CtBound (mul (primArgCost env 0 args) (primArgCost env 1 args)))
-      "strHash" => Just (CtBound (primArgCost env 0 args))
-      "hashStr" => Just (CtBound (primArgCost env 0 args))
-      "sameBytes" => Just (CtBound (primArgCost env 4 args))
-      "++" => Just (CtBound (primArgCost env 0 args))
+      "arrayFromList" => Just $ CtBound $ primArgCost env 0 args
+      "arrayToList" => Just $ CtBound $ primArgCost env 0 args
+      "arrayMake" => Just $ CtBound $ primArgCost env 0 args
+      "arraySet" => Just $ CtBound $ primArgCost env 0 args
+      "arrayInsertAt" => Just $ CtBound $ primArgCost env 0 args
+      "arrayRemoveAt" => Just $ CtBound $ primArgCost env 0 args
+      "strSubstring" => Just $ CtBound $ primArgCost env 1 args
+      "strConcat" => Just $ CtBound $ sumBound (primArgCost env 0 args) $ primArgCost env 1 args
+      "strConcatMany" => Just $ CtBound $ primArgCost env 0 args
+      "repeat" => Just $ CtBound $ mul (primArgCost env 0 args) $ primArgCost env 1 args
+      "strHash" => Just $ CtBound $ primArgCost env 0 args
+      "hashStr" => Just $ CtBound $ primArgCost env 0 args
+      "sameBytes" => Just $ CtBound $ primArgCost env 4 args
+      "++" => Just $ CtBound $ primArgCost env 0 args
       _ => Nothing
 
 -- | 内部：第 `index` 个实参的尺寸界。
@@ -625,7 +625,7 @@ recCostOfExpr env fuel name expr =
     costOfExprFuel env fuel expr
   else
     case expr of
-      EIf c t e _ => sumTerm (costOfExprFuel env (fuel - 1) c) (maxTerm (recBranch env (fuel - 1) name t) (recBranch env (fuel - 1) name e))
+      EIf c t e _ => sumTerm (costOfExprFuel env (fuel - 1) c) $ maxTerm (recBranch env (fuel - 1) name t) $ recBranch env (fuel - 1) name e
       ECase scrut alts _ => sumTerm (costOfExprFuel env (fuel - 1) scrut) (recAlts env (fuel - 1) name (sizeOfExpr env.anSizes scrut) alts)
       ELet binds body _ _ =>
         let
@@ -636,7 +636,7 @@ recCostOfExpr env fuel name expr =
       EApp fn args _ => sumTerms (map (\x => recCostOfExpr env (fuel - 1) name x) (fn :: args))
       EField base _ _ => recCostOfExpr env (fuel - 1) name base
       ERecord _ fields _ => sumTerms (map (\f => recCostOfExpr env (fuel - 1) name (secondOf f)) fields)
-      ERecUpdate base fields _ => sumTerm (recCostOfExpr env (fuel - 1) name base) (sumTerms (map (\f => recCostOfExpr env (fuel - 1) name (secondOf f)) fields))
+      ERecUpdate base fields _ => sumTerm (recCostOfExpr env (fuel - 1) name base) $ sumTerms $ map (\f => recCostOfExpr env (fuel - 1) name (secondOf f)) fields
       EVar _ _ => costOfExprFuel env fuel expr
       EInt _ _ => costOfExprFuel env fuel expr
       EStr _ _ => costOfExprFuel env fuel expr
@@ -724,7 +724,7 @@ leafCostOfExpr env fuel name expr =
       EApp fn args _ => sumTerms (map (\x => leafArg env (fuel - 1) name x) (fn :: args))
       EField base _ _ => leafArg env (fuel - 1) name base
       ERecord _ fields _ => sumTerms (map (\f => leafArg env (fuel - 1) name (secondOf f)) fields)
-      ERecUpdate base fields _ => sumTerm (leafArg env (fuel - 1) name base) (sumTerms (map (\f => leafArg env (fuel - 1) name (secondOf f)) fields))
+      ERecUpdate base fields _ => sumTerm (leafArg env (fuel - 1) name base) $ sumTerms $ map (\f => leafArg env (fuel - 1) name (secondOf f)) fields
       EVar _ _ => CtBound one
       EInt _ _ => CtBound one
       EStr _ _ => CtBound one
@@ -906,7 +906,7 @@ splitCasesFuel fuel expr =
   else
     case expr of
       ECase scrut alts _ => append (directSplit scrut alts) (concatMap (splitCasesAlt (fuel - 1)) alts)
-      EIf c t e _ => append (splitCasesFuel (fuel - 1) c) (append (splitCasesFuel (fuel - 1) t) (splitCasesFuel (fuel - 1) e))
+      EIf c t e _ => append (splitCasesFuel (fuel - 1) c) $ append (splitCasesFuel (fuel - 1) t) $ splitCasesFuel (fuel - 1) e
       ELet binds body _ _ => append (concatMap (splitCasesBinding (fuel - 1)) binds) (splitCasesFuel (fuel - 1) body)
       EApp fn args _ => append (splitCasesFuel (fuel - 1) fn) (concatMap (splitCasesFuel (fuel - 1)) args)
       ELam _ body _ => splitCasesFuel (fuel - 1) body
@@ -993,7 +993,7 @@ siteCallWithSplit env splitVars site =
   in case change of
     ChangeUnknown =>
       case splitVarOfSite splitVars site.siteArgs of
-        Just index => Call branch one (ChangeHalfAt index (metricOfIndex index env.anParamMetrics))
+        Just index => Call branch one $ ChangeHalfAt index $ metricOfIndex index env.anParamMetrics
         Nothing => Call branch one change
     _ => Call branch one change
 
@@ -1090,7 +1090,7 @@ solveDef env fuel name =
           leafCost =
             case recClauses of
               [] => CtBound one
-              _ => maxTerm (maxTerms (map (\clause => leafCostOfExpr (clauseSubEnv env name clause) (fuel - 1) name (secondOf clause)) recClauses)) (maxTerms (map (\clause => clauseCost env (fuel - 1) name clause) nonRecClauses))
+              _ => maxTerm (maxTerms (map (\clause => leafCostOfExpr (clauseSubEnv env name clause) (fuel - 1) name (secondOf clause)) recClauses)) $ maxTerms $ map (\clause => clauseCost env (fuel - 1) name clause) nonRecClauses
           baseCost =
             if hasAnyRec then
               recBase
@@ -1151,7 +1151,7 @@ guardIterGo i metrics (pat :: rest) =
   case patName pat of
     Just name =>
       if name == "n" || name == "lt" || name == "len" || name == "count" then
-        Just (Symbol (Param i) (metricOfIndex i metrics))
+        Just $ Symbol (Param i) $ metricOfIndex i metrics
       else
         guardIterGo (i + 1) metrics rest
     Nothing => guardIterGo (i + 1) metrics rest
@@ -1473,7 +1473,7 @@ analyzeDef env name =
     name
     result
     (branchWitness (map (siteCall env2) sites))
-    (List.nubNames (sortBy (\a, b => a <= b) (map Visit.siteCallee sites)))
+    (List.nubNames $ sortBy (\a, b => a <= b) $ map Visit.siteCallee sites)
 
 -- | 内部：全部形参按 `Elem`。
 allElemMetrics : List Pat -> List Metric

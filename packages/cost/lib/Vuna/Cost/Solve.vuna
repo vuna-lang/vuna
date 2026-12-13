@@ -146,7 +146,7 @@ sumBound a b =
   case (normalize a, normalize b) of
     (Top, _) => Top
     (_, Top) => Top
-    (Monos xs, Monos ys) => normalize (Monos (append xs ys))
+    (Monos xs, Monos ys) => normalize $ Monos $ append xs ys
 
 -- | 互斥分支的 max；与和式在渐近类上同一组单项式。
 export maxBound : Bound -> Bound -> Bound
@@ -202,7 +202,7 @@ witnessFuel fuel prefix calls =
       children =>
         case bestChild children of
           Nothing => Just prefix
-          Just group => witnessFuel (fuel - 1) (append prefix [groupIndexOf group]) (dropHeadOf (groupCallsOf group))
+          Just group => witnessFuel (fuel - 1) (append prefix [groupIndexOf group]) $ dropHeadOf $ groupCallsOf group
 
 -- | 内部：按分支路径的第一段分组的调用。
 record ChildGroup where
@@ -286,7 +286,7 @@ bestPathChild fuel groups =
       [] => 0
       g :: rest =>
         let
-          here = maxPathCallFuel (fuel - 1) (dropHeadOf (groupCallsOf g))
+          here = maxPathCallFuel (fuel - 1) $ dropHeadOf $ groupCallsOf g
           best = bestPathChild (fuel - 1) rest
         in if here >= best then here else best
 
@@ -375,7 +375,7 @@ solveWithIter rec iterSym =
 
 -- | 内部：R1 / R2，单链 `a + C(n-k)` ⟹ `n·a`。
 solveChain : Recurrence -> List Call -> Symbol -> SolveResult
-solveChain rec calls iterSym = Solved (mul (atom iterSym) (withCallCost rec.recBase calls))
+solveChain rec calls iterSym = Solved $ mul (atom iterSym) $ withCallCost rec.recBase calls
 
 -- | 内部：R3 / R8。同路径 ≥2 个半分调用且无拆分证据 ⟹ ⊤；否则 `a·log n`。
 solveDivide : Recurrence -> List Call -> Symbol -> SolveResult
@@ -383,13 +383,13 @@ solveDivide rec calls iterSym =
   if maxPathCalls calls >= 2 && not rec.recFlags.flagBalanced then
     GaveUp "balanced-divide"
   else
-    Solved (mul (withCallCost rec.recBase calls) (logBoundAt iterSym))
+    Solved $ mul (withCallCost rec.recBase calls) $ logBoundAt iterSym
 
 -- | 内部：R5 / R6。分割证据成立 ⟹ `n·a`；否则重叠 / 未知 ⟹ ⊤。
 solveTree : Recurrence -> List Call -> Symbol -> SolveResult
 solveTree rec calls iterSym =
   if rec.recFlags.flagDisjoint then
-    Solved (mul (atom iterSym) (withCallCost rec.recBase calls))
+    Solved $ mul (atom iterSym) $ withCallCost rec.recBase calls
   else
     GaveUp "overlap-recursion"
 
@@ -402,7 +402,7 @@ solveAccumulator rec calls iterSym =
       let
         iterBound = atom iterSym
       in if isZeroGrowth growth then
-        Solved (mul iterBound (withCallCost rec.recBase calls))
+        Solved $ mul iterBound $ withCallCost rec.recBase calls
       else
         case growth of
           SzUnknown _ => GaveUp "accumulator-unbounded"
@@ -414,14 +414,14 @@ solveAccumulator rec calls iterSym =
                   g = sizeToBound growth
                   base0 = withCallCost rec.recBase calls
                   baseSub = substituteParam idx (mul iterBound g) base0
-                in if eqUpToConst baseSub base0 then Solved (mul iterBound base0) else Solved (mul iterBound (sumBound baseSub (mul iterBound g)))
+                in if eqUpToConst baseSub base0 then Solved (mul iterBound base0) else Solved $ mul iterBound $ sumBound baseSub $ mul iterBound g
 
 -- | 内部：把 `Param i` 替换成给定界（只支持单单项式，复杂界给 ⊤）。
 substituteParam : Int -> Bound -> Bound -> Bound
 substituteParam i replacement bound =
   case (normalize replacement, normalize bound) of
     (Monos [Mono [SymPower sym e l]], Monos monos) =>
-      normalize (Monos (map (substMono i sym e l) monos))
+      normalize $ Monos $ map (substMono i sym e l) monos
     (Monos [], _) => bound
     _ => Top
 

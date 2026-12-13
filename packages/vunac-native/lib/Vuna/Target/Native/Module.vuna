@@ -403,7 +403,7 @@ valueCls st (IrVar b) = binderCls st Nothing b
 -- 顶层函数 / CAF 的值形态：直接查定义表取声明类型，不再线性扫定义表。
 valueCls st (IrGlobal name) =
   case HashMap.lookup name st.fgDefTbl of
-    Just d => nClsOfKind (Kinds.irKindOfTy st.fgFams (irDefTy d))
+    Just d => nClsOfKind $ Kinds.irKindOfTy st.fgFams $ irDefTy d
     Nothing => NClsMissing
 valueCls st (IrCast from to _) =
   if isScalarCls (clsOfTy st from) && isScalarCls (clsOfTy st to) then NClsScalar else NClsMissing
@@ -4063,7 +4063,7 @@ boolText False = "0"
 
 -- | 按模块切成 `(模块 key, 定义, 形参事实)`；组内保持原顺序，组间按首现顺序。
 groupDefsByModule : List IrDef -> List (List (Int, Int, Int)) -> List (String, List IrDef, List (List (Int, Int, Int)))
-groupDefsByModule defs pfacts = reverse (reverseGroups (groupDefsGo defs pfacts [] 0))
+groupDefsByModule defs pfacts = reverse $ reverseGroups $ groupDefsGo defs pfacts [] 0
 
 -- | 按模块分组的累加器。
 groupDefsGo : List IrDef -> List (List (Int, Int, Int)) -> List (String, List IrDef, List (List (Int, Int, Int))) -> Int -> List (String, List IrDef, List (List (Int, Int, Int)))
@@ -4301,7 +4301,7 @@ recursiveDefNames unit =
 -- | 按标签去重（函数值 wrapper 可能被多个定义分别登记；同标签体相同）。
 --   保留每个标签的**最后一次**出现，输出保持原顺序。
 dedupeFuncs : List NativeFunc -> List NativeFunc
-dedupeFuncs fs = reverse (dedupeFuncsGo (HashMap.fromList []) (reverse fs))
+dedupeFuncs fs = reverse $ dedupeFuncsGo (HashMap.fromList []) $ reverse fs
 
 -- | 按标签去重（保留最后一次出现）。
 dedupeFuncsGo : HashMap String Bool -> List NativeFunc -> List NativeFunc
@@ -4315,7 +4315,7 @@ dedupeFuncsGo seen (f :: rest) =
     f :: dedupeFuncsGo (HashMap.insert label True seen) rest
 
 dedupeClosures : List NativeClosure -> List NativeClosure
-dedupeClosures cs = reverse (dedupeClosuresGo (HashMap.fromList []) (reverse cs))
+dedupeClosures cs = reverse $ dedupeClosuresGo (HashMap.fromList []) $ reverse cs
 
 dedupeClosuresGo : HashMap String Bool -> List NativeClosure -> List NativeClosure
 dedupeClosuresGo _ [] = []
@@ -5465,7 +5465,7 @@ buildWithDump level fullChecks cacheSalt cachedUnits program printResult dump =
                                         start = startFunc printResult kind mainName runMainM (irEntryHandlersOf e) (cafOrderOf mainName cpsOrdered) needs obsSites siteCount
                                         -- 产物只保留 `_start` 与程序代码可达的运行时函数：未用的
                                         -- init_* / env 解析 / 文件 / spawn 等不再进二进制。
-                                        liveFinal = reachFuncLabelsWith facts (append renderSeeds (funcLabelRefs start))
+                                        liveFinal = reachFuncLabelsWith facts $ append renderSeeds $ funcLabelRefs start
                                         keptFuncs =
                                           let
                                             liveSet = HashMap.ofNames liveFinal
@@ -5485,6 +5485,6 @@ buildWithDump level fullChecks cacheSalt cachedUnits program printResult dump =
                                         usesLog = anyMem (map nativeFuncLabelOf keptFuncs) [nativeRtLabel "log_on", nativeRtLabel "log_emit"]
                                         logBssAll = if usesLog then logBss else []
                                         logRodataAll = if usesLog then logRodata else []
-                                      in if drift then NativeRejected (NativeUnsupported "native target: internal: scratch gating drifted") else NativeOk (NativeProgram (append nativeRodata (append logRodataAll (append obsRodataAll obsSiteRodata))) (append nativeBss $ append logBssAll $ append obsBssAll $ append obsSiteBss $ cafBssOf cpsOrdered) statics (append keptFuncs [start]) moduleLits moduleFloats cachedTexts cachedRefs cachedRuntimeLines unitWrites)
+                                      in if drift then NativeRejected (NativeUnsupported "native target: internal: scratch gating drifted") else NativeOk (NativeProgram (append nativeRodata $ append logRodataAll $ append obsRodataAll obsSiteRodata) (append nativeBss $ append logBssAll $ append obsBssAll $ append obsSiteBss $ cafBssOf cpsOrdered) statics (append keptFuncs [start]) moduleLits moduleFloats cachedTexts cachedRefs cachedRuntimeLines unitWrites)
                                 )
                       )

@@ -926,7 +926,7 @@ ownerPackage owner = owner
 caseAffected : Env -> ChangedResult -> Case -> Bool
 caseAffected env cr c =
   let
-    owner = ownerPackage (ownerOf (caseNameOf c))
+    owner = ownerPackage $ ownerOf $ caseNameOf c
     paths = casePaths env c
     testPaths = mapMaybe testChangePath cr.crFiles
   in memName owner cr.crCodeDirs

@@ -193,7 +193,7 @@ recomputeFormatOf parsed =
 
 -- | 内部：读取每个源码模块一次。
 loadSources : String -> List CostEntry -> Eff [FsOp] (List (String, Maybe (List Decl)))
-loadSources base entries = loadSourcesGo base (uniqueSources (map entrySourceOf entries))
+loadSources base entries = loadSourcesGo base $ uniqueSources $ map entrySourceOf entries
 
 -- | 内部：取条目的源码路径。
 entrySourceOf : CostEntry -> String

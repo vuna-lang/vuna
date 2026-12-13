@@ -1199,7 +1199,7 @@ auditModuleElabEff ctx =
             status = if missingNames == [] then " ok" else " error"
             header = ["audit-states ${strFromInt (length states)}/${strFromInt (length names)} missing=${missingText}${status}"]
           lines <- mapEff (auditOne ctx fullPkg states) names
-          pure (OkC (append header lines))
+          pure $ OkC $ append header lines
 
 -- | 用整程序结果构造单模块的接口视图（对拍上下文）。
 auditIfOf : PackageContext -> CheckedPackage -> String -> Maybe ElabUnit
@@ -1417,7 +1417,7 @@ ownerOfName tbl name =
 
 -- | SCC 分组里的所有者（去重）。
 groupOwners : HashMap String String -> IrGroup -> List String
-groupOwners tbl g = uniqueStrings (map (\d => ownerOfName tbl (irDefName d)) (irGroupDefs g))
+groupOwners tbl g = uniqueStrings $ map (\d => ownerOfName tbl (irDefName d)) $ irGroupDefs g
 
 -- | 跨模块 SCC（分组内出现多个 owner）。
 crossGroups : HashMap String String -> List IrGroup -> List IrGroup

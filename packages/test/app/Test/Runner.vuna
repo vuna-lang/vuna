@@ -585,7 +585,7 @@ discoverPackageSpecs opts pkg =
     else
       do
         artifacts <- Discovery.discoverArtifacts "${packageDir pkg}/tests"
-        let selected = filter (\rel => nameAllowed opts.pkgNames "${ownerOf pkg}/${rel}") (filter (\rel => matchesFilter opts.pkgFilters (ownerOf pkg) rel) (moduleRelsOf artifacts))
+        let selected = filter (\rel => nameAllowed opts.pkgNames "${ownerOf pkg}/${rel}") $ filter (\rel => matchesFilter opts.pkgFilters (ownerOf pkg) rel) $ moduleRelsOf artifacts
         specs <- mapEff (specOf opts pkg) (filter (backendOk opts) selected)
         pure (OkC specs)
 
@@ -802,7 +802,7 @@ materializePackage opts pkg specs sidecars =
                   if opts.pkgBundle && length bundleSpecs > 1 then
                     let
                       wrapper = bundleWrapperSource bundleSpecs
-                    in Just (PkgBundle wrapper (bundleCacheKey cache inputs bundleSpecs wrapper))
+                    in Just $ PkgBundle wrapper $ bundleCacheKey cache inputs bundleSpecs wrapper
                   else
                     Nothing
                 moduleCases = if isEmptyList specs then [] else moduleCasesOf cache ctx inputs specs bundle
@@ -1588,7 +1588,7 @@ buildFailureOf cacheDir =
     if exists then
       do
         text <- TEnv.hostReadFile (buildFailurePath cacheDir)
-        pure (Just (trim (fromMaybe "" text)))
+        pure (Just $ trim $ fromMaybe "" text)
     else
       pure Nothing
 
@@ -1790,7 +1790,7 @@ runBundleCase env cache ctx spec wrapperDir wrapper wrapperText cacheDir key =
     _ <- TEnv.hostEnsureDir "${buildDir}/bin"
     _ <- TEnv.hostEnsureDir caseDir
     _ <- TEnv.hostEnsureDir cacheDir
-    mine <- waitForArtifact cacheDir (buildLockFuelFor (buildBudgetOf spec))
+    mine <- waitForArtifact cacheDir $ buildLockFuelFor $ buildBudgetOf spec
     _ <-
       if mine then
         do
@@ -1809,7 +1809,7 @@ runBundleCase env cache ctx spec wrapperDir wrapper wrapperText cacheDir key =
     else
       do
         why <- buildFailureOf cacheDir
-        TEnv.check (TExpect.expectTrue "build" False (fromMaybe "bundle build produced no binary" why))
+        TEnv.check $ TExpect.expectTrue "build" False $ fromMaybe "bundle build produced no binary" why
 
 -- | 内部：模块 case / exec wrapper 的临时源码目录。
 --
@@ -1949,7 +1949,7 @@ pollInner cache resultsPath totalPath markerPath deadline fuel seen =
     do
       text <- TEnv.hostReadFile resultsPath
       total <- readInnerTotal totalPath
-      seen2 <- forwardInnerFrom cache total seen 1 (filter (\l => l /= "") (lines (fromMaybe "" text)))
+      seen2 <- forwardInnerFrom cache total seen 1 $ filter (\l => l /= "") $ lines $ fromMaybe "" text
       ended <- TEnv.hostFileExists markerPath
       now <- TEnv.hostClockNow
       if ended || (deadline > 0 && now >= deadline) then
@@ -1969,7 +1969,7 @@ readInnerTotal path =
     else
       do
         text <- TEnv.hostReadFile path
-        pure (fromMaybe 0 (String.parseInt (trim (fromMaybe "" text))))
+        pure $ fromMaybe 0 $ String.parseInt $ trim $ fromMaybe "" text
 
 -- | 内部：按行号转发未处理过的 inner 行。
 forwardInnerFrom : PkgTestCache -> Int -> Int -> Int -> List String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Int

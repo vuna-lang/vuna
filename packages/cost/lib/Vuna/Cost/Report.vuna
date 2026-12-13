@@ -154,7 +154,7 @@ renderDefCost dc =
 
 -- | 定义报告的多行文本（调用方已排序）。
 export renderDefCosts : List DefCost -> String
-renderDefCosts costs = join "" (map (\dc => renderDefCost dc ++ "\n") (sortDefCosts costs))
+renderDefCosts costs = join "" $ map (\dc => renderDefCost dc ++ "\n") $ sortDefCosts costs
 
 -- | 差分报告的 JSON。
 export checkReportJson : CheckReport -> Json
@@ -239,7 +239,7 @@ analyzeRootsGo fuel (root :: rest) =
       OkC left =>
         case more of
           ErrC e => pure (ErrC e)
-          OkC right => pure (OkC (append left right))
+          OkC right => pure $ OkC $ append left right
 
 -- | 内部：分析一个扫描根。
 analyzeRoot : Member nFs FsOp r => Int -> String -> Eff r (Check (List DefCost))
@@ -261,7 +261,7 @@ analyzeTexts fuel pkg ((path, text) :: rest) =
 -- | 内部：扫描根的包名：`<pkg>/lib` 取 `<pkg>`，否则取目录名。
 pkgOfRoot : String -> String
 pkgOfRoot root =
-  case reverse (filter (\part => part /= "") (String.split "/" root)) of
+  case reverse $ filter (\part => part /= "") $ String.split "/" root of
     last :: parent :: _ => if last == "lib" then parent else last
     [last] => last
     [] => root
@@ -277,7 +277,7 @@ sortDefCosts costs = sortBy (\a, b => defCostKey a <= defCostKey b) costs
 -- | 定义列表的 JSONL；每条一行，按 `module.def` 排序。
 export renderJsonl : List DefCost -> String
 renderJsonl costs =
-  String.join "" (map (\dc => renderJson (defCostJson dc) ++ "\n") (sortDefCosts costs))
+  String.join "" $ map (\dc => renderJson (defCostJson dc) ++ "\n") $ sortDefCosts costs
 
 -- | 单个定义的 JSON。
 export defCostJson : DefCost -> Json
@@ -288,7 +288,7 @@ defCostJson dc =
         ("pkg", JStr dc.defCostPkg),
         ("module", JStr dc.defCostModule),
         ("def", JStr dc.defCostDef),
-        ("vars", JArr (map JStr (varsOf (resultBound dc.defCostTime)))),
+        ("vars", JArr (map JStr $ varsOf $ resultBound dc.defCostTime)),
         ("monos", JObj [("time", boundJson (resultBound dc.defCostTime)), ("alloc", JNull)]),
         ("witness", witnessJson dc.defCostWitness)
       ]
@@ -336,7 +336,7 @@ varsOf : Bound.Bound -> List String
 varsOf bound =
   case Bound.normalize bound of
     Bound.Top => []
-    Bound.Monos monos => List.nubNames (sortBy (\a, b => a <= b) (concatMap monoVars monos))
+    Bound.Monos monos => List.nubNames $ sortBy (\a, b => a <= b) $ concatMap monoVars monos
 
 -- | 内部：一个单项式的变量名。
 monoVars : Bound.Mono -> List String
@@ -423,11 +423,11 @@ powerOfJson _ = Nothing
 originOfTag : String -> Maybe Bound.Origin
 originOfTag tag =
   if startsWith "iter:" tag then
-    Just (Bound.Iter (substring 5 (byteLength tag - 5) tag))
+    Just $ Bound.Iter $ substring 5 (byteLength tag - 5) tag
   else if startsWith "fuel" tag then
-    fmap Bound.Fuel (String.parseInt (substring 4 (byteLength tag - 4) tag))
+    fmap Bound.Fuel $ String.parseInt $ substring 4 (byteLength tag - 4) tag
   else if startsWith "p" tag then
-    fmap Bound.Param (String.parseInt (substring 1 (byteLength tag - 1) tag))
+    fmap Bound.Param $ String.parseInt $ substring 1 (byteLength tag - 1) tag
   else
     Nothing
 

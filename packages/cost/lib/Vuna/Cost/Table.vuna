@@ -244,7 +244,7 @@ assumedEntry : String -> List Formal -> CostTerm -> CostTerm -> Maybe String -> 
 assumedEntry key formals time alloc probe note source assumption =
   entry
     key
-    (SrcMeasured (Evidence "native" "obs" [] (renderAssumption assumption) (Just assumption)))
+    (SrcMeasured $ Evidence "native" "obs" [] (renderAssumption assumption) $ Just assumption)
     formals
     time
     alloc
@@ -278,7 +278,7 @@ sumB a b =
   case (normalize a, normalize b) of
     (Top, _) => Top
     (_, Top) => Top
-    (Monos xs, Monos ys) => normalize (Monos (append xs ys))
+    (Monos xs, Monos ys) => normalize $ Monos $ append xs ys
 
 -- | 内部：按条目笔记命名的量。
 named : String -> Metric -> Bound
@@ -472,7 +472,7 @@ baseEntries =
     assumedEntry
       "Base.Data.String.split"
       [stringFormal 0, stringFormal 1]
-      (CtBound (mul (var 1 Bytes) (var 0 Bytes)))
+      (CtBound $ mul (var 1 Bytes) $ var 0 Bytes)
       (CtBound (var 1 Bytes))
       Nothing
       "分隔符非空：每个文本位置试一次分隔符前缀比较；空分隔符走单独的 O(text) 逐字节路径"
@@ -515,7 +515,7 @@ baseEntries =
     cachedEntry
       "Base.Data.String.contains"
       [stringFormal 0, stringFormal 1]
-      (CtBound (mul (var 1 Bytes) (var 0 Bytes)))
+      (CtBound $ mul (var 1 Bytes) $ var 0 Bytes)
       (CtBound one)
       Nothing
       "逐位置试匹配子串，最坏为文本与子串长度之积"
@@ -539,8 +539,8 @@ baseEntries =
     assumedEntry
       "Base.Data.String.repeat"
       [countFormal 0, stringFormal 1]
-      (CtBound (sumB (named "loops" Units) (mul (var 0 Units) (var 1 Bytes))))
-      (CtBound (sumB (named "loops" Units) (mul (var 0 Units) (var 1 Bytes))))
+      (CtBound $ sumB (named "loops" Units) $ mul (var 0 Units) $ var 1 Bytes)
+      (CtBound $ sumB (named "loops" Units) $ mul (var 0 Units) $ var 1 Bytes)
       Nothing
       "输出 n×|s| 字节；loops = 二进制倍增循环次数 O(log n)，覆盖空串"
       "packages/base/lib/Base/Data/String.vuna"
@@ -890,7 +890,7 @@ baseEntries =
     assumedEntry
       "Base.Container.TreeMap.range"
       [treeMapFormal 2]
-      (CtBound (sumB (logOf 2 Elem) (named "k" Elem)))
+      (CtBound $ sumB (logOf 2 Elem) $ named "k" Elem)
       (CtBound (named "k" Elem))
       Nothing
       "k = 命中条目数；越界子树整棵剪掉"
