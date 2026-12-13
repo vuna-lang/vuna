@@ -26,6 +26,13 @@
 | `cost` | `fast` / `standard` / `slow` | 单条检查的耗时档；profile 预算据此裁剪 |
 | `scope` | `changed` / `area` / `check` / `all` | 选择粒度：只跑改动命中、按 area、单条检查、全量 |
 
+另外两个 tag 只影响选择与预热，不改变检查的执行：
+
+| tag | 取值 | 含义 |
+| --- | --- | --- |
+| `side:*` | `compiler` / `tools` | 改动分区触发：编译器闭包（`closure(vunac)`）的改动只进 `side:compiler`，其余包进 `side:tools`，跨区两侧都进 |
+| `warm:*` | `compiler`（默认）/ `tools` | 执行前需要的预热组：`tools` 额外要产品入口与 cost / lsp / repl |
+
 `cost` 只描述耗时，不描述重要性；重要性由 profile 的选择规则与覆盖不变量保证。
 
 ## profile
@@ -51,12 +58,12 @@ case 用通用字段与 tag 声明轴、依赖与触发条件，执行步骤走 
 
 ```toml
 [case]
-id = "vuna-typecheck"
+name = "vuna-typecheck-compiler"
 cost = "fast"
 weight = 60
-tags = ["kind:static", "always"]
-requires = ["vuna", "exec-path"]
-description = "`vuna check .` 自检"
+tags = ["kind:static", "side:compiler"]
+requires = ["vunac"]
+description = "编译器侧包闭包自检（`vunac check`）"
 
 [input]
 root = "repo"
@@ -68,10 +75,10 @@ exit = 0
 ```
 
 - `requires`：运行前必须就绪的环境能力；nix 环境下缺失直接失败，host 环境记 skip。
-- tag：`always`、`pkg:*`、`kind:*`、`type:*`、`seed` 决定何时进入计划。
+- tag：`always`、`pkg:*`、`kind:*`、`type:*`、`side:*`、`seed` 决定何时进入计划。
   `pkg:<name>` 是 workspace 包名；`kind:*` 是 `test` / `ci` / `docs` / `meta` / `editor` /
   `web` 这类非包代码面，`kind:test` 同时是 kind:test 检查的自身 kind。
-- `shard` / `sample` / `kind:*`：是否可切分、是否作为 `slow` 样本参与 `pr`、检查性质。
+- `shard` / `sample` / `warm:*`：是否可切分、是否作为 `slow` 样本参与 `pr`、执行前预热组。
 
 触发条件写在每条检查自己身上，新增检查时一并声明，不再维护一份与登记表分离的集中计划。
 
@@ -82,11 +89,13 @@ exit = 0
 ```json
 {
   "profile": "pr",
+  "side": "compiler",
+  "warm": "compiler",
   "estimatedSeconds": 540,
   "items": [
     { "id": "vuna-fmt", "cost": "fast", "shard": "", "estimate": 20 },
-    { "id": "vuna-typecheck", "cost": "fast", "shard": "", "estimate": 60 },
-    { "id": "vuna-tests-gate", "cost": "standard", "shard": "0/2", "estimate": 300 },
+    { "id": "vuna-typecheck-compiler", "cost": "fast", "shard": "", "estimate": 60 },
+    { "id": "vuna-tests-core", "cost": "standard", "shard": "0/2", "estimate": 250 },
     { "id": "vuna-tests-e2e", "cost": "slow", "shard": "0/3", "estimate": 300 }
   ],
   "deferred": [
@@ -96,9 +105,25 @@ exit = 0
 ```
 
 - `profile`：生成本计划的 profile。
+- `side`：本次改动落在哪一侧（`compiler` / `tools` / `both`；只有 `--changed` 时非空），供统计。
+- `warm`：执行这些检查需要的预热组（由被选检查的 `warm:*` 派生），CI 用它选
+  `.#prewarm-<warm>` 与 `.#check-<warm>`。
 - `estimatedSeconds`：计划内条目累计耗时估计，受 profile 预算约束。
 - `items[]`：实际要执行的检查；`shard` 为 `i/N` 的条目由执行层带 `VUNA_TEST_SHARD` 执行。
 - `deferred[]`：因预算未进入本次计划、由 `owner` 指定的 profile 承接。
+
+## 分区与预热
+
+- **分区**：`side` 由**改动的包**推出（不是受影响闭包）——包名在 `closure(vunac)` 里算
+  `compiler`，否则算 `tools`；两侧都有是 `both`，无包改动（docs / CI / meta）按 `compiler`。
+  `side:*` 只用于选择检查，不改变包图的传播（`pkg:*` 仍按反向闭包）。
+- **检查集合**：`vuna-typecheck-compiler` 查 `packages/vunac` 的闭包，`vuna-typecheck-tools`
+  查 cli / lsp / repl / cost / dev / gate 的闭包；`vuna-typecheck-all` 只在 merge / nightly
+  跑全仓 `.`。`verify validate` 会断言两个分区检查的根包闭包各自覆盖对应 side。
+- **预热**：`.#prewarm-compiler` = 编译器 + fmt / lint / doc / dev / test / 后端；
+  `.#prewarm-tools` 再加产品入口与 cost / lsp / repl。CI 的 plan job 先算计划，再按
+  `warm` 构建对应预热组；run job 用同一组选 `.#check-<warm>`（native 类检查用
+  `.#check-native-compiler`）。
 
 ## 本地与 CI
 
@@ -111,17 +136,17 @@ CI 仍直接调用 `vuna-gate verify`：plan 与 run 对同一 profile 产出同
 
 | 场景 | 命令 |
 | --- | --- |
-| 本地快循环 | `vuna test --profile edit --host` |
-| 本地提交前 | `vuna test --profile precommit --host` |
-| 本地只看计划 | `vuna test --profile pr --plan` |
+| 本地快循环 | `vuna-test --profile edit --host` |
+| 本地提交前 | `vuna-test --profile precommit --host` |
+| 本地只看计划 | `vuna-test --profile pr --plan` |
 | CI PR 门禁 | `vuna-gate verify run --profile pr --check <ref>` |
 | CI 合并队列 | `vuna-gate verify run --profile merge` |
 | CI 定时全量 | `vuna-gate verify run --profile nightly --check <ref>` |
 
 ```console
-nix develop .#check -c vuna test --profile edit
-nix develop .#check -c vuna test --profile pr --plan --json
-nix develop .#check -c vuna test --profile pr --changed origin/main
+nix develop .#check -c vuna-test --profile edit
+nix develop .#check -c vuna-test --profile pr --plan --json
+nix develop .#check -c vuna-test --profile pr --changed origin/main
 ```
 
 ## 环境边界
