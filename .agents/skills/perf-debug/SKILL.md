@@ -118,9 +118,10 @@ grep '"name":"vuna.def.elab"' _scratch/trace/*.jsonl \                # level 2 
 ```
 
 已知边界：**level 1 只有 2 个 span**（`vuna.elab` / `vuna.codegen.check`），`sum%` 远小于墙钟
-（实测 16.0 s / 21.6 s），看不到 load/parse/iface/split；**level 3 的 CPU 采样当前拿不到
-样本**——`dtp_obs_sample_start` 在生成运行时里完整，但仓库内**没有调用点**，实测
-`vuna.sample.cpu` 为 0 条、`summarize` 打 `samples:cpu (none)`。要看阶段顺序就用
+（实测 16.0 s / 21.6 s），看不到 load/parse/iface/split；level 3 的 CPU 采样只在入口
+设置 `VUNA_OBS_SAMPLE`（`cpu` / `mem` / `both`）时启动。每个 domain 只保留**最后 4096 条**
+样本，样本的 `ts` 是捕获时刻，`summarize` 的 `samples:<kind> kept=… / seen=… window=…`
+给出覆盖范围。要看阶段顺序就用
 `VUNA_LOG=debug`（冷 `check packages/vunac-driver` 修后约 **18.8 万行**，其中逐 def ~1.1 万行 ×1 遍），
 它成本远高于 obs level 1，只适合回答「几遍 / 什么顺序」。判读配方：`log! "debug"` 行带
 `<epoch-us> DEBUG <scope> <text>`，用两行相减得到**无日志开销的净阶段时长**（首行到

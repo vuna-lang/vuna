@@ -8,6 +8,7 @@
 | `bench/run.sh` | **生成程序运行时**（vuna 产物 vs 手写 OCaml）；target = ocaml / native / wasm / both / compare / all；另记每个后端的产物文件数/二进制大小/构建耗时 | `nix run .#vuna-perf` |
 | `bench/artifact.sh` | **三端产物基线**：`.ml` / `.s` / `.wat` 的文件树、字节、行数，最终二进制大小，分段构建时间；按 `minimal` / `hello` / `defs-N` / `mods-N` / `self` 分档 | `nix run .#vuna-artifacts` |
 | `bench/compiler.sh` | **工具链命令**墙钟（单文件 / 整包 check、build、map、fmt，冷/热） | `bash bench/compiler.sh` |
+| `bench/compiler-phases.sh` | 把 `VUNA_NATIVE_GC_LOG` 的 `live` / `mapped` 按 `VUNA_LOG=info` 的阶段边界分桶 | `sh bench/compiler-phases.sh -- <vuna args...>` |
 | `bench/native.sh` | 编译器编到 **native** 后的端到端（`check packages/base` / `--full` 加 compiler / `--growth`） | `bash bench/native.sh`（需 `result-native`） |
 | `bench/native-selfhost.sh` | native 与 OCaml 编译器**逐成员**冷/热 check、比值与 native GC 形状；`--selfhost` 另记整仓 selfhost 总墙钟 | `bash bench/native-selfhost.sh`（需 `result-native` + `result-compiler`） |
 
@@ -267,6 +268,12 @@ compiler 包。基线 `bench/baselines/compiler.json`（机器相关，仅同机
 跨机器/跨输入规模的可比口径是 `checks/compiler-growth.sh`（合成 500/1000/2000/4000 同形
 定义，相邻档墙钟比 ≤2.3；进 `checks` 门禁）。用法与读数见
 [compiler-benchmarks.md](../docs/reference/compiler-benchmarks.md)。
+
+`bench/compiler-phases.sh` 用同一份命令把堆读数归到阶段：同时打开 `VUNA_LOG=info` 与
+`VUNA_NATIVE_GC_LOG`，按阶段行的时间戳给 `gc n=` 行分桶，打印每个阶段结束时的
+`live(full)` / `mapped` 与阶段内的分配量 / 累计 GC 时间。它要求被执行的二进制自身带
+新运行时（seed 轮换后的 `vunac` 或 `vunac-native`），拿旧种子编译的产品二进制只会得到
+最后一列。
 
 `bench/native-selfhost.sh` 用同一份源码分别跑 native 与 OCaml 编译器的逐成员
 `check --lib --app`：每个成员独立空 `VUNA_PKG_STATE`，冷 = 第一次、热 = 同 store 第二次，

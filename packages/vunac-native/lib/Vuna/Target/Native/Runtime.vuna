@@ -730,7 +730,11 @@ eraseFn : NativeFunc
 eraseFn = rtFunc "prim_erase" 0 [IMov (OpReg Rax) (OpReg Rdi)]
 
 effExitFn : NativeFunc
-effExitFn = rtFunc "prim_eff_exit" 0 [IMov (OpReg Rax) (OpImm (sysNr "exit_group")), ISyscall, IRet]
+effExitFn =
+  rtFunc
+    "prim_eff_exit"
+    0
+    [IPush Rdi, ICall (nativeRtLabel "gc_probe_end"), IPop Rdi, IMov (OpReg Rax) (OpImm (sysNr "exit_group")), ISyscall, IRet]
 
 -- ---------------------------------------------------------------
 -- 数组（不可变、copy-on-write）
@@ -1849,7 +1853,11 @@ waitPidFn =
 
 -- | `rdi` = 退出码：真实退出进程（不返回）。
 exitWithFn : NativeFunc
-exitWithFn = rtFunc "exit_with" 0 [IMov (OpReg Rax) (OpImm (sysNr "exit_group")), ISyscall]
+exitWithFn =
+  rtFunc
+    "exit_with"
+    0
+    [IPush Rdi, ICall (nativeRtLabel "gc_probe_end"), IPop Rdi, IMov (OpReg Rax) (OpImm (sysNr "exit_group")), ISyscall]
 
 -- ---------------------------------------------------------------
 -- 宿主层：交互式子进程（管道 / pty）

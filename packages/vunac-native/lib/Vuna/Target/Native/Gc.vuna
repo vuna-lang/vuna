@@ -357,6 +357,10 @@ gcTimeLabel = "rt_gc_time"
 gcTsLabel : String
 gcTsLabel = "rt_gc_ts"
 
+-- | 诊断行时间戳的 `clock_gettime(CLOCK_REALTIME)` 暂存（与 `VUNA_LOG` 行同一口径）。
+gcRealTsLabel : String
+gcRealTsLabel = "rt_gc_real_ts"
+
 -- | 帧遍历：当前帧 rbp 与保守区下界。
 gcFrameLabel : String
 gcFrameLabel = "rt_gc_frame"
@@ -561,6 +565,7 @@ nativeGcBss =
     NativeBss gcMarkModeLabel 8 8,
     NativeBss gcWaitUsLabel 8 8,
     NativeBss gcWaitTsLabel 16 8,
+    NativeBss gcRealTsLabel 16 8,
     NativeBss gcParLabel 8 8,
     NativeBss gcCheckLabel 8 8,
     NativeBss gcBadHeadLabel 56 8,
@@ -792,9 +797,10 @@ gcMarkSliceFn =
 
 -- ---------------------------------------------------------------
 -- 诊断行 → stderr（`VUNA_NATIVE_GC_LOG`）：
---   `gc n=<次数> live=<字节> alloc=<自上次 GC 的分配字节> cards=<脏卡片数>
+--   `<epoch-us> gc n=<次数> live=<字节> alloc=<自上次 GC 的分配字节> cards=<脏卡片数>
 --    gen=<minor|full> span=<本次扫的栈字节> segs=<段数> mapped=<段区总字节>
 --    objs=<live 对象数> gcus=<累计回收微秒>`
+-- 时间戳与 `VUNA_LOG` 的阶段行同一时钟（`CLOCK_REALTIME`），两路可按时间对齐。
 -- ---------------------------------------------------------------
 -- | `rdi` = 目的、`rsi` = NUL 结尾源 → `rax` = 新的目的端。
 gcAppendFn : NativeFunc
@@ -810,6 +816,29 @@ gcNowUsFn =
   rtRawFunc
     "gc_now_us"
     [IMov (OpReg Rdi) (OpImm 1), ILea Rsi gcTsLabel, IMov (OpReg Rax) (OpImm (sysNr "clock_gettime")), ISyscall, IMov (OpReg R10) (OpReg Rsi), IMov (OpReg Rax) (OpMem R10 0), IBinReg "imul" Rax (OpImm 1000000), IMov (OpReg R11) (OpReg Rax), IMov (OpReg Rax) (OpMem R10 8), IBinReg "xor" Rdx (OpReg Rdx), IMov (OpReg R10) (OpImm 1000), IDivUnsigned R10, IBinReg "add" Rax (OpReg R11), IRet]
+
+-- | `clock_gettime(CLOCK_REALTIME)` 的微秒读数（`rax`）。诊断行的时间戳用它，
+--   与 `VUNA_LOG` 的阶段行同一时钟，能在同一 stderr 流里按时间对齐。
+gcNowRealUsFn : NativeFunc
+gcNowRealUsFn =
+  rtRawFunc
+    "gc_now_real_us"
+    [IBinReg "xor" Rdi (OpReg Rdi), ILea Rsi gcRealTsLabel, IMov (OpReg Rax) (OpImm (sysNr "clock_gettime")), ISyscall, IMov (OpReg R10) (OpReg Rsi), IMov (OpReg Rax) (OpMem R10 0), IBinReg "imul" Rax (OpImm 1000000), IMov (OpReg R11) (OpReg Rax), IMov (OpReg Rax) (OpMem R10 8), IBinReg "xor" Rdx (OpReg Rdx), IMov (OpReg R10) (OpImm 1000), IDivUnsigned R10, IBinReg "add" Rax (OpReg R11), IRet]
+
+-- | 诊断行开头的 `<epoch-us> `；结果游标在 `r10`。
+gcStampInstrs : List Instr
+gcStampInstrs =
+  [
+    ICall (nativeRtLabel "gc_now_real_us"),
+    IMov (OpReg Rdi) (OpReg Rax),
+    ILea Rsi gcBufLabel,
+    ICall (nativeRtLabel "u64_to_dec"),
+    IMov (OpReg R10) (OpReg Rax),
+    IMov (OpReg Rdi) (OpReg R10),
+    ILea Rsi (nativeDataLabel "gc_space"),
+    ICall (nativeRtLabel "gc_append"),
+    IMov (OpReg R10) (OpReg Rax)
+  ]
 
 -- 累计回收耗时：t1 - t0 加进 `rt_gc_time`；堆形状（段数 / 已映射字节 / live 对象数）
 -- 按块头线性走，只在诊断打开时付。
@@ -845,7 +874,7 @@ gcLogFn : NativeFunc
 gcLogFn =
   rtRawFunc
     "gc_log"
-    (append [IMov (OpReg Rax) (OpRip gcLogLabel), ITest Rax Rax, IJcc "jz" ".Lgc_log_done", ICall (nativeRtLabel "gc_now_us"), IMov (OpReg R10) (OpRip gcT0Label), IBinReg "sub" Rax (OpReg R10), IMov (OpReg R10) (OpRip gcTimeLabel), IBinReg "add" R10 (OpReg Rax), IMov (OpRip gcTimeLabel) (OpReg R10), IMov (OpReg R10) (OpRip nativeSegsLabel), IBinReg "xor" R8 (OpReg R8), IBinReg "xor" R9 (OpReg R9), ILabel ".Lgc_log_seg", ITest R10 R10, IJcc "jz" ".Lgc_log_seg_done", IMov (OpReg Rcx) (OpMem R10 8), IMov (OpReg Rsi) (OpReg R10), IBinReg "add" Rsi (OpImm nativeSegHeaderBytes), IBinReg "sub" Rcx (OpReg Rsi), IBinReg "add" R9 (OpReg Rcx), IBinReg "add" R8 (OpImm 1), IMov (OpReg R10) (OpMem R10 0), IJmp ".Lgc_log_seg", ILabel ".Lgc_log_seg_done", IMov (OpRip gcSegsLabel) (OpReg R8), IMov (OpRip gcMappedLabel) (OpReg R9), ILea Rsi (nativeDataLabel "gc_n"), ILea Rdi gcBufLabel, ICall (nativeRtLabel "gc_append"), IMov (OpReg R10) (OpReg Rax), IMov (OpReg Rdi) (OpRip gcCountLabel), IMov (OpReg Rsi) (OpReg R10), ICall (nativeRtLabel "u64_to_dec"), IMov (OpReg R10) (OpReg Rax), ILea Rdi gcBufLabel, IMov (OpReg Rdi) (OpReg R10), ILea Rsi (nativeDataLabel "gc_live"), ICall (nativeRtLabel "gc_append"), IMov (OpReg R10) (OpReg Rax), IMov (OpReg Rdi) (OpRip gcLiveLabel), IMov (OpReg Rsi) (OpReg R10), ICall (nativeRtLabel "u64_to_dec"), IMov (OpReg R10) (OpReg Rax), ILea Rdi gcBufLabel, IMov (OpReg Rdi) (OpReg R10), ILea Rsi (nativeDataLabel "gc_alloc"), ICall (nativeRtLabel "gc_append"), IMov (OpReg R10) (OpReg Rax), IMov (OpReg Rdi) (OpRip gcSinceLabel), IMov (OpReg Rsi) (OpReg R10), ICall (nativeRtLabel "u64_to_dec"), IMov (OpReg R10) (OpReg Rax), ILea Rdi gcBufLabel, IMov (OpReg Rdi) (OpReg R10), ILea Rsi (nativeDataLabel "gc_cards"), ICall (nativeRtLabel "gc_append"), IMov (OpReg R10) (OpReg Rax), IMov (OpReg Rdi) (OpRip gcCardsLabel), IMov (OpReg Rsi) (OpReg R10), ICall (nativeRtLabel "u64_to_dec"), IMov (OpReg R10) (OpReg Rax), IMov (OpReg Rax) (OpRip gcMinorLabel), ITest Rax Rax, IJcc "jz" ".Lgc_log_gen_full", ILea Rsi (nativeDataLabel "gc_gen_minor"), IJmp ".Lgc_log_gen", ILabel ".Lgc_log_gen_full", ILea Rsi (nativeDataLabel "gc_gen_full"), ILabel ".Lgc_log_gen", IMov (OpReg Rdi) (OpReg R10), ICall (nativeRtLabel "gc_append"), IMov (OpReg R10) (OpReg Rax), ILea Rsi (nativeDataLabel "gc_span"), IMov (OpReg Rdi) (OpReg R10), ICall (nativeRtLabel "gc_append"), IMov (OpReg R10) (OpReg Rax), IMov (OpReg Rdi) (OpRip gcSpanLabel), IMov (OpReg Rsi) (OpReg R10), ICall (nativeRtLabel "u64_to_dec"), IMov (OpReg R10) (OpReg Rax), ILea Rsi (nativeDataLabel "gc_segs"), IMov (OpReg Rdi) (OpReg R10), ICall (nativeRtLabel "gc_append"), IMov (OpReg R10) (OpReg Rax), IMov (OpReg Rdi) (OpRip gcSegsLabel), IMov (OpReg Rsi) (OpReg R10), ICall (nativeRtLabel "u64_to_dec"), IMov (OpReg R10) (OpReg Rax), ILea Rsi (nativeDataLabel "gc_mapped"), IMov (OpReg Rdi) (OpReg R10), ICall (nativeRtLabel "gc_append"), IMov (OpReg R10) (OpReg Rax), IMov (OpReg Rdi) (OpRip gcMappedLabel), IMov (OpReg Rsi) (OpReg R10), ICall (nativeRtLabel "u64_to_dec"), IMov (OpReg R10) (OpReg Rax), ILea Rsi (nativeDataLabel "gc_objs"), IMov (OpReg Rdi) (OpReg R10), ICall (nativeRtLabel "gc_append"), IMov (OpReg R10) (OpReg Rax), IMov (OpReg Rdi) (OpRip gcObjsLabel), IMov (OpReg Rsi) (OpReg R10), ICall (nativeRtLabel "u64_to_dec"), IMov (OpReg R10) (OpReg Rax), ILea Rsi (nativeDataLabel "gc_gcus"), IMov (OpReg Rdi) (OpReg R10), ICall (nativeRtLabel "gc_append"), IMov (OpReg R10) (OpReg Rax), IMov (OpReg Rdi) (OpRip gcTimeLabel), IMov (OpReg Rsi) (OpReg R10), ICall (nativeRtLabel "u64_to_dec"), IMov (OpReg R10) (OpReg Rax)] $ append [ILea Rsi (nativeDataLabel "gc_workers_kv"), IMov (OpReg Rdi) (OpReg R10), ICall (nativeRtLabel "gc_append"), IMov (OpReg R10) (OpReg Rax), IMov (OpReg Rdi) (OpRip gcWorkerCountLabel), IMov (OpReg Rsi) (OpReg R10), ICall (nativeRtLabel "u64_to_dec"), IMov (OpReg R10) (OpReg Rax)] $ append (gcModeField "sweep" gcSweepModeLabel gcSweepModeCode gcSweepModeTag gcSweepModeDataLabel) $ append (gcModeField "mark" gcMarkModeLabel gcMarkModeCode gcMarkModeTag gcMarkModeDataLabel) [ILea Rsi (nativeDataLabel "gc_nl"), IMov (OpReg Rdi) (OpReg R10), ICall (nativeRtLabel "gc_append"), IMov (OpReg R10) (OpReg Rax), ILea Rdx gcBufLabel, IBinReg "sub" R10 (OpReg Rdx), IMov (OpReg Rdx) (OpReg R10), ILea Rsi gcBufLabel, IMov (OpReg Rdi) (OpImm 2), IMov (OpReg Rax) (OpImm 1), ISyscall, ILabel ".Lgc_log_done", IRet])
+    (append [IMov (OpReg Rax) (OpRip gcLogLabel), ITest Rax Rax, IJcc "jz" ".Lgc_log_done", ICall (nativeRtLabel "gc_now_us"), IMov (OpReg R10) (OpRip gcT0Label), IBinReg "sub" Rax (OpReg R10), IMov (OpReg R10) (OpRip gcTimeLabel), IBinReg "add" R10 (OpReg Rax), IMov (OpRip gcTimeLabel) (OpReg R10), IMov (OpReg R10) (OpRip nativeSegsLabel), IBinReg "xor" R8 (OpReg R8), IBinReg "xor" R9 (OpReg R9), ILabel ".Lgc_log_seg", ITest R10 R10, IJcc "jz" ".Lgc_log_seg_done", IMov (OpReg Rcx) (OpMem R10 8), IMov (OpReg Rsi) (OpReg R10), IBinReg "add" Rsi (OpImm nativeSegHeaderBytes), IBinReg "sub" Rcx (OpReg Rsi), IBinReg "add" R9 (OpReg Rcx), IBinReg "add" R8 (OpImm 1), IMov (OpReg R10) (OpMem R10 0), IJmp ".Lgc_log_seg", ILabel ".Lgc_log_seg_done", IMov (OpRip gcSegsLabel) (OpReg R8), IMov (OpRip gcMappedLabel) (OpReg R9), ICall (nativeRtLabel "gc_now_real_us"), IMov (OpReg Rdi) (OpReg Rax), ILea Rsi gcBufLabel, ICall (nativeRtLabel "u64_to_dec"), IMov (OpReg R10) (OpReg Rax), IMov (OpReg Rdi) (OpReg R10), ILea Rsi (nativeDataLabel "gc_space"), ICall (nativeRtLabel "gc_append"), IMov (OpReg R10) (OpReg Rax), ILea Rsi (nativeDataLabel "gc_n"), IMov (OpReg Rdi) (OpReg R10), ICall (nativeRtLabel "gc_append"), IMov (OpReg R10) (OpReg Rax), IMov (OpReg Rdi) (OpRip gcCountLabel), IMov (OpReg Rsi) (OpReg R10), ICall (nativeRtLabel "u64_to_dec"), IMov (OpReg R10) (OpReg Rax), ILea Rdi gcBufLabel, IMov (OpReg Rdi) (OpReg R10), ILea Rsi (nativeDataLabel "gc_live"), ICall (nativeRtLabel "gc_append"), IMov (OpReg R10) (OpReg Rax), IMov (OpReg Rdi) (OpRip gcLiveLabel), IMov (OpReg Rsi) (OpReg R10), ICall (nativeRtLabel "u64_to_dec"), IMov (OpReg R10) (OpReg Rax), ILea Rdi gcBufLabel, IMov (OpReg Rdi) (OpReg R10), ILea Rsi (nativeDataLabel "gc_alloc"), ICall (nativeRtLabel "gc_append"), IMov (OpReg R10) (OpReg Rax), IMov (OpReg Rdi) (OpRip gcSinceLabel), IMov (OpReg Rsi) (OpReg R10), ICall (nativeRtLabel "u64_to_dec"), IMov (OpReg R10) (OpReg Rax), ILea Rdi gcBufLabel, IMov (OpReg Rdi) (OpReg R10), ILea Rsi (nativeDataLabel "gc_cards"), ICall (nativeRtLabel "gc_append"), IMov (OpReg R10) (OpReg Rax), IMov (OpReg Rdi) (OpRip gcCardsLabel), IMov (OpReg Rsi) (OpReg R10), ICall (nativeRtLabel "u64_to_dec"), IMov (OpReg R10) (OpReg Rax), IMov (OpReg Rax) (OpRip gcMinorLabel), ITest Rax Rax, IJcc "jz" ".Lgc_log_gen_full", ILea Rsi (nativeDataLabel "gc_gen_minor"), IJmp ".Lgc_log_gen", ILabel ".Lgc_log_gen_full", ILea Rsi (nativeDataLabel "gc_gen_full"), ILabel ".Lgc_log_gen", IMov (OpReg Rdi) (OpReg R10), ICall (nativeRtLabel "gc_append"), IMov (OpReg R10) (OpReg Rax), ILea Rsi (nativeDataLabel "gc_span"), IMov (OpReg Rdi) (OpReg R10), ICall (nativeRtLabel "gc_append"), IMov (OpReg R10) (OpReg Rax), IMov (OpReg Rdi) (OpRip gcSpanLabel), IMov (OpReg Rsi) (OpReg R10), ICall (nativeRtLabel "u64_to_dec"), IMov (OpReg R10) (OpReg Rax), ILea Rsi (nativeDataLabel "gc_segs"), IMov (OpReg Rdi) (OpReg R10), ICall (nativeRtLabel "gc_append"), IMov (OpReg R10) (OpReg Rax), IMov (OpReg Rdi) (OpRip gcSegsLabel), IMov (OpReg Rsi) (OpReg R10), ICall (nativeRtLabel "u64_to_dec"), IMov (OpReg R10) (OpReg Rax), ILea Rsi (nativeDataLabel "gc_mapped"), IMov (OpReg Rdi) (OpReg R10), ICall (nativeRtLabel "gc_append"), IMov (OpReg R10) (OpReg Rax), IMov (OpReg Rdi) (OpRip gcMappedLabel), IMov (OpReg Rsi) (OpReg R10), ICall (nativeRtLabel "u64_to_dec"), IMov (OpReg R10) (OpReg Rax), ILea Rsi (nativeDataLabel "gc_objs"), IMov (OpReg Rdi) (OpReg R10), ICall (nativeRtLabel "gc_append"), IMov (OpReg R10) (OpReg Rax), IMov (OpReg Rdi) (OpRip gcObjsLabel), IMov (OpReg Rsi) (OpReg R10), ICall (nativeRtLabel "u64_to_dec"), IMov (OpReg R10) (OpReg Rax), ILea Rsi (nativeDataLabel "gc_gcus"), IMov (OpReg Rdi) (OpReg R10), ICall (nativeRtLabel "gc_append"), IMov (OpReg R10) (OpReg Rax), IMov (OpReg Rdi) (OpRip gcTimeLabel), IMov (OpReg Rsi) (OpReg R10), ICall (nativeRtLabel "u64_to_dec"), IMov (OpReg R10) (OpReg Rax)] $ append [ILea Rsi (nativeDataLabel "gc_workers_kv"), IMov (OpReg Rdi) (OpReg R10), ICall (nativeRtLabel "gc_append"), IMov (OpReg R10) (OpReg Rax), IMov (OpReg Rdi) (OpRip gcWorkerCountLabel), IMov (OpReg Rsi) (OpReg R10), ICall (nativeRtLabel "u64_to_dec"), IMov (OpReg R10) (OpReg Rax)] $ append (gcModeField "sweep" gcSweepModeLabel gcSweepModeCode gcSweepModeTag gcSweepModeDataLabel) $ append (gcModeField "mark" gcMarkModeLabel gcMarkModeCode gcMarkModeTag gcMarkModeDataLabel) [ILea Rsi (nativeDataLabel "gc_nl"), IMov (OpReg Rdi) (OpReg R10), ICall (nativeRtLabel "gc_append"), IMov (OpReg R10) (OpReg Rax), ILea Rdx gcBufLabel, IBinReg "sub" R10 (OpReg Rdx), IMov (OpReg Rdx) (OpReg R10), ILea Rsi gcBufLabel, IMov (OpReg Rdi) (OpImm 2), IMov (OpReg Rax) (OpImm 1), ISyscall, ILabel ".Lgc_log_done", IRet])
 
 -- ---------------------------------------------------------------
 -- 一次完整回收
@@ -909,7 +938,7 @@ gcProbeFn tag prefix =
     doneL = ".Lgc_probe_" ++ tag ++ "_done"
   in rtRawFunc
     ("gc_probe_" ++ tag)
-    [IMov (OpReg Rax) (OpRip gcLogLabel), ITest Rax Rax, IJcc "jz" doneL, ILea Rsi (nativeDataLabel prefix), ILea Rdi gcBufLabel, ICall (nativeRtLabel "gc_append"), IMov (OpReg R10) (OpReg Rax), ILea Rsi (nativeDataLabel "gc_total"), IMov (OpReg Rdi) (OpReg R10), ICall (nativeRtLabel "gc_append"), IMov (OpReg R10) (OpReg Rax), IMov (OpReg Rdi) (OpRip gcTotalLabel), IMov (OpReg Rsi) (OpReg R10), ICall (nativeRtLabel "u64_to_dec"), IMov (OpReg R10) (OpReg Rax), ILea Rsi (nativeDataLabel "gc_count"), IMov (OpReg Rdi) (OpReg R10), ICall (nativeRtLabel "gc_append"), IMov (OpReg R10) (OpReg Rax), IMov (OpReg Rdi) (OpRip gcCountLabel), IMov (OpReg Rsi) (OpReg R10), ICall (nativeRtLabel "u64_to_dec"), IMov (OpReg R10) (OpReg Rax), ILea Rsi (nativeDataLabel "gc_gcus"), IMov (OpReg Rdi) (OpReg R10), ICall (nativeRtLabel "gc_append"), IMov (OpReg R10) (OpReg Rax), IMov (OpReg Rdi) (OpRip gcTimeLabel), IMov (OpReg Rsi) (OpReg R10), ICall (nativeRtLabel "u64_to_dec"), IMov (OpReg R10) (OpReg Rax), ILea Rsi (nativeDataLabel "gc_nl"), IMov (OpReg Rdi) (OpReg R10), ICall (nativeRtLabel "gc_append"), IMov (OpReg R10) (OpReg Rax), ILea Rdx gcBufLabel, IBinReg "sub" R10 (OpReg Rdx), IMov (OpReg Rdx) (OpReg R10), ILea Rsi gcBufLabel, IMov (OpReg Rdi) (OpImm 2), IMov (OpReg Rax) (OpImm 1), ISyscall, ILabel doneL, IRet]
+    (append (append [IMov (OpReg Rax) (OpRip gcLogLabel), ITest Rax Rax, IJcc "jz" doneL] gcStampInstrs) $ [IMov (OpReg Rdi) (OpReg R10), ILea Rsi (nativeDataLabel prefix), ICall (nativeRtLabel "gc_append"), IMov (OpReg R10) (OpReg Rax), ILea Rsi (nativeDataLabel "gc_total"), IMov (OpReg Rdi) (OpReg R10), ICall (nativeRtLabel "gc_append"), IMov (OpReg R10) (OpReg Rax), IMov (OpReg Rdi) (OpRip gcTotalLabel), IMov (OpReg Rsi) (OpReg R10), ICall (nativeRtLabel "u64_to_dec"), IMov (OpReg R10) (OpReg Rax), ILea Rsi (nativeDataLabel "gc_count"), IMov (OpReg Rdi) (OpReg R10), ICall (nativeRtLabel "gc_append"), IMov (OpReg R10) (OpReg Rax), IMov (OpReg Rdi) (OpRip gcCountLabel), IMov (OpReg Rsi) (OpReg R10), ICall (nativeRtLabel "u64_to_dec"), IMov (OpReg R10) (OpReg Rax), ILea Rsi (nativeDataLabel "gc_gcus"), IMov (OpReg Rdi) (OpReg R10), ICall (nativeRtLabel "gc_append"), IMov (OpReg R10) (OpReg Rax), IMov (OpReg Rdi) (OpRip gcTimeLabel), IMov (OpReg Rsi) (OpReg R10), ICall (nativeRtLabel "u64_to_dec"), IMov (OpReg R10) (OpReg Rax), ILea Rsi (nativeDataLabel "gc_nl"), IMov (OpReg Rdi) (OpReg R10), ICall (nativeRtLabel "gc_append"), IMov (OpReg R10) (OpReg Rax), ILea Rdx gcBufLabel, IBinReg "sub" R10 (OpReg Rdx), IMov (OpReg Rdx) (OpReg R10), ILea Rsi gcBufLabel, IMov (OpReg Rdi) (OpImm 2), IMov (OpReg Rax) (OpImm 1), ISyscall, ILabel doneL, IRet])
 
 gcProbeStartFn : NativeFunc
 gcProbeStartFn = gcProbeFn "start" "gc_start"
@@ -1328,6 +1357,7 @@ nativeGcFuncs =
     segIndexInitFn,
     gcGrowMarkFn,
     gcNowUsFn,
+    gcNowRealUsFn,
     gcLogFn,
     gcProbeStartFn,
     gcProbeEndFn,

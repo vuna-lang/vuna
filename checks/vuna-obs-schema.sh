@@ -12,9 +12,11 @@
 #   5. check 的 trace 不含 `vuna.codegen.lower` / `.unit` / `.entry`（gh#80：check
 #      不 lowering、不装配 IR，这三段只属于 build / `dev ir`）；
 #   6. native CPU / 内存采样与进程读数：`--target native` 的小应用在 `VUNA_OBS=1` 下产出
-#      带多帧栈的 `vuna.sample.cpu` / `vuna.sample.mem`、对应计数器、`heap.words` /
-#      `alloc.words` / RSS / 峰值 RSS；`VUNA_OBS_MAX_BYTES` 会把 trace 截断；
-#      关闭时不写 trace。
+#      带多帧栈的 `vuna.sample.cpu` / `vuna.sample.mem`、对应计数器、采样覆盖标记
+#      `vuna.mark.obs.sample.window.*`、`heap.words` / `alloc.words` / RSS / 峰值 RSS；
+#      `VUNA_OBS_MAX_BYTES` 会把 trace 截断；关闭时不写 trace。
+#   7. GC 诊断行：`VUNA_NATIVE_GC_LOG=1` 的每行带 epoch 微秒前缀；`selfExit` 退出路径也写
+#      `gcend`（累计 total / n / gcus）。
 #
 # 由 vuna-dev checks 调用：cwd 是已暂存的工作树，$1 是输出目录，
 # $VUNAC 由 Nix 注入。
@@ -186,6 +188,18 @@ grep -q '"name":"vuna.sample.mem","args":{"stack":\["0x[0-9a-f]*","0x' "$strace"
   || fail "native memory sample has no unwound stack (expected >=2 frames)"
 grep -q '"name":"vuna.counter.sample.cpu"' "$strace" || fail "native trace has no CPU sample counter"
 grep -q '"name":"vuna.counter.sample.mem"' "$strace" || fail "native trace has no memory sample counter"
+# 采样环只保留最后 4096 条，覆盖范围由 window 标记说明（seen / kept / first / last）。
+grep -q '"name":"vuna.mark.obs.sample.window.cpu","cat":"vuna.mark","args":{"seen":' "$strace" \
+  || fail "native trace has no CPU sample window mark"
+grep -q '"name":"vuna.mark.obs.sample.window.mem","cat":"vuna.mark","args":{"seen":' "$strace" \
+  || fail "native trace has no memory sample window mark"
+for kind in cpu mem; do
+  kept=$(grep -c "\"name\":\"vuna.sample.$kind\"" "$strace")
+  seen=$(grep "\"name\":\"vuna.counter.sample.$kind\"" "$strace" | sed -n 's/.*"value":\([0-9][0-9]*\).*/\1/p' | tail -1)
+  [ -n "$seen" ] || fail "native $kind sample counter has no integer value"
+  [ "$kept" -le 4096 ] || fail "native $kind sample ring kept $kept > 4096"
+  [ "$seen" -ge "$kept" ] || fail "native $kind sample counter ($seen) < kept ($kept)"
+done
 for counter in vuna.counter.heap.words vuna.counter.alloc.words \
   vuna.counter.mem.rss_bytes vuna.counter.mem.peak_rss_bytes; do
   grep -q "\"name\":\"$counter\"" "$strace" || fail "native trace has no $counter"
@@ -209,5 +223,36 @@ csize=$(wc -c <"$ctrace" | tr -d ' ')
   cat "$OUT/validate-cap.out" >&2
   fail "vuna-dev obs validate rejected the capped native trace"
 }
+
+# ---------------------------------------------------------------- 8) GC 诊断行
+# `selfExit` 直接走退出原语，普通返回路径的 probe 不会再执行；`gcend` 必须由退出原语写出。
+gcpkg="$OUT/gc-exit-app"
+mkdir -p "$gcpkg/app"
+printf '[package]\nname = "gc-exit"\n\n[dependencies]\nvuna-base = "%s"\n' "$PWD/packages/base" >"$gcpkg/vuna.toml"
+cat >"$gcpkg/app/Main.vuna" <<'VEOF'
+import Base
+import Base.Effect.Process
+
+grow : Int -> Int -> Int
+grow n acc =
+  if n <= 0 then acc
+  else grow (n - 1) (acc + length [n, acc, n + acc])
+
+main : Eff [ProcessOp] Int
+main = do
+  let x = grow 200000 0
+  _ <- selfExit (if x > 0 then 0 else 1)
+  pure 0
+VEOF
+"$VUNAC" pack --target native --out "$OUT/gc-exit-out" "$gcpkg" >"$OUT/gc-exit-build.out" 2>&1 || {
+  cat "$OUT/gc-exit-build.out" >&2
+  fail "GC exit probe app build failed"
+}
+VUNA_NATIVE_GC_LOG=1 "$OUT/gc-exit-out/bin/gc-exit" >/dev/null 2>"$OUT/gc-exit.log" || {
+  fail "GC exit probe app run failed"
+}
+grep -Eq '^[0-9]+ gcstart total=' "$OUT/gc-exit.log" || fail "GC log has no timestamped gcstart"
+grep -Eq '^[0-9]+ gc n=' "$OUT/gc-exit.log" || fail "GC log has no timestamped gc line"
+grep -Eq '^[0-9]+ gcend total=' "$OUT/gc-exit.log" || fail "selfExit did not write gcend"
 
 echo "vuna-obs-schema: ok (traces in $OUT/traces)"

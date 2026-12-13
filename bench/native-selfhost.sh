@@ -133,11 +133,11 @@ run_check() { # bin mode pkg store log
 
 gc_json() { # log
   local log=$1
-  if ! grep -q '^gc ' "$log"; then
+  if ! grep -q ' gc n=' "$log"; then
     printf 'null'
     return 0
   fi
-  grep '^gc ' "$log" | awk '
+  grep ' gc n=' "$log" | awk '
     {
       seen = 1
       for (i = 1; i <= NF; i++) {

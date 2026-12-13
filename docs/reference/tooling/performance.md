@@ -161,8 +161,9 @@ bash bench/compiler.sh --check          # 动 Core / elab / 名字求解时
 [ir.md](../compiler/ir.md) 与 [effects.md](../language/effects.md)。
 
 `vunac-growth` 的堆读数不需要额外工具：编译器自己就是 native 产物，`VUNA_NATIVE_GC_LOG=1`
-会往 stderr 打 `gc n=… live=… alloc=… gen=… mapped=… segs=…`（字段语义见
-[native-runtime.md](../backends/native-runtime.md)「资源限制」）。口径有三条：
+会往 stderr 打 `<epoch-us> gc n=… live=… alloc=… gen=… mapped=… segs=…`（时间戳与
+`VUNA_LOG` 阶段行同一时钟；字段语义见 [native-runtime.md](../backends/native-runtime.md)
+「资源限制」）。口径有三条：
 
 - `mapped` 是**已映射堆字节**的高水位。段只增不减，所以它是进程峰值堆足迹的上界
   （RSS = 已触碰栈页 + 已触碰堆页 ≤ 栈容量 + `mapped`），也是「这一档新开的段能不能被下一档
@@ -180,6 +181,10 @@ bash bench/compiler.sh --check          # 动 Core / elab / 名字求解时
   接外部工具。事件名与语义见 [observability.md](observability.md)。
 - **阶段边界的时间戳行**：`log! "debug" label`（`VUNA_LOG=debug`），相邻两行相减即阶段耗时；
   适合快速定位与跨进程对齐（trace 与日志是两条独立通道）。
+- **按阶段分桶的堆读数**：`sh bench/compiler-phases.sh -- <vuna args...>` 同时打开
+  `VUNA_LOG=info` 与 `VUNA_NATIVE_GC_LOG`，按阶段行把 `gc n=` 行归桶，打印每个阶段结束时的
+  `live(full)` / `mapped` 与阶段内的分配量 / 累计 GC 时间。`gc` / `gcstart` / `gcend` 行都带
+  epoch 微秒前缀；`gcend` 在 `selfExit` 退出路径也会写出，不再需要外部读行器补时间戳。
 - **IR / 槽位分布**：`vuna-dev ir dump --after repr|repr-cps <带入口的包>` 给 binder 槽与值位置
   的 kind 分布（GC 根集模型与移动 / 压缩评估的输入）。分析在 `Vuna.Ir.Repr`：`missing`
   应恒为 0（CPS 合成 binder 都带类型）；剩余 `opaque` / `var` 是擦除多态与依赖符号。

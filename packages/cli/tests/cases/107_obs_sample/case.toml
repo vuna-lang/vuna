@@ -32,6 +32,11 @@ merge = true
 exit = 0
 
 [[observe]]
+exec = ["sh", "-c", "grep -q 'vuna[.]sample[.]cpu' \"$TMPDIR\"/sam-trace/*.jsonl && grep -q 'vuna[.]mark[.]obs[.]sample[.]window[.]cpu' \"$TMPDIR\"/sam-trace/*.jsonl && grep -q 'vuna[.]mark[.]obs[.]sample[.]window[.]mem' \"$TMPDIR\"/sam-trace/*.jsonl"]
+merge = true
+exit = 0
+
+[[observe]]
 exec = ["sh", "-c", "\"$VUNA_DEV\" obs validate \"$TMPDIR\"/sam-trace/*.jsonl"]
 merge = true
 exit = 0
@@ -41,7 +46,7 @@ out-contains = ["verified"]
 exec = ["sh", "-c", "\"$VUNA_DEV\" obs summarize \"$TMPDIR\"/sam-trace/*.jsonl"]
 merge = true
 exit = 0
-out-contains = ["samples:cpu"]
+out-contains = ["samples:cpu", "kept=", "window="]
 
 [[observe]]
 exec = ["sh", "-c", "t=$(find \"$TMPDIR/sam-trace\" -name \"*.jsonl\" | head -1); r=$(grep -h \"vuna[.]counter[.]mem[.]rss_bytes\" \"$t\" | grep -o \"\\\"value\\\":[0-9]*\" | tail -1 | cut -d: -f2); p=$(grep -h \"vuna[.]counter[.]mem[.]peak_rss_bytes\" \"$t\" | grep -o \"\\\"value\\\":[0-9]*\" | tail -1 | cut -d: -f2); test -n \"$r\" && test \"$r\" -gt 0 && test -n \"$p\" && test \"$p\" -ge \"$r\" && echo \"rss $r peak $p\""]

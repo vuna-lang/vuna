@@ -98,11 +98,13 @@ OOM / 内存预算报 live / limit / requested；除零报 lhs / rhs；数组越
   span 用 256 个固定槽（token = 槽下标），并发线程竞争时最多丢一条 span，不会写坏内存。
   CPU 采样（`sampleStart/Stop`，`ITIMER_PROF` + SIGPROF）的 handler 原子自增后从
   `ucontext` 取 `REG_RIP` / `REG_RBP` / `REG_RSP`，沿 `rbp` 链把最多 16 帧（叶在前，
-  返回地址 `-1`）写进 4096 槽环，不调用、不分配。内存采样在 `alloc` 入口挂一个全局标志
-  检查，开启时按分配字节数原子累加，每 64 KiB 记一条带栈样本。`sampleStop` 停表后写出
-  `vuna.sample.cpu` / `vuna.sample.mem`（`args.stack` 是 PC 数组，用
-  `addr2line -e <bin> <pc>` 归因）与 `vuna.counter.sample.{cpu,mem}`。`mode` 支持
-  `cpu` / `mem` / `both`。`sampleStop` 还写进程读数：`vuna.counter.heap.words`、
+  返回地址 `-1`）写进 4096 槽环，并记一次 `clock_gettime(CLOCK_REALTIME)` 作为捕获时刻；
+  除这一次 syscall 外不调用、不分配。环写满后覆盖最早的一条（只保留最后 4096 条）。内存采样
+  在 `alloc` 入口挂一个全局标志检查，开启时按分配字节数原子累加，每 64 KiB 记一条带捕获
+  时刻的带栈样本。`sampleStop` 停表后按捕获 `ts` 归并写出 `vuna.sample.cpu` /
+  `vuna.sample.mem`（`args.stack` 是 PC 数组，用 `addr2line -e <bin> <pc>` 归因）与
+  `vuna.counter.sample.{cpu,mem}`，再写 `vuna.mark.obs.sample.window.{cpu,mem}`
+  （`seen` / `kept` / `first` / `last`）。`mode` 支持 `cpu` / `mem` / `both`。`sampleStop` 还写进程读数：`vuna.counter.heap.words`、
   `vuna.counter.alloc.words`、`vuna.counter.mem.rss_bytes` / `.peak_rss_bytes`
   （读 `${VUNA_OBS_PROC:-/proc}/self/status` 的 `VmRSS` / `VmHWM`；读不到写
   `vuna.mark.mem.rss.unavailable`）。trace 有 `VUNA_OBS_MAX_BYTES`（缺省 64 MiB）硬上限：
@@ -135,7 +137,7 @@ codegen**（同一 IR 的产物逐字节确定）。判定只看已发射的指�
 | `VUNA_NATIVE_GC_MIN` | `4194304`（4 MiB） | 回收阈值的下限：回收后阈值 = `max(GC_MIN, live, 上次扫到的栈字节数)`。清扫按 `mapped` 走，下限太小会让每个分配字节被扫多次；4 MiB 下小存活集程序的回收 CPU 时间降 30–40%，RSS 不变 |
 | `VUNA_NATIVE_GC_PAR` | `0` | 并行标记：`1` 时 full 回收的整堆标记按 worker 分片；缺省串行 |
 | `VUNA_NATIVE_GC_PACE` | `1`（`mapped / 2`） | 年轻代回收节奏：回收后阈值 = `max(live, mapped >> n, GC_MIN, 栈字节数)`，`mapped >> n` 封顶 256 MiB；`0` = 关 |
-| `VUNA_NATIVE_GC_LOG` | 关 | 存在即向 stderr 打诊断行 `gc n=… live=… alloc=… cards=… gen=… span=… segs=… mapped=… objs=… gcus=… workers=… sweep=… mark=…`：`sweep` / `mark` 是本轮的分片方式（`par` 或 `serial_stress` / `serial_workers` / `serial_segs` / `serial_minor` / `serial_paroff`），`workers` 是 worker 数；程序入口（CAF 求值之后、`vuna_main` 之前）与退出各再打一行 `gcstart total=… n=… gcus=…` / `gcend total=… n=… gcus=…`，字段是进程累计分配字节 / 回收次数 / 累计回收微秒，两行之差即入口期间的稳态读数。用 `--obs-sample` 编译的归因产物另在退出时打印 `alloc <定义>=<次数>`（按分配发生时的当前定义计数） |
+| `VUNA_NATIVE_GC_LOG` | 关 | 存在即向 stderr 打诊断行 `<epoch-us> gc n=… live=… alloc=… cards=… gen=… span=… segs=… mapped=… objs=… gcus=… workers=… sweep=… mark=…`：时间戳与 `VUNA_LOG` 的阶段行同一时钟；`sweep` / `mark` 是本轮的分片方式（`par` 或 `serial_stress` / `serial_workers` / `serial_segs` / `serial_minor` / `serial_paroff`），`workers` 是 worker 数；程序入口（CAF 求值之后、`vuna_main` 之前）与退出各再打一行 `<epoch-us> gcstart total=… n=… gcus=…` / `<epoch-us> gcend total=… n=… gcus=…`，字段是进程累计分配字节 / 回收次数 / 累计回收微秒，两行之差即入口期间的稳态读数（`selfExit` / 退出原语也会写 `gcend`）。`bench/compiler-phases.sh` 按 `VUNA_LOG=info` 的阶段边界给这些读数分桶。用 `--obs-sample` 编译的归因产物另在退出时打印 `alloc <定义>=<次数>`（按分配发生时的当前定义计数） |
 | `VUNA_NATIVE_GC_STRESS` | 关 | 采样回收探针：`1` = 每次分配前都回收；`N > 1` = 每 ~N 次分配抽样一次、间隔按固定种子 LCG 抖动；`0` = 关。采样模式停用阈值触发。抓漏根 / 漏屏障的调试开关，不是运行模式 |
 | `VUNA_NATIVE_GC_NOFREE` | 关 | 清扫**不回收**任何块（只标记 / 晋升），区分「过早回收」与「漏标记」 |
 | `VUNA_NATIVE_GC_NOPROMOTE` | 关 | 年轻代回收不晋升，判定缺陷是否依赖「老代 + 卡片覆盖」 |
