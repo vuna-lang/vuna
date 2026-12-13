@@ -120,7 +120,7 @@ buildArtifact pkgDir outFile surfaceOut st =
         if encElabUnit back == payload then
           do
             _ <- fsWriteFileAtomic outFile (renderModule digest payload)
-            _ <- fsWriteFileAtomic surfaceOut (renderSurfaceModule (euExportsOf st) (euFixitiesOf st))
+            _ <- fsWriteFileAtomic surfaceOut $ renderSurfaceModule (euExportsOf st) $ euFixitiesOf st
             _ <- consolePrint "wrote ${outFile}\n"
             _ <- consolePrint "wrote ${surfaceOut}\n"
             pure 0

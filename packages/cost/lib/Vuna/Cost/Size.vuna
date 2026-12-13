@@ -176,7 +176,7 @@ sizeOfExprFuel env fuel expr =
             Just size => size
             Nothing => SzUnknown "unbound"
       EInt _ _ => SzConst 1
-      EStr s _ => SzConst (natToInt (String.byteLength s))
+      EStr s _ => SzConst $ natToInt $ String.byteLength s
       EFloat _ _ => SzConst 1
       EApp fn args _ => sizeOfAppFuel env (fuel - 1) fn args
       EIf _ thenE elseE _ => szMax (sizeOfExprFuel env (fuel - 1) thenE) (sizeOfExprFuel env (fuel - 1) elseE)
@@ -286,7 +286,7 @@ sizeOfAppFuel _ _ _ _ = SzUnknown "unknown-call"
 -- | 内部：二叉节点构造：`1 + |l| + |r|`；其它 arity（如 TreeMap 的四字段节点）给未知。
 nodeSizeFuel : SizeEnv -> Int -> List Expr -> Size
 nodeSizeFuel env fuel [l, r] =
-  szAdd (SzConst 1) (szAdd (sizeOfExprFuel env fuel l) (sizeOfExprFuel env fuel r))
+  szAdd (SzConst 1) $ szAdd (sizeOfExprFuel env fuel l) $ sizeOfExprFuel env fuel r
 nodeSizeFuel _ _ _ = SzUnknown "node"
 
 -- | 第 `index` 个实参的尺寸。

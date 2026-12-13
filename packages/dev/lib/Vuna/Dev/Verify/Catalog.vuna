@@ -156,7 +156,7 @@ loadRegistry =
     cases <- loadCaseChecks root
     case cases of
       ErrC e => pure (ErrC e)
-      OkC checks => pure (OkC (Registry root checks))
+      OkC checks => pure $ OkC $ Registry root checks
 
 -- | 内部：读 `checks/cases/<name>/case.toml`；目录不存在时为空。
 loadCaseChecks : Member nFs FsOp r => String -> Eff r (Check (List CheckSpec))

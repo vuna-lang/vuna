@@ -23,7 +23,7 @@ nativeFileOfKey key = String.join "/" (String.split "." key) ++ ".s"
 
 -- | 静态闭包编码。
 encClosure : NativeClosure -> List String -> List String
-encClosure c acc = encStr c.ncLabel (encStr c.ncCode (encInt c.ncArity acc))
+encClosure c acc = encStr c.ncLabel $ encStr c.ncCode $ encInt c.ncArity acc
 
 -- | 静态闭包解码。
 decClosure : Int -> Cur -> Maybe (NativeClosure, Cur)
@@ -37,7 +37,7 @@ export encUnitCache : NativeUnitCache -> List String -> List String
 encUnitCache u acc =
   encStr
     u.nucKey
-    (encStr u.nucText (encList encClosure u.nucClosures (encList encStr u.nucRefs (encList encStr u.nucRuntimeLines acc))))
+    (encStr u.nucText $ encList encClosure u.nucClosures $ encList encStr u.nucRefs $ encList encStr u.nucRuntimeLines acc)
 
 -- | 整串解码（要求恰好消费完）。
 export decUnitCacheComplete : String -> Maybe NativeUnitCache

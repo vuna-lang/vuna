@@ -327,7 +327,7 @@ maybeJson (Just bound) = JStr (render bound)
 
 -- | 结果数组的 JSON。
 export renderResultsJson : List RecomputeResult -> String
-renderResultsJson results = renderJson (JArr (map resultJson results))
+renderResultsJson results = renderJson $ JArr $ map resultJson results
 
 -- ---------------------------------------------------------------
 -- Baseline / ratchet
@@ -400,18 +400,18 @@ rowIssue : BaselineRow -> Maybe RecomputeResult -> Maybe GateIssue
 rowIssue _ Nothing = Nothing
 rowIssue row (Just result) =
   if row.brTag == "exact" then
-    if classTag result.rrClass == "exact" then Nothing else Just (GateRegressed row.brKey (classTag result.rrClass))
+    if classTag result.rrClass == "exact" then Nothing else Just $ GateRegressed row.brKey $ classTag result.rrClass
   else if row.brTag == "measured" then
     case result.rrClass of
-      RcMeasured assumption => if renderAssumption assumption == row.brDetail then Nothing else Just (GateAssumptionChanged row.brKey (renderAssumption assumption))
+      RcMeasured assumption => if renderAssumption assumption == row.brDetail then Nothing else Just $ GateAssumptionChanged row.brKey $ renderAssumption assumption
       RcExact => Just (GateImproved row.brKey "exact")
-      RcLooser _ => Just (GateRegressed row.brKey (classTag result.rrClass))
-      RcTighter _ => Just (GateRegressed row.brKey (classTag result.rrClass))
-      RcIncomparable _ => Just (GateRegressed row.brKey (classTag result.rrClass))
-      RcGap _ => Just (GateRegressed row.brKey (classTag result.rrClass))
-      RcParseError _ => Just (GateRegressed row.brKey (classTag result.rrClass))
-      RcMissingDef => Just (GateRegressed row.brKey (classTag result.rrClass))
-  else if classTag result.rrClass == "exact" || classTag result.rrClass == "measured" then Just (GateImproved row.brKey (classTag result.rrClass)) else if classTag result.rrClass == row.brTag then Nothing else Just (GateRegressed row.brKey (classTag result.rrClass))
+      RcLooser _ => Just $ GateRegressed row.brKey $ classTag result.rrClass
+      RcTighter _ => Just $ GateRegressed row.brKey $ classTag result.rrClass
+      RcIncomparable _ => Just $ GateRegressed row.brKey $ classTag result.rrClass
+      RcGap _ => Just $ GateRegressed row.brKey $ classTag result.rrClass
+      RcParseError _ => Just $ GateRegressed row.brKey $ classTag result.rrClass
+      RcMissingDef => Just $ GateRegressed row.brKey $ classTag result.rrClass
+  else if classTag result.rrClass == "exact" || classTag result.rrClass == "measured" then Just $ GateImproved row.brKey $ classTag result.rrClass else if classTag result.rrClass == row.brTag then Nothing else Just $ GateRegressed row.brKey $ classTag result.rrClass
 
 -- | 内部：按 key 查结果。
 findResult : String -> List RecomputeResult -> Maybe RecomputeResult
