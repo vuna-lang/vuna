@@ -8,7 +8,7 @@ name = "vuna-toolkit-semantic"
 vuna-base = "../base"
 vunac-base = "../compiler-base"
 vunac-frontend = "../vunac-frontend"
-vunac-driver = "../vunac-driver"
+vunac-tool-api = "../vunac-tool-api"
 vuna-toolkit-core = "../toolkit-core"
 
 [export]

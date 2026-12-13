@@ -1,7 +1,9 @@
 #!/bin/sh
-# checks.vuna-static 的一部分：工具层（fmt / lint / toolkit-core）与编译器内部的边界。
+# checks.vuna-static 的一部分：工具层（fmt / lint / toolkit-*）与编译器内部的边界。
 #
-# fmt / lint 是轻量工具插件：它们的生产闭包只应有 frontend / loader / plugin-kit / base。
+# fmt / lint / toolkit-core / toolkit-semantic 是轻量工具层：它们的生产闭包只应有
+# frontend / loader / plugin-kit / base；工具需要的行为投影在 `Vunac.Tool.*`
+# （`packages/vunac-tool-api`，唯一允许 import 驱动 / 精化的工具侧包）。
 # 编译器驱动、精化、求值与 lowering 只服务编译器本身；工具需要的内建 Core 数据由
 # 构建期生成的表面投影（`Vuna.Toolkit.CoreSurface`：导出表 + fixity）提供，不读完整 `ElabUnit`。
 #
@@ -19,12 +21,12 @@ report() {
 }
 
 for f in $(grep -rlE '^(export )?import Vunac\.(Driver|Elab|Core|Lowering)\.' --include='*.vuna' \
-  packages/toolkit-core/lib packages/fmt/lib packages/lint/lib \
+  packages/toolkit-core/lib packages/toolkit-semantic/lib packages/fmt/lib packages/lint/lib \
   2>/dev/null | sort); do
   report "$f imports a compiler-internal module"
 done
 
-for manifest in packages/toolkit-core/vuna.toml packages/fmt/vuna.toml packages/lint/vuna.toml; do
+for manifest in packages/toolkit-core/vuna.toml packages/toolkit-semantic/vuna.toml packages/fmt/vuna.toml packages/lint/vuna.toml; do
   [ -f "$manifest" ] || {
     report "missing $manifest"
     continue
