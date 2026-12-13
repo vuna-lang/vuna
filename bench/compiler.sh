@@ -4,11 +4,15 @@
 # 与 bench/run.sh 的分工：run.sh 测**生成程序运行时**（vuna 产物 vs 手写 OCaml）；
 # 本脚本测**编译器/工具链自己的墙钟**（check / pack --no-compile / map / fmt）。
 #
-# 口径：每项先 warmup 再跑 --runs 次取中位数；只有绝对 ms（跨机器不可比，**同一台机器**
-# 上做回归对比）。`--check` 与 `bench/baselines/compiler.json` 比，超过 --threshold% 打 WARN、
-# 超过 --fail-threshold%（默认 50%）直接 exit 1；`--save-baseline` 重写
-# 基线（复核读数后手动执行）。跨机器/跨输入规模的可比口径是 `checks/compiler-growth.sh`
-# 的增长率门槛。
+# 口径：每项先 warmup 再跑 --runs 次取中位数；墙钟与本进程树峰值 RSS 都只有绝对值
+# （跨机器不可比，**同一台机器**上做回归对比）。`--check` 与 `bench/baselines/compiler.json`
+# 比，超过 --threshold% 打 WARN、超过 --fail-threshold%（默认 50%）直接 exit 1；
+# `--save-baseline` 重写基线（复核读数后手动执行）。跨机器/跨输入规模的可比口径是
+# `checks/compiler-growth.sh` 的墙钟与堆映射增长率门槛。
+#
+# 峰值 RSS 由 `bench/lib/timestat` 的 `wait4` rusage 采出：`ru_maxrss` 覆盖被测命令**及其
+# 等待过的子进程**，所以 `check .` 的并行成员子进程也算在读数里（取进程树的最大值，不是
+# 求和）。没有 `cc` 时退回 `date` 计时，RSS 列打印 `-`。
 #
 # **范围（不可直接互比）**：
 #   check-all            workspace 全部包（`packages/cli/lib/Vuna/*` + packages/vunac、packages/base 闭包）+ 成员子进程并行
@@ -47,6 +51,14 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 BASELINE="$ROOT/bench/baselines/compiler.json"
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/vuna-cperf.XXXXXX")
 trap 'rm -rf "$WORK"' EXIT INT TERM
+# timestat 一次运行同时给墙钟与峰值 RSS（与 bench/run.sh 同源）；没有 cc 时只用 date。
+TIMESTAT=""
+CC_BIN=${CC:-cc}
+if command -v "$CC_BIN" >/dev/null 2>&1; then
+  TIMESTAT=$WORK/timestat
+  "$CC_BIN" -O2 -o "$TIMESTAT" "$ROOT/bench/lib/timestat.c" 2>"$WORK/timestat.cc.log" || TIMESTAT=""
+fi
+TIMEOUT_MS=${VUNA_BENCH_TIMEOUT_MS:-1800000}
 # 冷/热必须绑在同一个包状态根上：默认放到本次 WORK，避免复用包内 `.vuna` 的热状态。
 export VUNA_PKG_STATE=${VUNA_PKG_STATE:-$WORK/store}
 export TMPDIR=$WORK
@@ -72,7 +84,9 @@ options:
   --fail-threshold N     硬失败阈值，百分比（默认 50，超过 exit 1；配合 --check）
   -h, --help             显示帮助
 
-benchmark 名: check-all check-compiler check-warm build-all build-compiler build-warm map-cold map-hot fmt-check
+benchmark 名: check-all check-file check-compiler check-warm build-all build-compiler build-warm map-cold map-hot fmt-check
+
+峰值 RSS 需要 cc（编译 bench/lib/timestat.c）；超时上限用 VUNA_BENCH_TIMEOUT_MS 覆盖。
 EOF
 }
 
@@ -126,59 +140,97 @@ clear_store_cache() {
   rm -rf "$(cache_root)"
 }
 
-# 单项一次（成功才输出 ms；失败时打印错误并退出）。
+# 一次运行：输出 `ms rss_kb`（失败时打印日志并返回 1）。
+# 三指标由 timestat 一次采出（fork+wait 的 CLOCK_MONOTONIC + wait4 rusage）；
+# 没有 cc 时退回 date 计时，rss_kb 记 0。
+measure() { # dir cmd...
+  local dir=$1 t0 t1 rc out wall user sys rss krc
+  shift
+  if [ -n "$TIMESTAT" ]; then
+    rc=0
+    out=$(cd "$dir" && "$TIMESTAT" --timeout-ms "$TIMEOUT_MS" --log "$WORK/run.log" -- "$@") || rc=$?
+    if [ "$rc" -ne 0 ]; then
+      printf 'vunac-perf: command failed (exit %s): %s\n' "$rc" "$*" >&2
+      sed -n '1,10p' "$WORK/run.log" >&2 2>/dev/null || true
+      return 1
+    fi
+    read -r wall user sys rss krc <<<"$out"
+    printf '%s %s\n' $(( (wall + 500) / 1000 )) "${rss:-0}"
+  else
+    t0=$(date +%s%3N)
+    rc=0
+    (cd "$dir" && "$@") || rc=$?
+    t1=$(date +%s%3N)
+    if [ "$rc" -ne 0 ]; then
+      printf 'vunac-perf: command failed (exit %s): %s\n' "$rc" "$*" >&2
+      return 1
+    fi
+    printf '%s 0\n' $((t1 - t0))
+  fi
+}
+
+# 单项一次（成功才输出 `ms rss_kb`；失败时打印错误并退出）。
 run_once() {
-  local name=$1 t0 t1 rc
+  local name=$1 rc
   case $name in
     check-all)
       clear_store_cache
-      t0=$(date +%s%3N); (cd "$ROOT" && "$VUNA_BIN" check . >/dev/null 2>&1); rc=$?; t1=$(date +%s%3N) ;;
+      measure "$ROOT" "$VUNA_BIN" check . ;;
     check-file)
       clear_store_cache
       printf 'main : Int\nmain = 1 + 2\n' > "$WORK/cold.vuna"
-      t0=$(date +%s%3N); (cd "$ROOT" && "$VUNA_BIN" check "$WORK/cold.vuna" >/dev/null 2>&1); rc=$?; t1=$(date +%s%3N) ;;
+      measure "$ROOT" "$VUNA_BIN" check "$WORK/cold.vuna" ;;
     check-compiler)
       clear_store_cache
-      t0=$(date +%s%3N); (cd "$ROOT" && "$VUNA_BIN" check packages/vunac >/dev/null 2>&1); rc=$?; t1=$(date +%s%3N) ;;
+      measure "$ROOT" "$VUNA_BIN" check packages/vunac ;;
     check-warm)
-      (cd "$ROOT" && "$VUNA_BIN" check . >/dev/null 2>&1)
-      t0=$(date +%s%3N); (cd "$ROOT" && "$VUNA_BIN" check . >/dev/null 2>&1); rc=$?; t1=$(date +%s%3N) ;;
+      rc=0
+      (cd "$ROOT" && "$VUNA_BIN" check . >/dev/null 2>&1) || rc=$?
+      [ "$rc" -eq 0 ] || { printf 'vunac-perf: %s warmup failed (exit %s)\n' "$name" "$rc" >&2; return 1; }
+      measure "$ROOT" "$VUNA_BIN" check . ;;
     build-all)
       clear_store_cache
-      t0=$(date +%s%3N); (cd "$ROOT" && "$VUNA_BIN" pack --no-compile --out "$WORK/ball" . >/dev/null 2>&1); rc=$?; t1=$(date +%s%3N) ;;
+      measure "$ROOT" "$VUNA_BIN" pack --no-compile --out "$WORK/ball" . ;;
     build-compiler)
       clear_store_cache
-      t0=$(date +%s%3N); (cd "$ROOT" && "$VUNA_BIN" pack --no-compile --out "$WORK/build" packages/vunac >/dev/null 2>&1); rc=$?; t1=$(date +%s%3N) ;;
+      measure "$ROOT" "$VUNA_BIN" pack --no-compile --out "$WORK/build" packages/vunac ;;
     build-warm)
-      (cd "$ROOT" && "$VUNA_BIN" pack --no-compile --out "$WORK/bwarm" packages/vunac >/dev/null 2>&1)
-      t0=$(date +%s%3N); (cd "$ROOT" && "$VUNA_BIN" pack --no-compile --out "$WORK/bwarm" packages/vunac >/dev/null 2>&1); rc=$?; t1=$(date +%s%3N) ;;
+      rc=0
+      (cd "$ROOT" && "$VUNA_BIN" pack --no-compile --out "$WORK/bwarm" packages/vunac >/dev/null 2>&1) || rc=$?
+      [ "$rc" -eq 0 ] || { printf 'vunac-perf: %s warmup failed (exit %s)\n' "$name" "$rc" >&2; return 1; }
+      measure "$ROOT" "$VUNA_BIN" pack --no-compile --out "$WORK/bwarm" packages/vunac ;;
     map-cold)
       clear_store_cache
-      t0=$(date +%s%3N); (cd "$ROOT" && "$DEV_BIN" map >/dev/null 2>&1); rc=$?; t1=$(date +%s%3N) ;;
+      measure "$ROOT" "$DEV_BIN" map ;;
     map-hot)
-      t0=$(date +%s%3N); (cd "$ROOT" && "$DEV_BIN" map >/dev/null 2>&1); rc=$?; t1=$(date +%s%3N) ;;
+      measure "$ROOT" "$DEV_BIN" map ;;
     fmt-check)
-      t0=$(date +%s%3N); (cd "$ROOT" && "$VUNA_BIN" fmt --check >/dev/null 2>&1); rc=$?; t1=$(date +%s%3N) ;;
+      measure "$ROOT" "$VUNA_BIN" fmt --check ;;
     *) die "unknown benchmark: $name" ;;
   esac
-  [ "$rc" -eq 0 ] || { printf 'vunac-perf: %s failed (exit %s)\n' "$name" "$rc" >&2; return 1; }
-  echo $((t1 - t0))
 }
 
 median() { printf '%s\n' "$@" | sort -n | awk '{a[NR]=$1} END { if (NR%2) print a[(NR+1)/2]; else print int((a[NR/2]+a[NR/2+1])/2) }'; }
 
-declare -A MED
-printf '%-18s %10s\n' benchmark ms
+declare -A MED RMS
+printf '%-18s %10s %9s\n' benchmark ms rss_mb
 for name in $NAMES; do
   for _ in $(seq 1 "$WARMUP"); do run_once "$name" >/dev/null || exit 1; done
   times=""
+  rsss=""
   for _ in $(seq 1 "$RUNS"); do
-    t=$(run_once "$name") || exit 1
+    out=$(run_once "$name") || exit 1
+    read -r t r <<<"$out"
     times="$times $t"
+    rsss="$rsss ${r:-0}"
   done
-  med=$(median $times)
-  MED[$name]=$med
-  printf '%-18s %10s\n' "$name" "$med"
+  MED[$name]=$(median $times)
+  RMS[$name]=$(median $rsss)
+  if [ "${RMS[$name]}" -gt 0 ]; then
+    printf '%-18s %10s %9s\n' "$name" "${MED[$name]}" "$(( RMS[$name] / 1024 ))"
+  else
+    printf '%-18s %10s %9s\n' "$name" "${MED[$name]}" -
+  fi
 done
 
 # 分配 / GC：--alloc 额外跑一次冷 check .，把 VN_PERF 行汇总进 JSON。
@@ -228,6 +280,18 @@ results_json() {
   printf '}'
 }
 
+# 峰值 RSS（KiB，本进程树最大值）。没有 cc 时保持空对象，`--check` 会跳过 RSS 对比。
+rss_json() {
+  local first=1 name
+  printf '{'
+  for name in $NAMES; do
+    [ "${RMS[$name]:-0}" -gt 0 ] || continue
+    [ $first -eq 1 ] && first=0 || printf ','
+    printf '"%s":%s' "$name" "${RMS[$name]}"
+  done
+  printf '}'
+}
+
 meta_json() {
   local timestamp arch nproc loadavg git_head git_dirty compiler version sha status rel p
   timestamp=$(date -u +%Y-%m-%dT%H:%M:%SZ)
@@ -256,7 +320,7 @@ meta_json() {
 }
 
 emit_json() {
-  printf '{"schema":1,"meta":%s,"results":%s' "$(meta_json)" "$(results_json)"
+  printf '{"schema":1,"meta":%s,"results":%s,"rss_kb":%s' "$(meta_json)" "$(results_json)" "$(rss_json)"
   [ -n "$GC_JSON" ] && printf ',%s' "$GC_JSON"
   printf '}\n'
 }
@@ -311,6 +375,35 @@ if [ "$CHECK" -eq 1 ]; then
     fi
     printf '%-18s %10s %10s %7s%%  %s\n' "$bname" "$cur" "$bms" "$delta" "$result"
   done < <(jq -r '.results | to_entries[] | [.key, .value] | @tsv' "$BASELINE")
+
+  # 峰值 RSS：基线里没有 rss_kb（旧基线或没装 cc）时只提示、不比较。
+  if jq -e '.rss_kb | length > 0' "$BASELINE" >/dev/null 2>&1; then
+    echo ""
+    printf '%-18s %10s %10s %8s  %s\n' benchmark cur_rss_mb base_rss_mb delta result
+    while IFS=$'\t' read -r bname bkb; do
+      [ -n "$bname" ] || continue
+      cur=${RMS[$bname]:-0}
+      [ "$cur" -gt 0 ] || continue
+      cur_mb=$(( cur / 1024 ))
+      base_mb=$(( bkb / 1024 ))
+      if [ "$bkb" -le 0 ]; then delta=0; else delta=$(( (cur - bkb) * 100 / bkb )); fi
+      if [ "$cross" -eq 1 ]; then
+        result=cross
+      elif [ "$delta" -gt "$FAIL_THRESHOLD" ]; then
+        result=FAIL
+        fatal=1
+      elif [ "$delta" -gt "$THRESHOLD" ]; then
+        result=WARN
+        bad=1
+      else
+        result=ok
+      fi
+      printf '%-18s %10s %10s %7s%%  %s\n' "$bname" "$cur_mb" "$base_mb" "$delta" "$result"
+    done < <(jq -r '.rss_kb | to_entries[] | [.key, .value] | @tsv' "$BASELINE")
+  elif [ -n "$TIMESTAT" ]; then
+    echo ""
+    echo "rss: 基线没有 rss_kb，跳过对比（--save-baseline 重写后生效）"
+  fi
   if [ "$fatal" -eq 1 ]; then
     echo "COMPILER-PERF-FAIL"
     exit 1
