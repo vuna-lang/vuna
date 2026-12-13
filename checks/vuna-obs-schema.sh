@@ -68,9 +68,9 @@ if [ -n "$(find "$off_dir" -name '*.jsonl' -type f 2>/dev/null)" ]; then
 fi
 
 # ---------------------------------------------------------------- 2) 打开：结构 + 校验
-for case in vunac-driver base; do
-  if [ "$case" = vunac-driver ]; then suffix=c2; else suffix=b2; fi
-  dir=$(run_with_obs 2 "packages/$case" "$suffix" "$suffix")
+for case in packages/compiler/vunac-driver packages/shared/base; do
+  if [ "$case" = packages/compiler/vunac-driver ]; then suffix=c2; else suffix=b2; fi
+  dir=$(run_with_obs 2 "$case" "$suffix" "$suffix")
   trace=$(find "$dir" -name '*.jsonl' -type f | head -1)
   [ -n "$trace" ] || fail "no trace file produced for check $case at level 2"
   "$VUNA_DEV" obs validate "$trace" >"$OUT/validate-$suffix.out" 2>&1 || {

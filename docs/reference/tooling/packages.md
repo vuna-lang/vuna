@@ -41,7 +41,7 @@ TOML 子集支持子表、引号段名（`[releases."1.2.0"]`）、点键、内�
 - **成员路径可以嵌套**：`members` 是相对 workspace 根的相对路径（如
   `packages/compiler/vunac`），不要求是根目录的直接子目录。本仓库的成员统一放在
   `packages/<region>/<pkg>`（`region` ∈ `shared` / `compiler` / `tools`，含义见
-  [architecture.md](../architecture.md)「仓库分层」）；新增包 = 在对应区域下建目录并在
+  [architecture.md](../../architecture.md)「仓库分层」）；新增包 = 在对应区域下建目录并在
   `[workspace].members` 加一行。区域是目录事实：`packages/tools/` 永不进 seed，区域依赖方向由
   `checks/lib/tool-boundary.sh` 断言，不需要另行登记。
 - **每包固定三目录**：`lib/`（库模块根）、`app/`（本包模块根，入口恒为 `app/Main.vuna`）、
