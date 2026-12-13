@@ -22,12 +22,9 @@ import Base
 import Base.Container.MutRef as MutRef
 import Base.Effect.MutOp
 import Vunac.Base.Check
-import Vunac.Driver.Dt.SessionCache
-import Vunac.Driver.Dt.Eval
 import Vunac.Base.Diagnostic
-import Vunac.Driver.Compile
-import Vunac.Driver.Iface
-import Vunac.Driver.Dt.Check
+import Vunac.Tool.Session
+import Vunac.Tool.Build
 import Vunac.Frontend.Packages.Pkg
 import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Clock as EffClock

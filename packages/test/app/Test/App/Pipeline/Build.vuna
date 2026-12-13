@@ -11,7 +11,7 @@ import Base.Effect.Core
 import Test.Env as TEnv
 import Test.Host
 import Vunac.Base.Loc
-import Vunac.Driver.Iface
+import Vunac.Tool.Build
 import Test.App.Pipeline.Action as Action
 import Test.App.Pipeline.Env as VEnv
 import Test.App.Lock as Lock

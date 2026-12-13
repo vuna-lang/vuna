@@ -6,8 +6,7 @@ import Base
 import Base.Effect.CoreApi as EffTypes
 import Vunac.Base.Check
 import Vuna.Target.Wasm.Module as WasmModule
-import Vunac.Driver.Dt.Check
-import Vunac.Driver.Dt.Load
+import Vunac.Tool.Session
 import Vunac.Frontend.Packages.Pkg
 import Vuna.Ir.Anf
 import Vuna.Ir.Cps

@@ -20,11 +20,9 @@ import Base.Data.List as List
 import Base.Data.Maybe as Maybe
 import Base.Data.String as String
 import Vunac.Base.Check
-import Vunac.Driver.Dt.Eval
 import Vunac.Base.Diagnostic
-import Vunac.Driver.Compile
-import Vunac.Driver.NativeBuild
-import Vunac.Driver.Dt.Check
+import Vunac.Tool.Session
+import Vunac.Tool.Build
 import Vunac.Base.Diagnostic.Dedupe
 import Vunac.Frontend.Packages.Pkg
 import Vunac.Frontend.Parser
