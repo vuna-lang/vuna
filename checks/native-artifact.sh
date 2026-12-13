@@ -22,7 +22,7 @@ BASE=checks/data/native-artifact.sha
 pkg="$OUT/pkg"
 mkdir -p "$pkg/app"
 printf '[package]\nname = "native-artifact"\n\n[dependencies]\nvuna-base = "%s"\n' \
-  "$(pwd)/packages/base" > "$pkg/vuna.toml"
+  "$(pwd)/packages/shared/base" > "$pkg/vuna.toml"
 printf 'main : Int\nmain = 42\n' > "$pkg/app/Main.vuna"
 
 "$VUNAC" pack --no-compile --target native --out "$OUT/s" "$pkg" > "$OUT/build.log" 2>&1 || {

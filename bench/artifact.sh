@@ -138,7 +138,7 @@ esac
 
 REPO=$PWD
 [ -d "$REPO/bench/artifacts/cases" ] || die "run from the repo root (bench/artifacts/cases not found)"
-[ -d "$REPO/packages/base" ] || die "run from the repo root (packages/base not found)"
+[ -d "$REPO/packages/shared/base" ] || die "run from the repo root (packages/shared/base not found)"
 
 . "$REPO/bench/lib/targets.sh"
 
@@ -171,7 +171,7 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 # 单文件用例（无 manifest 祖先）走 base-only 上下文。
-export VUNA_BASE="$REPO/packages/base"
+export VUNA_BASE="$REPO/packages/shared/base"
 
 TIMESTAMP=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 ARCH=$(uname -m)
@@ -240,7 +240,7 @@ target_requested() {
 
 # 直连左嵌套加法链：`f0 + f1 + f2 ...` 是源码里最自然的写法，`defs-N` 同时钉住
 # 精化入口按表达式规模派生的预算（长算子链不报 `IC_FuelExhausted`）。
-# deep 夹具：`packages/vunac/tests/cases/dt_deep`；case：`packages/vunac/tests/cases/103_ir_lowering`。
+# deep 夹具：`packages/compiler/vunac/tests/cases/dt_deep`；case：`packages/compiler/vunac/tests/cases/103_ir_lowering`。
 sum_chain() {
   local out="" t
   for t in "$@"; do
@@ -317,11 +317,11 @@ prepare_case() { # case → 输入路径
     mods-*)
       n=${c#mods-}
       mkdir -p "$WORK/src/pkgs"
-      ln -sfn "$REPO/packages/base" "$WORK/src/pkgs/base"
+      ln -sfn "$REPO/packages/shared/base" "$WORK/src/pkgs/base"
       gen_mods "$n" "$WORK/src/$c"
       printf '%s' "$WORK/src/$c"
       ;;
-    self) printf '%s' "$REPO/packages/vunac" ;;
+    self) printf '%s' "$REPO/packages/compiler/vunac" ;;
   esac
 }
 

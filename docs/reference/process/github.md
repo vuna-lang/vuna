@@ -231,7 +231,8 @@ scripts/github/ci-scope.sh week            # 文本表：side / runs / warm / �
 scripts/github/ci-scope.sh week --json     # 一行 JSON，贴进 issue / 决策记录
 ```
 
-`side=both` 的运行占比就是跨区 PR 比例；一周数据齐后再决定物理分区与拆仓（#1039 Phase 4/5）。
+`side=both` 的运行占比就是跨区 PR 比例；`side` 直接取包目录（`packages/tools/` = tools），
+区域分层已落成（DEC-regions），不再以拆仓为目标。
 
 ## 二进制缓存
 

@@ -1,5 +1,0 @@
-[package]
-name = "gcspin"
-
-[dependencies]
-vuna-base = "../../../../../../packages/base"

@@ -1,0 +1,5 @@
+[package]
+name = "doc-html"
+
+[dependencies]
+vuna-base = "../../../../../../shared/base"

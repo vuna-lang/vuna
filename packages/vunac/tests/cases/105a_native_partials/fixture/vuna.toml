@@ -1,5 +1,0 @@
-[package]
-name = "partials"
-
-[dependencies]
-vuna-base = "../../../../../../packages/base"

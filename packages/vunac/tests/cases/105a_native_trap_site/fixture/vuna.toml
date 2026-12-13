@@ -1,5 +1,0 @@
-[package]
-name = "trapsite"
-
-[dependencies]
-vuna-base = "../../../../../../packages/base"

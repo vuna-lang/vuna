@@ -18,7 +18,7 @@ MODE=${2:-}
 : "${VUNA_COST:?VUNA_COST 未设置}"
 
 BASE=checks/data/vuna-cost-baseline.jsonl
-SCOPE="packages/base/lib packages/obs/lib"
+SCOPE="packages/shared/base/lib packages/tools/obs/lib"
 SELF=checks/fixtures/vuna-cost-regression
 
 : "${VUNA_EXEC_PATH:?VUNA_EXEC_PATH 未设置（后端插件目录）}"

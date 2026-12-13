@@ -1,0 +1,12 @@
+[package]
+name = "ignore-scan"
+
+[export]
+modules = ["Clean"]
+
+[dependencies]
+vuna-base = "../../../../../../../packages/shared/base"
+
+[lint]
+preset = "recommended"
+max-warnings = 0

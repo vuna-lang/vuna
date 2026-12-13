@@ -24,7 +24,7 @@ DEC-cost-no-sig）。分析粒度是 `(pkg, module, def)`，逐定义只比较 `
 
 ## `Bound` 与偏序
 
-界由 [`Vuna.Cost.Bound`](../../../packages/cost/lib/Vuna/Cost/Bound.vuna) 表示：
+界由 [`Vuna.Cost.Bound`](../../../packages/tools/cost/lib/Vuna/Cost/Bound.vuna) 表示：
 
 - `Bound = Top | Monos [Mono]`；空单项式列表是 `O(1)`，`Top` 渲染为 `O(top)`；
 - 单项式是 `Π s^e · (log s)^l`，符号 `s = (origin, metric)`；`origin` 是 `Param i` /
@@ -47,7 +47,7 @@ DEC-cost-no-sig）。分析粒度是 `(pkg, module, def)`，逐定义只比较 `
 
 ## 求解规则
 
-[`Vuna.Cost.Solve`](../../../packages/cost/lib/Vuna/Cost/Solve.vuna) 把一条定义的递归形状
+[`Vuna.Cost.Solve`](../../../packages/tools/cost/lib/Vuna/Cost/Solve.vuna) 把一条定义的递归形状
 化成「每层非递归代价 `a` + 递归调用」的方程，只推渐进类：
 
 | 规则 | 形状 | 结果 |
@@ -70,7 +70,7 @@ DEC-cost-no-sig）。分析粒度是 `(pkg, module, def)`，逐定义只比较 `
 
 ## 表的两个类别
 
-[`Vuna.Cost.Table`](../../../packages/cost/lib/Vuna/Cost/Table.vuna) 收录 `Base.*` 的公开
+[`Vuna.Cost.Table`](../../../packages/tools/cost/lib/Vuna/Cost/Table.vuna) 收录 `Base.*` 的公开
 操作与内建原语，共 **100** 条；按来源分两类：
 
 - **类别 1（`SrcCached`，47 条）**：界可由源码结构推导，条目带 `(key, source)` 摘要。
@@ -157,7 +157,7 @@ nix run .#vuna -- cost recompute [--format text|json] [--check FILE] [--write FI
 
 **差分回归**（nightly）：
 
-- `checks.vuna-cost-regression` 对 `packages/base/lib` + `packages/obs/lib` 跑
+- `checks.vuna-cost-regression` 对 `packages/shared/base/lib` + `packages/tools/obs/lib` 跑
   `cost check --baseline checks/data/vuna-cost-baseline.jsonl`；基线当前 **831** 个定义；
 - 发现两类：`COST_INCREASE`（界变差，含 `concrete → ⊤`）与 `COST_FUEL_CAP`（当前分析
   预算耗尽而基线不是）；基线漂移分别报 `COST_MISSING` / `COST_STALE`；

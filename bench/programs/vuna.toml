@@ -4,4 +4,4 @@
 name = "vuna-bench"
 
 [dependencies]
-vuna-base = "../../packages/base"
+vuna-base = "../../packages/shared/base"

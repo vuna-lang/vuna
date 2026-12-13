@@ -34,7 +34,7 @@ imports_of() {
 }
 
 # 规则 3：Lowering 存在且是唯一的 Core 消费者。
-LOWER=packages/vunac-lowering/lib/Vunac/Lowering/Program.vuna
+LOWER=packages/compiler/vunac-lowering/lib/Vunac/Lowering/Program.vuna
 if [ ! -f "$LOWER" ]; then
   echo "ir-boundary: missing $LOWER (Core -> IR lowering must exist)"
   fail=$((fail + 1))
@@ -47,9 +47,9 @@ fi
 
 # 规则 3b：OCaml split codegen 已退役，不得重新引入。
 for gone in \
-  packages/vunac-driver/lib/Vunac/Driver/Split.vuna \
-  packages/vunac-driver/lib/Vunac/Driver/SplitGen.vuna \
-  packages/vunac-driver/lib/Vunac/Driver/Dt/Emit.vuna \
+  packages/compiler/vunac-driver/lib/Vunac/Driver/Split.vuna \
+  packages/compiler/vunac-driver/lib/Vunac/Driver/SplitGen.vuna \
+  packages/compiler/vunac-driver/lib/Vunac/Driver/Dt/Emit.vuna \
   packages/target-ocaml
 do
   if [ -e "$gone" ]; then
@@ -60,10 +60,10 @@ done
 
 # 规则 6（IR 只认符号契约）：`IrRuntime` / `IrBridge` 这类目标文本节点不得出现。
 for f in \
-  packages/ir/lib/Vuna/Ir/Model.vuna \
-  packages/ir/lib/Vuna/Ir/RuntimeContract.vuna \
-  packages/vunac-lowering/lib/Vunac/Lowering/Program.vuna \
-  packages/vunac-native/lib/Vuna/Target/Native/Module.vuna
+  packages/shared/ir/lib/Vuna/Ir/Model.vuna \
+  packages/shared/ir/lib/Vuna/Ir/RuntimeContract.vuna \
+  packages/compiler/vunac-lowering/lib/Vunac/Lowering/Program.vuna \
+  packages/compiler/vunac-native/lib/Vuna/Target/Native/Module.vuna
 do
   [ -f "$f" ] || continue
   if grep -nE '\bIrRuntime\b|\bIrBridge\b' "$f"; then
@@ -79,8 +79,8 @@ done
 # 「两个相邻字面量之间的空格」当成字面量内容（`Pair "fs" "Base.X"` 的
 # `" "` 就命中），对任何成对出现的字符串表都误报。
 if grep -noE '"[^"]*"' \
-  packages/ir/lib/Vuna/Ir/Model.vuna \
-  packages/ir/lib/Vuna/Ir/RuntimeContract.vuna |
+  packages/shared/ir/lib/Vuna/Ir/Model.vuna \
+  packages/shared/ir/lib/Vuna/Ir/RuntimeContract.vuna |
   grep -E '[ (){}]'
 then
   echo "ir-boundary: IR data module contains a text literal with spaces/brackets (target text?)"
@@ -90,17 +90,17 @@ fi
 # 规则 8（正向断言）：契约与符号表存在；符号表由契约枚举取键（编译期穷尽），
 # Lowering 仍跑 Intrinsics ↔ 契约的一致性检查。
 for f in \
-  packages/ir/lib/Vuna/Ir/RuntimeContract.vuna \
-  packages/ir/lib/Vuna/Ir/Sym.vuna \
-  packages/compiler-base/lib/Vunac/Base/RuntimeSym.vuna
+  packages/shared/ir/lib/Vuna/Ir/RuntimeContract.vuna \
+  packages/shared/ir/lib/Vuna/Ir/Sym.vuna \
+  packages/shared/compiler-base/lib/Vunac/Base/RuntimeSym.vuna
 do
   if [ ! -f "$f" ]; then
     echo "ir-boundary: missing $f (IR runtime contract)"
     fail=$((fail + 1))
   fi
 done
-if [ -f packages/ir/lib/Vuna/Ir/Sym.vuna ] &&
-  ! imports_of packages/ir/lib/Vuna/Ir/Sym.vuna | grep -qE '^Vunac\.Base\.RuntimeSym$'; then
+if [ -f packages/shared/ir/lib/Vuna/Ir/Sym.vuna ] &&
+  ! imports_of packages/shared/ir/lib/Vuna/Ir/Sym.vuna | grep -qE '^Vunac\.Base\.RuntimeSym$'; then
   echo "ir-boundary: Ir/Sym.vuna does not import Vunac.Base.RuntimeSym (table must be keyed by the contract)"
   fail=$((fail + 1))
 fi
@@ -110,7 +110,7 @@ if [ -f "$LOWER" ] && ! imports_of "$LOWER" | grep -qE '^Vuna\.Ir\.(RuntimeContr
 fi
 
 # 规则 9（native 后端）：`Native.Module` 必须消费 IR。
-NATIVE_MODULE=packages/vunac-native/lib/Vuna/Target/Native/Module.vuna
+NATIVE_MODULE=packages/compiler/vunac-native/lib/Vuna/Target/Native/Module.vuna
 if [ -f "$NATIVE_MODULE" ]; then
   if ! imports_of "$NATIVE_MODULE" | grep -qE '^Vuna\.Ir(\.|$)'; then
     echo "ir-boundary: $NATIVE_MODULE does not import Vuna.Ir (native backend must consume IR)"
@@ -119,7 +119,7 @@ if [ -f "$NATIVE_MODULE" ]; then
 fi
 
 # 规则 10（wasm 后端）：`Wasm.Module` 必须消费 IR。
-WASM_MODULE=packages/target-wasm/lib/Vuna/Target/Wasm/Module.vuna
+WASM_MODULE=packages/tools/target-wasm/lib/Vuna/Target/Wasm/Module.vuna
 if [ -f "$WASM_MODULE" ]; then
   if ! imports_of "$WASM_MODULE" | grep -qE '^Vuna\.Ir(\.|$)'; then
     echo "ir-boundary: $WASM_MODULE does not import Vuna.Ir (wasm backend must consume IR)"
@@ -129,7 +129,7 @@ fi
 
 # 规则 11（IR 模型层）：`Ir/Model.vuna` 的代码行（去注释）不得出现目标文本前缀
 # （`v_` / `t_` / `C_` / `f_` / `Unit.`）：模型只装形状。
-MODEL=packages/ir/lib/Vuna/Ir/Model.vuna
+MODEL=packages/shared/ir/lib/Vuna/Ir/Model.vuna
 if [ -f "$MODEL" ]; then
   if sed -e "s/--.*//" "$MODEL" | grep -qE "\"(v_|t_|C_|f_|Unit\.)"; then
     echo "ir-boundary: $MODEL contains target text (model layer must stay shape-only)"

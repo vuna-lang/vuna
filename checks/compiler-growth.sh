@@ -29,7 +29,7 @@ out=${1:?usage: compiler-growth.sh OUT}
 
 MAX_RATIO_MILLI=${VUNA_GROWTH_MAX_RATIO_MILLI:-2500}
 MAX_HEAP_RATIO_MILLI=${VUNA_GROWTH_MAX_HEAP_RATIO_MILLI:-3000}
-BASE=$PWD/packages/base
+BASE=$PWD/packages/shared/base
 work=$(mktemp -d "${TMPDIR:-/tmp}/vuna-growth.XXXXXX")
 trap 'rm -rf "$work"' EXIT INT TERM
 

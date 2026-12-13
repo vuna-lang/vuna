@@ -1,0 +1,10 @@
+# 基础设施三件套的验收包：内容寻址摘要 / 无损 CST / 查询图骨架。
+# 依赖 worktree 内的 compiler 包（三个模块都是它的导出模块）。
+[package]
+name = "infra"
+
+[dependencies]
+vunac = "../../../../../../packages/compiler/vunac"
+vuna-base = "../../../../../../packages/shared/base"
+
+# 自检程序：console 打印断言、fs/env 读自身源码做 CST roundtrip。

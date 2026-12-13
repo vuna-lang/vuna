@@ -1,5 +1,0 @@
-[package]
-name = "check-app-only"
-
-[dependencies]
-vuna-base = "../../../../../../../packages/base"

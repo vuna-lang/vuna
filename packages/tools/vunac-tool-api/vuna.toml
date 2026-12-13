@@ -1,0 +1,20 @@
+# vunac-tool-api：工具链消费的编译器稳定投影面（`Vunac.Tool.*`）。
+#
+# 只有这个包允许 import `Vunac.Driver.*` / `Vunac.Elab.*`；工具包依赖这里，而不是编译器
+# 内部模块。投影是显式 allowlist（`export import M (names...)`），新增能力先改这里。
+[package]
+name = "vunac-tool-api"
+
+[dependencies]
+vuna-base = "../../shared/base"
+vunac-base = "../../shared/compiler-base"
+vunac-frontend = "../../shared/vunac-frontend"
+vunac-driver = "../../compiler/vunac-driver"
+vunac-elab = "../../compiler/vunac-elab"
+
+[export]
+modules = [
+  "Vunac.Tool.Build",
+  "Vunac.Tool.Elab",
+  "Vunac.Tool.Session",
+]

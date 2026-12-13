@@ -11,6 +11,6 @@ description = "tools 侧：带导出面的包一遍精化"
 root = "repo"
 
 [[observe]]
-exec = ["sh", "checks/vuna-single-pass.sh", "$OUT", "packages/toolchain"]
+exec = ["sh", "checks/vuna-single-pass.sh", "$OUT", "packages/tools/toolchain"]
 merge = true
 exit = 0

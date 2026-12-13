@@ -1,0 +1,5 @@
+[package]
+name = "capstdin"
+
+[dependencies]
+vuna-base = "../../../../../../../../packages/shared/base"

@@ -1,5 +1,0 @@
-[package]
-name = "export-axiom"
-
-[dependencies]
-vuna-base = "../../../../../../packages/base"

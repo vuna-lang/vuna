@@ -1,5 +1,0 @@
-[package]
-name = "flitinf"
-
-[dependencies]
-vuna-base = "../../../../../../packages/base"

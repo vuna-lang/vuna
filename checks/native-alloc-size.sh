@@ -26,7 +26,7 @@ LIMIT=${VUNA_NATIVE_ALLOC_SIZE_LIMIT:-1400}
 gen_case() { # n dir
   n=$1 dir=$2
   mkdir -p "$dir/app"
-  printf '[package]\nname = "alloc-slope-%s"\n\n[dependencies]\nvuna-base = "%s/packages/base"\n' \
+  printf '[package]\nname = "alloc-slope-%s"\n\n[dependencies]\nvuna-base = "%s/packages/shared/base"\n' \
     "$n" "$(pwd)" >"$dir/vuna.toml"
   {
     printf 'data Box = Box Int\n\n'

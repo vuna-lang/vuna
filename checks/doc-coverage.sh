@@ -49,8 +49,8 @@ if [ "$reported_n" -ne "$missing_n" ]; then
   exit 1
 fi
 
-# 归组：每行形如 `missing docstring: M.x (/abs/.../packages/<包>/.../M.vuna:12)`，
-# 取行末括号里的路径，找 `packages` 后的目录名；不在 packages/ 下的按倒数第二段归组。
+# 归组：每行形如 `missing docstring: M.x (/abs/.../packages/<区域>/<包>/.../M.vuna:12)`，
+# 取行末括号里的路径，找 `packages` 后的第二段（区域后就是包名）；不在 packages/ 下的按倒数第二段归组。
 awk '{
   last = $NF
   sub(/^\(/, "", last)
@@ -58,7 +58,7 @@ awk '{
   sub(/:[0-9]+$/, "", last)
   n = split(last, seg, "/")
   owner = ""
-  for (i = 1; i < n; i++) if (seg[i] == "packages" && seg[i + 1] != "") { owner = seg[i + 1]; break }
+  for (i = 1; i < n - 1; i++) if (seg[i] == "packages" && seg[i + 1] != "" && seg[i + 2] != "") { owner = seg[i + 2]; break }
   if (owner == "" && n >= 2) owner = seg[n - 1]
   count[owner]++
 }

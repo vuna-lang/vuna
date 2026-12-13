@@ -4,8 +4,8 @@
 # 四个 scope（口径见 docs/reference/testing-checks.md「后端自举 conformance」）：
 #   selfhost         逐成员 `check --lib --app <member> --error-format json`（整仓 = 所有成员各查一遍）
 #   selfhost-stress  整仓单进程 `check --lib --app . --error-format json`（堆规模读数，不阻塞：超时记 skip）
-#   parity           packages/vunac/tests/cases/pure_cross/family/*/*.vuna 在 native / wasm 两个输出目标上对拍
-#   cases            packages/*/tests/cases 的每个夹具：负例比结构化诊断，正例要求零 error
+#   parity           packages/compiler/vunac/tests/cases/pure_cross/family/*/*.vuna 在 native / wasm 两个输出目标上对拍
+#   cases            packages/*/*/tests/cases 的每个夹具：负例比结构化诊断，正例要求零 error
 #
 # 用法:
 #   backend-check --compiler native [--scope selfhost,selfhost-stress,parity,cases] [--jobs N]
@@ -76,7 +76,7 @@ while [ ! -f "$repo/checks/ledger/features.toml" ]; do
   fi
   repo=$(dirname "$repo")
 done
-base=$repo/packages/base
+base=$repo/packages/shared/base
 
 if [ -z "$compiler_bin" ]; then
   var="VUNA_ALT_${compiler^^}"
@@ -248,7 +248,7 @@ run_selfhost_stress() {
 # ---------------------------------------------------------------------------
 parity_one() {
   local stem=$1 target=$2 case_dir fixture
-  case_dir=$(find "$repo"/packages/vunac/tests/cases/pure_cross*/family/"$stem" -maxdepth 0 -type d | head -1)
+  case_dir=$(find "$repo"/packages/compiler/vunac/tests/cases/pure_cross*/family/"$stem" -maxdepth 0 -type d | head -1)
   fixture="$case_dir/$stem.vuna"
   local outdir="$work/parity/$stem-$target" want got status=0 wantfile
   if should_stop; then
@@ -414,9 +414,9 @@ cases_skip_family() {
 
 cases_roots() {
   printf '%s\n' \
-    "$repo/packages/vunac/tests/cases" \
-    "$repo/packages/base/tests/cases" \
-    "$repo/packages/cli/tests/cases"
+    "$repo/packages/compiler/vunac/tests/cases" \
+    "$repo/packages/shared/base/tests/cases" \
+    "$repo/packages/tools/cli/tests/cases"
 }
 
 cases_family() {
@@ -487,8 +487,8 @@ if needs selfhost-stress; then
 fi
 
 if needs parity; then
-  printf '== parity: %s x target(s) %s\n' "$(find "$repo"/packages/vunac/tests/cases/pure_cross*/family -name '*.vuna' | wc -l)" "$targets"
-  for fixture in "$repo"/packages/vunac/tests/cases/pure_cross*/family/*/*.vuna; do
+  printf '== parity: %s x target(s) %s\n' "$(find "$repo"/packages/compiler/vunac/tests/cases/pure_cross*/family -name '*.vuna' | wc -l)" "$targets"
+  for fixture in "$repo"/packages/compiler/vunac/tests/cases/pure_cross*/family/*/*.vuna; do
     matches_filter "$fixture" || continue
     stem=$(basename "$(dirname "$fixture")")
     for target in ${targets//,/ }; do printf '%s\t%s\n' "$stem" "$target"; done

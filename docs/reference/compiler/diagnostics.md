@@ -14,8 +14,8 @@
 
 ## 数据模型
 
-实现：`packages/compiler-base/lib/Vunac/Base/Diagnostic.vuna`（模型 + 结果通道）、
-`packages/compiler-base/lib/Vunac/Base/Loc.vuna`（`Pos` / `Span` / 路径工具）。
+实现：`packages/shared/compiler-base/lib/Vunac/Base/Diagnostic.vuna`（模型 + 结果通道）、
+`packages/shared/compiler-base/lib/Vunac/Base/Loc.vuna`（`Pos` / `Span` / 路径工具）。
 
 ```text
 Severity = SevError | SevWarning | SevNote | SevHelp
@@ -51,7 +51,7 @@ Diagnostic = { id, severity, phase, category, code, message, labels, fields, tra
 - `Vunac.Base.Check` 重导出 `Source` + `Diag`；`Err` 载荷是 `Diagnostic`。
 - `Check.bind` / `step` / `traverse` 固定作用于 `Check`；`OkC` / `ErrC` 构造子避免与 `Base`
   门面重导出的 `Base.Data.Result` 冲突。
-- `Base.Data.Result`（字符串错误）只留给 `packages/base/` 标准库内部；compiler 与根工具链
+- `Base.Data.Result`（字符串错误）只留给 `packages/shared/base/` 标准库内部；compiler 与根工具链
   统一 `Check`。
 - 构造函数：`err : String -> Check a`（工具错误，`TOOL_Error`，phase = Tool，无源码 span）；
   `rawAt` / `rawNoLoc`（未分类的源码裸消息，新代码不要使用）；`icFuel` / `icInternal`
@@ -80,7 +80,7 @@ Resolver 在 `EVar` / 模式 / 限定名 / 类型表达式边界 `withFallbackSp
 | `IC_` | 编译器内部错误 | `Base/ErrorCatalog/Internal.vuna` |
 | `TOOL_` | 工具命令失败（CLI / 插件，无源码 span） | `Base/ErrorCatalog/Tool.vuna` |
 | `UN_` | 告警（未使用 / 冗余 / 遮蔽），severity = warning | `Base/ErrorCatalog/Usage.vuna` |
-| `LN_` / `FX_` | lint 规则 / 修复 | `packages/lint/lib/Vuna/Lint/Diagnostics.vuna` |
+| `LN_` / `FX_` | lint 规则 / 修复 | `packages/tools/lint/lib/Vuna/Lint/Diagnostics.vuna` |
 
 约定：符号语义稳定；一个码一种语义。**没有「诊断码只增不删」的约定**：vuna 未发布、
 无兼容义务，删改码允许（同步目录、`explain` 与夹具）。`vuna-dev errors explain CODE` 与
@@ -122,7 +122,7 @@ Resolver 在 `EVar` / 模式 / 限定名 / 类型表达式边界 `withFallbackSp
 
 ## 渲染视图
 
-实现：`packages/compiler-base/lib/Vunac/Base/Diagnostic/Render.vuna`。
+实现：`packages/shared/compiler-base/lib/Vunac/Base/Diagnostic/Render.vuna`。
 
 | 视图 | 入口 | 形态 |
 | --- | --- | --- |
@@ -201,7 +201,7 @@ warning 不会被自动修。
 
 ## LSP 映射
 
-实现：`packages/lsp/lib/Vuna/Lsp/Diagnostics.vuna`。
+实现：`packages/tools/lsp/lib/Vuna/Lsp/Diagnostics.vuna`。
 
 - 直接消费 `Diagnostic`：不从文本扫位置；依赖文件诊断按 span 文件过滤。
 - range 用完整 span（起止），UTF-16 换算；无位置诊断落到 0:0。
@@ -226,10 +226,10 @@ warning 不会被自动修。
 
 ## 测试与门禁
 
-- LSP 冒烟 `packages/lsp/tests/cases/*/case.toml`（`Exec.Lsp`）与
-  `packages/lsp/tests/Transport.vuna`：结构化诊断（0-based range、UTF-16、全部诊断、
+- LSP 冒烟 `packages/tools/lsp/tests/cases/*/case.toml`（`Exec.Lsp`）与
+  `packages/tools/lsp/tests/Transport.vuna`：结构化诊断（0-based range、UTF-16、全部诊断、
   quick fix、relatedInformation）与传输层行为。
-  `nix run .#vuna -- test packages/lsp --only lsp/ --jobs auto` 跑这一族。
+  `nix run .#vuna -- test packages/tools/lsp --only lsp/ --jobs auto` 跑这一族。
 - `checks/lib/diag-raw.sh`：compiler 内源码 / 清单诊断不得走裸 `err`，
   `showSpanLoc` 只能出现在渲染器 / 目标消息组装处。
 - 负例夹具双轨：结构化 `.diag.json` 期望（`--json` 聚合文档，`--bless-diag` 生成）与 `.err`
@@ -246,7 +246,7 @@ warning 不会被自动修。
 ## 边界
 
 - 列单位是 UTF-8 字节（不是码点）；渲染宽字符按字节 / 显示字符混合处理，LSP 边界换算 UTF-16。
-- `packages/base/` 标准库仍用 `Base.Data.Result`（字符串错误）；不要把 `Check` 扩散进 base。
+- `packages/shared/base/` 标准库仍用 `Base.Data.Result`（字符串错误）；不要把 `Check` 扩散进 base。
 - 消息模板为英文（机器格式稳定）；`--lang zh` / `[diagnostics].lang` 的 human 视图用目录中文
   说明替代消息，并附 `= message: <英文原文>`；机器 JSON 保留英文 `message` 并附
   `localizedMessage`。

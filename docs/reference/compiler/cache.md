@@ -89,7 +89,7 @@ lowering 在 native 产码总耗时里占比很小，实测净收益为负；保
 | 包级 `check` | 读 `<包状态>/elab/<pkgKey>/<模块>.elab` 的帧头：tag 里的编译器身份 == 当前 `cache-tag`，且 codec 里的输入摘要 == 当前 `cmAddr`（本包与依赖各自的状态目录） | 精化脏模块；依赖导出面缺件 ⇒ 递归构建依赖，仍缺才回退全量；依赖闭包里两个包导出同名模块 ⇒ 直接回退全量（歧义由 loader 报 `RN_AmbiguousModule`） |
 | 包级 `build` | 先精化脏模块 → codegen → 链接，成功后写 `build-meta.json` | 冷构建的完整成本 |
 | 同树重复 `build` | `<pkg>/.output/build-meta.json` 与当前输入一致（含二进制身份 `cache-tag`） | 重跑 codegen + `cc` |
-| 依赖身份 | 不读缓存：`manifest:<toml 摘要>:<根源闭包摘要>`（源码 + manifest 现场算） | —（依赖源码变化即换输入摘要） |
+| 依赖身份 | 不读缓存：`manifest:<归一后 toml 摘要>:<根源闭包摘要>`（源码 + manifest 现场算；依赖路径归一为 `<dep>`，与目录位置无关） | —（依赖源码变化即换输入摘要） |
 | 依赖 / 干净模块载荷 | 读同一 `.elab` 文件的载荷（帧头已命中才读）；缺失 / 损坏 ⇒ 按 miss 重算 | 重算该模块（依赖面缺件则整包回退） |
 | 依赖模块顺序 | 不读缓存：按（内容键, 模块名）确定性排序 | —（同一输入恒得同一顺序） |
 
@@ -98,7 +98,8 @@ lowering 在 native 产码总耗时里占比很小，实测净收益为负；保
 缓存 key 里的「编译器」段不是二进制指纹，而是**内容身份**：
 
 - 编译器包（本包模块含 `Vunac.Loader.CompilerId`）的身份 = 本包源闭包（模块名 → 内容哈希，
-  按名排序）+ 依赖身份摘要（源码闭包 + manifest）+ `vunac-id 2`（`Fingerprint.compilerIdOf`）；
+  按名排序）+ 依赖身份摘要（源码闭包 + 归一后的 manifest）+ `vunac-id 2`（`Fingerprint.compilerIdOf`）；
+  依赖路径只是位置：同源换目录不换身份，也不需要为纯搬目录轮换 seed；
 - 其他包的身份 = 构建它的编译器的身份（继承）。
 
 源闭包摘要不是多项式滚动：`(模块名, 内容键)` 经 `Bytes` 自定界编码后取 `Hash.contentKey`
@@ -205,7 +206,7 @@ tag 则让 `--explain` 能直接区分 `stale:compiler-identity` 与 `stale:inpu
   `workspace member dependency cycle`，没有静默兜底。
 - 擦除位未解元变量的共享不靠读侧重编号：写精化单元时 `Driver.Cache.freezeCachedProgram`
   按「模块名 + 首次出现顺序」冻结成负编号（fresh 编号从 0 起，二者天然不相交）；冻结 id
-  只由模块自身内容决定，与接口 / worker 顺序无关（`packages/vunac/tests/cases/66_meta_shift/case.toml`
+  只由模块自身内容决定，与接口 / worker 顺序无关（`packages/compiler/vunac/tests/cases/66_meta_shift/case.toml`
   锁定）。
 
 ## 观测
@@ -230,13 +231,13 @@ tag 则让 `--explain` 能直接区分 `stale:compiler-identity` 与 `stale:inpu
 - **模块级精化对拍**：`vuna audit-elab <包目录>` 对每个本包模块用「只带导入接口」精化一次，
   与整程序精化的同一模块比较 datas / defs / globals / insts / classes（defs 先按模块名
   规范化冻结残余 meta）。全部一致打印 `ok`，否则打印差异段与首个差异 def 的类型/体规模。
-  `checks.elab-module-audit` 对 `packages/base` 守这条不变量。
+  `checks.elab-module-audit` 对 `packages/shared/base` 守这条不变量。
 - **模块级 IR 对拍**：`vuna audit-ir <包目录>` 对每个本包模块用整程序的 `LwEnv` /
   `IrShared` 单独 lowering，与整程序 `IrUnit` 的同一模块切片比较定义元数据（名字 / arity /
   deps / recOk / initGuard / 签名）、SCC 分区、类型声明与规范化后的定义体（`Ir.Canonical` 按
   定义遍历顺序重编号 binder，消除 per-unit 编号差异）。`IrShared` 与入口是程序级，不按
   模块切分。跨模块 SCC 单独报告（这些模块不能独立成单元）。
-  `checks.ir-module-audit` 对 `packages/base` 守「无跨模块 SCC + 每模块一致」，并额外
+  `checks.ir-module-audit` 对 `packages/shared/base` 守「无跨模块 SCC + 每模块一致」，并额外
   用同一份程序分别走模块装配与整程序路径生成 native 文本，要求逐字节一致。
   codegen 默认走模块装配（`lowerModulesProgramOf`）：单元先规范化，装配时重算全局
   SCC、串好 binder 编号并摊平；`VUNA_IR_ASSEMBLY=0` 退回整程序单单元路径。
@@ -261,7 +262,7 @@ tag 则让 `--explain` 能直接区分 `stale:compiler-identity` 与 `stale:inpu
 - **warning 可能不完整**：`-W` / `--deny-warnings` 强制本包模块重新精化（依赖包仍复用接口），
   普通 `vuna check` 不显示 warning。
 - **依赖源码变化（含注释）会让依赖方多一次未命中**：依赖身份是
-  `manifest:<toml 摘要>:<根源闭包摘要>`，没有 `ifaceHash` 快照来吸收注释 / opaque 体变化。
+  `manifest:<归一后 toml 摘要>:<根源闭包摘要>`，没有 `ifaceHash` 快照来吸收注释 / opaque 体变化。
 - **无 manifest 的单文件不写接口**：没有可判定的「本包」边界。有 manifest 的包（包括入口-only
   包）写 `Main` 与 app 模块的接口；`-W` / `--deny-warnings` / `--fix` 会强制本包重算，因此
   warning 不会因为后续命中缓存而静默消失。

@@ -75,8 +75,8 @@ smoke() {
 
 smoke version "$VUNA" --version
 smoke check "$VUNA" check "$fixture"
-smoke fmt-check "$VUNA" fmt --check packages/base/lib/Base/Data/Bool.vuna
-smoke lint "$VUNA" lint --max-warnings 0 packages/base/lib/Base/Data/Bool.vuna
+smoke fmt-check "$VUNA" fmt --check packages/shared/base/lib/Base/Data/Bool.vuna
+smoke lint "$VUNA" lint --max-warnings 0 packages/shared/base/lib/Base/Data/Bool.vuna
 smoke dev-checks "$exec_dir/vuna-dev" verify list
 smoke test-list "$VUNA" test --list
 smoke repl sh -c 'printf "1 + 2\n" | "$VUNA" repl | grep -q "vuna> 3"'

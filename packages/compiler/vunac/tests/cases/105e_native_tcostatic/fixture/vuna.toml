@@ -1,0 +1,5 @@
+[package]
+name = "tcostatic"
+
+[dependencies]
+vuna-base = "../../../../../../../packages/shared/base"

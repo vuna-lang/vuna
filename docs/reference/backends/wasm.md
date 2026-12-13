@@ -151,7 +151,7 @@ anyref 局部，结果位置按未装箱整数生成、直接落在 `i64` 上；
 | 其它 | `arrayEmpty`；`@vuna@log@on` / `@vuna@log@emit`（文本日志，按 `VUNA_LOG*` 写 stderr / `VUNA_LOG_FILE`）；obs 叶子桩 |
 
 契约 ↔ 表的一致性（`irInlineArity` 的 arity、未实现符号清单）由
-`packages/target-wasm/tests/RuntimeTable.vuna` 冻结。
+`packages/tools/target-wasm/tests/RuntimeTable.vuna` 冻结。
 
 - **运行时错误报告**统一为 `vuna: runtime error: <msg>\n`（stderr，exit 2），与 OCaml 报告器
   `dt_report_exn` 的第一行一致；`assert` / `todo` 分别加 `assertion failed: ` / `TODO: ` 前缀。
@@ -212,14 +212,14 @@ jsonl 的 `pid` 固定 `0`，文件路径相对 `--dir` 的 preopen 根，退出
   作用域回到条件后的基线）。`gsNextLam` 与函数表单调累加，`mergeArmState` 按名字取并集。
   若两臂都从条件后的状态起步，两臂各自的 lambda 会拿到同一个 `$lamN`，后一臂的闭包函数在
   按名去重时被丢掉，else 臂的 `ref.func` 便指向 then 臂的函数体。回归夹具：
-  `packages/vunac/tests/cases/pure_cross/family/49_if_branch_closures/49_if_branch_closures.vuna`（期望 `11110`），由
+  `packages/compiler/vunac/tests/cases/pure_cross/family/49_if_branch_closures/49_if_branch_closures.vuna`（期望 `11110`），由
   suite 的 `pure-cross` 分类对拍三端。
 - 闭包函数先插到 `gsFuncs` 头部、装配时 reverse；elem 名字同样 reverse 后追加固定的
   `$rt_effThunk` / `$rt_effResumeClo`。`$lam<n>` 只由生成顺序决定且不复用。
 
 ## 验证
 
-- `packages/vunac/tests/cases/106_wasm_*/case.toml`（e2e，按场景拆分）：WAT 产物形状、
+- `packages/compiler/vunac/tests/cases/106_wasm_*/case.toml`（e2e，按场景拆分）：WAT 产物形状、
   顶层函数 `$f_<name>`、闭包函数进 `(elem declare func ...)`、WAT 确定性 + 每行 ≤100 列、
   除零 / 数组越界 / `assert` / `prim_fail` / `todo` 的错误文本、`--no-compile`、拒绝面、
   `--target` 取值校验；另有 2000 次 perform（引擎默认栈）与重复 resume 的 one-shot trap
@@ -228,10 +228,10 @@ jsonl 的 `pid` 固定 `0`，文件路径相对 `--dir` 的 preopen 根，退出
   `Nothing`、cwd 恒 `/`、stdin 能力告警）。
 - 共享语义（含 handler / 续延 / abort / 嵌套 / 宿主 console / 高阶 API）由 suite 的
   `pure-cross` 分类对拍三端（OCaml 是语义 oracle）；新增共享能力先加
-  `packages/vunac/tests/cases/pure_cross/` 夹具，再实现两个后端。
-- 引擎支持矩阵由 `packages/vunac/tests/WasmEngineProbe.vuna` 锁住：纯程序、内建宿主效应、用户 handler 与
+  `packages/compiler/vunac/tests/cases/pure_cross/` 夹具，再实现两个后端。
+- 引擎支持矩阵由 `packages/compiler/vunac/tests/WasmEngineProbe.vuna` 锁住：纯程序、内建宿主效应、用户 handler 与
   作用域 handler 的产物都在默认配置下可编译运行。
-- 宿主（`wasm-host/`）由 `packages/vunac/tests/WasmJsHost.vuna` 冒烟：同一份 `.wasm` 在 Node（V8）上的
+- 宿主（`wasm-host/`）由 `packages/compiler/vunac/tests/WasmJsHost.vuna` 冒烟：同一份 `.wasm` 在 Node（V8）上的
   stdout / exit / 失败文本按宿主契约断言。
 - CI 门禁：`checks.vuna-tests-wasm`（整份 wasm matrix 在 V8 上跑，
   `checks/ledger/wasm-allow-fail.txt` 是允许失败清单，当前为空）与 `checks.vuna-wasm-browser`
@@ -399,7 +399,7 @@ stdin / terminal。浏览器宿主层在 `wasm-host/`；Chromium 实跑由 `.#vu
 
 ## 插件形态
 
-wasm 后端在独立包 `packages/target-wasm`（二进制 `vuna-target-wasm`），不在 `seed-native/`
+wasm 后端在独立包 `packages/tools/target-wasm`（二进制 `vuna-target-wasm`），不在 `seed-native/`
 内。编译器完成 DT 检查 + Lowering 后，把 `IrProgram` 用 `Vuna.Ir.Codec` 编码，以子进程调用：
 
 ```console

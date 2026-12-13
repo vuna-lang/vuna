@@ -1,0 +1,5 @@
+[package]
+name = "abi"
+
+[dependencies]
+vuna-base = "../../../../../../../packages/shared/base"

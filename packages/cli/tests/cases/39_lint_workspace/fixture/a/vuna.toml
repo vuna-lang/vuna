@@ -1,8 +1,0 @@
-[package]
-name = "a"
-
-[dependencies]
-vuna-base = "../../../../../../../packages/base"
-
-[lint]
-max-warnings = -1

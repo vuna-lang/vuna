@@ -1,8 +1,0 @@
-[package]
-name = "greet"
-
-[export]
-modules = ["Greet", "Greet.Internal"]
-
-[dependencies]
-vuna-base = "../../../../../../packages/base"

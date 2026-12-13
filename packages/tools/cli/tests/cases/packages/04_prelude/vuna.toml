@@ -1,0 +1,8 @@
+[package]
+name = "prelude"
+
+[dependencies]
+vuna-base = "../../../../../../../packages/shared/base"
+
+[test-dependencies]
+vuna-test = "../../../../../../../packages/tools/test"

@@ -1,5 +1,0 @@
-[package]
-name = "lsp-22b-unused-import"
-
-[dependencies]
-vuna-base = "../../../../../../packages/base"

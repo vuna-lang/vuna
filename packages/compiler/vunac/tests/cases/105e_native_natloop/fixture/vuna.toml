@@ -1,0 +1,5 @@
+[package]
+name = "natloop"
+
+[dependencies]
+vuna-base = "../../../../../../../packages/shared/base"

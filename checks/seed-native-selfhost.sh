@@ -11,7 +11,7 @@ set -eu
 
 OUT=${1:?usage: seed-native-selfhost.sh OUT}
 : "${VUNA_SEED:?VUNA_SEED 未设置}"
-export VUNA_BASE="$PWD/packages/base"
+export VUNA_BASE="$PWD/packages/shared/base"
 export VUNA_IFACE_WRITE=0
 # 同一 OUT 可能被多次复用：先清掉上一轮的产物（`s1`/`s2`/`b1` 只在 OUT 里，不写 cwd）。
 rm -rf "$OUT/s1" "$OUT/s2" "$OUT/b1" "$OUT/vuna-stage1"
@@ -27,7 +27,7 @@ if [ "$ACTUAL_SEED_S" != "$EXPECTED_SEED_S" ]; then
 fi
 
 # stage0 对 compiler 包生成 stage1 文件集。
-"$VUNA_SEED" pack --no-compile --target native --out "$OUT/s1" packages/vunac
+"$VUNA_SEED" pack --no-compile --target native --out "$OUT/s1" packages/compiler/vunac
 sh nix/seed/tcb-check.sh nix/seed/forbidden.txt "$OUT/s1"
 
 total_seed_files=$(find seed-native -type f | wc -l | tr -d ' ')
@@ -55,6 +55,6 @@ cp -r "$OUT/s1" "$OUT/b1"
 cp "$OUT/b1/bin/vunac" "$OUT/vuna-stage1"
 
 # stage1 再生成 → stage2；两者逐字节一致。
-"$OUT/vuna-stage1" pack --no-compile --target native --out "$OUT/s2" packages/vunac
+"$OUT/vuna-stage1" pack --no-compile --target native --out "$OUT/s2" packages/compiler/vunac
 diff -r "$OUT/s1" "$OUT/s2"
 sh nix/seed/tcb-check.sh nix/seed/forbidden.txt "$OUT/s2"

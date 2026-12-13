@@ -22,6 +22,16 @@ let
   # 包依赖闭包由 vuna.toml 派生（`nix/build/graph.nix`）。
   graph = import ./graph.nix { };
 
+  # 包目录的区域（`packages/<region>/<pkg>`）。
+  regions = [
+    "shared"
+    "compiler"
+    "tools"
+  ];
+
+  # 短目录名 → 仓库内路径（`packages/<region>/<pkg>`）。
+  pkgPathOf = dir: "packages/${graph.regionOf.${dir}}/${dir}";
+
   # CI 门禁分组与 PR gate 计划。
 
   # 安装时剥符号表：vuna 的运行时报错/回栈标签来自 `dt_def_locs`（`.data` 里的
@@ -110,9 +120,11 @@ let
         else if lib.head segs != "packages" then
           false
         else if n == 2 then
-          lib.elem (lib.elemAt segs 1) deps
+          lib.elem (lib.elemAt segs 1) regions
         else if n == 3 then
-          lib.elem (lib.elemAt segs 2) [
+          lib.elem (lib.elemAt segs 2) deps
+        else if n == 4 then
+          lib.elem (lib.elemAt segs 3) [
             "lib"
             "app"
             "vuna.toml"
@@ -130,8 +142,8 @@ let
       path = "${srcRootStr}/${rel}";
     };
 
-  baseSrc = dirSrc "vuna-base-src" "packages/base";
-  obsSrc = dirSrc "vuna-obs-src" "packages/obs";
+  baseSrc = dirSrc "vuna-base-src" "packages/shared/base";
+  obsSrc = dirSrc "vuna-obs-src" "packages/tools/obs";
   nativeSeedSrc = dirSrc "vunac-native-seed-src" "seed-native";
   wasmHostSrc = dirSrc "vuna-wasm-host-src" "wasm-host";
 
@@ -154,7 +166,7 @@ let
   };
 
   # 生成器自身的构建占位：`BuiltinArtifact` 静态 import 驱动，驱动又 import
-  # `Vunac.Builtin.CoreState`。生成器只编译 `packages/core`（`packageOwnsBuiltin` 为真），
+  # `Vunac.Builtin.CoreState`。生成器只编译 `packages/shared/core`（`packageOwnsBuiltin` 为真），
   # 不会读 payload，所以占位模块足以打破「生成器依赖自己的产物」这个环。
   coreStateStub = pkgs.writeText "Vunac-Builtin-CoreState-stub.vuna" ''
     module Vunac.Builtin.CoreState where
@@ -169,36 +181,36 @@ let
     coreStatePayload = "@core-state-stub"
   '';
 
-  # Core 内建产物生成器：用**种子**编译器把 `packages/vunac/app/Debug/BuiltinArtifact.vuna`
+  # Core 内建产物生成器：用**种子**编译器把 `packages/compiler/vunac/app/Debug/BuiltinArtifact.vuna`
   # 编成独立二进制。二进制只装在 `$out/bin/vunac`；`vuna-core-state` 与 devShell /
   # rotation 在仓库根布局里运行它生成真实产物。
   vuna-builtin-artifact = mkStage {
     name = "vuna-builtin-artifact-${version}";
-    description = "generate Vunac.Builtin.CoreState from packages/core";
+    description = "generate Vunac.Builtin.CoreState from packages/shared/core";
     mainProgram = "vunac";
     build = ''
       mkdir -p "$out/bin"
       cp -r ${srcFor "vunac" pkgDeps.vunac}/packages packages
       chmod -R u+w .
-      mkdir -p packages/vunac-driver/lib/Vunac/Builtin
-      cp ${coreStateStub} packages/vunac-driver/lib/Vunac/Builtin/CoreState.vuna
-      chmod u+w packages/vunac-driver/lib/Vunac/Builtin/CoreState.vuna
+      mkdir -p packages/compiler/vunac-driver/lib/Vunac/Builtin
+      cp ${coreStateStub} packages/compiler/vunac-driver/lib/Vunac/Builtin/CoreState.vuna
+      chmod u+w packages/compiler/vunac-driver/lib/Vunac/Builtin/CoreState.vuna
       export VUNA_ELAB_FULL=1
       # 全新包状态：产物必须只由当前源码 + 当前编译器决定，不能吃上一次构建的接口缓存。
       export VUNA_PKG_STATE="$TMPDIR/state"
       mkdir -p "$VUNA_PKG_STATE"
-      ${vunac-native-seed}/bin/vunac-seed pack --target native --entry packages/vunac/app/Debug/BuiltinArtifact.vuna --out "$TMPDIR/gen" packages/vunac
+      ${vunac-native-seed}/bin/vunac-seed pack --target native --entry packages/compiler/vunac/app/Debug/BuiltinArtifact.vuna --out "$TMPDIR/gen" packages/compiler/vunac
       cp "$TMPDIR/gen/bin/vunac" "$out/bin/vunac"
     '';
   };
 
-  # 真正的内建 `Core` 产物：构建期从 `packages/core` 生成，不入库。
+  # 真正的内建 `Core` 产物：构建期从 `packages/shared/core` 生成，不入库。
   # 一份完整精化接口（编译器用），一份表面投影（导出表 + fixity，工具链用）；同一次精化、同一份真源。
   # 输入只有当前源码与种子编译器；产物路径里的逻辑名不携带构建根，可以安全放进 store。
   vuna-core-state =
     pkgs.runCommand "vuna-core-state-${version}"
       {
-        meta.description = "generated Core artifacts from packages/core (elab unit + tool surface)";
+        meta.description = "generated Core artifacts from packages/shared/core (elab unit + tool surface)";
       }
       ''
         mkdir -p "$out"
@@ -207,7 +219,7 @@ let
         export VUNA_ELAB_FULL=1
         export VUNA_PKG_STATE="$TMPDIR/state"
         mkdir -p "$VUNA_PKG_STATE"
-        ${vuna-builtin-artifact}/bin/vunac --pkg packages/core \
+        ${vuna-builtin-artifact}/bin/vunac --pkg packages/shared/core \
           --out "$out/CoreState.vuna" \
           --surface-out "$out/CoreSurface.vuna"
       '';
@@ -215,19 +227,19 @@ let
   # 把生成的内建产物装回被拷贝的包源码树：编译 `vunac-driver` 的派生要 CoreState，
   # 编译 / 消费 `vuna-toolkit-core` 的派生要表面投影。
   installBuiltinArtifacts = ''
-    if [ -d packages/vunac-driver ]; then
-      mkdir -p packages/vunac-driver/lib/Vunac/Builtin
-      cp ${vuna-core-state}/CoreState.vuna packages/vunac-driver/lib/Vunac/Builtin/CoreState.vuna
-      chmod u+w packages/vunac-driver/lib/Vunac/Builtin/CoreState.vuna
+    if [ -d packages/compiler/vunac-driver ]; then
+      mkdir -p packages/compiler/vunac-driver/lib/Vunac/Builtin
+      cp ${vuna-core-state}/CoreState.vuna packages/compiler/vunac-driver/lib/Vunac/Builtin/CoreState.vuna
+      chmod u+w packages/compiler/vunac-driver/lib/Vunac/Builtin/CoreState.vuna
     fi
-    if [ -d packages/toolkit-core ]; then
-      mkdir -p packages/toolkit-core/lib/Vuna/Toolkit
-      cp ${vuna-core-state}/CoreSurface.vuna packages/toolkit-core/lib/Vuna/Toolkit/CoreSurface.vuna
-      chmod u+w packages/toolkit-core/lib/Vuna/Toolkit/CoreSurface.vuna
+    if [ -d packages/tools/toolkit-core ]; then
+      mkdir -p packages/tools/toolkit-core/lib/Vuna/Toolkit
+      cp ${vuna-core-state}/CoreSurface.vuna packages/tools/toolkit-core/lib/Vuna/Toolkit/CoreSurface.vuna
+      chmod u+w packages/tools/toolkit-core/lib/Vuna/Toolkit/CoreSurface.vuna
     fi
   '';
 
-  # native 后端的 IR 调试入口（`packages/vunac/app/Debug/NativeIr.vuna`）：只服务
+  # native 后端的 IR 调试入口（`packages/compiler/vunac/app/Debug/NativeIr.vuna`）：只服务
   # 工具 / 排障（`vuna-dev ir dump --after native.*` 转发到这里），不发布、不进 bundle。
   vuna-native-ir = mkStage {
     name = "vuna-native-ir-${version}";
@@ -241,7 +253,7 @@ let
       export VUNA_ELAB_FULL=1
       export VUNA_PKG_STATE="$TMPDIR/state"
       mkdir -p "$VUNA_PKG_STATE"
-      ${vunac-native-seed}/bin/vunac-seed pack --target native --entry packages/vunac/app/Debug/NativeIr.vuna --out "$TMPDIR/ir" packages/vunac
+      ${vunac-native-seed}/bin/vunac-seed pack --target native --entry packages/compiler/vunac/app/Debug/NativeIr.vuna --out "$TMPDIR/ir" packages/compiler/vunac
       cp "$TMPDIR/ir/bin/vunac" "$out/bin/vuna-native-ir"
     '';
   };
@@ -284,7 +296,7 @@ let
           s: ''cp -a --reflink=auto --no-preserve=mode ${s}/store/. "$VUNA_PKG_STATE/"''
         ) stores}
         chmod -R u+w "$VUNA_PKG_STATE"
-        ${vunac-native-seed}/bin/vunac-seed build "packages/${dir}"
+        ${vunac-native-seed}/bin/vunac-seed build "${pkgPathOf dir}"
         cp -a --reflink=auto "$VUNA_PKG_STATE" "$out/store"
         cp ${vunac-native-seed}/cache-tag "$out/cache-tag"
         if [ -f ${vunac-native-seed}/build-id ]; then cp ${vunac-native-seed}/build-id "$out/build-id"; fi
@@ -358,7 +370,7 @@ let
         chmod -R u+w "$TMPDIR/vuna-state"
         export VUNA_PKG_STATE="$TMPDIR/vuna-state"
         export VUNA_ELAB_FULL=1
-        ${vunac-native-seed}/bin/vunac-seed pack --target native "packages/${dir}" --out "$TMPDIR/vuna-out"
+        ${vunac-native-seed}/bin/vunac-seed pack --target native "${pkgPathOf dir}" --out "$TMPDIR/vuna-out"
         cp "$TMPDIR/vuna-out/bin/${pkg}" "$out/bin/${installAs}"
         # 产品 / 自动化工具面的编译器插件就是 seed 二进制（`vunac-seed`），
         # 库包 store 也由 seed 构建：插件的 `cache-tag` / `build-id` 必须与它们同源，
@@ -601,7 +613,7 @@ let
     # 这里只算 compiler 自己的模块。
     cp -a --reflink=auto --no-preserve=mode ${libPkgs.vunac}/store/. "$VUNA_PKG_STATE/"
     chmod -R u+w "$VUNA_PKG_STATE"
-    ${vunac-native-seed}/bin/vunac-seed pack packages/vunac --target native --out "$TMPDIR/native"
+    ${vunac-native-seed}/bin/vunac-seed pack packages/compiler/vunac --target native --out "$TMPDIR/native"
     cp "$TMPDIR/native/bin/vunac" "$out/bin/vunac"
     if [ -f "$TMPDIR/native/build-id" ]; then cp "$TMPDIR/native/build-id" "$out/build-id"; fi
     sha256sum "$out/bin/vunac" | cut -d' ' -f1 > "$out/cache-tag"
@@ -704,7 +716,7 @@ let
         cd repo
         chmod -R u+w .
         ${installBuiltinArtifacts}
-        export VUNA_BASE="$PWD/packages/base"
+        export VUNA_BASE="$PWD/packages/shared/base"
         export VUNA_CHROMIUM="$(ls -d ${pkgs.playwright-driver.browsers-chromium}/chromium-*/chrome-linux64/chrome)"
         export TMPDIR="$PWD/.tmp"
         # 浏览器需要可写的 HOME/XDG：崩溃上报器（crashpad）没有 database 目录会 SIGTRAP。

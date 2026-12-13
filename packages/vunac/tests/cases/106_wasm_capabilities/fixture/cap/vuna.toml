@@ -1,5 +1,0 @@
-[package]
-name = "cap"
-
-[dependencies]
-vuna-base = "../../../../../../../packages/base"

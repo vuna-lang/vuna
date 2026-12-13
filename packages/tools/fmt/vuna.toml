@@ -1,0 +1,28 @@
+# vuna-fmt：源码格式化器与 `fmt` 命令插件（二进制 `vuna-fmt`）。
+[package]
+name = "vuna-fmt"
+
+[dependencies]
+vuna-base = "../../shared/base"
+vunac-base = "../../shared/compiler-base"
+vunac-frontend = "../../shared/vunac-frontend"
+vuna-plugin-kit = "../../shared/plugin-kit"
+vuna-toolkit-core = "../../tools/toolkit-core"
+vuna-obs = "../../tools/obs"
+
+[export]
+modules = [
+  "Vuna.Fmt",
+  "Vuna.Fmt.Cli",
+  "Vuna.Fmt.Comment",
+  "Vuna.Fmt.Decl",
+  "Vuna.Fmt.Doc",
+  "Vuna.Fmt.Expr",
+  "Vuna.Fmt.Plugin",
+  "Vuna.Fmt.Spec",
+  "Vuna.Fmt.Util",
+]
+
+
+[test-dependencies]
+vuna-test = "../../tools/test"

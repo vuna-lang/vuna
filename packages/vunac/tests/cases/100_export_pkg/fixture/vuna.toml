@@ -1,8 +1,0 @@
-[package]
-name = "export-pkg"
-
-[export]
-modules = ["P", "Q"]
-
-[dependencies]
-vuna-base = "../../../../../../packages/base"
