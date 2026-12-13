@@ -869,8 +869,9 @@ caseOf : PkgTestCache -> PackageContext -> SplitInputs -> PkgTestSpec -> Maybe P
 caseOf cache ctx inputs spec bundle =
   let
     tags = ["area:tests"]
-    meta =
-      TCase.Meta tags "fast" (Matrix.labelsOf "tool") TCase.Process TCase.Shared spec.specTimeout 0
+    -- 模块 case 的墙钟含一次性 wrapper 构建（冷包 1–3 min），不参与引擎预算：
+    -- 运行预算与构建预算由 runner 分别记 `timeout` / `compile` / `build` 断言。
+    meta = TCase.Meta tags "fast" (Matrix.labelsOf "tool") TCase.Process TCase.Shared 0 0
   in case spec.specError of
     Just reason => TCase.Case spec.specName meta (TCase.Broken reason) (pure MkUnit)
     Nothing => TCase.Case spec.specName meta TCase.Ready (caseBody cache ctx inputs spec bundle)
@@ -1428,7 +1429,7 @@ buildCacheSchema = "vuna-pkg-test-build 3"
 
 -- | 内部：bundle 缓存 schema（与单模块缓存分开，bundle 键口径独立演进）。
 bundleCacheSchema : String
-bundleCacheSchema = "vuna-pkg-test-bundle 1"
+bundleCacheSchema = "vuna-pkg-test-bundle 2"
 
 -- | 内部：module wrapper 固定 import 的模块（与 `moduleWrapperSource` 共用同一份清单）。
 caseWrapperImports : List String
@@ -1559,6 +1560,90 @@ cacheHit dir =
     stamp <- TEnv.hostFileExists "${dir}/built"
     pure (bin && stamp)
 
+-- | 内部：构建步骤（编译 / 链接）的预算下限（秒）。
+--
+-- bundle wrapper 一次要精化整包 module case，实测 1–3 min，远大于单 case 的运行预算。
+-- 构建预算与运行预算分开：冷包首个 case 不因为「把构建算进 case 墙钟」而误判超时。
+buildBudgetSecs : Int
+buildBudgetSecs = 600
+
+-- | 内部：构建预算 = case 预算与下限取大。
+buildBudgetOf : PkgTestSpec -> Int
+buildBudgetOf spec =
+  if spec.specTimeout > buildBudgetSecs then spec.specTimeout else buildBudgetSecs
+
+-- | 内部：抢锁轮询次数（每次 20ms）；等共享产物时按构建预算放大。
+buildLockFuelFor : Int -> Int
+buildLockFuelFor secs = secs * 50
+
+-- | 内部：共享构建的失败戳：同键后续 case 直接复用结论，不再重投一次编译。
+buildFailurePath : String -> String
+buildFailurePath cacheDir = "${cacheDir}/failed"
+
+-- | 内部：读失败戳（无 = `Nothing`）。
+buildFailureOf : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Maybe String)
+buildFailureOf cacheDir =
+  do
+    exists <- TEnv.hostFileExists (buildFailurePath cacheDir)
+    if exists then
+      do
+        text <- TEnv.hostReadFile (buildFailurePath cacheDir)
+        pure (Just (trim (fromMaybe "" text)))
+    else
+      pure Nothing
+
+-- | 内部：等共享产物就绪；`True` = 抢到构建权、调用方需要自己构建。
+--
+-- 每个并行桶有自己的 `buildDir`，但共享的是 `cacheDir` 里的产物。只按 `buildDir`
+-- 抢锁会让 `--jobs auto` 的每个桶各编一遍同一个 bundle。这里按 `<cacheDir>/.lock`
+-- 单飞：等待期间一旦产物或失败戳出现就结束；燃料耗尽才清残留锁自己构建。
+waitForArtifact : String -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Bool
+waitForArtifact cacheDir fuel =
+  if fuel <= 0 then
+    do
+      _ <- Lock.lockRemoveTree buildLockOps "${cacheDir}/.lock"
+      pure True
+  else
+    do
+      hit <- cacheHit cacheDir
+      if hit then
+        pure False
+      else
+        do
+          failed <- buildFailureOf cacheDir
+          case failed of
+            Just _ => pure False
+            Nothing =>
+              do
+                ok <- makeDirExclusive "${cacheDir}/.lock"
+                if ok then
+                  pure True
+                else
+                  do
+                    sleepMicros 20000
+                    waitForArtifact cacheDir (fuel - 1)
+
+-- | 内部：bundle 共享单元的构建（编译 + 链接 + 落缓存）；失败记断言并写失败戳。
+buildSharedUnit : PkgTestCache -> PackageContext -> String -> PkgTestSpec -> String -> String -> String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+buildSharedUnit cache ctx wrapper spec buildDir caseDir cacheDir key =
+  do
+    compiled <- compilePreparedUnit cache ctx wrapper buildDir (buildBudgetOf spec)
+    case compiled of
+      Just msg => recordBuildFailure cacheDir "compile" msg
+      Nothing =>
+        do
+          built <- buildShared buildDir caseDir (buildBudgetOf spec)
+          case built of
+            Just msg => recordBuildFailure cacheDir "build" msg
+            Nothing => storeBinaryIn cacheDir buildDir caseDir key
+
+-- | 内部：构建失败：记一条断言，并给同键的后续 case 留结论。
+recordBuildFailure : String -> String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+recordBuildFailure cacheDir name msg =
+  do
+    _ <- TEnv.hostWriteFile (buildFailurePath cacheDir) msg
+    TEnv.check (TExpect.expectTrue name False msg)
+
 -- | 内部：原子建目录的实际动作行。
 makeDirExclusiveIn : String -> Eff (Named "default" FsOp :: Nil) Bool
 makeDirExclusiveIn path = EffFs.fsMakeDirExclusive path
@@ -1597,12 +1682,12 @@ runPreparedCase env cache ctx wrapper spec cacheDir key argvFor =
     _ <-
       Lock.withBuildLock buildLockOps buildDir (
           do
-            compiled <- compilePreparedUnit cache ctx wrapper buildDir spec.specTimeout
+            compiled <- compilePreparedUnit cache ctx wrapper buildDir (buildBudgetOf spec)
             case compiled of
               Just msg => TEnv.check $ TExpect.expectTrue "compile" False msg
               Nothing =>
                 do
-                  built <- buildShared buildDir outDir spec.specTimeout
+                  built <- buildShared buildDir outDir (buildBudgetOf spec)
                   case built of
                     Just msg => buildFailed caseDir msg
                     Nothing =>
@@ -1633,24 +1718,26 @@ runCachedCase env cache spec cacheDir argvFor =
 -- | 内部：把成功链接的二进制放进缓存；写失败不影响本次运行。
 storeBinary : PkgTestCache -> String -> String -> String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
 storeBinary _cache cacheDir buildDir caseDir key =
+  Lock.withBuildLock buildLockOps cacheDir (storeBinaryIn cacheDir buildDir caseDir key)
+
+-- | 内部：落缓存本体（调用方已持有 `cacheDir` 锁）。
+storeBinaryIn : String -> String -> String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+storeBinaryIn cacheDir buildDir caseDir key =
   do
     let scratch = "${caseDir}/cache-store"
     _ <- TEnv.hostEnsureDir scratch
-    _ <-
-      Lock.withBuildLock buildLockOps cacheDir (
-          do
-            _ <- TEnv.hostEnsureDir "${cacheDir}/bin"
-            copied <- TEnv.hostRun (procReq ["cp", "${buildDir}/bin/vuna-test", "${cacheDir}/bin/vuna-test.new"] cacheDir 0 scratch)
-            if copied.procTimedOut || copied.procExit /= 0 then
-              pure MkUnit
-            else
-              do
-                moved <- TEnv.hostRun (procReq ["mv", "${cacheDir}/bin/vuna-test.new", "${cacheDir}/bin/vuna-test"] cacheDir 0 scratch)
-                if moved.procExit == 0 then TEnv.hostWriteFile "${cacheDir}/built" (key ++ "\n") else pure MkUnit
-        )
-    pure MkUnit
+    _ <- TEnv.hostEnsureDir "${cacheDir}/bin"
+    copied <-
+      TEnv.hostRun
+        (procReq ["cp", "${buildDir}/bin/vuna-test", "${cacheDir}/bin/vuna-test.new"] cacheDir 0 scratch)
+    if copied.procTimedOut || copied.procExit /= 0 then
+      pure MkUnit
+    else
+      do
+        moved <- TEnv.hostRun (procReq ["mv", "${cacheDir}/bin/vuna-test.new", "${cacheDir}/bin/vuna-test"] cacheDir 0 scratch)
+        if moved.procExit == 0 then TEnv.hostWriteFile "${cacheDir}/built" (key ++ "\n") else pure MkUnit
 
--- | 内部：模块 case：先查缓存；未命中才生成 wrapper 并编译。
+-- | 内部：模块 case：先看失败戳 / 缓存；未命中才构建（bundle 同键单飞），再跑。
 runModuleCase : TEnv.Env -> PkgTestCache -> PackageContext -> SplitInputs -> PkgTestSpec -> Maybe PkgBundle -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
 runModuleCase env cache ctx inputs spec bundle =
   do
@@ -1670,16 +1757,59 @@ runModuleCase env cache ctx inputs spec bundle =
           Just _ => bundleBuildDirOf env ctx
           Nothing => caseBuildDirOf env ctx spec
       wrapper = "${wrapperDir}/Main.vuna"
-    hit <- cacheHit cacheDir
-    if hit then
+    failed <- buildFailureOf cacheDir
+    case failed of
+      Just msg => TEnv.check (TExpect.expectTrue "build" False msg)
+      Nothing =>
+        do
+          hit <- cacheHit cacheDir
+          if hit then
+            runCachedCase env cache spec cacheDir (caseRunArgv env cache spec.specName)
+          else
+            case bundle of
+              Just _ => runBundleCase env cache ctx spec wrapperDir wrapper wrapperText cacheDir key
+              Nothing =>
+                do
+                  _ <- TEnv.hostEnsureDir wrapperDir
+                  _ <- TEnv.hostWriteFile wrapper wrapperText
+                  runPreparedCase env cache ctx wrapper spec cacheDir key (caseRunArgv env cache spec.specName)
+                  _ <- TEnv.hostRemoveTree wrapperDir
+                  pure MkUnit
+
+-- | 内部：bundle 的冷路径：单飞构建共享产物，成功后再跑本模块。
+--
+-- 构建失败只记一条断言：失败戳让同键的其余 module case 直接复用结论，不再各投一次
+-- 编译（旧路径下整包会重复几十次同样的编译尝试）。
+runBundleCase : TEnv.Env -> PkgTestCache -> PackageContext -> PkgTestSpec -> String -> String -> String -> String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+runBundleCase env cache ctx spec wrapperDir wrapper wrapperText cacheDir key =
+  do
+    let
+      buildDir = buildDirOf cache env
+      caseDir = caseDirOf env spec.specName
+    _ <- TEnv.hostEnsureDir buildDir
+    _ <- TEnv.hostEnsureDir "${buildDir}/bin"
+    _ <- TEnv.hostEnsureDir caseDir
+    _ <- TEnv.hostEnsureDir cacheDir
+    mine <- waitForArtifact cacheDir (buildLockFuelFor (buildBudgetOf spec))
+    _ <-
+      if mine then
+        do
+          _ <- TEnv.hostEnsureDir wrapperDir
+          _ <- TEnv.hostWriteFile wrapper wrapperText
+          _ <- buildSharedUnit cache ctx wrapper spec buildDir caseDir cacheDir key
+          Lock.lockRemoveTree buildLockOps "${cacheDir}/.lock"
+      else
+        pure MkUnit
+    _ <- TEnv.hostRemoveTree wrapperDir
+    ready <- cacheHit cacheDir
+    if ready then
       runCachedCase env cache spec cacheDir (caseRunArgv env cache spec.specName)
+    else if mine then
+      pure MkUnit
     else
       do
-        _ <- TEnv.hostEnsureDir wrapperDir
-        _ <- TEnv.hostWriteFile wrapper wrapperText
-        runPreparedCase env cache ctx wrapper spec cacheDir key (caseRunArgv env cache spec.specName)
-        _ <- TEnv.hostRemoveTree wrapperDir
-        pure MkUnit
+        why <- buildFailureOf cacheDir
+        TEnv.check (TExpect.expectTrue "build" False (fromMaybe "bundle build produced no binary" why))
 
 -- | 内部：模块 case / exec wrapper 的临时源码目录。
 --
@@ -1698,18 +1828,15 @@ bundleBuildDirOf env ctx =
 --
 -- 走 `vuna compile` 子进程而不是进程内 `compileTestWrapper`：一次 wrapper 产码要全量
 -- 精化入口闭包，模块 case连续构建时会把宿主进程的堆推到历史高水位。子进程退出即归还
--- 内存，宿主只保留调度 / 缓存状态。
+-- 内存，宿主只保留调度 / 缓存状态。`budget` 是构建预算（见 `buildBudgetOf`），与
+-- case 自身的运行预算分开。
 compilePreparedUnit : PkgTestCache -> PackageContext -> String -> String -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Maybe String)
-compilePreparedUnit cache ctx wrapper outDir timeout =
+compilePreparedUnit cache ctx wrapper outDir budget =
   do
-    let
-      -- bundle wrapper 一次要精化整个包的全部 module case（分片后仍有几十个模块），
-      -- 实测已超过单 case 的默认预算（120s）；给编译单独抬高下限，外层 check 墙钟仍兜底。
-      compileTimeout = if timeout > 600 then timeout else 600
-      argv = [cache.pcVuna, "compile", "--no-print", "--target", "native", wrapper, outDir]
-    run <- TEnv.hostRun (procReq argv (contextDir ctx) compileTimeout outDir)
+    let argv = [cache.pcVuna, "compile", "--no-print", "--target", "native", wrapper, outDir]
+    run <- TEnv.hostRun (procReq argv (contextDir ctx) budget outDir)
     if run.procTimedOut then
-      pure (Just "timed out after ${strFromInt compileTimeout}s (compile)")
+      pure (Just "timed out after ${strFromInt budget}s (compile)")
     else if run.procExit /= 0 then
       pure (Just "compile failed (exit ${strFromInt run.procExit})${combined run}")
     else
