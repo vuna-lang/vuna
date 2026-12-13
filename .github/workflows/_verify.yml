@@ -26,6 +26,8 @@ jobs:
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       empty: ${{ steps.plan.outputs.empty }}
+      warm: ${{ steps.plan.outputs.warm }}
+      side: ${{ steps.plan.outputs.side }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -56,13 +58,6 @@ jobs:
           push: ${{ inputs.push }}
           cache-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
 
-      - name: 预热工具链
-        run: |
-          t0=$(date +%s%3N)
-          nix build --max-jobs 4 --cores 1 --no-link .#prewarm
-          t1=$(date +%s%3N)
-          echo "=== prewarm ms=$((t1 - t0))" | tee -a "$GITHUB_STEP_SUMMARY"
-
       - name: plan
         id: plan
         env:
@@ -77,8 +72,8 @@ jobs:
           changed=()
           if [ -n "${BASE_SHA:-}" ]; then changed=(--changed "$BASE_SHA"); fi
           mkdir -p .ci
-          # plan 只读 git、checks/ 登记表与 case 清单：用最小化的 `.#plan`（vuna-dev + vuna +
-          # 插件目录），不进 `.#check` 那个会拉 gdb / node / 工具链闭包的 shell。
+          # plan 只读 git、checks/ 登记表与 case 清单：用最小化的 `.#plan`（gate + vuna-test），
+          # 不进 `.#check` 那个会拉 gdb / node / 工具链闭包的 shell。
           nix develop .#plan -c vuna-gate verify plan --profile "$PROFILE" "${args[@]}" "${changed[@]}" --json > .ci/plan.json
           matrix=$(jq -c '
             .items as $items
@@ -97,20 +92,44 @@ jobs:
             | if (.item | length) == 0 then
                 {item:[{name:"none",refs:"",jobs:1}]}
               else . end' .ci/plan.json)
+          warm=$(jq -r '.warm // "compiler"' .ci/plan.json)
+          side=$(jq -r '.side // ""' .ci/plan.json)
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
-          echo "=== verify profile=$PROFILE" >> "$GITHUB_STEP_SUMMARY"
+          echo "warm=$warm" >> "$GITHUB_OUTPUT"
+          echo "side=$side" >> "$GITHUB_OUTPUT"
+          jq -c '{profile,side,warm,estimatedSeconds,items:(.items|length)}' .ci/plan.json > .ci/ci-scope.json
+          echo "=== verify profile=$PROFILE side=$side warm=$warm" >> "$GITHUB_STEP_SUMMARY"
           cat .ci/plan.json >> "$GITHUB_STEP_SUMMARY"
           case "$matrix" in
             *'"name":"none"'*) echo "empty=true" >> "$GITHUB_OUTPUT" ;;
             *) echo "empty=false" >> "$GITHUB_OUTPUT" ;;
           esac
 
+      - name: 上传分区统计
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-scope
+          path: .ci/ci-scope.json
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: 预热工具链
+        env:
+          WARM: ${{ steps.plan.outputs.warm }}
+        run: |
+          t0=$(date +%s%3N)
+          nix build --max-jobs 4 --cores 1 --no-link ".#prewarm-${WARM:-compiler}"
+          t1=$(date +%s%3N)
+          echo "=== prewarm group=${WARM:-compiler} ms=$((t1 - t0))" | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Cachix push
         if: inputs.push
         env:
           CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          WARM: ${{ steps.plan.outputs.warm }}
         run: |
-          set -- .#prewarm
+          set -- ".#prewarm-${WARM:-compiler}"
           if [ "$GITHUB_EVENT_NAME" = "schedule" ] || [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
             set -- "$@" .#vunac-native
           fi
@@ -135,7 +154,7 @@ jobs:
 
       # fork PR 拿不到写入 token，plan 的产物进不了缓存；这里兜底一次（命中时只是查询）。
       - name: 预热工具链
-        run: nix build --max-jobs 4 --cores 1 --no-link .#prewarm
+        run: nix build --max-jobs 4 --cores 1 --no-link ".#prewarm-${{ needs.plan.outputs.warm }}"
 
       - name: ${{ matrix.item.name }}
         env:
@@ -146,9 +165,9 @@ jobs:
           set --
           # shellcheck disable=SC2086
           for ref in $REFS; do set -- "$@" --check "$ref"; done
-          devshell=.#check
+          devshell=".#check-${{ needs.plan.outputs.warm }}"
           case " $REFS " in
-            *vuna-native-ir-stability*|*vuna-native-conformance-pr*) devshell=.#check-native ;;
+            *vuna-native-ir-stability*|*vuna-native-conformance-pr*) devshell=.#check-native-compiler ;;
           esac
           mkdir -p .ci
           nix develop "$devshell" -c vuna-gate verify run "$@" --jobs "$JOBS" | tee .ci/run.log
