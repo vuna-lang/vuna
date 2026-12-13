@@ -2,7 +2,8 @@
 --
 -- 规则（error = 退出码 1，warning = 只打印）：首事件必须是 `ph:"M"` 且
 -- `args.schema == "vuna-obs 1"`，`M` 出现在其它位置是 error；每个非 `M` 事件必须有整数
--- `ts`；同一 `pid` / `tid` 内 `ts` 单调不减（嵌套 span 除外）；`ph:"X"` 必须有 `dur >= 0`
+-- `ts`；同一 `pid` / `tid` 内 `ts` 单调不减（嵌套 span 与 `sampleStop` 批量写出的采样除外）；
+-- `ph:"X"` 必须有 `dur >= 0`
 -- 且 `args.allocWords`（若有）必须是整数；`ph:"C"` 必须有整数
 -- `args.value`；采样事件必须有字符串数组 `args.stack`；`vuna.*` 名字必须在词汇表内
 -- （`vuna.mark.*` 前缀放行），非 `vuna.` 前缀一律
@@ -190,34 +191,37 @@ instantArgsIssues line ev =
   else
     []
 
--- | 内部：同一 `pid` / `tid` 内 `ts` 单调不减（嵌套 span 除外）。
+-- | 内部：同一 `pid` / `tid` 内 `ts` 单调不减（嵌套 span 与采样事件除外）。
 checkOrder : List (Int, ObsEvent) -> List ValidateIssue
 checkOrder evs = checkOrderGo evs []
 
 -- | 内部：逐事件检查时序。每个 `(pid,tid)` 记录上一条事件的 `(ts, end)`（`end` 对 span 是
 -- `ts + dur`）。span 按完成序写出，内层 span 的 `ts` 因此可以早于前一条；此时只要求新 span
--- 的区间落在上一条 span 的区间内（`end` 不回退），否则仍是倒挂。
+-- 的区间落在上一条 span 的区间内（`end` 不回退），否则仍是倒挂。采样事件（`vuna.sample.*`）
+-- 在 `sampleStop` 时批量写出、`ts` 是各自的捕获时刻，按定义不在文件序上单调；它们不参与
+-- 这条检查，也不更新「上一条事件」。
 checkOrderGo : List (Int, ObsEvent) -> List ((Int, Int), Int, Int) -> List ValidateIssue
 checkOrderGo [] _ = []
 checkOrderGo ((line, ev) :: rest) seen =
-  case eventTs ev of
-    Nothing => checkOrderGo rest seen
-    Just ts =>
-      let
-        key = (eventPid ev, eventTid ev)
-        endTs =
-          case eventDur ev of
-            Just d => ts + d
-            Nothing => ts
-      in case lookupPairOf key seen of
-        Nothing => checkOrderGo rest ((key, ts, endTs) :: seen)
-        Just (prevTs, prevEnd) =>
-          let
-            nested = ts < prevTs && endTs >= prevEnd
-            backwards = ts < prevTs && not nested
-          in append
-            (if backwards then [errorAt line "timestamp goes backwards for pid ${strFromInt (eventPid ev)} / tid ${strFromInt (eventTid ev)}: ts=${strFromInt ts} < ${strFromInt prevTs} and the event does not nest inside the previous span"] else [])
-            (checkOrderGo rest ((key, ts, endTs) :: removePairOf key seen))
+  if isSampleName (eventName ev) then
+    checkOrderGo rest seen
+  else
+    case eventTs ev of
+      Nothing => checkOrderGo rest seen
+      Just ts =>
+        let
+          key = (eventPid ev, eventTid ev)
+          endTs =
+            case eventDur ev of
+              Just d => ts + d
+              Nothing => ts
+        in case lookupPairOf key seen of
+          Nothing => checkOrderGo rest ((key, ts, endTs) :: seen)
+          Just (prevTs, prevEnd) =>
+            let
+              nested = ts < prevTs && endTs >= prevEnd
+              backwards = ts < prevTs && not nested
+            in append (if backwards then [errorAt line "timestamp goes backwards for pid ${strFromInt (eventPid ev)} / tid ${strFromInt (eventTid ev)}: ts=${strFromInt ts} < ${strFromInt prevTs} and the event does not nest inside the previous span"] else []) (checkOrderGo rest ((key, ts, endTs) :: removePairOf key seen))
 
 -- | 内部：按 `(pid,tid)` 查已记录的最后一条事件区间。
 lookupPairOf : (Int, Int) -> List ((Int, Int), Int, Int) -> Maybe (Int, Int)

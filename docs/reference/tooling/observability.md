@@ -75,7 +75,7 @@ span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个�
 | 字段 | 必填 | 约束 |
 | --- | --- | --- |
 | `ph` | 是 | `M` / `X` / `C` / `i` |
-| `ts` | `X`/`C`/`i` | epoch 微秒（整数）；**同一 `pid`/`tid` 内单调不减**，唯一例外是**嵌套 span**（见下） |
+| `ts` | `X`/`C`/`i` | epoch 微秒（整数）；**同一 `pid`/`tid` 内单调不减**，例外是**嵌套 span**（见下）与 `sampleStop` 批量写出的采样事件（`ts` 是各自捕获时刻） |
 | `dur` | `X` | 微秒；`ts + dur` 不得倒挂同一 `tid` 的后续 `ts`（允许重叠嵌套） |
 | `pid` / `tid` | 是 | `pid` = `Unix.getpid`；`tid` = fiber id（无调度器时 0） |
 | `name` | 是 | `vuna.*`，小写点分；见下面的词汇表 |
@@ -344,7 +344,7 @@ vuna-dev obs validate TRACE
   - 采样热点按叶子帧 `name@file:line` 聚合，每个种类 top 20（count 降序、帧名升序）；
     count 是保留样本数（环里最后 N 条），规模看同一进程的 `vuna.counter.sample.*` 的 `seen`；
   - `%self` 整数百分比；`--threshold` 只比较阶段 `total`（含子）的差值百分比。
-- `validate`：schema 版本、元数据首行、`ts` 同一 `pid`/`tid` 单调不减、`X` 的 `dur` 非负、
+- `validate`：schema 版本、元数据首行、`ts` 同一 `pid`/`tid` 单调不减（嵌套 span 与采样事件除外）、`X` 的 `dur` 非负、
   `C` 的 `args.value` 是整数、采样有 `args.stack`（字符串数组）、
   `vuna.*` 名字在词汇表内（`vuna.mark.*` 前缀放行，非 `vuna.` 前缀一律放行）。
   截断容错：**中间行** JSON 坏 = error（文件被外部改坏不静默跳过）；**末行**半个 JSON 行 =
