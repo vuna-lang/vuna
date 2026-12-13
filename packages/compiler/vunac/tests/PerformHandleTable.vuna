@@ -19,13 +19,13 @@ import Test.Expect
 export case_perform_handle_table_row_first_order : Test.Case.TestFn
 case_perform_handle_table_row_first_order =
   check
-    (expectTrue "row-first-order" (orderIs (handleCandidateOrder True) [HandleTargetRowRemLabel, HandleTargetRowRemNamed, HandleTargetAtLabel, HandleTargetAtNamed]) "")
+    (expectTrue "row-first-order" (orderIs (handleCandidateOrder True) [HandleTargetRowRemLabel, HandleTargetAtLabel]) "")
 
 -- | @name perform-handle-table/head-first-order
 export case_perform_handle_table_head_first_order : Test.Case.TestFn
 case_perform_handle_table_head_first_order =
   check
-    (expectTrue "head-first-order" (orderIs (handleCandidateOrder False) [HandleTargetAtLabel, HandleTargetRowRemLabel, HandleTargetAtNamed, HandleTargetRowRemNamed]) "")
+    (expectTrue "head-first-order" (orderIs (handleCandidateOrder False) [HandleTargetAtLabel, HandleTargetRowRemLabel]) "")
 
 -- | @name perform-handle-table/bare-var-is-simple
 export case_perform_handle_table_bare_var_is_simple : Test.Case.TestFn
@@ -67,9 +67,7 @@ sameCandidate : HandleTarget -> HandleTarget -> Bool
 sameCandidate a b =
   case (a, b) of
     (HandleTargetAtLabel, HandleTargetAtLabel) => True
-    (HandleTargetAtNamed, HandleTargetAtNamed) => True
     (HandleTargetRowRemLabel, HandleTargetRowRemLabel) => True
-    (HandleTargetRowRemNamed, HandleTargetRowRemNamed) => True
     _ => False
 
 -- | 三个候选全失败：报第一个候选的错误（`TC_first`），不是最后一个。

@@ -87,33 +87,28 @@ isMemberConstraintExpr (EApp (EVar g _) args _) =
   g == effMemberFamilyName && (length args == 3 || length args == 2)
 isMemberConstraintExpr _ = False
 
--- | 约束里的域覆盖：`Member (Named n e) r` 的 `n` 是 String、`r` 是 Row。
---   2 参显式形与 3 参糖形都接受（`Named n e` 本身是单参数）；`n` / `r` 不是裸变量时
---   那条不产生覆盖（返回空列表是该侧的正常结果，不是错误）。
+-- | 约束里的域覆盖：`Member (EffLabel e) r` 的 `r` 是 Row。
+--   3 参糖形的第一个实参只为兼容旧签名保留，不产生域覆盖；`r` 不是裸变量时
+--   不产生覆盖（返回空列表是正常结果，不是错误）。
 export memberDomainOverridesOf : Expr -> List (String, Expr)
 memberDomainOverridesOf (e@(EApp (EVar g _) args _)) =
   if isMemberConstraintExpr e then
     case args of
-      [nExpr, _] => overrideParts nExpr Nothing
-      [nExpr, _, rExpr] => overrideParts nExpr (Just rExpr)
+      [_, rExpr] => overrideParts rExpr
+      [_, _, rExpr] => overrideParts rExpr
       _ => []
   else
     []
 memberDomainOverridesOf _ = []
 
-overrideParts : Expr -> Maybe Expr -> List (String, Expr)
-overrideParts nExpr rExpr =
+overrideParts : Expr -> List (String, Expr)
+overrideParts rExpr =
   let
-    nPart =
-      case nExpr of
-        EVar n nsp => [(n, EVar (strTypeName) nsp)]
-        _ => []
     rPart =
       case rExpr of
-        Just (EVar r rsp) => [(r, EVar (effRowFamilyName) rsp)]
-        Just _ => []
-        Nothing => []
-  in append nPart rPart
+        EVar r rsp => [(r, EVar (effRowFamilyName) rsp)]
+        _ => []
+  in rPart
 
 -- | 已解析名字的字符串 → 身份。顺序即优先级：洞 / 宏 / 编译器内部名 / 内建 / 全局 / 局部。
 export classifyName : String -> RName
