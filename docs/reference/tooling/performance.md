@@ -66,21 +66,28 @@ IR 视图见 [debugging.md](debugging.md)；门禁分组见 [testing-gates.md](t
 - 回归判断：`--target native --check` 对 ratio、`rss_ratio`、artifact 尺寸与
   `default_stack_ok` 的变化做提示；跨机器、跨负载不可比，只作提示。
 
-## 编译器 / 工具链墙钟：`bench/compiler.sh` 与 `bench/native.sh`
+## 编译器 / 工具链墙钟与峰值 RSS：`bench/compiler.sh` 与 `bench/native.sh`
 
 ```console
 bash bench/compiler.sh [--runs N] [--check] [--save-baseline] [--alloc] [--dev PATH]
 bash bench/native.sh --full --growth
 ```
 
-- `bench/compiler.sh` 测命令墙钟：`build-*` 走 `vuna pack --no-compile`，`map-*` 走
-  `vuna-dev map`（默认 PATH 里的 `vuna-dev`，或 `--dev ./result-dev/bin/vuna-dev`）。benchmark
-  名：`check-all` / `check-file` / `check-compiler` / `check-warm` / `build-all` /
+- `bench/compiler.sh` 测命令墙钟与**本进程树峰值 RSS**：`build-*` 走 `vuna pack --no-compile`，
+  `map-*` 走 `vuna-dev map`（默认 PATH 里的 `vuna-dev`，或 `--dev ./result-dev/bin/vuna-dev`）。
+  benchmark 名：`check-all` / `check-file` / `check-compiler` / `check-warm` / `build-all` /
   `build-compiler` / `build-warm` / `map-cold` / `map-hot` / `fmt-check`。
+- 两列读数由 `bench/lib/timestat` 一次采出（`fork` + `wait4` 的 `CLOCK_MONOTONIC` 与
+  `rusage`），所以 `rss_mb` 是**进程树**内单个进程的最大峰值——`check .` 并行跑成员包时不会
+  把多个成员的 RSS 相加。没有 `cc` 时退回 `date` 计时，RSS 列打印 `-`。
 - 基线 `bench/baselines/compiler.json`（机器相关，只做同机回归对比）：`meta` 记 arch / nproc /
-  编译器版本 / `runs`，`results` 是各 benchmark 的中位毫秒。`--check` 超过 `--threshold`%
-  （默认 20）打 WARN、超过 `--fail-threshold`%（默认 50）exit 1；arch / nproc / 编译器版本
-  不一致时只报告 delta，不计 WARN。
+  编译器版本 / `runs`，`results` 是各 benchmark 的中位毫秒，`rss_kb` 是同一轮的中位峰值 RSS。
+  `--check` 对两者都用 `--threshold`%（默认 20）打 WARN、`--fail-threshold`%（默认 50）exit 1；
+  arch / nproc / 编译器版本不一致时只报告 delta，不计 WARN；基线没有 `rss_kb` 时跳过 RSS 对比。
+- `bench/native.sh --full --growth` 用 native 编译器跑同一批命令与增长率探针，基线
+  `bench/baselines/native.json`（只做同机对比）。
+- 口径约束：编译器必须与被测源码同一棵树构建。Nix 派生天然满足；手工跑时先
+  `nix build .#vunac-native-with-native`，不要拿旧二进制跑新源码。
 - `bench/native.sh --full --growth` 用 native 编译器跑同一批命令与增长率探针，基线
   `bench/baselines/native.json`（只做同机对比）。
 - 口径约束：编译器必须与被测源码同一棵树构建。Nix 派生天然满足；手工跑时先
@@ -115,7 +122,7 @@ hello world）、`defs-{10,100,1000}`（单文件顶层定义数）、`mods-{10,
 
 | check | 守什么 |
 | --- | --- |
-| `vunac-growth` | 单文件全量 `check`：500/1000/2000/4000 同形定义，相邻档 ≤2.3×（脚本上限 4000） |
+| `vunac-growth` | 单文件全量 `check`：500/1000/2000/4000/8000 同形定义，墙钟相邻档 ≤2.5×；同一批运行的堆映射 `mapped` 相邻档 ≤3.0×；模块规模 100/200/400 的 `mapped` 相邻档 ≤3.0× |
 | `vunac-growth-incremental` | 包路径增量收尾：改一行后的第二次 `check`，1000/2000/4000/8000 每翻倍 ≤2.6–3.3× |
 | `vuna-frontend-growth` | `fmt --check` 的 CPU 相邻档 ≤2.5×；trace 的 `vuna.parse.*` 在 8000→32000 的 4x 窗口 ≤8× |
 | `vuna-resolve-chain-growth` | 单文件中缀链的 `vuna.resolve.warn` 分配字数，相邻档 ≤2.5× |
@@ -125,6 +132,18 @@ hello world）、`defs-{10,100,1000}`（单文件顶层定义数）、`mods-{10,
 
 容器复杂度契约见 [stdlib.md](../language/stdlib.md)「容器复杂度契约」；效应机器语义见
 [ir.md](../compiler/ir.md) 与 [effects.md](../language/effects.md)。
+
+`vunac-growth` 的堆读数不需要额外工具：编译器自己就是 native 产物，`VUNA_NATIVE_GC_LOG=1`
+会往 stderr 打 `gc n=… live=… alloc=… gen=… mapped=… segs=…`（字段语义见
+[native-runtime.md](../backends/native-runtime.md)「资源限制」）。口径有三条：
+
+- `mapped` 是**已映射堆字节**的高水位。段只增不减，所以它是进程峰值堆足迹的上界
+  （RSS = 已触碰栈页 + 已触碰堆页 ≤ 栈容量 + `mapped`），也是「这一档新开的段能不能被下一档
+  复用」的直接读数；跨机器同样可比，所以用它做增长门禁而不是 RSS。
+- `live` 只取 `gen=full`（整堆回收）的读数。年轻代回收会把老代里不可达的块也算进 `live`，
+  拿它当可达量会把碎片比例算小。
+- `mapped / live(full)` 是**碎片读数**：堆里空闲但不可复用的比例。它不是门禁，随
+  `mods=` 行一起打印，堆回收改动按这个读数验收。
 
 ## 探针与归因
 
@@ -148,7 +167,7 @@ hello world）、`defs-{10,100,1000}`（单文件顶层定义数）、`mods-{10,
 | 文件 | 产出者 | 可比口径 |
 | --- | --- | --- |
 | `bench/baselines/programs.json` | `bench/run.sh`（`nix run .#vuna-perf`） | ratio 跨机器；绝对 ms / KB 只同机 |
-| `bench/baselines/compiler.json` | `bench/compiler.sh` | 只同机（`meta` 记 arch / nproc / 编译器版本） |
+| `bench/baselines/compiler.json` | `bench/compiler.sh` | 只同机（`meta` 记 arch / nproc / 编译器版本；`results` 毫秒、`rss_kb` 峰值 RSS） |
 | `bench/baselines/native.json` | `bench/native.sh` | 只同机 |
 | `bench/baselines/artifacts.json` | `bench/artifact.sh`（`nix run .#vuna-artifacts`） | 尺寸跨机器；时间只同机 |
 | `bench/baselines/bootstrap.json` | `nix run .#vuna-bench` | 只同机 |
