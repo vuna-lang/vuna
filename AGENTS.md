@@ -99,7 +99,9 @@ Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户�
    （`checks/data/eff-boundary.allowlist` 为空），无例外；tracing 走隐藏 runtime 原语。
 7. **唯一路径**：语言夹具、纯测试求值、包构建与 seed 全部走 DT（精化 + 擦除
    codegen，`vuna check --lib --app .` 也是 DT 自检）；没有可切换的检查器，也没有第二套 codegen；
-8. 编译器自检通过：`vuna check --lib --app .` 必须能检查自身源码（`checks.vuna-typecheck`）。
+8. 编译器自检通过：`vuna check --lib --app .` 必须能检查自身源码——PR 门禁按 `side` 跑
+   `vuna-typecheck-compiler` / `vuna-typecheck-tools`（各自包闭包），全仓
+   `checks.vuna-typecheck-all` 只在 merge / nightly。
 9. **包依赖方向**：层与层的依赖由各包 `vuna.toml` 的 `[dependencies]` 声明、由 loader
    在 import 时强制；包内方向由 `[layers]` 声明（越层报 `LD_LayerViolation`，语义见
    [packages.md](docs/reference/tooling/packages.md)「层约束」）；`checks.ir-boundary` 只保留
