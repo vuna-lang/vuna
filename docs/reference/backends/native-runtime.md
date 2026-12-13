@@ -131,7 +131,7 @@ codegen**（同一 IR 的产物逐字节确定）。判定只看已发射的指�
 | env | 缺省 | 语义 |
 | --- | --- | --- |
 | `VUNA_NATIVE_STACK_MB` | `512`（线程栈 `64`） | 自带栈容量（MiB）：启动时 mmap 的私有匿名区，与 `RLIMIT_STACK` 无关；`MAP_NORESERVE`，RSS 只随实际递归深度增长。`0` = 不切换、沿用进程栈；mmap 失败也回落进程栈。子线程栈同一口径，下限 1 MiB |
-| `VUNA_NATIVE_MEM_LIMIT` | 自动：`max(1 GiB, 2 × live + 256 MiB)`，每次回收后按 live 抬高 | **live 堆**上限：分配的预留超过它时先做一次整堆回收，GC 后仍超限才 `memory limit exceeded` + exit 2。显式设置时是硬上限，`0` = 不限 |
+| `VUNA_NATIVE_MEM_LIMIT` | 自动：`max(1 GiB, 2 × live(full) + 256 MiB)`，每次整堆回收后按 live 抬高 | **live 堆**上限：分配的预留超过它时先做一次整堆回收，GC 后仍超限才 `memory limit exceeded` + exit 2。显式设置时是硬上限，`0` = 不限 |
 | `VUNA_NATIVE_GC_MIN` | `4194304`（4 MiB） | 回收阈值的下限：回收后阈值 = `max(GC_MIN, live, 上次扫到的栈字节数)`。清扫按 `mapped` 走，下限太小会让每个分配字节被扫多次；4 MiB 下小存活集程序的回收 CPU 时间降 30–40%，RSS 不变 |
 | `VUNA_NATIVE_GC_PAR` | `0` | 并行标记：`1` 时 full 回收的整堆标记按 worker 分片；缺省串行 |
 | `VUNA_NATIVE_GC_PACE` | `1`（`mapped / 2`） | 年轻代回收节奏：回收后阈值 = `max(live, mapped >> n, GC_MIN, 栈字节数)`，`mapped >> n` 封顶 256 MiB；`0` = 关 |
@@ -218,8 +218,12 @@ codegen**（同一 IR 的产物逐字节确定）。判定只看已发射的指�
   把带 mark 的年轻代块晋升（置 `old`、保留 `leaf`、清 mark）；整堆回收（full）标记全部、
   清扫全部、存活的也晋升。默认每 `gcMinorRunsLimit`（8）次年轻代回收做一次整堆；分配预算
   压线、或年轻代晋升量超过阈值一半时，下一次直接整堆。
-- **阈值**：回收后统一取 `max(GC_MIN, live, 栈跨度)`；年轻代另按 `mapped >> pace`（封顶
-  256 MiB）。清扫成本是 O(已映射段) 而不是 O(live)，所以阈值不能小于 live。非移动、不压缩。
+- **阈值**：回收后取 `max(GC_MIN, live(full), 栈跨度)`；年轻代另按 `mapped >> pace`（封顶
+  256 MiB）。`live(full)` 是**上一次整堆回收**的可达字节，不是本次回收刚算出的 `live`：年轻代
+  回收的 `live` 还会把老代里尚未整堆回收的不可达块算进去，拿它定阈值等于把「这次没清掉的垃圾」
+  变成下一轮允许累积的垃圾量——阈值随堆高水位自我抬高，涨到 GB 级后每轮都多留一份垃圾，RSS
+  再也不回落。自动预算（`2 × live + 256 MiB`）同理用 `live(full)`。清扫成本是 O(已映射段)
+  而不是 O(live)，所以阈值不能小于 live。非移动、不压缩。
 - **写屏障与卡片**：`rt_write_barrier`（`rdi` = 被写对象）在老代对象被写时，找到它所在的段、
   把 `[对象 - 块区起点] >> 9` 那一格卡片置脏。年轻代回收在扫完普通根之后逐段遍历卡片表：
   脏卡片清 0，并把该卡片覆盖的 512 字节当额外根保守扫一遍。卡片按段分配、容量随段走，所以
