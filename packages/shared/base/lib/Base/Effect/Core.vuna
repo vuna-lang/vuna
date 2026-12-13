@@ -281,6 +281,7 @@ usedSmallLimit = 8
 -- | 机器状态。
 -- `msUsed` 记录续延槽最后一次 resume 的 epoch；槽在段边界回收进 `msFree`，
 -- 旧续延带着旧 epoch，重放时因 epoch 不匹配被拒绝。
+-- `msMasked` 是正在执行 opH 的帧 id：这些帧不接收自己发出的同 (key, name) 请求。
 export record MSt v where
   msFrames : Maybe (Frame v)
   msCtx : Maybe (Ctx v)
@@ -290,9 +291,10 @@ export record MSt v where
   msEpoch : Int
   msCleanups : List Cleanup
   msCleanDepth : Int
+  msMasked : List Int
 
 export emptySt : MSt v
-emptySt = MSt Nothing Nothing (MkUsedSmall []) 0 [] 0 [] 0
+emptySt = MSt Nothing Nothing (MkUsedSmall []) 0 [] 0 [] 0 []
 
 frameKey : Frame v -> Int
 frameKey (MkFrame key _ _ _ _ _ _ _ _) = key
@@ -421,14 +423,27 @@ reinstall (MkFrame key name ret opH comp kOuter _ d i) chain =
 reinstallIfMissing : Int -> Frame v -> Maybe (Frame v) -> Maybe (Frame v)
 reinstallIfMissing fuel f chain = if inChain fuel f chain then chain else Just (reinstall f chain)
 
-findFrame : Int -> Int -> Int -> Maybe (Frame v) -> Maybe (Frame v)
-findFrame fuel key name chain =
+-- | 帧 id 是否在 mask 里（mask 只装正在执行 opH 的帧，长度不超过 handler 深度）。
+idMemo : Int -> List Int -> Bool
+idMemo i [] = False
+idMemo i (y :: rest) = if y == i then True else idMemo i rest
+
+-- | 进入 opH：把当前帧 id 记进 mask。
+maskPush : Int -> List Int -> List Int
+maskPush i ids = i :: ids
+
+-- | 退出 opH：把当前帧 id 从 mask 里去掉。
+maskPop : Int -> List Int -> List Int
+maskPop i ids = filter (\x => not (x == i)) ids
+
+findFrame : Int -> Int -> Int -> List Int -> Maybe (Frame v) -> Maybe (Frame v)
+findFrame fuel key name masked chain =
   if fuel <= 0 then
     Nothing
   else
     case chain of
       Nothing => Nothing
-      Just f => if frameKey f == key && frameName f == name then Just f else findFrame (fuel - 1) key name (framePrev f)
+      Just f => if frameKey f == key && frameName f == name && not (idMemo (frameIdOf f) masked) then Just f else findFrame (fuel - 1) key name masked (framePrev f)
 
 -- | handler clause 里的 `handleScoped`：在**当前帧**上跑嵌套机器，返回该计算的答案值。
 -- 嵌套循环沿用当前 used/next，但 ctx 从空开始（与 wat 的 `$rt_mRun` 一致）。
@@ -452,7 +467,7 @@ machineScoped fuel st f (MkScoped th) =
         st.msNext
   in runGo
     (fuel - 1)
-    (MSt (Just frame) Nothing st.msUsed (st.msNext + 1) st.msFree st.msEpoch st.msCleanups st.msCleanDepth)
+    (MSt (Just frame) Nothing st.msUsed (st.msNext + 1) st.msFree st.msEpoch st.msCleanups st.msCleanDepth (maskPop (frameIdOf f) st.msMasked))
     ((th 0) (\x => MkReturn frame x))
 
 -- | 驱动到 `Done`：单层循环。`step` 只做一次派发，把「新状态 + 下一个 Control」
@@ -507,13 +522,23 @@ step fuel st (MkPushCleanup cc k) =
       st.msFree
       st.msEpoch
       (cc :: st.msCleanups)
-      (st.msCleanDepth + 1),
+      (st.msCleanDepth + 1)
+      st.msMasked,
     k (toObj 0))
 step fuel st (MkPopCleanup k) =
   case st.msCleanups of
     [] => (st, k (toObj 0))
     _ :: rest =>
-      (MSt st.msFrames st.msCtx st.msUsed st.msNext st.msFree st.msEpoch rest (st.msCleanDepth - 1),
+      (MSt
+          st.msFrames
+          st.msCtx
+          st.msUsed
+          st.msNext
+          st.msFree
+          st.msEpoch
+          rest
+          (st.msCleanDepth - 1)
+          st.msMasked,
         k (toObj 0))
 step fuel st (MkKDone frame r) = unwind fuel st frame r
 step fuel st (MkReturn frame v) = unwind fuel st frame ((frameRet frame) v)
@@ -531,7 +556,8 @@ step fuel st (MkResume frame k slot epoch v rest) =
             st.msFree
             st.msEpoch
             st.msCleanups
-            st.msCleanDepth,
+            st.msCleanDepth
+            (maskPop (frameIdOf frame) st.msMasked),
           k v)
     MkRestCont krest =>
       if usedEpoch (fuel - 1) slot epoch st.msUsed then
@@ -545,10 +571,11 @@ step fuel st (MkResume frame k slot epoch v rest) =
             st.msFree
             st.msEpoch
             st.msCleanups
-            st.msCleanDepth,
+            st.msCleanDepth
+            (maskPop (frameIdOf frame) st.msMasked),
           k v)
 step fuel st (MkPerform key name op k) =
-  case findFrame (fuel - 1) key name st.msFrames of
+  case findFrame (fuel - 1) key name st.msMasked st.msFrames of
     Nothing => prim_fail "unhandled effect"
     Just frame =>
       let
@@ -565,13 +592,23 @@ step fuel st (MkPerform key name op k) =
             _ :: _ => st.msNext
             [] => st.msNext + 1
         epoch = st.msEpoch + 1
-        st1 = MSt st.msFrames st.msCtx st.msUsed next free epoch st.msCleanups st.msCleanDepth
+        st1 =
+          MSt
+            st.msFrames
+            st.msCtx
+            st.msUsed
+            next
+            free
+            epoch
+            st.msCleanups
+            st.msCleanDepth
+            (maskPush (frameIdOf frame) st.msMasked)
       in (st1,
         (frameOpH frame)
           op
           (\v => \rest => MkSeed st1 (MkResume frame k slot epoch v rest))
           (\r => MkKDone frame r)
-          (\th => machineScoped (fuel - 1) st frame th))
+          (\th => machineScoped (fuel - 1) st1 frame th))
 step fuel st (MkSelf th k) =
   case st.msFrames of
     Nothing => prim_fail "handleScoped outside handler"
@@ -596,7 +633,8 @@ step fuel st (MkSelf th k) =
           st.msFree
           st.msEpoch
           st.msCleanups
-          st.msCleanDepth,
+          st.msCleanDepth
+          (maskPop (frameIdOf f) st.msMasked),
         (th (toObj 0)) (\x => MkReturn frame x))
 step fuel st (MkHandle key name ret opH comp kOuter) =
   let
@@ -609,7 +647,8 @@ step fuel st (MkHandle key name ret opH comp kOuter) =
       st.msFree
       st.msEpoch
       st.msCleanups
-      st.msCleanDepth,
+      st.msCleanDepth
+      st.msMasked,
     (comp (toObj 0)) (\x => MkReturn frame x))
 
 -- | 交出一个答案：resume 期间（ctx 命中同一帧）先回到该次 resume 的 kRest，
@@ -627,7 +666,8 @@ unwind fuel st frame r =
             (prependFree (ctxSlot c1) st.msFree)
             st.msEpoch
             st.msCleanups
-            st.msCleanDepth,
+            st.msCleanDepth
+            (maskPop (frameIdOf frame) st.msMasked),
           (ctxKRest c1) r)
       else
         finish fuel st frame r
@@ -661,7 +701,8 @@ finish fuel st frame r =
           st.msFree
           st.msEpoch
           cs
-          d,
+          d
+          (maskPop (frameIdOf frame) st.msMasked),
         (frameKOuter frame) r)
 
 cleanupRun : Cleanup -> Int
@@ -694,6 +735,6 @@ export runDetached : Control ObjTy -> ObjTy
 runDetached (MkSeed st c1) =
   runGo
     1000000000
-    (MSt st.msFrames Nothing st.msUsed st.msNext st.msFree st.msEpoch st.msCleanups st.msCleanDepth)
+    (MSt st.msFrames Nothing st.msUsed st.msNext st.msFree st.msEpoch st.msCleanups st.msCleanDepth st.msMasked)
     c1
 runDetached c = machineRun c

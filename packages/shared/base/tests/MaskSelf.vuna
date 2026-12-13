@@ -1,0 +1,60 @@
+-- | 机器 mask：opH 执行期间当前帧被 mask，resume 后复位；同 (key, name) 的嵌套 handler 按栈序路由。
+module MaskSelf where
+
+import Base
+import Base.Effect.Core
+import Test.Case
+import Test.Env
+import Test.Expect
+
+data PingOp : Type -> Type where
+  Ping : Int -> PingOp Int
+
+-- 同一个帧连续处理三次同族请求：每次 resume 都要把该帧从 mask 里复位。
+three : Eff [PingOp] Int
+three =
+  do
+    a <- perform (Ping 1)
+    b <- perform (Ping 2)
+    c <- perform (Ping 3)
+    pure (a + b + c)
+
+programThree : Eff [] Int
+programThree =
+  handle three {
+    Ping v k -> k (v * 10)
+  }
+
+-- 两层同 (key, name) 的 handler：内层帧在自己的 comp 里连续处理两次。
+nested : Eff [PingOp] Int
+nested =
+  joinEffNilOuter (
+      handle three {
+        return x -> pure x
+        Ping v k -> k (v + 1000)
+      }
+    )
+
+programNested : Eff [] Int
+programNested =
+  handle nested {
+    Ping v k -> k v
+  }
+
+-- | @name effect/mask-resume
+export case_effect_mask_resume : Test.Case.TestFn
+case_effect_mask_resume = checkMaskResume
+
+-- | @name effect/mask-nested
+export case_effect_mask_nested : Test.Case.TestFn
+case_effect_mask_nested = checkMaskNested
+
+checkMaskResume : Eff [TestActionOp, TestEnv] Unit
+checkMaskResume =
+  check
+    (expectTrue "effect/mask-resume" (runPure programThree == 60) "resume left the frame masked")
+
+checkMaskNested : Eff [TestActionOp, TestEnv] Unit
+checkMaskNested =
+  check
+    (expectTrue "effect/mask-nested" (runPure programNested == (1001 + 1002 + 1003)) "nested frame was skipped after resume")
