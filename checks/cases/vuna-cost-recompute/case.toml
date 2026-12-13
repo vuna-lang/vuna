@@ -1,7 +1,7 @@
 [case]
 name = "vuna-cost-recompute"
 cost = "standard"
-tags = ["kind:test", "pkg:vuna-cost"]
+tags = ["kind:test", "warm:tools", "pkg:vuna-cost"]
 weight = 60
 requires = ["vuna-cost", "base"]
 description = "类别 1 表条目源码重算 ratchet"

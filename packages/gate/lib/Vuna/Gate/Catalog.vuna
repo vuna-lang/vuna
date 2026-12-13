@@ -22,6 +22,7 @@ export record Triggers where
   trigPackages : List String
   trigKinds : List String
   trigTypes : List String
+  trigSides : List String
   trigSeed : Bool
 
 -- | 产品测试切片的来源：suite（family / cases）或包内（模块 case / sidecar）。
@@ -68,6 +69,8 @@ export record CheckSpec where
   checkEstimate : Int
   checkShard : Bool
   checkSample : Bool
+  -- | 预热组：`compiler`（默认）或 `tools`（需要 cost / lsp / repl / 产品面）。
+  checkWarm : String
   checkOnly : List String
   checkTriggers : Triggers
   checkCaseDir : String
@@ -256,7 +259,7 @@ gateSpecOf dir fields select steps =
                                         let
                                           kind = if isJust select then "test" else "static"
                                           defaultCost = if isJust select then "standard" else "fast"
-                                        in OkC (CheckSpec id (fromMaybe kind (tagValue "kind:" tags)) (fromMaybe defaultCost cost) "" "" requires (envPairsOf fields) (fromMaybe 60 weight) (memName "shard" tags) (memName "sample" tags) (tagValues "only:" tags) (triggersOfTags tags) "checks/cases/${dir}" steps description select)
+                                        in OkC (CheckSpec id (fromMaybe kind (tagValue "kind:" tags)) (fromMaybe defaultCost cost) "" "" requires (envPairsOf fields) (fromMaybe 60 weight) (memName "shard" tags) (memName "sample" tags) (fromMaybe "compiler" (tagValue "warm:" tags)) (tagValues "only:" tags) (triggersOfTags tags) "checks/cases/${dir}" steps description select)
                                   )
                             )
                       )
@@ -284,6 +287,7 @@ triggersOfTags tags =
     (tagValues "pkg:" tags)
     (tagValues "kind:" tags)
     (tagValues "type:" tags)
+    (tagValues "side:" tags)
     (memName "seed" tags)
 
 -- | 内部：取首个前缀命中的 tag 值。

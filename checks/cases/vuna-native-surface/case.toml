@@ -1,7 +1,7 @@
 [case]
 name = "vuna-native-surface"
 cost = "fast"
-tags = ["kind:static", "always"]
+tags = ["kind:static", "side:compiler"]
 weight = 10
 description = "native 平台面结构基线"
 
