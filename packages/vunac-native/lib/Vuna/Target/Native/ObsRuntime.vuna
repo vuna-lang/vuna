@@ -112,6 +112,7 @@ obsSampleDepthOff = obsSampleFrames * 8
 obsSampleTidOff : Int
 obsSampleTidOff = obsSampleDepthOff + 8
 
+-- | 槽内捕获时刻（epoch 微秒）的偏移。
 obsSampleTsOff : Int
 obsSampleTsOff = obsSampleTidOff + 8
 
@@ -255,20 +256,25 @@ fragSampleCounter = csv ",\"name\":\"vuna.counter.sample.cpu\",\"args\":{\"value
 fragSampleMemCounter : String
 fragSampleMemCounter = csv ",\"name\":\"vuna.counter.sample.mem\",\"args\":{\"value\":"
 
+-- | CPU 采样覆盖标记的名字与 `args` 前缀。
 fragSampleWindowCpu : String
 fragSampleWindowCpu =
   csv ",\"name\":\"vuna.mark.obs.sample.window.cpu\",\"cat\":\"vuna.mark\",\"args\":{\"seen\":"
 
+-- | 内存采样覆盖标记的名字与 `args` 前缀。
 fragSampleWindowMem : String
 fragSampleWindowMem =
   csv ",\"name\":\"vuna.mark.obs.sample.window.mem\",\"cat\":\"vuna.mark\",\"args\":{\"seen\":"
 
+-- | 覆盖标记的 `args.kept` 字段前缀。
 fragWindowKept : String
 fragWindowKept = csv ",\"kept\":"
 
+-- | 覆盖标记的 `args.first` 字段前缀。
 fragWindowFirst : String
 fragWindowFirst = csv ",\"first\":"
 
+-- | 覆盖标记的 `args.last` 字段前缀。
 fragWindowLast : String
 fragWindowLast = csv ",\"last\":"
 
