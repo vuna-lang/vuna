@@ -201,12 +201,15 @@ milestone，并按 draft / ready 推进关联 issue 的原生 status。关联 is
    - labels：PR 上从标题前缀（缺失时用关联 issue 的 issue type）得到 `type:*`，并从 diff
      判 `seed`；`merge_group` 上从 `head_ref` 里的组头 PR 取 type。路径维度不在这里算：
      plan 的 `--changed` 用包图派生 area 与受影响包。这一步只做 git 与 gh 读操作，不装 Nix。
+   - build：先按编译器组用 4 个 build 槽并行预热 `.#prewarm-compiler`（`nix develop` 默认
+     `max-jobs=1`，串行建同一批派生会把槽空出来），冷树上的 plan 步骤随后基本只查询缓存。
    - plan：`verify plan --profile pr|merge|main|nightly|release --json` 写出 `plan.json`，CI 从
      `plan.json` 派生执行 matrix；fast 项合成一个 `core` job，其余每项一个 job。`plan.json`
      写进 step summary。这一步只读 git、`checks/` 登记表与 case 清单，用最小化的
      `.#plan` devShell（`vuna-gate` + `vuna-test`）跑，不进 `.#check` 那个会拉
      gdb / node 等工具闭包的 shell。
-   - build：按计划的 `warm` 预建 `.#prewarm-compiler` 或 `.#prewarm-tools` 并推 Cachix。
+   - 工具面增量：计划里 `warm=tools` 时再补 `.#prewarm-tools`（只多 cli / cost / lsp / repl）。
+   - push：推 `.#prewarm-<warm>` 到 Cachix。
    - 统计：`side` / `warm` / 估算写进 step summary，并上传 `ci-scope` artifact。
 2. `run`：按 matrix 执行，每项用自己的 `refs` 与片内并发；不重新选择。
 3. `gate`：不装 Nix、不跑检查，只聚合 `plan` / `run` 的结论。required check 是
@@ -239,7 +242,7 @@ scripts/github/ci-scope.sh week --json     # 一行 JSON，贴进 issue / 决策
 ## 二进制缓存
 
 公开 Cachix 缓存 `vuna-lang`（OSS 免费档 5 GB，满额按 LRU 淘汰旧代）。它只承担本仓的
-CI 产物：`.#prewarm-compiler`（编译器 + fmt / lint / doc / dev / test / 后端）或
+CI 产物：`.#prewarm-compiler`（编译器 + fmt / lint / doc / dev / test / release / 后端）或
 `.#prewarm-tools`（再加产品入口与 cost / lsp / repl）、`vuna-builtin-artifact` /
 `vuna-core-state` / `vuna-native-ir` 三个构建期入口（定时构建还推 native 编译器），写入者是
 `plan` job（`_verify.yml`，所有事件）。
@@ -248,13 +251,14 @@ CI 产物：`.#prewarm-compiler`（编译器 + fmt / lint / doc / dev / test / �
 - 第三方工具闭包（ocaml / gcc / node / git …）直接从 `cache.nixos.org` 取，不另设 GHA
   store 缓存：实测从 cache.nixos.org 冷取与恢复 477 MB 的 GHA 存档总耗时相当
   （8–14s vs 9–12s），恢复还要多付解压与 store 注册，净亏约 7–10s/job。
-- 工具链每个事件只建一次：`plan` job 的预热步骤按计划的 `warm` 构建并推 Cachix（PR /
-  `merge_group` / main push / 定时 / 手动都在这里）；`run` 的每个 matrix job 都
-  `needs: plan`，用同一组 `.#prewarm-<warm>` 从 substituter 取，不再各自预热。
+- 工具链每个事件只建一次：`plan` job 先用 4 个 build 槽并行建 `.#prewarm-compiler`，
+  `warm=tools` 时再补 `.#prewarm-tools`，两者推 Cachix（PR / `merge_group` / main push /
+  定时 / 手动都在这里）；`run` 的每个 matrix job 都 `needs: plan`，用 `.#prewarm-<warm>`
+  从 substituter 取，不再各自预热。
 - fork PR 拿不到 secret，写不进缓存：`plan` 仍会建一次，`run` 的每个 job 也各自重编。
 - 本机不预热、不推缓存：写入者只有 CI 的 `plan` job。代价是每次 push 后第一个 run 在 `plan`
-  job 里冷建该树的增量闭包（实测：seed 轮换树 ~13 min、`packages/tools/` 改动树 ~9 min、
-  其余树多在 1 min 内），同树后续 run 直接命中。
+  job 里冷建该树的增量闭包——源码一变，整条工具链的派生全部换新，这是冷树 run 的最长一段；
+  同树后续 run 直接命中。
 - `drvPath` 只依赖源码树，所以 PR head 与 rebase 后的 `merge_group` 树相同时直接命中同一批
   store path；main push 也能复用 PR 已推的产物。
 - **check 不再是派生**：门禁由 `vuna-gate verify run` 实跑脚本，缓存里只有工具链与包派生；

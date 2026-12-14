@@ -121,9 +121,10 @@ exit = 0
 - **检查集合**：`vuna-typecheck-compiler` 查 `packages/compiler/vunac` 的闭包，`vuna-typecheck-tools`
   查 cli / lsp / repl / cost / dev / gate 的闭包；`vuna-typecheck-all` 只在 merge / nightly
   跑全仓 `.`。`verify validate` 会断言两个分区检查的根包闭包各自覆盖对应 side。
-- **预热**：`.#prewarm-compiler` = 编译器 + fmt / lint / doc / dev / test / 后端；
-  `.#prewarm-tools` 再加产品入口与 cost / lsp / repl。CI 的 plan job 先算计划，再按
-  `warm` 构建对应预热组；run job 用同一组选 `.#check-<warm>`（native 类检查用
+- **预热**：`.#prewarm-compiler` = 编译器 + fmt / lint / doc / dev / test / release / 后端；
+  `.#prewarm-tools` 再加产品入口与 cost / lsp / repl。CI 的 plan job 先按编译器组预热
+  （4 个 build 槽并行，`nix develop .#plan` 默认的串行建法不再走），算完计划后只在
+  `warm=tools` 时补工具面增量；run job 用 `.#check-<warm>`（native 类检查用
   `.#check-native-compiler`）。
 
 ## 本地与 CI
