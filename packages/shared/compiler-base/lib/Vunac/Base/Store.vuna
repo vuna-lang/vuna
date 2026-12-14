@@ -94,7 +94,10 @@ breakFirstNewline fuel i limit raw =
     Nothing
   else if i >= limit then
     Nothing
-  else if strAt raw i == 10 then Just i else breakFirstNewline (fuel - 1) (i + 1) limit raw
+  else if strAt raw i == 10 then
+    Just i
+  else
+    breakFirstNewline (fuel - 1) (i + 1) limit raw
 
 -- 头行 + 载荷切分：只在**前 512 字节**里找换行（头行约 160 字节，远小于上限）。
 -- 不能对整段载荷做 `strUnpack`：5 MB 载荷会建 500 万个 cons cell 再把列表拼回字符串。

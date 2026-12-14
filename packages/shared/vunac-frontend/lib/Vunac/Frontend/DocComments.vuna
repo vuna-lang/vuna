@@ -180,7 +180,10 @@ lineDocMarker text =
     t = trimLeft text
   in if startsWith "|" t then
     Just ("|", stripOneSpace (dropFirstChar t))
-  else if startsWith "^" t then Just ("^", stripOneSpace (dropFirstChar t)) else Nothing
+  else if startsWith "^" t then
+    Just ("^", stripOneSpace (dropFirstChar t))
+  else
+    Nothing
 
 -- | 内部：去掉一个前导空格；更深的缩进保留给代码块。
 stripOneSpace : String -> String
@@ -205,7 +208,10 @@ blockDocMarker text =
     t = trimLeft text
   in if startsWith "|" t then
     Just ("|", dedent (dropFirstChar t))
-  else if startsWith "^" t then Just ("^", dedent (dropFirstChar t)) else Nothing
+  else if startsWith "^" t then
+    Just ("^", dedent (dropFirstChar t))
+  else
+    Nothing
 
 -- | 内部：去掉首尾空行，再按非空行的最小前导空格整体左移（块注释常整体缩进在 record/class 内）。
 dedent : String -> String
@@ -382,7 +388,10 @@ targetAfter : DocTarget -> DocTarget -> Bool
 targetAfter t bt =
   if targetLine t > targetLine bt then
     True
-  else if targetLine t == targetLine bt then targetCol t > targetCol bt else False
+  else if targetLine t == targetLine bt then
+    targetCol t > targetCol bt
+  else
+    False
 
 -- | 内部：尾随关系只接受与目标同一行、且列在目标右侧的块。
 --

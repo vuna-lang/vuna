@@ -745,7 +745,10 @@ sectionOpAt st =
         case holeAtomAt (advance st) of
           Just _ => Nothing
           Nothing => Just op
-      else if op == "-" && minusLiteralAt p st then Nothing else Just op
+      else if op == "-" && minusLiteralAt p st then
+        Nothing
+      else
+        Just op
     -- `(-1)` / `(-1.5)`：`-` 与数字紧邻时是负字面量，不是 `(- 1)` section。
     _ => Nothing
 

@@ -45,7 +45,10 @@ floatToIntSat x =
     0
   else if x >= 9223372036854775808.0 then
     Int.maxInt
-  else if x < 0.0 - 9223372036854775808.0 then Int.minInt else floatToIntTrunc x
+  else if x < 0.0 - 9223372036854775808.0 then
+    Int.minInt
+  else
+    floatToIntTrunc x
 
 -- | Float → Int，可表示才给 `Just`：`-2^63 <= x < 2^63` 且非 NaN / ±inf；向零截断。
 export floatToIntMaybe : Float -> Maybe Int
@@ -54,7 +57,10 @@ floatToIntMaybe x =
     Nothing
   else if x >= 9223372036854775808.0 then
     Nothing
-  else if x < 0.0 - 9223372036854775808.0 then Nothing else Just (floatToIntTrunc x)
+  else if x < 0.0 - 9223372036854775808.0 then
+    Nothing
+  else
+    Just (floatToIntTrunc x)
 
 -- | 向零截断后夹到 `Nat`：NaN 与负数都变成 0。
 export floatToNat : Float -> Nat
@@ -102,7 +108,10 @@ export trunc : Float -> Float
 trunc x =
   if x /= x then
     x
-  else if abs x >= _integralLimit then x else _keepZeroSign x $ intToFloat $ floatToIntTrunc x
+  else if abs x >= _integralLimit then
+    x
+  else
+    _keepZeroSign x $ intToFloat $ floatToIntTrunc x
 
 -- | 向下取整，返回 `Float`；NaN / ±inf / 绝对值 ≥ 2^52 时原样返回。
 export floor : Float -> Float

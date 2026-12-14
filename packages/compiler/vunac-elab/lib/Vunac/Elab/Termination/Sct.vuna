@@ -894,7 +894,10 @@ dropUpFacts names [] = []
 dropUpFacts names ((a, b) :: rest) =
   if memName a names then
     dropUpFacts names rest
-  else if memName b names then dropUpFacts names rest else (a, b) :: dropUpFacts names rest
+  else if memName b names then
+    dropUpFacts names rest
+  else
+    (a, b) :: dropUpFacts names rest
 
 -- | `l op r` 为真时成立的严格上界对；只有 `<` / `>` 直接给出严格关系。
 strictThenPair : String -> List Expr -> Maybe (String, String)
@@ -907,7 +910,10 @@ strictThenPair op args =
             Just y =>
               if op == "lt" || op == "<" then
                 Just (x, y)
-              else if op == "gt" || op == ">" then Just (y, x) else Nothing
+              else if op == "gt" || op == ">" then
+                Just (y, x)
+              else
+                Nothing
             Nothing => Nothing
         Nothing => Nothing
     Nothing => Nothing
@@ -923,7 +929,10 @@ strictElsePair op args =
             Just y =>
               if op == "le" || op == "<=" then
                 Just (y, x)
-              else if op == "ge" || op == ">=" then Just (x, y) else Nothing
+              else if op == "ge" || op == ">=" then
+                Just (x, y)
+              else
+                Nothing
             Nothing => Nothing
         Nothing => Nothing
     Nothing => Nothing

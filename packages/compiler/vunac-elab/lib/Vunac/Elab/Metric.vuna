@@ -32,7 +32,12 @@ checkMetricsGo ((DMetric name kind sp) :: rest) allDecls records seen n =
           case fieldOnNonRecord kind of
             Nothing => checkMetricsGo rest allDecls records (HashMap.insert name True seen) (n + 1)
             Just bad => tcErr2 (nodeRefSpan sp) (MetricBadField name bad) name bad
-        else if isAxiomName name allDecls then if kindIsOpaque kind then checkMetricsGo rest allDecls records (HashMap.insert name True seen) (n + 1) else tcErr1 (nodeRefSpan sp) (MetricMisplaced name) name else if isLocalTypeName name allDecls then tcErr1 (nodeRefSpan sp) (MetricMisplaced name) name else tcErr1 (nodeRefSpan sp) (MetricForeignType name) name
+        else if isAxiomName name allDecls then
+          if kindIsOpaque kind then checkMetricsGo rest allDecls records (HashMap.insert name True seen) (n + 1) else tcErr1 (nodeRefSpan sp) (MetricMisplaced name) name
+        else if isLocalTypeName name allDecls then
+          tcErr1 (nodeRefSpan sp) (MetricMisplaced name) name
+        else
+          tcErr1 (nodeRefSpan sp) (MetricForeignType name) name
 checkMetricsGo (_ :: rest) allDecls records seen n = checkMetricsGo rest allDecls records seen n
 
 kindIsOpaque : MetricKind -> Bool

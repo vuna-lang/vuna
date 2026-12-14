@@ -290,7 +290,10 @@ genExpr : Int -> GenState -> Ir -> Result (List Instr, GenState)
 genExpr fuel st ir =
   if fuel <= 0 then
     Err "wasm codegen fuel exhausted"
-  else if st.gsI64 then genI64 fuel st ir else genAnyref fuel st ir
+  else if st.gsI64 then
+    genI64 fuel st ir
+  else
+    genAnyref fuel st ir
 
 -- | 未装箱整数表示（`i64`）的值生成。
 --
@@ -2369,7 +2372,10 @@ buildWith program printResult dump =
             False
           else if anyHostHandled handlerClasses then
             False
-          else if runName == "" then False else not (defsUseSyms performSyms live)
+          else if runName == "" then
+            False
+          else
+            not (defsUseSyms performSyms live)
         entryClean =
           IrEntry
             (irEntryShowOf e)

@@ -644,7 +644,10 @@ nextTokAfter [] line col = Nothing
 nextTokAfter (t :: rest) line col =
   if tokLine t > line then
     Just t
-  else if tokLine t == line && tokCol t > col then Just t else nextTokAfter rest line col
+  else if tokLine t == line && tokCol t > col then
+    Just t
+  else
+    nextTokAfter rest line col
 
 -- | 内部：span 的单行源码原文；右边界取 span 末 token 之后的下一个 token（或行尾），跨行
 -- 时返回空串。
@@ -3350,7 +3353,10 @@ markerOf text =
     Just "TODO"
   else if contains "FIXME" text then
     Just "FIXME"
-  else if contains "XXX" text then Just "XXX" else Nothing
+  else if contains "XXX" text then
+    Just "XXX"
+  else
+    Nothing
 
 -- | 解析源码并按配置/抑制过滤后返回 finding（按（行, 列）排序、去掉被包含的内层结果）。
 --

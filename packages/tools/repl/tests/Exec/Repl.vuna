@@ -250,7 +250,10 @@ stripGo (b :: rest) mode =
     if b == 91 then stripGo rest 2 else stripGo rest 0
   else if mode == 2 then
     if b >= 64 && b <= 126 then stripGo rest 0 else stripGo rest 2
-  else if b == 27 then stripGo rest 1 else b :: stripGo rest 0
+  else if b == 27 then
+    stripGo rest 1
+  else
+    b :: stripGo rest 0
 
 -- | 内部：文本替换。
 replaceAll : String -> String -> String -> String

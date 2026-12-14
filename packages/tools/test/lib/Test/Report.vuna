@@ -171,7 +171,10 @@ parseDigits [] acc count = if count == 0 then Nothing else Just acc
 parseDigits (c :: rest) acc count =
   if c >= 48 && c <= 57 then
     parseDigits rest (acc * 10 + (c - 48)) (count + 1)
-  else if count == 0 then Nothing else Just acc
+  else if count == 0 then
+    Nothing
+  else
+    Just acc
 
 -- | 内部：整数列表求和。
 sumInts : List Int -> Int

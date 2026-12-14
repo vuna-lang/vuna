@@ -62,7 +62,10 @@ nativeProblems : IrRtSym -> List String
 nativeProblems sym =
   if nativeOnly sym || memName (irRtSymText sym) (map irRtSymText noneSyms) then
     []
-  else if irRtSupports "native" sym then [] else ["native must support " ++ irRtSymText sym]
+  else if irRtSupports "native" sym then
+    []
+  else
+    ["native must support " ++ irRtSymText sym]
 
 wasmSeqProblems : IrRtSym -> List String
 wasmSeqProblems sym =

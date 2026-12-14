@@ -30,13 +30,19 @@ export satAdd : Int -> Int -> Int
 satAdd a b =
   if b > 0 then
     if a > nativeMaxInt - b then nativeMaxInt else a + b
-  else if b < 0 then if a < nativeMinInt - b then nativeMinInt else a + b else a
+  else if b < 0 then
+    if a < nativeMinInt - b then nativeMinInt else a + b
+  else
+    a
 
 export satSub : Int -> Int -> Int
 satSub a b =
   if b > 0 then
     if a < nativeMinInt + b then nativeMinInt else a - b
-  else if b < 0 then if a > nativeMaxInt + b then nativeMaxInt else a - b else a
+  else if b < 0 then
+    if a > nativeMaxInt + b then nativeMaxInt else a - b
+  else
+    a
 
 -- | 绝对值（`minInt` 的绝对值越界，饱和到 `maxInt`；只在判溢出时用）。
 magOf : Int -> Int
@@ -84,7 +90,10 @@ fitsMul a b =
     b /= nativeMinInt
   else if b == 0 - 1 then
     a /= nativeMinInt
-  else if a == nativeMinInt || b == nativeMinInt then False else magOf a <= nativeMaxInt / magOf b
+  else if a == nativeMinInt || b == nativeMinInt then
+    False
+  else
+    magOf a <= nativeMaxInt / magOf b
 
 -- | 两个操作数区间做 `op` 后仍可能落在 `Int` 域内。
 export overflowFree : String -> (Int, Int) -> (Int, Int) -> Bool

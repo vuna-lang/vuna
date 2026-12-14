@@ -936,7 +936,10 @@ entryScopeOf pkg path =
     name = foldl (\_acc, seg => seg) path (String.split "/" path)
   in if String.endsWith ".vuna" name then
     String.substring 0 (Nat.minus (String.byteLength name) 5) name
-  else if name == "" then pkg else name
+  else if name == "" then
+    pkg
+  else
+    name
 
 -- | 入口头只允许 `module Main where`（名字按路径固定、导出面对入口没有意义）。
 -- 匿名入口（模块名为空）继续拒绝模块头；`headerError` 是「入口不允许这种头」的诊断

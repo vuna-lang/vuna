@@ -1005,7 +1005,10 @@ blockStep st block raw =
     do
       _ <- printHint st "已放弃当前输入"
       pure $ ReplContinue $ withBlock st Nothing
-  else if trim raw == ":q" || trim raw == ":quit" then pure (ReplExit 0) else pure $ ReplContinue $ withBlock st $ Just "${block}${raw}\n"
+  else if trim raw == ":q" || trim raw == ":quit" then
+    pure (ReplExit 0)
+  else
+    pure $ ReplContinue $ withBlock st $ Just "${block}${raw}\n"
 
 -- | 续行处理：`raw` 原样追加（保留缩进）；`:q` 退出、`:abandon` 放弃；超过
 -- `replMaxPendingLines` 行则报错丢弃；仍不完整或下一行以缩进开头时继续收集，否则提交整段。
@@ -1165,7 +1168,10 @@ keepBlock : List String -> List String -> ReplBlock -> Bool
 keepBlock newDefines newSigs b =
   if intersects newDefines b.blockDefines then
     False
-  else if intersects newDefines b.blockSigns && intersects newDefines newSigs then False else True
+  else if intersects newDefines b.blockSigns && intersects newDefines newSigs then
+    False
+  else
+    True
 
 -- | 内部：新声明里缺签名的 DFun 名（自身没带 DSig，缓冲里也没有）。
 missingTargets : List Decl -> List String -> List String
@@ -1567,7 +1573,14 @@ colorTypeTokens fuel st chars =
           case rest of
             next :: rest2 => if next == 62 then c st "34" "=>" :: colorTypeTokens (fuel - 1) st rest2 else [c st "2" "="]
             [] => [c st "2" "="]
-        else if char == 32 then " " :: colorTypeTokens (fuel - 1) st rest else if char == 40 || char == 41 || char == 91 || char == 93 then c st "2" (strPack [char]) :: colorTypeTokens (fuel - 1) st rest else if char == 123 || char == 125 || char == 44 || char == 58 then c st "2" (strPack [char]) :: colorTypeTokens (fuel - 1) st rest else strPack [char] :: colorTypeTokens (fuel - 1) st rest
+        else if char == 32 then
+          " " :: colorTypeTokens (fuel - 1) st rest
+        else if char == 40 || char == 41 || char == 91 || char == 93 then
+          c st "2" (strPack [char]) :: colorTypeTokens (fuel - 1) st rest
+        else if char == 123 || char == 125 || char == 44 || char == 58 then
+          c st "2" (strPack [char]) :: colorTypeTokens (fuel - 1) st rest
+        else
+          strPack [char] :: colorTypeTokens (fuel - 1) st rest
 
 -- | 把一段类型文本按 token 着色后拼回单个串。
 colorTypeText : ReplState -> String -> String
@@ -1637,7 +1650,10 @@ opTokenOf text =
     let
       inner = trim (substring 1 (byteLength t - 2) t)
     in if inner /= "" && isAllOpChars (strUnpack inner) then Just inner else Nothing
-  else if isAllOpChars (strUnpack t) then Just t else Nothing
+  else if isAllOpChars (strUnpack t) then
+    Just t
+  else
+    Nothing
 
 -- | 属于语法而非独立值的运算符（`>>` 另按 do 派生语法单独提示）。
 syntaxOps : List String
@@ -2174,7 +2190,10 @@ reloadStep st arg =
     do
       _ <- printError st "还没有 :load 任何文件或模块（先 :load <FILE|DIR|MODULE>）"
       pure (ReplContinue st)
-  else if st.stateLoadKind == 1 then loadFileStep st "已重新加载" st.stateLoadTarget else loadModuleStep st st.stateLoadTarget "已重新加载模块"
+  else if st.stateLoadKind == 1 then
+    loadFileStep st "已重新加载" st.stateLoadTarget
+  else
+    loadModuleStep st st.stateLoadTarget "已重新加载模块"
 
 -- | 字符串是否形如模块名：大写字母开头、后续为词字符或 `.`、且不以 `.vuna` 结尾。
 export isModuleNameStr : String -> Bool
@@ -2784,7 +2803,12 @@ scanNormal c rest depth brackets =
     case rest of
       c2 :: rest2 => if c2 == 45 then scanText rest2 3 depth brackets else scanText rest 0 depth brackets
       [] => ScanState 0 depth brackets
-  else if c == 40 || c == 91 then scanText rest 0 depth (brackets + 1) else if c == 41 || c == 93 || c == 125 then scanText rest 0 depth (if brackets > 0 then brackets - 1 else 0) else scanText rest 0 depth brackets
+  else if c == 40 || c == 91 then
+    scanText rest 0 depth (brackets + 1)
+  else if c == 41 || c == 93 || c == 125 then
+    scanText rest 0 depth (if brackets > 0 then brackets - 1 else 0)
+  else
+    scanText rest 0 depth brackets
 
 -- | 内部：字符串态——`\` 跳过下一个字符，`"` 回到正常态。
 scanInString : Int -> List Int -> Int -> Int -> ScanState
@@ -2793,7 +2817,10 @@ scanInString c rest depth brackets =
     case rest of
       _ :: rest2 => scanText rest2 1 depth brackets
       [] => ScanState 1 depth brackets
-  else if c == 34 then scanText rest 0 depth brackets else scanText rest 1 depth brackets
+  else if c == 34 then
+    scanText rest 0 depth brackets
+  else
+    scanText rest 1 depth brackets
 
 -- | 内部：块注释态——支持嵌套的 `{-` / `-}`，最外层闭合后回到正常态并重置注释深度。
 scanInBlock : Int -> List Int -> Int -> Int -> ScanState

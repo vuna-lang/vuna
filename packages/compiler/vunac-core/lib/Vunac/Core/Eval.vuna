@@ -467,7 +467,10 @@ pow10Float : Int -> Float
 pow10Float n =
   if n <= 0 then
     1.0
-  else if n <= 18 then floatFromInt (pow10Of n) else floatFromInt (pow10Of 18) * pow10Float (n - 18)
+  else if n <= 18 then
+    floatFromInt (pow10Of n)
+  else
+    floatFromInt (pow10Of 18) * pow10Float (n - 18)
 
 scaleFloatPow10 : Int -> Float -> Float
 scaleFloatPow10 k x =

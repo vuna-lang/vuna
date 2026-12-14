@@ -91,7 +91,10 @@ sideOf toolSet changed =
     sides = map (\name => if memName name toolSet then SideTools else SideCompiler) changed
   in if allSides SideCompiler sides then
     SideCompiler
-  else if allSides SideTools sides then SideTools else SideBoth
+  else if allSides SideTools sides then
+    SideTools
+  else
+    SideBoth
 
 -- | 内部：目录前缀下的包名。
 namesUnderDir : List PkgNode -> String -> List String

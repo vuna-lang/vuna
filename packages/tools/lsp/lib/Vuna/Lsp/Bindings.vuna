@@ -391,7 +391,10 @@ bufferSymDoc buffers path kind name =
             decls = sf.sourceFileDecls
           in if isMemberKind kind then
             if hasMemberNamed decls name then Just (memberDocByName table name) else Nothing
-          else if hasDeclNamed decls name then Just (docForDecl table name) else Nothing
+          else if hasDeclNamed decls name then
+            Just (docForDecl table name)
+          else
+            Nothing
 
 -- | 内部：符号种类标签是否属于「成员」（构造子 / record 字段 / class 方法）。
 isMemberKind : String -> Bool
@@ -707,7 +710,10 @@ wordOk : List Int -> List Int -> Int -> Bool
 wordOk hay needle prev =
   if prev >= 0 && identCode prev then
     False
-  else if isPrefixChars needle hay then afterBoundary (drop (length needle) hay) else False
+  else if isPrefixChars needle hay then
+    afterBoundary (drop (length needle) hay)
+  else
+    False
 
 -- | 内部：接下来这段字符是否已到词边界（空 = 已到）。
 afterBoundary : List Int -> Bool
@@ -1479,7 +1485,10 @@ localHoverBody b =
     head =
       if b.lbType /= "" then
         "${b.lbName} : ${b.lbType}"
-      else if b.lbValue /= "" then "${b.lbName} = ${b.lbValue}" else b.lbName
+      else if b.lbValue /= "" then
+        "${b.lbName} = ${b.lbValue}"
+      else
+        b.lbName
   in "```vuna\n${head}\n```\n\nlocal binding (${b.lbKind})"
 
 -- | 内部：局部绑定 hover 的 LSP 响应；range 落在光标 token 上。

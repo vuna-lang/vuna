@@ -348,7 +348,12 @@ hintRankOf m =
     4
   else if m == relUnknownSize then
     3
-  else if m == relOtherPosition then 2 else if m == relNoRelation then 1 else 0
+  else if m == relOtherPosition then
+    2
+  else if m == relNoRelation then
+    1
+  else
+    0
 
 edgeRankOf : (((String, String), Int), Span) -> Int
 edgeRankOf (((c, g), m), sp) = hintRankOf m

@@ -37,7 +37,10 @@ splitChars : String -> Int -> Int -> Int -> List String -> List String
 splitChars s i n fuel acc =
   if fuel <= 0 then
     reverse acc
-  else if i >= n then reverse acc else splitChars s (i + 1) n (fuel - 1) (strSubstring i 1 s :: acc)
+  else if i >= n then
+    reverse acc
+  else
+    splitChars s (i + 1) n (fuel - 1) (strSubstring i 1 s :: acc)
 
 -- | 内部：`split` 的扫描循环。`start` 是当前段起点，`i` 是扫描位置；命中分隔符时
 -- 收下当前段并跳到分隔符之后。
@@ -86,7 +89,10 @@ trimLeftGo s i n fuel =
     strSubstring i (n - i) s
   else if i >= n then
     strSubstring i (n - i) s
-  else if _isSpace (strAt s i) then trimLeftGo s (i + 1) n (fuel - 1) else strSubstring i (n - i) s
+  else if _isSpace (strAt s i) then
+    trimLeftGo s (i + 1) n (fuel - 1)
+  else
+    strSubstring i (n - i) s
 
 -- | 去掉右侧空白。
 export trimRight : String -> String
@@ -99,7 +105,10 @@ trimRightGo s i fuel =
     strSubstring 0 (i + 1) s
   else if i < 0 then
     strSubstring 0 (i + 1) s
-  else if _isSpace (strAt s i) then trimRightGo s (i - 1) (fuel - 1) else strSubstring 0 (i + 1) s
+  else if _isSpace (strAt s i) then
+    trimRightGo s (i - 1) (fuel - 1)
+  else
+    strSubstring 0 (i + 1) s
 
 -- | 去掉两端空白。
 export trim : String -> String

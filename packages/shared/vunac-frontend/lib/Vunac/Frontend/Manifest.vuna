@@ -755,7 +755,10 @@ validateName isWorkspace members path Nothing =
 validateName isWorkspace members path (Just n) =
   if n == "" then
     pkgPath0 path EmptyPackageName
-  else if validPackageName n then OkC 0 else pkgPath1 path (InvalidPackageName n) n
+  else if validPackageName n then
+    OkC 0
+  else
+    pkgPath1 path (InvalidPackageName n) n
 
 validateMembers : String -> List String -> Check Int
 validateMembers path [] = OkC 0

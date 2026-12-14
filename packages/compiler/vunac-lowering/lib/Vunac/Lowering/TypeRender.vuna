@@ -189,7 +189,10 @@ export ctorArgShapeOf : Int -> List Bool -> Maybe CtorArgShape
 ctorArgShapeOf count flags =
   if count == listLength flags then
     Just CtorArgsFull
-  else if count == countKeptFlags flags then Just CtorArgsKept else Nothing
+  else if count == countKeptFlags flags then
+    Just CtorArgsKept
+  else
+    Nothing
 
 countKeptFlags : List Bool -> Int
 countKeptFlags [] = 0
@@ -436,7 +439,10 @@ binderTyAtRuntime j [] = Nothing
 binderTyAtRuntime j (b :: rest) =
   if b.irBinderErased then
     binderTyAtRuntime j rest
-  else if j <= 0 then b.irBinderTy else binderTyAtRuntime (j - 1) rest
+  else if j <= 0 then
+    b.irBinderTy
+  else
+    binderTyAtRuntime (j - 1) rest
 
 -- | `annotCalleeTy` 的运行时版本：局部头用运行时下标；全局头仍按签名。
 export annotRunCalleeTy : LwEnv -> List IrBinder -> Term -> Maybe IrTy

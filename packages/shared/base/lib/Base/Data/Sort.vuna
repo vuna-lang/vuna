@@ -82,7 +82,10 @@ export sortBy : (a -> a -> Bool) -> List a -> List a
 sortBy le xs =
   if sortedBy le xs then
     xs
-  else if shortList 16 xs then insertionSortBy le xs else msort le (lenInt xs) xs
+  else if shortList 16 xs then
+    insertionSortBy le xs
+  else
+    msort le (lenInt xs) xs
 
 -- | 用 `Ord` 的 `<=` 排序的稳定升序排序；等价于 `sortBy (\x, y => x <= y)`。
 export mergeSort : Ord a => List a -> List a

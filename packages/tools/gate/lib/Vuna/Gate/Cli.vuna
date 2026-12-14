@@ -127,7 +127,10 @@ executionOf : CheckSpec -> String
 executionOf spec =
   if spec.checkScript /= "" then
     spec.checkScript
-  else if spec.checkPackage /= "" then "package:${spec.checkPackage}" else spec.checkCaseDir
+  else if spec.checkPackage /= "" then
+    "package:${spec.checkPackage}"
+  else
+    spec.checkCaseDir
 
 -- | 内部：case 步骤里引用的 `checks/*.sh` 路径。
 caseScriptPathsOf : CheckSpec -> List String
@@ -224,7 +227,10 @@ sideProblem reg nodes caseName label expected =
         missing = filter (\n => not (memName n covered)) expected
       in if roots == [] then
         ["${caseName} 没有 packages/<dir> 根包参数"]
-      else if missing /= [] then ["${caseName} 的包闭包缺少：${join " " missing}"] else []
+      else if missing /= [] then
+        ["${caseName} 的包闭包缺少：${join " " missing}"]
+      else
+        []
 
 -- | 内部：observe 里 `packages/<dir>` 形式的根包（相对仓库根）。
 checkedRoots : CheckSpec -> List String
@@ -543,7 +549,10 @@ surfaceOf : FileChange -> List String
 surfaceOf f =
   if startsWith "vscode/" f.fcPath then
     ["kind:editor"]
-  else if startsWith "wasm-host/" f.fcPath then ["kind:web"] else []
+  else if startsWith "wasm-host/" f.fcPath then
+    ["kind:web"]
+  else
+    []
 
 -- | 计划渲染：plain / `--json` / `--matrix`。
 renderPlan : Parsed -> Plan -> String

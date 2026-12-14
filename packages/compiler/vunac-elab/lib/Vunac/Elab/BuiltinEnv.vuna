@@ -220,7 +220,10 @@ builtinEqTyName v =
         Just intTypeName
       else if g == strTypeName then
         Just strTypeName
-      else if g == floatTypeName then Just floatTypeName else Nothing
+      else if g == floatTypeName then
+        Just floatTypeName
+      else
+        Nothing
     Nothing => Nothing
 
 -- 比较运算符的运行时特化只认 Int / String / canonical Bool；其它类型（用户 data /

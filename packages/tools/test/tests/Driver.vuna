@@ -35,7 +35,10 @@ layerOf : String -> String
 layerOf matrix =
   if matrix == "pure" || matrix == "pure-cross" then
     "pure"
-  else if startsWith "effect" matrix then "effect" else "tool"
+  else if startsWith "effect" matrix then
+    "effect"
+  else
+    "tool"
 
 backendsOf : String -> List String
 backendsOf "pure-cross" = ["native", "wasm"]

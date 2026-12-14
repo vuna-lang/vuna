@@ -1167,7 +1167,10 @@ export isTypeHeadOpaqueFor : (String -> Bool) -> String -> Bool
 isTypeHeadOpaqueFor isKnownData name =
   if isUnboxedCanonical name then
     False
-  else if isKnownData name then False else not (isTypeConstructorName name)
+  else if isKnownData name then
+    False
+  else
+    not (isTypeConstructorName name)
 
 isTypeHeadOpaqueEc : Ec -> String -> Bool
 isTypeHeadOpaqueEc ec name = isTypeHeadOpaqueFor (\n => isDataFamilyName ec n) name
@@ -1470,7 +1473,10 @@ firstLinearValue fuel ec [] = Nothing
 firstLinearValue fuel ec (v :: rest) =
   if fuel <= 0 then
     Nothing
-  else if isLinearTypeFuel (fuel - 1) ec v then Just v else firstLinearValue (fuel - 1) ec rest
+  else if isLinearTypeFuel (fuel - 1) ec v then
+    Just v
+  else
+    firstLinearValue (fuel - 1) ec rest
 
 -- | 顶层签名（Pi 链）里任一 binder 域或最终余域出现「非线性构造子带线性实参」。
 export containmentInType : Ec -> Value -> Maybe String
@@ -1621,7 +1627,10 @@ ctorRefTermOf Nothing name = TGlobal name
 ctorRefTermOf (Just ctor) name =
   if isBoolCanonical (dtCtorFamily ctor) then
     boolCtorTerm (dtCtorName ctor)
-  else if length (dtCtorTelescope ctor) == 0 then TCon name [] else etaCtorTerm ctor []
+  else if length (dtCtorTelescope ctor) == 0 then
+    TCon name []
+  else
+    etaCtorTerm ctor []
 
 -- | `ctorRefTerm` 的 Ec 版本：构造子查 `ecCtorTbl`（O(1)），不走族表线性扫。
 export ctorRefTermEc : Ec -> String -> Term

@@ -423,7 +423,10 @@ dropRuntimeGo _ [] = []
 dropRuntimeGo pos (b :: rest) =
   if b.irBinderErased then
     b :: dropRuntimeGo pos rest
-  else if pos <= 0 then rest else b :: dropRuntimeGo (pos - 1) rest
+  else if pos <= 0 then
+    rest
+  else
+    b :: dropRuntimeGo (pos - 1) rest
 
 callKeyAt : Int -> List Ir -> Maybe String
 callKeyAt _ [] = Nothing
@@ -492,7 +495,10 @@ firstSpecGo tbl (b :: brest) inner (a :: arest) =
     Just _ =>
       if isFunTy b.irBinderTy then
         Just (b, a)
-      else if isDictGlobalArg tbl a then Just (b, a) else firstSpecGo tbl brest inner arest
+      else if isDictGlobalArg tbl a then
+        Just (b, a)
+      else
+        firstSpecGo tbl brest inner arest
     Nothing => firstSpecGo tbl brest inner arest
 
 -- | 实参是否是类型类字典 CAF：顶层定义、体（剥掉 cast / 空 λ）是 `Dict_<class>` 构造子。

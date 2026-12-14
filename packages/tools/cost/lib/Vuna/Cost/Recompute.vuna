@@ -208,7 +208,10 @@ compareBounds table analyzed =
     RcExact
   else if leq analyzed table then
     RcTighter analyzed
-  else if leq table analyzed then RcLooser analyzed else RcIncomparable analyzed
+  else if leq table analyzed then
+    RcLooser analyzed
+  else
+    RcIncomparable analyzed
 
 -- | 重算一条条目；`decls` 是该条目源码模块的解析结果。
 export recomputeEntry : Maybe (List Decl) -> CostEntry -> RecomputeResult
@@ -411,7 +414,12 @@ rowIssue row (Just result) =
       RcGap _ => Just $ GateRegressed row.brKey $ classTag result.rrClass
       RcParseError _ => Just $ GateRegressed row.brKey $ classTag result.rrClass
       RcMissingDef => Just $ GateRegressed row.brKey $ classTag result.rrClass
-  else if classTag result.rrClass == "exact" || classTag result.rrClass == "measured" then Just $ GateImproved row.brKey $ classTag result.rrClass else if classTag result.rrClass == row.brTag then Nothing else Just $ GateRegressed row.brKey $ classTag result.rrClass
+  else if classTag result.rrClass == "exact" || classTag result.rrClass == "measured" then
+    Just $ GateImproved row.brKey $ classTag result.rrClass
+  else if classTag result.rrClass == row.brTag then
+    Nothing
+  else
+    Just $ GateRegressed row.brKey $ classTag result.rrClass
 
 -- | 内部：按 key 查结果。
 findResult : String -> List RecomputeResult -> Maybe RecomputeResult

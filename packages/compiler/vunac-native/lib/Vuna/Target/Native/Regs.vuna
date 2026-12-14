@@ -198,7 +198,10 @@ replaceOperandReg s src (OpMem base off) = if sameReg s base then OpMem src off 
 replaceOperandReg s src (OpMemX base idx off) =
   if sameReg s base then
     OpMemX src idx off
-  else if sameReg s idx then OpMemX base src off else OpMemX base idx off
+  else if sameReg s idx then
+    OpMemX base src off
+  else
+    OpMemX base idx off
 replaceOperandReg _ _ op = op
 
 replaceReg : Reg -> Reg -> Reg -> Reg
@@ -814,7 +817,10 @@ setccRaxDead (i :: rest) =
         False
       else if instrWritesReg Rax i then
         True
-      else if blockBoundary i then True else setccRaxDead rest
+      else if blockBoundary i then
+        True
+      else
+        setccRaxDead rest
 
 -- ---------------------------------------------------------------
 -- 循环内常量提升

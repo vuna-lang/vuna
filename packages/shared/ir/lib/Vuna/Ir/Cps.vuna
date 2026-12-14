@@ -989,7 +989,10 @@ findRuntimeBinderIdx idx seen target [] = Nothing
 findRuntimeBinderIdx idx seen target (b :: rest) =
   if binderErased b then
     findRuntimeBinderIdx (idx + 1) seen target rest
-  else if seen == target then Just idx else findRuntimeBinderIdx (idx + 1) (seen + 1) target rest
+  else if seen == target then
+    Just idx
+  else
+    findRuntimeBinderIdx (idx + 1) (seen + 1) target rest
 
 -- | 按下标取 binder。
 nthBinder : Int -> List IrBinder -> Maybe IrBinder

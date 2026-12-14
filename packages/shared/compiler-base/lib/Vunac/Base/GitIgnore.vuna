@@ -62,7 +62,10 @@ parseGitignoreLine base raw =
     let
       body = strSubstring 1 (strLength line - 1) line
     in if body == "" then Nothing else Just (buildRule base body True)
-  else if startsWith "\\!" line then Just (buildRule base (strSubstring 1 (strLength line - 1) line) False) else Just (buildRule base line False)
+  else if startsWith "\\!" line then
+    Just (buildRule base (strSubstring 1 (strLength line - 1) line) False)
+  else
+    Just (buildRule base line False)
 
 -- | 内部：去掉尾部 `/` 与前导 `/`，切段并判定锚定。
 buildRule : String -> String -> Bool -> IgnoreRule

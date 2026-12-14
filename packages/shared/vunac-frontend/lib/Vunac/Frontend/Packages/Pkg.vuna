@@ -824,7 +824,10 @@ findManifestUpMaybeStep : Member nFs FsOp r => Int -> String -> String -> Eff r 
 findManifestUpMaybeStep fuel dir parent =
   if fuel <= 0 then
     pure Nothing
-  else if parent == dir then pure Nothing else findManifestUpMaybe (fuel - 1) parent
+  else if parent == dir then
+    pure Nothing
+  else
+    findManifestUpMaybe (fuel - 1) parent
 
 -- 从 startDir 向上找第一个含 vuna.toml 的目录（找不到 → Nothing）。
 -- 上界证明：每上溯一层消耗 2 步（findManifestUpMaybe + Step），

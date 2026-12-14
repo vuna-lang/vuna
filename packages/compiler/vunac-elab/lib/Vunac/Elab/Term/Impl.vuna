@@ -352,7 +352,10 @@ checkCaseFuel fuel globals ctx ec scrut alts expected sp =
                                         let
                                           missing = if hasPIntZero alts2 then natSuccCtor else natZeroCtor
                                         in tcErr1 sp (NotExhaustive (ctorDisplayName missing)) (ctorDisplayName missing)
-                                      else if needsMatrixCase alts2 || (isNatTy ec3 scrutTy && hasPIntPat alts2) then checkCaseMatrixFuel caseFuel globals ctx ec3 scrut alts2 expected sp else checkCaseFamFuel caseFuel globals ctx ec3 scrutTerm scrutTy alts2 expected sp
+                                      else if needsMatrixCase alts2 || (isNatTy ec3 scrutTy && hasPIntPat alts2) then
+                                        checkCaseMatrixFuel caseFuel globals ctx ec3 scrut alts2 expected sp
+                                      else
+                                        checkCaseFamFuel caseFuel globals ctx ec3 scrutTerm scrutTy alts2 expected sp
                                   )
                             )
                   )

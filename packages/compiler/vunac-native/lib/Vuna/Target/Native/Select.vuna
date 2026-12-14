@@ -401,7 +401,10 @@ pow2Shift fuel d k =
     Nothing
   else if d == 1 then
     Just k
-  else if d - d / 2 * 2 == 0 then pow2Shift (fuel - 1) (d / 2) (k + 1) else Nothing
+  else if d - d / 2 * 2 == 0 then
+    pow2Shift (fuel - 1) (d / 2) (k + 1)
+  else
+    Nothing
 
 -- | 标量比较的反向跳转条件（`IrIf` 的条件直接发 `cmp` + `jcc`，不再物化 0/1）。
 export branchInverse : String -> Maybe String
@@ -562,7 +565,12 @@ regDeadAfter _ [] = True
 regDeadAfter d (i :: rest) =
   if instrReadsReg d i then
     False
-  else if instrWritesReg d i then True else if scratchKilled i then True else regDeadAfter d rest
+  else if instrWritesReg d i then
+    True
+  else if scratchKilled i then
+    True
+  else
+    regDeadAfter d rest
 
 -- | 之后不再有线性执行流的指令：块入口与另一条路径都从帧槽取值，不读 scratch
 --   （`switchCopy` / `raxSafeAfter` 依赖同一份生成器不变量）。
@@ -801,7 +809,10 @@ raxSafeAfter (i :: rest) =
         False
       else if instrWritesReg Rax i then
         True
-      else if isBlockBoundary i then False else raxSafeAfter rest
+      else if isBlockBoundary i then
+        False
+      else
+        raxSafeAfter rest
 
 isSelfXor : Instr -> Bool
 isSelfXor (IBinReg "xor" Rax (OpReg Rax)) = True
@@ -874,7 +885,12 @@ regFreeAhead _ [] = True
 regFreeAhead r (i :: rest) =
   if instrReadsReg r i then
     False
-  else if instrWritesReg r i then True else if isBlockBoundary i then True else regFreeAhead r rest
+  else if instrWritesReg r i then
+    True
+  else if isBlockBoundary i then
+    True
+  else
+    regFreeAhead r rest
 
 isBlockBoundary : Instr -> Bool
 isBlockBoundary (ILabel _) = True

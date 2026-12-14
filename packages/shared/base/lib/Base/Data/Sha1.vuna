@@ -111,14 +111,22 @@ roundF t b c d =
     bor (band b c) (band (bnot b) d)
   else if t < 40 then
     bxor b (bxor c d)
-  else if t < 60 then bor (bor (band b c) (band b d)) (band c d) else bxor b (bxor c d)
+  else if t < 60 then
+    bor (bor (band b c) (band b d)) (band c d)
+  else
+    bxor b (bxor c d)
 
 -- | 轮常数 `k`（按轮次区间选择）。
 roundK : Int -> Int
 roundK t =
   if t < 20 then
     1518500249
-  else if t < 40 then 1859775393 else if t < 60 then 2400959708 else 3395469782
+  else if t < 40 then
+    1859775393
+  else if t < 60 then
+    2400959708
+  else
+    3395469782
 
 -- | 链接变量按大端展开成 20 个字节。
 wordsToBytes : List Int -> List Int

@@ -110,7 +110,10 @@ chooseHeaderHit : Int -> Int -> String -> Maybe (String, String)
 chooseHeaderHit crlfHit lfHit buf =
   if lfHit >= 0 && (crlfHit < 0 || lfHit < crlfHit) then
     Just (cutHeaders lfHit buf 2)
-  else if crlfHit >= 0 then Just (cutHeaders crlfHit buf 4) else Nothing
+  else if crlfHit >= 0 then
+    Just (cutHeaders crlfHit buf 4)
+  else
+    Nothing
 
 -- | 内部：解析单行 `Content-Length: 123`（大小写不敏感，容忍前后空白与行尾 `\r`）。
 parseContentLength : String -> Maybe Int

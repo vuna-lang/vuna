@@ -826,7 +826,10 @@ checkTopName : String -> String -> Check String
 checkTopName _label name =
   if name == "_" then
     rnNoLoc1 (InvalidTopLevelName "_") "_"
-  else if containsDot name then rnNoLoc1 (InvalidTopLevelName name) name else OkC name
+  else if containsDot name then
+    rnNoLoc1 (InvalidTopLevelName name) name
+  else
+    OkC name
 
 resolveTopName : String -> String -> String -> Check String
 resolveTopName label prefix name =

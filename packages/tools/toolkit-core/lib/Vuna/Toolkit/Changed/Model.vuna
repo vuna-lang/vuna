@@ -101,7 +101,10 @@ classifyInPkg name rel =
     (CTest, name)
   else if rel == "vuna.toml" then
     (CLib, name)
-  else if endsWith ".md" rel then (CDocs, name) else (CMeta, name)
+  else if endsWith ".md" rel then
+    (CDocs, name)
+  else
+    (CMeta, name)
 
 -- | 内部：仓库根路径分类。
 rootKind : String -> (ChangeKind, String)
