@@ -107,6 +107,7 @@ knownNeeds =
     "vuna-cost",
     "vuna-lsp",
     "vuna-repl",
+    "vuna-release",
     "builtin-artifact",
     "exec-path",
     "wasm-runner",
@@ -128,6 +129,7 @@ needEnvName "vuna-toolchain" = "VUNA_TOOLCHAIN"
 needEnvName "vuna-cost" = "VUNA_COST"
 needEnvName "vuna-lsp" = "VUNA_LSP"
 needEnvName "vuna-repl" = "VUNA_REPL"
+needEnvName "vuna-release" = "VUNA_RELEASE"
 needEnvName "builtin-artifact" = "VUNA_BUILTIN_ARTIFACT"
 needEnvName "exec-path" = "VUNA_EXEC_PATH"
 needEnvName "wasm-runner" = "VUNA_WASM_RUNNER"
@@ -146,7 +148,8 @@ profiles =
     Profile "pr" ["fast", "standard"] 480 False True 4 "merge",
     Profile "merge" ["fast", "standard", "slow"] 1080 False True 4 "main",
     Profile "main" ["fast", "standard"] 0 True False 4 "nightly",
-    Profile "nightly" ["fast", "standard", "slow"] 0 True False 4 ""
+    Profile "nightly" ["fast", "standard", "slow"] 0 True False 4 "",
+    Profile "release" ["fast", "standard", "slow"] 0 True False 4 ""
   ]
 
 -- | 按名字取 profile。

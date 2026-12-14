@@ -185,7 +185,8 @@ milestone，并按 draft / ready 推进关联 issue 的原生 status。关联 is
 | `pr` | `fast` + 命中改动面的 `standard` + 命中的 slow 样本；预算 8 分钟 | PR |
 | `merge` | `pr` + 命中改动面的其余 `standard` / `slow`；预算 18 分钟 | merge_group |
 | `main` | 全部 `fast` + `standard`（含完整 gate / 包内测试） | main push |
-| `nightly` | 全部 cost（含 e2e / verify / 自举 / 后端 / 浏览器） | schedule / 手动 |
+| `nightly` | 全部 cost（含 e2e / verify / 自举 / 后端 / 浏览器） | `nightly.yml` 定时 / 手动 |
+| `release` | 全部 cost；发布门禁在同一份计划里 | `release.yml`（`vuna.toml` 版本变更） |
 | `edit` | 改动面 `fast`；本地提交前 | 本地 |
 | `precommit` | 改动面 `fast` + `standard`；本地可选 | 本地 |
 
@@ -193,13 +194,14 @@ milestone，并按 draft / ready 推进关联 issue 的原生 status。关联 is
 `merge` → `main`），CI 的 plan 步骤会打印。`nightly` / `main` 不设预算上限，`nightly` 的
 `deferred` 必须为空。
 
-`verify.yml` 是唯一门禁 workflow，`_verify.yml` 只做三件事：
+`verify.yml` 是 PR / merge_group / main push 的门禁入口；`nightly.yml` 与 `release.yml`
+用同一个可复用 workflow（`_verify.yml`）跑各自的 profile。`_verify.yml` 只做三件事：
 
 1. `plan`：labels、工具链构建与计划折叠在同一个 runner 里。
    - labels：PR 上从标题前缀（缺失时用关联 issue 的 issue type）得到 `type:*`，并从 diff
      判 `seed`；`merge_group` 上从 `head_ref` 里的组头 PR 取 type。路径维度不在这里算：
      plan 的 `--changed` 用包图派生 area 与受影响包。这一步只做 git 与 gh 读操作，不装 Nix。
-   - plan：`verify plan --profile pr|merge|main|nightly --json` 写出 `plan.json`，CI 从
+   - plan：`verify plan --profile pr|merge|main|nightly|release --json` 写出 `plan.json`，CI 从
      `plan.json` 派生执行 matrix；fast 项合成一个 `core` job，其余每项一个 job。`plan.json`
      写进 step summary。这一步只读 git、`checks/` 登记表与 case 清单，用最小化的
      `.#plan` devShell（`vuna-gate` + `vuna-test`）跑，不进 `.#check` 那个会拉

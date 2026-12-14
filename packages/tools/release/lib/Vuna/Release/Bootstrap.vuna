@@ -36,13 +36,19 @@ markerText (MkMarker _ _ _ text) = text
 -- | 内部：一行里的标记 `(版本原文, 正文)`。
 markerOf : String -> Maybe (String, String)
 markerOf line =
-  case String.split "BOOTSTRAP-TODO(" line of
-    [_] => Nothing
-    _ :: rest =>
-      case String.split ")" (String.join "BOOTSTRAP-TODO(" rest) of
-        versionText :: after :: more => Just (versionText, String.join ")" (after :: more))
-        _ => Nothing
-    [] => Nothing
+  let
+    trimmed = String.trim line
+  in if String.startsWith "-- BOOTSTRAP-TODO(" trimmed then
+    case String.split "BOOTSTRAP-TODO(" trimmed of
+      -- 标记只出现在注释里（`-- BOOTSTRAP-TODO(<version>): …`）：文档与字符串里的同名字样不算。
+      [_] => Nothing
+      _ :: rest =>
+        case String.split ")" (String.join "BOOTSTRAP-TODO(" rest) of
+          versionText :: after :: more => Just (versionText, String.join ")" (after :: more))
+          _ => Nothing
+      [] => Nothing
+  else
+    Nothing
 
 -- | 扫描一段文本（`file` 只用于报告），返回标记与格式错误。
 export scanText : String -> String -> (List Marker, List String)

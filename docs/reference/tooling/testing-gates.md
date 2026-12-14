@@ -40,8 +40,9 @@ profile / 预算 / 触发选择与环境适配。`checks/cases` 覆盖全部静�
   `vuna-gate verify plan` 同时检查每个切片选中的 case 数不低于 `min-cases`。
 
 CI 的 `.github/workflows/verify.yml` 只做事件 → profile、plan → matrix、结论汇总三件事；
-required check 是 **`verify / gate`**。main push 用 `main` profile，nightly 用 `nightly`，
-PR 用 `pr`，合并队列用 `merge`。
+required check 是 **`verify / gate`**。main push 用 `main` profile，PR 用 `pr`，合并队列用
+`merge`；定时全量在 `nightly.yml`（`nightly`），版本发布在 `release.yml`（`release`），
+两者都复用 `_verify.yml`。
 
 ## 分片
 

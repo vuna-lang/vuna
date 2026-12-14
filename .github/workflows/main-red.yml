@@ -7,7 +7,7 @@ name: main-red
 # 只做可见性，不阻塞 PR；`pr.sh open` 仍只检查 `main-red`。
 on:
   workflow_run:
-    workflows: [verify]
+    workflows: [verify, nightly]
     types: [completed]
     branches: [main]
 
