@@ -11,8 +11,10 @@
 - 取包对象仍是「按输入摘要寻址、存在即命中」。
 - 编译产生的精化单元 / IR 单元是**固定路径 + 帧头输入摘要**：路径由包身份与模块名决定，
   帧头 codec 里的输入摘要不匹配即 miss。
-- 进程内另有 `Driver.Graph` 的查询图，只决定「读什么、按什么层、是否复用」；没有会话索引、
-  没有依赖快照比较、没有写锁，节点也不单独落盘。
+- 进程内另有 `Driver.Graph` 的查询图：只拥有节点 / 边 / 分层与**生命周期元数据**（依赖方计数），
+  不拥有 I/O 与失效判定；没有跨进程调度状态、没有写锁，节点也不单独落盘。
+- 同一进程内的精化单元值放在会话级 `Driver.Compile.UnitMemo`：按输入摘要的 62-bit 派生键复用，
+  有字节预算与淘汰（见「查询图的边界」）；值不落盘，进程结束即释放。
 
 ## 域与准入
 
@@ -169,8 +171,9 @@ tag 则让 `--explain` 能直接区分 `stale:compiler-identity` 与 `stale:inpu
   摘要 = 包身份 + 模块名 + 自身源摘要 + 包环境 + **每个直接 import 的源摘要**
   （`Compile.elabUnitKeyOf`）。编译器身份（`cache-tag`）不进输入摘要、而进帧 tag：换编译器 ⇒
   tag 不匹配 ⇒ miss，但同一源码不同二进制的摘要保持一致。
-- **同包干净模块复用**（`cache-own-clean`）：帧头命中、载荷可读的模块默认复用；读取按查询图
-  依赖层（`Driver.Graph.planLayers`）推进，缺失的节点只是 `NodeRecompute`，不影响其余节点；
+- **同包干净模块复用**（`cache-own-clean`）：帧头命中、载荷可读的模块默认复用；读取仍由
+  `Compile` 的摘要路径逐模块探测（`planLayers` 目前只服务形状 / 观测 / 测试，不驱动读取），
+  缺失模块不影响其余模块；同一会话内相同输入摘要的载荷只解码一次（见「查询图的边界」）。
   读不到的先算脏，脏性再沿**重导出链**传播（导出条目的定义处模块是脏模块 ⇒ 本模块也脏）。
   普通 import 不传播（只影响已缓存的实现体），所以叶子模块改动不会把全体传递依赖拖进重
   精化。写侧只对脏模块重算 `cachedOfProgram` + 7 张表哈希并覆盖同一路径。依赖链判据是
@@ -191,15 +194,16 @@ tag 则让 `--explain` 能直接区分 `stale:compiler-identity` 与 `stale:inpu
 
 ## 查询图的边界
 
-`Driver.Graph` 只拥有**调度形状**，不拥有执行：
+`Driver.Graph` 拥有**调度形状 + 生命周期元数据**，不拥有 I/O 与失效判定：
 
 - 节点 key = 输入摘要（`cmAddr`）；kind = 源摘要 / 精化单元 / pass；边 = 直接依赖。
-  `planLayers` 按依赖层给出 `NodeHit` / `NodeRecompute`，`isHit` 由调用方提供，图本身不做 I/O。
-- 生产路径只接了**精化单元**节点：按层读取，缺失节点是 `NodeRecompute`，不影响其余
-  节点。源摘要与 pass 节点只有形状，服务计划、观测与测试，**不落盘、不被执行**；IR pass 链
-  仍由 `Ir.PassTable.passSpan` 直接跑。
-- 节点级持久化只有精化单元；没有统一会话索引，不做 pass 结果快照，跨进程不共享调度状态；
-  `VUNA_PKG_STATE` 只用于测试 / 沙箱隔离。
+  `graphLayers` / `planLayers` 给出分层与 `NodeHit` / `NodeRecompute` 形状，`isHit` 由调用方
+  提供；`ifaceDependentsOf` 给出「谁依赖我」，是 memo 淘汰的唯一拓扑输入。
+- 生产读取仍由 `Compile` 的摘要路径逐模块探测（app / lib / 依赖递归）。`planLayers` 的
+  `NodeHit` / `NodeRecompute` 目前只有形状消费者（观测与测试），**不驱动读取**、不要求计划
+  集合等于触达集合。源摘要与 pass 节点只有形状，**不落盘、不被执行**；IR pass 链仍由
+  `Ir.PassTable.passSpan` 直接跑。
+- 节点级持久化只有精化单元；跨进程不共享调度状态，`VUNA_PKG_STATE` 只用于测试 / 沙箱隔离。
 - 闭包枚举只有 `Loader/ClosureGraph` 一处；文件枚举与 loader 展开是它的输入。
 - 干净判定只有 `Driver.Compile.cleanSelfOk` + `cleanFixpoint` 一套；LSP 复用同一 `sourceFresh`
   / `payloadSelfOk` / `dcClean`。成员包按 `topoLayers` 分层，成环显式报
@@ -208,6 +212,23 @@ tag 则让 `--explain` 能直接区分 `stale:compiler-identity` 与 `stale:inpu
   按「模块名 + 首次出现顺序」冻结成负编号（fresh 编号从 0 起，二者天然不相交）；冻结 id
   只由模块自身内容决定，与接口 / worker 顺序无关（`packages/compiler/vunac/tests/cases/66_meta_shift/case.toml`
   锁定）。
+
+### 会话级 UnitMemo
+
+- **key**：`Hash.digestIntOf cmAddr`（62-bit），hex 只进日志；编译器身份不进 key（进程内是
+  常量，跨进程由帧 `tag` 负责）。命中顺序是 **memo → 帧头 → 重算**，memo 丢失只意味着多解码
+  一次。
+- **生命周期**：`UnitMemo` 在 `checkPackage` / `checkPackageCode` 的会话边界内创建；只在
+  **第一次写回**时激活（只读一轮的进程没有复用机会，热路径不为空表付簿记），激活后
+  app / lib 两遍、依赖递归与 `--fix` 各轮共享同一张表。
+- **淘汰**：依赖计数优先（本包模块写回后递减它依赖的 `remaining`，到 0 且未 pin 立即丢）；
+  顶层 scope 换代时淘汰两代前仍无人认领的条目；仍超预算按最久未用淘汰。取值期间访问到的
+  条目被 pin，淘汰只在安全点发生，从不删 pinned 条目。
+- **预算**：`VUNA_MEMO_MB`（MiB，缺省 64；`0` 关闭），`VUNA_MEMO=0` 总开关。条目的
+  `bytes` 先按载荷 × 4 估算，后续用 `VUNA_NATIVE_GC_LOG` 的 live 差值校准；这是与峰值 live
+  的显式交换，不是“免费的缓存”。
+- **失效归属**：memo 不判断输入是否变化——`cmAddr` 变化就是新 key；帧头、corrupt、写回
+  合并仍由对象库与 `IfaceStore` 负责。
 
 ## 观测
 
@@ -222,6 +243,10 @@ tag 则让 `--explain` 能直接区分 `stale:compiler-identity` 与 `stale:inpu
 | `dep-identity=<pkg> verdict=manifest` | 依赖身份由源码 + manifest 现场算 |
 | `dep-build=<pkg>` | 依赖导出面缺件 ⇒ 递归 check 该依赖 |
 | `store-gc candidates=… delete=… total=…` | GC 决策 |
+| `iface-memo enabled=… entries=… bytes=…` | 会话 memo 收尾读数（条目数 / 估算字节） |
+| `vuna.counter.cache.memo.{hit,miss}` | 省掉 / 付出一次载荷解码（miss 隐含实际解码） |
+| `vuna.counter.cache.memo.evict.{last_dependent,budget,generation}` | 淘汰原因计数 |
+| `vuna.counter.cache.memo.bytes` | 当前估算占用（gauge，看 `last`） |
 
 `VUNA_LOG=debug` 打开。结构化观测里递归构建发 `vuna.iface.dep-build` 标记。
 `vuna check --explain` / `vuna pack --explain` 逐模块打印
@@ -271,7 +296,8 @@ tag 则让 `--explain` 能直接区分 `stale:compiler-identity` 与 `stale:inpu
   `--no-compile --out` 每次重跑 codegen。
 - **没有工具会话持久化**：`vuna-dev map` / `api` 每次重建索引；LSP / REPL 只在进程内复用
   `ToolContext`。
-- 排障开关：`VUNA_ELAB_FULL=1` 强制全量精化；`VUNA_IFACE_AUDIT=1` 在同一进程跑摘要与全量两条
+- 排障开关：`VUNA_MEMO=0` 关闭会话 memo，`VUNA_MEMO_MB=<N>` 设预算（MiB，`0` 关闭）；
+  `VUNA_ELAB_FULL=1` 强制全量精化；`VUNA_IFACE_AUDIT=1` 在同一进程跑摘要与全量两条
   路径并逐字节比较诊断与产物；`VUNAC_TAG=<tag>` 覆盖编译器身份；`VUNA_IFACE_WRITE=0` 跳过
   接口影子写与包状态目录创建（一次性构建 / 自举每级新对象库用）。
 

@@ -30,6 +30,7 @@ modules = [
   "Vunac.Driver.Compile.Scan",
   "Vunac.Driver.Compile.Semantics",
   "Vunac.Driver.Compile.ToolSession",
+  "Vunac.Driver.Compile.UnitMemo",
   "Vunac.Driver.CompilerCli",
   "Vunac.Driver.Dt.AutoSig",
   "Vunac.Driver.Dt.BuiltinElab",

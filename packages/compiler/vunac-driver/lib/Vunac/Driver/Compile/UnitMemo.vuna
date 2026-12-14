@@ -1,0 +1,561 @@
+-- | 会话级精化单元表：同一进程内同一条接口载荷只解码一次。
+--
+-- 命中顺序是 **memo → 帧头 → 重算**：memo 的 key 是输入摘要 `cmAddr` 的 62-bit 派生键，
+-- 编译器身份不进 key（进程内是常量，跨进程仍由帧 `tag` 负责）。memo 丢失只意味着多解码
+-- 一次，不影响正确性。
+--
+-- 表有字节预算（`VUNA_MEMO_MB`，缺省 64；`0` / `VUNA_MEMO=0` 关闭）。淘汰分三层：
+--   1. 依赖计数：查询图给出每个节点的依赖方数量，依赖方完成时递减；到 0 即可丢。
+--   2. 代际：顶层 scope 换代，淘汰两代前仍无人认领的条目。
+--   3. 预算：仍超预算时按最久未用淘汰。
+-- 取值期间（scope 内）访问过的条目被 pin，淘汰只在安全点发生，且从不删 pinned 条目。
+module Vunac.Driver.Compile.UnitMemo where
+
+import Base
+import Vunac.Base.CompilerObs
+import Vunac.Base.Hash
+import Vunac.Driver.Graph
+import Vunac.Driver.Iface
+import Vunac.Loader.ClosureGraph
+import Base.Container.HashMap as HashMap
+import Base.Container.MutRef
+import Base.Data.List as List
+import Base.Data.String as String
+import Base.Effect.Env as EffEnv
+import Base.Effect.MutOp
+
+-- | 预算上限（MiB）；缺省 64，`0` 关闭。
+memoBudgetEnv : String
+memoBudgetEnv = "VUNA_MEMO_MB"
+
+-- | 总开关：`0` 关闭 memo。
+memoEnableEnv : String
+memoEnableEnv = "VUNA_MEMO"
+
+memoDefaultBudgetMb : Int
+memoDefaultBudgetMb = 64
+
+-- | 载荷 → 解码后保留字节的粗估因子；按 GH#1064 的 live 读数校准。
+export memoPayloadFactor : Int
+memoPayloadFactor = 4
+
+export record MemoEntry(..) where
+  meUnit : ElabUnit
+  meBytes : Int
+  mePin : Int
+  meGen : Int
+  meLastUse : Int
+  -- | 查询图里已知还有依赖方要读它（`remaining > 0`）。
+  meTracked : Bool
+  -- | 依赖方已经全部完成；pin 归零后可在安全点丢弃。
+  meReleased : Bool
+
+export record MemoEvicts(..) where
+  evLastDependent : Int
+  evBudget : Int
+  evGeneration : Int
+
+export record UnitMemo(..) where
+  umEntries : HashMap.HashMap Int MemoEntry
+  umBytes : Int
+  umBudget : Int
+  umEnabled : Bool
+  umTick : Int
+  umGen : Int
+  umScopeDepth : Int
+  umScopeStack : List (List Int)
+  -- | 依赖方 → 它依赖的接口节点（释放一个依赖方时递减这些节点的 remaining）。
+  umDeps : HashMap.HashMap Int (List Int)
+  -- | 接口节点 → 尚未完成的依赖方数量。
+  umRemain : HashMap.HashMap Int Int
+  -- | 已释放过的依赖方（app/lib 两遍、`--fix` 多轮都只递减一次）。
+  umReleased : HashMap.HashMap Int Bool
+  umGraphSeeded : Bool
+  -- | 只读一轮的进程没有复用机会：第一次写回时才激活，避免热路径空付簿记。
+  umActive : Bool
+  -- | 激活前收到的查询图（激活时一次性应用）。
+  umPendingGraph : List GraphNode
+
+export emptyUnitMemo : Bool -> Int -> UnitMemo
+emptyUnitMemo enabled budget =
+  UnitMemo
+    (HashMap.fromList [])
+    0
+    budget
+    enabled
+    0
+    0
+    0
+    []
+    (HashMap.fromList [])
+    (HashMap.fromList [])
+    (HashMap.fromList [])
+    False
+    False
+    []
+
+export disabledUnitMemo : UnitMemo
+disabledUnitMemo = emptyUnitMemo False 0
+
+emptyEvicts : MemoEvicts
+emptyEvicts = MemoEvicts 0 0 0
+
+-- | 输入摘要 → memo key（62-bit）。
+export memoKeyOf : String -> Int
+memoKeyOf addr = digestIntOf addr
+
+-- | 从环境构造会话 memo。`VUNA_MEMO=0` 或预算为 0 都关闭。
+export unitMemoFromEnvEff : Member nEnv EnvOp r => Eff r UnitMemo
+unitMemoFromEnvEff =
+  do
+    off <- envGetEnv memoEnableEnv
+    rawMb <- envGetEnv memoBudgetEnv
+    let
+      mb = String.parseIntOr memoDefaultBudgetMb rawMb
+      enabled = off /= "0" && mb > 0
+      budget = if mb > 0 then mb * 1024 * 1024 else 0
+    in pure (emptyUnitMemo enabled budget)
+
+-- ---------------------------------------------------------------
+-- 纯策略
+-- ---------------------------------------------------------------
+export memoBytesOf : UnitMemo -> Int
+memoBytesOf memo = memo.umBytes
+
+export memoEntryCountOf : UnitMemo -> Int
+memoEntryCountOf memo = natToInt (HashMap.size memo.umEntries)
+
+export memoRemainingOf : UnitMemo -> Int -> Int
+memoRemainingOf memo key =
+  case HashMap.lookup key memo.umRemain of
+    Just n => n
+    Nothing => 0
+
+export memoHas : UnitMemo -> Int -> Bool
+memoHas memo key = memoActive memo && HashMap.member key memo.umEntries
+
+export memoActive : UnitMemo -> Bool
+memoActive memo = memo.umEnabled && memo.umActive
+
+export memoLookupPure : UnitMemo -> Int -> (UnitMemo, Maybe ElabUnit)
+memoLookupPure memo key =
+  if not (memoActive memo) then
+    (memo, Nothing)
+  else
+    case HashMap.lookup key memo.umEntries of
+      Nothing => (memo, Nothing)
+      Just entry =>
+        let
+          tick = memo.umTick + 1
+          (memo1, entry1) = touchInScope memo key tick entry
+        in (memo1, Just entry1.meUnit)
+
+-- 命中时更新最近使用时间；scope 内第一次访问时 pin 一格。
+touchInScope : UnitMemo -> Int -> Int -> MemoEntry -> (UnitMemo, MemoEntry)
+touchInScope memo key tick entry =
+  let
+    entry1 = { entry | meLastUse = tick }
+    entries1 = HashMap.insert key entry1 memo.umEntries
+    memo1 = { memo | umTick = tick, umEntries = entries1 }
+  in case memo.umScopeStack of
+    [] => (memo1, entry1)
+    frame :: rest =>
+      if mem key frame then
+        (memo1, entry1)
+      else
+        let
+          entry2 = { entry1 | mePin = entry1.mePin + 1 }
+        in ({ memo1 | umScopeStack = (key :: frame) :: rest, umEntries = HashMap.insert key entry2 entries1 }, entry2)
+
+export memoInsertPure : UnitMemo -> Int -> ElabUnit -> Int -> (UnitMemo, MemoEvicts)
+memoInsertPure memo key unit bytes =
+  if not (memoActive memo) then
+    (memo, emptyEvicts)
+  else
+    let
+      oldBytes =
+        case HashMap.lookup key memo.umEntries of
+          Just old => old.meBytes
+          Nothing => 0
+      tick = memo.umTick + 1
+      tracked = memoRemainingOf memo key > 0
+      entry0 = MemoEntry unit bytes 0 memo.umGen tick tracked False
+      (memo0, entry1) = pinNew memo key tick entry0
+      memo1 = { memo0 | umEntries = HashMap.insert key entry1 memo0.umEntries, umBytes = memo.umBytes - oldBytes + bytes, umTick = tick }
+    in evictBudget memo1 emptyEvicts
+
+pinNew : UnitMemo -> Int -> Int -> MemoEntry -> (UnitMemo, MemoEntry)
+pinNew memo key tick entry =
+  let
+    entry1 = { entry | meLastUse = tick }
+  in case memo.umScopeStack of
+    [] => (memo, entry1)
+    frame :: rest =>
+      let
+        entry2 = { entry1 | mePin = 1 }
+      in ({ memo | umScopeStack = (key :: frame) :: rest }, entry2)
+
+removeEntry : UnitMemo -> Int -> UnitMemo
+removeEntry memo key =
+  case HashMap.lookup key memo.umEntries of
+    Nothing => memo
+    Just entry =>
+      { memo
+        | umEntries = HashMap.remove key memo.umEntries,
+        umBytes = memo.umBytes - entry.meBytes
+      }
+
+-- 超预算时按最久未用淘汰（跳过 pinned）。fuel = 条目数 + 1，保证终止。
+evictBudget : UnitMemo -> MemoEvicts -> (UnitMemo, MemoEvicts)
+evictBudget memo evicts = evictBudgetFuel (memoEntryCountOf memo + 1) memo evicts
+
+evictBudgetFuel : Int -> UnitMemo -> MemoEvicts -> (UnitMemo, MemoEvicts)
+evictBudgetFuel fuel memo evicts =
+  if fuel <= 0 || memo.umBytes <= memo.umBudget then
+    (memo, evicts)
+  else
+    case oldestUnpinned memo.umEntries of
+      Nothing => (memo, evicts)
+      Just key => evictBudgetFuel (fuel - 1) (removeEntry memo key) { evicts | evBudget = evicts.evBudget + 1 }
+
+oldestUnpinned : HashMap.HashMap Int MemoEntry -> Maybe Int
+oldestUnpinned entries =
+  case HashMap.toList entries of
+    [] => Nothing
+    pairs => oldestGo Nothing (filterUnpinned pairs)
+
+filterUnpinned : List (Int, MemoEntry) -> List (Int, MemoEntry)
+filterUnpinned [] = []
+filterUnpinned (p :: rest) =
+  if (secondOf p).mePin == 0 then p :: filterUnpinned rest else filterUnpinned rest
+
+oldestGo : Maybe (Int, MemoEntry) -> List (Int, MemoEntry) -> Maybe Int
+oldestGo best [] =
+  case best of
+    Nothing => Nothing
+    Just pair => Just (firstOf pair)
+oldestGo Nothing (p :: rest) = oldestGo (Just p) rest
+oldestGo (Just best) (p :: rest) =
+  if earlier p best then oldestGo (Just p) rest else oldestGo (Just best) rest
+
+earlier : (Int, MemoEntry) -> (Int, MemoEntry) -> Bool
+earlier a b =
+  let
+    ka = firstOf a
+    kb = firstOf b
+    ea = secondOf a
+    eb = secondOf b
+  in ea.meLastUse < eb.meLastUse || (ea.meLastUse == eb.meLastUse && ka < kb)
+
+export memoScopeBeginPure : UnitMemo -> (UnitMemo, MemoEvicts)
+memoScopeBeginPure memo =
+  if not memo.umEnabled then
+    (memo, emptyEvicts)
+  else
+    let
+      top = memo.umScopeDepth == 0
+      gen1 = if top then memo.umGen + 1 else memo.umGen
+      memo1 = { memo | umScopeDepth = memo.umScopeDepth + 1, umGen = gen1, umScopeStack = [] :: memo.umScopeStack }
+    in if top && memoActive memo1 then evictGeneration memo1 emptyEvicts else (memo1, emptyEvicts)
+
+evictGeneration : UnitMemo -> MemoEvicts -> (UnitMemo, MemoEvicts)
+evictGeneration memo evicts = evictGenerationFuel (memoEntryCountOf memo + 1) memo evicts
+
+evictGenerationFuel : Int -> UnitMemo -> MemoEvicts -> (UnitMemo, MemoEvicts)
+evictGenerationFuel fuel memo evicts =
+  if fuel <= 0 then
+    (memo, evicts)
+  else
+    case generationVictim memo.umEntries (memo.umGen - 1) of
+      Nothing => (memo, evicts)
+      Just key => evictGenerationFuel (fuel - 1) (removeEntry memo key) { evicts | evGeneration = evicts.evGeneration + 1 }
+
+generationVictim : HashMap.HashMap Int MemoEntry -> Int -> Maybe Int
+generationVictim entries cutoff =
+  case HashMap.toList entries of
+    [] => Nothing
+    pairs => generationGo Nothing (filterGeneration cutoff pairs)
+
+filterGeneration : Int -> List (Int, MemoEntry) -> List (Int, MemoEntry)
+filterGeneration cutoff [] = []
+filterGeneration cutoff (p :: rest) =
+  let
+    entry = secondOf p
+  in if entry.mePin == 0 && not entry.meTracked && not entry.meReleased && entry.meGen < cutoff then
+    p :: filterGeneration cutoff rest
+  else
+    filterGeneration cutoff rest
+
+generationGo : Maybe Int -> List (Int, MemoEntry) -> Maybe Int
+generationGo best [] = best
+generationGo Nothing (p :: rest) = generationGo (Just (firstOf p)) rest
+generationGo (Just best) (p :: rest) =
+  generationGo (if firstOf p < best then Just (firstOf p) else Just best) rest
+
+export memoScopeEndPure : UnitMemo -> (UnitMemo, MemoEvicts)
+memoScopeEndPure memo =
+  if not memo.umEnabled then
+    (memo, emptyEvicts)
+  else
+    case memo.umScopeStack of
+      [] => (memo, emptyEvicts)
+      frame :: rest =>
+        let
+          memo1 = unpinFrame memo frame
+          memo2 = { memo1 | umScopeDepth = decInt memo1.umScopeDepth, umScopeStack = rest }
+        in if not (memoActive memo2) then
+          (memo2, emptyEvicts)
+        else
+          let
+            (memo3, evicts1) = sweepReleased memo2
+          in evictBudget memo3 evicts1
+
+unpinFrame : UnitMemo -> List Int -> UnitMemo
+unpinFrame memo [] = memo
+unpinFrame memo (key :: rest) =
+  let
+    entries =
+      case HashMap.lookup key memo.umEntries of
+        Nothing => memo.umEntries
+        Just entry => HashMap.insert key ({ entry | mePin = decInt entry.mePin }) memo.umEntries
+  in unpinFrame { memo | umEntries = entries } rest
+
+sweepReleased : UnitMemo -> (UnitMemo, MemoEvicts)
+sweepReleased memo = sweepReleasedFuel (memoEntryCountOf memo + 1) memo emptyEvicts
+
+sweepReleasedFuel : Int -> UnitMemo -> MemoEvicts -> (UnitMemo, MemoEvicts)
+sweepReleasedFuel fuel memo evicts =
+  if fuel <= 0 then
+    (memo, evicts)
+  else
+    case releasedVictim memo.umEntries of
+      Nothing => (memo, evicts)
+      Just key => sweepReleasedFuel (fuel - 1) (removeEntry memo key) { evicts | evLastDependent = evicts.evLastDependent + 1 }
+
+releasedVictim : HashMap.HashMap Int MemoEntry -> Maybe Int
+releasedVictim entries =
+  case HashMap.toList entries of
+    [] => Nothing
+    pairs => releasedGo Nothing (filterReleased pairs)
+
+filterReleased : List (Int, MemoEntry) -> List (Int, MemoEntry)
+filterReleased [] = []
+filterReleased (p :: rest) =
+  let
+    entry = secondOf p
+  in if entry.mePin == 0 && entry.meReleased then p :: filterReleased rest else filterReleased rest
+
+releasedGo : Maybe Int -> List (Int, MemoEntry) -> Maybe Int
+releasedGo best [] = best
+releasedGo Nothing (p :: rest) = releasedGo (Just (firstOf p)) rest
+releasedGo (Just best) (p :: rest) =
+  releasedGo (if firstOf p < best then Just (firstOf p) else Just best) rest
+
+-- | 依赖方完成：递减它依赖的每个接口节点；到 0 且未 pin 立即丢，否则等 scope 结束清扫。
+export memoReleasePure : UnitMemo -> Int -> (UnitMemo, MemoEvicts)
+memoReleasePure memo key =
+  if not (memoActive memo) then
+    (memo, emptyEvicts)
+  else if HashMap.member key memo.umReleased then
+    (memo, emptyEvicts)
+  else
+    let
+      memo1 = { memo | umReleased = HashMap.insert key True memo.umReleased }
+      deps = fromMaybe [] (HashMap.lookup key memo.umDeps)
+    in releaseDeps memo1 deps emptyEvicts
+
+releaseDeps : UnitMemo -> List Int -> MemoEvicts -> (UnitMemo, MemoEvicts)
+releaseDeps memo [] evicts = (memo, evicts)
+releaseDeps memo (dep :: rest) evicts =
+  let
+    remain = memoRemainingOf memo dep
+    remain1 = if remain > 0 then remain - 1 else 0
+    memo1 = { memo | umRemain = HashMap.insert dep remain1 memo.umRemain }
+    (memo2, evicts1) =
+      if remain1 == 0 then
+        case HashMap.lookup dep memo1.umEntries of
+          Nothing => (memo1, evicts)
+          Just entry => if entry.mePin == 0 then (removeEntry memo1 dep, { evicts | evLastDependent = evicts.evLastDependent + 1 }) else ({ memo1 | umEntries = HashMap.insert dep { entry | meReleased = True } memo1.umEntries }, evicts)
+      else
+        (memo1, evicts)
+  in releaseDeps memo2 rest evicts1
+
+-- | 用查询图初始化依赖计数。`ifaceDependentsOf` 的每一项是「谁依赖我」。
+export memoSeedGraphPure : UnitMemo -> List GraphNode -> UnitMemo
+memoSeedGraphPure memo nodes =
+  if not memo.umEnabled || memo.umGraphSeeded then
+    memo
+  else if not memo.umActive then
+    { memo | umPendingGraph = nodes }
+  else
+    let
+      pairs = ifaceDependentsOf nodes
+      (deps, remain) = seedPairs pairs (HashMap.fromList []) (HashMap.fromList [])
+    in { memo | umDeps = deps, umRemain = remain, umGraphSeeded = True }
+
+-- | 第一次写回时激活：应用等待中的查询图。
+export memoActivatePure : UnitMemo -> UnitMemo
+memoActivatePure memo =
+  if not memo.umEnabled || memo.umActive then
+    memo
+  else
+    let
+      memo1 = { memo | umActive = True }
+      memo2 = if memo.umGraphSeeded then memo1 else memoSeedGraphPure memo1 memo.umPendingGraph
+    in { memo2 | umPendingGraph = [] }
+
+seedPairs : List (String, List String) -> HashMap.HashMap Int (List Int) -> HashMap.HashMap Int Int -> (HashMap.HashMap Int (List Int), HashMap.HashMap Int Int)
+seedPairs [] deps remain = (deps, remain)
+seedPairs (pair :: rest) deps remain =
+  let
+    target = memoKeyOf (firstOf pair)
+    dependents = secondOf pair
+    deps1 = insertDep target (map memoKeyOf dependents) deps
+    remain1 = HashMap.insert target (natToInt (length dependents)) remain
+  in seedPairs rest deps1 remain1
+
+insertDep : Int -> List Int -> HashMap.HashMap Int (List Int) -> HashMap.HashMap Int (List Int)
+insertDep target [] deps = deps
+insertDep target (dependent :: rest) deps =
+  let
+    prev = fromMaybe [] (HashMap.lookup dependent deps)
+  in insertDep target rest (HashMap.insert dependent (target :: prev) deps)
+
+-- | 会话结束：清空条目（安全点读数回落）。
+export memoFinishPure : UnitMemo -> UnitMemo
+memoFinishPure memo =
+  { memo
+    | umEntries = HashMap.fromList [],
+    umBytes = 0,
+    umScopeStack = [],
+    umScopeDepth = 0,
+    umActive = False,
+    umPendingGraph = []
+  }
+
+-- ---------------------------------------------------------------
+-- Eff 包装（观测在这里发）
+-- ---------------------------------------------------------------
+obsEvictsEff : {r : Row} -> MemoEvicts -> Eff r Unit
+obsEvictsEff evicts =
+  do
+    _ <-
+      if evicts.evLastDependent > 0 then
+        obsCountEff "vuna.counter.cache.memo.evict.last_dependent" evicts.evLastDependent
+      else
+        pure 0
+    _ <-
+      if evicts.evBudget > 0 then
+        obsCountEff "vuna.counter.cache.memo.evict.budget" evicts.evBudget
+      else
+        pure 0
+    _ <-
+      if evicts.evGeneration > 0 then
+        obsCountEff "vuna.counter.cache.memo.evict.generation" evicts.evGeneration
+      else
+        pure 0
+    pure ()
+
+obsBytesEff : {r : Row} -> UnitMemo -> Eff r Unit
+obsBytesEff memo =
+  do
+    _ <- obsCountEff "vuna.counter.cache.memo.bytes" memo.umBytes
+    pure ()
+
+export memoActiveEff : {r : Row} -> {w : Member MutOp r} -> MutRef UnitMemo -> Eff r Bool
+memoActiveEff ref =
+  do
+    memo <- MutRef.read ref
+    pure (memoActive memo)
+
+export memoActivateEff : {r : Row} -> {w : Member MutOp r} -> MutRef UnitMemo -> Eff r Unit
+memoActivateEff ref =
+  do
+    memo <- MutRef.read ref
+    MutRef.write ref (memoActivatePure memo)
+
+export memoLookupEff : {r : Row} -> {w : Member MutOp r} -> MutRef UnitMemo -> Int -> Eff r (Maybe ElabUnit)
+memoLookupEff ref key =
+  do
+    memo <- MutRef.read ref
+    let (memo1, found) = memoLookupPure memo key
+    MutRef.write ref memo1
+    pure found
+
+export memoHasEff : {r : Row} -> {w : Member MutOp r} -> MutRef UnitMemo -> Int -> Eff r Bool
+memoHasEff ref key =
+  do
+    memo <- MutRef.read ref
+    pure (memoHas memo key)
+
+-- | 写回路径：第一次写激活会话（之后读路径才开始命中）。
+export memoInsertWriteEff : {r : Row} -> {w : Member MutOp r} -> MutRef UnitMemo -> Int -> ElabUnit -> Int -> Eff r Unit
+memoInsertWriteEff ref key unit bytes =
+  do
+    memo <- MutRef.read ref
+    MutRef.write ref (memoActivatePure memo)
+    memoInsertEff ref key unit bytes
+
+export memoInsertEff : {r : Row} -> {w : Member MutOp r} -> MutRef UnitMemo -> Int -> ElabUnit -> Int -> Eff r Unit
+memoInsertEff ref key unit bytes =
+  do
+    memo <- MutRef.read ref
+    let (memo1, evicts) = memoInsertPure memo key unit bytes
+    MutRef.write ref memo1
+    _ <- obsEvictsEff evicts
+    obsBytesEff memo1
+
+export memoScopeBeginEff : {r : Row} -> {w : Member MutOp r} -> MutRef UnitMemo -> Eff r Unit
+memoScopeBeginEff ref =
+  do
+    memo <- MutRef.read ref
+    let (memo1, evicts) = memoScopeBeginPure memo
+    MutRef.write ref memo1
+    obsEvictsEff evicts
+
+export memoScopeEndEff : {r : Row} -> {w : Member MutOp r} -> MutRef UnitMemo -> Eff r Unit
+memoScopeEndEff ref =
+  do
+    memo <- MutRef.read ref
+    let (memo1, evicts) = memoScopeEndPure memo
+    MutRef.write ref memo1
+    _ <- obsEvictsEff evicts
+    obsBytesEff memo1
+
+export memoReleaseEff : {r : Row} -> {w : Member MutOp r} -> MutRef UnitMemo -> Int -> Eff r Unit
+memoReleaseEff ref key =
+  do
+    memo <- MutRef.read ref
+    let (memo1, evicts) = memoReleasePure memo key
+    MutRef.write ref memo1
+    obsEvictsEff evicts
+
+export memoSeedGraphEff : {r : Row} -> {w : Member MutOp r} -> MutRef UnitMemo -> List GraphNode -> Eff r Unit
+memoSeedGraphEff ref nodes =
+  do
+    memo <- MutRef.read ref
+    MutRef.write ref (memoSeedGraphPure memo nodes)
+
+export memoFinishEff : {r : Row} -> {w : Member MutOp r} -> MutRef UnitMemo -> Eff r Unit
+memoFinishEff ref =
+  do
+    memo <- MutRef.read ref
+    let memo1 = memoFinishPure memo
+    MutRef.write ref memo1
+    obsBytesEff memo1
+
+-- | 会话收尾读数：一行 info 日志（opens 之外最直接的命中 / 淘汰信号）。
+export memoSummaryLogEff : {r : Row} -> {w : Member MutOp r} -> MutRef UnitMemo -> Eff r Unit
+memoSummaryLogEff ref =
+  do
+    memo <- MutRef.read ref
+    let
+      _ = log! "info" "iface-memo enabled=${boolText memo.umEnabled} entries=${strFromInt (memoEntryCountOf memo)} bytes=${strFromInt memo.umBytes}"
+    in pure ()
+
+boolText : Bool -> String
+boolText True = "1"
+boolText False = "0"
+
+decInt : Int -> Int
+decInt n = if n > 0 then n - 1 else 0
