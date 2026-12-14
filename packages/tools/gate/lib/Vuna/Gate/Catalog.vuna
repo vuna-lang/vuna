@@ -99,6 +99,7 @@ knownNeeds =
   [
     "vuna",
     "vunac",
+    "gate",
     "vuna-dev",
     "vuna-fmt",
     "vuna-lint",
@@ -121,6 +122,7 @@ knownNeeds =
 export needEnvName : String -> String
 needEnvName "vuna" = "VUNA"
 needEnvName "vunac" = "VUNAC"
+needEnvName "gate" = "VUNA_GATE"
 needEnvName "vuna-dev" = "VUNA_DEV"
 needEnvName "vuna-fmt" = "VUNA_FMT"
 needEnvName "vuna-lint" = "VUNA_LINT"

@@ -39,6 +39,7 @@ profile / 预算 / 触发选择与环境适配。`checks/cases` 覆盖全部静�
 - 执行：`vuna-gate verify run` 用同一份选择在本地跑；CI 把 items 切成 matrix；
 - 校验：`vuna-gate verify validate` 检查脚本存在、能力名、kind/cost、trigger 覆盖；
   `vuna-gate verify plan` 同时检查每个切片选中的 case 数不低于 `min-cases`。
+  这条校验本身是门禁检查 `vuna-gate-validate`（`fast` + `always`，~0.1 s）。
 
 CI 的 `.github/workflows/verify.yml` 只做事件 → profile、plan → matrix、结论汇总三件事；
 required check 是 **`verify / gate`**。main push 用 `main` profile，PR 用 `pr`，合并队列用
