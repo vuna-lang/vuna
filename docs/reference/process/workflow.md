@@ -140,6 +140,8 @@ git -C <MAIN_ROOT> pull --ff-only
   （`nix/seed/rotate-native.sh`）。seed 闭包是 `packages/{shared,compiler}/` 的全部包（`packages/tools/` 永不进 seed），
   包含 `packages/compiler/vunac-native/lib/Vuna/Target/Native/`；只改工具链、文档或夹具不轮换。
 - 轮换独立成 `chore(seed): ...` 提交，PR 加 `seed` 标签并优先合并。
+- 版本发布 PR 用 `scripts/release/please.sh <version>` 生成：它同时 bump workspace 版本、
+  轮换 seed、跑发布门禁并开 PR（口径见 [release.md](release.md) §7）。
 - 合并前种子与当前源码的 `diff` 应为空；滞后不是可接受的常态。
 - rebase 到最新 `origin/main` 时如果 `seed-native/` 冲突：abort，先 rebase 非 seed 提交，
   再重新轮换两个种子（命令见 [`bootstrap.md`](../compiler/bootstrap.md)「种子轮换流程」）。

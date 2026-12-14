@@ -91,7 +91,21 @@ changelog：它们的发布说明由 `git log v<上一个发布>..HEAD` 现生�
 正式版的变更集从**上一个正式版**算起（一整轮 alpha / beta / rc 的聚合）；预览版从
 **上一个发布**算起。
 
-## 7. `vuna-release`
+## 7. 流水线
+
+| workflow | 触发 | 做什么 |
+| --- | --- | --- |
+| `release.yml` | `vuna.toml` 变更落到 main / 手动 | `release` profile 全量门禁 → `vuna-release check` → 构建 `kind=release` → 校验 `build-version` → 打 tag `v<version>` → 上传产物与发布 |
+| `nightly.yml` | 每日 `0 19 * * *`（北京 03:00）/ 手动 | `nightly` profile 全量门禁 → 构建 `kind=nightly`（版本日期取北京日期）→ 与上一夜摘要相同则跳过 → 更新滚动 `nightly` release |
+
+- 两个 workflow 都复用 `_verify.yml`，`release` / `nightly` profile 都是全量计划。
+- 发布 job 只读仓库：产物是 `vuna-<version>-x86_64-linux.tar.zst` + `SHA256SUMS`；
+  正式版以 `CHANGELOG.md` 的段落作发布说明，预览版用上一个发布 tag 起的 `git log`。
+- 发布不写仓库状态：`channels` 由 tag 现算；重复触发现有 tag 时直接跳过。
+- 发布 PR 由 `scripts/release/please.sh <version>` 生成（bump workspace 版本、轮换 seed、
+  跑门禁、开 PR）；门禁未通过时条目会原样打印，必须在同一个 PR 内补齐。
+
+## 8. `vuna-release`
 
 | 命令 | 作用 |
 | --- | --- |
