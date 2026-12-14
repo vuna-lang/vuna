@@ -388,12 +388,14 @@ readElabUnitListInEff ctx mods =
 -- ---------------------------------------------------------------
 -- memo 变体：读路径与 check 会话共用，公开的无 memo 入口保持不变。
 -- ---------------------------------------------------------------
+-- | 带会话 memo 的整包接口读取（all-or-nothing）。
 export readElabUnitListInMemoEff : Member nFs FsOp r, Member nEnv EnvOp r, Member MutOp r => MutRef UnitMemo -> PackageContext -> List ClosureMod -> Eff r (Maybe (List ElabUnit))
 readElabUnitListInMemoEff memo ctx mods =
   do
     ok <- elabUnitHeadersOkMemoEff memo ctx mods
     if ok then readAllElabUnitsMemoEff memo ctx mods else pure Nothing
 
+-- | 带会话 memo 的帧头判定：表内命中即视为可用。
 elabUnitHeadersOkMemoEff : Member nFs FsOp r, Member nEnv EnvOp r, Member MutOp r => MutRef UnitMemo -> PackageContext -> List ClosureMod -> Eff r Bool
 elabUnitHeadersOkMemoEff memo ctx [] = pure True
 elabUnitHeadersOkMemoEff memo ctx (m :: rest) =
@@ -404,6 +406,7 @@ elabUnitHeadersOkMemoEff memo ctx (m :: rest) =
       ok <- elabUnitHeaderMatchesMemoEff memo ctx m
       if ok then elabUnitHeadersOkMemoEff memo ctx rest else pure False
 
+-- | 带会话 memo 的全量读取；未命中才解码。
 readAllElabUnitsMemoEff : Member nFs FsOp r, Member nEnv EnvOp r, Member MutOp r => MutRef UnitMemo -> PackageContext -> List ClosureMod -> Eff r (Maybe (List ElabUnit))
 readAllElabUnitsMemoEff memo ctx [] = pure (Just [])
 readAllElabUnitsMemoEff memo ctx (m :: rest) =
@@ -431,6 +434,7 @@ readAllElabUnitsMemoEff memo ctx (m :: rest) =
                   Just ys => Just (x :: ys)
               )
 
+-- | 带会话 memo 的逐模块部分读取（缺失跳过）。
 export readElabUnitListPartialMemoEff : Member nFs FsOp r, Member nEnv EnvOp r, Member MutOp r => MutRef UnitMemo -> PackageContext -> List ClosureMod -> Eff r (List ElabUnit)
 readElabUnitListPartialMemoEff memo ctx mods =
   case topoLayers modNameOf modImportsOf mods of
@@ -445,6 +449,7 @@ readElabUnitListPartialMemoEff memo ctx mods =
           _ = log! "info" "iface-plan hits=${strFromInt hitsN} miss=${strFromInt missN}"
         pure (collectPlanned mods hits)
 
+-- | 带会话 memo 的「先判头、再读载荷」。
 readPlannedElabUnitMemo : Member nFs FsOp r, Member nEnv EnvOp r, Member MutOp r => MutRef UnitMemo -> PackageContext -> ClosureMod -> Eff r (String, Maybe ElabUnit)
 readPlannedElabUnitMemo memo ctx m =
   do
@@ -456,6 +461,7 @@ readPlannedElabUnitMemo memo ctx m =
     else
       pure (m.cmName, Nothing)
 
+-- | 带会话 memo 的顺序部分读取（拓扑成环时用）。
 readElabUnitListPartialSeqMemoEff : Member nFs FsOp r, Member nEnv EnvOp r, Member MutOp r => MutRef UnitMemo -> PackageContext -> List ClosureMod -> Eff r (List ElabUnit)
 readElabUnitListPartialSeqMemoEff memo ctx [] = pure []
 readElabUnitListPartialSeqMemoEff memo ctx (m :: rest) =
@@ -509,6 +515,7 @@ writeElabUnitOfModMemoEff memo ctx m st =
       memoInsertWriteEff memo (memoKeyOf m.cmAddr) st2 (strLength payload * memoPayloadFactor)
       pure bytes
 
+-- | 带会话 memo 的批量写回。
 export writeElabUnitsMemoEff : Member nFs FsOp r, Member nEnv EnvOp r, Member MutOp r => MutRef UnitMemo -> PackageContext -> List ClosureMod -> List ElabUnit -> Eff r Int
 writeElabUnitsMemoEff memo ctx _ [] = pure 0
 writeElabUnitsMemoEff memo ctx mods (st :: rest) =
