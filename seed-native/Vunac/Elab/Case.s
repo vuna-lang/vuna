@@ -5589,7 +5589,7 @@ vuna_Vunac_x46_Elab_x46_Case_x46_bindCtorGo:
   call rt_alloc16
   mov qword ptr [rbp-648], rax
   mov rdx, rax
-  mov qword ptr [rdx], 27
+  mov qword ptr [rdx], 26
   mov rax, rdx
   mov qword ptr [rbp-648], 0
   mov qword ptr [rbp-656], rax
@@ -5615,7 +5615,7 @@ vuna_Vunac_x46_Elab_x46_Case_x46_bindCtorGo:
   call rt_alloc16
   mov qword ptr [rbp-696], rax
   mov rdx, rax
-  mov qword ptr [rdx], 27
+  mov qword ptr [rdx], 26
   mov rax, rdx
   mov qword ptr [rbp-696], 0
   mov qword ptr [rbp-704], rax
@@ -5640,7 +5640,7 @@ vuna_Vunac_x46_Elab_x46_Case_x46_bindCtorGo:
   call rt_alloc16
   mov qword ptr [rbp-736], rax
   mov rdx, rax
-  mov qword ptr [rdx], 27
+  mov qword ptr [rdx], 26
   mov rax, rdx
   mov qword ptr [rbp-736], 0
   mov qword ptr [rbp-744], rax
@@ -5665,7 +5665,7 @@ vuna_Vunac_x46_Elab_x46_Case_x46_bindCtorGo:
   call rt_alloc16
   mov qword ptr [rbp-776], rax
   mov rdx, rax
-  mov qword ptr [rdx], 27
+  mov qword ptr [rdx], 26
   mov rax, rdx
   mov qword ptr [rbp-776], 0
   mov qword ptr [rbp-784], rax
@@ -5691,7 +5691,7 @@ vuna_Vunac_x46_Elab_x46_Case_x46_bindCtorGo:
   call rt_alloc16
   mov qword ptr [rbp-824], rax
   mov rdx, rax
-  mov qword ptr [rdx], 27
+  mov qword ptr [rdx], 26
   mov rax, rdx
   mov qword ptr [rbp-824], 0
   mov qword ptr [rbp-832], rax

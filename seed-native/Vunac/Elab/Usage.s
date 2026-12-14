@@ -1420,7 +1420,7 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_capCheckFuel:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-456], rax
   mov rdx, rax
-  mov qword ptr [rdx], 77
+  mov qword ptr [rdx], 76
   mov rax, [rbp-448]
   mov qword ptr [rbp-448], 0
   mov qword ptr [rdx+8], rax
@@ -2877,7 +2877,7 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_checkLinearUsed:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-80], rax
   mov rdx, rax
-  mov qword ptr [rdx], 67
+  mov qword ptr [rdx], 66
   mov rax, [rbp-72]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-88], rdx
@@ -2921,7 +2921,7 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_checkLinearUsed:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-144], rax
   mov rdx, rax
-  mov qword ptr [rdx], 69
+  mov qword ptr [rdx], 68
   mov rax, [rbp-136]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-152], rdx
@@ -2961,7 +2961,7 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_checkLinearUsed:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-208], rax
   mov rdx, rax
-  mov qword ptr [rdx], 68
+  mov qword ptr [rdx], 67
   mov rax, [rbp-200]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-216], rdx
@@ -3142,7 +3142,7 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_checkBinderRig:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-120], rax
   mov rdx, rax
-  mov qword ptr [rdx], 71
+  mov qword ptr [rdx], 70
   mov rax, [rbp-112]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-128], rdx
@@ -3200,7 +3200,7 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_checkBinderRig:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-184], rax
   mov rdx, rax
-  mov qword ptr [rdx], 70
+  mov qword ptr [rdx], 69
   mov rax, [rbp-176]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-192], rdx
@@ -6474,7 +6474,7 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_checkProgramUsageGo:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-128], rax
   mov rdx, rax
-  mov qword ptr [rdx], 78
+  mov qword ptr [rdx], 77
   mov rax, [rbp-120]
   mov qword ptr [rbp-120], 0
   mov qword ptr [rdx+8], rax
@@ -6538,7 +6538,7 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_checkProgramUsageGo:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-208], rax
   mov rdx, rax
-  mov qword ptr [rdx], 76
+  mov qword ptr [rdx], 75
   mov rax, [rbp-200]
   mov qword ptr [rbp-200], 0
   mov qword ptr [rdx+8], rax
