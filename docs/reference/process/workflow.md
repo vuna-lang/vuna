@@ -82,10 +82,9 @@ nix develop .#check -c vuna-test --profile pr --changed origin/main
 scripts/github/pr.sh open --body-file <file> [--issue N | --no-issue]
 ```
 
-- `open` 校验副 worktree / 线性历史 / WIP，然后在 push 前检查 `.#prewarm` 是否已在 Cachix
-  `vuna-lang`：缺则本地 `nix build` + `cachix push`，已在则跳过。没有 `cachix` 或写 token
-  时自动跳过，`--no-warm-cache` 可关闭。
-- 之后 push、建 PR、arm auto-merge，并**默认守候**到合并或需要人工处理的状态；交互时加
+- `open` 校验副 worktree / 线性历史 / WIP，然后 push、建 PR、arm auto-merge。**本机不预热工具链，
+  也不推二进制缓存**：缓存只由 CI 的 plan job 写入（[`_verify.yml`](../../../.github/workflows/_verify.yml)）。
+- 之后默认**守候**到合并或需要人工处理的状态；交互时加
   `--no-wait`，只要结果用 `--no-wait --json`。
 - 单独守候已有 PR 用 `scripts/github/pr.sh wait [<pr|branch>]`（省略 = 当前分支），不要手写
   `sleep` + `gh pr view` 循环。

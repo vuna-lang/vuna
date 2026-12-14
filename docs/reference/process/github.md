@@ -250,9 +250,9 @@ CI 产物：`.#prewarm-compiler`（编译器 + fmt / lint / doc / dev / test / �
   `merge_group` / main push / 定时 / 手动都在这里）；`run` 的每个 matrix job 都
   `needs: plan`，用同一组 `.#prewarm-<warm>` 从 substituter 取，不再各自预热。
 - fork PR 拿不到 secret，写不进缓存：`plan` 仍会建一次，`run` 的每个 job 也各自重编。
-- 本地（维护者）：`scripts/github/pr.sh open` 在 push 前检查 `.#prewarm`（并集），缺则本地构建
-  并推缓存；手动更新分支用 `scripts/github/pr.sh warm`。没有 `cachix` / 写 token 时自动跳过，
-  不影响开 PR。
+- 本机不预热、不推缓存：写入者只有 CI 的 `plan` job。代价是每次 push 后第一个 run 在 `plan`
+  job 里冷建该树的增量闭包（实测：seed 轮换树 ~13 min、`packages/tools/` 改动树 ~9 min、
+  其余树多在 1 min 内），同树后续 run 直接命中。
 - `drvPath` 只依赖源码树，所以 PR head 与 rebase 后的 `merge_group` 树相同时直接命中同一批
   store path；main push 也能复用 PR 已推的产物。
 - **check 不再是派生**：门禁由 `vuna-gate verify run` 实跑脚本，缓存里只有工具链与包派生；
