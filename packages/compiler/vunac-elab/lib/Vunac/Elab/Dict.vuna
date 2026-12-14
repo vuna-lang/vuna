@@ -575,8 +575,6 @@ export data MemberLookup(..) : Type where
   MemberFound : Value -> Ec -> MemberLookup
   MemberAbsent : MemberLookup
   MemberStuck : MemberLookup
-  -- 标签候选 ≥2，推迟到最终化报 TC_AmbiguousInstance；携带候选文本。
-  MemberAmbiguous : List String -> MemberLookup
 
 -- 字典域判定只看头部（`Member` 族的 2 参应用），不引化整个值：dom 的脊椎形态是
 -- `VNeutral (NGlobal 族 …)`，`quote` 一遍再匹配头部在热路径（每个隐式实参、每轮 pending
@@ -623,37 +621,9 @@ memberProbe ec depth a b =
     OkC _ => True
     ErrC _ => False
 
--- | 行条目标签的紧凑文本（head 去模块前缀 + 逐实参展示）。
--- 与 `Elab.Term.Impl` 的 `rowLabelText` 同口径；`Dict` 在 `Elab.Term` 之前，
--- 不能反向 import，故这里保留一份最小实现（只用 `lastSeg` + `showValueAt`）。
-rowLabelCandText : Ec -> Value -> String
-rowLabelCandText ec v =
-  case forceVal ec v of
-    VNeutral (NGlobal g sp) => labelCandHeadArgs (lastSeg g) sp
-    _ => showValueAt 6 v
-
-labelCandHeadArgs : String -> List Value -> String
-labelCandHeadArgs head [] = head
-labelCandHeadArgs head (a :: rest) = labelCandHeadArgs (head ++ " " ++ showValueAt 6 a) rest
-
 -- 二元行（`Member label r`）：先按标签候选计数，拒绝贪婪匹配；唯一候选才提交合一。
--- 同一行里重复同一标签时，候选文本相同，正好用于 `TC_AmbiguousInstance`。
-data LabelCand : Type where
-  MkLabelCand : String -> Int -> LabelCand
-
-labelCandName : LabelCand -> String
-labelCandName (MkLabelCand n _) = n
-
-labelCandIdx : LabelCand -> Int
-labelCandIdx (MkLabelCand _ i) = i
-
-labelCandText : Ec -> Value -> String
-labelCandText ec v = rowLabelCandText ec v
-
-labelCandTexts : List LabelCand -> List String
-labelCandTexts cands = map labelCandName cands
-
-labelScan : Int -> Int -> Sols -> Ec -> Value -> Value -> Int -> List LabelCand -> Maybe (List LabelCand, Bool)
+-- 同一行里重复同一标签时，任意一处都是合法证明；只有标签仍含未解 meta 时推迟。
+labelScan : Int -> Int -> Sols -> Ec -> Value -> Value -> Int -> List Int -> Maybe (List Int, Bool)
 labelScan fuel depth sols ec eF rF idx acc =
   if fuel <= 0 then
     Nothing
@@ -670,7 +640,7 @@ labelScan fuel depth sols ec eF rF idx acc =
               else
                 let
                   matched = memberProbe ec depth eF h
-                  acc2 = if matched then (::) (MkLabelCand (labelCandText ec h) idx) acc else acc
+                  acc2 = if matched then idx :: acc else acc
                 in labelScan (fuel - 1) depth sols ec eF t (idx + 1) acc2
             _ => Nothing
         else
@@ -720,20 +690,14 @@ memberLookupRowLabel fuel depth ec eVal rVal =
           [] => if closed then MemberAbsent else MemberStuck
           c :: rest =>
             case rest of
-              [] =>
-                case memberProofAtLabel (fuel - 1) depth ec eF rVal (labelCandIdx c) of
-                  OkC (proof, ec1) => MemberFound proof ec1
-                  ErrC _ => MemberStuck
-              _ =>
-                if hasUnsolvedMetaValue sols eF then
-                  MemberAmbiguous (labelCandTexts cands)
-                else
-                  case memberProofAtLabel (fuel - 1) depth ec eF rVal (labelCandIdx c) of
-                    -- 具体条目的重复候选是同一行条目（例如无名的标记行）：任何一处都是合法证明，
-                    -- 取最近的头部。只有目标里带未解元（裸标签要解出实例名）时，选候选才会
-                    -- 武断地定下那个元，保留歧义。
-                    OkC (proof, ec1) => MemberFound proof ec1
-                    ErrC _ => MemberStuck
+              [] => memberProofOrStuck (fuel - 1) depth ec eF rVal c
+              _ => if hasUnsolvedMetaValue sols eF then MemberStuck else memberProofOrStuck (fuel - 1) depth ec eF rVal c
+
+memberProofOrStuck : Int -> Int -> Ec -> Value -> Value -> Int -> MemberLookup
+memberProofOrStuck fuel depth ec eF rVal idx =
+  case memberProofAtLabel fuel depth ec eF rVal idx of
+    OkC (proof, ec1) => MemberFound proof ec1
+    ErrC _ => MemberStuck
 
 ctxMemberProofUnify : Ctx -> Ec -> Value -> Maybe (Term, Ec)
 ctxMemberProofUnify ctx ec dom = ctxMemberProofUnifyGo ctx ctx.ctxItems 0 ec dom
@@ -771,13 +735,6 @@ resolveRowGoalsCtxGo globals ctx sp ((c@(Constraint cid kind m dom cspan cdepth)
             OkC ec3 => resolveRowGoalsCtxGo globals ctx sp rest ec3 kept
             ErrC e => ErrC e
         MemberAbsent => tcErr1 sp (NoInstanceFound "row membership") "row membership"
-        -- 命名行：同标签多实例且名字未定 → 显式歧义诊断，不间接退化为缺实例。
-        MemberAmbiguous cands =>
-          tcErr2
-            sp
-            (AmbiguousInstance "effect instance" (join ", " cands))
-            "effect instance"
-            (join ", " cands)
         MemberStuck =>
           case ctxMemberProofUnify ctx ec dom of
             Just (proofTerm, ec2) =>
@@ -900,7 +857,6 @@ tryResolveDictGoal globals ec (Constraint cid kind m dom cspan cdepth) forced =
           OkC ec3 => Just ec3
           ErrC _e => Nothing
       MemberAbsent => Nothing
-      MemberAmbiguous _ => Nothing
       MemberStuck => Nothing
   else
     case dictClassArgs ec forced of
