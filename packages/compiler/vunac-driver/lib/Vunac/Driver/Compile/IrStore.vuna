@@ -56,28 +56,28 @@ irUnitFrameMatches identity tag codec key =
   tag == irUnitTagOf identity && codec == irUnitCodecOf key
 
 -- | 模块所属包的状态根。
-irUnitBaseDirEff : Member nEnv EnvOp r => PackageContext -> ClosureMod -> Eff r String
+irUnitBaseDirEff : HasEff EnvOp r => PackageContext -> ClosureMod -> Eff r String
 irUnitBaseDirEff ctx m =
   case rootOfName m.cmPkg (contextAllRoots ctx) of
     Just root => pkgStateDirEff (rootPkgDir root)
     Nothing => pkgStateDirEff (contextDir ctx)
 
 -- | 模块 IR 目录（读路径，不创建）。
-export irUnitDirEff : Member nEnv EnvOp r => PackageContext -> ClosureMod -> Eff r String
+export irUnitDirEff : HasEff EnvOp r => PackageContext -> ClosureMod -> Eff r String
 irUnitDirEff ctx m =
   do
     state <- irUnitBaseDirEff ctx m
     pure (pkgIrDirOf state m.cmPkgKey)
 
 -- | 模块 IR 文件（读路径，不创建）。
-export irUnitPathEff : Member nEnv EnvOp r => PackageContext -> ClosureMod -> Eff r String
+export irUnitPathEff : HasEff EnvOp r => PackageContext -> ClosureMod -> Eff r String
 irUnitPathEff ctx m =
   do
     dir <- irUnitDirEff ctx m
     pure "${dir}/${modulePathOf m.cmName}.ir"
 
 -- | 本包模块 IR 文件（写路径：创建包状态 / 模块上级目录）。
-export ownIrUnitPathEff : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> ClosureMod -> Eff r String
+export ownIrUnitPathEff : HasEff FsOp r, HasEff EnvOp r => PackageContext -> ClosureMod -> Eff r String
 ownIrUnitPathEff ctx m =
   do
     state <- ensurePkgStateDirEff (contextDir ctx)
@@ -91,7 +91,7 @@ ownIrUnitPathEff ctx m =
 -- 读 / 写
 -- ---------------------------------------------------------------
 -- | 当前编译器身份的帧 tag。
-currentIrUnitTagEff : Member nFs FsOp r, Member nEnv EnvOp r => Eff r String
+currentIrUnitTagEff : HasEff FsOp r, HasEff EnvOp r => Eff r String
 currentIrUnitTagEff =
   do
     identity <- cacheTagEff
@@ -111,7 +111,7 @@ decodeIrUnitOfMod tag key raw =
         Nothing
 
 -- | 读一个模块 IR；帧头不匹配 / 缺失 / 损坏都当没有。
-export readIrUnitOfModEff : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> ClosureMod -> String -> Eff r (Maybe IrUnit)
+export readIrUnitOfModEff : HasEff FsOp r, HasEff EnvOp r => PackageContext -> ClosureMod -> String -> Eff r (Maybe IrUnit)
 readIrUnitOfModEff ctx m key =
   do
     path <- irUnitPathEff ctx m
@@ -128,7 +128,7 @@ readIrUnitOfModEff ctx m key =
       )
 
 -- | 写一个模块 IR（内容不变返回 0）。
-export writeIrUnitOfModEff : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> ClosureMod -> String -> IrUnit -> Eff r Int
+export writeIrUnitOfModEff : HasEff FsOp r, HasEff EnvOp r => PackageContext -> ClosureMod -> String -> IrUnit -> Eff r Int
 writeIrUnitOfModEff ctx m key unit =
   do
     path <- ownIrUnitPathEff ctx m

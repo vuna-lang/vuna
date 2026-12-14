@@ -351,7 +351,7 @@ localRefLocation uri text line col =
 -- | formatting：`formatSourceWith` 成功且内容有变化 ⇒ 全文 TextEdit；否则 []。
 -- 格式化按源码顺序打印中缀与括号，不需要 fixity 闭包；解析失败 ⇒ 返回空 edits，
 -- 不让 LSP 请求失败。
-export formattingEdits : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> String -> Eff r (List Json)
+export formattingEdits : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> String -> Eff r (List Json)
 formattingEdits _uri text =
   pure (
       case formatSourceWith text of
@@ -360,7 +360,7 @@ formattingEdits _uri text =
     )
 
 -- | 内部：按文档 uri 求本文件可见 fixity 表；uri 解不出路径或加载失败时返回错误。
-formattingFixitiesFor : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> SourceFile -> Eff r (Check (List FixityDecl))
+formattingFixitiesFor : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> SourceFile -> Eff r (Check (List FixityDecl))
 formattingFixitiesFor uri sf =
   let
     path = decodeUri uri
@@ -385,7 +385,7 @@ formattingFixitiesFor uri sf =
 --
 -- `context.only`（`Nothing` = 客户端不限制、`Just []` = 明确不要任何 kind）：quickfix 动作只在
 -- 未限制或含 `quickfix` 时给；case split 只在未限制或含 `refactor` / `refactor.rewrite` 时给。
-export codeActionsFor : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Maybe (List DtGoalInfo) -> List ((Int, Int), List Json) -> String -> String -> Int -> Int -> Int -> Int -> Maybe (List String) -> Eff r (List Json)
+export codeActionsFor : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => Maybe (List DtGoalInfo) -> List ((Int, Int), List Json) -> String -> String -> Int -> Int -> Int -> Int -> Maybe (List String) -> Eff r (List Json)
 codeActionsFor mgoals suggestions uri text reqStart reqStartCol reqEnd reqEndCol only =
   do
     ctxR <- contextForDoc uri
@@ -395,7 +395,7 @@ codeActionsFor mgoals suggestions uri text reqStart reqStartCol reqEnd reqEndCol
 
 -- | 内部：已拿到包上下文的 codeAction 实现（`label` 是包标签，供 fixity 缓存）。
 -- 组装顺序：case split、quick fix、fix all、诊断自带 suggestion；总数不超过 `maxCodeActions`。
-codeActionsForCtx : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Maybe (List DtGoalInfo) -> List ((Int, Int), List Json) -> String -> String -> PackageContext -> String -> Int -> Int -> Int -> Int -> Maybe (List String) -> Eff r (List Json)
+codeActionsForCtx : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => Maybe (List DtGoalInfo) -> List ((Int, Int), List Json) -> String -> String -> PackageContext -> String -> Int -> Int -> Int -> Int -> Maybe (List String) -> Eff r (List Json)
 codeActionsForCtx mgoals suggestions uri label ctx text reqStart reqStartCol reqEnd reqEndCol only =
   do
     cwd <- envGetCwd
@@ -434,7 +434,7 @@ codeActionsForCtx mgoals suggestions uri label ctx text reqStart reqStartCol req
                     in pure $ append splits $ append singles2 $ append fixAll2 diagActions2
 
 -- | 内部：本文件可见 fixity 与 import 闭包声明（LSP 的 lint 入口共用一次解析）。
-fixitiesAndImportsFor : Member nFs FsOp r, Member nEnv EnvOp r => String -> ParsedSource -> Eff r (Maybe (List FixityDecl, List (String, Decl)))
+fixitiesAndImportsFor : HasEff FsOp r, HasEff EnvOp r => String -> ParsedSource -> Eff r (Maybe (List FixityDecl, List (String, Decl)))
 fixitiesAndImportsFor label parsed =
   do
     looked <- fixitiesForParsed emptyFixityEnv label parsed.parsedFile
@@ -531,7 +531,7 @@ fixAllActions uri cfg programFixities importedDecls text findings =
 
 -- | `workspace/executeCommand` 的 `vuna.fixAllLint`：按当前缓冲重算 lint + fixLoop，返回
 -- WorkspaceEdit（changes 按 uri 分组，整文档替换）；无改动或上下文不可用时返回 `Nothing`。
-export fixAllLintWorkspaceEdit : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> String -> Eff r (Maybe Json)
+export fixAllLintWorkspaceEdit : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> String -> Eff r (Maybe Json)
 fixAllLintWorkspaceEdit uri text =
   do
     ctxR <- contextForDoc uri
@@ -709,7 +709,7 @@ exportItemBare tyName (XBare name sp) = name == tyName
 exportItemBare tyName _ = False
 
 -- | 内部：读模块源码并取它对某类型的导出面；读不到 / 解析失败返回 `Nothing`（安全降级）。
-moduleTypeExport : Member nFs FsOp r => List Root -> String -> String -> Eff r (Maybe TypeExport)
+moduleTypeExport : HasEff FsOp r => List Root -> String -> String -> Eff r (Maybe TypeExport)
 moduleTypeExport roots modName tyName =
   do
     src <- moduleSourceIn roots modName
@@ -756,7 +756,7 @@ exportModuleName item = Nothing
 
 -- | 内部：默认门面 `Base` 的整模块重导出面（`module Base.Data.Bool` 等）——这些模块的短名在
 -- 任意模块里可见；读不到或解析失败时为 []。
-preludeReexportModules : Member nFs FsOp r => List Root -> Eff r (List String)
+preludeReexportModules : HasEff FsOp r => List Root -> Eff r (List String)
 preludeReexportModules roots =
   do
     src <- moduleSourceIn roots "Base"
@@ -835,7 +835,7 @@ splitActionJson uri line startCol endCol title newText =
     [("title", JStr title), ("kind", JStr "refactor.rewrite"), ("edit", JObj [("changes", JObj [(uri, JArr [textEditJson (lspRange line startCol line endCol) newText])])])]
 
 -- | 内部：一个上下文 binder → 最多一条 action（类型不在可见导出面、构造子名不在作用域时 0 条）。
-binderSplitAction : Member nFs FsOp r => String -> String -> SourceFile -> List Root -> List String -> DtGoalInfo -> (String, String) -> DtSplit -> Eff r (List Json)
+binderSplitAction : HasEff FsOp r => String -> String -> SourceFile -> List Root -> List String -> DtGoalInfo -> (String, String) -> DtSplit -> Eff r (List Json)
 binderSplitAction uri text sf roots preludeModules g (name, tyText) split =
   case typePartsOf tyText of
     Nothing => pure []
@@ -860,7 +860,7 @@ binderSplitAction uri text sf roots preludeModules g (name, tyText) split =
                 in pure [splitActionJson uri line startCol endCol "case split on ${name}" (caseSplitNewText baseIndent name prefix tyName split2)]
 
 -- | 内部：按类型所在模块的导出面过滤 split（本模块 / 无模块前缀不过滤）。
-filterSplitExport : Member nFs FsOp r => List Root -> String -> String -> DtSplit -> Eff r (Maybe DtSplit)
+filterSplitExport : HasEff FsOp r => List Root -> String -> String -> DtSplit -> Eff r (Maybe DtSplit)
 filterSplitExport _ "" _ split = pure (Just split)
 filterSplitExport roots modName tyName split =
   do
@@ -1082,7 +1082,7 @@ exprHasHoleAt line col (EVar name sp) =
 exprHasHoleAt line col _ = False
 
 -- | 内部：对洞上下文里每个可 split binder 依次生成 case split 动作。
-ctxSplitActions : Member nFs FsOp r => String -> String -> SourceFile -> List Root -> List String -> DtGoalInfo -> Eff r (List Json)
+ctxSplitActions : HasEff FsOp r => String -> String -> SourceFile -> List Root -> List String -> DtGoalInfo -> Eff r (List Json)
 ctxSplitActions uri text sf roots preludeModules g =
   concatMapEff
     (\entry => binderSplitAction uri text sf roots preludeModules g (firstOf entry) (secondOf entry))
@@ -1090,7 +1090,7 @@ ctxSplitActions uri text sf roots preludeModules g =
 
 -- | 内部：case split 的入口：请求 range → 洞 → 上下文里的可分裂 binder；不命中返回 []。
 -- `mgoals` 由服务器按 (uri, text) 记忆化后传入，`Nothing` = 本次不需要或没拿到目标。
-caseSplitActions : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> String -> PackageContext -> Maybe (List DtGoalInfo) -> String -> Int -> Int -> Int -> Int -> Eff r (List Json)
+caseSplitActions : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> String -> PackageContext -> Maybe (List DtGoalInfo) -> String -> Int -> Int -> Int -> Int -> Eff r (List Json)
 caseSplitActions uri _label ctx mgoals text sl sc el ec =
   if not (rangeTouchesHole text sl sc el ec) then
     pure []
@@ -1119,7 +1119,7 @@ caseSplitWanted text sl sc el ec only = refactorAllowed only && rangeTouchesHole
 -- Index：惰性加载（首次 definition / references / completion / workspaceSymbol 时）
 -- ---------------------------------------------------------------
 -- | 内部：从文件所在目录向上取最外层 manifest（workspace 根）；到根或 fuel 耗尽就停。
-outermostManifest : Member nFs FsOp r => Int -> String -> Eff r String
+outermostManifest : HasEff FsOp r => Int -> String -> Eff r String
 outermostManifest fuel dir =
   if fuel <= 0 then
     pure dir
@@ -1136,7 +1136,7 @@ outermostManifest fuel dir =
           Just p => outermostManifest (fuel - 1) p
 
 -- | 显式根（initialize `rootUri`）：用最近的 manifest，不再向外扩到仓库根。
-export nearestRoot : Member nFs FsOp r => String -> Eff r String
+export nearestRoot : HasEff FsOp r => String -> Eff r String
 nearestRoot uri =
   let
     path = decodeUri uri
@@ -1157,7 +1157,7 @@ nearestRoot uri =
       )
 
 -- | 文档所在工作区根：从文件目录向上找最外层 manifest；找不到时退回 cwd 的 manifest，再退回 "."。
-export workspaceRoot : Member nFs FsOp r => String -> Eff r String
+export workspaceRoot : HasEff FsOp r => String -> Eff r String
 workspaceRoot uri =
   let
     path = decodeUri uri
@@ -1321,7 +1321,7 @@ declSymbolJson lines decls d =
 
 -- | documentSymbol：按 AST 声明顺序输出声明树（data / record / class 带子节点）。声明先与 fmt
 -- 一样按本文件可见 fixity 重排；解析或 fixity 加载失败时为 []。
-export documentSymbols : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> String -> Eff r (List Json)
+export documentSymbols : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> String -> Eff r (List Json)
 documentSymbols uri text =
   case parseSourceDetailed uri text of
     ErrC _e => pure []
@@ -1576,7 +1576,7 @@ workspaceSymbols (Just idx) query =
 -- ---------------------------------------------------------------
 -- | 一次返回该 buffer 的全部 suggestion（0-based 起止行 + actions），由服务器按内容缓存、调用方
 -- 按请求 range 过滤；同时回传 `DiagCache` 供下一帧复用。
-export suggestionsForDoc : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Maybe DiagCache -> String -> String -> Eff r (Maybe DiagCache, List ((Int, Int), List Json))
+export suggestionsForDoc : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => Maybe DiagCache -> String -> String -> Eff r (Maybe DiagCache, List ((Int, Int), List Json))
 suggestionsForDoc session uri text =
   do
     result <- diagnosticsForCached session uri text

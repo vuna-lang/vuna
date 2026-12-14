@@ -107,14 +107,14 @@ export renderFixReport : String -> Int -> String
 renderFixReport path count = "${path}: fixed ${count} finding(s)"
 
 -- | 内部：打印一条 finding（带换行），返回 0。
-printFinding : Member nConsole ConsoleOp r => String -> Bool -> Finding -> Eff r Int
+printFinding : HasEff ConsoleOp r => String -> Bool -> Finding -> Eff r Int
 printFinding path fixMode f =
   do
     _ <- consolePrint "${renderFinding path fixMode f}\n"
     pure 0
 
 -- | 内部：按顺序打印全部 finding，返回 0。
-printFindings : Member nConsole ConsoleOp r => String -> Bool -> List Finding -> Eff r Int
+printFindings : HasEff ConsoleOp r => String -> Bool -> List Finding -> Eff r Int
 printFindings path fixMode [] = pure 0
 printFindings path fixMode (f :: rest) =
   do
@@ -122,7 +122,7 @@ printFindings path fixMode (f :: rest) =
     printFindings path fixMode rest
 
 -- | 内部：打印 findings（兼容测试侧入口；不改变文本格式）。
-export reportFindings : Member nConsole ConsoleOp r => String -> Bool -> List Finding -> Eff r Int
+export reportFindings : HasEff ConsoleOp r => String -> Bool -> List Finding -> Eff r Int
 reportFindings path fixMode findings =
   do
     _ <- printFindings path fixMode findings
@@ -170,7 +170,7 @@ visibleFinding False f = True
 -- ---------------------------------------------------------------
 -- | 内部：展开一个位置参数：目录递归收集 `.vuna`（`explicit = False`，参与 exclude），
 -- 文件原样保留（`explicit = True`，不受 exclude 影响）。
-expandLintPath : Member nFs FsOp r => String -> Eff r (List (String, Bool))
+expandLintPath : HasEff FsOp r => String -> Eff r (List (String, Bool))
 expandLintPath path =
   do
     isDir <- pathExistsDir path
@@ -180,7 +180,7 @@ expandLintPath path =
       pure [(path, True)]
 
 -- | 内部：按用户顺序展开路径。
-expandLintPaths : Member nFs FsOp r => List String -> Eff r (List (String, Bool))
+expandLintPaths : HasEff FsOp r => List String -> Eff r (List (String, Bool))
 expandLintPaths [] = pure []
 expandLintPaths (path :: rest) =
   do
@@ -203,7 +203,7 @@ packageLintTargets : Package -> List String
 packageLintTargets pkg = ["${packageDir pkg}/lib", "${packageDir pkg}/app"]
 
 -- | 内部：workspace 默认目标：各包的 lib/app 中真实存在的目录。
-defaultLintTargets : Member nFs FsOp r, Member nEnv EnvOp r => Eff r (Check (List (String, Bool)))
+defaultLintTargets : HasEff FsOp r, HasEff EnvOp r => Eff r (Check (List (String, Bool)))
 defaultLintTargets =
   do
     found <- findManifestDirMaybe "."
@@ -221,7 +221,7 @@ defaultLintTargets =
                 pure $ OkC $ dedupeTargets files
 
 -- | 内部：保留真实存在的目录。
-existingDirs : Member nFs FsOp r => List String -> List String -> Eff r (List String)
+existingDirs : HasEff FsOp r => List String -> List String -> Eff r (List String)
 existingDirs [] acc = pure (reverse acc)
 existingDirs (path :: rest) acc =
   do
@@ -232,7 +232,7 @@ existingDirs (path :: rest) acc =
 -- 配置
 -- ---------------------------------------------------------------
 -- | 内部：配置的来源（显式文件 / 默认 / 就近 manifest），走目录级缓存。
-configForFile : Member nFs FsOp r => LintOpts -> String -> LintConfigEnv -> String -> Eff r (LintConfigEnv, Check LintConfig)
+configForFile : HasEff FsOp r => LintOpts -> String -> LintConfigEnv -> String -> Eff r (LintConfigEnv, Check LintConfig)
 configForFile opts cwd cfgEnv path =
   case opts.lintOptConfigPath of
     Just p =>
@@ -247,7 +247,7 @@ configForFile opts cwd cfgEnv path =
 
 -- | 内部：整次运行的配置（`max-warnings` 的阈值来源）。取运行根（cwd）的 manifest 链；
 -- 每个文件的配置只决定该文件的规则严重度与 exclude。
-configForRun : Member nFs FsOp r => LintOpts -> String -> LintConfigEnv -> Eff r (LintConfigEnv, Check LintConfig)
+configForRun : HasEff FsOp r => LintOpts -> String -> LintConfigEnv -> Eff r (LintConfigEnv, Check LintConfig)
 configForRun opts cwd cfgEnv =
   case opts.lintOptConfigPath of
     Just p =>
@@ -282,10 +282,10 @@ applyOpts opts cfg =
             )
 
 -- | 内部：读完整 stdin（分块，最多 64 MiB 量级）。
-readStdinAll : Member nStdin StdinOp r => Eff r String
+readStdinAll : HasEff StdinOp r => Eff r String
 readStdinAll = readStdinGo 1024 []
 
-readStdinGo : Member nStdin StdinOp r => Int -> List String -> Eff r String
+readStdinGo : HasEff StdinOp r => Int -> List String -> Eff r String
 readStdinGo fuel acc =
   if fuel <= 0 then
     pure $ join "" $ reverse acc
@@ -356,10 +356,10 @@ isStdinTarget : LintTargetSpec -> Bool
 isStdinTarget t = t.lintSpecPath == "-"
 
 -- | 内部：按目录缓存 `contextForFile`（键与 `FixityEnv` 的 `dirKey` 一致）。
-resolveTargets : Member nFs FsOp r, Member nEnv EnvOp r => List LintTargetSpec -> Eff r (List LintTarget)
+resolveTargets : HasEff FsOp r, HasEff EnvOp r => List LintTargetSpec -> Eff r (List LintTarget)
 resolveTargets targets = resolveTargetsGo targets [] []
 
-resolveTargetsGo : Member nFs FsOp r, Member nEnv EnvOp r => List LintTargetSpec -> List (String, Check PackageContext) -> List LintTarget -> Eff r (List LintTarget)
+resolveTargetsGo : HasEff FsOp r, HasEff EnvOp r => List LintTargetSpec -> List (String, Check PackageContext) -> List LintTarget -> Eff r (List LintTarget)
 resolveTargetsGo [] _ acc = pure (reverse acc)
 resolveTargetsGo (t :: rest) cache acc =
   let
@@ -377,7 +377,7 @@ resolveTargetsGo (t :: rest) cache acc =
         resolveTargetsGo rest ((dir, ctxR) :: cache) (mkTarget t dir ctxR size :: acc)
 
 -- | 内部：源字节数（缺失按 0 计；只影响装箱权重）。
-targetSize : Member nFs FsOp r => String -> Eff r Int
+targetSize : HasEff FsOp r => String -> Eff r Int
 targetSize path =
   do
     sizeR <- fsFileSize path
@@ -491,7 +491,7 @@ assignUnits jobs units =
 -- ---------------------------------------------------------------
 -- | 内部：对一份已知源码做 lint；上下文由调用方按目录预解析，fixity 阶段才收口。
 -- `explicit` 为真（用户显式点名的文件）时跳过 `[lint] exclude`。
-lintText : Member nFs FsOp r => LintOpts -> LintRunEnv -> Check PackageContext -> Bool -> String -> String -> String -> Eff r (LintRunEnv, FileOutcome)
+lintText : HasEff FsOp r => LintOpts -> LintRunEnv -> Check PackageContext -> Bool -> String -> String -> String -> Eff r (LintRunEnv, FileOutcome)
 lintText opts env ctxR explicit displayPath configPath source =
   do
     cfgR <- configForFile opts env.lintRunCwd env.lintRunConfig configPath
@@ -531,7 +531,7 @@ lintText opts env ctxR explicit displayPath configPath source =
                                     )
 
 -- | 内部：lint 一个文件目标（上下文已预解析）。
-lintTargetFile : Member nFs FsOp r => LintOpts -> LintRunEnv -> LintTarget -> Eff r (LintRunEnv, FileOutcome)
+lintTargetFile : HasEff FsOp r => LintOpts -> LintRunEnv -> LintTarget -> Eff r (LintRunEnv, FileOutcome)
 lintTargetFile opts env t =
   do
     textR <- readText t.lintTargetPath
@@ -540,14 +540,14 @@ lintTargetFile opts env t =
       OkC source => lintText opts env t.lintTargetContext t.lintTargetExplicit t.lintTargetPath t.lintTargetPath source
 
 -- | 内部：lint stdin（配置路径按 `stdin.vuna` 解析）。
-lintStdinTarget : Member nStdin StdinOp r, Member nFs FsOp r => LintOpts -> LintRunEnv -> Check PackageContext -> Eff r (LintRunEnv, FileOutcome)
+lintStdinTarget : HasEff StdinOp r, HasEff FsOp r => LintOpts -> LintRunEnv -> Check PackageContext -> Eff r (LintRunEnv, FileOutcome)
 lintStdinTarget opts env ctxR =
   do
     source <- readStdinAll
     lintText opts env ctxR True "<stdin>" "stdin.vuna" source
 
 -- | 内部：打印 `--diff`（外部 `diff -u`；只用于人读，不影响退出码）。
-printDiff : Member nConsole ConsoleOp r, Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> String -> String -> Eff r Int
+printDiff : HasEff ConsoleOp r, HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> String -> String -> Eff r Int
 printDiff path oldSource newSource =
   do
     tmp0 <- envGetEnv "TMPDIR"
@@ -571,7 +571,7 @@ printDiff path oldSource newSource =
 
 -- | 内部：fix 单文件（dry-run / 原子写 / 重新 lint 聚在一处）。`--diff` 只带回修复前后的
 -- 文本，打印由父线程按文件顺序完成。
-fixFileWith : Member nFs FsOp r => LintOpts -> LintConfig -> String -> List FixityDecl -> List (String, Decl) -> String -> List Finding -> Eff r (Check (List Finding, Int, Maybe (String, String)))
+fixFileWith : HasEff FsOp r => LintOpts -> LintConfig -> String -> List FixityDecl -> List (String, Decl) -> String -> List Finding -> Eff r (Check (List Finding, Int, Maybe (String, String)))
 fixFileWith opts cfg path programFixities importedDecls source findings =
   case fixLoop cfg programFixities importedDecls source findings opts.lintOptMaxPasses 0 of
     ErrC e => pure (ErrC e)
@@ -595,10 +595,10 @@ fixFileWith opts cfg path programFixities importedDecls source findings =
 -- 多文件 / 输出
 -- ---------------------------------------------------------------
 -- | 内部：worker 里按单元顺序 lint，返回（输入位置, 结果）；env 在单元间复用。
-lintUnitRun : Member nFs FsOp r => LintOpts -> LintRunEnv -> LintUnit -> Eff r (LintRunEnv, List (Int, FileOutcome))
+lintUnitRun : HasEff FsOp r => LintOpts -> LintRunEnv -> LintUnit -> Eff r (LintRunEnv, List (Int, FileOutcome))
 lintUnitRun opts env u = lintUnitGo opts env u.lintUnitTargets []
 
-lintUnitGo : Member nFs FsOp r => LintOpts -> LintRunEnv -> List LintTarget -> List (Int, FileOutcome) -> Eff r (LintRunEnv, List (Int, FileOutcome))
+lintUnitGo : HasEff FsOp r => LintOpts -> LintRunEnv -> List LintTarget -> List (Int, FileOutcome) -> Eff r (LintRunEnv, List (Int, FileOutcome))
 lintUnitGo _ env [] acc = pure (env, reverse acc)
 lintUnitGo opts env (t :: rest) acc =
   do
@@ -607,10 +607,10 @@ lintUnitGo opts env (t :: rest) acc =
 
 -- | 内部：worker 里 lint 一个 bin（unit 间共享 fixity 模块图 / 配置缓存）。
 -- `cwd` 由父线程传入（worker 不能读 env）。
-lintBin : Member nFs FsOp r => LintOpts -> String -> LintBin -> Eff r (List (Int, FileOutcome))
+lintBin : HasEff FsOp r => LintOpts -> String -> LintBin -> Eff r (List (Int, FileOutcome))
 lintBin opts cwd b = lintBinGo opts (emptyLintRunEnv cwd) b.lintBinUnits []
 
-lintBinGo : Member nFs FsOp r => LintOpts -> LintRunEnv -> List LintUnit -> List (Int, FileOutcome) -> Eff r (List (Int, FileOutcome))
+lintBinGo : HasEff FsOp r => LintOpts -> LintRunEnv -> List LintUnit -> List (Int, FileOutcome) -> Eff r (List (Int, FileOutcome))
 lintBinGo _ _ [] acc = pure (reverse acc)
 lintBinGo opts env (u :: rest) acc =
   do
@@ -618,7 +618,7 @@ lintBinGo opts env (u :: rest) acc =
     lintBinGo opts (firstOf stepped) rest (append (secondOf stepped) acc)
 
 -- | 内部：父线程处理 stdin（`-`；`--fix` 直接拒绝）。
-lintStdinMaybe : Member nStdin StdinOp r, Member nFs FsOp r, Member nEnv EnvOp r => LintOpts -> String -> List LintTargetSpec -> Eff r (List (Int, FileOutcome))
+lintStdinMaybe : HasEff StdinOp r, HasEff FsOp r, HasEff EnvOp r => LintOpts -> String -> List LintTargetSpec -> Eff r (List (Int, FileOutcome))
 lintStdinMaybe _ _ [] = pure []
 lintStdinMaybe opts cwd (t :: _) =
   if opts.lintOptFix then
@@ -643,7 +643,7 @@ orderOutcomes pairs = map secondOf (Sort.sortBy (\a, b => firstOf a <= firstOf b
 
 -- | 内部：并行 lint——父线程解析上下文、按包分组并装箱，worker 只装 fs 行。
 -- 返回（按输入顺序的结果, worker 级宿主错误）。
-lintFiles : Member nFs FsOp r, Member nEnv EnvOp r, Member nStdin StdinOp r => LintOpts -> List (String, Bool) -> Eff r (List FileOutcome, List String)
+lintFiles : HasEff FsOp r, HasEff EnvOp r, HasEff StdinOp r => LintOpts -> List (String, Bool) -> Eff r (List FileOutcome, List String)
 lintFiles opts paths =
   do
     cwd <- envGetCwd
@@ -667,7 +667,7 @@ lintFiles opts paths =
     pure (orderOutcomes (firstOf collected), secondOf collected)
 
 -- | 内部：文本/注解输出。
-printOutcomes : Member nConsole ConsoleOp r => LintOpts -> List FileOutcome -> Eff r Int
+printOutcomes : HasEff ConsoleOp r => LintOpts -> List FileOutcome -> Eff r Int
 printOutcomes opts outcomes =
   case opts.lintOptFormat of
     LintText => printTextOutcomes opts outcomes
@@ -675,7 +675,7 @@ printOutcomes opts outcomes =
     LintJson => pure 0
     LintSarif => pure 0
 
-printTextOutcomes : Member nConsole ConsoleOp r => LintOpts -> List FileOutcome -> Eff r Int
+printTextOutcomes : HasEff ConsoleOp r => LintOpts -> List FileOutcome -> Eff r Int
 printTextOutcomes opts [] = pure 0
 printTextOutcomes opts (o :: rest) =
   case o.fileOutcomeError of
@@ -699,7 +699,7 @@ printTextOutcomes opts (o :: rest) =
             (filter (visibleFinding opts.lintOptQuiet) o.fileOutcomeFindings)
         printTextOutcomes opts rest
 
-printGithubOutcomes : Member nConsole ConsoleOp r => LintOpts -> List FileOutcome -> Eff r Int
+printGithubOutcomes : HasEff ConsoleOp r => LintOpts -> List FileOutcome -> Eff r Int
 printGithubOutcomes opts [] = pure 0
 printGithubOutcomes opts (o :: rest) =
   case o.fileOutcomeError of
@@ -715,7 +715,7 @@ printGithubOutcomes opts (o :: rest) =
             (filter (visibleFinding opts.lintOptQuiet) o.fileOutcomeFindings)
         printGithubOutcomes opts rest
 
-printGithubFindings : Member nConsole ConsoleOp r => String -> List Finding -> Eff r Int
+printGithubFindings : HasEff ConsoleOp r => String -> List Finding -> Eff r Int
 printGithubFindings path [] = pure 0
 printGithubFindings path (f :: rest) =
   let
@@ -727,14 +727,14 @@ printGithubFindings path (f :: rest) =
     printGithubFindings path rest
 
 -- | 内部：JSON 输出（stdout 只输出一个 JSON 对象）。
-printJsonOutcomes : Member nConsole ConsoleOp r => LintOpts -> List FileOutcome -> Eff r Int
+printJsonOutcomes : HasEff ConsoleOp r => LintOpts -> List FileOutcome -> Eff r Int
 printJsonOutcomes opts outcomes =
   do
     _ <- consolePrint "${renderJson (outcomeJson opts outcomes)}\n"
     pure 0
 
 -- | 内部：SARIF 2.1.0 输出。
-printSarifOutcomes : Member nConsole ConsoleOp r => LintOpts -> List FileOutcome -> Eff r Int
+printSarifOutcomes : HasEff ConsoleOp r => LintOpts -> List FileOutcome -> Eff r Int
 printSarifOutcomes opts outcomes =
   do
     _ <- consolePrint "${renderJson (sarifJson opts outcomes)}\n"
@@ -813,7 +813,7 @@ anyError : List FileOutcome -> Bool
 anyError outcomes = length (filter (\o => fileError o /= Nothing) outcomes) > 0
 
 -- | 内部：按文件顺序打印 `--diff` 载荷（父线程；worker 不碰进程级 cwd）。
-printDiffs : Member nConsole ConsoleOp r, Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List FileOutcome -> Eff r Int
+printDiffs : HasEff ConsoleOp r, HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => List FileOutcome -> Eff r Int
 printDiffs [] = pure 0
 printDiffs (o :: rest) =
   do
@@ -824,7 +824,7 @@ printDiffs (o :: rest) =
     printDiffs rest
 
 -- | 内部：worker 级宿主失败（写盘 / 读盘竞态）按工具错误报告。
-printToolErrors : Member nConsole ConsoleOp r => List String -> Eff r Int
+printToolErrors : HasEff ConsoleOp r => List String -> Eff r Int
 printToolErrors [] = pure 0
 printToolErrors (msg :: rest) =
   do
@@ -833,7 +833,7 @@ printToolErrors (msg :: rest) =
 
 -- | 内部：输出全部结果并给出退出码。阈值取整次运行的配置（`configForRun`），不随
 -- 第一个文件所在包变化。
-finishLint : Member nConsole ConsoleOp r, Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => LintOpts -> List FileOutcome -> Eff r Int
+finishLint : HasEff ConsoleOp r, HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => LintOpts -> List FileOutcome -> Eff r Int
 finishLint opts outcomes =
   do
     _ <- printDiffs outcomes
@@ -867,10 +867,10 @@ finishLint opts outcomes =
 -- 规则信息
 -- ---------------------------------------------------------------
 -- | 内部：打印规则清单。
-printRuleList : Member nConsole ConsoleOp r => Eff r Int
+printRuleList : HasEff ConsoleOp r => Eff r Int
 printRuleList = printRules lintAll
 
-printRules : Member nConsole ConsoleOp r => List LintEntry -> Eff r Int
+printRules : HasEff ConsoleOp r => List LintEntry -> Eff r Int
 printRules [] = pure 0
 printRules (e :: rest) =
   do
@@ -878,7 +878,7 @@ printRules (e :: rest) =
     printRules rest
 
 -- | 内部：打印单条规则的详细信息。
-printRuleExplain : Member nConsole ConsoleOp r => String -> Eff r Int
+printRuleExplain : HasEff ConsoleOp r => String -> Eff r Int
 printRuleExplain name =
   case lintRuleOfName name of
     Nothing =>
@@ -944,7 +944,7 @@ intOf Nothing d = Just d
 intOf (Just s) d = parseIntArg s
 
 -- | `vuna lint` 的入口。
-export runLint : Member nConsole ConsoleOp r, Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nStdin StdinOp r => List String -> Eff r Int
+export runLint : HasEff ConsoleOp r, HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r, HasEff StdinOp r => List String -> Eff r Int
 runLint args =
   case parseTableArgs "vuna" commands ["lint"] args of
     ErrC e =>

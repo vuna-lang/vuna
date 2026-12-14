@@ -166,7 +166,7 @@ export validKinds : List String
 validKinds = ["static", "test", "bootstrap", "perf", "artifact", "backend", "package", "build"]
 
 -- | 读登记：仓库根取 `VUNA_REPO_ROOT`（devShell 注入），未设置时用 cwd。
-export loadRegistry : Member nFs FsOp r, Member nEnv EnvOp r => Eff r (Check Registry)
+export loadRegistry : HasEff FsOp r, HasEff EnvOp r => Eff r (Check Registry)
 loadRegistry =
   do
     envRoot <- envGetEnv "VUNA_REPO_ROOT"
@@ -178,7 +178,7 @@ loadRegistry =
       OkC checks => pure $ OkC $ Registry root checks
 
 -- | 内部：读 `checks/cases/<name>/case.toml`；目录不存在时为空。
-loadCaseChecks : Member nFs FsOp r => String -> Eff r (Check (List CheckSpec))
+loadCaseChecks : HasEff FsOp r => String -> Eff r (Check (List CheckSpec))
 loadCaseChecks root =
   do
     let dir = "${root}/checks/cases"
@@ -191,7 +191,7 @@ loadCaseChecks root =
         loadCaseChecksGo root names []
 
 -- | 内部：逐个读取 case 目录。
-loadCaseChecksGo : Member nFs FsOp r => String -> List String -> List CheckSpec -> Eff r (Check (List CheckSpec))
+loadCaseChecksGo : HasEff FsOp r => String -> List String -> List CheckSpec -> Eff r (Check (List CheckSpec))
 loadCaseChecksGo root [] acc = pure $ OkC $ reverse acc
 loadCaseChecksGo root (name :: rest) acc =
   let

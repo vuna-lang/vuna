@@ -26,14 +26,14 @@ export pkgStateDirOf : String -> String -> String
 pkgStateDirOf pkgDir override = if override == "" then "${pkgDir}/${pkgStateDirName}" else override
 
 -- | 解析当前包的状态目录（不创建）。
-export pkgStateDirEff : Member nEnv EnvOp r => String -> Eff r String
+export pkgStateDirEff : HasEff EnvOp r => String -> Eff r String
 pkgStateDirEff pkgDir =
   do
     override <- envGetEnv pkgStateEnv
     pure (pkgStateDirOf pkgDir override)
 
 -- | 解析并确保状态目录存在；建不出来时让 `FsErrorOp` 直接冒泡（不静默回退）。
-export ensurePkgStateDirEff : Member nFs FsOp r, Member nEnv EnvOp r => String -> Eff r String
+export ensurePkgStateDirEff : HasEff FsOp r, HasEff EnvOp r => String -> Eff r String
 ensurePkgStateDirEff pkgDir =
   do
     dir <- pkgStateDirEff pkgDir
@@ -65,7 +65,7 @@ export pkgNativeDirOf : String -> String -> String
 pkgNativeDirOf stateDir pkgKey = "${nativeDirOf stateDir}/${pkgKey}"
 
 -- | 递归建目录（`fsMakeDir` 只建一层）；fuel 用路径长度上界守卫。
-export ensureDirEff : Member nFs FsOp r => Int -> String -> Eff r Int
+export ensureDirEff : HasEff FsOp r => Int -> String -> Eff r Int
 ensureDirEff fuel path =
   if fuel <= 0 then
     pure 1
@@ -83,7 +83,7 @@ ensureDirEff fuel path =
           if stillMissing then pure 0 else fsMakeDir path
 
 -- 内部：路径存在且是目录（不存在返回 `False`，不触碰 `fsIsDirectory` 的前置守卫）。
-pathIsDir : Member nFs FsOp r => String -> Eff r Bool
+pathIsDir : HasEff FsOp r => String -> Eff r Bool
 pathIsDir path =
   do
     exists <- fsFileExists path

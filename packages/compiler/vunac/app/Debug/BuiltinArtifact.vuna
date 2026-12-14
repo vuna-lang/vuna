@@ -67,14 +67,14 @@ parseArgsGo ("--surface-out" :: v :: rest) pkg out _ = parseArgsGo rest pkg out 
 parseArgsGo (_ :: rest) pkg out surfaceOut = parseArgsGo rest pkg out surfaceOut
 
 -- | 工具错误：打印 `error: ...` 并返回 1。
-toolError : Member nConsole ConsoleOp r => String -> Eff r Int
+toolError : HasEff ConsoleOp r => String -> Eff r Int
 toolError msg =
   do
     _ <- consolePrint "error: ${msg}\n"
     pure 1
 
 -- | 生成产物：精化 `pkgDir`，取 `Core` 精化单元，换成逻辑源信息 + docstring 后写模块。
-runBuiltinArtifact : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nClock ClockOp r => String -> String -> String -> Eff r Int
+runBuiltinArtifact : HasEff FsOp r, HasEff ConsoleOp r, HasEff EnvOp r, HasEff ProcessOp r, HasEff ClockOp r => String -> String -> String -> Eff r Int
 runBuiltinArtifact pkgDir outFile surfaceOut =
   do
     pkgR <- loadPackage pkgDir
@@ -105,7 +105,7 @@ findState : String -> List ElabUnit -> Maybe ElabUnit
 findState _ [] = Nothing
 findState name (st :: rest) = if euNameOf st == name then Just st else findState name rest
 
-buildArtifact : Member nFs FsOp r, Member nConsole ConsoleOp r => String -> String -> String -> ElabUnit -> Eff r Int
+buildArtifact : HasEff FsOp r, HasEff ConsoleOp r => String -> String -> String -> ElabUnit -> Eff r Int
 buildArtifact pkgDir outFile surfaceOut st =
   do
     src <- fsReadFile (coreSourcePath pkgDir)

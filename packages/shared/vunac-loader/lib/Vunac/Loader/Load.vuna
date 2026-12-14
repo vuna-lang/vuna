@@ -52,10 +52,10 @@ import Base.Effect.CoreApi as EffTypes
 -- | 解析一个源文件：lex 一次，再走语法分析。所有加载路径都走这里。
 -- 编译器路径用 `PmStrict`（语义级语法错误致命）；只需要 AST 的工具（fixity 解析）用
 -- `parseFileWithPathMode PmTool`，别让「重复 binder」把整个文件挡在门外。
-export parseFileWithPath : Member nFs FsOp r => String -> String -> Eff r (Check (SourceFile, FixityFacts))
+export parseFileWithPath : HasEff FsOp r => String -> String -> Eff r (Check (SourceFile, FixityFacts))
 parseFileWithPath = parseFileWithPathMode PmStrict
 
-export parseFileWithPathMode : Member nFs FsOp r => ParseMode -> String -> String -> Eff r (Check (SourceFile, FixityFacts))
+export parseFileWithPathMode : HasEff FsOp r => ParseMode -> String -> String -> Eff r (Check (SourceFile, FixityFacts))
 parseFileWithPathMode mode path src =
   case obsPure "vuna.parse.lex" (\_ => lexSource src) of
     ErrC e => pure $ ErrC $ withSpanFileIfEmpty path e
@@ -79,7 +79,7 @@ parseWith mode path src toks =
 
 -- | 只解析模块头与 import 区（依赖边）：闭包扫描用，不付声明区的语法分析，
 -- 词法也只走到 header 区结束（见 `parseHeaderSource`）。
-export parseHeaderWithPath : Member nFs FsOp r => String -> String -> Eff r (Check SourceHeader)
+export parseHeaderWithPath : HasEff FsOp r => String -> String -> Eff r (Check SourceHeader)
 parseHeaderWithPath path src =
   case obsPure "vuna.parse.header" (\_ => parseHeaderSource path src) of
     ErrC e => pure $ ErrC $ withSpanFileIfEmpty path e
@@ -692,7 +692,7 @@ showCycle name stack = joinArrows (reverse (name :: stack))
 --   * `Core` 永远是可见的内建模块（编译器内嵌源码；显式 import 时不重复注入，
 --     Core 自身不注入），没有开关可以关闭；
 --   * `Base` 不自动注入：需要标准库的模块必须显式 `import Base`（或具体 `Base.*`）。
-export implicitImports : Member nFs FsOp r => List Root -> String -> String -> List Import -> Eff r (Check (List Import))
+export implicitImports : HasEff FsOp r => List Root -> String -> String -> List Import -> Eff r (Check (List Import))
 implicitImports _roots _importerPkg currentName imports =
   let
     names = importModuleNames imports
@@ -763,11 +763,11 @@ rootSetFor ctx =
     Just pkg => RootSet lib deps (append deps [packageAppRoot pkg]) "" name testDir
     Nothing => RootSet lib lib lib "" name testDir
 
-loadAll : Member nFs FsOp r => Int -> RootSet -> String -> Bool -> List Module -> List String -> List Import -> Eff r (Check (List Module))
+loadAll : HasEff FsOp r => Int -> RootSet -> String -> Bool -> List Module -> List String -> List Import -> Eff r (Check (List Module))
 loadAll fuel rset importerPkg allowApp modules stack imports =
   loadAllCore fuel rset importerPkg allowApp modules stack imports
 
-loadAllCore : Member nFs FsOp r => Int -> RootSet -> String -> Bool -> List Module -> List String -> List Import -> Eff r (Check (List Module))
+loadAllCore : HasEff FsOp r => Int -> RootSet -> String -> Bool -> List Module -> List String -> List Import -> Eff r (Check (List Module))
 loadAllCore fuel rset importerPkg allowApp modules stack imports =
   if fuel <= 0 then
     pure (icFuel "loader")
@@ -781,7 +781,7 @@ loadAllCore fuel rset importerPkg allowApp modules stack imports =
             ErrC e => pure (ErrC e)
             OkC modules2 => loadAllCore (fuel - 1) rset importerPkg allowApp modules2 stack rest
 
-pathPrefixOf : Member nFs FsOp r => List Root -> String -> List String -> Int -> Eff r (Maybe (String, Int))
+pathPrefixOf : HasEff FsOp r => List Root -> String -> List String -> Int -> Eff r (Maybe (String, Int))
 pathPrefixOf roots importerPkg segs n =
   if n < 1 then
     pure Nothing
@@ -799,10 +799,10 @@ nsDropLocal n [] = []
 nsDropLocal n (x :: rest) = if n <= 0 then (::) x rest else nsDropLocal (n - 1) rest
 
 -- | 该名字是否本包 app 根里的模块（含已加载的）：库模块看不见它们。
-appModuleExists : Member nFs FsOp r => RootSet -> String -> Eff r Bool
+appModuleExists : HasEff FsOp r => RootSet -> String -> Eff r Bool
 appModuleExists rset name = appModuleExistsIn (filter isAppRoot rset.rootsEntry) name
 
-appModuleExistsIn : Member nFs FsOp r => List Root -> String -> Eff r Bool
+appModuleExistsIn : HasEff FsOp r => List Root -> String -> Eff r Bool
 appModuleExistsIn [] n = pure False
 appModuleExistsIn (r :: rest) n =
   do
@@ -815,7 +815,7 @@ entryImportsItself : RootSet -> List String -> Bool
 entryImportsItself rset (h :: _) = h == rset.rsEntryModule
 entryImportsItself _ [] = False
 
-loadModule : Member nFs FsOp r => Int -> RootSet -> String -> Bool -> List Module -> List String -> Import -> Eff r (Check (List Module))
+loadModule : HasEff FsOp r => Int -> RootSet -> String -> Bool -> List Module -> List String -> Import -> Eff r (Check (List Module))
 loadModule fuel rset importerPkg allowApp modules stack imp =
   let
     name = importName imp
@@ -924,7 +924,7 @@ loadModule fuel rset importerPkg allowApp modules stack imp =
 -- （决定同包/跨包导出可见性与 manifest 能力声明）。
 -- loadProject 返回 flatten 前的形态：包入口在模块表里，匿名入口的声明单独保存，
 -- 供分离编译使用。
-export loadProject : Member nFs FsOp r => PackageContext -> String -> Eff r (Check Project)
+export loadProject : HasEff FsOp r => PackageContext -> String -> Eff r (Check Project)
 loadProject ctx entry = loadProjectWithPreloaded ctx entry []
 
 -- | 入口文件的内置宏 scope（`log!`）：basename 去掉 `.vuna`，取不到时退回包名。
@@ -1021,7 +1021,7 @@ rootExportsOf ctx =
 -- 导出面按 **lib 语义**加载（`allowApp=False`）：库模块不能因为「被导出」而看到 `app/`。
 -- 与入口 import 重叠的模块在第一遍已命中，`loadAll` 不重复加载也不改变顺序。
 -- `includeExports=False` 用于 `check --app`：显式只要入口面，不把 `[export]` 库模块拉进来。
-loadEntryClosure : Member nFs FsOp r => PackageContext -> RootSet -> String -> Bool -> List Module -> List Import -> List Import -> Bool -> Eff r (Check (List Module))
+loadEntryClosure : HasEff FsOp r => PackageContext -> RootSet -> String -> Bool -> List Module -> List Import -> List Import -> Bool -> Eff r (Check (List Module))
 loadEntryClosure ctx rset entry allowApp preloaded imports implicit includeExports =
   do
     modulesR <-
@@ -1041,17 +1041,17 @@ loadEntryClosure ctx rset entry allowApp preloaded imports implicit includeExpor
 -- 加载器把它们当「已加载模块」直接命中：不读源码、不 parse、不算导出表。本包模块与入口
 -- 仍按源码加载；模块表的顺序约定与 `loadAll` 一致（新加载模块前插，dependents-first），
 -- 所以调用方应把 `preloaded` 按 reverse(topo) 传入。
-export loadProjectWithPreloaded : Member nFs FsOp r => PackageContext -> String -> List Module -> Eff r (Check Project)
+export loadProjectWithPreloaded : HasEff FsOp r => PackageContext -> String -> List Module -> Eff r (Check Project)
 loadProjectWithPreloaded ctx entry preloaded = loadProjectWithPreloadedMode True ctx entry preloaded
 
 -- | 同上，但不把本包 `[export].modules` 作为额外根（`check --app` 用）。
-export loadProjectWithPreloadedNoExports : Member nFs FsOp r => PackageContext -> String -> List Module -> Eff r (Check Project)
+export loadProjectWithPreloadedNoExports : HasEff FsOp r => PackageContext -> String -> List Module -> Eff r (Check Project)
 loadProjectWithPreloadedNoExports ctx entry preloaded =
   loadProjectWithPreloadedMode False ctx entry preloaded
 
 -- | 入口模块的干净接口已在 `preloaded` 里：入口源码不 parse / 不 resolve，
 -- 从接口预置模块与它的 import 边恢复模块图。
-loadCleanEntryProject : Member nFs FsOp r => Bool -> PackageContext -> String -> List Module -> Module -> Eff r (Check Project)
+loadCleanEntryProject : HasEff FsOp r => Bool -> PackageContext -> String -> List Module -> Module -> Eff r (Check Project)
 loadCleanEntryProject includeExports ctx entry preloaded entryM =
   let
     entryModule = moduleNameOf entryM
@@ -1071,11 +1071,11 @@ loadCleanEntryProject includeExports ctx entry preloaded entryM =
                 OkC modules => withLayerCheck (contextAllRoots ctx) (Project [] [] [] modules pkg [] [] (entryScopeOf pkg entry) entryModule emptyFixityFacts)
             )
 
-loadProjectWithPreloadedMode : Member nFs FsOp r => Bool -> PackageContext -> String -> List Module -> Eff r (Check Project)
+loadProjectWithPreloadedMode : HasEff FsOp r => Bool -> PackageContext -> String -> List Module -> Eff r (Check Project)
 loadProjectWithPreloadedMode includeExports ctx entry preloaded =
   loadProjectWithPreloadedModeGo includeExports ctx entry preloaded
 
-loadProjectWithPreloadedModeGo : Member nFs FsOp r => Bool -> PackageContext -> String -> List Module -> Eff r (Check Project)
+loadProjectWithPreloadedModeGo : HasEff FsOp r => Bool -> PackageContext -> String -> List Module -> Eff r (Check Project)
 loadProjectWithPreloadedModeGo includeExports ctx entry preloaded =
   let
     entryModule = entryModuleOfPath entry
@@ -1087,7 +1087,7 @@ loadProjectWithPreloadedModeGo includeExports ctx entry preloaded =
         loadProjectFromEntrySource includeExports ctx entry preloaded
     Nothing => loadProjectFromEntrySource includeExports ctx entry preloaded
 
-loadProjectFromEntrySource : Member nFs FsOp r => Bool -> PackageContext -> String -> List Module -> Eff r (Check Project)
+loadProjectFromEntrySource : HasEff FsOp r => Bool -> PackageContext -> String -> List Module -> Eff r (Check Project)
 loadProjectFromEntrySource includeExports ctx entry preloaded =
   do
     exists <- fsFileExists entry
@@ -1155,14 +1155,14 @@ loadProjectFromEntrySource includeExports ctx entry preloaded =
       pure (ldErr1 (EntryFileNotFound entry) entry)
 
 -- 库包入口：不带 app/Main.vuna 的包，以 [export].modules 作为根模块集合。
-export loadProjectModules : Member nFs FsOp r => PackageContext -> List String -> Eff r (Check Project)
+export loadProjectModules : HasEff FsOp r => PackageContext -> List String -> Eff r (Check Project)
 loadProjectModules ctx names = loadProjectModulesWithPreloaded ctx names []
 
-export loadProjectModulesWithPreloaded : Member nFs FsOp r => PackageContext -> List String -> List Module -> Eff r (Check Project)
+export loadProjectModulesWithPreloaded : HasEff FsOp r => PackageContext -> List String -> List Module -> Eff r (Check Project)
 loadProjectModulesWithPreloaded ctx names preloaded =
   loadProjectModulesWithPreloadedGo ctx names preloaded
 
-loadProjectModulesWithPreloadedGo : Member nFs FsOp r => PackageContext -> List String -> List Module -> Eff r (Check Project)
+loadProjectModulesWithPreloadedGo : HasEff FsOp r => PackageContext -> List String -> List Module -> Eff r (Check Project)
 loadProjectModulesWithPreloadedGo ctx names preloaded =
   let
     entryImports = map (\n => Import n False Nothing noNodeRef) names
@@ -1185,15 +1185,15 @@ loadProjectModulesWithPreloadedGo ctx names preloaded =
 
 -- 入口以**源码字符串**给出（REPL 的表达式求值）：入口不落盘（import 仍按上下文的
 -- roots 从磁盘解析）；自动注入的 Core 与文件入口同规则（ad-hoc 单文件也自动注入）。
-export loadProjectSource : Member nFs FsOp r => PackageContext -> String -> String -> Eff r (Check Project)
+export loadProjectSource : HasEff FsOp r => PackageContext -> String -> String -> Eff r (Check Project)
 loadProjectSource ctx label source = loadProjectSourceWithPreloaded ctx label source []
 
 -- | 入口以源码字符串给出，依赖包模块可预置（零 parse）。
-export loadProjectSourceWithPreloaded : Member nFs FsOp r => PackageContext -> String -> String -> List Module -> Eff r (Check Project)
+export loadProjectSourceWithPreloaded : HasEff FsOp r => PackageContext -> String -> String -> List Module -> Eff r (Check Project)
 loadProjectSourceWithPreloaded ctx label source preloaded =
   loadProjectSourceWithPreloadedGo ctx label source preloaded
 
-loadProjectSourceWithPreloadedGo : Member nFs FsOp r => PackageContext -> String -> String -> List Module -> Eff r (Check Project)
+loadProjectSourceWithPreloadedGo : HasEff FsOp r => PackageContext -> String -> String -> List Module -> Eff r (Check Project)
 loadProjectSourceWithPreloadedGo ctx label source preloaded =
   do
     parsed <- parseFileWithPathMode PmTool label source
@@ -1258,15 +1258,15 @@ loadProjectSourceWithPreloadedGo ctx label source preloaded =
 -- 入口声明与入口 imports 都保持为空：调用方只需要逐模块已解析的声明。把模块的 imports
 -- 复制进入口会让 `resolveProjectKeeping` 在**没有声明**的合成入口上再判一次 unused import，
 -- 对模块文件里的每个 import 都产生误报。
-export loadModuleSource : Member nFs FsOp r => PackageContext -> String -> String -> Eff r (Check Project)
+export loadModuleSource : HasEff FsOp r => PackageContext -> String -> String -> Eff r (Check Project)
 loadModuleSource ctx label source = loadModuleSourceWithPreloaded ctx label source []
 
 -- 依赖包模块可预置（来自接口的 `Module`），只 parse 当前文件与同包源码。
-export loadModuleSourceWithPreloaded : Member nFs FsOp r => PackageContext -> String -> String -> List Module -> Eff r (Check Project)
+export loadModuleSourceWithPreloaded : HasEff FsOp r => PackageContext -> String -> String -> List Module -> Eff r (Check Project)
 loadModuleSourceWithPreloaded ctx label source preloaded =
   loadModuleSourceWithPreloadedRaw ctx label source preloaded
 
-loadModuleSourceWithPreloadedRaw : Member nFs FsOp r => PackageContext -> String -> String -> List Module -> Eff r (Check Project)
+loadModuleSourceWithPreloadedRaw : HasEff FsOp r => PackageContext -> String -> String -> List Module -> Eff r (Check Project)
 loadModuleSourceWithPreloadedRaw ctx label source preloaded =
   if isEntryModulePath label then
     loadProjectSourceWithPreloadedGo ctx label source preloaded
@@ -1329,7 +1329,7 @@ loadModuleSourceWithPreloadedRaw ctx label source preloaded =
 -- imports 不同，跨文件复用声明表会让 fmt 给 `::`/`+` 等打出错误的括号。
 -- 返回值同时带回更新后的模块表，供调用方继续复用。
 -- parse 读 lex 缓存 / 探测模块文件是宿主动作，外壳显式 `Eff r`；声明表计算保持纯。
-export fixitiesForSourceIn : Member nFs FsOp r => PackageContext -> List Module -> String -> String -> Eff r (Check (List Module, List FixityDecl))
+export fixitiesForSourceIn : HasEff FsOp r => PackageContext -> List Module -> String -> String -> Eff r (Check (List Module, List FixityDecl))
 fixitiesForSourceIn ctx modules0 label source =
   do
     parsed <- parseFileWithPathMode PmTool label source
@@ -1341,7 +1341,7 @@ fixitiesForSourceIn ctx modules0 label source =
 --
 -- 工具（lint / index / doc）本来就要为规则或 docstring 解析一遍；再为 fixity 解析一遍是
 -- 同一份源码的第二次完整语法分析。这里只做「加载 import 闭包的模块图 + 拼接声明表」。
-export fixitiesFromParsed : Member nFs FsOp r => PackageContext -> List Module -> String -> SourceFile -> Eff r (Check (List Module, List FixityDecl))
+export fixitiesFromParsed : HasEff FsOp r => PackageContext -> List Module -> String -> SourceFile -> Eff r (Check (List Module, List FixityDecl))
 fixitiesFromParsed ctx modules0 label (SourceFile hdr imports0 fixities _macros decls exports reexports opacity) =
   let
     imports = namespaceImportsOf imports0 reexports
@@ -1371,7 +1371,7 @@ fixitiesFromParsed ctx modules0 label (SourceFile hdr imports0 fixities _macros 
                 )
 
 -- 单文件便捷入口（LSP formatting / fmt 探针）：不跨调用复用模块表。
-export fixitiesForSource : Member nFs FsOp r => PackageContext -> String -> String -> Eff r (Check (List FixityDecl))
+export fixitiesForSource : HasEff FsOp r => PackageContext -> String -> String -> Eff r (Check (List FixityDecl))
 fixitiesForSource ctx label source =
   do
     pairR <- fixitiesForSourceIn ctx [] label source

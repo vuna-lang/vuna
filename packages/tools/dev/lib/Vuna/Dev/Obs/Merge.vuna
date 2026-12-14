@@ -47,7 +47,7 @@ export record MergeMember(..) where
   memberT0 : Int
 
 -- | 内部：递归读入成员；空 trace 文件、读盘失败都记为该路径的错误。
-readMembers : Member nFs FsOp r => List String -> List MergeMember -> Eff r (Check (List MergeMember))
+readMembers : HasEff FsOp r => List String -> List MergeMember -> Eff r (Check (List MergeMember))
 readMembers [] acc = pure $ OkC $ reverse acc
 readMembers (path :: rest) acc =
   do
@@ -95,7 +95,7 @@ mergedText members =
 
 -- | 读入多份 trace 并合并成一份文本（不打印、不写盘；`vuna-dev obs run --out` 复用）。
 -- 任一文件读失败 / 为空即 `ErrC`，错误带路径前缀。
-export mergedTextOfPaths : Member nFs FsOp r => List String -> Eff r (Check String)
+export mergedTextOfPaths : HasEff FsOp r => List String -> Eff r (Check String)
 mergedTextOfPaths paths =
   do
     membersR <- readMembers paths []

@@ -21,14 +21,14 @@ import Base.Effect.Stdin as EffStdin
 -- | 读粘贴体（调用时已在 `\e[200~` 之后）：逐字节喂状态机，读到 `\e[201~`、EOF 或超时
 -- （`termReadByte` 返回 -1）为止，返回粘贴内容（`\r` 已规范化为 `\n`）。fuel 是 1 MiB 的
 -- 字节数守卫，防终端异常时无限读。
-export readPasteBody : Member nStdin StdinOp r => Int -> Eff r String
+export readPasteBody : HasEff StdinOp r => Int -> Eff r String
 readPasteBody _ =
   do
     st <- readPasteGo 1048576 emptyPasteState
     pure $ strPack $ reverse st.pasteContent
 
 -- | 内部：读循环——已读到终止序列或 fuel 耗尽即返回当前状态。
-readPasteGo : Member nStdin StdinOp r => Int -> PasteState -> Eff r PasteState
+readPasteGo : HasEff StdinOp r => Int -> PasteState -> Eff r PasteState
 readPasteGo fuel st =
   if fuel <= 0 then
     pure st
@@ -47,9 +47,9 @@ normalizePasteByte b = if b == 13 then 10 else b
 -- 终端开关
 -- ---------------------------------------------------------------
 -- | 打开括号粘贴（DECSET 2004），终端之后会把粘贴内容包进起止序列。
-export pasteEnable : Member nConsole ConsoleOp r => Int -> Eff r Int
+export pasteEnable : HasEff ConsoleOp r => Int -> Eff r Int
 pasteEnable _ = writeOut "${escCode}[?2004h"
 
 -- | 关闭括号粘贴（DECSET 2004）；退出编辑前必须调用。
-export pasteDisable : Member nConsole ConsoleOp r => Int -> Eff r Int
+export pasteDisable : HasEff ConsoleOp r => Int -> Eff r Int
 pasteDisable _ = writeOut "${escCode}[?2004l"

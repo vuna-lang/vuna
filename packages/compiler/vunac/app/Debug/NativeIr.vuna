@@ -74,13 +74,13 @@ parseArgsGo (v :: rest) a =
   if a.argDir == "" then parseArgsGo rest { a | argDir = v } else parseArgsGo rest a
 
 -- | 工具错误：打印 `error: ...` 并返回 1。
-toolError : Member nConsole ConsoleOp r => String -> Eff r Int
+toolError : HasEff ConsoleOp r => String -> Eff r Int
 toolError msg =
   do
     _ <- consolePrint "error: ${msg}\n"
     pure 1
 
-runDump : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> List String -> Maybe String -> Bool -> String -> Eff r Int
+runDump : HasEff FsOp r, HasEff ConsoleOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> List String -> Maybe String -> Bool -> String -> Eff r Int
 runDump mode onlys out quiet dir =
   do
     pkgR <- loadPackage dir
@@ -114,7 +114,7 @@ runDump mode onlys out quiet dir =
                           _ <- consolePrint (text ++ "\n")
                           pure 0
 
-dumpNative : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> List String -> PackageContext -> String -> Eff r (Check String)
+dumpNative : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> List String -> PackageContext -> String -> Eff r (Check String)
 dumpNative mode onlys ctx entry =
   do
     checked <- dtCheckTargetParts ctx (TargetEntry entry)

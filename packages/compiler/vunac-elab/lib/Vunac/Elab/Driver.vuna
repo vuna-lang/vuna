@@ -110,10 +110,9 @@ elabSigsGo ((name, ctxExprs, tyExpr, sigSpan) :: rest) globals ec acc =
 -- binder 之后（与 `liftFreeDictGoals` 的插入点同一规则）。约束域名里的类型变量在此处
 -- 正好落在 prefix 的 de Bruijn 环境里，可以直接作为新 Pi 的 domain。
 --
--- 额外形状：`HasEff e r => ...`（效应成员糖）与 `Member n e r => ...`（旧行约束糖）不是
--- class；各生成隐式 **Rig0** 的证明 binder `{_memberK : Member (EffLabel e) r}`，插在前导
--- 隐式 binder 之后。`r` 的域由 `Elab.Sig` 的量化覆盖给出（Row）；这里只负责把约束表达式
--- 精化成证明类型。
+-- 额外形状：`HasEff e r => ...`（效应成员糖）与 `Member e r => ...`（显式证明约束）不是
+-- class；各生成隐式 **Rig0** 的证明 binder，插在前导隐式 binder 之后。`r` 的域由
+-- `Elab.Sig` 的量化覆盖给出（Row）；这里只负责把约束表达式精化成证明类型。
 elabSigDictBinders : List (String, Term) -> Ec -> Term -> List Expr -> Span -> Check (Term, Ec)
 elabSigDictBinders globals ec tyTerm [] sp = OkC (tyTerm, ec)
 elabSigDictBinders globals ec tyTerm ctxExprs sp =
@@ -147,22 +146,7 @@ splitMemberCtx (e :: rest) =
     r = splitMemberCtx rest
   in if isEffConstraintExpr e then (e :: firstOf r, secondOf r) else (firstOf r, e :: secondOf r)
 
--- 约束形状识别在 `Frontend.Name`（`Elab.Sig` 的域覆盖用同一份判定）。
--- `HasEff e r` 展开为 `Member (EffLabel e) r`；3 参 `Member n e r` 是迁移期的旧糖，
--- `n` 不参与类型。
-memberSugarExpr : Ec -> Expr -> Expr
-memberSugarExpr _ec e =
-  let
-    e1 = hasEffSugarExpr e
-  in case e1 of
-    EApp (EVar g a) [_, x, r] sp =>
-      if g == effMemberFamilyName then
-        EApp (EVar g a) [EApp (EVar (effLabelName) sp) [x] sp, r] sp
-      else
-        e1
-    _ => e1
-
--- `HasEff e r` → `Member (EffLabel e) r`。
+-- `HasEff e r` → `Member (EffLabel e) r`；`Member e r` 原样（`e` 已是行条目）。
 hasEffSugarExpr : Expr -> Expr
 hasEffSugarExpr (EApp (EVar g a) [x, r] sp) =
   if g == effHasEffName then
@@ -174,7 +158,7 @@ hasEffSugarExpr e = e
 elabMemberConstraintDoms : List (String, Term) -> Ctx -> Ec -> List Expr -> Span -> Check (List Term, Ec)
 elabMemberConstraintDoms globals ctx ec [] sp = OkC ([], ec)
 elabMemberConstraintDoms globals ctx ec (e :: rest) sp =
-  Vunac.Base.Check.bind (checkType globals ctx ec (memberSugarExpr ec e)) (
+  Vunac.Base.Check.bind (checkType globals ctx ec (hasEffSugarExpr e)) (
       \p =>
         case p of
           (domTerm, _, ec1) =>

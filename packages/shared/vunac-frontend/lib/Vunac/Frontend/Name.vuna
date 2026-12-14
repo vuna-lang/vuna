@@ -78,13 +78,15 @@ export allowsInternalNames : String -> Bool
 allowsInternalNames pkg = isFirstPartyPackage pkg
 
 -- ---------------------------------------------------------------
--- `Member` 约束的表达式形状
+-- 效应成员约束的表达式形状
 -- ---------------------------------------------------------------
--- 这是 `Member` 形状的唯一识别点；`Elab.Sig`（量化域覆盖）与 `Elab.Driver`（挑出约束
--- 走证明 binder）都从这里取，不再各写一份。
+-- 这是 `HasEff` / `Member` 约束形状的唯一识别点；`Elab.Sig`（量化域覆盖）与
+-- `Elab.Driver`（挑出约束走证明 binder）都从这里取，不再各写一份。
+--
+-- `Member e r` 是显式证明约束（`e` 已经是行条目，如 `MutOp`）；`HasEff e r` 是 op 族的
+-- 签名糖（`e` 是 `Type -> Type`）。
 export isMemberConstraintExpr : Expr -> Bool
-isMemberConstraintExpr (EApp (EVar g _) args _) =
-  g == effMemberFamilyName && (length args == 3 || length args == 2)
+isMemberConstraintExpr (EApp (EVar g _) args _) = g == effMemberFamilyName && length args == 2
 isMemberConstraintExpr _ = False
 
 -- | `HasEff e r` 约束糖：`e` 是 op 族，展开成 `Member (EffLabel e) r`。
@@ -92,23 +94,17 @@ export isHasEffConstraintExpr : Expr -> Bool
 isHasEffConstraintExpr (EApp (EVar g _) args _) = g == effHasEffName && length args == 2
 isHasEffConstraintExpr _ = False
 
--- | 走证明 binder 的约束形状（`Member` 糖与 `HasEff` 糖）。
+-- | 走证明 binder 的约束形状（`Member` 与 `HasEff`）。
 export isEffConstraintExpr : Expr -> Bool
 isEffConstraintExpr e = isMemberConstraintExpr e || isHasEffConstraintExpr e
 
 -- | 约束里的域覆盖：`Member (EffLabel e) r` / `HasEff e r` 的 `r` 是 Row。
---   3 参 `Member` 糖形的第一个实参只为兼容旧签名保留，不产生域覆盖；`r` 不是裸变量时
---   不产生覆盖（返回空列表是正常结果，不是错误）。
+--   `r` 不是裸变量时不产生覆盖（返回空列表是正常结果，不是错误）。
 export memberDomainOverridesOf : Expr -> List (String, Expr)
 memberDomainOverridesOf (e@(EApp (EVar g _) args _)) =
-  if isHasEffConstraintExpr e then
+  if isEffConstraintExpr e then
     case args of
       [_, rExpr] => overrideParts rExpr
-      _ => []
-  else if isMemberConstraintExpr e then
-    case args of
-      [_, rExpr] => overrideParts rExpr
-      [_, _, rExpr] => overrideParts rExpr
       _ => []
   else
     []

@@ -22,7 +22,7 @@ import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Stdin as EffStdin
 
 -- | `vuna repl [FILE|DIR|MODULE]` 的入口。
-export replArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nStdin StdinOp r => List String -> Eff r Int
+export replArgs : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r, HasEff StdinOp r => List String -> Eff r Int
 replArgs rest =
   case parseTableArgs "vuna" commands ["repl"] rest of
     ErrC e => toolError (diagText e)
@@ -38,13 +38,13 @@ replArgs rest =
         _ => usageErrorIn commands (renderOverviewAs "vuna-repl" commands) ["repl"]
 
 -- | 内部：包上下文解析失败 exit 1。
-replWith : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nStdin StdinOp r => Maybe String -> ReplStart -> Check PackageContext -> Eff r Int
+replWith : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r, HasEff StdinOp r => Maybe String -> ReplStart -> Check PackageContext -> Eff r Int
 replWith history start (ErrC e) = toolFailure (diagText e)
 replWith history start (OkC ctx) = runRepl ctx history start
 
 -- | 内部：解析启动目标——存在目录 → 该包上下文；存在文件 → 文件所在包上下文 + 启动加载；
 -- 不存在且像模块名 → cwd 上下文 + 启动导入；其它报可操作错误。
-replTargetWith : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nStdin StdinOp r => Maybe String -> String -> Eff r Int
+replTargetWith : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r, HasEff StdinOp r => Maybe String -> String -> Eff r Int
 replTargetWith history target =
   do
     exists <- fsFileExists target

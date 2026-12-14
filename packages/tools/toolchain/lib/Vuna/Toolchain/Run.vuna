@@ -45,7 +45,7 @@ splitPassthrough (arg :: rest) =
 
 -- | `vuna run` 的入口：先按 `--` 切分透传参数，再解析自身 flag 与可选目录。
 -- 参数个数或用法错误打印 `error: ...` 并返回 2；被运行程序的退出码原样返回。
-export runRun : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nTty TtyOp r => List String -> Eff r Int
+export runRun : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r, HasEff TtyOp r => List String -> Eff r Int
 runRun args =
   let
     parts = splitPassthrough args
@@ -207,7 +207,7 @@ launchPrefix parsed targetName =
   in append timeoutPrefix envPrefix
 
 -- | 内部：校验 `--target` 后进入正式流程（不合法时打印用法错误并返回 2）。
-runGo : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nTty TtyOp r => Parsed -> List String -> String -> Eff r Int
+runGo : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r, HasEff TtyOp r => Parsed -> List String -> String -> Eff r Int
 runGo parsed passthrough dir =
   case flagValue parsed "target" of
     Just t =>
@@ -223,7 +223,7 @@ validRunTarget t = t == "wasm" || t == "native"
 
 -- | 内部：检查目录、加载包、选目标包，最后构建并执行。
 -- 目录 / 用法错误返回 2，包加载失败返回 1。
-runGoValid : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nTty TtyOp r => Parsed -> List String -> String -> Eff r Int
+runGoValid : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r, HasEff TtyOp r => Parsed -> List String -> String -> Eff r Int
 runGoValid parsed passthrough dir =
   do
     dirR <- requireDirectory dir
@@ -243,7 +243,7 @@ runGoValid parsed passthrough dir =
 
 -- | 选目标包：`--package` 显式选择 → 可执行的根包 → 唯一的可执行包，否则给出候选错误。
 -- 虚拟根没有根包，直接从成员里选；成员列表来自 `workspaceAllPackages`（与 build 同一真源）。
-selectTarget : Member nFs FsOp r, Member nEnv EnvOp r => Parsed -> String -> Workspace -> Eff r (Check Package)
+selectTarget : HasEff FsOp r, HasEff EnvOp r => Parsed -> String -> Workspace -> Eff r (Check Package)
 selectTarget parsed dir workspace =
   case flagValue parsed "package" of
     Just name =>
@@ -266,7 +266,7 @@ selectTarget parsed dir workspace =
         Nothing => selectExecutable dir (workspaceMembersOf workspace)
 
 -- | 内部：没有可执行根包时，要求成员里恰好一个可执行包。
-selectExecutable : Member nFs FsOp r => String -> List Package -> Eff r (Check Package)
+selectExecutable : HasEff FsOp r => String -> List Package -> Eff r (Check Package)
 selectExecutable dir pkgs =
   do
     executables <- filterEff isExecutable pkgs
@@ -278,7 +278,7 @@ selectExecutable dir pkgs =
       )
 
 -- | 内部：包是否可执行：入口 `app/Main.vuna` 是否存在。
-isExecutable : Member nFs FsOp r => Package -> Eff r Bool
+isExecutable : HasEff FsOp r => Package -> Eff r Bool
 isExecutable pkg = pathExistsFile (packageEntry pkg)
 
 -- | 内部：按效应谓词过滤列表（保持顺序）。
@@ -322,7 +322,7 @@ nonNativeLimitFlag parsed targetName =
 
 -- | 构建（in-process，与 `vuna build` 完全同一条路径）后执行目标产物。
 -- `--no-build` 跳过构建直接执行；构建失败时原样返回其退出码。
-runTarget : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nTty TtyOp r => Parsed -> List String -> String -> Package -> Eff r Int
+runTarget : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r, HasEff TtyOp r => Parsed -> List String -> String -> Package -> Eff r Int
 runTarget parsed passthrough dir target =
   let
     pkgFlag =
@@ -375,7 +375,7 @@ targetNameOf parsed =
 -- 再执行，传 `packageDir ++ "/.output/bin/..."` 会在相对 DIR 下被拼成两遍）。
 -- `--out DIR` 时产物在 DIR 下；相对 DIR 按调用方 cwd 解析成绝对路径
 -- （`childRunIn` 会 chdir 到包目录，绝对路径不受影响）。
-execTarget : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> String -> List String -> Package -> Maybe String -> Eff r Int
+execTarget : HasEff FsOp r, HasEff ConsoleOp r, HasEff EnvOp r, HasEff ProcessOp r => List String -> String -> List String -> Package -> Maybe String -> Eff r Int
 execTarget prefix targetName passthrough target outM =
   let
     pkgDir = packageDir target
@@ -401,7 +401,7 @@ resolveOut cwd out = if startsWith "/" out then out else "${cwd}/${out}"
 -- | 内部：wasm 产物的执行宿主（`wasm-host/run.mjs`，Node/V8）。解析顺序：
 -- `VUNA_WASM_RUNNER`（相对 cwd 解析）→ 安装布局 `<exe>/../share/vuna/wasm-host/run.mjs`
 -- → 仓库布局 `<exe>/../../wasm-host/run.mjs` → `<cwd>/wasm-host/run.mjs`。
-wasmRunner : Member nFs FsOp r, Member nEnv EnvOp r => Eff r (Maybe String)
+wasmRunner : HasEff FsOp r, HasEff EnvOp r => Eff r (Maybe String)
 wasmRunner =
   do
     cwd <- envGetCwd
@@ -424,7 +424,7 @@ wasmRunnerCandidates binDir cwd =
     ["${cwd}/wasm-host/run.mjs"]
 
 -- | 内部：按顺序返回第一个存在的文件路径。
-firstExisting : Member nFs FsOp r => List String -> Eff r (Maybe String)
+firstExisting : HasEff FsOp r => List String -> Eff r (Maybe String)
 firstExisting [] = pure Nothing
 firstExisting (path :: rest) =
   do
@@ -450,11 +450,11 @@ wasmGuestEnvKeys =
   ]
 
 -- | 组装 runner 的 `--env K=V` 参数（空值跳过）。
-wasmEnvArgs : Member n EnvOp r => Eff r (List String)
+wasmEnvArgs : HasEff EnvOp r => Eff r (List String)
 wasmEnvArgs = wasmEnvArgsGo wasmGuestEnvKeys []
 
 -- | `wasmEnvArgs` 的累加器。
-wasmEnvArgsGo : Member n EnvOp r => List String -> List String -> Eff r (List String)
+wasmEnvArgsGo : HasEff EnvOp r => List String -> List String -> Eff r (List String)
 wasmEnvArgsGo [] acc = pure (reverse acc)
 wasmEnvArgsGo (k :: rest) acc =
   do
@@ -467,7 +467,7 @@ wasmEnvArgsGo (k :: rest) acc =
 -- | 内部：执行产物 —— wasm 目标跑 `node wasm-host/run.mjs <OUT>/main.wasm`（preopen 根是
 -- 进程 cwd，即包目录）；native 跑 `<OUT>/bin/<包名>`。产物或宿主缺失时打印
 -- 提示（先构建或去掉 `--no-build`）并返回 2。
-execArtifact : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> String -> List String -> String -> String -> String -> String -> Eff r Int
+execArtifact : HasEff FsOp r, HasEff ConsoleOp r, HasEff EnvOp r, HasEff ProcessOp r => List String -> String -> List String -> String -> String -> String -> String -> Eff r Int
 execArtifact prefix targetName passthrough pkgDir name relOut absOut =
   if targetName == "wasm" then
     do
@@ -489,14 +489,14 @@ execArtifact prefix targetName passthrough pkgDir name relOut absOut =
       if exists then childRunIn pkgDir (append prefix (append ["${relOut}/bin/${name}"] passthrough)) else runError "binary not found: ${absOut}/bin/${name} (build the package first, or drop --no-build)"
 
 -- | 内部：打印 `error: <msg>` 并返回退出码 2（用法 / 输入错误）。
-runError : Member nConsole ConsoleOp r => String -> Eff r Int
+runError : HasEff ConsoleOp r => String -> Eff r Int
 runError e =
   do
     _ <- consolePrint "error: ${e}\n"
     pure 2
 
 -- | 内部：打印 `error: <msg>` 并返回退出码 1（包加载 / 解析失败）。
-runFailure : Member nConsole ConsoleOp r => String -> Eff r Int
+runFailure : HasEff ConsoleOp r => String -> Eff r Int
 runFailure e =
   do
     _ <- consolePrint "error: ${e}\n"

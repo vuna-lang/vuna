@@ -101,7 +101,7 @@ allEntries =
 
 -- | 生成 `errors.md` 与 `errors.json` 并打印写出的码条数。`root` 必须是目录，否则打印
 -- `error: ...` 并返回 2。
-export runGenErrors : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nProcess ProcessOp r => String -> Eff r Int
+export runGenErrors : HasEff FsOp r, HasEff ConsoleOp r, HasEff ProcessOp r => String -> Eff r Int
 runGenErrors root =
   do
     rootR <- requireDirectory root
@@ -119,7 +119,7 @@ runGenErrors root =
           pure 0
 
 -- | 内部：打印 `error: <msg>` 并返回退出码 2。
-genErrorsError : Member nConsole ConsoleOp r => String -> Eff r Int
+genErrorsError : HasEff ConsoleOp r => String -> Eff r Int
 genErrorsError e =
   do
     _ <- consolePrint "error: ${e}\n"

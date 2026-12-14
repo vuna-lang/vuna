@@ -124,14 +124,14 @@ isTestPathOf pkg path =
 
 -- | 路径落在测试目录下时改用测试上下文（test 模块根 + `[test-dependencies]`）；
 -- 其余路径保持普通包上下文。
-contextWithTestIfUnder : Member nFs FsOp r, Member nEnv EnvOp r => String -> PackageContext -> Eff r (Check PackageContext)
+contextWithTestIfUnder : HasEff FsOp r, HasEff EnvOp r => String -> PackageContext -> Eff r (Check PackageContext)
 contextWithTestIfUnder target ctx =
   case contextPackageOf ctx of
     Nothing => pure (OkC ctx)
     Just pkg => if isTestPathOf pkg target then packageTestContext pkg else pure (OkC ctx)
 
 -- | 测试上下文：正常包上下文 + `<pkg>/tests` 模块根（模块 case 的模块名从这里的路径派生）。
-export packageTestContext : Member nFs FsOp r, Member nEnv EnvOp r => Package -> Eff r (Check PackageContext)
+export packageTestContext : HasEff FsOp r, HasEff EnvOp r => Package -> Eff r (Check PackageContext)
 packageTestContext pkg =
   MutRef.withMutRef emptyPackageMemo (
       \memo =>
@@ -175,7 +175,7 @@ packageLayers package = package.packageManifest.manifestLayers
 -- 折绝对后交给 `envRealPath`：符号链接也归一，`/tmp/link` 与 `/tmp/real` 得到同一个
 -- 绝对目录（project id 与 store 的 roots 分目录都按这个字符串算）。路径不存在时原语
 -- 回落入参，于是等价于纯词法结果。
-export absolutePath : Member nEnv EnvOp r => String -> Eff r String
+export absolutePath : HasEff EnvOp r => String -> Eff r String
 absolutePath path =
   do
     folded <-
@@ -194,19 +194,19 @@ joinPathsText (path :: rest) = "${path}, ${joinPathsText rest}"
 
 -- | 项目根：从目录向上找最近的 `[workspace]` 根；没有则用目录自身。
 -- 包对象（git / url 依赖）物化在 `<项目根>/.vuna/packages`，跨项目不共享。
-export projectRootEff : Member nFs FsOp r, Member nEnv EnvOp r => String -> Eff r String
+export projectRootEff : HasEff FsOp r, HasEff EnvOp r => String -> Eff r String
 projectRootEff start =
   do
     abs <- absolutePath start
     projectRootAbsEff abs
 
-export projectRootAbsEff : Member nFs FsOp r => String -> Eff r String
+export projectRootAbsEff : HasEff FsOp r => String -> Eff r String
 projectRootAbsEff start =
   let
     base = normalizePath start
   in findWorkspaceUp (2 * strLength base + 4) base base
 
-findWorkspaceUp : Member nFs FsOp r => Int -> String -> String -> Eff r String
+findWorkspaceUp : HasEff FsOp r => Int -> String -> String -> Eff r String
 findWorkspaceUp fuel dir start =
   if fuel <= 0 then
     pure start
@@ -222,7 +222,7 @@ findWorkspaceUp fuel dir start =
       else
         workspaceUp fuel dir start
 
-workspaceUp : Member nFs FsOp r => Int -> String -> String -> Eff r String
+workspaceUp : HasEff FsOp r => Int -> String -> String -> Eff r String
 workspaceUp fuel dir start =
   let
     parent = storeParentPathOf dir
@@ -234,7 +234,7 @@ pkgStoreRootOf projectRoot = "${projectRoot}/.vuna/packages"
 
 -- ---------------------------------------------------------------- manifest
 -- path 是 vuna.toml 的路径；缺失时报 `pkg: missing vuna.toml in <目录>`。
-export loadManifestAt : Member nFs FsOp r => String -> Eff r (Check Manifest)
+export loadManifestAt : HasEff FsOp r => String -> Eff r (Check Manifest)
 loadManifestAt path =
   do
     exists <- fsFileExists path
@@ -294,7 +294,7 @@ mismatchMessage (Just expected) actual =
 -- 不可变源依赖：定位 store 物化视图（`<store>/pkgs/<digest>`），校验 `.complete` 与出处
 -- 记录（`.origin`）后加载。
 -- 物化视图由 `vuna deps fetch` 写入；check/build 只读，缺失即 `PKG_NotMaterialized`。
-loadStoreDependency : Member nFs FsOp r, Member nEnv EnvOp r, Member MutOp r => MutRef (HashMap String Package) -> String -> Int -> List (String, String) -> Dependency -> Eff r (Check Package)
+loadStoreDependency : HasEff FsOp r, HasEff EnvOp r, Member MutOp r => MutRef (HashMap String Package) -> String -> Int -> List (String, String) -> Dependency -> Eff r (Check Package)
 loadStoreDependency memo storeRoot fuel stack dep =
   case depHashOf dep of
     Nothing => pure $ pkgNoLoc1 (NotMaterialized (depAliasOf dep)) $ depAliasOf dep
@@ -374,7 +374,7 @@ provenanceDiagnostic dep originText =
 -- 内容摘要相同不足以说明「这份内容来自声明的仓库」——共享 store 里同一摘要可能由别的
 -- 来源写入，而声明的那条来源从未被验证过。缺记录 / 不匹配都要求重新 `deps fetch`
 -- （fetch 从声明的源取一次，摘要一致就登记出处）。
-verifyProvenanceEff : Member nFs FsOp r => Dependency -> String -> Eff r (Check Int)
+verifyProvenanceEff : HasEff FsOp r => Dependency -> String -> Eff r (Check Int)
 verifyProvenanceEff dep dir =
   let
     recordPath = originRecordPath dir
@@ -388,7 +388,7 @@ verifyProvenanceEff dep dir =
       pure $ ErrC $ provenanceDiagnostic dep ""
 
 -- 依赖声明了语义身份（`identity`）时校验；未声明则跳过（内容摘要负责完整性）。
-verifyIdentityEff : Member nFs FsOp r => Dependency -> String -> Manifest -> Eff r (Check Int)
+verifyIdentityEff : HasEff FsOp r => Dependency -> String -> Manifest -> Eff r (Check Int)
 verifyIdentityEff dep dir manifest =
   case depIdentityOf dep of
     Nothing => pure (OkC 0)
@@ -409,7 +409,7 @@ verifyIdentityEff dep dir manifest =
                 in pure (pkgNoLoc (IdentityMismatch (depAliasOf dep) detail) [depAliasOf dep, detail])
 
 -- path 依赖显式写摘要时校验（不写则跳过：可变输入，D12）。
-verifyPathHashEff : Member nFs FsOp r => Dependency -> String -> Eff r (Check Int)
+verifyPathHashEff : HasEff FsOp r => Dependency -> String -> Eff r (Check Int)
 verifyPathHashEff dep dir =
   case depHashOf dep of
     Nothing => pure (OkC 0)
@@ -429,7 +429,7 @@ verifyPathHashEff dep dir =
                   detail = "declared ${expected}, actual ${actual}"
                 in pure (pkgNoLoc (HashMismatch (depAliasOf dep) detail) [depAliasOf dep, detail])
 
-loadDependencyList : Member nFs FsOp r, Member nEnv EnvOp r, Member MutOp r => MutRef (HashMap String Package) -> String -> Int -> List (String, String) -> String -> List Dependency -> Eff r (Check (List Package))
+loadDependencyList : HasEff FsOp r, HasEff EnvOp r, Member MutOp r => MutRef (HashMap String Package) -> String -> Int -> List (String, String) -> String -> List Dependency -> Eff r (Check (List Package))
 loadDependencyList memo storeRoot fuel stack baseDir deps =
   if fuel <= 0 then
     pure (icFuel "pkg")
@@ -451,7 +451,7 @@ loadDependencyList memo storeRoot fuel stack baseDir deps =
                   )
 
 -- 单条依赖：path 定位工作树目录（显式摘要则校验）；git/url 定位 store 物化视图。
-loadOneDependency : Member nFs FsOp r, Member nEnv EnvOp r, Member MutOp r => MutRef (HashMap String Package) -> String -> Int -> List (String, String) -> String -> Dependency -> Eff r (Check Package)
+loadOneDependency : HasEff FsOp r, HasEff EnvOp r, Member MutOp r => MutRef (HashMap String Package) -> String -> Int -> List (String, String) -> String -> Dependency -> Eff r (Check Package)
 loadOneDependency memo storeRoot fuel stack baseDir dep =
   case depSourceOf dep of
     DepPath rel =>
@@ -494,7 +494,7 @@ memoInsert memo dir pkg =
     tbl <- MutRef.read memo
     MutRef.write memo (HashMap.insert dir pkg tbl)
 
-loadPackageWalk : Member nFs FsOp r, Member nEnv EnvOp r, Member MutOp r => MutRef (HashMap String Package) -> String -> Int -> List (String, String) -> Maybe String -> String -> Eff r (Check Package)
+loadPackageWalk : HasEff FsOp r, HasEff EnvOp r, Member MutOp r => MutRef (HashMap String Package) -> String -> Int -> List (String, String) -> Maybe String -> String -> Eff r (Check Package)
 loadPackageWalk memo storeRoot fuel stack depName dir =
   if fuel <= 0 then
     pure (icFuel "pkg")
@@ -578,7 +578,7 @@ pkgFuelBound : Int
 pkgFuelBound = 1048576
 
 -- 加载 dir/vuna.toml 及其 [dependencies] 路径依赖（递归、含循环检测）。
-export loadPackage : Member nFs FsOp r, Member nEnv EnvOp r => String -> Eff r (Check Package)
+export loadPackage : HasEff FsOp r, HasEff EnvOp r => String -> Eff r (Check Package)
 loadPackage dir =
   withMutRef emptyPackageMemo (
       \memo =>
@@ -597,7 +597,7 @@ loadPackage dir =
     )
 
 -- ---------------------------------------------------------------- workspace
-loadMembers : Member nFs FsOp r, Member nEnv EnvOp r => String -> List String -> Eff r (Check (List Package))
+loadMembers : HasEff FsOp r, HasEff EnvOp r => String -> List String -> Eff r (Check (List Package))
 loadMembers baseDir [] = pure (OkC [])
 loadMembers baseDir (rel :: rest) =
   do
@@ -637,7 +637,7 @@ workspaceAllPackages workspace =
 
 -- | 加载 workspace：根 manifest 有 `[package]` 时是根包 + 成员；没有时是虚拟根
 -- （只有成员，`[workspace]` 由 manifest 层强制）。
-export loadWorkspace : Member nFs FsOp r, Member nEnv EnvOp r => String -> Eff r (Check Workspace)
+export loadWorkspace : HasEff FsOp r, HasEff EnvOp r => String -> Eff r (Check Workspace)
 loadWorkspace rootBaseDir =
   let
     base = normalizePath rootBaseDir
@@ -675,7 +675,7 @@ loadWorkspace rootBaseDir =
                               OkC _ => OkC (Workspace base (Just root) members)
                       )
 
-export workspacePackages : Member nFs FsOp r, Member nEnv EnvOp r => String -> Eff r (Check (List Package))
+export workspacePackages : HasEff FsOp r, HasEff EnvOp r => String -> Eff r (Check (List Package))
 workspacePackages rootBaseDir =
   do
     workspaceR <- loadWorkspace rootBaseDir
@@ -791,7 +791,7 @@ export contextForBuiltin : List Root -> PackageContext
 contextForBuiltin roots = PackageContext "" Nothing roots [] "core" False
 
 -- | `app/`（入口）上下文：lib 根 + `[app-dependencies]` 的根；本包 `app/` 根由 loader 追加。
-export packageAppContext : Member nFs FsOp r, Member nEnv EnvOp r => Package -> Eff r (Check PackageContext)
+export packageAppContext : HasEff FsOp r, HasEff EnvOp r => Package -> Eff r (Check PackageContext)
 packageAppContext pkg =
   MutRef.withMutRef emptyPackageMemo (
       \memo =>
@@ -811,7 +811,7 @@ packageAppContext pkg =
     )
 
 -- ---------------------------------------------------------------- 查找
-findManifestUpMaybe : Member nFs FsOp r => Int -> String -> Eff r (Maybe String)
+findManifestUpMaybe : HasEff FsOp r => Int -> String -> Eff r (Maybe String)
 findManifestUpMaybe fuel dir =
   if fuel <= 0 then
     pure Nothing
@@ -820,7 +820,7 @@ findManifestUpMaybe fuel dir =
       exists <- fsFileExists "${dir}/vuna.toml"
       if exists then pure (Just dir) else findManifestUpMaybeStep (fuel - 1) dir (manifestDir dir)
 
-findManifestUpMaybeStep : Member nFs FsOp r => Int -> String -> String -> Eff r (Maybe String)
+findManifestUpMaybeStep : HasEff FsOp r => Int -> String -> String -> Eff r (Maybe String)
 findManifestUpMaybeStep fuel dir parent =
   if fuel <= 0 then
     pure Nothing
@@ -834,7 +834,7 @@ findManifestUpMaybeStep fuel dir parent =
 -- 层数 k 满足 2*(k-1) ≤ strLength start——absolute 路径每层至少占「/x」两字符，
 -- 且 normalizePath 已去掉空段/`.`/`..`，所以 2*k ≤ strLength start + 2；
 -- 取 2*strLength start + 4 严格覆盖（含末层 parent==dir 的收尾）。
-export findManifestDirMaybe : Member nFs FsOp r => String -> Eff r (Maybe String)
+export findManifestDirMaybe : HasEff FsOp r => String -> Eff r (Maybe String)
 findManifestDirMaybe startDir =
   let
     start = normalizePath startDir
@@ -842,7 +842,7 @@ findManifestDirMaybe startDir =
 
 -- `findManifestDir` 保留给 fmt / index 这类「向上找 workspace 根」的工具；
 -- 包上下文一律走 `contextForFile` / `contextForDir`。
-export findManifestDir : Member nFs FsOp r => String -> Eff r (Check String)
+export findManifestDir : HasEff FsOp r => String -> Eff r (Check String)
 findManifestDir startDir =
   do
     found <- findManifestDirMaybe startDir
@@ -856,7 +856,7 @@ findManifestDir startDir =
 -- base 只由两处决定：`VUNA_BASE`（显式覆盖，相对路径按 cwd 归一），或可执行文件
 -- 相对布局（<exeDir>/base、../base、../../base、../../../base）。候选目录必须含
 -- vuna.toml；都不成立时报错并列出尝试路径 + `VUNA_BASE` 提示。
-hasManifest : Member nFs FsOp r => String -> Eff r Bool
+hasManifest : HasEff FsOp r => String -> Eff r Bool
 hasManifest dir = fsFileExists "${dir}/vuna.toml"
 
 baseCandidates : String -> List String
@@ -871,7 +871,7 @@ baseCandidates exeDir =
 baseNotFound : List String -> Check a
 baseNotFound tried = pkgNoLoc1 (MissingBase (joinPathsText tried)) (joinPathsText tried)
 
-firstExistingBase : Member nFs FsOp r => List String -> List String -> Eff r (Check String)
+firstExistingBase : HasEff FsOp r => List String -> List String -> Eff r (Check String)
 firstExistingBase original [] = pure (baseNotFound original)
 firstExistingBase original (dir :: rest) =
   do
@@ -880,7 +880,7 @@ firstExistingBase original (dir :: rest) =
 
 -- base 定位是启动期读环境/探路径的**动作**（零参顶层值是值，会在模块初始化时求值），
 -- 因此函数化：调用方传 `MkUnit`，真正用到 base-only 上下文时才解析。
-export locateBase : Member nFs FsOp r, Member nEnv EnvOp r => Unit -> Eff r (Check String)
+export locateBase : HasEff FsOp r, HasEff EnvOp r => Unit -> Eff r (Check String)
 locateBase _ =
   do
     env <- envGetEnv "VUNA_BASE"
@@ -901,7 +901,7 @@ locateBase _ =
 -- base-only 上下文：不属于任何包的文件（ad-hoc 入口）。包名为空串（效果内建
 -- 仍被拒绝），模块根只有 base/lib，导出限制沿用 base 的 [export].modules。
 -- 入口能力为空（base 模块根各自携带 base manifest 的能力，不受影响）。
-baseOnlyContext : Member nFs FsOp r, Member nEnv EnvOp r => String -> Eff r (Check PackageContext)
+baseOnlyContext : HasEff FsOp r, HasEff EnvOp r => String -> Eff r (Check PackageContext)
 baseOnlyContext base =
   do
     packageR <- loadPackage base
@@ -914,7 +914,7 @@ baseOnlyContext base =
 -- 从 start（已绝对化的目录）向上找最近 manifest；找不到 → base-only。
 -- manifest 非法（解析/校验失败）必须报错，不回退到 base-only。最近的 manifest 是虚拟
 -- workspace 根（没有 `[package]`）时给 workspace 上下文：成员包各自的 lib 是模块根。
-contextAt : Member nFs FsOp r, Member nEnv EnvOp r => String -> Eff r (Check PackageContext)
+contextAt : HasEff FsOp r, HasEff EnvOp r => String -> Eff r (Check PackageContext)
 contextAt start =
   do
     found <- findManifestDirMaybe start
@@ -951,7 +951,7 @@ contextAt start =
 
 -- 文件入口：相对路径先按 cwd 绝对化，再从文件所在目录向上找最近 vuna.toml。
 -- 路径位于 `<pkg>/tests/` 下时改用测试上下文（`packageTestContext`）。
-export contextForFile : Member nFs FsOp r, Member nEnv EnvOp r => String -> Eff r (Check PackageContext)
+export contextForFile : HasEff FsOp r, HasEff EnvOp r => String -> Eff r (Check PackageContext)
 contextForFile path =
   do
     absolute <- absolutePath path
@@ -962,7 +962,7 @@ contextForFile path =
 
 -- | 按文件位置细化作用域：`<pkg>/app/` 用 app 上下文（含 `[app-dependencies]`），
 -- `<pkg>/tests/` 用测试上下文，其余保持普通包上下文。
-contextWithAppOrTest : Member nFs FsOp r, Member nEnv EnvOp r => String -> PackageContext -> Eff r (Check PackageContext)
+contextWithAppOrTest : HasEff FsOp r, HasEff EnvOp r => String -> PackageContext -> Eff r (Check PackageContext)
 contextWithAppOrTest absolute ctx =
   case contextPackageOf ctx of
     Nothing => pure (OkC ctx)
@@ -976,7 +976,7 @@ contextWithAppOrTest absolute ctx =
 -- 目录位于 `<pkg>/tests` 下时同样使用测试上下文。
 -- 「显式包目录」语义（check/compile/build 的目录参数）不用本函数，而是直接
 -- `loadPackage`：只认该目录自己的 vuna.toml，不向上搜索。
-export contextForDir : Member nFs FsOp r, Member nEnv EnvOp r => String -> Eff r (Check PackageContext)
+export contextForDir : HasEff FsOp r, HasEff EnvOp r => String -> Eff r (Check PackageContext)
 contextForDir dir =
   do
     absolute <- absolutePath dir

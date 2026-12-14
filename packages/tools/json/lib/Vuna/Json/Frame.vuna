@@ -25,7 +25,7 @@ export maxFrameBytes : Int
 maxFrameBytes = 16777216
 
 -- | 从 stdin 读最多 `n` 字节：有数据就立即返回已到达的部分（可能少于 `n`），EOF 给 `Nothing`。
-export readChunk : Member nStdin StdinOp r => Int -> Eff r (Maybe String)
+export readChunk : HasEff StdinOp r => Int -> Eff r (Maybe String)
 readChunk n = stdinReadBytes (natFromInt n)
 
 -- | 把一帧编码成字节串（纯函数，stdio 与 socket 传输共用）；`Content-Length` 取 body 的字节数。

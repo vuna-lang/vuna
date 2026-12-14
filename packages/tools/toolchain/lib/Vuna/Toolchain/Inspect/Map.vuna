@@ -23,7 +23,7 @@ import Base.Effect.Process as EffProcess
 import Base.Effect.CoreApi as EffTypes
 
 -- | `map` 的入口：`find` / `impact` 是子命令，无子命令时打印模块总览。
-export mapArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> List String -> Eff r Int
+export mapArgs : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> List String -> Eff r Int
 mapArgs prog ("find" :: more) = findArgs prog more
 mapArgs prog ("impact" :: more) = impactArgs prog more
 mapArgs prog rest =
@@ -35,7 +35,7 @@ mapArgs prog rest =
         _ => usageErrorForInAs prog InspectSpec.commands ["map"]
 
 -- | 内部：`map find <Module.name>`——恰好一个查询串。
-findArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> List String -> Eff r Int
+findArgs : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> List String -> Eff r Int
 findArgs prog more =
   case parseTableArgs prog InspectSpec.commands ["map", "find"] more of
     ErrC e => toolError (diagText e)
@@ -45,7 +45,7 @@ findArgs prog more =
         _ => usageErrorForInAs prog InspectSpec.commands ["map", "find"]
 
 -- | 内部：`map impact <Module.name>`——恰好一个查询串。
-impactArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> List String -> Eff r Int
+impactArgs : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> List String -> Eff r Int
 impactArgs prog more =
   case parseTableArgs prog InspectSpec.commands ["map", "impact"] more of
     ErrC e => toolError (diagText e)
@@ -56,7 +56,7 @@ impactArgs prog more =
 
 -- | 内部：在 workspace 根上构建（或复用缓存的）源码索引后执行回调；非 workspace 是输入错误
 -- （exit 2），不会输出空索引。
-withIndex : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> (Index -> Eff r Int) -> Eff r Int
+withIndex : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> (Index -> Eff r Int) -> Eff r Int
 withIndex prog f =
   do
     found <- findManifestDirMaybe "."
@@ -73,7 +73,7 @@ withIndex prog f =
             OkC index => f index
 
 -- | 内部：打印模块总览。
-printOverview : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> Eff r Int
+printOverview : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> Eff r Int
 printOverview prog =
   withIndex prog (
       \index =>
@@ -83,7 +83,7 @@ printOverview prog =
     )
 
 -- | 内部：逐行打印全部命中（返回 0；命中数为 0 也返回 0，由调用方决定退出码）。
-printSymLines : Member nConsole ConsoleOp r => List Sym -> Eff r Int
+printSymLines : HasEff ConsoleOp r => List Sym -> Eff r Int
 printSymLines [] = pure 0
 printSymLines (s :: rest) =
   do
@@ -91,7 +91,7 @@ printSymLines (s :: rest) =
     printSymLines rest
 
 -- | 内部：定位符号——先逐行打印命中，再按命中数给退出码：0 唯一命中、1 无命中、2 多个候选。
-runFind : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> String -> Eff r Int
+runFind : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> String -> Eff r Int
 runFind prog query =
   withIndex prog (
       \index =>
@@ -115,7 +115,7 @@ symLineText s =
   "${symFullName s}  (${symLine s}:${symCol s})${if symSig s == "" then "" else "  ${symSig s}"}"
 
 -- | 内部：打印某符号的改动影响面（受影响模块 + 测试标签）；查询失败 exit 1。
-runImpact : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> String -> Eff r Int
+runImpact : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> String -> Eff r Int
 runImpact prog query =
   withIndex prog (
       \index =>
@@ -128,7 +128,7 @@ runImpact prog query =
     )
 
 -- | `api <Module.name>` 的入口：恰好一个模块名。
-export apiArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> List String -> Eff r Int
+export apiArgs : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> List String -> Eff r Int
 apiArgs prog rest =
   case parseTableArgs prog InspectSpec.commands ["api"] rest of
     ErrC e => toolError (diagText e)
@@ -138,7 +138,7 @@ apiArgs prog rest =
         _ => usageErrorForInAs prog InspectSpec.commands ["api"]
 
 -- | 内部：打印某模块的签名面（含注释与行号）；模块不存在 exit 1。
-runApi : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> String -> Eff r Int
+runApi : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> String -> Eff r Int
 runApi prog modName =
   withIndex prog (
       \index =>
