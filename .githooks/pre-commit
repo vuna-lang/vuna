@@ -1,9 +1,17 @@
 #!/bin/sh
 # 提交前门禁：全仓库 fmt / lint / check，对应 verify 的 vuna-fmt / vuna-lint / vuna-typecheck。
+#
+# 暂停中：这三道门禁暂由 CI 独占（全仓口径 + 每次源码改动都要先重建工具闭包，
+# 本地往返成本见 gh#1094）。恢复时删掉下面的 early-exit；`VUNA_RUN_PRECOMMIT=1` 可临时跑一次。
 set -eu
 
 if [ -n "${VUNA_SKIP_HOOKS:-}" ]; then
   echo "pre-commit: VUNA_SKIP_HOOKS 已设置，跳过 fmt/lint/check" >&2
+  exit 0
+fi
+
+if [ -z "${VUNA_RUN_PRECOMMIT:-}" ]; then
+  echo "pre-commit: 本地不跑 fmt/lint/check（全仓口径由 CI 独占，gh#1094）；VUNA_RUN_PRECOMMIT=1 可临时恢复" >&2
   exit 0
 fi
 

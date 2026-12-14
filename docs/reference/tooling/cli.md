@@ -363,7 +363,8 @@ error。调试与运行时错误的整体工作流见 [debugging.md](debugging.m
 
 `vuna check` 的 warning（`UN_` 域）默认静默：`-W`/`--warnings` 打开显示，`--deny-warnings`
 显示并把退出码提升为 1（源码检查本身仍成功）。`check` 默认只查 `--lib`；仓内门禁
-`checks.vuna-typecheck-all`（merge / nightly）与 pre-commit 跑 `vuna check --lib --app --deny-warnings .`；
+`checks.vuna-typecheck-all`（merge / nightly）跑 `vuna check --lib --app --deny-warnings .`
+（本地 `pre-commit` 已暂停，见 gh#1094）；
 PR 门禁按分区跑 `vuna-typecheck-compiler` / `vuna-typecheck-tools`（各自的包闭包），
 保持入口 + 库面覆盖（测试面的编译由 suite / `vuna test` 负责）。warning 与 error 同级。
 
