@@ -133,8 +133,8 @@ Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户�
 - **大任务拆 phase 用串行 PR**：2 dev 槽、远端写归 orchestrator；有硬代码依赖的 phase 等
   上一层合并进 `main` 再从 `origin/main` 切分支，无依赖的 phase 并行；不要给 PR 建 stack。
   细节见技能 `vuna-phase`。
-- **禁止手改 `bootstrap.lock`**：只能 `scripts/release/pin-bootstrap.sh [VERSION]` 生成，且独立成
-  `chore(bootstrap): ...` 提交；改锚点的 PR 加 `bootstrap` 标签并优先合并
+- **禁止手改 `bootstrap.lock`**：它在发布 PR 里由 CI（`release-prep`）与 `vuna.toml` 一起写成
+  同一个提交；发布流程之外修复用 `scripts/release/pin-bootstrap.sh [VERSION]`
   （[workflow.md](.agents/rules/workflow.md)）。
 - **改完代码跑 `nix develop .#check -c vuna-fmt <改动的文件/目录>`**（或 `nix run .#vuna-fmt -- …`）；
   验证按改动面选，别为自测跑全量
