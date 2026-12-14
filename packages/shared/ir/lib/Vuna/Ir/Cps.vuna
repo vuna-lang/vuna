@@ -1881,15 +1881,13 @@ machineCtorOf (RtM RtIrMSelf) = Just "MkSelf"
 machineCtorOf _ = Nothing
 
 -- | 机器步骤的实参裁剪：
---   * `@ir@m@handle` 的原语实参是 key,name,keyId,nameId,ret,opH,comp,unit[,kOuter]；
---     机器要 keyId,nameId,ret,opH,comp[,kOuter]（丢掉展示名与 unit）。
---   * `@ir@m@perform` 的原语实参是 key,name,keyId,nameId,op[,k]；机器要
---     keyId,nameId,op[,k]（丢掉展示名）。
+--   * `@ir@m@handle` 的原语实参是 key,keyId,ret,opH,comp,unit[,kOuter]；
+--     机器要 keyId,ret,opH,comp[,kOuter]（丢掉展示 key 与 unit）。
+--   * `@ir@m@perform` 的原语实参是 key,keyId,op[,k]；机器要 keyId,op[,k]。
 machineArgsOf : IrRtSym -> List Ir -> List Ir
-machineArgsOf (RtM RtIrMHandle) (_ :: _ :: c :: d :: e :: f :: g :: _ :: rest) =
-  append [c, d, e, f, g] rest
+machineArgsOf (RtM RtIrMHandle) (_ :: c :: d :: e :: f :: _ :: rest) = append [c, d, e, f] rest
 machineArgsOf (RtM RtIrMHandle) args = args
-machineArgsOf (RtM RtIrMPerform) (_ :: _ :: c :: d :: e :: rest) = append [c, d, e] rest
+machineArgsOf (RtM RtIrMPerform) (_ :: c :: d :: rest) = append [c, d] rest
 machineArgsOf (RtM RtIrMPerform) args = args
 machineArgsOf _ args = args
 

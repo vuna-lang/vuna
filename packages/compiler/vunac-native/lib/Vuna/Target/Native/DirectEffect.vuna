@@ -78,8 +78,8 @@ clauseGlobalsOf fuel e =
           inner = clauseGlobalsOfList (fuel - 1) args
         in case head of
           IrGlobal n =>
-            if isExpandableCombinator n && length args == 7 then
-              case nthIr (opHIndex n) args of
+            if isExpandableCombinator n && length args == 5 then
+              case nthIr 3 args of
                 Just opH => append (globalClauseOf opH) inner
                 Nothing => inner
             else
@@ -621,13 +621,9 @@ coreHandlerNames =
     "Core.handleCore",
     "Core.handleCoreAt",
     "Core.handleCoreLin",
-    "Core.handleWith",
-    "Core.handleWithAt",
     "Base.Effect.Core.handleCore",
     "Base.Effect.Core.handleCoreAt",
     "Base.Effect.Core.handleCoreLin",
-    "Base.Effect.Core.handleWith",
-    "Base.Effect.Core.handleWithAt",
     "Base.Effect.Core.handleWithLabel",
     "Base.Effect.Core.handleWithAtLabel",
     "Base.Effect.Core.handleWithLabelId",
@@ -641,13 +637,11 @@ coreHandlerIdNames =
     "Core.handleCoreId",
     "Core.handleCoreAtId",
     "Core.handleCoreLinId",
-    "Core.handleWithId",
-    "Core.handleWithAtId",
     "Base.Effect.Core.handleCoreId",
     "Base.Effect.Core.handleCoreAtId",
     "Base.Effect.Core.handleCoreLinId",
-    "Base.Effect.Core.handleWithId",
-    "Base.Effect.Core.handleWithAtId"
+    "Base.Effect.Core.handleWithLabelId",
+    "Base.Effect.Core.handleWithAtLabelId"
   ]
 
 -- | handler 组合子全集：出现即说明还有没展开的 handler 安装点。Id 版是派发后的
@@ -659,56 +653,36 @@ isHandlerCombinator n = memName n coreHandlerNames || memName n coreHandlerIdNam
 isExpandableCombinator : String -> Bool
 isExpandableCombinator n = memName n coreHandlerIdNames
 
--- | `handleWith*`（opH 是第 7 个实参）。
-isWithHandler : String -> Bool
-isWithHandler n =
-  n
-    == "Core.handleWithId"
-    || n
-    == "Base.Effect.Core.handleWithId"
-    || n == "Core.handleWithAtId" || n == "Base.Effect.Core.handleWithAtId"
-
--- | `handleWith*` 的实参顺序是 `(n, key, nId, keyId, comp, ret, opH)`；
---   `handleCore*` 是 `(key, name, keyId, nameId, ret, opH, comp)`。
+-- | `handleCore*` / `handleWith*LabelId` 的实参顺序：key 之后是 keyId、ret、opH、comp。
 expandHandlerCall : List ClauseClone -> String -> List Ir -> Int -> Maybe (Ir, Int)
 expandHandlerCall clones name args next =
   if not (isExpandableCombinator name) then
     Nothing
-  else if length args /= 7 then
+  else if length args /= 5 then
     Nothing
   else
-    case nthIr (opHIndex name) args of
+    case nthIr 3 args of
       Nothing => Nothing
       Just opH0 =>
         case expandOpH clones opH0 of
           Nothing => Nothing
           Just info =>
-            case argIdsOf name args of
+            case argIdsOf args of
               Nothing => Nothing
-              Just ids => Just (buildHandleFor info.ciAnswer info.ciInline ids.haKeyId ids.haNameId ids.haRet info.ciBody ids.haComp next)
-
--- | `handleWith*` 的 opH 是第 7 个实参；`handleCore*` 是第 6 个。
-opHIndex : String -> Int
-opHIndex name = if isWithHandler name then 6 else 5
+              Just ids => Just (buildHandleFor info.ciAnswer info.ciInline ids.haKeyId ids.haRet info.ciBody ids.haComp next)
 
 -- | handler 展开所需的实参位置。
 record HandlerArgs where
   haKeyId : Ir
-  haNameId : Ir
   haRet : Ir
   haComp : Ir
 
--- | 按组合子种类取出 `d_handle` 需要的 keyId / nameId / ret / comp。
-argIdsOf : String -> List Ir -> Maybe HandlerArgs
-argIdsOf name args =
-  if isWithHandler name then
-    case (nthIr 2 args, nthIr 3 args, nthIr 4 args, nthIr 5 args) of
-      (Just nId, Just keyId, Just comp, Just ret) => Just (HandlerArgs keyId nId ret comp)
-      _ => Nothing
-  else
-    case (nthIr 2 args, nthIr 3 args, nthIr 4 args, nthIr 6 args) of
-      (Just keyId, Just nameId, Just ret, Just comp) => Just (HandlerArgs keyId nameId ret comp)
-      _ => Nothing
+-- | 取出 `d_handle` 需要的 keyId / ret / comp。
+argIdsOf : List Ir -> Maybe HandlerArgs
+argIdsOf args =
+  case (nthIr 1 args, nthIr 2 args, nthIr 4 args) of
+    (Just keyId, Just ret, Just comp) => Just (HandlerArgs keyId ret comp)
+    _ => Nothing
 
 -- | 列表下标访问（越界返回 `Nothing`）。
 nthIr : Int -> List Ir -> Maybe Ir
@@ -721,17 +695,14 @@ nthIr i xs =
       x :: rest => if i == 0 then Just x else nthIr (i - 1) rest
 
 -- | 按 answer 模式选择 `d_handle` 还是 `d_handle_a`。
-buildHandleFor : Bool -> Bool -> Ir -> Ir -> Ir -> Ir -> Ir -> Int -> (Ir, Int)
-buildHandleFor True _ keyId nameId ret opH comp next =
-  buildHandleAnswer keyId nameId ret opH comp next
-buildHandleFor False True keyId nameId ret opH comp next =
-  buildHandleInline keyId nameId ret opH comp next
-buildHandleFor False False keyId nameId ret opH comp next =
-  buildHandle keyId nameId ret opH comp next
+buildHandleFor : Bool -> Bool -> Ir -> Ir -> Ir -> Ir -> Int -> (Ir, Int)
+buildHandleFor True _ keyId ret opH comp next = buildHandleAnswer keyId ret opH comp next
+buildHandleFor False True keyId ret opH comp next = buildHandleInline keyId ret opH comp next
+buildHandleFor False False keyId ret opH comp next = buildHandle keyId ret opH comp next
 
--- | `MkEff (\u -> case comp of MkEff f -> @ir@d@handle keyId nameId ret opH f)`。
-buildHandle : Ir -> Ir -> Ir -> Ir -> Ir -> Int -> (Ir, Int)
-buildHandle keyId nameId ret opH comp next =
+-- | `MkEff (\u -> case comp of MkEff f -> @ir@d@handle keyId ret opH f)`。
+buildHandle : Ir -> Ir -> Ir -> Ir -> Int -> (Ir, Int)
+buildHandle keyId ret opH comp next =
   let
     u = freshBinderAt next ("__dHandleU" ++ strFromInt next)
     fN = next + 1
@@ -740,14 +711,14 @@ buildHandle keyId nameId ret opH comp next =
       IrAlt
         (Just (irEffTypeName, irEffMkCtor))
         [f]
-        (IrRtApp (RtM RtIrDHandle) [keyId, nameId, ret, opH, IrVar f])
+        (IrRtApp (RtM RtIrDHandle) [keyId, ret, opH, IrVar f])
     body = IrCase (Just (IrTyData irEffTypeName [])) Nothing comp [alt]
   in (IrCtor irEffTypeName irEffMkCtor Nothing [IrLam [u] Nothing body], next + 2)
 
 -- | 栈内 inline handler：`MkEff (\u -> case comp of MkEff f -> @ir@d@handleInline … f)`。
 --   运行时不建 fiber，`comp` 直接在调用方栈上跑；只用于每条路径恰好尾 resume 一次的 clause。
-buildHandleInline : Ir -> Ir -> Ir -> Ir -> Ir -> Int -> (Ir, Int)
-buildHandleInline keyId nameId ret opH comp next =
+buildHandleInline : Ir -> Ir -> Ir -> Ir -> Int -> (Ir, Int)
+buildHandleInline keyId ret opH comp next =
   let
     u = freshBinderAt next ("__dInlineU" ++ strFromInt next)
     fN = next + 1
@@ -756,14 +727,14 @@ buildHandleInline keyId nameId ret opH comp next =
       IrAlt
         (Just (irEffTypeName, irEffMkCtor))
         [f]
-        (IrRtApp (RtM RtIrDHandleInline) [keyId, nameId, ret, opH, IrVar f])
+        (IrRtApp (RtM RtIrDHandleInline) [keyId, ret, opH, IrVar f])
     body = IrCase (Just (IrTyData irEffTypeName [])) Nothing comp [alt]
   in (IrCtor irEffTypeName irEffMkCtor Nothing [IrLam [u] Nothing body], next + 2)
 
 -- | answer row：`d_handle_a` 返回普通值 `a`，外面再包一层 `MkEff` 让 handler 的运行时
 --   值仍是 `Eff t a`（`joinEff` 照常跑它）。`MkEff` 透明，内层 lambda 就是那个 thunk。
-buildHandleAnswer : Ir -> Ir -> Ir -> Ir -> Ir -> Int -> (Ir, Int)
-buildHandleAnswer keyId nameId ret opH comp next =
+buildHandleAnswer : Ir -> Ir -> Ir -> Ir -> Int -> (Ir, Int)
+buildHandleAnswer keyId ret opH comp next =
   let
     uN = next
     u = freshBinderAt uN ("__dAnsU" ++ strFromInt uN)
@@ -775,7 +746,7 @@ buildHandleAnswer keyId nameId ret opH comp next =
       IrAlt
         (Just (irEffTypeName, irEffMkCtor))
         [f]
-        (IrRtApp (RtM RtIrDHandleA) [keyId, nameId, ret, opH, IrVar f])
+        (IrRtApp (RtM RtIrDHandleA) [keyId, ret, opH, IrVar f])
     innerBody = IrCase (Just (IrTyData irEffTypeName [])) Nothing comp [alt]
     inner = IrCtor irEffTypeName irEffMkCtor Nothing [IrLam [u2] Nothing innerBody]
   in (IrCtor irEffTypeName irEffMkCtor Nothing [IrLam [u] Nothing inner], next + 3)
@@ -1440,7 +1411,7 @@ rewriteExpr clones fuel next e =
             case rewriteList clones (fuel - 1) next args0 of
               q =>
                 case firstOf q of
-                  [key, name, keyId, nameId, op] => (IrRtApp (RtM RtIrDPerform) [keyId, nameId, op], secondOf q)
+                  [key, keyId, op] => (IrRtApp (RtM RtIrDPerform) [keyId, op], secondOf q)
                   _ => (applyAllIr (IrRt (RtC RtEffectPerformId)) (firstOf q), secondOf q)
           IrRt (RtC RtEffectSelf) =>
             case rewriteList clones (fuel - 1) next args0 of
