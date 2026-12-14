@@ -4,7 +4,7 @@
   # nixpkgs 输入跟随 nixos-26.11 分支；flake.lock 固定具体 revision。
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
 
-  # 公开只读二进制缓存：CI 推 `.#prewarm` 工具链产物；受信用户或启用
+  # 公开只读二进制缓存：CI 推 `.#prewarm-<warm>` 工具链产物；受信用户或启用
   # `accept-flake-config` 的环境自动命中，不受信环境仍用 `cachix use vuna-lang`。
   nixConfig = {
     extra-substituters = [ "https://vuna-lang.cachix.org" ];
