@@ -19,6 +19,19 @@ case_metric_syntax_forms =
       ErrC e => check (expectTrue "metric-forms" False (diagText e))
       OkC ds => check (expectTrue "metric-forms" (length ds == 0) (join "; " (map diagText ds)))
 
+-- | @name metric-syntax/clauses
+export case_metric_syntax_clauses : Test.Case.TestFn
+case_metric_syntax_clauses =
+  do
+    res <- CompilerKit.checkSource "MetricClauses" metricClausesSource
+    case res of
+      ErrC e => check (expectTrue "metric-clauses" False (diagText e))
+      OkC ds => check (expectTrue "metric-clauses" (length ds == 0) (join "; " (map diagText ds)))
+
+metricClausesSource : String
+metricClausesSource =
+  "record Point where\n  x : Int\n  y : Int\nmetric sum x y\n\ndata Color = Red | Green\nmetric struct\n\nnewtype UserId = MkUserId Int\nmetric size\n\ndata Box = MkBox Int\nmetric index\n\ndata Hidden = MkHidden Int\nmetric opaque\n\nrecord Tag where\n  label : Int\nmetric field label\n\naxiom OpaqueTy : Type\nmetric opaque\n\ndata Shade = Dark | Light\nderiving (Eq)\nmetric struct\n"
+
 metricFormsSource : String
 metricFormsSource =
   "record Point where\n  x : Int\n  y : Int\n\nmetric Point = sum x y\n\ndata Color = Red | Green\n\nmetric Color = struct\n\nnewtype UserId = MkUserId Int\n\nmetric UserId = size\n\ndata Box = MkBox Int\n\nmetric Box = index\n\ndata Hidden = MkHidden Int\n\nmetric Hidden = opaque\n\nrecord Tag where\n  label : Int\n\nmetric Tag = field label\n\naxiom OpaqueTy : Type\n\nmetric OpaqueTy = opaque\n"

@@ -28,4 +28,4 @@ checkCase =
 
 badInstance : Decl
 badInstance =
-  DInstance [] (EVar "C" noNodeRef) [DAxiom "x" (EVar "Int" noNodeRef) noNodeRef] noNodeRef
+  DInstance [] (EVar "C" noNodeRef) [DAxiom "x" (EVar "Int" noNodeRef) _ noNodeRef] noNodeRef

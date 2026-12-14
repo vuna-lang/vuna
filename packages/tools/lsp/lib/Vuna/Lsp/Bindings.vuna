@@ -408,9 +408,9 @@ hasMemberNamed (d :: rest) name =
 
 -- | 内部：一条声明贡献的成员名（data 的构造子 / record 的字段 / class 的方法，其余为空）。
 memberNames : Decl -> List String
-memberNames (DData name params kind ctors derivings viaField dataKind style lin sp) =
+memberNames (DData name params kind ctors derivings viaField dataKind style lin _ sp) =
   map ctorName ctors
-memberNames (DRecord name params fields derivings viaField lin sp) = map fieldName fields
+memberNames (DRecord name params fields derivings viaField lin _ sp) = map fieldName fields
 memberNames (DClass name params supers methods sp) = map classMethodName methods
 memberNames d = []
 
@@ -421,12 +421,12 @@ hasDeclNamed (d :: rest) name = if declTopName d == name then True else hasDeclN
 
 -- | 内部：声明的顶层名字；`instance` 没有顶层名，返回 ""。
 declTopName : Decl -> String
-declTopName (DData name params kind ctors derivings viaField dataKind style lin sp) = name
-declTopName (DRecord name params fields derivings viaField lin sp) = name
+declTopName (DData name params kind ctors derivings viaField dataKind style lin _ sp) = name
+declTopName (DRecord name params fields derivings viaField lin _ sp) = name
 declTopName (DClass name params supers methods sp) = name
 declTopName (DSig name ctx ty sp) = name
 declTopName (DFun name pats body sp) = name
-declTopName (DAxiom name ty sp) = name
+declTopName (DAxiom name ty _ sp) = name
 declTopName (DInstance ctxE head methods sp) = ""
 declTopName (DMetric name kind sp) = ""
 
@@ -846,13 +846,13 @@ declCtorDomains : List Decl -> String -> Maybe (List Expr)
 declCtorDomains [] name = Nothing
 declCtorDomains (d :: rest) name =
   case d of
-    DData _ _ _ ctors _ _ _ _ _ _ =>
+    DData _ _ _ ctors _ _ _ _ _ _ _ =>
       case ctorDomainsIn name ctors of
         Just ds => Just ds
         Nothing => declCtorDomains rest name
-    DRecord rname _ fields _ _ _ _ =>
+    DRecord rname _ fields _ _ _ _ _ =>
       if rname == name then Just (map fieldType fields) else declCtorDomains rest name
-    DAxiom _ _ _ => declCtorDomains rest name
+    DAxiom _ _ _ _ => declCtorDomains rest name
     DSig _ _ _ _ => declCtorDomains rest name
     DFun _ _ _ _ => declCtorDomains rest name
     DClass _ _ _ _ _ => declCtorDomains rest name
@@ -908,10 +908,10 @@ fieldTypeOf : List Decl -> String -> String -> Maybe Expr
 fieldTypeOf [] recName wanted = Nothing
 fieldTypeOf (d :: rest) recName wanted =
   case d of
-    DRecord rname _ fields _ _ _ _ =>
+    DRecord rname _ fields _ _ _ _ _ =>
       if rname == recName then fieldTypeIn wanted fields else fieldTypeOf rest recName wanted
-    DData _ _ _ _ _ _ _ _ _ _ => fieldTypeOf rest recName wanted
-    DAxiom _ _ _ => fieldTypeOf rest recName wanted
+    DData _ _ _ _ _ _ _ _ _ _ _ => fieldTypeOf rest recName wanted
+    DAxiom _ _ _ _ => fieldTypeOf rest recName wanted
     DSig _ _ _ _ => fieldTypeOf rest recName wanted
     DFun _ _ _ _ => fieldTypeOf rest recName wanted
     DClass _ _ _ _ _ => fieldTypeOf rest recName wanted

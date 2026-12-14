@@ -87,7 +87,7 @@ collectDerivings : List Decl -> List Decl -> Check (List Decl)
 collectDerivings all [] = OkC []
 collectDerivings all (d :: rest) =
   case d of
-    DData name params _kind ctors derivings viaField _dataKind _style _lin sp =>
+    DData name params _kind ctors derivings viaField _dataKind _style _lin _ sp =>
       if viaField then
         collectDerivings all rest
       else if length derivings == 0 then
@@ -97,7 +97,7 @@ collectDerivings all (d :: rest) =
           (derivingsFor all name params ctors derivings sp)
           (\insts => Vunac.Base.Check.bind (collectDerivings all rest) (\more => OkC (append insts more)))
     -- record 不再降级成 DData，派生直接从字段表合成单构造子骨架。
-    DRecord name params fields derivings viaField _lin sp =>
+    DRecord name params fields derivings viaField _lin _ sp =>
       if viaField then
         collectDerivings all rest
       else if length derivings == 0 then
@@ -106,7 +106,7 @@ collectDerivings all (d :: rest) =
         Vunac.Base.Check.bind
           (recordDerivingsFor all name params fields derivings sp)
           (\insts => Vunac.Base.Check.bind (collectDerivings all rest) (\more => OkC (append insts more)))
-    DAxiom _ _ _ => collectDerivings all rest
+    DAxiom _ _ _ _ => collectDerivings all rest
     DSig _ _ _ _ => collectDerivings all rest
     DFun _ _ _ _ => collectDerivings all rest
     DClass _ _ _ _ _ => collectDerivings all rest

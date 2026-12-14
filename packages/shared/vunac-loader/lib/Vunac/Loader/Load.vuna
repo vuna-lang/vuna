@@ -176,13 +176,13 @@ findOwnData : String -> List Decl -> Maybe (String, List String)
 findOwnData name [] = Nothing
 findOwnData name (d :: rest) =
   case d of
-    DData dname _params _kind ctors _derivings _viaField _dataKind _style _lin _sp =>
+    DData dname _params _kind ctors _derivings _viaField _dataKind _style _lin _ _sp =>
       if dname == name then Just (dname, map ctorName ctors) else findOwnData name rest
-    DRecord dname _params _fields _derivings _viaField _lin _sp =>
+    DRecord dname _params _fields _derivings _viaField _lin _ _sp =>
       if dname == name then Just (dname, [dname]) else findOwnData name rest
     DClass tname _params _supers methods _sp =>
       if tname == name then Just (tname, map classMethodName methods) else findOwnData name rest
-    DAxiom _ _ _ => findOwnData name rest
+    DAxiom _ _ _ _ => findOwnData name rest
     DSig _ _ _ _ => findOwnData name rest
     DFun _ _ _ _ => findOwnData name rest
     DInstance _ _ _ _ => findOwnData name rest
@@ -194,10 +194,10 @@ findOwnFn name (d :: rest) =
   case d of
     DFun n _pats _body _sp => if n == name then Just name else findOwnFn name rest
     DSig n _ctx _ty _sp => if n == name then Just name else findOwnFn name rest
-    DAxiom n _ty _sp => if n == name then Just name else findOwnFn name rest
+    DAxiom n _ty _ _sp => if n == name then Just name else findOwnFn name rest
     -- 其余声明不是可调用的函数条目。
-    DData _ _ _ _ _ _ _ _ _ _ => findOwnFn name rest
-    DRecord _ _ _ _ _ _ _ => findOwnFn name rest
+    DData _ _ _ _ _ _ _ _ _ _ _ => findOwnFn name rest
+    DRecord _ _ _ _ _ _ _ _ => findOwnFn name rest
     DClass _ _ _ _ _ => findOwnFn name rest
     DInstance _ _ _ _ => findOwnFn name rest
     DMetric _ _ _ => findOwnFn name rest
@@ -209,7 +209,7 @@ export typeKindAxiom : String -> List Decl -> Bool
 typeKindAxiom name [] = False
 typeKindAxiom name (d :: rest) =
   case d of
-    DAxiom n ty _sp => if n == name then kindEndsInType ty else typeKindAxiom name rest
+    DAxiom n ty _ _sp => if n == name then kindEndsInType ty else typeKindAxiom name rest
     _ => typeKindAxiom name rest
 
 -- | 类型表达式（Pi 链）的最终 codomain 是否是 `Type`。
@@ -235,11 +235,11 @@ findOwnCtorNames : String -> List Decl -> List (String, String)
 findOwnCtorNames name [] = []
 findOwnCtorNames name (d :: rest) =
   case d of
-    DData dname _params _kind ctors _derivings _viaField _dataKind _style _lin _sp =>
+    DData dname _params _kind ctors _derivings _viaField _dataKind _style _lin _ _sp =>
       append
         (map (\c => (dname, ctorName c)) (filter (\c => ctorName c == name) ctors))
         (findOwnCtorNames name rest)
-    DRecord dname _params _fields _derivings _viaField _lin _sp =>
+    DRecord dname _params _fields _derivings _viaField _lin _ _sp =>
       if dname == name then
         (::) (dname, dname) (findOwnCtorNames name rest)
       else
@@ -248,7 +248,7 @@ findOwnCtorNames name (d :: rest) =
       append
         (map (\m => (tname, classMethodName m)) (filter (\m => classMethodName m == name) methods))
         (findOwnCtorNames name rest)
-    DAxiom _ _ _ => findOwnCtorNames name rest
+    DAxiom _ _ _ _ => findOwnCtorNames name rest
     DSig _ _ _ _ => findOwnCtorNames name rest
     DFun _ _ _ _ => findOwnCtorNames name rest
     DInstance _ _ _ _ => findOwnCtorNames name rest
@@ -277,13 +277,13 @@ ownTypeEntries : List Decl -> String -> List Decl -> String -> Maybe (List Expor
 ownTypeEntries all prefix [] name = Nothing
 ownTypeEntries all prefix (d :: rest) name =
   case d of
-    DData dname _params _kind ctors _derivings _viaField _dataKind _style _lin _sp =>
+    DData dname _params _kind ctors _derivings _viaField _dataKind _style _lin _ _sp =>
       if dname == name then
         Just
           ((::) ExportEntry { kind = "type", public = dname, target = mangle prefix dname, parent = "" } (ownDataCtorEntries prefix dname (map ctorName ctors)))
       else
         ownTypeEntries all prefix rest name
-    DRecord dname _params _fields _derivings _viaField _lin _sp =>
+    DRecord dname _params _fields _derivings _viaField _lin _ _sp =>
       if dname == name then
         Just
           ((::) ExportEntry { kind = "type", public = dname, target = mangle prefix dname, parent = "" } (append (ownCtorEntries prefix dname [dname]) (ownSelectorEntries prefix all dname)))
@@ -295,7 +295,7 @@ ownTypeEntries all prefix (d :: rest) name =
           ((::) ExportEntry { kind = "type", public = tname, target = mangle prefix tname, parent = "" } (ownCtorEntries prefix tname (map classMethodName methods)))
       else
         ownTypeEntries all prefix rest name
-    DAxiom _ _ _ => ownTypeEntries all prefix rest name
+    DAxiom _ _ _ _ => ownTypeEntries all prefix rest name
     DSig _ _ _ _ => ownTypeEntries all prefix rest name
     DFun _ _ _ _ => ownTypeEntries all prefix rest name
     DInstance _ _ _ _ => ownTypeEntries all prefix rest name
@@ -345,7 +345,7 @@ isRecordDecl : String -> List Decl -> Bool
 isRecordDecl dname [] = False
 isRecordDecl dname (d :: rest) =
   case d of
-    DRecord dn _params _fields _derivings _viaField _lin _sp =>
+    DRecord dn _params _fields _derivings _viaField _lin _ _sp =>
       dn == dname || isRecordDecl dname rest
     _ => isRecordDecl dname rest
 
@@ -399,11 +399,11 @@ ownCtorEntriesNamed : String -> String -> List Decl -> List ExportEntry
 ownCtorEntriesNamed prefix name [] = []
 ownCtorEntriesNamed prefix name (d :: rest) =
   case d of
-    DData dname _params _kind ctors _derivings _viaField _dataKind _style _lin _sp =>
+    DData dname _params _kind ctors _derivings _viaField _dataKind _style _lin _ _sp =>
       append
         (ownDataCtorEntries prefix dname $ map ctorName $ filter (\c => ctorName c == name) ctors)
         (ownCtorEntriesNamed prefix name rest)
-    DRecord dname _params _fields _derivings _viaField _lin _sp =>
+    DRecord dname _params _fields _derivings _viaField _lin _ _sp =>
       if dname == name then
         append (ownCtorEntries prefix dname [dname]) (ownCtorEntriesNamed prefix name rest)
       else
@@ -412,7 +412,7 @@ ownCtorEntriesNamed prefix name (d :: rest) =
       append
         (ownCtorEntries prefix tname $ map classMethodName $ filter (\m => classMethodName m == name) methods)
         (ownCtorEntriesNamed prefix name rest)
-    DAxiom _ _ _ => ownCtorEntriesNamed prefix name rest
+    DAxiom _ _ _ _ => ownCtorEntriesNamed prefix name rest
     DSig _ _ _ _ => ownCtorEntriesNamed prefix name rest
     DFun _ _ _ _ => ownCtorEntriesNamed prefix name rest
     DInstance _ _ _ _ => ownCtorEntriesNamed prefix name rest
@@ -1691,14 +1691,14 @@ definedNamesOf [] = []
 definedNamesOf (d :: rest) = append (definedNamesOfDecl d) (definedNamesOf rest)
 
 definedNamesOfDecl : Decl -> List String
-definedNamesOfDecl (DData dname params kind ctors derivings viaField dataKind style lin sp) =
+definedNamesOfDecl (DData dname params kind ctors derivings viaField dataKind style lin _ sp) =
   [dname]
-definedNamesOfDecl (DRecord dname params fields derivings viaField lin sp) = [dname]
+definedNamesOfDecl (DRecord dname params fields derivings viaField lin _ sp) = [dname]
 definedNamesOfDecl (DClass tname params supers methods sp) = tname :: classMethodNames methods
 definedNamesOfDecl (DInstance ctxE head methods sp) = []
 definedNamesOfDecl (DMetric _ _ _) = []
 definedNamesOfDecl (DSig name ctx ty sp) = [name]
-definedNamesOfDecl (DAxiom name ty sp) = [name]
+definedNamesOfDecl (DAxiom name ty _ sp) = [name]
 definedNamesOfDecl (DFun name pats body sp) = [name]
 
 classMethodNames : List ClassMethod -> List String
@@ -1792,8 +1792,8 @@ declRefTbl pred decls =
     decls
 
 declExtraNames : Decl -> List String
-declExtraNames (DData _ _ _ _ derivings _ _ _ _ _) = derivings
-declExtraNames (DRecord _ _ _ derivings _ _ _) = derivings
+declExtraNames (DData _ _ _ _ derivings _ _ _ _ _ _) = derivings
+declExtraNames (DRecord _ _ _ derivings _ _ _ _) = derivings
 declExtraNames (DMetric name _ _) = [name]
 declExtraNames _ = []
 

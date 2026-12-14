@@ -258,7 +258,7 @@ export dataParamKindTbl : List Decl -> List (String, List Expr)
 dataParamKindTbl [] = []
 dataParamKindTbl (d :: rest) =
   case d of
-    DData name _params kind _ctors _derivings _viaField _dataKind _style _lin _sp =>
+    DData name _params kind _ctors _derivings _viaField _dataKind _style _lin _ _sp =>
       (name, kindDomains kind) :: dataParamKindTbl rest
     _ => dataParamKindTbl rest
 
@@ -402,10 +402,10 @@ definedNames [] = []
 definedNames (d :: rest) =
   case d of
     DFun n _pats _body _sp => n :: definedNames rest
-    DAxiom n _ty _sp => n :: definedNames rest
-    DData _ _ _ _ _ _ _ _ _ _ => definedNames rest
+    DAxiom n _ty _ _sp => n :: definedNames rest
+    DData _ _ _ _ _ _ _ _ _ _ _ => definedNames rest
     DSig _ _ _ _ => definedNames rest
-    DRecord _ _ _ _ _ _ _ => definedNames rest
+    DRecord _ _ _ _ _ _ _ _ => definedNames rest
     DClass _ _ _ _ _ => definedNames rest
     DInstance _ _ _ _ => definedNames rest
     DMetric _ _ _ => definedNames rest
@@ -425,8 +425,8 @@ definedNamesInFile ((d, sp) :: rest) file =
 
 declDefinedName : Decl -> Maybe String
 declDefinedName (DFun n _ _ _) = Just n
-declDefinedName (DAxiom n _ _) = Just n
-declDefinedName (DData n _ _ _ _ _ _ _ _ _) = Just n
-declDefinedName (DRecord n _ _ _ _ _ _) = Just n
+declDefinedName (DAxiom n _ _ _) = Just n
+declDefinedName (DData n _ _ _ _ _ _ _ _ _ _) = Just n
+declDefinedName (DRecord n _ _ _ _ _ _ _) = Just n
 declDefinedName (DClass n _ _ _ _) = Just n
 declDefinedName _ = Nothing

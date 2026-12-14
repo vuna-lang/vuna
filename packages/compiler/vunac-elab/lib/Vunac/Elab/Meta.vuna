@@ -277,7 +277,7 @@ collectSigsInto banned builtinBanned paramKinds seen acc (d :: rest) =
     DSig name ctx ty sp =>
       collectSigOne banned builtinBanned paramKinds seen acc name ctx ty (nodeRefSpan sp) rest
     -- axiom 与签名同一套类型检查/量化；区别只在 `checkAllDefined` 不要求它有体。
-    DAxiom name ty sp =>
+    DAxiom name ty _ sp =>
       collectSigOne banned builtinBanned paramKinds seen acc name [] ty (nodeRefSpan sp) rest
     -- 无签名的 `def`：名字同样不能与 prelude / intrinsic 相撞（匿名入口是裸名；
     -- 模块与包入口已 mangle，不会命中）。
@@ -286,9 +286,9 @@ collectSigsInto banned builtinBanned paramKinds seen acc (d :: rest) =
         tcErr1 (nodeRefSpan sp) (CannotRedefineBuiltin name) name
       else
         collectSigsInto banned builtinBanned paramKinds seen acc rest
-    DData _name _params _kind _ctors _derivings _viaField _dataKind _style _lin _sp =>
+    DData _name _params _kind _ctors _derivings _viaField _dataKind _style _lin _ _sp =>
       collectSigsInto banned builtinBanned paramKinds seen acc rest
-    DRecord _name _params _fields _derivings _viaField _lin _sp =>
+    DRecord _name _params _fields _derivings _viaField _lin _ _sp =>
       collectSigsInto banned builtinBanned paramKinds seen acc rest
     DClass _name _params _supers _methods _sp =>
       collectSigsInto banned builtinBanned paramKinds seen acc rest
@@ -317,12 +317,12 @@ export collectDataDecls : List Decl -> List (Decl, Span) -> List (Decl, Span)
 collectDataDecls [] acc = reverse acc
 collectDataDecls (d :: rest) acc =
   case d of
-    DData _dname _params _kind _ctors _derivings _viaField _dataKind _style _lin sp =>
+    DData _dname _params _kind _ctors _derivings _viaField _dataKind _style _lin _ sp =>
       collectDataDecls rest ((d, nodeRefSpan sp) :: acc)
     -- record 声明直接进 `elabDatas` 精化（不再先降级成 DData）。
-    DRecord _dname _params _fields _derivings _viaField _lin sp =>
+    DRecord _dname _params _fields _derivings _viaField _lin _ sp =>
       collectDataDecls rest ((d, nodeRefSpan sp) :: acc)
-    DAxiom _ _ _ => collectDataDecls rest acc
+    DAxiom _ _ _ _ => collectDataDecls rest acc
     DSig _ _ _ _ => collectDataDecls rest acc
     DFun _ _ _ _ => collectDataDecls rest acc
     DClass _ _ _ _ _ => collectDataDecls rest acc
@@ -334,10 +334,10 @@ export dataNamesOf : List Decl -> List String
 dataNamesOf [] = []
 dataNamesOf (d :: rest) =
   case d of
-    DData dname _params _kind _ctors _derivings _viaField _dataKind _style _lin _sp =>
+    DData dname _params _kind _ctors _derivings _viaField _dataKind _style _lin _ _sp =>
       dname :: dataNamesOf rest
-    DRecord dname _params _fields _derivings _viaField _lin _sp => dname :: dataNamesOf rest
-    DAxiom _ _ _ => dataNamesOf rest
+    DRecord dname _params _fields _derivings _viaField _lin _ _sp => dname :: dataNamesOf rest
+    DAxiom _ _ _ _ => dataNamesOf rest
     DSig _ _ _ _ => dataNamesOf rest
     DFun _ _ _ _ => dataNamesOf rest
     DClass _ _ _ _ _ => dataNamesOf rest

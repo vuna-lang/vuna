@@ -205,13 +205,13 @@ typeOf name (d :: rest) =
 -- `DSig` / `axiom` / `extern` / `fun` 给「名字 : 签名」（`fun` 从签名声明里取类型；没有同名
 -- `DSig` 时只给裸名字），`data` / `record` / `class` 给声明头，实例没有名字可显示，给空串。
 export declSigText : List Decl -> Decl -> String
-declSigText decls (DData name params kind ctors derivings viaField dataKind style lin sp) =
+declSigText decls (DData name params kind ctors derivings viaField dataKind style lin _ sp) =
   "${dataKindWord dataKind} ${name}${paramSuffix params}"
-declSigText decls (DRecord name params fields derivings viaField lin sp) =
+declSigText decls (DRecord name params fields derivings viaField lin _ sp) =
   "record ${name}${paramSuffix params}"
 declSigText decls (DClass name params supers methods sp) =
   "class ${classCtxText supers}${name}${classParamSuffix params}"
-declSigText decls (DAxiom name ty sp) = "${name} : ${renderType ty}"
+declSigText decls (DAxiom name ty _ sp) = "${name} : ${renderType ty}"
 declSigText decls (DSig name ctx ty sp) = "${name} : ${renderTypeInCtx ctx ty}"
 declSigText decls (DFun name pats body sp) =
   case signatureOf name decls of
@@ -233,7 +233,7 @@ symbolsOfDecl sMod decls table d =
     line = declLine d
     col = declCol d
   in case d of
-    DData name params _kind ctors _derivings _viaField dataKind _style _lin _sp =>
+    DData name params _kind ctors _derivings _viaField dataKind _style _lin _ _sp =>
       Sym
         sMod
         name
@@ -243,7 +243,7 @@ symbolsOfDecl sMod decls table d =
         (docForDecl table name)
         line
         col :: ctorSymbols sMod name ctors table
-    DRecord name params fields _derivings _viaField _lin _sp =>
+    DRecord name params fields _derivings _viaField _lin _ _sp =>
       Sym
         sMod
         name
@@ -264,7 +264,7 @@ symbolsOfDecl sMod decls table d =
         line
         col :: methodSymbols sMod name methods table
     DSig _name _ctx _ty _sp => []
-    DAxiom name ty _sp =>
+    DAxiom name ty _ _sp =>
       [
         Sym
           sMod
@@ -370,10 +370,10 @@ refsInDeclsGo sMod (d :: rest) acc = refsInDeclsGo sMod rest (refsInDecl sMod d 
 refsInDecl : String -> Decl -> List Ref -> List Ref
 refsInDecl sMod (DFun name pats body sp) acc = refsInExprGo sMod body acc
 refsInDecl sMod (DSig name ctx ty sp) acc = refsInExprGo sMod ty (refsInExprs sMod ctx acc)
-refsInDecl sMod (DAxiom name ty sp) acc = refsInExprGo sMod ty acc
-refsInDecl sMod (DData name params kind ctors derivings viaField dataKind style lin sp) acc =
+refsInDecl sMod (DAxiom name ty _ sp) acc = refsInExprGo sMod ty acc
+refsInDecl sMod (DData name params kind ctors derivings viaField dataKind style lin _ sp) acc =
   refsInCtors sMod ctors (refsInExprGo sMod kind acc)
-refsInDecl sMod (DRecord name params fields derivings viaField lin sp) acc =
+refsInDecl sMod (DRecord name params fields derivings viaField lin _ sp) acc =
   refsInFieldTypes sMod fields acc
 refsInDecl sMod (DClass name params supers methods sp) acc =
   refsInMethods sMod methods $ refsInExprs sMod supers $ refsInParamKinds sMod params acc

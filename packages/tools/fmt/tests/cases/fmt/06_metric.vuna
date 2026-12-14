@@ -7,3 +7,13 @@ metric Point = sum x y
 data Color = Red | Green
 
 metric Color = opaque
+
+-- metric 子句：贴在类型声明上，排在 `deriving` 之后。
+record Clamp where
+  lo : Int
+  hi : Int
+metric sum lo hi
+
+data Shade = Dark | Light
+deriving (Eq)
+metric struct
