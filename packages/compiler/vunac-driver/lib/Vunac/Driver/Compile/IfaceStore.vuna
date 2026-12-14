@@ -28,16 +28,19 @@ import Vunac.Base.Walk
 import Vunac.Driver.Cache
 import Vunac.Driver.Iface
 import Vunac.Driver.Compile.Scan
+import Vunac.Driver.Compile.UnitMemo
 import Vunac.Frontend.Packages.Pkg
 import Vunac.Frontend.Packages.StateDir
 import Vunac.Loader.ContentAddress
 import Vunac.Loader.ClosureGraph
 import Vunac.Loader.CompilerId
 import Vunac.Loader.Modules
+import Base.Container.MutRef
 import Base.Data.List as List
 import Base.Data.String as String
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
+import Base.Effect.MutOp
 import Base.Effect.CoreApi as EffTypes
 
 -- ---------------------------------------------------------------
@@ -197,8 +200,10 @@ decodeElabUnitOfMod tag m raw =
         Nothing
 
 -- | 按固定路径读一个精化单元；帧头不匹配 / 缺失 / 损坏都当没有。
-export readElabUnitOfModEff : HasEff FsOp r, HasEff EnvOp r => PackageContext -> ClosureMod -> Eff r (Maybe ElabUnit)
-readElabUnitOfModEff ctx m =
+--
+-- 同时返回载荷原始字节数（用于会话 memo 的字节账；没有载荷时为 0）。
+readElabUnitWithSizeEff : HasEff FsOp r, HasEff EnvOp r => PackageContext -> ClosureMod -> Eff r (Maybe ElabUnit, Int)
+readElabUnitWithSizeEff ctx m =
   do
     path <- elabUnitPathEff ctx m
     tag <- currentElabUnitTagEff
@@ -208,10 +213,62 @@ readElabUnitOfModEff ctx m =
           if exists then
             do
               raw <- fsReadFile path
-              pure (decodeElabUnitOfMod tag m raw)
+              pure (
+                  case decodeElabUnitOfMod tag m raw of
+                    Nothing => (Nothing, 0)
+                    Just unit => (Just unit, strLength raw)
+                )
           else
-            pure Nothing
+            pure (Nothing, 0)
       )
+
+export readElabUnitOfModEff : HasEff FsOp r, HasEff EnvOp r => PackageContext -> ClosureMod -> Eff r (Maybe ElabUnit)
+readElabUnitOfModEff ctx m =
+  do
+    pair <- readElabUnitWithSizeEff ctx m
+    pure (firstOf pair)
+
+-- | 会话 memo 命中优先；未命中才付帧头 / 载荷 I/O，成功解码后入表。
+-- `cache.memo.hit/miss` 只统计「省掉 / 付出一次解码」的路径，因此 miss 隐含实际解码。
+export readElabUnitMemoEff : HasEff FsOp r, HasEff EnvOp r, Member MutOp r => MutRef UnitMemo -> PackageContext -> ClosureMod -> Eff r (Maybe ElabUnit)
+readElabUnitMemoEff memo ctx m =
+  do
+    active <- memoActiveEff memo
+    if not active then
+      do
+        pair <- readElabUnitWithSizeEff ctx m
+        pure (firstOf pair)
+    else
+      do
+        let key = memoKeyOf m.cmAddr
+        found <- memoLookupEff memo key
+        case found of
+          Just unit =>
+            do
+              _ <- obsCountEff "vuna.counter.cache.memo.hit" 1
+              pure (Just unit)
+          Nothing =>
+            do
+              pair <- readElabUnitWithSizeEff ctx m
+              case firstOf pair of
+                Nothing => pure Nothing
+                Just unit =>
+                  do
+                    _ <- obsCountEff "vuna.counter.cache.memo.miss" 1
+                    memoInsertEff memo key unit (secondOf pair * memoPayloadFactor)
+                    pure (Just unit)
+
+-- | memo 优先的帧头判定：命中即说明这份输入 + 当前编译器已经解码过。
+export elabUnitHeaderMatchesMemoEff : HasEff FsOp r, HasEff EnvOp r, Member MutOp r => MutRef UnitMemo -> PackageContext -> ClosureMod -> Eff r Bool
+elabUnitHeaderMatchesMemoEff memo ctx m =
+  do
+    active <- memoActiveEff memo
+    if not active then
+      elabUnitHeaderMatchesEff ctx m
+    else
+      do
+        hit <- memoHasEff memo (memoKeyOf m.cmAddr)
+        if hit then pure True else elabUnitHeaderMatchesEff ctx m
 
 -- 逐模块读；缺失项跳过（本包干净模块是纯优化，缺一个不影响其余模块）。
 export readElabUnitListPartialEff : HasEff FsOp r, HasEff EnvOp r => PackageContext -> List ClosureMod -> Eff r (List ElabUnit)
@@ -332,6 +389,95 @@ readElabUnitListInEff ctx mods =
     if ok then readAllElabUnitsEff ctx mods else pure Nothing
 
 -- ---------------------------------------------------------------
+-- memo 变体：读路径与 check 会话共用，公开的无 memo 入口保持不变。
+-- ---------------------------------------------------------------
+-- | 带会话 memo 的整包接口读取（all-or-nothing）。
+export readElabUnitListInMemoEff : HasEff FsOp r, HasEff EnvOp r, Member MutOp r => MutRef UnitMemo -> PackageContext -> List ClosureMod -> Eff r (Maybe (List ElabUnit))
+readElabUnitListInMemoEff memo ctx mods =
+  do
+    ok <- elabUnitHeadersOkMemoEff memo ctx mods
+    if ok then readAllElabUnitsMemoEff memo ctx mods else pure Nothing
+
+-- | 带会话 memo 的帧头判定：表内命中即视为可用。
+elabUnitHeadersOkMemoEff : HasEff FsOp r, HasEff EnvOp r, Member MutOp r => MutRef UnitMemo -> PackageContext -> List ClosureMod -> Eff r Bool
+elabUnitHeadersOkMemoEff memo ctx [] = pure True
+elabUnitHeadersOkMemoEff memo ctx (m :: rest) =
+  if isBuiltinModule m.cmName && not (ctxOwnsBuiltin ctx) then
+    elabUnitHeadersOkMemoEff memo ctx rest
+  else
+    do
+      ok <- elabUnitHeaderMatchesMemoEff memo ctx m
+      if ok then elabUnitHeadersOkMemoEff memo ctx rest else pure False
+
+-- | 带会话 memo 的全量读取；未命中才解码。
+readAllElabUnitsMemoEff : HasEff FsOp r, HasEff EnvOp r, Member MutOp r => MutRef UnitMemo -> PackageContext -> List ClosureMod -> Eff r (Maybe (List ElabUnit))
+readAllElabUnitsMemoEff memo ctx [] = pure (Just [])
+readAllElabUnitsMemoEff memo ctx (m :: rest) =
+  if isBuiltinModule m.cmName && not (ctxOwnsBuiltin ctx) then
+    readAllElabUnitsMemoEff memo ctx rest
+  else
+    do
+      st <- readElabUnitMemoEff memo ctx m
+      case st of
+        Nothing =>
+          do
+            let
+              _ = log! "debug" "iface-miss ${m.cmName} ${m.cmAddr} pkg=${m.cmPkg} src=${m.cmSrc}"
+              _ = obsMark "vuna.tool.iface.miss:${m.cmName}:${m.cmAddr}"
+            in do
+              _ <- obsCountEff "vuna.counter.cache.miss" 1
+              pure Nothing
+        Just x =>
+          do
+            _ <- obsCountEff "vuna.counter.cache.hit" 1
+            xs <- readAllElabUnitsMemoEff memo ctx rest
+            pure (
+                case xs of
+                  Nothing => Nothing
+                  Just ys => Just (x :: ys)
+              )
+
+-- | 带会话 memo 的逐模块部分读取（缺失跳过）。
+export readElabUnitListPartialMemoEff : HasEff FsOp r, HasEff EnvOp r, Member MutOp r => MutRef UnitMemo -> PackageContext -> List ClosureMod -> Eff r (List ElabUnit)
+readElabUnitListPartialMemoEff memo ctx mods =
+  case topoLayers modNameOf modImportsOf mods of
+    ErrC _ => readElabUnitListPartialSeqMemoEff memo ctx mods
+    OkC layers =>
+      do
+        let ordered = concatMap (map modPair) layers
+        hits <- mapEff (\p => readPlannedElabUnitMemo memo ctx (secondOf p)) ordered
+        let
+          hitsN = countElabUnitHits hits
+          missN = length hits - hitsN
+          _ = log! "info" "iface-plan hits=${strFromInt hitsN} miss=${strFromInt missN}"
+        pure (collectPlanned mods hits)
+
+-- | 带会话 memo 的「先判头、再读载荷」。
+readPlannedElabUnitMemo : HasEff FsOp r, HasEff EnvOp r, Member MutOp r => MutRef UnitMemo -> PackageContext -> ClosureMod -> Eff r (String, Maybe ElabUnit)
+readPlannedElabUnitMemo memo ctx m =
+  do
+    ok <- elabUnitHeaderMatchesMemoEff memo ctx m
+    if ok then
+      do
+        st <- readElabUnitMemoEff memo ctx m
+        pure (m.cmName, st)
+    else
+      pure (m.cmName, Nothing)
+
+-- | 带会话 memo 的顺序部分读取（拓扑成环时用）。
+readElabUnitListPartialSeqMemoEff : HasEff FsOp r, HasEff EnvOp r, Member MutOp r => MutRef UnitMemo -> PackageContext -> List ClosureMod -> Eff r (List ElabUnit)
+readElabUnitListPartialSeqMemoEff memo ctx [] = pure []
+readElabUnitListPartialSeqMemoEff memo ctx (m :: rest) =
+  do
+    st <- readElabUnitMemoEff memo ctx m
+    xs <- readElabUnitListPartialSeqMemoEff memo ctx rest
+    pure (
+        case st of
+          Nothing => xs
+          Just x => x :: xs
+      )
+
+-- ---------------------------------------------------------------
 -- 写
 -- ---------------------------------------------------------------
 -- | 写一个模块的状态（同一路径重复写幂等；内容不变返回 0）。
@@ -355,4 +501,31 @@ writeElabUnits ctx mods (st :: rest) =
       do
         bytes <- writeElabUnitOfModEff ctx m st
         n <- writeElabUnits ctx mods rest
+        pure (if bytes > 0 then n + 1 else n)
+
+-- | memo 变体：写前回读走同一张表；写成功后把合并了 defLocs 的单元覆盖入表。
+export writeElabUnitOfModMemoEff : HasEff FsOp r, HasEff EnvOp r, Member MutOp r => MutRef UnitMemo -> PackageContext -> ClosureMod -> ElabUnit -> Eff r Int
+writeElabUnitOfModMemoEff memo ctx m st =
+  do
+    path <- ownElabUnitPathEff ctx m
+    tag <- currentElabUnitTagEff
+    prev <- if length (euDefLocsOf st) > 0 then pure Nothing else readElabUnitMemoEff memo ctx m
+    let
+      st2 = mergeDefLocsFrom prev st
+      payload = encElabUnit st2
+    in do
+      bytes <- obsSpanEff "vuna.cache.write" "vuna.cache" (storeWriteIfChangedEff tag (elabUnitCodecOf m.cmAddr) path payload)
+      memoInsertWriteEff memo (memoKeyOf m.cmAddr) st2 (strLength payload * memoPayloadFactor)
+      pure bytes
+
+-- | 带会话 memo 的批量写回。
+export writeElabUnitsMemoEff : HasEff FsOp r, HasEff EnvOp r, Member MutOp r => MutRef UnitMemo -> PackageContext -> List ClosureMod -> List ElabUnit -> Eff r Int
+writeElabUnitsMemoEff memo ctx _ [] = pure 0
+writeElabUnitsMemoEff memo ctx mods (st :: rest) =
+  case findClosureMod (euNameOf st) mods of
+    Nothing => writeElabUnitsMemoEff memo ctx mods rest
+    Just m =>
+      do
+        bytes <- writeElabUnitOfModMemoEff memo ctx m st
+        n <- writeElabUnitsMemoEff memo ctx mods rest
         pure (if bytes > 0 then n + 1 else n)
