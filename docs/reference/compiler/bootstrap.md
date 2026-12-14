@@ -25,6 +25,27 @@ stage2 文件集 ── 与 stage1 逐字节一致（fixed point）
 - 产品 bundle 的编译器插件就是 `vunac-seed`；库包与插件派生也由同一个 seed 构建，
   保证 `cache-tag` / `build-id` 同源。
 
+## 发布自举链
+
+发布时（`release.yml`）由 `scripts/release/bootstrap.sh` 从当前源码跑三跳，stage3 的二进制
+是这一版的信任锚点：
+
+```text
+seed-native/ ──cc──▶ vunac-seed（stage 0）
+  │ pack --target native --opt 3
+  ▼
+stage1 ──pack──▶ stage2 ──pack──▶ stage3
+                          sha256(stage2) == sha256(stage3)
+                          stage2 的 .s == stage3 的 .s（逐字节）
+```
+
+- 每一跳都用全新的包状态目录；`--opt 3` 是 Vuna IR 的最高优化级别（`--opt` 只影响 IR
+  优化，native 的 `cc` 口径固定在 `build.sh` 里）。
+- 发布资产 `vunac-<version>-x86_64-linux.tar.zst` 是 stage3 的 `bin/vunac`；同一次 pack
+  产出的 `.s` 文件集单独打包（`vunac-<version>-x86_64-linux.s.tar.zst`），**只做审计**，
+  不参与任何构建。
+- `meta.json` 记录 stage0 身份与各跳摘要；发布说明里附同一份摘要（`stage-hashes.txt`）。
+
 ## 种子策略
 
 `seed-native/` 只含编译器入口闭包：

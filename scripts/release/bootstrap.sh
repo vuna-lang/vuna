@@ -1,0 +1,144 @@
+#!/bin/sh
+# 发布自举链：seed → stage1 → stage2 → stage3。
+#
+# 用法: scripts/release/bootstrap.sh OUT
+#
+# 在 `nix develop .#check-compiler` 里跑（需要 `cc`；shellHook 已生成内建 Core 产物）。
+# `VUNA_SEED` 是 stage 0 编译器；每个 stage 使用各自全新的包状态目录，避免缓存影响
+# 文件集比较。`VUNA_BUILD_VERSION`（产物根 `build-version` 的完整版本串）必填。
+#
+# OUT 下生成：
+#   compiler/bin/vunac   stage 3 二进制（发布产物，`--opt 3`）
+#   compiler/meta.json   版本、opt 级别、stage0 身份与各跳摘要
+#   compiler/stage-hashes.txt  同一份摘要的 `key=value` 形式
+#   audit/s/             stage 3 的 .s 文件集（与二进制同一次 pack 产出，只做审计）
+#   work/                s1 / s2 / s3 与各跳包状态（不随发布上传）
+#
+# 硬校验（任一不满足退出 1）：
+#   * sha256(stage2/bin/vunac) == sha256(stage3/bin/vunac)（二进制 fixed point）
+#   * stage2 与 stage3 的 .s 文件集逐字节一致
+#   * stage3 的 .s 集合非空
+set -eu
+
+out=${1:?usage: bootstrap.sh OUT}
+: "${VUNA_SEED:?VUNA_SEED 未设置（请在 nix develop .#check-compiler 里运行）}"
+: "${VUNA_BUILD_VERSION:?VUNA_BUILD_VERSION 未设置（产物根 build-version 的完整版本串）}"
+
+root=$(CDPATH='' cd -- "$(dirname "$0")/../.." && pwd)
+cd "$root"
+
+kind=${VUNA_BUILD_KIND:-local}
+opt=${VUNA_BOOTSTRAP_OPT:-3}
+version=${VUNA_BUILD_VERSION%%+*}
+work="$out/work"
+
+export VUNA_BASE="$root/packages/shared/base"
+export VUNA_ELAB_FULL=1
+export VUNA_IFACE_WRITE=0
+
+say() { printf 'bootstrap: %s\n' "$*" >&2; }
+
+# 单次 pack：$1 编译器，$2 输出目录，$3 包状态目录。
+pack_stage() {
+  rm -rf "$2" "$3"
+  mkdir -p "$3"
+  VUNA_PKG_STATE="$3" "$1" pack --target native --opt "$opt" --out "$2" packages/compiler/vunac
+}
+
+# .s 文件集的稳定清单：内容摘要 + 相对路径（不含 bin/ 与 build/）。
+s_manifest() {
+  (
+    cd "$1"
+    find . -type f -name '*.s' -print | LC_ALL=C sort | while IFS= read -r f; do
+      printf '%s  %s\n' "$(sha256sum <"$f" | cut -d' ' -f1)" "$f"
+    done
+  )
+}
+
+sha_of() { sha256sum "$1" | cut -d' ' -f1; }
+
+rm -rf "$out/compiler" "$out/audit" "$work"
+mkdir -p "$work"
+
+say "stage1 ← $(basename "$VUNA_SEED")（seed-native，opt=$opt）"
+pack_stage "$VUNA_SEED" "$work/s1" "$work/state1"
+
+say "stage2 ← stage1"
+pack_stage "$work/s1/bin/vunac" "$work/s2" "$work/state2"
+
+say "stage3 ← stage2"
+pack_stage "$work/s2/bin/vunac" "$work/s3" "$work/state3"
+
+if [ -z "$(find "$work/s3" -type f -name '*.s' -print -quit)" ]; then
+  say "stage3 没有 .s 文件集"
+  exit 1
+fi
+
+s_manifest "$work/s1" >"$work/s1.manifest"
+s_manifest "$work/s2" >"$work/s2.manifest"
+s_manifest "$work/s3" >"$work/s3.manifest"
+
+h1=$(sha_of "$work/s1/bin/vunac")
+h2=$(sha_of "$work/s2/bin/vunac")
+h3=$(sha_of "$work/s3/bin/vunac")
+m1=$(sha256sum <"$work/s1.manifest" | cut -d' ' -f1)
+m2=$(sha256sum <"$work/s2.manifest" | cut -d' ' -f1)
+m3=$(sha256sum <"$work/s3.manifest" | cut -d' ' -f1)
+s_files=$(find "$work/s3" -type f -name '*.s' | wc -l | tr -d ' ')
+
+# stage1 与 stage2 之差：编译器源码改动时允许不同，只报告数量。
+s12_line=$(diff "$work/s1.manifest" "$work/s2.manifest" 2>/dev/null | grep -c '^[<>]' || true)
+
+if [ "$m2" != "$m3" ]; then
+  say "stage2 与 stage3 的 .s 文件集不一致"
+  diff -u "$work/s2.manifest" "$work/s3.manifest" | head -20 >&2 || true
+  exit 1
+fi
+if [ "$h2" != "$h3" ]; then
+  say "stage2 与 stage3 的二进制不一致：$h2 != $h3"
+  exit 1
+fi
+
+mkdir -p "$out/compiler/bin" "$out/audit/s"
+cp "$work/s3/bin/vunac" "$out/compiler/bin/vunac"
+chmod 0755 "$out/compiler/bin/vunac"
+(
+  cd "$work/s3"
+  find . -type f -name '*.s' -print | while IFS= read -r f; do
+    mkdir -p "$out/audit/s/$(dirname "$f")"
+    cp "$f" "$out/audit/s/$f"
+  done
+)
+
+{
+  printf 'stage0_binary_sha256=%s\n' "$(sha_of "$VUNA_SEED")"
+  printf 'stage1_binary_sha256=%s\n' "$h1"
+  printf 'stage2_binary_sha256=%s\n' "$h2"
+  printf 'stage3_binary_sha256=%s\n' "$h3"
+  printf 'stage1_s_sha256=%s\n' "$m1"
+  printf 'stage2_s_sha256=%s\n' "$m2"
+  printf 'stage3_s_sha256=%s\n' "$m3"
+  printf 's_files=%s\n' "$s_files"
+  printf 'stage1_stage2_s_diff_lines=%s\n' "$s12_line"
+} >"$out/compiler/stage-hashes.txt"
+
+# meta.json：固定字段顺序，方便 diff 与人工核对。
+cat >"$out/compiler/meta.json" <<EOF
+{
+  "version": "$version",
+  "buildVersion": "$VUNA_BUILD_VERSION",
+  "kind": "$kind",
+  "optLevel": $opt,
+  "stage0": "seed-native",
+  "stage0BinarySha256": "$(sha_of "$VUNA_SEED")",
+  "stage1BinarySha256": "$h1",
+  "stage2BinarySha256": "$h2",
+  "stage3BinarySha256": "$h3",
+  "stage2SaSha256": "$m2",
+  "stage3SaSha256": "$m3",
+  "sFiles": $s_files,
+  "fixedPoint": true
+}
+EOF
+
+say "stage2 == stage3（二进制 $h3，.s 集合 $m3，$s_files 个文件）"
