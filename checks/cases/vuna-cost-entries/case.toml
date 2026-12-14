@@ -2,7 +2,7 @@
 name = "vuna-cost-entries"
 cost = "standard"
 tags = ["kind:test", "warm:tools", "pkg:vuna-base", "pkg:vuna-cost"]
-weight = 10
+weight = 7
 requires = ["vuna-cost", "vuna-toolchain", "base"]
 description = "代价表条目：键可解析 / 覆盖与未建模 / 探针可证伪"
 

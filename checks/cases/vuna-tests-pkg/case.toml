@@ -2,7 +2,7 @@
 name = "vuna-tests-pkg"
 cost = "standard"
 tags = ["kind:test", "warm:tools", "always", "only:nightly"]
-weight = 300
+weight = 310
 requires = ["vuna", "vunac", "seed"]
 env = { VUNA_TEST_JOBS = "1" }
 description = "包内模块 case / sidecar 测试（按耗时自动分片）"
