@@ -113,6 +113,8 @@ specProblems spec =
     $ append
       (if executionForms spec == 1 then [] else ["登记项 ${spec.checkName} 必须且只能有 script、package 或 case 之一"])
     $ append
+      (map (\v => "登记项 ${spec.checkName} 的 only 未知：${v}") (filter (\v => not (memName v profileNames)) spec.checkOnly))
+    $ append
       (if hasTrigger spec.checkTriggers then [] else ["登记项 ${spec.checkName} 没有 triggers"])
       (if spec.checkCaseDir /= "" && spec.checkDescription == "" then ["case ${spec.checkCaseDir} 缺少 description"] else [])
 
