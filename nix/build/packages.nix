@@ -836,8 +836,6 @@ let
 
   prewarm-compiler = mkPrewarm "vuna-prewarm-compiler-${version}" prewarmCompilerDeps;
   prewarm-tools = mkPrewarm "vuna-prewarm-tools-${version}" (prewarmCompilerDeps ++ prewarmToolsDeps);
-  # 本地脚本（`pr.sh warm`）用的并集。
-  prewarm = prewarm-tools;
 in
 {
   default = vuna;
@@ -872,7 +870,6 @@ in
     vuna-wasm-browser-smoke
     backend-check
     vuna-native-conformance
-    prewarm
     prewarm-compiler
     prewarm-tools
     ;
