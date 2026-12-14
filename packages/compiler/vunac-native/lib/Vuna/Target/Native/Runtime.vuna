@@ -1042,18 +1042,22 @@ allocFastSetupInstrs =
   [
     IMov (OpReg R9) (OpRip allocSitePtrLabel),
     ITest R9 R9,
-    IJcc "jnz" ".Lrt_alloc_fast_done",
+    IJcc "jnz" ".Lrt_alloc_gate_pin",
     IMov (OpReg R9) (OpRip obsSampleMemLabel),
     ITest R9 R9,
-    IJcc "jnz" ".Lrt_alloc_fast_done",
+    IJcc "jnz" ".Lrt_alloc_gate_pin",
     IMov (OpReg R9) (OpRip nativeThreadCountLabel),
     ITest R9 R9,
     IJcc "jnz" ".Lrt_alloc_fast_done",
     IMov (OpReg R9) (OpRip gcStressLabel),
     ITest R9 R9,
-    IJcc "jnz" ".Lrt_alloc_fast_done",
+    IJcc "jnz" ".Lrt_alloc_gate_pin",
     IMov (OpReg R9) (OpImm 1),
     IMov (OpRip allocFastLabel) (OpReg R9),
+    IJmp ".Lrt_alloc_fast_done",
+    ILabel ".Lrt_alloc_gate_pin",
+    IMov (OpReg R9) (OpImm 2),
+    IMov (OpRip nativeAllocGateLabel) (OpReg R9),
     ILabel ".Lrt_alloc_fast_done"
   ]
 
@@ -1087,8 +1091,9 @@ allocClassInstrs tag =
 -- `seg->[16]` 之内），所以 `gc_try` 拒绝它们、`gc_sweep` 跳过它们而不重新入链；弹出时
 -- 写回 `[hdr] = 大小` 清标志，与全局空闲链弹出同形。
 --
--- 快路径每次分配都检查 `rt_gc_requested`：置位就落回慢路径，`heap_lock_acquire` 在
--- `block_begin` 里发布 `saved_rsp` + `state = 1`，STW 的轮询因此一定能等到这条线程。
+-- 快路径每次分配都检查 `rt_alloc_gate`：非 0 就落回慢路径（`heap_lock_acquire` 在
+-- `block_begin` 里发布 `saved_rsp` + `state = 1`，STW 的轮询因此一定能等到这条线程）。
+-- 门同时覆盖「分配必须走完整路径」的模式：GC 压力测试、归因构建、内存采样。
 --
 -- | 新线程 TCB 的缓存区清零（`rdx` = TCB、`rcx` = 0）：线程栈可能来自 `dead_stack`
 --   复用，上一任租户的缓存链头就留在同一块内存里。
