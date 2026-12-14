@@ -118,7 +118,13 @@ case_channel_alias =
 export case_sequence_strict : Test.Case.TestFn
 case_sequence_strict =
   check
-    (expectEq "sequence-strict" "ok|1|1" "${gateText "0.2.0"}|${countErrors (Gate.checkSequence (v "0.2.0-alpha.1") released)}|${countErrors (Gate.checkSequence (v "0.1.2-beta.1") released)}")
+    (expectEq "sequence-strict" "ok|1|1" "${gateText "0.2.0"}|${countErrors (Gate.checkSequence False (v "0.2.0-alpha.1") released)}|${countErrors (Gate.checkSequence False (v "0.1.2-beta.1") released)}")
+
+-- | @name release/sequence-allow-published
+export case_sequence_allow_published : Test.Case.TestFn
+case_sequence_allow_published =
+  check
+    (expectEq "sequence-allow-published" "0|1|1" "${countErrors (Gate.checkSequence True (v "0.2.0-alpha.1") released)}|${countErrors (Gate.checkSequence False (v "0.2.0-alpha.1") released)}|${countErrors (Gate.checkSequence True (v "0.1.2-beta.1") released)}")
 
 -- | 内部：已发布集合（含一个更高的 alpha）。
 released : List Semver.Version
@@ -126,7 +132,7 @@ released = [v "0.1.0", v "0.1.1", v "0.2.0-alpha.1"]
 
 gateText : String -> String
 gateText release =
-  case Gate.checkSequence (v release) released of
+  case Gate.checkSequence False (v release) released of
     [] => "ok"
     errors => errorText errors
 
@@ -139,11 +145,11 @@ case_todo_skip_version =
   check
     (expectContains "todo-skip-version" "0.1.2-alpha.13 <= 0.1.2-beta.1" (errorText (todoErrors "0.1.2-beta.1" "## 0.1.2-alpha.13\n\n- [ ] (#812) 用新语法重写入口\n")))
 
--- | @name release/todo-unscheduled-ignored
-export case_todo_unscheduled_ignored : Test.Case.TestFn
-case_todo_unscheduled_ignored =
+-- | @name release/todo-heading-must-be-version
+export case_todo_heading_must_be_version : Test.Case.TestFn
+case_todo_heading_must_be_version =
   check
-    (expectEq "todo-unscheduled-ignored" "0" (countErrors (todoErrors "0.1.2-beta.1" "## 未排期\n\n- [ ] 以后再说\n")))
+    (expectContains "todo-heading-must-be-version" "标题必须是合法版本" (errorText (todoErrors "0.1.2-beta.1" "## 未排期\n\n- [ ] 以后再说\n")))
 
 -- | @name release/todo-done-not-removed
 export case_todo_done_not_removed : Test.Case.TestFn
