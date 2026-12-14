@@ -7,6 +7,14 @@ let
   srcRoot = self.outPath;
   inherit (nixpkgs) lib;
 
+  # 版本号与构建类别（`VERSION` 是唯一真源）。release / nightly 由 CI 用
+  # `VUNA_BUILD_KIND` / `VUNA_BUILD_DATE` 注入（`nix build --impure`）。
+  buildInfo = import ./version.nix {
+    inherit lib srcRoot;
+    lastModified = self.lastModified or 0;
+    dirty = self ? dirtyRev;
+  };
+
   # 每个系统一份完整输出；再按 flake 的输出类型转置。
   perSystem =
     system:
@@ -15,10 +23,9 @@ let
       wasmTools = common.wasmTools pkgs;
       e2eTools = common.e2eTools pkgs;
       packages = import ./packages.nix {
-        inherit pkgs srcRoot;
+        inherit pkgs srcRoot buildInfo;
         shellTools = common.shellTools pkgs;
         e2eTools = common.e2eTools pkgs;
-        inherit (common) version;
       };
       # 自动化工具面：CLI + 插件目录，用 VUNA_EXEC_PATH 组合；不依赖产品捆绑包 `vuna`。
       # 编译器用 seed 二进制（与库包 store、插件 identity 文件同源），理由见

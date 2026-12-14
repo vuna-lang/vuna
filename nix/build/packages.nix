@@ -11,13 +11,14 @@
   pkgs,
   shellTools,
   e2eTools,
-  version,
+  buildInfo,
   # flake 的 git 源（`self.outPath`）：源输入统一从这里取，未跟踪 / 被 .gitignore
   # 忽略的文件（`.vuna`、`.output`、`*.stamp`、`.git`）不进派生。
   srcRoot,
 }:
 let
   inherit (pkgs) lib;
+  inherit (buildInfo) version;
 
   # 包依赖闭包由 vuna.toml 派生（`nix/build/graph.nix`）。
   graph = import ./graph.nix { };
@@ -224,9 +225,22 @@ let
           --surface-out "$out/CoreSurface.vuna"
       '';
 
+  # 构建期生成的版本模块（`VERSION` + build kind / 日期 / 源摘要）。
+  # 会编译 vuna 源码的派生都通过 `installBuiltinArtifacts` 把它装进被拷贝的包源码树，
+  # 覆盖仓库里提交的占位模块。
+  vuna-version-module = pkgs.runCommand "vuna-version-module" { } ''
+    mkdir -p "$out"
+    cp ${pkgs.writeText "Version.vuna" buildInfo.module} "$out/Version.vuna"
+  '';
+
   # 把生成的内建产物装回被拷贝的包源码树：编译 `vunac-driver` 的派生要 CoreState，
-  # 编译 / 消费 `vuna-toolkit-core` 的派生要表面投影。
+  # 编译 / 消费 `vuna-toolkit-core` 的派生要表面投影；所有编译 vuna 源码的派生都要版本模块。
   installBuiltinArtifacts = ''
+    if [ -d packages/shared/compiler-base ]; then
+      mkdir -p packages/shared/compiler-base/lib/Vunac/Base
+      cp ${vuna-version-module}/Version.vuna packages/shared/compiler-base/lib/Vunac/Base/Version.vuna
+      chmod u+w packages/shared/compiler-base/lib/Vunac/Base/Version.vuna
+    fi
     if [ -d packages/compiler/vunac-driver ]; then
       mkdir -p packages/compiler/vunac-driver/lib/Vunac/Builtin
       cp ${vuna-core-state}/CoreState.vuna packages/compiler/vunac-driver/lib/Vunac/Builtin/CoreState.vuna
@@ -842,6 +856,7 @@ in
     vuna-dev
     vuna-builtin-artifact
     vuna-core-state
+    vuna-version-module
     vuna-native-ir
     vuna-target-wasm
     vunac-seed

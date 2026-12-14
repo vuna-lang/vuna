@@ -120,6 +120,10 @@ vuna version | -V | --version
 vuna help [<command>...]
 ```
 
+`version` 输出构建期写入的完整版本号：release 是 `<VERSION>+h<源摘要>`，nightly / local 额外带
+`.nightly.<北京日期>` / `.local.<北京日期>[.dirty]`。`<VERSION>` 来自仓库根 `VERSION`
+（唯一真源），`h…` 是源树内容摘要而不是 commit hash。
+
 `vuna check` 的检查面：`--lib`（默认，库面）、`--app`（`app/Main.vuna` 入口）、`--tests`
 （`tests/` 用例，测试上下文）、`--all`（三者全开）；多个 flag 可叠加，例如
 `--lib --app` 只查库面 + 入口。没有 `[export]` 也没有 `lib/` 的纯入口包在未给 scope flag

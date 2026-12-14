@@ -1,4 +1,4 @@
-# 构建图公共部分：支持的系统、按系统取 pkgs、工具集与版本号。
+# 构建图公共部分：支持的系统、按系统取 pkgs 与工具集。
 # 这里只放纯函数/常量，不放任何派生（packages/checks/devShells 各自负责）。
 { nixpkgs }:
 let
@@ -72,7 +72,4 @@ in
   forAllSystems = lib.genAttrs systems;
 
   pkgsFor = system: nixpkgs.legacyPackages.${system};
-
-  # 版本号：包名与 meta 使用；版本不从 vuna.toml 读（包图解析见 nix/build/graph.nix）。
-  version = "0.1.0";
 }
