@@ -23,6 +23,7 @@ import Vunac.Frontend.Packages.Pkg
 import Vunac.Frontend.Parser
 import Vunac.Base.Walk
 import Vunac.Driver.Compile
+import Vunac.Driver.Compile.UnitMemo
 import Vunac.Driver.Compile.BuildMeta
 import Vunac.Driver.Target
 import Vunac.Driver.NativeBuild
@@ -35,6 +36,8 @@ import Vunac.Base.Diagnostic.Render
 import Vunac.Frontend.Manifest
 import Vunac.Driver.CheckPolicy
 import Base.Data.Nat as Nat
+import Base.Container.MutRef
+import Base.Effect.MutOp
 import Base.Data.List as List
 import Base.Data.String as String
 import Base.Effect.Clock as EffClock
@@ -1503,10 +1506,10 @@ finishPackageWarnings pkg ws o =
 checkFixPasses : Int
 checkFixPasses = 8
 
-checkPackageWithFixes : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => Package -> Bool -> CheckScopes -> CliOpts -> Int -> Eff r (Int, CliOpts)
-checkPackageWithFixes pkg wantWarnings scopes o passes =
+checkPackageWithFixes : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r, Member MutOp r => MutRef UnitMemo -> Package -> Bool -> CheckScopes -> CliOpts -> Int -> Eff r (Int, CliOpts)
+checkPackageWithFixes memo pkg wantWarnings scopes o passes =
   do
-    r <- checkPackage o.optRelease (wantWarnings || o.optFix) scopes pkg
+    r <- checkPackageInMemo memo o.optRelease (wantWarnings || o.optFix) scopes pkg
     case r of
       ErrC e => checkPackageErr pkg e o
       OkC ws0 =>
@@ -1527,7 +1530,7 @@ checkPackageWithFixes pkg wantWarnings scopes o passes =
                   fixed <- applyFixableWarnings ws
                   case fixed of
                     ErrC e => printDiag o e
-                    OkC (count, _) => if count == 0 then finishPackageWarnings pkg ws o else checkPackageWithFixes pkg wantWarnings scopes o (passes - 1)
+                    OkC (count, _) => if count == 0 then finishPackageWarnings pkg ws o else checkPackageWithFixes memo pkg wantWarnings scopes o (passes - 1)
 
 -- ---------------------------------------------------------------
 -- check --tests
@@ -1654,16 +1657,23 @@ effectiveCheckScopes pkg o =
 checkPackageCode : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => Package -> Bool -> CliOpts -> Eff r (Int, CliOpts)
 checkPackageCode pkg wantWarnings o =
   do
+    memo0 <- unitMemoFromEnvEff
+    MutRef.withMutRef memo0 (\memo => checkPackageCodeInMemo memo pkg wantWarnings o)
+
+-- | 一次 `checkPackageCode` 是一个 memo 会话：`--fix` 各轮、依赖递归与 tests 共用同一张表。
+checkPackageCodeInMemo : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r, Member MutOp r => MutRef UnitMemo -> Package -> Bool -> CliOpts -> Eff r (Int, CliOpts)
+checkPackageCodeInMemo memo pkg wantWarnings o =
+  do
     scopes <- effectiveCheckScopes pkg o
     _ <-
       if o.optExplain && not (isMachineFormat o.optDiagFormat) then printExplainEff pkg else pure 0
     baseR <-
       if checkScopesAnyPackage scopes then
         if o.optFix then
-          checkPackageWithFixes pkg wantWarnings scopes o checkFixPasses
+          checkPackageWithFixes memo pkg wantWarnings scopes o checkFixPasses
         else
           do
-            r <- checkPackage o.optRelease wantWarnings scopes pkg
+            r <- checkPackageInMemo memo o.optRelease wantWarnings scopes pkg
             case r of
               ErrC e => checkPackageErr pkg e o
               OkC ws0 =>
@@ -1677,12 +1687,15 @@ checkPackageCode pkg wantWarnings o =
                     OkC ws1 => finishPackageWarnings pkg (filter (ownedByPackage pkg) (dedupeWarnings ws1)) o
       else
         pure (0, o)
-    if not scopes.csTests then
-      pure baseR
-    else
-      do
-        testR <- checkPackageTests pkg (secondOf baseR)
-        pure (if firstOf testR > firstOf baseR then firstOf testR else firstOf baseR, secondOf testR)
+    r <-
+      if not scopes.csTests then
+        pure baseR
+      else
+        do
+          testR <- checkPackageTests pkg (secondOf baseR)
+          pure (if firstOf testR > firstOf baseR then firstOf testR else firstOf baseR, secondOf testR)
+    memoFinishEff memo
+    pure r
 
 countFailures : Int -> List Int -> Int
 countFailures acc [] = acc
