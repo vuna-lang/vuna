@@ -113,13 +113,19 @@ case_canonical_ast_tags_enc_EFloat =
 export case_canonical_ast_tags_enc_DData : Test.Case.TestFn
 case_canonical_ast_tags_enc_DData =
   Test.Env.check
-    (Test.Expect.expectTrue "enc-DData" (encD (DData "T" [] (EVar "Type" sp) [] [] False DataPlain DataFull False sp) == "#0;s1:T[0:#0;s4:Type[0:[0:b0#0;#0;b0") "")
+    (Test.Expect.expectTrue "enc-DData" (encD (DData "T" [] (EVar "Type" sp) [] [] False DataPlain DataFull False Nothing sp) == "#0;s1:T[0:#0;s4:Type[0:[0:b0#0;#0;b00") "")
+
+-- | @name canonical-ast-tags/enc-DData-metric
+export case_canonical_ast_tags_enc_DData_metric : Test.Case.TestFn
+case_canonical_ast_tags_enc_DData_metric =
+  Test.Env.check
+    (Test.Expect.expectTrue "enc-DData-metric" (encD (DData "T" [] (EVar "Type" sp) [] [] False DataPlain DataFull False (Just (MetricField "f")) sp) == "#0;s1:T[0:#0;s4:Type[0:[0:b0#0;#0;b01#1;s1:f") "")
 
 -- | @name canonical-ast-tags/enc-DAxiom
 export case_canonical_ast_tags_enc_DAxiom : Test.Case.TestFn
 case_canonical_ast_tags_enc_DAxiom =
   Test.Env.check
-    (Test.Expect.expectTrue "enc-DAxiom" (encD (DAxiom "T" (EVar "Type" sp) sp) == "#1;s1:T#0;s4:Type") "")
+    (Test.Expect.expectTrue "enc-DAxiom" (encD (DAxiom "T" (EVar "Type" sp) Nothing sp) == "#1;s1:T#0;s4:Type0") "")
 
 -- | @name canonical-ast-tags/enc-DSig
 export case_canonical_ast_tags_enc_DSig : Test.Case.TestFn
@@ -137,7 +143,7 @@ case_canonical_ast_tags_enc_DFun =
 export case_canonical_ast_tags_enc_DRecord : Test.Case.TestFn
 case_canonical_ast_tags_enc_DRecord =
   Test.Env.check
-    (Test.Expect.expectTrue "enc-DRecord" (encD (DRecord "R" [] [] [] False False sp) == "#5;s1:R[0:[0:[0:b0b0") "")
+    (Test.Expect.expectTrue "enc-DRecord" (encD (DRecord "R" [] [] [] False False Nothing sp) == "#5;s1:R[0:[0:[0:b0b00") "")
 
 -- | @name canonical-ast-tags/enc-DClass
 export case_canonical_ast_tags_enc_DClass : Test.Case.TestFn
@@ -240,12 +246,19 @@ case_canonical_ast_tags_rt_EFloat =
 export case_canonical_ast_tags_rt_DData : Test.Case.TestFn
 case_canonical_ast_tags_rt_DData =
   Test.Env.check
-    (Test.Expect.expectTrue "rt-DData" (rtDecl (DData "T" [] (EVar "Type" sp) [] [] False DataPlain DataFull False sp)) "")
+    (Test.Expect.expectTrue "rt-DData" (rtDecl (DData "T" [] (EVar "Type" sp) [] [] False DataPlain DataFull False Nothing sp)) "")
+
+-- | @name canonical-ast-tags/rt-DData-metric
+export case_canonical_ast_tags_rt_DData_metric : Test.Case.TestFn
+case_canonical_ast_tags_rt_DData_metric =
+  Test.Env.check
+    (Test.Expect.expectTrue "rt-DData-metric" (rtDecl (DData "T" [] (EVar "Type" sp) [] [] False DataPlain DataFull False (Just (MetricSum ["a", "b"])) sp)) "")
 
 -- | @name canonical-ast-tags/rt-DAxiom
 export case_canonical_ast_tags_rt_DAxiom : Test.Case.TestFn
 case_canonical_ast_tags_rt_DAxiom =
-  Test.Env.check (Test.Expect.expectTrue "rt-DAxiom" (rtDecl (DAxiom "T" (EVar "Type" sp) sp)) "")
+  Test.Env.check
+    (Test.Expect.expectTrue "rt-DAxiom" (rtDecl (DAxiom "T" (EVar "Type" sp) Nothing sp)) "")
 
 -- | @name canonical-ast-tags/rt-DSig
 export case_canonical_ast_tags_rt_DSig : Test.Case.TestFn
@@ -261,7 +274,7 @@ case_canonical_ast_tags_rt_DFun =
 export case_canonical_ast_tags_rt_DRecord : Test.Case.TestFn
 case_canonical_ast_tags_rt_DRecord =
   Test.Env.check
-    (Test.Expect.expectTrue "rt-DRecord" (rtDecl (DRecord "R" [] [] [] False False sp)) "")
+    (Test.Expect.expectTrue "rt-DRecord" (rtDecl (DRecord "R" [] [] [] False False Nothing sp)) "")
 
 -- | @name canonical-ast-tags/rt-DClass
 export case_canonical_ast_tags_rt_DClass : Test.Case.TestFn

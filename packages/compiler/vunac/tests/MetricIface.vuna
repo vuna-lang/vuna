@@ -88,9 +88,18 @@ anyIsTreeMapCount (decl :: rest) = if isTreeMapCount decl then True else anyIsTr
 
 -- | 精化后的目标名带模块限定（`Base.Container.TreeMap.TreeMap`），两种形态都接受。
 isTreeMapCount : Decl -> Bool
-isTreeMapCount (DMetric name (MetricField field) _) =
-  (name == "TreeMap" || endsWith ".TreeMap" name) && field == "treeMapCount"
-isTreeMapCount _ = False
+isTreeMapCount decl =
+  case declMetric decl of
+    Just (MetricField field) =>
+      if field == "treeMapCount" then metricTargetIsTreeMap decl else False
+    _ => False
+
+-- | 度量的宿主是 `TreeMap`（短名或带模块限定的后缀）。
+metricTargetIsTreeMap : Decl -> Bool
+metricTargetIsTreeMap (DMetric name _ _) = endsWith "TreeMap" name
+metricTargetIsTreeMap (DData name _ _ _ _ _ _ _ _ _ _) = endsWith "TreeMap" name
+metricTargetIsTreeMap (DRecord name _ _ _ _ _ _ _) = endsWith "TreeMap" name
+metricTargetIsTreeMap _ = False
 
 -- | 失败时的可读原因。
 missingText : List ElabUnit -> String

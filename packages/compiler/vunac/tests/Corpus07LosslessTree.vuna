@@ -186,8 +186,8 @@ fixityRefOf d = d.fixityRef
 
 -- | 成员（构造子 / 字段 / class 方法）的 id 在树里各自指回同 kind 的节点。
 declMembersOk : HashMap Int CstNode -> Decl -> Bool
-declMembersOk index (DData _ _ _ ctors _ _ _ _ _ _) = refsOk index "ctor" (map ctorRefOf ctors)
-declMembersOk index (DRecord _ _ fields _ _ _ _) = refsOk index "field" (map fieldRefOf fields)
+declMembersOk index (DData _ _ _ ctors _ _ _ _ _ _ _) = refsOk index "ctor" (map ctorRefOf ctors)
+declMembersOk index (DRecord _ _ fields _ _ _ _ _) = refsOk index "field" (map fieldRefOf fields)
 declMembersOk index (DClass _ _ _ methods _) = refsOk index "method" (map classMethodRefOf methods)
 declMembersOk index _ = True
 
@@ -319,11 +319,11 @@ declExprSites fuel d =
     []
   else
     case d of
-      DData _ _ kind ctors _ _ _ _ _ _ => append (exprSitesAt (fuel - 1) kind) (concatMap (ctorTypeSites (fuel - 1)) ctors)
-      DAxiom _ ty _ => exprSitesAt (fuel - 1) ty
+      DData _ _ kind ctors _ _ _ _ _ _ _ => append (exprSitesAt (fuel - 1) kind) (concatMap (ctorTypeSites (fuel - 1)) ctors)
+      DAxiom _ ty _ _ => exprSitesAt (fuel - 1) ty
       DSig _ ctx ty _ => append (concatMap (exprSitesAt (fuel - 1)) ctx) (exprSitesAt (fuel - 1) ty)
       DFun _ pats body _ => exprSitesAt (fuel - 1) body
-      DRecord _ _ fields _ _ _ _ => concatMap (fieldTypeSites (fuel - 1)) fields
+      DRecord _ _ fields _ _ _ _ _ => concatMap (fieldTypeSites (fuel - 1)) fields
       DClass _ params supers methods _ => append (concatMap (classParamSites (fuel - 1)) params) (append (concatMap (exprSitesAt (fuel - 1)) supers) (concatMap (methodTypeSites (fuel - 1)) methods))
       DInstance ctx head methods _ => append (concatMap (exprSitesAt (fuel - 1)) ctx) (append (exprSitesAt (fuel - 1) head) (concatMap (declExprSites (fuel - 1)) methods))
       DMetric _ _ _ => []

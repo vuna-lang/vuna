@@ -28,6 +28,14 @@ case_metric_errors_codes =
       "metric-misplaced"
       "TC_MetricMisplaced"
       "class C a where\n  m : a\n\nmetric C = struct\n"
+    checkCode
+      "metric-clause-bad-field"
+      "TC_MetricBadField"
+      "record P where\n  x : Int\nmetric field y\n"
+    checkCode
+      "metric-clause-duplicate"
+      "TC_MetricDuplicate"
+      "record P where\n  x : Int\nmetric field x\nmetric P = struct\n"
 
 checkCode : String -> String -> String -> Eff [TestActionOp, TestEnv] Unit
 checkCode label want source =

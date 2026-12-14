@@ -59,7 +59,7 @@ selectorRecords : List Decl -> List SelectorRecord
 selectorRecords [] = []
 selectorRecords (d :: rest) =
   case d of
-    DRecord name params fields derivings _viaField lin ref =>
+    DRecord name params fields derivings _viaField lin _ ref =>
       (::)
         (SelectorRecord name params fields (memName selectorDerivingName derivings) lin ref)
         (selectorRecords rest)
@@ -70,7 +70,7 @@ checkDataSelectors : List Decl -> Check Int
 checkDataSelectors [] = OkC 0
 checkDataSelectors (d :: rest) =
   case d of
-    DData name _params _kind _ctors derivings _viaField _dataKind _style _lin ref =>
+    DData name _params _kind _ctors derivings _viaField _dataKind _style _lin _ ref =>
       if memName selectorDerivingName derivings then
         rnAt1 (nodeRefSpan ref) (SelectorNotRecord name) name
       else
@@ -85,10 +85,10 @@ topLevelNames (d :: rest) = append (declTopNames d) (topLevelNames rest)
 declTopNames : Decl -> List String
 declTopNames (DSig name ctx ty ref) = [name]
 declTopNames (DFun name pats body ref) = [name]
-declTopNames (DAxiom name ty ref) = [name]
+declTopNames (DAxiom name ty _ ref) = [name]
 declTopNames (DClass name params supers methods ref) = name :: classMethodNames methods
-declTopNames (DRecord name params fields derivings viaField lin ref) = [name]
-declTopNames (DData name params kind ctors derivings viaField dataKind style lin ref) =
+declTopNames (DRecord name params fields derivings viaField lin _ ref) = [name]
+declTopNames (DData name params kind ctors derivings viaField dataKind style lin _ ref) =
   name :: ctorNames ctors
 declTopNames (DInstance ctx head methods ref) = []
 declTopNames (DMetric name kind ref) = []

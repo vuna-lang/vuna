@@ -272,6 +272,7 @@ macroFreeDecls =
       ["Eq"]
       False
       False
+      Nothing
       (nodeRefFor 71 sampleSpan)
   ]
 
@@ -365,16 +366,16 @@ declFootprint d =
 declHead : Decl -> List String
 declHead d =
   case d of
-    DData name _ _ ctors derivings viaField dataKind style lin _ =>
+    DData name _ _ ctors derivings viaField dataKind style lin _ _ =>
       [
         "data|${name}|${namesOf ctorNameOf ctors}|${join "," derivings}|${viaField}|${dataKindWord dataKind}|${styleText style}|${lin}"
       ]
-    DRecord name _ fields derivings viaField lin _ =>
+    DRecord name _ fields derivings viaField lin _ _ =>
       ["record|${name}|${namesOf fieldNameOf fields}|${join "," derivings}|${viaField}|${lin}"]
     DClass name _ _ methods _ => ["class|${name}|${namesOf methodNameOf methods}"]
     DSig name _ _ _ => ["sig|${name}"]
     DFun name _ _ _ => ["fun|${name}"]
-    DAxiom name _ _ => ["axiom|${name}"]
+    DAxiom name _ _ _ => ["axiom|${name}"]
     DInstance _ _ _ _ => ["instance"]
     -- 上面八种就是 `Decl` 的全部形态；新增声明先让 `AstWalk.mapDeclWith` 编译失败。
     -- vuna-check: disable-next-line UN_CatchAllHidesCtor

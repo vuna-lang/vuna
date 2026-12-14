@@ -119,11 +119,11 @@ declValueNames d =
     DFun name _pats _body _sp => [name]
     DSig name _ctx _ty _sp => [name]
     -- axiom 是无体的值命名空间条目（类型层使用；运行时使用由 Elab/Codegen 拒绝）。
-    DAxiom name _ty _sp => [name]
+    DAxiom name _ty _ _sp => [name]
     DInstance _ctxE _head _methods _sp => []
     -- data / record / class 只登记在类型与构造子命名空间，不进值表。
-    DData _ _ _ _ _ _ _ _ _ _ => []
-    DRecord _ _ _ _ _ _ _ => []
+    DData _ _ _ _ _ _ _ _ _ _ _ => []
+    DRecord _ _ _ _ _ _ _ _ => []
     DClass _ _ _ _ _ => []
     DMetric _ _ _ => []
 
@@ -140,11 +140,11 @@ ctorCandsOf : List Decl -> List (String, String)
 ctorCandsOf [] = []
 ctorCandsOf (d :: rest) =
   case d of
-    DData dname _params _kind ctors _derivings _viaField _dataKind _style _lin _sp =>
+    DData dname _params _kind ctors _derivings _viaField _dataKind _style _lin _ _sp =>
       append (map (\c => (ctorName c, "${dname}.${ctorName c}")) ctors) (ctorCandsOf rest)
-    DRecord dname _params _fields _derivings _viaField _lin _sp =>
+    DRecord dname _params _fields _derivings _viaField _lin _ _sp =>
       (dname, dname) :: ctorCandsOf rest
-    DAxiom _ _ _ => ctorCandsOf rest
+    DAxiom _ _ _ _ => ctorCandsOf rest
     DSig _ _ _ _ => ctorCandsOf rest
     DFun _ _ _ _ => ctorCandsOf rest
     DClass _ _ _ _ _ => ctorCandsOf rest
@@ -380,17 +380,17 @@ ctorTargetInDecls : String -> String -> String -> List Decl -> Maybe String
 ctorTargetInDecls mname famTarget base [] = Nothing
 ctorTargetInDecls mname famTarget base (d :: rest) =
   case d of
-    DData dname _params _kind ctors _derivings _viaField _dataKind _style _lin _sp =>
+    DData dname _params _kind ctors _derivings _viaField _dataKind _style _lin _ _sp =>
       if mangle mname dname == famTarget then
         if anyCtorNamed base ctors then Just (ctorCanonical mname dname base) else Nothing
       else
         ctorTargetInDecls mname famTarget base rest
-    DRecord dname _params _fields _derivings _viaField _lin _sp =>
+    DRecord dname _params _fields _derivings _viaField _lin _ _sp =>
       if mangle mname dname == famTarget && dname == base then
         Just (mangle mname dname)
       else
         ctorTargetInDecls mname famTarget base rest
-    DAxiom _ _ _ => ctorTargetInDecls mname famTarget base rest
+    DAxiom _ _ _ _ => ctorTargetInDecls mname famTarget base rest
     DSig _ _ _ _ => ctorTargetInDecls mname famTarget base rest
     DFun _ _ _ _ => ctorTargetInDecls mname famTarget base rest
     DClass _ _ _ _ _ => ctorTargetInDecls mname famTarget base rest
@@ -1560,14 +1560,14 @@ resolveCtorSpec modules label prefix ns imports dname (Ctor ctor ty arity r) =
 resolveDecl : List Module -> String -> String -> Namespaces -> List Import -> Decl -> Check Decl
 resolveDecl modules label prefix ns imports d =
   case d of
-    DData dname params kind ctors derivings viaField dataKind style lin sp =>
+    DData dname params kind ctors derivings viaField dataKind style lin mkind sp =>
       Vunac.Base.Check.bind
         (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTypeTopName label prefix dname))
-        (\dn => Vunac.Base.Check.bind (resolveTypeExpr resolveFuelBound modules label prefix ns imports kind) (\kind2 => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (resolveCtorSpec modules label prefix ns imports dname) ctors) (\ctors2 => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (resolveDataDeriving modules label prefix ns imports dname) derivings) (\ds2 => OkC (DData dn params kind2 ctors2 ds2 viaField dataKind style lin sp)))))
-    DRecord dname params fields derivings viaField lin sp =>
+        (\dn => Vunac.Base.Check.bind (resolveTypeExpr resolveFuelBound modules label prefix ns imports kind) (\kind2 => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (resolveCtorSpec modules label prefix ns imports dname) ctors) (\ctors2 => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (resolveDataDeriving modules label prefix ns imports dname) derivings) (\ds2 => OkC (DData dn params kind2 ctors2 ds2 viaField dataKind style lin mkind sp)))))
+    DRecord dname params fields derivings viaField lin mkind sp =>
       Vunac.Base.Check.bind
         (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTypeTopName label prefix dname))
-        (\dn => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (resolveRecordField modules label prefix ns imports) fields) (\fields2 => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (resolveRecordDeriving modules label prefix ns imports) derivings) (\ds2 => OkC (DRecord dn params fields2 ds2 viaField lin sp))))
+        (\dn => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (resolveRecordField modules label prefix ns imports) fields) (\fields2 => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (resolveRecordDeriving modules label prefix ns imports) derivings) (\ds2 => OkC (DRecord dn params fields2 ds2 viaField lin mkind sp))))
     DClass tname params supers methods sp =>
       let
         bound = map classParamName params
@@ -1587,10 +1587,10 @@ resolveDecl modules label prefix ns imports d =
         (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName ns label prefix name))
         (\n => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (\cx => resolveConstraintExpr modules label prefix ns imports cx) ctx) (\ctx2 => Vunac.Base.Check.bind (resolveTypeExpr resolveFuelBound modules label prefix ns imports ty) (\ty2 => OkC (DSig n ctx2 ty2 sp))))
     -- axiom 与签名一样解析类型表达式；名字按顶层名 mangle。
-    DAxiom name ty sp =>
+    DAxiom name ty mkind sp =>
       Vunac.Base.Check.bind
         (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName ns label prefix name))
-        (\n => Vunac.Base.Check.bind (resolveTypeExpr resolveFuelBound modules label prefix ns imports ty) (\ty2 => OkC (DAxiom n ty2 sp)))
+        (\n => Vunac.Base.Check.bind (resolveTypeExpr resolveFuelBound modules label prefix ns imports ty) (\ty2 => OkC (DAxiom n ty2 mkind sp)))
     DFun name pats body sp =>
       Vunac.Base.Check.bind
         (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName ns label prefix name))

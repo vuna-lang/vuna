@@ -87,9 +87,9 @@ mkLintSrc source toks names natSpans =
 -- | 内部：本地 / import 闭包里的族声明（族短名 + 构造子短名）；record 的构造子就是记录名。
 ctorFamiliesOf : List Decl -> List (String, List String)
 ctorFamiliesOf [] = []
-ctorFamiliesOf ((DData name _params _kind ctors _derivings _viaField _dataKind _style _lin _sp) :: rest) =
+ctorFamiliesOf ((DData name _params _kind ctors _derivings _viaField _dataKind _style _lin _ _sp) :: rest) =
   (ctorShortName name, map ctorShortNameOfCtor ctors) :: ctorFamiliesOf rest
-ctorFamiliesOf ((DRecord name _params _fields _derivings _viaField _lin _sp) :: rest) =
+ctorFamiliesOf ((DRecord name _params _fields _derivings _viaField _lin _ _sp) :: rest) =
   (ctorShortName name, [ctorShortName name]) :: ctorFamiliesOf rest
 ctorFamiliesOf (_ :: rest) = ctorFamiliesOf rest
 
@@ -115,10 +115,10 @@ nonCanonicalGo (fam :: rest) canonicalFam = fam /= canonicalFam || nonCanonicalG
 -- | 内部：import 闭包的族声明（canonical 族名 + 构造子短名）；模块名由调用方保留。
 qualifiedCtorFamiliesOf : List (String, Decl) -> List (String, List String)
 qualifiedCtorFamiliesOf [] = []
-qualifiedCtorFamiliesOf ((modName, DData name _params _kind ctors _derivings _viaField _dataKind _style _lin _sp) :: rest) =
+qualifiedCtorFamiliesOf ((modName, DData name _params _kind ctors _derivings _viaField _dataKind _style _lin _ _sp) :: rest) =
   ("${modName}.${ctorShortName name}", map ctorShortNameOfCtor ctors)
     :: qualifiedCtorFamiliesOf rest
-qualifiedCtorFamiliesOf ((modName, DRecord name _params _fields _derivings _viaField _lin _sp) :: rest) =
+qualifiedCtorFamiliesOf ((modName, DRecord name _params _fields _derivings _viaField _lin _ _sp) :: rest) =
   ("${modName}.${ctorShortName name}", [ctorShortName name]) :: qualifiedCtorFamiliesOf rest
 qualifiedCtorFamiliesOf (_ :: rest) = qualifiedCtorFamiliesOf rest
 
@@ -3145,9 +3145,9 @@ scanMethodDecls src (d :: rest) =
       append
         (walkTypeSyntaxExprs lintFuel src ctx)
         (append (walkTypeSyntax lintFuel src ty) (scanMethodDecls src rest))
-    DAxiom _name ty _sp => append (walkTypeSyntax lintFuel src ty) (scanMethodDecls src rest)
-    DData _ _ _ _ _ _ _ _ _ _ => scanMethodDecls src rest
-    DRecord _ _ _ _ _ _ _ => scanMethodDecls src rest
+    DAxiom _name ty _ _sp => append (walkTypeSyntax lintFuel src ty) (scanMethodDecls src rest)
+    DData _ _ _ _ _ _ _ _ _ _ _ => scanMethodDecls src rest
+    DRecord _ _ _ _ _ _ _ _ => scanMethodDecls src rest
     DClass _ _ _ _ _ => scanMethodDecls src rest
     DInstance _ _ _ _ => scanMethodDecls src rest
     DMetric _ _ _ => scanMethodDecls src rest
@@ -3219,10 +3219,10 @@ declFindings src sigs clauses i (DFun name pats body r) =
   in append (walkPairPats True lintFuel src pats) bodyFindings
 declFindings src sigs clauses i (DSig name ctx ty sp) =
   append (walkTypeSyntaxExprs lintFuel src ctx) (walkTypeSyntax lintFuel src ty)
-declFindings src sigs clauses i (DAxiom name ty sp) = walkTypeSyntax lintFuel src ty
-declFindings src sigs clauses i (DData name params kind ctors derivings viaField dataKind style lin sp) =
+declFindings src sigs clauses i (DAxiom name ty _ sp) = walkTypeSyntax lintFuel src ty
+declFindings src sigs clauses i (DData name params kind ctors derivings viaField dataKind style lin _ sp) =
   append (walkTypeSyntax lintFuel src kind) $ walkTypeSyntaxExprs lintFuel src $ ctorTypes ctors
-declFindings src sigs clauses i (DRecord name params fields derivings viaField lin sp) =
+declFindings src sigs clauses i (DRecord name params fields derivings viaField lin _ sp) =
   walkTypeSyntaxExprs lintFuel src (fieldTypes fields)
 declFindings src sigs clauses i (DClass name params supers methods sp) =
   append

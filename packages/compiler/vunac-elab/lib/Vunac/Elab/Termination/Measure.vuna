@@ -135,10 +135,10 @@ funDeclsOf (d :: rest) =
     -- 共用一组，覆盖 class dispatch 的任意实例选择；方向保守）。
     DInstance _ctx _head methods _sp => append (funDeclsOf methods) (funDeclsOf rest)
     DMetric _ _ _ => funDeclsOf rest
-    DData _ _ _ _ _ _ _ _ _ _ => funDeclsOf rest
-    DAxiom _ _ _ => funDeclsOf rest
+    DData _ _ _ _ _ _ _ _ _ _ _ => funDeclsOf rest
+    DAxiom _ _ _ _ => funDeclsOf rest
     DSig _ _ _ _ => funDeclsOf rest
-    DRecord _ _ _ _ _ _ _ => funDeclsOf rest
+    DRecord _ _ _ _ _ _ _ _ => funDeclsOf rest
     DClass _ _ _ _ _ => funDeclsOf rest
 
 export lookupGroup : String -> List (String, List (List Pat, Expr)) -> Maybe (List (List Pat, Expr))
@@ -601,10 +601,10 @@ fwDeclF fuel fwds d =
     case d of
       DFun name pats body sp => DFun name pats (fwExprF (fuel - 1) fwds body) sp
       DInstance ctxE head methods sp => DInstance ctxE head (map (fwDeclF (fuel - 1) fwds) methods) sp
-      DData _ _ _ _ _ _ _ _ _ _ => d
-      DAxiom _ _ _ => d
+      DData _ _ _ _ _ _ _ _ _ _ _ => d
+      DAxiom _ _ _ _ => d
       DSig _ _ _ _ => d
-      DRecord _ _ _ _ _ _ _ => d
+      DRecord _ _ _ _ _ _ _ _ => d
       DClass _ _ _ _ _ => d
       DMetric _ _ _ => d
 
@@ -639,10 +639,10 @@ export ctorNamesOf : List Decl -> List String
 ctorNamesOf [] = []
 ctorNamesOf (d :: rest) =
   case d of
-    DData _name _params _kind ctors _derivings _viaField _dataKind _style _lin _sp =>
+    DData _name _params _kind ctors _derivings _viaField _dataKind _style _lin _ _sp =>
       append (map ctorNameOf ctors) (ctorNamesOf rest)
-    DRecord name _params _fields _derivings _viaField _lin _sp => name :: ctorNamesOf rest
-    DAxiom _ _ _ => ctorNamesOf rest
+    DRecord name _params _fields _derivings _viaField _lin _ _sp => name :: ctorNamesOf rest
+    DAxiom _ _ _ _ => ctorNamesOf rest
     DSig _ _ _ _ => ctorNamesOf rest
     DFun _ _ _ _ => ctorNamesOf rest
     DClass _ _ _ _ _ => ctorNamesOf rest
@@ -1061,7 +1061,7 @@ recordFieldEntries (d :: rest) =
   let
     prev = recordFieldEntries rest
   in case d of
-    DRecord _name _params fields _derivings _viaField _lin _sp =>
+    DRecord _name _params fields _derivings _viaField _lin _ _sp =>
       (append (numberedFieldNames fields 0) (firstOf prev), secondOf prev)
     _ => prev
 
