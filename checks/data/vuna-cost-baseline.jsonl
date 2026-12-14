@@ -19,31 +19,31 @@
 {"pkg":"base","module":"Base.Class.Show","def":"debugShow","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.Array","def":"fmap","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.Array","def":"fold","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Container.Array","def":"fromDynArray","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Container.Array","def":"init","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Container.Array","def":"initFrom","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1"}
-{"pkg":"base","module":"Base.Container.Array","def":"map","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Container.Array","def":"mapFrom","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1"}
-{"pkg":"base","module":"Base.Container.ArrayCore","def":"/=","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Container.Array","def":"fromDynArray","vars":["n"],"monos":{"time":[[["iter:n","elem",1,0]]],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Container.Array","def":"init","vars":["n"],"monos":{"time":[[["p0","elem",1,0]],[["iter:n","elem",1,0]]],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Container.Array","def":"initFrom","vars":["n","p3"],"monos":{"time":[[["p3","elem",1,0]],[["iter:n","elem",1,0]]],"alloc":null},"witness":"branch=1"}
+{"pkg":"base","module":"Base.Container.Array","def":"map","vars":["m","n"],"monos":{"time":[[["p1","elem",1,0]],[["iter:n","elem",1,0]]],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Container.Array","def":"mapFrom","vars":["n","p4"],"monos":{"time":[[["p4","elem",1,0]],[["iter:n","elem",1,0]]],"alloc":null},"witness":"branch=1"}
+{"pkg":"base","module":"Base.Container.ArrayCore","def":"/=","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.ArrayCore","def":"==","vars":[],"monos":{"time":"top","alloc":null},"witness":"== -> ==","reason":"unknown-size"}
 {"pkg":"base","module":"Base.Container.ArrayCore","def":"foldl","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.ArrayCore","def":"foldlFrom","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1"}
 {"pkg":"base","module":"Base.Container.ArrayCore","def":"foldr","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.ArrayCore","def":"foldrFrom","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1"}
-{"pkg":"base","module":"Base.Container.ArrayCore","def":"fromList","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Container.ArrayCore","def":"get","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Container.ArrayCore","def":"insertAt","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Container.ArrayCore","def":"length","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Container.ArrayCore","def":"make","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Container.ArrayCore","def":"removeAt","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Container.ArrayCore","def":"set","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Container.ArrayCore","def":"toList","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Container.ArrayCore","def":"fromList","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Container.ArrayCore","def":"get","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Container.ArrayCore","def":"insertAt","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Container.ArrayCore","def":"length","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Container.ArrayCore","def":"make","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Container.ArrayCore","def":"removeAt","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Container.ArrayCore","def":"set","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Container.ArrayCore","def":"toList","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.HashMap","def":"_arrayInsertAt","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.HashMap","def":"_arrayRemoveAt","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.HashMap","def":"_bitOf","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.HashMap","def":"_branchOrFull","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Container.HashMap","def":"_bucketHas","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":"branch=1"}
-{"pkg":"base","module":"Base.Container.HashMap","def":"_bucketLookup","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":"branch=1"}
+{"pkg":"base","module":"Base.Container.HashMap","def":"_bucketHas","vars":["m"],"monos":{"time":[[["p1","elem",1,0]]],"alloc":null},"witness":"branch=1"}
+{"pkg":"base","module":"Base.Container.HashMap","def":"_bucketLookup","vars":["m"],"monos":{"time":[[["p1","elem",1,0]]],"alloc":null},"witness":"branch=1"}
 {"pkg":"base","module":"Base.Container.HashMap","def":"_bucketPut","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1"}
 {"pkg":"base","module":"Base.Container.HashMap","def":"_bucketRemove","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1"}
 {"pkg":"base","module":"Base.Container.HashMap","def":"_collapseKids","vars":["m"],"monos":{"time":[[["p1","elem",1,0]]],"alloc":null},"witness":null}
@@ -55,7 +55,7 @@
 {"pkg":"base","module":"Base.Container.HashMap","def":"_insertBottom","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.HashMap","def":"_insertBottomNew","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.HashMap","def":"_lookupAt","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1.1","reason":"overlap-recursion"}
-{"pkg":"base","module":"Base.Container.HashMap","def":"_lookupBottom","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Container.HashMap","def":"_lookupBottom","vars":["m"],"monos":{"time":[[["p1","elem",1,0]]],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.HashMap","def":"_merge","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=0.1"}
 {"pkg":"base","module":"Base.Container.HashMap","def":"_removeAt","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1.1","reason":"overlap-recursion"}
 {"pkg":"base","module":"Base.Container.HashMap","def":"_removeBottom","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
@@ -88,11 +88,11 @@
 {"pkg":"base","module":"Base.Container.HashSet","def":"remove","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.HashSet","def":"show","vars":[],"monos":{"time":"top","alloc":null},"witness":"show -> show","reason":"unknown-size"}
 {"pkg":"base","module":"Base.Container.HashSet","def":"size","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Container.HashSet","def":"toList","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Container.HashSet","def":"toList","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.MutArray","def":"get","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.MutArray","def":"getScoped","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Container.MutArray","def":"new","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Container.MutArray","def":"newScoped","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Container.MutArray","def":"new","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Container.MutArray","def":"newScoped","vars":["m"],"monos":{"time":[[["p1","elem",1,0]]],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.MutArray","def":"raw","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.MutArray","def":"releaseScoped","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.MutArray","def":"set","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
@@ -101,7 +101,7 @@
 {"pkg":"base","module":"Base.Container.MutArray","def":"sizeScoped","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.MutArray","def":"toArray","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.MutArray","def":"toArrayScoped","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Container.MutArray","def":"withMutArray","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Container.MutArray","def":"withMutArray","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.MutArray","def":"withMutArrayPure","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.MutArray","def":"withScoped","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.MutBuffer","def":"append","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
@@ -116,17 +116,17 @@
 {"pkg":"base","module":"Base.Container.MutBuffer","def":"releaseScoped","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.MutBuffer","def":"size","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.MutBuffer","def":"sizeScoped","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Container.MutBuffer","def":"toString","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Container.MutBuffer","def":"toString","vars":["n"],"monos":{"time":[[["iter:n","bytes",1,0]]],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.MutBuffer","def":"toStringScoped","vars":["n"],"monos":{"time":[[["iter:n","bytes",1,0]]],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.MutBuffer","def":"withMutBuffer","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.MutBuffer","def":"withMutBufferPure","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.MutBuffer","def":"withScoped","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.MutDynArray","def":"clear","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.MutDynArray","def":"clearScoped","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Container.MutDynArray","def":"dynToList","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1","reason":"growing-arg"}
+{"pkg":"base","module":"Base.Container.MutDynArray","def":"dynToList","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1"}
 {"pkg":"base","module":"Base.Container.MutDynArray","def":"get","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.MutDynArray","def":"getScoped","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Container.MutDynArray","def":"new","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Container.MutDynArray","def":"new","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.MutDynArray","def":"newScoped","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.MutDynArray","def":"push","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.MutDynArray","def":"pushScoped","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
@@ -138,20 +138,20 @@
 {"pkg":"base","module":"Base.Container.MutDynArray","def":"sizeScoped","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.MutDynArray","def":"toArrayScoped","vars":["n"],"monos":{"time":[[["iter:n","elem",1,0]]],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.MutDynArray","def":"toList","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Container.MutDynArray","def":"toListFrom","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1","reason":"growing-arg"}
+{"pkg":"base","module":"Base.Container.MutDynArray","def":"toListFrom","vars":["k","p3"],"monos":{"time":[[["p2","elem",1,0]],[["p3","elem",1,0]]],"alloc":null},"witness":"branch=1"}
 {"pkg":"base","module":"Base.Container.MutDynArray","def":"toListScoped","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Container.MutDynArray","def":"withMutDynArray","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Container.MutDynArray","def":"withMutDynArray","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.MutDynArray","def":"withMutDynArrayPure","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.MutDynArray","def":"withScoped","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.MutRef","def":"cell","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.MutRef","def":"modify","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.MutRef","def":"modifyScoped","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Container.MutRef","def":"new","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Container.MutRef","def":"new","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.MutRef","def":"newScoped","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.MutRef","def":"read","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.MutRef","def":"readScoped","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.MutRef","def":"releaseScoped","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Container.MutRef","def":"withMutRef","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Container.MutRef","def":"withMutRef","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.MutRef","def":"withMutRefPure","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.MutRef","def":"withScoped","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.MutRef","def":"write","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
@@ -171,35 +171,35 @@
 {"pkg":"base","module":"Base.Container.MutVec","def":"withMutVec","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.MutVec","def":"withMutVecPure","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.MutVec","def":"withScoped","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Container.PriorityQueue","def":"drain","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1.1","reason":"growing-arg"}
+{"pkg":"base","module":"Base.Container.PriorityQueue","def":"drain","vars":["k","n"],"monos":{"time":[[["p0","elem",1,0]],[["p2","elem",1,0]]],"alloc":null},"witness":"branch=1.1"}
 {"pkg":"base","module":"Base.Container.PriorityQueue","def":"empty","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.PriorityQueue","def":"fromList","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.PriorityQueue","def":"isEmpty","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.PriorityQueue","def":"makeHeap","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Container.PriorityQueue","def":"meld","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":"branch=1.1"}
+{"pkg":"base","module":"Base.Container.PriorityQueue","def":"meld","vars":["m"],"monos":{"time":[[["p1","elem",1,0]]],"alloc":null},"witness":"branch=1.1"}
 {"pkg":"base","module":"Base.Container.PriorityQueue","def":"peek","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.PriorityQueue","def":"pop","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Container.PriorityQueue","def":"push","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Container.PriorityQueue","def":"push","vars":["m"],"monos":{"time":[[["p1","elem",1,0]]],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.PriorityQueue","def":"rankOf","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.PriorityQueue","def":"show","vars":[],"monos":{"time":"top","alloc":null},"witness":"show -> show","reason":"unknown-size"}
 {"pkg":"base","module":"Base.Container.PriorityQueue","def":"size","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Container.PriorityQueue","def":"toAscList","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Container.Queue","def":"appendLists","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Container.PriorityQueue","def":"toAscList","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Container.Queue","def":"appendLists","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.Queue","def":"empty","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.Queue","def":"fmap","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.Queue","def":"fold","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.Queue","def":"fromList","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.Queue","def":"isEmpty","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.Queue","def":"lenInt","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Container.Queue","def":"lenIntGo","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":"lenIntGo -> lenIntGo"}
-{"pkg":"base","module":"Base.Container.Queue","def":"peek","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Container.Queue","def":"lenIntGo","vars":["m"],"monos":{"time":[[["p1","elem",1,0]]],"alloc":null},"witness":"lenIntGo -> lenIntGo"}
+{"pkg":"base","module":"Base.Container.Queue","def":"peek","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.Queue","def":"pop","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.Queue","def":"push","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.Queue","def":"pushAll","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":"pushAll -> pushAll"}
-{"pkg":"base","module":"Base.Container.Queue","def":"revOnto","vars":[],"monos":{"time":"top","alloc":null},"witness":"revOnto -> revOnto","reason":"growing-arg"}
+{"pkg":"base","module":"Base.Container.Queue","def":"revOnto","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":"revOnto -> revOnto"}
 {"pkg":"base","module":"Base.Container.Queue","def":"show","vars":[],"monos":{"time":"top","alloc":null},"witness":"show -> show","reason":"unknown-size"}
 {"pkg":"base","module":"Base.Container.Queue","def":"size","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Container.Queue","def":"toList","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Container.Queue","def":"toList","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.Region","def":"appendByte","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.Region","def":"appendString","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.Region","def":"clear","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
@@ -212,15 +212,15 @@
 {"pkg":"base","module":"Base.Container.TreeMap","def":"empty","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.TreeMap","def":"fmap","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.TreeMap","def":"fold","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Container.TreeMap","def":"fromList","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Container.TreeMap","def":"fromList","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.TreeMap","def":"height","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.TreeMap","def":"heightTree","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.TreeMap","def":"insert","vars":[],"monos":{"time":"top","alloc":null},"witness":null,"reason":"fuel-cap"}
 {"pkg":"base","module":"Base.Container.TreeMap","def":"insertIfAbsent","vars":[],"monos":{"time":"top","alloc":null},"witness":null,"reason":"fuel-cap"}
-{"pkg":"base","module":"Base.Container.TreeMap","def":"insertIfAbsentTree","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":"branch=0"}
+{"pkg":"base","module":"Base.Container.TreeMap","def":"insertIfAbsentTree","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=0"}
 {"pkg":"base","module":"Base.Container.TreeMap","def":"insertTree","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=0","reason":"fuel-cap"}
-{"pkg":"base","module":"Base.Container.TreeMap","def":"lookup","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Container.TreeMap","def":"lookupTree","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":"branch=0"}
+{"pkg":"base","module":"Base.Container.TreeMap","def":"lookup","vars":["m"],"monos":{"time":[[["p1","elem",1,0]]],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Container.TreeMap","def":"lookupTree","vars":["m"],"monos":{"time":[[["p1","elem",1,0]]],"alloc":null},"witness":"branch=0"}
 {"pkg":"base","module":"Base.Container.TreeMap","def":"maxInt","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.TreeMap","def":"member","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.TreeMap","def":"mkTree","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
@@ -246,8 +246,8 @@
 {"pkg":"base","module":"Base.Container.TreeSet","def":"remove","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.TreeSet","def":"show","vars":[],"monos":{"time":"top","alloc":null},"witness":"show -> show","reason":"unknown-size"}
 {"pkg":"base","module":"Base.Container.TreeSet","def":"size","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Container.TreeSet","def":"toAscList","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Container.TreeSet","def":"toDescList","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Container.TreeSet","def":"toAscList","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Container.TreeSet","def":"toDescList","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.TreeSet","def":"treeSetMap","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Base64","def":"b64Byte","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Base64","def":"base64Decode","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
@@ -256,7 +256,7 @@
 {"pkg":"base","module":"Base.Data.Base64","def":"decodeDigitOrNeg","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Base64","def":"decodeGroups","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1.1.1"}
 {"pkg":"base","module":"Base.Data.Base64","def":"encodeGroups","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1.1"}
-{"pkg":"base","module":"Base.Data.Base64","def":"paddingCount","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.Base64","def":"paddingCount","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Bits","def":"add32","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Bits","def":"band","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Bits","def":"bnot","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
@@ -275,15 +275,15 @@
 {"pkg":"base","module":"Base.Data.Fin","def":"convert","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Fin","def":"finFromInt","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Fin","def":"finFromNat","vars":[],"monos":{"time":"top","alloc":null},"witness":"finFromNat -> finFromNat"}
-{"pkg":"base","module":"Base.Data.Fin","def":"finLast","vars":[],"monos":{"time":"top","alloc":null},"witness":"finLast -> finLast"}
-{"pkg":"base","module":"Base.Data.Fin","def":"finWeaken","vars":[],"monos":{"time":"top","alloc":null},"witness":"finWeaken -> finWeaken"}
+{"pkg":"base","module":"Base.Data.Fin","def":"finLast","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":"finLast -> finLast"}
+{"pkg":"base","module":"Base.Data.Fin","def":"finWeaken","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":"finWeaken -> finWeaken"}
 {"pkg":"base","module":"Base.Data.Float","def":"_integralLimit","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Float","def":"_keepZeroSign","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Float","def":"_negZero","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Float","def":"abs","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Float","def":"carryRev","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":"branch=0"}
-{"pkg":"base","module":"Base.Data.Float","def":"ceil","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.Float","def":"ceilToInt","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.Float","def":"ceil","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.Float","def":"ceilToInt","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Float","def":"digStep","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Float","def":"digitsText","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Float","def":"dsLen","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":"dsLen -> dsLen"}
@@ -296,21 +296,21 @@
 {"pkg":"base","module":"Base.Data.Float","def":"floatToIntTrunc","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Float","def":"floatToNat","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Float","def":"floatToNatMaybe","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.Float","def":"floor","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.Float","def":"floorToInt","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.Float","def":"floor","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.Float","def":"floorToInt","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Float","def":"intToFloat","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Float","def":"isFinite","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Float","def":"isInfinite","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Float","def":"isNaN","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Float","def":"normStep","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.Float","def":"round","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.Float","def":"roundToInt","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.Float","def":"round","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.Float","def":"roundToInt","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Float","def":"show","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Float","def":"sqrt","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.Float","def":"trimZeros","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.Float","def":"trimZeros","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Float","def":"trimZerosRev","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":"branch=0"}
-{"pkg":"base","module":"Base.Data.Float","def":"trunc","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.Float","def":"zerosText","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.Float","def":"trunc","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.Float","def":"zerosText","vars":["len"],"monos":{"time":[[["iter:len","elem",1,0]]],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Function","def":"compose","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Function","def":"const","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Function","def":"flip","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
@@ -318,62 +318,62 @@
 {"pkg":"base","module":"Base.Data.Int","def":"hash","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Int","def":"maxInt","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Int","def":"minInt","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.List","def":"/=","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.List","def":"<","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1.1","reason":"unknown-size"}
-{"pkg":"base","module":"Base.Data.List","def":"<=","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.List","def":"/=","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.List","def":"<","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1.1","reason":"overlap-recursion"}
+{"pkg":"base","module":"Base.Data.List","def":"<=","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.List","def":"==","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":"== -> =="}
-{"pkg":"base","module":"Base.Data.List","def":">","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.List","def":">=","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.List","def":">","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.List","def":">=","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.List","def":">>=","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.List","def":"allMem","vars":["n"],"monos":{"time":[[["p0","elem",3,0]]],"alloc":null},"witness":"allMem -> allMem"}
-{"pkg":"base","module":"Base.Data.List","def":"anyMem","vars":["n"],"monos":{"time":[[["p0","elem",3,0]]],"alloc":null},"witness":"anyMem -> anyMem"}
+{"pkg":"base","module":"Base.Data.List","def":"allMem","vars":["m","n"],"monos":{"time":[[["p0","elem",1,0],["p1","elem",1,0]]],"alloc":null},"witness":"allMem -> allMem"}
+{"pkg":"base","module":"Base.Data.List","def":"anyMem","vars":["m","n"],"monos":{"time":[[["p0","elem",1,0],["p1","elem",1,0]]],"alloc":null},"witness":"anyMem -> anyMem"}
 {"pkg":"base","module":"Base.Data.List","def":"ap","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.List","def":"append","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":"append -> append"}
 {"pkg":"base","module":"Base.Data.List","def":"concatMap","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.List","def":"concatMapGo","vars":[],"monos":{"time":"top","alloc":null},"witness":"concatMapGo -> concatMapGo"}
-{"pkg":"base","module":"Base.Data.List","def":"drop","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1"}
+{"pkg":"base","module":"Base.Data.List","def":"drop","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":"branch=1"}
 {"pkg":"base","module":"Base.Data.List","def":"filter","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=0"}
 {"pkg":"base","module":"Base.Data.List","def":"firstJust","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":"branch=1"}
-{"pkg":"base","module":"Base.Data.List","def":"firstSuccess","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1"}
+{"pkg":"base","module":"Base.Data.List","def":"firstSuccess","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":"branch=1"}
 {"pkg":"base","module":"Base.Data.List","def":"fmap","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.List","def":"fold","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.List","def":"foldl","vars":[],"monos":{"time":"top","alloc":null},"witness":"foldl -> foldl"}
-{"pkg":"base","module":"Base.Data.List","def":"foldr","vars":[],"monos":{"time":"top","alloc":null},"witness":"foldr -> foldr"}
-{"pkg":"base","module":"Base.Data.List","def":"hasDupNames","vars":["n"],"monos":{"time":[[["p0","elem",3,0]]],"alloc":null},"witness":"hasDupNames -> hasDupNames"}
-{"pkg":"base","module":"Base.Data.List","def":"hash","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1"}
+{"pkg":"base","module":"Base.Data.List","def":"foldr","vars":["k"],"monos":{"time":[[["p2","elem",1,0]]],"alloc":null},"witness":"foldr -> foldr"}
+{"pkg":"base","module":"Base.Data.List","def":"hasDupNames","vars":["n"],"monos":{"time":[[["p0","elem",2,0]]],"alloc":null},"witness":"hasDupNames -> hasDupNames"}
+{"pkg":"base","module":"Base.Data.List","def":"hash","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":"branch=1"}
 {"pkg":"base","module":"Base.Data.List","def":"length","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.List","def":"lengthInt","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":"lengthInt -> lengthInt"}
 {"pkg":"base","module":"Base.Data.List","def":"liftA2","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.List","def":"lookupPair","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1"}
+{"pkg":"base","module":"Base.Data.List","def":"lookupPair","vars":["m"],"monos":{"time":[[["p1","elem",1,0]]],"alloc":null},"witness":"branch=1"}
 {"pkg":"base","module":"Base.Data.List","def":"map","vars":[],"monos":{"time":"top","alloc":null},"witness":"map -> map"}
 {"pkg":"base","module":"Base.Data.List","def":"mapM","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1"}
 {"pkg":"base","module":"Base.Data.List","def":"mapMaybe","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=0"}
 {"pkg":"base","module":"Base.Data.List","def":"mappend","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.List","def":"mem","vars":["n"],"monos":{"time":[[["p0","elem",2,0]]],"alloc":null},"witness":"mem -> mem"}
-{"pkg":"base","module":"Base.Data.List","def":"memName","vars":["n"],"monos":{"time":[[["p0","elem",2,0]]],"alloc":null},"witness":"memName -> memName"}
+{"pkg":"base","module":"Base.Data.List","def":"mem","vars":["m"],"monos":{"time":[[["p1","elem",1,0]]],"alloc":null},"witness":"mem -> mem"}
+{"pkg":"base","module":"Base.Data.List","def":"memName","vars":["m"],"monos":{"time":[[["p1","elem",1,0]]],"alloc":null},"witness":"memName -> memName"}
 {"pkg":"base","module":"Base.Data.List","def":"mempty","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.List","def":"nth","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.List","def":"nthGo","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1"}
-{"pkg":"base","module":"Base.Data.List","def":"nubNames","vars":["n"],"monos":{"time":[[["p0","elem",3,0]]],"alloc":null},"witness":"branch=0"}
-{"pkg":"base","module":"Base.Data.List","def":"pure","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.List","def":"range","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.List","def":"rangeFrom","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1"}
-{"pkg":"base","module":"Base.Data.List","def":"reverse","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.List","def":"reverseOnto","vars":[],"monos":{"time":"top","alloc":null},"witness":"reverseOnto -> reverseOnto","reason":"growing-arg"}
-{"pkg":"base","module":"Base.Data.List","def":"take","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1"}
+{"pkg":"base","module":"Base.Data.List","def":"nth","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.List","def":"nthGo","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":"branch=1"}
+{"pkg":"base","module":"Base.Data.List","def":"nubNames","vars":["n"],"monos":{"time":[[["p0","elem",2,0]]],"alloc":null},"witness":"branch=0"}
+{"pkg":"base","module":"Base.Data.List","def":"pure","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.List","def":"range","vars":["m"],"monos":{"time":[[["p1","elem",1,0]]],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.List","def":"rangeFrom","vars":["m"],"monos":{"time":[[["p1","elem",1,0]]],"alloc":null},"witness":"branch=1"}
+{"pkg":"base","module":"Base.Data.List","def":"reverse","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.List","def":"reverseOnto","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":"reverseOnto -> reverseOnto"}
+{"pkg":"base","module":"Base.Data.List","def":"take","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":"branch=1"}
 {"pkg":"base","module":"Base.Data.List","def":"zip","vars":[],"monos":{"time":"top","alloc":null},"witness":"zip -> zip"}
-{"pkg":"base","module":"Base.Data.Maybe","def":"/=","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.Maybe","def":"/=","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Maybe","def":"<","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":"< -> <"}
-{"pkg":"base","module":"Base.Data.Maybe","def":"<=","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.Maybe","def":"<=","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Maybe","def":"==","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":"== -> =="}
-{"pkg":"base","module":"Base.Data.Maybe","def":">","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.Maybe","def":">=","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.Maybe","def":">","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.Maybe","def":">=","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Maybe","def":">>=","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Maybe","def":"ap","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Maybe","def":"fmap","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Maybe","def":"fold","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Maybe","def":"fromMaybe","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.Maybe","def":"hash","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1"}
+{"pkg":"base","module":"Base.Data.Maybe","def":"hash","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":"branch=1"}
 {"pkg":"base","module":"Base.Data.Maybe","def":"isJust","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Maybe","def":"isNothing","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Maybe","def":"liftA2","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
@@ -382,7 +382,7 @@
 {"pkg":"base","module":"Base.Data.Maybe","def":"maybe","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Maybe","def":"mempty","vars":[],"monos":{"time":"top","alloc":null},"witness":"mempty -> mempty","reason":"unknown-size"}
 {"pkg":"base","module":"Base.Data.Maybe","def":"pure","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.Maybe","def":"show","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1"}
+{"pkg":"base","module":"Base.Data.Maybe","def":"show","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":"branch=1"}
 {"pkg":"base","module":"Base.Data.Nat","def":"*","vars":[],"monos":{"time":"top","alloc":null},"witness":"* -> *","reason":"unknown-size"}
 {"pkg":"base","module":"Base.Data.Nat","def":"+","vars":[],"monos":{"time":"top","alloc":null},"witness":"+ -> +","reason":"unknown-size"}
 {"pkg":"base","module":"Base.Data.Nat","def":"-","vars":[],"monos":{"time":"top","alloc":null},"witness":"- -> -","reason":"unknown-size"}
@@ -396,13 +396,13 @@
 {"pkg":"base","module":"Base.Data.Nat","def":"convert","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Nat","def":"convertMaybe","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Nat","def":"fromIntClamp","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.Nat","def":"fromIntMaybe","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.Nat","def":"fromIntMaybe","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Nat","def":"hash","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Nat","def":"isZero","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Nat","def":"mappend","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Nat","def":"mempty","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Nat","def":"pred","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.Result","def":"/=","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.Result","def":"/=","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Result","def":"==","vars":[],"monos":{"time":"top","alloc":null},"witness":"== -> ==","reason":"overlap-recursion"}
 {"pkg":"base","module":"Base.Data.Result","def":">>=","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Result","def":"ap","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
@@ -413,7 +413,7 @@
 {"pkg":"base","module":"Base.Data.Result","def":"mapError","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Result","def":"mapM","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Result","def":"pure","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.Result","def":"show","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=0"}
+{"pkg":"base","module":"Base.Data.Result","def":"show","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":"branch=0"}
 {"pkg":"base","module":"Base.Data.Result","def":"step","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Result","def":"traverse","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1"}
 {"pkg":"base","module":"Base.Data.Result","def":"withDefault","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
@@ -430,45 +430,45 @@
 {"pkg":"base","module":"Base.Data.Sha1","def":"roundF","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Sha1","def":"roundK","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Sha1","def":"sha1","vars":[],"monos":{"time":"top","alloc":null},"witness":null,"reason":"fuel-cap"}
-{"pkg":"base","module":"Base.Data.Sha1","def":"sha1Init","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.Sha1","def":"sha1Init","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Sha1","def":"sha1Raw","vars":[],"monos":{"time":"top","alloc":null},"witness":null,"reason":"fuel-cap"}
 {"pkg":"base","module":"Base.Data.Sha1","def":"sha1Round","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Sha1","def":"wordsOf","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Sha1","def":"wordsToBytes","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Sha1","def":"zeroBytes","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Sort","def":"insertBy","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1"}
-{"pkg":"base","module":"Base.Data.Sort","def":"insertionSortBy","vars":[],"monos":{"time":"top","alloc":null},"witness":"insertionSortBy -> insertionSortBy"}
+{"pkg":"base","module":"Base.Data.Sort","def":"insertionSortBy","vars":["m"],"monos":{"time":[[["p1","elem",1,0]]],"alloc":null},"witness":"insertionSortBy -> insertionSortBy"}
 {"pkg":"base","module":"Base.Data.Sort","def":"lenInt","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.Sort","def":"lenIntGo","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":"lenIntGo -> lenIntGo"}
-{"pkg":"base","module":"Base.Data.Sort","def":"mergeOnto","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=0","reason":"growing-arg"}
+{"pkg":"base","module":"Base.Data.Sort","def":"lenIntGo","vars":["m"],"monos":{"time":[[["p1","elem",1,0]]],"alloc":null},"witness":"lenIntGo -> lenIntGo"}
+{"pkg":"base","module":"Base.Data.Sort","def":"mergeOnto","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=0"}
 {"pkg":"base","module":"Base.Data.Sort","def":"mergeSort","vars":["n"],"monos":{"time":[[["p0","elem",1,1]]],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Sort","def":"msort","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1.2.0","reason":"overlap-recursion"}
-{"pkg":"base","module":"Base.Data.Sort","def":"revOnto","vars":[],"monos":{"time":"top","alloc":null},"witness":"revOnto -> revOnto","reason":"growing-arg"}
+{"pkg":"base","module":"Base.Data.Sort","def":"revOnto","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":"revOnto -> revOnto"}
 {"pkg":"base","module":"Base.Data.Sort","def":"shortList","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":"branch=1"}
 {"pkg":"base","module":"Base.Data.Sort","def":"sortBy","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.Sort","def":"sortedBy","vars":[],"monos":{"time":"top","alloc":null},"witness":"sortedBy -> sortedBy","reason":"growing-arg"}
-{"pkg":"base","module":"Base.Data.Sort","def":"splitHalves","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1","reason":"growing-arg"}
+{"pkg":"base","module":"Base.Data.Sort","def":"sortedBy","vars":[],"monos":{"time":"top","alloc":null},"witness":"sortedBy -> sortedBy"}
+{"pkg":"base","module":"Base.Data.Sort","def":"splitHalves","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1"}
 {"pkg":"base","module":"Base.Data.Stream","def":"cons","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Stream","def":"empty","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.Stream","def":"filter","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.Stream","def":"filterStep","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.Stream","def":"filter","vars":[],"monos":{"time":"top","alloc":null},"witness":null,"reason":"mutual-recursion"}
+{"pkg":"base","module":"Base.Data.Stream","def":"filterStep","vars":[],"monos":{"time":"top","alloc":null},"witness":null,"reason":"mutual-recursion"}
 {"pkg":"base","module":"Base.Data.Stream","def":"fmap","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.Stream","def":"fold","vars":[],"monos":{"time":"top","alloc":null},"witness":null,"reason":"fuel-cap"}
-{"pkg":"base","module":"Base.Data.Stream","def":"foldStep","vars":[],"monos":{"time":"top","alloc":null},"witness":null,"reason":"fuel-cap"}
-{"pkg":"base","module":"Base.Data.Stream","def":"foldStream","vars":[],"monos":{"time":"top","alloc":null},"witness":null,"reason":"fuel-cap"}
-{"pkg":"base","module":"Base.Data.Stream","def":"foldl","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.Stream","def":"foldlStep","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.Stream","def":"fromArray","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.Stream","def":"fromArrayStep","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1"}
-{"pkg":"base","module":"Base.Data.Stream","def":"fromList","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.Stream","def":"fromListStep","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.Stream","def":"map","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.Stream","def":"mapStep","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.Stream","def":"fold","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.Stream","def":"foldStep","vars":[],"monos":{"time":"top","alloc":null},"witness":null,"reason":"mutual-recursion"}
+{"pkg":"base","module":"Base.Data.Stream","def":"foldStream","vars":[],"monos":{"time":"top","alloc":null},"witness":null,"reason":"mutual-recursion"}
+{"pkg":"base","module":"Base.Data.Stream","def":"foldl","vars":[],"monos":{"time":"top","alloc":null},"witness":null,"reason":"mutual-recursion"}
+{"pkg":"base","module":"Base.Data.Stream","def":"foldlStep","vars":[],"monos":{"time":"top","alloc":null},"witness":null,"reason":"mutual-recursion"}
+{"pkg":"base","module":"Base.Data.Stream","def":"fromArray","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.Stream","def":"fromArrayStep","vars":["k"],"monos":{"time":[[["p2","elem",1,0]]],"alloc":null},"witness":"branch=1"}
+{"pkg":"base","module":"Base.Data.Stream","def":"fromList","vars":[],"monos":{"time":"top","alloc":null},"witness":null,"reason":"mutual-recursion"}
+{"pkg":"base","module":"Base.Data.Stream","def":"fromListStep","vars":[],"monos":{"time":"top","alloc":null},"witness":null,"reason":"mutual-recursion"}
+{"pkg":"base","module":"Base.Data.Stream","def":"map","vars":[],"monos":{"time":"top","alloc":null},"witness":null,"reason":"mutual-recursion"}
+{"pkg":"base","module":"Base.Data.Stream","def":"mapStep","vars":[],"monos":{"time":"top","alloc":null},"witness":null,"reason":"mutual-recursion"}
 {"pkg":"base","module":"Base.Data.Stream","def":"singleton","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.Stream","def":"take","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.Stream","def":"takeStep","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.Stream","def":"toList","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.Stream","def":"toListStep","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.Stream","def":"take","vars":[],"monos":{"time":"top","alloc":null},"witness":null,"reason":"mutual-recursion"}
+{"pkg":"base","module":"Base.Data.Stream","def":"takeStep","vars":[],"monos":{"time":"top","alloc":null},"witness":null,"reason":"mutual-recursion"}
+{"pkg":"base","module":"Base.Data.Stream","def":"toList","vars":[],"monos":{"time":"top","alloc":null},"witness":null,"reason":"mutual-recursion"}
+{"pkg":"base","module":"Base.Data.Stream","def":"toListStep","vars":[],"monos":{"time":"top","alloc":null},"witness":null,"reason":"mutual-recursion"}
 {"pkg":"base","module":"Base.Data.Stream","def":"uncons","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.String","def":"/=","vars":[],"monos":{"time":"top","alloc":null},"witness":"/= -> /=","reason":"unknown-size"}
 {"pkg":"base","module":"Base.Data.String","def":"<","vars":[],"monos":{"time":"top","alloc":null},"witness":"< -> <","reason":"unknown-size"}
@@ -476,39 +476,39 @@
 {"pkg":"base","module":"Base.Data.String","def":"==","vars":[],"monos":{"time":"top","alloc":null},"witness":"== -> ==","reason":"unknown-size"}
 {"pkg":"base","module":"Base.Data.String","def":">","vars":[],"monos":{"time":"top","alloc":null},"witness":"> -> >","reason":"unknown-size"}
 {"pkg":"base","module":"Base.Data.String","def":">=","vars":[],"monos":{"time":"top","alloc":null},"witness":">= -> >=","reason":"unknown-size"}
-{"pkg":"base","module":"Base.Data.String","def":"_containsAt","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1.1.1"}
-{"pkg":"base","module":"Base.Data.String","def":"_digitsToInt","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1.1.1.1"}
-{"pkg":"base","module":"Base.Data.String","def":"_digitsToNegInt","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1.1.1.1"}
-{"pkg":"base","module":"Base.Data.String","def":"_interleave","vars":[],"monos":{"time":"top","alloc":null},"witness":"_interleave -> _interleave"}
-{"pkg":"base","module":"Base.Data.String","def":"_isSpace","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.String","def":"_containsAt","vars":["p3","p4"],"monos":{"time":[[["p3","elem",1,0],["p4","elem",1,0]]],"alloc":null},"witness":"branch=1.1.1"}
+{"pkg":"base","module":"Base.Data.String","def":"_digitsToInt","vars":["k"],"monos":{"time":[[["p2","elem",1,0]]],"alloc":null},"witness":"branch=1.1.1.1"}
+{"pkg":"base","module":"Base.Data.String","def":"_digitsToNegInt","vars":["k"],"monos":{"time":[[["p2","elem",1,0]]],"alloc":null},"witness":"branch=1.1.1.1"}
+{"pkg":"base","module":"Base.Data.String","def":"_interleave","vars":["m"],"monos":{"time":[[["p1","elem",1,0]]],"alloc":null},"witness":"_interleave -> _interleave"}
+{"pkg":"base","module":"Base.Data.String","def":"_isSpace","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.String","def":"_minInt","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.String","def":"_natDigits","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.String","def":"_sepAt","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.String","def":"byteLength","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.String","def":"contains","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.String","def":"endsWith","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.String","def":"hash","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.String","def":"join","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.String","def":"_natDigits","vars":["k"],"monos":{"time":[[["p2","elem",1,0]]],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.String","def":"_sepAt","vars":["p4"],"monos":{"time":[[["p4","elem",1,0]]],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.String","def":"byteLength","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.String","def":"contains","vars":["m","n"],"monos":{"time":[[["p0","elem",1,0],["p1","elem",1,0]]],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.String","def":"endsWith","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.String","def":"hash","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.String","def":"join","vars":["m"],"monos":{"time":[[["p1","elem",1,0]]],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.String","def":"lines","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.String","def":"mappend","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.String","def":"mappend","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.String","def":"mempty","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.String","def":"parseInt","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.String","def":"parseInt","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.String","def":"parseIntOr","vars":["m"],"monos":{"time":[[["p1","elem",1,0]]],"alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.String","def":"parseNat","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.String","def":"repeat","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.String","def":"repeatGo","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1.1.0"}
-{"pkg":"base","module":"Base.Data.String","def":"sameBytes","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1.1.0"}
-{"pkg":"base","module":"Base.Data.String","def":"split","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.String","def":"splitChars","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1.1","reason":"growing-arg"}
-{"pkg":"base","module":"Base.Data.String","def":"splitSep","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1.1.0","reason":"growing-arg"}
-{"pkg":"base","module":"Base.Data.String","def":"startsWith","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.String","def":"substring","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.String","def":"trim","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.String","def":"trimLeft","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.String","def":"trimLeftGo","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1.1.0"}
-{"pkg":"base","module":"Base.Data.String","def":"trimRight","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.String","def":"trimRightGo","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1.1.0"}
-{"pkg":"base","module":"Base.Data.String","def":"unlines","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.String","def":"parseNat","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.String","def":"repeat","vars":["n"],"monos":{"time":[[["p0","elem",2,0]]],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.String","def":"repeatGo","vars":["n"],"monos":{"time":[[["p0","elem",2,0]]],"alloc":null},"witness":"branch=1.1.0"}
+{"pkg":"base","module":"Base.Data.String","def":"sameBytes","vars":["p4"],"monos":{"time":[[["p4","elem",1,0]]],"alloc":null},"witness":"branch=1.1.0"}
+{"pkg":"base","module":"Base.Data.String","def":"split","vars":["m","n"],"monos":{"time":[[["p0","elem",1,0],["p1","elem",1,0]]],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.String","def":"splitChars","vars":["k","p4"],"monos":{"time":[[["p2","elem",1,0]],[["p4","elem",1,0]]],"alloc":null},"witness":"branch=1.1"}
+{"pkg":"base","module":"Base.Data.String","def":"splitSep","vars":["p3","p4","p5","p7"],"monos":{"time":[[["p3","elem",1,0],["p4","elem",1,0]],[["p4","elem",1,0],["p5","elem",1,0]],[["p7","elem",1,0]]],"alloc":null},"witness":"branch=1.1.0"}
+{"pkg":"base","module":"Base.Data.String","def":"startsWith","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.String","def":"substring","vars":["m"],"monos":{"time":[[["p1","elem",1,0]]],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.String","def":"trim","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.String","def":"trimLeft","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.String","def":"trimLeftGo","vars":["k"],"monos":{"time":[[["p2","elem",1,0]]],"alloc":null},"witness":"branch=1.1.0"}
+{"pkg":"base","module":"Base.Data.String","def":"trimRight","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.String","def":"trimRightGo","vars":["m"],"monos":{"time":[[["p1","elem",1,0]]],"alloc":null},"witness":"branch=1.1.0"}
+{"pkg":"base","module":"Base.Data.String","def":"unlines","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Tuple.Ops","def":"firstOf","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Tuple.Ops","def":"secondOf","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Unit","def":"/=","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
@@ -520,9 +520,9 @@
 {"pkg":"base","module":"Base.Data.Unit","def":"hash","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Unit","def":"mappend","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Unit","def":"mempty","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.Vec","def":"/=","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.Vec","def":"/=","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Vec","def":"==","vars":[],"monos":{"time":"top","alloc":null},"witness":"== -> ==","reason":"unknown-size"}
-{"pkg":"base","module":"Base.Data.Vec","def":"finOfNatSucc","vars":[],"monos":{"time":"top","alloc":null},"witness":"finOfNatSucc -> finOfNatSucc"}
+{"pkg":"base","module":"Base.Data.Vec","def":"finOfNatSucc","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":"finOfNatSucc -> finOfNatSucc"}
 {"pkg":"base","module":"Base.Data.Vec","def":"fmap","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Vec","def":"fold","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Vec","def":"get","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
@@ -556,19 +556,17 @@
 {"pkg":"base","module":"Base.Effect.Core","def":"ctxPrev","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Effect.Core","def":"ctxPrompt","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Effect.Core","def":"ctxSlot","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Effect.Core","def":"defaultInstance","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Effect.Core","def":"depth","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":"branch=1.1"}
 {"pkg":"base","module":"Base.Effect.Core","def":"discardLinFun","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Effect.Core","def":"dropCleanups","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1.1.1"}
 {"pkg":"base","module":"Base.Effect.Core","def":"emptySt","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Effect.Core","def":"finally","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Effect.Core","def":"findFrame","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":"branch=1.1.1"}
+{"pkg":"base","module":"Base.Effect.Core","def":"findFrame","vars":["k","n"],"monos":{"time":[[["p0","elem",1,0],["p2","elem",1,0]]],"alloc":null},"witness":"branch=1.1.1"}
 {"pkg":"base","module":"Base.Effect.Core","def":"finish","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Effect.Core","def":"frameCleanDepth","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Effect.Core","def":"frameIdOf","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Effect.Core","def":"frameKOuter","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Effect.Core","def":"frameKey","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Effect.Core","def":"frameName","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Effect.Core","def":"frameOpH","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Effect.Core","def":"framePrev","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Effect.Core","def":"frameRet","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
@@ -580,17 +578,19 @@
 {"pkg":"base","module":"Base.Effect.Core","def":"handleScoped","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Effect.Core","def":"handleScopedDirect","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Effect.Core","def":"handleSelf","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Effect.Core","def":"handleWith","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Effect.Core","def":"handleWithAt","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Effect.Core","def":"handleWithAtId","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Effect.Core","def":"handleWithId","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Effect.Core","def":"handleWithAtLabel","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Effect.Core","def":"handleWithAtLabelId","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Effect.Core","def":"handleWithLabel","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Effect.Core","def":"handleWithLabelId","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Effect.Core","def":"idMemo","vars":["m"],"monos":{"time":[[["p1","elem",1,0]]],"alloc":null},"witness":"branch=1"}
 {"pkg":"base","module":"Base.Effect.Core","def":"inChain","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":"branch=1.1.1"}
-{"pkg":"base","module":"Base.Effect.Core","def":"machineRun","vars":[],"monos":{"time":"top","alloc":null},"witness":null,"reason":"fuel-cap"}
-{"pkg":"base","module":"Base.Effect.Core","def":"machineScoped","vars":[],"monos":{"time":"top","alloc":null},"witness":null,"reason":"fuel-cap"}
+{"pkg":"base","module":"Base.Effect.Core","def":"machineRun","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Effect.Core","def":"machineScoped","vars":[],"monos":{"time":"top","alloc":null},"witness":null,"reason":"mutual-recursion"}
 {"pkg":"base","module":"Base.Effect.Core","def":"markUsed","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Effect.Core","def":"markUsedSmall","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1.1.1"}
-{"pkg":"base","module":"Base.Effect.Core","def":"performCore","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Effect.Core","def":"performCoreId","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Effect.Core","def":"maskPop","vars":["m"],"monos":{"time":[[["p1","elem",1,0]]],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Effect.Core","def":"maskPush","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Effect.Core","def":"performCoreLabel","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Effect.Core","def":"popCleanup","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Effect.Core","def":"prependFree","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Effect.Core","def":"pushCleanup","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
@@ -598,14 +598,14 @@
 {"pkg":"base","module":"Base.Effect.Core","def":"reinstallIfMissing","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Effect.Core","def":"removeFrame","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":"branch=1.1.1.0"}
 {"pkg":"base","module":"Base.Effect.Core","def":"resIdx","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Effect.Core","def":"runDetached","vars":[],"monos":{"time":"top","alloc":null},"witness":null,"reason":"fuel-cap"}
-{"pkg":"base","module":"Base.Effect.Core","def":"runGo","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1.10.0","reason":"fuel-cap"}
+{"pkg":"base","module":"Base.Effect.Core","def":"runDetached","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Effect.Core","def":"runGo","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1.10.0","reason":"mutual-recursion"}
 {"pkg":"base","module":"Base.Effect.Core","def":"samePrompt","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Effect.Core","def":"scope","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Effect.Core","def":"sendCore","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Effect.Core","def":"sigFn","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Effect.Core","def":"sigOf","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Effect.Core","def":"step","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Effect.Core","def":"step","vars":[],"monos":{"time":"top","alloc":null},"witness":null,"reason":"mutual-recursion"}
 {"pkg":"base","module":"Base.Effect.Core","def":"tailSlot","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Effect.Core","def":"toObj","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Effect.Core","def":"unwind","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
@@ -614,10 +614,10 @@
 {"pkg":"base","module":"Base.Effect.Core","def":"usedLen","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":"branch=1.1"}
 {"pkg":"base","module":"Base.Effect.Core","def":"usedSmallLimit","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Effect.Cursor","def":"cursorOfState","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Effect.Cursor","def":"fmap","vars":[],"monos":{"time":"top","alloc":null},"witness":null,"reason":"fuel-cap"}
+{"pkg":"base","module":"Base.Effect.Cursor","def":"fmap","vars":[],"monos":{"time":"top","alloc":null},"witness":null,"reason":"mutual-recursion"}
 {"pkg":"base","module":"Base.Effect.Cursor","def":"foldC","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1.0.1"}
-{"pkg":"base","module":"Base.Effect.Cursor","def":"mapC","vars":[],"monos":{"time":"top","alloc":null},"witness":null,"reason":"fuel-cap"}
-{"pkg":"base","module":"Base.Effect.Cursor","def":"mapStep","vars":[],"monos":{"time":"top","alloc":null},"witness":null,"reason":"fuel-cap"}
+{"pkg":"base","module":"Base.Effect.Cursor","def":"mapC","vars":[],"monos":{"time":"top","alloc":null},"witness":null,"reason":"mutual-recursion"}
+{"pkg":"base","module":"Base.Effect.Cursor","def":"mapStep","vars":[],"monos":{"time":"top","alloc":null},"witness":null,"reason":"mutual-recursion"}
 {"pkg":"base","module":"Base.Effect.Cursor","def":"next","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Effect.Cursor","def":"ofList","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Effect.Cursor","def":"ofListStep","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
@@ -660,7 +660,7 @@
 {"pkg":"base","module":"Base.Effect.Fs","def":"fsReadDir","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Effect.Fs","def":"fsReadFile","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Effect.Fs","def":"fsReadFileRange","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Effect.Fs","def":"fsRemaining","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Effect.Fs","def":"fsRemaining","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Effect.Fs","def":"fsRemoveFile","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Effect.Fs","def":"fsRemoveTree","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Effect.Fs","def":"fsRename","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
@@ -733,12 +733,6 @@
 {"pkg":"base","module":"Base.Effect.Pure.State","def":"pure","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Effect.Pure.State","def":"putPure","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Effect.Pure.State","def":"runState","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Effect.Reader","def":"ask","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Effect.Reader","def":"handleReader","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Effect.Reader","def":"handleReaderLin","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Effect.Reader","def":"local","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Effect.Reader","def":"localWith","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Effect.Reader","def":"readerLocalOp","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Effect.ScopedError","def":"bracketExn","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Effect.ScopedError","def":"catchExn","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Effect.ScopedError","def":"exnOpH","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
@@ -746,9 +740,6 @@
 {"pkg":"base","module":"Base.Effect.ScopedError","def":"runExn","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Effect.ScopedError","def":"throwExn","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Effect.ScopedError","def":"tryWith","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Effect.State","def":"get","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Effect.State","def":"handleState","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Effect.State","def":"put","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Effect.Stdin","def":"handleStdin","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Effect.Stdin","def":"handleStdinHostHost","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Effect.Stdin","def":"runStdinEff","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
