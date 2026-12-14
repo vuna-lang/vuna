@@ -70,6 +70,9 @@
 「以下」含边界）；发布门禁要求目标版本 ≤ 本次发布版本的条目全部完成并从文件删除。
 跳过中间版本发布时（例如 `alpha.13` 跳到 `beta.1`），被跳过版本的目标同样生效。
 
+**每个条目都必须有目标版本**：`##` 标题只能是合法版本，没有「未排期」这种分区——排不上
+版本的工作留在 issue backlog（`status:todo` + `needs-refinement`），不写进 `TODO.md`。
+
 跨多个版本的 issue 打 `need-release` 标签，并在条目里用 `(#N)` 带上 issue 号。
 
 源码里「等下一次发布才能做」的改动写成：
@@ -128,8 +131,12 @@ changelog：它们的发布说明由 `git log v<上一个发布>..HEAD` 现生�
 | --- | --- |
 | `vuna-release version [--tag]` | 打印 `vuna.toml` 的 workspace 版本（`--tag` 带 `v` 前缀） |
 | `vuna-release channel <name> <tag>...` | 由已发布 tag 解析通道指向 |
-| `vuna-release check --release <version> [--tag T]... [--todo P] [--changelog P] [--source D]...` | 发布门禁 |
+| `vuna-release check --release <version> [--tag T]... [--todo P] [--changelog P] [--source D]... [--allow-published]` | 发布门禁 |
 
 `check` 一次跑完四类门禁：发布序列（严格递增）、`TODO.md`（结构 + 目标版本）、
 `CHANGELOG.md`（正式版必须成段）、源码 `BOOTSTRAP-TODO`（目标版本清零）。它不碰网络、
 不跑 git：已发布 tag 由调用方传入，源码目录缺省是 `packages`。
+
+`--allow-published` 是常驻检查的口径：`--release` 等于最近一次发布时不算错（发布之间的
+常态），只有更低的版本才是序列错误。`checks.release-gate` 在每次门禁里用它；发布 job 与
+`scripts/release/please.sh` 不带这个开关，要求真正的未发布版本。
