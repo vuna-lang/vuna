@@ -11,7 +11,7 @@ data Fetch : Type -> Type where
 data Log : Type -> Type where
 
 fetch : String -> {r : Row} -> {w : Member (EffLabel Fetch) r} -> Eff r String
-fetch url = sendCore (EffLabel Fetch) "fetch" defaultInstance (FetchUrl url)
+fetch url = sendCore (EffLabel Fetch) "fetch" (FetchUrl url)
 
 r1 : Row
 r1 = [Fetch]
@@ -40,7 +40,7 @@ getPage : String -> Eff [Fetch] String
 getPage url = fetch url
 
 handleFetch : {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : Fetch i) -> (Eff.resIdx i o -> b) -> b) -> Eff (EffLabel Fetch :: r) a -> Eff r b
-handleFetch ret opH comp = handleCore (EffLabel Fetch) "fetch" defaultInstance ret opH comp
+handleFetch ret opH comp = handleCore (EffLabel Fetch) "fetch" ret opH comp
 
 opH : (i : Type) -> (o : Fetch i) -> (Eff.resIdx i o -> String) -> String
 opH i op k = case op of

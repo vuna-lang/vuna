@@ -2,4 +2,4 @@
 import Base.Effect.Core as Eff
 
 main : Int
-main = Eff.runEff (sendCore Int "k" "1" 0)
+main = Eff.runEff (sendCore Int "k" 0)

@@ -13,11 +13,11 @@ export data ErrorOp(..) : Type -> Type where
 
 -- | 通过命名实例抛出错误；返回类型任意（直接丢弃续延，不恢复）。
 export throw : HasEff ErrorOp r => String -> Eff r a
-throw msg = sendCore (EffLabel ErrorOp) "error" defaultInstance (Throw msg)
+throw msg = sendCore (EffLabel ErrorOp) "error" (Throw msg)
 
 -- | 一阶 handler：`ret` / `opH` 由调用方给出，结果行删除 `ErrorOp`。
 export handleError : {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : ErrorOp i) -> (Base.Effect.Core.resIdx i o -> b) -> b) -> Eff r a -> Eff (rowRem (EffLabel ErrorOp) r) b
-handleError ret opH comp = handleCore (EffLabel ErrorOp) "error" defaultInstance ret opH comp
+handleError ret opH comp = handleCore (EffLabel ErrorOp) "error" ret opH comp
 
 -- | 内部：默认 `ret`——成功值包装成 `Ok`。
 errorRet : {a : Type} -> a -> Result a
@@ -38,7 +38,7 @@ catchResult fallback res =
 
 -- | 把 `ErrorOp` 收成 `Result`：`Ok a` / `Err msg`；结果行删除 `ErrorOp`。
 export runError : {a : Type} -> {r : Row} -> Eff (EffLabel ErrorOp :: r) a -> Eff r (Result a)
-runError comp = handleCoreAt (EffLabel ErrorOp) "error" defaultInstance errorRet errorOpH comp
+runError comp = handleCoreAt (EffLabel ErrorOp) "error" errorRet errorOpH comp
 
 -- | 作用域 catch：在 `comp` 内安装临时 handler；Throw 截获后丢弃续延、在 handler 之外执行 `fallback`，成功时原样返回。
 export catch : {a : Type} -> {r : Row} -> Eff (EffLabel ErrorOp :: r) a -> (String -> Eff (EffLabel ErrorOp :: r) a) -> Eff (EffLabel ErrorOp :: r) a
