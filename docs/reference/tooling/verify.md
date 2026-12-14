@@ -83,6 +83,9 @@ exit = 0
 - tag：`always`、`pkg:*`、`kind:*`、`type:*`、`side:*`、`seed` 决定何时进入计划。
   `pkg:<name>` 是 workspace 包名；`kind:*` 是 `test` / `ci` / `docs` / `meta` / `editor` /
   `web` 这类非包代码面，`kind:test` 同时是 kind:test 检查的自身 kind。
+- `only:<profile>`：把这条检查限定在列出的 profile（可重复）。取值必须是 `profiles` 里存在的
+  名字（`edit` / `precommit` / `pr` / `merge` / `main` / `nightly`）；写错的名字不会被任何
+  profile 选中，检查会静默失效，`verify validate` 拒绝未知取值。
 - `shard` / `sample` / `warm:*`：是否可切分、是否作为 `slow` 样本参与 `pr`、执行前预热组。
 
 触发条件写在每条检查自己身上，新增检查时一并声明，不再维护一份与登记表分离的集中计划。
