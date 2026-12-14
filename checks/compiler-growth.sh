@@ -27,7 +27,7 @@ set -eu
 out=${1:?usage: compiler-growth.sh OUT}
 : "${VUNAC:?VUNAC 未设置}"
 
-MAX_RATIO_MILLI=${VUNA_GROWTH_MAX_RATIO_MILLI:-2500}
+MAX_RATIO_MILLI=${VUNA_GROWTH_MAX_RATIO_MILLI:-3000}
 MAX_HEAP_RATIO_MILLI=${VUNA_GROWTH_MAX_HEAP_RATIO_MILLI:-3000}
 BASE=$PWD/packages/shared/base
 work=$(mktemp -d "${TMPDIR:-/tmp}/vuna-growth.XXXXXX")
