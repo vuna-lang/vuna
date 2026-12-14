@@ -1,0 +1,49 @@
+-- | 完整构建串：release / nightly / local 三种口径，带 `.kind.<北京日期>` 与
+-- `+h<源摘要>`。
+--
+-- 它**不编译进模块**：模块内容一变，所有库派生都会失效，跨 PR 的缓存会全部落空。
+-- 由产物根的 `build-version` 文件承载（与 `bin/`、`build-id`、`cache-tag` 同级），
+-- 产品捆绑包与 `vunac-native` 写入；单独安装的库包/插件没有这个文件时回退
+-- [Vunac.Base.Version.vunaVersion]。
+module Vunac.Base.BuildVersion where
+
+import Base
+import Base.Data.List as List
+import Base.Data.Maybe as Maybe
+import Base.Data.String as String
+import Base.Effect.CoreApi as EffTypes
+import Base.Effect.Env as EffEnv
+import Base.Effect.Fs as EffFs
+import Vunac.Base.Version
+
+-- | 完整构建串文件名。
+export buildVersionFileName : String
+buildVersionFileName = "build-version"
+
+-- | 读自身二进制旁的 `build-version`；缺失时回退 `vunaVersion`。
+export buildVersionEff : HasEff FsOp r, HasEff EnvOp r => Eff r String
+buildVersionEff =
+  do
+    exe <- envExecPath
+    let
+      binDir = parentDir exe
+      outDir = parentDir binDir
+    found <- readFirst ["${outDir}/${buildVersionFileName}", "${binDir}/${buildVersionFileName}"]
+    pure (Maybe.fromMaybe vunaVersion found)
+
+-- | 内部：父目录（`/a/b/c` → `/a/b`）。
+parentDir : String -> String
+parentDir path = String.join "/" $ List.reverse $ List.drop 1 $ List.reverse $ String.split "/" path
+
+-- | 内部：读第一个存在的文件（去首尾空白）。
+readFirst : HasEff FsOp r => List String -> Eff r (Maybe String)
+readFirst [] = pure Nothing
+readFirst (path :: rest) =
+  do
+    exists <- fsFileExists path
+    if exists then
+      do
+        text <- fsReadFile path
+        pure $ Just $ String.trim text
+    else
+      readFirst rest

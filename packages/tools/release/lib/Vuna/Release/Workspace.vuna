@@ -1,0 +1,25 @@
+-- | 仓库根 `vuna.toml` 的 `[workspace] version`：版本的唯一真源。
+--
+-- 包 manifest 不带独立版本（一个依赖图里包名唯一），仓库版本只声明在 workspace 根。
+module Vuna.Release.Workspace where
+
+import Base
+import Base.Data.List as List
+import Base.Data.Maybe as Maybe
+import Base.Data.String as String
+
+-- | 一行 `version = "<x>"` 里的值。
+export versionOfLine : String -> Maybe String
+versionOfLine line =
+  let
+    trimmed = String.trim line
+  in if String.startsWith "version" trimmed then
+    case String.split "\"" trimmed of
+      _ :: value :: _ => Just value
+      _ => Nothing
+  else
+    Nothing
+
+-- | 从 manifest 文本里取版本号（第一条 `version = "…"`）。
+export parseWorkspaceVersion : String -> Maybe String
+parseWorkspaceVersion text = List.firstJust $ List.map versionOfLine $ String.split "\n" text

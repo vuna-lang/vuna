@@ -1,0 +1,81 @@
+-- | 发布通道：由已发布的 tag 解析当前指向（通道状态不落盘）。
+--
+-- 通道是发布阶段的投影，不是独立状态：
+--
+--   nightly   每日构建（不来自发布 tag）
+--   unstable  任何阶段的最近一次发布（`alpha` 是它的别名）
+--   beta      阶段 >= beta 的最近一次发布
+--   rc        阶段 >= rc 的最近一次发布
+--   stable    最近一次正式版（`latest` 是它的别名）
+--
+-- 因此 `nightly >= unstable = alpha >= beta >= rc >= stable = latest` 是解析结果的
+-- 自然性质：更宽的通道永远不会指向更旧的版本。
+module Vuna.Release.Channel where
+
+import Base
+import Base.Data.List as List
+import Base.Data.Maybe as Maybe
+import Base.Data.String as String
+import Vuna.Release.Semver as Semver
+
+-- | 发布通道（闭合集合）。
+export data Channel(..) : Type where
+  ChNightly : Channel
+  ChUnstable : Channel
+  ChBeta : Channel
+  ChRc : Channel
+  ChStable : Channel
+
+-- | 通道的规范名。
+export channelName : Channel -> String
+channelName ChNightly = "nightly"
+channelName ChUnstable = "unstable"
+channelName ChBeta = "beta"
+channelName ChRc = "rc"
+channelName ChStable = "stable"
+
+-- | 解析通道名；`alpha` 是 `unstable` 的别名，`latest` 是 `stable` 的别名。
+export parseChannel : String -> Maybe Channel
+parseChannel "nightly" = Just ChNightly
+parseChannel "unstable" = Just ChUnstable
+parseChannel "alpha" = Just ChUnstable
+parseChannel "beta" = Just ChBeta
+parseChannel "rc" = Just ChRc
+parseChannel "stable" = Just ChStable
+parseChannel "latest" = Just ChStable
+parseChannel _ = Nothing
+
+-- | 通道接受的发布阶段（nightly 不来自发布，任何阶段都不接受）。
+export accepts : Channel -> Semver.Stage -> Bool
+accepts ChNightly _ = False
+accepts ChUnstable _ = True
+accepts ChBeta stage = Semver.stageRank stage >= Semver.stageRank (Semver.StageBeta 0)
+accepts ChRc stage = Semver.stageRank stage >= Semver.stageRank (Semver.StageRc 0)
+accepts ChStable stage = Semver.stageRank stage >= Semver.stageRank Semver.StageStable
+
+-- | 版本是否落在通道内（`local` / `nightly` 构建不属于任何发布通道）。
+export inChannel : Channel -> Semver.Version -> Bool
+inChannel channel version =
+  case Semver.stageOf version of
+    Nothing => False
+    Just stage => accepts channel stage
+
+-- | 由已发布的版本集合解析通道当前指向（满足阶段过滤的最大版本）。
+export resolve : Channel -> List Semver.Version -> Maybe Semver.Version
+resolve channel versions = List.foldl pick Nothing (List.filter (inChannel channel) versions)
+
+-- | 内部：取较大的版本。
+pick : Maybe Semver.Version -> Semver.Version -> Maybe Semver.Version
+pick Nothing version = Just version
+pick (Just current) version =
+  case Semver.compareVersion version current of
+    GT => Just version
+    _ => Just current
+
+-- | 通道到阶段的过滤说明（帮助文本用）。
+export channelFilterText : Channel -> String
+channelFilterText ChNightly = "每日构建（不来自发布 tag）"
+channelFilterText ChUnstable = "任何阶段（= alpha）"
+channelFilterText ChBeta = "beta / rc / stable"
+channelFilterText ChRc = "rc / stable"
+channelFilterText ChStable = "stable（= latest）"

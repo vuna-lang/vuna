@@ -120,9 +120,12 @@ vuna version | -V | --version
 vuna help [<command>...]
 ```
 
-`version` 输出构建期写入的完整版本号：release 是 `<VERSION>+h<源摘要>`，nightly / local 额外带
-`.nightly.<北京日期>` / `.local.<北京日期>[.dirty]`。`<VERSION>` 来自仓库根 `VERSION`
-（唯一真源），`h…` 是源树内容摘要而不是 commit hash。
+`version` 输出完整版本号：release 是 `<VERSION>+h<源摘要>`，nightly / local 额外带
+`.nightly.<北京日期>` / `.local.<北京日期>[.dirty]`。`<VERSION>` 来自仓库根 `vuna.toml` 的
+`[workspace] version`（唯一真源），`h…` 是影响产物的源码内容摘要而不是 commit hash。
+
+完整串写在二进制旁的 `build-version`（与 `bin/`、`build-id` 同级），由产品捆绑包与
+`vunac-native` 写入；单独安装的库包/插件没有这个文件时回退编译期的版本号。
 
 `vuna check` 的检查面：`--lib`（默认，库面）、`--app`（`app/Main.vuna` 入口）、`--tests`
 （`tests/` 用例，测试上下文）、`--all`（三者全开）；多个 flag 可叠加，例如

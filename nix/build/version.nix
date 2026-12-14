@@ -1,4 +1,5 @@
-# 版本口径：仓库根的 `VERSION` 是唯一真源（值为最近一次已发布的版本）。
+# 版本口径：仓库根 `vuna.toml` 的 `[workspace] version` 是唯一真源（值为最近一次已发布的
+# 版本）。
 #
 # 三种构建共用同一份版本号，只靠后缀区分：
 #   release  <version>+h<源摘要>
@@ -7,7 +8,11 @@
 #
 # build kind / 日期由构建入口显式注入（`VUNA_BUILD_KIND` / `VUNA_BUILD_DATE`，需要
 # `nix build --impure`）；裸 `nix build` 退回 local + 源树最后修改日期（UTC+8）。
-# `h…` 是源树内容摘要（flake 源 store 路径的 12 位 nix32 前缀），不是 commit hash。
+#
+# `h…` 是**影响产物的源码**的内容摘要（store 路径的 12 位 nix32 前缀，不是 commit hash）。
+# 摘要只覆盖包源码（`lib/` / `app/` / 包 manifest）、构建图、flake 锁与 wasm 宿主；
+# 文档、测试、`CHANGELOG.md` / `TODO.md`、`checks/`、`scripts/` 不参与——只改它们不应该
+# 产生新的版本号。
 {
   lib,
   srcRoot,
@@ -15,7 +20,20 @@
   dirty ? false,
 }:
 let
-  version = lib.removeSuffix "\n" (builtins.readFile ../../VERSION);
+  manifestLines = lib.splitString "\n" (builtins.readFile ../../vuna.toml);
+
+  versionOfLine =
+    line:
+    let
+      matched = builtins.match ''version *= *"([^"]+)".*'' (lib.trim line);
+    in
+    if matched == null then null else builtins.head matched;
+
+  version =
+    let
+      found = lib.findFirst (line: versionOfLine line != null) null manifestLines;
+    in
+    if found == null then throw "vuna.toml 缺少 [workspace] version" else versionOfLine found;
 
   envOr =
     name: fallback:
@@ -49,6 +67,55 @@ let
     "${toString year}${pad2 month}${pad2 day}";
 
   date = envOr "VUNA_BUILD_DATE" (dateOf lastModified);
+
+  srcRootStr = builtins.unsafeDiscardStringContext (toString srcRoot);
+
+  # 只保留影响产物的路径（见文件头）。
+  codeFilter =
+    p: _type:
+    let
+      rel = lib.removePrefix (srcRootStr + "/") (toString p);
+      segs = if rel == "" then [ ] else lib.splitString "/" rel;
+      n = builtins.length segs;
+      top = if n == 0 then "" else builtins.head segs;
+    in
+    if n == 0 then
+      true
+    else if n == 1 then
+      lib.elem top [
+        "nix"
+        "wasm-host"
+        "flake.nix"
+        "flake.lock"
+      ]
+    else if top == "nix" then
+      true
+    else if top == "wasm-host" then
+      true
+    else if top != "packages" then
+      false
+    else if n <= 3 then
+      true
+    else if n == 4 then
+      lib.elem (builtins.elemAt segs 3) [
+        "lib"
+        "app"
+        "vuna.toml"
+      ]
+    else
+      lib.elem (builtins.elemAt segs 3) [
+        "lib"
+        "app"
+      ];
+
+  codeSrc = builtins.path {
+    name = "vuna-code";
+    path = srcRootStr;
+    filter = codeFilter;
+  };
+
+  digest = builtins.substring 0 12 (builtins.head (lib.splitString "-" (baseNameOf codeSrc)));
+
   # seed rotation 从「正在改的工作树」生成产物，但 seed 记录的是源码内容身份而不是
   # 工作树状态；`VUNA_BUILD_DIRTY=0` 只给它用。release / nightly 构建不允许覆盖。
   dirtyOverride = builtins.getEnv "VUNA_BUILD_DIRTY";
@@ -59,7 +126,6 @@ let
       true
     else
       dirty;
-  digest = builtins.substring 0 12 (builtins.head (lib.splitString "-" (baseNameOf srcRoot)));
 in
 if
   !(builtins.elem kind [
@@ -86,32 +152,18 @@ else
     dirty = dirty';
     sourceHash = "h${digest}";
 
-    # 构建期生成的 `Vunac.Base.Version`：构建时覆盖源码树里的同名模块，
-    # 仓库里提交的那一份只是没有 nix 时的占位。
+    # 构建期生成的 `Vunac.Base.Version`：只带发布序列上的 `VERSION`。
+    #
+    # 完整版本串（`.local.<日期>+h<摘要>`）写进产物旁的 `build-version` 文件，
+    # 不编译进模块：模块内容一变，所有库派生都会失效，跨 PR 的缓存会全部落空。
     module = ''
-      -- | 构建期生成的版本信息（`VERSION` + 构建入口注入的 build kind / 日期 / 源摘要）。
+      -- | 构建期生成的版本号：仓库根 `vuna.toml` 的 `[workspace] version`。
       module Vunac.Base.Version where
 
       import Base
 
-      -- | 完整版本号：release 无后缀，nightly / local 带 `.kind.date`，全部带 `+h<源摘要>`。
+      -- | 发布序列上的版本号；完整构建串见二进制旁的 `build-version`。
       export vunaVersion : String
-      vunaVersion = "${full}"
-
-      -- | 构建类别：`release` / `nightly` / `local`。
-      export vunaBuildKind : String
-      vunaBuildKind = "${kind}"
-
-      -- | 北京日期（`YYYYMMDD`）。
-      export vunaBuildDate : String
-      vunaBuildDate = "${date}"
-
-      -- | 源树内容摘要（不是 commit hash）。
-      export vunaSourceHash : String
-      vunaSourceHash = "h${digest}"
-
-      -- | 源树是否有未提交改动（只有 local 构建可能为 `True`）。
-      export vunaIsDirty : Bool
-      vunaIsDirty = ${if dirty' then "True" else "False"}
+      vunaVersion = "${version}"
     '';
   }

@@ -493,6 +493,14 @@ let
     description = "vuna repository-only dev plugin";
   };
 
+  vuna-release = mkPlugin {
+    name = "vuna-release-${version}";
+    pkg = "vuna-release";
+    dir = "release";
+    deps = pkgDeps.release;
+    description = "vuna release version + gate checker";
+  };
+
   # 面向最终用户的完整捆绑包：入口 + 工具链 + 编译器 + 两个后端插件
   # `vuna-dev` 是独立命令，不随产品安装。
   # + base / wasm-host / 身份文件。nix 生态与自动化不依赖它（用 `automationPlugins` 组合
@@ -527,6 +535,9 @@ let
         # `vuna run --target wasm` 的执行宿主（Node/V8，`Vuna.Toolchain.Run.wasmRunner` 按此布局查找）。
         cp -r ${wasmHostSrc} "$out/share/vuna/wasm-host"
         if [ -f ${vunac-seed}/build-id ]; then cp ${vunac-seed}/build-id "$out/build-id"; fi
+        # 完整构建串落在产物根：`vuna --version` / `vunac --version` 读它（见
+        # `Vunac.Base.Version.buildVersionEff`）。
+        printf '%s\n' "${buildInfo.full}" > "$out/build-version"
       '';
 
   # 自动化 / 工具面的默认组合：CLI + 插件目录，用 `VUNA_EXEC_PATH` 串联，不复制成产品包。
@@ -631,6 +642,7 @@ let
     cp "$TMPDIR/native/bin/vunac" "$out/bin/vunac"
     if [ -f "$TMPDIR/native/build-id" ]; then cp "$TMPDIR/native/build-id" "$out/build-id"; fi
     sha256sum "$out/bin/vunac" | cut -d' ' -f1 > "$out/cache-tag"
+    printf '%s\n' "${buildInfo.full}" > "$out/build-version"
   '';
 
   vunac-native = mkStage {
@@ -852,6 +864,7 @@ in
     vuna-test
     vuna-gate
     vuna-dev
+    vuna-release
     vuna-builtin-artifact
     vuna-core-state
     vuna-version-module

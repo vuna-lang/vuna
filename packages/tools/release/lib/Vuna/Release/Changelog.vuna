@@ -1,0 +1,249 @@
+-- | `CHANGELOG.md`：只记录正式版（stable）的变动。
+--
+-- 格式（Keep a Changelog 的口径，标题按版本倒序）：
+--
+-- ```markdown
+-- ## [0.1.2] - 2026-12-14
+--
+-- ### Added
+-- - 新前端语法
+--
+-- ### Fixed
+-- - ...
+-- ```
+--
+-- 预览版（alpha / beta / rc）不写入库的 changelog：它们的发布说明由
+-- `git log v<上一个发布>..HEAD` 现生成。
+module Vuna.Release.Changelog where
+
+import Base
+import Base.Data.Int as Int
+import Base.Data.List as List
+import Base.Data.Maybe as Maybe
+import Base.Data.String as String
+import Vuna.Release.Semver as Semver
+
+-- | 变更分类（闭合集合；名字是 Keep a Changelog 的英文分类）。
+export data Category(..) : Type where
+  CatAdded : Category
+  CatChanged : Category
+  CatDeprecated : Category
+  CatRemoved : Category
+  CatFixed : Category
+  CatSecurity : Category
+
+-- | 分类的规范名。
+export categoryName : Category -> String
+categoryName CatAdded = "Added"
+categoryName CatChanged = "Changed"
+categoryName CatDeprecated = "Deprecated"
+categoryName CatRemoved = "Removed"
+categoryName CatFixed = "Fixed"
+categoryName CatSecurity = "Security"
+
+-- | 解析分类名。
+export parseCategory : String -> Maybe Category
+parseCategory "Added" = Just CatAdded
+parseCategory "Changed" = Just CatChanged
+parseCategory "Deprecated" = Just CatDeprecated
+parseCategory "Removed" = Just CatRemoved
+parseCategory "Fixed" = Just CatFixed
+parseCategory "Security" = Just CatSecurity
+parseCategory _ = Nothing
+
+-- | 一个版本段：行号、版本、出现的分类（按出现顺序）、条目数。
+export data Entry : Type where
+  MkEntry : Int -> Semver.Version -> List Category -> Int -> Entry
+
+-- | 段的行号。
+export entryLine : Entry -> Int
+entryLine (MkEntry line _ _ _) = line
+
+-- | 段的版本。
+export entryVersion : Entry -> Semver.Version
+entryVersion (MkEntry _ version _ _) = version
+
+-- | 段的分类（按出现顺序）。
+export entryCategories : Entry -> List Category
+entryCategories (MkEntry _ _ categories _) = categories
+
+-- | 段的条目数。
+export entryItems : Entry -> Int
+entryItems (MkEntry _ _ _ count) = count
+
+-- | 内部：正在累积的段落。
+data Section : Type where
+  MkSection : Int -> Semver.Version -> List Category -> Int -> Section
+
+-- | 内部：扫描状态。
+data Scan : Type where
+  MkScan : Maybe Section -> Maybe Semver.Version -> List Entry -> List String -> Scan
+
+-- | 解析 `CHANGELOG.md`，返回版本段与结构错误。
+export parseChangelog : String -> (List Entry, List String)
+parseChangelog text =
+  let
+    done = finishSection $ scan (String.lines text) 1 $ MkScan Nothing Nothing [] []
+  in (scanEntries done, scanErrors done)
+
+-- | 内部：读状态字段。
+scanSection : Scan -> Maybe Section
+scanSection (MkScan section _ _ _) = section
+
+scanPrev : Scan -> Maybe Semver.Version
+scanPrev (MkScan _ prev _ _) = prev
+
+scanEntries : Scan -> List Entry
+scanEntries (MkScan _ _ entries _) = entries
+
+scanErrors : Scan -> List String
+scanErrors (MkScan _ _ _ errors) = errors
+
+-- | 内部：追加结构错误。
+addError : String -> Int -> Scan -> Scan
+addError message lineNo (MkScan section prev entries errors) =
+  MkScan section prev entries (append errors ["CHANGELOG.md:${strFromInt lineNo}: ${message}"])
+
+-- | 内部：把当前段收尾并放进结果。
+finishSection : Scan -> Scan
+finishSection (state@(MkScan Nothing _ _ _)) = state
+finishSection (MkScan (Just (MkSection lineNo version categories count)) prev entries errors) =
+  MkScan Nothing prev (append entries [MkEntry lineNo version categories count]) errors
+
+-- | 内部：扫描入口。
+scan : List String -> Int -> Scan -> Scan
+scan [] lineNo state = state
+scan (line :: rest) lineNo state =
+  if String.trim line == "" then
+    scan rest (lineNo + 1) state
+  else if String.startsWith "## " line then
+    scan rest (lineNo + 1) (scanHeading line lineNo state)
+  else if String.startsWith "### " line then
+    scan rest (lineNo + 1) (scanCategory line lineNo state)
+  else if String.startsWith "- " line then
+    scan rest (lineNo + 1) (scanItem lineNo state)
+  else
+    scan rest (lineNo + 1) state
+
+-- | 内部：版本标题行 → 版本号。
+headingVersion : String -> Maybe Semver.Version
+headingVersion line =
+  case String.split "[" line of
+    [_, bracketed] =>
+      case String.split "]" bracketed of
+        versionText :: _ => Semver.parseVersion versionText
+        [] => Nothing
+    _ => Nothing
+
+-- | 内部：处理版本标题（先把上一段收尾）。
+scanHeading : String -> Int -> Scan -> Scan
+scanHeading line lineNo state =
+  let
+    started = finishSection state
+  in case headingVersion line of
+    Nothing => addError "版本标题必须是 `## [<version>] - <日期>`" lineNo started
+    Just version =>
+      case scanPrev started of
+        Just prev =>
+          if Semver.compareVersion version prev == LT then
+            startSection version lineNo started
+          else
+            addError
+              "版本标题必须按版本严格倒序（最新在前）：${Semver.render version}"
+              lineNo
+              (startSection version lineNo started)
+        Nothing => startSection version lineNo started
+
+-- | 内部：开始一个版本段。
+startSection : Semver.Version -> Int -> Scan -> Scan
+startSection version lineNo (MkScan _ prev entries errors) =
+  MkScan (Just (MkSection lineNo version [] 0)) (Just version) entries errors
+
+-- | 内部：分类标题的文本。
+categoryTitle : String -> String
+categoryTitle line =
+  case String.split "### " line of
+    _ :: rest => String.trim (String.join "### " rest)
+    [] => ""
+
+-- | 内部：处理分类标题。
+scanCategory : String -> Int -> Scan -> Scan
+scanCategory line lineNo state =
+  case scanSection state of
+    Nothing => addError "分类标题出现在任何版本标题之前" lineNo state
+    Just (MkSection sectionLine version categories count) =>
+      case parseCategory (categoryTitle line) of
+        Nothing =>
+          addError
+            "未知分类：${categoryTitle line}（只允许 Added / Changed / Deprecated / Removed / Fixed / Security）"
+            lineNo
+            state
+        Just category =>
+          case state of
+            MkScan _ prev entries errors =>
+              MkScan
+                (Just (MkSection sectionLine version (append categories [category]) count))
+                prev
+                entries
+                errors
+
+-- | 内部：处理一条变更条目（计入当前段的条目数）。
+scanItem : Int -> Scan -> Scan
+scanItem lineNo state =
+  case scanSection state of
+    Nothing => addError "变更条目出现在任何版本标题之前" lineNo state
+    Just (MkSection sectionLine version categories count) =>
+      case state of
+        MkScan _ prev entries errors =>
+          MkScan (Just (MkSection sectionLine version categories (count + 1))) prev entries errors
+
+-- | 内部：空表判定（避免为闭合集合引入 `Eq`）。
+isEmpty : List a -> Bool
+isEmpty [] = True
+isEmpty _ = False
+
+-- | 内部：结果里是否已有该版本的段。
+hasSection : Semver.Version -> List Entry -> Bool
+hasSection release entries =
+  List.foldl (
+      \found, entry =>
+        if found then
+          True
+        else
+          case Semver.compareVersion (entryVersion entry) release of
+            EQ => True
+            _ => False
+    ) False entries
+
+-- | 内部：单段门禁（分类非空、条目非空）。
+checkEntry : Semver.Version -> Entry -> List String
+checkEntry release entry =
+  case Semver.compareVersion (entryVersion entry) release of
+    EQ =>
+      if isEmpty (entryCategories entry) then
+        [
+          "CHANGELOG.md:${strFromInt (entryLine entry)}: ${Semver.render release} 段没有分类标题"
+        ]
+      else if entryItems entry == 0 then
+        [
+          "CHANGELOG.md:${strFromInt (entryLine entry)}: ${Semver.render release} 段没有变更条目"
+        ]
+      else
+        []
+    _ => []
+
+-- | 发布门禁：正式版必须有对应段落且至少一条变更；结构错误一律失败。
+export checkChangelog : Semver.Version -> List Entry -> List String -> List String
+checkChangelog release entries parseErrors =
+  if not (Semver.isStable release) then [] else checkStable release entries parseErrors
+
+-- | 内部：正式版的段落门禁。
+checkStable : Semver.Version -> List Entry -> List String -> List String
+checkStable release entries parseErrors =
+  let
+    missing =
+      if hasSection release entries then
+        []
+      else
+        ["CHANGELOG.md: 缺少 ${Semver.render release} 的段（正式版必须记录变动）"]
+  in append (append parseErrors missing) (List.concatMap (checkEntry release) entries)

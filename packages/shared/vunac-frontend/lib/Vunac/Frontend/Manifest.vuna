@@ -98,6 +98,8 @@ export record Manifest(..) where
   manifestLayers : List Layer
   -- | `[check.rules]`：warning 码 → 级别（`off` / `warn` / `error`）；语义由 check 消费方校验。
   manifestCheckRules : List (String, String)
+  -- | `[workspace].version`：仓库版本（只有 workspace 根声明；包 manifest 不带独立版本）。
+  manifestVersion : Maybe String
 
 -- ---------------------------------------------------------------- schema
 -- vuna.toml 字段的真源：
@@ -135,7 +137,7 @@ record ManifestSchema where
 manifestSchema : ManifestSchema
 manifestSchema =
   ManifestSchema
-    [Field ["package"] "name" FkString, Field ["workspace"] "members" FkStringList, Field ["export"] "modules" FkStringList, Field ["diagnostics"] "format" FkString, Field ["diagnostics"] "warnings" FkBool, Field ["diagnostics"] "max-errors" FkInt, Field ["diagnostics"] "lang" FkString, Field ["diagnostics"] "deny-warnings" FkBool, Field ["registry"] "index" FkString]
+    [Field ["package"] "name" FkString, Field ["workspace"] "members" FkStringList, Field ["workspace"] "version" FkString, Field ["export"] "modules" FkStringList, Field ["diagnostics"] "format" FkString, Field ["diagnostics"] "warnings" FkBool, Field ["diagnostics"] "max-errors" FkInt, Field ["diagnostics"] "lang" FkString, Field ["diagnostics"] "deny-warnings" FkBool, Field ["registry"] "index" FkString]
     [DepSourceField "path" setAccPath, DepSourceField "git" setAccGit, DepSourceField "rev" setAccRev, DepSourceField "url" setAccUrl, DepSourceField "hash" setAccHash, DepSourceField "identity" setAccIdentity]
 
 -- | 按 section + key 查简单字段（section 必须整段相等）。
@@ -694,6 +696,7 @@ buildManifest path entries =
     layers <- collectLayers path entries []
     name <- stringField path ["package"] "name" entries
     members <- stringListField path ["workspace"] "members" entries
+    wsVersion <- stringField path ["workspace"] "version" entries
     _ <- validateRootShape path entries name (orEmptyList members)
     exports <- stringListField path ["export"] "modules" entries
     deps <- collectDependencies path entries
@@ -710,7 +713,7 @@ buildManifest path entries =
     _ <- validateDiagMax path diagMax
     _ <- validateDiagLang path diagLang
     pure
-      (Manifest name (orEmptyList members) (sectionPresent entries "workspace") exports deps appDeps testDeps path diagFmt diagWarns diagMax diagLang diagDeny regIndex layers checkRules)
+      (Manifest name (orEmptyList members) (sectionPresent entries "workspace") exports deps appDeps testDeps path diagFmt diagWarns diagMax diagLang diagDeny regIndex layers checkRules wsVersion)
 
 export parseManifest : String -> String -> Check Manifest
 parseManifest path contents =
@@ -775,7 +778,7 @@ validateExports path Nothing = OkC 0
 validateExports path (Just modules) = validateModules path modules
 
 export validateManifest : Manifest -> Check Manifest
-validateManifest (Manifest name members isWorkspace exports deps appDeps testDeps path diagFmt diagWarns diagMax diagLang diagDeny regIndex layers checkRules) =
+validateManifest (Manifest name members isWorkspace exports deps appDeps testDeps path diagFmt diagWarns diagMax diagLang diagDeny regIndex layers checkRules wsVersion) =
   do
     _ <- validateName isWorkspace members path name
     _ <- validateMembers path members
@@ -783,7 +786,7 @@ validateManifest (Manifest name members isWorkspace exports deps appDeps testDep
     _ <- validateDependencies path (append deps appDeps)
     _ <- validateLayers path layers layers
     pure
-      (Manifest name members isWorkspace exports deps appDeps testDeps path diagFmt diagWarns diagMax diagLang diagDeny regIndex layers checkRules)
+      (Manifest name members isWorkspace exports deps appDeps testDeps path diagFmt diagWarns diagMax diagLang diagDeny regIndex layers checkRules wsVersion)
 
 -- manifest 所在目录：`a/b/vuna.toml` -> `a/b`；没有目录成分 -> "."。
 export manifestDir : String -> String

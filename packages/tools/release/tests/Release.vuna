@@ -1,0 +1,206 @@
+-- 发布口径的纯用例：semver 排序 / 通道解析 / 序列门禁 / TODO / CHANGELOG / BOOTSTRAP-TODO。
+module Release where
+
+import Base
+import Base.Data.List as List
+import Base.Data.Maybe as Maybe
+import Base.Data.String as String
+import Base.Data.Tuple
+import Test.Case
+import Test.Env
+import Test.Expect
+import Base.Effect.Core
+import Vuna.Release.Bootstrap as Bootstrap
+import Vuna.Release.Channel as Channel
+import Vuna.Release.Changelog as Changelog
+import Vuna.Release.Gate as Gate
+import Vuna.Release.Semver as Semver
+import Vuna.Release.Todo as Todo
+import Vuna.Release.Workspace as Workspace
+
+-- | 内部：解析版本（失败给 0.0.0，用例里不会用到）。
+v : String -> Semver.Version
+v text = Maybe.fromMaybe (Semver.core 0 0 0) (Semver.parseVersion text)
+
+-- | 内部：Ordering 的文本形态。
+orderText : Ordering -> String
+orderText LT = "lt"
+orderText EQ = "eq"
+orderText GT = "gt"
+
+-- | 内部：`(List Item, List String)` 的检查结果。
+todoErrors : String -> String -> List String
+todoErrors release text =
+  let
+    parsed = Todo.parseTodo text
+  in Todo.checkTodo (v release) (firstOf parsed) (secondOf parsed)
+
+-- | 内部：把错误表拼成一行，便于断言。
+errorText : List String -> String
+errorText errors = String.join " | " errors
+
+-- | @name release/semver-prerelease-order
+export case_semver_prerelease_order : Test.Case.TestFn
+case_semver_prerelease_order =
+  check
+    (expectEq "prerelease-order" "lt|lt|lt" "${orderText (Semver.compareVersion (v "0.1.0-alpha.2") (v "0.1.0-alpha.10"))}|${orderText (Semver.compareVersion (v "0.1.0-beta.1") (v "0.1.0-rc.1"))}|${orderText (Semver.compareVersion (v "0.1.0-rc.1") (v "0.1.0"))}")
+
+-- | @name release/semver-numeric-vs-text
+export case_semver_numeric_vs_text : Test.Case.TestFn
+case_semver_numeric_vs_text =
+  check
+    (expectEq "numeric-vs-text" "lt" (orderText (Semver.compareVersion (v "0.1.0-1") (v "0.1.0-alpha"))))
+
+-- | @name release/semver-build-ignored
+export case_semver_build_ignored : Test.Case.TestFn
+case_semver_build_ignored =
+  check
+    (expectEq "build-ignored" "eq" (orderText (Semver.compareVersion (v "0.1.0+h1") (v "0.1.0+h2"))))
+
+-- | @name release/semver-core-order
+export case_semver_core_order : Test.Case.TestFn
+case_semver_core_order =
+  check
+    (expectEq "core-order" "lt|lt" "${orderText (Semver.compareVersion (v "0.1.9") (v "0.2.0-alpha.1"))}|${orderText (Semver.compareVersion (v "0.1.2") (v "0.1.10"))}")
+
+-- | @name release/semver-parse-reject
+export case_semver_parse_reject : Test.Case.TestFn
+case_semver_parse_reject =
+  check
+    (expectEq "parse-reject" "none|none|none" "${maybeText (Semver.parseVersion "0.1")}|${maybeText (Semver.parseVersion "-1.2.3")}|${maybeText (Semver.parseVersion "0.1.0-alpha..1")}")
+
+-- | 内部：解析结果的文本形态。
+maybeText : Maybe Semver.Version -> String
+maybeText parsed =
+  case parsed of
+    Nothing => "none"
+    Just version => Semver.render version
+
+-- | @name release/semver-stage
+export case_semver_stage : Test.Case.TestFn
+case_semver_stage =
+  check
+    (expectEq "stage" "alpha.2|beta.1|rc.3|stable|none" "${stageText (Semver.stageOf (v "0.1.0-alpha.2"))}|${stageText (Semver.stageOf (v "0.1.0-beta.1"))}|${stageText (Semver.stageOf (v "0.1.0-rc.3"))}|${stageText (Semver.stageOf (v "0.1.0"))}|${stageText (Semver.stageOf (v "0.1.0-beta.1.local.20261214"))}")
+
+-- | 内部：阶段的文本形态。
+stageText : Maybe Semver.Stage -> String
+stageText parsed =
+  case parsed of
+    Nothing => "none"
+    Just stage =>
+      case stage of
+        Semver.StageStable => "stable"
+        other => "${Semver.stageName other}.${strFromInt (natToInt (Semver.stageNumber other))}"
+
+-- | @name release/channel-resolve
+export case_channel_resolve : Test.Case.TestFn
+case_channel_resolve =
+  check
+    (expectEq "channel-resolve" "v0.1.1-rc.1|v0.1.1-rc.1|v0.1.1-rc.1|v0.1.0" "${resolved (Channel.resolve Channel.ChUnstable versions)}|${resolved (Channel.resolve Channel.ChBeta versions)}|${resolved (Channel.resolve Channel.ChRc versions)}|${resolved (Channel.resolve Channel.ChStable versions)}")
+
+-- | 内部：通道解析结果的文本形态。
+versions : List Semver.Version
+versions = [v "0.1.0", v "0.1.1-beta.2", v "0.1.1-rc.1"]
+
+resolved : Maybe Semver.Version -> String
+resolved parsed =
+  case parsed of
+    Nothing => "none"
+    Just version => "v${Semver.render version}"
+
+-- | @name release/channel-alias
+export case_channel_alias : Test.Case.TestFn
+case_channel_alias =
+  check
+    (expectEq "channel-alias" "unstable|stable|nightly" "${Channel.channelName (Maybe.fromMaybe Channel.ChStable (Channel.parseChannel "alpha"))}|${Channel.channelName (Maybe.fromMaybe Channel.ChUnstable (Channel.parseChannel "latest"))}|${Channel.channelName (Maybe.fromMaybe Channel.ChStable (Channel.parseChannel "nightly"))}")
+
+-- | @name release/sequence-strict
+export case_sequence_strict : Test.Case.TestFn
+case_sequence_strict =
+  check
+    (expectEq "sequence-strict" "ok|1|1" "${gateText "0.2.0"}|${countErrors (Gate.checkSequence (v "0.2.0-alpha.1") released)}|${countErrors (Gate.checkSequence (v "0.1.2-beta.1") released)}")
+
+-- | 内部：已发布集合（含一个更高的 alpha）。
+released : List Semver.Version
+released = [v "0.1.0", v "0.1.1", v "0.2.0-alpha.1"]
+
+gateText : String -> String
+gateText release =
+  case Gate.checkSequence (v release) released of
+    [] => "ok"
+    errors => errorText errors
+
+countErrors : List String -> String
+countErrors errors = strFromInt (List.length errors)
+
+-- | @name release/todo-skip-version
+export case_todo_skip_version : Test.Case.TestFn
+case_todo_skip_version =
+  check
+    (expectContains "todo-skip-version" "0.1.2-alpha.13 <= 0.1.2-beta.1" (errorText (todoErrors "0.1.2-beta.1" "## 0.1.2-alpha.13\n\n- [ ] (#812) 用新语法重写入口\n")))
+
+-- | @name release/todo-unscheduled-ignored
+export case_todo_unscheduled_ignored : Test.Case.TestFn
+case_todo_unscheduled_ignored =
+  check
+    (expectEq "todo-unscheduled-ignored" "0" (countErrors (todoErrors "0.1.2-beta.1" "## 未排期\n\n- [ ] 以后再说\n")))
+
+-- | @name release/todo-done-not-removed
+export case_todo_done_not_removed : Test.Case.TestFn
+case_todo_done_not_removed =
+  check
+    (expectContains "todo-done-not-removed" "已完成条目应从 TODO.md 删除" (errorText (todoErrors "0.1.2" "## 0.1.2\n\n- [x] (#1) 已经做了\n")))
+
+-- | @name release/todo-heading-order
+export case_todo_heading_order : Test.Case.TestFn
+case_todo_heading_order =
+  check
+    (expectContains "todo-heading-order" "严格升序" (errorText (todoErrors "0.1.2" "## 0.2.0\n\n- [ ] 后面\n\n## 0.1.2\n\n- [ ] 前面\n")))
+
+-- | @name release/todo-issue-number
+export case_todo_issue_number : Test.Case.TestFn
+case_todo_issue_number =
+  check
+    (expectEq "todo-issue-number" "812" (itemIssueText (List.nth 0 (firstOf (Todo.parseTodo "## 0.2.0\n\n- [ ] (#812) 正文\n")))))
+
+-- | 内部：条目 issue 号的文本形态。
+itemIssueText : Maybe Todo.Item -> String
+itemIssueText item =
+  case item of
+    Nothing => "none"
+    Just found =>
+      case Todo.itemIssue found of
+        Nothing => "none"
+        Just number => strFromInt number
+
+-- | @name release/bootstrap-marker
+export case_bootstrap_marker : Test.Case.TestFn
+case_bootstrap_marker =
+  check
+    (expectEq "bootstrap-marker" "1|0|0" "${countErrors (Bootstrap.checkMarkers (v "0.1.2-beta.1") (firstOf (Bootstrap.scanText "a.vuna" "-- BOOTSTRAP-TODO(0.1.2-alpha.13): x\n")))}|${countErrors (secondOf (Bootstrap.scanText "a.vuna" "-- BOOTSTRAP-TODO(0.1.2-alpha.13): x\n"))}|${countErrors (Bootstrap.checkMarkers (v "0.1.2-beta.1") (firstOf (Bootstrap.scanText "a.vuna" "-- BOOTSTRAP-TODO(0.1.3): x\n")))}")
+
+-- | @name release/workspace-version
+export case_workspace_version : Test.Case.TestFn
+case_workspace_version =
+  check
+    (expectEq "workspace-version" "0.1.2-alpha.2|none" "${maybeStringText (Workspace.parseWorkspaceVersion "[workspace]\nversion = \"0.1.2-alpha.2\"\nmembers = []\n")}|${maybeStringText (Workspace.parseWorkspaceVersion "[workspace]\nmembers = []\n")}")
+
+-- | 内部：`Maybe String` 的文本形态。
+maybeStringText : Maybe String -> String
+maybeStringText parsed =
+  case parsed of
+    Nothing => "none"
+    Just value => value
+
+-- | @name release/changelog-stable-required
+export case_changelog_stable_required : Test.Case.TestFn
+case_changelog_stable_required =
+  check
+    (expectEq "changelog-stable-required" "1|0" "${countErrors (changelogErrors "0.1.2" "## [0.1.1] - 2026-12-01\n\n### Fixed\n- x\n")}|${countErrors (changelogErrors "0.1.2-alpha.1" "## [0.1.1] - 2026-12-01\n\n### Fixed\n- x\n")}")
+
+-- | 内部：CHANGELOG 门禁（预览版不要求段落）。
+changelogErrors : String -> String -> List String
+changelogErrors release text =
+  let
+    parsed = Changelog.parseChangelog text
+  in Changelog.checkChangelog (v release) (firstOf parsed) (secondOf parsed)

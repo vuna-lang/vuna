@@ -1,0 +1,204 @@
+-- | `TODO.md`：按目标版本排期的待办，发布门禁按 `<= 发布版本` 强制完成。
+--
+-- 文件格式（标题必须是合法版本，或 `未排期`）：
+--
+-- ```markdown
+-- ## 0.1.2-alpha.13
+--
+-- - [ ] (#812) 用新前端语法重写 Foo 的入口
+-- - [x] (#815) 删除旧入口
+--
+-- ## 未排期
+--
+-- - [ ] 评估 ...
+-- ```
+--
+-- 条目的目标版本 = **必须在这次发布完成**（比较用 `<=`，中文「以下」含边界）；
+-- 跳过中间版本发布时，被跳过版本的目标同样生效。
+module Vuna.Release.Todo where
+
+import Base
+import Base.Data.Int as Int
+import Base.Data.List as List
+import Base.Data.Maybe as Maybe
+import Base.Data.String as String
+import Vuna.Release.Semver as Semver
+
+-- | 一条待办：行号、目标版本（`Nothing` = 未排期）、是否完成、关联 issue、正文。
+export data Item : Type where
+  MkItem : Int -> Maybe Semver.Version -> Bool -> Maybe Int -> String -> Item
+
+-- | 条目行号。
+export itemLine : Item -> Int
+itemLine (MkItem line _ _ _ _) = line
+
+-- | 条目目标版本（`Nothing` = 未排期）。
+export itemTarget : Item -> Maybe Semver.Version
+itemTarget (MkItem _ target _ _ _) = target
+
+-- | 条目是否已完成。
+export itemDone : Item -> Bool
+itemDone (MkItem _ _ done _ _) = done
+
+-- | 条目关联的 issue 号。
+export itemIssue : Item -> Maybe Int
+itemIssue (MkItem _ _ _ issue _) = issue
+
+-- | 条目正文（去掉标记与 issue 前缀后）。
+export itemText : Item -> String
+itemText (MkItem _ _ _ _ text) = text
+
+-- | 内部：当前所在的标题。
+data Target : Type where
+  TargetNone : Target
+  TargetVersion : Semver.Version -> Target
+  TargetUnscheduled : Target
+
+-- | 内部：一次扫描的累积状态。
+data Scan : Type where
+  MkScan : Target -> Maybe Semver.Version -> List Item -> List String -> Scan
+
+-- | 解析 `TODO.md`，返回条目与结构错误（错误为空 = 结构合法）。
+export parseTodo : String -> (List Item, List String)
+parseTodo text =
+  let
+    done = scan (String.lines text) 1 (MkScan TargetNone Nothing [] [])
+  in (scanItems done, scanErrors done)
+
+-- | 内部：扫描入口。
+scan : List String -> Int -> Scan -> Scan
+scan [] lineNo state = state
+scan (line :: rest) lineNo state =
+  if String.trim line == "" then
+    scan rest (lineNo + 1) state
+  else if String.startsWith "## " line then
+    scan rest (lineNo + 1) (scanHeading line lineNo state)
+  else if String.startsWith "- [" line then
+    scan rest (lineNo + 1) (scanItem line lineNo state)
+  else
+    scan rest (lineNo + 1) state
+
+-- | 内部：读状态字段。
+scanTarget : Scan -> Target
+scanTarget (MkScan target _ _ _) = target
+
+scanPrev : Scan -> Maybe Semver.Version
+scanPrev (MkScan _ prev _ _) = prev
+
+scanItems : Scan -> List Item
+scanItems (MkScan _ _ items _) = items
+
+scanErrors : Scan -> List String
+scanErrors (MkScan _ _ _ errors) = errors
+
+-- | 内部：追加一条结构错误。
+addError : String -> Int -> Scan -> Scan
+addError message lineNo (MkScan target prev items errors) =
+  MkScan target prev items (append errors ["TODO.md:${strFromInt lineNo}: ${message}"])
+
+-- | 内部：追加一条待办。
+addItem : Item -> Scan -> Scan
+addItem item (MkScan target prev items errors) = MkScan target prev (append items [item]) errors
+
+-- | 内部：标题行 → 标题文本（去掉 `## ` 前缀，再 trim）。
+headingTitle : String -> String
+headingTitle line =
+  case String.split "## " line of
+    [_, title] => String.trim title
+    title :: rest => String.trim (String.join "## " rest)
+    [] => ""
+
+-- | 内部：处理一个标题行。
+scanHeading : String -> Int -> Scan -> Scan
+scanHeading line lineNo state =
+  let
+    title = headingTitle line
+  in if title == "未排期" then
+    setTarget TargetUnscheduled state
+  else
+    case Semver.parseVersion title of
+      Nothing => addError "标题既不是合法版本也不是 `未排期`：${title}" lineNo state
+      Just version =>
+        case scanPrev state of
+          Just prev => if Semver.compareVersion version prev == GT then setVersionTarget version state else addError "标题必须按版本严格升序：${title}" lineNo (setVersionTarget version state)
+          Nothing => setVersionTarget version state
+
+-- | 内部：把当前标题设为某个版本。
+setVersionTarget : Semver.Version -> Scan -> Scan
+setVersionTarget version (MkScan _ _ items errors) =
+  MkScan (TargetVersion version) (Just version) items errors
+
+-- | 内部：把当前标题设为未排期。
+setTarget : Target -> Scan -> Scan
+setTarget target (MkScan _ prev items errors) = MkScan target prev items errors
+
+-- | 内部：处理一个条目行。
+scanItem : String -> Int -> Scan -> Scan
+scanItem line lineNo state =
+  case String.split "] " line of
+    [marker, body] => finishItem marker body lineNo state
+    marker :: body :: rest => finishItem marker (String.join "] " (body :: rest)) lineNo state
+    [_] => addError "条目缺少 `] ` 分隔" lineNo state
+    [] => addError "条目缺少 `] ` 分隔" lineNo state
+
+-- | 内部：条目的标记与正文 → `Item`。
+finishItem : String -> String -> Int -> Scan -> Scan
+finishItem marker body lineNo state =
+  let
+    done = marker == "- [x" || marker == "- [X"
+    valid = marker == "- [ " || done
+  in if valid then
+    let
+      issueSplit = String.split "(#" body
+      issue =
+        case issueSplit of
+          [] => Nothing
+          _ :: after :: _ =>
+            case String.split ")" after of
+              numberText :: _ => String.parseInt numberText
+              [] => Nothing
+          _ => Nothing
+      text =
+        case issueSplit of
+          before :: after :: _ =>
+            case String.split ")" after of
+              _ :: tail :: rest => String.join ")" (tail :: rest)
+              _ => before
+          _ => body
+    in case scanTarget state of
+      TargetNone => addError "条目出现在任何 `##` 标题之前" lineNo state
+      TargetUnscheduled => addItem (MkItem lineNo Nothing done issue (String.trim text)) state
+      TargetVersion version => addItem (MkItem lineNo (Just version) done issue (String.trim text)) state
+  else
+    addError "条目标记只能是 `- [ ]` 或 `- [x]`" lineNo state
+
+-- | 发布门禁：`target <= release` 的条目必须全部完成且已从文件删除；结构错误一律失败。
+export checkTodo : Semver.Version -> List Item -> List String -> List String
+checkTodo release items parseErrors = append parseErrors (List.concatMap (checkItem release) items)
+
+-- | 内部：单条待办的发布门禁。
+checkItem : Semver.Version -> Item -> List String
+checkItem release item =
+  case itemTarget item of
+    Nothing => []
+    Just target =>
+      if Semver.compareVersion target release == GT then
+        []
+      else if itemDone item then
+        [
+          "TODO.md:${strFromInt (itemLine item)}: 已完成条目应从 TODO.md 删除（目标 ${Semver.render target}）"
+        ]
+      else
+        [
+          "TODO.md:${strFromInt (itemLine item)}: 目标 ${Semver.render target} <= ${Semver.render release}，必须在本次发布完成"
+        ]
+
+-- | 统计未排期条目数（发布说明里提示用）。
+export unscheduledCount : List Item -> Int
+unscheduledCount items =
+  List.foldl (
+      \count, item =>
+        case itemTarget item of
+          Nothing => count + 1
+          Just _ => count
+    ) 0 items
