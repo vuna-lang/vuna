@@ -15,6 +15,3 @@
       比 tag 晚一版；做法是 `release.yml` 里用刚构建的 stage3 作为锚点再跑一次
       `nix build .#vuna`）
 
-## 0.1.0-alpha.2
-
-- [ ] nightly 产物的多平台矩阵（当前只有 `x86_64-linux`）
