@@ -309,6 +309,19 @@ nativeTcbCacheOff = 80
 export nativeTcbCacheSlotOff : Int -> Int
 nativeTcbCacheSlotOff idx = nativeTcbCacheOff + 8 * idx
 
+-- | 分配门：1 = 分配必须离开快路径（GC 正在请求停车，或开了 GC 压力测试）。
+--   快路径只读这一个字；`init_gc`（压力测试）与 `gc_collect`（置 `rt_gc_requested`
+--   的同一处）维护它。
+export nativeAllocGateLabel : String
+nativeAllocGateLabel = "rt_alloc_gate"
+
+-- | 缓存覆盖的最大块字节数（最后一个缓存类的类大小 = 16 << (类数 - 1)）。
+export nativeTcbCacheMaxBlockBytes : Int
+nativeTcbCacheMaxBlockBytes = classBytesOf (nativeTcbCacheClasses - 1)
+
+classBytesOf : Int -> Int
+classBytesOf idx = if idx <= 0 then nativeMinBlockBytes else 2 * classBytesOf (idx - 1)
+
 -- | 本线程自上次 flush 起分配出去的字节数（诊断 / 后续调步用）。
 export nativeTcbSinceOff : Int
 nativeTcbSinceOff = nativeTcbCacheOff + 8 * nativeTcbCacheClasses
