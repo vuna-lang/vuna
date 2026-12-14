@@ -295,6 +295,29 @@ nativeTcbMagic = 1413697057
 export nativeTcbRetiredOff : Int
 nativeTcbRetiredOff = 72
 
+-- | 每线程尺寸类分配缓存的槽数：覆盖类 0..8（16 B..4 KiB）。更大的类没有缓存，
+--   仍走全局空闲链 / bump。
+export nativeTcbCacheClasses : Int
+nativeTcbCacheClasses = 9
+
+-- | 缓存区起点（`fs` 偏移）：`nativeTcbCacheClasses` 个槽，每槽是该线程该尺寸类的
+--   空闲块链头（块头指针，`[hdr+8]` 串链；0 = 空）。
+export nativeTcbCacheOff : Int
+nativeTcbCacheOff = 80
+
+-- | 第 `idx` 个缓存槽的 `fs` 偏移。
+export nativeTcbCacheSlotOff : Int -> Int
+nativeTcbCacheSlotOff idx = nativeTcbCacheOff + 8 * idx
+
+-- | 本线程自上次 flush 起分配出去的字节数（诊断 / 后续调步用）。
+export nativeTcbSinceOff : Int
+nativeTcbSinceOff = nativeTcbCacheOff + 8 * nativeTcbCacheClasses
+
+-- | TCB 字节数：字段 0..72、缓存区 80..151、since 152；160 起保留。
+--   子线程 TCB 放在栈顶下 `nativeTcbBytes`，入口 `rsp` 在它下面 512 字节处。
+export nativeTcbBytes : Int
+nativeTcbBytes = 256
+
 -- ---------------------------------------------------------------
 -- 线程私有宿主 scratch 块
 -- ---------------------------------------------------------------
