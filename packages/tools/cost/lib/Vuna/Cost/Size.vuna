@@ -651,11 +651,11 @@ recursiveFieldsOf : List Decl -> String -> Int
 recursiveFieldsOf [] _ = 0
 recursiveFieldsOf (d :: rest) name =
   case d of
-    DData n _ _ ctors _ _ _ _ _ _ =>
+    DData n _ _ ctors _ _ _ _ _ _ _ =>
       if n == name then maxCtorRecursion name ctors else recursiveFieldsOf rest name
-    DRecord n _ fields _ _ _ _ =>
+    DRecord n _ fields _ _ _ _ _ =>
       if n == name then countFieldMentions name fields else recursiveFieldsOf rest name
-    DAxiom _ _ _ => recursiveFieldsOf rest name
+    DAxiom _ _ _ _ => recursiveFieldsOf rest name
     DSig _ _ _ _ => recursiveFieldsOf rest name
     DFun _ _ _ _ => recursiveFieldsOf rest name
     DClass _ _ _ _ _ => recursiveFieldsOf rest name
@@ -786,6 +786,8 @@ hasOpaqueMetric [] _ = False
 hasOpaqueMetric (d :: rest) typeName =
   case d of
     DMetric name MetricOpaque _ =>
+      if nameOf name == typeName then True else hasOpaqueMetric rest typeName
+    DAxiom name _ (Just MetricOpaque) _ =>
       if nameOf name == typeName then True else hasOpaqueMetric rest typeName
     _ => hasOpaqueMetric rest typeName
 

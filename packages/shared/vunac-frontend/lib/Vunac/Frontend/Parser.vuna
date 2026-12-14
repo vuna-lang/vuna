@@ -1090,7 +1090,7 @@ parseAxiomExport op st ds =
     Vunac.Base.Check.step (parseAxiom st ds) (
         \decl, st1 =>
           case decl of
-            DAxiom name _ r => OkC (ParsedDecl Nothing (Just decl) (Just $ ESValue name $ nodeRefSpan r) Nothing Nothing, st1)
+            DAxiom name _ _ r => OkC (ParsedDecl Nothing (Just decl) (Just $ ESValue name $ nodeRefSpan r) Nothing Nothing, st1)
             _ => icInternal "parseAxiomExport: not an axiom"
       )
 
@@ -1173,11 +1173,14 @@ parseRecordExport lin st ds =
                                     \fields, st5 =>
                                       Vunac.Base.Check.step (parseDeriving st5) (
                                           \dv, st6 =>
-                                            case dv of
-                                              (derivings, via) =>
-                                                let
-                                                  decl = DRecord name params fields derivings via lin (declRefAt st ds st6)
-                                                in OkC (ParsedDecl Nothing (Just decl) (Just $ ESType name members $ declSpan decl) Nothing Nothing, st6)
+                                            Vunac.Base.Check.step (parseMetricClause st6) (
+                                                \mkind, st7 =>
+                                                  case dv of
+                                                    (derivings, via) =>
+                                                      let
+                                                        decl = DRecord name params fields derivings via lin mkind (declRefAt st ds st7)
+                                                      in OkC (ParsedDecl Nothing (Just decl) (Just $ ESType name members $ declSpan decl) Nothing Nothing, st7)
+                                              )
                                         )
                                   )
                             )
@@ -1416,7 +1419,29 @@ parseAxiom : PState -> DeclStart -> Check (Decl, PState)
 parseAxiom st ds =
   Vunac.Base.Check.bind
     (expectKw st "axiom")
-    (\st1 => Vunac.Base.Check.step (expectDottedIdent st1) (\name, st2 => Vunac.Base.Check.bind (expectSym st2 ":") (\st3 => Vunac.Base.Check.step (parseExpr (stateFuel st3) st3) (\ty, st4 => Vunac.Base.Check.bind (rejectCtxSuffix st4) (\st5 => OkC (DAxiom name ty (declRefAt st ds st5), st5))))))
+    (\st1 => Vunac.Base.Check.step (expectDottedIdent st1) (\name, st2 => Vunac.Base.Check.bind (expectSym st2 ":") (\st3 => Vunac.Base.Check.step (parseExpr (stateFuel st3) st3) (\ty, st4 => Vunac.Base.Check.bind (rejectCtxSuffix st4) (\st5 => Vunac.Base.Check.step (parseMetricClause st5) (\mkind, st6 => OkC (DAxiom name ty mkind (declRefAt st ds st6), st6)))))))
+
+-- | 类型声明上的 `metric` 子句：`metric <形态>`，紧跟 body / `deriving` 之后。
+-- 形态词与顶层 `metric T = ...` 共用 `parseMetricKind`；`metric` 后面跟的是形态词才算子句，
+-- 否则留给顶层声明（类型名可能是任意标识符）。
+parseMetricClause : PState -> Check (Maybe MetricKind, PState)
+parseMetricClause st =
+  if metricClauseStarts st then
+    Vunac.Base.Check.bind
+      (expectKw st "metric")
+      (\st1 => Vunac.Base.Check.step (parseMetricKind st1) (\kind, st2 => OkC (Just kind, st2)))
+  else
+    OkC (Nothing, st)
+
+-- | `metric` 之后紧跟形态词时是子句。
+metricClauseStarts : PState -> Bool
+metricClauseStarts st =
+  if atKw st "metric" then
+    let
+      st1 = advance st
+    in atIdentName st1 "struct" || atIdentName st1 "field" || atIdentName st1 "sum" || atIdentName st1 "size" || atIdentName st1 "index" || atKw st1 "opaque"
+  else
+    False
 
 -- | metric 声明：`metric T = struct | field f | sum f1 f2 … | size | index | opaque`。
 -- 形态词是上下文标识符（`struct` / `field` / `sum` / `size` / `index`），只有 `opaque`
@@ -1738,12 +1763,15 @@ parseDataDeclAfterHead kind lin name params st ds =
               \ctors, st2 =>
                 Vunac.Base.Check.step (parseDeriving st2) (
                     \dv, st3 =>
-                      case dv of
-                        (derivings, via) =>
-                          let
-                            ty = EVar "Type" $ detachedNodeRef $ spanOf st st1
-                            decl = DData name params ty ctors derivings via kind DataCompact lin (declRefAt st ds st3)
-                          in OkC (decl, st3)
+                      Vunac.Base.Check.step (parseMetricClause st3) (
+                          \mkind, st4 =>
+                            case dv of
+                              (derivings, via) =>
+                                let
+                                  ty = EVar "Type" $ detachedNodeRef $ spanOf st st1
+                                  decl = DData name params ty ctors derivings via kind DataCompact lin mkind (declRefAt st ds st4)
+                                in OkC (decl, st4)
+                        )
                   )
             )
       )
@@ -1758,8 +1786,11 @@ parseDataDeclAfterHead kind lin name params st ds =
                           \ctors, st4 =>
                             Vunac.Base.Check.step (parseDeriving st4) (
                                 \dv, st5 =>
-                                  case dv of
-                                    (derivings, via) => OkC (DData name params ty ctors derivings via kind DataFull lin (declRefAt st ds st5), st5)
+                                  Vunac.Base.Check.step (parseMetricClause st5) (
+                                      \mkind, st6 =>
+                                        case dv of
+                                          (derivings, via) => OkC (DData name params ty ctors derivings via kind DataFull lin mkind (declRefAt st ds st6), st6)
+                                    )
                               )
                         )
                   )
@@ -1844,8 +1875,11 @@ parseRecord lin st ds =
                               \fields, st5 =>
                                 Vunac.Base.Check.step (parseDeriving st5) (
                                     \dv, st6 =>
-                                      case dv of
-                                        (derivings, via) => OkC (DRecord name params fields derivings via lin (declRefAt st ds st6), st6)
+                                      Vunac.Base.Check.step (parseMetricClause st6) (
+                                          \mkind, st7 =>
+                                            case dv of
+                                              (derivings, via) => OkC (DRecord name params fields derivings via lin mkind (declRefAt st ds st7), st7)
+                                        )
                                   )
                             )
                       )

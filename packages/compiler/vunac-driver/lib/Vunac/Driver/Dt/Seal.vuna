@@ -48,7 +48,7 @@ sealDeclOf decls name =
       case opaqueSigType name decls of
         Just t => t
         Nothing => EVar "Type" (detachedNodeRef sealSpan)
-  in DAxiom ("vuna_seal_" ++ name) ty (detachedNodeRef sealSpan)
+  in DAxiom ("vuna_seal_" ++ name) ty Nothing (detachedNodeRef sealSpan)
 
 -- | seal 声明的合成位置（seal 不来自源码，没有源码 span 可贴）。
 export sealSpan : Span

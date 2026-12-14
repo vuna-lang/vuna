@@ -419,7 +419,7 @@ itemsOfDecl table decls (DFun name pats body sp) =
         (spanStartLine (nodeRefSpan sp))
         []
     ]
-itemsOfDecl table decls (DData name params kind ctors derivings viaField dataKind style lin sp) =
+itemsOfDecl table decls (DData name params kind ctors derivings viaField dataKind style lin _ sp) =
   if isPrivate name then
     []
   else
@@ -432,7 +432,7 @@ itemsOfDecl table decls (DData name params kind ctors derivings viaField dataKin
         (spanStartLine (nodeRefSpan sp))
         (ctorItems table name ctors)
     ]
-itemsOfDecl table decls (DRecord name params fields derivings viaField lin sp) =
+itemsOfDecl table decls (DRecord name params fields derivings viaField lin _ sp) =
   if isPrivate name then
     []
   else
@@ -458,7 +458,7 @@ itemsOfDecl table decls (DClass name params supers methods sp) =
         (spanStartLine (nodeRefSpan sp))
         (methodItems table name methods)
     ]
-itemsOfDecl table decls (DAxiom name ty sp) =
+itemsOfDecl table decls (DAxiom name ty _ sp) =
   if isPrivate name then
     []
   else

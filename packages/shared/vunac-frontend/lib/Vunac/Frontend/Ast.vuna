@@ -249,19 +249,19 @@ export data MetricKind(..) : Type where
 export data Decl(..) : Type where
   -- `data Name params : kind where`；kind 是索引族的类型表达式（只接受 `Type`）。
   -- `viaField` 后的 `DataKind` 是普通 data / newtype；`DataStyle` 记录 `where` 还是紧凑写法；
-  -- 末位 `Bool` 是 `lin data` 标记。
-  DData : String -> List String -> Expr -> List Ctor -> List String -> Bool -> DataKind -> DataStyle -> Bool -> NodeRef -> Decl
+  -- 倒数第二位是 `lin data` 标记，最后一位是 `metric` 子句（没有则 `Nothing`）。
+  DData : String -> List String -> Expr -> List Ctor -> List String -> Bool -> DataKind -> DataStyle -> Bool -> Maybe MetricKind -> NodeRef -> Decl
   -- `axiom name : Ty` —— 无体的可擦除/不透明顶层（D10）。
   -- 它是**类型层**定义：类型层引用合法，运行时使用由擦除检查报错。
-  DAxiom : String -> Expr -> NodeRef -> Decl
+  -- 末位之前的 `Maybe MetricKind` 是 `metric` 子句（`axiom` 只接受 `opaque`）。
+  DAxiom : String -> Expr -> Maybe MetricKind -> NodeRef -> Decl
   -- 受限 FFI：`extern "c_name" : Ty`（无体；运行时由 C 链接提供）。
   -- 顶层签名可带 class 约束上下文（`f : Eq a, Show b => τ`）；ctx 是约束表达式
   -- （每个形如 `C arg`，都是单参数 class 应用）。空 ctx = 无显式约束。
   DSig : String -> List Expr -> Expr -> NodeRef -> Decl
   DFun : String -> List Pat -> Expr -> NodeRef -> Decl
-  -- 末位 `Bool` 是 `lin record` 标记（降级成 DData 时透传）。
-  -- `derivings` 后的 `Bool` 是 `deriving via field` 标记。
-  DRecord : String -> List String -> List Field -> List String -> Bool -> Bool -> NodeRef -> Decl
+  -- `lin record` 标记是第一个 `Bool`，`deriving via field` 是第二个，末位之前是 `metric` 子句。
+  DRecord : String -> List String -> List Field -> List String -> Bool -> Bool -> Maybe MetricKind -> NodeRef -> Decl
   -- `supers` 是父类约束（`Functor f => Applicative f` 的前缀），放在参数与方法之间。
   DClass : String -> List ClassParam -> List Expr -> List ClassMethod -> NodeRef -> Decl
   DInstance : List Expr -> Expr -> List Decl -> NodeRef -> Decl
@@ -478,11 +478,11 @@ doStmtRef (DLet binds r) = r
 
 -- | 声明的节点身份 + 区间。
 export declRef : Decl -> NodeRef
-declRef (DData name params kind ctors derivings viaField dataKind style lin r) = r
-declRef (DAxiom name ty r) = r
+declRef (DData name params kind ctors derivings viaField dataKind style lin mkind r) = r
+declRef (DAxiom name ty mkind r) = r
 declRef (DSig name ctx ty r) = r
 declRef (DFun name pats body r) = r
-declRef (DRecord name params fields derivings viaField lin r) = r
+declRef (DRecord name params fields derivings viaField lin mkind r) = r
 declRef (DClass name params supers methods r) = r
 declRef (DInstance ctxE head methods r) = r
 declRef (DMetric name kind r) = r
@@ -567,13 +567,13 @@ export declCtorArity : String -> List Decl -> Maybe Int
 declCtorArity name [] = Nothing
 declCtorArity name (d :: rest) =
   case d of
-    DData _dname _params _kind ctors _derivings _viaField _dataKind _style _lin _sp =>
+    DData _dname _params _kind ctors _derivings _viaField _dataKind _style _lin _metric _sp =>
       case lookupCtorArity name ctors of
         Just arity => Just arity
         Nothing => declCtorArity name rest
-    DRecord dname _params fields _derivings _viaField _lin _sp =>
+    DRecord dname _params fields _derivings _viaField _lin _metric _sp =>
       if name == dname then Just $ natToInt $ length fields else declCtorArity name rest
-    DAxiom name _ty _sp => declCtorArity name rest
+    DAxiom name _ty _metric _sp => declCtorArity name rest
     DSig name _ctx _ty _sp => declCtorArity name rest
     DFun name _pats _body _sp => declCtorArity name rest
     DClass _tname _params _supers _methods _sp => declCtorArity name rest
@@ -582,11 +582,11 @@ declCtorArity name (d :: rest) =
 
 export declNames : Decl -> List String
 declNames (DFun name pats body _) = [name]
-declNames (DAxiom name ty _) = [name]
+declNames (DAxiom name ty mkind _) = [name]
 declNames (DSig name ctx ty _) = [name]
-declNames (DData dname params kind ctors derivings viaField dataKind style lin _) =
+declNames (DData dname params kind ctors derivings viaField dataKind style lin mkind _) =
   map ctorName ctors
-declNames (DRecord dname params fields derivings viaField lin _) = [dname]
+declNames (DRecord dname params fields derivings viaField lin mkind _) = [dname]
 declNames (DClass tname params supers methods _) = map classMethodName methods
 declNames (DInstance ctxE head methods _) = []
 declNames (DMetric _name _kind _sp) = []
@@ -598,23 +598,23 @@ export topNames : List Decl -> List String
 topNames decls = concatMap declNames decls
 
 export declAllNames : Decl -> List String
-declAllNames (DData dname params kind ctors derivings viaField dataKind style lin _) =
+declAllNames (DData dname params kind ctors derivings viaField dataKind style lin mkind _) =
   dname :: map ctorName ctors
-declAllNames (DRecord dname params fields derivings viaField lin _) = [dname]
+declAllNames (DRecord dname params fields derivings viaField lin mkind _) = [dname]
 declAllNames (DClass tname params supers methods _) = tname :: map classMethodName methods
 declAllNames (DFun name pats body _) = [name]
-declAllNames (DAxiom name ty _) = [name]
+declAllNames (DAxiom name ty mkind _) = [name]
 declAllNames (DSig name ctx ty _) = [name]
 declAllNames (DInstance ctxE head methods _) = []
 declAllNames (DMetric _name _kind _sp) = []
 
 _declCtors : Decl -> List String
-_declCtors (DData dname params kind ctors derivings viaField dataKind style lin _) =
+_declCtors (DData dname params kind ctors derivings viaField dataKind style lin mkind _) =
   map ctorName ctors
-_declCtors (DRecord dname params fields derivings viaField lin _) = [dname]
+_declCtors (DRecord dname params fields derivings viaField lin mkind _) = [dname]
 _declCtors (DClass tname params supers methods _) = map classMethodName methods
 _declCtors (DFun name pats body _) = []
-_declCtors (DAxiom name ty _) = []
+_declCtors (DAxiom name ty mkind _) = []
 _declCtors (DSig name ctx ty _) = []
 _declCtors (DInstance ctxE head methods _) = []
 _declCtors (DMetric _name _kind _sp) = []
@@ -623,11 +623,11 @@ export ctorsOf : List Decl -> List String
 ctorsOf decls = concatMap _declCtors decls
 
 export declTypeNames : Decl -> List String
-declTypeNames (DData name params kind ctors derivings viaField dataKind style lin _) = [name]
-declTypeNames (DRecord name params fields derivings viaField lin _) = [name]
+declTypeNames (DData name params kind ctors derivings viaField dataKind style lin mkind _) = [name]
+declTypeNames (DRecord name params fields derivings viaField lin mkind _) = [name]
 declTypeNames (DClass name params supers methods _) = [name]
 declTypeNames (DFun name pats body _) = []
-declTypeNames (DAxiom name ty _) = []
+declTypeNames (DAxiom name ty mkind _) = []
 declTypeNames (DSig name ctx ty _) = []
 declTypeNames (DInstance ctxE head methods _) = []
 declTypeNames (DMetric _name _kind _sp) = []
@@ -636,11 +636,28 @@ export typeNamesOf : List Decl -> List String
 typeNamesOf decls = concatMap declTypeNames decls
 
 export declDerivings : Decl -> List String
-declDerivings (DData name params kind ctors derivings viaField dataKind style lin _) = derivings
-declDerivings (DRecord name params fields derivings viaField lin _) = derivings
-declDerivings (DAxiom name ty _) = []
+declDerivings (DData name params kind ctors derivings viaField dataKind style lin mkind _) =
+  derivings
+declDerivings (DRecord name params fields derivings viaField lin mkind _) = derivings
+declDerivings (DAxiom name ty mkind _) = []
 declDerivings (DSig name ctx ty _) = []
 declDerivings (DFun name pats body _) = []
 declDerivings (DClass name params supers methods _) = []
 declDerivings (DInstance ctxE head methods _) = []
 declDerivings (DMetric _name _kind _sp) = []
+
+-- | 声明上的尺寸度量：类型声明上的 `metric` 子句，或顶层的 `metric T = ...`。
+export declMetric : Decl -> Maybe MetricKind
+declMetric (DData _name _params _kind _ctors _derivings _viaField _dataKind _style _lin (Just kind) _sp) =
+  Just kind
+declMetric (DRecord _name _params _fields _derivings _viaField _lin (Just kind) _sp) = Just kind
+declMetric (DAxiom _name _ty (Just kind) _sp) = Just kind
+declMetric (DMetric _name kind _sp) = Just kind
+declMetric _ = Nothing
+
+-- | 尺寸度量的来源节点（诊断定位 / 注释锚点）。
+export declMetricRef : Decl -> Maybe NodeRef
+declMetricRef decl =
+  case declMetric decl of
+    Nothing => Nothing
+    Just _kind => Just (declRef decl)

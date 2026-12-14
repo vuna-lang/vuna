@@ -12,33 +12,45 @@ import Vunac.Frontend.Ast
 import Vunac.Frontend.Name
 import Vunac.Elab.Records
 
--- | 校验一个模块的全部 `metric` 声明；返回校验通过的声明数（观测计数用）。
+-- | 校验一个模块的全部 `metric`：类型声明上的 `metric` 子句与顶层 `metric T = ...` 两种来源；
+-- 返回校验通过的条数（观测计数用）。
 export checkMetrics : List RecordMeta -> List Decl -> Check Int
 checkMetrics records decls = checkMetricsGo decls decls records (HashMap.fromList []) 0
 
 checkMetricsGo : List Decl -> List Decl -> List RecordMeta -> HashMap String Bool -> Int -> Check Int
 checkMetricsGo [] _allDecls _records _seen n = OkC n
 checkMetricsGo ((DMetric name kind sp) :: rest) allDecls records seen n =
+  checkOne name kind (nodeRefSpan sp) rest allDecls records seen n
+checkMetricsGo (decl :: rest) allDecls records seen n =
+  case metricOwner decl of
+    Just name =>
+      case declMetric decl of
+        Just kind => checkOne name kind (nodeRefSpan (declRef decl)) rest allDecls records seen n
+        Nothing => checkMetricsGo rest allDecls records seen n
+    Nothing => checkMetricsGo rest allDecls records seen n
+
+-- | 单条 `metric` 的语义检查（子句与顶层声明两种来源共用）。
+checkOne : String -> MetricKind -> Span -> List Decl -> List Decl -> List RecordMeta -> HashMap String Bool -> Int -> Check Int
+checkOne name kind sp rest allDecls records seen n =
   if HashMap.member name seen then
-    tcErr1 (nodeRefSpan sp) (MetricDuplicate name) name
+    tcErr1 sp (MetricDuplicate name) name
   else
     case recordOfName name records of
       Just rm =>
         case missingMetricField kind rm of
           Nothing => checkMetricsGo rest allDecls records (HashMap.insert name True seen) (n + 1)
-          Just bad => tcErr2 (nodeRefSpan sp) (MetricBadField name bad) name bad
+          Just bad => tcErr2 sp (MetricBadField name bad) name bad
       Nothing =>
         if isDataName name allDecls then
           case fieldOnNonRecord kind of
             Nothing => checkMetricsGo rest allDecls records (HashMap.insert name True seen) (n + 1)
-            Just bad => tcErr2 (nodeRefSpan sp) (MetricBadField name bad) name bad
+            Just bad => tcErr2 sp (MetricBadField name bad) name bad
         else if isAxiomName name allDecls then
-          if kindIsOpaque kind then checkMetricsGo rest allDecls records (HashMap.insert name True seen) (n + 1) else tcErr1 (nodeRefSpan sp) (MetricMisplaced name) name
+          if kindIsOpaque kind then checkMetricsGo rest allDecls records (HashMap.insert name True seen) (n + 1) else tcErr1 sp (MetricMisplaced name) name
         else if isLocalTypeName name allDecls then
-          tcErr1 (nodeRefSpan sp) (MetricMisplaced name) name
+          tcErr1 sp (MetricMisplaced name) name
         else
-          tcErr1 (nodeRefSpan sp) (MetricForeignType name) name
-checkMetricsGo (_ :: rest) allDecls records seen n = checkMetricsGo rest allDecls records seen n
+          tcErr1 sp (MetricForeignType name) name
 
 kindIsOpaque : MetricKind -> Bool
 kindIsOpaque MetricOpaque = True
@@ -68,9 +80,17 @@ fieldOnNonRecord _ = Nothing
 isDataName : String -> List Decl -> Bool
 isDataName name decls = anyNamed name (filter isDataDecl decls)
 
+-- | `metric` 子句的宿主类型名（`data` / `record` / `axiom`）。
+metricOwner : Decl -> Maybe String
+metricOwner (DData name _params _kind _ctors _derivings _viaField _dataKind _style _lin _metric _sp) =
+  Just name
+metricOwner (DRecord name _params _fields _derivings _viaField _lin _metric _sp) = Just name
+metricOwner (DAxiom name _ty _metric _sp) = Just name
+metricOwner _ = Nothing
+
 isDataDecl : Decl -> Bool
-isDataDecl (DData _ _ _ _ _ _ _ _ _ _) = True
-isDataDecl (DRecord _ _ _ _ _ _ _) = True
+isDataDecl (DData _ _ _ _ _ _ _ _ _ _ _) = True
+isDataDecl (DRecord _ _ _ _ _ _ _ _) = True
 isDataDecl _ = False
 
 -- | 本模块的类型层 axiom（`opaque` 允许落在它上面）。
@@ -79,7 +99,7 @@ isAxiomName name decls = anyAxiomNamed name decls
 
 anyAxiomNamed : String -> List Decl -> Bool
 anyAxiomNamed _name [] = False
-anyAxiomNamed name ((DAxiom n _ _) :: rest) = if n == name then True else anyAxiomNamed name rest
+anyAxiomNamed name ((DAxiom n _ _ _) :: rest) = if n == name then True else anyAxiomNamed name rest
 anyAxiomNamed name (_ :: rest) = anyAxiomNamed name rest
 
 -- | 本模块声明过这个名字（类型层）：data / record / class。
@@ -91,8 +111,8 @@ anyNamed _name [] = False
 anyNamed name (d :: rest) = if declHasName name d then True else anyNamed name rest
 
 declHasName : String -> Decl -> Bool
-declHasName name (DData n _ _ _ _ _ _ _ _ _) = n == name
-declHasName name (DRecord n _ _ _ _ _ _) = n == name
+declHasName name (DData n _ _ _ _ _ _ _ _ _ _) = n == name
+declHasName name (DRecord n _ _ _ _ _ _ _) = n == name
 declHasName _ _ = False
 
 recordOfName : String -> List RecordMeta -> Maybe RecordMeta

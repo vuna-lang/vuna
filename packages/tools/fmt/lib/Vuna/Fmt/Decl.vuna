@@ -151,29 +151,32 @@ renderDataHeader env at prefix name params members kind dataKind DataFull _ =
 
 -- | 内部：按声明种类分发到具体渲染。
 renderDeclBody : FmtDeclMods -> List FixityDecl -> FmtCtx -> Decl -> Doc
-renderDeclBody mods env at (DData name params kind ctors derivings viaField dataKind DataCompact lin sp) =
+renderDeclBody mods env at (DData name params kind ctors derivings viaField dataKind DataCompact lin mkind sp) =
   let
     prefix = lookupText name mods.fdmPrefix ++ linearPrefix lin
     members = membersSuffix (lookupMembersText name mods.fdmMembers)
     header = renderDataHeader env at prefix name params members kind dataKind DataCompact ctors
     derivDocs = renderDerivings viaField derivings
-  in appendDoc (text header) (derivingBlock derivDocs)
-renderDeclBody mods env at (DData name params kind ctors derivings viaField dataKind DataFull lin sp) =
+  in appendDoc (appendDoc (text header) (derivingBlock derivDocs)) (metricClauseBlock mkind)
+renderDeclBody mods env at (DData name params kind ctors derivings viaField dataKind DataFull lin mkind sp) =
   let
     prefix = lookupText name mods.fdmPrefix ++ linearPrefix lin
     members = membersSuffix (lookupMembersText name mods.fdmMembers)
     header = renderDataHeader env at prefix name params members kind dataKind DataFull ctors
     ctorDocs = map (renderCtorDecl env at) ctors
     derivDocs = renderDerivings viaField derivings
-  in appendDoc (bodyBlock header ctorDocs) (derivingBlock derivDocs)
-renderDeclBody mods env at (DAxiom name ty sp) =
-  text
-    (lookupText name mods.fdmPrefix ++ "axiom " ++ declNameText name ++ " : " ++ renderTypeExpr env at ty)
+  in appendDoc
+    (appendDoc (bodyBlock header ctorDocs) (derivingBlock derivDocs))
+    (metricClauseBlock mkind)
+renderDeclBody mods env at (DAxiom name ty mkind sp) =
+  appendDoc
+    (text (lookupText name mods.fdmPrefix ++ "axiom " ++ declNameText name ++ " : " ++ renderTypeExpr env at ty))
+    (metricClauseBlock mkind)
 renderDeclBody mods env at (DSig name ctx ty sp) =
   text
     (lookupText name mods.fdmPrefix ++ declNameText name ++ " : " ++ renderInstanceCtx env at ctx ++ renderTypeExpr env at ty)
 renderDeclBody mods env at (DFun name pats body sp) = renderClause env at name pats body
-renderDeclBody mods env at (DRecord name params fields derivings viaField lin sp) =
+renderDeclBody mods env at (DRecord name params fields derivings viaField lin mkind sp) =
   let
     prefix = lookupText name mods.fdmPrefix ++ linearPrefix lin
     members = membersSuffix (lookupMembersText name mods.fdmMembers)
@@ -181,7 +184,9 @@ renderDeclBody mods env at (DRecord name params fields derivings viaField lin sp
     fieldDocs = map (renderRecordField env at) fields
     derivDocs = renderDerivings viaField derivings
     bodyDocs = fieldDocs
-  in appendDoc (bodyBlock header bodyDocs) (derivingBlock derivDocs)
+  in appendDoc
+    (appendDoc (bodyBlock header bodyDocs) (derivingBlock derivDocs))
+    (metricClauseBlock mkind)
 renderDeclBody mods env at (DClass name params supers methods sp) =
   let
     members = membersSuffix (lookupMembersText name mods.fdmMembers)
@@ -212,6 +217,11 @@ metricKindText (MetricSum fs) = "sum${joinSpace fs}"
 metricKindText MetricSize = "size"
 metricKindText MetricIndex = "index"
 metricKindText MetricOpaque = "opaque"
+
+-- | 内部：类型声明上的 `metric` 子句（无子句时为空）。
+metricClauseBlock : Maybe MetricKind -> Doc
+metricClauseBlock Nothing = empty
+metricClauseBlock (Just kind) = appendDoc hard (text ("metric " ++ metricKindText kind))
 
 -- | 内部：声明位的运算符名要带括号（`(==) : ...` / `(::) : ...`）。
 declNameText : String -> String

@@ -464,10 +464,10 @@ dfunNames (d :: rest) =
     DFun name _pats _body _sp => name :: dfunNames rest
     DInstance _ctx _head methods _sp => append (dfunNames methods) (dfunNames rest)
     DMetric _ _ _ => dfunNames rest
-    DData _ _ _ _ _ _ _ _ _ _ => dfunNames rest
-    DAxiom _ _ _ => dfunNames rest
+    DData _ _ _ _ _ _ _ _ _ _ _ => dfunNames rest
+    DAxiom _ _ _ _ => dfunNames rest
     DSig _ _ _ _ => dfunNames rest
-    DRecord _ _ _ _ _ _ _ => dfunNames rest
+    DRecord _ _ _ _ _ _ _ _ => dfunNames rest
     DClass _ _ _ _ _ => dfunNames rest
 
 export checkTerminationDeclsWith : List String -> List Decl -> Check Int
