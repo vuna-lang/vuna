@@ -2,7 +2,7 @@
 name = "vuna-frontend-growth"
 cost = "standard"
 tags = ["kind:perf", "pkg:vunac-frontend", "pkg:vunac-loader", "type:perf", "only:nightly"]
-weight = 60
+weight = 120
 requires = ["vunac", "vuna-dev"]
 description = "前端解析 / 检查增长率"
 

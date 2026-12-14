@@ -2,7 +2,7 @@
 name = "vuna-wasm-browser"
 cost = "standard"
 tags = ["kind:backend", "pkg:vuna-target-wasm", "pkg:vuna-ir", "kind:web", "only:nightly"]
-weight = 60
+weight = 5
 requires = ["vunac", "exec-path", "wasm-runner"]
 description = "浏览器可跑面冒烟"
 

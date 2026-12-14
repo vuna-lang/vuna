@@ -2,7 +2,7 @@
 name = "vuna-wasm-browser-smoke"
 cost = "standard"
 tags = ["kind:package", "always", "only:nightly"]
-weight = 600
+weight = 25
 description = "headless Chromium 实跑 wasm 产物"
 
 [[observe]]
