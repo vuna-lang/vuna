@@ -1644,7 +1644,7 @@ vuna_Vunac_x46_Loader_x46_Macro_x46_qualifyResult:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-56], rax
   mov rdx, rax
-  mov qword ptr [rdx], 15
+  mov qword ptr [rdx], 12
   mov rax, [rbp-48]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
@@ -2479,7 +2479,7 @@ vuna_Vunac_x46_Loader_x46_Macro_x46_wrapResolvedName:
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-64], rax
-  cmp qword ptr [rbp-64], 13
+  cmp qword ptr [rbp-64], 10
   jne .L135
   mov rdx, [rbp-56]
   mov rax, [rdx+8]
@@ -2488,7 +2488,7 @@ vuna_Vunac_x46_Loader_x46_Macro_x46_wrapResolvedName:
   mov rax, [rbp-72]
   jmp .L136
   .L135:
-  cmp qword ptr [rbp-64], 12
+  cmp qword ptr [rbp-64], 9
   jne .L137
   .L135x:
   mov rdx, [rbp-56]
@@ -2508,7 +2508,7 @@ vuna_Vunac_x46_Loader_x46_Macro_x46_wrapResolvedName:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-112], rax
   mov rdx, rax
-  mov qword ptr [rdx], 15
+  mov qword ptr [rdx], 12
   mov rax, [rbp-104]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
@@ -2534,7 +2534,7 @@ vuna_Vunac_x46_Loader_x46_Macro_x46_wrapResolvedName:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-136], rax
   mov rdx, rax
-  mov qword ptr [rdx], 15
+  mov qword ptr [rdx], 12
   mov rax, [rbp-128]
   mov qword ptr [rdx+8], rax
   mov rax, rdx

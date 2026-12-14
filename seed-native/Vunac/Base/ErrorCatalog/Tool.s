@@ -105,7 +105,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Tool_x46_toolDesc:
   ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Tool_x46_allToolCodes
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Tool_x46_allToolCodes:
-  mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9562]
+  mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9540]
   ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Tool_x46_toolAll
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Tool_x46_toolAll:
@@ -116,5 +116,5 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Tool_x46_toolAll:
   mov rdi, [rip + rt_caf_Vunac_x46_Base_x46_ErrorCatalog_x46_Tool_x46_allToolCodes]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Data_x46_List_x46_map_x36_s9563
+  jmp vuna_Base_x46_Data_x46_List_x46_map_x36_s9541
 .section .note.GNU-stack,"",@progbits

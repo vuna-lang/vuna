@@ -11274,7 +11274,7 @@ vuna_Vunac_x46_Elab_x46_Match_x46_litAltExprGo:
   call rt_alloc16
   mov qword ptr [rbp-776], rax
   mov rdx, rax
-  mov qword ptr [rdx], 22
+  mov qword ptr [rdx], 21
   mov rax, rdx
   mov qword ptr [rbp-776], 0
   mov qword ptr [rbp-784], rax
@@ -11330,7 +11330,7 @@ vuna_Vunac_x46_Elab_x46_Match_x46_buildColumnExpr:
   call rt_alloc16
   mov qword ptr [rbp-56], rax
   mov rdx, rax
-  mov qword ptr [rdx], 31
+  mov qword ptr [rdx], 30
   mov rax, rdx
   mov qword ptr [rbp-56], 0
   mov qword ptr [rbp-64], rax
@@ -11690,7 +11690,7 @@ vuna_Vunac_x46_Elab_x46_Match_x46_asColumn:
   call rt_alloc16
   mov qword ptr [rbp-64], rax
   mov rdx, rax
-  mov qword ptr [rdx], 31
+  mov qword ptr [rdx], 30
   mov rax, rdx
   mov qword ptr [rbp-64], 0
   mov qword ptr [rbp-72], rax

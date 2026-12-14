@@ -2830,7 +2830,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   call rt_str_eq
   test rax, rax
   je .L248
-  mov rax, 3
+  mov rax, 2
   jmp .L249
   .L248:
   mov rax, [rbp-16]
@@ -2842,7 +2842,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   call rt_str_eq
   test rax, rax
   je .L250
-  mov rax, 5
+  mov rax, 4
   jmp .L251
   .L250:
   mov rax, [rbp-16]
@@ -2878,7 +2878,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   call rt_str_eq
   test rax, rax
   je .L256
-  mov rax, 5
+  mov rax, 4
   jmp .L257
   .L256:
   mov rax, [rbp-16]
@@ -2890,7 +2890,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   call rt_str_eq
   test rax, rax
   je .L258
-  mov rax, 5
+  mov rax, 4
   jmp .L259
   .L258:
   mov rax, [rbp-16]

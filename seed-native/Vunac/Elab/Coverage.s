@@ -5095,7 +5095,7 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_improveDiag:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-120], rax
   mov rdx, rax
-  mov qword ptr [rdx], 61
+  mov qword ptr [rdx], 60
   mov rax, [rbp-112]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-128], rdx

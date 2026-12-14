@@ -4424,7 +4424,7 @@ vuna_Vunac_x46_Base_x46_Hash_x46_digestIntOf:
   mov qword ptr [rbp-32], rax
   mov rdi, [rbp-24]
   mov rsi, rax
-  call vuna_Base_x46_Data_x46_List_x46_foldl_x36_s9575
+  call vuna_Base_x46_Data_x46_List_x46_foldl_x36_s9553
   mov qword ptr [rbp-40], rax
   mov rax, 4611686018427387903
   mov qword ptr [rbp-48], rax
@@ -4607,7 +4607,7 @@ vuna_Vunac_x46_Base_x46_Hash_x46_contentKey:
   mov qword ptr [rbp-96], rax
   mov rdi, [rbp-24]
   mov rsi, rax
-  call vuna_Base_x46_Data_x46_List_x46_foldl_x36_s9575
+  call vuna_Base_x46_Data_x46_List_x46_foldl_x36_s9553
   mov qword ptr [rbp-104], rax
   mov rax, 4611686018427387903
   mov qword ptr [rbp-112], rax
@@ -4991,7 +4991,7 @@ vuna_Vunac_x46_Base_x46_Hash_x46_digestHex:
   .p2align 4
   .L154:
   mov rdi, [rbp-16]
-  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9576
+  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9554
   mov qword ptr [rbp-24], rax
   mov rdi, rax
   mov rsp, rbp
@@ -5035,7 +5035,7 @@ vuna_Vunac_x46_Base_x46_Hash_x46_contentAddress:
   call vuna_Vunac_x46_Base_x46_Hash_x46_sha256OfString
   mov qword ptr [rbp-88], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9576
+  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9554
   mov qword ptr [rbp-96], rax
   mov rdi, rax
   mov rsp, rbp
@@ -5080,7 +5080,7 @@ vuna_Vunac_x46_Base_x46_Hash_x46_contentKeyAndAddress:
   mov qword ptr [rbp-88], rax
   mov rdi, 0
   mov rsi, rax
-  call vuna_Base_x46_Data_x46_List_x46_foldl_x36_s9575
+  call vuna_Base_x46_Data_x46_List_x46_foldl_x36_s9553
   mov qword ptr [rbp-96], rax
   mov rax, 4611686018427387903
   mov qword ptr [rbp-104], rax
@@ -5089,7 +5089,7 @@ vuna_Vunac_x46_Base_x46_Hash_x46_contentKeyAndAddress:
   call rt_bit_and
   mov qword ptr [rbp-112], rax
   mov rdi, [rbp-88]
-  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9576
+  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9554
   mov qword ptr [rbp-120], rax
   mov rdi, rax
   call rt_strConcatMany

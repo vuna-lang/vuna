@@ -3559,7 +3559,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_uniqueCtorTarget:
   call rt_alloc32
   mov qword ptr [rbp-200], rax
   mov rdx, rax
-  mov qword ptr [rdx], 12
+  mov qword ptr [rdx], 9
   mov rax, [rbp-136]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-192]
@@ -5117,7 +5117,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_dottedFieldSelector:
   call rt_alloc32
   mov qword ptr [rbp-128], rax
   mov rdx, rax
-  mov qword ptr [rdx], 18
+  mov qword ptr [rdx], 15
   mov rax, [rbp-112]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-120]
@@ -8532,7 +8532,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_pickValueOrOver:
   call rt_alloc32
   mov qword ptr [rbp-128], rax
   mov rdx, rax
-  mov qword ptr [rdx], 13
+  mov qword ptr [rdx], 10
   mov rax, [rbp-112]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-120]
@@ -8558,7 +8558,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_pickValueOrOver:
   call rt_alloc32
   mov qword ptr [rbp-160], rax
   mov rdx, rax
-  mov qword ptr [rdx], 13
+  mov qword ptr [rdx], 10
   mov rax, [rbp-144]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-152]
@@ -8620,7 +8620,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_pickCtorOrOver:
   call rt_alloc32
   mov qword ptr [rbp-96], rax
   mov rdx, rax
-  mov qword ptr [rdx], 12
+  mov qword ptr [rdx], 9
   mov rax, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-88]
@@ -8646,7 +8646,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_pickCtorOrOver:
   call rt_alloc32
   mov qword ptr [rbp-128], rax
   mov rdx, rax
-  mov qword ptr [rdx], 12
+  mov qword ptr [rdx], 9
   mov rax, [rbp-112]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-120]
@@ -9709,7 +9709,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_checkDebugConstruct:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-112], rax
   mov rdx, rax
-  mov qword ptr [rdx], 81
+  mov qword ptr [rdx], 80
   mov rax, [rbp-104]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-120], rdx
@@ -9796,7 +9796,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_modulePackageIn:
   mov rdi, [rbp-32]
   mov rsi, [rbp-40]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9590
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9568
   mov qword ptr [rbp-64], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -15384,7 +15384,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveGlobal_lam872:
   call rt_alloc32
   mov qword ptr [rbp-320], rax
   mov rdx, rax
-  mov qword ptr [rdx], 13
+  mov qword ptr [rdx], 10
   mov rax, [rbp-280]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-312]
@@ -24077,7 +24077,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDoChain_lam1201:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-56], rax
   mov rdx, rax
-  mov qword ptr [rdx], 17
+  mov qword ptr [rdx], 14
   mov rax, [rbp-48]
   mov qword ptr [rbp-48], 0
   mov qword ptr [rdx+8], rax
@@ -24377,7 +24377,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDoChain_lam1205:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-72], rax
   mov rdx, rax
-  mov qword ptr [rdx], 16
+  mov qword ptr [rdx], 13
   mov rax, [rbp-64]
   mov qword ptr [rbp-64], 0
   mov qword ptr [rdx+8], rax
@@ -24709,7 +24709,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDoChain_lam1208:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-64], rax
   mov rdx, rax
-  mov qword ptr [rdx], 16
+  mov qword ptr [rdx], 13
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
   mov qword ptr [rdx+8], rax
@@ -25406,7 +25406,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveDoChain_lam1218:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-56], rax
   mov rdx, rax
-  mov qword ptr [rdx], 17
+  mov qword ptr [rdx], 14
   mov rax, [rbp-48]
   mov qword ptr [rbp-48], 0
   mov qword ptr [rdx+8], rax

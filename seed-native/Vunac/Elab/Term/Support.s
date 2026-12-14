@@ -95,7 +95,7 @@ vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_fieldSelectorOf:
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-64], rax
-  cmp qword ptr [rbp-64], 18
+  cmp qword ptr [rbp-64], 15
   jne .L3
   mov rdx, [rbp-56]
   mov rax, [rdx+8]
@@ -1386,7 +1386,7 @@ vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_inferVarRef:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-144], rax
   mov rdx, rax
-  mov qword ptr [rdx], 64
+  mov qword ptr [rdx], 63
   mov rax, [rbp-136]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-152], rdx
@@ -1740,7 +1740,7 @@ vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_checkWhereSigs:
   call rt_alloc32
   mov qword ptr [rbp-152], rax
   mov rdx, rax
-  mov qword ptr [rdx], 101
+  mov qword ptr [rdx], 100
   mov rax, [rbp-136]
   mov qword ptr [rbp-136], 0
   mov qword ptr [rdx+8], rax
