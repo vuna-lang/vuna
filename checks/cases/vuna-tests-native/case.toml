@@ -4,10 +4,10 @@ cost = "standard"
 tags = ["kind:backend", "pkg:vunac-native", "pkg:vunac", "only:merge", "only:nightly"]
 weight = 600
 requires = ["vunac", "vuna-dev", "exec-path", "seed"]
-description = "native 后端矩阵（fast+integration）"
+description = "native 后端矩阵（fast+integration，按耗时自动分片）"
 
 [suite]
 areas = ["codegen-native"]
 costs = ["fast", "standard"]
 min-cases = 220
-shards = 1
+shards = 2
