@@ -2073,7 +2073,7 @@ vuna_Vunac_x46_Base_x46_GitIgnore_x46_loadChain:
   call vuna_Core_x46__x61__x61_
   test rax, rax
   je .L96
-  mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_List_a_x36_s9503]
+  mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_List_a_x36_s9573]
   mov rsi, [rbp-104]
   mov qword ptr [rbp-104], 0
   mov rdx, [rbp-136]
