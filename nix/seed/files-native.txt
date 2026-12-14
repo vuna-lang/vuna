@@ -65,6 +65,7 @@ Vuna/Target/Native/Runtime.s
 Vuna/Target/Native/Select.s
 Vuna/Target/Native/Specialize.s
 Vuna/Target/Native/UnitCache.s
+Vunac/Base/BuildVersion.s
 Vunac/Base/Capabilities.s
 Vunac/Base/Check.s
 Vunac/Base/CompilerObs.s
