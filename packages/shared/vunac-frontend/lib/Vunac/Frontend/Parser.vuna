@@ -2261,31 +2261,13 @@ parseApplication fuel st =
   else
     Vunac.Base.Check.step (parseAtom (fuel - 1) st) (
         \first, st1 =>
-          if atSym st1 "@" then
-            Vunac.Base.Check.step (parseAtPayload (fuel - 1) (advance st1)) (\payload, st2 => Vunac.Base.Check.step (parseArgs (fuel - 1) st2) (\args, st3 => OkC (EApp (EVar (reservedText RsAppAt) $ detachedNodeRef $ spanOf st st3) (first :: payload :: args) (detachedNodeRef (spanOf st st3)), st3)))
-          else
-            Vunac.Base.Check.step (parseArgs (fuel - 1) st1) (
-                \args, st2 =>
-                  case args of
-                    [] => OkC (first, st2)
-                    _ =>
-                      let
-                        app = EApp first args $ detachedNodeRef $ spanOf st st2
-                      in if atSym st2 "@" then Vunac.Base.Check.step (parseAtPayload (fuel - 1) (advance st2)) (\payload, st3 => OkC (EApp (EVar (reservedText RsRowAt) $ detachedNodeRef $ spanOf st st3) [app, payload] (detachedNodeRef (spanOf st st3)), st3)) else OkC (app, st2)
-              )
+          Vunac.Base.Check.step (parseArgs (fuel - 1) st1) (
+              \args, st2 =>
+                case args of
+                  [] => OkC (first, st2)
+                  _ => OkC (EApp first args (detachedNodeRef (spanOf st st2)), st2)
+            )
       )
-
--- `@` 后面的 payload 与行 `@` 同一规则：裸标识符是名字字面量，字符串/数字/括号表达式原样。
--- 「是不是裸标识符」看**源码书写形态**：括号在 AST 里不建节点（见 `Frontend.Cst`），
--- 所以必须在解析前用当前 token 判定，否则 `@(n)` 会被当成名字字面量 `n`。
-parseAtPayload : Int -> PState -> Check (Expr, PState)
-parseAtPayload fuel st =
-  if fuel <= 0 then
-    icFuel "parser"
-  else
-    Vunac.Base.Check.step
-      (parseAtom (fuel - 1) st)
-      (\e, st1 => OkC (if atSym st "(" then e else rowAtNameExpr e, st1))
 
 spanFromExpr : Expr -> PState -> Span
 spanFromExpr e st2 =
@@ -2671,20 +2653,7 @@ parseListExprElems fuel st =
   else
     Vunac.Base.Check.step
       (parseExpr (fuel - 1) st)
-      (\e0, st0 => Vunac.Base.Check.step (parseListElemAt (fuel - 1) e0 st0) (\e, st1 => if atSym st1 "," then Vunac.Base.Check.step (parseListExprElems (fuel - 1) (advance st1)) (\rest, st2 => OkC ((::) e rest, st2)) else if atSym st1 "]" then OkC ([e], advance st1) else ps0 st1 ExpectedCommaOrBracket))
-
--- 列表字面量元素里的 `X@name`：`@` 在 vuna 里也是模式的
--- as-pattern，所以只在列表元素位置接受它，不做全局后缀。
-parseListElemAt : Int -> Expr -> PState -> Check (Expr, PState)
-parseListElemAt fuel e st =
-  if fuel <= 0 then
-    icFuel "parser"
-  else if atSym st "@" then
-    Vunac.Base.Check.bind
-      (expectSym st "@")
-      (\st1 => Vunac.Base.Check.step (withLayout LayoutOff st1 (\stO => parseAtom (fuel - 1) stO)) (\nm, st2 => OkC (EApp (EVar (reservedText RsRowAt) $ detachedNodeRef $ spanFromExpr e st2) [e, rowAtNameExpr nm] (detachedNodeRef (spanFromExpr e st2)), st2)))
-  else
-    OkC (e, st)
+      (\e, st1 => if atSym st1 "," then Vunac.Base.Check.step (parseListExprElems (fuel - 1) (advance st1)) (\rest, st2 => OkC ((::) e rest, st2)) else if atSym st1 "]" then OkC ([e], advance st1) else ps0 st1 ExpectedCommaOrBracket)
 
 -- | 把元素列表折叠成 `cons` 保留名的右嵌套链（空表是 `nil` 保留名）。
 foldCons : NodeRef -> List Expr -> Expr
@@ -2797,11 +2766,6 @@ parseAltBody fuel st =
   Vunac.Base.Check.step
     (parsePatternSingle (stateFuel st) st)
     (\pat, st1 => Vunac.Base.Check.bind (checkBindersAt st [pat]) (\_ => Vunac.Base.Check.bind (expectSym st1 "=>") (\st2 => Vunac.Base.Check.step (parseExpr (fuel - 1) st2) (\body, st3 => OkC ((Alt pat body $ NodeRef st.openNodeId $ spanOf st st3), st3)))))
-
--- `@` 后面的裸标识符是实例名**字面量**（`[Console@audit]` → 名字 "audit"）；字符串原样。
-rowAtNameExpr : Expr -> Expr
-rowAtNameExpr (EVar nm sp) = EStr nm sp
-rowAtNameExpr e = e
 
 -- `perform <expr>`：保留名单实参应用；Elab 侧按 op 族
 -- 推导 key / 效应签名后降级到 `Base.Effect.Core.performCoreLabel`，不新增 AST 构造子。

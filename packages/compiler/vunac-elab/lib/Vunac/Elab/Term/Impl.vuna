@@ -808,28 +808,6 @@ performOperand (EApp (EVar name sp) [op] asp) =
     _ => Nothing
 performOperand _ = Nothing
 
--- `@` 降级后的隐式实参标记：`EApp (EVar @vuna@inst@arg sp) [payload] sp`。
-instArgOperand : Expr -> Maybe Expr
-instArgOperand (EApp (EVar name _) [payload] _) =
-  case classify (name) of
-    Just RsInstArg => Just payload
-    _ => Nothing
-instArgOperand _ = Nothing
-
--- `@` 调用标记：`EApp (EVar @vuna@app@at sp) (f :: name :: args) sp`。
-appAtOperand : Expr -> Maybe (Expr, Expr, List Expr)
-appAtOperand (EApp (EVar name _) (f :: nm :: rest) sp) =
-  case classify (name) of
-    Just RsAppAt => Just (f, nm, rest)
-    _ => Nothing
-appAtOperand _ = Nothing
-
--- `f@name args` 的 Elab 重写（纯函数）：`f (@vuna@inst@arg name) args`。
-appAtCallExpr : Expr -> Check Expr
-appAtCallExpr (EApp (EVar _ _) (f :: nm :: rest) sp) =
-  OkC (EApp f (EApp (EVar ((reservedText RsInstArg)) sp) [nm] sp :: rest) sp)
-appAtCallExpr _ = icInternal "malformed @ marker"
-
 -- 由 op 的类型值构造降级调用表达式：`performCore <n=洞> "<key>" <sig> <op>`。
 -- 效应签名 `sig` 包住 op 族（按显式参数个数 k 补洞：`ConsoleOp` k=0、`StateOp` k=1），
 -- 结果类型由 op 的索引决定（`o : sigOf sig i` ⇒ `Eff r i`）。
@@ -1081,12 +1059,9 @@ inferEFuel fuel globals ctx ec expr =
                     (_, opTy, ec1) => Vunac.Base.Check.bind (performCallExpr globals ec1 opTy op (exprSpan expr)) (\callExpr => inferEFuel (fuel - 1) globals ctx ec1 callExpr)
               )
           Nothing =>
-            case appAtOperand expr of
-              Just _ => Vunac.Base.Check.bind (appAtCallExpr expr) (\callExpr => inferEFuel (fuel - 1) globals ctx ec callExpr)
-              Nothing =>
-                case listLitElems expr of
-                  Just elems => Vunac.Base.Check.bind (expandListLit ec listFamilyName elems (exprSpan expr)) (\e2 => inferEFuel (fuel - 1) globals ctx ec e2)
-                  Nothing => inferEFuelCore fuel globals ctx ec expr
+            case listLitElems expr of
+              Just elems => Vunac.Base.Check.bind (expandListLit ec listFamilyName elems (exprSpan expr)) (\e2 => inferEFuel (fuel - 1) globals ctx ec e2)
+              Nothing => inferEFuelCore fuel globals ctx ec expr
 
 -- | 推断方向的入口：先解释 do 标记链，其余形状交给 `inferEFuelCorePlain`。
 inferEFuelCore : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Check (Term, Value, Ec)
@@ -1134,13 +1109,11 @@ inferEFuelCorePlainGo fuel globals ctx ec expr =
         case classify (n) of
           Just RsAscribe => inferAnnFuel (fuel - 1) globals ctx ec v t (nodeRefSpan sp)
           Just RsLocalSig => inferLocalSigFuel (fuel - 1) globals ctx ec [v, t] (nodeRefSpan sp)
-          Just RsInstArg => tcErr0 (nodeRefSpan sp) NoInstParam
           Just (RsOverValue short targets) => tcErr2 (nodeRefSpan sp) (AmbiguousName short (joinWithAt targets)) short (joinWithAt targets)
           _ => inferAppFuel (fuel - 1) globals ctx ec (EVar n fsp) [v, t] (nodeRefSpan sp) Nothing
       EApp (EVar n fsp) args sp =>
         case classify (n) of
           Just RsLocalSig => inferLocalSigFuel (fuel - 1) globals ctx ec args (nodeRefSpan sp)
-          Just RsInstArg => tcErr0 (nodeRefSpan sp) NoInstParam
           Just (RsOverValue short targets) => tcErr2 (nodeRefSpan sp) (AmbiguousName short (joinWithAt targets)) short (joinWithAt targets)
           _ => inferAppFuel (fuel - 1) globals ctx ec (EVar n fsp) args (nodeRefSpan sp) Nothing
       EApp fn args sp => inferAppFuel (fuel - 1) globals ctx ec fn args (nodeRefSpan sp) Nothing
@@ -1781,61 +1754,12 @@ expandListLitGo nilName consName (e :: rest) sp =
     (expandListLitGo nilName consName rest sp)
     (\t => OkC (EApp (EVar (consName) (detachedNodeRef sp)) [e, t] (detachedNodeRef sp)))
 
--- 命名行：行字面量的条目形状是 `Named <name> <label> :: <tail>`（`rowConsArgs` 负责补 `Named`）。
---   * 裸标签（`Fetch`、`ConsoleOp`、`StateOp Nat`）→ 名字取 `defaultInstance`；
---   * `label@name`（`ConsoleOp@audit`、`StateOp Nat@counter`）→ 名字取 `@` 右侧；
---     parser 已把裸标识符名字转成字符串字面量（`[Op@audit]` → 名字 "audit"）。
-rowAtParts : Expr -> Maybe (Expr, Expr)
-rowAtParts (EApp (EVar name _) [e, n] _) =
-  case classify (name) of
-    Just RsRowAt => Just (e, n)
-    _ => Nothing
-rowAtParts _ = Nothing
-
-appAtParts : Expr -> Maybe (Expr, Expr, List Expr)
-appAtParts (EApp (EVar name _) (f :: nm :: rest) _) =
-  case classify (name) of
-    Just RsAppAt => Just (f, nm, rest)
-    _ => Nothing
-appAtParts _ = Nothing
-
--- 行条目（rowAt 或 appAt）：`Pair label name`。appAt 的多余实参是标签应用
--- （`[StateOp@counter Nat]` ⇒ 标签 `StateOp Nat`）。
-rowEntryParts : Expr -> Maybe (Expr, Expr)
-rowEntryParts e =
-  case rowAtParts e of
-    Just p => Just p
-    Nothing =>
-      case appAtParts e of
-        Just (label, nm, rest) => Just (applyExtra label rest, nm)
-        Nothing => Nothing
-
-applyExtra : Expr -> List Expr -> Expr
-applyExtra label [] = label
-applyExtra label args = EApp label args (exprRef label)
-
--- 行条目标签：`X@name` 取 X，其余原样（名字不进标签）。
-rowLitLabel : Expr -> Expr
-rowLitLabel e =
-  case rowEntryParts e of
-    Just (x, _) => x
-    Nothing => e
-
-rowLitNameArg : Expr -> Maybe Expr
-rowLitNameArg e =
-  case rowEntryParts e of
-    Just (_, n) => Just n
-    Nothing => Nothing
-
 expandRowListLitGo : String -> String -> List Expr -> Span -> Check Expr
 expandRowListLitGo nilName consName [] sp = OkC $ EVar (nilName) $ detachedNodeRef sp
 expandRowListLitGo nilName consName (e :: rest) sp =
-  case rowLitNameArg e of
-    Just _ => tcErr1 sp (UnknownName (effMemberFamilyName)) "实例名已移除"
-    Nothing =>
-      Vunac.Base.Check.bind
-        (expandRowListLitGo nilName consName rest sp)
-        (\t => OkC (EApp (EVar (consName) (detachedNodeRef sp)) (rowConsArgs e t sp) (detachedNodeRef sp)))
+  Vunac.Base.Check.bind
+    (expandRowListLitGo nilName consName rest sp)
+    (\t => OkC (EApp (EVar (consName) (detachedNodeRef sp)) (rowConsArgs e t sp) (detachedNodeRef sp)))
 
 -- | 行 cons 的实参：显式写的 `EffLabel f` 原样使用，其余裸标签包成 `EffLabel`。
 rowConsArgs : Expr -> Expr -> Span -> List Expr
@@ -1846,8 +1770,7 @@ rowConsEntry (e@(EApp (EVar n _) [_] _)) sp = if n == effLabelName then e else w
 rowConsEntry e sp = wrapRowEntry e sp
 
 wrapRowEntry : Expr -> Span -> Expr
-wrapRowEntry e sp =
-  EApp (EVar (effLabelName) (detachedNodeRef sp)) [rowLitLabel e] (detachedNodeRef sp)
+wrapRowEntry e sp = EApp (EVar (effLabelName) (detachedNodeRef sp)) [e] (detachedNodeRef sp)
 
 -- | 列表族的 cons 构造子：`::` 为主，`Cons` 供同形用户族。
 litFamilyCons : Ec -> String -> Maybe DtCtor
@@ -1955,45 +1878,13 @@ inferArgsGo fuel globals ctx ec ty args sp hint =
                             (argTerms, resTy, ec3) => OkC ((::) (metaTerm, Rig0) argTerms, resTy, ec3)
                       )
           else if isImplicitDomain ctx ec dom then
-            if isStringImplicitDomain ec dom then
-              case args of
-                a :: rest =>
-                  case instArgOperand a of
-                    Just payload =>
-                      Vunac.Base.Check.bind (checkEFuel (fuel - 1) globals ctx ec payload dom) (
-                          \p =>
-                            case p of
-                              (payloadTerm, ec1) =>
-                                Vunac.Base.Check.bind (inferArgsGo (fuel - 1) globals ctx ec1 (applyClosure clo (evalCtx ctx payloadTerm)) rest sp hint) (
-                                    \q =>
-                                      case q of
-                                        (argTerms, resTy, ec2) => OkC ((::) (payloadTerm, rig) argTerms, resTy, ec2)
-                                  )
-                        )
-                    Nothing =>
-                      case newMetaAt sp ctx ec of
-                        (metaTerm, ec1) =>
-                          Vunac.Base.Check.bind (inferArgsGo (fuel - 1) globals ctx ec1 (applyClosure clo (evalCtx ctx metaTerm)) args sp hint) (
-                              \p =>
-                                case p of
-                                  (argTerms, resTy, ec2) => OkC ((::) (metaTerm, rig) argTerms, resTy, ec2)
-                            )
-                [] =>
-                  case newMetaAt sp ctx ec of
-                    (metaTerm, ec1) =>
-                      Vunac.Base.Check.bind (inferArgsGo (fuel - 1) globals ctx ec1 (applyClosure clo (evalCtx ctx metaTerm)) args sp hint) (
-                          \p =>
-                            case p of
-                              (argTerms, resTy, ec2) => OkC ((::) (metaTerm, rig) argTerms, resTy, ec2)
-                        )
-            else
-              case newMetaAt sp ctx ec of
-                (metaTerm, ec1) =>
-                  Vunac.Base.Check.bind (inferArgsGo (fuel - 1) globals ctx ec1 (applyClosure clo (evalCtx ctx metaTerm)) args sp hint) (
-                      \p =>
-                        case p of
-                          (argTerms, resTy, ec2) => OkC ((::) (metaTerm, rig) argTerms, resTy, ec2)
-                    )
+            case newMetaAt sp ctx ec of
+              (metaTerm, ec1) =>
+                Vunac.Base.Check.bind (inferArgsGo (fuel - 1) globals ctx ec1 (applyClosure clo (evalCtx ctx metaTerm)) args sp hint) (
+                    \p =>
+                      case p of
+                        (argTerms, resTy, ec2) => OkC ((::) (metaTerm, rig) argTerms, resTy, ec2)
+                  )
           else
             tcErr0 sp ImplicitParamKind
         else
@@ -2357,12 +2248,9 @@ checkEFuel fuel globals ctx ec expr expected =
         case performOperand expr of
           Just _ => obsCheck "vuna.elab.term.infer" (\_ => checkByInferFuel (fuel - 1) globals ctx ec expr expected)
           Nothing =>
-            case appAtOperand expr of
-              Just _ => Vunac.Base.Check.bind (appAtCallExpr expr) (\callExpr => checkEFuel (fuel - 1) globals ctx ec callExpr expected)
-              Nothing =>
-                case listLitElems expr of
-                  Just elems => Vunac.Base.Check.bind (expandListLit ec (listLitFamily ec (forceVal ec expected)) elems (exprSpan expr)) (\e2 => checkEFuel (fuel - 1) globals ctx ec e2 expected)
-                  Nothing => obsDefCheckAt 3 "vuna.elab.term.core" (exprFormName expr) (\_ => checkEFuelNoRow fuel globals ctx ec expr expected)
+            case listLitElems expr of
+              Just elems => Vunac.Base.Check.bind (expandListLit ec (listLitFamily ec (forceVal ec expected)) elems (exprSpan expr)) (\e2 => checkEFuel (fuel - 1) globals ctx ec e2 expected)
+              Nothing => obsDefCheckAt 3 "vuna.elab.term.core" (exprFormName expr) (\_ => checkEFuelNoRow fuel globals ctx ec expr expected)
 
 -- 字面量转换（FromString / FromInt）：期望类型不是内建字面量类型时，若期望类型上存在
 -- 对应 class 的实例，就把字面量降级成 class 方法应用（`fromString "s"` / `fromInt n`），
@@ -2777,7 +2665,6 @@ checkEFuelNoRowPlainGo fuel globals ctx ec expr expected =
                   case p of
                     (term, _, ec1) => OkC (term, ec1)
               )
-          Just RsInstArg => tcErr0 (nodeRefSpan sp) NoInstParam
           _ => checkAppFuel (fuel - 1) globals ctx ec (EVar n fsp) [v, t] expected (nodeRefSpan sp)
       EApp (EVar n fsp) args sp =>
         case classify (n) of
@@ -2787,7 +2674,6 @@ checkEFuelNoRowPlainGo fuel globals ctx ec expr expected =
                   case p of
                     (term, _, ec1) => OkC (term, ec1)
               )
-          Just RsInstArg => tcErr0 (nodeRefSpan sp) NoInstParam
           _ => checkAppFuel (fuel - 1) globals ctx ec (EVar n fsp) args expected (nodeRefSpan sp)
       EApp fn args sp => checkAppFuel (fuel - 1) globals ctx ec fn args expected (nodeRefSpan sp)
       EPi name implicit qty dom cod sp => checkByInferFuel (fuel - 1) globals ctx ec expr expected
@@ -3226,12 +3112,9 @@ inferEFuelHint fuel globals ctx ec expr expected =
           -- perform 标记必须先于 EApp 分解拦截（否则会把标记名当普通变量解析）。
           Just _ => inferEFuel (fuel - 1) globals ctx ec expr
           Nothing =>
-            case appAtOperand expr of
-              Just _ => Vunac.Base.Check.bind (appAtCallExpr expr) (\callExpr => inferEFuel (fuel - 1) globals ctx ec callExpr)
-              Nothing =>
-                case expr of
-                  EApp fn args sp => inferAppFuel (fuel - 1) globals ctx ec fn args (nodeRefSpan sp) (Just expected)
-                  _ => inferEFuel fuel globals ctx ec expr
+            case expr of
+              EApp fn args sp => inferAppFuel (fuel - 1) globals ctx ec fn args (nodeRefSpan sp) (Just expected)
+              _ => inferEFuel fuel globals ctx ec expr
 
 -- ---------------------------------------------------------------
 -- 运行入口的未处理效应诊断

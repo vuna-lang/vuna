@@ -74,12 +74,6 @@ export data Reserved(..) : Type where
   RsHandle : Reserved
   -- 无 return 子句时 handle 的 ret 位哨兵（Fmt 据此不打印 return 子句）。
   RsHandleNoRet : Reserved
-  -- 行字面量里的 `X@name`。
-  RsRowAt : Reserved
-  -- 实例名调用糖 `f@name args`。
-  RsAppAt : Reserved
-  -- `@` 降级后插入的隐式实参标记：只在隐式 String 实例名 binder 处消费。
-  RsInstArg : Reserved
   -- 重载构造子标记：短名 + 候选 canonical target。
   RsOverCtor : String -> List String -> Reserved
   -- 重载值标记：短名 + 候选 canonical target。
@@ -129,15 +123,6 @@ rsHandleText = "@vuna@handle"
 rsHandleNoRetText : String
 rsHandleNoRetText = "@vuna@handle@noret"
 
-rsRowAtText : String
-rsRowAtText = "@vuna@row@at"
-
-rsAppAtText : String
-rsAppAtText = "@vuna@app@at"
-
-rsInstArgText : String
-rsInstArgText = "@vuna@inst@arg"
-
 -- 带载荷形态的前缀。
 rsOverCtorPrefix : String
 rsOverCtorPrefix = "@vuna@ctor@"
@@ -172,9 +157,6 @@ reservedText RsLocalSig = rsLocalSigText
 reservedText RsPerform = rsPerformText
 reservedText RsHandle = rsHandleText
 reservedText RsHandleNoRet = rsHandleNoRetText
-reservedText RsRowAt = rsRowAtText
-reservedText RsAppAt = rsAppAtText
-reservedText RsInstArg = rsInstArgText
 reservedText (RsOverCtor short targets) = "${rsOverCtorPrefix}${short}@${joinWithAt targets}"
 reservedText (RsOverValue short targets) = "${rsOverValuePrefix}${short}@${joinWithAt targets}"
 reservedText (RsMacro name) = "${rsMacroPrefix}${name}"
@@ -208,12 +190,6 @@ classify name =
     Just RsHandle
   else if name == rsHandleNoRetText then
     Just RsHandleNoRet
-  else if name == rsRowAtText then
-    Just RsRowAt
-  else if name == rsAppAtText then
-    Just RsAppAt
-  else if name == rsInstArgText then
-    Just RsInstArg
   else if startsWith rsOverCtorPrefix name then
     case overParts rsOverCtorPrefix name of
       Just (short, targets) => Just (RsOverCtor short targets)
@@ -264,9 +240,6 @@ isParserSurface RsLocalSig = False
 isParserSurface RsPerform = True
 isParserSurface RsHandle = True
 isParserSurface RsHandleNoRet = True
-isParserSurface RsRowAt = True
-isParserSurface RsAppAt = True
-isParserSurface RsInstArg = False
 isParserSurface (RsOverCtor _ _) = False
 isParserSurface (RsOverValue _ _) = False
 isParserSurface (RsMacro _) = False
