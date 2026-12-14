@@ -249,7 +249,8 @@ vunac/dt_base/77_eff_handle_answer	2783
 vunac/dt_base/78_eff_handle_state	2361
 vunac/dt_base/79_eff_handle_reader	2754
 vunac/dt_base/80_eff_handle_unknown_row	1276
-vunac/dt_base/81_eff_named_row_default	2627
+vunac/dt_base/81_eff_row_default	2627
+vunac/dt_base/82_eff_has_eff_sugar	900
 vunac/dt_base/84_first_success	1944
 vunac/dt_base/85_fs_error	3293
 vunac/dt_base/89_qualified_ctor_index	1592
@@ -867,7 +868,6 @@ vunac/classes_files/95_unknown_method	851
 vunac/classes_files/96_duplicate_method_spelling	673
 vunac/classes_files/96_missing_method_span	696
 vunac/classes_files/96_named_instance_removed	953
-vunac/classes_files/97_instance_sel_removed	833
 vunac/classes_files/97_pi_head_shapes	1135
 vunac/classes_files/98_instance_head_not_type	1064
 vunac/classes_files/98_pi_head_dispatch	1636

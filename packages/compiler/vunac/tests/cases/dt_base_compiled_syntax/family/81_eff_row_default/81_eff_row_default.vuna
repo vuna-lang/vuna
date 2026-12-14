@@ -1,5 +1,5 @@
 import Base
--- D2/D3/D6：裸标签行 = 默认实例名 "default"；perform / handle 都不写实例名。
+-- D2/D3/D6：裸标签行只放效应族；perform / handle 都不写实例名。
 import Base.Effect.Core as Eff
 import Base.Effect.Console as EffConsole
 import Base.Class.Monad as Monad
