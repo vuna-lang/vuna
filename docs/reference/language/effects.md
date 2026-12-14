@@ -10,10 +10,10 @@
 | 项 | 值 |
 | --- | --- |
 | 用户面动作类型 | `Eff : Row -> Type -> Type`（`Core` 的 data；行是 Type-1 擦除索引） |
-| 表示 | 运行时就是 thunk：`MkEff : (EffUnit -> a) -> Eff r a` 不分配包装（OCaml 侧直接是 `Obj.t`，native / wasm 的构造子与 `case` 按恒等展开）；`MkEff` 不导出 |
-| main 入口 | `main : Eff r a`（内建宿主标签由 entry 预装 handler）；钩子 `dtp_sched_main (fun () -> <runMain> (handlers… v_main))` |
+| 表示 | 运行时就是 thunk：`MkEff : (EffUnit -> a) -> Eff r a` 不分配包装（native / wasm 的构造子与 `case` 按恒等展开）；`MkEff` 不导出 |
+| main 入口 | `main : Eff r a`（内建宿主标签由 entry 预装 handler）；入口生成 `runMain` 调用（内建 handler 已折叠进行） |
 | 执行 | `runPure : Eff [] a -> a`（纯动作，行必须 Nil）；不导出的 `runMain` 执行折叠后带 `HostOp` 的动作。两者运行时都是 `runThunk` 应用 dummy 令牌 |
-| 行 | `Row` / `(::)` / `Nil` + `Member`；条目是 `EffLabel f`；handler 用 `rowRem` 删行（`HostOp` 不归约），运行时按 `(key, name)` 路由（每族一个实例，name 固定 `defaultInstance`） |
+| 行 | `Row` / `(::)` / `Nil` + `Member`；条目是 `EffLabel f`；handler 用 `rowRem` 删行（`HostOp` 不归约），运行时按 key 路由（每族一个实例） |
 
 - **`main : Eff [] a` 的行检查在类型期**：entry 处仍有未处理行报 `TC_UnhandledEffects`；核心
   求值路径遇到动作入口报 `[CG_InterpCannotExecuteEffects]`（纯核心求值器只跑纯 main）。
@@ -38,10 +38,10 @@
 - `Row` 是 Type-1 数据，条目是**擦除的标签**：`Nil` 是空行，
   `(::) : Type -> Row -> Row` 是「标签 + 尾行」。行只是擦除索引，不进入运行时值。
 - **条目 = `EffLabel f`**：`EffLabel : (Type -> Type) -> Type` 把 op 族包成行条目。
-  `f` 是以结果类型为最后索引的 op 族（`ConsoleOp`、`StateOp Nat`、`ReaderOp Int`），
-  用户写 `Eff [ConsoleOp, StateOp Nat]`。
+  `f` 是以结果类型为最后索引的 op 族（`ConsoleOp`、`ExnOp`、用户自定义的 `FooOp Nat`），
+  用户写 `Eff [ConsoleOp, FooOp Nat]`。
 - **每族一个实例**：行里同一效应族只出现一次；行条目没有实例名，派发只按 key（sender 与
-  handler 约定的路由名，运行时 name 固定 `defaultInstance`）。需要多份独立状态 / 多套 handler
+  handler 约定的路由名）。需要多份独立状态 / 多套 handler
   时用不同的参数化族或类型级 tag，不用 String。
 - **能力标记**：`MutOp : Type`（本地可变）以裸条目 `MutOp :: r` 出现；`HostOp : Type -> Type`
   （宿主行）以 `EffLabel HostOp` 出现。二者都没有操作与 handler，不是用户可解释的效应族。
@@ -52,23 +52,24 @@
   **期望 kind 为 `Row`** 的位置 `[Fetch]` 展开为 `EffLabel Fetch :: Nil`，`[]` 展开为
   `Core.Row.Nil`；已写 `EffLabel f` 的条目原样使用，其它裸标签包成 `EffLabel`。模式同样按
   scrutinee 族逐层展开。
-- **行字面量不写实例名**：`ConsoleOp@audit` 报「实例名已移除」；行里只有效应族本身。
+- **行字面量只写效应族**：`@` 在表达式位置没有实例名含义（只剩 pattern as-pattern）；行里只有效应族本身。
 
-### `Member` 与签名糖
+### `Member` 与 `HasEff` 签名糖
 
 - `Member : Type -> Row -> Type 1` 是归纳族，只有 `Here` / `There`；索引是**行条目**
   （`EffLabel f`，或 `MutOp` 这类裸标记）。
-- effect wrapper 用 `Member n e r =>` 签名糖（内部为 `Member (EffLabel e) r`，生成隐式
-  `Rig0` 证明 binder）；`n` 是占位，不参与类型，也不生成隐式 String binder。新代码写显式
-  形式 `{w : Member (EffLabel e) r}`。
-- 精化器按行结构构造证明（定义级 ctx 收尾），调用点不写实例名。
+- op 族的约束用 `HasEff e r =>` 签名糖（内部为 `Member (EffLabel e) r`，生成隐式 `Rig0`
+  证明 binder）；`e` 是 `Type -> Type` 的 op 族。能力标记没有对应的糖，写显式
+  `{w : Member MutOp r}`。
+- 显式 binder 也可以直接写 `{w : Member (EffLabel e) r}`（此时 `r : Row` 需自己声明）。
+- 精化器按行结构构造证明（定义级 ctx 收尾），调用点不写名字。
 - 隐式证明只从行解：探测计数 + 唯一候选才提交；**拒绝贪婪 Here**（必须全扫描）。
 - 行未解时报未解，不发明行结构。
 
 ### 成员求解规则
 
-表面糖 `Member n e r =>` 展开成 `Member (EffLabel e) r`，求解器看到的是
-`Member ?label ?r`（`?label` 如 `EffLabel (StateOp ?s)`）：
+表面糖 `HasEff e r =>` 展开成 `Member (EffLabel e) r`，求解器看到的是
+`Member ?label ?r`（`?label` 如 `EffLabel (FooOp ?s)`）：
 
 | 扫描结果 | 结果 |
 | --- | --- |
@@ -76,12 +77,12 @@
 | 0 候选 + 具体 `Nil` | `MemberAbsent`（缺效应诊断） |
 | 0 候选 + 刚性开放尾 | `MemberStuck`（推迟） |
 | 恰好 1 条匹配 | 在目标条目上提交条目合一，构造 `Here` / `There` |
-| ≥2 条匹配 + 标签含未解 meta | `MemberAmbiguous`（候选文本 = 行条目标签） |
+| ≥2 条匹配 + 标签含未解 meta | 推迟（`MemberStuck`；候选不唯一） |
 | ≥2 条匹配 + 标签具体 | 取最近的头部（同一标签的重复条目都给出合法证明） |
 
 每个条目对标签做一次 **`convEc` 探测**（在快照 Ec 上跑、结果丢弃，不提交解表）来计数；
-只有唯一候选才真正提交。参数化标签（`EffLabel (StateOp ?s)` vs 行里的
-`EffLabel (StateOp Nat)`）靠标签探测匹配。**禁止贪婪 Here**：计数先于证明构造。
+只有唯一候选才真正提交。参数化标签（`EffLabel (FooOp ?s)` vs 行里的
+`EffLabel (FooOp Nat)`）靠标签探测匹配。**禁止贪婪 Here**：计数先于证明构造。
 
 **开放行的收束**：`{r : Row}` 这种刚性开放尾行下不可能数完全部标签候选，所以扫描到未知
 尾部即收束为「具体前缀的候选 + open 标记」——0 候选 + 具体 `Nil` → 缺效应，0 候选 + 开放尾
@@ -99,11 +100,11 @@
 
 | 写法 | 降级目标 |
 | --- | --- |
-| `perform (Print s)` | `Base.Effect.Core.performCoreLabel "<op族规范名>" (sigFn (\i => ConsoleOp i)) (Print s)`；标签 = `EffLabel (sigOf sig)`，key = op 族规范名，name = `defaultInstance`，结果类型 = op 的索引 |
+| `perform (Print s)` | `Base.Effect.Core.performCoreLabel "<op族规范名>" (sigFn (\i => ConsoleOp i)) (Print s)`；标签 = `EffLabel (sigOf sig)`，key = op 族规范名，结果类型 = op 的索引 |
 | `handle comp { return x -> e1  C p k -> e2 }` | `Base.Effect.Core.handleWithLabel "<op族规范名>" (sigFn (\i => <Op> <族参数洞…> i)) comp (\x => e1) (\i, o, k => case o of { C p => e2 })`；结果行 `rowRem (EffLabel (sigOf sig)) r` |
 | `handle`（comp 行多态） | `Base.Effect.Core.handleWithAtLabel "<op族规范名>" sig comp ret opH`；comp 的行首就是被处理的条目，结果行是剩下的 `er` |
 | `[ConsoleOp]` | `EffLabel ConsoleOp :: Nil` |
-| `[StateOp Nat]` | `EffLabel (StateOp Nat) :: Nil` |
+| `[FooOp Nat]` | `EffLabel (FooOp Nat) :: Nil` |
 
 `handle` 块的 clause 形状：
 
@@ -146,10 +147,10 @@ handle comp {
   的互递归 SCC 加节点会让终止性检查从秒级涨到分钟级）；纯辅助抽成**不递归**的顶层函数是安全
   的。`inferEFuelHint` 有独立 `EApp` 分支，必须先拦标记。
 - **base 的 key 配对**：`perform` 与 `handle` 的 key 都是 op 族规范名，二者配对；base 的
-  sender / handler 用固定短 key（`"console"` / `"state"` …）与 `defaultInstance` name 配对，
-  不与语法交叉，所以参数化族的语法夹具用 `perform` 写程序。
+  sender / handler 用固定短 key（`"console"` / `"fs"` …）配对，不与语法交叉，所以参数化族的
+  语法夹具用 `perform` 写程序。
 - **参数化族的字面量边界**：`perform Put 1` 里字面量先按 Numeric 默认成 `Int`，而行的标签是
-  `StateOp Nat` 时 `Member` 无法把 `?s` 解成 `Nat`；写 `oneN : Nat` 后
+  `FooOp Nat` 时 `Member` 无法把 `?s` 解成 `Nat`；写 `oneN : Nat` 后
   `perform Put oneN` 正常。
 
 ## 表示：不透明擦除值
@@ -159,7 +160,7 @@ handle comp {
 `(i : Type) -> (o : f i) -> (resIdx i o -> b) -> b`。
 
 **为什么需要 `resIdx`**：handler 对每个构造子要拿到不同的续延域（`Print` 是 `Nat`、`EPrint`
-是 `Int`）。直接写 `i -> b` 时，OCaml 会把同一个 `k` 单态化成第一个分支的 `i`（普通 variant
+是 `Int`）。直接写 `i -> b` 时，生成的 native / wasm 代码会把同一个 `k` 单态化成第一个分支的 `i`（普通 variant
 没有 GADT 收窄），生成的 `.ml` 在其它分支类型错。`resIdx i o`（`resIdx i o = i`）在类型层
 可归约到分支索引，但它的类型头是类型族定义 → codegen 按「不可命名的运行时类型」处理。
 
@@ -186,42 +187,35 @@ handle comp {
 字典字段使用点由 `Elab.Class.projectionDefsOpaque` 按同一判据补 cast。
 
 **注意这不是 QTT 能解决的**：续延是**真的运行时函数**（要被 handler 以真实值调用），
-`resIdx i o` 是类型级、按擦除纪律 0 用量、在 OCaml 里不可命名；QTT 只把 0/1/ω 用量写精确，
-不会让 OCaml 写出它的静态类型。表示轴用「不透明值 + 恒等 cast」绕开它。cast 对语义透明：
+`resIdx i o` 是类型级、按擦除纪律 0 用量、在运行时不可命名；QTT 只把 0/1/ω 用量写精确，
+不会让后端写出它的静态类型。表示轴用「不透明值 + 恒等 cast」绕开它。cast 对语义透明：
 `prim_erase` 求值期归约为实参本身，对定义性相等 / 正规化 / 核心求值不可见；用量检查里 cast
 应用记 `Rig1`，不放大线性值的使用；终止性分析的输入翻译也看穿 cast。判据两侧缺一就会在
 `cc` 处错配。
 
 ## 运行时核心
 
-**开放行 + 单实例效应族 + 一阶效应**。`Eff` 只是抽象动作；控制由后端运行时的续延捕获
-（native direct 路径用堆上 handler 帧，库机器用 `Base.Effect.Core` 的 `Control` 循环）。
+**开放行 + 单实例效应族 + 一阶效应**。`Eff` 只是抽象动作；控制由运行时的续延捕获：
+native 走堆上 handler 帧（direct lowering），wasm 与 native 的回退路径走
+`Base.Effect.Core` 的库机器（`Control` 循环 + 帧链）。
 
-- `Vuna_runtime` 声明
-  `type _ Effect.t += Perform : int * int * string * string * Obj.t -> Obj.t Effect.t`（前两个
-  字段是派发 id，后两个是展示名）。
-- 隐藏 intrinsic `prim_effectPerformId` / `prim_effectHandleId` / `prim_effectSelf`（宿主层
-  原语，常规只由 `Base.Effect.Core` 包装使用）：
-  - `perform` → `Effect.perform`；
-  - `handle` → `Vuna_runtime.dtp_effect_handle`：`Effect.Deep.match_with`，按
-    `(keyId, nameId)` 过滤；不匹配返回 `None` 交给外层 handler；`retc` 应用 handler 的
-    `ret`；`continue` 一次。handler 退出（正常 / 异常 / abort 丢弃续延）时执行该 extent 内
-    未弹出的 bracket cleanup。
-  - `self` → `Vuna_runtime.dtp_effect_self`：在 opH 执行期间把当前 `(key, name, ret, opH)`
-    压进 Domain 局部的 self 栈；它用同一 handler 重跑子计算。`Base.Effect.Core.Scoped a` 是
-    op 里的一等子计算值（行只在 `scope` 处检查一次，之后擦除），handler 用 `handleScoped`
-    运行它（`handleSelf` 是 `handleScoped ∘ scope`）。`ret` 是恒等的 handler 时用
-    `handleScopedDirect`：直接执行 thunk，不重装 handler、不应用 `ret`。三端同语义。
-- **self-masking（跳过自己）**：handler 的 opH 执行期间，同 `(key, name)` 的 send 跳过当前
-  帧、交给下一个外层帧（否则 clause 里再发同名操作会重入自己、覆盖 in-flight 的 op）。resume
-  清掉掩码，续延里的 send 仍由本帧处理；非尾 resume 在子句余下部分重新戴上掩码。
+- 隐藏 intrinsic `prim_effectPerformId` / `prim_effectHandleId` / `prim_effectSelf`
+  （宿主层原语，常规只由 `Base.Effect.Core` 包装使用）：
+  - `perform` → 按单个整数 keyId 找最近的 handler 帧；
+  - `handle` → 安装帧（keyId、`ret`、`opH`、`comp`）；opH 执行期间帧带 busy 位；
+  - `self` → 在当前帧上重装同一层 handler，运行 `Scoped` 子计算。`Base.Effect.Core.Scoped a`
+    是 op 里的一等子计算值（行只在 `scope` 处检查一次，之后擦除），handler 用
+    `handleScoped` 运行它（`handleSelf` 是 `handleScoped ∘ scope`）。`ret` 是恒等的 handler
+    时用 `handleScopedDirect`：直接执行 thunk，不重装 handler、不应用 `ret`。
+- **self-masking（跳过自己）**：handler 的 opH 执行期间，同 keyId 的 send 跳过当前帧、交给
+  下一个外层帧（否则 clause 里再发同族操作会重入自己、覆盖 in-flight 的 op）。resume 清掉
+  掩码，续延里的 send 仍由本帧处理；非尾 resume 在子句余下部分重新戴上掩码。
   `handleScoped` / `handleSelf` 不读掩码，显式重入当前帧。native direct 运行时用帧上的
   busy 位，库机器用 frame-id mask。
 - cleanup 机制：`prim_cleanupPush` / `prim_cleanupPop`（隐藏）登记 / 弹出每纤程 cleanup 栈；
   `Base.Effect.Core.bracket` / `finally` 用它保证非 `Exn` abort 也跑 release。
 - 语义是**一次性（one-shot）**：resume 两次抛 `Continuation_already_resumed`；多射续延不做。
-- 未处理的 `Perform` 由 `main` 钩子识别 `Effect.Unhandled`，报告
-  `unhandled effect <key> (<name>)`（name 固定 `defaultInstance`）。
+- 未处理的操作由 main 钩子报 `vuna: runtime error: unhandled effect` + 位置帧 + exit 2。
 - 核心求值路径是纯求值器，不执行运行时效应；效果程序只能 `check` + `compile` + run。
 - `effectId : String -> Int` 是派发 id（FNV-1a 32 位取低 30 位，三端 runtime 与编译器折叠
   同一公式）。
@@ -243,9 +237,9 @@ handle comp {
 | `Base.Effect.ScopedError` | `ExnOp : Type -> Type`，`Try` 携带 `Scoped a` | `tryWith` / `runExn` / `catchExn` / `bracketExn` | scoped handler；`handle` 语法可直接写 Exn（`Try sub k -> k (handleScoped sub)`） |
 
 - **每族一个实例**：console / clock / env / process / fs 的标签都是 op 族应用，行里每族出现
-  一次；sender 与 handler 内部都用固定 `defaultInstance` 作为运行时 name。需要多套同类
-  handler 时用不同的参数化族（或类型级 tag），不能在同一行里放同一族的多个实例。fs 的入口
-  是 `fsReadFile path`，handler 是 `handleFs`。
+  一次；sender 与 handler 用同一个 key 配对。需要多套同类 handler 时用不同的参数化族（或
+  类型级 tag），不能在同一行里放同一族的多个实例。fs 的入口是 `fsReadFile path`，handler 是
+  `handleFs`。
 - **宿主 handler 的形态**：`runXHost`（entry 预装）接受行首为 `EffLabel XOp` 的
   `Eff (EffLabel XOp :: r) a`，返回 `Eff (rowAppend r [HostOp]) a`（错误收口族把行尾接到
   `Err` 标签，原语经 `hostSync` 同步执行），由 `joinEff` 执行；非错误族的结果行尾是宿主行
@@ -261,8 +255,6 @@ handle comp {
 
 ## 高阶 / 作用域与线性续延
 
-- `Base.Effect.Reader.local`：先 `ask` 取外层 env，在临时 handler 中回答 Ask，再用 `weaken`
-  把结果行扩宽回 `e :: r`；外层 handler 仍在，所以 local 之后该效应仍可用。
 - `Base.Effect.Error`：`catch` 在 comp 内安装临时 Error handler；Throw 丢弃一次性续延并返回
   `Result`；fallback 在 handler **之外**执行，因此嵌套 catch 的 fallback 抛错可被外层 catch
   捕获。
@@ -290,13 +282,14 @@ handle comp {
   分支」。
 - **`fmt` 与列表字面量模式**：`fmt` 把 `a :: b :: []` 精确链改写成 `[a, b]` 后，与该模式相邻
   的后续 `::` 分支会触发 `TC_RedundantCtorBranch`，因此模式里不写 `Nil` / `[]` 结尾。
-- **延迟 answer 的 one-shot**：answer 是函数时（`handleState` 的 `s -> Pair a s`）答案函数
+- **延迟 answer 的 one-shot**：answer 是函数时（例如本地 State handler 的 `s -> Pair a s`）答案函数
   逃逸到 `MkHandle` 之外；机器层的 one-shot 由续延槽 epoch 在单个 `MSt` 内保证，逃逸后两次
   应用会各自从 `MkSeed` 快照重跑（`LinFun` 线性 handler 仍在用量检查阶段拒绝）。库 handler
   的 `opH` 必须把 resumption 之后的多余参数写成 `k ... extra` 形状。
-- **native / wasm 的续延**：两端都跑 `Base.Effect.Core` 的库机器（`Control` 循环 + handler
-  帧链）；`prim_effectPerformId` / `prim_effectHandleId` 只在 lowering 的派发 pass 之后作为
-  机器步骤的构造入口，不再由后端各自实现续延。
+- **native / wasm 的续延**：native direct 路径走堆上 handler 帧；wasm 与回退路径跑
+  `Base.Effect.Core` 的库机器（`Control` 循环 + handler 帧链）。`prim_effectPerformId` /
+  `prim_effectHandleId` 只在 lowering 的派发 pass 之后作为机器步骤的构造入口，后端不各自
+  实现续延。
 
 ## 可变数据：值句柄 + `MutOp`
 
@@ -337,7 +330,7 @@ withMutRefPure : a -> (MutRef a -> Eff (MutOp :: Nil) b) -> b
   `dropEffHead` 消掉它（标记消除，不是 handler 解释）。`Eff []` 里因此读不到任何句柄。
 - **没有派发**：操作直接走隐藏原语（`@vuna@prim_mref*` / `marr*` / `dyn*` / `mbuf*`），没有
   名字查找、没有精化期句柄合成、没有 `Member (EffLabel …)` 约束（只有裸标记 `Member MutOp r`）。
-- **嵌套作用域**：重复的 `MutOp` 条目是同一标记，`Member` 取最近的头部；没有实例名需要消歧。
+- **嵌套作用域**：重复的 `MutOp` 条目是同一标记，`Member` 取最近的头部；没有名字需要消歧。
 - **逃逸**：`Mut*` 允许（GC 所有权；长生命周期共享状态）。需要类型级生命周期时用
   `Scoped*` 变体 + `Scope`：线性句柄既不能直接返回，也不能被闭包捕获。
 - **作用域句柄**：`Scoped*` 与 `Mut*` 同表示，但带类型级作用域参数 `s`，且是**线性值**
@@ -364,7 +357,7 @@ withMutRefPure : a -> (MutRef a -> Eff (MutOp :: Nil) b) -> b
 
 | 类型 | 表示 | 操作 |
 | --- | --- | --- |
-| `MutRef a` | `@vuna@Cell a`（OCaml `ref`） | `new` / `read` / `write` / `modify` |
+| `MutRef a` | `@vuna@Cell a`（native / wasm 的可变单元） | `new` / `read` / `write` / `modify` |
 | `MutArray a` | `@vuna@MArray a`（普通数组） | `new` / `get` / `set` / `size` |
 | `MutVec n a` | `newtype`，字段 `@vuna@MArray a`；`Fin n` 下标 | `new` / `get` / `set` / `size` |
 | `MutDynArray a` | `@vuna@MDynArray a`（`Obj.t ref`） | `new` / `get` / `set` / `push` / `size` / `clear` |
@@ -386,9 +379,8 @@ GC 不扫描），API 与逃逸边界见 [data.md](data.md)。
 
 机制（三段）：
 
-1. **运行时**：`@vuna@host@try*` 原语不抛宿主异常，而是把失败码写进 Domain 局部的状态槽
-   （`@vuna@prim_eff_hostStatus`，0 = 成功），返回默认值。异步任务跨 Domain，所以用
-   `Domain.DLS` 而不是全局 ref。
+1. **运行时**：`@vuna@host@try*` 原语不抛宿主异常，而是把失败码写进当前线程 / 纤程的状态槽
+   （`@vuna@prim_eff_hostStatus`，0 = 成功），返回默认值。
 2. **base handler**：真实 handler 读状态槽，失败时 `fsFail` / `processFail` 往行里抛
    `FsErrorOp` / `ProcessErrorOp`（abort 语义，不恢复续延）。**调用点签名不变**：
    `fsReadFile p : Eff r String` 不需要解包，只有想恢复的地方才在签名里加
@@ -422,15 +414,15 @@ base 帧（用户 def 的帧不进栈）。收口只给操作上下文；崩溃�
   `Eff [HostOp] a`**，唯一路径是 `Base.Effect.*` 标签 + handler；关闭宿主行只有
   `Base.Effect.Host.runHost` / `hostSync`，`rowRem` 不对 `HostOp` 归约。parser 合成的表面
   标记对任何包放行（源码写不出）。
-- **没有 transformer 栈**：状态 / 环境 / 错误用 `Base.Effect.State` / `Reader` / `Error`
-  （高阶作用域错误用 `Base.Effect.ScopedError`）；没有 `MonadIO` 式能力类、
-  `Base.StateT` / `ReaderT` / `ErrorT`，也没有 `Base.EffAsync`。纯表示版本
-  `Base.Effect.Pure.*` 与 handler 版并存，二者不互相派生。
+- **没有 transformer 栈**：错误用 `Base.Effect.Error`（高阶作用域错误用
+  `Base.Effect.ScopedError`）；运行时状态用值层 `MutRef` 或显式穿参，环境用显式参数。
+  没有 `MonadIO` 式能力类、`Base.StateT` / `ReaderT` / `ErrorT`，也没有 `Base.EffAsync`。
+  纯表示版本 `Base.Effect.Pure.State` / `Reader` / `Error` 保留，与运行时 handler 无关。
 - **没有 `Base.ST`**：局部可变是 `Mut*` / `Scoped*` 值句柄 + `MutOp` 标记；`Mut*` 可逃逸
   （GC 所有权），`Scoped*` 是纯的线性句柄、由 `Scope` 封印生命周期，但不是行里的 region
   令牌，也不能与其它效应组合。句柄身份在值上。
 - **箭头行 direct-style 不做**（`a ->{r} b`）：效应只进 `Eff r a`，箭头类型没有效应域。
-- **没有多线程之外的并行层**：多线程走 `Base.Thread`（OS 线程 / OCaml `Domain`），线程体是
+- **没有多线程之外的并行层**：多线程走 `Base.Thread`（OS 线程；wasm 单线程退化），线程体是
   `Eff [] a`、续延不跨线程；宿主效应要在任务体内显式安装真实 handler
   （`runFsError (runFsHost comp)`）。结构化并行入口是 `Base.Thread.Par`。没有取消
   token / 通道 / 动态任务队列 / 异步 I/O。

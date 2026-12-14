@@ -226,7 +226,7 @@ pass 内按名找定义统一走一次性建好的索引（发射 / 特化 / 仿
     普通堆对象，`ret` / `opH` / `comp` 是 Vuna 闭包。one-shot 由 `used` 位保证；answer row
     由 `@ir@d@handleA` 在弹帧前把 `Eff` 求值成普通值。`bracket` / `finally` 的 cleanup 在
     弹帧后由 `cleanups_unwind` 执行。
-  `handleConsole` / `handleReader` 这类只做转发的包装层会先原地内联，库 handler 也能走 direct。
+  `handleConsole` 这类只做转发的包装层会先原地内联，库 handler 也能走 direct。
 - **库机器（回退）**：分支互斥、但同一路径 resume 两次（multi-shot）、续延从 lambda / thunk
   逃逸、函数答案等形态证明不了，整程序回退 `Ir.Cps` + `Base.Effect.Core.Control`
   （`machineRun` 单层循环，`step` 返回 `Pair MSt Control`）。延迟 answer（`opH` 返回函数）由

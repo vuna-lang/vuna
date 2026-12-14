@@ -51,7 +51,7 @@ vuna 只有一套类型检查器：依赖类型（DT）的双向精化 + NbE 定
   `Vec n a`。族参数不写圆括号，构造子用**完整 telescope** 重新绑定：前 `arity` 个 binder
   对应族参数 / 索引，其余是字段，结果索引写在类型里。
 - **族的参数顺序约定：值类型放最后**（`Vec n a` / `Eff r a` / `Error e a` /
-  `Base.Effect.State.State n s`）：前面位置是参数 / 索引 / 上下文。硬理由是 class 高阶实例
+  `Base.Effect.Pure.State.State s a`）：前面位置是参数 / 索引 / 上下文。硬理由是 class 高阶实例
   只按**最后一个类型参数**匹配——`Functor f` / `Monad m` 要求 `f : Type -> Type`，所以
   `instance Functor (Vec n)` 只有在 `data Vec : Nat -> Type -> Type` 时成立。
 - 构造子应用要写全**显式**族参数 / 索引（`Cons Zero Int 1 (Nil Int)`）；隐式索引
@@ -142,7 +142,7 @@ vuna 只有一套类型检查器：依赖类型（DT）的双向精化 + NbE 定
 
 - **隐式值参数 `{x : a}`**：域是类型 / 索引 / 证明域时可用；隐式 binder 默认擦除（`Rig0`），
   值只参与类型 / 索引 / 证明，子句体不能按名字引用。隐式 `String` binder（写成
-  `{n : String}` 时）按 `RigOmega` 保留；`Member n e r =>` 签名糖只生成隐式证明 binder
+  `{n : String}` 时）按 `RigOmega` 保留；`HasEff e r =>` 签名糖只生成隐式证明 binder
   （`Rig0`），`n` 不参与类型（见 [effects.md](effects.md)）。其它值类型隐式仍拒绝。
 - **构造子的 η**：构造子的未饱和引用 / 应用按 η 展开参与 `conv`，因此 `cong ... Succ ...`、
   裸构造子当值传递后再应用都可用。
@@ -260,7 +260,7 @@ linear data Token : Type where
   与命名洞 `?name` 不冲突：binder 位置由 `binderHead` 先匹配（`?` 后紧跟名字且以 `:` 收尾）。
 - `(x : A)`：ω，运行时任意次（含 0 次），但**类型线性时自动取 1**。
 - 隐式 binder `{x : A}` 与类型层域（`Type` / 高阶 kind）恒为 0；写 `{1 ...}` 报错。例外：
-  隐式 `String` binder（`{n : String}`）按 `RigOmega` 保留；`Member n e r =>` 生成 `Rig0`
+  隐式 `String` binder（`{n : String}`）按 `RigOmega` 保留；`HasEff e r =>` 生成 `Rig0`
   证明 binder（`n` 不参与类型）。
 - `linear data` / `linear record` / `linear newtype` 把族标记为线性；该族的值只能被 quantity
   1 的 binder 绑定（`0` / `?` / `ω` 都不行：`?` 允许不消费，线性令牌会泄漏）。

@@ -28,10 +28,9 @@ Loader → Elab → Core ──Lowering──> IR ──Vuna.Target.Ocaml.{Decl,
   一阶输入。wasm 在 codegen 前跑一次 ANF。
 - **派发 id（Lowering 内）**：`Ir.EffectDispatch` 在 lowering 之后把 `sendCore` /
   `performCoreLabel` / `handleCore*` / `handleWithLabel` / `handleWithAtLabel` 的调用换成
-  `*Id` 变体，并把路由串 `(key, name)` 的
-  `effectId` 实参插进去（字面量在编译期折成整数，其余留给运行时；`effectId` 是 FNV-1a
-  32 位取低 30 位）。机器与 OCaml 运行时的 handler 匹配因此只比整数；源码层入口仍是
-  String，展示名随 `*Id` 原语传入供未处理效应诊断。
+  `*Id` 变体，并在 key 后面插入一个 `effectId` 实参（字面量在编译期折成整数，其余留给
+  运行时；`effectId` 是 FNV-1a 32 位取低 30 位）。运行时的 handler 匹配因此只比整数；
+  源码层入口仍是 String，key 随 `*Id` 原语传入供未处理效应诊断。
 - **OCaml 直接风格化（`Ir.Direct`）**：`Eff` 在 OCaml 目标层仍是 thunk，但 do 链不必
   每段一个：pass 识别 Lowering 展开后的 bind 形状
   `\e k -> MkEff (\u -> case e of MkEff a => case (k (a u)) of MkEff b => b u)`，把

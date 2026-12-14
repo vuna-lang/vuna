@@ -275,17 +275,14 @@ vuna.toml → Frontend.{Toml.parseToml, Manifest.parseManifest/validateManifest}
   `Content-Length` 帧 + 16 MiB 上界）、`Vuna.Json.Rpc`（JSON-RPC 信封与错误码）、
   `Vuna.Json.Server.serveConnection`（读帧 → 分发 → 发帧的连接循环）；LSP 共用这一层，
   传输与退出策略由调用方传入。
-- **运行时效应（Layer 1–3）**：`prim_effectPerformId` / `prim_effectHandleId`
-  把一次性续延接入 `Base.Effect.Core`（开放行 + 单实例效应族 + 一阶效应）；
-  `Vuna_runtime` 声明通用 `Perform (keyId, nameId, key, name, payload)`（路由用整数 id，
-  key/name 只作展示），handler 按 id 过滤并 `continue` 一次；handler 壳是
-  `dtp_effect_handle_id`，它在 handler 退出时执行
-  每纤程 cleanup 栈（`prim_cleanupPush`/`prim_cleanupPop` → `dtp_cleanup_*`），
-  `Base.Effect.Core.bracket`/`finally` 的 release 因此在非 `Exn` abort（续延被丢弃）时也会跑；
-  运行时还包含单线程 fiber 调度器 `dtSchedRuntime`：main 钩子经 `dtp_sched_main` 把
-  main 跑成纤程 0，观测 runtime 从当前任务槽取 tid；它不再暴露用户可写的
-  `prim_sched*`（`Base.EffSched` 已删除）。核心求值路径不执行运行时效应（见
-  [effects.md](reference/language/effects.md) §8）。
+- **运行时效应（Layer 1–3）**：`prim_effectPerformId` / `prim_effectHandleId` 把一次性
+  续延接入 `Base.Effect.Core`（开放行 + 单实例效应族 + 一阶效应）。native direct 路径用
+  堆上 handler 帧（`d_handle` / `d_perform` / `d_resume`，按单个整数 keyId 匹配）；wasm 与
+  回退路径跑库机器（`Control` 循环 + 帧链）。handler 退出时执行每纤程 cleanup 栈
+  （`prim_cleanupPush` / `prim_cleanupPop`），`bracket` / `finally` 的 release 因此在非
+  `Exn` abort 时也会跑。native 运行时包含单线程 fiber 调度器（`fiber_new` / `fiber_switch`）：
+  main 钩子把 main 跑成 fiber 0；不暴露用户可写的 `prim_sched*`（`Base.EffSched` 已删除）。
+  核心求值路径不执行运行时效应（见 [effects.md](reference/language/effects.md) §8）。
 - **TCB**：工具链永不进 seed（`packages/compiler/vunac/app/Main.vuna` 闭包不含 `Vuna.*` 工具模块；
   `nix/seed/forbidden.txt` 黑名单）；效应边界**不由 manifest 门控**：没有
   `[capabilities]` / `[trust]` / `[privileged]`，`prim_*`（纯原语）对任何包可见
