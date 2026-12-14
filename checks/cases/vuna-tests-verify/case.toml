@@ -1,7 +1,11 @@
 [case]
 name = "vuna-tests-verify"
 cost = "slow"
-tags = ["kind:test", "warm:tools", "always", "only:nightly"]
+# 暂挂（`only:deferred`，任何 profile 都不选，只能 `--check vuna-tests-verify` 手动跑）：
+# 分片严重不均——`checks/ledger/costs.baseline` 里没有这条 suite 的 case 条目，`shardBy`
+# 的 LPT 退化成按数量切，`@0/4` 跑 840 s 还没完（其余三片 142–198 s），长片被 runner 回收
+# （exit 143）。补上成本条目、确认四片均衡之后再放回 nightly。
+tags = ["kind:test", "warm:tools", "always", "only:deferred"]
 weight = 1200
 requires = ["vuna", "vunac", "vuna-dev", "exec-path", "seed"]
 # `verify-compile` 会给每个 case 编译+链接一份产物；矩阵里 4 片同时跑时 runner 被回收过三次
