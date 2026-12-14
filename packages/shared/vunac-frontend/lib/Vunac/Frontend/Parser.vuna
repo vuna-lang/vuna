@@ -124,8 +124,162 @@ parseSourceDetailed file source =
             c.pcFin.templateHoles
       in OkC (ParsedSource (AstView.ofTree cst) c.pcComments c.pcToks cst toks)
 
--- | 只要 AST 与注释表的入口。
+-- | 工具级「轻事实」投影：与 `parseSourceDetailed` 同一次词法、同一棵 AST，但**不建无损树**，
+-- 也**不组装 trivia token 流**。
 --
+-- 需要逐条目节点的 span 与表面事实的消费者（格式化 / 注释归属 / 语义标注）用它：节点事实
+-- 在事件流上单趟收集（栈上只留种类、节点 id 与起点 token），表面事实由 parser 直出的四张表
+-- 派生。要按 token 边界切原文、或要整棵树（宏展开、无损还原）的消费者仍走
+-- `parseSourceDetailed`。
+export record SurfaceSource(..) where
+  -- | 语法树（与 `parseSourceDetailed` 同一个 `AstView` 投影）。
+  ssFile : SourceFile
+  -- | 注释表（源码顺序）。
+  ssComments : List Comment
+  -- | 词法 token 流（token 自身的位置与原文边界，不含前置 trivia）。
+  ssRawToks : List PTok
+  -- | `keepAnchor` 选中的条目节点（源码顺序）：节点 id 与 span。
+  ssAnchors : List (Int, Span)
+  -- | 表面事实查询表（括号层数 / 反引号 / section / 模板多行）。
+  ssSurface : SurfaceIndex
+
+-- | 轻事实投影入口。`keepAnchor` 决定哪些节点种类需要 span（其余节点只走栈、不留事实）。
+export parseSurfaceSource : (CstKind -> Bool) -> String -> String -> Check SurfaceSource
+parseSurfaceSource keepAnchor file source =
+  case parseSourceCore EvFull file source of
+    ErrC e => ErrC e
+    OkC c =>
+      let
+        events = eventsOf c.pcFin
+        holes = concatMap secondOf c.pcFin.templateHoles
+        surface =
+          surfaceIndexOfParts
+            (parenEntriesOf c.pcToks events)
+            c.pcFin.backtickShapes
+            c.pcFin.sectionShapes
+            c.pcFin.interpMultis
+            holes
+        walk = surfaceWalk keepAnchor source c.pcToks events
+      in OkC
+        (SurfaceSource (AstView.ofSems walk.swSems) c.pcComments c.pcToks walk.swAnchors surface)
+
+-- | 事件流轻走的产物：顶层节点的语义载荷 + 选中节点的 `(id, span)`。
+record SurfaceWalk where
+  swSems : List (Maybe CstSem)
+  swAnchors : List (Int, Span)
+
+-- | 打开中的节点：种类、节点 id、起点 token、起点 token 下标。
+record SurfFrame where
+  sfKind : CstKind
+  sfId : Int
+  sfAt : Int
+  sfStart : Maybe PTok
+
+surfaceWalk : (CstKind -> Bool) -> String -> List PTok -> List NodeEvent -> SurfaceWalk
+surfaceWalk keep src toks events = surfaceWalkGo keep src toks toks Nothing 0 [] [] [] events
+
+-- | 事件流上的单趟走：事件里的下标是**绝对** token 下标，`live` 是尚未消费的后缀
+-- （`cursor` 是已消费个数，`lastTok` 是刚被消费掉的那个 token）。
+--
+-- span 口径与 `nestToTree` 一致：起点 token 的起点 → 末成员 token 的终点（区间为空时取
+-- 起点 token 自身）；结束行列按原文扫一遍该 token，只对 `keep` 节点付这份成本。
+surfaceWalkGo : (CstKind -> Bool) -> String -> List PTok -> List PTok -> Maybe PTok -> Int -> List SurfFrame -> List (Maybe CstSem) -> List (Int, Span) -> List NodeEvent -> SurfaceWalk
+surfaceWalkGo keep src toks live lastTok cursor frames sems anchors [] =
+  SurfaceWalk (reverse sems) (reverse anchors)
+surfaceWalkGo keep src toks live lastTok cursor frames sems anchors ((EvSem _ sem) :: rest) =
+  case frames of
+    [f] => surfaceWalkGo keep src toks live lastTok cursor frames ((Just sem) :: sems) anchors rest
+    _ => surfaceWalkGo keep src toks live lastTok cursor frames sems anchors rest
+surfaceWalkGo keep src toks live lastTok cursor frames sems anchors ((EvOpen kind at nid) :: rest) =
+  let
+    n = at - cursor
+    live2 = drop n live
+    startTok =
+      case live2 of
+        t :: _ => Just t
+        [] => Nothing
+  in surfaceWalkGo
+    keep
+    src
+    toks
+    live2
+    (advanceLast n live lastTok)
+    at
+    (SurfFrame kind nid at startTok :: frames)
+    sems
+    anchors
+    rest
+surfaceWalkGo keep src toks live lastTok cursor frames sems anchors ((EvClose end) :: rest) =
+  let
+    n = end - cursor
+    live2 = drop n live
+    lastTok2 = advanceLast n live lastTok
+  in case frames of
+    [] => surfaceWalkGo keep src toks live2 lastTok2 end [] sems anchors rest
+    f :: outer =>
+      if keep f.sfKind then
+        let
+          endTok = if end > f.sfAt then lastTok2 else f.sfStart
+          sp =
+            case endTok of
+              Just t =>
+                let
+                  from =
+                    case f.sfStart of
+                      Just st => st.ptokPos
+                      Nothing => t.ptokPos
+                in spanBetween from (tokenEndPos src t)
+              Nothing => surfaceNoSpan
+        in surfaceWalkGo keep src toks live2 lastTok2 end outer sems ((f.sfId, sp) :: anchors) rest
+      else
+        surfaceWalkGo keep src toks live2 lastTok2 end outer sems anchors rest
+
+-- | 消费 `n` 个 token 之后「最后一个被消费的 token」（`n = 0` 时保持不变）。
+advanceLast : Int -> List PTok -> Maybe PTok -> Maybe PTok
+advanceLast n live last =
+  if n <= 0 then
+    last
+  else
+    case nthTok (n - 1) live of
+      Just t => Just t
+      Nothing => last
+
+-- | 第 `n` 个 token（0 起）；越界给 `Nothing`。
+nthTok : Int -> List PTok -> Maybe PTok
+nthTok n [] = Nothing
+nthTok n (t :: rest) = if n <= 0 then Just t else nthTok (n - 1) rest
+
+-- | token 的结束行列：从起点按原文前进 `posEndOffset - posOffset` 个字节（换行复位列）。
+tokenEndPos : String -> PTok -> Pos
+tokenEndPos src t =
+  let
+    p = t.ptokPos
+    n = posEndOffset p - posOffset p
+  in endPosGo src (posOffset p) (posLine p) (posCol p) n (n + 1)
+
+endPosGo : String -> Int -> Int -> Int -> Int -> Int -> Pos
+endPosGo src off line col n fuel =
+  if fuel <= 0 then
+    Pos line col off off
+  else if n <= 0 then
+    Pos line col off off
+  else if off >= strLength src then
+    Pos line col off off
+  else if strAt src off == 10 then
+    endPosGo src (off + 1) (line + 1) 1 (n - 1) (fuel - 1)
+  else
+    endPosGo src (off + 1) line (col + 1) (n - 1) (fuel - 1)
+
+-- | 空区间的兜底 span（退化节点不该出现）。
+surfaceNoSpan : Span
+surfaceNoSpan = Span "" 1 1 1 1 0 0
+
+-- | 起点位置 → 终点位置（`Span` 的偏移取起点端的起始偏移与终点端的结束偏移）。
+spanBetween : Pos -> Pos -> Span
+spanBetween a b =
+  Span "" (posLine a) (posCol a) (posLine b) (posCol b) (posOffset a) (posEndOffset b)
+
+-- | 只要 AST 与注释表的入口。
 -- 与 `parseSourceDetailed` 同一次词法、同一棵 AST，但不组装无损树：只要语法结构的消费者
 -- （REPL / LSP / fixity 上下文）不该为 token + trivia + 建树付成本。需要表面事实的消费者
 -- （fmt / lint / index / doc）走 `parseSourceDetailed`。

@@ -22,65 +22,54 @@ import Vunac.Frontend.Cst
 
 -- | 文件根 → `SourceFile`：按树节点的顺序与载荷投影。
 export ofTree : CstNode -> SourceFile
-ofTree tree =
-  let
-    kids = nodeChildren tree
-  in SourceFile
-    (List.firstJust (List.map modHeadOf kids))
-    (List.mapMaybe importOf kids)
-    (List.mapMaybe fixityOf kids)
-    (List.mapMaybe macroDeclOf kids)
-    (List.mapMaybe declOf kids)
-    (List.mapMaybe exportOf kids)
-    (List.concatMap reexportsOf kids)
-    (List.mapMaybe opacityOf kids)
+ofTree tree = ofSems $ List.map nodeSem $ nodeChildren tree
 
-modHeadOf : CstNode -> Maybe ModDecl
-modHeadOf n =
-  case nodeSem n of
-    Just (SemModHead m) => Just m
-    _ => Nothing
+-- | 文件根的直接子节点载荷（源码顺序）→ `SourceFile`。
+--
+-- 与 `ofTree` 是同一个投影，只是不依赖树本身：需要逐个条目节点的 span / 表面事实而不建
+-- 整棵树时（格式化），事件流在顶层给出的载荷序列就是它的输入。
+export ofSems : List (Maybe CstSem) -> SourceFile
+ofSems sems =
+  SourceFile
+    (List.firstJust (List.map modHeadOf sems))
+    (List.mapMaybe importOf sems)
+    (List.mapMaybe fixityOf sems)
+    (List.mapMaybe macroDeclOf sems)
+    (List.mapMaybe declOf sems)
+    (List.mapMaybe exportOf sems)
+    (List.concatMap reexportsOf sems)
+    (List.mapMaybe opacityOf sems)
 
-importOf : CstNode -> Maybe Import
-importOf n =
-  case nodeSem n of
-    Just (SemImport i) => Just i
-    Just (SemReexportImport i _) => Just i
-    _ => Nothing
+modHeadOf : Maybe CstSem -> Maybe ModDecl
+modHeadOf (Just (SemModHead m)) = Just m
+modHeadOf _ = Nothing
 
-fixityOf : CstNode -> Maybe FixityDecl
-fixityOf n =
-  case nodeSem n of
-    Just (SemFixity f) => Just f
-    _ => Nothing
+importOf : Maybe CstSem -> Maybe Import
+importOf (Just (SemImport i)) = Just i
+importOf (Just (SemReexportImport i _)) = Just i
+importOf _ = Nothing
 
-declOf : CstNode -> Maybe Decl
-declOf n =
-  case nodeSem n of
-    Just (SemDecl d _ _) => Just d
-    _ => Nothing
+fixityOf : Maybe CstSem -> Maybe FixityDecl
+fixityOf (Just (SemFixity f)) = Just f
+fixityOf _ = Nothing
 
-macroDeclOf : CstNode -> Maybe MacroDecl
-macroDeclOf n =
-  case nodeSem n of
-    Just (SemMacroDecl m) => Just m
-    _ => Nothing
+declOf : Maybe CstSem -> Maybe Decl
+declOf (Just (SemDecl d _ _)) = Just d
+declOf _ = Nothing
 
-exportOf : CstNode -> Maybe ExportSpec
-exportOf n =
-  case nodeSem n of
-    Just (SemDecl _ (Just spec) _) => Just spec
-    _ => Nothing
+macroDeclOf : Maybe CstSem -> Maybe MacroDecl
+macroDeclOf (Just (SemMacroDecl m)) = Just m
+macroDeclOf _ = Nothing
 
-opacityOf : CstNode -> Maybe OpacitySpec
-opacityOf n =
-  case nodeSem n of
-    Just (SemDecl _ _ (Just spec)) => Just spec
-    _ => Nothing
+exportOf : Maybe CstSem -> Maybe ExportSpec
+exportOf (Just (SemDecl _ (Just spec) _)) = Just spec
+exportOf _ = Nothing
 
-reexportsOf : CstNode -> List ExportItem
-reexportsOf n =
-  case nodeSem n of
-    Just (SemReexportImport _ items) => items
-    Just (SemExportNamespace item) => [item]
-    _ => []
+opacityOf : Maybe CstSem -> Maybe OpacitySpec
+opacityOf (Just (SemDecl _ _ (Just spec))) = Just spec
+opacityOf _ = Nothing
+
+reexportsOf : Maybe CstSem -> List ExportItem
+reexportsOf (Just (SemReexportImport _ items)) = items
+reexportsOf (Just (SemExportNamespace item)) = [item]
+reexportsOf _ = []
