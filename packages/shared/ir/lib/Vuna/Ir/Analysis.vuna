@@ -350,6 +350,27 @@ countList : List a -> Int
 countList [] = 0
 countList (_ :: rest) = 1 + countList rest
 
+-- | 从种子出发的可达名字（展开顺序），名字表由调用方建好：逐单元复用同一份缓存键时
+-- 不必每个单元重建一次表。预算口径与 `reachableDefs` 相同（种子 + 依赖边数）。
+export reachableNameList : Int -> HashMap String IrDef -> List String -> List String
+reachableNameList fuel defTbl seeds = reachedNameList fuel seeds defTbl (HashMap.fromList []) []
+
+-- | 内部：`reachableNameList` 的展开循环（`acc` 反向累积，结束时翻转）。
+reachedNameList : Int -> List String -> HashMap String IrDef -> HashMap String Bool -> List String -> List String
+reachedNameList fuel pending defTbl seen acc =
+  if fuel <= 0 then
+    reverse acc
+  else
+    case pending of
+      [] => reverse acc
+      n :: rest =>
+        if HashMap.member n seen then
+          reachedNameList (fuel - 1) rest defTbl seen acc
+        else
+          case HashMap.lookup n defTbl of
+            Nothing => reachedNameList (fuel - 1) rest defTbl (HashMap.insert n True seen) acc
+            Just d => reachedNameList (fuel - 1) (append (irDefDeps d) rest) defTbl (HashMap.insert n True seen) (n :: acc)
+
 reachableNames : Int -> List String -> HashMap String IrDef -> HashMap String Bool -> HashMap String Bool
 reachableNames fuel pending defTbl seen =
   if fuel <= 0 then

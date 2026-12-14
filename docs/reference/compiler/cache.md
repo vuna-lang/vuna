@@ -40,8 +40,9 @@ pass 快照。`ir-unit` 目前是 opt-in（`VUNA_IR_CACHE=1`），pack 的默认
 lowering 在 native 产码总耗时里占比很小，实测净收益为负；保留它是为了验证跨进程复用，
 并给后续 native 侧单元复用提供稳定输入。`native-unit` 是默认开启的模块产码缓存：
 键覆盖模块自身的 post-pipeline IR、可达定义闭包、形参事实、类型声明与影响 codegen 的
-全局旗标；入口 `Main` 或调用方变化不会使被调模块失效。`VUNA_NATIVE_UNIT_CACHE=0`
-可关闭（对拍 / 排障）。`addrOf [kind, …]` 的**地址分段**是寻址规则，
+全局旗标；入口 `Main` 或调用方变化不会使被调模块失效。定义摘要与类型声明摘要都在进入产码前
+按程序算一次，逐单元只组合定长摘要，键成本随单元数增长而不重复编码闭包体。
+`VUNA_NATIVE_UNIT_CACHE=0` 可关闭（对拍 / 排障）。`addrOf [kind, …]` 的**地址分段**是寻址规则，
 不是 Store tag 族，不进域名白名单。
 
 ## 存储布局
