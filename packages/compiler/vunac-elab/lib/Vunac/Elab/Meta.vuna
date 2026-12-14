@@ -876,8 +876,7 @@ isImplicitDomain ctx ec dom =
     True
   else
     case forceVal ec dom of
-      -- 实例名（String）是唯一允许的运行时隐式值：它不参与位置实参，由行 `Member`
-      -- 证据解出或由 `@name` 显式给出；rig 为 RigOmega（见 `implicitBinderRig`）。
+      -- String 是允许的运行时隐式值：rig 为 RigOmega（见 `implicitBinderRig`）。
       VNeutral (NGlobal g []) => g == strTypeName
       VMeta m sp => True
       VNeutral n =>
@@ -900,7 +899,7 @@ isImplicitDomain ctx ec dom =
       VIf _ _ _ => False
       VFloat _ => False
 
--- 隐式 binder 的 rig：String 实例名是运行时值（RigOmega），其余隐式仍 Rig0。
+-- 隐式 binder 的 rig：String 是运行时值（RigOmega），其余隐式仍 Rig0。
 -- （`piBinderRig` 只用于显式 binder；隐式 binder 的 Pi rig 在 `inferPiFuel` 里由这里给出。
 -- 字典 binder 由 `insertSigDicts` / `liftFreeDictGoals` 直接构造 Pi，rig 是显式 RigOmega，
 -- 不走这条规则。）

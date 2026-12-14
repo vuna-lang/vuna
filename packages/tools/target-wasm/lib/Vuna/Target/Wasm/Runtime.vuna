@@ -2254,7 +2254,7 @@ rtCpsUnhandled : RtConsts -> WatFunc
 rtCpsUnhandled c =
   rtFunc "$rt_cpsUnhandled" [] [] [] (failWithConst c.rtcUnhandledOff c.rtcUnhandledLen)
 
--- | 未匹配 handler：把 key/name 拼进错误文本，便于定位实例名。
+-- | 未匹配 handler：把诊断串拼进错误文本。
 rtCpsUnhandled2 : RtConsts -> WatFunc
 rtCpsUnhandled2 c =
   let

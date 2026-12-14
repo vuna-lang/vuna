@@ -1,13 +1,12 @@
 -- | 库级通用效应的核心：效应行 `Row`、抽象动作 `Eff r a`、行成员证明 `Member`，以及一阶 handler 原语 `sendCore` / `handleCore`。
 --
--- 表示：行是 Type-1 数据，只存**效应标签**（`Type`），本身是擦除索引；实例名与效应签名用
--- 行条目是 `EffLabel f`（`f : Type -> Type`，以结果类型为索引），运行时靠 `send` / `handle`
--- 的 (key, name) 找到已安装的 handler。
+-- 表示：行是 Type-1 数据，只存**效应标签**（`Type`），本身是擦除索引；行条目是
+-- `EffLabel f`（`f : Type -> Type`，以结果类型为索引），运行时按 key 找到已安装的 handler。
 -- `Eff r a` 是不导出构造子的抽象动作，内部只是私有 dummy thunk——没有世界令牌，dummy
 -- 参数只用于延迟执行。
--- 续延由 OCaml 5 的运行时 delimited continuations（`Effect.Deep`）提供，语义是**一次性**：
--- resume 两次由运行时拒绝；需要静态 resume-once 的 handler 用 `handleCoreLin`（`LinFun`）。行条目是
--- (实例名, 效应签名) 对——标签就是 `Type`，用户可以声明自己的效应并追加到行里。
+-- 续延由运行时提供（native 堆 handler 帧 / 库机器），语义是**一次性**：resume 两次由运行时
+-- 拒绝；需要静态 resume-once 的 handler 用 `handleCoreLin`（`LinFun`）。标签就是效应的
+-- 签名，用户可以声明自己的效应并追加到行里。
 --
 -- 边界：只支持一阶效应——op 是普通值，不包含子计算；高阶 / 作用域需求由具体效应模块
 -- 用嵌套 handler 实现（如 `Base.Effect.ScopedError`）。`Member e r` 是 Type-1 归纳族
