@@ -11,6 +11,7 @@ import Base.Data.Maybe as Maybe
 import Vuna.Target.Native.Abi
 import Vuna.Target.Native.Gc
 import Vuna.Target.Native.Model
+import Vuna.Target.Native.ObsRuntime
 import Vuna.Target.Native.Runtime
 import Test.Case
 import Test.Env
@@ -43,6 +44,8 @@ checks =
     ("分配快路径检查 GC 停车请求", allocParkChecksOk),
     ("分配快路径读本线程缓存", allocCacheOk),
     ("退出路径先 flush 缓存再退役", flushPairsOk threadSpawnFnBody),
+    ("refill 切块写合法块头并同步推进堆指针", refillCarveOk),
+    ("退出 flush 把块头写成 free 并挂回尺寸类链", flushPushesFreeOk),
     ("rt_thread_tab 的 .bss 尺寸", bssSize nativeThreadTabLabel == Just (threadSlots * 8)),
     ("rt_dead_stacks 的 .bss 尺寸",
       bssSize deadStackLabel == Just (threadSlots * deadStackEntryBytes)),
@@ -134,14 +137,37 @@ subImm i =
     IBinReg "sub" _ (OpImm n) => Just n
     _ => Nothing
 
--- | 分配快路径每次都要看 `rt_alloc_gate`（GC 请求 / GC 压力测试的合并门）：置位就
---   落回慢路径停车。这是 STW 能等到一条长分配循环的唯一保证。
+-- | 分配快路径每次都要看 `rt_alloc_gate`：非 0 就落回慢路径停车。这是 STW 能等到
+--   一条长分配循环的唯一保证。门有两个来源：`1` = 本次 GC 请求（`gc_collect` 置、
+--   回收结束清）；`2` = 进程级模式钉住（GC 压力测试 / 归因构建 / 内存采样，启动期
+--   设置后不再清）。两种模式都必须让分配走 `alloc` 的完整路径。
 allocParkChecksOk : Bool
 allocParkChecksOk =
   mentionsGate (funcBody (nativeRtLabel "alloc_any") nativeRtFuncs)
     && mentionsGate (funcBody (nativeRtLabel "alloc_fast") nativeRtFuncs)
     && mentionsGate (funcBody (nativeAllocClassLabel 16) nativeRtFuncs)
     && mentionsGate (funcBody (nativeAllocClassLabel 32) nativeRtFuncs)
+    && mentionsGateWrites allocFastSetupInstrs
+    && mentionsGateWrites (funcBody (nativeRtLabel "init_gc") nativeGcFuncs)
+    && mentionsGateWrites (funcBody (nativeRtLabel "gc_collect") nativeGcFuncs)
+    && mentionsRipLabel allocSitePtrLabel allocFastSetupInstrs
+    && mentionsRipLabel obsSampleMemLabel allocFastSetupInstrs
+
+-- | 启动期把门钉死的两个条件（归因构建 / 内存采样）必须出现在设置段里。
+mentionsRipLabel : String -> List Instr -> Bool
+mentionsRipLabel want [] = False
+mentionsRipLabel want (i :: rest) =
+  case i of
+    IMov _ (OpRip lbl) => lbl == want || mentionsRipLabel want rest
+    _ => mentionsRipLabel want rest
+
+-- | 写门（`IMov (OpRip rt_alloc_gate) _`）。
+mentionsGateWrites : List Instr -> Bool
+mentionsGateWrites [] = False
+mentionsGateWrites (i :: rest) =
+  case i of
+    IMov (OpRip lbl) _ => lbl == nativeAllocGateLabel || mentionsGateWrites rest
+    _ => mentionsGateWrites rest
 
 mentionsGate : List Instr -> Bool
 mentionsGate [] = False
@@ -197,6 +223,80 @@ isLiveDec i =
   case i of
     ILockDec64 (OpRip lbl) => lbl == nativeLiveThreadsLabel
     _ => False
+
+-- | refill 切出来的空闲块必须整片写成合法块头（`size | nativeFreeFlag`），且
+--   `rt_heap_ptr` 与 `rt_cur_seg[16]` 由同一个游标寄存器推进。漏任一条，
+--   `gc_sweep` 会按错误的尺寸走到未初始化内存。
+refillCarveOk : Bool
+refillCarveOk =
+  let
+    body = tlabRefillFnBody
+  in anyFreeOr body && hasHeapAdvance body
+
+anyFreeOr : List Instr -> Bool
+anyFreeOr [] = False
+anyFreeOr (i :: rest) = isFreeOr i || anyFreeOr rest
+
+isFreeOr : Instr -> Bool
+isFreeOr i =
+  case i of
+    IBinReg "or" _ (OpImm n) => n == nativeFreeFlag
+    _ => False
+
+hasHeapAdvance : List Instr -> Bool
+hasHeapAdvance body = memberR11 (heapPtrStoreRegs body) && memberR11 (segBumpRegs body)
+
+heapPtrStoreRegs : List Instr -> List Reg
+heapPtrStoreRegs body = mapMaybe heapPtrStoreReg body
+
+heapPtrStoreReg : Instr -> Maybe Reg
+heapPtrStoreReg i =
+  case i of
+    IMov (OpRip lbl) (OpReg r) => if lbl == nativeHeapPtrLabel then Just r else Nothing
+    _ => Nothing
+
+segBumpRegs : List Instr -> List Reg
+segBumpRegs body = mapMaybe segBumpReg body
+
+segBumpReg : Instr -> Maybe Reg
+segBumpReg i =
+  case i of
+    IMov (OpMem _ 16) (OpReg r) => Just r
+    _ => Nothing
+
+memberR11 : List Reg -> Bool
+memberR11 rs = length (List.filter isR11 rs) >= 1
+
+isR11 : Reg -> Bool
+isR11 r =
+  case r of
+    R11 => True
+    _ => False
+
+-- | 退出线程把缓存块写回全局尺寸类链：块头重写成 `size | nativeFreeFlag`，
+--   链头落到 `rt_free_tbl`（漏一条，这批块就永久丢失或永远 free）。
+flushPushesFreeOk : Bool
+flushPushesFreeOk =
+  let
+    body = threadCacheFlushFnBody
+  in anyFreeOr body && anyTableBody body
+
+anyTableBody : List Instr -> Bool
+anyTableBody [] = False
+anyTableBody (i :: rest) = isTableBody i || anyTableBody rest
+
+isTableBody : Instr -> Bool
+isTableBody i =
+  case i of
+    ILea _ lbl => lbl == nativeFreeTableLabel
+    IMov _ (OpRip lbl) => lbl == nativeFreeTableLabel
+    _ => False
+
+tlabRefillFnBody : List Instr
+tlabRefillFnBody = funcBody (nativeRtLabel "tlab_refill") nativeRtFuncs
+
+threadCacheFlushFnBody : List Instr
+threadCacheFlushFnBody = funcBody (nativeRtLabel "thread_cache_flush") nativeRtFuncs
 
 threadSpawnFnBody : List Instr
 threadSpawnFnBody = funcBody (nativeRtLabel "thread_spawn") nativeRtFuncs
