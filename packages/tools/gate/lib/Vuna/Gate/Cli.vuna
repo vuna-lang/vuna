@@ -113,10 +113,15 @@ specProblems spec =
     $ append
       (if executionForms spec == 1 then [] else ["登记项 ${spec.checkName} 必须且只能有 script、package 或 case 之一"])
     $ append
-      (map (\v => "登记项 ${spec.checkName} 的 only 未知：${v}") (filter (\v => not (memName v profileNames)) spec.checkOnly))
+      (map (\v => "登记项 ${spec.checkName} 的 only 未知：${v}") (filter (\v => not (memName v knownOnlyNames)) spec.checkOnly))
     $ append
       (if hasTrigger spec.checkTriggers then [] else ["登记项 ${spec.checkName} 没有 triggers"])
       (if spec.checkCaseDir /= "" && spec.checkDescription == "" then ["case ${spec.checkCaseDir} 缺少 description"] else [])
+
+-- | 内部：`only:*` 的合法取值 = 全部 profile 名 + `deferred`（挂起标记：任何 profile 都不选，
+-- 只能 `--check` 手动跑；用于「已知长期红、还没修完」的检查，避免它们静默混进夜间矩阵）。
+knownOnlyNames : List String
+knownOnlyNames = append profileNames ["deferred"]
 
 -- | 内部：执行来源的个数。
 executionForms : CheckSpec -> Int
