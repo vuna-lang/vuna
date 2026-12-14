@@ -17,10 +17,10 @@
 # 这一段的上界仍是已知边界（接口哈希的插入排序，见
 # docs/reference/performance-hotspots.md §2 / docs/reference/performance.md §5.2）。
 #
-# 阈值默认 3.3×/翻倍（比单文件门槛的 2.5 宽；实测 N=4000 为 2.49、N=8000 为 3.14）：
-# 增量 check 里有与 N 无关的固定成本
-# （接口读取/写回、依赖摘要校验），N 小时比值噪声更大；O(n²) 回归在 N=8000 档
-# 会远超 3.3，仍会被挡住。可用 `VUNA_GROWTH_MAX_RATIO_MILLI`（千分比）临时覆盖。
+# 阈值默认 3.6×/翻倍（比单文件门槛的 2.5 宽）：增量 check 里有与 N 无关的固定成本
+# （接口读取/写回、依赖摘要校验），N 小时比值噪声更大。实测 N=8000 档开发机 3.17、
+# `ubuntu-latest` 3.39（min-of-3），所以 3.3 会随机器抖动误报；O(n²) 在该档是 ~4.0，
+# 3.6 仍能挡住。可用 `VUNA_GROWTH_MAX_RATIO_MILLI`（千分比）临时覆盖。
 #
 # 为什么显式隔离 `VUNA_PKG_STATE`：`TMPDIR` 只影响 AST 族，接口与单元对象都在 `VUNA_PKG_STATE`；
 # devShell 里本地跑时它是已预热的 `.local/store`，各档共享 ⇒ 读数被磨平。CI 的 mkCheck
@@ -29,7 +29,7 @@ set -eu
 out=${1:?usage: compiler-growth-pkg.sh OUT}
 : "${VUNAC:?VUNAC 未设置}"
 
-MAX_RATIO_MILLI=${VUNA_GROWTH_MAX_RATIO_MILLI:-3300}
+MAX_RATIO_MILLI=${VUNA_GROWTH_MAX_RATIO_MILLI:-3600}
 BASE=$PWD/packages/shared/base
 work=$(mktemp -d "${TMPDIR:-/tmp}/vuna-growth-pkg.XXXXXX")
 trap 'rm -rf "$work"' EXIT INT TERM
