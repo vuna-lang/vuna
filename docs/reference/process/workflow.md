@@ -59,7 +59,7 @@ nix develop .#check -c vuna-test --profile pr --changed origin/main
 
 - 用 squash / fixup 合并 WIP，reword 写清意图，按逻辑重排；分支里不允许残留
   `fixup!` / `squash!` / `WIP`。
-- `bootstrap.lock` 的更新独立成 `chore(bootstrap): ...`，不与特性提交混在一起。
+- `bootstrap.lock` 只在发布 PR 里由 CI 与 `vuna.toml` 一起写（同一个提交）；普通 PR 不动它。
 - 提交前门禁暂停：`.githooks/pre-commit` 默认不跑 fmt / lint / 自检，全仓口径由 CI 独占；
   本地需要跑一次时用 `VUNA_RUN_PRECOMMIT=1`（停用原因与恢复条件见 gh#1094）。
 - 提交前 `git status --short` 不应出现 `result`、`.output`、`_scratch/`、`.local/`、
@@ -136,16 +136,18 @@ git -C <MAIN_ROOT> pull --ff-only
 ## 7. 自举锚点
 
 - 仓库里没有编译器源码的生成物：stage 0 是 `bootstrap.lock` 指向的**已发布二进制**
-  （`vunac-<version>-x86_64-linux.tar.zst`），nix 只校验 sha256 后解包。口径见
-  [`bootstrap.md`](../compiler/bootstrap.md)。
-- 更新锚点用 `scripts/release/pin-bootstrap.sh [VERSION]`（默认取最近一个 `v[0-9]*` tag），
-  它从该版本 Release 的 `SHA256SUMS` 取摘要；**不要手改** `bootstrap.lock`。
-- 锚点更新独立成 `chore(bootstrap): ...` 提交，PR 加 `bootstrap` 标签并优先合并。
+  （`vunac-<version>-x86_64-linux.tar.zst`，托管在 `bootstrap` 产物库），nix 只校验 sha256
+  后解包。口径见 [`bootstrap.md`](../compiler/bootstrap.md)。
+- **锚点与版本在同一个提交里前进**：发布 PR 的 CI（`release-prep`）构建这一版的全部产物，
+  然后把 `vuna.toml` 与 `bootstrap.lock` 都写成新版本、amend 进发布提交。普通 PR 不动锚点。
+- **不要手改 `bootstrap.lock`**：发布流程之外需要修复时用
+  `scripts/release/pin-bootstrap.sh [VERSION]`（从该版本 Release 的 `SHA256SUMS` 取摘要）。
 - 普通 PR 不必动锚点：硬要求只有「锚点能编译当前源码」。要用新语法 / 新 API 时，等含它的
-  版本发布、锚点前进后再改（在那之前用 `-- BOOTSTRAP-TODO(<version>): …` 或 `TODO.md` 排期）。
-- 版本发布 PR 用 `scripts/release/please.sh <version>` 生成：它 bump workspace 版本、把锚点
-  pin 到上一版产物、跑发布门禁并开 PR（口径见 [release.md](release.md) §7）。
-- 合并用 rebase，保证 `chore(bootstrap)` 独立落库；其他打开的 PR 不需要跟着 rebase。
+  版本发布后再改（在那之前用 `-- BOOTSTRAP-TODO(<version>): …` 或 `TODO.md` 排期）。
+- 版本发布 PR 用 `scripts/release/please.sh <version>` 生成：它只开一个占位 PR，版本号、锚点、
+  产物都由 PR 的 `release-prep` 写完；合并后 `release.yml` 打 tag 并转正同一批字节（口径见
+  [release.md](release.md) §7）。
+- 合并用 rebase；发布提交在历史里只有一条（`chore(release): <version>`）。
 
 ## 8. 大任务拆 phase（串行 PR）
 

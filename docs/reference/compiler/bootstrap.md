@@ -49,19 +49,21 @@ scripts/release/pin-bootstrap.sh
 scripts/release/pin-bootstrap.sh 0.1.0-alpha.1
 ```
 
-- 发布 PR 由 `scripts/release/please.sh <version>` 生成，它会顺带 pin 上一版的产物；也可以
-  在普通 PR 里单独 pin（改 `bootstrap.lock` 会在 PR 上打 `bootstrap` 标签）。
-- 锚点落后不影响构建：硬要求只有一条——**锚点能编译当前源码**。新语法 / 新 API 只有在含它的
-  版本发布、锚点前进之后才能用；在那之前写成 `-- BOOTSTRAP-TODO(<version>): …` 或用
-  `TODO.md` 条目排期（见 [release.md](../process/release.md) §5）。
+- `bootstrap.lock` 与 `vuna.toml` **在同一个提交里前进**：发布 PR 的 CI
+  （`release-prep.yml`）构建出这一版的 `vunac-<version>`、上传到 `bootstrap` 产物库，然后把
+  两个文件都写成 `<version>` 并 amend 进同一个提交。因此不存在「代码说 N、锚点还是 N-1」的
+  窗口；合并后 `release.yml` 只打 tag 并转正同一批字节。
+- 锚点 = 当前版本 = 最近一次发布的编译器：硬要求仍然只有一条——**锚点能编译当前源码**。
+  新语法 / 新 API 只有在含它的版本发布之后才能用；在那之前用 `-- BOOTSTRAP-TODO(<version>): …`
+  或 `TODO.md` 条目排期（见 [release.md](../process/release.md) §5）。
 - 开发 / CI 的构建都用同一个锚点（`bootstrap.lock`），保证「编译器 / 插件 / 库包 store」三处
-  的 `cache-tag`、`build-id` 同源。发布时 `release.yml` 先用这一版源码跑链、打包出
+  的 `cache-tag`、`build-id` 同源。发布时 `release-prep` 先把这一版源码跑链、打包出
   `vunac-<version>-x86_64-linux.tar.zst`，再用它（`VUNA_BOOTSTRAP_LOCAL`）重建产品 bundle，
-  所以 bundle 里的编译器就是这个 tag 的编译器；只有发布产物内部的构建顺序不同，源码不变。
+  所以 bundle 里的编译器就是这个 tag 的编译器。
 
 ## 发布自举链
 
-发布时（`release.yml`）由 `scripts/release/bootstrap.sh` 从当前源码跑三跳；门禁
+发布 PR 的 `release-prep.yml` 由 `scripts/release/bootstrap.sh` 从当前源码跑三跳；门禁
 `checks.bootstrap-selfhost` 复用同一份实现，所以两边不会漂移：
 
 ```text
@@ -72,9 +74,11 @@ bootstrap.lock ──▶ stage1 ──▶ stage2 ──▶ stage3
 
 - 每一跳都用全新的包状态目录；`--opt 3` 是 Vuna IR 的最高优化级别（`--opt` 只影响 IR 优化，
   native 的 `cc` 口径固定在 `build.sh` 里）。
-- 发布资产 `vunac-<version>-x86_64-linux.tar.zst` 是 stage3 的 `bin/vunac` + `build-id` +
-  `build-version` + `meta.json`；`.s` 文件集单独打包（`.s.tar.zst`），只做审计。
-- `meta.json` 与发布说明里的 `stage-hashes.txt` 记录 stage0 身份与各跳摘要。
+- 这一版的产物（`vunac-<version>-x86_64-linux.tar.zst`：stage3 的 `bin/vunac` + `build-id` +
+  `build-version` + `meta.json`，以及 `.s` 审计包与 bundle）在发布 PR 里构建并上传到
+  `bootstrap` 产物库；合并后 `release.yml` 只打 tag 并把同一批字节复制到 `v<version>` Release。
+- `meta.json` 记录 stage0 身份与各跳摘要；`release.yml` 用它的 `buildVersion` 与主分支的
+  `.#vuna-build-version` 比对，确保 tag 的树就是构建产物的树。
 
 ## 硬不变量
 

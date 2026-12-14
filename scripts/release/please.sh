@@ -2,12 +2,14 @@
 # 版本发布 PR 生成器。
 #
 # 用法（在副 worktree 内、工作树干净）:
-#   scripts/release/please.sh <version> [--no-pin] [--wait]
+#   scripts/release/please.sh <version> [--wait]
 #
-# 做的事：切 `release/<version>` 分支 → 改 `vuna.toml` 的 `[workspace] version` →
-# 把 `bootstrap.lock` 指到最近一个已发布的自举产物（默认；需要 gh 认证）→ 跑发布门禁
-# （失败只报告，留给你在同一个 PR 里补齐 TODO / CHANGELOG）→ 提交 → 用 `pr.sh open` 开 PR
-# （默认不守候）。
+# 做的事：切 `release/<version>` 分支 → 放一个空提交占位 → 推分支 → 用 `pr.sh open` 开 PR
+# （默认不守候）。**版本号、锚点与产物由 PR 的 CI 负责**（`.github/workflows/release-prep.yml`）：
+# 它在分支上把这一版的 bundle / 自举产物全部构建出来、上传到自举产物库，然后把
+# `vuna.toml` 与 `bootstrap.lock` 写成同一个版本提交回 PR 分支。
+#
+# 合并之后 `.github/workflows/release.yml` 只打 tag 并把同一批字节转正，不再重建。
 #
 # 正式版要求 `CHANGELOG.md` 已有 `## [<version>]` 段；预览版不需要（notes 由 git log 生成）。
 set -eu
@@ -16,7 +18,7 @@ root=$(git rev-parse --show-toplevel)
 cd "$root"
 
 usage() {
-  sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 case "${1:-}" in
@@ -32,12 +34,9 @@ esac
 version=$1
 shift
 
-pin=1
-pin_committed=0
 wait_args="--no-wait"
 for arg in "$@"; do
   case "$arg" in
-    --no-pin) pin=0 ;;
     --wait) wait_args="" ;;
     -h | --help)
       usage
@@ -57,7 +56,7 @@ if [ -n "$(git status --porcelain)" ]; then
   exit 1
 fi
 
-git fetch origin >/dev/null
+git fetch origin --quiet
 prev_branch=$(git rev-parse --abbrev-ref HEAD)
 branch="release/$version"
 
@@ -70,15 +69,11 @@ abort() {
   exit 1
 }
 
-say "把 vuna.toml 的 workspace 版本改为 $version"
-sed -i "s/^version = .*/version = \"$version\"/" vuna.toml
-if ! grep -qx "version = \"$version\"" vuna.toml; then
-  abort "vuna.toml 的版本行没改成功"
-fi
-
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
+# 预检：版本必须在发布序列上（严格大于所有已发布版本），TODO / CHANGELOG / BOOTSTRAP-TODO
+# 也在这里先过一遍。真正的产物构建与门禁在 PR 的 CI 里再跑一次。
 say "发布门禁（序列 / TODO / CHANGELOG / BOOTSTRAP-TODO）"
 set --
 for tag in $(git tag -l 'v[0-9]*'); do set -- "$@" --tag "$tag"; done
@@ -96,43 +91,26 @@ case "$gate_status" in
     ;;
 esac
 
-say "提交版本 bump"
-git add vuna.toml
-git commit -q -m "chore(release): $version"
-
-if [ "$pin" = 1 ]; then
-  say "把 bootstrap.lock 指到最近一个已发布的自举产物"
-  scripts/release/pin-bootstrap.sh >"$tmp/pin" 2>&1 || {
-    cat "$tmp/pin" >&2
-    abort "pin 自举锚点失败（没有可用的发布产物时用 --no-pin）"
-  }
-  sed 's/^/  /' "$tmp/pin" >&2
-  git add bootstrap.lock
-  # 锚点已经指向上一版时（连着两个发布 PR）不产生空提交。
-  if git diff --cached --quiet; then
-    say "bootstrap.lock 没变（已指向上一版），跳过 chore(bootstrap) 提交"
-    pin_committed=0
-  else
-    git commit -q -m "chore(bootstrap): 锚点指向上一版发布产物"
-    pin_committed=1
-  fi
-fi
+say "推送占位提交（CI 会把版本与锚点 amend 进这个提交）"
+git commit -q --allow-empty -m "chore(release): $version"
+git push -q origin "$branch"
 
 {
   echo "## 发布 $version"
   echo
-  echo "由 \`scripts/release/please.sh\` 生成：\`vuna.toml\` 的 workspace 版本 bump 到 \`$version\`"
-  if [ "$pin" = 1 ] && [ "$pin_committed" = 1 ]; then
-    echo "+ \`chore(bootstrap)\`：\`bootstrap.lock\` 指向上一版的发布产物。"
-  else
-    echo "（\`bootstrap.lock\` 未动）。"
-  fi
+  echo "由 \`scripts/release/please.sh\` 生成。**版本号与锚点由 CI 写**（\`release-prep\`）："
+  echo
+  echo "1. 在本分支上跑发布门禁，构建 bundle、自举链与 \`vunac-$version\`，上传到\`bootstrap\` 产物库；"
+  echo "2. 把 \`vuna.toml\` 与 \`bootstrap.lock\` 都指向 \`$version\`，amend 进这个提交并推回分支；"
+  echo "3. 补跑一次全量 \`verify\`（新 head 的 required check）。"
+  echo
+  echo "合并后 \`release.yml\` 只打 tag \`v$version\` 并用同一批字节建 Release，不重建。"
+  echo
+  echo "预检输出："
   echo
   echo '```text'
   cat "$tmp/gate"
   echo '```'
-  echo
-  echo "合并后 \`.github/workflows/release.yml\` 会打 tag \`v$version\`、跑自举链并发布本版产物。"
 } >"$tmp/body"
 
 say "开 PR"

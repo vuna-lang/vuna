@@ -96,36 +96,63 @@ changelog：它们的发布说明由 `git log v<上一个发布>..HEAD` 现生�
 
 ## 7. 流水线
 
+发布分两步，**产物在发布 PR 里构建，合并后只转正**：
+
 | workflow | 触发 | 做什么 |
 | --- | --- | --- |
-| `release.yml` | `vuna.toml` 变更落到 main / 手动 | `release` profile 全量门禁 → `vuna-release check` → 构建 `kind=release` → 自举链（stage0→3）→ 打 tag `v<version>` → 上传产物与发布 |
+| `release-prep.yml` | `release/<version>` 分支上的 PR / 手动 | 发布门禁 → 构建 bundle、自举链与 `vunac-<version>` → 上传到 `bootstrap` 产物库 → 把 `vuna.toml` 与 `bootstrap.lock` 写成同一个版本提交回 PR 分支 → 补跑一次全量 `verify` |
+| `release.yml` | `vuna.toml` 变更落到 main / 手动 | 校验 `bootstrap.lock` 的版本 == workspace 版本 → 校验主分支的树与预构建产物的 `+h` 摘要一致 → 取回同一批字节 → 打 tag `v<version>` 并建 Release（不重建） |
 | `nightly.yml` | 每日 `0 19 * * *`（北京 03:00）/ 手动 | `nightly` profile 全量门禁 → 构建 `kind=nightly`（版本日期取北京日期）→ 与上一夜摘要相同则跳过 → 更新滚动 `nightly` release |
 
-- 两个 workflow 都复用 `_verify.yml`，`release` / `nightly` profile 都是全量计划。
-- 发布 job 只读仓库：正式版以 `CHANGELOG.md` 的段落作发布说明，预览版用上一个发布
-  tag 起的 `git log`；发布说明末尾附自举链的 stage 摘要。
-- 产物只提供 `x86_64-linux`（单平台，不做多平台矩阵）；要加平台时同时定命名与校验口径。
-- release 每次上传的资产：
+**为什么这样分**：`bootstrap.lock` 必须指向「当前版本」（= 最近一次发布），而这一版在合并前
+还没有产物；所以产物在 PR 阶段构建并放到公开的固定 URL（`bootstrap` 预发布，见 §7.2），PR
+自己的 CI 才能拿它当 stage 0 验证。产物是源码树的纯函数（`+h` 摘要不含根目录的 `vuna.toml` /
+`bootstrap.lock`），所以「PR 里构建」与「合并后同树重建」等价——`release.yml` 只需比对主分支
+的 `.#vuna-build-version` 与产物 `meta.json` 的 `buildVersion`，不一致就拒绝发布（构建期间
+main 前进了，重跑 `release-prep`）。
 
-  | 资产 | 内容 |
-  | --- | --- |
-  | `vuna-<version>-x86_64-linux.tar.zst` | 产品 bundle（安装布局，含 `kind=release` 的 `build-version`） |
-  | `vunac-<version>-x86_64-linux.tar.zst` | 自举编译器：`bin/vunac`（stage 3，`--opt 3`）+ `build-id` + `build-version` + `meta.json` |
-  | `vunac-<version>-x86_64-linux.s.tar.zst` | 与自举编译器同一次 pack 产出的 `.s` 文件集（只做审计） |
-  | `vunac-<version>-x86_64-linux.meta.json` | 自举链身份：版本、opt 级别、stage0 与各跳摘要 |
-  | `SHA256SUMS` | 三个 tarball 的 sha256 |
+### 7.1 一次发布的顺序
 
-- 自举链由 `scripts/release/bootstrap.sh` 执行：stage0（`bootstrap.lock` 指向的上一版产物）→
+1. `scripts/release/please.sh <version>`：切 `release/<version>`、放一个空提交占位、推开 PR
+   （本地先跑一遍发布门禁；`CHANGELOG.md` / `TODO.md` / `BOOTSTRAP-TODO` 该补的在普通 PR 里补）。
+2. PR 的 `release-prep`：门禁 → `.#vuna-build-version` → 自举链（stage0 = 当前 `bootstrap.lock`）
+   → 打包 `vunac-<version>` → 用这一版的 stage3 重建 bundle → `SHA256SUMS` → 上传
+   `bootstrap` 产物库 → 把 `vuna.toml` / `bootstrap.lock` 指向 `<version>` 并 amend 进占位提交
+   → 补跑全量 `verify`（新 head 的 required check）。
+3. 合并（rebase merge）。main 上那一刻就是：`vuna.toml` = `<version>`、`bootstrap.lock` = `<version>`。
+4. `release.yml`：比对摘要 → 取回同一批字节 → 打 tag `v<version>`（指向合并提交）→ 建 Release。
+   正式版发布说明取 `CHANGELOG.md` 段落，预览版取上一个发布 tag 起的 `git log`；末尾附
+   `meta.json`（自举链身份）。
+
+### 7.2 自举产物库
+
+`bootstrap`（预发布）是自举锚点的**产物库**：`vunac-<version>-x86_64-linux.tar.zst` 等资产按
+版本命名上传一次，`bootstrap.lock` 的 `url` 就指向这里。资产被 hash 钉住，**不要删除**。
+两个 URL 指向同一批字节：产物库里的是 `bootstrap.lock` 用的固定地址，`v<version>` Release 里的
+是面向用户的副本。
+
+### 7.3 资产
+
+产物只提供 `x86_64-linux`（单平台，不做多平台矩阵）；要加平台时同时定命名与校验口径。
+每个 Release 上传：
+
+| 资产 | 内容 |
+| --- | --- |
+| `vuna-<version>-x86_64-linux.tar.zst` | 产品 bundle（安装布局，含 `kind=release` 的 `build-version`） |
+| `vunac-<version>-x86_64-linux.tar.zst` | 自举编译器：`bin/vunac`（stage 3，`--opt 3`）+ `build-id` + `build-version` + `meta.json` |
+| `vunac-<version>-x86_64-linux.s.tar.zst` | 与自举编译器同一次 pack 产出的 `.s` 文件集（只做审计） |
+| `vunac-<version>-x86_64-linux.meta.json` | 自举链身份：版本、opt 级别、stage0 与各跳摘要 |
+| `SHA256SUMS` | 三个 tarball 的 sha256 |
+
+- 自举链由 `scripts/release/bootstrap.sh` 执行：stage0（`bootstrap.lock` 指向的当前版本产物）→
   stage1 → stage2 → stage3，要求 `sha256(stage2) == sha256(stage3)` 且 stage2 / stage3 的
   `.s` 文件集逐字节一致。发布消费的是 stage3 二进制；`.s` 只做审计，不是任何构建的输入。
-- 产品 bundle 用**本版自己的 stage3** 作 stage 0 重建（`VUNA_BOOTSTRAP_LOCAL` 指向刚打包的
+- 产品 bundle 用**这一版自己的 stage3** 作 stage 0 重建（`VUNA_BOOTSTRAP_LOCAL` 指向刚打包的
   `vunac-<version>-x86_64-linux.tar.zst`）：编译器、插件与库包 store 三处 `cache-tag` /
-  `build-id` 同源，且 bundle 里的编译器与 tag 同源。开发 / CI 的普通构建仍用 `bootstrap.lock`
-  指向的上一版产物；锚点在下一个发布 PR 里前进（`pin-bootstrap.sh`）。
-
+  `build-id` 同源，且 bundle 里的编译器与 tag 同源。
+- 开发 / CI 的普通构建用 `bootstrap.lock`：它**就是当前版本**，与 `vuna.toml` 同一个提交前进，
+  不存在「代码说 N、锚点还是 N-1」的窗口。
 - 发布不写仓库状态：`channels` 由 tag 现算；重复触发现有 tag 时直接跳过。
-- 发布 PR 由 `scripts/release/please.sh <version>` 生成（bump workspace 版本、把锚点 pin 到
-  上一版产物、跑门禁、开 PR）；门禁未通过时条目会原样打印，必须在同一个 PR 内补齐。
 
 ## 8. `vuna-release`
 
