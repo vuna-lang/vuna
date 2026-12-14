@@ -215,6 +215,12 @@ sideCoverageProblems reg =
           compilerSet = filter (\name => not (memName name toolsSet)) allNames
         in pure $ append (sideProblem reg nodes "vuna-typecheck-compiler" "compiler" compilerSet) $ sideProblem reg nodes "vuna-typecheck-tools" "tools" toolsSet
 
+-- | 内部：三组依赖边的并集。覆盖校验必须用它：只有 `app/` 的入口包（例如
+-- `packages/compiler/vunac`）把依赖声明在 `[app-dependencies]`，只看 `pnLibDeps` 会把
+-- 这类包的闭包算成它自己。
+allDepsOf : PkgNode -> List String
+allDepsOf n = nubNames $ append n.pnLibDeps $ append n.pnAppDeps n.pnTestDeps
+
 -- | 内部：单个 side 的覆盖问题。
 sideProblem : Registry -> List PkgNode -> String -> String -> List String -> List String
 sideProblem reg nodes caseName label expected =
@@ -223,7 +229,7 @@ sideProblem reg nodes caseName label expected =
     Just spec =>
       let
         roots = checkedRoots spec
-        covered = closureOf pnLibDepsOf nodes (mapMaybe (nameOfDir nodes) roots)
+        covered = closureOf allDepsOf nodes (mapMaybe (nameOfDir nodes) roots)
         missing = filter (\n => not (memName n covered)) expected
       in if roots == [] then
         ["${caseName} 没有 packages/<dir> 根包参数"]
