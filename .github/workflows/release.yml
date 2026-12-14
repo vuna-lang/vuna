@@ -140,6 +140,9 @@ jobs:
       - name: 打 tag
         if: steps.v.outputs.tagged == 'false'
         run: |
+          # checkout 不配置提交身份，annotated tag 需要它。
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git tag -a "v${{ steps.v.outputs.version }}" -m "vuna ${{ steps.v.outputs.version }}"
           git push origin "v${{ steps.v.outputs.version }}"
 
