@@ -1851,20 +1851,6 @@ inferArgsGo fuel globals ctx ec ty args sp hint =
                         (argTerms, resTy, ec2) => OkC ((::) (quote (ctxDepth ctx) proof, Rig0) argTerms, resTy, ec2)
                   )
               MemberAbsent => tcErr1 sp (NoInstanceFound "row membership") "row membership"
-              -- 命名行歧义：这里先建 meta + 延迟约束；最终化在 resolveRowGoalsCtxGo
-              -- 报 TC_AmbiguousInstance（能拿到 span 与候选文本）。
-              MemberAmbiguous _ =>
-                let
-                  m = ecNext ec
-                in case newMetaAt sp ctx ec of
-                  (metaTerm, ec1) =>
-                    let
-                      ec2 = ecAddConstraint ec1 CkRow m dom (Just sp) (ctxDepth ctx)
-                    in Vunac.Base.Check.bind (inferArgsGo (fuel - 1) globals ctx ec2 (applyClosure clo (eval (ctxEnv CtxEnvDeclared ctx) metaTerm)) args sp hint) (
-                        \p =>
-                          case p of
-                            (argTerms, resTy, ec3) => OkC ((::) (metaTerm, Rig0) argTerms, resTy, ec3)
-                      )
               MemberStuck =>
                 let
                   m = ecNext ec
