@@ -32,9 +32,7 @@ fi
 sh nix/seed/tcb-check.sh nix/seed/forbidden.txt "$OUT/s1"
 
 total_seed_files=$(find seed-native -type f | wc -l | tr -d ' ')
-# `Vunac/Base/Version.s` 是构建期生成的版本模块：它的内容含源树摘要，而 seed 一入库就会
-# 改变源树摘要，所以它永远无法与再次生成的结果逐字节相同。滞后审计只看编译逻辑。
-lag_lines=$(LC_ALL=C diff -rq --exclude=Version.s seed-native "$OUT/s1" 2>/dev/null | wc -l | tr -d ' ')
+lag_lines=$(LC_ALL=C diff -rq seed-native "$OUT/s1" 2>/dev/null | wc -l | tr -d ' ')
 if [ "$lag_lines" = "0" ]; then
   printf 'seed-native-selfhost: seed 与当前源码生成结果一致\n'
 else

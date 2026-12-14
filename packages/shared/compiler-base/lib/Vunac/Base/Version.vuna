@@ -1,28 +1,12 @@
--- | vuna 版本信息。
+-- | vuna 版本号（发布序列上的值）。
 --
--- 构建时由 nix 用生成版本覆盖本模块（`nix/build/version.nix`）：`VERSION` 是唯一真源，
--- release / nightly / local 三种构建只差后缀。仓库里提交的这份是没有 nix 时的占位，
--- 保证 `vuna check` 在裸 checkout 里仍能看到完整模块。
+-- 构建时由 nix 用生成模块覆盖（内容只有 `vuna.toml` 的 `[workspace] version`）；仓库里提交的这份是没有
+-- nix 时的占位。完整构建串（`.local.<日期>+h<摘要>` 等）见二进制旁的 `build-version`
+-- 文件，读取入口在 [Vunac.Base.BuildVersion]。
 module Vunac.Base.Version where
 
 import Base
 
--- | 完整版本号：release 无后缀，nightly / local 带 `.kind.date`，全部带 `+h<源摘要>`。
+-- | 发布序列上的版本号（`vuna.toml` 的 `[workspace] version`）。
 export vunaVersion : String
 vunaVersion = "0.0.0-source"
-
--- | 构建类别：`release` / `nightly` / `local`。
-export vunaBuildKind : String
-vunaBuildKind = "local"
-
--- | 北京日期（`YYYYMMDD`）。
-export vunaBuildDate : String
-vunaBuildDate = "00000000"
-
--- | 源树内容摘要（不是 commit hash）。
-export vunaSourceHash : String
-vunaSourceHash = "h000000000000"
-
--- | 源树是否有未提交改动（只有 local 构建可能为 `True`）。
-export vunaIsDirty : Bool
-vunaIsDirty = False

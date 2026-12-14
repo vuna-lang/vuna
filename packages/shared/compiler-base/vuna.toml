@@ -38,6 +38,7 @@ modules = [
   "Vunac.Base.Loc",
   "Vunac.Base.Store",
   "Vunac.Base.TupleArity",
+  "Vunac.Base.BuildVersion",
   "Vunac.Base.Version",
   "Vunac.Base.Walk",
   "Vunac.Builtin",

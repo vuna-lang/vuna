@@ -1,0 +1,29 @@
+# vuna-release：版本与发布门禁（`vuna-release version|channel|check`）。
+#
+# 纯计算入口：不碰网络、不跑 git（已发布 tag 由调用方传入），只读 `vuna.toml` 的
+# workspace 版本、`TODO.md` / `CHANGELOG.md` 与源码里的 `BOOTSTRAP-TODO` 标记。
+[package]
+name = "vuna-release"
+
+[dependencies]
+vuna-base = "../../shared/base"
+vuna-plugin-kit = "../../shared/plugin-kit"
+vuna-toolkit-core = "../../tools/toolkit-core"
+vunac-base = "../../shared/compiler-base"
+
+[export]
+modules = [
+  "Vuna.Release.Bootstrap",
+  "Vuna.Release.Channel",
+  "Vuna.Release.Changelog",
+  "Vuna.Release.Cli",
+  "Vuna.Release.Commands",
+  "Vuna.Release.Gate",
+  "Vuna.Release.Semver",
+  "Vuna.Release.Todo",
+  "Vuna.Release.Wiring",
+  "Vuna.Release.Workspace",
+]
+
+[test-dependencies]
+vuna-test = "../../tools/test"

@@ -30,6 +30,7 @@ import Vunac.Driver.NativeBuild
 import Vuna.Ir.PassTable as PassTable
 import Vunac.Base.Store
 import Vunac.Driver.Dt.Check
+import Vunac.Base.BuildVersion
 import Vunac.Base.Version
 import Vunac.Base.Diagnostic
 import Vunac.Base.Diagnostic.Render
@@ -666,10 +667,11 @@ runCompilerCliFor1 prog args o =
           else
             withOpts o (unknownCommand prog arg)
 
-printVersion : HasEff ConsoleOp r => Int -> Eff r Int
+printVersion : HasEff ConsoleOp r, HasEff FsOp r, HasEff EnvOp r => Int -> Eff r Int
 printVersion _ =
   do
-    _ <- consolePrint "vunac ${vunaVersion}\n"
+    version <- buildVersionEff
+    _ <- consolePrint "vunac ${version}\n"
     pure 0
 
 -- | 参数里是否含 -h/--help。

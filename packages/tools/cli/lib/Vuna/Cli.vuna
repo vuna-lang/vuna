@@ -12,6 +12,7 @@ import Vuna.Plugin.Describe
 import Vuna.Plugin.Err
 import Vuna.Plugin.Help
 import Vuna.Plugin.Suggest
+import Vunac.Base.BuildVersion
 import Vunac.Base.Version
 import Base.Data.List as List
 import Base.Data.String as String
@@ -153,9 +154,13 @@ printText text =
     _ <- consolePrint text
     pure 0
 
--- | 内部：打印版本号并返回 0。版本唯一真源在编译器包（`Vunac.Base.Version`）。
+-- | 内部：打印版本号并返回 0。完整构建串读二进制旁的 `build-version`（缺失时回退
+-- `Vunac.Base.Version.vunaVersion`）。
 printVersion : Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, StdinOp, TtyOp] Int
-printVersion = printText "vuna ${vunaVersion}\n"
+printVersion =
+  do
+    version <- buildVersionEff
+    printText "vuna ${version}\n"
 
 -- | 内部：已改名命令的迁移提示（旧名字不再分发）。
 removedHint : String -> Maybe String

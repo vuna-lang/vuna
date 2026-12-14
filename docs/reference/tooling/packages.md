@@ -103,7 +103,8 @@ path = "../greet"
   接口哈希链负责；回归见 `cli/steps_native/67_pkg_deps`）。
 - `vuna deps pin` 为 git 依赖同时写 `hash` 与 `identity`；`vuna deps add` 把 registry 条目的
   `identity` 一并写回。`identity` 只 pin 语义面，不是完整性摘要。
-- 一个依赖图内包名唯一：无版本号共存；需要多版本只能改名/分叉。
+- 一个依赖图内包名唯一：包 manifest 没有独立版本号；仓库版本只在 workspace 根的
+  `[workspace] version`。需要多版本只能改名/分叉。
 - 未知 key、源字段互斥、`git` 缺 `rev`、不可变源缺 hash、identity 格式错误或与取到的包
   不符、声明的来源与 store 记录不符都在加载期报 `PKG_*` 码（`PKG_UnknownSourceKey` /
   `PKG_SourceConflict` / `PKG_GitRevRequired` / `PKG_MissingHash` /
