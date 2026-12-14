@@ -1806,7 +1806,7 @@ vuna_Base_x46_Effect_x46_Core_x46_usedEpoch:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_Int]
   mov rsi, [rbp-24]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9494
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9564
   mov qword ptr [rbp-112], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -2218,7 +2218,7 @@ vuna_Base_x46_Effect_x46_Core_x46_markUsed:
   je .L117
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_Int]
   mov rsi, [rbp-168]
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9495
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9565
   mov qword ptr [rbp-208], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -2253,7 +2253,7 @@ vuna_Base_x46_Effect_x46_Core_x46_markUsed:
   mov rsi, r13
   mov rdx, r12
   mov rcx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9496
+  call vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9566
   mov qword ptr [rbp-248], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
