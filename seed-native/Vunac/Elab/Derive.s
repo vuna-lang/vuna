@@ -8190,11 +8190,9 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_collectDerivings_lam267:
 vuna_Vunac_x46_Elab_x46_Derive_x46_collectDerivings:
   push rbp
   mov rbp, rsp
-  sub rsp, 528
+  sub rsp, 512
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-512], 0
-  mov qword ptr [rbp-504], 0
-  mov qword ptr [rbp-496], 0
   mov qword ptr [rbp-488], 0
   mov qword ptr [rbp-480], 0
   mov qword ptr [rbp-472], 0
@@ -8504,28 +8502,12 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_collectDerivings:
   mov qword ptr [rbp-24], rax
   jmp .L250
   .L277:
-  cmp qword ptr [rbp-72], 7
-  jne .L279
-  .L277x:
-  mov rdx, [rbp-64]
-  mov rax, [rdx+8]
-  mov rax, [rdx+16]
-  mov qword ptr [rbp-64], 0
-  mov rax, [rdx+24]
-  mov rax, [rbp-16]
-  mov qword ptr [rbp-16], rax
-  mov rax, [rbp-56]
-  mov qword ptr [rbp-56], 0
-  mov qword ptr [rbp-24], rax
-  jmp .L250
-  .L279:
   lea rdi, [rip + .Llit_71]
   add rdi, 8
   mov rsi, [rbp-72]
   mov rdx, [rbp-64]
   mov qword ptr [rbp-64], 0
   call rt_trap_case
-  .L280:
   .L278:
   .L276:
   .L274:
@@ -8536,35 +8518,35 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_collectDerivings:
   jmp .L252
   .L251:
   cmp qword ptr [rbp-40], 0
-  jne .L281
+  jne .L279
   .L251x:
   lea rax, [rip + rt_zero_ctor]
-  mov qword ptr [rbp-520], rax
+  mov qword ptr [rbp-496], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-528], rax
+  mov qword ptr [rbp-504], rax
   mov rdx, rax
   mov qword ptr [rdx], 0
-  mov rax, [rbp-520]
-  mov qword ptr [rbp-520], 0
+  mov rax, [rbp-496]
+  mov qword ptr [rbp-496], 0
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  mov qword ptr [rbp-528], 0
-  jmp .L282
-  .L281:
+  mov qword ptr [rbp-504], 0
+  jmp .L280
+  .L279:
   lea rdi, [rip + .Llit_71]
   add rdi, 8
   mov rsi, [rbp-40]
   mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   call rt_trap_case
-  .L282:
+  .L280:
   .L252:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Elab_x46_Derive_x46_expandDerivings_lam284
-vuna_Vunac_x46_Elab_x46_Derive_x46_expandDerivings_lam284:
+.globl vuna_Vunac_x46_Elab_x46_Derive_x46_expandDerivings_lam282
+vuna_Vunac_x46_Elab_x46_Derive_x46_expandDerivings_lam282:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -8594,14 +8576,14 @@ vuna_Vunac_x46_Elab_x46_Derive_x46_expandDerivings:
   sub rsp, 48
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
-  .L283:
+  .L281:
   mov rdi, [rbp-16]
   mov rsi, rdi
   call vuna_Vunac_x46_Elab_x46_Derive_x46_collectDerivings
   mov qword ptr [rbp-24], rax
   call rt_alloc32
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Vunac_x46_Elab_x46_Derive_x46_expandDerivings_lam284]
+  lea rax, [rip + vuna_Vunac_x46_Elab_x46_Derive_x46_expandDerivings_lam282]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1

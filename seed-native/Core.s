@@ -35,7 +35,7 @@
   .ascii "Core.interp\000"
 .Llit_10:
   .quad 18
-  .ascii "Core.liftA2$s9530\000"
+  .ascii "Core.liftA2$s9521\000"
 .section .text
 .globl vuna_Core_x46__x61__x61_
 vuna_Core_x46__x61__x61_:
@@ -1219,8 +1219,8 @@ vuna_Core_x46_handleCoreAtId:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Core_x46_liftA2_x36_s9530_lam85
-vuna_Core_x46_liftA2_x36_s9530_lam85:
+.globl vuna_Core_x46_liftA2_x36_s9521_lam85
+vuna_Core_x46_liftA2_x36_s9521_lam85:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1243,8 +1243,8 @@ vuna_Core_x46_liftA2_x36_s9530_lam85:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Core_x46_liftA2_x36_s9530
-vuna_Core_x46_liftA2_x36_s9530:
+.globl vuna_Core_x46_liftA2_x36_s9521
+vuna_Core_x46_liftA2_x36_s9521:
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -1265,7 +1265,7 @@ vuna_Core_x46_liftA2_x36_s9530:
   mov rax, [rdx+16]
   mov rax, [rdx+24]
   mov qword ptr [rbp-80], rax
-  lea rax, [rip + vuna_static_vuna_Core_x46_liftA2_x36_s9530_lam85_2]
+  lea rax, [rip + vuna_static_vuna_Core_x46_liftA2_x36_s9521_lam85_2]
   mov qword ptr [rbp-88], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-96], rax
@@ -1308,8 +1308,8 @@ vuna_Core_x46_liftA2_x36_s9530:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Core_x46__x60__x61__x36_s9556
-vuna_Core_x46__x60__x61__x36_s9556:
+.globl vuna_Core_x46__x60__x61__x36_s9547
+vuna_Core_x46__x60__x61__x36_s9547:
   push rbp
   mov rbp, rsp
   sub rsp, 32

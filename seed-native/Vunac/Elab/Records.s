@@ -8059,10 +8059,8 @@ vuna_Vunac_x46_Elab_x46_Records_x46_desugarRecordDecl:
   sub rsp, 8
   push rbp
   mov rbp, rsp
-  sub rsp, 592
+  sub rsp, 560
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-576], 0
-  mov qword ptr [rbp-568], 0
   mov qword ptr [rbp-560], 0
   mov qword ptr [rbp-536], 0
   mov qword ptr [rbp-528], 0
@@ -8395,36 +8393,12 @@ vuna_Vunac_x46_Elab_x46_Records_x46_desugarRecordDecl:
   mov qword ptr [rbp-552], 0
   jmp .L303
   .L302:
-  cmp rbx, 7
-  jne .L304
-  .L302x:
-  mov rdx, [rbp-32]
-  mov rax, [rdx+8]
-  mov rax, [rdx+16]
-  mov qword ptr [rbp-32], 0
-  mov rax, [rdx+24]
-  mov rax, [rbp-24]
-  mov qword ptr [rbp-24], 0
-  mov qword ptr [rbp-584], rax
-  call rt_alloc32
-  mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-592], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, [rbp-584]
-  mov qword ptr [rbp-584], 0
-  mov qword ptr [rdx+8], rax
-  mov rax, rdx
-  mov qword ptr [rbp-592], 0
-  jmp .L305
-  .L304:
   lea rdi, [rip + .Llit_31]
   add rdi, 8
   mov rsi, rbx
   mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   call rt_trap_case
-  .L305:
   .L303:
   .L301:
   .L296:
@@ -8437,8 +8411,8 @@ vuna_Vunac_x46_Elab_x46_Records_x46_desugarRecordDecl:
   add rsp, 8
   pop rbx
   ret
-.globl vuna_Vunac_x46_Elab_x46_Records_x46_prepareDeclsWithRecords_lam309
-vuna_Vunac_x46_Elab_x46_Records_x46_prepareDeclsWithRecords_lam309:
+.globl vuna_Vunac_x46_Elab_x46_Records_x46_prepareDeclsWithRecords_lam307
+vuna_Vunac_x46_Elab_x46_Records_x46_prepareDeclsWithRecords_lam307:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -8478,7 +8452,7 @@ vuna_Vunac_x46_Elab_x46_Records_x46_prepareDeclsWithRecords:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
-  .L306:
+  .L304:
   mov rax, [rbp-16]
   mov qword ptr [rbp-32], rax
   mov rdi, [rbp-24]
@@ -8495,13 +8469,13 @@ vuna_Vunac_x46_Elab_x46_Records_x46_prepareDeclsWithRecords:
   mov rax, [rbp-56]
   mov rax, [rax+8]
   cmp rax, 1
-  jne .L307
+  jne .L305
   mov rsi, [rbp-64]
   mov rdi, [rbp-56]
   mov r11, [rdi]
   call r11
-  jmp .L308
-  .L307:
+  jmp .L306
+  .L305:
   sub rsp, 8
   mov rax, [rbp-64]
   push rax
@@ -8510,7 +8484,7 @@ vuna_Vunac_x46_Elab_x46_Records_x46_prepareDeclsWithRecords:
   mov rdi, [rbp-56]
   call rt_apply
   add rsp, 16
-  .L308:
+  .L306:
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-80], rax
@@ -8520,7 +8494,7 @@ vuna_Vunac_x46_Elab_x46_Records_x46_prepareDeclsWithRecords:
   mov qword ptr [rbp-88], rax
   call rt_alloc32
   mov qword ptr [rbp-96], rax
-  lea rax, [rip + vuna_Vunac_x46_Elab_x46_Records_x46_prepareDeclsWithRecords_lam309]
+  lea rax, [rip + vuna_Vunac_x46_Elab_x46_Records_x46_prepareDeclsWithRecords_lam307]
   mov rdx, [rbp-96]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -8541,7 +8515,7 @@ vuna_Vunac_x46_Elab_x46_Records_x46_prepareDecls:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   .p2align 4
-  .L310:
+  .L308:
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-24], rax
   mov rdi, rax
@@ -8562,7 +8536,7 @@ vuna_Vunac_x46_Elab_x46_Records_x46_recordFieldName:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   .p2align 4
-  .L311:
+  .L309:
   mov rax, [rbp-16]
   mov qword ptr [rbp-24], rax
   mov rdx, rax
