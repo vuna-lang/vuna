@@ -42,9 +42,26 @@ reservedAtomText (r@(RsDoBind _)) = reservedText r
 reservedAtomText (r@(RsDoIgnore _)) = reservedText r
 reservedAtomText (r@(RsFieldSel _ _)) = reservedText r
 
--- | `n` 个空格；`n <= 0` 时为空串。
+-- | `n` 个空格；`n <= 0` 时为空串。按固定块切片，不逐层拼前缀串。
 export spaces : Int -> String
-spaces n = if n <= 0 then "" else " ${spaces (n - 1)}"
+spaces n = if n <= 0 then "" else spacesGo n (n / indentPadWidth + 1)
+
+-- | 内部：`spaces` 的按块拼接（`fuel` 是块数上界，终止性证据）。
+spacesGo : Int -> Int -> String
+spacesGo n fuel =
+  if fuel <= 0 then
+    ""
+  else if n <= indentPadWidth then
+    strSubstring 0 n indentPad
+  else
+    strSubstring 0 indentPadWidth indentPad ++ spacesGo (n - indentPadWidth) (fuel - 1)
+
+-- | 内部：`spaces` 的单块宽度与对应的空格字面量（超长缩进按块拼接）。
+indentPadWidth : Int
+indentPadWidth = 32
+
+indentPad : String
+indentPad = "                                "
 
 -- | 直接拼接字符串列表（无分隔符）。
 export concatStrings : List String -> String
@@ -122,9 +139,12 @@ dummySpan = Span "" 1 1 1 1 0 0
 export maxWidth : Int
 maxWidth = 100
 
--- | 字符串的显示宽度（按字符数，不按字节）。
+-- | 字符串宽度：UTF-8 字节数（`strLength`）。
+--
+-- 行宽预算按字节计，非 ASCII 文本（中文注释 / 字符串）因此更早换行；这是既有输出口径，
+-- 与「逐字节展开 `strUnpack` 再取长」结果一致，但不再分配中间列表。
 export strWidth : String -> Int
-strWidth s = length (strUnpack s)
+strWidth s = strLength s
 
 -- | 从缩进 `indent` 起放 `text` 是否不超过 `maxWidth`。
 export fitsLine : Int -> String -> Bool
