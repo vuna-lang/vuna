@@ -125,7 +125,7 @@
 | QTT 量词 | `(0 x : T) -> U` / `(1 x : T) -> U` / `(? x : T) -> U` | 0 = 擦除，1 = 线性（恰好一次），`?` = 仿射（至多一次），缺省 = ω | [types.md](types.md) |
 | 自由小写名 | `vhead : Vec n a -> a` | 自动量化为隐式参数（`{a : Type}` 等），不需要显式 `forall` | `Elab.Driver`、[types.md](types.md) |
 | 约束前缀 | `f : Eq a, Show a => a -> String` | 允许顶层签名、`where` / `let` 绑定签名、class 方法与 class 头；`axiom` / 构造子 / 字段 / instance 方法报 `PS_ConstraintUnsupportedHere` | [records.md](records.md) |
-| `Member` 签名糖 | `Member n ConsoleOp r => ...` | 展开成 `Member (EffLabel ConsoleOp) r` + 隐式 `Rig0` 证明 binder；`n` 不参与类型 | [effects.md](effects.md) |
+| `HasEff` 签名糖 | `HasEff ConsoleOp r => ...` | 展开成 `Member (EffLabel ConsoleOp) r` + 隐式 `Rig0` 证明 binder | [effects.md](effects.md) |
 | 类型层字面量 | `Vec 3 a`、`Box "books"` | 只放行 `Int` / `String`；其它（含浮点）报 invalid type expression | [types.md](types.md) |
 | 索引族应用 | `Vec (Succ n) a` | 索引构造子按名字解析 | [types.md](types.md) |
 | 元组类型 | `(Int, String)` | `Base.Data.Tuple.Tuple2 Int String`（扁平，不嵌套；糖绑定 canonical 族） | `Loader.Resolve` |
@@ -188,13 +188,13 @@
 
 | 形式 | 例子 | 说明 | 入口 |
 | --- | --- | --- | --- |
-| 行类型 | `Eff [ConsoleOp, StateOp Nat] Nat` | 行就是列表字面量，元素是效应族（裸标签自动包成 `EffLabel`） | [effects.md](effects.md) |
+| 行类型 | `Eff [ConsoleOp, FooOp Nat] Nat` | 行就是列表字面量，元素是效应族（裸标签自动包成 `EffLabel`） | [effects.md](effects.md) |
 | 显式标签条目 | `Eff [EffLabel ConsoleOp] Nat` | 与 `Eff [ConsoleOp]` 等价；每族只出现一次 | [effects.md](effects.md) |
-| `Member` 约束 | `Member (EffLabel ConsoleOp) r` / `Member n ConsoleOp r =>` | 后者是签名糖：`n` 不参与类型，展开为 `Member (EffLabel ConsoleOp) r` | [effects.md](effects.md) |
+| `Member` / `HasEff` 约束 | `{w : Member (EffLabel ConsoleOp) r}` / `HasEff ConsoleOp r =>` | 后者是签名糖，展开为 `Member (EffLabel ConsoleOp) r`；能力标记用显式 `Member MutOp r` | [effects.md](effects.md) |
 | `perform` | `perform (Print s)` | 结果类型 = op 的索引 | `Elab.Term.Impl` |
 | `handle` | `handle comp { return x -> pure x`，随后每个 `Print msg k -> ...` 一行，`}` 收尾 | 省略 `return` 时是 `\x => x` | `Elab.Term.Impl` |
 
-不支持：`Op@name` / `f@name` 实例名（已移除）、`consolePrintAt` 形式的具名调用、
+不支持：`Op@name` / `f@name` 实例名（表达式位置没有 `@` 实例名语法；`@` 只剩 pattern as-pattern）、`consolePrintAt` 形式的具名调用、
 `Defaulted` / `:=` 默认参数、`a ->{r} b` 箭头效应。
 
 ## 洞与宏
@@ -292,7 +292,7 @@ instance Interp String where        -- 具体实例覆盖 blanket：String 原�
   `pair-sugar` 把表达式 / 类型 / 模式位置的显式 `Tuple2 a b` 应用归一成 `(a, b)`。
   `nat-literal` 把闭合 `Zero` / `Succ` 链归一成十进制字面量；开放链 `Succ n` 不动。
 - **Index / Lsp**：洞名与宏标记不算引用；`@` 在模式里是 as-pattern 绑定（不是引用）；
-  行字面量里的 `X@name` 报错（实例名已移除）；任何引入新 binder 的形式（tuple 模式、类型层
+  行字面量只写效应族（`X@name` 不是合法语法）；任何引入新 binder 的形式（tuple 模式、类型层
   binder 等）都要在绑定扫描与 rename 里有对应分支。
 - **Parser 工具模式**：`PmTool` 跳过部分严格检查（如重复 binder），供 fmt / lint / index /
   doc / LSP 在源码有错时仍能工作；编译器路径（`PmStrict`）仍然拒绝。**例外是子句块规则**

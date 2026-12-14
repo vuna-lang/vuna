@@ -158,7 +158,7 @@ nix run .#vuna -- cost recompute [--format text|json] [--check FILE] [--write FI
 **差分回归**（nightly）：
 
 - `checks.vuna-cost-regression` 对 `packages/shared/base/lib` + `packages/tools/obs/lib` 跑
-  `cost check --baseline checks/data/vuna-cost-baseline.jsonl`；基线当前 **831** 个定义；
+  `cost check --baseline checks/data/vuna-cost-baseline.jsonl`；基线当前 **822** 个定义；
 - 发现两类：`COST_INCREASE`（界变差，含 `concrete → ⊤`）与 `COST_FUEL_CAP`（当前分析
   预算耗尽而基线不是）；基线漂移分别报 `COST_MISSING` / `COST_STALE`；
 - `COST_OVER_BUDGET` 保留类别，当前没有预算输入，不会产生；
@@ -171,12 +171,10 @@ nix run .#vuna -- cost recompute [--format text|json] [--check FILE] [--write FI
 `⊤`（`Top`）表示「没有证明出界」，不是「常数」。它始终是 sound 的结果，但不提供信息；
 差分把它当最差界，所以 `concrete → ⊤` 是回归。
 
-当前基线 `checks/data/vuna-cost-baseline.jsonl` 的 831 个定义中：
+当前基线 `checks/data/vuna-cost-baseline.jsonl` 的 822 个定义中：
 
-- `⊤` **601** 个，具体界 230 个；
-- 601 个 `⊤` 里只有 **65** 个带 reason：`unknown-size` 26、`fuel-cap` 20、
-  `growing-arg` 11、`overlap-recursion` 8；
-- 其余 536 个是「未知调用 / 未建模形态」直接给 `⊤`，没有 reason。
+- `⊤`（`time: "top"`）**495** 个，其余 327 个有具体界或空界；
+- reason 只在重算门禁的 `GapReason` 统计里出现，基线 JSONL 不保存逐条 reason。
 
 求解器的放弃原因是稳定字符串：`mutual-recursion`、`recursion-in-lambda`、
 `non-additive-metric`、`tree-metric`、`growing-arg`、`iter-non-monotone`、
