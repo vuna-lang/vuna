@@ -10,5 +10,5 @@ description = "纯 case 的 interp 与 compile+run 逐字对拍（nightly / 发�
 areas = ["compiler-frontend", "compiler-frontend-syntax", "compiler-frontend-load", "compiler-core", "ir", "codegen-native", "codegen-wasm", "base", "runtime", "seed"]
 costs = ["fast", "standard"]
 min-cases = 1
-shards = 1
+shards = 4
 verify-compile = true
