@@ -1,6 +1,13 @@
 -- 入口只接受行已处理干净的动作；`main : Eff [StateOp Int] Int` 是类型错误。
 import Base.Effect.Core as Eff
-import Base.Effect.State as EffState
+
+data StateOp : Type -> Type -> Type where
+  Get : {s : Type} -> StateOp s s
+  Put : {s : Type} -> s -> StateOp s Int
+
+get : (s : Type) -> {r : Row} -> {w : Member (EffLabel (StateOp s)) r} -> Eff r s
+get s = sendCore (EffLabel (StateOp s)) "state" Get
+
 
 main : Eff [StateOp Int] Int
 main = get Int
