@@ -61,6 +61,26 @@ findMod : List ClosureMod -> String -> Maybe ClosureMod
 findMod [] _ = Nothing
 findMod (m :: rest) name = if m.cmName == name then Just m else findMod rest name
 
+-- | 接口节点的依赖方（「谁依赖我」）：每项是接口节点 key 与依赖它的接口节点 key 列表。
+-- 源摘要与 `ext:` 边不产生依赖方；没有依赖方的节点仍出现在结果里（空列表）。
+export ifaceDependentsOf : List GraphNode -> List (String, List String)
+ifaceDependentsOf nodes = map (dependentsOfNode nodes) (filter isIfaceNode nodes)
+
+isIfaceNode : GraphNode -> Bool
+isIfaceNode n =
+  case n.gnKind of
+    NodeIface => True
+    _ => False
+
+dependentsOfNode : List GraphNode -> GraphNode -> (String, List String)
+dependentsOfNode nodes n = (n.gnKey, dependentsOn n.gnKey nodes)
+
+dependentsOn : String -> List GraphNode -> List String
+dependentsOn key nodes = map gnKey (filter (dependsOn key) nodes)
+
+dependsOn : String -> GraphNode -> Bool
+dependsOn key n = isIfaceNode n && memName key n.gnDeps
+
 -- | 优化 pass 节点：线性链（每个 pass 依赖前一个），key = `pass:<name>`。
 export passNodesOf : List PassSpec -> List GraphNode
 passNodesOf specs = passNodesGo Nothing specs

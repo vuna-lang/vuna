@@ -129,6 +129,10 @@ span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个�
   `vuna.iface.dep-build`、`vuna.iface.write`、`vuna.codegen.split`；
 - `ph:"C"` 计数：`vuna.counter.cache.hit`（接口对象 / 地址表 / check 结果命中）、
   `vuna.counter.cache.miss`（未命中）、`vuna.counter.cache.write`（check 结果落盘）；
+  会话 memo：`vuna.counter.cache.memo.hit`（省掉一次载荷解码）、
+  `vuna.counter.cache.memo.miss`（实际解码一次）、
+  `vuna.counter.cache.memo.evict.{last_dependent,budget,generation}`（淘汰原因）与
+  `vuna.counter.cache.memo.bytes`（估算占用 gauge，取 `last`）；
   精化规模：`vuna.counter.meta.solve`（元变量求解）、`vuna.counter.meta.zonk`（`zonkTerm`）；
   高频三项 `vuna.counter.core.conv`（conv 调用）、`vuna.counter.conv.mismatch`（conv 失配）、
   `vuna.counter.core.reduce`（`eval` 调用）**只在 level ≥ 3 发**；
