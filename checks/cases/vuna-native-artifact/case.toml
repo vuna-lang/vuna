@@ -2,7 +2,7 @@
 name = "vuna-native-artifact"
 cost = "standard"
 tags = ["kind:backend", "pkg:vunac-native", "pkg:vunac", "only:nightly"]
-weight = 120
+weight = 8
 requires = ["vunac"]
 description = "native 产物逐字节基线"
 

@@ -2,7 +2,7 @@
 name = "vunac-growth-ctor"
 cost = "standard"
 tags = ["kind:perf", "pkg:vunac-core", "pkg:vunac-elab", "pkg:vunac-loader", "pkg:vunac-lowering", "pkg:vunac", "type:perf", "only:nightly"]
-weight = 60
+weight = 6
 requires = ["vunac"]
 description = "构造子密集 / 反向依赖定序的增长率"
 
