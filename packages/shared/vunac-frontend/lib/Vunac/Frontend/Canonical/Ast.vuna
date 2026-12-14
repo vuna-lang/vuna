@@ -181,6 +181,7 @@ data DeclTag : Type where
   DeclTagRecord : DeclTag
   DeclTagClass : DeclTag
   DeclTagInstance : DeclTag
+  -- 保留的 wire tag：`metric` 是类型声明上的子句，不是独立声明。
   DeclTagMetric : DeclTag
 deriving (Eq, Enumerate)
 
@@ -529,8 +530,6 @@ encDecl (DClass name params supers methods _) acc =
     (encStr name $ encClassParamList params $ encExprList supers $ encClassMethodList methods acc)
 encDecl (DInstance ctxE head methods _) acc =
   encTagAt declTags DeclTagInstance $ encExprList ctxE $ encExpr head $ encDecls methods acc
-encDecl (DMetric name kind _) acc =
-  encTagAt declTags DeclTagMetric $ encStr name $ encMetricKind kind acc
 
 -- ---------------------------------------------------------------
 -- 解码（roundtrip 自检用；要求恰好消费完）
@@ -772,7 +771,8 @@ decDecl fuel bytes =
             Just DeclTagRecord => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decList decStr (fuel - 1) b2) (\v2, b3 => thenPair (decList decField (fuel - 1) b3) (\v3, b4 => thenPair (decList decStr (fuel - 1) b4) (\v4, b5 => thenPair (decBool (fuel - 1) b5) (\v5, b6 => thenPair (decBool (fuel - 1) b6) (\v6, b7 => thenPair (decMaybe decMetricKind (fuel - 1) b7) (\v7, b8 => Just (DRecord v1 v2 v3 v4 v5 v6 v7 noNodeRef, b8))))))))
             Just DeclTagClass => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decList decClassParam (fuel - 1) b2) (\v2, b3 => thenPair (decExprList (fuel - 1) b3) (\vsup, bsup => thenPair (decList decClassMethod (fuel - 1) bsup) (\v3, b4 => Just (DClass v1 v2 vsup v3 noNodeRef, b4)))))
             Just DeclTagInstance => thenPair (decExprList (fuel - 1) b1) (\v1, b2 => thenPair (decExpr (fuel - 1) b2) (\v2, b3 => thenPair (decDecls (fuel - 1) b3) (\v3, b4 => Just (DInstance v1 v2 v3 noNodeRef, b4))))
-            Just DeclTagMetric => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decMetricKind (fuel - 1) b2) (\v2, b3 => Just (DMetric v1 v2 noNodeRef, b3)))
+            -- 保留的 wire tag：不产生也不接受（`metric` 是类型声明上的子句）。
+            Just DeclTagMetric => Nothing
       )
 
 -- | 解析一条绑定（`ELet` / do-`let`）；身份不进编码，解码用 `noNodeRef`。

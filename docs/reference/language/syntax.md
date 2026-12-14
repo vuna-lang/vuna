@@ -142,7 +142,7 @@
 | `newtype` | `newtype UserId = MkUserId Int` | 位置透明包装：单构造子、单运行时字段；类型别名 + 构造 / 模式恒等 | `Elab.Representation`、[records.md](records.md) |
 | `record` | `record Tagged a b where value : a` | 名义类型 + 合成位置构造子；字段访问 / 更新 / 模式都按字段表；恒装箱 | `Elab.Records`、[records.md](records.md) |
 | 派生 | `deriving (Show, Eq)` / `deriving (Enumerate)` / `deriving via field (Show)` | `Elab.Derive` 展开；`via field` 走字典委托 | `Elab.Derive` |
-| `metric` | `metric T = struct` / `metric T = field f` / `metric T = sum f1 f2` | 尺寸度量声明：与 T 同模块、每类型唯一；六种形态是闭合枚举，`opaque` 推出 ⊤ | `Elab.Metric`、代价分析 |
+| metric 子句 | `metric struct` / `metric field f` / `metric sum f1 f2` | 尺寸度量：贴在 `data` / `newtype` / `record` / `axiom` 的 body（与 `deriving`）之后；六种形态是闭合枚举，`opaque` 推出 ⊤ | `Elab.Metric`、代价分析 |
 | `class` / `instance` | `class Eq a where (==) : ...` | 无默认方法、无关联类型、无命名实例 | [records.md](records.md) |
 | `axiom` | `axiom t : Type` | 无体 / 类型层；运行时使用报 `CG_AxiomAtRuntime` | `Elab.Data`、[language.md](language.md) |
 | 抽象修饰 | `opaque` / `transparent` / `abstract` | 对下游隐藏 / 显式默认 / 本模块 seal | [language.md](language.md) |
@@ -153,25 +153,36 @@
 
 不支持：`type` 关键字、`mutual`、`syntax` / `notation` 规则。
 
-### `metric` 尺寸度量声明
+### `metric` 尺寸度量
 
-`metric T = ...` 贴在类型声明旁，给 `T` 一个尺寸度量。声明必须与 `T` 同模块，且每个类型
-最多一条。六种形态是闭合枚举：
+`metric` 是类型声明上的子句，紧跟 body 或 `deriving` 之后（每类型最多一条）：
+
+```vuna
+record Queue a where
+  queueFront : List a
+  queueBack : List a
+  queueCount : Int
+metric sum queueFront queueBack
+
+axiom Hidden : Type
+metric opaque
+```
+
+形态词是闭合枚举：
 
 | 形态 | 含义 |
 | --- | --- |
-| `struct` | 结构度量：`data` / `record` 的默认形态 |
-| `field f` | 读 `record` 的计数字段 `f` |
-| `sum f1 f2 ...` | 若干字段之和，例如 `Queue = sum queueFront queueBack` |
-| `size` | 容器的 `size` 计数 |
-| `index` | 类型索引 `n`，例如 `Vec n a` 的 `n` |
-| `opaque` | 分析器按 `⊤` 处理，不猜尺寸 |
+| `metric struct` | 结构度量：`data` / `record` 的默认形态 |
+| `metric field f` | 读 `record` 的计数字段 `f` |
+| `metric sum f1 f2 ...` | 若干字段之和，例如 `metric sum queueFront queueBack` |
+| `metric size` | 容器的 `size` 计数 |
+| `metric index` | 类型索引 `n`，例如 `Vec n a` 的 `n` |
+| `metric opaque` | 分析器按 `⊤` 处理，不猜尺寸 |
 
-`field` / `sum` 要求目标是带字段表的 `record`：字段不存在或落在 `data` / `newtype` 上
-报 `TC_MetricBadField`，目标不是类型声明报 `TC_MetricMisplaced`。`opaque` 也可以落在本模块
-的类型层 `axiom` 上；指向别的模块的类型报 `TC_MetricForeignType`。度量由代价分析消费：
-表条目用 `MetricDecl` 绑定形式参数的度量，逐定义分析的口径与当前边界见
-[cost.md](../tooling/cost.md)。
+`field` / `sum` 要求宿主是带字段表的 `record`：字段不存在或落在 `data` / `newtype` 上报
+`TC_MetricBadField`；类型层 `axiom` 只接受 `opaque`，其余形态报 `TC_MetricMisplaced`。
+`metric` 后面必须跟形态词，写第二条 `metric` 行是语法错误。度量由代价分析消费：表条目用
+`MetricDecl` 绑定形式参数的度量，逐定义分析的口径与当前边界见 [cost.md](../tooling/cost.md)。
 
 ## 模块、导入与导出
 

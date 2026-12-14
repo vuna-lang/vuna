@@ -1,4 +1,4 @@
--- metric 声明的语义错误码：重复 / 外部类型 / 坏字段 / 非 data/record 目标。
+-- metric 子句的语义错误码：坏字段 / 非 data/record 目标。
 module MetricErrors where
 
 import Base
@@ -15,27 +15,8 @@ import Support.CompilerKit as CompilerKit
 export case_metric_errors_codes : Test.Case.TestFn
 case_metric_errors_codes =
   do
-    checkCode
-      "metric-duplicate"
-      "TC_MetricDuplicate"
-      "data T = A | B\n\nmetric T = struct\nmetric T = opaque\n"
-    checkCode "metric-foreign" "TC_MetricForeignType" "data T = A | B\n\nmetric U = struct\n"
-    checkCode
-      "metric-bad-field"
-      "TC_MetricBadField"
-      "record P where\n  x : Int\n\nmetric P = field y\n"
-    checkCode
-      "metric-misplaced"
-      "TC_MetricMisplaced"
-      "class C a where\n  m : a\n\nmetric C = struct\n"
-    checkCode
-      "metric-clause-bad-field"
-      "TC_MetricBadField"
-      "record P where\n  x : Int\nmetric field y\n"
-    checkCode
-      "metric-clause-duplicate"
-      "TC_MetricDuplicate"
-      "record P where\n  x : Int\nmetric field x\nmetric P = struct\n"
+    checkCode "metric-bad-field" "TC_MetricBadField" "record P where\n  x : Int\nmetric field y\n"
+    checkCode "metric-misplaced" "TC_MetricMisplaced" "axiom T : Type\nmetric struct\n"
 
 checkCode : String -> String -> String -> Eff [TestActionOp, TestEnv] Unit
 checkCode label want source =

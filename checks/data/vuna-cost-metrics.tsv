@@ -3,7 +3,7 @@
 # 列：type<TAB>module<TAB>form<TAB>probe<TAB>source<TAB>note
 #   form   = `field f` / `sum f g` / `size` / `size:<accessor>` / `index:<accessor>`
 #   probe  = `checks/fixtures/vuna-cost-probe` 里的探针名
-#   source = `decl`（base 内的 metric 声明）或 `builtin`（Core 原语，由分析器原生建模）
+#   source = `decl`（base 类型声明上的 metric 子句）或 `builtin`（Core 原语，由分析器原生建模）
 #
 # `field` / `sum` 必须带探针；探针在 N/2N/4N 上实测，低估 FAIL、高估 WARN。
 TreeMap	Base.Container.TreeMap	field treeMapCount	tree_map	decl	条目数，不是树高

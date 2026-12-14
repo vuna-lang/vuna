@@ -50,7 +50,6 @@ splitDeclNames (d :: rest) =
     -- axiom 不是归属表里的声明名（类型层条目），实例名由 `splitDataNames` 单独收。
     DAxiom _ _ _ _ => splitDeclNames rest
     DInstance _ _ _ _ => splitDeclNames rest
-    DMetric _ _ _ => splitDeclNames rest
 
 splitDataNames : List Decl -> List String
 splitDataNames [] = []
@@ -65,7 +64,6 @@ splitDataNames (d :: rest) =
     DFun _ _ _ _ => splitDataNames rest
     DClass _ _ _ _ _ => splitDataNames rest
     DInstance _ _ _ _ => splitDataNames rest
-    DMetric _ _ _ => splitDataNames rest
 
 headClassName : Expr -> Maybe String
 headClassName (EApp fn args _) =
