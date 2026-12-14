@@ -1391,7 +1391,6 @@ parseDeclBody st ds =
     PTok (TKw "record") _ => parseRecord False st ds
     PTok (TKw "class") _ => parseClass st ds
     PTok (TKw "instance") _ => parseInstance st ds
-    PTok (TKw "metric") _ => parseMetric st ds
     -- 声明位的运算符名：`(==) : ...` / `(<+>) x y = ...`（与 class 方法 / instance 方法 /
     -- 构造子一致）。裸符号写法（`<+> x y = ...`）同样接受。
     PTok (TSym "(") _ =>
@@ -1422,8 +1421,7 @@ parseAxiom st ds =
     (\st1 => Vunac.Base.Check.step (expectDottedIdent st1) (\name, st2 => Vunac.Base.Check.bind (expectSym st2 ":") (\st3 => Vunac.Base.Check.step (parseExpr (stateFuel st3) st3) (\ty, st4 => Vunac.Base.Check.bind (rejectCtxSuffix st4) (\st5 => Vunac.Base.Check.step (parseMetricClause st5) (\mkind, st6 => OkC (DAxiom name ty mkind (declRefAt st ds st6), st6)))))))
 
 -- | 类型声明上的 `metric` 子句：`metric <形态>`，紧跟 body / `deriving` 之后。
--- 形态词与顶层 `metric T = ...` 共用 `parseMetricKind`；`metric` 后面跟的是形态词才算子句，
--- 否则留给顶层声明（类型名可能是任意标识符）。
+-- `metric` 后面跟的是形态词才算子句；否则不消费，留给顶层声明解析（在那里报「不是声明」）。
 parseMetricClause : PState -> Check (Maybe MetricKind, PState)
 parseMetricClause st =
   if metricClauseStarts st then
@@ -1442,15 +1440,6 @@ metricClauseStarts st =
     in atIdentName st1 "struct" || atIdentName st1 "field" || atIdentName st1 "sum" || atIdentName st1 "size" || atIdentName st1 "index" || atKw st1 "opaque"
   else
     False
-
--- | metric 声明：`metric T = struct | field f | sum f1 f2 … | size | index | opaque`。
--- 形态词是上下文标识符（`struct` / `field` / `sum` / `size` / `index`），只有 `opaque`
--- 是硬关键字；`sum` 的字段名收同一行的空格分隔列表。
-parseMetric : PState -> DeclStart -> Check (Decl, PState)
-parseMetric st ds =
-  Vunac.Base.Check.bind
-    (expectKw st "metric")
-    (\st1 => Vunac.Base.Check.step (expectDottedIdent st1) (\name, st2 => Vunac.Base.Check.bind (expectSym st2 "=") (\st3 => Vunac.Base.Check.step (parseMetricKind st3) (\kind, st4 => OkC (DMetric name kind (declRefAt st ds st4), st4)))))
 
 -- | metric 的六种形态（形态词按上下文标识符识别；`opaque` 是硬关键字）。
 parseMetricKind : PState -> Check (MetricKind, PState)

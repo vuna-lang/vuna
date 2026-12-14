@@ -94,7 +94,7 @@ case_size_tree_metric =
           (expectEq "tree-size-source" "⊤(tree-metric)" (renderSize (sizeSourceOf sf.sourceFileDecls "Tree" (Symbol (Param 0) Elem))))
 
 opaqueSource : String
-opaqueSource = "data Hidden = MkHidden Int\n\nmetric Hidden = opaque\n"
+opaqueSource = "data Hidden = MkHidden Int\nmetric opaque\n"
 
 -- | @name size/opaque-metric
 export case_size_opaque_metric : Test.Case.TestFn

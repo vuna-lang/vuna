@@ -1,5 +1,5 @@
 -- | base 容器的 metric 事实必须跨包可见：消费方从 `ElabUnit.euPrepared` 读到的
--- | `DMetric` 与声明处一致（构建块不允许把度量留在源码里）。
+-- | 声明的度量（`metric` 子句）与声明处一致（构建块不允许把度量留在源码里）。
 -- |
 -- | 直接按落盘帧自证读取：测试进程不是产生该帧的编译器，帧 tag 里的编译器身份不能用
 -- | 消费方的 `envExecPath` 重算；用帧头自带的 tag / codec 校验载荷即可。
@@ -96,7 +96,6 @@ isTreeMapCount decl =
 
 -- | 度量的宿主是 `TreeMap`（短名或带模块限定的后缀）。
 metricTargetIsTreeMap : Decl -> Bool
-metricTargetIsTreeMap (DMetric name _ _) = endsWith "TreeMap" name
 metricTargetIsTreeMap (DData name _ _ _ _ _ _ _ _ _ _) = endsWith "TreeMap" name
 metricTargetIsTreeMap (DRecord name _ _ _ _ _ _ _) = endsWith "TreeMap" name
 metricTargetIsTreeMap _ = False
