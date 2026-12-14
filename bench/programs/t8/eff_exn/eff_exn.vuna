@@ -18,7 +18,7 @@ step counter 0 acc = pure acc
 step counter (Succ m) acc =
   do
     res <-
-      catchExn "default" (
+      catchExn (
           tryWith (
               bracketExn (pure 0) (\_ => release counter) (
                   \_ =>
