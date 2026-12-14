@@ -358,24 +358,17 @@ exportRank _ = 0
 exportKey : ExportItem -> String
 exportKey item = strFromInt (exportRank item) ++ renderExportItem item
 
--- | 内部：字符码表的字典序比较（前缀更短者在前）。
-strLeChars : List Int -> List Int -> Bool
-strLeChars [] [] = True
-strLeChars [] (y :: ys) = True
-strLeChars (x :: xs) [] = False
-strLeChars (x :: xs) (y :: ys) = x < y || (if x > y then False else strLeChars xs ys)
+-- | 内部：带上排序键的导出项（键只渲染一次，避免每次比较重算）。
+withExportKey : ExportItem -> (String, ExportItem)
+withExportKey item = (exportKey item, item)
 
--- | 内部：字符串的 ASCII 字典序比较。
-strLe : String -> String -> Bool
-strLe a b = strLeChars (strUnpack a) (strUnpack b)
-
--- | 内部：导出项排序谓词（按 `exportKey`）。
-exportKeyLe : ExportItem -> ExportItem -> Bool
-exportKeyLe a b = strLe (exportKey a) (exportKey b)
+-- | 内部：按 `exportKey` 排序谓词（`Ord String` 走原语比较，不展开字符列表）。
+exportKeyLe : (String, ExportItem) -> (String, ExportItem) -> Bool
+exportKeyLe a b = firstOf a <= firstOf b
 
 -- | 内部：按 `exportKey` 稳定排序导出列表。
 sortExports : List ExportItem -> List ExportItem
-sortExports items = sortBy exportKeyLe items
+sortExports items = map secondOf $ sortBy exportKeyLe $ map withExportKey items
 
 -- | 内部：import 行文本：`import` + 可选 `qualified` + 模块名 + 可选 ` as 别名`。
 renderImport : Import -> String
