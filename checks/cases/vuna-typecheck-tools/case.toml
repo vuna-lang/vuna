@@ -39,3 +39,8 @@ exit = 0
 exec = ["$VUNAC", "check", "--lib", "--app", "--deny-warnings", "packages/tools/gate"]
 merge = true
 exit = 0
+
+[[observe]]
+exec = ["$VUNAC", "check", "--lib", "--app", "--deny-warnings", "packages/tools/release"]
+merge = true
+exit = 0

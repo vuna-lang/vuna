@@ -1,0 +1,99 @@
+name: nightly
+
+# 每日夜间构建：北京 03:00（UTC 19:00）从 main 构建 `kind=nightly`，
+# 内容摘要与上一夜相同则跳过；产物挂到滚动 `nightly` release（prerelease）。
+#
+# `nightly` 不在发布序列里：tag 只做产物指针，不参与 `v[0-9]*` 的通道解析。
+on:
+  schedule:
+    - cron: "0 19 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: read
+  pull-requests: read
+  issues: read
+
+jobs:
+  verify:
+    uses: ./.github/workflows/_verify.yml
+    secrets: inherit
+    with:
+      profile: nightly
+      push: true
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup-nix
+        with:
+          push: true
+          cache-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
+
+      - name: 构建（nightly 口径）
+        id: n
+        env:
+          VUNA_BUILD_KIND: nightly
+        run: |
+          # cron 是 UTC 19:00，版本里的日期按北京日期（次日 03:00）。
+          date=$(TZ=Asia/Shanghai date +%Y%m%d)
+          export VUNA_BUILD_DATE="$date"
+          nix build --impure --max-jobs 4 --cores 1 .#vuna --out-link result
+          version=$(cat result/build-version)
+          echo "date=$date" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          case "$version" in
+            *".nightly.$date"+h*) ;;
+            *) echo "nightly 版本串不含北京日期 $date：$version" >&2; exit 1 ;;
+          esac
+
+      - name: 与上一夜比较
+        id: prev
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prev=$(gh release view nightly --json body -q .body 2>/dev/null | head -1 || true)
+          if [ "$prev" = "${{ steps.n.outputs.version }}" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 打包
+        if: steps.prev.outputs.skip == 'false'
+        run: |
+          version='${{ steps.n.outputs.version }}'
+          tar --zstd -cf "vuna-nightly-${{ steps.n.outputs.date }}-x86_64-linux.tar.zst" -C result .
+          sha256sum "vuna-nightly-${{ steps.n.outputs.date }}-x86_64-linux.tar.zst" > SHA256SUMS
+          {
+            echo "$version"
+            echo
+            git log --no-merges --pretty='- %s' -n 50
+          } > notes.md
+
+      - name: 更新 nightly release
+        if: steps.prev.outputs.skip == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          date='${{ steps.n.outputs.date }}'
+          asset="vuna-nightly-$date-x86_64-linux.tar.zst"
+          git tag -f nightly >/dev/null
+          git push --force origin refs/tags/nightly >/dev/null
+          if gh release view nightly >/dev/null 2>&1; then
+            gh release edit nightly --title "nightly $date" --notes-file notes.md
+            gh release upload nightly "$asset" SHA256SUMS --clobber
+          else
+            gh release create nightly "$asset" SHA256SUMS \
+              --title "nightly $date" --notes-file notes.md --prerelease
+          fi

@@ -612,6 +612,7 @@ let
     vuna-cli = vuna-cli;
     vuna-test = vuna-test;
     vuna-toolchain = vuna-toolchain;
+    vuna-release = vuna-release;
     vuna-dev = vuna-dev;
     vuna-native-ir = vuna-native-ir;
     vunaExecPath = automationExecPath;

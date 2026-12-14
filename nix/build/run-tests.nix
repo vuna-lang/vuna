@@ -12,6 +12,7 @@
   vuna-cli,
   vuna-test,
   vuna-toolchain,
+  vuna-release,
   vunaExecPath,
   vunac-native-seed,
   vuna-core-state,
@@ -49,6 +50,7 @@ pkgs.writeShellScriptBin "vuna-run-tests" ''
   export VUNAC="${vunac-native-seed}/bin/vunac-seed"
   export VUNA_DEV="${vuna-dev}/bin/vuna-dev"
   export VUNA_TOOLCHAIN="${vuna-toolchain}/bin/vuna-toolchain"
+  export VUNA_RELEASE="${vuna-release}/bin/vuna-release"
   export VUNA_SEED="${vunac-native-seed}/bin/vunac-seed"
   export VUNA_WASM_RUNNER="''${VUNA_WASM_RUNNER:-$repo/wasm-host/run.mjs}"
   export VUNA_EXEC_PATH="${vunaExecPath}"
