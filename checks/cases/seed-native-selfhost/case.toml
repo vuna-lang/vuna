@@ -2,7 +2,7 @@
 name = "seed-native-selfhost"
 cost = "standard"
 tags = ["kind:bootstrap", "seed"]
-weight = 300
+weight = 210
 requires = ["seed"]
 description = "seed-native → stage1 == stage2 fixed point"
 

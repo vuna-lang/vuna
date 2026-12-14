@@ -2,7 +2,7 @@
 name = "vuna-test-ledger"
 cost = "fast"
 tags = ["kind:static", "always"]
-weight = 10
+weight = 2
 requires = ["vuna-test", "vuna-dev"]
 description = "认领账本 / 文档数字 / 切片下限一致性"
 

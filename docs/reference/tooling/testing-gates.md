@@ -16,7 +16,8 @@ test / dev / toolchain / 包管理）的测试**暂不阻塞**；对应 slice �
 check 的唯一登记是 `checks/cases/<name>/case.toml`。suite / family 的 area 切片写在各自的
 `[suite].areas` / `[case].areas`（测试切片，不是 PR 门禁触发词）。
 
-- `[case]`：`id` / `cost` / `tags` / `requires` / `weight` / `description` / 可选 `env`。
+- `[case]`：`id` / `cost` / `tags` / `requires` / `weight`（CI 实测墙钟秒数，见
+  [verify.md](verify.md#单条-case-示例)）/ `description` / 可选 `env`。
   `always` / `pkg:*` / `kind:*` / `type:*` / `seed` tag 派生触发条件；`kind:*` / `sample` / `shard`
   tag 保留门禁语义。
 - `[[observe]]`：脚本 / `nix build` 等执行步骤，由 `Test.Exec` 执行，断言走

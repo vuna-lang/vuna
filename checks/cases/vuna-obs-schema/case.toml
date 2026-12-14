@@ -2,7 +2,7 @@
 name = "vuna-obs-schema"
 cost = "fast"
 tags = ["kind:static", "always"]
-weight = 20
+weight = 58
 requires = ["vunac", "vuna-dev"]
 description = "trace / JSON 可观测性结构"
 

@@ -2,7 +2,7 @@
 name = "vuna-single-pass-compiler"
 cost = "fast"
 tags = ["kind:static", "side:compiler"]
-weight = 30
+weight = 48
 timeout = 300
 requires = ["vunac"]
 description = "compiler 侧：带导出面的包一遍精化"

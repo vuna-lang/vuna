@@ -2,7 +2,7 @@
 name = "release-gate"
 cost = "fast"
 tags = ["kind:static", "always"]
-weight = 30
+weight = 1
 requires = ["vuna-release"]
 description = "发布门禁：单序列 / TODO / CHANGELOG / BOOTSTRAP-TODO"
 

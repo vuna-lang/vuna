@@ -2,7 +2,7 @@
 name = "vuna-cost-table"
 cost = "standard"
 tags = ["kind:test", "warm:tools", "pkg:vuna-base"]
-weight = 80
+weight = 25
 requires = ["vuna-toolchain", "base"]
 description = "base 容器度量表：键可解析 / 覆盖 / 探针可证伪"
 
