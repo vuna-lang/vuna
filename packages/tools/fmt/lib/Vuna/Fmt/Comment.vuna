@@ -396,6 +396,7 @@ tokenEndOf src t =
     n = posEndOffset p - posOffset p
   in endPosGo src (posOffset p) (posLine p) (posCol p) n (n + 1)
 
+-- | 从（偏移, 行, 列）前进 `n` 个字节求结束位置（换行复位列；`fuel` 是终止性证据）。
 endPosGo : String -> Int -> Int -> Int -> Int -> Int -> Pos
 endPosGo src off line col n fuel =
   if fuel <= 0 then
