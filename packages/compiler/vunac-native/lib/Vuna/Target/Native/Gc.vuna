@@ -927,6 +927,33 @@ allocSiteHookAt tag =
     ILabel skip
   ]
 
+-- | 快路径叶子（`alloc_fast` / `alloc16` / `alloc32`）的计数前缀：线程化且分配门
+--   非 0 时这次分配一定落回 `alloc`，计数留给它做——否则同一次分配被记两遍
+--   （归因构建 / GC 压力测试下计数翻倍）。单线程不经过门，计数仍由叶子做。
+export allocSiteHookAtFast : String -> List Instr
+allocSiteHookAtFast tag =
+  let
+    skip = ".Lrt_alloc_site_skip_" ++ tag
+    count = ".Lrt_alloc_site_count_" ++ tag
+  in [
+    IMov (OpReg Rcx) (OpRip allocSitePtrLabel),
+    ITest Rcx Rcx,
+    IJcc "jz" skip,
+    IMov (OpReg Rax) (OpRip nativeThreadCountLabel),
+    ITest Rax Rax,
+    IJcc "jz" count,
+    IMov (OpReg Rax) (OpRip nativeAllocGateLabel),
+    ITest Rax Rax,
+    IJcc "jnz" skip,
+    ILabel count,
+    IMov (OpReg Rax) (OpRip allocOwnerLabel),
+    IBinReg "shl" Rax (OpImm 3),
+    IMov (OpReg Rdx) (OpMemX Rcx Rax 0),
+    IBinReg "add" Rdx (OpImm 1),
+    IMov (OpMemX Rcx Rax 0) (OpReg Rdx),
+    ILabel skip
+  ]
+
 -- | 分配点计数的一行：`alloc <name>=<count>`（`--obs-sample` 归因构建）。
 gcDiagCountFn : NativeFunc
 gcDiagCountFn =

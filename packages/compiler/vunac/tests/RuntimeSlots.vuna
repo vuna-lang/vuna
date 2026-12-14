@@ -43,6 +43,7 @@ checks =
     ("thread_spawn 的 TCB / 入口 rsp 偏移", spawnOffsetsOk threadSpawnFnBody),
     ("分配快路径检查 GC 停车请求", allocParkChecksOk),
     ("分配快路径读本线程缓存", allocCacheOk),
+    ("快路径计数前缀在线程化且门置位时让位给慢路径", fastHookGatesOk),
     ("退出路径先 flush 缓存再退役", flushPairsOk threadSpawnFnBody),
     ("refill 切块写合法块头并同步推进堆指针", refillCarveOk),
     ("退出 flush 把块头写成 free 并挂回尺寸类链", flushPushesFreeOk),
@@ -175,6 +176,15 @@ mentionsGate (i :: rest) =
   case i of
     IMov _ (OpRip lbl) => lbl == nativeAllocGateLabel || mentionsGate rest
     _ => mentionsGate rest
+
+-- | 分配点计数只记一次：快路径叶子的前缀在线程化且分配门置位时直接跳过（这次分配
+--   必定落回 `alloc`，由它记）；慢路径 `alloc` 自己的前缀不看门，否则门置位时没人记。
+fastHookGatesOk : Bool
+fastHookGatesOk =
+  mentionsRipLabel nativeAllocGateLabel (allocSiteHookAtFast "af")
+    && mentionsRipLabel nativeThreadCountLabel (allocSiteHookAtFast "af")
+    && not (mentionsRipLabel nativeAllocGateLabel (allocSiteHookAt "slow"))
+    && not (mentionsRipLabel nativeThreadCountLabel (allocSiteHookAt "slow"))
 
 -- | 快路径必须真的从本线程缓存弹出：通用叶子读 TCB 基址，固定类叶子直接读自己的槽。
 allocCacheOk : Bool
