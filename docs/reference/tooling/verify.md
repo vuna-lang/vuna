@@ -60,7 +60,7 @@ case 用通用字段与 tag 声明轴、依赖与触发条件，执行步骤走 
 [case]
 name = "vuna-typecheck-compiler"
 cost = "fast"
-weight = 60
+weight = 46
 tags = ["kind:static", "side:compiler"]
 requires = ["vunac"]
 description = "编译器侧包闭包自检（`vunac check`）"
@@ -75,6 +75,11 @@ exit = 0
 ```
 
 - `requires`：运行前必须就绪的环境能力；nix 环境下缺失直接失败，host 环境记 skip。
+- `weight`：这条检查在 CI 上的**墙钟秒数**（`ubuntu-latest`、`--jobs 4` 实测）。两个消费点：
+  `estimate` / profile 预算（`estimatedSeconds` = 选中项之和 ÷ 并行度），以及同一个 job 里多条
+  检查的 LPT 分桶（按 `weight` 降序放进当前负载最小的槽）——权重跑偏会让长检查开局占错槽，
+  把 job 墙钟拖长。重录口径：取一轮 CI 里 `[i/N] pass <id> (…ms)` 的进度行；切片类检查用它
+  整个 job 的墙钟减去约 25 s 固定开销（checkout / setup-nix / 预热命中）。
 - tag：`always`、`pkg:*`、`kind:*`、`type:*`、`side:*`、`seed` 决定何时进入计划。
   `pkg:<name>` 是 workspace 包名；`kind:*` 是 `test` / `ci` / `docs` / `meta` / `editor` /
   `web` 这类非包代码面，`kind:test` 同时是 kind:test 检查的自身 kind。

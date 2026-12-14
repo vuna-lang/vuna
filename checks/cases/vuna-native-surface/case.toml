@@ -2,7 +2,7 @@
 name = "vuna-native-surface"
 cost = "fast"
 tags = ["kind:static", "side:compiler"]
-weight = 10
+weight = 1
 description = "native 平台面结构基线"
 
 [[observe]]

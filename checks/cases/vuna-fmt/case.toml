@@ -2,7 +2,7 @@
 name = "vuna-fmt"
 cost = "fast"
 tags = ["kind:static", "always"]
-weight = 20
+weight = 5
 timeout = 60
 requires = ["vuna-fmt"]
 description = "全仓格式化一致"
