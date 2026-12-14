@@ -827,6 +827,9 @@ let
     vuna-test
     vuna-dev
     vuna-target-wasm
+    # release-gate 是 `always` 的 fast 检查，跑在 `core` job 里；`vuna-release` 不在预热集合
+    # 时就由每个 check job 各自重编一次。
+    vuna-release
     # `devShells.check*` 的两个调试入口：每个 check job 都要用，不预热就各自重编一次。
     vuna-builtin-artifact
     vuna-core-state
