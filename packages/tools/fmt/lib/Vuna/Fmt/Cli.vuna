@@ -80,8 +80,8 @@ fmtRunTargets internal check paths =
   if internal then
     do
       counts <- fmtFiles check (length paths) paths 0 0
-      _ <- consolePrint (fmtSentinelLine (firstOf counts) (secondOf counts))
-      pure (fmtExitCode check (firstOf counts) (secondOf counts))
+      _ <- consolePrint $ fmtSentinelLine (firstOf counts) $ secondOf counts
+      pure $ fmtExitCode check (firstOf counts) $ secondOf counts
   else
     do
       plan <- fmtShardPlan paths
@@ -172,6 +172,7 @@ expandPath path =
 dedupePaths : List String -> List String
 dedupePaths paths = dedupeInto [] paths
 
+-- | 内部：`dedupePaths` 的累加器（`seen` 是已保留项的倒序前缀）。
 dedupeInto : List String -> List String -> List String
 dedupeInto seen [] = reverse seen
 dedupeInto seen (path :: rest) =
@@ -195,6 +196,7 @@ fmtShardMaxShards = 16
 fmtShardMaxFilesPerShard : Int
 fmtShardMaxFilesPerShard = 48
 
+-- | 内部：单片的路径字节上限（与 [fmtShardMaxFilesPerShard] 同属 argv 预算的下限约束）。
 fmtShardMaxArgvBytes : Int
 fmtShardMaxArgvBytes = 3072
 
@@ -271,6 +273,7 @@ sizePaths (path :: rest) =
 export partitionShards : Int -> List (Int, String) -> List (List String)
 partitionShards shards sized = partitionGo (if shards < 1 then 1 else shards) (sumBytes sized) sized
 
+-- | 内部：`partitionShards` 的主体（`blocksLeft` 是还要切的块数，`remaining` 是剩余字节）。
 partitionGo : Int -> Int -> List (Int, String) -> List (List String)
 partitionGo _ _ [] = []
 partitionGo blocksLeft remaining items =
@@ -285,14 +288,12 @@ partitionGo blocksLeft remaining items =
 
 -- | 内部：凑够 `target` 字节就切一块（`keep` 是后面还要留的块数，保证每块非空）。
 takeBlock : Int -> Int -> Int -> List (Int, String) -> List (Int, String) -> (List (Int, String), List (Int, String))
-takeBlock target keep accSum acc items =
-  case items of
-    [] => (reverse acc, [])
-    heavy :: rest =>
-      if length acc > 0 && (accSum >= target || natToInt (length rest) < keep) then
-        (reverse acc, items)
-      else
-        takeBlock target keep (accSum + firstOf heavy) (heavy :: acc) rest
+takeBlock _ _ _ acc [] = (reverse acc, [])
+takeBlock target keep accSum acc (heavy :: rest) =
+  if length acc > 0 && (accSum >= target || natToInt (length rest) < keep) then
+    (reverse acc, heavy :: rest)
+  else
+    takeBlock target keep (accSum + firstOf heavy) (heavy :: acc) rest
 
 -- | 内部：字节数合计。
 sumBytes : List (Int, String) -> Int
@@ -364,11 +365,11 @@ fmtSentinelLine changed failed = "${fmtSentinelMark}${strFromInt changed}\t${str
 
 -- | 内部：去掉哨兵行后的正文（`split` / `join` 是逐字节往返，所以拼接结果与原输出一致）。
 sentinelBody : String -> String
-sentinelBody text = join "\n" (filter (\line => not (isSentinelLine line)) (split "\n" text))
+sentinelBody text = join "\n" $ filter (\line => not (isSentinelLine line)) $ split "\n" text
 
 -- | 内部：输出里是否有哨兵行（没有 = 子进程没跑完，父进程必须当失败处理而不是当 0 差异）。
 hasSentinel : String -> Bool
-hasSentinel text = natToInt (length (filter isSentinelLine (split "\n" text))) > 0
+hasSentinel text = (length $ filter isSentinelLine $ split "\n" text) > 0
 
 -- | 内部：哨兵行是否为本行。
 isSentinelLine : String -> Bool
@@ -381,6 +382,7 @@ sentinelCounts text =
     [] => (0, 0)
     line :: _ => parseSentinelCounts (substring 1 (byteLength line) line)
 
+-- | 内部：`<changed>\t<failed>` 正文的解析（缺字段按 0 计）。
 parseSentinelCounts : String -> (Int, Int)
 parseSentinelCounts rest =
   case split "\t" rest of
