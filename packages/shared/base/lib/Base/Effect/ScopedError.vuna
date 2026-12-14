@@ -18,15 +18,15 @@ export data ExnOp(..) : Type -> Type where
 
 -- | 通过命名实例抛异常；返回类型任意（不恢复续延）。
 export throwExn : String -> {a : Type} -> {r : Row} -> Eff (EffLabel ExnOp :: r) a
-throwExn msg = sendCore (EffLabel ExnOp) "exn" defaultInstance (ThrowExn msg)
+throwExn msg = sendCore (EffLabel ExnOp) "exn" (ThrowExn msg)
 
 -- | 把子计算 `comp` 包成 `Try` 操作交给 handler，返回 `Result a`（`Ok` 值 / `Err` 消息）。
 export tryWith : {a : Type} -> {r : Row} -> Eff (EffLabel ExnOp :: r) a -> Eff (EffLabel ExnOp :: r) (Result a)
-tryWith comp = sendCore (EffLabel ExnOp) "exn" defaultInstance $ Try $ scope comp
+tryWith comp = sendCore (EffLabel ExnOp) "exn" $ Try $ scope comp
 
 -- | 一阶 handler：`ret` / `opH` 由调用方给出；结果行删除 `ExnOp`。
 export handleExn : {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : ExnOp i) -> (Base.Effect.Core.resIdx i o -> b) -> b) -> Eff (EffLabel ExnOp :: r) a -> Eff r b
-handleExn ret opH comp = handleCoreAt (EffLabel ExnOp) "exn" defaultInstance ret opH comp
+handleExn ret opH comp = handleCoreAt (EffLabel ExnOp) "exn" ret opH comp
 
 -- | 内部：handler 的操作解释——`ThrowExn` 变 `Err`；`Try` 用 `handleScoped` 在同一 handler 下运行子计算。
 exnOpH : {a : Type} -> (i : Type) -> (o : ExnOp i) -> (Base.Effect.Core.resIdx i o -> Result a) -> Result a

@@ -46,7 +46,7 @@ data ProbeOp : Type -> Type where
 
 -- | 发一次探针请求。
 probeAsk : HasEff ProbeOp r => Eff r Int
-probeAsk = sendCore (EffLabel ProbeOp) "probe" defaultInstance ProbeAsk
+probeAsk = sendCore (EffLabel ProbeOp) "probe" ProbeAsk
 
 -- | 探针的固定行（`scope` 需要一行具体形状）。
 probeComp : Eff [ProbeOp] Int
@@ -54,11 +54,11 @@ probeComp = probeAsk
 
 -- | 文本探针的固定行。
 textComp : Eff [ProbeOp] String
-textComp = sendCore (EffLabel ProbeOp) "probe" "default" ProbeText
+textComp = sendCore (EffLabel ProbeOp) "probe" ProbeText
 
 -- | 探针 handler：`ProbeAsk` 返回 7。
 handleProbe : {a : Type} -> {r : Row} -> Eff (EffLabel ProbeOp :: r) a -> Eff r a
-handleProbe comp = handleCoreAt (EffLabel ProbeOp) "probe" "default" (\a => a) probeOpH comp
+handleProbe comp = handleCoreAt (EffLabel ProbeOp) "probe" (\a => a) probeOpH comp
 
 -- | 内部：探针的 op 解释。
 probeOpH : {a : Type} -> (i : Type) -> (o : ProbeOp i) -> (resIdx i o -> a) -> a
@@ -105,7 +105,7 @@ bigTextGo fuel acc = if fuel <= 0 then acc else bigTextGo (fuel - 1) (acc ++ "01
 
 -- | 大文本探针的固定行。
 bigComp : Eff [ProbeOp] String
-bigComp = sendCore (EffLabel ProbeOp) "probe" "default" ProbeBig
+bigComp = sendCore (EffLabel ProbeOp) "probe" ProbeBig
 
 -- | 大文本结果的 case 体。
 bigBody : Eff [TestActionOp, TestEnv] Unit
