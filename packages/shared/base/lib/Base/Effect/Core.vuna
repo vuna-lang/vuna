@@ -31,11 +31,6 @@ import Base.Class.Eq
 import Base.Class.Num
 import Base.Class.Ord
 
--- 编译器侧镜像 `Intrinsics.effDefaultInstance`。
--- | 运行时路由名：所有实例统一使用这个固定名字（行里不再出现名字）。
-export defaultInstance : String
-defaultInstance = "default"
-
 -- | 仅供作用域 handler 实现内部使用：在嵌套 handler 下运行子计算，外层运行时 handler 继续处理行 `r`；普通用户用 `runPure`。
 -- | 一等子计算值（scoped op 的载荷）：构造子不导出，只能经 `scope` 从已检查行的动作构造。
 -- 行信息在 `scope` 的签名里检查一次，之后被擦除——handler 只需要在当前 handler 下重跑它。
@@ -63,11 +58,11 @@ handleSelf comp = handleScoped (scope comp)
 export handleScopedDirect : {a : Type} -> Scoped a -> a
 handleScopedDirect (MkScoped th) = th 0
 
--- | 核心发送：`e` 是标签类型（宇宙域、恒擦除），key/name 是运行时 handler 实例标识，op 是操作值；运行时按 (keyId, nameId) 找到 handler。这里按名字现算 id（源码层入口）；`sendCoreId` 是 lowering 之后的零哈希形式。
-export sendCore : (e : Type) -> {r : Row} -> {op : Type} -> {x : Type} -> (key : String) -> (name : String) -> (o : op) -> Eff r x
-sendCore e key name o = sendCoreId e key name (effectId key) (effectId name) o
+-- | 核心发送：`e` 是标签类型（宇宙域、恒擦除），key 是运行时 handler 路由键，op 是操作值；运行时按 keyId 找到 handler。这里按名字现算 id（源码层入口）；`sendCoreId` 是 lowering 之后的零哈希形式。
+export sendCore : (e : Type) -> {r : Row} -> {op : Type} -> {x : Type} -> (key : String) -> (o : op) -> Eff r x
+sendCore e key o = sendCoreId e key (effectId key) o
 
--- | 派发 id 版核心发送：keyId/nameId 由 lowering 的派发 pass 填好（字面量在编译期折叠）。
+-- | 派发 id 版核心发送：keyId 由 lowering 的派发 pass 填好（字面量在编译期折叠）。
 -- key、标签与效应签名都由编译器按 op 族推导：key = op 族规范名；标签 = `EffLabel (sigOf sig)`（`sig` 是 `op 族应用`）；结果类型 = op 的索引。
 -- | 效应签名包装：把家族 `Type -> Type` 包成可作擦除量传递的值。类型级函数不能作显式实参，降级点只能经 `sigFn` 构造、在类型位置经 `sigOf` 取回。
 export data EffSig : Type 1 where
@@ -90,19 +85,16 @@ sigOf (MkEffSig f) = f
 
 -- | 无实例名的 `perform` 降级目标：被发送的条目是 `EffLabel (sigOf sig)`。
 export performCoreLabel : (key : String) -> (0 sig : EffSig) -> {r : Row} -> {w : Member (EffLabel (sigOf sig)) r} -> {i : Type} -> (o : sigOf sig i) -> Eff r i
-performCoreLabel key sig o =
-  sendCoreId (EffLabel (sigOf sig)) key defaultInstance (effectId key) (effectId defaultInstance) o
+performCoreLabel key sig o = sendCoreId (EffLabel (sigOf sig)) key (effectId key) o
 
--- | 核心 handler：`ret` 处理正常返回，`opH` 处理每个操作，结果行删除标签 `e`（`rowRem e r`）；(key, name) 必须与 `sendCore` 匹配。
-export handleCore : (e : Type) -> {r : Row} -> {op : Type} -> {a : Type} -> {b : Type} -> {h : Type} -> (key : String) -> (name : String) -> (a -> b) -> h -> Eff r a -> Eff (rowRem e r) b
-handleCore e key name ret opH comp =
-  handleCoreId e key name (effectId key) (effectId name) ret opH comp
+-- | 核心 handler：`ret` 处理正常返回，`opH` 处理每个操作，结果行删除标签 `e`（`rowRem e r`）；key 必须与 `sendCore` 匹配。
+export handleCore : (e : Type) -> {r : Row} -> {op : Type} -> {a : Type} -> {b : Type} -> {h : Type} -> (key : String) -> (a -> b) -> h -> Eff r a -> Eff (rowRem e r) b
+handleCore e key ret opH comp = handleCoreId e key (effectId key) ret opH comp
 
 -- | 派发 id 版核心 handler。
 -- | 行首条目版核心 handler：`comp` 的行首就是被处理的标签，结果行直接是 `er`，不需要 `rowRem` 归约。用于 comp 的行尚未具体化的降级路径。
-export handleCoreAt : (e : Type) -> {er : Row} -> {op : Type} -> {a : Type} -> {b : Type} -> {h : Type} -> (key : String) -> (name : String) -> (a -> b) -> h -> Eff (e :: er) a -> Eff er b
-handleCoreAt e key name ret opH comp =
-  handleCoreAtId e key name (effectId key) (effectId name) ret opH comp
+export handleCoreAt : (e : Type) -> {er : Row} -> {op : Type} -> {a : Type} -> {b : Type} -> {h : Type} -> (key : String) -> (a -> b) -> h -> Eff (e :: er) a -> Eff er b
+handleCoreAt e key ret opH comp = handleCoreAtId e key (effectId key) ret opH comp
 
 -- | 派发 id 版行首 handler。
 -- ---------------------------------------------------------------
@@ -134,20 +126,18 @@ discardLinFun k = @vuna@discardLinFun k
 -- | 线性版核心 handler：`opH` 接收一次性续延 `LinFun i b`，其余同 `handleCore`。
 -- 普通 handler 用 `handleCore`（续延是 `i -> b`，可丢弃/多射由运行时拒绝）；需要
 -- resume-once 静态保证的效应用这个入口。`LinFun` 运行时是裸函数，不需要适配器。
-export handleCoreLin : (e : Type) -> {r : Row} -> {f : Type -> Type} -> {a : Type} -> {b : Type} -> (key : String) -> (name : String) -> (a -> b) -> ((i : Type) -> (o : f i) -> (1 k : LinFun i b) -> b) -> Eff r a -> Eff (rowRem e r) b
-handleCoreLin e key name ret opH comp =
-  handleCoreLinId e key name (effectId key) (effectId name) ret opH comp
+export handleCoreLin : (e : Type) -> {r : Row} -> {f : Type -> Type} -> {a : Type} -> {b : Type} -> (key : String) -> (a -> b) -> ((i : Type) -> (o : f i) -> (1 k : LinFun i b) -> b) -> Eff r a -> Eff (rowRem e r) b
+handleCoreLin e key ret opH comp = handleCoreLinId e key (effectId key) ret opH comp
 
 -- | 派发 id 版线性 handler。
-export handleCoreLinId : (e : Type) -> {r : Row} -> {f : Type -> Type} -> {a : Type} -> {b : Type} -> (key : String) -> (name : String) -> (keyId : Int) -> (nameId : Int) -> (a -> b) -> ((i : Type) -> (o : f i) -> (1 k : LinFun i b) -> b) -> Eff r a -> Eff (rowRem e r) b
-handleCoreLinId e key name keyId nameId ret opH comp =
-  handleCoreId e key name keyId nameId ret opH comp
+export handleCoreLinId : (e : Type) -> {r : Row} -> {f : Type -> Type} -> {a : Type} -> {b : Type} -> (key : String) -> (keyId : Int) -> (a -> b) -> ((i : Type) -> (o : f i) -> (1 k : LinFun i b) -> b) -> Eff r a -> Eff (rowRem e r) b
+handleCoreLinId e key keyId ret opH comp = handleCoreId e key keyId ret opH comp
 
 -- ---------------------------------------------------------------
 -- `handle` 语法（native-effects）的 base 协议
 -- ---------------------------------------------------------------
 -- `handle` 的降级点（`Elab/Term/Impl.handleCallExpr`）把效应签名 `Type -> Type` 当**值**传：类型级函数不能作显式实参（不标擦除则族名会进运行时），所以用 `EffSig` 包装 + 显式擦除量，由 `sigFn` 构造。
--- 参数顺序是求解顺序的一部分：`comp` 在 `ret` 之前，先由 comp 解出 `a`，ret 体才不会被 Numeric 默认成 `Int`；`{w}` 放最后，`r` 已由 comp 解出，`rowRem` 的归约需要 name/label 当场解掉（`Core.Eval.rowRemReduce`）。
+-- 参数顺序是求解顺序的一部分：`comp` 在 `ret` 之前，先由 comp 解出 `a`，ret 体才不会被 Numeric 默认成 `Int`；`{w}` 放最后，`r` 已由 comp 解出，`rowRem` 的归约需要 label 当场解掉（`Core.Eval.rowRemReduce`）。
 -- | 无实例名的 `handleWith`：被处理条目是 `EffLabel (sigOf sig)`。
 export handleWithLabel : (key : String) -> (0 sig : EffSig) -> {r : Row} -> {a : Type} -> {b : Type} -> Eff r a -> {w : Member (EffLabel (sigOf sig)) r} -> (a -> b) -> ((i : Type) -> (o : sigOf sig i) -> (resIdx i o -> b) -> b) -> Eff (rowRem (EffLabel (sigOf sig)) r) b
 handleWithLabel key sig comp ret opH = handleWithLabelId key (effectId key) sig comp ret opH
@@ -155,15 +145,7 @@ handleWithLabel key sig comp ret opH = handleWithLabelId key (effectId key) sig 
 -- | 派发 id 版 `handleWithLabel`。
 export handleWithLabelId : (key : String) -> (keyId : Int) -> (0 sig : EffSig) -> {r : Row} -> {a : Type} -> {b : Type} -> Eff r a -> {w : Member (EffLabel (sigOf sig)) r} -> (a -> b) -> ((i : Type) -> (o : sigOf sig i) -> (resIdx i o -> b) -> b) -> Eff (rowRem (EffLabel (sigOf sig)) r) b
 handleWithLabelId key keyId sig comp ret opH =
-  handleCoreId
-    (EffLabel (sigOf sig))
-    key
-    defaultInstance
-    keyId
-    (effectId defaultInstance)
-    ret
-    opH
-    comp
+  handleCoreId (EffLabel (sigOf sig)) key keyId ret opH comp
 
 -- | 无实例名的行首 `handle`：`comp : Eff (EffLabel (sigOf sig) :: er) a`。
 export handleWithAtLabel : (key : String) -> (0 sig : EffSig) -> {er : Row} -> {a : Type} -> {b : Type} -> Eff (EffLabel (sigOf sig) :: er) a -> (a -> b) -> ((i : Type) -> (o : sigOf sig i) -> (resIdx i o -> b) -> b) -> Eff er b
@@ -172,15 +154,7 @@ handleWithAtLabel key sig comp ret opH = handleWithAtLabelId key (effectId key) 
 -- | 派发 id 版 `handleWithAtLabel`。
 export handleWithAtLabelId : (key : String) -> (keyId : Int) -> (0 sig : EffSig) -> {er : Row} -> {a : Type} -> {b : Type} -> Eff (EffLabel (sigOf sig) :: er) a -> (a -> b) -> ((i : Type) -> (o : sigOf sig i) -> (resIdx i o -> b) -> b) -> Eff er b
 handleWithAtLabelId key keyId sig comp ret opH =
-  handleCoreAtId
-    (EffLabel (sigOf sig))
-    key
-    defaultInstance
-    keyId
-    (effectId defaultInstance)
-    ret
-    opH
-    comp
+  handleCoreAtId (EffLabel (sigOf sig)) key keyId ret opH comp
 
 -- ---------------------------------------------------------------
 -- 通用 bracket
@@ -227,8 +201,8 @@ export data Rest v(..) : Type where
 export data Control v(..) : Type where
   MkDone : v -> Control v
   MkApply : (v -> Control v) -> v -> Control v
-  MkPerform : Int -> Int -> v -> (v -> Control v) -> Control v
-  MkHandle : Int -> Int -> (v -> v) -> (v -> (v -> Rest v -> Control v) -> (v -> Control v) -> (Scoped ((v -> Control v) -> Control v) -> v) -> Control v) -> (v -> (v -> Control v) -> Control v) -> (v -> Control v) -> Control v
+  MkPerform : Int -> v -> (v -> Control v) -> Control v
+  MkHandle : Int -> (v -> v) -> (v -> (v -> Rest v -> Control v) -> (v -> Control v) -> (Scoped ((v -> Control v) -> Control v) -> v) -> Control v) -> (v -> (v -> Control v) -> Control v) -> (v -> Control v) -> Control v
   MkSelf : (v -> (v -> Control v) -> Control v) -> (v -> Control v) -> Control v
   MkPushCleanup : Cleanup -> (v -> Control v) -> Control v
   MkPopCleanup : (v -> Control v) -> Control v
@@ -237,9 +211,9 @@ export data Control v(..) : Type where
   MkKDone : Frame v -> v -> Control v
   MkResume : Frame v -> (v -> Control v) -> Int -> Int -> v -> Rest v -> Control v
 
--- | handler frame：key id、name id、ret、opH、comp、kOuter、prev、cleanup 深度、id。
+-- | handler frame：key id、ret、opH、comp、kOuter、prev、cleanup 深度、id。
 export data Frame v(..) : Type where
-  MkFrame : Int -> Int -> (v -> v) -> (v -> (v -> Rest v -> Control v) -> (v -> Control v) -> (Scoped ((v -> Control v) -> Control v) -> v) -> Control v) -> (v -> (v -> Control v) -> Control v) -> (v -> Control v) -> Maybe (Frame v) -> Int -> Int -> Frame v
+  MkFrame : Int -> (v -> v) -> (v -> (v -> Rest v -> Control v) -> (v -> Control v) -> (Scoped ((v -> Control v) -> Control v) -> v) -> Control v) -> (v -> (v -> Control v) -> Control v) -> (v -> Control v) -> Maybe (Frame v) -> Int -> Int -> Frame v
 
 -- | 续延上下文：本次 resume 的 prompt、交付续延、外层上下文、占用的续延槽。
 export data Ctx v(..) : Type where
@@ -274,28 +248,25 @@ export emptySt : MSt v
 emptySt = MSt Nothing Nothing (MkUsedSmall []) 0 [] 0 [] 0 []
 
 frameKey : Frame v -> Int
-frameKey (MkFrame key _ _ _ _ _ _ _ _) = key
-
-frameName : Frame v -> Int
-frameName (MkFrame _ name _ _ _ _ _ _ _) = name
+frameKey (MkFrame key _ _ _ _ _ _ _) = key
 
 frameRet : Frame v -> (v -> v)
-frameRet (MkFrame _ _ ret _ _ _ _ _ _) = ret
+frameRet (MkFrame _ ret _ _ _ _ _ _) = ret
 
 frameOpH : Frame v -> (v -> (v -> Rest v -> Control v) -> (v -> Control v) -> (Scoped ((v -> Control v) -> Control v) -> v) -> Control v)
-frameOpH (MkFrame _ _ _ opH _ _ _ _ _) = opH
+frameOpH (MkFrame _ _ opH _ _ _ _ _) = opH
 
 frameKOuter : Frame v -> (v -> Control v)
-frameKOuter (MkFrame _ _ _ _ _ kOuter _ _ _) = kOuter
+frameKOuter (MkFrame _ _ _ _ kOuter _ _ _) = kOuter
 
 framePrev : Frame v -> Maybe (Frame v)
-framePrev (MkFrame _ _ _ _ _ _ prev _ _) = prev
+framePrev (MkFrame _ _ _ _ _ prev _ _) = prev
 
 frameCleanDepth : Frame v -> Int
-frameCleanDepth (MkFrame _ _ _ _ _ _ _ d _) = d
+frameCleanDepth (MkFrame _ _ _ _ _ _ d _) = d
 
 frameIdOf : Frame v -> Int
-frameIdOf (MkFrame _ _ _ _ _ _ _ _ i) = i
+frameIdOf (MkFrame _ _ _ _ _ _ _ i) = i
 
 ctxPrompt : Ctx v -> Frame v
 ctxPrompt (MkCtx prompt _ _ _) = prompt
@@ -394,8 +365,7 @@ inChain fuel f chain =
 
 -- | 把 frame 重新装到链头（resume 时帧已被弹掉的情形）。
 reinstall : Frame v -> Maybe (Frame v) -> Frame v
-reinstall (MkFrame key name ret opH comp kOuter _ d i) chain =
-  MkFrame key name ret opH comp kOuter chain d i
+reinstall (MkFrame key ret opH comp kOuter _ d i) chain = MkFrame key ret opH comp kOuter chain d i
 
 reinstallIfMissing : Int -> Frame v -> Maybe (Frame v) -> Maybe (Frame v)
 reinstallIfMissing fuel f chain = if inChain fuel f chain then chain else Just (reinstall f chain)
@@ -413,14 +383,14 @@ maskPush i ids = i :: ids
 maskPop : Int -> List Int -> List Int
 maskPop i ids = filter (\x => not (x == i)) ids
 
-findFrame : Int -> Int -> Int -> List Int -> Maybe (Frame v) -> Maybe (Frame v)
-findFrame fuel key name masked chain =
+findFrame : Int -> Int -> List Int -> Maybe (Frame v) -> Maybe (Frame v)
+findFrame fuel key masked chain =
   if fuel <= 0 then
     Nothing
   else
     case chain of
       Nothing => Nothing
-      Just f => if frameKey f == key && frameName f == name && not (idMemo (frameIdOf f) masked) then Just f else findFrame (fuel - 1) key name masked (framePrev f)
+      Just f => if frameKey f == key && not (idMemo (frameIdOf f) masked) then Just f else findFrame (fuel - 1) key masked (framePrev f)
 
 -- | handler clause 里的 `handleScoped`：在**当前帧**上跑嵌套机器，返回该计算的答案值。
 -- 嵌套循环沿用当前 used/next，但 ctx 从空开始（与 wat 的 `$rt_mRun` 一致）。
@@ -429,12 +399,11 @@ findFrame fuel key name masked chain =
 machineScoped : Int -> MSt ObjTy -> Frame ObjTy -> Scoped ((ObjTy -> Control ObjTy) -> Control ObjTy) -> ObjTy
 machineScoped fuel st f (MkScoped th) =
   let
-    -- 作用域子计算在**当前**链下运行：`f` 只提供同一层 handler 的 key/name/ret/opH。
+    -- 作用域子计算在**当前**链下运行：`f` 只提供同一层 handler 的 key/ret/opH。
     -- 不能用 `framePrev f`——续延重装后帧的 prev 是创建时的快照，可能比当前链短。
     frame =
       MkFrame
         (frameKey f)
-        (frameName f)
         (frameRet f)
         (frameOpH f)
         (\_ => th 0)
@@ -461,10 +430,10 @@ runGo fuel st c =
       MkApply _ _ =>
         case step fuel st c of
           (st1, c1) => runGo (fuel - 1) st1 c1
-      MkPerform _ _ _ _ =>
+      MkPerform _ _ _ =>
         case step fuel st c of
           (st1, c1) => runGo (fuel - 1) st1 c1
-      MkHandle _ _ _ _ _ _ =>
+      MkHandle _ _ _ _ _ =>
         case step fuel st c of
           (st1, c1) => runGo (fuel - 1) st1 c1
       MkSelf _ _ =>
@@ -551,8 +520,8 @@ step fuel st (MkResume frame k slot epoch v rest) =
             st.msCleanDepth
             (maskPop (frameIdOf frame) st.msMasked),
           k v)
-step fuel st (MkPerform key name op k) =
-  case findFrame (fuel - 1) key name st.msMasked st.msFrames of
+step fuel st (MkPerform key op k) =
+  case findFrame (fuel - 1) key st.msMasked st.msFrames of
     Nothing => prim_fail "unhandled effect"
     Just frame =>
       let
@@ -592,16 +561,7 @@ step fuel st (MkSelf th k) =
     Just f =>
       let
         frame =
-          MkFrame
-            (frameKey f)
-            (frameName f)
-            (frameRet f)
-            (frameOpH f)
-            th
-            k
-            st.msFrames
-            st.msCleanDepth
-            st.msNext
+          MkFrame (frameKey f) (frameRet f) (frameOpH f) th k st.msFrames st.msCleanDepth st.msNext
       in (MSt
           (Just frame)
           st.msCtx
@@ -613,9 +573,9 @@ step fuel st (MkSelf th k) =
           st.msCleanDepth
           (maskPop (frameIdOf f) st.msMasked),
         (th (toObj 0)) (\x => MkReturn frame x))
-step fuel st (MkHandle key name ret opH comp kOuter) =
+step fuel st (MkHandle key ret opH comp kOuter) =
   let
-    frame = MkFrame key name ret opH comp kOuter st.msFrames st.msCleanDepth st.msNext
+    frame = MkFrame key ret opH comp kOuter st.msFrames st.msCleanDepth st.msNext
   in (MSt
       (Just frame)
       st.msCtx
@@ -664,7 +624,7 @@ removeFrame fuel f chain =
           framePrev g
         else
           case g of
-            MkFrame key name ret opH comp kOuter _ d i => Just (MkFrame key name ret opH comp kOuter (removeFrame (fuel - 1) f (framePrev g)) d i)
+            MkFrame key ret opH comp kOuter _ d i => Just (MkFrame key ret opH comp kOuter (removeFrame (fuel - 1) f (framePrev g)) d i)
 
 finish : Int -> MSt ObjTy -> Frame ObjTy -> ObjTy -> (MSt ObjTy, Control ObjTy)
 finish fuel st frame r =

@@ -19,7 +19,7 @@ prog = do
 runAudit : {a : Type} -> Eff [ConsoleOp] a -> a
 runAudit comp =
   runPure
-    (handleCore (EffLabel ConsoleOp) "Base.Effect.Console.ConsoleOp" defaultInstance (\x => x) mockOpH comp)
+    (handleCore (EffLabel ConsoleOp) "Base.Effect.Console.ConsoleOp" (\x => x) mockOpH comp)
 
 main : Nat
 main = runAudit prog

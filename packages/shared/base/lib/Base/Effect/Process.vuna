@@ -57,55 +57,53 @@ export data ProcessOp(..) : Type -> Type where
 
 -- | 通过命名实例取进程参数（`@vuna@prim_eff_getArgs`，**不含** `argv[0]`）。
 export selfArgs : HasEff ProcessOp r => Eff r (List String)
-selfArgs = sendCore (EffLabel ProcessOp) "process" defaultInstance SelfArgs
+selfArgs = sendCore (EffLabel ProcessOp) "process" SelfArgs
 
 -- | 通过命名实例以状态码 `c` 退出；真实 handler 下不返回。
 export selfExit : HasEff ProcessOp r => Int -> Eff r Int
-selfExit c = sendCore (EffLabel ProcessOp) "process" defaultInstance (SelfExit c)
+selfExit c = sendCore (EffLabel ProcessOp) "process" (SelfExit c)
 
 -- | 通过命名实例在目录 `dir` 下运行命令 `args`，返回退出码；执行后恢复原 cwd。
 export childRunIn : HasEff ProcessOp r => String -> List String -> Eff r Int
 childRunIn dir args =
   do
-    sendCore (EffLabel ProcessOp) "process" defaultInstance (ChildRunIn dir args)
+    sendCore (EffLabel ProcessOp) "process" (ChildRunIn dir args)
 
 -- | 通过命名实例异步启动命令 `args`，返回句柄；用 `childWait` 等退出码（并行 jobs 用）。
 export childSpawn : HasEff ProcessOp r => List String -> Eff r Int
 childSpawn args =
   do
-    sendCore (EffLabel ProcessOp) "process" defaultInstance (ChildSpawn args)
+    sendCore (EffLabel ProcessOp) "process" (ChildSpawn args)
 
 -- | 通过命名实例等待 `childSpawn` 返回的句柄，返回退出码。
 export childWait : HasEff ProcessOp r => Int -> Eff r Int
-childWait h = sendCore (EffLabel ProcessOp) "process" defaultInstance (ChildWait h)
+childWait h = sendCore (EffLabel ProcessOp) "process" (ChildWait h)
 
 -- | 以管道启动子进程（`args[0]` 是可执行文件，按 `PATH` 查找），返回会话句柄。
 export childSpawnPiped : HasEff ProcessOp r => List String -> Eff r Int
-childSpawnPiped args =
-  sendCore (EffLabel ProcessOp) "process" defaultInstance (ChildSpawnPiped args)
+childSpawnPiped args = sendCore (EffLabel ProcessOp) "process" (ChildSpawnPiped args)
 
 -- | 以 pty 启动子进程（`cols` 列、`rows` 行），返回会话句柄。
 export childSpawnPty : HasEff ProcessOp r => Int -> Int -> List String -> Eff r Int
 childSpawnPty cols rows args =
-  sendCore (EffLabel ProcessOp) "process" defaultInstance (ChildSpawnPty cols rows args)
+  sendCore (EffLabel ProcessOp) "process" (ChildSpawnPty cols rows args)
 
 -- | 向会话写全部字节，返回写入的字节数。
 export childWrite : HasEff ProcessOp r => Int -> String -> Eff r Int
-childWrite h s = sendCore (EffLabel ProcessOp) "process" defaultInstance (ChildWrite h s)
+childWrite h s = sendCore (EffLabel ProcessOp) "process" (ChildWrite h s)
 
 -- | 从会话最多读 `n` 字节；`timeoutMicros` 为负表示无限等待，`0` 表示只轮询。
 export childRead : HasEff ProcessOp r => Int -> Nat -> Int -> Eff r ChildReadResult
 childRead h maxBytes timeoutMicros =
-  sendCore (EffLabel ProcessOp) "process" defaultInstance (ChildRead h maxBytes timeoutMicros)
+  sendCore (EffLabel ProcessOp) "process" (ChildRead h maxBytes timeoutMicros)
 
 -- | 关闭会话的父进程端 fd。
 export childClose : HasEff ProcessOp r => Int -> Eff r Int
-childClose h = sendCore (EffLabel ProcessOp) "process" defaultInstance (ChildClose h)
+childClose h = sendCore (EffLabel ProcessOp) "process" (ChildClose h)
 
 -- | 设置 pty 窗口尺寸（`cols` 列、`rows` 行）。
 export childResize : HasEff ProcessOp r => Int -> Int -> Int -> Eff r Int
-childResize h cols rows =
-  sendCore (EffLabel ProcessOp) "process" defaultInstance (ChildResize h cols rows)
+childResize h cols rows = sendCore (EffLabel ProcessOp) "process" (ChildResize h cols rows)
 
 -- | 宿主进程操作失败的种类：命令没能**启动**（不是子进程退出码）。
 export data ProcessError(..) : Type where
@@ -125,7 +123,7 @@ export data ProcessErrorOp(..) : Type -> Type where
 
 -- | 抛出一个进程启动失败（由真实 handler 使用）。
 export processFail : HasEff ProcessErrorOp r => ProcessError -> Eff r a
-processFail e = sendCore (EffLabel ProcessErrorOp) "process-error" defaultInstance (ProcessFail e)
+processFail e = sendCore (EffLabel ProcessErrorOp) "process-error" (ProcessFail e)
 
 -- | 宿主状态码 → 失败种类（0 = 成功；码表见 `@vuna@prim_eff_hostStatus`）。
 export processErrorOfCode : String -> Int -> ProcessError
@@ -143,7 +141,7 @@ processErrorText (ProcessHostIo p) = "process: ${p}: host I/O error"
 
 -- | 一阶 handler：`ret` / `opH` 由调用方给出，结果行删除 `ProcessOp`。
 export handleProcess : {a : Type} -> {b : Type} -> {r : Row} -> {w : Member (EffLabel ProcessOp) r} -> (a -> b) -> ((i : Type) -> (o : ProcessOp i) -> (Base.Effect.Core.resIdx i o -> b) -> b) -> Eff r a -> Eff (rowRem (EffLabel ProcessOp) r) b
-handleProcess ret opH comp = handleCore (EffLabel ProcessOp) "process" defaultInstance ret opH comp
+handleProcess ret opH comp = handleCore (EffLabel ProcessOp) "process" ret opH comp
 
 -- | 内部：以 `onExit` 决定 `SelfExit c` 语义的宿主操作解释——真实路径传 `exit`（进程结束、不返回），观察路径传 `pure`（退出码交给续延）。answer 行是宿主行。
 processOpHIOWith : {a : Type} -> (i : Type) -> (o : ProcessOp i) -> (Base.Effect.Core.resIdx i o -> Eff [HostOp] a) -> Eff [HostOp] a
@@ -209,7 +207,7 @@ processOpHIOWith i op k =
 -- | 宿主 handler：由调用方传入 `onExit`，结果行删除 `ProcessOp`，answer 是宿主行动作。
 export handleProcessHostWith : {a : Type} -> {r : Row} -> Eff (EffLabel ProcessOp :: r) a -> Eff r (Eff [HostOp] a)
 handleProcessHostWith comp =
-  handleCoreAt (EffLabel ProcessOp) "process" defaultInstance (\a => pure a) processOpHIOWith comp
+  handleCoreAt (EffLabel ProcessOp) "process" (\a => pure a) processOpHIOWith comp
 
 -- ---------------------------------------------------------------
 -- 带行 handler（entry 自动预装用；不导出）
@@ -283,13 +281,7 @@ processOpHIOWithHost i op k =
 -- | 带行的宿主 handler（`onExit` 由调用方给出）：删掉 `ProcessOp`，answer 是 `Eff [ProcessErrorOp]`（不导出）。
 handleProcessHostWithHost : {a : Type} -> {r : Row} -> Eff (EffLabel ProcessOp :: r) a -> Eff r (Eff [ProcessErrorOp] a)
 handleProcessHostWithHost comp =
-  handleCoreAt
-    (EffLabel ProcessOp)
-    "process"
-    defaultInstance
-    (\a => pure a)
-    processOpHIOWithHost
-    comp
+  handleCoreAt (EffLabel ProcessOp) "process" (\a => pure a) processOpHIOWithHost comp
 
 -- | entry 自动预装用（泛化 r）：真实退出路径 `SelfExit` 走 `@vuna@prim_eff_exit_process_host`，失败收口行 `ProcessErrorOp` 接到行尾。
 runProcessHost : {r : Row} -> {a : Type} -> Eff (EffLabel ProcessOp :: r) a -> Eff (rowAppend r [ProcessErrorOp]) a
@@ -308,13 +300,7 @@ processErrorOpHR i op _ =
 -- | 把进程启动失败折叠成 `Result`：`Ok a` / `Err` 携带渲染后的文本；结果行删除 `ProcessErrorOp`。
 export runProcessError : {a : Type} -> {r : Row} -> Eff (EffLabel ProcessErrorOp :: r) a -> Eff r (Result a)
 runProcessError comp =
-  handleCoreAt
-    (EffLabel ProcessErrorOp)
-    "process-error"
-    defaultInstance
-    processErrorRet
-    processErrorOpHR
-    comp
+  handleCoreAt (EffLabel ProcessErrorOp) "process-error" processErrorRet processErrorOpHR comp
 
 -- | worker / 子计算用：安装默认实例的真实 handler（`SelfExit` 走真实退出），启动失败收成 `Result`。
 -- | worker / 子计算用：删掉 `ProcessOp`，启动失败收成 `Err`（结果行不变）。
