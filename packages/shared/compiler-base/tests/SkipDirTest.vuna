@@ -35,6 +35,12 @@ case_skip_dir_tools_role =
   check
     (expectTrue "tools-role" (skipDirIn SRGenerated ".vscode" && skipDirIn SRGenerated "corpus") "")
 
+-- | @name skip-dir/case-tmp
+export case_skip_dir_case_tmp : Test.Case.TestFn
+case_skip_dir_case_tmp =
+  check
+    (expectTrue "case-tmp" (skipDirIn SRGenerated ".case-tmp" && skipDirIn SRPackage ".case-tmp" && not (skipDirIn SRClean ".case-tmp")) "")
+
 -- | @name skip-dir/index-role
 export case_skip_dir_index_role : Test.Case.TestFn
 case_skip_dir_index_role =
