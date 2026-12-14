@@ -1,6 +1,15 @@
 -- 负例：线性续延 resume 两次 → 用量检查拒绝。
 import Base.Effect.Core as Eff
-import Base.Effect.Reader as EffReader
+
+data ReaderOp : Type -> Type -> Type where
+  Ask : {s : Type} -> ReaderOp s s
+
+ask : (s : Type) -> {r : Row} -> {w : Member (EffLabel (ReaderOp s)) r} -> Eff r s
+ask s = sendCore (EffLabel (ReaderOp s)) "reader" Ask
+
+handleReaderLin : {a : Type} -> {b : Type} -> {r : Row} -> (s : Type) -> (a -> b) -> ((i : Type) -> (o : ReaderOp s i) -> (1 k : LinFun i b) -> b) -> Eff r a -> Eff (rowRem (EffLabel (ReaderOp s)) r) b
+handleReaderLin s ret opH comp = handleCoreLin (EffLabel (ReaderOp s)) "reader" ret opH comp
+
 
 prog : Eff [ReaderOp Int] Int
 prog = ask Int

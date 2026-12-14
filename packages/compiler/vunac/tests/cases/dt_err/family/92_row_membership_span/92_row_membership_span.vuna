@@ -1,7 +1,14 @@
 -- 位置夹具：行成员缺失诊断必须带位置（`tcErr1`），且片段不依赖仓库绝对路径。
 -- 期望出现 `:5:1: [TC_NoInstanceFound] no instance found for row membership`。
 import Base.Effect.Core as Eff
-import Base.Effect.State as EffState
+
+data StateOp : Type -> Type -> Type where
+  Get : {s : Type} -> StateOp s s
+  Put : {s : Type} -> s -> StateOp s Int
+
+get : (s : Type) -> {r : Row} -> {w : Member (EffLabel (StateOp s)) r} -> Eff r s
+get s = sendCore (EffLabel (StateOp s)) "state" Get
+
 
 bad : Eff [StateOp Int] Int
 bad = get Int

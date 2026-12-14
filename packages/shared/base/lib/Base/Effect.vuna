@@ -8,8 +8,6 @@ module Base.Effect where
 export module Base.Effect.Core as Core
 export module Base.Effect.Host as Host
 export module Base.Effect.CoreApi as CoreApi
-export module Base.Effect.State as State
-export module Base.Effect.Reader as Reader
 export module Base.Effect.Error as Error
 export module Base.Effect.ScopedError as ScopedError
 export module Base.Effect.MutOp as MutOp

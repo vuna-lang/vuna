@@ -2,7 +2,20 @@ import Base
 -- 库 handler 的 answer 是函数（`handleState`：`b = s -> Pair a s`）：`ret` 与 `opH`
 -- 各多出一个「等待 state」的参数，resume 发生在 `MkHandle` 返回之后。三端共享期望。
 import Base.Effect.Core as Eff
-import Base.Effect.State as EffState
+
+data StateOp : Type -> Type -> Type where
+  Get : {s : Type} -> StateOp s s
+  Put : {s : Type} -> s -> StateOp s Int
+
+get : (s : Type) -> {r : Row} -> {w : Member (EffLabel (StateOp s)) r} -> Eff r s
+get s = sendCore (EffLabel (StateOp s)) "state" Get
+
+put : (s : Type) -> s -> {r : Row} -> {w : Member (EffLabel (StateOp s)) r} -> Eff r Int
+put s x = sendCore (EffLabel (StateOp s)) "state" (Put x)
+
+handleState : {a : Type} -> {b : Type} -> {r : Row} -> (s : Type) -> (a -> b) -> ((i : Type) -> (o : StateOp s i) -> (Base.Effect.Core.resIdx i o -> b) -> b) -> Eff r a -> Eff (rowRem (EffLabel (StateOp s)) r) b
+handleState s ret opH comp = handleCore (EffLabel (StateOp s)) "state" ret opH comp
+
 
 prog : Eff [StateOp Int] Int
 prog = do

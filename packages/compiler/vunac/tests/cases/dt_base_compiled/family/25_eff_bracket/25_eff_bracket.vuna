@@ -2,8 +2,18 @@ import Base
 -- bracket 基础；use 抛 Exn 时 release 仍执行（经 State 观察）。
 import Base.Effect.Core as Eff
 import Base.Effect.ScopedError as EffExn
-import Base.Effect.State as EffState
 import Base.Data.Result as Result
+
+data StateOp : Type -> Type -> Type where
+  Get : {s : Type} -> StateOp s s
+  Put : {s : Type} -> s -> StateOp s Int
+
+put : (s : Type) -> s -> {r : Row} -> {w : Member (EffLabel (StateOp s)) r} -> Eff r Int
+put s x = sendCore (EffLabel (StateOp s)) "state" (Put x)
+
+handleState : {a : Type} -> {b : Type} -> {r : Row} -> (s : Type) -> (a -> b) -> ((i : Type) -> (o : StateOp s i) -> (Base.Effect.Core.resIdx i o -> b) -> b) -> Eff r a -> Eff (rowRem (EffLabel (StateOp s)) r) b
+handleState s ret opH comp = handleCore (EffLabel (StateOp s)) "state" ret opH comp
+
 
 prog : Eff [ExnOp, StateOp Int] Int
 prog = bracketExn (pure 0) (\_ => put Int 99) (\_ => do

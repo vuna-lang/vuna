@@ -1,6 +1,13 @@
 -- send 的效应不在行里 → 编译期报 row membership（而不是运行时未处理效应）。
 import Base.Effect.Core as Eff
-import Base.Effect.State as EffState
+
+data StateOp : Type -> Type -> Type where
+  Get : {s : Type} -> StateOp s s
+  Put : {s : Type} -> s -> StateOp s Int
+
+get : (s : Type) -> {r : Row} -> {w : Member (EffLabel (StateOp s)) r} -> Eff r s
+get s = sendCore (EffLabel (StateOp s)) "state" Get
+
 
 bad : Eff [StateOp Int] Int
 bad = get Int
