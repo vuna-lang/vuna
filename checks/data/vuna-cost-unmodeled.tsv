@@ -44,13 +44,11 @@ ProcessError	Base.Effect.Process	error-payload
 ProcessErrorOp	Base.Effect.Process	effect-op
 ProcessOp	Base.Effect.Process	effect-op
 Reader	Base.Effect.Pure.Reader	effect-internal
-ReaderOp	Base.Effect.Reader	effect-op
 Rest	Base.Effect.Core	effect-internal
 Result	Base.Data.Result	default-struct
 Scope	Base.Container.Scope	effect-internal
 Scoped	Base.Effect.Core	effect-internal
 State	Base.Effect.Pure.State	effect-internal
-StateOp	Base.Effect.State	effect-op
 StdinOp	Base.Effect.Stdin	effect-op
 Stream	Base.Data.Stream	opaque
 StreamStep	Base.Data.Stream	opaque
