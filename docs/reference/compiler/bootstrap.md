@@ -54,9 +54,10 @@ scripts/release/pin-bootstrap.sh 0.1.0-alpha.1
 - 锚点落后不影响构建：硬要求只有一条——**锚点能编译当前源码**。新语法 / 新 API 只有在含它的
   版本发布、锚点前进之后才能用；在那之前写成 `-- BOOTSTRAP-TODO(<version>): …` 或用
   `TODO.md` 条目排期（见 [release.md](../process/release.md) §5）。
-- 产品 bundle 与库包都用同一个锚点构建，保证「编译器 / 插件 / 库包 store」三处的
-  `cache-tag`、`build-id` 同源；因此 bundle 里的编译器是锚点那一版，本版新编译器随自举产物
-  `vunac-<version>-x86_64-linux.tar.zst` 发布。
+- 开发 / CI 的构建都用同一个锚点（`bootstrap.lock`），保证「编译器 / 插件 / 库包 store」三处
+  的 `cache-tag`、`build-id` 同源。发布时 `release.yml` 先用这一版源码跑链、打包出
+  `vunac-<version>-x86_64-linux.tar.zst`，再用它（`VUNA_BOOTSTRAP_LOCAL`）重建产品 bundle，
+  所以 bundle 里的编译器就是这个 tag 的编译器；只有发布产物内部的构建顺序不同，源码不变。
 
 ## 发布自举链
 

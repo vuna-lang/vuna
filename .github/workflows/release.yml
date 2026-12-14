@@ -73,23 +73,22 @@ jobs:
           done
           nix run .#vuna-release -- check --release "$version" "$@"
 
-      - name: 构建（release 口径）
+      - name: 读构建版本
         id: build
         if: steps.v.outputs.tagged == 'false'
         env:
           VUNA_BUILD_KIND: release
         run: |
           version='${{ steps.v.outputs.version }}'
-          nix build --impure --max-jobs 4 --cores 1 .#vuna --out-link result
-          got=$(cat result/build-version)
+          out=$(nix build --impure --no-link --print-out-paths .#vuna-build-version | tail -n 1)
+          got=$(cat "$out")
           case "$got" in
             "$version"+h*) ;;
             *) echo "build-version 与 workspace 版本不一致：$got" >&2; exit 1 ;;
           esac
           echo "buildVersion=$got" >> "$GITHUB_OUTPUT"
-          tar --zstd -cf "vuna-$version-x86_64-linux.tar.zst" -C result .
 
-      # 自举链只产出发布信任锚点：stage 3 编译器 + 它的 .s 审计文件集。
+      # 自举链产出这一版的信任锚点：stage 3 编译器 + 它的 .s 审计文件集。
       # stage 0 是 `bootstrap.lock` 指向的上一版发布产物（`VUNA_BOOTSTRAP`，由
       # `.#check-compiler` shell 注入），链路与校验见 `scripts/release/bootstrap.sh`。
       - name: 自举链（stage0 → stage3）
@@ -103,7 +102,7 @@ jobs:
             VUNA_BUILD_VERSION="$BOOTSTRAP_VERSION" \
             sh scripts/release/bootstrap.sh "$BOOTSTRAP_OUT"
 
-      - name: 打包
+      - name: 打包自举产物
         if: steps.v.outputs.tagged == 'false'
         env:
           BUILD_VERSION: ${{ steps.build.outputs.buildVersion }}
@@ -116,6 +115,29 @@ jobs:
           tar --zstd -cf "vunac-$version-x86_64-linux.tar.zst" -C bootstrap/compiler .
           tar --zstd -cf "vunac-$version-x86_64-linux.s.tar.zst" -C bootstrap/audit s
           cp bootstrap/compiler/meta.json "vunac-$version-x86_64-linux.meta.json"
+
+      # 产品 bundle 用**这一版自己的** stage3 作为锚点重建：bundle 里的编译器、插件与库包
+      # store 同源，且不再比 tag 晚一版。`VUNA_BOOTSTRAP_LOCAL` 只在这里用（`nix --impure`）。
+      - name: 构建 bundle（用本版 stage3 作锚点）
+        if: steps.v.outputs.tagged == 'false'
+        env:
+          VUNA_BUILD_KIND: release
+          VUNA_BOOTSTRAP_LOCAL: ${{ github.workspace }}/vunac-${{ steps.v.outputs.version }}-x86_64-linux.tar.zst
+          BUILD_VERSION: ${{ steps.build.outputs.buildVersion }}
+        run: |
+          version='${{ steps.v.outputs.version }}'
+          nix build --impure --max-jobs 4 --cores 1 .#vuna --out-link result
+          got=$(cat result/build-version)
+          if [ "$got" != "$BUILD_VERSION" ]; then
+            echo "bundle 的 build-version 与自举链不一致：$got != $BUILD_VERSION" >&2
+            exit 1
+          fi
+          tar --zstd -cf "vuna-$version-x86_64-linux.tar.zst" -C result .
+
+      - name: 校验和
+        if: steps.v.outputs.tagged == 'false'
+        run: |
+          version='${{ steps.v.outputs.version }}'
           sha256sum \
             "vuna-$version-x86_64-linux.tar.zst" \
             "vunac-$version-x86_64-linux.tar.zst" \
