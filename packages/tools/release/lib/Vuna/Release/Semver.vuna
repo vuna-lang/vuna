@@ -75,9 +75,11 @@ splitPre s =
 coreMajor : CoreParts -> Int
 coreMajor (MkCoreParts major _ _) = major
 
+-- | 内部：core 的次版本段。
 coreMinor : CoreParts -> Int
 coreMinor (MkCoreParts _ minor _) = minor
 
+-- | 内部：core 的修订段。
 corePatch : CoreParts -> Int
 corePatch (MkCoreParts _ _ patch) = patch
 

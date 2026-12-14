@@ -90,12 +90,15 @@ parseChangelog text =
 scanSection : Scan -> Maybe Section
 scanSection (MkScan section _ _ _) = section
 
+-- | 内部：上一个版本标题。
 scanPrev : Scan -> Maybe Semver.Version
 scanPrev (MkScan _ prev _ _) = prev
 
+-- | 内部：已解析的版本段。
 scanEntries : Scan -> List Entry
 scanEntries (MkScan _ _ entries _) = entries
 
+-- | 内部：结构错误。
 scanErrors : Scan -> List String
 scanErrors (MkScan _ _ _ errors) = errors
 
