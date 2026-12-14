@@ -2,7 +2,7 @@
 name = "vuna-iface-selftest"
 cost = "fast"
 tags = ["kind:static", "side:compiler"]
-weight = 30
+weight = 40
 requires = ["vunac"]
 description = "接口载荷哈希自证"
 

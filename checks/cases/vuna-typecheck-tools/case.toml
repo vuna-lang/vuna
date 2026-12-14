@@ -2,7 +2,7 @@
 name = "vuna-typecheck-tools"
 cost = "fast"
 tags = ["kind:static", "side:tools"]
-weight = 60
+weight = 95
 timeout = 600
 requires = ["vunac"]
 description = "工具侧包闭包自检（根包的闭包覆盖全部工具包）"

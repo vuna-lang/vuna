@@ -2,7 +2,7 @@
 name = "vuna-lint"
 cost = "fast"
 tags = ["kind:static", "always"]
-weight = 30
+weight = 95
 timeout = 300
 requires = ["vuna-lint"]
 description = "workspace lint 零 finding（含 recommended 规则）"
