@@ -9,6 +9,7 @@
 #
 # OUT 下生成：
 #   compiler/bin/vunac   stage 3 二进制（发布产物，`--opt 3`）
+#   compiler/build-id    stage 3 的编译器闭包身份（`Vunac.Loader.CompilerId` 读它；消费方靠它分桶）
 #   compiler/meta.json   版本、opt 级别、stage0 身份与各跳摘要
 #   compiler/stage-hashes.txt  同一份摘要的 `key=value` 形式
 #   audit/s/             stage 3 的 .s 文件集（与二进制同一次 pack 产出，只做审计）
@@ -102,6 +103,12 @@ fi
 mkdir -p "$out/compiler/bin" "$out/audit/s"
 cp "$work/s3/bin/vunac" "$out/compiler/bin/vunac"
 chmod 0755 "$out/compiler/bin/vunac"
+# 编译器身份随产物一起发布：自举锚点被下游直接当 stage 0 用，身份不能退化成路径兜底。
+build_id=""
+if [ -f "$work/s3/build-id" ]; then
+  build_id=$(cat "$work/s3/build-id")
+  cp "$work/s3/build-id" "$out/compiler/build-id"
+fi
 (
   cd "$work/s3"
   find . -type f -name '*.s' -print | while IFS= read -r f; do
@@ -134,6 +141,7 @@ cat >"$out/compiler/meta.json" <<EOF
   "stage1BinarySha256": "$h1",
   "stage2BinarySha256": "$h2",
   "stage3BinarySha256": "$h3",
+  "stage3BuildId": "$build_id",
   "stage2SaSha256": "$m2",
   "stage3SaSha256": "$m3",
   "sFiles": $s_files,
