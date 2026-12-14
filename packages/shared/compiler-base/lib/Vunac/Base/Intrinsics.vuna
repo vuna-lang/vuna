@@ -685,11 +685,6 @@ effUnitTypeName = langItemText LiEffUnitTypeName
 export effMkCtor : String
 effMkCtor = langItemText LiEffMkCtor
 
--- | 运行时路由名：所有实例统一使用 `"default"`；
--- 单点定义在 `Base.Effect.Core.defaultInstance`，此处是编译器侧的镜像常量。
-export effDefaultInstance : String
-effDefaultInstance = "default"
-
 -- | 内建类型层名字：primitive 类型 + 内建类型构造子（禁止重定义 + Loader 放行）。
 export builtinTypeNames : List String
 builtinTypeNames =
@@ -1154,12 +1149,12 @@ baseIntrinsics =
     Intrinsic RtArrayToList (IPi "a" $ IFun (IArray (IVar "a")) $ IList $ IVar "a") OpNone True,
     Intrinsic
       RtEffectPerformId
-      (IPi "a" $ IPi "b" $ IFun IStr $ IFun IStr $ IFun IInt $ IFun IInt $ IFun (IVar "a") $ IVar "b")
+      (IPi "a" $ IPi "b" $ IFun IStr $ IFun IInt $ IFun (IVar "a") $ IVar "b")
       OpNone
       True,
     Intrinsic
       RtEffectHandleId
-      (IPi "u" $ IPi "a" $ IPi "b" $ IPi "ret" $ IPi "h" $ IFun IStr $ IFun IStr $ IFun IInt $ IFun IInt $ IFun (IVar "ret") $ IFun (IVar "h") $ IFun (IFun (IVar "u") (IVar "a")) $ IFun (IVar "u") $ IVar "b")
+      (IPi "u" $ IPi "a" $ IPi "b" $ IPi "ret" $ IPi "h" $ IFun IStr $ IFun IInt $ IFun (IVar "ret") $ IFun (IVar "h") $ IFun (IFun (IVar "u") (IVar "a")) $ IFun (IVar "u") $ IVar "b")
       OpNone
       True,
     Intrinsic RtEffectSelf (IPi "a" $ IPi "b" $ IFun (IFun IInt (IVar "a")) $ IVar "b") OpNone True,
