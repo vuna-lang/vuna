@@ -17,6 +17,7 @@
 | DEC-stack | 不用 stacked PR：phase 串行推进，有硬代码依赖时等前一 phase 合并进 `main` 再从 `origin/main` 切分支，每个 PR 一律 `--base main`；stack 在本仓库的合并队列里按独立 entry 处理，eject 与 retarget 的成本高于收益 | [github.md](reference/process/github.md)「合并队列」、技能 `vuna-phase` |
 | DEC-phase-concurrency | 2 个 dev 槽（通用并发上限）；远端写归 orchestrator | 技能 `vuna-phase` |
 | DEC-phase-remote | 远端写（push / PR / label / arm / enqueue / merge / teardown）只由 orchestrator 执行；phase agent 只改代码、跑验证、commit | 技能 `vuna-phase` |
+| DEC-release-platform | 发布产物只做 `x86_64-linux` 单平台：`vuna-` / `vunac-` 资产名带平台后缀，但不生成多平台矩阵；跨平台需求出现时先定产物命名、构建矩阵与缓存口径，再扩 | [release.md](reference/process/release.md) §7 |
 | DEC-phase-bootstrap | 自举锚点只随发布前进：改动编译器闭包的 phase 不更新锚点，硬要求是锚点仍能编译该 phase 的源码；锚点更新是发布 PR 里的一次 `chore(bootstrap)` 提交（`scripts/release/pin-bootstrap.sh` 改写 `bootstrap.lock`），后续 phase 从新的 `origin/main` 切分支 | [bootstrap.md](reference/compiler/bootstrap.md)「自举锚点」 |
 | DEC-deadslot | native 死槽清零保留：递归 / 带回边函数在指针槽最后一次读后写 0，让已死对象当轮可回收；`self` 产物约 +1.5 MB 文本是接受的代价。不做按槽 kind 的逐帧精确扫（保守根见 D3） | [native.md](reference/backends/native.md) §3 / §5.3 |
 | DEC-nocompact | 不做移动 / 压缩 GC：精确根按槽 kind 过滤只省约 11% 的字。CPS 合成 binder 的 kind 已补（`IrTyBoxed` 区分「确定堆值」与「表示未知」），但剩余未知来自擦除多态（`IrTyVar` / 泛型 `IrTyOpaque`）与依赖符号，不是补 binder 注解能消掉的；移动 GC 还需要对象字段 pointer map 与逐 safepoint 栈图，留待表示层决策 | [native.md](reference/backends/native.md) §3 / §5.3 |

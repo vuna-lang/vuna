@@ -104,6 +104,7 @@ changelog：它们的发布说明由 `git log v<上一个发布>..HEAD` 现生�
 - 两个 workflow 都复用 `_verify.yml`，`release` / `nightly` profile 都是全量计划。
 - 发布 job 只读仓库：正式版以 `CHANGELOG.md` 的段落作发布说明，预览版用上一个发布
   tag 起的 `git log`；发布说明末尾附自举链的 stage 摘要。
+- 产物只提供 `x86_64-linux`（单平台，不做多平台矩阵）；要加平台时同时定命名与校验口径。
 - release 每次上传的资产：
 
   | 资产 | 内容 |
