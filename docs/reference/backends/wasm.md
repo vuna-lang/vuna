@@ -384,7 +384,7 @@ stdin / terminal。浏览器宿主层在 `wasm-host/`；Chromium 实跑由 `.#vu
   静态 `irDefDeps` 里那条 send 引用一起删（body 里仍引用时保留）。留着旧 dep 会让「可达集里
   还有 send / perform」永远为真，直连判据恒假、静默退回整台机器。
 - 改写按 `sendCore` 的应用脊椎匹配（`isSendCoreName` 同时认派发前的 `sendCore` 与派发后的
-  `sendCoreId`）：实参末尾五元组是 (key 字面量, name, keyId, nameId, op)，key 命中即改写。
+  `sendCoreId`）：实参末尾三元组是 (key 字面量, keyId, op)，key 命中即改写。
 - 改写后按**体引用**重算可达集（静态依赖表会漏掉字典实例等隐式引用）；`genStartBody` 的
   初始化列表用同一份集合。
 - 若改写后仍有可达到的 `prim_effectPerformId` / `prim_effectHandleId` / `prim_effectSelf`，

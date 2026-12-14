@@ -1,6 +1,6 @@
 import Base
 -- comp 的行还没有具体化（行多态表达式）时，handle 降级到
--- 行首条目版（`handleWithAt`）：名字取默认实例名 `main`，结果行由期望类型定。
+-- 行首条目版（`handleWithAt`）：结果行由期望类型定。
 import Base.Effect.Core as Eff
 import Base.Effect.Console as EffConsole
 import Base.Data.List as List
@@ -21,7 +21,7 @@ p1 = runPure (handle (pure fortyOne) {
 }
 )
 
--- comp 是内联 do 块：perform 的实例名同样取默认 main，与 handler 配对
+-- comp 是内联 do 块：perform 的 key 与 handler 配对
 p2 : Nat
 p2 = runPure (handle (do
   _ <- perform Print "hi"

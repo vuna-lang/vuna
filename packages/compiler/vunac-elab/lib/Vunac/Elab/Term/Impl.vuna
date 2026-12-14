@@ -827,7 +827,7 @@ performCallExpr globals ec opTy op sp =
 -- 两个降级目标（顺序 = base 侧签名）：
 --   * `handleWithLabel`：由 `{w : Member (EffLabel e) r}` 行解；结果行 `rowRem (EffLabel e) r`
 --     （条目可以在行中任意位置）。
---   * `handleWithAt`：被处理条目在 comp 的行首，名字取默认实例名，结果行就是剩下的行；
+--   * `handleWithAt`：被处理条目在 comp 的行首，结果行就是剩下的行；
 --     只在 check 位置 rowRem 版失败后重试（comp 是行多态表达式时用）。
 -- 两版都按 `<Op> : <params…> -> Type -> Type` 推族参数个数（State/Reader k = 1；
 -- 标签/签名按 k 补洞，结果索引由构造子匹配收窄）。
@@ -3154,7 +3154,7 @@ labelHeadArgs : String -> List Value -> String
 labelHeadArgs head [] = head
 labelHeadArgs head (a :: rest) = labelHeadArgs (head ++ " " ++ showValueAt 6 a) rest
 
--- | 行条目的实例名文本（String 去引号）。
+-- | 行条目的标签文本（String 去引号）。
 bareLabelParts : Ec -> Value -> Maybe Value
 bareLabelParts ec v =
   case forceVal ec v of
@@ -3294,7 +3294,7 @@ tryEffLift ctx globals ec expected actual term =
               else
                 case effRowAndResult (forceVal ec actual) of
                   -- 期望的尾行必须已经具体：尾行是未解元变量时不做 lift——否则 conv 会把它解成
-                  -- 「实际行」，把真正的行不匹配（如 handler 实例名 `Fs "mock"` vs 程序 `Fs
+                  -- 「实际行」，把真正的行不匹配（如 handler 族与程序族不同
                   -- "real"`）伪装成合法 lift，错误被推迟到入口才暴露（dt_err/78 回归）。
                   Nothing => Nothing
                   Just actualP =>
