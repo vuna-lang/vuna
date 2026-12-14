@@ -421,13 +421,23 @@ triviaCommentsGo (tr :: rest) nl acc =
 blankComment : Trivia -> Comment
 blankComment tr = Comment CLine (strPack [0]) tr.triviaSpan
 
--- | 换行数。
+-- | 换行数（逐字节扫一遍，不展开 `List Int` 中间链；每份 token 前置 trivia 都会走这里）。
 countNewlines : String -> Int
-countNewlines s = countNewlinesChars (strUnpack s)
+countNewlines s =
+  let
+    n = strLength s
+  in countNewlinesGo s 0 0 n (n + 1)
 
-countNewlinesChars : List Int -> Int
-countNewlinesChars [] = 0
-countNewlinesChars (c :: rest) = (if c == 10 then 1 else 0) + countNewlinesChars rest
+countNewlinesGo : String -> Int -> Int -> Int -> Int -> Int
+countNewlinesGo s i acc n fuel =
+  if fuel <= 0 then
+    acc
+  else if i >= n then
+    acc
+  else if strAt s i == 10 then
+    countNewlinesGo s (i + 1) (acc + 1) n (fuel - 1)
+  else
+    countNewlinesGo s (i + 1) acc n (fuel - 1)
 
 -- | 从 CST trivia 建注释计划：先按锚点分配（行尾优先、否则下一条目），再返回附件表与
 -- 文件末尾注释。
