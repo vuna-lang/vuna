@@ -63,9 +63,15 @@ jobs:
       - name: 发布门禁
         if: steps.v.outputs.tagged == 'false'
         run: |
+          version='${{ steps.v.outputs.version }}'
+          # 本版还没发布（`读版本` 已确认 Release 不存在）。失败重跑可能留下同名的 tag——
+          # 那是未完成的发布，不参与「已发布版本」序列。
           set --
-          for tag in $(git tag -l 'v[0-9]*'); do set -- "$@" --tag "$tag"; done
-          nix run .#vuna-release -- check --release "${{ steps.v.outputs.version }}" "$@"
+          for tag in $(git tag -l 'v[0-9]*'); do
+            [ "$tag" = "v$version" ] && continue
+            set -- "$@" --tag "$tag"
+          done
+          nix run .#vuna-release -- check --release "$version" "$@"
 
       - name: 构建（release 口径）
         id: build
