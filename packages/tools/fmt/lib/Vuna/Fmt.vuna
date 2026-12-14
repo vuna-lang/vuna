@@ -33,18 +33,22 @@ import Vuna.Fmt.Util
 import Base.Data.String as String
 import Obs as Obs
 
--- | 格式化一段源码：解析（一次词法同时给出注释与 trivia token）、重写模块头，最后组装
+-- | 格式化一段源码：解析（一次词法同时给出 AST、注释与条目锚点）、重写模块头，最后组装
 -- 成一份 `Doc` 渲染。任何一步失败都是 `Err`，调用方据此拒绝写盘。
 --
 -- 四段跨度（`fmt.parse` / `fmt.ctx` / `fmt.doc` / `fmt.render`，分类 `vuna.phase`）
 -- 只在 `VUNA_OBS` 打开时记事件，关闭时每次调用只付一次级别判断。
 export formatSourceWith : String -> Check String
 formatSourceWith source =
-  case Obs.obsSpan "fmt.parse" "vuna.phase" (\_ => parseSourceDetailed "<fmt>" source) of
+  case Obs.obsSpan "fmt.parse" "vuna.phase" (\_ => parseSurfaceSource isAnchorKind "<fmt>" source) of
     ErrC e => ErrC e
-    OkC (ParsedSource (SourceFile hdr imports fx macros decls exports reexports opacity) comments rawToks cst toks) =>
+    OkC (SurfaceSource (SourceFile hdr imports fx macros decls exports reexports opacity) comments rawToks anchors surface) =>
       let
-        plan = Obs.obsSpan "fmt.ctx" "vuna.phase" (\_ => fmtPlanOf cst toks)
+        plan =
+          Obs.obsSpan
+            "fmt.ctx"
+            "vuna.phase"
+            (\_ => fmtPlanOf source surface rawToks anchors comments)
         ctx = firstOf plan
         eofComments = secondOf plan
         hdr2 =
@@ -74,10 +78,10 @@ formatSourceWith source =
           rendered = Obs.obsSpan "fmt.render" "vuna.phase" (\_ => render maxWidth doc)
         in OkC (if endsWith "\n" rendered then rendered else rendered ++ "\n")
 
--- | 内部：注释上下文（CST 事实索引 → 锚点 → 归属）；两步前置各自一个子跨度。
-fmtPlanOf : CstNode -> List CstToken -> (FmtCtx, List Comment)
-fmtPlanOf cst toks =
+-- | 内部：注释上下文（表面事实 → 锚点 → 空行与归属）；两步前置各自一个子跨度。
+fmtPlanOf : String -> SurfaceIndex -> List PTok -> List (Int, Span) -> List Comment -> (FmtCtx, List Comment)
+fmtPlanOf source surface toks anchors comments =
   let
-    index = Obs.obsSpan "ctx.index" "vuna.phase" (\_ => cstIndexOf cst)
-    anchors = Obs.obsSpan "ctx.anchors" "vuna.phase" (\_ => anchorRefs cst)
-  in fmtCtxOf index anchors toks
+    surface2 = Obs.obsSpan "ctx.index" "vuna.phase" (\_ => surface)
+    refs = Obs.obsSpan "ctx.anchors" "vuna.phase" (\_ => nodeRefsOf anchors)
+  in fmtCtxOf surface2 refs source toks comments
