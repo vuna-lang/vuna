@@ -104,6 +104,7 @@ let
               packages.vuna-target-wasm
               packages.vuna-builtin-artifact
               packages.vuna-native-ir
+              packages.vuna-release
               packages.vunac-native-seed
             ]
             ++ (
@@ -113,7 +114,6 @@ let
                   packages.vuna-cost
                   packages.vuna-lsp
                   packages.vuna-repl
-                  packages.vuna-release
                 ]
               else
                 [ ]
@@ -147,7 +147,7 @@ let
               ${lib.optionalString toolsScope ''export VUNA_COST="${packages.vuna-cost}/bin/vuna-cost"''}
               ${lib.optionalString toolsScope ''export VUNA_LSP="${packages.vuna-lsp}/bin/vuna-lsp"''}
               ${lib.optionalString toolsScope ''export VUNA_REPL="${packages.vuna-repl}/bin/vuna-repl"''}
-              ${lib.optionalString toolsScope ''export VUNA_RELEASE="${packages.vuna-release}/bin/vuna-release"''}
+              export VUNA_RELEASE="${packages.vuna-release}/bin/vuna-release"
               export VUNA_BUILTIN_ARTIFACT="${packages.vuna-builtin-artifact}/bin/vunac"
               export VUNA_EXEC_PATH="${execPath}"
               export VUNA_SEED="${packages.vunac-native-seed}/bin/vunac-seed"
