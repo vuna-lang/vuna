@@ -150,6 +150,10 @@ docSize (DGroup d) = 1 + docSize d
 
 -- | 展平探测：从剩余宽度 `room` 起，当前行放得下这段文档（遇到硬换行即认为放得下，
 -- 因为后续内容在下一行）。`fuel` 只是终止性证据。
+--
+-- 调用点直接用渲染循环的剩余 `fuel` 当上界：它有 `4 * 节点数 + 64` 的起点、每步减一，
+-- 所以任意时刻都大于「剩余节点数 + 64」；而 `fits` 每个节点最多展开一次，步数不超过
+-- 子树节点数。因此不必为每个 `DGroup` 重算 `docSize`（那是按嵌套深度平方的成本）。
 fits : Int -> Int -> List Work -> Bool
 fits fuel room work =
   if fuel <= 0 then
@@ -217,7 +221,7 @@ renderGo fuel width col work acc =
           DConcat a b => renderGo (fuel - 1) width col (Work w.workIndent w.workMode a :: Work w.workIndent w.workMode b :: rest) acc
           DNest n d => renderGo (fuel - 1) width col (Work (w.workIndent + n) w.workMode d :: rest) acc
           DAlign d => renderGo (fuel - 1) width col (Work (effCol col) w.workMode d :: rest) acc
-          DGroup d => if modeIsFlat w.workMode then renderGo (fuel - 1) width col (Work w.workIndent MFlat d :: rest) acc else if fits (docSize d + 64) (width - effCol col) [Work w.workIndent MFlat d] then renderGo (fuel - 1) width col (Work w.workIndent MFlat d :: rest) acc else renderGo (fuel - 1) width col (Work w.workIndent MBreak d :: rest) acc
+          DGroup d => if modeIsFlat w.workMode then renderGo (fuel - 1) width col (Work w.workIndent MFlat d :: rest) acc else if fits fuel (width - effCol col) [Work w.workIndent MFlat d] then renderGo (fuel - 1) width col (Work w.workIndent MFlat d :: rest) acc else renderGo (fuel - 1) width col (Work w.workIndent MBreak d :: rest) acc
 
 -- | 以最大宽度 `width` 渲染文档（`width` 是绝对列数，从第 0 列起算）。
 export render : Int -> Doc -> String
