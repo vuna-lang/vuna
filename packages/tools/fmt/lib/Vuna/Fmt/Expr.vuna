@@ -1338,27 +1338,76 @@ letDoc fuel env at binds body =
       bindsD = if isNilList binds then empty else appendDoc hard $ vsep $ map (bindingDoc (fuel - 1) env at) binds
     in appendDoc (text "let") $ appendDoc (nest 2 bindsD) $ appendDoc hard $ appendDoc (text "in ") $ exprDoc (fuel - 1) env at body
 
--- | 内部：`if ... then ... else ...`；整段能放下时展平成一行。
+-- | 内部：`if ... then ... else ...`；整条 `else if` 链共用一个组，放不下时每节都断行。
 ifDoc : Int -> List FixityDecl -> FmtCtx -> Expr -> Expr -> Expr -> Doc
 ifDoc fuel env at c t el =
   if fuel <= 0 then
     empty
   else
     let
-      blocky = multilineExpr t || multilineExpr el
-      thenBreak = if blocky then hard else bodySep t
-      elseBreak = if blocky then hard else line
-    in group $ appendDoc (text "if ") $ appendDoc (scrutDoc (fuel - 1) env at c) $ appendDoc (text " then") $ appendDoc (nest 2 $ appendDoc thenBreak $ exprDoc (fuel - 1) env at t) $ appendDoc elseBreak $ elsePartDoc blocky (fuel - 1) env at el
+      parts = ifChainParts at el
+      links = (c, t) :: firstOf parts
+      lastEl = secondOf parts
+      brk = if ifChainBlocky links lastEl then hard else line
+    in group $ appendDoc (ifChainDoc brk (fuel - 1) env at links) (ifChainElseDoc brk (fuel - 1) env at lastEl)
 
--- | 内部：`else` 分支；`else if` 紧接在同一行。
-elsePartDoc : Bool -> Int -> List FixityDecl -> FmtCtx -> Expr -> Doc
-elsePartDoc blocky fuel env at el =
+-- | 内部：`else if` 链的收集：链节正序 + 最后的 `else` 体。带源码括号的嵌套 `if`
+-- 不算链节（括号由它自己的渲染打出来），直接作为 `else` 体。
+ifChainParts : FmtCtx -> Expr -> (List (Expr, Expr), Expr)
+ifChainParts at el = ifChainPartsGo at [] el
+
+-- | 内部：链收集的递归步；`acc` 是逆序已收的链节。
+ifChainPartsGo : FmtCtx -> List (Expr, Expr) -> Expr -> (List (Expr, Expr), Expr)
+ifChainPartsGo at acc (el@(EIf c t el2 _)) =
+  if parenDepth at el > 0 then (reverse acc, el) else ifChainPartsGo at ((c, t) :: acc) el2
+ifChainPartsGo _at acc el = (reverse acc, el)
+
+-- | 内部：链上有块结构分支（`case` / `let` / `do`）时整条链硬换行。
+ifChainBlocky : List (Expr, Expr) -> Expr -> Bool
+ifChainBlocky links lastEl = if multilineExpr lastEl then True else ifChainBlockyLinks links
+
+-- | 内部：链上各节的 `then` 体是否有块结构。
+ifChainBlockyLinks : List (Expr, Expr) -> Bool
+ifChainBlockyLinks [] = False
+ifChainBlockyLinks ((_c, t) :: rest) = if multilineExpr t then True else ifChainBlockyLinks rest
+
+-- | 内部：链的各节 `if c then` + 缩进 2 的 then 体；后续链节接 `else if`。
+ifChainDoc : Doc -> Int -> List FixityDecl -> FmtCtx -> List (Expr, Expr) -> Doc
+ifChainDoc brk fuel env at links =
   if fuel <= 0 then
     empty
   else
-    case el of
-      EIf _c _t _el2 _ => appendDoc (text "else ") (exprDoc (fuel - 1) env at el)
-      _ => appendDoc (text "else") $ nest 2 $ appendDoc (if blocky then hard else bodySep el) $ exprDoc (fuel - 1) env at el
+    case links of
+      [] => empty
+      (c, t) :: rest => appendDoc (ifLinkDoc brk fuel env at c t) (ifChainRestDoc brk (fuel - 1) env at rest)
+
+-- | 内部：链上后续链节；`else if` 与外层 `if` 同列。
+ifChainRestDoc : Doc -> Int -> List FixityDecl -> FmtCtx -> List (Expr, Expr) -> Doc
+ifChainRestDoc brk fuel env at links =
+  if fuel <= 0 then
+    empty
+  else
+    case links of
+      [] => empty
+      (c, t) :: rest => appendDoc brk $ appendDoc (text "else ") (appendDoc (ifLinkDoc brk (fuel - 1) env at c t) (ifChainRestDoc brk (fuel - 1) env at rest))
+
+-- | 内部：单个链节 `if c then` + 展开后的 then 体。
+ifLinkDoc : Doc -> Int -> List FixityDecl -> FmtCtx -> Expr -> Expr -> Doc
+ifLinkDoc brk fuel env at c t =
+  if fuel <= 0 then
+    empty
+  else
+    appendDoc (text "if ")
+      $ appendDoc (scrutDoc (fuel - 1) env at c)
+      $ appendDoc (text " then") $ nest 2 (appendDoc brk (exprDoc (fuel - 1) env at t))
+
+-- | 内部：链的收尾 `else` 分支（体缩进 2）。
+ifChainElseDoc : Doc -> Int -> List FixityDecl -> FmtCtx -> Expr -> Doc
+ifChainElseDoc brk fuel env at el =
+  if fuel <= 0 then
+    empty
+  else
+    appendDoc brk $ appendDoc (text "else") $ nest 2 (appendDoc brk (exprDoc (fuel - 1) env at el))
 
 -- | 内部：应用 / 语法糖 / 中缀的分发。
 appDoc : Int -> List FixityDecl -> FmtCtx -> Expr -> Expr -> List Expr -> Doc
