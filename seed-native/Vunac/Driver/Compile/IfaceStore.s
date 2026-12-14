@@ -5,7 +5,7 @@
 .quad 0x7fffffffffffffff
 .Llit_0:
   .quad 11
-  .ascii "elab-unit 1"
+  .ascii "elab-unit 2"
 .Llit_1:
   .quad 1
   .ascii "@"

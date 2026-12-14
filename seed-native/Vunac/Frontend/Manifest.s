@@ -8441,7 +8441,7 @@ vuna_Vunac_x46_Frontend_x46_Manifest_x46_validateRootShape:
   pop rbx
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgPath0
   .L514:
-  mov rax, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_List_a_x36_s9575]
+  mov rax, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_List_a_x36_s9581]
   mov qword ptr [rbp-112], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-120], rax
