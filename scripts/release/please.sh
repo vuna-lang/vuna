@@ -33,6 +33,7 @@ version=$1
 shift
 
 pin=1
+pin_committed=0
 wait_args="--no-wait"
 for arg in "$@"; do
   case "$arg" in
@@ -107,14 +108,21 @@ if [ "$pin" = 1 ]; then
   }
   sed 's/^/  /' "$tmp/pin" >&2
   git add bootstrap.lock
-  git commit -q -m "chore(bootstrap): 锚点指向上一版发布产物"
+  # 锚点已经指向上一版时（连着两个发布 PR）不产生空提交。
+  if git diff --cached --quiet; then
+    say "bootstrap.lock 没变（已指向上一版），跳过 chore(bootstrap) 提交"
+    pin_committed=0
+  else
+    git commit -q -m "chore(bootstrap): 锚点指向上一版发布产物"
+    pin_committed=1
+  fi
 fi
 
 {
   echo "## 发布 $version"
   echo
   echo "由 \`scripts/release/please.sh\` 生成：\`vuna.toml\` 的 workspace 版本 bump 到 \`$version\`"
-  if [ "$pin" = 1 ]; then
+  if [ "$pin" = 1 ] && [ "$pin_committed" = 1 ]; then
     echo "+ \`chore(bootstrap)\`：\`bootstrap.lock\` 指向上一版的发布产物。"
   else
     echo "（\`bootstrap.lock\` 未动）。"
