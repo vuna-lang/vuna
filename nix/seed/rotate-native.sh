@@ -21,9 +21,14 @@ export VUNA_IFACE_WRITE=0
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/vunac-native-seed-rotate.XXXXXX") || exit 1
 new_seed="seed-native.new.$$"
 old_seed="seed-native.old.$$"
+version_rel=packages/shared/compiler-base/lib/Vunac/Base/Version.vuna
+version_bak="$tmp/Version.vuna.orig"
 cleanup() {
   if [ ! -e seed-native ] && [ -e "$old_seed" ]; then
     mv "$old_seed" seed-native
+  fi
+  if [ -f "$version_bak" ]; then
+    cp "$version_bak" "$version_rel"
   fi
   rm -rf "$tmp" "$new_seed" "$old_seed"
 }
@@ -50,6 +55,17 @@ chmod u+w "$core_state_rel"
 cp "$core_state_out/CoreSurface.vuna" "$core_surface_rel"
 chmod u+w "$core_surface_rel"
 
+# 版本模块同样是构建期生成物：`.s` 里会带上版本号，所以 rotation 也要用生成的模块
+# （release 口径，只由源码内容决定，同源码轮换两次得到同一份 .s）。用完恢复工作树的占位。
+cp "$version_rel" "$version_bak"
+version_out=$(VUNA_BUILD_KIND=release VUNA_BUILD_DIRTY=0 nix build --impure --no-link --print-out-paths .#vuna-version-module | tail -n 1)
+[ -f "$version_out/Version.vuna" ] || {
+  echo "seed-native-rotate: 找不到生成的版本模块：${version_out:-<空>}" >&2
+  exit 1
+}
+cp "$version_out/Version.vuna" "$version_rel"
+chmod u+w "$version_rel"
+
 # 两遍生成使用各自全新的包状态目录，避免共享缓存改变路径归一。
 export VUNA_PKG_STATE="$tmp/store-a"
 VUNA_BASE="$PWD/packages/shared/base" "$VUNA" pack --no-compile --target native --out "$tmp/seed" packages/compiler/vunac
@@ -58,9 +74,9 @@ sh nix/seed/tcb-check.sh nix/seed/forbidden.txt "$tmp/seed"
 
 # seed 闭包 = `packages/shared` 与 `packages/compiler` 下的全部包；`packages/tools` 永不进 seed。
 seed_pkgs=$(printf '%s\n' packages/shared/* packages/compiler/*)
-source_files=$(find $seed_pkgs -type f -name '*.vuna' ! -path "$core_state_rel" | wc -l | tr -d ' ')
+source_files=$(find $seed_pkgs -type f -name '*.vuna' ! -path "$core_state_rel" ! -path "$version_rel" | wc -l | tr -d ' ')
 source_digest=$(
-  find $seed_pkgs -type f -name '*.vuna' ! -path "$core_state_rel" -print |
+  find $seed_pkgs -type f -name '*.vuna' ! -path "$core_state_rel" ! -path "$version_rel" -print |
     LC_ALL=C sort |
     while IFS= read -r f; do sha256sum "$f"; done |
     sha256sum | cut -d' ' -f1

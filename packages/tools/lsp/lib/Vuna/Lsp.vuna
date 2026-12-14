@@ -43,6 +43,7 @@ import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Lsp.Spec
 import Vunac.Base.Check
+import Vunac.Base.Version
 import Vuna.Toolkit.Index
 import Vuna.Json
 import Vuna.Json.Server
@@ -76,9 +77,9 @@ import Vunac.Tool.Elab
 lspServerName : String
 lspServerName = "vuna-lsp"
 
--- | `serverInfo` 里的版本号。
+-- | `serverInfo` 里的版本号：与 `vuna --version` 同源。
 lspServerVersion : String
-lspServerVersion = "0.3.0"
+lspServerVersion = vunaVersion
 
 -- | `TextDocumentSyncKind.Full` 的值。
 syncKindFull : Int
