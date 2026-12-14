@@ -28,6 +28,13 @@ out=${1:?usage: bootstrap.sh OUT}
 root=$(CDPATH='' cd -- "$(dirname "$0")/../.." && pwd)
 cd "$root"
 
+# 输出目录固定成绝对路径：审计文件集的复制在子 shell 里 `cd work/s3` 之后仍要用它，
+# 相对路径会把文件写进 `work/s3/<out>`（发布时产物目录空着）。
+case "$out" in
+  /*) ;;
+  *) out="$root/$out" ;;
+esac
+
 kind=${VUNA_BUILD_KIND:-local}
 opt=${VUNA_BOOTSTRAP_OPT:-3}
 version=${VUNA_BUILD_VERSION%%+*}
@@ -116,6 +123,13 @@ fi
     cp "$f" "$out/audit/s/$f"
   done
 )
+
+# 审计文件集必须与 stage3 的 `.s` 集合一一对应（数量断言挡住目录写错位置）。
+audit_files=$(find "$out/audit/s" -type f -name '*.s' | wc -l | tr -d ' ')
+if [ "$audit_files" != "$s_files" ]; then
+  say "审计文件集数量 $audit_files != stage3 的 .s 数量 $s_files"
+  exit 1
+fi
 
 {
   printf 'stage0_binary_sha256=%s\n' "$(sha_of "$VUNA_SEED")"
