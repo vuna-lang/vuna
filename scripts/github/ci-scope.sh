@@ -6,9 +6,11 @@
 #
 # 用法:
 #   scripts/github/ci-scope.sh week [--days N] [--json]
+#   PAR=16 scripts/github/ci-scope.sh week      # 并发取 artifact 的路数（默认 8）
 #
-# 输出（文本）：每个 side 的运行数、跨区占比、中位墙钟、中位排队时间（job 从 run 创建到
-# 开始）。`--json` 输出一行 JSON，便于贴进 issue / 决策记录。
+# 输出（文本）：每个 side 的运行数、跨区占比、中位墙钟（run 开始 → 最晚 job 结束）、
+# 中位排队时间（run 创建 → 最早 job 开始）。`--json` 输出一行 JSON，便于贴进 issue /
+# 决策记录。
 set -euo pipefail
 
 REPO=${REPO:-vuna-lang/vuna}
@@ -54,16 +56,20 @@ trap 'rm -rf "$tmp"' EXIT
 gh api --paginate "repos/$REPO/actions/artifacts?name=ci-scope&per_page=100" \
   --jq '.artifacts[] | [.workflow_run.id, .created_at, .archive_download_url] | @tsv' >"$tmp/artifacts.tsv"
 
-: >"$tmp/runs.jsonl"
-while IFS=$'\t' read -r run created url; do
-  [ -n "${run:-}" ] || continue
-  created_epoch=$(date -d "$created" +%s 2>/dev/null || echo 0)
-  [ "$created_epoch" -ge "$cutoff" ] || continue
-  if ! gh api "$url" >"$tmp/a.zip" 2>/dev/null; then
-    continue
+# 2) 窗口内的每个 artifact 各取一次：artifact → ci-scope.json，run → 时间戳，jobs → 起止。
+#    每个 run 两次 API 调用，串行跑一周窗口要 6 分钟以上，这里按 `PAR` 路并发；
+#    每个 worker 写自己的文件，最后按 run id 拼起来（顺序稳定）。
+PAR=${PAR:-8}
+case "$PAR" in '' | *[!0-9]*) PAR=8 ;; esac
+export REPO tmp
+ci_scope_fetch() {
+  run=$1 created=$2 url=$3
+  if ! gh api "$url" >"$tmp/a-$run.zip" 2>/dev/null; then
+    return 0
   fi
-  payload=$(unzip -p "$tmp/a.zip" ci-scope.json 2>/dev/null || true)
-  [ -n "$payload" ] || continue
+  payload=$(unzip -p "$tmp/a-$run.zip" ci-scope.json 2>/dev/null || true)
+  rm -f "$tmp/a-$run.zip"
+  [ -n "$payload" ] || return 0
   # 排队/墙钟要用 run 自己的时间戳：artifact 的 `created_at` 是 plan job 末尾上传时的时间，
   # 拿它算「run 创建 → job 开始」只会得到负数。
   meta=$(gh api "repos/$REPO/actions/runs/$run" \
@@ -71,8 +77,28 @@ while IFS=$'\t' read -r run created url; do
   jobs=$(gh api "repos/$REPO/actions/runs/$run/jobs?per_page=100" \
     --jq '[.jobs[] | {started: (.started_at // .created_at), done: (.completed_at // .started_at)}]' 2>/dev/null || echo '[]')
   jq -cn --argjson run "$run" --arg created "$created" --argjson meta "$meta" --argjson scope "$payload" --argjson jobs "$jobs" \
-    '$scope + {run: $run, artifactCreatedAt: $created, createdAt: ($meta.created // $created), startedAt: ($meta.started // $created), jobs: $jobs}' >>"$tmp/runs.jsonl"
+    '$scope + {run: $run, artifactCreatedAt: $created, createdAt: ($meta.created // $created), startedAt: ($meta.started // $created), jobs: $jobs}' \
+    >"$tmp/runs/$run.jsonl"
+}
+export -f ci_scope_fetch
+
+mkdir -p "$tmp/runs" "$tmp/wanted"
+: >"$tmp/wanted.txt"
+while IFS=$'\t' read -r run created url; do
+  [ -n "${run:-}" ] || continue
+  created_epoch=$(date -d "$created" +%s 2>/dev/null || echo 0)
+  [ "$created_epoch" -ge "$cutoff" ] || continue
+  printf '%s %s %s\n' "$run" "$created" "$url" >>"$tmp/wanted.txt"
 done <"$tmp/artifacts.tsv"
+
+if [ ! -s "$tmp/wanted.txt" ]; then
+  echo "ci-scope: 最近 ${DAYS} 天没有带 ci-scope artifact 的 verify 运行" >&2
+  exit 1
+fi
+
+# shellcheck disable=SC2016
+xargs -P "$PAR" -n 3 bash -c 'ci_scope_fetch "$@"' _ <"$tmp/wanted.txt"
+cat "$tmp"/runs/*.jsonl >"$tmp/runs.jsonl" 2>/dev/null || : >"$tmp/runs.jsonl"
 
 if [ ! -s "$tmp/runs.jsonl" ]; then
   echo "ci-scope: 最近 ${DAYS} 天没有带 ci-scope artifact 的 verify 运行" >&2
