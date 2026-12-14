@@ -82,12 +82,15 @@ scan (line :: rest) lineNo state =
 scanTarget : Scan -> Target
 scanTarget (MkScan target _ _ _) = target
 
+-- | 内部：上一个版本标题。
 scanPrev : Scan -> Maybe Semver.Version
 scanPrev (MkScan _ prev _ _) = prev
 
+-- | 内部：已解析的条目。
 scanItems : Scan -> List Item
 scanItems (MkScan _ _ items _) = items
 
+-- | 内部：结构错误。
 scanErrors : Scan -> List String
 scanErrors (MkScan _ _ _ errors) = errors
 
