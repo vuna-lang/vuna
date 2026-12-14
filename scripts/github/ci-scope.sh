@@ -80,12 +80,18 @@ jq -s --argjson days "$DAYS" '
     sort as $s
     | if ($s | length) == 0 then null
       else $s[((($s | length) / 2) | floor)] end;
-  def epoch: fromdateiso8601;
-  def span($a; $b): (epoch($b) - epoch($a));
+  # 时间戳缺失（job 还没开始）时按 0 处理，避免 `fromdateiso8601` 拿到 null。
+  def epoch: if type == "string" then fromdateiso8601 else null end;
+  def span($a; $b):
+    ($a | epoch) as $x | ($b | epoch) as $y
+    | if $x == null or $y == null then 0 else $y - $x end;
   def wall:
     [.jobs[]? | span(.started; .done)] | add // 0;
+  # 排队 = run 创建到最早的 job 开始（job 在 job 上下文里，run 级字段要先绑定）。
   def queue:
-    [.jobs[]? | span(.createdAt; .started)] | add // 0 | if . < 0 then 0 else . end;
+    . as $run
+    | [.jobs[]? | span($run.createdAt; .started)] | min // 0
+    | if . < 0 then 0 else . end;
   . as $runs
   | ($runs | group_by(.side)) as $groups
   | {
