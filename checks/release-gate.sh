@@ -13,7 +13,9 @@ version=$("$VUNA_RELEASE" version)
 
 set --
 # 没有 git / 没有 tag 时按空集处理：序列门禁只对「已发布」做严格递增校验。
-for tag in $(git tag -l 'v[0-9]*' 2>/dev/null || true); do
+# 检查可能在按 fileset 暂存的副本里跑，tag 从 `VUNA_REPO_ROOT` 指向的真实仓库取。
+repo=${VUNA_REPO_ROOT:-$PWD}
+for tag in $(git -C "$repo" tag -l 'v[0-9]*' 2>/dev/null || true); do
   set -- "$@" --tag "$tag"
 done
 
