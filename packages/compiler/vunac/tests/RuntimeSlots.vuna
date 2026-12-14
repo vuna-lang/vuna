@@ -36,6 +36,13 @@ problems = concatMap (\p => problem (firstOf p) (secondOf p)) checks
 checks : List (String, Bool)
 checks =
   [
+    ("rt_main_tcb 的 .bss 尺寸", bssSize nativeMainTcbLabel == Just nativeTcbBytes),
+    ("TCB 缓存布局", tcbLayoutOk),
+    ("thread_spawn 清零缓存区", spawnClearsCache threadSpawnFnBody),
+    ("thread_spawn 的 TCB / 入口 rsp 偏移", spawnOffsetsOk threadSpawnFnBody),
+    ("分配快路径检查 GC 停车请求", allocParkChecksOk),
+    ("分配快路径读本线程缓存", allocCacheOk),
+    ("退出路径先 flush 缓存再退役", flushPairsOk threadSpawnFnBody),
     ("rt_thread_tab 的 .bss 尺寸", bssSize nativeThreadTabLabel == Just (threadSlots * 8)),
     ("rt_dead_stacks 的 .bss 尺寸",
       bssSize deadStackLabel == Just (threadSlots * deadStackEntryBytes)),
@@ -69,6 +76,130 @@ bssEntryLabel e = e.nbLabel
 
 bssEntrySize : NativeBss -> Int
 bssEntrySize e = e.nbSize
+
+-- | 每线程分配缓存的布局：字段 0..72 与 `retired` 之后是缓存区，
+--   `since` 紧接最后一个槽，整段落在 TCB 内。任何一个偏移漂移都会让快路径
+--   读到别的字段（静默），所以钉在常量上。
+tcbLayoutOk : Bool
+tcbLayoutOk =
+  nativeTcbBytes
+    == 256
+    && nativeTcbCacheOff
+    == nativeTcbRetiredOff
+    + 8
+    && nativeTcbSinceOff
+    == nativeTcbCacheOff
+    + 8
+    * nativeTcbCacheClasses
+    && nativeTcbCacheSlotOff (nativeTcbCacheClasses - 1)
+    + 8 == nativeTcbSinceOff && nativeTcbSinceOff + 8 <= nativeTcbBytes
+
+-- | `thread_spawn` 必须在登记线程之前把缓存区（含 `since`）清零：线程栈可能来自
+--   `dead_stack` 复用，上一任租户的链头就留在同一块内存里。
+spawnClearsCache : List Instr -> Bool
+spawnClearsCache body =
+  let
+    offs = zeroedOffsets body
+    slots = map (\i => nativeTcbCacheSlotOff i) (range 0 nativeTcbCacheClasses)
+  in containsAll offs (append slots [nativeTcbSinceOff])
+
+zeroedOffsets : List Instr -> List Int
+zeroedOffsets body = mapMaybe zeroedOne body
+
+zeroedOne : Instr -> Maybe Int
+zeroedOne i =
+  case i of
+    IMov (OpMem _ off) (OpReg Rcx) => Just off
+    _ => Nothing
+
+containsAll : List Int -> List Int -> Bool
+containsAll have [] = True
+containsAll have (x :: rest) = contains have x && containsAll have rest
+
+contains : List Int -> Int -> Bool
+contains [] _ = False
+contains (x :: rest) want = x == want || contains rest want
+
+-- | 子线程 TCB 起点在栈顶下 `nativeTcbBytes`、入口 `rsp` 再低 `nativeTcbBytes`：
+--   TCB 只有落在入口栈顶**之上**才不会被踩。
+spawnOffsetsOk : List Instr -> Bool
+spawnOffsetsOk body =
+  let
+    subs = mapMaybe subImm body
+  in contains subs nativeTcbBytes && contains subs (nativeTcbBytes * 2)
+
+subImm : Instr -> Maybe Int
+subImm i =
+  case i of
+    IBinReg "sub" _ (OpImm n) => Just n
+    _ => Nothing
+
+-- | 分配快路径每次都要看 `rt_gc_requested`：置位就落回慢路径停车。这是 STW 能
+--   等到一条长分配循环的唯一保证。
+allocParkChecksOk : Bool
+allocParkChecksOk =
+  mentionsGcRequest (funcBody (nativeRtLabel "alloc_any") nativeRtFuncs)
+    && mentionsGcRequest (funcBody (nativeRtLabel "alloc_fast") nativeRtFuncs)
+    && mentionsGcRequest (funcBody (nativeAllocClassLabel 16) nativeRtFuncs)
+    && mentionsGcRequest (funcBody (nativeAllocClassLabel 32) nativeRtFuncs)
+
+mentionsGcRequest : List Instr -> Bool
+mentionsGcRequest [] = False
+mentionsGcRequest (i :: rest) =
+  case i of
+    IMov _ (OpRip lbl) => lbl == nativeGcRequestedLabel || mentionsGcRequest rest
+    _ => mentionsGcRequest rest
+
+-- | 快路径必须真的从本线程缓存弹出：通用叶子读 TCB 基址，固定类叶子直接读自己的槽。
+allocCacheOk : Bool
+allocCacheOk =
+  readsTcbSelf (funcBody (nativeRtLabel "alloc_any") nativeRtFuncs)
+    && readsTcbSelf (funcBody (nativeRtLabel "alloc_fast") nativeRtFuncs)
+    && readsCacheSlot 0 (funcBody (nativeAllocClassLabel 16) nativeRtFuncs)
+    && readsCacheSlot 1 (funcBody (nativeAllocClassLabel 32) nativeRtFuncs)
+
+readsTcbSelf : List Instr -> Bool
+readsTcbSelf [] = False
+readsTcbSelf (i :: rest) =
+  case i of
+    IMovFsLoad _ off => off == nativeTcbSelfOff || readsTcbSelf rest
+    _ => readsTcbSelf rest
+
+readsCacheSlot : Int -> List Instr -> Bool
+readsCacheSlot idx [] = False
+readsCacheSlot idx (i :: rest) =
+  case i of
+    IMovFsLoad _ off => off == nativeTcbCacheSlotOff idx || readsCacheSlot idx rest
+    _ => readsCacheSlot idx rest
+
+-- | 退出线程 flush 缓存必须紧接在 `rt_live_threads` 递减之前（两条退出路径各一次）：
+--   递减之后 GC 不再 STW，`rt_thread_count` 也会先被别的路径降下去。
+flushPairsOk : List Instr -> Bool
+flushPairsOk body = countFlushes body == 2 && allFlushesFollowed body
+
+countFlushes : List Instr -> Int
+countFlushes body = length (List.filter isFlushCall body)
+
+isFlushCall : Instr -> Bool
+isFlushCall i =
+  case i of
+    ICall lbl => lbl == nativeRtLabel "thread_cache_flush"
+    _ => False
+
+allFlushesFollowed : List Instr -> Bool
+allFlushesFollowed [] = True
+allFlushesFollowed [_] = True
+allFlushesFollowed (a :: b :: rest) =
+  (not (isFlushCall a) || isLiveDec b) && allFlushesFollowed (b :: rest)
+
+isLiveDec : Instr -> Bool
+isLiveDec i =
+  case i of
+    ILockDec64 (OpRip lbl) => lbl == nativeLiveThreadsLabel
+    _ => False
+
+threadSpawnFnBody : List Instr
+threadSpawnFnBody = funcBody (nativeRtLabel "thread_spawn") nativeRtFuncs
 
 threadRegisterFn : List Instr
 threadRegisterFn = funcBody (nativeRtLabel "thread_register") nativeRtFuncs
