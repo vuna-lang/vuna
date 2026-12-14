@@ -9,5 +9,5 @@ description = "ir area 切片"
 [suite]
 areas = ["ir"]
 costs = ["fast", "standard"]
-min-cases = 441
+min-cases = 442
 shards = 1

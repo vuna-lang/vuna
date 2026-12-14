@@ -9,5 +9,5 @@ description = "base area 切片（fast+integration）"
 [suite]
 areas = ["base"]
 costs = ["fast", "standard"]
-min-cases = 114
+min-cases = 115
 shards = 1
