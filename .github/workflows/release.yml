@@ -44,6 +44,8 @@ jobs:
 
       - name: 读版本
         id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           version=$(nix run .#vuna-release -- version)
           echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -51,7 +53,8 @@ jobs:
             *-*) echo "prerelease=true" >> "$GITHUB_OUTPUT" ;;
             *) echo "prerelease=false" >> "$GITHUB_OUTPUT" ;;
           esac
-          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+          # 幂等：只有「Release 已存在」才跳过；tag 建好了但发布没完成时重跑补发布。
+          if gh release view "v$version" >/dev/null 2>&1; then
             echo "tagged=true" >> "$GITHUB_OUTPUT"
           else
             echo "tagged=false" >> "$GITHUB_OUTPUT"
@@ -123,10 +126,11 @@ jobs:
             test -s notes.md
           else
             prev=$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null || true)
+            # 首个发布没有上一个 tag：截断到最近 100 条，GitHub 的发布说明上限 125 KB。
             if [ -n "$prev" ]; then
-              git log --no-merges --pretty='- %s' "$prev"..HEAD > notes.md
+              git log --no-merges --pretty='- %s' -n 100 "$prev"..HEAD > notes.md
             else
-              git log --no-merges --pretty='- %s' > notes.md
+              git log --no-merges --pretty='- %s' -n 100 > notes.md
             fi
           fi
           # 自举产物身份写进发布说明，便于下游按版本核对。
@@ -140,11 +144,16 @@ jobs:
       - name: 打 tag
         if: steps.v.outputs.tagged == 'false'
         run: |
+          tag="v${{ steps.v.outputs.version }}"
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            echo "$tag 已存在（发布未完成的重跑），跳过建 tag"
+            exit 0
+          fi
           # checkout 不配置提交身份，annotated tag 需要它。
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "v${{ steps.v.outputs.version }}" -m "vuna ${{ steps.v.outputs.version }}"
-          git push origin "v${{ steps.v.outputs.version }}"
+          git tag -a "$tag" -m "vuna ${{ steps.v.outputs.version }}"
+          git push origin "$tag"
 
       - name: 发布
         if: steps.v.outputs.tagged == 'false'
