@@ -76,7 +76,6 @@ packages/tools/toolkit-core/lib/Vuna/Toolkit/CoreSurface.vuna` 生成。`vuna-ba
 | `Base.Data.Bool` | 从 `Core` 重导出 `Bool` 与逻辑 helper；补 `Hashable` 实例。`Show Bool` 在 `Core`；`Eq` / `Ord` 实例因 Bool 是方法返回类型留在 `Base.Class.Eq` / `.Ord` |
 | `Base.Log` | 文本日志库层：`logOn` / `logAt` / `logError` / `logWarn` / `logInfo` / `logDebug` / `logTrace`；`dbgShow : DebugShow a => a -> a`（经 `log! "debug"` 打印后返回原值）；热路径用内置宏 `log!`（关闭时实参不求值） |
 | `Base.Effect.Core` | 通用运行时效应的库级核心：行 `Row` / `EffLabel` / `Member` / `rowRem`、动作 `Eff` 与三个实例在 `Core`（本模块重导出 `runPure` / `runEff`）；本模块提供 `sendCore` / `handleCore` / `handleCoreLin`、`performCoreLabel` / `handleWithLabel` / `handleWithAtLabel` + `EffSig` / `sigFn` / `sigOf` / `resIdx`、`bracket` / `finally`、`joinEff` / `raise` / `weakenRow` |
-| `Base.Effect.Reader` / `.State` | 标签 `ReaderOp s` / `StateOp s`：`ask` / `handleReader` / `handleReaderLin` / `local`；`get` / `put` / `handleState`（answer `s -> (a, s)` 线程状态） |
 | `Base.Effect.MutOp` | 内部可变状态标记 `MutOp`（空 data，无操作 / 无 handler）；`with*` 在作用域结束时关闭它。见 [effects.md](effects.md) |
 | `Base.Container.MutRef` / `.MutArray` / `.MutVec` / `.MutDynArray` / `.MutBuffer` | 值句柄可变容器：`new` / 读写 / `size` 等 + `with*` / `with*Pure`；句柄可以逃逸，读写要求 `Member MutOp r`；越界 trap，`toArray` / `toVec` / `toString` 是复制快照。`Scoped*` 变体是纯线性句柄，由 `Scope` 封印生命周期 |
 | `Base.Container.Scope` | 作用域令牌 `Scope s`（类型级 phantom、运行时 0 擦除）+ `withScope` + 线性读结果 `ScopedRead`；`s` 全称量化，返回类型不能提到 `s`；同一作用域可铸造多个 `Scoped*` 句柄。见 [data.md](data.md)「作用域句柄」 |
@@ -86,7 +85,7 @@ packages/tools/toolkit-core/lib/Vuna/Toolkit/CoreSurface.vuna` 生成。`vuna-ba
 | `Base.Data` | 数据门面：扁平重导出元组 / `TupleOps` / `Bool` / `List` / `Maybe` / `Result` / `String` / `Unit` / `Fin` / `Vec` / `Nat` / `Int` / `Float` / `Bits` / `Sort` / `Log`；也可写路径（`import Base.Data.List as List`） |
 | `Base.Class` | class 门面：扁平重导出 `Eq` / `Ord` / `Show` / `Interp` / `Hashable` / `Monoid` / `Foldable` / `Traversable` / `Monad`（含 `Applicative` / `Functor`）/ `Record`（含 `FieldLabel` / `HasField`）/ `Num` / `Neg` / `FromInt` / `FromString` / `Convert`（含 `ConvertMaybe`） |
 | `Base.Container` | 容器门面（只提供路径）：`HashMap` / `HashSet` / `TreeMap` / `TreeSet` / `Queue` / `PriorityQueue` / `Array` / `Region` / `Sort`，用路径区分 `insert` / `fromList` / `toList` / `size` 等同名操作 |
-| `Base.Effect` | 效应门面（只提供路径）：`Core` / `CoreApi`（类型面）/ `State` / `Reader` / `Error` / `ScopedError` / `Ref` / `Fs` / `Console` / `Clock` / `Env` / `Stdin` / `Net` / `Process`，以及 `Pure` 子树 |
+| `Base.Effect` | 效应门面（只提供路径）：`Core` / `CoreApi`（类型面）/ `Error` / `ScopedError` / `Ref` / `Fs` / `Console` / `Clock` / `Env` / `Stdin` / `Net` / `Process`，以及 `Pure` 子树 |
 | `Base.Effect.Pure` | 纯效应表示门面（只提供路径，无运行时 handler） |
 | `Core` | 语言内建层（`packages/shared/core/lib/Core.vuna`，包 `core`）：`Int` / `String` / `Float` / `Array` / `LinFun`（`axiom` 声明类型身份）与 `Bool` / `Nat` / `List` / `Fin` / `Unit` / `Vec` / `Ordering` / `EffLabel` / `Row` / `Member` / `Eff` / `HostOp` / `FieldLabel`，`Eq` / `Ord` / `Num` / `Neg` / `Show` / `Functor` / `Applicative` / `Monad` / `Interp` / `FromString` / `FromInt` / `FromFloat` / `HasField`，内置类型的 `Show` / `Eq` / `Ord` / `Num` / `Neg` 实例、`Monad (Eff r)`、`Interp` blanket、核心算子 fixity（含 `++` / `$` / `|>`）、`$` / `|>` 定义与 `Eff` 接口。对每个模块自动可见 |
 | `Base` | 包门面：整模块重导出核心模块（`Core` + `Base.Data.*` / `Base.Class.*` 等；核心类型含 `Vec` / `Fin`，不含哈希容器）；不自动注入，需要时显式 `import Base` |
