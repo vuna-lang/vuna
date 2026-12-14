@@ -11,14 +11,17 @@ longName someLongParameterName anotherLongParameterName =
   else
     0
 
--- `else if` 链保持同一列（不随嵌套加深）。
+-- `else if` 链共用一个组：整条链放不下时每节的 `then` / `else` 体都换行，链节同列。
 chain : Int -> Int -> Int
 chain someLongParameterName anotherLongParameterName =
   if someLongParameterName < anotherLongParameterName then
     0 - 1
   else if someLongParameterName == anotherLongParameterName then
     0
-  else if someLongParameterName < 10 + anotherLongParameterName then 1 else 2
+  else if someLongParameterName < 10 + anotherLongParameterName then
+    1
+  else
+    2
 
 -- 块结构分支：`case` 跟在关键字后；`let` 的 `in` 对齐到 `let` 自己。
 mixed : Int -> Int
