@@ -1,5 +1,6 @@
 {
   "base": 115,
+  "bootstrap": 1,
   "codegen-native": 220,
   "codegen-wasm": 204,
   "compiler-core": 998,
@@ -8,6 +9,5 @@
   "compiler-frontend-syntax": 367,
   "ir": 442,
   "runtime": 128,
-  "seed": 1,
   "toolchain": 98
 }

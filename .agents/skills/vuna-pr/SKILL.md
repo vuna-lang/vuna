@@ -1,6 +1,6 @@
 ---
 name: vuna-pr
-description: 在 vuna 仓库开、更新、合并 GitHub PR 时使用——agent 侧的操作清单：rebase -i、pr.sh open/wait、gates 计划、auto-merge、串行 phase、seed 轮换、冲突归属与 worktree 收尾。完整流程与门禁规则在 docs/reference/process/，本技能只列 agent 必须执行的命令与检查点。
+description: 在 vuna 仓库开、更新、合并 GitHub PR 时使用——agent 侧的操作清单：rebase -i、pr.sh open/wait、gates 计划、auto-merge、串行 phase、自举锚点更新、冲突归属与 worktree 收尾。完整流程与门禁规则在 docs/reference/process/，本技能只列 agent 必须执行的命令与检查点。
 ---
 
 # vuna PR：agent 操作清单
@@ -31,7 +31,7 @@ nix develop .#check -c vuna test --profile pr --changed origin/main
 ```
 
 - 不留 `fixup!` / `squash!` / `WIP`；分支线性：`git rev-list --merges origin/main..HEAD` 无输出。
-- 提交聚焦，PR 完整；`chore(seed): ...` 独立提交。
+- 提交聚焦，PR 完整；`chore(bootstrap): ...` 独立提交。
 - 开 PR 后不要因为 `BEHIND` 反复 rebase；只有冲突才动分支。
 
 ## 2. 推送并创建 PR
@@ -40,7 +40,7 @@ nix develop .#check -c vuna test --profile pr --changed origin/main
 scripts/github/pr.sh open --body-file /tmp/opencode/pr-body.md [--issue N | --no-issue]
 ```
 
-- 标题默认取主提交；正文按 `.github/pull_request_template.md`，写清「跑过 / 没跑」、seed 与
+- 标题默认取主提交；正文按 `.github/pull_request_template.md`，写清「跑过 / 没跑」、自举与
   后端影响，文档改动勾「文档」一节。
 - 默认守候到终态；交互时 `--no-wait`，只要结果用 `--no-wait --json`。
 - 需要草稿加 `--draft`；ready 后用 `scripts/github/pr.sh wait <branch>`。
@@ -96,13 +96,13 @@ scripts/github/pr.sh wait <n>
 - `Closes #N` 只放在真正关闭 issue 的 PR；其余用 `Refs #N` / `no-issue`。
 - 不要给 PR 建 stack。排班与交接见技能 `vuna-phase`。
 
-## 7. seed 轮换 PR
+## 7. 自举锚点 PR
 
-- 改 seed 闭包：同一 PR 内轮换 `nix/seed/rotate-native.sh`（`seed-native/`）；独立成
-  `chore(seed): ...` 提交，PR 加 `seed`。
-- 合并前种子与源码的 `diff` 应为空。
-- `seed-native/` 冲突：abort → rebase 非 seed 提交 → 重新轮换；不要手选冲突两侧。
-- 命令见 [`bootstrap.md`](../../../docs/reference/compiler/bootstrap.md)「种子轮换流程」。
+- 锚点是 `bootstrap.lock` 指向的**已发布**产物：只能 `scripts/release/pin-bootstrap.sh [VERSION]`
+  生成（读该版本 Release 的 `SHA256SUMS`），独立成 `chore(bootstrap): ...` 提交，PR 加
+  `bootstrap`。
+- 特性 PR 不动锚点；要用新语法 / 新 API 时等含它的版本发布、锚点前进后再改。
+- 命令与边界见 [`bootstrap.md`](../../../docs/reference/compiler/bootstrap.md)。
 
 ## 8. break-glass
 

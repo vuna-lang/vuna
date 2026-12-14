@@ -21,8 +21,8 @@ vuna 是一个函数式编程语言，本仓库是它的编译器与工具链。
 + 成员包 `packages/shared/plugin-kit/`（命令面协议与纯参数解析，包名 `vuna-plugin-kit`）
 + 成员包 `packages/tools/toolchain/`（产品工具链实现与命令接线表，二进制 `vuna-toolchain`）+ 语言内建层
 `packages/shared/core/`（`core`，源码 `Core`）+ 成员包 `packages/shared/base/`（`vuna-base`）。
-`seed-native/` 只由 vunac 包的入口闭包生成——**可固化成种子的部分与产品工具链明确分开**；
-仓库通过提交入库的 OCaml 种子自举，不依赖外部编译器。
+`bootstrap.lock` 指向上一版发布的自举产物（打包好的 stage3 编译器）——**信任锚点与产品工具链
+明确分开**；仓库不提交编译器源码的生成物，也不依赖外部编译器。
 
 > **AI agent 请先读 [AGENTS.md](AGENTS.md)**；架构与改动定位见
 > [docs/architecture.md](docs/architecture.md)。本 README 只保留定位、上手、目录、
@@ -89,13 +89,13 @@ nix run .#vuna -- doc                          # 生成 docs/api.html（gitignor
 
 | 工具 | 作用 |
 | --- | --- |
-| `vunac-seed` | stage 0：从多文件种子 `seed-native/`（`seed-native/build.sh` + cc）构建的种子编译器 |
+| `vunac-bootstrap` | stage 0：`bootstrap.lock` 指向的已发布二进制（nix 解包 + sha256 校验） |
 | `vunac-native` | stage 1 编译器（自举 conformance 用）：`compile/check/build/pack` |
 | `vunac-native-with-<backend>` | 编译器 + 选定后端插件（native 后端在进程内） |
 | `vuna` | 面向最终用户的完整捆绑包：工具链 + 编译器 + 两个后端插件 + base / wasm-host |
 
-自举链：`seed-native/` →（`seed-native/build.sh` + cc）→ `vunac-seed` →（`pack --no-compile --target native --out s1 compiler`）
-→ stage1 →（`pack --no-compile --target native --out s2 compiler`）→ 两级文件集逐字节相等即 fixed point；
+自举链：`bootstrap.lock` →（nix 解包 + sha256 校验）→ `vunac-bootstrap`（stage 0）→（`pack --target native`）
+→ stage1（`vunac-native`）→（同一份源码再编两跳）→ stage2 == stage3（二进制与 `.s` 文件集逐字节相等）；
 stage1 的 `vunac pack .` 产出 `.output/bin/vuna`。流程见 [bootstrap.md](docs/reference/compiler/bootstrap.md)。
 
 命令一览（每个命令都必须显式书写，不再支持“无子命令 = compile”的旧式回退）：
@@ -116,7 +116,7 @@ vuna-dev map [...] | vuna-dev map search <query>... | vuna-dev api <Module.name>
 vuna help, -h
 ```
 
-`vunac` 是同一套编译器命令的独立 CLI（seed 的来源），参数与 `vuna` 的同名命令一致。
+`vunac` 是同一套编译器命令的独立 CLI（自举链的产物），参数与 `vuna` 的同名命令一致。
 `vuna` 的编译命令直接调用 `Vunac.Driver.CompilerCli` 的库实现（in-process 调库，不
 fork `vunac`）；`vuna pack` 在 codegen 后执行生成的 `build.sh`（经受限进程执行内建
 `Process.runIn` → 内部 `@vuna@prim_eff_runIn` 调 `cc`）产出 `DIR/bin/<包名>`，无额外运行时依赖。
@@ -141,11 +141,11 @@ manifest，不向上找。命令语义与包格式
 │   │   ├── plugin-kit/ # 命令面数据模型与 describe 协议
 │   │   ├── vunac-frontend/ # 词法 / 语法 / TOML / manifest / 包图
 │   │   └── vunac-loader/   # 模块图 / 名字解析 / flatten
-│   ├── compiler/       # 编译流水线 + 驱动 + 入口（= seed 闭包）
-│   │   ├── vunac/      # 编译器包 vunac（seed 唯一来源）：app/Main.vuna + lib/Vunac/
+│   ├── compiler/       # 编译流水线 + 驱动 + 入口（= 编译器闭包）
+│   │   ├── vunac/      # 编译器包 vunac：app/Main.vuna + lib/Vunac/
 │   │   ├── vunac-driver/ vunac-core/ vunac-elab/ vunac-lowering/
-│   │   └── vunac-native/   # native 后端（随编译器进 seed）
-│   └── tools/          # 插件、产品入口与工具库（永不进 seed）
+│   │   └── vunac-native/   # native 后端（随编译器进闭包）
+│   └── tools/          # 插件、产品入口与工具库（永不进编译器闭包）
 │       ├── cli/        # 入口包 vuna：只做插件发现与路由
 │       ├── toolchain/  # 产品工具链实现与命令接线表
 │       ├── toolkit-core/ toolkit-semantic/  # 共享工具库
@@ -155,13 +155,13 @@ manifest，不向上找。命令语义与包格式
 │       ├── vunac-tool-api/  # 工具侧编译器投影 Vunac.Tool.*
 │       ├── target-wasm/     # wasm 后端插件
 │       └── json/ obs/
-├── seed-native/      # vunac 入口闭包的多文件自举信任锚点（生成物，禁止手改）
+├── bootstrap.lock    # 自举锚点：上一版发布产物的版本 / 地址 / sha256（由 pin-bootstrap.sh 生成）
 ├── wasm-host/ # wasm 产物的 WASI preview1 宿主（Node / 浏览器共用）+ Node loader
 ├── checks/ledger/ # 测试账本与 suite 全局名单（各包 tests/ 有自己的 suite）
 ├── bench/     # 生成程序与编译器基准（nix run .#vuna-bench / .#vuna-perf / .#vuna-artifacts）
 ├── .agents/   # AI 规则（rules/）与场景技能（skills/）
 ├── vscode/    # VSCode 扩展（语法高亮 + LSP 客户端 + lint/fmt/check/build；提交 dist/）
-├── nix/       # 构建图（build/）+ CI 门禁（checks/）+ seed 工具 + 开发工具
+├── nix/       # 构建图（build/）+ CI 门禁（checks/）+ 自举 TCB 断言 + 开发工具
 ├── docs/      # 分层文档（见 AGENTS.md 导航）
 ├── vuna.toml  # workspace 根（只有 [workspace] + 工具配置）；members 见文件
 └── flake.nix  # 输入与 outputs 委托（构建图在 nix/）
@@ -169,26 +169,27 @@ manifest，不向上找。命令语义与包格式
 
 逐模块职责见 [docs/architecture.md](docs/architecture.md)，成员清单以 `vuna.toml` 的
 `[workspace].members` 为准。仓库本身是一个 workspace（虚拟根：根目录只有 `[workspace]`，
-不是包）。区域是目录事实：`packages/shared/` 与 `packages/compiler/` 进 seed，
-`packages/tools/` 永不进 seed；依赖方向由 `checks/lib/tool-boundary.sh` 断言。这些都是 vuna 模块根，不是 OCaml 库目录；`packages/tools/cli/app/`、
+不是包）。区域是目录事实：`packages/shared/` 与 `packages/compiler/` 属于编译器闭包，
+`packages/tools/` 永不进入；依赖方向由 `checks/lib/tool-boundary.sh` 断言。这些都是 vuna 模块根，不是 OCaml 库目录；`packages/tools/cli/app/`、
 `packages/compiler/vunac/app/` 是入口目录
 （`app/` 是本包模块根，入口恒为 `app/Main.vuna`）。仓库里没有任何
-dune/OCaml 项目，只用 `cc` 编译生成的种子和程序。
+dune/OCaml 项目，只用 `cc` 链接生成的程序。
 
 ## 硬约束（改坏了 CI 会失败）
 
-1. **当前 seed 必须能编译当前源码且与当前源码同步**：改动 seed 闭包的 PR 必须在同一 PR 内轮换
-   `seed-native/`；rotation 后 stage1 == stage2（fixed point）；
-2. **`seed-native/` 只含 vunac 包入口闭包**：工具链不进 TCB（`nix/seed/forbidden.txt`）；
+1. **自举锚点必须能编译当前源码**：stage 0 是 `bootstrap.lock` 指向的已发布二进制，只由
+   `scripts/release/pin-bootstrap.sh` 更新；
+2. **锚点只含 vunac 包入口闭包**：工具链不进 TCB（`nix/bootstrap/forbidden.txt`）；
+   自举链 fixed point：stage2 == stage3（二进制与 `.s` 文件集）；
 3. **效果原语返回 `Eff []` 动作**：`prim_*`（纯原语）没有 manifest
    门控——任何包都可直接调用；宿主效应原语是隐藏名（只有第一方包可引用），用户面只有 `Base.Effect.*` +
    handler 这一条路径。动作只在 `main` 执行（唯一动作类型 `Eff r a`，
    入口 `main : Eff r a`，内建宿主标签由 entry 预装 handler）；
-4. **唯一路径**：语言夹具、纯测试求值、包构建与 seed 全部走 DT；没有第二套
+4. **唯一路径**：语言夹具、纯测试求值、包构建与自举产物全部走 DT；没有第二套
    checker/codegen；
-5. 编译器自检通过（`vuna check .`）；`seed-native/` 是生成物，禁止手改。
+5. 编译器自检通过（`vuna check .`）。
 
-完整不变量、纪律与种子轮换流程见 [AGENTS.md](AGENTS.md) 与
+完整不变量、纪律与自举锚点流程见 [AGENTS.md](AGENTS.md) 与
 [docs/reference/compiler/bootstrap.md](docs/reference/compiler/bootstrap.md)。
 
 ## 文档导航

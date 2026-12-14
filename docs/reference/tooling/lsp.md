@@ -8,7 +8,7 @@
 
 `vuna lsp` 是一个 **JSON-RPC 2.0 over stdio** 的语言服务：从 stdin 读帧、向 stdout 写帧，
 日志一律走 stderr。它是产品 CLI 工具链模块（`packages/tools/lsp/lib/Vuna/Lsp.vuna` + `Lsp.Protocol` /
-`Lsp.Diagnostics` / `Lsp.Query` / `Lsp.Bindings` / `Lsp.Macro`），**永不进入 seed 闭包**。
+`Lsp.Diagnostics` / `Lsp.Query` / `Lsp.Bindings` / `Lsp.Macro`），**永不进入编译器闭包**。
 
 启动参数只有 `--stdio`（空操作）：LSP 客户端惯例会把它加进 argv（例如
 vscode-languageclient 在 `transport = stdio` 时无条件追加）。**stdout 只放协议帧**，启动日志

@@ -7,7 +7,7 @@
 ## 当前范围：只保编译器
 
 P5（#803）删 OCaml 与 #805 拆仓期间，required check 只覆盖编译器自身：前端 / Core /
-IR / lowering / native / wasm / base / runtime / seed。工具链（fmt / lint / lsp / repl /
+IR / lowering / native / wasm / base / runtime / bootstrap。工具链（fmt / lint / lsp / repl /
 test / dev / toolchain / 包管理）的测试**暂不阻塞**；对应 slice 的
 `only` 置空或收窄到编译器 owner，等编译器稳定后再恢复。
 
@@ -18,7 +18,7 @@ check 的唯一登记是 `checks/cases/<name>/case.toml`。suite / family 的 ar
 
 - `[case]`：`id` / `cost` / `tags` / `requires` / `weight`（CI 实测墙钟秒数，见
   [verify.md](verify.md#单条-case-示例)）/ `description` / 可选 `env`。
-  `always` / `pkg:*` / `kind:*` / `type:*` / `seed` tag 派生触发条件；`kind:*` / `sample` / `shard`
+  `always` / `pkg:*` / `kind:*` / `type:*` / `bootstrap` tag 派生触发条件；`kind:*` / `sample` / `shard`
   tag 保留门禁语义。
 - `[[observe]]`：脚本 / `nix build` 等执行步骤，由 `Test.Exec` 执行，断言走
   `Test.Expect` / `Test.Observe`。
@@ -58,8 +58,9 @@ required check 是 **`verify / gate`**。main push 用 `main` profile，PR 用 `
 
 ## 各 check 的语义
 
-- `seed-selfhost`：seed→stage0→stage1→stage2 逐字节一致、TCB 黑名单、seed 完整 allowlist、闭包数量、增量构建、行为抽查与 seed 滞后报告；
-- `seed-native-selfhost`：`seed-native` → stage1 == stage2 的 native fixed point、TCB、allowlist、滞后报告；
+- `bootstrap-selfhost`：自举锚点 → stage1 → stage2 → stage3，`stage2 == stage3`（二进制 sha256 与
+  `.s` 文件集逐字节一致）、各 stage 的 TCB 黑名单（`nix/bootstrap/forbidden.txt` 施加在 `.s`
+  输出上）；`stage1 != stage2` 在改 codegen 时是正常的；
 - `vuna-tests-wasm` / `vuna-tests-native`：各包 suite 在 `--backend wasm|native` 下跑
   `fast standard`，只覆盖 matrix 允许该目标的 case；wasm 的执行宿主是 Node/V8
   （`wasm-host/run.mjs`）。`checks/ledger/wasm-allow-fail.txt` 是允许失败清单。
@@ -92,5 +93,5 @@ nix develop .#check -c vuna test --profile nightly --check vuna-tests-e2e@3/8
 `vuna test --profile` 是 verify 的本地 preset（`--plan` 只打印计划）；CI 仍直接调用
 `vuna-gate verify`。`--check` 接受 `id` 或 `id@i/N`。`--changed REV` 用
 `Vuna.Toolkit.Changed` 分类 diff：受影响包派生 `pkg:*`，非代码面派生 `kind:*`，`lib` 改动再沿依赖图反向闭包；
-有 `--changed` 时 `--label` 只接受 `type:*` / `seed` 等非路径维度（label 只做展示）。
+有 `--changed` 时 `--label` 只接受 `type:*` / `bootstrap` 等非路径维度（label 只做展示）。
 `--host` 标记 host 环境，结果不计入 CI 口径。

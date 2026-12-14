@@ -33,7 +33,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      # `type:*` / `seed` 是 plan 唯一的非路径输入；路径维度由 `--changed` 在 plan 里用包图
+      # `type:*` / `bootstrap` 是 plan 唯一的非路径输入；路径维度由 `--changed` 在 plan 里用包图
       # 计算。这里只做 git 与 gh 读操作，不装 Nix；`code` / `test` / `ci` / `docs` / `meta` /
       # `c:<pkg>` 由 `pr-triage` 维护，只做展示。
       # push / schedule 走 main / nightly profile，范围是全量；`gates-labels.sh` 只在

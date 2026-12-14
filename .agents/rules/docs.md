@@ -55,7 +55,7 @@
 
 ## 生成物：不读、不手改
 
-- `seed-native/`：信任锚点，只能经 `nix/seed/rotate-native.sh` 轮换；改 seed 闭包时轮换它；
+- `bootstrap.lock`：自举锚点，只能经 `scripts/release/pin-bootstrap.sh` 生成；
 - `docs/api.html`、`docs/.generated/errors.md`：由 `vuna-toolchain doc` / `vuna-dev errors gen` 生成；
 - `result`、`.output`、`_scratch/`、`.local/`：本地产物，已 gitignore。
 
@@ -68,5 +68,5 @@
 
 - 改包的 `[export]` / `[layers]` / 入口形态 → `architecture.md` + 对应域页；
 - 改命令表 / flag / 退出码 → `reference/tooling/cli.md`；
-- 改 seed 闭包 / 轮换流程 → `reference/compiler/bootstrap.md` + `process/workflow.md`；
+- 改自举锚点 / 发布链 → `reference/compiler/bootstrap.md` + `process/workflow.md`；
 - 改诊断码 / 门禁登记 → `reference/compiler/diagnostics.md` + `reference/tooling/testing-gates.md`。

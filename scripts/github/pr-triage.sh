@@ -2,7 +2,7 @@
 # PR 侧的标签维护与 issue 状态流转。
 #
 # `type:*` / milestone 可以从关联 issue 继承；`code` / `test` / `ci` / `docs` / `meta` /
-# `seed` 与 `c:<pkg>` 只从改动路径派生，不从 issue 复制——issue 的 `c:*` 是问题面，
+# `bootstrap` 与 `c:<pkg>` 只从改动路径派生，不从 issue 复制——issue 的 `c:*` 是问题面，
 # 标记的是“改到了哪个包”，门禁由 `vuna-gate verify --changed` 的包图决定。
 # 这里只使用 GitHub API 给出的路径列表，不接触 PR 代码。
 #
@@ -104,7 +104,7 @@ wanted_labels=$(printf '%s\n' "$path_labels" "$type_label" | grep -v '^$' | sort
 # 其余（deep / suite / blocked / no-issue …）保持人工控制。
 managed_label() {
   case "$1" in
-    type:* | code | test | ci | docs | meta | seed | c:* | pkg:* | area:*) return 0 ;;
+    type:* | code | test | ci | docs | meta | bootstrap | c:* | pkg:* | area:*) return 0 ;;
     *) return 1 ;;
   esac
 }

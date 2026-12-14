@@ -116,8 +116,8 @@ let
 
   digest = builtins.substring 0 12 (builtins.head (lib.splitString "-" (baseNameOf codeSrc)));
 
-  # seed rotation 从「正在改的工作树」生成产物，但 seed 记录的是源码内容身份而不是
-  # 工作树状态；`VUNA_BUILD_DIRTY=0` 只给它用。release / nightly 构建不允许覆盖。
+  # 发布 / 预检工具可能在脏工作树上跑，但产物身份只该由源码内容决定；
+  # `VUNA_BUILD_DIRTY=0` 只给这类工具用。release / nightly 构建不允许覆盖。
   dirtyOverride = builtins.getEnv "VUNA_BUILD_DIRTY";
   dirty' =
     if dirtyOverride == "0" then

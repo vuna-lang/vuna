@@ -10,10 +10,10 @@ Closes #N / Refs #N（PR-only 改动写 `no issue` 并加 `no-issue` 标签）
 
 ## 提交整理
 
-- [ ] 已 `git rebase -i origin/main` 整理：无 WIP / `fixup!` / `squash!`，`chore(seed)` 独立提交
+- [ ] 已 `git rebase -i origin/main` 整理：无 WIP / `fixup!` / `squash!`，`chore(bootstrap)` 独立提交
 - [ ] 已 rebase 到最新 `origin/main`，分支无 merge commit
 - [ ] 提交聚焦：一个提交只做一件事（PR 本身是完整交付单元，通常多于一个提交）
-- [ ] PR 边界完整：实现 + 测试 + 文档（+ seed 轮换）在本 PR 内自洽，不是要后续 PR 补齐的碎片
+- [ ] PR 边界完整：实现 + 测试 + 文档在本 PR 内自洽，不是要后续 PR 补齐的碎片
 
 ## 文档
 
@@ -32,10 +32,10 @@ Closes #N / Refs #N（PR-only 改动写 `no issue` 并加 `no-issue` 标签）
 > `verify / gate` 会按 `type:*` + `pkg:*` / `area:*` 自动选择检查；PR 标签由 triage 自动维护，
 > 不需要手动加 `deep` / `suite`（需要强制整组时再加）。
 
-## seed / 后端
+## 自举 / 后端
 
-- [ ] 无 seed 变更
-- [ ] 含独立 `chore(seed)` 提交，fixed point 已验证
+- [ ] 无 `bootstrap.lock` 变更
+- [ ] 含独立 `chore(bootstrap)` 提交，`checks/bootstrap-selfhost` 已验证（stage2 == stage3）
 - [ ] 三端同步（OCaml → WASM → Native）
 
 ## 风险与回滚

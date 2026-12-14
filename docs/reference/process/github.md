@@ -1,8 +1,8 @@
 # GitHub 参考：issue、标签、门禁与合并队列
 
 本页是仓库的 GitHub **参考**：issue 状态机、标签含义、按改动面与包图选择的 PR 门禁、
-合并队列机制、Actions 事件策略与故障排查。**怎么做**（分支、提交整理、开 PR、合并、seed
-轮换、phase、break-glass）只在 [workflow.md](workflow.md)；门禁语义见
+合并队列机制、Actions 事件策略与故障排查。**怎么做**（分支、提交整理、开 PR、合并、自举锚点
+更新、phase、break-glass）只在 [workflow.md](workflow.md)；门禁语义见
 [`../tooling/testing-gates.md`](../tooling/testing-gates.md)。
 
 ## 状态机
@@ -113,7 +113,7 @@ gh api "repos/vuna-lang/vuna/issues?issue_field_values=priority:High" --jq '.[].
 
 ### kind（改动类别）
 
-`code` / `test` / `ci` / `docs` / `meta` / `seed` 是改动类别，由 `pr-triage` 从改动路径
+`code` / `test` / `ci` / `docs` / `meta` / `bootstrap` 是改动类别，由 `pr-triage` 从改动路径
 自动派生到 PR：
 
 - `code`：包内 `lib/`、`app/` 或包 manifest（`vuna.toml`）；
@@ -121,7 +121,7 @@ gh api "repos/vuna-lang/vuna/issues?issue_field_values=priority:High" --jq '.[].
 - `ci`：GitHub Actions、`.githooks/`、`nix/`、`checks/`、`scripts/` 与 flake；
 - `docs`：`docs/`、`.agents/` 与 `.md`（包括只改注释的 `.vuna`）；
 - `meta`：仓库根未分类文件；
-- `seed`：`seed-native/` 信任锚点；带这个标签的 PR 优先合并。
+- `bootstrap`：`bootstrap.lock` 自举锚点；带这个标签的 PR 优先合并。
 
 只改注释 / 空白的 `.vuna` 在门禁分类里算 `docs`，但 PR 标签只按路径派生；权威判定以
 `vuna-gate verify --changed` / `vuna-test --changed` 的 lexer 结果为准。
@@ -167,7 +167,7 @@ PR 上表示“这次实际改到了哪个包”，由路径自动派生；一�
 Priority 字段不在标签表里。
 
 `pr-triage` 在 PR 打开/更新时自动从标题前缀同步 `type:*`、从改动路径派生
-`code` / `test` / `ci` / `docs` / `meta` / `seed` 与 `c:<pkg>`、从关联 issue 继承
+`code` / `test` / `ci` / `docs` / `meta` / `bootstrap` 与 `c:<pkg>`、从关联 issue 继承
 milestone，并按 draft / ready 推进关联 issue 的原生 status。关联 issue 的 `c:<pkg>`
 不复制到 PR；门禁只按本次改动面用包图选择。
 开 PR 与 issue 联动的步骤见 [workflow.md](workflow.md) §4。
@@ -199,7 +199,7 @@ milestone，并按 draft / ready 推进关联 issue 的原生 status。关联 is
 
 1. `plan`：labels、工具链构建与计划折叠在同一个 runner 里。
    - labels：PR 上从标题前缀（缺失时用关联 issue 的 issue type）得到 `type:*`，并从 diff
-     判 `seed`；`merge_group` 上从 `head_ref` 里的组头 PR 取 type。路径维度不在这里算：
+     判 `bootstrap`；`merge_group` 上从 `head_ref` 里的组头 PR 取 type。路径维度不在这里算：
      plan 的 `--changed` 用包图派生 area 与受影响包。这一步只做 git 与 gh 读操作，不装 Nix。
    - build：先按编译器组用 4 个 build 槽并行预热 `.#prewarm-compiler`（`nix develop` 默认
      `max-jobs=1`，串行建同一批派生会把槽空出来），冷树上的 plan 步骤随后基本只查询缓存。
@@ -307,8 +307,8 @@ PR 被队列移除时看原因：冲突才 rebase，检查失败就修，超时�
 冲突有明确归属：**解冲突由创建该 PR 的作者（worker）在它的 worktree 里做**——按语义保留
 双方改动、跑 `fmt` + `check .` + 该 area 的 suite 后提交；**`push --force-with-lease`、重新
 arm、盯队列由 orchestrator 做**。作者已结束或 worktree 已 teardown 时，接手者按 PR 描述与
-冲突文件清单处理，不靠猜、不用 `-X ours` / `-X theirs`；`seed-native/` 冲突走重新 rotation，不手选
-冲突两侧。
+冲突文件清单处理，不靠猜、不用 `-X ours` / `-X theirs`；`bootstrap.lock` 冲突走重跑
+`scripts/release/pin-bootstrap.sh <VERSION>`，不手选冲突两侧。
 
 队列状态用 helper 查看（`gh` CLI 没有队列子命令，底层是 GraphQL）：
 

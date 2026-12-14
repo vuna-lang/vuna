@@ -8,7 +8,7 @@
 set -eu
 
 OUT=${1:?usage: elab-module-audit.sh OUT}
-: "${VUNA_SEED:?VUNA_SEED 未设置}"
+: "${VUNA_BOOTSTRAP:?VUNA_BOOTSTRAP 未设置}"
 
 mkdir -p "$OUT"
 work=$(mktemp -d "$OUT/elab-audit.XXXXXX")
@@ -17,7 +17,7 @@ mkdir -p "$work/tmp"
 
 # 空包状态：对拍不能靠旧缓存命中「看起来一致」。
 if ! TMPDIR="$work/tmp" VUNA_PKG_STATE="$work/store" \
-  "$VUNA_SEED" audit-elab packages/shared/base >"$work/out" 2>"$work/err"; then
+  "$VUNA_BOOTSTRAP" audit-elab packages/shared/base >"$work/out" 2>"$work/err"; then
   echo "elab-module-audit: audit-elab packages/shared/base 失败" >&2
   grep -v ' ok$' "$work/out" | head -20 >&2
   tail -20 "$work/err" >&2

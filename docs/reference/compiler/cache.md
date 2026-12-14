@@ -102,7 +102,7 @@ lowering 在 native 产码总耗时里占比很小，实测净收益为负；保
 
 - 编译器包（本包模块含 `Vunac.Loader.CompilerId`）的身份 = 本包源闭包（模块名 → 内容哈希，
   按名排序）+ 依赖身份摘要（源码闭包 + 归一后的 manifest）+ `vunac-id 2`（`Fingerprint.compilerIdOf`）；
-  依赖路径只是位置：同源换目录不换身份，也不需要为纯搬目录轮换 seed；
+  依赖路径只是位置：同源换目录不换身份，也不需要为纯搬目录重新 pin 自举锚点；
 - 其他包的身份 = 构建它的编译器的身份（继承）。
 
 源闭包摘要不是多项式滚动：`(模块名, 内容键)` 经 `Bytes` 自定界编码后取 `Hash.contentKey`
@@ -111,7 +111,8 @@ lowering 在 native 产码总耗时里占比很小，实测净收益为负；保
 `vuna pack` / `vuna compile` 把身份写进产物目录的 `build-id`（与 `build.sh` 同级）；
 `build-meta.json` 的 `compiler` 段记录的是**二进制身份** `cache-tag`（不是 `vunaVersion`），
 所以同版本不同二进制不会命中旧产物。`nix/build/packages.nix` 装到 `$out/build-id`；
-`seed-native/build-id` 由 rotation 一起生成、随信任锚点入库。运行时读取顺序：`VUNAC_TAG`
+自举锚点的 `build-id` 随发布产物（`vunac-<version>-x86_64-linux.tar.zst`）分发，`vunac-bootstrap`
+解包后装到 `$out/build-id`。运行时读取顺序：`VUNAC_TAG`
 （排障 / 测试）→ `$out/build-id`（回退 `$out/bin/build-id`；构建布局读 `DIR/build-id`）→
 路径 + 大小 + mtime 兜底（未安装的临时产物）。
 
@@ -120,17 +121,17 @@ lowering 在 native 产码总耗时里占比很小，实测净收益为负；保
 
 ### 缓存命名空间（`cache-tag`）
 
-`build-id` 只由**源码闭包**决定：同一份源码由不同 seed 构建出的二进制仍共享 `build-id`
-（旋转窗口内两者并不保证行为一致）。因此缓存键另有一层**二进制身份** `cache-tag`：
-`nix/build/packages.nix` 在构建 `vunac-seed` / `vunac-native` / `vunac-native` 后写入
-`$out/cache-tag`（= 产物二进制的 sha256），产品安装时复制同一个文件。每个插件派生装到自己
-`$out/` 的 `cache-tag` / `build-id` 都来自**构建它的 seed**：产品与自动化工具面的编译器插件
-也是 seed 二进制，三处的编译器身份必须同源，否则编译器插件进程与 LSP / REPL 进程各算一套
-`pkgEnv`，精化单元地址随进程分叉。运行时读取顺序：`VUNA_CACHE_TAG` → `$out/cache-tag` →
-回退 `build-id`（开发构建与旧安装）。
+`build-id` 只由**源码闭包**决定：同一份源码由不同自举锚点构建出的二进制仍共享 `build-id`
+（两者的行为并不保证一致）。因此缓存键另有一层**二进制身份** `cache-tag`：
+`nix/build/packages.nix` 在构建 `vunac-bootstrap` / `vunac-native` 等派生后写入
+`$out/cache-tag`（`vunac-bootstrap` 的取值是解包二进制的 sha256），产品安装时复制同一个文件。
+每个插件派生装到自己 `$out/` 的 `cache-tag` / `build-id` 都来自**构建它的编译器**：产品与
+自动化工具面的编译器插件就是自举锚点（`vunac-bootstrap`），三处的编译器身份必须同源，否则
+编译器插件进程与 LSP / REPL 进程各算一套 `pkgEnv`，精化单元地址随进程分叉。运行时读取顺序：
+`VUNA_CACHE_TAG` → `$out/cache-tag` → 回退 `build-id`（开发构建与旧安装）。
 
-它只参与缓存 key，不写进产物、不参与 rotation 的 fixed point（`seed-native/build-id` 仍是源码
-身份）。代价是同一源码的两次字节不同构建会各自冷一次缓存。
+它只参与缓存 key，不写进产物、不参与自举链的 fixed point（`build-id` 仍是源码身份）。
+代价是同一源码的两次字节不同构建会各自冷一次缓存。
 
 精化单元（`.elab`）同样按 `cache-tag` 换代：帧 tag 是
 `vuna-object 1/elab-unit/<身份摘要>`，身份摘要 = `SHA-256(cache-tag)`，只含十六进制，
@@ -153,7 +154,7 @@ tag 则让 `--explain` 能直接区分 `stale:compiler-identity` 与 `stale:inpu
 
 | 场景 | 状态目录 | 为什么 |
 | --- | --- | --- |
-| seed rotation 两遍 | 各自全新的 `VUNA_PKG_STATE` | 共享缓存会让 runtime 位置表路径归一不同、fixed point 假失败 |
+| 自举链各跳（stage1 → stage2 → stage3） | 各自全新的 `VUNA_PKG_STATE` | 共享缓存会让 runtime 位置表路径归一不同、fixed point 假失败 |
 | growth / bench 探针 | 每档空 `VUNA_PKG_STATE` | 预热状态会把读数磨平 |
 | suite（`vuna-run-tests`） | `~/.vuna/test-state` | `52_cache_framing` 会故意截断精化单元；共用会打回所有开发缓存 |
 | nix 沙箱（checks / packages） | `$TMPDIR/vuna-state` | 只读源码树不能写包内 `.vuna` |

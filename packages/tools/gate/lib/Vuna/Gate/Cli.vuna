@@ -175,7 +175,8 @@ missingCaseScriptsGo reg (path :: rest) acc =
 -- | 内部：登记项是否至少有一个触发条件。
 hasTrigger : Triggers -> Bool
 hasTrigger tr =
-  tr.trigAlways || tr.trigPackages /= [] || tr.trigKinds /= [] || tr.trigTypes /= [] || tr.trigSeed
+  tr.trigAlways
+    || tr.trigPackages /= [] || tr.trigKinds /= [] || tr.trigTypes /= [] || tr.trigBootstrap
 
 -- | 内部：每条 check 至少被 `nightly` 选中；fast check 至少被 `edit` 选中。
 coverageProblems : Registry -> List String
@@ -288,7 +289,7 @@ triggerLabelsOf spec =
   let
     tr = spec.checkTriggers
   in nubNames
-    (append (map (\p => "pkg:${p}") tr.trigPackages) $ append (map (\k => "kind:${k}") tr.trigKinds) $ append (map (\t => "type:${t}") tr.trigTypes) $ append (map (\s => "side:${s}") tr.trigSides) (if tr.trigSeed then ["seed"] else []))
+    (append (map (\p => "pkg:${p}") tr.trigPackages) $ append (map (\k => "kind:${k}") tr.trigKinds) $ append (map (\t => "type:${t}") tr.trigTypes) $ append (map (\s => "side:${s}") tr.trigSides) (if tr.trigBootstrap then ["bootstrap"] else []))
 
 -- | 内部：一组登记的预热组（任一条需要 tools 就是 tools）。
 warmOfSpecs : List CheckSpec -> String
@@ -365,9 +366,9 @@ deferredOwner : List (String, String) -> String
 deferredOwner [] = ""
 deferredOwner ((_, owner) :: _) = owner
 
--- | 内部：`--changed` 生效时，`--label` 只接受非路径维度（PR 类型 / seed）。
+-- | 内部：`--changed` 生效时，`--label` 只接受非路径维度（PR 类型 / bootstrap）。
 isNonPathLabel : String -> Bool
-isNonPathLabel l = startsWith "type:" l || l == "seed"
+isNonPathLabel l = startsWith "type:" l || l == "bootstrap"
 
 -- | 内部：从参数得到计划。`--check` 直接点名，其余走 planner。
 planFromArgs : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => Registry -> Parsed -> Eff r (Check (Plan, List InventoryCase, List InventoryCase))
@@ -550,7 +551,7 @@ kindLabel "test" = Just "kind:test"
 kindLabel "ci" = Just "kind:ci"
 kindLabel "docs" = Just "kind:docs"
 kindLabel "meta" = Just "kind:meta"
-kindLabel "seed" = Just "seed"
+kindLabel "bootstrap" = Just "bootstrap"
 kindLabel _ = Nothing
 
 -- | 内部：不是 workspace 包、但仍属代码面的路径。

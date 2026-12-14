@@ -1,5 +1,5 @@
 -- | 编译器诊断 → LSP 诊断的转换链：按文件取包上下文、跑 DT 精化与 lint，把结构化诊断发布成
--- `textDocument/publishDiagnostics` / `textDocument/diagnostic` 的 JSON。工具链模块，不进 seed 闭包。
+-- `textDocument/publishDiagnostics` / `textDocument/diagnostic` 的 JSON。工具链模块，不进 编译器闭包。
 --
 -- 诊断来源：解析失败 ⇒ 一条带位置的 parse 诊断；有 `module` 头按模块源码路径、无头按入口语义
 -- 做 DT 精化；依赖文件（`spanFile` 不是当前文件）的错误被过滤掉——每个打开的文件只发布自己的

@@ -1,5 +1,5 @@
 # 自举链的构建产物与按需 / 开发用包装：
-#   seed-native/ → vunac-seed（stage 0）→ vunac-native（stage 1）
+#   bootstrap.lock（发布产物）→ vunac-bootstrap（stage 0）→ vunac-native（stage 1）
 #   → 每库包一个派生（接口预热）→ 每插件一个派生
 #   → vunac-native-with-<backend>（编译器 + 选定后端插件）
 #   → vuna（面向最终用户的完整捆绑包；nix 生态与自动化不依赖它）
@@ -49,7 +49,7 @@ let
   '';
 
   # 所有 stage 产物共享的派生形状；build 脚本内容决定 drvPath，改动会改变
-  # vunac-seed / vunac-* 的派生哈希。
+  # vunac-bootstrap / vunac-* 的派生哈希。
   mkStage =
     {
       name,
@@ -134,7 +134,7 @@ let
           true;
     };
 
-  # 单目录源码（seed / base / wasm-host / 运行时安装的包源码）：从 git 源取子树，
+  # 单目录源码（base / wasm-host / 运行时安装的包源码）：从 git 源取子树，
   # 得到与整棵树无关的独立 store 路径。
   dirSrc =
     name: rel:
@@ -145,26 +145,52 @@ let
 
   baseSrc = dirSrc "vuna-base-src" "packages/shared/base";
   obsSrc = dirSrc "vuna-obs-src" "packages/tools/obs";
-  nativeSeedSrc = dirSrc "vunac-native-seed-src" "seed-native";
   wasmHostSrc = dirSrc "vuna-wasm-host-src" "wasm-host";
 
-  # stage 0（native）：提交入库的 .s 文件集，用 seed-native/build.sh（cc）构建。
-  # 产物只依赖 `seed-native/`；它不经过外部宿主编译器。
-  vunac-native-seed = mkStage {
-    name = "vunac-native-seed-${version}";
-    description = "vuna native seed compiler (stage 0, .s file set)";
-    mainProgram = "vunac-seed";
-    build = ''
-      mkdir -p "$out/bin"
-      cp -r ${nativeSeedSrc} seed
-      chmod -R u+w seed
-      cd seed
-      sh build.sh
-      cp bin/vunac "$out/bin/vunac-seed"
-      sha256sum "$out/bin/vunac-seed" | cut -d' ' -f1 > "$out/cache-tag"
-      if [ -f build-id ]; then cp build-id "$out/build-id"; fi
-    '';
-  };
+  # 自举锚点：`bootstrap.lock` 指向最近一次发布产出的 stage 3 编译器。nix 直接消费
+  # 打包好的二进制（只校验 sha256），不重编编译器；`.s` 文件集只在发布侧做审计。
+  # 口径见 docs/reference/compiler/bootstrap.md。
+  bootstrap = import ./bootstrap.nix { inherit lib; };
+
+  bootstrapTarball =
+    if bootstrap.local != "" then
+      builtins.path {
+        path = bootstrap.local;
+        name = "vunac-${bootstrap.version}-x86_64-linux.tar.zst";
+      }
+    else
+      pkgs.fetchurl {
+        name = "vunac-${bootstrap.version}-x86_64-linux.tar.zst";
+        url = bootstrap.url;
+        hash = bootstrap.hash;
+      };
+
+  # stage 0（native）：从发布产物解包出的编译器。输出形状与 stage 1 一致
+  # （`bin/vunac` + `cache-tag` + `build-id`），下游派生不区分两者。
+  vunac-bootstrap =
+    pkgs.runCommand "vunac-bootstrap-${bootstrap.version}"
+      {
+        nativeBuildInputs = [
+          pkgs.zstd
+          pkgs.gnutar
+        ];
+        meta = {
+          description = "vuna native bootstrap compiler (stage 0, released binary ${bootstrap.version})";
+          mainProgram = "vunac";
+          license = lib.licenses.mit;
+        };
+      }
+      ''
+        mkdir -p "$out/bin" unpack
+        tar --zstd -xf ${bootstrapTarball} -C unpack
+        cp unpack/bin/vunac "$out/bin/vunac"
+        chmod 0755 "$out/bin/vunac"
+        # 发布产物带 `build-version` / `build-id`：身份来自编译器闭包摘要，
+        # 缺失时 `Vunac.Loader.CompilerId` 只能退回路径兜底。
+        if [ -f unpack/build-id ]; then cp unpack/build-id "$out/build-id"; fi
+        if [ -f unpack/build-version ]; then cp unpack/build-version "$out/build-version"; fi
+        sha256sum "$out/bin/vunac" | cut -d' ' -f1 > "$out/cache-tag"
+      '';
 
   # 生成器自身的构建占位：`BuiltinArtifact` 静态 import 驱动，驱动又 import
   # `Vunac.Builtin.CoreState`。生成器只编译 `packages/shared/core`（`packageOwnsBuiltin` 为真），
@@ -182,7 +208,7 @@ let
     coreStatePayload = "@core-state-stub"
   '';
 
-  # Core 内建产物生成器：用**种子**编译器把 `packages/compiler/vunac/app/Debug/BuiltinArtifact.vuna`
+  # Core 内建产物生成器：用**自举锚点**把 `packages/compiler/vunac/app/Debug/BuiltinArtifact.vuna`
   # 编成独立二进制。二进制只装在 `$out/bin/vunac`；`vuna-core-state` 与 devShell /
   # rotation 在仓库根布局里运行它生成真实产物。
   vuna-builtin-artifact = mkStage {
@@ -200,14 +226,14 @@ let
       # 全新包状态：产物必须只由当前源码 + 当前编译器决定，不能吃上一次构建的接口缓存。
       export VUNA_PKG_STATE="$TMPDIR/state"
       mkdir -p "$VUNA_PKG_STATE"
-      ${vunac-native-seed}/bin/vunac-seed pack --target native --entry packages/compiler/vunac/app/Debug/BuiltinArtifact.vuna --out "$TMPDIR/gen" packages/compiler/vunac
+      ${vunac-bootstrap}/bin/vunac pack --target native --entry packages/compiler/vunac/app/Debug/BuiltinArtifact.vuna --out "$TMPDIR/gen" packages/compiler/vunac
       cp "$TMPDIR/gen/bin/vunac" "$out/bin/vunac"
     '';
   };
 
   # 真正的内建 `Core` 产物：构建期从 `packages/shared/core` 生成，不入库。
   # 一份完整精化接口（编译器用），一份表面投影（导出表 + fixity，工具链用）；同一次精化、同一份真源。
-  # 输入只有当前源码与种子编译器；产物路径里的逻辑名不携带构建根，可以安全放进 store。
+  # 输入只有当前源码与自举锚点；产物路径里的逻辑名不携带构建根，可以安全放进 store。
   vuna-core-state =
     pkgs.runCommand "vuna-core-state-${version}"
       {
@@ -267,12 +293,12 @@ let
       export VUNA_ELAB_FULL=1
       export VUNA_PKG_STATE="$TMPDIR/state"
       mkdir -p "$VUNA_PKG_STATE"
-      ${vunac-native-seed}/bin/vunac-seed pack --target native --entry packages/compiler/vunac/app/Debug/NativeIr.vuna --out "$TMPDIR/ir" packages/compiler/vunac
+      ${vunac-bootstrap}/bin/vunac pack --target native --entry packages/compiler/vunac/app/Debug/NativeIr.vuna --out "$TMPDIR/ir" packages/compiler/vunac
       cp "$TMPDIR/ir/bin/vunac" "$out/bin/vuna-native-ir"
     '';
   };
 
-  # 单个库包派生：用 seed 编译器先接上直接依赖的包状态，再对该包做一次 build
+  # 单个库包派生：用自举锚点先接上直接依赖的包状态，再对该包做一次 build
   # （Core 库：接口 + Core 对象），把完整包状态（接口 / 模块顺序 / 包身份）留在
   # `$out/store`。包状态按地址寻址，下游派生把它拷进自己的 `$TMPDIR` 就能直接复用；
   # 改一个库包只重建它和依赖它的派生。stage1 只用于编译器测试，不参与产品包构建。
@@ -310,10 +336,10 @@ let
           s: ''cp -a --reflink=auto --no-preserve=mode ${s}/store/. "$VUNA_PKG_STATE/"''
         ) stores}
         chmod -R u+w "$VUNA_PKG_STATE"
-        ${vunac-native-seed}/bin/vunac-seed build "${pkgPathOf dir}"
+        ${vunac-bootstrap}/bin/vunac build "${pkgPathOf dir}"
         cp -a --reflink=auto "$VUNA_PKG_STATE" "$out/store"
-        cp ${vunac-native-seed}/cache-tag "$out/cache-tag"
-        if [ -f ${vunac-native-seed}/build-id ]; then cp ${vunac-native-seed}/build-id "$out/build-id"; fi
+        cp ${vunac-bootstrap}/cache-tag "$out/cache-tag"
+        if [ -f ${vunac-bootstrap}/build-id ]; then cp ${vunac-bootstrap}/build-id "$out/build-id"; fi
       '';
 
   # 库包派生的对外属性名：改名后的 core / compiler / compiler-base 用新名字，
@@ -384,13 +410,13 @@ let
         chmod -R u+w "$TMPDIR/vuna-state"
         export VUNA_PKG_STATE="$TMPDIR/vuna-state"
         export VUNA_ELAB_FULL=1
-        ${vunac-native-seed}/bin/vunac-seed pack --target native "${pkgPathOf dir}" --out "$TMPDIR/vuna-out"
+        ${vunac-bootstrap}/bin/vunac pack --target native "${pkgPathOf dir}" --out "$TMPDIR/vuna-out"
         cp "$TMPDIR/vuna-out/bin/${pkg}" "$out/bin/${installAs}"
-        # 产品 / 自动化工具面的编译器插件就是 seed 二进制（`vunac-seed`），
-        # 库包 store 也由 seed 构建：插件的 `cache-tag` / `build-id` 必须与它们同源，
+        # 产品 / 自动化工具面的编译器插件就是自举锚点（`vunac-bootstrap`），
+        # 库包 store 也由它构建：插件的 `cache-tag` / `build-id` 必须与它们同源，
         # 否则编译器插件进程与工具进程各算一套 `pkgEnv`，跨进程的精化单元互相读不到。
-        cp ${vunac-native-seed}/cache-tag "$out/cache-tag"
-        if [ -f ${vunac-native-seed}/build-id ]; then cp ${vunac-native-seed}/build-id "$out/build-id"; fi
+        cp ${vunac-bootstrap}/cache-tag "$out/cache-tag"
+        if [ -f ${vunac-bootstrap}/build-id ]; then cp ${vunac-bootstrap}/build-id "$out/build-id"; fi
         ${lib.optionalString propagateStore ''
           cp -a --reflink=auto "$TMPDIR/vuna-state" "$out/store"
         ''}
@@ -511,7 +537,7 @@ let
     pkgs.runCommand "vuna-${version}"
       {
         meta = {
-          description = "vuna CLI (seed-built, plugins + seed compiler)";
+          description = "vuna CLI (plugins + bootstrap compiler)";
           mainProgram = "vuna";
           license = lib.licenses.mit;
         };
@@ -527,22 +553,22 @@ let
         cp ${vuna-repl}/bin/vuna-repl "$out/bin/vuna-repl"
         cp ${vuna-test}/bin/vuna-test "$out/bin/vuna-test"
         cp ${vuna-target-wasm}/bin/vuna-target-wasm "$out/bin/vuna-target-wasm"
-        cp ${vunac-seed}/bin/vunac "$out/bin/vunac"
-        cp ${vunac-seed}/cache-tag "$out/cache-tag"
+        cp ${vunac-bootstrap}/bin/vunac "$out/bin/vunac"
+        cp ${vunac-bootstrap}/cache-tag "$out/cache-tag"
         cp -r ${baseSrc} "$out/base"
         # 应用面观测库是生态包：随产品安装源码，用户显式写路径依赖后使用。
         cp -r ${obsSrc} "$out/obs"
         # `vuna run --target wasm` 的执行宿主（Node/V8，`Vuna.Toolchain.Run.wasmRunner` 按此布局查找）。
         cp -r ${wasmHostSrc} "$out/share/vuna/wasm-host"
-        if [ -f ${vunac-seed}/build-id ]; then cp ${vunac-seed}/build-id "$out/build-id"; fi
+        if [ -f ${vunac-bootstrap}/build-id ]; then cp ${vunac-bootstrap}/build-id "$out/build-id"; fi
         # 完整构建串落在产物根：`vuna --version` / `vunac --version` 读它（见
         # `Vunac.Base.Version.buildVersionEff`）。
         printf '%s\n' "${buildInfo.full}" > "$out/build-version"
       '';
 
   # 自动化 / 工具面的默认组合：CLI + 插件目录，用 `VUNA_EXEC_PATH` 串联，不复制成产品包。
-  # 编译器插件与产品一致用**已安装的 seed 二进制**（`vunac-seed`），不用
-  # stage 1：库包 store 由 seed 构建，插件派生的 `cache-tag` / `build-id` 也是 seed 身份；
+  # 编译器插件与产品一致用**自举锚点**（`vunac-bootstrap`），不用 stage 1：
+  # 库包 store 由锚点构建，插件派生的 `cache-tag` / `build-id` 也是它的身份；
   # exec path 上的编译器必须同身份，否则工具进程与编译器各算一套 `pkgEnv`，跨进程的模块
   # 接口 / 依赖哈希必然失配（44p / 44l1 的 `iface-miss` 就是这条）。
   automationPlugins = [
@@ -553,7 +579,7 @@ let
     vuna-lsp
     vuna-repl
     vuna-test
-    vunac-seed
+    vunac-bootstrap
     vuna-target-wasm
   ];
   automationExecPath = lib.concatMapStringsSep ":" (p: "${p}/bin") automationPlugins;
@@ -606,7 +632,7 @@ let
   vuna-run-tests = import ./run-tests.nix {
     inherit
       pkgs
-      vunac-native-seed
+      vunac-bootstrap
       vuna-core-state
       ;
     vuna-cli = vuna-cli;
@@ -620,8 +646,8 @@ let
     tools = e2eTools;
   };
 
-  # native 宿主编译器：由 `seed-native`（stage 0）把当前编译器源码编到 native。
-  # 它是开发 / CI 产物（不进 seed、不进 TCB），口径见 docs/reference/native-selfhost.md。
+  # native 宿主编译器：由自举锚点（stage 0）把当前编译器源码编到 native。
+  # 它是开发 / CI 产物（不进 TCB），口径见 docs/reference/native-selfhost.md。
   #
   # 只装二进制和身份文件：native 插件在 `vunac-native-with-native` 里，
   # 需要它直接产 native 的消费者依赖那个组装产物；多个后端用 `VUNA_EXEC_PATH` 组合。
@@ -639,7 +665,7 @@ let
     # 这里只算 compiler 自己的模块。
     cp -a --reflink=auto --no-preserve=mode ${libPkgs.vunac}/store/. "$VUNA_PKG_STATE/"
     chmod -R u+w "$VUNA_PKG_STATE"
-    ${vunac-native-seed}/bin/vunac-seed pack packages/compiler/vunac --target native --out "$TMPDIR/native"
+    ${vunac-bootstrap}/bin/vunac pack packages/compiler/vunac --target native --out "$TMPDIR/native"
     cp "$TMPDIR/native/bin/vunac" "$out/bin/vunac"
     if [ -f "$TMPDIR/native/build-id" ]; then cp "$TMPDIR/native/build-id" "$out/build-id"; fi
     sha256sum "$out/bin/vunac" | cut -d' ' -f1 > "$out/cache-tag"
@@ -653,7 +679,7 @@ let
     build = vunacNativeBuild;
   };
 
-  # 未 strip 的同源编译器：只给 gdb / DWARF 级调试（不进 seed / TCB，也不参与门禁）。
+  # 未 strip 的同源编译器：只给 gdb / DWARF 级调试（不进 TCB，也不参与门禁）。
   vunac-native-debug = mkStage {
     name = "vunac-native-debug-${version}";
     description = "vuna compiler built for x86-64 native, unstripped (gdb)";
@@ -702,25 +728,6 @@ let
 
   vunac-native-with-native = vunac-native;
 
-  # 已安装的 seed 编译器（`vunac` 名字 + seed 身份文件）。产品 bundle 与自动化 /
-  # 测试 exec path 都用它，保证「编译器 / 插件 / 库包 store」三处的 `build-id`、`cache-tag`
-  # 同源；stage 1 只留给 `seed-selfhost` 这类构建期门禁。
-  vunac-seed =
-    pkgs.runCommand "vunac-seed-${version}"
-      {
-        meta = {
-          description = "vuna seed compiler installed as vunac (seed identity)";
-          mainProgram = "vunac";
-          license = lib.licenses.mit;
-        };
-      }
-      ''
-        mkdir -p "$out/bin"
-        cp ${vunac-native-seed}/bin/vunac-seed "$out/bin/vunac"
-        cp ${vunac-native-seed}/cache-tag "$out/cache-tag"
-        if [ -f ${vunac-native-seed}/build-id ]; then cp ${vunac-native-seed}/build-id "$out/build-id"; fi
-      '';
-
   # 浏览器可跑面冒烟（e2e / 按需；**不进 `checks` 门禁**）：Playwright 驱动
   # `pkgs.playwright-driver` 的 chromium（revision 与 `pkgs.playwright` 对齐），
   # 在构建里跑默认特性 validate + headless 实跑（`chromium.launch` + `page.evaluate`）。
@@ -729,7 +736,7 @@ let
       {
         nativeBuildInputs = [ vuna-cli ] ++ e2eTools ++ [ pkgs.playwright-driver.browsers-chromium ];
         VUNA = "${vuna-cli}/bin/vuna";
-        VUNAC = "${vunac-seed}/bin/vunac";
+        VUNAC = "${vunac-bootstrap}/bin/vunac";
         VUNA_EXEC_PATH = "${automationExecPath}";
         VUNA_WASM_RUNNER = "${wasmHostSrc}/run.mjs";
         VUNA_PLAYWRIGHT = "${pkgs.playwright}";
@@ -818,8 +825,7 @@ let
   # compiler 组：编译器 + 跨区仓库检查（fmt / lint / doc / obs / 测试引擎）与后端；
   # tools 组再加产品入口与 cost / lsp / repl（工具面 + 产品面测试）。
   prewarmCompilerDeps = [
-    vunac-native-seed
-    vunac-seed
+    vunac-bootstrap
     vuna-gate
     vuna-fmt
     vuna-lint
@@ -874,8 +880,7 @@ in
     vuna-version-module
     vuna-native-ir
     vuna-target-wasm
-    vunac-seed
-    vunac-native-seed
+    vunac-bootstrap
     vunac-native
     vunac-native-debug
     vunac-native-with-wasm

@@ -6,7 +6,7 @@
 #   scripts/github/pr-labels.sh --base origin/main
 #   scripts/github/pr-labels.sh packages/shared/vunac-frontend/lib/Vunac/Frontend/Parser.vuna
 #
-# 输出一行一个标签，已排序去重：`code` / `test` / `ci` / `docs` / `meta` / `seed`
+# 输出一行一个标签，已排序去重：`code` / `test` / `ci` / `docs` / `meta` / `bootstrap`
 # 加 `c:<pkg>`。标签只做展示；门禁选择由 `vuna-gate verify --changed` 用包图计算。
 #
 # `--base` 优先调用 `vuna-dev changed --base REV --json`（按 lexer 判定注释-only），
@@ -79,15 +79,15 @@ add_kind() {
     ci) add ci ;;
     docs) add docs ;;
     meta) add meta ;;
-    seed) add seed ;;
+    bootstrap) add bootstrap ;;
   esac
 }
 
 classify_path() {
   local file=$1 pkg rel
   case "$file" in
-    seed-native/*)
-      add seed
+    bootstrap.lock)
+      add bootstrap
       ;;
     .github/* | .githooks/* | nix/* | checks/* | scripts/* | flake.nix | flake.lock)
       add ci

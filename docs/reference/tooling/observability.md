@@ -414,9 +414,8 @@ vuna-dev obs validate TRACE
 
 回归面（每次改动后）：`vuna fmt <改动>`、`vuna check .`、`sh checks/lib/eff-boundary.sh`、
 `sh checks/lib/ir-boundary.sh`、`vuna test packages/tools/cli --filter 107_`；
-`#line` 定稿后**一次** seed rotation（先 `nix build .#vunac-native
---out-link result-compiler`，再 `sh nix/seed/rotate-native.sh ./result-compiler/bin/vunac`——轮换要
-固定的二进制，而 out-link 可能指向旧产物）。
+`#line` 定稿后需要一次自举锚点前进，它随下一次发布完成（`scripts/release/pin-bootstrap.sh`
+把 `bootstrap.lock` 指到新产物；锚点只认发布产物，不认从工作树临时构建的二进制）。
 
 ## 已知边界
 

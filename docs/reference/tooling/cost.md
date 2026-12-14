@@ -1,6 +1,6 @@
 # 代价分析与 `vuna cost`
 
-`vuna cost` 是独立插件（二进制 `vuna-cost`，不进 seed），静态推断 `Base.*` 与内建原语的
+`vuna cost` 是独立插件（二进制 `vuna-cost`，不进编译器闭包），静态推断 `Base.*` 与内建原语的
 渐进上界，并用基线守回归。复杂度不是类型健全性问题，因此它**不进 `check` 默认路径**；
 界也不写进签名或在 iface 里传播（[decisions.md](../../decisions.md) 的 DEC-cost-opt-in /
 DEC-cost-no-sig）。分析粒度是 `(pkg, module, def)`，逐定义只比较 `time` 通道；表里的

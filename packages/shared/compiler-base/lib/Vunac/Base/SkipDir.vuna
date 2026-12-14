@@ -38,8 +38,6 @@ export data SkipDir(..) : Type where
   SKDshPlugins : SkipDir
   -- | 临时草稿目录。
   SKScratch : SkipDir
-  -- | 仓库内信任锚点。
-  SKSeed : SkipDir
   -- | 构建产物 out-link。
   SKResult : SkipDir
   -- | 测试夹具目录（里面大量是故意不合法的源码）。
@@ -60,7 +58,6 @@ skipDirName SKNodeModules = "node_modules"
 skipDirName SKVscode = ".vscode"
 skipDirName SKDshPlugins = ".dsh-plugins"
 skipDirName SKScratch = "_scratch"
-skipDirName SKSeed = "seed"
 skipDirName SKResult = "result"
 skipDirName SKCorpus = "corpus"
 skipDirName SKCases = "cases"
@@ -89,7 +86,6 @@ skipDirRoles SKNodeModules = [SRPackage, SRGenerated, SRIndex, SRClean]
 skipDirRoles SKVscode = [SRGenerated, SRIndex, SRClean]
 skipDirRoles SKDshPlugins = [SRGenerated, SRIndex, SRClean]
 skipDirRoles SKScratch = [SRPackage, SRGenerated, SRIndex, SRClean]
-skipDirRoles SKSeed = [SRPackage, SRIndex, SRClean]
 skipDirRoles SKResult = [SRPackage, SRGenerated, SRIndex, SRClean]
 skipDirRoles SKCorpus = [SRPackage, SRGenerated]
 skipDirRoles SKCases = [SRGenerated, SRIndex]

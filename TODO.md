@@ -12,3 +12,6 @@
 ## 未排期
 
 - [ ] nightly 产物的多平台矩阵（当前只有 `x86_64-linux`）
+- [ ] 发布内用本版 stage3 重建产品 bundle（当前 bundle 的编译器是 `bootstrap.lock` 那一版，
+      比 tag 晚一版；做法是 `release.yml` 里用刚构建的 stage3 作为锚点再跑一次
+      `nix build .#vuna`）

@@ -1,6 +1,6 @@
 ---
 name: vuna-commits
-description: 写或校验 vuna 仓库的提交信息时使用——`type(scope): 中文描述` 的 Conventional Commits 口径、scope 选择、一次提交只做一件事、seed 轮换独立提交、开 PR 前的 rebase -i 整理。
+description: 写或校验 vuna 仓库的提交信息时使用——`type(scope): 中文描述` 的 Conventional Commits 口径、scope 选择、一次提交只做一件事、自举锚点更新独立提交、开 PR 前的 rebase -i 整理。
 ---
 
 # vuna 提交信息
@@ -13,14 +13,14 @@ type(scope): 中文描述
 
 - `type` 用小写：`feat` / `fix` / `docs` / `chore` / `refactor` / `test` / `perf` / `build` / `ci` / `style` / `revert`。
 - `scope` 用受影响的包或子系统短名，例如 `compiler` / `elab` / `ir` / `base` / `cli` /
-  `toolchain` / `store` / `ci` / `seed` / `docs` / `debt` / `bench`。
+  `toolchain` / `store` / `ci` / `bootstrap` / `docs` / `debt` / `bench`。
 - 描述用中文，写清「改了什么、为什么」；不要写 `update`、`fix bug`、`wip`。
 - 一次提交只做一件事；格式化、重命名、行为变更分开。
 - 这条只管提交粒度；PR 的粒度是「完整交付单元」，不要把一件工作拆成单提交 PR
   （[workflow.md](../../rules/workflow.md)「提交聚焦，PR 完整」）。
-- `seed-ocaml/` / `seed-native/` 轮换必须独立成 `chore(seed): ...`，不与特性提交混在一起；
-  改 seed 闭包的 PR 要在同一 PR 内轮换两个种子。
-- 跨后端原语 / 运行时变更在同一轮完成 OCaml → WASM → Native，提交里说明三端都已落地。
+- `bootstrap.lock` 更新（`scripts/release/pin-bootstrap.sh`）必须独立成
+  `chore(bootstrap): ...`，不与特性提交混在一起。
+- 跨后端原语 / 运行时变更在同一轮完成 Native → WASM，提交里说明两端都已落地。
 
 ## 开 PR 前整理
 
@@ -42,5 +42,5 @@ feat(store): 对象库按输入摘要复用视图
 fix(elab): 实例头实参取尽时不再伪造 Int 类型
 docs(debt): 同步 gh#100 的现状
 test(store): 锁定精简后的对象库布局
-chore(seed): 轮换 seed
+chore(bootstrap): 锚点指向 v0.1.0-alpha.1 的发布产物
 ```

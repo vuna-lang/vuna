@@ -80,7 +80,7 @@ done <"$tmp/links"
 
 # ---- 2. 反引号里的仓库路径必须存在 ----
 # 只查仓库内的一级目录；跳过通配、占位和生成物路径。
-grep -rhoE '`[^` ]*(packages|docs|checks|nix|scripts|test|bench|wasm-host|vscode|seed-native)/[^` ]*`' \
+grep -rhoE '`[^` ]*(packages|docs|checks|nix|scripts|test|bench|wasm-host|vscode)/[^` ]*`' \
   docs README.md AGENTS.md CONTRIBUTING.md .agents 2>/dev/null |
   sed 's/^`//; s/`$//' | sort -u >"$tmp/paths"
 while IFS= read -r p; do
@@ -92,7 +92,7 @@ while IFS= read -r p; do
   # 只查仓库根下的真实路径；包内相对路径（cases/…、compiler/tests/…）是示意，不是
   # 从仓库根可解析的引用。
   case "$p" in
-    packages/* | docs/* | checks/* | nix/* | scripts/* | bench/* | wasm-host/* | vscode/* | seed-native/*) ;;
+    packages/* | docs/* | checks/* | nix/* | scripts/* | bench/* | wasm-host/* | vscode/*) ;;
     *) continue ;;
   esac
   case "$p" in

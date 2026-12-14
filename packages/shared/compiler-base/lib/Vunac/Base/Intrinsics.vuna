@@ -1050,7 +1050,7 @@ fromFloatMethodName = langItemText LiFromFloatMethodName
 
 -- | 所有内建声明（基础表；浮点表另立，见 `floatIntrinsics`）。用户可见项进 Loader/prelude；
 -- 内部 `bi_*` 只服务 codegen。分成两张表是为了让每段列表字面量的项大小留在
--- seed 擦除检查的 fuel 内（bootstrap 约束，见 docs/reference/bootstrap.md）。
+-- 自举锚点的擦除检查 fuel 内（bootstrap 约束，见 docs/reference/compiler/bootstrap.md）。
 baseIntrinsics : List Intrinsic
 -- 效果原语（`prim_*` 名；任何包可直接使用，推荐经 `Base.Effect.Core` 标签 + handler）。
 -- 精化器合成的比较/相等特化名（内部：不对用户源码可见）。
@@ -1205,7 +1205,7 @@ floatIntrinsics =
 
 -- | Eff 动作版本的宿主原语：名字是隐藏的 `@vuna@prim_eff_*`，
 -- 类型为 `Eff [] a`。单独成表是为了让每段列表字面量
--- 留在 seed 的 fuel 内（同 `floatIntrinsics`）。
+-- 留在锚点的 fuel 内（同 `floatIntrinsics`）。
 effIntrinsics : List Intrinsic
 -- 内建 ConsoleOp 宿主打印（宿主原语叶子不在行里）。
 -- 带内建 FsOp 行的宿主原语（entry 自动预装用）。
@@ -1363,7 +1363,7 @@ effIntrinsics =
 
 -- | 多线程原语（`Base.Thread` 的宿主层）：线程句柄、互斥、条件变量、原子单元。
 --
--- 单独成表是为了让每段列表字面量留在 seed 的 fuel 内（同 `floatIntrinsics`）。
+-- 单独成表是为了让每段列表字面量留在锚点的 fuel 内（同 `floatIntrinsics`）。
 -- 每个原语都有可见名（宿主层逃生口）与 `@vuna@` 隐藏别名（base 库使用）。
 -- 语义见 docs/reference/primitives.md；OCaml/native 实现，wasm 在 IR 符号层拒绝。
 threadIntrinsics : List Intrinsic

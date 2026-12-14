@@ -3,7 +3,7 @@ name = "vuna-tests-cost"
 cost = "fast"
 tags = ["kind:test", "warm:tools", "pkg:vuna-cost", "only:pr", "only:merge"]
 weight = 75
-requires = ["vuna", "vuna-cost", "vuna-dev", "exec-path", "seed"]
+requires = ["vuna", "vuna-cost", "vuna-dev", "exec-path", "bootstrap"]
 description = "cost area 切片"
 
 [pkg]

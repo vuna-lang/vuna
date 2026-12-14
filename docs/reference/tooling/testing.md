@@ -38,7 +38,7 @@ nix run .#vuna -- fmt <改动的文件或目录>                   # 写完格�
 
 需要起子进程的工具链用例写成模块 case（`Test.Command` + `Test.Host.hostRun`）或
 sidecar。module case wrapper 注入 `VUNA` / `VUNA_SUITE_ROOT` /
-`VUNA_TEST_ROOT` / `VUNA_SEED` / `OCAMLOPT` / `VUNA_BUILD_JOBS`，文件准备用
+`VUNA_TEST_ROOT` / `VUNA_BOOTSTRAP` / `OCAMLOPT` / `VUNA_BUILD_JOBS`，文件准备用
 `hostWriteFile` / `hostEnsureDir`，断言仍走 `Test.Observe` / `Test.Expect`。
 
 ## sidecar case（`tests/cases/<name>/case.toml`）
@@ -261,10 +261,10 @@ jobs=1；外层 `Test.Driver` 仍按 `--jobs` 在模块之间并行）。每条 
 vuna-test = "../test"
 ```
 
-`[test-dependencies]` 只在 `vuna test` 的测试上下文加载（正常 build / seed 不加载）；示例见
-`packages/tools/obs/tests/Smoke.vuna`。进 seed 的包加这个 section 时先确认当前 seed 仍能
-构建该包（`nix build .#vunac-native-seed`），需要时先按 [bootstrap.md](../compiler/bootstrap.md)
-轮换。
+`[test-dependencies]` 只在 `vuna test` 的测试上下文加载（正常 build / 自举产物不加载）；示例见
+`packages/tools/obs/tests/Smoke.vuna`。进编译器闭包的包加这个 section 时先确认自举锚点仍能
+构建当前源码（`nix build .#vunac-native`），需要时先按 [bootstrap.md](../compiler/bootstrap.md)
+发布并 pin 锚点。
 
 `CompilerKit`（`import Support.CompilerKit`）依赖 `Vunac.*` 与 `PackageContext`，因此不能
 放进只依赖 base 的 `vuna-test`，也不会被 `vuna test` 当作用例发现。组合子：`withPkg` /
@@ -408,7 +408,7 @@ sidecar 用 `[case] areas` 声明 area tag。
   一个 `[[observe]]` 就是一次执行，执行器只产出 `Observation`，判定统一走
   `Test.Observe.checkObservation`（`Test.Exec`）；
   每个 case 有独立 `TMPDIR` / `XDG_STATE_HOME`，默认 cwd 是项目根，环境注入
-  `VUNA` / `VUNA_SEED` / `VUNA_BASE` / `OCAMLOPT` / `VUNA_SUITE_ROOT` /
+  `VUNA` / `VUNA_BOOTSTRAP` / `VUNA_BASE` / `OCAMLOPT` / `VUNA_SUITE_ROOT` /
   `VUNA_TEST_ROOT` / `TMPDIR` / `VUNA_PKG_STATE` / `XDG_CACHE_HOME`。
 - **模块 case**：需要宿主 API 准备文件、循环 / 条件 / 复杂断言时写普通 Vuna 代码，
   用 `Test.Host.hostRun` + `Test.Command`（见 [testing.md] 迁移指南）。
@@ -465,7 +465,7 @@ file-contains = ["<path> <fragment>"]
 | `check-session` | `Test.App.Pipeline.Check`：单文件会话（`InProc.checkFileSessioned`）的诊断 vs `.diag.json`；会话不可用即失败 |
 | `lint` / `fix` | `Test.App.Pipeline.Lint`：`vuna lint` 输出 vs `.out` + 期望退出码；`--fix` 后内容 vs `.expected` 并验证幂等 |
 | 运行期错误（`.run.err`） | `Test.App.Pipeline.Runtime`：compile+build+run；输出片段 + 退出码非 0 |
-| seed | `discoverCases` 固定追加的冒烟 case（`Test.App.Pipeline.Seed`），不是 family kind |
+| bootstrap | `discoverCases` 固定追加的冒烟 case（`Test.App.Pipeline.Bootstrap`），不是 family kind |
 | discovery 失败 | `Case.caseState = Broken`，显式失败而不是静默跳过 |
 
 ## 执行模型
@@ -688,4 +688,4 @@ discovery 里报 `__missing__`，也会让孤儿审计误报。
 - 门禁分组、CI 分片、native conformance、本地 check 命令：[testing-gates.md](testing-gates.md)
 - 测试命令的 flag、退出码与 `vuna-dev` 边界：[cli.md](cli.md)
 - 对象库与缓存布局：[cache.md](../compiler/cache.md)
-- 种子不变量与 rotation：[bootstrap.md](../compiler/bootstrap.md)
+- 自举锚点不变量与 fixed point：[bootstrap.md](../compiler/bootstrap.md)

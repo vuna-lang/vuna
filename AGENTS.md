@@ -11,8 +11,8 @@
 **它在终态里还成立吗**。推翻旧决策时在提交信息与对应主题页说明，不静默改写；已完成阶段
 与历史细节在 git 历史。当前路线：**单一 DT 路径**（唯一检查器与 codegen）。
 
-当前基线：自举链（`seed-native/` → rotation → stage1 == stage2）与编译器自检都已工作，编译器自身用
-vuna 写成；性能的度量方式与读数位置见 [performance.md](docs/reference/tooling/performance.md)，未关闭的债务见 [债务清单](https://github.com/vuna-lang/vuna/issues?q=label%3Adebt)。
+当前基线：自举链（`bootstrap.lock` → stage1 → stage2 → stage3，stage2 == stage3）与编译器自检都已工作，
+编译器自身用 vuna 写成；性能的度量方式与读数位置见 [performance.md](docs/reference/tooling/performance.md)，未关闭的债务见 [债务清单](https://github.com/vuna-lang/vuna/issues?q=label%3Adebt)。
 
 ## 阅读顺序
 
@@ -25,11 +25,11 @@ vuna 写成；性能的度量方式与读数位置见 [performance.md](docs/refe
 人类贡献者从 [CONTRIBUTING.md](CONTRIBUTING.md) 开始：分支、提交整理、PR 标签门禁与合并方式。
 
 **定位符号**用 `vuna-dev map find` / `vuna-dev map impact` / `vuna-dev api`（规程见技能 `repo-navigation`）；
-**不要做的事**：通读全仓、读 `seed-native/` 或 `docs/api.html`（生成物）。
+**不要做的事**：通读全仓、读 `docs/api.html`（生成物）。
 
 ### 按任务选读（默认搜索面）
 
-根 `.ignore` 把 `seed-native/` 与包内测试语料排除在 `rg` 默认搜索面之外；需要语料时显式
+根 `.ignore` 把包内测试语料排除在 `rg` 默认搜索面之外；需要语料时显式
 `rg --no-ignore <PAT> packages/<region>/<pkg>/tests/cases`。构建产物（`.vuna` / `result*` / `.output` /
 `docs/api.html`）已由 `.gitignore` 排除。
 
@@ -60,8 +60,8 @@ vuna 写成；性能的度量方式与读数位置见 [performance.md](docs/refe
    已按插件拆分派生（只重建改动的插件 + 安装拷贝）；要绕开 Nix、直接用宿主对象库时用
    `nix/tools/dev-loop.sh`。口径与读数见 [tooling.md §0](docs/reference/tooling/index.md)。
 
-`vunac-seed`（stage 0）来自 `nix build .#vunac-native-seed`，stage 1 是
-`nix build .#vunac-native`；需要同目录带后端插件时用 `vunac-native-with-<backend>`。
+`vunac-bootstrap`（stage 0）来自 `bootstrap.lock` 指向的发布产物（`nix build .#vunac-bootstrap`），
+stage 1 是 `nix build .#vunac-native`；需要同目录带后端插件时用 `vunac-native-with-<backend>`。
 `cc` 由 `nix develop .#check` 提供（`default` shell 不注入任何工具或变量）。
 
 Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户的完整安装）：构建 Vuna 代码用
@@ -71,15 +71,16 @@ Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户�
 
 ## 硬不变量（改坏了必须自己发现）
 
-1. **当前 seed 必须能编译当前源码，并与当前源码同步**——改动 seed 闭包的 PR 必须在同一 PR 内轮换
-   `seed-native/`（[bootstrap.md](docs/reference/compiler/bootstrap.md)）；`seed-native/` 是提交入库的信任锚点；
-2. **seed rotation 后 stage1 == stage2**（文件集逐字节一致，fixed point）；
-3. **`seed-native/` 只含编译器入口闭包**（`packages/compiler/vunac/app/Main.vuna` 的 import 闭包 ∪ 本包 `[export].modules`，
-   含它依赖的 `vuna-ir` / `vunac-base` 与内建的 native 后端；`vuna-target-wasm` 插件不在 seed）。
-   路径口径：**seed ⊆ `packages/{shared,compiler}`**，`packages/tools` 永不进 seed；
-4. **TCB 约束**：`checks.seed-native-selfhost` 守 stage1 == stage2；工具链不进 TCB。
-5. **工具链不进 TCB**：整个 `packages/tools/` 永不进入 seed 闭包（fmt/lint/repl/doc/test/Index/LSP/
-   obs/package manager 等都在 `packages/tools/`）；黑名单与路径断言见 `nix/seed/forbidden.txt` 与
+1. **自举锚点必须能编译当前源码**——stage 0 是 `bootstrap.lock` 指向的已发布二进制（仓库根，
+   只由 `scripts/release/pin-bootstrap.sh` 更新，见 [bootstrap.md](docs/reference/compiler/bootstrap.md)）；
+2. **自举链 fixed point**：stage2 与 stage3 的二进制、`.s` 文件集逐字节一致（门禁
+   `checks.bootstrap-selfhost`；stage1 与 stage2 在改 codegen 时不同是正常的）；
+3. **锚点只含编译器入口闭包**（`packages/compiler/vunac/app/Main.vuna` 的 import 闭包，
+   含它依赖的 `vuna-ir` / `vunac-base` 与内建的 native 后端；`vuna-target-wasm` 插件不在锚点）。
+   路径口径：**编译器闭包 ⊆ `packages/{shared,compiler}`**，`packages/tools` 永不进入；
+4. **TCB 约束**：`checks.bootstrap-selfhost` 守 fixed point；工具链不进 TCB。
+5. **工具链不进 TCB**：整个 `packages/tools/` 永不进入编译器闭包（fmt/lint/repl/doc/test/Index/LSP/
+   obs/package manager 等都在 `packages/tools/`）；黑名单与路径断言见 `nix/bootstrap/forbidden.txt` 与
    `checks/lib/tool-boundary.sh`；
 6. **动作入口与宿主层**：唯一动作类型是 `Eff r a`；用户面入口是 `main : Eff r a`（行里的内建宿主标签由
    entry 预装 handler；自定义效应必须在入口前 handle 成 `Nil`，未处理效应是类型错误）。
@@ -99,7 +100,7 @@ Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户�
    之外用 `runHost` / `hostSync` / `dropEffHead` / 宿主原语就地关闭宿主行（宿主探测要补成
    正常效应族，如 `Base.Effect.Tty`）；`checks.eff-boundary` 两项基线都为 0
    （`checks/data/eff-boundary.allowlist` 为空），无例外；tracing 走隐藏 runtime 原语。
-7. **唯一路径**：语言夹具、纯测试求值、包构建与 seed 全部走 DT（精化 + 擦除
+7. **唯一路径**：语言夹具、纯测试求值、包构建与自举产物全部走 DT（精化 + 擦除
    codegen，`vuna check --lib --app .` 也是 DT 自检）；没有可切换的检查器，也没有第二套 codegen；
 8. 编译器自检通过：`vuna check --lib --app .` 必须能检查自身源码——PR 门禁按 `side` 跑
    `vuna-typecheck-compiler` / `vuna-typecheck-tools`（各自包闭包），全仓
@@ -132,15 +133,14 @@ Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户�
 - **大任务拆 phase 用串行 PR**：2 dev 槽、远端写归 orchestrator；有硬代码依赖的 phase 等
   上一层合并进 `main` 再从 `origin/main` 切分支，无依赖的 phase 并行；不要给 PR 建 stack。
   细节见技能 `vuna-phase`。
-- **禁止手改 `seed-native/`**：只能 `sh nix/seed/rotate-native.sh ./result-compiler/bin/vunac` 轮换（先用
-  `nix build .#vunac-native --out-link result-compiler` 固定二进制），且独立成
-  `chore(seed): ...` 提交；含 seed 的 PR 加 `seed` 标签并优先合并
+- **禁止手改 `bootstrap.lock`**：只能 `scripts/release/pin-bootstrap.sh [VERSION]` 生成，且独立成
+  `chore(bootstrap): ...` 提交；改锚点的 PR 加 `bootstrap` 标签并优先合并
   （[workflow.md](.agents/rules/workflow.md)）。
 - **改完代码跑 `nix develop .#check -c vuna-fmt <改动的文件/目录>`**（或 `nix run .#vuna-fmt -- …`）；
   验证按改动面选，别为自测跑全量
   `nix build` / `checks` 门禁（[verification.md](.agents/rules/verification.md)）。
-- **改 `packages/compiler/vunac/` 后先验证「旧种子能编译新源码」**（`nix build .#vunac-native-seed` 或 CI 的
-  `checks.seed-native-selfhost`）；要用的新语法先以旧语法落地 → rotate → 再用新语法
+- **改 `packages/compiler/vunac/` 后先验证「锚点能编译新源码」**（`nix build .#vunac-native` 或 CI 的
+  `checks.bootstrap-selfhost`）；要用的新语法先以旧语法落地 → 发布、锚点前进 → 再用新语法
   （[verification.md](.agents/rules/verification.md)）。
 - **探索按场景选工具**：要改的模块整篇 `read`；只引用的用 `vuna-dev map` / `vuna-dev api`，
   **不要 grep**；探索完把结论落盘（技能 `repo-navigation` + [docs.md](.agents/rules/docs.md)）。
@@ -152,7 +152,7 @@ Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户�
   实现史（「旧实现如何」）与未来计划；能靠测试锁行为就不靠注释叙述
   （[comments.md](.agents/rules/comments.md)）。
 - **跨后端原语/运行时变更必须两端同步**：新增或修改 `prim_*` / 运行时语义时，按
-  **Native →（需要时）rotate seed → WASM** 的顺序在同一轮内全部实现并验收；
+  **Native →（需要时）发布并 pin 自举锚点 → WASM** 的顺序在同一轮内全部实现并验收；
   不允许只落一个后端再留 TODO（[verification.md](.agents/rules/verification.md)）。
 - **提交信息**用 `type(scope): 中文描述`（技能 `vuna-commits`）；一次提交只做一件事，
   PR 是完整交付单元（通常多个提交），别把一件事拆成串行小 PR
@@ -174,7 +174,7 @@ nix run .#vuna-run-tests -- --area compiler-frontend --cost fast # 只跑一个 
 nix run .#vuna-run-tests -- --backend wasm # 后端矩阵：只跑 matrix 允许 wasm 的 case
 nix build .#vuna --out-link result        # 产品捆绑包（面向用户）；需要固定二进制时才构建
 nix build .#vunac-native --out-link result-compiler  # 构建用编译器
-sh nix/seed/rotate-native.sh ./result-compiler/bin/vunac  # 改 seed 闭包时轮换 native seed（上面那条先跑过）
+scripts/release/pin-bootstrap.sh                        # 把 bootstrap.lock 指到最近一个已发布产物
 nix develop .#check -c vuna-toolchain deps prune --dry-run # 只报项目内未引用的包对象（不带 --dry-run 才真删）
                                           # 另有 deps clean 清整族；编译器包状态在 <pkg>/.vuna
 nix develop .#check -c vuna-test --profile pr --changed origin/main  # push / PR 的最小门禁（fmt + lint + 自检）
@@ -206,51 +206,52 @@ nix run .#vuna-dev -- map find <Module.name> # 定位符号；另有 map impact 
 | 区域 | 含义 | 成员 |
 | --- | --- | --- |
 | `packages/shared/` | 编译器与工具都直接消费的基础层 | `base` `core` `compiler-base` `ir` `plugin-kit` `vunac-frontend` `vunac-loader` |
-| `packages/compiler/` | 编译流水线、驱动与入口（`side=compiler` 的 seed 闭包） | `vunac` `vunac-core` `vunac-driver` `vunac-elab` `vunac-lowering` `vunac-native` |
-| `packages/tools/` | 插件、产品入口与工具库（`side=tools`，永不进 seed） | `vunac-tool-api` `fmt` `lint` `lsp` `repl` `cost` `test` `toolchain` `toolkit-core` `toolkit-semantic` `gate` `dev` `cli` `json` `obs` `target-wasm` |
+| `packages/compiler/` | 编译流水线、驱动与入口（`side=compiler` 的编译器闭包） | `vunac` `vunac-core` `vunac-driver` `vunac-elab` `vunac-lowering` `vunac-native` |
+| `packages/tools/` | 插件、产品入口与工具库（`side=tools`，永不进编译器闭包） | `vunac-tool-api` `fmt` `lint` `lsp` `repl` `cost` `test` `toolchain` `toolkit-core` `toolkit-semantic` `gate` `dev` `cli` `json` `obs` `target-wasm` |
 
 方向：`shared` 只依赖 `shared`；`compiler` 依赖 `shared ∪ compiler`；`tools` 依赖 `shared ∪ tools`。
 `tools` 的源码只经 `Vunac.Tool.*` 投影使用编译器内部（`vunac-tool-api` 是桥、`dev` 是仓库调试，
 两者除外）。CI 的 `side` 直接取包目录：`packages/tools/` = tools，其余 = compiler。
 
-`packages/compiler/vunac/` = 薄入口（`app/Main.vuna` + debug 入口，无 lib 导出，**进 seed**）；
-`packages/compiler/vunac-driver/` = 编译器驱动 / 构建缓存 / CLI（`Vunac.Driver.*`，**进 seed**）；
+`packages/compiler/vunac/` = 薄入口（`app/Main.vuna` + debug 入口，无 lib 导出，**进编译器闭包**）；
+`packages/compiler/vunac-driver/` = 编译器驱动 / 构建缓存 / CLI（`Vunac.Driver.*`，**进编译器闭包**）；
 `packages/shared/vunac-frontend/` = 词法 / 语法 / TOML / manifest / 包图；`packages/compiler/vunac-core/` =
 Core 项与求值；`packages/shared/vunac-loader/` = 模块图 / 名字解析 / flatten；`packages/compiler/vunac-elab/` =
-双向精化；`packages/compiler/vunac-lowering/` = Core → IR；这些包与编译器驱动一起**进 seed**。
+双向精化；`packages/compiler/vunac-lowering/` = Core → IR；这些包与编译器驱动一起**进编译器闭包**。
 `packages/shared/compiler-base/` =
 编译器与 IR 共用的最低层（`Vunac.Base.*`：位置 / 诊断 / 编码原语 / 摘要 / 落盘 / 内建符号表，
-`Vunac.Builtin` 名字表，**进 seed**）；
+`Vunac.Builtin` 名字表，**进编译器闭包**）；
 `packages/shared/ir/` = 擦除后 IR 库 `vuna-ir`（`Vuna.Ir.*`：形状 / SCC / 运行时契约 / 校验 / 表示 / 变换 / **跨进程 codec**，
-**进 seed**；编译器与后端插件都依赖它）；`packages/compiler/vunac-native/` = native 后端（`Vuna.Target.Native.*`，**进 seed**：
+**进编译器闭包**；编译器与后端插件都依赖它）；`packages/compiler/vunac-native/` = native 后端（`Vuna.Target.Native.*`，**进编译器闭包**：
 `--target native` 在进程内完成，不再有单独的后端插件）；`packages/tools/target-wasm/` = wasm 后端插件
-（`Vuna.Target.Wasm.*`，**不进 seed**：编译器按 `--target wasm` 把 IR 编码后起子进程，
+（`Vuna.Target.Wasm.*`，**不进编译器闭包**：编译器按 `--target wasm` 把 IR 编码后起子进程，
 见 [cli.md](docs/reference/tooling/cli.md)「后端插件协议」）；`packages/tools/vunac-tool-api/` = 工具侧编译器投影 `Vunac.Tool.*`（唯一允许工具包 import
-驱动 / 精化的包，**不进 seed**）；`packages/tools/gate/` = 门禁执行器 `vuna-gate`（plan / run，只读 git、`checks/` 与测试 inventory，**不进 seed**）；
+驱动 / 精化的包，**不进编译器闭包**）；`packages/tools/gate/` = 门禁执行器 `vuna-gate`（plan / run，只读 git、`checks/` 与测试 inventory，**不进编译器闭包**）；
 `packages/tools/dev/` = 开发/维护插件
-（二进制 `vuna-dev`，提供 `vuna-dev …`；测试账本 / obs / 错误码文档 / IR dump，**不进 seed**）；`packages/shared/core/` =
+（二进制 `vuna-dev`，提供 `vuna-dev …`；测试账本 / obs / 错误码文档 / IR dump，**不进编译器闭包**）；`packages/shared/core/` =
 语言内建层 `core`（源码 `lib/Core.vuna`，构建期生成编译器内嵌的
 `Vunac.Builtin.CoreState` 与工具侧的 `Vuna.Toolkit.CoreSurface`（导出表 + fixity；都是
-构建输出、不入库）；CoreState **进 seed**）；`packages/shared/base/` =
-标准库 `vuna-base`（`Base.*`，**进 seed**；跨包可见全部 `Base.*` 模块，
+构建输出、不入库）；CoreState **进编译器闭包**）；`packages/shared/base/` =
+标准库 `vuna-base`（`Base.*`，**进编译器闭包**；跨包可见全部 `Base.*` 模块，
 门面 `Base` / `Base.Data` / `Base.Class` / `Base.Container` / `Base.Effect(.Core/.Pure)`
 是推荐入口，需要时显式 `import Base`）；`packages/tools/obs/` = 应用面观测库 `vuna-obs`（模块 `Obs`，生态包，
-**不进 seed**，显式依赖后使用）；`packages/tools/test/` = 测试引擎通用层 `vuna-test`（模块 `Test.*`：Case / Expect /
-Host / Schedule / Engine / Report / Bundle / Project / Property，lib 只依赖 base；`test` 命令在 `app/`（用 `[app-dependencies]`）；**不进 seed**）；`packages/tools/cli/` = 入口包 `vuna`（`Vuna.Cli` / `Vuna.Cli.Discover`，只做发现与路由；**不进 seed**）；
+**不进编译器闭包**，显式依赖后使用）；`packages/tools/test/` = 测试引擎通用层 `vuna-test`（模块 `Test.*`：Case / Expect /
+Host / Schedule / Engine / Report / Bundle / Project / Property，lib 只依赖 base；`test` 命令在 `app/`（用 `[app-dependencies]`）；**不进编译器闭包**）；`packages/tools/cli/` = 入口包 `vuna`（`Vuna.Cli` / `Vuna.Cli.Discover`，只做发现与路由；**不进编译器闭包**）；
 `packages/tools/toolkit-core/` = 工具链共享库 `vuna-toolkit-core`（SourceScan/FixityCache/Changed/EffectExec/Cli 参数）；
 `packages/tools/toolkit-semantic/` = `vuna-toolkit-semantic`（Index/Interp/TypeRender）；
 `packages/tools/json/` = `vuna-json`（Json + Frame/Rpc/Server）；`packages/tools/{fmt,lint,lsp,repl}/` = 对应命令插件（`vuna-{fmt,lint,lsp,repl}`）；
 `packages/tools/toolchain/` = 产品工具链实现与命令接线表（二进制 `vuna-toolchain`）；
 `packages/shared/plugin-kit/` = 命令面数据模型、纯参数解析与 describe 协议（编译器与产品入口共用，只依赖 base）；
 `packages/compiler/vunac/app/Main.vuna` 同时是 `vunac` 插件入口（与自举 stage-1 同一产物，`--vuna-describe` 供入口收集命令面）；
-`seed-native/` = 提交入库的 native 信任锚点（生成物，禁止手改、别读）；`wasm-host/` = wasm 产物的
+`bootstrap.lock`（仓库根）= 自举锚点：上一版发布产物（`vunac-<version>-x86_64-linux.tar.zst`）的
+版本 / 地址 / sha256，nix 解包后当 stage 0；`wasm-host/` = wasm 产物的
 WASI preview1 宿主（Node / 浏览器共用）与 Node loader；`checks/` = 门禁登记（`cases/` + `meta.toml`）、
 入口脚本（POSIX sh）、共享实现（`lib/`）与基线（`data/`）与测试账本（`ledger/`：`features.toml`、`ledger.toml`、`costs.baseline` 等全局名单）；
 各包 `tests/` = 夹具与 `vuna test` 单元测试；family manifest 在
 `tests/cases/<family>/case.toml`（case 在其 `family/<case>/`）；`bench/`（仓库根）= 生成程序与编译器基准；
 `.agents/` = AI 规则与技能；`vscode/` = VSCode 扩展（高亮 + LSP +
 lint/fmt/check/build，`dist/` 提交）；`nix/` = 构建图（`build/`）+ CI 门禁（`checks/`）+
-seed 工具（`nix/seed/`）+ 开发工具（`tools/`）；`docs/` = 分层文档。
+自举 TCB 断言（`nix/bootstrap/`）+ 开发工具（`tools/`）；`docs/` = 分层文档。
 
 ## 文档导航
 

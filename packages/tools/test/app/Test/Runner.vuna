@@ -156,8 +156,8 @@ record PkgTestCache where
   pcExplain : Bool
   -- | 被测 CLI 的 `vuna` 可执行文件（模块 case spawn 它时用）。
   pcVuna : String
-  -- | seed 编译器路径（`VUNA_SEED`；空 = 未提供）。
-  pcSeed : String
+  -- | 自举锚点路径（`VUNA_BOOTSTRAP`；空 = 未提供）。
+  pcBootstrap : String
   -- | `OCAMLOPT`（空 = 未提供）。
   pcOcamlopt : String
   -- | `build.sh` 并行度（`VUNA_BUILD_JOBS`；空 = 未提供）。
@@ -776,12 +776,12 @@ materializePackage opts pkg specs sidecars =
     declaredC <- EffEnv.envGetEnv "VUNAC"
     vunac <- pure (if declaredC == "" then vuna else declaredC)
     repo <- projectRootEff (packageDir pkg)
-    seed <- EffEnv.envGetEnv "VUNA_SEED"
+    bootstrap <- EffEnv.envGetEnv "VUNA_BOOTSTRAP"
     ocamlopt <- EffEnv.envGetEnv "OCAMLOPT"
     buildJobs <- EffEnv.envGetEnv "VUNA_BUILD_JOBS"
     dev <- EffEnv.envGetEnv "VUNA_DEV"
     let
-      sctx = SideCtx vuna vunac repo "${packageDir pkg}/tests" seed ocamlopt buildJobs dev
+      sctx = SideCtx vuna vunac repo "${packageDir pkg}/tests" bootstrap ocamlopt buildJobs dev
       builtinSides = filter isBuiltinSidecar sidecars
       execSides = filter (\s => not (isBuiltinSidecar s)) sidecars
       builtinCases = sideCasesOf sctx opts.pkgTimeout builtinSides
@@ -800,7 +800,7 @@ materializePackage opts pkg specs sidecars =
               manifestKey <- manifestKey ctx
               let
                 ctxIdentity = "${contextKey ctx}|${join "," (map rootDir (contextAllRoots ctx))}"
-                cache = PkgTestCache root (ownerOf pkg) fp ctxIdentity manifestKey opts.pkgFilters opts.pkgCaseFilters opts.pkgFailFast opts.pkgStrictSkips opts.pkgExplain vuna seed ocamlopt buildJobs "${packageDir pkg}/tests" repo dev opts.pkgQuiet opts.pkgJson
+                cache = PkgTestCache root (ownerOf pkg) fp ctxIdentity manifestKey opts.pkgFilters opts.pkgCaseFilters opts.pkgFailFast opts.pkgStrictSkips opts.pkgExplain vuna bootstrap ocamlopt buildJobs "${packageDir pkg}/tests" repo dev opts.pkgQuiet opts.pkgJson
                 bundleSpecs = filter specReady specs
                 bundle =
                   if opts.pkgBundle && length bundleSpecs > 1 then
@@ -893,8 +893,8 @@ record SideCtx where
   sctxRepo : String
   -- | 本包 `tests/` 根。
   sctxTestRoot : String
-  -- | seed 编译器（空 = 未提供）。
-  sctxSeed : String
+  -- | 自举锚点（空 = 未提供）。
+  sctxBootstrap : String
   -- | `OCAMLOPT`（空 = 未提供）。
   sctxOcamlopt : String
   -- | `VUNA_BUILD_JOBS`（空 = 未提供）。
@@ -1342,7 +1342,7 @@ sideEnvPrefix sctx env sidecar caseTmp =
     optional =
       filter
         (\x => x /= "")
-        [optEnv "VUNA_SEED" sctx.sctxSeed, optEnv "OCAMLOPT" sctx.sctxOcamlopt, optEnv "VUNA_BUILD_JOBS" sctx.sctxBuildJobs, optEnv "VUNA_DEV" sctx.sctxDev]
+        [optEnv "VUNA_BOOTSTRAP" sctx.sctxBootstrap, optEnv "OCAMLOPT" sctx.sctxOcamlopt, optEnv "VUNA_BUILD_JOBS" sctx.sctxBuildJobs, optEnv "VUNA_DEV" sctx.sctxDev]
   in append ["env"] (append fixed optional)
 
 -- | 内部：可选环境变量（空值丢弃）。
@@ -1522,7 +1522,7 @@ caseRunArgv env cache selector bin =
         "VUNA_CASE_EXPLAIN=${explain}",
         "VUNA_CASE_MODULE=${selector}",
         "VUNA=${cache.pcVuna}",
-        "VUNA_SEED=${cache.pcSeed}",
+        "VUNA_BOOTSTRAP=${cache.pcBootstrap}",
         "OCAMLOPT=${cache.pcOcamlopt}",
         "VUNA_BUILD_JOBS=${cache.pcBuildJobs}",
         "VUNA_SUITE_ROOT=${cache.pcRepo}",

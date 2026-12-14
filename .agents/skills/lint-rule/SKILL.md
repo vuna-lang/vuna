@@ -1,6 +1,6 @@
 ---
 name: lint-rule
-description: 在 vuna 仓库新增或修改 `vuna lint` 规则（含自动修复）时使用——规则元数据登记、AST 遍历接线、span 切片与 Edit 生成、family cases 测试、文档落点、逐规则验证，以及把规则提升进 recommended 时的一次性全仓迁移与 seed 轮换。开始写 lint 规则、加自动修复、或规则要改默认预设时加载。
+description: 在 vuna 仓库新增或修改 `vuna lint` 规则（含自动修复）时使用——规则元数据登记、AST 遍历接线、span 切片与 Edit 生成、family cases 测试、文档落点、逐规则验证，以及把规则提升进 recommended 时的一次性全仓迁移与自举锚点更新。开始写 lint 规则、加自动修复、或规则要改默认预设时加载。
 ---
 
 # 给 vuna 加一条 lint 规则
@@ -16,7 +16,7 @@ description: 在 vuna 仓库新增或修改 `vuna lint` 规则（含自动修复
 | 规则枚举 / code / 消息 / 修复描述 | `packages/tools/lint/lib/Vuna/Lint/Diagnostics.vuna` |
 | 检测、源码切片、Edit 生成 | `packages/tools/lint/lib/Vuna/Lint/Rules.vuna` |
 
-lint 属于 `packages/tools/toolchain`（**不进 seed**）；改它不影响自举链，也不需要 rotate。
+lint 属于 `packages/tools/toolchain`（**不进编译器闭包**）；改它不影响自举链。
 
 ## 1. 先定性：规则属于哪一类
 
@@ -173,14 +173,15 @@ nix run .#vuna -- lint --no-config --fix --select <rule> packages/tools/cli/test
 6. 翻转 `lintRecommended`，把语料 fixture 改成新写法（fix 语料的 `.expected` 要同步），
    新增 `lint/ fix/` 的 2 个 case，更新文档配置样例。
 
-改了 seed 闭包（base / compiler-base / ir / compiler）之后：
+改了编译器闭包（base / compiler-base / ir / compiler）之后：
 
 ```console
-nix build .#vunac-native --out-link result-compiler
-sh nix/seed/rotate-native.sh ./result-compiler/bin/vunac   # 内部校验 fixed point
-nix build .#vunac-native-seed                              # 旧种子能编译新源码（bootstrap 不变量）
-VUNA_SKIP_HOOKS=1 git commit -m 'chore(seed): 轮换 native seed'   # 独立提交
+nix build .#vunac-native                                   # 锚点能编译新源码
+nix develop .#check -c vuna-gate verify run --check bootstrap-selfhost   # stage2 == stage3
+nix build .#vunac-bootstrap                                # 锚点本身（bootstrap.lock 指向的发布产物）
 ```
+
+锚点只在发布后前进（`scripts/release/pin-bootstrap.sh`），不在特性 PR 里动。
 
 ## 9. 已知坑速查
 

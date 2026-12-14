@@ -1,4 +1,4 @@
--- | 最小 JSON 读写（LSP 与 REPL 用；**永不进 seed 闭包**）。
+-- | 最小 JSON 读写（LSP 与 REPL 用；**永不进 编译器闭包**）。
 --
 -- 只做 JSON-RPC 需要的子集：null / bool / number / string / array / object。数字统一用 `Int`
 -- 表示，小数部分与指数在解析时被读取校验后截断（LSP 的位置、长度、id 都是整数）。

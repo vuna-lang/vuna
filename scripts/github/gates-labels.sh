@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 为 gates 计算 PR 的 `type:*` / `seed` 标签（merge_group / pull_request）。
+# 为 gates 计算 PR 的 `type:*` / `bootstrap` 标签（merge_group / pull_request）。
 #
 # 由 `.github/workflows/_verify.yml` 的 plan job 在 checkout 之后、装 Nix 之前调用：这里只做
 # git 与 gh 读操作。路径维度由 `--changed` 在 plan 里用包图计算，不在这条链路上；
@@ -41,12 +41,12 @@ pr_json=$(gh pr view "$PR" --repo "$REPO" --json title,body,labels)
 TITLE=$(jq -r '.title // ""' <<<"$pr_json")
 BODY=$(jq -r '.body // ""' <<<"$pr_json")
 current_labels=$(jq -r '.labels[].name' <<<"$pr_json")
-seed_label=""
-if printf '%s\n' "$files" | grep -q '^seed-native/'; then
-  seed_label="seed"
+bootstrap_label=""
+if printf '%s\n' "$files" | grep -qx 'bootstrap.lock'; then
+  bootstrap_label="bootstrap"
 fi
 
-# 门禁只按改动面包：路径维度来自 `--changed`（包图），`type:*` 与 `seed` 是这里唯一的
+# 门禁只按改动面包：路径维度来自 `--changed`（包图），`type:*` 与 `bootstrap` 是这里唯一的
 # 非路径输入。关联 issue 的 `c:*` 不参与（issue 的包归属是问题面，不是本次改动面）。
 # issue 元信息只用来补 `type`。
 issue_number=$(printf '%s\n' "$BODY" |
@@ -97,7 +97,7 @@ if ! printf '%s\n' "$BODY" |
   fi
 fi
 
-labels=$(printf '%s\n' "$type_label" "$seed_label" |
+labels=$(printf '%s\n' "$type_label" "$bootstrap_label" |
   grep -v '^$' | sort -u | tr '\n' ' ')
 labels=${labels% }
 
@@ -109,5 +109,5 @@ echo "labels=$labels" >> "$GITHUB_OUTPUT"
   echo "- PR: #$PR"
   echo "- diff: \`$range\`"
   echo "- type: \`$type_label\`"
-  echo "- seed: \`${seed_label:-none}\`"
+  echo "- bootstrap: \`${bootstrap_label:-none}\`"
 } >> "$GITHUB_STEP_SUMMARY"
