@@ -44,19 +44,16 @@ mainDef = IrDef "main" 0 [] (Just IrTyInt) handlerCall False False Nothing
 compDef : IrDef
 compDef = IrDef "comp" 0 [] (Just IrTyInt) compBody False False Nothing
 
--- `perform` 的 5 个实参：key / name / keyId / nameId / op；用 `applyAllIr` 拼成
--- 同一应用脊。
+-- `perform` 的 3 个实参：key / keyId / op；用 `applyAllIr` 拼成同一应用脊。
 compBody : Ir
-compBody =
-  Synthetic.applyAllIr
-    (IrRt (RtC RtEffectPerformId))
-    [IrStr "k", IrStr "n", IrInt 1, IrInt 2, IrInt 7]
+compBody = Synthetic.applyAllIr (IrRt (RtC RtEffectPerformId)) [IrStr "k", IrInt 1, IrInt 7]
 
+-- handler 入口的 5 个实参：key / keyId / ret / opH / comp。
 handlerCall : Ir
 handlerCall =
   Synthetic.applyAllIr
-    (IrGlobal "Core.handleCoreId")
-    [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, clauseLam, IrGlobal "comp"]
+    (IrGlobal "Base.Effect.Core.handleCoreId")
+    [IrStr "k", IrInt 1, retLam, clauseLam, IrGlobal "comp"]
 
 retBinder : IrBinder
 retBinder = IrBinder 10 (IrBUser "ret") False (Just IrTyInt)
@@ -87,9 +84,10 @@ lowerableProblems =
     Just ds =>
       append
         (problem "handle-inline" (anyDef (mentions 1000 (MRt (RtM RtIrDHandleInline))) ds))
-        (append (problem "handle-no-fiber" (not (anyDef (mentions 1000 (MRt (RtM RtIrDHandle))) ds))) (append (problem "resume" (anyDef (mentions 1000 (MRt (RtM RtIrDResume))) ds)) (append (problem "perform" (anyDef (mentions 1000 (MRt (RtM RtIrDPerform))) ds)) (append atIdProblems (append (problem "no-handler-entry" (not (anyDef (mentions 1000 (MGlobal "Core.handleCoreId")) ds))) (problem "no-old-prim" (not (anyDef (mentions 1000 (MContract RtEffectPerformId)) ds))))))))
+        (append (problem "handle-no-fiber" (not (anyDef (mentions 1000 (MRt (RtM RtIrDHandle))) ds))) (append (problem "resume" (anyDef (mentions 1000 (MRt (RtM RtIrDResume))) ds)) (append (problem "perform" (anyDef (mentions 1000 (MRt (RtM RtIrDPerform))) ds)) (append atIdProblems (append (problem "no-handler-entry" (not (anyDef (mentions 1000 (MGlobal "Base.Effect.Core.handleCoreId")) ds))) (problem "no-old-prim" (not (anyDef (mentions 1000 (MContract RtEffectPerformId)) ds))))))))
 
--- 派发后的真实入口名是 `Core.handleCoreAtId`（`Base.Effect.Core.*` 只是重导出）。
+-- lowering 的 `coreHandlerIdNames` 同时认 `Core.*Id`（派发 pass 的实际输出）与
+-- `Base.Effect.Core.*Id`；夹具统一用后者这组入口名。
 atIdDef : IrDef
 atIdDef =
   IrDef
@@ -97,7 +95,7 @@ atIdDef =
     0
     []
     (Just IrTyInt)
-    (Synthetic.applyAllIr (IrGlobal "Core.handleCoreAtId") [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, clauseLam, IrGlobal "comp"])
+    (Synthetic.applyAllIr (IrGlobal "Base.Effect.Core.handleCoreAtId") [IrStr "k", IrInt 1, retLam, clauseLam, IrGlobal "comp"])
     False
     False
     Nothing
@@ -121,8 +119,8 @@ abortClause = IrLam [opBinder, kBinder] (Just IrTyInt) (IrInt 42)
 abortCall : Ir
 abortCall =
   Synthetic.applyAllIr
-    (IrGlobal "Core.handleCoreId")
-    [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, abortClause, IrGlobal "comp"]
+    (IrGlobal "Base.Effect.Core.handleCoreId")
+    [IrStr "k", IrInt 1, retLam, abortClause, IrGlobal "comp"]
 
 abortDef : IrDef
 abortDef = IrDef "main" 0 [] (Just IrTyInt) abortCall False False Nothing
@@ -146,8 +144,8 @@ abortEffClause = IrLam [opBinder, kBinder] (Just (IrTyData irEffTypeName [])) (I
 abortEffCall : Ir
 abortEffCall =
   Synthetic.applyAllIr
-    (IrGlobal "Core.handleCoreId")
-    [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, abortEffClause, IrGlobal "comp"]
+    (IrGlobal "Base.Effect.Core.handleCoreId")
+    [IrStr "k", IrInt 1, retLam, abortEffClause, IrGlobal "comp"]
 
 abortEffDef : IrDef
 abortEffDef = IrDef "main" 0 [] (Just IrTyInt) abortEffCall False False Nothing
@@ -193,7 +191,7 @@ ansDef =
     0
     []
     (Just IrTyInt)
-    (Synthetic.applyAllIr (IrGlobal "Core.handleCoreId") [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, ansClause, IrGlobal "comp"])
+    (Synthetic.applyAllIr (IrGlobal "Base.Effect.Core.handleCoreId") [IrStr "k", IrInt 1, retLam, ansClause, IrGlobal "comp"])
     False
     False
     Nothing
@@ -255,7 +253,7 @@ ansBetaDef =
     0
     []
     (Just IrTyInt)
-    (Synthetic.applyAllIr (IrGlobal "Core.handleCoreId") [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, ansBetaClause, IrGlobal "comp"])
+    (Synthetic.applyAllIr (IrGlobal "Base.Effect.Core.handleCoreId") [IrStr "k", IrInt 1, retLam, ansBetaClause, IrGlobal "comp"])
     False
     False
     Nothing
@@ -312,7 +310,7 @@ ansCaseDef =
     0
     []
     (Just IrTyInt)
-    (Synthetic.applyAllIr (IrGlobal "Core.handleCoreId") [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, ansCaseClause, IrGlobal "comp"])
+    (Synthetic.applyAllIr (IrGlobal "Base.Effect.Core.handleCoreId") [IrStr "k", IrInt 1, retLam, ansCaseClause, IrGlobal "comp"])
     False
     False
     Nothing
@@ -329,7 +327,7 @@ ansCaseGlobalDef =
     0
     []
     (Just IrTyInt)
-    (Synthetic.applyAllIr (IrGlobal "Core.handleCoreAtId") [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, IrGlobal "clause", IrGlobal "comp"])
+    (Synthetic.applyAllIr (IrGlobal "Base.Effect.Core.handleCoreAtId") [IrStr "k", IrInt 1, retLam, IrGlobal "clause", IrGlobal "comp"])
     False
     False
     Nothing
@@ -397,8 +395,8 @@ nonTailClause =
 nonTailCall : Ir
 nonTailCall =
   Synthetic.applyAllIr
-    (IrGlobal "Core.handleCoreId")
-    [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, nonTailClause, IrGlobal "comp"]
+    (IrGlobal "Base.Effect.Core.handleCoreId")
+    [IrStr "k", IrInt 1, retLam, nonTailClause, IrGlobal "comp"]
 
 nonTailDef : IrDef
 nonTailDef = IrDef "main" 0 [] (Just IrTyInt) nonTailCall False False Nothing
@@ -446,7 +444,7 @@ twoClauseDef =
     0
     []
     (Just IrTyInt)
-    (Synthetic.applyAllIr (IrGlobal "Core.handleCoreId") [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, twoClause, IrGlobal "comp"])
+    (Synthetic.applyAllIr (IrGlobal "Base.Effect.Core.handleCoreId") [IrStr "k", IrInt 1, retLam, twoClause, IrGlobal "comp"])
     False
     False
     Nothing
@@ -471,7 +469,7 @@ multiShotDef =
     0
     []
     (Just IrTyInt)
-    (Synthetic.applyAllIr (IrGlobal "Core.handleCoreId") [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, multiShotClause, IrGlobal "comp"])
+    (Synthetic.applyAllIr (IrGlobal "Base.Effect.Core.handleCoreId") [IrStr "k", IrInt 1, retLam, multiShotClause, IrGlobal "comp"])
     False
     False
     Nothing
@@ -487,8 +485,8 @@ shapeProblems =
 namedClauseCall : Ir
 namedClauseCall =
   Synthetic.applyAllIr
-    (IrGlobal "Core.handleCoreId")
-    [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, IrGlobal "clause", IrGlobal "comp"]
+    (IrGlobal "Base.Effect.Core.handleCoreId")
+    [IrStr "k", IrInt 1, retLam, IrGlobal "clause", IrGlobal "comp"]
 
 namedClauseDefs : List IrDef
 namedClauseDefs =
@@ -513,13 +511,13 @@ namedProblems =
 -- ---------------------------------------------------------------
 -- 包装层内联：opH 到达安装点时是包装层的参数（局部变量）
 -- ---------------------------------------------------------------
--- `wrap key name ret opH comp = handleCoreId key name 1 2 ret opH comp`：
--- 用户调用 `wrap "k" "n" ret clause comp` 时 opH 在安装点是参数，先内联包装层。
+-- `wrap key keyId ret opH comp = handleCoreId key keyId ret opH comp`：
+-- 用户调用 `wrap "k" 1 ret clause comp` 时 opH 在安装点是参数，先内联包装层。
 wrapKey : IrBinder
 wrapKey = IrBinder 41 (IrBUser "wkey") False (Just IrTyStr)
 
-wrapName : IrBinder
-wrapName = IrBinder 42 (IrBUser "wname") False (Just IrTyStr)
+wrapKeyId : IrBinder
+wrapKeyId = IrBinder 42 (IrBUser "wkeyId") False (Just IrTyInt)
 
 wrapRetB : IrBinder
 wrapRetB = IrBinder 43 (IrBUser "wret") False (Just IrTyOpaque)
@@ -537,7 +535,7 @@ wrapperDef =
     5
     []
     Nothing
-    (IrLam [wrapKey, wrapName, wrapRetB, wrapOpHB, wrapCompB] (Just IrTyOpaque) (Synthetic.applyAllIr (IrGlobal "Core.handleCoreId") [IrVar wrapKey, IrVar wrapName, IrInt 1, IrInt 2, IrVar wrapRetB, IrVar wrapOpHB, IrVar wrapCompB]))
+    (IrLam [wrapKey, wrapKeyId, wrapRetB, wrapOpHB, wrapCompB] (Just IrTyOpaque) (Synthetic.applyAllIr (IrGlobal "Base.Effect.Core.handleCoreId") [IrVar wrapKey, IrVar wrapKeyId, IrVar wrapRetB, IrVar wrapOpHB, IrVar wrapCompB]))
     False
     False
     Nothing
@@ -549,7 +547,7 @@ wrapperMainDef =
     0
     []
     (Just IrTyInt)
-    (Synthetic.applyAllIr (IrGlobal "wrap") [IrStr "k", IrStr "n", retLam, IrGlobal "clause", IrGlobal "comp"])
+    (Synthetic.applyAllIr (IrGlobal "wrap") [IrStr "k", IrInt 1, retLam, IrGlobal "clause", IrGlobal "comp"])
     False
     False
     Nothing
