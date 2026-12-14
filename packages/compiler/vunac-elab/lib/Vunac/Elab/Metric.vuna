@@ -1,56 +1,58 @@
--- Vunac.Elab.Metric：metric 声明的语义校验。
+-- Vunac.Elab.Metric：`metric` 子句的语义校验。
 --
--- 每个 metric 必须指向本模块的 data / record / newtype；同一类型只能有一个 metric；
--- `field` / `sum` 的字段必须真实存在。`opaque` 也允许落在本模块的类型层 axiom 上。
+-- 子句挂在 data / record / newtype / axiom 上：`field` / `sum` 的字段必须真实存在于 record，
+-- `opaque` 只允许落在类型层 axiom 上。
 module Vunac.Elab.Metric where
 
 import Base
-import Base.Container.HashMap as HashMap
 import Vunac.Base.Check
 import Vunac.Base.ErrorCatalog
 import Vunac.Frontend.Ast
-import Vunac.Frontend.Name
 import Vunac.Elab.Records
 
--- | 校验一个模块的全部 `metric`：类型声明上的 `metric` 子句与顶层 `metric T = ...` 两种来源；
--- 返回校验通过的条数（观测计数用）。
+-- | 校验一个模块的全部 `metric` 子句；返回校验通过的条数（观测计数用）。
 export checkMetrics : List RecordMeta -> List Decl -> Check Int
-checkMetrics records decls = checkMetricsGo decls decls records (HashMap.fromList []) 0
+checkMetrics records decls = checkMetricsGo decls records 0
 
-checkMetricsGo : List Decl -> List Decl -> List RecordMeta -> HashMap String Bool -> Int -> Check Int
-checkMetricsGo [] _allDecls _records _seen n = OkC n
-checkMetricsGo ((DMetric name kind sp) :: rest) allDecls records seen n =
-  checkOne name kind (nodeRefSpan sp) rest allDecls records seen n
-checkMetricsGo (decl :: rest) allDecls records seen n =
+checkMetricsGo : List Decl -> List RecordMeta -> Int -> Check Int
+checkMetricsGo [] _records n = OkC n
+checkMetricsGo (decl :: rest) records n =
   case metricOwner decl of
+    Nothing => checkMetricsGo rest records n
     Just name =>
       case declMetric decl of
-        Just kind => checkOne name kind (nodeRefSpan (declRef decl)) rest allDecls records seen n
-        Nothing => checkMetricsGo rest allDecls records seen n
-    Nothing => checkMetricsGo rest allDecls records seen n
+        Nothing => checkMetricsGo rest records n
+        Just kind => checkOne decl name kind (nodeRefSpan (declRef decl)) rest records n
 
--- | 单条 `metric` 的语义检查（子句与顶层声明两种来源共用）。
-checkOne : String -> MetricKind -> Span -> List Decl -> List Decl -> List RecordMeta -> HashMap String Bool -> Int -> Check Int
-checkOne name kind sp rest allDecls records seen n =
-  if HashMap.member name seen then
-    tcErr1 sp (MetricDuplicate name) name
+-- | 单条 `metric` 的语义检查：按宿主声明种类分派。
+checkOne : Decl -> String -> MetricKind -> Span -> List Decl -> List RecordMeta -> Int -> Check Int
+checkOne (DRecord _ _ _ _ _ _ _ _) name kind sp rest records n =
+  case recordOfName name records of
+    Just rm =>
+      case missingMetricField kind rm of
+        Nothing => checkMetricsGo rest records (n + 1)
+        Just bad => tcErr2 sp (MetricBadField name bad) name bad
+    Nothing =>
+      case fieldOnNonRecord kind of
+        Nothing => checkMetricsGo rest records (n + 1)
+        Just bad => tcErr2 sp (MetricBadField name bad) name bad
+checkOne (DAxiom _ _ _ _) name kind sp rest records n =
+  if kindIsOpaque kind then
+    checkMetricsGo rest records (n + 1)
   else
-    case recordOfName name records of
-      Just rm =>
-        case missingMetricField kind rm of
-          Nothing => checkMetricsGo rest allDecls records (HashMap.insert name True seen) (n + 1)
-          Just bad => tcErr2 sp (MetricBadField name bad) name bad
-      Nothing =>
-        if isDataName name allDecls then
-          case fieldOnNonRecord kind of
-            Nothing => checkMetricsGo rest allDecls records (HashMap.insert name True seen) (n + 1)
-            Just bad => tcErr2 sp (MetricBadField name bad) name bad
-        else if isAxiomName name allDecls then
-          if kindIsOpaque kind then checkMetricsGo rest allDecls records (HashMap.insert name True seen) (n + 1) else tcErr1 sp (MetricMisplaced name) name
-        else if isLocalTypeName name allDecls then
-          tcErr1 sp (MetricMisplaced name) name
-        else
-          tcErr1 sp (MetricForeignType name) name
+    tcErr1 sp (MetricMisplaced name) name
+checkOne _decl name kind sp rest records n =
+  case fieldOnNonRecord kind of
+    Nothing => checkMetricsGo rest records (n + 1)
+    Just bad => tcErr2 sp (MetricBadField name bad) name bad
+
+-- | `metric` 子句的宿主类型名（`data` / `record` / `axiom`）。
+metricOwner : Decl -> Maybe String
+metricOwner (DData name _params _kind _ctors _derivings _viaField _dataKind _style _lin _metric _sp) =
+  Just name
+metricOwner (DRecord name _params _fields _derivings _viaField _lin _metric _sp) = Just name
+metricOwner (DAxiom name _ty _metric _sp) = Just name
+metricOwner _ = Nothing
 
 kindIsOpaque : MetricKind -> Bool
 kindIsOpaque MetricOpaque = True
@@ -75,45 +77,6 @@ fieldOnNonRecord (MetricField f) = Just f
 fieldOnNonRecord (MetricSum []) = Just ""
 fieldOnNonRecord (MetricSum (f :: _rest)) = Just f
 fieldOnNonRecord _ = Nothing
-
--- | 本模块的 data / record / newtype 类型名。
-isDataName : String -> List Decl -> Bool
-isDataName name decls = anyNamed name (filter isDataDecl decls)
-
--- | `metric` 子句的宿主类型名（`data` / `record` / `axiom`）。
-metricOwner : Decl -> Maybe String
-metricOwner (DData name _params _kind _ctors _derivings _viaField _dataKind _style _lin _metric _sp) =
-  Just name
-metricOwner (DRecord name _params _fields _derivings _viaField _lin _metric _sp) = Just name
-metricOwner (DAxiom name _ty _metric _sp) = Just name
-metricOwner _ = Nothing
-
-isDataDecl : Decl -> Bool
-isDataDecl (DData _ _ _ _ _ _ _ _ _ _ _) = True
-isDataDecl (DRecord _ _ _ _ _ _ _ _) = True
-isDataDecl _ = False
-
--- | 本模块的类型层 axiom（`opaque` 允许落在它上面）。
-isAxiomName : String -> List Decl -> Bool
-isAxiomName name decls = anyAxiomNamed name decls
-
-anyAxiomNamed : String -> List Decl -> Bool
-anyAxiomNamed _name [] = False
-anyAxiomNamed name ((DAxiom n _ _ _) :: rest) = if n == name then True else anyAxiomNamed name rest
-anyAxiomNamed name (_ :: rest) = anyAxiomNamed name rest
-
--- | 本模块声明过这个名字（类型层）：data / record / class。
-isLocalTypeName : String -> List Decl -> Bool
-isLocalTypeName name decls = memName name (typeNamesOf decls)
-
-anyNamed : String -> List Decl -> Bool
-anyNamed _name [] = False
-anyNamed name (d :: rest) = if declHasName name d then True else anyNamed name rest
-
-declHasName : String -> Decl -> Bool
-declHasName name (DData n _ _ _ _ _ _ _ _ _ _) = n == name
-declHasName name (DRecord n _ _ _ _ _ _ _) = n == name
-declHasName _ _ = False
 
 recordOfName : String -> List RecordMeta -> Maybe RecordMeta
 recordOfName _name [] = Nothing

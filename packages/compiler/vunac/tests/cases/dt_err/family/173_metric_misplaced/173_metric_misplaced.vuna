@@ -1,7 +1,5 @@
-class C a where
-  m : a
-
-metric C = struct
+axiom T : Type
+metric struct
 
 main : Int
 main = 0

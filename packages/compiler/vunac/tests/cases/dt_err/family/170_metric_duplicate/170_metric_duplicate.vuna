@@ -1,7 +1,0 @@
-data Color = Red | Green
-
-metric Color = struct
-metric Color = opaque
-
-main : Int
-main = 0

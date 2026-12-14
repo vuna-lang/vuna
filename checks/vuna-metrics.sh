@@ -1,5 +1,5 @@
 #!/bin/sh
-# checks.vuna-metrics：metric 声明不得改变编译产物。
+# checks.vuna-metrics：metric 子句不得改变编译产物。
 #
 # 固定输入是 `packages/compiler/vunac/tests/cases/codegen`（覆盖 data/record/class/instance/
 # deriving/动作），比较 native 的 `.s` 文件集与 wasm 的 `main.wat` 的「相对路径 + 内容

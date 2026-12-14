@@ -1,6 +1,0 @@
-data Color = Red | Green
-
-metric Other = struct
-
-main : Int
-main = 0

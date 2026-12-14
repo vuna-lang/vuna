@@ -93,7 +93,7 @@ DEC-cost-no-sig）。分析粒度是 `(pkg, module, def)`，逐定义只比较 `
   字面量都落在条目或 `unmodeled`；两边不重叠，条目数在脚本登记的范围；带探针的条目在
   N/2N/4N 上实测，实测大于声明（低估）失败，实测小于声明（高估）只告警。
 - `checks.vuna-cost-table`：`checks/data/vuna-cost-metrics.tsv` 的 **7** 条容器 / 内建度量
-  键可解析；base 的每个导出 `data` / `record` / `newtype` 要么有 `metric` 声明，要么在
+  键可解析；base 的每个导出 `data` / `record` / `newtype` 要么有 `metric` 子句，要么在
   `checks/data/vuna-cost-unmodeled.tsv`（**52** 条）里带 reason；`field` / `sum` 必须带探针。
 - `checks.vuna-cost-recompute`：类别 1 必须 `exact`，类别 2 必须仍带同一假设。
 
@@ -198,7 +198,7 @@ nix run .#vuna -- cost recompute [--format text|json] [--check FILE] [--write FI
 - **多变量不完备**：偏序逐单项式支配，`n·m` 与 `{n², m²}` 双向都不可比；
   `e == 0` 时 `log` 的有无必须一致，`1` 与 `log n` 不可比，因此差分可能把「变好」
   报成 `COST_INCREASE`。这是 sound 但不完备的方向。
-- **`metric` 形态**：声明有六种形态（`struct` / `field` / `sum` / `size` / `index` /
+- **`metric` 形态**：子句有六种形态（`struct` / `field` / `sum` / `size` / `index` /
   `opaque`），但逐定义分析当前按 `Elem` 计量，只有表条目通过 `Formal` 的 `MetricDecl`
   拿到容器度量；用户声明的 `struct` / `size` / `index` 不改变 `vuna cost analyze` 的结果。
 - **分析范围**：只做模块内，同模块 helper 会被内联；跨模块调用只查表或给 `⊤`，

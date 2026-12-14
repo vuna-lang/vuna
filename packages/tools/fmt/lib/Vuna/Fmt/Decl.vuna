@@ -206,8 +206,6 @@ renderDeclBody mods env at (DInstance ctxE head methods sp) =
     header
   else
     appendDoc header $ nest 2 $ appendDoc hard $ vsep methodDocs
-renderDeclBody mods env at (DMetric name kind sp) =
-  text ("metric " ++ name ++ " = " ++ metricKindText kind)
 
 -- | metric 形态的文本（`sum` 字段用空格分隔）。
 metricKindText : MetricKind -> String

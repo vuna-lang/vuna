@@ -660,7 +660,6 @@ recursiveFieldsOf (d :: rest) name =
     DFun _ _ _ _ => recursiveFieldsOf rest name
     DClass _ _ _ _ _ => recursiveFieldsOf rest name
     DInstance _ _ _ _ => recursiveFieldsOf rest name
-    DMetric _ _ _ => recursiveFieldsOf rest name
 
 -- | 内部：各构造子的最大同族递归字段数。
 maxCtorRecursion : String -> List Ctor -> Int
@@ -784,12 +783,17 @@ stmtMentionsFuel name fuel stmt =
 export hasOpaqueMetric : List Decl -> String -> Bool
 hasOpaqueMetric [] _ = False
 hasOpaqueMetric (d :: rest) typeName =
-  case d of
-    DMetric name MetricOpaque _ =>
-      if nameOf name == typeName then True else hasOpaqueMetric rest typeName
-    DAxiom name _ (Just MetricOpaque) _ =>
-      if nameOf name == typeName then True else hasOpaqueMetric rest typeName
+  case declMetric d of
+    Just MetricOpaque =>
+      if nameOf (metricHostName d) == typeName then True else hasOpaqueMetric rest typeName
     _ => hasOpaqueMetric rest typeName
+
+-- | `metric` 子句的宿主声明名（无子句的声明不会走到这里）。
+metricHostName : Decl -> String
+metricHostName (DData name _ _ _ _ _ _ _ _ _ _) = name
+metricHostName (DRecord name _ _ _ _ _ _ _) = name
+metricHostName (DAxiom name _ _ _) = name
+metricHostName _decl = ""
 
 -- | 作为尺寸来源的值：树形类型给 `tree-metric`，`opaque` 给 ⊤，其余用给定符号。
 export sizeSourceOf : List Decl -> String -> Symbol -> Size

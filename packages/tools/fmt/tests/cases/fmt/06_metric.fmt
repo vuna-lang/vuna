@@ -1,14 +1,12 @@
+-- metric 子句：贴在类型声明上，排在 body / `deriving` 之后。
 record Point where
   x : Int
   y : Int
-
-metric Point = sum x y
+metric sum x y
 
 data Color = Red | Green
+metric opaque
 
-metric Color = opaque
-
--- metric 子句：贴在类型声明上，排在 `deriving` 之后。
 record Clamp where
   lo : Int
   hi : Int
