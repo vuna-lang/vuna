@@ -99,6 +99,7 @@ cli/pkg_err/51_type_not_exported	1
 cli/pkg_err/53_unknown_type	1
 cli/pkg_err/64_transitive_unexported	5
 cli/pkg_err/65_ambiguous_reexport	1
+vunac/bootstrap	1348
 vunac/dt/01_id	1303
 vunac/dt/02_const	1749
 vunac/dt/03_compose	1321
@@ -748,7 +749,6 @@ vunac/run_err/11_duplicate_instance	824
 vunac/run_err/11_let_fail	1043
 vunac/run_err/12_duplicate_blanket	1146
 vunac/run_err/13_overlapping_instances	782
-vunac/seed	1348
 vunac/term/01_struct	72
 vunac/term/02_nested_ctor	58
 vunac/term/03_ctor_wrap	59

@@ -6,7 +6,7 @@ cost = "slow"
 # 逐条修完之前不进 nightly。
 tags = ["kind:test", "warm:tools", "always", "only:deferred"]
 weight = 900
-requires = ["vuna", "vunac", "vuna-dev", "exec-path", "obs-pkg", "seed"]
+requires = ["vuna", "vunac", "vuna-dev", "exec-path", "obs-pkg", "bootstrap"]
 description = "包内 e2e cost（sidecar / 模块 case）完整集合"
 
 [pkg]

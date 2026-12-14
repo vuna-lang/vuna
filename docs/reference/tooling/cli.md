@@ -34,7 +34,7 @@
 
 | 契约 | 说明 |
 | --- | --- |
-| 搜索目录 | `<exeDir>` → `$VUNA_EXEC_PATH`（冒号分隔）。**不扫 `PATH`**：那里可能有别的 `vuna-*` 工具（`vunac-seed` / `vunac`），不是插件 |
+| 搜索目录 | `<exeDir>` → `$VUNA_EXEC_PATH`（冒号分隔）。**不扫 `PATH`**：那里可能有别的 `vuna-*` 工具（`vunac-bootstrap` / `vunac`），不是插件 |
 | 候选 | 文件名 `vuna-<domain>`（无点、非 `vuna` 自身） |
 | `vuna-<domain> --vuna-describe` | 打印命令表（stdout） |
 | `vuna-<domain> --vuna-describe FILE` | 把命令表写到 FILE（入口用这个形态收集，子进程 stdout/stderr 被丢弃） |
@@ -219,7 +219,7 @@ preopen 根 = 包目录；宿主路径按 `VUNA_WASM_RUNNER` → `<vuna>/../shar
 ## REPL
 
 `vuna repl [FILE|DIR|MODULE]`，实现入口 `Vuna.Repl.runRepl`；行编辑在 `Vuna.Repl.Edit` /
-终端层在 `Vuna.Repl.Term`。工具链模块都不进 seed 闭包。
+终端层在 `Vuna.Repl.Term`。工具链模块都不进编译器闭包。
 
 **启动上下文**按「最近的 `vuna.toml`」决定：包目录 → 包上下文；虚拟 workspace 根（只有
 `[workspace]`）→ workspace 上下文（模块根 = 各成员的 `lib`，按各自 `[export]` 限制，

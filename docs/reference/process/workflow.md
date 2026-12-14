@@ -1,11 +1,10 @@
 # 贡献流程：分支、提交、PR、合并
 
-本页是仓库唯一的完整流程说明：开工、开发、提交整理、开 PR、门禁、合并、seed 轮换、
+本页是仓库唯一的完整流程说明：开工、开发、提交整理、开 PR、门禁、合并、自举锚点更新、
 phase 推进与 break-glass。`.agents/skills/vuna-pr` 只保留 agent 的操作清单，
 `.agents/rules/workflow.md` 只保留红线；两处都不再重复这里的步骤。
 
-`main` 受保护：所有改动（源码、文档、`seed-native/` / `seed-native/` 轮换）都通过
-GitHub Pull Request 合入。本地 `main` 只用于读取与 `git pull --ff-only`。
+`main` 受保护：所有改动（源码、文档、`bootstrap.lock`）都通过 GitHub Pull Request 合入。本地 `main` 只用于读取与 `git pull --ff-only`。
 
 ## 1. 开工
 
@@ -29,8 +28,8 @@ git config core.hooksPath .githooks       # devShell / direnv 会自动设置
   **`BEHIND` 永远不 rebase**。
 - 冲突按语义合并，双方改动都保留；禁止 `-X ours` / `-X theirs`。冲突由创建该 PR 的 worker
   解决；`push --force-with-lease`、重新 arm、盯队列由 orchestrator 做。
-- `seed-native/` 冲突不参与语义合并：abort → 先 rebase 非 seed 提交 → 重新轮换两个种子 →
-  独立 `chore(seed):` 提交。不要手选冲突两侧。
+- `bootstrap.lock` 由 `scripts/release/pin-bootstrap.sh` 生成，冲突时**重新生成**而不是手改
+  （`bootstrap.lock` 的字段全是推导值）。
 - 历史必须**线性**：分支里不产生 merge 提交（`.githooks/pre-push` 会拒绝）。
 
 ## 2. 开发与本地验证
@@ -60,7 +59,7 @@ nix develop .#check -c vuna-test --profile pr --changed origin/main
 
 - 用 squash / fixup 合并 WIP，reword 写清意图，按逻辑重排；分支里不允许残留
   `fixup!` / `squash!` / `WIP`。
-- `seed-native/` / `seed-native/` 轮换独立成 `chore(seed): ...`，不与特性提交混在一起。
+- `bootstrap.lock` 的更新独立成 `chore(bootstrap): ...`，不与特性提交混在一起。
 - 提交前门禁暂停：`.githooks/pre-commit` 默认不跑 fmt / lint / 自检，全仓口径由 CI 独占；
   本地需要跑一次时用 `VUNA_RUN_PRECOMMIT=1`（停用原因与恢复条件见 gh#1094）。
 - 提交前 `git status --short` 不应出现 `result`、`.output`、`_scratch/`、`.local/`、
@@ -69,7 +68,7 @@ nix develop .#check -c vuna-test --profile pr --changed origin/main
 ### 提交聚焦，PR 完整
 
 - **提交是历史的原子单位**：一个提交只做一件事，便于单步 review、二分定位、单独 revert。
-- **PR 是交付的完整单位**：实现、测试、文档与 `chore(seed)` 通常要在同一 PR 里才自洽。
+- **PR 是交付的完整单位**：实现、测试与文档通常要在同一 PR 里才自洽。
 - **单提交 PR 不是目标形态**：不要为「一件事」把完整改动按提交切成串行小 PR，那等于变相
   给 PR 建 stack（本仓库禁止）。
 - **PR 边界**：缺了这块，`main` 上会留下半成品、不会被验证、或不能单独回滚吗？会 → 属于
@@ -88,7 +87,7 @@ scripts/github/pr.sh open --body-file <file> [--issue N | --no-issue]
 - 单独守候已有 PR 用 `scripts/github/pr.sh wait [<pr|branch>]`（省略 = 当前分支），不要手写
   `sleep` + `gh pr view` 循环。
 - 描述按 [`.github/pull_request_template.md`](../../../.github/pull_request_template.md) 填写，
-  必须写清 `Closes #N` / `Refs #N`、「跑过什么 / 没跑什么」、seed 与后端影响。文档改动还要
+  必须写清 `Closes #N` / `Refs #N`、「跑过什么 / 没跑什么」、自举与后端影响。文档改动还要
   勾「文档」一节。
 - PR 标题与主提交一致（Conventional Commits）；正文覆盖整个 PR 的交付内容，不是最新那条提交。
 
@@ -134,18 +133,19 @@ git -C <MAIN_ROOT> pull --ff-only
 - 不要手动 merge 绕过 required checks；`gh pr merge <n> --rebase` 只用于 break-glass。
 - 合并后主仓 `git pull --ff-only`，再按技能 `worktree` 的 teardown 清掉副 worktree 与本地分支。
 
-## 7. seed 轮换
+## 7. 自举锚点
 
-- **改动 seed 闭包的 PR 必须在同一个 PR 内轮换 `seed-native/`**
-  （`nix/seed/rotate-native.sh`）。seed 闭包是 `packages/{shared,compiler}/` 的全部包（`packages/tools/` 永不进 seed），
-  包含 `packages/compiler/vunac-native/lib/Vuna/Target/Native/`；只改工具链、文档或夹具不轮换。
-- 轮换独立成 `chore(seed): ...` 提交，PR 加 `seed` 标签并优先合并。
-- 版本发布 PR 用 `scripts/release/please.sh <version>` 生成：它同时 bump workspace 版本、
-  轮换 seed、跑发布门禁并开 PR（口径见 [release.md](release.md) §7）。
-- 合并前种子与当前源码的 `diff` 应为空；滞后不是可接受的常态。
-- rebase 到最新 `origin/main` 时如果 `seed-native/` 冲突：abort，先 rebase 非 seed 提交，
-  再重新轮换两个种子（命令见 [`bootstrap.md`](../compiler/bootstrap.md)「种子轮换流程」）。
-- 合并用 rebase，保证 `chore(seed)` 独立落库；其他打开的 PR 不需要跟着 rebase。
+- 仓库里没有编译器源码的生成物：stage 0 是 `bootstrap.lock` 指向的**已发布二进制**
+  （`vunac-<version>-x86_64-linux.tar.zst`），nix 只校验 sha256 后解包。口径见
+  [`bootstrap.md`](../compiler/bootstrap.md)。
+- 更新锚点用 `scripts/release/pin-bootstrap.sh [VERSION]`（默认取最近一个 `v[0-9]*` tag），
+  它从该版本 Release 的 `SHA256SUMS` 取摘要；**不要手改** `bootstrap.lock`。
+- 锚点更新独立成 `chore(bootstrap): ...` 提交，PR 加 `bootstrap` 标签并优先合并。
+- 普通 PR 不必动锚点：硬要求只有「锚点能编译当前源码」。要用新语法 / 新 API 时，等含它的
+  版本发布、锚点前进后再改（在那之前用 `-- BOOTSTRAP-TODO(<version>): …` 或 `TODO.md` 排期）。
+- 版本发布 PR 用 `scripts/release/please.sh <version>` 生成：它 bump workspace 版本、把锚点
+  pin 到上一版产物、跑发布门禁并开 PR（口径见 [release.md](release.md) §7）。
+- 合并用 rebase，保证 `chore(bootstrap)` 独立落库；其他打开的 PR 不需要跟着 rebase。
 
 ## 8. 大任务拆 phase（串行 PR）
 
@@ -161,8 +161,7 @@ git -C <MAIN_ROOT> pull --ff-only
 - **远端写只有 orchestrator 做**：push / PR / label / `merge-queue.sh` / teardown；phase agent
   只改代码、跑验证、commit。
 - `Closes #N` 只放在真正关闭该 issue 的那个 PR；其余 phase 用 `Refs #N` 或 `no-issue`。
-- 改动 seed 闭包的 phase 在该 phase 的 PR 内轮换两个种子，独立成 `chore(seed): ...`，不推到
-  后续 phase。
+- phase 需要更新锚点时，pin 独立成 `chore(bootstrap): ...` 提交，不推到后续 phase。
 
 ```console
 git fetch origin
@@ -208,7 +207,7 @@ up-to-date；`--no-merge-queue` 回滚到 strict + 无队列。ruleset 没有 by
 - 用主仓的编译器验证副 worktree 的源码：版本不匹配，会静默跑旧编译器。副 worktree 里用
   `nix develop .#check -c vunac` / `vuna-fmt` / `vuna-test` 这些原始二进制。
 - 把「这次没超时 / CI 绿了」当成验证完成；本地能跑的检查先跑，跑不了要明说。
-- 为了过 CI 手改 `seed-native/` / `seed-native/` 或其中的生成文件。
+- 为了过 CI 手改 `bootstrap.lock`（它只有 `pin-bootstrap.sh` 一条更新路径）。
 - 在提交信息 / PR 标题里写「update」「fix bug」这类无法回溯意图的描述。
 - 因为 `BEHIND` 就 rebase，或手动 `gh pr merge --rebase` 绕过合并队列。
 - 在 `main` 红灯时给无关 PR arm auto-merge，或无视已认领的 `main-red` issue 再开一个修复 PR。

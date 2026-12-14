@@ -1,7 +1,7 @@
 -- | `vuna test`（suite 模式）的原生执行器：发现用例、并行调度、单 case 执行与结果汇总。
 --
 -- 数据流：`tests/cases` family manifest → [Test.App.Suite.discoverCases] → 本模块执行每个 case →
--- 结果 / 汇总 / JSON。golden / error / runtime / seed 有 case 私有目录；lint /
+-- 结果 / 汇总 / JSON。golden / error / runtime / bootstrap 有 case 私有目录；lint /
 -- check / fix 全进程内、不建 case 目录。用例模型在 [Test.App.Suite]，进程内执行在
 -- [Test.App.InProc]，期望值比对在 [Test.App.Expect]。
 --
@@ -10,7 +10,7 @@
 -- 之后按耗时切成 N 份（CI 并行），不再 spawn 子进程 worker / 写 TSV。
 --
 -- 单 case 的执行路径：golden / error / check / lint / fix / runtime 走进程内探针
--- （不起 CLI 子进程）；只有 seed 与产物执行走子进程——seed 用 `vunac-seed` 真实编译，
+-- （不起 CLI 子进程）；只有自举锚点与产物执行走子进程——锚点用真实编译器编译，
 -- 产物执行在跑真实二进制，进程内无法替代。子进程输出捕获不新增编译器原语：把一段固定
 -- 的 shell helper 写入临时目录，由 helper 做 `timeout ... >out 2>err`，Vuna 侧只读文件与退出码。
 --
@@ -415,12 +415,12 @@ runCmd env tag cwd secs argv = runCmdWith False env tag cwd secs argv
 runCmdMerged : HasEff FsOp r, HasEff ProcessOp r => Env -> String -> String -> Int -> List String -> Eff r CmdResult
 runCmdMerged env tag cwd secs argv = runCmdWith True env tag cwd secs argv
 
--- | 内部：给 argv 前置 `env VUNA=… VUNA_SEED=… VUNA_BASE=… OCAMLOPT=… VUNA_BUILD_JOBS=…
+-- | 内部：给 argv 前置 `env VUNA=… VUNA_BOOTSTRAP=… VUNA_BASE=… OCAMLOPT=… VUNA_BUILD_JOBS=…
 -- VUNA_SUITE_ROOT=…`（父进程不能 setenv，只能给子进程注入）。
 withEnv : Env -> List String -> List String
 withEnv env argv =
   append
-    ["env", "VUNA=${env.envVuna}", "VUNAC=${env.envVunac}", "VUNA_SEED=${env.envSeed}", "VUNA_TEST_SEED=${strOfInt env.envTestSeed}", "VUNA_BASE=${env.envBase}", "OCAMLOPT=${env.envOcamlopt}", "VUNA_BUILD_JOBS=${env.envBuildJobs}", "VUNA_SUITE_ROOT=${env.envRoot}", "VUNA_TEST_ROOT=${env.envTestRoot}"]
+    ["env", "VUNA=${env.envVuna}", "VUNAC=${env.envVunac}", "VUNA_BOOTSTRAP=${env.envBootstrap}", "VUNA_TEST_SEED=${strOfInt env.envTestSeed}", "VUNA_BASE=${env.envBase}", "OCAMLOPT=${env.envOcamlopt}", "VUNA_BUILD_JOBS=${env.envBuildJobs}", "VUNA_SUITE_ROOT=${env.envRoot}", "VUNA_TEST_ROOT=${env.envTestRoot}"]
     argv
 
 -- 对象库是输入寻址的：同一输入同一路径、原子写，日常 check/build 与测试共用同一根
@@ -1520,7 +1520,7 @@ runSuiteOnce sess opts suite =
     vunaSelf <- envExecPath
     vuna <- envOr "VUNA" "${Vuna.Toolkit.Cli.Args.parentOf vunaSelf}/vuna"
     vunac <- envOr "VUNAC" vuna
-    vunaSeed <- envOr "VUNA_SEED" "vunac-seed"
+    vunaBootstrap <- envOr "VUNA_BOOTSTRAP" "vunac-bootstrap"
     ocamlopt <- envOr "OCAMLOPT" "ocamlopt"
     -- 每个 case 的 build.sh 单线程：并行度由 worker 数（`--jobs`）提供。
     buildJobs <- envOr "VUNA_TEST_BUILD_JOBS" "1"
@@ -1535,7 +1535,7 @@ runSuiteOnce sess opts suite =
     allow <- readInterpCompile root
     let
       discovered = applyTimeoutOverride opts.suiteTimeout discovered0
-      env = Env root root testRoot tmp vuna vunac vunaSeed baseDir ocamlopt buildJobs helper cacheDir baseHash opts.suiteBless opts.suiteBlessDiag buildDir opts.suiteBackends sess inheritedEnv opts.suiteRepeat opts.suiteSeed opts.suiteExec opts.suiteVerifyCompile allow
+      env = Env root root testRoot tmp vuna vunac vunaBootstrap baseDir ocamlopt buildJobs helper cacheDir baseHash opts.suiteBless opts.suiteBlessDiag buildDir opts.suiteBackends sess inheritedEnv opts.suiteRepeat opts.suiteSeed opts.suiteExec opts.suiteVerifyCompile allow
       -- 默认护栏：已声明 family 目录里的孤儿夹具（精确 source 认领）。
       cases0 = filterCases opts $ append discovered $ auditCases orphans
     in do

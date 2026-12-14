@@ -65,9 +65,9 @@ cases = [
 ]
 
 
-[feature.seed-selfhost]
+[feature.bootstrap-selfhost]
 cases = [
-  "vunac/seed",
+  "vunac/bootstrap",
 ]
 
 [feature.stdlib-base]

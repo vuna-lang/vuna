@@ -13,7 +13,7 @@
 -- 不会因此进入本文件的表——同一文件单独处理与和别的文件一起处理结果一致。
 --
 -- 上下文解析与加载失败是**硬错误**：fixity 无法确定时调用方必须拒绝格式化/lint，不能静默用
--- 本地表继续（那会退化成 unknown fixity 或错优先级）。本模块只属于工具链，不进 seed 闭包。
+-- 本地表继续（那会退化成 unknown fixity 或错优先级）。本模块只属于工具链，不进 编译器闭包。
 module Vuna.Toolkit.FixityCache where
 
 import Base

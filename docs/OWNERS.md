@@ -19,7 +19,7 @@ owner 的机器可读版本在 [`.github/CODEOWNERS`](../.github/CODEOWNERS)。�
 
 - 改包的 `[export]` / `[layers]` / 入口形态：更新 `architecture.md` 与对应域参考页。
 - 改命令表、flag、退出码：只改 `reference/tooling/cli.md`；其他页只留链接。
-- 改 seed 闭包、轮换流程：更新 `reference/compiler/bootstrap.md` 与 `CONTRIBUTING.md`。
+- 改编译器闭包、自举锚点流程：更新 `reference/compiler/bootstrap.md` 与 `CONTRIBUTING.md`。
 - 改诊断码或门禁登记：更新 `reference/compiler/diagnostics.md` 与 [`reference/process/`](reference/process/index.md)。
 - 新增/删除参考页：同时改域 `index.md`、[`reference/README.md`](reference/README.md)、
   [`README.md`](../README.md) 与 [`AGENTS.md`](../AGENTS.md) 的导航入口。

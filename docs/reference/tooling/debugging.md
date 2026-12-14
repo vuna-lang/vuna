@@ -56,7 +56,7 @@ vuna: runtime error: division by zero
   最多打印 12 条命中帧，未命中帧（如 `Stdlib.failwith`）跳过。帧仍然是**定义级 / 调用行**，
   不是表达式级（用户函数调用点没有标注）。
 - 路径归一成模块根 / 包目录下的相对路径（`Base/Show.vuna:42`、`app/Main.vuna:2`），保证同一
-  输入的产物与 seed rotation 可复现。
+  输入的产物与自举链的 fixed point 可复现。
 - **`#line` 注入**：每个绑定前写一行 `# <起始行> "<包相对路径>"`（定义级回退），可能失败的
   调用点再写一行表达式级 `# <行> "<包相对路径>"`；`cc -g` 的 DWARF `.debug_line`、
   `gdb`、`perf` 指向 `.vuna`。DWARF 仍是**文件 + 行**（列只在 `dt_at_reraise` 载荷里）；
@@ -195,7 +195,7 @@ $ gdb -x scripts/gdb/vuna.py --args "$dbg" compile src.vuna out --target native
 本次运行里清扫已经见过非法块头或自由链损坏。
 
 `vunac-native-debug` 与 `vunac-native` 同源，只多保留 `.symtab` / `.debug_*`；它是开发产物，
-不进 seed / TCB。gdb 只覆盖 native；wasm / interp 的阶段归属与性能读数仍用 obs（见
+不进编译器闭包 / TCB。gdb 只覆盖 native；wasm / interp 的阶段归属与性能读数仍用 obs（见
 [observability.md](observability.md)）。
 
 ## 相关原语

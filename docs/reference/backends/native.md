@@ -45,7 +45,7 @@ IR 契约见 [../compiler/ir.md](../compiler/ir.md)。
   `<OUT>/bin/<pkg>`；`--no-compile` 只写文件集 + 脚本。
 - `build.sh` 逐文件 `cc -c` 到 `build/`，再链接（对象顺序由生成的文件列表固定）；按内容哈希
   （`cksum`）判增量，内容没变的 `.s` 不重编。依赖 `cc` / `as` / `ld`；它们是**构建期外部
-  工具，不进 TCB、不进 seed**，与 wasm 侧的 `wasm-tools` / `wasm-opt` 同构。
+  工具，不进 TCB、不在编译器闭包内**，与 wasm 侧的 `wasm-tools` / `wasm-opt` 同构。
 - ELF 字节依赖链接工具版本，只保证**行为**；`.s` 文件集保证字节确定。不接对象库：每次重新
   生成 `.s` 文件集，只有 `cc` 层按内容哈希增量。
 - 产物落盘后由 CLI 调 `cc` 链接；`VUNA_KEEP_PLUGIN_IR` 非空时仍写出 `.vuna-ir-native` 载荷，

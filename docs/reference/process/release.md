@@ -79,8 +79,8 @@
 ```
 
 它的目标版本语义与 `TODO.md` 相同。出现这种标记的典型场景：某个新语法在本次发布里只
-加了**解析与检查**，但源码自己还不能用——当前种子（上一版编译器）不认识它；等含解析器的
-版本发布、种子前进之后，才能在后续 PR 里使用。
+加了**解析与检查**，但源码自己还不能用——自举锚点（上一版发布的编译器）不认识它；等含解析器
+的版本发布、锚点前进之后，才能在后续 PR 里使用。
 
 ## 6. CHANGELOG
 
@@ -111,13 +111,16 @@ changelog：它们的发布说明由 `git log v<上一个发布>..HEAD` 现生�
   | `vunac-<version>-x86_64-linux.meta.json` | 自举链身份：版本、opt 级别、stage0 与各跳摘要 |
   | `SHA256SUMS` | 三个 tarball 的 sha256 |
 
-- 自举链由 `scripts/release/bootstrap.sh` 执行：stage0（`seed-native/`）→ stage1 → stage2 →
-  stage3，要求 `sha256(stage2) == sha256(stage3)` 且 stage2 / stage3 的 `.s` 文件集逐字节
-  一致。发布消费的是 stage3 二进制；`.s` 只做审计，不是任何构建的输入。
+- 自举链由 `scripts/release/bootstrap.sh` 执行：stage0（`bootstrap.lock` 指向的上一版产物）→
+  stage1 → stage2 → stage3，要求 `sha256(stage2) == sha256(stage3)` 且 stage2 / stage3 的
+  `.s` 文件集逐字节一致。发布消费的是 stage3 二进制；`.s` 只做审计，不是任何构建的输入。
+- 产品 bundle 与库包仍由锚点（stage 0）构建，保证「编译器 / 插件 / 库包 store」三处的
+  `cache-tag` / `build-id` 同源；因此 bundle 里的编译器是锚点那一版，本版新编译器随自举产物
+  发布。锚点在下一个发布 PR 里前进（`pin-bootstrap.sh`）。
 
 - 发布不写仓库状态：`channels` 由 tag 现算；重复触发现有 tag 时直接跳过。
-- 发布 PR 由 `scripts/release/please.sh <version>` 生成（bump workspace 版本、轮换 seed、
-  跑门禁、开 PR）；门禁未通过时条目会原样打印，必须在同一个 PR 内补齐。
+- 发布 PR 由 `scripts/release/please.sh <version>` 生成（bump workspace 版本、把锚点 pin 到
+  上一版产物、跑门禁、开 PR）；门禁未通过时条目会原样打印，必须在同一个 PR 内补齐。
 
 ## 8. `vuna-release`
 

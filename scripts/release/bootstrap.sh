@@ -1,11 +1,14 @@
 #!/bin/sh
-# 发布自举链：seed → stage1 → stage2 → stage3。
+# 自举链：bootstrap.lock（stage 0）→ stage1 → stage2 → stage3。
 #
 # 用法: scripts/release/bootstrap.sh OUT
 #
 # 在 `nix develop .#check-compiler` 里跑（需要 `cc`；shellHook 已生成内建 Core 产物）。
-# `VUNA_SEED` 是 stage 0 编译器；每个 stage 使用各自全新的包状态目录，避免缓存影响
-# 文件集比较。`VUNA_BUILD_VERSION`（产物根 `build-version` 的完整版本串）必填。
+# `VUNA_BOOTSTRAP` 是 `bootstrap.lock` 指向的发布编译器；每个 stage 使用各自全新的包状态
+# 目录，避免缓存影响文件集比较。`VUNA_BUILD_VERSION`（产物根 `build-version` 的完整版本串）必填。
+#
+# 发布（`release.yml`）与门禁（`checks/bootstrap-selfhost.sh`）共用这一份实现：门禁只是把
+# 这里的输出当断言用，不另写一条链。
 #
 # OUT 下生成：
 #   compiler/bin/vunac   stage 3 二进制（发布产物，`--opt 3`）
@@ -22,7 +25,7 @@
 set -eu
 
 out=${1:?usage: bootstrap.sh OUT}
-: "${VUNA_SEED:?VUNA_SEED 未设置（请在 nix develop .#check-compiler 里运行）}"
+: "${VUNA_BOOTSTRAP:?VUNA_BOOTSTRAP 未设置（请在 nix develop .#check-compiler 里运行）}"
 : "${VUNA_BUILD_VERSION:?VUNA_BUILD_VERSION 未设置（产物根 build-version 的完整版本串）}"
 
 root=$(CDPATH='' cd -- "$(dirname "$0")/../.." && pwd)
@@ -68,14 +71,20 @@ sha_of() { sha256sum "$1" | cut -d' ' -f1; }
 rm -rf "$out/compiler" "$out/audit" "$work"
 mkdir -p "$work"
 
-say "stage1 ← $(basename "$VUNA_SEED")（seed-native，opt=$opt）"
-pack_stage "$VUNA_SEED" "$work/s1" "$work/state1"
+# TCB 黑名单：工具链与 wasm 插件永不进入编译器闭包。
+tcb_check() { sh nix/bootstrap/tcb-check.sh nix/bootstrap/forbidden.txt "$1"; }
+
+say "stage1 ← 自举锚点 $(basename "$VUNA_BOOTSTRAP")（opt=$opt）"
+pack_stage "$VUNA_BOOTSTRAP" "$work/s1" "$work/state1"
+tcb_check "$work/s1"
 
 say "stage2 ← stage1"
 pack_stage "$work/s1/bin/vunac" "$work/s2" "$work/state2"
+tcb_check "$work/s2"
 
 say "stage3 ← stage2"
 pack_stage "$work/s2/bin/vunac" "$work/s3" "$work/state3"
+tcb_check "$work/s3"
 
 if [ -z "$(find "$work/s3" -type f -name '*.s' -print -quit)" ]; then
   say "stage3 没有 .s 文件集"
@@ -132,7 +141,7 @@ if [ "$audit_files" != "$s_files" ]; then
 fi
 
 {
-  printf 'stage0_binary_sha256=%s\n' "$(sha_of "$VUNA_SEED")"
+  printf 'stage0_binary_sha256=%s\n' "$(sha_of "$VUNA_BOOTSTRAP")"
   printf 'stage1_binary_sha256=%s\n' "$h1"
   printf 'stage2_binary_sha256=%s\n' "$h2"
   printf 'stage3_binary_sha256=%s\n' "$h3"
@@ -150,8 +159,8 @@ cat >"$out/compiler/meta.json" <<EOF
   "buildVersion": "$VUNA_BUILD_VERSION",
   "kind": "$kind",
   "optLevel": $opt,
-  "stage0": "seed-native",
-  "stage0BinarySha256": "$(sha_of "$VUNA_SEED")",
+  "stage0": "bootstrap.lock",
+  "stage0BinarySha256": "$(sha_of "$VUNA_BOOTSTRAP")",
   "stage1BinarySha256": "$h1",
   "stage2BinarySha256": "$h2",
   "stage3BinarySha256": "$h3",

@@ -2,8 +2,8 @@
 
 本页只给 `vunac-native`（把编译器自身编到 native 的产物）的**操作口径**与读数位置：怎么构建、
 怎么跑 conformance、去哪读尺寸与耗时。门禁清单与 scope 语义在
-[../tooling/testing-gates.md](../tooling/testing-gates.md)「后端自举 conformance」；种子与
-rotation 在 [../compiler/bootstrap.md](../compiler/bootstrap.md)；后端实现见 [native.md](native.md)
+[../tooling/testing-gates.md](../tooling/testing-gates.md)「后端自举 conformance」；自举链与
+`bootstrap.lock` 在 [../compiler/bootstrap.md](../compiler/bootstrap.md)；后端实现见 [native.md](native.md)
 / [native-runtime.md](native-runtime.md)。
 
 ## 两个层次
@@ -11,15 +11,16 @@ rotation 在 [../compiler/bootstrap.md](../compiler/bootstrap.md)；后端实现
 | 层次 | 判据 | 入口 |
 | --- | --- | --- |
 | 产物自举 | 编译器源码由同一套 DT 检查器与 codegen 编到 native，链接出自带运行时的二进制，能启动并执行编译器命令 | `nix build .#vunac-native` |
-| conformance 自举 | 该二进制能自检整个 workspace，并在对拍 / 夹具上与 seed 编译器给出相同结果 | `nix run .#backend-check -- --compiler native` |
+| conformance 自举 | 该二进制能自检整个 workspace，并在对拍 / 夹具上与引导编译器（`vunac-bootstrap`）给出相同结果 | `nix run .#backend-check -- --compiler native` |
 
 产物自举只证明「编译器能被 native 目标编出来并启动」；conformance 才证明「它能承担编译器的
-工作」。信任锚点是 `seed-native/`（`.s` 文件集），对应 `vunac-native-seed` 与 `vunac-native`，`checks.seed-native-selfhost` 守 `stage1 == stage2`。
+工作」。信任锚点是 `bootstrap.lock` 固定的已发布 stage-3 编译器（`vunac-bootstrap`，stage 0）：
+`checks.bootstrap-selfhost` 从 stage1 跑到 stage3，守 `stage2 == stage3`（二进制与 `.s` 文件集）。
 
 ## 构建
 
-- `vunac-native` 派生（`nix/build/packages.nix`）：用 `vunac-native-seed`（stage 0，来自
-  `seed-native/`）把 `packages/compiler/vunac` 编到 native，产出 `bin/vunac`；不再经过 ocaml 宿主编译器。
+- `vunac-native` 派生（`nix/build/packages.nix`）：用 `vunac-bootstrap`（stage 0，`bootstrap.lock`
+  固定的已发布编译器）把 `packages/compiler/vunac` 编到 native，产出 `bin/vunac`；不再经过 ocaml 宿主编译器。
   `--target native` 在编译器进程内完成，产物只装二进制与身份文件；
   `vunac-native-with-native` 只是宿主别名（`vunac-native`），多个后端用 `VUNA_EXEC_PATH`
   组合（例如 parity 的 wasm 侧）。
@@ -28,7 +29,7 @@ rotation 在 [../compiler/bootstrap.md](../compiler/bootstrap.md)；后端实现
 - 编译器派生都不带 `base`：无 manifest 的单文件由调用方设 `VUNA_BASE`（runner 自己设），
   面向最终用户的 `vuna` 才按可执行文件相对布局安装 `base/`。
 - 平台是 x86-64 Linux（SysV AMD64），静态链接、无 libc。构建期只需要 `cc` / `as` / `ld`；
-  它们与 wasm 侧的 `wasm-tools` / `wasm-opt` 同属**构建期外部工具，不进 TCB、不进 seed**。
+  它们与 wasm 侧的 `wasm-tools` / `wasm-opt` 同属**构建期外部工具，不进 TCB、不在编译器闭包内**。
 - 同一 IR 的 `.s` 文件集逐字节确定；ELF 字节只保证行为（依赖链接工具版本）。
 
 ## 跑 conformance
@@ -108,7 +109,7 @@ nix run .#backend-check -- --compiler native --scope cases --jobs 8
 
 - 门禁清单、scope 表与运行方式：[../tooling/testing-gates.md](../tooling/testing-gates.md)
   「后端自举 conformance」
-- 种子策略、rotation 与 fixed point：[../compiler/bootstrap.md](../compiler/bootstrap.md)
+- 自举链、`bootstrap.lock` 与 fixed point：[../compiler/bootstrap.md](../compiler/bootstrap.md)
 - 后端实现（IR 支持面、ABI、栈帧、优化 pass）：[native.md](native.md)
 - 运行时（符号表、资源限制、两代 GC）：[native-runtime.md](native-runtime.md)
 - 未关闭的缺陷与缺口：[债务清单](https://github.com/vuna-lang/vuna/issues?q=label%3Adebt)

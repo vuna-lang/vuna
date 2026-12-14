@@ -28,7 +28,7 @@ let
         e2eTools = common.e2eTools pkgs;
       };
       # 自动化工具面：CLI + 插件目录，用 VUNA_EXEC_PATH 组合；不依赖产品捆绑包 `vuna`。
-      # 编译器用 seed 二进制（与库包 store、插件 identity 文件同源），理由见
+      # 编译器用自举锚点（与库包 store、插件 identity 文件同源），理由见
       # `packages.nix` 的 `automationPlugins`。
       automationPlugins = [
         packages.vuna-toolchain
@@ -38,7 +38,7 @@ let
         packages.vuna-lsp
         packages.vuna-repl
         packages.vuna-test
-        packages.vunac-seed
+        packages.vunac-bootstrap
         packages.vuna-target-wasm
       ];
       automation = {
@@ -94,7 +94,7 @@ let
           }:
           let
             pluginPackages = [
-              packages.vunac-seed
+              packages.vunac-bootstrap
               packages.vuna-gate
               packages.vuna-fmt
               packages.vuna-lint
@@ -105,7 +105,6 @@ let
               packages.vuna-builtin-artifact
               packages.vuna-native-ir
               packages.vuna-release
-              packages.vunac-native-seed
             ]
             ++ (
               if toolsScope then
@@ -136,7 +135,7 @@ let
             shellHook = ''
               root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
               export VUNA_REPO_ROOT="$root"
-              export VUNAC="${packages.vunac-seed}/bin/vunac"
+              export VUNAC="${packages.vunac-bootstrap}/bin/vunac"
               export VUNA_GATE="${packages.vuna-gate}/bin/vuna-gate"
               export VUNA_DEV="${packages.vuna-dev}/bin/vuna-dev"
               export VUNA_FMT="${packages.vuna-fmt}/bin/vuna-fmt"
@@ -150,7 +149,7 @@ let
               export VUNA_RELEASE="${packages.vuna-release}/bin/vuna-release"
               export VUNA_BUILTIN_ARTIFACT="${packages.vuna-builtin-artifact}/bin/vunac"
               export VUNA_EXEC_PATH="${execPath}"
-              export VUNA_SEED="${packages.vunac-native-seed}/bin/vunac-seed"
+              export VUNA_BOOTSTRAP="${packages.vunac-bootstrap}/bin/vunac"
               export VUNA_NATIVE_IR="${packages.vuna-native-ir}/bin/vuna-native-ir"
               export VUNA_BASE="$root/packages/shared/base"
               export VUNA_OBS_PKG="$root/packages/tools/obs"

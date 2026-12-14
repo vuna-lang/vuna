@@ -4,7 +4,7 @@
 # 清理未登记标签：`scripts/github/github-labels.sh --prune`（危险，需显式开启）。
 # 原生 issue status / type / priority 不在这里：status 与 priority 走 REST，
 # type 是 org 级 issue type；type:* 标签只出现在 PR 上，用于门禁路由。
-# `code` / `test` / `ci` / `docs` / `meta` / `seed` 与 `c:<pkg>` 由改动路径派生，
+# `code` / `test` / `ci` / `docs` / `meta` / `bootstrap` 与 `c:<pkg>` 由改动路径派生，
 # 只做展示；门禁选择用包图（`vuna-gate verify --changed`），不看这些标签。
 #
 # 每个条目只使用 name / color / description 三个字段；脚本按这个固定形状解析。
@@ -50,9 +50,9 @@
 - name: "meta"
   color: "d4c5f9"
   description: "仓库根未分类文件"
-- name: "seed"
+- name: "bootstrap"
   color: "d4c5f9"
-  description: "seed 轮换与自举信任锚点（优先合并）"
+  description: "自举锚点（bootstrap.lock）变更（优先合并）"
 
 - name: "c:vunac"
   color: "006b75"

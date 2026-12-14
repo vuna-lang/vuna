@@ -38,7 +38,8 @@ case_skip_dir_tools_role =
 -- | @name skip-dir/index-role
 export case_skip_dir_index_role : Test.Case.TestFn
 case_skip_dir_index_role =
-  check (expectTrue "index-role" (skipDirIn SRIndex ".dsh-plugins" && skipDirIn SRIndex "seed") "")
+  check
+    (expectTrue "index-role" (skipDirIn SRIndex ".dsh-plugins" && skipDirIn SRIndex ".direnv") "")
 
 -- | @name skip-dir/index-keeps-corpus
 export case_skip_dir_index_keeps_corpus : Test.Case.TestFn

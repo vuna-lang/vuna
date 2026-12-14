@@ -23,7 +23,7 @@ export record Triggers where
   trigKinds : List String
   trigTypes : List String
   trigSides : List String
-  trigSeed : Bool
+  trigBootstrap : Bool
 
 -- | 产品测试切片的来源：suite（family / cases）或包内（模块 case / sidecar）。
 export data SelectSource(..) : Type where
@@ -112,7 +112,7 @@ knownNeeds =
     "builtin-artifact",
     "exec-path",
     "wasm-runner",
-    "seed",
+    "bootstrap",
     "alt-native",
     "base",
     "obs-pkg"
@@ -135,7 +135,7 @@ needEnvName "vuna-release" = "VUNA_RELEASE"
 needEnvName "builtin-artifact" = "VUNA_BUILTIN_ARTIFACT"
 needEnvName "exec-path" = "VUNA_EXEC_PATH"
 needEnvName "wasm-runner" = "VUNA_WASM_RUNNER"
-needEnvName "seed" = "VUNA_SEED"
+needEnvName "bootstrap" = "VUNA_BOOTSTRAP"
 needEnvName "alt-native" = "VUNA_ALT_NATIVE"
 needEnvName "base" = "VUNA_BASE"
 needEnvName "obs-pkg" = "VUNA_OBS_PKG"
@@ -293,7 +293,7 @@ triggersOfTags tags =
     (tagValues "kind:" tags)
     (tagValues "type:" tags)
     (tagValues "side:" tags)
-    (memName "seed" tags)
+    (memName "bootstrap" tags)
 
 -- | 内部：取首个前缀命中的 tag 值。
 tagValue : String -> List String -> Maybe String

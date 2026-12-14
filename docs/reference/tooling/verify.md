@@ -80,7 +80,7 @@ exit = 0
   检查的 LPT 分桶（按 `weight` 降序放进当前负载最小的槽）——权重跑偏会让长检查开局占错槽，
   把 job 墙钟拖长。重录口径：取一轮 CI 里 `[i/N] pass <id> (…ms)` 的进度行；切片类检查用它
   整个 job 的墙钟减去约 25 s 固定开销（checkout / setup-nix / 预热命中）。
-- tag：`always`、`pkg:*`、`kind:*`、`type:*`、`side:*`、`seed` 决定何时进入计划。
+- tag：`always`、`pkg:*`、`kind:*`、`type:*`、`side:*`、`bootstrap` 决定何时进入计划。
   `pkg:<name>` 是 workspace 包名；`kind:*` 是 `test` / `ci` / `docs` / `meta` / `editor` /
   `web` 这类非包代码面，`kind:test` 同时是 kind:test 检查的自身 kind。
 - `only:<profile>`：把这条检查限定在列出的 profile（可重复）。取值必须是 `profiles` 里存在的

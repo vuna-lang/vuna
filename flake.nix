@@ -17,7 +17,7 @@
   # 构建图按职责拆在 nix/ 下：
   #   build/   —— flake outputs：common / packages / run-tests / outputs
   #   checks/  —— 门禁登记表 + 入口脚本 + lib/ 实现 + data/ 基线
-  #   seed/    —— seed rotation 与 TCB 断言
+  #   bootstrap/ —— 自举 TCB 断言（forbidden.txt + tcb-check.sh）
   #   tools/   —— 独立开发工具（metrics / context-budget / obs）
   outputs =
     { self, nixpkgs, ... }:
