@@ -157,6 +157,10 @@ export (|>) : a -> (a -> b) -> b
 -- | 行条目：把 op 族 `Type -> Type` 包成 `Type`。
 export data EffLabel : (Type -> Type) -> Type where
 
+-- | 效应成员签名糖的锚点：`HasEff e r => ...` 只在签名约束位置由精化器展开成
+-- `Member (EffLabel e) r`。它本身没有构造子，不表示可用的运行时类型。
+export data HasEff : (Type -> Type) -> Row -> Type 1 where
+
 -- | 开放效应行。
 export data Row(..) : Type 1 where
   Nil : Row

@@ -663,6 +663,10 @@ effMemberThereCtor = langItemText LiEffMemberThereCtor
 export effLabelName : String
 effLabelName = langItemText LiEffLabelName
 
+-- | 效应成员签名糖的锚点 `Core.HasEff`（`HasEff e r =>` 展开成 `Member (EffLabel e) r`）。
+export effHasEffName : String
+effHasEffName = langItemText LiEffHasEffName
+
 -- | 效应动作类型 `Base.Effect.Core.Eff`（`Eff : Row -> Type -> Type`，用户面效果类型）。
 export effTypeName : String
 effTypeName = langItemText LiEffTypeName
