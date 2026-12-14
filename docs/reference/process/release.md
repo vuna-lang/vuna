@@ -118,9 +118,10 @@ changelog：它们的发布说明由 `git log v<上一个发布>..HEAD` 现生�
 - 自举链由 `scripts/release/bootstrap.sh` 执行：stage0（`bootstrap.lock` 指向的上一版产物）→
   stage1 → stage2 → stage3，要求 `sha256(stage2) == sha256(stage3)` 且 stage2 / stage3 的
   `.s` 文件集逐字节一致。发布消费的是 stage3 二进制；`.s` 只做审计，不是任何构建的输入。
-- 产品 bundle 与库包仍由锚点（stage 0）构建，保证「编译器 / 插件 / 库包 store」三处的
-  `cache-tag` / `build-id` 同源；因此 bundle 里的编译器是锚点那一版，本版新编译器随自举产物
-  发布。锚点在下一个发布 PR 里前进（`pin-bootstrap.sh`）。
+- 产品 bundle 用**本版自己的 stage3** 作 stage 0 重建（`VUNA_BOOTSTRAP_LOCAL` 指向刚打包的
+  `vunac-<version>-x86_64-linux.tar.zst`）：编译器、插件与库包 store 三处 `cache-tag` /
+  `build-id` 同源，且 bundle 里的编译器与 tag 同源。开发 / CI 的普通构建仍用 `bootstrap.lock`
+  指向的上一版产物；锚点在下一个发布 PR 里前进（`pin-bootstrap.sh`）。
 
 - 发布不写仓库状态：`channels` 由 tag 现算；重复触发现有 tag 时直接跳过。
 - 发布 PR 由 `scripts/release/please.sh <version>` 生成（bump workspace 版本、把锚点 pin 到

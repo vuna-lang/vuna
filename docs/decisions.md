@@ -17,6 +17,7 @@
 | DEC-stack | 不用 stacked PR：phase 串行推进，有硬代码依赖时等前一 phase 合并进 `main` 再从 `origin/main` 切分支，每个 PR 一律 `--base main`；stack 在本仓库的合并队列里按独立 entry 处理，eject 与 retarget 的成本高于收益 | [github.md](reference/process/github.md)「合并队列」、技能 `vuna-phase` |
 | DEC-phase-concurrency | 2 个 dev 槽（通用并发上限）；远端写归 orchestrator | 技能 `vuna-phase` |
 | DEC-phase-remote | 远端写（push / PR / label / arm / enqueue / merge / teardown）只由 orchestrator 执行；phase agent 只改代码、跑验证、commit | 技能 `vuna-phase` |
+| DEC-release-bundle | 发布产物里的产品 bundle 用本版 stage3 重建：`release.yml` 先跑自举链、打包 `vunac-<version>`，再用 `VUNA_BOOTSTRAP_LOCAL`（`nix --impure`）把它当 stage 0 构建 `.#vuna`，保证 bundle 的编译器、插件与库包 store 同源且与 tag 同源；开发 / CI 的普通构建仍用 `bootstrap.lock` 的上一版产物 | [release.md](reference/process/release.md) §7、[bootstrap.md](reference/compiler/bootstrap.md) |
 | DEC-release-platform | 发布产物只做 `x86_64-linux` 单平台：`vuna-` / `vunac-` 资产名带平台后缀，但不生成多平台矩阵；跨平台需求出现时先定产物命名、构建矩阵与缓存口径，再扩 | [release.md](reference/process/release.md) §7 |
 | DEC-phase-bootstrap | 自举锚点只随发布前进：改动编译器闭包的 phase 不更新锚点，硬要求是锚点仍能编译该 phase 的源码；锚点更新是发布 PR 里的一次 `chore(bootstrap)` 提交（`scripts/release/pin-bootstrap.sh` 改写 `bootstrap.lock`），后续 phase 从新的 `origin/main` 切分支 | [bootstrap.md](reference/compiler/bootstrap.md)「自举锚点」 |
 | DEC-deadslot | native 死槽清零保留：递归 / 带回边函数在指针槽最后一次读后写 0，让已死对象当轮可回收；`self` 产物约 +1.5 MB 文本是接受的代价。不做按槽 kind 的逐帧精确扫（保守根见 D3） | [native.md](reference/backends/native.md) §3 / §5.3 |

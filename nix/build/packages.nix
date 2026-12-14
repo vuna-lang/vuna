@@ -281,6 +281,10 @@ let
 
   # native 后端的 IR 调试入口（`packages/compiler/vunac/app/Debug/NativeIr.vuna`）：只服务
   # 工具 / 排障（`vuna-dev ir dump --after native.*` 转发到这里），不发布、不进 bundle。
+  # 完整构建串（`<version>+h<源摘要>`）：发布流水线在小步骤里读它，不必为此构建整个
+  # `vuna` 捆绑包；`VUNA_BUILD_KIND` 与 bundle 用同一个（需要 `nix --impure`）。
+  vuna-build-version = pkgs.writeText "vuna-build-version" "${buildInfo.full}\n";
+
   vuna-native-ir = mkStage {
     name = "vuna-native-ir-${version}";
     description = "native backend IR dump (debug entry)";
@@ -879,6 +883,7 @@ in
     vuna-core-state
     vuna-version-module
     vuna-native-ir
+    vuna-build-version
     vuna-target-wasm
     vunac-bootstrap
     vunac-native
