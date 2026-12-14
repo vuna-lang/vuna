@@ -4,7 +4,7 @@
 
 | 路径 | 职责 |
 | --- | --- |
-| `build/` | flake outputs 组装：`common.nix`（系统 / 工具集 / 版本）、`packages.nix`（自举链、自举后端编译器、开发 runner）、`run-tests.nix`、`outputs.nix` |
+| `build/` | flake outputs 组装：`common.nix`（系统 / 工具集）、`version.nix`（版本 / 构建类别）、`packages.nix`（自举链、自举后端编译器、开发 runner）、`run-tests.nix`、`outputs.nix` |
 | `checks/` | 门禁：`cases/` 与 `meta.toml` 是登记，`*.sh` 是入口脚本，`lib/` 是共享实现，`data/` 是基线 / 白名单 / 预算 |
 | `nix/seed/` | seed rotation 与 TCB 断言：`rotate-native.sh`、`tcb-check.sh`、`tcb-allowlist.sh`、`forbidden.txt`、`files-native.txt`、`rotation-native.txt` |
 | `tools/` | 非门禁的开发工具：`context-budget.sh`、`obs.sh`、`backend-check.sh`（跨编译器 conformance，`nix run .#backend-check`） |
