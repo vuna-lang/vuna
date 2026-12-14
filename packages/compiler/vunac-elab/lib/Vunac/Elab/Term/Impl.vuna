@@ -1517,7 +1517,7 @@ elabSigDictDomains fuel globals ctx ec [] sp = OkC ([], ec)
 elabSigDictDomains fuel globals ctx ec (cx :: rest) sp =
   if fuel <= 0 then
     icFuel "inference"
-  else if isMemberConstraintExpr cx then
+  else if isEffConstraintExpr cx then
     tcErr0 (exprSpan cx) ConstraintNotDict
   else
     case instanceConstraintParts cx of

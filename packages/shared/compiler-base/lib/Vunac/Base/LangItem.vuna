@@ -45,6 +45,7 @@ export data LangItem(..) : Type where
   LiEffMemberHereCtor : LangItem
   LiEffMemberThereCtor : LangItem
   LiEffLabelName : LangItem
+  LiEffHasEffName : LangItem
   LiEffTypeName : LangItem
   LiEffHostOpName : LangItem
   LiEffUnitTypeName : LangItem
@@ -127,6 +128,7 @@ langItemText LiEffMemberFamilyName = "Core.Member"
 langItemText LiEffMemberHereCtor = "Core.Member.Here"
 langItemText LiEffMemberThereCtor = "Core.Member.There"
 langItemText LiEffLabelName = "Core.EffLabel"
+langItemText LiEffHasEffName = "Core.HasEff"
 langItemText LiEffTypeName = "Core.Eff"
 langItemText LiEffHostOpName = "Core.HostOp"
 langItemText LiEffUnitTypeName = "Core.EffUnit"
