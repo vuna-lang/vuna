@@ -4030,29 +4030,52 @@ genDefs defTbl defIdx recSet all pools floats allocSet fams labels threaded pfac
 -- | 一个模块的 codegen 输入键：salt（编译器身份 / 优化级）+ 模块自身定义 + 可达定义闭包
 -- + 形参事实 + 类型声明 + 影响 codegen 的全局旗标。
 --
--- `reachableDefs` 沿 `irDefDeps` 展开，覆盖 `valueCls` / `aliasTargetOf` 会查的顶层定义；
--- 调用者（例如入口 `Main`）不在被调模块的依赖里，因此改 `Main` 不会让共享模块失效。
-nativeUnitKeyOf : String -> List IrDef -> List (List (Int, Int, Int)) -> List IrDef -> List IrTyDecl -> HashMap String Bool -> HashMap String Bool -> Bool -> Bool -> HashMap String Int -> String
-nativeUnitKeyOf salt ownDefs ownFacts allDefs fams allocSet recSet threaded obsSites defIdx =
+-- 闭包沿 `irDefDeps` 展开，覆盖 `valueCls` / `aliasTargetOf` 会查的顶层定义；调用者（例如
+-- 入口 `Main`）不在被调模块的依赖里，因此改 `Main` 不会让共享模块失效。
+--
+-- 逐单元的键都在 `UnitGenCtx` 的程序级摘要上组合（每个定义一次摘要、类型声明一次摘要），
+-- 所以整程序的键成本是 O(单元数 × 闭包)，与闭包体量无关。
+nativeUnitKeyOf : UnitGenCtx -> List IrDef -> List (List (Int, Int, Int)) -> String
+nativeUnitKeyOf ctx ownDefs ownFacts =
   let
-    keyVersion = "native-unit-codegen 3"
-    closureDefs = reachableDefs (map irDefName ownDefs) allDefs
-    closureUnit = encodeUnit (IrUnit [] [IrGroup False closureDefs] False [] Nothing)
-    famUnit = encodeUnit (IrUnit fams [] False [] Nothing)
-    allocFlags = map (\d => if HashMap.member (irDefName d) allocSet then "1" else "0") closureDefs
-    recFlags = map (\d => if HashMap.member (irDefName d) recSet then "1" else "0") closureDefs
+    keyVersion = "native-unit-codegen 4"
+    closureNames =
+      reachableNameList (ctx.ugDepBudget + length ownDefs) ctx.ugDefTbl (map irDefName ownDefs)
+    closureDigests = String.join "" (map (\n => lookupDefDigest ctx.ugDefDigest n) closureNames)
+    allocFlags = map (\n => if HashMap.member n ctx.ugAllocSet then "1" else "0") closureNames
+    recFlags = map (\n => if HashMap.member n ctx.ugRecSet then "1" else "0") closureNames
     factsText = String.join "" (concatMap (\pf => map factText pf) ownFacts)
     idxText =
-      if obsSites then
+      if ctx.ugObsSites then
         String.join
           ""
-          (concatMap (\d => ["${irDefName d}:${strFromInt (lookupIdx defIdx (irDefName d))}"]) ownDefs)
+          (concatMap (\d => ["${irDefName d}:${strFromInt (lookupIdx ctx.ugDefIdx (irDefName d))}"]) ownDefs)
       else
         ""
-    flags = append allocFlags (append recFlags [boolText threaded, boolText obsSites])
+    flags = append allocFlags (append recFlags [boolText ctx.ugThreaded, boolText ctx.ugObsSites])
     flagText = String.join "" (map (\x => x ++ ",") flags)
   in digestHex
-    (digestOfString (String.join "" [keyVersion, "|", salt, "|", closureUnit, "|", famUnit, "|", factsText, "|", idxText, "|", flagText]))
+    (digestOfString (String.join "" [keyVersion, "|", ctx.ugSalt, "|", closureDigests, "|", ctx.ugFamDigest, "|", factsText, "|", idxText, "|", flagText]))
+
+-- | 一个定义的摘要（键里只留定长摘要，不拼整段编码文本）。
+defDigestOf : IrDef -> String
+defDigestOf d =
+  digestHex $ digestOfString $ encodeUnit $ IrUnit [] [IrGroup False [d]] False [] Nothing
+
+-- | 类型声明表的摘要：整程序一次，逐单元复用。
+famsDigestOf : List IrTyDecl -> String
+famsDigestOf fams = digestHex $ digestOfString $ encodeUnit $ IrUnit fams [] False [] Nothing
+
+-- | 可达闭包展开的预算上界：种子数 + 依赖边数。
+depEdgeTotal : List IrDef -> Int
+depEdgeTotal defs = foldl (\acc, d => acc + length (irDefDeps d)) 0 defs
+
+-- | 定义名 → 摘要；未登记的名字给空串（闭包只来自同一张表，正常不会发生）。
+lookupDefDigest : HashMap String String -> String -> String
+lookupDefDigest tbl name =
+  case HashMap.lookup name tbl of
+    Just x => x
+    Nothing => ""
 
 -- | 形参事实的缓存键文本。
 factText : (Int, Int, Int) -> String
@@ -4125,6 +4148,12 @@ record UnitGenCtx where
   ugFams : List IrTyDecl
   ugThreaded : Bool
   ugObsSites : Bool
+  -- | 类型声明表的摘要（整程序一次）。
+  ugFamDigest : String
+  -- | 定义名 → 摘要（整程序一次）。
+  ugDefDigest : HashMap String String
+  -- | 可达闭包展开的预算上界（种子数 + 依赖边数）。
+  ugDepBudget : Int
 
 -- | 按模块取缓存或生成：命中直接复用 `.s` 文本 / 闭包 / runtime 片段，miss 调
 -- `genDefs` 并返回写回记录。
@@ -4139,18 +4168,7 @@ genUnitsGo _ [] funcs closures texts refs runtimeLines writes =
 genUnitsGo ctx ((key, ds, facts) :: rest) funcs closures texts refs runtimeLines writes =
   let
     cacheable = not (memName key ctx.ugNoCache)
-    unitKey =
-      nativeUnitKeyOf
-        ctx.ugSalt
-        ds
-        facts
-        ctx.ugAll
-        ctx.ugFams
-        ctx.ugAllocSet
-        ctx.ugRecSet
-        ctx.ugThreaded
-        ctx.ugObsSites
-        ctx.ugDefIdx
+    unitKey = nativeUnitKeyOf ctx ds facts
   in if not cacheable then
     runUnit ctx key ds facts unitKey rest funcs closures texts refs runtimeLines writes False
   else
@@ -5445,7 +5463,10 @@ buildWithDump level fullChecks cacheSalt cachedUnits program printResult dump =
                             Nothing =>
                               NativeBuildOutcome (
                                   let
-                                    unitCtx = UnitGenCtx cacheSalt cachedUnits [moduleKeyOf mainName] (defTblOf cpsFloatLets) (defIdxOf cpsFloatLets) (HashMap.ofNames recNamesAll) cpsFloatLets pools fpools (HashMap.ofNames allocs) unit.irUnitTyDecls threaded obsSites
+                                    defDigestTbl = HashMap.insertAll (map (\d => (irDefName d, defDigestOf d)) cpsFloatLets) (HashMap.fromList [])
+                                    famDigest = famsDigestOf unit.irUnitTyDecls
+                                    depBudget = 8 + length cpsFloatLets + depEdgeTotal cpsFloatLets
+                                    unitCtx = UnitGenCtx cacheSalt cachedUnits [moduleKeyOf mainName] (defTblOf cpsFloatLets) (defIdxOf cpsFloatLets) (HashMap.ofNames recNamesAll) cpsFloatLets pools fpools (HashMap.ofNames allocs) unit.irUnitTyDecls threaded obsSites famDigest defDigestTbl depBudget
                                   in case PassTable.passSpan PassTable.nativeEmit (\_ => genUnitsCached unitCtx pfacts cpsFloatLets) of
                                     NFail err => NativeRejected (nativeAuditEnrich err cpsOrdered)
                                     NOk q =>
