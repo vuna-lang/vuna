@@ -1156,7 +1156,7 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeDecode_lam88:
   call vuna_Vunac_x46_Base_x46_Hash_x46_sha256OfString
   mov qword ptr [rbp-96], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9545
+  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9549
   mov qword ptr [rbp-104], rax
   mov rdi, rax
   call rt_strConcatMany
@@ -1217,7 +1217,7 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeDecode:
   call vuna_Vunac_x46_Base_x46_Store_x46_headerOk
   test rax, rax
   je .L86
-  mov rax, [rip + rt_caf_Eq_e3b81211eb806eeb_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_a_x36_s9549]
+  mov rax, [rip + rt_caf_Eq_e3b81211eb806eeb_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_a_x36_s9553]
   mov qword ptr [rbp-152], rax
   mov rax, [rbp-56]
   mov qword ptr [rbp-160], rax
@@ -1671,7 +1671,7 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff:
   call vuna_Vunac_x46_Base_x46_Hash_x46_sha256OfString
   mov qword ptr [rbp-136], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9545
+  call vuna_Base_x46_Data_x46_List_x46_map_x36_s9549
   mov qword ptr [rbp-144], rax
   mov rdi, rax
   call rt_strConcatMany
