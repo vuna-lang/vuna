@@ -112,7 +112,7 @@ export memoKeyOf : String -> Int
 memoKeyOf addr = digestIntOf addr
 
 -- | 从环境构造会话 memo。`VUNA_MEMO=0` 或预算为 0 都关闭。
-export unitMemoFromEnvEff : Member nEnv EnvOp r => Eff r UnitMemo
+export unitMemoFromEnvEff : HasEff EnvOp r => Eff r UnitMemo
 unitMemoFromEnvEff =
   do
     off <- envGetEnv memoEnableEnv
