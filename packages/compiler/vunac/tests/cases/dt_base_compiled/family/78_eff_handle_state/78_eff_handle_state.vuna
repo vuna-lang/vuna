@@ -3,10 +3,14 @@ import Base
 -- `StateOp : Type -> Type -> Type`、标签 `StateOp s`、结果索引由构造子给出；handle 按族参数补洞，
 -- 续延在 `Get` 分支拿到索引 `s`。
 import Base.Effect.Core as Eff
-import Base.Effect.State as EffState
 import Base.Data.List as List
 import Base.Class.Monad as Monad
 import Base.Data.Nat as Nat
+
+data StateOp : Type -> Type -> Type where
+  Get : {s : Type} -> StateOp s s
+  Put : {s : Type} -> s -> StateOp s Int
+
 
 oneN : Nat
 oneN = 1

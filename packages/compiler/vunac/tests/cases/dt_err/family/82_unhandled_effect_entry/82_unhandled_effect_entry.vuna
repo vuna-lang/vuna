@@ -1,7 +1,14 @@
 -- 效果入口只接受已处理干净的行（`Eff []`）。直接 `runPure` 一个仍有未处理效应的
 -- 动作是**类型错误**，不会拖到运行时报 `unhandled effect`。
 import Base.Effect.Core as Eff
-import Base.Effect.State as EffState
+
+data StateOp : Type -> Type -> Type where
+  Get : {s : Type} -> StateOp s s
+  Put : {s : Type} -> s -> StateOp s Int
+
+get : (s : Type) -> {r : Row} -> {w : Member (EffLabel (StateOp s)) r} -> Eff r s
+get s = sendCore (EffLabel (StateOp s)) "state" Get
+
 
 prog : Eff [StateOp Int] Int
 prog = get Int

@@ -2,10 +2,19 @@ import Base
 -- handler 的 opH 里再发同族默认实例的操作：当前帧在执行 opH，必须落到外层 handler，
 -- 不能重入自己。
 import Base.Effect.Core as Eff
-import Base.Effect.Reader as EffReader
+
+data ReaderOp : Type -> Type -> Type where
+  Ask : {s : Type} -> ReaderOp s s
+
+ask : (s : Type) -> {r : Row} -> {w : Member (EffLabel (ReaderOp s)) r} -> Eff r s
+ask s = sendCore (EffLabel (ReaderOp s)) "reader" Ask
+
+handleReader : {a : Type} -> {b : Type} -> {r : Row} -> (s : Type) -> (a -> b) -> ((i : Type) -> (o : ReaderOp s i) -> (Base.Effect.Core.resIdx i o -> b) -> b) -> Eff r a -> Eff (rowRem (EffLabel (ReaderOp s)) r) b
+handleReader s ret opH comp = handleCore (EffLabel (ReaderOp s)) "reader" ret opH comp
+
 
 prog : Eff [ReaderOp Int] Int
-prog = EffReader.ask Int
+prog = ask Int
 
 innerRet : Int -> Eff [ReaderOp Int] Int
 innerRet a = pure a
@@ -14,7 +23,7 @@ innerOpH : (i : Type) -> (o : ReaderOp Int i) -> (Eff.resIdx i o -> Eff [ReaderO
 innerOpH i op k =
   case op of
     Ask => do
-      x <- EffReader.ask Int
+      x <- ask Int
       k (x + 1)
 
 outerRet : Int -> Int
@@ -28,6 +37,6 @@ outerOpH i op k =
 main : Int
 main =
   runPure
-    (EffReader.handleReader Int outerRet outerOpH
+    (handleReader Int outerRet outerOpH
       (joinEff
-        (EffReader.handleReader Int innerRet innerOpH prog)))
+        (handleReader Int innerRet innerOpH prog)))

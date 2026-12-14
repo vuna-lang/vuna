@@ -1,7 +1,10 @@
 import Base
 -- 参数化 op 族（Reader 的 k = 1）；结果行删除 Reader 条目。
 import Base.Effect.Core as Eff
-import Base.Effect.Reader as EffReader
+
+data ReaderOp : Type -> Type -> Type where
+  Ask : {s : Type} -> ReaderOp s s
+
 
 askEnv : Eff [ReaderOp String] String
 askEnv = perform Ask

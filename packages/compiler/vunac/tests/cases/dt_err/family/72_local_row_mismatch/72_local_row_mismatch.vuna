@@ -1,6 +1,12 @@
 -- 负例：local 要求行首是 Reader n s。
 import Base.Effect.Core as Eff
-import Base.Effect.Reader as EffReader
+
+data ReaderOp : Type -> Type -> Type where
+  Ask : {s : Type} -> ReaderOp s s
+
+local : (s : Type) -> {a : Type} -> {r : Row} -> (s -> s) -> Eff (EffLabel (ReaderOp s) :: r) a -> Eff (EffLabel (ReaderOp s) :: r) a
+local _s _f comp = comp
+
 
 bad : Eff [] Int
 bad = local Int (\v => v) (pure 1)
