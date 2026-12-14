@@ -68,9 +68,6 @@
       "include": "#field-projection"
     },
     {
-      "include": "#instance-name"
-    },
-    {
       "include": "#backtick-infix"
     },
     {
@@ -731,17 +728,6 @@
         }
       }
     },
-    "instance-name": {
-      "match": "(@)([A-Za-z_][A-Za-z0-9_']*)",
-      "captures": {
-        "1": {
-          "name": "keyword.operator.instance.vuna"
-        },
-        "2": {
-          "name": "entity.name.function.instance.vuna"
-        }
-      }
-    },
     "backtick-infix": {
       "match": "(`)([A-Za-z_][A-Za-z0-9_']*)(`)",
       "captures": {
@@ -829,9 +815,6 @@
         },
         {
           "include": "#field-projection"
-        },
-        {
-          "include": "#instance-name"
         },
         {
           "include": "#backtick-infix"

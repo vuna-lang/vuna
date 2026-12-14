@@ -2324,19 +2324,14 @@ wrappedInParens src e =
               _ => False
           Nothing => False
 
--- | 内部：携带类型载荷的保留应用（标注 / 局部签名 / @ 载荷 / handle）；整棵跳过。
+-- | 内部：携带类型载荷的保留应用（标注 / 局部签名 / handle）；整棵跳过。
 isTypeReservedApp : Expr -> Bool
 isTypeReservedApp (EApp (EVar name _) _ _) =
   name
     == reservedText RsAscribe
     || name
     == reservedText RsLocalSig
-    || name
-    == reservedText RsRowAt
-    || name
-    == reservedText RsAppAt
-    || name
-    == reservedText RsInstArg || name == reservedText RsHandle || name == reservedText RsHandleNoRet
+    || name == reservedText RsHandle || name == reservedText RsHandleNoRet
 isTypeReservedApp _ = False
 
 -- | 内部：只含项层子表达式（跳过签名 / data / record / class 的类型位置）。

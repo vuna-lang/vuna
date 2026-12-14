@@ -45,7 +45,6 @@ export data TcError(..) : Nat -> Type where
   InstanceMissingMethod : TcError 0
   OrphanInstance : TcError 0
   ClassNoParam : TcError 0
-  NoInstParam : TcError 0
   IntStringCaseNeedsFallback : TcError 0
   IntStringCaseRestriction : TcError 0
   InvalidArrowType : TcError 0
@@ -190,7 +189,6 @@ data TcCode : Type where
   TC_InstanceMissingMethod : TcCode
   TC_OrphanInstance : TcCode
   TC_ClassNoParam : TcCode
-  TC_NoInstParam : TcCode
   TC_IntStringCaseNeedsFallback : TcCode
   TC_IntStringCaseRestriction : TcCode
   TC_InvalidArrowType : TcCode
@@ -318,7 +316,6 @@ tcCodeOf ConstraintNotDict = TC_ConstraintNotDict
 tcCodeOf InstanceMissingMethod = TC_InstanceMissingMethod
 tcCodeOf OrphanInstance = TC_OrphanInstance
 tcCodeOf ClassNoParam = TC_ClassNoParam
-tcCodeOf NoInstParam = TC_NoInstParam
 tcCodeOf IntStringCaseNeedsFallback = TC_IntStringCaseNeedsFallback
 tcCodeOf IntStringCaseRestriction = TC_IntStringCaseRestriction
 tcCodeOf InvalidArrowType = TC_InvalidArrowType
@@ -446,7 +443,6 @@ tcTemplate TC_ConstraintNotDict = "constraint must be a class application (e.g. 
 tcTemplate TC_InstanceMissingMethod = "instance is missing a class method implementation"
 tcTemplate TC_OrphanInstance = "orphan instance: declare it in the class or head type module"
 tcTemplate TC_ClassNoParam = "classes must have at least one parameter"
-tcTemplate TC_NoInstParam = "the @ override requires an implicit String instance parameter"
 tcTemplate TC_IntStringCaseNeedsFallback =
   "case on Int / String needs a variable or wildcard fallback branch"
 tcTemplate TC_IntStringCaseRestriction =
@@ -596,7 +592,6 @@ tcDesc TC_ConstraintNotDict = "约束必须是类型类应用"
 tcDesc TC_InstanceMissingMethod = "instance 缺少类型类方法实现"
 tcDesc TC_OrphanInstance = "实例应声明在 class 或 head 类型的定义模块"
 tcDesc TC_ClassNoParam = "类型类至少需要一个参数"
-tcDesc TC_NoInstParam = "@ 覆盖需要隐式 String 实例参数"
 tcDesc TC_IntStringCaseNeedsFallback =
   "Int、String、Nat 的 case 需要变量或通配符兜底分支"
 tcDesc TC_IntStringCaseRestriction = "Int、String、Nat 的 case 只接受字面量或变量模式"
