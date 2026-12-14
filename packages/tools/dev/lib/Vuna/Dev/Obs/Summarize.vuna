@@ -319,7 +319,10 @@ stageLt : StageStat -> StageStat -> Bool
 stageLt a b =
   if a.stageTotalUs > b.stageTotalUs then
     True
-  else if a.stageTotalUs < b.stageTotalUs then False else a.stageName <= b.stageName
+  else if a.stageTotalUs < b.stageTotalUs then
+    False
+  else
+    a.stageName <= b.stageName
 
 -- | 内部：事件是否是计数器（`ph:"C"`）。
 isCounter : ObsEvent -> Bool

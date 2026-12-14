@@ -211,7 +211,10 @@ termIssueAt depth t =
     "meta"
   else if hasNegativeVar t then
     "negative-index"
-  else if hasFreeTermVar depth t then "free-var" else ""
+  else if hasFreeTermVar depth t then
+    "free-var"
+  else
+    ""
 
 dataIssue : DtData -> String
 dataIssue d =
@@ -249,7 +252,12 @@ bodyIssueAt : Term -> String
 bodyIssueAt t =
   if length (termMetasRuntime t) > 0 then
     "meta"
-  else if hasNegativeVar t then "negative-index" else if hasFreeTermVar 0 t then "free-var" else ""
+  else if hasNegativeVar t then
+    "negative-index"
+  else if hasFreeTermVar 0 t then
+    "free-var"
+  else
+    ""
 
 defIssue : DtDef -> String
 defIssue d =
@@ -356,7 +364,10 @@ cachedProgramIssue (CachedProgram datas defs globals insts classes _) =
     "globals ${globalsI}"
   else if instsI /= "" then
     "insts ${instsI}"
-  else if classesI /= "" then "classes ${classesI}" else ""
+  else if classesI /= "" then
+    "classes ${classesI}"
+  else
+    ""
 
 -- ---------------------------------------------------------------
 -- 冻结擦除位残 meta

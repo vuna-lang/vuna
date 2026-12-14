@@ -648,7 +648,10 @@ recBranch : AnalyzeEnv -> Int -> String -> Expr -> CostTerm
 recBranch env fuel name e =
   if fuel <= 0 then
     CtFuel
-  else if hasRecCall name e then recCostOfExpr env (fuel - 1) name e else CtBound one
+  else if hasRecCall name e then
+    recCostOfExpr env (fuel - 1) name e
+  else
+    CtBound one
 
 -- | 内部：分支列表；只取含递归的分支。
 recAlts : AnalyzeEnv -> Int -> String -> Size -> List Alt -> CostTerm
@@ -740,7 +743,10 @@ leafBranch : AnalyzeEnv -> Int -> String -> Expr -> CostTerm
 leafBranch env fuel name e =
   if fuel <= 0 then
     CtFuel
-  else if hasRecCall name e then leafCostOfExpr env (fuel - 1) name e else costOfExprFuel env fuel e
+  else if hasRecCall name e then
+    leafCostOfExpr env (fuel - 1) name e
+  else
+    costOfExprFuel env fuel e
 
 -- | 内部：叶子分支列表。
 leafAlts : AnalyzeEnv -> Int -> String -> List Alt -> CostTerm
@@ -1043,7 +1049,10 @@ anyMutualCallee _ _ [] = False
 anyMutualCallee sites target (callee :: rest) =
   if callee == target then
     anyMutualCallee sites target rest
-  else if reaches sites target 64 callee [target] then True else anyMutualCallee sites target rest
+  else if reaches sites target 64 callee [target] then
+    True
+  else
+    anyMutualCallee sites target rest
 
 -- | 内部：带 fuel 的可达性。
 reaches : List Elab.Site -> String -> Int -> String -> List String -> Bool

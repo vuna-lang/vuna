@@ -129,7 +129,10 @@ parseDigits [] acc neg = Just (if neg then 0 - acc else acc)
 parseDigits (c :: rest) acc neg =
   if c == 45 && not neg then
     parseDigits rest acc True
-  else if c >= 48 && c <= 57 then parseDigits rest (acc * 10 + (c - 48)) neg else Nothing
+  else if c >= 48 && c <= 57 then
+    parseDigits rest (acc * 10 + (c - 48)) neg
+  else
+    Nothing
 
 -- ---------------------------------------------------------------
 -- 执行

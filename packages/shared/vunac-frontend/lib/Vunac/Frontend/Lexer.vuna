@@ -175,7 +175,10 @@ allOpChars fuel s i n =
     True
   else if fuel <= 0 then
     False
-  else if isOpChar (strAt s i) then allOpChars (fuel - 1) s (i + 1) n else False
+  else if isOpChar (strAt s i) then
+    allOpChars (fuel - 1) s (i + 1) n
+  else
+    False
 
 -- 关键字表（含 `axiom`、`infixl` / `infixr` / `infix`）。
 export isKeyword : String -> Bool
@@ -265,7 +268,10 @@ trailingBodyLen fuel n s =
     n
   else if n <= 0 then
     0
-  else if isTrailingSpaceByte (strAt s (n - 1)) then trailingBodyLen (fuel - 1) (n - 1) s else n
+  else if isTrailingSpaceByte (strAt s (n - 1)) then
+    trailingBodyLen (fuel - 1) (n - 1) s
+  else
+    n
 
 isTrailingSpaceByte : Int -> Bool
 isTrailingSpaceByte c = c == 32 || c == 9 || c == 13
@@ -328,7 +334,10 @@ lineCommentEnd fuel source off =
     icFuel "lexer"
   else if off >= strLength source then
     OkC off
-  else if strAt source off == 10 then OkC off else lineCommentEnd (fuel - 1) source (off + 1)
+  else if strAt source off == 10 then
+    OkC off
+  else
+    lineCommentEnd (fuel - 1) source (off + 1)
 
 -- | 跳过块注释（`{-` 之后，depth 从 1 开始；可嵌套）。
 export skipBlockComment : Int -> Int -> Chars -> Check Chars
@@ -475,7 +484,10 @@ identEnd fuel source off =
     icFuel "lexer"
   else if off >= strLength source then
     OkC off
-  else if isIdentChar (strAt source off) then identEnd (fuel - 1) source (off + 1) else OkC off
+  else if isIdentChar (strAt source off) then
+    identEnd (fuel - 1) source (off + 1)
+  else
+    OkC off
 
 -- | `Int` 字面量的上界（`Int.maxInt`）。字面量累加超过它就无法表示：在词法期报
 --   `LX_IntLiteralOutOfRange`，不再让 `acc * 10 + d` 静默回绕成小值或负数。
@@ -562,7 +574,10 @@ fracEnd fuel source off =
     icFuel "lexer"
   else if off >= strLength source then
     OkC off
-  else if isDigit (strAt source off) then fracEnd (fuel - 1) source (off + 1) else OkC off
+  else if isDigit (strAt source off) then
+    fracEnd (fuel - 1) source (off + 1)
+  else
+    OkC off
 
 export collectOp : Int -> Int -> Chars -> Check (String, Chars)
 collectOp fuel start cs =
@@ -577,7 +592,10 @@ opEnd fuel source off =
     icFuel "lexer"
   else if off >= strLength source then
     OkC off
-  else if isOpChar (strAt source off) then opEnd (fuel - 1) source (off + 1) else OkC off
+  else if isOpChar (strAt source off) then
+    opEnd (fuel - 1) source (off + 1)
+  else
+    OkC off
 
 -- ---------------------------------------------------------------
 -- 字符串 / 模板字面量
@@ -668,7 +686,12 @@ scanTextRun fuel multi cs runStart =
           -- 转义：`\` 之前的原文已是第一段，转义本身从游标处开始累积
           Nothing => lexErr0At (lexSpanAt p) UnknownEscape
           Just _ => scanTextEscaped (fuel - 1) multi cs (charsOffset cs) (charsSlice runStart cs)
-    else if c == 34 then if multi then if c2 == 34 && c3 == 34 then OkC (charsSlice runStart cs, cs) else scanTextRun (fuel - 1) multi (charsStep c cs) runStart else OkC (charsSlice runStart cs, cs) else if not multi && c == 10 then lexErr0At (lexSpanAt p) UnterminatedString else scanTextRun (fuel - 1) multi (charsStep c cs) runStart
+    else if c == 34 then
+      if multi then if c2 == 34 && c3 == 34 then OkC (charsSlice runStart cs, cs) else scanTextRun (fuel - 1) multi (charsStep c cs) runStart else OkC (charsSlice runStart cs, cs)
+    else if not multi && c == 10 then
+      lexErr0At (lexSpanAt p) UnterminatedString
+    else
+      scanTextRun (fuel - 1) multi (charsStep c cs) runStart
 
 -- 已遇到第一个转义：`segStart` 是当前原文段的起点，`acc` 是逆序的分段。
 -- 每段原文仍是 `strSubstring`，转义只追加一个解码后的字符；随意分段，收尾一次 join。
@@ -696,7 +719,12 @@ scanTextEscapedGo fuel multi cs segStart acc =
         case decodeEscape c2 of
           Nothing => lexErr0At (lexSpanAt p) UnknownEscape
           Just d => scanTextEscapedGo (fuel - 1) multi (charsNext2 cs) (charsOffset cs + 2) (strPack [d] :: charsSlice segStart cs :: acc)
-    else if c == 34 then if multi then if c2 == 34 && c3 == 34 then OkC (joinSegments acc (charsSlice segStart cs), cs) else scanTextEscapedGo (fuel - 1) multi (charsStep c cs) segStart acc else OkC (joinSegments acc (charsSlice segStart cs), cs) else if not multi && c == 10 then lexErr0At (lexSpanAt p) UnterminatedString else scanTextEscapedGo (fuel - 1) multi (charsStep c cs) segStart acc
+    else if c == 34 then
+      if multi then if c2 == 34 && c3 == 34 then OkC (joinSegments acc (charsSlice segStart cs), cs) else scanTextEscapedGo (fuel - 1) multi (charsStep c cs) segStart acc else OkC (joinSegments acc (charsSlice segStart cs), cs)
+    else if not multi && c == 10 then
+      lexErr0At (lexSpanAt p) UnterminatedString
+    else
+      scanTextEscapedGo (fuel - 1) multi (charsStep c cs) segStart acc
 
 -- 逆序分段 + 末段 → 正序拼接（单次 `strConcatMany`）。
 joinSegments : List String -> String -> String

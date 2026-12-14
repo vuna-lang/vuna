@@ -274,7 +274,10 @@ assignGo future open pool (c :: rest) at eof =
     trail =
       if isBlankMarker c then
         Nothing
-      else if isSingleLineComment c then bestTrailIn pool2.tpAnchors col else Nothing
+      else if isSingleLineComment c then
+        bestTrailIn pool2.tpAnchors col
+      else
+        Nothing
   in case trail of
     Just r => assignGo future2 open2 pool2 rest (addToSlot (nodeRefId r) True c at) eof
     Nothing =>

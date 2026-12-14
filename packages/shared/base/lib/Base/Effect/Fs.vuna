@@ -317,7 +317,10 @@ fsOpHIOHost i op k =
         ok <- fsHostStatus
         if ok == 0 then
           k True
-        else if ok == 6 then k False else fsFailAt (fsErrorOfCode "makeDirExclusive ${p}" ok)
+        else if ok == 6 then
+          k False
+        else
+          fsFailAt (fsErrorOfCode "makeDirExclusive ${p}" ok)
     FileExists p =>
       do
         b <- hostSync (@vuna@host@fileExists p)

@@ -62,7 +62,10 @@ classMarkOfKeyGo : String -> Int -> Int -> String
 classMarkOfKeyGo key i n =
   if i >= n then
     ""
-  else if strAt key i == 35 then strSubstring 0 (i + 1) key else classMarkOfKeyGo key (i + 1) n
+  else if strAt key i == 35 then
+    strSubstring 0 (i + 1) key
+  else
+    classMarkOfKeyGo key (i + 1) n
 
 instKeyHasClass : String -> DtInst -> Bool
 instKeyHasClass classMark i = startsWith classMark i.dtInstKey

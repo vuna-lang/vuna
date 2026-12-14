@@ -1485,13 +1485,19 @@ isTotalFloatGlobal : String -> Ir -> Bool
 isTotalFloatGlobal name a =
   if name == "Base.Data.Float.sqrt" || name == "Base.Data.Float.abs" then
     isTotalFloat a
-  else if name == "Base.Data.Float.intToFloat" then isIntAtom a else False
+  else if name == "Base.Data.Float.intToFloat" then
+    isIntAtom a
+  else
+    False
 
 isTotalFloatLeaf : String -> Ir -> Bool
 isTotalFloatLeaf sym a =
   if sym == "floatSqrt" || sym == "floatAbs" then
     isTotalFloat a
-  else if sym == "floatFromInt" then isIntAtom a else False
+  else if sym == "floatFromInt" then
+    isIntAtom a
+  else
+    False
 
 allTotalFloat : List Ir -> Bool
 allTotalFloat [] = True

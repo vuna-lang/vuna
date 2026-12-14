@@ -344,7 +344,10 @@ paddedByte s n total i =
     strAt s i
   else if i == n then
     128
-  else if i < total - 8 then 0 else band (shr (n * 8) (8 * (7 - (i - (total - 8))))) 255
+  else if i < total - 8 then
+    0
+  else
+    band (shr (n * 8) (8 * (7 - (i - (total - 8))))) 255
 
 -- | 块 `b` 的第 `j` 个 32-bit 大端字。
 wordAtString : String -> Int -> Int -> Int -> Int -> Int

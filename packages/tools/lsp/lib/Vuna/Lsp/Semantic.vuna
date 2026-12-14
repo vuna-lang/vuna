@@ -223,7 +223,10 @@ kindOf table prevTok t rest =
     Just (tkKeyword, 0)
   else if t.cstTag == "int" || t.cstTag == "float" then
     Just (tkNumber, 0)
-  else if t.cstTag == "ident" then identKindOf table prevTok t rest else Nothing
+  else if t.cstTag == "ident" then
+    identKindOf table prevTok t rest
+  else
+    Nothing
 
 -- | 内部：标识符按形态与声明表归类（洞 → variable+hole，`name!` → macro，大写开头兜底
 -- type，其余 variable）。
@@ -253,7 +256,10 @@ identKindOf table prevTok t rest =
     Just (tkFunction, 0)
   else if memName name table.dtNamespaces then
     Just (tkNamespace, 0)
-  else if upperStart name then Just (tkType, 0) else Just (tkVariable, 0)
+  else if upperStart name then
+    Just (tkType, 0)
+  else
+    Just (tkVariable, 0)
 
 -- | 内部：`?name` 的名字 token（`?` 与名字紧邻，lexer 把它们切成两个 token）。
 isHoleTok : Maybe CstToken -> CstToken -> Bool

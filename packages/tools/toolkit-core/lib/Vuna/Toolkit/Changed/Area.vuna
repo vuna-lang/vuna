@@ -45,7 +45,10 @@ areaOfPath path =
     ["ir"]
   else if startsWith "packages/shared/base/" path then
     ["base"]
-  else if startsWith "packages/tools/target-wasm/" path then ["codegen-wasm"] else ["repo"]
+  else if startsWith "packages/tools/target-wasm/" path then
+    ["codegen-wasm"]
+  else
+    ["repo"]
 
 -- | 改动集合命中的 area（去重）。
 export areasOf : List FileChange -> List String

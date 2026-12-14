@@ -53,7 +53,10 @@ auditRtAppKeys sym args =
     []
   else if not (auditSymSupported sym) then
     ["symbol " ++ sym]
-  else if length args /= irInlineArity sym then ["rt-app-arity " ++ sym] else []
+  else if length args /= irInlineArity sym then
+    ["rt-app-arity " ++ sym]
+  else
+    []
 
 -- ---------------------------------------------------------------
 -- 逐节点收集缺口 key

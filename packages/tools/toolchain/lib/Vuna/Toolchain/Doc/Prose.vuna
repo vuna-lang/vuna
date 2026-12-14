@@ -51,7 +51,10 @@ stripLanguageTag part =
     first :: rest =>
       if trim first == "" then
         trimRight (join "\n" rest)
-      else if isLanguageTag first then trimRight (join "\n" rest) else trimRight part
+      else if isLanguageTag first then
+        trimRight (join "\n" rest)
+      else
+        trimRight part
     [] => ""
 
 -- | 内部：首行是否像语言标签（不含空格且不超过 16 字符）。

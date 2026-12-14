@@ -145,7 +145,12 @@ safeChar c =
     c
   else if c >= 65 && c <= 90 then
     c
-  else if c >= 48 && c <= 57 then c else if c == 45 || c == 46 || c == 95 then c else 95
+  else if c >= 48 && c <= 57 then
+    c
+  else if c == 45 || c == 46 || c == 95 then
+    c
+  else
+    95
 
 -- | 内部：列表长度。
 listLength : List a -> Int
@@ -213,7 +218,10 @@ manifestFreeBase value =
     primary =
       if value == "" then
         "/tmp"
-      else if endsWith "/" value then substring 0 (byteLength value - 1) value else value
+      else if endsWith "/" value then
+        substring 0 (byteLength value - 1) value
+      else
+        value
   in do
     found <- firstManifestFree [primary, "/tmp"]
     pure (
@@ -265,7 +273,10 @@ parseDigits [] acc count = if count == 0 then Nothing else Just acc
 parseDigits (c :: rest) acc count =
   if c >= 48 && c <= 57 then
     parseDigits rest (acc * 10 + (c - 48)) (count + 1)
-  else if count == 0 then Nothing else Just acc
+  else if count == 0 then
+    Nothing
+  else
+    Just acc
 
 -- | 内部：本进程 pid（`/proc/self/stat` 首字段）；没有 `/proc` 时 `Nothing`。
 selfPid : Member nFs FsOp r => Eff r (Maybe Int)
@@ -765,7 +776,10 @@ resolveJobs env opts suite =
     pure opts.suiteJobs
   else if opts.suiteJobs < 0 then
     detectJobs env
-  else if suite.suiteDefaultJobs > 0 then pure suite.suiteDefaultJobs else detectJobs env
+  else if suite.suiteDefaultJobs > 0 then
+    pure suite.suiteDefaultJobs
+  else
+    detectJobs env
 
 -- | 收尾：写耗时表与上次失败列表，按需打印 timings / JSON / 汇总，返回退出码
 -- （`--strict-skips` 时 `skip` 也算失败）。

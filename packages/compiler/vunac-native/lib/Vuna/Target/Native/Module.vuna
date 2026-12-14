@@ -1012,7 +1012,10 @@ genSelfArgs fuel acc (a :: rest) (dst :: dsts) (b :: binds) =
       tmp = firstOf p
       st1 = secondOf p
     in nbind (genExpr (fuel - 1) st1 a) (\q => genSelfArgs (fuel - 1) (SelfArgs (append acc.saInstrs $ append (firstOf q) $ storeSlot tmp) (secondOf q) (append acc.saPending [(tmp, dst)])) rest dsts binds)
-  else if isFloatBindBinder acc.saState b then nbind (genSelfFloatArg (fuel - 1) acc.saState dst a) (\q => genSelfArgs (fuel - 1) (SelfArgs (append acc.saInstrs (firstOf q)) (secondOf q) acc.saPending) rest dsts binds) else nbind (genExpr (fuel - 1) acc.saState a) (\q => genSelfArgs (fuel - 1) (SelfArgs (append acc.saInstrs $ append (firstOf q) $ storeSlot dst) (secondOf q) acc.saPending) rest dsts binds)
+  else if isFloatBindBinder acc.saState b then
+    nbind (genSelfFloatArg (fuel - 1) acc.saState dst a) (\q => genSelfArgs (fuel - 1) (SelfArgs (append acc.saInstrs (firstOf q)) (secondOf q) acc.saPending) rest dsts binds)
+  else
+    nbind (genExpr (fuel - 1) acc.saState a) (\q => genSelfArgs (fuel - 1) (SelfArgs (append acc.saInstrs $ append (firstOf q) $ storeSlot dst) (secondOf q) acc.saPending) rest dsts binds)
 
 anyArgRefs : IrBinder -> List Ir -> Bool
 anyArgRefs b args = foldl (\acc, a => acc || memBinderId b.irBinderId (binderRefsOf a)) False args
@@ -2861,7 +2864,10 @@ switchDense alts =
     False
   else if not (memInt 0 ks) then
     False
-  else if minList ks < 0 then False else maxList ks <= 2 * length alts + 2
+  else if minList ks < 0 then
+    False
+  else
+    maxList ks <= 2 * length alts + 2
 
 minList : List Int -> Int
 minList [] = 0
@@ -3792,7 +3798,10 @@ loopRotateOf : String -> Ir -> Maybe LoopRot
 loopRotateOf name (IrIf c t e) =
   if selfTailOf name e && not (selfTailOf name t) then
     Just (LoopRot c e t True)
-  else if selfTailOf name t && not (selfTailOf name e) then Just (LoopRot c t e False) else Nothing
+  else if selfTailOf name t && not (selfTailOf name e) then
+    Just (LoopRot c t e False)
+  else
+    Nothing
 loopRotateOf _ _ = Nothing
 
 dropLastSelfJump : String -> List Instr -> Maybe (List Instr)

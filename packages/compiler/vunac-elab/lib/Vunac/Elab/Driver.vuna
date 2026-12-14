@@ -594,7 +594,18 @@ renderReplCtor fuel ctors c args =
             Just n => strFromInt (n + 1)
             Nothing => renderReplGeneric (fuel - 1) ctors "Succ" kept
         _ => renderReplGeneric (fuel - 1) ctors "Succ" kept
-    else if c == replListNilName then "[]" else if c == replListConsName then renderReplList (fuel - 1) ctors kept else if isReplTupleCtor c then renderReplTuple (fuel - 1) ctors kept else if c == replJustName then renderReplUnary (fuel - 1) ctors "Just" kept else if c == replNothingName then "Nothing" else renderReplGeneric (fuel - 1) ctors (replShortName c) kept
+    else if c == replListNilName then
+      "[]"
+    else if c == replListConsName then
+      renderReplList (fuel - 1) ctors kept
+    else if isReplTupleCtor c then
+      renderReplTuple (fuel - 1) ctors kept
+    else if c == replJustName then
+      renderReplUnary (fuel - 1) ctors "Just" kept
+    else if c == replNothingName then
+      "Nothing"
+    else
+      renderReplGeneric (fuel - 1) ctors (replShortName c) kept
 
 renderReplList : Int -> List DtCtor -> List Term -> String
 renderReplList fuel ctors [] = "[]"

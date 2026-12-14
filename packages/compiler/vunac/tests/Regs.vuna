@@ -241,7 +241,10 @@ writesTempBeforeUse t dst (i :: rest) =
     IMov (OpReg d) (OpReg s) =>
       if sameReg d dst && sameReg s t then
         False
-      else if instrWritesReg t i then True else writesTempBeforeUse t dst rest
+      else if instrWritesReg t i then
+        True
+      else
+        writesTempBeforeUse t dst rest
     _ => if instrWritesReg t i then True else writesTempBeforeUse t dst rest
 
 -- | 槽值缓存：同寄存器重复读直接删掉；换寄存器时改成寄存器搬运；调用只失效

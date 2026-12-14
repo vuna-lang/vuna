@@ -183,7 +183,14 @@ pairLeq e l e' l' =
     True
   else if e > e' then
     False
-  else if e > 0 then l <= l' else if l == 0 then l' == 0 else if l' == 0 then False else l <= l'
+  else if e > 0 then
+    l <= l'
+  else if l == 0 then
+    l' == 0
+  else if l' == 0 then
+    False
+  else
+    l <= l'
 
 -- | 内部：单符号支配：缺省符号的幂次对是 `(0, 0)`。
 powerLeq : SymPower -> SymPower -> Bool
@@ -219,7 +226,10 @@ undominated m [] = True
 undominated m (other :: rest) =
   if monoEq m other then
     undominated m rest
-  else if monoLeq m other then False else undominated m rest
+  else if monoLeq m other then
+    False
+  else
+    undominated m rest
 
 -- | 内部：删除被支配项直到不动点（每轮至少少一项，fuel 取初始长度足够）。
 pruneFix : List Mono -> List Mono

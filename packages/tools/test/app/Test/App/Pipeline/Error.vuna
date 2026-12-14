@@ -31,7 +31,10 @@ errorBody env timeout caseName source diagPath wantInterp wantCheck wantCompile 
     actualR <-
       if endsWith "expected.diag.json" diagPath && packageMode then
         Action.checkPackage (Vuna.Toolkit.Cli.Args.parentOf diagPath)
-      else if wantCheck then Action.check source else compileFresh env source caseName
+      else if wantCheck then
+        Action.check source
+      else
+        compileFresh env source caseName
     interpR <- if wantInterp then Action.interp source else pure (Judge.skippedCheck "interp off")
     compileR <-
       if wantCompile && wantCheck then

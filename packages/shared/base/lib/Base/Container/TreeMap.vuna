@@ -146,7 +146,10 @@ rangeGo lo hi Leaf acc = acc
 rangeGo lo hi (Node _ k v l r) acc =
   if k < lo then
     rangeGo lo hi r acc
-  else if hi < k then rangeGo lo hi l acc else rangeGo lo hi l ((k, v) :: rangeGo lo hi r acc)
+  else if hi < k then
+    rangeGo lo hi l acc
+  else
+    rangeGo lo hi l ((k, v) :: rangeGo lo hi r acc)
 
 -- | 有序持久映射：AVL 树根 + 元素计数；构造器不导出。
 export record TreeMap k v where

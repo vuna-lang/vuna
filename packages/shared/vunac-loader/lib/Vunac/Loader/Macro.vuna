@@ -297,7 +297,10 @@ qualifyResult : String -> String -> String
 qualifyResult orig resolved =
   if startsWith "@vuna@" resolved then
     orig
-  else if containsDot resolved then reservedText (RsMacroRef resolved) else orig
+  else if containsDot resolved then
+    reservedText (RsMacroRef resolved)
+  else
+    orig
 
 -- | λ 参数换卫生名并扩展作用域。
 processLamParams : MacroSite -> String -> List String -> List (String, String) -> List (String, Span) -> List (String, Span) -> Check (List (String, Span), List (String, String))

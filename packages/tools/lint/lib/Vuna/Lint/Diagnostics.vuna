@@ -80,7 +80,10 @@ lintRuleCode code =
     lintRule TodoMarker
   else if code == lintCode RedundantIf then
     lintRule RedundantIf
-  else if code == lintCode DollarApplication then lintRule DollarApplication else ""
+  else if code == lintCode DollarApplication then
+    lintRule DollarApplication
+  else
+    ""
 
 -- | 规则的消息模板；参数是被检查主体的描述，模板里用它插值。
 export lintMsg : LintRule -> String -> String

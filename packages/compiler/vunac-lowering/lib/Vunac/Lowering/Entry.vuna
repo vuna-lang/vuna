@@ -85,7 +85,10 @@ mainShowRtIr g =
     Just (IrRt irRtShowStr)
   else if g == floatTypeName then
     Just (IrRt irRtShowFloat)
-  else if g == boolTypeName then Just (IrRt irRtShowBool) else Nothing
+  else if g == boolTypeName then
+    Just (IrRt irRtShowBool)
+  else
+    Nothing
 
 -- | 入口 lowering：有运行时 `main` 才产出 `IrEntry`。
 export lowerEntryOf : List DtDef -> Check (Maybe IrEntry)

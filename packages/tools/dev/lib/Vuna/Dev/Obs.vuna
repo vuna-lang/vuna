@@ -149,7 +149,10 @@ parseDigits [] acc neg = Just (if neg then 0 - acc else acc)
 parseDigits (c :: rest) acc neg =
   if c == 45 && not neg then
     parseDigits rest acc True
-  else if c >= 48 && c <= 57 then parseDigits rest (acc * 10 + (c - 48)) neg else Nothing
+  else if c >= 48 && c <= 57 then
+    parseDigits rest (acc * 10 + (c - 48)) neg
+  else
+    Nothing
 
 -- | 内部：读 `--baseline` 指定的 trace 并摘要；未给基线 ⇒ `Nothing`，读盘失败 ⇒ `ErrC`。
 baselineOf : Member nFs FsOp r => Parsed -> Eff r (Check (Maybe ObsSummary))

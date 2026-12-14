@@ -363,7 +363,10 @@ isKnownVunaEventName name =
     True
   else if startsWith "vuna.mark." name then
     True
-  else if startsWith "vuna.tool.iface.miss." name then True else memName name vunaEventVocabulary
+  else if startsWith "vuna.tool.iface.miss." name then
+    True
+  else
+    memName name vunaEventVocabulary
 
 -- ---------------------------------------------------------------
 -- 解析（纯；错误文案一律带行号）

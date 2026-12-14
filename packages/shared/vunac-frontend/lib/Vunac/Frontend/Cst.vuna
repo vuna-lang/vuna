@@ -110,7 +110,10 @@ advanceTo fuel src c target =
     c
   else if c.lcLine > posLine target || c.lcLine == posLine target && c.lcCol >= posCol target then
     c
-  else if c.lcOff >= strLength src then c else advanceTo (fuel - 1) src (stepCur src c) target
+  else if c.lcOff >= strLength src then
+    c
+  else
+    advanceTo (fuel - 1) src (stepCur src c) target
 
 -- | 前进 `n` 个字节（用于按原文长度求 token 结束位置）。
 advanceBy : Int -> String -> LineCur -> Int -> LineCur
@@ -119,7 +122,10 @@ advanceBy fuel src c n =
     c
   else if n <= 0 then
     c
-  else if c.lcOff >= strLength src then c else advanceBy (fuel - 1) src (stepCur src c) (n - 1)
+  else if c.lcOff >= strLength src then
+    c
+  else
+    advanceBy (fuel - 1) src (stepCur src c) (n - 1)
 
 -- | `[from, to)` 的源码原文（空区间给空串）。
 sliceText : String -> Int -> Int -> String
