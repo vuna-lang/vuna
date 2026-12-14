@@ -272,7 +272,7 @@ compiler 包。基线 `bench/baselines/compiler.json`（机器相关，仅同机
 `bench/compiler-phases.sh` 用同一份命令把堆读数归到阶段：同时打开 `VUNA_LOG=info` 与
 `VUNA_NATIVE_GC_LOG`，按阶段行的时间戳给 `gc n=` 行分桶，打印每个阶段结束时的
 `live(full)` / `mapped` 与阶段内的分配量 / 累计 GC 时间。它要求被执行的二进制自身带
-新运行时（seed 轮换后的 `vunac` 或 `vunac-native`），拿旧种子编译的产品二进制只会得到
+新运行时（用当前源码重建的 `vunac` 或 `vunac-native`），拿自举锚点编译的产品二进制只会得到
 最后一列。
 
 `bench/native-selfhost.sh` 用同一份源码分别跑 native 与 OCaml 编译器的逐成员

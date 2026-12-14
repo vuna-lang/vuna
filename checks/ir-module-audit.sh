@@ -8,7 +8,7 @@
 set -eu
 
 OUT=${1:?usage: ir-module-audit.sh OUT}
-: "${VUNA_SEED:?VUNA_SEED 未设置}"
+: "${VUNA_BOOTSTRAP:?VUNA_BOOTSTRAP 未设置}"
 
 mkdir -p "$OUT"
 work=$(mktemp -d "$OUT/ir-audit.XXXXXX")
@@ -16,7 +16,7 @@ trap 'rm -rf "$work"' EXIT INT TERM
 mkdir -p "$work/tmp"
 
 if ! TMPDIR="$work/tmp" VUNA_PKG_STATE="$work/store" \
-  "$VUNA_SEED" audit-ir packages/shared/base >"$work/out" 2>"$work/err"; then
+  "$VUNA_BOOTSTRAP" audit-ir packages/shared/base >"$work/out" 2>"$work/err"; then
   echo "ir-module-audit: audit-ir packages/shared/base 失败" >&2
   grep -v ' ok$' "$work/out" | head -20 >&2
   tail -20 "$work/err" >&2
@@ -66,7 +66,7 @@ printf 'module Main where\n\nimport Base\nimport A\nimport B\n\nmain : Int\nmain
 pack_to() {
   out=$1
   shift
-  VUNA_PKG_STATE="$work/store" "$@" "$VUNA_SEED" pack --no-compile --target native --out "$out" "$app"
+  VUNA_PKG_STATE="$work/store" "$@" "$VUNA_BOOTSTRAP" pack --no-compile --target native --out "$out" "$app"
 }
 
 pack_to "$work/asm" >"$work/asm.log" 2>&1 || {

@@ -1,4 +1,4 @@
--- | `vuna run`：构建并运行包的可执行入口（工具链，永不进 seed 闭包）。
+-- | `vuna run`：构建并运行包的可执行入口（工具链，永不进 编译器闭包）。
 --
 -- 参数模型：`vuna run [--no-build] [--release] [--opt N] [--target native|wasm]
 -- [--package NAME] [--out DIR] [--cpus auto|0|N] [--mem-limit SIZE] [--timeout SECS]

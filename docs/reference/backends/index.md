@@ -17,8 +17,8 @@
 ## 分工
 
 - **native** 是唯一产品后端：`--target native` 在编译器进程内完成，随编译器进 TCB
-  （`seed-native/`）。
-- **wasm** 是独立进程插件（`vuna-target-wasm`），不进 seed，不自举，只作为产品产物与
+  （`packages/compiler/vunac-native`，在编译器闭包内）。
+- **wasm** 是独立进程插件（`vuna-target-wasm`），不在编译器闭包内，不自举，只作为产品产物与
   native 的语义对拍目标。
 - 两个后端共享同一个 IR 契约与 `Ir.TailMark` / `Ir.Simplify` 等共享 pass；发射指令、运行时
   实现与能力上限各自负责。未实现的运行时符号在 IR 校验阶段拒绝（`WasmUnsupported` /

@@ -5,7 +5,7 @@
 
 ## 红线
 
-- **`main` 只读**：所有改动（源码、文档、seed 轮换）都经 PR 合入；本地 `main` 只用于读取与
+- **`main` 只读**：所有改动（源码、文档、`bootstrap.lock`）都经 PR 合入；本地 `main` 只用于读取与
   `git pull --ff-only`。
 - **只在副 worktree 改代码**：`~/.local/share/opencode/worktree/…` 或 `.local/worktrees/…`；
   主工作区只读。**不要**把提交 cherry-pick 回主仓。
@@ -16,9 +16,9 @@
   worker 做，push / arm / 队列由 orchestrator 做。
 - **提交聚焦，PR 完整**：一个提交只做一件事；PR 要能独立 review / 验证 / 回滚。不要把一件
   完整工作按提交拆成串行小 PR，也不要给 PR 建 stack。
-- **开 PR 前 `rebase -i`**：不留 `fixup!` / `squash!` / `WIP`；`chore(seed):` 独立提交。
-- **不要手改种子**：`seed-ocaml/` / `seed-native/` 只能经 `nix/seed/rotate*.sh` 轮换；改
-  seed 闭包的 PR 在同一 PR 内轮换两个种子。
+- **开 PR 前 `rebase -i`**：不留 `fixup!` / `squash!` / `WIP`；`chore(bootstrap):` 独立提交。
+- **不要手改 `bootstrap.lock`**：它只由 `scripts/release/pin-bootstrap.sh` 生成；锚点只能指向
+  已发布的产物。
 - **不要用主仓的编译器验证副 worktree**：版本不匹配会静默跑旧编译器；副 worktree 里用
   `nix run .#vuna --`。
 - **不要伪造验证**：「CI 绿了 / 这次没超时」不等于验证完成；本地能跑的检查先跑，跑不了的

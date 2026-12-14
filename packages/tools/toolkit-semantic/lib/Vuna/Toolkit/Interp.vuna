@@ -8,7 +8,7 @@
 -- 负责从文件、cwd 或包构造上下文。求值是**纯**的：不执行效果，`main : Eff r a` 一律报错；
 -- 真正带 `consolePrint` / 文件效果的 `main` 请用 `compile` + 运行产物。
 --
--- 工具链能力（都不属于编译器 seed 闭包）：`evalExprInfoWithAux`（表达式值 + zonk 后
+-- 工具链能力（都不属于编译器 编译器闭包）：`evalExprInfoWithAux`（表达式值 + zonk 后
 -- 类型文本，REPL 用类型判断是否动作）、`inferDefTypes` / `bindingTypes` / `checkProgram`。
 -- 动作程序（`main : Eff r a`）的执行入口是 [Vuna.Toolkit.EffectExec.runEffectSource]。
 module Vuna.Toolkit.Interp where

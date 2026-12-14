@@ -26,7 +26,7 @@ export record Plan where
   -- | 执行这些检查需要的预热组（`compiler` / `tools`）。
   planWarm : String
 
--- | 计算计划。`labels` 是 `pkg:*` / `kind:*` / `type:*` / `seed` 的并集（pkg/kind 由 `--changed` 派生）。
+-- | 计算计划。`labels` 是 `pkg:*` / `kind:*` / `type:*` / `bootstrap` 的并集（pkg/kind 由 `--changed` 派生）。
 export planOf : Registry -> Profile -> List String -> Plan
 planOf reg profile labels =
   let
@@ -99,8 +99,8 @@ triggersMatch labels spec =
     kindHit = anyLabel "kind" tr.trigKinds labels
     typeHit = anyLabel "type" tr.trigTypes labels
     sideHit = anyLabel "side" tr.trigSides labels
-    seedHit = tr.trigSeed && memName "seed" labels
-  in tr.trigAlways || pkgHit || kindHit || typeHit || sideHit || seedHit
+    bootstrapHit = tr.trigBootstrap && memName "bootstrap" labels
+  in tr.trigAlways || pkgHit || kindHit || typeHit || sideHit || bootstrapHit
 
 -- | 内部：标签前缀匹配。
 anyLabel : String -> List String -> List String -> Bool

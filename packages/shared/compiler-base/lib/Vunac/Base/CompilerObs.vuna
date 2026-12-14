@@ -1,6 +1,6 @@
 -- Vunac.Base.CompilerObs：编译器自身的观测插桩（阶段 span / 计数 / 标记 / 采样）。
 --
--- 直接包隐藏运行时原语 `@vuna@obs@*`：编译器在 seed 闭包里，不依赖应用面观测库。
+-- 直接包隐藏运行时原语 `@vuna@obs@*`：编译器在 编译器闭包里，不依赖应用面观测库。
 -- 规范见 `docs/reference/observability.md`。
 --
 -- `Check a`（`OkC` / `ErrC`）的阶段跨度把「求值 + 构造 Check」整体放进 thunk 里，

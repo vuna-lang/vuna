@@ -31,7 +31,7 @@ import Test.App.Pipeline.Error as TError
 import Test.App.Pipeline.Golden as TGolden
 import Test.App.Pipeline.Lint as TLint
 import Test.App.Pipeline.Runtime as TRuntime
-import Test.App.Pipeline.Seed as TSeed
+import Test.App.Pipeline.Bootstrap as TBootstrap
 
 -- | `vuna test` 的 suite 选项；jobs = 0 表示未给出（用 `[test].jobs`，再回落自动探测），
 -- -1 表示显式 `auto`（强制探测全部可用核）。
@@ -1462,25 +1462,25 @@ lastSegment [x] = x
 lastSegment (x :: rest) = lastSegment rest
 
 -- | 对外入口：把每个 family 展开成 case；`cases/run/family/12_fact/12_fact.vuna` 存在时追加
--- 一个固定的 seed 自举 case。
+-- 一个固定的自举冒烟 case（锚点编译夹具 → 链接 → 执行 → 对拍预期输出）。
 export discoverCases : HasEff FsOp r => Suite -> Eff r (List Case)
 discoverCases suite =
   let
-    seedPath = "${suite.suiteTestRoot}/cases/run/family/12_fact/12_fact.vuna"
-    seed =
+    bootstrapPath = "${suite.suiteTestRoot}/cases/run/family/12_fact/12_fact.vuna"
+    bootstrapCase =
       [
         mkCase
-          "${suite.suiteOwner}/seed"
-          ["seed", "area:seed"]
+          "${suite.suiteOwner}/bootstrap"
+          ["bootstrap", "area:bootstrap"]
           900
           "standard"
           "tool"
           TCase.InProc
-          [seedPath, "${suite.suiteTestRoot}/cases/run/family/12_fact/expected.out"]
+          [bootstrapPath, "${suite.suiteTestRoot}/cases/run/family/12_fact/expected.out"]
           800
-          (\env => TSeed.seedBody env 900 "${suite.suiteOwner}/seed" seedPath "${suite.suiteTestRoot}/cases/run/family/12_fact/expected.out")
+          (\env => TBootstrap.bootstrapBody env 900 "${suite.suiteOwner}/bootstrap" bootstrapPath "${suite.suiteTestRoot}/cases/run/family/12_fact/expected.out")
       ]
   in do
     base <- concatMapEff (discoverFamily suite) suite.suiteFamilies
-    hasSeed <- pathExistsFile seedPath
-    pure (append base (if hasSeed then seed else []))
+    hasBootstrap <- pathExistsFile bootstrapPath
+    pure (append base (if hasBootstrap then bootstrapCase else []))

@@ -13,8 +13,8 @@ export areaOfPath : String -> List String
 areaOfPath path =
   if isCiPath path then
     ["ci"]
-  else if startsWith "seed-native/" path then
-    ["seed"]
+  else if path == "bootstrap.lock" then
+    ["bootstrap"]
   else if isDocs path then
     ["docs"]
   else if startsWith "vscode/" path then

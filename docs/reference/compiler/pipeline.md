@@ -121,13 +121,13 @@ effect 路径选择、CAF 序、形参区间）只能随整程序产物缓存；
 | 新增内建 / 原语 | `Vunac.Base.Intrinsics`（语义真源）+ `Ir.RuntimeContract`（契约名 / 桥接标记）+ 各后端运行时表（OCaml `Target.Ocaml.RuntimeSym`、wasm `Wasm.Runtime`、native `Native.Runtime`）；漏一处在下一次 check 报内部错 |
 | 新增 IR 节点 | `Ir.Model` + 全部显式遍历表（`irChildren` / `irSizeChildren` / 结果类型 / 作用域校验 / 三张收集表，均不用 `_` 兜底）+ `Ir.Validate` + `Ir.Codec` + 三个后端 |
 | 新增诊断码 | 对应 `Base.ErrorCatalog` 域枚举（构造子携带模板）→ 码映射 / 模板穷尽匹配 → 结构化夹具与 `checks/data/diag-*` 登记，见 [diagnostics.md](diagnostics.md) |
-| 改 seed 闭包（`vunac*` / `compiler-base` / `ir` / `base` / `core`） | 同一 PR 内轮换 `seed-native/`，见 [bootstrap.md](bootstrap.md) |
-| 改 `packages/compiler/vunac*/` 源码 | 先确认旧种子能编译新源码；要用新语法时先以旧语法落地、rotate、再用新语法 |
+| 改编译器闭包（`vunac*` / `compiler-base` / `ir` / `base` / `core`） | 自举锚点必须能编译新源码；锚点前进靠发布后 `scripts/release/pin-bootstrap.sh` 更新 `bootstrap.lock`，见 [bootstrap.md](bootstrap.md) |
+| 改 `packages/compiler/vunac*/` 源码 | 先确认自举锚点能编译新源码；要用新语法时先以旧语法落地、发布并 pin 锚点、再用新语法 |
 
 ## 相关阅读
 
 - 精化器内部规则：[elaboration.md](elaboration.md)
 - IR 与后端契约：[ir.md](ir.md)；三个后端：[../backends/index.md](../backends/index.md)
 - 精化单元与命中判定：[cache.md](cache.md)
-- 种子与 fixed point：[bootstrap.md](bootstrap.md)
+- 自举锚点与 fixed point：[bootstrap.md](bootstrap.md)
 - 子系统地图与「改一处 → 跑什么」：[../../architecture.md](../../architecture.md)

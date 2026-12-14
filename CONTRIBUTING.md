@@ -1,6 +1,6 @@
 # 贡献流程
 
-`main` 受保护：所有改动（源码、文档、seed 轮换）都通过 GitHub Pull Request 合入。本地
+`main` 受保护：所有改动（源码、文档、`bootstrap.lock`）都通过 GitHub Pull Request 合入。本地
 `main` 只用于读取与 `git pull --ff-only`。
 
 **完整步骤只有一份**：[`docs/reference/process/workflow.md`](docs/reference/process/workflow.md)。
@@ -28,7 +28,7 @@ scripts/github/pr.sh open --body-file <file> [--issue N | --no-issue]
 - 验证按改动面选，矩阵见 [`docs/architecture.md`](docs/architecture.md) 的「改一处 → 跑什么」
   与 [`.agents/rules/verification.md`](.agents/rules/verification.md)。
 - 文档改动按 [`docs/OWNERS.md`](docs/OWNERS.md) 的触发表复核，并勾选 PR 模板的「文档」一节。
-- 改 seed 闭包的 PR 必须在同一 PR 内轮换两个种子，独立成 `chore(seed): ...`；命令与冲突
+- 改自举锚点用 `scripts/release/pin-bootstrap.sh`，独立成 `chore(bootstrap): ...`；命令与冲突
   处理见 [workflow.md §7](docs/reference/process/workflow.md)。
 
 ## 本地环境
@@ -46,7 +46,7 @@ fmt / lint / 自检——全仓口径由 CI 独占（gh#1094），本地需要�
 
 | 场景 | 文档 |
 | --- | --- |
-| 开工 / 提交 / PR / 合并 / seed / phase / break-glass | [process/workflow.md](docs/reference/process/workflow.md) |
+| 开工 / 提交 / PR / 合并 / 自举锚点 / phase / break-glass | [process/workflow.md](docs/reference/process/workflow.md) |
 | issue 状态机、标签、门禁计划器、合并队列、故障 | [process/github.md](docs/reference/process/github.md) |
 | 改完跑什么 | [architecture.md](docs/architecture.md)、[verification.md](.agents/rules/verification.md) |
 | 文档落点与所有权 | [docs/OWNERS.md](docs/OWNERS.md)、[.agents/rules/docs.md](.agents/rules/docs.md) |

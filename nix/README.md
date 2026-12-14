@@ -6,7 +6,7 @@
 | --- | --- |
 | `build/` | flake outputs 组装：`common.nix`（系统 / 工具集）、`version.nix`（版本 / 构建类别）、`packages.nix`（自举链、自举后端编译器、开发 runner）、`run-tests.nix`、`outputs.nix` |
 | `checks/` | 门禁：`cases/` 与 `meta.toml` 是登记，`*.sh` 是入口脚本，`lib/` 是共享实现，`data/` 是基线 / 白名单 / 预算 |
-| `nix/seed/` | seed rotation 与 TCB 断言：`rotate-native.sh`、`tcb-check.sh`、`tcb-allowlist.sh`、`forbidden.txt`、`files-native.txt`、`rotation-native.txt` |
+| `nix/bootstrap/` | 自举 TCB 断言：`tcb-check.sh`（链上每一跳的 `.s` 产物）与 `forbidden.txt`（禁止进入编译器闭包的模块） |
 | `tools/` | 非门禁的开发工具：`context-budget.sh`、`obs.sh`、`backend-check.sh`（跨编译器 conformance，`nix run .#backend-check`） |
 | `checks/cases/` | 门禁登记；`vuna-gate verify plan|run` 是本地与 CI 的同一入口 |
 
@@ -19,6 +19,6 @@
   `verify validate` 负责。
 - 门禁数据（allowlist / min / budget / baseline）放 `checks/data/`，由对应脚本读取。
 - 独立工具只放 `tools/`，不直接作为 check；check 通过 shell 调用。
-- `nix/seed/` 的文件只能由 `nix/seed/rotate-native.sh` 更新；`files-native.txt` 与
-  `rotation-native.txt` 是生成物。
+- `nix/bootstrap/` 只有两个静态文件；自举锚点本身由仓库根的 `bootstrap.lock` 指向的发布
+  产物决定，改它走 `scripts/release/pin-bootstrap.sh`。
 - 改 Nix 文件后跑 `nix fmt`；`checks.vuna-nix-fmt` 在 CI 校验格式。

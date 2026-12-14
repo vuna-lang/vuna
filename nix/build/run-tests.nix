@@ -1,7 +1,7 @@
 # vuna 原生测试 runner：`nix run .#vuna-run-tests`。
 #
 # 没有 shell 编排层：`vuna test --all` 跑 driver 清单与全部成员 unit，共享同一个
-# VUNA_PKG_STATE。编译器固定为同一个 seed 构建产物（stage 0），种子通过 VUNA_SEED 注入；
+# VUNA_PKG_STATE。编译器固定为自举锚点（stage 0），通过 VUNA_BOOTSTRAP 注入；
 # case 的并行度由 runner 的 `--jobs auto` 探测全部可用核。
 #
 # 工具面是 CLI + `VUNA_EXEC_PATH` 上的插件目录（由 `nix/build/packages.nix` 组合），
@@ -14,7 +14,7 @@
   vuna-toolchain,
   vuna-release,
   vunaExecPath,
-  vunac-native-seed,
+  vunac-bootstrap,
   vuna-core-state,
   vuna-dev,
   vuna-native-ir,
@@ -47,11 +47,11 @@ pkgs.writeShellScriptBin "vuna-run-tests" ''
   export VUNA_BASE="$repo/packages/shared/base"
   export VUNA_OBS_PKG="$repo/packages/tools/obs"
   export VUNA="${vuna-cli}/bin/vuna"
-  export VUNAC="${vunac-native-seed}/bin/vunac-seed"
+  export VUNAC="${vunac-bootstrap}/bin/vunac"
   export VUNA_DEV="${vuna-dev}/bin/vuna-dev"
   export VUNA_TOOLCHAIN="${vuna-toolchain}/bin/vuna-toolchain"
   export VUNA_RELEASE="${vuna-release}/bin/vuna-release"
-  export VUNA_SEED="${vunac-native-seed}/bin/vunac-seed"
+  export VUNA_BOOTSTRAP="${vunac-bootstrap}/bin/vunac"
   export VUNA_WASM_RUNNER="''${VUNA_WASM_RUNNER:-$repo/wasm-host/run.mjs}"
   export VUNA_EXEC_PATH="${vunaExecPath}"
   # `vuna-dev ir dump --after native.*|repr*` 的调试入口（native 后端在编译器 app 里）。

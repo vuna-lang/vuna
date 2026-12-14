@@ -2,11 +2,12 @@
 # 版本发布 PR 生成器。
 #
 # 用法（在副 worktree 内、工作树干净）:
-#   scripts/release/please.sh <version> [--no-seed] [--wait]
+#   scripts/release/please.sh <version> [--no-pin] [--wait]
 #
 # 做的事：切 `release/<version>` 分支 → 改 `vuna.toml` 的 `[workspace] version` →
-# 轮换 seed（默认；编译器闭包含版本号，所以要一起轮换）→ 跑发布门禁（失败只报告，
-# 留给你在同一个 PR 里补齐 TODO / CHANGELOG）→ 提交 → 用 `pr.sh open` 开 PR（默认不守候）。
+# 把 `bootstrap.lock` 指到最近一个已发布的自举产物（默认；需要 gh 认证）→ 跑发布门禁
+# （失败只报告，留给你在同一个 PR 里补齐 TODO / CHANGELOG）→ 提交 → 用 `pr.sh open` 开 PR
+# （默认不守候）。
 #
 # 正式版要求 `CHANGELOG.md` 已有 `## [<version>]` 段；预览版不需要（notes 由 git log 生成）。
 set -eu
@@ -31,11 +32,11 @@ esac
 version=$1
 shift
 
-rotate=1
+pin=1
 wait_args="--no-wait"
 for arg in "$@"; do
   case "$arg" in
-    --no-seed) rotate=0 ;;
+    --no-pin) pin=0 ;;
     --wait) wait_args="" ;;
     -h | --help)
       usage
@@ -94,35 +95,36 @@ case "$gate_status" in
     ;;
 esac
 
-if [ "$rotate" = 1 ]; then
-  say "轮换 seed（编译器闭包含版本号）"
-  nix build .#vunac-native --out-link result-compiler
-  sh nix/seed/rotate-native.sh ./result-compiler/bin/vunac
-fi
-
-say "提交"
-git add -A
+say "提交版本 bump"
+git add vuna.toml
 git commit -q -m "chore(release): $version"
-if [ "$rotate" = 1 ]; then
-  git add -A
-  git commit -q -m "chore(seed): 轮换 native seed"
+
+if [ "$pin" = 1 ]; then
+  say "把 bootstrap.lock 指到最近一个已发布的自举产物"
+  scripts/release/pin-bootstrap.sh >"$tmp/pin" 2>&1 || {
+    cat "$tmp/pin" >&2
+    abort "pin 自举锚点失败（没有可用的发布产物时用 --no-pin）"
+  }
+  sed 's/^/  /' "$tmp/pin" >&2
+  git add bootstrap.lock
+  git commit -q -m "chore(bootstrap): 锚点指向上一版发布产物"
 fi
 
 {
   echo "## 发布 $version"
   echo
   echo "由 \`scripts/release/please.sh\` 生成：\`vuna.toml\` 的 workspace 版本 bump 到 \`$version\`"
-  if [ "$rotate" = 1 ]; then
-    echo "+ \`chore(seed)\` 轮换（编译器闭包含版本号）。"
+  if [ "$pin" = 1 ]; then
+    echo "+ \`chore(bootstrap)\`：\`bootstrap.lock\` 指向上一版的发布产物。"
   else
-    echo "（未轮换 seed）。"
+    echo "（\`bootstrap.lock\` 未动）。"
   fi
   echo
   echo '```text'
   cat "$tmp/gate"
   echo '```'
   echo
-  echo "合并后 \`.github/workflows/release.yml\` 会打 tag \`v$version\`、构建 \`kind=release\` 并发布。"
+  echo "合并后 \`.github/workflows/release.yml\` 会打 tag \`v$version\`、跑自举链并发布本版产物。"
 } >"$tmp/body"
 
 say "开 PR"

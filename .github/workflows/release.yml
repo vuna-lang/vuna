@@ -90,8 +90,8 @@ jobs:
           tar --zstd -cf "vuna-$version-x86_64-linux.tar.zst" -C result .
 
       # 自举链只产出发布信任锚点：stage 3 编译器 + 它的 .s 审计文件集。
-      # stage 0 是 `seed-native/`（`VUNA_SEED`，由 `.#check-compiler` shell 注入），链路与
-      # 校验见 `scripts/release/bootstrap.sh`。
+      # stage 0 是 `bootstrap.lock` 指向的上一版发布产物（`VUNA_BOOTSTRAP`，由
+      # `.#check-compiler` shell 注入），链路与校验见 `scripts/release/bootstrap.sh`。
       - name: 自举链（stage0 → stage3）
         if: steps.v.outputs.tagged == 'false'
         env:

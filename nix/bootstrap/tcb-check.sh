@@ -1,11 +1,11 @@
 #!/bin/sh
-# TCB 黑名单断言：检查给定目录里是否出现禁止进入 seed 闭包的模块。
+# TCB 黑名单断言：检查给定目录里是否出现禁止进入编译器闭包的模块。
 #
-# 用法: sh nix/seed/tcb-check.sh LIST DIR...
+# 用法: sh nix/bootstrap/tcb-check.sh LIST DIR...
 #   LIST  黑名单文件（每行一个模块名，忽略空行与 # 注释）
-#   DIR   要检查的目录（如 seed-native、s1、s2）
+#   DIR   要检查的目录（自举链每一跳的 `.s` 产物目录）
 #
-# `checks.seed-selfhost` / `checks.seed-native-selfhost` 与两个 rotation 脚本共用本脚本与同一份 LIST。
+# `checks.bootstrap-selfhost` 与 `scripts/release/bootstrap.sh` 共用本脚本与同一份 LIST。
 set -eu
 
 if [ "$#" -lt 2 ]; then
@@ -32,7 +32,7 @@ while IFS= read -r module || [ -n "$module" ]; do
     tree_rel=$(printf '%s' "$module" | sed 's/_d/\//g')
     for f in "$dir/Vuna_d$module.ml" "$dir"/Vuna_d"$module"_*.ml "$dir/Vuna/$tree_rel.ml" "$dir/Vuna/$tree_rel" "$dir/Vuna_d$module.s" "$dir"/Vuna_d"$module"_*.s "$dir/Vuna/$tree_rel.s"; do
       if [ -e "$f" ]; then
-        printf 'tcb-check: %s 包含禁止进入 seed 闭包的模块 Vuna.%s（%s）\n' "$dir" "$module" "$f" >&2
+        printf 'tcb-check: %s 包含禁止进入编译器闭包的模块 Vuna.%s（%s）\n' "$dir" "$module" "$f" >&2
         fail=1
       fi
     done

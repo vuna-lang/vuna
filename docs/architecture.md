@@ -15,8 +15,8 @@ roots 与 GC / 编译器身份；排障用 `VUNA_IFACE_AUDIT=1` 双路径对拍�
 
 - `packages/shared/`：编译器与工具都直接消费的基础层（`base` / `core` / `compiler-base` / `ir` /
   `plugin-kit` / `vunac-frontend` / `vunac-loader`），只依赖自身；
-- `packages/compiler/`：编译流水线、驱动与入口（`vunac*` 六个包），依赖 shared ∪ compiler，**= seed 闭包**；
-- `packages/tools/`：插件、产品入口与工具库（含 `vunac-tool-api`），依赖 shared ∪ tools，永不进 seed。
+- `packages/compiler/`：编译流水线、驱动与入口（`vunac*` 六个包），依赖 shared ∪ compiler，**= 编译器闭包**；
+- `packages/tools/`：插件、产品入口与工具库（含 `vunac-tool-api`），依赖 shared ∪ tools，永不进编译器闭包。
 
 ```text
 packages/shared/core/lib/Core.vuna   （包 core：语言内建层；精化产物构建期生成为
@@ -54,7 +54,7 @@ packages/compiler/vunac-driver/lib/Vunac/              （独立包 vunac-driver
 ├─ Driver/      Dt/* Compile Cache Iface Owner CompilerCli
 │               Split SplitGen Graph Target NativeBuild  输出模型 / facade / 后端驱动 / CLI
 └─ Builtin/CoreState.vuna       packages/shared/core 的内建精化产物（构建期生成，不入库）
-packages/compiler/vunac/app/Main.vuna   薄入口（seed 与 stage 1 编译器共用）
+packages/compiler/vunac/app/Main.vuna   薄入口（自举链每一跳共用）
 入口包 vuna（`packages/tools/cli/`，入口 `packages/tools/cli/app/Main.vuna`）：只有 `Vuna.Cli` / `Vuna.Cli.Discover`，
   负责插件发现、命令表合并与 argv 路由（见 [cli.md](reference/tooling/cli.md) §0）。
 共享工具库 `vuna-toolkit-core`（`packages/tools/toolkit-core/lib/`：SourceScan / FixityCache / Changed /
@@ -62,7 +62,7 @@ packages/compiler/vunac/app/Main.vuna   薄入口（seed 与 stage 1 编译器�
   不入库），`FixityCache` 只消费它，不依赖 `vunac-driver`）与 `vuna-toolkit-semantic`（`packages/tools/toolkit-semantic/lib/`：Index（+子模块）/
   Interp / TypeRender）；JSON 在 vuna-json（`packages/tools/json/lib/`）：Vuna.Json（+ Frame/Rpc/Server）。
 代价分析插件 vuna-cost（`packages/tools/cost/lib/`）：Vuna.Cost.{Bound,Size,Solve,Analyze,Table,Report,Recompute,Spec,Plugin}，
-  独立插件、不进 seed；命令面 `vuna cost report|analyze|check|recompute`，口径见
+  独立插件、不进编译器闭包；命令面 `vuna cost report|analyze|check|recompute`，口径见
   [cost.md](reference/tooling/cost.md)。
 产品工具链包 vuna-toolchain（`packages/tools/toolchain/lib/`）：Doc / Search / Run / Add / Clean / Fetch /
   PackageStore / PackageIndex / Inspect.{Errors,Map,Spec} 与 {Commands,Wiring,Help,Err}。
@@ -78,7 +78,7 @@ packages/compiler/vunac/app/Main.vuna   薄入口（seed 与 stage 1 编译器�
   base + compiler-base + ir，由编译器按 `--target wasm` 起进程。
 测试库 vuna-test（模块根 packages/tools/test/lib/）：Test.{Case,Source,Driver,Expect,Host,Schedule,
   Engine,Report,Bundle,Project,Property,Matrix,Env,Harness,RealHost,Kit}，测试引擎的通用层（来源 / 驱动器 / Case 模型 / 断言 /
-  宿主策略 / 调度与报告）；只依赖 vuna-base，不进 seed；选择 / 分片 / LPT / 报告 / 退出码只在
+  宿主策略 / 调度与报告）；只依赖 vuna-base，不进编译器闭包；选择 / 分片 / LPT / 报告 / 退出码只在
   `Test.Driver` 一处实现，包内模块 case 与 family/sidecar 共用；vuna 自己的模块 case / family /
   sidecar / 矩阵适配在 packages/tools/test/app（见 [testing.md](reference/tooling/testing.md)）。
 ```
@@ -98,9 +98,9 @@ packages/compiler/vunac/app/Main.vuna   薄入口（seed 与 stage 1 编译器�
 行数以 `vuna-dev map` 为准。
 `packages/compiler/vunac/app/Main.vuna` 的 import 闭包（含 `vunac-driver` / `vunac-frontend` /
 `vunac-core` / `vunac-loader` / `vunac-elab` / `vunac-lowering` / `vunac-native` / `vuna-ir` /
-`vunac-base` / `vuna-base` / `core`）是 seed 唯一来源；数量以 `seed-native/` 与
-`nix/seed/files-native.txt` 与 `nix/seed/rotation-native.txt` 为准；`packages/tools/cli/` 工具链与
-`vuna-target-wasm` 在 TCB 之外；`packages/shared/base/` 模块名即 API。
+`vunac-base` / `vuna-base` / `core`）是编译器闭包；`packages/tools/` 工具链与
+`vuna-target-wasm` 在 TCB 之外（黑名单 `nix/bootstrap/forbidden.txt`）；
+`packages/shared/base/` 模块名即 API。
 
 ## 1. 编译链：Frontend → Loader → Elab → Codegen
 
@@ -264,14 +264,14 @@ vuna.toml → Frontend.{Toml.parseToml, Manifest.parseManifest/validateManifest}
   `CliOpts` 是显式参数；`Base.Diagnostic.Render` 语言也是显式 `lang` 参数。
   API 文档与检索见
   [doc.md](reference/tooling/doc.md)，调试工作流见 [debugging.md](reference/tooling/debugging.md)。
-- **代价分析（`vuna-cost`，工具链侧，不进 seed）**：`Vuna.Cost.Spec` 注册
+- **代价分析（`vuna-cost`，工具链侧，不进编译器闭包）**：`Vuna.Cost.Spec` 注册
   `vuna cost report|analyze|check|recompute`；`Vuna.Cost.Report.analyzeRoots` 逐定义分析源码、
   `deltaOf` 做基线差分，`Vuna.Cost.Recompute.recomputeAll` 做表条目重算，表与偏序在
   `Vuna.Cost.Table` / `Vuna.Cost.Bound`。两道基线分别由 `checks.vuna-cost-recompute`（表侧）与
   `checks.vuna-cost-regression`（差分，nightly）守；覆盖与探针见 `checks.vuna-cost-entries` /
   `checks.vuna-cost-table`。语义与已知边界见 [cost.md](reference/tooling/cost.md)。
 - 进程执行只在 `Driver.CompilerCli.runIn`（`@vuna@prim_eff_runIn`）。
-- **stdio / socket server 公共层**（工具链，不进 seed）：`Vuna.Json.Frame`（字节级
+- **stdio / socket server 公共层**（工具链，不进编译器闭包）：`Vuna.Json.Frame`（字节级
   `Content-Length` 帧 + 16 MiB 上界）、`Vuna.Json.Rpc`（JSON-RPC 信封与错误码）、
   `Vuna.Json.Server.serveConnection`（读帧 → 分发 → 发帧的连接循环）；LSP 共用这一层，
   传输与退出策略由调用方传入。
@@ -283,15 +283,15 @@ vuna.toml → Frontend.{Toml.parseToml, Manifest.parseManifest/validateManifest}
   `Exn` abort 时也会跑。native 运行时包含单线程 fiber 调度器（`fiber_new` / `fiber_switch`）：
   main 钩子把 main 跑成 fiber 0；不暴露用户可写的 `prim_sched*`（`Base.EffSched` 已删除）。
   核心求值路径不执行运行时效应（见 [effects.md](reference/language/effects.md) §8）。
-- **TCB**：工具链永不进 seed（`packages/compiler/vunac/app/Main.vuna` 闭包不含 `Vuna.*` 工具模块；
-  `nix/seed/forbidden.txt` 黑名单）；效应边界**不由 manifest 门控**：没有
+- **TCB**：工具链永不进编译器闭包（`packages/compiler/vunac/app/Main.vuna` 闭包不含 `Vuna.*`
+  工具模块；`nix/bootstrap/forbidden.txt` 黑名单）；效应边界**不由 manifest 门控**：没有
   `[capabilities]` / `[trust]` / `[privileged]`，`prim_*`（纯原语）对任何包可见
   （用户包/ad-hoc 也可直调）。宿主层原语是隐藏的 `@vuna@prim_eff_*` / `@vuna@host@*`
   （只有第一方包可引用，只由 base 的 handler 与编译器/工具链内部使用）；用户面的唯一入口是
   `Base.Effect.Core.*` 标签 + handler。原语返回 `Eff []` 动作（只在 `main` 执行，
   钩子是 `v_main 0`）。放行口径见 [effects.md](reference/language/effects.md) §8.6。
 
-## 4. LSP 与索引（工具链侧，不进 seed）
+## 4. LSP 与索引（工具链侧，不进编译器闭包）
 
 - `Vuna.Lsp.runLsp`：JSON-RPC over stdio；帧按字节读（`Vuna.Json.Frame` +
   `Vuna.Json.Server.serveConnection`，body 后无换行，见
@@ -305,46 +305,49 @@ vuna.toml → Frontend.{Toml.parseToml, Manifest.parseManifest/validateManifest}
 - `Vuna.Toolkit.Index`：parse 级索引 v3（`vuna-dev map` / `vuna-dev api`，`symDoc` / `symType`）；每次调用在
   进程内重建（不落对象库）；`Vuna.Toolchain.Search` 消费它做名称/doc/类型检索。
 
-## 5. 自举链：seed → vunac-seed → vunac-native → 组装产物
+## 5. 自举链：bootstrap.lock → vunac-bootstrap → vunac-native → 组装产物
 
-**何时该看这里**：改 `packages/compiler/vunac/` 后怀疑种子失效、要 rotate seed、改 Nix 构建图。
+**何时该看这里**：改 `packages/compiler/vunac/`、怀疑锚点失效、要更新 `bootstrap.lock`、改 Nix 构建图。
 
 ```text
-seed-native/ →（seed-native/build.sh + cc）→ vunac-seed
-  →（pack --no-compile --target native --out s1 compiler；sh s1/build.sh）→ stage1
-  →（pack --no-compile --target native --out s2 compiler）→ diff -r s1 s2
+bootstrap.lock（发布产物 .tar.zst）→（nix 解包 + sha256 校验）→ vunac-bootstrap（stage 0）
+  →（pack --target native --out s1 compiler；sh s1/build.sh）→ stage1（vunac-native）
+  →（stage1 再编同一份源码）→ stage2 → stage3；stage2 == stage3
 ```
+
+仓库里没有编译器源码的生成物：`bootstrap.lock` 指向 GitHub Release 里的二进制，nix 解包后
+得到 stage 0。`checks.bootstrap-selfhost` 跑 stage1 → stage2 → stage3 并断言
+`stage2 == stage3`（二进制与 `.s` 文件集），改了 codegen 时 stage1 与 stage2 不同是正常的。
 
 产品侧不是一次整包构建：每个库包（含 `compiler`）一个派生，接上直接依赖的
 包状态后只 `check` 自己（写模块接口）。每个插件派生按 manifest 的直接依赖拷对应的库 store，
 再只构建自己的包（`vuna-cli` / `vuna-toolchain` / `vuna-target-*` / `vuna-dev`）。
 编译器是 `vunac-native`；`vunac-native-with-<backend>` 只把选定的 wasm 插件拷进同一个
 `bin/`（native 后端在进程内，`-with-native` 是宿主别名）。`vunac-native` 由
-`vunac-native-seed` 编出。开发 / 测试 exec path 与产品 bundle 的编译器都用 seed
-二进制（`vunac-seed`），stage 1 只用于 `seed-selfhost` 等自举门禁。`vuna` 是面向
-最终用户的完整捆绑包，Nix 生态与自动化不依赖它。入口用可执行文件自身位置做插件发现，所以安装是
-拷贝而不是链接。改一个插件只重建它的派生；编译器身份 `cache-tag` 随每个产物安装
+`vunac-bootstrap`（stage 0）编出。开发 / 测试 exec path 与产品 bundle 的编译器都用锚点
+（`vunac-bootstrap`），stage 1 只用于自举门禁。`vuna` 是面向最终用户的完整捆绑包，Nix 生态
+与自动化不依赖它。入口用可执行文件自身位置做插件发现，所以安装是拷贝而不是链接。改一个插件
+只重建它的派生；编译器身份 `cache-tag` 随每个产物安装
 （见 [cache.md](reference/compiler/cache.md)「编译器身份」）。
 
-命令 / 入口：`pack --no-compile --out`（native 后端逐模块 codegen）、`nix/seed/rotate-native.sh`、
-`checks.seed-native-selfhost`。**硬不变量**：
-旧 seed 能编译新源码；改动 seed 闭包的 PR 在同一 PR 内轮换 `seed-native/`（见
-[bootstrap.md](reference/compiler/bootstrap.md)）；之后 stage1 == stage2；seed 只含 vunac 包入口闭包。
-测试：`--area seed` + `checks.seed-native-selfhost`，详见 [bootstrap.md](reference/compiler/bootstrap.md)。
+命令 / 入口：`pack --no-compile --out`（native 后端逐模块 codegen）、
+`scripts/release/pin-bootstrap.sh`、`checks.bootstrap-selfhost`。**硬不变量**：
+锚点能编译当前源码；链路 fixed point（stage2 == stage3）；锚点只含编译器闭包（工具链与
+wasm 插件在 TCB 之外）。口径见 [bootstrap.md](reference/compiler/bootstrap.md)。
 
 ## 改一处 → 跑什么
 
-测试按 `--area` 选影响面（family 的 `[case].areas` / `@tag area:`）；改到
-seed 闭包时再加 `checks.seed-selfhost`。默认先跑小范围，合并前再跑完整门禁。
+测试按 `--area` 选影响面（family 的 `[case].areas` / `@tag area:`）；改到编译器闭包时再加
+`checks.bootstrap-selfhost`。默认先跑小范围，合并前再跑完整门禁。
 
 | 你改了什么 | 最小验证 |
 | --- | --- |
 | `packages/tools/cli/` / `packages/tools/toolchain/` / `packages/tools/toolkit-core/` / `packages/tools/toolkit-semantic/` | `--area toolchain` + `vuna check --lib --app .` |
 | `packages/shared/base/`（含效应 monad / `log!` / `dbgShow` / `assert`） | `--area base` + `vuna check --lib --app .` |
-| `packages/compiler/vunac*/` 语法 / 类型 / 精化 / 擦除 | `--area compiler-frontend*` / `compiler-core` + `checks.seed-selfhost` |
+| `packages/compiler/vunac*/` 语法 / 类型 / 精化 / 擦除 | `--area compiler-frontend*` / `compiler-core` + `checks.bootstrap-selfhost` |
 | `packages/shared/ir/` | `--area ir` + `checks.ir-boundary` |
 | 代价分析（`packages/tools/cost/`、表 / 基线） | `--area cost` + `vuna test packages/tools/cost` + `checks.vuna-cost-*` |
-| codegen 运行时 / main 钩子 / 位置表 | `--area codegen-native` / `runtime` + seed rotation |
+| codegen 运行时 / main 钩子 / 位置表 | `--area codegen-native` / `runtime` + `checks.bootstrap-selfhost` |
 | 观测 / 日志（`VUNA_OBS*` / `VUNA_LOG*`） | `--area obs` + `checks.vuna-obs-*` + `vuna check --lib --app .` |
 | 多线程原语（`Base.Thread` / OCaml `Domain` / native `clone`+futex） | `--area runtime` + `vuna test packages/shared/base` |
 | CLI 工具（`run` / `test` 选项 / REPL / LSP） | `--area toolchain` + `vuna test packages/tools/lsp --only lsp/` |
@@ -369,10 +372,11 @@ nix run .#vuna-run-tests -- --only <owner/family>
 2. **一切产物都是其内容哈希的纯函数**：没有手工失效路径。
 3. **只有一个输入寻址对象库**：CLI、LSP、REPL、测试、文档都是它的客户端。
 4. **语法是数据且作用域化**：宏、DSL、运算符优先级共用同一套可见表。
-5. **工具链不进 TCB**：`seed-native/` 只含编译器入口闭包。
+5. **工具链不进 TCB**：`bootstrap.lock` 指向的产物只含编译器入口闭包，工具链与 wasm 插件
+   不进信任锚点（`nix/bootstrap/forbidden.txt`）。
 6. **一份 IR 驱动所有后端**：后端之间只差运行时契约，不差语义。
 7. **工具从编译器派生，不从文本模式派生**。
-8. **自举闭环**：当前锚点是 native seed；细节见
+8. **自举闭环**：当前锚点是上一版发布的自举产物（`bootstrap.lock`）；细节见
    [`bootstrap.md`](reference/compiler/bootstrap.md)。
 9. **确定性**：相同输入产生逐字节相同的产物。
 10. **可观测**：每个工作单元都有 span，任何「慢」都能归因到一个节点。

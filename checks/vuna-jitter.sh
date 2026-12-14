@@ -9,9 +9,9 @@ set -eu
 OUT=${1:?usage: vuna-jitter.sh OUT}
 : "${VUNA_TEST:?VUNA_TEST 未设置}"
 : "${VUNA_DEV:?VUNA_DEV 未设置}"
-: "${VUNA_SEED:?VUNA_SEED 未设置}"
+: "${VUNA_BOOTSTRAP:?VUNA_BOOTSTRAP 未设置}"
 VUNA_BASE=$PWD/packages/shared/base
-export VUNA_BASE VUNA_DEV VUNA_SEED
+export VUNA_BASE VUNA_DEV VUNA_BOOTSTRAP
 
 state_root=$(mktemp -d "${TMPDIR:-/tmp}/vuna-jitter-state.XXXXXX")
 export VUNA_PKG_STATE="$state_root/state"

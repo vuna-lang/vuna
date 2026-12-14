@@ -1,7 +1,7 @@
 # 流程与门禁
 
 - [workflow.md](workflow.md)：唯一完整流程——开工、开发、提交整理、开 PR、门禁、合并、
-  seed 轮换、phase、main 红灯、break-glass。
+  自举锚点、phase、main 红灯、break-glass。
 - [github.md](github.md)：GitHub 参考——issue 状态机、标签、门禁计划器、合并队列、
   Actions 事件策略与故障排查。
 - [release.md](release.md)：版本口径——三条产物线、发布阶段与严格偏序、通道解析、

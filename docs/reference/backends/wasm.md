@@ -6,8 +6,8 @@ IR 侧事实见 [../compiler/ir.md](../compiler/ir.md) 的「效应机器」一�
 
 ## 形态与能力面
 
-- 端到端工作；浏览器 / 边缘受限后端，**不承担自举**（没有 wasm 版编译器产物、没有 wasm
-  seed，也不跑 `backend-check`）。`--target wasm` 只作为产品产物与三端语义对拍的目标。
+- 端到端工作；浏览器 / 边缘受限后端，**不承担自举**（没有 wasm 版编译器产物、也没有 wasm
+  侧的自举链，也不跑 `backend-check`）。`--target wasm` 只作为产品产物与三端语义对拍的目标。
 - 能力面：Int / Nat / String / Bool / Float；`let` / `if` / 用户 `data` / record / 通用
   `case`；饱和顶层调用、eta 展开与多参柯里化闭包（`$clo` + `(elem declare func ...)`，
   应用逐实参 `call $rt_apply`）；内建饱和应用；结构化比较 `bi_lt/le/gt/ge_str` /
@@ -34,7 +34,7 @@ IR 侧事实见 [../compiler/ir.md](../compiler/ir.md) 的「效应机器」一�
   浏览器复用同一份 `host.mjs`）：产物不含 wasm stack-switching 类型与指令，默认配置的引擎
   即可直接运行。handler 运行时由显式效应机器的一个循环派发续延；尾位置 resume 不压
   `msCtx`。
-- 工具链是**构建期 / 测试期外部工具**，不进 TCB、不进 seed（与 native 侧 `cc` 同构）：
+- 工具链是**构建期 / 测试期外部工具**，不进 TCB、不在编译器闭包内（与 native 侧 `cc` 同构）：
   `nix/build/common.nix` 的 `wasmTools`（`wasm-tools` + `binaryen`）；执行用的 Node 在
   `e2eTools` 里。
 
@@ -391,7 +391,7 @@ stdin / terminal。浏览器宿主层在 `wasm-host/`；Chromium 实跑由 `.#vu
   说明存在用户 handler 或未覆盖的族，整体走显式效应机器（不静默改语义）。
 
 当前落地：宿主与 loaders 在 `wasm-host/`（`host.mjs` + `fs-node.mjs` + `run.mjs`，
-`vuna run --target wasm`、suite 的 wasm matrix、bench 与浏览器冒烟共用；不进 seed）。
+`vuna run --target wasm`、suite 的 wasm matrix、bench 与浏览器冒烟共用；不在编译器闭包内）。
 
 代价（按引擎管理，不按后端分叉）：无 `-W max-wasm-stack`（栈上限、递归深度、GC 阈值都是
 引擎参数）；观测面为零（`VUNA_OBS` 在 wasm 上是 no-op 桩），文本日志按 `VUNA_LOG*` 可用；
@@ -399,7 +399,7 @@ stdin / terminal。浏览器宿主层在 `wasm-host/`；Chromium 实跑由 `.#vu
 
 ## 插件形态
 
-wasm 后端在独立包 `packages/tools/target-wasm`（二进制 `vuna-target-wasm`），不在 `seed-native/`
+wasm 后端在独立包 `packages/tools/target-wasm`（二进制 `vuna-target-wasm`），不在编译器闭包
 内。编译器完成 DT 检查 + Lowering 后，把 `IrProgram` 用 `Vuna.Ir.Codec` 编码，以子进程调用：
 
 ```console

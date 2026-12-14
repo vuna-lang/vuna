@@ -1,9 +1,8 @@
 # 默认搜索面（ripgrep 等遵守 .ignore 的工具）。
 #
-# 只列**入库**但默认不该被搜索命中的内容：seed 生成物与包内测试语料。
+# 只列**入库**但默认不该被搜索命中的内容：包内测试语料。
 # `.vuna` / `result*` / `.output` / `docs/api.html` 等构建产物已由 `.gitignore` 排除。
 #
 # 需要语料时显式 `rg --no-ignore <PAT> packages/<region>/<pkg>/tests/cases`。
 
-seed-native/
 packages/*/*/tests/cases/

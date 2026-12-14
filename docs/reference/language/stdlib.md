@@ -13,7 +13,7 @@
 
 语言内建层是独立的 `Core`（包 `core`，源码 `packages/shared/core/lib/Core.vuna`）。构建期由
 `vunac builtin-artifact` 一次精化生成两份产物（都是构建输出，不入库；Nix 派生
-`vuna-core-state` / devShell / rotation 生成，`checks.vuna-builtin-artifact` 校验生成器的
+`vuna-core-state` 派生与 devShell 生成，`checks.vuna-builtin-artifact` 校验生成器的
 可重复性与载荷卫生）：
 
 - `packages/compiler/vunac-driver/lib/Vunac/Builtin/CoreState.vuna`：完整**精化产物**
@@ -237,4 +237,4 @@ import 同时绑定限定名与非限定名。
 - 效应与 handler：[effects.md](effects.md)
 - 原语语义：[primitives.md](primitives.md)
 - 包机制与命令：[../tooling/index.md](../tooling/index.md)
-- 自举与 seed 闭包：[../compiler/bootstrap.md](../compiler/bootstrap.md)
+- 自举与编译器闭包：[../compiler/bootstrap.md](../compiler/bootstrap.md)

@@ -42,7 +42,7 @@ TOML 子集支持子表、引号段名（`[releases."1.2.0"]`）、点键、内�
   `packages/compiler/vunac`），不要求是根目录的直接子目录。本仓库的成员统一放在
   `packages/<region>/<pkg>`（`region` ∈ `shared` / `compiler` / `tools`，含义见
   [architecture.md](../../architecture.md)「仓库分层」）；新增包 = 在对应区域下建目录并在
-  `[workspace].members` 加一行。区域是目录事实：`packages/tools/` 永不进 seed，区域依赖方向由
+  `[workspace].members` 加一行。区域是目录事实：`packages/tools/` 永不进编译器闭包，区域依赖方向由
   `checks/lib/tool-boundary.sh` 断言，不需要另行登记。
 - **每包固定三目录**：`lib/`（库模块根）、`app/`（本包模块根，入口恒为 `app/Main.vuna`）、
   `tests/`（测试模块）。依赖只向下流：`app`/`test` 可用本包 `lib` + 依赖包 `lib`；
@@ -170,7 +170,7 @@ modules = ["My.Lib", "My.Lib.Internal"]
   `build-meta.json` 逐字节一致，产物不含绝对路径或时间戳（测试对两次 `pack --out` 做逐字节
   diff）。
 - **build meta**：`build` 链接成功后写 `<out>/build-meta.json`（`compile` 与
-  `pack --no-compile` 不写，避免污染 seed rotation 与快照）。字段：`schema`（当前 4）、
+  `pack --no-compile` 不写，避免污染自举链的产物快照与发布审计）。字段：`schema`（当前 4）、
   `compiler`、`package`、`entry`、`linked`、`target`、`opt`（`--opt` 级别）、`wasmOpt`
   （`--wasm-opt` 级别）、`closure`、`manifest`、`sources`（模块名 → 内容哈希）、
   `dependencies`（依赖包名 → 闭包哈希）。`compiler` 是**二进制身份**（`cache-tag`，见
@@ -188,8 +188,9 @@ modules = ["My.Lib", "My.Lib.Internal"]
 - **workspace 单元**：`check` 是所有成员的检查单元；`build` 是全部可执行成员的构建单元
   （库成员 check + skip），`--package` 可只建一个包。
 - 每个命令都必须显式书写（没有「无子命令 = compile」的回退）；所有编译命令都走 DT 精化 +
-  擦除 codegen，纯测试求值总是 DT 精化 + 核心求值。产物统一是逐模块目录，seed rotation 用
-  `pack --no-compile --out` + `nix/seed/rotate-native.sh`（见 [bootstrap.md](../compiler/bootstrap.md)）。
+  擦除 codegen，纯测试求值总是 DT 精化 + 核心求值。产物统一是逐模块目录；自举链每一跳用
+  `pack --target native --out` 产出 `.s` + `build.sh` 并链接，发布审计的 `.s` 就是同一次 pack
+  的产物（见 [bootstrap.md](../compiler/bootstrap.md)）。
 
 ## 效应边界（无 manifest 门控）
 
@@ -388,5 +389,5 @@ vuna-base = "packages/shared/base"
 - 模块解析、`Core` 自动导入与门面：[language.md](../language/language.md)、[stdlib.md](../language/stdlib.md)
 - 对象库、接口哈希与编译器身份：[cache.md](../compiler/cache.md)
 - 层约束与 IR 边界断言：[ir.md](../compiler/ir.md)
-- 种子闭包与 rotation：[bootstrap.md](../compiler/bootstrap.md)
+- 编译器闭包与自举锚点：[bootstrap.md](../compiler/bootstrap.md)
 - 包管理测试与门禁：[testing.md](testing.md)、[testing-gates.md](testing-gates.md)

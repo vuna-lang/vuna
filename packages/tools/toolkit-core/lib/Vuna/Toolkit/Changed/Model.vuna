@@ -21,8 +21,8 @@ export data ChangeKind(..) : Type where
   CDocs : ChangeKind
   -- | 仓库根未分类文件。
   CMeta : ChangeKind
-  -- | seed 信任锚点。
-  CSeed : ChangeKind
+  -- | 自举锚点（`bootstrap.lock`）。
+  CBootstrap : ChangeKind
 
 -- | 类别的对外名字（JSON / 文本共用）。
 export kindName : ChangeKind -> String
@@ -32,7 +32,7 @@ kindName CTest = "test"
 kindName CCi = "ci"
 kindName CDocs = "docs"
 kindName CMeta = "meta"
-kindName CSeed = "seed"
+kindName CBootstrap = "bootstrap"
 
 -- | 类别相等。
 export kindEq : ChangeKind -> ChangeKind -> Bool
@@ -42,7 +42,7 @@ kindEq CTest CTest = True
 kindEq CCi CCi = True
 kindEq CDocs CDocs = True
 kindEq CMeta CMeta = True
-kindEq CSeed CSeed = True
+kindEq CBootstrap CBootstrap = True
 kindEq _ _ = False
 
 -- | 改动落在哪一侧（分区）：编译器闭包 / 工具包 / 跨区。
@@ -109,8 +109,8 @@ classifyInPkg name rel =
 -- | 内部：仓库根路径分类。
 rootKind : String -> (ChangeKind, String)
 rootKind path =
-  if startsWith "seed-native/" path then
-    (CSeed, "")
+  if path == "bootstrap.lock" then
+    (CBootstrap, "")
   else if startsWith "docs/" path || startsWith ".agents/" path || endsWith ".md" path then
     (CDocs, "")
   else if isCiPath path then
