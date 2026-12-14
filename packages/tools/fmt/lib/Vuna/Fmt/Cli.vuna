@@ -1,10 +1,11 @@
 -- | `vuna fmt`：默认扫描 workspace，显式 PATH（文件或目录）优先。
 --
--- 格式化本体在 `Vuna.Fmt`；本模块只做目标展开、逐文件错误累计与退出码。
+-- 格式化本体在 `Vuna.Fmt`；本模块只做目标展开、分片调度、逐文件错误累计与退出码。
 --
--- 一批文件顺序完成「读 → 格式化 → 写」，每个文件用 `runFsResult` 把 fs 失败收成 `Result`，
--- 再按输入顺序报告。格式化是分配密集型工作，native 运行时的分配有进程级堆锁：开 worker
--- 线程只会把分配串行化并叠加锁开销，实测单线程更快。
+-- 文件多时按输入顺序切成**连续块**，每块起一个自身的子进程（`--internal-shard`）并行处理：
+-- 子进程内顺序完成「读 → 格式化 → 写」，父进程按块顺序把子进程 stdout 原样拼接，所以输出
+-- 行与顺序只由输入顺序决定，与分片数无关。单进程内开线程会被 native GC 的全局 STW 钉住
+-- （实测 8 线程整仓 2.50 s，12 进程 × 1 线程 0.94 s），所以并行单位是进程而不是线程。
 module Vuna.Fmt.Cli where
 
 import Base
@@ -23,18 +24,23 @@ import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
 import Base.Effect.CoreApi as EffTypes
+import Base.Data.Nat
+import Base.Data.String
+import Base.Thread as Thread
 
 -- | `vuna fmt [--check] [PATH]...` 的入口。
+--
+-- `--internal-shard` 在解析前摘掉：它是父进程给自己子进程用的内部标记，不进命令表 / 帮助。
 export fmtArgs : HasEff FsOp r, HasEff ConsoleOp r, HasEff EnvOp r, HasEff ProcessOp r => List String -> Eff r Int
 fmtArgs rest =
-  case parseTableArgs "vuna" FmtSpec.commands ["fmt"] rest of
+  case parseTableArgs "vuna" FmtSpec.commands ["fmt"] (dropInternalShard rest) of
     ErrC e => toolError (diagText e)
-    OkC parsed => fmtRun (flagSet parsed "check") parsed.positionals
+    OkC parsed => fmtRun (hasInternalShard rest) (flagSet parsed "check") parsed.positionals
 
 -- | 内部：无参时格式化 workspace 内各包的 `lib` / `app` / `test`；有参时先整体判存在，再逐个
 -- 展开目录（文件原样进入列表）。
-fmtRun : HasEff FsOp r, HasEff ConsoleOp r, HasEff EnvOp r, HasEff ProcessOp r => Bool -> List String -> Eff r Int
-fmtRun check [] =
+fmtRun : HasEff FsOp r, HasEff ConsoleOp r, HasEff EnvOp r, HasEff ProcessOp r => Bool -> Bool -> List String -> Eff r Int
+fmtRun internal check [] =
   do
     targets <- fmtDefaultTargets 0
     case targets of
@@ -43,8 +49,8 @@ fmtRun check [] =
         do
           expanded <- expandPaths paths
           let deduped = dedupePaths (filter fmtScanKeep expanded)
-          fmtFiles check (length deduped) deduped 0 0
-fmtRun check paths =
+          fmtRunTargets internal check deduped
+fmtRun internal check paths =
   do
     missing <- firstMissingPath paths
     case missing of
@@ -53,7 +59,41 @@ fmtRun check paths =
         do
           expanded <- expandPaths paths
           let targets = dedupePaths (filter fmtScanKeep expanded)
-          fmtFiles check (length targets) targets 0 0
+          fmtRunTargets internal check targets
+
+-- | 内部：子进程标记——父进程起分片时加在子进程 argv 上。
+fmtInternalFlag : String
+fmtInternalFlag = "--internal-shard"
+
+-- | 内部：`--internal-shard` 出现即按子进程模式跑（对给定文件顺序处理，不做分片）。
+hasInternalShard : List String -> Bool
+hasInternalShard args = natToInt (length (filter (\arg => arg == fmtInternalFlag) args)) > 0
+
+-- | 内部：摘掉所有 `--internal-shard`。
+dropInternalShard : List String -> List String
+dropInternalShard args = filter (\arg => not (arg == fmtInternalFlag)) args
+
+-- | 内部：同一批目标的两种执行形态——子进程模式（不分片、输出哨兵行）与父进程模式
+-- （能分片就分片，否则顺序）。
+fmtRunTargets : HasEff FsOp r, HasEff ConsoleOp r, HasEff EnvOp r, HasEff ProcessOp r => Bool -> Bool -> List String -> Eff r Int
+fmtRunTargets internal check paths =
+  if internal then
+    do
+      counts <- fmtFiles check (length paths) paths 0 0
+      _ <- consolePrint (fmtSentinelLine (firstOf counts) (secondOf counts))
+      pure (fmtExitCode check (firstOf counts) (secondOf counts))
+  else
+    do
+      plan <- fmtShardPlan paths
+      case plan of
+        Just plan =>
+          do
+            counts <- fmtShards check (firstOf plan) (secondOf plan)
+            fmtFinish check (firstOf counts) (secondOf counts)
+        Nothing =>
+          do
+            counts <- fmtFiles check (length paths) paths 0 0
+            fmtFinish check (firstOf counts) (secondOf counts)
 
 -- | 内部：批量存在性检查，一次给出第一个缺失的路径（不静默跳过）。
 firstMissingPath : HasEff FsOp r => List String -> Eff r (Maybe String)
@@ -141,6 +181,215 @@ dedupeInto seen (path :: rest) =
 fmtBatchSize : Int
 fmtBatchSize = 256
 
+-- | 内部：低于这么多文件不分片——spawn 一个子进程的成本高于它省下的顺序时间。
+fmtShardMinFiles : Int
+fmtShardMinFiles = 64
+
+-- | 内部：分片数上限。再多的进程只会互相抢核与页缓存，wall 不再下降。
+fmtShardMaxShards : Int
+fmtShardMaxShards = 16
+
+-- | 内部：单片最多几个文件 / 多少字节路径。子进程的 argv 就是这批路径（另加 3 个固定项），
+-- 而 native 运行时的 spawn argv 区是定长小缓冲：本机实测 90 个文件（约 5.3 KiB 路径）能起、
+-- 104 个（约 6.1 KiB）起不来（子进程 execve 失败、退出码 127）。两个上限都取到实测拐点的一半。
+fmtShardMaxFilesPerShard : Int
+fmtShardMaxFilesPerShard = 48
+
+fmtShardMaxArgvBytes : Int
+fmtShardMaxArgvBytes = 3072
+
+-- | 内部：子进程摘要行的首字节（RS，0x1E）——正常输出行不会以它开头，所以父进程可以
+-- 无歧义地把这一行从子进程 stdout 里剥掉。
+fmtSentinelMark : String
+fmtSentinelMark = strPack [30]
+
+-- | 内部：分片计划——`Nothing` 表示顺序执行（文件太少 / 并行度 1 / 显式关掉 / 拿不到自身路径）。
+fmtShardPlan : HasEff FsOp r, HasEff EnvOp r => List String -> Eff r (Maybe (String, List (List String)))
+fmtShardPlan paths =
+  if natToInt (length paths) < fmtShardMinFiles then
+    pure Nothing
+  else
+    do
+      exe <- envExecPath
+      usable <- fsFileExists exe
+      if not usable then
+        pure Nothing
+      else
+        do
+          sized <- sizePaths paths
+          shards <- fmtShardCount (natToInt (length paths)) (pathBytes sized)
+          if shards <= 1 then pure Nothing else pure (Just (exe, partitionShards shards sized))
+
+-- | 内部：路径字节合计（spawn argv 预算的计费口径）。
+pathBytes : List (Int, String) -> Int
+pathBytes [] = 0
+pathBytes (item :: rest) = byteLength (secondOf item) + 1 + pathBytes rest
+
+-- | 内部：分片数——运行时并行度收敛到上限，`VUNA_FMT_SHARDS` 可覆盖（0 / 1 = 不分片）。
+--
+-- 分片数另有**下限**：一片塞不下（文件数或路径字节超过 argv 预算）就必须多切，不能用更少的
+-- 进程硬塞——那会让子进程 execve 失败。`files` / `pathBytes` 是这批目标的总量。
+fmtShardCount : HasEff EnvOp r => Int -> Int -> Eff r Int
+fmtShardCount files pathBytes =
+  do
+    par <- Thread.parallelism
+    raw <- envGetEnv "VUNA_FMT_SHARDS"
+    let
+      cap = if par > fmtShardMaxShards then fmtShardMaxShards else par
+      wanted = if trim raw == "" then cap else parseIntOr cap raw
+      clamped = if wanted > cap then cap else wanted
+      byFiles = ceilDiv files fmtShardMaxFilesPerShard
+      byBytes = ceilDiv pathBytes fmtShardMaxArgvBytes
+      needed = if byFiles > byBytes then byFiles else byBytes
+    in if clamped <= 1 then pure 0 else pure (if clamped > needed then clamped else needed)
+
+-- | 内部：向上取整除法（`ceilDiv 0 k = 0`）。
+ceilDiv : Int -> Int -> Int
+ceilDiv n k = if k <= 0 then 0 else (n + k - 1) / k
+
+-- | 内部：给每个路径量出字节数（量不到按 1 计：只影响分块平衡，不影响结果）。
+sizePaths : HasEff FsOp r => List String -> Eff r (List (Int, String))
+sizePaths [] = pure []
+sizePaths (path :: rest) =
+  do
+    sizeR <- fsFileSize path
+    more <- sizePaths rest
+    let
+      bytes =
+        case sizeR of
+          Just n =>
+            let
+              b = natToInt n
+            in if b < 1 then 1 else b
+          Nothing => 1
+    pure ((bytes, path) :: more)
+
+-- | 内部：按输入顺序把目标切成**连续**块（块内顺序 = 输入顺序，按块拼接即原序）。
+--
+-- 贪心线性分区：每块的字节目标 = 剩余字节 / 剩余块数，凑够就切。每块至少一个文件、块数
+-- 不超过 `shards`，所以文件数少于块数时退化成「每块一个文件」。
+export partitionShards : Int -> List (Int, String) -> List (List String)
+partitionShards shards sized = partitionGo (if shards < 1 then 1 else shards) (sumBytes sized) sized
+
+partitionGo : Int -> Int -> List (Int, String) -> List (List String)
+partitionGo _ _ [] = []
+partitionGo blocksLeft remaining items =
+  if blocksLeft <= 1 then
+    [map secondOf items]
+  else
+    let
+      target = remaining / blocksLeft
+      taken = takeBlock target (blocksLeft - 1) 0 [] items
+      block = firstOf taken
+    in map secondOf block :: partitionGo (blocksLeft - 1) (remaining - sumBytes block) (secondOf taken)
+
+-- | 内部：凑够 `target` 字节就切一块（`keep` 是后面还要留的块数，保证每块非空）。
+takeBlock : Int -> Int -> Int -> List (Int, String) -> List (Int, String) -> (List (Int, String), List (Int, String))
+takeBlock target keep accSum acc items =
+  case items of
+    [] => (reverse acc, [])
+    heavy :: rest =>
+      if length acc > 0 && (accSum >= target || natToInt (length rest) < keep) then
+        (reverse acc, items)
+      else
+        takeBlock target keep (accSum + firstOf heavy) (heavy :: acc) rest
+
+-- | 内部：字节数合计。
+sumBytes : List (Int, String) -> Int
+sumBytes [] = 0
+sumBytes (item :: rest) = firstOf item + sumBytes rest
+
+-- | 内部：把连续分片交给自身进程，按块顺序拼接它们的 stdout；返回（改写数, 失败数）。
+--
+-- 先起全部子进程、再按块顺序读：并发度不受读顺序影响，而输出顺序完全由块顺序决定。
+fmtShards : HasEff ConsoleOp r, HasEff ProcessOp r => Bool -> String -> List (List String) -> Eff r (Int, Int)
+fmtShards check exe blocks =
+  do
+    handles <- spawnShards check exe blocks []
+    collectShards handles 0 0
+
+-- | 内部：分片的 argv——自身路径 + `fmt` + 内部标记，后接本块的文件。
+shardArgv : Bool -> String -> List String -> List String
+shardArgv check exe block =
+  append [exe, "fmt", fmtInternalFlag] (append (if check then ["--check"] else []) block)
+
+-- | 内部：起全部子进程（顺序 spawn，全部存活后一起跑）。
+spawnShards : HasEff ProcessOp r => Bool -> String -> List (List String) -> List Int -> Eff r (List Int)
+spawnShards _ _ [] acc = pure (reverse acc)
+spawnShards check exe (block :: rest) acc =
+  do
+    h <- childSpawnPiped (shardArgv check exe block)
+    spawnShards check exe rest (h :: acc)
+
+-- | 内部：按块顺序读子进程输出并原样拼接打印，累加它们报的（改写数, 失败数）。
+collectShards : HasEff ConsoleOp r, HasEff ProcessOp r => List Int -> Int -> Int -> Eff r (Int, Int)
+collectShards [] changed failed = pure (changed, failed)
+collectShards (h :: rest) changed failed =
+  do
+    text <- readChildAll h fmtShardReadFuel ""
+    code <- childWait h
+    let counts = sentinelCounts text
+    _ <- consolePrint (sentinelBody text)
+    if hasSentinel text then
+      collectShards rest (changed + firstOf counts) (failed + secondOf counts)
+    else
+      do
+        _ <- consoleEprint "error: fmt shard exited ${strFromInt code} without a summary line\n"
+        collectShards rest changed (failed + 1)
+
+-- | 内部：读子进程 stdout 的次数上限——只服务终止性检查（每块输出远小于 4096 × 上限）。
+fmtShardReadFuel : Int
+fmtShardReadFuel = 65536
+
+-- | 内部：读到 `ChildEof`，把全部字节拼起来。
+readChildAll : HasEff ProcessOp r => Int -> Int -> String -> Eff r String
+readChildAll h fuel acc =
+  if fuel <= 0 then
+    pure acc
+  else
+    do
+      chunk <- childRead h fmtShardReadBytes (-1)
+      case chunk of
+        ChildData text => readChildAll h (fuel - 1) (acc ++ text)
+        ChildEof => pure acc
+        ChildTimeout => readChildAll h (fuel - 1) acc
+
+-- | 内部：单次读的上界。
+fmtShardReadBytes : Nat
+fmtShardReadBytes = natFromInt 4096
+
+-- | 内部：哨兵行——子进程把自己的（改写数, 失败数）附在 stdout 末尾，父进程剥掉后累加。
+fmtSentinelLine : Int -> Int -> String
+fmtSentinelLine changed failed = "${fmtSentinelMark}${strFromInt changed}\t${strFromInt failed}\n"
+
+-- | 内部：去掉哨兵行后的正文（`split` / `join` 是逐字节往返，所以拼接结果与原输出一致）。
+sentinelBody : String -> String
+sentinelBody text = join "\n" (filter (\line => not (isSentinelLine line)) (split "\n" text))
+
+-- | 内部：输出里是否有哨兵行（没有 = 子进程没跑完，父进程必须当失败处理而不是当 0 差异）。
+hasSentinel : String -> Bool
+hasSentinel text = natToInt (length (filter isSentinelLine (split "\n" text))) > 0
+
+-- | 内部：哨兵行是否为本行。
+isSentinelLine : String -> Bool
+isSentinelLine line = startsWith fmtSentinelMark line
+
+-- | 内部：哨兵行里的（改写数, 失败数）；没有哨兵行按 0 计。
+sentinelCounts : String -> (Int, Int)
+sentinelCounts text =
+  case filter isSentinelLine (split "\n" text) of
+    [] => (0, 0)
+    line :: _ => parseSentinelCounts (substring 1 (byteLength line) line)
+
+parseSentinelCounts : String -> (Int, Int)
+parseSentinelCounts rest =
+  case split "\t" rest of
+    [] => (0, 0)
+    changedText :: more =>
+      case more of
+        [] => (parseIntOr 0 changedText, 0)
+        failedText :: _ => (parseIntOr 0 changedText, parseIntOr 0 failedText)
+
 -- | 内部：单个文件的处理结果。
 data FmtDone : Type where
   -- | 原文已经是规范形。
@@ -196,18 +445,17 @@ fmtReport check (res :: rest) changed failed =
               _ <- consolePrint "formatted ${path}\n"
               fmtReport check rest (changed + 1) failed
 
--- | 入口：按批「读 → 格式化 → 写」并顺序报告，返回 0 / 1。
+-- | 内部：顺序处理一批文件——「读 → 格式化 → 写」并顺序报告，返回（改写数, 失败数）。
 --
 -- 单个文件出错（读盘 / 格式化 / 写盘）时**报告并继续**：否则第一个坏文件之后的一切都被跳过。
--- 结束时只要出现过错误（或 `check` 下有差异）就返回非 0。
 -- `fuel` 是剩余批数，取调用时的文件数即可；终止性靠它逐批减一，不依赖 `drop` 的测量。
-fmtFiles : HasEff FsOp r, HasEff ConsoleOp r, HasEff EnvOp r, HasEff ProcessOp r => Bool -> Int -> List String -> Int -> Int -> Eff r Int
+fmtFiles : HasEff FsOp r, HasEff ConsoleOp r => Bool -> Int -> List String -> Int -> Int -> Eff r (Int, Int)
 fmtFiles check fuel paths changed failed =
   if fuel <= 0 then
-    fmtFinish check changed failed
+    pure (changed, failed)
   else
     case paths of
-      [] => fmtFinish check changed failed
+      [] => pure (changed, failed)
       _ =>
         do
           results <- raise $ mapM (\path => runFsResult (fmtOne check path)) $ take fmtBatchSize paths
@@ -220,4 +468,8 @@ fmtFinish check changed failed =
   do
     _ <-
       if check && changed > 0 then consolePrint "${changed} file(s) need formatting\n" else pure 0
-    pure (if failed > 0 || check && changed > 0 then 1 else 0)
+    pure (fmtExitCode check changed failed)
+
+-- | 内部：退出码——有失败、或 `--check` 下有差异即非 0。
+fmtExitCode : Bool -> Int -> Int -> Int
+fmtExitCode check changed failed = if failed > 0 || check && changed > 0 then 1 else 0
