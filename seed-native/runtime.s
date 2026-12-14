@@ -2717,13 +2717,17 @@ vuna_static_vuna_gv_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditAltKeys_2:
 vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditRuntimeBinders_lam2_1:
   .quad vuna_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditRuntimeBinders_lam2
   .quad 1
-.globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fsCodesOf_lam19_2
-vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fsCodesOf_lam19_2:
-  .quad vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fsCodesOf_lam19
+.globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fsCodesOf_lam23_2
+vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fsCodesOf_lam23_2:
+  .quad vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fsCodesOf_lam23
   .quad 2
-.globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fsFailCmpInstrs_lam10_1
-vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fsFailCmpInstrs_lam10_1:
-  .quad vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fsFailCmpInstrs_lam10
+.globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fsFailCmpInstrs_lam14_1
+vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fsFailCmpInstrs_lam14_1:
+  .quad vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fsFailCmpInstrs_lam14
+  .quad 1
+.globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tlabClearInstrs_lam8_1
+vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tlabClearInstrs_lam8_1:
+  .quad vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tlabClearInstrs_lam8
   .quad 1
 .globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Select_x46_jumpTargets_lam874_2
 vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Select_x46_jumpTargets_lam874_2:
@@ -3645,13 +3649,13 @@ vuna_static_vuna_gv_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcMarkModeRodataEntry_
 vuna_static_vuna_gv_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcSweepModeRodataEntry_1:
   .quad vuna_gv_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcSweepModeRodataEntry
   .quad 1
-.globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeName_lam44_1
-vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeName_lam44_1:
-  .quad vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeName_lam44
+.globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeName_lam48_1
+vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeName_lam48_1:
+  .quad vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeName_lam48
   .quad 1
-.globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativePrologueOf_lam18_1
-vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativePrologueOf_lam18_1:
-  .quad vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativePrologueOf_lam18
+.globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativePrologueOf_lam22_1
+vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativePrologueOf_lam22_1:
+  .quad vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativePrologueOf_lam22
   .quad 1
 .globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Affine_x46_buildNat_lam532_1
 vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Affine_x46_buildNat_lam532_1:
@@ -8241,17 +8245,17 @@ vuna_static_vuna_gv_Vunac_x46_Core_x46_Canonical_x46_decBinder_2:
 vuna_static_vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_withLabelFileIfEmpty_2:
   .quad vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_withLabelFileIfEmpty
   .quad 2
-.globl vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9556_lam86_2
-vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9556_lam86_2:
-  .quad vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9556_lam86
+.globl vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9572_lam86_2
+vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9572_lam86_2:
+  .quad vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9572_lam86
   .quad 2
-.globl vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9556_lam91_2
-vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9556_lam91_2:
-  .quad vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9556_lam91
+.globl vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9572_lam91_2
+vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9572_lam91_2:
+  .quad vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9572_lam91
   .quad 2
-.globl vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9556_lam92_2
-vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9556_lam92_2:
-  .quad vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9556_lam92
+.globl vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9572_lam92_2
+vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9572_lam92_2:
+  .quad vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9572_lam92
   .quad 2
 .globl vuna_static_rt_gv_intFromFloat_1
 vuna_static_rt_gv_intFromFloat_1:
@@ -8261,9 +8265,9 @@ vuna_static_rt_gv_intFromFloat_1:
 vuna_static_rt_gv_floatFromInt_1:
   .quad rt_gv_floatFromInt
   .quad 1
-.globl vuna_static_vuna_Core_x46_liftA2_x36_s9531_lam85_2
-vuna_static_vuna_Core_x46_liftA2_x36_s9531_lam85_2:
-  .quad vuna_Core_x46_liftA2_x36_s9531_lam85
+.globl vuna_static_vuna_Core_x46_liftA2_x36_s9547_lam85_2
+vuna_static_vuna_Core_x46_liftA2_x36_s9547_lam85_2:
+  .quad vuna_Core_x46_liftA2_x36_s9547_lam85
   .quad 2
 .globl vuna_static_vuna_Core_x46_runMain_lam63_1
 vuna_static_vuna_Core_x46_runMain_lam63_1:
@@ -8273,21 +8277,21 @@ vuna_static_vuna_Core_x46_runMain_lam63_1:
 vuna_static_vuna_Core_x46_runEff_lam59_1:
   .quad vuna_Core_x46_runEff_lam59
   .quad 1
-.globl vuna_static_vuna_Eq_e3b81211eb806eeb_Core_x36_46_x36_List_a_x36_s9560_lam1071_2
-vuna_static_vuna_Eq_e3b81211eb806eeb_Core_x36_46_x36_List_a_x36_s9560_lam1071_2:
-  .quad vuna_Eq_e3b81211eb806eeb_Core_x36_46_x36_List_a_x36_s9560_lam1071
+.globl vuna_static_vuna_Eq_e3b81211eb806eeb_Core_x36_46_x36_List_a_x36_s9576_lam1071_2
+vuna_static_vuna_Eq_e3b81211eb806eeb_Core_x36_46_x36_List_a_x36_s9576_lam1071_2:
+  .quad vuna_Eq_e3b81211eb806eeb_Core_x36_46_x36_List_a_x36_s9576_lam1071
   .quad 2
-.globl vuna_static_vuna_Eq_e3b81211eb806eeb_Core_x36_46_x36_List_a_x36_s9560_lam1082_2
-vuna_static_vuna_Eq_e3b81211eb806eeb_Core_x36_46_x36_List_a_x36_s9560_lam1082_2:
-  .quad vuna_Eq_e3b81211eb806eeb_Core_x36_46_x36_List_a_x36_s9560_lam1082
+.globl vuna_static_vuna_Eq_e3b81211eb806eeb_Core_x36_46_x36_List_a_x36_s9576_lam1082_2
+vuna_static_vuna_Eq_e3b81211eb806eeb_Core_x36_46_x36_List_a_x36_s9576_lam1082_2:
+  .quad vuna_Eq_e3b81211eb806eeb_Core_x36_46_x36_List_a_x36_s9576_lam1082
   .quad 2
-.globl vuna_static_vuna_Eq_e3b81211eb806eeb_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_a_x36_s9559_lam1061_2
-vuna_static_vuna_Eq_e3b81211eb806eeb_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_a_x36_s9559_lam1061_2:
-  .quad vuna_Eq_e3b81211eb806eeb_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_a_x36_s9559_lam1061
+.globl vuna_static_vuna_Eq_e3b81211eb806eeb_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_a_x36_s9575_lam1061_2
+vuna_static_vuna_Eq_e3b81211eb806eeb_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_a_x36_s9575_lam1061_2:
+  .quad vuna_Eq_e3b81211eb806eeb_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_a_x36_s9575_lam1061
   .quad 2
-.globl vuna_static_vuna_Eq_e3b81211eb806eeb_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_a_x36_s9559_lam1070_2
-vuna_static_vuna_Eq_e3b81211eb806eeb_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_a_x36_s9559_lam1070_2:
-  .quad vuna_Eq_e3b81211eb806eeb_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_a_x36_s9559_lam1070
+.globl vuna_static_vuna_Eq_e3b81211eb806eeb_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_a_x36_s9575_lam1070_2
+vuna_static_vuna_Eq_e3b81211eb806eeb_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_a_x36_s9575_lam1070_2:
+  .quad vuna_Eq_e3b81211eb806eeb_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_a_x36_s9575_lam1070
   .quad 2
 .globl vuna_static_vuna_main_lam1021_2
 vuna_static_vuna_main_lam1021_2:
@@ -8731,7 +8735,7 @@ rt_heap_lock:
 .globl rt_main_tcb
 .align 16
 rt_main_tcb:
-  .zero 128
+  .zero 256
 .globl rt_thread_tab
 .align 8
 rt_thread_tab:
@@ -8755,6 +8759,10 @@ rt_thread_event:
 .globl rt_gc_requested
 .align 8
 rt_gc_requested:
+  .zero 8
+.globl rt_alloc_gate
+.align 8
+rt_alloc_gate:
   .zero 8
 .globl rt_gc_epoch
 .align 8
@@ -11683,6 +11691,30 @@ rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeTcbMagic:
 .align 8
 rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeTcbRetiredOff:
   .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeTcbCacheClasses
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeTcbCacheClasses:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeTcbCacheOff
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeTcbCacheOff:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeAllocGateLabel
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeAllocGateLabel:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeTcbCacheMaxBlockBytes
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeTcbCacheMaxBlockBytes:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeTcbSinceOff
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeTcbSinceOff:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeTcbBytes
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeTcbBytes:
+  .zero 8
 .globl rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_scratchPathOff
 .align 8
 rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_scratchPathOff:
@@ -13907,6 +13939,30 @@ rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_printStrFn:
 .align 8
 rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_allocFastSetupInstrs:
   .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tlabClearInstrs
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tlabClearInstrs:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tlabRefillMax
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tlabRefillMax:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tlabRefillCapInstrs
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tlabRefillCapInstrs:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tlabRefillFn
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tlabRefillFn:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_allocAnyFn
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_allocAnyFn:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_allocCachePopInstrs
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_allocCachePopInstrs:
+  .zero 8
 .globl rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_allocFn
 .align 8
 rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_allocFn:
@@ -14386,6 +14442,10 @@ rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_deadStackPopFn:
 .globl rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadWaitDeadFn
 .align 8
 rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadWaitDeadFn:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadCacheFlushFn
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadCacheFlushFn:
   .zero 8
 .globl rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn
 .align 8
@@ -14971,45 +15031,45 @@ rt_caf_Main_x46_describeText:
 .align 8
 rt_caf_main:
   .zero 8
-.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9538
+.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9554
 .align 8
-rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9538:
+rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9554:
   .zero 8
-.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9541
+.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9557
 .align 8
-rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9541:
+rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9557:
   .zero 8
-.globl rt_caf_Eq_e3b81211eb806eeb_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_a_x36_s9559
+.globl rt_caf_Eq_e3b81211eb806eeb_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_a_x36_s9575
 .align 8
-rt_caf_Eq_e3b81211eb806eeb_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_a_x36_s9559:
+rt_caf_Eq_e3b81211eb806eeb_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_a_x36_s9575:
   .zero 8
-.globl rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_List_a_x36_s9560
+.globl rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_List_a_x36_s9576
 .align 8
-rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_List_a_x36_s9560:
+rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_List_a_x36_s9576:
   .zero 8
-.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9561
+.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9577
 .align 8
-rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9561:
+rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9577:
   .zero 8
-.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9562
+.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9578
 .align 8
-rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9562:
+rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9578:
   .zero 8
-.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9583
+.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9599
 .align 8
-rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9583:
+rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9599:
   .zero 8
-.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9584
+.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9600
 .align 8
-rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9584:
+rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9600:
   .zero 8
-.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9585
+.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9601
 .align 8
-rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9585:
+rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9601:
   .zero 8
-.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9586
+.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9602
 .align 8
-rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9586:
+rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9602:
   .zero 8
 .globl rt_caf_end
 .align 8
@@ -15050,6 +15110,39 @@ rt_alloc:
   mov r11, [rip + rt_thread_count]
   test r11, r11
   jz .Lrt_alloc_nolock
+  pop rdi
+  mov rax, [rip + rt_alloc_gate]
+  test rax, rax
+  jnz .Lrt_alloc_mt_miss
+  cmp rdi, 4088
+  ja .Lrt_alloc_mt_miss
+  mov rax, rdi
+  add rax, 23
+  and rax, -16
+  mov rcx, 16
+  xor r8, r8
+  .Lrt_alloc_pop_class:
+  cmp rcx, rax
+  jae .Lrt_alloc_pop_class_done
+  shl rcx, 1
+  add r8, 1
+  jmp .Lrt_alloc_pop_class
+  .Lrt_alloc_pop_class_done:
+  mov r10, qword ptr fs:[0]
+  add r10, 80
+  mov rax, [r10+r8*8]
+  test rax, rax
+  jz .Lrt_alloc_mt_miss
+  mov r9, [rax+8]
+  mov qword ptr [r10+r8*8], r9
+  mov qword ptr [rax], rcx
+  mov r9, qword ptr fs:[152]
+  add r9, rcx
+  mov qword ptr fs:[152], r9
+  add rax, 8
+  ret
+  .Lrt_alloc_mt_miss:
+  push rdi
   call rt_heap_lock_acquire
   mov r11, 1
   jmp .Lrt_alloc_lockflag
@@ -15136,6 +15229,19 @@ rt_alloc:
   .Lrt_alloc_go:
   cmp rcx, 67108864
   ja .Lrt_alloc_huge
+  cmp r8, 8
+  ja .Lrt_alloc_global
+  mov rax, [rip + rt_thread_count]
+  test rax, rax
+  jz .Lrt_alloc_global
+  mov rax, [rip + rt_alloc_gate]
+  test rax, rax
+  jnz .Lrt_alloc_global
+  call rt_tlab_refill
+  test rax, rax
+  jz .Lrt_alloc_bump
+  jmp .Lrt_alloc_ret
+  .Lrt_alloc_global:
   lea rdx, [rip + rt_free_tbl]
   mov rax, r8
   shl rax, 3
@@ -15334,21 +15440,16 @@ rt_alloc:
   call rt_gc_trap_report
 .globl rt_alloc16
 rt_alloc16:
-  mov rax, [rip + rt_heap_ptr]
-  mov rdx, rax
-  add rdx, 16
-  cmp rdx, [rip + rt_arena_end]
-  ja .Lrt_alloc16_slow
-  mov r9, [rip + rt_gc_since]
-  add r9, 16
-  cmp r9, [rip + rt_gc_threshold]
-  ja .Lrt_alloc16_slow
-  mov r9, [rip + rt_alloc_fast_mode]
-  test r9, r9
-  jnz .Lrt_alloc16_mem
   mov rcx, [rip + rt_alloc_sites_ptr]
   test rcx, rcx
   jz .Lrt_alloc_site_skip_alloc16
+  mov rax, [rip + rt_thread_count]
+  test rax, rax
+  jz .Lrt_alloc_site_count_alloc16
+  mov rax, [rip + rt_alloc_gate]
+  test rax, rax
+  jnz .Lrt_alloc_site_skip_alloc16
+  .Lrt_alloc_site_count_alloc16:
   mov rax, [rip + rt_alloc_owner]
   shl rax, 3
   mov rdx, [rcx+rax]
@@ -15366,9 +15467,36 @@ rt_alloc16:
   call rt_obs_mem_tick
   pop rdi
   .Lrt_obs_mem_hook_skip_c16:
+  mov rax, [rip + rt_heap_ptr]
+  mov rdx, rax
+  add rdx, 16
+  cmp rdx, [rip + rt_arena_end]
+  ja .Lrt_alloc16_slow
+  mov r9, [rip + rt_gc_since]
+  add r9, 16
+  cmp r9, [rip + rt_gc_threshold]
+  ja .Lrt_alloc16_slow
+  mov r9, [rip + rt_alloc_fast_mode]
+  test r9, r9
+  jnz .Lrt_alloc16_mem
   mov r9, [rip + rt_thread_count]
   test r9, r9
+  jz .Lrt_alloc16_single
+  mov r9, [rip + rt_alloc_gate]
+  test r9, r9
   jnz .Lrt_alloc16_slow
+  mov rax, qword ptr fs:[80]
+  test rax, rax
+  jz .Lrt_alloc16_slow
+  mov r9, [rax+8]
+  mov qword ptr fs:[80], r9
+  mov qword ptr [rax], 16
+  mov r9, qword ptr fs:[152]
+  add r9, 16
+  mov qword ptr fs:[152], r9
+  add rax, 8
+  ret
+  .Lrt_alloc16_single:
   mov r9, [rip + rt_gc_stress]
   test r9, r9
   jnz .Lrt_alloc16_slow
@@ -15412,21 +15540,16 @@ rt_alloc16:
   jmp rt_alloc
 .globl rt_alloc32
 rt_alloc32:
-  mov rax, [rip + rt_heap_ptr]
-  mov rdx, rax
-  add rdx, 32
-  cmp rdx, [rip + rt_arena_end]
-  ja .Lrt_alloc32_slow
-  mov r9, [rip + rt_gc_since]
-  add r9, 32
-  cmp r9, [rip + rt_gc_threshold]
-  ja .Lrt_alloc32_slow
-  mov r9, [rip + rt_alloc_fast_mode]
-  test r9, r9
-  jnz .Lrt_alloc32_mem
   mov rcx, [rip + rt_alloc_sites_ptr]
   test rcx, rcx
   jz .Lrt_alloc_site_skip_alloc32
+  mov rax, [rip + rt_thread_count]
+  test rax, rax
+  jz .Lrt_alloc_site_count_alloc32
+  mov rax, [rip + rt_alloc_gate]
+  test rax, rax
+  jnz .Lrt_alloc_site_skip_alloc32
+  .Lrt_alloc_site_count_alloc32:
   mov rax, [rip + rt_alloc_owner]
   shl rax, 3
   mov rdx, [rcx+rax]
@@ -15444,9 +15567,36 @@ rt_alloc32:
   call rt_obs_mem_tick
   pop rdi
   .Lrt_obs_mem_hook_skip_c32:
+  mov rax, [rip + rt_heap_ptr]
+  mov rdx, rax
+  add rdx, 32
+  cmp rdx, [rip + rt_arena_end]
+  ja .Lrt_alloc32_slow
+  mov r9, [rip + rt_gc_since]
+  add r9, 32
+  cmp r9, [rip + rt_gc_threshold]
+  ja .Lrt_alloc32_slow
+  mov r9, [rip + rt_alloc_fast_mode]
+  test r9, r9
+  jnz .Lrt_alloc32_mem
   mov r9, [rip + rt_thread_count]
   test r9, r9
+  jz .Lrt_alloc32_single
+  mov r9, [rip + rt_alloc_gate]
+  test r9, r9
   jnz .Lrt_alloc32_slow
+  mov rax, qword ptr fs:[88]
+  test rax, rax
+  jz .Lrt_alloc32_slow
+  mov r9, [rax+8]
+  mov qword ptr fs:[88], r9
+  mov qword ptr [rax], 32
+  mov r9, qword ptr fs:[152]
+  add r9, 32
+  mov qword ptr fs:[152], r9
+  add rax, 8
+  ret
+  .Lrt_alloc32_single:
   mov r9, [rip + rt_gc_stress]
   test r9, r9
   jnz .Lrt_alloc32_slow
@@ -15488,11 +15638,53 @@ rt_alloc32:
   .Lrt_alloc32_slow:
   mov rdi, 24
   jmp rt_alloc
+.globl rt_alloc_any
+rt_alloc_any:
+  mov r9, [rip + rt_thread_count]
+  test r9, r9
+  jz rt_alloc
+  mov r9, [rip + rt_alloc_gate]
+  test r9, r9
+  jnz rt_alloc
+  cmp rdi, 4088
+  ja rt_alloc
+  mov rax, rdi
+  add rax, 23
+  and rax, -16
+  mov rcx, 16
+  xor r8, r8
+  .Lrt_aa_class:
+  cmp rcx, rax
+  jae .Lrt_aa_class_done
+  shl rcx, 1
+  add r8, 1
+  jmp .Lrt_aa_class
+  .Lrt_aa_class_done:
+  mov r10, qword ptr fs:[0]
+  add r10, 80
+  mov rax, [r10+r8*8]
+  test rax, rax
+  jz rt_alloc
+  mov r9, [rax+8]
+  mov qword ptr [r10+r8*8], r9
+  mov qword ptr [rax], rcx
+  mov r9, qword ptr fs:[152]
+  add r9, rcx
+  mov qword ptr fs:[152], r9
+  add rax, 8
+  ret
 .globl rt_alloc_fast
 rt_alloc_fast:
   mov rcx, [rip + rt_alloc_sites_ptr]
   test rcx, rcx
   jz .Lrt_alloc_site_skip_af
+  mov rax, [rip + rt_thread_count]
+  test rax, rax
+  jz .Lrt_alloc_site_count_af
+  mov rax, [rip + rt_alloc_gate]
+  test rax, rax
+  jnz .Lrt_alloc_site_skip_af
+  .Lrt_alloc_site_count_af:
   mov rax, [rip + rt_alloc_owner]
   shl rax, 3
   mov rdx, [rcx+rax]
@@ -15526,7 +15718,26 @@ rt_alloc_fast:
   .Lrt_af_class_done:
   mov r9, [rip + rt_thread_count]
   test r9, r9
+  jz .Lrt_af_single
+  mov r9, [rip + rt_alloc_gate]
+  test r9, r9
   jnz .Lrt_af_slow
+  cmp r8, 8
+  ja .Lrt_af_slow
+  mov r10, qword ptr fs:[0]
+  add r10, 80
+  mov rax, [r10+r8*8]
+  test rax, rax
+  jz .Lrt_af_slow
+  mov r9, [rax+8]
+  mov qword ptr [r10+r8*8], r9
+  mov qword ptr [rax], rcx
+  mov r9, qword ptr fs:[152]
+  add r9, rcx
+  mov qword ptr fs:[152], r9
+  add rax, 8
+  ret
+  .Lrt_af_single:
   mov r9, [rip + rt_gc_stress]
   test r9, r9
   jnz .Lrt_af_slow
@@ -15577,7 +15788,7 @@ rt_alloc_fast:
   jmp rt_alloc
 .globl rt_alloc_leaf
 rt_alloc_leaf:
-  call rt_alloc
+  call rt_alloc_any
   mov r11, [rax-8]
   or r11, 4
   mov qword ptr [rax-8], r11
@@ -15622,7 +15833,7 @@ rt_apply:
   mov rdi, [rbp-24]
   add rdi, 3
   shl rdi, 3
-  call rt_alloc
+  call rt_alloc_any
   mov qword ptr [rbp-48], rax
   lea rcx, [rip + rt_apply_shim]
   mov qword ptr [rax], rcx
@@ -15886,7 +16097,7 @@ rt_array_empty:
   sub rsp, 8
   mov qword ptr [rbp-8], 0
   mov rdi, 8
-  call rt_alloc
+  call rt_alloc_any
   mov qword ptr [rax], 0
   rt_array_empty_end:
   mov rsp, rbp
@@ -15927,7 +16138,7 @@ rt_array_insert_at:
   mov rdi, rcx
   add rdi, 2
   shl rdi, 3
-  call rt_alloc
+  call rt_alloc_any
   mov qword ptr [rbp-48], rax
   mov rcx, [rbp-40]
   add rcx, 1
@@ -15984,7 +16195,7 @@ rt_array_remove_at:
   mov qword ptr [rbp-32], rcx
   mov rdi, rcx
   shl rdi, 3
-  call rt_alloc
+  call rt_alloc_any
   mov qword ptr [rbp-40], rax
   mov rcx, [rbp-32]
   sub rcx, 1
@@ -16032,7 +16243,7 @@ rt_array_set:
   mov rdi, rcx
   add rdi, 1
   shl rdi, 3
-  call rt_alloc
+  call rt_alloc_any
   mov qword ptr [rbp-48], rax
   mov rcx, [rbp-40]
   mov qword ptr [rax], rcx
@@ -17085,7 +17296,7 @@ rt_d_handle_impl:
   mov rcx, [rcx+48]
   mov qword ptr [rbp-64], rcx
   mov rdi, 184
-  call rt_alloc
+  call rt_alloc_any
   mov qword ptr [rbp-56], rax
   mov rcx, [rbp-16]
   mov qword ptr [rax], rcx
@@ -17842,7 +18053,7 @@ rt_fiber_entry:
   test rax, rax
   jnz .Lfe_switch
   mov rdi, 16
-  call rt_alloc
+  call rt_alloc_any
   mov rdx, 10000
   add rdx, r13
   mov qword ptr [rax], rdx
@@ -18267,7 +18478,7 @@ rt_fiber_selftest:
   test rax, rax
   jnz .Lfs_fail_heap
   mov rdi, 48
-  call rt_alloc
+  call rt_alloc_any
   mov qword ptr [rbp-16], rax
   mov rcx, rax
   lea rdx, [rip + rt_d_selftest_ret]
@@ -18437,7 +18648,7 @@ rt_float_abs:
   shr rax, 1
   mov qword ptr [rbp-16], rax
   mov rdi, 8
-  call rt_alloc
+  call rt_alloc_any
   mov rdx, [rbp-16]
   mov qword ptr [rax], rdx
   rt_float_abs_end:
@@ -18637,6 +18848,12 @@ rt_gc_collect:
   jbe .Lgc_no_stw
   mov r10, 1
   mov [rip + rt_gc_requested], r10
+  mov r10, [rip + rt_alloc_gate]
+  test r10, r10
+  jnz .Lgc_gate_ready
+  mov r10, 1
+  mov [rip + rt_alloc_gate], r10
+  .Lgc_gate_ready:
   mov rax, [rip + rt_gc_wait_us]
   test rax, rax
   jz .Lgc_park_nodeadline
@@ -19104,6 +19321,12 @@ rt_gc_collect:
   jz .Lgc_no_wake
   xor r10, r10
   mov [rip + rt_gc_requested], r10
+  mov r10, [rip + rt_alloc_gate]
+  cmp r10, 1
+  jne .Lgc_wake_keepgate
+  xor r10, r10
+  mov [rip + rt_alloc_gate], r10
+  .Lgc_wake_keepgate:
   lock inc qword ptr [rip + rt_gc_epoch]
   lea rdi, [rip + rt_gc_epoch]
   mov rsi, 129
@@ -22641,6 +22864,12 @@ rt_init_gc:
   mov rcx, 1000
   imul rcx
   mov [rip + rt_gc_wait_us], rax
+  mov rcx, [rip + rt_gc_stress]
+  test rcx, rcx
+  jz .Lgc_init_nogate
+  mov rcx, 2
+  mov [rip + rt_alloc_gate], rcx
+  .Lgc_init_nogate:
   ret
 .globl rt_init_mem
 rt_init_mem:
@@ -24073,7 +24302,7 @@ rt_mref_new:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov rdi, 8
-  call rt_alloc
+  call rt_alloc_any
   mov rdx, [rbp-16]
   mov qword ptr [rax], rdx
   rt_mref_new_end:
@@ -28852,6 +29081,119 @@ rt_switch_to_handler:
   mov qword ptr [rax], rsp
   mov qword ptr [rax+24], 1
   jmp rt_restore_handler_loop
+.globl rt_tlab_refill
+rt_tlab_refill:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 24
+  mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-16], rcx
+  mov qword ptr [rbp-24], r8
+  mov r10, qword ptr fs:[0]
+  add r10, 80
+  mov rsi, 256
+  cmp r8, 0
+  je .Lrt_refill_cap
+  mov rsi, 256
+  cmp r8, 1
+  je .Lrt_refill_cap
+  mov rsi, 128
+  cmp r8, 2
+  je .Lrt_refill_cap
+  mov rsi, 64
+  cmp r8, 3
+  je .Lrt_refill_cap
+  mov rsi, 32
+  cmp r8, 4
+  je .Lrt_refill_cap
+  mov rsi, 16
+  cmp r8, 5
+  je .Lrt_refill_cap
+  mov rsi, 8
+  cmp r8, 6
+  je .Lrt_refill_cap
+  mov rsi, 4
+  cmp r8, 7
+  je .Lrt_refill_cap
+  mov rsi, 2
+  .Lrt_refill_cap:
+  lea rdx, [rip + rt_free_tbl]
+  mov rax, r8
+  shl rax, 3
+  add rdx, rax
+  xor r9, r9
+  .Lrt_refill_drain:
+  cmp r9, rsi
+  jae .Lrt_refill_drained
+  mov rax, [rdx]
+  test rax, rax
+  jz .Lrt_refill_drained
+  mov r11, [rax+8]
+  mov qword ptr [rdx], r11
+  mov r11, [r10+r8*8]
+  mov qword ptr [rax+8], r11
+  mov qword ptr [r10+r8*8], rax
+  add r9, 1
+  jmp .Lrt_refill_drain
+  .Lrt_refill_drained:
+  test r9, r9
+  jnz .Lrt_refill_have
+  mov rax, [rip + rt_heap_ptr]
+  mov rdx, [rip + rt_arena_end]
+  sub rdx, rax
+  mov r11, rcx
+  mov rcx, r8
+  add rcx, 4
+  shr rdx, cl
+  mov rcx, r11
+  cmp rdx, rsi
+  jbe .Lrt_refill_cut
+  mov rdx, rsi
+  .Lrt_refill_cut:
+  test rdx, rdx
+  jz .Lrt_refill_none
+  mov r11, rax
+  xor r9, r9
+  .Lrt_refill_carve:
+  mov rsi, rcx
+  or rsi, 2
+  mov qword ptr [r11], rsi
+  mov rsi, [r10+r8*8]
+  mov qword ptr [r11+8], rsi
+  mov qword ptr [r10+r8*8], r11
+  add r11, rcx
+  add r9, 1
+  cmp r9, rdx
+  jb .Lrt_refill_carve
+  mov [rip + rt_heap_ptr], r11
+  mov rax, [rip + rt_cur_seg]
+  mov qword ptr [rax+16], r11
+  .Lrt_refill_have:
+  mov rax, [r10+r8*8]
+  mov rdx, [rax+8]
+  mov qword ptr [r10+r8*8], rdx
+  mov qword ptr [rax], rcx
+  mov r11, qword ptr fs:[152]
+  add r11, rcx
+  mov qword ptr fs:[152], r11
+  mov rdx, r9
+  imul rdx, rcx
+  mov r11, [rip + rt_gc_since]
+  add r11, rdx
+  mov [rip + rt_gc_since], r11
+  add rdx, [rip + rt_gc_total_alloc]
+  mov [rip + rt_gc_total_alloc], rdx
+  jmp .Lrt_refill_ret
+  .Lrt_refill_none:
+  xor rax, rax
+  .Lrt_refill_ret:
+  mov rcx, [rbp-16]
+  mov r8, [rbp-24]
+  jmp rt_tlab_refill_end
+  rt_tlab_refill_end:
+  mov rsp, rbp
+  pop rbp
+  ret
 .globl rt_trap_array_oob
 rt_trap_array_oob:
   mov rdx, rsi
