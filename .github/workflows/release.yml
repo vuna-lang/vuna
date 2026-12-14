@@ -1,10 +1,11 @@
 name: release
 
-# 版本发布：`vuna.toml` 的 `[workspace] version` 变更落到 main 后，
-# 用 `release` profile 跑全量门禁 → 构建 `kind=release` → 走自举链 → 打 tag → 上传产物并发布。
+# 版本转正：`vuna.toml` 的版本变更落到 main 后，把发布 PR 里预构建好的产物**原样转正**
+# ——打 tag `v<version>`、建 GitHub Release。这里不重建任何产物：构建发生在
+# `release-prep.yml`（发布 PR 的分支上），本 workflow 只校验「主分支的树与产物一致」，
+# 因此版本 / 锚点 / tag / Release 四者的内容来自同一次构建。
 #
-# 发布不写仓库状态：通道由 tag 现算（`unstable` = 最新发布，`stable` = 最新正式版），
-# 版本串与摘要口径见 docs/reference/process/release.md。
+# 触发：`vuna.toml` 变更落到 main（发布 PR 合并）/ 手动。
 on:
   push:
     branches: [main]
@@ -21,18 +22,13 @@ permissions:
   pull-requests: read
   issues: read
 
-jobs:
-  verify:
-    uses: ./.github/workflows/_verify.yml
-    secrets: inherit
-    with:
-      profile: release
-      push: true
+env:
+  STAGING_RELEASE: bootstrap
 
+jobs:
   publish:
-    needs: verify
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -42,137 +38,95 @@ jobs:
           push: true
           cache-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
 
-      - name: 读版本
+      - name: 读版本并校验锚点
         id: v
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(nix run .#vuna-release -- version)
+          lock=$(sed -n 's/^version = "\(.*\)"/\1/p' bootstrap.lock)
+          if [ "$lock" != "$version" ]; then
+            echo "bootstrap.lock 指向 $lock，与 workspace 版本 $version 不一致（发布 PR 未完成？）" >&2
+            exit 1
+          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           case "$version" in
             *-*) echo "prerelease=true" >> "$GITHUB_OUTPUT" ;;
             *) echo "prerelease=false" >> "$GITHUB_OUTPUT" ;;
           esac
-          # 幂等：只有「Release 已存在」才跳过；tag 建好了但发布没完成时重跑补发布。
+          # 幂等：只有「Release 已存在」才跳过；tag 建好但发布没完成时重跑补发布。
           if gh release view "v$version" >/dev/null 2>&1; then
-            echo "tagged=true" >> "$GITHUB_OUTPUT"
+            echo "published=true" >> "$GITHUB_OUTPUT"
           else
-            echo "tagged=false" >> "$GITHUB_OUTPUT"
+            echo "published=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: 发布门禁
-        if: steps.v.outputs.tagged == 'false'
-        run: |
-          version='${{ steps.v.outputs.version }}'
-          # 本版还没发布（`读版本` 已确认 Release 不存在）。失败重跑可能留下同名的 tag——
-          # 那是未完成的发布，不参与「已发布版本」序列。
-          set --
-          for tag in $(git tag -l 'v[0-9]*'); do
-            [ "$tag" = "v$version" ] && continue
-            set -- "$@" --tag "$tag"
-          done
-          nix run .#vuna-release -- check --release "$version" "$@"
-
-      - name: 读构建版本
-        id: build
-        if: steps.v.outputs.tagged == 'false'
+      - name: 校验主分支的树与预构建产物一致
+        if: steps.v.outputs.published == 'false'
         env:
           VUNA_BUILD_KIND: release
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.v.outputs.version }}
         run: |
-          version='${{ steps.v.outputs.version }}'
           out=$(nix build --impure --no-link --print-out-paths .#vuna-build-version | tail -n 1)
-          got=$(cat "$out")
-          case "$got" in
-            "$version"+h*) ;;
-            *) echo "build-version 与 workspace 版本不一致：$got" >&2; exit 1 ;;
-          esac
-          echo "buildVersion=$got" >> "$GITHUB_OUTPUT"
-
-      # 自举链产出这一版的信任锚点：stage 3 编译器 + 它的 .s 审计文件集。
-      # stage 0 是 `bootstrap.lock` 指向的上一版发布产物（`VUNA_BOOTSTRAP`，由
-      # `.#check-compiler` shell 注入），链路与校验见 `scripts/release/bootstrap.sh`。
-      - name: 自举链（stage0 → stage3）
-        if: steps.v.outputs.tagged == 'false'
-        env:
-          BOOTSTRAP_VERSION: ${{ steps.build.outputs.buildVersion }}
-          BOOTSTRAP_OUT: bootstrap
-        run: |
-          nix develop .#check-compiler -c env \
-            VUNA_BUILD_KIND=release \
-            VUNA_BUILD_VERSION="$BOOTSTRAP_VERSION" \
-            sh scripts/release/bootstrap.sh "$BOOTSTRAP_OUT"
-
-      - name: 打包自举产物
-        if: steps.v.outputs.tagged == 'false'
-        env:
-          BUILD_VERSION: ${{ steps.build.outputs.buildVersion }}
-        run: |
-          version='${{ steps.v.outputs.version }}'
-          test -x bootstrap/compiler/bin/vunac
-          test -n "$(find bootstrap/audit/s -type f -name '*.s' -print -quit)"
-          jq -e . bootstrap/compiler/meta.json >/dev/null
-          printf '%s\n' "$BUILD_VERSION" > bootstrap/compiler/build-version
-          tar --zstd -cf "vunac-$version-x86_64-linux.tar.zst" -C bootstrap/compiler .
-          tar --zstd -cf "vunac-$version-x86_64-linux.s.tar.zst" -C bootstrap/audit s
-          cp bootstrap/compiler/meta.json "vunac-$version-x86_64-linux.meta.json"
-
-      # 产品 bundle 用**这一版自己的** stage3 作为锚点重建：bundle 里的编译器、插件与库包
-      # store 同源，且不再比 tag 晚一版。`VUNA_BOOTSTRAP_LOCAL` 只在这里用（`nix --impure`）。
-      - name: 构建 bundle（用本版 stage3 作锚点）
-        if: steps.v.outputs.tagged == 'false'
-        env:
-          VUNA_BUILD_KIND: release
-          VUNA_BOOTSTRAP_LOCAL: ${{ github.workspace }}/vunac-${{ steps.v.outputs.version }}-x86_64-linux.tar.zst
-          BUILD_VERSION: ${{ steps.build.outputs.buildVersion }}
-        run: |
-          version='${{ steps.v.outputs.version }}'
-          nix build --impure --max-jobs 4 --cores 1 .#vuna --out-link result
-          got=$(cat result/build-version)
-          if [ "$got" != "$BUILD_VERSION" ]; then
-            echo "bundle 的 build-version 与自举链不一致：$got != $BUILD_VERSION" >&2
+          tree=$(cat "$out")
+          meta=$(gh release download "$STAGING_RELEASE" -p "vunac-$VERSION-x86_64-linux.meta.json" -O -)
+          built=$(printf '%s' "$meta" | jq -r .buildVersion)
+          if [ "$tree" != "$built" ]; then
+            echo "主分支源码（$tree）与发布 PR 构建的产物（$built）不一致：" >&2
+            echo "构建期间 main 前进了。重跑 release-prep 后再合并（或重新发布这一版）。" >&2
             exit 1
           fi
-          tar --zstd -cf "vuna-$version-x86_64-linux.tar.zst" -C result .
 
-      - name: 校验和
-        if: steps.v.outputs.tagged == 'false'
+      - name: 取回预构建产物
+        if: steps.v.outputs.published == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.v.outputs.version }}
         run: |
-          version='${{ steps.v.outputs.version }}'
-          sha256sum \
-            "vuna-$version-x86_64-linux.tar.zst" \
-            "vunac-$version-x86_64-linux.tar.zst" \
-            "vunac-$version-x86_64-linux.s.tar.zst" > SHA256SUMS
-          cat SHA256SUMS
+          mkdir -p out
+          gh release download "$STAGING_RELEASE" -D out \
+            -p "vuna-$VERSION-x86_64-linux.tar.zst" \
+            -p "vunac-$VERSION-x86_64-linux.tar.zst" \
+            -p "vunac-$VERSION-x86_64-linux.s.tar.zst" \
+            -p "vunac-$VERSION-x86_64-linux.meta.json" \
+            -p "SHA256SUMS-$VERSION"
+          (cd out && sha256sum -c "SHA256SUMS-$VERSION")
+          # Release 里的资产名沿用 `SHA256SUMS`。
+          cp "out/SHA256SUMS-$VERSION" out/SHA256SUMS
 
       - name: 发布说明
-        if: steps.v.outputs.tagged == 'false'
+        if: steps.v.outputs.published == 'false'
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
         run: |
-          version='${{ steps.v.outputs.version }}'
           if [ '${{ steps.v.outputs.prerelease }}' = "false" ]; then
-            awk -v v="$version" 'index($0, "## [" v "]") == 1 { f = 1; next } f && /^## \[/ { exit } f' \
+            awk -v v="$VERSION" 'index($0, "## [" v "]") == 1 { f = 1; next } f && /^## \[/ { exit } f' \
               CHANGELOG.md > notes.md
             test -s notes.md
           else
             prev=$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null || true)
-            # 首个发布没有上一个 tag：截断到最近 100 条，GitHub 的发布说明上限 125 KB。
+            # 首个发布没有上一个 tag：截断到最近 100 条（GitHub 说明上限 125 KB）。
             if [ -n "$prev" ]; then
               git log --no-merges --pretty='- %s' -n 100 "$prev"..HEAD > notes.md
             else
               git log --no-merges --pretty='- %s' -n 100 > notes.md
             fi
           fi
-          # 自举产物身份写进发布说明，便于下游按版本核对。
+          # 自举锚点身份：版本、stage 摘要与固定点结论。
           {
             echo
-            echo '```text'
-            cat bootstrap/compiler/stage-hashes.txt
+            echo '```json'
+            cat "out/vunac-$VERSION-x86_64-linux.meta.json"
             echo '```'
           } >> notes.md
 
       - name: 打 tag
-        if: steps.v.outputs.tagged == 'false'
+        if: steps.v.outputs.published == 'false'
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
         run: |
-          tag="v${{ steps.v.outputs.version }}"
+          tag="v$VERSION"
           if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
             echo "$tag 已存在（发布未完成的重跑），跳过建 tag"
             exit 0
@@ -180,26 +134,26 @@ jobs:
           # checkout 不配置提交身份，annotated tag 需要它。
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "$tag" -m "vuna ${{ steps.v.outputs.version }}"
+          git tag -a "$tag" -m "vuna $VERSION"
           git push origin "$tag"
 
       - name: 发布
-        if: steps.v.outputs.tagged == 'false'
+        if: steps.v.outputs.published == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.v.outputs.version }}
         run: |
-          version='${{ steps.v.outputs.version }}'
           assets=(
-            "vuna-$version-x86_64-linux.tar.zst"
-            "vunac-$version-x86_64-linux.tar.zst"
-            "vunac-$version-x86_64-linux.s.tar.zst"
-            "vunac-$version-x86_64-linux.meta.json"
-            "SHA256SUMS"
+            "out/vuna-$VERSION-x86_64-linux.tar.zst"
+            "out/vunac-$VERSION-x86_64-linux.tar.zst"
+            "out/vunac-$VERSION-x86_64-linux.s.tar.zst"
+            "out/vunac-$VERSION-x86_64-linux.meta.json"
+            "out/SHA256SUMS"
           )
           if [ '${{ steps.v.outputs.prerelease }}' = "true" ]; then
-            gh release create "v$version" "${assets[@]}" \
-              --title "vuna $version" --notes-file notes.md --prerelease
+            gh release create "v$VERSION" "${assets[@]}" \
+              --title "vuna $VERSION" --notes-file notes.md --prerelease
           else
-            gh release create "v$version" "${assets[@]}" \
-              --title "vuna $version" --notes-file notes.md --latest
+            gh release create "v$VERSION" "${assets[@]}" \
+              --title "vuna $VERSION" --notes-file notes.md --latest
           fi

@@ -28,7 +28,8 @@ scripts/github/pr.sh open --body-file <file> [--issue N | --no-issue]
 - 验证按改动面选，矩阵见 [`docs/architecture.md`](docs/architecture.md) 的「改一处 → 跑什么」
   与 [`.agents/rules/verification.md`](.agents/rules/verification.md)。
 - 文档改动按 [`docs/OWNERS.md`](docs/OWNERS.md) 的触发表复核，并勾选 PR 模板的「文档」一节。
-- 改自举锚点用 `scripts/release/pin-bootstrap.sh`，独立成 `chore(bootstrap): ...`；命令与冲突
+- 发布 PR 由 `scripts/release/please.sh` 开，`vuna.toml` 与 `bootstrap.lock` 由 PR 的 CI 写成
+  同一个提交；特性 PR 不动锚点。命令与冲突
   处理见 [workflow.md §7](docs/reference/process/workflow.md)。
 
 ## 本地环境

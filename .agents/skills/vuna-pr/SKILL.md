@@ -96,13 +96,15 @@ scripts/github/pr.sh wait <n>
 - `Closes #N` 只放在真正关闭 issue 的 PR；其余用 `Refs #N` / `no-issue`。
 - 不要给 PR 建 stack。排班与交接见技能 `vuna-phase`。
 
-## 7. 自举锚点 PR
+## 7. 发布 PR（版本 + 锚点）
 
-- 锚点是 `bootstrap.lock` 指向的**已发布**产物：只能 `scripts/release/pin-bootstrap.sh [VERSION]`
-  生成（读该版本 Release 的 `SHA256SUMS`），独立成 `chore(bootstrap): ...` 提交，PR 加
-  `bootstrap`。
-- 特性 PR 不动锚点；要用新语法 / 新 API 时等含它的版本发布、锚点前进后再改。
-- 命令与边界见 [`bootstrap.md`](../../../docs/reference/compiler/bootstrap.md)。
+- 发布 PR 用 `scripts/release/please.sh <version>`：只开一个占位 PR；PR 的 `release-prep`
+  构建这一版的全部产物、上传 `bootstrap` 产物库，并把 `vuna.toml` 与 `bootstrap.lock` 写成
+  同一个版本（amend 进同一个提交），然后补跑全量 verify。
+- 合并后 `release.yml` 只打 tag 并转正同一批字节，不重建。
+- 特性 PR 不动 `bootstrap.lock`；要用新语法 / 新 API 时等含它的版本发布后再改。
+- 发布流程之外要修锚点用 `scripts/release/pin-bootstrap.sh [VERSION]`（读该版本 Release 的
+  `SHA256SUMS`）。命令与边界见 [`bootstrap.md`](../../../docs/reference/compiler/bootstrap.md)。
 
 ## 8. break-glass
 
