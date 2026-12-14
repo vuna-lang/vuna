@@ -46,7 +46,7 @@ emptyScope path = Scope [] [] path
 --
 -- 解析或包上下文加载失败时给空模块池（不报错）：名字解析退化为当前模块 + 原语，而不是
 -- 回落到全 workspace 的同名候选。
-export scopeForDoc : Member nFs FsOp r, Member nEnv EnvOp r => FixityEnv -> String -> String -> Eff r (FixityEnv, Scope)
+export scopeForDoc : HasEff FsOp r, HasEff EnvOp r => FixityEnv -> String -> String -> Eff r (FixityEnv, Scope)
 scopeForDoc env uri text =
   let
     path = decodeUri uri

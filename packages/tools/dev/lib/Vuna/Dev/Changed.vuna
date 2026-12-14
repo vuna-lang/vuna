@@ -18,18 +18,18 @@ import Base.Effect.Process as EffProcess
 import Base.Effect.CoreApi as EffTypes
 
 -- | `vuna-dev changed [--base REV] [--json]`。
-export changedArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> Eff r Int
+export changedArgs : HasEff FsOp r, HasEff ConsoleOp r, HasEff EnvOp r, HasEff ProcessOp r => List String -> Eff r Int
 changedArgs = go "origin/main" False
 
 -- | 内部：解析 `--base` / `--json`。
-go : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> Bool -> List String -> Eff r Int
+go : HasEff FsOp r, HasEff ConsoleOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> Bool -> List String -> Eff r Int
 go base json ("--base" :: rev :: more) = go rev json more
 go base json ("--json" :: more) = go base True more
 go base json [] = runChanged base json
 go _ _ _ = toolError "usage: vuna-dev changed [--base REV] [--json]"
 
 -- | 内部：主流程。
-runChanged : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> Bool -> Eff r Int
+runChanged : HasEff FsOp r, HasEff ConsoleOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> Bool -> Eff r Int
 runChanged base useJson =
   do
     root <- repoRoot
@@ -43,7 +43,7 @@ runChanged base useJson =
           pure 0
 
 -- | 内部：仓库根：`VUNA_REPO_ROOT` 优先，否则 cwd。
-repoRoot : Member nEnv EnvOp r => Eff r String
+repoRoot : HasEff EnvOp r => Eff r String
 repoRoot =
   do
     env <- envGetEnv "VUNA_REPO_ROOT"

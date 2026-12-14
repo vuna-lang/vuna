@@ -24,11 +24,11 @@ import Base.Class.Monad
 import Test.Host
 
 -- | 真实宿主解释器：行里需要有 console / fs / process / env / clock 的命名实例。
-export runHostReal : Member nConsole ConsoleOp r, Member nFs FsOp r, Member nProcess ProcessOp r, Member nEnv EnvOp r, Member nClock ClockOp r => (i : Type) -> TestHostOp i -> Eff r i
+export runHostReal : HasEff ConsoleOp r, HasEff FsOp r, HasEff ProcessOp r, HasEff EnvOp r, HasEff ClockOp r => (i : Type) -> TestHostOp i -> Eff r i
 runHostReal i op = hostRealOp i op (\v => pure v)
 
 -- | 内部：真实解释器的 op 解释；answer 由调用方给定（`runHostReal` 用恒等）。
-hostRealOp : Member nConsole ConsoleOp r, Member nFs FsOp r, Member nProcess ProcessOp r, Member nEnv EnvOp r, Member nClock ClockOp r => {a : Type} -> (i : Type) -> (o : TestHostOp i) -> (resIdx i o -> Eff r a) -> Eff r a
+hostRealOp : HasEff ConsoleOp r, HasEff FsOp r, HasEff ProcessOp r, HasEff EnvOp r, HasEff ClockOp r => {a : Type} -> (i : Type) -> (o : TestHostOp i) -> (resIdx i o -> Eff r a) -> Eff r a
 hostRealOp i op k =
   case op of
     HostPrint s =>
@@ -87,7 +87,7 @@ hostRealOp i op k =
         k args
 
 -- | 内部：跑子进程并捕获输出；124/137 记为超时。
-runCaptured : Member nFs FsOp r, Member nProcess ProcessOp r => ProcRequest -> Eff r ProcResult
+runCaptured : HasEff FsOp r, HasEff ProcessOp r => ProcRequest -> Eff r ProcResult
 runCaptured req =
   let
     outPath = "${req.procOutDir}/stdout"
@@ -121,7 +121,7 @@ setStdin path (sh :: helper :: secs :: out :: err :: _rest :: argv) =
 setStdin path argv = argv
 
 -- | 内部：读文件；不存在给空串。
-readMaybeFile : Member nFs FsOp r => String -> Eff r String
+readMaybeFile : HasEff FsOp r => String -> Eff r String
 readMaybeFile path =
   do
     exists <- fsFileExists path

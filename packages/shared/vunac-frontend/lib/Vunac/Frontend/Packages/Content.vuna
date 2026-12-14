@@ -39,7 +39,7 @@ verifyHash expected actual = normalizeHash expected == normalizeHash actual
 -- | 包内全部文件（相对路径 + 字节），按路径升序。`.gitignore` 命中的文件与目录不参与
 -- 包内容（生成物不改变内容摘要与语义身份）。
 -- 遍历燃料耗尽时报 `icFuel`：部分文件集合会让内容摘要判「一致」，不能静默截断。
-export packageFilesEff : Member nFs FsOp r => String -> Eff r (Check (List PackageFile))
+export packageFilesEff : HasEff FsOp r => String -> Eff r (Check (List PackageFile))
 packageFilesEff root =
   do
     ignoreCtx0 <- ignoreContextEff root
@@ -66,7 +66,7 @@ packageFilesEff root =
 pkgSourceDepth : Int
 pkgSourceDepth = 4096
 
-readManifestFile : Member nFs FsOp r => String -> Eff r (List PackageFile)
+readManifestFile : HasEff FsOp r => String -> Eff r (List PackageFile)
 readManifestFile root =
   do
     exists <- fsFileExists "${root}/vuna.toml"
@@ -77,7 +77,7 @@ readManifestFile root =
     else
       pure []
 
-collectDirFiles : Member nFs FsOp r => IgnoreContext -> Int -> String -> String -> Eff r (Check (List PackageFile))
+collectDirFiles : HasEff FsOp r => IgnoreContext -> Int -> String -> String -> Eff r (Check (List PackageFile))
 collectDirFiles ctx fuel root rel =
   if fuel <= 0 then
     pure (icFuel "package file collection")
@@ -95,7 +95,7 @@ collectDirFiles ctx fuel root rel =
       else
         pure (OkC [])
 
-collectNames : Member nFs FsOp r => IgnoreContext -> Int -> String -> String -> List String -> Eff r (Check (List PackageFile))
+collectNames : HasEff FsOp r => IgnoreContext -> Int -> String -> String -> List String -> Eff r (Check (List PackageFile))
 collectNames ctx fuel root rel [] = pure (OkC [])
 collectNames ctx fuel root rel (name :: rest) =
   if fuel <= 0 then
@@ -112,7 +112,7 @@ collectNames ctx fuel root rel (name :: rest) =
               ErrC e => pure (ErrC e)
               OkC there => pure $ OkC $ append here there
 
-walkName : Member nFs FsOp r => IgnoreContext -> Int -> String -> String -> String -> Eff r (Check (List PackageFile))
+walkName : HasEff FsOp r => IgnoreContext -> Int -> String -> String -> String -> Eff r (Check (List PackageFile))
 walkName ctx fuel root rel name =
   if fuel <= 0 then
     pure (icFuel "package file collection")
@@ -148,7 +148,7 @@ sortByPath : List PackageFile -> List PackageFile
 sortByPath files = sortBy filePathLe files
 
 -- | 由 manifest + 文件集合构造 `PackageSource`（依赖声明只取别名与摘要）。
-export packageSourceEff : Member nFs FsOp r => String -> Manifest -> Eff r (Check PackageSource)
+export packageSourceEff : HasEff FsOp r => String -> Manifest -> Eff r (Check PackageSource)
 packageSourceEff root manifest =
   do
     filesR <- packageFilesEff root

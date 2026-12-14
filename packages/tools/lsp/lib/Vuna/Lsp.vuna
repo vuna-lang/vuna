@@ -273,7 +273,7 @@ logTo line (LspState docs s pull idx tried hint logs dc dsess gs canc fe) =
   LspState docs s pull idx tried hint (line :: logs) dc dsess gs canc fe
 
 -- | 内部：退出时一次写出内存累积的日志（[Vuna.Lsp.Protocol] 的 `flushLogLines`）。
-flushLogs : Member nConsole ConsoleOp r => LspState -> Eff r Int
+flushLogs : HasEff ConsoleOp r => LspState -> Eff r Int
 flushLogs st = flushLogLines st.stateLogs
 
 -- | 内部：显式根线索（`explicit|` 前缀）→ 真正的 URI。
@@ -283,7 +283,7 @@ explicitRootOf (Just hint) =
   if startsWith "explicit|" hint then Just (strSubstring 9 (strLength hint - 9) hint) else Nothing
 
 -- | 内部：首次需要索引时构建；失败一次后不再重试（避免每个请求都全量扫描磁盘）。
-ensureIndex : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> LspState -> Eff r (LspState, Maybe Index)
+ensureIndex : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> LspState -> Eff r (LspState, Maybe Index)
 ensureIndex uri st =
   let
     rootUri = fromMaybe uri st.stateRootHint
@@ -318,7 +318,7 @@ textForUri uri st =
     Just d => d.docText
 
 -- | 内部：按当前文档推进名字解析缓存（FixityEnv 的模块图池），返回 (新状态, 作用域)。
-docScope : Member nFs FsOp r, Member nEnv EnvOp r => LspState -> String -> String -> Eff r (LspState, Scope)
+docScope : HasEff FsOp r, HasEff EnvOp r => LspState -> String -> String -> Eff r (LspState, Scope)
 docScope st uri text =
   do
     scoped <- scopeForDoc st.stateFixityEnv uri text
@@ -403,7 +403,7 @@ clientSupportsPull msg =
     _ => False
 
 -- | didOpen：登记文档并推诊断（同 uri + 内容命中缓存则不重跑精化）；pull 客户端只登记。
-handleDidOpen : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)
+handleDidOpen : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)
 handleDidOpen msg state =
   let
     params = paramsOf msg
@@ -419,7 +419,7 @@ handleDidOpen msg state =
       pure (False, setRootHintIfEmpty uri (setDocs docs (firstOf pair)), [secondOf pair])
 
 -- | didChange（Full 同步）：覆盖全文并重推诊断；pull 客户端只更新文档表。
-handleDidChange : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)
+handleDidChange : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)
 handleDidChange msg state =
   let
     params = paramsOf msg
@@ -442,7 +442,7 @@ handleDidChange msg state =
       pure (False, setDocs docs (firstOf pair), [secondOf pair])
 
 -- | 内部：按 (uri, 内容哈希) 取诊断帧；未命中才跑完整精化并写缓存。
-diagnoseCached : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> Int -> String -> LspState -> Eff r (LspState, Json)
+diagnoseCached : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> Int -> String -> LspState -> Eff r (LspState, Json)
 diagnoseCached uri version text state =
   let
     key = contentKeyOf uri text
@@ -474,7 +474,7 @@ handleDidClose msg state =
     (False, setDocs docs state, [publishDiagnosticsEmpty uri 0])
 
 -- | pull diagnostics（LSP 3.17）：与 push 同一条诊断链，返回完整报告，不额外发布通知。
-handlePullDiagnostics : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)
+handlePullDiagnostics : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)
 handlePullDiagnostics msg state =
   let
     params = paramsOf msg
@@ -497,7 +497,7 @@ handlePullDiagnostics msg state =
 
 -- | 内部：按 (uri, 内容) 记忆化的洞目标；`allowFull` 为真时只复用依赖完整的结果，
 -- 否则重算。
-goalsCached : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Bool -> Bool -> LspState -> String -> String -> Eff r (LspState, List DtGoalInfo)
+goalsCached : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => Bool -> Bool -> LspState -> String -> String -> Eff r (LspState, List DtGoalInfo)
 goalsCached allowFull allowBuild state uri text =
   let
     key = contentKeyOf uri text
@@ -511,7 +511,7 @@ goalsCached allowFull allowBuild state uri text =
     Nothing => goalsCompute allowFull allowBuild state uri text key entry
 
 -- | 内部：跑一次洞精化并写回缓存（保留已有的 suggestion / token 项）。
-goalsCompute : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Bool -> Bool -> LspState -> String -> String -> Int -> DocCache -> Eff r (LspState, List DtGoalInfo)
+goalsCompute : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => Bool -> Bool -> LspState -> String -> String -> Int -> DocCache -> Eff r (LspState, List DtGoalInfo)
 goalsCompute allowFull allowBuild state uri text key entry =
   do
     pair <- goalsForDoc allowFull allowBuild state.stateDiagSession uri text
@@ -523,7 +523,7 @@ goalsCompute allowFull allowBuild state uri text key entry =
 
 -- | 内部：诊断 suggestion（codeAction 的 quickfix 来源）按 (uri, 内容) 记忆化；同内容只跑
 -- 一次诊断。
-suggestionsCached : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => LspState -> String -> String -> Eff r (LspState, List ((Int, Int), List Json))
+suggestionsCached : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => LspState -> String -> String -> Eff r (LspState, List ((Int, Int), List Json))
 suggestionsCached state uri text =
   let
     key = contentKeyOf uri text
@@ -538,7 +538,7 @@ suggestionsCached state uri text =
         in pure (state1, secondOf pair)
 
 -- | 内部：局部 binder 推断类型按 (uri, 内容) 记忆化；只在语法类型为空时触发一次容错精化。
-localsCached : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => LspState -> String -> String -> Eff r (LspState, List DtLocalBindInfo)
+localsCached : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => LspState -> String -> String -> Eff r (LspState, List DtLocalBindInfo)
 localsCached state uri text =
   let
     key = contentKeyOf uri text
@@ -555,7 +555,7 @@ localsCached state uri text =
             in pure (state1, info.dtElabLocals)
 
 -- | hover：洞目标（包上下文）→ 模块引用 / 局部绑定（parse 级）→ Index 符号的签名与注释。
-handleHover : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)
+handleHover : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)
 handleHover msg state =
   let
     params = paramsOf msg
@@ -582,7 +582,7 @@ handleHover msg state =
           handleHoverFallback msg (firstOf holePair) uri line col text
 
 -- | 内部：hover 的第二段，模块引用 / 局部绑定（parse 级），未命中再看 Index 符号。
-handleHoverFallback : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Json -> LspState -> String -> Int -> Int -> String -> Eff r (Bool, LspState, List Json)
+handleHoverFallback : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => Json -> LspState -> String -> Int -> Int -> String -> Eff r (Bool, LspState, List Json)
 handleHoverFallback msg state uri line col text =
   do
     locals <-
@@ -606,7 +606,7 @@ handleHoverFallback msg state uri line col text =
 
 -- | formatting：`formatSourceWith` 成功且内容有变化 ⇒ 全文 `TextEdit`，否则空数组；
 -- 格式化不需要 fixity 闭包（中缀按源码顺序打印），失败时返回空 edits。
-handleFormatting : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)
+handleFormatting : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)
 handleFormatting msg state =
   let
     params = paramsOf msg
@@ -636,7 +636,7 @@ onlyKindsOf params =
 
 -- | codeAction：当前缓冲 → lint quick fix / fix all command / 洞 case split（纯查询）。洞目标与
 -- 诊断 suggestion 都按 (uri, 内容) 缓存，客户端光标移动时反复请求也只有第一次付出计算成本。
-handleCodeAction : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)
+handleCodeAction : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)
 handleCodeAction msg state =
   let
     params = paramsOf msg
@@ -687,7 +687,7 @@ firstCommandArg (arg :: rest) = fromMaybe "" (jsonAsStr arg)
 -- | `workspace/executeCommand`：`vuna.fixAllLint`（arguments = [文档 uri]）重算整文档修正并经
 -- `workspace/applyEdit` 推给客户端（executeCommand 的结果不会被自动应用）；未知 command
 -- → -32602。
-handleExecuteCommand : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)
+handleExecuteCommand : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)
 handleExecuteCommand msg state =
   let
     params = paramsOf msg
@@ -705,7 +705,7 @@ handleExecuteCommand msg state =
     pure (False, state, [responseErr (idOf msg) errInvalidParams "unknown command: ${command}"])
 
 -- | documentSymbol：当前缓冲的 AST 声明树（不要求文件已在磁盘上）。
-handleDocumentSymbol : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)
+handleDocumentSymbol : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)
 handleDocumentSymbol msg state =
   let
     params = paramsOf msg
@@ -758,7 +758,7 @@ handleFoldingRange msg state =
   in pure (False, state, [responseOk (idOf msg) (JArr (foldingRangesJson text))])
 
 -- | definition：模块引用 / 局部绑定（parse 级）→ 可见符号 → 同文件缓冲兜底。
-handleDefinition : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)
+handleDefinition : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)
 handleDefinition msg state =
   let
     params = paramsOf msg
@@ -774,7 +774,7 @@ handleDefinition msg state =
     handleDefinitionFallback msg state uri line col text
 
 -- | 内部：definition 的常规路径：模块引用 / 局部绑定（parse 级）→ 可见符号 → 同文件缓冲兜底。
-handleDefinitionFallback : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Json -> LspState -> String -> Int -> Int -> String -> Eff r (Bool, LspState, List Json)
+handleDefinitionFallback : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => Json -> LspState -> String -> Int -> Int -> String -> Eff r (Bool, LspState, List Json)
 handleDefinitionFallback msg state uri line col text =
   do
     bindLoc <- bindingDefinitionAt (bufferTexts state) uri line col text
@@ -791,7 +791,7 @@ handleDefinitionFallback msg state uri line col text =
             pure (False, firstOf scoped, [responseOk (idOf msg) (definitionResult uri line col text midx (secondOf scoped))])
 
 -- | references：定义位置 + Index 记录的出现位置。
-handleReferences : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)
+handleReferences : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)
 handleReferences msg state =
   let
     params = paramsOf msg
@@ -809,7 +809,7 @@ handleReferences msg state =
       pure (False, firstOf scoped, [responseOk (idOf msg) (JArr $ referencesResult uri line col text midx $ secondOf scoped)])
 
 -- | prepareRename：光标 token 的范围 + 占位名（无法改名 → null）。
-handlePrepareRename : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)
+handlePrepareRename : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)
 handlePrepareRename msg state =
   let
     params = paramsOf msg
@@ -828,7 +828,7 @@ handlePrepareRename msg state =
       pure (False, firstOf scoped, [responseOk (idOf msg) json])
 
 -- | rename：局部绑定只改当前文档；顶层符号额外改目标模块与 import 它的模块。
-handleRename : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)
+handleRename : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)
 handleRename msg state =
   let
     params = paramsOf msg
@@ -848,7 +848,7 @@ handleRename msg state =
       pure (False, firstOf scoped, [responseOk (idOf msg) json])
 
 -- | completion：关键字 + 当前缓冲顶层名 + Index 符号；`.` 后按模块过滤。
-handleCompletion : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)
+handleCompletion : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)
 handleCompletion msg state =
   let
     params = paramsOf msg
@@ -864,7 +864,7 @@ handleCompletion msg state =
     in pure (False, state1, [responseOk (idOf msg) (JArr (completionItems (bufferTexts state) text line col midx))])
 
 -- | workspace/symbol：Index 过滤（空 query = 全部，上限 200）。
-handleWorkspaceSymbol : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)
+handleWorkspaceSymbol : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)
 handleWorkspaceSymbol msg state =
   let
     params = paramsOf msg
@@ -881,7 +881,7 @@ handleWorkspaceSymbol msg state =
 --
 -- 取消：主循环串行且读 stdin 是阻塞的，运行中的计算无法打断，能做的是「不再开始」——
 -- `$/cancelRequest` 先记账，派发前发现该 id 已取消就直接回 RequestCancelled。
-handleFrame : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)
+handleFrame : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)
 handleFrame msg state =
   case jsonGet "method" msg of
     Nothing => pure (False, state, []) -- 客户端对我们请求的响应：忽略
@@ -916,7 +916,7 @@ handleCancel msg state =
   in pure (False, state1, [])
 
 -- | method 名 → handler；未知 method 回 `MethodNotFound`（`$/` 前缀的通知静默忽略）。
-dispatch : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> Json -> LspState -> Eff r (Bool, LspState, List Json)
+dispatch : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> Json -> LspState -> Eff r (Bool, LspState, List Json)
 dispatch "initialize" msg state =
   let
     rootHint =
@@ -962,7 +962,7 @@ dispatch methodName msg state =
 -- 主循环
 -- ---------------------------------------------------------------
 -- | 内部：写一帧到 stdout（stdout 只用于协议帧）。
-writeStdout : Member nConsole ConsoleOp r => String -> Eff r Int
+writeStdout : HasEff ConsoleOp r => String -> Eff r Int
 writeStdout s = fmap natToInt (consolePrint s)
 
 -- | 内部：传输告警，丢帧 + 写日志（不回错误帧）。
@@ -970,7 +970,7 @@ lspWarn : String -> LspState -> (LspState, List Json)
 lspWarn m st = (logTo m st, [])
 
 -- | 内部：正常退出，flush 日志，收到过 shutdown 则退 0、否则退 1。
-exitCodeOf : Member nConsole ConsoleOp r => LspState -> Eff r Int
+exitCodeOf : HasEff ConsoleOp r => LspState -> Eff r Int
 exitCodeOf state =
   do
     _ <- flushLogs state
@@ -978,7 +978,7 @@ exitCodeOf state =
 
 -- | 内部：非正常结束（stdin EOF / 传输层致命错误），flush 日志后一律退 1。
 -- 不能把 `flushLogs` 的写入字节数当退出码。
-abnormalExit : Member nConsole ConsoleOp r => LspState -> Eff r Int
+abnormalExit : HasEff ConsoleOp r => LspState -> Eff r Int
 abnormalExit state =
   do
     _ <- flushLogs state
@@ -987,7 +987,7 @@ abnormalExit state =
 -- 零参顶层值在模块初始化时求值：入口若留成零参值，任何子命令启动都会跑帧循环。
 -- | LSP 入口：跑 stdin 帧循环，按退出原因给出退出码。连接循环（字节级切帧、坏帧丢弃、
 -- 16 MiB / fuel 上界）在 [Vuna.Json.Server] 的 `serveConnection`，本模块只决定退出策略。
-export runLsp : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nStdin StdinOp r => Int -> Eff r Int
+export runLsp : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r, HasEff StdinOp r => Int -> Eff r Int
 runLsp _ =
   do
     outcome <-
@@ -1007,7 +1007,7 @@ runLsp _ =
 
 -- | CLI 入口：只接受位置参数为空的调用；`--stdio` 是空操作（LSP 客户端惯例会追加它，
 -- 例如 vscode-languageclient 在 transport=stdio 时），由 Vuna.Cli 插入分发。
-export runLspTool : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nStdin StdinOp r => List String -> Eff r Int
+export runLspTool : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r, HasEff StdinOp r => List String -> Eff r Int
 runLspTool args =
   case parseTableArgs "vuna" commands ["lsp"] args of
     ErrC e => lspToolError (diagText e)
@@ -1018,7 +1018,7 @@ runLspTool args =
 
 -- | 内部：`vuna lsp` 的用法错误出口（exit 2）。写 stderr：stdout 是协议通道，
 -- 客户端只会把 stderr 显示到日志面板。
-lspToolError : Member nConsole ConsoleOp r => String -> Eff r Int
+lspToolError : HasEff ConsoleOp r => String -> Eff r Int
 lspToolError msg =
   do
     _ <- consoleEprint "error: ${msg}\n"

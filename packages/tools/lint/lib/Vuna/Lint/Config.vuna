@@ -326,7 +326,7 @@ arrayStrings (_ :: rest) = Nothing
 -- 向上收集 manifest 并合并
 -- ---------------------------------------------------------------
 -- | 从文件所在目录向上收集 manifest 目录（内层在前）。
-manifestDirsUp : Member nFs FsOp r => Int -> String -> List String -> Eff r (List String)
+manifestDirsUp : HasEff FsOp r => Int -> String -> List String -> Eff r (List String)
 manifestDirsUp fuel dir seen =
   if fuel <= 0 then
     pure []
@@ -350,7 +350,7 @@ manifestDirsUp fuel dir seen =
                   pure (d :: rest)
 
 -- | 显式 `--config PATH`：读该文件的 `[lint]`；没有 `[lint]` 是配置错误。
-export loadLintConfigAt : Member nFs FsOp r => String -> Eff r (Check LintConfig)
+export loadLintConfigAt : HasEff FsOp r => String -> Eff r (Check LintConfig)
 loadLintConfigAt path =
   do
     textR <- readText path
@@ -371,7 +371,7 @@ loadLintConfigAt path =
 -- 这是 LSP 逐文件请求的配置入口（诊断 / codeAction / fix all 都从这里取规则严重度）。
 -- `[lint] exclude` 只描述 CLI 目录展开的范围，编辑器没有「目录展开」阶段，因此这里
 -- 不查 exclude：打开的文件总会 lint。`lintExcluded` 只由 `vuna lint` 的目标展开调用。
-export loadLintConfigForFile : Member nFs FsOp r => String -> String -> Eff r (Check LintConfig)
+export loadLintConfigForFile : HasEff FsOp r => String -> String -> Eff r (Check LintConfig)
 loadLintConfigForFile cwd path =
   do
     ran <- lintConfigForFileCached emptyLintConfigEnv cwd path
@@ -406,12 +406,12 @@ cfgCachePut : String -> a -> List (String, a) -> List (String, a)
 cfgCachePut key value entries = (key, value) :: cfgCacheForget key entries
 
 -- | 带缓存地取一个文件的有效配置；返回推进后的缓存（读取失败也保留已解析的 manifest）。
-export lintConfigForFileCached : Member nFs FsOp r => LintConfigEnv -> String -> String -> Eff r (LintConfigEnv, Check LintConfig)
+export lintConfigForFileCached : HasEff FsOp r => LintConfigEnv -> String -> String -> Eff r (LintConfigEnv, Check LintConfig)
 lintConfigForFileCached env cwd path = lintConfigForDirCached env cwd (parentOf path)
 
 -- | 带缓存地取一个目录的有效配置（`max-warnings` 的整次运行阈值也从这里取）。
 -- 起始目录先按 `cwd` 绝对化：manifest 链按绝对路径上溯，缓存键也是绝对目录。
-export lintConfigForDirCached : Member nFs FsOp r => LintConfigEnv -> String -> String -> Eff r (LintConfigEnv, Check LintConfig)
+export lintConfigForDirCached : HasEff FsOp r => LintConfigEnv -> String -> String -> Eff r (LintConfigEnv, Check LintConfig)
 lintConfigForDirCached env cwd dir =
   let
     key = joinPath cwd dir
@@ -429,7 +429,7 @@ lintConfigForDirCached env cwd dir =
             in pure ({ env2 | lintCfgEnvDirs = cfgCachePut key cfg env2.lintCfgEnvDirs }, OkC cfg)
 
 -- | 内部：按外层→内层顺序合并 manifest 配置（manifest 读取走缓存）。
-mergeManifestsCached : Member nFs FsOp r => LintConfigEnv -> List String -> LintConfig -> Eff r (LintConfigEnv, Check LintConfig)
+mergeManifestsCached : HasEff FsOp r => LintConfigEnv -> List String -> LintConfig -> Eff r (LintConfigEnv, Check LintConfig)
 mergeManifestsCached env [] cfg = pure (env, OkC cfg)
 mergeManifestsCached env (dir :: rest) cfg =
   do
@@ -440,7 +440,7 @@ mergeManifestsCached env (dir :: rest) cfg =
       OkC (Just inner) => mergeManifestsCached (firstOf loaded) rest (mergeConfig cfg inner)
 
 -- | 内部：读一个 manifest 的 `[lint]`（按路径缓存）；文件不存在给 `Nothing`。
-readManifestLintCached : Member nFs FsOp r => LintConfigEnv -> String -> Eff r (LintConfigEnv, Check (Maybe LintConfig))
+readManifestLintCached : HasEff FsOp r => LintConfigEnv -> String -> Eff r (LintConfigEnv, Check (Maybe LintConfig))
 readManifestLintCached env dir =
   let
     path = "${dir}/vuna.toml"

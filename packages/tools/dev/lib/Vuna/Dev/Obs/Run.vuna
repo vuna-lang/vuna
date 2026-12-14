@@ -50,7 +50,7 @@ export record RunOpts(..) where
   runOptsOut : Maybe String
 
 -- | 执行 `vuna-dev obs run`：打印 trace 路径，返回子命令退出码；用法错误返回 2。
-export runObsRun : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> Eff r Int
+export runObsRun : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => List String -> Eff r Int
 runObsRun args =
   case parseCmdArgsIn DevSpec.commands ["obs", "run"] args of
     ErrC e => obsRunError (diagText e)
@@ -138,7 +138,7 @@ parseDigits (c :: rest) acc neg =
 -- 执行
 -- ---------------------------------------------------------------
 -- | 内部：算好输出位置与 env 前缀，跑子进程，打印 trace 路径并返回其退出码。
-runChild : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => RunOpts -> List String -> Eff r Int
+runChild : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => RunOpts -> List String -> Eff r Int
 runChild opts argv =
   do
     cwd <- envGetCwd
@@ -150,7 +150,7 @@ runChild opts argv =
 
 -- | 内部：输出目标是 `Pair (Maybe 最终文件) 本次运行目录`——`--out` 时第一项是绝对文件
 -- 路径、否则 `Nothing`；第二项永远是本次运行专属目录（子进程只拿 `VUNA_OBS_DIR`）。
-targetOf : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => RunOpts -> String -> Eff r (Maybe String, String)
+targetOf : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => RunOpts -> String -> Eff r (Maybe String, String)
 targetOf opts cwd =
   do
     dir <- freshRunDir
@@ -168,7 +168,7 @@ absoluteOut out cwd = pure (if startsWith "/" out then out else "${cwd}/${out}")
 
 -- | 内部：本次运行的临时目录 `${TMPDIR:-/tmp}/vuna-obs-run-<epoch-us>`；时间戳保证唯一，
 -- 不会混入上一轮的 trace。
-freshRunDir : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Eff r String
+freshRunDir : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => Eff r String
 freshRunDir =
   do
     tmp <- envGetEnv "TMPDIR"
@@ -229,14 +229,14 @@ envPairText kv = "${firstOf kv}=${secondOf kv}"
 
 -- | 内部：跑完打印 trace 路径——`--out` 时把本次运行的进程 trace 合成单文件；否则列目录
 -- 里的 `vuna-*.jsonl`（多进程 = 多个文件）。
-printTracePaths : Member nFs FsOp r, Member nConsole ConsoleOp r => (Maybe String, String) -> Eff r Int
+printTracePaths : HasEff FsOp r, HasEff ConsoleOp r => (Maybe String, String) -> Eff r Int
 printTracePaths target =
   case firstOf target of
     Just out => writeTraceOut out (secondOf target)
     Nothing => printDirTraces (secondOf target)
 
 -- | 内部：`--out` 收尾：没有分文件时给「没产出」诊断；一份时逐字节拷贝；多份时合并。
-writeTraceOut : Member nFs FsOp r, Member nConsole ConsoleOp r => String -> String -> Eff r Int
+writeTraceOut : HasEff FsOp r, HasEff ConsoleOp r => String -> String -> Eff r Int
 writeTraceOut out dir =
   do
     exists <- pathExistsDir dir
@@ -251,13 +251,13 @@ writeTraceOut out dir =
           paths => mergeTraceOut out paths
 
 -- | 内部：`--out` 模式的「没产出」诊断（仍不算错误）。
-noTraceOut : Member nConsole ConsoleOp r => String -> Eff r Int
+noTraceOut : HasEff ConsoleOp r => String -> Eff r Int
 noTraceOut out =
   obsLine "no trace file produced: ${out} (level 0, or the command did not honor VUNA_OBS*)"
 
 -- | 内部：单进程 trace 逐字节写到 `--out`。先读再原子写，不用 `rename`：run 目录在
 -- `TMPDIR` 下，`--out` 可能落在别的文件系统。
-copyTraceOut : Member nFs FsOp r, Member nConsole ConsoleOp r => String -> String -> Eff r Int
+copyTraceOut : HasEff FsOp r, HasEff ConsoleOp r => String -> String -> Eff r Int
 copyTraceOut out path =
   do
     content <- fsReadFile path
@@ -266,7 +266,7 @@ copyTraceOut out path =
 
 -- | 内部：多进程 trace 合并成一份合法 trace 写到 `--out`；合并失败时打印 `error:` 与分文件
 -- 路径（退出码仍由子命令决定）。
-mergeTraceOut : Member nFs FsOp r, Member nConsole ConsoleOp r => String -> List String -> Eff r Int
+mergeTraceOut : HasEff FsOp r, HasEff ConsoleOp r => String -> List String -> Eff r Int
 mergeTraceOut out paths =
   do
     textR <- mergedTextOfPaths paths
@@ -293,7 +293,7 @@ traceLinePath : String -> String -> String
 traceLinePath dir name = "${dir}/${name}"
 
 -- | 内部：临时目录模式的收尾行：目录不存在或没有 trace 文件也打印诊断。
-printDirTraces : Member nFs FsOp r, Member nConsole ConsoleOp r => String -> Eff r Int
+printDirTraces : HasEff FsOp r, HasEff ConsoleOp r => String -> Eff r Int
 printDirTraces dir =
   do
     exists <- pathExistsDir dir
@@ -306,7 +306,7 @@ printDirTraces dir =
         printer
 
 -- | 内部：过滤目录里的 trace 文件名；一个都没有则打印「没产出」，否则逐行打印路径。
-tracesAfter : Member nConsole ConsoleOp r => String -> List String -> Eff r Int
+tracesAfter : HasEff ConsoleOp r => String -> List String -> Eff r Int
 tracesAfter dir names =
   do
     printers <- pure $ map (traceLine dir) $ filter isTraceName names
@@ -323,14 +323,14 @@ isTraceName name = startsWith "vuna-" name && endsWith ".jsonl" name
 -- 输出（与其它工具命令一致：直接 print，退出码由调用方给）
 -- ---------------------------------------------------------------
 -- | 内部：打印一行并返回退出码 0。
-obsLine : Member nConsole ConsoleOp r => String -> Eff r Int
+obsLine : HasEff ConsoleOp r => String -> Eff r Int
 obsLine s =
   do
     _ <- consolePrint "${s}\n"
     pure 0
 
 -- | 内部：逐行打印，返回退出码 0。
-obsLines : Member nConsole ConsoleOp r => List String -> Eff r Int
+obsLines : HasEff ConsoleOp r => List String -> Eff r Int
 obsLines [] = pure 0
 obsLines (s :: rest) =
   do
@@ -338,7 +338,7 @@ obsLines (s :: rest) =
     obsLines rest
 
 -- | 内部：打印 `error: ...` 并返回用法错误的退出码 2。
-obsRunError : Member nConsole ConsoleOp r => String -> Eff r Int
+obsRunError : HasEff ConsoleOp r => String -> Eff r Int
 obsRunError e =
   do
     _ <- consolePrint "error: ${e}\n"

@@ -30,7 +30,7 @@ import Test.Report
 -- `caseKey` 只用于隔离本次 run 的临时目录；`casePrefix` 是模块 id，运行时给每条 inner
 -- case 名 加 `"<模块 id>::"` 前缀，保证跨模块唯一，也让文件级 `--filter` 能命中模块内
 -- 全部 case。
-export runCaseModule : Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nFs FsOp r, Member nProcess ProcessOp r, Member nEnv EnvOp r => String -> String -> List Case -> Eff r String
+export runCaseModule : HasEff ConsoleOp r, HasEff ClockOp r, HasEff FsOp r, HasEff ProcessOp r, HasEff EnvOp r => String -> String -> List Case -> Eff r String
 runCaseModule caseKey casePrefix cases =
   do
     explain <- envFlag "VUNA_CASE_EXPLAIN"
@@ -71,7 +71,7 @@ runCaseModule caseKey casePrefix cases =
                 pure ""
 
 -- | 跑 bundle 里的一个模块：`VUNA_CASE_MODULE` 选模块，其余行为与单模块 wrapper 相同。
-export runCaseBundle : Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nFs FsOp r, Member nProcess ProcessOp r, Member nEnv EnvOp r => List (String, String, List Case) -> Eff r String
+export runCaseBundle : HasEff ConsoleOp r, HasEff ClockOp r, HasEff FsOp r, HasEff ProcessOp r, HasEff EnvOp r => List (String, String, List Case) -> Eff r String
 runCaseBundle entries =
   do
     which <- envGetEnv "VUNA_CASE_MODULE"
@@ -90,7 +90,7 @@ bundleEntryOf which ((key, prefix, cases) :: rest) =
   if key == which then Just (key, prefix, cases) else bundleEntryOf which rest
 
 -- | `--explain`：按顺序列 inner case。
-printInnerCases : Member nConsole ConsoleOp r => String -> List Case -> Eff r Unit
+printInnerCases : HasEff ConsoleOp r => String -> List Case -> Eff r Unit
 printInnerCases prefix [] = pure MkUnit
 printInnerCases prefix (c :: rest) =
   do
@@ -98,14 +98,14 @@ printInnerCases prefix (c :: rest) =
     printInnerCases prefix rest
 
 -- | `--explain`：列一个 inner case（不执行）。
-printInnerCase : Member nConsole ConsoleOp r => String -> Case -> Eff r Unit
+printInnerCase : HasEff ConsoleOp r => String -> Case -> Eff r Unit
 printInnerCase prefix c =
   do
     _ <- consolePrint "  inner: ${prefix}::${c.caseName}\n"
     pure MkUnit
 
 -- | 初始化 inner 结果文件与总数文件（外层据此渲染 `done/total`）。
-prepareInnerResults : Member nFs FsOp r, Member nEnv EnvOp r => Int -> Eff r Unit
+prepareInnerResults : HasEff FsOp r, HasEff EnvOp r => Int -> Eff r Unit
 prepareInnerResults total =
   do
     path <- envGetEnv "VUNA_CASE_RESULTS"
@@ -118,7 +118,7 @@ prepareInnerResults total =
         pure MkUnit
 
 -- | 每完成一条 inner case 原子追加一行 TSV（`id<TAB>status<TAB>ms`），供外层实时转发。
-innerSink : Member nFs FsOp r, Member nEnv EnvOp r => CaseResult -> Eff r Unit
+innerSink : HasEff FsOp r, HasEff EnvOp r => CaseResult -> Eff r Unit
 innerSink r =
   do
     path <- envGetEnv "VUNA_CASE_RESULTS"
@@ -141,7 +141,7 @@ caseDirKey : String -> String
 caseDirKey s = join "_" (split "/" s)
 
 -- | 读运行目录；`VUNA_CASE_REPO` 由适配层注入，不再把路径烧进 wrapper 源码。
-readRunEnv : Member n EnvOp r => String -> Eff r Env
+readRunEnv : HasEff EnvOp r => String -> Eff r Env
 readRunEnv caseKey =
   do
     tmpBase <- envGetEnv "TMPDIR"
@@ -156,14 +156,14 @@ readRunEnv caseKey =
     pure (mkEnv tmp store baseEnv repo)
 
 -- | 读一个换行分隔的多值环境变量。
-envLines : Member n EnvOp r => String -> Eff r (List String)
+envLines : HasEff EnvOp r => String -> Eff r (List String)
 envLines key =
   do
     raw <- envGetEnv key
     pure (if raw == "" then [] else filter (\line => not (line == "")) (split "\n" raw))
 
 -- | 读一个布尔环境变量（`"1"` = true）。
-envFlag : Member n EnvOp r => String -> Eff r Bool
+envFlag : HasEff EnvOp r => String -> Eff r Bool
 envFlag key =
   do
     raw <- envGetEnv key

@@ -1,6 +1,6 @@
 module FmtInstAt where
 
-f : Member n ConsoleOp r => String -> Eff r Int
+f : HasEff ConsoleOp r => String -> Eff r Int
 f s = consolePrint@audit s
 
 g : (n : String) -> Int -> Int

@@ -1,9 +1,0 @@
--- 负例：`Member` 约束只在顶层签名支持；class 方法签名里报 TC_ConstraintNotDict。
-import Base
-import Base.Effect.Core
-
-class C a where
-  m : Member n Unit r => a -> Bool
-
-main : Int
-main = 0

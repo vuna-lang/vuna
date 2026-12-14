@@ -45,7 +45,7 @@ data ProbeOp : Type -> Type where
   ProbeBig : ProbeOp String
 
 -- | 发一次探针请求。
-probeAsk : Member n ProbeOp r => Eff r Int
+probeAsk : HasEff ProbeOp r => Eff r Int
 probeAsk = sendCore (EffLabel ProbeOp) "probe" defaultInstance ProbeAsk
 
 -- | 探针的固定行（`scope` 需要一行具体形状）。

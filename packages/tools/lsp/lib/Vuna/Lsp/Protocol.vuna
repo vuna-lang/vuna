@@ -290,6 +290,6 @@ logLine s = "[vuna-lsp] ${s}\n"
 --
 -- 必须走 `EPrint`（直接写 fd 2）：`fsWriteFile "/dev/stderr"` 落盘用临时文件 + 原子替换，
 -- stderr 是管道时没有可替换的目标，写入会失败，客户端（VSCode 等）里就完全看不到服务器日志。
-export flushLogLines : Member n ConsoleOp r => List String -> Eff r Int
+export flushLogLines : HasEff ConsoleOp r => List String -> Eff r Int
 flushLogLines [] = pure 0
 flushLogLines logs = consoleEprint $ join "" $ map logLine $ reverse logs

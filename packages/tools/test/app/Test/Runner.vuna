@@ -184,19 +184,19 @@ record PkgBundle where
 -- 对外入口
 -- ---------------------------------------------------------------
 -- | 单包：没有 `tests/` 是输入错误（退出码 2，由 CLI 映射）。
-export runPackageTests : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PkgTestOpts -> Package -> Eff r (Check Int)
+export runPackageTests : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => PkgTestOpts -> Package -> Eff r (Check Int)
 runPackageTests opts pkg = runPackages opts [pkg] (packageDir pkg) True
 
 -- | workspace：缺 `tests/` 的成员跳过。
-export runWorkspaceTests : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PkgTestOpts -> String -> List Package -> Eff r (Check Int)
+export runWorkspaceTests : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => PkgTestOpts -> String -> List Package -> Eff r (Check Int)
 runWorkspaceTests opts root pkgs = runPackages opts pkgs root False
 
 -- | 只发现 workspace 的包内测试 source（`vuna test --all` / dev 维护命令复用）。
-export discoverWorkspaceSources : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nClock ClockOp r => PkgTestOpts -> List Package -> Eff r (Check (List TSource.Source))
+export discoverWorkspaceSources : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r, HasEff ClockOp r => PkgTestOpts -> List Package -> Eff r (Check (List TSource.Source))
 discoverWorkspaceSources opts pkgs = discoverSources opts pkgs []
 
 -- | 只发现单包的包内测试 source。
-export discoverPackageSource : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nClock ClockOp r => PkgTestOpts -> Package -> Eff r (Check TSource.Source)
+export discoverPackageSource : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r, HasEff ClockOp r => PkgTestOpts -> Package -> Eff r (Check TSource.Source)
 discoverPackageSource opts pkg =
   do
     specsR <- discoverPackageSpecs opts pkg
@@ -211,7 +211,7 @@ discoverPackageSource opts pkg =
 -- 运行
 -- ---------------------------------------------------------------
 -- | 内部：包 / workspace 的统一运行。
-runPackages : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PkgTestOpts -> List Package -> String -> Bool -> Eff r (Check Int)
+runPackages : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => PkgTestOpts -> List Package -> String -> Bool -> Eff r (Check Int)
 runPackages opts pkgs root strict =
   do
     missing <- if strict then missingTestDir pkgs else pure Nothing
@@ -220,7 +220,7 @@ runPackages opts pkgs root strict =
       Nothing => runPackagesGo opts pkgs root
 
 -- | 内部：单包模式缺 `tests/` 是输入错误。
-missingTestDir : Member nFs FsOp r => List Package -> Eff r (Maybe String)
+missingTestDir : HasEff FsOp r => List Package -> Eff r (Maybe String)
 missingTestDir [] = pure Nothing
 missingTestDir (pkg :: rest) =
   do
@@ -232,7 +232,7 @@ missingTestDir (pkg :: rest) =
 
 -- | `--explain`：逐包输出 模块 case / sidecar 的输入与动作；module wrapper 以
 -- `VUNA_CASE_EXPLAIN=1` 运行，只打印 inner case 名。
-explainPackages : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PkgTestOpts -> List Package -> String -> Eff r (Check Int)
+explainPackages : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => PkgTestOpts -> List Package -> String -> Eff r (Check Int)
 explainPackages opts pkgs root =
   do
     env <- makeEnv root pkgs
@@ -240,7 +240,7 @@ explainPackages opts pkgs root =
     pure (OkC 0)
 
 -- | 内部：按顺序输出包（打印不能用 `mapM`，其 effect 顺序会反转）。
-explainAllPkgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PkgTestOpts -> TEnv.Env -> List Package -> Eff r Unit
+explainAllPkgs : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => PkgTestOpts -> TEnv.Env -> List Package -> Eff r Unit
 explainAllPkgs opts env [] = pure MkUnit
 explainAllPkgs opts env (pkg :: rest) =
   do
@@ -248,7 +248,7 @@ explainAllPkgs opts env (pkg :: rest) =
     explainAllPkgs opts env rest
 
 -- | 内部：一个包的 explain 输出。
-explainPkg : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PkgTestOpts -> TEnv.Env -> Package -> Eff r Unit
+explainPkg : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => PkgTestOpts -> TEnv.Env -> Package -> Eff r Unit
 explainPkg opts env pkg =
   do
     hasTest <- pathExistsDir "${packageDir pkg}/tests"
@@ -285,7 +285,7 @@ explainPkg opts env pkg =
               pure MkUnit
 
 -- | 内部：模块 case 的静态计划。
-printModuleSpec : Member nConsole ConsoleOp r => PkgTestSpec -> Eff r Unit
+printModuleSpec : HasEff ConsoleOp r => PkgTestSpec -> Eff r Unit
 printModuleSpec spec =
   do
     _ <-
@@ -294,7 +294,7 @@ printModuleSpec spec =
     pure MkUnit
 
 -- | 内部：按顺序输出 模块 case。
-printModuleSpecs : Member nConsole ConsoleOp r => List PkgTestSpec -> Eff r Unit
+printModuleSpecs : HasEff ConsoleOp r => List PkgTestSpec -> Eff r Unit
 printModuleSpecs [] = pure MkUnit
 printModuleSpecs (spec :: rest) =
   do
@@ -302,7 +302,7 @@ printModuleSpecs (spec :: rest) =
     printModuleSpecs rest
 
 -- | 内部：按顺序输出 sidecar。
-printSidecars : Member nConsole ConsoleOp r => List CaseToml.Sidecar -> Eff r Unit
+printSidecars : HasEff ConsoleOp r => List CaseToml.Sidecar -> Eff r Unit
 printSidecars [] = pure MkUnit
 printSidecars (sidecar :: rest) =
   do
@@ -310,7 +310,7 @@ printSidecars (sidecar :: rest) =
     printSidecars rest
 
 -- | 内部：按顺序输出 sidecar 观测。
-printSideObserves : Member nConsole ConsoleOp r => List CaseToml.SidecarObserve -> Eff r Unit
+printSideObserves : HasEff ConsoleOp r => List CaseToml.SidecarObserve -> Eff r Unit
 printSideObserves [] = pure MkUnit
 printSideObserves (spec :: rest) =
   do
@@ -318,7 +318,7 @@ printSideObserves (spec :: rest) =
     printSideObserves rest
 
 -- | 内部：sidecar 的动作 / 断言计划。
-printSidecar : Member nConsole ConsoleOp r => CaseToml.Sidecar -> Eff r Unit
+printSidecar : HasEff ConsoleOp r => CaseToml.Sidecar -> Eff r Unit
 printSidecar sidecar =
   do
     _ <- consolePrint "case ${sidecar.scName}\n  input: ${sidecar.scPkgDir}\n"
@@ -338,7 +338,7 @@ printSidecar sidecar =
         pure MkUnit
 
 -- | 内部：一条 sidecar 观测。
-printSideObserve : Member nConsole ConsoleOp r => CaseToml.SidecarObserve -> Eff r Unit
+printSideObserve : HasEff ConsoleOp r => CaseToml.SidecarObserve -> Eff r Unit
 printSideObserve spec =
   do
     _ <-
@@ -351,7 +351,7 @@ executorText : CaseToml.SidecarObserve -> String
 executorText spec = "${spec.soExec.eoExecutor} ${TExec.inputText spec.soExec.eoInput}"
 
 -- | 内部：发现后运行 / 列表。
-runPackagesGo : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PkgTestOpts -> List Package -> String -> Eff r (Check Int)
+runPackagesGo : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => PkgTestOpts -> List Package -> String -> Eff r (Check Int)
 runPackagesGo opts pkgs root =
   if opts.pkgInventory then
     do
@@ -394,7 +394,7 @@ runPackagesGo opts pkgs root =
                 pure $ OkC $ TDriver.exitCode driver results
 
 -- | 内部：发现并物化来源；单包模式要求 `tests/` 存在。
-discoverSources : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nClock ClockOp r => PkgTestOpts -> List Package -> List TSource.Source -> Eff r (Check (List TSource.Source))
+discoverSources : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r, HasEff ClockOp r => PkgTestOpts -> List Package -> List TSource.Source -> Eff r (Check (List TSource.Source))
 discoverSources opts [] acc = pure $ OkC $ reverse acc
 discoverSources opts (pkg :: rest) acc =
   do
@@ -412,11 +412,11 @@ discoverSources opts (pkg :: rest) acc =
 -- inventory（只发现，不物化）
 -- ---------------------------------------------------------------
 -- | 包内 case 的 inventory 行：模块文件 + case.toml，不物化、不编译、不探针。
-export packageInventoryLines : Member nFs FsOp r => List Package -> Eff r (Check (List String))
+export packageInventoryLines : HasEff FsOp r => List Package -> Eff r (Check (List String))
 packageInventoryLines pkgs = packageInventoryGo pkgs
 
 -- | 内部：逐包累加。
-packageInventoryGo : Member nFs FsOp r => List Package -> Eff r (Check (List String))
+packageInventoryGo : HasEff FsOp r => List Package -> Eff r (Check (List String))
 packageInventoryGo [] = pure (OkC [])
 packageInventoryGo (pkg :: rest) =
   do
@@ -431,7 +431,7 @@ packageInventoryGo (pkg :: rest) =
             OkC tail => pure $ OkC $ append lines tail
 
 -- | 内部：一个包的 inventory 行（按 tests/ 下的发现顺序）。
-packageInventoryOf : Member nFs FsOp r => Package -> Eff r (Check (List String))
+packageInventoryOf : HasEff FsOp r => Package -> Eff r (Check (List String))
 packageInventoryOf pkg =
   do
     hasTest <- pathExistsDir "${packageDir pkg}/tests"
@@ -444,7 +444,7 @@ packageInventoryOf pkg =
         pure (OkC lines)
 
 -- | 内部：逐个产物产出 inventory 行（family manifest 不算单 case）。
-inventoryArtifacts : Member nFs FsOp r => Package -> String -> List Discovery.TestArtifact -> Eff r (List String)
+inventoryArtifacts : HasEff FsOp r => Package -> String -> List Discovery.TestArtifact -> Eff r (List String)
 inventoryArtifacts _ _ [] = pure []
 inventoryArtifacts pkg testsDir (artifact :: rest) =
   do
@@ -488,7 +488,7 @@ progressSink driver total done r =
       pure MkUnit
 
 -- | 内部：收尾汇总（pretty 或 `kind=summary`）。
-printResultSummary : Member nConsole ConsoleOp r => TDriver.Driver -> List TReport.CaseResult -> Eff r Unit
+printResultSummary : HasEff ConsoleOp r => TDriver.Driver -> List TReport.CaseResult -> Eff r Unit
 printResultSummary driver results =
   do
     let
@@ -503,7 +503,7 @@ printResultSummary driver results =
 --
 -- 没有这一步，每个 sidecar 子进程都要自己从源码装载 base；REPL 的类型打印会退化成
 -- `Core.Int` 之类的限定名，缓存命中用例也会全部显示 stale。
-warmBaseStore : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => TEnv.Env -> Eff r Unit
+warmBaseStore : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => TEnv.Env -> Eff r Unit
 warmBaseStore env =
   do
     hasIface <- pathExistsDir "${env.envStore}/iface"
@@ -544,7 +544,7 @@ appendSources [] d = d
 appendSources (s :: rest) d = appendSources rest (TDriver.addSource s d)
 
 -- | 内部：一次 run 的环境快照。
-makeEnv : Member nEnv EnvOp r, Member nClock ClockOp r => String -> List Package -> Eff r TEnv.Env
+makeEnv : HasEff EnvOp r, HasEff ClockOp r => String -> List Package -> Eff r TEnv.Env
 makeEnv root pkgs =
   do
     tmpBase <- envGetEnv "TMPDIR"
@@ -578,7 +578,7 @@ msBetween start end = (end - start) / 1000
 -- discovery
 -- ---------------------------------------------------------------
 -- | 内部：发现一个包的模块 case。
-discoverPackageSpecs : Member nFs FsOp r => PkgTestOpts -> Package -> Eff r (Check (List PkgTestSpec))
+discoverPackageSpecs : HasEff FsOp r => PkgTestOpts -> Package -> Eff r (Check (List PkgTestSpec))
 discoverPackageSpecs opts pkg =
   do
     hasTest <- pathExistsDir "${packageDir pkg}/tests"
@@ -608,7 +608,7 @@ manifestRelsOf (artifact :: rest) =
     Discovery.TaModule _ => manifestRelsOf rest
 
 -- | 内部：一个发现的模块文件 → spec。
-specOf : Member nFs FsOp r => PkgTestOpts -> Package -> String -> Eff r PkgTestSpec
+specOf : HasEff FsOp r => PkgTestOpts -> Package -> String -> Eff r PkgTestSpec
 specOf opts pkg rel =
   let
     path = "${packageDir pkg}/tests/${rel}"
@@ -685,7 +685,7 @@ anyLine _ [] = False
 anyLine pred (x :: rest) = if pred x then True else anyLine pred rest
 
 -- | 内部：发现 `tests/` 下的 sidecar（family manifest 由 suite 发现）。
-discoverSidecars : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PkgTestOpts -> Package -> Eff r (List CaseToml.Sidecar)
+discoverSidecars : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => PkgTestOpts -> Package -> Eff r (List CaseToml.Sidecar)
 discoverSidecars opts pkg =
   do
     let testsDir = "${packageDir pkg}/tests"
@@ -698,7 +698,7 @@ discoverSidecars opts pkg =
         discoverEachSidecar opts pkg testsDir (manifestRelsOf artifacts)
 
 -- | 内部：逐个 manifest 目录发现侧车。
-discoverEachSidecar : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PkgTestOpts -> Package -> String -> List String -> Eff r (List CaseToml.Sidecar)
+discoverEachSidecar : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => PkgTestOpts -> Package -> String -> List String -> Eff r (List CaseToml.Sidecar)
 discoverEachSidecar opts pkg testsDir [] = pure []
 discoverEachSidecar opts pkg testsDir (rel :: rest) =
   do
@@ -709,7 +709,7 @@ discoverEachSidecar opts pkg testsDir (rel :: rest) =
       Just sidecar => pure (sidecar :: more)
 
 -- | 内部：解析一个侧车目录（family manifest 或过滤掉时给 `Nothing`）。
-discoverSidecar : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PkgTestOpts -> Package -> String -> String -> Eff r (Maybe CaseToml.Sidecar)
+discoverSidecar : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => PkgTestOpts -> Package -> String -> String -> Eff r (Maybe CaseToml.Sidecar)
 discoverSidecar opts pkg testsDir rel =
   do
     let dir = if rel == "" then testsDir else "${testsDir}/${rel}"
@@ -742,7 +742,7 @@ matchesSidecarFilter (pat :: rest) id =
   if contains pat id then True else matchesSidecarFilter rest id
 
 -- | 内部：`requires` / `requires-env` 探针；缺任一项给 skip 原因。
-probeSidecar : Member nEnv EnvOp r, Member nProcess ProcessOp r => CaseToml.Sidecar -> Eff r (Maybe String)
+probeSidecar : HasEff EnvOp r, HasEff ProcessOp r => CaseToml.Sidecar -> Eff r (Maybe String)
 probeSidecar sidecar =
   do
     tool <- firstMissingTool sidecar.scRequires
@@ -751,7 +751,7 @@ probeSidecar sidecar =
       Nothing => firstMissingEnv sidecar.scRequiresEnv
 
 -- | 内部：第一个不在 `PATH` 上的命令。
-firstMissingTool : Member nProcess ProcessOp r => List String -> Eff r (Maybe String)
+firstMissingTool : HasEff ProcessOp r => List String -> Eff r (Maybe String)
 firstMissingTool [] = pure Nothing
 firstMissingTool (tool :: rest) =
   do
@@ -759,7 +759,7 @@ firstMissingTool (tool :: rest) =
     if code == 0 then firstMissingTool rest else pure (Just "missing tool: ${tool}")
 
 -- | 内部：第一个缺失或为空的环境变量。
-firstMissingEnv : Member nEnv EnvOp r => List String -> Eff r (Maybe String)
+firstMissingEnv : HasEff EnvOp r => List String -> Eff r (Maybe String)
 firstMissingEnv [] = pure Nothing
 firstMissingEnv (name :: rest) =
   do
@@ -767,7 +767,7 @@ firstMissingEnv (name :: rest) =
     if value == "" then pure (Just "missing env: ${name}") else firstMissingEnv rest
 
 -- | 内部：把一组 module case 与侧车物化成来源（一个包只建一次上下文）。
-materializePackage : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nClock ClockOp r => PkgTestOpts -> Package -> List PkgTestSpec -> List CaseToml.Sidecar -> Eff r (Check TSource.Source)
+materializePackage : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r, HasEff ClockOp r => PkgTestOpts -> Package -> List PkgTestSpec -> List CaseToml.Sidecar -> Eff r (Check TSource.Source)
 materializePackage opts pkg specs sidecars =
   do
     exe <- EffEnv.envExecPath
@@ -828,7 +828,7 @@ vunaOf : String -> String
 vunaOf exe = if contains "/" exe then "${CliArgs.parentOf exe}/vuna" else exe
 
 -- | 内部：包内测试构建缓存根；与 suite 默认同一份 `.local/test-cache`。
-cacheRoot : Member nFs FsOp r, Member nEnv EnvOp r => PkgTestOpts -> Package -> Eff r String
+cacheRoot : HasEff FsOp r, HasEff EnvOp r => PkgTestOpts -> Package -> Eff r String
 cacheRoot opts pkg =
   do
     project <- projectRootEff (packageDir pkg)
@@ -844,7 +844,7 @@ cacheRoot opts pkg =
 -- 把整个测试目录的源哈希折进去，改一个无关测试文件就会让整包缓存失效。这里直接哈希
 -- `vuna.toml` 原文：exports / dependencies / test-dependencies /
 -- layers 任一变化都换键；模块源变化由闭包里每个模块的 `cmKey` 负责。
-manifestKey : Member nFs FsOp r => PackageContext -> Eff r String
+manifestKey : HasEff FsOp r => PackageContext -> Eff r String
 manifestKey ctx =
   do
     own <- manifestPart (contextPackageOf ctx)
@@ -852,7 +852,7 @@ manifestKey ctx =
     pure (strFromInt $ hashTextStrong $ join "\n" (own :: sortBy (\a, b => a <= b) deps))
 
 -- | 内部：单个包 manifest 文件的内容摘要。
-manifestPart : Member nFs FsOp r => Maybe Package -> Eff r String
+manifestPart : HasEff FsOp r => Maybe Package -> Eff r String
 manifestPart Nothing = pure "adhoc"
 manifestPart (Just pkg) =
   do
@@ -860,7 +860,7 @@ manifestPart (Just pkg) =
     pure "${packageName pkg}|${strFromInt (hashTextStrong raw)}"
 
 -- | 内部：全部依赖包 manifest 文件的内容摘要。
-manifestDeps : Member nFs FsOp r => List Package -> Eff r (List String)
+manifestDeps : HasEff FsOp r => List Package -> Eff r (List String)
 manifestDeps [] = pure []
 manifestDeps (pkg :: rest) =
   do

@@ -132,7 +132,7 @@ runCaseWith host env c =
     Ready => runReadyWith host env c
 
 -- | 兼容入口：只装时钟，宿主操作被拒绝（纯 case 用）。
-export runCase : Member n EffClock.ClockOp r => Env -> Case -> Eff r CaseResult
+export runCase : HasEff EffClock.ClockOp r => Env -> Case -> Eff r CaseResult
 runCase env c = runCaseWith runHostClock env c
 
 -- | 内部：跑一个可执行 case 的体，按断言与耗时预算产出结果；时钟走宿主解释器。
@@ -212,7 +212,7 @@ runProjectWithOn sink host opts env p =
   runCasesWithOn sink host opts env (casesOf (selectProject opts p)) 1 []
 
 -- | 兼容入口：只装时钟，宿主操作被拒绝（纯 case 用）。
-export runProject : Member n EffClock.ClockOp r => EngineOpts -> Env -> CaseSet -> Eff r (List CaseResult)
+export runProject : HasEff EffClock.ClockOp r => EngineOpts -> Env -> CaseSet -> Eff r (List CaseResult)
 runProject opts env p = runProjectWith runHostClock opts env p
 
 -- | 混合执行：纯 `InProc` case 走并行（`runProjectParPure`），其余用调用方的宿主解释器

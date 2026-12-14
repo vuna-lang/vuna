@@ -82,7 +82,7 @@ outOf parsed =
 -- ---------------------------------------------------------------
 -- | `vuna-dev obs convert` 的入口：解析 `--to` / `--out` 与单个 TRACE。
 -- 用法/读盘错误退出码 2，无 cpu 采样退出码 1。
-export runObsConvert : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nProcess ProcessOp r => List String -> Eff r Int
+export runObsConvert : HasEff FsOp r, HasEff ConsoleOp r, HasEff ProcessOp r => List String -> Eff r Int
 runObsConvert args =
   case parseCmdArgsIn DevSpec.commands ["obs", "convert"] args of
     ErrC e => convertFail 2 (diagText e)
@@ -101,7 +101,7 @@ convertUsage =
   "usage: vuna-dev obs convert --to cpuprofile|speedscope|folded|jsonl [--out PATH] TRACE"
 
 -- | 内部：读一个 trace、按格式换算并写出；读盘失败 ⇒ 2，内容失败（无 CPU 采样等）⇒ 1。
-convertTrace : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nProcess ProcessOp r => ConvertOpts -> String -> Eff r Int
+convertTrace : HasEff FsOp r, HasEff ConsoleOp r, HasEff ProcessOp r => ConvertOpts -> String -> Eff r Int
 convertTrace opts path =
   do
     traceR <- readTraceFull path
@@ -113,14 +113,14 @@ convertTrace opts path =
           OkC content => emitContent opts.convertOut content
 
 -- | 内部：打印 `error: ...` 并返回给定退出码。
-convertFail : Member nConsole ConsoleOp r => Int -> String -> Eff r Int
+convertFail : HasEff ConsoleOp r => Int -> String -> Eff r Int
 convertFail code e =
   do
     _ <- consolePrint "error: ${e}\n"
     pure code
 
 -- | 内部：`Nothing` 打到 stdout；`Just path` 先建父目录、写文件，再打印 `wrote <path>`。
-emitContent : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nProcess ProcessOp r => Maybe String -> String -> Eff r Int
+emitContent : HasEff FsOp r, HasEff ConsoleOp r, HasEff ProcessOp r => Maybe String -> String -> Eff r Int
 emitContent Nothing content =
   do
     _ <- consolePrint content

@@ -13,7 +13,7 @@ import Base.Effect.Process as EffProcess
 import Base.Effect.CoreApi as EffTypes
 
 -- | 内部：环境里 `VUNA_OBS_SAMPLE` 非空才返回 True。
-sampleWanted : Member nEnv EnvOp r => Eff r Bool
+sampleWanted : HasEff EnvOp r => Eff r Bool
 sampleWanted =
   do
     mode <- envGetEnv "VUNA_OBS_SAMPLE"
