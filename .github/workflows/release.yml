@@ -99,20 +99,7 @@ jobs:
         if: steps.v.outputs.published == 'false'
         env:
           VERSION: ${{ steps.v.outputs.version }}
-        run: |
-          if [ '${{ steps.v.outputs.prerelease }}' = "false" ]; then
-            awk -v v="$VERSION" 'index($0, "## [" v "]") == 1 { f = 1; next } f && /^## \[/ { exit } f' \
-              CHANGELOG.md > notes.md
-            test -s notes.md
-          else
-            prev=$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null || true)
-            # 首个发布没有上一个 tag：截断到最近 100 条（GitHub 说明上限 125 KB）。
-            if [ -n "$prev" ]; then
-              git log --no-merges --pretty='- %s' -n 100 "$prev"..HEAD > notes.md
-            else
-              git log --no-merges --pretty='- %s' -n 100 > notes.md
-            fi
-          fi
+        run: sh scripts/release/notes.sh "$VERSION" notes.md
           # 自举锚点身份：版本、stage 摘要与固定点结论。
           {
             echo

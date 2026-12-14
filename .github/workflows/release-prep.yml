@@ -178,20 +178,37 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh pr merge '${{ github.event.pull_request.number }}' --auto || true
 
-      - name: PR 评论
+      - name: PR 写入发布说明
         if: github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           version='${{ steps.v.outputs.version }}'
+          number='${{ github.event.pull_request.number }}'
+          # 与 Release 说明同一份实现：正式版取 CHANGELOG 段落，预览版取 git log。
+          sh scripts/release/notes.sh "$version" notes.md
+          if [ -n "$(printf '%s' "$version" | sed -n 's/.*-.*/prerelease/p')" ]; then
+            kind="预览版（\`git log <上一个发布>..HEAD\`）"
+          else
+            kind="正式版（\`CHANGELOG.md\` 段落）"
+          fi
+          gh pr view "$number" --json body -q .body > body.md
+          # 幂等：去掉上一轮写入的 `## 发布说明` 段，再追加新的。
+          awk 'BEGIN{skip=0} /^## 发布说明$/{skip=1} !skip{print}' body.md > body.new
           {
-            echo "release-prep 已完成：产物已上传到 \`$STAGING_RELEASE\`，并把这个提交的"
-            echo "\`vuna.toml\` 与 \`bootstrap.lock\` 都指向 \`$version\`。"
+            echo
+            echo '## 发布说明'
+            echo
+            echo "$kind"
+            echo
+            cat notes.md
+            echo
+            echo '### 产物'
             echo
             echo '```text'
             cat SHA256SUMS
             echo '```'
             echo
             echo "合并后 \`release.yml\` 只打 tag \`v$version\` 并把同一批字节转正，不再重建。"
-          } > comment.md
-          gh pr comment '${{ github.event.pull_request.number }}' --body-file comment.md
+          } >> body.new
+          gh pr edit "$number" --body-file body.new
