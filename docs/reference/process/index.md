@@ -4,6 +4,8 @@
   seed 轮换、phase、main 红灯、break-glass。
 - [github.md](github.md)：GitHub 参考——issue 状态机、标签、门禁计划器、合并队列、
   Actions 事件策略与故障排查。
+- [release.md](release.md)：版本口径——三条产物线、发布阶段与严格偏序、通道解析、
+  `TODO.md` / `CHANGELOG.md` / `BOOTSTRAP-TODO` 门禁与 `vuna-release`。
 
 人类入口是 [`CONTRIBUTING.md`](../../../CONTRIBUTING.md)；agent 的操作清单在
 [`vuna-pr`](../../../.agents/skills/vuna-pr/SKILL.md)，红线在
