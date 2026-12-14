@@ -61,9 +61,8 @@ nix develop .#check -c vuna-test --profile pr --changed origin/main
 - 用 squash / fixup 合并 WIP，reword 写清意图，按逻辑重排；分支里不允许残留
   `fixup!` / `squash!` / `WIP`。
 - `seed-native/` / `seed-native/` 轮换独立成 `chore(seed): ...`，不与特性提交混在一起。
-- 提交前门禁由 `.githooks/pre-commit` 执行（全仓库 `fmt --check` / `lint --max-warnings 0` /
-  `check --lib --app .`）；`chore(seed):` 轮换这类刚重建过整链的提交用
-  `VUNA_SKIP_HOOKS=1`，不要用 `--no-verify` 掩盖真正失败。
+- 提交前门禁暂停：`.githooks/pre-commit` 默认不跑 fmt / lint / 自检，全仓口径由 CI 独占；
+  本地需要跑一次时用 `VUNA_RUN_PRECOMMIT=1`（停用原因与恢复条件见 gh#1094）。
 - 提交前 `git status --short` 不应出现 `result`、`.output`、`_scratch/`、`.local/`、
   `docs/api.html`、`docs/.generated/` 等生成物。
 

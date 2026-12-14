@@ -157,9 +157,9 @@ Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户�
 - **提交信息**用 `type(scope): 中文描述`（技能 `vuna-commits`）；一次提交只做一件事，
   PR 是完整交付单元（通常多个提交），别把一件事拆成串行小 PR
   （[workflow.md §3](.agents/rules/workflow.md)）。
-- **提交前门禁**：`.githooks/pre-commit` 跑全仓库 `fmt --check`、`lint --max-warnings 0`、
-  `check --lib --app .`；devShell / direnv 自动设置 `core.hooksPath`。不要用 `--no-verify` 掩盖失败；
-  `chore(seed):` 轮换等刚重建过整链的提交用 `VUNA_SKIP_HOOKS=1` 明示跳过。
+- **提交前门禁暂停**：`.githooks/pre-commit` 默认不跑 fmt / lint / 自检——全仓口径由 CI 独占
+  （`vuna-fmt` / `vuna-lint` / `vuna-typecheck-*`）。本地需要跑一次时用 `VUNA_RUN_PRECOMMIT=1`；
+  `pre-push` 的线性历史与「禁止直推 `main`」规则不受影响（停用原因与恢复条件见 gh#1094）。
 - 允许 `git add` / `git commit`；`git checkout` / `git reset` 会丢工作树改动，执行前先确认。
 
 ## 高频命令
