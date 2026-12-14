@@ -66,18 +66,22 @@ findMod (m :: rest) name = if m.cmName == name then Just m else findMod rest nam
 export ifaceDependentsOf : List GraphNode -> List (String, List String)
 ifaceDependentsOf nodes = map (dependentsOfNode nodes) (filter isIfaceNode nodes)
 
+-- | 是否是接口节点。
 isIfaceNode : GraphNode -> Bool
 isIfaceNode n =
   case n.gnKind of
     NodeIface => True
     _ => False
 
+-- | 单个接口节点的「谁依赖我」项。
 dependentsOfNode : List GraphNode -> GraphNode -> (String, List String)
 dependentsOfNode nodes n = (n.gnKey, dependentsOn n.gnKey nodes)
 
+-- | 依赖指定 key 的接口节点列表。
 dependentsOn : String -> List GraphNode -> List String
 dependentsOn key nodes = map gnKey (filter (dependsOn key) nodes)
 
+-- | 该节点是否是接口节点且直接依赖 key。
 dependsOn : String -> GraphNode -> Bool
 dependsOn key n = isIfaceNode n && memName key n.gnDeps
 

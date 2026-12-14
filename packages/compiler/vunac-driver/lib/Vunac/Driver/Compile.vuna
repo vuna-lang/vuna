@@ -679,6 +679,7 @@ checkUncachedUnitsAt memo raw fuel wantWarnings ctx target =
 
 -- 本包写回的模块已经检查完：每个依赖读它的次数少一次。按模块名匹配本包闭包投影
 -- （依赖包的同名模块不参与），key 与图节点一致（都是 `cmAddr` 的派生键）。
+-- | 本包写回的模块已经检查完：递减它依赖的接口节点计数。
 memoReleaseCheckedEff : {r : Row} -> {w : Member MutOp r} -> MutRef UnitMemo -> PackageContext -> List ClosureMod -> List ElabUnit -> Eff r Unit
 memoReleaseCheckedEff memo ctx mods units =
   let
@@ -688,10 +689,11 @@ memoReleaseCheckedEff memo ctx mods units =
     _ <- mapEff (releaseModEff memo) own
     pure ()
 
+-- | 按模块输入摘要把一次释放转成 memo key。
 releaseModEff : {r : Row} -> {w : Member MutOp r} -> MutRef UnitMemo -> ClosureMod -> Eff r Unit
 releaseModEff memo m = memoReleaseEff memo (memoKeyOf m.cmAddr)
 
--- 摘要路径（**不落盘**）：接口不可用 ⇒ 全量（只是不直接写缓存）。
+-- | 摘要路径（**不落盘**）：接口不可用 ⇒ 全量（只是不直接写缓存）。
 -- wantWarnings 时 clean 列表清空 ⇒ 本包模块全部重算（warning 不在缓存里）。
 --
 -- 返回 `(写回时复用的干净模块, 检查结果)`：干净模块表由这条路径自己读过一遍状态，
@@ -884,6 +886,7 @@ readElabUnits (p :: rest) =
     Nothing => readElabUnits rest
     Just mi => mi :: readElabUnits rest
 
+-- | 带会话 memo 的单模块干净判定读取。
 readOneElabUnitMemo : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member MutOp r => MutRef UnitMemo -> PackageContext -> ClosureMod -> Eff r (ClosureMod, Maybe ElabUnit)
 readOneElabUnitMemo memo ctx m =
   do
@@ -895,6 +898,7 @@ readOneElabUnitMemo memo ctx m =
     else
       pure (m, Nothing)
 
+-- | 带会话 memo 的干净模块判定。
 ownCleanInfoWithMemo : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member MutOp r => MutRef UnitMemo -> PackageContext -> List ClosureMod -> Eff r (Maybe (List ElabUnit))
 ownCleanInfoWithMemo memo ctx mods =
   do

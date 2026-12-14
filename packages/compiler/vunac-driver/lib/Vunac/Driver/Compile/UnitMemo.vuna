@@ -32,6 +32,7 @@ memoBudgetEnv = "VUNA_MEMO_MB"
 memoEnableEnv : String
 memoEnableEnv = "VUNA_MEMO"
 
+-- | 缺省预算（MiB）。
 memoDefaultBudgetMb : Int
 memoDefaultBudgetMb = 64
 
@@ -39,6 +40,7 @@ memoDefaultBudgetMb = 64
 export memoPayloadFactor : Int
 memoPayloadFactor = 4
 
+-- | 一条会话条目：解码后的单元、估算字节与淘汰元数据。
 export record MemoEntry(..) where
   meUnit : ElabUnit
   meBytes : Int
@@ -50,11 +52,13 @@ export record MemoEntry(..) where
   -- | 依赖方已经全部完成；pin 归零后可在安全点丢弃。
   meReleased : Bool
 
+-- | 一次安全点上的淘汰计数（按原因分开，供观测与测试）。
 export record MemoEvicts(..) where
   evLastDependent : Int
   evBudget : Int
   evGeneration : Int
 
+-- | 会话级精化单元表与会话状态。
 export record UnitMemo(..) where
   umEntries : HashMap.HashMap Int MemoEntry
   umBytes : Int
@@ -76,6 +80,7 @@ export record UnitMemo(..) where
   -- | 激活前收到的查询图（激活时一次性应用）。
   umPendingGraph : List GraphNode
 
+-- | 构造空表。
 export emptyUnitMemo : Bool -> Int -> UnitMemo
 emptyUnitMemo enabled budget =
   UnitMemo
@@ -94,9 +99,11 @@ emptyUnitMemo enabled budget =
     False
     []
 
+-- | 关闭状态的表（读路径照常走对象库）。
 export disabledUnitMemo : UnitMemo
 disabledUnitMemo = emptyUnitMemo False 0
 
+-- | 零淘汰计数。
 emptyEvicts : MemoEvicts
 emptyEvicts = MemoEvicts 0 0 0
 
@@ -119,24 +126,30 @@ unitMemoFromEnvEff =
 -- ---------------------------------------------------------------
 -- 纯策略
 -- ---------------------------------------------------------------
+-- | 当前估算占用字节。
 export memoBytesOf : UnitMemo -> Int
 memoBytesOf memo = memo.umBytes
 
+-- | 当前条目数。
 export memoEntryCountOf : UnitMemo -> Int
 memoEntryCountOf memo = natToInt (HashMap.size memo.umEntries)
 
+-- | 接口节点尚未完成的依赖方数量（`0` 表示已可丢）。
 export memoRemainingOf : UnitMemo -> Int -> Int
 memoRemainingOf memo key =
   case HashMap.lookup key memo.umRemain of
     Just n => n
     Nothing => 0
 
+-- | 会话已激活且表内有该 key。
 export memoHas : UnitMemo -> Int -> Bool
 memoHas memo key = memoActive memo && HashMap.member key memo.umEntries
 
+-- | memo 是否已启用并激活（第一次写回后）。
 export memoActive : UnitMemo -> Bool
 memoActive memo = memo.umEnabled && memo.umActive
 
+-- | 查表并更新最近使用 / scope pin。
 export memoLookupPure : UnitMemo -> Int -> (UnitMemo, Maybe ElabUnit)
 memoLookupPure memo key =
   if not (memoActive memo) then
@@ -151,6 +164,7 @@ memoLookupPure memo key =
         in (memo1, Just entry1.meUnit)
 
 -- 命中时更新最近使用时间；scope 内第一次访问时 pin 一格。
+-- | 命中时更新 `lastUse`；scope 内首次访问时 pin 一格。
 touchInScope : UnitMemo -> Int -> Int -> MemoEntry -> (UnitMemo, MemoEntry)
 touchInScope memo key tick entry =
   let
@@ -167,6 +181,7 @@ touchInScope memo key tick entry =
           entry2 = { entry1 | mePin = entry1.mePin + 1 }
         in ({ memo1 | umScopeStack = (key :: frame) :: rest, umEntries = HashMap.insert key entry2 entries1 }, entry2)
 
+-- | 插入 / 覆盖条目并执行预算淘汰。
 export memoInsertPure : UnitMemo -> Int -> ElabUnit -> Int -> (UnitMemo, MemoEvicts)
 memoInsertPure memo key unit bytes =
   if not (memoActive memo) then
@@ -184,6 +199,7 @@ memoInsertPure memo key unit bytes =
       memo1 = { memo0 | umEntries = HashMap.insert key entry1 memo0.umEntries, umBytes = memo.umBytes - oldBytes + bytes, umTick = tick }
     in evictBudget memo1 emptyEvicts
 
+-- | 插入时按当前 scope 记 pin。
 pinNew : UnitMemo -> Int -> Int -> MemoEntry -> (UnitMemo, MemoEntry)
 pinNew memo key tick entry =
   let
@@ -195,6 +211,7 @@ pinNew memo key tick entry =
         entry2 = { entry1 | mePin = 1 }
       in ({ memo | umScopeStack = (key :: frame) :: rest }, entry2)
 
+-- | 删条目并扣减字节账。
 removeEntry : UnitMemo -> Int -> UnitMemo
 removeEntry memo key =
   case HashMap.lookup key memo.umEntries of
@@ -206,9 +223,11 @@ removeEntry memo key =
       }
 
 -- 超预算时按最久未用淘汰（跳过 pinned）。fuel = 条目数 + 1，保证终止。
+-- | 按最久未用淘汰到预算内（跳过 pinned）。
 evictBudget : UnitMemo -> MemoEvicts -> (UnitMemo, MemoEvicts)
 evictBudget memo evicts = evictBudgetFuel (memoEntryCountOf memo + 1) memo evicts
 
+-- | 带 fuel 的预算淘汰。
 evictBudgetFuel : Int -> UnitMemo -> MemoEvicts -> (UnitMemo, MemoEvicts)
 evictBudgetFuel fuel memo evicts =
   if fuel <= 0 || memo.umBytes <= memo.umBudget then
@@ -218,17 +237,20 @@ evictBudgetFuel fuel memo evicts =
       Nothing => (memo, evicts)
       Just key => evictBudgetFuel (fuel - 1) (removeEntry memo key) { evicts | evBudget = evicts.evBudget + 1 }
 
+-- | 最久未用的未 pin 条目。
 oldestUnpinned : HashMap.HashMap Int MemoEntry -> Maybe Int
 oldestUnpinned entries =
   case HashMap.toList entries of
     [] => Nothing
     pairs => oldestGo Nothing (filterUnpinned pairs)
 
+-- | 筛出未 pin 的条目。
 filterUnpinned : List (Int, MemoEntry) -> List (Int, MemoEntry)
 filterUnpinned [] = []
 filterUnpinned (p :: rest) =
   if (secondOf p).mePin == 0 then p :: filterUnpinned rest else filterUnpinned rest
 
+-- | 取最早条目（同刻按 key 决定顺序）。
 oldestGo : Maybe (Int, MemoEntry) -> List (Int, MemoEntry) -> Maybe Int
 oldestGo best [] =
   case best of
@@ -238,6 +260,7 @@ oldestGo Nothing (p :: rest) = oldestGo (Just p) rest
 oldestGo (Just best) (p :: rest) =
   if earlier p best then oldestGo (Just p) rest else oldestGo (Just best) rest
 
+-- | `lastUse` 更早，或同刻 key 更小。
 earlier : (Int, MemoEntry) -> (Int, MemoEntry) -> Bool
 earlier a b =
   let
@@ -247,6 +270,7 @@ earlier a b =
     eb = secondOf b
   in ea.meLastUse < eb.meLastUse || (ea.meLastUse == eb.meLastUse && ka < kb)
 
+-- | 进入 scope：顶层换代并淘汰两代前的 untracked 条目。
 export memoScopeBeginPure : UnitMemo -> (UnitMemo, MemoEvicts)
 memoScopeBeginPure memo =
   if not memo.umEnabled then
@@ -258,9 +282,11 @@ memoScopeBeginPure memo =
       memo1 = { memo | umScopeDepth = memo.umScopeDepth + 1, umGen = gen1, umScopeStack = [] :: memo.umScopeStack }
     in if top && memoActive memo1 then evictGeneration memo1 emptyEvicts else (memo1, emptyEvicts)
 
+-- | 按代际淘汰。
 evictGeneration : UnitMemo -> MemoEvicts -> (UnitMemo, MemoEvicts)
 evictGeneration memo evicts = evictGenerationFuel (memoEntryCountOf memo + 1) memo evicts
 
+-- | 带 fuel 的代际淘汰。
 evictGenerationFuel : Int -> UnitMemo -> MemoEvicts -> (UnitMemo, MemoEvicts)
 evictGenerationFuel fuel memo evicts =
   if fuel <= 0 then
@@ -270,12 +296,14 @@ evictGenerationFuel fuel memo evicts =
       Nothing => (memo, evicts)
       Just key => evictGenerationFuel (fuel - 1) (removeEntry memo key) { evicts | evGeneration = evicts.evGeneration + 1 }
 
+-- | 两代前、未 pin、无依赖方且未释放的条目。
 generationVictim : HashMap.HashMap Int MemoEntry -> Int -> Maybe Int
 generationVictim entries cutoff =
   case HashMap.toList entries of
     [] => Nothing
     pairs => generationGo Nothing (filterGeneration cutoff pairs)
 
+-- | 筛出代际淘汰候选。
 filterGeneration : Int -> List (Int, MemoEntry) -> List (Int, MemoEntry)
 filterGeneration cutoff [] = []
 filterGeneration cutoff (p :: rest) =
@@ -286,12 +314,14 @@ filterGeneration cutoff (p :: rest) =
   else
     filterGeneration cutoff rest
 
+-- | 取最小 key 的淘汰候选。
 generationGo : Maybe Int -> List (Int, MemoEntry) -> Maybe Int
 generationGo best [] = best
 generationGo Nothing (p :: rest) = generationGo (Just (firstOf p)) rest
 generationGo (Just best) (p :: rest) =
   generationGo (if firstOf p < best then Just (firstOf p) else Just best) rest
 
+-- | 退出 scope：解除 pin、清扫已释放条目并回到预算内。
 export memoScopeEndPure : UnitMemo -> (UnitMemo, MemoEvicts)
 memoScopeEndPure memo =
   if not memo.umEnabled then
@@ -310,6 +340,7 @@ memoScopeEndPure memo =
             (memo3, evicts1) = sweepReleased memo2
           in evictBudget memo3 evicts1
 
+-- | 解除一帧 scope 的 pin。
 unpinFrame : UnitMemo -> List Int -> UnitMemo
 unpinFrame memo [] = memo
 unpinFrame memo (key :: rest) =
@@ -320,9 +351,11 @@ unpinFrame memo (key :: rest) =
         Just entry => HashMap.insert key ({ entry | mePin = decInt entry.mePin }) memo.umEntries
   in unpinFrame { memo | umEntries = entries } rest
 
+-- | 清扫已释放且未 pin 的条目。
 sweepReleased : UnitMemo -> (UnitMemo, MemoEvicts)
 sweepReleased memo = sweepReleasedFuel (memoEntryCountOf memo + 1) memo emptyEvicts
 
+-- | 带 fuel 的 released 清扫。
 sweepReleasedFuel : Int -> UnitMemo -> MemoEvicts -> (UnitMemo, MemoEvicts)
 sweepReleasedFuel fuel memo evicts =
   if fuel <= 0 then
@@ -332,12 +365,14 @@ sweepReleasedFuel fuel memo evicts =
       Nothing => (memo, evicts)
       Just key => sweepReleasedFuel (fuel - 1) (removeEntry memo key) { evicts | evLastDependent = evicts.evLastDependent + 1 }
 
+-- | 已释放且未 pin 的条目。
 releasedVictim : HashMap.HashMap Int MemoEntry -> Maybe Int
 releasedVictim entries =
   case HashMap.toList entries of
     [] => Nothing
     pairs => releasedGo Nothing (filterReleased pairs)
 
+-- | 筛出 released 候选。
 filterReleased : List (Int, MemoEntry) -> List (Int, MemoEntry)
 filterReleased [] = []
 filterReleased (p :: rest) =
@@ -345,6 +380,7 @@ filterReleased (p :: rest) =
     entry = secondOf p
   in if entry.mePin == 0 && entry.meReleased then p :: filterReleased rest else filterReleased rest
 
+-- | 取最小 key 的 released 候选。
 releasedGo : Maybe Int -> List (Int, MemoEntry) -> Maybe Int
 releasedGo best [] = best
 releasedGo Nothing (p :: rest) = releasedGo (Just (firstOf p)) rest
@@ -364,6 +400,7 @@ memoReleasePure memo key =
       deps = fromMaybe [] (HashMap.lookup key memo.umDeps)
     in releaseDeps memo1 deps emptyEvicts
 
+-- | 递减一个依赖方的依赖计数，到 0 时淘汰或标记。
 releaseDeps : UnitMemo -> List Int -> MemoEvicts -> (UnitMemo, MemoEvicts)
 releaseDeps memo [] evicts = (memo, evicts)
 releaseDeps memo (dep :: rest) evicts =
@@ -404,6 +441,7 @@ memoActivatePure memo =
       memo2 = if memo.umGraphSeeded then memo1 else memoSeedGraphPure memo1 memo.umPendingGraph
     in { memo2 | umPendingGraph = [] }
 
+-- | 把「谁依赖我」展开成依赖表与 remaining。
 seedPairs : List (String, List String) -> HashMap.HashMap Int (List Int) -> HashMap.HashMap Int Int -> (HashMap.HashMap Int (List Int), HashMap.HashMap Int Int)
 seedPairs [] deps remain = (deps, remain)
 seedPairs (pair :: rest) deps remain =
@@ -414,6 +452,7 @@ seedPairs (pair :: rest) deps remain =
     remain1 = HashMap.insert target (natToInt (length dependents)) remain
   in seedPairs rest deps1 remain1
 
+-- | 把 target 追加到依赖方的依赖列表。
 insertDep : Int -> List Int -> HashMap.HashMap Int (List Int) -> HashMap.HashMap Int (List Int)
 insertDep target [] deps = deps
 insertDep target (dependent :: rest) deps =
@@ -436,6 +475,7 @@ memoFinishPure memo =
 -- ---------------------------------------------------------------
 -- Eff 包装（观测在这里发）
 -- ---------------------------------------------------------------
+-- | 按淘汰原因发计数事件。
 obsEvictsEff : {r : Row} -> MemoEvicts -> Eff r Unit
 obsEvictsEff evicts =
   do
@@ -456,24 +496,28 @@ obsEvictsEff evicts =
         pure 0
     pure ()
 
+-- | 发当前估算占用（gauge）。
 obsBytesEff : {r : Row} -> UnitMemo -> Eff r Unit
 obsBytesEff memo =
   do
     _ <- obsCountEff "vuna.counter.cache.memo.bytes" memo.umBytes
     pure ()
 
+-- | 读 memo 是否已激活。
 export memoActiveEff : {r : Row} -> {w : Member MutOp r} -> MutRef UnitMemo -> Eff r Bool
 memoActiveEff ref =
   do
     memo <- MutRef.read ref
     pure (memoActive memo)
 
+-- | 激活会话 memo。
 export memoActivateEff : {r : Row} -> {w : Member MutOp r} -> MutRef UnitMemo -> Eff r Unit
 memoActivateEff ref =
   do
     memo <- MutRef.read ref
     MutRef.write ref (memoActivatePure memo)
 
+-- | 查表；hit / miss 归调用方按「是否实际解码」计数。
 export memoLookupEff : {r : Row} -> {w : Member MutOp r} -> MutRef UnitMemo -> Int -> Eff r (Maybe ElabUnit)
 memoLookupEff ref key =
   do
@@ -482,6 +526,7 @@ memoLookupEff ref key =
     MutRef.write ref memo1
     pure found
 
+-- | 查 key 是否在表内。
 export memoHasEff : {r : Row} -> {w : Member MutOp r} -> MutRef UnitMemo -> Int -> Eff r Bool
 memoHasEff ref key =
   do
@@ -496,6 +541,7 @@ memoInsertWriteEff ref key unit bytes =
     MutRef.write ref (memoActivatePure memo)
     memoInsertEff ref key unit bytes
 
+-- | 插入 / 覆盖条目并发出淘汰与占用读数。
 export memoInsertEff : {r : Row} -> {w : Member MutOp r} -> MutRef UnitMemo -> Int -> ElabUnit -> Int -> Eff r Unit
 memoInsertEff ref key unit bytes =
   do
@@ -505,6 +551,7 @@ memoInsertEff ref key unit bytes =
     _ <- obsEvictsEff evicts
     obsBytesEff memo1
 
+-- | 进入 memo scope。
 export memoScopeBeginEff : {r : Row} -> {w : Member MutOp r} -> MutRef UnitMemo -> Eff r Unit
 memoScopeBeginEff ref =
   do
@@ -513,6 +560,7 @@ memoScopeBeginEff ref =
     MutRef.write ref memo1
     obsEvictsEff evicts
 
+-- | 退出 memo scope 并发出读数。
 export memoScopeEndEff : {r : Row} -> {w : Member MutOp r} -> MutRef UnitMemo -> Eff r Unit
 memoScopeEndEff ref =
   do
@@ -522,6 +570,7 @@ memoScopeEndEff ref =
     _ <- obsEvictsEff evicts
     obsBytesEff memo1
 
+-- | 登记一个依赖方已完成。
 export memoReleaseEff : {r : Row} -> {w : Member MutOp r} -> MutRef UnitMemo -> Int -> Eff r Unit
 memoReleaseEff ref key =
   do
@@ -530,12 +579,14 @@ memoReleaseEff ref key =
     MutRef.write ref memo1
     obsEvictsEff evicts
 
+-- | 把查询图交给 memo（未激活时暂存）。
 export memoSeedGraphEff : {r : Row} -> {w : Member MutOp r} -> MutRef UnitMemo -> List GraphNode -> Eff r Unit
 memoSeedGraphEff ref nodes =
   do
     memo <- MutRef.read ref
     MutRef.write ref (memoSeedGraphPure memo nodes)
 
+-- | 会话收尾并发出占用倒数。
 export memoFinishEff : {r : Row} -> {w : Member MutOp r} -> MutRef UnitMemo -> Eff r Unit
 memoFinishEff ref =
   do
@@ -553,9 +604,11 @@ memoSummaryLogEff ref =
       _ = log! "info" "iface-memo enabled=${boolText memo.umEnabled} entries=${strFromInt (memoEntryCountOf memo)} bytes=${strFromInt memo.umBytes}"
     in pure ()
 
+-- | Bool → 日志文本。
 boolText : Bool -> String
 boolText True = "1"
 boolText False = "0"
 
+-- | 非负递减。
 decInt : Int -> Int
 decInt n = if n > 0 then n - 1 else 0
