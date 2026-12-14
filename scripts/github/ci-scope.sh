@@ -64,10 +64,14 @@ while IFS=$'\t' read -r run created url; do
   fi
   payload=$(unzip -p "$tmp/a.zip" ci-scope.json 2>/dev/null || true)
   [ -n "$payload" ] || continue
+  # 排队/墙钟要用 run 自己的时间戳：artifact 的 `created_at` 是 plan job 末尾上传时的时间，
+  # 拿它算「run 创建 → job 开始」只会得到负数。
+  meta=$(gh api "repos/$REPO/actions/runs/$run" \
+    --jq '{created: .created_at, started: (.run_started_at // .created_at)}' 2>/dev/null || echo '{}')
   jobs=$(gh api "repos/$REPO/actions/runs/$run/jobs?per_page=100" \
     --jq '[.jobs[] | {started: (.started_at // .created_at), done: (.completed_at // .started_at)}]' 2>/dev/null || echo '[]')
-  jq -cn --argjson run "$run" --arg created "$created" --argjson scope "$payload" --argjson jobs "$jobs" \
-    '$scope + {run: $run, createdAt: $created, jobs: $jobs}' >>"$tmp/runs.jsonl"
+  jq -cn --argjson run "$run" --arg created "$created" --argjson meta "$meta" --argjson scope "$payload" --argjson jobs "$jobs" \
+    '$scope + {run: $run, artifactCreatedAt: $created, createdAt: ($meta.created // $created), startedAt: ($meta.started // $created), jobs: $jobs}' >>"$tmp/runs.jsonl"
 done <"$tmp/artifacts.tsv"
 
 if [ ! -s "$tmp/runs.jsonl" ]; then
@@ -82,15 +86,20 @@ jq -s --argjson days "$DAYS" '
       else $s[((($s | length) / 2) | floor)] end;
   # 时间戳缺失（job 还没开始）时按 0 处理，避免 `fromdateiso8601` 拿到 null。
   def epoch: if type == "string" then fromdateiso8601 else null end;
-  def span($a; $b):
-    ($a | epoch) as $x | ($b | epoch) as $y
-    | if $x == null or $y == null then 0 else $y - $x end;
+  # 最早的 job 开始 / 最晚的 job 结束（run 级时间戳）。
+  def firstStart: [.jobs[]? | .started] | map(epoch) | map(select(. != null)) | min;
+  def lastDone: [.jobs[]? | .done] | map(epoch) | map(select(. != null)) | max;
+  # 墙钟 = run 开始到最晚 job 结束（并行 job 不重复计算）。
   def wall:
-    [.jobs[]? | span(.started; .done)] | add // 0;
-  # 排队 = run 创建到最早的 job 开始（job 在 job 上下文里，run 级字段要先绑定）。
+    (.startedAt | epoch) as $s
+    | lastDone as $e
+    | if $s == null or $e == null then 0 else $e - $s end
+    | if . < 0 then 0 else . end;
+  # 排队 = run 创建到最早 job 开始。
   def queue:
-    . as $run
-    | [.jobs[]? | span($run.createdAt; .started)] | min // 0
+    (.createdAt | epoch) as $c
+    | firstStart as $s
+    | if $c == null or $s == null then 0 else $s - $c end
     | if . < 0 then 0 else . end;
   . as $runs
   | ($runs | group_by(.side)) as $groups
