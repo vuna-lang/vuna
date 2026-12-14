@@ -95,12 +95,26 @@ changelog：它们的发布说明由 `git log v<上一个发布>..HEAD` 现生�
 
 | workflow | 触发 | 做什么 |
 | --- | --- | --- |
-| `release.yml` | `vuna.toml` 变更落到 main / 手动 | `release` profile 全量门禁 → `vuna-release check` → 构建 `kind=release` → 校验 `build-version` → 打 tag `v<version>` → 上传产物与发布 |
+| `release.yml` | `vuna.toml` 变更落到 main / 手动 | `release` profile 全量门禁 → `vuna-release check` → 构建 `kind=release` → 自举链（stage0→3）→ 打 tag `v<version>` → 上传产物与发布 |
 | `nightly.yml` | 每日 `0 19 * * *`（北京 03:00）/ 手动 | `nightly` profile 全量门禁 → 构建 `kind=nightly`（版本日期取北京日期）→ 与上一夜摘要相同则跳过 → 更新滚动 `nightly` release |
 
 - 两个 workflow 都复用 `_verify.yml`，`release` / `nightly` profile 都是全量计划。
-- 发布 job 只读仓库：产物是 `vuna-<version>-x86_64-linux.tar.zst` + `SHA256SUMS`；
-  正式版以 `CHANGELOG.md` 的段落作发布说明，预览版用上一个发布 tag 起的 `git log`。
+- 发布 job 只读仓库：正式版以 `CHANGELOG.md` 的段落作发布说明，预览版用上一个发布
+  tag 起的 `git log`；发布说明末尾附自举链的 stage 摘要。
+- release 每次上传的资产：
+
+  | 资产 | 内容 |
+  | --- | --- |
+  | `vuna-<version>-x86_64-linux.tar.zst` | 产品 bundle（安装布局，含 `kind=release` 的 `build-version`） |
+  | `vunac-<version>-x86_64-linux.tar.zst` | 自举编译器：`bin/vunac`（stage 3，`--opt 3`）+ `build-version` + `meta.json` |
+  | `vunac-<version>-x86_64-linux.s.tar.zst` | 与自举编译器同一次 pack 产出的 `.s` 文件集（只做审计） |
+  | `vunac-<version>-x86_64-linux.meta.json` | 自举链身份：版本、opt 级别、stage0 与各跳摘要 |
+  | `SHA256SUMS` | 三个 tarball 的 sha256 |
+
+- 自举链由 `scripts/release/bootstrap.sh` 执行：stage0（`seed-native/`）→ stage1 → stage2 →
+  stage3，要求 `sha256(stage2) == sha256(stage3)` 且 stage2 / stage3 的 `.s` 文件集逐字节
+  一致。发布消费的是 stage3 二进制；`.s` 只做审计，不是任何构建的输入。
+
 - 发布不写仓库状态：`channels` 由 tag 现算；重复触发现有 tag 时直接跳过。
 - 发布 PR 由 `scripts/release/please.sh <version>` 生成（bump workspace 版本、轮换 seed、
   跑门禁、开 PR）；门禁未通过时条目会原样打印，必须在同一个 PR 内补齐。

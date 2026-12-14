@@ -1,7 +1,7 @@
 name: release
 
 # 版本发布：`vuna.toml` 的 `[workspace] version` 变更落到 main 后，
-# 用 `release` profile 跑全量门禁 → 构建 `kind=release` → 打 tag → 上传产物并发布。
+# 用 `release` profile 跑全量门禁 → 构建 `kind=release` → 走自举链 → 打 tag → 上传产物并发布。
 #
 # 发布不写仓库状态：通道由 tag 现算（`unstable` = 最新发布，`stable` = 最新正式版），
 # 版本串与摘要口径见 docs/reference/process/release.md。
@@ -32,7 +32,7 @@ jobs:
   publish:
     needs: verify
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
@@ -65,6 +65,7 @@ jobs:
           nix run .#vuna-release -- check --release "${{ steps.v.outputs.version }}" "$@"
 
       - name: 构建（release 口径）
+        id: build
         if: steps.v.outputs.tagged == 'false'
         env:
           VUNA_BUILD_KIND: release
@@ -76,8 +77,41 @@ jobs:
             "$version"+h*) ;;
             *) echo "build-version 与 workspace 版本不一致：$got" >&2; exit 1 ;;
           esac
+          echo "buildVersion=$got" >> "$GITHUB_OUTPUT"
           tar --zstd -cf "vuna-$version-x86_64-linux.tar.zst" -C result .
-          sha256sum "vuna-$version-x86_64-linux.tar.zst" > SHA256SUMS
+
+      # 自举链只产出发布信任锚点：stage 3 编译器 + 它的 .s 审计文件集。
+      # stage 0 是 `seed-native/`（`VUNA_SEED`，由 `.#check-compiler` shell 注入），链路与
+      # 校验见 `scripts/release/bootstrap.sh`。
+      - name: 自举链（stage0 → stage3）
+        if: steps.v.outputs.tagged == 'false'
+        env:
+          BOOTSTRAP_VERSION: ${{ steps.build.outputs.buildVersion }}
+          BOOTSTRAP_OUT: bootstrap
+        run: |
+          nix develop .#check-compiler -c env \
+            VUNA_BUILD_KIND=release \
+            VUNA_BUILD_VERSION="$BOOTSTRAP_VERSION" \
+            sh scripts/release/bootstrap.sh "$BOOTSTRAP_OUT"
+
+      - name: 打包
+        if: steps.v.outputs.tagged == 'false'
+        env:
+          BUILD_VERSION: ${{ steps.build.outputs.buildVersion }}
+        run: |
+          version='${{ steps.v.outputs.version }}'
+          test -x bootstrap/compiler/bin/vunac
+          test -n "$(find bootstrap/audit/s -type f -name '*.s' -print -quit)"
+          jq -e . bootstrap/compiler/meta.json >/dev/null
+          printf '%s\n' "$BUILD_VERSION" > bootstrap/compiler/build-version
+          tar --zstd -cf "vunac-$version-x86_64-linux.tar.zst" -C bootstrap/compiler .
+          tar --zstd -cf "vunac-$version-x86_64-linux.s.tar.zst" -C bootstrap/audit s
+          cp bootstrap/compiler/meta.json "vunac-$version-x86_64-linux.meta.json"
+          sha256sum \
+            "vuna-$version-x86_64-linux.tar.zst" \
+            "vunac-$version-x86_64-linux.tar.zst" \
+            "vunac-$version-x86_64-linux.s.tar.zst" > SHA256SUMS
+          cat SHA256SUMS
 
       - name: 发布说明
         if: steps.v.outputs.tagged == 'false'
@@ -95,6 +129,13 @@ jobs:
               git log --no-merges --pretty='- %s' > notes.md
             fi
           fi
+          # 自举产物身份写进发布说明，便于下游按版本核对。
+          {
+            echo
+            echo '```text'
+            cat bootstrap/compiler/stage-hashes.txt
+            echo '```'
+          } >> notes.md
 
       - name: 打 tag
         if: steps.v.outputs.tagged == 'false'
@@ -108,12 +149,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version='${{ steps.v.outputs.version }}'
+          assets=(
+            "vuna-$version-x86_64-linux.tar.zst"
+            "vunac-$version-x86_64-linux.tar.zst"
+            "vunac-$version-x86_64-linux.s.tar.zst"
+            "vunac-$version-x86_64-linux.meta.json"
+            "SHA256SUMS"
+          )
           if [ '${{ steps.v.outputs.prerelease }}' = "true" ]; then
-            gh release create "v$version" \
-              "vuna-$version-x86_64-linux.tar.zst" SHA256SUMS \
+            gh release create "v$version" "${assets[@]}" \
               --title "vuna $version" --notes-file notes.md --prerelease
           else
-            gh release create "v$version" \
-              "vuna-$version-x86_64-linux.tar.zst" SHA256SUMS \
+            gh release create "v$version" "${assets[@]}" \
               --title "vuna $version" --notes-file notes.md --latest
           fi
