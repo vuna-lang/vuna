@@ -517,24 +517,24 @@ instance Applicative (Eff r) where
                 MkEff fb => f (fa u) (fb u)
       )
 
--- | 派发 id 版核心发送：keyId/nameId 由 lowering 的派发 pass 填好。
-export sendCoreId : (e : Type) -> {r : Row} -> {op : Type} -> {x : Type} -> (key : String) -> (name : String) -> (keyId : Int) -> (nameId : Int) -> (o : op) -> Eff r x
-sendCoreId e key name keyId nameId o = MkEff (\_ => prim_effectPerformId key name keyId nameId o)
+-- | 派发 id 版核心发送：keyId 由 lowering 的派发 pass 填好。
+export sendCoreId : (e : Type) -> {r : Row} -> {op : Type} -> {x : Type} -> (key : String) -> (keyId : Int) -> (o : op) -> Eff r x
+sendCoreId e key keyId o = MkEff (\_ => prim_effectPerformId key keyId o)
 
 -- | 派发 id 版核心 handler。
-export handleCoreId : (e : Type) -> {r : Row} -> {op : Type} -> {a : Type} -> {b : Type} -> {h : Type} -> (key : String) -> (name : String) -> (keyId : Int) -> (nameId : Int) -> (a -> b) -> h -> Eff r a -> Eff (rowRem e r) b
-handleCoreId e key name keyId nameId ret opH comp =
+export handleCoreId : (e : Type) -> {r : Row} -> {op : Type} -> {a : Type} -> {b : Type} -> {h : Type} -> (key : String) -> (keyId : Int) -> (a -> b) -> h -> Eff r a -> Eff (rowRem e r) b
+handleCoreId e key keyId ret opH comp =
   MkEff (
       \u =>
         case comp of
-          MkEff f => prim_effectHandleId key name keyId nameId ret opH f u
+          MkEff f => prim_effectHandleId key keyId ret opH f u
     )
 
 -- | 行首条目版核心 handler。
-export handleCoreAtId : (e : Type) -> {er : Row} -> {op : Type} -> {a : Type} -> {b : Type} -> {h : Type} -> (key : String) -> (name : String) -> (keyId : Int) -> (nameId : Int) -> (a -> b) -> h -> Eff (e :: er) a -> Eff er b
-handleCoreAtId e key name keyId nameId ret opH comp =
+export handleCoreAtId : (e : Type) -> {er : Row} -> {op : Type} -> {a : Type} -> {b : Type} -> {h : Type} -> (key : String) -> (keyId : Int) -> (a -> b) -> h -> Eff (e :: er) a -> Eff er b
+handleCoreAtId e key keyId ret opH comp =
   MkEff (
       \u =>
         case comp of
-          MkEff f => prim_effectHandleId key name keyId nameId ret opH f u
+          MkEff f => prim_effectHandleId key keyId ret opH f u
     )

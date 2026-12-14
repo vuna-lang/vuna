@@ -1,13 +1,12 @@
 -- Vuna.Ir.EffectDispatch：效应派发的字符串路由 → 整数 id。
 --
--- Elab 产出 `performCore n key sig op` / `handleWith n key …`；基库包装调用
--- `sendCore … "console" n …`。这些应用的**前两个运行时实参**是路由对 (key, name)：
--- 本 pass 把它换成同族的 `*Id` 入口，并在这一对后面插入 `effectId` 实参。字面量在
--- 这里折成整数常量，变量留给运行时 `effectId`。机器与 OCaml 运行时的 handler 匹配
--- 因此只比整数。
+-- Elab 产出 `performCoreLabel key sig op`；基库包装调用 `sendCore … "console" …`。
+-- 这些应用的**第一个运行时实参**是路由 key：本 pass 把它换成同族的 `*Id` 入口，并在
+-- key 后面插入 `effectId` 实参。字面量在这里折成整数常量，变量留给运行时 `effectId`。
+-- 运行时的 handler 匹配因此只比整数。
 --
--- 只改写**旧 arity** 的调用点（3 = `sendCore` / `performCore`，5 = `handleCore*` /
--- `handleWith*`）：基库里显式传 id 的内部调用已经是新 arity，原样跳过。
+-- 只改写**旧 arity** 的调用点（2 = `sendCore`，4 = `handleCore*`）：基库里显式传 id 的
+-- 内部调用已经是新 arity，原样跳过。
 --
 -- 边界：本模块只 import `Ir.Model` 与 Base 的纯数据结构；不 import 后端。
 module Vuna.Ir.EffectDispatch where
@@ -18,20 +17,17 @@ import Vunac.Base.Intrinsics
 import Vuna.Ir.Model
 import Vuna.Ir.Sym
 
--- | 派发入口的旧 arity → 整数 id 版的入口名。命中时在路由对后面插入两个 id 实参：
--- `f a b rest…` → `fId a b (idOf a) (idOf b) rest…`。
+-- | 派发入口的旧 arity → 整数 id 版的入口名。命中时在 key 后面插入 id 实参：
+-- `f key rest…` → `fId key (idOf key) rest…`。
 dispatchIdNameOf : String -> Int -> Maybe String
 dispatchIdNameOf name arity =
   if name == effSendCoreName then
-    if arity == 3 then Just effSendCoreIdName else Nothing
+    if arity == 2 then Just effSendCoreIdName else Nothing
   else
     case name of
-      "Base.Effect.Core.performCore" => if arity == 3 then Just "Base.Effect.Core.performCoreId" else Nothing
-      "Base.Effect.Core.handleCore" => if arity == 5 then Just "Core.handleCoreId" else Nothing
-      "Base.Effect.Core.handleCoreAt" => if arity == 5 then Just "Core.handleCoreAtId" else Nothing
-      "Base.Effect.Core.handleCoreLin" => if arity == 5 then Just "Base.Effect.Core.handleCoreLinId" else Nothing
-      "Base.Effect.Core.handleWith" => if arity == 5 then Just "Base.Effect.Core.handleWithId" else Nothing
-      "Base.Effect.Core.handleWithAt" => if arity == 5 then Just "Base.Effect.Core.handleWithAtId" else Nothing
+      "Base.Effect.Core.handleCore" => if arity == 4 then Just "Core.handleCoreId" else Nothing
+      "Base.Effect.Core.handleCoreAt" => if arity == 4 then Just "Core.handleCoreAtId" else Nothing
+      "Base.Effect.Core.handleCoreLin" => if arity == 4 then Just "Core.handleCoreLinId" else Nothing
       _ => Nothing
 
 -- | 应用脊的一个实参：保留原节点的类型槽（插入的新实参没有槽）。
@@ -59,17 +55,17 @@ dispatchIdArg : Ir -> Ir
 dispatchIdArg (IrStr s) = IrInt (dispatchIdOf s)
 dispatchIdArg e = IrRtApp (RtC RtEffectId) [e]
 
--- | 一个应用脊的派发改写：旧 arity 命中时在路由对后面插入两个 id 实参。
--- 只在**最外层**调用：子前缀（`f a` / `f a b`）不是调用点，不能按旧 arity 改写。
+-- | 一个应用脊的派发改写：旧 arity 命中时在 key 后面插入 id 实参。
+-- 只在**最外层**调用：子前缀（`f key`）不是调用点，不能按旧 arity 改写。
 dispatchSpine : Ir -> List SpineArg -> Ir
 dispatchSpine (head@(IrGlobal name)) args =
   case dispatchIdNameOf name (argCount args) of
     Just idName =>
       case args of
-        a :: b :: rest =>
+        a :: rest =>
           buildSpine
             (IrGlobal idName)
-            (a :: b :: SpineArg (Just (IrTyOpaque, IrTyOpaque)) (dispatchIdArg a.saValue) :: SpineArg (Just (IrTyOpaque, IrTyOpaque)) (dispatchIdArg b.saValue) :: rest)
+            (a :: SpineArg (Just (IrTyOpaque, IrTyOpaque)) (dispatchIdArg a.saValue) :: rest)
         _ => buildSpine head args
     Nothing => buildSpine head args
 dispatchSpine head args = buildSpine head args
