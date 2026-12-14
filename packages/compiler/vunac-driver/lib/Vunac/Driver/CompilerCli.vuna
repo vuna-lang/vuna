@@ -269,7 +269,10 @@ applyManifestOpts (Just pkg) o =
         o.optDiagFormat
       else if lang == "en" then
         fmt0
-      else if man.manifestDiagFormat == Nothing then "human" else fmt0
+      else if man.manifestDiagFormat == Nothing then
+        "human"
+      else
+        fmt0
     showW =
       if o.optWarningsExplicit then
         o.optShowWarnings
@@ -476,7 +479,10 @@ findPkgRootGo fuel dir =
                     Just n => n
                 ErrC _ => ""
           in pure (dir, name)
-      else if dir == "/" || dir == "." then pure ("", "") else findPkgRootGo (fuel - 1) (dirOf dir)
+      else if dir == "/" || dir == "." then
+        pure ("", "")
+      else
+        findPkgRootGo (fuel - 1) (dirOf dir)
 
 sourceRefEff : HasEff FsOp r, HasEff EnvOp r => String -> Eff r SourceRef
 sourceRefEff file =
@@ -601,7 +607,10 @@ parseIntChars [] acc count fallback = if count == 0 then fallback else acc
 parseIntChars (c :: cs) acc count fallback =
   if c >= 48 && c <= 57 then
     parseIntChars cs (acc * 10 + (c - 48)) (count + 1) fallback
-  else if count == 0 then fallback else acc
+  else if count == 0 then
+    fallback
+  else
+    acc
 
 -- | `--wasm-opt N`：只接受 0–3（binaryen 的 -O0..-O3）。
 parseWasmOptLevel : String -> Maybe Int
