@@ -1,7 +1,7 @@
 [case]
 name = "vuna-metrics"
 cost = "standard"
-tags = ["kind:backend", "pkg:vunac", "only:nightly"]
+tags = ["kind:backend", "pkg:vunac", "only:merge", "only:nightly"]
 weight = 7
 requires = ["vunac", "exec-path", "base"]
 description = "metric 子句不改变 native .s / wasm main.wat 编译产物"
