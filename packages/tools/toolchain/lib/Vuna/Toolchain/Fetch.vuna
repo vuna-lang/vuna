@@ -667,7 +667,10 @@ pinGo pins (line :: rest) current wroteIdentity =
               case lookupPin alias pins of
                 Nothing => line :: pinGo pins rest current wroteIdentity
                 Just info => replaceHashLine info line :: identityLine info :: pinGo pins rest current True
-            else if startsWith "identity" (trim line) && wroteIdentity then pinGo pins rest current wroteIdentity else line :: pinGo pins rest current wroteIdentity
+            else if startsWith "identity" (trim line) && wroteIdentity then
+              pinGo pins rest current wroteIdentity
+            else
+              line :: pinGo pins rest current wroteIdentity
           Nothing => line :: pinGo pins rest current wroteIdentity
 
 -- | 内部：pin 要写入的 `identity` 行。

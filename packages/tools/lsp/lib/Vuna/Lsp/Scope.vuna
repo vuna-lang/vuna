@@ -237,7 +237,10 @@ preludeInfo name =
     case findIntrinsic name of
       Just i => Just ("${name} : ${ityText (intrinsicSignature i)}", preludeNote)
       Nothing => Nothing
-  else if isIntrinsicTypeName name then Just ("${name} : ${kindText name}", preludeNote) else Nothing
+  else if isIntrinsicTypeName name then
+    Just ("${name} : ${kindText name}", preludeNote)
+  else
+    Nothing
 
 -- | 内建原语的 hover 说明。
 preludeNote : String

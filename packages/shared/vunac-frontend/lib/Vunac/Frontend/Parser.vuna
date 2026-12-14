@@ -2168,7 +2168,10 @@ dottedNameTextRest [] = True
 dottedNameTextRest (c :: rest) =
   if isIdentChar c then
     dottedNameTextRest rest
-  else if c == 46 then dottedNameTextDot rest else False
+  else if c == 46 then
+    dottedNameTextDot rest
+  else
+    False
 
 -- | `.` 之后的第一个字符必须是标识符起点，段不能为空。
 dottedNameTextDot : List Int -> Bool

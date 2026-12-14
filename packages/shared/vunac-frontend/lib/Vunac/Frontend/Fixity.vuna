@@ -310,7 +310,10 @@ reorderExprF : Int -> FixityTable -> Expr -> Check Expr
 reorderExprF fuel t (e@(EApp (EVar _ _) [_, _] _)) =
   if fuel <= 0 then
     icFuel "infix reorder"
-  else if isChainNode t e then reorderChainF (fuel - 1) t e else reorderNonChainF (fuel - 1) t e
+  else if isChainNode t e then
+    reorderChainF (fuel - 1) t e
+  else
+    reorderNonChainF (fuel - 1) t e
 reorderExprF fuel t e =
   if fuel <= 0 then icFuel "infix reorder" else reorderNonChainF (fuel - 1) t e
 

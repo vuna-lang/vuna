@@ -526,7 +526,10 @@ anyLabelPattern [] _ = False
 anyLabelPattern (pat :: rest) labels =
   if startsWith "layer:" pat then
     if memName pat labels then True else anyLabelPattern rest labels
-  else if memName ("matrix:" ++ pat) labels then True else anyLabelPattern rest labels
+  else if memName ("matrix:" ++ pat) labels then
+    True
+  else
+    anyLabelPattern rest labels
 
 -- | 内部：`--backend` 模式命中标签表：`all` 恒真，其余匹配 `backend:<目标>`。
 anyBackendLabel : List String -> List String -> Bool
@@ -534,7 +537,10 @@ anyBackendLabel [] _ = False
 anyBackendLabel (b :: rest) labels =
   if b == "all" then
     True
-  else if memName ("backend:" ++ b) labels then True else anyBackendLabel rest labels
+  else if memName ("backend:" ++ b) labels then
+    True
+  else
+    anyBackendLabel rest labels
 
 -- | 内部：id 或 tag 命中任一子串。
 matchesAny : String -> List String -> List String -> Bool

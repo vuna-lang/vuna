@@ -58,7 +58,10 @@ dumpAfter "anf2" program = dumpAnf 2 program
 dumpAfter name program =
   if startsWith "ir." name then
     dumpIrPass name program
-  else if startsWith "wasm." name then dumpWasmPass name program else OkC (renderProgram program)
+  else if startsWith "wasm." name then
+    dumpWasmPass name program
+  else
+    OkC (renderProgram program)
 
 dumpWasmPass : String -> IrProgram -> Check String
 dumpWasmPass name program =

@@ -1355,7 +1355,12 @@ effectiveTimeout : Int -> Int -> Int
 effectiveTimeout cap declared =
   if cap <= 0 then
     declared
-  else if declared <= 0 then cap else if cap < declared then cap else declared
+  else if declared <= 0 then
+    cap
+  else if cap < declared then
+    cap
+  else
+    declared
 
 -- | 内部：展开侧车文本里的变量（`$VUNA_SUITE_ROOT` 必须先于 `$VUNA`；`$VUNAC` 先于两者）。
 substSideText : SideCtx -> TEnv.Env -> CaseToml.Sidecar -> String -> String -> String

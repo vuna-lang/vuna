@@ -101,7 +101,10 @@ mergeUnion xs [] = xs
 mergeUnion (x :: xs) (y :: ys) =
   if x == y then
     x :: mergeUnion xs ys
-  else if x < y then x :: mergeUnion xs (y :: ys) else y :: mergeUnion (x :: xs) ys
+  else if x < y then
+    x :: mergeUnion xs (y :: ys)
+  else
+    y :: mergeUnion (x :: xs) ys
 
 mergeDiff : List Int -> List Int -> List Int
 mergeDiff [] _ = []
@@ -109,7 +112,10 @@ mergeDiff xs [] = xs
 mergeDiff (x :: xs) (y :: ys) =
   if x == y then
     mergeDiff xs ys
-  else if x < y then x :: mergeDiff xs (y :: ys) else mergeDiff (x :: xs) ys
+  else if x < y then
+    x :: mergeDiff xs (y :: ys)
+  else
+    mergeDiff (x :: xs) ys
 
 -- ---------------------------------------------------------------
 -- 基本块

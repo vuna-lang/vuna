@@ -94,7 +94,10 @@ export selectorMatches : String -> String -> Bool
 selectorMatches selector id =
   if endsWith "*" selector then
     startsWith (substring 0 (byteLength selector - 1) selector) id
-  else if endsWith "/" selector then startsWith selector id else selector == id
+  else if endsWith "/" selector then
+    startsWith selector id
+  else
+    selector == id
 
 -- | 内部：任一选择器命中。
 anySelector : List String -> String -> Bool
@@ -166,7 +169,10 @@ parseDigits [] acc seen = if seen == 0 then Nothing else Just acc
 parseDigits (c :: rest) acc seen =
   if c >= 48 && c <= 57 then
     parseDigits rest (acc * 10 + (c - 48)) 1
-  else if seen == 0 then Nothing else Just acc
+  else if seen == 0 then
+    Nothing
+  else
+    Just acc
 
 -- | 耗时表里的 stale id（case 已删除）。
 export staleCostIds : List (String, Int) -> List String -> List String

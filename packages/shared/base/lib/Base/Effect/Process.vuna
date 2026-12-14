@@ -265,7 +265,10 @@ processOpHIOWithHost i op k =
           k ChildEof
         else if ok == 2 then
           k ChildTimeout
-        else if ok /= 0 then processFail (processErrorOfCode "read" ok) else k (ChildData s)
+        else if ok /= 0 then
+          processFail (processErrorOfCode "read" ok)
+        else
+          k (ChildData s)
     ChildClose h =>
       do
         n <- hostSync (@vuna@prim_eff_childClose h)

@@ -222,7 +222,18 @@ classify name =
     case overParts rsOverValuePrefix name of
       Just (short, targets) => Just (RsOverValue short targets)
       Nothing => Nothing
-  else if startsWith rsMacroRefPrefix name then Just $ RsMacroRef $ dropNamePrefix rsMacroRefPrefix name else if startsWith rsMacroPrefix name then Just $ RsMacro $ dropNamePrefix rsMacroPrefix name else if startsWith rsDoBindPrefix name then Just $ RsDoBind $ dropNamePrefix rsDoBindPrefix name else if startsWith rsDoIgnorePrefix name then Just $ RsDoIgnore $ dropNamePrefix rsDoIgnorePrefix name else if startsWith rsFieldSelPrefix name then fieldSelParts name else Nothing
+  else if startsWith rsMacroRefPrefix name then
+    Just $ RsMacroRef $ dropNamePrefix rsMacroRefPrefix name
+  else if startsWith rsMacroPrefix name then
+    Just $ RsMacro $ dropNamePrefix rsMacroPrefix name
+  else if startsWith rsDoBindPrefix name then
+    Just $ RsDoBind $ dropNamePrefix rsDoBindPrefix name
+  else if startsWith rsDoIgnorePrefix name then
+    Just $ RsDoIgnore $ dropNamePrefix rsDoIgnorePrefix name
+  else if startsWith rsFieldSelPrefix name then
+    fieldSelParts name
+  else
+    Nothing
 
 -- | 字段选择器标记的 `<记录>@<字段>` 段 → （记录名，字段名）。
 fieldSelParts : String -> Maybe Reserved

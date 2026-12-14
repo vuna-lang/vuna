@@ -110,7 +110,10 @@ tagsOfKinds : List String -> String
 tagsOfKinds kinds =
   if memName "class" kinds then
     "classes, run"
-  else if memName "data" kinds || memName "record" kinds then "records, run" else "run, stdlib"
+  else if memName "data" kinds || memName "record" kinds then
+    "records, run"
+  else
+    "run, stdlib"
 
 -- | 索引里的全部符号（原样返回，顺序即扫描顺序）。
 export listAllSymbols : Index -> List Sym

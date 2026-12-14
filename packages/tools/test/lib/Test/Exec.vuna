@@ -118,7 +118,10 @@ export builtinOf : String -> Maybe (ExecStep -> Eff [TestEnv] Observation)
 builtinOf name =
   if name == executorExec then
     Just runBuiltinExec
-  else if name == executorRun then Just runBuiltinRun else Nothing
+  else if name == executorRun then
+    Just runBuiltinRun
+  else
+    Nothing
 
 -- | 执行一个 case：调执行器拿观测，再按步骤对齐期望。
 --

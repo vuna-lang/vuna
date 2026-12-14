@@ -151,7 +151,10 @@ symbolHoverBody s =
     body =
       if symKind s == "fun" then
         "${symFullName s} : ${symSig s}"
-      else if symSig s == "" then symFullName s else symSig s
+      else if symSig s == "" then
+        symFullName s
+      else
+        symSig s
     doc = if s.symDoc == "" then "" else "\n\n${s.symDoc}"
   in """```vuna
 ${body}
@@ -214,7 +217,10 @@ holeAtUnderscore : List Int -> Int -> Bool
 holeAtUnderscore rest prev =
   if holeJoinCode prev then
     holeScan rest 95
-  else if holeJoinNext rest then holeScan rest 95 else True
+  else if holeJoinNext rest then
+    holeScan rest 95
+  else
+    True
 
 -- | 内部：`_` 右侧是否紧跟连接字符（是则不是洞）。
 holeJoinNext : List Int -> Bool
@@ -666,7 +672,10 @@ exportFilterOf sf tyName =
     Just (TypeExportAll [])
   else if not (isEmptyList some) then
     Just (TypeExportAll some)
-  else if specBare || itemBare then Just TypeExportBare else Nothing
+  else if specBare || itemBare then
+    Just TypeExportBare
+  else
+    Nothing
 
 -- | 内部：导出声明是否以 `(..)` 导出该类型的全部成员。
 exportSpecAll : String -> ExportSpec -> Bool

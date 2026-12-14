@@ -63,7 +63,10 @@ fastSame a b =
         VCon c2 args2 =>
           if c1 == c2 && isNilList args1 && isNilList args2 then
             True
-          else if isNatCtorName c1 && isNatCtorName c2 then sameNatValue a b else False
+          else if isNatCtorName c1 && isNatCtorName c2 then
+            sameNatValue a b
+          else
+            False
         _ => False
     VApp _f1 _x1 =>
       case b of

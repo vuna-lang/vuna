@@ -131,7 +131,10 @@ specializeRow ar cname (p :: ps) =
     PInt n psp =>
       if cname == natZeroCtor then
         if n == 0 then [ps] else []
-      else if cname == natSuccCtor then if n > 0 then [PInt (n - 1) psp :: ps] else [] else []
+      else if cname == natSuccCtor then
+        if n > 0 then [PInt (n - 1) psp :: ps] else []
+      else
+        []
     PStr _ _ => []
     PRecord _ _ _ => []
 

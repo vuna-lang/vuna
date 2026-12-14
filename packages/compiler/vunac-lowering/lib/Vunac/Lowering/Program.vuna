@@ -162,7 +162,10 @@ runtimeBinderAt j [] = Nothing
 runtimeBinderAt j (b :: rest) =
   if binderErasedOf b then
     runtimeBinderAt j rest
-  else if j <= 0 then Just b else runtimeBinderAt (j - 1) rest
+  else if j <= 0 then
+    Just b
+  else
+    runtimeBinderAt (j - 1) rest
 
 -- | 第 `i` 个（Core 下标）binder 在运行时表里的位置（用于合成 `TVar`）。
 runtimeIndexInPairs : Int -> List (String, Rig) -> Maybe Int

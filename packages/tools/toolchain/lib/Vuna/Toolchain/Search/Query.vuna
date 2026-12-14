@@ -59,7 +59,12 @@ nameScore query s =
     500
   else if startsWith q full then
     450
-  else if contains q full then 400 else if contains q mod then 200 else 0
+  else if contains q full then
+    400
+  else if contains q mod then
+    200
+  else
+    0
 
 -- | 内部：查询与 docstring 的匹配得分：全部 token 命中得 100，整串也出现再加 50。
 docScore : String -> Sym -> Int
@@ -69,7 +74,10 @@ docScore query s =
     doc = lowerAscii (symDoc s)
   in if length tokens == 0 then
     0
-  else if allTokens tokens doc then 100 + (if contains (lowerAscii query) doc then 50 else 0) else 0
+  else if allTokens tokens doc then
+    100 + (if contains (lowerAscii query) doc then 50 else 0)
+  else
+    0
 
 -- | 内部：所有 token 是否都作为子串出现在 `doc` 里（空表为 True）。
 allTokens : List String -> String -> Bool
@@ -115,7 +123,10 @@ hitLe : SearchHit -> SearchHit -> Bool
 hitLe a b =
   if hitScore a > hitScore b then
     True
-  else if hitScore a < hitScore b then False else hitName a <= hitName b
+  else if hitScore a < hitScore b then
+    False
+  else
+    hitName a <= hitName b
 
 -- ---------------------------------------------------------------
 -- 类型：归一化

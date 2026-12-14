@@ -50,7 +50,10 @@ sideOfLabels labels =
     "both"
   else if memName "side:compiler" labels then
     "compiler"
-  else if memName "side:tools" labels then "tools" else ""
+  else if memName "side:tools" labels then
+    "tools"
+  else
+    ""
 
 -- | 内部：被选中的检查里是否有需要 tools 预热的。
 warmOf : List CheckSpec -> String

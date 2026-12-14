@@ -31,7 +31,10 @@ oneEditApart a b =
     differOnce (strUnpack a) (strUnpack b)
   else if strLength a + 1 == strLength b then
     deletionApart a b
-  else if strLength b + 1 == strLength a then deletionApart b a else False
+  else if strLength b + 1 == strLength a then
+    deletionApart b a
+  else
+    False
 
 -- | 内部：逐字符比较，最多允许一处不同。
 differOnce : List Int -> List Int -> Bool

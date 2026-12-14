@@ -275,7 +275,12 @@ parseObserve executor entries idx =
       case externalInput of
         Nothing => ([], ["observe ${idx}: one of `input-argv` / `input-file` / `input-package` / `input-text` is required"])
         Just input => ([SidecarObserve (TExec.ExecObserve executor input params timeout merge stdin) expects], [])
-  else if hasExec then ([SidecarObserve (TExec.ExecObserve TExec.executorExec (TExec.IArgv execArgs) params timeout merge stdin) expects], []) else if hasRun then ([SidecarObserve (TExec.ExecObserve TExec.executorRun (TExec.IArgv runArgs) params timeout merge stdin) expects], []) else ([], ["observe ${idx}: `exec` or `run` is required"])
+  else if hasExec then
+    ([SidecarObserve (TExec.ExecObserve TExec.executorExec (TExec.IArgv execArgs) params timeout merge stdin) expects], [])
+  else if hasRun then
+    ([SidecarObserve (TExec.ExecObserve TExec.executorRun (TExec.IArgv runArgs) params timeout merge stdin) expects], [])
+  else
+    ([], ["observe ${idx}: `exec` or `run` is required"])
 
 -- | 内部：外部执行器的输入；多个键同时出现时视为解析失败。
 parseInput : List String -> List TomlEntry -> Maybe TExec.Input

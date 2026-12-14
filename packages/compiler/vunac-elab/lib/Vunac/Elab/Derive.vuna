@@ -67,7 +67,10 @@ classMethodOf : List Decl -> String -> String -> String -> String
 classMethodOf decls classShort symbolName identName =
   if anyClassHasMethod decls classShort symbolName then
     symbolName
-  else if anyClassHasMethod decls classShort identName then identName else symbolName
+  else if anyClassHasMethod decls classShort identName then
+    identName
+  else
+    symbolName
 
 anyClassHasMethod : List Decl -> String -> String -> Bool
 anyClassHasMethod [] cls m = False
@@ -459,7 +462,10 @@ ordInnerGo leProj i ar ((Ctor cn ty car cnsp) :: rest) j sp =
     body =
       if j == i then
         ltFields leProj (varNames "fa" ar) gs sp
-      else if j < i then boolFalse sp else boolTrue sp
+      else if j < i then
+        boolFalse sp
+      else
+        boolTrue sp
   in Alt pat body sp :: ordInnerGo leProj i ar rest (j + 1) sp
 
 -- 逐字段 `<`：`f0 < g0 || (le f0 g0 && le g0 f0 && (f1 < g1 || ..))`；无字段 ⇒ False。

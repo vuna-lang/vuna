@@ -1271,7 +1271,10 @@ relOfArg p (a@(EApp fn cargs sp)) sizes ctors projs caller facts region =
         case findWrapField p cargs sizes 0 of
           Just m => Just m
           Nothing => if sameCtorApp p cargs sizes then Just relEqual else Nothing
-      else if projHas (c) projs then projRel p cargs sizes else arithRel p a sizes caller facts region
+      else if projHas (c) projs then
+        projRel p cargs sizes
+      else
+        arithRel p a sizes caller facts region
     _ => arithRel p a sizes caller facts region
 relOfArg p _ sizes ctors projs caller facts region = Nothing
 
@@ -1301,7 +1304,10 @@ argRelHint p args sizes ctors =
         EApp (EVar op osp) xs sp =>
           if isSubOpName (op) then
             hintArith p xs sizes relMissingGuard
-          else if isAddOpName (op) then hintArith p xs sizes relAscending else Just relNoRelation
+          else if isAddOpName (op) then
+            hintArith p xs sizes relAscending
+          else
+            Just relNoRelation
         EInt _ _ => Just relNoRelation
         EStr _ _ => Just relNoRelation
         ELam _ _ _ => Just relNoRelation
@@ -1378,7 +1384,10 @@ hofSpecIn m b =
         "foldl" => Just foldLHofSpec
         "foldr" => Just foldRHofSpec
         _ => Nothing
-  else if m == "Base.Data.Result" || m == "Vunac.Base.Check" || m == "Vunac.Base.Check" then if b == "traverse" then Just unaryHofSpec else Nothing else Nothing
+  else if m == "Base.Data.Result" || m == "Vunac.Base.Check" || m == "Vunac.Base.Check" then
+    if b == "traverse" then Just unaryHofSpec else Nothing
+  else
+    Nothing
 
 nthName : List String -> Int -> Maybe String
 nthName [] i = Nothing

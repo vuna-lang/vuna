@@ -30,7 +30,10 @@ slugChar c =
     [strPack [c + 32]]
   else if c >= 97 && c <= 122 || c >= 48 && c <= 57 then
     [strPack [c]]
-  else if c == 32 || c == 45 then ["-"] else []
+  else if c == 32 || c == 45 then
+    ["-"]
+  else
+    []
 
 -- | 内部：模块锚点，由模块全名生成。
 moduleAnchor : DocModule -> String

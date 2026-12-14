@@ -356,7 +356,10 @@ isDurationTextGo [] sawDigit sawDot = sawDigit
 isDurationTextGo (c :: rest) sawDigit sawDot =
   if c >= 48 && c <= 57 then
     isDurationTextGo rest True sawDot
-  else if c == 46 && not sawDot then isDurationTextGo rest sawDigit True else False
+  else if c == 46 && not sawDot then
+    isDurationTextGo rest sawDigit True
+  else
+    False
 
 -- | 内部：`timeout`（coreutils）是否在 PATH 里；不在时退回无超时调用。
 hasTimeoutCmd : Member nProcess ProcessOp r => Eff r Bool

@@ -259,7 +259,10 @@ droppedTotal [] _ = True
 droppedTotal (x :: rest) i =
   if i == 0 then
     droppedTotal rest (0 - 1)
-  else if i < 0 then isTotal x && droppedTotal rest (0 - 1) else droppedTotal rest (i - 1)
+  else if i < 0 then
+    isTotal x && droppedTotal rest (0 - 1)
+  else
+    droppedTotal rest (i - 1)
 
 -- | 平凡 `let`：单个运行时 binder 且右值是平凡值 → 直接代入。
 rewriteTrivialLet : List IrBinder -> Ir -> Ir -> Maybe Ir
