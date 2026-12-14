@@ -828,13 +828,54 @@ factsGoList fuel (n :: rest) acc = factsGoList fuel rest (factsGo (fuel - 1) n a
 export fixityFactsOfParts : List (Int, Int) -> List (Int, Bool) -> List (Int, SectionShape) -> List CstNode -> FixityFacts
 fixityFactsOfParts parens backticks sections holeRoots =
   let
+    ix = surfaceIndexOfParts parens backticks sections [] holeRoots
+  in FixityFacts ix.siParens ix.siBackticks ix.siSections
+
+-- | 表达式节点的表面事实查询表：括号层数 / 反引号 / section / 模板多行。
+--
+-- 与 `CstIndex` 同值，但不留节点本身：只需要这四项的消费者（格式化器、语义标注）不必为
+-- 「事实挂在节点字段上」付一棵树的代价。空表用 `-1` 哨兵钉住键类型，见 `emptyParenTable`。
+export record SurfaceIndex(..) where
+  siParens : HashMap Int Int
+  siBackticks : List (Int, Bool)
+  siSections : List (Int, SectionShape)
+  siInterps : List (Int, Bool)
+
+-- | 由 parser 直出的四张表 + 模板洞子树建查询表（与 `cstIndexOf` 的范围同口径）。
+export surfaceIndexOfParts : List (Int, Int) -> List (Int, Bool) -> List (Int, SectionShape) -> List (Int, Bool) -> List CstNode -> SurfaceIndex
+surfaceIndexOfParts parens backticks sections interps holeRoots =
+  let
     holes = factsGoList cstWalkFuel holeRoots emptyFactEntries
     liveParens = List.filter (\p => secondOf p > 0) parens
     liveBackticks = List.filter (\p => secondOf p) backticks
     parenEntries = List.append liveParens holes.feParens
     backtickEntries = List.append liveBackticks holes.feBackticks
     sectionEntries = List.append sections holes.feSections
-  in FixityFacts (HashMap.fromList parenEntries) backtickEntries sectionEntries
+    liveInterps = List.filter (\p => secondOf p) interps
+  in SurfaceIndex (HashMap.fromList parenEntries) backtickEntries sectionEntries liveInterps
+
+-- | 空表面事实表（没有括号 / 反引号 / section / 模板标记）。
+export emptySurfaceIndex : SurfaceIndex
+emptySurfaceIndex = SurfaceIndex emptyParenTable [] [] []
+
+-- | 表达式节点的括号层数（没有条目 = 0）。
+export parenDepthOfSurface : SurfaceIndex -> Int -> Int
+parenDepthOfSurface ix nid =
+  case HashMap.lookup nid ix.siParens of
+    Just n => n
+    Nothing => 0
+
+-- | 这一层是不是**反引号写法**的中缀链步。
+export backtickOfSurface : SurfaceIndex -> Int -> Bool
+backtickOfSurface ix nid = lookupBacktick nid ix.siBackticks
+
+-- | 按 span 起点查 section 写法。
+export sectionOfSurface : SurfaceIndex -> Span -> Maybe SectionShape
+sectionOfSurface ix sp = lookupSection (spanStartOffset sp) ix.siSections
+
+-- | 按 span 起点查模板是否 `"""` 形式；没有条目按单行形式。
+export interpMultiOfSurface : SurfaceIndex -> Span -> Bool
+interpMultiOfSurface ix sp = lookupInterp (spanStartOffset sp) ix.siInterps
 
 -- | 树的叶序列（源码顺序）。无损断言用它对齐 token 流。
 export collectLeaves : CstNode -> List CstToken
