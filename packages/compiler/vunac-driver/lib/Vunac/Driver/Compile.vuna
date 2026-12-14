@@ -34,6 +34,7 @@ import Vunac.Driver.Compile.Semantics
 import Vunac.Driver.Compile.Scan
 import Vunac.Driver.Compile.BuildMeta
 import Vunac.Driver.Compile.IfaceStore
+import Vunac.Driver.Compile.UnitMemo
 import Vunac.Driver.Iface
 import Vunac.Driver.BuiltinState
 import Vunac.Base.Diagnostic.Codec
@@ -45,9 +46,11 @@ import Vunac.Base.CompilerObs
 import Base.Data.List as List
 import Base.Data.Sort as Sort
 import Base.Data.Nat as Nat
+import Base.Container.MutRef
 import Base.Effect.Clock as EffClock
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
+import Base.Effect.MutOp
 import Base.Effect.Process as EffProcess
 import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Console as EffConsole
@@ -104,6 +107,22 @@ checkPackage release wantWarnings scopes pkg =
     pure (OkC [])
   else
     do
+      memo0 <- unitMemoFromEnvEff
+      MutRef.withMutRef memo0 (
+          \memo =>
+            do
+              r <- checkPackageInMemo memo release wantWarnings scopes pkg
+              memoFinishEff memo
+              pure r
+        )
+
+-- | 会话级入口：同一次进程内（依赖递归、app/lib 两遍、`--fix` 各轮）共用一张精化单元表。
+export checkPackageInMemo : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r, Member MutOp r => MutRef UnitMemo -> Bool -> Bool -> CheckScopes -> Package -> Eff r (Check (List Diagnostic))
+checkPackageInMemo memo release wantWarnings scopes pkg =
+  if not (checkScopesAnyPackage scopes) then
+    pure (OkC [])
+  else
+    do
       ctxR <- packageAppContext pkg
       case ctxR of
         ErrC e => pure (ErrC e)
@@ -113,7 +132,9 @@ checkPackage release wantWarnings scopes pkg =
             -- 整根闭包只扫一次：同一份原始扫描结果供本包与各依赖包的检查复用（依赖闭包的
             -- roots 是本包 roots 的子集，按 root 过滤即可，Core 边 / 地址再按各自上下文投影）。
             raw <- rawClosureModsEff ctx
-            checkPackageAt ctx raw 64 wantWarnings scopes pkg
+            r <- checkPackageAt memo ctx raw 64 wantWarnings scopes pkg
+            memoSummaryLogEff memo
+            pure r
 
 -- 本包的库面：有 `[export]` 时就是导出名单；没有 `[export]` 的入口包把 `lib/` 全部模块
 -- 当作库面（否则默认 `--lib` 会静默跳过这些模块，依赖方也拿不到接口）。
@@ -139,15 +160,15 @@ dropSecondOk : Check (List Diagnostic, b) -> Check (List Diagnostic)
 dropSecondOk (OkC (ds, _)) = OkC ds
 dropSecondOk (ErrC e) = ErrC e
 
-checkPackageAt : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => PackageContext -> List ClosureMod -> Int -> Bool -> CheckScopes -> Package -> Eff r (Check (List Diagnostic))
-checkPackageAt ctx raw fuel wantWarnings scopes pkg =
+checkPackageAt : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r, Member MutOp r => MutRef UnitMemo -> PackageContext -> List ClosureMod -> Int -> Bool -> CheckScopes -> Package -> Eff r (Check (List Diagnostic))
+checkPackageAt memo ctx raw fuel wantWarnings scopes pkg =
   do
     exists <- fsFileExists (packageEntry pkg)
     if exists then
       do
         -- 入口先跑：`--all` 时入口闭包通常覆盖大部分库面，可跳过第二遍（见下）。
         let appTarget = if scopes.csLib then TargetEntry (packageEntry pkg) else TargetEntryNoExports (packageEntry pkg)
-        appR <- if scopes.csApp then checkUncachedAt raw fuel wantWarnings ctx appTarget else pure (OkC ([], []))
+        appR <- if scopes.csApp then checkUncachedAt memo raw fuel wantWarnings ctx appTarget else pure (OkC ([], []))
         if not scopes.csLib then
           pure (dropSecondOk appR)
         else
@@ -179,7 +200,7 @@ checkPackageAt ctx raw fuel wantWarnings scopes pkg =
                   in pure (dropSecondOk appR)
               else
                 do
-                  libR <- checkUncachedAt raw fuel wantWarnings ctx (TargetModules names)
+                  libR <- checkUncachedAt memo raw fuel wantWarnings ctx (TargetModules names)
                   pure (combineCheckResults (dropSecondOk appR) (dropSecondOk libR))
     else
       case packageExports pkg of
@@ -189,7 +210,7 @@ checkPackageAt ctx raw fuel wantWarnings scopes pkg =
             pure (OkC [])
           else
             do
-              libR <- checkUncachedAt raw fuel wantWarnings ctx (TargetModules names)
+              libR <- checkUncachedAt memo raw fuel wantWarnings ctx (TargetModules names)
               pure (dropSecondOk libR)
 
 -- 逐级创建目录（`--out a/b` 的父目录可能不存在）。
@@ -451,15 +472,15 @@ export depIfacesOfWith : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff
 depIfacesOfWith ctx mods =
   do
     raw <- rawClosureModsEff ctx
-    depIfacesOfWithAt raw 64 ctx mods
+    MutRef.withMutRef disabledUnitMemo (\memo => depIfacesOfWithAt memo raw 64 ctx mods)
 
-depIfacesOfWithAt : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => List ClosureMod -> Int -> PackageContext -> List ClosureMod -> Eff r (Maybe (List ElabUnit))
-depIfacesOfWithAt raw fuel ctx mods =
+depIfacesOfWithAt : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r, Member MutOp r => MutRef UnitMemo -> List ClosureMod -> Int -> PackageContext -> List ClosureMod -> Eff r (Maybe (List ElabUnit))
+depIfacesOfWithAt memo raw fuel ctx mods =
   case ctx.contextPackage of
     Nothing => pure Nothing
     Just _ =>
       do
-        pairs <- depIfacePairsEffAt raw fuel ctx mods
+        pairs <- depIfacePairsEffAt memo raw fuel ctx mods
         case pairs of
           Nothing =>
             do
@@ -494,12 +515,12 @@ distinctPkgs (m :: rest) acc =
   if memName m.cmPkg acc then distinctPkgs rest acc else distinctPkgs rest (m.cmPkg :: acc)
 
 -- | 按固定路径探测一个包的精化单元：存在的读出，缺失的跳过（内部模块可能没有接口）。
-probePairs : HasEff FsOp r, HasEff EnvOp r => PackageContext -> List ClosureMod -> Eff r (List (ClosureMod, ElabUnit))
-probePairs ctx [] = pure []
-probePairs ctx (m :: rest) =
+probePairs : HasEff FsOp r, HasEff EnvOp r, Member MutOp r => MutRef UnitMemo -> PackageContext -> List ClosureMod -> Eff r (List (ClosureMod, ElabUnit))
+probePairs memo ctx [] = pure []
+probePairs memo ctx (m :: rest) =
   do
-    mi <- readElabUnitOfModEff ctx m
-    xs <- probePairs ctx rest
+    mi <- readElabUnitMemoEff memo ctx m
+    xs <- probePairs memo ctx rest
     case mi of
       Nothing =>
         do
@@ -517,8 +538,8 @@ findDepPackage name (pkg :: rest) =
   if packageName pkg == name then Just pkg else findDepPackage name rest
 
 -- | 依赖导出面缺件时递归 check 该依赖（写它自己的包状态），然后重探一次。
-buildDepEffAt : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => List ClosureMod -> Int -> PackageContext -> String -> Eff r Bool
-buildDepEffAt raw fuel ctx p =
+buildDepEffAt : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r, Member MutOp r => MutRef UnitMemo -> List ClosureMod -> Int -> PackageContext -> String -> Eff r Bool
+buildDepEffAt memo raw fuel ctx p =
   if fuel <= 0 then
     pure False
   else
@@ -528,35 +549,35 @@ buildDepEffAt raw fuel ctx p =
         do
           let _ = log! "debug" "dep-build=${p}"
           _ <- obsMarkEff "vuna.iface.dep-build"
-          r <- checkPackageAt (contextWithRelease False (packageContext pkg)) raw (fuel - 1) False checkScopesLib pkg
+          r <- checkPackageAt memo (contextWithRelease False (packageContext pkg)) raw (fuel - 1) False checkScopesLib pkg
           pure (
               case r of
                 OkC _ => True
                 ErrC _ => False
             )
 
-depPairsOfPkgAt : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => List ClosureMod -> Int -> PackageContext -> List ClosureMod -> String -> Eff r (Maybe (List (ClosureMod, ElabUnit)))
-depPairsOfPkgAt raw fuel ctx mods p =
+depPairsOfPkgAt : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r, Member MutOp r => MutRef UnitMemo -> List ClosureMod -> Int -> PackageContext -> List ClosureMod -> String -> Eff r (Maybe (List (ClosureMod, ElabUnit)))
+depPairsOfPkgAt memo raw fuel ctx mods p =
   do
-    attempt <- probeRequired ctx mods p
+    attempt <- probeRequired memo ctx mods p
     case attempt of
       Just pairs => pure (Just pairs)
       Nothing =>
         do
-          built <- buildDepEffAt raw fuel ctx p
-          if built then probeRequired ctx mods p else pure Nothing
+          built <- buildDepEffAt memo raw fuel ctx p
+          if built then probeRequired memo ctx mods p else pure Nothing
 
-probeRequired : HasEff FsOp r, HasEff EnvOp r => PackageContext -> List ClosureMod -> String -> Eff r (Maybe (List (ClosureMod, ElabUnit)))
-probeRequired ctx mods p =
+probeRequired : HasEff FsOp r, HasEff EnvOp r, Member MutOp r => MutRef UnitMemo -> PackageContext -> List ClosureMod -> String -> Eff r (Maybe (List (ClosureMod, ElabUnit)))
+probeRequired memo ctx mods p =
   do
-    pairs <- probePairs ctx (filter (pkgEq p) mods)
+    pairs <- probePairs memo ctx (filter (pkgEq p) mods)
     let
       present = map (\pair => modNameOf (firstOf pair)) pairs
       required = map modNameOf (exportedDepModsOf ctx p mods)
     in pure (if allNamesIn required present then Just (orderClosurePairs pairs) else Nothing)
 
-goPkgsAt : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => List ClosureMod -> Int -> PackageContext -> List ClosureMod -> List String -> List (ClosureMod, ElabUnit) -> Eff r (Maybe (List (ClosureMod, ElabUnit)))
-goPkgsAt _ _ _ _ [] acc =
+goPkgsAt : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r, Member MutOp r => MutRef UnitMemo -> List ClosureMod -> Int -> PackageContext -> List ClosureMod -> List String -> List (ClosureMod, ElabUnit) -> Eff r (Maybe (List (ClosureMod, ElabUnit)))
+goPkgsAt _ _ _ _ _ [] acc =
   if duplicatePairNames acc then
     do
       let
@@ -564,12 +585,12 @@ goPkgsAt _ _ _ _ [] acc =
       in pure Nothing
   else
     pure (Just acc)
-goPkgsAt raw fuel ctx mods (p :: rest) acc =
+goPkgsAt memo raw fuel ctx mods (p :: rest) acc =
   do
-    pairs <- depPairsOfPkgAt raw fuel ctx mods p
+    pairs <- depPairsOfPkgAt memo raw fuel ctx mods p
     case pairs of
       Nothing => pure Nothing
-      Just ps => goPkgsAt raw fuel ctx mods rest (append acc ps)
+      Just ps => goPkgsAt memo raw fuel ctx mods rest (append acc ps)
 
 -- | 依赖包之间是否导出同名模块。同名是「依赖闭包本身有歧义」，必须回退全量让 loader 报
 -- `RN_AmbiguousModule`（歧义诊断由 loader 负责，不能在接口层当内部错误）。
@@ -595,9 +616,9 @@ rootExportsOf _ [] = Nothing
 rootExportsOf p (r :: rest) = if rootName r == p then r.rootExports else rootExportsOf p rest
 
 -- | 依赖精化单元按固定路径探测并排序；导出面不全 ⇒ Nothing。
-depIfacePairsEffAt : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => List ClosureMod -> Int -> PackageContext -> List ClosureMod -> Eff r (Maybe (List (ClosureMod, ElabUnit)))
-depIfacePairsEffAt raw fuel ctx mods =
-  goPkgsAt raw fuel ctx mods (distinctPkgs (depModsOf ctx mods) []) []
+depIfacePairsEffAt : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r, Member MutOp r => MutRef UnitMemo -> List ClosureMod -> Int -> PackageContext -> List ClosureMod -> Eff r (Maybe (List (ClosureMod, ElabUnit)))
+depIfacePairsEffAt memo raw fuel ctx mods =
+  goPkgsAt memo raw fuel ctx mods (distinctPkgs (depModsOf ctx mods) []) []
 
 -- 写接口时把 `euDefLocs` 的文件路径归一成与 CWD 无关的形式（与 codegen 的
 -- `SplitGen.splitLocPath` 同一套前缀规则）。接口会被别的包读走，存原始路径会让
@@ -612,10 +633,10 @@ ifaceLocNorm ctx = locationPathUnder (map rootDir (contextScanRoots ctx)) (conte
 -- `List ElabUnit`。`ElabUnit` 持有该包精化后的 Core 分区（`euCached`），把它返回给父包会
 -- 让整条依赖链的 Core 在整个检查期间同时在场——那是峰值 live 里最大的一块，而父包只用
 -- 这份列表算一次覆盖性（`allNamesIn`）。名字随本帧返回，单元在本帧结束时就地回收。
-checkUncachedAt : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => List ClosureMod -> Int -> Bool -> PackageContext -> CheckTarget -> Eff r (Check (List Diagnostic, List String))
-checkUncachedAt raw fuel wantWarnings ctx target =
+checkUncachedAt : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r, Member MutOp r => MutRef UnitMemo -> List ClosureMod -> Int -> Bool -> PackageContext -> CheckTarget -> Eff r (Check (List Diagnostic, List String))
+checkUncachedAt memo raw fuel wantWarnings ctx target =
   do
-    r <- checkUncachedUnitsAt raw fuel wantWarnings ctx target
+    r <- checkUncachedUnitsAt memo raw fuel wantWarnings ctx target
     pure (
         case r of
           ErrC e => ErrC e
@@ -623,35 +644,64 @@ checkUncachedAt raw fuel wantWarnings ctx target =
       )
 
 -- | 同 `checkUncachedAt`，但返回写回的 `ElabUnit`（需要单元本身的路径用）。
-checkUncachedUnitsAt : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => List ClosureMod -> Int -> Bool -> PackageContext -> CheckTarget -> Eff r (Check (List Diagnostic, List ElabUnit))
-checkUncachedUnitsAt raw fuel wantWarnings ctx target =
+--
+-- 一个 target 检查是一个 memo scope：期间访问到的条目被 pin，结束时解除；本包写回的
+-- 模块在这里登记为「依赖方已完成」，把它的依赖的 remaining 递减。
+checkUncachedUnitsAt : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r, Member MutOp r => MutRef UnitMemo -> List ClosureMod -> Int -> Bool -> PackageContext -> CheckTarget -> Eff r (Check (List Diagnostic, List ElabUnit))
+checkUncachedUnitsAt memo raw fuel wantWarnings ctx target =
   do
+    memoScopeBeginEff memo
+    mods <- summaryClosureMods raw ctx
+    -- 会话图只建一次：节点是当前上下文闭包的接口地址（含依赖包），边是 import。
+    -- memo 用它算「还有几个依赖方没读完」，不接管读取顺序。
+    memoSeedGraphEff memo (ifaceNodesOf mods)
     full <- elabFullRequested
-    if full then
-      fullCheckTarget raw ctx target
-    else
-      do
-        mods <- summaryClosureMods raw ctx
-        audit <- ifaceAuditRequested
-        if audit then
-          auditCheckAt raw fuel wantWarnings ctx mods target
-        else
-          do
-            -- 摘要路径只算一遍干净模块表：`summaryCheckPartsAt` 内部已经读过（并解码）
-            -- 本包精化单元，这里再调 `cleanForWrite` 会把同一批状态整体重读一遍
-            -- （热 check 的 state 解码量因此翻倍）。审计路径不复用它的结果，仍自己算。
-            parts <- summaryCheckPartsAt raw fuel wantWarnings ctx mods target
-            checkAndShadowWithClean ctx (Just mods) (firstOf parts) $ pure $ secondOf parts
+    r <-
+      if full then
+        fullCheckTarget memo raw ctx target
+      else
+        do
+          audit <- ifaceAuditRequested
+          if audit then
+            auditCheckAt memo raw fuel wantWarnings ctx mods target
+          else
+            do
+              -- 摘要路径只算一遍干净模块表：`summaryCheckPartsAt` 内部已经读过（并解码）
+              -- 本包精化单元，这里再调 `cleanForWrite` 会把同一批状态整体重读一遍
+              -- （热 check 的 state 解码量因此翻倍）。审计路径不复用它的结果，仍自己算。
+              parts <- summaryCheckPartsAt memo raw fuel wantWarnings ctx mods target
+              checkAndShadowWithClean memo ctx (Just mods) (firstOf parts) $ pure $ secondOf parts
+    case r of
+      OkC (_, units) => memoReleaseCheckedEff memo ctx mods units
+      ErrC _ => pure ()
+    memoScopeEndEff memo
+    pure r
 
--- 摘要路径（**不落盘**）：接口不可用 ⇒ 全量（只是不直接写缓存）。
+-- 本包写回的模块已经检查完：每个依赖读它的次数少一次。按模块名匹配本包闭包投影
+-- （依赖包的同名模块不参与），key 与图节点一致（都是 `cmAddr` 的派生键）。
+-- | 本包写回的模块已经检查完：递减它依赖的接口节点计数。
+memoReleaseCheckedEff : {r : Row} -> {w : Member MutOp r} -> MutRef UnitMemo -> PackageContext -> List ClosureMod -> List ElabUnit -> Eff r Unit
+memoReleaseCheckedEff memo ctx mods units =
+  let
+    names = map euNameOf units
+    own = filter (modNameIn names) (selfModsOf ctx mods)
+  in do
+    _ <- mapEff (releaseModEff memo) own
+    pure ()
+
+-- | 按模块输入摘要把一次释放转成 memo key。
+releaseModEff : {r : Row} -> {w : Member MutOp r} -> MutRef UnitMemo -> ClosureMod -> Eff r Unit
+releaseModEff memo m = memoReleaseEff memo (memoKeyOf m.cmAddr)
+
+-- | 摘要路径（**不落盘**）：接口不可用 ⇒ 全量（只是不直接写缓存）。
 -- wantWarnings 时 clean 列表清空 ⇒ 本包模块全部重算（warning 不在缓存里）。
 --
 -- 返回 `(写回时复用的干净模块, 检查结果)`：干净模块表由这条路径自己读过一遍状态，
 -- 调用方直接复用，不要再调 `cleanForWrite` 重读。
-summaryCheckPartsAt : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => List ClosureMod -> Int -> Bool -> PackageContext -> List ClosureMod -> CheckTarget -> Eff r (List ElabUnit, Check (List Diagnostic, CheckedPackage))
-summaryCheckPartsAt raw fuel wantWarnings ctx mods target =
+summaryCheckPartsAt : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r, Member MutOp r => MutRef UnitMemo -> List ClosureMod -> Int -> Bool -> PackageContext -> List ClosureMod -> CheckTarget -> Eff r (List ElabUnit, Check (List Diagnostic, CheckedPackage))
+summaryCheckPartsAt memo raw fuel wantWarnings ctx mods target =
   do
-    depIfaces <- depIfacesOfWithAt raw fuel ctx mods
+    depIfaces <- depIfacesOfWithAt memo raw fuel ctx mods
     case depIfaces of
       Nothing =>
         do
@@ -668,7 +718,7 @@ summaryCheckPartsAt raw fuel wantWarnings ctx mods target =
           -- 干净模块要按 target 的可见根过滤：摘要闭包按 `contextScanRoots` 扫描（含本包
           -- app 根），但 `TargetModules`（--lib）的 loader 根只有 `contextAllRoots`；预置
           -- app 模块的 state 会让 loader 按名字回源并报 `LD_ModuleNotFound`。
-          clean <- ownCleanModulesWithScoped ctx mods target
+          clean <- ownCleanModulesWithScopedMemo memo ctx mods target
           case clean of
             Just clean2 =>
               do
@@ -687,24 +737,24 @@ summaryCheckPartsAt raw fuel wantWarnings ctx mods target =
                   r <- dtCheckTargetWithIfacesParts ctx target ifaces
                   pure ([], r)
 
-fullCheckTarget : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => List ClosureMod -> PackageContext -> CheckTarget -> Eff r (Check (List Diagnostic, List ElabUnit))
-fullCheckTarget raw ctx target =
+fullCheckTarget : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r, Member MutOp r => MutRef UnitMemo -> List ClosureMod -> PackageContext -> CheckTarget -> Eff r (Check (List Diagnostic, List ElabUnit))
+fullCheckTarget memo raw ctx target =
   let
     _ = log! "debug" "cache-path=full"
   in do
     mods <- shadowClosureMods raw ctx
-    checkAndShadowWith ctx mods (dtCheckTargetParts ctx target)
+    checkAndShadowWith memo ctx mods (dtCheckTargetParts ctx target)
 
 -- 审计（`VUNA_IFACE_AUDIT=1`）：摘要路径 vs 全量路径的诊断逐字节对拍。一致才按摘要结果
 -- 落盘；不一致报 `iface-audit-mismatch` 并**不写缓存/接口**。
-auditCheckAt : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => List ClosureMod -> Int -> Bool -> PackageContext -> List ClosureMod -> CheckTarget -> Eff r (Check (List Diagnostic, List ElabUnit))
-auditCheckAt raw fuel wantWarnings ctx mods target =
+auditCheckAt : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r, Member MutOp r => MutRef UnitMemo -> List ClosureMod -> Int -> Bool -> PackageContext -> List ClosureMod -> CheckTarget -> Eff r (Check (List Diagnostic, List ElabUnit))
+auditCheckAt memo raw fuel wantWarnings ctx mods target =
   let
     subject = targetSubject target
     kind = targetSubjectKind target
     _ = log! "info" "iface-audit subject=${kind} entry=${subject}"
   in do
-    parts <- summaryCheckPartsAt raw fuel wantWarnings ctx mods target
+    parts <- summaryCheckPartsAt memo raw fuel wantWarnings ctx mods target
     let summary = secondOf parts
     full <- dtCheckTargetParts ctx target
     do
@@ -715,8 +765,8 @@ auditCheckAt raw fuel wantWarnings ctx mods target =
           do
             -- 审计只对拍诊断；写回仍跳过本次复用的干净模块（它们的接口没重算，
             -- 用增量载荷覆盖会把 euRecords / euPrepared 写空）。
-            clean <- cleanForWrite wantWarnings ctx mods
-            checkAndShadowWithClean ctx (Just mods) clean (pure summary)
+            clean <- cleanForWrite memo wantWarnings ctx mods
+            checkAndShadowWithClean memo ctx (Just mods) clean (pure summary)
 
 -- `VUNA_ELAB_FULL=1`：强制全量精化（接口摘要路径的排障开关；默认关闭）。
 elabFullRequested : HasEff EnvOp r => Eff r Bool
@@ -836,6 +886,30 @@ readElabUnits (p :: rest) =
     Nothing => readElabUnits rest
     Just mi => mi :: readElabUnits rest
 
+-- | 带会话 memo 的单模块干净判定读取。
+readOneElabUnitMemo : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r, Member MutOp r => MutRef UnitMemo -> PackageContext -> ClosureMod -> Eff r (ClosureMod, Maybe ElabUnit)
+readOneElabUnitMemo memo ctx m =
+  do
+    ok <- elabUnitHeaderMatchesMemoEff memo ctx m
+    if ok then
+      do
+        st <- readElabUnitMemoEff memo ctx m
+        pure (m, st)
+    else
+      pure (m, Nothing)
+
+-- | 带会话 memo 的干净模块判定。
+ownCleanInfoWithMemo : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r, Member MutOp r => MutRef UnitMemo -> PackageContext -> List ClosureMod -> Eff r (Maybe (List ElabUnit))
+ownCleanInfoWithMemo memo ctx mods =
+  do
+    reads <- mapEff (readOneElabUnitMemo memo ctx) (selfModsOf ctx mods)
+    let
+      ownNames = map modNameOf (selfModsOf ctx mods)
+      cands = readElabUnits reads
+      missing = filter (\n => not (memName n (map euNameOf cands))) ownNames
+      clean = collectClean missing cands
+    in pure (if length clean == 0 then Nothing else Just clean)
+
 -- 候选接口是否重导出了某个脏模块：导出条目的定义处名以 `<mod>.` 开头。
 -- `export import` 只拷贝条目，所以链式重导出（A→B→Z）的条目目标仍指向最初的定模块，
 -- 用「定义处模块」做脏性传播能一次覆盖直接与间接重导出。
@@ -942,9 +1016,9 @@ underTargetRoots roots m = pathUnderRoots roots m.cmPath
 
 -- | 摘要闭包按 `contextScanRoots` 收集，但 `TargetModules` 的可见根不含本包 app：
 -- 干净模块表必须先投影到 target 的根，再交给增量装载。
-ownCleanModulesWithScoped : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => PackageContext -> List ClosureMod -> CheckTarget -> Eff r (Maybe (List ElabUnit))
-ownCleanModulesWithScoped ctx mods target =
-  ownCleanInfoWith ctx (filter (underTargetRoots (targetCleanRoots ctx target)) mods)
+ownCleanModulesWithScopedMemo : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r, Member MutOp r => MutRef UnitMemo -> PackageContext -> List ClosureMod -> CheckTarget -> Eff r (Maybe (List ElabUnit))
+ownCleanModulesWithScopedMemo memo ctx mods target =
+  ownCleanInfoWithMemo memo ctx (filter (underTargetRoots (targetCleanRoots ctx target)) mods)
 
 -- 载荷自证（`VUNA_IFACE_SELFTEST=1`）：复用前用载荷重算哈希，与记录的 `euIfaceHash`
 -- 比对。默认关闭——热路径只做 schema / 编译器指纹 / 环境指纹这些 O(1) 门；CI 打开
@@ -1018,14 +1092,14 @@ ifaceWriteEnabled =
     pure (v /= "0")
 
 -- | `clean` = 调用方已读出的同包干净接口：记录直接复用，只在写回时编码脏模块。
-writeIfaceShadowWithClean : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => PackageContext -> CheckedPackage -> Maybe (List ClosureMod) -> List ElabUnit -> Eff r (Check (List ElabUnit))
-writeIfaceShadowWithClean ctx checked pre clean =
+writeIfaceShadowWithClean : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r, Member MutOp r => MutRef UnitMemo -> PackageContext -> CheckedPackage -> Maybe (List ClosureMod) -> List ElabUnit -> Eff r (Check (List ElabUnit))
+writeIfaceShadowWithClean memo ctx checked pre clean =
   do
     enabled <- ifaceWriteEnabled
-    if not enabled then pure (OkC []) else writeIfaceShadowGo ctx checked pre clean
+    if not enabled then pure (OkC []) else writeIfaceShadowGo memo ctx checked pre clean
 
-writeIfaceShadowGo : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => PackageContext -> CheckedPackage -> Maybe (List ClosureMod) -> List ElabUnit -> Eff r (Check (List ElabUnit))
-writeIfaceShadowGo ctx checked pre clean =
+writeIfaceShadowGo : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r, Member MutOp r => MutRef UnitMemo -> PackageContext -> CheckedPackage -> Maybe (List ClosureMod) -> List ElabUnit -> Eff r (Check (List ElabUnit))
+writeIfaceShadowGo memo ctx checked pre clean =
   if contextPackageName ctx == "" then
     pure (OkC [])
   else if not (shadowAllowed ctx) then
@@ -1108,7 +1182,7 @@ writeIfaceShadowGo ctx checked pre clean =
                           -- 样子），所以这里只打标记 + 保留既有 `iface-write=…` 文本行的四段 ms：
                           -- 阶段拆分靠文本行，结构化只报「写发生了」。
                           _ <- obsMarkEff "vuna.iface.write"
-                          n <- writeElabUnits ctx own toWrite
+                          n <- writeElabUnitsMemoEff memo ctx own toWrite
                           t4 <- clockNow
                           let
                             _ = log! "info" "iface-write=${n}/${length modules} closure=${length own} phases mods=${strFromInt ((t1 - t0) / 1000)}ms sources=${strFromInt ((t2 - t1) / 1000)}ms compute=${strFromInt ((t3 - t2) / 1000)}ms write=${strFromInt ((t4 - t3) / 1000)}ms"
@@ -1159,34 +1233,34 @@ ifaceSelfTestRequested =
     v <- envGetEnv "VUNA_IFACE_SELFTEST"
     pure (v == "1")
 
-checkAndShadowWith : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => PackageContext -> Maybe (List ClosureMod) -> Eff r (Check (List Diagnostic, CheckedPackage)) -> Eff r (Check (List Diagnostic, List ElabUnit))
-checkAndShadowWith ctx pre checked = checkAndShadowWithClean ctx pre [] checked
+checkAndShadowWith : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r, Member MutOp r => MutRef UnitMemo -> PackageContext -> Maybe (List ClosureMod) -> Eff r (Check (List Diagnostic, CheckedPackage)) -> Eff r (Check (List Diagnostic, List ElabUnit))
+checkAndShadowWith memo ctx pre checked = checkAndShadowWithClean memo ctx pre [] checked
 
 -- | `clean` 是本次检查实际复用（没有重新精化）的模块接口。写回时必须把它们排除：
 -- 增量检查的 `CheckedPackage` 只含脏模块的 Core / prepared 数据，按全量写回会用
 -- 空载荷覆盖同地址的完整 iface。`wantWarnings` 时调用方传空列表（这些模块被强制重算）。
-checkAndShadowWithClean : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => PackageContext -> Maybe (List ClosureMod) -> List ElabUnit -> Eff r (Check (List Diagnostic, CheckedPackage)) -> Eff r (Check (List Diagnostic, List ElabUnit))
-checkAndShadowWithClean ctx pre clean checked =
+checkAndShadowWithClean : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r, Member MutOp r => MutRef UnitMemo -> PackageContext -> Maybe (List ClosureMod) -> List ElabUnit -> Eff r (Check (List Diagnostic, CheckedPackage)) -> Eff r (Check (List Diagnostic, List ElabUnit))
+checkAndShadowWithClean memo ctx pre clean checked =
   do
     checkedR <- checked
     case checkedR of
       ErrC e => pure (ErrC e)
       OkC pr =>
         do
-          shadow <- writeIfaceShadowWithClean ctx (secondOf pr) pre clean
+          shadow <- writeIfaceShadowWithClean memo ctx (secondOf pr) pre clean
           case shadow of
             ErrC e => pure (ErrC e)
             OkC modules => pure (OkC (firstOf pr, modules))
 
 -- 重新读一遍干净接口：只给**审计**路径用（它要先跑完两条路径再对拍，不复用摘要路径的
 -- 干净模块表）。普通检查路径由 `summaryCheckPartsAt` 直接返回那张表，不再重读。
-cleanForWrite : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => Bool -> PackageContext -> List ClosureMod -> Eff r (List ElabUnit)
-cleanForWrite wantWarnings ctx mods =
+cleanForWrite : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r, Member MutOp r => MutRef UnitMemo -> Bool -> PackageContext -> List ClosureMod -> Eff r (List ElabUnit)
+cleanForWrite memo wantWarnings ctx mods =
   if wantWarnings then
     pure []
   else
     do
-      clean <- ownCleanModulesWith ctx mods
+      clean <- ownCleanInfoWithMemo memo ctx mods
       pure (
           case clean of
             Just xs => xs
