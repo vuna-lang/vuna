@@ -1,7 +1,7 @@
 [case]
 name = "vuna-tests-e2e"
 cost = "slow"
-tags = ["kind:test", "warm:tools", "always", "only:deferred"]
+tags = ["kind:test", "warm:tools", "always", "only:nightly"]
 weight = 900
 requires = ["vuna", "vunac", "vuna-dev", "exec-path", "obs-pkg", "seed"]
 description = "包内 e2e cost（sidecar / 模块 case）完整集合"
