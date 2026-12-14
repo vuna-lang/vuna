@@ -134,21 +134,21 @@ subImm i =
     IBinReg "sub" _ (OpImm n) => Just n
     _ => Nothing
 
--- | 分配快路径每次都要看 `rt_gc_requested`：置位就落回慢路径停车。这是 STW 能
---   等到一条长分配循环的唯一保证。
+-- | 分配快路径每次都要看 `rt_alloc_gate`（GC 请求 / GC 压力测试的合并门）：置位就
+--   落回慢路径停车。这是 STW 能等到一条长分配循环的唯一保证。
 allocParkChecksOk : Bool
 allocParkChecksOk =
-  mentionsGcRequest (funcBody (nativeRtLabel "alloc_any") nativeRtFuncs)
-    && mentionsGcRequest (funcBody (nativeRtLabel "alloc_fast") nativeRtFuncs)
-    && mentionsGcRequest (funcBody (nativeAllocClassLabel 16) nativeRtFuncs)
-    && mentionsGcRequest (funcBody (nativeAllocClassLabel 32) nativeRtFuncs)
+  mentionsGate (funcBody (nativeRtLabel "alloc_any") nativeRtFuncs)
+    && mentionsGate (funcBody (nativeRtLabel "alloc_fast") nativeRtFuncs)
+    && mentionsGate (funcBody (nativeAllocClassLabel 16) nativeRtFuncs)
+    && mentionsGate (funcBody (nativeAllocClassLabel 32) nativeRtFuncs)
 
-mentionsGcRequest : List Instr -> Bool
-mentionsGcRequest [] = False
-mentionsGcRequest (i :: rest) =
+mentionsGate : List Instr -> Bool
+mentionsGate [] = False
+mentionsGate (i :: rest) =
   case i of
-    IMov _ (OpRip lbl) => lbl == nativeGcRequestedLabel || mentionsGcRequest rest
-    _ => mentionsGcRequest rest
+    IMov _ (OpRip lbl) => lbl == nativeAllocGateLabel || mentionsGate rest
+    _ => mentionsGate rest
 
 -- | 快路径必须真的从本线程缓存弹出：通用叶子读 TCB 基址，固定类叶子直接读自己的槽。
 allocCacheOk : Bool

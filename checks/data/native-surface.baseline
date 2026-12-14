@@ -111,6 +111,7 @@ fiberResultLabel 8
 fiberStagesLabel 64
 heapLockLabel 8
 memLimitLabel 8
+nativeAllocGateLabel 8
 nativeArenaEndLabel 8
 nativeCurSegLabel 8
 nativeGcEpochLabel 8
