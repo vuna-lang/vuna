@@ -7,6 +7,7 @@
 # seed-native 滞后时 s1 与 s2 仍由同一 seed 生成，fixed point 必须逐字节一致。
 #
 # rotation 按需：seed 落后于当前源码只报告滞后，不失败；硬要求是旧 seed 能编译当前源码。
+# 滞后审计排除构建期生成的 `Vunac/Base/Version.s`（版本串含源树摘要，seed 入库即改变摘要）。
 set -eu
 
 OUT=${1:?usage: seed-native-selfhost.sh OUT}
@@ -31,7 +32,9 @@ fi
 sh nix/seed/tcb-check.sh nix/seed/forbidden.txt "$OUT/s1"
 
 total_seed_files=$(find seed-native -type f | wc -l | tr -d ' ')
-lag_lines=$(LC_ALL=C diff -rq seed-native "$OUT/s1" 2>/dev/null | wc -l | tr -d ' ')
+# `Vunac/Base/Version.s` 是构建期生成的版本模块：它的内容含源树摘要，而 seed 一入库就会
+# 改变源树摘要，所以它永远无法与再次生成的结果逐字节相同。滞后审计只看编译逻辑。
+lag_lines=$(LC_ALL=C diff -rq --exclude=Version.s seed-native "$OUT/s1" 2>/dev/null | wc -l | tr -d ' ')
 if [ "$lag_lines" = "0" ]; then
   printf 'seed-native-selfhost: seed 与当前源码生成结果一致\n'
 else
