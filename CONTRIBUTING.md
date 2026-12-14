@@ -38,9 +38,9 @@ nix develop .#check                          # 门禁环境：vunac / vuna-* 插
 git config core.hooksPath .githooks          # 一次性；default shell 不再自动设置
 ```
 
-`default` devShell 是空 shell：不注入任何二进制或环境变量。`pre-commit` 会跑全仓库
-`fmt --check`、`lint --max-warnings 0`、`check --lib --app .`（全部走插件二进制）；
-`pre-push` 会拒绝 merge commit 与直推 `main`。不要用 `--no-verify` 掩盖失败。
+`default` devShell 是空 shell：不注入任何二进制或环境变量。`pre-commit` 目前默认不跑
+fmt / lint / 自检——全仓口径由 CI 独占（gh#1094），本地需要时用 `VUNA_RUN_PRECOMMIT=1` 跑一次；
+`pre-push` 会拒绝 merge commit 与直推 `main`。
 
 ## 需要读的口径
 

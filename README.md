@@ -75,11 +75,11 @@ nix run .#vuna -- doc                          # 生成 docs/api.html（gitignor
 改工具链 / 插件自身：`nix build .#vuna` 只重建改动的插件派生；不想经 Nix、直接用宿主对象库
 时用 `nix/tools/dev-loop.sh -p <pkg> -- <cmd>`（口径见 [tooling.md §0](docs/reference/tooling/index.md)）。
 
-提交门禁：`nix develop` / direnv 进入仓库时会把 `core.hooksPath` 指向 `.githooks`，
-`git commit` 前自动跑全仓库 `fmt --check`、`lint --max-warnings 0`、
-`check .`（等价 CI 的三个 check）；没走 devShell 的环境手动
-`git config core.hooksPath .githooks` 启用。确需跳过用 `git commit --no-verify`，或设
-`VUNA_SKIP_HOOKS=1`（例如 `chore(seed):` 轮换提交）。
+提交门禁：`pre-commit` 目前默认不跑 fmt / lint / 自检——全仓口径由 CI 独占
+（`vuna-fmt` / `vuna-lint` / `vuna-typecheck-*`，gh#1094），本地需要时用
+`VUNA_RUN_PRECOMMIT=1 git commit …` 跑一次；`pre-push` 仍拒绝 merge commit 与直推 `main`。
+`nix develop` / direnv 进入仓库时会把 `core.hooksPath` 指向 `.githooks`，没走 devShell 的环境手动
+`git config core.hooksPath .githooks` 启用。
 
 贡献流程走 GitHub PR：从 `origin/main` 切 `<type>/<slug>` 分支，开 PR 前用
 `git rebase -i origin/main` 整理提交；`main` 只接受 rebase merge。完整口径见
