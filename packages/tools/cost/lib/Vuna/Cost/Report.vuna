@@ -221,14 +221,14 @@ witnessText analysis =
     Nothing => Nothing
 
 -- | 递归分析多个扫描根；目录缺失按空处理（[Vuna.Toolkit.SourceScan] 的口径）。
-export analyzeRoots : Member nFs FsOp r => Int -> List String -> Eff r (Check (List DefCost))
+export analyzeRoots : HasEff FsOp r => Int -> List String -> Eff r (Check (List DefCost))
 analyzeRoots fuel roots =
   do
     checked <- analyzeRootsGo fuel roots
     pure (fmap sortDefCosts checked)
 
 -- | 内部：按顺序分析各根并拼接。
-analyzeRootsGo : Member nFs FsOp r => Int -> List String -> Eff r (Check (List DefCost))
+analyzeRootsGo : HasEff FsOp r => Int -> List String -> Eff r (Check (List DefCost))
 analyzeRootsGo _ [] = pure (OkC [])
 analyzeRootsGo fuel (root :: rest) =
   do
@@ -242,7 +242,7 @@ analyzeRootsGo fuel (root :: rest) =
           OkC right => pure $ OkC $ append left right
 
 -- | 内部：分析一个扫描根。
-analyzeRoot : Member nFs FsOp r => Int -> String -> Eff r (Check (List DefCost))
+analyzeRoot : HasEff FsOp r => Int -> String -> Eff r (Check (List DefCost))
 analyzeRoot fuel root =
   do
     files <- collectVunaFiles root

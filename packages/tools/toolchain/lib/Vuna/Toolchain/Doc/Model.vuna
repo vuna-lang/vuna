@@ -119,7 +119,7 @@ docContextWeight = 200000
 
 -- | 并行构建全部 scope 的模块：结果与输入一一对应且保持 scope / 文件顺序；按该顺序的
 -- 首个错误返回。上下文解析在父线程完成，worker 只读文件（`runFsResult` 收口）。
-export buildScopeModules : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List DocScopeInput -> Eff r (Check (List (List DocModule)))
+export buildScopeModules : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => List DocScopeInput -> Eff r (Check (List (List DocModule)))
 buildScopeModules inputs =
   do
     targets <- resolveDocTargets (flattenDocInputs inputs)
@@ -163,10 +163,10 @@ pendingsOfFiles scopeIdx pkg index (path :: rest) =
   DocPending scopeIdx index pkg path :: pendingsOfFiles scopeIdx pkg (index + 1) rest
 
 -- | 内部：按目录缓存 `contextForFile`，逐文件解析包上下文并测源字节数（只影响装箱权重）。
-resolveDocTargets : Member nFs FsOp r, Member nEnv EnvOp r => List DocPending -> Eff r (List BuildTarget)
+resolveDocTargets : HasEff FsOp r, HasEff EnvOp r => List DocPending -> Eff r (List BuildTarget)
 resolveDocTargets pending = resolveDocTargetsGo pending [] []
 
-resolveDocTargetsGo : Member nFs FsOp r, Member nEnv EnvOp r => List DocPending -> List (String, Check PackageContext) -> List BuildTarget -> Eff r (List BuildTarget)
+resolveDocTargetsGo : HasEff FsOp r, HasEff EnvOp r => List DocPending -> List (String, Check PackageContext) -> List BuildTarget -> Eff r (List BuildTarget)
 resolveDocTargetsGo [] _ acc = pure (reverse acc)
 resolveDocTargetsGo (p :: rest) cache acc =
   let

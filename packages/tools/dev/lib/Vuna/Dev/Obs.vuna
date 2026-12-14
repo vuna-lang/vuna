@@ -33,7 +33,7 @@ import Base.Effect.Process as EffProcess
 
 -- | `vuna-dev obs <sub>` 的入口（`args` 是去掉 `obs` 之后的参数）；无子命令或未知子命令
 -- 打印用法并返回退出码 2。
-export runObs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> Eff r Int
+export runObs : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => List String -> Eff r Int
 runObs [] = obsUsage
 runObs (obs :: rest) =
   case obs of
@@ -56,7 +56,7 @@ obsUsageText = """usage:
 """
 
 -- | 内部：打印用法文本并返回退出码 2（没有子命令）。
-obsUsage : Member nConsole ConsoleOp r => Eff r Int
+obsUsage : HasEff ConsoleOp r => Eff r Int
 obsUsage =
   do
     _ <- consolePrint obsUsageText
@@ -66,7 +66,7 @@ obsUsage =
 -- validate
 -- ---------------------------------------------------------------
 -- | 内部：解析 `validate` 的参数：必须恰好一个 TRACE，否则用法错误（退出码 2）。
-obsValidateArgs : Member nFs FsOp r, Member nConsole ConsoleOp r => List String -> Eff r Int
+obsValidateArgs : HasEff FsOp r, HasEff ConsoleOp r => List String -> Eff r Int
 obsValidateArgs args =
   case parseCmdArgsIn DevSpec.commands ["obs", "validate"] args of
     ErrC e => obsError (diagText e)
@@ -78,7 +78,7 @@ obsValidateArgs args =
 
 -- | 内部：校验一个 trace 文件并打印每条问题；有 error ⇒ 退出码 1，否则打印通过摘要与
 -- warning 条数 ⇒ 0。
-obsValidateFile : Member nFs FsOp r, Member nConsole ConsoleOp r => String -> Eff r Int
+obsValidateFile : HasEff FsOp r, HasEff ConsoleOp r => String -> Eff r Int
 obsValidateFile path =
   do
     reportR <- validateTraceFile path
@@ -98,7 +98,7 @@ obsValidateFile path =
               pure 0
 
 -- | 内部：逐条打印校验问题（返回值恒为 0，只为配合 `do` 串联）。
-printIssues : Member nConsole ConsoleOp r => List ValidateIssue -> Eff r Int
+printIssues : HasEff ConsoleOp r => List ValidateIssue -> Eff r Int
 printIssues [] = pure 0
 printIssues (i :: rest) =
   do
@@ -110,7 +110,7 @@ printIssues (i :: rest) =
 -- ---------------------------------------------------------------
 -- | 内部：解析 `summarize` 的参数（`--json` / `--baseline` / `--threshold` + TRACE 列表）；
 -- 没有 TRACE 是用法错误。
-obsSummarizeArgs : Member nFs FsOp r, Member nConsole ConsoleOp r => List String -> Eff r Int
+obsSummarizeArgs : HasEff FsOp r, HasEff ConsoleOp r => List String -> Eff r Int
 obsSummarizeArgs args =
   case parseCmdArgsIn DevSpec.commands ["obs", "summarize"] args of
     ErrC e => obsError (diagText e)
@@ -155,7 +155,7 @@ parseDigits (c :: rest) acc neg =
     Nothing
 
 -- | 内部：读 `--baseline` 指定的 trace 并摘要；未给基线 ⇒ `Nothing`，读盘失败 ⇒ `ErrC`。
-baselineOf : Member nFs FsOp r => Parsed -> Eff r (Check (Maybe ObsSummary))
+baselineOf : HasEff FsOp r => Parsed -> Eff r (Check (Maybe ObsSummary))
 baselineOf parsed =
   case flagValue parsed "baseline" of
     Nothing => pure (OkC Nothing)
@@ -168,7 +168,7 @@ baselineOf parsed =
 
 -- | 内部：逐个 TRACE 读入并输出摘要；首个非 0 退出码即停（不吞错误）。空列表返回 0，
 -- 「没有 TRACE」的用法错误由调用方挡掉。
-summarizeTraces : Member nFs FsOp r, Member nConsole ConsoleOp r => Parsed -> Int -> Maybe ObsSummary -> List String -> Eff r Int
+summarizeTraces : HasEff FsOp r, HasEff ConsoleOp r => Parsed -> Int -> Maybe ObsSummary -> List String -> Eff r Int
 summarizeTraces parsed threshold base [] = pure 0
 summarizeTraces parsed threshold base (path :: rest) =
   do
@@ -181,7 +181,7 @@ summarizeTraces parsed threshold base (path :: rest) =
           if code /= 0 then pure code else summarizeTraces parsed threshold base rest
 
 -- | 内部：输出一份摘要：无基线走阶段/计数/采样表（或 `--json`），有基线走差值。
-emitSummary : Member nConsole ConsoleOp r => Parsed -> Int -> Maybe ObsSummary -> String -> ObsSummary -> Eff r Int
+emitSummary : HasEff ConsoleOp r => Parsed -> Int -> Maybe ObsSummary -> String -> ObsSummary -> Eff r Int
 emitSummary parsed threshold Nothing path summary =
   if flagSet parsed "json" then
     do
@@ -196,12 +196,12 @@ emitSummary parsed threshold (Just baseSummary) path summary =
   emitDelta parsed threshold baseSummary path summary
 
 -- | 内部：基线模式：算阶段差值后交给 `emitDeltaGo` 输出。
-emitDelta : Member nConsole ConsoleOp r => Parsed -> Int -> ObsSummary -> String -> ObsSummary -> Eff r Int
+emitDelta : HasEff ConsoleOp r => Parsed -> Int -> ObsSummary -> String -> ObsSummary -> Eff r Int
 emitDelta parsed threshold baseSummary path summary =
   emitDeltaGo parsed threshold summary path (diffSummaries baseSummary summary)
 
 -- | 内部：输出差值表（或 `--json`）；最大绝对差值超过 `--threshold` ⇒ 退出码 1。
-emitDeltaGo : Member nConsole ConsoleOp r => Parsed -> Int -> ObsSummary -> String -> List StageDelta -> Eff r Int
+emitDeltaGo : HasEff ConsoleOp r => Parsed -> Int -> ObsSummary -> String -> List StageDelta -> Eff r Int
 emitDeltaGo parsed threshold summary path deltas =
   let
     maxPct = maxAbsDeltaPct deltas
@@ -231,7 +231,7 @@ summaryWithBaselineJson summary deltas =
     other => other
 
 -- | 内部：逐行打印（每行补一个换行）。
-printRows : Member nConsole ConsoleOp r => List String -> Eff r Int
+printRows : HasEff ConsoleOp r => List String -> Eff r Int
 printRows [] = pure 0
 printRows (row :: rest) =
   do
@@ -239,14 +239,14 @@ printRows (row :: rest) =
     printRows rest
 
 -- | 内部：打印一行（带换行），返回写入字节数（`Nat` 转 `Int`）。
-obsLine : Member nConsole ConsoleOp r => String -> Eff r Int
+obsLine : HasEff ConsoleOp r => String -> Eff r Int
 obsLine s = fmap natToInt (consolePrint "${s}\n")
 
 -- ---------------------------------------------------------------
 -- 错误出口
 -- ---------------------------------------------------------------
 -- | 内部：错误出口：打印 `error: ...` 并返回退出码 2（用法 / 前提不满足）。
-obsError : Member nConsole ConsoleOp r => String -> Eff r Int
+obsError : HasEff ConsoleOp r => String -> Eff r Int
 obsError e =
   do
     _ <- consolePrint "error: ${e}\n"

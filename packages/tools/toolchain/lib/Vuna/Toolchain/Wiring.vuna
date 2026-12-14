@@ -128,7 +128,7 @@ findHandlerIn path [] = Nothing
 findHandlerIn path (h :: rest) = if h.handlerPath == path then Just h else findHandlerIn path rest
 
 -- | 内部：`vuna deps` 子命令。
-depsArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> Eff r Int
+depsArgs : HasEff FsOp r, HasEff ConsoleOp r, HasEff EnvOp r, HasEff ProcessOp r => List String -> Eff r Int
 depsArgs ("add" :: more) = Vuna.Toolchain.Add.runAdd more
 depsArgs ("fetch" :: more) = Vuna.Toolchain.Fetch.runFetch more
 depsArgs ("pin" :: more) = Vuna.Toolchain.Fetch.runPin more

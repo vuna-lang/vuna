@@ -117,7 +117,7 @@ record WalkEnv where
 -- （λ / `as` / record pun 等）用这里的类型补全；没有对应项时保持原来的空类型。
 -- `buffers` 是服务器里打开中的文档（path → 文本）；模块 docstring 优先取它，其次走 `isSelf`
 -- 分支，最后才读盘，否则同一模块在它自己的文件与引用它的文件里会显示两个版本。
-export bindingHoverAt : Member nFs FsOp r, Member nEnv EnvOp r => List DtLocalBindInfo -> List (String, String) -> String -> Int -> Int -> String -> Eff r (Maybe Json)
+export bindingHoverAt : HasEff FsOp r, HasEff EnvOp r => List DtLocalBindInfo -> List (String, String) -> String -> Int -> Int -> String -> Eff r (Maybe Json)
 bindingHoverAt inferred buffers uri line col text =
   case parseSource "<lsp>" text of
     ErrC _e => pure Nothing
@@ -196,7 +196,7 @@ localInfoWidth info =
 
 -- | 光标处的模块引用 / 局部绑定的 definition 位置；两类绑定都未命中或目标无法定位时返回
 -- `Nothing`（调用方继续走 Index）。
-export bindingDefinitionAt : Member nFs FsOp r, Member nEnv EnvOp r => List (String, String) -> String -> Int -> Int -> String -> Eff r (Maybe Json)
+export bindingDefinitionAt : HasEff FsOp r, HasEff EnvOp r => List (String, String) -> String -> Int -> Int -> String -> Eff r (Maybe Json)
 bindingDefinitionAt buffers uri line col text =
   case parseSource "<lsp>" text of
     ErrC _e => pure Nothing
@@ -308,7 +308,7 @@ resolveModuleName imports name =
 
 -- | 内部：按模块名探测源文件路径；本包根在前、依赖闭包在后（与 Loader 的可见性顺序一致），
 -- 都找不到返回 ""。
-probeRoots : Member nFs FsOp r => List Root -> String -> Eff r String
+probeRoots : HasEff FsOp r => List Root -> String -> Eff r String
 probeRoots [] name = pure ""
 probeRoots (root :: rest) name =
   do
@@ -319,7 +319,7 @@ probeRoots (root :: rest) name =
       if exists then pure path else probeRoots rest name
 
 -- | 内部：由文档 uri 求包上下文，再按模块名探测源文件路径；上下文不可用或探测失败返回 ""。
-modulePathOf : Member nFs FsOp r, Member nEnv EnvOp r => String -> String -> Eff r String
+modulePathOf : HasEff FsOp r, HasEff EnvOp r => String -> String -> Eff r String
 modulePathOf uri name =
   do
     ctxR <- contextForDoc uri
@@ -335,7 +335,7 @@ builtinSource _name = Nothing
 -- 两者都没有返回 `Nothing`；读盘失败由宿主层硬失败。
 -- 调用方持有一份 `PackageContext`，直接传它的 roots，避免每个 binder 都重算一次上下文；
 -- 依赖模块每次读盘，未保存的改动不反映。
-export moduleSourceIn : Member nFs FsOp r => List Root -> String -> Eff r (Maybe String)
+export moduleSourceIn : HasEff FsOp r => List Root -> String -> Eff r (Maybe String)
 moduleSourceIn roots name =
   do
     path <- probeRoots roots name
@@ -442,7 +442,7 @@ memberDocGo suffix ((k, v) :: rest) = if endsWith suffix k then v else memberDoc
 
 -- | 内部：目标文件的模块 docstring 与 module 头名字位置：优先取打开中的缓冲；否则 `isSelf`
 -- 时把传入的 `uri` 交给 `docAndPosOf`；再否则读盘。都取不到时为 ("", (1, 1))。
-moduleFileInfo : Member nFs FsOp r => List (String, String) -> Bool -> String -> String -> String -> Eff r (String, Int, Int)
+moduleFileInfo : HasEff FsOp r => List (String, String) -> Bool -> String -> String -> String -> Eff r (String, Int, Int)
 moduleFileInfo buffers isSelf uri path name =
   case bufferedSource buffers path of
     Just buffered => pure (docAndPosOf name buffered)
@@ -475,7 +475,7 @@ docAndPosOf name source =
 
 -- | 内部：组装一个模块引用的解析结果。当前文件自有模块（模块头名字 == 引用名）不探测路径，
 -- 直接用文档自身 uri；其余按包上下文模块根探测。
-mkModuleRef : Member nFs FsOp r, Member nEnv EnvOp r => List (String, String) -> String -> String -> SourceFile -> String -> Eff r ModuleRef
+mkModuleRef : HasEff FsOp r, HasEff EnvOp r => List (String, String) -> String -> String -> SourceFile -> String -> Eff r ModuleRef
 mkModuleRef buffers uri _text sf name =
   let
     selfName = currentModuleNameOfSf sf
@@ -490,12 +490,12 @@ mkModuleRef buffers uri _text sf name =
         in pure (ModuleRef name path infoDoc posLine posCol uriOut)
 
 -- | 内部：import 行上的模块名或 alias；alias 用整词查找（短 alias 可能是模块名的子串）。
-importModuleRef : Member nFs FsOp r, Member nEnv EnvOp r => List (String, String) -> String -> Int -> String -> SourceFile -> Int -> String -> Eff r (Maybe ModuleRef)
+importModuleRef : HasEff FsOp r, HasEff EnvOp r => List (String, String) -> String -> Int -> String -> SourceFile -> Int -> String -> Eff r (Maybe ModuleRef)
 importModuleRef buffers uri line text sf tokStart token =
   firstSuccess (map (importMatch buffers uri line text sf tokStart token) sf.sourceFileImports)
 
 -- | 内部：单条 import 是否命中光标（模块名或 alias 的起始列与 token 都相同）。
-importMatch : Member nFs FsOp r, Member nEnv EnvOp r => List (String, String) -> String -> Int -> String -> SourceFile -> Int -> String -> Import -> Eff r (Maybe ModuleRef)
+importMatch : HasEff FsOp r, HasEff EnvOp r => List (String, String) -> String -> Int -> String -> SourceFile -> Int -> String -> Import -> Eff r (Maybe ModuleRef)
 importMatch buffers uri line text sf tokStart token imp =
   let
     lines = split "\n" text
@@ -524,7 +524,7 @@ importMatch buffers uri line text sf tokStart token imp =
       Nothing => pure Nothing
 
 -- | 内部：module 头导出项 `module B`（B 可以是全名或 alias）上的模块引用。
-exportModuleRef : Member nFs FsOp r, Member nEnv EnvOp r => List (String, String) -> String -> Int -> String -> SourceFile -> Int -> String -> Eff r (Maybe ModuleRef)
+exportModuleRef : HasEff FsOp r, HasEff EnvOp r => List (String, String) -> String -> Int -> String -> SourceFile -> Int -> String -> Eff r (Maybe ModuleRef)
 exportModuleRef buffers uri line text sf tokStart token =
   case sf.sourceFileModDecl of
     Nothing => pure Nothing
@@ -535,7 +535,7 @@ exportModuleRef buffers uri line text sf tokStart token =
         (map (exportItemMatch buffers uri line text sf tokStart token lines) m.modDeclExportItems)
 
 -- | 内部：单个导出项是否命中光标；只有 `module B` 形式可解析成模块引用。
-exportItemMatch : Member nFs FsOp r, Member nEnv EnvOp r => List (String, String) -> String -> Int -> String -> SourceFile -> Int -> String -> List String -> ExportItem -> Eff r (Maybe ModuleRef)
+exportItemMatch : HasEff FsOp r, HasEff EnvOp r => List (String, String) -> String -> Int -> String -> SourceFile -> Int -> String -> List String -> ExportItem -> Eff r (Maybe ModuleRef)
 exportItemMatch buffers uri line text sf tokStart token lines (XModule name r) =
   case findNamePos lines (nodeRefSpan r) name of
     Just (nl, nc) =>
@@ -549,7 +549,7 @@ exportItemMatch buffers uri line text sf tokStart token lines (XModule name r) =
 exportItemMatch buffers uri line text sf tokStart token lines item = pure Nothing
 
 -- | 内部：module 头上的模块名本身（光标在 `module Foo` 的 `Foo` 上）。
-headerModuleRef : Member nFs FsOp r, Member nEnv EnvOp r => List (String, String) -> String -> Int -> String -> SourceFile -> Int -> String -> Eff r (Maybe ModuleRef)
+headerModuleRef : HasEff FsOp r, HasEff EnvOp r => List (String, String) -> String -> Int -> String -> SourceFile -> Int -> String -> Eff r (Maybe ModuleRef)
 headerModuleRef buffers uri line text sf tokStart token =
   case sf.sourceFileModDecl of
     Nothing => pure Nothing
@@ -587,7 +587,7 @@ moduleCandidates : String -> List String
 moduleCandidates token = append (prefixCandidates token) [token]
 
 -- | 内部：模块名能否在本包上下文里探测到源文件。
-knownModule : Member nFs FsOp r, Member nEnv EnvOp r => String -> String -> Eff r Bool
+knownModule : HasEff FsOp r, HasEff EnvOp r => String -> String -> Eff r Bool
 knownModule uri name =
   if name == "" then
     pure False
@@ -597,7 +597,7 @@ knownModule uri name =
       pure (p /= "")
 
 -- | 内部：限定名里的模块前缀：`Base.Data.List.map` 光标在 `List` ⇒ `Base.Data.List`；在 `map` ⇒ 不命中。
-qualifiedRef : Member nFs FsOp r, Member nEnv EnvOp r => List (String, String) -> String -> Int -> Int -> String -> SourceFile -> Int -> String -> Eff r (Maybe ModuleRef)
+qualifiedRef : HasEff FsOp r, HasEff EnvOp r => List (String, String) -> String -> Int -> Int -> String -> SourceFile -> Int -> String -> Eff r (Maybe ModuleRef)
 qualifiedRef buffers uri line col text sf tokStart token =
   firstSuccess
     (map (tryPrefix buffers uri line col text sf tokStart token) (moduleCandidates token))
@@ -605,7 +605,7 @@ qualifiedRef buffers uri line col text sf tokStart token =
 -- | 内部：单个前缀候选的命中判定。光标必须落在候选名字的字符范围内（`tokStart` 与 `col` 都是
 -- 1-based，名字占列 `tokStart .. tokStart+len-1`）；落在名字外面（含紧跟其后的 `.`）不算命中，
 -- 否则 `Base.Data.List.map` 光标停在 `.` 上会误报 `module Base`，`Base.Data.Maybe Int` 的空格处也会误报。
-tryPrefix : Member nFs FsOp r, Member nEnv EnvOp r => List (String, String) -> String -> Int -> Int -> String -> SourceFile -> Int -> String -> String -> Eff r (Maybe ModuleRef)
+tryPrefix : HasEff FsOp r, HasEff EnvOp r => List (String, String) -> String -> Int -> Int -> String -> SourceFile -> Int -> String -> String -> Eff r (Maybe ModuleRef)
 tryPrefix buffers uri _line col text sf tokStart _token prefix =
   if not (upperStart prefix) then
     pure Nothing
@@ -624,7 +624,7 @@ tryPrefix buffers uri _line col text sf tokStart _token prefix =
         pure Nothing
 
 -- | 内部：按「import 行 → 导出项 → module 头 → 限定名前缀」的顺序找光标处的模块引用。
-moduleRefAt : Member nFs FsOp r, Member nEnv EnvOp r => List (String, String) -> String -> Int -> Int -> String -> SourceFile -> Int -> String -> Eff r (Maybe ModuleRef)
+moduleRefAt : HasEff FsOp r, HasEff EnvOp r => List (String, String) -> String -> Int -> Int -> String -> SourceFile -> Int -> String -> Eff r (Maybe ModuleRef)
 moduleRefAt buffers uri line col text sf tokStart token =
   do
     imported <- importModuleRef buffers uri line text sf tokStart token

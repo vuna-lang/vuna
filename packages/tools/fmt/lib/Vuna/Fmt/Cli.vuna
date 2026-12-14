@@ -25,7 +25,7 @@ import Base.Effect.Process as EffProcess
 import Base.Effect.CoreApi as EffTypes
 
 -- | `vuna fmt [--check] [PATH]...` 的入口。
-export fmtArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> Eff r Int
+export fmtArgs : HasEff FsOp r, HasEff ConsoleOp r, HasEff EnvOp r, HasEff ProcessOp r => List String -> Eff r Int
 fmtArgs rest =
   case parseTableArgs "vuna" FmtSpec.commands ["fmt"] rest of
     ErrC e => toolError (diagText e)
@@ -33,7 +33,7 @@ fmtArgs rest =
 
 -- | 内部：无参时格式化 workspace 内各包的 `lib` / `app` / `test`；有参时先整体判存在，再逐个
 -- 展开目录（文件原样进入列表）。
-fmtRun : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Bool -> List String -> Eff r Int
+fmtRun : HasEff FsOp r, HasEff ConsoleOp r, HasEff EnvOp r, HasEff ProcessOp r => Bool -> List String -> Eff r Int
 fmtRun check [] =
   do
     targets <- fmtDefaultTargets 0
@@ -56,7 +56,7 @@ fmtRun check paths =
           fmtFiles check (length targets) targets 0 0
 
 -- | 内部：批量存在性检查，一次给出第一个缺失的路径（不静默跳过）。
-firstMissingPath : Member nFs FsOp r => List String -> Eff r (Maybe String)
+firstMissingPath : HasEff FsOp r => List String -> Eff r (Maybe String)
 firstMissingPath [] = pure Nothing
 firstMissingPath (path :: rest) =
   do
@@ -75,7 +75,7 @@ fmtScanKeep path = not (contains "/tests/fixtures/" path || contains "/tests/cas
 --
 -- 不是 workspace 或没有任何源码目录都是**输入错误**（exit 2），不回退到相对
 -- 路径 `lib/app/test`（那会在非包目录把 `lib` 当文件读而抛宿主异常）。
-fmtDefaultTargets : Member nFs FsOp r, Member nEnv EnvOp r => Int -> Eff r (Check (List String))
+fmtDefaultTargets : HasEff FsOp r, HasEff EnvOp r => Int -> Eff r (Check (List String))
 fmtDefaultTargets _ =
   do
     found <- findManifestDirMaybe "."
@@ -99,7 +99,7 @@ packageTargets : Package -> List String
 packageTargets pkg = ["${packageDir pkg}/lib", "${packageDir pkg}/app", "${packageDir pkg}/tests"]
 
 -- | 内部：过滤出真实存在的目录（文件与缺失项都丢掉）。
-existingTargets : Member nFs FsOp r => List String -> List String -> Eff r (List String)
+existingTargets : HasEff FsOp r => List String -> List String -> Eff r (List String)
 existingTargets [] acc = pure (reverse acc)
 existingTargets (path :: rest) acc =
   do
@@ -107,7 +107,7 @@ existingTargets (path :: rest) acc =
     if exists then existingTargets rest (path :: acc) else existingTargets rest acc
 
 -- | 内部：逐个展开位置参数（目录展开成其中的 `.vuna` 文件）。
-expandPaths : Member nFs FsOp r => List String -> Eff r (List String)
+expandPaths : HasEff FsOp r => List String -> Eff r (List String)
 expandPaths [] = pure []
 expandPaths (path :: rest) =
   do
@@ -116,7 +116,7 @@ expandPaths (path :: rest) =
     pure (append here there)
 
 -- | 内部：目录 → 其中全部 `.vuna` 文件；文件或不存在路径原样保留。
-expandPath : Member nFs FsOp r => String -> Eff r (List String)
+expandPath : HasEff FsOp r => String -> Eff r (List String)
 expandPath path =
   do
     exists <- pathExistsDir path
@@ -171,7 +171,7 @@ fmtOne check path =
                 pure (FmtChanged path)
 
 -- | 内部：顺序报告一批结果；返回（改写数, 失败数）。
-fmtReport : Member nConsole ConsoleOp r => Bool -> List (Result FmtDone) -> Int -> Int -> Eff r (Int, Int)
+fmtReport : HasEff ConsoleOp r => Bool -> List (Result FmtDone) -> Int -> Int -> Eff r (Int, Int)
 fmtReport check [] changed failed = pure (changed, failed)
 fmtReport check (res :: rest) changed failed =
   case res of
@@ -201,7 +201,7 @@ fmtReport check (res :: rest) changed failed =
 -- 单个文件出错（读盘 / 格式化 / 写盘）时**报告并继续**：否则第一个坏文件之后的一切都被跳过。
 -- 结束时只要出现过错误（或 `check` 下有差异）就返回非 0。
 -- `fuel` 是剩余批数，取调用时的文件数即可；终止性靠它逐批减一，不依赖 `drop` 的测量。
-fmtFiles : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Bool -> Int -> List String -> Int -> Int -> Eff r Int
+fmtFiles : HasEff FsOp r, HasEff ConsoleOp r, HasEff EnvOp r, HasEff ProcessOp r => Bool -> Int -> List String -> Int -> Int -> Eff r Int
 fmtFiles check fuel paths changed failed =
   if fuel <= 0 then
     fmtFinish check changed failed
@@ -215,7 +215,7 @@ fmtFiles check fuel paths changed failed =
           fmtFiles check (fuel - 1) (drop fmtBatchSize paths) (firstOf counts) (secondOf counts)
 
 -- | 内部：收尾——`--check` 有差异时打印汇总，返回退出码。
-fmtFinish : Member nConsole ConsoleOp r => Bool -> Int -> Int -> Eff r Int
+fmtFinish : HasEff ConsoleOp r => Bool -> Int -> Int -> Eff r Int
 fmtFinish check changed failed =
   do
     _ <-

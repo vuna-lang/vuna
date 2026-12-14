@@ -33,7 +33,7 @@ export record Ledger(..) where
   ledgerAux : List String
 
 -- | 内部：读一个文本文件；不存在时报错。
-readTextFile : Member nFs FsOp r => String -> Eff r (Check String)
+readTextFile : HasEff FsOp r => String -> Eff r (Check String)
 readTextFile path =
   do
     exists <- pathExistsFile path
@@ -78,7 +78,7 @@ buildLedger entries =
         OkC aux => OkC $ Ledger features $ fromMaybe [] aux
 
 -- | 解析 `checks/ledger/features.toml`。
-export parseLedgerFile : Member nFs FsOp r => String -> Eff r (Check Ledger)
+export parseLedgerFile : HasEff FsOp r => String -> Eff r (Check Ledger)
 parseLedgerFile path =
   do
     contents <- readTextFile path

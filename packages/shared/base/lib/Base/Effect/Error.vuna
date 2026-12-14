@@ -12,7 +12,7 @@ export data ErrorOp(..) : Type -> Type where
   Throw : {a : Type} -> String -> ErrorOp a
 
 -- | 通过命名实例抛出错误；返回类型任意（直接丢弃续延，不恢复）。
-export throw : Member n ErrorOp r => String -> Eff r a
+export throw : HasEff ErrorOp r => String -> Eff r a
 throw msg = sendCore (EffLabel ErrorOp) "error" defaultInstance (Throw msg)
 
 -- | 一阶 handler：`ret` / `opH` 由调用方给出，结果行删除 `ErrorOp`。

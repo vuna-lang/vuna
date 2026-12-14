@@ -20,7 +20,7 @@ import Base.Effect.Process as EffProcess
 import Base.Effect.Stdin as EffStdin
 
 -- | 内部：环境里 `VUNA_OBS_SAMPLE` 非空才返回 True（空串与未设置都算关闭）。
-sampleWanted : Member nEnv EnvOp r => Eff r Bool
+sampleWanted : HasEff EnvOp r => Eff r Bool
 sampleWanted =
   do
     mode <- envGetEnv "VUNA_OBS_SAMPLE"

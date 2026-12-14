@@ -281,7 +281,7 @@ anyMethodNamed name methods = anyTrue (map (\m => classMethodName m == name) met
 
 -- | 内部：取目标模块的源码——目标在当前缓冲里就直接用 buffer，否则读磁盘该模块并解析；
 -- 模块无路径 / 文件不存在 / 解析失败时 `Nothing`。
-loadIndexTarget : Member nFs FsOp r => String -> String -> SourceFile -> Index -> Sym -> (Int, String) -> Eff r (Maybe (RenameTarget, Int, String))
+loadIndexTarget : HasEff FsOp r => String -> String -> SourceFile -> Index -> Sym -> (Int, String) -> Eff r (Maybe (RenameTarget, Int, String))
 loadIndexTarget uri bufText bufSf idx sym tokInfo =
   case moduleInfoOf idx (symModule sym) of
     Nothing => pure Nothing
@@ -306,7 +306,7 @@ loadIndexTarget uri bufText bufSf idx sym tokInfo =
 -- 顺序：局部绑定 → 当前缓冲顶层声明 → 当前文件可见符号（[Vuna.Lsp.Scope.resolveSymbol]；
 -- 拒绝 base 标准库与内建原语）。解析失败、无 token、光标在命名洞上、或找不到符号时返回
 -- `Nothing`。
-resolveTarget : Member nFs FsOp r => String -> Int -> Int -> String -> Maybe Index -> Scope -> Eff r (Maybe (RenameTarget, Int, String))
+resolveTarget : HasEff FsOp r => String -> Int -> Int -> String -> Maybe Index -> Scope -> Eff r (Maybe (RenameTarget, Int, String))
 resolveTarget uri line col text midx scope =
   case parseSource "<lsp>" text of
     ErrC _e => pure Nothing
@@ -720,7 +720,7 @@ memberNamed name d = False
 
 -- | 内部：在一个候选模块里取使用位置——只在该模块直接 import 目标模块、且未自行声明同名顶层
 -- 符号时进行（避免误改无关同名符号）。
-crossModuleUseRefs : Member nFs FsOp r => Index -> RenameTarget -> String -> Eff r (List EditRef)
+crossModuleUseRefs : HasEff FsOp r => Index -> RenameTarget -> String -> Eff r (List EditRef)
 crossModuleUseRefs idx target modName =
   case moduleInfoOf idx modName of
     Nothing => pure []
@@ -740,7 +740,7 @@ crossModuleUseRefs idx target modName =
             pure []
 
 -- | 内部：跨文件候选模块（refs 里出现的模块，去掉目标模块与当前模块）逐个取使用位置。
-crossModuleRefs : Member nFs FsOp r => Index -> RenameTarget -> String -> String -> Eff r (List EditRef)
+crossModuleRefs : HasEff FsOp r => Index -> RenameTarget -> String -> String -> Eff r (List EditRef)
 crossModuleRefs idx target _curUri curText =
   if target.rtModule == "" then
     pure []
@@ -859,7 +859,7 @@ validNewName name =
 -- ---------------------------------------------------------------
 -- | prepareRename：只回光标 token 的范围 + 占位名；无法改名（找不到目标 / 命名洞 / 无 token /
 -- 解析失败）回 `null`。
-export prepareRenameAt : Member nFs FsOp r => String -> Int -> Int -> String -> Maybe Index -> Scope -> Eff r Json
+export prepareRenameAt : HasEff FsOp r => String -> Int -> Int -> String -> Maybe Index -> Scope -> Eff r Json
 prepareRenameAt uri line col text midx scope =
   do
     targetM <- resolveTarget uri line col text midx scope
@@ -870,7 +870,7 @@ prepareRenameAt uri line col text midx scope =
 -- | rename：局部绑定只改当前文档；顶层符号改当前文档 + 目标模块 + 跨文件候选模块。
 -- 非法新名、新名与旧名相同、找不到目标、或没有任何编辑时回 `null`（不报错）；编辑数超过
 -- `maxRenameEdits` 时截断。
-export renameAt : Member nFs FsOp r => String -> Int -> Int -> String -> String -> Maybe Index -> Scope -> Eff r Json
+export renameAt : HasEff FsOp r => String -> Int -> Int -> String -> String -> Maybe Index -> Scope -> Eff r Json
 renameAt uri line col text newName midx scope =
   if not (validNewName newName) then
     pure JNull
@@ -896,7 +896,7 @@ localEdits uri line col text =
 
 -- | 内部：顶层符号的编辑——目标文件的声明与使用、当前缓冲（与目标不同文件时）、跨文件引用，
 -- 最后按位置去重。
-symbolEdits : Member nFs FsOp r => String -> String -> RenameTarget -> Maybe Index -> Eff r (List EditRef)
+symbolEdits : HasEff FsOp r => String -> String -> RenameTarget -> Maybe Index -> Eff r (List EditRef)
 symbolEdits uri curText target midx =
   do
     crossRefs <-

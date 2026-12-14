@@ -78,7 +78,7 @@ packageShown pkg ds = List.take diagCap $ filter (ownedByPackage pkg) $ dedupeWa
 -- ---------------------------------------------------------------
 -- | 单文件 check：与 `vuna check <file>` 同一分派（`module` 头 → 库模块语义）。返回
 -- 裁剪后的诊断列表（`OkC` 时可能只有 warning；`ErrC` 时首错 + children）。
-export checkFile : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> Eff r (Check (List Diagnostic))
+export checkFile : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> Eff r (Check (List Diagnostic))
 checkFile path =
   do
     ctxR <- contextForFile path
@@ -106,7 +106,7 @@ checkFile path =
 
 -- | 包目录 check：`vuna check <dir>` 的单包路径（workspace 展开由调用方决定）。
 -- `wantWarnings = True`：warning 不持久化，负例断言必须看到它们，绕开一切缓存判定。
-export checkPackageAt : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nClock ClockOp r => String -> Eff r (Check (List Diagnostic))
+export checkPackageAt : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r, HasEff ClockOp r => String -> Eff r (Check (List Diagnostic))
 checkPackageAt dir =
   do
     pkgR <- loadPackage dir
@@ -121,7 +121,7 @@ checkPackageAt dir =
 
 -- | 目录是否为包目录（含 `vuna.toml`）；`vuna check <dir>` 与 `vuna check <file>`
 -- 的分派依据。
-export isPackageDir : Member nFs FsOp r => String -> Eff r Bool
+export isPackageDir : HasEff FsOp r => String -> Eff r Bool
 isPackageDir path =
   do
     isDir <- pathExistsDirEff path
@@ -133,14 +133,14 @@ isPackageDir path =
         pure hasManifest
 
 -- | 内部：路径存在且是目录。
-pathExistsDirEff : Member nFs FsOp r => String -> Eff r Bool
+pathExistsDirEff : HasEff FsOp r => String -> Eff r Bool
 pathExistsDirEff path =
   do
     exists <- fsFileExists path
     if not exists then pure False else fsIsDirectory path
 
 -- | 内部：路径存在且不是目录。
-pathExistsFileEff : Member nFs FsOp r => String -> Eff r Bool
+pathExistsFileEff : HasEff FsOp r => String -> Eff r Bool
 pathExistsFileEff path =
   do
     exists <- fsFileExists path
@@ -162,7 +162,7 @@ pathExistsFileEff path =
 --
 -- `checkFileSessionedTracked` 额外报告是否命中会话：回归用例要求覆盖会话面时用它，
 -- 因为全量回退会给出同样诊断、把「会话漏报」的回归掩盖掉。
-export checkFileSessionedTracked : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nClock ClockOp r, Member MutOp r => MutRef Session -> String -> String -> Eff r (Bool, Check (List Diagnostic))
+export checkFileSessionedTracked : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r, HasEff ClockOp r, Member MutOp r => MutRef Session -> String -> String -> Eff r (Bool, Check (List Diagnostic))
 checkFileSessionedTracked sess base source =
   do
     probed <- sessionCheckSample sess base source
@@ -177,7 +177,7 @@ checkFileSessionedTracked sess base source =
           Nothing => pure (True, OkC sample.csDiags)
 
 -- | 会话优先的 check（只看诊断，见 `checkFileSessionedTracked`）。
-export checkFileSessioned : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nClock ClockOp r, Member MutOp r => MutRef Session -> String -> String -> Eff r (Check (List Diagnostic))
+export checkFileSessioned : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r, HasEff ClockOp r, Member MutOp r => MutRef Session -> String -> String -> Eff r (Check (List Diagnostic))
 checkFileSessioned sess base source =
   do
     tracked <- checkFileSessionedTracked sess base source
@@ -185,7 +185,7 @@ checkFileSessioned sess base source =
 
 -- | 会话优先的 interp：增量会话命中就用求值展示文本，返回 `Nothing` 时退回全量
 -- `interpFile`。
-export interpFileSessioned : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nClock ClockOp r, Member MutOp r => MutRef Session -> String -> String -> Eff r (Check String)
+export interpFileSessioned : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r, HasEff ClockOp r, Member MutOp r => MutRef Session -> String -> String -> Eff r (Check String)
 interpFileSessioned sess base source =
   do
     probed <- sessionEvalSample sess base source
@@ -200,7 +200,7 @@ interpFileSessioned sess base source =
 -- interp
 -- ---------------------------------------------------------------
 -- | 全量核心求值路径（测试夹具与纯测试共用）：DT 精化 + 核心求值，返回展示文本。
-export interpFile : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> Eff r (Check String)
+export interpFile : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> Eff r (Check String)
 interpFile path =
   do
     ctxR <- contextForFile path
@@ -214,7 +214,7 @@ interpFile path =
 -- | `vuna compile <file> <outDir>` 的进程内形态：native codegen + `build.sh`，
 -- 产物名固定为 `prog`（测试的构建缓存与运行都按这个名字取）。`printResult = True`
 -- 与 CLI 默认一致（影响 codegen 的入口展示，进输入摘要）。
-export compileFile : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r => String -> String -> Eff r (Check (Int, List Diagnostic))
+export compileFile : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r, HasEff ConsoleOp r, HasEff ClockOp r => String -> String -> Eff r (Check (Int, List Diagnostic))
 compileFile path outDir =
   do
     ctxR <- contextForFile path
@@ -224,7 +224,7 @@ compileFile path outDir =
 
 -- | 包目录 compile（`vuna compile <dir> <outDir>`）：先要求可执行包（入口文件存在），
 -- 再编入口。
-export compilePackageAt : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r => String -> String -> Eff r (Check (Int, List Diagnostic))
+export compilePackageAt : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r, HasEff ConsoleOp r, HasEff ClockOp r => String -> String -> Eff r (Check (Int, List Diagnostic))
 compilePackageAt dir outDir =
   do
     pkgR <- loadPackage dir
@@ -240,7 +240,7 @@ compilePackageAt dir outDir =
             OkC ctx => if exists then writeNativeOut ctx entries outDir "prog" else pure (err "package ${packageName pkg} has no app entry")
 
 -- | 内部：native codegen + `build.sh`，返回文件数。
-writeNativeOut : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r => PackageContext -> String -> String -> String -> Eff r (Check (Int, List Diagnostic))
+writeNativeOut : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r, HasEff ConsoleOp r, HasEff ClockOp r => PackageContext -> String -> String -> String -> Eff r (Check (Int, List Diagnostic))
 writeNativeOut ctx entry outDir name =
   do
     r <- writeNativeToDir ctx entry True outDir name
@@ -255,7 +255,7 @@ writeNativeOut ctx entry outDir name =
 -- lint / fix
 -- ---------------------------------------------------------------
 -- | `vuna lint <file>` 的进程内形态：返回 findings（顺序与 CLI 打印一致）。
-export lintFile : Member nFs FsOp r, Member nEnv EnvOp r => String -> Eff r (Check (List Finding))
+export lintFile : HasEff FsOp r, HasEff EnvOp r => String -> Eff r (Check (List Finding))
 lintFile path =
   do
     textR <- fsReadFile path
@@ -277,7 +277,7 @@ lintFile path =
 --
 -- 必须先取本文件可见 fixity（`fixitiesForParsed`）：`fixLoop` 每轮都用 fixities 重新 lint
 -- 结果源码，空表会让已知运算符退化成 unknown fixity，第二轮起直接放弃修复。
-export fixFile : Member nFs FsOp r, Member nEnv EnvOp r => String -> String -> Eff r (Check (Int, String))
+export fixFile : HasEff FsOp r, HasEff EnvOp r => String -> String -> Eff r (Check (Int, String))
 fixFile path text =
   do
     case parseSourceDetailed path text of

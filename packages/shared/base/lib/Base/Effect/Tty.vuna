@@ -18,7 +18,7 @@ export data TtyOp(..) : Type -> Type where
   IsTty : TtyOp Bool
 
 -- | 通过命名实例读 stdout 是否连接终端。
-export ttyIsTty : Member n TtyOp r => Eff r Bool
+export ttyIsTty : HasEff TtyOp r => Eff r Bool
 ttyIsTty = sendCore (EffLabel TtyOp) "tty" defaultInstance IsTty
 
 -- | 一阶 handler：`ret` / `opH` 由调用方给出，结果行删除 `TtyOp`。

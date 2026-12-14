@@ -42,7 +42,7 @@ import Base.Effect.Process as EffProcess
 importNameStr : Import -> String
 importNameStr (Import n alias q sp) = n
 
-toolImportsOfSource : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> Eff r (List String)
+toolImportsOfSource : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => PackageContext -> String -> String -> Eff r (List String)
 toolImportsOfSource ctx label source =
   do
     parsed <- parseHeaderWithPath label source
@@ -55,7 +55,7 @@ toolImportsOfSource ctx label source =
           Just (ModDecl dname _ _ _ _ _ _) => toolImportNamesOf ctx dname imports
           Nothing => toolImportNamesOf ctx "" imports
 
-toolImportNamesOf : Member nFs FsOp r => PackageContext -> String -> List Import -> Eff r (List String)
+toolImportNamesOf : HasEff FsOp r => PackageContext -> String -> List Import -> Eff r (List String)
 toolImportNamesOf ctx current imports =
   do
     implicitR <- implicitImports (contextRoots ctx) (contextPackageName ctx) current imports
@@ -70,7 +70,7 @@ toolImportNamesOf ctx current imports =
 -- import 别的依赖包模块；只沿 entry imports 展开会漏掉这些依赖模块（Loader 从源码加载
 -- 它们却没有 artifact 注入 ⇒ 假 `TC_UnknownName`）。同包模块名/import 从本包 manifest 取
 -- （`check`/`build` 会写）；没有本包 manifest 或闭包仍不完整时，`Dt` 侧安全阀回退全量。
-toolEnabled : Member nEnv EnvOp r => Eff r Bool
+toolEnabled : HasEff EnvOp r => Eff r Bool
 toolEnabled =
   do
     v <- envGetEnv "VUNA_IFACE_TOOL"
@@ -94,7 +94,7 @@ isNeededMod needed m = memName m.cmName needed
 toolDepModsOf : PackageContext -> List ClosureMod -> List String -> List ClosureMod
 toolDepModsOf ctx mods needed = filter (isNeededMod needed) (depModsOf ctx mods)
 
-export depIfacesForToolSource : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> Eff r (Maybe (List ElabUnit))
+export depIfacesForToolSource : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => PackageContext -> String -> String -> Eff r (Maybe (List ElabUnit))
 depIfacesForToolSource ctx label source =
   do
     enabled <- toolEnabled
@@ -112,7 +112,7 @@ depIfacesForToolSource ctx label source =
       pure Nothing
 
 -- REPL：program 是「imports + 定义」的源码，闭包同样从它的 import 算。
-export depIfacesForToolProgram : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> Eff r (Maybe (List ElabUnit))
+export depIfacesForToolProgram : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => PackageContext -> String -> Eff r (Maybe (List ElabUnit))
 depIfacesForToolProgram ctx program = depIfacesForToolSource ctx "<repl>" program
 
 -- ---------------------------------------------------------------
@@ -137,7 +137,7 @@ export record ToolContext(..) where
   tcStats : List SourceInfo
 
 -- 内容哈希（与缓存 key / 接口源信息同一函数）：工具链侧比较 buffer 与磁盘内容用。
-export sourceInfoForPath : Member nFs FsOp r => String -> Eff r SourceInfo
+export sourceInfoForPath : HasEff FsOp r => String -> Eff r SourceInfo
 sourceInfoForPath path =
   do
     raw <- fsReadFile path
@@ -145,7 +145,7 @@ sourceInfoForPath path =
     size <- fmap (\o => natToInt (fromMaybe 0 o)) (fsFileSize path)
     pure (SourceInfo path (payloadDigest raw) mtime size)
 
-export toolNowSec : Member nClock ClockOp r => Eff r Int
+export toolNowSec : HasEff ClockOp r => Eff r Int
 toolNowSec =
   do
     us <- clockNow
@@ -158,7 +158,7 @@ mtimeSafetyWindowSec = 5
 
 -- 校验：文件还在，且（mtime+size 快路径）或（内容哈希）与记录一致。
 -- 安全窗如上：记录的 mtime 距会话建立不足窗口时，同秒内同大小编辑不可分辨 ⇒ 回读哈希。
-export sourceFresh : Member nFs FsOp r => Int -> SourceInfo -> Eff r Bool
+export sourceFresh : HasEff FsOp r => Int -> SourceInfo -> Eff r Bool
 sourceFresh builtSec si =
   do
     let
@@ -178,7 +178,7 @@ sourceFresh builtSec si =
               content <- fsReadFile path
               pure (payloadDigest content == siHashOf si)
 
-export toolSessionFresh : Member nFs FsOp r => Int -> List SourceInfo -> Eff r Bool
+export toolSessionFresh : HasEff FsOp r => Int -> List SourceInfo -> Eff r Bool
 toolSessionFresh builtSec [] = pure True
 toolSessionFresh builtSec (si :: rest) =
   do
@@ -187,7 +187,7 @@ toolSessionFresh builtSec (si :: rest) =
 
 -- 惰性工具接口 + 会话上下文：与 `depIfacesForToolSource` 同一套校验，
 -- 额外返回依赖哈希表 / 本包 manifest / 闭包 / 校验面。
-export depIfacesForToolSourceDetailed : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> Eff r (Maybe ToolContext)
+export depIfacesForToolSourceDetailed : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => PackageContext -> String -> String -> Eff r (Maybe ToolContext)
 depIfacesForToolSourceDetailed ctx label source =
   do
     enabled <- toolEnabled
@@ -219,7 +219,7 @@ depIfacesForToolSourceDetailed ctx label source =
         _ <- obsMarkEff "vuna.tool.ifaces.disabled"
         pure Nothing
 
-statOfClosureMod : Member nFs FsOp r => ClosureMod -> Eff r SourceInfo
+statOfClosureMod : HasEff FsOp r => ClosureMod -> Eff r SourceInfo
 statOfClosureMod m =
   do
     mtime <- fmap (fromMaybe 0) (fsFileMtime m.cmPath)
@@ -229,7 +229,7 @@ statOfClosureMod m =
 -- 本包干净模块：按**对象地址**读本包模块接口，再做源内容 / 依赖链校验。
 -- 只读 `needed` 里的模块（闭包子集）；`exclude` 是当前正在编辑的模块名（buffer 可能与
 -- 磁盘不同，不能复用它的 iface）。
-export toolCleanOwnModules : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> ToolContext -> Int -> Maybe String -> List String -> Eff r (List ElabUnit)
+export toolCleanOwnModules : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => PackageContext -> ToolContext -> Int -> Maybe String -> List String -> Eff r (List ElabUnit)
 toolCleanOwnModules ctx tool builtSec exclude needed =
   do
     mods <- ifaceModsEff ctx
@@ -257,13 +257,13 @@ ownCleanWanted needed exclude m =
 --   2. 依赖链判据（本包模块的 `euDepHashes` 必须命中「依赖表 或 已收干净模块」）——纯定点。
 -- 第 2 步必须定点而不是单遍：候选顺序是闭包枚举顺序（不保证拓扑序），单遍会把「依赖还没
 -- 被接受」的模块误判成脏，连锁把大半包判脏（实测根包 27 个候选里 16 个这样被拒）。
-toolCleanGo : Member nFs FsOp r, Member nEnv EnvOp r => Int -> List (String, String) -> List ElabUnit -> List ElabUnit -> Eff r (List ElabUnit)
+toolCleanGo : HasEff FsOp r, HasEff EnvOp r => Int -> List (String, String) -> List ElabUnit -> List ElabUnit -> Eff r (List ElabUnit)
 toolCleanGo builtSec depTbl cands cleanRev =
   do
     ok <- cleanSelfOk builtSec cands []
     pure (cleanFixpoint (length ok + 1) depTbl ok cleanRev)
 
-cleanSelfOk : Member nFs FsOp r, Member nEnv EnvOp r => Int -> List ElabUnit -> List ElabUnit -> Eff r (List ElabUnit)
+cleanSelfOk : HasEff FsOp r, HasEff EnvOp r => Int -> List ElabUnit -> List ElabUnit -> Eff r (List ElabUnit)
 cleanSelfOk builtSec [] acc = pure (reverse acc)
 cleanSelfOk builtSec (m :: rest) acc =
   do
@@ -312,7 +312,7 @@ cleanPass depTbl (m :: rest) cleanRev acc =
 
 -- 单精化单元写回：LSP 每次成功请求后只写「当前模块」的状态对象。语义与整包 elabUnitOfPackage
 -- 一致（见 `Iface.elabUnitOfModule`）；有缺口/其他脏模块时返回 Err，调用方静默跳过（不影响诊断）。
-export toolWriteModuleState : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> ToolContext -> List ElabUnit -> CheckedPackage -> String -> SourceInfo -> Eff r (Check ElabUnit)
+export toolWriteModuleState : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => PackageContext -> ToolContext -> List ElabUnit -> CheckedPackage -> String -> SourceInfo -> Eff r (Check ElabUnit)
 toolWriteModuleState ctx tool clean checked name si =
   do
     let
@@ -327,7 +327,7 @@ toolWriteModuleState ctx tool clean checked name si =
             pure (OkC st)
 
 -- | 单模块写回的只读写降级：失败静默跳过（诊断/会话缓存不受影响）。
-writeElabUnitGuarded : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> ElabUnit -> Eff r Int
+writeElabUnitGuarded : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => PackageContext -> ElabUnit -> Eff r Int
 writeElabUnitGuarded ctx st =
   if contextPackageName ctx == "" then
     pure 0
@@ -340,7 +340,7 @@ writeElabUnitGuarded ctx st =
 
 -- 冷启动（没有工具会话）：依赖哈希从磁盘接口汇总，干净模块按现有判定重算；
 -- 写回尽力而为（LSP-only 会话逐步变热），失败不影响诊断。
-export toolWriteElabUnitCold : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> CheckedPackage -> String -> SourceInfo -> Eff r (Check ElabUnit)
+export toolWriteElabUnitCold : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => PackageContext -> CheckedPackage -> String -> SourceInfo -> Eff r (Check ElabUnit)
 toolWriteElabUnitCold ctx checked name si =
   do
     clean <- cleanIfacesOrEmpty ctx
@@ -359,7 +359,7 @@ toolWriteElabUnitCold ctx checked name si =
 -- 工具路径（LSP 冷启动写单模块接口）复用的干净模块：记录原样写回，避免用增量路径缺失的
 -- 整包 sols 重算导致签名面的 zonk 结果漂移。命令行 check/build 走
 -- writeIfaceShadow 的同一次 `ownCleanInfo` 读取，不经过这里。
-cleanIfacesOrEmpty : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> Eff r (List ElabUnit)
+cleanIfacesOrEmpty : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => PackageContext -> Eff r (List ElabUnit)
 cleanIfacesOrEmpty ctx =
   do
     clean <- ownCleanInfo ctx

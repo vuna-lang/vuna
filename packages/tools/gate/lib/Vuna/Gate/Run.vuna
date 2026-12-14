@@ -27,7 +27,7 @@ import Test.Report as TReport
 import Test.Source as TSource
 
 -- | 执行一份计划；返回进程退出码。
-export runPlan : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Registry -> List InventoryCase -> List InventoryCase -> Bool -> Int -> Int -> List PlanItem -> Eff r (Check Int)
+export runPlan : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => Registry -> List InventoryCase -> List InventoryCase -> Bool -> Int -> Int -> List PlanItem -> Eff r (Check Int)
 runPlan reg suiteCases pkgCases host jobs timeout items =
   do
     built <- casesOfPlan reg suiteCases pkgCases host timeout items
@@ -64,7 +64,7 @@ costOfCase : TCase.Case -> Int
 costOfCase c = if c.caseMeta.metaCostHint > 0 then c.caseMeta.metaCostHint else 1
 
 -- | 内部：测试运行环境快照。
-testEnvOf : Member nEnv EnvOp r => String -> Eff r TEnv.Env
+testEnvOf : HasEff EnvOp r => String -> Eff r TEnv.Env
 testEnvOf root =
   do
     store <- envGetEnv "VUNA_PKG_STATE"
@@ -75,12 +75,12 @@ testEnvOf root =
     pure (TEnv.mkEnv tmp storePath basePath root)
 
 -- | 内部：计划项 → `Test.Case`（能力缺失在解析期处理）。
-casesOfPlan : Member nFs FsOp r, Member nEnv EnvOp r => Registry -> List InventoryCase -> List InventoryCase -> Bool -> Int -> List PlanItem -> Eff r (Check (List TCase.Case))
+casesOfPlan : HasEff FsOp r, HasEff EnvOp r => Registry -> List InventoryCase -> List InventoryCase -> Bool -> Int -> List PlanItem -> Eff r (Check (List TCase.Case))
 casesOfPlan reg suiteCases pkgCases host timeout items =
   casesOfPlanGo reg suiteCases pkgCases host timeout items []
 
 -- | 内部：逐项物化。
-casesOfPlanGo : Member nFs FsOp r, Member nEnv EnvOp r => Registry -> List InventoryCase -> List InventoryCase -> Bool -> Int -> List PlanItem -> List TCase.Case -> Eff r (Check (List TCase.Case))
+casesOfPlanGo : HasEff FsOp r, HasEff EnvOp r => Registry -> List InventoryCase -> List InventoryCase -> Bool -> Int -> List PlanItem -> List TCase.Case -> Eff r (Check (List TCase.Case))
 casesOfPlanGo _ _ _ _ _ [] acc = pure $ OkC $ reverse acc
 casesOfPlanGo reg suiteCases pkgCases host timeout (item :: rest) acc =
   case findCheck reg item.itemId of
@@ -276,7 +276,7 @@ gateSteps root outDir pairs expansions (step :: rest) timeout =
     gateSteps root outDir pairs expansions rest timeout
 
 -- | 内部：能力名 → `($ENV, 值)` 展开对。
-capPairOf : Member nEnv EnvOp r => String -> Eff r (String, String)
+capPairOf : HasEff EnvOp r => String -> Eff r (String, String)
 capPairOf name =
   do
     value <- envGetEnv (needEnvName name)
@@ -321,7 +321,7 @@ scaleEnvPair parts (key, value) =
     (key, value)
 
 -- | 内部：缺失的能力名。
-missingNeeds : Member nEnv EnvOp r => List String -> List String -> Eff r (List String)
+missingNeeds : HasEff EnvOp r => List String -> List String -> Eff r (List String)
 missingNeeds [] acc = pure (reverse acc)
 missingNeeds (name :: rest) acc =
   do
