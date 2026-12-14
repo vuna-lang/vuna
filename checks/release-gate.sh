@@ -2,7 +2,8 @@
 # checks.release-gate：发布门禁（序列 / TODO / CHANGELOG / BOOTSTRAP-TODO）。
 #
 # 用当前 `vuna.toml` 的 workspace 版本作为「本次发布」，已发布版本取 `git tag -l 'v[0-9]*'`。
-# 本地与 CI 共用同一个门禁：CI 的 release job 直接把 tag 传给 `vuna-release check`。
+# 它是常驻检查，所以带 `--allow-published`：工作区版本等于最近一次发布是发布之间的常态，
+# 只有更低才是序列错误。发布 job 自己跑 `vuna-release check` 时不带这个开关（要真的新版本）。
 set -eu
 
 OUT=${1:?usage: release-gate.sh OUT}
@@ -19,4 +20,4 @@ for tag in $(git -C "$repo" tag -l 'v[0-9]*' 2>/dev/null || true); do
   set -- "$@" --tag "$tag"
 done
 
-"$VUNA_RELEASE" check --release "$version" "$@"
+"$VUNA_RELEASE" check --allow-published --release "$version" "$@"

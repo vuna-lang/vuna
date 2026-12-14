@@ -132,6 +132,7 @@ checkArgs more =
 runCheck : HasEff FsOp r, HasEff ConsoleOp r => Semver.Version -> Parsed -> Eff r Int
 runCheck release parsed =
   let
+    allowPublished = flagSet parsed "allow-published"
     parsedTags = parseTags (flagValues parsed "tag")
     todoPath = fromMaybe "TODO.md" (flagValue parsed "todo")
     changelogPath = fromMaybe "CHANGELOG.md" (flagValue parsed "changelog")
@@ -143,7 +144,9 @@ runCheck release parsed =
     todoErrors <- checkTodoFile release todoPath
     changelogErrors <- checkChangelogFile release changelogPath
     bootstrapErrors <- checkSources release sourceRoots
-    let errors = checkErrors release parsedTags todoErrors changelogErrors bootstrapErrors
+    let
+      rest = [todoErrors, changelogErrors, bootstrapErrors]
+      errors = checkErrors allowPublished release parsedTags rest
     if errors == [] then
       do
         _ <- consolePrint "release check ok: v${Semver.render release}\n"
@@ -154,11 +157,15 @@ runCheck release parsed =
         pure 1
 
 -- | 内部：把各类门禁错误拼成一个列表。
-checkErrors : Semver.Version -> (List Semver.Version, List String) -> List String -> List String -> List String -> List String
-checkErrors release parsedTags todoErrors changelogErrors bootstrapErrors =
+checkErrors : Bool -> Semver.Version -> (List Semver.Version, List String) -> List (List String) -> List String
+checkErrors allowPublished release parsedTags restErrors =
   append (secondOf parsedTags)
-    $ append (Gate.checkSequence release (firstOf parsedTags))
-    $ append todoErrors $ append changelogErrors bootstrapErrors
+    $ append (Gate.checkSequence allowPublished release (firstOf parsedTags))
+    $ concatMapAll restErrors
+
+-- | 内部：把若干错误列表摊平（`List.concatMap` 的身份用法）。
+concatMapAll : List (List String) -> List String
+concatMapAll lists = List.concatMap (\errors => errors) lists
 
 -- | 内部：`TODO.md` 门禁。
 checkTodoFile : HasEff FsOp r => Semver.Version -> String -> Eff r (List String)
