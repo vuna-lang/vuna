@@ -95,7 +95,8 @@ readBaseIfaces baseDir =
       OkC ctx => ifacesForContextEff ctx
 
 -- | 内部：会话可用性——缓存目录命中就直接用，否则读一次接口并写回（读失败或为空
--- 给 `Nothing`）。
+-- 给 `Nothing`）。读失败时用本进程编译器 check 一次 base：内建 `Core` 不同的编译器代际
+-- 各有自己的状态命名空间（见 `Vunac.Driver.StoreNs`），另一代写下的接口不可直接复用。
 ensureSession : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r, Member MutOp r => MutRef Session -> String -> Eff r (Maybe (List ElabUnit))
 ensureSession sess baseDir =
   do
@@ -106,14 +107,44 @@ ensureSession sess baseDir =
       do
         ifacesR <- readBaseIfaces baseDir
         case ifacesR of
-          Nothing => pure Nothing
-          Just ifaces =>
-            if listLength ifaces == 0 then
-              pure Nothing
-            else
-              do
-                MutRef.write sess $ Session (sesRootOf s) baseDir ifaces (sesAuxOf s) $ sesEvalAuxOf s
-                pure (Just ifaces)
+          Just ifaces => commitSession sess s baseDir ifaces
+          Nothing =>
+            do
+              warmed <- warmBaseIfaces baseDir
+              if not warmed then
+                pure Nothing
+              else
+                do
+                  retry <- readBaseIfaces baseDir
+                  case retry of
+                    Nothing => pure Nothing
+                    Just ifaces => commitSession sess s baseDir ifaces
+
+-- | 内部：把读到的依赖接口写回会话。
+commitSession : {r : Row} -> {w : Member MutOp r} -> MutRef Session -> Session -> String -> List ElabUnit -> Eff r (Maybe (List ElabUnit))
+commitSession sess s baseDir ifaces =
+  if listLength ifaces == 0 then
+    pure Nothing
+  else
+    do
+      MutRef.write sess $ Session (sesRootOf s) baseDir ifaces (sesAuxOf s) $ sesEvalAuxOf s
+      pure (Just ifaces)
+
+-- | 内部：用本进程编译器 check 一次 base，把接口写进当前代际的命名空间。
+warmBaseIfaces : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> Eff r Bool
+warmBaseIfaces baseDir =
+  do
+    pkgR <- loadPackage baseDir
+    case pkgR of
+      ErrC _ => pure False
+      OkC pkg =>
+        do
+          checked <- checkPackage False True checkScopesLibApp pkg
+          pure (
+              case checked of
+                ErrC _ => False
+                OkC _ => True
+            )
 
 -- | check 样本：会话不可用返回 `Nothing`（调用方改走全量 `checkFile`）。
 export sessionCheckSample : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r, Member MutOp r => MutRef Session -> String -> String -> Eff r (Maybe CheckSample)
