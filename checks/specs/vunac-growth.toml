@@ -3,7 +3,9 @@ name = "vunac-growth"
 cost = "standard"
 tags = ["kind:perf", "pkg:vunac-core", "pkg:vunac-elab", "pkg:vunac-loader", "pkg:vunac-lowering", "pkg:vunac", "type:perf", "only:nightly"]
 weight = 35
-requires = ["vunac"]
+requires = ["alt-native", "vunac"]
+env = { VUNAC = "$VUNA_ALT_NATIVE" }
+subject = "stage1"
 description = "编译器整条 check 的墙钟与堆映射增长率"
 
 [[observe]]

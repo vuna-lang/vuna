@@ -3,7 +3,9 @@ name = "vuna-metrics"
 cost = "standard"
 tags = ["kind:backend", "pkg:vunac", "only:merge", "only:nightly"]
 weight = 7
-requires = ["vunac", "exec-path", "base"]
+requires = ["alt-native", "vunac", "exec-path", "base"]
+env = { VUNAC = "$VUNA_ALT_NATIVE" }
+subject = "stage1"
 description = "metric 子句不改变 native .s / wasm main.wat 编译产物"
 
 [[observe]]
