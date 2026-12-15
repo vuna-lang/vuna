@@ -501,6 +501,19 @@ assignUnits jobs units =
 -- ---------------------------------------------------------------
 -- 单文件
 -- ---------------------------------------------------------------
+-- | 内部：fix 真的写回磁盘后，丢掉模块源码 parse 缓存——别的包上下文随后加载这个模块时
+-- 读到的应是新文本（`--dry-run` / `--diff` 不写盘，缓存继续有效）。
+envAfterFix : LintOpts -> Int -> LintRunEnv -> LintRunEnv
+envAfterFix opts fixed env =
+  if fixed <= 0 then
+    env
+  else if opts.lintOptDry then
+    env
+  else if opts.lintOptDiff then
+    env
+  else
+    { env | lintRunFixity = forgetParsedSources env.lintRunFixity }
+
 -- | 内部：对一份已知源码做 lint；上下文由调用方按目录预解析，fixity 阶段才收口。
 -- `explicit` 为真（用户显式点名的文件）时跳过 `[lint] exclude`。
 lintText : HasEff FsOp r => LintOpts -> LintRunEnv -> Check PackageContext -> Bool -> String -> String -> String -> Eff r (LintRunEnv, FileOutcome)
@@ -539,7 +552,7 @@ lintText opts env ctxR explicit displayPath configPath source =
                                   pure (
                                       case fixedR of
                                         ErrC e => (env2, FileOutcome displayPath [] 0 (Just (diagText e)) Nothing)
-                                        OkC (remaining, fixed, diff) => (env2, FileOutcome displayPath remaining fixed Nothing diff)
+                                        OkC (remaining, fixed, diff) => (envAfterFix opts fixed env2, FileOutcome displayPath remaining fixed Nothing diff)
                                     )
 
 -- | 内部：lint 一个文件目标（上下文已预解析）。
