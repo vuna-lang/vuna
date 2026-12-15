@@ -198,8 +198,6 @@ check_probes() {
     mut="$work/base-mut"
     cp -R "$BASE" "$mut"
     rm -rf "$mut/.vuna"
-    # 复制后的 base 在别处，manifest 里的相对依赖要改成原仓库的绝对路径。
-    sed -i "s#^core = .*#core = \"$PWD/packages/shared/core\"#" "$mut/vuna.toml"
     sed -i 's/TreeMap root2 (if added then n + 1 else n)/TreeMap root2 n/' \
       "$mut/lib/Base/Container/TreeMap.vuna"
     grep -q 'TreeMap root2 n' "$mut/lib/Base/Container/TreeMap.vuna" ||
