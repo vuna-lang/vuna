@@ -249,7 +249,7 @@ roundtrip 自检：`cli/steps_native/64_infra` 的 `pkg-canon-rt` / `pkg-identit
 - **物化视图可丢弃**：读前校验 `.complete`，缺失/不符就重建；并发重复物化幂等。
 - framing 复用 `Vunac.Base.Store`，但 tag **不含编译器指纹**（`pkg-source/1`）：
   包对象只是源码字节，跨编译器版本复用。
-- `.vuna/packages` 与编译器包状态 `.vuna/elab` 同级但互不影响：`deps clean` 只清
+- `.vuna/packages` 与编译器包状态 `.vuna/<core>/elab` 同级但互不影响：`deps clean` 只清
   `packages/`，从不碰精化单元。
 
 ### 获取（`vuna deps fetch`）

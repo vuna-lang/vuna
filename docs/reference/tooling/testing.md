@@ -504,7 +504,7 @@ file-contains = ["<path> <fragment>"]
 - 默认根：**测试专用** `~/.vuna/test-state`（`nix run .#vuna-run-tests` 导出；`VUNA_PKG_STATE`
   可覆盖）。子进程 `TMPDIR` 仍按 worker/case 隔离，对象库共用；父进程只预热一次
   `vuna check packages/shared/base`（需要时 `check .`），桶不各自 warmIfaces。
-- 精化单元（`$VUNA_PKG_STATE/elab` 或各包 `.vuna/elab`）是固定路径 + 帧头输入摘要 +
+- 精化单元（`$VUNA_PKG_STATE/<core>/elab` 或各包 `.vuna/<core>/elab`）是固定路径 + 帧头输入摘要 +
   原子写：同一输入命中同一文件，不同输入覆盖同一路径、读侧按帧头拒绝。包对象布局见
   [cache.md](../compiler/cache.md)；断言缓存布局的 sidecar 用 `[policy] isolation = "private"`。
 - **warning 不持久化**：共享 store 命中会跳过精化。fixture 负例走进程内全量精化
