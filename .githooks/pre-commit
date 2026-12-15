@@ -1,61 +1,58 @@
 #!/bin/sh
-# 提交前门禁：全仓库 fmt / lint / check，对应 verify 的 vuna-fmt / vuna-lint / vuna-typecheck。
+# 提交前门禁：只检查本次 staged 的源码。
 #
-# 暂停中：这三道门禁暂由 CI 独占（全仓口径 + 每次源码改动都要先重建工具闭包，
-# 本地往返成本见 gh#1094）。恢复时删掉下面的 early-exit；`VUNA_RUN_PRECOMMIT=1` 可临时跑一次。
+# fmt / lint / nixfmt 都对改动文件跑（全仓口径由 CI 的 `vuna-hygiene` 独占）；不跑
+# typecheck 与全仓重建。`VUNA_SKIP_HOOKS=1` 可显式跳过。
+#
+# 工具优先用当前 devShell 里的 `$VUNA_FMT` / `$VUNA_LINT` / `nixfmt`；不在 devShell 时
+# 退回 `nix run .#vuna-fmt` / `nix run .#vuna-lint`（会按当前 worktree 构建）。
 set -eu
 
 if [ -n "${VUNA_SKIP_HOOKS:-}" ]; then
-  echo "pre-commit: VUNA_SKIP_HOOKS 已设置，跳过 fmt/lint/check" >&2
+  echo "pre-commit: VUNA_SKIP_HOOKS 已设置，跳过 fmt/lint" >&2
   exit 0
 fi
 
-if [ -z "${VUNA_RUN_PRECOMMIT:-}" ]; then
-  echo "pre-commit: 本地不跑 fmt/lint/check（全仓口径由 CI 独占，gh#1094）；VUNA_RUN_PRECOMMIT=1 可临时恢复" >&2
-  exit 0
-fi
+staged=$(git diff --cached --name-only --diff-filter=ACMR)
+[ -n "$staged" ] || exit 0
 
-if ! command -v nix >/dev/null 2>&1; then
-  echo "pre-commit: 找不到 nix（门禁通过 nix run .#vuna 执行）" >&2
-  exit 1
-fi
+vuna_files=$(printf '%s\n' "$staged" | grep -E '\.vuna$' || true)
+nix_files=$(printf '%s\n' "$staged" | grep -E '\.nix$' || true)
 
-report_failure() {
-  status=$?
-  if [ "$status" -eq 0 ]; then
-    return 0
+[ -n "$vuna_files" ] || [ -n "$nix_files" ] || exit 0
+
+run_fmt() {
+  if [ -n "${VUNA_FMT:-}" ]; then
+    "$VUNA_FMT" --check "$@"
+  elif command -v vuna-fmt >/dev/null 2>&1; then
+    vuna-fmt --check "$@"
+  else
+    nix run .#vuna-fmt -- --check "$@"
   fi
-  echo "" >&2
-  echo "pre-commit 未通过：全仓库 fmt/lint/check 有失败项（exit $status）。" >&2
-  echo "  修复：nix run .#vuna-fmt -- ." >&2
-  echo "        nix run .#vuna-lint -- --fix" >&2
-  echo "        nix run .#vunac-native -- check --lib --app --deny-warnings ." >&2
-  echo "  改完 git add 再提交；确需跳过用 git commit --no-verify。" >&2
-  exit "$status"
 }
-trap report_failure EXIT
 
-# 内建 `Core` 产物是构建输出（不入库）：先按当前源码生成到工作树，
-# 否则 `check --lib --app .` 读 `packages/compiler/vunac-driver` / `packages/tools/toolkit-core` 时会缺模块。
-if [ -f packages/shared/core/lib/Core.vuna ]; then
-  builtin_out=$(nix build .#vuna-core-state --no-link --print-out-paths 2>/dev/null | tail -n 1)
-  if [ -z "$builtin_out" ]; then
-    echo "pre-commit: 无法生成内建 Core 产物" >&2
-    exit 1
+run_lint() {
+  if [ -n "${VUNA_LINT:-}" ]; then
+    "$VUNA_LINT" --max-warnings 0 "$@"
+  elif command -v vuna-lint >/dev/null 2>&1; then
+    vuna-lint --max-warnings 0 "$@"
+  else
+    nix run .#vuna-lint -- --max-warnings 0 "$@"
   fi
-  for pair in \
-    "CoreState.vuna:packages/compiler/vunac-driver/lib/Vunac/Builtin/CoreState.vuna" \
-    "CoreSurface.vuna:packages/tools/toolkit-core/lib/Vuna/Toolkit/CoreSurface.vuna"
-  do
-    src=${pair%%:*}
-    dst=${pair#*:}
-    mkdir -p "$(dirname "$dst")"
-    cp "$builtin_out/$src" "$dst"
-    chmod u+w "$dst"
-  done
+}
+
+if [ -n "$vuna_files" ]; then
+  # shellcheck disable=SC2086
+  run_fmt $vuna_files
+  # shellcheck disable=SC2086
+  run_lint $vuna_files
 fi
 
-echo "pre-commit: 全仓库 fmt/lint/check（源码有改动时会先重建工具）…" >&2
-nix run .#vuna-fmt -- --check
-nix run .#vuna-lint -- --max-warnings 0
-nix run .#vunac-native -- check --lib --app --deny-warnings .
+if [ -n "$nix_files" ]; then
+  if command -v nixfmt >/dev/null 2>&1; then
+    # shellcheck disable=SC2086
+    nixfmt --check $nix_files
+  else
+    echo "pre-commit: 找不到 nixfmt；在 nix develop .#check 里提交可检查 .nix 改动" >&2
+  fi
+fi
