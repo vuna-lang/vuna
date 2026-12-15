@@ -1,9 +1,10 @@
 # 缓存与精化单元
 
 本页覆盖 vuna 的持久状态：取包对象库（`<项目根>/.vuna/packages/`）、编译产生的
-**精化单元**（`<pkg>/.vuna/<core>/elab/<pkgKey>/<模块>.elab`）与模块 **IR 单元**
-（`<pkg>/.vuna/<core>/ir/<pkgKey>/<模块>.ir`，opt-in），以及命中判定、编译器身份、
-查询图的边界与相关门禁。`<core>` 是当前编译器的内建 `Core` 源摘要（见下文「编译器代际」）。
+**精化单元**（`<包状态根>/<core>/elab/<pkgKey>/<模块>.elab`）与模块 **IR 单元**
+（`<包状态根>/<core>/ir/<pkgKey>/<模块>.ir`，opt-in），以及命中判定、编译器身份、
+查询图的边界与相关门禁。`<core>` 是当前编译器的内建 `Core` 源摘要（见下文「编译器代际」）；
+`<包状态根>` 默认是 `<pkg>/.vuna`，包目录不可写时回退到用户缓存（见「包状态与项目内包对象」）。
 包构建产物与 build meta 见 [../tooling/packages.md](../tooling/packages.md)；
 接口摘要精化路径的用法见 [pipeline.md](pipeline.md)。
 
@@ -60,8 +61,8 @@ lowering 在 native 产码总耗时里占比很小，实测净收益为负；保
 包目录里还有两类按包存放的状态：
 
 - `<pkg>/.output/`：构建产物（见 [../tooling/packages.md](../tooling/packages.md)）；
-- `<pkg>/.vuna/`：包状态。两个模块产物域（`<core>` = 当前编译器的内建 `Core` 源摘要，
-  见「编译器代际」）：
+- `<pkg>/.vuna/`：包状态（包目录不可写时根改到用户缓存，见下）。两个模块产物域（`<core>` =
+  当前编译器的内建 `Core` 源摘要，见「编译器代际」）：
   - `<core>/elab/<pkgKey>/<模块名路径>.elab`：一个模块一个文件（覆盖写），帧头是
     tag `vuna-object 1/elab-unit/<编译器身份摘要>` + codec `elab-unit 1@<输入摘要>`。
     输入摘要 = `ClosureMod.cmAddr`（包身份 / 模块名 / 源摘要 / 包环境 / 直接依赖源摘要）；
@@ -82,10 +83,21 @@ lowering 在 native 产码总耗时里占比很小，实测净收益为负；保
     post-pipeline IR / 可达闭包 / 形参事实 / 类型声明 / 全局旗标；命中时跳过该模块的
     `genDefs`，直接把 `.s` 与 runtime 片段拼回产物。`VUNA_NATIVE_UNIT_CACHE=0` 关闭。
 
-  `VUNA_PKG_STATE=<dir>` 把包状态目录整体重定向（测试 / 只读沙箱；所有包写同一个目录，靠
-  `<pkgKey>` 子目录隔离）。固定路径下同名包会互相覆盖：正确性由帧头输入摘要保证，命中率
-  不保证。只读源码树（Nix store / 共享只读快照）拿不到可写目录时显式报错，不回退共享
-  store。该目录已进包内容 / 工具遍历的跳过名单，不进入 `contentHash` 与包摘要。
+  包状态根按「包目录是否可写」解析，读写用同一个判定：
+
+  1. `VUNA_PKG_STATE=<dir>` 非空 ⇒ 整体重定向（测试 / 沙箱；所有包写同一个目录，靠
+     `<pkgKey>` 子目录隔离；固定路径下同名包会互相覆盖，正确性由帧头输入摘要保证、命中率
+     不保证；显式覆盖不做可写探测，也不回退）。
+  2. 否则包目录可写 ⇒ `<pkg>/.vuna`；
+  3. 否则（Nix store / 共享只读快照 / 解包后的安装布局）⇒ 用户缓存
+     `<XDG_CACHE_HOME>/vuna/pkg-state/<包目录摘要>`（未设 XDG 时是 `$HOME/.cache` 下同路径）。
+
+  可写性由「建目录 + 写删探针」现场判断（探针文件在候选状态根里，写完即删），所以不会
+  出现「写到缓存、下一次从包内读」的漂移。回退根按包目录摘要分目录：同名包的不同版本
+  （不同 store 路径）各写各的，不会在同一个 `pkgKey` 文件上互相覆盖；回退根跨项目共享，
+  正确性同样由帧头身份保证，删掉只影响命中率。HOME / XDG 都不可用时仍以 fs 错误失败
+  （写进包内 `<pkg>/.vuna` 的那条路径）。该目录已进包内容 / 工具遍历的跳过名单，不进入
+  `contentHash` 与包摘要。
 
 ## 命中判定
 
@@ -159,7 +171,8 @@ tag 则让 `--explain` 能直接区分 `stale:compiler-identity` 与 `stale:inpu
 
 ## 包状态与项目内包对象
 
-- **精化单元 / 包状态**：`<pkg>/.vuna/<core>/elab/`（`VUNA_PKG_STATE=<dir>` 整体重定向）。
+- **精化单元 / 包状态**：`<pkg>/.vuna/<core>/elab/`；包目录只读时根换成
+  `$XDG_CACHE_HOME/vuna/pkg-state/<包目录摘要>/<core>/elab/`（`VUNA_PKG_STATE=<dir>` 整体重定向）。
 - **取包对象**：项目根 `.vuna/packages/`（见 [../tooling/packages.md](../tooling/packages.md)）。
   不跨项目共享，删掉只是重新取包。
 
@@ -170,7 +183,8 @@ tag 则让 `--explain` 能直接区分 `stale:compiler-identity` 与 `stale:inpu
 | 自举链各跳（stage1 → stage2 → stage3） | 各自全新的 `VUNA_PKG_STATE` | 共享缓存会让 runtime 位置表路径归一不同、fixed point 假失败 |
 | growth / bench 探针 | 每档空 `VUNA_PKG_STATE` | 预热状态会把读数磨平 |
 | suite（`vuna-run-tests`） | `~/.vuna/test-state` | `52_cache_framing` 会故意截断精化单元；共用会打回所有开发缓存 |
-| nix 沙箱（checks / packages） | `$TMPDIR/vuna-state` | 只读源码树不能写包内 `.vuna` |
+| nix 沙箱（checks / packages） | `$TMPDIR/vuna-state` | 沙箱里 HOME / XDG 不可用；显式固定状态根，构建不落进用户缓存 |
+| 安装布局里的只读包（store / 解包 bundle 的 base） | `<XDG_CACHE_HOME>/vuna/pkg-state/<包目录摘要>` | 包目录不可写；回退根跨项目共享，正确性由帧头身份保证 |
 
 ## 哈希命名
 
@@ -218,7 +232,8 @@ tag 则让 `--explain` 能直接区分 `stale:compiler-identity` 与 `stale:inpu
   `NodeHit` / `NodeRecompute` 目前只有形状消费者（观测与测试），**不驱动读取**、不要求计划
   集合等于触达集合。源摘要与 pass 节点只有形状，**不落盘、不被执行**；IR pass 链仍由
   `Ir.PassTable.passSpan` 直接跑。
-- 节点级持久化只有精化单元；跨进程不共享调度状态，`VUNA_PKG_STATE` 只用于测试 / 沙箱隔离。
+- 节点级持久化只有精化单元；跨进程不共享调度状态，`VUNA_PKG_STATE` 只用于测试 / 沙箱隔离
+  与只读安装布局的显式覆盖。
 - 闭包枚举只有 `Loader/ClosureGraph` 一处；文件枚举与 loader 展开是它的输入。
 - 干净判定只有 `Driver.Compile.cleanSelfOk` + `cleanFixpoint` 一套；LSP 复用同一 `sourceFresh`
   / `payloadSelfOk` / `dcClean`。成员包按 `topoLayers` 分层，成环显式报

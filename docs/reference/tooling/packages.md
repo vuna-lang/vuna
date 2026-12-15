@@ -296,6 +296,9 @@ DepGit/DepUrl    → <项目根>/.vuna/packages/pkgs/<normalizeHash hash>   （�
 - 只读源码树（Nix 沙箱）：fetch 失败，已物化的 `.vuna/packages` 可直接 build；Nix 构建应把
   预物化目录作为源码输入的一部分，而不是在构建里联网。手工预物化的视图也要写 `.origin`
   （每行一个 `depSourceText`，见布局一节），否则 check 报 `PKG_ProvenanceMismatch`。
+  包状态（精化 / IR / native 单元）跟着包目录可写性走：只读包目录默认落用户缓存
+  `$XDG_CACHE_HOME/vuna/pkg-state`，沙箱里用 `VUNA_PKG_STATE` 显式固定（见
+  [../compiler/cache.md](../compiler/cache.md)「包状态与项目内包对象」）。
 
 ### 清理
 
