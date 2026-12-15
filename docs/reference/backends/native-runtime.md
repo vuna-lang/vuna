@@ -67,6 +67,9 @@ OOM / 内存预算报 live / limit / requested；除零报 lhs / rhs；数组越
   `execve("/bin/sh", ["-c", cmd])` + `wait4`；实参按 shell 单引号转义）、
   `@vuna@prim_eff_spawn`（`fork` + `execve("/proc/self/exe", argv)`）、`@vuna@prim_eff_wait`
   （`wait4` 取退出码，被信号杀死按 1）、`@vuna@host@exitOp`。
+- spawn 的 argv：先数实参个数与字符串字节总数，再分配一块 leaf arena（指针数组 + NUL 结尾
+  字符串池）；`spawn` / `spawnPiped` / `spawnPty` 共用这条路径，不再受线程 scratch 固定容量
+  限制，容量不足也不会退化成静默的 127。
 - 交互式会话：`spawnPiped` 用两对 `pipe2` 把 stdin / stdout 接给子进程（stderr 继承），
   `spawnPty` 用 `/dev/ptmx` + `TIOCSPTLCK` / `TIOCGPTN` 分配 pty，子进程 `setsid` +
   `TIOCSCTTY` 后把 slave 接到 0/1/2；`execve` 前按 `PATH` 逐段试（`argv[0]` 没有 `/` 时）。
