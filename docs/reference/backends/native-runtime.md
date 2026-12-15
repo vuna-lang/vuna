@@ -361,6 +361,7 @@ native 后端不依赖 libc：平台面（`Native.Pal`）的 syscall 号、站�
 ## 相关阅读
 
 - 产物、ABI、栈帧、优化 pass 与 IR 支持面：[native.md](native.md)
+- 线程并行的堆结构（每线程 nursery / minor / 老代根集）：[native-threads.md](native-threads.md)
 - `vunac-native` 构建与 conformance：[native-selfhost.md](native-selfhost.md)
 - IR 契约与效应机器：[../compiler/ir.md](../compiler/ir.md)
 - 原语语义：[../language/primitives.md](../language/primitives.md)
