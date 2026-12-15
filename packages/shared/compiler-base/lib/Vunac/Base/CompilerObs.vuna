@@ -15,6 +15,7 @@ import Base
 import Base.Data.List as List
 import Vunac.Base.Check
 import Base.Effect.Core
+import Base.Effect.Env
 import Base.Effect.CoreApi as EffTypes
 import Base.Class.Monad
 
@@ -51,6 +52,18 @@ obsSampleStart mode intervalUs = @vuna@obs@sampleStart mode intervalUs
 -- | 停止采样并 flush trace。
 export obsSampleStop : Int -> Int
 obsSampleStop n = @vuna@obs@sampleStop n
+
+-- | 入口自采样：`VUNA_OBS_SAMPLE` 非空时用 `obsSampleStart "" 0` / `obsSampleStop 0`
+-- 把整段主体括起来（空串与未设置都算关闭；`obsSampleStart` 在观测关闭时是空操作）。
+export withSample : HasEff EnvOp r => Eff r a -> Eff r a
+withSample action =
+  do
+    mode <- envGetEnv "VUNA_OBS_SAMPLE"
+    let wanted = mode /= ""
+    _ <- if wanted then pure (obsSampleStart "" 0) else pure 0
+    result <- action
+    _ <- if wanted then pure (obsSampleStop 0) else pure 0
+    pure result
 
 -- ---------------------------------------------------------------
 -- Check 形态的阶段 span
