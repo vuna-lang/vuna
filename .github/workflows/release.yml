@@ -5,8 +5,15 @@ name: release
 # 里显式挂起并带 issue 的检查），通过后才构建这一版的全部产物、打 tag、发布 Release，最后
 # 把 `bootstrap.lock` 指到这一版。
 #
+# 被测对象与 job 的排法（`docs/reference/process/release.md` §7）：
+#   * `chain` 跑自举链（stage0 → stage3）并断言 stage2 == stage3，同一份输出里同时给出
+#     发布资产（stage3）与「这一版自己的编译器」（stage2，与 stage3 逐字节相同）；
+#   * 门禁矩阵（`gate`）与 bundle 构建都用 stage2 起跑，与 `chain` 的产物打包并行；
+#   * 门禁矩阵的被测编译器由 `compiler-artifact: stage2` 换成这一版自己的编译器——发布 profile
+#     的 `anchor` 不再指上一版发布物，而是本版编译器（PR / merge / main / nightly 不变）。
+#
 # 门禁在 tag 之前：失败只消耗一个版本号，不会留下半个 tag/Release。产物级验证（解包 bundle、
-# 自举编译器自检、native/wasm hello）也在 tag 之前，测的是要发货的东西。
+# 身份对齐、native/wasm hello）也在 tag 之前，测的是要发货的东西。
 #
 # `workflow_dispatch` 可以钉住提交：输入 SHA 或 `v<version>` tag 时，门禁与发布都在这一个
 # 提交上跑，不会漂到 dispatch 时的 main HEAD。
@@ -41,6 +48,7 @@ jobs:
       version: ${{ steps.v.outputs.version }}
       prerelease: ${{ steps.v.outputs.prerelease }}
       published: ${{ steps.v.outputs.published }}
+      buildVersion: ${{ steps.build.outputs.buildVersion }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -88,6 +96,16 @@ jobs:
             echo "published=false" >> "$GITHUB_OUTPUT"
           fi
 
+      # 构建版本串在 preflight 里读一次：链、bundle 与产物验证都用它，不必各自再 eval。
+      - name: 读构建版本
+        id: build
+        if: steps.v.outputs.published == 'false'
+        env:
+          VUNA_BUILD_KIND: release
+        run: |
+          out=$(nix build --impure --no-link --print-out-paths .#vuna-build-version | tail -n 1)
+          echo "buildVersion=$(cat "$out")" >> "$GITHUB_OUTPUT"
+
       - name: 发布门禁
         if: steps.v.outputs.published == 'false'
         run: |
@@ -99,23 +117,15 @@ jobs:
           done
           nix run .#vuna-release -- check --release "$version" "$@"
 
-  # 发布 profile：全部登记项（含 `only:pr` / `only:nightly` 的切片）在**同一个提交**上跑；
-  # `only:deferred` 的项只能从 `checks/data/release-omissions.toml` 显式挂起。
-  gate:
+  # 自举链：stage0（`bootstrap.lock`）→ stage1 → stage2 → stage3，断言 stage2 == stage3。
+  # 同一份输出里给出两样东西：
+  #   * 发布资产：stage3 的 `bin/vunac` + `.s` 审计包 + meta；
+  #   * 这一版自己的编译器（stage2）：门禁矩阵与 bundle 构建的输入。
+  chain:
     needs: preflight
     if: needs.preflight.outputs.published == 'false'
-    uses: ./.github/workflows/_verify.yml
-    secrets: inherit
-    with:
-      profile: release
-      push: false
-      ref: ${{ inputs.ref }}
-
-  publish:
-    needs: [preflight, gate]
-    if: needs.preflight.outputs.published == 'false' && needs.gate.result == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -123,29 +133,19 @@ jobs:
           ref: ${{ inputs.ref }}
       - uses: ./.github/actions/setup-nix
         with:
-          push: true
+          push: false
           cache-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
 
-      - name: 读构建版本
-        id: build
-        env:
-          VUNA_BUILD_KIND: release
-        run: |
-          out=$(nix build --impure --no-link --print-out-paths .#vuna-build-version | tail -n 1)
-          echo "buildVersion=$(cat "$out")" >> "$GITHUB_OUTPUT"
-
-      # 自举链：stage0 = `bootstrap.lock`（上一版的自举产物）→ stage3 = 这一版的编译器。
-      # 打出来的 `vunac-<version>` 既是发布资产，也是下面重建 bundle 的锚点。
       - name: 自举链（stage0 → stage3）
         env:
           VUNA_BUILD_KIND: release
-          VUNA_BUILD_VERSION: ${{ steps.build.outputs.buildVersion }}
+          VUNA_BUILD_VERSION: ${{ needs.preflight.outputs.buildVersion }}
           BOOTSTRAP_OUT: bootstrap
         run: nix develop .#check-compiler -c sh scripts/release/bootstrap.sh "$BOOTSTRAP_OUT"
 
       - name: 打包自举产物
         env:
-          BUILD_VERSION: ${{ steps.build.outputs.buildVersion }}
+          BUILD_VERSION: ${{ needs.preflight.outputs.buildVersion }}
         run: |
           version='${{ needs.preflight.outputs.version }}'
           test -x bootstrap/compiler/bin/vunac
@@ -155,14 +155,75 @@ jobs:
           tar --zstd -cf "vunac-$version-x86_64-linux.tar.zst" -C bootstrap/compiler .
           tar --zstd -cf "vunac-$version-x86_64-linux.s.tar.zst" -C bootstrap/audit s
           cp bootstrap/compiler/meta.json "vunac-$version-x86_64-linux.meta.json"
+          cp bootstrap/compiler/stage-hashes.txt stage-hashes.txt
 
-      # 产品 bundle 用**这一版自己的** stage3 作 stage 0：bundle 里的编译器、插件与库包
-      # store 三处同源，且与 tag 同源。
-      - name: 构建 bundle（用本版 stage3 作锚点）
+      # 门禁与 bundle 的编译器：链第二跳的产物，与 stage3 逐字节相同（上一步已断言）。
+      # 带上 build-id（身份）与 build-meta.json / build.sh（同一次 pack 的伴生文件），
+      # 让下游看到的编译器目录与链里的一致。
+      - name: 打包本版编译器（stage2）
+        env:
+          BUILD_VERSION: ${{ needs.preflight.outputs.buildVersion }}
+        run: |
+          test -x bootstrap/work/s2/bin/vunac
+          test -f bootstrap/work/s2/build-id
+          mkdir -p stage2/bin
+          cp bootstrap/work/s2/bin/vunac stage2/bin/vunac
+          cp bootstrap/work/s2/build-id stage2/build-id
+          cp bootstrap/work/s2/build-meta.json stage2/build-meta.json
+          cp bootstrap/work/s2/build.sh stage2/build.sh
+          printf '%s\n' "$BUILD_VERSION" > stage2/build-version
+          tar --zstd -cf compiler.tar.zst -C stage2 .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vunac
+          path: vunac-${{ needs.preflight.outputs.version }}-x86_64-linux.tar.zst
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vunac-s
+          path: vunac-${{ needs.preflight.outputs.version }}-x86_64-linux.s.tar.zst
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vunac-meta
+          path: |
+            vunac-${{ needs.preflight.outputs.version }}-x86_64-linux.meta.json
+            stage-hashes.txt
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stage2
+          path: compiler.tar.zst
+          retention-days: 3
+
+  # 产品 bundle 用**这一版自己的**编译器作 stage 0：bundle 里的编译器、插件与库包 store
+  # 三处同源，且与 tag 同源（stage2 与 stage3 逐字节相同，由 `chain` 断言）。
+  bundle:
+    needs: [preflight, chain]
+    if: needs.preflight.outputs.published == 'false' && needs.chain.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ inputs.ref }}
+      - uses: ./.github/actions/setup-nix
+        with:
+          push: false
+          cache-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: stage2
+          path: .ci/object
+
+      - name: 构建 bundle（用本版编译器作锚点）
         env:
           VUNA_BUILD_KIND: release
-          VUNA_BOOTSTRAP_LOCAL: ${{ github.workspace }}/vunac-${{ needs.preflight.outputs.version }}-x86_64-linux.tar.zst
-          BUILD_VERSION: ${{ steps.build.outputs.buildVersion }}
+          VUNA_BOOTSTRAP_LOCAL: ${{ github.workspace }}/.ci/object/compiler.tar.zst
+          BUILD_VERSION: ${{ needs.preflight.outputs.buildVersion }}
         run: |
           version='${{ needs.preflight.outputs.version }}'
           nix build --impure --max-jobs 4 --cores 1 .#vuna --out-link result
@@ -172,6 +233,68 @@ jobs:
             exit 1
           fi
           tar --zstd -cf "vuna-$version-x86_64-linux.tar.zst" -C result .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bundle
+          path: vuna-${{ needs.preflight.outputs.version }}-x86_64-linux.tar.zst
+          retention-days: 3
+
+  # 发布 profile：全部登记项（含 `only:pr` / `only:nightly` 的切片）在**同一个提交**上、
+  # 用**这一版自己的编译器**跑。`only:deferred` 的项只能从 `checks/data/release-omissions.toml`
+  # 显式挂起。矩阵与 `bundle` 并行，是 tag 之前必须绿的部分。
+  gate:
+    needs: [preflight, chain]
+    if: needs.preflight.outputs.published == 'false' && needs.chain.result == 'success'
+    uses: ./.github/workflows/_verify.yml
+    secrets: inherit
+    with:
+      profile: release
+      push: false
+      ref: ${{ inputs.ref }}
+      compiler-artifact: stage2
+
+  # tag / Release：所有产物到齐后组装摘要清单、跑产物级验证，再打 tag 与发布。
+  release:
+    needs: [preflight, chain, gate, bundle]
+    if: |
+      needs.preflight.outputs.published == 'false' &&
+      needs.chain.result == 'success' &&
+      needs.gate.result == 'success' &&
+      needs.bundle.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ inputs.ref }}
+      - uses: ./.github/actions/setup-nix
+        with:
+          push: false
+          cache-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: bundle
+          path: assets
+      - uses: actions/download-artifact@v4
+        with:
+          name: vunac
+          path: assets
+      - uses: actions/download-artifact@v4
+        with:
+          name: vunac-s
+          path: assets
+      - uses: actions/download-artifact@v4
+        with:
+          name: vunac-meta
+          path: assets
+
+      - name: 组装摘要清单
+        run: |
+          version='${{ needs.preflight.outputs.version }}'
+          cd assets
           sha256sum \
             "vuna-$version-x86_64-linux.tar.zst" \
             "vunac-$version-x86_64-linux.tar.zst" \
@@ -201,11 +324,18 @@ jobs:
           done
           ls -1 "perf-$version-"*.json
 
-      - name: 产物级验证（解包 bundle + 自举编译器自检 + native/wasm hello）
+      # 身份对齐 + 解包 bundle + native/wasm hello。门禁矩阵已经用同一个二进制跑过全仓检查
+      # （发布 profile 的 `anchor` = 本版编译器），这里断言 tarball 里的编译器就是它。
+      - name: 产物级验证（解包 bundle + 身份对齐 + native/wasm hello）
         run: |
           version='${{ needs.preflight.outputs.version }}'
+          sha=$(sed -n 's/^stage3_binary_sha256=//p' assets/stage-hashes.txt | head -n 1)
+          if [ -z "$sha" ]; then
+            echo "缺少 stage3_binary_sha256（stage-hashes.txt）" >&2
+            exit 1
+          fi
           nix develop .#check -c sh scripts/release/verify-artifact.sh \
-            "vuna-$version-x86_64-linux.tar.zst" "$version"
+            "assets/vuna-$version-x86_64-linux.tar.zst" "$version" --vunac-sha256 "$sha"
 
       - name: 发布说明
         env:
@@ -215,7 +345,7 @@ jobs:
           {
             echo
             echo '```json'
-            cat "vunac-$VERSION-x86_64-linux.meta.json"
+            cat "assets/vunac-$VERSION-x86_64-linux.meta.json"
             echo '```'
           } >> notes.md
 
@@ -240,11 +370,11 @@ jobs:
           VERSION: ${{ needs.preflight.outputs.version }}
         run: |
           assets=(
-            "vuna-$VERSION-x86_64-linux.tar.zst"
-            "vunac-$VERSION-x86_64-linux.tar.zst"
-            "vunac-$VERSION-x86_64-linux.s.tar.zst"
-            "vunac-$VERSION-x86_64-linux.meta.json"
-            "SHA256SUMS"
+            "assets/vuna-$VERSION-x86_64-linux.tar.zst"
+            "assets/vunac-$VERSION-x86_64-linux.tar.zst"
+            "assets/vunac-$VERSION-x86_64-linux.s.tar.zst"
+            "assets/vunac-$VERSION-x86_64-linux.meta.json"
+            "assets/SHA256SUMS"
           )
           for f in "perf-$VERSION-"*.json; do assets+=("$f"); done
           if [ '${{ needs.preflight.outputs.prerelease }}' = "true" ]; then
@@ -273,10 +403,10 @@ jobs:
   # 直推用 `AUTOMERGE_TOKEN`（管理员 PAT）过 ruleset（`github-branch-protection.sh` 里
   # 为 RepositoryRole admin 开了 bypass）。
   anchor:
-    needs: [preflight, publish]
+    needs: [preflight, release]
     if: |
       always() && needs.preflight.result == 'success' &&
-      (needs.preflight.outputs.published == 'true' || needs.publish.result == 'success')
+      (needs.preflight.outputs.published == 'true' || needs.release.result == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
