@@ -132,7 +132,7 @@ exit = 0
 - `warm`：执行这些检查需要的预热组（由被选检查的 `warm:*` 派生），CI 用它选
   `.#prewarm-<warm>` 与 `.#check-<warm>`。
 - `estimatedSeconds`：计划内条目累计耗时估计，受 profile 预算约束。
-- `items[]`：实际要执行的检查；`shard` 为 `i/N` 的条目由执行层带 `VUNA_TEST_SHARD` 执行；
+- `items[]`：实际要执行的检查；`shard` 为 `i/N` 的条目由执行层按切片选出本项 case；
   `subject` 是该条目的编译器输入（`anchor` / `stage1`），CI 用它决定 devShell 与 stage1 预热。
 - `deferred[]`：因预算未进入本次计划、由 `owner` 指定的 profile 承接。
 - `omitted[]`：`release` profile 显式挂起的检查（`name` + `issue`），来自

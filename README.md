@@ -75,9 +75,10 @@ nix run .#vuna -- doc                          # 生成 docs/api.html（gitignor
 改工具链 / 插件自身：`nix build .#vuna` 只重建改动的插件派生；不想经 Nix、直接用宿主对象库
 时用 `nix/tools/dev-loop.sh -p <pkg> -- <cmd>`（口径见 [tooling.md §0](docs/reference/tooling/index.md)）。
 
-提交门禁：`pre-commit` 目前默认不跑 fmt / lint / 自检——全仓口径由 CI 独占
-（`vuna-fmt` / `vuna-lint` / `vuna-typecheck-*`，gh#1094），本地需要时用
-`VUNA_RUN_PRECOMMIT=1 git commit …` 跑一次；`pre-push` 仍拒绝 merge commit 与直推 `main`。
+提交门禁：`pre-commit` 只对 staged 的 `.vuna` / `.nix` 跑 fmt / lint / nixfmt——全仓口径由 CI 独占
+（`vuna-fmt` / `vuna-lint` / `vuna-typecheck-*`，gh#1094），本地需要时手动跑
+`nix develop .#check -c vuna-fmt --check .` 与 `vuna-lint --max-warnings 0 .`；
+`pre-push` 仍拒绝 merge commit 与直推 `main`。
 `nix develop` / direnv 进入仓库时会把 `core.hooksPath` 指向 `.githooks`，没走 devShell 的环境手动
 `git config core.hooksPath .githooks` 启用。
 
