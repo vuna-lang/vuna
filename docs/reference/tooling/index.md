@@ -21,6 +21,7 @@
 | [verify.md](verify.md) | 验证模型：case / planner / executor 四层、`kind` / `cost` / `scope` 三轴、profile 与预算、plan.json 契约、本地与 CI 同计划、环境边界、不变量与词汇表 |
 | [observability.md](observability.md) | `VUNA_OBS` 分级、事件模型与词汇表、隐藏原语与 `Obs` 库、位置信息（不注入 `#line`）、`vuna-dev obs`、外部生态换算 |
 | [logging.md](logging.md) | `log!` 宏、`VUNA_LOG` 阈值与 scope 过滤、text / jsonl 输出、关闭路径成本、后端差异 |
+| [env.md](env.md) | `VUNA_*` 的分层、命名（布尔 / 单位 / 值枚举）、读取入口、bootstrap 窗口与边界 |
 | [debugging.md](debugging.md) | 诊断源码片段、运行期错误报告、`log!` / `dbgShow` / `assert` / `todo`、`vuna-dev ir dump` / `macro` |
 | [performance.md](performance.md) | 测量纪律、`vuna-perf`、`bench/compiler.sh` / `native.sh` / `artifact.sh`、基线文件、对比方式、增长率门槛、测量陷阱 |
 | [cost.md](cost.md) | `vuna cost` 的 sound / class-only / differential 口径、`Bound` 与偏序、求解规则 R1–R7、表的两个类别与覆盖、`analyze` / `check` / `recompute` 与两道基线门禁、`⊤` 计数与已知边界 |
