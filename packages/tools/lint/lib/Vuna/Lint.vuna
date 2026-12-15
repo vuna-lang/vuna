@@ -338,10 +338,11 @@ record LintBin where
 lintUnitFiles : Int
 lintUnitFiles = 128
 
--- | 内部：默认 worker 数上限。并行度再高时每个 worker 重载自己的上下文模块图、GC 并行
--- 开销会抵消收益。
+-- | 内部：默认 worker 数。并行在 native 下是**负收益**：整仓实测 1 worker 15.8 s、
+-- 4 worker 21.7 s、8 worker 28.9 s、12 worker 37.3 s（CPU 只用到约 2 核，GC 全局 STW 把
+-- 线程钉住，见 gh#1120）。需要对照读数时用 `VUNA_LINT_WORKERS` 覆盖。
 lintMaxWorkers : Int
-lintMaxWorkers = 8
+lintMaxWorkers = 1
 
 -- | 内部：worker 数。`VUNA_LINT_WORKERS` 是读数 / 排障旋钮，只影响调度：
 -- 空 / 未设 / 非数字 → `fallback`；`0` / `1` → 1（顺序对照）；其它正整数 → 原样，
