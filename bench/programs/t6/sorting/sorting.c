@@ -1,4 +1,4 @@
-/* 手写 C 对照：与 sorting.vuna / sorting.ml 同算法（链表归并排序：split 拆半 + merge 合并，
+/* 手写 C 对照：与 sorting.vuna 同算法（链表归并排序：split 拆半 + merge 合并，
    再用非尾递归 sum 求和）。split 在奇数长度时把末尾元素留在左半，merge 用 x <= y 取左，
    都与 .vuna 一致。只依赖 libc。规模 N 从 argv[1] 读入，fuel 取 N（覆盖 log 层递归）。
    输入 desc 0 N = [0, 1, ..., N-1]。 */

@@ -31,7 +31,7 @@ command -v jq >/dev/null 2>&1 || {
 rows=$(jq -r '
   .benchmarks | to_entries[] as $b
   | $b.value | to_entries[]
-  | select(.key as $k | ["tier","ref_kind","timeout_ms","ocaml_ref","c_ref","ratios"] | index($k) | not)
+  | select(.key as $k | ["tier","timeout_ms","c_ref","ratios"] | index($k) | not)
   | .key as $t
   | .value.gc.steady as $s
   | [

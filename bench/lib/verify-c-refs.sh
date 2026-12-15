@@ -17,8 +17,8 @@ for d in "$PROGRAMS"/t*/*/; do
   src=$d$name.c
   bench=$d$name.bench
   if [ ! -f "$src" ]; then
-    echo "MISSING-C $name"
-    fail=1
+    # 没有 C 对照的用例只记录（run.sh 仍会跑 vuna，绝对值照记）。
+    echo "NO-C $name"
     continue
   fi
   n=$(sed -n 's/^n=//p' "$bench" 2>/dev/null | tail -1)

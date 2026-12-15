@@ -1,5 +1,5 @@
 /* 手写 C 对照：与 list_recursion.vuna 同算法（单链表上的非尾递归求和、foldl、append、
-   reverse、length）。.vuna 与 .ml 都是同构的链表实现，这里同样用 malloc 的单链表，
+   reverse、length）。.vuna 用同构的链表实现；这里同样用 malloc 的单链表，
    保留非尾递归的 sum / append，只依赖 libc。range 0 N、两次拼接与求和的顺序与 .vuna 一致。
    规模 N 从 argv[1] 读入。 */
 #include <inttypes.h>

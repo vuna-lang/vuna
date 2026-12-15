@@ -2,7 +2,7 @@
 # 统一重标 bench/baselines/ 下的基线。
 #
 # 用法（仓库根目录）：
-#   sh bench/update-baselines.sh                 # programs + bootstrap + compiler + artifacts + native + native-selfhost
+#   sh bench/update-baselines.sh                 # programs + bootstrap + compiler + artifacts + native
 #   sh bench/update-baselines.sh --only programs
 #   sh bench/update-baselines.sh --quick         # programs 用 runs=1/warmup=0
 #
@@ -24,7 +24,7 @@ usage: update-baselines [options]
 options:
   --vuna PATH      被测 vuna（默认 $VUNA 或 ./result/bin/vuna）
   --dev PATH       被测 vuna-dev（map 基准用；默认 ./result-dev/bin/vuna-dev 或 PATH）
-  --only NAME      只重标一项：programs / bootstrap / compiler / artifacts / native / native-selfhost（可重复）
+  --only NAME      只重标一项：programs / bootstrap / compiler / artifacts / native（可重复）
   --quick          programs 用 --runs 1 --warmup 0（只做冒烟）
   -h, --help       显示帮助
 EOF
@@ -102,20 +102,6 @@ if selected native; then
     bash bench/native.sh --full --growth --runs 3 --json bench/baselines/native.json
   else
     echo "skip native: 先 nix build .#vunac-native-with-native --out-link result-native"
-  fi
-fi
-
-if selected native-selfhost; then
-  echo "== native-selfhost =="
-  if [ -x "${VUNA_NATIVE:-$ROOT/result-native/bin/vunac}" ] && \
-     [ -x "${VUNA_OCAML:-$ROOT/result-compiler/bin/vunac}" ]; then
-    if [ "$QUICK" = 1 ]; then
-      bash bench/native-selfhost.sh --runs 1 --json bench/baselines/native-selfhost.json --selfhost
-    else
-      bash bench/native-selfhost.sh --runs 3 --json bench/baselines/native-selfhost.json --selfhost
-    fi
-  else
-    echo "skip native-selfhost: 先 nix build .#vunac-native-with-native --out-link result-native 与 .#vunac-ocaml --out-link result-compiler"
   fi
 fi
 

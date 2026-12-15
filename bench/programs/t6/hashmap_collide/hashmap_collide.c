@@ -1,6 +1,6 @@
 /* 手写 C 对照：与 hashmap_collide.vuna 同算法（所有键哈希相同 → 单桶链表）。
    .vuna 用 Base.Container.HashMap 但键的 Hashable 恒为常量，每次操作都退化成整条桶链的
-   线性扫描；.ml 用单桶 assoc list。这里同样用一条 malloc 链表（插入前先扫重复键、命中原位
+   线性扫描。这里同样用一条 malloc 链表（插入前先扫重复键、命中原位
    覆盖，删除摘链），键就是 record 的 id 字段。
    插入键 1..N（值 = 键）、查找全部、删除偶数键（N/2 个）、最终 size 与 .vuna 逐位一致。
    规模 N 从 argv[1] 读入。 */

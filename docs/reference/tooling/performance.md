@@ -20,7 +20,7 @@ IR 视图见 [debugging.md](debugging.md)；门禁分组见 [testing-gates.md](t
   （或 `nix build .#vuna --out-link result`），不要用 `nix run` 的读数——flake 求值 + exec 有
   固定开销，且二进制首次进 page cache 会更慢。`result*` 是共享 out-link，可能指向旧产物，
   需要确定的路径时用 `nix build --print-out-paths --no-link`。
-- **跨机器只比 ratio**（`vuna-perf` 的 `vs_ocaml` / `vs_c`、产物尺寸）；同机才比绝对毫秒。
+- **跨机器只比 ratio**（`vuna-perf` 的 `vs_c`、产物尺寸）；同机才比绝对毫秒。
   回归判断先看 CPU 行（user+sys），宿主繁忙时墙钟整体抬升。
 - **增量路径必须改一行再测**：无改动的第二次 `check` 只走缓存，读数与规模无关，门槛永远绿。
 - 墙钟会被并发构建、降频、page cache 污染；CI 门槛用 CPU 时间或增长率（相邻档比值），
@@ -33,20 +33,20 @@ IR 视图见 [debugging.md](debugging.md)；门禁分组见 [testing-gates.md](t
 ## 生成程序运行时：`vuna-perf`
 
 `nix run .#vuna-perf`（逻辑在 `bench/run.sh`）测**生成程序**的运行时。每个 benchmark 是一组
-同算法实现：`bench/programs/t<N>/<name>/<name>.vuna`、同目录手写 `<name>.ml`（OCaml）与
-`<name>.c`（C）；`t<N>` 是机制分层，清单与新增规则见
+同算法实现：`bench/programs/t<N>/<name>/<name>.vuna` 与同目录手写 `<name>.c`（C 对照）；
+`t<N>` 是机制分层，清单与新增规则见
 [`bench/programs/TIERS.md`](../../../bench/programs/TIERS.md)。先校验各侧输出与 golden 一致，
 再 warmup + 多次采样。
 
-- 五列 × 三指标：`ocaml_ref`（手写 OCaml）/ `c_ref`（手写 C）/ `vuna_ocaml` / `native` /
-  `wasm`，各测墙钟、CPU（user+sys）、峰值 RSS，三者在同一次运行里由 `bench/lib/timestat` 采出；
-  每个后端对两个对照组各给一套比值（`wall` / `cpu` / `rss`）。
-- 常用 flag：`--target ocaml|native|wasm|all|both`、`--runs N`、`--warmup N`、`--only <name>`
+- 三列 × 三指标：`c_ref`（手写 C）/ `native` / `wasm`，各测墙钟、CPU（user+sys）、峰值 RSS，
+  三者在同一次运行里由 `bench/lib/timestat` 采出；被测后端对有 C 对照的用例给
+  `vs_c` 比值（`wall` / `cpu` / `rss`）。
+- 常用 flag：`--target native|wasm|all|both`、`--runs N`、`--warmup N`、`--only <name>`
   （可重复）、`--cost t<N>`、`--check`（对基线）、`--json FILE`、`--c-ref off`、`--wasm-opt`。
 - JSON 口径字段：`meta.loadavg` / `meta.nproc` / `meta.node` / `meta.wasm_host_runner` /
   `meta.node_startup_ms` / `meta.node_rss_kb` / `meta.stack_policy`；每个用例的
   `default_stack_ok`（8 MiB soft limit 下能否正常退出，探针不参与计时）、`run_ok` +
-  `skip_reason`（sidecar 里 `targets=ocaml,native` 的显式排除）、`gc` 对象
+  `skip_reason`（sidecar 里 `targets=native` 的显式排除）、`gc` 对象
   （`alloc_bytes` / `collections_minor` / `gc_time_us` / `live_bytes` / `top_heap_bytes` /
   `mapped_bytes` / `memory_bytes`，不可得写 `null`）、`gc.startup.alloc_bytes` 与
   `gc.steady`（入口之后的 `alloc_bytes` / `alloc_bytes_per_op` / `collections_*` /
@@ -55,13 +55,12 @@ IR 视图见 [debugging.md](debugging.md)；门禁分组见 [testing-gates.md](t
   `instantiate_ms` / `start_ms`）。
 - 零 GC 进度：`sh bench/zero-gc.sh <report.json> [--json-out FILE]` 读 `run.sh --json` 的
   `gc.steady`，按启动后分配排序并标 `zero-gc` / `allocates` / `n/a`（wasm 不插桩）。
-  nightly 的 `checks.vuna-zero-gc-steady` 固定检查 `t1` 纯标量夹具：OCaml steady 必须为 0，
-  native 不得建堆（无 `gc n=` / `gcstart` 行）。
+  native 的零 GC 子集要求入口之后不建堆（无 `gc n=` / `gcstart` 行）。
 - 分配点归因：`run.sh --alloc-top` 对 native 额外做一次 `--obs-sample` 构建（不影响计时样本），
   运行后把 stderr 的 `alloc <def>=<count>` 汇总成 `alloc_top`（`[{"def","count"}]`，最多 20 条）。
   计数归属到「分配发生时所在的用户定义」；运行时 helper（字符串拼接等）的分配也归到调用它的
   定义。归因构建会在每个分配入口多一次指针检查，普通构建不受影响。
-- 基线：`bench/baselines/programs.json` 一份（全部生成程序 × ocaml/native/wasm × 三指标）；
+- 基线：`bench/baselines/programs.json` 一份（全部生成程序 × native/wasm × 三指标）；
   `--check` 只比本次实际跑的 target / benchmark。重标：
   `VUNA=$PWD/result/bin/vuna ./bench/run.sh --target all --runs 5 --warmup 2 --json bench/baselines/programs.json`
   或 `bash bench/update-baselines.sh --only programs`。
@@ -89,11 +88,7 @@ bash bench/native.sh --full --growth
 - `bench/native.sh --full --growth` 用 native 编译器跑同一批命令与增长率探针，基线
   `bench/baselines/native.json`（只做同机对比）。
 - 口径约束：编译器必须与被测源码同一棵树构建。Nix 派生天然满足；手工跑时先
-  `nix build .#vunac-native-with-native`，不要拿旧二进制跑新源码。
-- `bench/native.sh --full --growth` 用 native 编译器跑同一批命令与增长率探针，基线
-  `bench/baselines/native.json`（只做同机对比）。
-- 口径约束：编译器必须与被测源码同一棵树构建。Nix 派生天然满足；手工跑时先
-  `nix build .#vunac-native-with-native`，不要拿旧二进制跑新源码。
+  `nix build .#vunac-native`，不要拿旧二进制跑新源码。
 
 ## 产物规模：`bench/artifact.sh`
 
@@ -101,15 +96,15 @@ bash bench/native.sh --full --growth
 nix run .#vuna-artifacts -- --json bench/baselines/artifacts.json
 ```
 
-用固定输入测三端产物，基线 `bench/baselines/artifacts.json`。用例按规模分档：`hello`（最小
+用固定输入测各后端产物，基线 `bench/baselines/artifacts.json`。用例按规模分档：`hello`（最小
 hello world）、`defs-{10,100,1000}`（单文件顶层定义数）、`mods-{10,100}`（包内模块数）、
 `self`（`packages/compiler/vunac`；wasm 后端不支持编译器目标，基线里记 `skip_reason`）。
 
 口径：
 
-- 中间文本：`.ml`（ocaml）/ `.s`（native）/ `main.wat`（wasm）的**文件树**、文件数、字节、
-  行数；最终二进制：`prog`（ocaml / native）与 `main.wasm` 的字节。
-- 构建：`codegen` = `vuna compile`，`toolchain` = `cc` / `cc` / `wasm-tools parse`，
+- 中间文本：`.s`（native）/ `main.wat`（wasm）的**文件树**、文件数、字节、行数；
+  最终二进制：`prog`（native）与 `main.wasm` 的字节。
+- 构建：`codegen` = `vuna compile`，`toolchain` = `cc` / `wasm-tools parse`，
   `postprocess` = `wasm-opt`（非 wasm 为 0），`toolchain_warm` = `build.sh` 的实际顺序；
   三段依次是 `codegen_ms` / `toolchain_cpu_ms` / `postprocess_cpu_ms`（user+sys，墙钟另记）。
   `meta` 记 `wasm_opt` / `wasm_tools` 版本。
@@ -216,12 +211,11 @@ step summary；nightly 的 `vuna-jitter` 把 `jitter.tsv` 写进 `$OUT`。
 - `wasm-opt -O3` 的内联会**掩盖**后端 codegen 的收益（binaryen 把闭包调用链与装箱内联掉）。
   量后端自身的表示 / 调用形状要用 `--wasm-opt 0`（或 `-O3` 并关内联）作对照。
 - wasm 的绝对毫秒含 node 启动地板（`meta.node_startup_ms`），RSS 要先减 `meta.node_rss_kb`；
-  V8 默认 wasm 栈约 1 MB，非尾深递归在默认栈上 trap（sidecar 用 `targets=ocaml,native` 显式
+  V8 默认 wasm 栈约 1 MB，非尾深递归在默认栈上 trap（sidecar 用 `targets=native` 显式
   登记，JSON 记 `run_ok=false`），这是浏览器路径的执行边界，不是测量设施限制。
-- 三种后端的峰值 RSS 语义不同：OCaml 是 GC 后高水位，native 是已触碰栈页 + live 堆（自带栈
-  未触碰的虚拟页不提交），C 侧是 malloc 高水位；只作量级参考，判定以 ratio 为主。
-- 宿主 `cc` 未开 flambda，`-O3` 是空操作（同源码产物逐字节相同）；`-inline 10` 让编译
-  CPU 涨约 20%、产物涨约 18%，冷 check 在噪声内。`-g` 只影响体积（`#line`→DWARF 需要）。
+- 各后端的峰值 RSS 语义不同：native 是已触碰栈页 + live 堆（自带栈未触碰的虚拟页不提交），
+  C 侧是 malloc 高水位；只作量级参考，判定以 ratio 为主。
+- 宿主 `cc` 的 `-O3` / `-inline` 参数只影响工具链自身；产物大小与耗时以 `cc` 实际行为为准。
 - Nix 打包时插件二进制被 `strip`（去 `.symtab` / `.debug_*`，体积小约 25%）；运行时报错与
   回栈标签来自 `dt_def_locs` 与 `-g` 编进 `.data` 的 frametable，不依赖 ELF 符号表。
 - 同一桶 / 同一 `--out` 的并发测量会互相干扰：构建桶有 `.lock`，测量本身没有。

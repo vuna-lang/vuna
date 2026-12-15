@@ -1,6 +1,6 @@
 /* 手写 C 对照：与 hashmap.vuna 同语义（字符串键 -> Int 值的哈希表）。
-   .vuna 用 Base.Container.HashMap（1024 桶持久表），.ml 用标准库 Hashtbl 作为手写上限；
-   按 .ml 的口径，这里用开放寻址（线性探测 + 2 倍扩容）的字符串键哈希表，只依赖 libc。
+   .vuna 用 Base.Container.HashMap（1024 桶持久表）；
+   这里用开放寻址（线性探测 + 2 倍扩容）的字符串键哈希表，只依赖 libc。
    键序列 "0".."N-1"、插入值 i*3、求和与 size 的口径都与 .vuna 一致。
    规模 N 从 argv[1] 读入。 */
 #include <inttypes.h>

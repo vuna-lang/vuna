@@ -1,5 +1,5 @@
 /* 手写 C 对照：与 list_hof.vuna 同算法（map / filter / zip / concatMap / foldr 串成一条管线）。
-   .vuna 与 .ml 都在单链表上组合高阶函数；这里用连续的 int64 数组做同样的五段处理
+   .vuna 在单链表上组合高阶函数；这里用连续的 int64 数组做同样的五段处理
    （foldr 从尾部向前迭代），只依赖 libc。范围 0..N-1、各段变换与求和顺序都与 .vuna 一致。
    规模 N 从 argv[1] 读入。 */
 #include <inttypes.h>

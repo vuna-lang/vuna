@@ -1,42 +1,37 @@
 #!/usr/bin/env bash
-# vuna-perf：生成程序 + 编译器运行基准（`nix run .#vuna-perf`）。
+# vuna-perf：生成程序运行时基准（`nix run .#vuna-perf`）。
 #
-# 与 bench/bootstrap.sh 的分工：bootstrap.sh 测**构建/编译**的墙钟与产物尺寸；本脚本测
-# **生成程序运行时**（vuna 产物 vs 手写 OCaml 等价实现）。
+# 与 bench/bootstrap.sh 的分工：bootstrap.sh 测**构建 / 编译**的墙钟与产物尺寸；本脚本测
+# **生成程序运行时**。
 #
 # 口径：
-#   * 每个 benchmark 是 `bench/programs/t<N>/<name>/<name>.vuna`（vuna）与同目录的
-#     `<name>.ml`（手写 OCaml 等价实现，同算法；个别库基准用标准库上限，见各文件
-#     注释），`.out` 是 golden；`t<N>` 是机制分层（见 `bench/programs/TIERS.md`）；
+#   * 每个 benchmark 是 `bench/programs/t<N>/<name>/<name>.vuna`；`.out` 是 golden；
+#     同目录 `<name>.c` 是可选的手写 C 对照；`t<N>` 是机制分层（见 `bench/programs/TIERS.md`）。
 #   * 可选 `<name>.bench` sidecar（`key=value`）：
 #       repeat=N      每次计时采样内重复运行 N 次（默认 1；小项 / 启动成本用）
 #       ops=N         该程序一次运行的代表性操作数（默认 0 = 不报 ns/op）
-#       targets=a,b   只在这些 target 上跑（ocaml / native / wasm；默认全部）
-#       c=path        额外参与 OCaml 对照链接的 C 源（相对 case 所在目录）；
-#                     vuna 侧 FFI 走用例私有 vuna.toml + 包根 ffi/*.c
+#       targets=a,b   只在这些 target 上跑（native / wasm；默认全部）
+#       c=path        额外参与 C 对照链接的 C 源（相对 case 所在目录）
 #       n=N           C 对照的 argv（有 <name>.c 时用）
 #       cc_flags=...  C 对照的额外 cc 参数
 #       timeout_x=N   运行超时 = N × 参照耗时（缺省按 tier）
 #       timeout_ms=N  绝对运行超时
 #       skip=1        不参与默认集合
-#   * `--target` 选择被测后端：ocaml（默认）/ native / wasm / both / all；
+#   * `--target` 选择被测后端：native（默认）/ wasm / both / all。
 #   * 每个样本由 `bench/lib/timestat` 一次运行同时给出三个指标：墙钟（CLOCK_MONOTONIC）、
 #     CPU（wait4 rusage 的 user+sys，微秒级）、峰值 RSS（ru_maxrss）；每项先 warmup 再跑
-#     --runs 个样本，墙钟与 CPU 取中位数、RSS 取最大值；GC 诊断行来自同一样本；
-#   * native 进程由入口自带栈运行（默认 512 MiB 虚拟，独立于 `ulimit -s`）；
-#     `stack_policy` 记进 JSON；
-#   * 对照列：手写 OCaml（`ocaml_ref`，每个用例必测）与手写 C（`c_ref`，有 `.c` 就测）。
-#     每个后端对两个对照组各给 `vs_handwritten` / `vs_c` 的墙钟、CPU、RSS 三套比值；
-#     wasm 先减掉固定地板（空 node 进程的墙钟 / CPU / RSS），另记 wasm 线性内存；
+#     --runs 个样本，墙钟与 CPU 取中位数、RSS 取最大值；GC 诊断行来自同一样本。
+#   * native 进程由入口自带栈运行（默认 512 MiB 虚拟，独立于 `ulimit -s`）；`stack_policy`
+#     记进 JSON。
+#   * 对照列：手写 C（`c_ref`，有 `.c` 就测）。被测后端对 C 给 `vs_c` 的墙钟、CPU、RSS
+#     三套比值；没有 C 对照的用例只记录绝对值。wasm 先减掉固定地板（空 node 进程的墙钟 /
+#     CPU / RSS），另记 wasm 线性内存。
 #   * 每个后端另记产物指标：中间文本 `files/bytes/lines/max_file`、最终二进制
 #     `binary_bytes`（wasm 是 `wasm_bytes`）、构建耗时 `build{codegen_ms,toolchain_ms,
-#     postprocess_ms}`（wasm 的 `.wasm` 由 `wasm-tools parse` 汇编后再经 `wasm-opt` 优化）
-#     与对应的 `*_cpu_ms`（user+sys；文本与二进制由 flake 固定工具链生成，大小跨机器
-#     可比；耗时只同机可比，负载波动时看 CPU）；
+#     postprocess_ms}` 与对应的 `*_cpu_ms`（文本与二进制由 flake 固定工具链生成，大小跨机器
+#     可比；耗时只同机可比，负载波动时看 CPU）。
 #   * 基线只有一份 `bench/baselines/programs.json`（全部 target）；`--check` 只比本次
-#     实际跑的 target / benchmark，并报告 `new` / `missing`；
-#   * `--gate-ratio N` 是绝对门禁：逐个 case 用 CPU 中位数（含进程启动）比对手写 OCaml，
-#     超过阈值即 exit 1（与基线无关，见 `check_gate`）。
+#     实际跑的 target / benchmark，并报告 `new` / `missing`。
 set -euo pipefail
 
 RUNS=3
@@ -49,16 +44,13 @@ LIST=0
 JSON_OUT=""
 BASELINE=""
 CHECK=0
-GATE_RATIO=""
-GATE_DIRECT_RATIO=""
-GATE_SLACK=0.05
 ONLY=""
 TIER_FILTER=""
 C_REF=auto
 ALLOC_TOP=0
-TARGET=ocaml
+TARGET=native
 STORE_MODE=isolated
-# 运行超时：每个 case 用参照实现（手写 C / OCaml 里更快的那个）的实测时间推导，
+# 运行超时：每个 case 用参照实现（手写 C；没有 C 时用第一个被测后端）的实测时间推导，
 # 0 = 不限。`timeout_x` 的缺省按 tier 给（见 tier_timeout_x）。
 RUN_TIMEOUT_MS=0
 PROBE_TIMEOUT_MS=10000
@@ -66,7 +58,6 @@ TIMEOUT_X=0
 TIMEOUT_MIN_MS=1000
 TIMEOUT_MAX_MS=30000
 VUNA_BIN=${VUNA:-vuna}
-OCAMLOPT_BIN=${OCAMLOPT:-ocamlopt}
 CC_BIN=${CC:-cc}
 VUNA_BASE_OVERRIDE=${VUNA_BASE:-}
 
@@ -79,7 +70,7 @@ usage: vuna-perf [options]
 options:
   --runs N               采样数（每个样本同时给墙钟 / CPU / 峰值 RSS，默认 3）
   --warmup N             计时前预热次数（默认 1；golden 校验那次也计一次）
-  --target T             被测后端：ocaml / native / wasm / both / compare / all（默认 ocaml）
+  --target T             被测后端：native / wasm / both / all（默认 native）
   --only NAME            只跑一个基准（可重复）
   --tier T               只跑某个机制层（如 t1；可重复）
   --c-ref MODE           手写 C 对照：auto（有 <name>.c 就跑，默认）/ on / off
@@ -95,9 +86,6 @@ options:
   --json FILE|-          写出 JSON 报告；`-` 表示只输出 JSON
   --baseline FILE        基线 JSON（默认 bench/baselines/programs.json）
   --check                与基线对比；默认软告警（WARN），--strict 时 exit 1
-  --gate-ratio N         绝对门禁：`ref=same` 用例的 CPU 比值（含进程启动）超过 N 即 exit 1
-  --gate-direct-ratio N  `ref=direct` 用例的硬上限（默认不设：只记录「抽象开销」）
-  --gate-slack N         near 区宽度（默认 0.05：阈值下方这么多倍内提示复核）
   --threshold N          WARN 阈值，百分比（默认 20）
   --fail-threshold N     FAIL 阈值，百分比（默认 50；超过即 exit 1）
   --artifact-threshold N 产物字节数 WARN 阈值，百分比（默认 20；0 关闭）
@@ -105,7 +93,7 @@ options:
   -h, --help             显示帮助
 
 环境：
-  VUNA / OCAMLOPT / CC  工具路径；VUNA_BASE 覆盖 base 包位置（默认 <repo>/packages/shared/base）
+  VUNA / CC             工具路径；VUNA_BASE 覆盖 base 包位置（默认 <repo>/packages/shared/base）
   TMPDIR                 临时目录根
 EOF
 }
@@ -138,7 +126,6 @@ while [ $# -gt 0 ]; do
     --c-ref=*) C_REF=${1#*=}; shift ;;
     --no-c-ref) C_REF=off; shift ;;
     --alloc-top) ALLOC_TOP=1; shift ;;
-    --alloc-top=*) ALLOC_TOP=1; shift ;;
     --timeout-x) [ $# -ge 2 ] || die "--timeout-x needs a value"; TIMEOUT_X=$2; shift 2 ;;
     --timeout-x=*) TIMEOUT_X=${1#*=}; shift ;;
     --timeout-min-ms) [ $# -ge 2 ] || die "--timeout-min-ms needs a value"; TIMEOUT_MIN_MS=$2; shift 2 ;;
@@ -157,12 +144,6 @@ while [ $# -gt 0 ]; do
     --baseline) [ $# -ge 2 ] || die "--baseline needs a value"; BASELINE=$2; shift 2 ;;
     --baseline=*) BASELINE=${1#*=}; shift ;;
     --check) CHECK=1; shift ;;
-    --gate-ratio) [ $# -ge 2 ] || die "--gate-ratio needs a value"; GATE_RATIO=$2; shift 2 ;;
-    --gate-ratio=*) GATE_RATIO=${1#*=}; shift ;;
-    --gate-direct-ratio) [ $# -ge 2 ] || die "--gate-direct-ratio needs a value"; GATE_DIRECT_RATIO=$2; shift 2 ;;
-    --gate-direct-ratio=*) GATE_DIRECT_RATIO=${1#*=}; shift ;;
-    --gate-slack) [ $# -ge 2 ] || die "--gate-slack needs a value"; GATE_SLACK=$2; shift 2 ;;
-    --gate-slack=*) GATE_SLACK=${1#*=}; shift ;;
     --threshold) [ $# -ge 2 ] || die "--threshold needs a value"; THRESHOLD=$2; shift 2 ;;
     --threshold=*) THRESHOLD=${1#*=}; shift ;;
     --fail-threshold) [ $# -ge 2 ] || die "--fail-threshold needs a value"; FAIL_THRESHOLD=$2; shift 2 ;;
@@ -185,24 +166,11 @@ case $TIMEOUT_MIN_MS in ''|*[!0-9]*) die "--timeout-min-ms must be a non-negativ
 case $TIMEOUT_MAX_MS in ''|*[!0-9]*) die "--timeout-max-ms must be a non-negative integer" ;; esac
 case $PROBE_TIMEOUT_MS in ''|*[!0-9]*) die "--probe-timeout-ms must be a non-negative integer" ;; esac
 [ "$FAIL_THRESHOLD" -ge "$THRESHOLD" ] || die "--fail-threshold must be >= --threshold"
-if [ -n "$GATE_RATIO" ]; then
-  awk -v v="$GATE_RATIO" 'BEGIN { exit !(v ~ /^[0-9]+([.][0-9]+)?$/ && v + 0 > 0) }' \
-    || die "--gate-ratio must be a positive number"
-fi
-if [ -n "$GATE_DIRECT_RATIO" ]; then
-  awk -v v="$GATE_DIRECT_RATIO" 'BEGIN { exit !(v ~ /^[0-9]+([.][0-9]+)?$/ && v + 0 > 0) }' \
-    || die "--gate-direct-ratio must be a positive number"
-fi
-awk -v v="$GATE_SLACK" 'BEGIN { exit !(v ~ /^[0-9]+([.][0-9]+)?$/) }' \
-  || die "--gate-slack must be a non-negative number"
 case $TARGET in
-  ocaml) TARGETS="vuna_ocaml" ;;
   native) TARGETS="native" ;;
   wasm) TARGETS="wasm" ;;
-  both) TARGETS="vuna_ocaml native" ;;
-  compare) TARGETS="vuna_ocaml native" ;;
-  all) TARGETS="vuna_ocaml native wasm" ;;
-  *) die "--target must be ocaml, native, wasm, both, compare or all" ;;
+  both|all) TARGETS="native wasm" ;;
+  *) die "--target must be native, wasm, both or all" ;;
 esac
 
 REPO=$PWD
@@ -255,11 +223,8 @@ discover_benchmarks() {
 target_allowed() { # target allowed_csv
   local t=$1 a=$2
   [ -z "$a" ] && return 0
-  case $t in vuna_ocaml) t=ocaml ;; esac
   case ",$a," in *",$t,"*) return 0 ;; *) return 1 ;; esac
 }
-
-target_name() { case $1 in vuna_ocaml) printf 'ocaml' ;; *) printf '%s' "$1" ;; esac; }
 
 discover_benchmarks
 [ -n "$BENCHES" ] || die "no benchmarks found under bench/programs/t*/*"
@@ -278,23 +243,21 @@ if [ -n "$TIER_FILTER" ]; then
 fi
 
 if [ "$LIST" = 1 ]; then
-  printf '  %-16s %-6s %-16s %-6s %-6s %s\n' benchmark tier targets repeat ref notes
+  printf '  %-16s %-6s %-14s %-6s %s\n' benchmark tier targets repeat notes
   for name in $BENCHES; do
-    t=$(bench_meta "$name" targets "ocaml,native,wasm")
+    t=$(bench_meta "$name" targets "native,wasm")
     r=$(bench_meta "$name" repeat 1)
     c=$(bench_meta "$name" c "")
     o=$(bench_meta "$name" ops 0)
-    k=$(bench_meta "$name" ref same)
     extra=""
     [ -n "$c" ] && extra="c=$c"
     [ "$o" != 0 ] && extra="$extra ops=$o"
-    printf '  %-16s %-6s %-16s %-6s %-6s %s\n' "$name" "${BENCH_TIER[$name]}" "$t" "$r" "$k" "$extra"
+    printf '  %-16s %-6s %-14s %-6s %s\n' "$name" "${BENCH_TIER[$name]}" "$t" "$r" "$extra"
   done
   exit 0
 fi
 
 command -v "$VUNA_BIN" >/dev/null 2>&1 || die "vuna not found: $VUNA_BIN"
-command -v "$OCAMLOPT_BIN" >/dev/null 2>&1 || die "ocamlopt not found: $OCAMLOPT_BIN"
 # timestat（三指标采样）与手写 C 对照都要 cc。
 command -v "$CC_BIN" >/dev/null 2>&1 || die "cc not found: $CC_BIN（timestat 与手写 C 对照需要）"
 # wasm 的执行宿主是仓库自带的 Node/V8 宿主：与浏览器同一套 WebAssembly API 和 host 层。
@@ -347,9 +310,8 @@ WORK=$(mktemp -d "$TMPROOT/vuna-perf.XXXXXX" 2>/dev/null) || die "cannot create 
 cleanup() { rm -rf "$WORK"; }
 trap cleanup EXIT INT TERM
 
-# 对象库：默认每次运行用独立空 store。热 store 里可能留着**旧编译器**生成的
-# 模块接口 / split 产物，跨编译器改动后会被误用（runtime 文本、GC 参数都会是旧的），
-# 读数不可比。要快速迭代可以显式 --shared-store。
+# 对象库：默认每次运行用独立空 store。热 store 里可能留着**旧编译器**生成的模块接口，
+# 跨编译器改动后会被误用，读数不可比。要快速迭代可以显式 --shared-store。
 if [ "$STORE_MODE" = isolated ]; then
   export VUNA_PKG_STATE="$WORK/store"
 fi
@@ -365,7 +327,6 @@ TIMESTAMP=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 ARCH=$(uname -m)
 NPROC=$(getconf _NPROCESSORS_ONLN 2>/dev/null || printf 'unknown')
 LOADAVG=$(cut -d' ' -f1 /proc/loadavg 2>/dev/null || printf 'unknown')
-OCAMLOPT_VERSION=$("$OCAMLOPT_BIN" -version 2>/dev/null || printf 'unknown')
 VUNA_VERSION=$("$VUNA_BIN" --version 2>/dev/null || printf 'unknown')
 VUNA_PATH=$(command -v "$VUNA_BIN" 2>/dev/null || printf '%s' "$VUNA_BIN")
 VUNA_SHA256=$(sha256sum "$VUNA_PATH" 2>/dev/null | cut -d' ' -f1 || printf 'unknown')
@@ -421,7 +382,6 @@ disp() {
 measure_sample() {
   local -a envs=()
   case $MS_TARGET in
-    vuna_ocaml) envs+=(--env VN_PERF_STATS=1) ;;
     native) envs+=(--env VUNA_NATIVE_GC_LOG=1) ;;
     wasm) envs+=(--env VN_PERF_STATS=1) ;;
   esac
@@ -457,7 +417,7 @@ measure_node_floor() {
 # native 产物由入口自带栈运行；wasm 产物由 JS 宿主执行。
 run_target() { vuna_run_target "$1" "$2"; }
 
-# 运行超时：按 ms 包一层 coreutils timeout（三端统一；退出码 124 = 超时）。
+# 运行超时：按 ms 包一层 coreutils timeout（native / wasm 统一；退出码 124 = 超时）。
 # 只用在 golden 校验与参照探测上——同一二进制、同一 N 已经证明会返回之后，计时与
 # 采样直接跑裸程序：wrapper 的 fork 成本会污染小项，`timeout` 进程还会污染 RSS。
 timeout_secs() { awk -v m="$1" 'BEGIN { printf "%.3f", m / 1000 }'; }
@@ -517,7 +477,7 @@ probe_ref() { # label target prog golden
   printf '%s' $(( (t1 - t0 + 500000) / 1000000 ))
 }
 
-# 超时倍数：缺省按 tier 的目标比给（目标的 2 倍），sidecar 的 timeout_x 覆盖。
+# 超时倍数：缺省按 tier 给，sidecar 的 timeout_x 覆盖。
 tier_timeout_x() { # tier
   case $1 in
     t5|t6|t10) printf '5' ;;
@@ -543,8 +503,8 @@ selected() {
   esac
 }
 
-declare -A BENCH_REF MED CPU NET CPU_NET RSS RSS_NET WALLVALS CPUVALS \
-  RATIO CPU_RATIO RSS_RATIO C_RATIO CPU_C_RATIO RSS_C_RATIO \
+declare -A MED CPU NET CPU_NET RSS RSS_NET WALLVALS CPUVALS \
+  C_RATIO CPU_C_RATIO RSS_C_RATIO \
   DEFAULT_STACK SKIP CASE_TIMEOUT \
   GCU_ALLOC GCU_ALLOC_OP GCU_COLL_MINOR GCU_COLL_FULL GCU_TIME GCU_TIME_OP \
   GCU_LIVE GCU_TOP GCU_MAPPED GCU_MEM \
@@ -561,10 +521,6 @@ sum_bytes() { awk '{ s += $1 } END { print s + 0 }'; }
 artifact_measure() { # name target dir
   local name=$1 target=$2 dir=$3
   case $target in
-    vuna_ocaml)
-      ART_BYTES["$name:$target"]=$(find "$dir" -path "$dir/.vuna-build" -prune -o -name '*.ml' -type f -printf '%s\n' | sum_bytes)
-      ART_LINES["$name:$target"]=$(find "$dir" -path "$dir/.vuna-build" -prune -o -name '*.ml' -type f -exec cat {} + | wc -l | tr -d ' ')
-      ;;
     native)
       ART_BYTES["$name:$target"]=$(find "$dir" -name '*.s' -printf '%s\n' | sum_bytes)
       ART_LINES["$name:$target"]=$(find "$dir" -name '*.s' -exec cat {} + | wc -l | tr -d ' ')
@@ -592,13 +548,6 @@ build_target() { # name target dir
   local name=$1 target=$2 dir=$3
   local csrc
   csrc=$(bench_meta "$name" c "")
-  local ref_kind
-  ref_kind=$(bench_meta "$name" ref same)
-  case $ref_kind in
-    same|direct|floor) ;;
-    *) die "$name: ref= must be same, direct or floor (got $ref_kind)" ;;
-  esac
-  BENCH_REF[$name]=$ref_kind
   local -a csrcs=()
   [ -n "$csrc" ] && csrcs=("${BENCH_DIR[$name]}/$csrc")
   vuna_build_target "${BENCH_DIR[$name]}/$name.vuna" "$target" "$dir" "${csrcs[@]}" || return 1
@@ -637,37 +586,13 @@ take_sample() { # name target prog repeat [arg...]
 }
 
 # 从采样日志里读 GC / 内存统计（统一 schema，按 name:target 存）。
-# 口径：OCaml 的 allocated_words 已是字节；native 的 alloc 是各次 GC 之间分配之和
-# （到末次 GC 为止，是下界），gc_time_us 取末行累计 gcus。
+# native 的 alloc 是各次 GC 之间分配之和（到末次 GC 为止，是下界），gc_time_us 取末行累计 gcus。
 gc_measure() { # name target
   local name=$1 target=$2 key="$1:$2" log=${SAMPLE_LOG["$1:$2"]:-}
   [ -n "$log" ] && [ -f "$log" ] || return 0
   local ops
   ops=$(bench_meta "$name" ops 0)
   case $target in
-    vuna_ocaml)
-      local line minor major minorc majorc top alloc salloc sminor smajor sstart
-      line=$(grep '^VN_PERF ' "$log" | tail -n 1 || true)
-      [ -n "$line" ] || return 0
-      minor=$(printf '%s' "$line" | sed -n 's/.*minor_words=\([0-9][0-9]*\).*/\1/p')
-      major=$(printf '%s' "$line" | sed -n 's/.*major_words=\([0-9][0-9]*\).*/\1/p')
-      minorc=$(printf '%s' "$line" | sed -n 's/.*minor_collections=\([0-9][0-9]*\).*/\1/p')
-      majorc=$(printf '%s' "$line" | sed -n 's/.*major_collections=\([0-9][0-9]*\).*/\1/p')
-      top=$(printf '%s' "$line" | sed -n 's/.*top_heap_words=\([0-9][0-9]*\).*/\1/p')
-      alloc=$(printf '%s' "$line" | sed -n 's/.*allocated_words=\([0-9][0-9]*\).*/\1/p')
-      salloc=$(printf '%s' "$line" | sed -n 's/.*steady_alloc_bytes=\([0-9][0-9]*\).*/\1/p')
-      sminor=$(printf '%s' "$line" | sed -n 's/.*steady_minor_collections=\([0-9][0-9]*\).*/\1/p')
-      smajor=$(printf '%s' "$line" | sed -n 's/.*steady_major_collections=\([0-9][0-9]*\).*/\1/p')
-      sstart=$(grep '^VN_PERF_START ' "$log" | tail -n 1 | sed -n 's/.*allocated_bytes=\([0-9][0-9]*\).*/\1/p' || true)
-      GCU_ALLOC[$key]=${alloc:-0}
-      GCU_COLL_MINOR[$key]=${minorc:-0}
-      GCU_COLL_FULL[$key]=${majorc:-0}
-      GCU_TOP[$key]=$(( ${top:-0} * 8 ))
-      GCU_STEADY_ALLOC[$key]=${salloc:-}
-      GCU_STEADY_COLL_MINOR[$key]=${sminor:-}
-      GCU_STEADY_COLL_FULL[$key]=${smajor:-}
-      GCU_STARTUP_ALLOC[$key]=${sstart:-}
-      ;;
     native)
       local agg alloc cmin cfull gc_time live mapped
       local stline enline stot etot sn en sgc egc sm st
@@ -796,10 +721,8 @@ run_bench() { # name
   local name=$1
   local bdir=${BENCH_DIR[$name]}
   local src=$bdir/$name.vuna
-  local ml=$bdir/$name.ml
   local golden repeat allowed csrc
   [ -f "$src" ] || die "missing benchmark: $src"
-  [ -f "$ml" ] || die "missing OCaml reference: $ml"
   [ -f "$bdir/$name.out" ] || die "missing golden: $name.out"
   golden=$(cat "$bdir/$name.out")
   repeat=$(bench_meta "$name" repeat 1)
@@ -807,20 +730,6 @@ run_bench() { # name
   csrc=$(bench_meta "$name" c "")
 
   note "== $name =="
-
-  # 手写 OCaml 对照（FFI 基准带 C 源）。ocamlopt 把 .cmi/.cmx/.o 写在源文件旁边，
-  # 所以先把 `.ml` 复制进工作目录再编译，产物不落到 fixture 目录。
-  local mldir=$WORK/$name-ml
-  mkdir -p "$mldir"
-  local mlbase
-  mlbase=$(basename "$ml")
-  cp "$ml" "$mldir/$mlbase"
-  local oprog=$mldir/prog
-  local -a mlargs=("$mlbase")
-  [ -n "$csrc" ] && mlargs+=("$bdir/$csrc")
-  if ! ( cd "$mldir" && "$OCAMLOPT_BIN" -o "$oprog" "${mlargs[@]}" ) >"$WORK/$name.ocamlopt.log" 2>&1; then
-    die "$name: ocamlopt failed for $ml"
-  fi
 
   # 手写 C 对照（可选）：sidecar 的 `n=` 作为 argv 传给 C 程序。C 侧用动态链接的
   # `-O2`（devShell 没有静态 libc）；比值只看同一窗口内的相对值，启动地板在长基准上
@@ -842,7 +751,7 @@ run_bench() { # name
     if ! "$CC_BIN" -O2 $cflags -o "$creal" "$csrc_ref" >"$WORK/$name.cc.log" 2>&1; then
       die "$name: cc failed for $csrc_ref (see $WORK/$name.cc.log)"
     fi
-    # 有 `n=` 才包 shim：C 对照从 argv 读 N，vuna / OCaml 侧用字面量。
+    # 有 `n=` 才包 shim：C 对照从 argv 读 N，vuna 侧用字面量。
     if [ -n "$cn" ]; then
       printf '#!/bin/sh\nexec "%s" "%s"\n' "$creal" "$cn" >"$cdir/run"
       chmod +x "$cdir/run"
@@ -863,7 +772,7 @@ run_bench() { # name
     active+=" $t"
     dir=$WORK/$name-$t
     if ! build_target "$name" "$t" "$dir"; then
-      # wasm 的构建失败记成跳过（后端拒绝该程序）；其余后端仍是硬失败。
+      # wasm 的构建失败记成跳过（后端拒绝该程序）；native 仍是硬失败。
       if [ "$t" = wasm ]; then SKIP["$name:$t"]=build; continue; fi
       die "$name ($t): build failed (see $WORK/$name.$t.*.log)"
     fi
@@ -874,14 +783,15 @@ run_bench() { # name
     artifact_measure "$name" "$t" "$dir"
   done
 
-  # 参照实现探测：校验 golden，并用它的实测耗时推导本轮运行超时（取更快的参照）。
-  local t_ref t_ocaml t_c
-  t_ocaml=$(probe_ref "$name (ocaml)" ocaml_ref "$oprog" "$golden")
-  t_ref=$t_ocaml
+  # 参照实现探测：校验 golden，并用它的实测耗时推导本轮运行超时。
+  local t_ref
   if [ -n "$cprog" ]; then
-    t_c=$(probe_ref "$name (c)" c_ref "$cprog" "$golden")
-    # 用较慢的参照推导超时：C 对照普遍比手写 OCaml 快，取最快参照会把正常后端判成超时。
-    [ "$t_c" -gt "$t_ref" ] && t_ref=$t_c
+    t_ref=$(probe_ref "$name (c)" c_ref "$cprog" "$golden")
+  else
+    local first_t=${active# }
+    first_t=${first_t%% *}
+    [ -n "$first_t" ] || die "$name: no runnable target"
+    t_ref=$(probe_ref "$name ($first_t)" "$first_t" "${PROGS[$first_t]}" "$golden")
   fi
   RUN_TIMEOUT_MS=$(compute_timeout "$name" "$t_ref")
   CASE_TIMEOUT[$name]=$RUN_TIMEOUT_MS
@@ -909,7 +819,6 @@ run_bench() { # name
 
   local i
   for ((i = 1; i < WARMUP; i++)); do
-    run_target ocaml_ref "$oprog" >/dev/null 2>&1 || true
     [ -n "$cprog" ] && { run_target c_ref "$cprog" >/dev/null 2>&1 || true; }
     for t in $active; do
       [ -n "${SKIP["$name:$t"]:-}" ] && continue
@@ -920,14 +829,11 @@ run_bench() { # name
   # 采样：每个样本由 timestat 一次给出墙钟 / CPU / 峰值 RSS。超时是硬失败（记 timeout），
   # 不是慢：它说明实现已经越过该层允许的倍数。奇数轮先跑被测后端：参照与被测在
   # 同一次测量里交错，避免宿主负载的单调漂移系统性偏向先跑的一方。
-  local i phase phases
+  local phase phases
   for ((i = 0; i < RUNS; i++)); do
     if [ $((i % 2)) -eq 0 ]; then phases="refs targets"; else phases="targets refs"; fi
     for phase in $phases; do
       if [ "$phase" = refs ]; then
-        rc=0
-        take_sample "$name" ocaml_ref "$oprog" 1 || rc=$?
-        [ "$rc" -eq 0 ] || die "$name (ocaml_ref): timed sample failed (exit $SAMPLE_RC)"
         if [ -n "$cprog" ]; then
           # shellcheck disable=SC2086  # n= 可能是多个 argv（如 "5000 10000"）
           take_sample "$name" c_ref "$creal" 1 $cn || die "$name (c_ref): timed sample failed (exit $SAMPLE_RC)"
@@ -947,9 +853,6 @@ run_bench() { # name
       done
     done
   done
-  MED["$name:ocaml_ref"]=$(median_of ${WALLVALS["$name:ocaml_ref"]})
-  CPU["$name:ocaml_ref"]=$(median_of ${CPUVALS["$name:ocaml_ref"]})
-  [ -n "${RSS["$name:ocaml_ref"]:-}" ] || RSS["$name:ocaml_ref"]=0
   if [ -n "$cprog" ]; then
     MED["$name:c_ref"]=$(median_of ${WALLVALS["$name:c_ref"]})
     CPU["$name:c_ref"]=$(median_of ${CPUVALS["$name:c_ref"]})
@@ -984,8 +887,6 @@ run_bench() { # name
     fi
   fi
 
-  local base_rss=${RSS["$name:ocaml_ref"]:-0}
-  local base_cpu=${CPU["$name:ocaml_ref"]:-0}
   local c_ref_rss=${RSS["$name:c_ref"]:-0}
   local c_ref_cpu=${CPU["$name:c_ref"]:-0}
   for t in $TARGETS; do
@@ -997,9 +898,6 @@ run_bench() { # name
       c=${CPU_NET["$name:$t"]}
       r=${RSS_NET["$name:$t"]}
     fi
-    RATIO["$name:$t"]=$(ratio_of "$w" "${MED["$name:ocaml_ref"]}")
-    CPU_RATIO["$name:$t"]=$(ratio_of "$c" "$base_cpu")
-    RSS_RATIO["$name:$t"]=$(ratio_of "$r" "$base_rss")
     if [ -n "${MED["$name:c_ref"]:-}" ]; then
       C_RATIO["$name:$t"]=$(ratio_of "$w" "${MED["$name:c_ref"]}")
       CPU_C_RATIO["$name:$t"]=$(ratio_of "$c" "$c_ref_cpu")
@@ -1008,9 +906,10 @@ run_bench() { # name
   done
   ORDER+=("$name")
 
-  note "  ocaml_ref ${MED["$name:ocaml_ref"]} ms / ${CPU["$name:ocaml_ref"]} cpu / ${RSS["$name:ocaml_ref"]:-0} KB"
   if [ -n "$cprog" ]; then
     note "  c_ref     ${MED["$name:c_ref"]} ms / ${CPU["$name:c_ref"]} cpu / ${RSS["$name:c_ref"]:-0} KB"
+  else
+    note "  no C reference"
   fi
   for t in $TARGETS; do
     if [ -n "${SKIP["$name:$t"]:-}" ]; then
@@ -1020,9 +919,9 @@ run_bench() { # name
     local csuffix=""
     [ -n "${C_RATIO["$name:$t"]:-}" ] && csuffix="  vs_c ${C_RATIO["$name:$t"]}x/${CPU_C_RATIO["$name:$t"]}x/${RSS_C_RATIO["$name:$t"]}x"
     if [ "$t" = wasm ]; then
-      note "  $t ${MED["$name:$t"]} ms / ${CPU["$name:$t"]} cpu / ${RSS["$name:$t"]:-0} KB (net ${NET["$name:$t"]} / ${CPU_NET["$name:$t"]} cpu / ${RSS_NET["$name:$t"]} KB)  ratio ${RATIO["$name:$t"]}x/${CPU_RATIO["$name:$t"]}x/${RSS_RATIO["$name:$t"]}x$csuffix"
+      note "  $t ${MED["$name:$t"]} ms / ${CPU["$name:$t"]} cpu / ${RSS["$name:$t"]:-0} KB (net ${NET["$name:$t"]} / ${CPU_NET["$name:$t"]} cpu / ${RSS_NET["$name:$t"]} KB)$csuffix"
     else
-      note "  $t ${MED["$name:$t"]} ms / ${CPU["$name:$t"]} cpu / ${RSS["$name:$t"]:-0} KB  ratio ${RATIO["$name:$t"]}x/${CPU_RATIO["$name:$t"]}x/${RSS_RATIO["$name:$t"]}x$csuffix"
+      note "  $t ${MED["$name:$t"]} ms / ${CPU["$name:$t"]} cpu / ${RSS["$name:$t"]:-0} KB$csuffix"
     fi
   done
   if [ -n "${DEFAULT_STACK["$name:native"]:-}" ]; then
@@ -1059,13 +958,6 @@ if [ "$NODE_VERSION" != n/a ]; then measure_node_floor; fi
 for name in $BENCHES; do
   selected "$name" && run_bench "$name"
 done
-# 启动地板读数（t0/startup，可能没被选中）：只进 JSON meta，不参与门禁。
-STARTUP_FLOOR_CPU_VUNA=""
-STARTUP_FLOOR_CPU_REF=""
-if [ -n "${CPU["startup:vuna_ocaml"]:-}" ] && [ -n "${CPU["startup:ocaml_ref"]:-}" ]; then
-  STARTUP_FLOOR_CPU_VUNA=${CPU["startup:vuna_ocaml"]}
-  STARTUP_FLOOR_CPU_REF=${CPU["startup:ocaml_ref"]}
-fi
 [ ${#ORDER[@]} -gt 0 ] || die "no benchmark selected (--only $ONLY)"
 
 # 写一个后端的测量块；$1=name $2=target，$3=缩进。
@@ -1116,7 +1008,7 @@ emit_backend() {
       "${BUILD_POST_MS["$name:$target"]:-0}" "${BUILD_POST_CPU_MS["$name:$target"]:-null}"
   fi
   case "$target" in
-    vuna_ocaml|native|wasm)
+    native|wasm)
       local gkey="$name:$target"
       printf ', "gc": { "alloc_bytes": %s, "alloc_bytes_per_op": %s, "collections_minor": %s, "collections_full": %s, "gc_time_us": %s, "gc_time_us_per_op": %s, "live_bytes": %s, "top_heap_bytes": %s, "mapped_bytes": %s, "memory_bytes": %s, "startup": { "alloc_bytes": %s }, "steady": { "alloc_bytes": %s, "alloc_bytes_per_op": %s, "collections_minor": %s, "collections_full": %s, "gc_time_us": %s, "gc_time_us_per_op": %s } }' \
         "$(json_or_null "${GCU_ALLOC[$gkey]:-}")" \
@@ -1155,27 +1047,19 @@ emit_backend() {
 emit_json() {
   local first=1 name t first_t
   printf '{\n'
-  printf '  "schema": 7,\n'
+  printf '  "schema": 8,\n'
   printf '  "meta": {\n'
   printf '    "timestamp": "%s",\n' "$(json_escape "$TIMESTAMP")"
   printf '    "git_head": "%s",\n' "$(json_escape "$GIT_HEAD")"
   printf '    "git_dirty": %s,\n' "$GIT_DIRTY"
   printf '    "compiler": "%s",\n' "$(json_escape "$VUNA_VERSION")"
   printf '    "compiler_sha256": "%s",\n' "$(json_escape "$VUNA_SHA256")"
-  printf '    "ocamlopt": "%s",\n' "$(json_escape "$OCAMLOPT_VERSION")"
   printf '    "arch": "%s",\n' "$(json_escape "$ARCH")"
   printf '    "nproc": %s,\n' "$(case $NPROC in *[!0-9]*|'') printf 'null' ;; *) printf '%s' "$NPROC" ;; esac)"
   printf '    "loadavg": "%s",\n' "$(json_escape "$LOADAVG")"
   printf '    "runs": %s,\n' "$RUNS"
   printf '    "warmup": %s,\n' "$WARMUP"
   printf '    "target": "%s",\n' "$TARGET"
-  printf '    "gate_ratio": %s,\n' "$(case $GATE_RATIO in ''|*[!0-9.]*) printf 'null' ;; *) printf '%s' "$GATE_RATIO" ;; esac)"
-  printf '    "gate_slack": %s,\n' "$(case $GATE_SLACK in ''|*[!0-9.]*) printf 'null' ;; *) printf '%s' "$GATE_SLACK" ;; esac)"
-  printf '    "gate_metric": "cpu",\n'
-  printf '    "gate_direct_ratio": %s,\n' "$(case $GATE_DIRECT_RATIO in ''|*[!0-9.]*) printf 'null' ;; *) printf '%s' "$GATE_DIRECT_RATIO" ;; esac)"
-  printf '    "startup_floor_cpu_ms": { "vuna_ocaml": %s, "ocaml_ref": %s },\n' \
-    "$(case ${STARTUP_FLOOR_CPU_VUNA:-} in ''|*[!0-9.]*) printf 'null' ;; *) printf '%s' "$STARTUP_FLOOR_CPU_VUNA" ;; esac)" \
-    "$(case ${STARTUP_FLOOR_CPU_REF:-} in ''|*[!0-9.]*) printf 'null' ;; *) printf '%s' "$STARTUP_FLOOR_CPU_REF" ;; esac)"
   printf '    "store_mode": "%s",\n' "$STORE_MODE"
   printf '    "stack_policy": "%s",\n' "$(json_escape "$STACK_POLICY")"
   printf '    "wasm_host_runner": "%s",\n' "$(json_escape "$WASM_RUNNER")"
@@ -1194,10 +1078,7 @@ emit_json() {
     first=0
     printf '    "%s": {\n' "$name"
     printf '      "tier": "%s",\n' "${BENCH_TIER[$name]}"
-    printf '      "ref_kind": "%s",\n' "${BENCH_REF[$name]:-same}"
     printf '      "timeout_ms": %s,\n' "${CASE_TIMEOUT[$name]:-0}"
-    emit_backend "$name" ocaml_ref '      '
-    printf ',\n'
     if [ -n "${MED["$name:c_ref"]:-}" ]; then
       emit_backend "$name" c_ref '      '
       printf ',\n'
@@ -1215,29 +1096,19 @@ emit_json() {
         printf '"%s": { "run_ok": false }' "$t"
         continue
       fi
-      printf '"%s": { "vs_handwritten": %s, "cpu_vs_handwritten": %s, "rss_vs_handwritten": %s' \
-        "$t" "${RATIO["$name:$t"]}" "${CPU_RATIO["$name:$t"]}" "${RSS_RATIO["$name:$t"]}"
-      if [ "$t" = wasm ] && [ -n "${NET["$name:$t"]:-}" ]; then
-        printf ', "net_median_ms": %s, "net_cpu_ms": %s, "net_rss_kb": %s' \
-          "${NET["$name:$t"]}" "${CPU_NET["$name:$t"]:-0}" "${RSS_NET["$name:$t"]:-0}"
-      fi
       if [ -n "${C_RATIO["$name:$t"]:-}" ]; then
-        printf ', "vs_c": %s, "cpu_vs_c": %s, "rss_vs_c": %s' \
-          "${C_RATIO["$name:$t"]}" "${CPU_C_RATIO["$name:$t"]}" "${RSS_C_RATIO["$name:$t"]}"
+        printf '"%s": { "vs_c": %s, "cpu_vs_c": %s, "rss_vs_c": %s' \
+          "$t" "${C_RATIO["$name:$t"]}" "${CPU_C_RATIO["$name:$t"]}" "${RSS_C_RATIO["$name:$t"]}"
+        if [ "$t" = wasm ] && [ -n "${NET["$name:$t"]:-}" ]; then
+          printf ', "net_median_ms": %s, "net_cpu_ms": %s, "net_rss_kb": %s' \
+            "${NET["$name:$t"]}" "${CPU_NET["$name:$t"]:-0}" "${RSS_NET["$name:$t"]:-0}"
+        fi
+        printf ' }'
+      else
+        printf '"%s": {}' "$t"
       fi
-      if [ "$t" != vuna_ocaml ] && [ -n "${MED["$name:vuna_ocaml"]:-}" ]; then
-        printf ', "vs_ocaml_backend": %s, "cpu_vs_ocaml_backend": %s, "rss_vs_ocaml_backend": %s' \
-          "$(ratio_of "${MED["$name:$t"]}" "${MED["$name:vuna_ocaml"]}")" \
-          "$(ratio_of "${CPU["$name:$t"]}" "${CPU["$name:vuna_ocaml"]}")" \
-          "$(ratio_of "${RSS["$name:$t"]:-0}" "${RSS["$name:vuna_ocaml"]:-0}")"
-      fi
-      printf ' }'
     done
-    printf ' }'
-    if [ -n "${MED["$name:c_ref"]:-}" ]; then
-      printf ', "ocaml_vs_c": %s' "$(ratio_of "${MED["$name:ocaml_ref"]}" "${MED["$name:c_ref"]}")"
-    fi
-    printf '\n'
+    printf ' }\n'
     printf '    }'
   done
   printf '\n  }\n}\n'
@@ -1255,61 +1126,49 @@ ns_per_op() { # name target
 
 print_table() {
   note ""
-  note "-- 时间口径（wall = 墙钟中位数；cpu = rusage user+sys 中位数；ratio 对手写 OCaml）"
-  printf '  %-15s %-5s %-10s %9s %9s %7s %7s %8s %7s %7s\n' \
-    benchmark tier backend wall_ms cpu_ms w_ratio c_ratio ns/op vs_c_w vs_c_c
-  local name t tier vs_c vs_c_cpu
+  note "-- 时间口径（wall = 墙钟中位数；cpu = rusage user+sys 中位数；vs_c = 对手写 C）"
+  printf '  %-15s %-5s %-10s %9s %9s %8s %8s %8s\n' \
+    benchmark tier backend wall_ms cpu_ms ns/op vs_c_w vs_c_c vs_c_r
+  local name t tier vs_c vs_c_cpu vs_c_rss
   for name in "${ORDER[@]}"; do
     tier=${BENCH_TIER[$name]}
-    printf '  %-15s %-5s %-10s %9s %9s %7s %7s %8s %7s %7s\n' "$name" "$tier" ocaml_ref \
-      "${MED["$name:ocaml_ref"]}" "${CPU["$name:ocaml_ref"]}" "1.00x" "1.00x" \
-      "$(ns_per_op "$name" ocaml_ref)" "-" "-"
     if [ -n "${MED["$name:c_ref"]:-}" ]; then
-      printf '  %-15s %-5s %-10s %9s %9s %7s %7s %8s %7s %7s\n' "$name" "$tier" c_ref \
-        "${MED["$name:c_ref"]}" "${CPU["$name:c_ref"]}" \
-        "$(ratio_of "${MED["$name:c_ref"]}" "${MED["$name:ocaml_ref"]}")x" \
-        "$(ratio_of "${CPU["$name:c_ref"]}" "${CPU["$name:ocaml_ref"]}")x" \
-        "$(ns_per_op "$name" c_ref)" "1.00x" "1.00x"
+      printf '  %-15s %-5s %-10s %9s %9s %8s %8s %8s\n' "$name" "$tier" c_ref \
+        "${MED["$name:c_ref"]}" "${CPU["$name:c_ref"]}" "$(ns_per_op "$name" c_ref)" "-" "-" "-"
     fi
     for t in $TARGETS; do
       if [ -n "${SKIP["$name:$t"]:-}" ]; then
-        printf '  %-15s %-5s %-10s %9s %9s %7s %7s %8s %7s %7s\n' "$name" "$tier" "$t" "-" "-" "skipped" "-" "-" "-" "-"
+        printf '  %-15s %-5s %-10s %9s %9s %8s %8s %8s\n' "$name" "$tier" "$t" "-" "-" "skipped" "-" "-" "-"
         continue
       fi
       vs_c=${C_RATIO["$name:$t"]:-}
       vs_c_cpu=${CPU_C_RATIO["$name:$t"]:-}
-      printf '  %-15s %-5s %-10s %9s %9s %7s %7s %8s %7s %7s\n' "$name" "$tier" "$t" \
-        "${MED["$name:$t"]}" "${CPU["$name:$t"]}" "${RATIO["$name:$t"]}x" "${CPU_RATIO["$name:$t"]}x" \
-        "$(ns_per_op "$name" "$t")" "${vs_c:+${vs_c}x}" "${vs_c_cpu:+${vs_c_cpu}x}"
+      vs_c_rss=${RSS_C_RATIO["$name:$t"]:-}
+      printf '  %-15s %-5s %-10s %9s %9s %8s %8s %8s\n' "$name" "$tier" "$t" \
+        "${MED["$name:$t"]}" "${CPU["$name:$t"]}" "$(ns_per_op "$name" "$t")" \
+        "${vs_c:+${vs_c}x}" "${vs_c_cpu:+${vs_c_cpu}x}" "${vs_c_rss:+${vs_c_rss}x}"
     done
   done
 
   note ""
-  note "-- 内存口径（rss = 样本峰值；wasm 另给 net = 减空 node 地板；ratio 对手写 OCaml）"
-  printf '  %-16s %-6s %-10s %12s %12s %11s %10s\n' benchmark tier backend rss_kb net_rss_kb rss_ratio vs_c_rss
-  local rss_r vs_c_rss
+  note "-- 内存口径（rss = 样本峰值；wasm 另给 net = 减空 node 地板；vs_c = 对手写 C）"
+  printf '  %-16s %-6s %-10s %12s %12s %10s\n' benchmark tier backend rss_kb net_rss_kb vs_c_rss
+  local rss_net
   for name in "${ORDER[@]}"; do
     tier=${BENCH_TIER[$name]}
-    printf '  %-16s %-6s %-10s %12s %12s %11s %10s\n' "$name" "$tier" ocaml_ref \
-      "${RSS["$name:ocaml_ref"]:-0}" "-" "1.00x" "-"
     if [ -n "${MED["$name:c_ref"]:-}" ]; then
-      printf '  %-16s %-6s %-10s %12s %12s %11s %10s\n' "$name" "$tier" c_ref \
-        "${RSS["$name:c_ref"]:-0}" "-" \
-        "$(ratio_of "${RSS["$name:c_ref"]:-0}" "${RSS["$name:ocaml_ref"]:-0}")x" "1.00x"
+      printf '  %-16s %-6s %-10s %12s %12s %10s\n' "$name" "$tier" c_ref \
+        "${RSS["$name:c_ref"]:-0}" "-" "-"
     fi
     for t in $TARGETS; do
       if [ -n "${SKIP["$name:$t"]:-}" ]; then
-        printf '  %-16s %-6s %-10s %12s %12s %11s %10s\n' "$name" "$tier" "$t" "-" "-" "skipped" "-"
+        printf '  %-16s %-6s %-10s %12s %12s %10s\n' "$name" "$tier" "$t" "-" "-" "skipped"
         continue
       fi
-      rss_r=${RSS_RATIO["$name:$t"]:-0}
-      vs_c_rss=${RSS_C_RATIO["$name:$t"]:-}
-      local rss_net_disp=-
-      if [ "$t" = wasm ] && [ -n "${RSS_NET["$name:$t"]:-}" ]; then
-        rss_net_disp=${RSS_NET["$name:$t"]}
-      fi
-      printf '  %-16s %-6s %-10s %12s %12s %11s %10s\n' "$name" "$tier" "$t" \
-        "${RSS["$name:$t"]:-0}" "$rss_net_disp" "${rss_r}x" "${vs_c_rss:+${vs_c_rss}x}"
+      rss_net=-
+      [ "$t" = wasm ] && [ -n "${RSS_NET["$name:$t"]:-}" ] && rss_net=${RSS_NET["$name:$t"]}
+      printf '  %-16s %-6s %-10s %12s %12s %10s\n' "$name" "$tier" "$t" \
+        "${RSS["$name:$t"]:-0}" "$rss_net" "$(disp "${RSS_C_RATIO["$name:$t"]:-}")"
     done
   done
 
@@ -1347,40 +1206,28 @@ geomean_of() { # 每行一个数
 
 print_tier_table() {
   note ""
-  note "-- 分层汇总：几何平均，格式为「vs 手写 C / vs 手写 OCaml」；wasm 用 net 口径，无 C 对照显示 -"
+  note "-- 分层汇总：几何平均 vs 手写 C；wasm 用 net 口径，无 C 对照显示 -"
   printf '  %-6s %-10s %12s %12s %12s %6s\n' tier backend wall cpu rss cases
-  local tiers tier t name n vals_wc vals_wo vals_cc vals_co vals_rc vals_ro
+  local tiers tier t name n vals_w vals_c vals_r
   tiers=$(for name in "${ORDER[@]}"; do printf '%s\n' "${BENCH_TIER[$name]}"; done | sort -u)
   for tier in $tiers; do
     for t in $TARGETS; do
-      n=0; vals_wc=""; vals_wo=""; vals_cc=""; vals_co=""; vals_rc=""; vals_ro=""
+      n=0; vals_w=""; vals_c=""; vals_r=""
       for name in "${ORDER[@]}"; do
         [ "${BENCH_TIER[$name]}" = "$tier" ] || continue
         [ -n "${SKIP["$name:$t"]:-}" ] && continue
         n=$((n + 1))
-        vals_wo+="${RATIO["$name:$t"]}"$'\n'
-        vals_co+="${CPU_RATIO["$name:$t"]}"$'\n'
-        vals_ro+="${RSS_RATIO["$name:$t"]}"$'\n'
-        if [ -n "${C_RATIO["$name:$t"]:-}" ]; then
-          vals_wc+="${C_RATIO["$name:$t"]}"$'\n'
-          vals_cc+="${CPU_C_RATIO["$name:$t"]}"$'\n'
-          vals_rc+="${RSS_C_RATIO["$name:$t"]}"$'\n'
-        fi
+        [ -n "${C_RATIO["$name:$t"]:-}" ] || continue
+        vals_w+="${C_RATIO["$name:$t"]}"$'\n'
+        vals_c+="${CPU_C_RATIO["$name:$t"]}"$'\n'
+        vals_r+="${RSS_C_RATIO["$name:$t"]}"$'\n'
       done
       [ "$n" -gt 0 ] || continue
       printf '  %-6s %-10s %12s %12s %12s %6s\n' "$tier" "$t" \
-        "$(tier_cell "$vals_wc" "$vals_wo")" "$(tier_cell "$vals_cc" "$vals_co")" \
-        "$(tier_cell "$vals_rc" "$vals_ro")" "$n"
+        "$(geomean_of < <(printf '%s' "$vals_w"))" "$(geomean_of < <(printf '%s' "$vals_c"))" \
+        "$(geomean_of < <(printf '%s' "$vals_r"))" "$n"
     done
   done
-}
-
-# 一个格子：vs C 的几何平均（无 C 对照为 -）/ vs 手写 OCaml 的几何平均。
-tier_cell() { # vals_c vals_ocaml
-  local gc go
-  gc=$(printf '%s' "$1" | geomean_of)
-  go=$(printf '%s' "$2" | geomean_of)
-  if [ "$gc" = "-" ]; then printf -- '-/%s' "$go"; else printf '%s/%s' "$gc" "$go"; fi
 }
 
 # 产物表：中间文本文件数与最大文件、最终二进制大小、codegen/工具链耗时。
@@ -1405,9 +1252,9 @@ print_artifact_table() {
 baseline_ratio() { # name target kind
   local name=$1 target=$2 kind=$3 field v
   case $kind in
-    wall) field=vs_handwritten ;;
-    cpu) field=cpu_vs_handwritten ;;
-    rss) field=rss_vs_handwritten ;;
+    wall) field=vs_c ;;
+    cpu) field=cpu_vs_c ;;
+    rss) field=rss_vs_c ;;
     *) return 0 ;;
   esac
   v=$(jq -r --arg n "$name" --arg t "$target" --arg f "$field" \
@@ -1467,33 +1314,32 @@ compare_baseline() {
         printf '  %-16s %-11s %-8s %10s %10s %10s  %s\n' "$name" "$t" wall "-" "-" "-" "skipped(${SKIP["$name:$t"]})"
         continue
       fi
-      # 三个指标各一行（wasm 的比值本身已是减地板的 net 口径）。
-      local metric cur label basev
-      for metric in wall cpu rss; do
-        case $metric in
-          wall) cur=${RATIO["$name:$t"]} ;;
-          cpu) cur=${CPU_RATIO["$name:$t"]} ;;
-          rss) cur=${RSS_RATIO["$name:$t"]} ;;
-        esac
-        label=$metric
-        basev=$(baseline_ratio "$name" "$t" "$label")
-        if [ -z "$basev" ]; then
-          printf '  %-16s %-11s %-8s %10s %10s %10s  %s\n' "$name" "$t" "$label" "${cur}x" "-" "-" "new"
-          news=$((news + 1))
-          continue
-        fi
-        read -r delta verdict <<<"$(judge_delta "$cur" "$basev" "$THRESHOLD" "$FAIL_THRESHOLD")"
-        # 同机器有绝对值基线时，ratio 只作参考：归一化会把整体抬升摊掉，也会把手写
-        # OCaml 分母的量化噪声放大；回归判定交给下面的 abs 行。
-        if [ "$same_machine" = 1 ] && [ -n "$(baseline_abs "$name" "$t" "$metric")" ]; then
-          verdict=info
-        fi
-        case $verdict in WARN) warns=$((warns + 1)) ;; FAIL) fails=$((fails + 1)) ;; new) news=$((news + 1)) ;; ok) ok=$((ok + 1)) ;; esac
-        printf '  %-16s %-11s %-8s %10s %10s %10s  %s\n' "$name" "$t" "$label" "${cur}x" "${basev}x" "${delta}%" "$verdict"
-      done
+      # 有 C 对照的用例先比三个 ratio（wasm 的比值本身已是减地板的 net 口径）。
+      local metric cur label basev curabs unit
+      if [ -n "${C_RATIO["$name:$t"]:-}" ]; then
+        for metric in wall cpu rss; do
+          case $metric in
+            wall) cur=${C_RATIO["$name:$t"]} ;;
+            cpu) cur=${CPU_C_RATIO["$name:$t"]} ;;
+            rss) cur=${RSS_C_RATIO["$name:$t"]} ;;
+          esac
+          label=$metric
+          basev=$(baseline_ratio "$name" "$t" "$label")
+          if [ -z "$basev" ]; then
+            printf '  %-16s %-11s %-8s %10s %10s %10s  %s\n' "$name" "$t" "$label" "${cur}x" "-" "-" "new"
+            news=$((news + 1))
+            continue
+          fi
+          read -r delta verdict <<<"$(judge_delta "$cur" "$basev" "$THRESHOLD" "$FAIL_THRESHOLD")"
+          if [ "$same_machine" = 1 ] && [ -n "$(baseline_abs "$name" "$t" "$metric")" ]; then
+            verdict=info
+          fi
+          case $verdict in WARN) warns=$((warns + 1)) ;; FAIL) fails=$((fails + 1)) ;; new) news=$((news + 1)) ;; ok) ok=$((ok + 1)) ;; esac
+          printf '  %-16s %-11s %-8s %10s %10s %10s  %s\n' "$name" "$t" "$label" "${cur}x" "${basev}x" "${delta}%" "$verdict"
+        done
+      fi
       # 同机器时再比三个指标的绝对值（ratio 会归一化掉整体变慢）。
       if [ "$same_machine" = 1 ]; then
-        local unit
         for metric in wall cpu rss; do
           case $metric in
             cpu) curabs=${CPU["$name:$t"]}
@@ -1574,70 +1420,9 @@ compare_baseline() {
   return 0
 }
 
-# 绝对门禁：逐 case 用 CPU 中位数比值对手写 OCaml。与基线无关——阈值是目标而不是
-# 回归线，所以只看当前值。
-#
-# `.bench` 的 `ref=` 把用例分成三类：
-#   - `same`（默认）：对照与 vuna 走同一机制（effect 用例用 Effect.Deep、线程用 Domain、
-#     纯代码用普通函数）。**受 --gate-ratio 门禁**。
-#   - `direct`：对照完全不使用该机制（例如 effect 用例的 `.ml` 用 try/Fun.protect/普通
-#     闭包）。比值测的是「抽象开销」，默认只记录；`--gate-direct-ratio` 可给它设硬上限。
-#   - `floor`：启动地板（`t0/startup`）。它的 CPU 是进程 + 运行时初始化，不是机制开销，
-#     只记录并作为 JSON 的 `startup_floor_cpu_ms` 读数。
-check_gate() {
-  case " $TARGETS " in
-    *" vuna_ocaml "*) ;;
-    *) note ""; note "-- 1.2x 门禁跳过：需要 --target ocaml / both / all"; return 0 ;;
-  esac
-  note ""
-  note "-- 绝对门禁（CPU 中位数，含进程启动；阈值 ${GATE_RATIO}x，near 宽度 ${GATE_SLACK}）"
-  printf '  %-18s %-5s %-7s %9s  %s\n' benchmark tier ref cpu_ratio result
-  local name cur kind verdict limit
-  local passes=0 nears=0 fails=0 recorded=0
-  for name in "${ORDER[@]}"; do
-    if [ -n "${SKIP["$name:vuna_ocaml"]:-}" ]; then
-      printf '  %-18s %-5s %9s  %s\n' "$name" "${BENCH_TIER[$name]}" "-" \
-        "skipped(${SKIP["$name:vuna_ocaml"]})"
-      continue
-    fi
-    cur=${CPU_RATIO["$name:vuna_ocaml"]:-}
-    [ -n "$cur" ] || continue
-    kind=${BENCH_REF[$name]:-same}
-    if [ "$kind" = floor ] || { [ "$kind" = direct ] && [ -z "$GATE_DIRECT_RATIO" ]; }; then
-      printf '  %-18s %-5s %-7s %9s  %s\n' "$name" "${BENCH_TIER[$name]}" "$kind" "$cur" "record"
-      recorded=$((recorded + 1))
-      continue
-    fi
-    limit=$GATE_RATIO
-    [ "$kind" = direct ] && limit=$GATE_DIRECT_RATIO
-    verdict=$(awk -v c="$cur" -v g="$limit" -v s="$GATE_SLACK" 'BEGIN {
-      if (c + 0 > g + 0) print "FAIL";
-      else if (c + 0 > g + 0 - s + 0) print "near";
-      else print "ok";
-    }')
-    case $verdict in
-      FAIL) fails=$((fails + 1)) ;;
-      near) nears=$((nears + 1)) ;;
-      *) passes=$((passes + 1)) ;;
-    esac
-    printf '  %-18s %-5s %-7s %9s  %s\n' "$name" "${BENCH_TIER[$name]}" "$kind" "$cur" "$verdict"
-  done
-  note "summary: ok=$passes near=$nears fail=$fails recorded=$recorded"
-  if [ "$recorded" -gt 0 ]; then
-    note "  recorded = ref=direct / ref=floor：比值只记录，不参与 ${GATE_RATIO}x 判定"
-  fi
-  if [ "$fails" -gt 0 ]; then
-    note "PERF-GATE-FAIL（$fails 项超过 ${GATE_RATIO}x$([ -n "$GATE_DIRECT_RATIO" ] && printf ' / direct %sx' "$GATE_DIRECT_RATIO")）"
-    return 1
-  fi
-  note "PERF-GATE-OK"
-  return 0
-}
-
 if [ "$JSON_OUT" = "-" ]; then
   emit_json
   rc=0
-  if [ -n "$GATE_RATIO" ]; then check_gate >&2 || rc=1; fi
   if [ -n "$BASELINE" ]; then compare_baseline >&2 || rc=$?; fi
   exit $rc
 else
@@ -1652,7 +1437,6 @@ else
     note "json: $JSON_OUT"
   fi
   rc=0
-  if [ -n "$GATE_RATIO" ]; then check_gate || rc=1; fi
   if [ -n "$BASELINE" ]; then compare_baseline || rc=$?; fi
   exit $rc
 fi

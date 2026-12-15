@@ -9,26 +9,26 @@ tier 取它的父目录名。
 bench/programs/
   vuna.toml            # 全部用例共用的独立包上下文（只依赖 vuna-base）
   t0/ ... t12/         # 每层一个目录；层内每个用例一个 <name>/ 子目录
-  t0/startup/          # <name>.vuna / .ml / .out / .bench（可选 .c）
+  t0/startup/          # <name>.vuna / .out / .bench + 手写 C 对照 <name>.c
 ```
 
 ## 层级
 
-| tier | 机制 | 参照 | 用例 |
+| tier | 机制 | C 对照 | 用例 |
 | --- | --- | --- | --- |
-| t0 | 地板与入口 | 手写 OCaml / 裸 syscall C | `startup` |
-| t1 | 标量算术与循环 | 手写 OCaml / C | `arith` `nat_bits` `float_math` `scalar_xor` `scalar_muladd` `scalar_divconst` `scalar_idiv` `scalar_divsigned` `scalar_cmp` `scalar_bit` `scalar_ilp` |
-| t2 | 控制流与尾调用 | 手写 OCaml / C | `micro_tco` `tco_mutual` `tco_wide` `tco_args` `tco_unrotated` `tco_arity6` `tco_narrow_wide` `tco_nat` `state_machine` |
-| t3 | 调用约定与闭包 | 手写 OCaml / C | `closures` `micro_apply` `micro_apply_dyn` `micro_capture` `micro_partial` `micro_overapply` `micro_args8` `micro_closure8` `micro_record_dispatch` `closure_pipeline` |
-| t4 | 数据表示（record / variant / array / Vec） | 手写 OCaml / C | `records` `array` `micro_alias_record` `micro_boxed_record` `variants_payload` `micro_variant_wide` `micro_vec` |
-| t5 | 分配与 GC（年轻代 / 晋升 / 大对象 / 存活集） | 手写 OCaml / C | `gc_low_live` `gc_pressure` `gc_retain` `gc_array_churn` `gc_promote` `gc_large_obj` `gc_large_live` |
-| t6 | 容器与算法 | 手写 OCaml / C | `list_recursion` `list_hof` `hashmap` `hashmap_remove` `hashmap_collide` `hashset` `treemap` `treeset` `queue` `priority_queue` `stream` `sorting` `sort_lib` `graph_bfs` |
-| t7 | 文本（扫描 / 切分 / 解析 / 编码 / 插值） | 手写 OCaml / C | `micro_concat` `string_ops` `text_scan` `text_split` `text_parse` `text_base64` `micro_interp` |
-| t8 | 效应机器 | 手写 OCaml / C | `eff_tick` `eff_deep` `eff_deepseq` `eff_bracket` `eff_nested` `eff_host` `eff_abort` `eff_install` `eff_entry_host` `eff_linear` `eff_exn` `eff_payload` |
-| t9 | 类型类与多态 | 手写 OCaml / 单态对照 | `traits` `trait_derive` `trait_via_field` `trait_hkt` `trait_num` `trait_hasfield` |
-| t10 | 可变状态与原地容器 | 手写 OCaml / C | `micro_mut_ref` `mut_array` `mut_barrier` `mut_dyn` `mut_buffer` `mut_vec` |
-| t11 | 并发（线程 / 同步原语 / 并行组合子） | 手写 OCaml `Domain` / C `pthread` | `thread_spawn_join` `thread_mutex_counter` `thread_atomic_counter` `thread_parallel_sum` `thread_par_map` `thread_condvar` `thread_cas` `thread_trylock` `thread_par_fold` `thread_par_map_eff` `thread_nested` |
-| t12 | 宿主边界（IO） | 手写 OCaml / C syscall | `host_clock` `host_env` `fs_roundtrip` `fs_cursor` |
+| t0 | 地板与入口 | 裸 syscall | `startup` |
+| t1 | 标量算术与循环 | `-O2` C | `arith` `nat_bits` `float_math` `scalar_xor` `scalar_muladd` `scalar_divconst` `scalar_idiv` `scalar_divsigned` `scalar_cmp` `scalar_bit` `scalar_ilp` |
+| t2 | 控制流与尾调用 | `-O2` C | `micro_tco` `tco_mutual` `tco_wide` `tco_args` `tco_unrotated` `tco_arity6` `tco_narrow_wide` `tco_nat` `state_machine` |
+| t3 | 调用约定与闭包 | `-O2` C | `closures` `micro_apply` `micro_apply_dyn` `micro_capture` `micro_partial` `micro_overapply` `micro_args8` `micro_closure8` `micro_record_dispatch` `closure_pipeline` |
+| t4 | 数据表示（record / variant / array / Vec） | `-O2` C | `records` `array` `micro_alias_record` `micro_boxed_record` `variants_payload` `micro_variant_wide` `micro_vec` |
+| t5 | 分配与 GC（年轻代 / 晋升 / 大对象 / 存活集） | `-O2` C（`gc_large_live` 无对照） | `gc_low_live` `gc_pressure` `gc_retain` `gc_array_churn` `gc_promote` `gc_large_obj` `gc_large_live` |
+| t6 | 容器与算法 | `-O2` C | `list_recursion` `list_hof` `hashmap` `hashmap_remove` `hashmap_collide` `hashset` `treemap` `treeset` `queue` `priority_queue` `stream` `sorting` `sort_lib` `graph_bfs` |
+| t7 | 文本（扫描 / 切分 / 解析 / 编码 / 插值） | `-O2` C | `micro_concat` `string_ops` `text_scan` `text_split` `text_parse` `text_base64` `micro_interp` |
+| t8 | 效应机器 | `-O2` C | `eff_tick` `eff_deep` `eff_deepseq` `eff_bracket` `eff_nested` `eff_host` `eff_abort` `eff_install` `eff_entry_host` `eff_linear` `eff_exn` `eff_payload` |
+| t9 | 类型类与多态 | `-O2` C / 单态对照 | `traits` `trait_derive` `trait_via_field` `trait_hkt` `trait_num` `trait_hasfield` |
+| t10 | 可变状态与原地容器 | `-O2` C | `micro_mut_ref` `mut_array` `mut_barrier` `mut_dyn` `mut_buffer` `mut_vec` |
+| t11 | 并发（线程 / 同步原语 / 并行组合子） | C `pthread` | `thread_spawn_join` `thread_mutex_counter` `thread_atomic_counter` `thread_parallel_sum` `thread_par_map` `thread_condvar` `thread_cas` `thread_trylock` `thread_par_fold` `thread_par_map_eff` `thread_nested` |
+| t12 | 宿主边界（IO） | C syscall | `host_clock` `host_env` `fs_roundtrip` `fs_cursor` |
 
 ## 机制覆盖矩阵
 
@@ -89,21 +89,21 @@ bench/programs/
 
 ## 目标矩阵
 
-默认 `targets=ocaml,native,wasm`；用例必须显式声明例外，不能依赖“wasm 跑挂了再静默
+默认 `targets=native,wasm`；用例必须显式声明例外，不能依赖“wasm 跑挂了再静默
 `run_ok=false`”。
 
 | tier | all 目标 | 例外（显式 `targets=`） |
 | --- | --- | --- |
-| t3 | 除 `closures` | `closures` → `ocaml,native` |
+| t3 | 除 `closures` | `closures` → `native` |
 | t4 | 全部 | — |
-| t5 | `gc_retain` `gc_large_obj` `gc_promote` | `gc_low_live` `gc_array_churn` `gc_pressure` → `ocaml,native` |
-| t6 | 除下列 | `list_recursion` `sorting` → `ocaml,native` |
+| t5 | `gc_retain` `gc_large_obj` `gc_promote` | `gc_low_live` `gc_array_churn` `gc_pressure` → `native` |
+| t6 | 除下列 | `list_recursion` `sorting` → `native` |
 | t7 | 全部 | — |
 | t8 | 全部 | — |
 | t9 | 全部 | — |
 | t10 | `micro_mut_ref` `mut_array` `mut_barrier` `mut_dyn` `mut_buffer` `mut_vec` | — |
-| t11 | `thread_par_map` `thread_par_fold` `thread_par_map_eff` | 其余线程用例 → `ocaml,native` |
-| t12 | `host_clock` `host_env` | `fs_roundtrip` `fs_cursor` → `ocaml,native` |
+| t11 | `thread_par_map` `thread_par_fold` `thread_par_map_eff` | 其余线程用例 → `native` |
+| t12 | `host_clock` `host_env` | `fs_roundtrip` `fs_cursor` → `native` |
 
 规则：
 
@@ -114,11 +114,11 @@ bench/programs/
 - t10 的 `mut_vec` 依赖 native 高阶特化的实参指纹（`Native.Specialize.irKey` 是整棵 IR
   的结构编码）：递归里 `Vec.tabulate` 逐层构造新的闭合闭包，指纹不能把不同层认成同一个值；
   `Base.Container.MutDynArray` / `MutBuffer` 的 `dynGrow` / `mbufGrow` 在容量足够时早退
-  （三端一致）。
+  （native / wasm 一致）。
 - 非 wasm 用例必须在 `.bench` 写 `targets=`；`--check` 把它记成 `excluded`，不是
   `run_ok=false`。
 - wasm 的 1 MB 栈是浏览器路径的真实边界：非尾递归的机制（如 `list_recursion` 的
-  `1 + sum rest`、`sorting` 的归并）保留在 `ocaml,native`，不要为了凑 wasm 覆盖把
+  `1 + sum rest`、`sorting` 的归并）保留在 `native`，不要为了凑 wasm 覆盖把
   机制改掉。
 
 ## 用例类型
@@ -127,19 +127,6 @@ bench/programs/
 - 其余：真实程序，也压到下层机制，用于验收。
 - 判定：先看 micro 的增量定位机制，再看 real 的绝对值判定整体。
 
-## 对照机制（`ref=`）
-
-`.ml` 是「手写 OCaml 等价实现」，但有些用例的等价实现**根本不用该层机制**（t8 的
-`eff_abort` / `eff_bracket` / `eff_entry_host` / `eff_exn` / `eff_linear`
-用 `try` / `Fun.protect` / 普通闭包/纯参数，不走 OCaml `Effect`）。这类对照测的是
-「effect 抽象的代价」，不是「同机制的生成质量」，所以在 `.bench` 里标 `ref=direct`：
-
-- `ref=same`（默认）：受 `--gate-ratio 1.2` 门禁；
-- `ref=direct`：只记录比值（`--gate-direct-ratio` 可加硬上限）；
-- `ref=floor`：启动地板（`t0/startup`），只记录。
-
-新增用例默认按 `same` 写；确实无法用同机制写对照时，在 PR 里说明并标 `direct`。
-
 ## 新增用例
 
 一个用例需要一个 `t<N>/<name>/` 目录，目录内放：
@@ -147,7 +134,6 @@ bench/programs/
 | 文件 | 作用 | 必需 |
 | --- | --- | --- |
 | `<name>.vuna` | vuna 实现 | 是 |
-| `<name>.ml` | 手写 OCaml 对照 | 是 |
 | `<name>.c` | 手写 C 对照（N 从 argv 读，sidecar 写 `n=`） | 是 |
 | `<name>.out` | golden（各端输出必须逐字节一致） | 是 |
 | `<name>.bench` | `ops=` / `n=` / `repeat=` / `targets=` 等 sidecar 元数据 | 是 |
@@ -155,12 +141,11 @@ bench/programs/
 | `ops=N` | 每操作数（报 wall/cpu 的 ns/op） | 否 |
 | `n=N` | 传给 C 对照的 argv（可含多个参数） | 是 |
 | `repeat=N` | 单次采样内重复次数（小项用） | 否 |
-| `targets=a,b` | 只在这些后端上跑 | 否 |
-| `ref=same|direct|floor` | OCaml 对照与 vuna 是否走同一机制；`direct` 只记录抽象开销，`floor` 是启动地板（默认 `same`） | 否 |
-| `timeout_x=N` | 超时 = N × 参照耗时（取两个参照里较慢的） | 否 |
+| `targets=a,b` | 只在这些后端上跑（native / wasm） | 否 |
+| `timeout_x=N` | 超时 = N × 参照耗时（C 对照；没有 C 时取第一个被测后端） | 否 |
 | `timeout_ms=N` | 绝对超时（优先于 `timeout_x`） | 否 |
 | `cc_flags=...` | 额外 cc 参数（如 `-fwrapv`、T0 的 `-nostdlib`） | 否 |
-| `c=path` | 额外参与 OCaml 对照链接的 C 源（相对用例目录） | 否 |
+| `c=path` | 额外参与 C 对照链接的 C 源（相对用例目录） | 否 |
 
 约束：
 
@@ -192,7 +177,7 @@ bench/programs/
 
 - **单线程 fiber 调度器 / cooperative channel**：`Base.EffSched` / `Base.EffChannel` /
   `Base.EffMutex` 当前没有库面（debt D41），不给不存在的 API 建基准。
-- **`handleState`**：answer 是函数的库 handler 在三端运行期不一致（debt D114），
+- **`handleState`**：answer 是函数的库 handler 在 native / wasm 运行期不一致（debt D114），
   关闭前不加 `eff_state`。
 - **Process / Stdin / Tty / Net / Exit**：耗时或输出由 OS / 终端 / 网络环境决定，runner
   没有 per-case stdin/env 隔离；Console 已由 t8 覆盖。

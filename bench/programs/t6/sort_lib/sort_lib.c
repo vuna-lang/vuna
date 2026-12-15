@@ -1,6 +1,5 @@
 /* 手写 C 对照：与 sort_lib.vuna 同输入、同排序语义。
-   .vuna 用 Base.Data.Sort.sortBy（混合归并：有序探测 + 小表插入 + 归并），.ml 用标准库
-   List.sort 作为手写上限；这里手写自顶向下归并排序（临时数组，稳定），只依赖 libc。
+   .vuna 用 Base.Data.Sort.sortBy（混合归并：有序探测 + 小表插入 + 归并）；这里手写自顶向下归并排序（临时数组，稳定），只依赖 libc。
    输入是 scramble(k)（k = 1..N）的集合，排序后按 acc = acc*31 + x 折叠，与 .vuna 逐位一致。
    伪随机键 scramble(i) = i*7919 - (i*7919)/100003*100003。规模 N 从 argv[1] 读入。 */
 #include <inttypes.h>

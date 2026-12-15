@@ -7,7 +7,7 @@
  *
  * C 侧表示要点：
  *   - vuna 里同一份 `Monad m => m Int -> m Int` 先用 Maybe 字典、再用 List 字典实例化；
- *     C 没有隐式字典，按 `.ml` 写法把两个实例分别显式展开（Maybe 单值 / List 两个值）。
+ *     C 没有隐式字典，按 vuna 语义把两个实例分别显式展开（Maybe 单值 / List 两个值）。
  *   - Maybe 管线恒成功，不存在 Nothing 分支；List 管线的 liftA2 是笛卡尔组合。
  *   - Int 是 64 位有符号 → int64_t；N 从 argv 读，避免 GCC 折成闭式。
  */

@@ -1,7 +1,7 @@
 -- T2：尾调用但循环体不旋转的两个形状。
 --  A（step）：外层 `if` 两支都不是直接自调用，内层两支都自调用；
 --  B（guard）：条件是 `&&` 复合式，`condBranch` 不成立。
--- 一次 op 是一次尾调用；手写 OCaml 对照见 tco_unrotated.ml（同算法）。
+-- 一次 op 是一次尾调用
 
 import Base.Data.Bits as Bits
 

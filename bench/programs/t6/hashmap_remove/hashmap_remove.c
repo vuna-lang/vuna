@@ -1,8 +1,8 @@
 /* 手写 C 对照：与 hashmap_remove.vuna 同算法（Int 键的哈希表：插入 / 删除 / 查找 / size）。
-   .vuna 用 Base.Container.HashMap，.ml 用标准库 Hashtbl（手写上限）；按 .ml 的口径这里用
+   .vuna 用 Base.Container.HashMap；这里用
    开放寻址（线性探测 + 墓碑 + 2 倍扩容）的整数键哈希表，只依赖 libc。
    键序列 scramble(k)、插入值 k、删除 scramble(2k)、查找累加与最终 size 都与 .vuna 逐位一致。
-   伪随机键 scramble(i) = i*7919 - (i*7919)/100003*100003（C 的截断除法与 OCaml 一致）。
+   伪随机键 scramble(i) = i*7919 - (i*7919)/100003*100003（C 的截断除法与 vuna 一致）。
    规模 N 从 argv[1] 读入。 */
 #include <inttypes.h>
 #include <stdint.h>
