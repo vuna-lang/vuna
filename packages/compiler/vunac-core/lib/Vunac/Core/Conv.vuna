@@ -506,7 +506,7 @@ convRowTailsFuel fuel defs sols depth r1 r2 left right tail1 tail2 =
 -- | 两条尾都开且两边都还有剩余条目：两条尾都是未解元变量时造一个 fresh 共享尾，
 -- 让两侧集合相等；任一尾是刚性行时保持保守失败。
 convRowTailsFreshFuel : Int -> HashMap String Term -> Sols -> Int -> Value -> Value -> List Value -> List Value -> Value -> Value -> Check Sols
-convRowTailsFreshFuel fuel defs sols depth r1 r2 left right t1 t2 =
+convRowTailsFreshFuel fuel _defs sols depth r1 r2 left right t1 t2 =
   if fuel <= 0 then
     icFuel "row"
   else
