@@ -21,8 +21,8 @@ git config core.hooksPath .githooks       # devShell / direnv 会自动设置
 
 - 分支名用 `<type>/<slug>`：`feat/`、`fix/`、`docs/`、`chore/`、`refactor/`、`test/`；
   关联 issue 时形如 `fix/123-slug`。也可以用 `gh issue develop <n> --name ... --checkout`。
-- **所有改动都在副 worktree 内完成**（`~/.local/share/opencode/worktree/…` /
-  `.local/worktrees/…`），主工作区只读；不要把提交 cherry-pick 回主仓。
+- **所有改动都在副 worktree 内完成**（位置由运行时决定，用 `git worktree list` 识别主/副工作区），
+  主工作区只读；收尾走 push 分支 → PR → 合并 → teardown，不要把提交 cherry-pick 回主仓。
 - 分支不必追着 `main` rebase：合并队列会在最新 `main` + 队列前序 PR 的组合 head 上重新验证。
   只有 `mergeable=CONFLICTING` / `mergeStateStatus=DIRTY` 时才 `git rebase origin/main`；
   **`BEHIND` 永远不 rebase**。

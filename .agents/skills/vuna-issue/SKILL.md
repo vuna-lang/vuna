@@ -90,7 +90,7 @@ gh issue develop <n> --name fix/<n>-<slug> --checkout
 - PR 关闭但未合并会自动把 issue 放回 Todo。
 - `Refs` 合入后 issue 保持 In review，验证完成再手动关闭。
 - 子任务开工会把父 issue（通常是 epic）从 Backlog / Todo 推到 In progress。
-- 合并后按 `vuna-pr` 技能清理 worktree 与分支。
+- 合并后按 `vuna-pr` 技能 teardown worktree 与本地分支（不 cherry-pick）。
 
 ## 5. 查询
 

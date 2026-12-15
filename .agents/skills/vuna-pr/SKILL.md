@@ -86,7 +86,8 @@ scripts/github/pr.sh wait <n>
 - 队列移除先看原因：冲突才 rebase，检查失败就修，超时重新 arm。
 - `CLEAN` 但不入队：GitHub 回归，用 `merge-queue.sh sweep` / `enqueue`；
   `BLOCKED` + Expected：`gh workflow run verify.yml --ref <branch>`。
-- 合并后主仓 `git pull --ff-only`，再按技能 `worktree` teardown。
+- 合并后主仓 `git pull --ff-only`，再按技能 `worktree` **只做 teardown**（提交已随 PR 合并，
+  不 cherry-pick）。
 
 ## 6. 阶段流水线
 
