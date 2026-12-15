@@ -56,8 +56,8 @@ packages/tools/toolkit-core/lib/Vuna/Toolkit/CoreSurface.vuna` 生成。`vuna-ba
 | `Base.Thread` | 多线程：`spawn` / `join` / `detach` / `yieldNow` / `currentId` / `parallelism`，`Mutex`（`newMutex` / `lockMutex` / `tryLockMutex` / `unlockMutex` / `withMutex`），`Condvar`，`Atomic`；线程体是 `Eff [] a`，见 [primitives.md](primitives.md) |
 | `Base.Thread.Par` | 结构化并行：纯函数 `parMap` / `parMapWith` / `parFoldMap`；effectful `parMapEff` / `parMapEffWith`；连续分块、结果保序、并行度收敛到 `1..min 32 parallelism n`；wasm 上顺序退化 |
 | `Base.Effect.Pure.State` / `.Reader` / `.Error` | 库级效应 monad：纯函数表示 + `Functor` / `Applicative` / `Monad` 实例；`State` 是 `s -> (a, s)`、`Reader` 是 `e -> a`、`Error` 是泛型 `Ok`/`Err` 和；handler 是 `runState` / `evalState` / `execState`、`runReader` / `askPure` / `localPure`、`foldError` / `throwError` / `catchError`。通用运行时效应见 [effects.md](effects.md) |
-| `Base.Data.Nat` | `Nat`（`Zero` / `Succ`）声明在 `Core`；运行时是 OCaml `int`。`plus` / `minus` / `mult` / `toInt` / `fromIntClamp` / `fromIntMaybe` / `pred` / `isZero` + `Num` + `Eq` / `Ord` / `Show` / `Hashable` / `Semigroup` / `Monoid` / `Convert Nat Int` / `ConvertMaybe Int Nat` 实例 |
-| `Base.Data.Fin` | 长度索引位置：`Fin n`（声明在 `Core`）恰有 n 个值（`FZero` / `FSucc`），`n` 是 Rig0、运行时擦除；运行时和 `Nat` 一样是 OCaml `int`；`finToNat` / `finWeaken` / `finLast` / `finFromNat` / `finFromInt` + `Convert (Fin n) Nat` / `Convert (Fin n) Int` 实例 |
+| `Base.Data.Nat` | `Nat`（`Zero` / `Succ`）声明在 `Core`；运行时是 64 位机器字（`0..max_int` 饱和）。`plus` / `minus` / `mult` / `toInt` / `fromIntClamp` / `fromIntMaybe` / `pred` / `isZero` + `Num` + `Eq` / `Ord` / `Show` / `Hashable` / `Semigroup` / `Monoid` / `Convert Nat Int` / `ConvertMaybe Int Nat` 实例 |
+| `Base.Data.Fin` | 长度索引位置：`Fin n`（声明在 `Core`）恰有 n 个值（`FZero` / `FSucc`），`n` 是 Rig0、运行时擦除；运行时和 `Nat` 一样是 64 位机器字；`finToNat` / `finWeaken` / `finLast` / `finFromNat` / `finFromInt` + `Convert (Fin n) Nat` / `Convert (Fin n) Int` 实例 |
 | `Base.Class.Num` | `Num` class 与 fixity 在 `Core`；`Int` / `Float` 实例在 `Core`，`Nat` 实例在 `Base.Data.Nat`；实例体由精化器特化回内建原语。见 [operators.md](operators.md) |
 | `Base.Data.Vec` | `Vec(..)`（声明在 `Core`；构造子 `Nil` / `(::)`，运行时是元素数组）与 `substTemplate` / `vhead` / `vlen` / `vtail` / `get`（`Fin n` 全安全索引，O(1)）/ `getMaybe`（`Nat` 下标，越界 `Nothing`）/ `tabulate` |
 | `Base.Data.Stream` | 拉式流（`Stream a` 包 `Unit -> StreamStep a`，`SEnd` / `SOne` / `SSkip`）：`uncons` / `empty` / `cons` / `singleton` / `fromList` / `map` / `filter` / `take` / `toList` / `foldl`；无 memo；构造不出无限流 |
@@ -153,9 +153,9 @@ import 同时绑定限定名与非限定名。
   class，Int / Nat / Float 实例由精化器特化回内建原语。`data Int` / `data String` 是重定义
   错误。
 - **`Bool` 声明在 `Core`**：`Base.Data.Bool` 重导出 `Bool` / `True` / `False` / 逻辑 helper 并
-  补 `Hashable` 等实例；`True` / `False` 精化为 `TBool`，codegen 表示是 OCaml `bool`，不生成
-  变体。`if` / `case` / `main : Bool` 按 canonical 符号判定。用户写同名 `data Bool` 是普通
-  data。
+  补 `Hashable` 等实例；`True` / `False` 精化为 `TBool`，codegen 表示是 0/1（native）或
+  `i31`（wasm），不生成变体。`if` / `case` / `main : Bool` 按 canonical 符号判定。用户写同名
+  `data Bool` 是普通 data。
 - **`List` 是 `Core` 的普通 `data` 声明**：`Base.Data.List` 重导出 `List` 并补 append / map /
   fold 等操作与实例。返回或接收 `List` 的 10 个原语经 List 桥接 helper 落地，桥接只为 canonical
   List 族生成；包内没有该族时 codegen 报 `CG_ListBridgeRequired`。
@@ -174,8 +174,8 @@ import 同时绑定限定名与非限定名。
   `effTimeUs`），只有第一方包可引用，只由 base handler 与编译器 / 工具链内部使用；用户面只有
   `Base.Effect.Core.*` 标签 + handler，没有别名模块。`prim_*`（纯原语）对任何包可见。Int/Nat
   归一化只在 handler 的 result 族。
-- **split 输出**（`compile` / `pack` 目录）的编译单元是 `Vuna_runtime` + `Vuna_deflocs`（程序
-  定义位置表）+ 各源码模块 + `Main`。
+- **包产物输出**（`compile` / `pack` 目录）的编译单元是 `runtime`（运行时常量 / `.bss` / `rt_*`）
+  + 各源码模块 + `Main`；native 每个单元落成一个 `.s` 文件，wasm 侧是单个 `main.wat`。
 
 ## 容器复杂度契约
 

@@ -141,8 +141,8 @@ modules = ["My.Lib", "My.Lib.Internal"]
 
 ```toml
 [layers]
-"Vuna.Target.Ocaml" = ["Vunac.Frontend"]
-"Vunac.Lowering" = ["Vunac.Core", "Vunac.Elab", "Vuna.Target.Ocaml"]
+"Vuna.Target.Native" = ["Vuna.Ir"]
+"Vunac.Lowering" = ["Vunac.Core", "Vunac.Elab", "Vuna.Ir"]
 ```
 
 语义（实现 `Vunac.Loader.Layers`，由 `Loader.Load` 在加载完成后跑一次）：
@@ -166,9 +166,9 @@ modules = ["My.Lib", "My.Lib.Internal"]
 
 ## 构建确定性与增量
 
-- **确定性**：同一源码 + 同一编译器产出的 `.ml` / `build.sh` / `build-id` /
-  `build-meta.json` 逐字节一致，产物不含绝对路径或时间戳（测试对两次 `pack --out` 做逐字节
-  diff）。
+- **确定性**：同一源码 + 同一编译器产出的文本产物（native 的 `.s` 文件集 / wasm 的
+  `main.wat`）、`build.sh`、`build-id` 与 `build-meta.json` 逐字节一致，产物不含绝对路径
+  或时间戳（测试对两次 `pack --out` 做逐字节 diff）。
 - **build meta**：`build` 链接成功后写 `<out>/build-meta.json`（`compile` 与
   `pack --no-compile` 不写，避免污染自举链的产物快照与发布审计）。字段：`schema`（当前 4）、
   `compiler`、`package`、`entry`、`linked`、`target`、`opt`（`--opt` 级别）、`wasmOpt`
@@ -178,17 +178,18 @@ modules = ["My.Lib", "My.Lib.Internal"]
   让 native 与 wasm 共用的 `.output` 不会互相误判；`sources` / `dependencies`
   按模块名 / 包名排序，闭包摘要与 JSON 不依赖宿主目录枚举顺序。同哈希 + 二进制存在时
   `build` 直接打印 `up to date:` 跳过。
-- **按模块内容哈希增量**：生成的 `build.sh` 按**直接依赖**分层（`depth(u) = 1 + max(depth(dep))`，
-  层内单元互不依赖、层间串行），每个模块写 `<module>.stamp`——内容 = 自身 `.ml`/`.mli` 与
-  **直接依赖的 `.stamp`** 的哈希（Merkle 式，不读 `.cmi`），命中则跳过重编。判据不用
-  mtime，所以 checkout / 复制不会造成全量重编；改一个单元只重编它的直接 / 传递依赖者。
-  脚本只需 POSIX sh + `sha256sum` + `cc`（Nix stdenv 与常规 coreutils 环境都有）。
+- **按内容哈希增量（在链接脚本层）**：生成的 `build.sh` 把每个 `.s` 逐文件 `cc -c` 到
+  `build/`，用 `cksum` 内容哈希与上回的 `build/<单元>.hash` 比对，相同就复用
+  `build/<单元>.o`，只重编变化的单元，再按生成的文件列表固定对象顺序链接。判据不用
+  mtime，所以 checkout / 复制不会造成全量重编；改一个模块只重编它自己（链接总要做）。
+  脚本只需 POSIX sh + `cksum` + `cc`（Nix stdenv 与常规 coreutils 环境都有）。
 - **hermetic 边界**：确定性 / 哈希 / 增量由 vuna 保证；**完全 hermetic 的固定工具链由 Nix
   构建承担**。本地 `vuna pack` 仍调用宿主 `cc`；`--no-compile` 只产源码。
 - **workspace 单元**：`check` 是所有成员的检查单元；`build` 是全部可执行成员的构建单元
   （库成员 check + skip），`--package` 可只建一个包。
 - 每个命令都必须显式书写（没有「无子命令 = compile」的回退）；所有编译命令都走 DT 精化 +
-  擦除 codegen，纯测试求值总是 DT 精化 + 核心求值。产物统一是逐模块目录；自举链每一跳用
+  擦除 codegen，纯测试求值总是 DT 精化 + 核心求值。产物统一按模块切分：native 每个模块一个
+  `.s`（另有运行时 `runtime.s`），wasm 是单个 `main.wat`；自举链每一跳用
   `pack --target native --out` 产出 `.s` + `build.sh` 并链接，发布审计的 `.s` 就是同一次 pack
   的产物（见 [bootstrap.md](../compiler/bootstrap.md)）。
 

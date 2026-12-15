@@ -110,7 +110,7 @@ decls **保留 `DRecord`**；`Elab.Data.elabDataHead` / `elabDataBodies` 直接�
 | 声明 | 运行时 |
 | --- | --- |
 | `data N = A \| B`（或 `data N : Ty where ...`） | tagged 变体 |
-| `record R where ...` | OCaml record（恒装箱） |
+| `record R where ...` | 堆对象，字段按声明顺序（native 从 `[0]` 起就是字段，wasm 是纯字段 struct；恒装箱） |
 | `newtype N = Mk T`（或 `newtype N : Ty where Mk : Tele -> N args`） | 字段类型的别名（构造 / 模式恒等） |
 
 `newtype` 的合法性判据（`Elab.Representation.unboxedCandidateOfData`，由擦除后的构造子形状
@@ -119,8 +119,8 @@ decls **保留 `DRecord`**；`Elab.Data.elabDataHead` / `elabDataBodies` 直接�
 1. 恰好一个构造子；
 2. 恰好一个**运行时保留**的字段（索引位 = 数据参数之后；类型参数、隐式参数、`(0 _)` 参数
    不算）；
-3. 该字段类型可被 OCaml 表示；函数 / Pi 字段与不透明 / 未知名字段拒绝（OCaml 值限制与可
-   命名性）；
+3. 该字段类型有可命名的运行时表示；函数 / Pi 字段与不透明 / 未知名字段拒绝（可命名性与
+   表示层限制）；
 4. 自身 / 互递归的 `newtype` 拒绝（循环类型别名）；
 5. `Bool` / `Nat` / 内建特殊族不参与。
 
@@ -137,19 +137,18 @@ record Handle where
 
 data Wrap = MkWrap Int
 
--- UserId / Box 透明（OCaml 里就是字段类型）；
--- Handle 是 OCaml record；Wrap 是带 tag 的变体。
+-- UserId / Box 透明（运行时就是字段值）；
+-- Handle 是 record 对象；Wrap 是带 tag 的变体。
 getUser : UserId -> Int
 getUser (MkUserId n) = n
 ```
 
 类型参数个数不影响判定：`newtype Tag a : Type where MkTag : Int -> Tag a` 的别名不声明 `a`
 （它只出现在擦除位置）；`newtype Box a = MkBox a` 的别名保留 `a`。**多字段 record 生成真正
-的 OCaml record**（`type t_Point = { f_Point_x : int; f_Point_y : int }`，字段标签按 record 名
-前缀避免撞车），构造是 `{ f_Point_x = 1; … }`、投影是 `p.f_Point_x`、更新是
-`{ p with f_Point_x = 40 }`、模式是 `{ f_Point_x = x; … }`；跨单元时标签按 `Unit.f_...`
-限定。普通 `data` 即使形状是单构造子单保留字段，也生成自己的 OCaml 变体。单字段 `record`
-同样恒装箱；想要零开销写 `newtype`。判定是**声明级**的，只改运行时表示。
+的 record 声明**：IR 侧构造 / 投影 / 更新分别是 `IrCtor` / `IrProj` / `IrRecUpd`，字段名与
+槽位的对应关系由族声明（`IrRecordDecl`）给出，后端按自己的布局发射（native 是「`[0]` 起
+就是字段」的堆对象）。普通 `data` 即使形状是单构造子单保留字段，也生成自己的变体。单字段
+`record` 同样恒装箱；想要零开销写 `newtype`。判定是**声明级**的，只改运行时表示。
 
 ### `deriving via field`
 
@@ -257,7 +256,7 @@ instance Pretty Color where          -- 实例按 head 唯一（无命名实例�
 ```
 
 - **class 支持 N>=1 个参数**：字典类型是 `Dict_C p1 .. pn`，构造子字段仍是方法；方法字段在
-  运行时是**不透明值**（`Obj.t`）——OCaml 记录字段承载不了 `∀a` 的方法签名，访问器在方法
+  运行时是**不透明值**（一个值槽）——字段类型承载不了 `∀a` 的方法签名，访问器在方法
   签名上 cast 一次，因此同一字典可以按不同实例化使用。方法投影的签名是
   `{p1 .. pn} -> {d : Dict_C p1 .. pn} -> <方法类型>`；字典 binder 是**隐式但运行时**参数
   （`RigOmega`）。默认方法、关联类型不存在；**父类约束可用**：

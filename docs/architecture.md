@@ -51,8 +51,8 @@ packages/compiler/vunac-elab/lib/Vunac/Elab/           （独立包 vunac-elab�
 packages/compiler/vunac-lowering/lib/Vunac/Lowering/   （独立包 vunac-lowering：Core→IR）
 ├─ Program Context TypeRender Entry ErasedView Checks    Core→IR 唯一入口（程序级表/类型表面/入口形态）+ 擦除视图 + Core 侧检查
 packages/compiler/vunac-driver/lib/Vunac/              （独立包 vunac-driver：驱动 / 构建缓存 / CLI）
-├─ Driver/      Dt/* Compile Cache Iface Owner CompilerCli
-│               Split SplitGen Graph Target NativeBuild  输出模型 / facade / 后端驱动 / CLI
+├─ Driver/      Dt/* Compile Cache CheckPolicy Iface Owner CompilerCli
+│               Graph Target NativeBuild  输出模型 / facade / 后端驱动 / CLI
 └─ Builtin/CoreState.vuna       packages/shared/core 的内建精化产物（构建期生成，不入库）
 packages/compiler/vunac/app/Main.vuna   薄入口（自举链每一跳共用）
 入口包 vuna（`packages/tools/cli/`，入口 `packages/tools/cli/app/Main.vuna`）：只有 `Vuna.Cli` / `Vuna.Cli.Discover`，
@@ -179,8 +179,8 @@ fmt/lint/index/doc 只 parse，仍按 `EInterp` 处理。详见
 不按短名。
 
 擦除检查由 `Lowering.Program.checkProgramOf` 负责（判据 `Core.rigIsErased`）；不透明字段的
-判定也在 Lowering（`ctorOpaqueFlagsOf`），后端只把 `IrTyOpaque` / `IrCast` 渲染成
-`Obj.t` / `Obj.magic`。核心求值路径（`vuna test` 纯测试 / REPL 的纯表达式）
+判定也在 Lowering（`ctorOpaqueFlagsOf`），后端只把 `IrTyOpaque` / `IrCast` 映射成自己的
+不透明值槽与恒等转换。核心求值路径（`vuna test` 纯测试 / REPL 的纯表达式）
 走同一精化链后由 `Driver.Dt.Eval.dtEvalFile` 求 `main`（纯求值：只展示 `Int`/`String`/`Bool`，
 任何 `main : Eff ...` 报错并提示 `compile`）。
 
@@ -196,7 +196,7 @@ lowering）；CLI 经 `Driver.Compile.*` 接 `Driver.CompilerCli`。
 `Codegen`；名字解析 = `Loader.{Modules,Resolve,Flatten,Expand}`；类型规则 = `Elab.*` +
 `Elab.{Records,Derive}` + `Codegen`；单元归属 = `Driver.Owner`；诊断 =
 `Base.Diagnostic` / `Base.Loc` + 各阶段 `Diagnostic` + golden（模型见
-[diagnostics.md](reference/compiler/diagnostics.md)）。测试：`--area compiler-frontend*` / `compiler-core`；包构建 / split 与上下文回归用 `--area tests`。
+[diagnostics.md](reference/compiler/diagnostics.md)）。测试：`--area compiler-frontend*` / `compiler-core`；包构建 / codegen 与上下文回归用 `--area tests`。
 
 **native 后端**：`IR --Native.Module.build--> NativeProgram --Native.Render--> runtime.s + <Module/Path>.s`
 由编译器进程内落盘、CLI 的 `build` 分支调 `cc` 链接成静态 ELF；
@@ -349,10 +349,10 @@ wasm 插件在 TCB 之外）。口径见 [bootstrap.md](reference/compiler/boots
 | 代价分析（`packages/tools/cost/`、表 / 基线） | `--area cost` + `vuna test packages/tools/cost` + `checks.vuna-cost-*` |
 | codegen 运行时 / main 钩子 / 位置表 | `--area codegen-native` / `runtime` + `checks.bootstrap-selfhost` |
 | 观测 / 日志（`VUNA_OBS*` / `VUNA_LOG*`） | `--area obs` + `checks.vuna-obs-*` + `vuna check --lib --app .` |
-| 多线程原语（`Base.Thread` / OCaml `Domain` / native `clone`+futex） | `--area runtime` + `vuna test packages/shared/base` |
+| 多线程原语（`Base.Thread` / native `clone` + futex） | `--area runtime` + `vuna test packages/shared/base` |
 | CLI 工具（`run` / `test` 选项 / REPL / LSP） | `--area toolchain` + `vuna test packages/tools/lsp --only lsp/` |
 | 工具链 / 插件自身（fmt/lint/dev/后端） | `nix/tools/dev-loop.sh -p <pkg> -- <cmd>` |
-| split 输出 / `vuna.toml` | `--area tests` + `vuna check --lib --app .` |
+| 包构建产物 / `vuna.toml` | `--area tests` + `vuna check --lib --app .` |
 | Nix / checks | `checks` 门禁 + `nix build .#vunac-native` |
 | 文档 | `checks.vuna-docs-lint` + `check:context-budget` |
 
@@ -407,7 +407,7 @@ nix run .#vuna-run-tests -- --only <owner/family>
 | Core | 类型论核心 | 带类型、元变量、隐式参数与用量标注 |
 | 擦除后 Core | Core 规范化 | 无元变量、无隐式、无擦除位可达 |
 | IR | 运行时形状 | 显式、带类型、well-scoped、无元变量 |
-| 效应机器 | 显式帧与续延 | 同一组机器原语，三端同一语义 |
+| 效应机器 | 显式帧与续延 | 同一组机器原语，两个后端同一语义 |
 | 后端 IR | 目标形状 | 只差运行时契约与目标文本 |
 
 新增层类型必须先满足任一条：节点语义变了；有独立消费者或独立缓存身份；能表达上层表达

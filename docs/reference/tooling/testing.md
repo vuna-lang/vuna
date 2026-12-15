@@ -38,7 +38,7 @@ nix run .#vuna -- fmt <改动的文件或目录>                   # 写完格�
 
 需要起子进程的工具链用例写成模块 case（`Test.Command` + `Test.Host.hostRun`）或
 sidecar。module case wrapper 注入 `VUNA` / `VUNA_SUITE_ROOT` /
-`VUNA_TEST_ROOT` / `VUNA_BOOTSTRAP` / `OCAMLOPT` / `VUNA_BUILD_JOBS`，文件准备用
+`VUNA_TEST_ROOT` / `VUNA_BOOTSTRAP` / `VUNA_BUILD_JOBS`，文件准备用
 `hostWriteFile` / `hostEnsureDir`，断言仍走 `Test.Observe` / `Test.Expect`。
 
 ## sidecar case（`tests/cases/<name>/case.toml`）
@@ -80,8 +80,9 @@ timeout = 60
 - 观测产出统一形状：退出码 / stdout / stderr / 超时 / 进程内值 / 会话逐轮输出 / 产物；
   断言池是 `EText` / `EBytes` / `EExit` / `EFile` / `EMultisetText` / `EValue` / `ECross` /
   `ETurn` / `EContains` / `ENotContains` / `EFileExists` / `EFileAbsent`（`Test.Expect`）。
-- `run` 走 `vuna run <input> -- <args>`，执行侧剥掉 `build.sh` 开头连续的 `compile` / `built` /
-  `skipped (library)` 进度行，所以断言看到的是被测程序自己的 stdout。
+- `run` 走 `vuna run <input> -- <args>`，执行侧剥掉构建期进度行（`compile` / `built` /
+  `native-build: <n> of <m>` / `up to date:` / `skipped (library):`，只剥开头连续的那些），
+  所以断言看到的是被测程序自己的 stdout。
 - `exec` 的 argv 里 `$VUNA` / `$TMPDIR` / `$WORK` / `$PKG` 在执行时展开。
 - `[[observe]] timeout`（秒）是单条观测的硬超时，省略时继承 `[policy].timeout`；包内 case 的
   实际超时是它与 `--timeout` / `VUNA_TEST_TIMEOUT` 的较小非零值。
@@ -288,8 +289,8 @@ vuna-test = "../test"
 
 跨 run 的构建桶：native 文件集与 `build.sh` 留在
 `<cache-dir>/build/<owner>/<serial|par-i>`（并行桶用 `par-i`，串行用 `serial`）；同一桶的
-codegen / `build.sh` 由 `.lock` 串行化。二进制缓存 miss 时，非入口 `.s` 经 `build.sh` 的
-内容哈希 stamp 复用已编译的 `.o`，只重编入口 `Main` + 链接。
+codegen / `build.sh` 由 `.lock` 串行化。二进制缓存 miss 时，`build.sh` 按内容哈希跳过没变的
+`.s`、复用 `build/<单元>.o`，只重编入口 `Main` + 链接。
 
 测试上下文（`packageTestContext`）的接口影子写允许按入口闭包**部分写入**：不再要求一次
 覆盖全部 `[export].modules`。依赖接口热时，第一个入口写完后，后续入口只精化自己的新模块，
@@ -353,7 +354,7 @@ property 用例属于模块 case / 包内测试，用 `vuna test <pkg>` 跑；�
 
 ## 后端矩阵分层
 
-三个后端的能力面不同，suite 用 family 的 `matrix` 键把用例分成
+两个后端的能力面不同，suite 用 family 的 `matrix` 键把用例分成
 两层六类；分类决定该 case 参与哪些目标：
 
 | matrix | 层 | 执行目标 | 内容 |
@@ -408,7 +409,7 @@ sidecar 用 `[case] areas` 声明 area tag。
   一个 `[[observe]]` 就是一次执行，执行器只产出 `Observation`，判定统一走
   `Test.Observe.checkObservation`（`Test.Exec`）；
   每个 case 有独立 `TMPDIR` / `XDG_STATE_HOME`，默认 cwd 是项目根，环境注入
-  `VUNA` / `VUNA_BOOTSTRAP` / `VUNA_BASE` / `OCAMLOPT` / `VUNA_SUITE_ROOT` /
+  `VUNA` / `VUNA_BOOTSTRAP` / `VUNA_BASE` / `VUNA_SUITE_ROOT` /
   `VUNA_TEST_ROOT` / `TMPDIR` / `VUNA_PKG_STATE` / `XDG_CACHE_HOME`。
 - **模块 case**：需要宿主 API 准备文件、循环 / 条件 / 复杂断言时写普通 Vuna 代码，
   用 `Test.Host.hostRun` + `Test.Command`（见 [testing.md] 迁移指南）。
@@ -556,7 +557,7 @@ runner 直接调用编译器 / 工具链的导出函数，断言它们的**返�
 | --- | --- | --- |
 | golden interp | `Interp.interpretFile`（或 `Dt.Eval.dtEvalFile` / 增量版） | 输出文本 == `.out` |
 | golden check | `Dt.dtCheck` / `Dt.dtCheckModuleFile` | `OkC` 且无 error 级诊断（warning 允许） |
-| golden compile | `Compile.compileToDir` | `OkC`；随后 `sh build.sh` + 跑 `prog` 仍子进程（执行产物无法替代） |
+| golden compile | `Build.writeNativeToDir` | `OkC`；随后 `sh build.sh` + 跑 `prog` 仍子进程（执行产物无法替代） |
 | 负例 check / compile | 同上 | `ErrC`（或 `OkC` 里的 error 级条目）→ 投影成 `.diag.json` 的键序列；compile 另断言输出目录未创建 |
 | 包目录负例 | `Compile.checkPackage release True pkg` | 同上（`wantWarnings=True` 直接拿 warning） |
 | 会话 check | `InProc.checkFileSessioned`（会话优先） | 诊断 == `.diag.json`；会话未命中即失败 |
@@ -586,15 +587,15 @@ runner 直接调用编译器 / 工具链的导出函数，断言它们的**返�
 
 ## 增量构建桶（跨 run 持久）
 
-golden/runtime case 的 codegen 产物按「生成模块集」分桶（`set-<key>`），桶放在 `--cache-dir`
-（默认 `.local/test-cache`）下的 `build/<编译器身份>-<base 哈希>/`（**run 级共享**）：
+golden/runtime case 的 native codegen 产物按「生成文件集」分桶（`set-<key>`），桶放在
+`--cache-dir`（默认 `.local/test-cache`）下的 `build/<编译器身份>-<base 哈希>/`（**run 级共享**）：
 
-- 同 run 内：staging 里只有本次生成的 `.ml`/`.mli`（按模块路径放在子目录）；桶名按递归
-  模块集计算，桶里保留上回的 `.cmx`/`.o`/`.stamp`；
-- 增量判据是「本单元 `.ml`/`.mli` + 直接依赖的 `.cmx`」。程序自己的定义位置表在独立的
-  `Vuna_deflocs.ml`（初始化时写进 `Vuna_runtime` 的空引用），同一 helper 集合下
-  `Vuna_runtime` 与 base 各单元的 `.cmx` 因此能跨夹具复用；每个 case 只重编
-  `Vuna_deflocs` + 入口单元；
+- 同 run 内：case 先把 `.s` 文件集与 `build.sh` codegen 到自己私有的 staging 目录；桶名按
+  staging 里 `.s` 文件的相对路径集合算（模块集相同 ⇒ 同一桶），桶里保留上回的 `build/`
+  （`<单元>.o` + `<单元>.hash`）与上次链接出的 `prog`；
+- 增量判据在 `build.sh` 里：每个 `.s` 用 `cksum` 内容哈希与自己上回的 `build/<单元>.hash`
+  比对。base 各模块的 `.s` 跨 case 逐字节一致，全部命中、直接复用 `.o`；每个 case 只重编
+  自己的模块（入口 `Main.s` 等）再按固定对象顺序重新链接；
 - 桶名含编译器身份与 base 哈希，编译器/base 变了自动换桶（不会读到陈旧产物）；
 - 并发：同一桶的 sync + `build.sh` 由桶内 `.lock` 串行化（跨桶 / 跨 run 都安全）；
   抢锁最多等 60s，超时后降级为不持锁运行，避免崩溃留下的锁永久阻塞。并发跑多个 suite

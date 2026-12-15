@@ -160,15 +160,15 @@ handle comp {
 `(i : Type) -> (o : f i) -> (resIdx i o -> b) -> b`。
 
 **为什么需要 `resIdx`**：handler 对每个构造子要拿到不同的续延域（`Print` 是 `Nat`、`EPrint`
-是 `Int`）。直接写 `i -> b` 时，生成的 native / wasm 代码会把同一个 `k` 单态化成第一个分支的 `i`（普通 variant
-没有 GADT 收窄），生成的 `.ml` 在其它分支类型错。`resIdx i o`（`resIdx i o = i`）在类型层
+是 `Int`）。直接写 `i -> b` 时，生成的 native / wasm 代码会把同一个 `k` 单态化成第一个分支的 `i`（普通变体
+没有 GADT 收窄），其它分支的续延域就错了。`resIdx i o`（`resIdx i o = i`）在类型层
 可归约到分支索引，但它的类型头是类型族定义 → codegen 按「不可命名的运行时类型」处理。
 
 | 位置 | 表示 | 机制 |
 | --- | --- | --- |
-| data 构造子字段（声明位置） | `Obj.t` | 字段类型里出现「不可命名的运行时类型」时，整个字段渲染成不透明值 |
-| 构造子实参 | `(Obj.magic arg)` | `Lowering.Program` 在 kept 位置插 `IrCast`，`Target.Ocaml.Render` 渲染成 `Obj.magic` |
-| binder 使用（表达式位置） | `prim_erase`（隐藏 intrinsic，运行时 `%identity`） | 精化器在每个使用点包 cast；求值期直接消去 |
+| data 构造子字段（声明位置） | 不透明值（后端各自的一个值槽：native 一个机器字、wasm `anyref`） | 字段类型里出现「不可命名的运行时类型」时，整个字段按不透明值处理 |
+| 构造子实参 | 恒等转换（`IrCast`） | `Lowering.Program` 在 kept 位置插 `IrCast`；运行时不产生操作 |
+| binder 使用（表达式位置） | `prim_erase`（隐藏 intrinsic，恒等） | 精化器在每个使用点包 cast；求值期直接消去 |
 
 **判据（elab 与 codegen 同源，`Elab.Meta.valueOpaqueScoped`）**：运行时类型不可命名 ⇔ 类型头
 不可表示：
@@ -214,11 +214,13 @@ native 走堆上 handler 帧（direct lowering），wasm 与 native 的回退路
   busy 位，库机器用 frame-id mask。
 - cleanup 机制：`prim_cleanupPush` / `prim_cleanupPop`（隐藏）登记 / 弹出每纤程 cleanup 栈；
   `Base.Effect.Core.bracket` / `finally` 用它保证非 `Exn` abort 也跑 release。
-- 语义是**一次性（one-shot）**：resume 两次抛 `Continuation_already_resumed`；多射续延不做。
-- 未处理的操作由 main 钩子报 `vuna: runtime error: unhandled effect` + 位置帧 + exit 2。
+- 语义是**一次性（one-shot）**：resume 两次被拒绝（运行期报 `continuation already resumed`）；
+  多射续延不做。
+- 未处理的操作由运行时报告器报 `vuna: runtime error: unhandled effect`（带 effect key /
+  name）并 exit 2。
 - 核心求值路径是纯求值器，不执行运行时效应；效果程序只能 `check` + `compile` + run。
-- `effectId : String -> Int` 是派发 id（FNV-1a 32 位取低 30 位，三端 runtime 与编译器折叠
-  同一公式）。
+- `effectId : String -> Int` 是派发 id（FNV-1a 32 位取低 30 位，两个后端的 runtime 与编译器
+  折叠同一公式）。
 
 ## 效应模块
 
@@ -357,11 +359,11 @@ withMutRefPure : a -> (MutRef a -> Eff (MutOp :: Nil) b) -> b
 
 | 类型 | 表示 | 操作 |
 | --- | --- | --- |
-| `MutRef a` | `@vuna@Cell a`（native / wasm 的可变单元） | `new` / `read` / `write` / `modify` |
+| `MutRef a` | `@vuna@Cell a`（单槽堆对象） | `new` / `read` / `write` / `modify` |
 | `MutArray a` | `@vuna@MArray a`（普通数组） | `new` / `get` / `set` / `size` |
 | `MutVec n a` | `newtype`，字段 `@vuna@MArray a`；`Fin n` 下标 | `new` / `get` / `set` / `size` |
-| `MutDynArray a` | `@vuna@MDynArray a`（`Obj.t ref`） | `new` / `get` / `set` / `push` / `size` / `clear` |
-| `MutBuffer` | `@vuna@MBuffer`（字节在 `bytes`，追加只改 `len`） | `new` / `append` / `appendChar` / `size` / `clear` / `toString` |
+| `MutDynArray a` | `@vuna@MDynArray a`（数组 + 已用长度的可变句柄） | `new` / `get` / `set` / `push` / `size` / `clear` |
+| `MutBuffer` | `@vuna@MBuffer`（字节块 + `len` / `cap`，追加只改 `len`） | `new` / `append` / `appendChar` / `size` / `clear` / `toString` |
 
 作用域字节缓冲另走线性令牌 `Base.Container.Region`（`linear newtype`，payload 只含字节、
 GC 不扫描），API 与逃逸边界见 [data.md](data.md)。
@@ -433,4 +435,4 @@ base 帧（用户 def 的帧不进栈）。收口只给操作上下文；崩溃�
 - 宿主原语签名与核心求值边界：[primitives.md](primitives.md)
 - 效应模块清单与门面：[stdlib.md](stdlib.md)
 - 容器与 `Region`：[data.md](data.md)
-- 效应机器的三端实现：[../compiler/ir.md](../compiler/ir.md)、[../backends/index.md](../backends/index.md)
+- 效应机器的后端实现：[../compiler/ir.md](../compiler/ir.md)、[../backends/index.md](../backends/index.md)
