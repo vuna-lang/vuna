@@ -833,6 +833,12 @@ let
   #
   # compiler 组：编译器 + 跨区仓库检查（fmt / lint / doc / obs / 测试引擎）与后端；
   # tools 组再加产品入口与 cost / lsp / repl（工具面 + 产品面测试）。
+
+  # 预热集合里的库包 store：插件构建读它、但产物不引用它，所以只有显式列出才会进
+  # 二进制缓存（`cachix push` 推的是产物的引用闭包）。漏掉时聚合产物一 miss，
+  # 未改动的库包也要从源码重编。`devShells.check*` 还用 `vunac-lib` 的 store 做 suite
+  # 预热（`VUNA_PKG_STATE_PREWARM`）。
+  prewarmLibStores = map (d: libPkgs.${d}) libDirs;
   prewarmCompilerDeps = [
     vunac-bootstrap
     vuna-gate
@@ -849,9 +855,8 @@ let
     vuna-builtin-artifact
     vuna-core-state
     vuna-native-ir
-    # `devShells.check*` 用它的 store 做 suite 预热（VUNA_PKG_STATE_PREWARM）。
-    libPkgs.vunac
-  ];
+  ]
+  ++ prewarmLibStores;
   prewarmToolsDeps = [
     vuna-cli
     vuna-cost
