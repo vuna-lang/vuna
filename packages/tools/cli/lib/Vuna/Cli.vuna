@@ -164,23 +164,14 @@ printVersion =
 
 -- | 内部：已改名命令的迁移提示（旧名字不再分发）。
 removedHint : String -> Maybe String
-removedHint name =
-  if name == "gen-errors" then
-    Just "run `vuna-dev errors gen [ROOT]`"
-  else if name == "explain" then
-    Just "run `vuna-dev errors explain <CODE>` or `vuna-dev errors list`"
-  else if name == "fetch" then
-    Just "run `vuna deps fetch`"
-  else if name == "add" then
-    Just "run `vuna deps add <name>[@<version>] [DIR]`"
-  else if name == "pin" then
-    Just "run `vuna deps pin [DIR]`"
-  else if name == "store" then
-    Just "run `vuna deps prune` or `vuna deps clean`"
-  else if name == "clean" then
-    Just "run `vuna deps clean`"
-  else
-    Nothing
+removedHint "gen-errors" = Just "run `vuna-dev errors gen [ROOT]`"
+removedHint "explain" = Just "run `vuna-dev errors explain <CODE>` or `vuna-dev errors list`"
+removedHint "fetch" = Just "run `vuna deps fetch`"
+removedHint "add" = Just "run `vuna deps add <name>[@<version>] [DIR]`"
+removedHint "pin" = Just "run `vuna deps pin [DIR]`"
+removedHint "store" = Just "run `vuna deps prune` or `vuna deps clean`"
+removedHint "clean" = Just "run `vuna deps clean`"
+removedHint _ = Nothing
 
 -- | 内部：未知命令文案（附最近候选）。
 unknownCommandText : List Cmd -> String -> String
