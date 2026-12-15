@@ -214,7 +214,7 @@ bash bench/compiler.sh --check          # 动 Core / elab / 派发时
 
 `checks/ledger/costs.baseline` 与 `.local/test-suite/costs.tsv`、`jitter`/`--timings` 输出属于测试调度，不进这里的性能判断。CI 的
 每个 check 打 `=== check-timing name=<name> ms=<n>`、suite 打 `=== suite-timing`，都进
-step summary；nightly 的 `vuna-jitter` 把 `jitter.tsv` 写进 `$OUT`。
+step summary；临时抖动探测用 `vuna-test --repeat N --seed S`，不把逐次读数做成门禁。
 
 ## 已知测量陷阱
 

@@ -147,7 +147,7 @@ exit = 0
 
 ## 本地与 CI
 
-本地入口是 `vuna-dev verify run --profile <name>`；`verify plan --profile <name>` 只打印计划。
+本地入口是 `vuna-dev verify run --profile <name>`；执行器与登记都在 `vuna-dev`（由 `bootstrap.lock` 锚点构建），`Vuna.Dev.Verify.*` 不得 import 当前编译器实现；需要编译的 check 用 `$VUNA_BOOTSTRAP`。`verify plan --profile <name>` 只打印计划。
 计划和执行仍由 verify 计算，`--all` 由 preset 隐含；需要 `VUNA_DEV`（devShell / CI 已设置）。
 
 CI 仍直接调用 `vuna-dev verify`：plan 与 run 对同一 profile 产出同一计划，CI 只额外传入
