@@ -153,8 +153,6 @@ let
               export VUNA_BASE="$root/packages/shared/base"
               export VUNA_OBS_PKG="$root/packages/tools/obs"
               export VUNA_WASM_RUNNER="$root/wasm-host/run.mjs"
-              # suite check 的预热包状态：与 Nix 派生的 `pkgState` 同源。
-              export VUNA_PKG_STATE_PREWARM="${packages.vunac-lib}/store"
               ${builtinArtifactsHook}
               if [ -t 1 ] && [ -z "''${NIX_DEVSHELL_QUIET:-}" ]; then
                 echo "vuna check shell (${
