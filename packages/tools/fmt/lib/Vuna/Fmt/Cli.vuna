@@ -84,7 +84,7 @@ fmtRunTargets internal check paths =
       pure $ fmtExitCode check (firstOf counts) $ secondOf counts
   else
     do
-      plan <- fmtShardPlan paths
+      plan <- fmtShardPlan check paths
       case plan of
         Just plan =>
           do
@@ -190,13 +190,14 @@ fmtShardMinFiles = 64
 fmtShardMaxShards : Int
 fmtShardMaxShards = 16
 
--- | 内部：单片最多几个文件 / 多少字节路径。子进程的 argv 就是这批路径（另加 3 个固定项），
--- 而 native 运行时的 spawn argv 区是定长小缓冲：本机实测 90 个文件（约 5.3 KiB 路径）能起、
--- 104 个（约 6.1 KiB）起不来（子进程 execve 失败、退出码 127）。两个上限都取到实测拐点的一半。
+-- | 内部：单片最多几个文件。子进程的 argv 是这批路径加固定项；spawn 的 argv 现在按实际
+--   长度分配（见 gh#1124），这个上限只剩启动成本与单片结果规模的保守约束，不是定长 scratch
+--   的规避值。
 fmtShardMaxFilesPerShard : Int
 fmtShardMaxFilesPerShard = 48
 
--- | 内部：单片的路径字节上限（与 [fmtShardMaxFilesPerShard] 同属 argv 预算的下限约束）。
+-- | 内部：单片的 argv 字节上限（文件路径 + 固定实参），与 [fmtShardMaxFilesPerShard]
+--   同属 argv 预算的下限约束。固定实参计入，因为 `exe` 是绝对路径（Nix store 下约 100 B）。
 fmtShardMaxArgvBytes : Int
 fmtShardMaxArgvBytes = 3072
 
@@ -206,8 +207,8 @@ fmtSentinelMark : String
 fmtSentinelMark = strPack [30]
 
 -- | 内部：分片计划——`Nothing` 表示顺序执行（文件太少 / 并行度 1 / 显式关掉 / 拿不到自身路径）。
-fmtShardPlan : HasEff FsOp r, HasEff EnvOp r => List String -> Eff r (Maybe (String, List (List String)))
-fmtShardPlan paths =
+fmtShardPlan : HasEff FsOp r, HasEff EnvOp r => Bool -> List String -> Eff r (Maybe (String, List (List String)))
+fmtShardPlan check paths =
   if natToInt (length paths) < fmtShardMinFiles then
     pure Nothing
   else
@@ -219,20 +220,34 @@ fmtShardPlan paths =
       else
         do
           sized <- sizePaths paths
-          shards <- fmtShardCount (natToInt (length paths)) (pathBytes sized)
+          let argvBytes = argvPathBytes sized + fixedShardArgvBytes check exe
+          shards <- fmtShardCount (natToInt (length paths)) argvBytes
           if shards <= 1 then pure Nothing else pure (Just (exe, partitionShards shards sized))
 
--- | 内部：路径字节合计（spawn argv 预算的计费口径）。
-pathBytes : List (Int, String) -> Int
-pathBytes [] = 0
-pathBytes (item :: rest) = byteLength (secondOf item) + 1 + pathBytes rest
+-- | 内部：路径字节合计（spawn argv 预算的计费口径；文件内容大小不参与）。
+export argvPathBytes : List (Int, String) -> Int
+argvPathBytes [] = 0
+argvPathBytes (item :: rest) = byteLength (secondOf item) + 1 + argvPathBytes rest
+
+-- | 内部：分片子进程 argv 的固定前缀——自身路径、命令名、内部标记，`--check` 可选。
+fixedShardArgv : Bool -> String -> List String
+fixedShardArgv check exe = append [exe, "fmt", fmtInternalFlag] (if check then ["--check"] else [])
+
+-- | 内部：固定前缀的 argv 字节数（含每项结尾 NUL）。
+export fixedShardArgvBytes : Bool -> String -> Int
+fixedShardArgvBytes check exe = argvTextBytes (fixedShardArgv check exe)
+
+-- | 内部：一串 C 实参的字节数（每项 NUL 结尾）。
+argvTextBytes : List String -> Int
+argvTextBytes [] = 0
+argvTextBytes (arg :: rest) = byteLength arg + 1 + argvTextBytes rest
 
 -- | 内部：分片数——运行时并行度收敛到上限，`VUNA_FMT_SHARDS` 可覆盖（0 / 1 = 不分片）。
 --
--- 分片数另有**下限**：一片塞不下（文件数或路径字节超过 argv 预算）就必须多切，不能用更少的
--- 进程硬塞——那会让子进程 execve 失败。`files` / `pathBytes` 是这批目标的总量。
+-- 分片数另有**下限**：一片塞不下（文件数或 argv 字节超过预算）就必须多切，不能用更少的
+-- 进程硬塞。`files` / `argvBytes` 是这批目标的总量（`argvBytes` 含固定实参）。
 fmtShardCount : HasEff EnvOp r => Int -> Int -> Eff r Int
-fmtShardCount files pathBytes =
+fmtShardCount files argvBytes =
   do
     par <- Thread.parallelism
     raw <- envGetEnv "VUNA_FMT_SHARDS"
@@ -241,7 +256,7 @@ fmtShardCount files pathBytes =
       wanted = if trim raw == "" then cap else parseIntOr cap raw
       clamped = if wanted > cap then cap else wanted
       byFiles = ceilDiv files fmtShardMaxFilesPerShard
-      byBytes = ceilDiv pathBytes fmtShardMaxArgvBytes
+      byBytes = ceilDiv argvBytes fmtShardMaxArgvBytes
       needed = if byFiles > byBytes then byFiles else byBytes
     in if clamped <= 1 then pure 0 else pure (if clamped > needed then clamped else needed)
 
@@ -249,7 +264,7 @@ fmtShardCount files pathBytes =
 ceilDiv : Int -> Int -> Int
 ceilDiv n k = if k <= 0 then 0 else (n + k - 1) / k
 
--- | 内部：给每个路径量出字节数（量不到按 1 计：只影响分块平衡，不影响结果）。
+-- | 内部：给每个路径量出**文件内容**字节数（量不到按 1 计：只影响分块平衡，不影响 argv 预算）。
 sizePaths : HasEff FsOp r => List String -> Eff r (List (Int, String))
 sizePaths [] = pure []
 sizePaths (path :: rest) =
@@ -309,10 +324,9 @@ fmtShards check exe blocks =
     handles <- spawnShards check exe blocks []
     collectShards handles 0 0
 
--- | 内部：分片的 argv——自身路径 + `fmt` + 内部标记，后接本块的文件。
+-- | 内部：分片的 argv——固定前缀 + 本块的文件。
 shardArgv : Bool -> String -> List String -> List String
-shardArgv check exe block =
-  append [exe, "fmt", fmtInternalFlag] (append (if check then ["--check"] else []) block)
+shardArgv check exe block = append (fixedShardArgv check exe) block
 
 -- | 内部：起全部子进程（顺序 spawn，全部存活后一起跑）。
 spawnShards : HasEff ProcessOp r => Bool -> String -> List (List String) -> List Int -> Eff r (List Int)
