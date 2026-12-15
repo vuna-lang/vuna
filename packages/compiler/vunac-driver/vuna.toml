@@ -5,7 +5,6 @@ name = "vunac-driver"
 
 [dependencies]
 vuna-base = "../../shared/base"
-core = "../../shared/core"
 vuna-ir = "../../shared/ir"
 vunac-base = "../../shared/compiler-base"
 vunac-frontend = "../../shared/vunac-frontend"

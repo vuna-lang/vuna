@@ -1,10 +1,8 @@
 # vuna-base：标准库包（编译器与用户程序的第一个依赖）。
 [package]
 name = "vuna-base"
-# base 自己的模块不注入默认导入：core 由每个模块显式 import，Base 门面供依赖方自动注入。
-
-[dependencies]
-core = "../../shared/core"
+# `Core` 是编译器内建层，对每个模块自动可见（不需要 `[dependencies] core`）；
+# base 自己的模块靠显式 `import Core` 使用内建类型与 class，Base 门面供依赖方自动注入。
 
 
 
