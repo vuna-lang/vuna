@@ -9,13 +9,13 @@
 # 给进程启动与固定加载留噪声余量）。绝对时间不通机器比，增长率可比。
 #
 # 每档用**独立空 `VUNA_PKG_STATE`**：宿主若已有热 store，读数会被缓存稀释，指数级也可能被
-# 磨平成常数（口径同 compiler-growth）。可用 `VUNA_NATIVE_GROWTH_TIMEOUT`（秒）覆盖上限。
+# 磨平成常数（口径同 compiler-growth）。可用 `VUNA_CHECK_NATIVE_GROWTH_TIMEOUT_SECS`（秒）覆盖上限。
 set -eu
 out=${1:?usage: native-codegen-growth.sh OUT}
 : "${VUNAC:?VUNAC 未设置}"
 
 BASE=${VUNA_BASE:-$PWD/packages/shared/base}
-LIMIT=${VUNA_NATIVE_GROWTH_TIMEOUT:-120}
+LIMIT=${VUNA_CHECK_NATIVE_GROWTH_TIMEOUT_SECS:-120}
 RATIO_MAX=6
 SLACK_MS=5000
 

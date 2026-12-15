@@ -15,12 +15,12 @@
 #
 # 为什么单独一条：这项成本只在长链上显形，真实源码受 100 列格式化约束、链很短，
 # `compiler-growth` 那类「N 个同形定义」的探针看不见它。可用
-# `VUNA_RESOLVE_CHAIN_MAX_RATIO_MILLI` 覆盖阈值。
+# `VUNA_RESOLVE_RATIO_MILLI` 覆盖阈值。
 set -eu
 out=${1:?usage: resolve-chain-growth.sh OUT}
 : "${VUNAC:?VUNAC 未设置}"
 
-MAX_RATIO_MILLI=${VUNA_RESOLVE_CHAIN_MAX_RATIO_MILLI:-2500}
+MAX_RATIO_MILLI=${VUNA_RESOLVE_RATIO_MILLI:-2500}
 BASE=$PWD/packages/shared/base
 work=$(mktemp -d "${TMPDIR:-/tmp}/vuna-resolve-chain.XXXXXX")
 trap 'rm -rf "$work"' EXIT INT TERM

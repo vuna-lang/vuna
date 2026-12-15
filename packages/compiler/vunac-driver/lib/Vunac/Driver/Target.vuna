@@ -308,13 +308,13 @@ writeNativeCachesEff ctx mods files (w :: rest) =
                 (NativeUnitCache w.nuwKey text w.nuwClosures w.nuwRefs runtimeLines)
             writeNativeCachesEff ctx mods files rest
 
--- | `VUNA_KEEP_PLUGIN_IR` 非空时把载荷落盘（`.vuna-ir-<target>`）：native 已内建、不再编码，
+-- | `VUNA_KEEP_PLUGIN_IR=1` 时把载荷落盘（`.vuna-ir-<target>`）：native 已内建、不再编码，
 -- 但编码路径本身仍是 GC 敏感的回归面（#296），调试与稳定性探针都要能重放同一份载荷。
 keepPluginIr : HasEff FsOp r, HasEff EnvOp r => String -> String -> IrProgram -> Eff r Int
 keepPluginIr outDir target program =
   do
     keepIr <- envGetEnv "VUNA_KEEP_PLUGIN_IR"
-    if keepIr == "" then
+    if keepIr /= "1" then
       pure 0
     else
       do
@@ -416,10 +416,10 @@ runBackend target bin irText printResult outDir =
     payload <- if hasDiag then fsReadFile (diagPathOf outDir target) else pure ""
     hasFiles <- fsFileExists (filesPathOf outDir target)
     filesPayload <- if hasFiles then fsReadFile (filesPathOf outDir target) else pure ""
-    -- `VUNA_KEEP_PLUGIN_IR` 非空时保留载荷：后端插件的 pass 链可以脱离整条编译命令单独重跑
+    -- `VUNA_KEEP_PLUGIN_IR=1` 时保留载荷：后端插件的 pass 链可以脱离整条编译命令单独重跑
     -- （`vuna-target-<t> --ir <载荷> --out <目录>`），二分插件改动不必每次重建编译器。
     keepIr <- envGetEnv "VUNA_KEEP_PLUGIN_IR"
-    _ <- if keepIr == "" then fsRemoveFile (irPathOf outDir target) else pure 0
+    _ <- if keepIr /= "1" then fsRemoveFile (irPathOf outDir target) else pure 0
     _ <- if hasFiles then fsRemoveFile (filesPathOf outDir target) else pure 0
     _ <- if hasDiag then fsRemoveFile (diagPathOf outDir target) else pure 0
     if timedOut then
