@@ -1,0 +1,4 @@
+-- 负例：effect 操作块的行首列必须与首条操作对齐。
+effect console
+  fun print : String -> Nat
+    fun eprint : String -> Int

@@ -236,6 +236,22 @@ export record Ctor(..) where
 export ctorSpan : Ctor -> Span
 ctorSpan c = nodeRefSpan c.ctorRef
 
+-- | `effect` 块里一条操作的种类：普通操作 `fun`，控制操作 `ctl`。
+export data EffectOpKind(..) : Type where
+  EffOpFun : EffectOpKind
+  EffOpCtl : EffectOpKind
+
+-- | 一条操作声明：种类 + 名字 + 类型表达式 + 该操作行的节点。
+export record EffOp(..) where
+  effOpKind : EffectOpKind
+  effOpName : String
+  effOpType : Expr
+  effOpRef : NodeRef
+
+-- | 操作行自身的源码范围。
+export effOpSpan : EffOp -> Span
+effOpSpan op = nodeRefSpan op.effOpRef
+
 -- | 类型声明上 `metric <形态>` 的六种形态（闭合集合）。`field` / `sum` 的名字是宿主的字段；
 -- 语义检查（同模块、字段存在）在 Elab。
 export data MetricKind(..) : Type where
@@ -265,6 +281,9 @@ export data Decl(..) : Type where
   -- `supers` 是父类约束（`Functor f => Applicative f` 的前缀），放在参数与方法之间。
   DClass : String -> List ClassParam -> List Expr -> List ClassMethod -> NodeRef -> Decl
   DInstance : List Expr -> Expr -> List Decl -> NodeRef -> Decl
+  -- `effect <name> [params]` + 缩进的操作块：名字、类型参数、操作表、节点。
+  -- 作为 `EffLabel <族>` 的 op 族与 sender 由 Loader 展开（`Loader.Effects`）。
+  DEffect : String -> List String -> List EffOp -> NodeRef -> Decl
 
 -- 模块头与导出项。
 -- XBare 是裸名导出，XTypeAll 是 `T(..)`，XModule 是 `module B` 整模块重导出。
@@ -483,6 +502,7 @@ declRef (DFun name pats body r) = r
 declRef (DRecord name params fields derivings viaField lin mkind r) = r
 declRef (DClass name params supers methods r) = r
 declRef (DInstance ctxE head methods r) = r
+declRef (DEffect name params ops r) = r
 
 export declSpan : Decl -> Span
 declSpan d = nodeRefSpan (declRef d)
@@ -551,6 +571,21 @@ ctorDisplayName name =
         [] => base
         fam :: _rest => "${fam}.${base}"
 
+-- | 首字节小写 ASCII 字母换成大写；其它输入原样返回。
+export capitalizeFirst : String -> String
+capitalizeFirst s =
+  case strUnpack s of
+    c :: rest => if c >= 97 && c <= 122 then strPack ((c - 32) :: rest) else s
+    [] => s
+
+-- | `effect` 生成的 op 族名：效果名首字母大写后加 `Op`（`console` → `ConsoleOp`）。
+export effectFamilyName : String -> String
+effectFamilyName name = capitalizeFirst name ++ "Op"
+
+-- | `effect` 操作生成的构造子名：操作名首字母大写（`print` → `Print`）。
+export effectCtorName : String -> String
+effectCtorName name = capitalizeFirst name
+
 export typeArity : Expr -> Int
 typeArity (EApp (EVar "->" _) [x, rest] _) = 1 + typeArity rest
 typeArity _ = 0
@@ -575,6 +610,7 @@ declCtorArity name (d :: rest) =
     DFun name _pats _body _sp => declCtorArity name rest
     DClass _tname _params _supers _methods _sp => declCtorArity name rest
     DInstance _ctxE _head _methods _sp => declCtorArity name rest
+    DEffect _ename _params _ops _sp => declCtorArity name rest
 
 export declNames : Decl -> List String
 declNames (DFun name pats body _) = [name]
@@ -585,6 +621,7 @@ declNames (DData dname params kind ctors derivings viaField dataKind style lin m
 declNames (DRecord dname params fields derivings viaField lin mkind _) = [dname]
 declNames (DClass tname params supers methods _) = map classMethodName methods
 declNames (DInstance ctxE head methods _) = []
+declNames (DEffect ename params ops _) = map effOpName ops
 
 -- 顶层可见名字（把 data / record / class 的**类型名**也算进来）。
 -- Loader 用它判断「是不是本模块声明的名字」；DT 的类型名可以在值层位置出现
@@ -601,6 +638,9 @@ declAllNames (DFun name pats body _) = [name]
 declAllNames (DAxiom name ty mkind _) = [name]
 declAllNames (DSig name ctx ty _) = [name]
 declAllNames (DInstance ctxE head methods _) = []
+declAllNames (DEffect ename params ops _) =
+  effectFamilyName ename
+    :: append (map (\op => effectCtorName (effOpName op)) ops) (append (map effOpName ops) params)
 
 _declCtors : Decl -> List String
 _declCtors (DData dname params kind ctors derivings viaField dataKind style lin mkind _) =
@@ -611,6 +651,7 @@ _declCtors (DFun name pats body _) = []
 _declCtors (DAxiom name ty mkind _) = []
 _declCtors (DSig name ctx ty _) = []
 _declCtors (DInstance ctxE head methods _) = []
+_declCtors (DEffect ename params ops _) = map (\op => effectCtorName (effOpName op)) ops
 
 export ctorsOf : List Decl -> List String
 ctorsOf decls = concatMap _declCtors decls
@@ -623,6 +664,7 @@ declTypeNames (DFun name pats body _) = []
 declTypeNames (DAxiom name ty mkind _) = []
 declTypeNames (DSig name ctx ty _) = []
 declTypeNames (DInstance ctxE head methods _) = []
+declTypeNames (DEffect ename params ops _) = [effectFamilyName ename]
 
 export typeNamesOf : List Decl -> List String
 typeNamesOf decls = concatMap declTypeNames decls
@@ -636,6 +678,7 @@ declDerivings (DSig name ctx ty _) = []
 declDerivings (DFun name pats body _) = []
 declDerivings (DClass name params supers methods _) = []
 declDerivings (DInstance ctxE head methods _) = []
+declDerivings (DEffect ename params ops _) = []
 
 -- | 声明上的尺寸度量（类型声明上的 `metric` 子句）。
 export declMetric : Decl -> Maybe MetricKind

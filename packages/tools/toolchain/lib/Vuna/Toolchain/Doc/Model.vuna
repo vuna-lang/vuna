@@ -472,6 +472,30 @@ itemsOfDecl table decls (DAxiom name ty _ sp) =
         []
     ]
 itemsOfDecl table decls (DInstance ctxE head methods sp) = []
+itemsOfDecl table decls (DEffect name params ops sp) =
+  if isPrivate name then
+    []
+  else
+    [
+      DocItem
+        name
+        "effect"
+        "effect ${name}"
+        (docForDecl table name)
+        (spanStartLine (nodeRefSpan sp))
+        (map (effectOpItem table name) ops)
+    ]
+
+-- | 内部：`effect` 操作条目（种类 `operation`）。
+effectOpItem : DocTable -> String -> EffOp -> DocItem
+effectOpItem table parent op =
+  DocItem
+    (effOpName op)
+    "operation"
+    "fun ${effOpName op} : ${renderType (effOpType op)}"
+    (docForMember table parent (effOpName op))
+    (spanStartLine (effOpSpan op))
+    []
 
 -- | 内部：声明表里是否有该名字的顶层签名。
 --

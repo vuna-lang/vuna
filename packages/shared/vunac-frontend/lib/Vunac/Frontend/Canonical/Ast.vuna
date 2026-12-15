@@ -183,10 +183,22 @@ data DeclTag : Type where
   DeclTagInstance : DeclTag
   -- 保留的 wire tag：`metric` 是类型声明上的子句，不是独立声明。
   DeclTagMetric : DeclTag
+  -- `effect` 声明（名字 + 类型参数 + 操作表）。
+  DeclTagEffect : DeclTag
 deriving (Eq, Enumerate)
 
 declTags : List DeclTag
 declTags = allValues
+
+-- | `EffectOpKind` 的 wire tag（`effOpTags` 的声明序）。
+data EffectOpKindTag : Type where
+  EffectOpKindTagFun : EffectOpKindTag
+  EffectOpKindTagCtl : EffectOpKindTag
+deriving (Eq, Enumerate)
+
+-- | `EffectOpKindTag` 的声明序（`allValues`）。
+effectOpKindTags : List EffectOpKindTag
+effectOpKindTags = allValues
 
 -- | metric 形态的 wire tag（`MetricKind` 的编码序）。
 data MetricKindTag : Type where
@@ -401,6 +413,25 @@ encCtorListGo : List Ctor -> List String -> List String
 encCtorListGo [] acc = acc
 encCtorListGo (x :: rest) acc = encCtor x (encCtorListGo rest acc)
 
+-- | effect 操作表。
+encEffOpList : List EffOp -> List String -> List String
+encEffOpList xs acc = "[${strFromInt (lenOf xs)}:" :: encEffOpListGo xs acc
+
+-- | effect 操作表的递归主体（计数头由 `encEffOpList` 写）。
+encEffOpListGo : List EffOp -> List String -> List String
+encEffOpListGo [] acc = acc
+encEffOpListGo (x :: rest) acc = encEffOp x (encEffOpListGo rest acc)
+
+-- | `EffectOpKind` 的 wire tag：`fun` / `ctl`。
+effOpKindTag : EffectOpKind -> EffectOpKindTag
+effOpKindTag EffOpFun = EffectOpKindTagFun
+effOpKindTag EffOpCtl = EffectOpKindTagCtl
+
+-- | `EffOp` 的规范编码：种类 / 名字 / 类型表达式；`span` 丢弃。
+encEffOp : EffOp -> List String -> List String
+encEffOp (EffOp kind name ty _) acc =
+  encTagAt effectOpKindTags (effOpKindTag kind) $ encStr name $ encExpr ty acc
+
 -- | 记录字段表。
 encFieldList : List Field -> List String -> List String
 encFieldList xs acc = "[${strFromInt (lenOf xs)}:" :: encFieldListGo xs acc
@@ -530,6 +561,8 @@ encDecl (DClass name params supers methods _) acc =
     (encStr name $ encClassParamList params $ encExprList supers $ encClassMethodList methods acc)
 encDecl (DInstance ctxE head methods _) acc =
   encTagAt declTags DeclTagInstance $ encExprList ctxE $ encExpr head $ encDecls methods acc
+encDecl (DEffect name params ops _) acc =
+  encTagAt declTags DeclTagEffect $ encStr name $ encStrList params $ encEffOpList ops acc
 
 -- ---------------------------------------------------------------
 -- 解码（roundtrip 自检用；要求恰好消费完）
@@ -670,6 +703,49 @@ decExpr fuel bytes =
             Just ExprTagFloat => thenPair (decStr (fuel - 1) b1) (\v1, b2 => Just (EFloat v1 (detachedNodeRef noSpan), b2))
       )
 
+-- | 解析 effect 操作表（元素数 + fuel 双重递减）。
+decEffOpList : Int -> Cur -> Maybe (List EffOp, Cur)
+decEffOpList fuel bytes =
+  if fuel <= 0 then
+    Nothing
+  else
+    case decListHead fuel bytes of
+      Nothing => Nothing
+      Just (n, b1) => decEffOpListItems (fuel - 1) n b1 []
+
+-- | effect 操作表的解析循环。
+decEffOpListItems : Int -> Int -> Cur -> List EffOp -> Maybe (List EffOp, Cur)
+decEffOpListItems fuel n bytes acc =
+  if fuel <= 0 then
+    Nothing
+  else if n <= 0 then
+    Just (reverse acc, bytes)
+  else
+    case decEffOp (fuel - 1) bytes of
+      Nothing => Nothing
+      Just (x, b1) => decEffOpListItems (fuel - 1) (n - 1) b1 (x :: acc)
+
+-- | 解析 `EffOp`：tag 落回 `effectOpKindTags` 再穷尽匹配。
+decEffOp : Int -> Cur -> Maybe (EffOp, Cur)
+decEffOp fuel bytes =
+  if fuel <= 0 then
+    Nothing
+  else
+    thenPair (decTag fuel bytes) (
+        \tag, b1 =>
+          case tagOfIndex effectOpKindTags tag of
+            Nothing => Nothing
+            Just EffectOpKindTagFun => decEffOpName EffOpFun (fuel - 1) b1
+            Just EffectOpKindTagCtl => decEffOpName EffOpCtl (fuel - 1) b1
+      )
+
+-- | 种类 tag 之后的 `名字 + 类型表达式`。
+decEffOpName : EffectOpKind -> Int -> Cur -> Maybe (EffOp, Cur)
+decEffOpName kind fuel bytes =
+  thenPair
+    (decStr fuel bytes)
+    (\name, b1 => thenPair (decExpr fuel b1) (\ty, b2 => Just (EffOp kind name ty noNodeRef, b2)))
+
 -- | 解析 `Ctor`：tag 必须与 `encCtor` 一致。
 export decCtor : Int -> Cur -> Maybe (Ctor, Cur)
 decCtor fuel bytes =
@@ -771,6 +847,7 @@ decDecl fuel bytes =
             Just DeclTagRecord => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decList decStr (fuel - 1) b2) (\v2, b3 => thenPair (decList decField (fuel - 1) b3) (\v3, b4 => thenPair (decList decStr (fuel - 1) b4) (\v4, b5 => thenPair (decBool (fuel - 1) b5) (\v5, b6 => thenPair (decBool (fuel - 1) b6) (\v6, b7 => thenPair (decMaybe decMetricKind (fuel - 1) b7) (\v7, b8 => Just (DRecord v1 v2 v3 v4 v5 v6 v7 noNodeRef, b8))))))))
             Just DeclTagClass => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decList decClassParam (fuel - 1) b2) (\v2, b3 => thenPair (decExprList (fuel - 1) b3) (\vsup, bsup => thenPair (decList decClassMethod (fuel - 1) bsup) (\v3, b4 => Just (DClass v1 v2 vsup v3 noNodeRef, b4)))))
             Just DeclTagInstance => thenPair (decExprList (fuel - 1) b1) (\v1, b2 => thenPair (decExpr (fuel - 1) b2) (\v2, b3 => thenPair (decDecls (fuel - 1) b3) (\v3, b4 => Just (DInstance v1 v2 v3 noNodeRef, b4))))
+            Just DeclTagEffect => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decList decStr (fuel - 1) b2) (\v2, b3 => thenPair (decEffOpList (fuel - 1) b3) (\v3, b4 => Just (DEffect v1 v2 v3 noNodeRef, b4))))
             -- 保留的 wire tag：不产生也不接受（`metric` 是类型声明上的子句）。
             Just DeclTagMetric => Nothing
       )

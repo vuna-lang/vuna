@@ -985,6 +985,7 @@ exportMarkerFollows st =
     PTok (TKw "newtype") _ => True
     PTok (TKw "record") _ => True
     PTok (TKw "class") _ => True
+    PTok (TKw "effect") _ => True
     PTok (TKw "axiom") _ => True
     PTok (TKw "linear") _ => True
     PTok (TKw "opaque") _ => True
@@ -1045,6 +1046,11 @@ parseExportedPlain op st ds =
         ps1 st (ExpectedToken "value signature") "value signature"
       else
         parseClassExport st ds
+    PTok (TKw "effect") _ =>
+      if opacityGiven op then
+        ps1 st (ExpectedToken "value signature") "value signature"
+      else
+        parseEffectExport st ds
     PTok (TKw "axiom") _ => parseAxiomExport op st ds
     PTok (TKw "transparent") _ => ps1 st (ExpectedToken "value signature") "value signature"
     PTok (TKw "opaque") _ => ps1 st (ExpectedToken "value signature") "value signature"
@@ -1208,6 +1214,17 @@ parseClassExport st ds =
                       )
                 )
           )
+    )
+
+-- | `export effect <name>`：导出展开后的 op 族（类型 + 构造子 + sender）。导出的类型名是
+-- `effect console` 生成的 `ConsoleOp`。
+parseEffectExport : PState -> DeclStart -> Check (ParsedDecl, PState)
+parseEffectExport st ds =
+  Vunac.Base.Check.step (parseEffect st ds) (
+      \decl, st1 =>
+        case decl of
+          DEffect name _params _ops _r => OkC (ParsedDecl Nothing (Just decl) (Just $ ESType (effectFamilyName name) EMAll $ declSpan decl) Nothing Nothing, st1)
+          _ => icInternal "parseEffectExport: not an effect"
     )
 
 -- class 头：`[C1 a, C2 b =>] Name params`。父类约束在 class 名之前（Haskell 风格）。
@@ -1390,6 +1407,7 @@ parseDeclBody st ds =
     PTok (TKw "axiom") _ => parseAxiom st ds
     PTok (TKw "record") _ => parseRecord False st ds
     PTok (TKw "class") _ => parseClass st ds
+    PTok (TKw "effect") _ => parseEffect st ds
     PTok (TKw "instance") _ => parseInstance st ds
     -- 声明位的运算符名：`(==) : ...` / `(<+>) x y = ...`（与 class 方法 / instance 方法 /
     -- 构造子一致）。裸符号写法（`<+> x y = ...`）同样接受。
@@ -1958,6 +1976,74 @@ parseClass st ds =
                 )
           )
     )
+
+-- | effect 声明：`effect <name> [params]` + 缩进操作块 `fun <op> : Ty`。
+-- `ctl` 与类型参数由 Loader 展开时拒绝（`TC_EffectDeclUnsupported`），语法上保留。
+parseEffect : PState -> DeclStart -> Check (Decl, PState)
+parseEffect st ds =
+  Vunac.Base.Check.bind
+    (expectKw st "effect")
+    (\st1 => Vunac.Base.Check.step (expectDottedIdent st1) (\name, st2 => Vunac.Base.Check.step (parseEffectParams (stateFuel st2) st2) (\params, st3 => Vunac.Base.Check.step (parseEffectOps st3) (\ops, st4 => OkC (DEffect name params ops (declRefAt st ds st4), st4)))))
+
+-- effect 的类型参数：`effect ask(a)`。v1 只接受并保留，展开时报不支持。
+-- | 类型参数：`effect ask(a)`；v1 只保留，展开时报不支持。
+parseEffectParams : Int -> PState -> Check (List String, PState)
+parseEffectParams fuel st =
+  if atSym st "(" then
+    Vunac.Base.Check.bind
+      (expectSym st "(")
+      (\st1 => Vunac.Base.Check.step (parseParams (fuel - 1) st1) (\params, st2 => Vunac.Base.Check.bind (expectSym st2 ")") (\st3 => OkC (params, st3))))
+  else
+    OkC ([], st)
+
+-- | 操作块：比声明所在块更深的一层缩进。
+parseEffectOps : PState -> Check (List EffOp, PState)
+parseEffectOps st =
+  if isEof st then
+    OkC ([], st)
+  else
+    case peekPos st of
+      Pos _line col _ _ => if layoutContinuesAt st col then withLayout (LayoutBlock col) st (\stE => parseEffectOpList (stateFuel stE) stE col) else OkC ([], st)
+
+-- | 逐行读操作；列首必须与首条操作对齐，更深报 `PS_UnexpectedIndentInEffect`。
+parseEffectOpList : Int -> PState -> Int -> Check (List EffOp, PState)
+parseEffectOpList fuel st opCol =
+  if fuel <= 0 then
+    icFuel "parser"
+  else if isEof st then
+    OkC ([], st)
+  else
+    case peekPos st of
+      Pos _line col _ _ => if col == opCol then Vunac.Base.Check.step (parseEffectOp st) (\op, st1 => Vunac.Base.Check.step (parseEffectOpList (fuel - 1) st1 opCol) (\rest, st2 => OkC ((::) op rest, st2))) else if col > opCol then ps0 st UnexpectedIndentInEffect else OkC ([], st)
+
+-- | 一条 effect 操作（`fun <op> : Ty`）；单独成节点以挂注释，载荷按 class 方法签名记录。
+parseEffectOp : PState -> Check (EffOp, PState)
+parseEffectOp st =
+  withExtent
+    CstMethodKind
+    (\op => semMethod (ClassMethod (effOpName op) [] (effOpType op) (effOpRef op)))
+    st
+    (\st0 => parseEffectOpBody st0 st0.openNodeId)
+
+-- | 一条操作的主体：种类词 + 名字 + 签名。
+parseEffectOpBody : PState -> Int -> Check (EffOp, PState)
+parseEffectOpBody st nid =
+  case peekTok st of
+    PTok (TIdent _) _ =>
+      if atIdentName st "fun" then
+        Vunac.Base.Check.step (expectIdent st) (\_, st1 => parseEffectOpName EffOpFun st1 nid)
+      else if atIdentName st "ctl" then
+        Vunac.Base.Check.step (expectIdent st) (\_, st1 => parseEffectOpName EffOpCtl st1 nid)
+      else
+        ps1 st (ExpectedToken "fun or ctl") "fun or ctl"
+    _ => ps1 st (ExpectedToken "fun or ctl") "fun or ctl"
+
+-- | 操作名（标识符或括号运算符）与 `: 类型`。
+parseEffectOpName : EffectOpKind -> PState -> Int -> Check (EffOp, PState)
+parseEffectOpName kind st nid =
+  Vunac.Base.Check.step
+    (expectDeclName st)
+    (\name, st1 => Vunac.Base.Check.bind (expectSym st1 ":") (\st2 => Vunac.Base.Check.step (parseExpr (stateFuel st2) st2) (\ty, st3 => Vunac.Base.Check.bind (rejectCtxSuffix st3) (\st3b => OkC (EffOp kind name ty (NodeRef nid (spanOf st st3)), st3b)))))
 
 -- class 参数：裸标识符（kind 由方法签名推断）或 `(a b : Kind)` / `(a : Kind)`。
 parseClassParams : Int -> PState -> Check (List ClassParam, PState)
