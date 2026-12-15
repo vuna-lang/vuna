@@ -1,7 +1,7 @@
 [check]
 name = "vuna-hygiene"
 cost = "fast"
-tags = ["kind:static", "always"]
+tags = ["kind:static", "side:compiler", "side:tools", "kind:ci", "kind:meta", "kind:test"]
 weight = 95
 timeout = 300
 requires = ["vuna-fmt", "vuna-lint"]
