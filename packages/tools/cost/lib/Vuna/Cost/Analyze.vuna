@@ -527,6 +527,18 @@ nthArg i args =
       [] => Nothing
       _ :: rest => nthArg (i - 1) rest
 
+-- | 名字是否由 [primCost] 建模（判据即「调用点不会因为它是原语而落 ⊤」）。
+-- 用空实参探测：`primCost` 对这些名字返回 `Just`，其余返回 `Nothing`。
+export isModeledPrim : String -> Bool
+isModeledPrim name =
+  case primCost isModeledPrimEnv 1 name [] of
+    Just _ => True
+    Nothing => False
+
+-- | 内部：`isModeledPrim` 的探测环境（没有定义、没有尺寸，只看名字是否命中）。
+isModeledPrimEnv : AnalyzeEnv
+isModeledPrimEnv = AnalyzeEnv (DefTable [] [] []) [] [] [] emptySizeEnv [] [] False 1
+
 -- | 内部：尺寸环境是否为空。
 sizeEnvEmpty : SizeEnv -> Bool
 sizeEnvEmpty env =
@@ -816,8 +828,8 @@ isSmallListGuard : Expr -> Bool
 isSmallListGuard (EApp (EVar name _) [EInt _ _, _] _) = opName name == "shortList"
 isSmallListGuard _ = False
 
--- | 内部：语言内建的构造子 / 运算符 / 原语调用一律 O(1)。
-isPrimitiveShape : String -> Bool
+-- | 语言内建的构造子 / 运算符 / 原语调用一律 O(1)。
+export isPrimitiveShape : String -> Bool
 isPrimitiveShape name =
   name
     == "::"
@@ -1034,6 +1046,12 @@ isMutual env name =
     callees = calleesOf name sites
   in anyMutualCallee sites name callees
 
+-- | 互递归判定：`callee` 能否沿模块内调用站点回到 `caller`（`sites` 来自 `siteCollect`）。
+-- 调用者与被调者是同一个名字时不算互递归（自递归由求解器处理）。
+export mutualWith : List Elab.Site -> String -> String -> Bool
+mutualWith sites caller callee =
+  if callee == caller then False else reaches sites caller 64 callee [caller]
+
 -- | 内部：某个 caller 的直接 callee。
 calleesOf : String -> List Elab.Site -> List String
 calleesOf _ [] = []
@@ -1047,12 +1065,7 @@ calleesOf caller (site :: rest) =
 anyMutualCallee : List Elab.Site -> String -> List String -> Bool
 anyMutualCallee _ _ [] = False
 anyMutualCallee sites target (callee :: rest) =
-  if callee == target then
-    anyMutualCallee sites target rest
-  else if reaches sites target 64 callee [target] then
-    True
-  else
-    anyMutualCallee sites target rest
+  if mutualWith sites target callee then True else anyMutualCallee sites target rest
 
 -- | 内部：带 fuel 的可达性。
 reaches : List Elab.Site -> String -> Int -> String -> List String -> Bool
