@@ -1,6 +1,6 @@
 /* 手写 C 对照：与 graph_bfs.vuna 同算法（BFS：邻接数组 + 访问标记 + 环形队列）。
-   .vuna 用 Base.Container.Queue 存 (节点, 距离)、HashSet 去重；.ml 用标准库 Queue + Hashtbl。
-   这里按 .ml 的口径用扁平邻接表（每节点 2 条边：(7i+3) mod N、(13i+5) mod N）、字节访问标记
+   .vuna 用 Base.Container.Queue 存 (节点, 距离)、HashSet 去重。
+   这里用扁平邻接表（每节点 2 条边：(7i+3) mod N、(13i+5) mod N）、字节访问标记
    与 FIFO 数组队列，只依赖 libc。输出 = 所有可达节点的距离和 + 节点数，与 .vuna 一致。
    规模 N 从 argv[1] 读入。 */
 #include <inttypes.h>

@@ -1,5 +1,5 @@
 /* 手写 C 对照：与 queue.vuna 同算法（FIFO：push / pop / size）。
-   .vuna 用 Base.Container.Queue（双列表），.ml 用标准库可变 Queue；按 .ml 的口径这里手写
+   .vuna 用 Base.Container.Queue（双列表）；这里手写
    环形缓冲队列（2 倍扩容），只依赖 libc。push 值 k*3-7、FIFO 弹出顺序、累加与 size 口径
    都与 .vuna 一致（vuna 的队列是持久结构，主程序加的是弹出前原始队列的 size = N）。
    规模 N 从 argv[1] 读入。 */

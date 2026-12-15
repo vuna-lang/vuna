@@ -5,12 +5,12 @@
  *   score (run N 0) + score (run N Box { v = 0 })          = 1000000
  *
  * C 侧表示要点：
- *   - vuna 靠字典派发同一份 `run`；C 没有隐式字典，按 `.ml` 的显式字典 record
+ *   - vuna 靠字典派发同一份 `run`；C 没有隐式字典，按显式字典 record
  *     语义做单态展开：Int 一组、Box 一组，各自静态 step/score/run，run 里直调
  *     对应实例的 step（等价于把字典字段内联成常量后特化）。
  *   - Int 是 64 位有符号 → int64_t。
  *   - Box 是单字段 record → 只含一个 int64_t 的 struct，按值传递/返回；`{ b | v =
- *     b.v + 1 }` 写成拷贝一份再改字段（不分配堆对象，与 `.ml` 把 Box 退化成 int
+ *     b.v + 1 }` 写成拷贝一份再改字段（不分配堆对象，与 vuna 的
  *     的数值语义一致）。
  *   - N 从 argv 读；loop 里的 asm 屏障告诉 GCC 每轮的值都可能被外部改写，避免它
  *     把“纯递增”的循环折叠成闭式、直接跳过 N 次迭代。

@@ -5,7 +5,7 @@
  *
  * C 侧表示要点：
  *   - `alias record Uid { uid : Int }` 是透明包装：Show / Eq / Ord / Hashable 都委托给
- *     底层 Int，所以这里就是 int64 值（对应 .ml 的 `Uid of int`）；"show" 即十进制长度。
+ *     底层 Int，所以这里就是 int64 值（对应 vuna 的透明包装）；"show" 即十进制长度。
  *   - 集合是 1024 桶链；哈希只决定挂哪条链，不参与输出。
  *   - Int 是 64 位有符号 → int64_t；N 从 argv 读，避免 GCC 折成闭式。
  */

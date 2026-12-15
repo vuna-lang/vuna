@@ -3,7 +3,6 @@ import Base
 -- T1 micro：六种比较关系物化成 0/1（`setcc` + `movzx`），结果累加。
 -- 比较结果作为尾调用实参传给下一轮，避免 `IrIf` 把它直接融合成分支；
 -- 循环变量保持原子槽，不引入 `let`（wasm 尾调用也能发 `return_call`）。
--- 手写 OCaml 对照见 scalar_cmp.ml（同算法）。
 loop : Int -> Bool -> Bool -> Bool -> Bool -> Bool -> Bool -> Int -> Int
 loop acc lt le eq ne gt ge n =
   if n <= 0 then

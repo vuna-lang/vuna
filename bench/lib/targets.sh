@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 三端产物构建与度量（`bench/run.sh` 与 `bench/artifact.sh` 共用）。
+# 产物构建与度量（`bench/run.sh` 与 `bench/artifact.sh` 共用）。
 #
 # 调用方在 source 前设置：VUNA_BIN、CC_BIN、WASM_RUNNER、WASM_OPT_BIN、WASM_OPT_FLAGS、
 # WASM_OPT_LEVEL、NODE_BIN、REPO。
@@ -7,14 +7,12 @@
 # 不解析命令行、不打印表格。
 #
 # 产物口径：
-#   * vuna_ocaml：`vuna compile` 写 `.ml` 文件集 + `build.sh`，`build.sh`（ocamlopt）链接出 `prog`；
 #   * native：`vuna compile` 写 `.s` 文件集，`cc` 按固定参数链接出静态 `prog`；
 #   * wasm：`vuna compile` 写 `main.wat`，`wasm-tools parse` 汇编成 `main.wasm`，
-#           再经 `wasm-opt -O3` 优化（与 `build.sh` 的默认阶段一致）；
+#           再经 `wasm-opt -O3` 优化（与 `build.sh` 的默认阶段一致）。
 #
 # 字节可比性：生成物不含绝对路径/时间戳；`build.sh` 先进入产物目录、用相对模块名编译，
-# 因此 OCaml 产物调试信息里记录的是相对路径，二进制字节也不随构建目录漂移。
-# `cc` / `ocamlopt` / `wasm-tools` 由 flake 固定版本，故大小可跨机器比较。
+# 二进制字节不随构建目录漂移。`cc` / `wasm-tools` 由 flake 固定版本，故大小可跨机器比较。
 
 vuna_now_ms() { date +%s%3N; }
 
@@ -52,7 +50,6 @@ vuna_time_cmd() {
 
 vuna_target_ext() {
   case $1 in
-    vuna_ocaml) printf 'ml' ;;
     native) printf 's' ;;
     wasm) printf 'wat' ;;
     *) printf '' ;;
@@ -65,7 +62,6 @@ vuna_toolchain() { # target dir [extra.c ...]
   shift 2
   local -a csrcs=("$@")
   case $target in
-    vuna_ocaml) ( cd "$dir" && sh build.sh prog "${csrcs[@]}" ) ;;
     native)
       ( cd "$dir" && "$CC_BIN" -static -nostdlib -no-pie -Wl,--build-id=none -o prog \
           $(find . -name '*.s' -type f | LC_ALL=C sort) "${csrcs[@]}" )
@@ -97,7 +93,7 @@ vuna_build_target() {
   local -a csrcs=("$@")
   mkdir -p "$dir"
   if ! vuna_time_cmd "$dir.codegen.log" \
-      "$VUNA_BIN" compile "$src" "$dir" --target "$(vuna_target_name "$target")"; then
+      "$VUNA_BIN" compile "$src" "$dir" --target "$target"; then
     printf 'codegen failed (%s): %s\n' "$target" "$dir.codegen.log" >&2
     tail -n 20 "$dir.codegen.log" >&2 || true
     return 1
@@ -121,15 +117,8 @@ vuna_build_target() {
   LAST_POST_CPU_MS=$LAST_CPU_MS
 }
 
-vuna_target_name() {
-  case $1 in
-    vuna_ocaml) printf 'ocaml' ;;
-    *) printf '%s' "$1" ;;
-  esac
-}
-
-# 热工具链一次调用：ocaml 的 build.sh 走内容哈希、命中即跳过；native 走完整重链；
-# wasm 重新汇编 + 优化。设置 LAST_WARM_MS / LAST_WARM_CPU_MS（不能放命令替换里调用）。
+# 热工具链一次调用：native 走完整重链；wasm 重新汇编 + 优化。设置
+# LAST_WARM_MS / LAST_WARM_CPU_MS（不能放命令替换里调用）。
 vuna_toolchain_warm() { # target dir [extra.c ...]
   local target=$1 dir=$2
   shift 2

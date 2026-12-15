@@ -3,7 +3,7 @@
 #
 # 这是唯一以「真实大效应程序」为负载的基准：编译器自己跑在库机器上。
 # 与 vuna-perf / compiler.sh 的分工：
-#   * vuna-perf 测生成程序；compiler.sh 测 OCaml 后端的 CLI；
+#   * vuna-perf 测生成程序；compiler.sh 测工具链 CLI；
 #   * 本脚本测 native 后端的编译器（`nix build .#vunac-native-with-native --out-link result-native`）。
 #
 # 用法（仓库根目录）：
