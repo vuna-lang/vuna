@@ -215,7 +215,7 @@ milestone，并按 draft / ready 推进关联 issue 的原生 status。关联 is
 3. `gate`：不装 Nix、不跑检查，只聚合 `plan` / `run` 的结论。required check 是
    **`verify / gate`**；plan 失败、任一 run 失败都会让它失败，空计划允许 `run` skipped。
 
-本地预览与执行：
+本地预览与执行（完整 PR 门禁由 CI 在开 PR 后跑；下面是预览 / 复现）：
 
 ```console
 nix develop .#check -c vuna-dev verify plan --profile pr --changed origin/main
