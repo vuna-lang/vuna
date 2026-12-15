@@ -367,8 +367,7 @@ describe x y = if x == y then show x else show x ++ "/" ++ show y
 
   局部签名的自由小写名按**外层作用域之外**量化；约束生成**局部**字典 binder
   （`{_dctx<level> : Dict_C a}`，名字按插入点的绝对 level）。区别在作用域：这些字典随局部
-  函数自己的 λ 链传入，调用点按实例搜索补，**不**参与 `liftFreeDictGoals`。行成员约束（旧写法）只在
-  顶层签名支持（局部签名里报 `[TC_ConstraintNotDict]`）。
+  函数自己的 λ 链传入，调用点按实例搜索补，**不**参与 `liftFreeDictGoals`。
 - class 方法签名同样可以写约束前缀：
 
   ```vuna

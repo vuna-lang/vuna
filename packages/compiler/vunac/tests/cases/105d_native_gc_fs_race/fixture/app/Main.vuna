@@ -16,7 +16,7 @@ loop k n = if n <= 0 then pure True else do
   if ok then loop k (n - 1) else pure False
 
 worker : Int -> Eff [] (Result Bool)
-worker k = runFsError "fs-error" (runFsHost (loop k 80))
+worker k = runFsError (runFsHost (loop k 80))
 
 main : Eff [] Int
 main = do
