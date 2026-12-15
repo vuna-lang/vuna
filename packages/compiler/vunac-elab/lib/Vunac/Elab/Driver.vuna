@@ -255,7 +255,7 @@ solveDeclaredDictGoalsGo ec binders goals kept acc =
               in case solveMeta (ecDefTbl ec) (ecSolsP ec) (b.declDictLevel + 1) m [] $ VNeutral $ NVar b.declDictName b.declDictLevel [] of
                 OkC sols2 =>
                   solveDeclaredDictGoalsGo
-                    (ecPutSols ec (solsList sols2))
+                    (ecPutSolsOf ec sols2)
                     binders
                     rest
                     kept

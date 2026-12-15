@@ -1000,8 +1000,7 @@ solveCtxGoalsGo ctx nCtx ec ((g@(Constraint cid kind m dom cspan cdepth)) :: res
           let
             k = nCtx - 1 - i
           in case solveMeta (ecDefTbl ec) (ecSolsP ec) (ctxDepth ctx) m [] $ VNeutral $ NVar (ctxDictName k) (ctxDepth ctx - nCtx + k) [] of
-            OkC sols2 =>
-              solveCtxGoalsGo ctx nCtx (ecPutSols ec (solsList sols2)) rest kept ((m, k) :: acc)
+            OkC sols2 => solveCtxGoalsGo ctx nCtx (ecPutSolsOf ec sols2) rest kept ((m, k) :: acc)
             ErrC _e => solveCtxGoalsGo ctx nCtx ec rest kept acc
 
 matchCtxDictIdx : Ctx -> Int -> Value -> Ec -> Maybe Int
@@ -1048,7 +1047,7 @@ resolveRigidGoalsGo globals ctx sp minCid ((g@(Constraint cid kind m dom cspan c
       ErrC e => tcErr1 sp (InstanceContextMissing (showValue dom)) (showValue dom)
       OkC (rep, ec1) =>
         case solveMeta (ecDefTbl ec1) (ecSolsP ec1) (ctxDepth ctx) m [] (eval (ctxEnv CtxEnvDeclared ctx) rep) of
-          OkC sols2 => resolveRigidGoalsGo globals ctx sp minCid rest kept ((m, rep) :: acc) $ ecPutSols ec1 $ solsList sols2
+          OkC sols2 => resolveRigidGoalsGo globals ctx sp minCid rest kept ((m, rep) :: acc) $ ecPutSolsOf ec1 sols2
           -- 解不进去就不许替换：acc 不变、goal 退回 kept（与 `solveCtxGoalsGo` /
           -- `Driver.solveDeclaredDictGoalsGo` 的失败分支同形）。残留的未解 ?m 会在收尾
           -- 报 `TC_UnsolvedMetavar`，比静默写入一个没过 occurs / 作用域检查的字典好。
@@ -1180,7 +1179,7 @@ domainsEqual ec a b =
 export solveLiftedMeta : Ec -> String -> Int -> Int -> Ec
 solveLiftedMeta ec name level m =
   case solveMeta (ecDefTbl ec) (ecSolsP ec) (level + 1) m [] $ VNeutral $ NVar name level [] of
-    OkC sols2 => ecPutSols ec (solsList sols2)
+    OkC sols2 => ecPutSolsOf ec sols2
     ErrC _e => ec
 
 -- 同域的其余目标都解到同一只字典 binder（去重）。

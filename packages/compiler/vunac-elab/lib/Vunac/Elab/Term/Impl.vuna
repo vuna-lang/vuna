@@ -1979,7 +1979,7 @@ constrainDictDomFuel fuel globals ec ctx dom args sp =
                         Just v =>
                           case solveMeta (ecDefTbl ec) (ecSolsP ec) (ctxDepth ctx) a [] v of
                             -- `v` 来自 ctx 下的 probe 推断：按 ctx 深度 quote。
-                            OkC sols2 => OkC $ ecPutSols ec $ solsList sols2
+                            OkC sols2 => OkC $ ecPutSolsOf ec sols2
                             ErrC _e => OkC ec
                         Nothing => OkC ec
                   )
@@ -3256,7 +3256,7 @@ rowSubValue ec fuel actual expected =
 -- | 自动行 lift：`actual : Eff r a` 遇到期望 `Eff (Cons e r) a` 时返回插入
 -- `Base.Effect.Core.weaken` 的项与 conv 解出的 Ec；条件不满足 / weaken 不可见 / 期望为空行时
 -- 返回 Nothing。
--- BOOTSTRAP-TODO(0.1.0-alpha.4): 行合一接管后删除 tryEffLift 的 check 方向兜底（#1152 删除清单）。
+-- BOOTSTRAP-TODO(0.1.0-alpha.5): 行合一接管后删除 tryEffLift 的 check 方向兜底（#1152 删除清单）。
 tryEffLift : Ctx -> List (String, Term) -> Ec -> Value -> Value -> Term -> Maybe (Term, Ec)
 tryEffLift ctx globals ec expected actual term =
   case globalsLookup effWeakenName globals ec of
@@ -3398,7 +3398,7 @@ checkLamFuel fuel globals ctx ec ((name, nameSp) :: rest) body expected sp =
                 let
                   piVal = VPi "_" False RigOmega domVal (Closure [] codTerm)
                 in case solveMeta (ecDefTbl ec2) (ecSolsP ec2) lvl m [] piVal of
-                  OkC sols2 => checkLamFuel (fuel - 1) globals ctx (ecPutSols ec2 (solsList sols2)) ((name, nameSp) :: rest) body piVal sp
+                  OkC sols2 => checkLamFuel (fuel - 1) globals ctx (ecPutSolsOf ec2 sols2) ((name, nameSp) :: rest) body piVal sp
                   ErrC _ => tcErr0 sp LambdaTooManyParams
       VType _ => tcErr0 sp LambdaTooManyParams
       VLam _ _ _ => tcErr0 sp LambdaTooManyParams

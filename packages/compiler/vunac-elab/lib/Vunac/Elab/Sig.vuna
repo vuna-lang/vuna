@@ -186,7 +186,7 @@ sigArityOf tbl n =
 sigArgKindOf : SigScanTbl -> String -> Maybe Expr
 sigArgKindOf tbl n = HashMap.lookup n tbl.stArgKind
 
--- BOOTSTRAP-TODO(0.1.0-alpha.4): 行内核落地后删除 HasEff 糖（#1152 删除清单）。
+-- BOOTSTRAP-TODO(0.1.0-alpha.5): 行内核落地后删除 HasEff 糖（#1152 删除清单）。
 -- 签名约束里的 `HasEff e r` / `Member e r`：只收集 `r` 的域覆盖（Row），供量化使用。
 -- `e` 是 op 族（`HasEff`）或行条目（`Member`）；`Member` 本身仍是 data family，不是 class。
 memberDomainOverrides : List Expr -> List (String, Expr)

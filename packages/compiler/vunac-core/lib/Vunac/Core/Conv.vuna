@@ -427,8 +427,9 @@ convValueListsFuel fuel defs sols depth _ _ =
 -- 剩余条目由尾行吸收：
 --   * 闭 + 闭：剩余必须为空；
 --   * 开 + 闭：开侧不能有剩余，闭侧剩余全部解给尾变量；
---   * 开 + 开：一侧无剩余时把另一侧剩余接到自己的尾巴上；两侧都有剩余时没有
---     fresh 尾可用，按不匹配处理（宁可失败也不猜一个非最一般解）。
+--   * 开 + 开：一侧无剩余时把另一侧剩余接到自己的尾巴上；两侧都有剩余时，若两条尾
+--     都是未解元变量，就造一个 fresh 共享尾（`?m1 := left ∪ fresh`、`?m2 := right ∪ fresh`），
+--     这是两侧集合相等的最一般解；有一条尾是刚性行时仍按不匹配处理（不替刚性行发明条目）。
 -- 条目含未解 meta 时不参与去重（去重是集合语义，不能在标签未定时合并）。
 -- | 条目是否可参与去重（没有未解 meta）。
 rowEntryConcrete : Sols -> Value -> Bool
@@ -500,7 +501,35 @@ convRowTailsFuel fuel defs sols depth r1 r2 left right tail1 tail2 =
       RowOpen t1 =>
         case tail2 of
           RowClosed => if isNilRowList left then convFuel (fuel - 1) defs sols depth t1 (rowValueOf right) else mismatchAt depth r1 r2
-          RowOpen t2 => if isNilRowList left && isNilRowList right then convFuel (fuel - 1) defs sols depth t1 t2 else if isNilRowList left then convFuel (fuel - 1) defs sols depth t1 (rowPrepend right t2) else if isNilRowList right then convFuel (fuel - 1) defs sols depth t2 (rowPrepend left t1) else mismatchAt depth r1 r2
+          RowOpen t2 => if isNilRowList left && isNilRowList right then convFuel (fuel - 1) defs sols depth t1 t2 else if isNilRowList left then convFuel (fuel - 1) defs sols depth t1 (rowPrepend right t2) else if isNilRowList right then convFuel (fuel - 1) defs sols depth t2 (rowPrepend left t1) else convRowTailsFreshFuel (fuel - 1) defs sols depth r1 r2 left right t1 t2
+
+-- | 两条尾都开且两边都还有剩余条目：两条尾都是未解元变量时造一个 fresh 共享尾，
+-- 让两侧集合相等；任一尾是刚性行时保持保守失败。
+convRowTailsFreshFuel : Int -> HashMap String Term -> Sols -> Int -> Value -> Value -> List Value -> List Value -> Value -> Value -> Check Sols
+convRowTailsFreshFuel fuel defs sols depth r1 r2 left right t1 t2 =
+  if fuel <= 0 then
+    icFuel "row"
+  else
+    case t1 of
+      VMeta m1 [] =>
+        case t2 of
+          VMeta m2 [] =>
+            case solsLookup m1 sols of
+              Just _ => mismatchAt depth r1 r2
+              Nothing =>
+                case solsLookup m2 sols of
+                  Just _ => mismatchAt depth r1 r2
+                  Nothing =>
+                    if m1 == m2 then
+                      mismatchAt depth r1 r2
+                    else
+                      let
+                        p = solsFresh depth sols
+                        fresh = VMeta (firstOf p) []
+                        sols2 = secondOf p
+                      in OkC $ solsCons m2 (rowPrepend left fresh) $ solsCons m1 (rowPrepend right fresh) sols2
+          _ => mismatchAt depth r1 r2
+      _ => mismatchAt depth r1 r2
 
 -- | 逐条为左侧条目找合一对象；找不到的进左剩余，最后交给尾行处理。
 convRowEntriesFuel : Int -> HashMap String Term -> Sols -> Int -> Value -> Value -> List Value -> List Value -> List Value -> RowTail -> RowTail -> Check Sols
