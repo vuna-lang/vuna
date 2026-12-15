@@ -96,6 +96,25 @@ DEC-cost-no-sig）。分析粒度是 `(pkg, module, def)`，逐定义只比较 `
   `checks/data/vuna-cost-unmodeled.tsv`（**52** 条）里带 reason；`field` / `sum` 必须带探针。
 - `checks.vuna-cost-recompute`：类别 1 必须 `exact`，类别 2 必须仍带同一假设。
 
+## 跨模块摘要
+
+`analyze` / `check` 把传入的多个 `PATH` 一起加载成一个项目：模块按 import 图拓扑序分析，
+每个定义的分析结果就是它的**摘要**（界按该定义自己的形参编号表示）。调用点按实参尺寸代入
+摘要，等价于把被调定义内联后再求界：
+
+- 只在**已加载模块**之间合成。依赖包没有一起给出（`PATH` 缺它）就没有摘要，边落 `⊤`。
+- 解析只走 `import` 声明：全限定名、`import … as` 的别名、以及 import 模块名末段
+  （`MutDynArray.raw` 里的 `MutDynArray`）。facade 重导出不解析——`import Base` 不提供
+  `Base.append` 的摘要。
+- 不可代入的一律 `⊤`：摘要里出现 `Iter` / `Fuel` 符号（定义内部的循环度量）、实参个数与
+  形参个数不符（部分应用）、实参尺寸推不出、被调者自己放弃。
+- 模块 import 成环时没有拓扑序：环里的模块按模块名顺序收尾，**先分析的一方看不到后者的
+  摘要**，环上的调用因此合成成 `⊤`（sound）。
+- `$` 与嵌套应用（`(f a) b`）都按一次真实调用处理：应用头是形参、未知名字或摘要不可用时
+  落 `⊤`。这一条修正了把 `$` 当内建算子、从而漏算被调者的旧口径。
+- 高阶（被调者把某个形参当函数应用）没有摘要：`withMutRef` / `Array.init` 这类组合子因此
+  是 `⊤`；表条目里的 `CtCallback` 是手写的替代。
+
 ## 命令
 
 ```console
@@ -123,9 +142,8 @@ nix run .#vuna -- cost recompute [--format text|json] [--check FILE] [--write FI
 
 ### `frontier`：成本树的断点
 
-`analyze` 只做模块内，跨模块调用落 `⊤` 且不给原因。`frontier` 不改变任何界：它把从入口
-可达的定义沿调用图展开（跨模块也展开），逐定义给出**同一个** `analyze` 界，并把每条会让
-父定义界断掉的边分类。`ENTRY` 是 `Module.def`，或全局唯一的裸定义名（重复即报歧义）。
+`frontier` 不改变任何界：它把从入口可达的定义沿调用图展开（跨模块也展开），逐定义给出
+**同一个** `analyze` 界，并把每条会让父定义界断掉的边分类。`ENTRY` 是 `Module.def`，或全局唯一的裸定义名（重复即报歧义）。
 `PATH` 是加载的源码根（缺省 `.`）；只有加载了的模块才能被展开，依赖的包要一并给出。
 
 文本输出以 `entry` / `nodes` / `blockers` 三行计数开头，随后每行 `node` 或 `blocker`：
@@ -148,7 +166,7 @@ blocker<TAB>size-unknown<TAB>4<TAB>Vuna.Fmt.Cli.sentinelCounts<TAB>Base.Data.Str
 
 | 类别 | 含义 / 下一步 |
 | --- | --- |
-| `cross-module` | 被调定义在另一个已加载模块：没有它的摘要（跨模块合成不存在） |
+| `cross-module` | 被调定义在另一个已加载模块，但没有可用摘要（自身放弃 / 形参个数不符 / 尺寸未知） |
 | `cycle` | 跨模块环：被调链能沿展开图回到调用者（SCC 未联立） |
 | `mutual-recursion` | 与调用者同一模块内 SCC（`scc=N` 是组大小）：求解器整体给 `⊤` |
 | `unmodeled` | 符号在 `unmodeled` 清单里，说明列原因 |
@@ -159,7 +177,7 @@ blocker<TAB>size-unknown<TAB>4<TAB>Vuna.Fmt.Cli.sentinelCounts<TAB>Base.Data.Str
 | `ambiguous` | 多个 import 模块都定义了这个名字 |
 
 判定顺序与 `Vuna.Cost.Analyze` 的调用点解析一致：局部绑定 / 自递归 → 互递归组 → 字段选择 /
-构造子 / 语言内建 → 代价表 → 同模块定义 → 未建模 / 原语 → 跨模块。补充口径：
+构造子 / 语言内建 → 代价表 → 同模块定义 → 跨模块摘要 → 未建模 / 原语。补充口径：
 
 - **表优先于同模块定义**（与 `lookupEntry` / `lookupDef` 的先后一致）；互递归组例外，
   组内调用单独标成 `mutual-recursion`。
@@ -255,9 +273,8 @@ blocker<TAB>size-unknown<TAB>4<TAB>Vuna.Fmt.Cli.sentinelCounts<TAB>Base.Data.Str
 - **`metric` 形态**：子句有六种形态（`struct` / `field` / `sum` / `size` / `index` /
   `opaque`），但逐定义分析当前按 `Elem` 计量，只有表条目通过 `Formal` 的 `MetricDecl`
   拿到容器度量；用户声明的 `struct` / `size` / `index` 不改变 `vuna cost analyze` 的结果。
-- **分析范围**：只做模块内，同模块 helper 会被内联；跨模块调用只查表或给 `⊤`，
-  不建跨模块调用图。高阶函数只识别直接 lambda / 回调实参的有限形态，更深的结构给
-  `⊤` 或触发 fuel。
+- **分析范围**：同模块 helper 会被内联；跨模块调用合成到**摘要**上（见下节「跨模块摘要」）。
+  高阶函数只识别直接 lambda / 回调实参的有限形态，更深的结构给 `⊤` 或触发 fuel。
 - **通道**：逐定义只分析 `time`；`alloc` 在表侧有条目，`live` 恒 `Top`。不做空间峰值。
 
 上述近似统一登记在 [gh#1048](https://github.com/vuna-lang/vuna/issues/1048)；
