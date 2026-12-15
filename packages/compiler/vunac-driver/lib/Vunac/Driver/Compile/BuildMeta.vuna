@@ -35,8 +35,7 @@ import Vunac.Frontend.Packages.Pkg
 -- ---------------------------------------------------------------
 -- 目的：同输入同产物 + 依赖闭包哈希 + 同哈希跳过。meta 只记录**模块名**与内容哈希
 -- （模块名由模块根相对路径推导，跨机器稳定）；不记录绝对路径/时间戳。
--- `build` 链接成功后写；`compile` / `build --no-compile` 不写（seed rotation 与快照
--- 只认 .ml/build.sh）。
+-- `build` 链接成功后写；`compile` / `build --no-compile` 不写（构建快照只认落盘产物）。
 metaSchema : Int
 metaSchema = 4
 
