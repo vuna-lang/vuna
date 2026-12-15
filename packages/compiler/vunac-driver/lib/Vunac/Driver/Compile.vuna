@@ -37,6 +37,7 @@ import Vunac.Driver.Compile.IfaceStore
 import Vunac.Driver.Compile.UnitMemo
 import Vunac.Driver.Iface
 import Vunac.Driver.BuiltinState
+import Vunac.Builtin
 import Vunac.Base.Diagnostic.Codec
 import Vunac.Frontend.Ast
 import Vunac.Loader.Load
@@ -403,9 +404,12 @@ rawClosureModsEff ctx =
 closureModOfRoot : String -> ClosureMod -> Bool
 closureModOfRoot name m = m.cmPkg == name
 
+-- 内建模块（`Core`）没有对应的 root / 依赖包：它由 `appendCoreImport` 注入，必须始终保留，
+-- 否则「本包导出面」与「工具 / 会话读路径」会各算一套 `cmAddr`（Core 退化成 `ext:Core`）。
 closureModsOfRoots : List ClosureMod -> List Root -> List ClosureMod
 closureModsOfRoots raw roots =
-  dedupClosureMods (concatMap (\r => filter (closureModOfRoot (rootName r)) raw) roots)
+  dedupClosureMods
+    (concatMap (\r => filter (\m => closureModOfRoot (rootName r) m || isBuiltinModule m.cmName) raw) roots)
 
 -- 本包 `lib/` 与本包 `app/` 的 `rootName` 相同，按 rootName 投影会重复收集**同一个
 -- 源文件**；按路径去重，不能按模块名——不同依赖包可以各导出一个同名模块，那一层
