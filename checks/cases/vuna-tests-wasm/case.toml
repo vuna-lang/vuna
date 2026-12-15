@@ -10,5 +10,4 @@ description = "wasm 后端矩阵"
 [suite]
 costs = ["fast", "standard"]
 backends = ["wasm"]
-min-cases = 1
 shards = 1

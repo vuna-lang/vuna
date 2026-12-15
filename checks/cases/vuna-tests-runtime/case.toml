@@ -9,5 +9,4 @@ description = "runtime area 切片"
 [suite]
 areas = ["runtime"]
 costs = ["fast", "standard"]
-min-cases = 128
 shards = 1

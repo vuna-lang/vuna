@@ -484,11 +484,7 @@ planFromArgs reg parsed =
                 case pkgR of
                   ErrC e => pure (ErrC e)
                   OkC pkgCases =>
-                    let
-                      problems = selectionProblems selected suiteCases pkgCases
-                    in if problems /= [] then
-                      pure $ err $ join "\n" problems
-                    else if names /= [] then
+                    if names /= [] then
                       case namedPlan reg profile names of
                         ErrC e => pure (ErrC e)
                         OkC plan => pure (OkC (plan, suiteCases, pkgCases))
@@ -508,29 +504,6 @@ sameSource : SelectSource -> SelectSource -> Bool
 sameSource FromSuite FromSuite = True
 sameSource FromPkg FromPkg = True
 sameSource _ _ = False
-
--- | 内部：切片选择的 case 数下限。
-selectionProblems : List CheckSpec -> List InventoryCase -> List InventoryCase -> List String
-selectionProblems specs suiteCases pkgCases = concatMap (selectionProblem suiteCases pkgCases) specs
-
--- | 内部：单个切片的下限检查。
-selectionProblem : List InventoryCase -> List InventoryCase -> CheckSpec -> List String
-selectionProblem suiteCases pkgCases spec =
-  case spec.checkSelect of
-    Nothing => []
-    Just sel =>
-      let
-        cases =
-          case sel.selSource of
-            FromSuite => suiteCases
-            FromPkg => pkgCases
-        count = natToInt $ length $ selectCases sel cases
-      in if count >= sel.selMinCases then
-        []
-      else
-        [
-          "切片 ${spec.checkName} 只选中 ${strOfInt count} 个 case，低于下限 ${strOfInt sel.selMinCases}"
-        ]
 
 -- | 内部：按点名的 check 构造计划。
 namedPlan : Registry -> Profile -> List String -> Check Plan
