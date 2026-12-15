@@ -26,8 +26,9 @@
 工作树里的生成物由 devShell / pre-commit / `vuna-run-tests` 自动补齐；裸 checkout 手动跑
 自检时可用 `nix run .#vuna-builtin-artifact -- --pkg packages/shared/core --out
 packages/compiler/vunac-driver/lib/Vunac/Builtin/CoreState.vuna --surface-out
-packages/tools/toolkit-core/lib/Vuna/Toolkit/CoreSurface.vuna` 生成。`vuna-base` 声明 `core`
-依赖，`Base.Data.Bool` / `Base.Data.List` / `Base.Data.Nat` 等模块从 `Core` 重导出类型与核心 class。
+packages/tools/toolkit-core/lib/Vuna/Toolkit/CoreSurface.vuna` 生成。`Core` 由编译器内建、对每个
+模块自动可见，所以 `vuna-base` 不声明 `core` 依赖；`Base.Data.Bool` / `Base.Data.List` /
+`Base.Data.Nat` 等模块从 `Core` 重导出类型与核心 class。
 
 ## 模块
 

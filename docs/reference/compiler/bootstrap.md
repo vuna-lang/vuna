@@ -35,7 +35,7 @@ stage3 ← stage2 编译同一份源码      stage2 == stage3（fixed point）
 - `build-version`：发布时的完整版本串。
 
 TCB 边界不变：编译器入口闭包（`packages/compiler/vunac/app/Main.vuna` 的 import 闭包，
-含它依赖的 `vuna-ir` / `vunac-base` / `vuna-base` / `core` 与内建 native 后端）可以进锚点；
+含它依赖的 `vuna-ir` / `vunac-base` / `vuna-base`、内建模块 `Core` 与内建 native 后端）可以进锚点；
 工具链（fmt / lint / lsp / repl / test / dev / toolchain / release）与 `vuna-target-wasm`
 插件永不进入。`nix/bootstrap/forbidden.txt` 是黑名单，`nix/bootstrap/tcb-check.sh` 在自举链
 每一跳的 `.s` 产物上断言它。
