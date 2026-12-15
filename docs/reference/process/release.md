@@ -101,19 +101,20 @@ changelog：它们的发布说明由 `git log v<上一个发布>..HEAD` 现生�
 | 阶段 | 触发 | 做什么 |
 | --- | --- | --- |
 | 1. bump PR | `scripts/release/please.sh <version>` | 只改 `vuna.toml` 的 workspace 版本；PR 正文带这一版的发布说明（正式版取 `CHANGELOG.md` 段落，预览版取 `git log`）供审核 |
-| 2. `release.yml` | `vuna.toml` 变更落到 main / 手动 | 在**这个合并提交**上：发布门禁 → 自举链 → 打包 `vunac-<version>` → 用这一版 stage3 重建 bundle → 打 tag `v<version>`（指向该提交）→ 建 Release → 开锚点 PR |
-| 3. 锚点 PR | `release.yml` 自动创建并 arm | 只改 `bootstrap.lock` 指向 `v<version>`；用 `GITHUB_TOKEN` 推的 head 补一次 `verify`（`profile=pr`）作为 required check |
+| 2. `release.yml` | `vuna.toml` 变更落到 main / 手动 | 在**这个合并提交**上：发布门禁 → 自举链 → 打包 `vunac-<version>` → 用这一版 stage3 重建 bundle → 打 tag `v<version>`（指向该提交）→ 建 Release → 直推锚点 |
+| 3. 锚点直推 | `release.yml` 自动 | 只改 `bootstrap.lock` 指向 `v<version>`，用 `AUTOMERGE_TOKEN`（管理员 PAT）直推 main |
 | `nightly.yml` | 每日 `0 19 * * *`（北京 03:00）/ 手动 | `nightly` profile 全量门禁 → 构建 `kind=nightly`（版本日期取北京日期）→ 与上一夜摘要相同则跳过 → 更新滚动 `nightly` release |
 
 - **tag 打在本次构建的提交**（`$GITHUB_SHA`），不是构建期间可能前进后的 main HEAD：构建期间合并
   其它 PR 不影响这次发布。
 - **构建失败只消耗一个版本号**：修好后重新 `please.sh <下一个版本>`；不会留下半个 tag/Release
   （失败发生在建 tag 之前）。
-- 锚点 PR 只影响开发环境的下一次构建：`bootstrap.lock` 不参与产物 `+h` 摘要，所以它可以在发布
-  之后单独前进；进程稳定后 main 上的锚点始终等于当前版本。
-- 锚点 PR 用 `AUTOMERGE_TOKEN`（PAT）推分支与建 PR，这样它的 `pull_request` CI 会正常触发
-  （`GITHUB_TOKEN` 的事件不会再触发 workflow）；缺少这个 secret 时退回 `GITHUB_TOKEN`，并
-  显式补一次 `verify`（`profile=pr`）作为 required check。
+- 锚点提交只影响开发环境的下一次构建：`bootstrap.lock` 不参与产物 `+h` 摘要，所以它可以在发布
+  之后单独前进；稳定后 main 上的锚点始终等于当前版本。
+- 锚点提交**直推 main**（不经过 PR/队列）：`AUTOMERGE_TOKEN` 是仓库管理员 PAT，
+  `scripts/github/github-branch-protection.sh` 为 `RepositoryRole: admin` 开了 ruleset bypass。
+  发布 job 里的门禁（`release` profile + 自举链）比 main 的 verify 更严，锚点文件又不参与产物
+  摘要；直推之后 `main` profile 的 verify 仍会作为事后验证跑一遍（失败由 `main-red` 兜底）。
 - 产物只提供 `x86_64-linux`（单平台，不做多平台矩阵）；要加平台时同时定命名与校验口径。
 - Release 每次上传的资产：
 
@@ -135,7 +136,7 @@ changelog：它们的发布说明由 `git log v<上一个发布>..HEAD` 现生�
 
 ### 7.1 在 tag 上重建
 
-tag 指向的提交里 `bootstrap.lock` 还是**上一版**（锚点 PR 在 tag 之后才合），所以在 tag 上
+tag 指向的提交里 `bootstrap.lock` 还是**上一版**（锚点直推在 tag 之后），所以在 tag 上
 `nix build` 会用上一版编译器做 stage 0：代码与版本串与发布资产相同，**二进制字节不同**（发布
 资产由本版 stage3 构建）。这是「tag 只对应代码与版本、锚点随后前进」的取舍；需要逐字节复现
 发布产物时以 Release 里的 `vunac-<version>` 作为 stage 0（`VUNA_BOOTSTRAP_LOCAL`）。

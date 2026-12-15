@@ -100,9 +100,9 @@ scripts/github/pr.sh wait <n>
 
 - `scripts/release/please.sh <version>` 只开 **bump PR**（`vuna.toml` 版本 + PR 正文里的发布
   说明），默认不 arm，人审后合并。
-- 合并后 `release.yml` 在这个合并提交上构建全部产物、打 tag `v<version>`、建 Release，再自动
-  开一个只改 `bootstrap.lock` 的 PR 并 arm。
-- 特性 PR 不动 `bootstrap.lock`；要用新语法 / 新 API 时等含它的版本发布、锚点 PR 合并后再改。
+- 合并后 `release.yml` 在这个合并提交上构建全部产物、打 tag `v<version>`、建 Release，再把只改
+  `bootstrap.lock` 的提交直推 main。
+- 特性 PR 不动 `bootstrap.lock`；要用新语法 / 新 API 时等含它的版本发布、锚点直推后再改。
 - 发布流程之外要修锚点用 `scripts/release/pin-bootstrap.sh [VERSION]`（读该版本 Release 的
   `SHA256SUMS`）。命令与边界见 [`bootstrap.md`](../../../docs/reference/compiler/bootstrap.md)。
 

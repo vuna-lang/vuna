@@ -18,8 +18,6 @@ concurrency:
 
 permissions:
   contents: write
-  pull-requests: write
-  actions: write
 
 jobs:
   publish:
@@ -169,41 +167,38 @@ jobs:
               --title "vuna $VERSION" --notes-file notes.md --latest
           fi
 
-      # 锚点在任何开发环境的下一次构建生效：开一个只改 `bootstrap.lock` 的 PR 并 arm。
-      # `bootstrap.lock` 不参与产物摘要，这个 PR 不改任何代码。
-      #
-      # 推 / 建 PR 用 `AUTOMERGE_TOKEN`（PAT）：`GITHUB_TOKEN` 的事件不会再触发 workflow，
-      # PR 的 required check 会挂不上。没有这个 secret 时退回 `GITHUB_TOKEN` 并显式补一次
-      # 轻量 verify（`profile=pr`）。
-      - name: 开锚点 PR
+      # 锚点在任何开发环境的下一次构建生效：只改 `bootstrap.lock`，直推 main。
+      # `bootstrap.lock` 不参与产物摘要，发布侧的门禁（`release` profile + 自举链）比 main 的
+      # verify 更严；push 之后 `main` profile 的 verify 仍会作为事后验证跑一遍。
+      # 直推用 `AUTOMERGE_TOKEN`（管理员 PAT）过 ruleset（`github-branch-protection.sh` 里
+      # 为 RepositoryRole admin 开了 bypass）。
+      - name: 前进锚点（直推 main）
         env:
-          GH_TOKEN: ${{ secrets.AUTOMERGE_TOKEN || github.token }}
-          PUSH_TOKEN: ${{ secrets.AUTOMERGE_TOKEN || github.token }}
-          HAS_PAT: ${{ secrets.AUTOMERGE_TOKEN != '' }}
+          GH_TOKEN: ${{ github.token }}
+          PUSH_TOKEN: ${{ secrets.AUTOMERGE_TOKEN }}
           VERSION: ${{ steps.v.outputs.version }}
         run: |
-          branch="chore/bootstrap-$VERSION"
-
-          # 已经指向这一版时（重复运行）不再开 PR。
+          test -n "$PUSH_TOKEN" || { echo "缺少 AUTOMERGE_TOKEN secret" >&2; exit 1; }
+          git fetch -q origin main
+          git checkout -q -B main origin/main
           if grep -qx "version = \"$VERSION\"" bootstrap.lock; then
             echo "bootstrap.lock 已指向 v$VERSION，跳过"
             exit 0
           fi
-
-          git fetch -q origin main
-          git checkout -q -B "$branch" origin/main
           sh scripts/release/pin-bootstrap.sh "$VERSION"
           git add bootstrap.lock
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -q -m "chore(bootstrap): 锚点指向 v$VERSION 的发布产物"
           git remote set-url origin "https://x-access-token:${PUSH_TOKEN}@github.com/${{ github.repository }}.git"
-          git push -q origin "$branch"
-
-          if ! gh pr view "$branch" >/dev/null 2>&1; then
-            gh pr create --head "$branch" --base main \
-              --title "chore(bootstrap): 锚点指向 v$VERSION" \
-              --body "发布 \`v$VERSION\` 之后把 \`bootstrap.lock\` 指到这一版的 stage 3 编译器（只影响开发环境的下一次构建；不参与产物摘要）。"
-          fi
-          if [ "$HAS_PAT" != "true" ]; then
-            gh workflow run verify.yml --ref "$branch" -f profile=pr
-          fi
-          gh pr merge "$branch" --auto || true
+          # main 可能在构建期间前进：重试几次 fast-forward push。
+          for _ in 1 2 3; do
+            if git push -q origin main; then
+              echo "bootstrap.lock → v$VERSION 已直推 main"
+              exit 0
+            fi
+            git fetch -q origin main
+            git rebase -q origin/main || { git rebase --abort; break; }
+          done
+          echo "直推 main 失败（连续冲突）" >&2
+          exit 1
