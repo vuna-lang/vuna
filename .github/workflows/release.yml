@@ -194,6 +194,9 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -q -m "chore(bootstrap): 锚点指向 v$VERSION 的发布产物"
+          # actions/checkout 在 http.extraheader 里写入了 GITHUB_TOKEN 的 Authorization；
+          # 它会盖掉 URL 里的 PAT，必须清掉才会按 PAT 的身份推送（PAT 才有 ruleset bypass）。
+          git config --local --unset-all http.https://github.com/.extraheader 2>/dev/null || true
           git remote set-url origin "https://x-access-token:${PUSH_TOKEN}@github.com/${{ github.repository }}.git"
           # main 可能在构建期间前进：重试几次 fast-forward push。
           for _ in 1 2 3; do
