@@ -647,6 +647,14 @@ effRowRemName = langItemText LiEffRowRemName
 export effRowAppendName : String
 effRowAppendName = langItemText LiEffRowAppendName
 
+-- | 行删除的新名字 `Base.Effect.Core.rowRestrict`（与 `rowRem` 同一条归约）。
+export effRowRestrictName : String
+effRowRestrictName = langItemText LiEffRowRestrictName
+
+-- | 行拼接的新名字 `Base.Effect.Core.rowExtend`（与 `rowAppend` 同一条归约）。
+export effRowExtendName : String
+effRowExtendName = langItemText LiEffRowExtendName
+
 -- | 行成员证明族 `Base.Effect.Core.Member`（Type-1 归纳族）。
 export effMemberFamilyName : String
 effMemberFamilyName = langItemText LiEffMemberFamilyName
