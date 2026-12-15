@@ -1509,7 +1509,6 @@ caseRunArgv env cache selector bin =
         "TMPDIR=${env.envTmp}",
         "VUNA_PKG_STATE=${env.envStore}",
         "VUNA_BASE=${env.envBase}",
-        "VUNA_CASE_REPO=${env.envRepo}",
         "VUNA_CASE_FILTERS=${filters}",
         "VUNA_CASE_CASES=${cases}",
         "VUNA_CASE_FAIL_FAST=${failFast}",

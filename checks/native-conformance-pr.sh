@@ -12,14 +12,15 @@
 # 成本 1.5–2 分钟，PR 上不值得。
 #
 # 超时与并发按 CI runner（16 GiB）标定：单成员峰值 RSS 5–6 GiB，所以 selfhost 2 路；
-# parity 每条命令只编一个小程序，4 路。可用 env 覆盖。
+# parity 每条命令只编一个小程序，4 路。可用 env 覆盖。这里的缺省值是 PR 档策略：
+# `nix/tools/backend-check.sh` 的缺省值对应独立整轮，PR 档在这里覆盖。
 set -eu
 
 OUT=${1:?usage: native-conformance.sh OUT}
 : "${VUNA_ALT_NATIVE:?VUNA_ALT_NATIVE 未设置（自举出的 native 编译器）}"
 
-SCOPES=${VUNA_CONFORMANCE_SCOPES:-selfhost,parity}
-TARGETS=${VUNA_CONFORMANCE_TARGETS:-native,wasm}
+SCOPES=${VUNA_BACKEND_SCOPES:-selfhost,parity}
+TARGETS=${VUNA_BACKEND_TARGETS:-native,wasm}
 SELFHOST_JOBS=${VUNA_BACKEND_SELFHOST_JOBS:-2}
 JOBS=${VUNA_BACKEND_JOBS:-4}
 MAX_FAILS=${VUNA_BACKEND_MAX_FAILS:-10}
