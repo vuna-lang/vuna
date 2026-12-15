@@ -11,6 +11,7 @@ import Base.Data.List as List
 import Vunac.Tool.Elab as Elab
 import Vunac.Frontend.Ast
 import Vuna.Cost.Bound
+import Vuna.Cost.Name
 import Vuna.Cost.Size
 import Vuna.Cost.Solve
 import Vuna.Cost.Table
@@ -23,6 +24,22 @@ export record DefTable where
   defCtors : List String
   -- | 投影表（`siteCollect` 用）。
   defProjs : List (String, List Int)
+
+-- | 跨模块摘要：被调定义的界，按它自己的形参编号表示，外加形参个数。
+export record Summary where
+  -- | 被调定义的界（`Param i` 是它的第 `i` 个形参）。
+  summaryBound : Bound
+  -- | 形参个数；与调用点实参个数不符时不能实例化。
+  summaryArity : Int
+
+-- | 调用点上摘要的三种状态。
+export data SummaryUse(..) : Type where
+  -- | 摘要可用，已按实参尺寸合成出具体界。
+  SummaryComposed : Bound -> SummaryUse
+  -- | 摘要存在，但实参尺寸未知 / 界本身是 `⊤`，合成不出具体界。
+  SummaryDegraded : SummaryUse
+  -- | 没有可用摘要（目标未知 / 不在摘要里 / 形参个数不符 / 含不可代入符号）。
+  SummaryUnavailable : SummaryUse
 
 -- | 分析环境。
 export record AnalyzeEnv where
@@ -44,6 +61,12 @@ export record AnalyzeEnv where
   anEntryMode : Bool
   -- | 递归预算。
   anFuel : Int
+  -- | 当前模块名（跨模块摘要的解析上下文）。
+  anModule : String
+  -- | 当前模块的 import 列表。
+  anImports : List Import
+  -- | 已算好的跨模块摘要：`模块.定义` → 摘要。
+  anSummaries : HashMap String Summary
 
 -- | 一个定义的分析结果。
 export record Analysis where
@@ -55,6 +78,57 @@ export record Analysis where
   analysisWitness : Maybe (List Int)
   -- | 递归站点上的被调名（去重、排序）；链式递归没有分支路径时用它做见证。
   analysisCallees : List String
+
+-- | 求解结果的界；放弃按 `⊤` 处理。
+export resultBound : SolveResult -> Bound
+resultBound result =
+  case boundOf result of
+    Just bound => bound
+    Nothing => Top
+
+-- | 一条定义的分析结果 + 形参个数 → 摘要。
+export summaryOf : Int -> Analysis -> Summary
+summaryOf arity analysis = Summary (resultBound analysis.analysisResult) arity
+
+-- | 摘要的键：`模块.定义`。
+export summaryKey : String -> String -> String
+summaryKey moduleName defName = moduleName ++ "." ++ defName
+
+-- | 摘要在调用点上实例化：形参个数相符、界只含 `Param` 符号、代入后不是 `⊤`。
+export applySummary : Summary -> SizeEnv -> List Expr -> SummaryUse
+applySummary summary sizes args =
+  if length args /= summary.summaryArity then
+    SummaryUnavailable
+  else if not (summaryComposable summary.summaryBound) then
+    SummaryUnavailable
+  else
+    case substituteCallArgs (map (sizeOfExpr sizes) args) summary.summaryBound of
+      Top => SummaryDegraded
+      composed@(Monos _) => SummaryComposed composed
+
+-- | 摘要的界能不能被代入：只允许形参符号（`Iter` / `Fuel` 是定义内部的循环度量）。
+summaryComposable : Bound -> Bool
+summaryComposable bound =
+  case normalize bound of
+    Top => False
+    Monos monos => allMonoParam monos
+
+-- | 每个单项式的符号来源都是形参。
+allMonoParam : List Mono -> Bool
+allMonoParam [] = True
+allMonoParam ((Mono powers) :: rest) = allPowerParam powers && allMonoParam rest
+
+-- | 每个幂的符号来源都是形参。
+allPowerParam : List SymPower -> Bool
+allPowerParam [] = True
+allPowerParam (power :: rest) = isParamPower power && allPowerParam rest
+
+-- | 单个幂的符号来源是形参。
+isParamPower : SymPower -> Bool
+isParamPower power =
+  case power.powerSymbol.symbolOrigin of
+    Param _ => True
+    _ => False
 
 -- | 构造定义表。
 export defTableOf : List Decl -> DefTable
@@ -264,13 +338,76 @@ costOfExprFuel env fuel expr =
       ERecUpdate base fields _ => sumTerm (costOfExprFuel env (fuel - 1) base) $ sumTerms $ map (\field => costOfExprFuel env (fuel - 1) (secondOf field)) fields
       EInterp _ _ => CtBound one
 
+-- | 内部：跨模块调用合成到摘要上；解析不出唯一目标或摘要不可用时给 `Nothing`。
+crossSummary : AnalyzeEnv -> String -> List Expr -> Maybe Bound
+crossSummary env name args =
+  case crossTarget env name of
+    Just (moduleName, defName) =>
+      case HashMap.lookup (summaryKey moduleName defName) env.anSummaries of
+        Just summary =>
+          case applySummary summary env.anSizes args of
+            SummaryComposed bound => Just bound
+            _ => Nothing
+        Nothing => Nothing
+    Nothing => Nothing
+
+-- | 内部：跨模块目标（`模块, 定义`）；只看 import 图，本模块交给 `lookupDef`。
+crossTarget : AnalyzeEnv -> String -> Maybe (String, String)
+crossTarget env name =
+  case splitQualified name of
+    Just (prefix, rest) =>
+      if prefix == env.anModule then
+        Nothing
+      else
+        case resolveModuleName env.anImports env.anModule prefix of
+          Just moduleName => if moduleName == env.anModule then Nothing else Just (moduleName, rest)
+          Nothing => Nothing
+    Nothing =>
+      case summaryTargets env name (importedCandidates env.anImports) of
+        [one] => Just one
+        _ => Nothing
+
+-- | 内部：裸名在候选 import 里唯一的摘要目标。
+summaryTargets : AnalyzeEnv -> String -> List String -> List (String, String)
+summaryTargets env name candidates =
+  filter
+    (\pair => hasSummary env (firstOf pair) (secondOf pair))
+    (map (\moduleName => (moduleName, name)) candidates)
+
+-- | 内部：某个模块的定义有没有摘要。
+hasSummary : AnalyzeEnv -> String -> String -> Bool
+hasSummary env moduleName defName = HashMap.member (summaryKey moduleName defName) env.anSummaries
+
 -- | 内部：应用形态的代价。
 costOfApp : AnalyzeEnv -> Int -> Expr -> List Expr -> CostTerm
 costOfApp env fuel fn args = if fuel <= 0 then CtBound Top else costOfAppGo env fuel fn args
 
--- | 内部：应用形态的代价主体。
+-- | 内部：应用形态的代价主体。`$` / `|>` 是重定向应用，先摊平成普通应用再算。
 costOfAppGo : AnalyzeEnv -> Int -> Expr -> List Expr -> CostTerm
 costOfAppGo env fuel (EVar name _) args =
+  case opName name of
+    "$" => dollarApp env fuel args
+    _ => applyBase env fuel name args
+costOfAppGo env fuel (ELam _ body _) args =
+  sumTerm (costOfExprFuel env fuel body) $ sumTerms $ map (\arg => costOfExprFuel env fuel arg) args
+-- | `(f a) b` 与 `f a b` 是同一次调用：把应用头摊平再算。
+costOfAppGo env fuel (EApp inner innerArgs _) args =
+  costOfAppGo env fuel inner (append innerArgs args)
+costOfAppGo _ _ _ _ = CtBound Top
+
+-- | 内部：`f $ x`（右结合，应用头是第一个实参）。
+dollarApp : AnalyzeEnv -> Int -> List Expr -> CostTerm
+dollarApp env fuel args =
+  if fuel <= 0 then
+    CtFuel
+  else
+    case args of
+      f :: x :: _ => costOfAppGo env (fuel - 1) f [x]
+      _ => CtBound one
+
+-- | 内部：普通应用的代价。
+applyBase : AnalyzeEnv -> Int -> String -> List Expr -> CostTerm
+applyBase env fuel name args =
   let
     argCost = sumTerms (map (\arg => costOfExprFuel env fuel arg) args)
     base =
@@ -290,13 +427,13 @@ costOfAppGo env fuel (EVar name _) args =
                 case lookupDef env.anDefs name of
                   Just _ => costOfDef env (fuel - 1) name args
                   Nothing =>
-                    case primCost env (fuel - 1) name args of
-                      Just term => term
-                      Nothing => CtBound Top
+                    case crossSummary env name args of
+                      Just bound => CtBound bound
+                      Nothing =>
+                        case primCost env (fuel - 1) name args of
+                          Just term => term
+                          Nothing => CtBound Top
   in sumTerm base argCost
-costOfAppGo env fuel (ELam _ body _) args =
-  sumTerm (costOfExprFuel env fuel body) $ sumTerms $ map (\arg => costOfExprFuel env fuel arg) args
-costOfAppGo _ _ _ _ = CtBound Top
 
 -- | 内部：表的调用代价（含回调乘迭代次数）。
 entryCost : AnalyzeEnv -> Int -> CostEntry -> List Expr -> CostTerm
@@ -352,7 +489,7 @@ costOfDef env fuel name args =
               calleeSizes = paramEnvFromArgs pats argSizes
               calleeMetrics = map metricOfSize argSizes
               calleeCallbacks = callbacksFromArgs env pats args
-              sub = AnalyzeEnv env.anDefs [name] env.anTable calleeCallbacks calleeSizes calleeMetrics [] env.anEntryMode (fuel - 1)
+              sub = AnalyzeEnv env.anDefs [name] env.anTable calleeCallbacks calleeSizes calleeMetrics [] env.anEntryMode (fuel - 1) env.anModule env.anImports env.anSummaries
             in case solveDef sub (fuel - 1) name of
               GaveUp "fuel-cap" => CtFuel
               result => CtBound $ substituteCallArgs argSizes $ termBound result
@@ -478,6 +615,12 @@ primCost env fuel name args =
     case args of
       lambda :: _ => Just (costOfExprFuel env (fuel - 1) lambda)
       [] => Just (CtBound one)
+  else if opName name == "runPure" then
+    case args of
+      comp :: _ => Just (costOfExprFuel env (fuel - 1) comp)
+      [] => Just (CtBound one)
+  else if opName name == "dropEffHead" then
+    Just (CtBound one)
   else if name == "MutDynArray.push" || name == "Base.Container.MutDynArray.push" then
     Just (CtBound one)
   else if name == "MutDynArray.raw" || name == "Base.Container.MutDynArray.raw" then
@@ -537,7 +680,8 @@ isModeledPrim name =
 
 -- | 内部：`isModeledPrim` 的探测环境（没有定义、没有尺寸，只看名字是否命中）。
 isModeledPrimEnv : AnalyzeEnv
-isModeledPrimEnv = AnalyzeEnv (DefTable [] [] []) [] [] [] emptySizeEnv [] [] False 1
+isModeledPrimEnv =
+  AnalyzeEnv (DefTable [] [] []) [] [] [] emptySizeEnv [] [] False 1 "" [] (HashMap.fromList [])
 
 -- | 内部：尺寸环境是否为空。
 sizeEnvEmpty : SizeEnv -> Bool
@@ -1384,10 +1528,16 @@ analyzeDecls decls names = analyzeDeclsFuel 16 decls names
 
 -- | 用指定 fuel 分析一个模块的定义；耗尽预算的定义给 `GaveUp "fuel-cap"`。
 export analyzeDeclsFuel : Int -> List Decl -> List String -> List Analysis
-analyzeDeclsFuel fuel decls names =
+analyzeDeclsFuel fuel decls names = analyzeDeclsIn fuel "" [] (HashMap.fromList []) decls names
+
+-- | 带跨模块摘要上下文的模块分析：`moduleName` / `imports` 决定跨模块调用解析到哪个
+-- 摘要，`summaries` 是**已经算好**的模块摘要（调用方按依赖序填充）。
+export analyzeDeclsIn : Int -> String -> List Import -> HashMap String Summary -> List Decl -> List String -> List Analysis
+analyzeDeclsIn fuel moduleName imports summaries decls names =
   let
     defs = defTableOf decls
-    baseEnv = AnalyzeEnv defs [] baseEntries [] emptySizeEnv [] [] False fuel
+    baseEnv =
+      AnalyzeEnv defs [] baseEntries [] emptySizeEnv [] [] False fuel moduleName imports summaries
   in map (\name => analyzeDef baseEnv name) names
 
 -- | 分析一个条目：形参度量来自表的 `entryFormals`，条目自身的回调按 O(1) 处理。
@@ -1404,7 +1554,20 @@ analyzeEntry entry decls =
     metrics = metricsOfFormals entry.entryFormals pats
     sizes = paramEnvOfMetrics metrics pats
     callbacks = callbackNamesOf entry.entryFormals pats
-    env = AnalyzeEnv defs [] baseEntries callbacks sizes metrics entry.entryFormals True 64
+    env =
+      AnalyzeEnv
+        defs
+        []
+        baseEntries
+        callbacks
+        sizes
+        metrics
+        entry.entryFormals
+        True
+        64
+        ""
+        []
+        (HashMap.fromList [])
   in analyzeDef env name
 
 -- | 内部：逐形参取度量；表里没列的形参按 `Elem`。

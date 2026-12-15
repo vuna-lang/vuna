@@ -1,0 +1,110 @@
+-- | 项目级加载与跨模块摘要：拓扑序、合成、降级与环。
+-- | @cost fast
+-- | @area cost
+module Project where
+
+import Base
+import Vunac.Base.Check
+import Vunac.Base.Diagnostic
+import Vuna.Cost.Analyze
+import Vuna.Cost.Bound as Bound
+import Vuna.Cost.Project
+import Test.Case
+import Test.Env
+import Test.Expect
+
+-- | 一个模块里某个定义的界文本。
+boundOf : List ModuleResult -> String -> String -> String
+boundOf results moduleName defName =
+  case findModuleResult results moduleName of
+    Nothing => "no-module"
+    Just result =>
+      case findAnalysisOf defName result.mrAnalyses of
+        Nothing => "no-def"
+        Just analysis => renderBound (resultBound analysis.analysisResult)
+
+-- | 按模块名查结果。
+findModuleResult : List ModuleResult -> String -> Maybe ModuleResult
+findModuleResult [] _ = Nothing
+findModuleResult (result :: rest) name =
+  if result.mrModule.lmName == name then Just result else findModuleResult rest name
+
+-- | 按定义名查分析结果。
+findAnalysisOf : String -> List Analysis -> Maybe Analysis
+findAnalysisOf _ [] = Nothing
+findAnalysisOf name (analysis :: rest) =
+  if analysis.analysisDef == name then Just analysis else findAnalysisOf name rest
+
+-- | `Bound` 的文本（与报告同口径）。
+renderBound : Bound -> String
+renderBound bound = Bound.render bound
+
+calleeSource : String
+calleeSource = "module B where\n\nf : List Int -> List Int\nf xs = append xs xs\n"
+
+callerSource : String
+callerSource = "module A where\n\nimport B\n\nmain : List Int -> List Int\nmain xs = f xs\n"
+
+-- | @name project/cross-module
+export case_project_cross_module : Test.Case.TestFn
+case_project_cross_module =
+  case projectOfTexts [("pkg", "B.vuna", calleeSource), ("pkg", "A.vuna", callerSource)] of
+    ErrC e => check (expectTrue "parse" False (diagText e))
+    OkC modules => check (expectEq "main" "O(n)" (boundOf (analyzeProject 32 modules) "A" "main"))
+
+-- | @name project/caller-first-order
+export case_project_caller_first_order : Test.Case.TestFn
+case_project_caller_first_order =
+  case projectOfTexts [("pkg", "A.vuna", callerSource), ("pkg", "B.vuna", calleeSource)] of
+    ErrC e => check (expectTrue "parse" False (diagText e))
+    OkC modules => check (expectEq "main" "O(n)" (boundOf (analyzeProject 32 modules) "A" "main"))
+
+-- | @name project/unloaded-callee
+export case_project_unloaded_callee : Test.Case.TestFn
+case_project_unloaded_callee =
+  case projectOfTexts [("pkg", "A.vuna", callerSource)] of
+    ErrC e => check (expectTrue "parse" False (diagText e))
+    OkC modules => check (expectEq "main" "O(top)" (boundOf (analyzeProject 32 modules) "A" "main"))
+
+-- | @name project/module-cycle
+export case_project_module_cycle : Test.Case.TestFn
+case_project_module_cycle =
+  let
+    a = "module A where\n\nimport B\n\nf : List Int -> List Int\nf xs = g xs\n"
+    b = "module B where\n\nimport A\n\ng : List Int -> List Int\ng xs = f xs\n"
+  in case projectOfTexts [("pkg", "A.vuna", a), ("pkg", "B.vuna", b)] of
+    ErrC e => check (expectTrue "parse" False (diagText e))
+    OkC modules =>
+      do
+        check (expectEq "a" "O(top)" (boundOf (analyzeProject 32 modules) "A" "f"))
+        check (expectEq "b" "O(top)" (boundOf (analyzeProject 32 modules) "B" "g"))
+
+-- | @name project/unknown-size-degrades
+export case_project_unknown_size : Test.Case.TestFn
+case_project_unknown_size =
+  let
+    a = "module A where\n\nimport B\n\nmain : Int -> Int\nmain n = f (g n)\n"
+    b = "module B where\n\nf : Int -> Int\nf n = n\n"
+  in case projectOfTexts [("pkg", "A.vuna", a), ("pkg", "B.vuna", b)] of
+    ErrC e => check (expectTrue "parse" False (diagText e))
+    OkC modules => check (expectEq "main" "O(top)" (boundOf (analyzeProject 32 modules) "A" "main"))
+
+-- | @name project/table-callee
+export case_project_table_callee : Test.Case.TestFn
+case_project_table_callee =
+  let
+    a = "module A where\n\nimport B\n\nmain : List Int -> Int\nmain xs = count xs\n"
+    b = "module B where\n\ncount : List Int -> Int\ncount xs = length xs\n"
+  in case projectOfTexts [("pkg", "B.vuna", b), ("pkg", "A.vuna", a)] of
+    ErrC e => check (expectTrue "parse" False (diagText e))
+    OkC modules => check (expectEq "main" "O(n)" (boundOf (analyzeProject 32 modules) "A" "main"))
+
+-- | @name project/higher-order-degrades
+export case_project_higher_order : Test.Case.TestFn
+case_project_higher_order =
+  let
+    a = "module A where\n\nimport B\n\nmain : Int -> Int\nmain n = apply2 id n\n"
+    b = "module B where\n\napply2 : (Int -> Int) -> Int -> Int\napply2 h n = h n\n"
+  in case projectOfTexts [("pkg", "B.vuna", b), ("pkg", "A.vuna", a)] of
+    ErrC e => check (expectTrue "parse" False (diagText e))
+    OkC modules => check (expectEq "main" "O(top)" (boundOf (analyzeProject 32 modules) "A" "main"))
