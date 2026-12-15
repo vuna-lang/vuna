@@ -36,6 +36,10 @@ profile / 预算 / 触发选择与环境适配。`checks/specs` 覆盖全部静�
   覆盖成 `bootstrap.lock` 锚点，`stage1` 把 `VUNAC` 绑到 `$VUNA_ALT_NATIVE`（当前源码由锚点
   编译）。回归类 / 产物类 / 观测类检查都是 `stage1`，不再用锚点冒充当前 codegen 的门禁；
   `verify validate` 断言 `stage1 ⇒ requires alt-native`、`anchor` 不得覆盖 `VUNAC`。
+  **`release` profile 的两档都跑在本版编译器上**：`release.yml` 用 `_verify.yml` 的
+  `compiler-artifact: stage2` 把 `VUNA_BOOTSTRAP` / `VUNA_ALT_NATIVE` / `VUNA_EXEC_PATH` 指到
+  这一版的 stage2（与 stage3 逐字节相同），所以发布门禁测的是要发货的编译器，而不是上一版
+  锚点；PR / merge / main / nightly 不传它，仍是锚点 + stage1。
 - 计划：`vuna-dev verify plan --profile <name> --label <l>...` 输出 `plan.json`；
   含切片时在 devShell 里执行（`vuna test --inventory` 提供对应 case 清单）；
 - 执行：`vuna-dev verify run` 用同一份选择在本地跑；CI 把 items 切成 matrix；

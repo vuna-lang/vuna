@@ -97,22 +97,34 @@ changelog：它们的发布说明由 `git log v<上一个发布>..HEAD` 现生�
 
 ## 7. 流水线
 
-发布分三段（bump → 门禁与构建 → 锚点前进）；`release.yml` 内部再拆成
-`preflight` / `gate` / `publish` / `anchor` 四个 job。**bump 先合，产物在 bump 的合并提交上
-构建，tag 打在这个提交上，锚点随后自动前进**：
+发布分三段（bump → 门禁与构建 → 锚点前进）；`release.yml` 内部拆成
+`preflight` / `chain` / `gate` / `bundle` / `release` / `anchor` 六个 job。自举链在 `chain`
+里一次跑完（stage0 → stage3）并断言 fixed point，同一份输出里给出发布资产（stage3）与
+**这一版自己的编译器**（stage2，与 stage3 逐字节相同）；门禁矩阵与 bundle 构建都拿它起跑，
+两者并行。**bump 先合，产物在 bump 的合并提交上构建，tag 打在这个提交上，锚点随后自动前进**：
 
 | 阶段 | 触发 | 做什么 |
 | --- | --- | --- |
 | 1. bump PR | `scripts/release/please.sh <version>` | 只改 `vuna.toml` 的 workspace 版本；PR 正文带这一版的发布说明（正式版取 `CHANGELOG.md` 段落，预览版取 `git log`）与 release 计划预览（条目数 / 挂起清单）供审核 |
-| 2. preflight | `release.yml` | 读版本、钉住发布提交、跑 `vuna-release check`（序列 / TODO / CHANGELOG / BOOTSTRAP-TODO）；已发布的版本直接跳过 |
-| 3. gate | `release.yml` → `_verify.yml` | 在**同一个提交**上跑 `release` profile：全部登记项（含 `only:pr` / `only:nightly` 的切片与两个性能 check）；`only:deferred` 只能从 `checks/data/release-omissions.toml` 显式挂起 |
-| 4. publish | `release.yml` | 自举链（stage0 → stage3）→ 打包 `vunac-<version>` → 用这一版 stage3 重建 bundle → **产物级验证**（解包 bundle、包里的编译器自检当前源码、native + wasm hello）→ 收集性能报告 |
-| 5. tag / Release | `release.yml` | 打 tag `v<version>`（指向该提交）→ 建 Release（含 bundle / 自举编译器 / `.s` / meta / 性能报告）→ 下载回来校验 `SHA256SUMS` |
-| 6. 锚点直推 | `release.yml` | 只改 `bootstrap.lock` 指向 `v<version>`，用 `AUTOMERGE_TOKEN`（管理员 PAT）直推 main |
+| 2. preflight | `release.yml` | 读版本、钉住发布提交、读构建版本串、跑 `vuna-release check`（序列 / TODO / CHANGELOG / BOOTSTRAP-TODO）；已发布的版本直接跳过 |
+| 3. chain | `release.yml` | 自举链 stage0（`bootstrap.lock`）→ stage1 → stage2 → stage3，断言 stage2 == stage3；打包发布资产（`vunac-<version>` + `.s` 审计 + meta）与门禁用的本版编译器（stage2） |
+| 4. gate | `release.yml` → `_verify.yml` | 在**同一个提交**、**这一版自己的编译器**上跑 `release` profile：全部登记项（含 `only:pr` / `only:nightly` 的切片与两个性能 check）；`only:deferred` 只能从 `checks/data/release-omissions.toml` 显式挂起 |
+| 5. bundle | `release.yml` | 用本版编译器作锚点（`VUNA_BOOTSTRAP_LOCAL`）重建 `.#vuna`：编译器 / 插件 / 库包 store 三处同源 |
+| 6. tag / Release | `release.yml` | 组装 `SHA256SUMS` → **产物级验证**（解包 bundle、包里的编译器与 `stage3_binary_sha256` 身份对齐、native + wasm hello）→ 打 tag `v<version>`（指向该提交）→ 建 Release（含 bundle / 自举编译器 / `.s` / meta / 性能报告）→ 下载回来校验 `SHA256SUMS` |
+| 7. 锚点直推 | `release.yml` | 只改 `bootstrap.lock` 指向 `v<version>`，用 `AUTOMERGE_TOKEN`（管理员 PAT）直推 main |
 | `nightly.yml` | 每日 `0 19 * * *`（北京 03:00）/ 手动 | `nightly` profile 全量门禁 → 构建 `kind=nightly`（版本日期取北京日期）→ 与上一夜摘要相同则跳过 → 更新滚动 `nightly` release |
 
-- **门禁在 tag 之前**：gate / 自举链 / 产物级验证任何一步失败都不会建 tag，只消耗一个版本号；
-  修好后重新 `please.sh <下一个版本>`。
+- **门禁在 tag 之前**：chain（含 fixed point）/ gate / 产物级验证任何一步失败都不会建 tag，
+  只消耗一个版本号；修好后重新 `please.sh <下一个版本>`。gate 与 bundle 并行，`release` job
+  等它们都成功；代价是门禁失败时会先付掉一次 bundle 构建时间（发布是低频人工动作，tag 与
+  Release 不受影响）。
+- **发布门禁的被测对象是本版编译器**：`_verify.yml` 的 `compiler-artifact: stage2` 把
+  `VUNA_BOOTSTRAP` / `VUNA_ALT_NATIVE` / `VUNA_EXEC_PATH` 指向这一版自己的编译器，所以
+  `release` profile 里 `anchor` 与 `stage1` 两档都跑在**要发货的那个二进制**上
+  （PR / merge / main / nightly 不传它，仍是 `bootstrap.lock` 的锚点 + stage1）。
+- **产物级验证不重复全仓自检**：门禁矩阵已经在与 tarball 里的 `bin/vunac` 逐字节相同的二进制上
+  跑过 `vuna-typecheck-all`，所以这一步改为断言身份对齐（`stage3_binary_sha256`），再跑
+  native / wasm hello 与安装布局 / 版本串断言。
 - **tag 打在本次构建的提交**（`$GITHUB_SHA`），不是构建期间可能前进后的 main HEAD：构建期间合并
   其它 PR 不影响这次发布。手动重跑用 `workflow_dispatch` 的 `ref` 输入（SHA 或 `v<version>` tag）
   钉住提交，`release.yml` 会断言 tag 与 `vuna.toml` 的版本一致；Release 已存在时整个发布跳过。
@@ -137,10 +149,11 @@ changelog：它们的发布说明由 `git log v<上一个发布>..HEAD` 现生�
 
 - 自举链由 `scripts/release/bootstrap.sh` 执行：stage0（`bootstrap.lock` 指向的上一版产物）→
   stage1 → stage2 → stage3，要求 `sha256(stage2) == sha256(stage3)`。发布消费的是 stage3
-  二进制；`.s` 只做审计，二进制不一致时用它的差异定位。
-- 产品 bundle 用**这一版自己的 stage3** 作 stage 0 重建（`VUNA_BOOTSTRAP_LOCAL` 指向刚打包的
-  `vunac-<version>-x86_64-linux.tar.zst`）：编译器、插件与库包 store 三处 `cache-tag` /
-  `build-id` 同源，且 bundle 里的编译器与 tag 同源。
+  二进制；`.s` 只做审计，二进制不一致时用它的差异定位。stage2 与 stage3 逐字节相同，所以
+  门禁矩阵与 bundle 构建直接用链里的 stage2 起跑，与发布资产的打包并行。
+- 产品 bundle 用**这一版自己的编译器**作 stage 0 重建（`VUNA_BOOTSTRAP_LOCAL` 指向链里的
+  stage2）：编译器、插件与库包 store 三处 `cache-tag` / `build-id` 同源，且 bundle 里的编译器
+  与 tag 同源（与 stage3 逐字节相同，产物级验证会断言这一点）。
 - 发布不写仓库状态：`channels` 由 tag 现算；重复触发现有 tag 时直接跳过。
 
 ### 7.1 发布门禁

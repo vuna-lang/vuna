@@ -59,9 +59,9 @@ scripts/release/pin-bootstrap.sh 0.1.0-alpha.1
   用；在那之前用 `-- BOOTSTRAP-TODO(<version>): …` 或 `TODO.md` 条目排期（见
   [release.md](../process/release.md) §5）。
 - 开发 / CI 的构建都用同一个锚点（`bootstrap.lock`），保证「编译器 / 插件 / 库包 store」三处
-  的 `cache-tag`、`build-id` 同源。发布时 `release.yml` 先在 bump 的合并提交上跑链、打包出
-  `vunac-<version>-x86_64-linux.tar.zst`，再用它（`VUNA_BOOTSTRAP_LOCAL`）重建产品 bundle，
-  所以 bundle 里的编译器就是这个 tag 的编译器。
+  的 `cache-tag`、`build-id` 同源。发布时 `release.yml` 在 bump 的合并提交上跑链、打包出
+  `vunac-<version>-x86_64-linux.tar.zst`，再用链里的 stage2（`VUNA_BOOTSTRAP_LOCAL`）重建产品
+  bundle，所以 bundle 里的编译器就是这个 tag 的编译器。
 
 ## 实验性多版本构建
 
@@ -83,7 +83,8 @@ bootstrap.lock ──▶ stage1 ──▶ stage2 ──▶ stage3
   native 的 `cc` 口径固定在 `build.sh` 里）。
 - 这一版的产物（`vunac-<version>-x86_64-linux.tar.zst`：stage3 的 `bin/vunac` + `build-id` +
   `build-version` + `meta.json`，以及 `.s` 审计包与 bundle）都由 `release.yml` 在 bump 的合并
-  提交上构建并直接上传到 `v<version>` Release。
+  提交上构建并直接上传到 `v<version>` Release。同一次链输出的 stage2 也是发布门禁与 bundle
+  构建的被测编译器（它与 stage3 逐字节相同）。
 - `meta.json` 记录 stage0 身份与各跳摘要。
 
 ## 硬不变量
