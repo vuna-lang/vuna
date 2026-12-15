@@ -13,7 +13,7 @@
 | 表示 | 运行时就是 thunk：`MkEff : (EffUnit -> a) -> Eff r a` 不分配包装（native / wasm 的构造子与 `case` 按恒等展开）；`MkEff` 不导出 |
 | main 入口 | `main : Eff r a`（内建宿主标签由 entry 预装 handler）；入口生成 `runMain` 调用（内建 handler 已折叠进行） |
 | 执行 | `runPure : Eff [] a -> a`（纯动作，行必须 Nil）；不导出的 `runMain` 执行折叠后带 `HostOp` 的动作。两者运行时都是 `runThunk` 应用 dummy 令牌 |
-| 行 | `Row` / `(::)` / `Nil` + `Member`；条目是 `EffLabel f`；handler 用 `rowRem` 删行（`HostOp` 不归约），运行时按 key 路由（每族一个实例） |
+| 行 | `Row` / `(::)` / `Nil` + `Member`；条目身份是条目类型（`EffLabel f` 只是 kind-lift）；行是集合，`rowAppend` 是并集、`rowRem` 是集合差（`HostOp` 不归约），运行时按 key 路由（每族一个实例） |
 
 - **`main : Eff [] a` 的行检查在类型期**：entry 处仍有未处理行报 `TC_UnhandledEffects`；核心
   求值路径遇到动作入口报 `[CG_InterpCannotExecuteEffects]`（纯核心求值器只跑纯 main）。
@@ -35,14 +35,17 @@
 
 ## 行与标签
 
-- `Row` 是 Type-1 数据，条目是**擦除的标签**：`Nil` 是空行，
-  `(::) : Type -> Row -> Row` 是「标签 + 尾行」。行只是擦除索引，不进入运行时值。
-- **条目 = `EffLabel f`**：`EffLabel : (Type -> Type) -> Type` 把 op 族包成行条目。
-  `f` 是以结果类型为最后索引的 op 族（`ConsoleOp`、`ExnOp`、用户自定义的 `FooOp Nat`），
-  用户写 `Eff [ConsoleOp, FooOp Nat]`。
-- **每族一个实例**：行里同一效应族只出现一次；行条目没有实例名，派发只按 key（sender 与
-  handler 约定的路由名）。需要多份独立状态 / 多套 handler
-  时用不同的参数化族或类型级 tag，不用 String。
+- `Row` 是 Type-1 数据，是**条目集合 + 尾**：`Nil` 是空行，
+  `(::) : Type -> Row -> Row` 是「条目 + 尾行」。行只是擦除索引，不进入运行时值。
+- **条目身份 = 条目类型本身**：效应行没有独立的 label 命名空间。`EffLabel f` 只是
+  kind-lift（`f : Type -> Type` 不是 `Type`），把 op 族包成行条目；`MutOp` 这类本身
+  就是 `Type` 的标记直接作条目。用户写 `Eff [ConsoleOp, FooOp Nat]`。
+- **行是无序集合**：`[A, B]` 与 `[B, A]` 定义性相等；重复条目等价于一个
+  （`rowAppend` 是集合并、`rowRem` 删除所有相等条目）。行字面量里写重复条目不是新能力：
+  没有实例名，派发只按 key；需要多份独立状态 / 多套 handler 时用不同的参数化族或
+  类型级 tag，不用 String。
+- **每族一个实例**：同一参数化的 op 族在行里只算一个条目；派发只按 key（sender 与
+  handler 约定的路由名）。
 - **能力标记**：`MutOp : Type`（本地可变）以裸条目 `MutOp :: r` 出现；`HostOp : Type -> Type`
   （宿主行）以 `EffLabel HostOp` 出现。二者都没有操作与 handler，不是用户可解释的效应族。
 - **op 族以结果类型收尾**：`<Op> : params… -> Type -> Type`，`perform o` 的结果类型就是
@@ -53,6 +56,25 @@
   `Core.Row.Nil`；已写 `EffLabel f` 的条目原样使用，其它裸标签包成 `EffLabel`。模式同样按
   scrutinee 族逐层展开。
 - **行字面量只写效应族**：`@` 在表达式位置没有实例名含义（只剩 pattern as-pattern）；行里只有效应族本身。
+
+### 行的定义性相等
+
+行不走通用的构造子逐位比较（`Conv.convRowsFuel`）：先把行 force 成
+「条目 + 尾」（`Core/Eval.rowShapeOf`，条目保持书写顺序），再按集合匹配。
+
+| 两侧尾部 | 规则 |
+| --- | --- |
+| 闭 + 闭 | 共享条目逐条合一；两边都不能有剩余 |
+| 开 + 闭 | 开侧不能有剩余；闭侧剩余整体解给行变量 |
+| 开 + 开，一侧无剩余 | 另一侧剩余接到自己的尾上再合一（集合语义） |
+| 开 + 开，两边都有剩余 | 不匹配：没有 fresh 尾可用，不猜非最一般解 |
+
+- 条目用 `conv` 判等（参数化标签按定义性相等匹配），共享条目先合一；行变量求解沿用
+  `solveMeta` 的 occurs 与作用域检查。
+- **快路径**：书写顺序相同、长度相同的行按位逐条合一，命中时不做去重与集合匹配。
+- **去重只在集合匹配路径做**：条目含未解 meta 时不参与去重（标签未定时不合并）。
+- 行仍是擦除索引；删除 / 拼接的归约在 `Core/Eval`（`rowRemReduce` / `appendReduce`），
+  只决定类型层结果，不产生运行时值。
 
 ### `Member` 与 `HasEff` 签名糖
 
@@ -78,7 +100,7 @@
 | 0 候选 + 刚性开放尾 | `MemberStuck`（推迟） |
 | 恰好 1 条匹配 | 在目标条目上提交条目合一，构造 `Here` / `There` |
 | ≥2 条匹配 + 标签含未解 meta | 推迟（`MemberStuck`；候选不唯一） |
-| ≥2 条匹配 + 标签具体 | 取最近的头部（同一标签的重复条目都给出合法证明） |
+| ≥2 条匹配 + 标签具体 | 行是集合，重复条目在比较时折叠；证明取最近一处（任一位置都合法） |
 
 每个条目对标签做一次 **`convEc` 探测**（在快照 Ec 上跑、结果丢弃，不提交解表）来计数；
 只有唯一候选才真正提交。参数化标签（`EffLabel (FooOp ?s)` vs 行里的
@@ -90,11 +112,13 @@
 
 ### 行删除
 
-`rowRem : Type -> Row -> Row` 去掉一个标签条目（`rowRem (EffLabel ConsoleOp) r`）。它不是
-类型族，由编译器按标签类型的值结构相等归约（`Core/Eval.rowRemReduce`）。归约前对条目做一次
-`force`：解表不改写已构造好的 value，已解 meta 在结果行里仍是 `VMeta` 节点（`handle` 语法
-依赖这条才让结果行归约掉）。它是公理 + 归约，不能写成类型族。`HostOp` 是例外：源码层
-`rowRem` 不对它归约，关闭宿主行只有 entry 的 `runMain`。
+`rowRem : Type -> Row -> Row` 从行里删除所有与该条目相等的出现（集合差；
+`rowRem (EffLabel ConsoleOp) r`）。它不是类型族，由编译器按条目类型的值结构相等归约
+（`Core/Eval.rowRemReduce`）。归约前对条目做一次 `force`：解表不改写已构造好的 value，
+已解 meta 在结果行里仍是 `VMeta` 节点（`handle` 语法依赖这条才让结果行归约掉）。
+它是公理 + 归约，不能写成类型族。`HostOp` 是例外：源码层 `rowRem` 不对它归约，关闭宿主行
+只有 entry 的 `runMain`。`rowAppend` 的归约是集合并：`rowAppend Nil t = t`、
+`rowAppend r Nil = r`、闭侧前缀 ∪ 另一侧（重复条目折叠）。
 
 ## `perform` 与 `handle`
 

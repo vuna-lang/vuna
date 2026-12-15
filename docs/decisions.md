@@ -8,6 +8,7 @@
 | ID | 取舍 | 位置 |
 | --- | --- | --- |
 | DEC-rig | 定义性相等不比 `rig`（擦除格子不参与类型相等） | [elaboration.md](reference/compiler/elaboration.md) §3 |
+| DEC-row-set | 效应行是**条目集合**：条目身份 = 条目类型本身（无独立 label）；`[A,B] ≡ [B,A]`；重复条目折叠（`rowAppend` 是并集、`rowRem` 是集合差）；行合一按「条目 + 尾」做集合匹配，开侧吸收闭侧剩余，两侧都开且都有剩余时不猜（没有 fresh 尾）。`Member` 仍按位置构造证明，但位置不再有语义。记录行将来共享同一求解器，但不共享运行时表示；记录的「规范序」只用于布局，不参与类型相等 | [effects.md](reference/language/effects.md)「行与标签」「行的定义性相等」 |
 | DEC-nat | Nat 算术饱和到 `max_int`（因此 `Succ max = max`）；字面量按整数精确相等，不再有链长上限 | [elaboration.md](reference/compiler/elaboration.md) §2、[primitives.md](reference/language/primitives.md) §3.1 |
 | 前端不支持清单 | guard / `\case` / 类型层 lambda / 模式宏与声明宏等已决边界；表达式模板宏已落地 | [syntax.md](reference/language/syntax.md) §11 |
 | 无 manifest 能力门控 | `prim_*`（纯原语）任意包可直调；宿主效应原语是隐藏名；`@vuna@` 内部名只对第一方包（`vuna-base` / `vunac-base` / `vunac` / `vuna-obs`）放行，判据是包归属而非模块名前缀 | [effects.md](reference/language/effects.md) §8.6 |
