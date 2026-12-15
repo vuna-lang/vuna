@@ -120,7 +120,7 @@ git push -q origin "$branch"
   echo "由 \`scripts/release/please.sh\` 生成：只把 \`vuna.toml\` 的 workspace 版本 bump 到 \`$version\`。"
   echo
   echo "合并之后 \`release.yml\` 会在**这个合并提交**上构建全部产物、打 tag \`v$version\`、发布"
-  echo "Release，然后自动开一个只改 \`bootstrap.lock\` 的 PR 把锚点指到这一版。"
+  echo "Release，然后把只改 \`bootstrap.lock\` 的提交直推 main（锚点指到这一版）。"
   echo
   echo "## 发布说明（审核重点）"
   echo
