@@ -96,19 +96,25 @@ changelog：它们的发布说明由 `git log v<上一个发布>..HEAD` 现生�
 
 ## 7. 流水线
 
-发布分三段。**bump 先合，产物在 bump 的合并提交上构建，tag 打在这个提交上，锚点随后自动前进**：
+发布分三段（bump → 门禁与构建 → 锚点前进）；`release.yml` 内部再拆成
+`preflight` / `gate` / `publish` / `anchor` 四个 job。**bump 先合，产物在 bump 的合并提交上
+构建，tag 打在这个提交上，锚点随后自动前进**：
 
 | 阶段 | 触发 | 做什么 |
 | --- | --- | --- |
-| 1. bump PR | `scripts/release/please.sh <version>` | 只改 `vuna.toml` 的 workspace 版本；PR 正文带这一版的发布说明（正式版取 `CHANGELOG.md` 段落，预览版取 `git log`）供审核 |
-| 2. `release.yml` | `vuna.toml` 变更落到 main / 手动 | 在**这个合并提交**上：发布门禁 → 自举链 → 打包 `vunac-<version>` → 用这一版 stage3 重建 bundle → 打 tag `v<version>`（指向该提交）→ 建 Release → 直推锚点 |
-| 3. 锚点直推 | `release.yml` 自动 | 只改 `bootstrap.lock` 指向 `v<version>`，用 `AUTOMERGE_TOKEN`（管理员 PAT）直推 main |
+| 1. bump PR | `scripts/release/please.sh <version>` | 只改 `vuna.toml` 的 workspace 版本；PR 正文带这一版的发布说明（正式版取 `CHANGELOG.md` 段落，预览版取 `git log`）与 release 计划预览（条目数 / 挂起清单）供审核 |
+| 2. preflight | `release.yml` | 读版本、钉住发布提交、跑 `vuna-release check`（序列 / TODO / CHANGELOG / BOOTSTRAP-TODO）；已发布的版本直接跳过 |
+| 3. gate | `release.yml` → `_verify.yml` | 在**同一个提交**上跑 `release` profile：全部登记项（含 `only:pr` / `only:nightly` 的切片与两个性能 check）；`only:deferred` 只能从 `checks/data/release-omissions.toml` 显式挂起 |
+| 4. publish | `release.yml` | 自举链（stage0 → stage3）→ 打包 `vunac-<version>` → 用这一版 stage3 重建 bundle → **产物级验证**（解包 bundle、包里的编译器自检当前源码、native + wasm hello）→ 收集性能报告 |
+| 5. tag / Release | `release.yml` | 打 tag `v<version>`（指向该提交）→ 建 Release（含 bundle / 自举编译器 / `.s` / meta / 性能报告）→ 下载回来校验 `SHA256SUMS` |
+| 6. 锚点直推 | `release.yml` | 只改 `bootstrap.lock` 指向 `v<version>`，用 `AUTOMERGE_TOKEN`（管理员 PAT）直推 main |
 | `nightly.yml` | 每日 `0 19 * * *`（北京 03:00）/ 手动 | `nightly` profile 全量门禁 → 构建 `kind=nightly`（版本日期取北京日期）→ 与上一夜摘要相同则跳过 → 更新滚动 `nightly` release |
 
+- **门禁在 tag 之前**：gate / 自举链 / 产物级验证任何一步失败都不会建 tag，只消耗一个版本号；
+  修好后重新 `please.sh <下一个版本>`。
 - **tag 打在本次构建的提交**（`$GITHUB_SHA`），不是构建期间可能前进后的 main HEAD：构建期间合并
-  其它 PR 不影响这次发布。
-- **构建失败只消耗一个版本号**：修好后重新 `please.sh <下一个版本>`；不会留下半个 tag/Release
-  （失败发生在建 tag 之前）。
+  其它 PR 不影响这次发布。手动重跑用 `workflow_dispatch` 的 `ref` 输入（SHA 或 `v<version>` tag）
+  钉住提交，`release.yml` 会断言 tag 与 `vuna.toml` 的版本一致；Release 已存在时整个发布跳过。
 - 锚点提交只影响开发环境的下一次构建：`bootstrap.lock` 不参与产物 `+h` 摘要，所以它可以在发布
   之后单独前进；稳定后 main 上的锚点始终等于当前版本。
 - 锚点提交**直推 main**（不经过 PR/队列）：`AUTOMERGE_TOKEN` 是仓库管理员 PAT，
@@ -124,6 +130,8 @@ changelog：它们的发布说明由 `git log v<上一个发布>..HEAD` 现生�
   | `vunac-<version>-x86_64-linux.tar.zst` | 自举编译器：`bin/vunac`（stage 3，`--opt 3`）+ `build-id` + `build-version` + `meta.json` |
   | `vunac-<version>-x86_64-linux.s.tar.zst` | 与自举编译器同一次 pack 产出的 `.s` 文件集（只做审计） |
   | `vunac-<version>-x86_64-linux.meta.json` | 自举链身份：版本、opt 级别、stage0 与各跳摘要 |
+  | `perf-<version>-artifacts.json` | `vuna-artifacts` 的产物尺寸基线读数（与入库基线对比后的本次值） |
+  | `perf-<version>-programs.json` | `vuna-perf-programs` 的运行时读数（ratio / 绝对耗时 / 产物字节） |
   | `SHA256SUMS` | 三个 tarball 的 sha256 |
 
 - 自举链由 `scripts/release/bootstrap.sh` 执行：stage0（`bootstrap.lock` 指向的上一版产物）→
@@ -134,7 +142,24 @@ changelog：它们的发布说明由 `git log v<上一个发布>..HEAD` 现生�
   `build-id` 同源，且 bundle 里的编译器与 tag 同源。
 - 发布不写仓库状态：`channels` 由 tag 现算；重复触发现有 tag 时直接跳过。
 
-### 7.1 在 tag 上重建
+### 7.1 发布门禁
+
+`release` profile 与 nightly 的差别只有两点：**不看 `only:*`**（所有登记项都跑，包括只在 PR /
+merge / main 出现的切片），以及必须显式挂起 `deferred`。挂起清单在
+`checks/data/release-omissions.toml`，每条带 issue；`vuna-gate verify validate` 会拒绝未登记的
+`deferred` 与修好后仍留在清单里的条目。`vuna-gate verify plan --profile release --json` 的
+`omitted[]` 就是这次发布实际跳过的检查。
+
+性能门禁按「跨机器可比」分两档：
+
+- **硬门（FAIL 阻止发布）**：产物尺寸 / 行数 / 二进制大小（`vuna-artifacts`，20% FAIL）、
+  `vs_c` 的 RSS ratio 与产物字节（`vuna-perf-programs`，50% FAIL）、CPU ratio 的灾难级回退
+  （2×；CPU 时间随频率 / 宿主负载整体漂移）、以及 nightly 集合里的增长率与 cost 回归。
+- **只报告**：绝对墙钟、`ns/op`、构建耗时与 RSS 的绝对毫秒（共享 runner 上不可比）。
+
+两份 JSON 随 Release 留档，下一次发布用它看跨版本趋势。
+
+### 7.2 在 tag 上重建
 
 tag 指向的提交里 `bootstrap.lock` 还是**上一版**（锚点直推在 tag 之后），所以在 tag 上
 `nix build` 会用上一版编译器做 stage 0：代码与版本串与发布资产相同，**二进制字节不同**（发布

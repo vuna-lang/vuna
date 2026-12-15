@@ -44,7 +44,9 @@ profile / 预算 / 触发选择与环境适配。`checks/cases` 覆盖全部静�
 CI 的 `.github/workflows/verify.yml` 只做事件 → profile、plan → matrix、结论汇总三件事；
 required check 是 **`verify / gate`**。main push 用 `main` profile，PR 用 `pr`，合并队列用
 `merge`；定时全量在 `nightly.yml`（`nightly`），版本发布在 `release.yml`（`release`），
-两者都复用 `_verify.yml`。
+两者都复用 `_verify.yml`。`release` 与 nightly 的差别是**不看 `only:*`**（全部登记项）且
+`deferred` 必须在 `checks/data/release-omissions.toml` 里带 issue 登记；`verify validate`
+拒绝未登记的挂起与修好后没删的过期条目。
 
 ## 分片
 
@@ -74,6 +76,10 @@ required check 是 **`verify / gate`**。main push 用 `main` profile，PR 用 `
 - `vuna-tests-verify`：解释执行与 compile+run 的全量对拍，只在 nightly 运行；
 - `vuna-native-conformance`（package）：`backend-check --scope all`，只在 nightly 运行；
   合并队列与 PR 用窄档 `vuna-native-conformance-pr`。
+- `vuna-artifacts`：产物尺寸 / 行数 / 二进制大小基线（跨机器可比，20% FAIL；构建耗时只报告），
+  只进 release；
+- `vuna-perf-programs`：生成程序运行时的 `vs_c` RSS ratio 与产物字节（50% FAIL）、CPU ratio
+  的灾难级回退（2×；墙钟只报告），只进 release。
 
 ## 本地命令
 
