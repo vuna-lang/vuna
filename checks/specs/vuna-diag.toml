@@ -1,0 +1,12 @@
+[check]
+name = "vuna-diag"
+cost = "fast"
+tags = ["kind:static", "side:compiler"]
+weight = 2
+requires = ["vuna-dev"]
+description = "诊断码覆盖 / 位置 / 文案策略"
+
+[[observe]]
+exec = ["sh", "checks/diag.sh", "$OUT"]
+merge = true
+exit = 0

@@ -124,7 +124,7 @@ gh api "repos/vuna-lang/vuna/issues?issue_field_values=priority:High" --jq '.[].
 - `bootstrap`：`bootstrap.lock` 自举锚点；带这个标签的 PR 优先合并。
 
 只改注释 / 空白的 `.vuna` 在门禁分类里算 `docs`，但 PR 标签只按路径派生；权威判定以
-`vuna-gate verify --changed` / `vuna-test --changed` 的 lexer 结果为准。
+`vuna-dev verify --changed` / `vuna-test --changed` 的 lexer 结果为准。
 
 ### c:<pkg>（工作区包归属）
 
@@ -150,7 +150,7 @@ PR 上表示“这次实际改到了哪个包”，由路径自动派生；一�
 - `breaking`：破坏性改动。
 - `no-issue`：PR 不关联 issue（PR-only 改动的默认做法）。
 - `backend`：后端矩阵提示；wasm / native 矩阵只在定时 / 手动跑，本地先跑
-  `nix develop .#check -c vuna-test --profile pr --check vuna-tests-wasm --check vuna-tests-native` / `nix develop .#check-native -c vuna-test --profile pr --check vuna-native-conformance`。
+  `nix develop .#check -c vuna-dev verify run --profile pr --check vuna-tests-wasm --check vuna-tests-native` / `nix develop .#check-native -c vuna-dev verify run --profile pr --check vuna-native-conformance`。
 
 ### 债务
 
@@ -174,8 +174,8 @@ milestone，并按 draft / ready 推进关联 issue 的原生 status。关联 is
 
 ## 门禁：profile + 计划器
 
-检查登记在 `checks/cases/<name>/case.toml`：`cost` / `tags` / `requires` / `[[observe]]`
-或 `[suite]`。没有固定分组表，也没有手写分片条目；选择由 `vuna-gate verify plan` 计算，本地与 CI
+检查登记在 `checks/specs/<name>.toml`：`cost` / `tags` / `requires` / `[[observe]]`
+或 `[suite]`。没有固定分组表，也没有手写分片条目；选择由 `vuna-dev verify plan` 计算，本地与 CI
 共用同一份计划。模型与词汇见 [verify.md](../tooling/verify.md)。
 
 事件只决定 profile：
@@ -206,7 +206,7 @@ milestone，并按 draft / ready 推进关联 issue 的原生 status。关联 is
    - plan：`verify plan --profile pr|merge|main|nightly|release --json` 写出 `plan.json`，CI 从
      `plan.json` 派生执行 matrix；fast 项合成一个 `core` job，其余每项一个 job。`plan.json`
      写进 step summary。这一步只读 git、`checks/` 登记表与 case 清单，用最小化的
-     `.#plan` devShell（`vuna-gate` + `vuna-test`）跑，不进 `.#check` 那个会拉
+     `.#plan` devShell（`vuna-dev` + `vuna-test`）跑，不进 `.#check` 那个会拉
      gdb / node 等工具闭包的 shell。
    - 工具面增量：计划里 `warm=tools` 时再补 `.#prewarm-tools`（只多 cli / cost / lsp / repl）。
    - push：推 `.#prewarm-<warm>` 到 Cachix。
@@ -218,9 +218,9 @@ milestone，并按 draft / ready 推进关联 issue 的原生 status。关联 is
 本地预览与执行：
 
 ```console
-nix develop .#check -c vuna-test --profile pr --plan --changed origin/main
-nix develop .#check -c vuna-test --profile pr --changed origin/main
-nix develop .#check -c vuna-test --profile merge --changed origin/main --label type:perf
+nix develop .#check -c vuna-dev verify plan --profile pr --changed origin/main
+nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main
+nix develop .#check -c vuna-dev verify run --profile merge --changed origin/main --label type:perf
 ```
 
 需要强制完整层时用 `--profile main` / `--profile nightly`，或 `gh workflow run verify.yml --ref <branch>`；
@@ -261,7 +261,7 @@ CI 产物：`.#prewarm-compiler`（编译器 + fmt / lint / doc / dev / test / r
   同树后续 run 直接命中。
 - `drvPath` 只依赖源码树，所以 PR head 与 rebase 后的 `merge_group` 树相同时直接命中同一批
   store path；main push 也能复用 PR 已推的产物。
-- **check 不再是派生**：门禁由 `vuna-gate verify run` 实跑脚本，缓存里只有工具链与包派生；
+- **check 不再是派生**：门禁由 `vuna-dev verify run` 实跑脚本，缓存里只有工具链与包派生；
   同树不会 substitute 出「已通过」的 check 结果。
 - 本地：`flake.nix` 的 `nixConfig` 已声明 `vuna-lang`（公开只读，无需 token）；受信用户或
   启用 `accept-flake-config` 的环境自动命中，不受信环境用 `cachix use vuna-lang` 手动加。
@@ -396,7 +396,7 @@ scripts/github/merge-queue.sh status
 
 - `verify / gate` 一直 Expected：确认 `verify.yml` 在当前分支已生效，且
   `plan` / `run` job 有结论；首次上线时先在测试 PR 上确认实际 check 名，再写进 ruleset。
-- `gates` 选错检查：先在本地跑 `nix develop .#check -c vuna-test --profile pr --plan --changed origin/main`，
+- `gates` 选错检查：先在本地跑 `nix develop .#check -c vuna-dev verify plan --profile pr --changed origin/main`，
   再看 `type:*` 与 diff 是否符合作者意图；`code` / `c:<pkg>` 等展示标签不参与选择。
 - PR 一直 `BEHIND`：正常；合并队列会在最新 main 上重新验证，不要 rebase。
 - PR 全绿（`CLEAN`）但一直不进队列：GitHub 回归（community#209348），armed PR

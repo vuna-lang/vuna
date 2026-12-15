@@ -27,7 +27,7 @@ In progress。
 git fetch origin
 git rebase origin/main      # 可选：只为整理历史；不要求追上最新 main
 git rebase -i origin/main
-nix develop .#check -c vuna test --profile pr --changed origin/main
+nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main
 ```
 
 - 不留 `fixup!` / `squash!` / `WIP`；分支线性：`git rev-list --merges origin/main..HEAD` 无输出。
@@ -48,7 +48,7 @@ scripts/github/pr.sh open --body-file /tmp/opencode/pr-body.md [--issue N | --no
 ## 3. 门禁：自动计划
 
 ```console
-nix run .#vuna-gate -- verify plan --profile pr --changed origin/main          # 本 PR 会跑什么
+nix run .#vuna-dev -- verify plan --profile pr --changed origin/main          # 本 PR 会跑什么
 gh pr checks <n>
 scripts/github/pr.sh wait <n>
 ```
@@ -57,7 +57,7 @@ scripts/github/pr.sh wait <n>
   门禁选择用 `--changed` 的包图，不看这些标签。
 - 不手工加 `main` / `nightly` profile；需要强制整组时才加标签并 `gh workflow run verify.yml --ref <branch>`。
 - `backend` / `native` 不进 PR 门禁；改后端时本地跑
-  `nix develop .#check -c vuna-gate verify run --check vuna-tests-wasm --check vuna-tests-native` / `nix run .#vuna-gate -- verify run --check vuna-native-conformance`，
+  `nix develop .#check -c vuna-dev verify run --check vuna-tests-wasm --check vuna-tests-native` / `nix run .#vuna-dev -- verify run --check vuna-native-conformance`，
   并在 PR 描述里写清。
 
 ## 4. 更新 PR

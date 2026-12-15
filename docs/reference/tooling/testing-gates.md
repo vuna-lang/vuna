@@ -13,11 +13,11 @@ test / dev / toolchain / 包管理）的测试**暂不阻塞**；对应 slice �
 
 ## 登记、计划与执行
 
-check 的唯一登记是 `checks/cases/<name>/case.toml`。suite / family 的 area 切片写在各自的
+check 的唯一登记是 `checks/specs/<name>.toml`。suite / family 的 area 切片写在各自的
 `[suite].areas` / `[case].areas`（测试切片，不是 PR 门禁触发词）。
 
-- `[case]`：`id` / `cost` / `tags` / `requires` / `weight`（CI 实测墙钟秒数，见
-  [verify.md](verify.md#单条-case-示例)）/ `description` / 可选 `env`。
+- `[check]`：`name` / `cost` / `tags` / `requires` / `weight`（CI 实测墙钟秒数，见
+  [verify.md](verify.md#单条-check-示例)）/ `description` / 可选 `env`。
   `always` / `pkg:*` / `kind:*` / `type:*` / `bootstrap` tag 派生触发条件；`kind:*` / `sample` / `shard`
   tag 保留门禁语义。
 - `[[observe]]`：脚本 / `nix build` 等执行步骤，由 `Test.Exec` 执行，断言走
@@ -30,14 +30,14 @@ check 的唯一登记是 `checks/cases/<name>/case.toml`。suite / family 的 ar
   `--pkg-tests-only --names-file`。
 
 门禁与测试共用 `Test.Case` / `Test.Driver` / `Test.Report` 的调度与报告；verify 只保留
-profile / 预算 / 触发选择与环境适配。`checks/cases` 覆盖全部静态 / 性能 / backend / suite /
+profile / 预算 / 触发选择与环境适配。`checks/specs` 覆盖全部静态 / 性能 / backend / suite /
 包内切片条目。
 
-- 计划：`vuna-gate verify plan --profile <name> --label <l>...` 输出 `plan.json`；
+- 计划：`vuna-dev verify plan --profile <name> --label <l>...` 输出 `plan.json`；
   含切片时在 devShell 里执行（`vuna test --inventory` 提供对应 case 清单）；
-- 执行：`vuna-gate verify run` 用同一份选择在本地跑；CI 把 items 切成 matrix；
-- 校验：`vuna-gate verify validate` 检查脚本存在、能力名、kind/cost、trigger 覆盖；
-  这条校验本身是门禁检查 `vuna-gate-validate`（`fast` + `always`，~0.1 s）。
+- 执行：`vuna-dev verify run` 用同一份选择在本地跑；CI 把 items 切成 matrix；
+- 校验：`vuna-dev verify validate` 检查脚本存在、能力名、kind/cost、trigger 覆盖；
+  这条校验本身是门禁检查 `vuna-verify-validate`（`fast` + `always`，~0.1 s）。
 
 CI 的 `.github/workflows/verify.yml` 只做事件 → profile、plan → matrix、结论汇总三件事；
 required check 是 **`verify / gate`**。main push 用 `main` profile，PR 用 `pr`，合并队列用
@@ -82,19 +82,19 @@ required check 是 **`verify / gate`**。main push 用 `main` profile，PR 用 `
 
 ```console
 # 提交前：changed 的 fast 检查
-nix develop .#check -c vuna test --profile edit --changed origin/main
+nix develop .#check -c vuna-dev verify run --profile edit --changed origin/main
 
 # 与 CI 的 PR 计划一致
-nix develop .#check -c vuna test --profile pr --plan --changed origin/main
-nix develop .#check -c vuna test --profile pr --changed origin/main
+nix develop .#check -c vuna-dev verify plan --profile pr --changed origin/main
+nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main
 
 # 复现 main / nightly
-nix develop .#check -c vuna test --profile main
-nix develop .#check -c vuna test --profile nightly --check vuna-tests-e2e@3/8
+nix develop .#check -c vuna-dev verify run --profile main
+nix develop .#check -c vuna-dev verify run --profile nightly --check vuna-tests-e2e@3/8
 ```
 
-`vuna test --profile` 是 verify 的本地 preset（`--plan` 只打印计划）；CI 仍直接调用
-`vuna-gate verify`。`--check` 接受 `id` 或 `id@i/N`。`--changed REV` 用
+`vuna-dev verify run --profile` 是 verify 的本地入口；`vuna-dev verify plan` 只看计划；CI 仍直接调用
+`vuna-dev verify`。`--check` 接受 `id` 或 `id@i/N`。`--changed REV` 用
 `Vuna.Toolkit.Changed` 分类 diff：受影响包派生 `pkg:*`，非代码面派生 `kind:*`，`lib` 改动再沿依赖图反向闭包；
 有 `--changed` 时 `--label` 只接受 `type:*` / `bootstrap` 等非路径维度（label 只做展示）。
 `--host` 标记 host 环境，结果不计入 CI 口径。

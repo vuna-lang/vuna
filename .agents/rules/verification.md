@@ -30,7 +30,7 @@ nix run .#vuna-run-tests -- --only <owner/family>   # 按 owner/family 跑原生
 - 测试别为验证一处改动跑全量：先 `--only <owner/family>`，必要时再 `--filter PAT`。
 - **PR 前不跑本地全集**：完整门禁交给 `scripts/github/pr.sh open` 之后的 CI（`verify`
   工作流）；本地只跑到「自检 + fmt + 受影响 family」为止。只有 CI 排队不可用、CI 自身故障，
-  或要单独排查某个检查时，才在本地跑 `vuna-gate verify run` 的全集。
+  或要单独排查某个检查时，才在本地跑 `vuna-dev verify run` 的全集。
 - **长跑命令把输出重定向到文件**，不要接 `| tail -n`：`tail` 要等 EOF 才输出，进度与
   中途失败都会被吞掉，长跑时无法判断是卡住还是在推进。用
   `CMD > /tmp/opencode/<name>.log 2>&1`（后台）或 `CMD 2>&1 | tee <log>`；看进度读日志末尾 /
@@ -78,20 +78,20 @@ nix run .#vuna-run-tests -- --only <owner/family>   # 按 owner/family 跑原生
 ## CI 口径（PR）
 
 ```console
-nix develop .#check -c vuna-test --profile pr --changed origin/main               # 快速检查：fmt + lint + 自检
-nix run .#vuna-gate -- verify plan --profile pr --changed origin/main  # 预览本 PR 会选的增量检查
-nix run .#vuna-gate -- verify plan --profile pr --changed origin/main | sed 's/^check://' | xargs nix develop .#check -c vuna-gate verify run
-nix develop .#check-native -c vuna-test --profile nightly             # 完整便宜门禁（静态 / 诊断 / 增长 / bootstrap-selfhost）
-nix develop .#check -c vuna-test --profile nightly            # 完整 suite + e2e（fast / standard / slow）
+nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main               # 快速检查：fmt + lint + 自检
+nix run .#vuna-dev -- verify plan --profile pr --changed origin/main  # 预览本 PR 会选的增量检查
+nix run .#vuna-dev -- verify plan --profile pr --changed origin/main | sed 's/^check://' | xargs nix develop .#check -c vuna-dev verify run
+nix develop .#check-native -c vuna-dev verify run --profile nightly             # 完整便宜门禁（静态 / 诊断 / 增长 / bootstrap-selfhost）
+nix develop .#check -c vuna-dev verify run --profile nightly            # 完整 suite + e2e（fast / standard / slow）
 nix run .#vuna-run-tests             # 全量 suite（本地 runner）
-nix run .#vuna-gate -- verify list    # 查看登记与分组
+nix run .#vuna-dev -- verify list    # 查看登记与分组
 ```
 
 - GitHub 上 PR 的**必需检查是 `verify / gate`**；`gates` 按 `type` 与 `--changed` 的包图
   自动选择检查（计划里的完整 gate / e2e 由 `suite` matrix 按 shard 并行，
   `verify / gate` 收齐结论），展示标签由 `pr-triage` 维护（技能 `vuna-pr`）。
 - `main` / `nightly` profile 标签仍可手动强制整组；`backends` / `native` 只在定时 /
-  手动（以及本地 `nix develop .#check -c vuna-gate verify run --check vuna-tests-wasm --check vuna-tests-native` / `nix run .#vuna-gate -- verify run --check vuna-native-conformance`）跑。
+  手动（以及本地 `nix develop .#check -c vuna-dev verify run --check vuna-tests-wasm --check vuna-tests-native` / `nix run .#vuna-dev -- verify run --check vuna-native-conformance`）跑。
 - 清单、分组与选择规则见
   [`docs/reference/tooling/testing-gates.md`](../../docs/reference/tooling/testing-gates.md) 与
   [`docs/reference/process/github.md`](../../docs/reference/process/github.md)。

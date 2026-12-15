@@ -17,6 +17,7 @@ staged=$(git diff --cached --name-only --diff-filter=ACMR)
 [ -n "$staged" ] || exit 0
 
 vuna_files=$(printf '%s\n' "$staged" | grep -E '\.vuna$' || true)
+lint_files=$(printf '%s\n' "$vuna_files" | grep -E '/(lib|app)/.*\.vuna$' || true)
 nix_files=$(printf '%s\n' "$staged" | grep -E '\.nix$' || true)
 
 [ -n "$vuna_files" ] || [ -n "$nix_files" ] || exit 0
@@ -44,8 +45,11 @@ run_lint() {
 if [ -n "$vuna_files" ]; then
   # shellcheck disable=SC2086
   run_fmt $vuna_files
+fi
+
+if [ -n "$lint_files" ]; then
   # shellcheck disable=SC2086
-  run_lint $vuna_files
+  run_lint $lint_files
 fi
 
 if [ -n "$nix_files" ]; then

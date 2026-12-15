@@ -1,0 +1,11 @@
+[check]
+name = "context-budget"
+cost = "fast"
+tags = ["kind:static", "always"]
+weight = 1
+description = "入口文档行数 / 冷启动字节预算"
+
+[[observe]]
+exec = ["sh", "nix/tools/context-budget.sh", ".", "checks/data/context.budget"]
+merge = true
+exit = 0

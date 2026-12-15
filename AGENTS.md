@@ -158,9 +158,9 @@ Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户�
 - **提交信息**用 `type(scope): 中文描述`（技能 `vuna-commits`）；一次提交只做一件事，
   PR 是完整交付单元（通常多个提交），别把一件事拆成串行小 PR
   （[workflow.md §3](.agents/rules/workflow.md)）。
-- **提交前门禁暂停**：`.githooks/pre-commit` 默认不跑 fmt / lint / 自检——全仓口径由 CI 独占
-  （`vuna-fmt` / `vuna-lint` / `vuna-typecheck-*`）。本地需要跑一次时用 `VUNA_RUN_PRECOMMIT=1`；
-  `pre-push` 的线性历史与「禁止直推 `main`」规则不受影响（停用原因与恢复条件见 gh#1094）。
+- **提交前门禁**：`.githooks/pre-commit` 只对 staged 的 `.vuna` / `.nix` 跑 fmt / lint / nixfmt；
+  全仓口径由 CI 的 `vuna-hygiene` 保留兜底。`VUNA_SKIP_HOOKS=1` 可显式跳过；
+  `pre-push` 的线性历史与「禁止直推 `main`」规则不变。
 - 允许 `git add` / `git commit`；`git checkout` / `git reset` 会丢工作树改动，执行前先确认。
 
 ## 高频命令
@@ -178,10 +178,10 @@ nix build .#vunac-native --out-link result-compiler  # 构建用编译器
 scripts/release/pin-bootstrap.sh                        # 把 bootstrap.lock 指到最近一个已发布产物
 nix develop .#check -c vuna-toolchain deps prune --dry-run # 只报项目内未引用的包对象（不带 --dry-run 才真删）
                                           # 另有 deps clean 清整族；编译器包状态在 <pkg>/.vuna
-nix develop .#check -c vuna-test --profile pr --changed origin/main  # push / PR 的最小门禁（fmt + lint + 自检）
-nix develop .#check-native -c vuna-test --profile nightly  # 本地完整便宜门禁（含 native 自举）
-nix run .#vuna-gate -- verify list        # 门禁登记：名字 / kind / cost
-nix develop .#check -c vuna-gate verify validate        # 登记表 ↔ 脚本 ↔ 能力名一致性
+nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main  # push / PR 的最小门禁（fmt + lint + 自检）
+nix develop .#check-native -c vuna-dev verify run --profile nightly  # 本地完整便宜门禁（含 native 自举）
+nix run .#vuna-dev -- verify list        # 门禁登记：名字 / kind / cost
+nix develop .#check -c vuna-dev verify validate        # 登记表 ↔ 脚本 ↔ 能力名一致性
 git config core.hooksPath .githooks       # 启用 pre-commit / pre-push（一次性；default shell 不再自动设）
 git switch -c <type>/<slug> origin/main   # 从 main 切分支（副 worktree 内）
 gh issue list --search 'status:todo'       # 可开工 issue；流程见技能 vuna-issue
@@ -227,9 +227,8 @@ Core 项与求值；`packages/shared/vunac-loader/` = 模块图 / 名字解析 /
 `--target native` 在进程内完成，不再有单独的后端插件）；`packages/tools/target-wasm/` = wasm 后端插件
 （`Vuna.Target.Wasm.*`，**不进编译器闭包**：编译器按 `--target wasm` 把 IR 编码后起子进程，
 见 [cli.md](docs/reference/tooling/cli.md)「后端插件协议」）；`packages/tools/vunac-tool-api/` = 工具侧编译器投影 `Vunac.Tool.*`（唯一允许工具包 import
-驱动 / 精化的包，**不进编译器闭包**）；`packages/tools/gate/` = 门禁执行器 `vuna-gate`（plan / run，只读 git、`checks/` 与测试 inventory，**不进编译器闭包**）；
-`packages/tools/dev/` = 开发/维护插件
-（二进制 `vuna-dev`，提供 `vuna-dev …`；测试账本 / obs / 错误码文档 / IR dump，**不进编译器闭包**）；`packages/shared/core/` =
+驱动 / 精化的包，**不进编译器闭包**）；`packages/tools/dev/` = 开发/维护插件
+（二进制 `vuna-dev`，提供 `vuna-dev …`；测试账本 / obs / 错误码文档 / IR dump / `verify` 门禁执行，**不进编译器闭包**）；`packages/shared/core/` =
 语言内建层 `core`（源码 `lib/Core.vuna`，构建期生成编译器内嵌的
 `Vunac.Builtin.CoreState` 与工具侧的 `Vuna.Toolkit.CoreSurface`（导出表 + fixity；都是
 构建输出、不入库）；CoreState **进编译器闭包**）；`packages/shared/base/` =

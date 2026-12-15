@@ -38,7 +38,7 @@ git config core.hooksPath .githooks       # devShell / direnv 会自动设置
 nix develop .#check -c vunac check --lib --app .
 nix develop .#check -c vuna-fmt <改动的文件/目录>
 nix run .#vuna-run-tests -- --only <owner/family>
-nix develop .#check -c vuna-test --profile pr --changed origin/main
+nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main
 ```
 
 按改动面选测试，矩阵见 [`docs/architecture.md`](../../architecture.md) 的「改一处 → 跑什么」与
@@ -54,14 +54,14 @@ nix develop .#check -c vuna-test --profile pr --changed origin/main
 git fetch origin
 git rebase origin/main
 git rebase -i origin/main
-nix develop .#check -c vuna-test --profile pr --changed origin/main
+nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main
 ```
 
 - 用 squash / fixup 合并 WIP，reword 写清意图，按逻辑重排；分支里不允许残留
   `fixup!` / `squash!` / `WIP`。
 - `bootstrap.lock` 只在发布 PR 里由 CI 与 `vuna.toml` 一起写（同一个提交）；普通 PR 不动它。
-- 提交前门禁暂停：`.githooks/pre-commit` 默认不跑 fmt / lint / 自检，全仓口径由 CI 独占；
-  本地需要跑一次时用 `VUNA_RUN_PRECOMMIT=1`（停用原因与恢复条件见 gh#1094）。
+- 提交前门禁：`.githooks/pre-commit` 只对 staged 的 `.vuna` / `.nix` 跑 fmt / lint / nixfmt；
+  全仓口径由 CI 的 `vuna-hygiene` 兜底。`VUNA_SKIP_HOOKS=1` 可显式跳过。
 - 提交前 `git status --short` 不应出现 `result`、`.output`、`_scratch/`、`.local/`、
   `docs/api.html`、`docs/.generated/` 等生成物。
 
@@ -99,7 +99,7 @@ scripts/github/pr.sh open --body-file <file> [--issue N | --no-issue]
 `main` / `nightly` profile。
 
 ```console
-nix develop .#check -c vuna-test --profile pr --plan --changed origin/main   # 预览本 PR 会跑哪些检查
+nix develop .#check -c vuna-dev verify plan --profile pr --changed origin/main   # 预览本 PR 会跑哪些检查
 gh pr checks <n>                                          # PR 自己的检查
 scripts/github/pr.sh wait <n>                             # 守候到合并或失败
 scripts/github/merge-queue.sh status                      # 队列位置 / 状态 / ETA
@@ -107,7 +107,7 @@ scripts/github/merge-queue.sh status                      # 队列位置 / 状�
 
 需要强制整组时再加 `main` / `nightly` profile，并用 `gh workflow run verify.yml --ref <branch>`
 重跑。`backends` / `native` 不进 PR 门禁，只在定时 / 手动跑；改后端时本地先跑
-`nix develop .#check -c vuna-test --profile pr --check vuna-tests-wasm --check vuna-tests-native` / `nix develop .#check-native -c vuna-test --profile pr --check vuna-native-conformance`，
+`nix develop .#check -c vuna-dev verify run --profile pr --check vuna-tests-wasm --check vuna-tests-native` / `nix develop .#check-native -c vuna-dev verify run --profile pr --check vuna-native-conformance`，
 并在 PR 描述里写清跑过哪些。分组与清单见
 [`testing-gates.md`](../tooling/testing-gates.md)，选择规则见 [`github.md`](github.md)。
 

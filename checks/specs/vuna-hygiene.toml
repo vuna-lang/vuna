@@ -1,0 +1,13 @@
+[check]
+name = "vuna-hygiene"
+cost = "fast"
+tags = ["kind:static", "always"]
+weight = 95
+timeout = 300
+requires = ["vuna-fmt", "vuna-lint"]
+description = "全仓书写面：fmt / lint / nixfmt"
+
+[[observe]]
+exec = ["sh", "checks/hygiene.sh", "$OUT"]
+merge = true
+exit = 0

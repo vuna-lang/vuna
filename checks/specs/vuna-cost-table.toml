@@ -1,0 +1,12 @@
+[check]
+name = "vuna-cost-table"
+cost = "standard"
+tags = ["kind:test", "warm:tools", "pkg:vuna-base"]
+weight = 8
+requires = ["vuna-toolchain", "base"]
+description = "base 容器度量表：键可解析 / 覆盖 / 探针可证伪"
+
+[[observe]]
+exec = ["sh", "checks/vuna-cost-table.sh", "$OUT", "--self-test"]
+merge = true
+exit = 0

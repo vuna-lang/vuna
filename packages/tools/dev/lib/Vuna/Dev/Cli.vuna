@@ -23,6 +23,7 @@ import Vuna.Dev.Macro
 import Vunac.Frontend.Packages.Pkg
 import Vuna.Dev.GenErrors
 import Vuna.Dev.Obs
+import Vuna.Dev.Verify.Cli as VerifyCli
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
 import Base.Effect.Env as EffEnv
@@ -33,6 +34,7 @@ import Base.Effect.CoreApi as EffTypes
 -- | `vuna-dev <sub>` 的入口。
 export devArgs : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => List String -> Eff r Int
 devArgs ("changed" :: more) = changedArgs more
+devArgs ("verify" :: more) = VerifyCli.verifyArgs more
 devArgs ("obs" :: more) = runObs more
 devArgs ("ir" :: "dump" :: more) = irDumpArgs more
 devArgs ["ir"] = usageErrorForInAs "vuna-dev" DevSpec.commands ["ir"]
@@ -53,7 +55,7 @@ devArgs (bad :: _) =
     "vuna-dev"
     []
     bad
-    ["changed", "checks", "obs", "errors", "ir", "macro", "map", "api"]
+    ["changed", "checks", "verify", "obs", "errors", "ir", "macro", "map", "api"]
 
 -- | `vuna-dev ir dump [--out FILE] DIR`：检查 + lowering 后打印确定性 IR。
 irDumpArgs : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => List String -> Eff r Int
