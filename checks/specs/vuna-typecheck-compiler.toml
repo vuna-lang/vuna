@@ -11,3 +11,10 @@ description = "编译器侧包闭包自检（`vunac check`）"
 exec = ["$VUNAC", "check", "--lib", "--app", "--deny-warnings", "packages/compiler/vunac"]
 merge = true
 exit = 0
+
+# `core` 是编译器侧的内建层真源：没有任何包声明 `core` 依赖
+# （`Core` 由 Loader 内建注入），所以它不在 vunac 的依赖闭包里，必须单列。
+[[observe]]
+exec = ["$VUNAC", "check", "--lib", "--deny-warnings", "packages/shared/core"]
+merge = true
+exit = 0
