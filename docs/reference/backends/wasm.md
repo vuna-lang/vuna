@@ -234,8 +234,8 @@ jsonl 的 `pid` 固定 `0`，文件路径相对 `--dir` 的 preopen 根，退出
 - 宿主（`wasm-host/`）由 `packages/compiler/vunac/tests/WasmJsHost.vuna` 冒烟：同一份 `.wasm` 在 Node（V8）上的
   stdout / exit / 失败文本按宿主契约断言。
 - CI 门禁：`checks.vuna-tests-wasm`（整份 wasm matrix 在 V8 上跑，
-  `checks/ledger/wasm-allow-fail.txt` 是允许失败清单，当前为空）与 `checks.vuna-wasm-browser`
-  （默认特性 validate 是硬门；浏览器实跑走 `.#vuna-wasm-browser-smoke`：Playwright +
+  `checks/ledger/wasm-allow-fail.txt` 是允许失败清单，当前为空）；浏览器实跑走
+  `checks.vuna-wasm-browser-smoke`（Playwright +
   chromium，按需构建、不进 `checks` 门禁，见
   [../tooling/testing-gates.md](../tooling/testing-gates.md)）。
 

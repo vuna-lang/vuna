@@ -150,7 +150,7 @@ PR 上表示“这次实际改到了哪个包”，由路径自动派生；一�
 - `breaking`：破坏性改动。
 - `no-issue`：PR 不关联 issue（PR-only 改动的默认做法）。
 - `backend`：后端矩阵提示；wasm / native 矩阵只在定时 / 手动跑，本地先跑
-  `nix develop .#check -c vuna-dev verify run --profile pr --check vuna-tests-wasm --check vuna-tests-native` / `nix develop .#check-native -c vuna-dev verify run --profile pr --check vuna-native-conformance`。
+  `nix develop .#check -c vuna-dev verify run --profile pr --check vuna-tests-wasm` / `nix develop .#check-native -c vuna-dev verify run --profile pr --check vuna-native-conformance`。
 
 ### 债务
 

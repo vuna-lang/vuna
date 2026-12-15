@@ -57,7 +57,7 @@ scripts/github/pr.sh wait <n>
   门禁选择用 `--changed` 的包图，不看这些标签。
 - 不手工加 `main` / `nightly` profile；需要强制整组时才加标签并 `gh workflow run verify.yml --ref <branch>`。
 - `backend` / `native` 不进 PR 门禁；改后端时本地跑
-  `nix develop .#check -c vuna-dev verify run --check vuna-tests-wasm --check vuna-tests-native` / `nix run .#vuna-dev -- verify run --check vuna-native-conformance`，
+  `nix develop .#check -c vuna-dev verify run --check vuna-tests-wasm` / `nix run .#vuna-dev -- verify run --check vuna-native-conformance`，
   并在 PR 描述里写清。
 
 ## 4. 更新 PR

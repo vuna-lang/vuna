@@ -15,7 +15,7 @@ nix run .#vuna-run-tests -- --only <owner/family>   # 按 owner/family 跑原生
 - 默认用 `nix run .#vuna -- <subcommand>`：按当前 worktree 的源码构建，永远对应当前代码。
 - 需要固定二进制（反复调用、传给脚本、性能读数）时先 `nix build .#vuna --out-link result`
   （缓存命中约 10–15s），再用 `./result/bin/vuna`；`result` 是共享 out-link，可能指向别的
-  产物（例如 `vuna-wasm-browser`）或旧二进制，用之前确认刚构建过。
+  产物（例如 `vuna-wasm-browser-smoke`）或旧二进制，用之前确认刚构建过。
 - **改完源码要验证 `nix build` 真的重建了**：机器级 eval cache 会在副 worktree / 未提交
   改动下返回旧求值（`Output paths:` 里是同一个 store 路径、也没有 `building ...` 行）。
   加 `--option eval-cache false`；判据是产物里能看到刚加的字符串（或 store 路径变了）。
@@ -91,7 +91,7 @@ nix run .#vuna-dev -- verify list    # 查看登记与分组
   自动选择检查（计划里的完整 gate / e2e 由 `suite` matrix 按 shard 并行，
   `verify / gate` 收齐结论），展示标签由 `pr-triage` 维护（技能 `vuna-pr`）。
 - `main` / `nightly` profile 标签仍可手动强制整组；`backends` / `native` 只在定时 /
-  手动（以及本地 `nix develop .#check -c vuna-dev verify run --check vuna-tests-wasm --check vuna-tests-native` / `nix run .#vuna-dev -- verify run --check vuna-native-conformance`）跑。
+  手动（以及本地 `nix develop .#check -c vuna-dev verify run --check vuna-tests-wasm` / `nix run .#vuna-dev -- verify run --check vuna-native-conformance`）跑。
 - 清单、分组与选择规则见
   [`docs/reference/tooling/testing-gates.md`](../../docs/reference/tooling/testing-gates.md) 与
   [`docs/reference/process/github.md`](../../docs/reference/process/github.md)。

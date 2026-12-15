@@ -40,7 +40,7 @@ description: vuna 仓库里命令/阶段慢、几分钟不返回或打超时时�
 1. **`./result/bin/vuna` 可能过期**。新建副 worktree 没有 `result`；主仓的也可能是几天前的
    构建——过期二进制会在自检时报**源码里已修复**的错误（实测旧二进制报
    `TC_UnknownName @vuna@obs@level`，HEAD 源码本身是好的）。而且 `result` 是共享 out-link，
-   可能指向别的产物（例如 `vuna-wasm-browser`，那里根本没有 `bin/vuna`）。开工先
+   可能指向别的产物（例如 `vuna-wasm-browser-smoke`，那里根本没有 `bin/vuna`）。开工先
    `nix build .#vuna --out-link result`，再 `./result/bin/vuna check packages/shared/base`（~0.4 s）确认可用。
    构建时间（缓存命中 ~10–15 s）不算进任何读数。
    下面所有读数片段都用固定二进制：**测量用固定二进制是对的**（`nix run` 会掺进 nix 求值），
