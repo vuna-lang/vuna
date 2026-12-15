@@ -73,8 +73,9 @@ Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户�
 
 1. **自举锚点必须能编译当前源码**——stage 0 是 `bootstrap.lock` 指向的已发布二进制（仓库根，
    只由 `scripts/release/pin-bootstrap.sh` 更新，见 [bootstrap.md](docs/reference/compiler/bootstrap.md)）；
-2. **自举链 fixed point**：stage2 与 stage3 的二进制、`.s` 文件集逐字节一致（门禁
-   `checks.bootstrap-selfhost`；stage1 与 stage2 在改 codegen 时不同是正常的）；
+2. **自举链 fixed point**：stage2 与 stage3 的二进制逐字节一致（门禁
+   `checks.bootstrap-selfhost`；stage1 与 stage2 在改 codegen 时不同是正常的）。
+   `.s` 文件集只做审计：二进制不一致时用它定位；
 3. **锚点只含编译器入口闭包**（`packages/compiler/vunac/app/Main.vuna` 的 import 闭包，
    含它依赖的 `vuna-ir` / `vunac-base` 与内建的 native 后端；`vuna-target-wasm` 插件不在锚点）。
    路径口径：**编译器闭包 ⊆ `packages/{shared,compiler}`**，`packages/tools` 永不进入；

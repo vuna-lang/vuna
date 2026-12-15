@@ -30,10 +30,10 @@ packages/shared/ir/lib/Vuna/Ir/              （独立包 vuna-ir：擦除后的
 ├─ Model Analysis RuntimeContract Validate Represent Anf Cps EffectDispatch TailMark Kinds FamilyShape
 │  Alias Synthetic Codec Render   形状 / SCC / 运行时契约 / 校验 / 表示选择 / 变换 /
 │                             kind 与布局 / 跨进程编码 / 调试文本
-packages/compiler/vunac-native/lib/Vuna/Target/Native/  （native 后端，随编译器进种子；模块名 Vuna.Target.Native.*）
+packages/compiler/vunac-native/lib/Vuna/Target/Native/  （native 后端，随编译器进闭包；模块名 Vuna.Target.Native.*）
 ├─ Abi Gc Model Module Render Runtime Audit Pal Repr Select Plugin   IR→x86-64 汇编文本
 │                            （不 import Core / Elab）
-packages/tools/target-wasm/lib/Vuna/Target/Wasm/      （独立包 vuna-target-wasm 插件：wasm 后端，不在种子内）
+packages/tools/target-wasm/lib/Vuna/Target/Wasm/      （独立包 vuna-target-wasm 插件：wasm 后端，不在编译器闭包内）
 ├─ Instr Model Module Render Runtime Types Plugin    IR→WAT 文本
 packages/shared/vunac-frontend/lib/Vunac/Frontend/   （独立包 vunac-frontend：词法 / 语法 / TOML / 包图 / fixity）
 ├─ Ast AstView AstWalk AstWeight MacroMap Lexer Cst Parser Parser/State Toml Manifest
@@ -317,7 +317,7 @@ bootstrap.lock（发布产物 .tar.zst）→（nix 解包 + sha256 校验）→ 
 
 仓库里没有编译器源码的生成物：`bootstrap.lock` 指向 GitHub Release 里的二进制，nix 解包后
 得到 stage 0。`checks.bootstrap-selfhost` 跑 stage1 → stage2 → stage3 并断言
-`stage2 == stage3`（二进制与 `.s` 文件集），改了 codegen 时 stage1 与 stage2 不同是正常的。
+`stage2 == stage3`（二进制；`.s` 只做审计），改了 codegen 时 stage1 与 stage2 不同是正常的。
 
 产品侧不是一次整包构建：每个库包（含 `compiler`）一个派生，接上直接依赖的
 包状态后只 `check` 自己（写模块接口）。每个插件派生按 manifest 的直接依赖拷对应的库 store，

@@ -95,7 +95,7 @@ nix run .#vuna -- doc                          # 生成 docs/api.html（gitignor
 | `vuna` | 面向最终用户的完整捆绑包：工具链 + 编译器 + 两个后端插件 + base / wasm-host |
 
 自举链：`bootstrap.lock` →（nix 解包 + sha256 校验）→ `vunac-bootstrap`（stage 0）→（`pack --target native`）
-→ stage1（`vunac-native`）→（同一份源码再编两跳）→ stage2 == stage3（二进制与 `.s` 文件集逐字节相等）；
+→ stage1（`vunac-native`）→（同一份源码再编两跳）→ stage2 == stage3（二进制逐字节相等；`.s` 只做审计）；
 stage1 的 `vunac pack .` 产出 `.output/bin/vuna`。流程见 [bootstrap.md](docs/reference/compiler/bootstrap.md)。
 
 命令一览（每个命令都必须显式书写，不再支持“无子命令 = compile”的旧式回退）：
@@ -180,7 +180,7 @@ dune/OCaml 项目，只用 `cc` 链接生成的程序。
 1. **自举锚点必须能编译当前源码**：stage 0 是 `bootstrap.lock` 指向的已发布二进制，只由
    `scripts/release/pin-bootstrap.sh` 更新；
 2. **锚点只含 vunac 包入口闭包**：工具链不进 TCB（`nix/bootstrap/forbidden.txt`）；
-   自举链 fixed point：stage2 == stage3（二进制与 `.s` 文件集）；
+   自举链 fixed point：stage2 == stage3（二进制；`.s` 只做审计）；
 3. **效果原语返回 `Eff []` 动作**：`prim_*`（纯原语）没有 manifest
    门控——任何包都可直接调用；宿主效应原语是隐藏名（只有第一方包可引用），用户面只有 `Base.Effect.*` +
    handler 这一条路径。动作只在 `main` 执行（唯一动作类型 `Eff r a`，

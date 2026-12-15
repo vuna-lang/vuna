@@ -5,7 +5,8 @@
 # 指向的发布编译器（由 Nix 注入）。
 #
 # 链与发布完全同一份实现（`scripts/release/bootstrap.sh`）：stage1 由锚点编译，stage2 由
-# stage1 编译，stage3 由 stage2 编译；硬要求 `stage2 == stage3`（二进制与 `.s` 文件集）。
+# stage1 编译，stage3 由 stage2 编译；硬要求 `stage2 == stage3`（二进制）。`.s` 文件集只做
+# 审计，二进制不一致时打印差异帮助定位。
 # stage1 与 stage2 **可以**不同：改了 codegen 时旧锚点产出的 stage1 与新一代编译器产出的
 # stage2 必然不同，自洽性看的是新编译器能不能重现自己（stage2 编译 stage3 == stage2）。
 #

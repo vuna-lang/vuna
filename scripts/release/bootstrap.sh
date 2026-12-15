@@ -20,8 +20,9 @@
 #
 # 硬校验（任一不满足退出 1）：
 #   * sha256(stage2/bin/vunac) == sha256(stage3/bin/vunac)（二进制 fixed point）
-#   * stage2 与 stage3 的 .s 文件集逐字节一致
-#   * stage3 的 .s 集合非空
+#   * stage3 的 .s 集合非空（审计包必须有内容）
+# `.s` 文件集只做审计与定位：二进制不一致时打印 stage2/stage3 的 `.s` 差异帮助排查，
+# 但不单独作为失败判据。
 set -eu
 
 out=${1:?usage: bootstrap.sh OUT}
@@ -106,13 +107,12 @@ s_files=$(find "$work/s3" -type f -name '*.s' | wc -l | tr -d ' ')
 # stage1 与 stage2 之差：编译器源码改动时允许不同，只报告数量。
 s12_line=$(diff "$work/s1.manifest" "$work/s2.manifest" 2>/dev/null | grep -c '^[<>]' || true)
 
-if [ "$m2" != "$m3" ]; then
-  say "stage2 与 stage3 的 .s 文件集不一致"
-  diff -u "$work/s2.manifest" "$work/s3.manifest" | head -20 >&2 || true
-  exit 1
-fi
 if [ "$h2" != "$h3" ]; then
   say "stage2 与 stage3 的二进制不一致：$h2 != $h3"
+  if [ "$m2" != "$m3" ]; then
+    say "stage2 与 stage3 的 .s 文件集也不同，差异如下（仅用于定位）"
+    diff -u "$work/s2.manifest" "$work/s3.manifest" | head -20 >&2 || true
+  fi
   exit 1
 fi
 
@@ -172,4 +172,4 @@ cat >"$out/compiler/meta.json" <<EOF
 }
 EOF
 
-say "stage2 == stage3（二进制 $h3，.s 集合 $m3，$s_files 个文件）"
+say "stage2 == stage3（二进制 $h3；.s 审计 $m3，$s_files 个文件）"

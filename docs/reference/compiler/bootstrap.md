@@ -19,7 +19,7 @@ stage3 ← stage2 编译同一份源码      stage2 == stage3（fixed point）
 ```
 
 - 仓库里**没有**编译器源码的生成物：`bootstrap.lock` 指向 GitHub Release 的
-  `vunac-<version>-x86_64-linux.tar.zst`，nix 只校验 `sha256` 后解包，不重编种子。
+  `vunac-<version>-x86_64-linux.tar.zst`，nix 只校验 `sha256` 后解包，不重新编译。
 - 链上有三跳而 fixed point 看第 2、3 跳：改了 codegen 时，旧锚点编出的 stage1 与新一代
   编译器编出的 stage2 必然不同，自洽性只能看「新编译器能否重现自己」。
 - 发布侧的 `.s` 文件集只做审计（`vunac-<version>-x86_64-linux.s.tar.zst`），不是任何构建的
@@ -63,6 +63,11 @@ scripts/release/pin-bootstrap.sh 0.1.0-alpha.1
   `vunac-<version>-x86_64-linux.tar.zst`，再用它（`VUNA_BOOTSTRAP_LOCAL`）重建产品 bundle，
   所以 bundle 里的编译器就是这个 tag 的编译器。
 
+## 实验性多版本构建
+
+需要对比不同编译器版本时，可以在本地构建多个 `vunac` 二进制做 A/B；它们只是实验产物，
+不是自举锚点，不参与 fixed point，也不需要轮换任何入库文件。
+
 ## 发布自举链
 
 `release.yml` 在 bump 的合并提交上由 `scripts/release/bootstrap.sh` 跑三跳；门禁
@@ -70,8 +75,8 @@ scripts/release/pin-bootstrap.sh 0.1.0-alpha.1
 
 ```text
 bootstrap.lock ──▶ stage1 ──▶ stage2 ──▶ stage3
-                              sha256(stage2) == sha256(stage3)
-                              stage2 的 .s == stage3 的 .s（逐字节）
+                              sha256(stage2) == sha256(stage3)（fixed point）
+                              .s 只做审计：二进制不一致时用差异定位
 ```
 
 - 每一跳都用全新的包状态目录；`--opt 3` 是 Vuna IR 的最高优化级别（`--opt` 只影响 IR 优化，
@@ -84,7 +89,7 @@ bootstrap.lock ──▶ stage1 ──▶ stage2 ──▶ stage3
 ## 硬不变量
 
 1. `bootstrap.lock` 指向的二进制必须能编译当前源码；
-2. 自举链 fixed point：stage2 与 stage3 的二进制、`.s` 文件集逐字节一致；
+2. 自举链 fixed point：stage2 与 stage3 的二进制逐字节一致；`.s` 文件集只做审计；
 3. 编译器闭包不含工具链与 wasm 插件（`nix/bootstrap/forbidden.txt`）；
 4. 编译器自检通过：`vuna check --lib --app .` 能检查自身源码。
 
