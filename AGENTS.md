@@ -137,6 +137,12 @@ Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户�
 - **禁止手改 `bootstrap.lock`**：它在发布之后由 `release.yml` 直推 main 前进；发布流程之外
   修复用 `scripts/release/pin-bootstrap.sh [VERSION]`
   （[workflow.md](.agents/rules/workflow.md)）。
+- **删除与迁移必须排进版本**：任何「要等一次发布之后才能做」的改动（旧写法删除、双轨清理、
+  锚点前进后才能用的语法）都要写两处：`TODO.md` 对应 `## <version>` 的条目（带 `(#N)`，正文
+  写清删除验收，通常是 `rg` 清零断言），以及代码点的 `-- BOOTSTRAP-TODO(<version>): …`。
+  **不允许用长期双轨代替删除**：窗口期内新代码不得使用旧写法（lint / `rg` 断言守），实现 PR 与
+  删除 PR 分开，目标版本由 `vuna-release check` 强制
+  （[release.md §5](docs/reference/process/release.md)）。
 - **改完代码跑 `nix develop .#check -c vuna-fmt <改动的文件/目录>`**（或 `nix run .#vuna-fmt -- …`）；
   验证按改动面选，别为自测跑全量
   `nix build` / `checks` 门禁（[verification.md](.agents/rules/verification.md)）。
