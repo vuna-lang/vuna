@@ -4,6 +4,7 @@ cost = "standard"
 tags = ["kind:backend", "pkg:vunac-native", "pkg:vunac", "pkg:vuna-ir", "only:pr", "only:merge"]
 weight = 160
 requires = ["exec-path", "alt-native"]
+subject = "stage1"
 description = "native 自举 conformance PR 窄档（selfhost + parity）"
 
 [[observe]]

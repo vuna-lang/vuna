@@ -26,11 +26,12 @@ import Test.Observe as TObserve
 import Test.Report as TReport
 import Test.Source as TSource
 
--- | 执行一份计划；返回进程退出码。
-export runPlan : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => Registry -> List InventoryCase -> List InventoryCase -> Bool -> Int -> Int -> List PlanItem -> Eff r (Check Int)
-runPlan reg suiteCases pkgCases host jobs timeout items =
+-- | 执行一份计划；`context` 是同一份计划的全部执行项（用于跨切片去重），
+-- `items` 只保留本次要跑的子集（CI matrix 的一个 job）。
+export runPlan : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => Registry -> List InventoryCase -> List InventoryCase -> Bool -> Int -> Int -> List PlanItem -> List PlanItem -> Eff r (Check Int)
+runPlan reg suiteCases pkgCases host jobs timeout context items =
   do
-    built <- casesOfPlan reg suiteCases pkgCases host timeout items
+    built <- casesOfPlan reg suiteCases pkgCases host timeout context items
     case built of
       ErrC e => pure (ErrC e)
       OkC cases =>
@@ -75,14 +76,16 @@ testEnvOf root =
     pure (TEnv.mkEnv tmp storePath basePath root)
 
 -- | 内部：计划项 → `Test.Case`（能力缺失在解析期处理）。
-casesOfPlan : HasEff FsOp r, HasEff EnvOp r => Registry -> List InventoryCase -> List InventoryCase -> Bool -> Int -> List PlanItem -> Eff r (Check (List TCase.Case))
-casesOfPlan reg suiteCases pkgCases host timeout items =
-  casesOfPlanGo reg suiteCases pkgCases host timeout items []
+casesOfPlan : HasEff FsOp r, HasEff EnvOp r => Registry -> List InventoryCase -> List InventoryCase -> Bool -> Int -> List PlanItem -> List PlanItem -> Eff r (Check (List TCase.Case))
+casesOfPlan reg suiteCases pkgCases host timeout context items =
+  let
+    assigned = caseAssignments reg suiteCases pkgCases context
+  in casesOfPlanGo reg suiteCases pkgCases host timeout assigned items []
 
 -- | 内部：逐项物化。
-casesOfPlanGo : HasEff FsOp r, HasEff EnvOp r => Registry -> List InventoryCase -> List InventoryCase -> Bool -> Int -> List PlanItem -> List TCase.Case -> Eff r (Check (List TCase.Case))
-casesOfPlanGo _ _ _ _ _ [] acc = pure $ OkC $ reverse acc
-casesOfPlanGo reg suiteCases pkgCases host timeout (item :: rest) acc =
+casesOfPlanGo : HasEff FsOp r, HasEff EnvOp r => Registry -> List InventoryCase -> List InventoryCase -> Bool -> Int -> List (String, List String) -> List PlanItem -> List TCase.Case -> Eff r (Check (List TCase.Case))
+casesOfPlanGo _ _ _ _ _ _ [] acc = pure $ OkC $ reverse acc
+casesOfPlanGo reg suiteCases pkgCases host timeout assigned (item :: rest) acc =
   case findCheck reg item.itemId of
     Nothing => pure (err "未登记的 check：${item.itemId}")
     Just spec =>
@@ -99,24 +102,30 @@ casesOfPlanGo reg suiteCases pkgCases host timeout (item :: rest) acc =
             let
               baseName = itemName item
               outDir = "${reg.registryRoot}/.ci/checks/${baseName}"
-              basePairs = append spec.checkEnv [("VUNA_VERIFY_ENV", if host then "host" else "nix")]
               -- 编译器固定用 bootstrap 锚点：`$VUNAC` 即使被调用方设成当前源码构建也覆盖。
               anchor = if bootstrap == "" then [] else [("$VUNAC", bootstrap), ("$VUNA_BOOTSTRAP", bootstrap)]
               -- 最长 token 优先：`$VUNA_LINT` 必须先于 `$VUNA` 展开，否则前缀会被吃掉。
               expansions = sortLongestFirst $ append [("$ROOT", reg.registryRoot), ("$OUT", outDir), ("$VUNA_BASE", base)] $ append caps anchor
+              -- `subject = "stage1"` 的登记项用 `env` 把 `VUNAC` 绑到 `$VUNA_ALT_NATIVE`；
+              -- 环境值与 argv 走同一套占位符展开。
+              basePairs = map (expandPair expansions) (append spec.checkEnv [("VUNA_VERIFY_ENV", if host then "host" else "nix")])
               steps = spec.checkSteps
-              bin = selectBinOf spec item suiteCases pkgCases
+              bin = caseBinOf spec item suiteCases pkgCases
+              names =
+                case lookupName baseName assigned of
+                  Just ns => ns
+                  Nothing => map caseNameOf bin
               namesPath = "${outDir}/names.txt"
               meta = { TCase.defaultMeta | metaTags = tagsOf spec, metaCost = spec.checkCost, metaLane = TCase.Process, metaIsolation = TCase.Private, metaCostHint = spec.checkEstimate }
-              state = if missing /= [] then TCase.Skipped "缺少环境：${join " " (map needEnvName missing)}" else if isJust spec.checkSelect && isEmpty bin then TCase.Skipped "切片分桶为空" else TCase.Ready
+              state = if missing /= [] then TCase.Skipped "缺少环境：${join " " (map needEnvName missing)}" else if isJust spec.checkSelect && isEmpty names then TCase.Skipped "切片分桶为空" else TCase.Ready
               body =
                 case spec.checkSelect of
                   Just sel =>
                     case sel.selSource of
-                      FromSuite => suiteBody reg.registryRoot outDir (append (shardEnv spec item) basePairs) vunaTest namesPath bin sel.selVerifyCompile timeout
-                      FromPkg => pkgBody reg.registryRoot outDir basePairs vunaTest namesPath bin timeout
+                      FromSuite => suiteBody reg.registryRoot outDir (append (shardEnv spec item) basePairs) vunaTest namesPath names sel.selVerifyCompile timeout
+                      FromPkg => pkgBody reg.registryRoot outDir basePairs vunaTest namesPath names timeout
                   Nothing => gateBody reg.registryRoot outDir basePairs expansions steps timeout
-            casesOfPlanGo reg suiteCases pkgCases host timeout rest (TCase.Case baseName meta state body :: acc)
+            casesOfPlanGo reg suiteCases pkgCases host timeout assigned rest (TCase.Case baseName meta state body :: acc)
 
 -- | 内部：计划项的唯一名字（分片带 `@i-N`）。
 itemName : PlanItem -> String
@@ -141,23 +150,79 @@ tagsOf spec =
       (if spec.checkSample then ["sample"] else [])
       (if spec.checkShard then ["shard"] else [])
 
--- | 内部：切片计划项对应的 case 集合（与 Plan 共用 `caseBins`）。
-selectBinOf : CheckSpec -> PlanItem -> List InventoryCase -> List InventoryCase -> List InventoryCase
-selectBinOf spec item suiteCases pkgCases =
-  case spec.checkSelect of
-    Nothing => []
+-- | 内部：跨切片分配 case。
+--
+-- 同一来源内先让 `dedupe = false` 的切片认领（它们带自己的执行语义，整份运行），
+-- 其余按计划顺序认领剩余 case；同一个 case 只归一个普通切片。这样切片可以按 area
+-- 重叠而不重复执行，`verify run --order` 让每个 CI job 用同一份全局顺序复算。
+caseAssignments : Registry -> List InventoryCase -> List InventoryCase -> List PlanItem -> List (String, List String)
+caseAssignments reg suiteCases pkgCases items =
+  let
+    selectOf : String -> Maybe SelectSpec
+    selectOf name =
+      case findCheck reg name of
+        Just spec => spec.checkSelect
+        Nothing => Nothing
+  in append
+    (assignWith selectOf FromSuite suiteCases items)
+    (assignWith selectOf FromPkg pkgCases items)
+
+-- | 纯分配：`selectOf` 给出每个计划项的切片（`Nothing` 表示 gate 项）。
+--
+-- 先处理 `dedupe = false` 的切片（它们整份运行并优先认领），再按计划顺序处理普通
+-- 切片；同一个来源内一个 case 只归一个普通切片。
+export assignWith : (String -> Maybe SelectSpec) -> SelectSource -> List InventoryCase -> List PlanItem -> List (String, List String)
+assignWith selectOf source cases items =
+  let
+    specialized : PlanItem -> Bool
+    specialized item =
+      case selectOf item.itemId of
+        Just sel => not sel.selDedupe
+        Nothing => False
+    ordered = append (filter specialized items) (filter (\i => not (specialized i)) items)
+  in assignGo selectOf source cases ordered [] []
+
+-- | 内部：分配遍历。
+assignGo : (String -> Maybe SelectSpec) -> SelectSource -> List InventoryCase -> List PlanItem -> List String -> List (String, List String) -> List (String, List String)
+assignGo _ _ _ [] _ acc = reverse acc
+assignGo selectOf source cases (item :: rest) claimed acc =
+  case selectOf item.itemId of
+    Nothing => assignGo selectOf source cases rest claimed acc
     Just sel =>
-      let
-        cases =
-          case sel.selSource of
-            FromSuite => suiteCases
-            FromPkg => pkgCases
-        selected = selectCases sel cases
-        n = clampInt 1 8 sel.selShards
-      in if n <= 1 || item.itemShard == "" then
-        selected
+      if not (sameSource sel.selSource source) then
+        assignGo selectOf source cases rest claimed acc
       else
-        binAt (shardIndex item.itemShard) (caseBins n selected)
+        let
+          full = selectionCases sel item cases
+          names = map caseNameOf full
+          chosen = if sel.selDedupe then filter (\c => not (memName c claimed)) names else names
+          claimed2 = append claimed names
+        in assignGo selectOf source cases rest claimed2 ((itemName item, chosen) :: acc)
+
+-- | 内部：来源相等。
+sameSource : SelectSource -> SelectSource -> Bool
+sameSource FromSuite FromSuite = True
+sameSource FromPkg FromPkg = True
+sameSource _ _ = False
+
+-- | 内部：切片计划项对应的 case 集合（与 Plan 共用 `caseBins`）。
+caseBinOf : CheckSpec -> PlanItem -> List InventoryCase -> List InventoryCase -> List InventoryCase
+caseBinOf spec item suiteCases pkgCases =
+  case spec.checkSelect of
+    Just sel =>
+      selectionCases sel item (if sameSource sel.selSource FromSuite then suiteCases else pkgCases)
+    Nothing => []
+
+-- | 内部：按分片切出本项 case。
+selectionCases : SelectSpec -> PlanItem -> List InventoryCase -> List InventoryCase
+selectionCases sel item cases =
+  let
+    selected = selectCases sel cases
+    n = clampInt 1 8 sel.selShards
+  in if n <= 1 || item.itemShard == "" then
+    selected
+  else
+    binAt (shardIndex item.itemShard) (caseBins n selected)
 
 -- | 内部：`i/N` 的 `i`。
 shardIndex : String -> Int
@@ -171,7 +236,7 @@ clampInt : Int -> Int -> Int -> Int
 clampInt lo hi n = if n < lo then lo else if n > hi then hi else n
 
 -- | 内部：切片 body：写 names 文件，交给 `vuna test` 的 Test 引擎执行。
-suiteBody : String -> String -> List (String, String) -> String -> String -> List InventoryCase -> Bool -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+suiteBody : String -> String -> List (String, String) -> String -> String -> List String -> Bool -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
 suiteBody root outDir pairs vunaTest namesPath names verifyCompile timeout =
   do
     _ <- prepareSlice outDir namesPath names
@@ -184,7 +249,7 @@ suiteBody root outDir pairs vunaTest namesPath names verifyCompile timeout =
     pure MkUnit
 
 -- | 内部：包内切片 body：同样写 names 文件，只切换 `vuna test` 的选择参数。
-pkgBody : String -> String -> List (String, String) -> String -> String -> List InventoryCase -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+pkgBody : String -> String -> List (String, String) -> String -> String -> List String -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
 pkgBody root outDir pairs vunaTest namesPath names timeout =
   do
     _ <- prepareSlice outDir namesPath names
@@ -197,14 +262,14 @@ pkgBody root outDir pairs vunaTest namesPath names timeout =
     pure MkUnit
 
 -- | 内部：切片进程的目录与 names 文件。
-prepareSlice : String -> String -> List InventoryCase -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+prepareSlice : String -> String -> List String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
 prepareSlice outDir namesPath names =
   do
     _ <- TEnv.hostEnsureDir outDir
     _ <- TEnv.hostEnsureDir "${outDir}/tmp"
     _ <- TEnv.hostEnsureDir "${outDir}/state"
     _ <- TEnv.hostEnsureDir "${outDir}/cache"
-    TEnv.hostWriteFile namesPath $ join "\n" $ map caseNameOf names
+    TEnv.hostWriteFile namesPath $ join "\n" names
 
 -- | 内部：切片进程的私有临时 / 对象库 / 缓存根，以及单核运行。
 --
@@ -265,6 +330,10 @@ capPairOf name =
 expandArg : List (String, String) -> String -> String
 expandArg expansions text =
   foldl (\acc, pair => replaceAll (firstOf pair) (secondOf pair) acc) text expansions
+
+-- | 内部：环境值也走同一套占位符展开（`stage1` 用 `VUNAC = "$VUNA_ALT_NATIVE"`）。
+expandPair : List (String, String) -> (String, String) -> (String, String)
+expandPair expansions (key, value) = (key, expandArg expansions value)
 
 -- | 内部：按 token 长度降序（前缀 token 必须先展开，例如 `$VUNA_LINT` 先于 `$VUNA`）。
 sortLongestFirst : List (String, String) -> List (String, String)

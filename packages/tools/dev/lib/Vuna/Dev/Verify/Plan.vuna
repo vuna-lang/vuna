@@ -14,6 +14,8 @@ export record PlanItem where
   itemShard : String
   itemEstimate : Int
   itemEssential : Bool
+  -- | 编译器输入：`anchor` / `stage1`（见 `Catalog.CheckSpec.checkSubject`）。
+  itemSubject : String
 
 -- | 计划结果。
 export record Plan where
@@ -139,9 +141,9 @@ expandItem spec =
         let
           n = clampInt 1 8 (ceilDiv spec.checkEstimate 300)
           per = ceilDiv spec.checkEstimate n
-        in map (\i => PlanItem spec.checkName spec.checkCost "${strFromInt i}/${strFromInt n}" per (itemEssentialOf spec)) (List.range 0 n)
+        in map (\i => PlanItem spec.checkName spec.checkCost "${strFromInt i}/${strFromInt n}" per (itemEssentialOf spec) spec.checkSubject) (List.range 0 n)
       else
-        [PlanItem spec.checkName spec.checkCost "" spec.checkEstimate (itemEssentialOf spec)]
+        [PlanItem spec.checkName spec.checkCost "" spec.checkEstimate (itemEssentialOf spec) spec.checkSubject]
 
 -- | 内部：产品切片按 case 分桶；桶数来自 `[suite].shards`。
 expandSelect : CheckSpec -> SelectSpec -> List PlanItem
@@ -150,7 +152,7 @@ expandSelect spec sel =
     n = clampInt 1 8 sel.selShards
     per = ceilDiv spec.checkEstimate n
   in map
-    (\i => PlanItem spec.checkName spec.checkCost (if n <= 1 then "" else "${strFromInt i}/${strFromInt n}") per (itemEssentialOf spec))
+    (\i => PlanItem spec.checkName spec.checkCost (if n <= 1 then "" else "${strFromInt i}/${strFromInt n}") per (itemEssentialOf spec) spec.checkSubject)
     (List.range 0 n)
 
 -- | 内部：是否不可被预算推迟。
