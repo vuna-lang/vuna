@@ -1,0 +1,17 @@
+-- | 包状态的编译器代际命名空间：内建 `Core` 的源摘要。
+--
+-- 自举锚点（stage 0）与由它构建的 stage / 插件共享 `cache-tag`，但内建 `Core` 可能不同
+-- （`Core.vuna` 在两次发布之间发生变化）。把内建 Core 的源摘要放进状态路径，两代产物各自
+-- 落在自己的命名空间：既不互相覆盖，也不会被误读成对方的结果。
+module Vunac.Driver.StoreNs where
+
+import Base
+import Vunac.Builtin.CoreState
+
+-- | 命名空间段（内建 `Core` 的源摘要）。
+export stateNs : String
+stateNs = coreStateSrcDigest
+
+-- | 由包状态根得到带代际命名空间的根（`<state>/<ns>`）。
+export scopedStateDir : String -> String
+scopedStateDir dir = "${dir}/${stateNs}"

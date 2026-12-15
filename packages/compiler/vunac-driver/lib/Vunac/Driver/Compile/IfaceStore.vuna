@@ -1,6 +1,7 @@
 -- 精化单元的落盘位置与读写。
 --
--- 物理路径由**包身份 + 模块名**决定：`<包状态>/elab/<pkgKey>/<模块名路径>.elab`。
+-- 物理路径由**包身份 + 模块名**决定：`<包状态>/<内建 Core 摘要>/elab/<pkgKey>/<模块名路径>.elab`。
+-- 命名空间把内建 `Core` 不同的编译器代际分开（见 `Vunac.Driver.StoreNs`）。
 -- 同一模块只有一个文件（覆盖写），不会因为输入变化无限积累旧世代；删除一个模块的源码后
 -- 它的文件最多成为孤儿，可直接删除（只影响命中率，见 docs/reference/cache.md）。
 --
@@ -29,6 +30,7 @@ import Vunac.Driver.Cache
 import Vunac.Driver.Iface
 import Vunac.Driver.Compile.Scan
 import Vunac.Driver.Compile.UnitMemo
+import Vunac.Driver.StoreNs
 import Vunac.Frontend.Packages.Pkg
 import Vunac.Frontend.Packages.StateDir
 import Vunac.Loader.ContentAddress
@@ -101,7 +103,7 @@ export elabUnitDirEff : HasEff EnvOp r => PackageContext -> ClosureMod -> Eff r 
 elabUnitDirEff ctx m =
   do
     state <- elabUnitBaseDirEff ctx m
-    pure (pkgElabDirOf state m.cmPkgKey)
+    pure (pkgElabDirOf (scopedStateDir state) m.cmPkgKey)
 
 -- | 精化单元文件（读路径，不创建）。
 export elabUnitPathEff : HasEff EnvOp r => PackageContext -> ClosureMod -> Eff r String
@@ -116,7 +118,7 @@ ownElabUnitPathEff ctx m =
   do
     state <- ensurePkgStateDirEff (contextDir ctx)
     let
-      dir = pkgElabDirOf state m.cmPkgKey
+      dir = pkgElabDirOf (scopedStateDir state) m.cmPkgKey
       path = elabUnitPathOf dir m
     in do
       _ <- ensureDirEff (strLength path + 2) (parentOfPath path)

@@ -1,6 +1,6 @@
 -- | native 模块产物（`.s` + 静态闭包 + 运行时引用）的落盘位置与读写。
 --
--- 路径固定为 `<包状态>/native/<pkgKey>/<模块名路径>.s`；帧 tag 带编译器身份，
+-- 路径固定为 `<包状态>/<内建 Core 摘要>/native/<pkgKey>/<模块名路径>.s`；帧 tag 带编译器身份，
 -- 载荷里的 `NativeUnitCache.nucKey` 是 codegen 输入摘要（由 `Native.Module` 计算）。
 -- 读侧只有帧头 + 载荷都匹配才复用；写侧内容不变返回 0。
 module Vunac.Driver.Compile.NativeStore where
@@ -11,6 +11,7 @@ import Vunac.Base.Encoding
 import Vunac.Base.CompilerObs
 import Vunac.Base.Store
 import Vunac.Driver.Compile.IfaceStore
+import Vunac.Driver.StoreNs
 import Vunac.Frontend.Packages.Pkg
 import Vunac.Frontend.Packages.StateDir
 import Vunac.Loader.ClosureGraph
@@ -50,7 +51,7 @@ export nativeUnitDirEff : HasEff EnvOp r => PackageContext -> ClosureMod -> Eff 
 nativeUnitDirEff ctx m =
   do
     state <- nativeBaseDirEff ctx m
-    pure (pkgNativeDirOf state m.cmPkgKey)
+    pure (pkgNativeDirOf (scopedStateDir state) m.cmPkgKey)
 
 -- | 模块 native 产物文件（读路径，不创建）。
 export nativeUnitPathEff : HasEff EnvOp r => PackageContext -> ClosureMod -> Eff r String
@@ -65,7 +66,7 @@ ownNativeUnitPathEff ctx m =
   do
     state <- ensurePkgStateDirEff (contextDir ctx)
     let
-      path = "${pkgNativeDirOf state m.cmPkgKey}/${modulePathOf m.cmName}.s"
+      path = "${pkgNativeDirOf (scopedStateDir state) m.cmPkgKey}/${modulePathOf m.cmName}.s"
     in do
       _ <- ensureDirEff (strLength path + 2) (parentOfPath path)
       pure path

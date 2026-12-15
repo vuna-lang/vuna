@@ -1,9 +1,10 @@
 # 缓存与精化单元
 
 本页覆盖 vuna 的持久状态：取包对象库（`<项目根>/.vuna/packages/`）、编译产生的
-**精化单元**（`<pkg>/.vuna/elab/<pkgKey>/<模块>.elab`）与模块 **IR 单元**
-（`<pkg>/.vuna/ir/<pkgKey>/<模块>.ir`，opt-in），以及命中判定、编译器身份、
-查询图的边界与相关门禁。包构建产物与 build meta 见 [../tooling/packages.md](../tooling/packages.md)；
+**精化单元**（`<pkg>/.vuna/<core>/elab/<pkgKey>/<模块>.elab`）与模块 **IR 单元**
+（`<pkg>/.vuna/<core>/ir/<pkgKey>/<模块>.ir`，opt-in），以及命中判定、编译器身份、
+查询图的边界与相关门禁。`<core>` 是当前编译器的内建 `Core` 源摘要（见下文「编译器代际」）。
+包构建产物与 build meta 见 [../tooling/packages.md](../tooling/packages.md)；
 接口摘要精化路径的用法见 [pipeline.md](pipeline.md)。
 
 ## 形态
@@ -28,9 +29,9 @@
 
 | 域 | 落盘位置 | 类型 |
 | --- | --- | --- |
-| `elab-unit` | `<pkg>/.vuna/elab/<pkgKey>/<模块名路径>.elab` | `Driver.Iface.ElabUnit` |
-| `ir-unit` | `<pkg>/.vuna/ir/<pkgKey>/<模块名路径>.ir` | `Vuna.Ir.Model.IrUnit` |
-| `native-unit` | `<pkg>/.vuna/native/<pkgKey>/<模块名路径>.s` | `Vuna.Target.Native.UnitCache.NativeUnitCache` |
+| `elab-unit` | `<pkg>/.vuna/<core>/elab/<pkgKey>/<模块名路径>.elab` | `Driver.Iface.ElabUnit` |
+| `ir-unit` | `<pkg>/.vuna/<core>/ir/<pkgKey>/<模块名路径>.ir` | `Vuna.Ir.Model.IrUnit` |
+| `native-unit` | `<pkg>/.vuna/<core>/native/<pkgKey>/<模块名路径>.s` | `Vuna.Target.Native.UnitCache.NativeUnitCache` |
 | `pkg-source` | `<项目根>/.vuna/packages/objects/pkg/<64hex>` | `Frontend.Packages.Pkg.PackageFile` 列表 |
 
 准入要求：生产耗时 > 读取耗时、高频路径净省 ≥ 1 s、域名有对应阶段模型类型。
@@ -59,8 +60,9 @@ lowering 在 native 产码总耗时里占比很小，实测净收益为负；保
 包目录里还有两类按包存放的状态：
 
 - `<pkg>/.output/`：构建产物（见 [../tooling/packages.md](../tooling/packages.md)）；
-- `<pkg>/.vuna/`：包状态。两个模块产物域：
-  - `elab/<pkgKey>/<模块名路径>.elab`：一个模块一个文件（覆盖写），帧头是
+- `<pkg>/.vuna/`：包状态。两个模块产物域（`<core>` = 当前编译器的内建 `Core` 源摘要，
+  见「编译器代际」）：
+  - `<core>/elab/<pkgKey>/<模块名路径>.elab`：一个模块一个文件（覆盖写），帧头是
     tag `vuna-object 1/elab-unit/<编译器身份摘要>` + codec `elab-unit 1@<输入摘要>`。
     输入摘要 = `ClosureMod.cmAddr`（包身份 / 模块名 / 源摘要 / 包环境 / 直接依赖源摘要）；
     编译器身份（`cache-tag`）只进 tag，不进输入摘要 / 载荷，因此同一份源码换二进制时输入
@@ -68,14 +70,14 @@ lowering 在 native 产码总耗时里占比很小，实测净收益为负；保
     不匹配 ⇒ 按 miss 重算并覆盖同一路径。
     文件内部仍是标准 `Store` framing（magic / tag / codec / len / 载荷内容地址），读侧只读
     一个有界前缀（512 字节）就能拿到头，脏模块不必读载荷。
-    模块删除 / 改名会在 `elab/` 下留下孤儿文件；它们不会被读取，可直接删除或整体
-    `rm -rf <pkg>/.vuna/elab`（只影响命中率，删了重算）。
-  - `ir/<pkgKey>/<模块名路径>.ir`：模块级 `IrUnit`（opt-in）。帧头是
+    模块删除 / 改名会在 `<core>/elab/` 下留下孤儿文件；它们不会被读取，可直接删除或整体
+    `rm -rf <pkg>/.vuna`（只影响命中率，删了重算）。
+  - `<core>/ir/<pkgKey>/<模块名路径>.ir`：模块级 `IrUnit`（opt-in）。帧头是
     tag `vuna-object 1/ir-unit/<编译器身份摘要>` + codec `ir-unit 1@<输入摘要>`；
     输入摘要 = `irUnitKeyOf`（`ir-unit` 域 + `ClosureMod.cmAddr`）。载荷是
     `Vuna.Ir.Codec.encodeUnit`，单元已按定义规范化 binder，装配时再重算程序级 SCC
     并串编号。`VUNA_IR_CACHE=1` 时读写；默认不启用，孤儿文件同样可直接删除。
-  - `native/<pkgKey>/<模块名路径>.s`：模块级 native 产物。帧头 tag 带编译器身份；
+  - `<core>/native/<pkgKey>/<模块名路径>.s`：模块级 native 产物。帧头 tag 带编译器身份；
     载荷是模块 `.s` 原文 + 静态闭包 + 运行时引用 + runtime 片段。模块键覆盖
     post-pipeline IR / 可达闭包 / 形参事实 / 类型声明 / 全局旗标；命中时跳过该模块的
     `genDefs`，直接把 `.s` 与 runtime 片段拼回产物。`VUNA_NATIVE_UNIT_CACHE=0` 关闭。
@@ -89,7 +91,7 @@ lowering 在 native 产码总耗时里占比很小，实测净收益为负；保
 
 | 场景 | 判据 | 未命中的代价 |
 | --- | --- | --- |
-| 包级 `check` | 读 `<包状态>/elab/<pkgKey>/<模块>.elab` 的帧头：tag 里的编译器身份 == 当前 `cache-tag`，且 codec 里的输入摘要 == 当前 `cmAddr`（本包与依赖各自的状态目录） | 精化脏模块；依赖导出面缺件 ⇒ 递归构建依赖，仍缺才回退全量；依赖闭包里两个包导出同名模块 ⇒ 直接回退全量（歧义由 loader 报 `RN_AmbiguousModule`） |
+| 包级 `check` | 读 `<包状态>/<core>/elab/<pkgKey>/<模块>.elab` 的帧头：tag 里的编译器身份 == 当前 `cache-tag`，且 codec 里的输入摘要 == 当前 `cmAddr`（本包与依赖各自的状态目录） | 精化脏模块；依赖导出面缺件 ⇒ 递归构建依赖，仍缺才回退全量；依赖闭包里两个包导出同名模块 ⇒ 直接回退全量（歧义由 loader 报 `RN_AmbiguousModule`） |
 | 包级 `build` | 先精化脏模块 → codegen → 链接，成功后写 `build-meta.json` | 冷构建的完整成本 |
 | 同树重复 `build` | `<pkg>/.output/build-meta.json` 与当前输入一致（含二进制身份 `cache-tag`） | 重跑 codegen + `cc` |
 | 依赖身份 | 不读缓存：`manifest:<归一后 toml 摘要>:<根源闭包摘要>`（源码 + manifest 现场算；依赖路径归一为 `<dep>`，与目录位置无关） | —（依赖源码变化即换输入摘要） |
@@ -144,9 +146,20 @@ lowering 在 native 产码总耗时里占比很小，实测净收益为负；保
 同一源码不同二进制得到同一输入摘要（`vunac/steps_native/78_determinism` 的不变量），
 tag 则让 `--explain` 能直接区分 `stale:compiler-identity` 与 `stale:input-changed`。
 
+### 编译器代际（内建 `Core` 命名空间）
+
+`cache-tag` 标识二进制，但**内建 `Core` 的语义也属于编译器**：由自举锚点构建的 stage / 插件
+会内嵌当前源码生成的 `CoreState`，而锚点自己内嵌发布时的版本；两者的 `cache-tag` 相同，
+内建 `Core` 却可能不同（`Core.vuna` 在两次发布之间变化）。若共用同一路径，就会出现
+「tag 命中、codec 不命中」的互相覆盖。
+
+因此 `elab` / `ir` / `native` 产物统一落在 `<包状态>/<core>/…`：`<core>` 是当前编译器的内建
+`Core` 源摘要（`Vunac.Driver.StoreNs`）。不同代际各写各的命名空间，既不互相覆盖，也不会被
+对方误读；同一代际内部仍由帧 tag（`cache-tag`）区分二进制。
+
 ## 包状态与项目内包对象
 
-- **精化单元 / 包状态**：`<pkg>/.vuna/elab/`（`VUNA_PKG_STATE=<dir>` 整体重定向）。
+- **精化单元 / 包状态**：`<pkg>/.vuna/<core>/elab/`（`VUNA_PKG_STATE=<dir>` 整体重定向）。
 - **取包对象**：项目根 `.vuna/packages/`（见 [../tooling/packages.md](../tooling/packages.md)）。
   不跨项目共享，删掉只是重新取包。
 
