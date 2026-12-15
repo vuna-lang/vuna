@@ -291,11 +291,3 @@ missingNeeds (name :: rest) acc =
   do
     value <- envGetEnv (needEnvName name)
     missingNeeds rest (if value == "" then name :: acc else acc)
-
--- | 内部：整数较大值。
-maxInt : Int -> Int -> Int
-maxInt a b = if a > b then a else b
-
--- | 内部：整数转字符串。
-strOfInt : Int -> String
-strOfInt n = strFromInt n
