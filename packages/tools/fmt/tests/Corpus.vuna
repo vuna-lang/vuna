@@ -46,6 +46,20 @@ body =
 export case_fmt_shard_partition : TCase.TestFn
 case_fmt_shard_partition = check (expectTrue "partition-shards" partitionOk "")
 
+-- | @name fmt-corpus/shard-argv-budget
+-- | @tag area:toolchain
+-- | @tag area:tests
+export case_fmt_shard_argv_budget : TCase.TestFn
+case_fmt_shard_argv_budget =
+  let
+    pathBytes = argvPathBytes [(1000000, "a.vuna"), (1, "bb.vuna")]
+    fixed = fixedShardArgvBytes False "vuna"
+    checked = fixedShardArgvBytes True "vuna"
+  in do
+    check (expectEq "path-bytes" "15" (strFromInt pathBytes))
+    check (expectEq "fixed-argv" "26" (strFromInt fixed))
+    check (expectEq "fixed-argv-check" "34" (strFromInt checked))
+
 -- | 内部：分片切分的不变式——块数正确、块内保序、覆盖全部且不重不漏、每块非空、字节均衡。
 partitionOk : Bool
 partitionOk =
