@@ -758,7 +758,7 @@ let
         export XDG_CONFIG_HOME="$HOME/.config"
         export XDG_CACHE_HOME="$HOME/.cache"
         mkdir -p "$TMPDIR" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
-        sh checks/wasm-browser-smoke.sh "$PWD/out"
+        sh checks/lib/wasm-browser-smoke.sh "$PWD/out"
         touch "$out"
       '';
 

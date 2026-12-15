@@ -107,7 +107,7 @@ scripts/github/merge-queue.sh status                      # 队列位置 / 状�
 
 需要强制整组时再加 `main` / `nightly` profile，并用 `gh workflow run verify.yml --ref <branch>`
 重跑。`backends` / `native` 不进 PR 门禁，只在定时 / 手动跑；改后端时本地先跑
-`nix develop .#check -c vuna-dev verify run --profile pr --check vuna-tests-wasm --check vuna-tests-native` / `nix develop .#check-native -c vuna-dev verify run --profile pr --check vuna-native-conformance`，
+`nix develop .#check -c vuna-dev verify run --profile pr --check vuna-tests-wasm` / `nix develop .#check-native -c vuna-dev verify run --profile pr --check vuna-native-conformance`，
 并在 PR 描述里写清跑过哪些。分组与清单见
 [`testing-gates.md`](../tooling/testing-gates.md)，选择规则见 [`github.md`](github.md)。
 

@@ -609,7 +609,7 @@ vuna test --all                      # workspace 全部包（family + 包内模�
 vuna test --all --list | --inventory # 列出 case（id 带 owner 前缀）/ discovery JSONL
 vuna test --all --pkg-tests-only --inventory  # 包内模块 case / sidecar 清单（suite 清单仍走 --inventory）
 vuna test --all --names-file FILE      # 只跑文件里列出的 case 名（verify 切片执行用）
-vuna-dev verify run --profile edit --host      # 仓库门禁 preset（等价 vuna-dev verify run --profile；需要 VUNA_DEV）
+vuna-dev verify run --profile edit --host      # 仓库门禁入口（需要 VUNA_DEV）
 vuna test --all --explain            # 列出每个 case 的输入、动作序列与断言来源（不执行）
 vuna test --all --filter vunac/dt/03  # 按 case 名/tag 子串（跨 suite）
 vuna test --all --cost fast|e2e      # 只跑 fast 层（golden/error/lint/fix）或 e2e 层（工具链 sidecar / 模块 case 用例）
