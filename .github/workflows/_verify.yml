@@ -176,7 +176,7 @@ jobs:
           for ref in $REFS; do set -- "$@" --check "$ref"; done
           devshell=".#check-${{ needs.plan.outputs.warm }}"
           case " $REFS " in
-            *vuna-native-ir-stability*|*vuna-native-conformance-pr*) devshell=.#check-native-compiler ;;
+            *vuna-native-ir-stability*|*vuna-native-conformance-pr*|*vuna-native-spawn-argv*) devshell=.#check-native-compiler ;;
           esac
           mkdir -p .ci
           nix develop "$devshell" -c vuna-gate verify run "$@" --jobs "$JOBS" | tee .ci/run.log
