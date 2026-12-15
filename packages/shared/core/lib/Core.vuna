@@ -172,10 +172,18 @@ export data Member(..) : Type -> Row -> Type 1 where
   There : {e : Type} -> {x : Type} -> {r : Row} -> Member e r -> Member e (x :: r)
 
 -- | 从行中删除该条目的所有出现（集合差；编译器归约）。
+-- BOOTSTRAP-TODO(0.1.0-alpha.5): 删除旧名 rowRem（改用 rowRestrict）。
 export axiom rowRem : Type -> Row -> Row
 
 -- | 行拼接（编译器归约）。
+-- BOOTSTRAP-TODO(0.1.0-alpha.5): 删除旧名 rowAppend（改用 rowExtend）。
 export axiom rowAppend : Row -> Row -> Row
+
+-- | 从行中删除该条目的所有出现（集合差；编译器归约）。
+export axiom rowRestrict : Type -> Row -> Row
+
+-- | 行拼接（编译器归约）。
+export axiom rowExtend : Row -> Row -> Row
 
 -- | `Eff` thunk 的 dummy 实参类型。
 data EffUnit : Type where
@@ -539,4 +547,4 @@ handleCoreAtId e key keyId ret opH comp =
           MkEff f => prim_effectHandleId key keyId ret opH f u
     )
 
--- BOOTSTRAP-TODO(0.1.0-alpha.4): 删除 Member 与证明搜索、rowRem / rowAppend 改名 rowRestrict / rowExtend（#1152 删除清单）。
+-- BOOTSTRAP-TODO(0.1.0-alpha.5): 删除 Member 与证明搜索、rowRem / rowAppend 改名 rowRestrict / rowExtend（#1152 删除清单）。
