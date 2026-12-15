@@ -4,7 +4,7 @@ cost = "fast"
 tags = ["kind:static", "side:compiler"]
 weight = 40
 requires = ["alt-native", "vunac"]
-env = { VUNAC = "$VUNA_ALT_NATIVE", VUNA_NATIVE_GC_CARDS_ALL = "1" }
+env = { VUNAC = "$VUNA_ALT_NATIVE", VUNA_NATIVE_GC_CARDS_ALL = "1", VUNA_NATIVE_GC_NOPROMOTE = "1" }
 subject = "stage1"
 description = "接口载荷哈希自证"
 
