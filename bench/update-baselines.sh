@@ -67,6 +67,12 @@ if [ -n "$DEV_BIN" ]; then
 fi
 mkdir -p "$ROOT/bench/baselines"
 
+# 编译编译器闭包时需要构建期生成的 CoreState / CoreSurface；优先复用调用方注入的路径。
+CORE_STATE=${VUNA_CORE_STATE:-}
+if [ -z "$CORE_STATE" ] && command -v nix >/dev/null 2>&1; then
+  CORE_STATE=$(nix build .#vuna-core-state --no-link --print-out-paths 2>/dev/null | tail -n 1 || true)
+fi
+
 if selected programs; then
   echo "== programs =="
   if [ "$QUICK" = 1 ]; then
@@ -80,7 +86,8 @@ fi
 
 if selected bootstrap; then
   echo "== bootstrap =="
-  bash bench/bootstrap.sh --quick --json bench/baselines/bootstrap.json
+  VUNA="$VUNA_BIN" VUNA_BOOTSTRAP="$VUNA_BIN" VUNA_CORE_STATE="$CORE_STATE" \
+    bash bench/bootstrap.sh --quick --json bench/baselines/bootstrap.json
 fi
 
 if selected compiler; then
@@ -92,7 +99,7 @@ fi
 
 if selected artifacts; then
   echo "== artifacts =="
-  bash bench/artifact.sh --compiler "$VUNA_BIN" --runs 3 \
+  VUNA_CORE_STATE="$CORE_STATE" bash bench/artifact.sh --compiler "$VUNA_BIN" --runs 3 \
     --json bench/baselines/artifacts.json
 fi
 
