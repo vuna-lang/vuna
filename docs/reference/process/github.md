@@ -124,7 +124,7 @@ gh api "repos/vuna-lang/vuna/issues?issue_field_values=priority:High" --jq '.[].
 - `bootstrap`：`bootstrap.lock` 自举锚点；带这个标签的 PR 优先合并。
 
 只改注释 / 空白的 `.vuna` 在门禁分类里算 `docs`，但 PR 标签只按路径派生；权威判定以
-`vuna-dev verify --changed` / `vuna-test --changed` 的 lexer 结果为准。
+`vuna-dev verify plan --changed REV` / `vuna-test --changed` 的 lexer 结果为准。
 
 ### c:<pkg>（工作区包归属）
 
