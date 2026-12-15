@@ -1300,6 +1300,20 @@ judge_delta() { # cur base threshold fail
   }'
 }
 
+# ratio-only：CPU ratio 在测量太小时不判。rusage 只有微秒级、进程启动占大头；wasm 的
+# net 还要减掉 node 地板，地板估计的少量误差会放大成整倍差。两条下限：当前与 C 的 CPU
+# 都 >= 2ms；wasm 的 net >= 2x 地板（与 `bench/README.md` 的 net 口径一致）。
+cpu_ratio_skip() { # name target
+  local cur=${CPU["$1:$2"]:-0}
+  [ "$2" = wasm ] && [ -n "${CPU_NET["$1:$2"]:-}" ] && cur=${CPU_NET["$1:$2"]}
+  local ref=${CPU["$1:c_ref"]:-0}
+  awk -v c="$cur" -v r="$ref" -v f="${NODE_STARTUP_CPU_MS:-0}" -v t="$2" 'BEGIN {
+    if (c + 0 < 2 || r + 0 < 2) exit 0
+    if (t == "wasm" && c + 0 < 2 * (f + 0)) exit 0
+    exit 1
+  }'
+}
+
 compare_baseline() {
   command -v jq >/dev/null 2>&1 || die "jq not found (use: nix run .#vuna-perf)"
   local base_compiler base_arch base_nproc base_load
@@ -1322,7 +1336,7 @@ compare_baseline() {
   note "loadavg: 基线 $base_load / 当前 $LOADAVG（wall 与 RSS 读数都受宿主负载影响）"
   note "threshold: WARN ${THRESHOLD}% / FAIL ${FAIL_THRESHOLD}% / artifact ${ARTIFACT_THRESHOLD}%"
   if [ "$RATIO_ONLY" = 1 ]; then
-    note "ratio-only: CPU ratio FAIL ${RATIO_CPU_FAIL_THRESHOLD}%（灾难级；小项与频率漂移不判）"
+    note "ratio-only: CPU ratio FAIL ${RATIO_CPU_FAIL_THRESHOLD}%（灾难级；<2ms 或 net<2x 地板的小项只报告）"
   fi
   printf '  %-16s %-11s %-8s %10s %10s %10s  %s\n' benchmark backend metric cur base delta result
   local warns=0 fails=0 ok=0 news=0 missing=0 name t cur basev delta verdict metric
@@ -1355,6 +1369,9 @@ compare_baseline() {
             verdict=info
           elif [ "$RATIO_ONLY" = 1 ] && [ "$metric" = wall ]; then
             # 墙钟在共享 runner 上受宿主负载影响；ratio-only 只判 CPU / RSS / 产物尺寸。
+            verdict=info
+          elif [ "$RATIO_ONLY" = 1 ] && [ "$metric" = cpu ] && cpu_ratio_skip "$name" "$t"; then
+            # 小项不判：见 cpu_ratio_skip 的下限。
             verdict=info
           fi
           case $verdict in WARN) warns=$((warns + 1)) ;; FAIL) fails=$((fails + 1)) ;; new) news=$((news + 1)) ;; ok) ok=$((ok + 1)) ;; esac

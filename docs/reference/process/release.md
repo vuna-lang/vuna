@@ -154,7 +154,8 @@ merge / main 出现的切片），以及必须显式挂起 `deferred`。挂起�
 
 - **硬门（FAIL 阻止发布）**：产物尺寸 / 行数 / 二进制大小（`vuna-artifacts`，20% FAIL）、
   `vs_c` 的 RSS ratio 与产物字节（`vuna-perf-programs`，50% FAIL）、CPU ratio 的灾难级回退
-  （2×；CPU 时间随频率 / 宿主负载整体漂移）、以及 nightly 集合里的增长率与 cost 回归。
+  （2×；CPU 时间随频率 / 宿主负载整体漂移，<2ms 的小项只报告）、以及 nightly 集合里的增长率
+  与 cost 回归。
 - **只报告**：绝对墙钟、`ns/op`、构建耗时与 RSS 的绝对毫秒（共享 runner 上不可比）。
 
 两份 JSON 随 Release 留档，下一次发布用它看跨版本趋势。
