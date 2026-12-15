@@ -123,16 +123,8 @@ let
 
   digest = builtins.substring 0 12 (builtins.head (lib.splitString "-" (baseNameOf codeSrc)));
 
-  # 发布 / 预检工具可能在脏工作树上跑，但产物身份只该由源码内容决定；
-  # `VUNA_BUILD_DIRTY=0` 只给这类工具用。release / nightly 构建不允许覆盖。
-  dirtyOverride = builtins.getEnv "VUNA_BUILD_DIRTY";
-  dirty' =
-    if dirtyOverride == "0" then
-      false
-    else if dirtyOverride == "1" then
-      true
-    else
-      dirty;
+  # 产物身份只由源码内容决定；release / nightly 构建不接受 dirty 源树。
+  dirty' = dirty;
 in
 if
   !(builtins.elem kind [
