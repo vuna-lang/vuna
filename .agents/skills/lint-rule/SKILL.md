@@ -177,7 +177,7 @@ nix run .#vuna -- lint --no-config --fix --select <rule> packages/tools/cli/test
 
 ```console
 nix build .#vunac-native                                   # 锚点能编译新源码
-nix develop .#check -c vuna-gate verify run --check bootstrap-selfhost   # stage2 == stage3
+nix develop .#check -c vuna-dev verify run --check bootstrap-selfhost   # stage2 == stage3
 nix build .#vunac-bootstrap                                # 锚点本身（bootstrap.lock 指向的发布产物）
 ```
 

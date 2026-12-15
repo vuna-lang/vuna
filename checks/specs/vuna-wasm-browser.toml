@@ -1,0 +1,12 @@
+[check]
+name = "vuna-wasm-browser"
+cost = "standard"
+tags = ["kind:backend", "pkg:vuna-target-wasm", "pkg:vuna-ir", "kind:web", "only:nightly"]
+weight = 5
+requires = ["vunac", "exec-path", "wasm-runner"]
+description = "浏览器可跑面冒烟"
+
+[[observe]]
+exec = ["sh", "checks/wasm-browser-smoke.sh", "$OUT"]
+merge = true
+exit = 0

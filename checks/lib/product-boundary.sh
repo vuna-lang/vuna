@@ -5,8 +5,8 @@
 # `vuna-dev`）。产品侧（`packages/tools/cli` / `packages/tools/toolchain`）不得 import 开发命名空间
 # 的任何模块，也不把 `vuna-dev` 放进产品插件发现路径——边界已经是包边界。
 #
-# `vuna-gate` 是门禁执行器（plan / run），只读 git、`checks/` 与测试 inventory，
-# 执行时用原始二进制；它不得 import 编译器内部或开发命名空间，也不声明这些依赖。
+# `vuna-dev verify` 是门禁执行器；验证模块只读 git、`checks/` 与测试 inventory，
+# 不得 import 当前编译器实现（`Vunac.{Driver,Elab,Lowering,Core,Native}`）。
 #
 # 一次 `grep -rl` 找出违规文件，不逐文件起进程。
 set -eu
@@ -43,16 +43,11 @@ if ! grep -q 'topCmd' packages/tools/dev/lib/Vuna/Dev/Commands.vuna; then
   report "Vuna.Dev.Commands must expose top-level commands for the standalone vuna-dev binary"
 fi
 
-# 门禁执行器必须自成包，且只依赖工具面公共层。
-[ -f packages/tools/gate/app/Main.vuna ] || report "missing packages/tools/gate/app/Main.vuna"
-[ -f packages/tools/gate/lib/Vuna/Gate/Cli.vuna ] || report "missing packages/tools/gate/lib/Vuna/Gate/Cli.vuna"
-for f in $(grep -rlE '^import (Vuna\.Dev\.|Vunac\.(Driver|Elab|Lowering|Core|Native)\.)' --include='*.vuna' \
-  packages/tools/gate/lib packages/tools/gate/app 2>/dev/null | sort); do
-  report "$f imports compiler-internal or dev modules (gate runs raw binaries only)"
+# 验证模块不得依赖当前编译器实现：门禁用 bootstrap 锚点与外部二进制。
+for f in $(grep -rlE '^import Vunac\.(Driver|Elab|Lowering|Core|Native)\.' --include='*.vuna' \
+  packages/tools/dev/lib/Vuna/Dev/Verify 2>/dev/null | sort); do
+  report "$f imports the current compiler implementation (verify must use the bootstrap anchor)"
 done
-if grep -qE '^vunac-(driver|elab|lowering|core|native) *=' packages/tools/gate/vuna.toml; then
-  report "packages/tools/gate/vuna.toml declares a compiler-internal dependency"
-fi
 
 [ "$fail" -eq 0 ] || exit 1
 echo "product-boundary: ok"

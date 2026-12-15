@@ -90,7 +90,7 @@ jobs:
           mkdir -p .ci
           # plan 只读 git、checks/ 登记表与 case 清单：用最小化的 `.#plan`（gate + vuna-test），
           # 不进 `.#check` 那个会拉 gdb / node / 工具链闭包的 shell。
-          nix develop .#plan -c vuna-gate verify plan --profile "$PROFILE" "${args[@]}" "${changed[@]}" --json > .ci/plan.json
+          nix develop .#plan -c vuna-dev verify plan --profile "$PROFILE" "${args[@]}" "${changed[@]}" --json > .ci/plan.json
           matrix=$(jq -c '
             .items as $items
             | ($items | map(select(.cost == "fast"))) as $fast
@@ -187,7 +187,7 @@ jobs:
             *vuna-native-ir-stability*|*vuna-native-conformance-pr*|*vuna-native-spawn-argv*) devshell=.#check-native-compiler ;;
           esac
           mkdir -p .ci
-          nix develop "$devshell" -c vuna-gate verify run "$@" --jobs "$JOBS" | tee .ci/run.log
+          nix develop "$devshell" -c vuna-dev verify run "$@" --jobs "$JOBS" | tee .ci/run.log
 
       # 发布门禁的两条性能 check 把 JSON 报告写进各自输出目录；发布 job 收集后随 Release
       # 留档（也用它证明这两项没有静默跳过）。

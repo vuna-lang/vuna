@@ -1,0 +1,13 @@
+[check]
+name = "vuna-typecheck-all"
+cost = "fast"
+tags = ["kind:static", "always", "only:merge", "only:nightly"]
+weight = 60
+timeout = 300
+requires = ["vunac"]
+description = "全仓类型检查（merge / nightly）"
+
+[[observe]]
+exec = ["$VUNAC", "check", "--lib", "--app", "--deny-warnings", "."]
+merge = true
+exit = 0

@@ -86,7 +86,6 @@ let
     "repl"
     "test"
     "dev"
-    "gate"
     "target-wasm"
   ];
   # 每个包（含插件包）都有一个只构建 lib / 写包状态的派生；插件二进制派生只依赖它们，
@@ -507,14 +506,6 @@ let
     propagateStore = true;
   };
 
-  vuna-gate = mkPlugin {
-    name = "vuna-gate-${version}";
-    pkg = "vuna-gate";
-    dir = "gate";
-    deps = pkgDeps.gate;
-    description = "vuna CI gate runner (plan + run, raw binaries)";
-  };
-
   vuna-dev = mkPlugin {
     name = "vuna-dev-${version}";
     pkg = "vuna-dev";
@@ -835,7 +826,6 @@ let
   # tools 组再加产品入口与 cost / lsp / repl（工具面 + 产品面测试）。
   prewarmCompilerDeps = [
     vunac-bootstrap
-    vuna-gate
     vuna-fmt
     vuna-lint
     vuna-toolchain
@@ -881,7 +871,6 @@ in
     vuna-lsp
     vuna-repl
     vuna-test
-    vuna-gate
     vuna-dev
     vuna-release
     vuna-builtin-artifact

@@ -46,17 +46,18 @@ let
         dev = packages.vuna-dev;
         execPath = lib.concatMapStringsSep ":" (p: "${p}/bin") automationPlugins;
       };
-      # check 登记：`checks/cases/<name>/case.toml` 是每条检查的声明。
-      # 求值期只确认 case 目录完整；字段合法性由 `vuna-gate verify validate` 校验。
-      caseRoot = ../../checks/cases;
-      caseEntries = builtins.readDir caseRoot;
-      caseDirs = builtins.filter (n: caseEntries.${n} == "directory") (builtins.attrNames caseEntries);
-      missingCases = builtins.filter (n: !(builtins.pathExists (caseRoot + "/${n}/case.toml"))) caseDirs;
+      # check 登记：`checks/specs/<name>.toml` 是每条检查的声明。
+      # 求值期只确认登记目录非空；字段合法性由 `vuna-dev verify validate` 校验。
+      specRoot = ../../checks/specs;
+      specEntries = builtins.readDir specRoot;
+      specFiles = builtins.filter (n: specEntries.${n} == "regular" && lib.hasSuffix ".toml" n) (
+        builtins.attrNames specEntries
+      );
       checksError =
-        if !(builtins.pathExists caseRoot) then
-          "checks/cases 不存在"
-        else if missingCases != [ ] then
-          "case 目录缺少 case.toml：${toString missingCases}"
+        if !(builtins.pathExists specRoot) then
+          "checks/specs 不存在"
+        else if specFiles == [ ] then
+          "checks/specs 下没有 .toml 登记"
         else
           null;
     in
@@ -95,7 +96,6 @@ let
           let
             pluginPackages = [
               packages.vunac-bootstrap
-              packages.vuna-gate
               packages.vuna-fmt
               packages.vuna-lint
               packages.vuna-test
@@ -136,7 +136,6 @@ let
               root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
               export VUNA_REPO_ROOT="$root"
               export VUNAC="${packages.vunac-bootstrap}/bin/vunac"
-              export VUNA_GATE="${packages.vuna-gate}/bin/vuna-gate"
               export VUNA_DEV="${packages.vuna-dev}/bin/vuna-dev"
               export VUNA_FMT="${packages.vuna-fmt}/bin/vuna-fmt"
               export VUNA_LINT="${packages.vuna-lint}/bin/vuna-lint"
@@ -160,7 +159,7 @@ let
               if [ -t 1 ] && [ -z "''${NIX_DEVSHELL_QUIET:-}" ]; then
                 echo "vuna check shell (${
                   if toolsScope then "tools" else "compiler"
-                }) — vuna-gate verify list|validate|plan|run"
+                }) — vuna-dev verify list|validate|plan|run"
               fi
             ''
             + extraHook;
@@ -174,20 +173,20 @@ let
         devShells = {
           default = pkgs.mkShellNoCC { };
 
-          # plan 环境：CI 的 plan 步骤只跑 `vuna-gate verify plan`（读 git、`checks/` 与
+          # plan 环境：CI 的 plan 步骤只跑 `vuna-dev verify plan`（读 git、`checks/` 与
           # `vuna-test --inventory` 的 case 清单），不需要 check shell 的工具链闭包。
           plan = pkgs.mkShellNoCC {
             packages = [
-              packages.vuna-gate
+              packages.vuna-dev
               packages.vuna-test
             ];
             shellHook = ''
-              export VUNA_GATE="${packages.vuna-gate}/bin/vuna-gate"
+              export VUNA_DEV="${packages.vuna-dev}/bin/vuna-dev"
               export VUNA_TEST="${packages.vuna-test}/bin/vuna-test"
             '';
           };
 
-          # 门禁环境：检查逻辑在 `checks/*.sh`（POSIX sh）与 `vuna-gate`，这里只负责
+          # 门禁环境：检查逻辑在 `checks/*.sh`（POSIX sh）与 `vuna-dev verify`，这里只负责
           # “有工具可用”。`check` = 工具面全量（本地默认）；`check-compiler` 只装编译器侧
           # 需要的插件；native 自举类检查在 check-native / check-native-compiler。
           check = checkShellOf { toolsScope = true; };

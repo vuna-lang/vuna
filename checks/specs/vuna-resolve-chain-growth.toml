@@ -1,0 +1,12 @@
+[check]
+name = "vuna-resolve-chain-growth"
+cost = "standard"
+tags = ["kind:perf", "pkg:vunac-frontend", "pkg:vunac-loader", "type:perf", "only:nightly"]
+weight = 7
+requires = ["vunac", "vuna-dev"]
+description = "长中缀链名字收集增长率"
+
+[[observe]]
+exec = ["sh", "checks/resolve-chain-growth.sh", "$OUT"]
+merge = true
+exit = 0

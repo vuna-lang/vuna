@@ -1,0 +1,12 @@
+[check]
+name = "vuna-tests-gate"
+cost = "standard"
+tags = ["kind:test", "warm:tools", "always", "only:main", "only:nightly"]
+weight = 260
+requires = ["vuna", "vunac", "vuna-dev", "exec-path", "bootstrap"]
+description = "完整 fast+integration（main push / 本地）"
+
+[suite]
+areas = ["compiler-frontend", "compiler-frontend-syntax", "compiler-frontend-load", "compiler-core", "ir", "codegen-native", "codegen-wasm", "base", "runtime", "bootstrap"]
+costs = ["fast", "standard"]
+shards = 2

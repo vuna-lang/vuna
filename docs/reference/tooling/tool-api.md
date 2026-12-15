@@ -32,6 +32,6 @@ re-export，也不把 `ElabUnit` / `BuiltinState` 整体下沉。`Vunac.Tool.Bui
 
 1. 在对应 `Vunac.Tool.*` 模块加一行 `export import`（或薄包装）。
 2. 工具包改从投影取入口，并在 manifest 里删掉不再需要的 `vunac-*` 依赖。
-3. `sh checks/lib/tool-boundary.sh` 与 `nix develop .#check -c vuna-gate verify run
+3. `sh checks/lib/tool-boundary.sh` 与 `nix develop .#check -c vuna-dev verify run
    --profile pr --check vuna-typecheck-tools --check vuna-static` 必须通过。
 4. 新插件包放进 `packages/tools/` 即自动纳入扫描（区域是目录事实）。

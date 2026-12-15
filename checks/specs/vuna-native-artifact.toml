@@ -1,0 +1,12 @@
+[check]
+name = "vuna-native-artifact"
+cost = "standard"
+tags = ["kind:backend", "pkg:vunac-native", "pkg:vunac", "only:nightly"]
+weight = 8
+requires = ["vunac"]
+description = "native 产物逐字节基线"
+
+[[observe]]
+exec = ["sh", "checks/native-artifact.sh", "$OUT"]
+merge = true
+exit = 0

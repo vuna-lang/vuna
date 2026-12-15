@@ -1,0 +1,14 @@
+[check]
+name = "vuna-tests-e2e"
+cost = "slow"
+# 暂挂（`only:deferred`，任何 profile 都不选，只能 `--check` 手动跑）：slow 成本的包内 case
+# 有约 28 条长期红（`steps_native` 家族 + registry 用的 `greet` 包需要 `vuna deps fetch`），
+# 逐条修完之前不进 nightly。
+tags = ["kind:test", "warm:tools", "always", "only:deferred"]
+weight = 900
+requires = ["vuna", "vunac", "vuna-dev", "exec-path", "obs-pkg", "bootstrap"]
+description = "包内 e2e cost（sidecar / 模块 case）完整集合"
+
+[pkg]
+costs = ["slow"]
+shards = 3
