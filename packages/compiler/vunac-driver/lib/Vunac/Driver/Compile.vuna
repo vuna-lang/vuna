@@ -1204,21 +1204,23 @@ ifaceSelfCheckEff : HasEff EnvOp r => List ElabUnit -> Eff r Bool
 ifaceSelfCheckEff mods =
   do
     self <- ifaceSelfTestRequested
-    pure (if self then ifaceSelfCheckGo mods else True)
+    broken <- ifaceSelfTestBreakRequested
+    pure (if self then ifaceSelfCheckGo broken mods else True)
 
-ifaceSelfCheckGo : List ElabUnit -> Bool
-ifaceSelfCheckGo [] = True
-ifaceSelfCheckGo (m :: rest) =
+-- | 载荷自证本体；`broken` 是负向控制，故意把重算哈希改错。
+ifaceSelfCheckGo : Bool -> List ElabUnit -> Bool
+ifaceSelfCheckGo _ [] = True
+ifaceSelfCheckGo broken (m :: rest) =
   let
     h = euIfaceHashOf m
-    h2 = hashOfIface m
+    h2 = if broken then hashOfIface m ++ "-break" else hashOfIface m
     _ =
       if h == h2 then
         0
       else
         log! "debug" "iface-hash-mismatch ${euNameOf m} stored=${h} recomputed=${h2}"
     _ = if h == h2 then 0 else obsCounter "vuna.counter.iface.hash.mismatch" 1
-  in h == h2 && ifaceSelfCheckGo rest
+  in h == h2 && ifaceSelfCheckGo broken rest
 
 -- 真正写接口：有 manifest 的包按模块写（入口 `Main` 与 app 模块也在内）。
 -- 每模块按地址只写内容变化的接口对象，覆盖集最后提交。
@@ -1230,6 +1232,14 @@ ifaceSelfTestRequested : HasEff EnvOp r => Eff r Bool
 ifaceSelfTestRequested =
   do
     v <- envGetEnv "VUNA_IFACE_SELFTEST"
+    pure (v == "1")
+
+-- | 负向控制（`VUNA_IFACE_SELFTEST_BREAK=1`）：把重算哈希故意改错，门禁必须报
+-- `iface-hash-mismatch` 并跳过写回；由 `checks.vuna-iface-selftest` 使用。
+ifaceSelfTestBreakRequested : HasEff EnvOp r => Eff r Bool
+ifaceSelfTestBreakRequested =
+  do
+    v <- envGetEnv "VUNA_IFACE_SELFTEST_BREAK"
     pure (v == "1")
 
 checkAndShadowWith : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r, Member MutOp r => MutRef UnitMemo -> PackageContext -> Maybe (List ClosureMod) -> Eff r (Check (List Diagnostic, CheckedPackage)) -> Eff r (Check (List Diagnostic, List ElabUnit))

@@ -2,14 +2,14 @@
 # vuna-lint-growth：`dollar-application` 在右尾应用链上的增长率门槛。
 #
 # 合成 N 个同形定义 `fN = g (g (g N))`（每条折出 2 个 `$`），用独立进程跑
-# `vuna lint --no-config --select dollar-application`，断言相邻档（N→2N）的墙钟比
+# `vuna-lint lint --no-config --select dollar-application`，断言相邻档（N→2N）的墙钟比
 # 不超过阈值。线性路径的比值 ≈2；每次切片都从 token 流头部扫描的 n² 实现会到 ≈5。
 # 阈值默认 3.0，可用 `VUNA_LINT_GROWTH_MAX_RATIO_MILLI` 覆盖（千分比）。
 #
 # 探针先确认 N=1000 确实报出 1000 条 finding：规则若因剪枝漏报，读数会失真。
 set -eu
 out=${1:?usage: vuna-lint-growth.sh OUT}
-: "${VUNA:?VUNA 未设置}"
+: "${VUNA_LINT:?VUNA_LINT 未设置}"
 
 MAX_RATIO_MILLI=${VUNA_LINT_GROWTH_MAX_RATIO_MILLI:-3000}
 work=$(mktemp -d "${TMPDIR:-/tmp}/vuna-lint-growth.XXXXXX")
@@ -38,7 +38,7 @@ time_lint() { # file -> ms
   while [ "$k" -lt 2 ]; do
     t0=$(date +%s%3N)
     rc=0
-    timeout "${VUNA_LINT_GROWTH_TIMEOUT:-120}" "$VUNA" lint --no-config --select dollar-application "$f" >"$work/lint.log" 2>&1 || rc=$?
+    timeout "${VUNA_LINT_GROWTH_TIMEOUT:-120}" "$VUNA_LINT" lint --no-config --select dollar-application "$f" >"$work/lint.log" 2>&1 || rc=$?
     if [ "$rc" -ne 0 ] && [ "$rc" -ne 1 ]; then
       echo "vuna-lint-growth: lint failed for $f (rc=$rc)" >&2
       sed -n '1,20p' "$work/lint.log" >&2

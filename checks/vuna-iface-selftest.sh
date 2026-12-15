@@ -34,4 +34,21 @@ for pkg in packages/shared/base packages/compiler/vunac-driver; do
   fi
 done
 
-echo "iface-selftest: ok（base + compiler 的模块载荷都能重算出记录哈希）" >&2
+# 负向控制：强制重算哈希错位，门禁必须报 mismatch 并跳过写回；否则上面的「没有
+# mismatch」只是因为自证根本没跑。
+ctrl="$work/control"
+export VUNA_PKG_STATE="$ctrl/store"
+export TMPDIR="$ctrl/tmp"
+mkdir -p "$TMPDIR"
+if ! VUNA_IFACE_SELFTEST=1 VUNA_IFACE_SELFTEST_BREAK=1 VUNA_LOG=debug \
+  "$VUNAC" check packages/shared/base >"$ctrl/out" 2>"$ctrl/err"; then
+  echo "iface-selftest: 负向控制没有正常退出（自证失败应只跳过写回）" >&2
+  tail -40 "$ctrl/out" "$ctrl/err" >&2
+  exit 1
+fi
+grep -q 'iface-hash-mismatch' "$ctrl/err" ||
+  { echo "iface-selftest: 负向控制没有报出 iface-hash-mismatch" >&2; exit 1; }
+grep -q 'iface-selftest=skip-write' "$ctrl/err" ||
+  { echo "iface-selftest: 负向控制没有跳过写回（iface-selftest=skip-write）" >&2; exit 1; }
+
+echo "iface-selftest: ok（base + compiler 的载荷都能重算出记录哈希；负向控制会红）" >&2

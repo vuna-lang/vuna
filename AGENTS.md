@@ -49,7 +49,7 @@
    `vuna-repl`、`vuna-dev`（obs / errors / ir / map）。单命令插件可省略命令名：
    `vuna-fmt --check .` ≡ `vuna-fmt fmt --check .`。
 2. **产品面 `vuna` 只用于产品行为**：安装布局、CLI 路由 / 插件发现、产品面测试
-   （`packages/tools/cli/tests`、`checks/toolchain-native.sh` 的组装冒烟、e2e）。不写进门禁脚本与
+   （`packages/tools/cli/tests`、`checks/toolchain-smoke.sh` 的组装冒烟、e2e）。不写进门禁脚本与
    本地循环。
 3. `./result/bin/vuna` 只在刚跑过 `nix build .#vuna --out-link result` 之后用；`result` 是共享
    out-link，可能指向别的产物或旧二进制，需要固定二进制时先显式重建；远端稳定版用
@@ -184,7 +184,7 @@ nix build .#vunac-native --out-link result-compiler  # 构建用编译器
 scripts/release/pin-bootstrap.sh                        # 把 bootstrap.lock 指到最近一个已发布产物
 nix develop .#check -c vuna-toolchain deps prune --dry-run # 只报项目内未引用的包对象（不带 --dry-run 才真删）
                                           # 另有 deps clean 清整族；编译器包状态在 <pkg>/.vuna
-nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main  # 复现 CI 的 PR 门禁（门禁本身由 CI 在开 PR 后跑；本地只做改动面验收）
+nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main --host  # 复现 CI 的 PR 门禁；本地只做改动面验收，stage1 检查需 .#check-native
 nix develop .#check-native -c vuna-dev verify run --profile nightly  # 本地完整便宜门禁（含 native 自举）
 nix run .#vuna-dev -- verify list        # 门禁登记：名字 / kind / cost
 nix develop .#check -c vuna-dev verify validate        # 登记表 ↔ 脚本 ↔ 能力名一致性
@@ -214,7 +214,7 @@ nix run .#vuna-dev -- map find <Module.name> # 定位符号；另有 map impact 
 | --- | --- | --- |
 | `packages/shared/` | 编译器与工具都直接消费的基础层 | `base` `core` `compiler-base` `ir` `plugin-kit` `vunac-frontend` `vunac-loader` |
 | `packages/compiler/` | 编译流水线、驱动与入口（`side=compiler` 的编译器闭包） | `vunac` `vunac-core` `vunac-driver` `vunac-elab` `vunac-lowering` `vunac-native` |
-| `packages/tools/` | 插件、产品入口与工具库（`side=tools`，永不进编译器闭包） | `vunac-tool-api` `fmt` `lint` `lsp` `repl` `cost` `test` `toolchain` `toolkit-core` `toolkit-semantic` `gate` `dev` `cli` `json` `obs` `target-wasm` |
+| `packages/tools/` | 插件、产品入口与工具库（`side=tools`，永不进编译器闭包） | `vunac-tool-api` `fmt` `lint` `lsp` `repl` `cost` `test` `toolchain` `toolkit-core` `toolkit-semantic` `dev` `cli` `json` `obs` `target-wasm` |
 
 方向：`shared` 只依赖 `shared`；`compiler` 依赖 `shared ∪ compiler`；`tools` 依赖 `shared ∪ tools`。
 `tools` 的源码只经 `Vunac.Tool.*` 投影使用编译器内部（`vunac-tool-api` 是桥、`dev` 是仓库调试，

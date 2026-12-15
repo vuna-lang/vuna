@@ -3,7 +3,7 @@ name = "vuna-lint-growth"
 cost = "fast"
 tags = ["kind:perf", "pkg:vuna-lint", "type:perf", "only:nightly"]
 weight = 30
-requires = ["vuna", "exec-path"]
+requires = ["vuna-lint"]
 description = "dollar-application 在右尾应用链上的增长率"
 
 [[observe]]
