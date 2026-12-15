@@ -320,10 +320,9 @@ prepare_case() { # case → 输入路径
       ;;
     mods-*)
       n=${c#mods-}
-      # base 的 manifest 用 `../../shared/core` 引用 core；按同样的相对布局铺 symlink。
-      mkdir -p "$WORK/src/pkgs" "$WORK/src/shared"
+      # base 没有外部依赖：链接进工作目录后可直接当路径依赖。
+      mkdir -p "$WORK/src/pkgs"
       ln -sfn "$REPO/packages/shared/base" "$WORK/src/pkgs/base"
-      ln -sfn "$REPO/packages/shared/core" "$WORK/src/shared/core"
       gen_mods "$n" "$WORK/src/$c"
       printf '%s' "$WORK/src/$c"
       ;;
