@@ -92,7 +92,7 @@ casesOfPlanGo reg suiteCases pkgCases host timeout (item :: rest) acc =
           pure (err "${spec.checkName} 缺少环境：${join " " (map needEnvName missing)}（请在 `nix develop .#check` 中运行）")
         else
           do
-            vuna <- envGetEnv "VUNA"
+            vunaTest <- envGetEnv "VUNA_TEST"
             base <- envGetEnv "VUNA_BASE"
             bootstrap <- envGetEnv "VUNA_BOOTSTRAP"
             caps <- mapM capPairOf spec.checkNeeds
@@ -113,8 +113,8 @@ casesOfPlanGo reg suiteCases pkgCases host timeout (item :: rest) acc =
                 case spec.checkSelect of
                   Just sel =>
                     case sel.selSource of
-                      FromSuite => suiteBody reg.registryRoot outDir (append (shardEnv spec item) basePairs) vuna namesPath bin sel.selVerifyCompile timeout
-                      FromPkg => pkgBody reg.registryRoot outDir basePairs vuna namesPath bin timeout
+                      FromSuite => suiteBody reg.registryRoot outDir (append (shardEnv spec item) basePairs) vunaTest namesPath bin sel.selVerifyCompile timeout
+                      FromPkg => pkgBody reg.registryRoot outDir basePairs vunaTest namesPath bin timeout
                   Nothing => gateBody reg.registryRoot outDir basePairs expansions steps timeout
             casesOfPlanGo reg suiteCases pkgCases host timeout rest (TCase.Case baseName meta state body :: acc)
 
@@ -172,11 +172,11 @@ clampInt lo hi n = if n < lo then lo else if n > hi then hi else n
 
 -- | 内部：切片 body：写 names 文件，交给 `vuna test` 的 Test 引擎执行。
 suiteBody : String -> String -> List (String, String) -> String -> String -> List InventoryCase -> Bool -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
-suiteBody root outDir pairs vuna namesPath names verifyCompile timeout =
+suiteBody root outDir pairs vunaTest namesPath names verifyCompile timeout =
   do
     _ <- prepareSlice outDir namesPath names
     let isolated = isolatedPairs outDir pairs
-    let argv = suiteArgv isolated vuna namesPath outDir verifyCompile
+    let argv = suiteArgv isolated vunaTest namesPath outDir verifyCompile
     obs <-
       TExec.runBuiltinExec
         (TExec.ExecStep argv root (if timeout > 0 then timeout else 0) True Nothing outDir)
@@ -185,11 +185,11 @@ suiteBody root outDir pairs vuna namesPath names verifyCompile timeout =
 
 -- | 内部：包内切片 body：同样写 names 文件，只切换 `vuna test` 的选择参数。
 pkgBody : String -> String -> List (String, String) -> String -> String -> List InventoryCase -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
-pkgBody root outDir pairs vuna namesPath names timeout =
+pkgBody root outDir pairs vunaTest namesPath names timeout =
   do
     _ <- prepareSlice outDir namesPath names
     let isolated = isolatedPairs outDir pairs
-    let argv = pkgArgv isolated vuna namesPath outDir
+    let argv = pkgArgv isolated vunaTest namesPath outDir
     obs <-
       TExec.runBuiltinExec
         (TExec.ExecStep argv root (if timeout > 0 then timeout else 0) True Nothing outDir)
@@ -222,17 +222,17 @@ caseNameOf c = c.invName
 
 -- | 内部：切片执行的 argv（env 前缀 + `vuna test --names-file`）。
 suiteArgv : List (String, String) -> String -> String -> String -> Bool -> List String
-suiteArgv pairs vuna namesPath outDir verifyCompile =
+suiteArgv pairs vunaTest namesPath outDir verifyCompile =
   append
     ["env"]
-    (append (mapEnv pairs) (append [vuna, "test", "--all", "--no-pkg-tests", "--names-file", namesPath, "--jobs", "auto", "--cache-dir", "${outDir}/cache"] (if verifyCompile then ["--verify-compile"] else [])))
+    (append (mapEnv pairs) (append [vunaTest, "test", "--all", "--no-pkg-tests", "--names-file", namesPath, "--jobs", "auto", "--cache-dir", "${outDir}/cache"] (if verifyCompile then ["--verify-compile"] else [])))
 
 -- | 内部：包内切片的 argv（同一 Test 引擎，选择走 `--pkg-tests-only`）。
 pkgArgv : List (String, String) -> String -> String -> String -> List String
-pkgArgv pairs vuna namesPath outDir =
+pkgArgv pairs vunaTest namesPath outDir =
   append
     ["env"]
-    (append (mapEnv pairs) [vuna, "test", "--all", "--pkg-tests-only", "--pkg-bundle", "--names-file", namesPath, "--jobs", "auto", "--cache-dir", "${outDir}/cache"])
+    (append (mapEnv pairs) [vunaTest, "test", "--all", "--pkg-tests-only", "--pkg-bundle", "--names-file", namesPath, "--jobs", "auto", "--cache-dir", "${outDir}/cache"])
 
 -- | 内部：case body：建输出目录，逐步执行并记录断言。
 gateBody : String -> String -> List (String, String) -> List (String, String) -> List GateStep -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
