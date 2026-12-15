@@ -13,8 +13,8 @@
 #                 [--keep] [--list]
 #
 # 依赖 PATH：wasm-tools / node / cc / jq / timeout（由 `nix run .#backend-check` 注入）。
-# 单条夹具命令默认 240 s 上限（VUNA_BACKEND_TIMEOUT）；selfhost 每个成员默认 1200 s
-# （VUNA_BACKEND_SELFHOST_TIMEOUT，0 = 不限）；超时按失败计（selfhost-stress 记 skip）。
+# 单条夹具命令默认 240 s 上限（VUNA_BACKEND_TIMEOUT_SECS）；selfhost 每个成员默认 1200 s
+# （VUNA_BACKEND_SELFHOST_TIMEOUT_SECS，0 = 不限）；超时按失败计（selfhost-stress 记 skip）。
 # selfhost 并行度是 VUNA_BACKEND_SELFHOST_JOBS（默认 1：native 单包峰值 RSS 5–6 GiB；
 # 内存允许时调大，与 parity / cases 的 --jobs 独立）。
 # 失败达到 VUNA_BACKEND_MAX_FAILS（默认 0 = 不限）后停止派发剩余夹具：
@@ -91,12 +91,12 @@ alt=$compiler_bin
 
 export VUNA_BASE="$base"
 
-# 单条夹具命令上限（秒，VUNA_BACKEND_TIMEOUT 覆盖，0 = 不限）：native 后端在部分夹具上
+# 单条夹具命令上限（秒，VUNA_BACKEND_TIMEOUT_SECS 覆盖，0 = 不限）：native 后端在部分夹具上
 # 会挂住（延迟 answer 的 handler，debt D101），没有超时整轮会被拖到 job 级 timeout，
 # 拿不到失败清单。超时的夹具按 FAIL 计，其它夹具继续跑。
-cmd_timeout=${VUNA_BACKEND_TIMEOUT:-240}
+cmd_timeout=${VUNA_BACKEND_TIMEOUT_SECS:-240}
 # selfhost 每个成员一条命令：native 单包在慢机 / 大包上可到 ~8.5 min；默认给 1200 s。
-selfhost_timeout=${VUNA_BACKEND_SELFHOST_TIMEOUT:-1200}
+selfhost_timeout=${VUNA_BACKEND_SELFHOST_TIMEOUT_SECS:-1200}
 # 每个成员一个编译器进程；native 侧单包峰值 RSS 5–6 GiB，默认串行（内存允许时调大）。
 selfhost_jobs=${VUNA_BACKEND_SELFHOST_JOBS:-1}
 run_limited() {

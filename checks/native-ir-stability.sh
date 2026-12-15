@@ -15,15 +15,15 @@
 # 判定：每轮都必须成功，且归一化路径后的 payload 摘要只有一种。
 #
 # 用法：sh checks/native-ir-stability.sh OUT
-# env：VUNA_ALT_NATIVE（被测的 native 编译器）、VUNA_IR_STABILITY_RUNS（默认 24）、
-#       VUNA_IR_STABILITY_GC_MIN（默认 1 MiB，即缺省）、VUNA_IR_STABILITY_FIXTURE
+# env：VUNA_ALT_NATIVE（被测的 native 编译器）、VUNA_CHECK_IR_STABILITY_RUNS（默认 24）、
+#       VUNA_IR_STABILITY_GC_MIN（默认 1 MiB，即缺省）、VUNA_CHECK_IR_STABILITY_FIXTURE
 set -eu
 
 OUT=${1:?usage: native-ir-stability.sh OUT}
 : "${VUNA_ALT_NATIVE:?VUNA_ALT_NATIVE 未设置}"
-RUNS=${VUNA_IR_STABILITY_RUNS:-24}
+RUNS=${VUNA_CHECK_IR_STABILITY_RUNS:-24}
 GC_MIN=${VUNA_IR_STABILITY_GC_MIN:-1048576}
-FIXTURE=${VUNA_IR_STABILITY_FIXTURE:-36_eff_pure_entry}
+FIXTURE=${VUNA_CHECK_IR_STABILITY_FIXTURE:-36_eff_pure_entry}
 repo=$(pwd)
 while [ ! -f "$repo/checks/ledger/features.toml" ]; do
   if [ "$repo" = / ]; then

@@ -778,7 +778,7 @@ elabFullRequested =
     v <- envGetEnv "VUNA_ELAB_FULL"
     pure (v == "1")
 
--- `VUNA_IFACE_AUDIT=1`：排障/CI 开关——摘要路径与全量路径在同一进程各跑一次并逐字节比较
+-- `VUNA_IFACE_AUDIT=1`：排障开关——摘要路径与全量路径在同一进程各跑一次并逐字节比较
 -- 诊断/产物；不一致即失败且不写缓存。默认关闭（双倍精化，不适合热路径）。
 ifaceAuditRequested : HasEff EnvOp r => Eff r Bool
 ifaceAuditRequested =
@@ -1088,6 +1088,7 @@ exportedOwnOf ctx checkedNames own =
 
 -- 写侧开关：一次性对象库（自举 / CI 每级全新的 store）里接口写完之后不会再被读到，
 -- 计算与落盘都是纯开销。默认开；`VUNA_IFACE_WRITE=0` 关闭。
+-- BOOTSTRAP-TODO(0.1.0-alpha.4): 锚点前进后改成 `VUNA_IFACE_WRITE_OFF`（`=1` 关闭，gh#1183）。
 ifaceWriteEnabled : HasEff EnvOp r => Eff r Bool
 ifaceWriteEnabled =
   do
