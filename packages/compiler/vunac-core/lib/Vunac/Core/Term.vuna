@@ -447,7 +447,7 @@ solsEmpty = Sols (HashMap.fromList []) [] [] 0
 export solsFromList : List (Int, Value) -> Sols
 solsFromList xs = Sols (HashMap.insertAll xs (HashMap.fromList [])) xs [] (nextAfter 0 xs)
 
--- 解表里已用的最大编号 + 1（`solsFromList` 的编号起点）。
+-- | 解表里已用的最大编号 + 1（`solsFromList` 的编号起点）。
 nextAfter : Int -> List (Int, Value) -> Int
 nextAfter n [] = n
 nextAfter n ((i, _) :: rest) = nextAfter (if i >= n then i + 1 else n) rest
