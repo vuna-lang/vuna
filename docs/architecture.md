@@ -61,8 +61,8 @@ packages/compiler/vunac/app/Main.vuna   薄入口（自举链每一跳共用）
   EffectExec / Cli.Args；`Vuna.Toolkit.CoreSurface` 是 `Core` 的构建期表面投影（导出表 + fixity，
   不入库），`FixityCache` 只消费它，不依赖 `vunac-driver`）与 `vuna-toolkit-semantic`（`packages/tools/toolkit-semantic/lib/`：Index（+子模块）/
   Interp / TypeRender）；JSON 在 vuna-json（`packages/tools/json/lib/`）：Vuna.Json（+ Frame/Rpc/Server）。
-代价分析插件 vuna-cost（`packages/tools/cost/lib/`）：Vuna.Cost.{Bound,Size,Solve,Analyze,Table,Report,Recompute,Spec,Plugin}，
-  独立插件、不进编译器闭包；命令面 `vuna cost report|analyze|check|recompute`，口径见
+代价分析插件 vuna-cost（`packages/tools/cost/lib/`）：Vuna.Cost.{Bound,Size,Solve,Analyze,Table,Report,Frontier,Recompute,Spec,Plugin}，
+  独立插件、不进编译器闭包；命令面 `vuna cost report|analyze|frontier|check|recompute`，口径见
   [cost.md](reference/tooling/cost.md)。
 产品工具链包 vuna-toolchain（`packages/tools/toolchain/lib/`）：Doc / Search / Run / Add / Clean / Fetch /
   PackageStore / PackageIndex / Inspect.{Errors,Map,Spec} 与 {Commands,Wiring,Help,Err}。
@@ -265,8 +265,9 @@ vuna.toml → Frontend.{Toml.parseToml, Manifest.parseManifest/validateManifest}
   API 文档与检索见
   [doc.md](reference/tooling/doc.md)，调试工作流见 [debugging.md](reference/tooling/debugging.md)。
 - **代价分析（`vuna-cost`，工具链侧，不进编译器闭包）**：`Vuna.Cost.Spec` 注册
-  `vuna cost report|analyze|check|recompute`；`Vuna.Cost.Report.analyzeRoots` 逐定义分析源码、
-  `deltaOf` 做基线差分，`Vuna.Cost.Recompute.recomputeAll` 做表条目重算，表与偏序在
+  `vuna cost report|analyze|frontier|check|recompute`；`Vuna.Cost.Report.analyzeRoots` 逐定义分析源码、
+  `deltaOf` 做基线差分，`Vuna.Cost.Frontier.frontierOfTexts` 从入口展开调用图并分类断点，
+  `Vuna.Cost.Recompute.recomputeAll` 做表条目重算，表与偏序在
   `Vuna.Cost.Table` / `Vuna.Cost.Bound`。两道基线分别由 `checks.vuna-cost-recompute`（表侧）与
   `checks.vuna-cost-regression`（差分，nightly）守；覆盖与探针见 `checks.vuna-cost-entries` /
   `checks.vuna-cost-table`。语义与已知边界见 [cost.md](reference/tooling/cost.md)。

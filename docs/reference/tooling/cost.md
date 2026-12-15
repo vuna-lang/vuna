@@ -102,6 +102,7 @@ DEC-cost-no-sig）。分析粒度是 `(pkg, module, def)`，逐定义只比较 `
 ```console
 nix run .#vuna -- cost report [--format text|json] [PATH]
 nix run .#vuna -- cost analyze [--format text|jsonl] [PATH...]
+nix run .#vuna -- cost frontier ENTRY [--format text|json] [--depth N] [PATH...]
 nix run .#vuna -- cost check --baseline FILE [--format text|json] [PATH...]
 nix run .#vuna -- cost recompute [--format text|json] [--check FILE] [--write FILE] [PATH]
 ```
@@ -111,13 +112,67 @@ nix run .#vuna -- cost recompute [--format text|json] [--check FILE] [--write FI
 - `analyze`：逐定义界。多个 `PATH` 按顺序分析后合并，输出按 `module.def` 排序；`text`
   每行 `pkg<TAB>module.def<TAB>界[<TAB>witness=...]`，`jsonl` 每行一个定义对象。同一个
   源码树连续两次运行逐字节一致。
+- `frontier`：从入口定义展开调用图，逐定义给出既有分析的界，并把会让界断掉的边分类；
+  见下节。深度上限缺省 6。
 - `check`：读 JSONL 基线并与当前分析比较，输出 `{findings, missing, stale}`；有发现或
   基线漂移时退出码 1。基线必须显式给出。
 - `recompute`：把表条目按源码重算，分类 `exact` / `looser` / `tighter` / `incomparable` /
   `gap` / `measured` / `parse-error` / `missing-def`；`--check` 与 `--write` 互斥。
 
-退出码统一为 0（成功）/ 1（语义失败：发现变差、基线漂移、解析失败）/ 2（用法或前提
-不满足，例如缺少 `--baseline`、基线文件不存在）。
+退出码统一为 0（成功）/ 1（语义失败：发现变差、基线漂移、解析失败、入口找不到或歧义）/
+2（用法或前提不满足，例如缺少 `--baseline`、`--depth` 不是非负整数）。
+
+### `frontier`：成本树的断点
+
+`analyze` 只做模块内，跨模块调用落 `⊤` 且不给原因。`frontier` 不改变任何界：它把从入口
+可达的定义沿调用图展开（跨模块也展开），逐定义给出**同一个** `analyze` 界，并把每条会让
+父定义界断掉的边分类。`ENTRY` 是 `Module.def`，或全局唯一的裸定义名（重复即报歧义）。
+`PATH` 是加载的源码根（缺省 `.`）；只有加载了的模块才能被展开，依赖的包要一并给出。
+
+文本输出以 `entry` / `nodes` / `blockers` 三行计数开头，随后每行 `node` 或 `blocker`：
+
+```console
+entry<TAB>Vuna.Fmt.Cli.fmtRun
+nodes<TAB>99
+blockers<TAB>123
+node<TAB>0<TAB>Vuna.Fmt.Cli.fmtRun<TAB>O(top)
+node<TAB>1<TAB>Vuna.Fmt.Cli.fmtScanKeep<TAB>O(n)
+blocker<TAB>cross-module<TAB>2<TAB>Vuna.Fmt.Cli.expandPath<TAB>Vuna.Toolkit.SourceScan.collectVunaFiles
+blocker<TAB>size-unknown<TAB>4<TAB>Vuna.Fmt.Cli.sentinelCounts<TAB>Base.Data.String.substring<TAB>arg1=⊤(unknown-call)
+```
+
+`node` 行是 `深度 / 定义 / 界`，深度到 `--depth` 上限而未展开的定义带 `cut` 标记。
+`blocker` 行是 `类别 / 调用者深度 / 调用者 / 被调名[ / 说明]`。`json` 输出
+`{entry, nodes, blockers, counts}`；`counts` 覆盖全部类别（含 0）。
+
+类别（闭合集合，`Vuna.Cost.Frontier.BlockerKind`）：
+
+| 类别 | 含义 / 下一步 |
+| --- | --- |
+| `cross-module` | 被调定义在另一个已加载模块：没有它的摘要（跨模块合成不存在） |
+| `cycle` | 跨模块环：被调链能沿展开图回到调用者（SCC 未联立） |
+| `mutual-recursion` | 与调用者同一模块内 SCC（`scc=N` 是组大小）：求解器整体给 `⊤` |
+| `unmodeled` | 符号在 `unmodeled` 清单里，说明列原因 |
+| `prim` | `@vuna@…` 运行时 / 宿主原语：没有源码级尺寸 |
+| `size-unknown` | 表条目依赖形参，而实参尺寸推不出（`arg<i>=⊤(原因)`） |
+| `unloaded` | 名字来自没加载的 import 模块：把该包加进 `PATH` |
+| `no-source` | 名字没有可解析的源码定义 |
+| `ambiguous` | 多个 import 模块都定义了这个名字 |
+
+判定顺序与 `Vuna.Cost.Analyze` 的调用点解析一致：局部绑定 / 自递归 → 互递归组 → 字段选择 /
+构造子 / 语言内建 → 代价表 → 同模块定义 → 未建模 / 原语 → 跨模块。补充口径：
+
+- **表优先于同模块定义**（与 `lookupEntry` / `lookupDef` 的先后一致）；互递归组例外，
+  组内调用单独标成 `mutual-recursion`。
+- **覆盖不算断点**：字段选择（首段小写）、构造子（首字母大写且无点号）、
+  `@vuna@tuple@*` / `@vuna@record@*` / `@vuna@list@*`、`isPrimitiveShape`、`isModeledPrim`
+  与表条目都不进 `blockers`。
+- **`size-unknown` 只看表条目**：变量实参与 lambda 实参的尺寸由调用点上下文决定，不在边上
+  报（否则整份报告都是 `unbound`）。
+- **无源码名字的归属**：限定名解析模块，裸名只按 `import` 的模块找；`import … qualified`
+  只引入限定名，带别名的 import 同时把裸名引入作用域。
+- 展开是广度优先，每个定义只展开一次（首次即最短深度）；`blockers` 按
+  `(类别, 调用者, 被调名, 说明)` 去重排序，同一源码树连续两次运行逐字节一致。
 
 ### JSONL 基线
 
