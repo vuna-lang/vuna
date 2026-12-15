@@ -125,6 +125,38 @@ case_analyze_leaf_once =
     OkC decls =>
       check (expectEq "leaf-once" "O(n)" (oneResult (analyzeDecls decls ["trimFixture"])))
 
+-- | @name analyze/divide-half
+export case_analyze_divide_half : Test.Case.TestFn
+case_analyze_divide_half =
+  let
+    source = "f : Int -> Int\nf n = if n <= 0 then 0 else f (n / 2)\n"
+  in case parseDecls source of
+    ErrC e => check (expectTrue "parse" False (diagText e))
+    OkC decls => check (expectEq "divide-half" "O(log n)" (oneResult (analyzeDecls decls ["f"])))
+
+-- | @name analyze/divide-twice
+export case_analyze_divide_twice : Test.Case.TestFn
+case_analyze_divide_twice =
+  let
+    source = "f : Int -> Int\nf n = if n <= 0 then 0 else f (n / 2) + f (n / 2)\n"
+  in case parseDecls source of
+    ErrC e => check (expectTrue "parse" False (diagText e))
+    OkC decls =>
+      check (expectEq "divide-twice" "⊤(balanced-divide)" (oneResult (analyzeDecls decls ["f"])))
+
+-- | @name analyze/split-halves
+export case_analyze_split_halves : Test.Case.TestFn
+case_analyze_split_halves =
+  let
+    source =
+      "msortFixture : List Int -> List Int\nmsortFixture xs =\n  case splitHalves [] [] xs of\n    (l, r) => append (msortFixture l) (msortFixture r)\n"
+  in case parseDecls source of
+    ErrC e => check (expectTrue "parse" False (diagText e))
+    -- 每层成本是 `append` 作用在递归调用结果上（实参尺寸未知），因此界为 `O(top)`；
+    -- 拆分证据成立时不应落到 `balanced-divide`。
+    OkC decls =>
+      check (expectEq "split-halves" "O(top)" (oneResult (analyzeDecls decls ["msortFixture"])))
+
 -- | @name analyze/map-call-site
 export case_analyze_map_call_site : Test.Case.TestFn
 case_analyze_map_call_site =
