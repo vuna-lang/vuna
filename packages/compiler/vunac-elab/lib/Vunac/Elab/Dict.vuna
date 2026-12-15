@@ -11,6 +11,7 @@ import Base.Container.HashMap as HashMap
 import Vunac.Core.Term
 import Vunac.Core.Eval
 import Vunac.Core.Conv
+import Vunac.Core.Row
 import Vunac.Base.ErrorCatalog
 import Vunac.Elab.Meta
 import Vunac.Elab.MetaSpans
@@ -605,6 +606,7 @@ ctorValue ec name vals =
     Just ctor => VCon (dtCtorName ctor) vals
     Nothing => VCon name vals
 
+-- BOOTSTRAP-TODO(0.1.0-alpha.4): 行内核落地后删除 Member 证明搜索（#1152 删除清单）。
 export memberLookup : Int -> Int -> Ec -> Value -> MemberLookup
 memberLookup fuel depth ec dom =
   if fuel <= 0 then
@@ -623,42 +625,34 @@ memberProbe ec depth a b =
 
 -- 二元行（`Member label r`）：先按标签候选计数，拒绝贪婪匹配；唯一候选才提交合一。
 -- 同一行里重复同一标签时，任意一处都是合法证明；只有标签仍含未解 meta 时推迟。
+-- 行尾未解 / 刚性时，已知前缀里的候选照样有效（`A :: ?r` 里的 A 一定在行里）。
 labelScan : Int -> Int -> Sols -> Ec -> Value -> Value -> Int -> List Int -> Maybe (List Int, Bool)
 labelScan fuel depth sols ec eF rF idx acc =
   if fuel <= 0 then
     Nothing
   else
-    case forceVal ec rF of
-      VCon cname cargs =>
-        if cname == effRowNilCtor then
-          Just (reverse acc, True)
-        else if cname == effRowConsCtor then
-          case cargs of
-            h :: t :: _ =>
-              if hasUnsolvedMetaValue sols h then
-                Nothing
-              else
-                let
-                  matched = memberProbe ec depth eF h
-                  acc2 = if matched then idx :: acc else acc
-                in labelScan (fuel - 1) depth sols ec eF t (idx + 1) acc2
-            _ => Nothing
-        else
+    case rowShapeOf (ecDefTbl ec) sols fuel rF of
+      Nothing => Nothing
+      Just shape => labelScanEntries (fuel - 1) depth sols ec eF (rowEntries shape) idx acc (rowTail shape)
+
+labelScanEntries : Int -> Int -> Sols -> Ec -> Value -> List Value -> Int -> List Int -> RowTail -> Maybe (List Int, Bool)
+labelScanEntries fuel depth sols ec eF entries idx acc tail =
+  if fuel <= 0 then
+    Nothing
+  else
+    case entries of
+      [] =>
+        case tail of
+          RowClosed => Just (reverse acc, True)
+          RowOpen _ => Just (reverse acc, False)
+      h :: rest =>
+        if hasUnsolvedMetaValue sols h then
           Nothing
-      VNeutral _ => Just (reverse acc, False)
-      VType _ => Nothing
-      VPi _ _ _ _ _ => Nothing
-      VLam _ _ _ => Nothing
-      VMeta _ _ => Nothing
-      VApp _ _ => Nothing
-      VCase _ _ => Nothing
-      VProj _ _ _ _ _ => Nothing
-      VInt _ => Nothing
-      VNat _ => Nothing
-      VStr _ => Nothing
-      VBool _ => Nothing
-      VIf _ _ _ => Nothing
-      VFloat _ => Nothing
+        else
+          let
+            matched = memberProbe ec depth eF h
+            acc2 = if matched then idx :: acc else acc
+          in labelScanEntries (fuel - 1) depth sols ec eF rest (idx + 1) acc2 tail
 
 memberProofAtLabel : Int -> Int -> Ec -> Value -> Value -> Int -> Check (Value, Ec)
 memberProofAtLabel fuel depth ec eF rF target =

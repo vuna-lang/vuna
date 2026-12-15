@@ -12,6 +12,7 @@ import Base.Container.HashMap as HashMap
 import Vunac.Core.Term
 import Vunac.Core.Eval
 import Vunac.Core.NatView
+import Vunac.Core.Row
 import Vunac.Base.ErrorCatalog
 import Vunac.Base.Intrinsics
 import Vunac.Base.CompilerObs
@@ -88,6 +89,10 @@ fastSame a b =
 -- 不再按 Nat 前缀深度派生。
 isNatCtorName : String -> Bool
 isNatCtorName c = c == natZeroCtor || c == natSuccCtor
+
+-- | 行构造子（`Core.Row.Nil` / `Core.Row.::`）。
+isRowCtorName : String -> Bool
+isRowCtorName c = c == effRowConsCtor || c == effRowNilCtor
 
 -- Nat 值的整数折回：闭合 `VNat` 直接读；开放链（构造子应用 / 中性脊 / 部分应用）
 -- 由 `Core.Eval.natValueToInt` 统一折回，这里只做相等比较。
@@ -317,7 +322,7 @@ convBothFuel fuel defs sols depth a b =
           _ => mismatchAt depth a b
       VCon c args =>
         case b of
-          VCon c2 args2 => if c == c2 then if isNatCtorName c then convNatChains defs sols depth a b args args2 fuel else convValueListsFuel (fuel - 1) defs sols depth args args2 else mismatchAt depth a b
+          VCon c2 args2 => if c == c2 then if isNatCtorName c then convNatChains defs sols depth a b args args2 fuel else if isRowCtorName c then convRowsFuel fuel defs sols depth a b else convValueListsFuel (fuel - 1) defs sols depth args args2 else mismatchAt depth a b
           VNat n => convNatLiteral fuel defs sols depth n a
           -- R3：卡住的投影与构造子不判等（与卡住的 case 同等保守）。
           VType _ => mismatchAt depth a b
@@ -413,6 +418,151 @@ convValueListsFuel fuel defs sols depth (a :: xs) (b :: ys) =
       (\sols2 => convValueListsFuel (fuel - 1) defs sols2 depth xs ys)
 convValueListsFuel fuel defs sols depth _ _ =
   if fuel <= 0 then icFuel "conv" else tcErr0NoLoc TypeMismatchCtorArity
+
+-- ---------------------------------------------------------------
+-- 行相等：行是无序条目集合
+-- ---------------------------------------------------------------
+-- 行不能走通用的构造子逐位比较（`[A,B]` 与 `[B,A]` 必须相等）。这里按集合匹配：
+-- 条目用 `convFuel` 判等（定义性相等，参数化标签靠它匹配），共享条目先合一；
+-- 剩余条目由尾行吸收：
+--   * 闭 + 闭：剩余必须为空；
+--   * 开 + 闭：开侧不能有剩余，闭侧剩余全部解给尾变量；
+--   * 开 + 开：一侧无剩余时把另一侧剩余接到自己的尾巴上；两侧都有剩余时没有
+--     fresh 尾可用，按不匹配处理（宁可失败也不猜一个非最一般解）。
+-- 条目含未解 meta 时不参与去重（去重是集合语义，不能在标签未定时合并）。
+-- | 条目是否可参与去重（没有未解 meta）。
+rowEntryConcrete : Sols -> Value -> Bool
+rowEntryConcrete sols v = not (hasUnsolvedMetaValue sols v)
+
+-- | 在快照解表上探测两个条目是否定义性相等；解表不回传。
+rowMatchProbeFuel : Int -> HashMap String Term -> Sols -> Int -> Value -> Value -> Bool
+rowMatchProbeFuel fuel defs sols depth a b =
+  case convFuel (fuel - 1) defs sols depth a b of
+    OkC _ => True
+    ErrC _ => False
+
+-- | 条目列表里是否有与 `x` 定义性相等的具体条目。
+rowContainsProbeFuel : Int -> HashMap String Term -> Sols -> Int -> Value -> List Value -> Bool
+rowContainsProbeFuel fuel defs sols depth x entries =
+  if fuel <= 0 then
+    False
+  else
+    case entries of
+      [] => False
+      y :: rest => if not (rowEntryConcrete sols y) then rowContainsProbeFuel (fuel - 1) defs sols depth x rest else if rowMatchProbeFuel (fuel - 1) defs sols depth x y then True else rowContainsProbeFuel (fuel - 1) defs sols depth x rest
+
+-- | 集合去重（含未解 meta 的条目不合并）。
+rowDedupFuel : Int -> HashMap String Term -> Sols -> Int -> List Value -> List Value
+rowDedupFuel fuel defs sols depth entries =
+  if fuel <= 0 then
+    entries
+  else
+    case entries of
+      [] => []
+      x :: xs => if not (rowEntryConcrete sols x) then x :: rowDedupFuel (fuel - 1) defs sols depth xs else if rowContainsProbeFuel (fuel - 1) defs sols depth x xs then rowDedupFuel (fuel - 1) defs sols depth xs else x :: rowDedupFuel (fuel - 1) defs sols depth xs
+
+-- | 列表反转（行尾处理需要恢复剩余条目的书写顺序）。
+reverseValues : List Value -> List Value
+reverseValues xs = reverseValuesGo xs []
+
+-- | 反转的累加器实现。
+reverseValuesGo : List Value -> List Value -> List Value
+reverseValuesGo [] acc = acc
+reverseValuesGo (x :: xs) acc = reverseValuesGo xs (x :: acc)
+
+-- | 在右侧条目里找第一个与 `x` 合一的条目；成功时提交这次合一并返回剩余条目。
+findRowMatchFuel : Int -> HashMap String Term -> Sols -> Int -> Value -> List Value -> Maybe (Sols, List Value)
+findRowMatchFuel fuel defs sols depth x entries =
+  if fuel <= 0 then
+    Nothing
+  else
+    case entries of
+      [] => Nothing
+      y :: rest =>
+        case convFuel (fuel - 1) defs sols depth x y of
+          OkC sols2 => Just (sols2, rest)
+          ErrC _ =>
+            case findRowMatchFuel (fuel - 1) defs sols depth x rest of
+              Just (sols2, rest2) => Just (sols2, y :: rest2)
+              Nothing => Nothing
+
+-- | 匹配完共享条目后处理两个尾行：闭侧剩余只能由开侧尾变量吸收。
+convRowTailsFuel : Int -> HashMap String Term -> Sols -> Int -> Value -> Value -> List Value -> List Value -> RowTail -> RowTail -> Check Sols
+convRowTailsFuel fuel defs sols depth r1 r2 left right tail1 tail2 =
+  if fuel <= 0 then
+    icFuel "row"
+  else
+    case tail1 of
+      RowClosed =>
+        case tail2 of
+          RowClosed => if isNilRowList left && isNilRowList right then OkC sols else mismatchAt depth r1 r2
+          RowOpen t2 => if isNilRowList right then convFuel (fuel - 1) defs sols depth t2 (rowValueOf left) else mismatchAt depth r1 r2
+      RowOpen t1 =>
+        case tail2 of
+          RowClosed => if isNilRowList left then convFuel (fuel - 1) defs sols depth t1 (rowValueOf right) else mismatchAt depth r1 r2
+          RowOpen t2 => if isNilRowList left && isNilRowList right then convFuel (fuel - 1) defs sols depth t1 t2 else if isNilRowList left then convFuel (fuel - 1) defs sols depth t1 (rowPrepend right t2) else if isNilRowList right then convFuel (fuel - 1) defs sols depth t2 (rowPrepend left t1) else mismatchAt depth r1 r2
+
+-- | 逐条为左侧条目找合一对象；找不到的进左剩余，最后交给尾行处理。
+convRowEntriesFuel : Int -> HashMap String Term -> Sols -> Int -> Value -> Value -> List Value -> List Value -> List Value -> RowTail -> RowTail -> Check Sols
+convRowEntriesFuel fuel defs sols depth r1 r2 todo leftOver right tail1 tail2 =
+  if fuel <= 0 then
+    icFuel "row"
+  else
+    case todo of
+      [] => convRowTailsFuel (fuel - 1) defs sols depth r1 r2 (reverseValues leftOver) right tail1 tail2
+      x :: xs =>
+        case findRowMatchFuel (fuel - 1) defs sols depth x right of
+          Just (sols2, right2) => convRowEntriesFuel (fuel - 1) defs sols2 depth r1 r2 xs leftOver right2 tail1 tail2
+          Nothing => convRowEntriesFuel (fuel - 1) defs sols depth r1 r2 xs (x :: leftOver) right tail1 tail2
+
+-- 快路径：书写顺序相同的行按位逐条合一；命中时省掉去重与集合匹配（绝大多数比较）。
+-- 只有长度不同或某一条不相等才回落到集合匹配。
+-- | 尾行转成值：闭尾是 `Nil`，开尾就是行变量本身。
+rowTailOrNil : RowTail -> Value
+rowTailOrNil RowClosed = VCon effRowNilCtor []
+rowTailOrNil (RowOpen v) = v
+
+-- | 快路径：书写顺序相同的行按位逐条合一；失败返回 Nothing 交给集合匹配。
+convRowsOrderedMaybe : Int -> HashMap String Term -> Sols -> Int -> List Value -> List Value -> RowTail -> RowTail -> Maybe Sols
+convRowsOrderedMaybe fuel defs sols depth e1 e2 tail1 tail2 =
+  if fuel <= 0 then
+    Nothing
+  else
+    case e1 of
+      [] =>
+        case e2 of
+          [] =>
+            case convFuel (fuel - 1) defs sols depth (rowTailOrNil tail1) (rowTailOrNil tail2) of
+              OkC sols2 => Just sols2
+              ErrC _ => Nothing
+          _ => Nothing
+      x :: xs =>
+        case e2 of
+          [] => Nothing
+          y :: ys =>
+            case convFuel (fuel - 1) defs sols depth x y of
+              OkC sols2 => convRowsOrderedMaybe (fuel - 1) defs sols2 depth xs ys tail1 tail2
+              ErrC _ => Nothing
+
+-- | 行相等：先走同序快路径，再按集合匹配（去重后共享条目合一、剩余交给尾行）。
+convRowsFuel : Int -> HashMap String Term -> Sols -> Int -> Value -> Value -> Check Sols
+convRowsFuel fuel defs sols depth r1 r2 =
+  if fuel <= 0 then
+    icFuel "row"
+  else
+    case rowShapeOf defs sols (fuel - 1) r1 of
+      Nothing => mismatchAt depth r1 r2
+      Just s1 =>
+        case rowShapeOf defs sols (fuel - 1) r2 of
+          Nothing => mismatchAt depth r1 r2
+          Just s2 =>
+            case convRowsOrderedMaybe (fuel - 1) defs sols depth (rowEntries s1) (rowEntries s2) (rowTail s1) (rowTail s2) of
+              Just sols2 => OkC sols2
+              Nothing =>
+                let
+                  e1 = rowDedupFuel (fuel - 1) defs sols depth (rowEntries s1)
+                  e2 = rowDedupFuel (fuel - 1) defs sols depth (rowEntries s2)
+                in convRowEntriesFuel (fuel - 1) defs sols depth r1 r2 e1 [] e2 (rowTail s1) (rowTail s2)
 
 -- 卡住的 case 相等：scrutinee 相等 + 每个构造子名的分支绑定数相同且分支体相等。
 -- `pairs` 是祖先路径上正在比较的卡住值对（只有分支体比较往里加，见 `convBranchFuel`）。
