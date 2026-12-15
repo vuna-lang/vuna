@@ -47,7 +47,7 @@ export record ValidateReport(..) where
   validateInstants : Int
 
 -- | 校验一个 trace 文件：读盘 + 规则。文件不存在/是目录 = `ErrC`（调用方映射退出码 2）。
-export validateTraceFile : HasEff FsOp r => String -> Eff r (Check ValidateReport)
+export validateTraceFile : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (Check ValidateReport)
 validateTraceFile path =
   do
     traceR <- readTraceFull path

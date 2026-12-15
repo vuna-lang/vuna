@@ -6,8 +6,8 @@ data Row : Type 1 where
   RNil : Row
   (::) : Type -> Row -> Row
 
-class Member e r where
+class RowMember e r where
   witness : Int
 
-instance Member e (e :: r) where
+instance RowMember e (e :: r) where
   witness = 0

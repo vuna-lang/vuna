@@ -84,7 +84,7 @@ export data FsErrorOp(..) : Type -> Type where
   FsFail : {a : Type} -> FsError -> FsErrorOp a
 
 -- | 抛出一个 fs 失败（由真实 handler 使用；想局部恢复的调用方 catch 它）。
-export fsFail : HasEff FsErrorOp r => FsError -> Eff r a
+export fsFail : {r : Row} -> FsError -> Eff (EffLabel FsErrorOp :: r) a
 fsFail e = sendCore (EffLabel FsErrorOp) "fs-error" (FsFail e)
 
 -- | 宿主状态码 → 失败种类（0 = 成功；码表见 `@vuna@prim_eff_hostStatus` 的运行时实现）。
@@ -118,13 +118,13 @@ sortEntries : List String -> List String
 sortEntries xs = sortBy (\a, b => a <= b) (filter (\name => not (isDotEntry name)) xs)
 
 -- | 通过命名实例读整个文件为 String；带行 handler 走 `@vuna@host@tryReadFile` + 状态槽。
-export fsReadFile : HasEff FsOp r => String -> Eff r String
+export fsReadFile : {r : Row} -> String -> Eff (EffLabel FsOp :: r) String
 fsReadFile p =
   do
     sendCore (EffLabel FsOp) "fs" (ReadFile p)
 
 -- | 通过命名实例按偏移读片段（`offset` 为负按 0；`length <= 0` 或越过 EOF 得空串）。
-export fsReadFileRange : HasEff FsOp r => String -> Int -> Int -> Eff r String
+export fsReadFileRange : {r : Row} -> String -> Int -> Int -> Eff (EffLabel FsOp :: r) String
 fsReadFileRange p offset length =
   do
     sendCore (EffLabel FsOp) "fs" (ReadFileRange p offset length)
@@ -145,11 +145,11 @@ fsRemaining buf pos =
 --   直接按下标切出，所以消费 N 个块只需 N*chunk/窗口 次宿主读而不是 N 次；缓冲有界。
 --   状态是 `(path, 已读偏移, chunk, 缓冲, 缓冲内下标)` 纯数据，消费方用
 --   `Cursor.takeC` / `Cursor.foldC` 按上界收口。
-export fsFileCursor : HasEff FsOp r => String -> Int -> Eff r (Cursor r (String, Int, Int, String, Int) String)
+export fsFileCursor : {r : Row} -> String -> Int -> Eff (EffLabel FsOp :: r) (Cursor (EffLabel FsOp :: r) (String, Int, Int, String, Int) String)
 fsFileCursor path chunk =
   pure (cursorOfState (path, 0, if chunk <= 0 then 65536 else chunk, "", 0) fsChunkStep)
 
-fsChunkStep : HasEff FsOp r => (String, Int, Int, String, Int) -> Eff r (Maybe String, (String, Int, Int, String, Int))
+fsChunkStep : {r : Row} -> (String, Int, Int, String, Int) -> Eff (EffLabel FsOp :: r) (Maybe String, (String, Int, Int, String, Int))
 fsChunkStep (st@(path, off, chunk, buf, pos)) =
   let
     left = fsRemaining buf pos
@@ -171,72 +171,72 @@ fsChunkStep (st@(path, off, chunk, buf, pos)) =
           in pure (Just (strSubstring 0 take s), (path, off + got, chunk, s, take))
 
 -- | 通过命名实例把整串写入文件，返回写入字节数（`Nat`）。
-export fsWriteFile : HasEff FsOp r => String -> String -> Eff r Nat
+export fsWriteFile : {r : Row} -> String -> String -> Eff (EffLabel FsOp :: r) Nat
 fsWriteFile p s =
   do
     sendCore (EffLabel FsOp) "fs" (WriteFile p s)
 
 -- | 通过命名实例原子写（写临时文件后 rename）：并发读者只会看到完整旧内容或完整新内容。
-export fsWriteFileAtomic : HasEff FsOp r => String -> String -> Eff r Int
+export fsWriteFileAtomic : {r : Row} -> String -> String -> Eff (EffLabel FsOp :: r) Int
 fsWriteFileAtomic p s =
   do
     sendCore (EffLabel FsOp) "fs" (WriteFileAtomic p s)
 
 -- | 通过命名实例列目录（真实 handler 按字符串排序；目录不存在时抛宿主异常）。
-export fsReadDir : HasEff FsOp r => String -> Eff r (List String)
+export fsReadDir : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (List String)
 fsReadDir p =
   do
     sendCore (EffLabel FsOp) "fs" (ReadDir p)
 
 -- | 通过命名实例判断是否目录（真实 handler 对不存在的路径抛宿主异常）。
-export fsIsDirectory : HasEff FsOp r => String -> Eff r Bool
+export fsIsDirectory : {r : Row} -> String -> Eff (EffLabel FsOp :: r) Bool
 fsIsDirectory p =
   do
     sendCore (EffLabel FsOp) "fs" (IsDirectory p)
 
 -- | 通过命名实例建目录（幂等，已存在时返回 0）。
-export fsMakeDir : HasEff FsOp r => String -> Eff r Int
+export fsMakeDir : {r : Row} -> String -> Eff (EffLabel FsOp :: r) Int
 fsMakeDir p =
   do
     sendCore (EffLabel FsOp) "fs" (MakeDir p)
 
 -- | 通过命名实例删文件（幂等，不存在时返回 0）。
-export fsRemoveFile : HasEff FsOp r => String -> Eff r Int
+export fsRemoveFile : {r : Row} -> String -> Eff (EffLabel FsOp :: r) Int
 fsRemoveFile p =
   do
     sendCore (EffLabel FsOp) "fs" (RemoveFile p)
 
 -- | 通过命名实例判断路径是否存在（不存在返回 False，不抛异常）。
-export fsFileExists : HasEff FsOp r => String -> Eff r Bool
+export fsFileExists : {r : Row} -> String -> Eff (EffLabel FsOp :: r) Bool
 fsFileExists p = sendCore (EffLabel FsOp) "fs" (FileExists p)
 
 -- | 通过命名实例取 mtime（秒级）；取不到（不存在 / 权限）给 `Nothing`，不把「未知」伪装成 0。
-export fsFileMtime : HasEff FsOp r => String -> Eff r (Maybe Int)
+export fsFileMtime : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (Maybe Int)
 fsFileMtime p = sendCore (EffLabel FsOp) "fs" (FileMtime p)
 
 -- | 通过命名实例取文件字节数（`Nat`）；取不到（不存在 / 权限）给 `Nothing`。
-export fsFileSize : HasEff FsOp r => String -> Eff r (Maybe Nat)
+export fsFileSize : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (Maybe Nat)
 fsFileSize p = sendCore (EffLabel FsOp) "fs" (FileSize p)
 
 -- | 递归删除文件/目录树（不跟随符号链接；不存在也算成功）。
-export fsRemoveTree : HasEff FsOp r => String -> Eff r Int
+export fsRemoveTree : {r : Row} -> String -> Eff (EffLabel FsOp :: r) Int
 fsRemoveTree p = sendCore (EffLabel FsOp) "fs" (RemoveTree p)
 
 -- | 重命名（同文件系统；目标覆盖由宿主语义决定）。
-export fsRename : HasEff FsOp r => String -> String -> Eff r Int
+export fsRename : {r : Row} -> String -> String -> Eff (EffLabel FsOp :: r) Int
 fsRename src dst = sendCore (EffLabel FsOp) "fs" (Rename src dst)
 
 -- | 建符号链接（target 是链接内容，link 是链接路径）。
-export fsSymlink : HasEff FsOp r => String -> String -> Eff r Int
+export fsSymlink : {r : Row} -> String -> String -> Eff (EffLabel FsOp :: r) Int
 fsSymlink target link = sendCore (EffLabel FsOp) "fs" (Symlink target link)
 
 -- | 原子建目录：成功 `True`，已存在 `False`，其它失败按 typed error。
-export fsMakeDirExclusive : HasEff FsOp r => String -> Eff r Bool
+export fsMakeDirExclusive : {r : Row} -> String -> Eff (EffLabel FsOp :: r) Bool
 fsMakeDirExclusive p = sendCore (EffLabel FsOp) "fs" (MakeDirExclusive p)
 
 -- | 一阶 handler：`ret` / `opH` 由调用方给出，结果行删除 `FsOp`。
-export handleFs : {a : Type} -> {b : Type} -> {r : Row} -> {w : Member (EffLabel FsOp) r} -> (a -> b) -> ((i : Type) -> (o : FsOp i) -> (Base.Effect.Core.resIdx i o -> b) -> b) -> Eff r a -> Eff (rowRem (EffLabel FsOp) r) b
-handleFs ret opH comp = handleCore (EffLabel FsOp) "fs" ret opH comp
+export handleFs : {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : FsOp i) -> (Base.Effect.Core.resIdx i o -> b) -> b) -> Eff ((EffLabel FsOp) :: r) a -> Eff r b
+handleFs ret opH comp = handleCoreAt (EffLabel FsOp) "fs" ret opH comp
 
 -- ---------------------------------------------------------------
 -- 带行的真实 handler（entry 自动预装用；不导出）
@@ -245,7 +245,7 @@ handleFs ret opH comp = handleCore (EffLabel FsOp) "fs" ret opH comp
 fsHostStatus : {r : Row} -> Eff r Int
 fsHostStatus = hostSync @vuna@prim_eff_hostStatus
 
--- | 带行解释内部用的 typed 失败：标签已是行首的固定实例，直接 send，不经过 Member 求解。
+-- | 带行解释内部用的 typed 失败：标签已是行首的固定条目，直接 send。
 fsFailAt : {a : Type} -> FsError -> Eff [FsErrorOp] a
 fsFailAt e = sendCore (EffLabel FsErrorOp) "fs-error" (FsFail e)
 
@@ -343,7 +343,7 @@ handleFsHostHost comp = handleCoreAt (EffLabel FsOp) "fs" (\a => pure a) fsOpHIO
 -- | 默认实例的真实 fs handler：把行头 `FsOp` 的 send 翻译成宿主 intrinsic，并把失败收口行
 -- `FsErrorOp` 接到行尾。entry 预装与 `Eff []` 的 worker / 子计算显式安装共用；后者用
 -- `runFsError` 把失败行收口成 `Result`。
-export runFsHost : {r : Row} -> {a : Type} -> Eff (EffLabel FsOp :: r) a -> Eff (rowAppend r [FsErrorOp]) a
+export runFsHost : {r : Row} -> {a : Type} -> Eff (EffLabel FsOp :: r) a -> Eff (rowExtend r [FsErrorOp]) a
 runFsHost comp = joinEff (handleFsHostHost comp)
 
 -- | 内部：`runFsError` 的成功侧 `ret`——值包装成 `Ok`。

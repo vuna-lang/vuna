@@ -76,7 +76,7 @@ compilerUsage prog = "usage:\n${compilerUsageLines prog}"
 
 -- 效果辅助：`Base.Walk.mapEff`（工具链共用一份）。
 -- | CLI 辅助：runCompilerCli（参数/退出码约定见 tooling.md）。
-export runCompilerCli : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r, HasEff TtyOp r => List String -> Eff r Int
+export runCompilerCli : {r : Row} -> List String -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: EffLabel TtyOp :: r) Int
 runCompilerCli args = runCompilerCliFor "vuna" args
 
 -- CLI 选项集中状态：入口构造一次，命令链显式传递（没有 ambient 存储）。
@@ -226,7 +226,7 @@ diagExitFor d =
       _ => 0
 
 -- 按当前格式输出收集到的 sarif/json 诊断；返回原退出码。
-flushSarif : HasEff FsOp r, HasEff ConsoleOp r, HasEff EnvOp r => Int -> CliOpts -> Eff r Int
+flushSarif : {r : Row} -> Int -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: r) Int
 flushSarif code o =
   let
     shown = takeErrorDiags o.optMaxErrors o.optSarifItems
@@ -462,7 +462,7 @@ moduleOfRel rel =
       if endsWith ".vuna" rel1 then substring 0 (natFromInt (strLength rel1 - 5)) rel1 else rel1
   in join "." (splitSlash rel2)
 
-findPkgRootGo : HasEff FsOp r => Int -> String -> Eff r (String, String)
+findPkgRootGo : {r : Row} -> Int -> String -> Eff (EffLabel FsOp :: r) (String, String)
 findPkgRootGo fuel dir =
   if fuel <= 0 then
     pure ("", "")
@@ -488,7 +488,7 @@ findPkgRootGo fuel dir =
       else
         findPkgRootGo (fuel - 1) (dirOf dir)
 
-sourceRefEff : HasEff FsOp r, HasEff EnvOp r => String -> Eff r SourceRef
+sourceRefEff : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) SourceRef
 sourceRefEff file =
   do
     abs <- absolutePath file
@@ -507,7 +507,7 @@ sourceRefEff file =
       rel = if pkgDir == "" then file else stripPathPrefix pkgDir abs
     in pure (SourceRef file digest pkgName (moduleOfRel rel) rel)
 
-sourcePairsEff : HasEff FsOp r, HasEff EnvOp r => List String -> Eff r (List SourceRef)
+sourcePairsEff : {r : Row} -> List String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (List SourceRef)
 sourcePairsEff [] = pure []
 sourcePairsEff (f :: rest) =
   do
@@ -576,7 +576,7 @@ stripDiagFormatGo (arg :: rest) acc found =
     stripDiagFormatGo rest (arg :: acc) found
 
 -- | 编译器 CLI 入口：剥离诊断参数后分发。
-export runCompilerCliFor : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r, HasEff TtyOp r => String -> List String -> Eff r Int
+export runCompilerCliFor : {r : Row} -> String -> List String -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: EffLabel TtyOp :: r) Int
 runCompilerCliFor prog args =
   do
     tty <- ttyIsTty
@@ -644,7 +644,7 @@ stripMaxErrorsGo (arg :: rest) acc n =
     stripMaxErrorsGo rest (arg :: acc) n
 
 -- | 编译器 CLI 子命令分发。
-runCompilerCliFor1 : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r, HasEff TtyOp r => String -> List String -> CliOpts -> Eff r (Int, CliOpts)
+runCompilerCliFor1 : {r : Row} -> String -> List String -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: EffLabel TtyOp :: r) (Int, CliOpts)
 runCompilerCliFor1 prog args o =
   case args of
     [] => withOpts o (usageErr prog)
@@ -667,7 +667,7 @@ runCompilerCliFor1 prog args o =
           else
             withOpts o (unknownCommand prog arg)
 
-printVersion : HasEff ConsoleOp r, HasEff FsOp r, HasEff EnvOp r => Int -> Eff r Int
+printVersion : {r : Row} -> Int -> Eff (EffLabel ConsoleOp :: EffLabel FsOp :: EffLabel EnvOp :: r) Int
 printVersion _ =
   do
     version <- buildVersionEff
@@ -680,34 +680,34 @@ anyHelp [] = False
 anyHelp (arg :: rest) = if arg == "-h" || arg == "--help" then True else anyHelp rest
 
 -- | CLI 辅助：helpFor（参数/退出码约定见 tooling.md）。
-helpFor : HasEff ConsoleOp r => String -> Eff r Int
+helpFor : {r : Row} -> String -> Eff (EffLabel ConsoleOp :: r) Int
 helpFor prog =
   do
     _ <- consolePrint (compilerUsage prog)
     pure 0
 
 -- | CLI 辅助：usageErr（参数/退出码约定见 tooling.md）。
-usageErr : HasEff ConsoleOp r => String -> Eff r Int
+usageErr : {r : Row} -> String -> Eff (EffLabel ConsoleOp :: r) Int
 usageErr prog =
   do
     _ <- consolePrint (compilerUsage prog)
     pure 2
 
 -- | CLI 辅助：unknownCommand（参数/退出码约定见 tooling.md）。
-unknownCommand : HasEff ConsoleOp r => String -> String -> Eff r Int
+unknownCommand : {r : Row} -> String -> String -> Eff (EffLabel ConsoleOp :: r) Int
 unknownCommand prog arg =
   do
     _ <- consolePrint "error: unknown command ${arg}\nrun ${prog} help for the command list\n"
     pure 2
 
-removedCommand : HasEff ConsoleOp r => String -> String -> String -> Eff r Int
+removedCommand : {r : Row} -> String -> String -> String -> Eff (EffLabel ConsoleOp :: r) Int
 removedCommand _prog cmd hint =
   do
     _ <- consolePrint "error: ${cmd} has been removed; ${hint}\n"
     pure 2
 
 -- | CLI 辅助：removedFlag（参数/退出码约定见 tooling.md）。
-removedFlag : HasEff ConsoleOp r => String -> String -> Eff r Int
+removedFlag : {r : Row} -> String -> String -> Eff (EffLabel ConsoleOp :: r) Int
 removedFlag prog flag =
   case removedFlagHint flag of
     Nothing => usageErr prog
@@ -719,7 +719,7 @@ removedFlag prog flag =
 -- 文本输出：直接打印。诊断片段由 emitDiag 用结构化 label 渲染（见 Diagnostic.Render），
 -- 不再从消息文本里反解析 `file:line:col`。用法/工具错误（无 span）原样输出。
 -- | CLI 辅助：printErrText（参数/退出码约定见 tooling.md）。
-printErrText : HasEff ConsoleOp r => String -> Eff r Int
+printErrText : {r : Row} -> String -> Eff (EffLabel ConsoleOp :: r) Int
 printErrText e =
   do
     _ <- consolePrint e
@@ -735,7 +735,7 @@ severityLabelOf d =
     SevHelp => "help"
 
 -- 单条诊断按当前格式输出并返回退出码；json/sarif 时把诊断收集进 opts（显式写回）。
-emitDiag : HasEff FsOp r, HasEff ConsoleOp r => CliOpts -> String -> Diagnostic -> Eff r (Int, CliOpts)
+emitDiag : {r : Row} -> CliOpts -> String -> Diagnostic -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: r) (Int, CliOpts)
 emitDiag o extra d =
   if o.optDiagFormat == "json" then
     pure (diagExitFor d, collectSarifIn o d)
@@ -763,17 +763,17 @@ collectSarifIn : CliOpts -> Diagnostic -> CliOpts
 collectSarifIn o d = { o | optSarifItems = append o.optSarifItems [d] }
 
 -- 输入按「新→旧」给出；输出按源序（最旧在前）：显式 reverse 后顺序发射。
-emitDiagRevSeq : HasEff FsOp r, HasEff ConsoleOp r => CliOpts -> String -> List Diagnostic -> Eff r CliOpts
+emitDiagRevSeq : {r : Row} -> CliOpts -> String -> List Diagnostic -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: r) CliOpts
 emitDiagRevSeq o extra ds = emitDiagSeq o extra (reverse ds)
 
-emitDiagSeq : HasEff FsOp r, HasEff ConsoleOp r => CliOpts -> String -> List Diagnostic -> Eff r CliOpts
+emitDiagSeq : {r : Row} -> CliOpts -> String -> List Diagnostic -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: r) CliOpts
 emitDiagSeq o extra [] = pure o
 emitDiagSeq o extra (d :: rest) =
   do
     r <- emitDiag o extra d
     emitDiagSeq (secondOf r) extra rest
 
-printDiagWithPrefix : HasEff FsOp r, HasEff ConsoleOp r => CliOpts -> String -> Diagnostic -> Eff r (Int, CliOpts)
+printDiagWithPrefix : {r : Row} -> CliOpts -> String -> Diagnostic -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: r) (Int, CliOpts)
 printDiagWithPrefix o extra d =
   case d.diagChildren of
     [] => emitDiag o extra d
@@ -785,15 +785,15 @@ printDiagWithPrefix o extra d =
         pure (diagExitFor d, o1)
 
 -- | 输出错误诊断并返回退出码。
-printDiag : HasEff FsOp r, HasEff ConsoleOp r => CliOpts -> Diagnostic -> Eff r (Int, CliOpts)
+printDiag : {r : Row} -> CliOpts -> Diagnostic -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: r) (Int, CliOpts)
 printDiag o d = printDiagWithPrefix o "" d
 
 -- | 诊断输出辅助：printErr。
-printErr : HasEff ConsoleOp r => String -> Eff r Int
+printErr : {r : Row} -> String -> Eff (EffLabel ConsoleOp :: r) Int
 printErr e = printErrText "error: ${e}\n"
 
 -- | 诊断/告警实现：printDiagList（详见 diagnostics.md）。
-printDiagList : HasEff FsOp r, HasEff ConsoleOp r => CliOpts -> String -> List Diagnostic -> Eff r (Int, CliOpts)
+printDiagList : {r : Row} -> CliOpts -> String -> List Diagnostic -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: r) (Int, CliOpts)
 printDiagList o extra ds =
   let
     shown = takeErrorDiags (maxErrorsOf o) (visibleDiags o ds)
@@ -808,11 +808,11 @@ defaultDir Nothing = "."
 -- 路径既不是文件也不是目录时的统一错误（先 fsFileExists 再 fsIsDirectory：
 -- 内建 fsIsDirectory 对不存在的路径会抛异常）。
 -- | CLI 辅助：dtPathErr（参数/退出码约定见 tooling.md）。
-dtPathErr : HasEff ConsoleOp r => String -> Eff r Int
+dtPathErr : {r : Row} -> String -> Eff (EffLabel ConsoleOp :: r) Int
 dtPathErr path = printErr "no such file or package directory: ${path}"
 
 -- 可执行包解析：必须是目录、能读 vuna.toml、且有 app/Main.vuna。
-executablePackage : HasEff FsOp r, HasEff EnvOp r => String -> String -> Eff r (Check Package)
+executablePackage : {r : Row} -> String -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check Package)
 executablePackage label dir =
   do
     exists <- fsFileExists dir
@@ -823,7 +823,7 @@ executablePackage label dir =
     else
       pure (err "no such file or package directory: ${dir}")
 
-executablePackageAt : HasEff FsOp r, HasEff EnvOp r => String -> String -> Eff r (Check Package)
+executablePackageAt : {r : Row} -> String -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check Package)
 executablePackageAt label dir =
   do
     pkgR <- loadPackage dir
@@ -839,10 +839,10 @@ executablePackageAt label dir =
 -- 或包目录入口（可执行包），逐模块写出到 OUTDIR；成功静默。
 -- ---------------------------------------------------------------
 -- | CLI 辅助：compileArgs（参数/退出码约定见 tooling.md）。
-compileArgs : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> List String -> CliOpts -> Eff r (Int, CliOpts)
+compileArgs : {r : Row} -> String -> List String -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 compileArgs prog args o = compileParse prog True Nothing Nothing args o
 
-compileParse : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> Bool -> Maybe String -> Maybe String -> List String -> CliOpts -> Eff r (Int, CliOpts)
+compileParse : {r : Row} -> String -> Bool -> Maybe String -> Maybe String -> List String -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 compileParse prog printResult entry outDir args o =
   case args of
     [] => compileFinish prog printResult entry outDir o
@@ -876,14 +876,14 @@ compileParse prog printResult entry outDir args o =
 isKnownTarget : String -> Bool
 isKnownTarget t = t == "wasm" || t == "native"
 
-compileFinish : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> Bool -> Maybe String -> Maybe String -> CliOpts -> Eff r (Int, CliOpts)
+compileFinish : {r : Row} -> String -> Bool -> Maybe String -> Maybe String -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 compileFinish prog printResult Nothing outDir o = withOpts o (usageErr prog)
 compileFinish prog printResult (Just e) outDir o =
   case outDir of
     Nothing => withOpts o (usageErr prog)
     Just out => compileRun printResult e out o
 
-compileRun : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => Bool -> String -> String -> CliOpts -> Eff r (Int, CliOpts)
+compileRun : {r : Row} -> Bool -> String -> String -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 compileRun printResult entry outDir o =
   do
     exists <- fsFileExists entry
@@ -895,7 +895,7 @@ compileRun printResult entry outDir o =
       withOpts o (dtPathErr entry)
 
 -- | 按 `--target` 选择后端；native 分支另写 `build.sh`，wasm 分支产 `main.wat`。
-compileToTarget : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => PassTable.OptLevel -> PackageContext -> String -> Bool -> String -> String -> Bool -> Eff r (Check (List String, List Diagnostic))
+compileToTarget : {r : Row} -> PassTable.OptLevel -> PackageContext -> String -> Bool -> String -> String -> Bool -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List String, List Diagnostic))
 compileToTarget level ctx entry printResult outDir target forceObs =
   do
     r <- compileBackendWithObs level ctx target entry printResult outDir forceObs
@@ -909,7 +909,7 @@ compileToTarget level ctx entry printResult outDir target forceObs =
         else
           pure (OkC p)
 
-compileFileEntry : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => Bool -> String -> String -> CliOpts -> Eff r (Int, CliOpts)
+compileFileEntry : {r : Row} -> Bool -> String -> String -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 compileFileEntry printResult entry outDir o =
   do
     ctxR <- contextForFile entry
@@ -925,7 +925,7 @@ compileFileEntry printResult entry outDir o =
             ErrC e => printDiag o1 e
             OkC p => finishWarningsDir (secondOf p) o1 outDir 0
 
-compilePkgDir : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => Bool -> String -> String -> CliOpts -> Eff r (Int, CliOpts)
+compilePkgDir : {r : Row} -> Bool -> String -> String -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 compilePkgDir printResult dir outDir o =
   do
     pkgR <- executablePackage "compile" dir
@@ -945,7 +945,7 @@ compilePkgDir printResult dir outDir o =
                   ErrC e => printDiag o1 e
                   OkC p => finishWarningsDir (secondOf p) o1 outDir 0
 
-auditElabArgs : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => List String -> CliOpts -> Eff r (Int, CliOpts)
+auditElabArgs : {r : Row} -> List String -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 auditElabArgs [] o = withOpts o (usageErr "audit-elab")
 auditElabArgs (dir :: _) o =
   do
@@ -972,7 +972,7 @@ auditElabArgs (dir :: _) o =
 -- check：文件入口（包上下文）或包目录（可执行包 check 入口；库包 check [export].modules）
 -- ---------------------------------------------------------------
 -- | `audit-ir <包>`：模块级 lowering 与整程序 unit 的对拍（诊断）。
-auditIrArgs : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => List String -> CliOpts -> Eff r (Int, CliOpts)
+auditIrArgs : {r : Row} -> List String -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 auditIrArgs [] o = withOpts o (usageErr "audit-ir")
 auditIrArgs (dir :: _) o =
   do
@@ -996,7 +996,7 @@ auditIrArgs (dir :: _) o =
                       pure (if bad == 0 then 0 else 1, o)
 
 -- | CLI 辅助：checkArgs（参数/退出码约定见 tooling.md）。
-checkArgs : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> List String -> CliOpts -> Eff r (Int, CliOpts)
+checkArgs : {r : Row} -> String -> List String -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 checkArgs prog [] o = withOpts o (usageErr prog)
 checkArgs prog ("--release" :: rest) o = checkArgs prog rest (markRelease o)
 checkArgs prog ("--explain" :: rest) o = checkArgs prog rest (markExplain o)
@@ -1014,7 +1014,7 @@ checkArgs prog (arg :: rest) o =
       _ => withOpts o (usageErr prog)
 
 -- | CLI 辅助：checkEmit（参数/退出码约定见 tooling.md）。
-checkEmit : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> CliOpts -> Eff r (Int, CliOpts)
+checkEmit : {r : Row} -> String -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 checkEmit path o =
   do
     exists <- fsFileExists path
@@ -1025,7 +1025,7 @@ checkEmit path o =
     else
       withOpts o (dtPathErr path)
 
-checkPkgDir : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> CliOpts -> Eff r (Int, CliOpts)
+checkPkgDir : {r : Row} -> String -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 checkPkgDir dir o =
   do
     pkgsR <- workspacePackages dir
@@ -1075,7 +1075,7 @@ checkSpawnArgs o dir =
 isMachineFormat : String -> Bool
 isMachineFormat f = f == "json" || f == "sarif"
 
-checkPackages : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => List Package -> Int -> CliOpts -> Eff r (Int, CliOpts)
+checkPackages : {r : Row} -> List Package -> Int -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 checkPackages [] code o = pure (code, o)
 checkPackages [pkg] code o = checkPackageSeq pkg code o
 -- 成员在父进程内逐个检查，诊断进同一个 optSarifItems，stdout 只在最后的
@@ -1095,7 +1095,7 @@ checkPackages pkgs code o =
 -- 为什么分层而不是一次全起：成员的 check 只有在「全部依赖包接口已落盘」时才走摘要路径
 -- （`summaryCheckExeParts` 的 `depIfacesOf`）；缺一个兄弟包接口就退回整闭包全量
 -- （`cache-path=full`），同一份编译器源码被精化多次。分层后同层仍并行，跨层等接口。
-checkPackagesSpawn : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => List Package -> Int -> CliOpts -> Eff r (Int, CliOpts)
+checkPackagesSpawn : {r : Row} -> List Package -> Int -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 checkPackagesSpawn [] code o = pure (code, o)
 checkPackagesSpawn pkgs code o =
   do
@@ -1108,20 +1108,20 @@ checkPackagesSpawn pkgs code o =
       checkMemberLayers members (firstOf r1) (secondOf r1)
 
 -- 成员依赖图成环 / 没有可运行层：显式失败，不再一次全起。
-memberCycleError : HasEff ConsoleOp r => CliOpts -> Eff r (Int, CliOpts)
+memberCycleError : {r : Row} -> CliOpts -> Eff (EffLabel ConsoleOp :: r) (Int, CliOpts)
 memberCycleError o =
   do
     _ <- consoleEprint "error: workspace member dependency cycle: no runnable level\n"
     pure (2, o)
 
 -- 成员依赖图按层调度：层内并行，跨层等接口。图成环 / 没有可运行层 ⇒ 显式错误。
-checkMemberLayers : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => List Package -> Int -> CliOpts -> Eff r (Int, CliOpts)
+checkMemberLayers : {r : Row} -> List Package -> Int -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 checkMemberLayers members code o =
   case topoLayers packageNameOf packageDepsOf members of
     ErrC _ => memberCycleError o
     OkC layers => runMemberLayers layers code o
 
-runMemberLayers : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => List (List Package) -> Int -> CliOpts -> Eff r (Int, CliOpts)
+runMemberLayers : {r : Row} -> List (List Package) -> Int -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 runMemberLayers [] code o = pure (code, o)
 runMemberLayers (layer :: rest) code o =
   do
@@ -1135,7 +1135,7 @@ packageDepsOf : Package -> List String
 packageDepsOf p = map packageName p.packageDependencies
 
 -- 依赖的成员包是否都已检查完；不在成员列表里的依赖（外部路径）视为已满足。
-checkMembersParallel : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => List Package -> Int -> CliOpts -> Eff r (Int, CliOpts)
+checkMembersParallel : {r : Row} -> List Package -> Int -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 checkMembersParallel [] code o = pure (code, o)
 checkMembersParallel members code o =
   do
@@ -1150,7 +1150,7 @@ checkMembersParallel members code o =
     pure (countFailures code codes, o)
 
 -- 机器格式的工作区检查：父进程内顺序检查每个包，共享同一份 CliOpts/SARIF 收集器。
-checkPkgsInProcess : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => List Package -> Int -> CliOpts -> Eff r (Int, CliOpts)
+checkPkgsInProcess : {r : Row} -> List Package -> Int -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 checkPkgsInProcess [] code o = pure (code, o)
 checkPkgsInProcess (pkg :: rest) code o =
   do
@@ -1162,7 +1162,7 @@ checkPkgsInProcess (pkg :: rest) code o =
 isWorkspaceRoot : Package -> Bool
 isWorkspaceRoot pkg = pkg.packageManifest.manifestIsWorkspace
 
-checkRootsSeq : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => List Package -> Int -> CliOpts -> Eff r (Int, CliOpts)
+checkRootsSeq : {r : Row} -> List Package -> Int -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 checkRootsSeq [] code o = pure (code, o)
 checkRootsSeq (pkg :: rest) code o =
   do
@@ -1171,7 +1171,7 @@ checkRootsSeq (pkg :: rest) code o =
       code1 = firstOf r
     in if o.optFailFast && code1 /= 0 then pure (code1, secondOf r) else checkRootsSeq rest code1 (secondOf r)
 
-checkPackageSeq : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => Package -> Int -> CliOpts -> Eff r (Int, CliOpts)
+checkPackageSeq : {r : Row} -> Package -> Int -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 checkPackageSeq pkg code o =
   let
     o1 = applyDiagConfig (Just pkg) o
@@ -1183,14 +1183,14 @@ checkPackageSeq pkg code o =
     r <- checkPackageCode pkg wantWarnings o1
     pure (if firstOf r > code then firstOf r else code, secondOf r)
 
-printExplainLines : HasEff ConsoleOp r => List String -> Eff r Int
+printExplainLines : {r : Row} -> List String -> Eff (EffLabel ConsoleOp :: r) Int
 printExplainLines [] = pure 0
 printExplainLines (l :: rest) =
   do
     _ <- consolePrint "${l}\n"
     printExplainLines rest
 
-printExplainEff : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => Package -> Eff r Int
+printExplainEff : {r : Row} -> Package -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Int
 printExplainEff pkg =
   do
     lines <- explainPackageEff pkg
@@ -1371,7 +1371,7 @@ record PreparedFix where
 preparedPath : PreparedFix -> String
 preparedPath p = p.pfPath
 
-prepareFileFix : HasEff FsOp r => String -> List DiagEdit -> Eff r (Check (List PreparedFix))
+prepareFileFix : {r : Row} -> String -> List DiagEdit -> Eff (EffLabel FsOp :: r) (Check (List PreparedFix))
 prepareFileFix path edits =
   if path == "" then
     pure (OkC [])
@@ -1385,7 +1385,7 @@ prepareFileFix path edits =
             ErrC e => pure (ErrC e)
             OkC _ => pure (OkC [PreparedFix path newText count])
 
-prepareGroups : HasEff FsOp r => List (String, List DiagEdit) -> List PreparedFix -> Eff r (Check (List PreparedFix))
+prepareGroups : {r : Row} -> List (String, List DiagEdit) -> List PreparedFix -> Eff (EffLabel FsOp :: r) (Check (List PreparedFix))
 prepareGroups [] acc = pure (OkC acc)
 prepareGroups ((path, edits) :: rest) acc =
   do
@@ -1394,7 +1394,7 @@ prepareGroups ((path, edits) :: rest) acc =
       ErrC e => pure (ErrC e)
       OkC ps => prepareGroups rest (append acc ps)
 
-writePrepared : HasEff FsOp r => List PreparedFix -> Int -> Eff r (Check Int)
+writePrepared : {r : Row} -> List PreparedFix -> Int -> Eff (EffLabel FsOp :: r) (Check Int)
 writePrepared [] total = pure (OkC total)
 writePrepared (p :: rest) total =
   do
@@ -1403,7 +1403,7 @@ writePrepared (p :: rest) total =
 
 -- | 应用本批 warning 的可修复编辑；返回（编辑条数, 写入的文件）。
 -- 先读完并逐文件复验语法，再统一写盘：任一文件解析失败就整批不写。
-applyFixableWarnings : HasEff FsOp r => List Diagnostic -> Eff r (Check (Int, List String))
+applyFixableWarnings : {r : Row} -> List Diagnostic -> Eff (EffLabel FsOp :: r) (Check (Int, List String))
 applyFixableWarnings ws =
   case collectFixableEdits ws of
     [] => pure (OkC (0, []))
@@ -1422,7 +1422,7 @@ applyFixableWarnings ws =
                 )
 
 -- | 应用 `[check.rules]` 与源码 `vuna-check:` 抑制；配置/指令错误返回工具错误。
-export applyCheckPolicy : HasEff FsOp r => CliOpts -> List Diagnostic -> Eff r (Check (List Diagnostic))
+export applyCheckPolicy : {r : Row} -> CliOpts -> List Diagnostic -> Eff (EffLabel FsOp :: r) (Check (List Diagnostic))
 applyCheckPolicy o ds =
   case parseCheckRules "vuna.toml" o.optCheckRules of
     ErrC e => pure (ErrC e)
@@ -1436,7 +1436,7 @@ applyCheckPolicy o ds =
           )
 
 -- | 读取涉及 warning 的文件并解析抑制指令；读不到源码时按空抑制表处理。
-loadSuppressions : HasEff FsOp r => List String -> List (String, CheckSuppression) -> Eff r (Check (List (String, CheckSuppression)))
+loadSuppressions : {r : Row} -> List String -> List (String, CheckSuppression) -> Eff (EffLabel FsOp :: r) (Check (List (String, CheckSuppression)))
 loadSuppressions [] acc = pure $ OkC $ reverse acc
 loadSuppressions (path :: rest) acc =
   do
@@ -1494,7 +1494,7 @@ anyErrorDiag [] = False
 anyErrorDiag (d :: rest) = isErrorDiag d || anyErrorDiag rest
 
 -- | 一次 check 后的 warning 收尾：`--fix` 时仍显示剩余 warning。
-finishPackageWarnings : HasEff FsOp r, HasEff ConsoleOp r => Package -> List Diagnostic -> CliOpts -> Eff r (Int, CliOpts)
+finishPackageWarnings : {r : Row} -> Package -> List Diagnostic -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: r) (Int, CliOpts)
 finishPackageWarnings pkg ws o =
   let
     shown = if o.optShowWarnings || o.optDenyWarnings || o.optFix then ws else filter isErrorDiag ws
@@ -1508,7 +1508,7 @@ finishPackageWarnings pkg ws o =
 checkFixPasses : Int
 checkFixPasses = 8
 
-checkPackageWithFixes : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r, Member MutOp r => MutRef UnitMemo -> Package -> Bool -> CheckScopes -> CliOpts -> Int -> Eff r (Int, CliOpts)
+checkPackageWithFixes : {r : Row} -> MutRef UnitMemo -> Package -> Bool -> CheckScopes -> CliOpts -> Int -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: MutOp :: r) (Int, CliOpts)
 checkPackageWithFixes memo pkg wantWarnings scopes o passes =
   do
     r <- checkPackageInMemo memo o.optRelease (wantWarnings || o.optFix) scopes pkg
@@ -1539,7 +1539,7 @@ checkPackageWithFixes memo pkg wantWarnings scopes o passes =
 -- ---------------------------------------------------------------
 -- `vuna test` 的模块 case 必须位于模块名路径（每段大写开头）下；`cases/` 等小写目录
 -- 只承载 `case.toml` 与之下的夹具，不直接检查。模块 case 用测试上下文检查。
-checkDirExists : HasEff FsOp r => String -> Eff r Bool
+checkDirExists : {r : Row} -> String -> Eff (EffLabel FsOp :: r) Bool
 checkDirExists path =
   do
     exists <- fsFileExists path
@@ -1548,7 +1548,7 @@ checkDirExists path =
 isVunaName : String -> Bool
 isVunaName name = endsWith ".vuna" name
 
-collectCheckTestSources : HasEff FsOp r => Package -> Eff r (List String)
+collectCheckTestSources : {r : Row} -> Package -> Eff (EffLabel FsOp :: r) (List String)
 collectCheckTestSources pkg =
   let
     testDir = "${packageDir pkg}/tests"
@@ -1565,7 +1565,7 @@ testWalkExhausted : String -> a
 testWalkExhausted what = prim_fail "vuna: internal: ${what} fuel exhausted"
 
 -- | 内部：一个目录；有 `case.toml` 的子树归该 case，不再检查。
-collectTestDir : HasEff FsOp r => String -> Int -> Eff r (List String)
+collectTestDir : {r : Row} -> String -> Int -> Eff (EffLabel FsOp :: r) (List String)
 collectTestDir dir fuel =
   if fuel <= 0 then
     testWalkExhausted "check --tests"
@@ -1580,7 +1580,7 @@ collectTestDir dir fuel =
           collectTestNames dir (fuel - 1) names
 
 -- | 内部：逐条目收集模块 case；小写目录不进入（模块名路径不成立）。
-collectTestNames : HasEff FsOp r => String -> Int -> List String -> Eff r (List String)
+collectTestNames : {r : Row} -> String -> Int -> List String -> Eff (EffLabel FsOp :: r) (List String)
 collectTestNames _ _ [] = pure []
 collectTestNames dir fuel (name :: rest) =
   if fuel <= 0 then
@@ -1619,7 +1619,7 @@ startsUpper name =
     c = substring (natFromInt 0) (natFromInt 1) name
   in c /= "" && c >= "A" && c <= "Z"
 
-checkTestSources : HasEff FsOp r, HasEff ConsoleOp r, HasEff EnvOp r, HasEff ProcessOp r => PackageContext -> List String -> Int -> CliOpts -> Eff r (Int, CliOpts)
+checkTestSources : {r : Row} -> PackageContext -> List String -> Int -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 checkTestSources _ [] code o = pure (code, o)
 checkTestSources ctx (path :: rest) code o =
   do
@@ -1627,7 +1627,7 @@ checkTestSources ctx (path :: rest) code o =
     let next = if firstOf one > code then firstOf one else code
     checkTestSources ctx rest next (secondOf one)
 
-checkPackageTests : HasEff FsOp r, HasEff ConsoleOp r, HasEff EnvOp r, HasEff ProcessOp r => Package -> CliOpts -> Eff r (Int, CliOpts)
+checkPackageTests : {r : Row} -> Package -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 checkPackageTests pkg o =
   do
     ctxR <- packageTestContext pkg
@@ -1641,13 +1641,13 @@ checkPackageTests pkg o =
 
 -- | 未显式给 scope flag 时的默认面：有库面的包用 `--lib`；纯入口包（没有 `[export]`、
 -- 也没有 `lib/`）回退 `--app`，避免默认 check 对可执行包变成空操作。
-packageHasLibSurface : HasEff FsOp r => Package -> Eff r Bool
+packageHasLibSurface : {r : Row} -> Package -> Eff (EffLabel FsOp :: r) Bool
 packageHasLibSurface pkg =
   case packageExports pkg of
     Just _ => pure True
     Nothing => checkDirExists "${packageDir pkg}/lib"
 
-effectiveCheckScopes : HasEff FsOp r => Package -> CliOpts -> Eff r CheckScopes
+effectiveCheckScopes : {r : Row} -> Package -> CliOpts -> Eff (EffLabel FsOp :: r) CheckScopes
 effectiveCheckScopes pkg o =
   case o.optCheckScopes of
     Just s => pure s
@@ -1656,14 +1656,14 @@ effectiveCheckScopes pkg o =
         hasLib <- packageHasLibSurface pkg
         pure (if hasLib then checkScopesLib else checkScopesApp)
 
-checkPackageCode : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => Package -> Bool -> CliOpts -> Eff r (Int, CliOpts)
+checkPackageCode : {r : Row} -> Package -> Bool -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 checkPackageCode pkg wantWarnings o =
   do
     memo0 <- unitMemoFromEnvEff
     MutRef.withMutRef memo0 (\memo => checkPackageCodeInMemo memo pkg wantWarnings o)
 
 -- | 一次 `checkPackageCode` 是一个 memo 会话：`--fix` 各轮、依赖递归与 tests 共用同一张表。
-checkPackageCodeInMemo : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r, Member MutOp r => MutRef UnitMemo -> Package -> Bool -> CliOpts -> Eff r (Int, CliOpts)
+checkPackageCodeInMemo : {r : Row} -> MutRef UnitMemo -> Package -> Bool -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: MutOp :: r) (Int, CliOpts)
 checkPackageCodeInMemo memo pkg wantWarnings o =
   do
     scopes <- effectiveCheckScopes pkg o
@@ -1703,7 +1703,7 @@ countFailures : Int -> List Int -> Int
 countFailures acc [] = acc
 countFailures acc (c :: rest) = if c == 0 then countFailures acc rest else countFailures 1 rest
 
-checkFileEntry : HasEff FsOp r, HasEff ConsoleOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> CliOpts -> Eff r (Int, CliOpts)
+checkFileEntry : {r : Row} -> String -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 checkFileEntry path o =
   do
     ctxR <- contextForFile path
@@ -1719,14 +1719,14 @@ checkFileEntry path o =
 
 -- 带 `module` 头、且**不是**当前包入口的文件按库模块检查。包入口保持入口语义
 -- （它的 module 头仍报 `LD_ModuleHeaderInEntryFile`，与包级 check 一致）；无头文件走入口。
-isModuleFileEntry : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => PackageContext -> String -> Eff r Bool
+isModuleFileEntry : {r : Row} -> PackageContext -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Bool
 -- 包入口按路径约定判定（`<pkg>/app/Main.vuna`）：即使写了 `module Main where` 也走
 -- 入口语义；其它带头的文件按库模块检查。
 isModuleFileEntry _ctx path =
   if isEntryModulePath path then pure False else dtFileHasModuleHeader path
 
 -- | 单文件 check 的 warning 收尾：`--fix` 时仍显示剩余 warning。
-finishFileWarnings : HasEff FsOp r, HasEff ConsoleOp r => String -> List Diagnostic -> CliOpts -> Eff r (Int, CliOpts)
+finishFileWarnings : {r : Row} -> String -> List Diagnostic -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: r) (Int, CliOpts)
 finishFileWarnings _path ws o =
   let
     shown = if o.optShowWarnings || o.optDenyWarnings || o.optFix then ws else filter isErrorDiag ws
@@ -1736,7 +1736,7 @@ finishFileWarnings _path ws o =
     pure (failed, secondOf r)
 
 -- | 单文件 warning 收尾：先应用 `[check.rules]` 与 `vuna-check:`，再按文件过滤。
-finishFileWarningsP : HasEff FsOp r, HasEff ConsoleOp r => String -> List Diagnostic -> CliOpts -> Eff r (Int, CliOpts)
+finishFileWarningsP : {r : Row} -> String -> List Diagnostic -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: r) (Int, CliOpts)
 finishFileWarningsP path ws o =
   do
     pol <- applyCheckPolicy o ws
@@ -1749,7 +1749,7 @@ finishFileWarningsP path ws o =
 
 -- 单文件库模块检查：错误直接上报（`--continue-on-error` 的恢复只支持入口文件）；
 -- 成功时只打印/统计本文件的告警（依赖模块不刷屏）。
-checkModuleFileEntry : HasEff FsOp r, HasEff ConsoleOp r, HasEff EnvOp r, HasEff ProcessOp r => PackageContext -> String -> CliOpts -> Eff r (Int, CliOpts)
+checkModuleFileEntry : {r : Row} -> PackageContext -> String -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 checkModuleFileEntry ctx path o =
   if o.optFix then
     checkModuleFileFixes ctx path o checkFixPasses
@@ -1760,7 +1760,7 @@ checkModuleFileEntry ctx path o =
         ErrC e => printDiag o e
         OkC ws0 => finishFileWarningsP path ws0 o
 
-checkModuleFileFixes : HasEff FsOp r, HasEff ConsoleOp r, HasEff EnvOp r, HasEff ProcessOp r => PackageContext -> String -> CliOpts -> Int -> Eff r (Int, CliOpts)
+checkModuleFileFixes : {r : Row} -> PackageContext -> String -> CliOpts -> Int -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 checkModuleFileFixes ctx path o passes =
   do
     checked <- dtCheckModuleFile ctx path
@@ -1787,7 +1787,7 @@ checkModuleFileFixes ctx path o passes =
                     OkC (count, _) => if count == 0 then finishFileWarnings path ws o else checkModuleFileFixes ctx path o (passes - 1)
 
 -- 入口文件检查（无 module 头；唯一支持 `--continue-on-error` 恢复的路径）。
-checkEntryFile : HasEff FsOp r, HasEff ConsoleOp r, HasEff EnvOp r, HasEff ProcessOp r => PackageContext -> String -> CliOpts -> Eff r (Int, CliOpts)
+checkEntryFile : {r : Row} -> PackageContext -> String -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 checkEntryFile ctx path o =
   if o.optFix then
     checkEntryFileFixes ctx path o checkFixPasses
@@ -1798,7 +1798,7 @@ checkEntryFile ctx path o =
         ErrC e => handleEntryCheckError ctx path o e
         OkC ws0 => finishFileWarningsP path ws0 o
 
-checkEntryFileFixes : HasEff FsOp r, HasEff ConsoleOp r, HasEff EnvOp r, HasEff ProcessOp r => PackageContext -> String -> CliOpts -> Int -> Eff r (Int, CliOpts)
+checkEntryFileFixes : {r : Row} -> PackageContext -> String -> CliOpts -> Int -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 checkEntryFileFixes ctx path o passes =
   do
     checked <- dtCheck ctx path
@@ -1824,7 +1824,7 @@ checkEntryFileFixes ctx path o passes =
                     ErrC e => printDiag o e
                     OkC (count, _) => if count == 0 then finishFileWarnings path ws o else checkEntryFileFixes ctx path o (passes - 1)
 
-handleEntryCheckError : HasEff FsOp r, HasEff ConsoleOp r, HasEff EnvOp r, HasEff ProcessOp r => PackageContext -> String -> CliOpts -> Diagnostic -> Eff r (Int, CliOpts)
+handleEntryCheckError : {r : Row} -> PackageContext -> String -> CliOpts -> Diagnostic -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 handleEntryCheckError ctx path o e =
   if o.optContinueOnError then
     do
@@ -1848,10 +1848,10 @@ handleEntryCheckError ctx path o e =
 -- build meta（同哈希跳过）见 Vunac.Driver.Compile。
 -- ---------------------------------------------------------------
 -- | CLI 辅助：buildArgs（参数/退出码约定见 tooling.md）。
-buildArgs : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> List String -> CliOpts -> Eff r (Int, CliOpts)
+buildArgs : {r : Row} -> String -> List String -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 buildArgs prog args o = buildParse prog False Nothing Nothing Nothing Nothing args o
 
-buildParse : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> Bool -> Maybe String -> Maybe String -> Maybe String -> Maybe String -> List String -> CliOpts -> Eff r (Int, CliOpts)
+buildParse : {r : Row} -> String -> Bool -> Maybe String -> Maybe String -> Maybe String -> Maybe String -> List String -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 buildParse prog noCompile out dir pkg entry args o =
   case args of
     [] => buildRun noCompile (defaultDir dir) out pkg entry o
@@ -1927,7 +1927,7 @@ buildEntry : Maybe String -> Package -> String
 buildEntry (Just file) _ = file
 buildEntry Nothing pkg = packageEntry pkg
 
-buildRun : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => Bool -> String -> Maybe String -> Maybe String -> Maybe String -> CliOpts -> Eff r (Int, CliOpts)
+buildRun : {r : Row} -> Bool -> String -> Maybe String -> Maybe String -> Maybe String -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 buildRun noCompile dir outM pkgM entryM o =
   do
     workspaceR <- loadWorkspace dir
@@ -1956,7 +1956,7 @@ workspaceMultiOut workspace =
 
 -- 单包目录且是库包（没有 app/Main.vuna）→ build 必须报错（不是静默 skip）。
 -- workspace 根里的库成员仍走 skip（构建单元覆盖全部可执行成员）。
-isSingleLibraryPackage : HasEff FsOp r => List Package -> Eff r Bool
+isSingleLibraryPackage : {r : Row} -> List Package -> Eff (EffLabel FsOp :: r) Bool
 isSingleLibraryPackage [pkg] =
   do
     exists <- fsFileExists (packageEntry pkg)
@@ -1981,7 +1981,7 @@ findPackageByName name (pkg :: rest) =
   if packageName pkg == name then Just pkg else findPackageByName name rest
 
 -- | CLI 辅助：buildTargets（参数/退出码约定见 tooling.md）。
-buildTargets : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => Bool -> Bool -> Maybe String -> Maybe String -> List Package -> Int -> CliOpts -> Eff r (Int, CliOpts)
+buildTargets : {r : Row} -> Bool -> Bool -> Maybe String -> Maybe String -> List Package -> Int -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 buildTargets noCompile multiOut outM entryM [] code o = pure (code, o)
 buildTargets noCompile multiOut outM entryM (pkg :: rest) code o =
   do
@@ -2036,7 +2036,7 @@ backendBuildFailedMsg _ c = "wasm assembly failed: build.sh exited ${strFromInt 
 
 -- | native / wasm 的 build：`compileBackend` 产后端文件集与 build.sh；非 `--no-compile`
 -- 时跑 build.sh 链接 / 汇编，再统一消费告警。
-buildBackendOne : HasEff FsOp r, HasEff ConsoleOp r, HasEff EnvOp r, HasEff ProcessOp r => PackageContext -> String -> String -> Bool -> Bool -> Maybe String -> Package -> CliOpts -> Eff r (Int, CliOpts)
+buildBackendOne : {r : Row} -> PackageContext -> String -> String -> Bool -> Bool -> Maybe String -> Package -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 buildBackendOne ctx target entry noCompile multiOut outM pkg o =
   let
     name = packageName pkg
@@ -2096,7 +2096,7 @@ buildBackendOne ctx target entry noCompile multiOut outM pkg o =
                   pure (1, o)
 
 -- | 单包 build 入口：`--explain` 先打印包结构，再按 `--target` 分发。
-buildOne : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => Bool -> Bool -> Maybe String -> Maybe String -> Package -> CliOpts -> Eff r (Int, CliOpts)
+buildOne : {r : Row} -> Bool -> Bool -> Maybe String -> Maybe String -> Package -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 buildOne noCompile multiOut outM entryM pkg o =
   if o.optExplain then
     do
@@ -2105,7 +2105,7 @@ buildOne noCompile multiOut outM entryM pkg o =
   else
     buildOneGo noCompile multiOut outM entryM pkg o
 
-buildOneGo : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => Bool -> Bool -> Maybe String -> Maybe String -> Package -> CliOpts -> Eff r (Int, CliOpts)
+buildOneGo : {r : Row} -> Bool -> Bool -> Maybe String -> Maybe String -> Package -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 buildOneGo noCompile multiOut outM entryM pkg o =
   let
     entry = buildEntry entryM pkg
@@ -2137,7 +2137,7 @@ buildOneGo noCompile multiOut outM entryM pkg o =
       withOpts o (printErr "no such entry file: ${entry}")
 
 -- | 内部：按 `--target` 分发单包构建（调用方已确认入口存在）。
-buildOneTarget : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> Bool -> Bool -> Maybe String -> Package -> CliOpts -> Eff r (Int, CliOpts)
+buildOneTarget : {r : Row} -> String -> Bool -> Bool -> Maybe String -> Package -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 buildOneTarget entry noCompile multiOut outM pkg o =
   do
     ctxR <- appContextEff o.optRelease pkg
@@ -2149,7 +2149,7 @@ buildOneTarget entry noCompile multiOut outM pkg o =
           _ => buildBackendOne ctx "native" entry noCompile multiOut outM pkg o
 
 -- | 入口构建/检查的 app 上下文（含 `[app-dependencies]` 与 release 旗标）。
-appContextEff : HasEff FsOp r, HasEff EnvOp r => Bool -> Package -> Eff r (Check PackageContext)
+appContextEff : {r : Row} -> Bool -> Package -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check PackageContext)
 appContextEff release pkg =
   do
     r <- packageAppContext pkg
@@ -2160,7 +2160,7 @@ appContextEff release pkg =
       )
 
 -- | `--out` 指向的外部目录由调用方管理，只在默认 `.output` 上做失效清理。
-cleanOutDir : HasEff FsOp r => Maybe String -> String -> Eff r Int
+cleanOutDir : {r : Row} -> Maybe String -> String -> Eff (EffLabel FsOp :: r) Int
 cleanOutDir Nothing dir = fsRemoveTree dir
 cleanOutDir (Just _) _ = pure 0
 
@@ -2188,7 +2188,7 @@ ownedByPackage pkg d =
 
 -- 与 finishWarnings 相同，但失败时删除已生成的输出目录（编译失败不留产物）。
 -- | 诊断/告警实现：finishWarningsDir（详见 diagnostics.md）。
-finishWarningsDir : HasEff FsOp r, HasEff ConsoleOp r, HasEff ProcessOp r => List Diagnostic -> CliOpts -> String -> Int -> Eff r (Int, CliOpts)
+finishWarningsDir : {r : Row} -> List Diagnostic -> CliOpts -> String -> Int -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 finishWarningsDir warns o dir code =
   let
     ws = dedupeWarnings warns
@@ -2234,7 +2234,7 @@ stripContinueGo [] acc found = (reverse acc, found)
 stripContinueGo ("--continue-on-error" :: rest) acc found = stripContinueGo rest acc True
 stripContinueGo (arg :: rest) acc found = stripContinueGo rest (arg :: acc) found
 
-checkPackageErr : HasEff FsOp r, HasEff ConsoleOp r, HasEff EnvOp r, HasEff ProcessOp r => Package -> Diagnostic -> CliOpts -> Eff r (Int, CliOpts)
+checkPackageErr : {r : Row} -> Package -> Diagnostic -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 checkPackageErr pkg e o =
   if o.optContinueOnError then
     packageRecover pkg e o
@@ -2243,14 +2243,14 @@ checkPackageErr pkg e o =
 
 -- | 包检查恢复入口：可执行包走入口文件，库包走 [export].modules。
 -- | 包检查恢复入口：可执行包走入口文件，库包走导出模块。
-packageRecover : HasEff FsOp r, HasEff ConsoleOp r, HasEff EnvOp r, HasEff ProcessOp r => Package -> Diagnostic -> CliOpts -> Eff r (Int, CliOpts)
+packageRecover : {r : Row} -> Package -> Diagnostic -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 packageRecover pkg e o =
   do
     exists <- fsFileExists (packageEntry pkg)
     if exists then packageRecoverExe pkg e o else packageRecoverLib pkg e o
 
 -- | 可执行包入口的恢复式检查。
-packageRecoverExe : HasEff FsOp r, HasEff ConsoleOp r, HasEff EnvOp r, HasEff ProcessOp r => Package -> Diagnostic -> CliOpts -> Eff r (Int, CliOpts)
+packageRecoverExe : {r : Row} -> Package -> Diagnostic -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 packageRecoverExe pkg e o =
   do
     ctxR <- appContextEff o.optRelease pkg
@@ -2264,7 +2264,7 @@ packageRecoverExe pkg e o =
             ErrC e2 => printDiagWithPrefix o "[${packageName pkg}] " e2
 
 -- | 库包（[export].modules）的恢复式检查。
-packageRecoverLib : HasEff FsOp r, HasEff ConsoleOp r, HasEff EnvOp r, HasEff ProcessOp r => Package -> Diagnostic -> CliOpts -> Eff r (Int, CliOpts)
+packageRecoverLib : {r : Row} -> Package -> Diagnostic -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 packageRecoverLib pkg e o =
   case packageExports pkg of
     Just names =>
@@ -2277,7 +2277,7 @@ packageRecoverLib pkg e o =
     Nothing => printDiagWithPrefix o "[${packageName pkg}] " e
 
 -- | 打印恢复出的诊断并返回退出码。
-printRecovered : HasEff FsOp r, HasEff ConsoleOp r => Package -> Diagnostic -> List Diagnostic -> CliOpts -> Eff r (Int, CliOpts)
+printRecovered : {r : Row} -> Package -> Diagnostic -> List Diagnostic -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: r) (Int, CliOpts)
 printRecovered pkg e ds o =
   let
     shown = takeDiags o.optMaxErrors ds

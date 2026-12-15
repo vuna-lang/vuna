@@ -12,12 +12,12 @@ export data ErrorOp(..) : Type -> Type where
   Throw : {a : Type} -> String -> ErrorOp a
 
 -- | 通过命名实例抛出错误；返回类型任意（直接丢弃续延，不恢复）。
-export throw : HasEff ErrorOp r => String -> Eff r a
+export throw : {r : Row} -> String -> Eff (EffLabel ErrorOp :: r) a
 throw msg = sendCore (EffLabel ErrorOp) "error" (Throw msg)
 
 -- | 一阶 handler：`ret` / `opH` 由调用方给出，结果行删除 `ErrorOp`。
-export handleError : {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : ErrorOp i) -> (Base.Effect.Core.resIdx i o -> b) -> b) -> Eff r a -> Eff (rowRem (EffLabel ErrorOp) r) b
-handleError ret opH comp = handleCore (EffLabel ErrorOp) "error" ret opH comp
+export handleError : {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : ErrorOp i) -> (Base.Effect.Core.resIdx i o -> b) -> b) -> Eff (EffLabel ErrorOp :: r) a -> Eff r b
+handleError ret opH comp = handleCoreAt (EffLabel ErrorOp) "error" ret opH comp
 
 -- | 内部：默认 `ret`——成功值包装成 `Ok`。
 errorRet : {a : Type} -> a -> Result a

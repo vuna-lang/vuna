@@ -191,7 +191,7 @@ export validKinds : List String
 validKinds = ["static", "test", "bootstrap", "perf", "artifact", "backend", "package", "build"]
 
 -- | 读登记：仓库根取 `VUNA_REPO_ROOT`（devShell 注入），未设置时用 cwd。
-export loadRegistry : HasEff FsOp r, HasEff EnvOp r => Eff r (Check Registry)
+export loadRegistry : {r : Row} -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check Registry)
 loadRegistry =
   do
     envRoot <- envGetEnv "VUNA_REPO_ROOT"
@@ -208,7 +208,7 @@ loadRegistry =
             OkC oms => pure $ OkC $ Registry root checks oms
 
 -- | 内部：读 `checks/data/release-omissions.toml`；文件不存在时为空。
-loadOmissions : HasEff FsOp r => String -> Eff r (Check (List Omission))
+loadOmissions : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (Check (List Omission))
 loadOmissions root =
   do
     let path = "${root}/checks/data/release-omissions.toml"
@@ -239,7 +239,7 @@ parseOmissionRow fields =
     (\name => bind (strField "issue" fields) (\issue => bind (strField "reason" fields) (\reason => OkC (Omission name issue reason))))
 
 -- | 内部：读 `checks/specs/*.toml`；目录不存在时为空。
-loadCaseChecks : HasEff FsOp r => String -> Eff r (Check (List CheckSpec))
+loadCaseChecks : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (Check (List CheckSpec))
 loadCaseChecks root =
   do
     let dir = "${root}/checks/specs"
@@ -252,7 +252,7 @@ loadCaseChecks root =
         loadCaseChecksGo root names []
 
 -- | 内部：逐个读取 spec 文件；非 `.toml` 项跳过。
-loadCaseChecksGo : HasEff FsOp r => String -> List String -> List CheckSpec -> Eff r (Check (List CheckSpec))
+loadCaseChecksGo : {r : Row} -> String -> List String -> List CheckSpec -> Eff (EffLabel FsOp :: r) (Check (List CheckSpec))
 loadCaseChecksGo root [] acc = pure $ OkC $ reverse acc
 loadCaseChecksGo root (entry :: rest) acc =
   if not (endsWith ".toml" entry) then

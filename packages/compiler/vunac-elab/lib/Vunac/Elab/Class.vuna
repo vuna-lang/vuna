@@ -466,10 +466,10 @@ elabInstanceSig classes globals allDecls ec0 sp headExpr ctxE =
 -- `dictArgKinds` 同一来源）。
 --
 -- 多参数 class 的 tele 变量 kind 优先**按类参数 kind 定位、再由实参精化解出**：
---   ① head/ctx 实参里**裸 tele 变量**的位置，kind 就是该类参数的 kind（`Member e ...`
---      的 `e` 取 `Member` 第一个参数的 kind）——单参数 class 的 `instance Show a` 走这里；
+--   ① head/ctx 实参里**裸 tele 变量**的位置，kind 就是该类参数的 kind——单参数 class
+--      的 `instance Show a` 走这里；
 --   ② 其余 tele 变量先绑一只 kind 元变量，实参精化时由构造子的参数 kind 解出
---      （`instance Member e (Cons e r)` 的 `r` 从 `Cons` 第二个参数解成 `Row`）；
+--      （`instance Foo e (Cons e r)` 的 `r` 从 `Cons` 第二个参数解成 `Row`）；
 --   ③ 仍解不出（元变量自由 / 解里含自由变量）⇒ 回退「应用次数」启发式，
 --      单参数 class（Functor/Monad/Eq/Ord/MonadIO）走这条。
 elabInstanceConstrained : List DtClass -> List (String, Term) -> List (Decl, Span) -> Ec -> Span -> DtClass -> List Expr -> List (String, List Expr) -> Check (InstSigInfo, Ec)
@@ -982,7 +982,7 @@ elabInstanceMethod globals ec mty clauses = elabInstanceMethodIn globals emptyCt
 -- ---------------------------------------------------------------
 -- 实例 context 的字典消解
 -- ---------------------------------------------------------------
--- 方法体精化时对 tele 变量的字典需求被延迟成 `Constraint CkDict m (Dict_C a …)`；这里按**声明的 context**
+-- 方法体精化时对 tele 变量的字典需求被延迟成 `Constraint m (Dict_C a …)`；这里按**声明的 context**
 -- 逐个消解：goal 域与第 i 个 ctx 字典 binder 的类型 conv 相等 ⇒ 该 goal 消解到
 -- `_ctx<nCtx-1-i>`（de Bruijn index = i）。返回 (meta, ctx 下标 k) 与已去掉这些 goal 的 Ec。
 solveCtxGoals : Ctx -> Int -> Int -> Ec -> List (Int, Int) -> (List (Int, Int), Ec)
@@ -990,7 +990,7 @@ solveCtxGoals ctx nCtx _nTele ec acc = solveCtxGoalsGo ctx nCtx ec (ecPendingLis
 
 solveCtxGoalsGo : Ctx -> Int -> Ec -> List Constraint -> List Constraint -> List (Int, Int) -> (List (Int, Int), Ec)
 solveCtxGoalsGo ctx nCtx ec [] kept acc = (reverse acc, ecPutPending ec (reverse kept))
-solveCtxGoalsGo ctx nCtx ec ((g@(Constraint cid kind m dom cspan cdepth)) :: rest) kept acc =
+solveCtxGoalsGo ctx nCtx ec ((g@(Constraint cid m dom cspan cdepth)) :: rest) kept acc =
   case metaLookup m (ecSolTbl ec) of
     Just _ => solveCtxGoalsGo ctx nCtx ec rest kept acc
     Nothing =>
@@ -1038,7 +1038,7 @@ resolveRigidGoals globals ctx sp minCid goals acc ec =
 resolveRigidGoalsGo : List (String, Term) -> Ctx -> Span -> Int -> List Constraint -> List Constraint -> List (Int, Term) -> Ec -> Check (List (Int, Term), Ec)
 resolveRigidGoalsGo globals ctx sp minCid [] kept acc ec =
   OkC (reverse acc, ecPutPending ec (reverse kept))
-resolveRigidGoalsGo globals ctx sp minCid ((g@(Constraint cid kind m dom cspan cdepth)) :: rest) kept acc ec =
+resolveRigidGoalsGo globals ctx sp minCid ((g@(Constraint cid m dom cspan cdepth)) :: rest) kept acc ec =
   if cid < minCid then
     resolveRigidGoalsGo globals ctx sp minCid rest (g :: kept) acc ec
   else if isRigidDictArg ec dom then
@@ -1146,7 +1146,7 @@ export freeDictGoalsGo : Int -> Ec -> List Constraint -> List DictGoalGroup -> L
 freeDictGoalsGo minCid ec [] acc = acc
 freeDictGoalsGo minCid ec (g :: rest) acc =
   case g of
-    Constraint cid _kind m dom _cspan _cdepth =>
+    Constraint cid m dom _cspan _cdepth =>
       if cid >= minCid && isRigidDictArg ec dom && liftableDictDomain ec dom then
         case metaLookup m (ecSolTbl ec) of
           -- 已提升过的目标不再重复提升（`solveLiftedMeta` 已把 ?m 解成 `d`）；否则后续每个
@@ -1617,8 +1617,8 @@ checkBodyAtEndFuel fuel globals ctx ec body expected sp =
     icFuel "binder check"
   else
     case forceVal ec expected of
-      VPi name implicit rig dom clo => if implicit then if isDictDomain ec dom then bindDictBinderFuel (fuel - 1) globals ctx ec rig name dom clo [] body sp else if isImplicitDomain ctx ec dom then bindIndexBinderFuel (fuel - 1) globals ctx ec rig name dom clo [] body sp else tcErr0 sp ImplicitParamKind else Check.bind (checkE globals ctx ec body expected) (\p => Check.bind (resolveRowGoalsCtx globals ctx (secondOf p) sp) (\ec2 => OkC (firstOf p, ec2)))
-      _ => Check.bind (checkE globals ctx ec body expected) (\p => Check.bind (resolveRowGoalsCtx globals ctx (secondOf p) sp) (\ec2 => OkC (firstOf p, ec2)))
+      VPi name implicit rig dom clo => if implicit then if isDictDomain ec dom then bindDictBinderFuel (fuel - 1) globals ctx ec rig name dom clo [] body sp else if isImplicitDomain ctx ec dom then bindIndexBinderFuel (fuel - 1) globals ctx ec rig name dom clo [] body sp else tcErr0 sp ImplicitParamKind else Check.bind (checkE globals ctx ec body expected) (\p => Check.bind (resolveGoalsCtx globals ctx (secondOf p) sp) (\ec2 => OkC (firstOf p, ec2)))
+      _ => Check.bind (checkE globals ctx ec body expected) (\p => Check.bind (resolveGoalsCtx globals ctx (secondOf p) sp) (\ec2 => OkC (firstOf p, ec2)))
 
 checkBindersFuel : Int -> List (String, Term) -> Ctx -> Ec -> List Pat -> Expr -> Value -> Span -> Check (Term, Ec)
 checkBindersFuel fuel globals ctx ec [] body expected sp =
@@ -1628,8 +1628,8 @@ checkBindersFuel fuel globals ctx ec [] body expected sp =
     let
       forced = forceVal ec expected
     in case forced of
-      VPi name implicit rig dom clo => if implicit then if isDictDomain ec dom then bindDictBinderFuel (fuel - 1) globals ctx ec rig name dom clo [] body sp else if isImplicitDomain ctx ec dom then bindIndexBinderFuel (fuel - 1) globals ctx ec rig name dom clo [] body sp else tcErr0 sp ImplicitParamKind else Check.bind (obsCheck "vuna.elab.term.body" (\_ => checkBodyAtEndFuel (fuel - 1) globals ctx ec body expected sp)) (\p => Check.bind (obsCheck "vuna.elab.term.goals" (\_ => resolveRowGoalsCtx globals ctx (secondOf p) sp)) (\ec2 => OkC (firstOf p, ec2)))
-      _ => Check.bind (obsCheck "vuna.elab.term.body" (\_ => checkE globals ctx ec body expected)) (\p => Check.bind (obsCheck "vuna.elab.term.goals" (\_ => resolveRowGoalsCtx globals ctx (secondOf p) sp)) (\ec2 => OkC (firstOf p, ec2)))
+      VPi name implicit rig dom clo => if implicit then if isDictDomain ec dom then bindDictBinderFuel (fuel - 1) globals ctx ec rig name dom clo [] body sp else if isImplicitDomain ctx ec dom then bindIndexBinderFuel (fuel - 1) globals ctx ec rig name dom clo [] body sp else tcErr0 sp ImplicitParamKind else Check.bind (obsCheck "vuna.elab.term.body" (\_ => checkBodyAtEndFuel (fuel - 1) globals ctx ec body expected sp)) (\p => Check.bind (obsCheck "vuna.elab.term.goals" (\_ => resolveGoalsCtx globals ctx (secondOf p) sp)) (\ec2 => OkC (firstOf p, ec2)))
+      _ => Check.bind (obsCheck "vuna.elab.term.body" (\_ => checkE globals ctx ec body expected)) (\p => Check.bind (obsCheck "vuna.elab.term.goals" (\_ => resolveGoalsCtx globals ctx (secondOf p) sp)) (\ec2 => OkC (firstOf p, ec2)))
 checkBindersFuel fuel globals ctx ec (pat :: rest) body expected sp =
   if fuel <= 0 then
     icFuel "binder check"

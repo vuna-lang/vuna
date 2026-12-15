@@ -55,7 +55,7 @@ obsSampleStop n = @vuna@obs@sampleStop n
 
 -- | 入口自采样：`VUNA_OBS_SAMPLE` 非空时用 `obsSampleStart "" 0` / `obsSampleStop 0`
 -- 把整段主体括起来（空串与未设置都算关闭；`obsSampleStart` 在观测关闭时是空操作）。
-export withSample : HasEff EnvOp r => Eff r a -> Eff r a
+export withSample : {r : Row} -> Eff (EffLabel EnvOp :: r) a -> Eff (EffLabel EnvOp :: r) a
 withSample action =
   do
     mode <- envGetEnv "VUNA_OBS_SAMPLE"

@@ -18,7 +18,7 @@ import Test.Host
 import Test.Observe as TObserve
 
 -- | 用例私有目录（`$TMPDIR/cmd-<tag>`）。
-export caseDir : HasEff TestEnv r => String -> Eff r String
+export caseDir : {r : Row} -> String -> Eff (EffLabel TestEnv :: r) String
 caseDir tag =
   do
     base <- TEnv.hostGetEnv "TMPDIR"
@@ -27,7 +27,7 @@ caseDir tag =
 
 -- | 被测 `vuna`（产品面：CLI 路由与插件发现）。`VUNA` 未设置时退回编译器：
 -- 编译器包内的模块 case 只跑 `check` / `pack`，不需要产品入口。
-export vunaPath : HasEff TestEnv r => Eff r String
+export vunaPath : {r : Row} -> Eff (EffLabel TestEnv :: r) String
 vunaPath =
   do
     declared <- TEnv.hostGetEnv "VUNA"
@@ -39,7 +39,7 @@ vunaPath =
       )
 
 -- | 被测编译器（`VUNAC`；`check` / `pack` / `compile`）。
-export compilerPath : HasEff TestEnv r => Eff r String
+export compilerPath : {r : Row} -> Eff (EffLabel TestEnv :: r) String
 compilerPath =
   do
     declared <- TEnv.hostGetEnv "VUNAC"
@@ -50,7 +50,7 @@ compilerPath =
       )
 
 -- | 被测 `vuna-toolchain`（`run` / `doc` / `search`；`VUNA_TOOLCHAIN`）。
-export toolchainPath : HasEff TestEnv r => Eff r String
+export toolchainPath : {r : Row} -> Eff (EffLabel TestEnv :: r) String
 toolchainPath =
   do
     declared <- TEnv.hostGetEnv "VUNA_TOOLCHAIN"
@@ -59,14 +59,14 @@ toolchainPath =
       Nothing => toolchainFallback
 
 -- | 内部：`vuna` 同目录的 `vuna-toolchain`。
-toolchainFallback : HasEff TestEnv r => Eff r String
+toolchainFallback : {r : Row} -> Eff (EffLabel TestEnv :: r) String
 toolchainFallback =
   do
     vuna <- vunaPath
     pure "${dirName vuna}/vuna-toolchain"
 
 -- | 被测 `vuna-dev`：优先 `VUNA_DEV`，否则取 `vuna` 同目录。
-export devPath : HasEff TestEnv r => Eff r String
+export devPath : {r : Row} -> Eff (EffLabel TestEnv :: r) String
 devPath =
   do
     declared <- TEnv.hostGetEnv "VUNA_DEV"
@@ -75,7 +75,7 @@ devPath =
       Nothing => devPathFallback
 
 -- | 内部：`vuna` 同目录的 `vuna-dev`。
-devPathFallback : HasEff TestEnv r => Eff r String
+devPathFallback : {r : Row} -> Eff (EffLabel TestEnv :: r) String
 devPathFallback =
   do
     vuna <- vunaPath
@@ -94,46 +94,46 @@ isEmptyList [] = True
 isEmptyList _ = False
 
 -- | 跑 `vuna <args>`（stdout + stderr 合并）。
-export runVuna : HasEff TestEnv r => String -> List (String, String) -> Maybe String -> List String -> Eff r TObserve.Observation
+export runVuna : {r : Row} -> String -> List (String, String) -> Maybe String -> List String -> Eff (EffLabel TestEnv :: r) TObserve.Observation
 runVuna tag extra stdin args =
   do
     exe <- vunaPath
     runArgv tag extra stdin (exe :: args)
 
 -- | 跑 `vuna-toolchain <args>`（`run` / `doc` / `search`；stdout + stderr 合并）。
-export runToolchain : HasEff TestEnv r => String -> List (String, String) -> Maybe String -> List String -> Eff r TObserve.Observation
+export runToolchain : {r : Row} -> String -> List (String, String) -> Maybe String -> List String -> Eff (EffLabel TestEnv :: r) TObserve.Observation
 runToolchain tag extra stdin args =
   do
     exe <- toolchainPath
     runArgv tag extra stdin (exe :: args)
 
 -- | 在指定 cwd 跑 `vuna <args>`。
-export runVunaIn : HasEff TestEnv r => String -> String -> List (String, String) -> Maybe String -> List String -> Eff r TObserve.Observation
+export runVunaIn : {r : Row} -> String -> String -> List (String, String) -> Maybe String -> List String -> Eff (EffLabel TestEnv :: r) TObserve.Observation
 runVunaIn cwd tag extra stdin args =
   do
     exe <- vunaPath
     runArgvIn cwd tag extra stdin (exe :: args)
 
 -- | 跑 `vuna-dev <args>`（stdout + stderr 合并）。
-export runDev : HasEff TestEnv r => String -> List (String, String) -> Maybe String -> List String -> Eff r TObserve.Observation
+export runDev : {r : Row} -> String -> List (String, String) -> Maybe String -> List String -> Eff (EffLabel TestEnv :: r) TObserve.Observation
 runDev tag extra stdin args =
   do
     exe <- devPath
     runArgv tag extra stdin (exe :: args)
 
 -- | 在指定 cwd 跑 `vuna-dev <args>`。
-export runDevIn : HasEff TestEnv r => String -> String -> List (String, String) -> Maybe String -> List String -> Eff r TObserve.Observation
+export runDevIn : {r : Row} -> String -> String -> List (String, String) -> Maybe String -> List String -> Eff (EffLabel TestEnv :: r) TObserve.Observation
 runDevIn cwd tag extra stdin args =
   do
     exe <- devPath
     runArgvIn cwd tag extra stdin (exe :: args)
 
 -- | 跑 `sh -c <command>`（cwd = 仓库根）。
-export sh : HasEff TestEnv r => String -> List (String, String) -> Maybe String -> String -> Eff r TObserve.Observation
+export sh : {r : Row} -> String -> List (String, String) -> Maybe String -> String -> Eff (EffLabel TestEnv :: r) TObserve.Observation
 sh tag extra stdin command = runArgv tag extra stdin ["sh", "-c", command]
 
 -- | 项目（workspace）根；module case wrapper 用 `VUNA_SUITE_ROOT` 注入。
-export repoRoot : HasEff TestEnv r => Eff r String
+export repoRoot : {r : Row} -> Eff (EffLabel TestEnv :: r) String
 repoRoot =
   do
     env <- TEnv.askEnv
@@ -141,14 +141,14 @@ repoRoot =
     pure (fromMaybe env.envRepo v)
 
 -- | 跑一条 argv（cwd = 仓库根）：注入用例私有 `TMPDIR` / XDG 与调用方给的额外环境。
-export runArgv : HasEff TestEnv r => String -> List (String, String) -> Maybe String -> List String -> Eff r TObserve.Observation
+export runArgv : {r : Row} -> String -> List (String, String) -> Maybe String -> List String -> Eff (EffLabel TestEnv :: r) TObserve.Observation
 runArgv tag extra stdin argv =
   do
     cwd <- repoRoot
     runArgvIn cwd tag extra stdin argv
 
 -- | 在指定 cwd 跑一条 argv。
-export runArgvIn : HasEff TestEnv r => String -> String -> List (String, String) -> Maybe String -> List String -> Eff r TObserve.Observation
+export runArgvIn : {r : Row} -> String -> String -> List (String, String) -> Maybe String -> List String -> Eff (EffLabel TestEnv :: r) TObserve.Observation
 runArgvIn cwd tag extra stdin argv =
   do
     env <- TEnv.askEnv
@@ -169,11 +169,11 @@ runArgvIn cwd tag extra stdin argv =
     pure (TObserve.observationOfMerged res)
 
 -- | 记录一组观测断言（保持顺序）。
-export checkObs : HasEff TestEnv r => TObserve.Observation -> List TExpect.Expect -> Eff r Unit
+export checkObs : {r : Row} -> TObserve.Observation -> List TExpect.Expect -> Eff (EffLabel TestEnv :: r) Unit
 checkObs obs expects = recordAll $ TObserve.stageExpectations $ TObserve.stageOf obs expects
 
 -- | `PATH` 上缺少任一命令时整条 case `skip`（对应 sidecar `[case] requires`）。
-export requireCommands : HasEff TestEnv r => List String -> Eff r Unit
+export requireCommands : {r : Row} -> List String -> Eff (EffLabel TestEnv :: r) Unit
 requireCommands [] = pure MkUnit
 requireCommands (name :: rest) =
   do
@@ -181,7 +181,7 @@ requireCommands (name :: rest) =
     if ok then requireCommands rest else TEnv.skipCase "missing tool: ${name}"
 
 -- | 环境变量缺失或为空时整条 case `skip`（对应 sidecar `requires-env`）。
-export requireEnv : HasEff TestEnv r => List String -> Eff r Unit
+export requireEnv : {r : Row} -> List String -> Eff (EffLabel TestEnv :: r) Unit
 requireEnv [] = pure MkUnit
 requireEnv (name :: rest) =
   do
@@ -191,7 +191,7 @@ requireEnv (name :: rest) =
       Just v => if v == "" then TEnv.skipCase "missing env: ${name}" else requireEnv rest
 
 -- | 内部：命令是否在 `PATH` 上。
-commandExists : HasEff TestEnv r => String -> Eff r Bool
+commandExists : {r : Row} -> String -> Eff (EffLabel TestEnv :: r) Bool
 commandExists name =
   do
     env <- TEnv.askEnv
@@ -203,7 +203,7 @@ commandExists name =
     pure (res.procExit == 0)
 
 -- | 内部：逐条记录断言。
-recordAll : HasEff TestEnv r => List TExpect.Expectation -> Eff r Unit
+recordAll : {r : Row} -> List TExpect.Expectation -> Eff (EffLabel TestEnv :: r) Unit
 recordAll [] = pure MkUnit
 recordAll (e :: rest) =
   do

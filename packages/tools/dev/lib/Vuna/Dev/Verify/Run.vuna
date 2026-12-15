@@ -28,7 +28,7 @@ import Test.Source as TSource
 
 -- | 执行一份计划；`context` 是同一份计划的全部执行项（用于跨切片去重），
 -- `items` 只保留本次要跑的子集（CI matrix 的一个 job）。
-export runPlan : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => Registry -> List InventoryCase -> List InventoryCase -> Bool -> Int -> Int -> List PlanItem -> List PlanItem -> Eff r (Check Int)
+export runPlan : {r : Row} -> Registry -> List InventoryCase -> List InventoryCase -> Bool -> Int -> Int -> List PlanItem -> List PlanItem -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check Int)
 runPlan reg suiteCases pkgCases host jobs timeout context items =
   do
     built <- casesOfPlan reg suiteCases pkgCases host timeout context items
@@ -65,7 +65,7 @@ costOfCase : TCase.Case -> Int
 costOfCase c = if c.caseMeta.metaCostHint > 0 then c.caseMeta.metaCostHint else 1
 
 -- | 内部：测试运行环境快照。
-testEnvOf : HasEff EnvOp r => String -> Eff r TEnv.Env
+testEnvOf : {r : Row} -> String -> Eff (EffLabel EnvOp :: r) TEnv.Env
 testEnvOf root =
   do
     store <- envGetEnv "VUNA_PKG_STATE"
@@ -76,14 +76,14 @@ testEnvOf root =
     pure (TEnv.mkEnv tmp storePath basePath root)
 
 -- | 内部：计划项 → `Test.Case`（能力缺失在解析期处理）。
-casesOfPlan : HasEff FsOp r, HasEff EnvOp r => Registry -> List InventoryCase -> List InventoryCase -> Bool -> Int -> List PlanItem -> List PlanItem -> Eff r (Check (List TCase.Case))
+casesOfPlan : {r : Row} -> Registry -> List InventoryCase -> List InventoryCase -> Bool -> Int -> List PlanItem -> List PlanItem -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check (List TCase.Case))
 casesOfPlan reg suiteCases pkgCases host timeout context items =
   let
     assigned = caseAssignments reg suiteCases pkgCases context
   in casesOfPlanGo reg suiteCases pkgCases host timeout assigned items []
 
 -- | 内部：逐项物化。
-casesOfPlanGo : HasEff FsOp r, HasEff EnvOp r => Registry -> List InventoryCase -> List InventoryCase -> Bool -> Int -> List (String, List String) -> List PlanItem -> List TCase.Case -> Eff r (Check (List TCase.Case))
+casesOfPlanGo : {r : Row} -> Registry -> List InventoryCase -> List InventoryCase -> Bool -> Int -> List (String, List String) -> List PlanItem -> List TCase.Case -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check (List TCase.Case))
 casesOfPlanGo _ _ _ _ _ _ [] acc = pure $ OkC $ reverse acc
 casesOfPlanGo reg suiteCases pkgCases host timeout assigned (item :: rest) acc =
   case findCheck reg item.itemId of
@@ -320,7 +320,7 @@ gateSteps root outDir pairs expansions (step :: rest) timeout =
     gateSteps root outDir pairs expansions rest timeout
 
 -- | 内部：能力名 → `($ENV, 值)` 展开对。
-capPairOf : HasEff EnvOp r => String -> Eff r (String, String)
+capPairOf : {r : Row} -> String -> Eff (EffLabel EnvOp :: r) (String, String)
 capPairOf name =
   do
     value <- envGetEnv (needEnvName name)
@@ -350,7 +350,7 @@ mapEnv [] = []
 mapEnv ((k, v) :: rest) = "${k}=${v}" :: mapEnv rest
 
 -- | 内部：缺失的能力名。
-missingNeeds : HasEff EnvOp r => List String -> List String -> Eff r (List String)
+missingNeeds : {r : Row} -> List String -> List String -> Eff (EffLabel EnvOp :: r) (List String)
 missingNeeds [] acc = pure (reverse acc)
 missingNeeds (name :: rest) acc =
   do

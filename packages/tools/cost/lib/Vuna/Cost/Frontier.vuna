@@ -194,7 +194,7 @@ frontierOfProject depth entry modules =
     pure $ FrontierReport moduleName defName (sortNodes nodes) (sortBlockers blockers)
 
 -- | 读取并分析各扫描根（目录缺失按空处理，同 [Vuna.Toolkit.SourceScan] 的口径）。
-export frontierRoots : HasEff FsOp r => Int -> String -> List String -> Eff r (Check FrontierReport)
+export frontierRoots : {r : Row} -> Int -> String -> List String -> Eff (EffLabel FsOp :: r) (Check FrontierReport)
 frontierRoots depth entry roots =
   do
     checked <- loadProject roots

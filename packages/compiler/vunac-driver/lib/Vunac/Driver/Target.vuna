@@ -64,7 +64,7 @@ joinPathSlash [] = "/"
 joinPathSlash parts = join "/" parts
 
 -- | 找后端插件：`<exeDir>/vuna-target-<t>`，其次 `$VUNA_EXEC_PATH` 的目录。
-findBackend : HasEff EnvOp r, HasEff FsOp r => String -> Eff r (Maybe String)
+findBackend : {r : Row} -> String -> Eff (EffLabel EnvOp :: EffLabel FsOp :: r) (Maybe String)
 findBackend target =
   do
     exe <- envExecPath
@@ -74,7 +74,7 @@ findBackend target =
 execDirs : String -> List String
 execDirs s = if s == "" then [] else String.split ":" s
 
-searchBackend : HasEff EnvOp r, HasEff FsOp r => List String -> String -> Eff r (Maybe String)
+searchBackend : {r : Row} -> List String -> String -> Eff (EffLabel EnvOp :: EffLabel FsOp :: r) (Maybe String)
 searchBackend [] target = pure Nothing
 searchBackend (d :: rest) target =
   if d == "" then
@@ -86,16 +86,16 @@ searchBackend (d :: rest) target =
 
 -- | 按目标名编译：检查 + Lowering，再把 IR 交给后端（native 在进程内，其余起插件进程）。
 --   默认 O2（测试 / 旧调用方不需要知道级别）。
-export compileBackend : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => PackageContext -> String -> String -> Bool -> String -> Eff r (Check (List String, List Diagnostic))
+export compileBackend : {r : Row} -> PackageContext -> String -> String -> Bool -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List String, List Diagnostic))
 compileBackend ctx target entry printResult outDir =
   compileBackendWith PassTable.Opt2 ctx target entry printResult outDir
 
-export compileBackendWith : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => PassTable.OptLevel -> PackageContext -> String -> String -> Bool -> String -> Eff r (Check (List String, List Diagnostic))
+export compileBackendWith : {r : Row} -> PassTable.OptLevel -> PackageContext -> String -> String -> Bool -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List String, List Diagnostic))
 compileBackendWith level ctx target entry printResult outDir =
   compileBackendWithObs level ctx target entry printResult outDir False
 
 -- | 归因构建：`forceObs` 为真时把分配入口计数编进 native 产物（`--obs-sample`）。
-export compileBackendWithObs : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => PassTable.OptLevel -> PackageContext -> String -> String -> Bool -> String -> Bool -> Eff r (Check (List String, List Diagnostic))
+export compileBackendWithObs : {r : Row} -> PassTable.OptLevel -> PackageContext -> String -> String -> Bool -> String -> Bool -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List String, List Diagnostic))
 compileBackendWithObs level ctx target entry printResult outDir forceObs =
   do
     _ <- ensureDirPath outDir
@@ -117,7 +117,7 @@ lowerProgramForCodegen False datas defs globals =
   Vunac.Base.Check.bind (mkLwEnv datas defs globals "") (\env => lowerModulesProgramOf env)
 
 -- | codegen 的 Eff 入口：读装配 / 缓存开关；`VUNA_IR_CACHE=1` 时启用模块 `IrUnit` 复用。
-export lowerProgramForCodegenEff : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => PackageContext -> List DtData -> List DtDef -> List (String, Term) -> Eff r (Check IrProgram)
+export lowerProgramForCodegenEff : {r : Row} -> PackageContext -> List DtData -> List DtDef -> List (String, Term) -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check IrProgram)
 lowerProgramForCodegenEff ctx datas defs globals =
   do
     assembly <- envGetEnv "VUNA_IR_ASSEMBLY"
@@ -134,7 +134,7 @@ lowerProgramForCodegenEff ctx datas defs globals =
           pure (lowerProgramForCodegen False datas defs globals)
 
 -- | 模块级 lowering + `IrUnit` 缓存：命中的单元直接复用，未命中的现场 lowering 后写回。
-lowerProgramCachedEff : HasEff FsOp r, HasEff EnvOp r => PackageContext -> List ClosureMod -> List DtData -> List DtDef -> List (String, Term) -> Eff r (Check IrProgram)
+lowerProgramCachedEff : {r : Row} -> PackageContext -> List ClosureMod -> List DtData -> List DtDef -> List (String, Term) -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check IrProgram)
 lowerProgramCachedEff ctx mods datas defs globals =
   case mkLwEnv datas defs globals "" of
     ErrC e => pure (ErrC e)
@@ -154,7 +154,7 @@ lowerProgramCachedEff ctx mods datas defs globals =
               )
 
 -- | 逐单元取缓存或 lowering；miss 成功后立即写回（内容不变时写入为 0）。
-loadUnitsEff : HasEff FsOp r, HasEff EnvOp r => PackageContext -> List ClosureMod -> LwEnv -> List (String, List DtData, List DtDef) -> Eff r (Check (List (String, IrUnit)))
+loadUnitsEff : {r : Row} -> PackageContext -> List ClosureMod -> LwEnv -> List (String, List DtData, List DtDef) -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check (List (String, IrUnit)))
 loadUnitsEff ctx mods env [] = pure (OkC [])
 loadUnitsEff ctx mods env (bucket :: rest) =
   do
@@ -171,7 +171,7 @@ loadUnitsEff ctx mods env (bucket :: rest) =
             )
 
 -- | 单个装配单元：有同名闭包模块时按 `cmAddr` 查缓存，否则只做现场 lowering。
-loadUnitEff : HasEff FsOp r, HasEff EnvOp r => PackageContext -> List ClosureMod -> LwEnv -> (String, List DtData, List DtDef) -> Eff r (Check (String, IrUnit))
+loadUnitEff : {r : Row} -> PackageContext -> List ClosureMod -> LwEnv -> (String, List DtData, List DtDef) -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check (String, IrUnit))
 loadUnitEff ctx mods env (bucket@(name, _datas, _defs)) =
   case findModByName name mods of
     Nothing => pure (lowerModuleUnitOf env bucket)
@@ -203,7 +203,7 @@ forceObsProgram : Bool -> IrProgram -> IrProgram
 forceObsProgram False p = p
 forceObsProgram True p = { p | irProgShared = { p.irProgShared | irSharedObsSites = True } }
 
-dispatch : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => PassTable.OptLevel -> PackageContext -> String -> IrProgram -> Bool -> String -> Eff r (Check (List String, List Diagnostic))
+dispatch : {r : Row} -> PassTable.OptLevel -> PackageContext -> String -> IrProgram -> Bool -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List String, List Diagnostic))
 dispatch level ctx "native" program printResult outDir =
   runNativeBackend level ctx program printResult outDir
 dispatch _level _ctx target program printResult outDir =
@@ -222,7 +222,7 @@ dispatch _level _ctx target program printResult outDir =
 -- | native 内建：直接在进程内跑后端，不再编码 IR / 起插件进程。
 -- 与插件同一实现（`Module.buildWith` + `Render.renderFiles`），`VUNA_STAGE_CHECK=all`
 -- 的逐步校验语义保留。统一在这里剥位置标注并做目标能力校验，CLI 与测试入口共用。
-export runNativeBackend : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => PassTable.OptLevel -> PackageContext -> IrProgram -> Bool -> String -> Eff r (Check (List String, List Diagnostic))
+export runNativeBackend : {r : Row} -> PassTable.OptLevel -> PackageContext -> IrProgram -> Bool -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List String, List Diagnostic))
 runNativeBackend level ctx program printResult outDir =
   let
     program0 = stripLocProgram program
@@ -249,7 +249,7 @@ nativeErrDiag err =
     Nothing => base
     Just (sp, name) => withContext sp name base
 
-emitNativeProgram : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => PassTable.OptLevel -> PackageContext -> IrProgram -> Bool -> String -> Eff r (Check (List String, List Diagnostic))
+emitNativeProgram : {r : Row} -> PassTable.OptLevel -> PackageContext -> IrProgram -> Bool -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List String, List Diagnostic))
 emitNativeProgram level ctx program printResult outDir =
   do
     stage <- envGetEnv "VUNA_STAGE_CHECK"
@@ -275,11 +275,11 @@ emitNativeProgram level ctx program printResult outDir =
             pure (OkC (map firstOf files, NativePlugin.entryCapabilityWarnings "native" program))
 
 -- | 读闭包内所有模块的 native 产物；缺失 / 过期 / 损坏的模块直接跳过（build 时再算）。
-readNativeCachesEff : HasEff FsOp r, HasEff EnvOp r => PackageContext -> List ClosureMod -> Eff r (List (String, NativeUnitCache))
+readNativeCachesEff : {r : Row} -> PackageContext -> List ClosureMod -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (List (String, NativeUnitCache))
 readNativeCachesEff ctx mods = mapMaybeEff (readNativeCacheOne ctx) mods
 
 -- | 读一个模块的 native 产物；缺失 / 损坏按没命中处理。
-readNativeCacheOne : HasEff FsOp r, HasEff EnvOp r => PackageContext -> ClosureMod -> Eff r (Maybe (String, NativeUnitCache))
+readNativeCacheOne : {r : Row} -> PackageContext -> ClosureMod -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Maybe (String, NativeUnitCache))
 readNativeCacheOne ctx m =
   do
     c <- readNativeUnitEff ctx m
@@ -290,7 +290,7 @@ readNativeCacheOne ctx m =
       )
 
 -- | 写回本次 miss 的模块产物；文本从本次渲染结果里按模块 key 取。
-writeNativeCachesEff : HasEff FsOp r, HasEff EnvOp r => PackageContext -> List ClosureMod -> List (String, String) -> List NativeUnitWrite -> Eff r Int
+writeNativeCachesEff : {r : Row} -> PackageContext -> List ClosureMod -> List (String, String) -> List NativeUnitWrite -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) Int
 writeNativeCachesEff _ _ _ [] = pure 0
 writeNativeCachesEff ctx mods files (w :: rest) =
   case findModByName w.nuwModule mods of
@@ -310,7 +310,7 @@ writeNativeCachesEff ctx mods files (w :: rest) =
 
 -- | `VUNA_KEEP_PLUGIN_IR=1` 时把载荷落盘（`.vuna-ir-<target>`）：native 已内建、不再编码，
 -- 但编码路径本身仍是 GC 敏感的回归面（#296），调试与稳定性探针都要能重放同一份载荷。
-keepPluginIr : HasEff FsOp r, HasEff EnvOp r => String -> String -> IrProgram -> Eff r Int
+keepPluginIr : {r : Row} -> String -> String -> IrProgram -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) Int
 keepPluginIr outDir target program =
   do
     keepIr <- envGetEnv "VUNA_KEEP_PLUGIN_IR"
@@ -322,7 +322,7 @@ keepPluginIr outDir target program =
         pure 0
 
 -- | 把后端文件集写到 `outDir`（父目录按需创建；路径是后端给的相对路径）。
-writeNativeFiles : HasEff FsOp r, HasEff ProcessOp r => String -> List (String, String) -> Eff r Int
+writeNativeFiles : {r : Row} -> String -> List (String, String) -> Eff (EffLabel FsOp :: EffLabel ProcessOp :: r) Int
 writeNativeFiles _ [] = pure 0
 writeNativeFiles outDir (f :: rest) =
   do
@@ -335,13 +335,13 @@ stripLocProgram : IrProgram -> IrProgram
 stripLocProgram = Vuna.Ir.Synthetic.stripRtLocsProgram
 
 -- | 内部：编码 IR、写临时文件并起插件。
-dispatchWith : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> String -> IrProgram -> Bool -> String -> Eff r (Check (List String, List Diagnostic))
+dispatchWith : {r : Row} -> String -> String -> IrProgram -> Bool -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List String, List Diagnostic))
 dispatchWith target bin program printResult outDir =
   runBackend target bin (encodeProgram program) printResult outDir
 
 -- | 内部：插件调用的超时（秒，允许小数）：`VUNA_PLUGIN_TIMEOUT`（缺省 `300`；`0` = 关闭；
 -- 其它解析不了的值回落缺省）。小数用于短超时的回归（`0.001`）。插件挂死时不再静默卡住整条命令。
-pluginTimeoutEff : HasEff EnvOp r => Eff r String
+pluginTimeoutEff : {r : Row} -> Eff (EffLabel EnvOp :: r) String
 pluginTimeoutEff =
   do
     env <- envGetEnv "VUNA_PLUGIN_TIMEOUT"
@@ -362,7 +362,7 @@ isDurationTextGo (c :: rest) sawDigit sawDot =
     False
 
 -- | 内部：`timeout`（coreutils）是否在 PATH 里；不在时退回无超时调用。
-hasTimeoutCmd : HasEff ProcessOp r => Eff r Bool
+hasTimeoutCmd : {r : Row} -> Eff (EffLabel ProcessOp :: r) Bool
 hasTimeoutCmd =
   do
     code <- childRunIn "." ["sh", "-c", "command -v timeout >/dev/null 2>&1"]
@@ -396,7 +396,7 @@ pluginRunArgv bin target outDir duration printResult =
     (pluginArgv bin target outDir printResult)
 
 -- | 内部：写 IR、起插件、读回诊断与产物。
-runBackend : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> String -> String -> Bool -> String -> Eff r (Check (List String, List Diagnostic))
+runBackend : {r : Row} -> String -> String -> String -> Bool -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List String, List Diagnostic))
 runBackend target bin irText printResult outDir =
   do
     _ <- fsWriteFile (irPathOf outDir target) irText

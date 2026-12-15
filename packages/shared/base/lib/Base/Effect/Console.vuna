@@ -18,17 +18,17 @@ export data ConsoleOp(..) : Type -> Type where
   -- | 写 stderr（结果：仍返回 `Int`，`@vuna@prim_eff_eprint` 未做 Nat 归一化）。
   EPrint : String -> ConsoleOp Int
 
--- | 通过命名实例 `n` 发送 `Print`；返回写入字节数（`Nat`）。行里需要 `Member (EffLabel ConsoleOp) r` 证明（由精化器按行结构构造）。
-export consolePrint : HasEff ConsoleOp r => String -> Eff r Nat
+-- | 通过命名实例发送 `Print`；返回写入字节数（`Nat`）。签名行里带 `EffLabel ConsoleOp` 条目。
+export consolePrint : {r : Row} -> String -> Eff (EffLabel ConsoleOp :: r) Nat
 consolePrint s = sendCore (EffLabel ConsoleOp) "console" (Print s)
 
 -- | 通过命名实例 `n` 发送 `EPrint`（stderr）；其余同 `consolePrint`。
-export consoleEprint : HasEff ConsoleOp r => String -> Eff r Int
+export consoleEprint : {r : Row} -> String -> Eff (EffLabel ConsoleOp :: r) Int
 consoleEprint s = sendCore (EffLabel ConsoleOp) "console" (EPrint s)
 
 -- | 一阶 handler：`ret` 处理正常返回、`opH` 解释每个操作，结果行删除 `Console n`。`(key, name)` 与对应的 send 匹配。
-export handleConsole : {a : Type} -> {b : Type} -> {r : Row} -> {w : Member (EffLabel ConsoleOp) r} -> (a -> b) -> ((i : Type) -> (o : ConsoleOp i) -> (Base.Effect.Core.resIdx i o -> b) -> b) -> Eff r a -> Eff (rowRem (EffLabel ConsoleOp) r) b
-handleConsole ret opH comp = handleCore (EffLabel ConsoleOp) "console" ret opH comp
+export handleConsole : {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : ConsoleOp i) -> (Base.Effect.Core.resIdx i o -> b) -> b) -> Eff ((EffLabel ConsoleOp) :: r) a -> Eff r b
+handleConsole ret opH comp = handleCoreAt (EffLabel ConsoleOp) "console" ret opH comp
 
 -- ---------------------------------------------------------------
 -- 带行的真实 handler（entry 自动预装用；不导出，用户拿不到）
@@ -61,7 +61,7 @@ handleConsoleHostHost comp =
 
 -- | entry 自动预装用：把行头 ConsoleOp 的 send 翻译成宿主 intrinsic，并把该标签删掉、
 -- 在结果行尾接上宿主行。
-runConsoleHost : {r : Row} -> {a : Type} -> Eff (EffLabel ConsoleOp :: r) a -> Eff (rowAppend r [HostOp]) a
+runConsoleHost : {r : Row} -> {a : Type} -> Eff (EffLabel ConsoleOp :: r) a -> Eff (rowExtend r [HostOp]) a
 runConsoleHost comp = joinEff (handleConsoleHostHost comp)
 
 -- | worker / 子计算用：安装默认实例的真实 handler，把宿主行收成 `Eff []`。

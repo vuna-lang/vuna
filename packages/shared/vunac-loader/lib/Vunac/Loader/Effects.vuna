@@ -5,7 +5,7 @@
 --
 -- 结果索引族 `capitalize(effect) ++ "Op" : Type -> Type` 的构造子与 sender 按操作表逐一生成：
 -- `fun print : String -> Nat` → `Print : String -> ConsoleOp Nat` 与
--- `print : {r : Row} -> {w : Member (EffLabel ConsoleOp) r} -> String -> Eff r Nat`。
+-- `print : {r : Row} -> String -> Eff (EffLabel ConsoleOp :: r) Nat`。
 module Vunac.Loader.Effects where
 
 import Base
@@ -70,7 +70,7 @@ familyCtor family op =
     ty = foldArrows args (EApp (EVar family r) [res] r) r
   in Ctor (effectCtorName (effOpName op)) ty (natToInt (length args)) r
 
--- | 一个操作的 sender：`<op> : {r} -> {w : Member (EffLabel <Family>) r} -> args -> Eff r R`。
+-- | 一个操作的 sender：`<op> : {r} -> args -> Eff (EffLabel <Family> :: r) R`。
 senderDecls : String -> String -> EffOp -> List Decl
 senderDecls prefix effectName op =
   let
@@ -81,9 +81,10 @@ senderDecls prefix effectName op =
     args = firstOf parts
     res = secondOf parts
     rv = EVar "r" r
-    member = EApp (EVar "Member" r) [EApp (EVar "EffLabel" r) [EVar family r] r, rv] r
-    result = foldArrows args (EApp (EVar "Eff" r) [rv, res] r) r
-    sigTy = EPi "r" True Nothing (EVar "Row" r) (EPi "w" True Nothing member result r) r
+    labelTy = EApp (EVar "EffLabel" r) [EVar family r] r
+    rowTy = EApp (EVar "::" r) [labelTy, rv] r
+    result = foldArrows args (EApp (EVar "Eff" r) [rowTy, res] r) r
+    sigTy = EPi "r" True Nothing (EVar "Row" r) result r
     argNames = argNameList args 0
     pats = map (\n => PVar n r) argNames
     ctor = ctorApp (effectCtorName name) argNames r

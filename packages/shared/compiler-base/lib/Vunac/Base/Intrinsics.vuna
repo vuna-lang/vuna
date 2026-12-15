@@ -484,7 +484,7 @@ effPerformCoreLabelName = langItemText LiEffPerformCoreLabelName
 export effSigFnName : String
 effSigFnName = langItemText LiEffSigFnName
 
--- | handle 降级的目标（rowRem 版）：`Base.Effect.Core.handleWith`。
+-- | handle 降级的目标（rowRestrict 版）：`Base.Effect.Core.handleWith`。
 export effHandleWithName : String
 effHandleWithName = langItemText LiEffHandleWithName
 
@@ -492,7 +492,7 @@ effHandleWithName = langItemText LiEffHandleWithName
 export effHandleWithAtName : String
 effHandleWithAtName = langItemText LiEffHandleWithAtName
 
--- | 无实例名的 rowRem 版降级目标：`Base.Effect.Core.handleWithLabel`。
+-- | 无实例名的 rowRestrict 版降级目标：`Base.Effect.Core.handleWithLabel`。
 export effHandleWithLabelName : String
 effHandleWithLabelName = langItemText LiEffHandleWithLabelName
 
@@ -621,12 +621,10 @@ isDebugOnlyName name = name == assertIntrinsicName || name == todoIntrinsicName
 -- ---------------------------------------------------------------
 -- 效果协议：库层效应编码的 canonical 身份
 -- ---------------------------------------------------------------
--- 通用效应系统把行/成员证明/行删除编码在 `vuna-base` 的数据里；编译器
--- 按**这些全名**识别该编码（不是内建：base 是唯一真源，名字集中在此处，不再散落）。
--- 消费方：`Core/Eval.rowRemReduce`（行删除归约）、`Elab/Dict`（行成员证明构造）。
+-- 通用效应系统把行 / 行删除编码在 `vuna-base` 的数据里；编译器按**这些全名**识别该编码
+-- （不是内建：base 是唯一真源，名字集中在此处，不再散落）。
 -- 形状：`Row : Type 1`（`Nil` / `(::)`；行条目是 `EffLabel f`），
--- `Member` 3 索引（实例名、标签、行）或 2 索引（标签、行），
--- `rowRem : Type -> Row -> Row`（axiom，由编译器按标签值结构相等归约）。
+-- `rowRestrict : Type -> Row -> Row`（axiom，由编译器按标签值结构相等归约）。
 -- | 效应行族 `Base.Effect.Core.Row`（Type-1 数据）。
 export effRowFamilyName : String
 effRowFamilyName = langItemText LiEffRowFamilyName
@@ -639,48 +637,24 @@ effRowNilCtor = langItemText LiEffRowNilCtor
 export effRowConsCtor : String
 effRowConsCtor = langItemText LiEffRowConsCtor
 
--- | 行删除 `Base.Effect.Core.rowRem`（axiom，由编译器归约）。
-export effRowRemName : String
-effRowRemName = langItemText LiEffRowRemName
-
--- | 行拼接 `Base.Effect.Core.rowAppend`（axiom，由编译器归约：Nil 单位 + `::` 递归）。
-export effRowAppendName : String
-effRowAppendName = langItemText LiEffRowAppendName
-
--- | 行删除的新名字 `Base.Effect.Core.rowRestrict`（与 `rowRem` 同一条归约）。
+-- | 行删除 `Base.Effect.Core.rowRestrict`（axiom，由编译器归约）。
 export effRowRestrictName : String
 effRowRestrictName = langItemText LiEffRowRestrictName
 
--- | 行拼接的新名字 `Base.Effect.Core.rowExtend`（与 `rowAppend` 同一条归约）。
+-- | 行拼接 `Base.Effect.Core.rowExtend`（axiom，由编译器归约：Nil 单位 + `::` 递归）。
 export effRowExtendName : String
 effRowExtendName = langItemText LiEffRowExtendName
-
--- | 行成员证明族 `Base.Effect.Core.Member`（Type-1 归纳族）。
-export effMemberFamilyName : String
-effMemberFamilyName = langItemText LiEffMemberFamilyName
-
--- | 行成员证明构造子 `Base.Effect.Core.Member.Here`（头部命中）。
-export effMemberHereCtor : String
-effMemberHereCtor = langItemText LiEffMemberHereCtor
-
--- | 行成员证明构造子 `Base.Effect.Core.Member.There`（跳过头部）。
-export effMemberThereCtor : String
-effMemberThereCtor = langItemText LiEffMemberThereCtor
 
 -- | 无实例名的行标签 `Core.EffLabel`（`EffLabel : (Type -> Type) -> Type`）。
 export effLabelName : String
 effLabelName = langItemText LiEffLabelName
-
--- | 效应成员签名糖的锚点 `Core.HasEff`（`HasEff e r =>` 展开成 `Member (EffLabel e) r`）。
-export effHasEffName : String
-effHasEffName = langItemText LiEffHasEffName
 
 -- | 效应动作类型 `Base.Effect.Core.Eff`（`Eff : Row -> Type -> Type`，用户面效果类型）。
 export effTypeName : String
 effTypeName = langItemText LiEffTypeName
 
 -- | 宿主行标记 `Base.Effect.Host.HostOp`：出现在行里表示可能碰外部世界；
--- 宿主原语类型固定为 `Eff (HostOp :: Nil) a`，`rowRem` 不对它归约。
+-- 宿主原语类型固定为 `Eff (HostOp :: Nil) a`，`rowRestrict` 不对它归约。
 export effHostOpName : String
 effHostOpName = langItemText LiEffHostOpName
 

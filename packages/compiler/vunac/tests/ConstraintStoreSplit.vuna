@@ -71,13 +71,7 @@ ctorIndexDetachedFromConstraints : Bool
 ctorIndexDetachedFromConstraints =
   let
     ec0 =
-      ecAddConstraint
-        (ecAddConstraint ecEmpty CkDict 0 constraintDom Nothing 0)
-        CkRow
-        1
-        constraintDom
-        Nothing
-        0
+      ecAddConstraint (ecAddConstraint ecEmpty 0 constraintDom Nothing 0) 1 constraintDom Nothing 0
     ec1 = ecRecordTried ec0 0 3
     ec2 = ecPutCtorTbl ec1 (ctorTblOfDatas [])
   in ecPendingCount ec2 == 2 && ecNextConstraintId ec2 == 2 && ecTriedAt ec2 0 == Just 3
@@ -97,7 +91,7 @@ passMarkerTracksIdAndSols =
   let
     marked = ecPutPassMarker ecEmpty
     afterSol = ecPutSols marked [(0, constraintDom)]
-    afterAdd = ecAddConstraint marked CkDict 0 constraintDom Nothing 0
+    afterAdd = ecAddConstraint marked 0 constraintDom Nothing 0
   in ecDictPassIdle marked && not (ecDictPassIdle afterSol) && not (ecDictPassIdle afterAdd)
 
 -- pop / push / 记录重试各自只改自己那一份状态。
@@ -105,15 +99,9 @@ retryTableIndependentOfQueue : Bool
 retryTableIndependentOfQueue =
   let
     ec0 =
-      ecAddConstraint
-        (ecAddConstraint ecEmpty CkDict 0 constraintDom Nothing 0)
-        CkRow
-        1
-        constraintDom
-        Nothing
-        0
+      ecAddConstraint (ecAddConstraint ecEmpty 0 constraintDom Nothing 0) 1 constraintDom Nothing 0
     ec1 = ecRecordTried ec0 0 3
-    pushed = ecPushPending ec0 (Constraint 99 CkDict 0 constraintDom Nothing 0)
+    pushed = ecPushPending ec0 (Constraint 99 0 constraintDom Nothing 0)
   in ecPendingCount ec1
     == 2
     && ecNextConstraintId ec1

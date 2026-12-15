@@ -20,7 +20,7 @@ keep x =
     y = x
   in y
 
-named : {r : Row} -> {w : Member (EffLabel ConsoleOp) r} -> Eff r Int
+named : {r : Row} -> Eff ((EffLabel ConsoleOp) :: r) Int
 named = pure 5
 
 main : Int

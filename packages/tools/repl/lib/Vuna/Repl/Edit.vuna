@@ -62,7 +62,7 @@ export data EditOutcome(..) : Type where
   EditUnavailable : EditOutcome
 
 -- | 查询终端列数（转调 [Vuna.Repl.Term.termWidth]，便于调用方只 import 本模块）。
-export terminalWidth : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => Int -> Eff r Int
+export terminalWidth : {r : Row} -> Int -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Int
 terminalWidth n = termWidth n
 
 -- | 编辑器状态：缓冲字节、光标位置（字节偏移）、历史游标与草稿、反向搜索结果。
@@ -144,7 +144,7 @@ data Key : Type where
 
 -- | 跑一次行编辑：保存终端状态 → 进原始模式 → 开括号粘贴 → 渲染 → 主循环，最后恢复终端
 -- 状态并换行。返回 `EditUnavailable` 表示拿不到 / 进不了终端原始模式，调用方应回退到逐行读。
-export editLine : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r, HasEff StdinOp r => EditConfig -> Eff r EditOutcome
+export editLine : {r : Row} -> EditConfig -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: EffLabel StdinOp :: r) EditOutcome
 editLine cfg =
   do
     path <- termTmpPath 0
@@ -187,7 +187,7 @@ outcomeOf (EContinue st) = EditLine (strOf st.esBuf)
 -- | 内部：主循环——读一键 → 处理 → 重绘；`KIdle` 累计 20 个 tick（≈2s）查一次终端宽度，
 -- 变了就按新宽度重绘。`width` 是本次使用的列数（初值来自 Repl 的 `stty size`）。fuel 耗尽
 -- 返回 `ECancel`。
-editLoop : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r, HasEff StdinOp r => Int -> EditConfig -> Int -> Int -> EditState -> Eff r EditResult
+editLoop : {r : Row} -> Int -> EditConfig -> Int -> Int -> EditState -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: EffLabel StdinOp :: r) EditResult
 editLoop fuel cfg width tick st =
   if fuel <= 0 then
     pure ECancel
@@ -229,7 +229,7 @@ isIdleKey _ = False
 -- | 内部：读一个按键——单字节按键直接映射，`ESC` 交给序列解码；读不到字节（超时 / EOF）
 -- 给 `KIdle`。终端处于 `min 0 time 1`（0.1s 超时）模式，Esc 序列的后续字节也用同一超时读取，
 -- 因此单独的 Esc 键在超时后判为 `KEsc`。
-readKey : HasEff StdinOp r => Int -> Eff r Key
+readKey : {r : Row} -> Int -> Eff (EffLabel StdinOp :: r) Key
 readKey _ =
   do
     b <- termReadByte 0
@@ -260,20 +260,20 @@ readKey _ =
 
 -- | 内部：Esc 之后的字节——`[` 或 `O` 走 CSI / SS3 解码，没有后续字节（超时）给 `KEsc`，
 -- 其它给 `KIgnore`。
-readEscape : HasEff StdinOp r => Int -> Eff r Key
+readEscape : {r : Row} -> Int -> Eff (EffLabel StdinOp :: r) Key
 readEscape _ =
   do
     b2 <- termReadByte 0
     if b2 < 0 then pure KEsc else if b2 == 91 || b2 == 79 then csiKey 0 else pure KIgnore
 
 -- | 内部：CSI / SS3 序列 `ESC [ ... final` 的入口（参数位最多 16 字节）。
-csiKey : HasEff StdinOp r => Int -> Eff r Key
+csiKey : {r : Row} -> Int -> Eff (EffLabel StdinOp :: r) Key
 csiKey _ = csiParams 16 0 0
 
 -- | 内部：累积数字参数，按 final 字节收尾——字母走 `csiLetter`，`~` 走 `csiTilde`。数字累积进
 -- `acc`；`;` 只把参数计数 +1、不重置 `acc`，因此 `~` 前的多参数序列会得到拼接值。fuel 耗尽 /
 -- 读到 EOF / 未知 final 都给 `KIgnore`。
-csiParams : HasEff StdinOp r => Int -> Int -> Int -> Eff r Key
+csiParams : {r : Row} -> Int -> Int -> Int -> Eff (EffLabel StdinOp :: r) Key
 csiParams fuel acc digits =
   if fuel <= 0 then
     pure KIgnore
@@ -302,7 +302,7 @@ csiLetter _ = KIgnore
 
 -- | 内部：`~` 参数的映射——1/7 Home、4/8 End、3 Delete、200 读一整段括号粘贴内容；其余给
 -- `KIgnore`。
-csiTilde : HasEff StdinOp r => Int -> Eff r Key
+csiTilde : {r : Row} -> Int -> Eff (EffLabel StdinOp :: r) Key
 csiTilde 1 = pure KHome
 csiTilde 7 = pure KHome
 csiTilde 3 = pure KDelete
@@ -318,14 +318,14 @@ csiTilde _ = pure KIgnore
 -- 按键处理
 -- ---------------------------------------------------------------
 -- | 内部：按当前模式分派按键——搜索模式走 `applySearchKey`，否则走 `applyNormalKey`。
-applyKey : HasEff FsOp r, HasEff ConsoleOp r => EditConfig -> Key -> EditState -> Eff r EditResult
+applyKey : {r : Row} -> EditConfig -> Key -> EditState -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: r) EditResult
 applyKey cfg key st =
   if st.esSearching then applySearchKey cfg key st else applyNormalKey cfg key st
 
 -- | 内部：普通编辑模式的按键处理——可打印字节插入缓冲，Enter 提交，Ctrl-C 取消，空行
 -- Ctrl-D / EOF 结束会话；Tab 触发补全，Ctrl-L 清屏，Ctrl-R 进入反向搜索；其余键走编辑原语
 -- （移动、删除、kill、历史）。
-applyNormalKey : HasEff FsOp r, HasEff ConsoleOp r => EditConfig -> Key -> EditState -> Eff r EditResult
+applyNormalKey : {r : Row} -> EditConfig -> Key -> EditState -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: r) EditResult
 applyNormalKey cfg (KChar b) st =
   if b >= 32 then pure $ EContinue $ insertByte b st else pure (EContinue st)
 applyNormalKey cfg KEnter st = pure $ ESubmit $ strOf st.esBuf
@@ -361,7 +361,7 @@ applyNormalKey cfg KIgnore st = pure (EContinue st)
 -- | 内部：Ctrl-R 搜索模式的按键处理——字符追加查询、Backspace 删查询、Ctrl-R 跳到下一条
 -- 匹配（按实现从最旧起向新扫）、Enter 接受（无匹配时用查询文本当输入）、Esc / Ctrl-C /
 -- 左右键退出搜索；其余键忽略。
-applySearchKey : HasEff ConsoleOp r => EditConfig -> Key -> EditState -> Eff r EditResult
+applySearchKey : {r : Row} -> EditConfig -> Key -> EditState -> Eff (EffLabel ConsoleOp :: r) EditResult
 applySearchKey cfg (KChar b) st =
   if b >= 32 then pure $ EContinue $ searchQueryAppend cfg st b else pure (EContinue st)
 applySearchKey cfg KBackspace st = pure $ EContinue $ searchQueryBackspace cfg st
@@ -566,7 +566,7 @@ historyDown cfg st =
 -- | 内部：Tab 补全——按光标所在 token 与参数位种类取候选（普通位置用 `editCompletions`，
 -- 参数位用 [Vuna.Repl.Complete.argCompletions]）：唯一匹配直接补全，多匹配补最长公共前缀，
 -- 前缀没有变长则响铃。
-complete : HasEff FsOp r, HasEff ConsoleOp r => EditConfig -> EditState -> Eff r EditState
+complete : {r : Row} -> EditConfig -> EditState -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: r) EditState
 complete cfg st =
   let
     start = tokenStart st.esBuf st.esCursor
@@ -588,7 +588,7 @@ complete cfg st =
           in if byteLength common > byteLength prefix then pure (withBuf st (append (append (take start st.esBuf) (strUnpack common)) (drop st.esCursor st.esBuf)) (start + byteLength common)) else bell st
 
 -- | 内部：响铃（写一个 BEL，0x07）并原样返回状态。
-bell : HasEff ConsoleOp r => EditState -> Eff r EditState
+bell : {r : Row} -> EditState -> Eff (EffLabel ConsoleOp :: r) EditState
 bell st =
   do
     _ <- writeOut (strPack [7])
@@ -697,12 +697,12 @@ exitSearch st = EditState st.esBuf st.esCursor st.esHistIdx st.esDraft False [] 
 -- 渲染
 -- ---------------------------------------------------------------
 -- | 内部：按模式重绘——搜索态走 `redrawSearch`，否则 `redrawNormal`；返回写入的字节数。
-redraw : HasEff ConsoleOp r => EditConfig -> Int -> EditState -> Eff r Int
+redraw : {r : Row} -> EditConfig -> Int -> EditState -> Eff (EffLabel ConsoleOp :: r) Int
 redraw cfg width st = if st.esSearching then redrawSearch cfg st else redrawNormal cfg width st
 
 -- | 内部：重绘普通行——`\r` + 提示符 + 尾部窗口 + 清到行尾，再把光标左移「光标后内容」的
 -- 列数（不超过窗口列数）回到编辑位置。可用宽度下限 8 列。
-redrawNormal : HasEff ConsoleOp r => EditConfig -> Int -> EditState -> Eff r Int
+redrawNormal : {r : Row} -> EditConfig -> Int -> EditState -> Eff (EffLabel ConsoleOp :: r) Int
 redrawNormal cfg width st =
   let
     avail = imax 8 (width - cfg.editPromptWidth)
@@ -720,7 +720,7 @@ renderBytes (b :: rest) =
 
 -- | 内部：重绘 Ctrl-R 搜索提示（``(reverse-i-search)`query': match``，开色时提示部分上色），
 -- 再清到行尾。
-redrawSearch : HasEff ConsoleOp r => EditConfig -> EditState -> Eff r Int
+redrawSearch : {r : Row} -> EditConfig -> EditState -> Eff (EffLabel ConsoleOp :: r) Int
 redrawSearch cfg st =
   let
     queryText = strOf st.esQuery

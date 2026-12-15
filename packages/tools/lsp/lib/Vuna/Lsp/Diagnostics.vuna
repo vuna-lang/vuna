@@ -229,7 +229,7 @@ diagnosticJson label lines d =
 -- | 文档 URI → 包上下文。返回的 `String` 是判归属用的路径标签：URI 能解码出路径时是解码后的
 -- 路径（即使磁盘上不存在），解码不出时为空串；找不到文件或非 file URI 时退化到 cwd 的
 -- `contextForDir "."`，失败（`ErrC`）由调用方转成 0:0 的 `pkg: ...` 诊断。
-export contextForDoc : HasEff FsOp r, HasEff EnvOp r => String -> Eff r (Check (String, PackageContext))
+export contextForDoc : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check (String, PackageContext))
 contextForDoc uri =
   let
     path = decodeUri uri
@@ -291,7 +291,7 @@ export record DiagCache where
 
 -- | 内部：缓存 key = 编译器二进制指纹 + 上下文身份（包目录 + roots；包上下文与依赖图的变化
 -- 由 `dcStats` 面兜住）。
-ctxKeyOf : HasEff FsOp r, HasEff EnvOp r => PackageContext -> Eff r Int
+ctxKeyOf : {r : Row} -> PackageContext -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) Int
 ctxKeyOf ctx =
   do
     fp <- compilerFingerprintEff
@@ -338,7 +338,7 @@ neededInClosure closure (n :: rest) = memName n closure && neededInClosure closu
 
 -- | 内部：缓存是否可复用——label 与编译器指纹 / 包 key 一致，且工具会话在当前 stat
 -- 依赖表下命中（`Nothing` 一律不复用）。
-cacheFresh : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => Maybe DiagCache -> String -> PackageContext -> Eff r Bool
+cacheFresh : {r : Row} -> Maybe DiagCache -> String -> PackageContext -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Bool
 cacheFresh Nothing label ctx = pure False
 cacheFresh (Just c) label ctx =
   if c.dcLabel == label then
@@ -350,7 +350,7 @@ cacheFresh (Just c) label ctx =
 
 -- | 内部：建立会话——工具接口（依赖闭包 / 依赖哈希 / 本包 manifest）+ 本包干净模块 +
 -- 校验面。返回 `Nothing` 表示当前没有可校验的工具接口（每次请求走全量精化）。
-buildSession : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => PackageContext -> String -> String -> Maybe String -> Eff r (Maybe DiagCache)
+buildSession : {r : Row} -> PackageContext -> String -> String -> Maybe String -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Maybe DiagCache)
 buildSession ctx label text modName =
   do
     toolM <- depIfacesForToolSourceDetailed ctx label text
@@ -371,7 +371,7 @@ buildSession ctx label text modName =
             pure $ Just $ DiagCache label key ctx (Just tool) clean builtSec (append tool.tcStats [manifestInfo]) Nothing emptyFixityEnv emptyLintConfigEnv
 
 -- | 内部：会话里的工具接口可用且闭包未扩大 ⇒ 直接复用；否则（一次）重建。
-usableSession : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => Maybe DiagCache -> PackageContext -> String -> String -> Maybe String -> List Import -> Eff r (Maybe DiagCache)
+usableSession : {r : Row} -> Maybe DiagCache -> PackageContext -> String -> String -> Maybe String -> List Import -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Maybe DiagCache)
 usableSession cache ctx label text modName imports =
   do
     health <-
@@ -393,7 +393,7 @@ usableSession cache ctx label text modName imports =
 -- 外部改了某个同包模块时必须在下次请求就失效，否则同一进程里会一直复用陈旧接口；
 -- 因此只 stat 本次 import 闭包真正用到的干净模块（通常个位数）。
 -- | 内部：本包干净模块的新鲜度校验（本次 import 闭包用到的那些 stat 是否都未变）。
-sessionOwnFresh : HasEff FsOp r, HasEff EnvOp r => DiagCache -> List Import -> Eff r Bool
+sessionOwnFresh : {r : Row} -> DiagCache -> List Import -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) Bool
 sessionOwnFresh c imports =
   case c.dcTool of
     Nothing => pure True
@@ -405,7 +405,7 @@ sessionOwnFresh c imports =
       in allFresh c.dcBuiltSec (map euSourceOf used)
 
 -- | 内部：逐个判断源文件是否仍在 `builtSec` 之后未变（空表视为新鲜）。
-allFresh : HasEff FsOp r => Int -> List SourceInfo -> Eff r Bool
+allFresh : {r : Row} -> Int -> List SourceInfo -> Eff (EffLabel FsOp :: r) Bool
 allFresh builtSec [] = pure True
 allFresh builtSec (si :: rest) =
   do
@@ -433,7 +433,7 @@ diagsOfCheck label (ErrC e) = if diagOwns label e then [e] else []
 
 -- | 内部：buffer 与磁盘内容是否一致（按内容哈希比较，文件不存在为 `False`）。单模块写回的
 -- 前置条件：否则写下的 `SourceInfo` 与磁盘不符，读侧会判脏。
-diskMatches : HasEff FsOp r => String -> String -> Eff r Bool
+diskMatches : {r : Row} -> String -> String -> Eff (EffLabel FsOp :: r) Bool
 diskMatches label text =
   do
     exists <- fsFileExists label
@@ -450,7 +450,7 @@ isCleanModule session name = memName name (map euNameOf session.dcClean)
 
 -- | 内部：单文件增量精化（会话可用）——依赖接口 + 本包干净模块预置，只精化当前 buffer；
 -- `applied = False` 表示安全阀判定不适用，调用方应回退全量。
-incrementalCheckedOf : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => DiagCache -> ToolContext -> String -> String -> Maybe String -> List Import -> Bool -> Eff r (Check (Bool, List Diagnostic, Maybe CheckedPackage, Maybe AuxCache))
+incrementalCheckedOf : {r : Row} -> DiagCache -> ToolContext -> String -> String -> Maybe String -> List Import -> Bool -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (Bool, List Diagnostic, Maybe CheckedPackage, Maybe AuxCache))
 incrementalCheckedOf session tool label text _modName imports needPkg =
   let
     cleanNeeded = cleanNeededOf session tool imports
@@ -462,7 +462,7 @@ incrementalCheckedOf session tool label text _modName imports needPkg =
 
 -- | 内部：增量精化入口。返回（新会话,（错误, 警告））；会话为 `Nothing` 表示增量不适用、
 -- 调用方应回退全量。成功时把本次 termAux 缓存进会话，并在 buffer == 磁盘时写回模块接口。
-checkIncremental : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => DiagCache -> String -> String -> Maybe String -> List Import -> Eff r (Maybe DiagCache, List Diagnostic, List Diagnostic)
+checkIncremental : {r : Row} -> DiagCache -> String -> String -> Maybe String -> List Import -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Maybe DiagCache, List Diagnostic, List Diagnostic)
 checkIncremental session label text modName imports =
   case session.dcTool of
     Nothing => pure (Nothing, [], [])
@@ -489,7 +489,7 @@ checkIncremental session label text modName imports =
               pure (Nothing, [], [])
 
 -- | 内部：全量精化后的会话——命中既有缓存就沿用，否则按当前时间戳建一个无工具接口的会话。
-sessionForFull : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r => Maybe DiagCache -> PackageContext -> String -> Eff r DiagCache
+sessionForFull : {r : Row} -> Maybe DiagCache -> PackageContext -> String -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: r) DiagCache
 sessionForFull (Just c) ctx label = pure c
 sessionForFull Nothing ctx label =
   do
@@ -499,7 +499,7 @@ sessionForFull Nothing ctx label =
 
 -- | 内部：全量精化的精简入口（`dtCheckSourceChecked` 需要包上下文），成功后写回当前模块接口。
 -- 返回（会话,（错误, 警告））；原来没有缓存时仍返回 `Nothing`，避免把无接口会话带进后续请求。
-checkFullWith : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => Maybe DiagCache -> PackageContext -> String -> String -> Maybe String -> Eff r (Maybe DiagCache, List Diagnostic, List Diagnostic)
+checkFullWith : {r : Row} -> Maybe DiagCache -> PackageContext -> String -> String -> Maybe String -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Maybe DiagCache, List Diagnostic, List Diagnostic)
 checkFullWith cache ctx label text modName =
   do
     checkedR <- dtCheckSourceChecked ctx label text
@@ -522,7 +522,7 @@ checkFullWith cache ctx label text modName =
 -- | 内部：对一份源码跑语法级 lint，返回（更新后的会话, finding 转成的诊断）。
 -- 复用调用方已经拿到的 `ParsedSource`（fixity 与规则扫描共用一次词法）；配置与 fixity
 -- 缓存随会话推进。fixity 解析失败或 lint 失败时退化为空 finding。
-lintWithEnv : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => DiagCache -> String -> String -> ParsedSource -> Eff r (DiagCache, List Diagnostic)
+lintWithEnv : {r : Row} -> DiagCache -> String -> String -> ParsedSource -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (DiagCache, List Diagnostic)
 lintWithEnv c label text parsed =
   do
     cwd <- envGetCwd
@@ -579,7 +579,7 @@ findingDiagJson f =
 -- 一次请求的完整诊断链
 -- ---------------------------------------------------------------
 -- | 内部：DT 诊断——会话可用时走单文件增量精化，否则回退全量（诊断语义不变）。
-checkDiagnostics : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => Maybe DiagCache -> String -> PackageContext -> String -> Maybe String -> List Import -> Eff r (Maybe DiagCache, List Diagnostic, List Diagnostic)
+checkDiagnostics : {r : Row} -> Maybe DiagCache -> String -> PackageContext -> String -> Maybe String -> List Import -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Maybe DiagCache, List Diagnostic, List Diagnostic)
 checkDiagnostics cache label ctx text modName imports =
   do
     session <- usableSession cache ctx label text modName imports
@@ -594,7 +594,7 @@ checkDiagnostics cache label ctx text modName imports =
 
 -- | 一次诊断请求：URI + buffer 文本 → （新缓存,（路径标签, 诊断列表））。
 -- 发布链路与代码动作链路共用这一份结果（`UN_UnusedImport` 也在其中）。
-export diagnosticsForCached : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => Maybe DiagCache -> String -> String -> Eff r (Maybe DiagCache, String, List Diagnostic)
+export diagnosticsForCached : {r : Row} -> Maybe DiagCache -> String -> String -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Maybe DiagCache, String, List Diagnostic)
 diagnosticsForCached cache uri text =
   do
     ctxR <- contextForDoc uri
@@ -641,7 +641,7 @@ diagnosticsForCached cache uri text =
 -- 从源码加载 + 容错精化（语义最完整，但大文件上是秒级），只给需要洞上下文的 case split 用。
 -- 「依赖是否完整」= 走了 1 或 3；服务器按这个标记决定缓存能否复用给 case split。
 -- `allowBuild` 为 `False` 且没有既有缓存时跳过建会话（建会话要算接口闭包，是秒级固定开销）。
-export elabForDoc : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => Bool -> Bool -> Maybe DiagCache -> String -> String -> Eff r (Maybe DiagCache, Bool, DtElabInfo)
+export elabForDoc : {r : Row} -> Bool -> Bool -> Maybe DiagCache -> String -> String -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Maybe DiagCache, Bool, DtElabInfo)
 elabForDoc allowFull allowBuild cache uri text =
   do
     ctxR <- contextForDoc uri
@@ -687,7 +687,7 @@ elabForDoc allowFull allowBuild cache uri text =
 
 -- | 内部：增量装配路径下的目标与局部 binder 类型；`applied = False` 表示安全阀判定
 -- 不适用，调用方应退到本地 / 全量路径。
-elabIncrementalOf : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => DiagCache -> ToolContext -> String -> String -> Maybe String -> List Import -> Eff r (Check (Bool, DtElabInfo, Maybe AuxCache))
+elabIncrementalOf : {r : Row} -> DiagCache -> ToolContext -> String -> String -> Maybe String -> List Import -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (Bool, DtElabInfo, Maybe AuxCache))
 elabIncrementalOf c tool label text _modName imports =
   let
     cleanNeeded = cleanNeededOf c tool imports
@@ -716,7 +716,7 @@ setAuxCache c aux =
     c.dcLintCfg
 
 -- | 洞目标（hover / case split）：与 `elabForDoc` 同源，只取 goals 分量。
-export goalsForDoc : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => Bool -> Bool -> Maybe DiagCache -> String -> String -> Eff r (Maybe DiagCache, Bool, List DtGoalInfo)
+export goalsForDoc : {r : Row} -> Bool -> Bool -> Maybe DiagCache -> String -> String -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Maybe DiagCache, Bool, List DtGoalInfo)
 goalsForDoc allowFull allowBuild cache uri text =
   do
     r <- elabForDoc allowFull allowBuild cache uri text
@@ -728,7 +728,7 @@ goalsForDoc allowFull allowBuild cache uri text =
 -- 比整包从源码重读重精化快一个量级。`allowFull` 时（case split 需要完整洞上下文）再退回整包
 -- 从源码加载。返回的「依赖是否完整」标记：`allowFull` 时恒为 `True`（已尝试整包加载，失败则
 -- 退回本地目标），否则为 `False`。
-elabLocalOrFull : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => Bool -> Maybe DiagCache -> PackageContext -> String -> String -> Eff r (Maybe DiagCache, Bool, DtElabInfo)
+elabLocalOrFull : {r : Row} -> Bool -> Maybe DiagCache -> PackageContext -> String -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Maybe DiagCache, Bool, DtElabInfo)
 elabLocalOrFull allowFull cache ctx label text =
   do
     _ <- pure (obsMark "vuna.lsp.goals.local")
@@ -751,7 +751,7 @@ elabLocalOrFull allowFull cache ctx label text =
 -- `builtinGlobals` 只含 Int/String/Float 这类 intrinsic，`Bool` / `List` 是 `Core` 的
 -- 数据声明，依赖它们（或依赖 reexport 它们的 base）的文件在纯 `builtinGlobals` 起点上会
 -- 报「未知名字 Core.Bool」。全量 check 用 `builtinIfacesFor` 起精化，这里与它对齐。
-fullTolerantInfo : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => PackageContext -> String -> String -> Eff r (Check DtElabInfo)
+fullTolerantInfo : {r : Row} -> PackageContext -> String -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check DtElabInfo)
 fullTolerantInfo ctx label text =
   do
     projectR <- Flatten.loadModuleSourceWithPreloaded ctx label text (builtinModulesFor ctx)
@@ -771,7 +771,7 @@ fullTolerantInfo ctx label text =
       )
 
 -- | 内部：只精化当前 buffer 的目标与局部 binder 类型（一次解析同时供 fixity 与 tolerant 精化）。
-localElabAt : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => PackageContext -> String -> String -> Eff r DtElabInfo
+localElabAt : {r : Row} -> PackageContext -> String -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) DtElabInfo
 localElabAt ctx label text =
   case parseSourceDetailed label text of
     ErrC _e => pure dtElabInfoEmpty
@@ -793,7 +793,7 @@ localElabAt ctx label text =
               )
 
 -- | 局部 binder 查询（hover 用）：当前 buffer 的容错精化结果，不建会话。
-export localsForDoc : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> String -> Eff r (List DtLocalBindInfo)
+export localsForDoc : {r : Row} -> String -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (List DtLocalBindInfo)
 localsForDoc uri text =
   do
     ctxR <- contextForDoc uri
@@ -815,7 +815,7 @@ publishDiagnostics uri version text diags =
     (JObj [("uri", JStr uri), ("version", JNum version), ("diagnostics", JArr jsonDiags)])
 
 -- | 一次请求的完整发布帧 + 更新后的会话缓存（LSP 门面持有缓存，跨请求复用）。
-export publishDiagnosticsCached : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => Maybe DiagCache -> String -> Int -> String -> Eff r (Maybe DiagCache, Json)
+export publishDiagnosticsCached : {r : Row} -> Maybe DiagCache -> String -> Int -> String -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Maybe DiagCache, Json)
 publishDiagnosticsCached cache uri version text =
   do
     result <- diagnosticsForCached cache uri text
@@ -827,7 +827,7 @@ export publishDiagnosticsEmpty : String -> Int -> Json
 publishDiagnosticsEmpty uri version = publishDiagnostics uri version "" []
 
 -- | 无会话的便捷入口（测试 / 一次性请求）：内部从 `Nothing` 缓存起链，只返回发布帧。
-export publishDiagnosticsFor : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> Int -> String -> Eff r Json
+export publishDiagnosticsFor : {r : Row} -> String -> Int -> String -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Json
 publishDiagnosticsFor uri version text =
   do
     result <- publishDiagnosticsCached Nothing uri version text
@@ -838,7 +838,7 @@ publishDiagnosticsFor uri version text =
 -- 整包 check 的略有差异（擦除位残 meta 不同），重写会让依赖者的 `euDepHashes` 失配。
 -- 冷启动（还没有工具会话）用整包接口兜底写；失败静默跳过，不影响诊断。
 -- 无模块名（`Nothing`）时原样返回会话。
-writeBackModule : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => DiagCache -> String -> String -> CheckedPackage -> Maybe String -> Eff r DiagCache
+writeBackModule : {r : Row} -> DiagCache -> String -> String -> CheckedPackage -> Maybe String -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) DiagCache
 writeBackModule session label text checked Nothing = pure session
 writeBackModule session label text checked (Just name) =
   do

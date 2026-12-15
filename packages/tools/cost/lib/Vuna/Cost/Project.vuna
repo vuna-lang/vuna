@@ -67,14 +67,14 @@ projectOfTexts (triple :: rest) =
               Just md => OkC (loadedOf pkg md sf :: more)
 
 -- | 读取并解析各扫描根（目录缺失按空处理，同 [Vuna.Toolkit.SourceScan] 的口径）。
-export loadProject : HasEff FsOp r => List String -> Eff r (Check (List LoadedModule))
+export loadProject : {r : Row} -> List String -> Eff (EffLabel FsOp :: r) (Check (List LoadedModule))
 loadProject roots =
   do
     triples <- readRoots roots
     pure (projectOfTexts triples)
 
 -- | 内部：逐根读取 `.vuna` 文件。
-readRoots : HasEff FsOp r => List String -> Eff r (List (String, String, String))
+readRoots : {r : Row} -> List String -> Eff (EffLabel FsOp :: r) (List (String, String, String))
 readRoots [] = pure []
 readRoots (root :: rest) =
   do
@@ -84,7 +84,7 @@ readRoots (root :: rest) =
     pure (append here more)
 
 -- | 内部：逐文件读文本。
-readFiles : HasEff FsOp r => String -> List String -> Eff r (List (String, String, String))
+readFiles : {r : Row} -> String -> List String -> Eff (EffLabel FsOp :: r) (List (String, String, String))
 readFiles _ [] = pure []
 readFiles pkg (path :: rest) =
   do

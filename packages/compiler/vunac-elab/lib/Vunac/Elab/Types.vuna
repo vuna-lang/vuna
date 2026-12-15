@@ -203,17 +203,11 @@ instStoreFamily store fam =
 -- 精化状态：下一个元变量编号、已解元变量（level 形态的 Value）、已精化的定义体、
 -- 已声明的归纳族（case 精化需要知道族的构造子 telescope）。
 -- `dgoals` 是延迟的字典约束——类参数未解时延迟成裸元变量，解后由 `resolveDictGoals` 回填。
--- 统一约束存储。`Constraint` 同时承载字典目标与行成员目标（kind 区分），带稳定 id、
--- 延迟点 span 与创建深度（诊断/作用域检查用；由延迟点填）。
--- | 延迟约束的类别：`CkDict` 是字典目标，`CkRow` 是行成员（效应）目标。
-export data ConstraintKind(..) : Type where
-  CkDict : ConstraintKind
-  CkRow : ConstraintKind
-
--- | 一条延迟约束：稳定 id、类别、待解元变量、目标域值、延迟点 span 与创建深度。
+-- 统一约束存储。`Constraint` 是延迟的字典目标，带稳定 id、延迟点 span 与创建深度
+-- （诊断/作用域检查用；由延迟点填）。
+-- | 一条延迟约束：稳定 id、待解元变量、目标域值、延迟点 span 与创建深度。
 export record Constraint(..) where
   conId : Int
-  conKind : ConstraintKind
   conMeta : Int
   conDom : Value
   conSpan : Maybe Span
@@ -310,11 +304,11 @@ setPass : ConstraintStore -> PassMarker -> ConstraintStore
 setPass (ConstraintStore q i r _) p = ConstraintStore q i r p
 
 -- 入队并分配 id：唯一同时推进队列与 id 的状态入口。
-storeAddConstraint : ConstraintStore -> ConstraintKind -> Int -> Value -> Maybe Span -> Int -> ConstraintStore
-storeAddConstraint (ConstraintStore q ids r p) kind meta dom span depth =
+storeAddConstraint : ConstraintStore -> Int -> Value -> Maybe Span -> Int -> ConstraintStore
+storeAddConstraint (ConstraintStore q ids r p) meta dom span depth =
   let
     (cid, ids2) = idAllocTake ids
-  in ConstraintStore (pendingPush (Constraint cid kind meta dom span depth) q) ids2 r p
+  in ConstraintStore (pendingPush (Constraint cid meta dom span depth) q) ids2 r p
 
 -- | 空约束存储：无待处理约束、id 从 0 开始、无已尝试记录、无上一轮快照。
 export csEmpty : ConstraintStore
@@ -345,7 +339,7 @@ export record Ec(..) where
   -- 实例表是 `InstStore`（权威列表 + 按头族索引）。
   ecInsts : InstStore
   ecClasses : List DtClass
-  -- 统一约束存储：字典目标与行成员目标共用一张待处理表。
+  -- 统一约束存储：延迟字典目标。
   ecConstraints : ConstraintStore
   ecDefTbl : HashMap String Term
   ecGlobalsTbl : HashMap String Term
@@ -496,9 +490,9 @@ ecPutPending ec pending2 =
   ecPutConstraints ec $ setQueue (ecConstraints ec) $ pendingReplace pending2
 
 -- | 分配新 id 并把一条约束追加到待处理队列末尾。
-export ecAddConstraint : Ec -> ConstraintKind -> Int -> Value -> Maybe Span -> Int -> Ec
-ecAddConstraint ec kind meta dom span depth =
-  ecPutConstraints ec (storeAddConstraint (ecConstraints ec) kind meta dom span depth)
+export ecAddConstraint : Ec -> Int -> Value -> Maybe Span -> Int -> Ec
+ecAddConstraint ec meta dom span depth =
+  ecPutConstraints ec (storeAddConstraint (ecConstraints ec) meta dom span depth)
 
 -- 已尝试记录（epoch = 解表长度）。
 -- | 查某个约束上次尝试时的 epoch（解表长度）；没试过返回 Nothing。

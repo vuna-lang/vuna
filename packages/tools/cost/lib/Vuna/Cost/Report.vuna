@@ -216,7 +216,7 @@ witnessText analysis =
 
 -- | 递归分析多个扫描根；目录缺失按空处理（同 [Vuna.Toolkit.SourceScan] 的口径）。
 -- 所有根一起加载成一个项目：模块按 import 图拓扑序分析，跨模块调用合成到摘要上。
-export analyzeRoots : HasEff FsOp r => Int -> List String -> Eff r (Check (List DefCost))
+export analyzeRoots : {r : Row} -> Int -> List String -> Eff (EffLabel FsOp :: r) (Check (List DefCost))
 analyzeRoots fuel roots =
   do
     checked <- loadProject roots

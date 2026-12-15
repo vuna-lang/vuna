@@ -21,7 +21,7 @@ export buildVersionFileName : String
 buildVersionFileName = "build-version"
 
 -- | 读自身二进制旁的 `build-version`；缺失时回退 `vunaVersion`。
-export buildVersionEff : HasEff FsOp r, HasEff EnvOp r => Eff r String
+export buildVersionEff : {r : Row} -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) String
 buildVersionEff =
   do
     exe <- envExecPath
@@ -36,7 +36,7 @@ parentDir : String -> String
 parentDir path = String.join "/" $ List.reverse $ List.drop 1 $ List.reverse $ String.split "/" path
 
 -- | 内部：读第一个存在的文件（去首尾空白）。
-readFirst : HasEff FsOp r => List String -> Eff r (Maybe String)
+readFirst : {r : Row} -> List String -> Eff (EffLabel FsOp :: r) (Maybe String)
 readFirst [] = pure Nothing
 readFirst (path :: rest) =
   do

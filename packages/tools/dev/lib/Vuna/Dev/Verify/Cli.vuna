@@ -33,12 +33,12 @@ parseArgsIn : List String -> List String -> Check Parsed
 parseArgsIn path more = parseTableArgs "vuna-dev" GateSpec.commands path more
 
 -- | 内部：gate 的用法错误。
-usageFor : HasEff ConsoleOp r => List String -> Eff r Int
+usageFor : {r : Row} -> List String -> Eff (EffLabel ConsoleOp :: r) Int
 usageFor path =
   usageErrorInAs "vuna-dev" GateSpec.commands (renderOverviewAs "vuna-dev" GateSpec.commands) path
 
 -- | `vuna-dev verify` 的入口。
-export verifyArgs : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => List String -> Eff r Int
+export verifyArgs : {r : Row} -> List String -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Int
 verifyArgs ("validate" :: more) = validateArgs more
 verifyArgs ("plan" :: more) = planArgs more
 verifyArgs ("run" :: more) = runArgs more
@@ -48,7 +48,7 @@ verifyArgs (name :: more) =
 verifyArgs [] = usageFor ["verify"]
 
 -- | `verify list`：按登记顺序打印名字、kind、cost。
-listArgs : HasEff FsOp r, HasEff ConsoleOp r, HasEff EnvOp r => List String -> Eff r Int
+listArgs : {r : Row} -> List String -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: r) Int
 listArgs more =
   case parseArgsIn ["verify", "list"] more of
     ErrC e => toolError (diagText e)
@@ -63,7 +63,7 @@ listArgs more =
             OkC reg => printSpecs reg.registryChecks
 
 -- | 内部：打印登记项列表。
-printSpecs : HasEff ConsoleOp r => List CheckSpec -> Eff r Int
+printSpecs : {r : Row} -> List CheckSpec -> Eff (EffLabel ConsoleOp :: r) Int
 printSpecs [] = pure 0
 printSpecs (spec :: rest) =
   do
@@ -72,7 +72,7 @@ printSpecs (spec :: rest) =
     printSpecs rest
 
 -- | `verify validate`：登记表、脚本、能力名与 profile 覆盖的一致性。
-validateArgs : HasEff FsOp r, HasEff ConsoleOp r, HasEff EnvOp r => List String -> Eff r Int
+validateArgs : {r : Row} -> List String -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: r) Int
 validateArgs more =
   case parseArgsIn ["verify", "validate"] more of
     ErrC e => toolError (diagText e)
@@ -194,11 +194,11 @@ lastString (_ :: rest) = lastString rest
 lastString [] = ""
 
 -- | 内部：case 引用的脚本是否存在。
-missingCaseScripts : HasEff FsOp r => Registry -> List String -> Eff r (List String)
+missingCaseScripts : {r : Row} -> Registry -> List String -> Eff (EffLabel FsOp :: r) (List String)
 missingCaseScripts reg paths = missingCaseScriptsGo reg paths []
 
 -- | 内部：missingCaseScripts 的递归实现。
-missingCaseScriptsGo : HasEff FsOp r => Registry -> List String -> List String -> Eff r (List String)
+missingCaseScriptsGo : {r : Row} -> Registry -> List String -> List String -> Eff (EffLabel FsOp :: r) (List String)
 missingCaseScriptsGo _ [] acc = pure (reverse acc)
 missingCaseScriptsGo reg (path :: rest) acc =
   do
@@ -301,7 +301,7 @@ omissionNameOf : Omission -> String
 omissionNameOf om = om.omitName
 
 -- | 内部：分区检查必须覆盖各自 side 的包闭包（根包从 observe 的 `packages/<dir>` 推出）。
-sideCoverageProblems : HasEff FsOp r, HasEff EnvOp r => Registry -> Eff r (List String)
+sideCoverageProblems : {r : Row} -> Registry -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (List String)
 sideCoverageProblems reg =
   do
     nodesR <- loadNodes reg.registryRoot
@@ -393,7 +393,7 @@ collectUnknownNeeds : List CheckSpec -> List String
 collectUnknownNeeds specs = nubNames (concatMap unknownNeedsOf specs)
 
 -- | `verify plan`：输出计划。
-planArgs : HasEff FsOp r, HasEff ConsoleOp r, HasEff EnvOp r, HasEff ProcessOp r => List String -> Eff r Int
+planArgs : {r : Row} -> List String -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Int
 planArgs more =
   case parseArgsIn ["verify", "plan"] more of
     ErrC e => toolError (diagText e)
@@ -413,7 +413,7 @@ planArgs more =
                     pure 0
 
 -- | `verify run`：计算计划并在本地执行。
-runArgs : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => List String -> Eff r Int
+runArgs : {r : Row} -> List String -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Int
 runArgs more =
   case parseArgsIn ["verify", "run"] more of
     ErrC e => toolError (diagText e)
@@ -446,7 +446,7 @@ deferredOwner [] = ""
 deferredOwner ((_, owner) :: _) = owner
 
 -- | 内部：执行前的一行计划摘要。
-printPlanBanner : HasEff ConsoleOp r => Plan -> Eff r Unit
+printPlanBanner : {r : Row} -> Plan -> Eff (EffLabel ConsoleOp :: r) Unit
 printPlanBanner plan =
   do
     _ <-
@@ -458,7 +458,7 @@ printPlanBanner plan =
     pure MkUnit
 
 -- | 内部：预算推迟摘要。
-printDeferredBanner : HasEff ConsoleOp r => List (String, String) -> Eff r Unit
+printDeferredBanner : {r : Row} -> List (String, String) -> Eff (EffLabel ConsoleOp :: r) Unit
 printDeferredBanner [] = pure MkUnit
 printDeferredBanner xs =
   do
@@ -466,7 +466,7 @@ printDeferredBanner xs =
     pure MkUnit
 
 -- | 内部：发布挂起摘要。
-printOmittedBanner : HasEff ConsoleOp r => List (String, String) -> Eff r Unit
+printOmittedBanner : {r : Row} -> List (String, String) -> Eff (EffLabel ConsoleOp :: r) Unit
 printOmittedBanner [] = pure MkUnit
 printOmittedBanner xs =
   do
@@ -479,7 +479,7 @@ isNonPathLabel l = startsWith "type:" l || l == "bootstrap"
 
 -- | 内部：从参数得到计划。`--check` 直接点名，其余走 planner。
 -- 返回值最后一项是去重上下文（完整计划顺序），执行层按它分配 case。
-planFromArgs : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => Registry -> Parsed -> Eff r (Check (Plan, List InventoryCase, List InventoryCase, List PlanItem))
+planFromArgs : {r : Row} -> Registry -> Parsed -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (Plan, List InventoryCase, List InventoryCase, List PlanItem))
 planFromArgs reg parsed =
   do
     changed <- changedLabels reg parsed
@@ -619,7 +619,7 @@ maxInt : Int -> Int -> Int
 maxInt a b = if a > b then a else b
 
 -- | 内部：`--changed REV` 用分类器派生包 / kind 触发标签（不读 GitHub label）。
-changedLabels : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => Registry -> Parsed -> Eff r (List String)
+changedLabels : {r : Row} -> Registry -> Parsed -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (List String)
 changedLabels reg parsed =
   case flagValue parsed "changed" of
     Nothing => pure []

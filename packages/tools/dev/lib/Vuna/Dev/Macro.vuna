@@ -18,14 +18,14 @@ import Vuna.Dev.Commands as DevSpec
 import Vuna.Json
 
 -- | `vuna-dev macro FILE [--json]`。
-export macroArgs : HasEff FsOp r, HasEff ConsoleOp r => List String -> Eff r Int
+export macroArgs : {r : Row} -> List String -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: r) Int
 macroArgs rest =
   case rest of
     ["--json", path] => runMacro True path
     [path] => runMacro False path
     _ => usageErrorForInAs "vuna-dev" DevSpec.commands ["macro"]
 
-runMacro : HasEff FsOp r, HasEff ConsoleOp r => Bool -> String -> Eff r Int
+runMacro : {r : Row} -> Bool -> String -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: r) Int
 runMacro json path =
   do
     text <- EffFs.fsReadFile path

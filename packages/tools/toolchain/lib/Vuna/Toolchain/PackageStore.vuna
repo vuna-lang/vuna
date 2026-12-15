@@ -51,7 +51,7 @@ packageCodec : String
 packageCodec = "pkg-source 1"
 
 -- | 写对象（原子替换；地址由调用方给出并已在写前校验）。
-export writeObjectEff : HasEff FsOp r, HasEff ProcessOp r => String -> String -> List PackageFile -> Eff r Int
+export writeObjectEff : {r : Row} -> String -> String -> List PackageFile -> Eff (EffLabel FsOp :: EffLabel ProcessOp :: r) Int
 writeObjectEff root digest files =
   do
     _ <- ensureDirPath (packageObjectsDir root)
@@ -62,7 +62,7 @@ writeObjectEff root digest files =
       pure 0
 
 -- | 读对象（framing + 内容地址校验后解码）；缺失/损坏 ⇒ `Nothing`。
-export readObjectEff : HasEff FsOp r => String -> String -> Eff r (Maybe (List PackageFile))
+export readObjectEff : {r : Row} -> String -> String -> Eff (EffLabel FsOp :: r) (Maybe (List PackageFile))
 readObjectEff root digest =
   do
     payload <- storeReadAsEff packageTag packageCodec digest (objectPathOf root digest)
@@ -73,7 +73,7 @@ readObjectEff root digest =
       )
 
 -- | 物化视图是否完整（`.complete` 内容必须等于摘要）。
-export isMaterializedEff : HasEff FsOp r => String -> String -> Eff r Bool
+export isMaterializedEff : {r : Row} -> String -> String -> Eff (EffLabel FsOp :: r) Bool
 isMaterializedEff root digest =
   do
     let
@@ -90,7 +90,7 @@ isMaterializedEff root digest =
 -- | 物化：逐文件写盘，写**出处记录**，最后写 `.complete`（提交点）；并发重复物化是幂等的。
 -- `source` 是 `depSourceText`（声明的源文本）：只追加到 `.origin`，项目 store 内同一摘要
 -- 可以有多个等价来源。出处写在提交点之前，因此「视图完整 ⇒ 出处已记录」。
-export materializeEff : HasEff FsOp r, HasEff ProcessOp r => String -> String -> String -> List PackageFile -> Eff r Int
+export materializeEff : {r : Row} -> String -> String -> String -> List PackageFile -> Eff (EffLabel FsOp :: EffLabel ProcessOp :: r) Int
 materializeEff root digest source files =
   do
     let
@@ -104,7 +104,7 @@ materializeEff root digest source files =
 
 -- | 出处记录（`<dir>/.origin`）：每行一个来源文本，已有则不动，否则追加。
 -- 格式由 `Vunac.Frontend.Packages.Pkg` 的 `originRecordPath` / 校验口径定义。
-export recordOriginEff : HasEff FsOp r => String -> String -> Eff r Int
+export recordOriginEff : {r : Row} -> String -> String -> Eff (EffLabel FsOp :: r) Int
 recordOriginEff dir source =
   do
     let
@@ -132,7 +132,7 @@ appendOriginLine originText source =
   in if kept == "" then "${source}\n" else "${kept}\n${source}\n"
 
 -- | 内部：把包文件列表逐个写进物化目录，每个文件前先建好父目录。
-writePackageFiles : HasEff FsOp r, HasEff ProcessOp r => String -> List PackageFile -> Eff r Int
+writePackageFiles : {r : Row} -> String -> List PackageFile -> Eff (EffLabel FsOp :: EffLabel ProcessOp :: r) Int
 writePackageFiles dir [] = pure 0
 writePackageFiles dir (f :: rest) =
   do
