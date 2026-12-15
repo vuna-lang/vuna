@@ -17,8 +17,8 @@
 - **提交聚焦，PR 完整**：一个提交只做一件事；PR 要能独立 review / 验证 / 回滚。不要把一件
   完整工作按提交拆成串行小 PR，也不要给 PR 建 stack。
 - **开 PR 前 `rebase -i`**：不留 `fixup!` / `squash!` / `WIP`；`chore(bootstrap):` 独立提交。
-- **不要手改 `bootstrap.lock`**：发布 PR 的 CI 会把它与 `vuna.toml` 写成同一个版本；发布流程
-  之外只能用 `scripts/release/pin-bootstrap.sh` 修，且锚点只能指向已发布的产物。
+- **不要手改 `bootstrap.lock`**：它由 `release.yml` 在发布之后自动开 PR 前进；发布流程之外只能
+  用 `scripts/release/pin-bootstrap.sh` 修，且锚点只能指向已发布的产物。
 - **不要用主仓的编译器验证副 worktree**：版本不匹配会静默跑旧编译器；副 worktree 里用
   `nix run .#vuna --`。
 - **不要伪造验证**：「CI 绿了 / 这次没超时」不等于验证完成；本地能跑的检查先跑，跑不了的

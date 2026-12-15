@@ -136,18 +136,18 @@ git -C <MAIN_ROOT> pull --ff-only
 ## 7. 自举锚点
 
 - 仓库里没有编译器源码的生成物：stage 0 是 `bootstrap.lock` 指向的**已发布二进制**
-  （`vunac-<version>-x86_64-linux.tar.zst`，托管在 `bootstrap` 产物库），nix 只校验 sha256
-  后解包。口径见 [`bootstrap.md`](../compiler/bootstrap.md)。
-- **锚点与版本在同一个提交里前进**：发布 PR 的 CI（`release-prep`）构建这一版的全部产物，
-  然后把 `vuna.toml` 与 `bootstrap.lock` 都写成新版本、amend 进发布提交。普通 PR 不动锚点。
+  （`vunac-<version>-x86_64-linux.tar.zst`），nix 只校验 sha256 后解包。口径见
+  [`bootstrap.md`](../compiler/bootstrap.md)。
+- 锚点在**发布之后**由 `release.yml` 自动前进：发完 `v<version>` 后它开一个只改
+  `bootstrap.lock` 的 PR 并 arm。普通 PR 不动锚点。
 - **不要手改 `bootstrap.lock`**：发布流程之外需要修复时用
   `scripts/release/pin-bootstrap.sh [VERSION]`（从该版本 Release 的 `SHA256SUMS` 取摘要）。
 - 普通 PR 不必动锚点：硬要求只有「锚点能编译当前源码」。要用新语法 / 新 API 时，等含它的
-  版本发布后再改（在那之前用 `-- BOOTSTRAP-TODO(<version>): …` 或 `TODO.md` 排期）。
-- 版本发布 PR 用 `scripts/release/please.sh <version>` 生成：它只开一个占位 PR，版本号、锚点、
-  产物都由 PR 的 `release-prep` 写完；合并后 `release.yml` 打 tag 并转正同一批字节（口径见
+  版本发布、锚点 PR 合并后再改（在那之前用 `-- BOOTSTRAP-TODO(<version>): …` 或 `TODO.md` 排期）。
+- 版本发布分两段：`scripts/release/please.sh <version>` 只开 **bump PR**（可审核发布说明），
+  合并后 `release.yml` 在**这个合并提交**上构建、打 tag、发布，再开锚点 PR（口径见
   [release.md](release.md) §7）。
-- 合并用 rebase；发布提交在历史里只有一条（`chore(release): <version>`）。
+- 合并用 rebase；bump PR 与锚点 PR 各自独立成一条提交。
 
 ## 8. 大任务拆 phase（串行 PR）
 
