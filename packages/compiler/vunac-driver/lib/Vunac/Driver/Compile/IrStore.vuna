@@ -1,6 +1,6 @@
 -- 模块级 `IrUnit` 的落盘位置与读写。
 --
--- 与精化单元同一套对象库约定：物理路径 `<包状态>/ir/<pkgKey>/<模块名路径>.ir`，
+-- 与精化单元同一套对象库约定：物理路径 `<包状态>/<内建 Core 摘要>/ir/<pkgKey>/<模块名路径>.ir`，
 -- 文件是标准 `Store` framing；codec 写 `ir-unit 1@<输入摘要>`，tag 写编译器身份。
 -- 输入摘要以 `ClosureMod.cmAddr` 为基础（包身份 / 模块源摘要 / 包环境 / 直接依赖源摘要），
 -- 因此源不变、编译器不变时可以直接复用 lowering 结果；任一变化都按 miss 回退现场 lowering。
@@ -14,6 +14,7 @@ import Vunac.Base.Check
 import Vunac.Base.CompilerObs
 import Vunac.Base.Store
 import Vunac.Driver.Compile.IfaceStore
+import Vunac.Driver.StoreNs
 import Vunac.Frontend.Packages.Pkg
 import Vunac.Frontend.Packages.StateDir
 import Vunac.Loader.ClosureGraph
@@ -67,7 +68,7 @@ export irUnitDirEff : HasEff EnvOp r => PackageContext -> ClosureMod -> Eff r St
 irUnitDirEff ctx m =
   do
     state <- irUnitBaseDirEff ctx m
-    pure (pkgIrDirOf state m.cmPkgKey)
+    pure (pkgIrDirOf (scopedStateDir state) m.cmPkgKey)
 
 -- | 模块 IR 文件（读路径，不创建）。
 export irUnitPathEff : HasEff EnvOp r => PackageContext -> ClosureMod -> Eff r String
@@ -82,7 +83,7 @@ ownIrUnitPathEff ctx m =
   do
     state <- ensurePkgStateDirEff (contextDir ctx)
     let
-      path = "${pkgIrDirOf state m.cmPkgKey}/${modulePathOf m.cmName}.ir"
+      path = "${pkgIrDirOf (scopedStateDir state) m.cmPkgKey}/${modulePathOf m.cmName}.ir"
     in do
       _ <- ensureDirEff (strLength path + 2) (parentOfPath path)
       pure path
