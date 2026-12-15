@@ -1,0 +1,5 @@
+[package]
+name = "gccompile"
+
+[dependencies]
+vuna-base = "../../../../../../../packages/shared/base"

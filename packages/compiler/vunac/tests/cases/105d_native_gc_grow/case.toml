@@ -49,9 +49,3 @@ out-equals = "777784"
 exec = ["sh", "-c", "n=$(VUNA_NATIVE_GC_STRESS=1024 VUNA_NATIVE_GC_LOG=1 \"$TMPDIR/out/bin/gcgrow\" 2>&1 >/dev/null | grep -c 'gc n='); echo \"sampled=$n\"; test \"$n\" -gt 0 && test \"$n\" -lt 1000"]
 merge = true
 exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "\"$VUNAC\" compile \"$WORK/app/Main.vuna\" \"$TMPDIR/a\" --target native && VUNA_NATIVE_GC_MIN=4096 VUNA_NATIVE_GC_LOG=1 VUNA_NATIVE_GC_STRESS=1 \"$VUNAC\" compile \"$WORK/app/Main.vuna\" \"$TMPDIR/b\" --target native && diff -r \"$TMPDIR/a\" \"$TMPDIR/b\""]
-merge = true
-exit = 0
-timeout = 300
