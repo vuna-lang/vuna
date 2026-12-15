@@ -3,7 +3,9 @@ name = "vuna-iface-selftest"
 cost = "fast"
 tags = ["kind:static", "side:compiler"]
 weight = 40
-requires = ["vunac"]
+requires = ["alt-native", "vunac"]
+env = { VUNAC = "$VUNA_ALT_NATIVE" }
+subject = "stage1"
 description = "接口载荷哈希自证"
 
 [[observe]]

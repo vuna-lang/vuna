@@ -1,7 +1,7 @@
 [check]
 name = "vuna-verify-validate"
 cost = "fast"
-tags = ["kind:static", "always"]
+tags = ["kind:static", "side:compiler", "side:tools", "kind:ci"]
 weight = 1
 requires = ["vuna-dev"]
 description = "登记表 ↔ 脚本 ↔ 能力名一致，且两侧分区检查覆盖各自包闭包"
