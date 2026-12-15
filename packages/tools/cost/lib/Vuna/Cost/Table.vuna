@@ -752,7 +752,7 @@ baseEntries =
       [hashMapFormal 0]
       (CtBound one)
       (CtBound one)
-      (Just "hash_map_size")
+      Nothing
       "计数字段直接读取"
       "packages/shared/base/lib/Base/Container/HashMap.vuna",
     assumedEntry
@@ -1005,7 +1005,7 @@ baseEntries =
       [queueFormal 0]
       (CtBound one)
       (CtBound one)
-      (Just "queue_size")
+      Nothing
       "计数字段直接读取"
       "packages/shared/base/lib/Base/Container/Queue.vuna",
     cachedEntry
