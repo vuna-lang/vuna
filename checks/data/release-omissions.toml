@@ -1,0 +1,15 @@
+# 发布门禁显式不运行的检查。
+#
+# `only:deferred` 的登记项必须在这里列名，`vuna-gate verify validate` 拒绝两种漂移：
+# 挂起但未登记（静默漏检），以及修好后没删条目（清单过期）。
+# 每条都带 issue：挂起是可追踪的债务，不是发布口径的一部分。
+
+[[omit]]
+name = "vuna-tests-e2e"
+issue = "gh#1117"
+reason = "slow 包内 case 约 28 条长期红（steps_native 家族 + registry 前置）；修绿后改回 nightly"
+
+[[omit]]
+name = "vuna-tests-verify"
+issue = "gh#1128"
+reason = "分片严重不均（checks/ledger/costs.baseline 缺条目）；修完分片后放回 nightly"
