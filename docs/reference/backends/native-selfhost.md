@@ -20,7 +20,7 @@
 ## 构建
 
 - `vunac-native` 派生（`nix/build/packages.nix`）：用 `vunac-bootstrap`（stage 0，`bootstrap.lock`
-  固定的已发布编译器）把 `packages/compiler/vunac` 编到 native，产出 `bin/vunac`；不再经过 ocaml 宿主编译器。
+  固定的已发布编译器）把 `packages/compiler/vunac` 编到 native，产出 `bin/vunac`。
   `--target native` 在编译器进程内完成，产物只装二进制与身份文件；
   `vunac-native-with-native` 只是宿主别名（`vunac-native`），多个后端用 `VUNA_EXEC_PATH`
   组合（例如 parity 的 wasm 侧）。
@@ -59,15 +59,9 @@ nix run .#backend-check -- --compiler native --scope cases --jobs 8
 
 - **尺寸与产物**：`bench/baselines/artifacts.json` 的 `self` 用例；
   `nix run .#vuna-artifacts -- --target native --only self --check` 按基线判定尺寸漂移。
-- **逐成员冷 / 热耗时**：`bench/baselines/native-selfhost.json`，由
-  `bench/native-selfhost.sh` 生成（同一份源码、native 与 OCaml 编译器各跑一遍
-  `check --lib --app`；每个成员独立空 `VUNA_PKG_STATE`，native 侧同时采集 GC 形状）：
-
-  ```console
-  nix build .#vunac-native-with-native --out-link result-native
-  nix build .#vunac-native --out-link result-compiler
-  bash bench/native-selfhost.sh --runs 3 --selfhost --json bench/baselines/native-selfhost.json
-  ```
+- **逐成员冷 / 热耗时**：`nix run .#backend-check -- --compiler native --scope selfhost`
+  的 JSON 输出（每个成员一个独立空 `VUNA_PKG_STATE`，冷 = 第一次 `check --lib --app`、
+  热 = 同一 store 的第二次；同时采集 native 侧 GC 形状）。不维护独立基线文件。
 
 - **codegen 每步耗时**：`--target native` 在编译器进程内完成，
   `VUNA_OBS=1 vuna pack --no-compile --target native packages/compiler/vunac` 的
@@ -85,9 +79,7 @@ nix run .#backend-check -- --compiler native --scope cases --jobs 8
 - **内存与回收形状**：`VUNA_NATIVE_GC_LOG=1` 逐次打印 `live` / `gen`，以及归因用的 `span`
   （本次扫的栈字节）、`segs` / `mapped`、`objs`、`gcus`；`VUNA_NATIVE_MEM_LIMIT` 显式设成硬
   上限（整仓实验必须设，缺省会随 live 自动抬高）。开关语义见 [native-runtime.md](native-runtime.md)。
-- **产物尺寸漂移**：`checks.vuna-native-artifact`（`runtime.s` / `Main.s` 逐字节基线）与
-  `checks.vuna-native-codegen-budget`（同一 driver 二进制下 `--target native` /
-  `--target ocaml` 的比值上限）。
+- **产物尺寸漂移**：`checks.vuna-native-artifact`（`runtime.s` / `Main.s` 逐字节基线）。
 - **IR 稳定性 / 重放**：`VUNA_KEEP_PLUGIN_IR=1` 会把 `<out>/.vuna-ir-native` 载荷落盘，它是
   `checks.vuna-native-ir-stability` 的重放输入；native 的 pass 链也可以脱离整条编译命令单独
   重跑（`vuna-native-ir --after native.<pass> packages/compiler/vunac`，见
@@ -103,7 +95,7 @@ nix run .#backend-check -- --compiler native --scope cases --jobs 8
   handler（`runFsHost`，见 [../language/primitives.md](../language/primitives.md)）。
 - 能力面：stdin 的 `readLine` / `readBytes`、net 不在支持面；native 目标没有 entry 能力检查
   （gh#132）。
-- oracle：OCaml 后端退役后没有独立的语义 oracle，跨后端差分要靠 suite + wasm 交叉（gh#145）。
+- oracle：没有独立的语义 oracle，跨后端差分靠 suite 与 wasm 交叉（gh#145）。
 
 ## 相关阅读
 

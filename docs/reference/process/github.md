@@ -248,7 +248,7 @@ CI 产物：`.#prewarm-compiler`（编译器 + fmt / lint / doc / dev / test / r
 `plan` job（`_verify.yml`，所有事件）。
 面向用户的产品捆绑包 `vuna` 不预热：没有 CI job 消费它，本地 `nix build .#vuna` 直接构建。
 
-- 第三方工具闭包（ocaml / gcc / node / git …）直接从 `cache.nixos.org` 取，不另设 GHA
+- 第三方工具闭包（gcc / node / git …）直接从 `cache.nixos.org` 取，不另设 GHA
   store 缓存：实测从 cache.nixos.org 冷取与恢复 477 MB 的 GHA 存档总耗时相当
   （8–14s vs 9–12s），恢复还要多付解压与 store 注册，净亏约 7–10s/job。
 - 工具链每个事件只建一次：`plan` job 先用 4 个 build 槽并行建 `.#prewarm-compiler`，

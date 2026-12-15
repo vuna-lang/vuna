@@ -17,8 +17,8 @@
   `Base.Class.Template.interp` 调用（见 [syntax.md](syntax.md)）。
 - **`record` 不降级成 `data`**：`Elab.Data` 直接精化 `DRecord`，内部保留合成位置构造子服务
   构造 / 模式 / 字段投影；语义见 [records.md](records.md)。
-- **零成本表示**：`newtype`（单构造器单运行时字段）表示为字段类型的 OCaml 类型别名，不改变
-  类型检查与 `deriving` 语义；判据见 [records.md](records.md)。
+- **零成本表示**：`newtype`（单构造器单运行时字段）运行时就是它的字段值（不分配包装对象），
+  不改变类型检查与 `deriving` 语义；判据见 [records.md](records.md)。
 - `main` 必须是零参数定义；展示由编译器钩子完成（`Int` / `Nat` → 十进制、`String` →
   `strShow`、`Bool` → `True` / `False`、`Float` → `floatRender`）。`show` 是 `Core` 的
   `Show` class 方法，不是 `main` 的展示钩子；核心求值路径只展示 `Int` / `Nat` / `String` /
@@ -377,7 +377,7 @@ main = twice! 21
 - **构造子身份是「数据类型 + 构造子」**：data 构造子的 canonical 名是 `Module.Data.Ctor`
   （包入口是 `Main.Data.Ctor`，匿名 ad-hoc 入口是 `Data.Ctor`），record / class 保持
   `Module.Name`。因此不同数据类型可以有同名构造子（`List.Nil` 与 `Vec.Nil`）；codegen 按族
-  限定生成 OCaml 名，诊断显示族短名。
+  限定生成目标符号名，诊断显示族短名。
 - **构造子名重载**：裸构造子名在解析期收集候选（本模块 data/record 构造子 + 所有 open
   import 的 data/record 构造子），多于一个候选时交给精化器按**期望类型 / scrutinee 族**选
   canonical 构造子（值位置、应用实参、类型位置、`case` 分支、多子句函数、实例方法、局部
