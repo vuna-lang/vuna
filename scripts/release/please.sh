@@ -98,6 +98,17 @@ case "$gate_status" in
     ;;
 esac
 
+say "发布计划预览（release profile）"
+plan_status=0
+nix run .#vuna-gate -- verify plan --profile release >"$tmp/plan" 2>"$tmp/plan.err" || plan_status=$?
+if [ "$plan_status" -eq 0 ]; then
+  say "发布计划：$(grep -c '^check:' "$tmp/plan" || true) 项，$(grep -c '^omitted:' "$tmp/plan" || true) 条挂起"
+else
+  cat "$tmp/plan.err" >&2
+  printf '（计划生成失败；发布 job 会在 tag 前重新计算）\n' >"$tmp/plan"
+  say "发布计划生成失败（不影响 bump，release.yml 会在 tag 前重算）"
+fi
+
 say "生成发布说明（正式版取 CHANGELOG 段落，预览版取 git log）"
 notes_status=0
 sh scripts/release/notes.sh "$version" "$tmp/notes" 2>"$tmp/notes.err" || notes_status=$?
@@ -130,6 +141,14 @@ git push -q origin "$branch"
   echo
   echo '```text'
   cat "$tmp/gate"
+  echo '```'
+  echo
+  echo "## 发布计划（release profile）"
+  echo
+  echo 'release.yml 在 tag 之前用这份计划跑全量门禁；omitted 是显式挂起（带 issue）。'
+  echo
+  echo '```text'
+  cat "$tmp/plan"
   echo '```'
 } >"$tmp/body"
 

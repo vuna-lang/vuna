@@ -1,16 +1,25 @@
 name: release
 
-# 版本发布：`vuna.toml` 的版本变更（bump PR）落到 main 之后，在**这个合并提交**上构建
-# 这一版的全部产物，把 tag 打在这个提交上，发布 Release，然后开一个自动合并的 PR 把
-# `bootstrap.lock` 指到这一版（只影响开发环境的下一次构建）。
+# 版本发布：`vuna.toml` 的版本变更（bump PR）落到 main 之后，在**这个合并提交**上跑完整的
+# 发布门禁（`release` profile：全部 registration，唯一例外是 `checks/data/release-omissions.toml`
+# 里显式挂起并带 issue 的检查），通过后才构建这一版的全部产物、打 tag、发布 Release，最后
+# 把 `bootstrap.lock` 指到这一版。
 #
-# 多阶段的意义：bump 是普通 PR（可审核 `CHANGELOG.md` / 发布说明）；构建失败只浪费一个
-# 版本号，修好后重新 bump 再发即可，不会留下半个 tag/Release。
+# 门禁在 tag 之前：失败只消耗一个版本号，不会留下半个 tag/Release。产物级验证（解包 bundle、
+# 自举编译器自检、native/wasm hello）也在 tag 之前，测的是要发货的东西。
+#
+# `workflow_dispatch` 可以钉住提交：输入 SHA 或 `v<version>` tag 时，门禁与发布都在这一个
+# 提交上跑，不会漂到 dispatch 时的 main HEAD。
 on:
   push:
     branches: [main]
     paths: ["vuna.toml"]
   workflow_dispatch:
+    inputs:
+      ref:
+        description: "要发布的提交（SHA 或 v<version> tag）；空 = 当前 main"
+        required: false
+        default: ""
 
 concurrency:
   group: release
@@ -20,19 +29,24 @@ permissions:
   contents: write
 
 jobs:
-  publish:
+  preflight:
     # 合并队列会往 `gh-readonly-queue/main/...` 推临时分支，`push` 的 branches 过滤在这种
     # 事件上也会命中；发布只认真正的 `refs/heads/main`。
     if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+      published: ${{ steps.v.outputs.published }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          ref: ${{ inputs.ref }}
       - uses: ./.github/actions/setup-nix
         with:
-          push: true
+          push: false
           cache-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
 
       - name: 读版本
@@ -46,8 +60,27 @@ jobs:
             *-*) echo "prerelease=true" >> "$GITHUB_OUTPUT" ;;
             *) echo "prerelease=false" >> "$GITHUB_OUTPUT" ;;
           esac
+          # 钉住 tag 时，tag 必须就是这一版：输入与 `vuna.toml` 任何一处不一致都不发布。
+          tag="v$version"
+          input='${{ inputs.ref }}'
+          case "$GITHUB_REF_TYPE" in
+            tag)
+              if [ "${GITHUB_REF_NAME}" != "$tag" ]; then
+                echo "tag ${GITHUB_REF_NAME} 与 vuna.toml 版本 ${version} 不一致" >&2
+                exit 1
+              fi
+              ;;
+          esac
+          case "$input" in
+            v[0-9]*)
+              if [ "$input" != "$tag" ]; then
+                echo "输入 ref ${input} 与 vuna.toml 版本 ${version} 不一致" >&2
+                exit 1
+              fi
+              ;;
+          esac
           # 幂等：只有「Release 已存在」才跳过；tag 建好但发布没完成时重跑补发布。
-          if gh release view "v$version" >/dev/null 2>&1; then
+          if gh release view "$tag" >/dev/null 2>&1; then
             echo "published=true" >> "$GITHUB_OUTPUT"
           else
             echo "published=false" >> "$GITHUB_OUTPUT"
@@ -64,8 +97,34 @@ jobs:
           done
           nix run .#vuna-release -- check --release "$version" "$@"
 
+  # 发布 profile：全部登记项（含 `only:pr` / `only:nightly` 的切片）在**同一个提交**上跑；
+  # `only:deferred` 的项只能从 `checks/data/release-omissions.toml` 显式挂起。
+  gate:
+    needs: preflight
+    if: needs.preflight.outputs.published == 'false'
+    uses: ./.github/workflows/_verify.yml
+    secrets: inherit
+    with:
+      profile: release
+      push: false
+      ref: ${{ inputs.ref }}
+
+  publish:
+    needs: [preflight, gate]
+    if: needs.preflight.outputs.published == 'false' && needs.gate.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ inputs.ref }}
+      - uses: ./.github/actions/setup-nix
+        with:
+          push: true
+          cache-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
+
       - name: 读构建版本
-        if: steps.v.outputs.published == 'false'
         id: build
         env:
           VUNA_BUILD_KIND: release
@@ -76,7 +135,6 @@ jobs:
       # 自举链：stage0 = `bootstrap.lock`（上一版的自举产物）→ stage3 = 这一版的编译器。
       # 打出来的 `vunac-<version>` 既是发布资产，也是下面重建 bundle 的锚点。
       - name: 自举链（stage0 → stage3）
-        if: steps.v.outputs.published == 'false'
         env:
           VUNA_BUILD_KIND: release
           VUNA_BUILD_VERSION: ${{ steps.build.outputs.buildVersion }}
@@ -84,11 +142,10 @@ jobs:
         run: nix develop .#check-compiler -c sh scripts/release/bootstrap.sh "$BOOTSTRAP_OUT"
 
       - name: 打包自举产物
-        if: steps.v.outputs.published == 'false'
         env:
           BUILD_VERSION: ${{ steps.build.outputs.buildVersion }}
         run: |
-          version='${{ steps.v.outputs.version }}'
+          version='${{ needs.preflight.outputs.version }}'
           test -x bootstrap/compiler/bin/vunac
           test -n "$(find bootstrap/audit/s -type f -name '*.s' -print -quit)"
           jq -e . bootstrap/compiler/meta.json >/dev/null
@@ -100,13 +157,12 @@ jobs:
       # 产品 bundle 用**这一版自己的** stage3 作 stage 0：bundle 里的编译器、插件与库包
       # store 三处同源，且与 tag 同源。
       - name: 构建 bundle（用本版 stage3 作锚点）
-        if: steps.v.outputs.published == 'false'
         env:
           VUNA_BUILD_KIND: release
-          VUNA_BOOTSTRAP_LOCAL: ${{ github.workspace }}/vunac-${{ steps.v.outputs.version }}-x86_64-linux.tar.zst
+          VUNA_BOOTSTRAP_LOCAL: ${{ github.workspace }}/vunac-${{ needs.preflight.outputs.version }}-x86_64-linux.tar.zst
           BUILD_VERSION: ${{ steps.build.outputs.buildVersion }}
         run: |
-          version='${{ steps.v.outputs.version }}'
+          version='${{ needs.preflight.outputs.version }}'
           nix build --impure --max-jobs 4 --cores 1 .#vuna --out-link result
           got=$(cat result/build-version)
           if [ "$got" != "$BUILD_VERSION" ]; then
@@ -120,10 +176,38 @@ jobs:
             "vunac-$version-x86_64-linux.s.tar.zst" > SHA256SUMS
           cat SHA256SUMS
 
+      # 门禁里两个性能 check 把 JSON 报告写成 workflow artifact；发布要求它们都存在，
+      # 否则说明 release profile 的某项被静默跳过。报告随 Release 一起留档。
+      - name: 收集性能报告
+        uses: actions/download-artifact@v4
+        with:
+          pattern: perf-*
+          path: perf
+          merge-multiple: true
+
+      - name: 整理性能报告
+        run: |
+          version='${{ needs.preflight.outputs.version }}'
+          found=$(find perf -name '*.json' -type f | wc -l | tr -d ' ')
+          if [ "$found" -lt 2 ]; then
+            echo "缺少性能报告（期望 artifacts.json + programs.json，实际 $found 个）" >&2
+            find perf -maxdepth 2 -type f >&2 || true
+            exit 1
+          fi
+          for f in perf/*.json; do
+            cp "$f" "perf-$version-$(basename "$f")"
+          done
+          ls -1 "perf-$version-"*.json
+
+      - name: 产物级验证（解包 bundle + 自举编译器自检 + native/wasm hello）
+        run: |
+          version='${{ needs.preflight.outputs.version }}'
+          nix develop .#check -c sh scripts/release/verify-artifact.sh \
+            "vuna-$version-x86_64-linux.tar.zst" "$version"
+
       - name: 发布说明
-        if: steps.v.outputs.published == 'false'
         env:
-          VERSION: ${{ steps.v.outputs.version }}
+          VERSION: ${{ needs.preflight.outputs.version }}
         run: |
           sh scripts/release/notes.sh "$VERSION" notes.md
           {
@@ -135,9 +219,8 @@ jobs:
 
       # tag 打在**本次构建的提交**上（`$GITHUB_SHA`），不是构建期间前进后的 main HEAD。
       - name: 打 tag
-        if: steps.v.outputs.published == 'false'
         env:
-          VERSION: ${{ steps.v.outputs.version }}
+          VERSION: ${{ needs.preflight.outputs.version }}
         run: |
           tag="v$VERSION"
           if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
@@ -150,10 +233,9 @@ jobs:
           git push origin "$tag"
 
       - name: 发布
-        if: steps.v.outputs.published == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.v.outputs.version }}
+          VERSION: ${{ needs.preflight.outputs.version }}
         run: |
           assets=(
             "vuna-$VERSION-x86_64-linux.tar.zst"
@@ -162,7 +244,8 @@ jobs:
             "vunac-$VERSION-x86_64-linux.meta.json"
             "SHA256SUMS"
           )
-          if [ '${{ steps.v.outputs.prerelease }}' = "true" ]; then
+          for f in "perf-$VERSION-"*.json; do assets+=("$f"); done
+          if [ '${{ needs.preflight.outputs.prerelease }}' = "true" ]; then
             gh release create "v$VERSION" "${assets[@]}" \
               --title "vuna $VERSION" --notes-file notes.md --prerelease
           else
@@ -170,16 +253,44 @@ jobs:
               --title "vuna $VERSION" --notes-file notes.md --latest
           fi
 
-      # 锚点在任何开发环境的下一次构建生效：只改 `bootstrap.lock`，直推 main。
-      # `bootstrap.lock` 不参与产物摘要，发布侧的门禁（`release` profile + 自举链）比 main 的
-      # verify 更严；push 之后 `main` profile 的 verify 仍会作为事后验证跑一遍。
-      # 直推用 `AUTOMERGE_TOKEN`（管理员 PAT）过 ruleset（`github-branch-protection.sh` 里
-      # 为 RepositoryRole admin 开了 bypass）。
+      # 上传后从 Release 拉回资产校验摘要：打包到上传之间任何一步坏了都在这里收口。
+      - name: 校验上传
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.preflight.outputs.version }}
+        run: |
+          mkdir -p downloaded
+          gh release download "v$VERSION" --dir downloaded
+          ( cd downloaded && sha256sum -c SHA256SUMS )
+          test -f "downloaded/perf-$VERSION-artifacts.json"
+          test -f "downloaded/perf-$VERSION-programs.json"
+
+  # 锚点在任何开发环境的下一次构建生效：只改 `bootstrap.lock`，直推 main。
+  # `bootstrap.lock` 不参与产物摘要，发布侧的门禁（`release` profile + 自举链 + 产物级验证）
+  # 比 main 的 verify 更严；push 之后 `main` profile 的 verify 仍会作为事后验证跑一遍。
+  # 直推用 `AUTOMERGE_TOKEN`（管理员 PAT）过 ruleset（`github-branch-protection.sh` 里
+  # 为 RepositoryRole admin 开了 bypass）。
+  anchor:
+    needs: [preflight, publish]
+    if: |
+      always() && needs.preflight.result == 'success' &&
+      (needs.preflight.outputs.published == 'true' || needs.publish.result == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: main
+      - uses: ./.github/actions/setup-nix
+        with:
+          push: false
+          cache-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
       - name: 前进锚点（直推 main）
         env:
           GH_TOKEN: ${{ github.token }}
           PUSH_TOKEN: ${{ secrets.AUTOMERGE_TOKEN }}
-          VERSION: ${{ steps.v.outputs.version }}
+          VERSION: ${{ needs.preflight.outputs.version }}
         run: |
           test -n "$PUSH_TOKEN" || { echo "缺少 AUTOMERGE_TOKEN secret" >&2; exit 1; }
           echo "push token identity: $(GH_TOKEN="$PUSH_TOKEN" gh api user --jq .login 2>/dev/null || echo '<not a user token>')"
