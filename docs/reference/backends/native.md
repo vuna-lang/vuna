@@ -34,7 +34,7 @@ IR 契约见 [../compiler/ir.md](../compiler/ir.md)。
 - **模块产码缓存**：`Module.buildWithLevelCache` 在整程序 pass 链之后按模块计算 codegen
   键（post-pipeline IR / 可达闭包 / 形参事实 / 类型声明 / 全局旗标），命中时直接复用该模块
   的 `.s`、静态闭包与 runtime 片段，跳过 `genDefs`；入口 / 调用方变化不会使被调模块失效。
-  产物落在 `<pkg>/.vuna/native/`，`VUNA_NATIVE_UNIT_CACHE=0` 可关闭。`checks.ir-module-audit`
+  产物落在 `<pkg>/.vuna/native/`，`VUNA_NATIVE_UNIT_CACHE=1` 可关闭。`checks.ir-module-audit`
   守「缓存冷 / 暖 / 关闭三种路径逐字节一致」。
 - 可达根 = 入口 `main` + 入口预装的 handler。`Base.Effect.Core.machineRun` 只在程序里出现
   handler 组合子 / `runThunk` 跳板时才进根集（`Ir.Cps.usesMachineLoop`），纯程序不带机器。
@@ -48,7 +48,7 @@ IR 契约见 [../compiler/ir.md](../compiler/ir.md)。
   工具，不进 TCB、不在编译器闭包内**，与 wasm 侧的 `wasm-tools` / `wasm-opt` 同构。
 - ELF 字节依赖链接工具版本，只保证**行为**；`.s` 文件集保证字节确定。不接对象库：每次重新
   生成 `.s` 文件集，只有 `cc` 层按内容哈希增量。
-- 产物落盘后由 CLI 调 `cc` 链接；`VUNA_KEEP_PLUGIN_IR` 非空时仍写出 `.vuna-ir-native` 载荷，
+- 产物落盘后由 CLI 调 `cc` 链接；`VUNA_KEEP_PLUGIN_IR=1` 时仍写出 `.vuna-ir-native` 载荷，
   供调试重放与 `checks.vuna-native-ir-stability` 的稳定性探针使用。
 
 ## 值表示

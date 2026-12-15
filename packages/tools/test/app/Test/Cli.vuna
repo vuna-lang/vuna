@@ -130,7 +130,7 @@ testTimeoutSecs flagValueSecs =
     pure flagValueSecs
   else
     do
-      env <- envGetEnv "VUNA_TEST_TIMEOUT"
+      env <- envGetEnv "VUNA_TEST_TIMEOUT_SECS"
       pure (
           case String.parseInt env of
             Nothing => 120

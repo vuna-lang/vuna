@@ -9,7 +9,7 @@
 # 为什么显式隔离 `VUNA_PKG_STATE`：`TMPDIR` 只影响 AST 缓存，**接口对象在
 # `VUNA_PKG_STATE`**；devShell 里本地跑时 `VUNA_PKG_STATE` 是已预热的 `.local/store`，于是各档
 # 共享热 store，读数被磨平（同一二进制在 N=8000 上是 400 ms 还是 2.2 s 完全取决于这一点）。
-# CI 的 mkCheck 没有 `VUNA_PKG_STATE`、`HOME=/homeless-shelter`，天然落在
+# CI 的门禁执行器 没有 `VUNA_PKG_STATE`、`HOME=/homeless-shelter`，天然落在
 # `$TMPDIR/vuna-store`；本地必须显式喂空目录才能复现同一口径。
 #
 # 上限取 N=8000：n² 段（codegen 分组）在 4000 档还只是 2.3×，到 8000 才越过门槛
@@ -18,21 +18,21 @@
 # 回收台阶，实测同一二进制在 2.43 / 2.73 / 3.16 之间跳（本地 / 两次 CI）。硬门槛取
 # N=2000 -> 8000 的 4x 窗口（线性 ≈4、n² ≈16，实测 ~4.5–5.9）；其余探针（深度 / Nat）
 # 仍按相邻档断言，阈值 3.0 留了噪声余量。校准依据见
-# docs/reference/tooling/performance.md §5。可用 `VUNA_GROWTH_MAX_RATIO_MILLI` /
-# `VUNA_GROWTH_MAX_WINDOW_MILLI`（千分比）临时覆盖。
+# docs/reference/tooling/performance.md §5。可用 `VUNA_GROWTH_RATIO_MILLI` /
+# `VUNA_GROWTH_WINDOW_MS`（千分比）临时覆盖。
 #
 # 同一批运行还读 `VUNA_NATIVE_GC_LOG` 的堆读数（不需要 cc 或 `/usr/bin/time`）：
 # `mapped` 只增不减，是进程峰值堆足迹的上界，按同样的千分比门槛断言（线性 ≈2，
-# 阈值 3.0，可用 `VUNA_GROWTH_MAX_HEAP_RATIO_MILLI` 覆盖）；`live` 只取整堆回收的
+# 阈值 3.0，可用 `VUNA_GROWTH_HEAP_RATIO_MILLI` 覆盖）；`live` 只取整堆回收的
 # 读数，两者相除是碎片读数（见 `mods=` 行）。
 set -eu
 out=${1:?usage: compiler-growth.sh OUT}
 : "${VUNAC:?VUNAC 未设置}"
 
-MAX_RATIO_MILLI=${VUNA_GROWTH_MAX_RATIO_MILLI:-3000}
+MAX_RATIO_MILLI=${VUNA_GROWTH_RATIO_MILLI:-3000}
 # 单文件 N 序列的硬门槛（4x 窗口）见文件头。
-MAX_WINDOW_MILLI=${VUNA_GROWTH_MAX_WINDOW_MILLI:-8000}
-MAX_HEAP_RATIO_MILLI=${VUNA_GROWTH_MAX_HEAP_RATIO_MILLI:-3000}
+MAX_WINDOW_MILLI=${VUNA_GROWTH_WINDOW_MS:-8000}
+MAX_HEAP_RATIO_MILLI=${VUNA_GROWTH_HEAP_RATIO_MILLI:-3000}
 BASE=$PWD/packages/shared/base
 work=$(mktemp -d "${TMPDIR:-/tmp}/vuna-growth.XXXXXX")
 trap 'rm -rf "$work"' EXIT INT TERM
@@ -125,9 +125,9 @@ time_check() { # file
     t0=$(date +%s%3N)
     rc=0
     VUNA_PKG_STATE="$cache/store" TMPDIR="$cache" VUNA_NATIVE_GC_LOG=1 \
-      timeout "${VUNA_GROWTH_TIMEOUT:-120}" "$VUNAC" check "$f" >"$cache/check.log" 2>"$cache/gc.log" || rc=$?
+      timeout "${VUNA_GROWTH_TIMEOUT_SECS:-120}" "$VUNAC" check "$f" >"$cache/check.log" 2>"$cache/gc.log" || rc=$?
     if [ "$rc" -ne 0 ]; then
-      echo "compiler-growth: check failed for $f (rc=$rc, 超时上限 ${VUNA_GROWTH_TIMEOUT:-120}s)" >&2
+      echo "compiler-growth: check failed for $f (rc=$rc, 超时上限 ${VUNA_GROWTH_TIMEOUT_SECS:-120}s)" >&2
       sed -n '1,20p' "$cache/check.log" >&2
       sed -n '1,20p' "$cache/gc.log" >&2
       exit 1

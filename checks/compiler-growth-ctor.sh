@@ -11,13 +11,13 @@
 # 500→1000→2000 实测相邻档 1.7–2.6×（机器负载敏感），它只作**粗粒度**回退护栏；
 # 精确的 codegen 读数走 `bench/compiler.sh` 与 docs/reference/performance.md。
 # 口径同 compiler-growth.sh：独立进程、独立空 `VUNA_PKG_STATE`、相邻档（N→2N）墙钟比
-# 有上界；绝对时间跨机器不可比。可用 `VUNA_GROWTH_MAX_RATIO_MILLI` 临时覆盖阈值。
+# 有上界；绝对时间跨机器不可比。可用 `VUNA_GROWTH_CTOR_RATIO_MILLI` 临时覆盖阈值。
 set -eu
 out=${1:?usage: compiler-growth-ctor.sh OUT}
 mkdir -p "$out"
 : "${VUNAC:?VUNAC 未设置}"
 
-MAX_RATIO_MILLI=${VUNA_GROWTH_MAX_RATIO_MILLI:-3500}
+MAX_RATIO_MILLI=${VUNA_GROWTH_CTOR_RATIO_MILLI:-3500}
 BASE=$PWD/packages/shared/base
 work=$(mktemp -d "${TMPDIR:-/tmp}/vuna-growth-ctor.XXXXXX")
 trap 'rm -rf "$work"' EXIT INT TERM

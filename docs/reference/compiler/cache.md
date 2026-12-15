@@ -43,7 +43,7 @@ lowering 在 native 产码总耗时里占比很小，实测净收益为负；保
 键覆盖模块自身的 post-pipeline IR、可达定义闭包、形参事实、类型声明与影响 codegen 的
 全局旗标；入口 `Main` 或调用方变化不会使被调模块失效。定义摘要与类型声明摘要都在进入产码前
 按程序算一次，逐单元只组合定长摘要，键成本随单元数增长而不重复编码闭包体。
-`VUNA_NATIVE_UNIT_CACHE=0` 可关闭（对拍 / 排障）。`addrOf [kind, …]` 的**地址分段**是寻址规则，
+`VUNA_NATIVE_UNIT_CACHE=1` 可关闭（对拍 / 排障）。`addrOf [kind, …]` 的**地址分段**是寻址规则，
 不是 Store tag 族，不进域名白名单。
 
 ## 存储布局
@@ -80,7 +80,7 @@ lowering 在 native 产码总耗时里占比很小，实测净收益为负；保
   - `<core>/native/<pkgKey>/<模块名路径>.s`：模块级 native 产物。帧头 tag 带编译器身份；
     载荷是模块 `.s` 原文 + 静态闭包 + 运行时引用 + runtime 片段。模块键覆盖
     post-pipeline IR / 可达闭包 / 形参事实 / 类型声明 / 全局旗标；命中时跳过该模块的
-    `genDefs`，直接把 `.s` 与 runtime 片段拼回产物。`VUNA_NATIVE_UNIT_CACHE=0` 关闭。
+    `genDefs`，直接把 `.s` 与 runtime 片段拼回产物。`VUNA_NATIVE_UNIT_CACHE=1` 关闭。
 
   `VUNA_PKG_STATE=<dir>` 把包状态目录整体重定向（测试 / 只读沙箱；所有包写同一个目录，靠
   `<pkgKey>` 子目录隔离）。固定路径下同名包会互相覆盖：正确性由帧头输入摘要保证，命中率
@@ -239,7 +239,7 @@ tag 则让 `--explain` 能直接区分 `stale:compiler-identity` 与 `stale:inpu
 - **淘汰**：依赖计数优先（本包模块写回后递减它依赖的 `remaining`，到 0 且未 pin 立即丢）；
   顶层 scope 换代时淘汰两代前仍无人认领的条目；仍超预算按最久未用淘汰。取值期间访问到的
   条目被 pin，淘汰只在安全点发生，从不删 pinned 条目。
-- **预算**：`VUNA_MEMO_MB`（MiB，缺省 64；`0` 关闭），`VUNA_MEMO=0` 总开关。条目的
+- **预算**：`VUNA_MEMO_MB`（MiB，缺省 64；`0` 关闭），`VUNA_MEMO=1` 总开关。条目的
   `bytes` 先按载荷 × 4 估算，后续用 `VUNA_NATIVE_GC_LOG` 的 live 差值校准；这是与峰值 live
   的显式交换，不是“免费的缓存”。
 - **失效归属**：memo 不判断输入是否变化——`cmAddr` 变化就是新 key；帧头、corrupt、写回
@@ -311,7 +311,7 @@ tag 则让 `--explain` 能直接区分 `stale:compiler-identity` 与 `stale:inpu
   `--no-compile --out` 每次重跑 codegen。
 - **没有工具会话持久化**：`vuna-dev map` / `api` 每次重建索引；LSP / REPL 只在进程内复用
   `ToolContext`。
-- 排障开关：`VUNA_MEMO=0` 关闭会话 memo，`VUNA_MEMO_MB=<N>` 设预算（MiB，`0` 关闭）；
+- 排障开关：`VUNA_MEMO=1` 关闭会话 memo，`VUNA_MEMO_MB=<N>` 设预算（MiB，`0` 关闭）；
   `VUNA_ELAB_FULL=1` 强制全量精化；`VUNA_IFACE_AUDIT=1` 在同一进程跑摘要与全量两条
   路径并逐字节比较诊断与产物；`VUNAC_TAG=<tag>` 覆盖编译器身份；`VUNA_IFACE_WRITE=0` 跳过
   接口影子写与包状态目录创建（一次性构建 / 自举每级新对象库用）。

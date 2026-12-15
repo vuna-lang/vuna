@@ -85,7 +85,7 @@ timeout = 60
   所以断言看到的是被测程序自己的 stdout。
 - `exec` 的 argv 里 `$VUNA` / `$TMPDIR` / `$WORK` / `$PKG` 在执行时展开。
 - `[[observe]] timeout`（秒）是单条观测的硬超时，省略时继承 `[policy].timeout`；包内 case 的
-  实际超时是它与 `--timeout` / `VUNA_TEST_TIMEOUT` 的较小非零值。
+  实际超时是它与 `--timeout` / `VUNA_TEST_TIMEOUT_SECS` 的较小非零值。
 - 未知键（拼错或已删除的字段）是 discovery 失败（`Broken`），不静默忽略；`--filter` / `--only`
   同时作用于模块 case 与 sidecar（sidecar 的相对 id 是 `<scope>/<[case].name>`）。
 - **书写面守卫**：`checks.case-hygiene` 要求 `case.toml` ≤ 60 行、`[[observe]]` ≤ 8 条，

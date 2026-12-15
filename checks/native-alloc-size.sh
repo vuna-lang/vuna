@@ -21,7 +21,7 @@ mkdir -p "$WORK"
 
 # 每多一个分配点允许的文本上限（字节）。共享叶子约 1 KB/点；把检查 + 空闲链 +
 # bump 展开到调用点会到 ~3 KB/点。
-LIMIT=${VUNA_NATIVE_ALLOC_SIZE_LIMIT:-1400}
+LIMIT=${VUNA_CHECK_NATIVE_ALLOC_MAX_BYTES:-1400}
 
 gen_case() { # n dir
   n=$1 dir=$2

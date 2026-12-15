@@ -36,7 +36,7 @@ import Base.Effect.Process as EffProcess
 
 -- 把「本包依赖闭包的模块接口」暴露给工具链（不暴露内部实现）。
 -- 无包上下文/依赖接口不全时返回 Nothing，调用方退回全量。
--- 工具链消费默认走接口（`VUNA_IFACE_TOOL=0` 关闭做 A/B/排障）。
+-- 工具链消费按接口闭包读取（没有关闭开关）。
 -- 一次性读全依赖闭包接口只用于调试入口；LSP/REPL 走下面的惰性闭包。
 -- 工具链**按需**读依赖接口。
 importNameStr : Import -> String
@@ -65,16 +65,11 @@ toolImportNamesOf ctx current imports =
           OkC implicit => map importNameStr (append imports implicit)
       )
 
--- 工具链消费：默认按源码 import 闭包按需读依赖接口；`VUNA_IFACE_TOOL=0` 关闭（排障/A-B）。
+-- 工具链消费：按源码 import 闭包按需读依赖接口。
 -- 闭包必须含**同包模块的 import**——entry 直接 import 的模块可能再由同包模块
 -- import 别的依赖包模块；只沿 entry imports 展开会漏掉这些依赖模块（Loader 从源码加载
 -- 它们却没有 artifact 注入 ⇒ 假 `TC_UnknownName`）。同包模块名/import 从本包 manifest 取
 -- （`check`/`build` 会写）；没有本包 manifest 或闭包仍不完整时，`Dt` 侧安全阀回退全量。
-toolEnabled : HasEff EnvOp r => Eff r Bool
-toolEnabled =
-  do
-    v <- envGetEnv "VUNA_IFACE_TOOL"
-    pure (v /= "0")
 
 -- 从起点名单沿 header 的 import 边做传递闭包（不读模块文件；header 已在内存）。
 -- 算法与 LSP 的接口闭包共用 `Loader.ClosureGraph.reachableFrom`。
@@ -97,19 +92,14 @@ toolDepModsOf ctx mods needed = filter (isNeededMod needed) (depModsOf ctx mods)
 export depIfacesForToolSource : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => PackageContext -> String -> String -> Eff r (Maybe (List ElabUnit))
 depIfacesForToolSource ctx label source =
   do
-    enabled <- toolEnabled
-    if enabled then
-      do
-        mods <- ifaceModsEff ctx
-        starts <- toolImportsOfSource ctx label source
-        let
-          needed = importClosureOf mods starts
-          depMods = toolDepModsOf ctx mods needed
-          _ = log! "debug" "tool-closure modules=${length depMods}"
-        in do
-          readElabUnitListInEff ctx depMods
-    else
-      pure Nothing
+    mods <- ifaceModsEff ctx
+    starts <- toolImportsOfSource ctx label source
+    let
+      needed = importClosureOf mods starts
+      depMods = toolDepModsOf ctx mods needed
+      _ = log! "debug" "tool-closure modules=${length depMods}"
+    in do
+      readElabUnitListInEff ctx depMods
 
 -- REPL：program 是「imports + 定义」的源码，闭包同样从它的 import 算。
 export depIfacesForToolProgram : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => PackageContext -> String -> Eff r (Maybe (List ElabUnit))
@@ -190,34 +180,27 @@ toolSessionFresh builtSec (si :: rest) =
 export depIfacesForToolSourceDetailed : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => PackageContext -> String -> String -> Eff r (Maybe ToolContext)
 depIfacesForToolSourceDetailed ctx label source =
   do
-    enabled <- toolEnabled
-    if enabled then
-      do
-        _ <- obsMarkEff "vuna.tool.ifaces.lookup"
-        mods <- ifaceModsEff ctx
-        starts <- toolImportsOfSource ctx label source
-        let
-          needed = importClosureOf mods starts
-          depMods = toolDepModsOf ctx mods needed
-          depHashes = map modHashPair depMods
-          ownNames = map modNameOf (selfModsOf ctx mods)
-          _ = log! "debug" "tool-closure modules=${length depMods}"
-        in do
-          ifaces <- readElabUnitListInEff ctx depMods
-          case ifaces of
-            Nothing =>
-              do
-                _ <- obsMarkEff "vuna.tool.ifaces.missing"
-                pure Nothing
-            Just ifs =>
-              do
-                _ <- obsMarkEff "vuna.tool.ifaces.ready"
-                stats <- mapEff statOfClosureMod depMods
-                pure $ Just $ ToolContext ifs depHashes needed ownNames stats
-    else
-      do
-        _ <- obsMarkEff "vuna.tool.ifaces.disabled"
-        pure Nothing
+    _ <- obsMarkEff "vuna.tool.ifaces.lookup"
+    mods <- ifaceModsEff ctx
+    starts <- toolImportsOfSource ctx label source
+    let
+      needed = importClosureOf mods starts
+      depMods = toolDepModsOf ctx mods needed
+      depHashes = map modHashPair depMods
+      ownNames = map modNameOf (selfModsOf ctx mods)
+      _ = log! "debug" "tool-closure modules=${length depMods}"
+    in do
+      ifaces <- readElabUnitListInEff ctx depMods
+      case ifaces of
+        Nothing =>
+          do
+            _ <- obsMarkEff "vuna.tool.ifaces.missing"
+            pure Nothing
+        Just ifs =>
+          do
+            _ <- obsMarkEff "vuna.tool.ifaces.ready"
+            stats <- mapEff statOfClosureMod depMods
+            pure $ Just $ ToolContext ifs depHashes needed ownNames stats
 
 statOfClosureMod : HasEff FsOp r => ClosureMod -> Eff r SourceInfo
 statOfClosureMod m =

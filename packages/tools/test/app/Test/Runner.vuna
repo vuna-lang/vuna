@@ -899,7 +899,7 @@ record SideCtx where
 
 -- | 内部：侧车 → `Test.Case`；解析失败是发现失败（`Broken`），不静默跳过。
 --
--- `cap` 是 `--timeout` / `VUNA_TEST_TIMEOUT` 给出的包内 case 预算上限（`<= 0` = 未给出）：
+-- `cap` 是 `--timeout` / `VUNA_TEST_TIMEOUT_SECS` 给出的包内 case 预算上限（`<= 0` = 未给出）：
 -- 侧车的每条观测取 `min(cap, observe.timeout)`，让 `--timeout` 对 模块 case 与 sidecar 同口径。
 sidecarCase : SideCtx -> Int -> CaseToml.Sidecar -> TCase.Case
 sidecarCase sctx cap sidecar =

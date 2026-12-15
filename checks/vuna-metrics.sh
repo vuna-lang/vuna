@@ -56,7 +56,7 @@ build wasm "$OUT/wasm" "$OUT/build-wasm.log"
   hash_tree wasm "$OUT/wasm"
 } > "$OUT/actual"
 
-if [ "${VUNA_METRICS_BLESS:-}" = "1" ]; then
+if [ "${VUNA_CHECK_METRICS_BLESS:-}" = "1" ]; then
   cp "$OUT/actual" "$BASE"
   echo "vuna-metrics: baseline updated"
   exit 0

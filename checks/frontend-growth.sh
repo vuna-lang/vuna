@@ -11,7 +11,7 @@
 # 断言（≤ 8；线性 ≈4、n² ≈16）。小档（2k→8k）会跨过一次 minor heap 回收台阶，相邻档
 # 比值被抬到 2.5–3.4（实测 fmt --check 2.15 / 2.57 / 1.96 / 2.03 逐档，台阶那个窗口
 # 就落在中间），和 n² 分不开，只打印作诊断、不做门槛。
-# 可用 `VUNA_FRONTEND_MAX_OVERALL_MILLI` 覆盖 4x 窗口的上限。
+# 可用 `VUNA_FRONTEND_WINDOW_MS` 覆盖 4x 窗口的上限。
 #
 # 计时口径是 **CPU**，不是墙钟：trace 里的 `totalUs` 是墙钟，`checks` 门禁 并发构建
 # 其他 check 时会把它拉长（越大越长的探针越容易撞上，产生假回归）。这里用同一进程窗口的
@@ -25,7 +25,7 @@ out=${1:?usage: frontend-growth.sh OUT}
 : "${VUNAC:?VUNAC 未设置}"
 : "${VUNA_FMT:?VUNA_FMT 未设置}"
 
-MAX_OVERALL_MILLI=${VUNA_FRONTEND_MAX_OVERALL_MILLI:-8000}
+MAX_OVERALL_MILLI=${VUNA_FRONTEND_WINDOW_MS:-8000}
 BASE=$PWD/packages/shared/base
 work=$(mktemp -d "${TMPDIR:-/tmp}/vuna-frontend-growth.XXXXXX")
 trap 'rm -rf "$work"' EXIT INT TERM

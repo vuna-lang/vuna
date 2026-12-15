@@ -154,7 +154,7 @@ let
               export VUNA_OBS_PKG="$root/packages/tools/obs"
               export VUNA_WASM_RUNNER="$root/wasm-host/run.mjs"
               ${builtinArtifactsHook}
-              if [ -t 1 ] && [ -z "''${NIX_DEVSHELL_QUIET:-}" ]; then
+              if [ -t 1 ] && [ "''${VUNA_DEVSHELL_QUIET:-}" != "1" ]; then
                 echo "vuna check shell (${
                   if toolsScope then "tools" else "compiler"
                 }) — vuna-dev verify list|validate|plan|run"
