@@ -15,6 +15,13 @@ on:
         required: false
         type: string
         default: ""
+      # 发布流水线把被测编译器换成这一版自己的 stage2（与发布产物逐字节相同）：
+      # 填 artifact 名，job 里解包出 `bin/vunac` 并交给 `scripts/ci/verify-object.sh`。
+      # 空 = 沿用 devShell 的自举锚点（PR / merge / main / nightly）。
+      compiler-artifact:
+        required: false
+        type: string
+        default: ""
     secrets:
       CACHIX_AUTH_TOKEN:
         required: false
@@ -192,12 +199,28 @@ jobs:
         if: matrix.item.native
         run: nix build --max-jobs 4 --cores 1 --no-link .#vunac-native-with-native
 
+      # 发布流水线的被测对象：这一版自己的编译器（stage2 == stage3）。解包后由
+      # `verify-object.sh` 把它装成 `VUNA_BOOTSTRAP` / `VUNA_ALT_NATIVE` / `VUNA_EXEC_PATH`。
+      - name: 下载被测编译器
+        if: inputs.compiler-artifact != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.compiler-artifact }}
+          path: .ci/object
+      - name: 解包被测编译器
+        if: inputs.compiler-artifact != ''
+        run: |
+          mkdir -p .ci/compiler
+          tar --zstd -xf .ci/object/compiler.tar.zst -C .ci/compiler
+          test -x .ci/compiler/bin/vunac
+
       - name: ${{ matrix.item.name }}
         env:
           REFS: ${{ matrix.item.refs }}
           JOBS: ${{ matrix.item.jobs }}
           ORDER: ${{ matrix.item.order }}
           WARM: ${{ needs.plan.outputs.warm }}
+          OBJECT_DIR: ${{ inputs.compiler-artifact != '' && format('{0}/.ci/compiler', github.workspace) || '' }}
         run: |
           set -o pipefail
           set --
@@ -213,7 +236,8 @@ jobs:
             devshell=".#check-$WARM"
           fi
           mkdir -p .ci
-          nix develop "$devshell" -c vuna-dev verify run "$@" --order "$ORDER" --jobs "$JOBS" | tee .ci/run.log
+          nix develop "$devshell" -c sh scripts/ci/verify-object.sh "$OBJECT_DIR" \
+            vuna-dev verify run "$@" --order "$ORDER" --jobs "$JOBS" | tee .ci/run.log
 
       # 发布门禁的两条性能 check 把 JSON 报告写进各自输出目录；发布 job 收集后随 Release
       # 留档（也用它证明这两项没有静默跳过）。
