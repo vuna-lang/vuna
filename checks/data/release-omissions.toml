@@ -1,6 +1,6 @@
 # 发布门禁显式不运行的检查。
 #
-# `only:deferred` 的登记项必须在这里列名，`vuna-gate verify validate` 拒绝两种漂移：
+# `only:deferred` 的登记项必须在这里列名，`vuna-dev verify validate` 拒绝两种漂移：
 # 挂起但未登记（静默漏检），以及修好后没删条目（清单过期）。
 # 每条都带 issue：挂起是可追踪的债务，不是发布口径的一部分。
 
