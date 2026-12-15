@@ -20,3 +20,4 @@ exec = ["$VUNA", "lint", "--select", "todo-marker", "--max-warnings", "0", "$TMP
 merge = true
 exit = 1
 out-contains = ["Keep.gen.vuna", "LN_TodoMarker"]
+out-not-contains = ["Anchored.vuna", "Deep.vuna"]
