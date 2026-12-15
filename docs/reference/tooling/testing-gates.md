@@ -33,6 +33,10 @@ check 的唯一登记是 `checks/specs/<name>.toml`。suite / family 的 area �
 profile / 预算 / 触发选择与环境适配。`checks/specs` 覆盖全部静态 / 性能 / backend / suite /
 包内切片条目。
 
+- 编译器固定用 `bootstrap.lock` 锚点：runner 把 `$VUNAC` / `$VUNA_BOOTSTRAP` 覆盖成锚点，
+  不随调用方环境指向当前源码构建；只有显式测当前 native 后端的
+  `vuna-native-conformance-pr` / `vuna-native-ir-stability` / `vuna-native-spawn-argv` 用
+  `$VUNA_ALT_NATIVE`。
 - 计划：`vuna-dev verify plan --profile <name> --label <l>...` 输出 `plan.json`；
   含切片时在 devShell 里执行（`vuna test --inventory` 提供对应 case 清单）；
 - 执行：`vuna-dev verify run` 用同一份选择在本地跑；CI 把 items 切成 matrix；
