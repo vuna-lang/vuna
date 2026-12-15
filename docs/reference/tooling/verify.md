@@ -106,7 +106,7 @@ exit = 0
   "warm": "compiler",
   "estimatedSeconds": 540,
   "items": [
-    { "id": "vuna-fmt", "cost": "fast", "shard": "", "estimate": 20 },
+    { "id": "vuna-hygiene", "cost": "fast", "shard": "", "estimate": 95 },
     { "id": "vuna-typecheck-compiler", "cost": "fast", "shard": "", "estimate": 60 },
     { "id": "vuna-tests-core", "cost": "standard", "shard": "0/2", "estimate": 250 },
     { "id": "vuna-tests-e2e", "cost": "slow", "shard": "0/3", "estimate": 300 }

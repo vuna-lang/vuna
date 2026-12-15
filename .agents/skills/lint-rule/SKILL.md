@@ -54,7 +54,7 @@ lint 属于 `packages/tools/toolchain`（**不进编译器闭包**）；改它�
 
 **默认开关二选一：**
 
-- **进 recommended**（`lintRecommended = True`）：`checks.vuna-lint` 会对全部包的 lib/app 跑
+- **进 recommended**（`lintRecommended = True`）：`checks.vuna-hygiene` 会对全部包的 lib/app 跑
   `--max-warnings 0`，所以**仓库必须先迁移干净**（见 §8）。
 - **opt-in**（`False`）：按 `todo-marker` / `redundant-if` 的先例，测试走
   `packages/tools/cli/tests/cases/39_lint_*/case.toml` 的 `--select`，并在
