@@ -1,222 +1,2295 @@
 {
   "schema": 1,
   "meta": {
-    "timestamp": "2026-12-07T06:14:23Z",
-    "git_head": "e58a2a129e3cfde8d501e3cf9c6812334ee893f7",
-    "git_dirty": false,
-    "compiler": "vuna 0.1.0",
-    "compiler_sha256": "ed9b7e1a5de344833c2b7c7b84448acf3688e4bff78a3a1c164c3e95ae11d5ba",
-    "ocamlopt": "5.5.2",
+    "timestamp": "2026-12-15T02:58:04Z",
+    "git_head": "524fd73bfb6f2a16ebe221dc2b26f1d2651f25c8",
+    "git_dirty": true,
+    "compiler": "vunac 0.1.0-alpha.0+haf57h4y4bc46",
+    "compiler_sha256": "5630678d2d2c13b039e5ca88af58db5167e172d32f1f3358f7635136d11791da",
     "cc": "gcc (GCC) 16.2.0",
     "wasm_tools": "wasm-tools 1.263.0",
     "wasm_opt": "wasm-opt version 133",
     "arch": "x86_64",
     "nproc": 16,
-    "loadavg": "2.41",
-    "runs": 3,
+    "loadavg": "3.91",
+    "runs": 1,
     "target": "all"
   },
   "cases": {
     "minimal": {
-      "source": { "kind": "single-file", "bytes": 189, "lines": 4 },
+      "source": {
+        "kind": "single-file",
+        "bytes": 202,
+        "lines": 6
+      },
       "targets": {
-          "vuna_ocaml": {
-            "artifact": { "files": 3, "bytes": 29123, "lines": 284, "max_file": { "path": "Vuna_deflocs.ml", "bytes": 16862, "lines": 2 }, "tree": [{ "path": "Main.ml", "bytes": 336, "lines": 9 }, { "path": "Vuna_deflocs.ml", "bytes": 16862, "lines": 2 }, { "path": "Vuna_runtime.ml", "bytes": 11925, "lines": 273 }] },
-            "binary": { "path": "prog", "bytes": 606360 },
-            "build": { "codegen_ms": 205, "codegen_cpu_ms": 204, "toolchain_ms": 160, "toolchain_cpu_ms": 172, "postprocess_ms": 0, "postprocess_cpu_ms": 0, "toolchain_warm_ms": 103, "toolchain_warm_cpu_ms": 113 },
-            "run": { "ok": true }
+        "native": {
+          "artifact": {
+            "files": 2,
+            "bytes": 29110,
+            "lines": 1436,
+            "max_file": {
+              "path": "runtime.s",
+              "bytes": 28549,
+              "lines": 1404
+            },
+            "tree": [
+              {
+                "path": "Main.s",
+                "bytes": 561,
+                "lines": 32
+              },
+              {
+                "path": "runtime.s",
+                "bytes": 28549,
+                "lines": 1404
+              }
+            ]
           },
-          "native": {
-            "artifact": { "files": 2, "bytes": 16223, "lines": 946, "max_file": { "path": "runtime.s", "bytes": 15726, "lines": 918 }, "tree": [{ "path": "Main.s", "bytes": 497, "lines": 28 }, { "path": "runtime.s", "bytes": 15726, "lines": 918 }] },
-            "binary": { "path": "prog", "bytes": 17840 },
-            "build": { "codegen_ms": 179, "codegen_cpu_ms": 178, "toolchain_ms": 28, "toolchain_cpu_ms": 30, "postprocess_ms": 0, "postprocess_cpu_ms": 0, "toolchain_warm_ms": 27, "toolchain_warm_cpu_ms": 30 },
-            "run": { "ok": true }
+          "binary": {
+            "path": "prog",
+            "bytes": 27200
           },
-          "wasm": {
-            "artifact": { "files": 1, "bytes": 165755, "lines": 6705, "max_file": { "path": "main.wat", "bytes": 165755, "lines": 6705 }, "tree": [{ "path": "main.wat", "bytes": 165755, "lines": 6705 }] },
-            "binary": { "path": "main.wasm", "bytes": 485 },
-            "build": { "codegen_ms": 179, "codegen_cpu_ms": 177, "toolchain_ms": 5, "toolchain_cpu_ms": 5, "postprocess_ms": 18, "postprocess_cpu_ms": 33, "toolchain_warm_ms": 23, "toolchain_warm_cpu_ms": 36 },
-            "run": { "ok": true }
+          "build": {
+            "codegen_ms": 511,
+            "codegen_cpu_ms": 545,
+            "toolchain_ms": 25,
+            "toolchain_cpu_ms": 26,
+            "postprocess_ms": 0,
+            "postprocess_cpu_ms": 0,
+            "toolchain_warm_ms": 23,
+            "toolchain_warm_cpu_ms": 24
+          },
+          "run": {
+            "ok": true
           }
+        },
+        "wasm": {
+          "artifact": {
+            "files": 1,
+            "bytes": 165755,
+            "lines": 6705,
+            "max_file": {
+              "path": "main.wat",
+              "bytes": 165755,
+              "lines": 6705
+            },
+            "tree": [
+              {
+                "path": "main.wat",
+                "bytes": 165755,
+                "lines": 6705
+              }
+            ]
+          },
+          "binary": {
+            "path": "main.wasm",
+            "bytes": 485
+          },
+          "build": {
+            "codegen_ms": 179,
+            "codegen_cpu_ms": 177,
+            "toolchain_ms": 5,
+            "toolchain_cpu_ms": 5,
+            "postprocess_ms": 18,
+            "postprocess_cpu_ms": 33,
+            "toolchain_warm_ms": 23,
+            "toolchain_warm_cpu_ms": 36
+          },
+          "run": {
+            "ok": true
+          }
+        }
       }
     },
     "hello": {
-      "source": { "kind": "single-file", "bytes": 554, "lines": 12 },
+      "source": {
+        "kind": "single-file",
+        "bytes": 555,
+        "lines": 13
+      },
       "targets": {
-          "vuna_ocaml": {
-            "artifact": { "files": 30, "bytes": 270422, "lines": 3560, "max_file": { "path": "Base/Data/Tuple.ml", "bytes": 46893, "lines": 428 }, "tree": [{ "path": "Base/Class/Applicative.ml", "bytes": 745, "lines": 20 }, { "path": "Base/Class/Eq.ml", "bytes": 796, "lines": 17 }, { "path": "Base/Class/Foldable.ml", "bytes": 478, "lines": 11 }, { "path": "Base/Class/Functor.ml", "bytes": 254, "lines": 8 }, { "path": "Base/Class/Hashable.ml", "bytes": 802, "lines": 17 }, { "path": "Base/Class/Monad.ml", "bytes": 254, "lines": 8 }, { "path": "Base/Class/Monoid.ml", "bytes": 473, "lines": 15 }, { "path": "Base/Class/Neg.ml", "bytes": 220, "lines": 8 }, { "path": "Base/Class/Num.ml", "bytes": 910, "lines": 26 }, { "path": "Base/Class/Ord.ml", "bytes": 4221, "lines": 93 }, { "path": "Base/Class/Show.ml", "bytes": 720, "lines": 21 }, { "path": "Base/Class/Template.ml", "bytes": 501, "lines": 14 }, { "path": "Base/Class/Traversable.ml", "bytes": 286, "lines": 8 }, { "path": "Base/Container/ArrayCore.ml", "bytes": 3063, "lines": 56 }, { "path": "Base/Container/HashMap.ml", "bytes": 31882, "lines": 371 }, { "path": "Base/Data/Bits.ml", "bytes": 1876, "lines": 42 }, { "path": "Base/Data/Bool.ml", "bytes": 965, "lines": 21 }, { "path": "Base/Data/Int.ml", "bytes": 1007, "lines": 20 }, { "path": "Base/Data/List.ml", "bytes": 16210, "lines": 335 }, { "path": "Base/Data/Maybe.ml", "bytes": 6549, "lines": 133 }, { "path": "Base/Data/String.ml", "bytes": 10472, "lines": 123 }, { "path": "Base/Data/Tuple.ml", "bytes": 46893, "lines": 428 }, { "path": "Base/Data/Tuple/Ops.ml", "bytes": 455, "lines": 12 }, { "path": "Base/Data/Unit.ml", "bytes": 1942, "lines": 44 }, { "path": "Base/Effect/Console.ml", "bytes": 5454, "lines": 65 }, { "path": "Base/Effect/Core.ml", "bytes": 45927, "lines": 584 }, { "path": "Base/Effect/Host.ml", "bytes": 376, "lines": 11 }, { "path": "Main.ml", "bytes": 623, "lines": 9 }, { "path": "Vuna_deflocs.ml", "bytes": 43744, "lines": 2 }, { "path": "Vuna_runtime.ml", "bytes": 42324, "lines": 1038 }] },
-            "binary": { "path": "prog", "bytes": 2634000 },
-            "build": { "codegen_ms": 253, "codegen_cpu_ms": 252, "toolchain_ms": 811, "toolchain_cpu_ms": 1295, "postprocess_ms": 0, "postprocess_cpu_ms": 0, "toolchain_warm_ms": 347, "toolchain_warm_cpu_ms": 554 },
-            "run": { "ok": true }
+        "native": {
+          "artifact": {
+            "files": 4,
+            "bytes": 184096,
+            "lines": 8895,
+            "max_file": {
+              "path": "runtime.s",
+              "bytes": 168765,
+              "lines": 8190
+            },
+            "tree": [
+              {
+                "path": "Base/Effect/Console.s",
+                "bytes": 10115,
+                "lines": 439
+              },
+              {
+                "path": "Core.s",
+                "bytes": 2709,
+                "lines": 151
+              },
+              {
+                "path": "Main.s",
+                "bytes": 2507,
+                "lines": 115
+              },
+              {
+                "path": "runtime.s",
+                "bytes": 168765,
+                "lines": 8190
+              }
+            ]
           },
-          "native": {
-            "artifact": { "files": 12, "bytes": 393286, "lines": 18114, "max_file": { "path": "Base/Effect/Core.s", "bytes": 156748, "lines": 6991 }, "tree": [{ "path": "Base/Class/Applicative.s", "bytes": 1078, "lines": 57 }, { "path": "Base/Class/Eq.s", "bytes": 1150, "lines": 60 }, { "path": "Base/Class/Functor.s", "bytes": 1058, "lines": 56 }, { "path": "Base/Class/Hashable.s", "bytes": 942, "lines": 51 }, { "path": "Base/Class/Monad.s", "bytes": 1076, "lines": 56 }, { "path": "Base/Container/ArrayCore.s", "bytes": 1865, "lines": 81 }, { "path": "Base/Container/HashMap.s", "bytes": 66972, "lines": 3036 }, { "path": "Base/Data/Bits.s", "bytes": 2909, "lines": 141 }, { "path": "Base/Effect/Console.s", "bytes": 24613, "lines": 1051 }, { "path": "Base/Effect/Core.s", "bytes": 156748, "lines": 6991 }, { "path": "Main.s", "bytes": 27809, "lines": 1134 }, { "path": "runtime.s", "bytes": 107066, "lines": 5400 }] },
-            "binary": { "path": "prog", "bytes": 111472 },
-            "build": { "codegen_ms": 266, "codegen_cpu_ms": 264, "toolchain_ms": 70, "toolchain_cpu_ms": 70, "postprocess_ms": 0, "postprocess_cpu_ms": 0, "toolchain_warm_ms": 67, "toolchain_warm_cpu_ms": 69 },
-            "run": { "ok": true }
+          "binary": {
+            "path": "prog",
+            "bytes": 63144
           },
-          "wasm": {
-            "artifact": { "files": 1, "bytes": 525739, "lines": 20328, "max_file": { "path": "main.wat", "bytes": 525739, "lines": 20328 }, "tree": [{ "path": "main.wat", "bytes": 525739, "lines": 20328 }] },
-            "binary": { "path": "main.wasm", "bytes": 1562 },
-            "build": { "codegen_ms": 241, "codegen_cpu_ms": 239, "toolchain_ms": 10, "toolchain_cpu_ms": 9, "postprocess_ms": 22, "postprocess_cpu_ms": 52, "toolchain_warm_ms": 31, "toolchain_warm_cpu_ms": 63 },
-            "run": { "ok": true }
+          "build": {
+            "codegen_ms": 601,
+            "codegen_cpu_ms": 644,
+            "toolchain_ms": 39,
+            "toolchain_cpu_ms": 40,
+            "postprocess_ms": 0,
+            "postprocess_cpu_ms": 0,
+            "toolchain_warm_ms": 42,
+            "toolchain_warm_cpu_ms": 43
+          },
+          "run": {
+            "ok": true
           }
+        },
+        "wasm": {
+          "artifact": {
+            "files": 1,
+            "bytes": 525739,
+            "lines": 20328,
+            "max_file": {
+              "path": "main.wat",
+              "bytes": 525739,
+              "lines": 20328
+            },
+            "tree": [
+              {
+                "path": "main.wat",
+                "bytes": 525739,
+                "lines": 20328
+              }
+            ]
+          },
+          "binary": {
+            "path": "main.wasm",
+            "bytes": 1562
+          },
+          "build": {
+            "codegen_ms": 241,
+            "codegen_cpu_ms": 239,
+            "toolchain_ms": 10,
+            "toolchain_cpu_ms": 9,
+            "postprocess_ms": 22,
+            "postprocess_cpu_ms": 52,
+            "toolchain_warm_ms": 31,
+            "toolchain_warm_cpu_ms": 63
+          },
+          "run": {
+            "ok": true
+          }
+        }
       }
     },
     "defs-10": {
-      "source": { "kind": "single-file", "bytes": 312, "lines": 23 },
+      "source": {
+        "kind": "single-file",
+        "bytes": 312,
+        "lines": 23
+      },
       "targets": {
-          "vuna_ocaml": {
-            "artifact": { "files": 3, "bytes": 30367, "lines": 314, "max_file": { "path": "Vuna_deflocs.ml", "bytes": 17432, "lines": 2 }, "tree": [{ "path": "Main.ml", "bytes": 1010, "lines": 39 }, { "path": "Vuna_deflocs.ml", "bytes": 17432, "lines": 2 }, { "path": "Vuna_runtime.ml", "bytes": 11925, "lines": 273 }] },
-            "binary": { "path": "prog", "bytes": 611104 },
-            "build": { "codegen_ms": 96, "codegen_cpu_ms": 95, "toolchain_ms": 162, "toolchain_cpu_ms": 173, "postprocess_ms": 0, "postprocess_cpu_ms": 0, "toolchain_warm_ms": 99, "toolchain_warm_cpu_ms": 108 },
-            "run": { "ok": true }
+        "native": {
+          "artifact": {
+            "files": 2,
+            "bytes": 30862,
+            "lines": 1554,
+            "max_file": {
+              "path": "runtime.s",
+              "bytes": 29019,
+              "lines": 1444
+            },
+            "tree": [
+              {
+                "path": "Main.s",
+                "bytes": 1843,
+                "lines": 110
+              },
+              {
+                "path": "runtime.s",
+                "bytes": 29019,
+                "lines": 1444
+              }
+            ]
           },
-          "native": {
-            "artifact": { "files": 2, "bytes": 19008, "lines": 1115, "max_file": { "path": "runtime.s", "bytes": 16385, "lines": 972 }, "tree": [{ "path": "Main.s", "bytes": 2623, "lines": 143 }, { "path": "runtime.s", "bytes": 16385, "lines": 972 }] },
-            "binary": { "path": "prog", "bytes": 18568 },
-            "build": { "codegen_ms": 122, "codegen_cpu_ms": 121, "toolchain_ms": 28, "toolchain_cpu_ms": 30, "postprocess_ms": 0, "postprocess_cpu_ms": 0, "toolchain_warm_ms": 27, "toolchain_warm_cpu_ms": 27 },
-            "run": { "ok": true }
+          "binary": {
+            "path": "prog",
+            "bytes": 27864
           },
-          "wasm": {
-            "artifact": { "files": 1, "bytes": 167554, "lines": 6786, "max_file": { "path": "main.wat", "bytes": 167554, "lines": 6786 }, "tree": [{ "path": "main.wat", "bytes": 167554, "lines": 6786 }] },
-            "binary": { "path": "main.wasm", "bytes": 798 },
-            "build": { "codegen_ms": 122, "codegen_cpu_ms": 122, "toolchain_ms": 5, "toolchain_cpu_ms": 5, "postprocess_ms": 21, "postprocess_cpu_ms": 36, "toolchain_warm_ms": 26, "toolchain_warm_cpu_ms": 40 },
-            "run": { "ok": true }
+          "build": {
+            "codegen_ms": 37,
+            "codegen_cpu_ms": 37,
+            "toolchain_ms": 26,
+            "toolchain_cpu_ms": 28,
+            "postprocess_ms": 0,
+            "postprocess_cpu_ms": 0,
+            "toolchain_warm_ms": 24,
+            "toolchain_warm_cpu_ms": 26
+          },
+          "run": {
+            "ok": true
           }
+        },
+        "wasm": {
+          "artifact": {
+            "files": 1,
+            "bytes": 167554,
+            "lines": 6786,
+            "max_file": {
+              "path": "main.wat",
+              "bytes": 167554,
+              "lines": 6786
+            },
+            "tree": [
+              {
+                "path": "main.wat",
+                "bytes": 167554,
+                "lines": 6786
+              }
+            ]
+          },
+          "binary": {
+            "path": "main.wasm",
+            "bytes": 798
+          },
+          "build": {
+            "codegen_ms": 122,
+            "codegen_cpu_ms": 122,
+            "toolchain_ms": 5,
+            "toolchain_cpu_ms": 5,
+            "postprocess_ms": 21,
+            "postprocess_cpu_ms": 36,
+            "toolchain_warm_ms": 26,
+            "toolchain_warm_cpu_ms": 40
+          },
+          "run": {
+            "ok": true
+          }
+        }
       }
     },
     "defs-100": {
-      "source": { "kind": "single-file", "bytes": 2562, "lines": 203 },
+      "source": {
+        "kind": "single-file",
+        "bytes": 2562,
+        "lines": 203
+      },
       "targets": {
-          "vuna_ocaml": {
-            "artifact": { "files": 3, "bytes": 42373, "lines": 584, "max_file": { "path": "Vuna_deflocs.ml", "bytes": 22895, "lines": 2 }, "tree": [{ "path": "Main.ml", "bytes": 7553, "lines": 309 }, { "path": "Vuna_deflocs.ml", "bytes": 22895, "lines": 2 }, { "path": "Vuna_runtime.ml", "bytes": 11925, "lines": 273 }] },
-            "binary": { "path": "prog", "bytes": 617024 },
-            "build": { "codegen_ms": 97, "codegen_cpu_ms": 96, "toolchain_ms": 167, "toolchain_cpu_ms": 179, "postprocess_ms": 0, "postprocess_cpu_ms": 0, "toolchain_warm_ms": 104, "toolchain_warm_cpu_ms": 115 },
-            "run": { "ok": true }
+        "native": {
+          "artifact": {
+            "files": 2,
+            "bytes": 55250,
+            "lines": 2955,
+            "max_file": {
+              "path": "runtime.s",
+              "bytes": 33592,
+              "lines": 1816
+            },
+            "tree": [
+              {
+                "path": "Main.s",
+                "bytes": 21658,
+                "lines": 1139
+              },
+              {
+                "path": "runtime.s",
+                "bytes": 33592,
+                "lines": 1816
+              }
+            ]
           },
-          "native": {
-            "artifact": { "files": 2, "bytes": 44588, "lines": 2555, "max_file": { "path": "Main.s", "bytes": 23793, "lines": 1223 }, "tree": [{ "path": "Main.s", "bytes": 23793, "lines": 1223 }, { "path": "runtime.s", "bytes": 20795, "lines": 1332 }] },
-            "binary": { "path": "prog", "bytes": 28784 },
-            "build": { "codegen_ms": 127, "codegen_cpu_ms": 126, "toolchain_ms": 29, "toolchain_cpu_ms": 31, "postprocess_ms": 0, "postprocess_cpu_ms": 0, "toolchain_warm_ms": 29, "toolchain_warm_cpu_ms": 30 },
-            "run": { "ok": true }
+          "binary": {
+            "path": "prog",
+            "bytes": 38144
           },
-          "wasm": {
-            "artifact": { "files": 1, "bytes": 185908, "lines": 7596, "max_file": { "path": "main.wat", "bytes": 185908, "lines": 7596 }, "tree": [{ "path": "main.wat", "bytes": 185908, "lines": 7596 }] },
-            "binary": { "path": "main.wasm", "bytes": 3807 },
-            "build": { "codegen_ms": 125, "codegen_cpu_ms": 125, "toolchain_ms": 6, "toolchain_cpu_ms": 6, "postprocess_ms": 216, "postprocess_cpu_ms": 231, "toolchain_warm_ms": 219, "toolchain_warm_cpu_ms": 234 },
-            "run": { "ok": true }
+          "build": {
+            "codegen_ms": 71,
+            "codegen_cpu_ms": 71,
+            "toolchain_ms": 26,
+            "toolchain_cpu_ms": 27,
+            "postprocess_ms": 0,
+            "postprocess_cpu_ms": 0,
+            "toolchain_warm_ms": 25,
+            "toolchain_warm_cpu_ms": 26
+          },
+          "run": {
+            "ok": true
           }
+        },
+        "wasm": {
+          "artifact": {
+            "files": 1,
+            "bytes": 185908,
+            "lines": 7596,
+            "max_file": {
+              "path": "main.wat",
+              "bytes": 185908,
+              "lines": 7596
+            },
+            "tree": [
+              {
+                "path": "main.wat",
+                "bytes": 185908,
+                "lines": 7596
+              }
+            ]
+          },
+          "binary": {
+            "path": "main.wasm",
+            "bytes": 3807
+          },
+          "build": {
+            "codegen_ms": 125,
+            "codegen_cpu_ms": 125,
+            "toolchain_ms": 6,
+            "toolchain_cpu_ms": 6,
+            "postprocess_ms": 216,
+            "postprocess_cpu_ms": 231,
+            "toolchain_warm_ms": 219,
+            "toolchain_warm_cpu_ms": 234
+          },
+          "run": {
+            "ok": true
+          }
+        }
       }
     },
     "defs-1000": {
-      "source": { "kind": "single-file", "bytes": 28662, "lines": 2003 },
+      "source": {
+        "kind": "single-file",
+        "bytes": 28662,
+        "lines": 2003
+      },
       "targets": {
-          "vuna_ocaml": {
-            "artifact": { "files": 3, "bytes": 170479, "lines": 3284, "max_file": { "path": "Vuna_deflocs.ml", "bytes": 81098, "lines": 2 }, "tree": [{ "path": "Main.ml", "bytes": 77456, "lines": 3009 }, { "path": "Vuna_deflocs.ml", "bytes": 81098, "lines": 2 }, { "path": "Vuna_runtime.ml", "bytes": 11925, "lines": 273 }] },
-            "binary": { "path": "prog", "bytes": 716616 },
-            "build": { "codegen_ms": 151, "codegen_cpu_ms": 150, "toolchain_ms": 219, "toolchain_cpu_ms": 230, "postprocess_ms": 0, "postprocess_cpu_ms": 0, "toolchain_warm_ms": 99, "toolchain_warm_cpu_ms": 110 },
-            "run": { "ok": true }
+        "native": {
+          "artifact": {
+            "files": 2,
+            "bytes": 320907,
+            "lines": 17355,
+            "max_file": {
+              "path": "Main.s",
+              "bytes": 241415,
+              "lines": 11939
+            },
+            "tree": [
+              {
+                "path": "Main.s",
+                "bytes": 241415,
+                "lines": 11939
+              },
+              {
+                "path": "runtime.s",
+                "bytes": 79492,
+                "lines": 5416
+              }
+            ]
           },
-          "native": {
-            "artifact": { "files": 2, "bytes": 310311, "lines": 16955, "max_file": { "path": "Main.s", "bytes": 243616, "lines": 12023 }, "tree": [{ "path": "Main.s", "bytes": 243616, "lines": 12023 }, { "path": "runtime.s", "bytes": 66695, "lines": 4932 }] },
-            "binary": { "path": "prog", "bytes": 140936 },
-            "build": { "codegen_ms": 249, "codegen_cpu_ms": 247, "toolchain_ms": 44, "toolchain_cpu_ms": 45, "postprocess_ms": 0, "postprocess_cpu_ms": 0, "toolchain_warm_ms": 44, "toolchain_warm_cpu_ms": 46 },
-            "run": { "ok": true }
+          "binary": {
+            "path": "prog",
+            "bytes": 150296
           },
-          "wasm": {
-            "artifact": { "files": 1, "bytes": 375802, "lines": 15696, "max_file": { "path": "main.wat", "bytes": 375802, "lines": 15696 }, "tree": [{ "path": "main.wat", "bytes": 375802, "lines": 15696 }] },
-            "binary": { "path": "main.wasm", "bytes": 37930 },
-            "build": { "codegen_ms": 200, "codegen_cpu_ms": 199, "toolchain_ms": 9, "toolchain_cpu_ms": 10, "postprocess_ms": 5348, "postprocess_cpu_ms": 5341, "toolchain_warm_ms": 5340, "toolchain_warm_cpu_ms": 5333 },
-            "run": { "ok": true }
+          "build": {
+            "codegen_ms": 717,
+            "codegen_cpu_ms": 877,
+            "toolchain_ms": 40,
+            "toolchain_cpu_ms": 41,
+            "postprocess_ms": 0,
+            "postprocess_cpu_ms": 0,
+            "toolchain_warm_ms": 48,
+            "toolchain_warm_cpu_ms": 50
+          },
+          "run": {
+            "ok": true
           }
+        },
+        "wasm": {
+          "artifact": {
+            "files": 1,
+            "bytes": 375802,
+            "lines": 15696,
+            "max_file": {
+              "path": "main.wat",
+              "bytes": 375802,
+              "lines": 15696
+            },
+            "tree": [
+              {
+                "path": "main.wat",
+                "bytes": 375802,
+                "lines": 15696
+              }
+            ]
+          },
+          "binary": {
+            "path": "main.wasm",
+            "bytes": 37930
+          },
+          "build": {
+            "codegen_ms": 200,
+            "codegen_cpu_ms": 199,
+            "toolchain_ms": 9,
+            "toolchain_cpu_ms": 10,
+            "postprocess_ms": 5348,
+            "postprocess_cpu_ms": 5341,
+            "toolchain_warm_ms": 5340,
+            "toolchain_warm_cpu_ms": 5333
+          },
+          "run": {
+            "ok": true
+          }
+        }
       }
     },
     "alloc-200": {
-      "source": { "kind": "single-file", "bytes": 9636, "lines": 608 },
+      "source": {
+        "kind": "single-file",
+        "bytes": 9636,
+        "lines": 608
+      },
       "targets": {
-          "vuna_ocaml": {
-            "artifact": { "files": 3, "bytes": 65695, "lines": 892, "max_file": { "path": "Vuna_deflocs.ml", "bytes": 29477, "lines": 2 }, "tree": [{ "path": "Main.ml", "bytes": 24293, "lines": 617 }, { "path": "Vuna_deflocs.ml", "bytes": 29477, "lines": 2 }, { "path": "Vuna_runtime.ml", "bytes": 11925, "lines": 273 }] },
-            "binary": { "path": "prog", "bytes": 717032 },
-            "build": { "codegen_ms": 104, "codegen_cpu_ms": 103, "toolchain_ms": 236, "toolchain_cpu_ms": 247, "postprocess_ms": 0, "postprocess_cpu_ms": 0, "toolchain_warm_ms": 102, "toolchain_warm_cpu_ms": 112 },
-            "run": { "ok": true }
+        "native": {
+          "artifact": {
+            "files": 2,
+            "bytes": 114068,
+            "lines": 6390,
+            "max_file": {
+              "path": "runtime.s",
+              "bytes": 58007,
+              "lines": 2843
+            },
+            "tree": [
+              {
+                "path": "Main.s",
+                "bytes": 56061,
+                "lines": 3547
+              },
+              {
+                "path": "runtime.s",
+                "bytes": 58007,
+                "lines": 2843
+              }
+            ]
           },
-          "native": {
-            "artifact": { "files": 2, "bytes": 71985, "lines": 4479, "max_file": { "path": "Main.s", "bytes": 55898, "lines": 3537 }, "tree": [{ "path": "Main.s", "bytes": 55898, "lines": 3537 }, { "path": "runtime.s", "bytes": 16087, "lines": 942 }] },
-            "binary": { "path": "prog", "bytes": 36960 },
-            "build": { "codegen_ms": 145, "codegen_cpu_ms": 144, "toolchain_ms": 30, "toolchain_cpu_ms": 31, "postprocess_ms": 0, "postprocess_cpu_ms": 0, "toolchain_warm_ms": 31, "toolchain_warm_cpu_ms": 33 },
-            "run": { "ok": true }
+          "binary": {
+            "path": "prog",
+            "bytes": 50712
           },
-          "wasm": {
-            "artifact": { "files": 1, "bytes": 245040, "lines": 10556, "max_file": { "path": "main.wat", "bytes": 245040, "lines": 10556 }, "tree": [{ "path": "main.wat", "bytes": 245040, "lines": 10556 }] },
-            "binary": { "path": "main.wasm", "bytes": 487 },
-            "build": { "codegen_ms": 139, "codegen_cpu_ms": 138, "toolchain_ms": 7, "toolchain_cpu_ms": 7, "postprocess_ms": 574, "postprocess_cpu_ms": 589, "toolchain_warm_ms": 581, "toolchain_warm_cpu_ms": 596 },
-            "run": { "ok": true }
+          "build": {
+            "codegen_ms": 176,
+            "codegen_cpu_ms": 174,
+            "toolchain_ms": 40,
+            "toolchain_cpu_ms": 42,
+            "postprocess_ms": 0,
+            "postprocess_cpu_ms": 0,
+            "toolchain_warm_ms": 29,
+            "toolchain_warm_cpu_ms": 30
+          },
+          "run": {
+            "ok": true
           }
+        },
+        "wasm": {
+          "artifact": {
+            "files": 1,
+            "bytes": 245040,
+            "lines": 10556,
+            "max_file": {
+              "path": "main.wat",
+              "bytes": 245040,
+              "lines": 10556
+            },
+            "tree": [
+              {
+                "path": "main.wat",
+                "bytes": 245040,
+                "lines": 10556
+              }
+            ]
+          },
+          "binary": {
+            "path": "main.wasm",
+            "bytes": 487
+          },
+          "build": {
+            "codegen_ms": 139,
+            "codegen_cpu_ms": 138,
+            "toolchain_ms": 7,
+            "toolchain_cpu_ms": 7,
+            "postprocess_ms": 574,
+            "postprocess_cpu_ms": 589,
+            "toolchain_warm_ms": 581,
+            "toolchain_warm_cpu_ms": 596
+          },
+          "run": {
+            "ok": true
+          }
+        }
       }
     },
     "mods-10": {
-      "source": { "kind": "package", "bytes": 949, "lines": 54 },
+      "source": {
+        "kind": "package",
+        "bytes": 949,
+        "lines": 54
+      },
       "targets": {
-          "vuna_ocaml": {
-            "artifact": { "files": 13, "bytes": 30357, "lines": 314, "max_file": { "path": "Vuna_deflocs.ml", "bytes": 17362, "lines": 2 }, "tree": [{ "path": "Art/Mod0.ml", "bytes": 54, "lines": 3 }, { "path": "Art/Mod1.ml", "bytes": 54, "lines": 3 }, { "path": "Art/Mod2.ml", "bytes": 54, "lines": 3 }, { "path": "Art/Mod3.ml", "bytes": 54, "lines": 3 }, { "path": "Art/Mod4.ml", "bytes": 54, "lines": 3 }, { "path": "Art/Mod5.ml", "bytes": 54, "lines": 3 }, { "path": "Art/Mod6.ml", "bytes": 54, "lines": 3 }, { "path": "Art/Mod7.ml", "bytes": 54, "lines": 3 }, { "path": "Art/Mod8.ml", "bytes": 54, "lines": 3 }, { "path": "Art/Mod9.ml", "bytes": 54, "lines": 3 }, { "path": "Main.ml", "bytes": 530, "lines": 9 }, { "path": "Vuna_deflocs.ml", "bytes": 17362, "lines": 2 }, { "path": "Vuna_runtime.ml", "bytes": 11925, "lines": 273 }] },
-            "binary": { "path": "prog", "bytes": 625264 },
-            "build": { "codegen_ms": 411, "codegen_cpu_ms": 409, "toolchain_ms": 196, "toolchain_cpu_ms": 429, "postprocess_ms": 0, "postprocess_cpu_ms": 0, "toolchain_warm_ms": 134, "toolchain_warm_cpu_ms": 233 },
-            "run": { "ok": true }
+        "native": {
+          "artifact": {
+            "files": 12,
+            "bytes": 33662,
+            "lines": 1624,
+            "max_file": {
+              "path": "runtime.s",
+              "bytes": 29419,
+              "lines": 1444
+            },
+            "tree": [
+              {
+                "path": "Art/Mod0.s",
+                "bytes": 223,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod1.s",
+                "bytes": 223,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod2.s",
+                "bytes": 223,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod3.s",
+                "bytes": 223,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod4.s",
+                "bytes": 223,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod5.s",
+                "bytes": 223,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod6.s",
+                "bytes": 223,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod7.s",
+                "bytes": 223,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod8.s",
+                "bytes": 223,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod9.s",
+                "bytes": 223,
+                "lines": 11
+              },
+              {
+                "path": "Main.s",
+                "bytes": 2013,
+                "lines": 70
+              },
+              {
+                "path": "runtime.s",
+                "bytes": 29419,
+                "lines": 1444
+              }
+            ]
           },
-          "native": {
-            "artifact": { "files": 12, "bytes": 21168, "lines": 1145, "max_file": { "path": "runtime.s", "bytes": 16785, "lines": 972 }, "tree": [{ "path": "Art/Mod0.s", "bytes": 159, "lines": 7 }, { "path": "Art/Mod1.s", "bytes": 159, "lines": 7 }, { "path": "Art/Mod2.s", "bytes": 159, "lines": 7 }, { "path": "Art/Mod3.s", "bytes": 159, "lines": 7 }, { "path": "Art/Mod4.s", "bytes": 159, "lines": 7 }, { "path": "Art/Mod5.s", "bytes": 159, "lines": 7 }, { "path": "Art/Mod6.s", "bytes": 159, "lines": 7 }, { "path": "Art/Mod7.s", "bytes": 159, "lines": 7 }, { "path": "Art/Mod8.s", "bytes": 159, "lines": 7 }, { "path": "Art/Mod9.s", "bytes": 159, "lines": 7 }, { "path": "Main.s", "bytes": 2793, "lines": 103 }, { "path": "runtime.s", "bytes": 16785, "lines": 972 }] },
-            "binary": { "path": "prog", "bytes": 18968 },
-            "build": { "codegen_ms": 121, "codegen_cpu_ms": 120, "toolchain_ms": 47, "toolchain_cpu_ms": 49, "postprocess_ms": 0, "postprocess_cpu_ms": 0, "toolchain_warm_ms": 47, "toolchain_warm_cpu_ms": 50 },
-            "run": { "ok": true }
+          "binary": {
+            "path": "prog",
+            "bytes": 28344
           },
-          "wasm": {
-            "artifact": { "files": 1, "bytes": 168154, "lines": 6786, "max_file": { "path": "main.wat", "bytes": 168154, "lines": 6786 }, "tree": [{ "path": "main.wat", "bytes": 168154, "lines": 6786 }] },
-            "binary": { "path": "main.wasm", "bytes": 1000 },
-            "build": { "codegen_ms": 122, "codegen_cpu_ms": 121, "toolchain_ms": 5, "toolchain_cpu_ms": 5, "postprocess_ms": 19, "postprocess_cpu_ms": 34, "toolchain_warm_ms": 25, "toolchain_warm_cpu_ms": 40 },
-            "run": { "ok": true }
+          "build": {
+            "codegen_ms": 85,
+            "codegen_cpu_ms": 84,
+            "toolchain_ms": 42,
+            "toolchain_cpu_ms": 43,
+            "postprocess_ms": 0,
+            "postprocess_cpu_ms": 0,
+            "toolchain_warm_ms": 46,
+            "toolchain_warm_cpu_ms": 49
+          },
+          "run": {
+            "ok": true
           }
+        },
+        "wasm": {
+          "artifact": {
+            "files": 1,
+            "bytes": 168154,
+            "lines": 6786,
+            "max_file": {
+              "path": "main.wat",
+              "bytes": 168154,
+              "lines": 6786
+            },
+            "tree": [
+              {
+                "path": "main.wat",
+                "bytes": 168154,
+                "lines": 6786
+              }
+            ]
+          },
+          "binary": {
+            "path": "main.wasm",
+            "bytes": 1000
+          },
+          "build": {
+            "codegen_ms": 122,
+            "codegen_cpu_ms": 121,
+            "toolchain_ms": 5,
+            "toolchain_cpu_ms": 5,
+            "postprocess_ms": 19,
+            "postprocess_cpu_ms": 34,
+            "toolchain_warm_ms": 25,
+            "toolchain_warm_cpu_ms": 40
+          },
+          "run": {
+            "ok": true
+          }
+        }
       }
     },
     "mods-100": {
-      "source": { "kind": "package", "bytes": 9049, "lines": 504 },
+      "source": {
+        "kind": "package",
+        "bytes": 9049,
+        "lines": 504
+      },
       "targets": {
-          "vuna_ocaml": {
-            "artifact": { "files": 103, "bytes": 42419, "lines": 584, "max_file": { "path": "Vuna_deflocs.ml", "bytes": 22313, "lines": 2 }, "tree": [{ "path": "Art/Mod0.ml", "bytes": 54, "lines": 3 }, { "path": "Art/Mod1.ml", "bytes": 54, "lines": 3 }, { "path": "Art/Mod10.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod11.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod12.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod13.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod14.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod15.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod16.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod17.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod18.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod19.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod2.ml", "bytes": 54, "lines": 3 }, { "path": "Art/Mod20.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod21.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod22.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod23.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod24.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod25.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod26.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod27.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod28.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod29.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod3.ml", "bytes": 54, "lines": 3 }, { "path": "Art/Mod30.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod31.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod32.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod33.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod34.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod35.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod36.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod37.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod38.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod39.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod4.ml", "bytes": 54, "lines": 3 }, { "path": "Art/Mod40.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod41.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod42.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod43.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod44.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod45.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod46.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod47.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod48.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod49.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod5.ml", "bytes": 54, "lines": 3 }, { "path": "Art/Mod50.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod51.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod52.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod53.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod54.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod55.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod56.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod57.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod58.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod59.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod6.ml", "bytes": 54, "lines": 3 }, { "path": "Art/Mod60.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod61.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod62.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod63.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod64.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod65.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod66.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod67.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod68.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod69.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod7.ml", "bytes": 54, "lines": 3 }, { "path": "Art/Mod70.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod71.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod72.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod73.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod74.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod75.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod76.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod77.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod78.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod79.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod8.ml", "bytes": 54, "lines": 3 }, { "path": "Art/Mod80.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod81.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod82.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod83.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod84.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod85.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod86.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod87.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod88.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod89.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod9.ml", "bytes": 54, "lines": 3 }, { "path": "Art/Mod90.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod91.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod92.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod93.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod94.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod95.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod96.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod97.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod98.ml", "bytes": 56, "lines": 3 }, { "path": "Art/Mod99.ml", "bytes": 56, "lines": 3 }, { "path": "Main.ml", "bytes": 2601, "lines": 9 }, { "path": "Vuna_deflocs.ml", "bytes": 22313, "lines": 2 }, { "path": "Vuna_runtime.ml", "bytes": 11925, "lines": 273 }] },
-            "binary": { "path": "prog", "bytes": 759712 },
-            "build": { "codegen_ms": 550, "codegen_cpu_ms": 546, "toolchain_ms": 674, "toolchain_cpu_ms": 3294, "postprocess_ms": 0, "postprocess_cpu_ms": 0, "toolchain_warm_ms": 503, "toolchain_warm_cpu_ms": 1492 },
-            "run": { "ok": true }
+        "native": {
+          "artifact": {
+            "files": 102,
+            "bytes": 83250,
+            "lines": 3655,
+            "max_file": {
+              "path": "runtime.s",
+              "bytes": 37592,
+              "lines": 1816
+            },
+            "tree": [
+              {
+                "path": "Art/Mod0.s",
+                "bytes": 223,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod1.s",
+                "bytes": 223,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod10.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod11.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod12.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod13.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod14.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod15.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod16.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod17.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod18.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod19.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod2.s",
+                "bytes": 223,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod20.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod21.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod22.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod23.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod24.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod25.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod26.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod27.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod28.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod29.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod3.s",
+                "bytes": 223,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod30.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod31.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod32.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod33.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod34.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod35.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod36.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod37.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod38.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod39.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod4.s",
+                "bytes": 223,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod40.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod41.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod42.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod43.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod44.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod45.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod46.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod47.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod48.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod49.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod5.s",
+                "bytes": 223,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod50.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod51.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod52.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod53.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod54.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod55.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod56.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod57.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod58.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod59.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod6.s",
+                "bytes": 223,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod60.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod61.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod62.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod63.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod64.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod65.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod66.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod67.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod68.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod69.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod7.s",
+                "bytes": 223,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod70.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod71.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod72.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod73.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod74.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod75.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod76.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod77.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod78.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod79.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod8.s",
+                "bytes": 223,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod80.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod81.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod82.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod83.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod84.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod85.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod86.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod87.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod88.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod89.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod9.s",
+                "bytes": 223,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod90.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod91.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod92.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod93.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod94.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod95.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod96.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod97.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod98.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Art/Mod99.s",
+                "bytes": 226,
+                "lines": 11
+              },
+              {
+                "path": "Main.s",
+                "bytes": 23088,
+                "lines": 739
+              },
+              {
+                "path": "runtime.s",
+                "bytes": 37592,
+                "lines": 1816
+              }
+            ]
           },
-          "native": {
-            "artifact": { "files": 102, "bytes": 66188, "lines": 2855, "max_file": { "path": "Main.s", "bytes": 25223, "lines": 823 }, "tree": [{ "path": "Art/Mod0.s", "bytes": 159, "lines": 7 }, { "path": "Art/Mod1.s", "bytes": 159, "lines": 7 }, { "path": "Art/Mod10.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod11.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod12.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod13.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod14.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod15.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod16.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod17.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod18.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod19.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod2.s", "bytes": 159, "lines": 7 }, { "path": "Art/Mod20.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod21.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod22.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod23.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod24.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod25.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod26.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod27.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod28.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod29.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod3.s", "bytes": 159, "lines": 7 }, { "path": "Art/Mod30.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod31.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod32.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod33.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod34.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod35.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod36.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod37.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod38.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod39.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod4.s", "bytes": 159, "lines": 7 }, { "path": "Art/Mod40.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod41.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod42.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod43.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod44.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod45.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod46.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod47.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod48.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod49.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod5.s", "bytes": 159, "lines": 7 }, { "path": "Art/Mod50.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod51.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod52.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod53.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod54.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod55.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod56.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod57.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod58.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod59.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod6.s", "bytes": 159, "lines": 7 }, { "path": "Art/Mod60.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod61.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod62.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod63.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod64.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod65.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod66.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod67.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod68.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod69.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod7.s", "bytes": 159, "lines": 7 }, { "path": "Art/Mod70.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod71.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod72.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod73.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod74.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod75.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod76.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod77.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod78.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod79.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod8.s", "bytes": 159, "lines": 7 }, { "path": "Art/Mod80.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod81.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod82.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod83.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod84.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod85.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod86.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod87.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod88.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod89.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod9.s", "bytes": 159, "lines": 7 }, { "path": "Art/Mod90.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod91.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod92.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod93.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod94.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod95.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod96.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod97.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod98.s", "bytes": 162, "lines": 7 }, { "path": "Art/Mod99.s", "bytes": 162, "lines": 7 }, { "path": "Main.s", "bytes": 25223, "lines": 823 }, { "path": "runtime.s", "bytes": 24795, "lines": 1332 }] },
-            "binary": { "path": "prog", "bytes": 32784 },
-            "build": { "codegen_ms": 179, "codegen_cpu_ms": 178, "toolchain_ms": 222, "toolchain_cpu_ms": 222, "postprocess_ms": 0, "postprocess_cpu_ms": 0, "toolchain_warm_ms": 214, "toolchain_warm_cpu_ms": 214 },
-            "run": { "ok": true }
+          "binary": {
+            "path": "prog",
+            "bytes": 42944
           },
-          "wasm": {
-            "artifact": { "files": 1, "bytes": 191908, "lines": 7596, "max_file": { "path": "main.wat", "bytes": 191908, "lines": 7596 }, "tree": [{ "path": "main.wat", "bytes": 191908, "lines": 7596 }] },
-            "binary": { "path": "main.wasm", "bytes": 5807 },
-            "build": { "codegen_ms": 181, "codegen_cpu_ms": 180, "toolchain_ms": 6, "toolchain_cpu_ms": 6, "postprocess_ms": 225, "postprocess_cpu_ms": 241, "toolchain_warm_ms": 231, "toolchain_warm_cpu_ms": 245 },
-            "run": { "ok": true }
+          "build": {
+            "codegen_ms": 174,
+            "codegen_cpu_ms": 180,
+            "toolchain_ms": 209,
+            "toolchain_cpu_ms": 210,
+            "postprocess_ms": 0,
+            "postprocess_cpu_ms": 0,
+            "toolchain_warm_ms": 206,
+            "toolchain_warm_cpu_ms": 205
+          },
+          "run": {
+            "ok": true
           }
+        },
+        "wasm": {
+          "artifact": {
+            "files": 1,
+            "bytes": 191908,
+            "lines": 7596,
+            "max_file": {
+              "path": "main.wat",
+              "bytes": 191908,
+              "lines": 7596
+            },
+            "tree": [
+              {
+                "path": "main.wat",
+                "bytes": 191908,
+                "lines": 7596
+              }
+            ]
+          },
+          "binary": {
+            "path": "main.wasm",
+            "bytes": 5807
+          },
+          "build": {
+            "codegen_ms": 181,
+            "codegen_cpu_ms": 180,
+            "toolchain_ms": 6,
+            "toolchain_cpu_ms": 6,
+            "postprocess_ms": 225,
+            "postprocess_cpu_ms": 241,
+            "toolchain_warm_ms": 231,
+            "toolchain_warm_cpu_ms": 245
+          },
+          "run": {
+            "ok": true
+          }
+        }
       }
     },
     "self": {
-      "source": { "kind": "package", "bytes": 3525206, "lines": 83067 },
+      "source": {
+        "kind": "package",
+        "bytes": 951430,
+        "lines": 31837
+      },
       "targets": {
-          "vuna_ocaml": {
-            "artifact": { "files": 188, "bytes": 8006459, "lines": 70169, "max_file": { "path": "Vuna_deflocs.ml", "bytes": 1017554, "lines": 2 }, "tree": [{ "path": "Base/Class/Applicative.ml", "bytes": 745, "lines": 20 }, { "path": "Base/Class/Convert.ml", "bytes": 538, "lines": 15 }, { "path": "Base/Class/Enumerate.ml", "bytes": 263, "lines": 8 }, { "path": "Base/Class/Eq.ml", "bytes": 760, "lines": 17 }, { "path": "Base/Class/Foldable.ml", "bytes": 478, "lines": 11 }, { "path": "Base/Class/Functor.ml", "bytes": 254, "lines": 8 }, { "path": "Base/Class/Hashable.ml", "bytes": 802, "lines": 17 }, { "path": "Base/Class/Monad.ml", "bytes": 254, "lines": 8 }, { "path": "Base/Class/Monoid.ml", "bytes": 473, "lines": 15 }, { "path": "Base/Class/Neg.ml", "bytes": 220, "lines": 8 }, { "path": "Base/Class/Num.ml", "bytes": 910, "lines": 26 }, { "path": "Base/Class/Ord.ml", "bytes": 4119, "lines": 93 }, { "path": "Base/Class/Show.ml", "bytes": 720, "lines": 21 }, { "path": "Base/Class/Template.ml", "bytes": 501, "lines": 14 }, { "path": "Base/Class/Traversable.ml", "bytes": 286, "lines": 8 }, { "path": "Base/Container/Array.ml", "bytes": 2557, "lines": 25 }, { "path": "Base/Container/ArrayCore.ml", "bytes": 2195, "lines": 42 }, { "path": "Base/Container/HashMap.ml", "bytes": 31871, "lines": 371 }, { "path": "Base/Container/MutDynArray.ml", "bytes": 4128, "lines": 58 }, { "path": "Base/Container/MutRef.ml", "bytes": 2055, "lines": 38 }, { "path": "Base/Container/Queue.ml", "bytes": 6127, "lines": 117 }, { "path": "Base/Data/Bits.ml", "bytes": 1876, "lines": 42 }, { "path": "Base/Data/Bool.ml", "bytes": 965, "lines": 21 }, { "path": "Base/Data/Float.ml", "bytes": 10150, "lines": 159 }, { "path": "Base/Data/Int.ml", "bytes": 905, "lines": 18 }, { "path": "Base/Data/List.ml", "bytes": 16210, "lines": 335 }, { "path": "Base/Data/Maybe.ml", "bytes": 6549, "lines": 133 }, { "path": "Base/Data/Nat.ml", "bytes": 2571, "lines": 51 }, { "path": "Base/Data/Result.ml", "bytes": 5736, "lines": 115 }, { "path": "Base/Data/Sort.ml", "bytes": 4829, "lines": 91 }, { "path": "Base/Data/String.ml", "bytes": 10461, "lines": 123 }, { "path": "Base/Data/Tuple.ml", "bytes": 46893, "lines": 428 }, { "path": "Base/Data/Tuple/Ops.ml", "bytes": 455, "lines": 12 }, { "path": "Base/Data/Unit.ml", "bytes": 1854, "lines": 44 }, { "path": "Base/Data/Vec.ml", "bytes": 2880, "lines": 42 }, { "path": "Base/Effect/Clock.ml", "bytes": 3926, "lines": 58 }, { "path": "Base/Effect/Console.ml", "bytes": 5244, "lines": 65 }, { "path": "Base/Effect/Core.ml", "bytes": 45062, "lines": 574 }, { "path": "Base/Effect/Cursor.ml", "bytes": 8350, "lines": 99 }, { "path": "Base/Effect/Env.ml", "bytes": 5881, "lines": 80 }, { "path": "Base/Effect/Fs.ml", "bytes": 35944, "lines": 253 }, { "path": "Base/Effect/Host.ml", "bytes": 376, "lines": 11 }, { "path": "Base/Effect/Process.ml", "bytes": 17850, "lines": 160 }, { "path": "Base/Effect/Tty.ml", "bytes": 2609, "lines": 44 }, { "path": "Main.ml", "bytes": 6024, "lines": 44 }, { "path": "Vuna/Compiler/Base/Check.ml", "bytes": 4251, "lines": 61 }, { "path": "Vuna/Compiler/Base/CompilerObs.ml", "bytes": 3211, "lines": 51 }, { "path": "Vuna/Compiler/Base/Diagnostic.ml", "bytes": 58432, "lines": 544 }, { "path": "Vuna/Compiler/Base/Diagnostic/Codec.ml", "bytes": 35501, "lines": 299 }, { "path": "Vuna/Compiler/Base/Diagnostic/Dedupe.ml", "bytes": 3175, "lines": 43 }, { "path": "Vuna/Compiler/Base/Diagnostic/Render.ml", "bytes": 49881, "lines": 537 }, { "path": "Vuna/Compiler/Base/Encoding.ml", "bytes": 9925, "lines": 123 }, { "path": "Vuna/Compiler/Base/ErrorCatalog.ml", "bytes": 8246, "lines": 95 }, { "path": "Vuna/Compiler/Base/ErrorCatalog/CatalogSupport.ml", "bytes": 1512, "lines": 19 }, { "path": "Vuna/Compiler/Base/ErrorCatalog/Codegen.ml", "bytes": 11482, "lines": 126 }, { "path": "Vuna/Compiler/Base/ErrorCatalog/Elab.ml", "bytes": 70982, "lines": 555 }, { "path": "Vuna/Compiler/Base/ErrorCatalog/Internal.ml", "bytes": 4057, "lines": 65 }, { "path": "Vuna/Compiler/Base/ErrorCatalog/LexParse.ml", "bytes": 37198, "lines": 353 }, { "path": "Vuna/Compiler/Base/ErrorCatalog/Load.ml", "bytes": 8585, "lines": 111 }, { "path": "Vuna/Compiler/Base/ErrorCatalog/Package.ml", "bytes": 29030, "lines": 287 }, { "path": "Vuna/Compiler/Base/ErrorCatalog/Resolve.ml", "bytes": 25680, "lines": 254 }, { "path": "Vuna/Compiler/Base/ErrorCatalog/Usage.ml", "bytes": 8872, "lines": 101 }, { "path": "Vuna/Compiler/Base/GitIgnore.ml", "bytes": 18232, "lines": 185 }, { "path": "Vuna/Compiler/Base/Hash.ml", "bytes": 25946, "lines": 308 }, { "path": "Vuna/Compiler/Base/Intrinsics.ml", "bytes": 115680, "lines": 707 }, { "path": "Vuna/Compiler/Base/Loc.ml", "bytes": 17425, "lines": 251 }, { "path": "Vuna/Compiler/Base/RuntimeSym.ml", "bytes": 49635, "lines": 433 }, { "path": "Vuna/Compiler/Base/SkipDir.ml", "bytes": 7482, "lines": 79 }, { "path": "Vuna/Compiler/Base/Store.ml", "bytes": 21107, "lines": 239 }, { "path": "Vuna/Compiler/Base/TupleArity.ml", "bytes": 2651, "lines": 39 }, { "path": "Vuna/Compiler/Base/Version.ml", "bytes": 85, "lines": 3 }, { "path": "Vuna/Compiler/Base/Walk.ml", "bytes": 10655, "lines": 63 }, { "path": "Vuna/Compiler/Builtin.ml", "bytes": 30481, "lines": 22 }, { "path": "Vuna/Compiler/Core/Canonical.ml", "bytes": 34119, "lines": 456 }, { "path": "Vuna/Compiler/Core/Conv.ml", "bytes": 68311, "lines": 784 }, { "path": "Vuna/Compiler/Core/Eval.ml", "bytes": 99270, "lines": 1398 }, { "path": "Vuna/Compiler/Core/NatView.ml", "bytes": 6196, "lines": 105 }, { "path": "Vuna/Compiler/Core/Term.ml", "bytes": 76468, "lines": 1128 }, { "path": "Vuna/Compiler/Driver/Cache.ml", "bytes": 37121, "lines": 388 }, { "path": "Vuna/Compiler/Driver/Compile.ml", "bytes": 169295, "lines": 985 }, { "path": "Vuna/Compiler/Driver/Compile/BuildMeta.ml", "bytes": 21060, "lines": 134 }, { "path": "Vuna/Compiler/Driver/Compile/IfaceStore.ml", "bytes": 37132, "lines": 278 }, { "path": "Vuna/Compiler/Driver/Compile/Scan.ml", "bytes": 25050, "lines": 189 }, { "path": "Vuna/Compiler/Driver/Compile/Semantics.ml", "bytes": 4659, "lines": 57 }, { "path": "Vuna/Compiler/Driver/CompilerCli.ml", "bytes": 259969, "lines": 1892 }, { "path": "Vuna/Compiler/Driver/Dt/AutoSig.ml", "bytes": 14335, "lines": 203 }, { "path": "Vuna/Compiler/Driver/Dt/Check.ml", "bytes": 76797, "lines": 526 }, { "path": "Vuna/Compiler/Driver/Dt/ElabStart.ml", "bytes": 7042, "lines": 51 }, { "path": "Vuna/Compiler/Driver/Dt/Emit.ml", "bytes": 27974, "lines": 131 }, { "path": "Vuna/Compiler/Driver/Dt/Eval.ml", "bytes": 31527, "lines": 251 }, { "path": "Vuna/Compiler/Driver/Dt/Interp.ml", "bytes": 10090, "lines": 127 }, { "path": "Vuna/Compiler/Driver/Dt/Load.ml", "bytes": 14766, "lines": 124 }, { "path": "Vuna/Compiler/Driver/Dt/Materialize.ml", "bytes": 2812, "lines": 19 }, { "path": "Vuna/Compiler/Driver/Dt/Repl.ml", "bytes": 37460, "lines": 323 }, { "path": "Vuna/Compiler/Driver/Dt/Seal.ml", "bytes": 3248, "lines": 36 }, { "path": "Vuna/Compiler/Driver/Dt/SessionCache.ml", "bytes": 3303, "lines": 45 }, { "path": "Vuna/Compiler/Driver/Dt/Util.ml", "bytes": 4929, "lines": 48 }, { "path": "Vuna/Compiler/Driver/Dt/Visibility.ml", "bytes": 4044, "lines": 33 }, { "path": "Vuna/Compiler/Driver/Dt/Warn.ml", "bytes": 9625, "lines": 90 }, { "path": "Vuna/Compiler/Driver/Graph.ml", "bytes": 11593, "lines": 196 }, { "path": "Vuna/Compiler/Driver/Iface.ml", "bytes": 73986, "lines": 701 }, { "path": "Vuna/Compiler/Driver/NativeBuild.ml", "bytes": 3928, "lines": 17 }, { "path": "Vuna/Compiler/Driver/Owner.ml", "bytes": 21870, "lines": 233 }, { "path": "Vuna/Compiler/Driver/Split.ml", "bytes": 37880, "lines": 305 }, { "path": "Vuna/Compiler/Driver/SplitGen.ml", "bytes": 76703, "lines": 597 }, { "path": "Vuna/Compiler/Driver/Target.ml", "bytes": 24881, "lines": 168 }, { "path": "Vuna/Compiler/Elab/Canonical.ml", "bytes": 25992, "lines": 141 }, { "path": "Vuna/Compiler/Elab/Case.ml", "bytes": 56635, "lines": 653 }, { "path": "Vuna/Compiler/Elab/Class.ml", "bytes": 157367, "lines": 1483 }, { "path": "Vuna/Compiler/Elab/Coverage.ml", "bytes": 33874, "lines": 444 }, { "path": "Vuna/Compiler/Elab/Data.ml", "bytes": 40828, "lines": 362 }, { "path": "Vuna/Compiler/Elab/Derive.ml", "bytes": 40342, "lines": 362 }, { "path": "Vuna/Compiler/Elab/Dict.ml", "bytes": 109286, "lines": 1383 }, { "path": "Vuna/Compiler/Elab/Driver.ml", "bytes": 131487, "lines": 1344 }, { "path": "Vuna/Compiler/Elab/InstCoherence.ml", "bytes": 9624, "lines": 86 }, { "path": "Vuna/Compiler/Elab/InstName.ml", "bytes": 6033, "lines": 68 }, { "path": "Vuna/Compiler/Elab/Match.ml", "bytes": 73789, "lines": 797 }, { "path": "Vuna/Compiler/Elab/Meta.ml", "bytes": 108041, "lines": 1424 }, { "path": "Vuna/Compiler/Elab/MetaSpans.ml", "bytes": 2160, "lines": 22 }, { "path": "Vuna/Compiler/Elab/Prelude.ml", "bytes": 14490, "lines": 142 }, { "path": "Vuna/Compiler/Elab/Records.ml", "bytes": 38553, "lines": 355 }, { "path": "Vuna/Compiler/Elab/Representation.ml", "bytes": 14679, "lines": 195 }, { "path": "Vuna/Compiler/Elab/Sig.ml", "bytes": 31705, "lines": 438 }, { "path": "Vuna/Compiler/Elab/Term.ml", "bytes": 19914, "lines": 141 }, { "path": "Vuna/Compiler/Elab/Term/Impl.ml", "bytes": 450773, "lines": 4293 }, { "path": "Vuna/Compiler/Elab/Term/Support.ml", "bytes": 12307, "lines": 141 }, { "path": "Vuna/Compiler/Elab/Termination.ml", "bytes": 48599, "lines": 453 }, { "path": "Vuna/Compiler/Elab/Termination/Input.ml", "bytes": 42017, "lines": 555 }, { "path": "Vuna/Compiler/Elab/Termination/Measure.ml", "bytes": 132497, "lines": 1755 }, { "path": "Vuna/Compiler/Elab/Termination/Sct.ml", "bytes": 107329, "lines": 1158 }, { "path": "Vuna/Compiler/Elab/Termination/Visit.ml", "bytes": 60947, "lines": 554 }, { "path": "Vuna/Compiler/Elab/Types.ml", "bytes": 103119, "lines": 1240 }, { "path": "Vuna/Compiler/Elab/Usage.ml", "bytes": 31997, "lines": 314 }, { "path": "Vuna/Compiler/Frontend/Ast.ml", "bytes": 50859, "lines": 827 }, { "path": "Vuna/Compiler/Frontend/AstView.ml", "bytes": 4705, "lines": 83 }, { "path": "Vuna/Compiler/Frontend/AstWalk.ml", "bytes": 69494, "lines": 642 }, { "path": "Vuna/Compiler/Frontend/AstWeight.ml", "bytes": 9675, "lines": 133 }, { "path": "Vuna/Compiler/Frontend/Budget.ml", "bytes": 159, "lines": 3 }, { "path": "Vuna/Compiler/Frontend/Canonical/Ast.ml", "bytes": 131953, "lines": 1302 }, { "path": "Vuna/Compiler/Frontend/Canonical/Pkg.ml", "bytes": 11812, "lines": 182 }, { "path": "Vuna/Compiler/Frontend/Cst.ml", "bytes": 71992, "lines": 924 }, { "path": "Vuna/Compiler/Frontend/Lexer.ml", "bytes": 52319, "lines": 511 }, { "path": "Vuna/Compiler/Frontend/MacroMap.ml", "bytes": 6433, "lines": 108 }, { "path": "Vuna/Compiler/Frontend/Manifest.ml", "bytes": 90166, "lines": 952 }, { "path": "Vuna/Compiler/Frontend/Name.ml", "bytes": 8313, "lines": 146 }, { "path": "Vuna/Compiler/Frontend/Packages/Content.ml", "bytes": 19408, "lines": 136 }, { "path": "Vuna/Compiler/Frontend/Packages/Pkg.ml", "bytes": 108082, "lines": 999 }, { "path": "Vuna/Compiler/Frontend/Packages/StateDir.ml", "bytes": 4594, "lines": 38 }, { "path": "Vuna/Compiler/Frontend/Parser.ml", "bytes": 311073, "lines": 2072 }, { "path": "Vuna/Compiler/Frontend/Parser/State.ml", "bytes": 54669, "lines": 711 }, { "path": "Vuna/Compiler/Frontend/Reserved.ml", "bytes": 17032, "lines": 325 }, { "path": "Vuna/Compiler/Frontend/Toml.ml", "bytes": 88691, "lines": 1035 }, { "path": "Vuna/Compiler/Loader/ClosureGraph.ml", "bytes": 12382, "lines": 153 }, { "path": "Vuna/Compiler/Loader/CompilerId.ml", "bytes": 9361, "lines": 88 }, { "path": "Vuna/Compiler/Loader/ContentAddress.ml", "bytes": 2109, "lines": 32 }, { "path": "Vuna/Compiler/Loader/Expand.ml", "bytes": 16269, "lines": 178 }, { "path": "Vuna/Compiler/Loader/Fixity.ml", "bytes": 29482, "lines": 302 }, { "path": "Vuna/Compiler/Loader/Layers.ml", "bytes": 9201, "lines": 102 }, { "path": "Vuna/Compiler/Loader/Load.ml", "bytes": 232150, "lines": 1733 }, { "path": "Vuna/Compiler/Loader/Macro.ml", "bytes": 61789, "lines": 476 }, { "path": "Vuna/Compiler/Loader/Modules.ml", "bytes": 82804, "lines": 902 }, { "path": "Vuna/Compiler/Loader/Resolve.ml", "bytes": 147549, "lines": 1164 }, { "path": "Vuna/Compiler/Loader/Selectors.ml", "bytes": 19662, "lines": 226 }, { "path": "Vuna/Compiler/Lowering/Checks.ml", "bytes": 40321, "lines": 455 }, { "path": "Vuna/Compiler/Lowering/Context.ml", "bytes": 55586, "lines": 522 }, { "path": "Vuna/Compiler/Lowering/Entry.ml", "bytes": 7991, "lines": 107 }, { "path": "Vuna/Compiler/Lowering/ErasedView.ml", "bytes": 13629, "lines": 110 }, { "path": "Vuna/Compiler/Lowering/Program.ml", "bytes": 157929, "lines": 1616 }, { "path": "Vuna/Compiler/Lowering/TypeRender.ml", "bytes": 55345, "lines": 623 }, { "path": "Vuna/Ir/Analysis.ml", "bytes": 54291, "lines": 534 }, { "path": "Vuna/Ir/Codec.ml", "bytes": 74930, "lines": 598 }, { "path": "Vuna/Ir/Direct.ml", "bytes": 55985, "lines": 667 }, { "path": "Vuna/Ir/EffectDispatch.ml", "bytes": 14514, "lines": 163 }, { "path": "Vuna/Ir/Model.ml", "bytes": 42892, "lines": 633 }, { "path": "Vuna/Ir/PassTable.ml", "bytes": 16715, "lines": 216 }, { "path": "Vuna/Ir/RuntimeContract.ml", "bytes": 16040, "lines": 207 }, { "path": "Vuna/Ir/Sym.ml", "bytes": 4539, "lines": 56 }, { "path": "Vuna/Ir/Synthetic.ml", "bytes": 17146, "lines": 176 }, { "path": "Vuna/Ir/TailMark.ml", "bytes": 22163, "lines": 204 }, { "path": "Vuna/Ir/Validate.ml", "bytes": 37789, "lines": 431 }, { "path": "Vuna/Target/Ocaml/Decl.ml", "bytes": 16832, "lines": 179 }, { "path": "Vuna/Target/Ocaml/Model.ml", "bytes": 2167, "lines": 19 }, { "path": "Vuna/Target/Ocaml/Render.ml", "bytes": 10699, "lines": 151 }, { "path": "Vuna/Target/Ocaml/RuntimeSym.ml", "bytes": 16098, "lines": 215 }, { "path": "Vuna/Target/Ocaml/Term.ml", "bytes": 205506, "lines": 1126 }, { "path": "Vuna/Target/Ocaml/UnitGen.ml", "bytes": 6485, "lines": 73 }, { "path": "Vuna_deflocs.ml", "bytes": 1017554, "lines": 2 }, { "path": "Vuna_runtime.ml", "bytes": 94044, "lines": 2385 }] },
-            "binary": { "path": "prog", "bytes": 16263672 },
-            "build": { "codegen_ms": 13870, "codegen_cpu_ms": 13790, "toolchain_ms": 6410, "toolchain_cpu_ms": 18063, "postprocess_ms": 0, "postprocess_cpu_ms": 0, "toolchain_warm_ms": 1582, "toolchain_warm_cpu_ms": 4492 },
-            "run": { "ok": "skipped" }
+        "native": {
+          "artifact": {
+            "files": 197,
+            "bytes": 46203806,
+            "lines": 1907920,
+            "max_file": {
+              "path": "Vuna/Target/Native/Runtime.s",
+              "bytes": 6739566,
+              "lines": 263975
+            },
+            "tree": [
+              {
+                "path": "Base/Class/Enumerate.s",
+                "bytes": 79387,
+                "lines": 3210
+              },
+              {
+                "path": "Base/Class/Hashable.s",
+                "bytes": 2460,
+                "lines": 116
+              },
+              {
+                "path": "Base/Class/Ord.s",
+                "bytes": 1437,
+                "lines": 79
+              },
+              {
+                "path": "Base/Class/Traversable.s",
+                "bytes": 1267,
+                "lines": 67
+              },
+              {
+                "path": "Base/Container/HashMap.s",
+                "bytes": 122595,
+                "lines": 5544
+              },
+              {
+                "path": "Base/Container/MutRef.s",
+                "bytes": 10346,
+                "lines": 439
+              },
+              {
+                "path": "Base/Container/Queue.s",
+                "bytes": 11660,
+                "lines": 532
+              },
+              {
+                "path": "Base/Data/Bits.s",
+                "bytes": 3220,
+                "lines": 159
+              },
+              {
+                "path": "Base/Data/Float.s",
+                "bytes": 29330,
+                "lines": 1335
+              },
+              {
+                "path": "Base/Data/Int.s",
+                "bytes": 550,
+                "lines": 25
+              },
+              {
+                "path": "Base/Data/List.s",
+                "bytes": 60773,
+                "lines": 2887
+              },
+              {
+                "path": "Base/Data/Maybe.s",
+                "bytes": 2750,
+                "lines": 164
+              },
+              {
+                "path": "Base/Data/Sort.s",
+                "bytes": 27192,
+                "lines": 1269
+              },
+              {
+                "path": "Base/Data/String.s",
+                "bytes": 31251,
+                "lines": 1636
+              },
+              {
+                "path": "Base/Data/Tuple/Ops.s",
+                "bytes": 1029,
+                "lines": 49
+              },
+              {
+                "path": "Base/Effect/Clock.s",
+                "bytes": 21337,
+                "lines": 906
+              },
+              {
+                "path": "Base/Effect/Console.s",
+                "bytes": 28177,
+                "lines": 1186
+              },
+              {
+                "path": "Base/Effect/Core.s",
+                "bytes": 164522,
+                "lines": 7317
+              },
+              {
+                "path": "Base/Effect/Env.s",
+                "bytes": 40885,
+                "lines": 1765
+              },
+              {
+                "path": "Base/Effect/Fs.s",
+                "bytes": 284427,
+                "lines": 12300
+              },
+              {
+                "path": "Base/Effect/Host.s",
+                "bytes": 1650,
+                "lines": 70
+              },
+              {
+                "path": "Base/Effect/Process.s",
+                "bytes": 194276,
+                "lines": 8109
+              },
+              {
+                "path": "Base/Effect/Tty.s",
+                "bytes": 13142,
+                "lines": 554
+              },
+              {
+                "path": "Core.s",
+                "bytes": 25590,
+                "lines": 1326
+              },
+              {
+                "path": "Main.s",
+                "bytes": 490042,
+                "lines": 15480
+              },
+              {
+                "path": "Vuna/Ir/Alias.s",
+                "bytes": 5550,
+                "lines": 326
+              },
+              {
+                "path": "Vuna/Ir/Analysis.s",
+                "bytes": 180289,
+                "lines": 7586
+              },
+              {
+                "path": "Vuna/Ir/Canonical.s",
+                "bytes": 65959,
+                "lines": 2776
+              },
+              {
+                "path": "Vuna/Ir/Codec.s",
+                "bytes": 350764,
+                "lines": 14663
+              },
+              {
+                "path": "Vuna/Ir/Cps.s",
+                "bytes": 774992,
+                "lines": 34220
+              },
+              {
+                "path": "Vuna/Ir/Direct.s",
+                "bytes": 245242,
+                "lines": 11005
+              },
+              {
+                "path": "Vuna/Ir/EffectDispatch.s",
+                "bytes": 59760,
+                "lines": 2613
+              },
+              {
+                "path": "Vuna/Ir/FamilyShape.s",
+                "bytes": 16338,
+                "lines": 795
+              },
+              {
+                "path": "Vuna/Ir/FloatLiteral.s",
+                "bytes": 10724,
+                "lines": 492
+              },
+              {
+                "path": "Vuna/Ir/Kinds.s",
+                "bytes": 62812,
+                "lines": 3724
+              },
+              {
+                "path": "Vuna/Ir/Model.s",
+                "bytes": 94117,
+                "lines": 4687
+              },
+              {
+                "path": "Vuna/Ir/PassTable.s",
+                "bytes": 59128,
+                "lines": 2578
+              },
+              {
+                "path": "Vuna/Ir/RuntimeContract.s",
+                "bytes": 51615,
+                "lines": 2246
+              },
+              {
+                "path": "Vuna/Ir/Simplify.s",
+                "bytes": 130290,
+                "lines": 6046
+              },
+              {
+                "path": "Vuna/Ir/Sym.s",
+                "bytes": 8255,
+                "lines": 408
+              },
+              {
+                "path": "Vuna/Ir/Synthetic.s",
+                "bytes": 82591,
+                "lines": 3446
+              },
+              {
+                "path": "Vuna/Ir/TailMark.s",
+                "bytes": 72406,
+                "lines": 3131
+              },
+              {
+                "path": "Vuna/Ir/Validate.s",
+                "bytes": 156871,
+                "lines": 6933
+              },
+              {
+                "path": "Vuna/Plugin/RemovedFlags.s",
+                "bytes": 5534,
+                "lines": 254
+              },
+              {
+                "path": "Vuna/Target/Native/Abi.s",
+                "bytes": 49971,
+                "lines": 1837
+              },
+              {
+                "path": "Vuna/Target/Native/Affine.s",
+                "bytes": 207480,
+                "lines": 8951
+              },
+              {
+                "path": "Vuna/Target/Native/Audit.s",
+                "bytes": 49473,
+                "lines": 2173
+              },
+              {
+                "path": "Vuna/Target/Native/Devirt.s",
+                "bytes": 157966,
+                "lines": 6815
+              },
+              {
+                "path": "Vuna/Target/Native/DirectEffect.s",
+                "bytes": 568782,
+                "lines": 24231
+              },
+              {
+                "path": "Vuna/Target/Native/Gc.s",
+                "bytes": 2650966,
+                "lines": 103333
+              },
+              {
+                "path": "Vuna/Target/Native/Inline.s",
+                "bytes": 935570,
+                "lines": 40002
+              },
+              {
+                "path": "Vuna/Target/Native/Live.s",
+                "bytes": 114090,
+                "lines": 4823
+              },
+              {
+                "path": "Vuna/Target/Native/LogRuntime.s",
+                "bytes": 706060,
+                "lines": 27571
+              },
+              {
+                "path": "Vuna/Target/Native/Model.s",
+                "bytes": 11651,
+                "lines": 823
+              },
+              {
+                "path": "Vuna/Target/Native/Module.s",
+                "bytes": 2942761,
+                "lines": 121846
+              },
+              {
+                "path": "Vuna/Target/Native/ObsRuntime.s",
+                "bytes": 1573261,
+                "lines": 60868
+              },
+              {
+                "path": "Vuna/Target/Native/Pal.s",
+                "bytes": 23808,
+                "lines": 1096
+              },
+              {
+                "path": "Vuna/Target/Native/Params.s",
+                "bytes": 114677,
+                "lines": 4996
+              },
+              {
+                "path": "Vuna/Target/Native/Plugin.s",
+                "bytes": 1406,
+                "lines": 69
+              },
+              {
+                "path": "Vuna/Target/Native/Range.s",
+                "bytes": 78578,
+                "lines": 3540
+              },
+              {
+                "path": "Vuna/Target/Native/Regs.s",
+                "bytes": 739642,
+                "lines": 32627
+              },
+              {
+                "path": "Vuna/Target/Native/Render.s",
+                "bytes": 123590,
+                "lines": 5428
+              },
+              {
+                "path": "Vuna/Target/Native/Repr.s",
+                "bytes": 8758,
+                "lines": 437
+              },
+              {
+                "path": "Vuna/Target/Native/Runtime.s",
+                "bytes": 6739566,
+                "lines": 263975
+              },
+              {
+                "path": "Vuna/Target/Native/Select.s",
+                "bytes": 372481,
+                "lines": 16984
+              },
+              {
+                "path": "Vuna/Target/Native/Specialize.s",
+                "bytes": 288451,
+                "lines": 12233
+              },
+              {
+                "path": "Vuna/Target/Native/UnitCache.s",
+                "bytes": 18012,
+                "lines": 697
+              },
+              {
+                "path": "Vunac/Base/BuildVersion.s",
+                "bytes": 21925,
+                "lines": 913
+              },
+              {
+                "path": "Vunac/Base/Capabilities.s",
+                "bytes": 7432,
+                "lines": 391
+              },
+              {
+                "path": "Vunac/Base/Check.s",
+                "bytes": 7330,
+                "lines": 383
+              },
+              {
+                "path": "Vunac/Base/CompilerObs.s",
+                "bytes": 17258,
+                "lines": 736
+              },
+              {
+                "path": "Vunac/Base/Diagnostic.s",
+                "bytes": 86252,
+                "lines": 3723
+              },
+              {
+                "path": "Vunac/Base/Diagnostic/Codec.s",
+                "bytes": 156828,
+                "lines": 6392
+              },
+              {
+                "path": "Vunac/Base/Diagnostic/Dedupe.s",
+                "bytes": 11164,
+                "lines": 512
+              },
+              {
+                "path": "Vunac/Base/Diagnostic/Render.s",
+                "bytes": 203948,
+                "lines": 8944
+              },
+              {
+                "path": "Vunac/Base/Encoding.s",
+                "bytes": 77124,
+                "lines": 3635
+              },
+              {
+                "path": "Vunac/Base/ErrorCatalog.s",
+                "bytes": 34148,
+                "lines": 1590
+              },
+              {
+                "path": "Vunac/Base/ErrorCatalog/CatalogSupport.s",
+                "bytes": 2512,
+                "lines": 99
+              },
+              {
+                "path": "Vunac/Base/ErrorCatalog/Codegen.s",
+                "bytes": 17192,
+                "lines": 758
+              },
+              {
+                "path": "Vunac/Base/ErrorCatalog/Elab.s",
+                "bytes": 178915,
+                "lines": 9058
+              },
+              {
+                "path": "Vunac/Base/ErrorCatalog/Internal.s",
+                "bytes": 3638,
+                "lines": 159
+              },
+              {
+                "path": "Vunac/Base/ErrorCatalog/LexParse.s",
+                "bytes": 49097,
+                "lines": 2346
+              },
+              {
+                "path": "Vunac/Base/ErrorCatalog/Load.s",
+                "bytes": 13937,
+                "lines": 636
+              },
+              {
+                "path": "Vunac/Base/ErrorCatalog/Package.s",
+                "bytes": 42414,
+                "lines": 2134
+              },
+              {
+                "path": "Vunac/Base/ErrorCatalog/Resolve.s",
+                "bytes": 38211,
+                "lines": 1905
+              },
+              {
+                "path": "Vunac/Base/ErrorCatalog/Tool.s",
+                "bytes": 2918,
+                "lines": 120
+              },
+              {
+                "path": "Vunac/Base/ErrorCatalog/Usage.s",
+                "bytes": 15920,
+                "lines": 698
+              },
+              {
+                "path": "Vunac/Base/GitIgnore.s",
+                "bytes": 81535,
+                "lines": 3621
+              },
+              {
+                "path": "Vunac/Base/Hash.s",
+                "bytes": 115368,
+                "lines": 5109
+              },
+              {
+                "path": "Vunac/Base/Intrinsics.s",
+                "bytes": 492727,
+                "lines": 19673
+              },
+              {
+                "path": "Vunac/Base/LangItem.s",
+                "bytes": 11404,
+                "lines": 823
+              },
+              {
+                "path": "Vunac/Base/Loc.s",
+                "bytes": 58977,
+                "lines": 2867
+              },
+              {
+                "path": "Vunac/Base/RuntimeSym.s",
+                "bytes": 52374,
+                "lines": 3618
+              },
+              {
+                "path": "Vunac/Base/SkipDir.s",
+                "bytes": 21515,
+                "lines": 1007
+              },
+              {
+                "path": "Vunac/Base/Store.s",
+                "bytes": 42185,
+                "lines": 1915
+              },
+              {
+                "path": "Vunac/Base/TupleArity.s",
+                "bytes": 11323,
+                "lines": 593
+              },
+              {
+                "path": "Vunac/Base/Version.s",
+                "bytes": 321,
+                "lines": 14
+              },
+              {
+                "path": "Vunac/Base/Walk.s",
+                "bytes": 88986,
+                "lines": 3808
+              },
+              {
+                "path": "Vunac/Builtin.s",
+                "bytes": 1063,
+                "lines": 46
+              },
+              {
+                "path": "Vunac/Builtin/CoreState.s",
+                "bytes": 101124,
+                "lines": 21
+              },
+              {
+                "path": "Vunac/Core/Canonical.s",
+                "bytes": 166962,
+                "lines": 7067
+              },
+              {
+                "path": "Vunac/Core/Conv.s",
+                "bytes": 312802,
+                "lines": 14637
+              },
+              {
+                "path": "Vunac/Core/Eval.s",
+                "bytes": 379847,
+                "lines": 17574
+              },
+              {
+                "path": "Vunac/Core/NatView.s",
+                "bytes": 19549,
+                "lines": 969
+              },
+              {
+                "path": "Vunac/Core/Term.s",
+                "bytes": 284412,
+                "lines": 12999
+              },
+              {
+                "path": "Vunac/Driver/BuiltinState.s",
+                "bytes": 7775,
+                "lines": 325
+              },
+              {
+                "path": "Vunac/Driver/Cache.s",
+                "bytes": 66989,
+                "lines": 2772
+              },
+              {
+                "path": "Vunac/Driver/CheckPolicy.s",
+                "bytes": 54231,
+                "lines": 2418
+              },
+              {
+                "path": "Vunac/Driver/Compile.s",
+                "bytes": 849565,
+                "lines": 35536
+              },
+              {
+                "path": "Vunac/Driver/Compile/BuildMeta.s",
+                "bytes": 132028,
+                "lines": 5349
+              },
+              {
+                "path": "Vunac/Driver/Compile/IfaceStore.s",
+                "bytes": 193047,
+                "lines": 7724
+              },
+              {
+                "path": "Vunac/Driver/Compile/IrStore.s",
+                "bytes": 66227,
+                "lines": 2657
+              },
+              {
+                "path": "Vunac/Driver/Compile/NativeStore.s",
+                "bytes": 63802,
+                "lines": 2516
+              },
+              {
+                "path": "Vunac/Driver/Compile/Scan.s",
+                "bytes": 56867,
+                "lines": 2309
+              },
+              {
+                "path": "Vunac/Driver/Compile/Semantics.s",
+                "bytes": 13750,
+                "lines": 603
+              },
+              {
+                "path": "Vunac/Driver/Compile/UnitMemo.s",
+                "bytes": 247331,
+                "lines": 10408
+              },
+              {
+                "path": "Vunac/Driver/CompilerCli.s",
+                "bytes": 1403384,
+                "lines": 58440
+              },
+              {
+                "path": "Vunac/Driver/Dt/BuiltinElab.s",
+                "bytes": 11349,
+                "lines": 376
+              },
+              {
+                "path": "Vunac/Driver/Dt/Check.s",
+                "bytes": 157664,
+                "lines": 6261
+              },
+              {
+                "path": "Vunac/Driver/Dt/ElabStart.s",
+                "bytes": 23564,
+                "lines": 844
+              },
+              {
+                "path": "Vunac/Driver/Dt/Load.s",
+                "bytes": 62710,
+                "lines": 2662
+              },
+              {
+                "path": "Vunac/Driver/Dt/Materialize.s",
+                "bytes": 7214,
+                "lines": 251
+              },
+              {
+                "path": "Vunac/Driver/Dt/Seal.s",
+                "bytes": 13151,
+                "lines": 547
+              },
+              {
+                "path": "Vunac/Driver/Dt/SessionCache.s",
+                "bytes": 4125,
+                "lines": 182
+              },
+              {
+                "path": "Vunac/Driver/Dt/Util.s",
+                "bytes": 12192,
+                "lines": 441
+              },
+              {
+                "path": "Vunac/Driver/Dt/Visibility.s",
+                "bytes": 12990,
+                "lines": 521
+              },
+              {
+                "path": "Vunac/Driver/Dt/Warn.s",
+                "bytes": 33263,
+                "lines": 1355
+              },
+              {
+                "path": "Vunac/Driver/Graph.s",
+                "bytes": 24251,
+                "lines": 1080
+              },
+              {
+                "path": "Vunac/Driver/Iface.s",
+                "bytes": 230752,
+                "lines": 9257
+              },
+              {
+                "path": "Vunac/Driver/NativeBuild.s",
+                "bytes": 2497,
+                "lines": 80
+              },
+              {
+                "path": "Vunac/Driver/Owner.s",
+                "bytes": 56522,
+                "lines": 2302
+              },
+              {
+                "path": "Vunac/Driver/Target.s",
+                "bytes": 331115,
+                "lines": 14043
+              },
+              {
+                "path": "Vunac/Elab/BuiltinEnv.s",
+                "bytes": 69231,
+                "lines": 2789
+              },
+              {
+                "path": "Vunac/Elab/Canonical.s",
+                "bytes": 120790,
+                "lines": 4695
+              },
+              {
+                "path": "Vunac/Elab/Case.s",
+                "bytes": 237118,
+                "lines": 10610
+              },
+              {
+                "path": "Vunac/Elab/Class.s",
+                "bytes": 590435,
+                "lines": 24758
+              },
+              {
+                "path": "Vunac/Elab/Coverage.s",
+                "bytes": 112267,
+                "lines": 5230
+              },
+              {
+                "path": "Vunac/Elab/Data.s",
+                "bytes": 159893,
+                "lines": 6824
+              },
+              {
+                "path": "Vunac/Elab/Derive.s",
+                "bytes": 206619,
+                "lines": 8599
+              },
+              {
+                "path": "Vunac/Elab/Dict.s",
+                "bytes": 362366,
+                "lines": 15997
+              },
+              {
+                "path": "Vunac/Elab/Driver.s",
+                "bytes": 314304,
+                "lines": 13403
+              },
+              {
+                "path": "Vunac/Elab/InstCoherence.s",
+                "bytes": 33629,
+                "lines": 1455
+              },
+              {
+                "path": "Vunac/Elab/InstName.s",
+                "bytes": 27036,
+                "lines": 1173
+              },
+              {
+                "path": "Vunac/Elab/Match.s",
+                "bytes": 300838,
+                "lines": 13246
+              },
+              {
+                "path": "Vunac/Elab/Meta.s",
+                "bytes": 376102,
+                "lines": 17129
+              },
+              {
+                "path": "Vunac/Elab/MetaSpans.s",
+                "bytes": 6518,
+                "lines": 269
+              },
+              {
+                "path": "Vunac/Elab/Metric.s",
+                "bytes": 23013,
+                "lines": 1088
+              },
+              {
+                "path": "Vunac/Elab/Records.s",
+                "bytes": 205523,
+                "lines": 8551
+              },
+              {
+                "path": "Vunac/Elab/Representation.s",
+                "bytes": 50184,
+                "lines": 2218
+              },
+              {
+                "path": "Vunac/Elab/Sig.s",
+                "bytes": 89973,
+                "lines": 4122
+              },
+              {
+                "path": "Vunac/Elab/Term.s",
+                "bytes": 2308,
+                "lines": 92
+              },
+              {
+                "path": "Vunac/Elab/Term/Impl.s",
+                "bytes": 1995420,
+                "lines": 83137
+              },
+              {
+                "path": "Vunac/Elab/Term/Support.s",
+                "bytes": 44148,
+                "lines": 1904
+              },
+              {
+                "path": "Vunac/Elab/Termination.s",
+                "bytes": 141721,
+                "lines": 6074
+              },
+              {
+                "path": "Vunac/Elab/Termination/Input.s",
+                "bytes": 139340,
+                "lines": 5955
+              },
+              {
+                "path": "Vunac/Elab/Termination/Measure.s",
+                "bytes": 444664,
+                "lines": 19728
+              },
+              {
+                "path": "Vunac/Elab/Termination/Sct.s",
+                "bytes": 361226,
+                "lines": 15882
+              },
+              {
+                "path": "Vunac/Elab/Termination/Visit.s",
+                "bytes": 239404,
+                "lines": 10093
+              },
+              {
+                "path": "Vunac/Elab/Types.s",
+                "bytes": 252663,
+                "lines": 11284
+              },
+              {
+                "path": "Vunac/Elab/Usage.s",
+                "bytes": 159767,
+                "lines": 6772
+              },
+              {
+                "path": "Vunac/Frontend/Ast.s",
+                "bytes": 71492,
+                "lines": 3573
+              },
+              {
+                "path": "Vunac/Frontend/AstView.s",
+                "bytes": 13335,
+                "lines": 585
+              },
+              {
+                "path": "Vunac/Frontend/AstWalk.s",
+                "bytes": 354170,
+                "lines": 15503
+              },
+              {
+                "path": "Vunac/Frontend/AstWeight.s",
+                "bytes": 45400,
+                "lines": 2197
+              },
+              {
+                "path": "Vunac/Frontend/Budget.s",
+                "bytes": 412,
+                "lines": 21
+              },
+              {
+                "path": "Vunac/Frontend/Canonical/Ast.s",
+                "bytes": 532175,
+                "lines": 21311
+              },
+              {
+                "path": "Vunac/Frontend/Canonical/Pkg.s",
+                "bytes": 7933,
+                "lines": 283
+              },
+              {
+                "path": "Vunac/Frontend/Cst.s",
+                "bytes": 141654,
+                "lines": 6216
+              },
+              {
+                "path": "Vunac/Frontend/Fixity.s",
+                "bytes": 151594,
+                "lines": 6489
+              },
+              {
+                "path": "Vunac/Frontend/Lexer.s",
+                "bytes": 196781,
+                "lines": 9169
+              },
+              {
+                "path": "Vunac/Frontend/MacroMap.s",
+                "bytes": 9101,
+                "lines": 415
+              },
+              {
+                "path": "Vunac/Frontend/Manifest.s",
+                "bytes": 290192,
+                "lines": 12510
+              },
+              {
+                "path": "Vunac/Frontend/Name.s",
+                "bytes": 11997,
+                "lines": 563
+              },
+              {
+                "path": "Vunac/Frontend/Packages/Content.s",
+                "bytes": 124692,
+                "lines": 5093
+              },
+              {
+                "path": "Vunac/Frontend/Packages/Pkg.s",
+                "bytes": 481837,
+                "lines": 19829
+              },
+              {
+                "path": "Vunac/Frontend/Packages/StateDir.s",
+                "bytes": 42853,
+                "lines": 1739
+              },
+              {
+                "path": "Vunac/Frontend/Parser.s",
+                "bytes": 1408371,
+                "lines": 56676
+              },
+              {
+                "path": "Vunac/Frontend/Parser/State.s",
+                "bytes": 175822,
+                "lines": 7960
+              },
+              {
+                "path": "Vunac/Frontend/Reserved.s",
+                "bytes": 51461,
+                "lines": 2355
+              },
+              {
+                "path": "Vunac/Frontend/Toml.s",
+                "bytes": 333799,
+                "lines": 15160
+              },
+              {
+                "path": "Vunac/Loader/ClosureGraph.s",
+                "bytes": 22995,
+                "lines": 1001
+              },
+              {
+                "path": "Vunac/Loader/CompilerId.s",
+                "bytes": 63661,
+                "lines": 2653
+              },
+              {
+                "path": "Vunac/Loader/ContentAddress.s",
+                "bytes": 6758,
+                "lines": 280
+              },
+              {
+                "path": "Vunac/Loader/Expand.s",
+                "bytes": 66544,
+                "lines": 2903
+              },
+              {
+                "path": "Vunac/Loader/Layers.s",
+                "bytes": 39183,
+                "lines": 1704
+              },
+              {
+                "path": "Vunac/Loader/Load.s",
+                "bytes": 756001,
+                "lines": 31495
+              },
+              {
+                "path": "Vunac/Loader/Macro.s",
+                "bytes": 316869,
+                "lines": 13071
+              },
+              {
+                "path": "Vunac/Loader/Modules.s",
+                "bytes": 156351,
+                "lines": 6775
+              },
+              {
+                "path": "Vunac/Loader/Resolve.s",
+                "bytes": 773718,
+                "lines": 32042
+              },
+              {
+                "path": "Vunac/Loader/Selectors.s",
+                "bytes": 66827,
+                "lines": 2909
+              },
+              {
+                "path": "Vunac/Lowering/Checks.s",
+                "bytes": 158003,
+                "lines": 7013
+              },
+              {
+                "path": "Vunac/Lowering/Context.s",
+                "bytes": 150780,
+                "lines": 6271
+              },
+              {
+                "path": "Vunac/Lowering/Entry.s",
+                "bytes": 25557,
+                "lines": 1101
+              },
+              {
+                "path": "Vunac/Lowering/ErasedView.s",
+                "bytes": 86315,
+                "lines": 3591
+              },
+              {
+                "path": "Vunac/Lowering/Program.s",
+                "bytes": 658288,
+                "lines": 27658
+              },
+              {
+                "path": "Vunac/Lowering/TypeRender.s",
+                "bytes": 203220,
+                "lines": 8884
+              },
+              {
+                "path": "runtime.s",
+                "bytes": 1212641,
+                "lines": 35285
+              }
+            ]
           },
-          "native": {
-            "artifact": { "files": 165, "bytes": 26304137, "lines": 1080657, "max_file": { "path": "Vuna/Compiler/Elab/Term/Impl.s", "bytes": 2134930, "lines": 86459 }, "tree": [{ "path": "Base/Class/Applicative.s", "bytes": 2973, "lines": 146 }, { "path": "Base/Class/Enumerate.s", "bytes": 567, "lines": 28 }, { "path": "Base/Class/Eq.s", "bytes": 1150, "lines": 60 }, { "path": "Base/Class/Functor.s", "bytes": 1058, "lines": 56 }, { "path": "Base/Class/Hashable.s", "bytes": 1010, "lines": 48 }, { "path": "Base/Class/Monad.s", "bytes": 1076, "lines": 56 }, { "path": "Base/Class/Num.s", "bytes": 1226, "lines": 64 }, { "path": "Base/Class/Ord.s", "bytes": 3629, "lines": 193 }, { "path": "Base/Class/Template.s", "bytes": 946, "lines": 51 }, { "path": "Base/Class/Traversable.s", "bytes": 1066, "lines": 56 }, { "path": "Base/Container/HashMap.s", "bytes": 114198, "lines": 5151 }, { "path": "Base/Container/MutRef.s", "bytes": 8169, "lines": 354 }, { "path": "Base/Container/Queue.s", "bytes": 11690, "lines": 530 }, { "path": "Base/Data/Bits.s", "bytes": 3156, "lines": 155 }, { "path": "Base/Data/Bool.s", "bytes": 302, "lines": 16 }, { "path": "Base/Data/Float.s", "bytes": 29130, "lines": 1311 }, { "path": "Base/Data/List.s", "bytes": 53215, "lines": 2479 }, { "path": "Base/Data/Maybe.s", "bytes": 2265, "lines": 125 }, { "path": "Base/Data/Sort.s", "bytes": 23003, "lines": 1072 }, { "path": "Base/Data/String.s", "bytes": 32232, "lines": 1693 }, { "path": "Base/Data/Tuple/Ops.s", "bytes": 1245, "lines": 49 }, { "path": "Base/Effect/Clock.s", "bytes": 20552, "lines": 884 }, { "path": "Base/Effect/Console.s", "bytes": 26630, "lines": 1133 }, { "path": "Base/Effect/Core.s", "bytes": 173517, "lines": 7731 }, { "path": "Base/Effect/Env.s", "bytes": 39424, "lines": 1728 }, { "path": "Base/Effect/Fs.s", "bytes": 288587, "lines": 12565 }, { "path": "Base/Effect/Host.s", "bytes": 941, "lines": 36 }, { "path": "Base/Effect/Process.s", "bytes": 92792, "lines": 3916 }, { "path": "Base/Effect/Tty.s", "bytes": 11919, "lines": 513 }, { "path": "Main.s", "bytes": 514634, "lines": 19777 }, { "path": "Vuna/Compiler/Base/Check.s", "bytes": 6849, "lines": 334 }, { "path": "Vuna/Compiler/Base/CompilerObs.s", "bytes": 14641, "lines": 617 }, { "path": "Vuna/Compiler/Base/Diagnostic.s", "bytes": 91032, "lines": 3871 }, { "path": "Vuna/Compiler/Base/Diagnostic/Codec.s", "bytes": 172558, "lines": 6856 }, { "path": "Vuna/Compiler/Base/Diagnostic/Dedupe.s", "bytes": 10708, "lines": 469 }, { "path": "Vuna/Compiler/Base/Diagnostic/Render.s", "bytes": 215298, "lines": 8975 }, { "path": "Vuna/Compiler/Base/Encoding.s", "bytes": 52391, "lines": 2307 }, { "path": "Vuna/Compiler/Base/ErrorCatalog.s", "bytes": 30927, "lines": 1378 }, { "path": "Vuna/Compiler/Base/ErrorCatalog/CatalogSupport.s", "bytes": 1514, "lines": 59 }, { "path": "Vuna/Compiler/Base/ErrorCatalog/Codegen.s", "bytes": 17453, "lines": 802 }, { "path": "Vuna/Compiler/Base/ErrorCatalog/Elab.s", "bytes": 102618, "lines": 4852 }, { "path": "Vuna/Compiler/Base/ErrorCatalog/Internal.s", "bytes": 3928, "lines": 151 }, { "path": "Vuna/Compiler/Base/ErrorCatalog/LexParse.s", "bytes": 49861, "lines": 2417 }, { "path": "Vuna/Compiler/Base/ErrorCatalog/Load.s", "bytes": 14442, "lines": 688 }, { "path": "Vuna/Compiler/Base/ErrorCatalog/Package.s", "bytes": 55475, "lines": 2716 }, { "path": "Vuna/Compiler/Base/ErrorCatalog/Resolve.s", "bytes": 40983, "lines": 2016 }, { "path": "Vuna/Compiler/Base/ErrorCatalog/Usage.s", "bytes": 16476, "lines": 800 }, { "path": "Vuna/Compiler/Base/GitIgnore.s", "bytes": 76511, "lines": 3322 }, { "path": "Vuna/Compiler/Base/Hash.s", "bytes": 111168, "lines": 4861 }, { "path": "Vuna/Compiler/Base/Intrinsics.s", "bytes": 522204, "lines": 20847 }, { "path": "Vuna/Compiler/Base/Loc.s", "bytes": 63583, "lines": 2983 }, { "path": "Vuna/Compiler/Base/RuntimeSym.s", "bytes": 53976, "lines": 3715 }, { "path": "Vuna/Compiler/Base/SkipDir.s", "bytes": 21971, "lines": 1017 }, { "path": "Vuna/Compiler/Base/Store.s", "bytes": 42259, "lines": 1838 }, { "path": "Vuna/Compiler/Base/TupleArity.s", "bytes": 10179, "lines": 507 }, { "path": "Vuna/Compiler/Base/Version.s", "bytes": 290, "lines": 11 }, { "path": "Vuna/Compiler/Base/Walk.s", "bytes": 72080, "lines": 3051 }, { "path": "Vuna/Compiler/Builtin.s", "bytes": 34109, "lines": 201 }, { "path": "Vuna/Compiler/Core/Canonical.s", "bytes": 114000, "lines": 4788 }, { "path": "Vuna/Compiler/Core/Conv.s", "bytes": 374979, "lines": 17085 }, { "path": "Vuna/Compiler/Core/Eval.s", "bytes": 448449, "lines": 20339 }, { "path": "Vuna/Compiler/Core/NatView.s", "bytes": 17967, "lines": 876 }, { "path": "Vuna/Compiler/Core/Term.s", "bytes": 293912, "lines": 13016 }, { "path": "Vuna/Compiler/Driver/Cache.s", "bytes": 79982, "lines": 3157 }, { "path": "Vuna/Compiler/Driver/Compile.s", "bytes": 829519, "lines": 34017 }, { "path": "Vuna/Compiler/Driver/Compile/BuildMeta.s", "bytes": 137599, "lines": 5429 }, { "path": "Vuna/Compiler/Driver/Compile/IfaceStore.s", "bytes": 129559, "lines": 5111 }, { "path": "Vuna/Compiler/Driver/Compile/Scan.s", "bytes": 90774, "lines": 3624 }, { "path": "Vuna/Compiler/Driver/Compile/Semantics.s", "bytes": 14465, "lines": 602 }, { "path": "Vuna/Compiler/Driver/CompilerCli.s", "bytes": 1135318, "lines": 46955 }, { "path": "Vuna/Compiler/Driver/Dt/Check.s", "bytes": 150817, "lines": 5824 }, { "path": "Vuna/Compiler/Driver/Dt/ElabStart.s", "bytes": 25134, "lines": 853 }, { "path": "Vuna/Compiler/Driver/Dt/Emit.s", "bytes": 66232, "lines": 2602 }, { "path": "Vuna/Compiler/Driver/Dt/Load.s", "bytes": 65995, "lines": 2727 }, { "path": "Vuna/Compiler/Driver/Dt/Materialize.s", "bytes": 7710, "lines": 257 }, { "path": "Vuna/Compiler/Driver/Dt/Seal.s", "bytes": 14036, "lines": 549 }, { "path": "Vuna/Compiler/Driver/Dt/SessionCache.s", "bytes": 4330, "lines": 173 }, { "path": "Vuna/Compiler/Driver/Dt/Util.s", "bytes": 13304, "lines": 454 }, { "path": "Vuna/Compiler/Driver/Dt/Visibility.s", "bytes": 13566, "lines": 519 }, { "path": "Vuna/Compiler/Driver/Dt/Warn.s", "bytes": 34949, "lines": 1334 }, { "path": "Vuna/Compiler/Driver/Graph.s", "bytes": 21391, "lines": 873 }, { "path": "Vuna/Compiler/Driver/Iface.s", "bytes": 216206, "lines": 8193 }, { "path": "Vuna/Compiler/Driver/NativeBuild.s", "bytes": 2356, "lines": 77 }, { "path": "Vuna/Compiler/Driver/Owner.s", "bytes": 81088, "lines": 3217 }, { "path": "Vuna/Compiler/Driver/Split.s", "bytes": 131586, "lines": 4931 }, { "path": "Vuna/Compiler/Driver/SplitGen.s", "bytes": 226537, "lines": 9082 }, { "path": "Vuna/Compiler/Driver/Target.s", "bytes": 179380, "lines": 7498 }, { "path": "Vuna/Compiler/Elab/Canonical.s", "bytes": 146952, "lines": 5524 }, { "path": "Vuna/Compiler/Elab/Case.s", "bytes": 236674, "lines": 10334 }, { "path": "Vuna/Compiler/Elab/Class.s", "bytes": 623467, "lines": 25320 }, { "path": "Vuna/Compiler/Elab/Coverage.s", "bytes": 105360, "lines": 4692 }, { "path": "Vuna/Compiler/Elab/Data.s", "bytes": 168389, "lines": 7010 }, { "path": "Vuna/Compiler/Elab/Derive.s", "bytes": 223395, "lines": 9167 }, { "path": "Vuna/Compiler/Elab/Dict.s", "bytes": 383884, "lines": 16242 }, { "path": "Vuna/Compiler/Elab/Driver.s", "bytes": 355119, "lines": 14614 }, { "path": "Vuna/Compiler/Elab/InstCoherence.s", "bytes": 34989, "lines": 1460 }, { "path": "Vuna/Compiler/Elab/InstName.s", "bytes": 28456, "lines": 1170 }, { "path": "Vuna/Compiler/Elab/Match.s", "bytes": 304913, "lines": 13018 }, { "path": "Vuna/Compiler/Elab/Meta.s", "bytes": 430324, "lines": 18915 }, { "path": "Vuna/Compiler/Elab/MetaSpans.s", "bytes": 6782, "lines": 269 }, { "path": "Vuna/Compiler/Elab/Prelude.s", "bytes": 76650, "lines": 3071 }, { "path": "Vuna/Compiler/Elab/Records.s", "bytes": 208864, "lines": 8429 }, { "path": "Vuna/Compiler/Elab/Representation.s", "bytes": 54722, "lines": 2366 }, { "path": "Vuna/Compiler/Elab/Sig.s", "bytes": 103659, "lines": 4579 }, { "path": "Vuna/Compiler/Elab/Term.s", "bytes": 2376, "lines": 88 }, { "path": "Vuna/Compiler/Elab/Term/Impl.s", "bytes": 2134930, "lines": 86459 }, { "path": "Vuna/Compiler/Elab/Term/Support.s", "bytes": 45238, "lines": 1871 }, { "path": "Vuna/Compiler/Elab/Termination.s", "bytes": 144755, "lines": 5950 }, { "path": "Vuna/Compiler/Elab/Termination/Input.s", "bytes": 146194, "lines": 5907 }, { "path": "Vuna/Compiler/Elab/Termination/Measure.s", "bytes": 455424, "lines": 19557 }, { "path": "Vuna/Compiler/Elab/Termination/Sct.s", "bytes": 364670, "lines": 15458 }, { "path": "Vuna/Compiler/Elab/Termination/Visit.s", "bytes": 237404, "lines": 9815 }, { "path": "Vuna/Compiler/Elab/Types.s", "bytes": 334974, "lines": 15050 }, { "path": "Vuna/Compiler/Elab/Usage.s", "bytes": 161444, "lines": 6618 }, { "path": "Vuna/Compiler/Frontend/Ast.s", "bytes": 73374, "lines": 3510 }, { "path": "Vuna/Compiler/Frontend/AstWalk.s", "bytes": 380285, "lines": 16183 }, { "path": "Vuna/Compiler/Frontend/AstWeight.s", "bytes": 46330, "lines": 2144 }, { "path": "Vuna/Compiler/Frontend/Budget.s", "bytes": 398, "lines": 19 }, { "path": "Vuna/Compiler/Frontend/Canonical/Ast.s", "bytes": 410731, "lines": 15574 }, { "path": "Vuna/Compiler/Frontend/Canonical/Pkg.s", "bytes": 9780, "lines": 307 }, { "path": "Vuna/Compiler/Frontend/Cst.s", "bytes": 135376, "lines": 5720 }, { "path": "Vuna/Compiler/Frontend/Lexer.s", "bytes": 203588, "lines": 9181 }, { "path": "Vuna/Compiler/Frontend/MacroMap.s", "bytes": 9865, "lines": 403 }, { "path": "Vuna/Compiler/Frontend/Manifest.s", "bytes": 296607, "lines": 12223 }, { "path": "Vuna/Compiler/Frontend/Name.s", "bytes": 9847, "lines": 455 }, { "path": "Vuna/Compiler/Frontend/Packages/Content.s", "bytes": 135487, "lines": 5377 }, { "path": "Vuna/Compiler/Frontend/Packages/Pkg.s", "bytes": 514886, "lines": 20599 }, { "path": "Vuna/Compiler/Frontend/Packages/StateDir.s", "bytes": 43038, "lines": 1713 }, { "path": "Vuna/Compiler/Frontend/Parser.s", "bytes": 1519670, "lines": 59434 }, { "path": "Vuna/Compiler/Frontend/Parser/State.s", "bytes": 179245, "lines": 7875 }, { "path": "Vuna/Compiler/Frontend/Reserved.s", "bytes": 56810, "lines": 2468 }, { "path": "Vuna/Compiler/Frontend/Toml.s", "bytes": 336511, "lines": 14679 }, { "path": "Vuna/Compiler/Loader/ClosureGraph.s", "bytes": 23585, "lines": 1000 }, { "path": "Vuna/Compiler/Loader/CompilerId.s", "bytes": 65229, "lines": 2663 }, { "path": "Vuna/Compiler/Loader/ContentAddress.s", "bytes": 7477, "lines": 286 }, { "path": "Vuna/Compiler/Loader/Expand.s", "bytes": 69566, "lines": 2889 }, { "path": "Vuna/Compiler/Loader/Fixity.s", "bytes": 160237, "lines": 6642 }, { "path": "Vuna/Compiler/Loader/Layers.s", "bytes": 39756, "lines": 1646 }, { "path": "Vuna/Compiler/Loader/Load.s", "bytes": 851772, "lines": 34369 }, { "path": "Vuna/Compiler/Loader/Macro.s", "bytes": 337595, "lines": 13682 }, { "path": "Vuna/Compiler/Loader/Modules.s", "bytes": 160627, "lines": 6613 }, { "path": "Vuna/Compiler/Loader/Resolve.s", "bytes": 826696, "lines": 33285 }, { "path": "Vuna/Compiler/Loader/Selectors.s", "bytes": 70069, "lines": 2935 }, { "path": "Vuna/Compiler/Lowering/Checks.s", "bytes": 164965, "lines": 7118 }, { "path": "Vuna/Compiler/Lowering/Context.s", "bytes": 159254, "lines": 6353 }, { "path": "Vuna/Compiler/Lowering/Entry.s", "bytes": 26806, "lines": 1116 }, { "path": "Vuna/Compiler/Lowering/ErasedView.s", "bytes": 92603, "lines": 3762 }, { "path": "Vuna/Compiler/Lowering/Program.s", "bytes": 656863, "lines": 26738 }, { "path": "Vuna/Compiler/Lowering/TypeRender.s", "bytes": 211708, "lines": 8952 }, { "path": "Vuna/Ir/Analysis.s", "bytes": 119366, "lines": 4881 }, { "path": "Vuna/Ir/Codec.s", "bytes": 98110, "lines": 4227 }, { "path": "Vuna/Ir/Direct.s", "bytes": 250316, "lines": 11108 }, { "path": "Vuna/Ir/EffectDispatch.s", "bytes": 65712, "lines": 2853 }, { "path": "Vuna/Ir/Model.s", "bytes": 102758, "lines": 5096 }, { "path": "Vuna/Ir/RuntimeContract.s", "bytes": 45563, "lines": 1978 }, { "path": "Vuna/Ir/Sym.s", "bytes": 8146, "lines": 385 }, { "path": "Vuna/Ir/Synthetic.s", "bytes": 36958, "lines": 1478 }, { "path": "Vuna/Ir/TailMark.s", "bytes": 54690, "lines": 2442 }, { "path": "Vuna/Ir/Validate.s", "bytes": 154635, "lines": 6702 }, { "path": "Vuna/Target/Ocaml/Decl.s", "bytes": 72041, "lines": 3187 }, { "path": "Vuna/Target/Ocaml/Render.s", "bytes": 53311, "lines": 2297 }, { "path": "Vuna/Target/Ocaml/RuntimeSym.s", "bytes": 31006, "lines": 2114 }, { "path": "Vuna/Target/Ocaml/Term.s", "bytes": 501075, "lines": 15979 }, { "path": "Vuna/Target/Ocaml/UnitGen.s", "bytes": 17593, "lines": 748 }, { "path": "runtime.s", "bytes": 597287, "lines": 16517 }] },
-            "binary": { "path": "prog", "bytes": 6400384 },
-            "build": { "codegen_ms": 12226, "codegen_cpu_ms": 12152, "toolchain_ms": 1784, "toolchain_cpu_ms": 1777, "postprocess_ms": 0, "postprocess_cpu_ms": 0, "toolchain_warm_ms": 1752, "toolchain_warm_cpu_ms": 1744 },
-            "run": { "ok": "skipped" }
+          "binary": {
+            "path": "prog",
+            "bytes": 11247664
           },
-        "wasm": { "skip_reason": "backend does not target the compiler" }
+          "build": {
+            "codegen_ms": 75770,
+            "codegen_cpu_ms": 83872,
+            "toolchain_ms": 2885,
+            "toolchain_cpu_ms": 2865,
+            "postprocess_ms": 0,
+            "postprocess_cpu_ms": 0,
+            "toolchain_warm_ms": 2943,
+            "toolchain_warm_cpu_ms": 2921
+          },
+          "run": {
+            "ok": "skipped"
+          }
+        },
+        "wasm": {
+          "skip_reason": "backend does not target the compiler"
+        }
       }
     }
   }
