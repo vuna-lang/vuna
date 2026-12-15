@@ -16,10 +16,13 @@ git switch -c <type>/<slug> origin/main     # 在副 worktree 内；issue 可选
 nix develop .#check -c vunac check --lib --app .
 nix develop .#check -c vuna-fmt <改动的文件/目录>
 nix run .#vuna-run-tests -- --only <owner/family>
-nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main
 git rebase -i origin/main                   # 开 PR 前整理提交
 scripts/github/pr.sh open --body-file <file> [--issue N | --no-issue]
 ```
+
+- 完整 PR 门禁由 CI 在开 PR 后执行；本地只做改动面必要的验收（fmt / lint / 自检 / 目标 suite），
+  不要为自测跑全量 `profile pr`。需要复现 CI 时再跑
+  `nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main`。
 
 - 门禁与本地循环直接调插件二进制（`vunac` / `vuna-fmt` / `vuna-lint` / `vuna-test` /
   `vuna-toolchain` / `vuna-dev`）；产品面 `vuna` 只用于产品行为与产品面测试。

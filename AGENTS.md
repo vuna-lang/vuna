@@ -184,7 +184,7 @@ nix build .#vunac-native --out-link result-compiler  # 构建用编译器
 scripts/release/pin-bootstrap.sh                        # 把 bootstrap.lock 指到最近一个已发布产物
 nix develop .#check -c vuna-toolchain deps prune --dry-run # 只报项目内未引用的包对象（不带 --dry-run 才真删）
                                           # 另有 deps clean 清整族；编译器包状态在 <pkg>/.vuna
-nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main  # push / PR 的最小门禁（fmt + lint + 自检）
+nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main  # 复现 CI 的 PR 门禁（门禁本身由 CI 在开 PR 后跑；本地只做改动面验收）
 nix develop .#check-native -c vuna-dev verify run --profile nightly  # 本地完整便宜门禁（含 native 自举）
 nix run .#vuna-dev -- verify list        # 门禁登记：名字 / kind / cost
 nix develop .#check -c vuna-dev verify validate        # 登记表 ↔ 脚本 ↔ 能力名一致性

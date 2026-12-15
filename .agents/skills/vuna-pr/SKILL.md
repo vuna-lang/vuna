@@ -27,9 +27,10 @@ In progress。
 git fetch origin
 git rebase origin/main      # 可选：只为整理历史；不要求追上最新 main
 git rebase -i origin/main
-nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main
 ```
 
+- 本地只跑改动面必要的验收（fmt / lint / 编译面自检 / 目标 suite）；完整 `profile pr` 门禁由
+  CI 在开 PR 后执行，不要为自测先跑全量门禁。
 - 不留 `fixup!` / `squash!` / `WIP`；分支线性：`git rev-list --merges origin/main..HEAD` 无输出。
 - 提交聚焦，PR 完整；`chore(bootstrap): ...` 独立提交。
 - 开 PR 后不要因为 `BEHIND` 反复 rebase；只有冲突才动分支。
@@ -45,14 +46,15 @@ scripts/github/pr.sh open --body-file /tmp/opencode/pr-body.md [--issue N | --no
 - 默认守候到终态；交互时 `--no-wait`，只要结果用 `--no-wait --json`。
 - 需要草稿加 `--draft`；ready 后用 `scripts/github/pr.sh wait <branch>`。
 
-## 3. 门禁：自动计划
+## 3. 门禁：CI 自动跑
 
 ```console
-nix run .#vuna-dev -- verify plan --profile pr --changed origin/main          # 本 PR 会跑什么
+nix run .#vuna-dev -- verify plan --profile pr --changed origin/main          # 可选：预览 CI 会跑什么
 gh pr checks <n>
 scripts/github/pr.sh wait <n>
 ```
 
+- 完整 PR 门禁由 CI 在开 PR 后执行；本地只做改动面验收，失败时再按失败项复现。
 - 必需检查是 `verify / gate`；`pr-triage` 自动维护 `type:*`、`kind` 与 `c:<pkg>`，
   门禁选择用 `--changed` 的包图，不看这些标签。
 - 不手工加 `main` / `nightly` profile；需要强制整组时才加标签并 `gh workflow run verify.yml --ref <branch>`。

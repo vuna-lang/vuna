@@ -83,10 +83,10 @@ required check 是 **`verify / gate`**。main push 用 `main` profile，PR 用 `
 ## 本地命令
 
 ```console
-# 提交前：changed 的 fast 检查
+# 提交前：changed 的 fast 检查（本地验收，不是完整 PR 门禁）
 nix develop .#check -c vuna-dev verify run --profile edit --changed origin/main
 
-# 与 CI 的 PR 计划一致
+# 预览 / 复现 CI 的 PR 计划（完整 PR 门禁由 CI 在开 PR 后执行）
 nix develop .#check -c vuna-dev verify plan --profile pr --changed origin/main
 nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main
 
