@@ -94,13 +94,16 @@ casesOfPlanGo reg suiteCases pkgCases host timeout (item :: rest) acc =
           do
             vuna <- envGetEnv "VUNA"
             base <- envGetEnv "VUNA_BASE"
+            bootstrap <- envGetEnv "VUNA_BOOTSTRAP"
             caps <- mapM capPairOf spec.checkNeeds
             let
               baseName = itemName item
               outDir = "${reg.registryRoot}/.ci/checks/${baseName}"
               basePairs = append spec.checkEnv [("VUNA_VERIFY_ENV", if host then "host" else "nix")]
+              -- 编译器固定用 bootstrap 锚点：`$VUNAC` 即使被调用方设成当前源码构建也覆盖。
+              anchor = if bootstrap == "" then [] else [("$VUNAC", bootstrap), ("$VUNA_BOOTSTRAP", bootstrap)]
               -- 最长 token 优先：`$VUNA_LINT` 必须先于 `$VUNA` 展开，否则前缀会被吃掉。
-              expansions = sortLongestFirst (append [("$ROOT", reg.registryRoot), ("$OUT", outDir), ("$VUNA_BASE", base)] caps)
+              expansions = sortLongestFirst $ append [("$ROOT", reg.registryRoot), ("$OUT", outDir), ("$VUNA_BASE", base)] $ append caps anchor
               steps = spec.checkSteps
               bin = selectBinOf spec item suiteCases pkgCases
               namesPath = "${outDir}/names.txt"
