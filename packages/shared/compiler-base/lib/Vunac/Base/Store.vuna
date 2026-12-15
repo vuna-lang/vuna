@@ -18,7 +18,7 @@
 --               任意单字节改动都会改变它；构造性「同长同地址」不可行。
 --
 -- 载荷本身是**显式规范编码**（自定界原子文法，见 `Vunac.Base.Encoding` / `Canonical.*`），
--- 不随编译器 / OCaml 运行时版本漂移。读侧只在 framing 全部通过后才解码。
+-- 不随编译器 / 运行时版本漂移。读侧只在 framing 全部通过后才解码。
 --
 -- 读侧校验（`storeDecode` / `storeDecodeAs`）：
 --   * `storeDecode`：magic/tag/codec/长度/**内容地址**全验。对象库与构建产物都走它。

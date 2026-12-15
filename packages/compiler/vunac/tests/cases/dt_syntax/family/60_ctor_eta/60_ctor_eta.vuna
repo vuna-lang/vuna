@@ -1,7 +1,7 @@
 import Base
 -- 构造子**未饱和**引用/应用的 η 展开（`Elab/Meta.etaCtorTerm`）。
 -- 1) 裸构造子当函数值传给 `cong`：η 展开后是合法闭包，不留下 `Succ _tele` 残形。
--- 2) 裸构造子当值传递后再应用：check 与 OCaml 编译都必须通过。
+-- 2) 裸构造子当值传递后再应用：check 与编译都必须通过。
 -- 3) 带隐式前缀构造子的未饱和应用（`Cons` 传给高阶函数，隐式 `a` 由期望类型解出）。
 data Nat : Type where
   Zero : Nat

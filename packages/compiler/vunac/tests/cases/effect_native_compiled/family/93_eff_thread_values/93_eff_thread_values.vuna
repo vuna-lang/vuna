@@ -1,5 +1,5 @@
 import Base
--- 线程值的三端对拍：嵌套 spawn、子线程内构造 String、重复 join、4 个并发原子加。
+-- 线程值（native）：嵌套 spawn、子线程内构造 String、重复 join、4 个并发原子加。
 import Base.Effect.Core
 import Base.Effect.Console
 import Base.Thread as Thread

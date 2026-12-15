@@ -147,15 +147,14 @@ annotateAltMaybe fuel arityOf tail (Just alt) = Just (annotateAlt fuel arityOf t
 -- TMC（tail modulo cons）候选
 -- ---------------------------------------------------------------
 --
--- OCaml 的 `[@tail_mod_cons]` 把「构造子字段位置上的自递归」编译成单遍原地构造
--- （OCaml stdlib 的 `List.map` / `List.init` 就是这样写的）：既不吃深栈的 GC 扫描，
--- 也不用 reverse 复制一遍。只有 OCaml 后端用这条注解；判定放在这里是因为它与尾位置
--- 同一套「结果位置」规则。
+-- 「构造子字段位置上的自递归」可以做成单遍原地构造（列表的 `map` / `init` 就是这样写的）：
+-- 既不吃深栈的 GC 扫描，也不用 reverse 复制一遍。判定放在这里是因为它与尾位置同一套
+-- 「结果位置」规则。
 --
 -- 判据：函数体里自引用的每一次出现都必须落在**结果位置**——尾调用，或构造子的
--- **最后一个字段**（可连续套构造子）——且至少出现一次后者（否则注解没有意义）。
+-- **最后一个字段**（可连续套构造子）——且至少出现一次后者（否则候选没有意义）。
 -- 不满足的形状（自引用当值用、在 lambda 里、在非末字段、在实参里）一律返回 False。
--- | 单递归定义是否是 TMC 候选（供 OCaml 后端决定是否加 `[@tail_mod_cons]`）。
+-- | 单递归定义是否是 TMC 候选：自引用全在结果位置，且至少一次落在构造子末字段。
 export tmcCandidate : IrDef -> Bool
 tmcCandidate (IrDef name _ _ _ body _ _ _) =
   let

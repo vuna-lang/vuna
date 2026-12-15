@@ -441,7 +441,7 @@ floatOrderedCmpAt a b cc =
 export floatOrderedCmp : String -> List Instr
 floatOrderedCmp cc = floatOrderedCmpAt 0 1 cc
 
--- | `!=`：NaN 参与时结果为 true（与 OCaml `<>` 一致）。
+-- | `!=`：NaN 参与时结果为 true（IEEE-754 无序比较）。
 export floatNeqCmpAt : Int -> Int -> List Instr
 floatNeqCmpAt a b =
   [

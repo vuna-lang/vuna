@@ -84,7 +84,7 @@ searchBackend (d :: rest) target =
       exists <- fsFileExists (backendPath d target)
       if exists then pure $ Just $ backendPath d target else searchBackend rest target
 
--- | 编译到非 OCaml 目标：检查 + Lowering，再把 IR 交给后端插件。
+-- | 按目标名编译：检查 + Lowering，再把 IR 交给后端（native 在进程内，其余起插件进程）。
 --   默认 O2（测试 / 旧调用方不需要知道级别）。
 export compileBackend : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => PackageContext -> String -> String -> Bool -> String -> Eff r (Check (List String, List Diagnostic))
 compileBackend ctx target entry printResult outDir =
@@ -208,7 +208,7 @@ dispatch level ctx "native" program printResult outDir =
   runNativeBackend level ctx program printResult outDir
 dispatch _level _ctx target program printResult outDir =
   let
-    -- 表达式级位置标注只服务旧 OCaml split codegen；其余目标在能力校验与编码前剥掉。
+    -- 表达式级位置标注（`@ir@at`）不参与执行：插件目标在能力校验与编码前剥掉。
     program0 = stripLocProgram program
   in case validateTarget target program0.irProgUnit of
     ErrC e => pure (ErrC e)

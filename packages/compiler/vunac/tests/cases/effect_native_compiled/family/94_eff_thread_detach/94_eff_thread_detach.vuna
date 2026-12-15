@@ -1,6 +1,6 @@
 import Base
--- detach 的 ocaml / native 对拍（ocaml no-op / native 自行回收）：丢句柄后线程继续跑完，
--- 退出时把栈与 scratch 交回运行时缓存，后续 spawn 复用；重复 detach 是 no-op。
+-- detach 语义：丢句柄后线程继续跑完，退出时把栈与 scratch 交回运行时缓存，后续
+-- spawn 复用；重复 detach 是 no-op。
 -- 输出只依赖计数达到目标后的值（用原子计数 + yield 等待，不依赖调度顺序）。
 import Base.Data.Nat
 import Base.Effect.Core

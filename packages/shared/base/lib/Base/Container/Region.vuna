@@ -2,7 +2,7 @@
 --
 -- 设计口径见 [regions.md](../../../../../docs/reference/regions.md)。v1 只服务
 -- **只含原始字节 payload** 的缓冲：分配、追加、快照、清空都经 `@vuna@MBuffer`
--- （OCaml `Bytes` / wasm `$str` / native 字节块）；GC 只看令牌与缓冲头，不扫描 payload。
+-- （wasm `$str` / native 字节块）；GC 只看令牌与缓冲头，不扫描 payload。
 --
 -- 封印：`Region s` 的 `s` 是**类型级** region 参数（运行时 0 擦除）。`withRegion` 的
 -- body 对 `s` 隐式全称量化（`{s : Type} -> ...`），elaborator 把隐式 lambda binder 当作

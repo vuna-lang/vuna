@@ -1,5 +1,5 @@
 -- 内建宿主能力矩阵与 main 行标签提取：`Intrinsics.hostSupportOf` 是 suite matrix / 文档 /
--- 后续 test-target 的唯一真源，这里锁住三端分档与 `mainRowTags` 的提取口径；
+-- 后续 test-target 的唯一真源，这里锁住各后端的分档与 `mainRowTags` 的提取口径；
 -- `Capabilities` 的家族能力表与入口行告警（wasm / native 共用）也在这里锁。
 module MainHostTags where
 
@@ -175,7 +175,7 @@ customTag : String
 customTag = "Base.Effect.Custom.CustomOp"
 
 -- 两份视图必须一致：`Capabilities`（家族级可用性）与 `Intrinsics.hostSupportOf`
--- （标签 × 三端 → full/partial/none）。`none` ⇔ `CapUnavailable`，其余（含 partial）⇔ 可用。
+-- （标签 × 后端 → full/partial/none）。`none` ⇔ `CapUnavailable`，其余（含 partial）⇔ 可用。
 -- 这条把「新增家族只补了一张表」变成测试失败，而不是靠注释提醒。
 capabilityTableMatchesHostSupport : Bool
 capabilityTableMatchesHostSupport = allAgree builtinEffectTags && length builtinEffects == 7

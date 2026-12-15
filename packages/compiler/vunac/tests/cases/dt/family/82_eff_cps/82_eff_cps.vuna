@@ -3,9 +3,9 @@ import Base
 --
 -- `resOp` 按运行时 op 决定结果类型（Bump ↦ Int，Read ↦ String）。处理器的续延
 -- `resOp op -> Int` 在运行时位置上是不可命名的擦除依赖类型：
---   * 构造子字段 `MkEff` 的字段声明成不透明运行时值（Obj.t）；
+--   * 构造子字段 `MkEff` 的字段声明成不透明运行时值（`IrTyOpaque`）；
 --   * 字段的构造/消去由精化器插入表现层 cast（prim_erase），
---   * 分支 binder 的每次使用独立 cast，才能让同一个 OCaml 变量在不同 op 分支下
+--   * 分支 binder 的每次使用独立 cast，才能让同一个 binder 在不同 op 分支下
 --     分别按 Int / String 使用（依赖消去）。
 data Op : Type where
   Bump : Int -> Op

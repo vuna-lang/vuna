@@ -1,6 +1,6 @@
 import Base
 -- 浮点条件选择的两支都是字面量：native 用 `cmp…sd` + `andpd` 掩码选择（不再物化
--- 0/1 再选指针）。NaN 参与时有序比较为假（取 else），与 OCaml / wasm 一致；
+-- 0/1 再选指针）。NaN 参与时有序比较为假（取 else），与 wasm 一致；
 -- `then` 为 `+0.0` 时走反向谓词，两侧零常量都要保持按位一致。
 pick : Float -> Int
 pick x =

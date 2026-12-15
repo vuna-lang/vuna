@@ -545,9 +545,9 @@ intPrim2 [a, b] f =
     Nothing => Nothing
 intPrim2 sp f = Nothing
 
--- 除法在除数为 0 时**不归约**。核心求值器表达不了运行时异常（编译产物由 OCaml
--- 抛 `Division_by_zero`），静默返回 0 会与产物/三路对照不一致；不归约让 `main` 报
--- "does not reduce to a value"，把差异限制在「核心求值器不能表达异常」这条已知边界里。
+-- 除法在除数为 0 时**不归约**。核心求值器表达不了运行时失败（编译产物在除零时
+-- 报运行时错误并 exit 2）；静默返回 0 会与产物对不上，不归约让 `main` 报
+-- "does not reduce to a value"，把差异限制在「核心求值器不能表达运行时失败」这条已知边界里。
 export intPrim2Div : List Value -> Maybe Value
 intPrim2Div [a, b] =
   case asInt a of
@@ -878,7 +878,7 @@ primReduce defs sols fuel g sp =
             case sp of
               [VInt n] => natValueMaybe n
               _ => Nothing
-          -- 浮点原语（IEEE-754 double，与编译产物的 OCaml 运算符/比较同语义）。
+          -- 浮点原语（IEEE-754 double，与编译产物的浮点指令 / 比较同语义）。
           OpAddF => floatPrim2 sp (\a, b => a + b)
           OpSubF => floatPrim2 sp (\a, b => a - b)
           OpMulF => floatPrim2 sp (\a, b => a * b)

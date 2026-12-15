@@ -1,7 +1,7 @@
 -- 编译器自己的 CLI（vunac）。
 --
 -- 唯一路径是 DT（精化 + 逐模块擦除 codegen）：compile / check / build。
--- 包上下文统一——`compile` 与 `build` 都产**目录**（split + build.sh）。
+-- 包上下文统一——`compile` 与 `build` 都产**目录**（后端文件集 + `build.sh`）。
 -- 工具命令（lint / interp / test / fmt / repl / doc）在 Vuna.Cli。
 --
 -- 效果显式化：命令分发后的执行、打印/诊断/警告、workspace 并行 spawn/wait、recovery
@@ -872,7 +872,7 @@ compileParse prog printResult entry outDir args o =
               Nothing => compileParse prog printResult entry (Just arg) rest o
               Just _ => withOpts o (usageErr prog)
 
--- | `--target` 的合法取值（未知目标必须是参数错误，不得静默回落到 OCaml）。
+-- | `--target` 的合法取值（未知目标必须是参数错误）。
 isKnownTarget : String -> Bool
 isKnownTarget t = t == "wasm" || t == "native"
 
@@ -894,7 +894,7 @@ compileRun printResult entry outDir o =
     else
       withOpts o (dtPathErr entry)
 
--- | 按 `--target` 选择后端；wasm/native 分支不产 OCaml split 目录。
+-- | 按 `--target` 选择后端；native 分支另写 `build.sh`，wasm 分支产 `main.wat`。
 compileToTarget : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => PassTable.OptLevel -> PackageContext -> String -> Bool -> String -> String -> Bool -> Eff r (Check (List String, List Diagnostic))
 compileToTarget level ctx entry printResult outDir target forceObs =
   do

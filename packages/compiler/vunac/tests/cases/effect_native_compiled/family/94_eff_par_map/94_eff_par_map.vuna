@@ -1,5 +1,5 @@
 import Base
--- 纯函数并行：parMap 保序、parFoldMap 分块合并；ocaml / native 逐字一致。
+-- 纯函数并行：parMap 保序、parFoldMap 分块合并；顺序结果与串行实现逐字一致。
 import Base.Effect.Core as Eff
 import Base.Effect.Console as EffConsole
 import Base.Data.Int as Int

@@ -42,8 +42,8 @@ classDigest cname = String.substring 0 16 $ digestHex $ digestOfString cname
 -- | 实例符号名里的转义：非 `[A-Za-z0-9_]` 字符写成 `$<code>$`。
 --
 -- `$` 不是源码标识符字符，所以编码无歧义：`A.B` → `A$46$B`，源码里的 `A_B` 仍是
--- `A_B`。实例名不带 `.`（codegen 不会把它误判成模块前缀）；`$` 由各后端按自己的
--- 标识符规则再渲染（OCaml `_x36_`、wasm `_x36_`、native 汇编允许 `$`）。
+-- `A_B`。实例名不带 `.`（后端不会把它误判成模块前缀）；`$` 由各后端按自己的
+-- 标识符规则再渲染（wasm `_x36_`、native 汇编符号允许 `$`）。
 export sanitizeInstName : String -> String
 sanitizeInstName s = strPack $ concatMap instNameChar $ strUnpack s
 

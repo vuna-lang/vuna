@@ -61,7 +61,7 @@ irRtSyntheticNames =
     irRtSymText
     [irRtNatSucc, irRtLocSym, irRtShowInt, irRtShowNat, irRtShowStr, irRtShowFloat, irRtShowBool]
 
--- | 多线程原语的契约符号（OCaml / native 实现；wasm 只实现调度子集的顺序退化）。
+-- | 多线程原语的契约符号（native 实现；wasm 只实现调度子集的顺序退化）。
 -- 集合本身用构造子列出，文本只由 `irRtSymText` 派生。
 export irRtThreadSyms : List IrRtSym
 irRtThreadSyms =
@@ -73,7 +73,7 @@ export irRtThreadNames : List String
 irRtThreadNames = map irRtSymText irRtThreadSyms
 
 -- | wasm 上按单线程顺序退化的调度子集：`spawn` 立即执行、`join` 读回结果、
--- `parallelism` 恒 1。同步原语（Mutex / Condvar / Atomic）仍只在 OCaml / native 上可用。
+-- `parallelism` 恒 1。同步原语（Mutex / Condvar / Atomic）仍只在 native 上可用。
 export irRtWasmSeqThreadSyms : List IrRtSym
 irRtWasmSeqThreadSyms =
   map
@@ -145,7 +145,7 @@ irRtIsPreCpsSym _ = False
 -- | 调用点可能抛出运行时错误（越界 / 除零 / 断言）的符号。
 --
 -- 只有这些符号的 `IrRtApp` 会被 Lowering 包位置标注；纯操作（算术、比较、拼接）
--- 不包，避免给每个表达式都加一条 `#line`。
+-- 不包，避免给每个表达式都加一条标注。
 export irRtMayRaise : IrRtSym -> Bool
 irRtMayRaise (RtC RtDiv) = True
 irRtMayRaise (RtC RtNatDiv) = True

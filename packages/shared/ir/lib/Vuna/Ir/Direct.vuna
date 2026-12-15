@@ -1,4 +1,4 @@
--- Vuna.Ir.Direct：OCaml 目标的 Eff 直接风格化（OCaml-only 的 IR→IR pass）。
+-- Vuna.Ir.Direct：`Eff` 的直接风格化（IR→IR pass）。
 --
 -- `Eff` 在目标层是 thunk（`unit -> a`）。Lowering 的字典展开把 `>>=` 变成
 -- `\e k -> MkEff (\u -> case e of MkEff a => case (k (a u)) of MkEff b => b u)`；
@@ -682,8 +682,8 @@ directTwin eff (IrDef n ar deps sigTy body r g sp) =
     Nothing => []
 
 -- | 递归组：原定义与 twin 必须在同一个 `let rec` 里（原定义可能直接调用 twin）；
---   非递归组：twin 单独成组放在原定义之后（twin 可能引用原定义，OCaml 的非递归
---   `let … and …` 不允许互引）。
+--   非递归组：twin 单独成组放在原定义之后（twin 可能引用原定义，而非递归组内的定义
+--   不得互引）。
 directGroup : (String -> Maybe Int) -> IrGroup -> List IrGroup
 directGroup eff g =
   let

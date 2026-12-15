@@ -7,7 +7,8 @@
 --     固定为 canonical，不按短名挑选）；
 --   - 效果原语只有 `prim_*` 名，签名与能力位都在 Intrinsics 表里。
 --
--- 名字解析（arity/放行/能力）在 `Loader.Resolve`，runtime 映射在 `Target.Ocaml.Term`，
+-- 名字解析（arity/放行/能力）在 `Loader.Resolve`，运行时实现在各后端
+-- （`Vuna.Target.Native.Runtime` / `Vuna.Target.Wasm.Runtime`），
 -- interp 归约在 `Core.Eval`——三处都消费同一张表。
 module Vunac.Elab.BuiltinEnv where
 

@@ -80,7 +80,7 @@ zipTeleRigs ms [] = []
 zipTeleRigs (m :: ms) (b :: bs) = (m, secondOf b) :: zipTeleRigs ms bs
 
 -- Bool 是 base 的普通 data 声明，身份 = 完整符号 `Base.Data.Bool.Bool`；canonical 族的
--- `True` / `False` 精化成核心 `TBool`（OCaml bool），用户 `data Bool` 是普通 data。
+-- `True` / `False` 精化成核心 `TBool`（运行时是 0/1 布尔），用户 `data Bool` 是普通 data。
 boolCtorValue : String -> Maybe Bool
 boolCtorValue name =
   if name == boolTrueCtor then Just True else if name == boolFalseCtor then Just False else Nothing
@@ -789,7 +789,7 @@ methodArgLams (rig :: rest) i body =
 
 -- 方法显式参数的 multiplicity 表：逐 binder 按域判断（域是宇宙 ⇒ Rig0 擦除）。
 -- 字典字段 binder 用 `_` 前缀（编译器生成的内部 binder，不参与 UN_UnusedBinder /
--- UN_ShadowedBinder 告警；OCaml 侧也按「可能未用」抑制 unused 警告）。
+-- UN_ShadowedBinder 告警）。
 export fieldVarName : Int -> String
 fieldVarName i = "_f${i}"
 
@@ -1146,11 +1146,11 @@ piPrefixRigs _ = []
 -- 类型族 kind 与表现层 cast：不可命名的擦除依赖类型（规避 debt D27；effects.md §5–§6）
 -- ---------------------------------------------------------------
 --
--- 运行时类型里出现「卡住的类型族应用」（如 `res op`）时，OCaml 侧无法命名它：
---   * 声明位置（data 字段）→ `Target.Ocaml.Decl` 渲染成不透明运行时值（`Obj.t`）；
---   * 表达式位置（binder）→ 每个使用点包 `prim_erase`（运行时 `%identity`，求值期
+-- 运行时类型里出现「卡住的类型族应用」（如 `res op`）时，运行时类型不可命名：
+--   * 声明位置（data 字段）→ 类型槽落 `IrTyOpaque`，后端按不透明运行时值承载；
+--   * 表达式位置（binder）→ 每个使用点包 `prim_erase`（运行时恒等，求值期
 --     归约成实参本身，对定义性相等透明）。
--- 判据与 `Target.Ocaml.Decl` 同源：`valueOpaqueScoped` + 同一「可表示类型头」表
+-- 判据与 Lowering 同源：`valueOpaqueScoped` + 同一「可表示类型头」表
 -- （`isTypeHeadOpaqueFor`，Elab 与 Lowering 共用；Bool/Nat 这类 canonical 无装箱族一律
 -- 不算不透明）。类型族有两种来源：全局类型头不可表示（类型族定义 / axiom），或
 -- **类型族参数**（kind 的 Pi 链里出现非宇宙域，如 `res : f -> Type`）。普通类型构造子参数
@@ -1203,8 +1203,8 @@ export valueOpaqueScoped : (Value -> Value) -> Bool -> (Int -> Bool) -> (String 
 valueOpaqueScoped forceV metaOpaque outerNVar headOpaque depth famLevels v =
   valueOpaqueGo 128 forceV metaOpaque outerNVar headOpaque depth famLevels v
 
--- | 类型里是否出现**隐式 Pi**：这种值（类方法）在 OCaml 记录里没有单一类型，
--- 只能按不透明字段（`Obj.t`）+ 使用点 cast 表示。判定只看形状，不看取值。
+-- | 类型里是否出现**隐式 Pi**：这种值（类方法）在 record 字段里没有单一类型，
+-- 只能按不透明字段（`IrTyOpaque`）+ 使用点 cast 表示。判定只看形状，不看取值。
 export valueHasImplicitPi : Value -> Bool
 valueHasImplicitPi v = valueHasImplicitPiFuel 64 v
 
@@ -1258,7 +1258,7 @@ valueOpaqueTypeSpine fuel forceV metaOpaque outerNVar headOpaque depth famLevels
       v :: rest => isTypeishValue v && valueOpaqueGo (fuel - 1) forceV metaOpaque outerNVar headOpaque depth famLevels v || valueOpaqueTypeSpine (fuel - 1) forceV metaOpaque outerNVar headOpaque depth famLevels rest
 
 -- 类型实参 vs 索引值实参：数据族 / 内建类型构造子的值实参（`Vec (Succ n) a` 的
--- `Succ n`）是擦除后的索引，不进 OCaml 类型，不参与「不可命名」判定。
+-- `Succ n`）是擦除后的索引，不进运行时类型，不参与「不可命名」判定。
 isTypeishValue : Value -> Bool
 isTypeishValue (VType _) = True
 isTypeishValue (VPi _ _ _ _ _) = True
@@ -1313,7 +1313,7 @@ isOpaqueRuntimeTyDecl ec ctx v =
     []
     (zonkValueOnly ec v)
 
--- 声明位置字段的表示判据：不可命名的类型，或含隐式 Pi 的类方法类型（OCaml 记录里
+-- 声明位置字段的表示判据：不可命名的类型，或含隐式 Pi 的类方法类型（record 字段里
 -- 没有单一类型）。Elab（`Class` 的字典字段）与 Lowering（`ctorOpaqueFlagsOf`）的
 -- datas 视图共用这一层包装，字段能不能表示只判一次。
 export opaqueDeclFieldOf : (Value -> Bool) -> Value -> Bool
@@ -1326,7 +1326,7 @@ export needsRuntimeCastFlag : Rig -> Bool -> Bool
 needsRuntimeCastFlag rig isOpaque = if rigIsErased rig then False else isOpaque
 
 -- binder 的使用点是否要包表现层 cast：只有**运行时** binder 才有使用点；
--- 擦除 binder 不进 OCaml，给它包 cast 反而会把它变成一次运行时使用（违反擦除纪律）。
+-- 擦除 binder 不进运行时，给它包 cast 反而会把它变成一次运行时使用（违反擦除纪律）。
 export opaqueRuntimeBinder : Ec -> Ctx -> Rig -> Value -> Bool
 opaqueRuntimeBinder ec ctx rig dom = needsRuntimeCastFlag rig (isOpaqueRuntimeTyIn ec ctx dom)
 
@@ -1638,7 +1638,7 @@ ctorRefTerm datas name = ctorRefTermOf (dtCtorLookup name datas) name
 -- 构造子应用必须饱和成 TCon，求值器才能给 case 造出 VCon（中性 NGlobal 命不中分支）。
 -- 未饱和应用做 η 展开（与 `ctorRefTerm` 共用 `etaCtorTerm`），
 -- 否则「构造子当函数值传递」会留 TGlobal 脊：精化期 conv 与 VCon 对不上、
--- codegen 也会把裸构造子名当运行期值输出（OCaml 报 should not be a constructor）。
+-- codegen 也会把裸构造子名当运行期值输出（构造子名不是可调用的运行期值）。
 -- | `ctorAppTerm` 的 Ec 版本（构造子查表；record 判定仍需族表）。
 export ctorAppTermEc : Ec -> Term -> List (Term, Rig) -> Term
 ctorAppTermEc ec (TGlobal g) args =
@@ -1680,7 +1680,7 @@ mkCtorTerm datas ctor g args =
 -- `cong ... Succ ...` 这类「把构造子当函数值传」若留 `TGlobal`：求值成 `NGlobal` 脊，
 -- 与饱和应用产生的 `VCon` 在 conv 里对不上（报 `expected (Succ n), got (Succ n)`，
 -- `Elab/Case.vuna` 的 `ctorValueIn` 用 `_tele` 名字可见）；且 codegen 把裸构造子名
--- 当运行期值输出，OCaml 报 `This expression should not be a constructor`。
+-- 当运行期值输出（构造子名没有运行期表示，后端只能拒绝）。
 -- 这里按 telescope 补 λ：`Succ` ⇒ `\x -> Succ x`、`Cons a` ⇒ `\n -> \x -> \xs -> Cons a n x xs`，
 -- 于是精化期 β 归约直接得到 `VCon`，运行期得到合法闭包。
 -- 已收到的实参先 `shift` 到 λ 之下（外层 de Bruijn 索引整体 +k）；零参与饱和应用不变。
@@ -1697,9 +1697,9 @@ shiftCtorArgs n [] = []
 shiftCtorArgs n ((a, rig) :: rest) = (shift 0 n a, rig) :: shiftCtorArgs n rest
 
 -- 逐层搭 λ：第 i 个剩余形参在最终体里的 de Bruijn 索引 = 剩余 binder 数 - 1。
--- binder 名必须**唯一**（用 `#eta<i>`）：telescope 里的匿名字段名都是 `_`，codegen 按
--- binder 名渲染 OCaml 变量、不做 shadow 规避——两个 `_` 都被渲染成 `_u`，体里同时引用
--- 两个形参就会互相捕获（实测 OCaml 类型错误 `'a t_List` vs `'a t_List t_List`）。
+-- binder 名必须**唯一**（用 `#eta<i>`）：telescope 里的匿名字段名都是 `_`，后端按
+-- binder 名生成运行时名字、不做 shadow 规避——两个 `_` 会撞成同一个名字，体里同时引用
+-- 两个形参就会互相捕获。
 -- `#` 不是源码标识符字符（sanitize 成 `_h`），因此不会和用户变量撞名。
 etaCtorLa : String -> Int -> List (String, Rig) -> List (Term, Rig) -> Term
 etaCtorLa name i [] args = TCon name args
