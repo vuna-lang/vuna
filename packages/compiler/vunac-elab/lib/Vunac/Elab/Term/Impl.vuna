@@ -31,7 +31,7 @@ import Vunac.Frontend.AstWeight
 -- `branchVerdict` 用同一个判据）：不可达分支在精化分支体**之前**就报稳定诊断；可达分支
 -- 里的错误就是真错误（没有「体检查失败就改报 impossible branch」的兜底特判）。
 -- 构造子分支 binder 的类型不可命名时（类型族参数出现在运行时位置），分支体里对它的
--- 每个使用包 `prim_erase`：OCaml 里同一个变量可能被不同分支/嵌套 case 推断成不同类型。
+-- 每个使用包 `prim_erase`：同一个 binder 在不同分支 / 嵌套 case 里可能被赋予不同类型的运行时表示。
 -- 返回 body 的 de Bruijn 索引（telescope 表面顺序 → 逆序）。
 opaqueBranchIndices : Ec -> Ctx -> Int -> List (String, Rig) -> List Int
 opaqueBranchIndices ec ctx n tele = opaqueBranchIndicesGo ec ctx n tele 0
@@ -1644,7 +1644,7 @@ inferAppFuel fuel globals ctx ec fn args sp hint =
                     Nothing =>
                       case globalsLookup (name) globals ec of
                         -- 推断位置也要走 `==` / `/=` / 比较运算符的特化，否则 term 里留下裸
-                        -- `==`（codegen 默认映射成 bi_eq_int，字符串比较会生成类型错误的 OCaml）。
+                        -- `==`（裸 `==` 的运行时默认是整数比较，字符串比较会得到错误的产物）。
                         Just tyTerm =>
                           if skipArithSpecForHint ec (name) hint then
                             Vunac.Base.Check.bind (inferArgsFuel (fuel - 1) globals ctx ec (eval [] tyTerm) args sp hint) (
@@ -3843,9 +3843,9 @@ isStringTyValue _ = False
 -- `&&` / `||` 的**短路**降级
 -- ---------------------------------------------------------------
 -- `&&` / `||` 必须是短路的：当普通全局严格求值时 `False && (1/0 == 0)` 会真去算右边，
--- 而编译产物（HM 的 `if`）是短路的——反复求值/异常行为三路不一致。所以精化期把饱和应用
+-- 而编译产物的条件分支是短路的——反复求值/异常行为对不上。所以精化期把饱和应用
 -- 降成 `TIf`：`a && b` ⇒ `if a then b else False`、`a || b` ⇒ `if a then True else b`。
--- 核心求值器与 codegen 都只需处理 TIf/if，短路语义自动一致，不在 Core/Codegen
+-- 核心求值器与各后端都只需处理 TIf / 条件分支，短路语义自动一致，不在 Core 与后端
 -- 各打一份补丁。
 export specializeBoolAppFuel : Int -> List (String, Term) -> Ctx -> Ec -> String -> List Expr -> Span -> Check (Maybe (Term, Value, Ec))
 specializeBoolAppFuel fuel globals ctx ec name args sp =

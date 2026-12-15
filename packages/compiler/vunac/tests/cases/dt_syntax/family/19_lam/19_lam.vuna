@@ -17,7 +17,7 @@ toInt n = case n of
   Zero => 0
   Succ k => 1 + toInt k
 
--- ② 形参未被使用：仍必须生成完整 `fun` 层（少一层会在 ocamlopt 处报类型错）。
+-- ② 形参未被使用：仍必须生成完整 `fun` 层（少一层会让调用 arity 对不上）。
 apply2 : (Int -> Int) -> Int -> Int
 apply2 f x = f x
 

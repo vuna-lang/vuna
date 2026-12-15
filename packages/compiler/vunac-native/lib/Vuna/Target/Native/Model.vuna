@@ -9,7 +9,7 @@
 --   * 字节级读写、`rep movsb` / `repe cmpsb` 与 `[rip + label]` 操作数。
 --
 -- 边界：本模块 import Base 的纯数据结构与 `Vunac.Base.Loc` 的 `Span`；不 import
--- Core/Elab/Intrinsics/Codegen（由 `checks.ir-boundary` 的 native 规则守护）。
+-- Core / Elab / Intrinsics / Lowering（由 `checks.ir-boundary` 的 native 规则守护）。
 module Vuna.Target.Native.Model where
 
 import Base

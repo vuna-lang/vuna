@@ -13,7 +13,7 @@ import Vunac.Base.TupleArity
 -- ---------------------------------------------------------------
 -- 洞名：匿名洞是 `_`；命名洞写成 `?name`。
 -- parser 把 `?name` 编码成 `EVar "?name"`（**不新增 AST 构造子**，Fmt/Lint/Doc/Usage/
--- Termination/Codegen 的结构遍历因此零改动）；洞名判定是唯一真源，Loader 放行、
+-- Termination 的结构遍历因此零改动）；洞名判定是唯一真源，Loader 放行、
 -- 精化器建 goal、索引引用过滤都走这里。
 -- ---------------------------------------------------------------
 export isHoleName : String -> Bool

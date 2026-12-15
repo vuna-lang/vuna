@@ -32,12 +32,12 @@ export record RtConsts(..) where
   rtcTodoLen : Int
   rtcDivOff : Int
   rtcDivLen : Int
-  -- 运行时错误报告器的统一前缀 / 断言前缀（与 OCaml 的 `dt_report_exn` 对齐）。
+  -- 运行时错误报告器的统一前缀 / 断言前缀（与 native 后端同一文本）。
   rtcErrOff : Int
   rtcErrLen : Int
   rtcAssertOff : Int
   rtcAssertLen : Int
-  -- | 数组越界（与 OCaml `Invalid_argument ("index out of bounds")` 的首行一致）。
+  -- | 数组越界（报告器文本 `Invalid_argument("index out of bounds")`，与 native 一致）。
   rtcOobOff : Int
   rtcOobLen : Int
   -- | 一次性续延被第二次 resume（与 native 的 trap 文本一致）。
@@ -275,7 +275,7 @@ rtMemToStr =
       ]
   in rtFunc "$rt_memToStr" params [WvAnyRef] locals body
 
--- | WASI errno → 与 OCaml `dtp_hostCode` 一致的 1..6 / 9。
+-- | WASI errno → 宿主状态码 1..6 / 9（与 native 的 `hostCodeOfErrno` 同一张表）。
 errnoEq : Int -> List Instr -> List Instr -> List Instr
 errnoEq n thenB elseB = [ILocalGet "$e", IConstI32 n, IBinop "i32.eq", IIf "i32" thenB elseB]
 
@@ -1068,7 +1068,7 @@ rtFailStr c =
         [mkString c.rtcErrOff c.rtcErrLen, [ILocalGet "$p0", ICall "$rt_strConcat", ILocalSet "$m"], [IConstI32 2, ILocalGet "$m", IConstI32 1, ICall "$rt_write"], [IConstI32 2, ICall "$proc_exit", IUnreachable]]
   in rtFunc "$rt_failStr" params [] locals body
 
--- | 数组越界：固定文本 + exit 2（wasm 没有位置表，因此没有 OCaml 报告器的 `at` 行）。
+-- | 数组越界：固定文本 + exit 2（wasm 没有位置表，因此文本里没有 `at` 行）。
 rtArrayOob : RtConsts -> WatFunc
 rtArrayOob c =
   rtFunc
@@ -1145,7 +1145,7 @@ rtThreadParallelism : WatFunc
 rtThreadParallelism =
   rtFunc "$rt_threadParallelism" [] [WvAnyRef] [] [IConstI64 1, IStructNew "$int"]
 
--- | `print` / `eprint`：写 fd 后返回写出的字节数（与 OCaml 的 `String.length` 一致）。
+-- | `print` / `eprint`：写 fd 后返回写出的字节数（与 native 一致）。
 rtEffPrint : String -> Int -> WatFunc
 rtEffPrint name fd =
   rtFunc
@@ -1650,7 +1650,7 @@ rtShowBool c =
   in rtFunc "$rt_showBool" params [WvAnyRef] [] body
 
 -- | 单字节转义判定：置 `$esc`，并把需要改写字符的 `$c` 换成转义后的可见字符。
--- 与 OCaml 的 `dt_show_string` 逐条对齐：`"`、`\`、换行、制表、回车。
+-- 与 native 后端的 `show_string` 逐条对齐：`"`、`\`、换行、制表、回车。
 escapePair : Int -> Int -> List Instr
 escapePair code mapped =
   [
@@ -1885,7 +1885,7 @@ rtNatFromInt =
   in rtFunc "$rt_natFromInt" params [WvAnyRef] locals body
 
 -- ---------------------------------------------------------------
--- String 原语（参考 `Target.Ocaml.Term` 的 `bi_strLength` / `dtp_str*`）
+-- String 原语（契约见 `Ir.RuntimeContract`，语义见 `docs/reference/primitives.md`）
 -- ---------------------------------------------------------------
 rtStrLength : WatFunc
 rtStrLength =
@@ -1895,7 +1895,7 @@ rtStrLength =
       [ILocalGet "$p0", IRefCast "$str", IArrayLen, IPlain "i64.extend_i32_s", IStructNew "$int"]
   in rtFunc "$rt_strLength" params [WvAnyRef] [] body
 
--- | `strAt`：越界返回 `-1`（对齐 OCaml 的 `dtp_strAt` 哨兵）。
+-- | `strAt`：越界返回 `-1`（哨兵值与 native 一致）。
 rtStrAt : WatFunc
 rtStrAt =
   let
@@ -1983,8 +1983,8 @@ rtStrHash =
         [[ILocalGet "$p0", IRefCast "$str", ILocalSet "$s", ILocalGet "$s", IArrayLen, ILocalSet "$n", IConstI32 0, ILocalSet "$i", IConstI64 0, ILocalSet "$h"], loop, [ILocalGet "$h"], boxInt]
   in rtFunc "$rt_strHash" params [WvAnyRef] locals body
 
--- | `effectId`：FNV-1a 32 位、最后取低 30 位；与 OCaml `dtp_effectId` / native
---   `effect_id` 逐字节一致（派发 id 必须三端相同）。
+-- | `effectId`：FNV-1a 32 位、最后取低 30 位；与 native 的
+--   `effect_id` 逐字节一致（派发 id 必须两个后端相同）。
 rtEffectId : WatFunc
 rtEffectId =
   let

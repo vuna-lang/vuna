@@ -2,7 +2,7 @@ import Base
 -- 大 Nat 字面量（300 / 1000）：canonical `TNat` 不按值大小展开。
 --
 -- 擦除检查 / capture check / 求值路径都把字面量当叶子；开放链仍按结构递归遍历。
--- 这里同时覆盖：Nat 字面量模式、`show` / `toInt` / `<` 的运行时表示（OCaml int）。
+-- 这里同时覆盖：Nat 字面量模式、`show` / `toInt` / `<` 的运行时表示（机器整数）。
 import Base.Data.Nat as Nat
 import Base.Data.String as String
 

@@ -32,7 +32,7 @@ infixl 1 |>
 -- 运行时表示、擦除规则与操作由编译器 / 后端持有；这里只声明类型身份与 kind，
 -- 保证全程序只有一份 `Core.Int` / `Core.Array` 声明。
 
--- | 机器整数（OCaml `int`）。
+-- | 机器整数（64 位二进制补码）。
 export axiom Int : Type
 
 -- | 文本字符串。

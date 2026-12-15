@@ -1,7 +1,7 @@
 -- Vuna.Ir.Model：擦除后中间表示（IR）的数据定义（唯一真源）。
 --
--- 定位（Track A 第一步）：`Core --Lower--> IR --OCaml 后端--> 文本`。
--- IR 是 Core 与**唯一**后端之间的显式契约：
+-- 定位：`Core --Lower--> IR --后端--> 机器码 / wasm`。
+-- IR 是 Core 与各后端之间的显式契约：
 --   * 只有运行时定义进 IR：类型级定义 / axiom 不出现，被擦除的实参不产生节点；
 --     但**擦除 binder 仍占 de Bruijn 槽位**（`irBinderErased`），因此 IR 的下标与
 --     Core 的 de Bruijn 下标逐位一致，Lowering 不需要重编号；
@@ -11,13 +11,12 @@
 --   * **表示语义**（擦除、Nat 字面量折叠、Nat case 降级、case 分支 binder 形状、
 --     record 表示、构造子实参对齐、不透明 cast、内建饱和内联、`++` 链展平、
 --     入口分类、类型声明的参数槽分配）全部在 Lowering 完成，IR 节点自带全部决策；
---   * **文本**（OCaml 名字编码、跨单元限定、fresh 名字前缀与编号、布局、`let rec`
---     分组文本、运行时模板）只属于后端。IR 里的名字一律是源码名或**目标中立的运行时
---     符号**（`Ir.Runtime` 的契约条目），不含 `v_` / `t_` / `C_` 之类目标前缀，
---     也不含 OCaml 表达式。
+--   * **目标文本 / 指令选择**（名字编码、跨单元限定、fresh 名字前缀与编号、布局、
+--     `let rec` 分组文本、运行时模板）只属于后端。IR 里的名字一律是源码名或**目标中立的
+--     运行时符号**（`Ir.Runtime` 的契约条目），不含目标侧前缀或后端表达式。
 --
 -- 边界：本模块只 import Base 的纯数据结构与 `Vunac.Base.Loc` 的 `Span`，
--- 不下钻 Core / Elab / Intrinsics / Codegen。
+-- 不下钻 Core / Elab / Intrinsics / Lowering。
 module Vuna.Ir.Model where
 
 import Base
@@ -29,20 +28,20 @@ import Vuna.Ir.Sym
 -- ---------------------------------------------------------------
 --
 -- 只覆盖运行时表示能出现的形状：类型参数槽、primitive、程序数据族、显式函数、
--- 两个内建类型构造子、以及运行时不可命名的值（`Obj.t`）。隐式 Pi / 索引 / telescope
+-- 内建类型构造子、以及运行时不可命名的值（`IrTyOpaque`）。隐式 Pi / 索引 / telescope
 -- 在 Lowering 消解，不进 IR。
 export data IrTy(..) : Type where
-  -- | 数据族的类型参数槽（后端渲染成 `'a<i>`）。
+  -- | 数据族的类型参数槽（按声明里的槽序号索引）。
   IrTyVar : Int -> IrTy
   -- | `Int` primitive。
   IrTyInt : IrTy
   -- | `String` primitive。
   IrTyStr : IrTy
-  -- | `Bool`（canonical 族的运行时表示就是 OCaml bool）。
+  -- | `Bool`（canonical 族的运行时表示就是 0/1 布尔）。
   IrTyBool : IrTy
   -- | `Float` primitive。
   IrTyFloat : IrTy
-  -- | 运行时不可命名的值（OCaml `Obj.t`）：**表示层也不知道**，不能当成堆引用。
+  -- | 运行时不可命名的值（后端按不透明堆值承载）：**表示层也不知道**，不能当成堆引用。
   IrTyOpaque : IrTy
   -- | 已确定是堆引用、但运行时类型不可命名的值（机器对象 / 宿主句柄 / 擦除包装后的
   --   闭包）。与 `IrTyOpaque` 的区别只在表示层：`Boxed` 一定是堆值。
@@ -84,9 +83,9 @@ export irTyAt : List IrTy -> Int -> Maybe IrTy
 irTyAt [] _ = Nothing
 irTyAt (x :: xs) i = if i <= 0 then Just x else irTyAt xs (i - 1)
 
--- | 这条运行时类型能否安全写进 OCaml 的 binder 注解：整条类型都可命名
--- （不含 `IrTyOpaque` / 类型变量槽）。含不透明部分的注解会固定 OCaml 的多态性
--- （例如把 `List (a -> b)` 的元素注解成 `Obj.t`），所以只在可命名时写。
+-- | 这条运行时类型能否安全当作 binder 注解写成具体类型：整条类型都可命名
+-- （不含 `IrTyOpaque` / 类型变量槽）。含不透明部分的注解会把类型固定死
+-- （例如把 `List (a -> b)` 的元素注解成不透明类型），所以只在可命名时写。
 export irTyAnnotatable : IrTy -> Bool
 irTyAnnotatable (IrTyVar _) = False
 irTyAnnotatable IrTyInt = True
@@ -144,7 +143,7 @@ mkIrBinder id name = IrBinder id (IrBUser name) False Nothing
 export mkIrBinderTyped : Int -> String -> IrTy -> IrBinder
 mkIrBinderTyped id name ty = IrBinder id (IrBUser name) False (Just ty)
 
--- | 类型未知的运行时 binder（落 `IrTyOpaque`；OCaml 注解会按不可命名过滤）。
+-- | 类型未知的运行时 binder（落 `IrTyOpaque`；注解按不可命名过滤）。
 export mkIrBinderOpaque : Int -> String -> IrBinder
 mkIrBinderOpaque id name = IrBinder id (IrBUser name) False (Just IrTyOpaque)
 
@@ -194,7 +193,7 @@ export data Ir(..) : Type where
   -- | record 更新：base、族名、(字段源码名, 新值)、结果运行时类型（可选）。
   IrRecUpd : Ir -> String -> List (String, Ir) -> Maybe IrTy -> Ir
   -- | 运行时符号引用（目标中立，符号集见 `Ir.Sym`）。
-  -- 目标文本由后端按符号映射，IR 里不出现 `bi_*` / `dtp_*` / OCaml 表达式。
+  -- 目标文本由后端按符号映射，IR 里不出现运行时实现的名字或后端表达式。
   IrRt : IrRtSym -> Ir
   -- | 运行时符号的饱和应用（符号 + 实参；模板在后端，arity 由 `irInlineArity` 定）。
   IrRtApp : IrRtSym -> List Ir -> Ir
@@ -310,8 +309,8 @@ irEffRaiseName = "Core.raise"
 -- 类型声明
 -- ---------------------------------------------------------------
 --
--- 三族运行时表示（变体 / OCaml record / 去装箱别名）在 Lowering 决定；每条声明带
--- 族名、运行时类型参数个数与 `IrTy` 字段表，后端只做文本渲染与跨单元限定。
+-- 三族运行时表示（变体 / record / 去装箱别名）在 Lowering 决定；每条声明带
+-- 族名、运行时类型参数个数与 `IrTy` 字段表，后端只做目标渲染与跨单元限定。
 export data IrTyDecl(..) : Type where
   -- | 变体族：族名、运行时类型参数个数、[(构造子名, 字段运行时类型表)]。
   IrVariantDecl : String -> Int -> List (String, List IrTy) -> IrTyDecl
@@ -398,12 +397,12 @@ export record IrListFam(..) where
 -- float / tracing / obs / 宿主原语开关与定义位置行。构造子形状、去装箱集合、类型参数槽都是
 -- Lowering 内部的查表输入，不进 IR。
 export record IrShared(..) where
-  -- | 用 OCaml record 表示的族 → 运行时字段表 `(字段序号, 字段源码名)`。
+  -- | 用 record 表示的族 → 运行时字段表 `(字段序号, 字段源码名)`。
   -- case 分支的 record pattern 与 record 构造的字段赋值都需要它（节点只带值）。
   irSharedRecordFields : List (String, List (Int, String))
   -- | canonical List 族（没有声明时 Nothing）。
   irSharedListFam : Maybe IrListFam
-  -- | 程序是否用到浮点（决定 `Vuna_runtime.ml` 是否追加浮点 helper）。
+  -- | 程序是否用到浮点（浮点原语与浮点展示）。
   irSharedUsesFloat : Bool
   -- | 程序是否用到文本日志隐藏原语（决定是否追加文本日志 runtime）。
   irSharedUsesTrace : Bool
@@ -416,12 +415,10 @@ export record IrShared(..) where
   -- | 构造子形状：构造子名 → (族名, keep flags)。校验构造子应用的运行时实参个数用它
   -- （跨单元时单元声明表只含本单元，查不到其它单元的构造子）。
   irSharedCtorShapes : List (String, String, List Bool)
-  -- | 程序是否用到需要 `unix.cmxa` 的原语（宿主 IO / 进程 / 网络 / 时钟 / 线程）。
-  -- 决定 `Vuna_runtime.ml` 是否追加 `dtHostRuntime`，以及产物是否链接 `unix.cmxa`。
+  -- | 程序是否用到宿主原语（宿主 IO / 进程 / 网络 / 时钟 / 线程）。
   irSharedUsesHost : Bool
   -- | 程序是否用到效应机器（perform / handle / self / bracket cleanup 的隐藏原语）。
-  -- 动作入口总会用到，由装配侧再并上；决定是否追加 `dtEffRuntime`（`Perform`
-  -- 效应、cleanup 登记表、`Effect.Deep` 的 handler 壳）。
+  -- 动作入口总会用到，由装配侧再并上。
   irSharedUsesEff : Bool
   -- | `Vec` 是否用平坦数组表示（源码里存在 `@vuna@vec_flat` 标记）。
   -- 后端据此把 `Vec` 渲染成元素数组并降级 `Nil` / `(::)`；关闭时保持构造子 variant。
@@ -460,8 +457,8 @@ export record IrProgram(..) where
 
 -- | 内建饱和应用的内联 arity（名字 → 运行时参数个数；0 = 不可内联）。
 --
--- 这是**形态决策**的输入（「饱和应用能否内联」），不是文本：具体运算符模板只在 OCaml
--- 后端。放在 IR 模型里是因为 Lowering 与后端必须用同一张表，各写一份会漂移。
+-- 这是**形态决策**的输入（「饱和应用能否内联」），不是文本：具体运算符模板只在后端。
+-- 放在 IR 模型里是因为 Lowering 与后端必须用同一张表，各写一份会漂移。
 export irInlineArity : String -> Int
 irInlineArity "+" = 2
 irInlineArity "-" = 2

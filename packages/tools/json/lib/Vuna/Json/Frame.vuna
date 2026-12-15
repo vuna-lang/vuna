@@ -1,8 +1,8 @@
 -- | stdio server 的字节级帧层：只做「切帧 / 发帧」，不碰请求语义。
 --
 -- 帧格式（LSP 与 REPL server 共用）：`Content-Length: <body 字节数>\r\n\r\n<body>`，body 后
--- 没有尾随换行，长度是 **UTF-8 字节数**（vuna 的 `String` 底层是 OCaml string，`strLength`
--- 即字节数）。读取必须走字节级的 `stdinReadBytes`（`readChunk`）而不能按行读：body 不带换行，
+-- 没有尾随换行，长度是 **UTF-8 字节数**（`String` 是字节串，`strLength` 即字节数）。
+-- 读取必须走字节级的 `stdinReadBytes`（`readChunk`）而不能按行读：body 不带换行，
 -- 客户端在拿到响应前也不会写下一帧，行级读会让「客户端等响应、服务器等换行」互等死锁。
 --
 -- 连接循环、坏帧策略与退出码在 [Vuna.Json.Server]（`serveConnection`）。单帧与缓冲都限制在

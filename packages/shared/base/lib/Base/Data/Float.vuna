@@ -21,15 +21,15 @@ import Base.Data.String
 instance Show Float where
   show x = strFromFloat x
 
--- | 浮点绝对值（对应 OCaml `abs_float`）。
+-- | 浮点绝对值。
 export abs : Float -> Float
 abs = floatAbs
 
--- | 浮点平方根（对应 OCaml `sqrt`）。
+-- | 浮点平方根。
 export sqrt : Float -> Float
 sqrt = floatSqrt
 
--- | Int → Float（有损：超出 2^53 的整数会舍入；对应 OCaml `float_of_int`）。
+-- | Int → Float（有损：超出 2^53 的整数会舍入）。
 export intToFloat : Int -> Float
 intToFloat = floatFromInt
 
@@ -165,7 +165,7 @@ roundToInt x = floatToIntMaybe (round x)
 -- ---------------------------------------------------------------
 -- 展示（`%.12g`）
 -- ---------------------------------------------------------------
--- 只用 Float / Int 运算与 String 拼接；`Show Float` 与 `main : Float` 入口在三个后端共用这一份代码。
+-- 只用 Float / Int 运算与 String 拼接；`Show Float` 与 `main : Float` 入口在各后端共用这一份代码。
 -- | 内部：规格化的单步——`m >= 10` 时除以 10、`m < 1` 时乘以 10，指数同步 ±1；第一个参数是 `Pair 指数 尾数`。
 normStep : (Int, Float) -> Int -> (Int, Float)
 normStep p _ =

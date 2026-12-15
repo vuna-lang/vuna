@@ -48,7 +48,7 @@ nativeOnlyProblems sym =
   else
     []
 
--- native / wasm 都不实现的契约符号（向量平坦转换、float 渲染、OCaml 位置标注）。
+-- native / wasm 都不实现的契约符号（向量平坦转换、float 渲染、位置标注）。
 noneSyms : List IrRtSym
 noneSyms = map RtC [RtPrimVecToArray, RtPrimVecFromArray, RtStrFromFloat, RtIrAt]
 

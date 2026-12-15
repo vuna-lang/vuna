@@ -118,7 +118,7 @@ declValueNames d =
   case d of
     DFun name _pats _body _sp => [name]
     DSig name _ctx _ty _sp => [name]
-    -- axiom 是无体的值命名空间条目（类型层使用；运行时使用由 Elab/Codegen 拒绝）。
+    -- axiom 是无体的值命名空间条目（类型层使用；运行时使用由 Elab/Lowering 拒绝）。
     DAxiom name _ty _ _sp => [name]
     DInstance _ctxE _head _methods _sp => []
     -- data / record / class 只登记在类型与构造子命名空间，不进值表。

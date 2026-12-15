@@ -82,7 +82,7 @@ export record DtData(..) where
   -- record 字段表（名字 → 序号 → 外层字段类型）；普通 data 为空表。
   dtDataFields : List DtFieldMeta
   -- 该族是否由 `record` 声明。record 在 Core 仍带合成位置构造子
-  -- （服务 TMk/eval/codegen），但表示推断 / via-field / HasField / OCaml record 判定
+  -- （服务 TMk/eval/codegen），但表示推断 / via-field / HasField / record 表示判定
   -- 都按这个标记区分，不再靠 `dtDataFields` 非空猜（零字段 record 也有独立身份）。
   dtDataIsRecord : Bool
 

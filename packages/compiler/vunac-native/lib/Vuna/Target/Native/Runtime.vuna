@@ -3,7 +3,7 @@
 -- 运行时按 `Ir.Runtime` 契约的符号名实现；白名单之外的符号由 `Native.Module` 拒绝
 -- （编译期 `NativeUnsupported`），不做「trap 兜底」。
 --
--- 语义参考实现是 `Vuna.Target.Ocaml.Term` 的 `bi_*` / `dt_show_*` / `dtp_*` 模板：
+-- 语义面（契约符号 → 运行时行为）：
 --   * Int/Nat 是 64-bit 二进制补码机器字；`+ - *` 按 2^64 回绕，`/` 向零截断、除零 exit 2；
 --   * Bool 是 0/1；`&&`/`||` 的短路由 `Native.Module` 生成控制流，不在运行时；
 --   * Nat 的加法/乘法饱和到 max_int，减法下溢到 0；
@@ -11,8 +11,7 @@
 --     所有构造都从堆分配新对象；
 --   * 堆对象前有 8 字节块头（尺寸类 + 标记/空闲/叶子/钉住标志）；堆段由
 --     `Native.Gc` 的保守标记-清扫回收，预算按 live 字节计；
---   * 入口打印格式与 OCaml 的 `print_endline (show main)` 一致（String 走 `show`，
---     即带引号与转义的调试形态）。
+--   * 入口打印格式是 `show main` 的调试形态（String 带引号与转义）后跟一个换行。
 --
 -- 边界：只 import Base、`Ir.Sym`（符号集）与 `Native.{Model,Abi,Gc}`。
 module Vuna.Target.Native.Runtime where
@@ -110,7 +109,7 @@ cpuNewLabel = "rt_cpu_new"
 cgBufLabel : String
 cgBufLabel = "rt_cg_buf"
 
--- 运行时错误报告器的统一前缀（与 OCaml 报告器 `dt_report_exn` 的输出逐字对齐）。
+-- 运行时错误报告器的统一前缀（`vuna: runtime error: `，两个后端同一文本）。
 export errPrefix : String
 errPrefix = "vuna: runtime error: "
 
@@ -127,8 +126,8 @@ impossibleMessage = "vuna: runtime error: impossible branch\n"
 export unhandledMessage : String
 unhandledMessage = "vuna: runtime error: unhandled effect\n"
 
--- | 数组越界：与 OCaml `Invalid_argument ("index out of bounds")` 的报告器文本一致
---   （native 没有位置表，因此没有 OCaml 报告器那行 `at ...`）。
+-- | 数组越界：报告器文本是 `Invalid_argument("index out of bounds")`
+--   （native 没有位置表，所以文本里没有 `at ...` 后缀）。
 export arrayOobMessage : String
 arrayOobMessage = "vuna: runtime error: Invalid_argument(\"index out of bounds\")\n"
 
@@ -456,7 +455,7 @@ divFn =
     [ITest Rsi Rsi, IJcc "jne" ".Lrt_div_ok", ICall (nativeRtLabel "trap_divzero"), ILabel ".Lrt_div_ok", ICmp (OpReg Rsi) (OpImm (-1)), IJcc "jne" ".Lrt_div_go", IMov (OpReg R11) (OpImm 1), IBinReg "shl" R11 (OpImm 63), ICmp (OpReg Rdi) (OpReg R11), IJcc "jne" ".Lrt_div_go", IMov (OpReg Rax) (OpReg Rdi), IRet, ILabel ".Lrt_div_go", IMov (OpReg Rax) (OpReg Rdi), ICqo, IDiv Rsi]
 
 -- ---------------------------------------------------------------
--- Nat 运算（饱和/夹取，照抄 OCaml 模板）
+-- Nat 运算（饱和 / 夹取到 max_int）
 -- ---------------------------------------------------------------
 natAddFn : NativeFunc
 natAddFn =
@@ -557,7 +556,7 @@ bytesCmpFn =
     [ILabel ".Lrt_bcmp_loop", ICmp (OpReg Rcx) (OpImm 8), IJcc "jb" ".Lrt_bcmp_tail", IMov (OpReg R9) (OpMem Rdi 0), IMov (OpReg R10) (OpMem Rsi 0), ICmp (OpReg R9) (OpReg R10), IJcc "jne" ".Lrt_bcmp_tail", IBinReg "add" Rdi (OpImm 8), IBinReg "add" Rsi (OpImm 8), IBinReg "sub" Rcx (OpImm 8), IJmp ".Lrt_bcmp_loop", ILabel ".Lrt_bcmp_tail", ITest Rcx Rcx, IJcc "jz" ".Lrt_bcmp_eq", IMovzx R9 (OpMem Rdi 0), IMovzx R10 (OpMem Rsi 0), ICmp (OpReg R9) (OpReg R10), IJcc "jb" ".Lrt_bcmp_less", IJcc "ja" ".Lrt_bcmp_greater", IBinReg "add" Rdi (OpImm 1), IBinReg "add" Rsi (OpImm 1), IBinReg "sub" Rcx (OpImm 1), IJmp ".Lrt_bcmp_tail", ILabel ".Lrt_bcmp_eq", IMov (OpReg Rax) (OpImm 0), IRet, ILabel ".Lrt_bcmp_less", IMov (OpReg Rax) (OpImm (0 - 1)), IRet, ILabel ".Lrt_bcmp_greater", IMov (OpReg Rax) (OpImm 1)]
 
 -- | `str_compare`：rdi/rsi = 两个字符串 -> rax = -1 / 0 / 1。
---   语义与 OCaml `compare` 的字符串分支一致：先按 `min(len)` 逐字节无符号比较，
+--   语义：先按 `min(len)` 逐字节无符号比较，
 --   公共前缀相同则比长度。前缀比较的长度必须取 min，否则会读短串块外的字节。
 strCompareFn : NativeFunc
 strCompareFn =
@@ -607,8 +606,8 @@ strHashFn =
     0
     [IMov (OpReg R8) (OpMem Rdi 0), ILeaMem Rsi Rdi 8, IMov (OpReg R9) (OpImm 0), ILabel ".Lrt_hash4_loop", ICmp (OpReg R8) (OpImm 4), IJcc "jb" ".Lrt_hash_tail", IMov32 Rax (OpMem Rsi 0), IMov (OpReg Rcx) (OpReg Rax), IBinReg "and" Rcx (OpImm 255), IBinReg "imul" Rcx (OpImm 2248091), IMov (OpReg Rdx) (OpReg Rax), IBinReg "shr" Rdx (OpImm 8), IBinReg "and" Rdx (OpImm 255), IBinReg "imul" Rdx (OpImm 17161), IBinReg "add" Rcx (OpReg Rdx), IMov (OpReg Rdx) (OpReg Rax), IBinReg "shr" Rdx (OpImm 16), IBinReg "and" Rdx (OpImm 255), IBinReg "imul" Rdx (OpImm 131), IBinReg "add" Rcx (OpReg Rdx), IBinReg "shr" Rax (OpImm 24), IBinReg "add" Rcx (OpReg Rax), IBinReg "imul" R9 (OpImm 294499921), IBinReg "add" R9 (OpReg Rcx), IBinReg "add" Rsi (OpImm 4), IBinReg "sub" R8 (OpImm 4), IJmp ".Lrt_hash4_loop", ILabel ".Lrt_hash_tail", ITest R8 R8, IJcc "jz" ".Lrt_hash_done", ILabel ".Lrt_hash_loop", IMovzx Rax (OpMem Rsi 0), IBinReg "imul" R9 (OpImm 131), IBinReg "add" R9 (OpReg Rax), IBinReg "add" Rsi (OpImm 1), IBinReg "sub" R8 (OpImm 1), IJcc "jnz" ".Lrt_hash_loop", ILabel ".Lrt_hash_done", IMov (OpReg Rax) (OpReg R9), IRet]
 
--- | `effectId`：FNV-1a 32 位、最后取低 30 位。与 `dtp_effectId` / wasm `$rt_effectId`
---   逐字节一致（派发 id 必须三端相同）。
+-- | `effectId`：FNV-1a 32 位、最后取低 30 位。与 wasm 的 `$rt_effectId`
+--   逐字节一致（派发 id 必须两个后端相同）。
 effectIdFn : NativeFunc
 effectIdFn =
   rtFunc
@@ -709,7 +708,7 @@ mrefWriteFn =
     0
     [IMov (OpMem Rdi 0) (OpReg Rsi), ICall (nativeRtLabel "write_barrier"), IMov (OpReg Rax) (OpImm 0)]
 
--- | `print` / `eprint`：写 fd 后返回写出的字节数（OCaml 侧返回 `String.length`）。
+-- | `print` / `eprint`：写 fd 后返回写出的字节数（即 `write(2)` 的返回值）。
 effPrintFn : String -> Int -> NativeFunc
 effPrintFn name fd =
   rtFunc
@@ -892,7 +891,7 @@ mbufToStringFn =
 -- 句柄仍是 `[data][len][cap]`，但用 `alloc_leaf` 分配（不扫描 payload 指针、不写屏障）；
 -- `data` 指向 `mmap` 的匿名页，`cap` 就是 `munmap` 长度（内核按页向上取整）。增长时
 -- `mmap` 新块 + 复制 + `munmap` 旧块；`finish` / `release` 立即归还。region 的线性消费
--- 保证同一块只会被释放一次。OCaml / WASM 不走这些函数，存储来源不变。
+-- 保证同一块只会被释放一次。wasm 后端不走这些函数，region 的存储来源不变。
 -- | `region_new`：rdi = 初始容量 -> rax = 新句柄；负载从 `mmap` 匿名页开始。
 regionNewFn : NativeFunc
 regionNewFn =
@@ -1410,7 +1409,7 @@ trapThreadJoiningFn =
 -- ---------------------------------------------------------------
 -- 断言 / 未实现占位 / 显式失败
 -- ---------------------------------------------------------------
--- 失败报告协议（与 OCaml 报告器 `dt_report_exn` 的第一行一致）：
+-- 失败报告协议（与 wasm 后端同一文本）：
 --   stderr `vuna: runtime error: <msg>\n`，exit 2。
 --
 -- 失败路径**不分配**（不走 `str_concat`）：前缀是 `.rodata` 裸文本，msg 是带长度头的
@@ -1550,8 +1549,8 @@ execPathFn =
 
 -- | `rdi` = Vuna String path → rax = 真实路径（`readlink` **逐段**解析符号链接 + `..`
 --   归约）。相对路径先按 `getcwd` 折绝对。失败（某段不存在 / 路径过长 / 链接层数超过 40）
---   **原样返回入参**——与 OCaml 侧 `Unix.realpath` 抛异常时 `dtp_realPath` 的回落同一口径，
---   调用方只依赖「同一目录的不同写法归一成同一个字符串」。
+--   **原样返回入参**——调用方只依赖「同一目录的不同写法归一成同一个字符串」，
+--   失败不改变入参。
 --
 --   缓冲：待解析路径 / 已解析前缀 / 拼接暂存各 4 KiB，开在栈帧里（`sub rsp` 之后，
 --   单出口的 epilogue 用 `mov rsp, rbp` 收回）；`readlink` 的目标写 `rt_path_buf2`，
@@ -1596,7 +1595,7 @@ sleepUsFn =
     8
     [IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rdi), IMov (OpReg Rax) (OpReg Rdi), IBinReg "xor" Rdx (OpReg Rdx), IMov (OpReg Rcx) (OpImm 1000000), IDivUnsigned Rcx, IMovFsLoad R9 nativeTcbScratchOff, IBinReg "add" R9 (OpImm scratchTsOff), IMov (OpMem R9 0) (OpReg Rax), IBinReg "imul" Rdx (OpImm 1000), IMov (OpMem R9 8) (OpReg Rdx), ICall (nativeRtLabel "block_begin_if_parallel"), IMov (OpReg Rdi) (OpReg R9), IBinReg "xor" Rsi (OpReg Rsi), IMov (OpReg Rax) (OpImm (sysNr "nanosleep")), ISyscall, IPush Rax, ICall (nativeRtLabel "block_end_if_parallel"), IPop Rax, IMov (OpReg Rax) (OpImm 0)]
 
--- | `ioctl(1, TCGETS)` 成功即 tty（0/1）——口径与 OCaml 的 `Unix.isatty Unix.stdout` 一致。
+-- | `ioctl(1, TCGETS)` 成功即 tty（0/1）。
 isTtyFn : NativeFunc
 isTtyFn =
   rtFunc
@@ -1647,12 +1646,12 @@ hostReadBytesFn =
     16
     [IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rdi), IBinReg "xor" Rax (OpReg Rax), IMovFsStore nativeTcbHostStatusOff Rax, IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 0)), ICmp (OpReg Rcx) (OpImm 0), IJcc "jle" ".Lrt_hrb_eof", ICmp (OpReg Rcx) (OpImm 8388608), IJcc "jle" ".Lrt_hrb_cap_ok", IMov (OpMem Rbp (nativeSlotOff 0)) (OpImm 8388608), ILabel ".Lrt_hrb_cap_ok", IMov (OpReg Rdi) (OpImm 0), IMovFsLoad Rsi nativeTcbScratchOff, IBinReg "add" Rsi (OpImm scratchReadOff), IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff 0)), IMov (OpReg Rax) (OpImm (sysNr "read")), ISyscall, ICmp (OpReg Rax) (OpImm 0), IJcc "jle" ".Lrt_hrb_eof", IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg Rax), IMovFsLoad Rdi nativeTcbScratchOff, IBinReg "add" Rdi (OpImm scratchReadOff), IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff 1)), ICall (nativeRtLabel "str_from_bytes"), IRet, ILabel ".Lrt_hrb_eof", IMov (OpReg Rax) (OpImm 1), IMovFsStore nativeTcbHostStatusOff Rax, ICall (nativeRtLabel "str_empty"), IRet]
 
--- 语义参考 `Target.Ocaml.Term.dtp_try*`：失败不抛，写 `rt_host_status` 后返回默认值。
--- errno → 码表与 `dtp_hostCode` 一致（ENOENT=1、EACCES/EPERM=2、ENOSPC=3、
+-- `try*` 语义：失败不抛，写 `rt_host_status` 后返回默认值。
+-- errno → 码表（ENOENT=1、EACCES/EPERM=2、ENOSPC=3、
 -- ENOTDIR=4、EISDIR=5、EEXIST=6、其它=9）。
 -- | 临时诊断：SIGSEGV 处理（把 RIP/RSP/RBP 原样写到 stderr 后 exit 70）。
 -- | errno 码表 → 宿主状态码的比较链（`hostCodeOfErrno` 是唯一真源）。
---   标签按**状态码**分组（`.Lrt_fs_e<code>`），与 `dtp_hostCode` 的分支一一对应。
+--   标签按**状态码**分组（`.Lrt_fs_e<code>`），与码表的分支一一对应。
 fsFailCmpInstrs : List Instr
 fsFailCmpInstrs =
   concatMap
@@ -1702,8 +1701,7 @@ fsFailFn =
 -- 非 try 宿主符号的严格失败
 -- ---------------------------------------------------------------
 -- `try*` 叶子把失败变成默认值 + 状态码；非 try 符号必须**显式失败**：报告
--- `vuna: runtime error: <op><path>: <reason>` 后 exit 2。首行与 OCaml `dtp_*` 抛出的
--- `Sys_error` 在 C locale 下逐字一致（native 没有报告器的 `at ...` 行）。
+-- `vuna: runtime error: <op><path>: <reason>` 后 exit 2（native 没有位置行）。
 -- | `rdi` = Vuna String → rax = `rt_path_buf` 里的 NUL 结尾副本。
 strToCFn : NativeFunc
 strToCFn =
@@ -2441,7 +2439,7 @@ threadYieldFn =
     "thread_yield"
     [IMov (OpReg Rax) (OpImm (sysNr "sched_yield")), ISyscall, IBinReg "xor" Rax (OpReg Rax), IRet]
 
--- | 逻辑线程标识：线程表槽号（主线程 = 0），与 OCaml 的 domain id 同口径；
+-- | 逻辑线程标识：线程表槽号（主线程 = 0）；
 --   不保证跨次运行一致，槽号在 join 后可复用。
 threadIdFn : NativeFunc
 threadIdFn = rtRawFunc "thread_id" [IMovFsLoad Rax nativeTcbIdOff, IRet]

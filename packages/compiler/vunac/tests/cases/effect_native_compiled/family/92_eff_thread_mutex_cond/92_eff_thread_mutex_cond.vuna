@@ -1,5 +1,5 @@
 import Base
--- 互斥与条件变量的三端对拍：withMutex 计数、tryLock 的持锁/空闲两态、broadcast
+-- 互斥与条件变量（native）：withMutex 计数、tryLock 的持锁/空闲两态、broadcast
 -- 唤醒两个等待者。输出只依赖 join 之后的值。
 import Base.Data.Nat
 import Base.Effect.Core

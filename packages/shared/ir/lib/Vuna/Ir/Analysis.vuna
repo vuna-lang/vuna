@@ -568,8 +568,7 @@ irFloatLitsOfDef d =
     Nothing => []
     Just body => irFloatLitsOf body
 
--- | 单元内定义名不得重复（迁移前在 OCaml 名字层校验；IR 层先按源码名去重，
--- 后端再按渲染名去重）。
+-- | 单元内定义名不得重复（先按源码名去重，后端再按渲染名去重）。
 export checkUniqueDefNames : List IrDef -> Check Int
 checkUniqueDefNames defs = checkUniqueDefNamesGo (map irDefName defs) (HashMap.fromList [])
 

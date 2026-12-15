@@ -29,7 +29,7 @@ import Vunac.Elab.Driver
 -- | 测试入口一次精化的结果：`main` 的类别 / 纯值，以及供 codegen 直接复用的整包结果。
 --
 -- `pteParts` / `pteIfaces` 与 `pteChecked` 同源（同一次加载与装配），所以
--- `vuna test` 判完类别后直接从这里生成 split 文件，不必再加载、再精化一遍。
+-- `vuna test` 判完类别后直接从这里编出产物，不必再加载、再精化一遍。
 export record PreparedTestEntry(..) where
   pteKind : String
   pteOutput : String
@@ -182,7 +182,7 @@ dtEvalTestEntryFull ctx entry =
 
 -- | 测试入口的一次精化：依赖包与干净同包模块从接口合并，只精化入口本身；同时给出
 -- `main` 的类别与纯 main 的值文本（非纯 main 不执行，值文本为空），以及本次装配好的
--- 整包结果。`vuna test` 判完类别后用它直接生成 split 文件——同一入口只加载、只精化
+-- 整包结果。`vuna test` 判完类别后用它直接编出产物——同一入口只加载、只精化
 -- 一次，而不是「判类别一次 + 编译再一次」。
 --
 -- 依赖接口是 all-or-nothing（`depIfacesOfWith` 缺一个就返回 `Nothing`）：没有依赖摘要
@@ -201,7 +201,7 @@ dtEvalTestEntry ctx entry (Just depIfaces) cleanIfacesM =
             let
               pkgName = contextPackageName ctx
               -- 接口载荷不存 `DtDef` 的 span；codegen 复用这份结果前按 `euDefLocs` 贴回，
-              -- `#line` 才与全量路径一致（与 `dtSplitProjectIncremental` 同一口径）。
+              -- 运行时位置表才与全量路径一致（与 `dtSplitProjectIncremental` 同一口径）。
               deps = materializedDeps pkgName (resolvedParts resolved) (restoreDefLocsSpans depIfaces)
               clean = materializedOwn pkgName (resolvedParts resolved) (restoreDefLocsSpans cleanIfaces)
             in case dtIncrementalCheckedCore (DtIncrInput ctx resolved deps clean (builtinIfacesForCodegen ctx) Nothing) True Nothing of

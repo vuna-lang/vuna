@@ -1,5 +1,5 @@
 import Base
--- 原子单元的三端对拍：exchange / CAS 成败 / store / load / fetchAdd 的 64-bit 回绕。
+-- 原子单元（native）：exchange / CAS 成败 / store / load / fetchAdd 的 64-bit 回绕。
 import Base.Effect.Core
 import Base.Effect.Console
 import Base.Thread as Thread

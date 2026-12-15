@@ -741,7 +741,7 @@ export record FixityFacts(..) where
   ffBackticks : List (Int, Bool)
   ffSections : List (Int, SectionShape)
 
--- 空 HashMap 的**字面量**在 OCaml 侧会退化成弱类型变量（codegen 不写类型标注），所以用一条
+-- 空 HashMap 的**字面量**会退化成弱类型变量（没有可泛化的类型实参），所以用一条
 -- `-1` 哨兵钉住类型再删掉它：`-1` 是 `noNodeRef` 的 id（永远不查），表确实是空的。
 emptyParenTable : HashMap Int Int
 emptyParenTable = HashMap.remove emptyKey (HashMap.fromList [(emptyKey, 0)])
@@ -961,8 +961,8 @@ indexGoList fuel (n :: rest) acc = indexGoList fuel rest (indexGo (fuel - 1) n a
 export emptyCstIndex : CstIndex
 emptyCstIndex = CstIndex emptyNodeTable emptyNodeTable
 
--- 空 HashMap 的字面量在 OCaml 侧会退化成弱类型变量（同 `emptyParenTable`）：用一条 `-1`
--- 哨兵钉住类型再删掉它。
+-- 空 HashMap 的字面量会退化成弱类型变量（同 `emptyParenTable`）：用一条 `-1` 哨兵钉住
+-- 类型再删掉它。
 emptyNodeTable : HashMap Int CstNode
 emptyNodeTable =
   HashMap.remove

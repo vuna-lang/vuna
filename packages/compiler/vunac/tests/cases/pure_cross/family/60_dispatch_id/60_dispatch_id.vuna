@@ -1,6 +1,6 @@
 import Base
 -- 派发 id：编译期折叠（字面量）与运行时 `effectId`（拼接出来的串）必须一致；
--- 三端 runtime 与编译器 fold 用同一公式（FNV-1a 32 位取低 30 位）。
+-- 两个后端的 runtime 与编译器 fold 用同一公式（FNV-1a 32 位取低 30 位）。
 import Base.Effect.Core as Eff
 
 runtimeKey : String

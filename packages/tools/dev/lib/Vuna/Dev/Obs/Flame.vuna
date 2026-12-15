@@ -114,6 +114,6 @@ foldedLine r = "${r.foldedStack}\t${strFromInt r.foldedCount}"
 --
 -- `_scratch/r6/vuna-4.jsonl`（obsapp、level 3、cpu 29 条）：
 --   cpuSamplesOf = 29 条；foldedRowsOf 按栈名升序，首行
---   `dtp_obs_cpu_tick@Vuna_runtime.ml:1528;...;Main.v_main.(fun)@app/Main.vuna:13<TAB>29`。
+--   `…;Main.v_main.(fun)@app/Main.vuna:13<TAB>29`（省略的中间帧是运行时 / 库帧）。
 -- `_scratch/r1/vuna-4.jsonl`（只有 mem 采样）：cpuSamplesOf = OkC []（不是 error）。
 -- ---------------------------------------------------------------

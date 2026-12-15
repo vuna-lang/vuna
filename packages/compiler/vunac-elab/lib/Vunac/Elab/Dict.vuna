@@ -877,7 +877,7 @@ tryResolveDictGoal globals ec (Constraint cid kind m dom cspan cdepth) forced =
 -- 字典解 / 已解元变量的 term 化：**同一份** quote 策略与遍历。
 -- 参数化实例的字典项形如 `TApp (TApp (TGlobal inst) <typeArg>) <dictArg>`，Value spine
 -- 不含 rig；这里按签名（构造子 telescope / 实例 / 全局）把 multiplicity 还回去——
--- 直接用裸 `quote` 会把 erased 类型实参渲染成运行期实参（OCaml 里出现 `v_Int`）。
+-- 直接用裸 `quote` 会把 erased 类型实参渲染成运行期实参（产物里多出一个值）。
 -- 解按**出现点深度** quote：越界/负索引说明它引用了出现点之外的 binder，保留元变量。
 export substDictTerm : Ec -> Term -> Term
 substDictTerm ec t = substMetas (dictSolvedAt ec) 0 t
@@ -1150,8 +1150,7 @@ projectionFor cls short = classMethodProjection cls.dtClassMethods short
 -- 直接用它。
 --
 -- **没有泛型结构比较兜底**——程序里没有 `Eq` 类、或具体类型搜不到实例时
--- 在 check 期报错（`TC_EqRequiresEvidence` / `TC_NoInstanceFound`），不退回
--- `bi_eq_generic`（OCaml 多态相等）或 interp 的另一套 `valueEqDeep`。
+-- 在 check 期报错（`TC_EqRequiresEvidence` / `TC_NoInstanceFound`），不做退化的结构比较兜底。
 export specializeEqTy : List (String, Term) -> Ctx -> String -> Term -> Term -> Span -> Value -> Ec -> Check (Maybe (Term, Value, Ec))
 specializeEqTy globals ctx name aTerm bTerm sp aTy ec =
   case builtinEqTyName (forceVal ec aTy) of

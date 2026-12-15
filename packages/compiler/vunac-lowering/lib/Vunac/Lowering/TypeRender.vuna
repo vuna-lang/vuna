@@ -264,7 +264,7 @@ maxIntListIn (x :: rest) = if x >= maxIntListIn rest then x else maxIntListIn re
 --   * `annotTyOf`：不可命名的部分返回 `Nothing`（选择性注解）；
 --   * `annotTyOfTotal`：不可命名的部分落 `IrTyOpaque`，因此总能给出结构
 --     （`a -> b` 是 `Opaque -> Opaque` 而不是整体未知）。它只服务 binder 类型槽；
---     OCaml lambda 注解另由 `irTyAnnotatable` 过滤，不透明类型不会写进 OCaml，
+--     写注解时另由 `irTyAnnotatable` 过滤，不透明类型不会写成具体类型，
 --     从而不固定多态性。
 export annotTyOf : LwEnv -> List IrBinder -> Term -> Maybe IrTy
 annotTyOf env binders t = annotTyOfFuel 256 Nothing env binders t
@@ -511,8 +511,7 @@ countRuntimeArgs ((_, rig) :: rest) =
 --
 -- 剥掉 `TPi` 前缀层、只数非擦除 binder，并要求最终的头是 Eff 族
 -- （`TGlobal` / `TRecord` 或其应用）。不是 Eff 返回则 `Nothing`。
--- 判据读的是 Core 的项形状，所以只能在 Lowering 里；Driver 层（`SplitGen`）只消费
--- 这个结果做归属表（`checks/lib/ir-boundary.sh` 规则 4）。
+-- 判据读的是 Core 的项形状，所以只能在 Lowering 里。
 effArityHeadTy : Term -> Bool
 effArityHeadTy (TGlobal g) = g == irEffTypeName
 effArityHeadTy (TApp f _ _ _sp) = effArityHeadTy f
@@ -623,7 +622,7 @@ ctorKeptFieldTys env ctor =
 -- 类型声明（IR）
 -- ---------------------------------------------------------------
 --
--- 三族运行时表示（去装箱别名 / OCaml record / 变体）在这里判定，产出 `IrTyDecl`。
+-- 三族运行时表示（去装箱别名 / record / 变体）在这里判定，产出 `IrTyDecl`。
 -- record 字段表与类型参数槽在 `LwEnv` 里只算一次，声明与实参共用同一份结果。
 export tyDeclsOf : HashMap String DtData -> HashMap String (List Int) -> List (String, DtCtor, Int) -> List DtData -> List DtData -> Check (List IrTyDecl)
 tyDeclsOf dataTbl tyParams unboxed allDatas subset =

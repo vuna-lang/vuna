@@ -432,7 +432,7 @@ frameIndexOf frame (f :: rest) = if f == frame then 0 else 1 + frameIndexOf fram
 --   `--to speedscope` → `$schema` = speedscope 官方 schema URL；shared.frames 去重；
 --   profiles[0].events 29 条 O（`at` + `frame` 下标）。
 --   `--to folded` → 首行
---   `dtp_obs_cpu_tick@Vuna_runtime.ml:1528;...;Main.v_main.(fun)@app/Main.vuna:13<TAB>29`。
+--   `…;Main.v_main.(fun)@app/Main.vuna:13<TAB>29`（省略的中间帧是运行时 / 库帧）。
 -- `_scratch/r1/vuna-4.jsonl`（g5 夹具，level 3、只有 mem 采样）：
 --   `--to cpuprofile|speedscope|folded` → error "no cpu samples" + 退出码 1；
 --   `--to jsonl` → 186 行（与输入事件序列逐行等价），`obs validate` 通过。

@@ -52,7 +52,7 @@ export data IrRtContractSym(..) : Type where
   RtArrayMake : IrRtContractSym
   RtPrimVecToArray : IrRtContractSym
   RtPrimVecFromArray : IrRtContractSym
-  -- | `Vec.get`：类型已由 `Fin` 保证不越界，OCaml 上直接是 `Array.get`；
+  -- | `Vec.get`：类型已由 `Fin` 保证不越界，运行时就是定长数组下标；
   -- 不参与位置标注（`irRtMayRaise` 为 False）。
   RtPrimVecGet : IrRtContractSym
   RtEffectPerformId : IrRtContractSym
@@ -218,7 +218,7 @@ export data IrRtContractSym(..) : Type where
   -- 后端在 Lowering 之后合成的入口展示 / Nat 后继符号。
   RtIrNatSucc : IrRtContractSym
   -- 表达式级位置标注：`IrRtApp RtIrAt [文件, 行, 列, 表达式]`，求值等于第四个实参。
-  -- OCaml 后端把它渲染成 `#line` 边界；native/wasm 在入口剥掉（语义透明）。
+  -- 它对执行语义透明：后端在入口把它剥掉。
   RtIrAt : IrRtContractSym
   RtIrShowInt : IrRtContractSym
   RtIrShowNat : IrRtContractSym
@@ -436,7 +436,8 @@ irRtContractSymText RtIrShowBool = "@ir@showBool"
 export irRtContractAllSyms : List IrRtContractSym
 irRtContractAllSyms = allValues
 
--- | 契约符号的目标支持类。三个后端里 ocaml 永远是全集；这里只区分 native / wasm 的缺口。
+-- | 契约符号的目标支持类：`RtSupportAll` = native 与 wasm 都实现，`RtSupportNative` = 只有
+-- native，`RtSupportNone` = 两个后端都不实现。
 export data RtTargetSupport(..) : Type where
   RtSupportAll : RtTargetSupport
   RtSupportNative : RtTargetSupport

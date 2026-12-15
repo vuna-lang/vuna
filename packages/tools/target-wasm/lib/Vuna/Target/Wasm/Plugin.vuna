@@ -39,7 +39,7 @@ wasmErrDiag (WasmInternal msg) =
     icInternalDiag Nothing ("wasm backend: " ++ msg)
 
 -- | 入口行里在当前目标上不可用的内建效应：产物能生成，但这些效应一旦执行就 trap，
--- 所以在构建期给出告警。能力表与告警构造在 `Compiler.Base.Capabilities`（三端共用一份）。
+-- 所以在构建期给出告警。能力表与告警构造在 `Compiler.Base.Capabilities`（两个后端共用一份）。
 entryCapabilityWarnings : String -> IrProgram -> List Diagnostic
 entryCapabilityWarnings target program =
   case program.irProgUnit.irUnitEntry of

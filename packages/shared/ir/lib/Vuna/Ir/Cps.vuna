@@ -1868,7 +1868,7 @@ mApplysDef (IrDef n ar deps sigTy body r g sp) =
 -- 机器步骤 → 库构造函数（方案 B）
 -- ---------------------------------------------------------------
 -- `@ir@m@*` 是 lowering 的协议符号；方案 B 把它们改写成对
--- `Base.Effect.Machine` 的构造子 / 函数调用，这样三端共用同一份 vuna 机器。
+-- `Base.Effect.Machine` 的构造子 / 函数调用，这样各后端共用同一份 vuna 机器。
 machineCtl : String
 machineCtl = "Base.Effect.Core.Control"
 
