@@ -206,6 +206,30 @@ renderDeclBody mods env at (DInstance ctxE head methods sp) =
     header
   else
     appendDoc header $ nest 2 $ appendDoc hard $ vsep methodDocs
+renderDeclBody mods env at (DEffect name params ops sp) =
+  let
+    family = effectFamilyName name
+    prefix = lookupText name mods.fdmPrefix ++ lookupText family mods.fdmPrefix
+    paramsText = if isNilList params then "" else "(${joinSpace params})"
+    header = "${prefix}effect ${name}${paramsText}"
+    opDocs = map (renderEffOp env at) ops
+  in if isNilList opDocs then
+    text header
+  else
+    appendDoc (text header) $ nest 2 $ appendDoc hard $ vsep opDocs
+
+-- | 内部：操作种类词（`fun` / `ctl`）。
+effOpKindWord : EffectOpKind -> String
+effOpKindWord EffOpFun = "fun"
+effOpKindWord EffOpCtl = "ctl"
+
+-- | 内部：一条 effect 操作 `fun <op> : Ty`（缩进 2）并贴上其注释。
+renderEffOp : List FixityDecl -> FmtCtx -> EffOp -> Doc
+renderEffOp env at op =
+  attachAt
+    at
+    op.effOpRef
+    (text "${effOpKindWord op.effOpKind} ${declNameText (effOpName op)} : ${renderTypeExpr env at (effOpType op)}")
 
 -- | metric 形态的文本（`sum` 字段用空格分隔）。
 metricKindText : MetricKind -> String

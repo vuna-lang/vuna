@@ -91,6 +91,9 @@ declTopNames (DRecord name params fields derivings viaField lin _ ref) = [name]
 declTopNames (DData name params kind ctors derivings viaField dataKind style lin _ ref) =
   name :: ctorNames ctors
 declTopNames (DInstance ctx head methods ref) = []
+declTopNames (DEffect ename _params ops _ref) =
+  effectFamilyName ename
+    :: append (map (\op => effectCtorName (effOpName op)) ops) (map effOpName ops)
 
 classMethodNames : List ClassMethod -> List String
 classMethodNames [] = []

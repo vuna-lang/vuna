@@ -144,6 +144,7 @@
 | 派生 | `deriving (Show, Eq)` / `deriving (Enumerate)` / `deriving via field (Show)` | `Elab.Derive` 展开；`via field` 走字典委托 | `Elab.Derive` |
 | metric 子句 | `metric struct` / `metric field f` / `metric sum f1 f2` | 尺寸度量：贴在 `data` / `newtype` / `record` / `axiom` 的 body（与 `deriving`）之后；六种形态是闭合枚举，`opaque` 推出 ⊤ | `Elab.Metric`、代价分析 |
 | `class` / `instance` | `class Eq a where (==) : ...` | 无默认方法、无关联类型、无命名实例 | [records.md](records.md) |
+| `effect` | `effect console` + `fun print : String -> Nat` | op 族与 sender 由 `Loader.Effects` 展开；`ctl` 与类型参数报 `TC_EffectDeclUnsupported` | [effects.md](effects.md) |
 | `axiom` | `axiom t : Type` | 无体 / 类型层；运行时使用报 `CG_AxiomAtRuntime` | `Elab.Data`、[language.md](language.md) |
 | 抽象修饰 | `opaque` / `transparent` / `abstract` | 对下游隐藏 / 显式默认 / 本模块 seal | [language.md](language.md) |
 | 签名 | `f : C a => A -> B` | 可带约束前缀；η 收缩：子句参数少于签名时 body 须已是函数值 | `Elab.Class`、[language.md](language.md) |
@@ -204,6 +205,7 @@ metric opaque
 | `Member` / `HasEff` 约束 | `{w : Member (EffLabel ConsoleOp) r}` / `HasEff ConsoleOp r =>` | 后者是签名糖，展开为 `Member (EffLabel ConsoleOp) r`；能力标记用显式 `Member MutOp r` | [effects.md](effects.md) |
 | `perform` | `perform (Print s)` | 结果类型 = op 的索引 | `Elab.Term.Impl` |
 | `handle` | `handle comp { return x -> pure x`，随后每个 `Print msg k -> ...` 一行，`}` 收尾 | 省略 `return` 时是 `\x => x` | `Elab.Term.Impl` |
+| `effect` 声明 | `effect console`，随后每行 `fun print : String -> Nat` | 生成 op 族 `ConsoleOp` 与 sender `print`（`ctl` / 类型参数暂不支持） | `Loader.Effects`、[effects.md](effects.md) |
 
 不支持：`Op@name` / `f@name` 实例名（表达式位置没有 `@` 实例名语法；`@` 只剩 pattern as-pattern）、`consolePrintAt` 形式的具名调用、
 `Defaulted` / `:=` 默认参数、`a ->{r} b` 箭头效应。

@@ -180,6 +180,37 @@ handle comp {
   `FooOp Nat` 时 `Member` 无法把 `?s` 解成 `Nat`；写 `oneN : Nat` 后
   `perform Put oneN` 正常。
 
+## `effect` 声明
+
+`effect <name>` 在缩进块里逐行声明操作，操作种类词是 `fun`：
+
+```vuna
+effect console
+  fun print : String -> Nat
+  fun eprint : String -> Int
+  fun now : Int
+```
+
+展开（`Loader.Effects`，在名字解析之前完成）生成一族 `data` 与每个操作的 sender：
+
+| 生成物 | 形态 |
+| --- | --- |
+| op 族 | `ConsoleOp : Type -> Type`（名字 = 效果名首字母大写 + `Op`） |
+| 构造子 | 操作名首字母大写：`Print : String -> ConsoleOp Nat`、`Eprint : String -> ConsoleOp Int`、`Now : ConsoleOp Int` |
+| sender | 操作名本身：`print : {r : Row} -> {w : Member (EffLabel ConsoleOp) r} -> String -> Eff r Nat`，体是 `sendCore (EffLabel ConsoleOp) "<ConsoleOp 的规范名>" (Print x0)` |
+
+- 操作类型按前导箭头拆参数与结果：`A -> B -> R` 生成 `A -> B -> <族> R`；没有箭头的
+  `Int` 生成零参构造子与 `Eff r Int` 的 sender。
+- 构造子是普通的 op 族构造子，`handle comp { Print s k -> ... }` 原样可用；sender 与
+  `handle` 用同一个 key（op 族的规范名，`handle` 的降级口径），所以同一模块内成对出现。
+- sender 体调用 `Base.Effect.Core.sendCore`：声明 `effect` 的模块需要有它可见
+  （`import Base.Effect.Core`）。
+- `export effect <name>` 导出展开后的族、构造子与 sender；普通声明位的 `effect` 与
+  `data` 一样按模块默认私有处理。
+- 当前不支持：`ctl` 操作（控制操作）与带类型参数的 `effect ask(a)`。两者都在展开时报
+  `TC_EffectDeclUnsupported`，错误位置是整条 `effect` 声明。操作块的行首列必须与首条操作
+  对齐，否则报 `PS_UnexpectedIndentInEffect`。
+
 ## 表示：不透明擦除值
 
 当前表示是**结果索引的效应行**：`Eff r a` 只是擦除后的 thunk；op 族以结果类型为最后索引

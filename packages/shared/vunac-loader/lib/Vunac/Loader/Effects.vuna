@@ -1,0 +1,122 @@
+-- | `effect` 声明的展开：生成 op 族 `data` 与每个操作的 sender。
+--
+-- 展开发生在模块构造处（`Loader.Load.withSelectors`）：名字解析 / 精化看到的只有
+-- 普通 `DData` / `DSig` / `DFun`；`DEffect` 不进入模块表。
+--
+-- 结果索引族 `capitalize(effect) ++ "Op" : Type -> Type` 的构造子与 sender 按操作表逐一生成：
+-- `fun print : String -> Nat` → `Print : String -> ConsoleOp Nat` 与
+-- `print : {r : Row} -> {w : Member (EffLabel ConsoleOp) r} -> String -> Eff r Nat`。
+module Vunac.Loader.Effects where
+
+import Base
+import Vunac.Base.Check
+import Vunac.Base.ErrorCatalog.Elab
+import Vunac.Frontend.Ast
+
+-- | 把声明表里的 `effect` 展开成普通声明；不支持的形式按 `TC_EffectDeclUnsupported` 报错。
+-- `prefix` 是模块前缀：sender 的 key 与 `handle` 一致，用 op 族的规范名。
+export expandEffects : String -> List Decl -> Check (List Decl)
+expandEffects prefix [] = OkC []
+expandEffects prefix (d :: rest) =
+  case d of
+    DEffect name params ops ref =>
+      case unsupportedEffectReason params ops of
+        Just why => tcErr1 (nodeRefSpan ref) (EffectDeclUnsupported why) why
+        Nothing =>
+          Vunac.Base.Check.bind
+            (expandEffects prefix rest)
+            (\rest2 => OkC (append (expandEffectDecl prefix name ops ref) rest2))
+    _ => Vunac.Base.Check.bind (expandEffects prefix rest) (\rest2 => OkC (d :: rest2))
+
+-- | 规范名：`mangle` 的同口径（Effects 不依赖 Loader.Modules）。
+canonicalName : String -> String -> String
+canonicalName prefix name = if prefix == "" then name else "${prefix}.${name}"
+
+-- | v1 不支持的 effect 形态：类型参数与控制操作（`ctl`）。
+unsupportedEffectReason : List String -> List EffOp -> Maybe String
+unsupportedEffectReason (_ :: _) _ = Just "type parameters"
+unsupportedEffectReason [] ops = controlOpReason ops
+
+-- | 操作表里第一个 `ctl` 操作的说明（没有则不报）。
+controlOpReason : List EffOp -> Maybe String
+controlOpReason [] = Nothing
+controlOpReason (op :: rest) =
+  case op.effOpKind of
+    EffOpCtl => Just "control operations (ctl)"
+    EffOpFun => controlOpReason rest
+
+-- | 一个 effect 的完整展开：族声明 + 每个操作的签名与子句（源码顺序）。
+expandEffectDecl : String -> String -> List EffOp -> NodeRef -> List Decl
+expandEffectDecl prefix name ops ref =
+  familyDecl name ops ref :: concatMap (senderDecls prefix name) ops
+
+-- | op 族声明：`data <Family> : Type -> Type where <Ctor> : ...`。
+familyDecl : String -> List EffOp -> NodeRef -> Decl
+familyDecl name ops ref =
+  let
+    family = effectFamilyName name
+    r = detachedNodeRef (nodeRefSpan ref)
+    kind = mkArrow (EVar "Type" r) (EVar "Type" r) r
+  in DData family [] kind (map (familyCtor family) ops) [] False DataPlain DataFull False Nothing r
+
+-- | 一条操作对应一个构造子：参数与结果类型沿用操作类型里的箭头链。
+familyCtor : String -> EffOp -> Ctor
+familyCtor family op =
+  let
+    r = detachedNodeRef $ nodeRefSpan $ effOpRef op
+    parts = splitArrows (effOpType op)
+    args = firstOf parts
+    res = secondOf parts
+    ty = foldArrows args (EApp (EVar family r) [res] r) r
+  in Ctor (effectCtorName (effOpName op)) ty (natToInt (length args)) r
+
+-- | 一个操作的 sender：`<op> : {r} -> {w : Member (EffLabel <Family>) r} -> args -> Eff r R`。
+senderDecls : String -> String -> EffOp -> List Decl
+senderDecls prefix effectName op =
+  let
+    r = detachedNodeRef $ nodeRefSpan $ effOpRef op
+    family = effectFamilyName effectName
+    name = effOpName op
+    parts = splitArrows (effOpType op)
+    args = firstOf parts
+    res = secondOf parts
+    rv = EVar "r" r
+    member = EApp (EVar "Member" r) [EApp (EVar "EffLabel" r) [EVar family r] r, rv] r
+    result = foldArrows args (EApp (EVar "Eff" r) [rv, res] r) r
+    sigTy = EPi "r" True Nothing (EVar "Row" r) (EPi "w" True Nothing member result r) r
+    argNames = argNameList args 0
+    pats = map (\n => PVar n r) argNames
+    ctor = ctorApp (effectCtorName name) argNames r
+    body =
+      EApp
+        (EVar "sendCore" r)
+        [EApp (EVar "EffLabel" r) [EVar family r] r, EStr (canonicalName prefix family) r, ctor]
+        r
+  in [DSig name [] sigTy r, DFun name pats body r]
+
+-- | 参数名表 `x0` / `x1` / …（sender 子句的模式与构造子实参同名）。
+argNameList : List Expr -> Int -> List String
+argNameList [] _ = []
+argNameList (_ :: rest) i = ("x" ++ strFromInt i) :: argNameList rest (i + 1)
+
+-- | 构造子应用：零参时是裸构造子名。
+ctorApp : String -> List String -> NodeRef -> Expr
+ctorApp name [] r = EVar name r
+ctorApp name names r = EApp (EVar name r) (map (\n => EVar n r) names) r
+
+-- | 拆开类型里的前导箭头：返回参数表与最终结果类型。
+splitArrows : Expr -> (List Expr, Expr)
+splitArrows (EApp (EVar "->" _) [arg, rest] _) =
+  let
+    parts = splitArrows rest
+  in (arg :: firstOf parts, secondOf parts)
+splitArrows ty = ([], ty)
+
+-- | 用右结合箭头重建类型链；空参数表时结果类型原样返回。
+foldArrows : List Expr -> Expr -> NodeRef -> Expr
+foldArrows [] res _ = res
+foldArrows (arg :: rest) res r = mkArrow arg (foldArrows rest res r) r
+
+-- | 箭头类型的最小构造（与 parser 的 `EApp (EVar "->")` 编码一致）。
+mkArrow : Expr -> Expr -> NodeRef -> Expr
+mkArrow a b r = EApp (EVar "->" r) [a, b] r
