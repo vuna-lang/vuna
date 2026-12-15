@@ -296,19 +296,21 @@ summariesFor results moduleName =
 -- | 内部：一个定义的全部被调名（逐子句取形参尺寸环境）。
 expandItem : Int -> List LoadedModule -> HashMap String Summary -> LoadedModule -> Item -> List (List Pat, Expr) -> (List (String, String), List Blocker, List Item)
 expandItem maxDepth modules summaries lm item clauses =
-  foldClauses maxDepth modules summaries lm item clauses ([], [], [])
+  let
+    results = sizeEnvSummaries lm.lmName lm.lmImports summaries lm.lmResults
+  in foldClauses maxDepth modules summaries results lm item clauses ([], [], [])
 
 -- | 内部：逐子句展开并拼接。
-foldClauses : Int -> List LoadedModule -> HashMap String Summary -> LoadedModule -> Item -> List (List Pat, Expr) -> (List (String, String), List Blocker, List Item) -> (List (String, String), List Blocker, List Item)
-foldClauses _ _ _ _ _ [] acc = acc
-foldClauses maxDepth modules summaries lm item (clause :: rest) acc =
+foldClauses : Int -> List LoadedModule -> HashMap String Summary -> List (String, SizeSummary) -> LoadedModule -> Item -> List (List Pat, Expr) -> (List (String, String), List Blocker, List Item) -> (List (String, String), List Blocker, List Item)
+foldClauses _ _ _ _ _ _ [] acc = acc
+foldClauses maxDepth modules summaries results lm item (clause :: rest) acc =
   let
     pats = firstOf clause
-    sizes = paramEnvOfMetrics (map (\_ => Elem) pats) pats
+    sizes = withSizeSummaries results (paramEnvOfMetrics (map (\_ => Elem) pats) pats)
     locals = clauseLocals clause
     calls = dedupeCallees $ collectCallees $ secondOf clause
     step = foldCalls maxDepth modules summaries lm item sizes locals calls
-  in foldClauses maxDepth modules summaries lm item rest (mergeStep acc step)
+  in foldClauses maxDepth modules summaries results lm item rest (mergeStep acc step)
 
 -- | 内部：逐被调名判定并累积。
 foldCalls : Int -> List LoadedModule -> HashMap String Summary -> LoadedModule -> Item -> SizeEnv -> List String -> List Callee -> (List (String, String), List Blocker, List Item)
