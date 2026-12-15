@@ -1,0 +1,67 @@
+-- | 包状态根的纯规则：`VUNA_PKG_STATE` 覆盖优先；包目录可写用包内 `.vuna`；
+-- | 只读包目录回退到用户缓存根（XDG 优先，其次 `$HOME/.cache`）；没有缓存基时仍回包内，
+-- | 让后续 fs 错误点名真实路径。
+-- | @area compiler-frontend
+-- | @area compiler-core
+module PkgStateDir where
+
+import Base
+import Vunac.Frontend.Packages.StateDir
+import Test.Case
+import Test.Env
+import Test.Expect
+
+-- | @name pkg-state-dir/override-wins
+export case_pkg_state_dir_override_wins : Test.Case.TestFn
+case_pkg_state_dir_override_wins =
+  check
+    (expectTrue "override-wins" (pkgStateDirOfEnv "/pkg" "/state" False "/cache/root" == "/state") "")
+
+-- | @name pkg-state-dir/package-local-writable
+export case_pkg_state_dir_package_local_writable : Test.Case.TestFn
+case_pkg_state_dir_package_local_writable =
+  check
+    (expectTrue "package-local-writable" (pkgStateDirOfEnv "/pkg" "" True "/cache/root" == "/pkg/${pkgStateDirName}") "")
+
+-- | @name pkg-state-dir/cache-when-readonly
+export case_pkg_state_dir_cache_when_readonly : Test.Case.TestFn
+case_pkg_state_dir_cache_when_readonly =
+  check
+    (expectTrue "cache-when-readonly" (pkgStateDirOfEnv "/pkg" "" False "/cache/root" == "/cache/root") "")
+
+-- | @name pkg-state-dir/package-local-without-cache-base
+export case_pkg_state_dir_package_local_without_cache_base : Test.Case.TestFn
+case_pkg_state_dir_package_local_without_cache_base =
+  check
+    (expectTrue "package-local-without-cache-base" (pkgStateDirOfEnv "/pkg" "" False "" == "/pkg/${pkgStateDirName}") "")
+
+-- | @name pkg-state-dir/cache-base-xdg-before-home
+export case_pkg_state_dir_cache_base_xdg_before_home : Test.Case.TestFn
+case_pkg_state_dir_cache_base_xdg_before_home =
+  check
+    (expectTrue "cache-base-xdg-before-home" (pkgStateCacheBaseOfEnv "/xdg" "/home/user" == "/xdg") "")
+
+-- | @name pkg-state-dir/cache-base-home
+export case_pkg_state_dir_cache_base_home : Test.Case.TestFn
+case_pkg_state_dir_cache_base_home =
+  check
+    (expectTrue "cache-base-home" (pkgStateCacheBaseOfEnv "" "/home/user" == "/home/user/.cache") "")
+
+-- | @name pkg-state-dir/cache-base-none
+export case_pkg_state_dir_cache_base_none : Test.Case.TestFn
+case_pkg_state_dir_cache_base_none =
+  check (expectTrue "cache-base-none" (pkgStateCacheBaseOfEnv "" "" == "") "")
+
+-- | @name pkg-state-dir/cache-root-shape
+export case_pkg_state_dir_cache_root_shape : Test.Case.TestFn
+case_pkg_state_dir_cache_root_shape =
+  let
+    root = pkgStateCacheRootOf "/home/user/.cache" "/nix/store/abc-base"
+    other = pkgStateCacheRootOf "/home/user/.cache" "/nix/store/def-base"
+  in check
+    (expectTrue "cache-root-shape" (startsWith "/home/user/.cache/vuna/pkg-state/" root && root /= other) root)
+
+-- | @name pkg-state-dir/cache-root-none
+export case_pkg_state_dir_cache_root_none : Test.Case.TestFn
+case_pkg_state_dir_cache_root_none =
+  check (expectTrue "cache-root-none" (pkgStateCacheRootOf "" "/nix/store/abc-base" == "") "")
