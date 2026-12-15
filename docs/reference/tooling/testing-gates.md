@@ -79,7 +79,7 @@ required check 是 **`verify / gate`**。main push 用 `main` profile，PR 用 `
 - `vuna-artifacts`：产物尺寸 / 行数 / 二进制大小基线（跨机器可比，20% FAIL；构建耗时只报告），
   只进 release；
 - `vuna-perf-programs`：生成程序运行时的 `vs_c` RSS ratio 与产物字节（50% FAIL）、CPU ratio
-  的灾难级回退（2×；墙钟只报告），只进 release。
+  的灾难级回退（2×；<2ms 小项与墙钟只报告），只进 release。
 
 ## 本地命令
 

@@ -43,8 +43,8 @@ IR 视图见 [debugging.md](debugging.md)；门禁分组见 [testing-gates.md](t
   `vs_c` 比值（`wall` / `cpu` / `rss`）。
 - 常用 flag：`--target native|wasm|all|both`、`--runs N`、`--warmup N`、`--only <name>`
   （可重复）、`--cost t<N>`、`--check`（对基线）、`--ratio-only`（墙钟与绝对毫秒只报告；
-  `vs_c` 的 RSS ratio 与产物字节用普通阈值，CPU ratio 只判灾难级 2×）、`--json FILE`、
-  `--c-ref off`、`--wasm-opt`。
+  `vs_c` 的 RSS ratio 与产物字节用普通阈值，CPU ratio 只判灾难级 2×；当前与 C 的 CPU
+  都 <2ms、或 wasm 的 net <2× 地板时只报告）、`--json FILE`、`--c-ref off`、`--wasm-opt`。
 - JSON 口径字段：`meta.loadavg` / `meta.nproc` / `meta.node` / `meta.wasm_host_runner` /
   `meta.node_startup_ms` / `meta.node_rss_kb` / `meta.stack_policy`；每个用例的
   `default_stack_ok`（8 MiB soft limit 下能否正常退出，探针不参与计时）、`run_ok` +
@@ -159,7 +159,7 @@ bash bench/compiler.sh --check          # 动 Core / elab / 派发时
 | check | 判什么 | 硬门 |
 | --- | --- | --- |
 | `vuna-artifacts` | 中间文本 / 二进制大小 / 文件数 / 行数（跨机器可比） | 20% FAIL；构建耗时只报告 |
-| `vuna-perf-programs` | `vs_c` 的 RSS ratio 与产物字节；CPU ratio 只判灾难级 | RSS / 产物 50% FAIL；CPU 2× FAIL；墙钟只报告 |
+| `vuna-perf-programs` | `vs_c` 的 RSS ratio 与产物字节；CPU ratio 只判灾难级 | RSS / 产物 50% FAIL；CPU 2× FAIL（<2ms 小项只报告）；墙钟只报告 |
 
 两者都把 JSON 报告随 Release 留档；入库基线 `bench/baselines/*.json` 只在确认是生成质量
 的真实变化时重标（编译器身份变化也算——基线记录 `meta.compiler`，跨编译器不互比）。

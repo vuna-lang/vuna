@@ -134,7 +134,8 @@ VUNA=$PWD/result/bin/vuna ./bench/run.sh --runs 3
   三个指标都可 FAIL；宿主繁忙时墙钟会整体抬升，先看 `cpu` 行确认是否是真实回退。
 - `--ratio-only` 是发布门禁的口径：墙钟在共享 runner 上只记录；`vs_c` 的 RSS ratio 与产物
   字节用普通阈值（20% WARN / 50% FAIL），CPU ratio 只判灾难级回退（`--ratio-cpu-fail-threshold`，
-  默认 200%）——CPU 时间随频率与宿主负载整体漂移，小项尤其不稳。硬/软分档见
+  默认 200%）——CPU 时间随频率与宿主负载整体漂移；当前与 C 的 CPU 都 <2ms、或 wasm 的 net
+  <2× 地板时只报告。硬/软分档见
   [release.md](../docs/reference/process/release.md) §7.1。
 - 每个 benchmark 可用同名 `.bench` sidecar 覆盖默认口径：`repeat=N`（一次采样内重复）、
   `targets=a,b`（限定后端）、`c=path`（参与 C 对照链接的 C 源；vuna 侧 FFI 走包根
