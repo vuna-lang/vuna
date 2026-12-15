@@ -14,6 +14,7 @@ import Base.Container.HashMap as HashMap
 import Base.Data.Int as Int
 import Vunac.Core.Term
 import Vunac.Core.NatView
+import Vunac.Core.Row
 import Vunac.Base.Intrinsics
 import Vunac.Base.CompilerObs
 
@@ -315,6 +316,46 @@ force defs sols fuel v =
       VBool _ => v
       VIf _ _ _ => v
       VFloat _ => v
+
+-- ---------------------------------------------------------------
+-- | 行形态：把行值 force 成「条目集合 + 尾」。行是擦除索引，条目本身不在这里求值。
+-- 未知尾部保留原值（未解 meta / 刚性行变量），由调用方决定是解尾还是卡住。
+-- ---------------------------------------------------------------
+export rowShapeOf : HashMap String Term -> Sols -> Int -> Value -> Maybe RowShape
+rowShapeOf defs sols fuel v =
+  if fuel <= 0 then
+    Nothing
+  else
+    case force defs sols (fuel - 1) v of
+      VCon c args =>
+        if c == effRowNilCtor then
+          Just (RowShape [] RowClosed)
+        else if c == effRowConsCtor then
+          case args of
+            h :: t :: _ =>
+              case rowShapeOf defs sols (fuel - 1) t of
+                Just shape => Just $ RowShape (h :: rowEntries shape) $ rowTail shape
+                Nothing => Nothing
+            _ => Nothing
+        else
+          Nothing
+      VMeta m sp =>
+        case sp of
+          [] => Just $ RowShape [] $ RowOpen $ VMeta m []
+          _ => Nothing
+      VNeutral n => Just $ RowShape [] $ RowOpen $ VNeutral n
+      VType _ => Nothing
+      VPi _ _ _ _ _ => Nothing
+      VLam _ _ _ => Nothing
+      VApp _ _ => Nothing
+      VCase _ _ => Nothing
+      VProj _ _ _ _ _ => Nothing
+      VInt _ => Nothing
+      VStr _ => Nothing
+      VBool _ => Nothing
+      VIf _ _ _ => Nothing
+      VFloat _ => Nothing
+      VNat _ => Nothing
 
 -- ---------------------------------------------------------------
 export asInt : Value -> Maybe Int
@@ -767,8 +808,21 @@ isHostLabel (VNeutral (NGlobal g sp)) =
     False
 isHostLabel _ = False
 
--- 行删除：`rowRem label r` 按标签值结构相等删除条目。
+-- 行删除：`rowRem label r` 按标签值结构相等删除条目（集合语义：删掉所有相等条目）。
 -- 宿主标记 `HostOp` 例外：不归约，源码层没有移除路径（只有 entry 的 `runMain` 关闭它）。
+-- 尾行是未知行变量时，已知前缀里没有匹配就不归约：尾里可能还有该条目。
+-- | 行条目的结构相等。
+rowEqAt : Int -> Value -> Value -> Bool
+rowEqAt fuel a b =
+  case valueEqFuel fuel a b of
+    Just True => True
+    _ => False
+
+-- | 尾行值：闭尾是 `Nil`，开尾就是行变量本身。
+rowTailValue : RowTail -> Value
+rowTailValue RowClosed = VCon effRowNilCtor []
+rowTailValue (RowOpen v) = v
+
 rowRemReduce : HashMap String Term -> Sols -> Int -> Value -> Value -> Maybe Value
 rowRemReduce defs sols fuel e r =
   if fuel <= 0 then
@@ -776,48 +830,42 @@ rowRemReduce defs sols fuel e r =
   else if isHostLabel e then
     Nothing
   else
-    case force defs sols (fuel - 1) r of
-      VCon consName (h :: t :: _) =>
-        if consName == effRowConsCtor then
-          case valueEqFuel (fuel - 1) e h of
-            Just True => Just t
-            Just False =>
-              case rowRemReduce defs sols (fuel - 1) e t of
-                Just t2 => Just (VCon consName [h, t2])
-                Nothing => Nothing
-            Nothing => Nothing
+    case rowShapeOf defs sols (fuel - 1) r of
+      Nothing => Nothing
+      Just shape =>
+        let
+          eq = rowEqAt (fuel - 1)
+          entries = rowEntries shape
+        in if rowContainsBy eq e entries then
+          Just $ rowPrepend (rowDeleteBy eq e entries) $ rowTailValue $ rowTail shape
         else
-          Nothing
-      VCon nilName _ => if nilName == effRowNilCtor then Just (VCon effRowNilCtor []) else Nothing
-      _ => Nothing
+          case rowTail shape of
+            RowClosed => Just r
+            RowOpen _ => Nothing
 
--- 行拼接：`rowAppend r t` 是公理，编译器归约：
---   rowAppend Nil t = t；rowAppend r Nil = r；rowAppend (label :: tail) t = label :: rowAppend tail t。
+-- 行拼接：`rowAppend r t` 是公理，编译器按集合归约：
+--   rowAppend Nil t = t；rowAppend r Nil = r；`r` 闭时结果 = `r ∪ t`（重复条目折叠）。
 -- 右单位让 `joinEff (handleXHost …)`（answer 行为 Nil 的 handler）保持原签名。
 appendReduce : HashMap String Term -> Sols -> Int -> Value -> Value -> Maybe Value
 appendReduce defs sols fuel a b =
   if fuel <= 0 then
     Nothing
   else
-    case force defs sols (fuel - 1) a of
-      VCon aca aa =>
-        if aca == effRowNilCtor then
-          Just (force defs sols (fuel - 1) b)
-        else if aca == effRowConsCtor then
-          case aa of
-            label :: t :: _ =>
-              case force defs sols (fuel - 1) b of
-                VCon bcb _ =>
-                  if bcb == effRowNilCtor then
-                    Just (VCon aca [label, t])
-                  else
-                    case appendReduce defs sols (fuel - 1) t b of
-                      Just t2 => Just (VCon aca [label, t2])
-                      Nothing => Nothing
-                _ => Nothing
-            _ => Nothing
-        else
-          Nothing
+    case rowShapeOf defs sols (fuel - 1) a of
+      Nothing => Nothing
+      Just sa =>
+        case rowTail sa of
+          RowOpen _ => Nothing
+          RowClosed =>
+            case rowShapeOf defs sols (fuel - 1) b of
+              Nothing => Nothing
+              Just sb =>
+                let
+                  eq = rowEqAt (fuel - 1)
+                  merged = rowUnionBy eq (rowEntries sa) (rowEntries sb)
+                in case rowTail sb of
+                  RowClosed => Just (rowValueOf merged)
+                  RowOpen tb => Just (rowPrepend merged tb)
       _ => Nothing
 
 export primReduce : HashMap String Term -> Sols -> Int -> String -> List Value -> Maybe Value

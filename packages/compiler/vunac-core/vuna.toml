@@ -13,5 +13,6 @@ modules = [
   "Vunac.Core.Conv",
   "Vunac.Core.Eval",
   "Vunac.Core.NatView",
+  "Vunac.Core.Row",
   "Vunac.Core.Term",
 ]

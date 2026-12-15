@@ -1,0 +1,65 @@
+-- | 行内核：把一个行值看成「条目集合 + 尾」，并提供唯一的行代数。
+--
+-- 效应行是无序的条目集合：条目身份就是条目类型本身（`EffLabel f` 是 kind-lift，
+-- 不是名字），所以 `[A, B]` 与 `[B, A]` 相等，重复条目等价于一个。
+-- 标签的相等由调用方给：编解码路径用值的定义性相等（conv），求值路径用结构相等。
+-- 本模块只处理已经取出的 `List Value`，不负责 force（见 `Core.Eval.rowShapeOf`）。
+module Vunac.Core.Row where
+
+import Base
+import Vunac.Core.Term
+import Vunac.Base.Intrinsics
+
+-- | 行的尾：闭行，或一个未解 / 刚性的行变量（`VMeta` / `VNeutral`）。
+export data RowTail(..) : Type where
+  -- | 闭行。
+  RowClosed : RowTail
+  -- | 未解 / 刚性的尾行变量。
+  RowOpen : Value -> RowTail
+
+-- | 行形态：已知条目 + 尾。条目保持求值时的书写顺序；比较与增删都按集合语义。
+export record RowShape(..) where
+  -- | 已知条目。
+  rowEntries : List Value
+  -- | 尾行。
+  rowTail : RowTail
+
+-- | 条目列表是否为空。
+export isNilRowList : List Value -> Bool
+isNilRowList [] = True
+isNilRowList _ = False
+
+-- | 条目集合是否包含某个条目。
+export rowContainsBy : (Value -> Value -> Bool) -> Value -> List Value -> Bool
+rowContainsBy eq label [] = False
+rowContainsBy eq label (e :: rest) = if eq label e then True else rowContainsBy eq label rest
+
+-- | 多重集 / 集合包含：`actual` 的每个条目都在 `expected` 里。
+export rowSubsetBy : (Value -> Value -> Bool) -> List Value -> List Value -> Bool
+rowSubsetBy eq [] expected = True
+rowSubsetBy eq (a :: rest) expected = rowContainsBy eq a expected && rowSubsetBy eq rest expected
+
+-- | 集合差：删除 `entries` 里所有与 `label` 相等的条目（行的条目唯一，删一个等价于删全部）。
+export rowDeleteBy : (Value -> Value -> Bool) -> Value -> List Value -> List Value
+rowDeleteBy eq label [] = []
+rowDeleteBy eq label (e :: rest) =
+  if eq label e then rowDeleteBy eq label rest else e :: rowDeleteBy eq label rest
+
+-- | 集合去重：保留最后一次出现（行的表示顺序不影响语义）。
+export rowDedupBy : (Value -> Value -> Bool) -> List Value -> List Value
+rowDedupBy eq [] = []
+rowDedupBy eq (e :: rest) =
+  if rowContainsBy eq e rest then rowDedupBy eq rest else e :: rowDedupBy eq rest
+
+-- | 集合并：`a ∪ b`，重复条目只保留一个。
+export rowUnionBy : (Value -> Value -> Bool) -> List Value -> List Value -> List Value
+rowUnionBy eq a b = rowDedupBy eq (append a b)
+
+-- | 把条目列表折成行值（闭行）。
+export rowValueOf : List Value -> Value
+rowValueOf entries = rowPrepend entries (VCon effRowNilCtor [])
+
+-- | 在已有尾行前接上条目（保留尾行原值，不做归约）。
+export rowPrepend : List Value -> Value -> Value
+rowPrepend [] tail = tail
+rowPrepend (e :: rest) tail = VCon effRowConsCtor [e, rowPrepend rest tail]
