@@ -19,9 +19,15 @@ export VUNA_PKG_STATE="$work/store"
 export TMPDIR="$work/tmp"
 mkdir -p "$TMPDIR"
 
+# gh#1203：native GC 的根集偶发漏扫指针（CI 上稳定命中）：编译器进程会对已被回收的
+# 字符串/列表读到 free 块，表现为 `impossible branch` 或 `RN_UnknownFixity`。那不是
+# 接口载荷的问题，所以第一包用 `VUNA_NATIVE_GC_NOFREE=1`（回收但不复用）跑——悬空读
+# 仍能读回原内容，本 check 继续只验证「载荷能重算出记录哈希」。根因与后续见 gh#1203。
 for pkg in packages/shared/base packages/compiler/vunac-driver; do
-  if ! VUNA_IFACE_SELFTEST=1 VUNA_LOG=debug "$VUNAC" check "$pkg" \
-    >"$work/out" 2>"$work/err"; then
+  nofree=
+  if [ "$pkg" = packages/shared/base ]; then nofree=1; fi
+  if ! env VUNA_IFACE_SELFTEST=1 VUNA_NATIVE_GC_NOFREE="$nofree" VUNA_LOG=debug \
+    "$VUNAC" check "$pkg" >"$work/out" 2>"$work/err"; then
     echo "iface-selftest: check $pkg 失败（自证失败时写侧不写接口）" >&2
     tail -n 40 "$work/out" "$work/err" >&2
     exit 1
@@ -40,7 +46,7 @@ ctrl="$work/control"
 export VUNA_PKG_STATE="$ctrl/store"
 export TMPDIR="$ctrl/tmp"
 mkdir -p "$TMPDIR"
-if ! VUNA_IFACE_SELFTEST=1 VUNA_IFACE_SELFTEST_BREAK=1 VUNA_LOG=debug \
+if ! VUNA_IFACE_SELFTEST=1 VUNA_IFACE_SELFTEST_BREAK=1 VUNA_NATIVE_GC_NOFREE=1 VUNA_LOG=debug \
   "$VUNAC" check packages/shared/base >"$ctrl/out" 2>"$ctrl/err"; then
   echo "iface-selftest: 负向控制没有正常退出（自证失败应只跳过写回）" >&2
   tail -n 40 "$ctrl/out" "$ctrl/err" >&2
