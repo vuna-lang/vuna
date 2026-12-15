@@ -57,6 +57,15 @@ export record GateStep where
   stepExpects : List Expect
   stepEnv : Bool
 
+-- | 发布 profile 显式不运行的检查（`checks/data/release-omissions.toml`）。
+--
+-- 每条都必须带 issue：挂起是可追踪的债务，不是静默漏检。修好后必须删条目，
+-- `verify validate` 会拒绝过期登记。
+export record Omission where
+  omitName : String
+  omitIssue : String
+  omitReason : String
+
 -- | 一个登记 check。
 export record CheckSpec where
   checkName : String
@@ -78,12 +87,17 @@ export record CheckSpec where
   checkDescription : String
   checkSelect : Maybe SelectSpec
 
--- | 登记表快照：仓库根、全部 check。
+-- | 登记表快照：仓库根、全部 check、发布挂起清单。
 export record Registry where
   registryRoot : String
   registryChecks : List CheckSpec
+  registryOmissions : List Omission
 
 -- | 一个执行档案：允许的 cost、预算（秒，0 = 不限）、是否全量、是否带 slow 样本。
+--
+-- `profileAllChecks` 关掉 `only:*` 限制：发布是登记的并集，唯一的例外是显式挂起
+-- （`only:deferred` + `checks/data/release-omissions.toml`）。其余 profile 只跑
+-- 自己 `only:*` 声明的切片。
 export record Profile where
   profileName : String
   profileCosts : List String
@@ -92,6 +106,7 @@ export record Profile where
   profileSample : Bool
   profileParallel : Int
   profileDeferTo : String
+  profileAllChecks : Bool
 
 -- | 能提供符号能力的 devShell / 环境变量。`validate` 用它拒绝拼错的能力名。
 export knownNeeds : List String
@@ -145,13 +160,13 @@ needEnvName other = other
 export profiles : List Profile
 profiles =
   [
-    Profile "edit" ["fast"] 120 False False 4 "precommit",
-    Profile "precommit" ["fast", "standard"] 300 False False 4 "pr",
-    Profile "pr" ["fast", "standard"] 480 False True 4 "merge",
-    Profile "merge" ["fast", "standard", "slow"] 1080 False True 4 "main",
-    Profile "main" ["fast", "standard"] 0 True False 4 "nightly",
-    Profile "nightly" ["fast", "standard", "slow"] 0 True False 4 "",
-    Profile "release" ["fast", "standard", "slow"] 0 True False 4 ""
+    Profile "edit" ["fast"] 120 False False 4 "precommit" False,
+    Profile "precommit" ["fast", "standard"] 300 False False 4 "pr" False,
+    Profile "pr" ["fast", "standard"] 480 False True 4 "merge" False,
+    Profile "merge" ["fast", "standard", "slow"] 1080 False True 4 "main" False,
+    Profile "main" ["fast", "standard"] 0 True False 4 "nightly" False,
+    Profile "nightly" ["fast", "standard", "slow"] 0 True False 4 "" False,
+    Profile "release" ["fast", "standard", "slow"] 0 True False 4 "" True
   ]
 
 -- | 按名字取 profile。
@@ -180,7 +195,43 @@ loadRegistry =
     cases <- loadCaseChecks root
     case cases of
       ErrC e => pure (ErrC e)
-      OkC checks => pure $ OkC $ Registry root checks
+      OkC checks =>
+        do
+          omissions <- loadOmissions root
+          case omissions of
+            ErrC e => pure (ErrC e)
+            OkC oms => pure $ OkC $ Registry root checks oms
+
+-- | 内部：读 `checks/data/release-omissions.toml`；文件不存在时为空。
+loadOmissions : HasEff FsOp r => String -> Eff r (Check (List Omission))
+loadOmissions root =
+  do
+    let path = "${root}/checks/data/release-omissions.toml"
+    exists <- fsFileExists path
+    if not exists then
+      pure (OkC [])
+    else
+      do
+        text <- fsReadFile path
+        pure (parseOmissions path text)
+
+-- | 内部：解析发布挂起清单（`[[omit]]` 表数组）。
+parseOmissions : String -> String -> Check (List Omission)
+parseOmissions path text =
+  bind (parseTomlDoc path text) (
+      \doc =>
+        case lookupValue "omit" doc of
+          Just (TTableArray rows) => traverse parseOmissionRow rows
+          Just _ => err "release-omissions: omit 必须是表数组"
+          Nothing => OkC []
+    )
+
+-- | 内部：一条 `[[omit]]`。
+parseOmissionRow : List (String, TomlValue) -> Check Omission
+parseOmissionRow fields =
+  bind
+    (strField "name" fields)
+    (\name => bind (strField "issue" fields) (\issue => bind (strField "reason" fields) (\reason => OkC (Omission name issue reason))))
 
 -- | 内部：读 `checks/cases/<name>/case.toml`；目录不存在时为空。
 loadCaseChecks : HasEff FsOp r => String -> Eff r (Check (List CheckSpec))

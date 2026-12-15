@@ -20,6 +20,8 @@ export record Plan where
   planProfile : String
   planItems : List PlanItem
   planDeferred : List (String, String)
+  -- | 本 profile 显式不运行的登记项（`(name, issue)`；只有发布 profile 会给出）。
+  planOmitted : List (String, String)
   planEstimated : Int
   -- | 本次改动的分区（`compiler` / `tools` / `both`；无改动时为空）。
   planSide : String
@@ -35,9 +37,21 @@ planOf reg profile labels =
     kept = applyBudget profile expanded
     items = budgetKept kept
     deferred = budgetDeferred kept
+    omitted = if profile.profileAllChecks then map omissionPair reg.registryOmissions else []
     total = foldl addEstimate 0 items
     estimated = ceilDiv total profile.profileParallel
-  in Plan profile.profileName items deferred estimated (sideOfLabels labels) (warmOf selected)
+  in Plan
+    profile.profileName
+    items
+    deferred
+    omitted
+    estimated
+    (sideOfLabels labels)
+    (warmOf selected)
+
+-- | 内部：挂起清单 → `(name, issue)`。
+omissionPair : Omission -> (String, String)
+omissionPair om = (om.omitName, om.omitIssue)
 
 -- | 内部：累加估算。
 addEstimate : Int -> PlanItem -> Int
@@ -81,9 +95,13 @@ selectedBy profile labels spec =
     && (spec.checkSample == False || profile.profileSample || memName "slow" profile.profileCosts)
     && (profile.profileScopeAll || triggersMatch labels spec)
 
--- | 内部：profile 的 only 限制。
+-- | 内部：profile 的 only 限制。发布是登记的并集，唯一例外是显式挂起。
 allowedByOnly : Profile -> CheckSpec -> Bool
-allowedByOnly profile spec = isEmpty spec.checkOnly || memName profile.profileName spec.checkOnly
+allowedByOnly profile spec =
+  if profile.profileAllChecks then
+    not (memName "deferred" spec.checkOnly)
+  else
+    isEmpty spec.checkOnly || memName profile.profileName spec.checkOnly
 
 -- | 内部：profile 的 cost 限制。
 allowedByCost : Profile -> CheckSpec -> Bool

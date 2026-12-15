@@ -93,7 +93,7 @@ validateArgs more =
                 dir <- fsReadDir "${reg.registryRoot}/checks"
                 let orphans = filter (\f => endsWith ".sh" f && not (memName f referenced)) dir
                 sideProblems <- sideCoverageProblems reg
-                let problems = append (map (\n => "登记项 ${n} 的脚本不存在") missing) $ append (map (\p => "case 引用的脚本不存在：${p}") missingCase) $ append badSpecs $ append (map (\n => "登记项 ${n} 引用了未知能力") unknownNeeds) $ append (map (\f => "脚本 checks/${f} 未被任何登记项引用") orphans) $ append (coverageProblems reg) sideProblems
+                let problems = append (map (\n => "登记项 ${n} 的脚本不存在") missing) $ append (map (\p => "case 引用的脚本不存在：${p}") missingCase) $ append badSpecs $ append (map (\n => "登记项 ${n} 引用了未知能力") unknownNeeds) $ append (map (\f => "脚本 checks/${f} 未被任何登记项引用") orphans) $ append (coverageProblems reg) $ append sideProblems $ append (releaseCoverageProblems reg) (omissionProblems reg)
                 if problems == [] then
                   do
                     _ <- consolePrint "validate: ok (${strOfInt (length reg.registryChecks)} checks, ${strOfInt (length referenced)} scripts)\n"
@@ -188,12 +188,12 @@ checkCoverage spec =
   let
     nightly =
       case profileOf "nightly" of
-        Just p => planOf (Registry "" [spec]) p []
-        Nothing => Plan "" [] [] 0 "" "compiler"
+        Just p => planOf (Registry "" [spec] []) p []
+        Nothing => Plan "" [] [] [] 0 "" "compiler"
     precommit =
       case profileOf "precommit" of
         Just p => p
-        Nothing => Profile "precommit" ["fast"] 0 False False 1 ""
+        Nothing => Profile "precommit" ["fast"] 0 False False 1 "" False
     nightlyMissing =
       if isJust spec.checkSelect then
         False
@@ -208,6 +208,64 @@ checkCoverage spec =
   in append
     (if nightlyMissing then ["登记项 ${spec.checkName} 在 nightly 下不会被选中"] else [])
     (if editMissing then ["fast 登记项 ${spec.checkName} 不会被自己的 triggers 在 precommit 选中"] else [])
+
+-- | 内部：发布 profile 必须选中每一条未挂起的登记项。
+releaseCoverageProblems : Registry -> List String
+releaseCoverageProblems reg =
+  case profileOf "release" of
+    Nothing => ["缺少 release profile"]
+    Just profile => mapMaybe (releaseMissing profile) reg.registryChecks
+
+-- | 内部：单个登记项在 release 下的覆盖。
+releaseMissing : Profile -> CheckSpec -> Maybe String
+releaseMissing profile spec =
+  if memName "deferred" spec.checkOnly then
+    Nothing
+  else
+    let
+      plan = planOf (Registry "" [spec] []) profile []
+    in if isEmpty plan.planItems then Just "登记项 ${spec.checkName} 在 release 下不会被选中" else Nothing
+
+-- | 内部：`only:deferred` 与发布挂起清单必须一一对应。
+omissionProblems : Registry -> List String
+omissionProblems reg = append (staleOmissionProblems reg) (undeclaredDeferredProblems reg)
+
+-- | 内部：清单里过期 / 未挂起的条目。
+staleOmissionProblems : Registry -> List String
+staleOmissionProblems reg = mapMaybe (staleOmission reg) reg.registryOmissions
+
+-- | 内部：单条挂起登记是否仍然成立。
+staleOmission : Registry -> Omission -> Maybe String
+staleOmission reg om =
+  case findCheck reg om.omitName of
+    Nothing => Just "release-omissions 登记了不存在的 check：${om.omitName}"
+    Just spec =>
+      if memName "deferred" spec.checkOnly then
+        Nothing
+      else
+        Just
+          "release-omissions 的 ${om.omitName} 已不再 deferred，删掉这条（${om.omitIssue}）"
+
+-- | 内部：标记 deferred 但没有登记的条目。
+undeclaredDeferredProblems : Registry -> List String
+undeclaredDeferredProblems reg =
+  let
+    registered = map omissionNameOf reg.registryOmissions
+  in map undeclaredMessage (filter (undeclaredDeferred registered) reg.registryChecks)
+
+-- | 内部：未登记挂起项的提示文本。
+undeclaredMessage : CheckSpec -> String
+undeclaredMessage spec =
+  "登记项 ${spec.checkName} 标记 deferred 但未在 checks/data/release-omissions.toml 登记"
+
+-- | 内部：某条登记是否是未登记的挂起项。
+undeclaredDeferred : List String -> CheckSpec -> Bool
+undeclaredDeferred registered spec =
+  memName "deferred" spec.checkOnly && not (memName spec.checkName registered)
+
+-- | 内部：挂起项名字。
+omissionNameOf : Omission -> String
+omissionNameOf om = om.omitName
 
 -- | 内部：分区检查必须覆盖各自 side 的包闭包（根包从 observe 的 `packages/<dir>` 推出）。
 sideCoverageProblems : HasEff FsOp r, HasEff EnvOp r => Registry -> Eff r (List String)
@@ -352,10 +410,7 @@ runArgs more =
                 ErrC e => toolError (diagText e)
                 OkC (plan, suiteCases, pkgCases) =>
                   do
-                    _ <- consolePrint "verify: ${plan.planProfile}, ${strOfInt (length plan.planItems)} items, ~${strOfInt plan.planEstimated}s"
-                    case plan.planDeferred of
-                      [] => consolePrint "\n"
-                      _ => consolePrint ", deferred ${strOfInt (length plan.planDeferred)} to ${deferredOwner plan.planDeferred}\n"
+                    _ <- printPlanBanner plan
                     ran <- Run.runPlan reg suiteCases pkgCases (flagSet parsed "host") (maxInt 1 (flagInt 1 parsed "jobs")) (flagInt 0 parsed "timeout") plan.planItems
                     case ran of
                       ErrC e => toolError (diagText e)
@@ -365,6 +420,34 @@ runArgs more =
 deferredOwner : List (String, String) -> String
 deferredOwner [] = ""
 deferredOwner ((_, owner) :: _) = owner
+
+-- | 内部：执行前的一行计划摘要。
+printPlanBanner : HasEff ConsoleOp r => Plan -> Eff r Unit
+printPlanBanner plan =
+  do
+    _ <-
+      consolePrint
+        "verify: ${plan.planProfile}, ${strOfInt (length plan.planItems)} items, ~${strOfInt plan.planEstimated}s"
+    printDeferredBanner plan.planDeferred
+    printOmittedBanner plan.planOmitted
+    _ <- consolePrint "\n"
+    pure MkUnit
+
+-- | 内部：预算推迟摘要。
+printDeferredBanner : HasEff ConsoleOp r => List (String, String) -> Eff r Unit
+printDeferredBanner [] = pure MkUnit
+printDeferredBanner xs =
+  do
+    _ <- consolePrint ", deferred ${strOfInt (length xs)} to ${deferredOwner xs}"
+    pure MkUnit
+
+-- | 内部：发布挂起摘要。
+printOmittedBanner : HasEff ConsoleOp r => List (String, String) -> Eff r Unit
+printOmittedBanner [] = pure MkUnit
+printOmittedBanner xs =
+  do
+    _ <- consolePrint ", omitted ${strOfInt (length xs)} (release-omissions)"
+    pure MkUnit
 
 -- | 内部：`--changed` 生效时，`--label` 只接受非路径维度（PR 类型 / bootstrap）。
 isNonPathLabel : String -> Bool
@@ -462,7 +545,7 @@ namedPlan reg profile names =
       specs = mapMaybe (findCheck reg) baseNames
       items = concatMap2 (\spec, ref => namedItem spec ref) specs names
       estimated = foldl addEstimate 0 items
-    in OkC $ Plan profile.profileName items [] estimated "" $ warmOfSpecs specs
+    in OkC $ Plan profile.profileName items [] [] estimated "" $ warmOfSpecs specs
 
 -- | 内部：去掉 `@i/N` 后的 check 名。
 refName : String -> String
@@ -578,7 +661,8 @@ renderPlan parsed plan =
   else if isEmpty plan.planItems then
     "(no checks)\n"
   else
-    join "\n" (map renderItem plan.planItems) ++ deferredText plan.planDeferred ++ "\n"
+    join "\n" (map renderItem plan.planItems)
+      ++ deferredText plan.planDeferred ++ omittedText plan.planOmitted ++ "\n"
 
 -- | 内部：单个执行项的文本行。
 renderItem : PlanItem -> String
@@ -597,12 +681,23 @@ deferredText xs = "\ndeferred: " ++ join ", " (map renderDeferred xs)
 renderDeferred : (String, String) -> String
 renderDeferred (id, owner) = "${id}->${owner}"
 
+-- | 内部：挂起项摘要。
+omittedText : List (String, String) -> String
+omittedText [] = ""
+omittedText xs = "\nomitted: " ++ join ", " (map renderOmitted xs)
+
+-- | 内部：单个挂起项摘要。
+renderOmitted : (String, String) -> String
+renderOmitted (id, issue) = "${id}(${issue})"
+
 -- | 内部：计划 JSON。
 renderJson : Plan -> String
 renderJson plan =
   "{\"profile\":\"${plan.planProfile}\",\"side\":\"${plan.planSide}\",\"warm\":\"${plan.planWarm}\",\"estimatedSeconds\":${strOfInt plan.planEstimated},\"items\":["
     ++ join "," (map jsonItem plan.planItems)
-    ++ "],\"deferred\":[" ++ join "," (map jsonDeferred plan.planDeferred) ++ "]}\n"
+    ++ "],\"deferred\":["
+    ++ join "," (map jsonDeferred plan.planDeferred)
+    ++ "],\"omitted\":[" ++ join "," (map jsonOmitted plan.planOmitted) ++ "]}\n"
 
 -- | 内部：执行项 JSON。
 jsonItem : PlanItem -> String
@@ -612,6 +707,10 @@ jsonItem item =
 -- | 内部：推迟项 JSON。
 jsonDeferred : (String, String) -> String
 jsonDeferred (id, owner) = "{\"id\":\"${id}\",\"owner\":\"${owner}\"}"
+
+-- | 内部：挂起项 JSON。
+jsonOmitted : (String, String) -> String
+jsonOmitted (id, issue) = "{\"id\":\"${id}\",\"issue\":\"${issue}\"}"
 
 -- | matrix：fast 合一个 core 项，其余按 3 个一组打包；每项自带并发度。
 renderMatrix : List PlanItem -> String
