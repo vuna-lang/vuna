@@ -10,6 +10,7 @@ import Base.Data.String as String
 import Vuna.Plugin.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Err
+import Vuna.Cost.Frontier
 import Vuna.Cost.Report
 import Vuna.Cost.Recompute
 import Vuna.Cost.Spec
@@ -40,15 +41,17 @@ data AnalyzeFormat : Type where
 export runCost : List String -> Eff [FsOp, ConsoleOp] Int
 runCost ("report" :: rest) = runReport rest
 runCost ("analyze" :: rest) = runAnalyze rest
+runCost ("frontier" :: rest) = runFrontier rest
 runCost ("check" :: rest) = runCheck rest
 runCost ("recompute" :: rest) = runRecompute rest
 runCost [] = usageErrorIn commands usageFallback ["cost"]
-runCost (bad :: _) = unknownSubcommand ["cost"] bad ["report", "analyze", "check", "recompute"]
+runCost (bad :: _) =
+  unknownSubcommand ["cost"] bad ["report", "analyze", "frontier", "check", "recompute"]
 
 -- | 内部：未登记路径的兜底用法。
 usageFallback : String
 usageFallback =
-  "usage:\n  vuna cost report|analyze|check|recompute\nrun `vuna cost --help` for details\n"
+  "usage:\n  vuna cost report|analyze|frontier|check|recompute\nrun `vuna cost --help` for details\n"
 
 -- | 内部：`cost report`。
 runReport : List String -> Eff [FsOp, ConsoleOp] Int
@@ -75,6 +78,45 @@ runAnalyze rest =
       case analyzeFormatOf parsed of
         Nothing => usageErrorIn commands usageFallback ["cost", "analyze"]
         Just format => emitAnalyze format (pathsOrCurrent parsed.positionals)
+
+-- | 内部：`cost frontier`：展开调用图并报告断点。
+runFrontier : List String -> Eff [FsOp, ConsoleOp] Int
+runFrontier rest =
+  case parseCmdArgsOut "cost frontier" (flagsAt ["cost", "frontier"]) rest of
+    PErr e =>
+      toolError (argErrTextHinted noRemovedHint "cost frontier" (flagsAt ["cost", "frontier"]) e)
+    POk parsed =>
+      case formatOf parsed of
+        Nothing => usageErrorIn commands usageFallback ["cost", "frontier"]
+        Just format =>
+          case parsed.positionals of
+            [] => usageErrorIn commands usageFallback ["cost", "frontier"]
+            entry :: paths =>
+              case depthOf parsed of
+                Nothing => toolError "cost frontier: --depth expects a non-negative integer"
+                Just depth => emitFrontier format depth entry (pathsOrCurrent paths)
+
+-- | 内部：`frontier` 的 `--depth`；缺省 6。
+depthOf : Parsed -> Maybe Int
+depthOf parsed =
+  case flagValue parsed "depth" of
+    Nothing => Just 6
+    Just value =>
+      case String.parseInt value of
+        Just depth => if depth >= 0 then Just depth else Nothing
+        Nothing => Nothing
+
+-- | 内部：`frontier` 的输出。
+emitFrontier : Format -> Int -> String -> List String -> Eff [FsOp, ConsoleOp] Int
+emitFrontier format depth entry paths =
+  do
+    checked <- frontierRoots depth entry paths
+    case checked of
+      ErrC e => emitDiagnostic e
+      OkC report =>
+        case format of
+          FText => emitText (renderFrontierText report)
+          FJson => emitText (renderJson (frontierJson report) ++ "\n")
 
 -- | 内部：`cost check`；缺少 `--baseline` 是用法错误。
 runCheck : List String -> Eff [FsOp, ConsoleOp] Int

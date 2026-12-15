@@ -11,10 +11,10 @@ commands =
     topCmd
       ["cost"]
       GInspect
-      "代价分析（报告、定义分析、基线检查与重算）"
-      "vuna cost report|analyze|check|recompute"
+      "代价分析（报告、定义分析、调用图断点、基线检查与重算）"
+      "vuna cost report|analyze|frontier|check|recompute"
       []
-      ["`report` 输出代价表摘要；`analyze` 输出逐定义界；`check` 与基线比较；`recompute` 重算表条目。"],
+      ["`report` 输出代价表摘要；`analyze` 输出逐定义界；`frontier` 从入口展开调用图并报告断点；`check` 与基线比较；`recompute` 重算表条目。"],
     subCmd
       ["cost", "report"]
       GInspect
@@ -29,6 +29,13 @@ commands =
       "vuna cost analyze [--format text|jsonl] [PATH...]"
       [valueFlag "format" "text|jsonl" "输出格式（缺省 text）"]
       ["PATH 缺省为 `.`；多个 PATH 按顺序分析并合并。"],
+    subCmd
+      ["cost", "frontier"]
+      GInspect
+      "从入口展开调用图，报告成本树的断点"
+      "vuna cost frontier ENTRY [--format text|json] [--depth N] [PATH...]"
+      [valueFlag "format" "text|json" "输出格式（缺省 text）", valueFlag "depth" "N" "调用图展开深度上限（缺省 6）"]
+      ["ENTRY 是 `Module.def` 或全局唯一的裸定义名；PATH 缺省为 `.`。"],
     subCmd
       ["cost", "check"]
       GInspect
