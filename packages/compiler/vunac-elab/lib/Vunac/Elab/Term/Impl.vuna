@@ -10,6 +10,7 @@ import Base.Data.Nat as Nat
 import Vunac.Core.Term
 import Vunac.Core.Eval
 import Vunac.Core.Conv
+import Vunac.Core.Row
 import Vunac.Base.ErrorCatalog
 import Vunac.Elab.Case
 import Vunac.Elab.Dict
@@ -3239,41 +3240,23 @@ sameLabelValue ec a b =
     Just True => True
     _ => False
 
-rowContainsValue : Ec -> Int -> Value -> Value -> Bool
-rowContainsValue ec fuel expected label =
-  if fuel <= 0 then
-    False
-  else
-    case forceVal ec expected of
-      VCon g args =>
-        if g == effRowConsCtor then
-          case rowEntryLabelTail (VCon g args) of
-            Just (l2, tail) => sameLabelValue ec label l2 || rowContainsValue ec (fuel - 1) (forceVal ec tail) label
-            Nothing => False
-        else
-          False
-      _ => False
-
+-- 行包含：`actual ⊆ expected`。实际行必须是闭行（开放尾里可能还有条目，不能判包含）。
 rowSubValue : Ec -> Int -> Value -> Value -> Bool
 rowSubValue ec fuel actual expected =
-  if fuel <= 0 then
-    False
-  else
-    case forceVal ec actual of
-      VCon g args =>
-        if g == effRowNilCtor then
-          True
-        else if g == effRowConsCtor then
-          case rowEntryLabelTail (VCon g args) of
-            Just (label, tail) => rowContainsValue ec (fuel - 1) expected label && rowSubValue ec (fuel - 1) (forceVal ec tail) expected
+  case rowShapeOf (ecDefTbl ec) (ecSolsP ec) fuel actual of
+    Just sa =>
+      case rowTail sa of
+        RowClosed =>
+          case rowShapeOf (ecDefTbl ec) (ecSolsP ec) fuel expected of
+            Just se => rowSubsetBy (sameLabelValue ec) (rowEntries sa) (rowEntries se)
             Nothing => False
-        else
-          False
-      _ => False
+        RowOpen _ => False
+    Nothing => False
 
 -- | 自动行 lift：`actual : Eff r a` 遇到期望 `Eff (Cons e r) a` 时返回插入
 -- `Base.Effect.Core.weaken` 的项与 conv 解出的 Ec；条件不满足 / weaken 不可见 / 期望为空行时
 -- 返回 Nothing。
+-- BOOTSTRAP-TODO(0.1.0-alpha.4): 行合一接管后删除 tryEffLift 的 check 方向兜底（#1152 删除清单）。
 tryEffLift : Ctx -> List (String, Term) -> Ec -> Value -> Value -> Term -> Maybe (Term, Ec)
 tryEffLift ctx globals ec expected actual term =
   case globalsLookup effWeakenName globals ec of
