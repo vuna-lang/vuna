@@ -39,6 +39,11 @@ export record SelectSpec where
   selOwners : List String
   selShards : Int
   selVerifyCompile : Bool
+  -- | 同一个 plan 里与其它切片重叠的 case 是否只跑一次（默认开）。
+  --
+  -- 关掉它的切片必须带自己的执行语义（`env` / `verify-compile`）：它整份运行，
+  -- 并优先于普通切片认领 case。
+  selDedupe : Bool
 
 -- | 产品测试 inventory 的一个 case（只保留选择需要的字段）。
 export record InventoryCase where
@@ -83,6 +88,11 @@ export record CheckSpec where
   checkSteps : List GateStep
   checkDescription : String
   checkSelect : Maybe SelectSpec
+  -- | 检查的编译器输入：`anchor`（bootstrap 锚点，默认）或 `stage1`（当前源码）。
+  --
+  -- runner 总会把 `$VUNAC` 覆盖成锚点；`stage1` 的登记项必须自己把 `VUNAC` 绑到
+  -- `$VUNA_ALT_NATIVE`，并由 `verify validate` 校验。
+  checkSubject : String
 
 -- | 登记表快照：仓库根、全部 check、发布挂起清单。
 export record Registry where
@@ -312,13 +322,16 @@ gateSpecOf dir fields select steps =
                               \weight =>
                                 bind (strField "description" fields) (
                                     \description =>
-                                      if not (id == dir) then
-                                        err "check 名必须与文件名一致：${dir} vs ${id}"
-                                      else
-                                        let
-                                          kind = if isJust select then "test" else "static"
-                                          defaultCost = if isJust select then "standard" else "fast"
-                                        in OkC (CheckSpec id (fromMaybe kind (tagValue "kind:" tags)) (fromMaybe defaultCost cost) requires (envPairsOf fields) (fromMaybe 60 weight) (memName "shard" tags) (memName "sample" tags) (fromMaybe "compiler" (tagValue "warm:" tags)) (tagValues "only:" tags) (triggersOfTags tags) "checks/specs/${dir}.toml" steps description select)
+                                      bind (optStrField "subject" fields) (
+                                          \subject =>
+                                            if not (id == dir) then
+                                              err "check 名必须与文件名一致：${dir} vs ${id}"
+                                            else
+                                              let
+                                                kind = if isJust select then "test" else "static"
+                                                defaultCost = if isJust select then "standard" else "fast"
+                                              in OkC $ CheckSpec id (fromMaybe kind (tagValue "kind:" tags)) (fromMaybe defaultCost cost) requires (envPairsOf fields) (fromMaybe 60 weight) (memName "shard" tags) (memName "sample" tags) (fromMaybe "compiler" (tagValue "warm:" tags)) (tagValues "only:" tags) (triggersOfTags tags) "checks/specs/${dir}.toml" steps description select $ fromMaybe "anchor" subject
+                                        )
                                   )
                             )
                       )
@@ -376,7 +389,7 @@ parseSelect : SelectSource -> List (String, TomlValue) -> Check SelectSpec
 parseSelect source fields =
   bind
     (optStrListField "areas" fields)
-    (\areas => bind (optStrListField "costs" fields) (\costs => bind (optStrListField "backends" fields) (\backends => bind (optStrListField "owners" fields) (\owners => bind (optIntField "shards" fields) (\shards => bind (optBoolField "verify-compile" fields) (\verifyCompile => if isEmpty costs then err "[suite].costs 不能为空" else if fromMaybe 1 shards <= 0 then err "[suite].shards 必须大于 0" else OkC (SelectSpec source areas costs backends owners (fromMaybe 1 shards) (fromMaybe False verifyCompile))))))))
+    (\areas => bind (optStrListField "costs" fields) (\costs => bind (optStrListField "backends" fields) (\backends => bind (optStrListField "owners" fields) (\owners => bind (optIntField "shards" fields) (\shards => bind (optBoolField "verify-compile" fields) (\verifyCompile => bind (optBoolField "dedupe" fields) (\dedupe => if isEmpty costs then err "[suite].costs 不能为空" else if fromMaybe 1 shards <= 0 then err "[suite].shards 必须大于 0" else OkC (SelectSpec source areas costs backends owners (fromMaybe 1 shards) (fromMaybe False verifyCompile) (fromMaybe True dedupe)))))))))
 
 -- | 按 owner / area / cost / backend 选 case。
 export selectCases : SelectSpec -> List InventoryCase -> List InventoryCase

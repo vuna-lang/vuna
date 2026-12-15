@@ -12,7 +12,7 @@
 | **定义**（check） | 登记每条检查与它的轴、依赖、触发条件 | `checks/specs/*.toml` |
 | **选择**（planner） | 把 profile + 本次改动投影成一份确定的计划，并强制时间预算 | `vuna-dev verify plan` |
 | **执行**（executor） | 按计划逐条跑检查，汇总结果与 `skip(env)` | `vuna-dev verify run` |
-| **分发**（仅 CI） | 把同一份计划切成并行 job | CI 的 `--shard i/N` 参数 |
+| **分发**（仅 CI） | 把同一份计划切成并行 job | CI 的 `--check id@i/N` + `--order` |
 
 计划和执行共用一份真源：本地与 CI 对同一 profile 得到**同一个计划**，差别只在执行层是否分片。
 
@@ -32,6 +32,16 @@
 | --- | --- | --- |
 | `side:*` | `compiler` / `tools` | 改动分区触发：`packages/tools/` 之外的包改动只进 `side:compiler`，`packages/tools/` 里的进 `side:tools`，跨区两侧都进 |
 | `warm:*` | `compiler`（默认）/ `tools` | 执行前需要的预热组：`tools` 额外要产品入口与 cost / lsp / repl |
+
+`subject` 声明检查消费的编译器输入（缺省 `anchor`）：
+
+| 取值 | 含义 | 约束 |
+| --- | --- | --- |
+| `anchor` | bootstrap 锚点（runner 固定 `$VUNAC` / `$VUNA_BOOTSTRAP`） | 不得 `requires = ["alt-native"]`，不得覆盖 `VUNAC` |
+| `stage1` | 当前源码由锚点编译出的编译器（`$VUNA_ALT_NATIVE`） | 必须 `requires = ["alt-native"]`；覆盖 `VUNAC` 时只能绑到 `$VUNA_ALT_NATIVE` |
+
+`stage1` 的检查在 CI 里单独预热 `.#vunac-native-with-native`，并用带 stage1 的 devShell
+执行；`anchor` 检查只验证已发布套件的契约，不代表当前 codegen 的回归。
 
 `cost` 只描述耗时，不描述重要性；重要性由 profile 的选择规则与覆盖不变量保证。
 
@@ -65,9 +75,6 @@ weight = 46
 tags = ["kind:static", "side:compiler"]
 requires = ["vunac"]
 description = "编译器侧包闭包自检（`vunac check`）"
-
-[input]
-root = "repo"
 
 [[observe]]
 exec = ["$VUNA", "check", "--lib", "--app", "--deny-warnings", "."]
@@ -106,10 +113,10 @@ exit = 0
   "warm": "compiler",
   "estimatedSeconds": 540,
   "items": [
-    { "id": "vuna-hygiene", "cost": "fast", "shard": "", "estimate": 95 },
-    { "id": "vuna-typecheck-compiler", "cost": "fast", "shard": "", "estimate": 60 },
-    { "id": "vuna-tests-core", "cost": "standard", "shard": "0/2", "estimate": 250 },
-    { "id": "vuna-tests-e2e", "cost": "slow", "shard": "0/3", "estimate": 300 }
+    { "id": "vuna-hygiene", "cost": "fast", "shard": "", "estimate": 95, "subject": "anchor" },
+    { "id": "vuna-typecheck-compiler", "cost": "fast", "shard": "", "estimate": 60, "subject": "anchor" },
+    { "id": "vuna-tests-core", "cost": "standard", "shard": "0/2", "estimate": 250, "subject": "anchor" },
+    { "id": "vuna-tests-e2e", "cost": "slow", "shard": "0/3", "estimate": 300, "subject": "anchor" }
   ],
   "deferred": [
     { "id": "vuna-native-conformance", "owner": "nightly" }
@@ -125,7 +132,8 @@ exit = 0
 - `warm`：执行这些检查需要的预热组（由被选检查的 `warm:*` 派生），CI 用它选
   `.#prewarm-<warm>` 与 `.#check-<warm>`。
 - `estimatedSeconds`：计划内条目累计耗时估计，受 profile 预算约束。
-- `items[]`：实际要执行的检查；`shard` 为 `i/N` 的条目由执行层带 `VUNA_TEST_SHARD` 执行。
+- `items[]`：实际要执行的检查；`shard` 为 `i/N` 的条目由执行层带 `VUNA_TEST_SHARD` 执行；
+  `subject` 是该条目的编译器输入（`anchor` / `stage1`），CI 用它决定 devShell 与 stage1 预热。
 - `deferred[]`：因预算未进入本次计划、由 `owner` 指定的 profile 承接。
 - `omitted[]`：`release` profile 显式挂起的检查（`name` + `issue`），来自
   `checks/data/release-omissions.toml`；只有 `release` 会输出非空。
@@ -137,22 +145,37 @@ exit = 0
   （docs / CI / meta）按 `compiler`。
   `side:*` 只用于选择检查，不改变包图的传播（`pkg:*` 仍按反向闭包）。
 - **检查集合**：`vuna-typecheck-compiler` 查 `packages/compiler/vunac` 的闭包，`vuna-typecheck-tools`
-  查 cli / lsp / repl / cost / dev / gate 的闭包；`vuna-typecheck-all` 只在 merge / nightly
+  查 cli / lsp / repl / cost / dev / test 的闭包；`vuna-typecheck-all` 只在 merge / nightly
   跑全仓 `.`。`verify validate` 会断言两个分区检查的根包闭包各自覆盖对应 side。
 - **预热**：`.#prewarm-compiler` = 编译器 + fmt / lint / doc / dev / test / release / 后端
   + 每个库包的 store（插件构建的输入，靠预热产物的引用进缓存）；`.#prewarm-tools` 再加
   产品入口与 cost / lsp / repl。CI 的 plan job 先按编译器组预热
   （4 个 build 槽并行，`nix develop .#plan` 默认的串行建法不再走），算完计划后只在
-  `warm=tools` 时补工具面增量；run job 用 `.#check-<warm>`（native 类检查用
-  `.#check-native-compiler`）。
+  `warm=tools` 时补工具面增量。run job 用 `.#check-<warm>`；`subject = "stage1"` 的
+  job 先预热 `.#vunac-native-with-native`，`warm=tools` 时用 `.#check-native`，否则用
+  `.#check-native-compiler`。
 
 ## 本地与 CI
 
-本地入口是 `vuna-dev verify run --profile <name>`；执行器与登记都在 `vuna-dev`（由 `bootstrap.lock` 锚点构建），`Vuna.Dev.Verify.*` 不得 import 当前编译器实现；需要编译的 check 用 `$VUNA_BOOTSTRAP`。`verify plan --profile <name>` 只打印计划。
+本地入口是 `vuna-dev verify run --profile <name>`；执行器与登记都在 `vuna-dev`（由 `bootstrap.lock` 锚点构建），`Vuna.Dev.Verify.*` 不得 import 当前编译器实现；`anchor` 检查用 `$VUNA_BOOTSTRAP`，`stage1` 检查把 `VUNAC` 绑到 `$VUNA_ALT_NATIVE`。`--jobs` 缺省取 profile 的并行度（`pr` = 4），与 `estimatedSeconds` 的口径一致。`verify plan --profile <name>` 只打印计划。
 计划和执行仍由 verify 计算，`--all` 由 preset 隐含；需要 `VUNA_DEV`（devShell / CI 已设置）。
 
-CI 仍直接调用 `vuna-dev verify`：plan 与 run 对同一 profile 产出同一计划，CI 只额外传入
-`--shard i/N`；分片是执行层参数，不改变计划内容。
+CI 仍直接调用 `vuna-dev verify`：plan 与 run 对同一 profile 产出同一计划，CI 把分片编码在
+`--check <name>@i/N` 里，并用 `--order` 传入完整计划顺序；分片、顺序都是执行层参数，不改变
+计划内容。
+
+## 切片去重
+
+产品测试切片按 area / owner / backend 选择，case 可以同时属于多个 area（例如
+`compiler-core` 与 `compiler-frontend`）。执行层在同一份计划的范围内按 case 名去重：
+
+- `dedupe = false` 的切片（带 `env` / `verify-compile` / 自己的后端过滤）先认领，整份执行；
+- 其余切片按计划顺序认领剩余 case，同一个 case 只跑一次；
+- CI 的每个 job 只拿到自己的 `--check`，但 `--order` 带着完整计划顺序，所以各 job 复算出
+  同一个归属，不会跨 job 重复。
+
+`verify validate` 要求带 `env` / `verify-compile` 的切片显式写 `dedupe = false`，反之
+`dedupe = false` 必须有自己的执行语义。
 
 | 场景 | 命令 |
 | --- | --- |
@@ -168,7 +191,7 @@ CI 仍直接调用 `vuna-dev verify`：plan 与 run 对同一 profile 产出同�
 ```console
 nix develop .#check -c vuna-dev verify run --profile edit
 nix develop .#check -c vuna-dev verify plan --profile pr --json
-nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main
+nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main --host
 ```
 
 ## 环境边界

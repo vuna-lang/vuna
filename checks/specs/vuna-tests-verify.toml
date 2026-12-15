@@ -15,6 +15,7 @@ env = { VUNA_TEST_JOBS = "1" }
 description = "纯 case 的 interp 与 compile+run 逐字对拍（nightly / 发布前）"
 
 [suite]
+dedupe = false
 areas = ["compiler-frontend", "compiler-frontend-syntax", "compiler-frontend-load", "compiler-core", "ir", "codegen-native", "codegen-wasm", "base", "runtime", "bootstrap"]
 costs = ["fast", "standard"]
 shards = 4
