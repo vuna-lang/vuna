@@ -127,8 +127,8 @@ changelog：它们的发布说明由 `git log v<上一个发布>..HEAD` 现生�
   | `SHA256SUMS` | 三个 tarball 的 sha256 |
 
 - 自举链由 `scripts/release/bootstrap.sh` 执行：stage0（`bootstrap.lock` 指向的上一版产物）→
-  stage1 → stage2 → stage3，要求 `sha256(stage2) == sha256(stage3)` 且 stage2 / stage3 的
-  `.s` 文件集逐字节一致。发布消费的是 stage3 二进制；`.s` 只做审计。
+  stage1 → stage2 → stage3，要求 `sha256(stage2) == sha256(stage3)`。发布消费的是 stage3
+  二进制；`.s` 只做审计，二进制不一致时用它的差异定位。
 - 产品 bundle 用**这一版自己的 stage3** 作 stage 0 重建（`VUNA_BOOTSTRAP_LOCAL` 指向刚打包的
   `vunac-<version>-x86_64-linux.tar.zst`）：编译器、插件与库包 store 三处 `cache-tag` /
   `build-id` 同源，且 bundle 里的编译器与 tag 同源。
