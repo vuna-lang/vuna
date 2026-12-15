@@ -147,7 +147,7 @@ headsOverlapOne ec teleA hA teleB hB =
         envA = map (\m => VMeta m []) ids
         envB = teleGlobalEnv (length teleB)
       in case conv (ecDefTbl ec1) (ecSolsP ec1) 0 (eval envA hA) (eval envB hB) of
-        OkC sols2 => (True, ecPutSols ec1 (solsList sols2))
+        OkC sols2 => (True, ecPutSolsOf ec1 sols2)
         ErrC _e => (False, ec1)
 
 teleGlobalEnv : Int -> List Value

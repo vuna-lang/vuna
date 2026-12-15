@@ -133,7 +133,7 @@ convEc ec depth expected actual =
           case metaSpanOf ec expected of
             Just sp => ErrC (withFallbackSpan sp e)
             Nothing => ErrC e
-    OkC sols2 => OkC $ ecPutSols ec $ solsList sols2
+    OkC sols2 => OkC $ ecPutSolsOf ec sols2
 
 -- 未解元变量：返回第一个未解的编号。
 export unsolvedFrom : Int -> Int -> HashMap Int Value -> Maybe Int
