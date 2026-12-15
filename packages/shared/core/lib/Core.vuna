@@ -157,27 +157,10 @@ export (|>) : a -> (a -> b) -> b
 -- | 行条目：把 op 族 `Type -> Type` 包成 `Type`。
 export data EffLabel : (Type -> Type) -> Type where
 
--- | 效应成员签名糖的锚点：`HasEff e r => ...` 只在签名约束位置由精化器展开成
--- `Member (EffLabel e) r`。它本身没有构造子，不表示可用的运行时类型。
-export data HasEff : (Type -> Type) -> Row -> Type 1 where
-
 -- | 开放效应行。
 export data Row(..) : Type 1 where
   Nil : Row
   (::) : Type -> Row -> Row
-
--- | 行成员证明。
-export data Member(..) : Type -> Row -> Type 1 where
-  Here : {e : Type} -> {r : Row} -> Member e (e :: r)
-  There : {e : Type} -> {x : Type} -> {r : Row} -> Member e r -> Member e (x :: r)
-
--- | 从行中删除该条目的所有出现（集合差；编译器归约）。
--- BOOTSTRAP-TODO(0.1.0-alpha.4): 删除旧名 rowRem（改用 rowRestrict）。
-export axiom rowRem : Type -> Row -> Row
-
--- | 行拼接（编译器归约）。
--- BOOTSTRAP-TODO(0.1.0-alpha.4): 删除旧名 rowAppend（改用 rowExtend）。
-export axiom rowAppend : Row -> Row -> Row
 
 -- | 从行中删除该条目的所有出现（集合差；编译器归约）。
 export axiom rowRestrict : Type -> Row -> Row
@@ -230,9 +213,9 @@ export runMain : {r : Row} -> {a : Type} -> Eff r a -> a
 runMain e = runThunk e MkEffUnit
 
 -- | 展平 handler 的 answer：宿主 handler 的 `runX = joinEff (handleXHost …)`。
--- | 展平 `Eff r (Eff t a)`：把内层动作的行并到外层（`rowAppend r t`），运行时恒等。
--- answer 行是 Nil 的 handler 经右单位归约（`rowAppend r Nil = r`）保持原签名。
-export joinEff : {r : Row} -> {t : Row} -> {a : Type} -> Eff r (Eff t a) -> Eff (rowAppend r t) a
+-- | 展平 `Eff r (Eff t a)`：把内层动作的行并到外层（`rowExtend r t`），运行时恒等。
+-- answer 行是 Nil 的 handler 经右单位归约（`rowExtend r Nil = r`）保持原签名。
+export joinEff : {r : Row} -> {t : Row} -> {a : Type} -> Eff r (Eff t a) -> Eff (rowExtend r t) a
 joinEff m =
   MkEff (
       \u =>
@@ -243,7 +226,7 @@ joinEff m =
     )
 
 -- | 展平「外层行 Nil」的嵌套动作：`Eff [] (Eff r a) -> Eff r a`（运行时恒等）。
--- `joinEff` 在 `rowAppend [] r` 上需要归约，而检查器在隐式参数未解时不归约；
+-- `joinEff` 在 `rowExtend [] r` 上需要归约，而检查器在隐式参数未解时不归约；
 -- 宿主 handler 的 `runX = joinEffNilOuter (handleXHost …)` 用这个显式形式避开该限制。
 export joinEffNilOuter : {r : Row} -> {a : Type} -> Eff [] (Eff r a) -> Eff r a
 joinEffNilOuter m =
@@ -256,7 +239,7 @@ joinEffNilOuter m =
     )
 
 -- | 展平「内层行 Nil」的嵌套动作：`Eff r (Eff [] a) -> Eff r a`（运行时恒等）。
--- 与 `joinEffNilOuter` 对称：`joinEff` 在 `rowAppend r []` 上需要归约，而检查器在
+-- 与 `joinEffNilOuter` 对称：`joinEff` 在 `rowExtend r []` 上需要归约，而检查器在
 -- 隐式参数未解时不归约；库级 handler（answer 是 `Eff []`）用这个显式形式避开该限制。
 export joinEffNilInner : {r : Row} -> {a : Type} -> Eff r (Eff [] a) -> Eff r a
 joinEffNilInner m =
@@ -275,9 +258,9 @@ dropEffHead comp =
   case comp of
     MkEff f => MkEff f
 
--- | 行扩展：`Eff r a` 在行尾接上 `t`（`rowAppend r t`，运行时恒等）。
+-- | 行扩展：`Eff r a` 在行尾接上 `t`（`rowExtend r t`，运行时恒等）。
 -- 用于把单效应动作（`Eff [FsOp]`）提升到更宽的行。
-export weakenRow : {r : Row} -> (t : Row) -> {a : Type} -> Eff r a -> Eff (rowAppend r t) a
+export weakenRow : {r : Row} -> (t : Row) -> {a : Type} -> Eff r a -> Eff (rowExtend r t) a
 weakenRow _ e =
   MkEff (
       \u =>
@@ -530,7 +513,7 @@ export sendCoreId : (e : Type) -> {r : Row} -> {op : Type} -> {x : Type} -> (key
 sendCoreId e key keyId o = MkEff (\_ => prim_effectPerformId key keyId o)
 
 -- | 派发 id 版核心 handler。
-export handleCoreId : (e : Type) -> {r : Row} -> {op : Type} -> {a : Type} -> {b : Type} -> {h : Type} -> (key : String) -> (keyId : Int) -> (a -> b) -> h -> Eff r a -> Eff (rowRem e r) b
+export handleCoreId : (e : Type) -> {r : Row} -> {op : Type} -> {a : Type} -> {b : Type} -> {h : Type} -> (key : String) -> (keyId : Int) -> (a -> b) -> h -> Eff r a -> Eff (rowRestrict e r) b
 handleCoreId e key keyId ret opH comp =
   MkEff (
       \u =>
@@ -546,5 +529,3 @@ handleCoreAtId e key keyId ret opH comp =
         case comp of
           MkEff f => prim_effectHandleId key keyId ret opH f u
     )
-
--- BOOTSTRAP-TODO(0.1.0-alpha.4): 删除 Member 与证明搜索、rowRem / rowAppend 改名 rowRestrict / rowExtend（#1152 删除清单）。

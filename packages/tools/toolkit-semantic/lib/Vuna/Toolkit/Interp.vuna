@@ -24,7 +24,7 @@ import Base.Effect.Process as EffProcess
 import Base.Effect.CoreApi as EffTypes
 
 -- | 求值一个入口文件：成功返回值的渲染文本，失败返回 `error: <诊断>` 文本。
-export interpretFile : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => PackageContext -> String -> Eff r String
+export interpretFile : {r : Row} -> PackageContext -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) String
 interpretFile ctx entry =
   do
     result <- dtEvalFile ctx entry
@@ -38,7 +38,7 @@ interpretFile ctx entry =
 -- `AuxCache`。类型文本形如 `((Base.Effect.Core.Eff Base.Effect.Core.Row.Nil) Int)`（canonical 全名）；
 -- REPL 据此决定是否走效果执行。缓存复用依赖包 decls 的 record / deriving 预处理结果，
 -- key 由接口哈希决定（依赖接口不变时一直命中），失败路径不缓存。
-export evalExprInfoWithAux : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => PackageContext -> String -> String -> Maybe AuxCache -> Eff r (Check ((String, String), Maybe AuxCache))
+export evalExprInfoWithAux : {r : Row} -> PackageContext -> String -> String -> Maybe AuxCache -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check ((String, String), Maybe AuxCache))
 evalExprInfoWithAux ctx program expr aux =
   do
     ifaces <- depIfacesForToolProgram ctx program
@@ -58,13 +58,13 @@ evalExprInfoWithAux ctx program expr aux =
 -- ---------------------------------------------------------------
 -- | 为缺签名的顶层 DFun 推断可回读的签名；`targets` 由 REPL 选出（块内无签名、且缓冲里
 -- 也没有只含签名的块）。失败返回可读错误，由 REPL 加提示后保持会话状态不变。
-export inferDefTypes : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => PackageContext -> String -> List String -> String -> Eff r (Check (List (String, String)))
+export inferDefTypes : {r : Row} -> PackageContext -> String -> List String -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List (String, String)))
 inferDefTypes ctx program targets defSource = dtInferDefTypes ctx program targets defSource
 
 -- | `program` 里每个顶层定义的名字 + zonk 后类型文本（`:defs` / `:info` 用）。
-export bindingTypes : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => PackageContext -> String -> Eff r (Check (List (String, String)))
+export bindingTypes : {r : Row} -> PackageContext -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List (String, String)))
 bindingTypes ctx program = dtBindingTypes ctx program
 
 -- | 内存 `program` 的整程序检查（自动签名写回后的复查；也用于 `:load` 模块的立即校验）。
-export checkProgram : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => PackageContext -> String -> Eff r (Check (List Diagnostic))
+export checkProgram : {r : Row} -> PackageContext -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List Diagnostic))
 checkProgram ctx program = dtCheckSource ctx "<repl>" program

@@ -21,7 +21,7 @@
 | --- | --- | --- |
 | 成员 | `List` / `Array` / `Vec` / `Stream` / `Cursor` / `Queue` / `PriorityQueue` / `HashMap` / `TreeMap` / `HashSet` / `TreeSet` | `MutRef` / `MutArray` / `MutVec` / `MutDynArray` / `MutBuffer` |
 | 变更 | 返回新值，入参不变（结构共享） | 原地写穿同一块存储 |
-| 类型 | `T a`，操作是纯函数 | `MutX a` 的操作是 `Eff r` 且要求 `Member MutOp r`；`ScopedX s a` 是线性值，操作是纯函数 |
+| 类型 | `T a`，操作是纯函数 | `MutX a` 的操作是 `Eff (MutOp :: r)`；`ScopedX s a` 是线性值，操作是纯函数 |
 | 生命周期 | 不受作用域约束 | `with*` 打开 `MutOp` 标记、结束时关闭；`Scoped*` 由 `Scope s` 封印在作用域内 |
 | 共享 | 共享读安全 | 非线程安全；`MutX` 可逃逸（GC 所有权），`ScopedX` 线性且不能逃逸 |
 
@@ -156,7 +156,7 @@ releaseScoped      : (1 h : Scoped s a) -> Unit
 
 ### 可变句柄
 
-句柄操作全部是 `Eff r` 且要求 `Member MutOp r`。`raw` / `cell` 是内部表示的恒等投影，配合
+句柄操作全部要求行里有 `MutOp`。`raw` / `cell` 是内部表示的恒等投影，配合
 隐藏原语使用，**不是**冻结 API。
 
 | 类型 | 表示与复杂度 | 禁用方式 |

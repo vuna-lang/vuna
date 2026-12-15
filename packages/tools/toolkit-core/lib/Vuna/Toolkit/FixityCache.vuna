@@ -135,7 +135,7 @@ cachePut key value entries = (key, value) :: cacheForget key entries
 --
 -- `env'` 带回推进后的缓存（即使本次失败，已成功的上下文缓存仍可复用）。上下文解析与模块图
 -- 加载是宿主动作，显式在 `Eff r` 里；缓存推进仍是纯数据。
-export fixitiesForFile : HasEff FsOp r, HasEff EnvOp r => FixityEnv -> String -> String -> Eff r (FixityEnv, Check (List FixityDecl))
+export fixitiesForFile : {r : Row} -> FixityEnv -> String -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (FixityEnv, Check (List FixityDecl))
 fixitiesForFile env path source =
   case parseSourceWithComments path source of
     ErrC e => pure (env, ErrC e)
@@ -145,7 +145,7 @@ fixitiesForFile env path source =
 --
 -- 工具（lint / index / doc）本来就要为规则或 docstring 解析一遍；再为 fixity 解析一遍是
 -- 同一份源码的第二次完整语法分析。
-export fixitiesForParsed : HasEff FsOp r, HasEff EnvOp r => FixityEnv -> String -> SourceFile -> Eff r (FixityEnv, Check (List FixityDecl))
+export fixitiesForParsed : {r : Row} -> FixityEnv -> String -> SourceFile -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (FixityEnv, Check (List FixityDecl))
 fixitiesForParsed (FixityEnv ctxCache modCache parseCache) path sf =
   let
     dir = dirKey path
@@ -175,7 +175,7 @@ fixitiesForParsed (FixityEnv ctxCache modCache parseCache) path sf =
 
 -- | 已解析上下文的 fixity：调用方（lint worker）按目录预先解析 `PackageContext`，这里只推进
 -- 模块图缓存；上下文解析的失败由调用方在 fixity 阶段收口。
-export fixitiesForCtx : HasEff FsOp r => FixityEnv -> PackageContext -> String -> SourceFile -> Eff r (FixityEnv, Check (List FixityDecl))
+export fixitiesForCtx : {r : Row} -> FixityEnv -> PackageContext -> String -> SourceFile -> Eff (EffLabel FsOp :: r) (FixityEnv, Check (List FixityDecl))
 fixitiesForCtx (FixityEnv ctxCache modCache parseCache) ctx path sf =
   let
     modKey = contextKey ctx
@@ -236,7 +236,7 @@ importedDeclsWithModuleOf env path sf =
 -- qualified 的直接 import），而自动注入的 Core 在加载期就是一条普通 import。包上下文缺失或
 -- 自动导入探测失败时只回显式 import——解析随之退化为「只认显式 import」，不会回落到
 -- 全 workspace 的同名候选。
-export effectiveImportsOf : HasEff FsOp r => FixityEnv -> String -> SourceFile -> Eff r (List Import)
+export effectiveImportsOf : {r : Row} -> FixityEnv -> String -> SourceFile -> Eff (EffLabel FsOp :: r) (List Import)
 effectiveImportsOf env path sf =
   let
     imports = namespaceImportsOf sf.sourceFileImports sf.sourceFileReexports

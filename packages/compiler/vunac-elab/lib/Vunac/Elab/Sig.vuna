@@ -85,8 +85,8 @@ keepOut : (String -> Bool) -> List String -> List String
 keepOut inScope [] = []
 keepOut inScope (n :: rest) = if inScope n then keepOut inScope rest else n :: keepOut inScope rest
 
--- 带域覆盖的量化：`HasEff e r => ...` / `Member e r => ...` 里的 r 是 Row（不是按应用
--- 次数推出的 Type）。其余名字仍按「签名表达式组里的最大应用次数」定 kind（名字在签名里被
+-- 签名自由名的 kind 来自 `paramKinds` 给出的参数位置或「签名表达式组里的最大应用次数」
+-- （名字在签名里被
 -- 应用了 k 个实参 ⇒ `Type -> ... -> Type`，如 `bindPair : m a -> m b -> m (Pair a b)` 的
 -- `m`；一律绑 `Type` 会让 `m a` 报 "too many arguments (not a function)"），次数来自调用方
 -- 那次单遍扫描（`scanSigExprs`），这里不重扫。
@@ -185,27 +185,6 @@ sigArityOf tbl n =
 
 sigArgKindOf : SigScanTbl -> String -> Maybe Expr
 sigArgKindOf tbl n = HashMap.lookup n tbl.stArgKind
-
--- BOOTSTRAP-TODO(0.1.0-alpha.4): 行内核落地后删除 HasEff 糖（#1152 删除清单）。
--- 签名约束里的 `HasEff e r` / `Member e r`：只收集 `r` 的域覆盖（Row），供量化使用。
--- `e` 是 op 族（`HasEff`）或行条目（`Member`）；`Member` 本身仍是 data family，不是 class。
-memberDomainOverrides : List Expr -> List (String, Expr)
-memberDomainOverrides [] = []
-memberDomainOverrides (e :: rest) = append (memberDomainOverridesOne e) (memberDomainOverrides rest)
-
-memberDomainOverridesOne : Expr -> List (String, Expr)
-memberDomainOverridesOne (EApp (EVar g _) [_, rExpr] sp) =
-  if g == effHasEffName || g == effMemberFamilyName then
-    case rExpr of
-      EVar r rsp => [(r, EVar (effRowFamilyName) rsp)]
-      _ => []
-  else
-    []
-memberDomainOverridesOne _ = []
-
-memberDomainOf : List (String, Expr) -> String -> Maybe Expr
-memberDomainOf [] n = Nothing
-memberDomainOf ((k, v) :: rest) n = if k == n then Just v else memberDomainOf rest n
 
 kindArrowExpr : Int -> Span -> Expr
 kindArrowExpr k sp =
@@ -339,18 +318,17 @@ qualifiedKey prefix name = "${prefix}\t${name}"
 -- | 签名的共享量化核心（顶层 / 局部 / 类方法共用）。
 -- 签名量化的共享核心：`bannedLocal` 判定「这个名字已在作用域里（不是待量化的类型变量）」。
 -- 扫描目标是**一组表达式**（ctx ++ 返回类型），kind 优先级：
--- `Member` 域覆盖 > `paramKinds` 给出的参数位置 kind > 按应用次数。
+-- `paramKinds` 给出的参数位置 kind > 按应用次数。
 quantifySigGroup : (String -> Bool) -> List (String, List Expr) -> List Expr -> Expr -> Span -> Expr
 quantifySigGroup bannedLocal paramKinds ctx ty sp =
   let
     scan = scanSigExprs paramKinds (append ctx [ty])
     lower = nubNames scan.stLower
     names = keepOut bannedLocal $ dropPiBound lower $ piBoundNames ty
-    memberOverrides = memberDomainOverrides ctx
-  in quantifyTopKindsWith (kindOverrideOf memberOverrides scan) names scan ty sp
+  in quantifyTopKindsWith (sigArgKindOf scan) names scan ty sp
 
 -- 带 class 约束的顶层签名量化，用 data 声明的参数 kind 给「作为类型构造子
--- 实参的自由名」定 kind（优先级：`Member` 域覆盖 > 参数位置 kind > 按应用次数）。
+-- 实参的自由名」定 kind（优先级：参数位置 kind > 按应用次数）。
 export quantifyTopSigCtxCachedKinds : String -> HashMap String Bool -> HashMap String Bool -> List (String, List Expr) -> List Expr -> Expr -> Span -> Expr
 quantifyTopSigCtxCachedKinds prefix banned builtinBanned paramKinds ctx ty sp =
   quantifySigGroup
@@ -389,13 +367,6 @@ instanceConstraintParts (EApp fn args sp) =
     _ => Nothing
 instanceConstraintParts (EVar n sp) = Just (n, [])
 instanceConstraintParts _ = Nothing
-
--- kind 来源优先级：`Member` 域覆盖 > 参数位置 kind > 按应用次数（后者由调用点兜底）。
-kindOverrideOf : List (String, Expr) -> SigScanTbl -> String -> Maybe Expr
-kindOverrideOf memberOverrides scan n =
-  case memberDomainOf memberOverrides n of
-    Just d => Just d
-    Nothing => sigArgKindOf scan n
 
 -- 本程序里另有定义（DFun / DAxiom）的顶层名字：签名里的这些名字不是类型变量。
 export definedNames : List Decl -> List String

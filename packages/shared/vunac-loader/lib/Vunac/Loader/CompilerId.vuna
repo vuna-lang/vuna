@@ -60,7 +60,7 @@ export textHashOf : String -> Int
 textHashOf s = Vunac.Base.Hash.contentKey s
 
 -- | 当前程序的编译器身份（缓存 tag；`Int` 形态见 `compilerFingerprintEff`）。
-export compilerTagEff : HasEff FsOp r, HasEff EnvOp r => Eff r String
+export compilerTagEff : {r : Row} -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) String
 compilerTagEff =
   do
     override <- envGetEnv "VUNAC_TAG"
@@ -85,7 +85,7 @@ compilerTagEff =
 -- 与 `build-id`（源码闭包身份）分开：同一份源码闭包可能由不同锚点编译出行为不同的
 -- 二进制（旋转窗口内），缓存键必须区分它们；否则会把旧二进制写的接口摘要当成本二进制的
 -- 结果。缺失时回退 `compilerTagEff`（开发构建 / 旧安装）。
-export cacheTagEff : HasEff FsOp r, HasEff EnvOp r => Eff r String
+export cacheTagEff : {r : Row} -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) String
 cacheTagEff =
   do
     override <- envGetEnv "VUNA_CACHE_TAG"
@@ -105,18 +105,18 @@ cacheTagFileName = "cache-tag"
 
 -- 可执行文件旁的 `build-id`：安装布局 `$out/bin/<prog>` + `$out/build-id`，
 -- 构建布局 `--out DIR` 下 `DIR/build-id`（`DIR/bin/<prog>` 或 `DIR/<pkg>/bin/<prog>`）。
-readBuildIdNear : HasEff FsOp r => String -> Eff r (Maybe String)
+readBuildIdNear : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (Maybe String)
 readBuildIdNear exe = readNamedNear exe buildIdFileName
 
 -- | 可执行文件旁的任意身份文件（同上两种布局）。
-readNamedNear : HasEff FsOp r => String -> String -> Eff r (Maybe String)
+readNamedNear : {r : Row} -> String -> String -> Eff (EffLabel FsOp :: r) (Maybe String)
 readNamedNear exe name =
   let
     binDir = parentOfPath exe
     outDir = parentOfPath binDir
   in readFirstBuildId ["${outDir}/${name}", "${binDir}/${name}"]
 
-readFirstBuildId : HasEff FsOp r => List String -> Eff r (Maybe String)
+readFirstBuildId : {r : Row} -> List String -> Eff (EffLabel FsOp :: r) (Maybe String)
 readFirstBuildId [] = pure Nothing
 readFirstBuildId (path :: rest) =
   do
@@ -129,7 +129,7 @@ readFirstBuildId (path :: rest) =
       readFirstBuildId rest
 
 -- | 当前编译器指纹（`Int` 形态；缓存 key 的算术段用）。
-export compilerFingerprintEff : HasEff FsOp r, HasEff EnvOp r => Eff r Int
+export compilerFingerprintEff : {r : Row} -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) Int
 compilerFingerprintEff =
   do
     tag <- compilerTagEff
@@ -137,7 +137,7 @@ compilerFingerprintEff =
 
 -- | 缓存命名空间指纹：用**二进制**身份（`cache-tag`）派生，键要区分旋转窗口内
 -- 行为可能不同的两个编译器二进制。落盘产物 / 测试二进制缓存一律用它。
-export cacheTagFingerprintEff : HasEff FsOp r, HasEff EnvOp r => Eff r Int
+export cacheTagFingerprintEff : {r : Row} -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) Int
 cacheTagFingerprintEff =
   do
     tag <- cacheTagEff

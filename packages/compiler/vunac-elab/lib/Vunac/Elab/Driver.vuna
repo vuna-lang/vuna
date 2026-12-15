@@ -110,89 +110,23 @@ elabSigsGo ((name, ctxExprs, tyExpr, sigSpan) :: rest) globals ec acc =
 -- binder 之后（与 `liftFreeDictGoals` 的插入点同一规则）。约束域名里的类型变量在此处
 -- 正好落在 prefix 的 de Bruijn 环境里，可以直接作为新 Pi 的 domain。
 --
--- 额外形状：`HasEff e r => ...`（效应成员糖）与 `Member e r => ...`（显式证明约束）不是
--- class；各生成隐式 **Rig0** 的证明 binder，插在前导隐式 binder 之后。`r` 的域由
--- `Elab.Sig` 的量化覆盖给出（Row）；这里只负责把约束表达式精化成证明类型。
+-- | 签名约束 → 隐式字典 binder：精化每条类约束的域，插在前导隐式 binder 之后。
 elabSigDictBinders : List (String, Term) -> Ec -> Term -> List Expr -> Span -> Check (Term, Ec)
 elabSigDictBinders globals ec tyTerm [] sp = OkC (tyTerm, ec)
 elabSigDictBinders globals ec tyTerm ctxExprs sp =
   let
-    split = splitMemberCtx ctxExprs
-    memberExprs = firstOf split
-    otherExprs = secondOf split
     leadCtx = leadingImplicitCtx tyTerm
-  in Vunac.Base.Check.bind (constraintPartsOf sp otherExprs) (
+  in Vunac.Base.Check.bind (constraintPartsOf sp ctxExprs) (
       \parts =>
         Vunac.Base.Check.bind (elabConstraintDomains (ecClasses ec) globals leadCtx parts sp ec) (
             \q =>
-              Vunac.Base.Check.bind (elabMemberConstraintDoms globals leadCtx (secondOf q) memberExprs sp) (
-                  \m =>
-                    let
-                      doms = firstOf q
-                      _ec1 = secondOf q
-                      memberDoms = firstOf m
-                      ec2 = secondOf m
-                      ty1 = insertSigDicts tyTerm doms (leadingImplicitCount tyTerm)
-                      ty2 = insertSigMembers ty1 memberDoms (leadingImplicitCount ty1)
-                    in OkC (ty2, ec2)
-                )
+              let
+                doms = firstOf q
+                ec2 = secondOf q
+                ty1 = insertSigDicts tyTerm doms (leadingImplicitCount tyTerm)
+              in OkC (ty1, ec2)
           )
     )
-
-splitMemberCtx : List Expr -> (List Expr, List Expr)
-splitMemberCtx [] = ([], [])
-splitMemberCtx (e :: rest) =
-  let
-    r = splitMemberCtx rest
-  in if isEffConstraintExpr e then (e :: firstOf r, secondOf r) else (firstOf r, e :: secondOf r)
-
--- `HasEff e r` → `Member (EffLabel e) r`；`Member e r` 原样（`e` 已是行条目）。
-hasEffSugarExpr : Expr -> Expr
-hasEffSugarExpr (EApp (EVar g a) [x, r] sp) =
-  if g == effHasEffName then
-    EApp (EVar (effMemberFamilyName) a) [EApp (EVar (effLabelName) sp) [x] sp, r] sp
-  else
-    EApp (EVar g a) [x, r] sp
-hasEffSugarExpr e = e
-
-elabMemberConstraintDoms : List (String, Term) -> Ctx -> Ec -> List Expr -> Span -> Check (List Term, Ec)
-elabMemberConstraintDoms globals ctx ec [] sp = OkC ([], ec)
-elabMemberConstraintDoms globals ctx ec (e :: rest) sp =
-  Vunac.Base.Check.bind (checkType globals ctx ec (hasEffSugarExpr e)) (
-      \p =>
-        case p of
-          (domTerm, _, ec1) =>
-            Vunac.Base.Check.bind (elabMemberConstraintDoms globals ctx ec1 rest sp) (
-                \q =>
-                  case q of
-                    (doms, ec2) => OkC ((::) domTerm doms, ec2)
-              )
-    )
-
-insertSigMembers : Term -> List Term -> Int -> Term
-insertSigMembers ty [] nImp = ty
-insertSigMembers ty doms nImp =
-  if nImp <= 0 then
-    prependSigMembers ty doms 0
-  else
-    insertSigMembersRev ty doms (length doms - 1) (nImp - 1)
-
-prependSigMembers : Term -> List Term -> Int -> Term
-prependSigMembers ty [] k = ty
-prependSigMembers ty (dom :: rest) k =
-  TPi (sigMemberName k) True Rig0 dom (prependSigMembers ty rest (k + 1))
-
-insertSigMembersRev : Term -> List Term -> Int -> Int -> Term
-insertSigMembersRev ty [] k baseIdx = ty
-insertSigMembersRev ty (dom :: rest) k baseIdx =
-  insertSigMembersRev
-    (insertImplicitBinder (sigMemberName k) baseIdx Rig0 dom ty)
-    rest
-    (k - 1)
-    baseIdx
-
-sigMemberName : Int -> String
-sigMemberName k = "_member${k}"
 
 -- ---------------------------------------------------------------
 -- 显式签名约束下的字典目标消解
@@ -241,7 +175,7 @@ solveDeclaredDictGoalsGo : Ec -> List DeclDictBinder -> List Constraint -> List 
 solveDeclaredDictGoalsGo ec binders goals kept acc =
   case goals of
     [] => (reverse acc, ecPutPending ec (reverse kept))
-    (g@(Constraint cid kind m dom cspan cdepth)) :: rest =>
+    (g@(Constraint cid m dom cspan cdepth)) :: rest =>
       case metaLookup m (ecSolTbl ec) of
         Just _ => solveDeclaredDictGoalsGo ec binders rest (g :: kept) acc
         Nothing =>
@@ -1219,80 +1153,74 @@ finishCore termAux decls core =
     instDefs = core.coreInstDefs
     globals = core.coreGlobals
     projSpans = core.coreProjSpans
-  in case firstUnsolvedMemberGoal ec4 of
-    Just md =>
-      case firstUnsolvedMemberGoalSpan ec4 of
-        Just sp => tcErr1 sp (NoInstanceFound md) md
-        Nothing => tcErr1NoLoc (NoInstanceFound md) md
+  in case firstUnsolvedInterpGoal ec4 of
+    Just td =>
+      case firstUnsolvedInterpGoalSpan ec4 of
+        Just sp => tcErr1 sp (InterpNoInstance td) td
+        Nothing => tcErr1NoLoc (InterpNoInstance td) td
     Nothing =>
-      case firstUnsolvedInterpGoal ec4 of
-        Just td =>
-          case firstUnsolvedInterpGoalSpan ec4 of
-            Just sp => tcErr1 sp (InterpNoInstance td) td
-            Nothing => tcErr1NoLoc (InterpNoInstance td) td
-        Nothing =>
-          case unsolvedMeta ec4 of
-            -- 延迟字典目标里「类参数已解出但实例搜索失败」的，优先报缺实例——
-            -- 否则用户只看到 unsolved metavariable，不知道缺的是哪个实例。
-            Just m =>
-              case firstUnsolvedDictGoalExhausted globals ec4 of
-                -- 预算耗尽不是「缺实例」：优先报 `TC_InstanceSearchExhausted`（带延迟点位置）。
-                Just d => ErrC (withMetaCreated ec4 m d)
-                Nothing =>
-                  case firstUnsolvedDictGoal ec4 of
-                    Just sd =>
-                      let
-                        cands = dictCandidatesOf ec4 sd
-                        createdOf =
-                          case firstUnsolvedDictGoalMeta ec4 of
-                            Just gm => withMetaCreated ec4 gm
-                            Nothing => withMetaCreated ec4 m
-                      in case firstUnsolvedDictGoalSpan ec4 of
-                        Just sp =>
-                          onErrDiag
-                            (\d => createdOf (withField (FieldCandidates cands) d))
-                            (tcErr1 sp (NoInstanceFound sd) sd)
-                        Nothing =>
-                          onErrDiag
-                            (\d => createdOf (withField (FieldCandidates cands) d))
-                            (tcErr1NoLoc (NoInstanceFound sd) sd)
-                    Nothing => ErrC (unsolvedMessage ec4 m)
+      case unsolvedMeta ec4 of
+        -- 延迟字典目标里「类参数已解出但实例搜索失败」的，优先报缺实例——
+        -- 否则用户只看到 unsolved metavariable，不知道缺的是哪个实例。
+        Just m =>
+          case firstUnsolvedDictGoalExhausted globals ec4 of
+            -- 预算耗尽不是「缺实例」：优先报 `TC_InstanceSearchExhausted`（带延迟点位置）。
+            Just d => ErrC (withMetaCreated ec4 m d)
             Nothing =>
-              Vunac.Base.Check.bind
-                (obsCheck "vuna.elab.extra" (\_ => extraDefsOf globals ec4 projSpans (append instDefs defs)))
-                (
-                  \extra =>
-                    let
-                      allDefs0 = obsPure "vuna.elab.rezonk" (\_ => rezonkDefs ec4 (append instDefs (append extra defs)))
-                    in Vunac.Base.Check.bind (obsCheck "vuna.elab.main.show" (\_ => synthMainShow ec4 globals allDefs0)) (
-                        \allDefs =>
-                          let
-                            -- 正文阶段不逐定义重建 globals（O(n²)）；这里用最终定义集一次性把签名类型
-                            -- 换成提升后的类型（O(n)）。
-                            defsTblOut = HashMap.insertAll (map (\x => (dtDefName x, dtDefType x)) allDefs) (HashMap.fromList [])
-                            globalsOut =
-                              map (
-                                  \g =>
-                                    case HashMap.lookup (firstOf g) defsTblOut of
-                                      Just ty => (firstOf g, ty)
-                                      Nothing => g
-                                ) globals
-                            _ = log! "info" "extradefs-done"
-                          in Vunac.Base.Check.bind (obsCheck "vuna.elab.usage" (\_ => checkProgramUsage ec4 allDefs)) (
-                              \ec5 =>
-                                let
-                                  termInput = elabTermInput datas1 (ecClasses ec5) allDefs
-                                in Vunac.Base.Check.bind (obsCheck "vuna.term" (\_ => checkTerminationGroups (firstOf termInput) (secondOf termInput) termAux decls)) (
-                                    \_ =>
-                                      let
-                                        -- 用量检查就地发射的 warning 经 checkProgramUsage 返回的新 Ec 线程到出口；
-                                        -- 丢掉这个 Ec 会静默丢失全部 UN_* 告警（warning 由 Ec 显式线程，不是全局收集器）。
-                                        _ = log! "info" "termination-done"
-                                      in OkC $ DtProgram datas1 allDefs (ecGoals ec5) (ecSols ec5) globalsOut (ecInstList ec5) (ecClasses ec5) (ecNext ec5) (ecDepthRuns ec5) $ ecWarnings ec5
-                                  )
-                            )
-                      )
-                )
+              case firstUnsolvedDictGoal ec4 of
+                Just sd =>
+                  let
+                    cands = dictCandidatesOf ec4 sd
+                    createdOf =
+                      case firstUnsolvedDictGoalMeta ec4 of
+                        Just gm => withMetaCreated ec4 gm
+                        Nothing => withMetaCreated ec4 m
+                  in case firstUnsolvedDictGoalSpan ec4 of
+                    Just sp =>
+                      onErrDiag
+                        (\d => createdOf (withField (FieldCandidates cands) d))
+                        (tcErr1 sp (NoInstanceFound sd) sd)
+                    Nothing =>
+                      onErrDiag
+                        (\d => createdOf (withField (FieldCandidates cands) d))
+                        (tcErr1NoLoc (NoInstanceFound sd) sd)
+                Nothing => ErrC (unsolvedMessage ec4 m)
+        Nothing =>
+          Vunac.Base.Check.bind
+            (obsCheck "vuna.elab.extra" (\_ => extraDefsOf globals ec4 projSpans (append instDefs defs)))
+            (
+              \extra =>
+                let
+                  allDefs0 = obsPure "vuna.elab.rezonk" (\_ => rezonkDefs ec4 (append instDefs (append extra defs)))
+                in Vunac.Base.Check.bind (obsCheck "vuna.elab.main.show" (\_ => synthMainShow ec4 globals allDefs0)) (
+                    \allDefs =>
+                      let
+                        -- 正文阶段不逐定义重建 globals（O(n²)）；这里用最终定义集一次性把签名类型
+                        -- 换成提升后的类型（O(n)）。
+                        defsTblOut = HashMap.insertAll (map (\x => (dtDefName x, dtDefType x)) allDefs) (HashMap.fromList [])
+                        globalsOut =
+                          map (
+                              \g =>
+                                case HashMap.lookup (firstOf g) defsTblOut of
+                                  Just ty => (firstOf g, ty)
+                                  Nothing => g
+                            ) globals
+                        _ = log! "info" "extradefs-done"
+                      in Vunac.Base.Check.bind (obsCheck "vuna.elab.usage" (\_ => checkProgramUsage ec4 allDefs)) (
+                          \ec5 =>
+                            let
+                              termInput = elabTermInput datas1 (ecClasses ec5) allDefs
+                            in Vunac.Base.Check.bind (obsCheck "vuna.term" (\_ => checkTerminationGroups (firstOf termInput) (secondOf termInput) termAux decls)) (
+                                \_ =>
+                                  let
+                                    -- 用量检查就地发射的 warning 经 checkProgramUsage 返回的新 Ec 线程到出口；
+                                    -- 丢掉这个 Ec 会静默丢失全部 UN_* 告警（warning 由 Ec 显式线程，不是全局收集器）。
+                                    _ = log! "info" "termination-done"
+                                  in OkC $ DtProgram datas1 allDefs (ecGoals ec5) (ecSols ec5) globalsOut (ecInstList ec5) (ecClasses ec5) (ecNext ec5) (ecDepthRuns ec5) $ ecWarnings ec5
+                              )
+                        )
+                  )
+            )
 
 export elabProgramGoWithAux : Ec -> List (String, Term) -> List RecordMeta -> List Decl -> List Decl -> Check DtProgram
 elabProgramGoWithAux startEc startGlobals records termAux decls =

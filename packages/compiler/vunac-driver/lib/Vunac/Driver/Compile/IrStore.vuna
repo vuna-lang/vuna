@@ -57,28 +57,28 @@ irUnitFrameMatches identity tag codec key =
   tag == irUnitTagOf identity && codec == irUnitCodecOf key
 
 -- | 模块所属包的状态根：包目录可写用 `<包目录>/.vuna`，只读则回退到用户缓存根。
-irUnitBaseDirEff : HasEff FsOp r, HasEff EnvOp r => PackageContext -> ClosureMod -> Eff r String
+irUnitBaseDirEff : {r : Row} -> PackageContext -> ClosureMod -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) String
 irUnitBaseDirEff ctx m =
   case rootOfName m.cmPkg (contextAllRoots ctx) of
     Just root => pkgStateDirEff (rootPkgDir root)
     Nothing => pkgStateDirEff (contextDir ctx)
 
 -- | 模块 IR 目录（读路径，不创建）。
-export irUnitDirEff : HasEff FsOp r, HasEff EnvOp r => PackageContext -> ClosureMod -> Eff r String
+export irUnitDirEff : {r : Row} -> PackageContext -> ClosureMod -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) String
 irUnitDirEff ctx m =
   do
     state <- irUnitBaseDirEff ctx m
     pure (pkgIrDirOf (scopedStateDir state) m.cmPkgKey)
 
 -- | 模块 IR 文件（读路径，不创建）。
-export irUnitPathEff : HasEff FsOp r, HasEff EnvOp r => PackageContext -> ClosureMod -> Eff r String
+export irUnitPathEff : {r : Row} -> PackageContext -> ClosureMod -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) String
 irUnitPathEff ctx m =
   do
     dir <- irUnitDirEff ctx m
     pure "${dir}/${modulePathOf m.cmName}.ir"
 
 -- | 本包模块 IR 文件（写路径：创建包状态 / 模块上级目录）。
-export ownIrUnitPathEff : HasEff FsOp r, HasEff EnvOp r => PackageContext -> ClosureMod -> Eff r String
+export ownIrUnitPathEff : {r : Row} -> PackageContext -> ClosureMod -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) String
 ownIrUnitPathEff ctx m =
   do
     state <- ensurePkgStateDirEff (contextDir ctx)
@@ -92,7 +92,7 @@ ownIrUnitPathEff ctx m =
 -- 读 / 写
 -- ---------------------------------------------------------------
 -- | 当前编译器身份的帧 tag。
-currentIrUnitTagEff : HasEff FsOp r, HasEff EnvOp r => Eff r String
+currentIrUnitTagEff : {r : Row} -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) String
 currentIrUnitTagEff =
   do
     identity <- cacheTagEff
@@ -112,7 +112,7 @@ decodeIrUnitOfMod tag key raw =
         Nothing
 
 -- | 读一个模块 IR；帧头不匹配 / 缺失 / 损坏都当没有。
-export readIrUnitOfModEff : HasEff FsOp r, HasEff EnvOp r => PackageContext -> ClosureMod -> String -> Eff r (Maybe IrUnit)
+export readIrUnitOfModEff : {r : Row} -> PackageContext -> ClosureMod -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Maybe IrUnit)
 readIrUnitOfModEff ctx m key =
   do
     path <- irUnitPathEff ctx m
@@ -129,7 +129,7 @@ readIrUnitOfModEff ctx m key =
       )
 
 -- | 写一个模块 IR（内容不变返回 0）。
-export writeIrUnitOfModEff : HasEff FsOp r, HasEff EnvOp r => PackageContext -> ClosureMod -> String -> IrUnit -> Eff r Int
+export writeIrUnitOfModEff : {r : Row} -> PackageContext -> ClosureMod -> String -> IrUnit -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) Int
 writeIrUnitOfModEff ctx m key unit =
   do
     path <- ownIrUnitPathEff ctx m

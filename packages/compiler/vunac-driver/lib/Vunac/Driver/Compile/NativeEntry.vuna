@@ -22,7 +22,7 @@ import Base.Effect.CoreApi as EffTypes
 -- 整包重新检查一次再 lowering：`PreparedTestEntry` 里的程序是「依赖摘要 + 干净模块 +
 -- 本次精化」的增量装配结果，增量装配里实例 / 字典定义的选取与全量路径不同；native
 -- 后端消费整程序 IR，必须与 `pack` 拿到同一份完整程序。
-export compileTestWrapper : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => PackageContext -> String -> String -> String -> Eff r (Check (Int, List Diagnostic))
+export compileTestWrapper : {r : Row} -> PackageContext -> String -> String -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (Int, List Diagnostic))
 compileTestWrapper ctx entry outDir name =
   do
     checkedR <- dtCheckTargetParts ctx (TargetEntry entry)

@@ -5,7 +5,7 @@ data StateOp : Type -> Type -> Type where
   Get : {s : Type} -> StateOp s s
   Put : {s : Type} -> s -> StateOp s Int
 
-get : (s : Type) -> {r : Row} -> {w : Member (EffLabel (StateOp s)) r} -> Eff r s
+get : (s : Type) -> {r : Row} -> Eff ((EffLabel (StateOp s)) :: r) s
 get s = sendCore (EffLabel (StateOp s)) "state" Get
 
 

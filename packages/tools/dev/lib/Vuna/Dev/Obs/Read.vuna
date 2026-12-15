@@ -34,7 +34,7 @@ export record ObsTrace(..) where
 -- | 读一个 trace 文件；返回逐行 `(行号, 事件)` 与截断 warning。
 -- `ErrC` 的情况：文件不存在/是目录/不可读（调用方映射到退出码 2）、非末行解析或结构不合法；
 -- 末尾半个 JSON 行只记 warning（见模块头）。
-export readTraceFull : HasEff FsOp r => String -> Eff r (Check ObsTrace)
+export readTraceFull : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (Check ObsTrace)
 readTraceFull path =
   do
     textR <- readText path
@@ -43,7 +43,7 @@ readTraceFull path =
       OkC text => pure (parseTraceText text)
 
 -- | 读 trace 的事件部分（行号 + 事件）；warning 丢弃（需要 warning 时用 `readTraceFull`）。
-export readTrace : HasEff FsOp r => String -> Eff r (Check (List (Int, ObsEvent)))
+export readTrace : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (Check (List (Int, ObsEvent)))
 readTrace path =
   do
     traceR <- readTraceFull path

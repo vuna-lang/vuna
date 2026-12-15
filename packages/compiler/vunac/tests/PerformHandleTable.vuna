@@ -1,7 +1,7 @@
 -- gh#126：`perform` / `handle` 的候选试错收敛成具名表。
 --
 -- 锁三件事：
---   * 候选顺序：裸变量 comp 先 rowRem，行多态 comp / 推断位先行首默认版；
+--   * 候选顺序：裸变量 comp 先 rowRestrict，行多态 comp / 推断位先行首默认版；
 --   * 判据只认裸变量；
 --   * 全失败时保留第一个候选的错误，后面的成功照常返回。
 module PerformHandleTable where

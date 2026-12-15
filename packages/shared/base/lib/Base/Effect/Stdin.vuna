@@ -20,16 +20,16 @@ export data StdinOp(..) : Type -> Type where
   ReadBytes : Nat -> StdinOp (Maybe String)
 
 -- | 通过命名实例读一行；EOF 给 `Nothing`（空行是 `Just ""`）。
-export stdinReadLine : HasEff StdinOp r => Eff r (Maybe String)
+export stdinReadLine : {r : Row} -> Eff (EffLabel StdinOp :: r) (Maybe String)
 stdinReadLine = sendCore (EffLabel StdinOp) "stdin" ReadLine
 
 -- | 通过命名实例最多读 `k` 个字节；有数据就立即返回（可能少于 k），EOF 给 `Nothing`。
-export stdinReadBytes : HasEff StdinOp r => Nat -> Eff r (Maybe String)
+export stdinReadBytes : {r : Row} -> Nat -> Eff (EffLabel StdinOp :: r) (Maybe String)
 stdinReadBytes k = sendCore (EffLabel StdinOp) "stdin" (ReadBytes k)
 
 -- | 一阶 handler：结果行删除 `StdinOp`。
-export handleStdin : {a : Type} -> {b : Type} -> {r : Row} -> {w : Member (EffLabel StdinOp) r} -> (a -> b) -> ((i : Type) -> (o : StdinOp i) -> (Base.Effect.Core.resIdx i o -> b) -> b) -> Eff r a -> Eff (rowRem (EffLabel StdinOp) r) b
-handleStdin ret opH comp = handleCore (EffLabel StdinOp) "stdin" ret opH comp
+export handleStdin : {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : StdinOp i) -> (Base.Effect.Core.resIdx i o -> b) -> b) -> Eff ((EffLabel StdinOp) :: r) a -> Eff r b
+handleStdin ret opH comp = handleCoreAt (EffLabel StdinOp) "stdin" ret opH comp
 
 -- ---------------------------------------------------------------
 -- 带行 handler（entry 自动预装用；不导出）
@@ -55,7 +55,7 @@ handleStdinHostHost comp =
   handleCoreAt (EffLabel StdinOp) "stdin" (\a => pure a) stdinOpHIOHost comp
 
 -- | entry 自动预装用（泛化 r）：把行头 `StdinOp` 的 send 翻译成宿主 intrinsic。
-runStdinHost : {r : Row} -> {a : Type} -> Eff (EffLabel StdinOp :: r) a -> Eff (rowAppend r [HostOp]) a
+runStdinHost : {r : Row} -> {a : Type} -> Eff (EffLabel StdinOp :: r) a -> Eff (rowExtend r [HostOp]) a
 runStdinHost comp = joinEff (handleStdinHostHost comp)
 
 -- | worker / 子计算用：安装默认实例的真实 handler，把宿主行收成 `Eff []`。

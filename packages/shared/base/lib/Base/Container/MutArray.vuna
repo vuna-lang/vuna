@@ -1,7 +1,7 @@
 -- | 定长原地可变数组：句柄是普通值，长度在分配时确定。
 --
 -- 读写下标是 `Nat`，越界是宿主 trap（与 `arrayGet` 一致）；`set` 写穿同一块存储，
--- 不返回新数组。分配与读写要求 `Member MutOp r`，`withMutArray` 在结束时关闭标记。
+-- 不返回新数组。分配与读写要求 `MutOp :: r`，`withMutArray` 在结束时关闭标记。
 -- 需要类型级生命周期（句柄不能逃出作用域）时用同模块的 `Scoped` 变体 + `Base.Container.Scope`。
 module Base.Container.MutArray where
 
@@ -22,26 +22,26 @@ export raw : MutArray a -> @vuna@MArray a
 raw (MutArray r) = r
 
 -- | 分配长度为 `cap`、元素全为 `init` 的数组。
-export new : {r : Row} -> {w : Member MutOp r} -> Nat -> a -> Eff r (MutArray a)
+export new : {r : Row} -> Nat -> a -> Eff (MutOp :: r) (MutArray a)
 new cap init = pure (MutArray (@vuna@prim_marrNew (natToInt cap) init))
 
 -- | 按下标读元素。
-export get : {r : Row} -> {w : Member MutOp r} -> MutArray a -> Nat -> Eff r a
+export get : {r : Row} -> MutArray a -> Nat -> Eff (MutOp :: r) a
 get m i = raise (@vuna@prim_marrGet (raw m) (natToInt i))
 
 -- | 按下标原地写元素。
-export set : {r : Row} -> {w : Member MutOp r} -> MutArray a -> Nat -> a -> Eff r Unit
+export set : {r : Row} -> MutArray a -> Nat -> a -> Eff (MutOp :: r) Unit
 set m i v =
   do
     _ <- raise (@vuna@prim_marrSet (raw m) (natToInt i) v)
     pure MkUnit
 
 -- | 数组长度（分配时给定的容量）。
-export size : {r : Row} -> {w : Member MutOp r} -> MutArray a -> Eff r Nat
+export size : {r : Row} -> MutArray a -> Eff (MutOp :: r) Nat
 size m = pure (natFromInt (@vuna@prim_marrLen (raw m)))
 
 -- | 把当前内容复制成不可变数组（单次 O(n) 拷贝；快照与后续写入互不影响）。
-export toArray : {r : Row} -> {w : Member MutOp r} -> MutArray a -> Eff r (Array a)
+export toArray : {r : Row} -> MutArray a -> Eff (MutOp :: r) (Array a)
 toArray m = pure (@vuna@prim_marrToArray (raw m))
 
 -- | 引入一个长度为 `cap`、元素全为 `init` 的作用域：结束时标记关闭、内容丢弃。

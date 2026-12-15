@@ -22,7 +22,7 @@ import Base.Effect.Env as EffEnv
 import Base.Effect.Process as EffProcess
 
 -- | 入口：解析参数并执行；用法错误退出 2。
-export runDoc : HasEff FsOp r, HasEff ConsoleOp r, HasEff EnvOp r, HasEff ProcessOp r => List String -> Eff r Int
+export runDoc : {r : Row} -> List String -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Int
 runDoc args =
   case parseCmdArgs ["doc"] args of
     ErrC e => docError (diagText e)
@@ -52,7 +52,7 @@ record DocScope where
   scopeExports : Maybe (List String)
 
 -- | 内部：校验目录、发现 scope、收集源文件后进入构建。
-docRun : HasEff FsOp r, HasEff ConsoleOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> String -> Bool -> Maybe String -> Eff r Int
+docRun : {r : Row} -> String -> String -> Bool -> Maybe String -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Int
 docRun dir out check pkgFilter =
   do
     dirR <- requireDirectory dir
@@ -72,7 +72,7 @@ docRun dir out check pkgFilter =
                   OkC files => docWithFiles out check scopes files
 
 -- | 内部：没有源文件时报错；`--check` 走缺失检查，否则渲染并写出。
-docWithFiles : HasEff FsOp r, HasEff ConsoleOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> Bool -> List DocScope -> List (DocScope, List String) -> Eff r Int
+docWithFiles : {r : Row} -> String -> Bool -> List DocScope -> List (DocScope, List String) -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Int
 docWithFiles out check scopes files =
   if length (filesOf files) == 0 then
     docError "no vuna sources found under the given directory; pass a package or source directory"
@@ -96,7 +96,7 @@ docWithFiles out check scopes files =
             pure 0
 
 -- | 内部：建父目录后写文件。
-writeDocFile : HasEff FsOp r, HasEff ProcessOp r => String -> String -> Eff r Int
+writeDocFile : {r : Row} -> String -> String -> Eff (EffLabel FsOp :: EffLabel ProcessOp :: r) Int
 writeDocFile out content =
   do
     _ <- ensureDirPath (parentOf out)
@@ -104,11 +104,11 @@ writeDocFile out content =
     pure 0
 
 -- | 内部：为每个 scope 收集源文件，结果与 scope 一一对应且顺序稳定。
-filesForScopes : HasEff FsOp r => List DocScope -> Eff r (Check (List (DocScope, List String)))
+filesForScopes : {r : Row} -> List DocScope -> Eff (EffLabel FsOp :: r) (Check (List (DocScope, List String)))
 filesForScopes scopes = traverseScopes scopes []
 
 -- | 内部：`filesForScopes` 的遍历实现。
-traverseScopes : HasEff FsOp r => List DocScope -> List (DocScope, List String) -> Eff r (Check (List (DocScope, List String)))
+traverseScopes : {r : Row} -> List DocScope -> List (DocScope, List String) -> Eff (EffLabel FsOp :: r) (Check (List (DocScope, List String)))
 traverseScopes [] acc = pure $ OkC $ reverse acc
 traverseScopes (s :: rest) acc =
   do
@@ -119,7 +119,7 @@ traverseScopes (s :: rest) acc =
 --
 -- 纯入口包没有 `lib/`；不能用整个包目录兜底，否则会把 `tests/fixtures` 里的
 -- 片段当成独立模块扫描。
-scopeSourceFiles : HasEff FsOp r => DocScope -> Eff r (List String)
+scopeSourceFiles : {r : Row} -> DocScope -> Eff (EffLabel FsOp :: r) (List String)
 scopeSourceFiles s =
   let
     libDir = "${scopeDir s}/lib"
@@ -146,7 +146,7 @@ filesOf : List (DocScope, List String) -> List String
 filesOf pairs = concatMap secondOf pairs
 
 -- | 内部：按 scope 构建模块并应用 `[export]` 过滤，最后组装成 `DocBook`。
-buildBook : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => List DocScope -> List (DocScope, List String) -> Eff r (Check DocBook)
+buildBook : {r : Row} -> List DocScope -> List (DocScope, List String) -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check DocBook)
 buildBook scopes files =
   do
     let
@@ -222,7 +222,7 @@ findDocModule name (m :: rest) = if moduleName m == name then Just m else findDo
 -- 包发现
 -- ---------------------------------------------------------------
 -- | 内部：有 `vuna.toml` 时按 workspace 包发现，否则把 DIR 当成单个匿名 scope；`--package` 只做过滤。
-scopesFor : HasEff FsOp r, HasEff EnvOp r => String -> Maybe String -> Eff r (Check (List DocScope))
+scopesFor : {r : Row} -> String -> Maybe String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check (List DocScope))
 scopesFor dir pkgFilter =
   do
     hasManifest <- fsFileExists "${dir}/vuna.toml"
@@ -252,7 +252,7 @@ filterScopes (Just name) scopes = filter (\s => scopeName s == name) scopes
 -- --check
 -- ---------------------------------------------------------------
 -- | 内部：`--check` 的判定：没有缺失时打印 ok 并返回 0，否则逐条打印缺失项并返回 1。
-runCheck : HasEff ConsoleOp r => DocBook -> Eff r Int
+runCheck : {r : Row} -> DocBook -> Eff (EffLabel ConsoleOp :: r) Int
 runCheck book =
   if length (missingDocs book) == 0 then
     do
@@ -265,7 +265,7 @@ runCheck book =
       pure 1
 
 -- | 内部：逐行打印缺失项。
-printMissing : HasEff ConsoleOp r => List String -> Eff r Int
+printMissing : {r : Row} -> List String -> Eff (EffLabel ConsoleOp :: r) Int
 printMissing [] = pure 0
 printMissing (line :: rest) =
   do
@@ -292,7 +292,7 @@ missingInItem m item =
 -- 写出
 -- ---------------------------------------------------------------
 -- | 内部：统一错误出口：打印后返回退出码 2。
-docError : HasEff ConsoleOp r => String -> Eff r Int
+docError : {r : Row} -> String -> Eff (EffLabel ConsoleOp :: r) Int
 docError e =
   do
     _ <- consolePrint "error: ${e}\n"

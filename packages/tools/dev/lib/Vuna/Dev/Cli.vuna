@@ -32,7 +32,7 @@ import Base.Effect.Process as EffProcess
 import Base.Effect.CoreApi as EffTypes
 
 -- | `vuna-dev <sub>` 的入口。
-export devArgs : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => List String -> Eff r Int
+export devArgs : {r : Row} -> List String -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Int
 devArgs ("changed" :: more) = changedArgs more
 devArgs ("verify" :: more) = VerifyCli.verifyArgs more
 devArgs ("obs" :: more) = runObs more
@@ -58,11 +58,11 @@ devArgs (bad :: _) =
     ["changed", "checks", "verify", "obs", "errors", "ir", "macro", "map", "api"]
 
 -- | `vuna-dev ir dump [--out FILE] DIR`：检查 + lowering 后打印确定性 IR。
-irDumpArgs : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => List String -> Eff r Int
+irDumpArgs : {r : Row} -> List String -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Int
 irDumpArgs rest = dumpGo Nothing Nothing [] [] rest
 
 -- | 解析 `ir dump` 的 flag / 位置参数；只接受一个包目录。
-dumpGo : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => Maybe String -> Maybe String -> List String -> List String -> List String -> Eff r Int
+dumpGo : {r : Row} -> Maybe String -> Maybe String -> List String -> List String -> List String -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Int
 dumpGo out after onlys dirs rest =
   case rest of
     "--out" :: path :: more => dumpGo (Just path) after onlys dirs more
@@ -94,7 +94,7 @@ isNativeDumpMode : String -> Bool
 isNativeDumpMode a = a == "repr" || a == "repr-cps" || startsWith "native." a
 
 -- | 纯 native 模式：把 `--after` 原样交给调试入口。
-runNativeDump : HasEff EnvOp r, HasEff ProcessOp r => Maybe String -> String -> String -> Eff r Int
+runNativeDump : {r : Row} -> Maybe String -> String -> String -> Eff (EffLabel EnvOp :: EffLabel ProcessOp :: r) Int
 runNativeDump out after dir =
   do
     configured <- envGetEnv "VUNA_NATIVE_IR"
@@ -113,7 +113,7 @@ outArgs (Just path) = ["--out", path]
 -- | `--only` 列表里同时点了 native 与本地（ir.* / wasm.*）的 pass：native 名字交给
 -- 调试入口，其余仍在进程内，两段文本拼接后按同一个 `--out` / stdout 输出。
 -- | 混合 `--only`：native 名字走调试入口，其余在进程内，两段文本拼接输出。
-runDumpMixed : HasEff FsOp r, HasEff ConsoleOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => Maybe String -> List String -> String -> Eff r Int
+runDumpMixed : {r : Row} -> Maybe String -> List String -> String -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Int
 runDumpMixed out names dir =
   do
     let
@@ -129,7 +129,7 @@ runDumpMixed out names dir =
 
 -- | 内部：native pass / repr 由调试入口批量输出（`--only` 可重复）。用 `--out` 落临时文件，
 -- 工具侧再拼接到本地文本里；退出码非 0 时保留子进程已打印的错误。
-dumpNativeOnly : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => List String -> String -> Eff r (Int, String)
+dumpNativeOnly : {r : Row} -> List String -> String -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, String)
 dumpNativeOnly names dir =
   if length names == 0 then
     pure (0, "")
@@ -156,7 +156,7 @@ dumpNativeOnly names dir =
               pure (0, text)
 
 -- | 纯本地模式：`vuna-dev` 进程内 dump。
-runDump : HasEff FsOp r, HasEff ConsoleOp r, HasEff EnvOp r, HasEff ProcessOp r => Maybe String -> String -> List String -> String -> Eff r Int
+runDump : {r : Row} -> Maybe String -> String -> List String -> String -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Int
 runDump out after onlys dir =
   do
     r <- dumpText onlys after dir
@@ -165,7 +165,7 @@ runDump out after onlys dir =
       OkC text => emitOut out text
 
 -- | 加载包上下文并产出 dump 文本（返回 `Check` 而不是直接输出）。
-dumpText : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => List String -> String -> String -> Eff r (Check String)
+dumpText : {r : Row} -> List String -> String -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check String)
 dumpText onlys after dir =
   do
     pkgR <- loadPackage dir
@@ -179,7 +179,7 @@ dumpText onlys after dir =
             OkC ctx => dumpIr onlys after ctx (packageEntry pkg)
 
 -- | 按 `--out` / stdout 输出一段文本。
-emitOut : HasEff FsOp r, HasEff ConsoleOp r => Maybe String -> String -> Eff r Int
+emitOut : {r : Row} -> Maybe String -> String -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: r) Int
 emitOut (Just path) text =
   do
     _ <- fsWriteFile path text
@@ -191,7 +191,7 @@ emitOut Nothing text =
     pure 0
 
 -- | 内部：`vuna-dev errors gen [ROOT]`——ROOT 默认 `.`。
-genErrorsArgs : HasEff FsOp r, HasEff ConsoleOp r, HasEff ProcessOp r => List String -> Eff r Int
+genErrorsArgs : {r : Row} -> List String -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ProcessOp :: r) Int
 genErrorsArgs rest =
   case parseCmdArgsIn DevSpec.commands ["errors", "gen"] rest of
     ErrC e => toolError (diagText e)

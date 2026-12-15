@@ -9,14 +9,14 @@ import Base.Data.Nat as Nat
 import Base.Class.Monad
 import Base.Class.Num
 
-bump : {r : Row} -> {w : Member MutOp r} -> MutRef Int -> Int -> Eff r Int
+bump : {r : Row} -> MutRef Int -> Int -> Eff (MutOp :: r) Int
 bump counter k =
   do
     v <- MutRef.read counter
     MutRef.write counter (v + 1)
     pure k
 
-abortOnce : {r : Row} -> {w : Member MutOp r} -> MutRef Int -> Int -> Eff r Int
+abortOnce : {r : Row} -> MutRef Int -> Int -> Eff (MutOp :: r) Int
 abortOnce counter k =
   do
     _ <-
@@ -30,7 +30,7 @@ abortOnce counter k =
         )
     pure k
 
-loop : {r : Row} -> {w : Member MutOp r} -> MutRef Int -> Nat -> Eff r Int
+loop : {r : Row} -> MutRef Int -> Nat -> Eff (MutOp :: r) Int
 loop counter n =
   case n of
     Zero => pure 0

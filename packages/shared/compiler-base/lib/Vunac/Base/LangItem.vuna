@@ -39,15 +39,9 @@ export data LangItem(..) : Type where
   LiEffRowFamilyName : LangItem
   LiEffRowNilCtor : LangItem
   LiEffRowConsCtor : LangItem
-  LiEffRowRemName : LangItem
-  LiEffRowAppendName : LangItem
   LiEffRowRestrictName : LangItem
   LiEffRowExtendName : LangItem
-  LiEffMemberFamilyName : LangItem
-  LiEffMemberHereCtor : LangItem
-  LiEffMemberThereCtor : LangItem
   LiEffLabelName : LangItem
-  LiEffHasEffName : LangItem
   LiEffTypeName : LangItem
   LiEffHostOpName : LangItem
   LiEffUnitTypeName : LangItem
@@ -124,15 +118,9 @@ langItemText LiTodoIntrinsicName = "todo"
 langItemText LiEffRowFamilyName = "Core.Row"
 langItemText LiEffRowNilCtor = "Core.Row.Nil"
 langItemText LiEffRowConsCtor = "Core.Row.::"
-langItemText LiEffRowRemName = "Core.rowRem"
-langItemText LiEffRowAppendName = "Core.rowAppend"
 langItemText LiEffRowRestrictName = "Core.rowRestrict"
 langItemText LiEffRowExtendName = "Core.rowExtend"
-langItemText LiEffMemberFamilyName = "Core.Member"
-langItemText LiEffMemberHereCtor = "Core.Member.Here"
-langItemText LiEffMemberThereCtor = "Core.Member.There"
 langItemText LiEffLabelName = "Core.EffLabel"
-langItemText LiEffHasEffName = "Core.HasEff"
 langItemText LiEffTypeName = "Core.Eff"
 langItemText LiEffHostOpName = "Core.HostOp"
 langItemText LiEffUnitTypeName = "Core.EffUnit"

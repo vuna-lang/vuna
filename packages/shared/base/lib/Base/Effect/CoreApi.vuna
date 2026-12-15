@@ -6,5 +6,5 @@
 -- 仍导入 `Base.Effect.Core`。
 module Base.Effect.CoreApi where
 
-export import Core (Eff(..), Row(..), EffLabel(..), Member(..), rowRem, rowAppend, effPrim, weaken, runPure, runEff)
+export import Core (Eff(..), Row(..), EffLabel(..), rowRestrict, rowExtend, effPrim, weaken, runPure, runEff)
 export import Base.Effect.Core (weakenRow, raise, raiseTo, Scoped, scope, handleScoped, handleSelf, sendCore, performCoreLabel, handleCore, handleCoreLin, discardLinFun, EffSig, sigFn, sigOf, handleWithLabel, handleWithAtLabel, bracket, finally, joinEff, joinEffNilOuter)

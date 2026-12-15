@@ -112,7 +112,7 @@ export memoKeyOf : String -> Int
 memoKeyOf addr = digestIntOf addr
 
 -- | 从环境构造会话 memo。`VUNA_MEMO=1` 或预算为 0 都关闭。
-export unitMemoFromEnvEff : HasEff EnvOp r => Eff r UnitMemo
+export unitMemoFromEnvEff : {r : Row} -> Eff (EffLabel EnvOp :: r) UnitMemo
 unitMemoFromEnvEff =
   do
     off <- envGetEnv memoEnableEnv
@@ -504,21 +504,21 @@ obsBytesEff memo =
     pure ()
 
 -- | 读 memo 是否已激活。
-export memoActiveEff : {r : Row} -> {w : Member MutOp r} -> MutRef UnitMemo -> Eff r Bool
+export memoActiveEff : {r : Row} -> MutRef UnitMemo -> Eff (MutOp :: r) Bool
 memoActiveEff ref =
   do
     memo <- MutRef.read ref
     pure (memoActive memo)
 
 -- | 激活会话 memo。
-export memoActivateEff : {r : Row} -> {w : Member MutOp r} -> MutRef UnitMemo -> Eff r Unit
+export memoActivateEff : {r : Row} -> MutRef UnitMemo -> Eff (MutOp :: r) Unit
 memoActivateEff ref =
   do
     memo <- MutRef.read ref
     MutRef.write ref (memoActivatePure memo)
 
 -- | 查表；hit / miss 归调用方按「是否实际解码」计数。
-export memoLookupEff : {r : Row} -> {w : Member MutOp r} -> MutRef UnitMemo -> Int -> Eff r (Maybe ElabUnit)
+export memoLookupEff : {r : Row} -> MutRef UnitMemo -> Int -> Eff (MutOp :: r) (Maybe ElabUnit)
 memoLookupEff ref key =
   do
     memo <- MutRef.read ref
@@ -527,14 +527,14 @@ memoLookupEff ref key =
     pure found
 
 -- | 查 key 是否在表内。
-export memoHasEff : {r : Row} -> {w : Member MutOp r} -> MutRef UnitMemo -> Int -> Eff r Bool
+export memoHasEff : {r : Row} -> MutRef UnitMemo -> Int -> Eff (MutOp :: r) Bool
 memoHasEff ref key =
   do
     memo <- MutRef.read ref
     pure (memoHas memo key)
 
 -- | 写回路径：第一次写激活会话（之后读路径才开始命中）。
-export memoInsertWriteEff : {r : Row} -> {w : Member MutOp r} -> MutRef UnitMemo -> Int -> ElabUnit -> Int -> Eff r Unit
+export memoInsertWriteEff : {r : Row} -> MutRef UnitMemo -> Int -> ElabUnit -> Int -> Eff (MutOp :: r) Unit
 memoInsertWriteEff ref key unit bytes =
   do
     memo <- MutRef.read ref
@@ -542,7 +542,7 @@ memoInsertWriteEff ref key unit bytes =
     memoInsertEff ref key unit bytes
 
 -- | 插入 / 覆盖条目并发出淘汰与占用读数。
-export memoInsertEff : {r : Row} -> {w : Member MutOp r} -> MutRef UnitMemo -> Int -> ElabUnit -> Int -> Eff r Unit
+export memoInsertEff : {r : Row} -> MutRef UnitMemo -> Int -> ElabUnit -> Int -> Eff (MutOp :: r) Unit
 memoInsertEff ref key unit bytes =
   do
     memo <- MutRef.read ref
@@ -552,7 +552,7 @@ memoInsertEff ref key unit bytes =
     obsBytesEff memo1
 
 -- | 进入 memo scope。
-export memoScopeBeginEff : {r : Row} -> {w : Member MutOp r} -> MutRef UnitMemo -> Eff r Unit
+export memoScopeBeginEff : {r : Row} -> MutRef UnitMemo -> Eff (MutOp :: r) Unit
 memoScopeBeginEff ref =
   do
     memo <- MutRef.read ref
@@ -561,7 +561,7 @@ memoScopeBeginEff ref =
     obsEvictsEff evicts
 
 -- | 退出 memo scope 并发出读数。
-export memoScopeEndEff : {r : Row} -> {w : Member MutOp r} -> MutRef UnitMemo -> Eff r Unit
+export memoScopeEndEff : {r : Row} -> MutRef UnitMemo -> Eff (MutOp :: r) Unit
 memoScopeEndEff ref =
   do
     memo <- MutRef.read ref
@@ -571,7 +571,7 @@ memoScopeEndEff ref =
     obsBytesEff memo1
 
 -- | 登记一个依赖方已完成。
-export memoReleaseEff : {r : Row} -> {w : Member MutOp r} -> MutRef UnitMemo -> Int -> Eff r Unit
+export memoReleaseEff : {r : Row} -> MutRef UnitMemo -> Int -> Eff (MutOp :: r) Unit
 memoReleaseEff ref key =
   do
     memo <- MutRef.read ref
@@ -580,14 +580,14 @@ memoReleaseEff ref key =
     obsEvictsEff evicts
 
 -- | 把查询图交给 memo（未激活时暂存）。
-export memoSeedGraphEff : {r : Row} -> {w : Member MutOp r} -> MutRef UnitMemo -> List GraphNode -> Eff r Unit
+export memoSeedGraphEff : {r : Row} -> MutRef UnitMemo -> List GraphNode -> Eff (MutOp :: r) Unit
 memoSeedGraphEff ref nodes =
   do
     memo <- MutRef.read ref
     MutRef.write ref (memoSeedGraphPure memo nodes)
 
 -- | 会话收尾并发出占用倒数。
-export memoFinishEff : {r : Row} -> {w : Member MutOp r} -> MutRef UnitMemo -> Eff r Unit
+export memoFinishEff : {r : Row} -> MutRef UnitMemo -> Eff (MutOp :: r) Unit
 memoFinishEff ref =
   do
     memo <- MutRef.read ref
@@ -596,7 +596,7 @@ memoFinishEff ref =
     obsBytesEff memo1
 
 -- | 会话收尾读数：一行 info 日志（opens 之外最直接的命中 / 淘汰信号）。
-export memoSummaryLogEff : {r : Row} -> {w : Member MutOp r} -> MutRef UnitMemo -> Eff r Unit
+export memoSummaryLogEff : {r : Row} -> MutRef UnitMemo -> Eff (MutOp :: r) Unit
 memoSummaryLogEff ref =
   do
     memo <- MutRef.read ref

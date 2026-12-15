@@ -1,5 +1,5 @@
 -- | 名字身份：局部 / 全局 / 内建 / 宏 / 洞，唯一的字符串分类入口，以及内建名字在
--- AST 形状里的识别（`Member` 约束）。
+-- AST 形状里的识别（预置名 / 语法标记）。
 module Vunac.Frontend.Name where
 
 import Base
@@ -76,48 +76,6 @@ firstPartyPackages = ["vuna-base", "core", "vunac-base", "vunac", "vuna-obs"]
 -- 因此同样不放行。
 export allowsInternalNames : String -> Bool
 allowsInternalNames pkg = isFirstPartyPackage pkg
-
--- ---------------------------------------------------------------
--- 效应成员约束的表达式形状
--- ---------------------------------------------------------------
--- 这是 `HasEff` / `Member` 约束形状的唯一识别点；`Elab.Sig`（量化域覆盖）与
--- `Elab.Driver`（挑出约束走证明 binder）都从这里取，不再各写一份。
---
--- `Member e r` 是显式证明约束（`e` 已经是行条目，如 `MutOp`）；`HasEff e r` 是 op 族的
--- 签名糖（`e` 是 `Type -> Type`）。
-export isMemberConstraintExpr : Expr -> Bool
-isMemberConstraintExpr (EApp (EVar g _) args _) = g == effMemberFamilyName && length args == 2
-isMemberConstraintExpr _ = False
-
--- | `HasEff e r` 约束糖：`e` 是 op 族，展开成 `Member (EffLabel e) r`。
-export isHasEffConstraintExpr : Expr -> Bool
-isHasEffConstraintExpr (EApp (EVar g _) args _) = g == effHasEffName && length args == 2
-isHasEffConstraintExpr _ = False
-
--- | 走证明 binder 的约束形状（`Member` 与 `HasEff`）。
-export isEffConstraintExpr : Expr -> Bool
-isEffConstraintExpr e = isMemberConstraintExpr e || isHasEffConstraintExpr e
-
--- | 约束里的域覆盖：`Member (EffLabel e) r` / `HasEff e r` 的 `r` 是 Row。
---   `r` 不是裸变量时不产生覆盖（返回空列表是正常结果，不是错误）。
-export memberDomainOverridesOf : Expr -> List (String, Expr)
-memberDomainOverridesOf (e@(EApp (EVar g _) args _)) =
-  if isEffConstraintExpr e then
-    case args of
-      [_, rExpr] => overrideParts rExpr
-      _ => []
-  else
-    []
-memberDomainOverridesOf _ = []
-
-overrideParts : Expr -> List (String, Expr)
-overrideParts rExpr =
-  let
-    rPart =
-      case rExpr of
-        EVar r rsp => [(r, EVar (effRowFamilyName) rsp)]
-        _ => []
-  in rPart
 
 -- | 已解析名字的字符串 → 身份。顺序即优先级：洞 / 宏 / 编译器内部名 / 内建 / 全局 / 局部。
 export classifyName : String -> RName

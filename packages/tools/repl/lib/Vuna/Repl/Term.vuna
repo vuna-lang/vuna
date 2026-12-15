@@ -42,7 +42,7 @@ shellEscaped (c :: rest) =
   if c == 39 then "'\\''${shellEscaped rest}" else strPack [c] ++ shellEscaped rest
 
 -- | 会话级临时路径（`stty` 状态 / 尺寸文件）；同一进程内用 `clockNow` 保证不撞名。
-export termTmpPath : HasEff ClockOp r, HasEff EnvOp r => Int -> Eff r String
+export termTmpPath : {r : Row} -> Int -> Eff (EffLabel ClockOp :: EffLabel EnvOp :: r) String
 termTmpPath _ =
   do
     base <- termTempBase 0
@@ -50,7 +50,7 @@ termTmpPath _ =
     pure "${base}/vuna-repl-term-${now}"
 
 -- | 内部：临时目录根——`TMPDIR`（去掉尾随 `/`），未设置时用 `/tmp`。
-termTempBase : HasEff EnvOp r => Int -> Eff r String
+termTempBase : {r : Row} -> Int -> Eff (EffLabel EnvOp :: r) String
 termTempBase _ =
   do
     env <- envGetEnv "TMPDIR"
@@ -58,11 +58,11 @@ termTempBase _ =
       (if env == "" then "/tmp" else if endsWith "/" env then substring 0 (byteLength env - 1) env else env)
 
 -- | 删除文件（`rm -f`），返回子命令退出码。
-export rmFile : HasEff ProcessOp r => String -> Eff r Int
+export rmFile : {r : Row} -> String -> Eff (EffLabel ProcessOp :: r) Int
 rmFile path = childRunIn "/" ["rm", "-f", path]
 
 -- | `stty -g > path`：把终端状态保存到 `path`；成功且文件存在给 0，否则给非 0。
-export termSaveState : HasEff FsOp r, HasEff ProcessOp r => String -> Eff r Int
+export termSaveState : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel ProcessOp :: r) Int
 termSaveState path =
   do
     code <- childRunIn "." ["sh", "-c", "stty -g > ${shellQuote path}"]
@@ -74,7 +74,7 @@ termSaveState path =
       pure 1
 
 -- | `stty <saved>`：按保存的状态恢复终端（并删掉状态文件）；失败再试 `stty sane`。
-export termRestoreState : HasEff FsOp r, HasEff ProcessOp r => String -> Eff r Int
+export termRestoreState : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel ProcessOp :: r) Int
 termRestoreState path =
   do
     textR <- readText path
@@ -89,20 +89,20 @@ termRestoreState path =
       if code == 0 then pure 0 else childRunIn "." ["stty", "sane"]
 
 -- | `stty raw -echo min 1 time 0`：进入原始模式（不回显），逐字节阻塞读。
-export termEnterRaw : HasEff ProcessOp r => Int -> Eff r Int
+export termEnterRaw : {r : Row} -> Int -> Eff (EffLabel ProcessOp :: r) Int
 termEnterRaw _ = childRunIn "." ["stty", "raw", "-echo", "min", "1", "time", "0"]
 
 -- | `stty min 0 time 1`：0.1s 超时读——无输入时读字节返回 -1，调用方据此轮询（Esc 序列探测、
 -- resize 检测）。
-export termReadTimeout : HasEff ProcessOp r => Int -> Eff r Int
+export termReadTimeout : {r : Row} -> Int -> Eff (EffLabel ProcessOp :: r) Int
 termReadTimeout _ = childRunIn "." ["stty", "min", "0", "time", "1"]
 
 -- | `stty min 1 time 0`：恢复逐字节阻塞读。
-export termReadBlock : HasEff ProcessOp r => Int -> Eff r Int
+export termReadBlock : {r : Row} -> Int -> Eff (EffLabel ProcessOp :: r) Int
 termReadBlock _ = childRunIn "." ["stty", "min", "1", "time", "0"]
 
 -- | 读 1 字节；EOF 或超时返回 -1（没有读到字节）。
-export termReadByte : HasEff StdinOp r => Int -> Eff r Int
+export termReadByte : {r : Row} -> Int -> Eff (EffLabel StdinOp :: r) Int
 termReadByte _ =
   do
     s <- stdinReadBytes (natFromInt 1)
@@ -116,7 +116,7 @@ termReadByte _ =
       )
 
 -- | 终端列数：`stty size` 的第二列；查询失败、非数字或非正数时给缺省值 80。
-export termWidth : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => Int -> Eff r Int
+export termWidth : {r : Row} -> Int -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Int
 termWidth _ =
   do
     base <- termTmpPath 0
@@ -143,5 +143,5 @@ termWidth _ =
           )
 
 -- | 往 stdout 写一段文本（不换行），返回写入的字节数。
-export writeOut : HasEff ConsoleOp r => String -> Eff r Int
+export writeOut : {r : Row} -> String -> Eff (EffLabel ConsoleOp :: r) Int
 writeOut s = fmap natToInt (consolePrint s)

@@ -14,13 +14,13 @@
 | 表示 | 运行时就是 thunk：`MkEff : (EffUnit -> a) -> Eff r a` 不分配包装（native / wasm 的构造子与 `case` 按恒等展开）；`MkEff` 不导出 |
 | main 入口 | `main : Eff r a`（内建宿主标签由 entry 预装 handler）；入口生成 `runMain` 调用（内建 handler 已折叠进行） |
 | 执行 | `runPure : Eff [] a -> a`（纯动作，行必须 Nil）；不导出的 `runMain` 执行折叠后带 `HostOp` 的动作。两者运行时都是 `runThunk` 应用 dummy 令牌 |
-| 行 | `Row` / `(::)` / `Nil` + `Member`；条目身份是条目类型（`EffLabel f` 只是 kind-lift）；行是集合，`rowAppend` 是并集、`rowRem` 是集合差（`HostOp` 不归约），运行时按 key 路由（每族一个实例） |
+| 行 | `Row` / `(::)` / `Nil`；条目身份是条目类型（`EffLabel f` 只是 kind-lift）；行是集合，`rowExtend` 是并集、`rowRestrict` 是集合差（`HostOp` 不归约），运行时按 key 路由（每族一个实例） |
 
 - **`main : Eff [] a` 的行检查在类型期**：entry 处仍有未处理行报 `TC_UnhandledEffects`；核心
   求值路径遇到动作入口报 `[CG_InterpCannotExecuteEffects]`（纯核心求值器只跑纯 main）。
 - **`Eff []` 表示纯**：求值不观察也不改变外部世界（发散与不变式破坏不计）。宿主交互只能出现
   在 `HostOp` 行里（`HostOp` 在 `Core`，关闭器在 `Base.Effect.Host`），宿主原语的类型固定为
-  `Eff [HostOp] a`，`rowRem` 不对 `HostOp` 归约；确定性的内部可变状态经 `MutOp` 标记行表达
+  `Eff [HostOp] a`，`rowRestrict` 不对 `HostOp` 归约；确定性的内部可变状态经 `MutOp` 标记行表达
   （`with*` 关闭），所以 `Eff []` 里读不到任何可变句柄。
 - **信任入口只有两个**：`Core.runEff : {r : Row} -> Eff r a -> a`（任意行，供库内 handler /
   `bracket` 实现）与 `Base.Effect.Host.runHost : Eff [HostOp] a -> a`（只接受宿主行）。
@@ -42,7 +42,7 @@
   kind-lift（`f : Type -> Type` 不是 `Type`），把 op 族包成行条目；`MutOp` 这类本身
   就是 `Type` 的标记直接作条目。用户写 `Eff [ConsoleOp, FooOp Nat]`。
 - **行是无序集合**：`[A, B]` 与 `[B, A]` 定义性相等；重复条目等价于一个
-  （`rowAppend` 是集合并、`rowRem` 删除所有相等条目）。行字面量里写重复条目不是新能力：
+  （`rowExtend` 是集合并、`rowRestrict` 删除所有相等条目）。行字面量里写重复条目不是新能力：
   没有实例名，派发只按 key；需要多份独立状态 / 多套 handler 时用不同的参数化族或
   类型级 tag，不用 String。
 - **每族一个实例**：同一参数化的 op 族在行里只算一个条目；派发只按 key（sender 与
@@ -76,59 +76,21 @@
   段表随解表一起回写，后续 `newMeta` 不会撞号。刚性行尾不参与这条规则。
 - **快路径**：书写顺序相同、长度相同的行按位逐条合一，命中时不做去重与集合匹配。
 - **去重只在集合匹配路径做**：条目含未解 meta 时不参与去重（标签未定时不合并）。
-- 行仍是擦除索引；删除 / 拼接的归约在 `Core/Eval`（`rowRemReduce` / `appendReduce`），
+- 行仍是擦除索引；删除 / 拼接的归约在 `Core/Eval`（`rowRestrictReduce` / `extendReduce`），
   只决定类型层结果，不产生运行时值。
 
-### `Member` 与 `HasEff` 签名糖
+### 效应成员
 
-- `Member : Type -> Row -> Type 1` 是归纳族，只有 `Here` / `There`；索引是**行条目**
-  （`EffLabel f`，或 `MutOp` 这类裸标记）。
-- op 族的约束用 `HasEff e r =>` 签名糖（内部为 `Member (EffLabel e) r`，生成隐式 `Rig0`
-  证明 binder）；`e` 是 `Type -> Type` 的 op 族。能力标记没有对应的糖，写显式
-  `{w : Member MutOp r}`。
-- 显式 binder 也可以直接写 `{w : Member (EffLabel e) r}`（此时 `r : Row` 需自己声明）。
-- 精化器按行结构构造证明（定义级 ctx 收尾），调用点不写名字。
-- 隐式证明只从行解：探测计数 + 唯一候选才提交；**拒绝贪婪 Here**（必须全扫描）。
-- 行未解时报未解，不发明行结构。
-
-### 成员求解规则
-
-表面糖 `HasEff e r =>` 展开成 `Member (EffLabel e) r`，求解器看到的是
-`Member ?label ?r`（`?label` 如 `EffLabel (FooOp ?s)`）：
-
-| 扫描结果 | 结果 |
-| --- | --- |
-| 行是未解 `VMeta` / 未知形态 | 推迟（`MemberStuck`；不发明行） |
-| 0 候选 + 具体 `Nil` | `MemberAbsent`（缺效应诊断） |
-| 0 候选 + 刚性开放尾 | `MemberStuck`（推迟） |
-| 恰好 1 条匹配 | 在目标条目上提交条目合一，构造 `Here` / `There` |
-| ≥2 条匹配 + 标签含未解 meta | 推迟（`MemberStuck`；候选不唯一） |
-| ≥2 条匹配 + 标签具体 | 行是集合，重复条目在比较时折叠；证明取最近一处（任一位置都合法） |
-
-每个条目对标签做一次 **`convEc` 探测**（在快照 Ec 上跑、结果丢弃，不提交解表）来计数；
-只有唯一候选才真正提交。参数化标签（`EffLabel (FooOp ?s)` vs 行里的
-`EffLabel (FooOp Nat)`）靠标签探测匹配。**禁止贪婪 Here**：计数先于证明构造。
-
-**开放行的收束**：`{r : Row}` 这种刚性开放尾行下不可能数完全部标签候选，所以扫描到未知
-尾部即收束为「具体前缀的候选 + open 标记」——0 候选 + 具体 `Nil` → 缺效应，0 候选 + 开放尾
-→ 推迟；前缀有候选即可构造 `Here` / `There`。
-
-### 行删除
-
-`rowRem : Type -> Row -> Row` 从行里删除所有与该条目相等的出现（集合差；
-`rowRem (EffLabel ConsoleOp) r`）。它不是类型族，由编译器按条目类型的值结构相等归约
-（`Core/Eval.rowRemReduce`）。归约前对条目做一次 `force`：解表不改写已构造好的 value，
-已解 meta 在结果行里仍是 `VMeta` 节点（`handle` 语法依赖这条才让结果行归约掉）。
-它是公理 + 归约，不能写成类型族。`HostOp` 是例外：源码层 `rowRem` 不对它归约，关闭宿主行
-只有 entry 的 `runMain`。`rowAppend` 的归约是集合并：`rowAppend Nil t = t`、
-`rowAppend r Nil = r`、闭侧前缀 ∪ 另一侧（重复条目折叠）。
+签名直接写行表达式，不再有成员证明：`consolePrint : {r : Row} -> String -> Eff (EffLabel ConsoleOp :: r) Nat`。
+调用点的行与签名行按集合合一（`EffLabel ConsoleOp` 在期望位置，尾部由实际行补齐），
+不需要隐式证明 binder。
 
 ## `perform` 与 `handle`
 
 | 写法 | 降级目标 |
 | --- | --- |
 | `perform (Print s)` | `Base.Effect.Core.performCoreLabel "<op族规范名>" (sigFn (\i => ConsoleOp i)) (Print s)`；标签 = `EffLabel (sigOf sig)`，key = op 族规范名，结果类型 = op 的索引 |
-| `handle comp { return x -> e1  C p k -> e2 }` | `Base.Effect.Core.handleWithLabel "<op族规范名>" (sigFn (\i => <Op> <族参数洞…> i)) comp (\x => e1) (\i, o, k => case o of { C p => e2 })`；结果行 `rowRem (EffLabel (sigOf sig)) r` |
+| `handle comp { return x -> e1  C p k -> e2 }` | `Base.Effect.Core.handleWithLabel "<op族规范名>" (sigFn (\i => <Op> <族参数洞…> i)) comp (\x => e1) (\i, o, k => case o of { C p => e2 })`；comp 的行首就是被处理条目，结果行是尾行 |
 | `handle`（comp 行多态） | `Base.Effect.Core.handleWithAtLabel "<op族规范名>" sig comp ret opH`；comp 的行首就是被处理的条目，结果行是剩下的 `er` |
 | `[ConsoleOp]` | `EffLabel ConsoleOp :: Nil` |
 | `[FooOp Nat]` | `EffLabel (FooOp Nat) :: Nil` |
@@ -155,11 +117,9 @@ handle comp {
 - **op 族从 clause 构造子推断**：所有 clause 头构造子必须同族（`TC_HandleClauseFamilyMismatch`），
   族名不需要显式写出；显式参数不是类型的族报 `TC_HandleFamilyUnsupported`。
 - **子句必须穷尽**该 op 族（合成 case 走普通覆盖检查，缺一个构造子即 `TC_NotExhaustive`）。
-- **行多态 comp**（`handle (pure e) { … }`、内联 do 块）：`handleWithLabel` 的 `r` 仍未解、
-  结果行 `rowRem (EffLabel (sigOf sig)) r` 归约不了，check 位置失败后改降级到
-  `handleWithAtLabel`：comp 的行被定成 `EffLabel e :: er`（条目在行首）、结果行就是 `er`。
-  正常 handler 完全体（comp 是参数或行首已有的具体行）仍走 `handleWithLabel`，支持条目在行中
-  任意位置。
+- **行多态 comp**（`handle (pure e) { … }`、内联 do 块）：降级到
+  `handleWithAtLabel` / `handleWithLabel`：comp 的行定成 `EffLabel e :: er`（集合语义下
+  “行首”只是一种书写），结果行就是 `er`。
 - **语法编码**：`perform` / `handle` 不新增 `Expr` 构造子，用保留名标记
   `EVar "@vuna@perform"` / `@vuna@handle@ret` / `@vuna@handle@op` 编码，Elab 按标记降级；
   `exprSpan`、Fmt、Index、LSP 的结构遍历按标记处理。
@@ -167,9 +127,9 @@ handle comp {
   记录字面量）在源里建议加括号，`fmt` 回渲染时自动补（`renderHandleCompGo`）。`return` 不是
   全局关键字，只在 handle 子句头按标识符识别（位置 / 重复由 `PS_HandleReturnMisplaced` 覆盖）。
 - **`performCoreLabel` 的签名形状**：`(key : String) -> (0 sig : EffSig) ->
-  {r} -> {w : Member (EffLabel (sigOf sig)) r} -> {i : Type} -> (o : sigOf sig i) -> Eff r i`；
-  `handleWithLabel` 的 `{w}` 放在 `comp` 之后、`ret` / `opH` 之前，先由行解出标签参数，避免
-  handler 体里的字面量先默认成 `Int`。
+  {r} -> {i : Type} -> (o : sigOf sig i) -> Eff (EffLabel (sigOf sig) :: r) i`；
+  `handleWithLabel` 的输入行首就是被处理条目、结果行是尾行；`comp` 放在 `ret` / `opH` 之前，
+  先由 comp 解出 `a`，避免 handler 体里的字面量先默认成 `Int`。
 - **降级实现约束**：`perform` 的降级锁进 `inferEFuel`，不新增会调用它的顶层函数（给精化器
   的互递归 SCC 加节点会让终止性检查从秒级涨到分钟级）；纯辅助抽成**不递归**的顶层函数是安全
   的。`inferEFuelHint` 有独立 `EApp` 分支，必须先拦标记。
@@ -177,7 +137,7 @@ handle comp {
   sender / handler 用固定短 key（`"console"` / `"fs"` …）配对，不与语法交叉，所以参数化族的
   语法夹具用 `perform` 写程序。
 - **参数化族的字面量边界**：`perform Put 1` 里字面量先按 Numeric 默认成 `Int`，而行的标签是
-  `FooOp Nat` 时 `Member` 无法把 `?s` 解成 `Nat`；写 `oneN : Nat` 后
+  `FooOp Nat` 时行合一无法把 `?s` 解成 `Nat`；写 `oneN : Nat` 后
   `perform Put oneN` 正常。
 
 ## `effect` 声明
@@ -197,7 +157,7 @@ effect console
 | --- | --- |
 | op 族 | `ConsoleOp : Type -> Type`（名字 = 效果名首字母大写 + `Op`） |
 | 构造子 | 操作名首字母大写：`Print : String -> ConsoleOp Nat`、`Eprint : String -> ConsoleOp Int`、`Now : ConsoleOp Int` |
-| sender | 操作名本身：`print : {r : Row} -> {w : Member (EffLabel ConsoleOp) r} -> String -> Eff r Nat`，体是 `sendCore (EffLabel ConsoleOp) "<ConsoleOp 的规范名>" (Print x0)` |
+| sender | 操作名本身：`print : {r : Row} -> String -> Eff (EffLabel ConsoleOp :: r) Nat`，体是 `sendCore (EffLabel ConsoleOp) "<ConsoleOp 的规范名>" (Print x0)` |
 
 - 操作类型按前导箭头拆参数与结果：`A -> B -> R` 生成 `A -> B -> <族> R`；没有箭头的
   `Int` 生成零参构造子与 `Eff r Int` 的 sender。
@@ -292,7 +252,7 @@ native 走堆上 handler 帧（direct lowering），wasm 与 native 的回退路
 | `Base.Effect.Stdin` | `StdinOp`：`ReadLine` / `ReadBytes` | `stdinReadLine` / `stdinReadBytes`（`Maybe String`，EOF = `Nothing`）/ `handleStdin` | `runStdinHost` → `@vuna@prim_eff_readLine` / `readBytes`；`runStdinEff` |
 | `Base.Effect.Tty` | `TtyOp`：`IsTty`（`Bool`） | `ttyIsTty` / `handleTty` | `runTtyHost` → `@vuna@host@isTty`（wasm 恒 `False`）；`runTtyEff` |
 | `Base.Effect.MutOp` | `MutOp : Type`（空 data 标记） | — | 无操作 / 无 handler；`with*` 用 `dropEffHead` 关闭 |
-| `Base.Container.Mut*` | 见「可变数据」 | `MutRef` / `MutArray` / `MutVec` / `MutDynArray` / `MutBuffer` | 分配与读写要求 `Member MutOp r`；`with*` / `with*Pure` |
+| `Base.Container.Mut*` | 见「可变数据」 | `MutRef` / `MutArray` / `MutVec` / `MutDynArray` / `MutBuffer` | 分配与读写要求行里有 `MutOp`；`with*` / `with*Pure` |
 | `Base.Effect.Error` | `ErrorOp` | `throw` / `handleError` / `runError` / `catch` | 一阶 Error + 作用域 `catch` |
 | `Base.Effect.ScopedError` | `ExnOp : Type -> Type`，`Try` 携带 `Scoped a` | `tryWith` / `runExn` / `catchExn` / `bracketExn` | scoped handler；`handle` 语法可直接写 Exn（`Try sub k -> k (handleScoped sub)`） |
 
@@ -301,7 +261,7 @@ native 走堆上 handler 帧（direct lowering），wasm 与 native 的回退路
   类型级 tag），不能在同一行里放同一族的多个实例。fs 的入口是 `fsReadFile path`，handler 是
   `handleFs`。
 - **宿主 handler 的形态**：`runXHost`（entry 预装）接受行首为 `EffLabel XOp` 的
-  `Eff (EffLabel XOp :: r) a`，返回 `Eff (rowAppend r [HostOp]) a`（错误收口族把行尾接到
+  `Eff (EffLabel XOp :: r) a`，返回 `Eff (rowExtend r [HostOp]) a`（错误收口族把行尾接到
   `Err` 标签，原语经 `hostSync` 同步执行），由 `joinEff` 执行；非错误族的结果行尾是宿主行
   `[HostOp]`。
 - **闭合 runner**：`runXEff : Eff [XOp] a -> Eff [] a`（Console / Clock / Env / Stdin / Tty）
@@ -329,10 +289,9 @@ native 走堆上 handler 帧（direct lowering），wasm 与 native 的回退路
 - 单线程 fiber 调度器库面（`Base.EffSched` / `EffMutex` / `EffChannel` 与 `prim_sched*`）已
   删除；调度器 runtime 只服务 `main` 钩子与观测。多线程走 `Base.Thread`（见
   [primitives.md](primitives.md)）。
-- **自动行 lift**：`checkByInferFuel` 在 conv 失配时调用独立 `tryEffLift`：期望形如
-  `Eff (label :: tail) a`、实际结果行与 `tail` 相等时，合成 `Core.weaken {label}{r}{a}` 应用
-  （不 re-check，避免 SCT 互递归）；`weaken` 不在作用域或期望是 `Eff []` 时不触发（后者仍报
-  `TC_UnhandledEffects`）。只在 check 方向，不自动重排 / 合并行。
+- **check 方向的行子集提升**：实际行闭合且是期望行的子集时，`Eff r a` 直接用在
+  `Eff s a` 的位置（行擦除，运行时恒等、不插项）；开放的实际行不提升。显式扩行仍用
+  `weaken` / `weakenRow` / `raise`。
 - **长 do 链**：程序级字典目标求解是单趟 worklist（`Dict.resolveDictGoals` 每个目标每趟只
   处理一次），do 块按块共享一个 monad / 字典；行多态 `Eff r` 的 `do` 不受影响。编译器内部用
   限定 `Base.Check.bind`（固定类型的内部选择）。
@@ -376,9 +335,9 @@ count =
 export newtype MutRef a : Type where
   cell : @vuna@Cell a
 
-new   : Member MutOp r => a -> Eff r (MutRef a)
-read  : Member MutOp r => MutRef a -> Eff r a
-write : Member MutOp r => MutRef a -> a -> Eff r Unit
+new   : {r : Row} -> a -> Eff (MutOp :: r) (MutRef a)
+read  : {r : Row} -> MutRef a -> Eff (MutOp :: r) a
+write : {r : Row} -> MutRef a -> a -> Eff (MutOp :: r) Unit
 withMutRef     : a -> (MutRef a -> Eff (MutOp :: r) b) -> Eff r b
 withMutRefPure : a -> (MutRef a -> Eff (MutOp :: Nil) b) -> b
 ```
@@ -389,8 +348,8 @@ withMutRefPure : a -> (MutRef a -> Eff (MutOp :: Nil) b) -> b
 - **`MutOp` 是标记**：空 data，无操作 / 无 handler，与 `HostOp` 同构；`with*` 用
   `dropEffHead` 消掉它（标记消除，不是 handler 解释）。`Eff []` 里因此读不到任何句柄。
 - **没有派发**：操作直接走隐藏原语（`@vuna@prim_mref*` / `marr*` / `dyn*` / `mbuf*`），没有
-  名字查找、没有精化期句柄合成、没有 `Member (EffLabel …)` 约束（只有裸标记 `Member MutOp r`）。
-- **嵌套作用域**：重复的 `MutOp` 条目是同一标记，`Member` 取最近的头部；没有名字需要消歧。
+  名字查找、没有精化期句柄合成；行里只要求 `MutOp` 条目。
+- **嵌套作用域**：`MutOp` 是集合里的一个条目，嵌套 `with*` 不会产生第二个身份；`dropEffHead` 关闭一层标记。
 - **逃逸**：`Mut*` 允许（GC 所有权；长生命周期共享状态）。需要类型级生命周期时用
   `Scoped*` 变体 + `Scope`：线性句柄既不能直接返回，也不能被闭包捕获。
 - **作用域句柄**：`Scoped*` 与 `Mut*` 同表示，但带类型级作用域参数 `s`，且是**线性值**
@@ -443,8 +402,7 @@ GC 不扫描），API 与逃逸边界见 [data.md](data.md)。
    （`@vuna@prim_eff_hostStatus`，0 = 成功），返回默认值。
 2. **base handler**：真实 handler 读状态槽，失败时 `fsFail` / `processFail` 往行里抛
    `FsErrorOp` / `ProcessErrorOp`（abort 语义，不恢复续延）。**调用点签名不变**：
-   `fsReadFile p : Eff r String` 不需要解包，只有想恢复的地方才在签名里加
-   `{w : Member (EffLabel FsErrorOp) r}` 并 `runFsError` / `catch`。
+   `fsReadFile p : Eff r String` 不需要解包，只有想恢复的地方才把签名行扩成带 `EffLabel FsErrorOp` 并 `runFsError` / `catch`。
 3. **entry 收口**：`Lowering` 在内建 family handler 之后追加 `runFsErrorHost` /
    `runProcessErrorHost`（左折 → 最外层），打印
    `vuna: <family>: <op> <上下文>: <原因>` 并以**退出码 1** 结束（可恢复失败）；exit 2 留给
@@ -472,7 +430,7 @@ base 帧（用户 def 的帧不进栈）。收口只给操作上下文；崩溃�
   import 门控——`prim_*`（纯原语）任何包都可直调；宿主效应原语是隐藏名，只有第一方包可引用
   （`Frontend.Name.allowsInternalNames`，判据是包归属而不是模块名前缀），**类型固定为
   `Eff [HostOp] a`**，唯一路径是 `Base.Effect.*` 标签 + handler；关闭宿主行只有
-  `Base.Effect.Host.runHost` / `hostSync`，`rowRem` 不对 `HostOp` 归约。parser 合成的表面
+  `Base.Effect.Host.runHost` / `hostSync`，`rowRestrict` 不对 `HostOp` 归约。parser 合成的表面
   标记对任何包放行（源码写不出）。
 - **没有 transformer 栈**：错误用 `Base.Effect.Error`（高阶作用域错误用
   `Base.Effect.ScopedError`）；运行时状态用值层 `MutRef` 或显式穿参，环境用显式参数。

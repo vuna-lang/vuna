@@ -9,7 +9,7 @@ import Base.Data.Result as Result
 import Base.Class.Monad
 import Base.Class.Num
 
-bump : {r : Row} -> {w : Member MutOp r} -> MutRef Int -> Eff r Int
+bump : {r : Row} -> MutRef Int -> Eff (MutOp :: r) Int
 bump counter =
   do
     v <- MutRef.read counter

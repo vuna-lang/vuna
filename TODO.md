@@ -13,4 +13,3 @@
 ## 0.1.0-alpha.4
 
 - [ ] (#1185) 锚点前进后统一编译器 / native 运行时的变量命名（单位后缀、默认开开关改 `*_OFF`、`VUNAC_TAG` → `VUNA_COMPILER_SRC_TAG`、IFACE 三开关合并成 `VUNA_IFACE_MODE`）；旧名 `rg` 清零
-- [ ] (#1152) 删除效应行旧写法：`Member`（第一项）、`HasEff` 糖、`memberLookup`、`tryEffLift`、`ctxMemberWeaken`、`Member` 版 `perform` / `handle` 入口；`rowRem` / `rowAppend` 迁移到 `rowRestrict` / `rowExtend`；`rg '\bMember\b' packages` 清零。删除后源码改用结构化行签名（`Eff (EffLabel FsOp :: r)`），需要 alpha.4 锚点里的 fresh 共享尾行合一

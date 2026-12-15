@@ -122,7 +122,7 @@ execute f program =
           pure 0
 
 -- | `VUNA_STAGE_CHECK=all` 时每步之后都跑 scoped 校验；缺省只校验首末两步。
-stageChecksWanted : HasEff EnvOp r => Eff r Bool
+stageChecksWanted : {r : Row} -> Eff (EffLabel EnvOp :: r) Bool
 stageChecksWanted =
   do
     mode <- envGetEnv "VUNA_STAGE_CHECK"

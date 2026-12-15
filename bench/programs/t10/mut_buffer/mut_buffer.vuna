@@ -6,7 +6,7 @@ import Base.Effect.MutOp
 import Base.Container.MutBuffer as MutBuffer
 import Base.Class.Monad
 
-fill : {r : Row} -> {w : Member MutOp r} -> MutBuffer -> Int -> Eff r Unit
+fill : {r : Row} -> MutBuffer -> Int -> Eff (MutOp :: r) Unit
 fill out k =
   if k <= 0 then
     pure MkUnit

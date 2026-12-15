@@ -15,7 +15,7 @@ import Base.Effect.Process
 import Test.Env
 
 -- | 以管道启动会话（stdin / stdout 接管，stderr 继承父进程）。
-export spawnPiped : HasEff TestActionOp r => List String -> Eff r Int
+export spawnPiped : {r : Row} -> List String -> Eff (EffLabel TestActionOp :: r) Int
 spawnPiped args = runScoped $ scope $ spawnPipedIn args
 
 -- | 内部：`ChildSpawnPiped` 的实际动作行。
@@ -23,7 +23,7 @@ spawnPipedIn : List String -> Eff (EffLabel ProcessOp :: Nil) Int
 spawnPipedIn args = childSpawnPiped args
 
 -- | 以 pty 启动会话（`cols` 列、`rows` 行）。
-export spawnPty : HasEff TestActionOp r => Int -> Int -> List String -> Eff r Int
+export spawnPty : {r : Row} -> Int -> Int -> List String -> Eff (EffLabel TestActionOp :: r) Int
 spawnPty cols rows args = runScoped $ scope $ spawnPtyIn cols rows args
 
 -- | 内部：`ChildSpawnPty` 的实际动作行。
@@ -31,7 +31,7 @@ spawnPtyIn : Int -> Int -> List String -> Eff (EffLabel ProcessOp :: Nil) Int
 spawnPtyIn cols rows args = childSpawnPty cols rows args
 
 -- | 向会话写全部字节。
-export sendBytes : HasEff TestActionOp r => Int -> String -> Eff r Int
+export sendBytes : {r : Row} -> Int -> String -> Eff (EffLabel TestActionOp :: r) Int
 sendBytes sid text = runScoped $ scope $ writeIn sid text
 
 -- | 内部：`ChildWrite` 的实际动作行。
@@ -39,7 +39,7 @@ writeIn : Int -> String -> Eff (EffLabel ProcessOp :: Nil) Int
 writeIn sid text = childWrite sid text
 
 -- | 从会话读最多 `maxBytes` 字节；`timeoutMicros < 0` 无限等待、`0` 只轮询。
-export readBytes : HasEff TestActionOp r => Int -> Int -> Int -> Eff r ChildReadResult
+export readBytes : {r : Row} -> Int -> Int -> Int -> Eff (EffLabel TestActionOp :: r) ChildReadResult
 readBytes sid maxBytes timeoutMicros = runScoped $ scope $ readIn sid maxBytes timeoutMicros
 
 -- | 内部：`ChildRead` 的实际动作行。
@@ -47,7 +47,7 @@ readIn : Int -> Int -> Int -> Eff (EffLabel ProcessOp :: Nil) ChildReadResult
 readIn sid maxBytes timeoutMicros = childRead sid (natFromInt maxBytes) timeoutMicros
 
 -- | 关闭会话的父进程端。
-export closeSession : HasEff TestActionOp r => Int -> Eff r Int
+export closeSession : {r : Row} -> Int -> Eff (EffLabel TestActionOp :: r) Int
 closeSession sid = runScoped $ scope $ closeIn sid
 
 -- | 内部：`ChildClose` 的实际动作行。
@@ -55,7 +55,7 @@ closeIn : Int -> Eff (EffLabel ProcessOp :: Nil) Int
 closeIn sid = childClose sid
 
 -- | 设置 pty 窗口尺寸。
-export resizePty : HasEff TestActionOp r => Int -> Int -> Int -> Eff r Int
+export resizePty : {r : Row} -> Int -> Int -> Int -> Eff (EffLabel TestActionOp :: r) Int
 resizePty sid cols rows = runScoped $ scope $ resizeIn sid cols rows
 
 -- | 内部：`ChildResize` 的实际动作行。
@@ -63,7 +63,7 @@ resizeIn : Int -> Int -> Int -> Eff (EffLabel ProcessOp :: Nil) Int
 resizeIn sid cols rows = childResize sid cols rows
 
 -- | 读一段文本直到满足 `done`；超时、EOF 或次数用尽时返回已读内容。
-export readUntil : HasEff TestActionOp r => Int -> Int -> Int -> (String -> Bool) -> String -> Eff r String
+export readUntil : {r : Row} -> Int -> Int -> Int -> (String -> Bool) -> String -> Eff (EffLabel TestActionOp :: r) String
 readUntil fuel sid timeoutMicros done acc =
   if fuel <= 0 || done acc then
     pure acc

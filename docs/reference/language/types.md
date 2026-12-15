@@ -142,7 +142,7 @@ vuna 只有一套类型检查器：依赖类型（DT）的双向精化 + NbE 定
 
 - **隐式值参数 `{x : a}`**：域是类型 / 索引 / 证明域时可用；隐式 binder 默认擦除（`Rig0`），
   值只参与类型 / 索引 / 证明，子句体不能按名字引用。隐式 `String` binder（写成
-  `{n : String}` 时）按 `RigOmega` 保留；`HasEff e r =>` 签名糖只生成隐式证明 binder
+  `{n : String}` 时）按 `RigOmega` 保留；效应行直接写在 `Eff (...)` 的返回行里
   （`Rig0`），`n` 不参与类型（见 [effects.md](effects.md)）。其它值类型隐式仍拒绝。
 - **构造子的 η**：构造子的未饱和引用 / 应用按 η 展开参与 `conv`，因此 `cong ... Succ ...`、
   裸构造子当值传递后再应用都可用。
@@ -189,7 +189,7 @@ vuna 只有一套类型检查器：依赖类型（DT）的双向精化 + NbE 定
   （`{_dctx<level> : Dict_C a}`，`RigOmega` 运行时保留），不会被 `liftFreeDictGoals` 提升成
   外层定义的隐式参数。非 `Type` 的索引变量要显式写 binder。
 - class 方法签名也支持 `C a =>`：自由小写名按类参数之外量化，约束生成隐式字典 Pi。方法约束
-  只承认先前声明的 class；`Member` 只在顶层签名支持。
+  只承认先前声明的 class。
 - **终止性**：递归（含互递归组内调用）必须在某个固定测度位置上递减。测度可以是形参的真
   子项（含嵌套构造子模式、`case` 分支、`let` / `do` 绑定的别名与解构、`f v` 形式的单 clause
   投影 / accessor、非 `newtype` 的字段投影 `r.f`——`case r.f of` 的模式同样继承该路径；
@@ -259,7 +259,7 @@ linear data Token : Type where
   与命名洞 `?name` 不冲突：binder 位置由 `binderHead` 先匹配（`?` 后紧跟名字且以 `:` 收尾）。
 - `(x : A)`：ω，运行时任意次（含 0 次），但**类型线性时自动取 1**。
 - 隐式 binder `{x : A}` 与类型层域（`Type` / 高阶 kind）恒为 0；写 `{1 ...}` 报错。例外：
-  隐式 `String` binder（`{n : String}`）按 `RigOmega` 保留；`HasEff e r =>` 生成 `Rig0`
+  隐式 `String` binder（`{n : String}`）按 `RigOmega` 保留；效应行不生成额外 binder，`MutOp` 等条目只是擦除索引
   证明 binder（`n` 不参与类型）。
 - `linear data` / `linear record` / `linear newtype` 把族标记为线性；该族的值只能被 quantity
   1 的 binder 绑定（`0` / `?` / `ω` 都不行：`?` 允许不消费，线性令牌会泄漏）。
