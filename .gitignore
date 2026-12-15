@@ -1,39 +1,6 @@
-*.annot
-*.cmo
-*.cma
-*.cmi
-*.a
+# 通用构建产物
 *.o
-*.cmx
-*.cmxs
-*.cmxa
-
-# Files containing detailed information about the compilation (generated
-# by `ocamlc`/`ocamlopt` when invoked using the option `-bin-annot`).
-# These files are typically useful for code inspection tools
-# (e.g. Merlin).
-*.cmt
-*.cmti
-
-# ocamlbuild and Dune default working directory
-_build/
-
-# ocamlbuild targets
-*.byte
-*.native
-
-# oasis generated files
-setup.data
-setup.log
-
-# Merlin configuring file for Vim and Emacs
-.merlin
-
-# Dune generated files
-*.install
-
-# Local OPAM switch
-_opam/
+*.a
 
 # Nix build results and direnv
 result
@@ -54,9 +21,7 @@ _scratch/
 docs/api.html
 # 由 `vuna gen-errors` 生成的错误码文档（生成物，勿提交）
 docs/.generated/
-packages/*/*/tests/fixtures/**/Main.ml
 packages/*/*/tests/fixtures/**/main
-/Main.ml
 
 # vuna 包级 compile 输出（真目录：文本 / build.sh / 二进制 / build-meta.json），不入库。
 .output

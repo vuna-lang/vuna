@@ -17,7 +17,7 @@
 #   * 本脚本**不进** `checks` 门禁：`perf record` 需要 `perf_event_paranoid` 权限，
 #     Nix 沙箱与 CI 常拒（`perf_event_open` denied）；
 #   * 不重写任何 vuna 逻辑：trace 生成靠运行时（`VUNA_OBS*`），换算靠 `vuna-dev obs convert`，
-#     DWARF 靠 `ocamlopt -g` + `#line` 注入；
+#     native 产物不注入 `#line`、不产 DWARF（observability.md「位置信息」）；
 #   * 输出路径一律显式打印，便于与 `vuna-dev obs summarize` 串起来。
 set -eu
 
@@ -115,18 +115,15 @@ case "$mode" in
     need readelf "Install binutils (it is in the default devShell)."
     bins=$(find "$outdir" -type f -perm -u+x -maxdepth 3 2>/dev/null | head -3 || true)
     if [ -z "$bins" ]; then
-      # `--no-compile` 只产出检查产物（无可执行文件）：退化成检查产物里的 `#line` 指令。
-      mls=$(find "$outdir" -path "$outdir/.vuna-build" -prune -o -type f -name '*.ml' -print | head -20)
-      [ -n "$mls" ] || { echo "obs: no executable or .ml under $outdir (run 'vuna pack' first)" >&2; exit 2; }
-      grep -hE '^# [0-9]+ "' $mls | head -20
-      echo "obs: no executable found; showing #line directives instead (build without --no-compile for DWARF)"
-      exit 0
+      # `--no-compile` 只产出后端文件集（`.s` + `build.sh`），没有可断言行表的可执行文件。
+      echo "obs: no executable under $outdir (run 'vuna pack' without --no-compile first)" >&2
+      exit 2
     fi
     rc=0
     for b in $bins; do
       printf '== %s\n' "$b"
       readelf --debug-dump=decodedline "$b" 2>/dev/null | grep -E '\.vuna' | head -10 || {
-        echo "obs: no .vuna lines in $b (was it built with -g and a compiler that injects #line?)" >&2
+        echo "obs: no .vuna lines in $b (native 产物不注入 #line、不产 DWARF)" >&2
         rc=1
       }
     done

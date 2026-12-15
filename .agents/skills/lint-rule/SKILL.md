@@ -155,7 +155,7 @@ nix run .#vuna -- test packages/tools/cli --only cli --filter 39_lint
 # 1) 迁移：显式路径 + --select（单文件显式点名不受 exclude 影响；目录扫描 tests/ 这类
 #    被排除的目标时加 --no-config）
 nix run .#vuna -- lint --fix --select <rule> packages/shared/base packages/shared/compiler-base packages/shared/ir \
-  packages/target-ocaml packages/compiler/vunac
+  packages/compiler/vunac
 nix run .#vuna -- lint --fix --select <rule> packages/tools/toolchain packages/tools/dev \
   packages/tools/target-wasm packages/shared/plugin-kit packages/tools/cli
 nix run .#vuna -- lint --no-config --fix --select <rule> packages/tools/cli/tests/fixtures

@@ -8,15 +8,13 @@
 # 某个模块」和「IR 里不许出现目标文本」这两类规则。
 #
 # 规则：
-#   3. `Lowering/Program.vuna` 存在且 import `Core`/`Elab`（Core → IR 的唯一入口）。
-#   3b. 旧的 OCaml split codegen（`Driver.Split*` / `Driver.Dt.Emit` / `Target.Ocaml`）
-#       不得重新引入；唯一 codegen 路径是 native / wasm 后端。
-#   6. `IrRuntime` / `IrBridge` 这类目标文本节点不得出现。
-#   7. IR 数据模块里的字面量只能是符号名（不含空格 / 括号 / 花括号）。
-#   8. 运行时契约与符号表存在；符号表由契约枚举取键，Lowering 跑一致性检查。
-#   9. native 后端：`Native.Module` 必须消费 IR。
-#  10. wasm 后端：`Wasm.Module` 必须消费 IR。
-#  11. `Ir/Model.vuna` 的代码行不得出现目标文本前缀（模型只装形状）。
+#   1. `Lowering/Program.vuna` 存在且 import `Core`/`Elab`（Core → IR 的唯一入口）。
+#   2. `IrRuntime` / `IrBridge` 这类目标文本节点不得出现。
+#   3. IR 数据模块里的字面量只能是符号名（不含空格 / 括号 / 花括号）。
+#   4. 运行时契约与符号表存在；符号表由契约枚举取键，Lowering 跑一致性检查。
+#   5. native 后端：`Native.Module` 必须消费 IR。
+#   6. wasm 后端：`Wasm.Module` 必须消费 IR。
+#   7. `Ir/Model.vuna` 的代码行不得出现目标文本前缀（模型只装形状）。
 #
 # 只扫 `import` / `export import` 行（vuna 的模块依赖面就是这些行）。
 set -eu
@@ -33,7 +31,7 @@ imports_of() {
     -e 's/^import[[:space:]]\+\([A-Za-z0-9_.]*\).*/\1/p' "$1"
 }
 
-# 规则 3：Lowering 存在且是唯一的 Core 消费者。
+# 规则 1：Lowering 存在且是唯一的 Core 消费者。
 LOWER=packages/compiler/vunac-lowering/lib/Vunac/Lowering/Program.vuna
 if [ ! -f "$LOWER" ]; then
   echo "ir-boundary: missing $LOWER (Core -> IR lowering must exist)"
@@ -45,20 +43,7 @@ else
   fi
 fi
 
-# 规则 3b：OCaml split codegen 已退役，不得重新引入。
-for gone in \
-  packages/compiler/vunac-driver/lib/Vunac/Driver/Split.vuna \
-  packages/compiler/vunac-driver/lib/Vunac/Driver/SplitGen.vuna \
-  packages/compiler/vunac-driver/lib/Vunac/Driver/Dt/Emit.vuna \
-  packages/target-ocaml
-do
-  if [ -e "$gone" ]; then
-    echo "ir-boundary: $gone must not reappear (native / wasm are the only codegen paths)"
-    fail=$((fail + 1))
-  fi
-done
-
-# 规则 6（IR 只认符号契约）：`IrRuntime` / `IrBridge` 这类目标文本节点不得出现。
+# 规则 2（IR 只认符号契约）：`IrRuntime` / `IrBridge` 这类目标文本节点不得出现。
 for f in \
   packages/shared/ir/lib/Vuna/Ir/Model.vuna \
   packages/shared/ir/lib/Vuna/Ir/RuntimeContract.vuna \
@@ -72,7 +57,7 @@ do
   fi
 done
 
-# 规则 7：IR 数据模块里的字面量只能是符号名（不含空格 / 括号 / 花括号），
+# 规则 3：IR 数据模块里的字面量只能是符号名（不含空格 / 括号 / 花括号），
 # 防止把目标表达式重新塞回 IR。
 #
 # 先 `-o` 逐个取出字面量再判字符：直接对整行匹配 `"[^"]*[ (){}][^"]*"` 会把
@@ -87,7 +72,7 @@ then
   fail=$((fail + 1))
 fi
 
-# 规则 8（正向断言）：契约与符号表存在；符号表由契约枚举取键（编译期穷尽），
+# 规则 4（正向断言）：契约与符号表存在；符号表由契约枚举取键（编译期穷尽），
 # Lowering 仍跑 Intrinsics ↔ 契约的一致性检查。
 for f in \
   packages/shared/ir/lib/Vuna/Ir/RuntimeContract.vuna \
@@ -109,7 +94,7 @@ if [ -f "$LOWER" ] && ! imports_of "$LOWER" | grep -qE '^Vuna\.Ir\.(RuntimeContr
   fail=$((fail + 1))
 fi
 
-# 规则 9（native 后端）：`Native.Module` 必须消费 IR。
+# 规则 5（native 后端）：`Native.Module` 必须消费 IR。
 NATIVE_MODULE=packages/compiler/vunac-native/lib/Vuna/Target/Native/Module.vuna
 if [ -f "$NATIVE_MODULE" ]; then
   if ! imports_of "$NATIVE_MODULE" | grep -qE '^Vuna\.Ir(\.|$)'; then
@@ -118,7 +103,7 @@ if [ -f "$NATIVE_MODULE" ]; then
   fi
 fi
 
-# 规则 10（wasm 后端）：`Wasm.Module` 必须消费 IR。
+# 规则 6（wasm 后端）：`Wasm.Module` 必须消费 IR。
 WASM_MODULE=packages/tools/target-wasm/lib/Vuna/Target/Wasm/Module.vuna
 if [ -f "$WASM_MODULE" ]; then
   if ! imports_of "$WASM_MODULE" | grep -qE '^Vuna\.Ir(\.|$)'; then
@@ -127,7 +112,7 @@ if [ -f "$WASM_MODULE" ]; then
   fi
 fi
 
-# 规则 11（IR 模型层）：`Ir/Model.vuna` 的代码行（去注释）不得出现目标文本前缀
+# 规则 7（IR 模型层）：`Ir/Model.vuna` 的代码行（去注释）不得出现目标文本前缀
 # （`v_` / `t_` / `C_` / `f_` / `Unit.`）：模型只装形状。
 MODEL=packages/shared/ir/lib/Vuna/Ir/Model.vuna
 if [ -f "$MODEL" ]; then
