@@ -112,7 +112,7 @@ changelog：它们的发布说明由 `git log v<上一个发布>..HEAD` 现生�
 | 5. bundle | `release.yml` | 用本版编译器作锚点（`VUNA_BOOTSTRAP_LOCAL`）重建 `.#vuna`：编译器 / 插件 / 库包 store 三处同源 |
 | 6. tag / Release | `release.yml` | 组装 `SHA256SUMS` → **产物级验证**（解包 bundle、包里的编译器与 `stage3_binary_sha256` 身份对齐、native + wasm hello）→ 打 tag `v<version>`（指向该提交）→ 建 Release（含 bundle / 自举编译器 / `.s` / meta / 性能报告）→ 下载回来校验 `SHA256SUMS` |
 | 7. 锚点直推 | `release.yml` | 只改 `bootstrap.lock` 指向 `v<version>`，用 `AUTOMERGE_TOKEN`（管理员 PAT）直推 main |
-| `nightly.yml` | 每日 `0 19 * * *`（北京 03:00）/ 手动 | `nightly` profile 全量门禁 → 构建 `kind=nightly`（版本日期取北京日期）→ 与上一夜摘要相同则跳过 → 更新滚动 `nightly` release |
+| `nightly.yml` | 每日 `0 19 * * *`（北京 03:00）/ 手动 | `nightly` profile 全量门禁 → 构建 `kind=nightly`（版本日期取北京日期）→ 当天 release 已存在则跳过 → 以 `nightly-<北京日期>` tag 建 prerelease（保留最近 14 个） |
 
 - **门禁在 tag 之前**：chain（含 fixed point）/ gate / 产物级验证任何一步失败都不会建 tag，
   只消耗一个版本号；修好后重新 `please.sh <下一个版本>`。gate 与 bundle 并行，`release` job
