@@ -111,6 +111,9 @@ changelog：它们的发布说明由 `git log v<上一个发布>..HEAD` 现生�
   （失败发生在建 tag 之前）。
 - 锚点 PR 只影响开发环境的下一次构建：`bootstrap.lock` 不参与产物 `+h` 摘要，所以它可以在发布
   之后单独前进；进程稳定后 main 上的锚点始终等于当前版本。
+- 锚点 PR 用 `AUTOMERGE_TOKEN`（PAT）推分支与建 PR，这样它的 `pull_request` CI 会正常触发
+  （`GITHUB_TOKEN` 的事件不会再触发 workflow）；缺少这个 secret 时退回 `GITHUB_TOKEN`，并
+  显式补一次 `verify`（`profile=pr`）作为 required check。
 - 产物只提供 `x86_64-linux`（单平台，不做多平台矩阵）；要加平台时同时定命名与校验口径。
 - Release 每次上传的资产：
 
