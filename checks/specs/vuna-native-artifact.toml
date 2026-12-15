@@ -3,7 +3,9 @@ name = "vuna-native-artifact"
 cost = "standard"
 tags = ["kind:backend", "pkg:vunac-native", "pkg:vunac", "only:nightly"]
 weight = 8
-requires = ["vunac"]
+requires = ["alt-native", "vunac"]
+env = { VUNAC = "$VUNA_ALT_NATIVE" }
+subject = "stage1"
 description = "native 产物逐字节基线"
 
 [[observe]]

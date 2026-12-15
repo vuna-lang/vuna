@@ -148,10 +148,15 @@ bash bench/compiler.sh --check          # 动 Core / elab / 派发时
 | `vunac-growth-incremental` | 包路径增量收尾：改一行后的第二次 `check`，1000/2000/4000/8000 每翻倍 ≤2.6–3.3× |
 | `vuna-frontend-growth` | `fmt --check` 的 CPU 相邻档 ≤2.5×；trace 的 `vuna.parse.*` 在 8000→32000 的 4x 窗口 ≤8× |
 | `vuna-lint-growth` | `dollar-application` 的右尾应用链 1000/2000/4000/8000 条定义，相邻档 ≤3.0×；探针同时校验 finding 数 |
+| `vunac-growth-ctor` | 构造子密集 + 反向依赖链的 `check` 增长率；补单形探针看不见的构造子表查找与组间定序 |
 | `vuna-resolve-chain-growth` | 单文件中缀链的 `vuna.resolve.warn` 分配字数，相邻档 ≤2.5× |
-| `vuna-container-growth` | HashMap / Queue / TreeMap / PriorityQueue / Sort 各三档，只测运行 CPU，相邻档 ≤3.0× |
-| `vuna-effect-machine-growth` | `frames`（100k/200k/400k，相邻档 ≤3.0× + 每档硬上限）与 `answer-row`（native 单档绝对上限） |
 | `vuna-native-codegen-growth` | native codegen 两类探针各 100/400/800 档，相邻档墙钟 ≤6×+5 s |
+
+编译器类 check 都是 `subject = "stage1"`：`VUNAC` 绑到当前源码由锚点编译出的编译器，
+度量的是本次改动；CI 只为这些 job 预热 `.#vunac-native-with-native`。`vuna-lint-growth`
+直接用当前源码构建的 `$VUNA_LINT`；产物基线（`vuna-native-artifact` /
+`vuna-native-alloc-size` / `vuna-metrics`）也走 stage1，避免出现「拿已发布锚点测当前
+codegen」的假门禁。
 
 发布（tag 之前）除这些增长率 check 外还跑两条基线对比，口径见
 [release.md](../process/release.md) §7.1：

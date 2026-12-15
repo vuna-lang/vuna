@@ -3,7 +3,9 @@ name = "vuna-native-codegen-growth"
 cost = "standard"
 tags = ["kind:perf", "pkg:vunac-native", "pkg:vunac", "type:perf", "only:nightly"]
 weight = 16
-requires = ["vunac"]
+requires = ["alt-native", "vunac"]
+env = { VUNAC = "$VUNA_ALT_NATIVE" }
+subject = "stage1"
 description = "native codegen 增长率"
 
 [[observe]]

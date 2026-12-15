@@ -1,9 +1,11 @@
 [check]
 name = "vuna-obs-schema"
 cost = "fast"
-tags = ["kind:static", "always"]
+tags = ["kind:static", "side:compiler", "pkg:vuna-dev", "pkg:vuna-obs", "kind:ci"]
 weight = 58
-requires = ["vunac", "vuna-dev"]
+requires = ["alt-native", "vunac", "vuna-dev"]
+env = { VUNAC = "$VUNA_ALT_NATIVE" }
+subject = "stage1"
 description = "trace / JSON 可观测性结构"
 
 [[observe]]
