@@ -187,7 +187,7 @@ fi
 cd "$WORK/src"
 export VUNA_BASE="$WORK/src/packages/shared/base"
 export VUNA_ELAB_FULL=1
-export VUNA_IFACE_WRITE=0
+export VUNA_IFACE_WRITE_OFF=1
 
 # 后端构建与链接（bench/lib/targets.sh 的 native 分支）。
 . "$REPO/bench/lib/targets.sh"

@@ -328,7 +328,7 @@ tag 则让 `--explain` 能直接区分 `stale:compiler-identity` 与 `stale:inpu
   `ToolContext`。
 - 排障开关：`VUNA_MEMO=1` 关闭会话 memo，`VUNA_MEMO_MB=<N>` 设预算（MiB，`0` 关闭）；
   `VUNA_ELAB_FULL=1` 强制全量精化；`VUNA_IFACE_AUDIT=1` 在同一进程跑摘要与全量两条
-  路径并逐字节比较诊断与产物；`VUNAC_TAG=<tag>` 覆盖编译器身份；`VUNA_IFACE_WRITE=0` 跳过
+  路径并逐字节比较诊断与产物；`VUNAC_TAG=<tag>` 覆盖编译器身份；`VUNA_IFACE_WRITE_OFF=1` 跳过
   接口影子写与包状态目录创建（一次性构建 / 自举每级新对象库用）。
 
 ## 相关阅读
