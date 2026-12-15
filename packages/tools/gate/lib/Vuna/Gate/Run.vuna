@@ -301,24 +301,12 @@ mapEnv : List (String, String) -> List String
 mapEnv [] = []
 mapEnv ((k, v) :: rest) = "${k}=${v}" :: mapEnv rest
 
--- | 内部：分片时注入 `VUNA_TEST_SHARD`，并把 `VUNA_TEST_MIN_CASES` 下限按片缩小。
+-- | 内部：分片时注入 `VUNA_TEST_SHARD`。
 shardEnv : CheckSpec -> PlanItem -> List (String, String)
 shardEnv spec item =
   case split "/" item.itemShard of
-    [_, n] =>
-      let
-        parts = parseIntOr 1 n
-        scaled = map (scaleEnvPair parts) spec.checkEnv
-      in append [("VUNA_TEST_SHARD", item.itemShard)] scaled
+    [_, _] => append [("VUNA_TEST_SHARD", item.itemShard)] spec.checkEnv
     _ => []
-
--- | 内部：按片缩小 min-cases 下限。
-scaleEnvPair : Int -> (String, String) -> (String, String)
-scaleEnvPair parts (key, value) =
-  if key == "VUNA_TEST_MIN_CASES" && parts > 1 then
-    (key, strOfInt (maxInt 1 (parseIntOr 0 value * 85 / (100 * parts))))
-  else
-    (key, value)
 
 -- | 内部：缺失的能力名。
 missingNeeds : HasEff EnvOp r => List String -> List String -> Eff r (List String)

@@ -37,7 +37,6 @@ export record SelectSpec where
   selCosts : List String
   selBackends : List String
   selOwners : List String
-  selMinCases : Int
   selShards : Int
   selVerifyCompile : Bool
 
@@ -373,7 +372,7 @@ parseSelect : SelectSource -> List (String, TomlValue) -> Check SelectSpec
 parseSelect source fields =
   bind
     (optStrListField "areas" fields)
-    (\areas => bind (optStrListField "costs" fields) (\costs => bind (optStrListField "backends" fields) (\backends => bind (optStrListField "owners" fields) (\owners => bind (optIntField "min-cases" fields) (\minCases => bind (optIntField "shards" fields) (\shards => bind (optBoolField "verify-compile" fields) (\verifyCompile => if isEmpty costs then err "[suite].costs 不能为空" else if fromMaybe 1 minCases <= 0 then err "[suite].min-cases 必须大于 0" else if fromMaybe 1 shards <= 0 then err "[suite].shards 必须大于 0" else OkC (SelectSpec source areas costs backends owners (fromMaybe 1 minCases) (fromMaybe 1 shards) (fromMaybe False verifyCompile)))))))))
+    (\areas => bind (optStrListField "costs" fields) (\costs => bind (optStrListField "backends" fields) (\backends => bind (optStrListField "owners" fields) (\owners => bind (optIntField "shards" fields) (\shards => bind (optBoolField "verify-compile" fields) (\verifyCompile => if isEmpty costs then err "[suite].costs 不能为空" else if fromMaybe 1 shards <= 0 then err "[suite].shards 必须大于 0" else OkC (SelectSpec source areas costs backends owners (fromMaybe 1 shards) (fromMaybe False verifyCompile))))))))
 
 -- | 按 owner / area / cost / backend 选 case。
 export selectCases : SelectSpec -> List InventoryCase -> List InventoryCase

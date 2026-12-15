@@ -1,3 +1,0 @@
-# PR 的 slow 样本：area<TAB>case-id。
-#
-# 当前没有登记的 slow 样本；完整 slow 覆盖由 nightly 的 vuna-tests-e2e 承担。

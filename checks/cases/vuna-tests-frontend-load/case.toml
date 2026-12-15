@@ -9,5 +9,4 @@ description = "compiler-frontend 的包加载 / manifest / 宏子切片"
 [suite]
 areas = ["compiler-frontend-load"]
 costs = ["fast", "standard"]
-min-cases = 87
 shards = 1

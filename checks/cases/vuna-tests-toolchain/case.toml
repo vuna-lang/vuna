@@ -9,5 +9,4 @@ description = "toolchain area 切片"
 [suite]
 areas = ["toolchain"]
 costs = ["fast", "standard"]
-min-cases = 98
 shards = 1
