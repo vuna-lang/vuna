@@ -5,9 +5,9 @@
 -- `Param` / `Iter` / `Fuel` 三态与代价界一致。
 --
 -- 规则只覆盖结构可推导的形态：列表 cons / `append` / `++` / `map` / `filter` /
--- `concatMap` / 容器 `insert`；其余调用、投影、lambda、record 一律 ⊤。树形递归类型
--- （同一类型里 ≥2 个递归字段）的度量是节点数，不能当 depth 用，作为尺寸来源直接给
--- `tree-metric`。
+-- `concatMap` / 容器 `insert`；其余调用查结果尺寸摘要（`SizeEnv.sizeSummaries`），没有摘要、
+-- 投影、lambda、record 一律 ⊤。树形递归类型（同一类型里 ≥2 个递归字段）的度量是节点数，
+-- 不能当 depth 用，作为尺寸来源直接给 `tree-metric`。
 module Vuna.Cost.Size where
 
 import Base
@@ -134,10 +134,23 @@ renderMetricName Units = "@units"
 -- | 名字 → 尺寸上界。
 export record SizeEnv where
   sizeBindings : List (String, Size)
+  -- | 结果尺寸摘要，键是调用点的写法（裸名或 `模块.定义`）。
+  sizeSummaries : List (String, SizeSummary)
+
+-- | 结果尺寸摘要：一个定义的结果尺寸上界，按它自己的形参编号表示。
+export record SizeSummary where
+  -- | 形参个数；与调用点实参个数不符时不代入。
+  ssArity : Int
+  -- | 结果尺寸（`Param i` 是第 `i` 个形参的尺寸）。
+  ssSize : Size
 
 -- | 空环境。
 export emptySizeEnv : SizeEnv
-emptySizeEnv = SizeEnv []
+emptySizeEnv = SizeEnv [] []
+
+-- | 装入结果尺寸摘要（只换摘要，不动绑定）。
+export withSizeSummaries : List (String, SizeSummary) -> SizeEnv -> SizeEnv
+withSizeSummaries summaries env = { env | sizeSummaries = summaries }
 
 -- | 查名字的上界。
 export lookupSize : String -> SizeEnv -> Maybe Size
@@ -149,6 +162,18 @@ lookupSizeGo : String -> List (String, Size) -> Maybe Size
 lookupSizeGo _ [] = Nothing
 -- | 内部：按名字查尺寸绑定。
 lookupSizeGo name ((n, s) :: rest) = if n == name then Just s else lookupSizeGo name rest
+
+-- | 按调用点写法查结果尺寸摘要。
+export lookupSizeSummary : String -> SizeEnv -> Maybe SizeSummary
+lookupSizeSummary name env = lookupSummaryGo name env.sizeSummaries
+
+-- | 内部：按名字查摘要。
+lookupSummaryGo : String -> List (String, SizeSummary) -> Maybe SizeSummary
+-- | 内部：按名字查摘要。
+lookupSummaryGo _ [] = Nothing
+-- | 内部：按名字查摘要。
+lookupSummaryGo name ((n, summary) :: rest) =
+  if n == name then Just summary else lookupSummaryGo name rest
 
 -- | 绑定一个名字。
 export bindSize : String -> Size -> SizeEnv -> SizeEnv
@@ -203,14 +228,14 @@ sizeOfAppFuel env fuel (EVar name _) args =
     "++" => appendSizeFuel env fuel args
     "map" => secondArgSizeFuel env fuel args
     "filter" => secondArgSizeFuel env fuel args
-    "reverse" => firstArgSizeFuel env fuel args
+    "reverse" => argSizeFuel env fuel args 0
     "concatMap" => concatMapSizeFuel env fuel args
     "insert" => insertSizeFuel env fuel args
-    "fromList" => firstArgSizeFuel env fuel args
-    "toList" => firstArgSizeFuel env fuel args
-    "length" => firstArgSizeFuel env fuel args
-    "size" => firstArgSizeFuel env fuel args
-    "vlen" => firstArgSizeFuel env fuel args
+    "fromList" => argSizeFuel env fuel args 0
+    "toList" => argSizeFuel env fuel args 0
+    "length" => argSizeFuel env fuel args 0
+    "size" => argSizeFuel env fuel args 0
+    "vlen" => argSizeFuel env fuel args 0
     "strLength" => argSizeFuel env fuel args 0
     "arrayLength" => argSizeFuel env fuel args 0
     "natFromInt" => argSizeFuel env fuel args 0
@@ -262,8 +287,8 @@ sizeOfAppFuel env fuel (EVar name _) args =
     "Leaf" => SzConst 1
     "sameBytes" => SzConst 1
     "pure" => argSizeFuel env fuel args 0
-    "$" => argSizeFuel env fuel args 1
-    "|>" => argSizeFuel env fuel args 1
+    "$" => redirectSizeFuel env fuel args
+    "|>" => pipeSizeFuel env fuel args
     "strHash" => SzConst 1
     "hashStr" => SzConst 1
     "+" => szAdd (argSizeFuel env fuel args 0) (argSizeFuel env fuel args 1)
@@ -280,8 +305,115 @@ sizeOfAppFuel env fuel (EVar name _) args =
     "&&" => SzConst 1
     "||" => SzConst 1
     "not" => SzConst 1
-    _ => SzUnknown "unknown-call"
+    _ => summarySizeFuel env fuel name args
+-- | `(f a) b` 与 `f a b` 是同一次调用：把应用头摊平再算。
+sizeOfAppFuel env fuel (EApp inner innerArgs _) args =
+  sizeOfAppFuel env fuel inner (append innerArgs args)
 sizeOfAppFuel _ _ _ _ = SzUnknown "unknown-call"
+
+-- | 没有尺寸规则的调用：有结果尺寸摘要就按实参尺寸代入，否则 ⊤。
+summarySizeFuel : SizeEnv -> Int -> String -> List Expr -> Size
+summarySizeFuel env fuel name args =
+  case lookupSizeSummary name env of
+    Nothing => SzUnknown "unknown-call"
+    Just summary =>
+      if length args /= summary.ssArity then
+        SzUnknown "arity-mismatch"
+      else
+        instantiateResult (map (sizeOfExprFuel env fuel) args) summary.ssSize
+
+-- | `f $ x` 就是 `f x`：结果尺寸按一次应用算，不是 `x` 的尺寸。
+redirectSizeFuel : SizeEnv -> Int -> List Expr -> Size
+redirectSizeFuel env fuel args =
+  if fuel <= 0 then
+    SzUnknown "fuel"
+  else
+    case args of
+      fn :: x :: _ => sizeOfAppFuel env (fuel - 1) fn [x]
+      _ => SzUnknown "dollar"
+
+-- | `x |> f` 就是 `f x`。
+pipeSizeFuel : SizeEnv -> Int -> List Expr -> Size
+pipeSizeFuel env fuel args =
+  if fuel <= 0 then
+    SzUnknown "fuel"
+  else
+    case args of
+      x :: fn :: _ => sizeOfAppFuel env (fuel - 1) fn [x]
+      _ => SzUnknown "pipe"
+
+-- | 把结果尺寸摘要里的 `Param i` 换成第 `i` 个实参的尺寸；形状外的东西保持不变。
+export instantiateResult : List Size -> Size -> Size
+instantiateResult args (SzVar (Symbol (Param i) _)) =
+  case List.nth i args of
+    Just argSize => argSize
+    Nothing => SzUnknown "result-arity"
+instantiateResult args (SzVar symbol) = SzVar symbol
+instantiateResult args (SzAdd a b) = szAdd (instantiateResult args a) (instantiateResult args b)
+instantiateResult args (SzMul a b) = szMul (instantiateResult args a) (instantiateResult args b)
+instantiateResult args (SzMax a b) = szMax (instantiateResult args a) (instantiateResult args b)
+instantiateResult _ size = size
+
+-- | 尺寸是否「常数 + 每个形参至多一次」：递归摘要的归纳检查。
+--
+-- 递归调用按种子 `1 + Σ|pᵢ|` 代入后，结果尺寸落在这个形状里才说明「一层递归的产出不超过
+-- 种子」，因而可以把这个种子当作结果上界。乘积、其它符号、出现两次及以上的形参都拒绝——
+-- 递归深度会把它们放大成超线性。
+export linearInParams : Int -> Size -> Bool
+linearInParams arity size =
+  case paramUses arity size of
+    Just uses => allAtMostOnce uses
+    Nothing => False
+
+-- | 形参出现次数；不在线性形状里给 `Nothing`。
+paramUses : Int -> Size -> Maybe (List (Int, Int))
+paramUses _ (SzConst _) = Just []
+paramUses arity (SzVar symbol) =
+  case symbol.symbolOrigin of
+    Param i => if i >= 0 && i < arity then Just [(i, 1)] else Nothing
+    _ => Nothing
+paramUses arity (SzAdd a b) = addUses (paramUses arity a) (paramUses arity b)
+paramUses arity (SzMax a b) = maxUses (paramUses arity a) (paramUses arity b)
+paramUses _ (SzMul _ _) = Nothing
+paramUses _ (SzUnknown _) = Nothing
+
+-- | 两项相加：次数逐形参累加。
+addUses : Maybe (List (Int, Int)) -> Maybe (List (Int, Int)) -> Maybe (List (Int, Int))
+addUses Nothing _ = Nothing
+addUses _ Nothing = Nothing
+addUses (Just xs) (Just ys) = Just (sumUses xs ys)
+
+-- | 内部：把一组用量加到另一组上（同形参次数相加）。
+sumUses : List (Int, Int) -> List (Int, Int) -> List (Int, Int)
+sumUses xs [] = xs
+sumUses xs ((i, n) :: rest) = sumUses (addUse i n xs) rest
+
+-- | 内部：给形参 `i` 的用量加 `n`。
+addUse : Int -> Int -> List (Int, Int) -> List (Int, Int)
+addUse i n [] = [(i, n)]
+addUse i n ((j, m) :: rest) = if i == j then (j, m + n) :: rest else (j, m) :: addUse i n rest
+
+-- | 两支取 max：次数逐形参取较大者（`max` 自己不会把用量累加）。
+maxUses : Maybe (List (Int, Int)) -> Maybe (List (Int, Int)) -> Maybe (List (Int, Int))
+maxUses Nothing _ = Nothing
+maxUses _ Nothing = Nothing
+maxUses (Just xs) (Just ys) = Just (mergeUses xs ys)
+
+-- | 内部：合并两组用量（同形参取较大者，其余追加）。
+mergeUses : List (Int, Int) -> List (Int, Int) -> List (Int, Int)
+mergeUses xs [] = xs
+mergeUses xs ((i, n) :: rest) = mergeUses (bumpUse i n xs) rest
+
+-- | 内部：把形参 `i` 的用量抬到至少 `n`。
+bumpUse : Int -> Int -> List (Int, Int) -> List (Int, Int)
+bumpUse i n [] = [(i, n)]
+bumpUse i n ((j, m) :: rest) =
+  if i == j then (j, if m >= n then m else n) :: rest else (j, m) :: bumpUse i n rest
+
+-- | 每个形参至多出现一次。
+allAtMostOnce : List (Int, Int) -> Bool
+allAtMostOnce [] = True
+allAtMostOnce ((_, n) :: rest) = if n <= 1 then allAtMostOnce rest else False
 
 -- | 内部：二叉节点构造：`1 + |l| + |r|`；其它 arity（如 TreeMap 的四字段节点）给未知。
 nodeSizeFuel : SizeEnv -> Int -> List Expr -> Size
@@ -305,11 +437,6 @@ appendSizeFuel : SizeEnv -> Int -> List Expr -> Size
 appendSizeFuel env fuel (xs :: ys :: _) =
   szAdd (sizeOfExprFuel env fuel xs) (sizeOfExprFuel env fuel ys)
 appendSizeFuel _ _ _ = SzUnknown "append"
-
--- | `map` / `filter` / `fromList` / `toList`：结果尺寸 ≤ 输入容器尺寸（取第二个实参）。
-firstArgSizeFuel : SizeEnv -> Int -> List Expr -> Size
-firstArgSizeFuel env fuel (_fn :: xs :: _) = sizeOfExprFuel env fuel xs
-firstArgSizeFuel _ _ _ = SzUnknown "map"
 
 -- | 第二个实参的尺寸（`map` / `filter` 的列表在第二参）。
 secondArgSizeFuel : SizeEnv -> Int -> List Expr -> Size

@@ -36,6 +36,8 @@ export record LoadedModule where
   lmDefs : DefTable
   -- | 模块内调用站点（互递归判定用）。
   lmSites : List Elab.Site
+  -- | 本模块的结果尺寸摘要（裸定义名 → 摘要）。
+  lmResults : List (String, SizeSummary)
 
 -- | 一个模块的分析结果与它分析时可用的摘要。
 export record ModuleResult where
@@ -111,7 +113,8 @@ loadedOf pkg md sf =
         defs.defProjs
         (HashMap.fromList defs.defGroups)
         (HashMap.fromList [])
-  in LoadedModule pkg md.modDeclName sf.sourceFileImports sf.sourceFileDecls defs sites
+    results = resultSummariesOf defs names
+  in LoadedModule pkg md.modDeclName sf.sourceFileImports sf.sourceFileDecls defs sites results
 
 -- ---------------------------------------------------------------
 -- 分析
@@ -140,7 +143,15 @@ projectGo budget fuel all pending emitted summaries acc =
 analyzeOne : Int -> Int -> List LoadedModule -> List LoadedModule -> List String -> HashMap String Summary -> List ModuleResult -> LoadedModule -> List ModuleResult
 analyzeOne budget fuel all pending emitted summaries acc lm =
   let
-    analyses = analyzeDeclsIn fuel lm.lmName lm.lmImports summaries lm.lmDecls (defNamesOfModule lm)
+    analyses =
+      analyzeDeclsWithResults
+        fuel
+        lm.lmName
+        lm.lmImports
+        summaries
+        lm.lmResults
+        lm.lmDecls
+        (defNamesOfModule lm)
     next = foldl insertSummary summaries (summaryEntries lm analyses)
   in projectGo
     (budget - 1)
@@ -162,7 +173,17 @@ summaryEntries lm analyses = map (entryOf lm) analyses
 -- | 内部：单个定义的摘要键值对。
 entryOf : LoadedModule -> Analysis -> (String, Summary)
 entryOf lm analysis =
-  (summaryKey lm.lmName analysis.analysisDef, summaryOf (arityOf lm analysis.analysisDef) analysis)
+  let
+    arity = arityOf lm analysis.analysisDef
+    size = sizeSummaryOr arity lm.lmResults analysis.analysisDef
+  in (summaryKey lm.lmName analysis.analysisDef, summaryOf arity size analysis)
+
+-- | 内部：定义的结果尺寸摘要；没有摘要（递归被拒）按 ⊤ 记。
+sizeSummaryOr : Int -> List (String, SizeSummary) -> String -> SizeSummary
+sizeSummaryOr arity results name =
+  case lookupSizeSummary name (withSizeSummaries results emptySizeEnv) of
+    Just size => size
+    Nothing => SizeSummary arity (SzUnknown "no-size-summary")
 
 -- | 内部：模块里第一个就绪的模块（已加载 import 都已分析）。
 readyModule : List LoadedModule -> List String -> List LoadedModule -> Maybe LoadedModule

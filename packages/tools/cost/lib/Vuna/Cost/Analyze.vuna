@@ -25,12 +25,14 @@ export record DefTable where
   -- | 投影表（`siteCollect` 用）。
   defProjs : List (String, List Int)
 
--- | 跨模块摘要：被调定义的界，按它自己的形参编号表示，外加形参个数。
+-- | 跨模块摘要：被调定义的界与结果尺寸，按它自己的形参编号表示，外加形参个数。
 export record Summary where
   -- | 被调定义的界（`Param i` 是它的第 `i` 个形参）。
   summaryBound : Bound
   -- | 形参个数；与调用点实参个数不符时不能实例化。
   summaryArity : Int
+  -- | 被调定义的结果尺寸（调用点用它算实参尺寸，见 `Vuna.Cost.Size`）。
+  summarySize : SizeSummary
 
 -- | 调用点上摘要的三种状态。
 export data SummaryUse(..) : Type where
@@ -67,6 +69,8 @@ export record AnalyzeEnv where
   anImports : List Import
   -- | 已算好的跨模块摘要：`模块.定义` → 摘要。
   anSummaries : HashMap String Summary
+  -- | 本模块的结果尺寸摘要（键是调用点写法，见 `sizeSummaryTable`）。
+  anResultSummaries : List (String, SizeSummary)
 
 -- | 一个定义的分析结果。
 export record Analysis where
@@ -86,9 +90,9 @@ resultBound result =
     Just bound => bound
     Nothing => Top
 
--- | 一条定义的分析结果 + 形参个数 → 摘要。
-export summaryOf : Int -> Analysis -> Summary
-summaryOf arity analysis = Summary (resultBound analysis.analysisResult) arity
+-- | 一条定义的分析结果 → 摘要；`size` 是它的结果尺寸（缺省按 ⊤ 记）。
+export summaryOf : Int -> SizeSummary -> Analysis -> Summary
+summaryOf arity size analysis = Summary (resultBound analysis.analysisResult) arity size
 
 -- | 摘要的键：`模块.定义`。
 export summaryKey : String -> String -> String
@@ -129,6 +133,168 @@ isParamPower power =
   case power.powerSymbol.symbolOrigin of
     Param _ => True
     _ => False
+
+-- ---------------------------------------------------------------
+-- 结果尺寸摘要
+-- ---------------------------------------------------------------
+-- | 一个模块的结果尺寸摘要（裸定义名 → 摘要）。
+--
+-- 各子句体的尺寸取 max。自递归按种子 `1 + Σ|pᵢ|` 代入，只有代入后仍是「常数 + 每个形参
+-- 至多一次」的线性形状才接受这个种子；否则递归深度会把结果放大成超线性，给 `⊤`。非递归
+-- 定义直接用体尺寸。按定义名顺序跑两遍：第二遍能看到第一遍的全部摘要（依赖顺序与调用
+-- 图无关），每一遍都只用已经算好的**sound** 摘要，所以两遍都是 sound 的。
+export resultSummariesOf : DefTable -> List String -> List (String, SizeSummary)
+resultSummariesOf defs names =
+  let
+    once =
+      foldl (\acc => \name => insertSizeSummary acc name (resultSummaryOf defs acc name)) [] names
+  in foldl (\acc => \name => insertSizeSummary acc name (resultSummaryOf defs acc name)) once names
+
+-- | 单个定义的结果尺寸摘要。
+export resultSummaryOf : DefTable -> List (String, SizeSummary) -> String -> Maybe SizeSummary
+resultSummaryOf defs seeds name =
+  case lookupDef defs name of
+    Nothing => Nothing
+    Just clauses =>
+      case clauses of
+        [] => Nothing
+        (firstPats, _) :: _ =>
+          let
+            arity = length firstPats
+            seed = SizeSummary arity (seedSize arity)
+            own = (name, seed) :: seeds
+            clauseSizes =
+              map
+                (\clause => sizeOfExpr (withSizeSummaries own $ paramEnvOf $ firstOf clause) (secondOf clause))
+                clauses
+            computed =
+              case clauseSizes of
+                [] => SzConst 0
+                first :: rest => foldl szMax first rest
+          in if anySelfCall name clauses then
+            if linearInParams arity computed then Just seed else Nothing
+          else
+            Just (SizeSummary arity computed)
+
+-- | 内部：递归种子 `1 + |p₀| + … + |pₙ₋₁|`。
+seedSize : Int -> Size
+seedSize arity = seedSizeGo 0 arity (SzConst 1)
+
+-- | 内部：逐形参累加种子。
+seedSizeGo : Int -> Int -> Size -> Size
+seedSizeGo i arity acc =
+  if i >= arity then acc else seedSizeGo (i + 1) arity $ szAdd acc $ szParam i
+
+-- | 内部：是否有子句体里调用了自己。
+anySelfCall : String -> List (List Pat, Expr) -> Bool
+anySelfCall _ [] = False
+anySelfCall name (clause :: rest) = hasRecCall name (secondOf clause) || anySelfCall name rest
+
+-- | 内部：写入一条摘要（同名旧值丢掉，保证查表头一条最新）。
+insertSizeSummary : List (String, SizeSummary) -> String -> Maybe SizeSummary -> List (String, SizeSummary)
+insertSizeSummary acc _ Nothing = acc
+insertSizeSummary acc name (Just summary) = (name, summary) :: dropSizeSummary name acc
+
+-- | 内部：去掉一个名字的摘要。
+dropSizeSummary : String -> List (String, SizeSummary) -> List (String, SizeSummary)
+dropSizeSummary _ [] = []
+dropSizeSummary name ((n, summary) :: rest) =
+  if n == name then dropSizeSummary name rest else (n, summary) :: dropSizeSummary name rest
+
+-- | 内部：摘要表的调用点写法：裸名之外再加 `模块.定义`（同模块里的自限定调用）。
+sizeSummaryTable : String -> List (String, SizeSummary) -> List (String, SizeSummary)
+sizeSummaryTable moduleName summaries =
+  if moduleName == "" then
+    summaries
+  else
+    append
+      summaries
+      (map (\pair => (summaryKey moduleName (firstOf pair), secondOf pair)) summaries)
+
+-- | 一个模块分析时用的完整结果尺寸摘要表：本模块（`sizeSummaryTable`）+ 跨模块
+-- （`crossSizeSummaries`）。本模块的键在前，同名时优先。
+export sizeEnvSummaries : String -> List Import -> HashMap String Summary -> List (String, SizeSummary) -> List (String, SizeSummary)
+sizeEnvSummaries moduleName imports summaries own =
+  append (sizeSummaryTable moduleName own) (crossSizeSummaries imports summaries)
+
+-- | 跨模块的结果尺寸摘要：按调用点可能写出的前缀登记（全限定名 / `import … as` 的别名 /
+-- import 模块名末段）。裸名只在「非限定 import 的候选模块里恰好一个模块有这个名字」时登记，
+-- 与调用点解析（`summaryTargets`）同一口径。
+export crossSizeSummaries : List Import -> HashMap String Summary -> List (String, SizeSummary)
+crossSizeSummaries imports summaries =
+  let
+    triples = mapMaybe summaryTriple (HashMap.toList summaries)
+    bares = bareNames (importedCandidates imports) summaries
+  in concatMap (sizeSpellings imports bares) triples
+
+-- | 内部：`模块.定义` 键 → `(模块, 定义, 摘要)`；没有结果尺寸的摘要不登记。
+summaryTriple : (String, Summary) -> Maybe (String, String, Summary)
+summaryTriple pair =
+  case splitQualified (firstOf pair) of
+    Nothing => Nothing
+    Just (modName, def) =>
+      case unknownReason (secondOf pair).summarySize.ssSize of
+        Just _ => Nothing
+        Nothing => Just (modName, def, secondOf pair)
+
+-- | 内部：一条跨模块摘要的全部写法。
+sizeSpellings : List Import -> List String -> (String, String, Summary) -> List (String, SizeSummary)
+sizeSpellings imports bares triple =
+  let
+    modName = triple.t3_0
+    def = triple.t3_1
+    size = triple.t3_2.summarySize
+    fullKey = (summaryKey modName def, size)
+    prefixed = map (\prefix => (prefix ++ "." ++ def, size)) (modulePrefixes imports modName)
+    bare = if memName def bares then [(def, size)] else []
+  in fullKey :: append prefixed bare
+
+-- | 内部：模块名的可写前缀（全限定名 / 别名 / 唯一的末段）。
+modulePrefixes : List Import -> String -> List String
+modulePrefixes imports modName =
+  let
+    matches = filter (importMatches modName) imports
+    aliases = mapMaybe importAliasOf matches
+    lastSegment = opName modName
+    segment = if countBy (importSegment lastSegment) imports == 1 then [lastSegment] else []
+  in List.nubNames $ append aliases $ append segment [modName]
+
+-- | 内部：import 是否指这个模块。
+importMatches : String -> Import -> Bool
+importMatches modName imp = imp.importName == modName
+
+-- | 内部：import 的别名。
+importAliasOf : Import -> Maybe String
+importAliasOf imp = imp.importAlias
+
+-- | 内部：import 模块名的末段是否是这个前缀。
+importSegment : String -> Import -> Bool
+importSegment segment imp = opName imp.importName == segment
+
+-- | 内部：裸名可以解析到唯一模块的名字。
+bareNames : List String -> HashMap String Summary -> List String
+bareNames candidates summaries =
+  let
+    defs = List.nubNames $ mapMaybe defOfKey $ HashMap.toList summaries
+  in filter
+    (\def => countBy (\modName => HashMap.member (summaryKey modName def) summaries) candidates == 1)
+    defs
+
+-- | 内部：摘要键里的定义名。
+defOfKey : (String, Summary) -> Maybe String
+defOfKey pair =
+  case splitQualified (firstOf pair) of
+    Just (_, def) => Just def
+    Nothing => Nothing
+
+-- | 内部：满足谓词的项数。
+countBy : (a -> Bool) -> List a -> Int
+countBy _ [] = 0
+countBy predicate (x :: rest) = (if predicate x then 1 else 0) + countBy predicate rest
+
+-- | 内部：把本模块的结果尺寸摘要装进尺寸环境。
+sizesWithSummaries : AnalyzeEnv -> SizeEnv -> SizeEnv
+sizesWithSummaries env sizes = withSizeSummaries env.anResultSummaries sizes
 
 -- | 构造定义表。
 export defTableOf : List Decl -> DefTable
@@ -387,6 +553,7 @@ costOfAppGo : AnalyzeEnv -> Int -> Expr -> List Expr -> CostTerm
 costOfAppGo env fuel (EVar name _) args =
   case opName name of
     "$" => dollarApp env fuel args
+    "|>" => pipeApp env fuel args
     _ => applyBase env fuel name args
 costOfAppGo env fuel (ELam _ body _) args =
   sumTerm (costOfExprFuel env fuel body) $ sumTerms $ map (\arg => costOfExprFuel env fuel arg) args
@@ -403,6 +570,16 @@ dollarApp env fuel args =
   else
     case args of
       f :: x :: _ => costOfAppGo env (fuel - 1) f [x]
+      _ => CtBound one
+
+-- | 内部：`x |> f`（第二个实参是应用头）。
+pipeApp : AnalyzeEnv -> Int -> List Expr -> CostTerm
+pipeApp env fuel args =
+  if fuel <= 0 then
+    CtFuel
+  else
+    case args of
+      x :: f :: _ => costOfAppGo env (fuel - 1) f [x]
       _ => CtBound one
 
 -- | 内部：普通应用的代价。
@@ -486,10 +663,10 @@ costOfDef env fuel name args =
           (pats, _body) :: _ =>
             let
               argSizes = map (sizeOfExpr env.anSizes) args
-              calleeSizes = paramEnvFromArgs pats argSizes
+              calleeSizes = sizesWithSummaries env (paramEnvFromArgs pats argSizes)
               calleeMetrics = map metricOfSize argSizes
               calleeCallbacks = callbacksFromArgs env pats args
-              sub = AnalyzeEnv env.anDefs [name] env.anTable calleeCallbacks calleeSizes calleeMetrics [] env.anEntryMode (fuel - 1) env.anModule env.anImports env.anSummaries
+              sub = AnalyzeEnv env.anDefs [name] env.anTable calleeCallbacks calleeSizes calleeMetrics [] env.anEntryMode (fuel - 1) env.anModule env.anImports env.anSummaries env.anResultSummaries
             in case solveDef sub (fuel - 1) name of
               GaveUp "fuel-cap" => CtFuel
               result => CtBound $ substituteCallArgs argSizes $ termBound result
@@ -681,7 +858,7 @@ isModeledPrim name =
 -- | 内部：`isModeledPrim` 的探测环境（没有定义、没有尺寸，只看名字是否命中）。
 isModeledPrimEnv : AnalyzeEnv
 isModeledPrimEnv =
-  AnalyzeEnv (DefTable [] [] []) [] [] [] emptySizeEnv [] [] False 1 "" [] (HashMap.fromList [])
+  AnalyzeEnv (DefTable [] [] []) [] [] [] emptySizeEnv [] [] False 1 "" [] (HashMap.fromList []) []
 
 -- | 内部：尺寸环境是否为空。
 sizeEnvEmpty : SizeEnv -> Bool
@@ -1345,7 +1522,7 @@ clauseSubEnv env name clause =
   let
     sizes =
       if env.anEntryMode || sizeEnvEmpty env.anSizes then
-        paramEnvOfMetrics env.anParamMetrics (firstOf clause)
+        sizesWithSummaries env $ paramEnvOfMetrics env.anParamMetrics $ firstOf clause
       else
         env.anSizes
   in { env | anGroup = [name], anSizes = sizes }
@@ -1531,13 +1708,43 @@ export analyzeDeclsFuel : Int -> List Decl -> List String -> List Analysis
 analyzeDeclsFuel fuel decls names = analyzeDeclsIn fuel "" [] (HashMap.fromList []) decls names
 
 -- | 带跨模块摘要上下文的模块分析：`moduleName` / `imports` 决定跨模块调用解析到哪个
--- 摘要，`summaries` 是**已经算好**的模块摘要（调用方按依赖序填充）。
+-- 摘要，`summaries` 是**已经算好**的模块摘要（调用方按依赖序填充）。结果尺寸摘要由本次
+-- 分析现算。
 export analyzeDeclsIn : Int -> String -> List Import -> HashMap String Summary -> List Decl -> List String -> List Analysis
 analyzeDeclsIn fuel moduleName imports summaries decls names =
   let
     defs = defTableOf decls
+    allNames = map firstOf defs.defGroups
+  in analyzeDeclsWithResults
+    fuel
+    moduleName
+    imports
+    summaries
+    (resultSummariesOf defs allNames)
+    decls
+    names
+
+-- | 同 `analyzeDeclsIn`，但本模块的结果尺寸摘要由调用方给出（裸定义名 → 摘要）。
+export analyzeDeclsWithResults : Int -> String -> List Import -> HashMap String Summary -> List (String, SizeSummary) -> List Decl -> List String -> List Analysis
+analyzeDeclsWithResults fuel moduleName imports summaries results decls names =
+  let
+    defs = defTableOf decls
+    envSummaries = sizeEnvSummaries moduleName imports summaries results
     baseEnv =
-      AnalyzeEnv defs [] baseEntries [] emptySizeEnv [] [] False fuel moduleName imports summaries
+      AnalyzeEnv
+        defs
+        []
+        baseEntries
+        []
+        emptySizeEnv
+        []
+        []
+        False
+        fuel
+        moduleName
+        imports
+        summaries
+        envSummaries
   in map (\name => analyzeDef baseEnv name) names
 
 -- | 分析一个条目：形参度量来自表的 `entryFormals`，条目自身的回调按 O(1) 处理。
@@ -1552,7 +1759,8 @@ analyzeEntry entry decls =
         Just (first :: _) => firstOf first
         _ => []
     metrics = metricsOfFormals entry.entryFormals pats
-    sizes = paramEnvOfMetrics metrics pats
+    results = resultSummariesOf defs (map firstOf defs.defGroups)
+    sizes = withSizeSummaries results (paramEnvOfMetrics metrics pats)
     callbacks = callbackNamesOf entry.entryFormals pats
     env =
       AnalyzeEnv
@@ -1568,6 +1776,7 @@ analyzeEntry entry decls =
         ""
         []
         (HashMap.fromList [])
+        results
   in analyzeDef env name
 
 -- | 内部：逐形参取度量；表里没列的形参按 `Elem`。
@@ -1642,7 +1851,7 @@ analyzeDef env name =
     metrics = if env.anParamMetrics == [] then allElemMetrics pats else env.anParamMetrics
     sizes =
       if env.anEntryMode || sizeEnvEmpty env.anSizes then
-        paramEnvOfMetrics metrics pats
+        sizesWithSummaries env (paramEnvOfMetrics metrics pats)
       else
         env.anSizes
     env2 = { env | anSizes = sizes, anParamMetrics = metrics }

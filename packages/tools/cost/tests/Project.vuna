@@ -99,6 +99,20 @@ case_project_table_callee =
     ErrC e => check (expectTrue "parse" False (diagText e))
     OkC modules => check (expectEq "main" "O(n)" (boundOf (analyzeProject 32 modules) "A" "main"))
 
+sizeCallee : String
+sizeCallee = "module B where\n\ndouble : List Int -> List Int\ndouble xs = append xs xs\n"
+
+sizeCaller : String
+sizeCaller =
+  "module A where\n\nimport B\n\nmain : List Int -> List Int\nmain xs = append (double xs) xs\n"
+
+-- | @name project/cross-module-result-size
+export case_project_cross_module_result_size : Test.Case.TestFn
+case_project_cross_module_result_size =
+  case projectOfTexts [("pkg", "B.vuna", sizeCallee), ("pkg", "A.vuna", sizeCaller)] of
+    ErrC e => check (expectTrue "parse" False (diagText e))
+    OkC modules => check (expectEq "main" "O(n)" (boundOf (analyzeProject 32 modules) "A" "main"))
+
 -- | @name project/higher-order-degrades
 export case_project_higher_order : Test.Case.TestFn
 case_project_higher_order =

@@ -176,6 +176,7 @@ case_analyze_map_call_site =
         ""
         []
         (HashMap.fromList [])
+        []
     constantCallback =
       EApp
         (EVar "map" noNodeRef)
@@ -202,5 +203,55 @@ case_analyze_nested_application =
     OkC decls =>
       do
         check (expectEq "nested-app" "O(n)" (oneResult (analyzeDecls decls ["mainNested"])))
-        check (expectEq "dollar-sound" "O(top)" (oneResult (analyzeDecls decls ["mainDollar"])))
+        -- `$` 是真实调用；`g` 的结果尺寸有摘要，所以实参尺寸已知、界具体（未知应用头仍给 ⊤）。
+        check (expectEq "dollar-analyzed" "O(n)" (oneResult (analyzeDecls decls ["mainDollar"])))
         check (expectEq "unknown-head" "O(top)" (oneResult (analyzeDecls decls ["mainUnknown"])))
+
+-- | `x |> f` 也是真实调用（`append xs xs`），不是 O(1) 的内建算子。
+-- | @name analyze/pipe-call
+export case_analyze_pipe_call : Test.Case.TestFn
+case_analyze_pipe_call =
+  case parseDecls "pipeUse : List Int -> List Int\npipeUse xs = xs |> append xs\n" of
+    ErrC e => check (expectTrue "parse" False (diagText e))
+    OkC decls => check (expectEq "pipe-call" "O(n)" (oneResult (analyzeDecls decls ["pipeUse"])))
+
+resultSource : String
+resultSource =
+  "trimRev : List Int -> List Int\ntrimRev [] = []\ntrimRev (d :: rest) = if d == 0 then trimRev rest else d :: rest\n"
+
+-- | @name analyze/result-size
+export case_analyze_result_size : Test.Case.TestFn
+case_analyze_result_size =
+  case parseDecls resultSource of
+    ErrC e => check (expectTrue "parse" False (diagText e))
+    OkC decls =>
+      case resultSummaryOf (defTableOf decls) [] "trimRev" of
+        Nothing => check (expectTrue "result-size" False "no summary")
+        Just summary => check (expectEq "result-size" "1 + n" (renderSize summary.ssSize))
+
+growthSource : String
+growthSource = "grow : List Int -> List Int\ngrow xs = grow (append xs xs)\n"
+
+-- | 递归把结果放大成超线性（`xs` 用了两次）时不发摘要。
+-- | @name analyze/result-size-growth
+export case_analyze_result_size_growth : Test.Case.TestFn
+case_analyze_result_size_growth =
+  case parseDecls growthSource of
+    ErrC e => check (expectTrue "parse" False (diagText e))
+    OkC decls =>
+      case resultSummaryOf (defTableOf decls) [] "grow" of
+        Nothing => check (expectTrue "growth-rejected" True "")
+        Just _ => check (expectTrue "growth-rejected" False "summary")
+
+laterSource : String
+laterSource =
+  "useLater : List Int -> List Int\nuseLater xs = append (helper xs) xs\n\nhelper : List Int -> List Int\nhelper [] = []\nhelper (x :: rest) = x :: helper rest\n"
+
+-- | 被调 helper 定义在使用者之后：两遍摘要仍能看到它。
+-- | @name analyze/result-size-later-helper
+export case_analyze_result_size_later : Test.Case.TestFn
+case_analyze_result_size_later =
+  case parseDecls laterSource of
+    ErrC e => check (expectTrue "parse" False (diagText e))
+    OkC decls =>
+      check (expectEq "later-helper" "O(n)" (oneResult (analyzeDecls decls ["useLater"])))
