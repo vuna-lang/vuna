@@ -41,7 +41,7 @@ Vuna 代码统一走 `Base.Effect.Env`：`envGetEnv` 读原始字符串，`envGe
 ## 4. bootstrap 窗口
 
 stage 0 是 `bootstrap.lock` 指向的已发布二进制，它按**当时的名字**读环境变量。自举链里被显式
-设置的键（`VUNA_BASE` / `VUNA_PKG_STATE` / `VUNA_IFACE_WRITE` / `VUNA_ELAB_FULL` /
+设置的键（`VUNA_BASE` / `VUNA_PKG_STATE` / `VUNA_IFACE_WRITE_OFF` / `VUNA_ELAB_FULL` /
 `VUNA_BOOTSTRAP` / `VUNA_BUILD_*`）在锚点前进之前不能改名；要改的按仓库规则写进 `TODO.md`
 与代码点的 `-- BOOTSTRAP-TODO(<version>)`，等下一次发布后再删旧名。
 
