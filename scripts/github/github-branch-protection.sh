@@ -90,9 +90,14 @@ payload=$(jq -n \
     target: "branch",
     enforcement: "active",
     conditions: {ref_name: {include: ["refs/heads/\($branch)"], exclude: []}},
-    # 发布流水线用 `AUTOMERGE_TOKEN`（仓库管理员 PAT）直推 `bootstrap.lock`：锚点提交只改
-    # 锚点文件、不参与产物摘要，发布侧的门禁比 main 的 verify 更严（见 release.md §7）。
-    bypass_actors: [{actor_id: 5, actor_type: "RepositoryRole", bypass_mode: "always"}],
+    # 发布流水线把只改 `bootstrap.lock` 的锚点提交直推 main（发布侧门禁比 main 的 verify 更严，
+    # 见 release.md §7）：
+    #   * 仓库管理员（role 5）——人工应急；
+    #   * `running-grass-dsh-agent`（id 356493974，`AUTOMERGE_TOKEN` 的账号，仓库里是 write）。
+    bypass_actors: [
+      {actor_id: 5, actor_type: "RepositoryRole", bypass_mode: "always"},
+      {actor_id: 356493974, actor_type: "User", bypass_mode: "always"}
+    ],
     rules: ([
       {type: "deletion"},
       {type: "non_fast_forward"},
