@@ -192,7 +192,7 @@ jobs:
       # 发布门禁的两条性能 check 把 JSON 报告写进各自输出目录；发布 job 收集后随 Release
       # 留档（也用它证明这两项没有静默跳过）。
       - name: 上传性能报告
-        if: always()
+        if: always() && inputs.profile == 'release'
         uses: actions/upload-artifact@v4
         with:
           name: perf-${{ strategy.job-index }}
