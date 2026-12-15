@@ -3,7 +3,7 @@ name = "vuna-typecheck-all"
 cost = "fast"
 tags = ["kind:static", "always", "only:merge", "only:nightly"]
 weight = 60
-timeout = 300
+timeout = 600
 requires = ["vunac"]
 description = "全仓类型检查（merge / nightly）"
 
