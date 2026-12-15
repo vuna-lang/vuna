@@ -32,6 +32,7 @@ case_metric_iface_tree_map_count =
       CompilerKit.withPkgCheck (
           \_ctx =>
             do
+              _ <- ensureBaseIfaces env.envBase
               baseR <- contextForDir env.envBase
               case baseR of
                 ErrC e => pure (ErrC e)
@@ -105,3 +106,20 @@ missingText : List ElabUnit -> String
 missingText [] = "Base.Container.TreeMap iface not found or not decodable"
 missingText units =
   "iface has no `metric TreeMap = field treeMapCount`: ${join ", " (map euNameOf units)}"
+
+-- | 按当前代际补齐 base 接口：包状态按内建 Core 代际隔离，测试进程可能读到另一代编译器
+-- 写下的接口；这里用本进程编译器 check 一次 base，把当前代际的帧写进同一个 store。
+ensureBaseIfaces : String -> Eff [FsOp, EnvOp, ProcessOp, ClockOp] Bool
+ensureBaseIfaces baseDir =
+  do
+    pkgR <- loadPackage baseDir
+    case pkgR of
+      ErrC _ => pure False
+      OkC pkg =>
+        do
+          checked <- checkPackage False True checkScopesLibApp pkg
+          pure (
+              case checked of
+                ErrC _ => False
+                OkC _ => True
+            )
