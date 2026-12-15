@@ -188,7 +188,8 @@ codegen**（同一 IR 的产物逐字节确定）。判定只看已发射的指�
 - **根集**：
   1. **栈帧**：沿 `rbp` 链逐帧扫 `[上一帧 rbp + 16, rbp + 16)`，帧内每个机器字都按候选指针
      保守判断；入口 `rbp = 0` 终止。GC 自己的帧也按整帧扫，入口先把通用寄存器（含 `r15`）
-     溢进自己的帧。
+     溢进自己的帧。链走完后补扫当前 fiber 的 `[最外层 rbp + 16, fiberCur.hi)`（fiber 入口
+     trampoline 帧与 `fiber_switch` 保存的寄存器）；STW 路径已经扫过整段，不重复扫。
   2. `.bss`：cleanup 链头 `rt_cleanups` 与 CAF 求值区 `[rt_caf_begin, rt_caf_end)`。
   3. **线程模式**（`rt_live_threads > 1`）：根集改为 STW——置 `rt_gc_requested`，等全部 live
      线程在 safepoint / `block_begin` 停车，扫本线程 `[rsp, stack_top)`，再按线程表逐个扫
