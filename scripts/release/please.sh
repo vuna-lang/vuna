@@ -106,6 +106,8 @@ git push -q origin "$branch"
   echo
   echo "合并后 \`release.yml\` 只打 tag \`v$version\` 并用同一批字节建 Release，不重建。"
   echo
+  echo "PR 以 draft 打开：\`release-prep\` 写完版本/锚点、补跑 verify 后会自动转 ready 并 arm。"
+  echo
   echo "预检输出："
   echo
   echo '```text'
@@ -113,5 +115,5 @@ git push -q origin "$branch"
   echo '```'
 } >"$tmp/body"
 
-say "开 PR"
-scripts/github/pr.sh open --body-file "$tmp/body" --no-issue $wait_args
+say "开 PR（draft：CI 完成后由 release-prep 转 ready 并 arm）"
+scripts/github/pr.sh open --body-file "$tmp/body" --no-issue --draft $wait_args

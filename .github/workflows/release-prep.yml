@@ -171,12 +171,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run verify.yml --ref '${{ steps.v.outputs.branch }}'
 
-      # 推了新 head 之后 auto-merge 可能被取消，这里补一次（已在 arm 时是无操作）。
-      - name: 重新 arm
+      # draft PR 不能合并：内容就绪后再转 ready，并补一次 arm（推了新 head 后 auto-merge
+      # 可能被取消；已在 arm 时是无操作）。
+      - name: 转 ready 并 arm
         if: github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh pr merge '${{ github.event.pull_request.number }}' --auto || true
+        run: |
+          gh pr ready '${{ github.event.pull_request.number }}'
+          gh pr merge '${{ github.event.pull_request.number }}' --auto || true
 
       - name: PR 写入发布说明
         if: github.event_name == 'pull_request'
