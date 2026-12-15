@@ -9,7 +9,6 @@
 name = "vuna-test"
 
 [dependencies]
-core = "../../shared/core"
 vuna-base = "../../shared/base"
 
 [app-dependencies]
