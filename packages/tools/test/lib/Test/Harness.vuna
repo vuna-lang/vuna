@@ -140,14 +140,14 @@ innerResultLine r = "${resultNameOf r}\t${statusText (statusOf r)}\t${strFromInt
 caseDirKey : String -> String
 caseDirKey s = join "_" (split "/" s)
 
--- | 读运行目录；`VUNA_CASE_REPO` 由适配层注入，不再把路径烧进 wrapper 源码。
+-- | 读运行目录；suite 根由适配层以 `VUNA_SUITE_ROOT` 注入，不再把路径烧进 wrapper 源码。
 readRunEnv : HasEff EnvOp r => String -> Eff r Env
 readRunEnv caseKey =
   do
     tmpBase <- envGetEnv "TMPDIR"
     storeEnv <- envGetEnv "VUNA_PKG_STATE"
     baseEnv <- envGetEnv "VUNA_BASE"
-    repoEnv <- envGetEnv "VUNA_CASE_REPO"
+    repoEnv <- envGetEnv "VUNA_SUITE_ROOT"
     let
       tmpRoot = if tmpBase == "" then "/tmp" else tmpBase
       tmp = "${tmpRoot}/case-${caseKey}"

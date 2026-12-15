@@ -1521,7 +1521,7 @@ runSuiteOnce sess opts suite =
     vunac <- envOr "VUNAC" vuna
     vunaBootstrap <- envOr "VUNA_BOOTSTRAP" "vunac-bootstrap"
     -- 每个 case 的 build.sh 单线程：并行度由 worker 数（`--jobs`）提供。
-    buildJobs <- envOr "VUNA_TEST_BUILD_JOBS" "1"
+    buildJobs <- envOr "VUNA_BUILD_JOBS" "1"
     -- 跨 run 的构建桶：`build/` 里的对象与内容哈希随 run 复用，公共闭包只编译一次。
     buildFp <- cacheTagFingerprintEff
     buildDir <- pure "${cacheDir}/build/${strOfInt buildFp}-${strOfInt baseHash}"
