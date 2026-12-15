@@ -36,6 +36,6 @@ Closes #N / Refs #N（PR-only 改动写 `no issue` 并加 `no-issue` 标签）
 
 - [ ] 无 `bootstrap.lock` 变更
 - [ ] 含独立 `chore(bootstrap)` 提交，`checks/bootstrap-selfhost` 已验证（stage2 == stage3）
-- [ ] 三端同步（OCaml → WASM → Native）
+- [ ] 两端同步（Native → WASM）
 
 ## 风险与回滚

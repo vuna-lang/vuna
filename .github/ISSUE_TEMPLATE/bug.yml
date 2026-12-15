@@ -22,7 +22,7 @@ body:
     id: environment
     attributes:
       label: 环境
-      description: 分支 / commit、后端（ocaml / wasm / native）、平台。
+      description: 分支 / commit、后端（wasm / native）、平台。
     validations:
       required: false
   - type: textarea

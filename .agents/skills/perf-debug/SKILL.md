@@ -118,7 +118,7 @@ grep '"name":"vuna.def.elab"' _scratch/trace/*.jsonl \                # level 2 
 ```
 
 已知边界：**level 1 只有 2 个 span**（`vuna.elab` / `vuna.codegen.check`），`sum%` 远小于墙钟
-（实测 16.0 s / 21.6 s），看不到 load/parse/iface/split；level 3 的 CPU 采样只在入口
+（实测 16.0 s / 21.6 s），看不到 load/parse/iface；level 3 的 CPU 采样只在入口
 设置 `VUNA_OBS_SAMPLE`（`cpu` / `mem` / `both`）时启动。每个 domain 只保留**最后 4096 条**
 样本，样本的 `ts` 是捕获时刻，`summarize` 的 `samples:<kind> kept=… / seen=… window=…`
 给出覆盖范围。要看阶段顺序就用
@@ -137,7 +137,8 @@ grep '"name":"vuna.def.elab"' _scratch/trace/*.jsonl \                # level 2 
    （包级入口自动并入 `[export].modules`，正常不出现；单文件入口或额外根失效时才会）；
    出现 `check-lib-skip covered=N` 说明第二遍已被省掉。
 2. **再区分精化 / 发射**：`check` = 精化 + codegen 自检（擦除/分组/文本生成后丢弃文本）；
-   `pack --no-compile` = 完整 split 落盘；完整 `pack` 才到 `ocamlopt`。
+   `pack --no-compile` = 只落后端文件集（native 的 `.s` 与 `build.sh`）不链接；完整 `pack`
+   才跑 `cc` 把 `.s` 编成对象并链接出产物。
 3. **只在能完成的最大档**上二分：缩入口（更小包/更小 N），不要等大 case。
 4. 找死循环式重算，重点五类：
    1. **同一子表达式在 `case` 各分支各写一次**：精化逐分支展开 ⇒ 分支数相乘，指数
