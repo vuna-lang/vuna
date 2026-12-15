@@ -1321,15 +1321,16 @@ compare_baseline() {
   base_arch=$(jq -r '.meta.arch // "unknown"' "$BASELINE")
   base_nproc=$(jq -r '.meta.nproc // "unknown"' "$BASELINE")
   base_load=$(jq -r '.meta.loadavg // "unknown"' "$BASELINE")
-  local same_machine=0
-  if [ "$RATIO_ONLY" = 0 ] && [ "$base_arch" = "$ARCH" ] && [ "$base_nproc" = "$NPROC" ] && [ "$base_compiler" = "$VUNA_VERSION" ]; then
+  local same_machine=0 same_host=0
+  [ "$base_arch" = "$ARCH" ] && [ "$base_nproc" = "$NPROC" ] && same_host=1
+  if [ "$RATIO_ONLY" = 0 ] && [ "$same_host" = 1 ] && [ "$base_compiler" = "$VUNA_VERSION" ]; then
     same_machine=1
   fi
   note ""
   note "== 对比基线 =="
   note "baseline: $BASELINE"
   if [ "$RATIO_ONLY" = 1 ]; then
-    note "ratio-only（--ratio-only）：判 vs_c CPU / RSS 与产物尺寸；墙钟与绝对毫秒只报告"
+    note "ratio-only（--ratio-only）：判 vs_c CPU / RSS 与产物尺寸；墙钟与绝对毫秒只报告（RSS ratio 在 arch/nproc 不一致时也只报告）"
   elif [ "$same_machine" = 0 ]; then
     note "跨口径基线（arch=$base_arch nproc=$base_nproc compiler=$base_compiler；当前 $ARCH/$NPROC/$VUNA_VERSION）：只比 ratio，软告警"
   fi
@@ -1366,6 +1367,10 @@ compare_baseline() {
           if [ "$RATIO_ONLY" = 1 ] && [ "$metric" = cpu ]; then ratio_fail=$RATIO_CPU_FAIL_THRESHOLD; fi
           read -r delta verdict <<<"$(judge_delta "$cur" "$basev" "$THRESHOLD" "$ratio_fail")"
           if [ "$same_machine" = 1 ] && [ -n "$(baseline_abs "$name" "$t" "$metric")" ]; then
+            verdict=info
+          elif [ "$RATIO_ONLY" = 1 ] && [ "$metric" = rss ] && [ "$same_host" = 0 ]; then
+            # 跨机器（arch/nproc 不同）的 RSS ratio 只报告：V8 堆与 ru_maxrss 随宿主规格变化，
+            # 本机 16 核重标的基线在 4 核 CI 上会给出 50%+ 假阳性；产物字节仍是严格判据。
             verdict=info
           elif [ "$RATIO_ONLY" = 1 ] && [ "$metric" = wall ]; then
             # 墙钟在共享 runner 上受宿主负载影响；ratio-only 只判 CPU / RSS / 产物尺寸。
