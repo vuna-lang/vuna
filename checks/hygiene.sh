@@ -17,7 +17,7 @@ fmt_pid=$!
 "$VUNA_LINT" --max-warnings 0 >"$OUT/lint.log" 2>&1 &
 lint_pid=$!
 
-find nix -name '*.nix' -print0 | xargs -0 -r nixfmt --check >"$OUT/nixfmt.log" 2>&1 &
+{ printf '%s\0' flake.nix; find nix -name '*.nix' -print0; } | xargs -0 -r nixfmt --check >"$OUT/nixfmt.log" 2>&1 &
 nix_pid=$!
 
 status=0
