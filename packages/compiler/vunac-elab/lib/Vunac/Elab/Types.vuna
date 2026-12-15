@@ -568,8 +568,24 @@ ctxRecordBinder name sp ctx ec =
 -- force/conv 的解表包装：list（权威）+ 哈希索引（O(1) 查）+ 元变量创建深度段表
 -- （求解点就地检查解的作用域）。
 export ecSolsP : Ec -> Sols
-ecSolsP ec = solsOf (ecSolTbl ec) (ecSols ec) (ecDepthRuns ec)
+ecSolsP ec = solsOf (ecSolTbl ec) (ecSols ec) (ecDepthRuns ec) (ecNext ec)
 
+-- | 求解结果回写：解表、索引、元变量深度段表与 fresh 编号一起更新（求解器可能自己造
+-- fresh 行尾，编号必须回传给 `newMeta`，否则后面会和已用编号撞上）。
+export ecPutSolsOf : Ec -> Sols -> Ec
+ecPutSolsOf ec sols2 =
+  let
+    delta = solsDelta (ecSols ec) sols2.solsList
+    soltbl2 = HashMap.insertAll delta (ecSolTbl ec)
+    next2 = if sols2.solsNext >= ec.ecNext then sols2.solsNext else ec.ecNext
+  in { ec
+    | ecSols = sols2.solsList,
+    ecSolTbl = soltbl2,
+    ecDepthRuns = sols2.solsDepth,
+    ecNext = next2
+  }
+
+-- | 只给解表（测试 / 复原路径）：编号与深度沿用调用方给出的状态。
 export ecPutSols : Ec -> List (Int, Value) -> Ec
 ecPutSols ec sols2 =
   let

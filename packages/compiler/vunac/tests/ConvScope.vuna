@@ -10,6 +10,7 @@ import Base.Container.HashMap as HashMap
 import Vunac.Base.Check
 import Vunac.Core.Conv
 import Vunac.Core.Eval
+import Vunac.Core.Row
 import Vunac.Core.Term
 import Vunac.Elab.Types
 import Vunac.Elab.Driver
@@ -47,7 +48,7 @@ defs = HashMap.fromList []
 -- 元变量 7 / 8 在深度 1 创建，11 在深度 0 创建（都登记了创建深度）；求解点均为深度 1。
 -- 深度段表按起始编号降序：编号 7 起深度 1，编号 11 起深度 0。
 scopedSols : Sols
-scopedSols = solsOf (HashMap.fromList []) [] [(11, 0), (7, 1)]
+scopedSols = solsOf (HashMap.fromList []) [] [(11, 0), (7, 1)] 12
 
 -- depth = 1：level 0 是本地 binder（index 0），元变量在深度 1 创建，合法。
 inScopeAccepted : Bool
@@ -88,3 +89,36 @@ restoredDepthsOk =
   in case solsDepthAt 0 (ecSolsP ec) of
     Just d => d == 3
     Nothing => False
+
+-- 两条开行尾都是未解元变量、两边都还有剩余条目：行合一带 fresh 共享尾
+-- （`?1 := B :: fresh`、`?2 := A :: fresh`），不是保守失败。
+-- | @name conv-scope/fresh-shared-row-tail
+export case_conv_scope_fresh_shared_row_tail : Test.Case.TestFn
+case_conv_scope_fresh_shared_row_tail =
+  check (expectTrue "fresh-shared-row-tail" (freshSharedTailOk == "4|1|1|3|3") freshSharedTailOk)
+
+tailSols : Sols
+tailSols = solsOf (HashMap.fromList []) [] [(1, 0)] 3
+
+freshSharedTailOk : String
+freshSharedTailOk =
+  case conv defs tailSols 0 (rowPrepend [VCon "A" []] (VMeta 1 [])) (rowPrepend [VCon "B" []] (VMeta 2 [])) of
+    ErrC _ => "err"
+    OkC sols2 =>
+      "${strFromInt sols2.solsNext}|${strFromInt (entriesOf 1 sols2)}|${strFromInt (entriesOf 2 sols2)}|${strFromInt (tailIdOf 1 sols2)}|${strFromInt (tailIdOf 2 sols2)}"
+
+entriesOf : Int -> Sols -> Int
+entriesOf m sols =
+  case rowShapeOf defs sols 64 (VMeta m []) of
+    Just s => length (rowEntries s)
+    Nothing => -1
+
+-- 解的尾行编号：必须是同一个 fresh 元变量（共享尾）。
+tailIdOf : Int -> Sols -> Int
+tailIdOf m sols =
+  case rowShapeOf defs sols 64 (VMeta m []) of
+    Just s =>
+      case rowTail s of
+        RowOpen (VMeta n []) => n
+        _ => -1
+    Nothing => -2

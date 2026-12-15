@@ -321,7 +321,7 @@ localDictLookupGo ctx i dom ec ((name, ty) :: rest) =
     v = forceVal ec (varTypeValue ctx i ty)
   in if isDictValue ec v then
     case conv (ecDefTbl ec) (ecSolsP ec) (ctxDepth ctx) v dom of
-      OkC sols2 => Just (TVar name i (Span "" 0 0 0 0 0 0), ecPutSols ec (solsList sols2))
+      OkC sols2 => Just (TVar name i (Span "" 0 0 0 0 0 0), ecPutSolsOf ec sols2)
       ErrC _e => localDictLookupGo ctx (i + 1) dom ec rest
   else
     localDictLookupGo ctx (i + 1) dom ec rest
@@ -356,7 +356,7 @@ solveLocalDictGoalsGo ctx ec ((g@(Constraint cid kind m dom cspan cdepth)) :: re
               solveLocalDictGoalsGo ctx ec rest (g :: kept)
             else
               case solveMeta (ecDefTbl ec1) (ecSolsP ec1) (lvl + 1) m [] $ VNeutral $ NVar name lvl [] of
-                OkC sols2 => solveLocalDictGoalsGo ctx (ecPutSols ec1 (solsList sols2)) rest kept
+                OkC sols2 => solveLocalDictGoalsGo ctx (ecPutSolsOf ec1 sols2) rest kept
                 ErrC _e => solveLocalDictGoalsGo ctx ec rest (g :: kept)
 
 -- | 在 ctx 里找与目标域 conv 相等的字典 binder。
@@ -372,7 +372,7 @@ findLocalDictBinderGo ctx i dom ec ((name, ty) :: rest) =
     v = forceVal ec (varTypeValue ctx i ty)
   in if isDictDomain ec v then
     case conv (ecDefTbl ec) (ecSolsP ec) (ctxDepth ctx) v dom of
-      OkC sols2 => Just (name, ctxDepth ctx - 1 - i, ecPutSols ec (solsList sols2))
+      OkC sols2 => Just (name, ctxDepth ctx - 1 - i, ecPutSolsOf ec sols2)
       ErrC _e => findLocalDictBinderGo ctx (i + 1) dom ec rest
   else
     findLocalDictBinderGo ctx (i + 1) dom ec rest
@@ -493,7 +493,7 @@ tryMatchInst globals ctx fuel ec inst dom sp =
             in InstMissed
           OkC sols2 =>
             let
-              ec2 = ecPutSols ec1 (solsList sols2)
+              ec2 = ecPutSolsOf ec1 sols2
             in case solveTeleMetas ec2 metas of
               Nothing => InstMissed
               Just solved =>
@@ -606,7 +606,7 @@ ctorValue ec name vals =
     Just ctor => VCon (dtCtorName ctor) vals
     Nothing => VCon name vals
 
--- BOOTSTRAP-TODO(0.1.0-alpha.4): 行内核落地后删除 Member 证明搜索（#1152 删除清单）。
+-- BOOTSTRAP-TODO(0.1.0-alpha.5): 行内核落地后删除 Member 证明搜索（#1152 删除清单）。
 export memberLookup : Int -> Int -> Ec -> Value -> MemberLookup
 memberLookup fuel depth ec dom =
   if fuel <= 0 then
@@ -712,7 +712,7 @@ ctxMemberProofUnifyGo ctx ((name, ty) :: rest) idx ec dom =
 solveRowMeta : Ec -> Int -> Int -> Value -> Check Ec
 solveRowMeta ec depth m v =
   case solveMeta (ecDefTbl ec) (ecSolsP ec) depth m [] v of
-    OkC sols2 => OkC $ ecPutSols ec $ solsList sols2
+    OkC sols2 => OkC $ ecPutSolsOf ec sols2
     ErrC e => ErrC e
 
 export resolveRowGoalsCtx : List (String, Term) -> Ctx -> Ec -> Span -> Check Ec
@@ -757,7 +757,7 @@ resolveRowGoalsCtxGo globals ctx sp ((c@(Constraint cid kind m dom cspan cdepth)
               -- 刚性目标可能随后被提升成隐式字典参数。
               OkC (instTerm, ec1) =>
                 case solveMeta (ecDefTbl ec1) (ecSolsP ec1) (ctxDepth ctx) m [] (eval (ctxEnv CtxEnvDeclared ctx) instTerm) of
-                  OkC sols2 => resolveRowGoalsCtxGo globals ctx sp rest (ecPutSols ec1 (solsList sols2)) kept
+                  OkC sols2 => resolveRowGoalsCtxGo globals ctx sp rest (ecPutSolsOf ec1 sols2) kept
                   ErrC _e => resolveRowGoalsCtxGo globals ctx sp rest ec (c :: kept)
               ErrC e => resolveRowGoalsCtxGo globals ctx sp rest ec (c :: kept)
 
@@ -864,7 +864,7 @@ tryResolveDictGoal globals ec (Constraint cid kind m dom cspan cdepth) forced =
             -- 短路径成缺实例，这里视作「本轮解不动」（保留目标待后续提升）。
             OkC (instTerm, ec2) =>
               case solveMeta (ecDefTbl ec2) (ecSolsP ec2) cdepth m [] (eval [] instTerm) of
-                OkC sols2 => Just $ ecPutSols ec2 $ solsList sols2
+                OkC sols2 => Just $ ecPutSolsOf ec2 sols2
                 ErrC _e => Nothing
             ErrC e => Nothing
 
