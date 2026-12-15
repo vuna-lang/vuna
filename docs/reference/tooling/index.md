@@ -46,7 +46,8 @@
 
 - `-p/--pkg` 可重复；短名 `cli` / `toolchain` / `dev` / `wasm` / `compiler`。
 - 包状态与包对象都在包 / 项目内（`<pkg>/.vuna`、`<项目根>/.vuna/packages`；`VUNA_PKG_STATE`
-  覆盖包状态）。依赖包按接口复用；`--no-build` 只组装环境。
+  覆盖包状态，包目录只读时回退到 `$XDG_CACHE_HOME/vuna/pkg-state`）。依赖包按接口复用；
+  `--no-build` 只组装环境。
 - 构建和执行固定用同一个 stage 1 编译器（路径缓存在 `.local/dev-loop/compiler`）；要试刚
   编出的工作树编译器，用 `--compiler packages/compiler/vunac/.output/bin/vunac`。
 - 换分支 / rebase 后旧编译器可能读不懂新源码：删 `.local/dev-loop/compiler` 重新取 stage 1。
