@@ -1109,7 +1109,7 @@ writeIfaceShadowGo memo ctx checked pre clean =
     pure (OkC [])
   else
     do
-      -- 包状态目录必须先可写：只读源码树没有 `VUNA_PKG_STATE` 时在这里显式失败。
+      -- 包状态根先落定：包目录不可写时回退到用户缓存根（`StateDir.pkgStateDirEff`）。
       _ <- ensurePkgStateDirEff (contextDir ctx)
       let
         _ = log! "info" "iface-shadow-start"

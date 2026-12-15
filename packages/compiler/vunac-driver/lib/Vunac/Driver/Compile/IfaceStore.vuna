@@ -91,22 +91,22 @@ modulePathOf name = String.join "/" (splitOnDot name)
 export elabUnitPathOf : String -> ClosureMod -> String
 elabUnitPathOf dir m = "${dir}/${modulePathOf m.cmName}.elab"
 
--- 模块所属包的状态根（不创建）。
-elabUnitBaseDirEff : HasEff EnvOp r => PackageContext -> ClosureMod -> Eff r String
+-- 模块所属包的状态根：包目录可写用 `<包目录>/.vuna`，只读则回退到用户缓存根。
+elabUnitBaseDirEff : HasEff FsOp r, HasEff EnvOp r => PackageContext -> ClosureMod -> Eff r String
 elabUnitBaseDirEff ctx m =
   case rootOfName m.cmPkg (contextAllRoots ctx) of
     Just root => pkgStateDirEff (rootPkgDir root)
     Nothing => pkgStateDirEff (contextDir ctx)
 
 -- | 精化单元目录（读路径，不创建）。
-export elabUnitDirEff : HasEff EnvOp r => PackageContext -> ClosureMod -> Eff r String
+export elabUnitDirEff : HasEff FsOp r, HasEff EnvOp r => PackageContext -> ClosureMod -> Eff r String
 elabUnitDirEff ctx m =
   do
     state <- elabUnitBaseDirEff ctx m
     pure (pkgElabDirOf (scopedStateDir state) m.cmPkgKey)
 
 -- | 精化单元文件（读路径，不创建）。
-export elabUnitPathEff : HasEff EnvOp r => PackageContext -> ClosureMod -> Eff r String
+export elabUnitPathEff : HasEff FsOp r, HasEff EnvOp r => PackageContext -> ClosureMod -> Eff r String
 elabUnitPathEff ctx m =
   do
     dir <- elabUnitDirEff ctx m
