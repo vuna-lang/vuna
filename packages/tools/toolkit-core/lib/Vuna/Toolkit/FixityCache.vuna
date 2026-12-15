@@ -95,10 +95,18 @@ export record FixityEnv where
   -- | 上下文身份（`contextKey`）-> 已加载模块的复用池。它是**模块图缓存**，不是可见表：
   -- 每个文件仍按自己的 import 闭包从池里取子集。
   fixityEnvModCache : List (String, List Module)
+  -- | 模块源码的 parse 缓存，键是模块文件路径：模块图按上下文分行，同一文件在不同上下文
+  -- 里不会再各 parse 一遍（[Vunac.Loader.Load.ParseCache]）。
+  fixityEnvParseCache : ParseCache
 
 -- | 空缓存。
 export emptyFixityEnv : FixityEnv
-emptyFixityEnv = FixityEnv [] []
+emptyFixityEnv = FixityEnv [] [] emptyParseCache
+
+-- | 丢掉源码 parse 缓存：调用方改写过磁盘上的源码后必须调用（缓存按路径存解析结果，
+-- 否则别的上下文会拿到改写前的文本）。
+export forgetParsedSources : FixityEnv -> FixityEnv
+forgetParsedSources env = { env | fixityEnvParseCache = emptyParseCache }
 
 -- | 内部：缓存键——文件所在**目录**（无 `/` 时用 `"."`）。同一目录的文件共享上下文；
 -- 相对/绝对路径写法不同只会造成一次缓存 miss，不影响正确性。
@@ -138,7 +146,7 @@ fixitiesForFile env path source =
 -- 工具（lint / index / doc）本来就要为规则或 docstring 解析一遍；再为 fixity 解析一遍是
 -- 同一份源码的第二次完整语法分析。
 export fixitiesForParsed : HasEff FsOp r, HasEff EnvOp r => FixityEnv -> String -> SourceFile -> Eff r (FixityEnv, Check (List FixityDecl))
-fixitiesForParsed (FixityEnv ctxCache modCache) path sf =
+fixitiesForParsed (FixityEnv ctxCache modCache parseCache) path sf =
   let
     dir = dirKey path
   in do
@@ -147,7 +155,7 @@ fixitiesForParsed (FixityEnv ctxCache modCache) path sf =
         Just ctx => pure (OkC ctx)
         Nothing => contextForFile path
     case ctxRes of
-      ErrC e => pure (FixityEnv ctxCache modCache, ErrC e)
+      ErrC e => pure (FixityEnv ctxCache modCache parseCache, ErrC e)
       OkC ctx =>
         let
           ctxCache2 = cachePut dir ctx ctxCache
@@ -158,17 +166,17 @@ fixitiesForParsed (FixityEnv ctxCache modCache) path sf =
               Nothing => []
           modsWithBuiltin = withCoreSurface ctx mods
         in do
-          fxR <- fixitiesFromParsed ctx modsWithBuiltin path sf
+          fxR <- fixitiesFromParsedCached ctx modsWithBuiltin parseCache path sf
           pure (
               case fxR of
-                ErrC e => (FixityEnv ctxCache2 modCache, ErrC e)
-                OkC (mods2, fx) => (FixityEnv ctxCache2 (cachePut modKey mods2 modCache), OkC fx)
+                ErrC e => (FixityEnv ctxCache2 modCache parseCache, ErrC e)
+                OkC (mods2, fx, parseCache2) => (FixityEnv ctxCache2 (cachePut modKey mods2 modCache) parseCache2, OkC fx)
             )
 
 -- | 已解析上下文的 fixity：调用方（lint worker）按目录预先解析 `PackageContext`，这里只推进
 -- 模块图缓存；上下文解析的失败由调用方在 fixity 阶段收口。
 export fixitiesForCtx : HasEff FsOp r => FixityEnv -> PackageContext -> String -> SourceFile -> Eff r (FixityEnv, Check (List FixityDecl))
-fixitiesForCtx (FixityEnv ctxCache modCache) ctx path sf =
+fixitiesForCtx (FixityEnv ctxCache modCache parseCache) ctx path sf =
   let
     modKey = contextKey ctx
     -- 目录 → 上下文也回写：`fixityEnvModulesOf` 按文件目录找回这次用的上下文，
@@ -182,11 +190,11 @@ fixitiesForCtx (FixityEnv ctxCache modCache) ctx path sf =
     -- 磁盘上找不到它。预置内建模块，fixity 解析与完整加载路径保持同一条「Core 总是可见」口径。
     modsWithBuiltin = withCoreSurface ctx mods
   in do
-    fxR <- fixitiesFromParsed ctx modsWithBuiltin path sf
+    fxR <- fixitiesFromParsedCached ctx modsWithBuiltin parseCache path sf
     pure (
         case fxR of
-          ErrC e => (FixityEnv ctxCache2 modCache, ErrC e)
-          OkC (mods2, fx) => (FixityEnv ctxCache2 (cachePut modKey mods2 modCache), OkC fx)
+          ErrC e => (FixityEnv ctxCache2 modCache parseCache, ErrC e)
+          OkC (mods2, fx, parseCache2) => (FixityEnv ctxCache2 (cachePut modKey mods2 modCache) parseCache2, OkC fx)
       )
 
 -- | 某个文件对应包上下文里**已加载**的模块图（复用池，不是本文件的可见表）。
