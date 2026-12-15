@@ -242,10 +242,10 @@ scripts/github/ci-scope.sh week --json     # 一行 JSON，贴进 issue / 决策
 ## 二进制缓存
 
 公开 Cachix 缓存 `vuna-lang`（OSS 免费档 5 GB，满额按 LRU 淘汰旧代）。它只承担本仓的
-CI 产物：`.#prewarm-compiler`（编译器 + fmt / lint / doc / dev / test / release / 后端）或
-`.#prewarm-tools`（再加产品入口与 cost / lsp / repl）、`vuna-builtin-artifact` /
-`vuna-core-state` / `vuna-native-ir` 三个构建期入口（定时构建还推 native 编译器），写入者是
-`plan` job（`_verify.yml`，所有事件）。
+CI 产物：`.#prewarm-compiler`（编译器 + fmt / lint / doc / dev / test / release / 后端
++ 每个库包的 store）或 `.#prewarm-tools`（再加产品入口与 cost / lsp / repl）、
+`vuna-builtin-artifact` / `vuna-core-state` / `vuna-native-ir` 三个构建期入口（定时构建还推
+native 编译器），写入者是 `plan` job（`_verify.yml`，所有事件）。
 面向用户的产品捆绑包 `vuna` 不预热：没有 CI job 消费它，本地 `nix build .#vuna` 直接构建。
 
 - 第三方工具闭包（gcc / node / git …）直接从 `cache.nixos.org` 取，不另设 GHA
@@ -257,7 +257,7 @@ CI 产物：`.#prewarm-compiler`（编译器 + fmt / lint / doc / dev / test / r
   从 substituter 取，不再各自预热。
 - fork PR 拿不到 secret，写不进缓存：`plan` 仍会建一次，`run` 的每个 job 也各自重编。
 - 本机不预热、不推缓存：写入者只有 CI 的 `plan` job。代价是每次 push 后第一个 run 在 `plan`
-  job 里冷建该树的增量闭包——源码一变，整条工具链的派生全部换新，这是冷树 run 的最长一段；
+  job 里冷建该树的增量闭包——改到的插件与其库包 store 要重编，未变的部分从缓存取；
   同树后续 run 直接命中。
 - `drvPath` 只依赖源码树，所以 PR head 与 rebase 后的 `merge_group` 树相同时直接命中同一批
   store path；main push 也能复用 PR 已推的产物。
