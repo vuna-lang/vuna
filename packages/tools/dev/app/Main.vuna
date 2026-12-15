@@ -3,7 +3,7 @@
 -- 与产品工具链分开打包：suite / 观测 / 错误码文档生成只对 vuna 仓库成立。
 
 import Vuna.Dev.Wiring
-import Obs as Obs
+import Vunac.Base.CompilerObs
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
 import Base.Effect.Env as EffEnv
@@ -12,18 +12,12 @@ import Base.Effect.Process as EffProcess
 import Base.Effect.Stdin as EffStdin
 import Base.Effect.CoreApi as EffTypes
 
--- | 内部：环境里 `VUNA_OBS_SAMPLE` 非空才返回 True。
-sampleWanted : HasEff EnvOp r => Eff r Bool
-sampleWanted =
-  do
-    mode <- envGetEnv "VUNA_OBS_SAMPLE"
-    pure (if mode == "" then False else True)
-
 main : Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, StdinOp] Int
-main =
+main = withSample mainBody
+
+-- | 内部：入口主体。
+mainBody : Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, StdinOp] Int
+mainBody =
   do
-    sample <- sampleWanted
-    _ <- if sample then pure (obsSampleStart "" 0) else pure 0
     code <- Vuna.Dev.Wiring.runPlugin
-    _ <- if sample then pure (obsSampleStop 0) else pure 0
     selfExit code
