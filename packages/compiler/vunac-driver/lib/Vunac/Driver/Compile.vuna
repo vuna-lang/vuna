@@ -1,6 +1,6 @@
 -- Vunac.Driver.Compile：包级检查与接口状态（CompilerCli / 工具链 / 测试共用）。
 -- 唯一路径是 DT：精化（Elab）→ 擦除检查；codegen 由 `Vunac.Driver.Target` /
--- native 后端负责，这里不再产 `.ml` 或 split 文件。
+-- 各后端负责，这里不产后端文件。
 -- `build-meta.json` 的读写与同哈希跳过在本模块的 `BuildMeta` 子模块。
 module Vunac.Driver.Compile where
 
@@ -620,9 +620,8 @@ depIfacePairsEffAt : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff Pro
 depIfacePairsEffAt memo raw fuel ctx mods =
   goPkgsAt memo raw fuel ctx mods (distinctPkgs (depModsOf ctx mods) []) []
 
--- 写接口时把 `euDefLocs` 的文件路径归一成与 CWD 无关的形式（与 codegen 的
--- `SplitGen.splitLocPath` 同一套前缀规则）。接口会被别的包读走，存原始路径会让
--- `#line` 归一失败。
+-- 写接口时把 `euDefLocs` 的文件路径归一成与 CWD 无关的形式（与运行时位置表的路径
+-- 前缀规则一致）。接口会被别的包读走，存原始路径会让位置表的归一失败。
 export ifaceLocNorm : PackageContext -> String -> String
 ifaceLocNorm ctx = locationPathUnder (map rootDir (contextScanRoots ctx)) (contextDir ctx)
 

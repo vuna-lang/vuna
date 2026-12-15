@@ -1,7 +1,7 @@
 -- | 效果表达式的目标（内部）：`VUNA_EFFECT_TARGET` 让 REPL 动作表达式走 native 构建。
 --
 -- 产品面没有 `--target`；这条只锁内部 target 分支（native 编到私有目录再链接，跑同一入口），
--- 以及未知目标必须明确报错、不静默回落 ocaml。
+-- 以及未知目标必须明确报错。
 module EffectTarget where
 
 import Base

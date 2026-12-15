@@ -534,8 +534,8 @@ funArity name decls =
     (pats, body) :: _ => Just $ natToInt $ length pats
 
 -- canonical 构造子名的最后一段（短名）。data 构造子的 canonical 形如
--- `Module.Data.Ctor`（entry 文件是 `Data.Ctor`），短名用于族内查找/OCaml 名字/诊断。
--- | 短名（canonical 名的最后一段）；族内查找 / OCaml 名字 / 诊断用。
+-- `Module.Data.Ctor`（entry 文件是 `Data.Ctor`），短名用于族内查找/诊断。
+-- | 短名（canonical 名的最后一段）；族内查找 / 诊断用。
 export ctorShortName : String -> String
 ctorShortName name = lastSeg name
 

@@ -73,8 +73,8 @@ export sigFn : (f : Type -> Type) -> EffSig
 sigFn f = MkEffSig f
 
 -- | handler 续延域的索引投影：`resIdx i o = i`。它让「按构造子变化的续延域」在类型层
--- 可归约，同时保持续延域的类型头是类型族（codegen 把它当不透明值，避免 OCaml 把
--- 秩二的 `i -> b` 单态化成第一个分支的索引）。
+-- 可归约，同时保持续延域的类型头是类型族（codegen 把它当不透明值，不在运行时把
+-- 秩二的 `i -> b` 单态化成某个分支的索引）。
 export resIdx : (i : Type) -> {f : Type -> Type} -> f i -> Type
 resIdx i o = i
 
@@ -101,7 +101,7 @@ handleCoreAt e key ret opH comp = handleCoreAtId e key (effectId key) ret opH co
 -- ---------------------------------------------------------------
 -- 机器帧要装异质值（任意值、续延、opH、ret），但语言里没有源码级 any 类型。
 -- 这里用 `axiom` 声明一个**运行时类型不可命名**的类型：Lowering 渲染成
--- `IrTyOpaque`（wasm `anyref` / OCaml `Obj.t` / native boxed 指针）。
+-- `IrTyOpaque`（wasm `anyref` / native boxed 指针）。
 -- `toObj` / `fromObj` 是运行时恒等的原语，只给效应机器用；属于信任边界，
 -- 不是给用户用的抽象。
 export axiom Obj : Type

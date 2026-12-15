@@ -218,10 +218,10 @@ export projectionBody : String -> Int -> List Rig -> Int -> Int -> Term
 projectionBody ctor fieldIdx rigs nFields nParams =
   projectionBodyOpaque False ctor fieldIdx rigs nFields nParams
 
--- 字典字段（= 方法类型）在运行时不可表示时，字典构造子的字段在 OCaml 里被渲染成
--- 不透明值（`Obj.t`）。源码 case 由 `Elab.Term.Impl.opaqueBranchIndices` 给分支 binder 的
--- 每个使用点包表现层 cast；而这里生成的 `TCase` 不经过精化，所以字段变量的使用要自己包
--- `prim_erase`，否则 OCaml 侧会对 `Obj.t` 直接应用（`This is not a function`）。
+-- 字典字段（= 方法类型）在运行时不可表示时，字典构造子的字段落不透明槽位（`IrTyOpaque`）。
+-- 源码 case 由 `Elab.Term.Impl.opaqueBranchIndices` 给分支 binder 的每个使用点包表现层 cast；
+-- 而这里生成的 `TCase` 不经过精化，所以字段变量的使用要自己包 `prim_erase`，否则运行期
+-- 会把不透明值直接当函数应用（调用形状错误）。
 projectionBodyOpaque : Bool -> String -> Int -> List Rig -> Int -> Int -> Term
 projectionBodyOpaque fieldOpaque ctor fieldIdx rigs nFields nParams =
   let

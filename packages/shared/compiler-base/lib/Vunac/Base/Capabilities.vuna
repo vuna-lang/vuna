@@ -6,7 +6,7 @@
 -- 告警层重复。
 --
 -- 家族集合是闭合枚举：`wasmCapabilityOf` / `nativeCapabilityOf` 按构造子穷尽匹配，新增
--- 家族漏接是编译错误。其它目标的运行时实现表（`rtImplOf` / `dtp_*` / `nativeRtTarget`）
+-- 家族漏接是编译错误。各后端的运行时实现表（`rtImplOf` / `nativeRtTarget`）
 -- 仍由各自后端穷尽。
 --
 -- 入口行告警（`rowCapabilityWarnings`）也只在这里有一份：wasm 与 native 插件从 entry 的
@@ -24,7 +24,7 @@ export data Capability(..) : Type where
   CapAvailable : Capability
   CapUnavailable : Capability
 
--- | 目标 × 内建效应标签 → 能力。未列出的目标按全部可用处理（`ocaml` 实现全部家族），
+-- | 目标 × 内建效应标签 → 能力。未列出的目标按全部可用处理，
 -- 不是内建效应标签的标签一律可用。
 export capabilityOf : String -> String -> Capability
 capabilityOf target tag =

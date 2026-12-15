@@ -13,7 +13,7 @@ import Base.Container.Scope
 import Base.Class.Monad
 import Base.Data.Unit
 
--- | 单元句柄：运行时表示是隐藏的 `@vuna@Cell a`（OCaml `ref` / wasm `$rt_cell` / native heap cell）。
+-- | 单元句柄：运行时表示是隐藏的 `@vuna@Cell a`（wasm `$rt_cell` / native heap cell）。
 export newtype MutRef a : Type where
   MutRef : @vuna@Cell a -> MutRef a
 

@@ -1,5 +1,5 @@
 import Base
--- 纯函数并行在 wasm 上按单线程顺序退化：同一份 parMap / parFoldMap 代码在三端结果一致。
+-- 纯函数并行在 wasm 上按单线程顺序退化：同一份 parMap / parFoldMap 代码在两个后端结果一致。
 import Base.Effect.Core as Eff
 import Base.Effect.Console as EffConsole
 import Base.Data.Int as Int

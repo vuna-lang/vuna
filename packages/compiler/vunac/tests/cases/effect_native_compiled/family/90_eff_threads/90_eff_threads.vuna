@@ -1,5 +1,5 @@
 import Base
--- 多线程原语的三端对拍（ocaml / native）：spawn/join、原子单元、互斥、条件变量。
+-- native 多线程原语：spawn/join、原子单元、互斥、条件变量。
 -- 断言值都与调度顺序无关（join 后读取 / 持锁读取 / 原子累计）。
 import Base.Data.Nat
 import Base.Effect.Core

@@ -31,7 +31,7 @@ export withDiagDef : Maybe Span -> String -> Diagnostic -> Diagnostic
 withDiagDef msp name d = withContext msp name d
 
 -- | 分块拼接：`tcAll` / `cgAll` 按 ≤8 项分块后按顺序还原成一张表。
--- split codegen 把单个列表字面量打成一行，整表字面量会产生超长行；拼接保持顺序不变。
+-- 分块只为控制单段列表字面量的规模；拼接保持顺序不变。
 export concatLists : List (List a) -> List a
 concatLists [] = []
 concatLists (xs :: rest) = append xs (concatLists rest)

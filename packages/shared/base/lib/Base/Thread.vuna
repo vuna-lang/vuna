@@ -33,8 +33,7 @@ join t = raise (@vuna@prim_eff_threadJoin t)
 
 -- | 放弃等待线程结果：线程继续跑到结束，退出时自行回收运行时槽、栈与 scratch。
 --   与 `join` 二选一：`detach` 之后不能再 `join`（运行时报错），重复 `detach` 是 no-op。
---   OCaml 后端是 no-op（域在结束时由运行时回收）；wasm 单线程顺序退化，任务体在
---   `spawn` 时已跑完。
+--   wasm 单线程顺序退化：任务体在 `spawn` 时已跑完，`detach` 无事可做。
 export detach : {r : Row} -> Thread a -> Eff r Int
 detach t = raise (@vuna@prim_eff_threadDetach t)
 
@@ -42,7 +41,7 @@ detach t = raise (@vuna@prim_eff_threadDetach t)
 export yieldNow : {r : Row} -> Eff r Int
 yieldNow = raise (@vuna@prim_eff_threadYield)
 
--- | 当前线程的标识（OCaml = domain id，native = 线程表槽号，主线程 0）；只用于诊断，
+-- | 当前线程的标识（native = 线程表槽号，主线程 0）；只用于诊断，
 --   不保证跨后端数值一致，也不保证退出后槽号不被复用。
 export currentId : {r : Row} -> Eff r Int
 currentId = raise (@vuna@prim_eff_threadId)

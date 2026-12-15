@@ -72,7 +72,7 @@ export obsCountAt : Int -> String -> Int -> Int
 obsCountAt minLevel name v = if obsLevel 0 >= minLevel then obsCounter name v else 0
 
 -- | 逐定义 span（规范 §2：**level >= 2** 才有），`args.def` 携带定义名
--- （位置由产物侧 `#line` 承担）：`vuna.def.elab` 等。关闭 / 级别不够时直接 `f 0`
+-- （位置由运行时位置表承担）：`vuna.def.elab` 等。关闭 / 级别不够时直接 `f 0`
 -- （一次 `Lazy.force` + 分支，零额外分配）。
 export obsDefCheckAt : Int -> String -> String -> (Int -> Check a) -> Check a
 obsDefCheckAt minLevel name def f =

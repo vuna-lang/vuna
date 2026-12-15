@@ -1,8 +1,8 @@
--- native 后端的**可观测性运行时**（`@vuna@obs@*` 的真实现，替代此前的 no-op 桩）。
+-- native 后端的**可观测性运行时**（`@vuna@obs@*` 的实现）。
 --
--- 口径与 OCaml 后端一致：trace 是 Chrome Trace Event JSONL（schema `vuna-obs 1`），
--- 写进 `VUNA_OBS_FILE`，否则 `${VUNA_OBS_DIR}/vuna-<pid>.jsonl`；关闭时每个原语只做
--- 一次整数比较、不读时钟、不分配、不碰文件。
+-- 口径见 `docs/reference/tooling/observability.md`：trace 是 Chrome Trace Event JSONL
+-- （schema `vuna-obs 1`），写进 `VUNA_OBS_FILE`，否则 `${VUNA_OBS_DIR}/vuna-<pid>.jsonl`；
+-- 关闭时每个原语只做一次整数比较、不读时钟、不分配、不碰文件。
 --
 -- 覆盖 level 1–2 的叶子事件：mark（`i`）、counter（`C`）、span（`X`，含 label 与嵌套），
 -- level 3 的 CPU / 内存采样（`obs_sample_start/stop`），以及 `sampleStop` 时的 GC / RSS

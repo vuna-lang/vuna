@@ -56,8 +56,8 @@ effThunkIr arity prim =
 -- `case e of MkEff f -> body` 规范化成 `let f = e in body`
 -- ---------------------------------------------------------------
 -- `Eff` 在运行时就是 thunk（`MkEff` 不分配，见 `Ir.Synthetic.effThunkIr`），
--- 所以拆构造子就是取值本身。早先只有 OCaml 后端在 `IrCase` 上特判；CPS 输出
--- 统一成 `let` 之后，三端吃同一形态（native / wasm 不会对闭包做 tag 分派）。
+-- 所以拆构造子就是取值本身。CPS 输出统一成 `let` 之后，两个后端吃同一形态
+-- （都不会对闭包做 tag 分派）。
 export effCaseToLet : Int -> Ir -> Ir
 effCaseToLet fuel e =
   if fuel <= 0 then
@@ -128,12 +128,12 @@ effCaseToLetDef (IrDef n ar deps sigTy body r g sp) =
   IrDef n ar deps sigTy (effCaseToLet (64 + 8 * irSize body) body) r g sp
 
 -- ---------------------------------------------------------------
--- 位置标注剥离（非 OCaml 后端入口）
+-- 位置标注剥离（后端入口）
 -- ---------------------------------------------------------------
--- `@ir@at` 是 Lowering 给可能失败的调用点加的位置标注，OCaml 后端把它渲染成
--- 表达式级 `#line`；其它后端只要**求值等于内层表达式**。在它们进入各自 pass 链之前
--- 统一剥掉，后续遍历 / 发射不感知标注，产物逐字节与没有标注时一致。
--- | 递归剥掉 `@ir@at` 位置标注（非 OCaml 后端进入 pass 链前统一调用）。
+-- `@ir@at` 是 Lowering 给可能失败的调用点加的位置标注；后端只要**求值等于内层表达式**。
+-- 在各后端进入自己的 pass 链之前统一剥掉，后续遍历 / 发射不感知标注，产物逐字节与没有
+-- 标注时一致。
+-- | 递归剥掉 `@ir@at` 位置标注（后端进入 pass 链前统一调用）。
 export stripRtLocs : Ir -> Ir
 stripRtLocs (IrRtApp (RtC RtIrAt) [_file, _line, _col, inner]) = stripRtLocs inner
 stripRtLocs (IrCtor fam ctor tys args) = IrCtor fam ctor tys (map stripRtLocs args)

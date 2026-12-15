@@ -1,5 +1,5 @@
 import Base
--- cwd 在 WASI 上是 "/"，ocaml / native 宿主返回真实路径。夹具只断言分类，
+-- cwd 在 WASI 上是 "/"，native 宿主返回真实路径。夹具只断言分类，
 -- 不打印机器相关的绝对路径。
 import Base.Effect.Core as Eff
 import Base.Effect.Env as EffEnv

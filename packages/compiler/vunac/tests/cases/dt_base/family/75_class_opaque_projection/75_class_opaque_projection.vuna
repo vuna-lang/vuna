@@ -1,8 +1,8 @@
 import Base
 -- D27：class 方法类型在运行时不可表示（`res op`，res 的 kind 是 `Op -> Type`）时，
--- 字典构造子的字段被渲染成不透明值（`Obj.t`）；自动生成的**方法投影**体
+-- 字典构造子的字段落不透明槽位（`IrTyOpaque`）；自动生成的**方法投影**体
 -- `case d of MkDict f => f op` 若不给字段使用点包表现层 cast（`prim_erase`），
--- ocamlopt 会在 `Obj.t` 上直接应用而报 `This is not a function`。
+-- 运行期会直接把不透明值当函数应用（调用形状错误）。
 -- 这里只声明 class + 实例（不调用投影：自定义 kind 的类参数在调用点仍受高阶元变量限制，
 -- 与本缺口无关），覆盖生成的投影定义本身能编译。
 data Op : Type where

@@ -41,7 +41,7 @@ export record LwEnv where
   lwTyParams : HashMap String (List Int)
   -- 族 → (去装箱构造子, 保留字段序号)；去装箱声明判定用。
   lwUnboxedInfo : List (String, DtCtor, Int)
-  -- 族 → 运行时字段表 `(字段序号, 字段源码名)`（只有 OCaml record 表示的族）。
+  -- 族 → 运行时字段表 `(字段序号, 字段源码名)`（只有 record 表示的族）。
   lwRecordFields : HashMap String (List (Int, String))
   -- 构造子 → (族名, keep flags)。
   lwCtors : HashMap String (String, List Bool)
@@ -168,7 +168,7 @@ recordRtFieldsGo family (k :: ks) (f :: fs) =
   else
     recordRtFieldsGo family ks fs
 
--- | 该族用 OCaml record 表示：是 record 且**有**运行时字段。
+-- | 该族用 record 表示：是 record 且**有**运行时字段。
 export hasRecordRepr : DtData -> Bool
 hasRecordRepr d =
   if isRecordData d then
@@ -215,7 +215,7 @@ locRowPair d =
 -- 族参数槽（不动点）与运行时类型渲染
 -- ---------------------------------------------------------------
 --
--- 这一节产出 `IrTy`（不是 OCaml 文本）：判定逻辑（哪些族参数槽要用、哪些字段不透明）
+-- 这一节产出 `IrTy`（不是后端文本）：判定逻辑（哪些族参数槽要用、哪些字段不透明）
 -- 必须与构造子实参对齐、
 -- 声明与实参共用同一份结果，否则类型参数位置漂移。
 typeParamLevels : DtData -> List Int
@@ -392,7 +392,7 @@ recordFieldsOf datas =
     (filter hasRecordRepr (filter (\d => not (memName (dtDataName d) (unboxedFamilySet datas))) datas))
 
 -- | Float 展示的唯一实现（`Base.Data.Float.floatRender`）：`Show Float`、`main : Float`
---   入口与模板插值都落到这里，三个后端共用同一份 `%.12g` 渲染。
+--   入口与模板插值都落到这里，各后端共用同一份 `%.12g` 渲染。
 export floatRenderRefName : String
 floatRenderRefName = "Base.Data.Float.floatRender"
 

@@ -7,8 +7,7 @@
 --   - `euPrepared`：模块的**终止性上下文**（data / record / class 头与投影，函数体已裁掉）；
 --     依赖方 SCT 只需要这些事实。record 语法降级读 `euRecords`，不再依赖源码 AST。
 --     Idris2 存的是编译后的 case tree，vuna 的等价物就是这份裁剪后的上下文：比 TTC 少了
---     源码 decls 与编译后端产物（codegen 在 vuna 侧由 `Target.Ocaml.*` / `Driver.Split`
---     从 DtProgram 现生成）。
+--     源码 decls 与编译后端产物（后端产物由 codegen 从 IR 现生成，见 `Driver.Target`）。
 --   - `euExports` / `euFixities` / imports：加载器把依赖模块「当已加载模块」
 --     复用时需要的模块图数据（不读源码）。
 --   - `euSource`：LSP 会话的磁盘新鲜度（CLI 的失效由帧头输入摘要判定）；
@@ -87,9 +86,9 @@ export record ElabUnit(..) where
   euCached : CachedProgram
   -- 本模块每个定义的位置表（vuna 全名 → (spanFile, spanStartLine)），**不进
   -- `euIfaceHash`**：span 不是语义面，移动代码不能失效依赖方。
-  -- 只服务 codegen 的 `dt_def_locs`（运行时错误回溯）：增量路径从接口复用干净模块时，
-  -- `DtDef` 的 span 不在载荷里，必须用本表把干净模块的行补回位置表；否则「首次全量
-  -- 构建」与「后续增量构建」的 `Vuna_runtime.ml` 不一致，产物身份就破了。
+  -- 只服务运行时的位置表（`IrShared.irSharedDefLocs`，供运行时错误回溯）：增量路径从接口
+  -- 复用干净模块时，`DtDef` 的 span 不在载荷里，必须用本表把干净模块的行补回位置表；否则
+  -- 「首次全量构建」与「后续增量构建」的产物位置表不一致，产物身份就破了。
   euDefLocs : List (String, String, Int)
   -- 名字 → docstring（内建模块的产物用；常规 `check` 写精化单元时为空表）。
   -- 键约定：`""` 是模块头 doc，顶层声明用名字本身，成员用 `父名.成员名`。
@@ -198,9 +197,9 @@ setDocs docs mi =
     mi.euDefLocs
     docs
 
--- | 接口载荷不存 `DtDef` 的 span；`euDefLocs` 保留 (名字, 文件, 起始行)。codegen 的
--- `#line` 直接读 `irDefSpan`，所以从接口恢复定义前要把这一列贴回去。其余位置字段用
--- 1/1/0/0 占位（`#line` 只用文件与起始行）。
+-- | 接口载荷不存 `DtDef` 的 span；`euDefLocs` 保留 (名字, 文件, 起始行)。运行时的位置表
+-- 由 Lowering 从 `DtDef` 的 span 生成，所以从接口恢复定义前要把这一列贴回去。其余位置
+-- 字段用 1/1/0/0 占位（位置表只用文件与起始行）。
 export restoreDefLocsSpans : List ElabUnit -> List ElabUnit
 restoreDefLocsSpans ifaces = map restoreDefLocsSpansUnit ifaces
 
@@ -259,9 +258,9 @@ defLocOf norm d =
     Just sp => Just (dtDefName d, norm sp.spanFile, sp.spanStartLine)
 
 -- 位置表按 vuna 名排序：写侧（整包接口）与读侧（增量 codegen 补行）各取一次，顺序
--- 必须与全量路径 codegen 的位置表逐字节一致（产物是输入摘要的纯函数）。无 span 的定义跳过
--- （与 `dtDefLocTable` 的跳过语义一致）。文件路径在**写侧**就归一成与 CWD 无关的形式
--- （`locationPathUnder`），否则同一份接口在别的包里读出来会得到不同的 `#line`。
+-- 必须与全量路径生成的位置表逐字节一致（产物是输入摘要的纯函数）。无 span 的定义跳过。
+-- 文件路径在**写侧**就归一成与 CWD 无关的形式（`locationPathUnder`），否则同一份接口在
+-- 别的包里读出来会得到不同的位置表行。
 defLocsOfDefs : (String -> String) -> List DtDef -> List (String, String, Int)
 defLocsOfDefs norm ds = sortBy defLocLE (mapMaybe (defLocOf norm) ds)
 
@@ -329,8 +328,8 @@ hasLocName names (name, _, _) = memName name names
 
 -- | 写接口时的位置表保底：程序若来自缓存视图（视图不带 span），新算出的 `euDefLocs`
 -- 会是空的——直接用它会**覆盖掉**同一地址上原本正确的位置表，之后所有增量构建都丢
--- `#line` 与 `dt_def_locs`。这里按定义名精确取旧表（只补新载荷里仍存在的定义），
--- 位置表只服务 `#line` 与错误回溯，多补一分也不会改变语义。
+-- 运行时位置行。这里按定义名精确取旧表（只补新载荷里仍存在的定义），
+-- 位置表只服务运行时错误回溯，多补一分也不会改变语义。
 export mergeDefLocsFrom : Maybe ElabUnit -> ElabUnit -> ElabUnit
 mergeDefLocsFrom Nothing mi = mi
 mergeDefLocsFrom (Just old) mi =

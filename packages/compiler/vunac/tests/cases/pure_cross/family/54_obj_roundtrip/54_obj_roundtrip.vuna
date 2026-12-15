@@ -1,5 +1,5 @@
 import Base
--- `Obj`（运行时不可命名的值）：装/拆箱在三端都是恒等。效应机器用它装异质帧内容，
+-- `Obj`（运行时不可命名的值）：装/拆箱在各后端都是恒等。效应机器用它装异质帧内容，
 -- 这条先把信任边界锁住：Int / 闭包 / 数据值往返不变。
 import Base.Effect.Core as Eff
 import Base.Data.Maybe as Maybe

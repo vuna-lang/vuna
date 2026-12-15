@@ -15,8 +15,8 @@
 -- （`$out/build-id`，回退 `$out/bin/build-id`）→ 路径 + 大小 + mtime 兜底
 -- （未安装的临时产物；保守，但换目录/重建就会换代）。
 --
--- 为什么不用二进制内容哈希：OCaml 后端的 DWARF 会写构建目录（`DW_AT_comp_dir`），
--- 同源两次构建的二进制字节必然不同，内容哈希因此无法表达「同源同身份」。
+-- 为什么不用二进制内容哈希：身份由**语义面**决定（本包源闭包 + 依赖身份摘要），
+-- 产物字节不进身份。
 module Vunac.Loader.CompilerId where
 
 import Base

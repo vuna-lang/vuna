@@ -1,6 +1,6 @@
 import Base
 -- 库 handler 的 answer 是函数（`handleState`：`b = s -> Pair a s`）：`ret` 与 `opH`
--- 各多出一个「等待 state」的参数，resume 发生在 `MkHandle` 返回之后。三端共享期望。
+-- 各多出一个「等待 state」的参数，resume 发生在 `MkHandle` 返回之后。各后端共享期望。
 import Base.Effect.Core as Eff
 
 data StateOp : Type -> Type -> Type where

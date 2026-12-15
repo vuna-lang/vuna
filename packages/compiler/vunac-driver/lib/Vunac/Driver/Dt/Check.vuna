@@ -568,7 +568,7 @@ dtCheckTargetIncrementalParts ctx target depIfaces cleanIfaces =
             let
               pkgName = contextPackageName ctx
               -- 接口载荷不存 `DtDef` 的 span；交给 lowering / codegen 前按 `euDefLocs` 贴回，
-              -- `#line` 与 `dt_def_locs` 才与全量路径一致（与 `dtEvalTestEntry` 同一口径）。
+              -- 运行时位置表才与全量路径一致（与 `dtEvalTestEntry` 同一口径）。
               deps = materializedDeps pkgName (resolvedParts resolved) (restoreDefLocsSpans depIfaces)
               clean = materializedOwn pkgName (resolvedParts resolved) (restoreDefLocsSpans cleanIfaces)
             in case dtIncrementalChecked (DtIncrInput ctx resolved deps clean (builtinIfacesFor ctx) Nothing) of

@@ -280,7 +280,7 @@ export joinPath : String -> String -> String
 joinPath base rel = if startsWith "/" rel then normalizePath rel else normalizePath "${base}/${rel}"
 
 -- ---------------------------------------------------------------
--- 位置路径归一（生成产物里的 `#line` 与位置表共用）
+-- 位置路径归一（运行时位置表与诊断共用）
 -- ---------------------------------------------------------------
 
 -- | 去掉 `prefix/` 前缀；不匹配原样返回。

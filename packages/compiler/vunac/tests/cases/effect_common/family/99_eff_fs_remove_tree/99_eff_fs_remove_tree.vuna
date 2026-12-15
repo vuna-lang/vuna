@@ -1,5 +1,5 @@
 import Base
--- `fsRemoveTree` 的真实叶子：不存在也算成功，非空目录树三端都必须删净
+-- `fsRemoveTree` 的真实叶子：不存在也算成功，非空目录树各后端都必须删净
 -- （wasm 宿主不能只 unlink / 删空目录）。
 import Base.Effect.Core as Eff
 import Base.Effect.Fs as EffFs
