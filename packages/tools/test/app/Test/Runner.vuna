@@ -59,7 +59,7 @@ export record PkgTestOpts where
   pkgMatrices : List String
   -- | `--area NAME`（可重复；匹配 `area:<name>` tag）。
   pkgAreas : List String
-  -- | `--backend NAME`（可重复；包内测试只属于 ocaml）。
+  -- | `--backend NAME`（可重复）：按用例矩阵的目标筛选。
   pkgBackends : List String
   -- | `--case PAT`（可重复）：模块 case 内部 case 名 的子串过滤。
   pkgCaseFilters : List String
@@ -158,8 +158,6 @@ record PkgTestCache where
   pcVuna : String
   -- | 自举锚点路径（`VUNA_BOOTSTRAP`；空 = 未提供）。
   pcBootstrap : String
-  -- | `OCAMLOPT`（空 = 未提供）。
-  pcOcamlopt : String
   -- | `build.sh` 并行度（`VUNA_BUILD_JOBS`；空 = 未提供）。
   pcBuildJobs : String
   -- | 本包的 `tests/` 根（sidecar 的 `$VUNA_TEST_ROOT` 与相对路径基准）。
@@ -777,11 +775,10 @@ materializePackage opts pkg specs sidecars =
     vunac <- pure (if declaredC == "" then vuna else declaredC)
     repo <- projectRootEff (packageDir pkg)
     bootstrap <- EffEnv.envGetEnv "VUNA_BOOTSTRAP"
-    ocamlopt <- EffEnv.envGetEnv "OCAMLOPT"
     buildJobs <- EffEnv.envGetEnv "VUNA_BUILD_JOBS"
     dev <- EffEnv.envGetEnv "VUNA_DEV"
     let
-      sctx = SideCtx vuna vunac repo "${packageDir pkg}/tests" bootstrap ocamlopt buildJobs dev
+      sctx = SideCtx vuna vunac repo "${packageDir pkg}/tests" bootstrap buildJobs dev
       builtinSides = filter isBuiltinSidecar sidecars
       execSides = filter (\s => not (isBuiltinSidecar s)) sidecars
       builtinCases = sideCasesOf sctx opts.pkgTimeout builtinSides
@@ -800,7 +797,7 @@ materializePackage opts pkg specs sidecars =
               manifestKey <- manifestKey ctx
               let
                 ctxIdentity = "${contextKey ctx}|${join "," (map rootDir (contextAllRoots ctx))}"
-                cache = PkgTestCache root (ownerOf pkg) fp ctxIdentity manifestKey opts.pkgFilters opts.pkgCaseFilters opts.pkgFailFast opts.pkgStrictSkips opts.pkgExplain vuna bootstrap ocamlopt buildJobs "${packageDir pkg}/tests" repo dev opts.pkgQuiet opts.pkgJson
+                cache = PkgTestCache root (ownerOf pkg) fp ctxIdentity manifestKey opts.pkgFilters opts.pkgCaseFilters opts.pkgFailFast opts.pkgStrictSkips opts.pkgExplain vuna bootstrap buildJobs "${packageDir pkg}/tests" repo dev opts.pkgQuiet opts.pkgJson
                 bundleSpecs = filter specReady specs
                 bundle =
                   if opts.pkgBundle && length bundleSpecs > 1 then
@@ -895,8 +892,6 @@ record SideCtx where
   sctxTestRoot : String
   -- | 自举锚点（空 = 未提供）。
   sctxBootstrap : String
-  -- | `OCAMLOPT`（空 = 未提供）。
-  sctxOcamlopt : String
   -- | `VUNA_BUILD_JOBS`（空 = 未提供）。
   sctxBuildJobs : String
   -- | `VUNA_DEV`（空 = 未提供）。
@@ -1342,7 +1337,7 @@ sideEnvPrefix sctx env sidecar caseTmp =
     optional =
       filter
         (\x => x /= "")
-        [optEnv "VUNA_BOOTSTRAP" sctx.sctxBootstrap, optEnv "OCAMLOPT" sctx.sctxOcamlopt, optEnv "VUNA_BUILD_JOBS" sctx.sctxBuildJobs, optEnv "VUNA_DEV" sctx.sctxDev]
+        [optEnv "VUNA_BOOTSTRAP" sctx.sctxBootstrap, optEnv "VUNA_BUILD_JOBS" sctx.sctxBuildJobs, optEnv "VUNA_DEV" sctx.sctxDev]
   in append ["env"] (append fixed optional)
 
 -- | 内部：可选环境变量（空值丢弃）。
@@ -1523,7 +1518,6 @@ caseRunArgv env cache selector bin =
         "VUNA_CASE_MODULE=${selector}",
         "VUNA=${cache.pcVuna}",
         "VUNA_BOOTSTRAP=${cache.pcBootstrap}",
-        "OCAMLOPT=${cache.pcOcamlopt}",
         "VUNA_BUILD_JOBS=${cache.pcBuildJobs}",
         "VUNA_SUITE_ROOT=${cache.pcRepo}",
         "VUNA_TEST_ROOT=${cache.pcTestRoot}"
@@ -2100,10 +2094,10 @@ combined res =
 
 -- | 跨 run 持久的构建桶（每个 owner / 并行桶一份）。
 --
--- `build.sh` 的单元表按内容哈希判增量（`.vuna-build/<unit>.stamp`），所以同一目录里
+-- `build.sh` 按内容哈希判增量（`build/<src>.hash`），所以同一目录里
 -- 连续跑多个 case 时，公共闭包（base / 编译器 / 运行时）只编一次；每个 case 只有
--- codegen 产出的入口单元 `Main.ml` 会变，其余单元命中 stamp 直接跳过。目录放在
--- cache-dir 下后，后续 run 的 stamp 也命中，不再每次 run 重编整条闭包。
+-- codegen 产出的入口单元会变，其余单元命中哈希直接跳过。目录放在
+-- cache-dir 下后，后续 run 也命中，不再每次 run 重编整条闭包。
 -- 目录按桶隔离（并行桶用 `par-i`，串行用 `serial`），桶内 case 顺序执行；同一目录的
 -- codegen / build 由 `.lock` 串行化，跨 run / 跨进程也安全。
 buildDirOf : PkgTestCache -> TEnv.Env -> String
