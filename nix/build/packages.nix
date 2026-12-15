@@ -678,15 +678,37 @@ let
     cp "$TMPDIR/native/bin/vunac" "$out/bin/vunac"
     if [ -f "$TMPDIR/native/build-id" ]; then cp "$TMPDIR/native/build-id" "$out/build-id"; fi
     sha256sum "$out/bin/vunac" | cut -d' ' -f1 > "$out/cache-tag"
-    printf '%s\n' "${buildInfo.full}" > "$out/build-version"
   '';
 
-  vunac-native = mkStage {
-    name = "vunac-native-${version}";
+  # 编译派生：输入只有当前源码与自举锚点。完整构建串**不写在这里**——它带源摘要与构建
+  # 日期，写进 build script 会让任何 `nix/` 改动或跨天提交都把未变的编译器重编一遍。
+  vunac-native-compiled = mkStage {
+    name = "vunac-native-compiled-${version}";
     description = "vuna compiler built for x86-64 native (self-host checks)";
     mainProgram = "vunac";
     build = vunacNativeBuild;
   };
+
+  # 身份包装：只拷二进制与身份文件，再把完整构建串写到产物根（`vunac --version` 读它）。
+  # 版本串变化时只有这一层重编。
+  vunac-native =
+    pkgs.runCommand "vunac-native-${version}"
+      {
+        meta = {
+          description = "vuna native compiler (stage 1) with build identity";
+          mainProgram = "vunac";
+          license = lib.licenses.mit;
+        };
+      }
+      ''
+        mkdir -p "$out/bin"
+        cp ${vunac-native-compiled}/bin/vunac "$out/bin/vunac"
+        cp ${vunac-native-compiled}/cache-tag "$out/cache-tag"
+        if [ -f ${vunac-native-compiled}/build-id ]; then
+          cp ${vunac-native-compiled}/build-id "$out/build-id"
+        fi
+        printf '%s\n' "${buildInfo.full}" > "$out/build-version"
+      '';
 
   # 未 strip 的同源编译器：只给 gdb / DWARF 级调试（不进 TCB，也不参与门禁）。
   vunac-native-debug = mkStage {
@@ -727,6 +749,7 @@ let
         '') backends}
         cp ${compilerHosts.${host}}/cache-tag "$out/cache-tag"
         if [ -f ${compilerHosts.${host}}/build-id ]; then cp ${compilerHosts.${host}}/build-id "$out/build-id"; fi
+        if [ -f ${compilerHosts.${host}}/build-version ]; then cp ${compilerHosts.${host}}/build-version "$out/build-version"; fi
       '';
 
   vunac-native-with-wasm = mkCompilerWith {
