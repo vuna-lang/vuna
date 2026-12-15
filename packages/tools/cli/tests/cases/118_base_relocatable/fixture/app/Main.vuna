@@ -1,0 +1,4 @@
+import Base.Data.Int
+
+main : Int
+main = maxInt

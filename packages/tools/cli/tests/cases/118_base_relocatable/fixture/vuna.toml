@@ -1,0 +1,5 @@
+[package]
+name = "base-reloc"
+
+[dependencies]
+vuna-base = "PLACEHOLDER"
