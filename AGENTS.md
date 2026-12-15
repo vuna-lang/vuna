@@ -126,9 +126,9 @@ Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户�
   守候 PR 用 `scripts/github/pr.sh open`（默认守候）/ `pr.sh wait`，**不要**手写 `sleep` + `gh pr view` 循环。
   禁止直推 `main` / `master`，禁止对 `main` force push
   （[workflow.md](.agents/rules/workflow.md)、技能 `vuna-pr`）。
-- **改动只在副 worktree 进行**：所有源码 / 文档改动都在独立 worktree
-  （`~/.local/share/opencode/worktree/…` 或 `.local/worktrees/…`）内完成，主工作区只用于读取与
-  `git pull --ff-only`；收尾改为 push 分支 → 开 PR → 合并 → teardown，**不再 cherry-pick 回主仓**
+- **改动只在副 worktree 进行**：所有源码 / 文档改动都在独立 worktree 内完成（位置由运行时决定，
+  用 `git worktree list` 识别），主工作区只用于读取与 `git pull --ff-only`；收尾走
+  push 分支 → 开 PR → 合并 → teardown，**不 cherry-pick 回主仓**
   （[workflow.md](.agents/rules/workflow.md)）。
 - **大任务拆 phase 用串行 PR**：2 dev 槽、远端写归 orchestrator；有硬代码依赖的 phase 等
   上一层合并进 `main` 再从 `origin/main` 切分支，无依赖的 phase 并行；不要给 PR 建 stack。
