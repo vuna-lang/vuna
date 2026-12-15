@@ -15,7 +15,7 @@
 
 产物自举只证明「编译器能被 native 目标编出来并启动」；conformance 才证明「它能承担编译器的
 工作」。信任锚点是 `bootstrap.lock` 固定的已发布 stage-3 编译器（`vunac-bootstrap`，stage 0）：
-`checks.bootstrap-selfhost` 从 stage1 跑到 stage3，守 `stage2 == stage3`（二进制与 `.s` 文件集）。
+`checks.bootstrap-selfhost` 从 stage1 跑到 stage3，守 `stage2 == stage3`（二进制）；`.s` 文件集只做审计。
 
 ## 构建
 
