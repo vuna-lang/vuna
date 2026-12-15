@@ -82,7 +82,7 @@ nix develop .#check -c vuna-test --profile pr --changed origin/main             
 nix run .#vuna-gate -- verify plan --profile pr --changed origin/main  # 预览本 PR 会选的增量检查
 nix run .#vuna-gate -- verify plan --profile pr --changed origin/main | sed 's/^check://' | xargs nix develop .#check -c vuna-gate verify run
 nix develop .#check-native -c vuna-test --profile nightly             # 完整便宜门禁（静态 / 诊断 / 增长 / bootstrap-selfhost）
-nix develop .#check -c vuna-test --profile nightly            # ocaml suite（fast + integration + e2e）
+nix develop .#check -c vuna-test --profile nightly            # 完整 suite + e2e（fast / standard / slow）
 nix run .#vuna-run-tests             # 全量 suite（本地 runner）
 nix run .#vuna-gate -- verify list    # 查看登记与分组
 ```

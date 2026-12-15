@@ -87,7 +87,7 @@ try {
 host.flush();
 const startMs = performance.now() - startT0;
 
-// bench 用：退出时报告线性内存大小与启动四段耗时（与 OCaml/native 的峰值口径分开记录）。
+// bench 用：退出时报告线性内存大小与启动四段耗时（与 native 的峰值口径分开记录）。
 // 四段之和约等于 `_start` 之外的固定成本：读文件（含 OS 缓存）/ 模块编译 / 实例化 / 程序本体。
 if (process.env.VN_PERF_STATS === "1") {
   const mem = instance.exports.memory;

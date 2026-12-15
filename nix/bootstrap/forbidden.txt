@@ -2,7 +2,7 @@
 # 工具链与 dynamic codegen 永不进入信任锚点。
 #
 # 每行一个模块名（不带 Vuna. 前缀），空行与 # 注释忽略；`_d` 表示模块段分隔。
-# nix/bootstrap/tcb-check.sh 同时检查扁平产物（`<dir>/Vuna_d<name>*.ml`）与目录布局
+# nix/bootstrap/tcb-check.sh 同时检查扁平产物（`<dir>/Vuna_d<name>*.s`）与目录布局
 # （`<dir>/Vuna/<name as path>`）。
 # 新增工具模块时必须追加到这里；删除模块后也同步移除，避免清单腐化。
 #
@@ -20,8 +20,6 @@ Lsp
 Json
 # 后端（native 已内建进编译器、属于信任锚点；wasm 仍是按 --target 起进程的插件）。
 Target_dWasm
-# OCaml 后端已删除，不再进入 TCB。
-Target_dOcaml
 # 开发/维护插件模块（独立包 vuna-dev，不进信任锚点）。
 Dev
 Test

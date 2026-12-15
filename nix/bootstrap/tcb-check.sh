@@ -27,10 +27,10 @@ while IFS= read -r module || [ -n "$module" ]; do
     '' | '#'*) continue ;;
   esac
   for dir in "$@"; do
-    # 扁平布局（旧产物 / 临时目录）与目录布局（当前 split 输出）都要覆盖：
+    # 扁平布局（旧产物 / 临时目录）与目录布局（当前输出）都要覆盖：
     # 扁平名 `Vuna_dTarget_dNative` ↔ 目录 `Vuna/Target/Native`。
     tree_rel=$(printf '%s' "$module" | sed 's/_d/\//g')
-    for f in "$dir/Vuna_d$module.ml" "$dir"/Vuna_d"$module"_*.ml "$dir/Vuna/$tree_rel.ml" "$dir/Vuna/$tree_rel" "$dir/Vuna_d$module.s" "$dir"/Vuna_d"$module"_*.s "$dir/Vuna/$tree_rel.s"; do
+    for f in "$dir/Vuna_d$module.s" "$dir"/Vuna_d"$module"_*.s "$dir/Vuna/$tree_rel.s" "$dir/Vuna/$tree_rel"; do
       if [ -e "$f" ]; then
         printf 'tcb-check: %s 包含禁止进入编译器闭包的模块 Vuna.%s（%s）\n' "$dir" "$module" "$f" >&2
         fail=1
