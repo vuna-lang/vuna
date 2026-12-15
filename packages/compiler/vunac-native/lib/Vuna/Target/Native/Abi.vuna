@@ -328,7 +328,18 @@ classBytesOf idx = if idx <= 0 then nativeMinBlockBytes else 2 * classBytesOf (i
 export nativeTcbSinceOff : Int
 nativeTcbSinceOff = nativeTcbCacheOff + 8 * nativeTcbCacheClasses
 
--- | TCB 字节数：字段 0..72、缓存区 80..151、since 152；160 起保留。
+-- | 本线程 nursery 的当前段、bump 指针与段尾。分配从 `[cur, end)` 里按块切；
+--   段满后换新段（见 `native-threads.md`「分配」）。
+export nativeTcbNurserySegOff : Int
+nativeTcbNurserySegOff = 160
+
+export nativeTcbNurseryCurOff : Int
+nativeTcbNurseryCurOff = 168
+
+export nativeTcbNurseryEndOff : Int
+nativeTcbNurseryEndOff = 176
+
+-- | TCB 字节数：字段 0..72、缓存区 80..151、since 152；160 起是 nursery 的三个字段。
 --   子线程 TCB 放在栈顶下 `nativeTcbBytes`，入口 `rsp` 在它下面 512 字节处。
 export nativeTcbBytes : Int
 nativeTcbBytes = 256
