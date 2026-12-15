@@ -24,6 +24,7 @@
 #   build-warm           同 build-compiler，但 split 缓存已预热
 #   map-cold / map-hot   `vuna-dev map` 索引冷（清 query store）/ 热
 #   fmt-check            `vuna fmt --check`
+#   lint-check           整仓 `vuna lint --max-warnings 0`（`VUNA_LINT_WORKERS` 由环境透传）
 # 冷/热语义：
 #   check-all / check-compiler / build-all / build-compiler 先清 query store（冷，代表首次构建）
 #   check-warm / build-warm 先预热一次再计时（热，代表缓存命中）
@@ -84,7 +85,7 @@ options:
   --fail-threshold N     硬失败阈值，百分比（默认 50，超过 exit 1；配合 --check）
   -h, --help             显示帮助
 
-benchmark 名: check-all check-file check-compiler check-warm build-all build-compiler build-warm map-cold map-hot fmt-check
+benchmark 名: check-all check-file check-compiler check-warm build-all build-compiler build-warm map-cold map-hot fmt-check lint-check
 
 峰值 RSS 需要 cc（编译 bench/lib/timestat.c）；超时上限用 VUNA_BENCH_TIMEOUT_MS 覆盖。
 EOF
@@ -122,7 +123,7 @@ done
 
 case $RUNS in ''|*[!0-9]*|0) die "--runs must be a positive integer" ;; esac
 
-NAMES="check-all check-file check-compiler check-warm build-all build-compiler build-warm map-cold map-hot fmt-check"
+NAMES="check-all check-file check-compiler check-warm build-all build-compiler build-warm map-cold map-hot fmt-check lint-check"
 if [ -n "$ONLY" ]; then
   for n in $ONLY; do
     case " $NAMES " in *" $n "*) ;; *) die "unknown benchmark: $n" ;; esac
@@ -206,6 +207,10 @@ run_once() {
       measure "$ROOT" "$DEV_BIN" map ;;
     fmt-check)
       measure "$ROOT" "$VUNA_BIN" fmt --check ;;
+    lint-check)
+      # 整仓 lint 有 warning 时退出码为 1（findings 存在），用法 / 解析错误才是 2；
+      # 基准只把 0/1 视为测量成功。`VUNA_LINT_WORKERS` 由环境透传。
+      measure "$ROOT" sh -c '"$0" lint --max-warnings 0 .; rc=$?; [ "$rc" -le 1 ] || exit "$rc"' "$VUNA_BIN" ;;
     *) die "unknown benchmark: $name" ;;
   esac
 }
