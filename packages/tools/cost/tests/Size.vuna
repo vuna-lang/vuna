@@ -105,6 +105,57 @@ case_size_opaque_metric =
       check
         (expectEq "opaque-size-source" "⊤(opaque-metric)" (renderSize (sizeSourceOf sf.sourceFileDecls "Hidden" (Symbol (Param 0) Elem))))
 
+-- | 结果尺寸摘要：调用点按实参尺寸代入。
+summaryEnv : SizeEnv
+summaryEnv = withSizeSummaries [("mk", SizeSummary 1 (szAdd (SzConst 1) (szParam 0)))] env
+
+-- | @name size/summary
+export case_size_summary : Test.Case.TestFn
+case_size_summary =
+  do
+    check
+      (expectEq "summary" "1 + n" (renderSize (sizeOfExpr summaryEnv (app (var "mk") [var "xs"]))))
+    check
+      (expectEq "summary-dollar" "1 + n" (renderSize (sizeOfExpr summaryEnv (app (var "$") [var "mk", var "xs"]))))
+    check
+      (expectEq "summary-arity" "⊤(arity-mismatch)" (renderSize (sizeOfExpr summaryEnv (app (var "mk") [var "xs", var "ys"]))))
+    check
+      (expectEq "summary-absent" "⊤(unknown-call)" (renderSize (sizeOfExpr env (app (var "mk") [var "xs"]))))
+
+-- | @name size/unary-list
+export case_size_unary_list : Test.Case.TestFn
+case_size_unary_list =
+  do
+    check (expectEq "reverse" "n" (renderSize (sizeOfExpr env (app (var "reverse") [var "xs"]))))
+    check (expectEq "length" "n" (renderSize (sizeOfExpr env (app (var "length") [var "xs"]))))
+    check (expectEq "toList" "n" (renderSize (sizeOfExpr env (app (var "toList") [var "xs"]))))
+
+-- | @name size/linear-constant
+export case_size_linear_constant : Test.Case.TestFn
+case_size_linear_constant =
+  check (expectTrue "constant" (linearInParams 1 (szAdd (SzConst 4) (szParam 0))) "")
+
+-- | @name size/linear-max
+export case_size_linear_max : Test.Case.TestFn
+case_size_linear_max =
+  check (expectTrue "max" (linearInParams 1 (szMax (szParam 0) (szParam 0))) "")
+
+-- | @name size/linear-repeated
+export case_size_linear_repeated : Test.Case.TestFn
+case_size_linear_repeated =
+  check (expectTrue "repeated" (not (linearInParams 1 (szAdd (szParam 0) (szParam 0)))) "")
+
+-- | @name size/linear-result
+export case_size_linear_result : Test.Case.TestFn
+case_size_linear_result =
+  do
+    check (expectTrue "constant" (linearInParams 1 (szAdd (SzConst 4) (szParam 0))) "")
+    check (expectTrue "max" (linearInParams 1 (szMax (szParam 0) (szParam 0))) "")
+    check (expectTrue "repeated" (not (linearInParams 1 (szAdd (szParam 0) (szParam 0)))) "")
+    check (expectTrue "scaled" (not (linearInParams 1 (SzMul (SzConst 2) (szParam 0)))) "")
+    check (expectTrue "iter" (not (linearInParams 1 (szIter "i"))) "")
+    check (expectTrue "unknown" (not (linearInParams 1 (SzUnknown "x"))) "")
+
 -- | @name size/constant-fuel
 export case_size_constant_fuel : Test.Case.TestFn
 case_size_constant_fuel =

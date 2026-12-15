@@ -137,7 +137,7 @@
 {"pkg":"base","module":"Base.Container.MutDynArray","def":"size","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.MutDynArray","def":"sizeScoped","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.MutDynArray","def":"toArrayScoped","vars":["n"],"monos":{"time":[[["iter:n","elem",1,0]]],"alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Container.MutDynArray","def":"toList","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Container.MutDynArray","def":"toList","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.MutDynArray","def":"toListFrom","vars":["k","p3"],"monos":{"time":[[["p2","elem",1,0]],[["p3","elem",1,0]]],"alloc":null},"witness":"branch=1"}
 {"pkg":"base","module":"Base.Container.MutDynArray","def":"toListScoped","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Container.MutDynArray","def":"withMutDynArray","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
@@ -307,7 +307,7 @@
 {"pkg":"base","module":"Base.Data.Float","def":"roundToInt","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Float","def":"show","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Float","def":"sqrt","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.Float","def":"trimZeros","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.Float","def":"trimZeros","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Float","def":"trimZerosRev","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":"branch=0"}
 {"pkg":"base","module":"Base.Data.Float","def":"trunc","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Float","def":"zerosText","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
@@ -435,7 +435,7 @@
 {"pkg":"base","module":"Base.Data.Sha1","def":"sha1Round","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Sha1","def":"wordsOf","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Sha1","def":"wordsToBytes","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
-{"pkg":"base","module":"Base.Data.Sha1","def":"zeroBytes","vars":[],"monos":{"time":"top","alloc":null},"witness":null}
+{"pkg":"base","module":"Base.Data.Sha1","def":"zeroBytes","vars":["len","n"],"monos":{"time":[[["p0","elem",1,0]],[["iter:len","elem",1,0]]],"alloc":null},"witness":null}
 {"pkg":"base","module":"Base.Data.Sort","def":"insertBy","vars":[],"monos":{"time":"top","alloc":null},"witness":"branch=1"}
 {"pkg":"base","module":"Base.Data.Sort","def":"insertionSortBy","vars":["m"],"monos":{"time":[[["p1","elem",1,0]]],"alloc":null},"witness":"insertionSortBy -> insertionSortBy"}
 {"pkg":"base","module":"Base.Data.Sort","def":"lenInt","vars":["n"],"monos":{"time":[[["p0","elem",1,0]]],"alloc":null},"witness":null}
