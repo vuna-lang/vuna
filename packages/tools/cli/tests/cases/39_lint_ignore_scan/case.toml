@@ -39,3 +39,4 @@ exit = 0
 exec = ["$VUNA", "lint", "$TMPDIR/scan"]
 merge = true
 exit = "nonzero"
+out-contains = ["Bad.vuna", "result-bad.vuna"]
