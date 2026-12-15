@@ -11,11 +11,6 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-    inputs:
-      profile:
-        description: "执行档案（缺省 nightly）"
-        required: false
-        default: nightly
 
 concurrency:
   # 同一个 ref 上的运行串行（PR 仍是每个 PR 一组、可取消）：main push / 手动 dispatch /
@@ -35,6 +30,6 @@ jobs:
     uses: ./.github/workflows/_verify.yml
     secrets: inherit
     with:
-      profile: ${{ github.event_name == 'merge_group' && 'merge' || (github.event_name == 'push' && 'main') || (github.event_name == 'pull_request' && 'pr') || inputs.profile || 'nightly' }}
+      profile: ${{ github.event_name == 'merge_group' && 'merge' || (github.event_name == 'push' && 'main') || (github.event_name == 'pull_request' && 'pr') || 'nightly' }}
       # 每个事件只有一个 Cachix 写入者：同仓库 PR、合并队列、main push、定时 / 手动。
       push: ${{ github.event_name == 'merge_group' || github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
