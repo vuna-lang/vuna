@@ -41,6 +41,8 @@ export data LangItem(..) : Type where
   LiEffRowConsCtor : LangItem
   LiEffRowRemName : LangItem
   LiEffRowAppendName : LangItem
+  LiEffRowRestrictName : LangItem
+  LiEffRowExtendName : LangItem
   LiEffMemberFamilyName : LangItem
   LiEffMemberHereCtor : LangItem
   LiEffMemberThereCtor : LangItem
@@ -124,6 +126,8 @@ langItemText LiEffRowNilCtor = "Core.Row.Nil"
 langItemText LiEffRowConsCtor = "Core.Row.::"
 langItemText LiEffRowRemName = "Core.rowRem"
 langItemText LiEffRowAppendName = "Core.rowAppend"
+langItemText LiEffRowRestrictName = "Core.rowRestrict"
+langItemText LiEffRowExtendName = "Core.rowExtend"
 langItemText LiEffMemberFamilyName = "Core.Member"
 langItemText LiEffMemberHereCtor = "Core.Member.Here"
 langItemText LiEffMemberThereCtor = "Core.Member.There"

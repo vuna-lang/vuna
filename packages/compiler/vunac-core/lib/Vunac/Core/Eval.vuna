@@ -872,16 +872,22 @@ export primReduce : HashMap String Term -> Sols -> Int -> String -> List Value -
 primReduce defs sols fuel g sp =
   if fuel <= 0 then
     Nothing
-  else if g == effRowRemName then
+  else if g == effRowRestrictName then
     case sp of
       e :: r :: _ => rowRemReduce defs sols (fuel - 1) e r
       _ => Nothing
-  else if g == effRowAppendName then
+  else if g == effRowExtendName then
     case sp of
       a :: b :: _ => appendReduce defs sols (fuel - 1) a b
       _ => Nothing
+  else if g == effRowRemName then
+    Just $ VNeutral $ NGlobal effRowRestrictName sp
+  else if g == effRowAppendName then
+    Just $ VNeutral $ NGlobal effRowExtendName sp
   else if g == discardLinFunName then
     let
+      -- 旧名字归约不了时规范化到新名字：词法上仍是同一条行代数，挂着的旧名字不能和新名字
+      -- 的同一表达式“看起来不等”（锚点里的 Core 函数签名仍写旧名字）。
       -- 隐藏 helper：`{a} {b} -> (1 k : LinFun a b) -> Unit`。两个类型实参擦除后
       -- 运行时脊长 3（带隐式）或 1（编译器直接构造）；只在完整应用时归约。
       n = length sp
