@@ -1087,13 +1087,12 @@ exportedOwnOf ctx checkedNames own =
         Just names => filter (nameExportedBy names) own
 
 -- 写侧开关：一次性对象库（自举 / CI 每级全新的 store）里接口写完之后不会再被读到，
--- 计算与落盘都是纯开销。默认开；`VUNA_IFACE_WRITE=0` 关闭。
--- BOOTSTRAP-TODO(0.1.0-alpha.4): 锚点前进后改成 `VUNA_IFACE_WRITE_OFF`（`=1` 关闭，gh#1183）。
+-- 计算与落盘都是纯开销。默认开；`VUNA_IFACE_WRITE_OFF=1` 关闭。
 ifaceWriteEnabled : HasEff EnvOp r => Eff r Bool
 ifaceWriteEnabled =
   do
-    v <- envGetEnv "VUNA_IFACE_WRITE"
-    pure (v /= "0")
+    v <- envGetEnv "VUNA_IFACE_WRITE_OFF"
+    pure (v /= "1")
 
 -- | `clean` = 调用方已读出的同包干净接口：记录直接复用，只在写回时编码脏模块。
 writeIfaceShadowWithClean : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r, Member MutOp r => MutRef UnitMemo -> PackageContext -> CheckedPackage -> Maybe (List ClosureMod) -> List ElabUnit -> Eff r (Check (List ElabUnit))

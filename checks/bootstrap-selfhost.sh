@@ -17,7 +17,7 @@ OUT=${1:?usage: bootstrap-selfhost.sh OUT}
 : "${VUNA_BOOTSTRAP:?VUNA_BOOTSTRAP 未设置}"
 
 export VUNA_BASE="$PWD/packages/shared/base"
-export VUNA_IFACE_WRITE=0
+export VUNA_IFACE_WRITE_OFF=1
 
 VUNA_BUILD_VERSION=0.0.0-check+hcheck \
   VUNA_BUILD_KIND=local \

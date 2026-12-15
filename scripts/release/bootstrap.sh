@@ -46,7 +46,7 @@ work="$out/work"
 
 export VUNA_BASE="$root/packages/shared/base"
 export VUNA_ELAB_FULL=1
-export VUNA_IFACE_WRITE=0
+export VUNA_IFACE_WRITE_OFF=1
 
 say() { printf 'bootstrap: %s\n' "$*" >&2; }
 
