@@ -63,7 +63,7 @@ git -C <worktree-2> switch -c feat/123-phase-2 origin/main
 git -C <worktree-1> push -u origin feat/123-phase-1
 scripts/github/pr.sh open --body-file <body>        # 在 phase-1 worktree 内执行；默认守候
 
-# 4) 合并后收尾：主仓 pull --ff-only，再 teardown 该 phase 的 worktree
+# 4) 合并后收尾：主仓 pull --ff-only，再 teardown 该 phase 的 worktree（不 cherry-pick）
 ```
 
 - `Closes #N` 只放在真正关闭该 issue 的那个 PR，其余 phase 用 `Refs #N`，PR-only 的 phase

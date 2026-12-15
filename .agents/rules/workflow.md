@@ -7,8 +7,8 @@
 
 - **`main` 只读**：所有改动（源码、文档、`bootstrap.lock`）都经 PR 合入；本地 `main` 只用于读取与
   `git pull --ff-only`。
-- **只在副 worktree 改代码**：`~/.local/share/opencode/worktree/…` 或 `.local/worktrees/…`；
-  主工作区只读。**不要**把提交 cherry-pick 回主仓。
+- **只在副 worktree 改代码**：位置由运行时决定（用 `git worktree list` 识别），主工作区只读。
+  收尾是 push 分支 → PR → 合并 → teardown；**不要**把提交 cherry-pick 回主仓。
 - **从 `origin/main` 切分支**：`<type>/<slug>`；分支必须线性，不产生 merge commit。
 - **`BEHIND` 不 rebase**：只有冲突（`CONFLICTING` / `DIRTY`）才动分支。合并队列会在最新
   `main` + 队前 PR 上重新验证。
