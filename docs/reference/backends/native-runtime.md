@@ -6,8 +6,8 @@ ABI、栈帧与优化 pass 见 [native.md](native.md)；IR 契约见 [../compile
 
 ## 运行时符号
 
-`Native.Runtime` 按 `Ir.RuntimeContract` 契约的**符号名**实现子集；语义参考实现是
-`Vuna.Target.Ocaml.Term` 的 `bi_*` / `dt_show_*` / `dtp_*` 模板，不重新定义语义：
+`Native.Runtime` 按 `Ir.RuntimeContract` 契约的**符号名**实现子集；符号名（`bi_*` 等）是
+跨后端共享的 ABI 名，语义按契约（与 wasm 同一组语义），不在契约之外另立一套：
 
 - `Int`：`add/sub/mul/div`（按 2^64 回绕；除零 trap、`min_int / -1` 回绕）；`bit_and/bit_or/
   bit_xor/bit_not/bit_shl/bit_shr`（64-bit 语义；移位计数 `n < 0 || n >= 64` → 0，`bit_shr`
@@ -53,7 +53,7 @@ OOM / 内存预算报 live / limit / requested；除零报 lhs / rhs；数组越
   `tryRemoveFile` / `tryRemoveTree` / `tryRename` / `trySymlink` / `fileExists` / `fileMtime` /
   `fileSize`）走 `openat` / `read` / `write` / `lseek` / `fstat` / `getdents64` / `mkdirat` /
   `unlinkat` / `rmdir` / `rename` / `symlinkat`；失败写线程 TCB 的宿主状态槽（errno → 码表与
-  `dtp_hostCode` 一致：ENOENT=1、EACCES/EPERM=2、ENOSPC=3、ENOTDIR=4、EISDIR=5、EEXIST=6、
+  base 的 `FsError` 一致：ENOENT=1、EACCES/EPERM=2、ENOSPC=3、ENOTDIR=4、EISDIR=5、EEXIST=6、
   其它=9）。`tryReadDir` 返回**字典序** `List String`；`tryRemoveTree` 每层用 8 KiB
   `getdents64` 缓冲，并在分配帧后按**当前线程** TCB 的栈顶检查余量（线程栈与主栈不在同一
   段）——越界 trap `directory tree too deep` 而不是 SIGSEGV；路径拷贝按容量上界检查，超出 trap `path too long`；`tryWriteFileAtomic` 写
@@ -77,7 +77,7 @@ OOM / 内存预算报 live / limit / requested；除零报 lhs / rhs；数组越
 - 未实现的宿主面：net。stdin 的 `@vuna@host@readLine` / `readBytes` 走 `read(0, ...)`。
 - 浮点：`float_from_int` / `int_from_float`（截断）/ `float_abs` / `float_sqrt`、
   `float_add/sub/mul/div`、`float_eq/neq/lt/le/gt/ge`；展示走 `Base.Data.Float.floatRender`
-  （Vuna 实现，三端共用）。
+  （Vuna 实现，两个后端共用）。
 - 数组：`array_length` / `array_get` / `array_set`（COW）/ `array_make`，以及
   `array_from_list` / `array_to_list`。
 - 只读数据：`True` / `False` / 换行 / 除零信息 / OOM 信息 / 错误报告前缀，由
@@ -267,8 +267,8 @@ codegen**（同一 IR 的产物逐字节确定）。判定只看已发射的指�
 内累加——模块文件之间可以重号，改动一个模块不会让其它模块的标签重编号。跨文件引用的函数 /
 数据标签一律 `.globl`。
 
-依赖方向：`Target.Native.*` 不得 import `Core` / `Elab` / `Intrinsics` / `Target.Wasm` /
-`Target.Ocaml`。`checks.ir-boundary` 保留形状与正向断言（`Native.Module` 必须 import `Ir`）。
+依赖方向：`Target.Native.*` 不得 import `Core` / `Elab` / `Intrinsics` / `Target.Wasm`。
+`checks.ir-boundary` 保留形状与正向断言（`Native.Module` 必须 import `Ir`）。
 
 平台面的守卫：`checks.vuna-native-surface` 把 `Runtime` 的 syscall 站点、`.bss` 宿主缓冲尺寸
 与内核路径摊平成 `checks/data/native-surface.baseline`；`checks.vuna-native-artifact` 锁定
@@ -290,16 +290,16 @@ codegen**（同一 IR 的产物逐字节确定）。判定只看已发射的指�
 - 宿主层（fs 写读 / 原子写 / 目录排序 / stat / rename / symlink / 递归删除、argv / env / cwd /
   execPath、clock / tty、bracket、runIn / spawn / wait）由 105 的 9o–9s 覆盖；超时收尾由
   9u–9u4 覆盖；spawn 的多实参 argv 由 9u5 覆盖；部分应用的实参根由 9u6 覆盖。
-- 浮点字面量：9ao 断言产物里有 `.double` 常量且三端读数一致（长字面量 + `-0.0`）；9ao2 断言
+- 浮点字面量：9ao 断言产物里有 `.double` 常量且两后端读数一致（长字面量 + `-0.0`）；9ao2 断言
   超出 double 范围的整数部分改写成 `.double inf` 并打印 `inf`。
 - 死槽清零（`packages/compiler/vunac/tests/Live.vuna`）：锁「最后一次读之后写 0」、回边上的读让槽
   保持活跃、非递归无回边的函数不付成本、含 `rt_apply` 的块整块不清、死存储被删。
 - 共享语义（算术 / 字符串 / data / record / List 桥接 / 闭包 / 高阶 API）由 suite 的
-  `pure-cross` 分类对拍三端，OCaml 是语义 oracle。
+  `pure-cross` 分类对拍两个后端（native 与 wasm 同夹具交叉跑）。
 - 指令选择与窥孔：`packages/compiler/vunac/tests/Select.vuna` 锁序列形状与边界；
   `RuntimeTable` 锁内联计划与 `nativeRtTarget` 的标签一致。
-- 工具链：`cc` 缺失时 case 的第一条观测明确失败；e2e 的 `nativeBuildInputs` 含 `ocamlTools`
-  （gcc / binutils）。
+- 工具链：`cc` 缺失时 case 的第一条观测明确失败；e2e 的工具集
+  （`nix/build/common.nix` 的 `nativeTools`）提供 `cc` 与 binutils。
 
 ## 对象表示与 List 桥接
 
@@ -340,7 +340,7 @@ native 后端不依赖 libc：平台面（`Native.Pal`）的 syscall 号、站�
 - **买到的**：表示权归编译器（64-bit Int、长度头字符串、闭包布局、块头 + 段链表、保守 GC 的
   死槽清零全部由 codegen 与运行时决定）；静态零依赖单文件 ELF
   （`cc -static -nostdlib -no-pie`）；TCB 收窄（信任面 = 内核 + 生成的 `.s`）；产物可审查
-  （`.s` 文件集逐字节确定，是三端对拍与自举 fixed point 的前提）。
+  （`.s` 文件集逐字节确定，是跨后端对拍与自举 fixed point 的前提）。
 - **付的代价**：平台矩阵自己承担（只消化了 x86-64 Linux 一个格子）；错误契约在包装层被重新
   决定；安全边界手写（读缓冲上界、目录项上限、路径长度、递归深度、argv 拼装、shell 转义）；
   入口协议由 codegen 生成（`_start` 自己从初始栈搬 `argc` / `argv` / `envp`）。
@@ -351,7 +351,7 @@ native 后端不依赖 libc：平台面（`Native.Pal`）的 syscall 号、站�
   [../tooling/performance.md](../tooling/performance.md)。
 - **不变量**：平台知识只允许出现在 `Native.Pal`；`Native.Runtime` 只按名字消费，不写字面量。
   失败口径：`try*` 符号可以静默返回默认值 + 状态码；**其余宿主符号的失败必须显式可见**
-  （OCaml 抛错、wasm trap、native 报告并 exit 2，形态各异但都不可静默）。
+  （native 分类 trap 并 exit 2，wasm trap；形态各异但都不可静默）。
   `checks.vuna-native-surface` 与 `checks.vuna-native-artifact` 守这两条。
 
 ## 相关阅读

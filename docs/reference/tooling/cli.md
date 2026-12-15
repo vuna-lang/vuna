@@ -85,7 +85,7 @@ vuna-target-wasm --ir FILE --out DIR [--print] [--diag FILE] [--files FILE]
 - 退出码：`0` 成功（诊断可为 warning）、`2` 后端拒绝（诊断已写回）、`3` 载荷无效。
 
 发现规则与命令插件相同（`<exeDir>` → `$VUNA_EXEC_PATH`）：缺插件时 `--target wasm`
-报 `target backend plugin ... is not installed`，不静默回落到 OCaml。
+报 `target backend plugin ... is not installed`，不静默回落到其它后端。
 
 产物不缓存：每次 `compile` / `pack` 都重新跑 codegen，IR 只经临时文件传给 wasm 子进程，
 不落对象库；插件写出的文件表与诊断直接消费。见 [cache.md](../compiler/cache.md) 的域表。
@@ -264,10 +264,10 @@ preopen 根 = 包目录；宿主路径按 `VUNA_WASM_RUNNER` → `<vuna>/../shar
 签名，`u = Type 1` 自动推断为 `u : Type 2`。同名 `DFun` 再次输入即重定义
 （文本替换语义：后续定义重新绑定到新定义，不是 shadowing）。
 
-**效果表达式**：顶层类型是 `Eff r a` 的表达式编译成可执行文件运行（`compileToDir` + `build.sh`
-+ 产物），效果输出直接到终端、按进程退出码判定，因此需要 PATH 里有 `cc`。入口源码在
-私有临时目录构建（不落对象库、无跨 run 产物缓存）。Nil 行可以直接求值；
-行里带标签时要先定义成带显式签名的值（`prog : Eff [ConsoleOp] Int`，再求值 `prog`），REPL
+**效果表达式**：顶层类型是 `Eff r a` 的表达式编译成可执行文件运行（native codegen 出 `.s`
+文件集 + `build.sh`，链接出产物后执行），效果输出直接到终端、按进程退出码判定，因此需要
+PATH 里有 `cc`。入口源码在私有临时目录构建（不落对象库、无跨 run 产物缓存）。Nil 行可以直接
+求值；行里带标签时要先定义成带显式签名的值（`prog : Eff [ConsoleOp] Int`，再求值 `prog`），REPL
 用源码里的签名合成入口。包上下文取最近 `vuna.toml` 的本地依赖闭包（不在包内时 base-only）。
 
 内部的 `VUNA_EFFECT_TARGET=native`（缺省 `native`）只给夹具 / 排障用，产品面没有
@@ -423,7 +423,8 @@ CLI 统一使用 0 / 1 / 2 三档（`vuna run` 另透传子进程退出码）：
 | 70 | 内部编译器错误（ICE） | 不变量破坏 / fuel 耗尽，见 [diagnostics.md](../compiler/diagnostics.md) |
 
 约定之外：`vuna repl` 的启动目标既不存在也不是模块名时 exit 1、加载失败 exit 2；
-`vuna run` 透传子进程退出码；产物运行期未捕获异常由运行时报告器以 2 退出
+`vuna run` 透传子进程退出码；产物运行期失败（运行时 trap / `prim_fail` / `assert` …）由运行时
+报告器以 2 退出
 （见 [debugging.md](debugging.md)）；`vuna-dev map search` 无命中为 1（用法 / 查询解析 /
 非 workspace 仍为 2）。
 

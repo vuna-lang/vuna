@@ -17,7 +17,7 @@
 
 ## 与其他域的分工
 
-- 后端产物（OCaml / wasm / native 的文本、运行时、ABI）在 [../backends/](../backends/index.md)。
+- 后端产物（native 的汇编文件集、wasm 的模块文本、运行时、ABI）在 [../backends/](../backends/index.md)。
 - 语言 / 类型 / 效应的**用户可见**规则在 [../language/index.md](../language/index.md)
   （[language.md](../language/language.md) / [types.md](../language/types.md) /
   [effects.md](../language/effects.md)）；本目录只写实现怎么落地这些规则。

@@ -272,12 +272,12 @@ instance Interp String where        -- 具体实例覆盖 blanket：String 原�
 
 - 单行消息写 `"prefix ${e} suffix"`；洞里的 `strFromInt e` 直接写成 `${e}`（`Show Int`
   输出相同），`show e` 保持原样（`Show String` 会加引号，语义不同）。
-- 固定多行文本（usage / 生成的 OCaml/shell 头 / 错误码文档头）用 `"""..."""`；只在该链是
+- 固定多行文本（usage / 生成的 shell 头 / 错误码文档头）用 `"""..."""`；只在该链是
   定义 / 绑定的整个 RHS 时使用，避免嵌套块布局把内容行顶到第 0 列。
-- 文本里的 `$` 紧跟 `{` 写成 `\$`（如 `"插值 \${...} 需要表达式"`）；生成 shell / OCaml
-  源码的块尤其注意。
+- 文本里的 `$` 紧跟 `{` 写成 `\$`（如 `"插值 \${...} 需要表达式"`）；生成 shell 源码的块
+  尤其注意。
 - 链内 / 洞内有注释时把注释移到链外，不丢注释。
-- base 模块用模板要显式 `import Base.Class.Template as Template`：`check` 能过，但 split
+- base 模块用模板要显式 `import Base.Class.Template as Template`：`check` 能过，但产物
   依赖序需要这条 import。
 
 洞内表达式类型必须有 `Interp`（或 `Show`）实例。编译器对 **String / Int / Nat / Float**

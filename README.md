@@ -31,7 +31,7 @@ vuna 是一个函数式编程语言，本仓库是它的编译器与工具链。
 ## 30 秒上手
 
 ```console
-nix develop                                    # OCaml 工具链 + VUNA_BASE
+nix develop .#check                            # cc / 插件二进制 + VUNA_*（门禁与本地循环）
 nix run .#vuna -- help                         # 产品 CLI（stage 1，按当前源码构建）
 
 # ad-hoc 单文件：无 manifest 时只有 base 上下文，自动获得 Core 并注入 Base
@@ -40,8 +40,8 @@ main : Int
 main = 1 + 2 * 3
 EOF
 nix run .#vuna -- check hello.vuna               # 类型检查
-nix run .#vuna -- compile hello.vuna hello-out   # 逐模块 .ml + build.sh 写到 hello-out/
-sh hello-out/build.sh hello && ./hello-out/hello # -> 7
+nix run .#vuna -- compile hello.vuna hello-out   # 逐模块 .s + build.sh 写到 hello-out/
+sh hello-out/build.sh prog && ./hello-out/prog   # -> 7
 
 # 包模式：包根放 vuna.toml，入口是 app/Main.vuna（main : Eff r a）
 mkdir -p hello-pkg/app
@@ -92,7 +92,7 @@ nix run .#vuna -- doc                          # 生成 docs/api.html（gitignor
 | `vunac-bootstrap` | stage 0：`bootstrap.lock` 指向的已发布二进制（nix 解包 + sha256 校验） |
 | `vunac-native` | stage 1 编译器（自举 conformance 用）：`compile/check/build/pack` |
 | `vunac-native-with-<backend>` | 编译器 + 选定后端插件（native 后端在进程内） |
-| `vuna` | 面向最终用户的完整捆绑包：工具链 + 编译器 + 两个后端插件 + base / wasm-host |
+| `vuna` | 面向最终用户的完整捆绑包：工具链 + 编译器 + wasm 后端插件（native 后端在进程内）+ base / wasm-host |
 
 自举链：`bootstrap.lock` →（nix 解包 + sha256 校验）→ `vunac-bootstrap`（stage 0）→（`pack --target native`）
 → stage1（`vunac-native`）→（同一份源码再编两跳）→ stage2 == stage3（二进制逐字节相等；`.s` 只做审计）；
@@ -170,10 +170,10 @@ manifest，不向上找。命令语义与包格式
 逐模块职责见 [docs/architecture.md](docs/architecture.md)，成员清单以 `vuna.toml` 的
 `[workspace].members` 为准。仓库本身是一个 workspace（虚拟根：根目录只有 `[workspace]`，
 不是包）。区域是目录事实：`packages/shared/` 与 `packages/compiler/` 属于编译器闭包，
-`packages/tools/` 永不进入；依赖方向由 `checks/lib/tool-boundary.sh` 断言。这些都是 vuna 模块根，不是 OCaml 库目录；`packages/tools/cli/app/`、
+`packages/tools/` 永不进入；依赖方向由 `checks/lib/tool-boundary.sh` 断言。这些都是 vuna 模块根；`packages/tools/cli/app/`、
 `packages/compiler/vunac/app/` 是入口目录
-（`app/` 是本包模块根，入口恒为 `app/Main.vuna`）。仓库里没有任何
-dune/OCaml 项目，只用 `cc` 链接生成的程序。
+（`app/` 是本包模块根，入口恒为 `app/Main.vuna`）。仓库里没有任何外部构建系统的项目
+描述，native 产物只用 `cc` 链接生成的 `.s` 文件集。
 
 ## 硬约束（改坏了 CI 会失败）
 
@@ -203,7 +203,7 @@ dune/OCaml 项目，只用 `cc` 链接生成的程序。
 | [docs/reference/README.md](docs/reference/README.md) | 参考页域索引 |
 | [docs/reference/language/](docs/reference/language/index.md) | 语法、模块、类型/QTT、效应、记录/类、运算符、原语、标准库、数据容器 |
 | [docs/reference/compiler/](docs/reference/compiler/index.md) | 编译流水线、精化、IR、诊断、缓存、自举 |
-| [docs/reference/backends/](docs/reference/backends/index.md) | OCaml / wasm / native 后端与运行时 |
+| [docs/reference/backends/](docs/reference/backends/index.md) | wasm / native 后端与运行时 |
 | [docs/reference/tooling/](docs/reference/tooling/index.md) | CLI、包管理、doc/fmt/lint/lsp、测试、观测、性能 |
 | [docs/reference/process/](docs/reference/process/index.md) | 贡献流程、GitHub 标签/门禁/合并队列 |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | 人类贡献入口：最短路径 + 口径链接 |

@@ -69,7 +69,7 @@ IR 契约见 [../compiler/ir.md](../compiler/ir.md)。
 - **变体按自身 arity 分配**：`[0]`=tag、`[8]` 起是该构造子自己的运行时字段，不按族最大值
   补齐；record 对象 `[0]` 起就是字段。分配点会把尺寸类末尾那几个不属于本对象的槽位清 0
   （见 [native-runtime.md](native-runtime.md) 的 GC 一节）。
-- `Float`：IEEE-754 double，堆对象 `[f64]`；运算在 `xmm` 上做，比较按 OCaml 语义（NaN 参与
+- `Float`：IEEE-754 double，堆对象 `[f64]`；运算在 `xmm` 上做，比较按 IEEE-754（NaN 参与
   时有序比较为 false、`!=` 为 true）。**字面量不进运行期运算**：每个模块一份 `.rodata` 的
   `.double <源码文本>` 常量池（`.Lflt_<n>`），使用点只发一条 `lea`；十进制 → double 的舍入
   由汇编器按 IEEE 完成，超出 double 范围的整数字面量由 `Ir.FloatLiteral` 改写成 `inf`。
@@ -80,9 +80,9 @@ IR 契约见 [../compiler/ir.md](../compiler/ir.md)。
   `arraySet` copy-on-write；越界（读 / 写）trap `Invalid_argument("index out of bounds")` +
   exit 2。
 - 运行时 trap（除零 / 堆耗尽 / 数组越界）：向 stderr 写 `vuna: runtime error: ...\n`，
-  `exit(2)`。无位置表 / backtrace（OCaml 报告器多一行 `at ...`，这里没有）。
+  `exit(2)`。无位置表 / backtrace。
 - 入口打印：`Int` / `Nat` 十进制 + `\n`，`Bool` 为 `True`/`False`，`String` 走 `strShow`
-  （带引号 + 转义）再打印，与 OCaml 入口钩子的 `print_endline (show main)` 逐字一致。
+  （带引号 + 转义）再打印。
 
 ## ABI 与栈帧
 
@@ -269,7 +269,7 @@ runtime app arity、多 binder `let`、effect bind），每类给计数与最多
 | `IrCtor` / `IrProj` / `IrRecUpd` / `IrCase` | 支持 | 对象头 + 字段（record 构造走 `IrCtor`）；case 只按 tag 做一次线性分派 |
 | `IrEffThunk` | 支持 | 生成 `fun _ => prim args`（`Eff` 就是 thunk，`MkEff` 不分配） |
 | `IrRt` | 支持白名单值形态 | `@ir@natSucc` 与入口 show 由 Module 特化；作为值同样生成 wrapper 闭包 |
-| Float | 支持 | 堆对象 `[f64]`；字面量是 `.rodata` 的 `.double` 常量（`lea`）；比较按 OCaml 语义；展示走 `Base.Data.Float.floatRender` |
+| Float | 支持 | 堆对象 `[f64]`；字面量是 `.rodata` 的 `.double` 常量（`lea`）；比较按 IEEE-754；展示走 `Base.Data.Float.floatRender` |
 | Effect handler | 支持 | direct 路径或库机器；见上文「效应」 |
 | stdin（`readLine` / `readBytes`） | 支持 | `read(0, ...)`：`readLine` 去掉行尾 `\n`；EOF 写宿主状态槽（`Nothing`），部分行 + EOF 返回已有部分 |
 | `strFromFloat` | 拒绝 | IR 校验阶段 `CG_RuntimeSymbolUnsupported` |
@@ -379,20 +379,19 @@ runtime app arity、多 binder `let`、effect bind），每类给计数与最多
 - 核数限制是**亲和性**，不是 CPU 配额；单核跑多久不管，长时间占用用 `VUNA_NATIVE_TIMEOUT_MS`。
 - aarch64 及非 Linux 平台；栈溢出检查；位置表 / backtrace。
 
-### 与 OCaml / wasm 的语义差异
+### 与 wasm 的语义差异
 
 逐项细节见上文；这里只列**有意保留**的差异（suite 的 `pure-cross` 对拍不覆盖它们）：
 
-| 语义 | OCaml | Native | WASM |
-| --- | --- | --- | --- |
-| `strPack` 越界 | 抛异常 | 截断低 8 位 | 截断低 8 位 |
-| `isTty` | stdout | stdout | 恒 False（WASI 无 isatty） |
-| 零参顶层定义 | 初始化时求值 | `_start` 一次（CAF 槽） | `_start` 一次 |
-| 原子写临时名 | `<path>.<pid>.tmp` | `<path>.<pid>.tmp` | `<path>.tmp<µs><seq>` |
+| 语义 | Native | WASM |
+| --- | --- | --- |
+| `isTty` | stdout 的 `ioctl(TCGETS)` | 恒 False（WASI 无 isatty） |
+| 零参顶层定义 | `_start` 求值一次（CAF 槽） | `_start` 一次 |
+| 原子写临时名 | `<path>.<pid>.tmp` | `<path>.tmp<µs><seq>` |
 
 ## 相关阅读
 
 - 运行时符号、资源限制、两代 GC、对象表示、平台层：[native-runtime.md](native-runtime.md)
 - `vunac-native` 的构建、conformance 与读数位置：[native-selfhost.md](native-selfhost.md)
 - IR 契约与效应机器：[../compiler/ir.md](../compiler/ir.md)
-- 另两个后端：[wasm.md](wasm.md)
+- 另一个后端：[wasm.md](wasm.md)

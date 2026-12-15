@@ -135,7 +135,7 @@ releaseScoped      : (1 h : Scoped s a) -> Unit
 
 | 类型 | 表示与复杂度 | 禁用方式 |
 | --- | --- | --- |
-| `Array a`（内建类型构造子，无 `data` 构造子） | OCaml `'a array`，语言层不可变；`get` / `length` O(1)；`set` / `insertAt` / `removeAt` 复制整块 O(n)；`map` / `init` O(n)（经 `MutDynArray` + `dynToArray`，含一次额外拷贝）；核心下标 / 折叠在 `ArrayCore` | 循环里 `set` 累加（copy-on-write ⇒ O(n²)，构建期用 `MutArray` / `MutDynArray`）；把 `set` 当原地写；假定越界返回 `Maybe`（越界是宿主异常）；指望 `map` / `init` 零额外拷贝 |
+| `Array a`（内建类型构造子，无 `data` 构造子） | 不可变数组（native 布局 = `[0]` 长度 + 元素，一个元素一个机器字），语言层不可变；`get` / `length` O(1)；`set` / `insertAt` / `removeAt` 复制整块 O(n)；`map` / `init` O(n)（经 `MutDynArray` + `dynToArray`，含一次额外拷贝）；核心下标 / 折叠在 `ArrayCore` | 循环里 `set` 累加（copy-on-write ⇒ O(n²)，构建期用 `MutArray` / `MutDynArray`）；把 `set` 当原地写；假定越界返回 `Maybe`（越界是宿主异常）；指望 `map` / `init` 零额外拷贝 |
 | `Vec n a`（构造子 `Nil` / `(::)`，`n` 与 `a` 都是 Rig0 擦除） | 元素数组；`vhead` / `get` / `vlen` / `getMaybe` O(1)，`vtail` O(n)（复制去首数组），`tabulate` O(n)，`vecToList` O(n)；结构 `case` 的 `(::)` 分支尾是 O(n) 复制。实例：`Functor` / `Foldable` / `Eq` / `Show`（无 `Traversable` / `Ord` / `Hashable`） | 围绕 `(::)` 写长链结构递归（总代价 O(n²)）；把 `tabulate` 用在需要随机读源数据的算法里；假定 `Eq` / `Show` 是 O(1) |
 
 ### FIFO 与优先
@@ -161,11 +161,11 @@ releaseScoped      : (1 h : Scoped s a) -> Unit
 
 | 类型 | 表示与复杂度 | 禁用方式 |
 | --- | --- | --- |
-| `MutRef a`（`newtype`） | 隐藏 `@vuna@Cell a`（OCaml `ref`）；`new` / `read` / `write` / `modify` O(1) | 跨线程共享（数据竞争）；离开 `MutOp` 作用域后读写；以为能在 `Eff []` 里直接读写；当长期全局缓存 |
+| `MutRef a`（`newtype`） | 隐藏 `@vuna@Cell a`（单槽堆对象）；`new` / `read` / `write` / `modify` O(1) | 跨线程共享（数据竞争）；离开 `MutOp` 作用域后读写；以为能在 `Eff []` 里直接读写；当长期全局缓存 |
 | `MutArray a`（`newtype`） | 隐藏 `@vuna@MArray a`；`new` O(容量)（填 `init`），`get` / `set` / `size` O(1)，`toArray` O(n)（复制快照） | 越界读写（宿主 trap）；跨线程共享；把句柄当不可变值传出去后假定内容不变；指望追加（定长，要变长用 `MutDynArray`） |
 | `MutVec n a`（`newtype MutVec : Nat -> Type -> Type`） | 隐藏 `@vuna@MArray a`；`n` 是 Rig0 擦除索引；`new : Vec n a -> Eff r (MutVec n a)` O(n)，`toVec` O(n)，`get` / `set` / `size` O(1) | 跨线程共享；把 `new` / `toVec` 放在热路径；用运行时 `Nat` 下标（只有 `Fin n`） |
-| `MutDynArray a`（`newtype`） | 隐藏 `@vuna@MDynArray a`（`(Obj.t array * int) ref`）；`new` O(1)，`push` O(1) 摊还，`get` / `set` O(1)，`size` / `clear` O(1)（保留容量），`toList` O(n)（复制前缀） | 把 `size` 当容量；按已用长度之外的 `Nat` 读写（trap）；跨线程共享；期望 `toArray`（冻结用 `Array.fromDynArray`） |
-| `MutBuffer`（`newtype`，无元素类型参数） | 隐藏 `@vuna@MBuffer`（OCaml `Buffer.t`）；`new` O(1)，`append` / `appendChar` O(1) 摊还，`size` / `clear` O(1)，`toString` **O(n) 复制** | 每次 append 后 `toString`（O(n²)）；当通用元素容器（只存字节）；跨线程共享 |
+| `MutDynArray a`（`newtype`） | 隐藏 `@vuna@MDynArray a`（数组 + 已用长度的可变句柄）；`new` O(1)，`push` O(1) 摊还，`get` / `set` O(1)，`size` / `clear` O(1)（保留容量），`toList` O(n)（复制前缀） | 把 `size` 当容量；按已用长度之外的 `Nat` 读写（trap）；跨线程共享；期望 `toArray`（冻结用 `Array.fromDynArray`） |
+| `MutBuffer`（`newtype`，无元素类型参数） | 隐藏 `@vuna@MBuffer`（`[data][len][cap]` 的可变字节缓冲）；`new` O(1)，`append` / `appendChar` O(1) 摊还，`size` / `clear` O(1)，`toString` **O(n) 复制** | 每次 append 后 `toString`（O(n²)）；当通用元素容器（只存字节）；跨线程共享 |
 
 ## 类型类矩阵
 
@@ -248,8 +248,8 @@ withMutDynArrayPure  : (MutDynArray a -> Eff (MutOp :: Nil) b) -> b
 
 ## Float
 
-`Float` 是编译器内建 primitive（与 `Int` / `String` 同类，没有 `data` 声明），运行时是 OCaml
-IEEE-754 double。字面量语法只有一种：`1.5`（`digits '.' digits`）。
+`Float` 是编译器内建 primitive（与 `Int` / `String` 同类，没有 `data` 声明），运行时是
+IEEE-754 double（native 装箱成堆对象 `[f64]`，wasm 用原始 `f64`）。字面量语法只有一种：`1.5`（`digits '.' digits`）。
 
 **没有**指数（`1e3`）、负号（写 `0.0 - x`）、十六进制或 `1.` 形式。`1e3` 会被词法拆成 `1` 与
 `e3` 两个 token，于是按函数应用解析，在精化期报类型错误（不是词法 / 语法错误）。
@@ -279,9 +279,9 @@ IEEE-754 double。字面量语法只有一种：`1.5`（`digits '.' digits`）�
   `floatToNatMaybe` 先拒绝负数（`-0.5` 不会经截断变成 `0`），`floatToNat` 把负数与 NaN 都
   夹成 0。
 - `Base.Data.Float` 随 `Base` 门面可见：`abs`、`sqrt`、转换 / 取整 helper、`FromFloat` 与
-  `Show` 实例都不需要 import（`Eq` / `Ord` / `Num` / `Neg` 在 `Core`）。`show` 的文本规则与
-  OCaml `string_of_float` 一致（`%.12g`：12 位有效数字、去掉尾随零、定点范围 `[-4, 12)`、
-  整数值保留结尾 `.`）：
+  `Show` 实例都不需要 import（`Eq` / `Ord` / `Num` / `Neg` 在 `Core`）。`show` 的文本规则
+  由 `Base.Data.Float.floatRender` 给出（`%.12g` 口径：12 位有效数字、去掉尾随零、定点范围
+  `[-4, 12)`、整数值保留结尾 `.`）：
 
   | 值 | 文本 |
   | --- | --- |
@@ -290,7 +290,7 @@ IEEE-754 double。字面量语法只有一种：`1.5`（`digits '.' digits`）�
   | `1000000000000.0` | `1e+12` |
   | `1.0 / 0.0` / `0.0 / 0.0` | `inf` / `nan` |
 
-  实现是 `Base.Data.Float.floatRender`（只用 Float / Int 运算与字符串拼接），三个后端与模板
+  实现是 `Base.Data.Float.floatRender`（只用 Float / Int 运算与字符串拼接），两个后端与模板
   插值共用这一份代码。NaN 不区分符号位，统一打印 `nan`。`main : Float` 的展示同样走
   `floatRender`；模板插值 `${1.5}` 与 `show` 同文本。
 - **核心求值支持浮点**：`vuna test` 的纯测试与 REPL 求值按 IEEE-754 double 归约全部浮点原语
@@ -408,14 +408,14 @@ x = convert (Nat.Succ Nat.Zero)      -- 目标 Int 由签名给出
 **用户实例**：实例跟类型模块走，给自定义类型加转换就在定义该类型的模块写实例。同一对类型只能
 有一个实例（coherence）；需要多套映射时写具名函数或函数记录。
 
-**核心求值与后端**：转换走普通 class 字典，不做精化特化；实例是普通 vuna 定义，三端走同一份
+**核心求值与后端**：转换走普通 class 字典，不做精化特化；实例是普通 vuna 定义，两个后端走同一份
 codegen。核心求值器先 `force` 再做深度正规化，所以 `Nat` 结构递归（含 `finToNat` /
 `finLast`）在 interp 路径可用；仍只做 compile + run 的夹具限于 interp 无法表达的原语（List
 桥接、宿主副作用等）。
 
 ## Region：作用域字节缓冲
 
-`Base.Container.Region` 是作用域字节缓冲 + `linear newtype` 令牌，三端（OCaml / WASM /
+`Base.Container.Region` 是作用域字节缓冲 + `linear newtype` 令牌，两个后端（WASM /
 Native）走同一组原语；只含原始字节 payload，**不承载 GC 指针对象**。
 
 设计边界：一块作用域内有效的字节缓冲，写路径**不建逐字节 cons**，也不产生每次操作的堆对象；
@@ -472,18 +472,17 @@ build =
 新的类型系统原语**；`s` 是运行时 0 擦除的 phantom。回归锁
 `vunac/RegionSeal.vuna`。
 
-**三端表示**：三个后端都只新增**纯原语**（写操作直接返回同一个隐藏句柄，避免 `Eff` thunk
+**两后端表示**：两个后端都只新增**纯原语**（写操作直接返回同一个隐藏句柄，避免 `Eff` thunk
 每次调用分配，也让优化器看到「结果被后续写链使用」而不会删掉写操作）。
 
 | 后端 | 存储 | 原语实现 |
 | --- | --- | --- |
-| OCaml | `bytes`（payload 不被 GC 扫描） | `dtp_regionNew` / `dtp_regionFinish` / `dtp_regionRelease` 复用 `dtp_mbuf*` |
 | WASM | `$buf { data: (array i8), len, cap }` | `$rt_regionNew` / `$rt_regionFinish` / `$rt_regionRelease` 复用 `$rt_mbuf*` |
 | Native | 句柄 `[data][len][cap]`（leaf）；`data` 是 `mmap` 匿名页 | `region_new` / `region_append*` / `region_finish` / `region_release`；增长 = mmap 新块 + 复制 + munmap 旧块 |
 
 Native 的 `region_finish` 在复制出字符串后立即 `munmap`，`region_release` 直接 `munmap`；
 `region_clear` 只把 `len` 置 0，保留映射供 scratch 复用。区域大小因此不进入 GC 的 `live` /
-`mapped` / 回收次数，确定性释放只取决于 `finish` / `release` 这两个线性消费点。OCaml / WASM
+`mapped` / 回收次数，确定性释放只取决于 `finish` / `release` 这两个线性消费点。WASM
 的 payload 仍由 GC 回收，回收时机不确定。
 
 ## 相关阅读

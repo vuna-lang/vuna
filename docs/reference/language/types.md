@@ -167,13 +167,12 @@ vuna 只有一套类型检查器：依赖类型（DT）的双向精化 + NbE 定
 - **类型族**（结果以 `Type` 收尾的 Pi 链，如 `sel : Nat -> Type`）整体擦除，不生成运行时
   定义；在运行时定义里把擦除参数当值用报错。
 - **擦除依赖类型的运行时表示**：类型族应用出现在**运行时位置**时（典型是续延的参数类型
-  `resIdx i o -> ans`），OCaml 侧无法命名该类型，按「不透明擦除值」处理：data 构造子字段
-  渲染成 `Obj.t`，构造子实参插 `Obj.magic`，binder 的每个使用点插隐藏 cast `prim_erase`
+  `resIdx i o -> ans`），该类型无法命名，按「不透明擦除值」处理：data 构造子字段按一个不透明
+  值槽承载，构造子实参插恒等转换（`IrCast`），binder 的每个使用点插隐藏 cast `prim_erase`
   （求值期恒等消去）。判据与 codegen 同源（`valueOpaqueScoped`），详见 [effects.md](effects.md)。
-- **零成本表示**：`newtype` 在 OCaml 侧没有包装变体，而是字段类型的类型别名
-  （`type t_UserId = int`）。判据只看构造子形状（`ctorKeepFlags`）；构造应用变成恒等，构造子
-  `case` 变成 `let` 绑定；不改变类型检查、`deriving` 或语义。普通 `data` / `record` 恒装箱。
-  用户视角与例子见 [records.md](records.md)。
+- **零成本表示**：`newtype` 没有包装对象，运行时就是字段值本身。判据只看构造子形状
+  （`ctorKeepFlags`）；构造应用变成恒等，构造子 `case` 变成 `let` 绑定；不改变类型检查、
+  `deriving` 或语义。普通 `data` / `record` 恒装箱。用户视角与例子见 [records.md](records.md)。
 - `axiom name : Ty` 是无运行时定义的擦除 / 类型层声明；运行时（非擦除位置）使用报
   `CG_AxiomAtRuntime`。
 - 擦除相关实现与 codegen 不变量见 [../compiler/elaboration.md](../compiler/elaboration.md)。
@@ -388,12 +387,11 @@ curried 多参数可以直接用嵌套 `LinFun`（`LinFun a (LinFun b c)`）。c
   `vunac/ScopedHandles.vuna`）：`Scoped*` 句柄是线性值，所以闭包捕获也会被
   `TC_LinearCaptureEscapes` 拒绝，逃逸有两个出口都被堵住。`Region` 是纯线性缓冲，
   `Scoped*` 是纯线性容器句柄；两者都不与 `Eff` 的捕获环境组合。
-- **非 GC 堆按后端**：`Region` 的 payload 在三端都**不被 GC 扫描**。OCaml 是 `bytes`
-  （no-pointer block，major heap）；WASM 是 WasmGC `array i8`（无引用，不被 tracing 扫描）；
-  Native 是 `mmap` 的匿名页（不在 GC 段内），句柄是 3 字 GC 块（leaf，不扫描 payload 指针、
-  不写屏障），增长时 mmap 新块 + 复制 + munmap 旧块，`finish` 复制出串后立即 `munmap`，
-  `release` 直接 `munmap`。确定性只体现在**释放点**：OCaml / WASM 的 payload 仍由 GC 回收，
-  回收时机不确定。
+- **非 GC 堆按后端**：`Region` 的 payload 在两个后端都**不被 GC 扫描**。WASM 是 WasmGC
+  `array i8`（无引用，不被 tracing 扫描）；Native 是 `mmap` 的匿名页（不在 GC 段内），句柄是
+  3 字 GC 块（leaf，不扫描 payload 指针、不写屏障），增长时 mmap 新块 + 复制 + munmap 旧块，
+  `finish` 复制出串后立即 `munmap`，`release` 直接 `munmap`。确定性只体现在**释放点**：
+  WASM 的 payload 仍由 GC 回收，回收时机不确定。
 - 除释放点之外还有一层确定性退出机制：Eff 的 `bracket` / `bracketExn` 把 release 注册到
   handler 的 cleanup 栈，**use 里任意效应 abort 都会执行 release**。它作用于效应动作，不
   作用于纯值。

@@ -7,7 +7,7 @@ IR 侧事实见 [../compiler/ir.md](../compiler/ir.md) 的「效应机器」一�
 ## 形态与能力面
 
 - 端到端工作；浏览器 / 边缘受限后端，**不承担自举**（没有 wasm 版编译器产物、也没有 wasm
-  侧的自举链，也不跑 `backend-check`）。`--target wasm` 只作为产品产物与三端语义对拍的目标。
+  侧的自举链，也不跑 `backend-check`）。`--target wasm` 只作为产品产物与跨后端语义对拍的目标。
 - 能力面：Int / Nat / String / Bool / Float；`let` / `if` / 用户 `data` / record / 通用
   `case`；饱和顶层调用、eta 展开与多参柯里化闭包（`$clo` + `(elem declare func ...)`，
   应用逐实参 `call $rt_apply`）；内建饱和应用；结构化比较 `bi_lt/le/gt/ge_str` /
@@ -29,7 +29,7 @@ IR 侧事实见 [../compiler/ir.md](../compiler/ir.md) 的「效应机器」一�
   半成品）；`--no-compile` 只写 WAT + `build.sh`（脚本本身仍包含汇编与优化两步）。
 - `--wasm-opt N` 选 binaryen 优化级别（`N` 取 0..3，默认 3；`0` = 只汇编、不优化）。
 - `--target` 取值校验在 CLI 解析层（`native|wasm`），未知目标是用法错误（exit 2），
-  不回落到 OCaml。
+  不回落到其它后端。
 - 执行宿主是仓库自带的 Node/V8 宿主（`wasm-host/run.mjs`，宿主层 `wasm-host/host.mjs`，
   浏览器复用同一份 `host.mjs`）：产物不含 wasm stack-switching 类型与指令，默认配置的引擎
   即可直接运行。handler 运行时由显式效应机器的一个循环派发续延；尾位置 resume 不压
@@ -134,8 +134,8 @@ anyref 局部，结果位置按未装箱整数生成、直接落在 `i64` 上；
 
 ## 运行时符号
 
-`Wasm.Runtime` 按 `Ir.RuntimeContract` 契约的**符号名**实现子集；语义参考实现是
-`Vuna.Target.Ocaml.Term` 的 `bi_*` / `dtp_*` 模板，不重新定义语义：
+`Wasm.Runtime` 按 `Ir.RuntimeContract` 契约的**符号名**实现子集；`bi_*` 这类符号名是
+跨后端共享的 ABI 名，语义按契约（与 native 同一组语义），不在契约之外另立一套：
 
 | 组 | 已实现 |
 | --- | --- |
@@ -153,11 +153,11 @@ anyref 局部，结果位置按未装箱整数生成、直接落在 `i64` 上；
 契约 ↔ 表的一致性（`irInlineArity` 的 arity、未实现符号清单）由
 `packages/tools/target-wasm/tests/RuntimeTable.vuna` 冻结。
 
-- **运行时错误报告**统一为 `vuna: runtime error: <msg>\n`（stderr，exit 2），与 OCaml 报告器
-  `dt_report_exn` 的第一行一致；`assert` / `todo` 分别加 `assertion failed: ` / `TODO: ` 前缀。
+- **运行时错误报告**统一为 `vuna: runtime error: <msg>\n`（stderr，exit 2），与 native 报告器
+  同形；`assert` / `todo` 分别加 `assertion failed: ` / `TODO: ` 前缀。
   `rt_failStr` 是唯一的失败出口。
-- 位运算是 `IrRtApp`（`irInlineArity` 用内建名 `bitAnd`…）：`bitShr` 按 OCaml `lsr` 语义。
-- 浮点展示不是运行时符号，走 `Base.Data.Float.floatRender`（三端共用）；Lowering 把
+- 位运算是 `IrRtApp`（`irInlineArity` 用内建名 `bitAnd`…）：`bitShr` 是逻辑右移。
+- 浮点展示不是运行时符号，走 `Base.Data.Float.floatRender`（两个后端共用）；Lowering 把
   `strFromFloat` 改写成该定义，入口 `@ir@showFloat` 也直接调到它。
 - **浮点字面量**直接发 `f64.const <源码文本>`：十进制 → double 的舍入由汇编器按 IEEE 完成，
   `-0.0` 直接得到负零。超出 double 范围时改发 `f64.const inf` / `-inf`；这条改写判据在
@@ -171,7 +171,7 @@ anyref 局部，结果位置按未装箱整数生成、直接落在 `i64` 上；
 （iov、两条路径区、64 KiB 读写缓冲、`filestat`、4 KiB `readdir` 缓冲），GC 堆在引擎侧；
 预打开目录的 **fd 3** 是唯一的根，路径统一去掉开头的 `/`；`path_open` 与 `path_filestat_get`
 都关掉 symlink follow。写走 `$rt_writeChunked`；读按 `filestat` 的 size 分块；`fd_readdir`
-用 cookie 续读。WASI errno 映射成与 `dtp_hostCode` 一致的 1..6 / 9，写进 `$g_hostStatus`
+用 cookie 续读。WASI errno 映射成与 base 的 `FsError` 一致的 1..6 / 9，写进 `$g_hostStatus`
 供 `@vuna@prim_eff_hostStatus` 读取。
 
 - `getenv` 一次 `environ_get` 进 scratch 后按 `KEY=` 前缀匹配；`getcwd` 返回固定 `"/"`（虚拟
@@ -213,7 +213,7 @@ jsonl 的 `pid` 固定 `0`，文件路径相对 `--dir` 的 preopen 根，退出
   若两臂都从条件后的状态起步，两臂各自的 lambda 会拿到同一个 `$lamN`，后一臂的闭包函数在
   按名去重时被丢掉，else 臂的 `ref.func` 便指向 then 臂的函数体。回归夹具：
   `packages/compiler/vunac/tests/cases/pure_cross/family/49_if_branch_closures/49_if_branch_closures.vuna`（期望 `11110`），由
-  suite 的 `pure-cross` 分类对拍三端。
+  suite 的 `pure-cross` 分类对拍两个后端。
 - 闭包函数先插到 `gsFuncs` 头部、装配时 reverse；elem 名字同样 reverse 后追加固定的
   `$rt_effThunk` / `$rt_effResumeClo`。`$lam<n>` 只由生成顺序决定且不复用。
 
@@ -227,7 +227,7 @@ jsonl 的 `pid` 固定 `0`，文件路径相对 `--dir` 的 preopen 根，退出
   尺寸关系，以及浏览器能力裁剪（symlink 不进 import、symlink / sleep 运行期 trap、mtime 得
   `Nothing`、cwd 恒 `/`、stdin 能力告警）。
 - 共享语义（含 handler / 续延 / abort / 嵌套 / 宿主 console / 高阶 API）由 suite 的
-  `pure-cross` 分类对拍三端（OCaml 是语义 oracle）；新增共享能力先加
+  `pure-cross` 分类对拍两个后端（同一夹具在 native 与 wasm 上都要通过）；新增共享能力先加
   `packages/compiler/vunac/tests/cases/pure_cross/` 夹具，再实现两个后端。
 - 引擎支持矩阵由 `packages/compiler/vunac/tests/WasmEngineProbe.vuna` 锁住：纯程序、内建宿主效应、用户 handler 与
   作用域 handler 的产物都在默认配置下可编译运行。

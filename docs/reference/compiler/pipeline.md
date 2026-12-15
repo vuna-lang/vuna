@@ -86,15 +86,14 @@ wasm 后端插件在 `packages/tools/target-wasm`；两者都只消费 `vuna-ir`
 
 ## 优化级别与作用域
 
-优化不是单独一层，而是三处决策 + 两处外部优化器。级别（`--opt 0..3`）只选 **vuna 侧
-IR 管线**的 pass 集合与预算；不改变任何 pass 的语义，也不承诺外部优化器的行为。
+优化不是单独一层：级别（`--opt 0..3`）只选 **vuna 侧 IR 管线**的 pass 集合与预算；上游的
+项级改写与外部工具各自的优化都不受它控制，也不承诺外部优化器的行为。
 
 | 位置 | 做什么 | 粒度 | 是否受 `--opt` 控制 |
 | --- | --- | --- | --- |
 | `Elab` | 类型驱动的项改写：比较运算符单态化、`&&`/`||` 降 `TIf`、Nat 字面量 case 降 `bi_eq_int` 链 | 项 | 否（语义/表示需要） |
 | `Lowering` | 擦除、表示决策、内建饱和内联、`++` 展平、已知字典投影、Nat 字面量折叠、effect 路由 id 化 | 项 / 函数体 | 否（产物形状） |
 | `vuna-ir` / native | `Ir.Simplify`（known-ctor / β / 平凡 let）与 native pass 链 | 函数体 / 调用点 / SCC / 整程序 | 是 |
-| OCaml 后端 | `Ir.Direct`（每单元 Eff 融合）、`inlineText`、立即 lambda → `let`、TMC | 单元 / 项 | v1 接受但不改变（优化属于 `cc`） |
 | wasm 后端 | host-rewrite / prune / CPS / ANF / 尾标记 | 整程序 | v1 接受但不改变（codegen 优化属于 `binaryen -O`） |
 | 宿主 `cc` / `binaryen` | 小函数内联、常量折叠 / 传播、局部优化 | 单元 / 整模块 | 否（外部工具自己的级别） |
 
@@ -118,8 +117,8 @@ effect 路径选择、CAF 序、形参区间）只能随整程序产物缓存；
 | 改动 | 需要同步的位置 |
 | --- | --- |
 | 新增语法 | `Frontend.Ast`（构造子）→ `Frontend.AstWalk` 的构造子表（新增构造子漏接即编译失败）→ `Frontend.Parser` / `Frontend.Cst`（表面形状）→ `Frontend.Reserved`（合成名）→ `Loader.Resolve`（如需解析规则）→ `Elab` → 工具侧 `Toolkit.TypeRender` / `Fmt` / `Index` |
-| 新增内建 / 原语 | `Vunac.Base.Intrinsics`（语义真源）+ `Ir.RuntimeContract`（契约名 / 桥接标记）+ 各后端运行时表（OCaml `Target.Ocaml.RuntimeSym`、wasm `Wasm.Runtime`、native `Native.Runtime`）；漏一处在下一次 check 报内部错 |
-| 新增 IR 节点 | `Ir.Model` + 全部显式遍历表（`irChildren` / `irSizeChildren` / 结果类型 / 作用域校验 / 三张收集表，均不用 `_` 兜底）+ `Ir.Validate` + `Ir.Codec` + 三个后端 |
+| 新增内建 / 原语 | `Vunac.Base.Intrinsics`（语义真源）+ `Ir.RuntimeContract`（契约名 / 桥接标记）+ 各后端运行时表（wasm `Wasm.Runtime`、native `Native.Runtime`）；漏一处在下一次 check 报内部错 |
+| 新增 IR 节点 | `Ir.Model` + 全部显式遍历表（`irChildren` / `irSizeChildren` / 结果类型 / 作用域校验 / 三张收集表，均不用 `_` 兜底）+ `Ir.Validate` + `Ir.Codec` + 两个后端 |
 | 新增诊断码 | 对应 `Base.ErrorCatalog` 域枚举（构造子携带模板）→ 码映射 / 模板穷尽匹配 → 结构化夹具与 `checks/data/diag-*` 登记，见 [diagnostics.md](diagnostics.md) |
 | 改编译器闭包（`vunac*` / `compiler-base` / `ir` / `base` / `core`） | 自举锚点必须能编译新源码；锚点前进靠发布后 `scripts/release/pin-bootstrap.sh` 更新 `bootstrap.lock`，见 [bootstrap.md](bootstrap.md) |
 | 改 `packages/compiler/vunac*/` 源码 | 先确认自举锚点能编译新源码；要用新语法时先以旧语法落地、发布并 pin 锚点、再用新语法 |
@@ -127,7 +126,7 @@ effect 路径选择、CAF 序、形参区间）只能随整程序产物缓存；
 ## 相关阅读
 
 - 精化器内部规则：[elaboration.md](elaboration.md)
-- IR 与后端契约：[ir.md](ir.md)；三个后端：[../backends/index.md](../backends/index.md)
+- IR 与后端契约：[ir.md](ir.md)；两个后端：[../backends/index.md](../backends/index.md)
 - 精化单元与命中判定：[cache.md](cache.md)
 - 自举锚点与 fixed point：[bootstrap.md](bootstrap.md)
 - 子系统地图与「改一处 → 跑什么」：[../../architecture.md](../../architecture.md)

@@ -131,8 +131,10 @@
     据此打印，Fixity 据此排除链重排。
 - **用户符号名**：`<+> a b = ...` 与 `<+> : Int -> Int -> Int` 允许符号名 def / signature，可
   出现在中缀（需 `infix*` 声明）、反引号、section、导出列表；`->`、反引号与语法符号是保留
-  集合，不能当可定义名。codegen 把非 `[A-Za-z0-9]` 字符转义成 `_x<code>_`
-  （`<+>` → `_x60__x43__x62_`），`ensureUniqueOcamlNames` 仍是单射性护栏。
+  集合，不能当可定义名。codegen 把非 `[A-Za-z0-9_]` 字符转义成 `_x<code>_`
+  （`<+>` → `_x60__x43__x62_`）；native 的 `Native.Abi.nativeName` 与 wasm 的
+  `Wasm.Types.watName` 用同一条规则，名字唯一性由单元内的 `Ir.Analysis.checkUniqueDefNames`
+  保证。
 
 ## fmt 与 fixity
 
@@ -158,7 +160,8 @@
 - Float 的特化到 IEEE 语义（除零不失败，见 [data.md](data.md)），与 Int 的除零检查不同。
 
 实现入口：`Elab/Dict.numMethodOpName` + `Elab/Term/Impl.specializeArith*`（与 `==` / 比较
-特化同一层）；OCaml 后端对 Int 路径用内联运算符，对 Nat 路径用 `bi_nat*` helper。
+特化同一层）；到后端只剩符号：native 把 Int 运算与 `natAdd` / `natSub` / `natFromInt` /
+`natToInt` 在调用点内联成指令序列（`Native.Select`），其余走运行时调用。
 
 ## 系统边界
 

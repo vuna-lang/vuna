@@ -8,18 +8,18 @@ ANF / CPS / 尾标记 / 化简等共享 pass、效应机器落地后的 IR 契�
 ## 位置与形状
 
 ```text
-Loader → Elab → Core ──Lowering──> IR ──Vuna.Target.Ocaml.{Decl,Term,UnitGen}──> OCaml 文本
-                          │              ├── Vuna.Target.Native.*  ──> x86-64 汇编
-                          │              └── Vuna.Target.Wasm.*    ──> WAT
-                          └── Ir.RuntimeContract：运行时符号契约（符号名 + 桥接标记）
-                              Target.Ocaml.RuntimeSym / Native.Runtime / Wasm.Runtime：符号 → 目标实现
+Loader → Elab → Core ──Lowering──> IR ─┬─ Vuna.Target.Native.* ──> x86-64 汇编
+                                        └─ Vuna.Target.Wasm.*   ──> WAT
+
+Ir.RuntimeContract：运行时符号契约（符号名 + 桥接标记）
+Native.Runtime / Wasm.Runtime：符号 → 目标实现
 ```
 
-- **IR 是后端唯一的输入面**：OCaml 后端不 import `Core` / `Elab` / `Intrinsics`；
-  native / wasm 同样只对接 IR。三个后端都是 `Model` + `Render` 两层，运行时模板是显式的
-  后端对象（OCaml 的 `ORaw`、native 的汇编模板、wasm 的 instr 序列）。
+- **IR 是后端唯一的输入面**：native / wasm 都不 import `Core` / `Elab` / `Intrinsics`，
+  只对接 IR。运行时实现是显式的后端对象：native 的汇编模板（`Native.Runtime`）、wasm 的
+  instr 序列（`Wasm.Runtime`）。
 - **Lowering 是 Core 唯一的消费者**：擦除、表示决策、入口分类都发生在这一步，后端只做
-  名字编码、跨单元限定、布局、`let rec` 分组与运行时模板。class 投影调用 `p dict a…`
+  名字编码、跨单元限定、布局与运行时实现。class 投影调用 `p dict a…`
   在字典是程序级已知值、且字段是 `Eff` 的 thunk builder（`Monad.>>=` / `Applicative.pure`
   等）时直接展开成字段应用（β/ι 等价，行多态安全）：bind/pure 因此在 IR 里是可见语法树，
   后端可以消掉每个动作的包装闭包。
@@ -31,7 +31,7 @@ Loader → Elab → Core ──Lowering──> IR ──Vuna.Target.Ocaml.{Decl,
   `*Id` 变体，并在 key 后面插入一个 `effectId` 实参（字面量在编译期折成整数，其余留给
   运行时；`effectId` 是 FNV-1a 32 位取低 30 位）。运行时的 handler 匹配因此只比整数；
   源码层入口仍是 String，key 随 `*Id` 原语传入供未处理效应诊断。
-- **OCaml 直接风格化（`Ir.Direct`）**：`Eff` 在 OCaml 目标层仍是 thunk，但 do 链不必
+- **直接风格化（`Ir.Direct`）**：`Eff` 在目标层仍是 thunk，但 do 链不必
   每段一个：pass 识别 Lowering 展开后的 bind 形状
   `\e k -> MkEff (\u -> case e of MkEff a => case (k (a u)) of MkEff b => b u)`，把
   「运行动作」的语义下沉成单个 token 传递（`run (MkEff (\u -> body)) t = body[u:=t]`，
@@ -39,8 +39,8 @@ Loader → Elab → Core ──Lowering──> IR ──Vuna.Target.Ocaml.{Decl,
   按 id 唯一化，避免融合后遮蔽。对 Eff 返回的函数再发射一个 `__direct` 双发射（多一个
   token 形参、直接运行 body）：run 位置直接调用它（递归动作因此是直接尾调用），值位置
   仍用原定义。`raise` 是行擦除后的恒等，pass 直接运行其内层动作；饱和应用的
-  `IrEffThunk`（宿主原语 thunk）在 run / bind 位置直接求值。只作用于 OCaml 路径，
-  native / wasm 的 CPS 形态不变。
+  `IrEffThunk`（宿主原语 thunk）在 run / bind 位置直接求值。只有可达闭包里**没有真实
+  perform** 的整程序走这条路（native 因此跳过 CPS）；出现真实效应时整程序仍交给 `Ir.Cps`。
 - **CPS lowering（native / wasm）**：`Ir.Cps` 是 `Ir -> Ir` 的后端内变换（不改变
   Lowering 产物）：只把 `MkEff` / `MkScoped` / `IrEffThunk` 的 thunk 改成显式 `k`，并把
   `prim_effect*` 换成 `@ir@cps@*`；末尾把 `case e of MkEff f` 统一规范化成
@@ -74,7 +74,7 @@ Loader → Elab → Core ──Lowering──> IR ──Vuna.Target.Ocaml.{Decl,
 | `IrProj base family field resultTy` | record 投影 | `resultTy` 是字段的运行时类型（未知时 `Nothing`）；非 record 族的投影由 Lowering 降成 `IrCase` |
 | `IrRecUpd base family fields resultTy` | record 更新 | `resultTy` 是更新结果的运行时类型；只含被改字段 |
 | `IrRt sym` | 运行时符号引用 | `sym : IrRtSym`（契约符号 `RtC` / 机器符号 `RtM`）；目标文本由后端映射（不记依赖） |
-| `IrRtApp sym args` | 运行时符号的饱和应用 | 符号 + 实参；OCaml 运算符模板在后端；arity 由 `irInlineArity` 定 |
+| `IrRtApp sym args` | 运行时符号的饱和应用 | 符号 + 实参；实现（运算符 / 运行时函数）在后端；arity 由 `irInlineArity` 定 |
 | `IrCast from to ir` | 表现层转换 | 表示改变、运行时不产生操作；`from` / `to` 是可选运行时类型，后端渲染成自己的转换形式 |
 | `IrInt` / `IrStr` / `IrBool` / `IrFloatLit` | 字面量 | `IrInt` 也承载 canonical Nat 字面量与折叠后的开放链；`IrStr` 未转义 |
 | `IrLet binders e body` | `let` | unboxed case 降级用；binder 表是完整 telescope（含擦除占位） |
@@ -83,7 +83,7 @@ Loader → Elab → Core ──Lowering──> IR ──Vuna.Target.Ocaml.{Decl,
 | `IrTail inner` | 尾位置标记 | 求值与 inner 相同；只用于结果位置的调用；后端可回退 |
 | `IrIf c t e` | `if` | |
 | `IrCase scrutTy resultTy scrut alts` | 通用 `match` | 分支 binder 带按构造子字段实例化的类型；无 catch-all 时后端补不可达兜底臂 |
-| `IrNatCase scrut fresh zero succ catch` | Nat case 降级 | Nat 运行时是 `int`，不能生成变体 match；`fresh` 是 `dtnat__<n>` 的编号 |
+| `IrNatCase scrut fresh zero succ catch` | Nat case 降级 | Nat 运行时是整数机器字，不能生成变体 match；`fresh` 是 `dtnat__<n>` 的编号 |
 | `IrConcatMany parts` | `++` 链展平 | `String.concat "" [a; b; c]` |
 | `IrEffThunk family ctor unitTy arity prim` | 动作 thunk 构造 | 原语运行时仍是 eager 函数，`Eff` 直接就是 `\_ => prim args`（不分配 `MkEff`） |
 
@@ -120,14 +120,15 @@ binder 的**身份**在 Lowering 分配，前缀与编号渲染属后端：
 
 `irBinderErased = True` 只占 de Bruijn 槽位、不进 pattern / 参数表。`irBinderTy` 是可选的
 运行时类型（`IrTy`）：Lowering 只在外层 binder 与类型实参都能落到可命名的运行时类型时
-填入，擦除占位与类型参数保持 `Nothing`；后端渲染成 `fun (x : ty)` 的参数注解。`IrLam`
+填入，擦除占位与类型参数保持 `Nothing`；后端的 kind 分析与槽分类消费它
+（`Target.Native.Repr`）。`IrLam`
 另带体的结果类型，由 Core 的 λ 类型槽下传；`Ir.Validate` 校验「擦除 binder 不带注解」、
 `IrTyData` 的实参个数、以及 `IrLam` 结果类型与 `IrDef` 签名。
 
 ### 类型表面 `IrTy`
 
 `IrTyVar i`（族参数槽）、`IrTyInt` / `IrTyStr` / `IrTyBool` / `IrTyFloat`、`IrTyOpaque`
-（运行时类型不可命名、表示也未定，`Obj.t`）、`IrTyBoxed`（**表示确定为堆引用**、类型不可
+（运行时类型不可命名、表示也未定）、`IrTyBoxed`（**表示确定为堆引用**、类型不可
 命名：机器对象 / 宿主句柄 / 擦除包装后的闭包）、`IrTyArray` / `IrTyRef`（内建类型构造子）、
 `IrTyData name args`（程序数据族）、`IrTyFun dom cod`（显式函数；隐式 Pi 已剥掉）。隐式 Pi /
 索引 / telescope 在 Lowering 消解，不进 IR。
@@ -155,7 +156,7 @@ binder 的**身份**在 Lowering 分配，前缀与编号渲染属后端：
 **IR 里没有目标文本**：`IrRt sym` / `IrRtApp sym args` 只引用符号；契约符号集由
 `Vunac.Base.RuntimeSym` 闭合声明（与 `Intrinsics` 同层，供两侧引用），`Vuna.Ir.Sym` 加上
 机器符号组成 `IrRtSym = RtC 契约符号 | RtM 机器符号` 并重导出契约集；名字文本只出现一次；
-OCaml 表达式在 `Vuna.Target.Ocaml.RuntimeSym`（后端表）。
+符号到目标实现的映射属于后端表（`Wasm.Runtime` / `Native.Runtime`）。
 
 `irRtContract` 的组成（205 条，`Base.RuntimeSym` 的 `IrRtContractSym` 是唯一真源，
 声明顺序即契约顺序）：
@@ -164,7 +165,7 @@ OCaml 表达式在 `Vuna.Target.Ocaml.RuntimeSym`（后端表）。
 | --- | --- | --- |
 | 普通内建名 | 165 | `Intrinsics` 用 `intrinsicSym` 直接指向符号（名字 = `intrinsicName`） |
 | 线程 / 同步原语 | 20 | `@vuna@prim_eff_{thread,mutex,condvar,atomic}*`；wasm 只实现调度子集的顺序退化 |
-| 桥接内建名 | 14 | 运行时模板引用 canonical List 族的 `dtp_*` helper：缺 List 族报 `CG_ListBridgeRequired`，跨单元按 List 族单元限定；`irRtBridgesList = True` |
+| 桥接内建名 | 14 | 运行时实现构造 / 消费 canonical List 族的元素：缺 List 族报 `CG_ListBridgeRequired`，跨单元按 List 族单元限定；`irRtBridgesList = True` |
 | 合成符号 | 6 | `@ir@natSucc`、`@ir@show{Int,Nat,Str,Float,Bool}`（入口展示 / Nat 后继，不对应内建） |
 
 另有 14 条机器符号（`@ir@cps@*` / `@ir@m@*` / `@ir@d@*`，`IrRtMachineSym`）：只有 IR pass
@@ -175,19 +176,18 @@ OCaml 表达式在 `Vuna.Target.Ocaml.RuntimeSym`（后端表）。
 隐藏名（只对第一方包可引用；普通包写出的名字在解析期报 `RN_UnknownVariable`；
 `effTimeUs` 是唯一可见的效果内建）。
 
-后端义务（OCaml 是参考实现；wasm / native 按同一契约实现子集）：
+后端义务（契约只固定符号面，各后端按同一组语义实现自己的子集）：
 
-1. **全覆盖**：契约里每个符号都要有该目标的实现。OCaml 侧 `ocamlRtText` 按
-   `IrRtContractSym` 穷尽匹配（漏一条编译失败），wasm 的 `rtImplOf` / native 的
-   `nativeRtTarget` 同样按 `IrRtSym` 穷尽（不支持写显式 `RtUnsupported` / `Nothing`）。
+1. **全覆盖**：契约里每个符号都要有该目标的实现。wasm 的 `rtImplOf` / native 的
+   `nativeRtTarget` 按 `IrRtSym` 穷尽匹配（不支持写显式 `RtUnsupported` / `Nothing`），
+   漏一条编译失败。
    目标是否接受某符号由 `Ir.RuntimeContract.irRtSupports` 查询（闭合支持类，见
    `RuntimeSym.rtTargetSupportOf`）。
-2. **桥接**：`irRtBridgesList` 为真的符号，其模板里的 `dtp_*` helper 要按 List 族归属单元
-   限定并把该单元记成直接依赖（机制在 `Vuna.Target.Ocaml.Term.genBridgeRef`）。非 OCaml
-   后端要在自己的对象表示上重建这套 helper。
-3. **语义参考实现**：运行时库本身（`bi_*` / `dt_*` / `dtp_*` 的定义）仍是
-   `Vuna.Target.Ocaml.Term` 的 runtime 模板。契约只固定「符号面」（名字 + 桥接标记；
-   arity 由 `irInlineArity` 定），不固定实现；新后端要按同一组语义重实现这套符号。
+2. **桥接**：`irRtBridgesList` 为真的符号，其实现里的 List 元素构造 / 消费要按 List 族归属
+   单元限定并把该单元记成直接依赖；各后端在自己的对象表示上实现这套桥接。
+3. **语义**：契约不固定实现，只固定「符号面」（名字 + 桥接标记；arity 由 `irInlineArity`
+   定）。符号名（`bi_*` 系列与 `strUnpack` / `strPack` 这类名字）是跨后端共享的 ABI 名，
+   各后端在自己的运行时里按同一组语义实现它。
 
 校验（`Ir.Validate` 只在 build 路径跑）：
 
@@ -223,7 +223,7 @@ OCaml 表达式在 `Vuna.Target.Ocaml.RuntimeSym`（后端表）。
 
 侧条件由 call-by-value 决定：丢弃分量必须 `isTotal`，非平凡实参不复制求值。β 搬动 lambda
 体时按新位置处理 `IrTail`：尾位置保留（去掉体顶部的重复层），非尾位置清掉。native 链在
-CPS 之后与 `native.simplify` 之后各跑一遍；OCaml 后端不跑（宿主编译器自己做同类化简）。
+CPS 之后与 `native.simplify` 之后各跑一遍。
 实现不 import 任何后端，也不做跨定义内联 / 严格性分析 / 表示决策。
 
 ## 运行时 kind（`Vuna.Ir.Kinds` + `Vuna.Ir.Repr`）
@@ -273,13 +273,13 @@ CPS 之后的共享 pass，输出仍是同一个 `Ir`，只多一层注解：
 
 ## 分析与分组（`Vuna.Ir.Analysis`）
 
-Kosaraju（完成序 → 反向图收集 → 依赖就绪排序），分组顺序决定 `let` / `let rec ... and ...`
-的落盘顺序：
+Kosaraju（完成序 → 反向图收集 → 依赖就绪排序），分组顺序决定定义在产物里的落盘顺序：
 
 - `groupNames`：纯名字级分组；依赖里不属于本单元的名字被忽略。
 - `assembleGroupNames`：同一个分组算法但在**生成体之前**跑（名字 + 「右值形状合法」回调），
   因为 fresh binder 编号是单元内全局递增的，生成顺序必须等于分组顺序。
-- `groupNeedsRec`：单函数 SCC 且不引用自身 → `let`；自递归 / 互递归 → `let rec`。
+- `groupNeedsRec`：单函数 SCC 且不引用自身 → 非递归组；自递归 / 互递归 → 递归组
+  （`irGroupIsRec = True`，后端按自己的形态发递归定义）。
 - `assembleGroups`：按分组序列落成 `IrGroup`，并对递归组里零参定义的右值形状做护栏
   （`CG_RecursiveValueDefinition`；判据由 Lowering 放进 `irDefRecValueOk`）。
 - `checkUniqueDefNames`：单元内定义名去重（IR 层按源码名，后端再按渲染名）。
@@ -290,7 +290,7 @@ Kosaraju（完成序 → 反向图收集 → 依赖就绪排序），分组顺�
 ## 效应机器：已落地的 IR 与运行时契约
 
 wasm 与 native 都跑 base 的显式效应机器（`Base.Effect.Core.Control` + `machineRun`），
-OCaml 仍用 `Effect.Deep` 作为差分 oracle。IR 侧只有一处 CPS，机器步骤由 `@ir@m@*` 符号
+native 另有一条 direct 路径（见本节末）。IR 侧只有一处 CPS，机器步骤由 `@ir@m@*` 符号
 承载：
 
 - 协议原语：`@ir@m@perform` / `@ir@m@handle` / `@ir@m@resume` / `@ir@m@done` / `@ir@m@run`
@@ -323,16 +323,16 @@ OCaml 仍用 `Effect.Deep` 作为差分 oracle。IR 侧只有一处 CPS，机器
 | 只有运行时定义进 IR；类型级定义 / axiom 分区 | Lowering（复用 Core 侧分区与擦除检查） |
 | 擦除（binder / 实参 / 分支 binder）、de Bruijn 槽位占位 | Lowering |
 | Nat 字面量 / 开放链折叠、Nat case 降级 | Lowering（`IrInt` / `IrNatCase`） |
-| record 表示 / 构造 / 投影 / 更新 / pattern | Lowering（决策）+ 后端（record 语法文本） |
+| record 表示 / 构造 / 投影 / 更新 / pattern | Lowering（决策）+ 后端（字段槽位与布局） |
 | 构造子实参对齐、不透明 cast | Lowering |
-| 内建饱和内联、`++` 链展平 | Lowering 判定（`IrRtApp` / `IrConcatMany`），模板文本在后端 |
+| 内建饱和内联、`++` 链展平 | Lowering 判定（`IrRtApp` / `IrConcatMany`），实现文本在后端 |
 | 入口分类（动作 vs 值）、展示函数、handler 列表 | Lowering（`IrEntry`） |
 | SCC 分组 | `Ir.Analysis`（Lowering 调用） |
 | 尾位置判定（CPS 之后） | `Ir.TailMark`（native / wasm 共享） |
 | 局部项重写（known-ctor / β / 平凡 let） | `Ir.Simplify`（共享；native 链调用） |
 | 尾调用发射 / 回退 | 后端（native `jmp`，wasm `return_call`） |
 | 名字编码 / 保留字 / 跨单元限定 / fresh 编号前缀 | 后端 |
-| 布局 / 括号 / `let rec` 文本 / 运行时模板 | 后端 |
+| 布局 / 对象与栈帧 / 运行时实现 | 后端 |
 
 ## 校验入口
 
@@ -429,21 +429,21 @@ wasm 后端插件是独立进程，IR 必须能落成字节再读回（协议见
   机器级对象（`Control` / 步进 / 续延恢复产物）无法命名但表示确定，落 `IrTyBoxed`；
   只有擦除多态与依赖符号仍落 `IrTyOpaque`。`Ir.Validate` 拒绝空的节点类型槽。
 - binder 类型走**两种口径**：`annotTyOfTotal` 保留结构（`a -> b` 是 `Opaque -> Opaque`，
-  不是整体未知），写入 `IrBinder`；OCaml 的 lambda 注解另由 `irTyAnnotatable` 过滤，
-  **含 `IrTyOpaque` / 类型变量槽的类型不写进 OCaml**（那会固定多态性）。顶层 λ 链优先用
-  定义签名的域回填，再按 Core 的类型槽。
+  不是整体未知），写入 `IrBinder`；是否可作为显式注解由 `irTyAnnotatable` 判定，含
+  `IrTyOpaque` / 类型变量 / `IrTyBoxed` 的类型不带注解（那会固定多态性或表示）。顶层 λ 链
+  优先用定义签名的域回填，再按 Core 的类型槽。
 - IR 没有 fuel：需要「结构上限」的地方改成按项规模派生（与 `Core.termSize` 同思路）。
 - IR 不做内容寻址：`Canonical.Ir` 不存在，节点集变化不需要迁移哈希。
-- 三个消费者：OCaml（全量参考实现）、wasm、native。两个产品后端覆盖白名单子集
+- 两个消费者：wasm、native。各自覆盖白名单子集
   （Int / Nat / Bool + String + 用户 data / record / 通用 case；见
   [../backends/wasm.md](../backends/wasm.md)、[../backends/native.md](../backends/native.md)），
   对未实现的符号在编译期报 `WasmUnsupported` / `NativeUnsupported`，不做 trap 兜底。
-- 运行时实现（GC / 字符串 / I/O / 一次性续延）只有 OCaml 参考实现是完整的；wasm 与 native
-  各自重实现了自己的子集。
+- 运行时实现（GC / 字符串 / I/O / 一次性续延）各后端自带：native 是自带的两代标记-清扫 GC
+  与 syscall 垫片，wasm 按 WASI 实现自己的子集。
 
 ## 相关阅读
 
 - 编译链与 Core→IR 决策：[pipeline.md](pipeline.md)、[elaboration.md](elaboration.md)
-- 三个后端：[../backends/index.md](../backends/index.md)
+- 两个后端：[../backends/index.md](../backends/index.md)
 - 槽 kind 与性能观测：[../tooling/performance.md](../tooling/performance.md)
 - 包依赖与层约束：[../tooling/packages.md](../tooling/packages.md)

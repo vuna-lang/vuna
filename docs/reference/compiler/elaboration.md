@@ -137,9 +137,8 @@ data Term where
   binder 不改变已有 level）。唯一入口是 `ctxEnv : CtxEnvView -> Ctx -> List Value`：
   `CtxEnvDeclared` 是**未代入**索引精化的声明侧环境，`CtxEnvRefined` 是取用侧（类型求值
   享受分支等式）。不透明判定（`isOpaqueRuntimeTyIn` / 分支 binder / 字段）必须用前者：
-  把精化塞进声明侧会让 `res x` 在具体索引下归约成 `Int`，擦除决定与生成的 `Obj.t` 表示
-  错配（回归夹具 `packages/compiler/vunac/tests/cases/dt/family/74_ctor_check_index/74_ctor_check_index.vuna`，cc
-  报类型错）。
+  把精化塞进声明侧会让 `res x` 在具体索引下归约成 `Int`，擦除决定与生成的表示错配
+  （回归夹具 `packages/compiler/vunac/tests/cases/dt/family/74_ctor_check_index/74_ctor_check_index.vuna`）。
 - **表现层 cast**：`prim_erase` 是隐藏 intrinsic，`IntrinsicOp.OpIdentity`
   让求值期把它归约为唯一实参；`Core.Eval.applyValueFuel` 另外在**函数位置**直接消去，
   避免 `(prim_erase h) k` 累积成多实参中性项。因此 cast 对定义性相等 / 正规化 / 核心求值
@@ -167,27 +166,29 @@ data Term where
 
 ## 7. codegen 侧决策护栏
 
-决策在 `Lowering`（产出 `Ir`），渲染在 `Target.Ocaml.*`（只消费 `Ir`）：
+决策在 `Lowering`（产出 `Ir`），渲染在 `Vuna.Target.Native.*` / `Vuna.Target.Wasm.*`（只消费 `Ir`）：
 
 - **构造子字段形状单一真源**：`Elab.Representation.ctorKeepFlags` 从构造子 telescope 的 rig
   算出 keep flags；Lowering 用它把实参归一成运行时实参表、决定 case binder 形状，后端只
   渲染。
 - **不透明字段单一真源**：`ctorOpaqueFlagsOf` 与 keep flags 逐位对齐，由「运行时类型是否
-  不可命名」判据算出；Lowering 据此产出 `IrTyOpaque`（类型声明里的 `Obj.t`）与 `IrCast`
-  （构造子实参的 `Obj.magic`）、以及 arity / used-levels 的跳过规则。精化器侧的 binder
-  cast 必须用同一判据（`Elab.Meta.valueOpaqueScoped`），两侧不一致就会在 `cc` 处报
-  字段类型错配。
+  不可命名」判据算出；Lowering 据此产出 `IrTyOpaque`（表示未定的值）与 `IrCast`
+  （构造子实参的表现层转换）、以及 arity / used-levels 的跳过规则。精化器侧的 binder
+  cast 必须用同一判据（`Elab.Meta.valueOpaqueScoped`），两侧不一致会让后端拿到错配的
+  字段表示。
 - **de Bruijn 作用域护栏**：`Core.varIndexM` 对越界 level 返回 `Nothing`，`quote` 落成
   `-1` 哨兵（不静默指向 0），`Core.Conv.termScopedTo` 拒绝负索引；
   `Lowering.Program.checkProgramOf` → `Erase.checkAllDefScopes` 对运行时会生成的定义体做作用域
   校验，越界报内部错误。`IrVar` 携带 binder 身份（不是裸下标），所以「渲染出未绑定名字」
   在 IR 层不可表达。
-- **名字护栏**：`Lowering.Program.ensureUniqueOcamlNamesIn` 对实际生成的 `v_*` / `t_*` / `C_*`
-  按「模块前缀 + 编码名」做族内去重——名字只编码本地段，所以唯一性只需保证在同一单元内。
+- **名字护栏**：`Ir.Analysis.checkUniqueDefNames` 在装配单元时按源码名去重；`v_*` / `t_*` /
+  `C_*` 这类渲染名由后端按「模块前缀 + 编码名」生成——名字只编码本地段，所以唯一性只需
+  保证在同一单元内。
 - **入口护栏**：`checkResolvedModules` 要求模块声明带模块前缀（入口单元只允许裸 `main`）；
   匿名入口声明必须不带点、非空、不重复；每个运行时 `DtDef` / `DtData` 必须有归属。
 - **依赖分组**：Kosaraju SCC（`Ir.Analysis.assembleGroupNames`）在 Lowering 期算出，结果带
-  `irGroupIsRec`；自 / 互递归才用 `let rec ... and ...`；零参顶层定义生成 `let v_x = body`。
+  `irGroupIsRec`；自 / 互递归的分组由后端按自己的形态发递归定义；零参顶层定义是 CAF
+  （`_start` 求值一次写进缓存槽）。
 - **边界护栏**：包间依赖方向由各包 `vuna.toml` 的 `[dependencies]` 声明、loader 强制；`Ir`
   只依赖 `Base`，见 [../tooling/packages.md](../tooling/packages.md)「层约束」。`checks.ir-boundary`
   只留正向断言（必须 import 某模块）与 IR 形状断言。
