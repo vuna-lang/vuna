@@ -266,7 +266,8 @@ vuna.toml → Frontend.{Toml.parseToml, Manifest.parseManifest/validateManifest}
   [doc.md](reference/tooling/doc.md)，调试工作流见 [debugging.md](reference/tooling/debugging.md)。
 - **代价分析（`vuna-cost`，工具链侧，不进编译器闭包）**：`Vuna.Cost.Spec` 注册
   `vuna cost report|analyze|frontier|check|recompute`；`Vuna.Cost.Report.analyzeRoots` 逐定义分析源码、
-  `deltaOf` 做基线差分，`Vuna.Cost.Frontier.frontierOfTexts` 从入口展开调用图并分类断点，
+  `deltaOf` 做基线差分，`Vuna.Cost.Project.analyzeProject` 按 import 拓扑序算跨模块摘要，
+  `Vuna.Cost.Frontier.frontierOfTexts` 从入口展开调用图并分类断点，
   `Vuna.Cost.Recompute.recomputeAll` 做表条目重算，表与偏序在
   `Vuna.Cost.Table` / `Vuna.Cost.Bound`。两道基线分别由 `checks.vuna-cost-recompute`（表侧）与
   `checks.vuna-cost-regression`（差分，nightly）守；覆盖与探针见 `checks.vuna-cost-entries` /
