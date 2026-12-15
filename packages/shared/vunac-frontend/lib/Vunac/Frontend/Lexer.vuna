@@ -238,6 +238,8 @@ isKeyword s =
     || s
     == "macro"
     || s
+    == "effect"
+    || s
     == "do" || s == "perform" || s == "handle" || s == "infixl" || s == "infixr" || s == "infix"
 
 export classifyIdent : String -> Tok

@@ -265,6 +265,8 @@ declKindOfName name (DSig n ctx ty sp) = if n == name then Just "fun" else Nothi
 declKindOfName name (DFun n pats body sp) = if n == name then Just "fun" else Nothing
 declKindOfName name (DAxiom n ty _ sp) = if n == name then Just "axiom" else Nothing
 declKindOfName name (DInstance ctxE head methods sp) = Nothing
+declKindOfName name (DEffect ename _params _ops _sp) =
+  if ename == name then Just "effect" else Nothing
 
 -- | 内部：构造子列表里是否有该名字。
 anyCtorNamed : String -> List Ctor -> Bool
@@ -390,6 +392,11 @@ declPositions lines kind name (DFun n pats body sp) =
 declPositions lines kind name (DAxiom n ty _ sp) =
   if kindMatches kind "axiom" && n == name then firstInSpanOf lines (nodeRefSpan sp) name else []
 declPositions lines kind name (DInstance ctxE head methods sp) = []
+declPositions lines kind name (DEffect ename _params ops sp) =
+  if kindMatches kind "effect" && ename == name then
+    firstInSpanOf lines (nodeRefSpan sp) name
+  else
+    []
 
 -- | 内部：该种类能否出现在导出列表里（构造子 / 字段 / 方法不单独导出）。
 exportableKind : String -> Bool
@@ -465,6 +472,7 @@ usesInDecl fuel ctx d =
       DRecord _n _params fields _derivings _viaField _lin _ _sp => concatMap (fieldUses (fuel - 1) ctx) fields
       DClass _n _params supers methods _sp => append (concatMap (\e => usesInExpr (fuel - 1) ctx e) supers) (concatMap (methodUses (fuel - 1) ctx) methods)
       DInstance _ctxE head methods _sp => append (usesInExpr (fuel - 1) ctx head) (usesInDecls (fuel - 1) ctx methods)
+      DEffect _ename _params ops _sp => concatMap (\op => usesInExpr (fuel - 1) ctx (effOpType op)) ops
       DAxiom _n ty _ _sp => usesInExpr (fuel - 1) ctx ty
 
 -- | 内部：构造子类型里的使用位置。

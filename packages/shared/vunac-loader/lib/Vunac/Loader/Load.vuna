@@ -14,6 +14,7 @@ import Base.Data.Nat as Nat
 import Vunac.Loader.Layers
 import Vunac.Base.ErrorCatalog.Load
 import Vunac.Loader.Expand
+import Vunac.Loader.Effects
 import Vunac.Base.Check
 import Vunac.Base.Walk
 import Vunac.Base.Loc
@@ -182,6 +183,11 @@ findOwnData name (d :: rest) =
       if dname == name then Just (dname, [dname]) else findOwnData name rest
     DClass tname _params _supers methods _sp =>
       if tname == name then Just (tname, map classMethodName methods) else findOwnData name rest
+    DEffect ename _params ops _sp =>
+      if effectFamilyName ename == name then
+        Just (effectFamilyName ename, map (\op => effectCtorName (effOpName op)) ops)
+      else
+        findOwnData name rest
     DAxiom _ _ _ _ => findOwnData name rest
     DSig _ _ _ _ => findOwnData name rest
     DFun _ _ _ _ => findOwnData name rest
@@ -194,6 +200,8 @@ findOwnFn name (d :: rest) =
     DFun n _pats _body _sp => if n == name then Just name else findOwnFn name rest
     DSig n _ctx _ty _sp => if n == name then Just name else findOwnFn name rest
     DAxiom n _ty _ _sp => if n == name then Just name else findOwnFn name rest
+    DEffect _ename _params ops _sp =>
+      if memName name (map effOpName ops) then Just name else findOwnFn name rest
     -- 其余声明不是可调用的函数条目。
     DData _ _ _ _ _ _ _ _ _ _ _ => findOwnFn name rest
     DRecord _ _ _ _ _ _ _ _ => findOwnFn name rest
@@ -246,6 +254,10 @@ findOwnCtorNames name (d :: rest) =
       append
         (map (\m => (tname, classMethodName m)) (filter (\m => classMethodName m == name) methods))
         (findOwnCtorNames name rest)
+    DEffect ename _params ops _sp =>
+      append
+        (map (\op => (effectFamilyName ename, effectCtorName (effOpName op))) (filter (\op => effectCtorName (effOpName op) == name) ops))
+        (findOwnCtorNames name rest)
     DAxiom _ _ _ _ => findOwnCtorNames name rest
     DSig _ _ _ _ => findOwnCtorNames name rest
     DFun _ _ _ _ => findOwnCtorNames name rest
@@ -292,6 +304,13 @@ ownTypeEntries all prefix (d :: rest) name =
           ((::) ExportEntry { kind = "type", public = tname, target = mangle prefix tname, parent = "" } (ownCtorEntries prefix tname (map classMethodName methods)))
       else
         ownTypeEntries all prefix rest name
+    DEffect ename _params ops _sp =>
+      if effectFamilyName ename == name then
+        let
+          family = effectFamilyName ename
+        in Just ((::) ExportEntry { kind = "type", public = family, target = mangle prefix family, parent = "" } (append (ownDataCtorEntries prefix family (map (\op => effectCtorName (effOpName op)) ops)) (ownEffectSenderEntries prefix family ops)))
+      else
+        ownTypeEntries all prefix rest name
     DAxiom _ _ _ _ => ownTypeEntries all prefix rest name
     DSig _ _ _ _ => ownTypeEntries all prefix rest name
     DFun _ _ _ _ => ownTypeEntries all prefix rest name
@@ -303,6 +322,13 @@ ownSelectorEntries prefix all dname =
   map
     (\f => ExportEntry { kind = "val", public = f, target = mangle prefix f, parent = mangle prefix dname })
     (selectedFieldNames all dname)
+
+-- | `effect` 生成的 sender 作为 op 族接口的一部分导出（与 record 选择器同形：`kind = "val"`）。
+ownEffectSenderEntries : String -> String -> List EffOp -> List ExportEntry
+ownEffectSenderEntries prefix family ops =
+  map
+    (\op => ExportEntry { kind = "val", public = effOpName op, target = mangle prefix (effOpName op), parent = mangle prefix family })
+    ops
 
 -- 从某模块的导出表里取某数据类型的构造器条目：重导出 `T(..)` 时只重新公开
 -- 源模块本来就公开的构造器，从而保持源模块的抽象性。
@@ -408,10 +434,21 @@ ownCtorEntriesNamed prefix name (d :: rest) =
       append
         (ownCtorEntries prefix tname $ map classMethodName $ filter (\m => classMethodName m == name) methods)
         (ownCtorEntriesNamed prefix name rest)
+    DEffect ename _params ops _sp =>
+      append
+        (ownEffectCtorEntriesNamed prefix (effectFamilyName ename) name ops)
+        (ownCtorEntriesNamed prefix name rest)
     DAxiom _ _ _ _ => ownCtorEntriesNamed prefix name rest
     DSig _ _ _ _ => ownCtorEntriesNamed prefix name rest
     DFun _ _ _ _ => ownCtorEntriesNamed prefix name rest
     DInstance _ _ _ _ => ownCtorEntriesNamed prefix name rest
+
+-- | `effect` 生成构造子的导出条目：target 与 data 构造子同规则（`Module.Family.Ctor`）。
+ownEffectCtorEntriesNamed : String -> String -> String -> List EffOp -> List ExportEntry
+ownEffectCtorEntriesNamed prefix family name ops =
+  map
+    (\op => ExportEntry { kind = "ctor", public = effectCtorName (effOpName op), target = ctorCanonical prefix family (effectCtorName (effOpName op)), parent = mangle prefix family })
+    (filter (\op => effectCtorName (effOpName op) == name) ops)
 
 -- 裸类型导出（`export R`）也要带上 R 生成的选择器：record 类型导出即导出它的字段接口。
 -- 非 record / 非本模块类型时 `ownSelectorEntries` 为空。
@@ -628,8 +665,13 @@ export isAbstractOpaqueName : String -> Bool
 isAbstractOpaqueName name = startsWith abstractOpaquePrefix name
 
 -- 解析后的声明 + 自动生成的字段选择器（`Loader.Selectors` 的规则）：冲突直接让加载失败。
-withSelectors : List Decl -> Check (List Decl)
-withSelectors decls = Vunac.Base.Check.bind (selectorDecls decls) (\gen => OkC (append decls gen))
+-- `effect` 在这里先展开成普通声明，后面的选择器、导出表与精化都只看展开后的形态。
+-- `prefix` 是模块前缀（`effect` 的 sender key 用它拼规范名，与 `handle` 配对）。
+withSelectors : String -> List Decl -> Check (List Decl)
+withSelectors prefix decls =
+  Vunac.Base.Check.bind
+    (expandEffects prefix decls)
+    (\expanded => Vunac.Base.Check.bind (selectorDecls expanded) (\gen => OkC (append expanded gen)))
 
 -- | 包入口是一个普通模块（`Main`）：声明、导出表、fixity、宏都按模块处理。
 -- `main` 是程序入口绑定，永远不出现在导出面。
@@ -638,7 +680,7 @@ isEntryMainExport e = e.public /= entryMainName
 
 entryModuleOfSource : String -> String -> List Module -> List Import -> List Import -> SourceFile -> FixityFacts -> Check Module
 entryModuleOfSource pkg name modules imports implicit sf surface =
-  case withSelectors sf.sourceFileDecls of
+  case withSelectors name sf.sourceFileDecls of
     ErrC e => ErrC e
     OkC declsSel =>
       case computeExports modules name sf.sourceFileModDecl imports declsSel sf.sourceFileExports sf.sourceFileReexports of
@@ -943,7 +985,7 @@ loadModuleFrom fuel rset fromApp modules cache stack name path root isEntry pars
                     OkC (modules2, cache2) =>
                       let
                         imports2 = normalizeImports modules2 imports
-                      in case withSelectors decls of
+                      in case withSelectors name decls of
                         ErrC e => pure (ErrC e)
                         OkC declsSel =>
                           case computeExports modules2 name hdr imports2 decls exports reexports of
@@ -1164,7 +1206,7 @@ loadProjectFromEntrySource includeExports ctx entry preloaded =
                                     OkC modules =>
                                       let
                                         imports2 = normalizeImports modules imports
-                                      in case withSelectors decls of
+                                      in case withSelectors "" decls of
                                         ErrC e => ErrC e
                                         OkC declsSel => withLayerCheck (contextAllRoots ctx) (Project declsSel imports2 implicit modules (contextPackageName ctx) fixities macros (entryScopeOf (contextPackageName ctx) entry) entryModule surface)
                                 )
@@ -1266,7 +1308,7 @@ loadProjectSourceWithPreloadedGo ctx label source preloaded =
                                 OkC modules =>
                                   let
                                     imports2 = normalizeImports modules imports
-                                  in case withSelectors decls of
+                                  in case withSelectors "" decls of
                                     ErrC e => ErrC e
                                     OkC declsSel => withLayerCheck (contextAllRoots ctx) (Project declsSel imports2 implicit modules (contextPackageName ctx) fixities macros (entryScopeOf (contextPackageName ctx) label) entryModule surface)
                             )
@@ -1346,7 +1388,7 @@ loadModuleSourceWithPreloadedRaw ctx label source preloaded =
                             OkC modules =>
                               let
                                 imports2 = normalizeImports modules imports
-                              in case withSelectors decls of
+                              in case withSelectors name decls of
                                 ErrC e => pure (ErrC e)
                                 OkC declsSel =>
                                   case computeExports modules name hdr imports2 decls exports reexports of
@@ -1750,6 +1792,10 @@ definedNamesOfDecl (DInstance ctxE head methods sp) = []
 definedNamesOfDecl (DSig name ctx ty sp) = [name]
 definedNamesOfDecl (DAxiom name ty _ sp) = [name]
 definedNamesOfDecl (DFun name pats body sp) = [name]
+definedNamesOfDecl (DEffect ename _params ops _sp) =
+  append
+    (effectFamilyName ename :: map effOpName ops)
+    (map (\op => effectCtorName (effOpName op)) ops)
 
 classMethodNames : List ClassMethod -> List String
 classMethodNames [] = []

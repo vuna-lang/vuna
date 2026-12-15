@@ -13,6 +13,7 @@ modules = [
   "Vunac.Loader.ClosureGraph",
   "Vunac.Loader.CompilerId",
   "Vunac.Loader.ContentAddress",
+  "Vunac.Loader.Effects",
   "Vunac.Loader.Expand",
   "Vunac.Loader.Layers",
   "Vunac.Loader.Load",

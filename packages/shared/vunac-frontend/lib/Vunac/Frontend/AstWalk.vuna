@@ -199,6 +199,7 @@ declExprs (DClass _ params supers methods _) =
   append (append (paramKindExprs params) supers) (classMethodTypes methods)
 declExprs (DInstance ctxE head methods _) =
   append (append ctxE [head]) (concatMap declExprs methods)
+declExprs (DEffect _ _ ops _) = map effOpType ops
 
 export declPats : Decl -> List Pat
 declPats (DFun _ pats _ _) = pats
@@ -208,6 +209,7 @@ declPats (DAxiom _ _ _ _) = []
 declPats (DSig _ _ _ _) = []
 declPats (DRecord _ _ _ _ _ _ _ _) = []
 declPats (DClass _ _ _ _ _) = []
+declPats (DEffect _ _ _ _) = []
 
 -- ---------------------------------------------------------------
 -- 只读折叠（工作队列，不做非结构递归）
@@ -521,6 +523,16 @@ mapDeclWith ef pf df tf (DInstance ctxE head methods sp) =
   Vunac.Base.Check.bind
     (mapExprList ef ctxE)
     (\ctx2 => Vunac.Base.Check.bind (ef head) (\head2 => Vunac.Base.Check.bind (mapDeclsWith df methods) (\methods2 => OkC (DInstance ctx2 head2 methods2 sp))))
+mapDeclWith ef pf df tf (DEffect ename params ops sp) =
+  Vunac.Base.Check.bind (mapEffOps ef ops) (\ops2 => OkC (DEffect ename params ops2 sp))
+
+-- | 逐条映射 operation 的类型表达式。
+mapEffOps : (Expr -> Check Expr) -> List EffOp -> Check (List EffOp)
+mapEffOps _ [] = OkC []
+mapEffOps f (op :: rest) =
+  Vunac.Base.Check.bind
+    (f op.effOpType)
+    (\ty2 => Vunac.Base.Check.bind (mapEffOps f rest) (\rest2 => OkC (EffOp op.effOpKind op.effOpName ty2 op.effOpRef :: rest2)))
 
 mapCtors : (Expr -> Check Expr) -> List Ctor -> Check (List Ctor)
 mapCtors _ [] = OkC []

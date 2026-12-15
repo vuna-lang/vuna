@@ -602,6 +602,10 @@
           "name": "keyword.declaration.macro.vuna"
         },
         {
+          "match": "\\beffect\\b",
+          "name": "keyword.declaration.effect.vuna"
+        },
+        {
           "match": "\\blinear\\b",
           "name": "keyword.declaration.linear.vuna"
         },

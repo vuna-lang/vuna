@@ -154,6 +154,8 @@ export data PsError(..) : Nat -> Type where
   UnexpectedIndentInInstance : PsError 0
   UnexpectedIndentInRecord : PsError 0
   UnexpectedIndentInClass : PsError 0
+  -- `effect` 的操作块：行首列必须与首条操作对齐。
+  UnexpectedIndentInEffect : PsError 0
   -- `let` / `where` 共用绑定块，缩进越界用统一诊断。
   UnexpectedIndentInBinding : PsError 0
   -- `infix*` 声明的优先级必须是 0–9 的十进制字面量。
@@ -220,6 +222,7 @@ data PsCode : Type where
   PS_UnexpectedIndentInInstance : PsCode
   PS_UnexpectedIndentInRecord : PsCode
   PS_UnexpectedIndentInClass : PsCode
+  PS_UnexpectedIndentInEffect : PsCode
   PS_UnexpectedIndentInBinding : PsCode
   PS_ExpectedFixityLevel : PsCode
   PS_FixityLevelRange : PsCode
@@ -278,6 +281,7 @@ psCodeOf UnexpectedIndentInDo = PS_UnexpectedIndentInDo
 psCodeOf UnexpectedIndentInInstance = PS_UnexpectedIndentInInstance
 psCodeOf UnexpectedIndentInRecord = PS_UnexpectedIndentInRecord
 psCodeOf UnexpectedIndentInClass = PS_UnexpectedIndentInClass
+psCodeOf UnexpectedIndentInEffect = PS_UnexpectedIndentInEffect
 psCodeOf UnexpectedIndentInBinding = PS_UnexpectedIndentInBinding
 psCodeOf ExpectedFixityLevel = PS_ExpectedFixityLevel
 psCodeOf FixityLevelRange = PS_FixityLevelRange
@@ -336,6 +340,7 @@ psTemplate PS_UnexpectedIndentInDo = "unexpected indentation in do block"
 psTemplate PS_UnexpectedIndentInInstance = "unexpected indentation in instance block"
 psTemplate PS_UnexpectedIndentInRecord = "unexpected indentation in record block"
 psTemplate PS_UnexpectedIndentInClass = "unexpected indentation in class block"
+psTemplate PS_UnexpectedIndentInEffect = "unexpected indentation in effect block"
 psTemplate PS_UnexpectedIndentInBinding = "unexpected indentation in a let/where binding block"
 psTemplate PS_ExpectedFixityLevel = "expected a fixity level (0-9)"
 psTemplate PS_FixityLevelRange = "fixity level must be between 0 and 9"
@@ -393,6 +398,7 @@ psDesc PS_UnexpectedIndentInDo = "do 块内出现意外缩进"
 psDesc PS_UnexpectedIndentInInstance = "instance 块内出现意外缩进"
 psDesc PS_UnexpectedIndentInRecord = "record 块内出现意外缩进"
 psDesc PS_UnexpectedIndentInClass = "class 块内出现意外缩进"
+psDesc PS_UnexpectedIndentInEffect = "effect 操作块内出现意外缩进"
 psDesc PS_UnexpectedIndentInBinding = "let/where 绑定块内出现意外缩进"
 psDesc PS_ExpectedFixityLevel = "fixity 声明缺少优先级"
 psDesc PS_FixityLevelRange = "fixity 优先级必须在 0 到 9 之间"
