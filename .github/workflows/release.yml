@@ -182,6 +182,7 @@ jobs:
           VERSION: ${{ steps.v.outputs.version }}
         run: |
           test -n "$PUSH_TOKEN" || { echo "缺少 AUTOMERGE_TOKEN secret" >&2; exit 1; }
+          echo "push token identity: $(GH_TOKEN="$PUSH_TOKEN" gh api user --jq .login 2>/dev/null || echo '<not a user token>')"
           git fetch -q origin main
           git checkout -q -B main origin/main
           if grep -qx "version = \"$VERSION\"" bootstrap.lock; then
