@@ -1,15 +1,16 @@
 #!/bin/sh
-# 版本发布 PR 生成器。
+# 版本发布的第一步：生成 **bump PR**（只改 `vuna.toml` 的 workspace 版本）。
 #
 # 用法（在副 worktree 内、工作树干净）:
-#   scripts/release/please.sh <version> [--wait]
+#   scripts/release/please.sh <version> [--arm]
 #
-# 做的事：切 `release/<version>` 分支 → 放一个空提交占位 → 推分支 → 用 `pr.sh open` 开 PR
-# （默认不守候）。**版本号、锚点与产物由 PR 的 CI 负责**（`.github/workflows/release-prep.yml`）：
-# 它在分支上把这一版的 bundle / 自举产物全部构建出来、上传到自举产物库，然后把
-# `vuna.toml` 与 `bootstrap.lock` 写成同一个版本提交回 PR 分支。
+# 做的事：切 `release/<version>` → 改 workspace 版本 → 跑发布门禁（序列 / TODO / CHANGELOG /
+# BOOTSTRAP-TODO）→ 把这一版的发布说明写进 PR 正文（正式版取 `CHANGELOG.md` 段落，预览版取
+# `git log`）→ 提交 → 用 `pr.sh open` 开 PR。
 #
-# 合并之后 `.github/workflows/release.yml` 只打 tag 并把同一批字节转正，不再重建。
+# 合并之后 `.github/workflows/release.yml` 在**这个合并提交**上构建全部产物、打 tag、发布
+# Release，然后自动开一个只改 `bootstrap.lock` 的 PR 把锚点指到这一版。构建失败只浪费一个
+# 版本号：修好后重新 bump 即可。
 #
 # 正式版要求 `CHANGELOG.md` 已有 `## [<version>]` 段；预览版不需要（notes 由 git log 生成）。
 set -eu
@@ -18,7 +19,7 @@ root=$(git rev-parse --show-toplevel)
 cd "$root"
 
 usage() {
-  sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 case "${1:-}" in
@@ -35,8 +36,10 @@ version=$1
 shift
 
 wait_args="--no-wait"
+arm=0
 for arg in "$@"; do
   case "$arg" in
+    --arm) arm=1 ;;
     --wait) wait_args="" ;;
     -h | --help)
       usage
@@ -72,8 +75,12 @@ abort() {
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
-# 预检：版本必须在发布序列上（严格大于所有已发布版本），TODO / CHANGELOG / BOOTSTRAP-TODO
-# 也在这里先过一遍。真正的产物构建与门禁在 PR 的 CI 里再跑一次。
+say "把 vuna.toml 的 workspace 版本改为 $version"
+sed -i "s/^version = .*/version = \"$version\"/" vuna.toml
+if ! grep -qx "version = \"$version\"" vuna.toml; then
+  abort "vuna.toml 的版本行没改成功"
+fi
+
 say "发布门禁（序列 / TODO / CHANGELOG / BOOTSTRAP-TODO）"
 set --
 for tag in $(git tag -l 'v[0-9]*'); do set -- "$@" --tag "$tag"; done
@@ -91,22 +98,35 @@ case "$gate_status" in
     ;;
 esac
 
-say "推送占位提交（CI 会把版本与锚点 amend 进这个提交）"
-git commit -q --allow-empty -m "chore(release): $version"
+say "生成发布说明（正式版取 CHANGELOG 段落，预览版取 git log）"
+notes_status=0
+sh scripts/release/notes.sh "$version" "$tmp/notes" 2>"$tmp/notes.err" || notes_status=$?
+case "$notes_status" in
+  0) ;;
+  *)
+    cat "$tmp/notes.err" >&2
+    abort "发布说明生成失败（正式版需要 CHANGELOG.md 的 \`## [$version]\` 段落）"
+    ;;
+esac
+
+say "提交 bump"
+git add vuna.toml
+git commit -q -m "chore(release): $version"
 git push -q origin "$branch"
 
 {
   echo "## 发布 $version"
   echo
-  echo "由 \`scripts/release/please.sh\` 生成。**版本号与锚点由 CI 写**（\`release-prep\`）："
+  echo "由 \`scripts/release/please.sh\` 生成：只把 \`vuna.toml\` 的 workspace 版本 bump 到 \`$version\`。"
   echo
-  echo "1. 在本分支上跑发布门禁，构建 bundle、自举链与 \`vunac-$version\`，上传到\`bootstrap\` 产物库；"
-  echo "2. 把 \`vuna.toml\` 与 \`bootstrap.lock\` 都指向 \`$version\`，amend 进这个提交并推回分支；"
-  echo "3. 补跑一次全量 \`verify\`（新 head 的 required check）。"
+  echo "合并之后 \`release.yml\` 会在**这个合并提交**上构建全部产物、打 tag \`v$version\`、发布"
+  echo "Release，然后自动开一个只改 \`bootstrap.lock\` 的 PR 把锚点指到这一版。"
   echo
-  echo "合并后 \`release.yml\` 只打 tag \`v$version\` 并用同一批字节建 Release，不重建。"
+  echo "## 发布说明（审核重点）"
   echo
-  echo "预检输出："
+  cat "$tmp/notes"
+  echo
+  echo "## 发布门禁"
   echo
   echo '```text'
   cat "$tmp/gate"
@@ -114,4 +134,9 @@ git push -q origin "$branch"
 } >"$tmp/body"
 
 say "开 PR"
-scripts/github/pr.sh open --body-file "$tmp/body" --no-issue $wait_args
+if [ "$arm" = 1 ]; then
+  scripts/github/pr.sh open --body-file "$tmp/body" --no-issue $wait_args
+else
+  # bump PR 默认不 arm：发布说明与版本号需要人审后再合。
+  scripts/github/pr.sh open --body-file "$tmp/body" --no-issue --no-arm $wait_args
+fi

@@ -30,7 +30,7 @@ usage() {
 usage: pr.sh <command> [args]
 
   open [--title T] [--body-file F | --body TEXT]
-       [--issue N | --no-issue] [--draft]
+       [--issue N | --no-issue] [--draft] [--no-arm]
        [--no-wait] [--wait-timeout S] [--allow-main-red]
        [--dry-run] [--json] [--no-fetch]
                              校验 -> push -> 建 PR -> arm -> 守候（默认阻塞）
@@ -77,6 +77,7 @@ body=""
 issue=""
 no_issue=false
 draft=false
+arm=1
 wait_mode=true
 wait_timeout=1800
 allow_main_red=false
@@ -92,6 +93,7 @@ while [ $# -gt 0 ]; do
     --issue) issue="${2:?--issue 需要参数}"; shift 2 ;;
     --no-issue) no_issue=true; shift ;;
     --draft) draft=true; shift ;;
+    --no-arm) arm=0; shift ;;
     --no-wait) wait_mode=false; shift ;;
     --wait-timeout) wait_timeout="${2:?--wait-timeout 需要参数}"; shift 2 ;;
     --allow-main-red) allow_main_red=true; shift ;;
@@ -261,7 +263,7 @@ if [ "$no_issue" = true ]; then
 fi
 
 armed=false
-if [ "$draft" = false ]; then
+if [ "$draft" = false ] && [ "${arm:-1}" = 1 ]; then
   if "$merge_queue" arm "$pr"; then
     armed=true
   else

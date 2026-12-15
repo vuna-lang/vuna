@@ -49,21 +49,23 @@ scripts/release/pin-bootstrap.sh
 scripts/release/pin-bootstrap.sh 0.1.0-alpha.1
 ```
 
-- `bootstrap.lock` 与 `vuna.toml` **在同一个提交里前进**：发布 PR 的 CI
-  （`release-prep.yml`）构建出这一版的 `vunac-<version>`、上传到 `bootstrap` 产物库，然后把
-  两个文件都写成 `<version>` 并 amend 进同一个提交。因此不存在「代码说 N、锚点还是 N-1」的
-  窗口；合并后 `release.yml` 只打 tag 并转正同一批字节。
-- 锚点 = 当前版本 = 最近一次发布的编译器：硬要求仍然只有一条——**锚点能编译当前源码**。
-  新语法 / 新 API 只有在含它的版本发布之后才能用；在那之前用 `-- BOOTSTRAP-TODO(<version>): …`
-  或 `TODO.md` 条目排期（见 [release.md](../process/release.md) §5）。
+- 锚点随**发布**前进：`release.yml` 发完 Release 后自动开一个只改 `bootstrap.lock` 的 PR
+  （arm，合并后 main 上的锚点 = 当前版本）。它只影响开发环境的下一次构建——`bootstrap.lock`
+  不参与产物 `+h` 摘要，所以可以在发布之后单独前进。
+- tag 指向的提交里锚点还是上一版，因此「在 tag 上重建」用上一版编译器（代码与版本串相同、
+  字节不同）；需要逐字节复现时以 Release 里的 `vunac-<version>` 作 stage 0。见
+  [release.md](../process/release.md) §7.1。
+- 硬要求仍然只有一条——**锚点能编译当前源码**。新语法 / 新 API 只有在含它的版本发布之后才能
+  用；在那之前用 `-- BOOTSTRAP-TODO(<version>): …` 或 `TODO.md` 条目排期（见
+  [release.md](../process/release.md) §5）。
 - 开发 / CI 的构建都用同一个锚点（`bootstrap.lock`），保证「编译器 / 插件 / 库包 store」三处
-  的 `cache-tag`、`build-id` 同源。发布时 `release-prep` 先把这一版源码跑链、打包出
+  的 `cache-tag`、`build-id` 同源。发布时 `release.yml` 先在 bump 的合并提交上跑链、打包出
   `vunac-<version>-x86_64-linux.tar.zst`，再用它（`VUNA_BOOTSTRAP_LOCAL`）重建产品 bundle，
   所以 bundle 里的编译器就是这个 tag 的编译器。
 
 ## 发布自举链
 
-发布 PR 的 `release-prep.yml` 由 `scripts/release/bootstrap.sh` 从当前源码跑三跳；门禁
+`release.yml` 在 bump 的合并提交上由 `scripts/release/bootstrap.sh` 跑三跳；门禁
 `checks.bootstrap-selfhost` 复用同一份实现，所以两边不会漂移：
 
 ```text
@@ -75,10 +77,9 @@ bootstrap.lock ──▶ stage1 ──▶ stage2 ──▶ stage3
 - 每一跳都用全新的包状态目录；`--opt 3` 是 Vuna IR 的最高优化级别（`--opt` 只影响 IR 优化，
   native 的 `cc` 口径固定在 `build.sh` 里）。
 - 这一版的产物（`vunac-<version>-x86_64-linux.tar.zst`：stage3 的 `bin/vunac` + `build-id` +
-  `build-version` + `meta.json`，以及 `.s` 审计包与 bundle）在发布 PR 里构建并上传到
-  `bootstrap` 产物库；合并后 `release.yml` 只打 tag 并把同一批字节复制到 `v<version>` Release。
-- `meta.json` 记录 stage0 身份与各跳摘要；`release.yml` 用它的 `buildVersion` 与主分支的
-  `.#vuna-build-version` 比对，确保 tag 的树就是构建产物的树。
+  `build-version` + `meta.json`，以及 `.s` 审计包与 bundle）都由 `release.yml` 在 bump 的合并
+  提交上构建并直接上传到 `v<version>` Release。
+- `meta.json` 记录 stage0 身份与各跳摘要。
 
 ## 硬不变量
 
