@@ -7,7 +7,7 @@
 --   OUT/bin/vunac --after repr packages/compiler/vunac
 --
 -- 只读：检查 + lowering + 指定 pass 之后打印文本，不写产物。不在 `Main` 的 import
--- 闭包里，因此不进种子。
+-- 闭包里，因此不进编译器闭包。
 
 import Base
 import Base.Data.String as String
