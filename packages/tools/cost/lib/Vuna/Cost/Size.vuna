@@ -201,8 +201,8 @@ sizeOfAppFuel env fuel (EVar name _) args =
     "@vuna@list@nil" => SzConst 0
     "append" => appendSizeFuel env fuel args
     "++" => appendSizeFuel env fuel args
-    "map" => firstArgSizeFuel env fuel args
-    "filter" => firstArgSizeFuel env fuel args
+    "map" => secondArgSizeFuel env fuel args
+    "filter" => secondArgSizeFuel env fuel args
     "reverse" => firstArgSizeFuel env fuel args
     "concatMap" => concatMapSizeFuel env fuel args
     "insert" => insertSizeFuel env fuel args
@@ -310,6 +310,11 @@ appendSizeFuel _ _ _ = SzUnknown "append"
 firstArgSizeFuel : SizeEnv -> Int -> List Expr -> Size
 firstArgSizeFuel env fuel (_fn :: xs :: _) = sizeOfExprFuel env fuel xs
 firstArgSizeFuel _ _ _ = SzUnknown "map"
+
+-- | 第二个实参的尺寸（`map` / `filter` 的列表在第二参）。
+secondArgSizeFuel : SizeEnv -> Int -> List Expr -> Size
+secondArgSizeFuel env fuel (_fn :: second :: _) = sizeOfExprFuel env fuel second
+secondArgSizeFuel _ _ _ = SzUnknown "map"
 
 -- | `concatMap f xs`：`|xs| * |f x|`；回调不是单参 lambda 时给 ⊤。
 concatMapSizeFuel : SizeEnv -> Int -> List Expr -> Size

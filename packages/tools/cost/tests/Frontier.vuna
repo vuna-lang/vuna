@@ -31,9 +31,19 @@ case_frontier_cross_module =
   let
     text = renderOf 4 "A.main" [("A.vuna", callerSource), ("B.vuna", calleeSource)]
   in do
-    check (expectContains "blocker" "blocker\tcross-module" text)
-    check (expectContains "callee" "B.helper" text)
+    check (expectContains "blockers" "blockers\t0" text)
     check (expectContains "target-node" "node\t1\tB.helper" text)
+
+-- | @name frontier/cross-module-no-summary
+export case_frontier_cross_module_no_summary : Test.Case.TestFn
+case_frontier_cross_module_no_summary =
+  let
+    a = "module A where\n\nimport B\n\nmain : Int -> Int\nmain n = dark n\n"
+    b = "module B where\n\ndark : Int -> Int\ndark n = unknownThing n\n"
+    text = renderOf 4 "A.main" [("A.vuna", a), ("B.vuna", b)]
+  in do
+    check (expectContains "blocker" "blocker\tcross-module" text)
+    check (expectContains "callee" "B.dark" text)
 
 -- | @name frontier/same-module
 export case_frontier_same_module : Test.Case.TestFn
