@@ -622,7 +622,6 @@ let
       }:$PATH"
       export VUNA_EXEC_PATH="${automationExecPath}"
       export VUNA_WASM_RUNNER="${wasmHostSrc}/run.mjs"
-      export VUNA_CORE_STATE="${vuna-core-state}"
       exec ${pkgs.bash}/bin/bash ${../../bench/run.sh} "$@"
     '')
     // {
@@ -758,12 +757,10 @@ let
     pkgs.runCommand "vuna-wasm-browser-smoke"
       {
         nativeBuildInputs = [ vuna-cli ] ++ e2eTools ++ [ pkgs.playwright-driver.browsers-chromium ];
-        VUNA = "${vuna-cli}/bin/vuna";
         VUNAC = "${vunac-bootstrap}/bin/vunac";
         VUNA_EXEC_PATH = "${automationExecPath}";
         VUNA_WASM_RUNNER = "${wasmHostSrc}/run.mjs";
         VUNA_PLAYWRIGHT = "${pkgs.playwright}";
-        PLAYWRIGHT_BROWSERS_PATH = "${pkgs.playwright-driver.browsers-chromium}";
         # checks 不进二进制缓存：同树命中会跳过实跑，掩盖抖动。
         allowSubstitutes = false;
         meta.description = "浏览器可跑面冒烟（默认特性 validate + Playwright chromium 实跑）";
@@ -850,8 +847,7 @@ let
 
   # 预热集合里的库包 store：插件构建读它、但产物不引用它，所以只有显式列出才会进
   # 二进制缓存（`cachix push` 推的是产物的引用闭包）。漏掉时聚合产物一 miss，
-  # 未改动的库包也要从源码重编。`devShells.check*` 还用 `vunac-lib` 的 store 做 suite
-  # 预热（`VUNA_PKG_STATE_PREWARM`）。
+  # 未改动的库包也要从源码重编。
   prewarmLibStores = map (d: libPkgs.${d}) libDirs;
   prewarmCompilerDeps = [
     vunac-bootstrap

@@ -108,7 +108,7 @@ casesOfPlanGo reg suiteCases pkgCases host timeout assigned (item :: rest) acc =
               expansions = sortLongestFirst $ append [("$ROOT", reg.registryRoot), ("$OUT", outDir), ("$VUNA_BASE", base)] $ append caps anchor
               -- `subject = "stage1"` 的登记项用 `env` 把 `VUNAC` 绑到 `$VUNA_ALT_NATIVE`；
               -- 环境值与 argv 走同一套占位符展开。
-              basePairs = map (expandPair expansions) (append spec.checkEnv [("VUNA_VERIFY_ENV", if host then "host" else "nix")])
+              basePairs = map (expandPair expansions) spec.checkEnv
               steps = spec.checkSteps
               bin = caseBinOf spec item suiteCases pkgCases
               names =
@@ -122,7 +122,7 @@ casesOfPlanGo reg suiteCases pkgCases host timeout assigned (item :: rest) acc =
                 case spec.checkSelect of
                   Just sel =>
                     case sel.selSource of
-                      FromSuite => suiteBody reg.registryRoot outDir (append (shardEnv spec item) basePairs) vunaTest namesPath names sel.selVerifyCompile timeout
+                      FromSuite => suiteBody reg.registryRoot outDir basePairs vunaTest namesPath names sel.selVerifyCompile timeout
                       FromPkg => pkgBody reg.registryRoot outDir basePairs vunaTest namesPath names timeout
                   Nothing => gateBody reg.registryRoot outDir basePairs expansions steps timeout
             casesOfPlanGo reg suiteCases pkgCases host timeout assigned rest (TCase.Case baseName meta state body :: acc)
@@ -348,13 +348,6 @@ replaceAll needle repl text = if byteLength needle == 0 then text else join repl
 mapEnv : List (String, String) -> List String
 mapEnv [] = []
 mapEnv ((k, v) :: rest) = "${k}=${v}" :: mapEnv rest
-
--- | 内部：分片时注入 `VUNA_TEST_SHARD`。
-shardEnv : CheckSpec -> PlanItem -> List (String, String)
-shardEnv spec item =
-  case split "/" item.itemShard of
-    [_, _] => append [("VUNA_TEST_SHARD", item.itemShard)] spec.checkEnv
-    _ => []
 
 -- | 内部：缺失的能力名。
 missingNeeds : HasEff EnvOp r => List String -> List String -> Eff r (List String)

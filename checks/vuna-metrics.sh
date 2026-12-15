@@ -21,7 +21,6 @@ export VUNA_BASE="$PWD/packages/shared/base"
 : "${VUNA_EXEC_PATH:?VUNA_EXEC_PATH 未设置（后端插件目录）}"
 mkdir -p "$OUT/state"
 export VUNA_PKG_STATE="$OUT/state"
-export VUNA_IFACE_WRITE=1
 
 fail() {
   echo "vuna-metrics: $*" >&2
