@@ -646,8 +646,8 @@ vuna test --all --repeat 5 --seed 1  # 每个 case 重复 5 次，打印抖动�
   用于包级诊断（`PKG_`/`LD_`），对应 family `pkg_err`（`entry = "lib/Main.vuna"`）。
 - **`--repeat N --seed S`**：每个（过滤后的）case 跑 N 次。任一失败即整条失败；耗时取最慢一次；
   `jitter:` 行给出 `runs / min / max / spread / flips`，`--json` 的每个 case 增加
-  `runs` / `minMs` / `maxMs` / `flips`。重复第 i 次用 `seed + i*7919`；`--seed` 同时以
-  `VUNA_TEST_SEED` 注入子进程与 `cli:` 覆盖表。`--repeat` 会放大墙钟，只在 nightly / 手动用。
+  `runs` / `minMs` / `maxMs` / `flips`。重复第 i 次用 `seed + i*7919`。`--repeat` 会放大墙钟，
+  只在 nightly / 手动用。
 
 family discovery 对目录里每个夹具要求一个期望文件（阶段限定后缀或兼容裸后缀；目录型是
 `expected.*`）；缺期望文件或矛盾组合生成 `Broken` case 并失败（防改名/放错目录静默漏跑）。
