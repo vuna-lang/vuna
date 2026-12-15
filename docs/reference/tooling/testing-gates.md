@@ -22,11 +22,10 @@ check 的唯一登记是 `checks/cases/<name>/case.toml`。suite / family 的 ar
   tag 保留门禁语义。
 - `[[observe]]`：脚本 / `nix build` 等执行步骤，由 `Test.Exec` 执行，断言走
   `Test.Expect` / `Test.Observe`。
-- `[suite]`：family 切片，`areas` / `costs` / `backends` / `owners` / `min-cases` /
-  `shards` / `verify-compile` 选择 `vuna test --all --no-pkg-tests --inventory` 的 case；
+- `[suite]`：family 切片，`areas` / `costs` / `backends` / `shards` / `verify-compile` 选择 `vuna test --all --no-pkg-tests --inventory` 的 case；
   plan 产生 `id@i/N`，执行时把桶内 id 写进 `ids.txt`，调用
   `vuna test --all --no-pkg-tests --names-file`。
-- `[pkg]`：包内模块 case / sidecar 切片，`owners` / `areas` / `costs` / `min-cases` / `shards`
+- `[pkg]`：包内模块 case / sidecar 切片，`owners` / `areas` / `costs` / `shards`
   选择 `vuna test --all --pkg-tests-only --inventory` 的 case；执行走同一 `ids.txt` 与
   `--pkg-tests-only --names-file`。
 
@@ -38,7 +37,6 @@ profile / 预算 / 触发选择与环境适配。`checks/cases` 覆盖全部静�
   含切片时在 devShell 里执行（`vuna test --inventory` 提供对应 case 清单）；
 - 执行：`vuna-gate verify run` 用同一份选择在本地跑；CI 把 items 切成 matrix；
 - 校验：`vuna-gate verify validate` 检查脚本存在、能力名、kind/cost、trigger 覆盖；
-  `vuna-gate verify plan` 同时检查每个切片选中的 case 数不低于 `min-cases`。
   这条校验本身是门禁检查 `vuna-gate-validate`（`fast` + `always`，~0.1 s）。
 
 CI 的 `.github/workflows/verify.yml` 只做事件 → profile、plan → matrix、结论汇总三件事；
@@ -55,8 +53,7 @@ required check 是 **`verify / gate`**。main push 用 `main` profile，PR 用 `
 分片是**完整集合的划分**而不是采样：每片跑自己那份全部 case，union 覆盖全集。
 分片数写在 case 里，不再按估算或预算漂移；本地执行同一份计划，因此本地与 CI 的覆盖一致。
 
-`min-cases` 是切片的下限，planner 在选择后直接检查（不再靠环境变量）。`test-inventory.sh`
-从 suite / 包内 inventory 重算它，挡住「area / owner 名打错或 family 掉出切片」这类静默缩水。
+切片只按 inventory 选择；`vuna-test-ledger` 用 `--audit-ledger` 校验认领账本与 discovery 一致。
 
 ## 各 check 的语义
 

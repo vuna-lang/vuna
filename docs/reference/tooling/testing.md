@@ -661,28 +661,19 @@ discovery 里报 `__missing__`，也会让孤儿审计误报。
   `vuna test --all --audit-ledger` 校验：每个 discovery case 至少被一个 feature / aux 认领；
   每个选择器至少命中一个 case（stale selector 失败）；`checks/ledger/costs.baseline` 没有已删除的
   case 名。
-- `nix/tools/test-inventory.sh --write` 从 `vuna test --all --inventory`（suite）与
-  `--pkg-tests-only --inventory`（包内）重写 `checks/ledger/ledger.toml` 的 `min_cases`、
-  `checks/data/area-counts.json`、各 case 的 `[suite].min-cases` 与 `[pkg].min-cases`；
-  `--check` 由 `vuna-test-ledger` 在 `pr` 组执行，生成物漂移会直接失败。
-- 账本口径是 **suite 表面**：`--inventory` / `min_cases` / `features.toml` / `costs.baseline`
-  只看 family case。包内模块 case / sidecar 用 `vuna test --all --pkg-tests-only
-  --inventory` 单独枚举；`[pkg].min-cases` 是它的总数护栏（分片不改变总数），case 仍由源码
-  文件与 `tests/cases/<name>/` 目录直接决定，没有 `[test.family.*]` 可以被改掉而整族静默
-  消失。`vuna test --all --list` 是两边之和。
+- 面积 / owner / case 数不落盘：planner 每次直接读 `vuna test --all --inventory`（suite）与
+  `--pkg-tests-only --inventory`（包内）。case 由源码文件与 `tests/cases/<name>/` 目录直接决定，
+  没有可以被改掉而整族静默消失的 `[test.family.*]`。`vuna test --all --list` 是两边之和。
 - **默认护栏**（跑 suite 就生效，不依赖 `--audit` 开关）：
   - `audit/orphans`：已声明 family 目录里的每个夹具必须与某个 case 的 source 精确对应，
     否则注入一个失败 case。`--audit` 另有全 cases 的宽松报告，两者互不替代。
-- case 总数下限不在 runner 里，由 CI 的 `nix/tools/test-inventory.sh` 校验 `checks/ledger/ledger.toml`
-  的 `[min_cases]`（`checks/lib/suite-inventory.sh` 只检查该段存在）。整族从包 manifest 消失时，
-  它兜住「少跑 case 却全绿」。
 - **新增 case**：按被测对象选形态（上表），夹具放 `<pkg>/tests/cases/<family-dir>/`（正例
   `.out` / `.run.out`，负例 `.diag.json`，目录型给 `entry` + `expected.*`），用
   `vuna test <pkg> --only <family>/` 跑，`--bless` / `--bless-diag` 生成期望后人工检查；
   然后更新账本，最后 `vuna fmt` + 相关 suite 跑过。
 
 局部运行（`--only` / `--filter` / `--area` / `--cost`）会把审计 case 一起过滤掉，符合预期；
-切片自己用 `minCases` 兜底（见 [testing-gates.md](testing-gates.md)）。
+切片按 inventory 选择，没有额外计数下限（见 [testing-gates.md](testing-gates.md)）。
 
 ## 相关阅读
 

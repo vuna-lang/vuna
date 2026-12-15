@@ -4,7 +4,7 @@ cost = "fast"
 tags = ["kind:static", "always"]
 weight = 2
 requires = ["vuna-test", "vuna-dev"]
-description = "认领账本 / 文档数字 / 切片下限一致性"
+description = "认领账本与 discovery 一致性"
 
 [[observe]]
 exec = ["sh", "checks/vuna-test-ledger.sh", "$OUT"]

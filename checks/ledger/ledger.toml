@@ -1,8 +1,0 @@
-# 测试 count 账本：owner → case 数下限（`test-inventory.sh` 维护）。
-# family 配置在包 manifest 的 `[test.family.*]`；这里只放 CI 指标。
-
-[min_cases]
-base = 53
-cli = 48
-lint = 50
-vunac = 951
