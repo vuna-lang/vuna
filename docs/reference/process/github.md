@@ -186,7 +186,7 @@ milestone，并按 draft / ready 推进关联 issue 的原生 status。关联 is
 | `merge` | `pr` + 命中改动面的其余 `standard` / `slow`；预算 18 分钟 | merge_group |
 | `main` | 全部 `fast` + `standard`（含完整 gate / 包内测试） | main push |
 | `nightly` | 全部 cost（含 e2e / verify / 自举 / 后端 / 浏览器） | `nightly.yml` 定时 / 手动 |
-| `release` | 全部登记项（不受 `only:*` 限制；`deferred` 必须在 `checks/data/release-omissions.toml` 里带 issue 登记） | `release.yml`（tag 之前） |
+| `release` | 全部登记项（不受 `only:*` 限制；`deferred` 必须在 `checks/data/release-omissions.toml` 里带 issue 登记）；被测编译器是本版 stage2（`compiler-artifact`） | `release.yml`（tag 之前） |
 | `edit` | 改动面 `fast`；本地提交前 | 本地 |
 | `precommit` | 改动面 `fast` + `standard`；本地可选 | 本地 |
 
