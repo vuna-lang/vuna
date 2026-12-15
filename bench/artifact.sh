@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# vuna-artifacts：三端产物基线（`nix run .#vuna-artifacts`）。
+# vuna-artifacts：产物基线（`nix run .#vuna-artifacts`）。
 #
 # 与其它基准的分工：
-#   * bench/run.sh    —— 26 个真实程序的运行时（ocaml/native/wasm vs 手写 OCaml）；
+#   * bench/run.sh    —— 生成程序的运行时（native / wasm vs 手写 C）；
 #   * bench/compiler.sh / native.sh —— 工具链命令墙钟；
 #   * 本脚本 —— 产物的静态指标与产出它的构建时间，按程序规模分档：
-#       - 中间文本（ocaml `.ml` / native `.s` / wasm `main.wat`）：文件树、文件数、字节、行数；
+#       - 中间文本（native `.s` / wasm `main.wat`）：文件树、文件数、字节、行数；
 #       - 最终二进制（`prog` / `main.wasm`）大小；
-#       - 分段构建时间：`vuna compile` 的 codegen 与外部工具链（ocamlopt / cc / wasm-tools），
-#         外加一次热工具链调用（ocaml 走 build.sh 内容哈希；native 为重链；wasm 为重新汇编）。
+#       - 分段构建时间：`vuna compile` 的 codegen 与外部工具链（cc / wasm-tools），
+#         外加一次热工具链调用（native 为重链；wasm 为重新汇编）。
 #
 # 用例的两端：`minimal` 是**最小可执行程序**（纯 Int，runtime + 最小 base 闭包，绝对地板），
 # `hello` 是**最小效应程序**（多一层 `Base.Effect.Core` 的 handler 面）；两者一起说明产物
@@ -16,15 +16,14 @@
 # 尺寸类的构造，`--check` 的字节差直接反映「每个分配点在 `.s` 里摊到多少文本」。
 #
 # 可比性：
-#   * 生成物不含绝对路径/时间戳；build.sh 进入产物目录、用相对模块名编译，因此
-#     OCaml 产物调试信息里是相对路径。`ocamlopt`/`cc`/`wasm-tools` 由 flake 固定版本，
-#     所以字节/行数/文件数/二进制大小可跨机器比较；
+#   * 生成物不含绝对路径/时间戳；build.sh 进入产物目录、用相对模块名编译。
+#     `cc`/`wasm-tools` 由 flake 固定版本，所以字节/行数/文件数/二进制大小可跨机器比较；
 #   * 构建耗时只与同机（arch + nproc）基线比较，且是**软判定**：尺寸 FAIL 才影响退出码，
 #     耗时行只报告；基线 <100ms 的耗时行不判定（调度噪声与读数同量级）。每次构建都用
 #     独立空 `VUNA_PKG_STATE`（`<dir>.store`），codegen 冷热不随宿主缓存漂移。
 #
 # 用法（仓库根目录）：
-#   sh bench/artifact.sh                          # 测全部用例 × 三端
+#   sh bench/artifact.sh                          # 测全部用例 × native/wasm
 #   sh bench/artifact.sh --only hello --target all
 #   sh bench/artifact.sh --json bench/baselines/artifacts.json   # 重标
 #   sh bench/artifact.sh --check                  # 与基线比（尺寸 5% WARN / 20% FAIL）
@@ -47,7 +46,6 @@ BASELINE=""
 ONLY=""
 TARGET=all
 VUNA_BIN=${VUNA:-vuna}
-OCAMLOPT_BIN=${OCAMLOPT:-ocamlopt}
 CC_BIN=${CC:-cc}
 
 usage() {
@@ -58,7 +56,7 @@ usage: vuna-artifacts [options]
 
 options:
   --runs N                  每用例构建重复次数（默认 1；尺寸取最后一次，时间取中位）
-  --target T                ocaml / native / wasm / both / all（默认 all）
+  --target T                native / wasm / both / all（默认 all）
   --only CASE               只跑一个用例（可重复）：minimal / hello / defs-10 /
                             defs-100 / defs-1000 / alloc-200 / mods-10 / mods-100 / self
   --quick                   等价于跳过 self（最慢的一项）
@@ -77,7 +75,7 @@ options:
   -h, --help                显示帮助
 
 环境：
-  VUNA / OCAMLOPT / CC      工具路径
+  VUNA / CC                 工具路径
   TMPDIR                    临时目录根（默认 /tmp）
 EOF
 }
@@ -128,12 +126,10 @@ done
 [ "$TIMING_FAIL_THRESHOLD" -ge "$TIMING_THRESHOLD" ] || die "--timing-fail-threshold must be >= --timing-threshold"
 
 case $TARGET in
-  ocaml) TARGETS="vuna_ocaml" ;;
   native) TARGETS="native" ;;
   wasm) TARGETS="wasm" ;;
-  both) TARGETS="vuna_ocaml native" ;;
-  all) TARGETS="vuna_ocaml native wasm" ;;
-  *) die "--target must be ocaml, native, wasm, both or all" ;;
+  both|all) TARGETS="native wasm" ;;
+  *) die "--target must be native, wasm, both or all" ;;
 esac
 
 REPO=$PWD
@@ -148,7 +144,6 @@ WASM_OPT_LEVEL=${WASM_OPT_LEVEL:-3}
 
 # ---------------------------------------------------------------- 工具与临时目录
 command -v "$VUNA_BIN" >/dev/null 2>&1 || die "vuna not found: $VUNA_BIN"
-command -v "$OCAMLOPT_BIN" >/dev/null 2>&1 || die "ocamlopt not found: $OCAMLOPT_BIN"
 command -v "$CC_BIN" >/dev/null 2>&1 || die "cc not found: $CC_BIN"
 WASM_RUNNER=${VUNA_WASM_RUNNER:-${WASM_RUNNER:-$REPO/wasm-host/run.mjs}}
 NODE_BIN=${NODE:-node}
@@ -173,11 +168,20 @@ trap cleanup EXIT INT TERM
 # 单文件用例（无 manifest 祖先）走 base-only 上下文。
 export VUNA_BASE="$REPO/packages/shared/base"
 
+# 编译 `self` 需要构建期生成的 CoreState / CoreSurface；由 nix 包装注入。
+if [ -n "${VUNA_CORE_STATE:-}" ]; then
+  mkdir -p "$REPO/packages/compiler/vunac-driver/lib/Vunac/Builtin" \
+           "$REPO/packages/tools/toolkit-core/lib/Vuna/Toolkit"
+  cp "$VUNA_CORE_STATE/CoreState.vuna" \
+    "$REPO/packages/compiler/vunac-driver/lib/Vunac/Builtin/CoreState.vuna"
+  cp "$VUNA_CORE_STATE/CoreSurface.vuna" \
+    "$REPO/packages/tools/toolkit-core/lib/Vuna/Toolkit/CoreSurface.vuna"
+fi
+
 TIMESTAMP=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 ARCH=$(uname -m)
 NPROC=$(getconf _NPROCESSORS_ONLN 2>/dev/null || printf 'unknown')
 LOADAVG=$(cut -d' ' -f1 /proc/loadavg 2>/dev/null || printf 'unknown')
-OCAMLOPT_VERSION=$("$OCAMLOPT_BIN" -version 2>/dev/null || printf 'unknown')
 CC_VERSION=$("$CC_BIN" --version 2>/dev/null | head -n 1 || printf 'unknown')
 WASM_TOOLS_VERSION=$(wasm-tools --version 2>/dev/null || printf 'unknown')
 WASM_OPT_VERSION=$("$WASM_OPT_BIN" --version 2>/dev/null | head -n 1 || printf 'unknown')
@@ -316,8 +320,10 @@ prepare_case() { # case → 输入路径
       ;;
     mods-*)
       n=${c#mods-}
-      mkdir -p "$WORK/src/pkgs"
+      # base 的 manifest 用 `../../shared/core` 引用 core；按同样的相对布局铺 symlink。
+      mkdir -p "$WORK/src/pkgs" "$WORK/src/shared"
       ln -sfn "$REPO/packages/shared/base" "$WORK/src/pkgs/base"
+      ln -sfn "$REPO/packages/shared/core" "$WORK/src/shared/core"
       gen_mods "$n" "$WORK/src/$c"
       printf '%s' "$WORK/src/$c"
       ;;
@@ -507,7 +513,6 @@ emit_json() {
   printf '    "git_dirty": %s,\n' "$GIT_DIRTY"
   printf '    "compiler": "%s",\n' "$(json_escape "$VUNA_VERSION")"
   printf '    "compiler_sha256": "%s",\n' "$(json_escape "$VUNA_SHA256")"
-  printf '    "ocamlopt": "%s",\n' "$(json_escape "$OCAMLOPT_VERSION")"
   printf '    "cc": "%s",\n' "$(json_escape "$CC_VERSION")"
   printf '    "wasm_tools": "%s",\n' "$(json_escape "$WASM_TOOLS_VERSION")"
   printf '    "wasm_opt": "%s",\n' "$(json_escape "$WASM_OPT_VERSION")"

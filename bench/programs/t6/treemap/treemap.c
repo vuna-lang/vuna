@@ -1,5 +1,5 @@
 /* 手写 C 对照：与 treemap.vuna 同算法（有序映射：插入 / 查找 / 升序遍历）。
-   .vuna 用 Base.Container.TreeMap（AVL），.ml 用标准库 Map（同为平衡树）；按 .ml 的口径
+   .vuna 用 Base.Container.TreeMap（AVL）；
    这里手写 AVL 树，只依赖 libc。键序列 scramble(k)、值 k、查找累加、升序折叠与 size
    都与 .vuna 逐位一致。伪随机键 scramble(i) = i*7919 - (i*7919)/100003*100003。
    规模 N 从 argv[1] 读入。 */

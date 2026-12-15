@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # vunac-perf：编译器自身端到端基准（`sh bench/compiler.sh`）。
 #
-# 与 bench/run.sh 的分工：run.sh 测**生成程序运行时**（vuna 产物 vs 手写 OCaml）；
+# 与 bench/run.sh 的分工：run.sh 测**生成程序运行时**（native / wasm vs 手写 C）；
 # 本脚本测**编译器/工具链自己的墙钟**（check / pack --no-compile / map / fmt）。
 #
 # 口径：每项先 warmup 再跑 --runs 次取中位数；墙钟与本进程树峰值 RSS 都只有绝对值
@@ -21,7 +21,7 @@
 #   check-warm           同 check-all，但缓存已预热
 #   build-all            workspace 全部包（packages/tools/cli + packages/compiler/vunac + packages/shared/base，串行；= check 全部 + codegen）
 #   build-compiler       仅 compiler 包（= check-compiler + codegen）
-#   build-warm           同 build-compiler，但 split 缓存已预热
+#   build-warm           同 build-compiler，但 codegen 缓存已预热
 #   map-cold / map-hot   `vuna-dev map` 索引冷（清 query store）/ 热
 #   fmt-check            `vuna fmt --check`
 #   lint-check           整仓 `vuna lint --max-warnings 0`（`VUNA_LINT_WORKERS` 由环境透传）
@@ -136,7 +136,7 @@ cache_root() {
   printf '%s' "${VUNA_PKG_STATE:-${TMPDIR:-/tmp}/vuna-store}"
 }
 
-# 冷基准统一清整个 query store（check / split / lex / 单元缓存同根）。
+# 冷基准统一清整个 query store（check / codegen / lex / 单元缓存同根）。
 clear_store_cache() {
   rm -rf "$(cache_root)"
 }

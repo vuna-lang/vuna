@@ -592,6 +592,9 @@ let
   vuna-bench =
     (pkgs.writeShellScriptBin "vuna-bench" ''
       export PATH="${lib.makeBinPath shellTools}:$PATH"
+      export VUNA="${vunac-bootstrap}/bin/vunac"
+      export VUNA_BOOTSTRAP="${vunac-bootstrap}/bin/vunac"
+      export VUNA_CORE_STATE="${vuna-core-state}"
       exec ${pkgs.bash}/bin/bash ${../../bench/bootstrap.sh} "$@"
     '')
     // {
@@ -606,6 +609,7 @@ let
       }:$PATH"
       export VUNA_EXEC_PATH="${automationExecPath}"
       export VUNA_WASM_RUNNER="${wasmHostSrc}/run.mjs"
+      export VUNA_CORE_STATE="${vuna-core-state}"
       exec ${pkgs.bash}/bin/bash ${../../bench/artifact.sh} "$@"
     '')
     // {
@@ -627,10 +631,11 @@ let
       }:$PATH"
       export VUNA_EXEC_PATH="${automationExecPath}"
       export VUNA_WASM_RUNNER="${wasmHostSrc}/run.mjs"
+      export VUNA_CORE_STATE="${vuna-core-state}"
       exec ${pkgs.bash}/bin/bash ${../../bench/run.sh} "$@"
     '')
     // {
-      meta.description = "生成程序与运行时性能基准（ocaml / native / wasm 产物 vs 手写 OCaml / 手写 C；wall / CPU / RSS 三口径）";
+      meta.description = "生成程序与运行时性能基准（native / wasm 产物 vs 手写 C；wall / CPU / RSS 三口径）";
     };
 
   vuna-run-tests = import ./run-tests.nix {

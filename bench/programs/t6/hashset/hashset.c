@@ -1,6 +1,6 @@
 /* 手写 C 对照：与 hashset.vuna 同算法（Int 键的集合：插入 / 删除 / 成员判定 / size）。
-   .vuna 用 Base.Container.HashSet（1024 桶持久表），.ml 用标准库 Hashtbl（手写上限）；
-   按 .ml 的口径这里用链地址哈希（每个键一个节点），只依赖 libc。
+   .vuna 用 Base.Container.HashSet（1024 桶持久表）；
+   这里用链地址哈希（每个键一个节点），只依赖 libc。
    键序列 scramble(k) = k*7919 - k*7919/100003*100003、删除 scramble(2k)、命中累加
    acc*31+k 与最终 size 都与 .vuna 逐位一致。
    规模 N 从 argv[1] 读入。 */

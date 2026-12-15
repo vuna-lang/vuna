@@ -1,5 +1,5 @@
 /* 手写 C 对照：与 treeset.vuna 同算法（Int 键的有序集合：插入 / 成员判定 / 删除 / 升序遍历）。
-   .vuna 用 Base.Container.TreeSet（AVL），.ml 用标准库 Set（同为平衡树）；按 .ml 的口径这里用
+   .vuna 用 Base.Container.TreeSet（AVL）；这里用
    有序数组 + 二分查找（插入 / 删除按位移动），只依赖 libc。键序列 scramble(k)、命中累加
    acc*31+k、删除 scramble(2k)、升序折叠与 size 都与 .vuna 逐位一致。
    伪随机键 scramble(i) = i*7919 - i*7919/100003*100003。规模 N 从 argv[1] 读入。 */

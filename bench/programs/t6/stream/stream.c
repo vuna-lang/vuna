@@ -1,6 +1,5 @@
 /* 手写 C 对照：与 stream.vuna 同算法（拉式流：fromList / map / filter / take / foldl）。
-   .vuna 每步显式推进一个 thunk（MkStream (Unit -> StreamStep)），.ml 用同形的
-   unit -> step；这里按 .ml 的口径逐元素推进同一个状态机：输入 0..N-1 尾构造，
+   .vuna 每步显式推进一个 thunk（MkStream (Unit -> StreamStep)）；这里逐元素推进同一个状态机：输入 0..N-1 尾构造，
    map (*3)、filter even、整条流 foldl 求和，再 take 前 500 个求和。
    规模 N 从 argv[1] 读入。 */
 #include <inttypes.h>

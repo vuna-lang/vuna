@@ -5,7 +5,7 @@
  * 输出最终值 + `show x`（"Mod <v>"）的长度。
  *
  * C 侧表示要点：
- *   - vuna 里 + - * / 与字面量都走 Mod 的 Num / FromInt 实例；C 按 `.ml` 把每个方法
+ *   - vuna 里 + - * / 与字面量都走 Mod 的 Num / FromInt 实例；C 按 vuna 语义把每个方法
  *     写成 struct 上的普通函数（add / sub / mul / div），字面量显式构造。
  *   - 值域 [0, 2^20) 保证不触发 63 位回绕，不需要位宽模拟。
  *   - Int 是 64 位有符号 → int64_t；N 从 argv 读，避免 GCC 折成闭式。

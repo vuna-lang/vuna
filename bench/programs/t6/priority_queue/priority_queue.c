@@ -1,5 +1,5 @@
 /* 手写 C 对照：与 priority_queue.vuna 同算法（优先队列：push / pop 最小值 / size）。
-   .vuna 用 Base.Container.PriorityQueue（左偏堆），.ml 用标准库 Set 当有序多重集；
+   .vuna 用 Base.Container.PriorityQueue（左偏堆）；
    这里手写二叉最小堆（动态数组 + 上浮/下沉），与 vuna 的堆算法同档，只依赖 libc。
    push 键 scramble(k)、最小值弹出顺序、累加与 size 口径都与 .vuna 一致
    （vuna 的堆是持久结构，主程序加的是弹出前原始堆的 size = N）。
