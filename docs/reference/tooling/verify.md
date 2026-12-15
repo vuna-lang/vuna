@@ -47,6 +47,7 @@ profile 是一组预算内的选择规则，不是检查清单：
 | `merge` | 合并队列 | `pr` + 本次改动命中的包 / kind | ≤ 20 min |
 | `main` | 主分支推送兜底 | 全部 `fast` + `standard` | 预算内 |
 | `nightly` | 定时全量 | 全部 | ≤ 60 min |
+| `release` | 发布门禁（tag 之前） | 全部登记项（不受 `only:*` 限制；挂起项走显式清单） | ≤ 90 min |
 
 预算由 planner 强制：选定条目累计的 `estimatedSeconds` 超出 profile 预算时，planner 把放不下的
 检查移入 `deferred[]`，并标注承接它下一个 profile。`main` 保底覆盖全部 `fast` + `standard`，
@@ -84,9 +85,12 @@ exit = 0
   `pkg:<name>` 是 workspace 包名；`kind:*` 是 `test` / `ci` / `docs` / `meta` / `editor` /
   `web` 这类非包代码面，`kind:test` 同时是 kind:test 检查的自身 kind。
 - `only:<profile>`：把这条检查限定在列出的 profile（可重复）。取值必须是 `profiles` 里存在的
-  名字（`edit` / `precommit` / `pr` / `merge` / `main` / `nightly`），或挂起标记 `deferred`
-  ——后者任何 profile 都不选，只有 `--check` 能手动跑，用在「已知长期红、还没修完」的检查上。
-  写错的名字不会被任何 profile 选中、检查会静默失效，`verify validate` 拒绝未知取值。
+  名字（`edit` / `precommit` / `pr` / `merge` / `main` / `nightly` / `release`），或挂起标记
+  `deferred`——后者任何 profile 都不选，只有 `--check` 能手动跑，用在「已知长期红、还没修完」
+  的检查上。写错的名字不会被任何 profile 选中、检查会静默失效，`verify validate` 拒绝未知取值。
+- `release` 是唯一**不看 `only:*`** 的 profile：它选择全部登记项，唯一的例外是 `deferred`。
+  每一条 `deferred` 都必须在 `checks/data/release-omissions.toml` 里带 issue 登记；漏登记
+  （静默漏检）与修好后没删条目（清单过期）都会被 `verify validate` 拒绝。
 - `shard` / `sample` / `warm:*`：是否可切分、是否作为 `slow` 样本参与 `pr`、执行前预热组。
 
 触发条件写在每条检查自己身上，新增检查时一并声明，不再维护一份与登记表分离的集中计划。
@@ -109,6 +113,9 @@ exit = 0
   ],
   "deferred": [
     { "id": "vuna-native-conformance", "owner": "nightly" }
+  ],
+  "omitted": [
+    { "id": "vuna-tests-e2e", "issue": "gh#1117" }
   ]
 }
 ```
@@ -120,6 +127,8 @@ exit = 0
 - `estimatedSeconds`：计划内条目累计耗时估计，受 profile 预算约束。
 - `items[]`：实际要执行的检查；`shard` 为 `i/N` 的条目由执行层带 `VUNA_TEST_SHARD` 执行。
 - `deferred[]`：因预算未进入本次计划、由 `owner` 指定的 profile 承接。
+- `omitted[]`：`release` profile 显式挂起的检查（`name` + `issue`），来自
+  `checks/data/release-omissions.toml`；只有 `release` 会输出非空。
 
 ## 分区与预热
 
