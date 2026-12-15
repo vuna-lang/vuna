@@ -773,7 +773,7 @@ checkCondBoolFuel fuel globals ctx ec c sp =
 -- 族约定：op 族 `M.XxxOp : <params…> -> Type -> Type`（最后一个是结果索引）；标签 =
 -- `EffLabel (<M.Xxx> <params…>)`（按 kind 的显式参数个数 k 补洞）；key = op 族规范名。
 -- 降级目标：`Base.Effect.Core.performCore <n=洞> "<key>" (sigFn (\i => <M.Xxx> <params…> i)) <op>`；
--- 结果类型 = op 的索引。行条目由 `{w : Member (EffLabel (sigOf sig)) r}` 约束。
+-- 结果类型 = op 的索引。行条目是 `EffLabel (sigOf sig)`，由降级目标的返回行直接给出。
 data PerfFamily : Type where
   PerfFamily : String -> String -> String -> PerfFamily
 
@@ -826,10 +826,10 @@ performCallExpr globals ec opTy op sp =
 -- 标记：`EApp (EVar "@vuna@handle") [comp, ret, opH]`（Ast.handleSyntax）。`opH` 是
 -- `ELam [o, k] (ECase (EVar o) alts)` 的合成形态；族由 alts 的构造子推出来。
 -- 两个降级目标（顺序 = base 侧签名）：
---   * `handleWithLabel`：由 `{w : Member (EffLabel e) r}` 行解；结果行 `rowRem (EffLabel e) r`
+--   * `handleWithLabel`：输入行首就是被处理条目；结果行是尾行
 --     （条目可以在行中任意位置）。
 --   * `handleWithAt`：被处理条目在 comp 的行首，结果行就是剩下的行；
---     只在 check 位置 rowRem 版失败后重试（comp 是行多态表达式时用）。
+--     只在 check 位置 rowRestrict 版失败后重试（comp 是行多态表达式时用）。
 -- 两版都按 `<Op> : <params…> -> Type -> Type` 推族参数个数（State/Reader k = 1；
 -- 标签/签名按 k 补洞，结果索引由构造子匹配收窄）。
 handleOperand : Expr -> Maybe (Expr, Expr, Expr)
@@ -928,7 +928,7 @@ handleSigArg canon k sp =
     [ELam [(handleSigBinderName, spanEmpty)] (EApp (handleOpArg canon k sp) [EVar (handleSigBinderName) sp] sp) sp]
     sp
 
--- | handle 的降级目标：rowRem 版或行首条目版。
+-- | handle 的降级目标：rowRestrict 版或行首条目版。
 export data HandleTarget(..) : Type where
   HandleTargetAtLabel : HandleTarget
   HandleTargetRowRemLabel : HandleTarget
@@ -992,11 +992,11 @@ handleCallExprWith globals ec expr sp target =
 -- ---------------------------------------------------------------
 -- handle 降级候选表
 -- ---------------------------------------------------------------
--- 两个候选 = 版本（行首条目 / rowRem）：
---   * 行首版把被处理条目放在 comp 行首、结果行就是剩余行，不需要 `rowRem` 归约
---     （comp 的行仍是未解 meta 时只有它能收口）；rowRem 版才允许条目不在行首。
--- comp 是裸变量、行已具体时先试 rowRem；行多态 comp 先试行首版。
--- | comp 是裸变量：行通常已具体，rowRem 版让被处理条目可以在行中任意位置。
+-- 两个候选 = 版本（行首条目 / rowRestrict）：
+--   * 行首版把被处理条目放在 comp 行首、结果行就是剩余行，不需要 `rowRestrict` 归约
+--     （comp 的行仍是未解 meta 时只有它能收口）；rowRestrict 版才允许条目不在行首。
+-- comp 是裸变量、行已具体时先试 rowRestrict；行多态 comp 先试行首版。
+-- | comp 是裸变量：行通常已具体，rowRestrict 版让被处理条目可以在行中任意位置。
 export isSimpleComp : Expr -> Bool
 isSimpleComp (EVar _ _) = True
 isSimpleComp _ = False
@@ -1017,7 +1017,7 @@ handleCandidateOrder True = handleCandidatesRowFirst
 handleCandidateOrder False = handleCandidatesHeadFirst
 
 -- | 依序尝试候选：第一个成功即返回；全部失败时返回**第一个**候选的错误。
--- 顺序即优先级：首个候选是该形状下最贴近用户意图的降级目标（行已具体 → rowRem，行未定 →
+-- 顺序即优先级：首个候选是该形状下最贴近用户意图的降级目标（行已具体 → rowRestrict，行未定 →
 -- 行首默认版），后续只是回退；回退失败通常是未解 meta 在调用点 conv 卡住，比首个候选的
 -- 具体诊断更间接，不能让它盖掉首个错误。
 export firstSuccessElseFirstError : (a -> Check b) -> List a -> Check b
@@ -1483,16 +1483,12 @@ elabLocalSigType fuel globals ctx ec ctxExprs ty sp =
                 )
       )
 
--- | 约束列表 → 字典域项。
--- 约束列表 → 字典域项（`Dict_C a1..an`），逐条按类参数 kind 检查实参。`Member` 只在
--- 顶层签名支持（展开在 `Elab.Driver`），这里报 `ConstraintNotDict`。
+-- | 约束列表 → 字典域项（`Dict_C a1..an`），逐条按类参数 kind 检查实参。
 export elabSigDictDomains : Int -> List (String, Term) -> Ctx -> Ec -> List Expr -> Span -> Check (List Term, Ec)
 elabSigDictDomains fuel globals ctx ec [] sp = OkC ([], ec)
 elabSigDictDomains fuel globals ctx ec (cx :: rest) sp =
   if fuel <= 0 then
     icFuel "inference"
-  else if isEffConstraintExpr cx then
-    tcErr0 (exprSpan cx) ConstraintNotDict
   else
     case instanceConstraintParts cx of
       Nothing => tcErr0 (exprSpan cx) ConstraintNotDict
@@ -1843,27 +1839,6 @@ inferArgsGo fuel globals ctx ec ty args sp hint =
                           )
                       ErrC e => if hasUnsolvedMetaValue (ecSolsP ec0) (forceVal ec0 dom) then deferDictBinderFuel (fuel - 1) globals ctx ec0 dom clo args sp hint else if isRigidDictArg ec0 (forceVal ec0 dom) then deferDictBinderFuel (fuel - 1) globals ctx ec0 dom clo args sp hint else ErrC e
                 )
-          else if isMemberDomain ec dom then
-            case memberLookup 64 (ctxDepth ctx) ec dom of
-              MemberFound proof ec1 =>
-                Vunac.Base.Check.bind (inferArgsGo (fuel - 1) globals ctx ec1 (applyClosure clo proof) args sp hint) (
-                    \p =>
-                      case p of
-                        (argTerms, resTy, ec2) => OkC ((::) (quote (ctxDepth ctx) proof, Rig0) argTerms, resTy, ec2)
-                  )
-              MemberAbsent => tcErr1 sp (NoInstanceFound "row membership") "row membership"
-              MemberStuck =>
-                let
-                  m = ecNext ec
-                in case newMetaAt sp ctx ec of
-                  (metaTerm, ec1) =>
-                    let
-                      ec2 = ecAddConstraint ec1 CkRow m dom (Just sp) (ctxDepth ctx)
-                    in Vunac.Base.Check.bind (inferArgsGo (fuel - 1) globals ctx ec2 (applyClosure clo (eval (ctxEnv CtxEnvDeclared ctx) metaTerm)) args sp hint) (
-                        \p =>
-                          case p of
-                            (argTerms, resTy, ec3) => OkC ((::) (metaTerm, Rig0) argTerms, resTy, ec3)
-                      )
           else if isImplicitDomain ctx ec dom then
             case newMetaAt sp ctx ec of
               (metaTerm, ec1) =>
@@ -1948,7 +1923,7 @@ deferDictBinderFuel fuel globals ctx ec dom clo args sp hint =
       m = ecNext ec
     in case newMetaAt sp ctx ec of
       (metaTerm, ec1) =>
-        Vunac.Base.Check.bind (inferArgsGo (fuel - 1) globals ctx (ecAddConstraint ec1 CkDict m (forceVal ec1 dom) (Just sp) (ctxDepth ctx)) (applyClosure clo (eval (ctxEnv CtxEnvDeclared ctx) metaTerm)) args sp hint) (
+        Vunac.Base.Check.bind (inferArgsGo (fuel - 1) globals ctx (ecAddConstraint ec1 m (forceVal ec1 dom) (Just sp) (ctxDepth ctx)) (applyClosure clo (eval (ctxEnv CtxEnvDeclared ctx) metaTerm)) args sp hint) (
             \p =>
               case p of
                 (argTerms, resTy, ec2) => OkC ((::) (metaTerm, RigOmega) argTerms, resTy, ec2)
@@ -2228,7 +2203,7 @@ checkEFuel fuel globals ctx ec expr expected =
     icFuel "inference"
   else
     case handleOperand expr of
-      -- 候选顺序见 `handleCandidateOrder`：裸变量 comp 先试 rowRem 版，行多态 comp 先试
+      -- 候选顺序见 `handleCandidateOrder`：裸变量 comp 先试 rowRestrict 版，行多态 comp 先试
       -- 行首默认版；候选全失败时保留首个候选的错误（`firstSuccessElseFirstError`）。
       Just (comp, _, _) => firstSuccessElseFirstError (handleCheckCandidate fuel globals ctx ec expr expected) $ handleCandidateOrder $ isSimpleComp comp
       Nothing =>
@@ -3228,7 +3203,7 @@ unhandledEffectLabel ec expected actual =
 -- 互递归）；weaken 不在作用域时不触发，由调用方回退常规诊断（`TC_UnhandledEffects` 或
 -- 普通 mismatch）。期望是 `Eff []` 时也不触发：那是未处理效应，必须报 `TC_UnhandledEffects`。
 -- 行包含判断（actual 行 ⊆ expected 行，按 label 值相等，无序）。
--- 只在 Elab 内部用；lift 后运行时恒等（Eff 的行擦除），不插入项。
+-- 行是擦除索引，提升后运行时恒等，不插入项。
 sameLabelValue : Ec -> Value -> Value -> Bool
 sameLabelValue ec a b =
   let
@@ -3253,61 +3228,19 @@ rowSubValue ec fuel actual expected =
         RowOpen _ => False
     Nothing => False
 
--- | 自动行 lift：`actual : Eff r a` 遇到期望 `Eff (Cons e r) a` 时返回插入
--- `Base.Effect.Core.weaken` 的项与 conv 解出的 Ec；条件不满足 / weaken 不可见 / 期望为空行时
--- 返回 Nothing。
--- BOOTSTRAP-TODO(0.1.0-alpha.4): 行合一接管后删除 tryEffLift 的 check 方向兜底（#1152 删除清单）。
-tryEffLift : Ctx -> List (String, Term) -> Ec -> Value -> Value -> Term -> Maybe (Term, Ec)
-tryEffLift ctx globals ec expected actual term =
-  case globalsLookup effWeakenName globals ec of
+-- | 行子集提升：`actual : Eff r a` 用在期望 `Eff s a` 的位置，`r` 闭合且 `r ⊆ s` 时
+-- 直接返回项（行擦除，运行时恒等）。开放的实际行不提升。
+tryRowSubsume : Int -> Ec -> Value -> Value -> Maybe Ec
+tryRowSubsume depth ec expected actual =
+  case effRowAndResult (forceVal ec expected) of
     Nothing => Nothing
-    Just _ =>
-      let
-        d = ctxDepth ctx
-      in case effRowAndResult (forceVal ec expected) of
+    Just p =>
+      case effRowAndResult (forceVal ec actual) of
         Nothing => Nothing
-        Just p =>
-          case rowEntryLabelTail $ forceVal ec $ firstOf p of
-            Nothing => Nothing
-            Just (label, tailV) =>
-              let
-                tailF = forceVal ec tailV
-              in if hasUnsolvedMetaValue (ecSolsP ec) tailF then
-                Nothing
-              else
-                case effRowAndResult (forceVal ec actual) of
-                  -- 期望的尾行必须已经具体：尾行是未解元变量时不做 lift——否则 conv 会把它解成
-                  -- 「实际行」，把真正的行不匹配（如 handler 族与程序族不同
-                  -- "real"`）伪装成合法 lift，错误被推迟到入口才暴露（dt_err/78 回归）。
-                  Nothing => Nothing
-                  Just actualP =>
-                    case convEc ec d (secondOf p) (secondOf actualP) of
-                      -- 行 lift 只改行；结果类型对不上时不是 lift 场景。先比结果类型，
-                      -- 否则行元变量会被解成期望尾行，真正的结果类型错误被行目标错误掩盖。
-                      ErrC _ => Nothing
-                      OkC ecR =>
-                        let
-                          actualRow = firstOf actualP
-                        in if rowSubValue ecR 64 actualRow (firstOf p) then
-                          Just (term, ecR)
-                        else if isNilRowValue ecR actualRow then
-                          case globalsLookup effRaiseName globals ecR of
-                            -- 行包含 lift（actual 行 ⊆ expected 行）：运行时恒等，直接返回项。
-                            Nothing => Nothing
-                            Just _ => Just (TApp (TApp (TApp (TGlobal effRaiseName) (quote d (firstOf p)) Rig0 spanEmpty) (quote d (secondOf p)) Rig0 spanEmpty) term RigOmega spanEmpty, ecR)
-                        else
-                          case convEc ecR d actualRow tailF of
-                            ErrC _ => Nothing
-                            OkC ec2 => Just (weakenLabelTerm d label tailF (secondOf p) term, ec2)
-
--- | 自动 lift 的 `weaken` 应用：传 (label, tail, result)。
-weakenLabelTerm : Int -> Value -> Value -> Value -> Term -> Term
-weakenLabelTerm d label tailF result term =
-  TApp
-    (TApp (TApp (TApp (TGlobal effWeakenName) (quote d label) Rig0 spanEmpty) (quote d tailF) Rig0 spanEmpty) (quote d result) Rig0 spanEmpty)
-    term
-    RigOmega
-    spanEmpty
+        Just q =>
+          case convEc ec depth (secondOf p) (secondOf q) of
+            ErrC _ => Nothing
+            OkC ec2 => if rowSubValue ec2 64 (firstOf q) (firstOf p) then Just ec2 else Nothing
 
 export checkByInferFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Value -> Check (Term, Ec)
 checkByInferFuel fuel globals ctx ec expr expected =
@@ -3322,8 +3255,8 @@ checkByInferFuel fuel globals ctx ec expr expected =
           Nothing =>
             case convEc ec1 (ctxDepth ctx) expected actual of
               ErrC e =>
-                case tryEffLift ctx globals ec1 expected actual term of
-                  Just p => OkC (firstOf p, resolveDictGoals globals (secondOf p))
+                case tryRowSubsume (ctxDepth ctx) ec1 expected actual of
+                  Just ec2 => OkC (term, resolveDictGoals globals ec2)
                   Nothing =>
                     case unhandledEffectLabel ec1 expected actual of
                       Just labels => onErrDiag (\d => withEffectLabels labels (withField (FieldEffect "actual: ${showValue actual}") (withField (FieldEffect "expected: ${showValue expected}") d))) $ tcErr1 (exprSpan expr) (UnhandledEffects (joinEffectLabels labels)) $ joinEffectLabels labels
@@ -4166,7 +4099,7 @@ checkAppCtorFuel fuel globals ctx ec name args expected sp =
 -- 这里把整条链解释成一个 do 块，按**整块一个 monad / 一个字典**精化：
 --   * 期望类型能拆成 `m a`（force 后是中性应用、末实参即 a）就直接取 m/a，否则建共享 meta；
 --   * 每条语句的 element 类型各建一个 meta，语句按 `m a_i` 检查（复用 checkEFuel）；
---   * 字典整块只建一次（延迟时是 meta + 一个 Constraint（CkDict）），装配出的每个 bind 应用
+--   * 字典整块只建一次（延迟时是 meta + 一个 Constraint），装配出的每个 bind 应用
 --     形状固定：隐式 {m}/{Monad m}/{a}/{b}、rig、λ binder 名、语句 span。
 -- 形状不认识（bind 不是全局 / 签名不是 `{m}{Monad m}{a}{b} -> m a -> (a -> m b) -> m b` /
 -- 链形状不符）⇒ 把标记链重建为普通 bind 链交给既有路径。
@@ -4385,15 +4318,15 @@ doBlockShapeOf globals ctx ec bindName =
         Just shape => Just (headTerm, bindTyTerm, shape)
 
 -- 字典：整块只建一次。已知 m 且类参数无未解 meta 时直接搜实例；否则延迟成
--- meta + 一个 Constraint（CkDict）（与 inferArgsGo 的延迟分支同一语义）。
--- | 为 do 块建延迟字典目标：新鲜 meta 加一条 CkDict 约束，整块共用。
+-- meta + 一个 Constraint（与 inferArgsGo 的延迟分支同一语义）。
+-- | 为 do 块建延迟字典目标：新鲜 meta 加一条延迟约束，整块共用。
 doDictDefer : Ctx -> Ec -> Value -> Span -> Check (Term, Ec)
 doDictDefer ctx ec dom sp =
   let
     m = ecNext ec
   in case newMetaAt sp ctx ec of
     (metaTerm, ec1) =>
-      OkC (metaTerm, ecAddConstraint ec1 CkDict m (forceVal ec1 dom) (Just sp) (ctxDepth ctx))
+      OkC (metaTerm, ecAddConstraint ec1 m (forceVal ec1 dom) (Just sp) (ctxDepth ctx))
 
 -- | 取得 do 块的字典项：类参数已确定时搜索实例，否则延迟成 meta + 约束。
 doDictStep : Int -> List (String, Term) -> Ctx -> Ec -> Span -> Value -> Check (Term, Ec)

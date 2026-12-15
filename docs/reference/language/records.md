@@ -263,8 +263,7 @@ instance Pretty Color where          -- 实例按 head 唯一（无命名实例�
   `class Functor f => Applicative f where ...`。每个参数的 kind 可显式写
   （`class C (a : Type) (r : Row) where ...`），未写时从方法签名推断；空参数表报
   `[TC_ClassNoParam]`。非 Type 类参数（如 `Row`）的实例搜索已支持；但**头可合一的重叠实例
-  仍被 coherence 拒绝**，因此 class 版 `Member e r` 不可用——行成员约束用 Type-1 归纳族
-  `Core.Member` 实现，不需要 class 重叠实例。
+  仍被 coherence 拒绝**；行成员不是 class，直接用行表达式表达。
 - 实例头的 tele 变量 kind 按实参推断：裸变量取对应类参数的 kind，嵌套变量从构造子的参数
   kind 反推（`instance Pretty (T n)` 配 `T : N -> Type` ⇒ `n : N`，
   `instance Monad (Eff r)` 配 `Eff : Row -> Type -> Type` ⇒ `r : Row`）；都解不出时回退
@@ -368,7 +367,7 @@ describe x y = if x == y then show x else show x ++ "/" ++ show y
 
   局部签名的自由小写名按**外层作用域之外**量化；约束生成**局部**字典 binder
   （`{_dctx<level> : Dict_C a}`，名字按插入点的绝对 level）。区别在作用域：这些字典随局部
-  函数自己的 λ 链传入，调用点按实例搜索补，**不**参与 `liftFreeDictGoals`。`Member` 约束只在
+  函数自己的 λ 链传入，调用点按实例搜索补，**不**参与 `liftFreeDictGoals`。行成员约束（旧写法）只在
   顶层签名支持（局部签名里报 `[TC_ConstraintNotDict]`）。
 - class 方法签名同样可以写约束前缀：
 

@@ -156,7 +156,7 @@ snippetOf sp text =
   in join "\n" ["  --> ${showSpanLoc sp}", gutter, numberRow, caretRow]
 
 -- 文件可读才渲染片段（失败静默退回无片段）。
-renderSnippet : HasEff FsOp r => Span -> Eff r String
+renderSnippet : {r : Row} -> Span -> Eff (EffLabel FsOp :: r) String
 renderSnippet sp =
   do
     exists <- fsFileExists (spanFile sp)
@@ -174,7 +174,7 @@ renderSnippet sp =
 
 -- | short 视图的源码片段（结构化：只读 label 的 span，不反解析消息文本）。
 -- 文件不可读/无主 span 时返回空串（与旧行为一致：静默退回无片段）。
-export renderShortSnippetEff : HasEff FsOp r => Diagnostic -> Eff r String
+export renderShortSnippetEff : {r : Row} -> Diagnostic -> Eff (EffLabel FsOp :: r) String
 renderShortSnippetEff d =
   case primarySpan d.diagLabels of
     Nothing => pure ""
@@ -205,7 +205,7 @@ isContextStyle : LabelStyle -> Bool
 isContextStyle LabelContext = True
 isContextStyle _ = False
 
-relatedBlocks : HasEff FsOp r => Maybe Span -> List Label -> Eff r (List String)
+relatedBlocks : {r : Row} -> Maybe Span -> List Label -> Eff (EffLabel FsOp :: r) (List String)
 relatedBlocks primary [] = pure []
 relatedBlocks primary ((Label msp text style _) :: rest) =
   do
@@ -227,7 +227,7 @@ relatedBlocks primary ((Label msp text style _) :: rest) =
                 block = join "\n" (filter (\x => x /= "") [sn, note])
               in pure ((::) block restBlocks)
 
-renderRelated : HasEff FsOp r => Maybe Span -> List Label -> Eff r String
+renderRelated : {r : Row} -> Maybe Span -> List Label -> Eff (EffLabel FsOp :: r) String
 renderRelated primary labels =
   do
     blocks <- relatedBlocks primary labels
@@ -274,7 +274,7 @@ headerOf lang d =
     "${severityName d.diagSeverity}[${d.diagCode}]: ${msg}"
 
 -- `lang` 只是显式参数（`en` / `zh`）：没有 ambient 语言状态；片段读取是 Eff。
-export renderHuman : HasEff FsOp r => String -> Diagnostic -> Eff r String
+export renderHuman : {r : Row} -> String -> Diagnostic -> Eff (EffLabel FsOp :: r) String
 renderHuman lang d =
   let
     primary = primarySpan d.diagLabels

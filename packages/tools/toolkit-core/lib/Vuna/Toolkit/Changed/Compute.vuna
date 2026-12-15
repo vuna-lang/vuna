@@ -48,7 +48,7 @@ export record ChangedResult where
   crFiles : List FileChange
 
 -- | 计算 `base` 相对工作树的改动。`root` 是仓库根（绝对路径）。
-export computeChanged : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> String -> Eff r (Check ChangedResult)
+export computeChanged : {r : Row} -> String -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check ChangedResult)
 computeChanged root base =
   do
     nodesR <- loadNodes root
@@ -129,7 +129,7 @@ parseStatusLine line =
     _ => Nothing
 
 -- | 内部：逐条分类（含 `.vuna` 注释-only 细化）。
-classifyAll : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> String -> List PkgNode -> List (String, String) -> Eff r (List FileChange)
+classifyAll : {r : Row} -> String -> String -> List PkgNode -> List (String, String) -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (List FileChange)
 classifyAll _ _ _ [] = pure []
 classifyAll root base nodes (entry :: rest) =
   do
@@ -138,7 +138,7 @@ classifyAll root base nodes (entry :: rest) =
     pure (change :: others)
 
 -- | 内部：单条分类。
-classifyEntry : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> String -> List PkgNode -> (String, String) -> Eff r FileChange
+classifyEntry : {r : Row} -> String -> String -> List PkgNode -> (String, String) -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) FileChange
 classifyEntry root base nodes (status, path) =
   do
     let pair = classifyPath (dirTable nodes) path
@@ -148,7 +148,7 @@ classifyEntry root base nodes (status, path) =
     pure (FileChange path refined pkg)
 
 -- | 内部：只对修改过的 `.vuna` 代码做「是否只改注释」判定。
-refineKind : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> String -> String -> ChangeKind -> String -> Eff r ChangeKind
+refineKind : {r : Row} -> String -> String -> String -> ChangeKind -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) ChangeKind
 refineKind root base status kind path =
   if status == "M" && endsWith ".vuna" path && isCodeKind kind then
     do
@@ -166,7 +166,7 @@ isCodeKind : ChangeKind -> Bool
 isCodeKind k = kindEq k CLib || kindEq k CApp || kindEq k CTest
 
 -- | 内部：取 base 版本的文件内容。
-gitShow : HasEff FsOp r, HasEff ProcessOp r => String -> String -> String -> String -> Eff r (Maybe String)
+gitShow : {r : Row} -> String -> String -> String -> String -> Eff (EffLabel FsOp :: EffLabel ProcessOp :: r) (Maybe String)
 gitShow root base path out =
   do
     code <-
@@ -179,7 +179,7 @@ gitShow root base path out =
       pure Nothing
 
 -- | 内部：取工作树版本的文件内容；不存在给 `Nothing`。
-readNew : HasEff FsOp r => String -> String -> Eff r (Maybe String)
+readNew : {r : Row} -> String -> String -> Eff (EffLabel FsOp :: r) (Maybe String)
 readNew root path =
   do
     let abs = "${root}/${path}"

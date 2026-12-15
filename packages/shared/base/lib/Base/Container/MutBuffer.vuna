@@ -1,7 +1,7 @@
 -- | 变长字节缓冲：句柄是普通值，元素固定为字节（没有元素类型参数）。
 --
 -- 追加原地进行，容量不足时按倍数增长；`toString` 取一次快照（复制成新字符串）。
--- 分配与读写要求 `Member MutOp r`，`withMutBuffer` 在结束时关闭标记。
+-- 分配与读写要求 `MutOp :: r`，`withMutBuffer` 在结束时关闭标记。
 -- 需要类型级生命周期（句柄不能逃出作用域）时用同模块的 `Scoped` 变体 + `Base.Container.Scope`。
 module Base.Container.MutBuffer where
 
@@ -22,36 +22,36 @@ export raw : MutBuffer -> @vuna@MBuffer
 raw (MutBuffer r) = r
 
 -- | 分配一个空缓冲。
-export new : {r : Row} -> {w : Member MutOp r} -> Eff r MutBuffer
+export new : {r : Row} -> Eff (MutOp :: r) MutBuffer
 new = pure (MutBuffer (@vuna@prim_mbufNew (natToInt 0)))
 
 -- | 追加一个字符串的字节。
-export append : {r : Row} -> {w : Member MutOp r} -> MutBuffer -> String -> Eff r Unit
+export append : {r : Row} -> MutBuffer -> String -> Eff (MutOp :: r) Unit
 append m s =
   do
     _ <- raise (@vuna@prim_mbufAppend (raw m) s)
     pure MkUnit
 
 -- | 追加一个字节（取低 8 位，不做 UTF-8 校验）。
-export appendChar : {r : Row} -> {w : Member MutOp r} -> MutBuffer -> Int -> Eff r Unit
+export appendChar : {r : Row} -> MutBuffer -> Int -> Eff (MutOp :: r) Unit
 appendChar m c =
   do
     _ <- raise (@vuna@prim_mbufAppendChar (raw m) c)
     pure MkUnit
 
 -- | 当前字节数。
-export size : {r : Row} -> {w : Member MutOp r} -> MutBuffer -> Eff r Nat
+export size : {r : Row} -> MutBuffer -> Eff (MutOp :: r) Nat
 size m = pure (natFromInt (@vuna@prim_mbufLen (raw m)))
 
 -- | 清空内容（容量保留）。
-export clear : {r : Row} -> {w : Member MutOp r} -> MutBuffer -> Eff r Unit
+export clear : {r : Row} -> MutBuffer -> Eff (MutOp :: r) Unit
 clear m =
   do
     _ <- raise (@vuna@prim_mbufClear (raw m))
     pure MkUnit
 
 -- | 取当前内容的快照字符串（之后继续追加不影响已取出的串）。
-export toString : {r : Row} -> {w : Member MutOp r} -> MutBuffer -> Eff r String
+export toString : {r : Row} -> MutBuffer -> Eff (MutOp :: r) String
 toString m = pure (@vuna@prim_mbufToString (raw m))
 
 -- | 引入一个空缓冲的作用域：结束时标记关闭、内容丢弃。

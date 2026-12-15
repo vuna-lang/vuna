@@ -1,11 +1,11 @@
 import Base
--- 具体行条目的重复候选是同一标记：嵌套作用域里 `Member` 取最近的头部，不报歧义。
+-- 同一标记在嵌套作用域里重复出现：行是集合，`dropEffHead` 关闭一层不改变集合语义，不报歧义。
 import Base.Effect.Core as Eff
 import Base.Class.Monad
 
 data Mark : Type where
 
-readMark : {r : Row} -> {w : Member Mark r} -> Eff r Int
+readMark : {r : Row} -> Eff (Mark :: r) Int
 readMark = pure 1
 
 nested : Eff (Mark :: Nil) Int

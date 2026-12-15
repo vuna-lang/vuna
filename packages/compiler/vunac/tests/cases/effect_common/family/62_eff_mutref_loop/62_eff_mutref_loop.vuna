@@ -6,7 +6,7 @@ import Base.Container.MutRef as MutRef
 import Base.Data.Nat as Nat
 import Base.Class.Monad
 
-loop : {r : Row} -> {w : Member MutOp r} -> MutRef Int -> Nat -> Eff r Int
+loop : {r : Row} -> MutRef Int -> Nat -> Eff (MutOp :: r) Int
 loop counter n =
   case n of
     Zero => pure 0

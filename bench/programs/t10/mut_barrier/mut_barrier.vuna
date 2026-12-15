@@ -10,7 +10,7 @@ record Cell where
   a : Int
   b : Int
 
-churn : {r : Row} -> {w : Member MutOp r} -> MutArray Cell -> Int -> Int -> Int -> Eff r Int
+churn : {r : Row} -> MutArray Cell -> Int -> Int -> Int -> Eff (MutOp :: r) Int
 churn arr k n acc =
   if k <= 0 then
     pure acc

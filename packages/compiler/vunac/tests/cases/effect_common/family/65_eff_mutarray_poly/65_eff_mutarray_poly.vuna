@@ -5,10 +5,10 @@ import Base.Effect.MutOp
 import Base.Container.MutArray as MutArray
 import Base.Class.Monad
 
-writeFirst : {a : Type} -> {r : Row} -> {w : Member MutOp r} -> MutArray a -> a -> Eff r Unit
+writeFirst : {a : Type} -> {r : Row} -> MutArray a -> a -> Eff (MutOp :: r) Unit
 writeFirst dst v = MutArray.set dst 0 v
 
-readFirst : {a : Type} -> {r : Row} -> {w : Member MutOp r} -> MutArray a -> Eff r a
+readFirst : {a : Type} -> {r : Row} -> MutArray a -> Eff (MutOp :: r) a
 readFirst dst = MutArray.get dst 0
 
 main : Int

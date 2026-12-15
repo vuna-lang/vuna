@@ -45,19 +45,19 @@ parseArgsIn : List String -> List String -> Check Parsed
 parseArgsIn path more = parseTableArgs "vuna-release" Spec.commands path more
 
 -- | 内部：用法错误。
-usageFor : HasEff ConsoleOp r => List String -> Eff r Int
+usageFor : {r : Row} -> List String -> Eff (EffLabel ConsoleOp :: r) Int
 usageFor path =
   usageErrorInAs "vuna-release" Spec.commands (renderOverviewAs "vuna-release" Spec.commands) path
 
 -- | 内部：打印一行并失败。
-failWith : HasEff ConsoleOp r => String -> Eff r Int
+failWith : {r : Row} -> String -> Eff (EffLabel ConsoleOp :: r) Int
 failWith message =
   do
     _ <- consolePrint "${message}\n"
     pure 1
 
 -- | `version`：打印 `vuna.toml` 的 workspace 版本（`--tag` 带 `v` 前缀）。
-versionArgs : HasEff FsOp r, HasEff ConsoleOp r => List String -> Eff r Int
+versionArgs : {r : Row} -> List String -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: r) Int
 versionArgs more =
   case parseArgsIn ["version"] more of
     ErrC e => toolError (diagText e)
@@ -72,14 +72,14 @@ versionArgs more =
             Just version => printVersion (flagSet parsed "tag") version
 
 -- | 内部：打印版本号（`--tag` 带 `v` 前缀）。
-printVersion : HasEff ConsoleOp r => Bool -> String -> Eff r Int
+printVersion : {r : Row} -> Bool -> String -> Eff (EffLabel ConsoleOp :: r) Int
 printVersion asTag version =
   do
     _ <- consolePrint (if asTag then "v${version}\n" else "${version}\n")
     pure 0
 
 -- | `channel`：由已发布 tag 解析某个通道的当前指向。
-channelArgs : HasEff ConsoleOp r => List String -> Eff r Int
+channelArgs : {r : Row} -> List String -> Eff (EffLabel ConsoleOp :: r) Int
 channelArgs more =
   case parseArgsIn ["channel"] more of
     ErrC e => toolError (diagText e)
@@ -94,7 +94,7 @@ channelArgs more =
             Just channel => resolveChannel channel (parseTags tags)
 
 -- | 内部：解析通道并打印结果。
-resolveChannel : HasEff ConsoleOp r => Channel.Channel -> (List Semver.Version, List String) -> Eff r Int
+resolveChannel : {r : Row} -> Channel.Channel -> (List Semver.Version, List String) -> Eff (EffLabel ConsoleOp :: r) Int
 resolveChannel channel parsedTags =
   case secondOf parsedTags of
     [] =>
@@ -113,7 +113,7 @@ resolveChannel channel parsedTags =
         pure 1
 
 -- | `check`：发布门禁。
-checkArgs : HasEff FsOp r, HasEff ConsoleOp r => List String -> Eff r Int
+checkArgs : {r : Row} -> List String -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: r) Int
 checkArgs more =
   case parseArgsIn ["check"] more of
     ErrC e => toolError (diagText e)
@@ -129,7 +129,7 @@ checkArgs more =
               Just release => runCheck release parsed
 
 -- | 内部：跑全部发布门禁。
-runCheck : HasEff FsOp r, HasEff ConsoleOp r => Semver.Version -> Parsed -> Eff r Int
+runCheck : {r : Row} -> Semver.Version -> Parsed -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: r) Int
 runCheck release parsed =
   let
     allowPublished = flagSet parsed "allow-published"
@@ -168,7 +168,7 @@ concatMapAll : List (List String) -> List String
 concatMapAll lists = List.concatMap (\errors => errors) lists
 
 -- | 内部：`TODO.md` 门禁。
-checkTodoFile : HasEff FsOp r => Semver.Version -> String -> Eff r (List String)
+checkTodoFile : {r : Row} -> Semver.Version -> String -> Eff (EffLabel FsOp :: r) (List String)
 checkTodoFile release path =
   do
     exists <- fsFileExists path
@@ -181,7 +181,7 @@ checkTodoFile release path =
       pure ["${path}: 文件不存在"]
 
 -- | 内部：`CHANGELOG.md` 门禁（只对正式版生效）。
-checkChangelogFile : HasEff FsOp r => Semver.Version -> String -> Eff r (List String)
+checkChangelogFile : {r : Row} -> Semver.Version -> String -> Eff (EffLabel FsOp :: r) (List String)
 checkChangelogFile release path =
   if not (Semver.isStable release) then
     pure []
@@ -197,7 +197,7 @@ checkChangelogFile release path =
         pure ["${path}: 正式版发布必须有 CHANGELOG 段"]
 
 -- | 内部：逐个目录扫描 `BOOTSTRAP-TODO`。
-checkSources : HasEff FsOp r => Semver.Version -> List String -> Eff r (List String)
+checkSources : {r : Row} -> Semver.Version -> List String -> Eff (EffLabel FsOp :: r) (List String)
 checkSources _release [] = pure []
 checkSources release (root :: rest) =
   do
@@ -211,7 +211,7 @@ isTestPath : String -> Bool
 isTestPath path = String.contains "/tests/" path
 
 -- | 内部：逐个文件扫描 `BOOTSTRAP-TODO`。
-checkFiles : HasEff FsOp r => Semver.Version -> List String -> Eff r (List String)
+checkFiles : {r : Row} -> Semver.Version -> List String -> Eff (EffLabel FsOp :: r) (List String)
 checkFiles _release [] = pure []
 checkFiles release (file :: rest) =
   if isTestPath file then

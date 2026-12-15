@@ -10,32 +10,32 @@ import Base.Effect.Console as EffConsole
 import Base.Effect.CoreApi as EffTypes
 
 -- | 用法 / 前提错误：打印并返回 2。
-export toolError : HasEff ConsoleOp r => String -> Eff r Int
+export toolError : {r : Row} -> String -> Eff (EffLabel ConsoleOp :: r) Int
 toolError e =
   do
     _ <- consolePrint "error: ${e}\n"
     pure 2
 
 -- | 被检查代码或查询的语义失败：打印并返回 1。
-export toolFailure : HasEff ConsoleOp r => String -> Eff r Int
+export toolFailure : {r : Row} -> String -> Eff (EffLabel ConsoleOp :: r) Int
 toolFailure e =
   do
     _ <- consolePrint "error: ${e}\n"
     pure 1
 
 -- | 输入路径存在性守卫：打印第一个缺失路径并返回 2。
-export missingPathError : HasEff ConsoleOp r => String -> Eff r Int
+export missingPathError : {r : Row} -> String -> Eff (EffLabel ConsoleOp :: r) Int
 missingPathError path = toolError "no such file: ${path}"
 
 -- | 用法错误：打印该命令的用法行与帮助入口，返回 2。`fallback` 用于路径未登记的情况。
-export usageErrorIn : HasEff ConsoleOp r => List Cmd -> String -> List String -> Eff r Int
+export usageErrorIn : {r : Row} -> List Cmd -> String -> List String -> Eff (EffLabel ConsoleOp :: r) Int
 usageErrorIn cmds fallback path =
   do
     _ <- consolePrint (usageTextIn cmds fallback path)
     pure 2
 
 -- | 用法错误（指定程序名；独立二进制用）。未登记路径给 `fallback`（通常是总览）。
-export usageErrorInAs : HasEff ConsoleOp r => String -> List Cmd -> String -> List String -> Eff r Int
+export usageErrorInAs : {r : Row} -> String -> List Cmd -> String -> List String -> Eff (EffLabel ConsoleOp :: r) Int
 usageErrorInAs prog cmds fallback path =
   do
     _ <- consolePrint (usageTextInAs prog cmds fallback path)
@@ -62,7 +62,7 @@ joinWords [one] = one
 joinWords (one :: rest) = "${one} ${joinWords rest}"
 
 -- | 未知子命令：打印候选建议与帮助入口，返回 2。
-export unknownSubcommand : HasEff ConsoleOp r => List String -> String -> List String -> Eff r Int
+export unknownSubcommand : {r : Row} -> List String -> String -> List String -> Eff (EffLabel ConsoleOp :: r) Int
 unknownSubcommand parent bad candidates =
   do
     _ <- consolePrint (unknownSubcommandText (joinWords parent) bad candidates)
@@ -77,7 +77,7 @@ unknownSubcommandText parent bad candidates =
     Nothing => "error: unknown `vuna ${parent}` subcommand `${bad}`\nrun `vuna help ${parent}`\n"
 
 -- | 已移除 / 已改名的命令：打印迁移提示并返回 2。
-export removedCommand : HasEff ConsoleOp r => String -> String -> Eff r Int
+export removedCommand : {r : Row} -> String -> String -> Eff (EffLabel ConsoleOp :: r) Int
 removedCommand name hint =
   do
     _ <- consolePrint "error: `${name}` has been removed; ${hint}\n"

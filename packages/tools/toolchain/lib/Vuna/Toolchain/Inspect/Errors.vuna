@@ -99,7 +99,7 @@ matchesPrefix : String -> String -> Bool
 matchesPrefix prefix code = startsWith prefix code
 
 -- | 内部：打印一条条目的完整信息：码、消息、说明、严重度 / 阶段 / 分类，有示例时附示例路径。
-printInfo : HasEff FsOp r, HasEff ConsoleOp r => Info -> Eff r Int
+printInfo : {r : Row} -> Info -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: r) Int
 printInfo i =
   do
     _ <- consolePrint "${i.infoCode}\n"
@@ -117,7 +117,7 @@ printInfo i =
       Nothing => pure 0
 
 -- | 内部：逐条打印 `code  desc`；`prefix` 非空时只打印码以它开头的条目。
-listInfos : HasEff ConsoleOp r => List Info -> String -> Eff r Int
+listInfos : {r : Row} -> List Info -> String -> Eff (EffLabel ConsoleOp :: r) Int
 listInfos [] prefix = pure 0
 listInfos (i :: rest) prefix =
   do
@@ -129,7 +129,7 @@ listInfos (i :: rest) prefix =
     listInfos rest prefix
 
 -- | 内部：查询一条错误码；不存在时打印错误并返回 2。
-explainCode : HasEff FsOp r, HasEff ConsoleOp r => String -> String -> Bool -> Eff r Int
+explainCode : {r : Row} -> String -> String -> Bool -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: r) Int
 explainCode prog code json =
   case findInfo code allInfos of
     Nothing =>
@@ -147,7 +147,7 @@ explainCode prog code json =
     Just i => if json then printInfoJson i else printInfo i
 
 -- | `errors list [PREFIX] [--json]` 的入口。
-export runExplainList : HasEff FsOp r, HasEff ConsoleOp r => String -> List String -> Eff r Int
+export runExplainList : {r : Row} -> String -> List String -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: r) Int
 runExplainList prog args =
   case parseTableArgs prog InspectSpec.commands ["errors", "list"] args of
     ErrC e => explainUsageError (diagText e)
@@ -158,7 +158,7 @@ runExplainList prog args =
           if flagSet parsed "json" then listInfosJson allInfos prefix else listInfos allInfos prefix
 
 -- | `errors explain <CODE> [--json]` 的入口。
-export runExplainCode : HasEff FsOp r, HasEff ConsoleOp r => String -> List String -> Eff r Int
+export runExplainCode : {r : Row} -> String -> List String -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: r) Int
 runExplainCode prog args =
   case parseTableArgs prog InspectSpec.commands ["errors", "explain"] args of
     ErrC e => explainUsageError (diagText e)
@@ -169,7 +169,7 @@ runExplainCode prog args =
         _ => explainUsageError "exactly one diagnostic code expected"
 
 -- | 内部：参数错误的统一出口（exit 2）。
-explainUsageError : HasEff ConsoleOp r => String -> Eff r Int
+explainUsageError : {r : Row} -> String -> Eff (EffLabel ConsoleOp :: r) Int
 explainUsageError msg =
   do
     _ <- consolePrint "error: ${msg}\n"
@@ -177,7 +177,7 @@ explainUsageError msg =
 
 -- | 内部：JSON 输出一条条目（`errors explain --json`）。本地转义，不依赖 `Vuna.Json`
 -- （避免把 Explain 加进 Json 的依赖扇出）。
-printInfoJson : HasEff FsOp r, HasEff ConsoleOp r => Info -> Eff r Int
+printInfoJson : {r : Row} -> Info -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: r) Int
 printInfoJson i =
   do
     json <- infoJson i
@@ -186,7 +186,7 @@ printInfoJson i =
 
 -- | 内部：一条条目的 JSON 对象：`code` / `message` / `meaning` / `severity` / `phase` /
 -- `category` / `example`（无示例为 `null`）。
-infoJson : HasEff FsOp r => Info -> Eff r String
+infoJson : {r : Row} -> Info -> Eff (EffLabel FsOp :: r) String
 infoJson i =
   do
     example <- exampleOf i.infoCode
@@ -225,7 +225,7 @@ hexDigit : Int -> Int
 hexDigit n = if n < 10 then 48 + n else 87 + n
 
 -- | 内部：`--list --json`：`{"codes":[...]}`，元素与 [Vuna.Explain.infoJson] 同一形状。
-listInfosJson : HasEff FsOp r, HasEff ConsoleOp r => List Info -> String -> Eff r Int
+listInfosJson : {r : Row} -> List Info -> String -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: r) Int
 listInfosJson infos prefix =
   do
     rendered <- mapEff infoJson (filter (matchesInfoPrefix prefix) infos)

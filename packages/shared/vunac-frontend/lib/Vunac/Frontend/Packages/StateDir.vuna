@@ -64,7 +64,7 @@ pkgStateDirOfEnv pkgDir override writable cacheRoot =
 
 -- | 包目录能否承载状态：建目录 + 写探针 + 删探针；失败收成 `False`，不冒泡。
 -- 空包目录（base-only 上下文）没有可写的「包内」位置，直接当不可写。
-pkgDirWritableEff : HasEff FsOp r => String -> Eff r Bool
+pkgDirWritableEff : {r : Row} -> String -> Eff (EffLabel FsOp :: r) Bool
 pkgDirWritableEff pkgDir =
   if pkgDir == "" then
     pure False
@@ -88,7 +88,7 @@ pkgDirWritableEff pkgDir =
         )
 
 -- | 解析当前包的状态目录（不创建）。
-export pkgStateDirEff : HasEff FsOp r, HasEff EnvOp r => String -> Eff r String
+export pkgStateDirEff : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) String
 pkgStateDirEff pkgDir =
   do
     override <- envGetEnv pkgStateEnv
@@ -104,7 +104,7 @@ pkgStateDirEff pkgDir =
           pure (pkgStateDirOfEnv pkgDir "" writable cacheRoot)
 
 -- | 解析并确保状态目录存在；建不出来时让 `FsErrorOp` 直接冒泡（不静默丢弃缓存）。
-export ensurePkgStateDirEff : HasEff FsOp r, HasEff EnvOp r => String -> Eff r String
+export ensurePkgStateDirEff : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) String
 ensurePkgStateDirEff pkgDir =
   do
     dir <- pkgStateDirEff pkgDir
@@ -136,7 +136,7 @@ export pkgNativeDirOf : String -> String -> String
 pkgNativeDirOf stateDir pkgKey = "${nativeDirOf stateDir}/${pkgKey}"
 
 -- | 递归建目录（`fsMakeDir` 只建一层）；fuel 用路径长度上界守卫。
-export ensureDirEff : HasEff FsOp r => Int -> String -> Eff r Int
+export ensureDirEff : {r : Row} -> Int -> String -> Eff (EffLabel FsOp :: r) Int
 ensureDirEff fuel path =
   if fuel <= 0 then
     pure 1
@@ -154,7 +154,7 @@ ensureDirEff fuel path =
           if stillMissing then pure 0 else fsMakeDir path
 
 -- 内部：路径存在且是目录（不存在返回 `False`，不触碰 `fsIsDirectory` 的前置守卫）。
-pathIsDir : HasEff FsOp r => String -> Eff r Bool
+pathIsDir : {r : Row} -> String -> Eff (EffLabel FsOp :: r) Bool
 pathIsDir path =
   do
     exists <- fsFileExists path

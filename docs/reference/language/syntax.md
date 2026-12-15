@@ -125,7 +125,6 @@
 | QTT 量词 | `(0 x : T) -> U` / `(1 x : T) -> U` / `(? x : T) -> U` | 0 = 擦除，1 = 线性（恰好一次），`?` = 仿射（至多一次），缺省 = ω | [types.md](types.md) |
 | 自由小写名 | `vhead : Vec n a -> a` | 自动量化为隐式参数（`{a : Type}` 等），不需要显式 `forall` | `Elab.Driver`、[types.md](types.md) |
 | 约束前缀 | `f : Eq a, Show a => a -> String` | 允许顶层签名、`where` / `let` 绑定签名、class 方法与 class 头；`axiom` / 构造子 / 字段 / instance 方法报 `PS_ConstraintUnsupportedHere` | [records.md](records.md) |
-| `HasEff` 签名糖 | `HasEff ConsoleOp r => ...` | 展开成 `Member (EffLabel ConsoleOp) r` + 隐式 `Rig0` 证明 binder | [effects.md](effects.md) |
 | 类型层字面量 | `Vec 3 a`、`Box "books"` | 只放行 `Int` / `String`；其它（含浮点）报 invalid type expression | [types.md](types.md) |
 | 索引族应用 | `Vec (Succ n) a` | 索引构造子按名字解析 | [types.md](types.md) |
 | 元组类型 | `(Int, String)` | `Base.Data.Tuple.Tuple2 Int String`（扁平，不嵌套；糖绑定 canonical 族） | `Loader.Resolve` |
@@ -202,7 +201,7 @@ metric opaque
 | --- | --- | --- | --- |
 | 行类型 | `Eff [ConsoleOp, FooOp Nat] Nat` | 行就是列表字面量，元素是效应族（裸标签自动包成 `EffLabel`） | [effects.md](effects.md) |
 | 显式标签条目 | `Eff [EffLabel ConsoleOp] Nat` | 与 `Eff [ConsoleOp]` 等价；每族只出现一次 | [effects.md](effects.md) |
-| `Member` / `HasEff` 约束 | `{w : Member (EffLabel ConsoleOp) r}` / `HasEff ConsoleOp r =>` | 后者是签名糖，展开为 `Member (EffLabel ConsoleOp) r`；能力标记用显式 `Member MutOp r` | [effects.md](effects.md) |
+| 效应行 | `Eff (EffLabel ConsoleOp :: r) a` | 行是条目集合，`::` 是条目 + 尾；调用点按集合合一 | [effects.md](effects.md) |
 | `perform` | `perform (Print s)` | 结果类型 = op 的索引 | `Elab.Term.Impl` |
 | `handle` | `handle comp { return x -> pure x`，随后每个 `Print msg k -> ...` 一行，`}` 收尾 | 省略 `return` 时是 `\x => x` | `Elab.Term.Impl` |
 | `effect` 声明 | `effect console`，随后每行 `fun print : String -> Nat` | 生成 op 族 `ConsoleOp` 与 sender `print`（`ctl` / 类型参数暂不支持） | `Loader.Effects`、[effects.md](effects.md) |

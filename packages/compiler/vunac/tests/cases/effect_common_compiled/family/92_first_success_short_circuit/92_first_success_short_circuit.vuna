@@ -6,13 +6,13 @@ import Base.Effect.MutOp
 import Base.Container.MutRef as MutRef
 import Base.Class.Monad
 
-afterHit : {r : Row} -> {w : Member MutOp r} -> MutRef Int -> Eff r (Maybe Int)
+afterHit : {r : Row} -> MutRef Int -> Eff (MutOp :: r) (Maybe Int)
 afterHit hit =
   do
     MutRef.write hit 1
     pure (Just 8)
 
-failAfter : {r : Row} -> {w : Member MutOp r} -> MutRef Int -> Eff r (Maybe Int)
+failAfter : {r : Row} -> MutRef Int -> Eff (MutOp :: r) (Maybe Int)
 failAfter miss =
   do
     MutRef.write miss 1

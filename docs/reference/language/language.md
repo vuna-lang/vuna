@@ -161,22 +161,21 @@ instance 方法签名写 `=>` 报 `[PS_ConstraintUnsupportedHere]`。
 组内的多个名字展开成嵌套 Pi，解析器把这段 Pi 前缀搬到返回类型上，约束本身仍是 `C a b`。
 多名字 binder 同样适用于普通 `(x y : T) -> ...` / `{x y : T} -> ...` 形态。
 
-## 成员约束
+## 效应行
 
-`HasEff e r => ...` 是签名糖，不是 class：它展开成 `Member (EffLabel e) r`（`Member` 是
-2 个索引的归纳族：行条目 + 行）。编译器生成隐式 `{_member : Member (EffLabel e) r}` 证明
-binder（`Rig0`），并把 `r` 的域量化为 `Row`；`e` 是 `Type -> Type` 的 op 族。
+效应成员直接写在动作的行里，没有签名糖、没有成员证明：
 
 ```vuna
-consolePrint : HasEff ConsoleOp r => String -> Eff r Nat
+consolePrint : {r : Row} -> String -> Eff (EffLabel ConsoleOp :: r) Nat
 consolePrint s = sendCore (EffLabel ConsoleOp) "console" (Print s)
 ```
 
-- 行里没有实例名：每族一个实例，调用点不选实例。能力标记没有签名糖，写显式
-  `{w : Member MutOp r}`。
-- 显式 binder 形式 `{w : Member (EffLabel e) r}` 也可以，此时 `r : Row` 要自己声明。
-- `HasEff` 约束只在顶层签名支持，`where` / `let` 绑定签名里报 `[TC_ConstraintNotDict]`。
-- 行、求解与 `rowRem` 的完整规则见 [effects.md](effects.md)。
+- `Eff (E1 :: E2 :: r) a` 表示“行至少含这些条目”，调用点的实际行按集合合一；顺序不影响
+  类型相等（`[A, B] ≡ [B, A]`）。
+- 能力标记 `MutOp` 就是普通行条目：读写签名写 `Eff (MutOp :: r)`；`with*` 在作用域结束时用
+  `dropEffHead` 关闭标记。
+- 行里没有实例名：每族一个实例，调用点不选实例。
+- 行的合一、删除（`rowRestrict`）与拼接（`rowExtend`）规则见 [effects.md](effects.md)。
 
 ## 源码写法惯例
 

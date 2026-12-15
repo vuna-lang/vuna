@@ -29,7 +29,7 @@ import Base.Effect.Process as EffProcess
 
 -- | `vuna deps add` 的入口：解析 `--dry-run` / `--no-fetch` 与位置参数（`<name>[@<version>]`，
 -- 可选 `DIR`，默认 `.`）；参数个数或用法错误打印 `error: ...` 并返回 2。
-export runAdd : HasEff FsOp r, HasEff ConsoleOp r, HasEff EnvOp r, HasEff ProcessOp r => List String -> Eff r Int
+export runAdd : {r : Row} -> List String -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Int
 runAdd args =
   case parseCmdArgs ["deps", "add"] args of
     ErrC e => addFailText (diagText e)
@@ -57,7 +57,7 @@ splitSpecGo (c :: rest) acc =
 -- | 内部：在 `dir` 的 manifest 里加上 `spec` 声明的依赖：先按 `[registry].index` 查条目与发布，
 -- 再交给 [Vuna.Toolchain.Add.writeAndFetch] 写回并（可选）取包。缺 manifest / 缺索引 / 索引里没有
 -- 该包或该版本都打印 `error:` 并返回非零退出码。
-addAt : HasEff FsOp r, HasEff ConsoleOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> String -> Bool -> Bool -> Eff r Int
+addAt : {r : Row} -> String -> String -> Bool -> Bool -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Int
 addAt dir spec dry noFetch =
   do
     abs <- absolutePath dir
@@ -91,7 +91,7 @@ addAt dir spec dry noFetch =
 -- | 内部：写回依赖行并按需取包：`--dry-run` 只打印将要写入的行；内容未变时只提示已是最新；
 -- 否则原子写回 manifest。三种成功路径都按 `--no-fetch` 决定是否继续调用 `fetchAt`。
 -- 别名已是子表形式（`[dependencies.<alias>]`）时报错让用户手改。
-writeAndFetch : HasEff FsOp r, HasEff ConsoleOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> String -> String -> Release -> Bool -> Bool -> String -> Eff r Int
+writeAndFetch : {r : Row} -> String -> String -> String -> Release -> Bool -> Bool -> String -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Int
 writeAndFetch manifestPath raw alias release dry noFetch abs =
   if hasSubtable alias raw then
     addFailText "dependency ${alias} is a subtable; edit [dependencies.${alias}] manually"
@@ -188,14 +188,14 @@ isAliasLine alias t =
     False
 
 -- | 内部：打印诊断文本并返回退出码 1。
-printAddDiag : HasEff ConsoleOp r => Diagnostic -> Eff r Int
+printAddDiag : {r : Row} -> Diagnostic -> Eff (EffLabel ConsoleOp :: r) Int
 printAddDiag d =
   do
     _ <- consolePrint (diagText d ++ "\n")
     pure 1
 
 -- | 内部：打印 `error: <msg>` 并返回退出码 2（用法 / 输入错误）。
-addFailText : HasEff ConsoleOp r => String -> Eff r Int
+addFailText : {r : Row} -> String -> Eff (EffLabel ConsoleOp :: r) Int
 addFailText msg =
   do
     _ <- consolePrint "error: ${msg}\n"

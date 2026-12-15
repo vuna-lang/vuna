@@ -7,7 +7,7 @@
 ## 1. 结论
 
 效应是**箭头类型的一部分**（`a ->{r} b`）：行可推断、可多态，纯函数是空行。用户面不存在
-`Eff` 包装、`do` / `<-` / `pure`、`HasEff` / `Member` 证明。`effect` 声明是「name + 每操作
+`Eff` 包装、`do` / `<-` / `pure`（`HasEff` / `Member` 证明已删除）。`effect` 声明是「name + 每操作
 签名」，handler 是一等值，`with` 作用域是主形态。
 
 消失的只有 `Eff` 这个动作 monad；`Monad` 这个类保留（见 §5）。
@@ -91,7 +91,7 @@ effect ask(a)
 
 - 保留：`Maybe` / `Result` / `State` / `List` / Parser 的 `Monad` 与 `do`；
   `Base.Effect.Pure.*`；`Mut*` 的 `Scoped*` 线性句柄。
-- 删除：`Monad (Eff r)` 与 `Eff` 本身；`HasEff` / `Member` / `resIdx` / `Scoped` / `runPure`。
+- 删除：`Monad (Eff r)` 与 `Eff` 本身；`resIdx` / `Scoped` / `runPure`（`HasEff` / `Member` 已删除）。
 - 判据：失败是**值的一部分**（查找、校验、解析结果）用 `Maybe` / `Result`；失败是**控制流**
   （跨层 catch、cleanup、资源释放）用 effect。不用 transformer 栈模拟 effect。
 - monad ↔ effect 的桥由 handler 提供，每个 API 只暴露一个方向
@@ -147,6 +147,6 @@ effect ask(a)
 ## 11. 迁移节奏
 
 新语法只能在**锚点已经认识它**之后写进 TCB：实现与发布在前，`base` / `vunac-driver` /
-`tools` 的源码改写在后（至少两轮发布）。删除旧写法（`Eff` / `do`-for-Eff / `HasEff` /
-`Member` / `Scoped` / `runPure`）排进 `TODO.md` 的允许版本，并与实现 PR 分开。
+`tools` 的源码改写在后（至少两轮发布）。删除旧写法（`Eff` / `do`-for-Eff /
+`Scoped` / `runPure`）排进 `TODO.md` 的允许版本，并与实现 PR 分开。
 排期与验收在 epic gh#1122。

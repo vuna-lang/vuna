@@ -9,7 +9,7 @@ import Base.Class.Monad
 record Holder where
   h : MutRef Int
 
-readAll : {r : Row} -> {w : Member MutOp r} -> List (MutRef Int) -> Eff r (List Int)
+readAll : {r : Row} -> List (MutRef Int) -> Eff (MutOp :: r) (List Int)
 readAll xs =
   case xs of
     [] => pure []
@@ -25,7 +25,7 @@ sumList xs =
     [] => 0
     y :: ys => y + sumList ys
 
-makeHolder : {r : Row} -> {w : Member MutOp r} -> Eff r Holder
+makeHolder : {r : Row} -> Eff (MutOp :: r) Holder
 makeHolder =
   do
     a <- MutRef.new 1

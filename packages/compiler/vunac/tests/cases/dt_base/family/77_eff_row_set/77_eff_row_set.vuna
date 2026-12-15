@@ -41,8 +41,8 @@ runDuplicate comp =
     EPrint s k -> k 2
   }
 
--- 集合并：`rowAppend` 对重复条目折叠。
-appendUnion : Eff (Eff.rowAppend [Alpha] [Alpha]) Int -> Eff [Alpha] Int
+-- 集合并：`rowExtend` 对重复条目折叠。
+appendUnion : Eff (Eff.rowExtend [Alpha] [Alpha]) Int -> Eff [Alpha] Int
 appendUnion e = e
 
 main : Int

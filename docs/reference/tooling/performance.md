@@ -117,7 +117,7 @@ hello world）、`defs-{10,100,1000}`（单文件顶层定义数）、`mods-{10,
 ## 效应行改动的性能预算
 
 行表示、handler 派发、`EffLabel` 标签与 `Mut*` 表示会改变生成代码的运行时形状——类型层的
-行条目 / `Member` 证明 / `EffLabel` / `MutOp` 是擦除的，但把一次操作改成一次 `perform`、或改变
+行条目 / `EffLabel` / `MutOp` 是擦除的，但把一次操作改成一次 `perform`、或改变
 派发路径，直接进产物。改这些路径的 PR 在合并前跑同一组固定选择，并把 CPU 口径写进描述：
 
 ```console
@@ -133,7 +133,7 @@ bash bench/compiler.sh --check          # 动 Core / elab / 派发时
   不能靠放宽阈值过。
 - `mut_*` / `micro_mut_ref` 是直接原语的预算：容器操作保持隐藏原语 + 擦除标记，不按操作
   付 handler 派发。
-- 行条目、`Member` 证明、`EffLabel` / `MutOp` 的类型形状属于擦除层：不改变生成代码的控制流，
+- 行条目、`EffLabel` / `MutOp` 的类型形状属于擦除层：不改变生成代码的控制流，
   不要求重标；`--check` 有波动时按[测量纪律](#测量纪律)用同一二进制复跑，先排除负载。
 - 读数与基线只以 `bench/baselines/programs.json` / `compiler.json` 为准，本页不记录数字。
 

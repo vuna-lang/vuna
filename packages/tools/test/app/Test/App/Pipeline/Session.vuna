@@ -86,7 +86,7 @@ sesEvalAuxOf s = s.sesEvalAux
 
 -- | 内部：用 base 目录自己的包上下文（`contextForDir`）读依赖接口——包身份、包环境、
 -- 依赖图都从它的 manifest 推出，与 `vuna check <base>` 写侧完全同口径。
-readBaseIfaces : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> Eff r (Maybe (List ElabUnit))
+readBaseIfaces : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Maybe (List ElabUnit))
 readBaseIfaces baseDir =
   do
     ctxR <- contextForDir baseDir
@@ -97,7 +97,7 @@ readBaseIfaces baseDir =
 -- | 内部：会话可用性——缓存目录命中就直接用，否则读一次接口并写回（读失败或为空
 -- 给 `Nothing`）。读失败时用本进程编译器 check 一次 base：内建 `Core` 不同的编译器代际
 -- 各有自己的状态命名空间（见 `Vunac.Driver.StoreNs`），另一代写下的接口不可直接复用。
-ensureSession : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r, Member MutOp r => MutRef Session -> String -> Eff r (Maybe (List ElabUnit))
+ensureSession : {r : Row} -> MutRef Session -> String -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: MutOp :: r) (Maybe (List ElabUnit))
 ensureSession sess baseDir =
   do
     s <- MutRef.read sess
@@ -121,7 +121,7 @@ ensureSession sess baseDir =
                     Just ifaces => commitSession sess s baseDir ifaces
 
 -- | 内部：把读到的依赖接口写回会话。
-commitSession : {r : Row} -> {w : Member MutOp r} -> MutRef Session -> Session -> String -> List ElabUnit -> Eff r (Maybe (List ElabUnit))
+commitSession : {r : Row} -> MutRef Session -> Session -> String -> List ElabUnit -> Eff (MutOp :: r) (Maybe (List ElabUnit))
 commitSession sess s baseDir ifaces =
   if listLength ifaces == 0 then
     pure Nothing
@@ -131,7 +131,7 @@ commitSession sess s baseDir ifaces =
       pure (Just ifaces)
 
 -- | 内部：用本进程编译器 check 一次 base，把接口写进当前代际的命名空间。
-warmBaseIfaces : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> Eff r Bool
+warmBaseIfaces : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Bool
 warmBaseIfaces baseDir =
   do
     pkgR <- loadPackage baseDir
@@ -147,7 +147,7 @@ warmBaseIfaces baseDir =
             )
 
 -- | check 样本：会话不可用返回 `Nothing`（调用方改走全量 `checkFile`）。
-export sessionCheckSample : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r, Member MutOp r => MutRef Session -> String -> String -> Eff r (Maybe CheckSample)
+export sessionCheckSample : {r : Row} -> MutRef Session -> String -> String -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: MutOp :: r) (Maybe CheckSample)
 sessionCheckSample sess baseDir source =
   do
     ses <- ensureSession sess baseDir
@@ -171,7 +171,7 @@ sessionCheckSample sess baseDir source =
 
 -- | 内部：把增量 check 结果写回会话并包装成样本；`applied = False` 视为会话不可用
 -- （`Nothing`）。
-applyCheckResult : {r : Row} -> {w : Member MutOp r} -> MutRef Session -> Session -> String -> List ElabUnit -> Check (Bool, List Diagnostic, Maybe CheckedPackage, Maybe AuxCache) -> Eff r (Maybe CheckSample)
+applyCheckResult : {r : Row} -> MutRef Session -> Session -> String -> List ElabUnit -> Check (Bool, List Diagnostic, Maybe CheckedPackage, Maybe AuxCache) -> Eff (MutOp :: r) (Maybe CheckSample)
 applyCheckResult sess s baseDir ifaces result =
   case result of
     ErrC e => pure $ Just $ CheckSample (Just e) []
@@ -184,7 +184,7 @@ applyCheckResult sess s baseDir ifaces result =
           pure $ Just $ CheckSample Nothing diags
 
 -- | interp 样本：会话不可用返回 `Nothing`（调用方改走全量 `dtEvalFile`）。
-export sessionEvalSample : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r, Member MutOp r => MutRef Session -> String -> String -> Eff r (Maybe EvalSample)
+export sessionEvalSample : {r : Row} -> MutRef Session -> String -> String -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: MutOp :: r) (Maybe EvalSample)
 sessionEvalSample sess baseDir source =
   do
     ses <- ensureSession sess baseDir
@@ -204,7 +204,7 @@ sessionEvalSample sess baseDir source =
 
 -- | 内部：把增量求值结果写回会话并包装成样本；`applied = False` 视为会话不可用
 -- （`Nothing`）。
-applyEvalResult : {r : Row} -> {w : Member MutOp r} -> MutRef Session -> Session -> String -> List ElabUnit -> Check (Bool, String, Maybe AuxCache) -> Eff r (Maybe EvalSample)
+applyEvalResult : {r : Row} -> MutRef Session -> Session -> String -> List ElabUnit -> Check (Bool, String, Maybe AuxCache) -> Eff (MutOp :: r) (Maybe EvalSample)
 applyEvalResult sess s baseDir ifaces result =
   case result of
     ErrC e => pure $ Just $ EvalSample (Just e) ""

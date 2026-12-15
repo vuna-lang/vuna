@@ -10,7 +10,7 @@ data Fetch : Type -> Type where
 
 data Log : Type -> Type where
 
-fetch : String -> {r : Row} -> {w : Member (EffLabel Fetch) r} -> Eff r String
+fetch : String -> {r : Row} -> Eff ((EffLabel Fetch) :: r) String
 fetch url = sendCore (EffLabel Fetch) "fetch" (FetchUrl url)
 
 r1 : Row

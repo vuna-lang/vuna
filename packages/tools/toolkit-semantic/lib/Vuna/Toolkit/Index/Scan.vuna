@@ -67,11 +67,11 @@ skipDir name = skipDirIn SRIndex name
 
 -- | 内部：递归收集目录下的 `.vuna` 文件（`.gitignore` 生效，跳过 `skipDir`）。根目录先
 -- lexical 归一，尾 `/` / `./` 不会拼出 `//`。
-collectVuna : HasEff FsOp r => String -> Eff r (List String)
+collectVuna : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (List String)
 collectVuna dir = collectFilesEff skipDir (\name => endsWith ".vuna" name) (normalizePath dir)
 
 -- | 内部：路径存在且是目录（`fsIsDirectory` 对不存在的路径会抛异常，故先判存在）。
-dirExists : HasEff FsOp r => String -> Eff r Bool
+dirExists : {r : Row} -> String -> Eff (EffLabel FsOp :: r) Bool
 dirExists path =
   do
     exists <- fsFileExists path
@@ -91,7 +91,7 @@ record IndexPackage where
 -- | 内部：包的索引范围——`<pkg>/lib`，`indexPackageScanApp` 为真时再加 `<pkg>/app`。
 --
 -- 刻意不扫 `tests/`：夹具含故意不合法的语法，不是模块源码。
-packageSources : HasEff FsOp r => IndexPackage -> Eff r (List String)
+packageSources : {r : Row} -> IndexPackage -> Eff (EffLabel FsOp :: r) (List String)
 packageSources pkg =
   do
     hasLib <- dirExists "${pkg.indexPackageDir}/lib"
@@ -134,7 +134,7 @@ collectPackageDependencies seen (pkg :: rest) =
 --
 -- 找不到 manifest 或 workspace 解析失败都返回错误：依赖未物化（`vuna deps fetch` 前）
 -- 不能退化成「只扫 workspace」，否则外部模块会假报 `no such module`。
-packageDirs : HasEff FsOp r, HasEff EnvOp r => String -> Eff r (Check (List IndexPackage))
+packageDirs : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check (List IndexPackage))
 packageDirs repo =
   do
     found <- findManifestDir repo
@@ -521,7 +521,7 @@ record Built where
 --
 -- parse/fixity 失败返回 `ErrC`（调用方转成 warning），不中断整体；返回值带推进后的
 -- `FixityEnv`——按包目录复用已加载模块图（见 [Vuna.Toolkit.FixityCache]）。
-indexOne : HasEff FsOp r => FixityEnv -> String -> String -> String -> Check PackageContext -> Eff r (FixityEnv, Check Built)
+indexOne : {r : Row} -> FixityEnv -> String -> String -> String -> Check PackageContext -> Eff (EffLabel FsOp :: r) (FixityEnv, Check Built)
 indexOne env dir pkgName path ctxR =
   do
     sourceR <- readSourceOf pkgName path
@@ -531,7 +531,7 @@ indexOne env dir pkgName path ctxR =
 
 -- | 内部：`indexOne` 的源文件分支——按已解析上下文取本文件可见 fixity 并重排，
 -- 再抽模块名、模块 doc、符号与引用。
-indexOneSource : HasEff FsOp r => FixityEnv -> String -> String -> String -> Check PackageContext -> String -> Eff r (FixityEnv, Check Built)
+indexOneSource : {r : Row} -> FixityEnv -> String -> String -> String -> Check PackageContext -> String -> Eff (EffLabel FsOp :: r) (FixityEnv, Check Built)
 indexOneSource env dir pkgName path ctxR source =
   let
     bytes = strLength source
@@ -611,7 +611,7 @@ indexContextWeight : Int
 indexContextWeight = 200000
 
 -- | 内部：仓库 → 待索引的单元（跳过没有源文件的包）；单元顺序保持包顺序 + 文件顺序。
-resolveIndexUnits : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> Eff r (Check (List IndexUnit))
+resolveIndexUnits : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List IndexUnit))
 resolveIndexUnits repo =
   do
     dirsR <- packageDirs repo
@@ -624,14 +624,14 @@ resolveIndexUnits repo =
 --
 -- 不按依赖包的源文件路径重新解析：store 包（`.vuna/packages/pkgs/<digest>`）的 project
 -- root 要从外层项目向上找，重解析会从 store 包目录自身起步，把它自己的 store 根算错。
-indexContextFor : HasEff FsOp r, HasEff EnvOp r => IndexPackage -> String -> Eff r (Check PackageContext)
+indexContextFor : {r : Row} -> IndexPackage -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check PackageContext)
 indexContextFor pkg first =
   if pkg.indexPackageScanApp && not (startsWith "${pkg.indexPackageDir}/lib/" first) then
     contextForFile first
   else
     pure $ OkC $ packageContext pkg.indexPackagePkg
 
-resolveIndexUnitsGo : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => Int -> List IndexPackage -> List IndexUnit -> Eff r (Check (List IndexUnit))
+resolveIndexUnitsGo : {r : Row} -> Int -> List IndexPackage -> List IndexUnit -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List IndexUnit))
 resolveIndexUnitsGo _ [] acc = pure $ OkC $ reverse acc
 resolveIndexUnitsGo pkgIndex (pkg :: rest) acc =
   do
@@ -663,14 +663,14 @@ chunkIndexFilesGo size fuel xs start =
     (start, take size xs) :: chunkIndexFilesGo size (fuel - 1) (drop size xs) (start + size)
 
 -- | 内部：一个块 → 单元；权重 = 块内源字节数（缺失按 0 计）。
-indexUnitOf : HasEff FsOp r => Int -> String -> String -> Check PackageContext -> (Int, List String) -> Eff r IndexUnit
+indexUnitOf : {r : Row} -> Int -> String -> String -> Check PackageContext -> (Int, List String) -> Eff (EffLabel FsOp :: r) IndexUnit
 indexUnitOf pkgIndex dir pkgName ctxR chunk =
   do
     weight <- sumFileSizes pkgName (secondOf chunk)
     pure (IndexUnit pkgIndex (firstOf chunk) dir pkgName (secondOf chunk) ctxR weight)
 
 -- | 内部：一组源文件的字节数之和（只影响装箱权重）。
-sumFileSizes : HasEff FsOp r => String -> List String -> Eff r Int
+sumFileSizes : {r : Row} -> String -> List String -> Eff (EffLabel FsOp :: r) Int
 sumFileSizes _ [] = pure 0
 sumFileSizes pkgName (path :: rest) =
   do
@@ -792,7 +792,7 @@ mergeIndexAccsGo ((_, unitAcc) :: rest) acc =
     (Acc (append unitAcc.accModules acc.accModules) (append unitAcc.accSymbols acc.accSymbols) (append unitAcc.accRefs acc.accRefs) (append unitAcc.accWarns acc.accWarns))
 
 -- | 全量构建：解析所有源码，不读写缓存；符号表按全名合并多子句。单元按权重装箱并行。
-export buildIndex : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> Eff r (Check Index)
+export buildIndex : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check Index)
 buildIndex repo =
   do
     unitsR <- resolveIndexUnits repo
@@ -817,7 +817,7 @@ buildIndex repo =
 -- 索引构建入口
 -- ---------------------------------------------------------------
 -- | CLI / LSP 入口：每次重建索引。非 workspace（向上找不到 `vuna.toml`）是输入错误。
-export loadOrBuild : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> Eff r (Check Index)
+export loadOrBuild : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check Index)
 loadOrBuild repo =
   do
     found <- findManifestDirMaybe repo
@@ -832,7 +832,7 @@ loadOrBuild repo =
           buildIndex repo
 
 -- | REPL 入口：与 CLI 相同，每次重建。
-export loadOrBuildCheap : HasEff FsOp r, HasEff ClockOp r, HasEff EnvOp r, HasEff ProcessOp r => String -> Eff r (Check Index)
+export loadOrBuildCheap : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check Index)
 loadOrBuildCheap repo =
   do
     found <- findManifestDirMaybe repo

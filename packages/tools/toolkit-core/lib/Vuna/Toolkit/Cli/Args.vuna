@@ -73,7 +73,7 @@ removedHintFor flag =
 -- 读盘守卫（禁止在不存在路径上调 fsIsDirectory）
 -- ---------------------------------------------------------------
 -- | 读一个文本文件：先判存在、再判目录，最后才读。
-export readText : HasEff FsOp r => String -> Eff r (Check String)
+export readText : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (Check String)
 readText path =
   do
     exists <- fsFileExists path
@@ -90,14 +90,14 @@ readText path =
       pure (err "no such file: ${path}")
 
 -- | 要求路径存在（文件或目录均可）。
-export requireExists : HasEff FsOp r => String -> Eff r (Check Int)
+export requireExists : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (Check Int)
 requireExists path =
   do
     exists <- fsFileExists path
     pure (if exists then OkC 0 else err "no such file: ${path}")
 
 -- | 要求路径存在且是目录。
-export requireDirectory : HasEff FsOp r => String -> Eff r (Check Int)
+export requireDirectory : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (Check Int)
 requireDirectory path =
   do
     exists <- fsFileExists path
@@ -148,11 +148,11 @@ joinSlashPartsGo (part :: rest) = "${part}/${joinSlashPartsGo rest}"
 --
 -- 递归不沿输入结构下降（[Vuna.Toolkit.Cli.Args.parentOf] 返回 `String`），用显式 fuel（字节长度
 -- 上界）守卫。
-export ensureDirPath : HasEff FsOp r, HasEff ProcessOp r => String -> Eff r Int
+export ensureDirPath : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel ProcessOp :: r) Int
 ensureDirPath path = ensureDirPathGo (strLength path + 2) path
 
 -- | 内部：`ensureDirPath` 的带 fuel 递归实现（`""` / `"."` / `"/"` 视为已到根）。
-ensureDirPathGo : HasEff FsOp r => Int -> String -> Eff r Int
+ensureDirPathGo : {r : Row} -> Int -> String -> Eff (EffLabel FsOp :: r) Int
 ensureDirPathGo fuel path =
   if fuel <= 0 then
     pure 1
@@ -170,7 +170,7 @@ ensureDirPathGo fuel path =
           if safe2 then pure 0 else fsMakeDir path
 
 -- | 内部：路径存在且是目录；不存在返回 `False`（不抛异常）。
-pathExistsDirSafe : HasEff FsOp r => String -> Eff r Bool
+pathExistsDirSafe : {r : Row} -> String -> Eff (EffLabel FsOp :: r) Bool
 pathExistsDirSafe path =
   do
     exists <- fsFileExists path

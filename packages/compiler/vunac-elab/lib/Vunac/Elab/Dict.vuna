@@ -289,7 +289,7 @@ firstUnsolvedInterpGoal ec = firstUnsolvedInterpGoalGo ec (ecPendingList ec)
 
 firstUnsolvedInterpGoalGo : Ec -> List Constraint -> Maybe String
 firstUnsolvedInterpGoalGo ec [] = Nothing
-firstUnsolvedInterpGoalGo ec ((Constraint cid kind m dom span depth) :: rest) =
+firstUnsolvedInterpGoalGo ec ((Constraint cid m dom span depth) :: rest) =
   case metaLookup m (ecSolTbl ec) of
     Just _ => firstUnsolvedInterpGoalGo ec rest
     Nothing =>
@@ -342,22 +342,19 @@ solveLocalDictGoals ctx ec =
 -- | solveLocalDictGoals 的递归主体。
 solveLocalDictGoalsGo : Ctx -> Ec -> List Constraint -> List Constraint -> Ec
 solveLocalDictGoalsGo ctx ec [] kept = ecPutPending ec (reverse kept)
-solveLocalDictGoalsGo ctx ec ((g@(Constraint cid kind m dom cspan cdepth)) :: rest) kept =
+solveLocalDictGoalsGo ctx ec ((g@(Constraint cid m dom cspan cdepth)) :: rest) kept =
   case metaLookup m (ecSolTbl ec) of
     Just _ => solveLocalDictGoalsGo ctx ec rest (g :: kept)
     Nothing =>
-      if isMemberDomain ec dom then
-        solveLocalDictGoalsGo ctx ec rest (g :: kept)
-      else
-        case findLocalDictBinder ctx (forceVal ec dom) ec of
-          Nothing => solveLocalDictGoalsGo ctx ec rest (g :: kept)
-          Just (name, lvl, ec1) =>
-            if lvl >= cdepth then
-              solveLocalDictGoalsGo ctx ec rest (g :: kept)
-            else
-              case solveMeta (ecDefTbl ec1) (ecSolsP ec1) (lvl + 1) m [] $ VNeutral $ NVar name lvl [] of
-                OkC sols2 => solveLocalDictGoalsGo ctx (ecPutSolsOf ec1 sols2) rest kept
-                ErrC _e => solveLocalDictGoalsGo ctx ec rest (g :: kept)
+      case findLocalDictBinder ctx (forceVal ec dom) ec of
+        Nothing => solveLocalDictGoalsGo ctx ec rest (g :: kept)
+        Just (name, lvl, ec1) =>
+          if lvl >= cdepth then
+            solveLocalDictGoalsGo ctx ec rest (g :: kept)
+          else
+            case solveMeta (ecDefTbl ec1) (ecSolsP ec1) (lvl + 1) m [] $ VNeutral $ NVar name lvl [] of
+              OkC sols2 => solveLocalDictGoalsGo ctx (ecPutSolsOf ec1 sols2) rest kept
+              ErrC _e => solveLocalDictGoalsGo ctx ec rest (g :: kept)
 
 -- | 在 ctx 里找与目标域 conv 相等的字典 binder。
 -- 在 ctx 里找类型与 `dom` conv 相等的字典 binder，返回（名字 / level / 更新后的 Ec）。
@@ -551,215 +548,27 @@ solveDictCtxs globals ctx fuel ec sp (cv :: rest) acc =
 instOutOfFuelDiag : Diagnostic -> Bool
 instOutOfFuelDiag d = d.diagCode == tcCode (InstanceSearchExhausted "")
 
--- 行成员约束：把 `rowMem e r` 的隐式证明当作一个特殊的延迟目标。
--- 这些名字来自受信任的 Base.Effect.Core（见 effects.md §8）；编译器只认这三个头名。
-data RowProofKind : Type where
-  RowProofYes : RowProofKind
-  RowProofNo : RowProofKind
-  RowProofUnknown : RowProofKind
+export resolveGoalsCtx : List (String, Term) -> Ctx -> Ec -> Span -> Check Ec
+resolveGoalsCtx globals ctx ec sp = resolveGoalsCtxGo globals ctx sp (ecPendingList ec) ec []
 
--- 行成员证明：`Member e r` 是 Type-1 归纳族；精化器按行结构
--- 构造 `Here`/`There` 证明。只认 Base.Effect.Core 的族/构造子名
--- （名字集中在 `Vunac.Base.Intrinsics` 的效果协议常量）。
-memberDomName : String
-memberDomName = effMemberFamilyName
-
--- | 行成员证明构造子 `Here` 的全名（协议常量在 `Intrinsics`）。
-hereCtorName : String
-hereCtorName = effMemberHereCtor
-
--- | 行成员证明构造子 `There` 的全名（协议常量在 `Intrinsics`）。
-thereCtorName : String
-thereCtorName = effMemberThereCtor
-
-export data MemberLookup(..) : Type where
-  MemberFound : Value -> Ec -> MemberLookup
-  MemberAbsent : MemberLookup
-  MemberStuck : MemberLookup
-
--- 字典域判定只看头部（`Member` 族的 2 参应用），不引化整个值：dom 的脊椎形态是
--- `VNeutral (NGlobal 族 …)`，`quote` 一遍再匹配头部在热路径（每个隐式实参、每轮 pending
--- 目标）上是纯浪费。
-export isMemberDomain : Ec -> Value -> Bool
-isMemberDomain _ec (VNeutral (NGlobal g sp)) =
-  if g == memberDomName then
-    case sp of
-      [_, _] => True
-      _ => False
-  else
-    False
-isMemberDomain _ec _ = False
-
-memberSpine : Value -> Maybe (Value, Value)
-memberSpine (VNeutral (NGlobal g sp)) =
-  if g == memberDomName then
-    case sp of
-      e :: r :: _ => Just (e, r)
-      _ => Nothing
-  else
-    Nothing
-memberSpine _ = Nothing
-
-ctorValue : Ec -> String -> List Value -> Value
-ctorValue ec name vals =
-  case dtCtorLookupEc ec name of
-    Just ctor => VCon (dtCtorName ctor) vals
-    Nothing => VCon name vals
-
--- BOOTSTRAP-TODO(0.1.0-alpha.4): 行内核落地后删除 Member 证明搜索（#1152 删除清单）。
-export memberLookup : Int -> Int -> Ec -> Value -> MemberLookup
-memberLookup fuel depth ec dom =
-  if fuel <= 0 then
-    MemberStuck
-  else
-    case memberSpine dom of
-      Nothing => MemberStuck
-      Just (eVal, rVal) => memberLookupRowLabel fuel depth ec eVal rVal
-
--- | 探测：convEc 在给定 Ec 上跑，只取成功与否（解表不回传）。
-memberProbe : Ec -> Int -> Value -> Value -> Bool
-memberProbe ec depth a b =
-  case convEc ec depth a b of
-    OkC _ => True
-    ErrC _ => False
-
--- 二元行（`Member label r`）：先按标签候选计数，拒绝贪婪匹配；唯一候选才提交合一。
--- 同一行里重复同一标签时，任意一处都是合法证明；只有标签仍含未解 meta 时推迟。
--- 行尾未解 / 刚性时，已知前缀里的候选照样有效（`A :: ?r` 里的 A 一定在行里）。
-labelScan : Int -> Int -> Sols -> Ec -> Value -> Value -> Int -> List Int -> Maybe (List Int, Bool)
-labelScan fuel depth sols ec eF rF idx acc =
-  if fuel <= 0 then
-    Nothing
-  else
-    case rowShapeOf (ecDefTbl ec) sols fuel rF of
-      Nothing => Nothing
-      Just shape => labelScanEntries (fuel - 1) depth sols ec eF (rowEntries shape) idx acc (rowTail shape)
-
-labelScanEntries : Int -> Int -> Sols -> Ec -> Value -> List Value -> Int -> List Int -> RowTail -> Maybe (List Int, Bool)
-labelScanEntries fuel depth sols ec eF entries idx acc tail =
-  if fuel <= 0 then
-    Nothing
-  else
-    case entries of
-      [] =>
-        case tail of
-          RowClosed => Just (reverse acc, True)
-          RowOpen _ => Just (reverse acc, False)
-      h :: rest =>
-        if hasUnsolvedMetaValue sols h then
-          Nothing
-        else
-          let
-            matched = memberProbe ec depth eF h
-            acc2 = if matched then idx :: acc else acc
-          in labelScanEntries (fuel - 1) depth sols ec eF rest (idx + 1) acc2 tail
-
-memberProofAtLabel : Int -> Int -> Ec -> Value -> Value -> Int -> Check (Value, Ec)
-memberProofAtLabel fuel depth ec eF rF target =
-  if fuel <= 0 then
-    icFuel "member proof"
-  else
-    case forceVal ec rF of
-      VCon cname cargs =>
-        if cname == effRowConsCtor then
-          case cargs of
-            h :: t :: _ => if target <= 0 then Vunac.Base.Check.bind (convEc ec depth eF h) (\ec1 => OkC (ctorValue ec1 hereCtorName [eF, t], ec1)) else Vunac.Base.Check.bind (memberProofAtLabel (fuel - 1) depth ec eF t (target - 1)) (\p => OkC (ctorValue (secondOf p) thereCtorName [eF, h, t, firstOf p], secondOf p))
-            _ => icInternal "malformed row in member proof"
-        else
-          icInternal "member proof target out of range"
-      _ => icInternal "member proof target out of range"
-
-memberLookupRowLabel : Int -> Int -> Ec -> Value -> Value -> MemberLookup
-memberLookupRowLabel fuel depth ec eVal rVal =
-  if fuel <= 0 then
-    MemberStuck
-  else
-    let
-      eF = forceVal ec eVal
-      sols = ecSolsP ec
-    in case labelScan 64 depth sols ec eF rVal 0 [] of
-      Nothing => MemberStuck
-      Just (cands, closed) =>
-        case cands of
-          [] => if closed then MemberAbsent else MemberStuck
-          c :: rest =>
-            case rest of
-              [] => memberProofOrStuck (fuel - 1) depth ec eF rVal c
-              _ => if hasUnsolvedMetaValue sols eF then MemberStuck else memberProofOrStuck (fuel - 1) depth ec eF rVal c
-
-memberProofOrStuck : Int -> Int -> Ec -> Value -> Value -> Int -> MemberLookup
-memberProofOrStuck fuel depth ec eF rVal idx =
-  case memberProofAtLabel fuel depth ec eF rVal idx of
-    OkC (proof, ec1) => MemberFound proof ec1
-    ErrC _ => MemberStuck
-
-ctxMemberProofUnify : Ctx -> Ec -> Value -> Maybe (Term, Ec)
-ctxMemberProofUnify ctx ec dom = ctxMemberProofUnifyGo ctx ctx.ctxItems 0 ec dom
-
-ctxMemberProofUnifyGo : Ctx -> List (String, Term) -> Int -> Ec -> Value -> Maybe (Term, Ec)
-ctxMemberProofUnifyGo ctx [] idx ec dom = Nothing
-ctxMemberProofUnifyGo ctx ((name, ty) :: rest) idx ec dom =
-  let
-    -- `ty` 是在**绑定点**（比它更老的上下文）里合法的项；直接 `evalCtx ctx` 会把
-    -- 其中的自由变量错指到更新的 binder（wrapper 的显式参数）。用 rest（更老的项）
-    -- 建环境求值；level 编号与完整上下文一致。
-    olderDepth = length rest
-    tyVal = eval (map (refineValue ctx.ctxRefVals defaultFuel) (ctxEnvAt rest 0 olderDepth)) ty
-  in case convEc ec (ctxDepth ctx) tyVal dom of
-    OkC ec2 => Just (TVar name idx (Span "" 0 0 0 0 0 0), ec2)
-    ErrC _ => ctxMemberProofUnifyGo ctx rest (idx + 1) ec dom
-
-solveRowMeta : Ec -> Int -> Int -> Value -> Check Ec
-solveRowMeta ec depth m v =
-  case solveMeta (ecDefTbl ec) (ecSolsP ec) depth m [] v of
-    OkC sols2 => OkC $ ecPutSolsOf ec sols2
-    ErrC e => ErrC e
-
-export resolveRowGoalsCtx : List (String, Term) -> Ctx -> Ec -> Span -> Check Ec
-resolveRowGoalsCtx globals ctx ec sp = resolveRowGoalsCtxGo globals ctx sp (ecPendingList ec) ec []
-
-resolveRowGoalsCtxGo : List (String, Term) -> Ctx -> Span -> List Constraint -> Ec -> List Constraint -> Check Ec
-resolveRowGoalsCtxGo globals ctx sp [] ec kept = OkC $ ecPutPending ec $ reverse kept
-resolveRowGoalsCtxGo globals ctx sp ((c@(Constraint cid kind m dom cspan cdepth)) :: rest) ec kept =
-  case isMemberDomain ec dom of
-    True =>
-      case memberLookup 64 (ctxDepth ctx) ec dom of
-        MemberFound proof ec2 =>
-          case solveRowMeta ec2 (ctxDepth ctx) m proof of
-            OkC ec3 => resolveRowGoalsCtxGo globals ctx sp rest ec3 kept
-            ErrC e => ErrC e
-        MemberAbsent => tcErr1 sp (NoInstanceFound "row membership") "row membership"
-        MemberStuck =>
-          case ctxMemberProofUnify ctx ec dom of
-            Just (proofTerm, ec2) =>
-              case solveRowMeta ec2 (ctxDepth ctx) m (eval (ctxEnv CtxEnvDeclared ctx) proofTerm) of
-                OkC ec3 => resolveRowGoalsCtxGo globals ctx sp rest ec3 kept
-                ErrC e => ErrC e
-            Nothing =>
-              case ctxMemberWeaken ctx ec dom of
-                -- 行弱化：目标行是某条假设的行前面套了若干条目（handler / 作用域引入的条目），
-                -- 从假设补 `There` 证明。
-                Just (proofTerm, ec2) =>
-                  case solveRowMeta ec2 (ctxDepth ctx) m (eval (ctxEnv CtxEnvDeclared ctx) proofTerm) of
-                    OkC ec3 => resolveRowGoalsCtxGo globals ctx sp rest ec3 kept
-                    ErrC e => ErrC e
-                Nothing => tcErr1 sp (NoInstanceFound "row membership") "row membership"
-    False =>
-      case dictClassArgs ec dom of
-        [] => resolveRowGoalsCtxGo globals ctx sp rest ec (c :: kept)
-        args =>
-          if anyUnsolvedMetaArg ec args then
-            resolveRowGoalsCtxGo globals ctx sp rest ec (c :: kept)
-          else
-            case searchInstanceIn globals ctx ec (forceVal ec dom) sp of
-              -- 走同一份实例搜索：它自己先做局部字典查找，再按 `rigidSearchFast`
-              -- 判据短路径成缺实例。这里把失败都当作「本轮解不动、原地保留」——
-              -- 刚性目标可能随后被提升成隐式字典参数。
-              OkC (instTerm, ec1) =>
-                case solveMeta (ecDefTbl ec1) (ecSolsP ec1) (ctxDepth ctx) m [] (eval (ctxEnv CtxEnvDeclared ctx) instTerm) of
-                  OkC sols2 => resolveRowGoalsCtxGo globals ctx sp rest (ecPutSolsOf ec1 sols2) kept
-                  ErrC _e => resolveRowGoalsCtxGo globals ctx sp rest ec (c :: kept)
-              ErrC e => resolveRowGoalsCtxGo globals ctx sp rest ec (c :: kept)
+resolveGoalsCtxGo : List (String, Term) -> Ctx -> Span -> List Constraint -> Ec -> List Constraint -> Check Ec
+resolveGoalsCtxGo globals ctx sp [] ec kept = OkC $ ecPutPending ec $ reverse kept
+resolveGoalsCtxGo globals ctx sp ((c@(Constraint cid m dom cspan cdepth)) :: rest) ec kept =
+  case dictClassArgs ec dom of
+    [] => resolveGoalsCtxGo globals ctx sp rest ec (c :: kept)
+    args =>
+      if anyUnsolvedMetaArg ec args then
+        resolveGoalsCtxGo globals ctx sp rest ec (c :: kept)
+      else
+        case searchInstanceIn globals ctx ec (forceVal ec dom) sp of
+          -- 走同一份实例搜索：它自己先做局部字典查找，再按 `rigidSearchFast`
+          -- 判据短路径成缺实例。这里把失败都当作「本轮解不动、原地保留」——
+          -- 刚性目标可能随后被提升成隐式字典参数。
+          OkC (instTerm, ec1) =>
+            case solveMeta (ecDefTbl ec1) (ecSolsP ec1) (ctxDepth ctx) m [] (eval (ctxEnv CtxEnvDeclared ctx) instTerm) of
+              OkC sols2 => resolveGoalsCtxGo globals ctx sp rest (ecPutSolsOf ec1 sols2) kept
+              ErrC _e => resolveGoalsCtxGo globals ctx sp rest ec (c :: kept)
+          ErrC e => resolveGoalsCtxGo globals ctx sp rest ec (c :: kept)
 
 export resolveDictGoals : List (String, Term) -> Ec -> Ec
 resolveDictGoals globals ec =
@@ -796,7 +605,7 @@ resolveDictGoalsFuel fuel globals ec0 =
   else
     case ecPopPending ec0 of
       Nothing => ec0
-      Just (c@(Constraint cid kind m dom cspan cdepth), ec) =>
+      Just (c@(Constraint cid m dom cspan cdepth), ec) =>
         let
           ec1 = ecBump ec "elab.dict.round"
         in case metaLookup m (ecSolTbl ec1) of
@@ -815,7 +624,7 @@ resolveDictGoalsFuel fuel globals ec0 =
                 else
                   let
                     forced = forceVal ec1 dom
-                    kept = Constraint cid kind m (if isMemberDomain ec1 dom then dom else forced) cspan cdepth
+                    kept = Constraint cid m forced cspan cdepth
                     solsTried = ecSolsCountOf ec1
                   in case tryResolveDictGoal globals ec1 c forced of
                     Just ec2 => resolveDictGoalsFuel (fuel - 1) globals ec2
@@ -827,7 +636,7 @@ resolveDictGoalsFuel fuel globals ec0 =
               Nothing =>
                 let
                   forced = forceVal ec1 dom
-                  kept = Constraint cid kind m (if isMemberDomain ec1 dom then dom else forced) cspan cdepth
+                  kept = Constraint cid m forced cspan cdepth
                   solsTried = ecSolsCountOf ec1
                 in case tryResolveDictGoal globals ec1 c forced of
                   Just ec2 => resolveDictGoalsFuel (fuel - 1) globals ec2
@@ -837,21 +646,11 @@ resolveDictGoalsFuel fuel globals ec0 =
                       ec3 = ecRecordTried ec2 cid solsTried
                     in ecPushPending ec3 kept
 
--- | 尝试求解一条延迟约束：行成员走 memberLookup，字典目标走实例搜索并回填元变量。
+-- | 尝试求解一条延迟字典约束：实例搜索并回填元变量。
 tryResolveDictGoal : List (String, Term) -> Ec -> Constraint -> Value -> Maybe Ec
-tryResolveDictGoal globals ec (Constraint cid kind m dom cspan cdepth) forced =
+tryResolveDictGoal globals ec (Constraint cid m dom cspan cdepth) forced =
   if cdepth > 0 then
     Nothing
-  else if isMemberDomain ec dom then
-    case memberLookup 64 0 ec dom of
-      -- 目标创建时 ctx 非空：这里的求解没有那个 ctx（`eval []`），只适用于闭目标。
-      -- 带 ctx 的目标由 `resolveRowGoalsCtx` 按创建它的 ctx 处理。
-      MemberFound proof ec2 =>
-        case solveRowMeta ec2 cdepth m proof of
-          OkC ec3 => Just ec3
-          ErrC _e => Nothing
-      MemberAbsent => Nothing
-      MemberStuck => Nothing
   else
     case dictClassArgs ec forced of
       [] => Nothing
@@ -1182,7 +981,7 @@ deferEqDict _globals ctx mname tyTerm aTerm bTerm sp dictTy ec =
   in case newMetaAt sp ctx ec of
     (metaTerm, ec1) =>
       OkC
-        (Just (TApp (TApp (TApp (TApp (TGlobal mname) tyTerm Rig0 spanEmpty) metaTerm RigOmega spanEmpty) aTerm Rig1 spanEmpty) bTerm Rig1 spanEmpty, boolTyValue, ecAddConstraint ec1 CkDict m dictTy (Just sp) (ctxDepth ctx)))
+        (Just (TApp (TApp (TApp (TApp (TGlobal mname) tyTerm Rig0 spanEmpty) metaTerm RigOmega spanEmpty) aTerm Rig1 spanEmpty) bTerm Rig1 spanEmpty, boolTyValue, ecAddConstraint ec1 m dictTy (Just sp) (ctxDepth ctx)))
 
 -- ---------------------------------------------------------------
 -- `<` / `<=` / `>` / `>=` 的饱和应用按实参类型特化
@@ -1261,34 +1060,18 @@ specializeCmpTy globals ctx name aTerm bTerm sp aTy ec =
 export boolShortCircuit : String -> Term -> Term -> Term
 boolShortCircuit name a b = if name == "&&" then TIf a b (TBool False) else TIf a (TBool True) b
 
--- 收尾检查——仍未解的行成员证明（缺效应，或推断不足）。
-export firstUnsolvedMemberGoal : Ec -> Maybe String
-firstUnsolvedMemberGoal ec = firstUnsolvedMemberGoalGo ec (ecPendingList ec)
-
-firstUnsolvedMemberGoalGo : Ec -> List Constraint -> Maybe String
-firstUnsolvedMemberGoalGo ec [] = Nothing
-firstUnsolvedMemberGoalGo ec ((Constraint cid kind m dom cspan cdepth) :: rest) =
-  if isMemberDomain ec dom then
-    case metaLookup m (ecSolTbl ec) of
-      Nothing => Just $ showValue $ forceVal ec dom
-      Just _ => firstUnsolvedMemberGoalGo ec rest
-  else
-    firstUnsolvedMemberGoalGo ec rest
-
 -- 收尾检查——类参数**已解出**但实例搜索确实失败的延迟字典目标。这类目标在收尾时
 -- 只剩一个未解 meta，混在 `unsolved metavariable` 里分不出来；这里把它识别成「缺实例」。
--- 跳过三类：Interp/Member 有专门诊断；类参数仍含未解 meta 时保持原 unsolved 文案；
+-- 跳过两类：Interp 有专门诊断；类参数仍含未解 meta 时保持原 unsolved 文案；
 -- 刚性类参数可能是待泛化的延迟目标，不能误报成缺实例。
 export firstUnsolvedDictGoal : Ec -> Maybe String
 firstUnsolvedDictGoal ec = firstUnsolvedDictGoalGo ec (ecPendingList ec)
 
--- | 收尾「缺实例」的候选目标判据（类参数已解、非 Interp / 行成员、非刚性）：
+-- | 收尾「缺实例」的候选目标判据（类参数已解、非 Interp、非刚性）：
 -- 收尾扫描与耗尽判定共用这一份，避免多处各写一条过滤链。
 isLeftoverDictGoal : Ec -> Value -> Bool
 isLeftoverDictGoal ec forced =
   if valueDictFamily forced == dictTypeName interpTypeName then
-    False
-  else if isMemberDomain ec forced then
     False
   else if anyUnsolvedMetaArg ec (dictClassArgs ec forced) then
     False
@@ -1299,7 +1082,7 @@ isLeftoverDictGoal ec forced =
 
 firstUnsolvedDictGoalGo : Ec -> List Constraint -> Maybe String
 firstUnsolvedDictGoalGo ec [] = Nothing
-firstUnsolvedDictGoalGo ec ((Constraint cid kind m dom cspan cdepth) :: rest) =
+firstUnsolvedDictGoalGo ec ((Constraint cid m dom cspan cdepth) :: rest) =
   case metaLookup m (ecSolTbl ec) of
     Just _ => firstUnsolvedDictGoalGo ec rest
     Nothing =>
@@ -1319,7 +1102,7 @@ firstUnsolvedDictGoalExhausted globals ec =
 
 firstUnsolvedDictGoalExhaustedGo : List (String, Term) -> Ec -> List Constraint -> Maybe Diagnostic
 firstUnsolvedDictGoalExhaustedGo globals ec [] = Nothing
-firstUnsolvedDictGoalExhaustedGo globals ec ((Constraint cid kind m dom cspan cdepth) :: rest) =
+firstUnsolvedDictGoalExhaustedGo globals ec ((Constraint cid m dom cspan cdepth) :: rest) =
   case metaLookup m (ecSolTbl ec) of
     Just _ => firstUnsolvedDictGoalExhaustedGo globals ec rest
     Nothing =>
@@ -1347,7 +1130,7 @@ firstUnsolvedInterpGoalSpan ec = firstUnsolvedInterpSpanGo ec (ecPendingList ec)
 -- | firstUnsolvedInterpGoalSpan 的递归实现：只保留 Interp 类目标的 span。
 firstUnsolvedInterpSpanGo : Ec -> List Constraint -> Maybe Span
 firstUnsolvedInterpSpanGo ec [] = Nothing
-firstUnsolvedInterpSpanGo ec ((Constraint cid kind m dom cspan cdepth) :: rest) =
+firstUnsolvedInterpSpanGo ec ((Constraint cid m dom cspan cdepth) :: rest) =
   case metaLookup m (ecSolTbl ec) of
     Just _ => firstUnsolvedInterpSpanGo ec rest
     Nothing =>
@@ -1358,29 +1141,14 @@ firstUnsolvedInterpSpanGo ec ((Constraint cid kind m dom cspan cdepth) :: rest) 
       else
         firstUnsolvedInterpSpanGo ec rest
 
--- | 第一条未解行成员目标的延迟点 span（按 pending 顺序扫描，跳过已解 meta）。
-export firstUnsolvedMemberGoalSpan : Ec -> Maybe Span
-firstUnsolvedMemberGoalSpan ec = firstUnsolvedMemberSpanGo ec (ecPendingList ec)
-
--- | firstUnsolvedMemberGoalSpan 的递归实现：只保留行成员目标的 span。
-firstUnsolvedMemberSpanGo : Ec -> List Constraint -> Maybe Span
-firstUnsolvedMemberSpanGo ec [] = Nothing
-firstUnsolvedMemberSpanGo ec ((Constraint cid kind m dom cspan cdepth) :: rest) =
-  if isMemberDomain ec dom then
-    case metaLookup m (ecSolTbl ec) of
-      Nothing => cspan
-      Just _ => firstUnsolvedMemberSpanGo ec rest
-  else
-    firstUnsolvedMemberSpanGo ec rest
-
--- | 第一条未解普通字典目标的延迟点 span（跳过 Interp、行成员、含未解 meta 与刚性参数的目标）。
+-- | 第一条未解普通字典目标的延迟点 span（跳过 Interp、含未解 meta 与刚性参数的目标）。
 export firstUnsolvedDictGoalSpan : Ec -> Maybe Span
 firstUnsolvedDictGoalSpan ec = firstUnsolvedDictSpanGo ec (ecPendingList ec)
 
 -- | firstUnsolvedDictGoalSpan 的递归实现，按与 firstUnsolvedDictGoal 相同的类别过滤。
 firstUnsolvedDictSpanGo : Ec -> List Constraint -> Maybe Span
 firstUnsolvedDictSpanGo ec [] = Nothing
-firstUnsolvedDictSpanGo ec ((Constraint cid kind m dom cspan cdepth) :: rest) =
+firstUnsolvedDictSpanGo ec ((Constraint cid m dom cspan cdepth) :: rest) =
   case metaLookup m (ecSolTbl ec) of
     Just _ => firstUnsolvedDictSpanGo ec rest
     Nothing =>
@@ -1395,65 +1163,10 @@ firstUnsolvedDictGoalMeta ec = firstUnsolvedDictGoalMetaGo ec (ecPendingList ec)
 -- | 扫描实现：跳过已解/非字典目标。
 firstUnsolvedDictGoalMetaGo : Ec -> List Constraint -> Maybe Int
 firstUnsolvedDictGoalMetaGo ec [] = Nothing
-firstUnsolvedDictGoalMetaGo ec ((Constraint cid kind m dom cspan cdepth) :: rest) =
+firstUnsolvedDictGoalMetaGo ec ((Constraint cid m dom cspan cdepth) :: rest) =
   case metaLookup m (ecSolTbl ec) of
     Just _ => firstUnsolvedDictGoalMetaGo ec rest
     Nothing =>
       let
         forced = forceVal ec dom
       in if isLeftoverDictGoal ec forced then Just m else firstUnsolvedDictGoalMetaGo ec rest
-
--- ---------------------------------------------------------------
--- 行弱化（Member 的 There 补证）
--- ---------------------------------------------------------------
--- | 目标 `Member e rGoal` 的行是某条上下文假设的行 `r0` 前面套了若干条目时，
--- 从假设 `Member e r0` 出发补 `There`，得到更强的行上的证明。
---
--- 这是 `Member` 的结构性质：`There : Member e r -> Member e (x :: r)`。没有它，
--- 任何「给行加条目的作用域」（handler、`with*` 的 `MutOp` 标记、`weaken`）内部都会失去外层
--- 效应的证明。
-export ctxMemberWeaken : Ctx -> Ec -> Value -> Maybe (Term, Ec)
-ctxMemberWeaken ctx ec dom = ctxMemberWeakenGo ctx ctx.ctxItems 0 ec dom
-
-ctxMemberWeakenGo : Ctx -> List (String, Term) -> Int -> Ec -> Value -> Maybe (Term, Ec)
-ctxMemberWeakenGo ctx [] _ _ _ = Nothing
-ctxMemberWeakenGo ctx ((name, ty) :: rest) idx ec dom =
-  let
-    -- 同 `ctxMemberProofUnifyGo`：`ty` 在更老的上下文里合法，用 rest 建环境求值。
-    olderDepth = length rest
-    tyVal = eval (map (refineValue ctx.ctxRefVals defaultFuel) (ctxEnvAt rest 0 olderDepth)) ty
-  in case memberSpine dom of
-    Nothing => Nothing
-    Just (eGoal, rGoal) =>
-      case memberSpine tyVal of
-        Nothing => ctxMemberWeakenGo ctx rest (idx + 1) ec dom
-        Just (eAssump, rAssump) =>
-          case convEc ec (ctxDepth ctx) eGoal eAssump of
-            ErrC _ => ctxMemberWeakenGo ctx rest (idx + 1) ec dom
-            OkC ec1 =>
-              case memberWeakenProof 64 ec1 (ctxDepth ctx) eGoal rGoal rAssump $ VNeutral $ NVar name idx [] of
-                Nothing => ctxMemberWeakenGo ctx rest (idx + 1) ec dom
-                Just (proofVal, ec2) =>
-                  Just (quoteWith (argRigsOfEc ec2) (ctxDepth ctx) proofVal, ec2)
-
--- | 从 `acc : Member e rAssump` 构造 `Member e rGoal`（`rGoal` = 若干条目 :: `rAssump`）。
-memberWeakenProof : Int -> Ec -> Int -> Value -> Value -> Value -> Value -> Maybe (Value, Ec)
-memberWeakenProof fuel ec depth eGoal rGoal rAssump acc =
-  if fuel <= 0 then
-    Nothing
-  else
-    case convEc ec depth rGoal rAssump of
-      OkC ec1 => Just (acc, ec1)
-      ErrC _ =>
-        case forceVal ec rGoal of
-          VCon c args =>
-            if c == effRowConsCtor then
-              case args of
-                x :: tail :: _ =>
-                  case memberWeakenProof (fuel - 1) ec depth eGoal tail rAssump acc of
-                    Just (p, ec1) => Just (ctorValue ec1 thereCtorName [eGoal, x, tail, p], ec1)
-                    Nothing => Nothing
-                _ => Nothing
-            else
-              Nothing
-          _ => Nothing

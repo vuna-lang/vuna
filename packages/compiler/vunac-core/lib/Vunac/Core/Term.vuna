@@ -885,7 +885,7 @@ insertDictBinderGo name idx dictDom depth (TPi n i r d c) =
     TPi n i r d (insertDictBinderGo name idx dictDom (depth + 1) c)
 insertDictBinderGo name idx dictDom depth t = t
 
--- 同 `insertDictBinder`，但 binder 的 rig 由调用方给（签名 `Member` 证明是 Rig0）。
+-- 同 `insertDictBinder`，但 binder 的 rig 由调用方给。
 export insertImplicitBinder : String -> Int -> Rig -> Term -> Term -> Term
 insertImplicitBinder name idx rig dom t = insertImplicitBinderGo name idx rig dom 0 t
 

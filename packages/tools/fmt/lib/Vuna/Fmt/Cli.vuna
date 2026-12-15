@@ -31,7 +31,7 @@ import Base.Thread as Thread
 -- | `vuna fmt [--check] [PATH]...` 的入口。
 --
 -- `--internal-shard` 在解析前摘掉：它是父进程给自己子进程用的内部标记，不进命令表 / 帮助。
-export fmtArgs : HasEff FsOp r, HasEff ConsoleOp r, HasEff EnvOp r, HasEff ProcessOp r => List String -> Eff r Int
+export fmtArgs : {r : Row} -> List String -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Int
 fmtArgs rest =
   case parseTableArgs "vuna" FmtSpec.commands ["fmt"] (dropInternalShard rest) of
     ErrC e => toolError (diagText e)
@@ -39,7 +39,7 @@ fmtArgs rest =
 
 -- | 内部：无参时格式化 workspace 内各包的 `lib` / `app` / `test`；有参时先整体判存在，再逐个
 -- 展开目录（文件原样进入列表）。
-fmtRun : HasEff FsOp r, HasEff ConsoleOp r, HasEff EnvOp r, HasEff ProcessOp r => Bool -> Bool -> List String -> Eff r Int
+fmtRun : {r : Row} -> Bool -> Bool -> List String -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Int
 fmtRun internal check [] =
   do
     targets <- fmtDefaultTargets 0
@@ -75,7 +75,7 @@ dropInternalShard args = filter (\arg => not (arg == fmtInternalFlag)) args
 
 -- | 内部：同一批目标的两种执行形态——子进程模式（不分片、输出哨兵行）与父进程模式
 -- （能分片就分片，否则顺序）。
-fmtRunTargets : HasEff FsOp r, HasEff ConsoleOp r, HasEff EnvOp r, HasEff ProcessOp r => Bool -> Bool -> List String -> Eff r Int
+fmtRunTargets : {r : Row} -> Bool -> Bool -> List String -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Int
 fmtRunTargets internal check paths =
   if internal then
     do
@@ -96,7 +96,7 @@ fmtRunTargets internal check paths =
             fmtFinish check (firstOf counts) (secondOf counts)
 
 -- | 内部：批量存在性检查，一次给出第一个缺失的路径（不静默跳过）。
-firstMissingPath : HasEff FsOp r => List String -> Eff r (Maybe String)
+firstMissingPath : {r : Row} -> List String -> Eff (EffLabel FsOp :: r) (Maybe String)
 firstMissingPath [] = pure Nothing
 firstMissingPath (path :: rest) =
   do
@@ -115,7 +115,7 @@ fmtScanKeep path = not (contains "/tests/fixtures/" path || contains "/tests/cas
 --
 -- 不是 workspace 或没有任何源码目录都是**输入错误**（exit 2），不回退到相对
 -- 路径 `lib/app/test`（那会在非包目录把 `lib` 当文件读而抛宿主异常）。
-fmtDefaultTargets : HasEff FsOp r, HasEff EnvOp r => Int -> Eff r (Check (List String))
+fmtDefaultTargets : {r : Row} -> Int -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check (List String))
 fmtDefaultTargets _ =
   do
     found <- findManifestDirMaybe "."
@@ -139,7 +139,7 @@ packageTargets : Package -> List String
 packageTargets pkg = ["${packageDir pkg}/lib", "${packageDir pkg}/app", "${packageDir pkg}/tests"]
 
 -- | 内部：过滤出真实存在的目录（文件与缺失项都丢掉）。
-existingTargets : HasEff FsOp r => List String -> List String -> Eff r (List String)
+existingTargets : {r : Row} -> List String -> List String -> Eff (EffLabel FsOp :: r) (List String)
 existingTargets [] acc = pure (reverse acc)
 existingTargets (path :: rest) acc =
   do
@@ -147,7 +147,7 @@ existingTargets (path :: rest) acc =
     if exists then existingTargets rest (path :: acc) else existingTargets rest acc
 
 -- | 内部：逐个展开位置参数（目录展开成其中的 `.vuna` 文件）。
-expandPaths : HasEff FsOp r => List String -> Eff r (List String)
+expandPaths : {r : Row} -> List String -> Eff (EffLabel FsOp :: r) (List String)
 expandPaths [] = pure []
 expandPaths (path :: rest) =
   do
@@ -156,7 +156,7 @@ expandPaths (path :: rest) =
     pure (append here there)
 
 -- | 内部：目录 → 其中全部 `.vuna` 文件；文件或不存在路径原样保留。
-expandPath : HasEff FsOp r => String -> Eff r (List String)
+expandPath : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (List String)
 expandPath path =
   do
     exists <- pathExistsDir path
@@ -207,7 +207,7 @@ fmtSentinelMark : String
 fmtSentinelMark = strPack [30]
 
 -- | 内部：分片计划——`Nothing` 表示顺序执行（文件太少 / 并行度 1 / 显式关掉 / 拿不到自身路径）。
-fmtShardPlan : HasEff FsOp r, HasEff EnvOp r => Bool -> List String -> Eff r (Maybe (String, List (List String)))
+fmtShardPlan : {r : Row} -> Bool -> List String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Maybe (String, List (List String)))
 fmtShardPlan check paths =
   if natToInt (length paths) < fmtShardMinFiles then
     pure Nothing
@@ -246,7 +246,7 @@ argvTextBytes (arg :: rest) = byteLength arg + 1 + argvTextBytes rest
 --
 -- 分片数另有**下限**：一片塞不下（文件数或 argv 字节超过预算）就必须多切，不能用更少的
 -- 进程硬塞。`files` / `argvBytes` 是这批目标的总量（`argvBytes` 含固定实参）。
-fmtShardCount : HasEff EnvOp r => Int -> Int -> Eff r Int
+fmtShardCount : {r : Row} -> Int -> Int -> Eff (EffLabel EnvOp :: r) Int
 fmtShardCount files argvBytes =
   do
     par <- Thread.parallelism
@@ -265,7 +265,7 @@ ceilDiv : Int -> Int -> Int
 ceilDiv n k = if k <= 0 then 0 else (n + k - 1) / k
 
 -- | 内部：给每个路径量出**文件内容**字节数（量不到按 1 计：只影响分块平衡，不影响 argv 预算）。
-sizePaths : HasEff FsOp r => List String -> Eff r (List (Int, String))
+sizePaths : {r : Row} -> List String -> Eff (EffLabel FsOp :: r) (List (Int, String))
 sizePaths [] = pure []
 sizePaths (path :: rest) =
   do
@@ -318,7 +318,7 @@ sumBytes (item :: rest) = firstOf item + sumBytes rest
 -- | 内部：把连续分片交给自身进程，按块顺序拼接它们的 stdout；返回（改写数, 失败数）。
 --
 -- 先起全部子进程、再按块顺序读：并发度不受读顺序影响，而输出顺序完全由块顺序决定。
-fmtShards : HasEff ConsoleOp r, HasEff ProcessOp r => Bool -> String -> List (List String) -> Eff r (Int, Int)
+fmtShards : {r : Row} -> Bool -> String -> List (List String) -> Eff (EffLabel ConsoleOp :: EffLabel ProcessOp :: r) (Int, Int)
 fmtShards check exe blocks =
   do
     handles <- spawnShards check exe blocks []
@@ -329,7 +329,7 @@ shardArgv : Bool -> String -> List String -> List String
 shardArgv check exe block = append (fixedShardArgv check exe) block
 
 -- | 内部：起全部子进程（顺序 spawn，全部存活后一起跑）。
-spawnShards : HasEff ProcessOp r => Bool -> String -> List (List String) -> List Int -> Eff r (List Int)
+spawnShards : {r : Row} -> Bool -> String -> List (List String) -> List Int -> Eff (EffLabel ProcessOp :: r) (List Int)
 spawnShards _ _ [] acc = pure (reverse acc)
 spawnShards check exe (block :: rest) acc =
   do
@@ -337,7 +337,7 @@ spawnShards check exe (block :: rest) acc =
     spawnShards check exe rest (h :: acc)
 
 -- | 内部：按块顺序读子进程输出并原样拼接打印，累加它们报的（改写数, 失败数）。
-collectShards : HasEff ConsoleOp r, HasEff ProcessOp r => List Int -> Int -> Int -> Eff r (Int, Int)
+collectShards : {r : Row} -> List Int -> Int -> Int -> Eff (EffLabel ConsoleOp :: EffLabel ProcessOp :: r) (Int, Int)
 collectShards [] changed failed = pure (changed, failed)
 collectShards (h :: rest) changed failed =
   do
@@ -357,7 +357,7 @@ fmtShardReadFuel : Int
 fmtShardReadFuel = 65536
 
 -- | 内部：读到 `ChildEof`，把全部字节拼起来。
-readChildAll : HasEff ProcessOp r => Int -> Int -> String -> Eff r String
+readChildAll : {r : Row} -> Int -> Int -> String -> Eff (EffLabel ProcessOp :: r) String
 readChildAll h fuel acc =
   if fuel <= 0 then
     pure acc
@@ -436,7 +436,7 @@ fmtOne check path =
                 pure (FmtChanged path)
 
 -- | 内部：顺序报告一批结果；返回（改写数, 失败数）。
-fmtReport : HasEff ConsoleOp r => Bool -> List (Result FmtDone) -> Int -> Int -> Eff r (Int, Int)
+fmtReport : {r : Row} -> Bool -> List (Result FmtDone) -> Int -> Int -> Eff (EffLabel ConsoleOp :: r) (Int, Int)
 fmtReport check [] changed failed = pure (changed, failed)
 fmtReport check (res :: rest) changed failed =
   case res of
@@ -465,7 +465,7 @@ fmtReport check (res :: rest) changed failed =
 --
 -- 单个文件出错（读盘 / 格式化 / 写盘）时**报告并继续**：否则第一个坏文件之后的一切都被跳过。
 -- `fuel` 是剩余批数，取调用时的文件数即可；终止性靠它逐批减一，不依赖 `drop` 的测量。
-fmtFiles : HasEff FsOp r, HasEff ConsoleOp r => Bool -> Int -> List String -> Int -> Int -> Eff r (Int, Int)
+fmtFiles : {r : Row} -> Bool -> Int -> List String -> Int -> Int -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: r) (Int, Int)
 fmtFiles check fuel paths changed failed =
   if fuel <= 0 then
     pure (changed, failed)
@@ -479,7 +479,7 @@ fmtFiles check fuel paths changed failed =
           fmtFiles check (fuel - 1) (drop fmtBatchSize paths) (firstOf counts) (secondOf counts)
 
 -- | 内部：收尾——`--check` 有差异时打印汇总，返回退出码。
-fmtFinish : HasEff ConsoleOp r => Bool -> Int -> Int -> Eff r Int
+fmtFinish : {r : Row} -> Bool -> Int -> Int -> Eff (EffLabel ConsoleOp :: r) Int
 fmtFinish check changed failed =
   do
     _ <-

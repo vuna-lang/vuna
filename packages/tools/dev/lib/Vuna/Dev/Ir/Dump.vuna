@@ -17,7 +17,7 @@ import Base.Effect.Fs as EffFs
 import Base.Effect.Env as EffEnv
 import Base.Effect.Process as EffProcess
 
-export dumpIr : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => List String -> String -> PackageContext -> String -> Eff r (Check String)
+export dumpIr : {r : Row} -> List String -> String -> PackageContext -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check String)
 dumpIr onlys after ctx entry =
   do
     checked <- dtCheckTargetParts ctx (TargetEntry entry)

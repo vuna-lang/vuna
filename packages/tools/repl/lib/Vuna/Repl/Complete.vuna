@@ -60,7 +60,7 @@ splitFirstWordChars (c :: rest) acc =
 -- ---------------------------------------------------------------
 -- | 参数位候选池：按 `kind` 取模块名与 / 或文件路径候选，去重后保持顺序；`token` 为空时
 -- 给空表（不枚举目录）。
-export argCompletions : HasEff FsOp r => Int -> List String -> String -> Eff r (List String)
+export argCompletions : {r : Row} -> Int -> List String -> String -> Eff (EffLabel FsOp :: r) (List String)
 argCompletions kind roots token =
   if token == "" then
     pure []
@@ -83,11 +83,11 @@ memInt c (x :: rest) = x == c || memInt c rest
 -- 模块名候选（递归扫描模块根）
 -- ---------------------------------------------------------------
 -- | 内部：所有模块根下匹配 `token` 前缀的模块名，按根顺序拼接。
-moduleCompletions : HasEff FsOp r => List String -> String -> Eff r (List String)
+moduleCompletions : {r : Row} -> List String -> String -> Eff (EffLabel FsOp :: r) (List String)
 moduleCompletions roots token = concatMapEff (\root => modulesUnder root token) roots
 
 -- | 内部：单个模块根下匹配 `token` 前缀的模块全名。
-modulesUnder : HasEff FsOp r => String -> String -> Eff r (List String)
+modulesUnder : {r : Row} -> String -> String -> Eff (EffLabel FsOp :: r) (List String)
 modulesUnder root token =
   do
     found <- walkModules 8192 root root
@@ -95,7 +95,7 @@ modulesUnder root token =
 
 -- | 内部：递归扫描 `dir`（`root` 是模块根，用于把文件路径换算成模块全名），返回目录下
 -- 全部模块全名。性能：只在按下 Tab 时扫，`startsWith token` 的过滤放到最后做（先收集路径）。
-walkModules : HasEff FsOp r => Int -> String -> String -> Eff r (List String)
+walkModules : {r : Row} -> Int -> String -> String -> Eff (EffLabel FsOp :: r) (List String)
 walkModules fuel root dir =
   if fuel <= 0 then
     pure []
@@ -105,7 +105,7 @@ walkModules fuel root dir =
       concatMapEff (walkEntry (fuel - 1) root dir) names
 
 -- | 内部：处理目录项——跳过隐藏项与 `.` / `..`，子目录递归，`*.vuna` 文件换算成模块名。
-walkEntry : HasEff FsOp r => Int -> String -> String -> String -> Eff r (List String)
+walkEntry : {r : Row} -> Int -> String -> String -> String -> Eff (EffLabel FsOp :: r) (List String)
 walkEntry fuel root dir name =
   if fuel <= 0 then
     pure []
@@ -148,7 +148,7 @@ dropSuffix suffix s =
   if endsWith suffix s then substring 0 (byteLength s - byteLength suffix) s else s
 
 -- | 内部：列目录项；目录不存在时给空表。
-safeReadDir : HasEff FsOp r => String -> Eff r (List String)
+safeReadDir : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (List String)
 safeReadDir dir =
   do
     exists <- dirExists dir
@@ -156,7 +156,7 @@ safeReadDir dir =
 
 -- | 内部：路径是否存在且是目录。先判存在再问 `fsIsDirectory`——后者对不存在的路径会抛宿主
 -- 异常（与 `Vuna.Toolkit.Cli.Args` 的约定一致）。
-dirExists : HasEff FsOp r => String -> Eff r Bool
+dirExists : {r : Row} -> String -> Eff (EffLabel FsOp :: r) Bool
 dirExists path =
   do
     exists <- fsFileExists path
@@ -167,7 +167,7 @@ dirExists path =
 -- ---------------------------------------------------------------
 -- | 内部：文件路径候选——按最后一个 `/` 拆目录与末段，列出该目录里以末段为前缀的条目
 -- （跳过隐藏项与完全相同的名字）。
-pathCompletions : HasEff FsOp r => String -> Eff r (List String)
+pathCompletions : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (List String)
 pathCompletions token =
   let
     (dirText, base) = splitLastSlash token
@@ -179,7 +179,7 @@ pathCompletions token =
       (filter (\n => startsWith base n && n /= base && not (startsWith "." n)) entries)
 
 -- | 内部：拼出候选的显示形式（目录补尾随 `/`）；`dirText` 为空表示当前目录、不带前缀。
-pathCandidate : HasEff FsOp r => String -> String -> String -> Eff r String
+pathCandidate : {r : Row} -> String -> String -> String -> Eff (EffLabel FsOp :: r) String
 pathCandidate dirText dir name =
   let
     shown = if dirText == "" then name else "${dirText}/${name}"

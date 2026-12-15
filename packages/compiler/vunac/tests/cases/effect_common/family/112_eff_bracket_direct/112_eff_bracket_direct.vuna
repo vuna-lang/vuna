@@ -11,14 +11,14 @@ import Base.Class.Num
 data TickOp : Type -> Type where
   Tick : Int -> TickOp Int
 
-bump : {r : Row} -> {w : Member MutOp r} -> MutRef Int -> Eff r Int
+bump : {r : Row} -> MutRef Int -> Eff (MutOp :: r) Int
 bump counter =
   do
     v <- MutRef.read counter
     MutRef.write counter (v + 1)
     pure 0
 
-loop : {r : Row} -> {w : Member MutOp r} -> MutRef Int -> Nat -> Int -> Eff (Eff.EffLabel TickOp :: r) Int
+loop : {r : Row} -> MutRef Int -> Nat -> Int -> Eff (MutOp :: Eff.EffLabel TickOp :: r) Int
 loop counter 0 acc = pure acc
 loop counter (Succ m) acc =
   do

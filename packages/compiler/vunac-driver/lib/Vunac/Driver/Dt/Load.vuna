@@ -47,7 +47,7 @@ targetSubjectKind (TargetEntryNoExports _) = "check"
 targetSubjectKind (TargetModules _) = "check-lib"
 
 -- 可执行包：入口文件 + 依赖模块（模块可见性由上下文的 roots 决定）。
-export dtLoad : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => PackageContext -> String -> Eff r (Check (List Decl, List Diagnostic))
+export dtLoad : {r : Row} -> PackageContext -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List Decl, List Diagnostic))
 dtLoad ctx entry =
   let
     _ = log! "info" "load-start"
@@ -72,7 +72,7 @@ dtLoad ctx entry =
 -- 阶段边界用**瞬时标记**（`vuna.load` / `vuna.resolve`）：`loadProject*` 是 `Eff` 动作，
 -- 不能被纯跨度包住（执行发生在 runner 里），时间轴上只能是零宽度点（规范 §2）；
 -- 与 `log!` 文本行并存（文本行是既有口径，case 会 grep 它）。
-export dtLoadParts : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => PackageContext -> CheckTarget -> Eff r (Check ResolvedProject)
+export dtLoadParts : {r : Row} -> PackageContext -> CheckTarget -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check ResolvedProject)
 dtLoadParts ctx target =
   do
     _ <- obsMarkEff "vuna.load"
@@ -100,7 +100,7 @@ dtLoadParts ctx target =
 -- 脏模块 + 入口声明；然后按同样顺序把干净产物合并回 DtProgram（codegen / 接口写仍看
 -- 整包）。干净模块判定在 Compile（依赖源哈希 + euDepHashes 链，保守传播）。
 -- | 包内逐模块增量加载：干净 / 依赖模块以预置模块进入 Loader。
-export dtLoadTargetPartsIncremental : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => PackageContext -> CheckTarget -> List ElabUnit -> List ElabUnit -> Eff r (Check ResolvedProject)
+export dtLoadTargetPartsIncremental : {r : Row} -> PackageContext -> CheckTarget -> List ElabUnit -> List ElabUnit -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check ResolvedProject)
 dtLoadTargetPartsIncremental ctx target depIfaces cleanIfaces =
   let
     preloaded =
@@ -125,7 +125,7 @@ dtLoadTargetPartsIncremental ctx target depIfaces cleanIfaces =
               pure (resolveProjectKeeping (contextRelease ctx) (preloadKeepOf allIfaces mods) filtered)
 
 -- | 只有依赖接口预置的加载（没有干净同包模块）。
-export dtLoadTargetPartsWithIfaces : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => PackageContext -> CheckTarget -> List ElabUnit -> Eff r (Check ResolvedProject)
+export dtLoadTargetPartsWithIfaces : {r : Row} -> PackageContext -> CheckTarget -> List ElabUnit -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check ResolvedProject)
 dtLoadTargetPartsWithIfaces ctx target ifaces =
   let
     preloaded = modulesOfIfaces ifaces
