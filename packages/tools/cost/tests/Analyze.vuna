@@ -4,6 +4,7 @@
 module Analyze where
 
 import Base
+import Base.Container.HashMap as HashMap
 import Vunac.Base.Check
 import Vunac.Base.Diagnostic
 import Vunac.Base.Loc
@@ -172,6 +173,9 @@ case_analyze_map_call_site =
         []
         False
         16
+        ""
+        []
+        (HashMap.fromList [])
     constantCallback =
       EApp
         (EVar "map" noNodeRef)
@@ -186,3 +190,17 @@ case_analyze_map_call_site =
     check
       (expectEq "map-constant" "O(n)" (render (costTermBound (costOfExpr env constantCallback))))
     check (expectEq "map-linear" "O(n^2)" (render (costTermBound (costOfExpr env linearCallback))))
+
+-- | @name analyze/nested-application
+export case_analyze_nested_application : Test.Case.TestFn
+case_analyze_nested_application =
+  let
+    source =
+      "g : List Int -> List Int\ng xs = append xs xs\n\nf : List Int -> List Int\nf xs = append xs xs\n\nmainNested : List Int -> List Int\nmainNested xs = (append xs) xs\n\nmainDollar : List Int -> List Int\nmainDollar xs = f $ g xs\n\nmainUnknown : List Int -> List Int\nmainUnknown xs = unknownFn $ g xs\n"
+  in case parseDecls source of
+    ErrC e => check (expectTrue "parse" False (diagText e))
+    OkC decls =>
+      do
+        check (expectEq "nested-app" "O(n)" (oneResult (analyzeDecls decls ["mainNested"])))
+        check (expectEq "dollar-sound" "O(top)" (oneResult (analyzeDecls decls ["mainDollar"])))
+        check (expectEq "unknown-head" "O(top)" (oneResult (analyzeDecls decls ["mainUnknown"])))

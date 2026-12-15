@@ -20,6 +20,7 @@ import Vunac.Frontend.Ast
 import Vunac.Frontend.Parser
 import Vuna.Cost.Analyze
 import Vuna.Cost.Bound as Bound
+import Vuna.Cost.Project
 import Vuna.Cost.Solve
 import Vuna.Cost.Table
 import Vuna.Toolkit.SourceScan
@@ -86,13 +87,6 @@ export record CheckReport where
 -- | 定义键：`module.def`。
 export defCostKey : DefCost -> String
 defCostKey dc = "${dc.defCostModule}.${dc.defCostDef}"
-
--- | 结果的界；放弃按 `⊤` 处理。
-export resultBound : SolveResult -> Bound.Bound
-resultBound result =
-  case boundOf result of
-    Just bound => bound
-    Nothing => Bound.Top
 
 -- | 两个界的差分：`new` 不 `⪯` `old` 即变差。
 export worse : Bound.Bound -> Bound.Bound -> Bool
@@ -220,51 +214,24 @@ witnessText analysis =
     Just path => Just ("branch=" ++ join "." (map show path))
     Nothing => Nothing
 
--- | 递归分析多个扫描根；目录缺失按空处理（[Vuna.Toolkit.SourceScan] 的口径）。
+-- | 递归分析多个扫描根；目录缺失按空处理（同 [Vuna.Toolkit.SourceScan] 的口径）。
+-- 所有根一起加载成一个项目：模块按 import 图拓扑序分析，跨模块调用合成到摘要上。
 export analyzeRoots : HasEff FsOp r => Int -> List String -> Eff r (Check (List DefCost))
 analyzeRoots fuel roots =
   do
-    checked <- analyzeRootsGo fuel roots
-    pure (fmap sortDefCosts checked)
+    checked <- loadProject roots
+    pure (fmap (defCostsOf fuel) checked)
 
--- | 内部：按顺序分析各根并拼接。
-analyzeRootsGo : HasEff FsOp r => Int -> List String -> Eff r (Check (List DefCost))
-analyzeRootsGo _ [] = pure (OkC [])
-analyzeRootsGo fuel (root :: rest) =
-  do
-    here <- analyzeRoot fuel root
-    more <- analyzeRootsGo fuel rest
-    case here of
-      ErrC e => pure (ErrC e)
-      OkC left =>
-        case more of
-          ErrC e => pure (ErrC e)
-          OkC right => pure $ OkC $ append left right
+-- | 内部：项目分析结果 → 逐定义报告（按 `module.def` 排序）。
+defCostsOf : Int -> List LoadedModule -> List DefCost
+defCostsOf fuel modules = sortDefCosts $ concatMap resultDefCosts $ analyzeProject fuel modules
 
--- | 内部：分析一个扫描根。
-analyzeRoot : HasEff FsOp r => Int -> String -> Eff r (Check (List DefCost))
-analyzeRoot fuel root =
-  do
-    files <- collectVunaFiles root
-    texts <- mapM (\path => fmap (\text => (path, text)) (fsReadFile path)) files
-    pure (analyzeTexts fuel (pkgOfRoot root) texts)
-
--- | 内部：分析读入的文件列表。
-analyzeTexts : Int -> String -> List (String, String) -> Check (List DefCost)
-analyzeTexts _ _ [] = OkC []
-analyzeTexts fuel pkg ((path, text) :: rest) =
-  do
-    here <- analyzeModule fuel pkg path text
-    more <- analyzeTexts fuel pkg rest
-    pure (append here more)
-
--- | 内部：扫描根的包名：`<pkg>/lib` 取 `<pkg>`，否则取目录名。
-pkgOfRoot : String -> String
-pkgOfRoot root =
-  case reverse $ filter (\part => part /= "") $ String.split "/" root of
-    last :: parent :: _ => if last == "lib" then parent else last
-    [last] => last
-    [] => root
+-- | 内部：一个模块的结果 → 定义报告。
+resultDefCosts : ModuleResult -> List DefCost
+resultDefCosts result =
+  map
+    (\analysis => analysisToDefCost result.mrModule.lmPkg result.mrModule.lmName analysis)
+    result.mrAnalyses
 
 -- | 内部：按 `module.def` 排序。
 sortDefCosts : List DefCost -> List DefCost
