@@ -14,9 +14,10 @@
 
 - `<version>` 是仓库根 `vuna.toml` 的 `[workspace] version`，值为**最近一次已发布的版本**。
 - `h<源摘要>` 是**影响产物的源码**的内容摘要（store 路径的 12 位 nix32 前缀），**不是
-  commit hash**：只覆盖包源码（`lib/` / `app/` / 包 manifest）、构建图、flake 锁与 wasm
-  宿主；文档、测试、`CHANGELOG.md` / `TODO.md`、`checks/` / `scripts/` 不参与，只改它们
-  不会产生新版本号。
+  commit hash**：只覆盖包源码（`lib/` / `app/` / 包 manifest）、构建图（`nix/build/`）与
+  自举 TCB 断言（`nix/bootstrap/`）、flake 锁与 wasm 宿主；文档、测试、
+  `CHANGELOG.md` / `TODO.md`、`checks/` / `scripts/` 与 `nix/` 下的其余文件（README、
+  `tools/`）不参与，只改它们不会产生新版本号。
 - `.local` / `.nightly` 放在预发布段（参与排序），`+…` 是 build metadata（不参与排序）。
 - 三种口径由 `nix/build/version.nix` 生成，构建入口用 `VUNA_BUILD_KIND` /
   `VUNA_BUILD_DATE` 注入（需要 `nix build --impure`）；裸 `nix build` 退回 local +
