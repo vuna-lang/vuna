@@ -61,7 +61,8 @@ git rebase -i origin/main
 - 用 squash / fixup 合并 WIP，reword 写清意图，按逻辑重排；分支里不允许残留
   `fixup!` / `squash!` / `WIP`。
 - `bootstrap.lock` 只在发布 PR 里由 CI 与 `vuna.toml` 一起写（同一个提交）；普通 PR 不动它。
-- 提交前门禁：`.githooks/pre-commit` 只对 staged 的 `.vuna` / `.nix` 跑 fmt / lint / nixfmt；
+- 提交前门禁：`.githooks/pre-commit` 只对 staged 的 `.vuna` / `.nix` 跑 fmt / lint / nixfmt
+  （lint 只选 `packages/<region>/<pkg>/{lib,app}` 下的包源码，`tests/` 夹具是故意的反例）；
   全仓口径由 CI 的 `vuna-hygiene` 兜底。`VUNA_SKIP_HOOKS=1` 可显式跳过。
 - 提交前 `git status --short` 不应出现 `result`、`.output`、`_scratch/`、`.local/`、
   `docs/api.html`、`docs/.generated/` 等生成物。
