@@ -1,5 +1,5 @@
 #!/bin/sh
-# checks.vuna-cost-table：base 容器度量表的三道门禁。
+# checks.vuna-cost-audit（vuna-cost-table）：base 容器度量表的三道门禁。
 #
 #   1. 键可解析：`checks/data/vuna-cost-metrics.tsv` 的每个 type / field / size / 原语访问器
 #      都能在源码里定位到；改名即失败。
@@ -13,7 +13,7 @@ set -eu
 
 export LC_ALL=C
 
-OUT=${1:?usage: vuna-cost-table.sh OUT [--self-test]}
+OUT=${1:?usage: checks/lib/cost-table.sh OUT [--self-test]}
 SELF_TEST=0
 if [ "${2:-}" = "--self-test" ]; then
   SELF_TEST=1

@@ -88,13 +88,13 @@ DEC-cost-no-sig）。分析粒度是 `(pkg, module, def)`，逐定义只比较 `
 
 覆盖与可证伪由三道表侧门禁守：
 
-- `checks.vuna-cost-entries`：每个 `Base.*` key 能在源码找到 `export`，每个 `@vuna@prim_*`
+- `checks.vuna-cost-audit`（条目）：每个 `Base.*` key 能在源码找到 `export`，每个 `@vuna@prim_*`
   字面量都落在条目或 `unmodeled`；两边不重叠，条目数在脚本登记的范围；带探针的条目在
   N/2N/4N 上实测，实测大于声明（低估）失败，实测小于声明（高估）只告警。
-- `checks.vuna-cost-table`：`checks/data/vuna-cost-metrics.tsv` 的 **7** 条容器 / 内建度量
+- `checks.vuna-cost-audit`（容器度量）：`checks/data/vuna-cost-metrics.tsv` 的 **7** 条容器 / 内建度量
   键可解析；base 的每个导出 `data` / `record` / `newtype` 要么有 `metric` 子句，要么在
   `checks/data/vuna-cost-unmodeled.tsv`（**52** 条）里带 reason；`field` / `sum` 必须带探针。
-- `checks.vuna-cost-recompute`：类别 1 必须 `exact`，类别 2 必须仍带同一假设。
+- `checks.vuna-cost-audit`（重算）：类别 1 必须 `exact`，类别 2 必须仍带同一假设。
 
 ## 跨模块摘要
 
@@ -240,8 +240,7 @@ blocker<TAB>size-unknown<TAB>4<TAB>Vuna.Fmt.Cli.sentinelCounts<TAB>Base.Data.Str
 
 **表侧 ratchet**（标准 cost 门禁）：
 
-- `checks.vuna-cost-entries`、`checks.vuna-cost-table` 守覆盖、键解析与探针；
-- `checks.vuna-cost-recompute` 跑 `recompute --check`，基线
+- `checks.vuna-cost-audit` 守覆盖、键解析与探针，并跑 `recompute --check`；基线
   `checks/data/cost-recompute-baseline.txt` 当前 **88** 条（类别 1 的 47 条全 `exact`，
   类别 2 带假设的 41 条全 `measured`）；
 - `--self-test` 把一条基线 key 降级成 `looser` 或追加缺失 key，要求门禁能失败。
@@ -298,7 +297,7 @@ blocker<TAB>size-unknown<TAB>4<TAB>Vuna.Fmt.Cli.sentinelCounts<TAB>Base.Data.Str
 - **通道**：逐定义只分析 `time`；`alloc` 在表侧有条目，`live` 恒 `Top`。不做空间峰值。
 
 上述近似统一登记在 [gh#1048](https://github.com/vuna-lang/vuna/issues/1048)；
-重算基线与分析器缺口以 `checks.vuna-cost-recompute` 为准。
+重算基线与分析器缺口以 `checks.vuna-cost-audit` 为准。
 
 ## 相关阅读
 

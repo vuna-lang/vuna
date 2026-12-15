@@ -203,7 +203,7 @@ import 同时绑定限定名与非限定名。
 `TreeSet` / `HashSet` 继承内层容器的度量。`String` / `Array` / `Vec` 是 Core 原语，由分析器按
 字节长度 / 元素个数 / 类型索引 `n` 原生建模，不写 `metric` 子句。
 
-`checks.vuna-cost-table` 锁住三类事实：声明键（类型 / 字段 / `size`）可解析、base 导出
+`checks.vuna-cost-audit` 锁住三类事实：声明键（类型 / 字段 / `size`）可解析、base 导出
 类型全覆盖（未建模的类型在 `checks/data/vuna-cost-unmodeled.tsv` 带 reason）、每条带探针的
 度量在 N/2N/4N 上实测不低估；运行期增长率的基线在 `bench/`。
 

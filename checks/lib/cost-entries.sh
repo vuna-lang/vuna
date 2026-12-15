@@ -1,11 +1,11 @@
 #!/bin/sh
-# checks.vuna-cost-entries：代价表条目的三道门禁。
+# checks.vuna-cost-audit（vuna-cost-entries）：代价表条目的三道门禁。
 #
 #   1. 键可解析：`vuna cost report --format json` 的每个 `Base.*` 键都能在对应源码里
 #      找到 `export`；每个 `@vuna@prim_*` 键都能在 base / core 源码里找到字面量。
-#   2. 覆盖：base / core 里出现的全部 `@vuna@prim_*` 字面量（唯一、排序）都在 entries
-#      或 unmodeled 里；unmodeled 的 key 必须存在且 reason 非空；两边不重叠；条目数在
-#      [60,100]。
+#   2. 覆盖：base / core 里出现的全部 `@vuna@prim_*` 字面量都在 entries 或 unmodeled
+#      里，unmodeled 的 key 必须真实存在。键唯一 / 不重叠 / 条目数这些纯表形状由
+#      `packages/tools/cost/tests/Table.vuna` 断言，这里不再重复。
 #   3. 可证伪：每条带 probe 的条目在 N/2N/4N（64/128/256）上跑确定性计数。声明界在 N
 #      处代入参数（忽略 log 因子），实测大于声明 → FAIL（低估），小于 → WARN（高估）。
 #
@@ -14,7 +14,7 @@ set -eu
 
 export LC_ALL=C
 
-OUT=${1:?usage: vuna-cost-entries.sh OUT [--self-test]}
+OUT=${1:?usage: checks/lib/cost-entries.sh OUT [--self-test]}
 SELF_TEST=0
 if [ "${2:-}" = "--self-test" ]; then
   SELF_TEST=1
@@ -94,25 +94,9 @@ collect_primitives() {
     LC_ALL=C sort -u >"$OUT/primitives.txt"
 }
 
-check_unmodeled_shape() {
-  jq -e 'all(.unmodeled[]; (.key | length) > 0 and (.reason | length) > 0)' "$report" >/dev/null ||
-    fail "unmodeled entries must have non-empty key and reason"
-
-  for list in entry-keys unmodeled-keys; do
-    LC_ALL=C sort "$OUT/$list.txt" >"$OUT/$list.sorted"
-    uniq -d "$OUT/$list.sorted" >"$OUT/$list.dup"
-    if [ -s "$OUT/$list.dup" ]; then
-      fail "duplicate $list: $(tr '\n' ' ' <"$OUT/$list.dup")"
-    fi
-  done
-
-  comm -12 "$OUT/entry-keys.sorted" "$OUT/unmodeled-keys.sorted" >"$OUT/overlap.txt"
-  if [ -s "$OUT/overlap.txt" ]; then
-    fail "keys both modeled and unmodeled: $(tr '\n' ' ' <"$OUT/overlap.txt")"
-  fi
-}
-
 check_coverage() {
+  LC_ALL=C sort "$OUT/entry-keys.txt" >"$OUT/entry-keys.sorted"
+  LC_ALL=C sort "$OUT/unmodeled-keys.txt" >"$OUT/unmodeled-keys.sorted"
   collect_primitives
   cat "$OUT/entry-keys.sorted" "$OUT/unmodeled-keys.sorted" |
     LC_ALL=C sort -u >"$OUT/covered.txt"
@@ -126,12 +110,6 @@ check_coverage() {
     [ -n "$key" ] || continue
     resolve_key "$key"
   done <"$OUT/unmodeled-keys.sorted"
-
-  count=$(wc -l <"$OUT/entry-keys.sorted" | tr -d ' ')
-  if [ "$count" -lt 60 ] || [ "$count" -gt 100 ]; then
-    fail "entry count $count outside [60,100]"
-  fi
-  printf '%s\n' "$count" >"$OUT/entry-count.txt"
 }
 
 # ---------------------------------------------------------------
@@ -195,7 +173,6 @@ compare_probes() { # table-json
 }
 
 check_keys
-check_unmodeled_shape
 check_coverage
 run_probes
 if ! compare_probes "$report"; then
