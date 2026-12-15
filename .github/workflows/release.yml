@@ -21,6 +21,9 @@ permissions:
 
 jobs:
   publish:
+    # 合并队列会往 `gh-readonly-queue/main/...` 推临时分支，`push` 的 branches 过滤在这种
+    # 事件上也会命中；发布只认真正的 `refs/heads/main`。
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
