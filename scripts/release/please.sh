@@ -100,7 +100,7 @@ esac
 
 say "发布计划预览（release profile）"
 plan_status=0
-nix run .#vuna-gate -- verify plan --profile release >"$tmp/plan" 2>"$tmp/plan.err" || plan_status=$?
+nix run .#vuna-dev -- verify plan --profile release >"$tmp/plan" 2>"$tmp/plan.err" || plan_status=$?
 if [ "$plan_status" -eq 0 ]; then
   say "发布计划：$(grep -c '^check:' "$tmp/plan" || true) 项，$(grep -c '^omitted:' "$tmp/plan" || true) 条挂起"
 else

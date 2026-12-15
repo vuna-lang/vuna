@@ -146,8 +146,8 @@ changelog：它们的发布说明由 `git log v<上一个发布>..HEAD` 现生�
 
 `release` profile 与 nightly 的差别只有两点：**不看 `only:*`**（所有登记项都跑，包括只在 PR /
 merge / main 出现的切片），以及必须显式挂起 `deferred`。挂起清单在
-`checks/data/release-omissions.toml`，每条带 issue；`vuna-gate verify validate` 会拒绝未登记的
-`deferred` 与修好后仍留在清单里的条目。`vuna-gate verify plan --profile release --json` 的
+`checks/data/release-omissions.toml`，每条带 issue；`vuna-dev verify validate` 会拒绝未登记的
+`deferred` 与修好后仍留在清单里的条目。`vuna-dev verify plan --profile release --json` 的
 `omitted[]` 就是这次发布实际跳过的检查。
 
 性能门禁按「跨机器可比」分两档：
