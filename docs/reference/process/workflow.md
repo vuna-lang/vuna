@@ -38,12 +38,13 @@ git config core.hooksPath .githooks       # devShell / direnv 会自动设置
 nix develop .#check -c vunac check --lib --app .
 nix develop .#check -c vuna-fmt <改动的文件/目录>
 nix run .#vuna-run-tests -- --only <owner/family>
-nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main
 ```
 
 按改动面选测试，矩阵见 [`docs/architecture.md`](../../architecture.md) 的「改一处 → 跑什么」与
-[`verification.md`](../../../.agents/rules/verification.md)。不要为自测跑全量 `nix build` /
-`checks` 门禁。临时探针、生成脚本、日志一律放 `_scratch/`（已 gitignore）。
+[`verification.md`](../../../.agents/rules/verification.md)。**完整 PR 门禁由 CI 在开 PR 后跑**；
+本地只做改动面必要的验收，不要为自测跑全量 `nix build` / `checks` 门禁。需要复现 CI 时用
+`nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main`。临时探针、生成
+脚本、日志一律放 `_scratch/`（已 gitignore）。
 
 ## 3. 提交整理
 
@@ -54,9 +55,9 @@ nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main
 git fetch origin
 git rebase origin/main
 git rebase -i origin/main
-nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main
 ```
 
+- 本地只跑改动面必要的验收；完整 PR 门禁由 CI 在开 PR 后执行。
 - 用 squash / fixup 合并 WIP，reword 写清意图，按逻辑重排；分支里不允许残留
   `fixup!` / `squash!` / `WIP`。
 - `bootstrap.lock` 只在发布 PR 里由 CI 与 `vuna.toml` 一起写（同一个提交）；普通 PR 不动它。
@@ -99,7 +100,7 @@ scripts/github/pr.sh open --body-file <file> [--issue N | --no-issue]
 `main` / `nightly` profile。
 
 ```console
-nix develop .#check -c vuna-dev verify plan --profile pr --changed origin/main   # 预览本 PR 会跑哪些检查
+nix develop .#check -c vuna-dev verify plan --profile pr --changed origin/main   # 可选：预览 CI 会跑哪些检查
 gh pr checks <n>                                          # PR 自己的检查
 scripts/github/pr.sh wait <n>                             # 守候到合并或失败
 scripts/github/merge-queue.sh status                      # 队列位置 / 状态 / ETA

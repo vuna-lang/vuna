@@ -156,10 +156,12 @@ CI 仍直接调用 `vuna-dev verify`：plan 与 run 对同一 profile 产出同�
 
 | 场景 | 命令 |
 | --- | --- |
+| 本地开发验收（改动面） | `vuna-dev verify run --profile edit --changed origin/main` |
 | 本地快循环 | `vuna-dev verify run --profile edit --host` |
 | 本地提交前 | `vuna-dev verify run --profile precommit --host` |
-| 本地只看计划 | `vuna-dev verify plan --profile pr` |
-| CI PR 门禁 | `vuna-dev verify run --profile pr --check <ref>` |
+| 本地预览 CI | `vuna-dev verify plan --profile pr` |
+| 本地复现 CI | `vuna-dev verify run --profile pr --changed origin/main` |
+| CI PR 门禁（开 PR 后自动） | `vuna-dev verify run --profile pr --check <ref>` |
 | CI 合并队列 | `vuna-dev verify run --profile merge` |
 | CI 定时全量 | `vuna-dev verify run --profile nightly --check <ref>` |
 
