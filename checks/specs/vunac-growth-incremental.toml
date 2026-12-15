@@ -3,7 +3,9 @@ name = "vunac-growth-incremental"
 cost = "standard"
 tags = ["kind:perf", "pkg:vunac-core", "pkg:vunac-elab", "pkg:vunac-loader", "pkg:vunac-lowering", "pkg:vunac", "type:perf", "only:nightly"]
 weight = 72
-requires = ["vunac"]
+requires = ["alt-native", "vunac"]
+env = { VUNAC = "$VUNA_ALT_NATIVE" }
+subject = "stage1"
 description = "包路径增量 check 的增长率"
 
 [[observe]]
