@@ -1,0 +1,11 @@
+[check]
+name = "vuna-native-surface"
+cost = "fast"
+tags = ["kind:static", "side:compiler"]
+weight = 1
+description = "native 平台面结构基线"
+
+[[observe]]
+exec = ["sh", "checks/native-surface.sh", "$OUT"]
+merge = true
+exit = 0

@@ -1,0 +1,12 @@
+[check]
+name = "release-gate"
+cost = "fast"
+tags = ["kind:static", "always"]
+weight = 1
+requires = ["vuna-release"]
+description = "发布门禁：单序列 / TODO / CHANGELOG / BOOTSTRAP-TODO"
+
+[[observe]]
+exec = ["sh", "checks/release-gate.sh", "$OUT"]
+merge = true
+exit = 0

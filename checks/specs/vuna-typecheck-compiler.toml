@@ -1,0 +1,13 @@
+[check]
+name = "vuna-typecheck-compiler"
+cost = "fast"
+tags = ["kind:static", "side:compiler"]
+weight = 46
+timeout = 300
+requires = ["vunac"]
+description = "编译器侧包闭包自检（`vunac check`）"
+
+[[observe]]
+exec = ["$VUNAC", "check", "--lib", "--app", "--deny-warnings", "packages/compiler/vunac"]
+merge = true
+exit = 0

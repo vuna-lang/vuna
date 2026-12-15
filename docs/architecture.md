@@ -69,8 +69,8 @@ packages/compiler/vunac/app/Main.vuna   薄入口（自举链每一跳共用）
 测试入口（包内模块 case / family / sidecar）在独立插件 `packages/tools/test`（二进制 `vuna-test`）；
 维护命令（测试 inventory / audit / ledger、obs（+子模块 Types/Read/Validate/Summarize/Run；
 可观测性工具链，见 [observability.md](reference/tooling/observability.md)）、错误码文档、IR dump）
-在 `packages/tools/dev`（二进制 `vuna-dev`）；门禁的规划与执行器 `vuna-gate` 在 `packages/tools/gate`
-（只读 git、`checks/` 与测试 inventory，直接 exec 插件二进制）。工具包与编译器之间只通过
+在 `packages/tools/dev`（二进制 `vuna-dev`；含门禁的规划与执行器 `vuna-dev verify`，只读 git、
+`checks/` 与测试 inventory，直接 exec 插件二进制）。工具包与编译器之间只通过
 `packages/tools/vunac-tool-api` 的 `Vunac.Tool.*` 投影交互（[tool-api.md](reference/tooling/tool-api.md)）。
 依赖图：vuna → vunac → {vunac-frontend, vunac-core, vunac-loader, vunac-elab,
   vunac-lowering, vunac-native, vuna-ir, vunac-base} → vuna-base（vuna 也直接依赖 base）；

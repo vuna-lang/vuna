@@ -39,4 +39,10 @@ modules = [
   "Vuna.Dev.Obs.Summarize",
   "Vuna.Dev.Obs.Types",
   "Vuna.Dev.Obs.Validate",
+  "Vuna.Dev.Verify.Catalog",
+  "Vuna.Dev.Verify.Cli",
+  "Vuna.Dev.Verify.Commands",
+  "Vuna.Dev.Verify.Inventory",
+  "Vuna.Dev.Verify.Plan",
+  "Vuna.Dev.Verify.Run",
 ]

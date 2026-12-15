@@ -1,0 +1,13 @@
+[check]
+name = "bootstrap-selfhost"
+cost = "standard"
+tags = ["kind:bootstrap", "bootstrap"]
+weight = 300
+timeout = 1800
+requires = ["bootstrap"]
+description = "自举锚点 → stage1 → stage2 → stage3；stage2 == stage3（二进制）；.s 文件集只做审计"
+
+[[observe]]
+exec = ["sh", "checks/bootstrap-selfhost.sh", "$OUT"]
+merge = true
+exit = 0

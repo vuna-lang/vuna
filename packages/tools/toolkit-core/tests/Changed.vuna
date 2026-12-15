@@ -35,7 +35,7 @@ case_changed_classify_docs =
 -- | @name changed/classify-ci
 export case_changed_classify_ci : Test.Case.TestFn
 case_changed_classify_ci =
-  check (expectEq "classify-ci" "ci" (kindOfPath "checks/cases/vuna-typecheck/case.toml"))
+  check (expectEq "classify-ci" "ci" (kindOfPath "checks/specs/vuna-typecheck.toml"))
 
 -- | 只改注释不算 code。
 -- | @name changed/comment-only
@@ -98,7 +98,7 @@ case_changed_area_native =
 export case_changed_area_base_ci : Test.Case.TestFn
 case_changed_area_base_ci =
   check
-    (expectTrue "area-base-ci" (joinNames (areaOfPath "packages/shared/base/lib/Base/Data/Unit.vuna") == "base" && joinNames (areaOfPath "checks/cases/vuna-static/case.toml") == "ci") "")
+    (expectTrue "area-base-ci" (joinNames (areaOfPath "packages/shared/base/lib/Base/Data/Unit.vuna") == "base" && joinNames (areaOfPath "checks/specs/vuna-static.toml") == "ci") "")
 
 -- | 内部：分类用的包目录表。
 testPkgs : List (String, String)

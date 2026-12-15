@@ -1,7 +1,7 @@
 # 验证模型：cost、profile 与 verify
 
 本页定义「一次验证跑什么、为什么是这些、谁来保证不漏」的统一模型：检查由
-`checks/cases/<name>/case.toml` 定义，由 planner 按 profile 选出计划，由统一的
+`checks/specs/<name>.toml` 定义，由 planner 按 profile 选出计划，由统一的
 `Test.Driver` / `Test.Engine` 执行；CI 只在执行层加分片。用例怎么写见
 [testing.md](testing.md)，单条 check 的语义见 [testing-gates.md](testing-gates.md)。
 
@@ -9,9 +9,9 @@
 
 | 层 | 职责 | 唯一真源 |
 | --- | --- | --- |
-| **定义**（case） | 登记每条检查与它的轴、依赖、触发条件 | `checks/cases/*/case.toml` |
-| **选择**（planner） | 把 profile + 本次改动投影成一份确定的计划，并强制时间预算 | `vuna-gate verify plan` |
-| **执行**（executor） | 按计划逐条跑检查，汇总结果与 `skip(env)` | `vuna-gate verify run` |
+| **定义**（check） | 登记每条检查与它的轴、依赖、触发条件 | `checks/specs/*.toml` |
+| **选择**（planner） | 把 profile + 本次改动投影成一份确定的计划，并强制时间预算 | `vuna-dev verify plan` |
+| **执行**（executor） | 按计划逐条跑检查，汇总结果与 `skip(env)` | `vuna-dev verify run` |
 | **分发**（仅 CI） | 把同一份计划切成并行 job | CI 的 `--shard i/N` 参数 |
 
 计划和执行共用一份真源：本地与 CI 对同一 profile 得到**同一个计划**，差别只在执行层是否分片。
@@ -53,12 +53,12 @@ profile 是一组预算内的选择规则，不是检查清单：
 检查移入 `deferred[]`，并标注承接它下一个 profile。`main` 保底覆盖全部 `fast` + `standard`，
 `nightly` 覆盖全部；`pr` 的 `slow` 只取 `sample = true` 的样本（当前 case 未登记样本），其余 `slow` 由 `main` / `nightly` 承接。
 
-## 单条 case 示例
+## 单条 check 示例
 
 case 用通用字段与 tag 声明轴、依赖与触发条件，执行步骤走 `[[observe]]`：
 
 ```toml
-[case]
+[check]
 name = "vuna-typecheck-compiler"
 cost = "fast"
 weight = 46
@@ -97,7 +97,7 @@ exit = 0
 
 ## plan.json 契约
 
-`vuna-gate verify plan` 输出一份 JSON 计划，executor 与 CI 都消费它：
+`vuna-dev verify plan` 输出一份 JSON 计划，executor 与 CI 都消费它：
 
 ```json
 {
@@ -147,26 +147,25 @@ exit = 0
 
 ## 本地与 CI
 
-本地入口是 `vuna-test --profile <name>`：它等价于 `vuna-gate verify run --profile <name>`，
-`--plan` 则转发给 `verify plan`。计划和执行仍由 verify 计算，`--all` 由 preset 隐含；
-需要 `VUNA_GATE`（devShell / CI 已设置）。
+本地入口是 `vuna-dev verify run --profile <name>`；`verify plan --profile <name>` 只打印计划。
+计划和执行仍由 verify 计算，`--all` 由 preset 隐含；需要 `VUNA_DEV`（devShell / CI 已设置）。
 
-CI 仍直接调用 `vuna-gate verify`：plan 与 run 对同一 profile 产出同一计划，CI 只额外传入
+CI 仍直接调用 `vuna-dev verify`：plan 与 run 对同一 profile 产出同一计划，CI 只额外传入
 `--shard i/N`；分片是执行层参数，不改变计划内容。
 
 | 场景 | 命令 |
 | --- | --- |
-| 本地快循环 | `vuna-test --profile edit --host` |
-| 本地提交前 | `vuna-test --profile precommit --host` |
-| 本地只看计划 | `vuna-test --profile pr --plan` |
-| CI PR 门禁 | `vuna-gate verify run --profile pr --check <ref>` |
-| CI 合并队列 | `vuna-gate verify run --profile merge` |
-| CI 定时全量 | `vuna-gate verify run --profile nightly --check <ref>` |
+| 本地快循环 | `vuna-dev verify run --profile edit --host` |
+| 本地提交前 | `vuna-dev verify run --profile precommit --host` |
+| 本地只看计划 | `vuna-dev verify plan --profile pr` |
+| CI PR 门禁 | `vuna-dev verify run --profile pr --check <ref>` |
+| CI 合并队列 | `vuna-dev verify run --profile merge` |
+| CI 定时全量 | `vuna-dev verify run --profile nightly --check <ref>` |
 
 ```console
-nix develop .#check -c vuna-test --profile edit
-nix develop .#check -c vuna-test --profile pr --plan --json
-nix develop .#check -c vuna-test --profile pr --changed origin/main
+nix develop .#check -c vuna-dev verify run --profile edit
+nix develop .#check -c vuna-dev verify plan --profile pr --json
+nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main
 ```
 
 ## 环境边界

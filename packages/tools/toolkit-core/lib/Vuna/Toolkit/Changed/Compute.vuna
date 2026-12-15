@@ -22,7 +22,7 @@ import Base.Effect.CoreApi as EffTypes
 export record ChangedResult where
   -- | 出现过的类别名（`code` / `app` / `test` / `ci` / `docs` / `meta` / `bootstrap`）。
   crKinds : List String
-  -- | 由路径派生的门禁 area（`checks/cases` 的 `area:*` 触发条件）。
+  -- | 由路径派生的门禁 area（`checks/specs` 的 `area:*` 触发条件）。
   crAreas : List String
   -- | `lib/` 改动的包（传播种子）。
   crLib : List String

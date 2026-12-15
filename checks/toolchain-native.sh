@@ -2,7 +2,7 @@
 # checks.vuna-toolchain-native-build：每个工具链包用 native 编译器构建，并通过 native
 # CLI 跑一轮功能冒烟。
 #
-# 覆盖 fmt/lint/lsp/repl/test/dev/gate/toolchain 这些包 × native 构建 + 功能：既证明它们
+# 覆盖 fmt/lint/lsp/repl/test/dev/toolchain 这些包 × native 构建 + 功能：既证明它们
 # 能被 native 编译器编出来，也证明组装到一起后命令真的能用（不只是 `--help` 不崩）。
 #
 # 由 vuna-dev checks 调用：cwd 是已暂存的工作树，$1 是输出目录，$VUNA 是产品 CLI
@@ -20,7 +20,7 @@ trap 'rm -rf "$work"' EXIT
 export VUNA_PKG_STATE="$work/state"
 mkdir -p "$VUNA_PKG_STATE"
 
-packages="vunac cli toolchain fmt lint lsp repl test dev gate"
+packages="vunac cli toolchain fmt lint lsp repl test dev"
 rows="$work/rows.tsv"
 exec_dir="$work/exec"
 : >"$rows"
@@ -85,7 +85,7 @@ smoke version "$VUNA" --version
 smoke check "$VUNA" check "$fixture"
 smoke fmt-check "$VUNA" fmt --check packages/shared/base/lib/Base/Data/Bool.vuna
 smoke lint "$VUNA" lint --max-warnings 0 packages/shared/base/lib/Base/Data/Bool.vuna
-smoke gate-verify "$exec_dir/vuna-gate" verify list
+smoke dev-verify "$exec_dir/vuna-dev" verify list
 smoke test-list "$VUNA" test --list
 smoke repl sh -c 'printf "1 + 2\n" | "$VUNA" repl | grep -q "vuna> 3"'
 
