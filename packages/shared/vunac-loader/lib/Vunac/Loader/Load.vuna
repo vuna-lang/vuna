@@ -42,10 +42,10 @@ import Base.Effect.CoreApi as EffTypes
 -- 本模块声明由调用方放在返回列表最前，查找时第一处匹配生效。
 -- parse 错误带文件名（前端诊断无位置，加载器知道路径）。
 --
--- 不做 AST / token 缓存：`Canonical.Ast` 的编码口径**故意丢 span**（它是 iface 哈希输入，
--- 移动代码不能改依赖方摘要），用它当缓存载荷会让进程里所有诊断位置退化成 `:0:0`、
--- codegen 的 `dt_def_locs` 整表变成 `":0"`；tokens 缓存的净收益在整包 check 上不到 0.1 s，
--- 不值得为它冻结一份载荷 schema。所有加载路径都从源文本 lex。
+-- parse 结果按**模块文件路径**缓存在 `ParseCache`（进程内、只在内存里，带完整 span）：同一个
+-- 文件被多个包上下文 import 时只 lex + 语法分析一次。`Canonical.Ast` 不能当缓存载荷：
+-- 它的编码口径**故意丢 span**（它是 iface 哈希输入，移动代码不能改依赖方摘要），用它会让
+-- 进程里所有诊断位置退化成 `:0:0`、codegen 的 `dt_def_locs` 整表变成 `":0"`。
 --
 -- 缓存读写、模块文件探测与读盘都是宿主动作，显式在 `Eff r` 里；
 -- 导出表计算、flatten 与 resolve 保持纯函数。
@@ -758,23 +758,50 @@ rootSetFor ctx =
     Just pkg => RootSet lib deps (append deps [packageAppRoot pkg]) "" name testDir
     Nothing => RootSet lib lib lib "" name testDir
 
+-- | 一个进程内的**模块源码 parse 缓存**：`normalizePath` 后的模块文件路径 →
+-- `parseFileWithPath` 的结果（`SourceFile` + fixity 投影）。
+--
+-- 模块图缓存按包上下文分行（`Vuna.Toolkit.FixityCache` 的 `contextKey`）：不同上下文
+-- import 同一个 `Base.*` 时各 parse 一遍。AST 只取决于源文本，所以同一路径解析一次就够。
+-- 键必须是**路径**而不是模块名（仓库里有多个 `Main.vuna` / `Plugin.vuna`）。
+-- 只缓存成功结果：解析失败照旧报错，不写缓存。
+-- 缓存是与 `modules` 并列的显式累加器（穿进穿出），不是进程级可变全局。
+export record ParseCache(..) where
+  parseCacheEntries : HashMap String (SourceFile, FixityFacts)
+
+-- | 空缓存：一次加载 / 一个 worker 的起点。
+export emptyParseCache : ParseCache
+emptyParseCache = ParseCache (HashMap.fromList [])
+
+-- | 内部：丢掉缓存，只留加载出来的模块表（不需要跨调用复用 parse 结果的入口用）。
+modulesOfLoad : Check (List Module, ParseCache) -> Check (List Module)
+modulesOfLoad (ErrC e) = ErrC e
+modulesOfLoad (OkC pair) = OkC (firstOf pair)
+
 loadAll : HasEff FsOp r => Int -> RootSet -> String -> Bool -> List Module -> List String -> List Import -> Eff r (Check (List Module))
 loadAll fuel rset importerPkg allowApp modules stack imports =
   loadAllCore fuel rset importerPkg allowApp modules stack imports
 
 loadAllCore : HasEff FsOp r => Int -> RootSet -> String -> Bool -> List Module -> List String -> List Import -> Eff r (Check (List Module))
 loadAllCore fuel rset importerPkg allowApp modules stack imports =
+  do
+    loaded <- loadAllCached fuel rset importerPkg allowApp modules emptyParseCache stack imports
+    pure (modulesOfLoad loaded)
+
+-- | `loadAllCore` 的带缓存形态：`modules` 累加器与 parse 缓存一起穿进穿出。
+loadAllCached : HasEff FsOp r => Int -> RootSet -> String -> Bool -> List Module -> ParseCache -> List String -> List Import -> Eff r (Check (List Module, ParseCache))
+loadAllCached fuel rset importerPkg allowApp modules cache stack imports =
   if fuel <= 0 then
     pure (icFuel "loader")
   else
     case imports of
-      [] => pure (OkC modules)
+      [] => pure (OkC (modules, cache))
       imp :: rest =>
         do
-          modulesR <- loadModule (fuel - 1) rset importerPkg allowApp modules stack imp
+          modulesR <- loadModule (fuel - 1) rset importerPkg allowApp modules cache stack imp
           case modulesR of
             ErrC e => pure (ErrC e)
-            OkC modules2 => loadAllCore (fuel - 1) rset importerPkg allowApp modules2 stack rest
+            OkC (modules2, cache2) => loadAllCached (fuel - 1) rset importerPkg allowApp modules2 cache2 stack rest
 
 pathPrefixOf : HasEff FsOp r => List Root -> String -> List String -> Int -> Eff r (Maybe (String, Int))
 pathPrefixOf roots importerPkg segs n =
@@ -810,8 +837,8 @@ entryImportsItself : RootSet -> List String -> Bool
 entryImportsItself rset (h :: _) = h == rset.rsEntryModule
 entryImportsItself _ [] = False
 
-loadModule : HasEff FsOp r => Int -> RootSet -> String -> Bool -> List Module -> List String -> Import -> Eff r (Check (List Module))
-loadModule fuel rset importerPkg allowApp modules stack imp =
+loadModule : HasEff FsOp r => Int -> RootSet -> String -> Bool -> List Module -> ParseCache -> List String -> Import -> Eff r (Check (List Module, ParseCache))
+loadModule fuel rset importerPkg allowApp modules cache stack imp =
   let
     name = importName imp
     roots = visibleRootsOf rset allowApp importerPkg
@@ -827,7 +854,7 @@ loadModule fuel rset importerPkg allowApp modules stack imp =
         do
           -- 已加载的 app 模块对库模块同样不可见（方向是 app → lib）。
           blockedByApp <- if allowApp then pure False else appModuleExists rset name
-          if blockedByApp then pure $ onErrDiag (withImportSpan imp) $ ldErr2 (ModuleNotFound name (joinRootDirs roots)) name $ joinRootDirs roots else if moduleVisibleTo roots importerPkg m then pure (OkC modules) else pure $ onErrDiag (withImportSpan imp) $ ldErr2 (ModuleNotExported name (modulePackageOf m)) name $ modulePackageOf m
+          if blockedByApp then pure $ onErrDiag (withImportSpan imp) $ ldErr2 (ModuleNotFound name (joinRootDirs roots)) name $ joinRootDirs roots else if moduleVisibleTo roots importerPkg m then pure (OkC (modules, cache)) else pure $ onErrDiag (withImportSpan imp) $ ldErr2 (ModuleNotExported name (modulePackageOf m)) name $ modulePackageOf m
       Nothing =>
         if validModuleName name then
           do
@@ -844,16 +871,16 @@ loadModule fuel rset importerPkg allowApp modules stack imp =
                         Nothing => pure (ErrC e)
                         Just (prefix, n) =>
                           do
-                            modsR <- loadModule (fuel - 1) rset importerPkg allowApp modules stack $ Import prefix False Nothing $ detachedNodeRef $ importSpan imp
+                            modsR <- loadModule (fuel - 1) rset importerPkg allowApp modules cache stack $ Import prefix False Nothing $ detachedNodeRef $ importSpan imp
                             case modsR of
                               ErrC e2 => pure (ErrC e2)
-                              OkC modules1 =>
+                              OkC (modules1, cache1) =>
                                 case findModule modules1 prefix of
                                   Nothing => pure (ErrC e)
                                   Just _provider =>
                                     case walkNamespaceIndex modules1 prefix (nsDropLocal n segs) of
                                       Nothing => pure (ErrC e)
-                                      Just target => loadModule (fuel - 1) rset importerPkg allowApp modules1 stack $ Import target True Nothing $ detachedNodeRef $ importSpan imp
+                                      Just target => loadModule (fuel - 1) rset importerPkg allowApp modules1 cache1 stack $ Import target True Nothing $ detachedNodeRef $ importSpan imp
               OkC found =>
                 let
                   path = firstOf found
@@ -862,58 +889,72 @@ loadModule fuel rset importerPkg allowApp modules stack imp =
                   -- 测试上下文里可见（`tests/` 可以 import `app/`），而它的 lib 依赖仍不可见。
                   fromApp = isAppRoot root || isSelfTestModule rset path
                   isEntry = isEntryModulePath path
-                  -- `compiler/steps_native/44f_incremental` 用这行断言「只 parse 脏模块」。
-                  _ = log! "debug" "parse-module=${name}"
-                in do
-                  text <- fsReadFile path
-                  parsed <- parseFileWithPath path text
-                  case parsed of
-                    ErrC e => pure (ErrC e)
-                    OkC parsed =>
-                      let
-                        sf = firstOf parsed
-                        surface = secondOf parsed
-                        hdr = sf.sourceFileModDecl
-                        imports0 = sf.sourceFileImports
-                        fixities = sf.sourceFileFixities
-                        macros = sf.sourceFileMacros
-                        decls = sf.sourceFileDecls
-                        exports = sf.sourceFileExports
-                        reexports = sf.sourceFileReexports
-                        opacity = sf.sourceFileOpacity
-                        imports = namespaceImportsOf imports0 reexports
-                      in case (if isEntry then checkEntryHeader (\sp => onErrDiag (withFallbackSpan sp) (ldErr1 (ModuleHeaderInEntryFile path) path)) name hdr else validateModuleHeader name hdr) of
+                  key = normalizePath path
+                in case HashMap.lookup key cache.parseCacheEntries of
+                  Just parsed => loadModuleFrom fuel rset fromApp modules cache stack name path root isEntry parsed
+                  Nothing =>
+                    do
+                      -- `44b_summary_root` 用这行断言「不加载就不 parse」：只在真 parse 时打。
+                      let _ = log! "debug" "parse-module=${name}"
+                      text <- fsReadFile path
+                      parsed <- parseFileWithPath path text
+                      case parsed of
                         ErrC e => pure (ErrC e)
-                        OkC _ =>
-                          case validateImports name imports of
-                            ErrC e => pure (ErrC e)
-                            OkC _ =>
-                              do
-                                implicitR <- implicitImports (visibleRootsOf rset fromApp (rootName root)) (rootName root) name imports
-                                case implicitR of
-                                  ErrC e => pure (ErrC e)
-                                  OkC implicit =>
-                                    do
-                                      modulesR <- loadAllCore (fuel - 1) rset (rootName root) fromApp modules (name :: stack) (append imports implicit)
-                                      case modulesR of
-                                        ErrC e => pure (ErrC e)
-                                        OkC modules2 =>
-                                          let
-                                            imports2 = normalizeImports modules2 imports
-                                          in case withSelectors decls of
-                                            ErrC e => pure (ErrC e)
-                                            OkC declsSel =>
-                                              case computeExports modules2 name hdr imports2 decls exports reexports of
-                                                -- 导出表按源码声明算：生成的 selector 不在 decls 里，
-                                                -- `ownSelectorEntries` 的 topNames 才不会看见自己。
-                                                ErrC e => pure (ErrC e)
-                                                OkC exports0 =>
-                                                  let
-                                                    visible = fixities
-                                                    moduleExports = if isEntry then filter isEntryMainExport exports0 else exports0
-                                                  in pure (OkC ((::) (Module name (rootName root) imports2 implicit declsSel moduleExports visible macros (append (reexportedImportNamesOfHeader imports2 hdr) (reexportedImportNames imports2 reexports)) (opaqueNamesOf name opacity) (exportIndexOf moduleExports) surface (anyInstanceDecl declsSel)) modules2))
+                        OkC parsedFile => loadModuleFrom fuel rset fromApp modules (ParseCache (HashMap.insert key parsedFile cache.parseCacheEntries)) stack name path root isEntry parsedFile
         else
           pure $ onErrDiag (withImportSpan imp) $ ldErr1 (InvalidModuleName name) name
+
+-- | `loadModule` 拿到解析结果后的部分：模块头 / import 校验、import 闭包加载、导出表计算。
+-- 解析结果可能来自 parse 缓存，所以 `path` / `root` / `isEntry` 由调用方单独传入。
+loadModuleFrom : HasEff FsOp r => Int -> RootSet -> Bool -> List Module -> ParseCache -> List String -> String -> String -> Root -> Bool -> (SourceFile, FixityFacts) -> Eff r (Check (List Module, ParseCache))
+loadModuleFrom fuel rset fromApp modules cache stack name path root isEntry parsed =
+  let
+    sf = firstOf parsed
+    surface = secondOf parsed
+    hdr = sf.sourceFileModDecl
+    imports0 = sf.sourceFileImports
+    fixities = sf.sourceFileFixities
+    macros = sf.sourceFileMacros
+    decls = sf.sourceFileDecls
+    exports = sf.sourceFileExports
+    reexports = sf.sourceFileReexports
+    opacity = sf.sourceFileOpacity
+    imports = namespaceImportsOf imports0 reexports
+  in case (if isEntry then checkEntryHeader (\sp => onErrDiag (withFallbackSpan sp) (ldErr1 (ModuleHeaderInEntryFile path) path)) name hdr else validateModuleHeader name hdr) of
+    ErrC e => pure (ErrC e)
+    OkC _ =>
+      case validateImports name imports of
+        ErrC e => pure (ErrC e)
+        OkC _ =>
+          do
+            implicitR <-
+              implicitImports
+                (visibleRootsOf rset fromApp (rootName root))
+                (rootName root)
+                name
+                imports
+            case implicitR of
+              ErrC e => pure (ErrC e)
+              OkC implicit =>
+                do
+                  modulesR <- loadAllCached (fuel - 1) rset (rootName root) fromApp modules cache (name :: stack) (append imports implicit)
+                  case modulesR of
+                    ErrC e => pure (ErrC e)
+                    OkC (modules2, cache2) =>
+                      let
+                        imports2 = normalizeImports modules2 imports
+                      in case withSelectors decls of
+                        ErrC e => pure (ErrC e)
+                        OkC declsSel =>
+                          case computeExports modules2 name hdr imports2 decls exports reexports of
+                            -- 导出表按源码声明算：生成的 selector 不在 decls 里，
+                            -- `ownSelectorEntries` 的 topNames 才不会看见自己。
+                            ErrC e => pure (ErrC e)
+                            OkC exports0 =>
+                              let
+                                visible = fixities
+                                moduleExports = if isEntry then filter isEntryMainExport exports0 else exports0
+                              in pure (OkC ((::) (Module name (rootName root) imports2 implicit declsSel moduleExports visible macros (append (reexportedImportNamesOfHeader imports2 hdr) (reexportedImportNames imports2 reexports)) (opaqueNamesOf name opacity) (exportIndexOf moduleExports) surface (anyInstanceDecl declsSel)) modules2, cache2))
 
 -- 包上下文入口：ctx 给出模块根（自己 lib 在最前 + 依赖闭包）与导入方包名
 -- （决定同包/跨包导出可见性与 manifest 能力声明）。
@@ -1337,7 +1378,22 @@ fixitiesForSourceIn ctx modules0 label source =
 -- 工具（lint / index / doc）本来就要为规则或 docstring 解析一遍；再为 fixity 解析一遍是
 -- 同一份源码的第二次完整语法分析。这里只做「加载 import 闭包的模块图 + 拼接声明表」。
 export fixitiesFromParsed : HasEff FsOp r => PackageContext -> List Module -> String -> SourceFile -> Eff r (Check (List Module, List FixityDecl))
-fixitiesFromParsed ctx modules0 label (SourceFile hdr imports0 fixities _macros decls exports reexports opacity) =
+fixitiesFromParsed ctx modules0 label sf =
+  do
+    looked <- fixitiesFromParsedCached ctx modules0 emptyParseCache label sf
+    pure (discardParseCache looked)
+
+-- | 内部：丢掉缓存，只留（模块表, 可见 fixity）。
+discardParseCache : Check (List Module, List FixityDecl, ParseCache) -> Check (List Module, List FixityDecl)
+discardParseCache (ErrC e) = ErrC e
+discardParseCache (OkC (modules, fixities, _cache)) = OkC (modules, fixities)
+
+-- | 同 `fixitiesFromParsed`，但把模块源码的 parse 缓存穿过这次加载（并带回推进后的缓存）。
+--
+-- 跨包上下文 import 同一个模块时，模块图仍按上下文各建一份（导出表 / 可见性依赖上下文），
+-- 但源文本只 parse 一次：调用方在多次调用之间串接同一份缓存即可。
+export fixitiesFromParsedCached : HasEff FsOp r => PackageContext -> List Module -> ParseCache -> String -> SourceFile -> Eff r (Check (List Module, List FixityDecl, ParseCache))
+fixitiesFromParsedCached ctx modules0 cache label (SourceFile hdr imports0 fixities _macros decls exports reexports opacity) =
   let
     imports = namespaceImportsOf imports0 reexports
     -- 模块头存在时以模块名为准（IMPORT 校验与自动注入的 Core 都要它）；无头文件用源标签。
@@ -1358,11 +1414,11 @@ fixitiesFromParsed ctx modules0 label (SourceFile hdr imports0 fixities _macros 
           ErrC e => pure (ErrC e)
           OkC implicit =>
             do
-              modulesR <- loadAll loaderFuel rset (contextPackageName ctx) (allowSelfAppOf ctx label) modules0 [] (append imports implicit)
+              modulesR <- loadAllCached loaderFuel rset (contextPackageName ctx) (allowSelfAppOf ctx label) modules0 cache [] (append imports implicit)
               pure (
                   case modulesR of
                     ErrC e => ErrC e
-                    OkC modules => OkC (modules, fixitiesVisibleFrom modules (append imports implicit) fixities)
+                    OkC (modules, cache2) => OkC (modules, fixitiesVisibleFrom modules (append imports implicit) fixities, cache2)
                 )
 
 -- 单文件便捷入口（LSP formatting / fmt 探针）：不跨调用复用模块表。
