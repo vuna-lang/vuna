@@ -210,7 +210,7 @@ let
 
   # Core 内建产物生成器：用**自举锚点**把 `packages/compiler/vunac/app/Debug/BuiltinArtifact.vuna`
   # 编成独立二进制。二进制只装在 `$out/bin/vunac`；`vuna-core-state` 与 devShell /
-  # rotation 在仓库根布局里运行它生成真实产物。
+  # devShell / 构建派生在仓库根布局里运行它生成真实产物。
   vuna-builtin-artifact = mkStage {
     name = "vuna-builtin-artifact-${version}";
     description = "generate Vunac.Builtin.CoreState from packages/shared/core";
@@ -844,7 +844,7 @@ let
     vuna-builtin-artifact
     vuna-core-state
     vuna-native-ir
-    # `devShells.check*` 用它的 store 做 suite 预热（VUNA_PKG_STATE_SEED）。
+    # `devShells.check*` 用它的 store 做 suite 预热（VUNA_PKG_STATE_PREWARM）。
     libPkgs.vunac
   ];
   prewarmToolsDeps = [

@@ -165,9 +165,7 @@ printVersion =
 -- | 内部：已改名命令的迁移提示（旧名字不再分发）。
 removedHint : String -> Maybe String
 removedHint name =
-  if name == "seed" then
-    Just "use `vuna build --out OUT [DIR]` or `vuna compile DIR OUT`"
-  else if name == "gen-errors" then
+  if name == "gen-errors" then
     Just "run `vuna-dev errors gen [ROOT]`"
   else if name == "explain" then
     Just "run `vuna-dev errors explain <CODE>` or `vuna-dev errors list`"

@@ -186,7 +186,7 @@ flag 是 exit 2 的用法错误（附带最近候选建议）。运行时的观�
 - `--` 之后的 `--help` 不触发帮助（`vuna run pkg -- --help` 透传给子进程）。
 - 未知命令 / flag 给最近候选：`did you mean \`check\`?`、`did you mean \`--fix\`?`。
 - 已改名的旧入口给迁移提示而不是静默失败：`explain` / `gen-errors` / `fetch` / `add` /
-  `pin` / `clean` / `seed`，以及旧的模式 flag（`test --suite`、`map --find`、
+  `pin` / `clean`，以及旧的模式 flag（`test --suite`、`map --find`、
   `map --impact`、`map --modules`、`repl --listen`、`repl --client`）。
 - 编译器命令（`check` / `build` / `pack` / `compile`）的详细 flag 帮助转发编译器用法文本
   （`Vunac.Driver.CompilerCli.compilerUsageLines`），不在 CLI 层重复一份。

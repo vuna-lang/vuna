@@ -45,7 +45,6 @@ result-*
 # dsh
 .dsh-scratch/
 _scratch/
-.agents/worktrees/
 
 
 .local/
@@ -76,19 +75,10 @@ packages/*/*/tests/fixtures/**/main
 .local-tmp/
 
 
-# seed 构建缓存（rotation 生成，不入库）
-
-# seed selfhost check 的中间产物（`checks/seed-*-selfhost.sh`；正常写 $OUT，
-# 手工在仓库根直接跑时也不该入库）
-/s1/
-/s2/
-/b1/
-/vuna-stage1
-
 # 构建期生成：编译器内嵌的 Core 精化产物（真源 packages/shared/core/lib/Core.vuna）。
-# 由 `vuna-core-state` 派生 / devShell / rotation 生成，不入库。
+# 由 `vuna-core-state` 派生 / devShell / 构建派生生成，不入库。
 /packages/compiler/vunac-driver/lib/Vunac/Builtin/CoreState.vuna
 
 # 构建期生成：`Core` 的 fixity 投影（真源 packages/shared/core/lib/Core.vuna）。
-# 由 `vuna-core-state` 派生 / devShell / rotation 生成，不入库。
+# 由 `vuna-core-state` 派生 / devShell / 构建派生生成，不入库。
 /packages/tools/toolkit-core/lib/Vuna/Toolkit/CoreSurface.vuna
