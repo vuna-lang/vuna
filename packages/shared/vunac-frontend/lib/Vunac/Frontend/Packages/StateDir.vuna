@@ -1,7 +1,7 @@
 -- | 包状态目录：默认 `<包目录>/.vuna`，`VUNA_PKG_STATE` 非空时整体重定向。
--- 只读源码树（Nix store / 共享只读快照）不能默认写进包目录：必须显式用
--- `VUNA_PKG_STATE` 指向可写目录。建不出来就直接报错，不回退到共享 store——静默回退会让
--- 「这份状态写在哪、下一次从哪读」重新变成隐式约定。
+-- 包目录不可写（Nix store / 只读快照里的安装布局）时回退到用户缓存根
+-- `<XDG_CACHE_HOME>/vuna/pkg-state/<包目录摘要>`（未设 XDG 时用 `$HOME/.cache`），
+-- 读和写走同一个判定，所以「状态写在哪、下一次从哪读」仍是一条可解释的规则。
 --
 -- 目录名已进遍历跳过名单的唯一真源 `Base.SkipDir`（`.vuna` 是 `SKVuna`，包内容 /
 -- 工具遍历 / 索引扫描 / 清理四个角色都覆盖），因此状态产物不会进入包内容摘要。
@@ -12,6 +12,7 @@ import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
 import Base.Effect.CoreApi as EffTypes
 import Vunac.Base.Check
+import Vunac.Base.Hash
 
 -- | 状态目录名（与 `.output` 同级）。
 export pkgStateDirName : String
@@ -21,18 +22,88 @@ pkgStateDirName = ".vuna"
 export pkgStateEnv : String
 pkgStateEnv = "VUNA_PKG_STATE"
 
+-- | 只读包目录的回退根在用户缓存里的子目录。
+pkgStateCacheDir : String
+pkgStateCacheDir = "vuna/pkg-state"
+
+-- | 可写性探针文件名（落在候选状态目录里，探测后删除；内容为空）。
+pkgStateProbeName : String
+pkgStateProbeName = ".writable-probe"
+
 -- | 纯解析：包目录 + 环境变量值 → 状态目录。
 export pkgStateDirOf : String -> String -> String
 pkgStateDirOf pkgDir override = if override == "" then "${pkgDir}/${pkgStateDirName}" else override
 
+-- | 用户缓存基：`XDG_CACHE_HOME` 优先，其次 `$HOME/.cache`；都没有时为空串。
+export pkgStateCacheBaseOfEnv : String -> String -> String
+pkgStateCacheBaseOfEnv xdg home =
+  if xdg /= "" then xdg else if home /= "" then "${home}/.cache" else ""
+
+-- | 只读包目录的回退状态根：`<缓存基>/vuna/pkg-state/<包目录摘要>`。
+-- 按包目录摘要分目录：同名包的不同版本（不同 store 路径）各写各的，不会在同一个
+-- `pkgKey` 文件上互相覆盖。缓存基为空时返回空串（没有可用回退）。
+export pkgStateCacheRootOf : String -> String -> String
+pkgStateCacheRootOf cacheBase pkgDir =
+  if cacheBase == "" then
+    ""
+  else
+    "${cacheBase}/${pkgStateCacheDir}/${digestHex (digestOfString pkgDir)}"
+
+-- | 纯规则：覆盖值非空 → 覆盖；包目录可写 → 包内；否则回退根（不可用时仍回包内，
+-- 让后续 fs 错误点名真实路径）。
+export pkgStateDirOfEnv : String -> String -> Bool -> String -> String
+pkgStateDirOfEnv pkgDir override writable cacheRoot =
+  if override /= "" then
+    override
+  else if writable then
+    pkgStateDirOf pkgDir ""
+  else if cacheRoot /= "" then
+    cacheRoot
+  else
+    pkgStateDirOf pkgDir ""
+
+-- | 包目录能否承载状态：建目录 + 写探针 + 删探针；失败收成 `False`，不冒泡。
+-- 空包目录（base-only 上下文）没有可写的「包内」位置，直接当不可写。
+pkgDirWritableEff : HasEff FsOp r => String -> Eff r Bool
+pkgDirWritableEff pkgDir =
+  if pkgDir == "" then
+    pure False
+  else
+    let
+      dir = pkgStateDirOf pkgDir ""
+      probe = "${dir}/${pkgStateProbeName}"
+    in do
+      res <-
+        runFsIn (
+            do
+              _ <- ensureDirEff (strLength probe + 2) dir
+              _ <- fsWriteFile probe ""
+              _ <- fsRemoveFile probe
+              pure True
+          )
+      pure (
+          case res of
+            Ok ok => ok
+            Err _ => False
+        )
+
 -- | 解析当前包的状态目录（不创建）。
-export pkgStateDirEff : HasEff EnvOp r => String -> Eff r String
+export pkgStateDirEff : HasEff FsOp r, HasEff EnvOp r => String -> Eff r String
 pkgStateDirEff pkgDir =
   do
     override <- envGetEnv pkgStateEnv
-    pure (pkgStateDirOf pkgDir override)
+    if override /= "" then
+      pure override
+    else
+      do
+        xdg <- envGetEnv "XDG_CACHE_HOME"
+        home <- envGetEnv "HOME"
+        let cacheRoot = pkgStateCacheRootOf (pkgStateCacheBaseOfEnv xdg home) pkgDir
+        do
+          writable <- pkgDirWritableEff pkgDir
+          pure (pkgStateDirOfEnv pkgDir "" writable cacheRoot)
 
--- | 解析并确保状态目录存在；建不出来时让 `FsErrorOp` 直接冒泡（不静默回退）。
+-- | 解析并确保状态目录存在；建不出来时让 `FsErrorOp` 直接冒泡（不静默丢弃缓存）。
 export ensurePkgStateDirEff : HasEff FsOp r, HasEff EnvOp r => String -> Eff r String
 ensurePkgStateDirEff pkgDir =
   do

@@ -56,22 +56,22 @@ export irUnitFrameMatches : String -> String -> String -> String -> Bool
 irUnitFrameMatches identity tag codec key =
   tag == irUnitTagOf identity && codec == irUnitCodecOf key
 
--- | 模块所属包的状态根。
-irUnitBaseDirEff : HasEff EnvOp r => PackageContext -> ClosureMod -> Eff r String
+-- | 模块所属包的状态根：包目录可写用 `<包目录>/.vuna`，只读则回退到用户缓存根。
+irUnitBaseDirEff : HasEff FsOp r, HasEff EnvOp r => PackageContext -> ClosureMod -> Eff r String
 irUnitBaseDirEff ctx m =
   case rootOfName m.cmPkg (contextAllRoots ctx) of
     Just root => pkgStateDirEff (rootPkgDir root)
     Nothing => pkgStateDirEff (contextDir ctx)
 
 -- | 模块 IR 目录（读路径，不创建）。
-export irUnitDirEff : HasEff EnvOp r => PackageContext -> ClosureMod -> Eff r String
+export irUnitDirEff : HasEff FsOp r, HasEff EnvOp r => PackageContext -> ClosureMod -> Eff r String
 irUnitDirEff ctx m =
   do
     state <- irUnitBaseDirEff ctx m
     pure (pkgIrDirOf (scopedStateDir state) m.cmPkgKey)
 
 -- | 模块 IR 文件（读路径，不创建）。
-export irUnitPathEff : HasEff EnvOp r => PackageContext -> ClosureMod -> Eff r String
+export irUnitPathEff : HasEff FsOp r, HasEff EnvOp r => PackageContext -> ClosureMod -> Eff r String
 irUnitPathEff ctx m =
   do
     dir <- irUnitDirEff ctx m
