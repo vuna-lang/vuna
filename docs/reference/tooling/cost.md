@@ -15,8 +15,7 @@ DEC-cost-no-sig）。分析粒度是 `(pkg, module, def)`，逐定义只比较 `
 三条判定贯穿全部命令与门禁：
 
 - **sound**：报出的界必须成立，报不出就返回 `⊤`。分析器可以更松（例如把 `O(n)` 报成
-  `O(n²)`），**不允许更紧**（把 `O(n²)` 报成 `O(n)`）；已知偏差见 R7 接线
-  （[gh#1051](https://github.com/vuna-lang/vuna/issues/1051)）。
+  `O(n²)`），**不允许更紧**（把 `O(n²)` 报成 `O(n)`）。
 - **class-only**：只推渐近类，系数丢弃，保留 `log` 维。界是「若干单项式的最大值」，
   不是精确函数；`O(a + b)` 与 `O(max(a, b))` 在非负量上是同一个上界。
 - **differential**：`worse(old, new) = not (new ⪯ old)`；只报「相对基线变差」，
@@ -58,7 +57,7 @@ DEC-cost-no-sig）。分析粒度是 `(pkg, module, def)`，逐定义只比较 `
 | R4 | 累积器 `|acc_i| ≤ |acc_0| + i·g` | `n·(a + n·g)`；`g > 0` 即 `n²` |
 | R5 | 树式递归 + 分割证据 `Σ n_j ≤ n-1` | `n·a` |
 | R6 | 树式递归 + 重叠 / 未知 | `⊤`（`overlap-recursion`） |
-| R7 | 同一路径 ≥2 个 `n/2` 调用（平衡分治） | `⊤`（`balanced-divide`） |
+| R7 | 同一路径 ≥2 个 `n/2` 调用且无 `splitHalves` 拆分证据（平衡分治） | `⊤`（`balanced-divide`） |
 
 求解前先看事实标记：互递归、递归出现在 lambda 内、非加性度量、树形度量、增长实参、
 迭代不单调都直接 `GaveUp`。分支互斥时取 max，同一路径顺序相加；递归站点的最贵路径
@@ -239,10 +238,10 @@ blocker<TAB>size-unknown<TAB>4<TAB>Vuna.Fmt.Cli.sentinelCounts<TAB>Base.Data.Str
 
 ## 已知边界
 
-- **R7 平衡分治**：`Solve.solveDivide` 在同一路径有 ≥2 个 `n/2` 调用且 `flagBalanced`
-  为假时给 `balanced-divide`；但 `Analyze` 把任意 `n/2` 调用都置成 `flagBalanced`，
-  逐定义分析因此不会产出该原因，半递归按 `log n` 层处理（接线缺口见
-  [gh#1051](https://github.com/vuna-lang/vuna/issues/1051)）。`sortBy` 的 `n log n` 另由
+- **R7 平衡分治**：`Analyze` 只在「每个递归调用点的实参都能对上一个
+  `case splitHalves ... of (l, r)` 分支变量」时把 `flagBalanced` 置为真；普通 `n/2`
+  调用不算拆分证据。`Solve.solveDivide` 在同一路径有 ≥2 个 `n/2` 调用且该事实为假时给
+  `balanced-divide`，有证据时按 `log n` 层求解。`sortBy` 的 `n log n` 另由
   类别 2 的 `divide-conquer` 假设声明。
 - **互递归**：`Analyze.isMutual` 用调用图可达性识别互递归，命中后整体给
   `mutual-recursion`（`⊤`）；不把 SCC 联立成方程组，也不推联合界。

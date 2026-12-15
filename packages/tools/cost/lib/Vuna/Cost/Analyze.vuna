@@ -1031,6 +1031,19 @@ lookupSplitVar _ [] = Nothing
 lookupSplitVar name ((n, index) :: rest) =
   if n == name then Just index else lookupSplitVar name rest
 
+-- | 内部：所有递归调用点都递归在 `splitHalves` 分支变量上（显式拆分证据）。
+-- 没有调用点不算证据；普通 `n/2` 实参对不上拆分变量，因此不计入。
+allSplitSites : List (String, Int) -> List Elab.Site -> Bool
+allSplitSites splitVars sites = if isEmptyList sites then False else splitSitesGo splitVars sites
+
+-- | 内部：逐站点查拆分变量（空列表为真）。
+splitSitesGo : List (String, Int) -> List Elab.Site -> Bool
+splitSitesGo _ [] = True
+splitSitesGo splitVars (site :: rest) =
+  case splitVarOfSite splitVars site.siteArgs of
+    Just _ => splitSitesGo splitVars rest
+    Nothing => False
+
 -- | 内部：定义是否落在多成员 SCC（互递归）。
 isMutual : AnalyzeEnv -> String -> Bool
 isMutual env name =
@@ -1128,7 +1141,7 @@ solveDef env fuel name =
                 calls = map (siteCallWithSplit env splitVars) sites
                 rawChanges = concatMap (siteRawChanges env) sites
                 flags = flagsOf sites calls
-                flags2 = { flags | flagMutual = isMutual env name, flagBalanced = anyHalfChange calls }
+                flags2 = { flags | flagMutual = isMutual env name, flagBalanced = allSplitSites splitVars sites }
                 rawIter = strictSymbol rawChanges
                 iterSym =
                   if isFuelSymbol pats rawIter then
@@ -1176,18 +1189,6 @@ guardIterGo i metrics (pat :: rest) =
       else
         guardIterGo (i + 1) metrics rest
     Nothing => guardIterGo (i + 1) metrics rest
-
--- | 内部：调用里有 `n/2`。
-anyHalfChange : List Call -> Bool
-anyHalfChange [] = False
-anyHalfChange (call :: rest) =
-  case call.callChange of
-    ChangeHalf => True
-    ChangeHalfAt _ _ => True
-    ChangeSub _ => anyHalfChange rest
-    ChangeSubAt _ _ _ => anyHalfChange rest
-    ChangeAcc _ _ => anyHalfChange rest
-    ChangeUnknown => anyHalfChange rest
 
 -- | 内部：一个子句的每层代价。
 clauseCost : AnalyzeEnv -> Int -> String -> (List Pat, Expr) -> CostTerm
