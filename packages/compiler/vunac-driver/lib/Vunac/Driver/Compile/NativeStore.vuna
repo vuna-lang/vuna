@@ -39,22 +39,22 @@ nativeUnitTagDomain = storeObjectTag "native-unit"
 export nativeUnitTagOf : String -> String
 nativeUnitTagOf identity = "${nativeUnitTagDomain}/${hashHex identity}"
 
--- | 模块所属包的状态根。
-nativeBaseDirEff : HasEff EnvOp r => PackageContext -> ClosureMod -> Eff r String
+-- | 模块所属包的状态根：包目录可写用 `<包目录>/.vuna`，只读则回退到用户缓存根。
+nativeBaseDirEff : HasEff FsOp r, HasEff EnvOp r => PackageContext -> ClosureMod -> Eff r String
 nativeBaseDirEff ctx m =
   case rootOfName m.cmPkg (contextAllRoots ctx) of
     Just root => pkgStateDirEff (rootPkgDir root)
     Nothing => pkgStateDirEff (contextDir ctx)
 
 -- | 模块 native 产物目录（读路径，不创建）。
-export nativeUnitDirEff : HasEff EnvOp r => PackageContext -> ClosureMod -> Eff r String
+export nativeUnitDirEff : HasEff FsOp r, HasEff EnvOp r => PackageContext -> ClosureMod -> Eff r String
 nativeUnitDirEff ctx m =
   do
     state <- nativeBaseDirEff ctx m
     pure (pkgNativeDirOf (scopedStateDir state) m.cmPkgKey)
 
 -- | 模块 native 产物文件（读路径，不创建）。
-export nativeUnitPathEff : HasEff EnvOp r => PackageContext -> ClosureMod -> Eff r String
+export nativeUnitPathEff : HasEff FsOp r, HasEff EnvOp r => PackageContext -> ClosureMod -> Eff r String
 nativeUnitPathEff ctx m =
   do
     dir <- nativeUnitDirEff ctx m
