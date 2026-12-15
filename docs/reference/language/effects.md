@@ -3,7 +3,8 @@
 本页写 vuna 唯一的动作类型 `Eff r a`、行与标签、`perform` / `handle` 的降级、运行时续延、
 效应标签库、可变数据与宿主失败收口。纯效应 monad（`Base.Effect.Pure.*`）见
 [stdlib.md](stdlib.md)；宿主原语的逐条签名与核心求值边界见 [primitives.md](primitives.md)；
-线性续延的类型规则见 [types.md](types.md)。
+线性续延的类型规则见 [types.md](types.md)。箭头行 + `effect` 声明 + 实例 tag 的替代方向是
+已决取舍 [`DEC-koka-effects`](../../decisions.md)，尚未实现；本页只描述当前成立的语义，落地时随之重写。
 
 ## 动作类型与入口
 
@@ -447,7 +448,8 @@ base 帧（用户 def 的帧不进栈）。收口只给操作上下文；崩溃�
 - **没有 `Base.ST`**：局部可变是 `Mut*` / `Scoped*` 值句柄 + `MutOp` 标记；`Mut*` 可逃逸
   （GC 所有权），`Scoped*` 是纯的线性句柄、由 `Scope` 封印生命周期，但不是行里的 region
   令牌，也不能与其它效应组合。句柄身份在值上。
-- **箭头行 direct-style 不做**（`a ->{r} b`）：效应只进 `Eff r a`，箭头类型没有效应域。
+- **箭头类型没有效应域**：效应只进 `Eff r a`。箭头行 `a ->{r} b` 是已决的替代方向
+  （[`DEC-koka-effects`](../../decisions.md)、epic gh#1122），在当前实现里还不存在。
 - **没有多线程之外的并行层**：多线程走 `Base.Thread`（OS 线程；wasm 单线程退化），线程体是
   `Eff [] a`、续延不跨线程；宿主效应要在任务体内显式安装真实 handler
   （`runFsError (runFsHost comp)`）。结构化并行入口是 `Base.Thread.Par`。没有取消
