@@ -1,6 +1,6 @@
 [case]
 name = "vuna-native-spawn-argv"
-cost = "fast"
+cost = "standard"
 tags = ["kind:backend", "pkg:vunac-native", "only:pr", "only:merge"]
 weight = 6
 requires = ["alt-native"]
