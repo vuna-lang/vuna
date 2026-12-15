@@ -33,6 +33,7 @@ jobs:
       empty: ${{ steps.plan.outputs.empty }}
       warm: ${{ steps.plan.outputs.warm }}
       side: ${{ steps.plan.outputs.side }}
+      native: ${{ steps.plan.outputs.native }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -95,24 +96,32 @@ jobs:
             .items as $items
             | ($items | map(select(.cost == "fast"))) as $fast
             | ($items | map(select(.cost != "fast"))) as $heavy
+            | ($items | map(.id + (if .shard == "" then "" else "@" + .shard end)) | join(" ")) as $order
+            | ($fast | map(select(.subject == "stage1")) | length) as $fastNative
             | {item:
                 (if ($fast | length) == 0 then []
                  else [{name:"core",
                         refs:($fast | map(.id + (if .shard == "" then "" else "@" + .shard end)) | join(" ")),
-                        jobs:4}]
+                        jobs:4,
+                        native:($fastNative > 0),
+                        order:$order}]
                  end)
                 + ($heavy | map({name:(.id + (if .shard == "" then "" else "@" + .shard end)),
                                  refs:(.id + (if .shard == "" then "" else "@" + .shard end)),
-                                 jobs:1}))
+                                 jobs:1,
+                                 native:(.subject == "stage1"),
+                                 order:$order}))
               }
             | if (.item | length) == 0 then
-                {item:[{name:"none",refs:"",jobs:1}]}
+                {item:[{name:"none",refs:"",jobs:1,native:false,order:""}]}
               else . end' .ci/plan.json)
           warm=$(jq -r '.warm // "compiler"' .ci/plan.json)
           side=$(jq -r '.side // ""' .ci/plan.json)
+          native=$(jq -r '[.items[] | select(.subject == "stage1")] | length > 0' .ci/plan.json)
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
           echo "warm=$warm" >> "$GITHUB_OUTPUT"
           echo "side=$side" >> "$GITHUB_OUTPUT"
+          echo "native=$native" >> "$GITHUB_OUTPUT"
           jq -c '{profile,side,warm,estimatedSeconds,items:(.items|length)}' .ci/plan.json > .ci/ci-scope.json
           echo "=== verify profile=$PROFILE side=$side warm=$warm" >> "$GITHUB_STEP_SUMMARY"
           cat .ci/plan.json >> "$GITHUB_STEP_SUMMARY"
@@ -143,8 +152,12 @@ jobs:
         env:
           CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
           WARM: ${{ steps.plan.outputs.warm }}
+          NATIVE: ${{ steps.plan.outputs.native }}
         run: |
           set -- ".#prewarm-${WARM:-compiler}"
+          if [ "$NATIVE" = "true" ]; then
+            set -- "$@" .#vunac-native-with-native
+          fi
           if [ "$GITHUB_EVENT_NAME" = "schedule" ] || [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
             set -- "$@" .#vunac-native
           fi
@@ -173,21 +186,34 @@ jobs:
       - name: 预热工具链
         run: nix build --max-jobs 4 --cores 1 --no-link ".#prewarm-${{ needs.plan.outputs.warm }}"
 
+      # stage1 = 当前源码由锚点编译出的编译器；`subject = "stage1"` 的检查用它验证当前
+      # codegen / 后端，而不是已发布锚点的行为。
+      - name: 预热 stage1
+        if: matrix.item.native
+        run: nix build --max-jobs 4 --cores 1 --no-link .#vunac-native-with-native
+
       - name: ${{ matrix.item.name }}
         env:
           REFS: ${{ matrix.item.refs }}
           JOBS: ${{ matrix.item.jobs }}
+          ORDER: ${{ matrix.item.order }}
+          WARM: ${{ needs.plan.outputs.warm }}
         run: |
           set -o pipefail
           set --
           # shellcheck disable=SC2086
           for ref in $REFS; do set -- "$@" --check "$ref"; done
-          devshell=".#check-${{ needs.plan.outputs.warm }}"
-          case " $REFS " in
-            *vuna-native-ir-stability*|*vuna-native-conformance-pr*|*vuna-native-spawn-argv*) devshell=.#check-native-compiler ;;
-          esac
+          if [ "${{ matrix.item.native }}" = "true" ]; then
+            if [ "$WARM" = "tools" ]; then
+              devshell=.#check-native
+            else
+              devshell=.#check-native-compiler
+            fi
+          else
+            devshell=".#check-$WARM"
+          fi
           mkdir -p .ci
-          nix develop "$devshell" -c vuna-dev verify run "$@" --jobs "$JOBS" | tee .ci/run.log
+          nix develop "$devshell" -c vuna-dev verify run "$@" --order "$ORDER" --jobs "$JOBS" | tee .ci/run.log
 
       # 发布门禁的两条性能 check 把 JSON 报告写进各自输出目录；发布 job 收集后随 Release
       # 留档（也用它证明这两项没有静默跳过）。

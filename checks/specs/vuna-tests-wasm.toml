@@ -8,6 +8,7 @@ env = { VUNA_TEST_ALLOW_FAIL = "checks/ledger/wasm-allow-fail.txt" }
 description = "wasm 后端矩阵"
 
 [suite]
+dedupe = false
 costs = ["fast", "standard"]
 backends = ["wasm"]
 shards = 1

@@ -4,6 +4,7 @@ cost = "standard"
 tags = ["kind:backend", "pkg:vunac-native", "only:pr", "only:merge"]
 weight = 6
 requires = ["alt-native"]
+subject = "stage1"
 description = "spawn* 的 argv 按实际长度分配（不再受固定 scratch 容量限制）"
 
 [[observe]]

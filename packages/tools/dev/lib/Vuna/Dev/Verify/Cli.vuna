@@ -116,8 +116,52 @@ specProblems spec =
     $ append
       (map (\v => "登记项 ${spec.checkName} 的 only 未知：${v}") (filter (\v => not (memName v knownOnlyNames)) spec.checkOnly))
     $ append
-      (if hasTrigger spec.checkTriggers then [] else ["登记项 ${spec.checkName} 没有 triggers"])
-      (if spec.checkSpecPath /= "" && spec.checkDescription == "" then ["check ${spec.checkSpecPath} 缺少 description"] else [])
+      (append (if hasTrigger spec.checkTriggers then [] else ["登记项 ${spec.checkName} 没有 triggers"]) (if spec.checkSpecPath /= "" && spec.checkDescription == "" then ["check ${spec.checkSpecPath} 缺少 description"] else []))
+      (append (subjectProblems spec) (dedupeProblems spec))
+
+-- | 内部：`subject` 与 `alt-native` / `VUNAC` 覆盖必须一致。
+subjectProblems : CheckSpec -> List String
+subjectProblems spec =
+  case spec.checkSubject of
+    "anchor" =>
+      append
+        (if memName "alt-native" spec.checkNeeds then ["${spec.checkName} 的 subject=anchor 不得 requires alt-native"] else [])
+        (if hasEnvKey "VUNAC" spec then ["${spec.checkName} 的 subject=anchor 不得覆盖 VUNAC（runner 已固定锚点）"] else [])
+    "stage1" =>
+      append
+        (if memName "alt-native" spec.checkNeeds then [] else ["${spec.checkName} 的 subject=stage1 必须 requires alt-native"])
+        (if envValueOr "VUNAC" "" spec == "" || envValueOr "VUNAC" "" spec == "$VUNA_ALT_NATIVE" then [] else ["${spec.checkName} 的 subject=stage1 只能把 VUNAC 绑到 $VUNA_ALT_NATIVE"])
+    other => ["登记项 ${spec.checkName} 的 subject 未知：${other}（anchor / stage1）"]
+
+-- | 内部：登记项是否设置了某个 env 键。
+hasEnvKey : String -> CheckSpec -> Bool
+hasEnvKey key spec = not $ isEmpty $ filter (\pair => firstOf pair == key) spec.checkEnv
+
+-- | 内部：env 键的值；缺失时用缺省。
+envValueOr : String -> String -> CheckSpec -> String
+envValueOr key fallback spec = envLookup key spec.checkEnv fallback
+
+-- | 内部：env 查找。
+envLookup : String -> List (String, String) -> String -> String
+envLookup _ [] fallback = fallback
+envLookup key ((k, v) :: rest) fallback = if k == key then v else envLookup key rest fallback
+
+-- | 内部：切片去重与执行语义的搭配。
+dedupeProblems : CheckSpec -> List String
+dedupeProblems spec =
+  case spec.checkSelect of
+    Nothing => []
+    Just sel =>
+      if sel.selDedupe then
+        append
+          (if isEmpty spec.checkEnv then [] else ["${spec.checkName} 带 env，必须显式 dedupe = false"])
+          (if sel.selVerifyCompile then ["${spec.checkName} 带 verify-compile，必须显式 dedupe = false"] else [])
+      else if isEmpty spec.checkEnv && not sel.selVerifyCompile && isEmpty sel.selBackends then
+        [
+          "${spec.checkName} 的 dedupe = false 没有自己的执行语义（env / verify-compile / backends）"
+        ]
+      else
+        []
 
 -- | 内部：`only:*` 的合法取值 = 全部 profile 名 + `deferred`（挂起标记：任何 profile 都不选，
 -- 只能 `--check` 手动跑；用于「已知长期红、还没修完」的检查，避免它们静默混进夜间矩阵）。
@@ -363,7 +407,7 @@ planArgs more =
               planned <- planFromArgs reg parsed
               case planned of
                 ErrC e => toolError (diagText e)
-                OkC (plan, _, _) =>
+                OkC (plan, _, _, _) =>
                   do
                     _ <- consolePrint (renderPlan parsed plan)
                     pure 0
@@ -383,10 +427,15 @@ runArgs more =
               planned <- planFromArgs reg parsed
               case planned of
                 ErrC e => toolError (diagText e)
-                OkC (plan, suiteCases, pkgCases) =>
+                OkC (plan, suiteCases, pkgCases, context) =>
                   do
                     _ <- printPlanBanner plan
-                    ran <- Run.runPlan reg suiteCases pkgCases (flagSet parsed "host") (maxInt 1 (flagInt 1 parsed "jobs")) (flagInt 0 parsed "timeout") plan.planItems
+                    let
+                      defaultJobs =
+                        case profileOf $ fromMaybe "pr" $ flagValue parsed "profile" of
+                          Just profile => profile.profileParallel
+                          Nothing => 1
+                    ran <- Run.runPlan reg suiteCases pkgCases (flagSet parsed "host") (maxInt 1 (flagInt defaultJobs parsed "jobs")) (flagInt 0 parsed "timeout") context plan.planItems
                     case ran of
                       ErrC e => toolError (diagText e)
                       OkC code => pure code
@@ -429,7 +478,8 @@ isNonPathLabel : String -> Bool
 isNonPathLabel l = startsWith "type:" l || l == "bootstrap"
 
 -- | 内部：从参数得到计划。`--check` 直接点名，其余走 planner。
-planFromArgs : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => Registry -> Parsed -> Eff r (Check (Plan, List InventoryCase, List InventoryCase))
+-- 返回值最后一项是去重上下文（完整计划顺序），执行层按它分配 case。
+planFromArgs : HasEff FsOp r, HasEff EnvOp r, HasEff ProcessOp r => Registry -> Parsed -> Eff r (Check (Plan, List InventoryCase, List InventoryCase, List PlanItem))
 planFromArgs reg parsed =
   do
     changed <- changedLabels reg parsed
@@ -462,9 +512,32 @@ planFromArgs reg parsed =
                     if names /= [] then
                       case namedPlan reg profile names of
                         ErrC e => pure (ErrC e)
-                        OkC plan => pure (OkC (plan, suiteCases, pkgCases))
+                        OkC plan =>
+                          case orderContext reg parsed plan.planItems of
+                            ErrC e => pure (ErrC e)
+                            OkC context => pure (OkC (plan, suiteCases, pkgCases, context))
                     else
-                      pure $ OkC (planOf reg profile labels, suiteCases, pkgCases)
+                      let
+                        plan = planOf reg profile labels
+                      in pure $ OkC (plan, suiteCases, pkgCases, plan.planItems)
+
+-- | 内部：`--order` 给出的完整计划顺序；缺省用本次点名的项。
+orderContext : Registry -> Parsed -> List PlanItem -> Check (List PlanItem)
+orderContext reg parsed own =
+  case flagValue parsed "order" of
+    Nothing => OkC own
+    Just text =>
+      if text == "" then
+        OkC own
+      else
+        traverse (orderedItem reg) $ filter (\r => not (r == "")) $ split " " text
+
+-- | 内部：顺序里的单个 ref。
+orderedItem : Registry -> String -> Check PlanItem
+orderedItem reg ref =
+  case findCheck reg (refName ref) of
+    Nothing => err "未登记的 check：${refName ref}"
+    Just spec => OkC (namedItem spec ref)
 
 -- | 内部：任一条目带指定来源的切片。
 anySelectFrom : SelectSource -> List CheckSpec -> Bool
@@ -518,6 +591,7 @@ namedItem spec ref =
     (refShard ref)
     (estimateOfNamed spec ref)
     (spec.checkCost == "fast")
+    spec.checkSubject
 
 -- | 内部：点名切片的单桶估算。
 estimateOfNamed : CheckSpec -> String -> Int
@@ -650,7 +724,7 @@ renderJson plan =
 -- | 内部：执行项 JSON。
 jsonItem : PlanItem -> String
 jsonItem item =
-  "{\"id\":\"${item.itemId}\",\"cost\":\"${item.itemCost}\",\"shard\":\"${item.itemShard}\",\"estimate\":${strOfInt item.itemEstimate}}"
+  "{\"id\":\"${item.itemId}\",\"cost\":\"${item.itemCost}\",\"shard\":\"${item.itemShard}\",\"estimate\":${strOfInt item.itemEstimate},\"subject\":\"${item.itemSubject}\"}"
 
 -- | 内部：推迟项 JSON。
 jsonDeferred : (String, String) -> String
@@ -660,17 +734,20 @@ jsonDeferred (id, owner) = "{\"id\":\"${id}\",\"owner\":\"${owner}\"}"
 jsonOmitted : (String, String) -> String
 jsonOmitted (id, issue) = "{\"id\":\"${id}\",\"issue\":\"${issue}\"}"
 
--- | matrix：fast 合一个 core 项，其余按 3 个一组打包；每项自带并发度。
+-- | matrix：fast 合一个 core 项，其余按 1 个一组打包；每项自带并发度、
+-- 编译器输入与完整计划顺序（执行层用它做跨项去重）。
 renderMatrix : List PlanItem -> String
 renderMatrix items =
   let
+    order = join " " (map refOf items)
     fast = filter isFastItem items
     heavy = filter (\item => isSlowItem item) items
-    coreEntry = if isEmpty fast then [] else [matrixEntry "core" (map refOf fast) 4]
-    heavyEntries = map heavyEntry heavy
+    coreEntry =
+      if isEmpty fast then [] else [matrixEntry "core" (map refOf fast) 4 (anyStage1 fast) order]
+    heavyEntries = map (\item => heavyEntry item order) heavy
     entries = append coreEntry heavyEntries
   in if isEmpty entries then
-    "{\"item\":[{\"name\":\"none\",\"refs\":\"\",\"jobs\":1}]}\n"
+    "{\"item\":[{\"name\":\"none\",\"refs\":\"\",\"jobs\":1,\"native\":false,\"order\":\"\"}]}\n"
   else
     "{\"item\":[" ++ join "," entries ++ "]}\n"
 
@@ -678,10 +755,20 @@ renderMatrix items =
 refOf : PlanItem -> String
 refOf item = if item.itemShard == "" then item.itemId else "${item.itemId}@${item.itemShard}"
 
+-- | 内部：任一项需要 stage1 编译器。
+anyStage1 : List PlanItem -> Bool
+anyStage1 [] = False
+anyStage1 (item :: rest) = if item.itemSubject == "stage1" then True else anyStage1 rest
+
 -- | 内部：一条 GitHub matrix 项。
-matrixEntry : String -> List String -> Int -> String
-matrixEntry name refs jobs =
-  "{\"name\":\"${name}\",\"refs\":\"${join " " refs}\",\"jobs\":${strOfInt jobs}}"
+matrixEntry : String -> List String -> Int -> Bool -> String -> String
+matrixEntry name refs jobs native order =
+  "{\"name\":\"${name}\",\"refs\":\"${join " " refs}\",\"jobs\":${strOfInt jobs},\"native\":${boolText native},\"order\":\"${order}\"}"
+
+-- | 内部：JSON 布尔。
+boolText : Bool -> String
+boolText True = "true"
+boolText False = "false"
 
 -- | 内部：整数转字符串。
 strOfInt : Int -> String
@@ -693,8 +780,8 @@ unknownNeedsOf spec =
   map (\n => "${spec.checkName}:${n}") (filter (\n => not (memName n knownNeeds)) spec.checkNeeds)
 
 -- | 内部：重件的 matrix 项。
-heavyEntry : PlanItem -> String
-heavyEntry item = matrixEntry (refOf item) [refOf item] 1
+heavyEntry : PlanItem -> String -> String
+heavyEntry item order = matrixEntry (refOf item) [refOf item] 1 (item.itemSubject == "stage1") order
 
 -- | 内部：是否 fast。
 isFastItem : PlanItem -> Bool
