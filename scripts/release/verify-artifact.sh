@@ -107,9 +107,8 @@ else
 fi
 
 # 最小效应程序：两个后端各构建 + 运行一次，走产品 CLI 的插件发现、后端插件与 wasm 宿主。
-# 依赖指向仓库里的 base：bundle 的 `base/` 清单写的是 `core = "../../shared/core"`，
-# 安装目录里没有同级的 core，不能当独立路径依赖使用（gh#1166；`base/` 只校验随包存在）。
-repo=$(pwd)
+# 依赖指向 **bundle 自带的只读 `base/`**（安装布局里没有同级的 core，`Core` 由编译器内建注入，
+# gh#1166），并且不设 `VUNA_PKG_STATE`：包状态必须回退到用户缓存根（gh#1173）。
 pkg=$work/hello
 mkdir -p "$pkg/app"
 cat >"$pkg/vuna.toml" <<EOF
@@ -117,7 +116,7 @@ cat >"$pkg/vuna.toml" <<EOF
 name = "release-hello"
 
 [dependencies]
-vuna-base = "$repo/packages/shared/base"
+vuna-base = "$bundle/base"
 EOF
 cat >"$pkg/app/Main.vuna" <<'EOF'
 import Base.Effect.Core as Eff
@@ -130,8 +129,9 @@ main =
     pure 0
 EOF
 
-export VUNA_PKG_STATE="$work/state"
-mkdir -p "$VUNA_PKG_STATE"
+chmod -R a-w "$bundle/base"
+export XDG_CACHE_HOME="$work/cache"
+mkdir -p "$XDG_CACHE_HOME"
 for target in native wasm; do
   out=$("$bin/vuna" run --target "$target" "$pkg")
   if ! printf '%s\n' "$out" | grep -qx "release-hello"; then
@@ -140,5 +140,11 @@ for target in native wasm; do
     exit 1
   fi
 done
+
+if [ -z "$(find "$XDG_CACHE_HOME/vuna/pkg-state" -name '*.elab' -print -quit 2>/dev/null)" ] ||
+  [ -e "$bundle/base/.vuna" ]; then
+  echo "verify-artifact: 只读 base 的包状态没有落在用户缓存根（gh#1173）" >&2
+  exit 1
+fi
 
 echo "verify-artifact: ok（$version，native + wasm）"
