@@ -24,6 +24,8 @@ bash bench/update-baselines.sh --only programs
 
 - `programs.json` 的绝对 ms / KB 只与同一机器可比；跨机器只比 `ratio`（vs 手写 C）。
   wasm 另记 `net_median_ms` / `net_cpu_ms` / `net_rss_kb`（已减 `meta.node_startup_ms`）。
+  RSS ratio 只在 `meta.arch` + `meta.nproc` 与当前机器一致时判 FAIL / WARN；跨机器只报告
+  （V8 堆与 `ru_maxrss` 随宿主规格变化），产物字节仍按 20% 判。
 - `programs.json` 里每个 target 都带 `artifact {bytes, lines}`（wasm 是 `wat_bytes`/`wasm_bytes`）；
   `--check` 用 `--artifact-threshold`（默认 20%）单独比。
 - `artifacts.json` 是**尺寸基线**：生成物不含绝对路径/时间戳、工具链由 flake 固定，
