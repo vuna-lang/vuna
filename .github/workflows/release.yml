@@ -196,7 +196,7 @@ jobs:
             find perf -maxdepth 2 -type f >&2 || true
             exit 1
           fi
-          for f in perf/*.json; do
+          find perf -name '*.json' -type f | while IFS= read -r f; do
             cp "$f" "perf-$version-$(basename "$f")"
           done
           ls -1 "perf-$version-"*.json
