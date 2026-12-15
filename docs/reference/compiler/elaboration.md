@@ -79,7 +79,12 @@ data Term where
   `fastSameSols` 另外展开实参顶层的已解元变量后比较同一中性头 / 同一卡住应用——
   否则递归定义在卡住 case 上会被反复 delta 展开（每层引入新 binder，不终止）；
 - `VPi` / `VLam` 做 eta（fresh var）；neutral 逐 spine 比较；`VCon` / `VCase` 逐
-  构造子 / 分支比较；卡住的 `VCase` 与 `VCon` 不相等；
+  构造子 / 分支比较（**行是例外**）；卡住的 `VCase` 与 `VCon` 不相等；
+- **行按集合比较**（`convRowsFuel`）：先把行 force 成「条目 + 尾」（`Core.Eval.rowShapeOf`），
+  条目用 `conv` 配对、共享条目先合一，剩余条目由尾行吸收——闭 + 闭要求无剩余，开 + 闭把闭侧
+  剩余解给行变量，两侧都开时一侧剩余接到另一侧尾上；两侧都开且都有剩余时没有 fresh 尾，
+  按不匹配处理。书写顺序相同且等长的行先走按位快路径，命中时不做去重 / 集合匹配。
+  行是无序集合：`[A, B] ≡ [B, A]`，重复条目在集合匹配路径折叠；
 - 卡住 case 的分支体比较（`convBranchFuel`）把路径上正在比较的卡住值对记下来：同一对
   （头部标识 + 实参；`NVar` 按 `level - depth` 归一，binder 名不参与）再次出现时按余归纳
   判等，同级其余分支照常比较——两个不同递归族在同一中性 scrutinee 上逐层推进出新的卡住
