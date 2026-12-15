@@ -24,8 +24,6 @@ merge = true
 exit = 0
 file-exists = ["$TMPDIR/ro-alt"]
 
-[[observe]]
-exec = ["sh", "-c", "if [ \"$(id -u)\" -eq 0 ]; then echo 'skip read-only probe (root)'; exit 0; fi; chmod 500 \"$WORK/ro_bare\"; out=$(env -u VUNA_PKG_STATE \"$VUNAC\" check \"$WORK/ro_bare\" 2>&1); code=$?; chmod 700 \"$WORK/ro_bare\"; echo \"$out\"; if [ \"$code\" -eq 0 ]; then echo 'FAIL: read-only package accepted without VUNA_PKG_STATE'; exit 1; fi"]
-merge = true
-exit = 0
-out-contains = [".vuna"]
+# 只读包目录 + 没有 `VUNA_PKG_STATE` 的行为由 `checks.vuna-pkg-state-readonly`（stage1）覆盖：
+# 这个 suite 跑的是 bootstrap 锚点，容器里看不到当前源码的包状态解析。
+
