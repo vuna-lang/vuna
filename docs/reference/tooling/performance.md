@@ -42,7 +42,9 @@ IR 视图见 [debugging.md](debugging.md)；门禁分组见 [testing-gates.md](t
   三者在同一次运行里由 `bench/lib/timestat` 采出；被测后端对有 C 对照的用例给
   `vs_c` 比值（`wall` / `cpu` / `rss`）。
 - 常用 flag：`--target native|wasm|all|both`、`--runs N`、`--warmup N`、`--only <name>`
-  （可重复）、`--cost t<N>`、`--check`（对基线）、`--json FILE`、`--c-ref off`、`--wasm-opt`。
+  （可重复）、`--cost t<N>`、`--check`（对基线）、`--ratio-only`（墙钟与绝对毫秒只报告；
+  `vs_c` 的 RSS ratio 与产物字节用普通阈值，CPU ratio 只判灾难级 2×）、`--json FILE`、
+  `--c-ref off`、`--wasm-opt`。
 - JSON 口径字段：`meta.loadavg` / `meta.nproc` / `meta.node` / `meta.wasm_host_runner` /
   `meta.node_startup_ms` / `meta.node_rss_kb` / `meta.stack_policy`；每个用例的
   `default_stack_ok`（8 MiB soft limit 下能否正常退出，探针不参与计时）、`run_ok` +
@@ -150,6 +152,17 @@ bash bench/compiler.sh --check          # 动 Core / elab / 派发时
 | `vuna-container-growth` | HashMap / Queue / TreeMap / PriorityQueue / Sort 各三档，只测运行 CPU，相邻档 ≤3.0× |
 | `vuna-effect-machine-growth` | `frames`（100k/200k/400k，相邻档 ≤3.0× + 每档硬上限）与 `answer-row`（native 单档绝对上限） |
 | `vuna-native-codegen-growth` | native codegen 两类探针各 100/400/800 档，相邻档墙钟 ≤6×+5 s |
+
+发布（tag 之前）除这些增长率 check 外还跑两条基线对比，口径见
+[release.md](../process/release.md) §7.1：
+
+| check | 判什么 | 硬门 |
+| --- | --- | --- |
+| `vuna-artifacts` | 中间文本 / 二进制大小 / 文件数 / 行数（跨机器可比） | 20% FAIL；构建耗时只报告 |
+| `vuna-perf-programs` | `vs_c` 的 RSS ratio 与产物字节；CPU ratio 只判灾难级 | RSS / 产物 50% FAIL；CPU 2× FAIL；墙钟只报告 |
+
+两者都把 JSON 报告随 Release 留档；入库基线 `bench/baselines/*.json` 只在确认是生成质量
+的真实变化时重标（编译器身份变化也算——基线记录 `meta.compiler`，跨编译器不互比）。
 
 容器复杂度契约见 [stdlib.md](../language/stdlib.md)「容器复杂度契约」；效应机器语义见
 [ir.md](../compiler/ir.md) 与 [effects.md](../language/effects.md)。

@@ -108,6 +108,8 @@ nix run .#vuna-perf -- --check --strict                # WARN 也 exit 1
 nix run .#vuna-perf -- --shared-store --only arith     # 复用热 store（快；跨编译器改动时读数可能失真）
 nix run .#vuna-perf -- --target all --runs 5 --warmup 2 \
   --json bench/baselines/programs.json                 # 重新生成唯一一份程序基线
+nix run .#vuna-perf -- --target all --runs 5 --warmup 2 --check --ratio-only
+                                                       # 发布门禁口径：CPU ratio 只判 2×，RSS / 产物尺寸正常阈值
 ```
 
 本地已有固定二进制时可直接复用（先 `nix build .#vuna --out-link result`；`result` 是共享
@@ -130,6 +132,10 @@ VUNA=$PWD/result/bin/vuna ./bench/run.sh --runs 3
 - 基线是**软门槛**：默认 WARN；`--strict` 把 WARN 变 exit 1，`--fail-threshold`（默认 50%）
   直接失败。不为跨机器/环境差异改阈值，只有确认是生成程序质量的真实变化才重标。
   三个指标都可 FAIL；宿主繁忙时墙钟会整体抬升，先看 `cpu` 行确认是否是真实回退。
+- `--ratio-only` 是发布门禁的口径：墙钟在共享 runner 上只记录；`vs_c` 的 RSS ratio 与产物
+  字节用普通阈值（20% WARN / 50% FAIL），CPU ratio 只判灾难级回退（`--ratio-cpu-fail-threshold`，
+  默认 200%）——CPU 时间随频率与宿主负载整体漂移，小项尤其不稳。硬/软分档见
+  [release.md](../docs/reference/process/release.md) §7.1。
 - 每个 benchmark 可用同名 `.bench` sidecar 覆盖默认口径：`repeat=N`（一次采样内重复）、
   `targets=a,b`（限定后端）、`c=path`（参与 C 对照链接的 C 源；vuna 侧 FFI 走包根
   `ffi/*.c`）、`n=...`（C 对照的 argv）、`cc_flags=...`、`skip=1`。

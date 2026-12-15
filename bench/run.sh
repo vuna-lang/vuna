@@ -32,6 +32,8 @@
 #     可比；耗时只同机可比，负载波动时看 CPU）。
 #   * 基线只有一份 `bench/baselines/programs.json`（全部 target）；`--check` 只比本次
 #     实际跑的 target / benchmark，并报告 `new` / `missing`。
+#   * `--ratio-only`（发布门禁口径）：只判 `vs_c` 的 CPU / RSS ratio 与产物字节，墙钟与
+#     绝对毫秒只报告。
 set -euo pipefail
 
 RUNS=3
@@ -40,6 +42,10 @@ THRESHOLD=20
 FAIL_THRESHOLD=50
 ARTIFACT_THRESHOLD=20
 STRICT=0
+RATIO_ONLY=0
+# ratio-only 下 CPU ratio 的 FAIL 阈值：CPU 时间随频率 / 宿主负载整体漂移，小项尤其不稳，
+# 硬门只收灾难级回退（2×）；RSS 与产物尺寸仍用普通阈值。
+RATIO_CPU_FAIL_THRESHOLD=200
 LIST=0
 JSON_OUT=""
 BASELINE=""
@@ -86,6 +92,8 @@ options:
   --json FILE|-          写出 JSON 报告；`-` 表示只输出 JSON
   --baseline FILE        基线 JSON（默认 bench/baselines/programs.json）
   --check                与基线对比；默认软告警（WARN），--strict 时 exit 1
+  --ratio-only           比 vs_c / 产物尺寸，不比绝对毫秒；CPU ratio 只判灾难级（默认 2×）
+  --ratio-cpu-fail-threshold N  ratio-only 下 CPU ratio 的 FAIL 阈值（默认 200）
   --threshold N          WARN 阈值，百分比（默认 20）
   --fail-threshold N     FAIL 阈值，百分比（默认 50；超过即 exit 1）
   --artifact-threshold N 产物字节数 WARN 阈值，百分比（默认 20；0 关闭）
@@ -144,6 +152,9 @@ while [ $# -gt 0 ]; do
     --baseline) [ $# -ge 2 ] || die "--baseline needs a value"; BASELINE=$2; shift 2 ;;
     --baseline=*) BASELINE=${1#*=}; shift ;;
     --check) CHECK=1; shift ;;
+    --ratio-only) RATIO_ONLY=1; shift ;;
+    --ratio-cpu-fail-threshold) [ $# -ge 2 ] || die "--ratio-cpu-fail-threshold needs a value"; RATIO_CPU_FAIL_THRESHOLD=$2; shift 2 ;;
+    --ratio-cpu-fail-threshold=*) RATIO_CPU_FAIL_THRESHOLD=${1#*=}; shift ;;
     --threshold) [ $# -ge 2 ] || die "--threshold needs a value"; THRESHOLD=$2; shift 2 ;;
     --threshold=*) THRESHOLD=${1#*=}; shift ;;
     --fail-threshold) [ $# -ge 2 ] || die "--fail-threshold needs a value"; FAIL_THRESHOLD=$2; shift 2 ;;
@@ -166,6 +177,8 @@ case $TIMEOUT_MIN_MS in ''|*[!0-9]*) die "--timeout-min-ms must be a non-negativ
 case $TIMEOUT_MAX_MS in ''|*[!0-9]*) die "--timeout-max-ms must be a non-negative integer" ;; esac
 case $PROBE_TIMEOUT_MS in ''|*[!0-9]*) die "--probe-timeout-ms must be a non-negative integer" ;; esac
 [ "$FAIL_THRESHOLD" -ge "$THRESHOLD" ] || die "--fail-threshold must be >= --threshold"
+case $RATIO_CPU_FAIL_THRESHOLD in ''|*[!0-9]*) die "--ratio-cpu-fail-threshold must be a non-negative integer (percent)" ;; esac
+[ "$RATIO_CPU_FAIL_THRESHOLD" -ge "$THRESHOLD" ] || die "--ratio-cpu-fail-threshold must be >= --threshold"
 case $TARGET in
   native) TARGETS="native" ;;
   wasm) TARGETS="wasm" ;;
@@ -1295,17 +1308,22 @@ compare_baseline() {
   base_nproc=$(jq -r '.meta.nproc // "unknown"' "$BASELINE")
   base_load=$(jq -r '.meta.loadavg // "unknown"' "$BASELINE")
   local same_machine=0
-  if [ "$base_arch" = "$ARCH" ] && [ "$base_nproc" = "$NPROC" ] && [ "$base_compiler" = "$VUNA_VERSION" ]; then
+  if [ "$RATIO_ONLY" = 0 ] && [ "$base_arch" = "$ARCH" ] && [ "$base_nproc" = "$NPROC" ] && [ "$base_compiler" = "$VUNA_VERSION" ]; then
     same_machine=1
   fi
   note ""
   note "== 对比基线 =="
   note "baseline: $BASELINE"
-  if [ "$same_machine" = 0 ]; then
+  if [ "$RATIO_ONLY" = 1 ]; then
+    note "ratio-only（--ratio-only）：判 vs_c CPU / RSS 与产物尺寸；墙钟与绝对毫秒只报告"
+  elif [ "$same_machine" = 0 ]; then
     note "跨口径基线（arch=$base_arch nproc=$base_nproc compiler=$base_compiler；当前 $ARCH/$NPROC/$VUNA_VERSION）：只比 ratio，软告警"
   fi
   note "loadavg: 基线 $base_load / 当前 $LOADAVG（wall 与 RSS 读数都受宿主负载影响）"
   note "threshold: WARN ${THRESHOLD}% / FAIL ${FAIL_THRESHOLD}% / artifact ${ARTIFACT_THRESHOLD}%"
+  if [ "$RATIO_ONLY" = 1 ]; then
+    note "ratio-only: CPU ratio FAIL ${RATIO_CPU_FAIL_THRESHOLD}%（灾难级；小项与频率漂移不判）"
+  fi
   printf '  %-16s %-11s %-8s %10s %10s %10s  %s\n' benchmark backend metric cur base delta result
   local warns=0 fails=0 ok=0 news=0 missing=0 name t cur basev delta verdict metric
   for name in "${ORDER[@]}"; do
@@ -1330,8 +1348,13 @@ compare_baseline() {
             news=$((news + 1))
             continue
           fi
-          read -r delta verdict <<<"$(judge_delta "$cur" "$basev" "$THRESHOLD" "$FAIL_THRESHOLD")"
+          local ratio_fail=$FAIL_THRESHOLD
+          if [ "$RATIO_ONLY" = 1 ] && [ "$metric" = cpu ]; then ratio_fail=$RATIO_CPU_FAIL_THRESHOLD; fi
+          read -r delta verdict <<<"$(judge_delta "$cur" "$basev" "$THRESHOLD" "$ratio_fail")"
           if [ "$same_machine" = 1 ] && [ -n "$(baseline_abs "$name" "$t" "$metric")" ]; then
+            verdict=info
+          elif [ "$RATIO_ONLY" = 1 ] && [ "$metric" = wall ]; then
+            # 墙钟在共享 runner 上受宿主负载影响；ratio-only 只判 CPU / RSS / 产物尺寸。
             verdict=info
           fi
           case $verdict in WARN) warns=$((warns + 1)) ;; FAIL) fails=$((fails + 1)) ;; new) news=$((news + 1)) ;; ok) ok=$((ok + 1)) ;; esac

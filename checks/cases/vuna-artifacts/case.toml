@@ -1,0 +1,12 @@
+[case]
+name = "vuna-artifacts"
+cost = "slow"
+tags = ["kind:perf", "kind:artifact", "only:release"]
+weight = 240
+requires = ["vuna", "wasm-runner"]
+description = "产物尺寸 / 二进制大小基线（跨机器可比，20% FAIL；构建耗时只报告）"
+
+[[observe]]
+exec = ["sh", "bench/artifact.sh", "--check", "--json", "$OUT/artifacts.json"]
+merge = true
+exit = 0
