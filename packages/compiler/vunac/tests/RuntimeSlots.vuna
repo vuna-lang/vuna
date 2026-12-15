@@ -39,14 +39,15 @@ checks =
   [
     ("rt_main_tcb 的 .bss 尺寸", bssSize nativeMainTcbLabel == Just nativeTcbBytes),
     ("TCB 缓存布局", tcbLayoutOk),
-    ("thread_spawn 清零缓存区", spawnClearsCache threadSpawnFnBody),
+    ("thread_spawn 清零缓存区与 nursery 字段", spawnClearsCache threadSpawnFnBody),
     ("thread_spawn 的 TCB / 入口 rsp 偏移", spawnOffsetsOk threadSpawnFnBody),
     ("分配快路径检查 GC 停车请求", allocParkChecksOk),
     ("分配快路径读本线程缓存", allocCacheOk),
     ("快路径计数前缀在线程化且门置位时让位给慢路径", fastHookGatesOk),
     ("退出路径先 flush 缓存再退役", flushPairsOk threadSpawnFnBody),
-    ("refill 切块写合法块头并同步推进堆指针", refillCarveOk),
+    ("refill 从本线程 nursery 切块并推进段游标", refillCarveOk),
     ("退出 flush 把块头写成 free 并挂回尺寸类链", flushPushesFreeOk),
+    ("退出 flush 清零 nursery 字段", flushClearsNursery threadCacheFlushFnBody),
     ("rt_thread_tab 的 .bss 尺寸", bssSize nativeThreadTabLabel == Just (threadSlots * 8)),
     ("rt_dead_stacks 的 .bss 尺寸",
       bssSize deadStackLabel == Just (threadSlots * deadStackEntryBytes)),
@@ -98,14 +99,22 @@ tcbLayoutOk =
     && nativeTcbCacheSlotOff (nativeTcbCacheClasses - 1)
     + 8 == nativeTcbSinceOff && nativeTcbSinceOff + 8 <= nativeTcbBytes
 
--- | `thread_spawn` 必须在登记线程之前把缓存区（含 `since`）清零：线程栈可能来自
---   `dead_stack` 复用，上一任租户的链头就留在同一块内存里。
+-- | `thread_spawn` 必须在登记线程之前把缓存区（含 `since`）与 nursery 段指针 / 游标清零：
+--   线程栈可能来自 `dead_stack` 复用，上一任租户的链头或段指针就留在同一块内存里。
 spawnClearsCache : List Instr -> Bool
 spawnClearsCache body =
   let
     offs = zeroedOffsets body
     slots = map (\i => nativeTcbCacheSlotOff i) (range 0 nativeTcbCacheClasses)
-  in containsAll offs (append slots [nativeTcbSinceOff])
+  in containsAll offs (append slots (append [nativeTcbSinceOff] nurseryFields))
+
+-- | TCB 里 nursery 段 / bump 游标 / 段尾三个字段。
+nurseryFields : List Int
+nurseryFields = [nativeTcbNurserySegOff, nativeTcbNurseryCurOff, nativeTcbNurseryEndOff]
+
+-- | 退出 flush 在放回缓存块之后清空 nursery 三字段；段本身留在 `rt_segs` 里复用。
+flushClearsNursery : List Instr -> Bool
+flushClearsNursery body = containsAll (zeroedOffsets body) nurseryFields
 
 zeroedOffsets : List Instr -> List Int
 zeroedOffsets body = mapMaybe zeroedOne body
@@ -234,14 +243,15 @@ isLiveDec i =
     ILockDec64 (OpRip lbl) => lbl == nativeLiveThreadsLabel
     _ => False
 
--- | refill 切出来的空闲块必须整片写成合法块头（`size | nativeFreeFlag`），且
---   `rt_heap_ptr` 与 `rt_cur_seg[16]` 由同一个游标寄存器推进。漏任一条，
---   `gc_sweep` 会按错误的尺寸走到未初始化内存。
+-- | refill 从本线程 nursery 段切出来的空闲块必须整片写成合法块头
+--   （`size | nativeFreeFlag`），且 TCB 的 nursery 游标与段头 `[seg + 16]` 由同一个
+--   游标寄存器推进；段切完时必须换新段。漏任一条，`gc_sweep` 会按错误的尺寸走到
+--   未初始化内存（或整段没登记）。
 refillCarveOk : Bool
 refillCarveOk =
   let
     body = tlabRefillFnBody
-  in anyFreeOr body && hasHeapAdvance body
+  in anyFreeOr body && hasNurseryAdvance body && mentionsCall (nativeRtLabel "tls_seg_take") body
 
 anyFreeOr : List Instr -> Bool
 anyFreeOr [] = False
@@ -253,16 +263,17 @@ isFreeOr i =
     IBinReg "or" _ (OpImm n) => n == nativeFreeFlag
     _ => False
 
-hasHeapAdvance : List Instr -> Bool
-hasHeapAdvance body = memberR11 (heapPtrStoreRegs body) && memberR11 (segBumpRegs body)
+-- | TCB 游标与段头由同一寄存器（`R11`）推进。
+hasNurseryAdvance : List Instr -> Bool
+hasNurseryAdvance body = memberR11 (nurseryCurStoreRegs body) && memberR11 (segBumpRegs body)
 
-heapPtrStoreRegs : List Instr -> List Reg
-heapPtrStoreRegs body = mapMaybe heapPtrStoreReg body
+nurseryCurStoreRegs : List Instr -> List Reg
+nurseryCurStoreRegs body = mapMaybe nurseryCurStoreReg body
 
-heapPtrStoreReg : Instr -> Maybe Reg
-heapPtrStoreReg i =
+nurseryCurStoreReg : Instr -> Maybe Reg
+nurseryCurStoreReg i =
   case i of
-    IMov (OpRip lbl) (OpReg r) => if lbl == nativeHeapPtrLabel then Just r else Nothing
+    IMovFsStore off r => if off == nativeTcbNurseryCurOff then Just r else Nothing
     _ => Nothing
 
 segBumpRegs : List Instr -> List Reg
@@ -273,6 +284,13 @@ segBumpReg i =
   case i of
     IMov (OpMem _ 16) (OpReg r) => Just r
     _ => Nothing
+
+mentionsCall : String -> List Instr -> Bool
+mentionsCall _ [] = False
+mentionsCall lbl (i :: rest) =
+  case i of
+    ICall l => l == lbl || mentionsCall lbl rest
+    _ => mentionsCall lbl rest
 
 memberR11 : List Reg -> Bool
 memberR11 rs = length (List.filter isR11 rs) >= 1
