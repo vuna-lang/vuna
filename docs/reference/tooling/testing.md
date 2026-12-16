@@ -504,6 +504,10 @@ file-contains = ["<path> <fragment>"]
 
 - 默认根：**测试专用** `~/.vuna/test-state`（runner 自身缺省；`VUNA_PKG_STATE` 可覆盖）。子进程 `TMPDIR` 仍按 worker/case 隔离，对象库共用；父进程只预热一次
   `vuna check packages/shared/base`（需要时 `check .`），桶不各自 warmIfaces。
+- **case 临时根必须落在任何 `vuna.toml` 之外**（`Test.Env.tempBaseEff`：`TMPDIR` 命中 manifest
+  祖先时回落 `/tmp`）。项目根 / 包对象 store（`<项目根>/.vuna/packages`）、lint 的忽略规则基准与
+  `vuna test` 的陈旧 run 扫描都按「向上找 manifest」解析：临时根落在仓库里（`vuna-dev verify` 的
+  `<repo>/.ci/tmp` 就是这种）会把 case 的私有目录改写成仓库根，跨 case 共享仓库 `.vuna`。
 - 精化单元（`$VUNA_PKG_STATE/<core>/elab` 或各包 `.vuna/<core>/elab`）是固定路径 + 帧头输入摘要 +
   原子写：同一输入命中同一文件，不同输入覆盖同一路径、读侧按帧头拒绝。包对象布局见
   [cache.md](../compiler/cache.md)；断言缓存布局的 sidecar 用 `[policy] isolation = "private"`。

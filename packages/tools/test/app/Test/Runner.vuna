@@ -564,15 +564,18 @@ appendSources [] d = d
 appendSources (s :: rest) d = appendSources rest (TDriver.addSource s d)
 
 -- | 内部：一次 run 的环境快照。
-makeEnv : {r : Row} -> String -> List Package -> Eff (EffLabel EnvOp :: EffLabel ClockOp :: r) TEnv.Env
+--
+-- 临时根按 [Test.Env.tempBaseEff] 的 manifest-free 口径修正：`VUNA_PKG_STATE` /
+-- `projectRootEff` 一类解析会向上找 manifest，临时根落在仓库里会让所有 case 共享仓库的
+-- `.vuna`（调用方 `TMPDIR` 常常就是工作树内的目录）。
+makeEnv : {r : Row} -> String -> List Package -> Eff (EffLabel EnvOp :: EffLabel ClockOp :: EffLabel FsOp :: r) TEnv.Env
 makeEnv root pkgs =
   do
-    tmpBase <- envGetEnv "TMPDIR"
+    baseDir <- TEnv.tempBaseEff
     store <- envGetEnv "VUNA_PKG_STATE"
     base <- envGetEnv "VUNA_BASE"
     now <- clockNow
     let
-      baseDir = if tmpBase == "" then "/tmp" else trimSlash tmpBase
       tmp = "${baseDir}/vuna-test-${strFromInt now}"
       pkgDir =
         case pkgs of
@@ -585,10 +588,6 @@ makeEnv root pkgs =
           base
       storePath = if store == "" then "${tmp}/store" else store
     pure (TEnv.mkEnv tmp storePath basePath pkgDir)
-
--- | 内部：去掉结尾 `/`。
-trimSlash : String -> String
-trimSlash s = if endsWith "/" s then substring 0 (byteLength s - natFromInt 1) s else s
 
 -- | 内部：两个微秒时间戳之间的毫秒数。
 msBetween : Int -> Int -> Int
