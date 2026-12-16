@@ -2396,6 +2396,8 @@ parseLhs fuel st =
       PTok (TKw "do") p => parseDo (fuel - 1) st
       PTok (TKw "perform") p => parsePerform (fuel - 1) st
       PTok (TKw "handle") p => parseHandle (fuel - 1) st
+      -- `with` 是 do 块语句（见 `parseWithStmt`）；出现在其它表达式位置只可能是误用。
+      PTok (TKw "with") p => ps0 st WithOutsideDo
       -- 一元负号：前缀位置才成立（表达式开头 / 运算符后 / `(` 等之后），所以 `f - 1`
       -- 仍是减法。字面量直接成为负字面量；其它表达式走 `negate`。
       PTok (TSym "-") p => parseNegation (fuel - 1) st
@@ -3148,6 +3150,206 @@ handleExpr comp (HandleBlock retOpt (first :: rest)) sp =
         (HandleContinuationNameMismatch (handleOpKName first) k1)
         [handleOpKName first, k1]
 
+-- ---------------------------------------------------------------
+-- `with` 作用域 handler（do 块语句）
+-- ---------------------------------------------------------------
+-- 表面语法（子句与 `with` 同行写一条，或换行后同列写多条）：
+--   with fun C p1 .. pn -> <expr>
+--   with
+--     fun C p1 .. pn -> <expr>
+--     ctl D p1 .. pn k -> <expr>
+--   <同一 do 块的剩余语句：被处理的动作>
+-- 编码（不新增 Expr 构造子）：`EApp (EVar "@vuna@with") [opH, body]`
+--   * opH 与 `handle` 的合成 op λ 同形（`handleOpLam`）：`\ix, o, k => case o of alts`；
+--   * `fun` 子句体是 op 的结果值，包成 `k expr`；`ctl` 子句体原样（显式使用续延名）；
+--   * body 是剩余语句的 `EDo`。Elab 把整条标记重写成 `@vuna@handle` 标记后复用 handle 路径。
+-- | `with` 子句的恢复种类：`fun` 尾恢复，`ctl` 显式续延。
+data WithClauseKind : Type where
+  WithClauseFun : WithClauseKind
+  WithClauseCtl : WithClauseKind
+
+-- | 一个 `with` 子句：种类、构造子、实参模式、模式 span、子句节点、用户写的续延名、子句体。
+data WithClause : Type where
+  WithClause : WithClauseKind -> String -> List Pat -> NodeRef -> NodeRef -> String -> Expr -> WithClause
+
+-- | `with` do 语句：子句块 + 同一 do 块的剩余语句（body）。
+parseWithStmt : Int -> PState -> Int -> Int -> Check (DoStmt, PState)
+parseWithStmt fuel st stmtCol nid =
+  if fuel <= 0 then
+    icFuel "parser"
+  else
+    Vunac.Base.Check.bind (expectKw st "with") (
+        \st1 =>
+          Vunac.Base.Check.step (parseWithClauseBlock (fuel - 1) st1) (
+              \clauses, st2 =>
+                Vunac.Base.Check.step (parseDoStmts (fuel - 1) st2 stmtCol []) (
+                    \stmts, st3 =>
+                      case stmts of
+                        [] => ps0 st3 WithNeedsBody
+                        _ =>
+                          case reverse stmts of
+                            (DExpr _ _) :: _ =>
+                              Vunac.Base.Check.bind (withClauseOps clauses) (
+                                  \p =>
+                                    case p of
+                                      (kName, ops) =>
+                                        let
+                                          sp = detachedNodeRef (spanOf st st3)
+                                          body = EDo stmts $ detachedNodeRef $ spanOf st2 st3
+                                          withExpr = EApp (EVar (reservedText RsWith) sp) [handleOpLam ops kName sp, body] sp
+                                        in OkC (DExpr withExpr (NodeRef nid (spanOf st st3)), st3)
+                                )
+                            _ => ps0 st3 DoBlockMustEndWithExpr
+                  )
+            )
+      )
+
+-- | 子句块：与 `with` 同行的单条子句，或换行后同列的子句块。
+parseWithClauseBlock : Int -> PState -> Check (List WithClause, PState)
+parseWithClauseBlock fuel st =
+  if fuel <= 0 then
+    icFuel "parser"
+  else if isEof st then
+    ps1 st (ExpectedToken "fun or ctl") "fun or ctl"
+  else if withClauseAfterWith st then
+    Vunac.Base.Check.step (parseWithClause (fuel - 1) st) (\c, st1 => OkC ([c], st1))
+  else
+    case peekPos st of
+      Pos _line col _ _ => if layoutAtOrBelow st col then ps0 st WithClauseNotIndented else withLayout (LayoutBlock col) st (\stH => Vunac.Base.Check.step (parseWithClauseList (fuel - 1) stH col []) (\cs, st2 => OkC (cs, st2)))
+
+-- | `with` 之后的下一个 token 是否与 `with` 同行（单子句写法）。
+withClauseAfterWith : PState -> Bool
+withClauseAfterWith st =
+  case lastPos st of
+    Pos lastLine _ _ _ =>
+      case peekPos st of
+        Pos line _ _ _ => line == lastLine
+
+-- | 子句循环：子句列与首条对齐；更深报缩进错误，回退或列上不是子句头即结束。
+parseWithClauseList : Int -> PState -> Int -> List WithClause -> Check (List WithClause, PState)
+parseWithClauseList fuel st clauseCol acc =
+  if fuel <= 0 then
+    icFuel "parser"
+  else if isEof st then
+    OkC (reverse acc, st)
+  else
+    case peekPos st of
+      Pos _line col _ _ => if col < clauseCol then OkC (reverse acc, st) else if col > clauseCol then ps0 st WithClauseNotIndented else if atWithClauseHead st then Vunac.Base.Check.step (parseWithClause (fuel - 1) st) (\c, st1 => parseWithClauseList (fuel - 1) st1 clauseCol (c :: acc)) else OkC (reverse acc, st)
+
+-- | 子句头是否是 `fun` / `ctl`（两者都是软关键字，只在子句头按标识符识别）。
+atWithClauseHead : PState -> Bool
+atWithClauseHead st = atIdentName st "fun" || atIdentName st "ctl"
+
+-- | 一个子句（`alt` 节点承载注释挂载点）。
+parseWithClause : Int -> PState -> Check (WithClause, PState)
+parseWithClause fuel st =
+  if fuel <= 0 then
+    icFuel "parser"
+  else
+    withExtent CstAltKind semWithClause st (\st0 => parseWithClauseBody fuel st0 st0.openNodeId)
+
+-- | 子句的语义载荷：`alt` 节点承载注释挂载点，pattern 只含构造子实参。
+semWithClause : WithClause -> Maybe CstSem
+semWithClause c = Just $ SemAlt $ withClauseAlt c
+
+-- | 子句的 `alt` 载荷：pattern 只含构造子实参，body 是写出来的子句体。
+withClauseAlt : WithClause -> Alt
+withClauseAlt (WithClause _ cname pats psp ref _ body) = Alt (PCon cname pats psp) body ref
+
+-- | 子句头：`fun` 或 `ctl`（软关键字，只在子句头识别）。
+parseWithClauseBody : Int -> PState -> Int -> Check (WithClause, PState)
+parseWithClauseBody fuel st nid =
+  if fuel <= 0 then
+    icFuel "parser"
+  else
+    case peekTok st of
+      PTok (TIdent _) _ => if atIdentName st "fun" then Vunac.Base.Check.step (expectIdent st) (\_, st1 => parseWithClausePat fuel WithClauseFun st1 nid) else if atIdentName st "ctl" then Vunac.Base.Check.step (expectIdent st) (\_, st1 => parseWithClausePat fuel WithClauseCtl st1 nid) else ps1 st (ExpectedToken "fun or ctl") "fun or ctl"
+      _ => ps1 st (ExpectedToken "fun or ctl") "fun or ctl"
+
+-- | 子句的构造子模式 `Ctor p1 .. pn`。`ctl` 的续延 binder 是模式末尾的一个实参
+-- （与 `handle` 的子句同一写法）；`fun` 的实参模式就是全部实参。
+parseWithClausePat : Int -> WithClauseKind -> PState -> Int -> Check (WithClause, PState)
+parseWithClausePat fuel kind st nid =
+  if fuel <= 0 then
+    icFuel "parser"
+  else
+    Vunac.Base.Check.step
+      (parsePatternSingle (stateFuel st) st)
+      (\pat, st1 => Vunac.Base.Check.bind (checkBindersAt st [pat]) (\_ => parseWithClauseAfterPat fuel kind st pat st1 nid))
+
+-- | 模式之后：`fun` 直接读 `->`；`ctl` 先把模式末尾的续延 binder 拆出来。
+parseWithClauseAfterPat : Int -> WithClauseKind -> PState -> Pat -> PState -> Int -> Check (WithClause, PState)
+parseWithClauseAfterPat fuel WithClauseFun st pat st1 nid =
+  if fuel <= 0 then
+    icFuel "parser"
+  else
+    case pat of
+      PCon cname args psp => Vunac.Base.Check.bind (expectSym st1 "->") (\st2 => parseWithClauseBodyExpr (fuel - 1) WithClauseFun cname args psp st st2 nid "")
+      _ => ps0 st HandleClauseNeedsCtor
+parseWithClauseAfterPat fuel WithClauseCtl st pat st1 nid =
+  if fuel <= 0 then
+    icFuel "parser"
+  else
+    case pat of
+      PCon cname args psp =>
+        case reverse args of
+          [] => ps0 st1 ExpectedIdentifier
+          last :: revRest =>
+            case last of
+              PVar k _ => Vunac.Base.Check.bind (expectSym st1 "->") (\st2 => parseWithClauseBodyExpr (fuel - 1) WithClauseCtl cname (reverse revRest) psp st st2 nid k)
+              PWild wsp => psErr0At (nodeRefSpan wsp) ExpectedIdentifier
+              PAs _ _ asp => psErr0At (nodeRefSpan asp) ExpectedIdentifier
+              PCon _ _ csp => psErr0At (nodeRefSpan csp) ExpectedIdentifier
+              PRecord _ _ rsp => psErr0At (nodeRefSpan rsp) ExpectedIdentifier
+              PInt _ isp => psErr0At (nodeRefSpan isp) ExpectedIdentifier
+              PStr _ ssp => psErr0At (nodeRefSpan ssp) ExpectedIdentifier
+      _ => ps0 st HandleClauseNeedsCtor
+
+-- | 子句体（`->` 之后），span 覆盖整条子句。
+parseWithClauseBodyExpr : Int -> WithClauseKind -> String -> List Pat -> NodeRef -> PState -> PState -> Int -> String -> Check (WithClause, PState)
+parseWithClauseBodyExpr fuel kind cname pats psp stStart st nid kname =
+  if fuel <= 0 then
+    icFuel "parser"
+  else
+    Vunac.Base.Check.step
+      (parseExpr (fuel - 1) st)
+      (\body, st1 => OkC (WithClause kind cname pats psp (NodeRef nid (spanOf stStart st1)) kname body, st1))
+
+-- | 子句列表 → 续延 binder 名 + `handle` 同形的 op 子句列表。
+-- `fun` 子句体包成 `k expr`；`ctl` 子句体原样。所有 `ctl` 子句必须用同一个续延名。
+withClauseOps : List WithClause -> Check (String, List HandleOp)
+withClauseOps clauses =
+  Vunac.Base.Check.bind
+    (withContinuationName clauses)
+    (\kName => OkC (kName, map (withClauseOp kName) clauses))
+
+-- | 续延 binder 名：`ctl` 子句名字一致时用它，全是 `fun` 时用合成名。
+withContinuationName : List WithClause -> Check String
+withContinuationName clauses = withContinuationNameGo clauses Nothing
+
+-- | `withContinuationName` 的线性版本：`seen` 是首个 `ctl` 子句的续延名与位置。
+withContinuationNameGo : List WithClause -> Maybe (String, NodeRef) -> Check String
+withContinuationNameGo [] Nothing = OkC handleContBinderName
+withContinuationNameGo [] (Just (k, _)) = OkC k
+withContinuationNameGo ((WithClause WithClauseFun _ _ _ _ _ _) :: rest) seen =
+  withContinuationNameGo rest seen
+withContinuationNameGo ((WithClause WithClauseCtl _ _ _ ref k _) :: rest) seen =
+  case seen of
+    Nothing => withContinuationNameGo rest (Just (k, ref))
+    Just (k0, _) =>
+      if k == k0 then
+        withContinuationNameGo rest seen
+      else
+        psErrAt (nodeRefSpan ref) (HandleContinuationNameMismatch k0 k) [k0, k]
+
+-- | 一个子句 → `handle` 同形的 op 子句（`fun` 的体包成 `k expr`）。
+withClauseOp : String -> WithClause -> HandleOp
+withClauseOp kName (WithClause WithClauseFun cname pats psp ref _ body) =
+  HandleOp cname pats psp ref kName
+    $ EApp (EVar kName (detachedNodeRef spanEmpty)) [body] $ detachedNodeRef $ nodeRefSpan ref
+withClauseOp kName (WithClause WithClauseCtl cname pats psp ref _ body) =
+  HandleOp cname pats psp ref kName body
+
 parseIf : Int -> PState -> Check (Expr, PState)
 parseIf fuel st =
   if fuel <= 0 then
@@ -3235,6 +3437,8 @@ parseDoStmtBody fuel st stmtCol nid =
     icFuel "parser"
   else if atKw st "let" then
     doLetOrExpr fuel st nid
+  else if atKw st "with" then
+    parseWithStmt fuel st stmtCol nid
   else
     case parsePatternSingle (stateFuel st) st of
       OkC (pat, st1) => if atSym st1 "<-" then Vunac.Base.Check.bind (checkBindersAt st [pat]) (\_ => Vunac.Base.Check.bind (expectSym st1 "<-") (\st2 => Vunac.Base.Check.step (parseExpr (fuel - 1) st2) (\e, st3 => OkC (DBind pat e (NodeRef nid (spanOf st st3)), st3)))) else parseDoExprStmt (fuel - 1) st nid

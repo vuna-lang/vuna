@@ -1,0 +1,12 @@
+-- 负例：`with` 的子句块必须比包含它的 do 语句更深一列。
+import Base
+import Base.Effect.Core as Eff
+import Base.Effect.Console as EffConsole
+import Base.Data.Nat as Nat
+
+g : Eff [] Nat
+g =
+  do
+    with
+    fun Print s -> 3
+    pure 1

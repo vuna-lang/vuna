@@ -168,6 +168,10 @@ export data PsError(..) : Nat -> Type where
   HandleClauseNotIndented : PsError 0
   HandleNeedsOpClause : PsError 0
   HandleReturnMisplaced : PsError 0
+  -- `with` 只能作为 do 块语句；子句块缩进与 body 缺失各一条。
+  WithClauseNotIndented : PsError 0
+  WithNeedsBody : PsError 0
+  WithOutsideDo : PsError 0
   -- arity 2
   HandleContinuationNameMismatch : String -> String -> PsError 2
   -- arity 1（绑定块签名诊断；let/where 共用同一套码名，消息文案是通用
@@ -232,6 +236,9 @@ data PsCode : Type where
   PS_HandleNeedsOpClause : PsCode
   PS_HandleReturnMisplaced : PsCode
   PS_HandleContinuationNameMismatch : PsCode
+  PS_WithClauseNotIndented : PsCode
+  PS_WithNeedsBody : PsCode
+  PS_WithOutsideDo : PsCode
   PS_WhereSigBeforeClause : PsCode
   PS_WhereSigDuplicate : PsCode
   PS_WhereSigMultiClause : PsCode
@@ -291,6 +298,9 @@ psCodeOf HandleClauseNotIndented = PS_HandleClauseNotIndented
 psCodeOf HandleNeedsOpClause = PS_HandleNeedsOpClause
 psCodeOf HandleReturnMisplaced = PS_HandleReturnMisplaced
 psCodeOf (HandleContinuationNameMismatch _ _) = PS_HandleContinuationNameMismatch
+psCodeOf WithClauseNotIndented = PS_WithClauseNotIndented
+psCodeOf WithNeedsBody = PS_WithNeedsBody
+psCodeOf WithOutsideDo = PS_WithOutsideDo
 psCodeOf (WhereSigBeforeClause _) = PS_WhereSigBeforeClause
 psCodeOf (WhereSigDuplicate _) = PS_WhereSigDuplicate
 psCodeOf (WhereSigMultiClause _) = PS_WhereSigMultiClause
@@ -353,6 +363,9 @@ psTemplate PS_HandleNeedsOpClause = "handle block must contain at least one oper
 psTemplate PS_HandleReturnMisplaced = "handle return clause must be first and appear at most once"
 psTemplate PS_HandleContinuationNameMismatch =
   "all handle operation clauses must use the same continuation binder name (expected <0>, got <1>)"
+psTemplate PS_WithClauseNotIndented = "with clause is not indented enough"
+psTemplate PS_WithNeedsBody = "with needs statements after it in the same do block"
+psTemplate PS_WithOutsideDo = "with is only allowed as a do-block statement"
 psTemplate PS_ExpectedDeclAtColumn = "expected a declaration at column <0>"
 psTemplate PS_ExpectedToken = "expected <0>"
 psTemplate PS_WhereSigBeforeClause = "binding signature for <0> must come before its clause"
@@ -409,6 +422,9 @@ psDesc PS_HandleClauseNotIndented = "handle 子句缩进不足"
 psDesc PS_HandleNeedsOpClause = "handle 块至少需要一个操作子句"
 psDesc PS_HandleReturnMisplaced = "handle return 子句必须在最前且只出现一次"
 psDesc PS_HandleContinuationNameMismatch = "handle 各操作子句的续延绑定名必须一致"
+psDesc PS_WithClauseNotIndented = "with 子句缩进不足"
+psDesc PS_WithNeedsBody = "with 之后需要同一 do 块里的语句"
+psDesc PS_WithOutsideDo = "with 只能作为 do 块语句"
 psDesc PS_WhereSigBeforeClause = "绑定签名必须写在对应子句之前"
 psDesc PS_WhereSigDuplicate = "重复的绑定签名"
 psDesc PS_WhereSigMultiClause = "绑定有多个子句，签名只能标注一个"
