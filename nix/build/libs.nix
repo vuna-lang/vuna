@@ -24,25 +24,12 @@ let
 
   compiler = anchor.pkg;
 
-  # 库包派生的对外属性名：改名后的 core / compiler / compiler-base 用新名字，
-  # 其余库包保持 `vuna-lib-<dir>`。
-  libAttrOf =
-    d:
-    if d == "core" then
-      "core-lib"
-    else if d == "vunac" then
-      "vunac-lib"
-    else if d == "compiler-base" then
-      "vunac-base-lib"
-    else
-      "vuna-lib-${d}";
-
   # 库包派生图：store 输入取 manifest 的直接依赖（每个依赖派生已含自己的闭包）。
   libPkgs = builtins.listToAttrs (
     map (d: {
       name = d;
       value = mkLib {
-        name = "${libAttrOf d}-${version}";
+        name = "vuna-store-${d}-${version}";
         pkg = nameOf.${d};
         dir = d;
         deps = closure.${d};
@@ -72,9 +59,10 @@ in
   # 按访问顺序（拓扑序，依赖在前）排好的库 store 列表，供预热聚合使用。
   list = map (d: libPkgs.${d}) topo;
 
+  # 对外属性名就是包目录名（`graph.nix` 保证它在区域间唯一）。
   stores = builtins.listToAttrs (
     map (d: {
-      name = libAttrOf d;
+      name = d;
       value = libPkgs.${d};
     }) topo
   );
