@@ -101,13 +101,12 @@ nix develop .#check -c bash bench/run.sh --list                          # 自�
 nix develop .#check -c bash bench/run.sh --runs 5 --only string_ops
 nix develop .#check -c bash bench/run.sh --target native                 # 只测 native 后端
 nix develop .#check -c bash bench/run.sh --target wasm                   # 只测 wasm（JS 宿主 / Node）
-nix develop .#check -c bash bench/run.sh --target all --check            # 与 baselines/programs.json 比
+nix develop .#check -c bash bench/run.sh --target all --check            # 与上一版发布的读数比
 nix develop .#check -c bash bench/run.sh --only eff_tick --only eff_deep --only eff_bracket --check  # 效应子集
 nix develop .#check -c bash bench/run.sh --only micro_apply --only micro_concat --target both --runs 5  # 原语级（ns/op）
 nix develop .#check -c bash bench/run.sh --check --strict                # WARN 也 exit 1
 nix develop .#check -c bash bench/run.sh --shared-store --only arith     # 复用热 store（快；跨编译器改动时读数可能失真）
-nix develop .#check -c bash bench/run.sh --target all --runs 5 --warmup 2 \
-  --json bench/baselines/programs.json                 # 重新生成唯一一份程序基线
+bash bench/record.sh --only programs                                   # 录一份本机读数（不进仓库）
 nix develop .#check -c bash bench/run.sh --target all --runs 5 --warmup 2 --check --ratio-only
                                                        # 发布门禁口径：CPU ratio 只判 2×，RSS / 产物尺寸正常阈值
 ```
@@ -119,19 +118,23 @@ out-link，可能指向旧二进制或别的产物，基准读数要求同一二
 VUNA=$PWD/result/bin/vuna ./bench/run.sh --runs 3
 ```
 
-## 基线维护
+## 读数与基线
 
-- 基线统一在 `bench/baselines/`：`programs.json`（全部生成程序 × native/wasm × 三指标）、
-  `bootstrap.json`、`compiler.json`（工具链命令）、`artifacts.json`（产物尺寸与构建耗时）、
-  `native.json`（native 编译器端到端）。每个 family 只有一份，不再按 target 拆文件。
-- `programs.json` 用 `--target all --runs 5 --warmup 2` 生成；`--check` 只比本次实际跑的
-  target / benchmark（`--only eff_*` 就是效应子集）。wasm 一律比 `net_*`（减
-  `meta.node_startup_{ms,cpu_ms}` 与 `meta.node_rss_kb`）。
-- 统一重标：`nix build .#vuna --out-link result && bash bench/update-baselines.sh`
-  （`--only programs|bootstrap|compiler|artifacts|native` 可单跑；native 项另需 `result-native`）。
+- 读数**不进仓库**：每次发布把当版读数挂成 Release 资产
+  （`readings-<version>-<check>-<file>`，如 `readings-0.1.0-alpha.5-vuna-perf-programs-programs.json`），
+  回归对比的参照是「最近一个带该读数的发布」。取法与解析顺序见
+  [performance.md](../docs/reference/tooling/performance.md#读数与基线)。
+- `--check` 的基线按顺序找：`$VUNA_READINGS_DIR`（CI 抓的上一版读数）→
+  `~/.vuna/readings/local/`（本机录制）→ `bench/baselines/`（入库快照）。
+  一个都没有时打印 `PERF-CHECK-NO-BASELINE` 并只报告，不会静默当通过。
+- 录本机读数：`bash bench/record.sh [--only programs|bootstrap|compiler|artifacts|native]`
+  （先 `nix build .#vuna --out-link result`；native 项另需 `result-native`）。
+  `programs` 用 `--target all --runs 5 --warmup 2`；`--quick` 只做冒烟。
+- `--check` 只比本次实际跑的 target / benchmark（`--only eff_*` 就是效应子集）。wasm 一律比
+  `net_*`（减 `meta.node_startup_{ms,cpu_ms}` 与 `meta.node_rss_kb`）。
 - 基线是**软门槛**：默认 WARN；`--strict` 把 WARN 变 exit 1，`--fail-threshold`（默认 50%）
-  直接失败。不为跨机器/环境差异改阈值，只有确认是生成程序质量的真实变化才重标。
-  三个指标都可 FAIL；宿主繁忙时墙钟会整体抬升，先看 `cpu` 行确认是否是真实回退。
+  直接失败。不为跨机器/环境差异改阈值；确认是生成质量的真实变化后，下一次发布的读数就是
+  新参照，不需要单独的重标提交。宿主繁忙时墙钟会整体抬升，先看 `cpu` 行确认是否是真实回退。
 - `--ratio-only` 是发布门禁的口径：墙钟在共享 runner 上只记录；`vs_c` 的 RSS ratio 与产物
   字节用普通阈值（20% WARN / 50% FAIL），CPU ratio 只判灾难级回退（`--ratio-cpu-fail-threshold`，
   默认 200%）——CPU 时间随频率与宿主负载整体漂移；当前与 C 的 CPU 都 <2ms、或 wasm 的 net
@@ -140,18 +143,19 @@ VUNA=$PWD/result/bin/vuna ./bench/run.sh --runs 3
 - 每个 benchmark 可用同名 `.bench` sidecar 覆盖默认口径：`repeat=N`（一次采样内重复）、
   `targets=a,b`（限定后端）、`c=path`（参与 C 对照链接的 C 源；vuna 侧 FFI 走包根
   `ffi/*.c`）、`n=...`（C 对照的 argv）、`cc_flags=...`、`skip=1`。
-- 读数不在文档里抄录会随时间漂移的表格；需要具体数字时直接看
-  `bench/baselines/programs.json` 与 `nix develop .#check -c bash bench/run.sh --check` 的输出。
+- 读数不在文档里抄录会随时间漂移的表格；需要具体数字时看
+  `nix develop .#check -c bash bench/run.sh --check` 的输出，或
+  `scripts/release/readings.sh fetch --into /tmp/readings` 取回最近几版的读数。
 
 ## 产物基线
 
 `bench/artifact.sh` 用固定输入测各后端产物（中间文本 + 最终二进制 + 分段构建时间），
-结构写进 `bench/baselines/artifacts.json`：
+读数与上面同一套机制（Release 资产 / 本机录制）：
 
 ```console
 nix develop .#check -c bash bench/artifact.sh --list
 nix develop .#check -c bash bench/artifact.sh --only hello --check
-nix develop .#check -c bash bench/artifact.sh --json bench/baselines/artifacts.json   # 重标
+bash bench/record.sh --only artifacts                                 # 录一份本机读数
 ```
 
 用例：`minimal`（最小可执行程序：纯 Int，runtime + 最小 base 闭包）、`hello`（最小效应
@@ -178,9 +182,10 @@ nix develop .#check -c bash bench/artifact.sh --json bench/baselines/artifacts.j
 口径（清缓存后测 vs 预热后测）。`map-*` 用 PATH 里的 `vuna-dev`，或用
 `--dev ./result-dev/bin/vuna-dev` 固定二进制。**范围不同不可直接互比**：`check-all` 是 workspace 根包 +
 成员并行，`build-all` 是 workspace 全部串行（≈ check 全部 + codegen），`*-compiler` 只覆盖
-compiler 包。基线 `bench/baselines/compiler.json`（机器相关，仅同机回归对比）；`--check` 超
-`--threshold`%（默认 20）打 WARN、超 `--fail-threshold`%（默认 50）exit 1（硬门槛），
-`--save-baseline` 重写基线，`--alloc` 额外打印冷 `check .` 的 GC 分配统计。跨机器/跨输入规模
+compiler 包。基线是本机录制（`bash bench/record.sh --only compiler`，机器相关、仅同机回归
+对比）；`--check` 超 `--threshold`%（默认 20）打 WARN、超 `--fail-threshold`%（默认 50）exit 1
+（硬门槛），`--save-baseline --baseline FILE` 写出一份读数，`--alloc` 额外打印冷 `check .` 的
+GC 分配统计。跨机器/跨输入规模
 的可比口径是 `checks/compiler-growth.sh`（合成 500/1000/2000/4000 同形定义，相邻档墙钟比
 ≤2.3；进 `checks` 门禁）。用法与读数见
 [performance.md](../docs/reference/tooling/performance.md)。

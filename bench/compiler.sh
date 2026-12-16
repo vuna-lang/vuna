@@ -5,9 +5,10 @@
 # 本脚本测**编译器/工具链自己的墙钟**（check / pack --no-compile / map / fmt）。
 #
 # 口径：每项先 warmup 再跑 --runs 次取中位数；墙钟与本进程树峰值 RSS 都只有绝对值
-# （跨机器不可比，**同一台机器**上做回归对比）。`--check` 与 `bench/baselines/compiler.json`
-# 比，超过 --threshold% 打 WARN、超过 --fail-threshold%（默认 50%）直接 exit 1；
-# `--save-baseline` 重写基线（复核读数后手动执行）。跨机器/跨输入规模的可比口径是
+# （跨机器不可比，**同一台机器**上做回归对比）。`--check` 与本机录制
+# （`~/.vuna/readings/local/compiler.json`，`bench/record.sh --only compiler`）比，
+# 超过 --threshold% 打 WARN、超过 --fail-threshold%（默认 50%）直接 exit 1；
+# `--save-baseline --baseline FILE` 写出一份读数（不写仓库）。跨机器/跨输入规模的可比口径是
 # `checks/compiler-growth.sh` 的墙钟与堆映射增长率门槛。
 #
 # 峰值 RSS 由 `bench/lib/timestat` 的 `wait4` rusage 采出：`ru_maxrss` 覆盖被测命令**及其
@@ -33,7 +34,7 @@
 # 用法（仓库根目录）：
 #   sh bench/compiler.sh                    # 测量全部并打印表格
 #   sh bench/compiler.sh --runs 5 --check   # 与基线对比
-#   sh bench/compiler.sh --save-baseline    # 重写 bench/baselines/compiler.json
+#   sh bench/compiler.sh --save-baseline --baseline FILE   # 写出一份读数（bench/record.sh 的底层）
 #   sh bench/compiler.sh --alloc            # 额外打印冷 check . 的 GC 分配统计
 set -euo pipefail
 
@@ -49,7 +50,10 @@ ONLY=""
 VUNA_BIN=${VUNA:-vuna}
 DEV_BIN=${VUNA_DEV:-vuna-dev}
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-BASELINE="$ROOT/bench/baselines/compiler.json"
+# 读数基线解析（本机录制 / 入库快照）。
+. "$ROOT/bench/lib/readings.sh"
+READINGS_REPO=$ROOT
+BASELINE=""
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/vuna-cperf.XXXXXX")
 trap 'rm -rf "$WORK"' EXIT INT TERM
 # timestat 一次运行同时给墙钟与峰值 RSS（与 bench/run.sh 同源）；没有 cc 时只用 date。
@@ -78,9 +82,9 @@ options:
   --dev PATH             被测 vuna-dev（map 基准用；默认 PATH 里的 vuna-dev / $VUNA_DEV）
   --json FILE            写出 JSON 报告
   --check                与基线对比，超过 --threshold% 打 WARN
-  --baseline FILE        基线路径（默认 bench/baselines/compiler.json）
+  --baseline FILE        基线路径（--check 缺省取本机录制；--save-baseline 必须显式给）
   --alloc                结束后跑一次冷 check . 并打印分配的 GC 统计（VN_PERF_STATS=1）
-  --save-baseline        把本次中位数写回基线（--baseline / 默认路径）
+  --save-baseline        把本次中位数写到 --baseline
   --threshold N          回退阈值，百分比（默认 20，超过打 WARN）
   --fail-threshold N     硬失败阈值，百分比（默认 50，超过 exit 1；配合 --check）
   -h, --help             显示帮助
@@ -336,12 +340,22 @@ if [ -n "$JSON_OUT" ]; then
 fi
 
 if [ "$SAVE" -eq 1 ]; then
+  [ -n "$BASELINE" ] || die "--save-baseline 需要 --baseline FILE（读数不写进仓库）"
   emit_json > "$BASELINE"
-  echo "baseline: $BASELINE"
+  echo "baseline: $BASELINE（$(readings_note_source "${BASELINE_SOURCE:-explicit}")）"
 fi
 
+if [ "$CHECK" -eq 1 ] && [ -z "$BASELINE" ]; then
+  if resolve_reading compiler.json; then BASELINE=$READINGS_PATH; fi
+  BASELINE_SOURCE=${READINGS_SOURCE:-}
+  if [ -z "$BASELINE" ]; then
+    echo "baseline: none（没有本机录制 / 入库快照）" >&2
+    echo "PERF-CHECK-NO-BASELINE（只报告本次读数；建参照用 bench/record.sh --only compiler）" >&2
+    CHECK=0
+  fi
+fi
 if [ "$CHECK" -eq 1 ]; then
-  [ -f "$BASELINE" ] || die "baseline missing: $BASELINE (run --save-baseline first)"
+  [ -f "$BASELINE" ] || die "baseline missing: $BASELINE (run bench/record.sh --only compiler)"
   command -v jq >/dev/null 2>&1 || die "jq not found"
   jq -e '.results' "$BASELINE" >/dev/null 2>&1 || die "baseline is not a compiler.json: $BASELINE"
   base_arch=$(jq -r '.meta.arch // "unknown"' "$BASELINE")
@@ -353,7 +367,7 @@ if [ "$CHECK" -eq 1 ]; then
   fi
   echo ""
   echo "== 对比基线 =="
-  echo "baseline: $BASELINE"
+  echo "baseline: $BASELINE（$(readings_note_source "${BASELINE_SOURCE:-explicit}")）"
   if [ "$cross" -eq 1 ]; then
     echo "跨口径基线（$base_arch/$base_nproc/$base_compiler）：只报告 delta，不计 WARN"
   else
