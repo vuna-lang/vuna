@@ -5,9 +5,9 @@ areas = ["compiler-frontend", "compiler-core"]
 matrix = "pure"
 tags = ["types"]
 features = ["elaboration"]
+interp_compile = ["09_builtin_type_ctor_value"]
 
 [family]
 kind = "auto"
 entry = "${case_name}.vuna"
-interp = false
 check = true

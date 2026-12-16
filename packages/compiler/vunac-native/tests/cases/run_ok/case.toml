@@ -9,5 +9,4 @@ features = ["elaboration"]
 [family]
 kind = "auto"
 entry = "${case_name}.vuna"
-interp = false
 check = true
