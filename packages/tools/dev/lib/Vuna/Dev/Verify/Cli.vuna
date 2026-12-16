@@ -211,7 +211,7 @@ hasTrigger tr =
   tr.trigAlways
     || tr.trigPackages /= [] || tr.trigKinds /= [] || tr.trigTypes /= [] || tr.trigBootstrap
 
--- | 内部：每条 check 至少被 `nightly` 选中；fast check 至少被 `edit` 选中。
+-- | 内部：每条 check 至少被 `bump` 选中；fast check 至少被自己的 triggers 在 precommit 选中。
 coverageProblems : Registry -> List String
 coverageProblems reg = concatMap checkCoverage reg.registryChecks
 
@@ -219,19 +219,19 @@ coverageProblems reg = concatMap checkCoverage reg.registryChecks
 checkCoverage : CheckSpec -> List String
 checkCoverage spec =
   let
-    nightly =
-      case profileOf "nightly" of
+    bump =
+      case profileOf "bump" of
         Just p => planOf (Registry "" [spec] []) p []
         Nothing => Plan "" [] [] [] 0 "" "compiler"
     precommit =
       case profileOf "precommit" of
         Just p => p
         Nothing => Profile "precommit" ["fast"] 0 False False 1 "" False
-    nightlyMissing =
+    bumpMissing =
       if isJust spec.checkSelect then
         False
-      else if isEmpty spec.checkOnly || memName "nightly" spec.checkOnly then
-        isEmpty nightly.planItems
+      else if isEmpty spec.checkOnly || memName "bump" spec.checkOnly then
+        isEmpty bump.planItems
       else
         False
     -- 可达性：fast 登记项必须能由自己的 triggers 合成的标签在 precommit 选中
@@ -239,7 +239,7 @@ checkCoverage spec =
     reachable = selectedBy precommit (triggerLabelsOf spec) spec
     editMissing = spec.checkCost == "fast" && isEmpty spec.checkOnly && not reachable
   in append
-    (if nightlyMissing then ["登记项 ${spec.checkName} 在 nightly 下不会被选中"] else [])
+    (if bumpMissing then ["登记项 ${spec.checkName} 在 bump 下不会被选中"] else [])
     (if editMissing then ["fast 登记项 ${spec.checkName} 不会被自己的 triggers 在 precommit 选中"] else [])
 
 -- | 内部：发布 profile 必须选中每一条未挂起的登记项。

@@ -83,7 +83,7 @@ nix develop .#check -c vuna-test --all --only <owner/family>   # 按 owner/famil
 ```console
 nix run .#vuna-dev -- verify plan --profile pr --changed origin/main  # 预览 CI 会选的增量检查（只读）
 nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main  # 复现 CI 的 PR 门禁
-nix develop .#check-native -c vuna-dev verify run --profile nightly            # 完整便宜门禁（静态 / 诊断 / 增长 / bootstrap-selfhost，本地完整验收用）
+nix develop .#check-native -c vuna-dev verify run --profile bump               # 完整便宜门禁（静态 / 诊断 / 增长 / bootstrap-selfhost，本地完整验收用）
 nix develop .#check -c vuna-dev verify run --profile nightly                   # 完整 suite + e2e（fast / standard / slow，本地完整验收用）
 nix develop .#check -c vuna-test --all             # 全量 suite（本地 runner）
 nix run .#vuna-dev -- verify list    # 查看登记与分组

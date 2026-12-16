@@ -237,7 +237,7 @@ jsonl 的 `pid` 固定 `0`，文件路径相对 `--dir` 的 preopen 根，退出
 - CI 门禁：`checks.vuna-tests-wasm`（整份 wasm matrix 在 V8 上跑，
   `checks/ledger/wasm-allow-fail.txt` 是允许失败清单，当前为空）；浏览器实跑走
   `checks.vuna-wasm-browser-smoke`（`checks/wasm-browser-smoke.sh`，Playwright +
-  chromium，只在 nightly 跑，见 [../tooling/testing-gates.md](../tooling/testing-gates.md)）。
+  chromium，只在 bump 跑，见 [../tooling/testing-gates.md](../tooling/testing-gates.md)）。
 
 ## 后端契约与边界
 

@@ -1,7 +1,7 @@
 [check]
 name = "vunac-growth-incremental"
 cost = "standard"
-tags = ["kind:perf", "pkg:vunac-core", "pkg:vunac-elab", "pkg:vunac-loader", "pkg:vunac-lowering", "pkg:vunac", "type:perf", "only:nightly"]
+tags = ["kind:perf", "pkg:vunac-core", "pkg:vunac-elab", "pkg:vunac-loader", "pkg:vunac-lowering", "pkg:vunac", "type:perf", "only:bump"]
 weight = 72
 requires = ["alt-native", "vunac"]
 env = { VUNAC = "$VUNA_ALT_NATIVE" }

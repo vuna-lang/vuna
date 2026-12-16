@@ -3,7 +3,7 @@
 #
 # 用法（必须在 `nix develop .#check-*` 之后调用）：
 #   verify-object.sh <compiler-dir> CMD...
-#   verify-object.sh "" CMD...            # 空串 = 沿用 devShell 的自举锚点（PR / main / nightly）
+#   verify-object.sh "" CMD...            # 空串 = 沿用 devShell 的自举锚点（PR / main / bump）
 #
 # `compiler-dir` 里要有 `bin/vunac`（发布流水线传的是这一版的 stage2，它与 stage3 逐字节
 # 相同）。装配三处：

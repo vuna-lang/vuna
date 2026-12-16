@@ -56,12 +56,13 @@ profile 是一组预算内的选择规则，不是检查清单：
 | `pr` | PR 门禁 | `fast` + `standard` + `slow` 样本 | ≤ 10 min |
 | `merge` | 合并队列 | `pr` + 本次改动命中的包 / kind | ≤ 20 min |
 | `main` | 主分支推送兜底 | 全部 `fast` + `standard` | 预算内 |
-| `nightly` | 定时全量 | 全部 | ≤ 60 min |
+| `bump` | bump PR（发布前） | 全部登记项（不受 `only:*` 限制；挂起项走显式清单） | 不限 |
 | `release` | 发布门禁（tag 之前） | 全部登记项（不受 `only:*` 限制；挂起项走显式清单） | ≤ 90 min |
 
 预算由 planner 强制：选定条目累计的 `estimatedSeconds` 超出 profile 预算时，planner 把放不下的
 检查移入 `deferred[]`，并标注承接它下一个 profile。`main` 保底覆盖全部 `fast` + `standard`，
-`nightly` 覆盖全部；`pr` 的 `slow` 只取 `sample = true` 的样本（当前 case 未登记样本），其余 `slow` 由 `main` / `nightly` 承接。
+`bump` / `release` 覆盖全部；`pr` 的 `slow` 只取 `sample = true` 的样本（当前 case 未登记样本），
+其余 `slow` 由 `main` / `bump` 承接。
 
 ## 单条 check 示例
 
@@ -92,10 +93,11 @@ exit = 0
   `pkg:<name>` 是 workspace 包名；`kind:*` 是 `test` / `ci` / `docs` / `meta` / `editor` /
   `web` 这类非包代码面，`kind:test` 同时是 kind:test 检查的自身 kind。
 - `only:<profile>`：把这条检查限定在列出的 profile（可重复）。取值必须是 `profiles` 里存在的
-  名字（`edit` / `precommit` / `pr` / `merge` / `main` / `nightly` / `release`），或挂起标记
+  名字（`edit` / `precommit` / `pr` / `merge` / `main` / `bump` / `release`），或挂起标记
   `deferred`——后者任何 profile 都不选，只有 `--check` 能手动跑，用在「已知长期红、还没修完」
   的检查上。写错的名字不会被任何 profile 选中、检查会静默失效，`verify validate` 拒绝未知取值。
-- `release` 是唯一**不看 `only:*`** 的 profile：它选择全部登记项，唯一的例外是 `deferred`。
+- `bump` / `release` 是**不看 `only:*`** 的 profile：它们选择全部登记项，唯一的例外是
+  `deferred`。`bump` 是发布前在 bump PR 上跑的一次性全量门禁，`release` 是 tag 之前的兜底。
   每一条 `deferred` 都必须在 `checks/data/release-omissions.toml` 里带 issue 登记；漏登记
   （静默漏检）与修好后没删条目（清单过期）都会被 `verify validate` 拒绝。
 - `shard` / `sample` / `warm:*`：是否可切分、是否作为 `slow` 样本参与 `pr`、执行前预热组。
@@ -123,7 +125,7 @@ exit = 0
     { "name": "batch-1", "refs": "vuna-tests-core@0/2", "jobs": 4, "native": false, "order": "..." }
   ],
   "deferred": [
-    { "id": "vuna-native-conformance", "owner": "nightly" }
+    { "id": "vuna-native-conformance", "owner": "bump" }
   ],
   "omitted": [
     { "id": "vuna-tests-e2e", "issue": "gh#1117" }
@@ -153,7 +155,7 @@ exit = 0
   （docs / CI / meta）按 `compiler`。
   `side:*` 只用于选择检查，不改变包图的传播（`pkg:*` 仍按反向闭包）。
 - **检查集合**：`vuna-typecheck-compiler` 查 `packages/compiler/vunac` 的闭包，`vuna-typecheck-tools`
-  查 cli / lsp / repl / cost / dev / test 的闭包；`vuna-typecheck-all` 只在 merge / nightly
+  查 cli / lsp / repl / cost / dev / test 的闭包；`vuna-typecheck-all` 只在 merge / bump
   跑全仓 `.`。`verify validate` 会断言两个分区检查的根包闭包各自覆盖对应 side。
 - **预热**：`.#prewarm-compiler` = 编译器 + fmt / lint / doc / dev / test / release / 后端
   + 每个库包的 store（插件构建的输入，靠预热产物的引用进缓存）；`.#prewarm-tools` 再加
@@ -194,7 +196,7 @@ CI 仍直接调用 `vuna-dev verify`：plan 与 run 对同一 profile 产出同�
 | 本地复现 CI | `vuna-dev verify run --profile pr --changed origin/main` |
 | CI PR 门禁（开 PR 后自动） | `vuna-dev verify run --profile pr --check <ref>` |
 | CI 合并队列 | `vuna-dev verify run --profile merge` |
-| CI 定时全量 | `vuna-dev verify run --profile nightly --check <ref>` |
+| CI bump 全量 | `vuna-dev verify run --profile bump --check <ref>` |
 
 ```console
 nix develop .#check -c vuna-dev verify run --profile edit
@@ -216,8 +218,8 @@ CI 不得用 `--host` 把缺依赖降级为跳过。
 
 ## 四条不变量
 
-1. **覆盖**：每个 profile 的选中集合与其声明一致；`main` 覆盖全部 `fast` + `standard`，`nightly`
-   覆盖全部，计划不会无理由丢弃应跑的检查。
+1. **覆盖**：每个 profile 的选中集合与其声明一致；`main` 覆盖全部 `fast` + `standard`，
+   `bump` / `release` 覆盖全部，计划不会无理由丢弃应跑的检查。
 2. **预算**：计划内 `estimatedSeconds` 不超过 profile 预算，超出部分必须出现在 `deferred[]`
    且标注承接 profile。
 3. **唯一性**：同一 profile + 同一改动得到同一份计划；检查 id 唯一，不重复执行。

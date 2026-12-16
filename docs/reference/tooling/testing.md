@@ -328,7 +328,7 @@ wrapper 导入包内全部 module case，运行时用 `VUNA_CASE_MODULE` 选模�
 `Counterexample`（seed / size / 原值 / 收缩值 / 步数 / 轮数）。断言入口：`Test.Expect.forAll`
 （纯谓词）与 `Test.Env.forAllE` / `forAllEff`（effectful 谓词，失败写 `property` 事件）。
 
-property 用例属于模块 case / 包内测试，用 `vuna test <pkg>` 跑；不进 PR 门禁，nightly 的
+property 用例属于模块 case / 包内测试，用 `vuna test <pkg>` 跑；不进 PR 门禁，bump 的
 `pkg-shard` / `suite` 组覆盖。
 
 ## 阶段矩阵：期望文件后缀
@@ -395,7 +395,7 @@ sidecar 用 `[case] areas` 声明 area tag。
   `compiler-frontend-syntax`；`Frontend/Packages`、`Manifest` / `Toml`、`Macro` 跑
   `compiler-frontend-load`；`Frontend/Canonical` 与未知前端文件仍跑完整的 `compiler-frontend`。
 - 这是**风险定向**，不是严格依赖图（严格算每段执行，前端改动会命中所有夹具）；漏检由 main
-  push 的完整 gate 与 nightly 的 `suite` 组兜底。
+  push 的完整 gate 与 bump 的 `suite` 组兜底。
 - suite 的 area 切片在 `[suite].areas` / family 的 `[case].areas`，只服务测试切片；PR 门禁触发词是
   `pkg:*` / `kind:*`。`audit/areas` 在全量
   运行时校验「每个 case 至少一个 area tag 且都在词表内」。切片与 `minCases` 下限见
@@ -647,7 +647,7 @@ vuna test --all --repeat 5 --seed 1  # 每个 case 重复 5 次，打印抖动�
 - **`--repeat N --seed S`**：每个（过滤后的）case 跑 N 次。任一失败即整条失败；耗时取最慢一次；
   `jitter:` 行给出 `runs / min / max / spread / flips`，`--json` 的每个 case 增加
   `runs` / `minMs` / `maxMs` / `flips`。重复第 i 次用 `seed + i*7919`。`--repeat` 会放大墙钟，
-  只在 nightly / 手动用。
+  只在 bump / 手动用。
 
 family discovery 对目录里每个夹具要求一个期望文件（阶段限定后缀或兼容裸后缀；目录型是
 `expected.*`）；缺期望文件或矛盾组合生成 `Broken` case 并失败（防改名/放错目录静默漏跑）。

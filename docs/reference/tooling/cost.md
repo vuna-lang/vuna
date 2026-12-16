@@ -244,7 +244,7 @@ blocker<TAB>size-unknown<TAB>4<TAB>Vuna.Fmt.Cli.sentinelCounts<TAB>Base.Data.Str
   `checks/data/cost-recompute-baseline.txt`（类别 1 全 `exact`，类别 2 带假设的全 `measured`）；
 - `--self-test` 把一条基线 key 降级成 `looser` 或追加缺失 key，要求门禁能失败。
 
-**差分回归**（nightly / release）：
+**差分回归**（bump / release）：
 
 - 参照是**上一版发布**的 `cost-baseline.jsonl`（Release 资产
   `readings-<version>-vuna-cost-regression-cost-baseline.jsonl`，由
@@ -256,7 +256,7 @@ blocker<TAB>size-unknown<TAB>4<TAB>Vuna.Fmt.Cli.sentinelCounts<TAB>Base.Data.Str
   耗尽而基线不是报 `COST_FUEL_CAP`，两者都失败；定义集合漂移（新增报 `COST_MISSING`、
   删除报 `COST_STALE`）只报告，不失败；
 - `COST_OVER_BUDGET` 保留类别，当前没有预算输入，不会产生；
-- 只在 nightly 与 release 跑（case `only:nightly`、`cost = "slow"`），不进 PR 门禁；
+- 只在 bump 与 release 跑（case `only:bump`、`cost = "slow"`），不进 PR 门禁；
 - 接受一条回归用 `$VUNA_ACCEPT`（逗号分隔 glob，按 `module.def` / `pkg:module.def`）或发布
   `workflow_dispatch` 的 `accept` 输入；接受记录写进当版读数
   `readings-<version>-accepted.json`，仓库不留「已接受」文件。

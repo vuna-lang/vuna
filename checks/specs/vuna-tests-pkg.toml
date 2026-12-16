@@ -1,7 +1,7 @@
 [check]
 name = "vuna-tests-pkg"
 cost = "standard"
-tags = ["kind:test", "warm:tools", "always", "only:nightly"]
+tags = ["kind:test", "warm:tools", "always", "only:bump"]
 weight = 310
 requires = ["vuna-test", "vuna", "vunac", "bootstrap"]
 env = { VUNA_TEST_JOBS = "1" }

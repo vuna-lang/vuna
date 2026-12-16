@@ -1,7 +1,7 @@
 [check]
 name = "vuna-wasm-browser-smoke"
 cost = "standard"
-tags = ["kind:backend", "always", "only:nightly", "warm:tools"]
+tags = ["kind:backend", "always", "only:bump", "warm:tools"]
 requires = ["vunac", "exec-path", "playwright"]
 weight = 25
 description = "headless Chromium 实跑 wasm 产物"

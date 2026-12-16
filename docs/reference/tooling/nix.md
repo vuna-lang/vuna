@@ -1,7 +1,7 @@
 # Nix 导出与安装
 
 本页是 flake 导出的分类与使用口径：哪些是给用户装的、哪些只服务仓库开发、哪些是内部
-构建缓存；稳定 / nightly 怎么取；三方仓库怎么把 vuna 当 flake input 用。
+构建缓存；稳定通道怎么取；三方仓库怎么把 vuna 当 flake input 用。
 
 构建图本身在 `nix/build/`（入口 `outputs.nix`），一屏读完的目录约定见 [nix/README.md](../../../nix/README.md)。
 
@@ -75,7 +75,6 @@
 | 类别 | 版本串 | 谁产生 |
 | --- | --- | --- |
 | `release` | `<version>+h<源摘要>` | 发布 tag（CI 注入 `VUNA_BUILD_KIND=release`） |
-| `nightly` | `<version>.nightly.<北京日期>+h<源摘要>` | 每日定时 |
 | `local` | `<version>.local.<北京日期>+h<源摘要>[.dirty]` | 本地 / 外部 `nix build`（缺省） |
 
 `VUNA_BUILD_KIND` / `VUNA_BUILD_DATE` 只能由构建入口用 `nix build --impure` 注入，所以
@@ -88,7 +87,6 @@
 | `main` | 最新提交（不稳定） |
 | `stable` / `latest` | 最近一次正式版；当前还没有正式版 |
 | `unstable` / `alpha` | 任何阶段的最近一次发布（当前 `0.1.0-alpha.4`） |
-| `nightly` | 每日预发布；只有 tarball，没有 flake 通道 |
 
 flake 里只声明 `x86_64-linux`：锚点是该架构的发布产物，且构建期要执行它。
 
@@ -209,7 +207,7 @@ overlay 提供 `vuna` / 各插件 / `vunac-native` / `vunac-native-with-wasm`。
 ```console
 nix develop .#check -c vuna-test --all
 nix develop .#check -c bash bench/run.sh --target all --check
-nix develop .#check-native -c vuna-dev verify run --profile nightly
+nix develop .#check-native -c vuna-dev verify run --profile bump
 ```
 
 ## 8. 组织约定
