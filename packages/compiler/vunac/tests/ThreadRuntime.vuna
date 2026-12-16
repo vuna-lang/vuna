@@ -79,7 +79,7 @@ readsThreadBlockState : NativeFunc -> Bool
 readsThreadBlockState f = hasInstr isThreadBlockDwordLoad f.nfBody
 
 isThreadBlockDwordLoad : Instr -> Bool
-isThreadBlockDwordLoad (IMov32 Rax (OpMem _ off)) = off == nativeThreadBlockStateOff
+isThreadBlockDwordLoad (IMov32 Rax (OpMem (PtrRef _ off))) = off == nativeThreadBlockStateOff
 isThreadBlockDwordLoad _ = False
 
 -- `block_end` 必须按本线程是否真的进入过 block（线程块 state）收尾；不能用阻塞期间会变的
