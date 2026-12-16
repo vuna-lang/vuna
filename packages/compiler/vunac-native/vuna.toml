@@ -33,4 +33,5 @@ modules = [
   "Vuna.Target.Native.Select",
   "Vuna.Target.Native.Specialize",
   "Vuna.Target.Native.UnitCache",
+  "Vuna.Target.Native.Verify",
 ]

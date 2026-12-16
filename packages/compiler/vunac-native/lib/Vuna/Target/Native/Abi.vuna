@@ -77,6 +77,20 @@ nativeStackPadBytes k = if k - k / 2 * 2 == 1 then 8 else 0
 export nativeTailRoomBytes : Int -> Int
 nativeTailRoomBytes k = 8 * k + nativeStackPadBytes k
 
+-- | 内存基址 -> 帧内字节偏移（帧头 / 帧槽 / 走栈实参 / `[rbp+off]`）；非帧地址给 `Nothing`。
+--   活跃性 / 寄存器提升 / 结构与产物校验都从这里取槽偏移，不再各自匹配 `OpMem Rbp off`。
+export nativeMemRefOff : MemRef -> Maybe Int
+nativeMemRefOff (SlotRef n) = Just (nativeSlotOff n)
+nativeMemRefOff HdrRef = Just nativeDescriptorOff
+nativeMemRefOff (ArgRef i) = Just (nativeStackArgOff i)
+nativeMemRefOff (PtrRef Rbp off) = Just off
+nativeMemRefOff _ = Nothing
+
+-- | 操作数是帧内地址时返回 rbp 相对偏移；其它基址（对象指针、`rip`）给 `Nothing`。
+export nativeFrameOffOf : Operand -> Maybe Int
+nativeFrameOffOf (OpMem m) = nativeMemRefOff m
+nativeFrameOffOf _ = Nothing
+
 -- | `Int` 的最大值（64 位二进制补码：`2^63 - 1`）。
 export nativeMaxInt : Int
 nativeMaxInt = Int.maxInt
@@ -344,6 +358,44 @@ nativeThreadBlockNurseryEndOff = 176
 export nativeThreadBlockBytes : Int
 nativeThreadBlockBytes = 256
 
+-- | 线程块字段 -> `fs` 偏移。生成码不手写这些数字；新增字段漏接会编译失败。
+export threadBlockFieldOff : ThreadBlockField -> Int
+threadBlockFieldOff TbSelf = nativeThreadBlockSelfOff
+threadBlockFieldOff TbStackTop = nativeThreadBlockStackTopOff
+threadBlockFieldOff TbSavedRsp = nativeThreadBlockSavedRspOff
+threadBlockFieldOff TbState = nativeThreadBlockStateOff
+threadBlockFieldOff TbHostStatus = nativeThreadBlockHostStatusOff
+threadBlockFieldOff TbScratch = nativeThreadBlockScratchOff
+threadBlockFieldOff TbCleanup = nativeThreadBlockCleanupOff
+threadBlockFieldOff TbId = nativeThreadBlockIdOff
+threadBlockFieldOff TbMagic = nativeThreadBlockMagicOff
+threadBlockFieldOff TbRetired = nativeThreadBlockRetiredOff
+threadBlockFieldOff TbSince = nativeThreadBlockSinceOff
+threadBlockFieldOff TbNurserySeg = nativeThreadBlockNurserySegOff
+threadBlockFieldOff TbNurseryCur = nativeThreadBlockNurseryCurOff
+threadBlockFieldOff TbNurseryEnd = nativeThreadBlockNurseryEndOff
+threadBlockFieldOff (TbCacheSlot i) = nativeThreadBlockCacheSlotOff i
+
+-- | 命名字段清单（缓存槽按序号另算）：`Native.Verify` 用它检查每个字段都落在线程块里。
+export threadBlockFields : List ThreadBlockField
+threadBlockFields =
+  [
+    TbSelf,
+    TbStackTop,
+    TbSavedRsp,
+    TbState,
+    TbHostStatus,
+    TbScratch,
+    TbCleanup,
+    TbId,
+    TbMagic,
+    TbRetired,
+    TbSince,
+    TbNurserySeg,
+    TbNurseryCur,
+    TbNurseryEnd
+  ]
+
 -- ---------------------------------------------------------------
 -- 线程私有宿主 scratch 块
 -- ---------------------------------------------------------------
@@ -501,7 +553,7 @@ export nativePrologueOf : Int -> List Int -> List Instr
 nativePrologueOf frame holes =
   append
     [IPush Rbp, IMov (OpReg Rbp) (OpReg Rsp)]
-    (append (if frame == 0 then [] else [IBinReg "sub" Rsp (OpImm frame)]) (if frame == 0 then [] else IMov (OpMem Rbp nativeDescriptorOff) (OpImm 0) :: map (\off => IMov (OpMem Rbp (0 - off)) (OpImm 0)) holes))
+    (append (if frame == 0 then [] else [IBinReg "sub" Rsp (OpImm frame)]) (if frame == 0 then [] else IMov (OpMem (PtrRef Rbp nativeDescriptorOff)) (OpImm 0) :: map (\off => IMov (OpMem (PtrRef Rbp (0 - off))) (OpImm 0)) holes))
 
 -- | 固定 epilogue：mov rsp, rbp; pop rbp; ret。
 export nativeEpilogue : List Instr
@@ -515,13 +567,15 @@ mapRetTo label (i :: rest) =
     IRet => IJmp label :: mapRetTo label rest
     _ => i :: mapRetTo label rest
 
--- | 有 prologue/epilogue 的运行时函数：**单出口**。
+-- | 有 prologue/epilogue 的运行时函数：**单出口**。`frame` 是调用方声明的槽区字节数；
+--   实际帧在槽区之上多一个机器字（`[rbp-8]` 帧头保留槽），再上取整到 16 —— 栈在
+--   `call` 前必须 16 对齐（SysV），帧大小是这条不变量的一半。
 export rtFunc : String -> Int -> List Instr -> NativeFunc
 rtFunc name frame body =
   let
     endLabel = "${nativeRtLabel name}_end"
-    -- 槽偏移从 `[rbp-16]` 起（`[rbp-8]` 是帧头保留槽），帧多一个机器字。
-    actual = frame + 8
+    raw = frame + 8
+    actual = (raw + 15) / 16 * 16
   in NativeFunc
     (nativeRtLabel name)
     actual

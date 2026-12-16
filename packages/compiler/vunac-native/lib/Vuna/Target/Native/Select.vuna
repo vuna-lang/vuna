@@ -310,7 +310,7 @@ scalarInstrs ScalarArrayGet a b =
     [
       ICmp (OpReg b) (OpImm 0),
       IJcc "jl" (nativeRtLabel "trap_array_oob_codegen"),
-      ICmp (OpReg b) (OpMem a 0),
+      ICmp (OpReg b) (OpMem (PtrRef a 0)),
       IJcc "jge" (nativeRtLabel "trap_array_oob_codegen"),
       ILeaMem a a 8,
       IMov (OpReg a) (OpMemS a b 8)
@@ -482,9 +482,9 @@ peephole (i :: rest) =
   case rest of
     next :: more =>
       case i of
-        IMov (OpMem Rbp s1) (OpReg Rax) =>
+        IMov (OpMem (PtrRef Rbp s1)) (OpReg Rax) =>
           case next of
-            IMov (OpReg Rax) (OpMem Rbp s2) =>
+            IMov (OpReg Rax) (OpMem (PtrRef Rbp s2)) =>
               if s1 == s2 then peephole (i :: more) else i :: peephole rest
             _ => i :: peephole rest
         IJmp target =>
@@ -630,7 +630,7 @@ replaceReadReg d s i = i
 
 substOpRead : Reg -> Reg -> Operand -> Operand
 substOpRead d s (OpReg x) = OpReg (substReadReg d s x)
-substOpRead d s (OpMem base off) = OpMem (substReadReg d s base) off
+substOpRead d s (OpMem (PtrRef base off)) = OpMem (PtrRef (substReadReg d s base) off)
 substOpRead d s (OpMemX base idx off) = OpMemX (substReadReg d s base) (substReadReg d s idx) off
 substOpRead d s (OpMemS base idx scale) =
   OpMemS (substReadReg d s base) (substReadReg d s idx) scale
@@ -769,11 +769,11 @@ cleanupOnce (i :: rest) =
             IMov (OpReg r) (OpImm k) :: cleanupOnce more
           else
             i :: cleanupOnce rest
-        (IMov (OpReg Rax) (OpMem base off), IMov (OpReg r) (OpReg Rax)) =>
+        (IMov (OpReg Rax) (OpMem (PtrRef base off)), IMov (OpReg r) (OpReg Rax)) =>
           if sameReg r Rax then
             i :: cleanupOnce rest
           else if raxSafeAfter more then
-            IMov (OpReg r) (OpMem base off) :: cleanupOnce more
+            IMov (OpReg r) (OpMem (PtrRef base off)) :: cleanupOnce more
           else
             i :: cleanupOnce rest
         (IMov (OpReg Rax) (OpReg r), ICmp (OpReg Rax) (OpImm k)) =>
@@ -903,11 +903,15 @@ isBlockBoundary _ = False
 
 operandReadsReg : Reg -> Operand -> Bool
 operandReadsReg r (OpReg x) = sameReg r x
-operandReadsReg r (OpMem base _) = sameReg r base
+operandReadsReg r (OpMem m) = memRefReadsReg r m
 operandReadsReg r (OpMemX base idx _) = sameReg r base || sameReg r idx
 operandReadsReg r (OpMemS base idx _) = sameReg r base || sameReg r idx
 operandReadsReg _ (OpImm _) = False
 operandReadsReg _ (OpRip _) = False
+
+memRefReadsReg : Reg -> MemRef -> Bool
+memRefReadsReg r (PtrRef base _) = sameReg r base
+memRefReadsReg _ _ = False
 
 -- | 指令是否读通用寄存器（含隐式读：`IBin` 的 rax、`IDiv` 的 rax/rdx、
 --   `cqo` 的 rax、`rep` 的 rcx/rsi/rdi、`cmpxchg` 的 rax 等）。

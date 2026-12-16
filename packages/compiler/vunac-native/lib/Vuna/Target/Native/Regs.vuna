@@ -63,7 +63,7 @@ export record RegPlan(..) where
 -- 槽的识别与计分
 -- ---------------------------------------------------------------
 slotOffOf : Operand -> Maybe Int
-slotOffOf (OpMem Rbp off) = Just off
+slotOffOf (OpMem (PtrRef Rbp off)) = Just off
 slotOffOf _ = Nothing
 
 collectMaybe : List (Maybe Int) -> List Int
@@ -188,13 +188,14 @@ blockBoundary _ = False
 
 operandUsesReg : Reg -> Operand -> Bool
 operandUsesReg r (OpReg x) = sameReg r x
-operandUsesReg r (OpMem base _) = sameReg r base
+operandUsesReg r (OpMem (PtrRef base _)) = sameReg r base
 operandUsesReg r (OpMemX base idx _) = sameReg r base || sameReg r idx
 operandUsesReg _ _ = False
 
 replaceOperandReg : Reg -> Reg -> Operand -> Operand
 replaceOperandReg s src (OpReg x) = if sameReg s x then OpReg src else OpReg x
-replaceOperandReg s src (OpMem base off) = if sameReg s base then OpMem src off else OpMem base off
+replaceOperandReg s src (OpMem (PtrRef base off)) =
+  if sameReg s base then OpMem (PtrRef src off) else OpMem (PtrRef base off)
 replaceOperandReg s src (OpMemX base idx off) =
   if sameReg s base then
     OpMemX src idx off
@@ -394,13 +395,13 @@ argBindGo scalars acc (i :: rest) =
     ILabel _ => reverse acc
     IMov (OpReg Rax) (OpReg r) =>
       case rest of
-        (IMov (OpMem Rbp off) (OpReg Rax)) :: more =>
+        (IMov (OpMem (PtrRef Rbp off)) (OpReg Rax)) :: more =>
           if isArgReg r && memIntList off scalars then
             argBindGo scalars ((off, r) :: acc) more
           else
             argBindGo scalars acc rest
         _ => argBindGo scalars acc rest
-    IMov (OpMem Rbp off) (OpReg r) =>
+    IMov (OpMem (PtrRef Rbp off)) (OpReg r) =>
       if memIntList off scalars && isArgReg r then
         argBindGo scalars ((off, r) :: acc) rest
       else
@@ -500,7 +501,7 @@ findSlotLoad : Int -> List Instr -> Maybe (List Instr, Reg, List Instr)
 findSlotLoad off (i :: rest) =
   if accessesSlot off i then
     case i of
-      IMov (OpReg d) (OpMem Rbp off2) => if off2 == off then Just ([], d, rest) else Nothing
+      IMov (OpReg d) (OpMem (PtrRef Rbp off2)) => if off2 == off then Just ([], d, rest) else Nothing
       _ => Nothing
   else
     case findSlotLoad off rest of
@@ -569,7 +570,7 @@ foldSlotOnce : HashMap Int Int -> Int -> List SpillSpan -> List Instr -> Maybe (
 foldSlotOnce _ _ _ [] = Nothing
 foldSlotOnce counts idx live (i :: rest) =
   case i of
-    IMov (OpMem Rbp off) (OpReg src) =>
+    IMov (OpMem (PtrRef Rbp off)) (OpReg src) =>
       if off < 0 && isPromotedReg src && slotCountOf counts off == 2 then
         case findSlotLoad off rest of
           Just (pre, dst, _rest1) =>
@@ -594,7 +595,7 @@ foldSlotLift i (Just p) = Just (i :: firstOf p, secondOf p)
 replaceSlotLoad : Int -> Reg -> List Instr -> List Instr
 replaceSlotLoad off t (i :: rest) =
   case i of
-    IMov (OpReg d) (OpMem Rbp off2) =>
+    IMov (OpReg d) (OpMem (PtrRef Rbp off2)) =>
       if off2 == off then IMov (OpReg d) (OpReg t) :: rest else i :: replaceSlotLoad off t rest
     _ => i :: replaceSlotLoad off t rest
 replaceSlotLoad _ _ [] = []
@@ -710,20 +711,20 @@ callerSavedRegs = [Rax, Rcx, Rdx, Rsi, Rdi, R8, R9, R10, R11]
 
 -- | 这条指令写到的帧槽（本帧局部槽是负偏移；正偏移是来参区，只读）。
 cacheSlotWriteOffs : Instr -> List Int
-cacheSlotWriteOffs (IMov (OpMem Rbp off) _) = negSlotOff off
-cacheSlotWriteOffs (IMov32Mem (OpMem Rbp off) _) = negSlotOff off
-cacheSlotWriteOffs (IMovByteOp (OpMem Rbp off) _) = negSlotOff off
-cacheSlotWriteOffs (IMovByteRegOp (OpMem Rbp off) _) = negSlotOff off
-cacheSlotWriteOffs (IXmmStore (OpMem Rbp off) _) = negSlotOff off
-cacheSlotWriteOffs (ILockCmpxchg32 (OpMem Rbp off) _) = negSlotOff off
-cacheSlotWriteOffs (ILockCmpxchg64 (OpMem Rbp off) _) = negSlotOff off
-cacheSlotWriteOffs (ILockXadd64 (OpMem Rbp off) _) = negSlotOff off
-cacheSlotWriteOffs (IXchg32 (OpMem Rbp off) _) = negSlotOff off
-cacheSlotWriteOffs (IXchg64 (OpMem Rbp off) _) = negSlotOff off
-cacheSlotWriteOffs (ILockBts (OpMem Rbp off) _) = negSlotOff off
-cacheSlotWriteOffs (ILockInc32 (OpMem Rbp off)) = negSlotOff off
-cacheSlotWriteOffs (ILockInc64 (OpMem Rbp off)) = negSlotOff off
-cacheSlotWriteOffs (ILockDec64 (OpMem Rbp off)) = negSlotOff off
+cacheSlotWriteOffs (IMov (OpMem (PtrRef Rbp off)) _) = negSlotOff off
+cacheSlotWriteOffs (IMov32Mem (OpMem (PtrRef Rbp off)) _) = negSlotOff off
+cacheSlotWriteOffs (IMovByteOp (OpMem (PtrRef Rbp off)) _) = negSlotOff off
+cacheSlotWriteOffs (IMovByteRegOp (OpMem (PtrRef Rbp off)) _) = negSlotOff off
+cacheSlotWriteOffs (IXmmStore (OpMem (PtrRef Rbp off)) _) = negSlotOff off
+cacheSlotWriteOffs (ILockCmpxchg32 (OpMem (PtrRef Rbp off)) _) = negSlotOff off
+cacheSlotWriteOffs (ILockCmpxchg64 (OpMem (PtrRef Rbp off)) _) = negSlotOff off
+cacheSlotWriteOffs (ILockXadd64 (OpMem (PtrRef Rbp off)) _) = negSlotOff off
+cacheSlotWriteOffs (IXchg32 (OpMem (PtrRef Rbp off)) _) = negSlotOff off
+cacheSlotWriteOffs (IXchg64 (OpMem (PtrRef Rbp off)) _) = negSlotOff off
+cacheSlotWriteOffs (ILockBts (OpMem (PtrRef Rbp off)) _) = negSlotOff off
+cacheSlotWriteOffs (ILockInc32 (OpMem (PtrRef Rbp off))) = negSlotOff off
+cacheSlotWriteOffs (ILockInc64 (OpMem (PtrRef Rbp off))) = negSlotOff off
+cacheSlotWriteOffs (ILockDec64 (OpMem (PtrRef Rbp off))) = negSlotOff off
 -- 其余指令不写帧槽。
 -- vuna-check: disable-next-line UN_CatchAllHidesCtor
 cacheSlotWriteOffs _ = []
@@ -749,18 +750,18 @@ cacheAfter i cache =
 
 -- | 走一条指令，返回更新后的缓存与该位置的输出（`[]` 表示删掉这条读）。
 cacheStep : List (Int, Reg) -> Instr -> (List (Int, Reg), List Instr)
-cacheStep cache (IMov (OpReg d) (OpMem Rbp off)) =
+cacheStep cache (IMov (OpReg d) (OpMem (PtrRef Rbp off))) =
   if off < 0 && cacheableReg d then
     case cacheLookup off cache of
       Just r => if sameKey d r then (cache, []) else (cachePut off d (cacheKillReg d cache), [IMov (OpReg d) (OpReg r)])
-      Nothing => (cachePut off d (cacheKillReg d cache), [IMov (OpReg d) (OpMem Rbp off)])
+      Nothing => (cachePut off d (cacheKillReg d cache), [IMov (OpReg d) (OpMem (PtrRef Rbp off))])
   else
-    (cacheKillReg d cache, [IMov (OpReg d) (OpMem Rbp off)])
-cacheStep cache (IMov (OpMem Rbp off) (OpReg src)) =
+    (cacheKillReg d cache, [IMov (OpReg d) (OpMem (PtrRef Rbp off))])
+cacheStep cache (IMov (OpMem (PtrRef Rbp off)) (OpReg src)) =
   if off < 0 then
-    (cachePut off src (cacheDropSlot off cache), [IMov (OpMem Rbp off) (OpReg src)])
+    (cachePut off src (cacheDropSlot off cache), [IMov (OpMem (PtrRef Rbp off)) (OpReg src)])
   else
-    (cache, [IMov (OpMem Rbp off) (OpReg src)])
+    (cache, [IMov (OpMem (PtrRef Rbp off)) (OpReg src)])
 cacheStep cache i = if cacheBoundary i then ([], [i]) else (cacheAfter i cache, [i])
 
 cacheGo : List (Int, Reg) -> List Instr -> List Instr
@@ -942,7 +943,8 @@ shiftInstrOff bytes (ICmov cc r a) = ICmov cc r (shiftOperandOff bytes a)
 shiftInstrOff _ i = i
 
 shiftOperandOff : Int -> Operand -> Operand
-shiftOperandOff bytes (OpMem Rbp off) = if off > 0 then OpMem Rbp (off + bytes) else OpMem Rbp off
+shiftOperandOff bytes (OpMem (PtrRef Rbp off)) =
+  if off > 0 then OpMem (PtrRef Rbp (off + bytes)) else OpMem (PtrRef Rbp off)
 shiftOperandOff _ o = o
 
 isScalarCls : NCls -> Bool
@@ -1435,7 +1437,7 @@ selectOk whole a m =
     && (
       case m.smSlow of
         OpReg _ => True
-        OpMem _ _ => True
+        OpMem _ => True
         OpImm _ => True
         -- 32 位 / rip 相对寻址 / 索引缩放形态不参与该选择。
         OpMemX _ _ _ => False
@@ -1456,7 +1458,7 @@ selectEmit a m =
     cmp = [ICmp (OpReg m.smDst) m.smBound]
   in case m.smSlow of
     OpReg _ => append init $ append middle $ append cmp [ICmov m.smCc m.smDst m.smSlow]
-    OpMem _ _ => append init $ append middle $ append cmp [ICmov m.smCc m.smDst m.smSlow]
+    OpMem _ => append init $ append middle $ append cmp [ICmov m.smCc m.smDst m.smSlow]
     -- 立即数 / 32 位 / rip / 索引寻址不能用条件移动，改走 jcc 慢路径。
     OpImm _ =>
       append
@@ -1935,7 +1937,7 @@ setsFlagsOp op =
 
 operandReads : Reg -> Operand -> Bool
 operandReads s (OpReg r) = sameReg s r
-operandReads s (OpMem b off) = sameReg s b
+operandReads s (OpMem (PtrRef b off)) = sameReg s b
 operandReads _ _ = False
 
 -- ---------------------------------------------------------------
