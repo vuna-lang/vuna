@@ -77,14 +77,14 @@ splitReplExpr decls =
 -- 与全量路径（`Elab.Driver.elabProgramFullWithAux`）对齐：记录字段的 `HasField`
 -- 自动实例也必须在增量路径上生成，否则 `getField` 在 LSP / 测试会话里会假报
 -- `TC_NoInstanceFound`（夹具 18/records_files/10_has_field 就是这条用例）。
-export dtElabFullWithPrepared : Ec -> List (String, Term) -> List RecordMeta -> List Decl -> List Decl -> Check DtProgram
-dtElabFullWithPrepared startEc startGlobals termRecords preparedAux decls =
+export dtElabFullWithPrepared : Ec -> List (String, Term) -> List RecordMeta -> List Decl -> Maybe String -> List Decl -> Check DtProgram
+dtElabFullWithPrepared startEc startGlobals termRecords preparedAux entryMain decls =
   Vunac.Base.Check.bind
     (prepareDeclsWithRecords termRecords (maybeAddHasFieldInstances startGlobals (decls)))
     (
       \p =>
         case p of
-          (records, ds) => Vunac.Base.Check.bind (expandDerivings ds) (\ds2 => elabProgramGoWithAux startEc startGlobals records (terminationContext preparedAux) ds2)
+          (records, ds) => Vunac.Base.Check.bind (expandDerivings ds) (\ds2 => elabProgramGoWithAux startEc startGlobals records entryMain (terminationContext preparedAux) ds2)
     )
 
 -- | `vuna check` 的整包 codegen 检查：程序级检查 + 分组护栏 + List 桥接判据，不装配

@@ -1185,10 +1185,11 @@ caseRootsAbs c = map rootOfPath (casePathsAbs c)
 casePathsAbs : Case -> List String
 casePathsAbs c = c.caseInputs
 
--- | 内部：`.../app/Main.vuna` → 包根目录（带尾 `/`）；其余原样。
+-- | 内部：入口 / 库入口文件（`.../apps/Main.vuna`、`.../app/Main.vuna`、`.../lib/Main.vuna`）
+-- → 包根目录（带尾 `/`）；其余原样。
 rootOfPath : String -> String
 rootOfPath path =
-  if endsWith "/app/Main.vuna" path || endsWith "/lib/Main.vuna" path then
+  if endsWith "/apps/Main.vuna" path || endsWith "/app/Main.vuna" path || endsWith "/lib/Main.vuna" path then
     "${Vuna.Toolkit.Cli.Args.parentOf (Vuna.Toolkit.Cli.Args.parentOf path)}/"
   else
     path

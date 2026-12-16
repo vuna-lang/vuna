@@ -26,9 +26,20 @@ import Vunac.Elab.Types
 splitNoSpan : Span
 splitNoSpan = Span "" 0 0 0 0 0 0
 
--- 入口单元的固定名（包入口模块与匿名入口声明都归到 `Main`）。
+-- 匿名入口的合成单元名（没有模块名的入口声明与入口合成名归到这里）。
 export entryOwner : String
 entryOwner = "Main"
+
+-- | 入口声明的归属单元：具名入口取声明名的模块前缀（`Apps.Main.main` → `Apps.Main`），
+-- 匿名入口的裸名归合成单元 `Main`。
+export entryOwnerOf : List Decl -> String
+entryOwnerOf decls =
+  case splitDeclNames decls of
+    [] => entryOwner
+    name :: _ =>
+      let
+        prefix = modulePrefixOfName name
+      in if prefix == "" then entryOwner else prefix
 
 -- | 名字的模块前缀（`A.B.f` → `A.B`；无点时 `""`）；实现收敛到 `Source.prefixOfName`。
 export modulePrefixOfName : String -> String
@@ -212,6 +223,8 @@ export record SplitMeta(..) where
   smDefOwners : List (String, String)
   smDataOwners : List (String, String)
   smKnownModules : List String
+  -- | 入口声明所属的单元（`Apps.Main` / 匿名入口的合成单元 `Main`）。
+  smEntryOwner : String
   -- 同一份归属表的哈希索引。清单保留给 `Driver.Iface.ownerIndexOf`（它按
   -- `Base.Container.HashMap.fromList` 建自己的表），但 codegen 侧逐 def/data 查归属不用线性扫清单
   -- （那是 O(#def × #owner-pairs)）。
@@ -222,16 +235,18 @@ export splitMetaOf : List UnitOwners -> List Decl -> SplitMeta
 splitMetaOf units entryDecls =
   let
     knownModules = map (\u => unitOwnerName u) units
+    entryOwned = entryOwnerOf entryDecls
     defOwners =
-      append (concatMap (\u => unitOwnerDefs u) units) (splitOwnerEntriesOf entryOwner entryDecls)
+      append (concatMap (\u => unitOwnerDefs u) units) (splitOwnerEntriesOf entryOwned entryDecls)
     dataOwners =
       append
         (concatMap (\u => unitOwnerDatas u) units)
-        (splitDataOwnerEntriesOf entryOwner entryDecls)
+        (splitDataOwnerEntriesOf entryOwned entryDecls)
   in SplitMeta
     defOwners
     dataOwners
     knownModules
+    entryOwned
     (HashMap.fromList defOwners)
     (HashMap.fromList dataOwners)
 
@@ -271,7 +286,7 @@ splitDefOwnerOf meta name =
       if containsDot name then
         knownModuleOrErr meta.smKnownModules "definition" name
       else if isSyntheticInternalName name then
-        OkC entryOwner
+        OkC meta.smEntryOwner
       else
         icInternal "DT split: cannot determine module for definition `${name}`"
 

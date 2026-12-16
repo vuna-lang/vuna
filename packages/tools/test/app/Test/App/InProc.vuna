@@ -232,12 +232,16 @@ compilePackageAt dir outDir =
       ErrC e => pure (ErrC e)
       OkC pkg =>
         do
-          entries <- pure (packageEntry pkg)
-          exists <- pathExistsFileEff entries
-          ctxR <- packageAppContext pkg
-          case ctxR of
+          appsR <- packageAppEntries pkg
+          case appsR of
             ErrC e => pure (ErrC e)
-            OkC ctx => if exists then writeNativeOut ctx entries outDir "prog" else pure (err "package ${packageName pkg} has no app entry")
+            OkC [] => pure (err "package ${packageName pkg} has no app entry")
+            OkC (app :: _) =>
+              do
+                ctxR <- packageAppContext pkg
+                case ctxR of
+                  ErrC e => pure (ErrC e)
+                  OkC ctx => writeNativeOut ctx app.appEntryPath outDir "prog"
 
 -- | 内部：native codegen + `build.sh`，返回文件数。
 writeNativeOut : {r : Row} -> PackageContext -> String -> String -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: r) (Check (Int, List Diagnostic))

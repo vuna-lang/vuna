@@ -12,6 +12,7 @@
 module Vunac.Driver.CompilerCli where
 
 import Base
+import Base.Data.String as String
 import Vuna.Plugin.RemovedFlags
 import Vunac.Base.Check
 import Vunac.Loader.ClosureGraph
@@ -44,7 +45,6 @@ import Base.Container.MutRef
 import Base.Effect.MutOp
 import Base.Data.List as List
 import Base.Data.Sort as Sort
-import Base.Data.String as String
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
 import Base.Effect.Env as EffEnv
@@ -61,12 +61,13 @@ compilerUsageLines prog = """  ${prog} compile [--no-print] [--release] [--opt N
   ${prog} check [--release] [--continue-on-error] [--fix] [--lib|--app|--tests|--all] (<file.vuna> | <package-dir>)
   <file.vuna>            带 module 头时按库模块检查（包上下文），否则按入口文件
   --lib                  检查库面（[export].modules；无 [export] 的入口包检查 lib/ 全部模块；默认；纯入口包无 lib 时默认回退 --app）
-  --app                  检查 app/Main.vuna 入口
+  --app                  检查入口面（manifest 声明的 app；无 [apps] 时是 apps/Main.vuna）
+  --app-name NAME        只处理指定的 app（匹配 app 名或产物名；check / build / pack / compile）
   --tests                检查 tests/ 下的全部模块（不只用例，如 tests/Support/；测试上下文）
   --all                  等价于 --lib --app --tests；多个 scope flag 可叠加
   --fix                  应用可安全自动修复的 warning suggestion（当前：未使用 import）
   ${prog} build [--release] [--continue-on-error] [--opt N] (<file.vuna> | <package-dir>)
-  ${prog} pack [--release] [--no-compile] [--opt N] [--out DIR] [--package NAME] [--entry FILE] [--target native|wasm] [--wasm-opt N] [DIR]
+  ${prog} pack [--release] [--no-compile] [--opt N] [--out DIR] [--package NAME] [--app-name NAME] [--entry FILE] [--target native|wasm] [--wasm-opt N] [DIR]
   --no-print             编译生成的程序不打印 main 结果（默认打印）
   --release              发布构建：拒绝 assert / todo 等调试专用构造
   --opt N                vuna 侧 IR 优化级别（0–3，默认 2；O2 = 既有链）
@@ -122,6 +123,8 @@ record CliOpts where
   optTestsFiles : Maybe (List String)
   -- | 父进程已预热接口（内部标记）：子进程走增量路径，不再回退全量。
   optTestsWarm : Bool
+  -- | `--app-name NAME`：多入口包选一个 app（匹配 manifest 的 app 名或产物名）。
+  optAppName : Maybe String
 
 -- | 在已有 opts 上打开 release 模式（`--release`）。
 markRelease : CliOpts -> CliOpts
@@ -167,6 +170,9 @@ markTestsWarm : CliOpts -> CliOpts
 markTestsWarm o = { o | optTestsWarm = True }
 
 -- | 设置 wasm 产物的 binaryen 优化级别（`--wasm-opt N`，0 表示不优化）。
+markAppName : String -> CliOpts -> CliOpts
+markAppName name o = { o | optAppName = Just name }
+
 markWasmOpt : Int -> CliOpts -> CliOpts
 markWasmOpt n o = { o | optWasmOpt = n }
 
@@ -212,6 +218,7 @@ markTarget t o =
     o.optTestsShardCap
     o.optTestsFiles
     o.optTestsWarm
+    o.optAppName
 
 -- | 强制「格式由命令行显式给出」（机器格式的单文档契约用；成员 manifest 不得改格式）。
 -- 位构造而非记录更新：记录更新在该位置触发当前精化器的 erased binder 问题。
@@ -245,6 +252,7 @@ markFormatExplicit o =
     o.optTestsShardCap
     o.optTestsFiles
     o.optTestsWarm
+    o.optAppName
 
 -- 显式 state 辅助：把不改 opts 的动作结果带回（退出码 + 当前 CliOpts）。
 withOpts : {r : Row} -> CliOpts -> Eff r Int -> Eff r (Int, CliOpts)
@@ -361,6 +369,7 @@ applyManifestOpts (Just pkg) o =
     o.optTestsShardCap
     o.optTestsFiles
     o.optTestsWarm
+    o.optAppName
 
 -- --fail-fast：只显示首条诊断（与 --max-errors 取较小者语义）。
 maxErrorsOf : CliOpts -> Int
@@ -492,16 +501,21 @@ splitSlashGo (c :: rest) cur acc =
 moduleOfRel : String -> String
 moduleOfRel rel =
   let
+    underApps = startsWith "apps/" rel
+    -- BOOTSTRAP-TODO(0.1.0-alpha.8): 兼容期的无前缀入口目录，迁移完成后删除。
     rel1 =
       if startsWith "lib/" rel then
         substring (natFromInt 4) (natFromInt (strLength rel - 4)) rel
+      else if underApps then
+        substring (natFromInt 5) (natFromInt (strLength rel - 5)) rel
       else if startsWith "app/" rel then
         substring (natFromInt 4) (natFromInt (strLength rel - 4)) rel
       else
         rel
     rel2 =
       if endsWith ".vuna" rel1 then substring 0 (natFromInt (strLength rel1 - 5)) rel1 else rel1
-  in join "." (splitSlash rel2)
+    base = String.join "." (splitSlash rel2)
+  in if underApps then "${appModulesPrefix}.${base}" else base
 
 findPkgRootGo : {r : Row} -> Int -> String -> Eff (EffLabel FsOp :: r) (String, String)
 findPkgRootGo fuel dir =
@@ -633,7 +647,7 @@ runCompilerCliFor prog args =
         case secondOf stripped of
           Just f => f
           Nothing => if detectedLang == "en" then if tty then "human" else "short" else "human"
-      opts = CliOpts fmt detectedLang (hasLangFlag args) (hasDenyWarnings args) (hasDenyWarnings args || hasShowWarnings args) (hasFormatFlag args) (hasDenyWarnings args || hasShowWarnings args) (hasDenyWarnings args) (secondOf strippedMax) (secondOf strippedContinue) [] False (hasShowCascade args) (hasWithSources args) (hasFailFast args) "native" 3 2 False False Nothing [] False Nothing Nothing Nothing False
+      opts = CliOpts fmt detectedLang (hasLangFlag args) (hasDenyWarnings args) (hasDenyWarnings args || hasShowWarnings args) (hasFormatFlag args) (hasDenyWarnings args || hasShowWarnings args) (hasDenyWarnings args) (secondOf strippedMax) (secondOf strippedContinue) [] False (hasShowCascade args) (hasWithSources args) (hasFailFast args) "native" 3 2 False False Nothing [] False Nothing Nothing Nothing False Nothing
     in if anyHelp (firstOf strippedContinue) then
       helpFor prog
     else
@@ -844,7 +858,7 @@ defaultDir Nothing = "."
 dtPathErr : {r : Row} -> String -> Eff (EffLabel ConsoleOp :: r) Int
 dtPathErr path = printErr "no such file or package directory: ${path}"
 
--- 可执行包解析：必须是目录、能读 vuna.toml、且有 app/Main.vuna。
+-- 可执行包解析：必须是目录、能读 vuna.toml、且声明了至少一个 app。
 executablePackage : {r : Row} -> String -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check Package)
 executablePackage label dir =
   do
@@ -864,8 +878,10 @@ executablePackageAt label dir =
       ErrC e => pure (ErrC e)
       OkC pkg =>
         do
-          exists <- fsFileExists (packageEntry pkg)
-          if exists then pure (OkC pkg) else pure (err "${label}: library package ${packageName pkg} has no app/Main.vuna (an executable package is required)")
+          entriesR <- packageAppEntries pkg
+          case entriesR of
+            ErrC e => pure (ErrC e)
+            OkC entries => if length entries > 0 then pure (OkC pkg) else pure (err "${label}: library package ${packageName pkg} has no app declaration (an executable package is required)")
 
 -- ---------------------------------------------------------------
 -- compile：文件入口（最近的 vuna.toml 包上下文 / 无 manifest 的 base-only）
@@ -880,6 +896,14 @@ compileParse prog printResult entry outDir args o =
   case args of
     [] => compileFinish prog printResult entry outDir o
     "--no-print" :: rest => compileParse prog False entry outDir rest o
+    "--app-name" :: rest =>
+      case rest of
+        name :: more =>
+          if startsWith "-" name then
+            withOpts o (removedFlag prog name)
+          else
+            compileParse prog printResult entry outDir more (markAppName name o)
+        [] => withOpts o (usageErr prog)
     "--release" :: rest => compileParse prog printResult entry outDir rest (markRelease o)
     "--obs-sample" :: rest => compileParse prog printResult entry outDir rest (markObsSample o)
     "--opt" :: rest =>
@@ -945,7 +969,8 @@ compileToTarget level ctx entry printResult outDir target forceObs =
 compileFileEntry : {r : Row} -> Bool -> String -> String -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 compileFileEntry printResult entry outDir o =
   do
-    ctxR <- contextForFile entry
+    absolute <- absolutePath entry
+    ctxR <- contextForFile absolute
     case ctxR of
       ErrC e => printDiag o e
       OkC ctx0 =>
@@ -953,7 +978,7 @@ compileFileEntry printResult entry outDir o =
           ctx = contextWithRelease o.optRelease ctx0
           o1 = applyDiagConfig (contextPackageOf ctx) o
         in do
-          r <- compileToTarget (cliOptLevel o) ctx entry printResult outDir o.optTarget o.optObsSample
+          r <- compileToTarget (cliOptLevel o) ctx absolute printResult outDir o.optTarget o.optObsSample
           case r of
             ErrC e => printDiag o1 e
             OkC p => finishWarningsDir (secondOf p) o1 outDir 0
@@ -968,15 +993,27 @@ compilePkgDir printResult dir outDir o =
         let
           o1 = applyDiagConfig (Just pkg) o
         in do
-          ctxR <- appContextEff o.optRelease pkg
-          case ctxR of
+          entriesR <- packageAppEntries pkg
+          case entriesR of
             ErrC e => printDiag o1 e
-            OkC ctx =>
-              do
-                r <- compileToTarget (cliOptLevel o) ctx (packageEntry pkg) printResult outDir o.optTarget o.optObsSample
-                case r of
-                  ErrC e => printDiag o1 e
-                  OkC p => finishWarningsDir (secondOf p) o1 outDir 0
+            OkC entries =>
+              let
+                selected = filterAppEntries o.optAppName entries
+              in case selected of
+                [] => printDiag o1 (diagNoLoc SevError PhLoad CatPackage "PKG_NoApp" "no app to compile (declare [apps.<name>] or pass --app-name)")
+                app :: _ =>
+                  do
+                    ctxR <- appContextEff o.optRelease pkg
+                    case ctxR of
+                      ErrC e => printDiag o1 e
+                      OkC ctx =>
+                        let
+                          out = appOutDirOf outDir entries app
+                        in do
+                          r <- compileToTarget (cliOptLevel o) ctx app.appEntryPath printResult out o.optTarget o.optObsSample
+                          case r of
+                            ErrC e => printDiag o1 e
+                            OkC p => finishWarningsDir (secondOf p) o1 out 0
 
 auditElabArgs : {r : Row} -> List String -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 auditElabArgs [] o = withOpts o (usageErr "audit-elab")
@@ -1034,6 +1071,14 @@ checkArgs prog [] o = withOpts o (usageErr prog)
 checkArgs prog ("--release" :: rest) o = checkArgs prog rest (markRelease o)
 checkArgs prog ("--explain" :: rest) o = checkArgs prog rest (markExplain o)
 checkArgs prog ("--fix" :: rest) o = checkArgs prog rest (markFix o)
+checkArgs prog ("--app-name" :: rest) o =
+  case rest of
+    name :: more =>
+      if startsWith "-" name then
+        withOpts o (removedFlag prog name)
+      else
+        checkArgs prog more (markAppName name o)
+    [] => withOpts o (usageErr prog)
 checkArgs prog ("--lib" :: rest) o = checkArgs prog rest (markCheckScope checkScopesLib o)
 checkArgs prog ("--app" :: rest) o = checkArgs prog rest (markCheckScope checkScopesApp o)
 checkArgs prog ("--tests" :: rest) o = checkArgs prog rest (markCheckScope checkScopesTests o)
@@ -1104,10 +1149,14 @@ checkSpawnArgs o extra dir =
     sourceArgs = if o.optWithSources then ["--with-sources"] else []
     failFastArgs = if o.optFailFast then ["--fail-fast"] else []
     explainArgs = if o.optExplain then ["--explain"] else []
+    appArgs =
+      case o.optAppName of
+        Just name => ["--app-name", name]
+        Nothing => []
     maxArgs = if o.optMaxErrors > 0 then ["--max-errors", strFromInt o.optMaxErrors] else []
   in append
     base3
-    (append langArgs $ append maxArgs $ append cascadeArgs $ append sourceArgs $ append failFastArgs (append explainArgs (append extra [dir])))
+    (append appArgs $ append langArgs $ append maxArgs $ append cascadeArgs $ append sourceArgs $ append failFastArgs (append explainArgs (append extra [dir])))
 
 -- 机器格式（json/sarif）的判定：这些格式要求 stdout **恰好一份**文档。
 isMachineFormat : String -> Bool
@@ -1115,10 +1164,16 @@ isMachineFormat f = f == "json" || f == "sarif"
 
 checkPackages : {r : Row} -> List Package -> Int -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 checkPackages [] code o = pure (code, o)
-checkPackages [pkg] code o = checkPackageSeq pkg code o
--- 成员在父进程内逐个检查，诊断进同一个 optSarifItems，stdout 只在最后的
--- flushSarif 输出一次（多进程各打一份会得到非法 JSON / 多份 SARIF）。
-checkPackages pkgs code o =
+checkPackages pkgs code o0 =
+  do
+    nameR <- validateAppName o0.optAppName pkgs
+    case nameR of
+      ErrC e => printDiag o0 e
+      OkC _ => checkPackagesGo pkgs code o0
+
+checkPackagesGo : {r : Row} -> List Package -> Int -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
+checkPackagesGo [pkg] code o = checkPackageSeq pkg code o
+checkPackagesGo pkgs code o =
   let
     -- 机器格式的单文档契约：显式格式不被成员 manifest 的 [diagnostics] 覆盖。
     oMachine = markFormatExplicit o
@@ -1944,7 +1999,8 @@ checkPackageCode pkg wantWarnings o =
 checkPackageCodeInMemo : {r : Row} -> MutRef UnitMemo -> Package -> Bool -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: MutOp :: r) (Int, CliOpts)
 checkPackageCodeInMemo memo pkg wantWarnings o =
   do
-    scopes <- effectiveCheckScopes pkg o
+    scopes0 <- effectiveCheckScopes pkg o
+    let scopes = checkScopesWithAppName o.optAppName scopes0
     _ <-
       if o.optExplain && not (isMachineFormat o.optDiagFormat) then printExplainEff pkg else pure 0
     baseR <-
@@ -1984,7 +2040,8 @@ countFailures acc (c :: rest) = if c == 0 then countFailures acc rest else count
 checkFileEntry : {r : Row} -> String -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 checkFileEntry path o =
   do
-    ctxR <- contextForFile path
+    absolute <- absolutePath path
+    ctxR <- contextForFile absolute
     case ctxR of
       ErrC e => printDiag o e
       OkC ctx0 =>
@@ -1992,16 +2049,11 @@ checkFileEntry path o =
           ctx = contextWithRelease o.optRelease ctx0
           o1 = applyDiagConfig (contextPackageOf ctx) o
         in do
-          moduleEntry <- isModuleFileEntry ctx path
-          if moduleEntry then checkModuleFileEntry ctx path o1 else checkEntryFile ctx path o1
-
--- 带 `module` 头、且**不是**当前包入口的文件按库模块检查。包入口保持入口语义
--- （它的 module 头仍报 `LD_ModuleHeaderInEntryFile`，与包级 check 一致）；无头文件走入口。
-isModuleFileEntry : {r : Row} -> PackageContext -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Bool
--- 包入口按路径约定判定（`<pkg>/app/Main.vuna`）：即使写了 `module Main where` 也走
--- 入口语义；其它带头的文件按库模块检查。
-isModuleFileEntry _ctx path =
-  if isEntryModulePath path then pure False else dtFileHasModuleHeader path
+          appEntryR <- contextAppEntryOfPath ctx absolute
+          case appEntryR of
+            ErrC e => printDiag o1 e
+            OkC (Just _) => checkEntryFile ctx absolute o1
+            OkC Nothing => checkModuleFileEntry ctx absolute o1
 
 -- | 单文件 check 的 warning 收尾：`--fix` 时仍显示剩余 warning。
 finishFileWarnings : {r : Row} -> String -> List Diagnostic -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: r) (Int, CliOpts)
@@ -2182,6 +2234,16 @@ buildParse prog noCompile out dir pkg entry args o =
               Nothing => buildParse prog noCompile out dir pkg (Just file) more o
               Just _ => withOpts o (usageErr prog)
         [] => withOpts o (usageErr prog)
+    "--app-name" :: rest =>
+      case rest of
+        name :: more =>
+          if startsWith "-" name then
+            withOpts o (removedFlag prog name)
+          else
+            case o.optAppName of
+              Nothing => buildParse prog noCompile out dir pkg entry more (markAppName name o)
+              Just _ => withOpts o (usageErr prog)
+        [] => withOpts o (usageErr prog)
     "--package" :: rest =>
       case rest of
         name :: more =>
@@ -2200,11 +2262,8 @@ buildParse prog noCompile out dir pkg entry args o =
           Nothing => buildParse prog noCompile out (Just arg) pkg entry rest o
           Just _ => withOpts o (usageErr prog)
 
--- | `--entry FILE`：默认入口是 `app/Main.vuna`；显式入口用于包内的备用入口。
-buildEntry : Maybe String -> Package -> String
-buildEntry (Just file) _ = file
-buildEntry Nothing pkg = packageEntry pkg
-
+-- | `--entry FILE`：显式文件入口（单入口语义，产物名 = 包名）。默认按 manifest 的
+-- `[apps]` 声明逐个构建（没有 `[apps]` 时是隐式默认 app）。
 buildRun : {r : Row} -> Bool -> String -> Maybe String -> Maybe String -> Maybe String -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 buildRun noCompile dir outM pkgM entryM o =
   do
@@ -2213,7 +2272,7 @@ buildRun noCompile dir outM pkgM entryM o =
       ErrC e => printDiag o e
       OkC workspace =>
         do
-          -- 显式入口可以指向任何文件，不要求包有 `app/Main.vuna`。
+          -- 显式入口可以指向任何文件，不要求包有 app 声明。
           libOnly <-
             case entryM of
               Just _ => pure False
@@ -2223,7 +2282,29 @@ buildRun noCompile dir outM pkgM entryM o =
           else
             case selectBuildTargets pkgM (workspaceAllPackages workspace) of
               ErrC e => printDiag o e
-              OkC targets => buildTargets noCompile (workspaceMultiOut workspace) outM entryM targets 0 o
+              OkC targets =>
+                do
+                  nameOk <- validateAppName o.optAppName targets
+                  case nameOk of
+                    ErrC e => printDiag o e
+                    OkC _ => buildTargets noCompile (workspaceMultiOut workspace) outM entryM targets 0 o
+
+-- | `--app-name` 必须至少匹配一个待构建包的 app（workspace 里没有该 app 的成员跳过）。
+validateAppName : {r : Row} -> Maybe String -> List Package -> Eff (EffLabel FsOp :: r) (Check Int)
+validateAppName Nothing _ = pure (OkC 0)
+validateAppName (Just name) pkgs =
+  do
+    found <- anyAppNamed name pkgs
+    if found then pure (OkC 0) else pure (err "no such app: ${name}")
+
+anyAppNamed : {r : Row} -> String -> List Package -> Eff (EffLabel FsOp :: r) Bool
+anyAppNamed _ [] = pure False
+anyAppNamed name (pkg :: rest) =
+  do
+    entriesR <- packageAppEntries pkg
+    case entriesR of
+      ErrC _ => anyAppNamed name rest
+      OkC entries => if length (filterAppEntries (Just name) entries) > 0 then pure True else anyAppNamed name rest
 
 -- | 内部：`--out DIR` 的目录布局——workspace（含虚拟根）按 `DIR/<包名>` 分目录。
 workspaceMultiOut : Workspace -> Bool
@@ -2232,18 +2313,22 @@ workspaceMultiOut workspace =
     Just root => isWorkspaceRoot root
     Nothing => True
 
--- 单包目录且是库包（没有 app/Main.vuna）→ build 必须报错（不是静默 skip）。
+-- 单包目录且是库包（没有 app 声明）→ build 必须报错（不是静默 skip）。
 -- workspace 根里的库成员仍走 skip（构建单元覆盖全部可执行成员）。
 isSingleLibraryPackage : {r : Row} -> List Package -> Eff (EffLabel FsOp :: r) Bool
 isSingleLibraryPackage [pkg] =
   do
-    exists <- fsFileExists (packageEntry pkg)
-    pure (not exists)
+    entriesR <- packageAppEntries pkg
+    pure (
+        case entriesR of
+          ErrC _ => False
+          OkC entries => length entries == 0
+      )
 isSingleLibraryPackage _ = pure False
 
 libraryOnlyMessage : List Package -> String
 libraryOnlyMessage (pkg :: _) =
-  "library package ${packageName pkg} has no app/Main.vuna (pack requires an executable package; use build for libraries)"
+  "library package ${packageName pkg} has no app declaration (pack requires an executable package; use build for libraries)"
 libraryOnlyMessage [] = "no package to build"
 
 selectBuildTargets : Maybe String -> List Package -> Check (List Package)
@@ -2268,7 +2353,6 @@ buildTargets noCompile multiOut outM entryM (pkg :: rest) code o =
       next = if firstOf r > code then firstOf r else code
     in buildTargets noCompile multiOut outM entryM rest next (secondOf r)
 
--- 单包：可执行包 build；库包只 check（workspace 构建单元覆盖所有成员）。
 -- | wasm 产物的 `build.sh`：`wasm-tools parse` 汇编；`optLevel > 0` 时再跑
 -- `wasm-opt -ON`（binaryen 的必需特性开关见 docs/reference/backends/wasm.md §1）。
 -- 优化只作用于 `.wasm`，`main.wat` 仍是 canonical 产物。binaryen 对 name section 的
@@ -2314,11 +2398,9 @@ backendBuildFailedMsg _ c = "wasm assembly failed: build.sh exited ${strFromInt 
 
 -- | native / wasm 的 build：`compileBackend` 产后端文件集与 build.sh；非 `--no-compile`
 -- 时跑 build.sh 链接 / 汇编，再统一消费告警。
-buildBackendOne : {r : Row} -> PackageContext -> String -> String -> Bool -> Bool -> Maybe String -> Package -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
-buildBackendOne ctx target entry noCompile multiOut outM pkg o =
+buildBackendOne : {r : Row} -> PackageContext -> String -> String -> String -> String -> Bool -> Maybe String -> Package -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
+buildBackendOne ctx target entry name outDir noCompile outM pkg o =
   let
-    name = packageName pkg
-    outDir = buildOutDir multiOut outM pkg
     scriptPath = "${outDir}/build.sh"
     writtenPath = backendWrittenPath target outDir
     artifactPath = backendArtifactPath target outDir name
@@ -2385,22 +2467,24 @@ buildOne noCompile multiOut outM entryM pkg o =
 
 buildOneGo : {r : Row} -> Bool -> Bool -> Maybe String -> Maybe String -> Package -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 buildOneGo noCompile multiOut outM entryM pkg o =
-  let
-    entry = buildEntry entryM pkg
-  in do
-    -- 显式入口写错必须报错，不能像库包那样静默 skip。
-    explicitOk <-
-      case entryM of
-        Nothing => pure True
-        Just _ => fsFileExists entry
-    if explicitOk then
+  case entryM of
+    Just entry =>
       do
         exists <- fsFileExists entry
-        case entryM of
-          Nothing =>
-            if exists then
-              buildOneTarget entry noCompile multiOut outM pkg o
-            else
+        if exists then
+          buildApp noCompile multiOut outM pkg (AppEntry "entry" (packageName pkg) "" entry) [] o
+        else
+          withOpts o (printErr "no such entry file: ${entry}")
+    Nothing =>
+      do
+        entriesR <- packageAppEntries pkg
+        case entriesR of
+          ErrC e => printDiag o e
+          -- `--app-name` 过滤：本包没有该 app，跳过（workspace 构建单元按 app 过滤）。
+          OkC entries =>
+            let
+              selected = filterAppEntries o.optAppName entries
+            in if length entries == 0 then
               do
                 -- 没有入口的成员是库包：check 通过后跳过，不进入后端 codegen。
                 r <- checkPackage o.optRelease False checkScopesLib pkg
@@ -2410,21 +2494,34 @@ buildOneGo noCompile multiOut outM entryM pkg o =
                     do
                       _ <- consolePrint "skipped (library): ${packageName pkg}\n"
                       pure (0, o)
-          Just _ => buildOneTarget entry noCompile multiOut outM pkg o
-    else
-      withOpts o (printErr "no such entry file: ${entry}")
+            else if length selected == 0 then
+              pure (0, o)
+            else
+              buildApps noCompile multiOut outM pkg entries selected o
 
--- | 内部：按 `--target` 分发单包构建（调用方已确认入口存在）。
-buildOneTarget : {r : Row} -> String -> Bool -> Bool -> Maybe String -> Package -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
-buildOneTarget entry noCompile multiOut outM pkg o =
+buildApps : {r : Row} -> Bool -> Bool -> Maybe String -> Package -> List AppEntry -> List AppEntry -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
+buildApps _ _ _ _ _ [] o = pure (0, o)
+buildApps noCompile multiOut outM pkg all (app :: rest) o =
+  do
+    r <- buildApp noCompile multiOut outM pkg app all o
+    r2 <- buildApps noCompile multiOut outM pkg all rest (secondOf r)
+    pure (if firstOf r > 0 || firstOf r2 > 0 then 1 else 0, secondOf r2)
+
+-- | 单个入口的构建：产物目录按 app 数量分（单 app 沿用包输出目录）。
+buildApp : {r : Row} -> Bool -> Bool -> Maybe String -> Package -> AppEntry -> List AppEntry -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
+buildApp noCompile multiOut outM pkg app all o =
   do
     ctxR <- appContextEff o.optRelease pkg
     case ctxR of
       ErrC e => printDiag o e
       OkC ctx =>
-        case o.optTarget of
-          "wasm" => buildBackendOne ctx "wasm" entry noCompile multiOut outM pkg o
-          _ => buildBackendOne ctx "native" entry noCompile multiOut outM pkg o
+        let
+          outDir = appOutDirOf (buildOutDir multiOut outM pkg) all app
+          entry = app.appEntryPath
+          name = app.appEntryBin
+        in case o.optTarget of
+          "wasm" => buildBackendOne ctx "wasm" entry name outDir noCompile outM pkg o
+          _ => buildBackendOne ctx "native" entry name outDir noCompile outM pkg o
 
 -- | 入口构建/检查的 app 上下文（含 `[app-dependencies]` 与 release 旗标）。
 appContextEff : {r : Row} -> Bool -> Package -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check PackageContext)
@@ -2462,6 +2559,7 @@ ownedByPackage pkg d =
     file = stripDotSlash (diagFileOf d)
     prefix = if dir == "." || dir == "" then "" else "${dir}/"
   in startsWith "${prefix}lib/" file
+    || startsWith "${prefix}apps/" file
     || startsWith "${prefix}app/" file || startsWith "${prefix}tests/" file
 
 -- 与 finishWarnings 相同，但失败时删除已生成的输出目录（编译失败不留产物）。
@@ -2524,22 +2622,35 @@ checkPackageErr pkg e o =
 packageRecover : {r : Row} -> Package -> Diagnostic -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 packageRecover pkg e o =
   do
-    exists <- fsFileExists (packageEntry pkg)
-    if exists then packageRecoverExe pkg e o else packageRecoverLib pkg e o
+    entriesR <- packageAppEntries pkg
+    case entriesR of
+      ErrC _ => packageRecoverLib pkg e o
+      OkC entries =>
+        case filterAppEntries o.optAppName entries of
+          app :: _ => packageRecoverExe pkg app.appEntryPath e o
+          [] => packageRecoverLib pkg e o
 
 -- | 可执行包入口的恢复式检查。
-packageRecoverExe : {r : Row} -> Package -> Diagnostic -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
-packageRecoverExe pkg e o =
+packageRecoverExe : {r : Row} -> Package -> String -> Diagnostic -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
+packageRecoverExe pkg entry e o =
   do
     ctxR <- appContextEff o.optRelease pkg
     case ctxR of
       ErrC e2 => printDiagWithPrefix o "[${packageName pkg}] " e2
       OkC ctx =>
         do
-          recovered <- dtCheckRecovering ctx (packageEntry pkg)
-          case recovered of
-            OkC ds => printRecovered pkg e ds o
+          entriesR <- packageAppEntries pkg
+          case entriesR of
             ErrC e2 => printDiagWithPrefix o "[${packageName pkg}] " e2
+            OkC entries =>
+              case filterAppEntries o.optAppName entries of
+                [] => printDiagWithPrefix o "[${packageName pkg}] " e
+                app :: _ =>
+                  do
+                    recovered <- dtCheckRecovering ctx app.appEntryPath
+                    case recovered of
+                      OkC ds => printRecovered pkg e ds o
+                      ErrC e2 => printDiagWithPrefix o "[${packageName pkg}] " e2
 
 -- | 库包（[export].modules）的恢复式检查。
 packageRecoverLib : {r : Row} -> Package -> Diagnostic -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)

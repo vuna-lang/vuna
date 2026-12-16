@@ -64,7 +64,7 @@ replProgramFull ctx program exprSource =
                 case splitReplExpr $ sealOpaqueDecls (resolvedModules resolved) $ resolvedDecls resolved of
                   ErrC e => ErrC e
                   OkC p =>
-                    case elabProgramWithBuiltin ctx (firstOf p) of
+                    case elabProgramWithBuiltin ctx (Just "main") (firstOf p) of
                       ErrC e => ErrC e
                       OkC prog => OkC (prog, secondOf p)
       )
@@ -91,13 +91,13 @@ replCheckPartsAux start pkgName deps parts ifaces cache =
       \preparedAux =>
         Vunac.Base.Check.bind (splitReplExpr sourceDecls) (
             \p =>
-              Vunac.Base.Check.bind (dtElabFullWithPrepared (firstOf start) (secondOf start) termRecords preparedAux (firstOf p)) (
+              Vunac.Base.Check.bind (dtElabFullWithPrepared (firstOf start) (secondOf start) termRecords preparedAux (Just "main") (firstOf p)) (
                   \prog =>
                     let
                       depDatas = concatMap cachedDatas deps
                       depDefs = concatMap cachedDefs deps
                       depGlobals = concatMap cachedGlobals deps
-                      assembled = DtProgram (append depDatas (dtProgDatas prog)) (append depDefs (dtProgDefs prog)) (dtProgGoals prog) (dtProgSols prog) (dedupGlobals $ append depGlobals $ dtProgGlobals prog) (dtProgInsts prog) (dtProgClasses prog) prog.dtProgNext prog.dtProgDepths (dtProgWarnings prog)
+                      assembled = DtProgram (append depDatas (dtProgDatas prog)) (append depDefs (dtProgDefs prog)) (dtProgGoals prog) (dtProgSols prog) (dedupGlobals $ append depGlobals $ dtProgGlobals prog) (dtProgInsts prog) (dtProgClasses prog) prog.dtProgNext prog.dtProgDepths (dtProgWarnings prog) prog.dtProgEntryMain
                     in OkC ((assembled, secondOf p), if cacheable then Just (AuxCache key preparedAux (ecEmpty, []) [] []) else Nothing)
                 )
           )
@@ -188,7 +188,7 @@ dtInferDefTypes ctx program targets defSource =
                       case allDeclsR of
                         ErrC e => ErrC e
                         OkC allDecls =>
-                          case elabProgramWithBuiltinFrom ctx ecStart startGlobals allDecls of
+                          case elabProgramWithBuiltinFrom ctx (Just "main") ecStart startGlobals allDecls of
                             ErrC e => ErrC e
                             OkC prog =>
                               let
@@ -256,7 +256,7 @@ dtBindingTypes ctx program =
         case declsR of
           ErrC e => ErrC e
           OkC decls =>
-            case elabProgramWithBuiltin ctx decls of
+            case elabProgramWithBuiltin ctx (Just "main") decls of
               ErrC e => ErrC e
               OkC prog =>
                 let

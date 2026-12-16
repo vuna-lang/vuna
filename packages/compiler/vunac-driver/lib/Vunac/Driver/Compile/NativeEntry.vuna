@@ -33,7 +33,7 @@ compileTestWrapper ctx entry outDir name =
           let
             checked = secondOf pair
             program = checked.checkedProgram
-          lowered <- lowerProgramForCodegenEff ctx program.dtProgDatas program.dtProgDefs program.dtProgGlobals
+          lowered <- lowerProgramForCodegenEff ctx (fromMaybe "" program.dtProgEntryMain) program.dtProgDatas program.dtProgDefs program.dtProgGlobals
           case lowered of
             ErrC e => pure (ErrC e)
             OkC irProgram =>

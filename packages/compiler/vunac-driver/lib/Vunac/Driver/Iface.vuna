@@ -661,7 +661,7 @@ cpOfModule rigs parts prog mod opaqueNames =
     globals = bucketOf mod parts.ppGlobals
     insts = bucketOf mod parts.ppInsts
     classes = bucketOf mod parts.ppClasses
-    slice = DtProgram datas defs [] (dtProgSols prog) globals insts classes 0 [] []
+    slice = DtProgram datas defs [] (dtProgSols prog) globals insts classes 0 [] [] Nothing
   in withCachedOpaque
     opaqueNames
     (freezeCachedProgram mod (cachedOfProgramWithRigs rigs parts.ppSols slice))

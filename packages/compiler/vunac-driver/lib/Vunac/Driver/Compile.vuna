@@ -70,30 +70,41 @@ export record CheckScopes(..) where
   csLib : Bool
   csApp : Bool
   csTests : Bool
+  -- | `--app-name NAME`：只检查这一个 app（入口面）；`Nothing` = 全部声明的 app。
+  csAppName : Maybe String
 
 -- | 默认面：库面。
 export checkScopesLib : CheckScopes
-checkScopesLib = CheckScopes True False False
+checkScopesLib = CheckScopes True False False Nothing
 
 -- | 入口面。
 export checkScopesApp : CheckScopes
-checkScopesApp = CheckScopes False True False
+checkScopesApp = CheckScopes False True False Nothing
 
 -- | 测试面。
 export checkScopesTests : CheckScopes
-checkScopesTests = CheckScopes False False True
+checkScopesTests = CheckScopes False False True Nothing
 
 -- | 库面 + 入口（仓内测试引擎的包级 check 沿用旧口径）。
 export checkScopesLibApp : CheckScopes
-checkScopesLibApp = CheckScopes True True False
+checkScopesLibApp = CheckScopes True True False Nothing
 
 -- | 全部：库面 + 入口 + 测试。
 export checkScopesAll : CheckScopes
-checkScopesAll = CheckScopes True True True
+checkScopesAll = CheckScopes True True True Nothing
+
+-- | 只改 app 选择（`--app-name`）。
+export checkScopesWithAppName : Maybe String -> CheckScopes -> CheckScopes
+checkScopesWithAppName name s = { s | csAppName = name }
 
 export checkScopesMerge : CheckScopes -> CheckScopes -> CheckScopes
 checkScopesMerge a b =
-  CheckScopes (a.csLib || b.csLib) (a.csApp || b.csApp) (a.csTests || b.csTests)
+  let
+    name =
+      case a.csAppName of
+        Just n => Just n
+        Nothing => b.csAppName
+  in CheckScopes (a.csLib || b.csLib) (a.csApp || b.csApp) (a.csTests || b.csTests) name
 
 export checkScopesAnyPackage : CheckScopes -> Bool
 checkScopesAnyPackage s = s.csLib || s.csApp
@@ -176,55 +187,70 @@ dropSecondOk (ErrC e) = ErrC e
 checkPackageAt : {r : Row} -> MutRef UnitMemo -> PackageContext -> List ClosureMod -> Int -> Bool -> CheckScopes -> Package -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: MutOp :: r) (Check (List Diagnostic))
 checkPackageAt memo ctx raw fuel wantWarnings scopes pkg =
   do
-    exists <- fsFileExists (packageEntry pkg)
-    if exists then
-      do
-        -- 入口先跑：`--all` 时入口闭包通常覆盖大部分库面，可跳过第二遍（见下）。
-        let appTarget = if scopes.csLib then TargetEntry (packageEntry pkg) else TargetEntryNoExports (packageEntry pkg)
-        appR <- if scopes.csApp then checkUncachedAt memo raw fuel wantWarnings ctx appTarget else pure (OkC ([], []))
-        if not scopes.csLib then
-          pure (dropSecondOk appR)
-        else
-          let
-            names = ownLibModuleNames raw pkg
-            written =
-              case appR of
-                OkC (_, ws) => ws
-                ErrC _ => []
-          in if length names == 0 then
-            pure (dropSecondOk appR)
-          else
-            do
-              -- 入口闭包已经覆盖全部库面时（典型：Main import 了库模块），入口那遍
-              -- 已经写全覆盖集 + iface 对象，再补一遍 lib check 只会重复精化整包
-              -- （4000 定义探针上约 +0.9 s，且放大增长比）。覆盖集只在「完整模块面」
-              -- 写成功后才存在，所以「覆盖集包含 names」等价于 iface 也已写全。
-              -- `VUNA_ELAB_FULL=1` 的语义是「每条路径都全量」，必须照跑第二遍（也会重新
-              -- 读写 lex 对象；截断恢复的用例依赖它）。
-              -- warning 口径跟随 `wantWarnings`：入口闭包之外还有库面，第二遍
-              -- 是这些模块唯一的告警来源（重复条目由驱动层 dedupe）。
-              full <- elabFullRequested
+    entriesR <- packageAppEntries pkg
+    case entriesR of
+      ErrC e => pure (ErrC e)
+      OkC entries =>
+        if length entries > 0 then
+          do
+            let
+              selected = filterAppEntries scopes.csAppName entries
+              targets = map (appTargetOf scopes) selected
+            appR <- if scopes.csApp then checkAllTargets memo raw fuel wantWarnings ctx targets else pure (OkC ([], []))
+            if not scopes.csLib then
+              pure (dropSecondOk appR)
+            else
               let
-                covered = scopes.csApp && allNamesIn names written
-              in if not full && covered then
+                names = ownLibModuleNames raw pkg
+                written =
+                  case appR of
+                    OkC (_, ws) => ws
+                    ErrC _ => []
+              in if length names == 0 then
+                pure (dropSecondOk appR)
+              else
                 do
+                  full <- elabFullRequested
                   let
-                    _ = log! "debug" "check-lib-skip covered=${length names}"
-                  in pure (dropSecondOk appR)
+                    covered = scopes.csApp && allNamesIn names written
+                  in if not full && covered then
+                    do
+                      let
+                        _ = log! "debug" "check-lib-skip covered=${length names}"
+                      in pure (dropSecondOk appR)
+                  else
+                    do
+                      libR <- checkUncachedAt memo raw fuel wantWarnings ctx (TargetModules names)
+                      pure (combineCheckResults (dropSecondOk appR) (dropSecondOk libR))
+        else
+          case packageExports pkg of
+            Nothing => if scopes.csLib then pure $ pkgAt1 "${packageDir pkg}/vuna.toml" 1 (LibraryWithoutEntry (packageName pkg)) $ packageName pkg else pure (OkC [])
+            Just names =>
+              if not scopes.csLib then
+                pure (OkC [])
               else
                 do
                   libR <- checkUncachedAt memo raw fuel wantWarnings ctx (TargetModules names)
-                  pure (combineCheckResults (dropSecondOk appR) (dropSecondOk libR))
-    else
-      case packageExports pkg of
-        Nothing => if scopes.csLib then pure $ pkgAt1 "${packageDir pkg}/vuna.toml" 1 (LibraryWithoutEntry (packageName pkg)) $ packageName pkg else pure (OkC [])
-        Just names =>
-          if not scopes.csLib then
-            pure (OkC [])
-          else
-            do
-              libR <- checkUncachedAt memo raw fuel wantWarnings ctx (TargetModules names)
-              pure (dropSecondOk libR)
+                  pure (dropSecondOk libR)
+
+appTargetOf : CheckScopes -> AppEntry -> CheckTarget
+appTargetOf scopes app =
+  if scopes.csLib then TargetEntry app.appEntryPath else TargetEntryNoExports app.appEntryPath
+
+-- 入口面逐 app 检查：任一失败保留首个失败，成功后合并 warning 与写回模块集。
+checkAllTargets : {r : Row} -> MutRef UnitMemo -> List ClosureMod -> Int -> Bool -> PackageContext -> List CheckTarget -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: MutOp :: r) (Check (List Diagnostic, List String))
+checkAllTargets _ _ _ _ _ [] = pure (OkC ([], []))
+checkAllTargets memo raw fuel wantWarnings ctx (target :: rest) =
+  do
+    r <- checkUncachedAt memo raw fuel wantWarnings ctx target
+    case r of
+      ErrC e => pure (ErrC e)
+      OkC (warns, written) =>
+        do
+          r2 <- checkAllTargets memo raw fuel wantWarnings ctx rest
+          case r2 of
+            ErrC e => pure (ErrC e)
+            OkC (warns2, written2) => pure (OkC (append warns warns2, append written written2))
 
 -- 逐级创建目录（`--out a/b` 的父目录可能不存在）。
 --
@@ -1433,8 +1459,10 @@ auditModuleIrEff ctx =
           allDatas = prog.dtProgDatas
         in pure (
             Vunac.Base.Check.bind (mkLwEnv allDatas allDefs prog.dtProgGlobals "") (
-                \env =>
-                  Vunac.Base.Check.bind (checkProgramOf env) (
+                \env0 =>
+                  let
+                    env = lwEnvWithEntryMain (fromMaybe "" prog.dtProgEntryMain) env0
+                  in Vunac.Base.Check.bind (checkProgramOf env) (
                       \_ =>
                         Vunac.Base.Check.bind (lowerUnitAfterChecks env (map defNameOf allDefs) (map dataNameOf allDatas)) (
                             \whole =>

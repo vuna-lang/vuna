@@ -176,7 +176,13 @@ dumpText onlys after dir =
           ctxR <- packageAppContext pkg
           case ctxR of
             ErrC e => pure (ErrC e)
-            OkC ctx => dumpIr onlys after ctx (packageEntry pkg)
+            OkC ctx =>
+              do
+                appsR <- packageAppEntries pkg
+                case appsR of
+                  ErrC e => pure (ErrC e)
+                  OkC [] => pure (err "package ${packageName pkg} has no app entry")
+                  OkC (app :: _) => dumpIr onlys after ctx app.appEntryPath
 
 -- | 按 `--out` / stdout 输出一段文本。
 emitOut : {r : Row} -> Maybe String -> String -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: r) Int
