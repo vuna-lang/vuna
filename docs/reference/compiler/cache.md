@@ -182,7 +182,7 @@ tag 则让 `--explain` 能直接区分 `stale:compiler-identity` 与 `stale:inpu
 | --- | --- | --- |
 | 自举链各跳（stage1 → stage2 → stage3） | 各自全新的 `VUNA_PKG_STATE` | 共享缓存会让 runtime 位置表路径归一不同、fixed point 假失败 |
 | growth / bench 探针 | 每档空 `VUNA_PKG_STATE` | 预热状态会把读数磨平 |
-| suite（`vuna-run-tests`） | `~/.vuna/test-state` | `52_cache_framing` 会故意截断精化单元；共用会打回所有开发缓存 |
+| suite（`vuna-test --all`） | `~/.vuna/test-state` | `52_cache_framing` 会故意截断精化单元；共用会打回所有开发缓存 |
 | nix 沙箱（checks / packages） | `$TMPDIR/vuna-state` | 沙箱里 HOME / XDG 不可用；显式固定状态根，构建不落进用户缓存 |
 | 安装布局里的只读包（store / 解包 bundle 的 base） | `<XDG_CACHE_HOME>/vuna/pkg-state/<包目录摘要>` | 包目录不可写；回退根跨项目共享，正确性由帧头身份保证 |
 

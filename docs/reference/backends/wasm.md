@@ -236,9 +236,8 @@ jsonl 的 `pid` 固定 `0`，文件路径相对 `--dir` 的 preopen 根，退出
   stdout / exit / 失败文本按宿主契约断言。
 - CI 门禁：`checks.vuna-tests-wasm`（整份 wasm matrix 在 V8 上跑，
   `checks/ledger/wasm-allow-fail.txt` 是允许失败清单，当前为空）；浏览器实跑走
-  `checks.vuna-wasm-browser-smoke`（Playwright +
-  chromium，按需构建、不进 `checks` 门禁，见
-  [../tooling/testing-gates.md](../tooling/testing-gates.md)）。
+  `checks.vuna-wasm-browser-smoke`（`checks/wasm-browser-smoke.sh`，Playwright +
+  chromium，只在 nightly 跑，见 [../tooling/testing-gates.md](../tooling/testing-gates.md)）。
 
 ## 后端契约与边界
 
@@ -304,8 +303,8 @@ shim**：它描述的是浏览器平台能提供什么，不是实现路径。�
   `trySymlink` 与 `FsOp.ReadFileRange` 运行期 trap（宿主把整文件读进内存，按偏移读没有收益）。
 
 浏览器允许但当前未实现：`wasi:random`、wall clock、outbound HTTP、持久文件系统、可注入
-stdin / terminal。浏览器宿主层在 `wasm-host/`；Chromium 实跑由 `.#vuna-wasm-browser-smoke`
-按需提供。
+stdin / terminal。浏览器宿主层在 `wasm-host/`；Chromium 实跑由 `checks.vuna-wasm-browser-smoke`
+（`checks/wasm-browser-smoke.sh`）提供。
 
 ### 能力表
 

@@ -11,7 +11,7 @@
 | 层次 | 判据 | 入口 |
 | --- | --- | --- |
 | 产物自举 | 编译器源码由同一套 DT 检查器与 codegen 编到 native，链接出自带运行时的二进制，能启动并执行编译器命令 | `nix build .#vunac-native` |
-| conformance 自举 | 该二进制能自检整个 workspace，并在对拍 / 夹具上与引导编译器（`vunac-bootstrap`）给出相同结果 | `nix run .#backend-check -- --compiler native` |
+| conformance 自举 | 该二进制能自检整个 workspace，并在对拍 / 夹具上与引导编译器（`vunac-bootstrap`）给出相同结果 | `nix develop .#check-native -c bash checks/lib/backend-check.sh --compiler native` |
 
 产物自举只证明「编译器能被 native 目标编出来并启动」；conformance 才证明「它能承担编译器的
 工作」。自举锚点是 `bootstrap.lock` 固定的已发布 stage-3 编译器（`vunac-bootstrap`，stage 0）：
@@ -21,9 +21,8 @@
 
 - `vunac-native` 派生（`nix/build/packages.nix`）：用 `vunac-bootstrap`（stage 0，`bootstrap.lock`
   固定的已发布编译器）把 `packages/compiler/vunac` 编到 native，产出 `bin/vunac`。
-  `--target native` 在编译器进程内完成，产物只装二进制与身份文件；
-  `vunac-native-with-native` 只是宿主别名（`vunac-native`），多个后端用 `VUNA_EXEC_PATH`
-  组合（例如 parity 的 wasm 侧）。
+  `--target native` 在编译器进程内完成，产物只装二进制与身份文件；多个后端用
+  `VUNA_EXEC_PATH` 组合（例如 parity 的 wasm 侧）。
 - `build-id` 是编译器源码闭包身份，`cache-tag` 是二进制摘要（见
   [../compiler/cache.md](../compiler/cache.md)）。
 - 编译器派生都不带 `base`：无 manifest 的单文件由调用方设 `VUNA_BASE`（runner 自己设），
@@ -35,11 +34,11 @@
 ## 跑 conformance
 
 ```console
-nix build .#vunac-native-with-native --out-link result-native
-nix run .#backend-check -- --compiler native --scope selfhost
-nix run .#backend-check -- --compiler native --scope selfhost-stress
-nix run .#backend-check -- --compiler native --scope parity --target native,wasm --jobs 8
-nix run .#backend-check -- --compiler native --scope cases --jobs 8
+nix build .#vunac-native --out-link result-native
+nix develop .#check-native -c bash checks/lib/backend-check.sh --compiler native --scope selfhost
+nix develop .#check-native -c bash checks/lib/backend-check.sh --compiler native --scope selfhost-stress
+nix develop .#check-native -c bash checks/lib/backend-check.sh --compiler native --scope parity --target native,wasm --jobs 8
+nix develop .#check-native -c bash checks/lib/backend-check.sh --compiler native --scope cases --jobs 8
 ```
 
 - `selfhost` 按成员逐包检查（进程隔离，`VUNA_BACKEND_SELFHOST_JOBS` 默认 1；单成员
@@ -47,19 +46,19 @@ nix run .#backend-check -- --compiler native --scope cases --jobs 8
 - `selfhost-stress` 是整仓**单进程**的成本读数：超时 / 无 json 记 skip，不阻塞。
 - parity / cases 的单条命令仍是 `VUNA_BACKEND_TIMEOUT_SECS`（默认 240 s，`0` = 不限），超时按失败
   计。
-- 已有二进制时可以直接跑 runner，不必经 `nix run`：
+- 已有二进制时可以直接跑 runner，不必经 devShell 的 `$VUNA_ALT_NATIVE`：
 
   ```console
   VUNA_ALT_NATIVE=<out>/bin/vunac \
     VUNA_EXEC_PATH=<wasm 插件目录> \
-    bash nix/tools/backend-check.sh --compiler native --scope selfhost
+    bash checks/lib/backend-check.sh --compiler native --scope selfhost
   ```
 
 ## 读数在哪
 
 - **尺寸与产物**：`bench/baselines/artifacts.json` 的 `self` 用例；
-  `nix run .#vuna-artifacts -- --target native --only self --check` 按基线判定尺寸漂移。
-- **逐成员冷 / 热耗时**：`nix run .#backend-check -- --compiler native --scope selfhost`
+  `nix develop .#check -c bash bench/artifact.sh --target native --only self --check` 按基线判定尺寸漂移。
+- **逐成员冷 / 热耗时**：`nix develop .#check-native -c bash checks/lib/backend-check.sh --compiler native --scope selfhost`
   的 JSON 输出（每个成员一个独立空 `VUNA_PKG_STATE`，冷 = 第一次 `check --lib --app`、
   热 = 同一 store 的第二次；同时采集 native 侧 GC 形状）。不维护独立基线文件。
 

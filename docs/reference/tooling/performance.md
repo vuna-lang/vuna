@@ -32,7 +32,7 @@ IR 视图见 [debugging.md](debugging.md)；门禁分组见 [testing-gates.md](t
 
 ## 生成程序运行时：`vuna-perf`
 
-`nix run .#vuna-perf`（逻辑在 `bench/run.sh`）测**生成程序**的运行时。每个 benchmark 是一组
+`nix develop .#check -c bash bench/run.sh`（逻辑在 `bench/run.sh`）测**生成程序**的运行时。每个 benchmark 是一组
 同算法实现：`bench/programs/t<N>/<name>/<name>.vuna` 与同目录手写 `<name>.c`（C 对照）；
 `t<N>` 是机制分层，清单与新增规则见
 [`bench/programs/TIERS.md`](../../../bench/programs/TIERS.md)。先校验各侧输出与 golden 一致，
@@ -95,7 +95,7 @@ bash bench/native.sh --full --growth
 ## 产物规模：`bench/artifact.sh`
 
 ```console
-nix run .#vuna-artifacts -- --json bench/baselines/artifacts.json
+nix develop .#check -c bash bench/artifact.sh --json bench/baselines/artifacts.json
 ```
 
 用固定输入测各后端产物，基线 `bench/baselines/artifacts.json`。用例按规模分档：`hello`（最小
@@ -121,7 +121,7 @@ hello world）、`defs-{10,100,1000}`（单文件顶层定义数）、`mods-{10,
 派发路径，直接进产物。改这些路径的 PR 在合并前跑同一组固定选择，并把 CPU 口径写进描述：
 
 ```console
-nix run .#vuna-perf -- --target both --runs 5 --warmup 2 --check \
+nix develop .#check -c bash bench/run.sh --target both --runs 5 --warmup 2 --check \
   --only eff_linear --only eff_host --only eff_nested \
   --only micro_mut_ref --only mut_array --only mut_buffer --only mut_dyn \
   --only mut_vec --only mut_barrier
@@ -153,7 +153,7 @@ bash bench/compiler.sh --check          # 动 Core / elab / 派发时
 | `vuna-native-codegen-growth` | native codegen 两类探针各 100/400/800 档，相邻档墙钟 ≤6×+5 s |
 
 编译器类 check 都是 `subject = "stage1"`：`VUNAC` 绑到当前源码由锚点编译出的编译器，
-度量的是本次改动；CI 只为这些 job 预热 `.#vunac-native-with-native`。`vuna-lint-growth`
+度量的是本次改动；CI 只为这些 job 预热 `.#vunac-native`。`vuna-lint-growth`
 直接用当前源码构建的 `$VUNA_LINT`；产物基线（`vuna-native-artifact` /
 `vuna-native-alloc-size` / `vuna-metrics`）也走 stage1，避免出现「拿已发布锚点测当前
 codegen」的假门禁。
@@ -203,18 +203,18 @@ codegen」的假门禁。
   其它 pass 视图见 [debugging.md](debugging.md)。
 - **LSP**：`bench/lsp-probe.py` 是可重复探针（hover 非洞行 / 洞上 / 重复、codeAction、
   documentSymbol、pull 诊断）。
-- **手动 perf / gdb**：`nix/tools/obs.sh` 给配方；`perf` / `gdb` 不在默认 devShell，
+- **手动 perf / gdb**：`scripts/dev/obs.sh` 给配方；`perf` / `gdb` 不在默认 devShell，
   `perf record` 需要 `perf_event_open` 权限（Nix 沙箱常拒），只做手动验证。
 
 ## 基线文件与产出位置
 
 | 文件 | 产出者 | 可比口径 |
 | --- | --- | --- |
-| `bench/baselines/programs.json` | `bench/run.sh`（`nix run .#vuna-perf`） | ratio 跨机器；绝对 ms / KB 只同机 |
+| `bench/baselines/programs.json` | `bench/run.sh`（`nix develop .#check -c bash bench/run.sh`） | ratio 跨机器；绝对 ms / KB 只同机 |
 | `bench/baselines/compiler.json` | `bench/compiler.sh` | 只同机（`meta` 记 arch / nproc / 编译器版本；`results` 毫秒、`rss_kb` 峰值 RSS） |
 | `bench/baselines/native.json` | `bench/native.sh` | 只同机 |
-| `bench/baselines/artifacts.json` | `bench/artifact.sh`（`nix run .#vuna-artifacts`） | 尺寸跨机器；时间只同机 |
-| `bench/baselines/bootstrap.json` | `nix run .#vuna-bench` | 只同机 |
+| `bench/baselines/artifacts.json` | `bench/artifact.sh`（`nix develop .#check -c bash bench/artifact.sh`） | 尺寸跨机器；时间只同机 |
+| `bench/baselines/bootstrap.json` | `nix develop .#check -c bash bench/bootstrap.sh` | 只同机 |
 | `checks/ledger/costs.baseline` + `.local/test-suite/costs.tsv` | 测试 runner | LPT 分片权重（不是性能门槛） |
 
 `checks/ledger/costs.baseline` 与 `.local/test-suite/costs.tsv`、`jitter`/`--timings` 输出属于测试调度，不进这里的性能判断。CI 的

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # vuna-bench: 手动性能基准（构建 / 编译 / 产物尺寸）。
-# 由 `nix run .#vuna-bench` 提供；默认不是 CI check，运行结果只在 --json/--save
+# 由 `nix develop .#check -c bash bench/bootstrap.sh` 提供；默认不是 CI check，运行结果只在 --json/--save
 # 指定时写文件；入库的产物只有基线 bench/baselines/bootstrap.json（--check 的软对比对象）。
 #
-# 基线：`nix run .#vuna-bench -- --quick --json bench/baselines/bootstrap.json` 生成
+# 基线：`nix develop .#check -c bash bench/bootstrap.sh --quick --json bench/baselines/bootstrap.json` 生成
 # 提交入库的基线；之后用 `--check`（读基线、超阈值 WARN、退出 0）做软对比。
 # 基线按机器记录 meta（arch/nproc/compiler/runs/warmup），跨机器或口径不同时
 # 只软告警、不阻断；--strict 也只把「同机器 + 同 compiler」的超阈值当失败。
@@ -32,7 +32,7 @@ CC_BIN=${CC:-cc}
 
 usage() {
   cat <<'EOF'
-usage: vuna-bench [options]
+usage: bench/bootstrap.sh [options]
 
 手动测量 vuna 的构建/编译性能与生成产物尺寸。请在仓库根目录运行。
 
@@ -123,7 +123,7 @@ if [ -n "$JSON_OUT" ]; then JSON_OUT=$(abspath "$JSON_OUT"); fi
 if [ -n "$BASELINE" ]; then BASELINE=$(abspath "$BASELINE"); fi
 if [ -n "$BASELINE" ]; then
   [ -f "$BASELINE" ] || die "baseline not found: $BASELINE"
-  command -v jq >/dev/null 2>&1 || die "jq not found (use: nix run .#vuna-bench)"
+  command -v jq >/dev/null 2>&1 || die "jq not found (use: nix develop .#check -c bash bench/bootstrap.sh)"
   jq -e . "$BASELINE" >/dev/null 2>&1 || die "baseline is not valid JSON: $BASELINE"
 fi
 
@@ -424,7 +424,7 @@ judge_delta() { # cur base threshold
 }
 
 compare_baseline() {
-  command -v jq >/dev/null 2>&1 || die "jq not found (use: nix run .#vuna-bench)"
+  command -v jq >/dev/null 2>&1 || die "jq not found (use: nix develop .#check -c bash bench/bootstrap.sh)"
   local base_arch base_nproc base_compiler same_machine=0
   base_arch=$(jq -r '.meta.arch // "unknown"' "$BASELINE")
   base_nproc=$(jq -r '.meta.nproc // "unknown"' "$BASELINE")

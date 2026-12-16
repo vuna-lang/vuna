@@ -8,7 +8,7 @@
 | [language/](language/index.md) | 语法、模块、类型/QTT、效应、记录/类、运算符、原语、标准库、数据容器 | @running-grass |
 | [compiler/](compiler/index.md) | 编译流水线、精化、IR、诊断、缓存、自举 | @running-grass |
 | [backends/](backends/index.md) | wasm / native 后端与运行时 | @running-grass |
-| [tooling/](tooling/index.md) | CLI、包管理、doc/fmt/lint/lsp、测试、观测、性能 | @running-grass |
+| [tooling/](tooling/index.md) | CLI、包管理、doc/fmt/lint/lsp、测试、观测、性能、Nix 导出与安装 | @running-grass |
 | [process/](process/index.md) | 贡献流程、GitHub 标签/门禁/队列 | @running-grass |
 
 ## 术语口径
