@@ -16,14 +16,8 @@ IR 契约见 [../compiler/ir.md](../compiler/ir.md)。
   `Module.buildWith` → `Render.renderFiles`，不编码 IR、不起后端子进程。
 - 实现入口：`Vuna.Target.Native.{Model,Abi,Pal,Gc,Runtime,Module,Render}`，优化 pass 见
   `{Specialize,Inline,Regs,Range,Affine,Live,Select,Params,Repr,DirectEffect,Audit,Plugin}`。
-- 支持面：Int / Nat / Bool 纯值；`String`（字面量、`++` 及 `IrConcatMany` 展平、`strFromInt`、
-  `strLength`、`strAt`、`strSubstring`、`strHash`、`strShow`、`bi_eq_str` / `bi_neq_str`、
-  String 入口）；六种位运算；`assert` / `todo` / `prim_fail`；`log!` 的
-  `@vuna@log@on` / `@vuna@log@emit`；**栈传参**（arity > 6）；用户 `data`（变体 tag 分派）、
-  record 构造 / 投影 / 更新、通用 `case`、List 桥接、闭包与高阶应用、Float；`main : Eff r a`
-  与值句柄可变容器（`Base.Container.Mut*`）；多线程原语。入口展示：内建展示类型走运行时打印
-  函数，其它类型走精化合成的 `@vuna@main_show`（普通函数调用）。未实现的宿主操作被明确拒绝
-  （`NativeUnsupported`）。
+- 支持面见下文「IR 支持面」表；入口展示走运行时打印函数（内建类型）或精化合成的
+  `@vuna@main_show`，未实现的宿主操作明确拒绝（`NativeUnsupported`）。
 
 ## 产物与工具链
 
@@ -294,12 +288,8 @@ runtime app arity、多 binder `let`、effect bind），每类给计数与最多
   `rowCapabilityWarnings`）：`main` 的效应行里出现 native 不可用的家族时，后端的成功路径写回
   `UN_TargetEffectUnavailable`（`vuna pack --target native -W` 显示，`--deny-warnings` 提升为
   失败）。这条只是行级后备；符号级校验会先拒绝入口预装的不可用 handler。
-- 白名单（`Native.Runtime.nativeRtTarget`，按 `IrRtSym` 穷尽匹配，不支持写显式 `Nothing`）：
-  算术 `+ - * /`、六种位运算、`++`、Int / String / Bool 比较、`strFromInt` / `strLength` /
-  `strAt` / `strSubstring` / `strHash` / `strShow`、`nat*`、`assert` / `todo` / `prim_fail`、
-  `@vuna@log@on` / `@vuna@log@emit`（文本日志，见 [native-runtime.md](native-runtime.md)）、
-  可观测性原语（见 [native-runtime.md](native-runtime.md)「观测」）。其余 `IrRtApp` 符号
-  拒绝。
+- 白名单由 `Native.Runtime.nativeRtTarget` 给出（按 `IrRtSym` 穷尽匹配，不支持写显式
+  `Nothing`）；逐符号语义见 [native-runtime.md](native-runtime.md)「运行时符号」。
 - **两种调用形态**都要覆盖：内建饱和应用走 `IrRtApp sym args`（`irInlineArity`）；
   `strAt` / `strSubstring` / `assert` / `todo` / `prim_fail` 这类**多参函数值**在 IR 里是
   `IrApp (IrRt sym) args`（`irInlineArity = 0`），由 `Native.Runtime.nativeRtValueArity` 给出
