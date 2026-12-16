@@ -30,6 +30,6 @@ owner 的机器可读版本在 [`.github/CODEOWNERS`](../.github/CODEOWNERS)。�
 
 - 不在两处写同一份完整说明；第二处只留一句 + 链接。
 - 不把设计过程、迁移阶段、未来计划写进 `reference/`；已决取舍进 [`decisions.md`](decisions.md)，
-  未完成项进 `label:debt` issue。
+  未完成项开 issue。
 - 不手写模块清单、命令清单、测试清单、基准数字；用 `vuna-dev map` / `vuna help` /
   `vuna test --list` 与发布资产（`readings-<version>-…`）作为真源。
