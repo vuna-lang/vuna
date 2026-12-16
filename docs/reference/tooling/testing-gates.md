@@ -78,8 +78,9 @@ required check 是 **`verify / gate`**。main push 用 `main` profile，PR 用 `
 - `vuna-tests-gate` / `vuna-tests-pkg` / `vuna-tests-e2e`：完整层，分别是全部 suite 的
   `fast standard`、包内模块 case / sidecar 的 `fast standard`、包内 `slow`，只在受限 profile
   （nightly / deferred）运行；
-- `vuna-tests-verify`：解释执行与 compile+run 的全量对拍；分片未均衡，当前 `deferred`
-  （gh#1128），修好后回 nightly；
+- `vuna-tests-verify`：解释执行与 compile+run 的全量对拍；两个编译侧缺口（`--opt 2` 编译不收敛
+  卡死 `@0/4` 的 gh#1214、`main : 非内建类型` 被后端拒绝的 gh#1215）使它当前 `deferred`
+  （分片侧跟踪 gh#1128），修好后回 nightly；
 - `vuna-native-conformance`（package）：`backend-check --scope all`，只在 nightly 运行；
   合并队列与 PR 用窄档 `vuna-native-conformance-pr`。
 - `vuna-artifacts`：产物尺寸 / 行数 / 二进制大小基线（跨机器可比，20% FAIL；构建耗时只报告），
