@@ -1,7 +1,7 @@
 [check]
 name = "vuna-obs-overhead"
 cost = "standard"
-tags = ["kind:perf", "pkg:vuna-obs", "only:nightly"]
+tags = ["kind:perf", "pkg:vuna-obs", "only:bump"]
 weight = 11
 requires = ["vunac", "base", "obs-pkg"]
 description = "观测关闭路径零开销"

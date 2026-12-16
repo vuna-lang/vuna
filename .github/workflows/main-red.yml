@@ -2,12 +2,9 @@ name: main-red
 
 # main push 门禁失败时维护唯一的 `main-red` 事故单：失败就创建/追加，恢复绿就关闭。
 # 多个会话按 issue 的 assignee / In progress 认领，避免同时开修复 PR。
-#
-# nightly / 手动全量（ci 的 schedule / workflow_dispatch）失败用独立的 `nightly-red`，
-# 只做可见性，不阻塞 PR；`pr.sh open` 仍只检查 `main-red`。
 on:
   workflow_run:
-    workflows: [verify, nightly]
+    workflows: [verify]
     types: [completed]
     branches: [main]
 
@@ -23,7 +20,7 @@ permissions:
 
 jobs:
   track:
-    # PR 的 ci 运行 head_branch 是特性分支；这里只处理落到 main 的 push / 定时 / 手动运行。
+    # PR 的 ci 运行 head_branch 是特性分支；这里只处理落到 main 的 push / 手动运行。
     if: github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event != 'pull_request'
     runs-on: ubuntu-latest
     steps:
@@ -40,29 +37,21 @@ jobs:
           # shellcheck disable=SC2016
           set -euo pipefail
 
-          # schedule / 手动 dispatch 是全量校验，失败不阻塞 PR；只有 main push 用 main-red。
-          if [ "$RUN_EVENT" = "schedule" ] || [ "$RUN_EVENT" = "workflow_dispatch" ]; then
-            kind='nightly'
-            label='nightly-red'
-            title='nightly 门禁红（自动跟踪）'
-          else
-            kind='main'
-            label='main-red'
-            title='main 门禁红（自动跟踪）'
-          fi
+          label='main-red'
+          title='main 门禁红（自动跟踪）'
 
           if [ "$CONCLUSION" = "success" ]; then
             issues=$(gh issue list --repo "$REPO" --label "$label" --state open \
               --limit 20 --json number,title |
               jq -r --arg t "$title" '.[] | select(.title == $t) | .number')
             if [ -z "$issues" ]; then
-              echo "$label: $kind 已绿，没有 open 事故单"
+              echo "$label: main 已绿，没有 open 事故单"
               exit 0
             fi
             while IFS= read -r n; do
               [ -n "$n" ] || continue
               gh issue comment "$n" --repo "$REPO" \
-                --body "$kind 已恢复绿：$RUN_URL"
+                --body "main 已恢复绿：$RUN_URL"
               gh issue close "$n" --repo "$REPO" --reason completed
               echo "$label: 已关闭 #$n"
             done <<<"$issues"
@@ -85,19 +74,13 @@ jobs:
             [.[] | "- #\(.number) \(.title)"] | join("\n")' 2>/dev/null || true)
           [ -n "$related" ] || related='- （未找到关联 PR）'
 
-          if [ "$kind" = "main" ]; then
-            claim='3. 修复 PR 写 Closes #<本 issue> 并加 main-red 标签；main 还没绿时不要给无关 PR arm auto-merge。
+          claim='3. 修复 PR 写 Closes #<本 issue> 并加 main-red 标签；main 还没绿时不要给无关 PR arm auto-merge。
           4. 只有 main 的 verify 重新为绿（本 workflow 会自动关闭 issue）或修复 PR 合入后才算完成。'
-          else
-            claim='3. 修复 PR 写 Closes #<本 issue>；nightly-red 不阻塞 PR，不需要 main-red 标签。
-          4. 下一次 nightly 全量变绿后本 workflow 会自动关闭 issue。'
-          fi
 
           body=$(cat <<EOF
-          ${kind} 门禁失败：$RUN_URL
+          main 门禁失败：$RUN_URL
 
           - workflow: verify（$RUN_EVENT）
-          - 类型: ${kind}
           - head: $HEAD_SHA
           - 失败 job：
           $failing

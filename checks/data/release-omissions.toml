@@ -7,9 +7,9 @@
 [[omit]]
 name = "vuna-tests-e2e"
 issue = "gh#1117"
-reason = "slow 包内 case 约 28 条长期红（steps_native 家族 + registry 前置）；修绿后改回 nightly"
+reason = "slow 包内 case 约 28 条长期红（steps_native 家族 + registry 前置）；修绿后改回 bump"
 
 [[omit]]
 name = "vuna-tests-verify"
 issue = "gh#1214"
-reason = "verify-compile 用锚点编译器编译每条 interp case；锚点还是修复前的 codegen，classes_files/15_parametric_deriving 在 --opt 2 下不收敛卡死 @0/4；锚点前进到含该修复的发布后放回 nightly（分片跟踪 gh#1128）"
+reason = "verify-compile 用锚点编译器编译每条 interp case；锚点还是修复前的 codegen，classes_files/15_parametric_deriving 在 --opt 2 下不收敛卡死 @0/4；锚点前进到含该修复的发布后放回 bump（分片跟踪 gh#1128）"

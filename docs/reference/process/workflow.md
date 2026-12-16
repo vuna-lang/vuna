@@ -98,7 +98,7 @@ scripts/github/pr.sh open --body-file <file> [--issue N | --no-issue]
 必需检查是 `verify / gate`（fmt + lint + 自检）与 `verify / gate`（PR 上按 `type` 与
 `--changed` 的包图选择切片；`merge_group` 上跑完整 gate-shard + units + area）。
 `pr-triage` 会自动维护 `type:*`、`kind` 与 `c:<pkg>` 标签，不需要手工加
-`main` / `nightly` profile。
+`main` / `bump` profile。
 
 ```console
 nix develop .#check -c vuna-dev verify plan --profile pr --changed origin/main   # 可选：预览 CI 会跑哪些检查
@@ -107,7 +107,7 @@ scripts/github/pr.sh wait <n>                             # 守候到合并或�
 scripts/github/merge-queue.sh status                      # 队列位置 / 状态 / ETA
 ```
 
-需要强制整组时再加 `main` / `nightly` profile，并用 `gh workflow run verify.yml --ref <branch>`
+需要强制整组时再加 `main` / `bump` profile，并用 `gh workflow run verify.yml --ref <branch>`
 重跑。`backends` / `native` 不进 PR 门禁，只在定时 / 手动跑；改后端时本地先跑
 `nix develop .#check -c vuna-dev verify run --profile pr --check vuna-tests-wasm` / `nix develop .#check-native -c vuna-dev verify run --profile pr --check vuna-native-conformance`，
 并在 PR 描述里写清跑过哪些。分组与清单见
@@ -181,7 +181,7 @@ scripts/github/pr.sh open --body-file <body>          # 在 phase-1 worktree 内
 ## 9. main 红灯
 
 `main` push 的 `ci` 失败时，`main-red.yml` 会维护唯一的 `main-red` issue（失败追加、恢复绿
-自动关闭）。`schedule` / 手动全量失败用独立的 `nightly-red`，只做可见性，不阻塞 PR。
+自动关闭）。
 
 - 开始修之前先 `gh issue list --label main-red --state open`。
 - issue 已有 assignee 或状态 `In progress`：**不要开修复 PR**，在 issue / PR 里说明并让出。

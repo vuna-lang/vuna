@@ -1,7 +1,7 @@
 [check]
 name = "vuna-native-conformance"
 cost = "standard"
-tags = ["kind:backend", "always", "only:nightly"]
+tags = ["kind:backend", "always", "only:bump"]
 requires = ["exec-path", "alt-native"]
 subject = "stage1"
 weight = 190

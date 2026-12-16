@@ -16,7 +16,7 @@
 #
 # `--name` 是读数文件名（programs.json / artifacts.json / cost-baseline.jsonl /
 # cost-check.json），资产名按后缀 `-<name>` 匹配。`fetch` 逐个名字各自找最近的发布
-# （perf 读数只由 release profile 产出、cost 读数 nightly 也有，两者的参照点不必同版）。
+# （perf 读数只由 release profile 产出、cost 读数 bump 也产出，两者的参照点不必同版）。
 #
 # 抓取后按该 Release 的 SHA256SUMS 校验；旧版本没有把读数写进 SHA256SUMS 时只告警。
 # 需要 `gh` 已认证（CI 用 `GH_TOKEN`）。

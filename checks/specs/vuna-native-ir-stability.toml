@@ -1,7 +1,7 @@
 [check]
 name = "vuna-native-ir-stability"
 cost = "standard"
-tags = ["kind:backend", "pkg:vunac-native", "pkg:vunac", "pkg:vuna-ir", "only:pr", "only:merge", "only:nightly"]
+tags = ["kind:backend", "pkg:vunac-native", "pkg:vunac", "pkg:vuna-ir", "only:pr", "only:merge", "only:bump"]
 weight = 100
 requires = ["exec-path", "alt-native"]
 subject = "stage1"

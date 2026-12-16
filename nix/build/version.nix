@@ -1,9 +1,8 @@
 # 版本口径：仓库根 `vuna.toml` 的 `[workspace] version` 是唯一真源（值为最近一次已发布的
 # 版本）。
 #
-# 三种构建共用同一份版本号，只靠后缀区分：
+# 两种构建共用同一份版本号，只靠后缀区分：
 #   release  <version>+h<源摘要>
-#   nightly  <version>.nightly.<北京日期>+h<源摘要>
 #   local    <version>.local.<北京日期>+h<源摘要>[.dirty]
 #
 # build kind / 日期由构建入口显式注入（`VUNA_BUILD_KIND` / `VUNA_BUILD_DATE`，需要
@@ -122,17 +121,16 @@ let
 
   digest = builtins.substring 0 12 (builtins.head (lib.splitString "-" (baseNameOf codeSrc)));
 
-  # 产物身份只由源码内容决定；release / nightly 构建不接受 dirty 源树。
+  # 产物身份只由源码内容决定；release 构建不接受 dirty 源树。
   dirty' = dirty;
 in
 if
   !(builtins.elem kind [
     "release"
-    "nightly"
     "local"
   ])
 then
-  throw "VUNA_BUILD_KIND 只能是 release / nightly / local（当前：${kind}）"
+  throw "VUNA_BUILD_KIND 只能是 release / local（当前：${kind}）"
 else if kind != "local" && dirty' then
   throw "${kind} 构建不接受 dirty 源树：先提交或清理工作区"
 else

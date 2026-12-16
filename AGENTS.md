@@ -105,7 +105,7 @@ Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户�
    codegen，`vuna check --lib --app .` 也是 DT 自检）；没有可切换的检查器，也没有第二套 codegen；
 7. 编译器自检通过：`vuna check --lib --app .` 必须能检查自身源码——PR 门禁按 `side` 跑
    `vuna-typecheck-compiler` / `vuna-typecheck-tools`（各自包闭包），全仓
-   `checks.vuna-typecheck-all` 只在 merge / nightly。
+   `checks.vuna-typecheck-all` 只在 merge / bump。
 8. **包依赖方向**：层与层的依赖由各包 `vuna.toml` 的 `[dependencies]` 声明、由 loader
    在 import 时强制；包内方向由 `[layers]` 声明（越层报 `LD_LayerViolation`，语义见
    [packages.md](docs/reference/tooling/packages.md)「层约束」）；`checks.ir-boundary` 只保留
@@ -186,7 +186,7 @@ scripts/release/pin-bootstrap.sh                        # 把 bootstrap.lock 指
 nix develop .#check -c vuna-toolchain deps prune --dry-run # 只报项目内未引用的包对象（不带 --dry-run 才真删）
                                           # 另有 deps clean 清整族；编译器包状态在 <pkg>/.vuna
 nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main --host  # 复现 CI 的 PR 门禁；本地只做改动面验收，stage1 检查需 .#check-native
-nix develop .#check-native -c vuna-dev verify run --profile nightly  # 本地完整便宜门禁（含 native 自举）
+nix develop .#check-native -c vuna-dev verify run --profile bump     # 本地完整便宜门禁（含 native 自举）
 nix run .#vuna-dev -- verify list        # 门禁登记：名字 / kind / cost
 nix develop .#check -c vuna-dev verify validate        # 登记表 ↔ 脚本 ↔ 能力名一致性
 git config core.hooksPath .githooks       # 启用 pre-commit / pre-push（一次性；default shell 不再自动设）

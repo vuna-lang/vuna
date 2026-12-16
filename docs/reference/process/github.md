@@ -146,7 +146,6 @@ PR 上表示“这次实际改到了哪个包”，由路径自动派生；一�
 - `needs-info`：等待用户补充信息。
 - `blocked`：PR 的 hold 标记（automerge 会让出队列）；issue 侧阻塞用原生 blocked by。
 - `main-red`：main push 门禁失败事故单与修复 PR（由 `main-red.yml` 维护）。
-- `nightly-red`：nightly / 手动全量失败事故单；不阻塞 PR。
 - `breaking`：破坏性改动。
 - `no-issue`：PR 不关联 issue（PR-only 改动的默认做法）。
 - `backend`：后端矩阵提示；wasm / native 矩阵只在定时 / 手动跑，本地先跑
@@ -177,17 +176,16 @@ milestone，并按 draft / ready 推进关联 issue 的原生 status。关联 is
 | `pr` | `fast` + 命中改动面的 `standard` + 命中的 slow 样本；预算 8 分钟 | PR |
 | `merge` | `pr` + 命中改动面的其余 `standard` / `slow`；预算 18 分钟 | merge_group |
 | `main` | 全部 `fast` + `standard`（含完整 gate / 包内测试） | main push |
-| `nightly` | 全部 cost（含 e2e / verify / 自举 / 后端 / 浏览器） | `nightly.yml` 定时 / 手动 |
-| `release` | 全部登记项（不受 `only:*` 限制；`deferred` 必须在 `checks/data/release-omissions.toml` 里带 issue 登记）；被测编译器是本版 stage2（`compiler-artifact`） | `release.yml`（tag 之前） |
+| `bump` | 全部登记项（不受 `only:*` 限制；`deferred` 必须在 `checks/data/release-omissions.toml` 里带 issue 登记） | `release/*` 的 PR（bump PR）与手动全量 |
+| `release` | 全部登记项；被测编译器是本版 stage2（`compiler-artifact`） | `release.yml`（tag 之前） |
 | `edit` | 改动面 `fast`；本地提交前 | 本地 |
 | `precommit` | 改动面 `fast` + `standard`；本地可选 | 本地 |
 
 预算由 planner 强制：超出时把非 fast 项写进 `deferred[]` 并标注承接 profile（`pr` → `merge`，
-`merge` → `main`），CI 的 plan 步骤会打印。`nightly` / `main` 不设预算上限，`nightly` 的
-`deferred` 必须为空。
+`merge` → `main`），CI 的 plan 步骤会打印。`main` / `bump` / `release` 不设预算上限。
 
-`verify.yml` 是 PR / merge_group / main push 的门禁入口；`nightly.yml` 与 `release.yml`
-用同一个可复用 workflow（`_verify.yml`）跑各自的 profile。`_verify.yml` 只做三件事：
+`verify.yml` 是 PR / merge_group / main push / 手动全量的唯一入口（`release/*` 的 PR 走
+`bump`）；`release.yml` 用同一个可复用 workflow（`_verify.yml`）跑发布前的 `release` profile。`_verify.yml` 只做三件事：
 
 1. `plan`：labels、工具链构建与计划折叠在同一个 runner 里。
    - labels：PR 上从标题前缀（缺失时用关联 issue 的 issue type）得到 `type:*`，并从 diff
@@ -195,7 +193,7 @@ milestone，并按 draft / ready 推进关联 issue 的原生 status。关联 is
      plan 的 `--changed` 用包图派生 area 与受影响包。这一步只做 git 与 gh 读操作，不装 Nix。
    - build：先按编译器组用 4 个 build 槽并行预热 `.#prewarm-compiler`（`nix develop` 默认
      `max-jobs=1`，串行建同一批派生会把槽空出来），冷树上的 plan 步骤随后基本只查询缓存。
-   - plan：`verify plan --profile pr|merge|main|nightly|release --json --max-jobs 12` 写出
+   - plan：`verify plan --profile pr|merge|main|bump|release --json --max-jobs 12` 写出
      `plan.json`，CI 直接从 `plan.json` 的 `groups` 派生执行 matrix（fast 合成 `core`，其余按
      估算装箱，组数上限 12）。`plan.json` 写进 step summary。这一步只读 git、`checks/` 登记表与
      case 清单，用最小化的 `.#plan` devShell（`vuna-dev` + `vuna-test`）跑，不进 `.#check` 那个
@@ -215,8 +213,8 @@ nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main
 nix develop .#check -c vuna-dev verify run --profile merge --changed origin/main --label type:perf
 ```
 
-需要强制完整层时用 `--profile main` / `--profile nightly`，或 `gh workflow run verify.yml --ref <branch>`；
-不再有人工 `main` / `nightly` profile 标签。
+需要强制完整层时用 `--profile main` / `--profile bump`，或 `gh workflow run verify.yml --ref <branch>`；
+不再有人工 `main` / `bump` profile 标签。
 
 ## 分区统计
 

@@ -11,7 +11,7 @@ cost = "slow"
 # - `114_plugin_timeout` 的 `plugin-kill` 子脚本要求原生运行时把终止信号转发给插件子进程：
 #   运行时侧已实现（原生运行时在第一次起子进程时装转发器），但夹具的 `$VUNA` 是锚点编译的
 #   路由层，要等下一次发布 + 锚点前进才带上；本地可用当前源码编译的 `vuna` 单独验。
-# 跟踪：gh#1117。修完并确认三片全绿后再改成 `only:nightly`。
+# 跟踪：gh#1117。修完并确认三片全绿后再改成 `only:bump`。
 tags = ["kind:test", "warm:tools", "always", "only:deferred"]
 weight = 900
 requires = ["vuna-test", "vuna", "vunac", "vuna-dev", "exec-path", "obs-pkg", "bootstrap"]
