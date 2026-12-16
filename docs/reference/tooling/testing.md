@@ -558,6 +558,7 @@ vuna test --all --shard 0/4          # 按耗时均衡切 4 份、只跑第 0 �
 vuna test --all --json               # 逐条 JSONL（kind=case/inner）+ 末尾 kind=summary
 vuna test --all --audit-ledger       # 校验覆盖率账本与耗时基线（不执行 case）
 vuna test --all --changed HEAD       # 仅跑 git diff 影响到的 case
+vuna test --all --changed HEAD --changed-scope seeds  # 只看直接改动的包（本地循环）
 vuna test --all --last-failed        # 重跑上次失败
 vuna test --all --bless | --bless-diag   # 更新 golden .out / .diag.json
 vuna test --all --watch | --audit | --timings  # 自动重跑 / 孤儿审计 / 最慢 10 个
@@ -572,7 +573,8 @@ vuna test --all --repeat 5 --seed 1  # 每个 case 重复 5 次，打印抖动�
 - `--changed REV`：`git diff REV` 经 `Vuna.Toolkit.Changed` 分类。`lib/` 改动沿
   `[dependencies]` 反向闭包；`app/`、`tests/` 只影响自己包；`[app-dependencies]` /
   `[test-dependencies]` 的依赖方只影响其 app / tests。只改注释或空白判 `docs`，不跑 case；
-  夹具改动仍按 `caseInputs` 精确匹配。按影响面切子集用 `--area`。
+  夹具改动仍按 `caseInputs` 精确匹配。`--changed-scope seeds` 关掉反向闭包（只看直接改动的
+  包，本地循环用；verify 的 `edit` / `precommit` 就是这个口径）。按影响面切子集用 `--area`。
 - `--last-failed`：失败 case 名写到 `.local/test-suite/last-failed`，重跑时按 id 过滤；
   空结果不会清空已有失败列表。
 - `--bless`：golden 失败时把实际输出写回对应 `.out`；`--bless-diag` 用 `check/compile --json`
@@ -605,7 +607,8 @@ discovery 里报 `__missing__`，也会让孤儿审计误报。
   `--pkg-tests-only --inventory`（包内）。case 由源码文件与 `tests/cases/<name>/` 目录直接决定，
   没有可以被改掉而整族静默消失的 `[test.family.*]`。`vuna test --all --list` 是两边之和。
 - inventory 每行是 `name` / `owner` / `family` / `cost` / `matrix` / `areas` / `backends` /
-  `stages`。`stages` 是该 case **声明**的执行阶段（`check` / `session` / `interp` / `compile` /
+  `stages` / `inputs`。`inputs` 是 case 认领的输入路径（仓库根相对：夹具 / sidecar 目录），
+  `--changed` 的测试面匹配按它做。`stages` 是该 case **声明**的执行阶段（`check` / `session` / `interp` / `compile` /
   `run` / `lint` / `fix` / `exec`，闭合集合在 `Test.Stage`），由 family 旗标 + 期望文件后缀
   推导：`.out` 在 `interp` 可用时只记 `interp`，`.run.out` 记 `compile` + `run`，负例记
   `check`，sidecar 记 `exec`（带 `run` 观测的加 `compile` + `run`）。`--verify-compile` 与
