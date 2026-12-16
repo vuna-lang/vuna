@@ -4,8 +4,8 @@
 -- 决定：`compile` 出现一次就是一次 native 产码 + `build.sh`，合并微程序降的是它。
 --
 -- 这里记的是**声明形态**（family / sidecar 配置 + 期望文件后缀推导），不包含运行期的
--- 额外路径：`--verify-compile` 给 interp case 加的编译、`checks/ledger/interp-compile.txt`
--- 里退回编译的 case 都不体现在 `stages` 里。
+-- 额外路径：`--verify-compile` 给 interp case 加的编译、family manifest 的
+-- `[case].interp_compile` 里退回编译的 case 都不体现在 `stages` 里。
 module Test.Stage where
 
 import Base

@@ -1441,21 +1441,6 @@ runSuite opts suite =
     (sessionNew "")
     (\sess => if opts.suiteAudit then auditSuite opts suite else if opts.suiteWatch then watchSuite sess opts suite else runSuiteOnce sess opts suite)
 
--- | 读取只能编译执行的 case 名单（`checks/ledger/interp-compile.txt`，每行一个 case 名；
--- `#` 开头与空行忽略）。
-readInterpCompile : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (List String)
-readInterpCompile root =
-  let
-    path = "${root}/checks/ledger/interp-compile.txt"
-  in do
-    exists <- pathExistsFile path
-    if not exists then
-      pure []
-    else
-      do
-        text <- fsReadFile path
-        pure $ filter (\line => line /= "" && not (startsWith "#" line)) $ map trim $ split "\n" text
-
 -- | 跑一次 suite：建临时根与捕获 helper，解析 base / store / 编译器路径，构造 `Env`，
 -- 发现用例并注入默认护栏 case（family 孤儿、case 总数下限），再按 `--list` / worker /
 -- 父进程三条出口执行，最后删掉临时根。
@@ -1497,10 +1482,9 @@ runSuiteOnce sess opts suite =
     discovered0 <- discoverCases suite
     orphans <- familyOrphans suite
     inheritedEnv <- mapEff envPairOf cliInheritedEnv
-    allow <- readInterpCompile root
     let
       discovered = applyTimeoutOverride opts.suiteTimeout discovered0
-      env = Env root root testRoot tmp vuna vunac vunaBootstrap baseDir buildJobs helper cacheDir baseHash opts.suiteBless opts.suiteBlessDiag buildDir opts.suiteBackends sess inheritedEnv opts.suiteRepeat opts.suiteSeed opts.suiteExec opts.suiteVerifyCompile allow
+      env = Env root root testRoot tmp vuna vunac vunaBootstrap baseDir buildJobs helper cacheDir baseHash opts.suiteBless opts.suiteBlessDiag buildDir opts.suiteBackends sess inheritedEnv opts.suiteRepeat opts.suiteSeed opts.suiteExec opts.suiteVerifyCompile (suiteInterpCompile suite)
       -- 默认护栏：已声明 family 目录里的孤儿夹具（精确 source 认领）。
       cases0 = filterCases opts $ append discovered $ auditCases orphans
     in do

@@ -189,7 +189,7 @@ case_observe_stage_label =
 export case_observe_stage_hint : Test.Case.TestFn
 case_observe_stage_hint =
   check
-    (expectTrue "stage-hint" (contains "add its id" (firstFailureDetail (Observe.stageExpectations (Observe.withStageHint "add its id to interp-compile.txt" (Observe.namedStage "interp" obs [Expect.EExit 1]))))) "")
+    (expectTrue "stage-hint" (contains "add its id" (firstFailureDetail (Observe.stageExpectations (Observe.withStageHint "add its id to `[case].interp_compile`" (Observe.namedStage "interp" obs [Expect.EExit 1]))))) "")
 
 -- | @name observe/exit-detail
 export case_observe_exit_detail : Test.Case.TestFn
