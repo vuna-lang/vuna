@@ -36,11 +36,18 @@ import Base.Effect.CoreApi as EffTypes
 -- mods 里的模块可被跨包 import。
 -- `rootPkgDir` 是该根所属包的目录（模块根通常是 `<包目录>/lib`）：包状态目录
 -- `<包目录>/.vuna` 由它给出，不能从 `rootDir` 反推（lib 布局只是约定，不是定义）。
--- 模块根的角色：`lib/` 是包的库面（依赖方按 `[export]` 可见）；`app/` 是本包
--- 入口目录，只对本包入口与 app 模块可见，永远不进依赖方根。
+-- 模块根的角色：`lib/` 是包的库面（依赖方按 `[export]` 可见）；`apps/` 是本包入口目录
+-- （只对本包入口与 app 模块可见，永远不进依赖方根）；`tests/` 是本包测试目录。
+-- `rootPrefix` 是该根下模块名的固定前缀：`apps/` → `Apps`、`tests/` → `Tests`、
+-- `lib/` 及其它 → 空。前缀与目录一对一，因此 `lib/` 不能占用 `Apps` / `Tests` 段。
 export data RootKind(..) : Type where
   RootLib : RootKind
   RootApp : RootKind
+  RootTest : RootKind
+
+-- | `apps/` 根下模块名的固定前缀。
+export appModulesPrefix : String
+appModulesPrefix = "Apps"
 
 -- 抽象性：导出表只写 `Root`（不含 `(..)`）——record 的裸导出隐藏构造子，
 -- 外部只能读字段、不能构造。
@@ -48,9 +55,11 @@ export record Root where
   rootDir : String
   rootPkgDir : String
   rootName : String
+  -- | 该根下模块名的固定前缀（空 = 无前缀）。
+  rootPrefix : String
   rootExports : Maybe (List String)
   rootLayerRules : List Layer
-  -- | 本根是库面还是入口目录。
+  -- | 本根是库面、入口目录还是测试目录。
   rootKind : RootKind
 
 -- 已解析的包：manifest、直接依赖（顺序同 [dependencies]）、包目录（已规范化）。
@@ -81,7 +90,7 @@ export record PackageContext where
   contextRelease : Bool
 
 export rootLayers : Root -> List Layer
-rootLayers (Root dir pkgDir name exports layers _) = layers
+rootLayers root = root.rootLayerRules
 
 -- rootName 的别名（Loader/CLI 侧更常用的叫法）。
 export rootPackage : Root -> String
@@ -96,11 +105,14 @@ contextPackageOf ctx = ctx.contextPackage
 export contextWithPackageName : String -> PackageContext -> PackageContext
 contextWithPackageName pkg ctx = { ctx | contextPackageName = pkg }
 
--- | 上下文身份：包目录 + 各模块根。普通包上下文与测试上下文的 `contextDir` 相同，
--- 但 roots 不同（测试上下文多一个 `<pkg>/tests`）；缓存 / 分组键必须用本函数，不能只用
--- `contextDir`。
+-- | 上下文身份：包目录 + 各模块根（目录 + 模块名前缀）。普通包上下文与测试上下文的
+-- `contextDir` 相同，但 roots 不同（测试上下文多一个 `<pkg>/tests`）；缓存 / 分组键必须用
+-- 本函数，不能只用 `contextDir`。前缀进键：同一目录的前缀命名空间不同就是不同上下文。
 export contextKey : PackageContext -> String
-contextKey ctx = join "|" (contextDir ctx :: map rootDir (contextRoots ctx))
+contextKey ctx = join "|" (contextDir ctx :: map rootKeyOf (contextRoots ctx))
+
+rootKeyOf : Root -> String
+rootKeyOf root = "${rootDir root}|${root.rootPrefix}"
 
 -- | 是否是 `packageTestContext` 造出的测试上下文（多一个 `<pkg>/tests` 模块根）。
 --
@@ -109,10 +121,16 @@ contextKey ctx = join "|" (contextDir ctx :: map rootDir (contextRoots ctx))
 export contextIsTest : PackageContext -> Bool
 contextIsTest ctx = hasTestRoot (contextDir ctx) (contextRoots ctx)
 
--- | 模块根里是否含 `<pkg>/tests`（`contextIsTest` 的递归实现）。
+-- | 模块根里是否有测试根（`contextIsTest`）。
 hasTestRoot : String -> List Root -> Bool
 hasTestRoot _ [] = False
-hasTestRoot dir (r :: rest) = rootDir r == "${dir}/tests" || hasTestRoot dir rest
+hasTestRoot dir (r :: rest) =
+  let
+    isTest =
+      case rootKind r of
+        RootTest => True
+        _ => rootDir r == "${dir}/tests"
+  in isTest || hasTestRoot dir rest
 
 -- | 路径是否位于 `<pkg>/tests`（含目录自身）。只用于文件级工具选择测试上下文；
 -- 测试目录内自带 `vuna.toml` 的夹具包会先命中自己的 manifest，不会被外层包吞掉。
@@ -160,9 +178,10 @@ testContextOf testPkg =
         "${packageDir testPkg}/tests"
         (packageDir testPkg)
         (packageName testPkg)
+        ""
         Nothing
         (packageLayers testPkg)
-        RootLib
+        RootTest
   in { ctx | contextRoots = append ctx.contextRoots [testRoot] }
 
 -- | 测试上下文：正常包上下文 + `<pkg>/tests` 模块根（模块 case 的模块名从这里的路径派生）。
@@ -728,6 +747,7 @@ dependencyRootOf package =
     "${packageDir package}/lib"
     (packageDir package)
     (packageName package)
+    ""
     (packageExports package)
     (packageLayers package)
     RootLib
@@ -758,27 +778,242 @@ packageRoots package =
         "${packageDir package}/lib"
         (packageDir package)
         selfName
+        ""
         Nothing
         (packageLayers package)
         RootLib
   in case dependencyRoots [selfName] package.packageDependencies of
     (_seen, roots) => selfRoot :: roots
 
--- 包入口固定为 <dir>/app/Main.vuna。
-export packageEntry : Package -> String
-packageEntry package = "${packageDir package}/app/Main.vuna"
+-- | 模块名 → 文件路径：名字必须落在根的 `rootPrefix` 命名空间里；不带该前缀的名字
+-- 在这根里没有文件（`Nothing`）。前缀与路径在同一个函数里配对。
+export rootModulePath : Root -> String -> Maybe String
+rootModulePath root name =
+  case stripRootPrefix root.rootPrefix name of
+    Nothing => Nothing
+    Just "" => Nothing
+    Just rel => Just "${rootDir root}/${joinSlashes (splitOnDot rel)}.vuna"
 
--- | 本包的 `app/` 模块根：**只**对本包入口与 app 模块的 import 可见，不进
--- `packageRoots`（依赖方 / 库模块都看不到它），也不参与扫描 / 接口闭包。
-export packageAppRoot : Package -> Root
-packageAppRoot package =
-  Root
-    "${packageDir package}/app"
-    (packageDir package)
-    (packageName package)
+export stripRootPrefix : String -> String -> Maybe String
+stripRootPrefix prefix name =
+  if prefix == "" then
+    Just name
+  else if name == prefix then
+    Just ""
+  else if startsWith "${prefix}." name then
+    Just
+      (substring (natFromInt (strLength prefix + 1)) (natFromInt (strLength name - strLength prefix - 1)) name)
+  else
     Nothing
-    (packageLayers package)
-    RootApp
+
+-- | 文件路径 → `(模块名, 根)`：路径落在某个根目录里时，模块名 = 根前缀 + 相对路径
+-- （去 `.vuna`、`/`→`.`）。多个根命中时取最长的根目录（嵌套根，比如包根与 `<pkg>/tests`）。
+-- 不在任何根里的文件不是模块（ad-hoc 匿名入口）。
+export moduleNameOfPathIn : List Root -> String -> Maybe (String, Root)
+moduleNameOfPathIn roots path =
+  let
+    matches = filter (\r => startsWith "${rootDir r}/" path && endsWith ".vuna" path) roots
+  in case longestRootDir matches "" Nothing of
+    Nothing => Nothing
+    Just root =>
+      let
+        rel0 =
+          substring
+            (natFromInt (strLength (rootDir root) + 1))
+            (natFromInt (strLength path - strLength (rootDir root) - 1))
+            path
+        rel =
+          if endsWith ".vuna" rel0 then substring 0 (natFromInt (strLength rel0 - 5)) rel0 else rel0
+        base = slashesToDots rel
+      in if base == "" then
+        Nothing
+      else if rootPrefix root == "" then
+        Just (base, root)
+      else
+        Just ("${rootPrefix root}.${base}", root)
+
+longestRootDir : List Root -> String -> Maybe Root -> Maybe Root
+longestRootDir [] _ best = best
+longestRootDir (r :: rest) bestDir best =
+  if strLength (rootDir r) > strLength bestDir then
+    longestRootDir rest (rootDir r) (Just r)
+  else
+    longestRootDir rest bestDir best
+
+slashesToDots : String -> String
+slashesToDots s = strPack $ map slashToDotChar $ strUnpack s
+
+slashToDotChar : Int -> Int
+slashToDotChar c = if c == 47 then 46 else c
+
+joinSlashes : List String -> String
+joinSlashes [] = ""
+joinSlashes [seg] = seg
+joinSlashes (seg :: rest) = "${seg}/${joinSlashes rest}"
+
+-- | 本包的入口模块根：`apps/`（模块名带 `Apps.` 前缀）与兼容期的 `app/`（无前缀）。
+-- 两个根都可能存在（迁移窗口内），模块名不同，不构成歧义；`apps/` 在前。
+-- BOOTSTRAP-TODO(0.1.0-alpha.8): 迁移完成后删除 `app/` 根。
+export packageAppRoots : Package -> List Root
+packageAppRoots package =
+  [
+    Root
+      "${packageDir package}/apps"
+      (packageDir package)
+      (packageName package)
+      appModulesPrefix
+      Nothing
+      (packageLayers package)
+      RootApp,
+    Root
+      "${packageDir package}/app"
+      (packageDir package)
+      (packageName package)
+      ""
+      Nothing
+      (packageLayers package)
+      RootApp
+  ]
+
+-- | 一个可执行入口：manifest 里的 app 名、产物名、入口模块名、入口文件路径。
+export record AppEntry(..) where
+  appEntryName : String
+  appEntryBin : String
+  appEntryModule : String
+  appEntryPath : String
+
+-- | 入口集合的产物目录：单 app 包沿用包输出目录；多 app 包每个 app 一个 `<bin>`
+-- 子目录（构建脚本 / 元数据 / 产物互不覆盖）。
+export appOutDirOf : String -> List AppEntry -> AppEntry -> String
+appOutDirOf baseDir entries entry =
+  if length entries <= 1 then baseDir else "${baseDir}/${entry.appEntryBin}"
+
+-- | 路径是否是本包的某个 app 入口文件。
+export contextAppEntryOfPath : {r : Row} -> PackageContext -> String -> Eff (EffLabel FsOp :: r) (Check (Maybe AppEntry))
+contextAppEntryOfPath ctx path =
+  case contextPackageOf ctx of
+    Nothing => pure (OkC Nothing)
+    Just pkg => packageAppEntryOfPath pkg path
+
+appEntryAtPath : String -> AppEntry -> Maybe AppEntry
+appEntryAtPath path entry = if entry.appEntryPath == path then Just entry else Nothing
+
+export packageAppEntryOfPath : {r : Row} -> Package -> String -> Eff (EffLabel FsOp :: r) (Check (Maybe AppEntry))
+packageAppEntryOfPath pkg path =
+  do
+    entriesR <- packageAppEntries pkg
+    pure (
+        case entriesR of
+          ErrC e => ErrC e
+          OkC entries => OkC $ firstJust $ map (\e => appEntryAtPath path e) entries
+      )
+
+-- | 按 `--app-name` 过滤入口（匹配 app 名或产物名）；`Nothing` = 全部。
+export filterAppEntries : Maybe String -> List AppEntry -> List AppEntry
+filterAppEntries Nothing entries = entries
+filterAppEntries (Just name) entries = filter (appEntryMatches name) entries
+
+appEntryMatches : String -> AppEntry -> Bool
+appEntryMatches name entry = entry.appEntryName == name || entry.appEntryBin == name
+
+-- | 按 `--app-name` 选入口：匹配 app 名或产物名；不存在时报错并列出可选 app。
+export selectAppEntries : Maybe String -> List AppEntry -> Check (List AppEntry)
+selectAppEntries Nothing entries = OkC entries
+selectAppEntries (Just name) entries =
+  let
+    picked = filterAppEntries (Just name) entries
+  in if length picked > 0 then
+    OkC picked
+  else
+    err "no such app: ${name} (apps: ${join "," (map appEntryName entries)})"
+
+-- | 包的入口集合：manifest `[apps]` 的声明；没有 `[apps]` 时只有隐式默认 app。
+-- 默认 app 的入口模块 = `apps/` 根下的 `Apps.Main`，兼容期退回 `app/` 根下的 `Main`。
+-- 没有入口的包是库包（空表）。
+export packageAppEntries : {r : Row} -> Package -> Eff (EffLabel FsOp :: r) (Check (List AppEntry))
+packageAppEntries package =
+  let
+    declared = package.packageManifest.manifestApps
+  in if length declared > 0 then
+    declaredAppEntries package declared
+  else
+    implicitDefaultAppEntry package
+
+declaredAppEntries : {r : Row} -> Package -> List AppSpec -> Eff (EffLabel FsOp :: r) (Check (List AppEntry))
+declaredAppEntries package [] = pure (OkC [])
+declaredAppEntries package (spec :: rest) =
+  do
+    moduleR <- entryModuleOfSpec package spec
+    case moduleR of
+      ErrC e => pure (ErrC e)
+      OkC moduleName =>
+        do
+          entryR <- appEntryOfModule package spec moduleName
+          case entryR of
+            ErrC e => pure (ErrC e)
+            OkC entry =>
+              do
+                tailR <- declaredAppEntries package rest
+                case tailR of
+                  ErrC e => pure (ErrC e)
+                  OkC tail => pure (OkC (entry :: tail))
+
+entryModuleOfSpec : {r : Row} -> Package -> AppSpec -> Eff (EffLabel FsOp :: r) (Check String)
+entryModuleOfSpec package spec =
+  case spec.appSpecEntry of
+    Just entry => pure (OkC entry)
+    Nothing =>
+      do
+        moduleR <- implicitAppModule package
+        case moduleR of
+          ErrC e => pure (ErrC e)
+          OkC "" => pure (pkgAt1 package.packageManifest.manifestPath spec.appSpecLine (MissingAppEntry spec.appSpecName) spec.appSpecName)
+          OkC moduleName => pure (OkC moduleName)
+
+-- | 隐式默认入口模块：`apps/Main.vuna` 优先，兼容期退回 `app/Main.vuna`；都没有 = 库包。
+implicitAppModule : {r : Row} -> Package -> Eff (EffLabel FsOp :: r) (Check String)
+implicitAppModule package =
+  do
+    -- BOOTSTRAP-TODO(0.1.0-alpha.8): `app/Main.vuna` 是迁移窗口内的兼容入口，随后删除。
+    appsMain <- fsFileExists "${packageDir package}/apps/Main.vuna"
+    if appsMain then
+      pure (OkC "${appModulesPrefix}.Main")
+    else
+      do
+        legacyMain <- fsFileExists "${packageDir package}/app/Main.vuna"
+        pure (OkC (if legacyMain then "Main" else ""))
+
+implicitDefaultAppEntry : {r : Row} -> Package -> Eff (EffLabel FsOp :: r) (Check (List AppEntry))
+implicitDefaultAppEntry package =
+  do
+    moduleR <- implicitAppModule package
+    case moduleR of
+      ErrC e => pure (ErrC e)
+      OkC "" => pure (OkC [])
+      OkC moduleName =>
+        do
+          entryR <- appEntryOfModule package (AppSpec defaultAppName Nothing 1) moduleName
+          case entryR of
+            ErrC e => pure (ErrC e)
+            OkC entry => pure (OkC [entry])
+
+appEntryOfModule : {r : Row} -> Package -> AppSpec -> String -> Eff (EffLabel FsOp :: r) (Check AppEntry)
+appEntryOfModule package spec moduleName =
+  do
+    foundR <- appEntryPathOf package moduleName
+    case foundR of
+      ErrC e => pure (ErrC e)
+      OkC path =>
+        do
+          exists <- fsFileExists path
+          if exists then pure $ OkC $ AppEntry spec.appSpecName (appBinName (packageName package) spec.appSpecName) moduleName path else pure (pkgAt2 path spec.appSpecLine (AppEntryNotFound moduleName path) moduleName path)
+
+-- | 入口模块 → 文件路径：按入口模块根（`apps/` 优先、`app/` 兼容）解析。
+appEntryPathOf : {r : Row} -> Package -> String -> Eff (EffLabel FsOp :: r) (Check String)
+appEntryPathOf package moduleName =
+  case mapMaybe (\r => rootModulePath r moduleName) (packageAppRoots package) of
+    path :: _ => pure (OkC path)
+    [] => pure (OkC "${packageDir package}/apps/${joinSlashes (splitOnDot moduleName)}.vuna")
 
 -- 已知 Package 的上下文（调用方已有包对象时不必重新读盘）。
 export packageContext : Package -> PackageContext
@@ -795,13 +1030,13 @@ packageContext package =
 export contextAllRoots : PackageContext -> List Root
 contextAllRoots ctx = append ctx.contextRoots ctx.contextAppRoots
 
--- | 本包 `app/` 根（入口与 app 模块的模块根）。只进扫描 / 接口闭包与路径归一，
+-- | 本包入口模块根（`apps/` 与兼容期的 `app/`）。只进扫描 / 接口闭包与路径归一，
 -- 不进 loader 的可见根：可见性仍由 `RootSet.rootsEntry` 控制。
 export contextSelfAppRoots : PackageContext -> List Root
 contextSelfAppRoots ctx =
   case ctx.contextPackage of
     Nothing => []
-    Just pkg => [packageAppRoot pkg]
+    Just pkg => packageAppRoots pkg
 
 -- | 包内容扫描的根：lib / app 依赖 / 本包 app（含入口）。`contextAllRoots` 不含本包
 -- app 根，避免 app 模块对 lib 与依赖方可见；扫描与接口写需要把 app 模块也纳入。
@@ -990,10 +1225,17 @@ contextWithAppOrTest absolute ctx =
   case contextPackageOf ctx of
     Nothing => pure (OkC ctx)
     Just pkg =>
-      if startsWith "${packageDir pkg}/app/" absolute then
+      if isUnderAppDir pkg absolute then
         packageAppContext pkg
       else
         contextWithTestIfUnder absolute ctx
+
+-- | 路径是否位于包的入口目录（`apps/` 或兼容期的 `app/`）。
+-- BOOTSTRAP-TODO(0.1.0-alpha.8): 删除 `app/` 分支。
+-- BOOTSTRAP-TODO(0.1.0-alpha.8): 删除 `app/` 分支。
+export isUnderAppDir : Package -> String -> Bool
+isUnderAppDir pkg path =
+  startsWith "${packageDir pkg}/apps/" path || startsWith "${packageDir pkg}/app/" path
 
 -- 目录入口（REPL / 工具从 cwd 取上下文）：同样先绝对化再向上找 manifest。
 -- 目录位于 `<pkg>/tests` 下时同样使用测试上下文。

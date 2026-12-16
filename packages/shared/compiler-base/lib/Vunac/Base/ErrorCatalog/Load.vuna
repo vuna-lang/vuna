@@ -55,7 +55,6 @@ export data LdError(..) : Nat -> Type where
   InvalidModuleName : String -> LdError 1
   ModuleHeaderInEntryFile : String -> LdError 1
   ModuleHeaderInEntrySource : String -> LdError 1
-  ReservedEntryModule : String -> LdError 1
   -- arity 2
   ModuleNotFound : String -> String -> LdError 2
   ModuleNotExported : String -> String -> LdError 2
@@ -72,7 +71,6 @@ data LdCode : Type where
   LD_InvalidModuleName : LdCode
   LD_ModuleHeaderInEntryFile : LdCode
   LD_ModuleHeaderInEntrySource : LdCode
-  LD_ReservedEntryModule : LdCode
   LD_ModuleNotFound : LdCode
   LD_ModuleNotExported : LdCode
   LD_LayerViolation : LdCode
@@ -91,7 +89,6 @@ ldCodeOf (ImportCycle _) = LD_ImportCycle
 ldCodeOf (InvalidModuleName _) = LD_InvalidModuleName
 ldCodeOf (ModuleHeaderInEntryFile _) = LD_ModuleHeaderInEntryFile
 ldCodeOf (ModuleHeaderInEntrySource _) = LD_ModuleHeaderInEntrySource
-ldCodeOf (ReservedEntryModule _) = LD_ReservedEntryModule
 ldCodeOf (ModuleNotFound _ _) = LD_ModuleNotFound
 ldCodeOf (ModuleNotExported _ _) = LD_ModuleNotExported
 ldCodeOf LayerViolation = LD_LayerViolation
@@ -109,7 +106,6 @@ ldTemplate LD_ImportCycle = "import cycle: <0>"
 ldTemplate LD_InvalidModuleName = "invalid module name: <0>"
 ldTemplate LD_ModuleHeaderInEntryFile = "module header is not supported in the entry file (<0>)"
 ldTemplate LD_ModuleHeaderInEntrySource = "module header is not supported in the entry source (<0>)"
-ldTemplate LD_ReservedEntryModule = "module name <0> is reserved for the package entry"
 ldTemplate LD_ModuleNotFound = "cannot find module <0> (roots: <1>)"
 ldTemplate LD_ModuleNotExported = "module <0> is not exported by package <1>"
 ldTemplate LD_LayerViolation = "module <0> (layer <2>) cannot import <1> (layer <3>)"
@@ -121,7 +117,6 @@ ldDesc LD_ImportCycle = "导入循环"
 ldDesc LD_InvalidModuleName = "非法模块名"
 ldDesc LD_ModuleHeaderInEntryFile = "入口文件不允许这种模块头"
 ldDesc LD_ModuleHeaderInEntrySource = "入口源码不允许模块头"
-ldDesc LD_ReservedEntryModule = "入口模块名保留给入口"
 ldDesc LD_ModuleNotFound = "模块未找到"
 ldDesc LD_ModuleNotExported = "模块未被包导出"
 ldDesc LD_LayerViolation = "跨层导入"
