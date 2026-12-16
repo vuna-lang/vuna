@@ -1,7 +1,7 @@
 import Base
 -- `envRealPath`：同一目录的四种写法（真名 / 符号链接 / `..` 回退 / 链接里的相对段）
 -- 落到同一个绝对路径字符串，解析不到时原样返回入参。native 必须真解析
--- （wasm 没有符号链接，恒等，见 docs/reference/wasm.md 的能力表）。
+-- （wasm 没有符号链接，恒等，见 docs/reference/backends/wasm.md 的能力表）。
 import Base.Effect.Core as Eff
 import Base.Effect.Fs as EffFs
 import Base.Effect.Env as EffEnv

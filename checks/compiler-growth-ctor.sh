@@ -9,7 +9,7 @@
 #
 # 阈值放宽到 3.5：这条路径上 elab / 前端占比高（codegen check 单次 <1 ms），
 # 500→1000→2000 实测相邻档 1.7–2.6×（机器负载敏感），它只作**粗粒度**回退护栏；
-# 精确的 codegen 读数走 `bench/compiler.sh` 与 docs/reference/performance.md。
+# 精确的 codegen 读数走 `bench/compiler.sh` 与 docs/reference/tooling/performance.md。
 # 口径同 compiler-growth.sh：独立进程、独立空 `VUNA_PKG_STATE`、相邻档（N→2N）墙钟比
 # 有上界；绝对时间跨机器不可比。可用 `VUNA_GROWTH_CTOR_RATIO_MILLI` 临时覆盖阈值。
 set -eu

@@ -1,6 +1,6 @@
 -- | 作用域字节 region：线性令牌 + 隐藏字节缓冲，写路径不建逐字节 cons。
 --
--- 设计口径见 [regions.md](../../../../../docs/reference/regions.md)。v1 只服务
+-- 设计口径见 [regions.md](../../../../../docs/reference/language/data.md)。v1 只服务
 -- **只含原始字节 payload** 的缓冲：分配、追加、快照、清空都经 `@vuna@MBuffer`
 -- （wasm `$str` / native 字节块）；GC 只看令牌与缓冲头，不扫描 payload。
 --

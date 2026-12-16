@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 跨编译器 conformance：用自举出来的 native 编译器跑 check 与夹具。
 #
-# 四个 scope（口径见 docs/reference/testing-checks.md「后端自举 conformance」）：
+# 四个 scope（口径见 docs/reference/tooling/testing-gates.md「后端自举 conformance」）：
 #   selfhost         逐成员 `check --lib --app <member> --error-format json`（整仓 = 所有成员各查一遍）
 #   selfhost-stress  整仓单进程 `check --lib --app . --error-format json`（堆规模读数，不阻塞：超时记 skip）
 #   parity           packages/compiler/vunac/tests/cases/pure_cross/family/*/*.vuna 在 native / wasm 两个输出目标上对拍
@@ -152,7 +152,7 @@ matches_filter() {
 # 成员清单从 workspace 根的 `vuna.toml` 读（根只有 [workspace]，不是包）。成员共享调用方
 # 包状态目录（VUNA_PKG_STATE），与文本格式按成员 spawn 同口径。逐成员而不是单进程：整仓单进程
 # 会让所有成员的接口与中间态留在同一个堆里（native 侧 live 集到 10 GB 量级），见
-# docs/reference/native-selfhost.md §4.1。
+# docs/reference/backends/native-selfhost.md §4.1。
 workspace_members() {
   sed -n 's/^[[:space:]]*members[[:space:]]*=[[:space:]]*\[\(.*\)\].*/\1/p' "$repo/vuna.toml" |
     tr ',' '\n' |

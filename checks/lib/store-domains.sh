@@ -1,7 +1,7 @@
 #!/bin/sh
 # checks.store-domains：对象库域名的结构守卫。
 #
-# 规则（docs/reference/cache.md「域与准入」）：
+# 规则（docs/reference/compiler/cache.md「域与准入」）：
 #   * 域名 = `Base.Store` framing 的 tag 族，每个域对应一个阶段模型类型；
 #   * 域名必须进白名单：中间表示（Cst / Ast / Rast / Core / Ir / 效应机器）默认不在白名单，
 #     以它们的名字建域会作为「unknown object domain」失败；模块级 `ir-unit` 是显式例外。

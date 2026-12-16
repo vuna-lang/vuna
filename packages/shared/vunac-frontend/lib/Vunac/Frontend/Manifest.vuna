@@ -83,7 +83,7 @@ export record Manifest(..) where
   manifestDependencies : List Dependency
   -- | `[app-dependencies]`：只在 `app/`（入口）上下文加载；不参与 lib build，也不传递给依赖方。
   manifestAppDependencies : List Dependency
-  -- | `[test-dependencies]`：只在 `vuna test` 的测试上下文加载，不参与正常 build / seed。
+  -- | `[test-dependencies]`：只在 `vuna test` 的测试上下文加载，不参与正常 build / 自举。
   manifestTestDependencies : List Dependency
   manifestPath : String
   -- | `[diagnostics]`：渲染格式 / warnings 开关 / max-errors（可选；命令行 flag 优先）。

@@ -177,13 +177,13 @@
 - name: "question"
   color: "d876e3"
   description: "需要进一步讨论"
-# --- 债务迁移标签（由 docs/reference/debt.md 迁到 issues） ---
+# --- 债务标签（未关闭项的唯一清单在 issues） ---
 - name: "debt:future"
   color: "a2eeef"
   description: "长期能力缺口，当前不排期"
 - name: "debt"
   color: "ededed"
-  description: "由 docs/reference/debt.md 迁移的债务"
+  description: "债务项（唯一清单在 issues）"
 - name: "debt:A"
   color: "d73a4a"
   description: "补丁 / 绕过"

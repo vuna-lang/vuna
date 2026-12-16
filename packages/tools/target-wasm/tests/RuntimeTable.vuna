@@ -7,7 +7,7 @@
 --   2. 同步原语是 wasm 的**明确非目标**（单线程下无意义）：必须仍然 `RtUnsupported`；
 --      实现了就显形。
 --
--- 缺口语义与理由见 docs/reference/wasm.md §8。
+-- 缺口语义与理由见 docs/reference/backends/wasm.md §8。
 module RuntimeTable where
 
 import Base

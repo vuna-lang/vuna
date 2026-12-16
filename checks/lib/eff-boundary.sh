@@ -9,9 +9,9 @@
 #   - 跨行调用也计数（fmt 可能把 `runPure` 与 `(` 拆成两行）；
 #   - nix/eff-boundary.exceptions（若存在）里的文件是显式 sanctioned 例外；当前为零例外。
 #
-# 另外检查 base 之外的信任入口（`runEff` / `runHost` / `hostSync` / `dropEffHead`）与
+# 另外检查 base 之外的宿主关闭入口（`runEff` / `runHost` / `hostSync` / `dropEffHead`）与
 # 隐藏宿主原语：它们只允许出现在 base 内部，见下方 hostClosers 段。`dropEffHead` 对任意
-# 行首条目做结构性删除（含 `HostOp` / `MutOp`），与 `hostSync` 同属“就地把行关掉”的信任面。
+# 行首条目做结构性删除（含 `HostOp` / `MutOp`），与 `hostSync` 同属「就地把行关掉」的关闭点。
 #
 # 扫描方式：每个检查一条流（awk 加 `@FILE@` 哨兵行保留文件归属，sed 剥字符串/注释，
 # grep 选行），不再逐文件起进程。

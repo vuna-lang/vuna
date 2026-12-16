@@ -1,5 +1,5 @@
 #!/bin/sh
-# 观测的外部生态配方（`docs/reference/observability.md` §8）：把 trace 与 DWARF 接到
+# 观测的外部生态配方（`docs/reference/tooling/observability.md` §8）：把 trace 与 DWARF 接到
 # Chrome / Perfetto / speedscope / 火焰图 / Linux perf / gdb。
 #
 # 用法（在仓库根或任意目录）：

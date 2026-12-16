@@ -168,11 +168,11 @@ interp 与 run 都跑时才比较两边输出（不再有 `compare_interp` 键�
   **选择 / 分片 / LPT / 报告 / 退出码全部交给 `Test.Driver`**（与 family / sidecar 同一条接缝）。
 - 没有持久化的 verdict 缓存：golden / error / sidecar 每次都真正执行；可复用的只有输入寻址的
   精化单元（对象库）与包内测试的二进制构建缓存——命中缓存仍会真正执行二进制。
-- case 模型 `Test.Case`：`caseName`（`<owner>/<family>/<name>`）、`caseMeta`（tag / tier /
+- case 模型 `Test.Case`：`caseName`（`<owner>/<family>/<name>`）、`caseMeta`（tag / cost /
   `layer:` / `matrix:` / `backend:` 标签 / lane / isolation / 超时预算）、`caseState`
   （`Ready` / `Skipped why` / `Broken why`）、`caseBody : Eff [TestActionOp, TestEnv] Unit`
   （断言写进 `Bundle`）。`Meta` 默认 `Meta [] "fast" [] InProc Shared 0 0`。
-- 过滤顺序：id → tag → tier → matrix → 子串（id 或任一 tag 含子串）。`Test.Driver.shardBy`
+- 过滤顺序：id → tag → cost → matrix → 子串（id 或任一 tag 含子串）。`Test.Driver.shardBy`
   是 suite / 包内测试共用的**按耗时 LPT 分片**；LPT 权重由 `Test.Driver.withCost` 注入
   （suite 用 `.local/test-suite/costs.tsv` 覆盖 `checks/ledger/costs.baseline`，包内测试用
   `metaCostHint`，缺省 1）。

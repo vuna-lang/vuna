@@ -1,4 +1,4 @@
--- | 产物构建的共享缓存与进程封装，供 runtime / golden / seed 复用。
+-- | 产物构建的共享缓存与进程封装，供 runtime / golden / bootstrap 复用。
 module Test.App.Pipeline.Build where
 
 import Base

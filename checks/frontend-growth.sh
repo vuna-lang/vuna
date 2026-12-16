@@ -4,7 +4,7 @@
 # 合成「N 个同形定义」的单文件探针，每轮按档交错、各档用独立进程与独立空
 # `VUNA_PKG_STATE` 跑五次（见文末采样循环）：
 #   1. `vuna check` + `VUNA_OBS=1`：从 trace 里取 `vuna.parse.lex` / `vuna.parse.syntax`
-#      的 `totalUs`（`docs/reference/observability.md` §3.3 的插桩点）；
+#      的 `totalUs`（`docs/reference/tooling/observability.md` §3.3 的插桩点）；
 #   2. `vuna fmt --check`：覆盖第二条词法通道（注释）与渲染，是工具侧真实路径。
 #
 # 断言（绝对时间跨机器不可比，增长率可比）：三条读数都只作 **8000→32000 的 4x 窗口**

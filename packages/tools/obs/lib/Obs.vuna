@@ -9,7 +9,7 @@
 -- 叶子原语都是**纯函数**（返回 `Int` 或 `Bool`，无 `Eff`）：深部纯函数照样能埋探针，
 -- 不需要把签名 effect 化；开关是 ambient 运行时配置，与文本日志 `log!` 同形态。
 --
--- 开关、成本纪律与事件词汇表见 `docs/reference/observability.md`。
+-- 开关、成本纪律与事件词汇表见 `docs/reference/tooling/observability.md`。
 module Obs where
 
 import Base

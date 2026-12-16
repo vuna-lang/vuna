@@ -658,8 +658,6 @@ runCompilerCliFor1 prog args o =
         "audit-ir" => auditIrArgs rest o
         "version" => withOpts o (printVersion 0)
         "--version" => withOpts o (printVersion 0)
-        "seed" =>
-          withOpts o (removedCommand prog "seed" "use pack --out OUT [DIR] or compile DIR OUT")
         "help" => withOpts o (helpFor prog)
         _ =>
           if startsWith "-" arg then
@@ -698,12 +696,6 @@ unknownCommand : {r : Row} -> String -> String -> Eff (EffLabel ConsoleOp :: r) 
 unknownCommand prog arg =
   do
     _ <- consolePrint "error: unknown command ${arg}\nrun ${prog} help for the command list\n"
-    pure 2
-
-removedCommand : {r : Row} -> String -> String -> String -> Eff (EffLabel ConsoleOp :: r) Int
-removedCommand _prog cmd hint =
-  do
-    _ <- consolePrint "error: ${cmd} has been removed; ${hint}\n"
     pure 2
 
 -- | CLI 辅助：removedFlag（参数/退出码约定见 tooling.md）。
@@ -1992,7 +1984,7 @@ buildTargets noCompile multiOut outM entryM (pkg :: rest) code o =
 
 -- 单包：可执行包 build；库包只 check（workspace 构建单元覆盖所有成员）。
 -- | wasm 产物的 `build.sh`：`wasm-tools parse` 汇编；`optLevel > 0` 时再跑
--- `wasm-opt -ON`（binaryen 的必需特性开关见 docs/reference/wasm.md §1）。
+-- `wasm-opt -ON`（binaryen 的必需特性开关见 docs/reference/backends/wasm.md §1）。
 -- 优化只作用于 `.wasm`，`main.wat` 仍是 canonical 产物。binaryen 对 name section 的
 -- label 子节（`wasm-tools` 会写）只发警告，因此它的 stderr 先落临时日志、仅在失败时
 -- 回显，避免正常构建往 stdout/stderr 掺噪声。

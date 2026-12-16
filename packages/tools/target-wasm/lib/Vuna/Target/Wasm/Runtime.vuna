@@ -1022,7 +1022,7 @@ rtExecPath = rtFunc "$rt_execPath" [] [WvAnyRef] [] emptyStrInstrs
 
 -- | `realPath`：wasm 没有符号链接（也没有可观测的文件系统身份），恒等返回入参。
 --   宿主侧的相对路径已经按虚拟 preopen 根 `/` 归一，所以「同一目录的两种写法」这条
---   不变量在这个后端由路径字符串本身保证，降级写在 `docs/reference/wasm.md` 的能力表里。
+--   不变量在这个后端由路径字符串本身保证，降级写在 `docs/reference/backends/wasm.md` 的能力表里。
 rtRealPath : WatFunc
 rtRealPath = rtFunc "$rt_realPath" [("$p", WvAnyRef)] [WvAnyRef] [] [ILocalGet "$p"]
 
@@ -1885,7 +1885,7 @@ rtNatFromInt =
   in rtFunc "$rt_natFromInt" params [WvAnyRef] locals body
 
 -- ---------------------------------------------------------------
--- String 原语（契约见 `Ir.RuntimeContract`，语义见 `docs/reference/primitives.md`）
+-- String 原语（契约见 `Ir.RuntimeContract`，语义见 `docs/reference/language/primitives.md`）
 -- ---------------------------------------------------------------
 rtStrLength : WatFunc
 rtStrLength =

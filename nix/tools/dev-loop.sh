@@ -5,7 +5,7 @@
 # 你指定的包；包状态默认写包内 `.vuna`（`VUNA_PKG_STATE` 可覆盖），所以依赖包走接口复用。
 # 门禁与本地循环不走产品 CLI：命令按 `cmd` 解析到拥有它的插件二进制（编译器命令直接 exec
 # 编译器），`vuna` 只在 `-p cli` 显式点名时使用。
-# 同机读数与口径见 docs/reference/tooling.md「树内开发循环」。
+# 同机读数与口径见 docs/reference/tooling/index.md「树内开发循环」。
 #
 # 用法:
 #   nix/tools/dev-loop.sh [-p PKG]... [--all] [--no-build] [--no-cache] [--print-env] [--compiler PATH] -- ARGS...

@@ -232,7 +232,7 @@ applySpine v (a :: rest) = applySpine (applyValue v a) rest
 -- delta 展开：已解元变量 + 有定义的全局（带步数上限，避免递归定义挂死）
 -- ---------------------------------------------------------------
 -- 值共享：delta 展开每次都 `eval [] body`，没有求值缓存——A/B 显示按定义记忆化
--- 的前置安全检查比命中收益更贵（见 docs/reference/performance.md）。
+-- 的前置安全检查比命中收益更贵（见 docs/reference/tooling/performance.md）。
 export force : HashMap String Term -> Sols -> Int -> Value -> Value
 force defs sols fuel v =
   if fuel <= 0 then
@@ -948,7 +948,7 @@ primReduce defs sols fuel g sp =
             case sp of
               [VFloat x] => Just $ VInt $ intFromFloat x
               _ => Nothing
-          -- interp 边界（显式分类，见 docs/reference/primitives.md）：List 桥接依赖 base 的
+          -- interp 边界（显式分类，见 docs/reference/language/primitives.md）：List 桥接依赖 base 的
           -- `Base.Data.List.List` 构造子表示，核心求值器无法安全构造；除零/运行期失败同理。
           OpStrUnpack => Nothing
           OpStrPack => Nothing
