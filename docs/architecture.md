@@ -99,7 +99,7 @@ packages/compiler/vunac/app/Main.vuna   薄入口（自举链每一跳共用）
 `packages/compiler/vunac/app/Main.vuna` 的 import 闭包（含 `vunac-driver` / `vunac-frontend` /
 `vunac-core` / `vunac-loader` / `vunac-elab` / `vunac-lowering` / `vunac-native` / `vuna-ir` /
 `vunac-base` / `vuna-base` / `core`）是编译器闭包；`packages/tools/` 工具链与
-`vuna-target-wasm` 在 TCB 之外（黑名单 `nix/bootstrap/forbidden.txt`）；
+`vuna-target-wasm` 在编译器闭包之外（黑名单 `nix/bootstrap/forbidden.txt`）；
 `packages/shared/base/` 模块名即 API。
 
 ## 1. 编译链：Frontend → Loader → Elab → Codegen
@@ -242,7 +242,7 @@ vuna.toml → Frontend.{Toml.parseToml, Manifest.parseManifest/validateManifest}
 摘要规则与布局见 [packages.md](reference/tooling/packages.md)，已决取舍见 [decisions.md](decisions.md)。
 测试：`--area tests` + 对应的 sidecar / 模块 case case。
 
-## 3. 产品 CLI 工具链（`packages/tools/` 与 `packages/shared/plugin-kit/`）与 TCB 边界
+## 3. 产品 CLI 工具链（`packages/tools/` 与 `packages/shared/plugin-kit/`）与编译器闭包边界
 
 **何时该看这里**：改 `vuna` 子命令、fmt/lint/repl/doc/test/map、解释器 facade、插件发现。
 
@@ -284,7 +284,7 @@ vuna.toml → Frontend.{Toml.parseToml, Manifest.parseManifest/validateManifest}
   `Exn` abort 时也会跑。native 运行时包含单线程 fiber 调度器（`fiber_new` / `fiber_switch`）：
   main 钩子把 main 跑成 fiber 0；不暴露用户可写的 `prim_sched*`（`Base.EffSched` 已删除）。
   核心求值路径不执行运行时效应（见 [effects.md](reference/language/effects.md) §8）。
-- **TCB**：工具链永不进编译器闭包（`packages/compiler/vunac/app/Main.vuna` 闭包不含 `Vuna.*`
+- **闭包边界**：工具链永不进编译器闭包（`packages/compiler/vunac/app/Main.vuna` 闭包不含 `Vuna.*`
   工具模块；`nix/bootstrap/forbidden.txt` 黑名单）；效应边界**不由 manifest 门控**：没有
   `[capabilities]` / `[trust]` / `[privileged]`，`prim_*`（纯原语）对任何包可见
   （用户包/ad-hoc 也可直调）。宿主层原语是隐藏的 `@vuna@prim_eff_*` / `@vuna@host@*`
@@ -337,7 +337,7 @@ stage3 逐字节相同（[release.md](reference/process/release.md) §7）。`vu
 命令 / 入口：`pack --no-compile --out`（native 后端逐模块 codegen）、
 `scripts/release/pin-bootstrap.sh`、`checks.bootstrap-selfhost`。**硬不变量**：
 锚点能编译当前源码；链路 fixed point（stage2 == stage3）；锚点只含编译器闭包（工具链与
-wasm 插件在 TCB 之外）。口径见 [bootstrap.md](reference/compiler/bootstrap.md)。
+wasm 插件在编译器闭包之外）。口径见 [bootstrap.md](reference/compiler/bootstrap.md)。
 
 ## 改一处 → 跑什么
 
@@ -376,8 +376,8 @@ nix run .#vuna-run-tests -- --only <owner/family>
 2. **一切产物都是其内容哈希的纯函数**：没有手工失效路径。
 3. **只有一个输入寻址对象库**：CLI、LSP、REPL、测试、文档都是它的客户端。
 4. **语法是数据且作用域化**：宏、DSL、运算符优先级共用同一套可见表。
-5. **工具链不进 TCB**：`bootstrap.lock` 指向的产物只含编译器入口闭包，工具链与 wasm 插件
-   不进信任锚点（`nix/bootstrap/forbidden.txt`）。
+5. **工具链不进编译器闭包**：`bootstrap.lock` 指向的产物只含编译器入口闭包，工具链与
+   wasm 插件不进编译器闭包（`nix/bootstrap/forbidden.txt`）。
 6. **一份 IR 驱动所有后端**：后端之间只差运行时契约，不差语义。
 7. **工具从编译器派生，不从文本模式派生**。
 8. **自举闭环**：当前锚点是上一版发布的自举产物（`bootstrap.lock`）；细节见

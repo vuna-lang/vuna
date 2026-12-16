@@ -1,7 +1,7 @@
 # 自举与锚点
 
 本页说明 vuna 的自举链、`bootstrap.lock` 的边界与更新方式。语言层的效应边界见
-[effects.md](../language/effects.md)；TCB 黑名单与断言脚本在 `nix/bootstrap/`。
+[effects.md](../language/effects.md)；编译器闭包黑名单与断言脚本在 `nix/bootstrap/`。
 
 ## 自举链
 
@@ -34,10 +34,10 @@ stage3 ← stage2 编译同一份源码      stage2 == stage3（fixed point）
 - `build-id`：编译器闭包的内容身份，`Vunac.Loader.CompilerId` 靠它分桶缓存；
 - `build-version`：发布时的完整版本串。
 
-TCB 边界不变：编译器入口闭包（`packages/compiler/vunac/app/Main.vuna` 的 import 闭包，
+编译器闭包边界不变：编译器入口闭包（`packages/compiler/vunac/app/Main.vuna` 的 import 闭包，
 含它依赖的 `vuna-ir` / `vunac-base` / `vuna-base`、内建模块 `Core` 与内建 native 后端）可以进锚点；
 工具链（fmt / lint / lsp / repl / test / dev / toolchain / release）与 `vuna-target-wasm`
-插件永不进入。`nix/bootstrap/forbidden.txt` 是黑名单，`nix/bootstrap/tcb-check.sh` 在自举链
+插件永不进入。`nix/bootstrap/forbidden.txt` 是黑名单，`nix/bootstrap/closure-check.sh` 在自举链
 每一跳的 `.s` 产物上断言它。
 
 ## 更新锚点
@@ -66,7 +66,7 @@ scripts/release/pin-bootstrap.sh 0.1.0-alpha.1
 ## 实验性多版本构建
 
 需要对比不同编译器版本时，可以在本地构建多个 `vunac` 二进制做 A/B；它们只是实验产物，
-不是自举锚点，不参与 fixed point，也不需要轮换任何入库文件。
+不是自举锚点，也不参与 fixed point。
 
 ## 发布自举链
 

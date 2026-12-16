@@ -176,7 +176,7 @@ $ gdb -x scripts/gdb/vuna.py --args "$dbg" compile src.vuna out --target native
 本次运行里清扫已经见过非法块头或自由链损坏。
 
 `vunac-native-debug` 与 `vunac-native` 同源，只多保留 `.symtab` / `.debug_*`；它是开发产物，
-不进编译器闭包 / TCB。gdb 只覆盖 native；wasm / interp 的阶段归属与性能读数仍用 obs（见
+不进编译器闭包。gdb 只覆盖 native；wasm / interp 的阶段归属与性能读数仍用 obs（见
 [observability.md](observability.md)）。
 
 ## 相关原语

@@ -17,7 +17,7 @@
 
 ## 分工
 
-- **native** 是唯一产品后端：`--target native` 在编译器进程内完成，随编译器进 TCB
+- **native** 是唯一产品后端：`--target native` 在编译器进程内完成，随编译器进入编译器闭包
   （`packages/compiler/vunac-native`，在编译器闭包内）。
 - **wasm** 是独立进程插件（`vuna-target-wasm`），不在编译器闭包内，不自举，只作为产品产物与
   native 的语义对拍目标。

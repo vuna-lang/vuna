@@ -1,13 +1,13 @@
-# TCB blacklist：编译器闭包（compiler/app/Main.vuna 的 import 闭包）只允许 compiler 包，
-# 工具链与 dynamic codegen 永不进入信任锚点。
+# 编译器闭包黑名单：编译器闭包（packages/compiler/vunac/app/Main.vuna 的 import 闭包）只允许
+# compiler 包，工具链与 wasm 后端插件永不进入。
 #
 # 每行一个模块名（不带 Vuna. 前缀），空行与 # 注释忽略；`_d` 表示模块段分隔。
-# nix/bootstrap/tcb-check.sh 同时检查扁平产物（`<dir>/Vuna_d<name>*.s`）与目录布局
+# nix/bootstrap/closure-check.sh 同时检查扁平产物（`<dir>/Vuna_d<name>*.s`）与目录布局
 # （`<dir>/Vuna/<name as path>`）。
 # 新增工具模块时必须追加到这里；删除模块后也同步移除，避免清单腐化。
 #
 # 例外：`Vuna/Plugin/*`（vuna-plugin-kit）是编译器与工具共用的命令面协议，只依赖 base；
-# 编译器 CLI 用到的那几个模块属于信任锚点，不按工具链处理。
+# 编译器 CLI 用到的那几个模块属于编译器闭包，不按工具链处理。
 Cli
 Fmt
 Lint
@@ -18,8 +18,8 @@ Toolkit
 Toolchain
 Lsp
 Json
-# 后端（native 已内建进编译器、属于信任锚点；wasm 仍是按 --target 起进程的插件）。
+# 后端（native 已内建进编译器、属于编译器闭包；wasm 仍是按 --target 起进程的插件）。
 Target_dWasm
-# 开发/维护插件模块（独立包 vuna-dev，不进信任锚点）。
+# 开发/维护插件模块（独立包 vuna-dev，不进编译器闭包）。
 Dev
 Test

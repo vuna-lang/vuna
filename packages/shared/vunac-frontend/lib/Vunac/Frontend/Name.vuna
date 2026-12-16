@@ -59,7 +59,7 @@ export rnameBase : RName -> String
 rnameBase (RGlobal _ base) = base
 rnameBase _ = ""
 
--- | 第一方包：编译器自身与随它发布的 TCB / 生态包。`@vuna@…` 内部名的放行按
+-- | 第一方包：编译器自身与随它发布的编译器闭包 / 生态包。`@vuna@…` 内部名的放行按
 -- **包归属**判定，不按模块名前缀：模块名来自路径（`Loader/Modules.validModuleName`），
 -- 没有身份，所以普通包把文件放成 `lib/Base/X.vuna` 并声明 `module Base.X` 时，
 -- 按前缀判定会误放行。放进本名单是一次显式的信任决定，不是能力门控。
@@ -67,7 +67,7 @@ export isFirstPartyPackage : String -> Bool
 isFirstPartyPackage pkg = memName pkg firstPartyPackages
 
 -- 受信包名（唯一清单）：base 与 compiler-base 的源码直调隐藏原语，obs 是
--- `@vuna@obs@*` 的薄包装；compiler 自身属于 TCB。其余包（工具链 / 后端插件 /
+-- `@vuna@obs@*` 的薄包装；compiler 自身属于编译器闭包。其余包（工具链 / 后端插件 /
 -- 用户包 / ad-hoc 文件）一律不放行。
 firstPartyPackages : List String
 firstPartyPackages = ["vuna-base", "core", "vunac-base", "vunac", "vuna-obs"]

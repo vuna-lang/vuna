@@ -1,7 +1,7 @@
 #!/bin/sh
-# TCB 黑名单断言：检查给定目录里是否出现禁止进入编译器闭包的模块。
+# 编译器闭包黑名单断言：检查给定目录里是否出现禁止进入编译器闭包的模块。
 #
-# 用法: sh nix/bootstrap/tcb-check.sh LIST DIR...
+# 用法: sh nix/bootstrap/closure-check.sh LIST DIR...
 #   LIST  黑名单文件（每行一个模块名，忽略空行与 # 注释）
 #   DIR   要检查的目录（自举链每一跳的 `.s` 产物目录）
 #
@@ -9,7 +9,7 @@
 set -eu
 
 if [ "$#" -lt 2 ]; then
-  echo "usage: tcb-check.sh LIST DIR..." >&2
+  echo "usage: closure-check.sh LIST DIR..." >&2
   exit 2
 fi
 
@@ -17,7 +17,7 @@ list=$1
 shift
 
 if [ ! -f "$list" ]; then
-  echo "tcb-check.sh: 找不到黑名单文件：$list" >&2
+  echo "closure-check.sh: 找不到黑名单文件：$list" >&2
   exit 1
 fi
 
@@ -32,7 +32,7 @@ while IFS= read -r module || [ -n "$module" ]; do
     tree_rel=$(printf '%s' "$module" | sed 's/_d/\//g')
     for f in "$dir/Vuna_d$module.s" "$dir"/Vuna_d"$module"_*.s "$dir/Vuna/$tree_rel.s" "$dir/Vuna/$tree_rel"; do
       if [ -e "$f" ]; then
-        printf 'tcb-check: %s 包含禁止进入编译器闭包的模块 Vuna.%s（%s）\n' "$dir" "$module" "$f" >&2
+        printf 'closure-check: %s 包含禁止进入编译器闭包的模块 Vuna.%s（%s）\n' "$dir" "$module" "$f" >&2
         fail=1
       fi
     done
@@ -40,6 +40,6 @@ while IFS= read -r module || [ -n "$module" ]; do
 done <"$list"
 
 if [ "$fail" -ne 0 ]; then
-  echo "tcb-check: TCB 边界被破坏（见 $list）" >&2
+  echo "closure-check: 编译器闭包边界被破坏（见 $list）" >&2
   exit 1
 fi

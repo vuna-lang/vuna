@@ -79,11 +79,10 @@ Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户�
 3. **锚点只含编译器入口闭包**（`packages/compiler/vunac/app/Main.vuna` 的 import 闭包，
    含它依赖的 `vuna-ir` / `vunac-base` 与内建的 native 后端；`vuna-target-wasm` 插件不在锚点）。
    路径口径：**编译器闭包 ⊆ `packages/{shared,compiler}`**，`packages/tools` 永不进入；
-4. **TCB 约束**：`checks.bootstrap-selfhost` 守 fixed point；工具链不进 TCB。
-5. **工具链不进 TCB**：整个 `packages/tools/` 永不进入编译器闭包（fmt/lint/repl/doc/test/Index/LSP/
+4. **工具链不进编译器闭包**：整个 `packages/tools/` 永不进入编译器闭包（fmt/lint/repl/doc/test/Index/LSP/
    obs/package manager 等都在 `packages/tools/`）；黑名单与路径断言见 `nix/bootstrap/forbidden.txt` 与
    `checks/lib/tool-boundary.sh`；
-6. **动作入口与宿主层**：唯一动作类型是 `Eff r a`；用户面入口是 `main : Eff r a`（行里的内建宿主标签由
+5. **动作入口与宿主层**：唯一动作类型是 `Eff r a`；用户面入口是 `main : Eff r a`（行里的内建宿主标签由
    entry 预装 handler；自定义效应必须在入口前 handle 成 `Nil`，未处理效应是类型错误）。
    执行入口两个：`Base.Effect.Core.runPure : Eff [] a -> a`（纯动作）与不导出的 `runMain`
    （entry 折完 handler、行里带 `HostOp` 的动作）。
@@ -101,16 +100,16 @@ Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户�
    之外用 `runHost` / `hostSync` / `dropEffHead` / 宿主原语就地关闭宿主行（宿主探测要补成
    正常效应族，如 `Base.Effect.Tty`）；`checks.eff-boundary` 两项基线都为 0
    （`checks/data/eff-boundary.allowlist` 为空），无例外；tracing 走隐藏 runtime 原语。
-7. **唯一路径**：语言夹具、纯测试求值、包构建与自举产物全部走 DT（精化 + 擦除
+6. **唯一路径**：语言夹具、纯测试求值、包构建与自举产物全部走 DT（精化 + 擦除
    codegen，`vuna check --lib --app .` 也是 DT 自检）；没有可切换的检查器，也没有第二套 codegen；
-8. 编译器自检通过：`vuna check --lib --app .` 必须能检查自身源码——PR 门禁按 `side` 跑
+7. 编译器自检通过：`vuna check --lib --app .` 必须能检查自身源码——PR 门禁按 `side` 跑
    `vuna-typecheck-compiler` / `vuna-typecheck-tools`（各自包闭包），全仓
    `checks.vuna-typecheck-all` 只在 merge / nightly。
-9. **包依赖方向**：层与层的依赖由各包 `vuna.toml` 的 `[dependencies]` 声明、由 loader
+8. **包依赖方向**：层与层的依赖由各包 `vuna.toml` 的 `[dependencies]` 声明、由 loader
    在 import 时强制；包内方向由 `[layers]` 声明（越层报 `LD_LayerViolation`，语义见
    [packages.md](docs/reference/tooling/packages.md)「层约束」）；`checks.ir-boundary` 只保留
    「必须 import 某模块」的正向断言与 IR 形状断言。
-10. **闭合集合用闭合类型**：符号集 / 码集 / 规则集这类**闭合清单**必须是 enum（需要遍历时
+9. **闭合集合用闭合类型**：符号集 / 码集 / 规则集这类**闭合清单**必须是 enum（需要遍历时
    `deriving (Enumerate)`），消费点按构造子穷尽匹配；名字文本只作为显式 ABI / 展示映射保留在
    该 enum 旁边。禁止用「字符串键 + 手写清单 + check 期一致性门禁」维持集合完整：新增成员
    漏接必须**编译失败**。跨包共享的集合放在能同时被上下游引用的最低层（`compiler-base`），
@@ -258,7 +257,7 @@ WASI preview1 宿主（Node / 浏览器共用）与 Node loader；`checks/` = �
 `tests/cases/<family>/case.toml`（case 在其 `family/<case>/`）；`bench/`（仓库根）= 生成程序与编译器基准；
 `.agents/` = AI 规则与技能；`vscode/` = VSCode 扩展（高亮 + LSP +
 lint/fmt/check/build，`dist/` 提交）；`nix/` = 构建图（`build/`）+ CI 门禁实现（仓库根 `checks/` 的入口脚本）+
-自举 TCB 断言（`nix/bootstrap/`）+ 开发工具（`tools/`）；`docs/` = 分层文档。
+自举编译器闭包断言（`nix/bootstrap/`）+ 开发工具（`tools/`）；`docs/` = 分层文档。
 
 ## 文档导航
 
