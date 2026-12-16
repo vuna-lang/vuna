@@ -342,22 +342,16 @@ property 用例属于模块 case / 包内测试，用 `vuna test <pkg>` 跑；�
 
 ## 影响面（area）
 
-`[test.family.<name>] areas = ["compiler-frontend", ...]` 声明这个族「哪一类改动最可能被它抓到」；
-每个 case 派生 `area:<名>` tag，`--area NAME` 按 tag 精确筛选（可重复，多值 OR）。
-sidecar 用 `[case] areas` 声明 area tag。
+family manifest 的 `[case] areas = ["compiler-frontend", ...]` 声明这个族「哪一类改动最可能被
+它抓到」；每个 case 派生 `area:<名>` tag，`--area NAME` 按 tag 精确筛选（可重复，多值 OR）。
+sidecar 用同名字段声明 area tag。
 
-- 文件型 family 可在目录里放 `areas.tsv`，逐夹具追加 area（与 family 的 `areas` 取并集）：
-  `<夹具名（不含 .vuna）>\t<area>[,<area>...]`，空行与 `#` 注释忽略。行指向不存在的夹具
-  会让 suite 报一个 `__areas_tsv__` 失败 case，改名后不更新表不会静默失效。
-- 前端子切片按 source 子系统切：`Parser` / `Lexer` / `Ast` / `Cst` 等只跑
-  `compiler-frontend-syntax`；`Frontend/Packages`、`Manifest` / `Toml`、`Macro` 跑
-  `compiler-frontend-load`；`Frontend/Canonical` 与未知前端文件仍跑完整的 `compiler-frontend`。
-- 这是**风险定向**，不是严格依赖图（严格算每段执行，前端改动会命中所有夹具）；漏检由 main
-  push 的完整 gate 与 bump 的 `suite` 组兜底。
-- suite 的 area 切片在 `[suite].areas` / family 的 `[case].areas`，只服务测试切片；PR 门禁触发词是
-  `pkg:*` / `kind:*`。`audit/areas` 在全量
-  运行时校验「每个 case 至少一个 area tag 且都在词表内」。切片与 `minCases` 下限见
-  [verify.md](verify.md)。
+- area 只服务**人工**筛选（`--area`），不参与自动切片：PR / 合并队列按 owner 包
+  （`[suite].owners`）与 `--changed` 的依赖闭包选 case，见 [verify.md](verify.md)。
+- 前端子切片按 source 子系统切，需要人工缩小时用：`Parser` / `Lexer` / `Ast` / `Cst` 等对应
+  `compiler-frontend-syntax`；`Frontend/Packages`、`Manifest` / `Toml`、`Macro` 对应
+  `compiler-frontend-load`。
+- `audit/areas` 在全量运行时校验「每个 case 至少一个 area tag 且都在词表内」。
 
 ## case 类型
 
