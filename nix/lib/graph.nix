@@ -53,7 +53,7 @@ let
           if seg == "" || seg == "." then
             go acc rest
           else if seg == ".." then
-            if acc == [ ] then throw "nix/build/graph.nix: 路径越出仓库根：${p}" else go (init acc) rest
+            if acc == [ ] then throw "nix/lib/graph.nix: 路径越出仓库根：${p}" else go (init acc) rest
           else
             go (acc ++ [ seg ]) rest;
     in
@@ -78,7 +78,7 @@ let
         dir = elemAt parts 2;
       }
     else
-      throw "nix/build/graph.nix: 成员 / 依赖路径必须是 packages/<shared|compiler|tools>/<dir>：${p}";
+      throw "nix/lib/graph.nix: 成员 / 依赖路径必须是 packages/<shared|compiler|tools>/<dir>：${p}";
 
   dirOfPath = p: (entryOfPath p).dir;
 
@@ -97,7 +97,7 @@ let
     if length (unique dirs) == length dirs then
       true
     else
-      throw "nix/build/graph.nix: 包目录名在不同区域重名：${concatStringsSep ", " dirs}";
+      throw "nix/lib/graph.nix: 包目录名在不同区域重名：${concatStringsSep ", " dirs}";
 
   manifests = listToAttrs (
     map (dir: {
@@ -122,7 +122,7 @@ let
     else if isAttrs spec && spec ? path then
       spec.path
     else
-      throw "nix/build/graph.nix: ${dir} 的依赖值既不是路径字符串也没有 path 字段";
+      throw "nix/lib/graph.nix: ${dir} 的依赖值既不是路径字符串也没有 path 字段";
 
   # 某一节的依赖（`dependencies` / `app-dependencies`）。
   depsOfSection =
@@ -136,7 +136,7 @@ let
         target = dirOfPath "packages/${regionOf.${dir}}/${dir}/${depPathOf dir deps.${alias}}";
       in
       if nameOf.${target} != alias then
-        throw "nix/build/graph.nix: ${dir} 的依赖别名 ${alias} 指向 ${target}（包名 ${nameOf.${target}}）"
+        throw "nix/lib/graph.nix: ${dir} 的依赖别名 ${alias} 指向 ${target}（包名 ${nameOf.${target}}）"
       else
         target
     ) (attrNames deps);
@@ -147,7 +147,7 @@ let
   visit =
     visiting: acc: d:
     if elem d visiting then
-      throw "nix/build/graph.nix: 依赖成环：${concatStringsSep " -> " (visiting ++ [ d ])}"
+      throw "nix/lib/graph.nix: 依赖成环：${concatStringsSep " -> " (visiting ++ [ d ])}"
     else
       let
         acc' = foldl' (acc': dep: visit (visiting ++ [ d ]) acc' dep) acc (depsOf d);
