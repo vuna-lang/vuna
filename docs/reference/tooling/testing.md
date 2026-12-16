@@ -471,11 +471,12 @@ file-contains = ["<path> <fragment>"]
 
 ## 执行模型
 
-- 发现 case 后按 `--jobs`（未给出时用 `[test].jobs`，再回落自动探测）建 N 个桶：
-  按 `Test.Schedule` 的 LPT 把 case 分到桶里，桶体在 `parMapEffWith` 里顺序执行；
-  `--fail-fast` 时单桶顺序跑，失败后不再启动后续 case。结果按全局下标合并。
-- `--jobs N` 显式；未给出时用包 `[test].jobs` / workspace `[test].jobs`，再回落探测到的全部
-  可用核（`VUNA_TEST_JOBS` 可覆盖）；`--jobs auto` 强制自动探测。
+- 发现 case 后按 `--jobs`（`vuna test <pkg>` 缺省 1；`--all` 未给出时用 `[test].jobs`，
+  再回落自动探测）建 N 个桶：按 `Test.Schedule` 的 LPT 把 case 分到桶里，桶体在
+  `parMapEffWith` 里顺序执行；`--fail-fast` 时单桶顺序跑，失败后不再启动后续 case。
+  结果按全局下标合并。
+- `--jobs N` 显式；suite 未给出时用包 `[test].jobs` / workspace `[test].jobs`，再回落探测到的
+  全部可用核（`VUNA_TEST_JOBS` 可覆盖）；`--jobs auto` 强制自动探测。
 - `--shard i/N`：在 `--jobs` 分桶之前先按耗时把选中的 case 均分成 N 桶（每份 suite 独立分桶，
   `--all` 逐份调用，桶下标按 suite 序号轮转），只跑第 i 桶。union 覆盖全部 case（分桶数量对不上
   时注入 `audit/shard` 失败 case）。
@@ -501,8 +502,7 @@ file-contains = ["<path> <fragment>"]
 
 ## 共享对象库（`VUNA_PKG_STATE`）
 
-- 默认根：**测试专用** `~/.vuna/test-state`（`nix develop .#check -c vuna-test --all` 导出；`VUNA_PKG_STATE`
-  可覆盖）。子进程 `TMPDIR` 仍按 worker/case 隔离，对象库共用；父进程只预热一次
+- 默认根：**测试专用** `~/.vuna/test-state`（runner 自身缺省；`VUNA_PKG_STATE` 可覆盖）。子进程 `TMPDIR` 仍按 worker/case 隔离，对象库共用；父进程只预热一次
   `vuna check packages/shared/base`（需要时 `check .`），桶不各自 warmIfaces。
 - 精化单元（`$VUNA_PKG_STATE/<core>/elab` 或各包 `.vuna/<core>/elab`）是固定路径 + 帧头输入摘要 +
   原子写：同一输入命中同一文件，不同输入覆盖同一路径、读侧按帧头拒绝。包对象布局见
