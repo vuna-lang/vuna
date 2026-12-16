@@ -1,11 +1,11 @@
 # 性能：怎么量、怎么跑、怎么对比
 
-本页是性能测量的操作参考：测量纪律、`vuna-perf` / `bench/*.sh` 的跑法与 flag、基线文件位置、
-对比方式、CI 里守住的增长率门槛，以及已知的测量陷阱。观测装置本身（`VUNA_OBS` 级别、事件
+本页是性能测量的操作参考：测量纪律、`vuna-perf` / `bench/*.sh` 的跑法与 flag、读数的位置与
+取法、对比方式、CI 里守住的增长率门槛，以及已知的测量陷阱。观测装置本身（`VUNA_OBS` 级别、事件
 模型、`vuna-dev obs`）见 [observability.md](observability.md)；文本日志见 [logging.md](logging.md)；
 IR 视图见 [debugging.md](debugging.md)；门禁分组见 [testing-gates.md](testing-gates.md)。
 
-本页**不记录读数**：数字随机器与版本变化，入库基线在 `bench/baselines/*.json`。
+本页**不记录读数**：数字随机器与版本变化，读数在 Release 资产里（见[读数与基线](#读数与基线)）。
 
 ## 测量纪律
 
@@ -29,6 +29,54 @@ IR 视图见 [debugging.md](debugging.md)；门禁分组见 [testing-gates.md](t
   混进读数。
 - `fmt --check` 省略 PATH 时会扫到 `packages/*/*/tests/fixtures` 并因夹具缺 manifest 以 exit 2 结束
   （不是格式漂移）；测整仓格式化用 `checks.vuna-hygiene` 的口径（各包，含 `tests/fixtures` 夹具）。
+
+## 读数与基线
+
+读数**不进仓库**。仓库只放「这次改动让数字变了，评审必须在 diff 里看见」的声明——allowlist、
+ratchet（`checks/data/doc-coverage.baseline`、`diag-coverage.min`）、逐字节摘要
+（`native-artifact.sha`、`vuna-metrics.sha`）、预算（`context.budget`）。跨版本对比用的读数
+属于「某次运行在某台机器上量出来的数字」，放在发布资产里：
+
+| 读数 | 资产名 | 产出者 |
+| --- | --- | --- |
+| 生成程序运行时 | `readings-<version>-vuna-perf-programs-programs.json` | `bench/run.sh --json`（release profile） |
+| 产物尺寸 | `readings-<version>-vuna-artifacts-artifacts.json` | `bench/artifact.sh --json`（release profile） |
+| 定义代价差分基线 | `readings-<version>-vuna-cost-regression-cost-baseline.jsonl` | `vuna cost analyze --format jsonl`（nightly / release） |
+| 代价差分判定明细 | `readings-<version>-vuna-cost-regression-cost-check.json` | `vuna cost check --format json` |
+
+Release 是**不可变**的：读数在 `gh release create` 之前备齐，之后不追加、不覆盖。
+
+**参照点 = 最近一个带该读数的发布**（不是某个固定版本）：`perf` 两条只在 release profile 跑，
+参照就是上一个 alpha / beta / rc；`cost` 差分 nightly 也跑，参照通常是昨天那个 nightly。
+解析与抓取走一个入口：
+
+```console
+scripts/release/readings.sh latest --name programs.json        # 打印 tag
+scripts/release/readings.sh fetch  --into /tmp/readings        # 逐个名字找最近的发布并校验摘要
+scripts/release/readings.sh fetch  --tag v0.1.0-alpha.3 --into /tmp/old   # 指定版本做趋势对比
+```
+
+`bench/*.sh --check` 的基线按这个顺序找：
+
+1. `$VUNA_READINGS_DIR/<file>`（CI 把上一版读数抓到这个目录；也可手工指定）；
+2. `$VUNA_READINGS_LOCAL_DIR`（默认 `~/.vuna/readings/local`，`bench/record.sh` 的产出；
+   同机绝对值可比，适合「和上次自己的读数比」）；
+3. `bench/baselines/<file>`（入库快照）。
+
+**没有基线时降级为只报告**：打印 `baseline: none` 与 `PERF-CHECK-NO-BASELINE`，退出码 0，
+不会静默当通过。release 门禁另有一条 workflow 断言——本版必须产出全部读数，缺任何一个都失败，
+所以「静默跳过」只可能发生在本地或 nightly。
+
+**接受回归**：发布是人工动作，`workflow_dispatch` 的 `accept` 输入（逗号分隔 glob）把指定项
+降级为 `accepted`；接受记录写进当版读数 `readings-<version>-accepted.json`，**仓库不留任何
+「已接受」文件**。本地用同名环境变量：
+
+```console
+VUNA_ACCEPT='eff_foo:native,cost:Base.Map.lookup' bash bench/run.sh --target all --check
+```
+
+模式匹配 `<name>` / `<name>:<target>`（`vuna-perf`、`vuna-artifacts`）或 `module.def` /
+`pkg:module.def`（cost 差分）。
 
 ## 生成程序运行时：`vuna-perf`
 
@@ -62,10 +110,9 @@ IR 视图见 [debugging.md](debugging.md)；门禁分组见 [testing-gates.md](t
   运行后把 stderr 的 `alloc <def>=<count>` 汇总成 `alloc_top`（`[{"def","count"}]`，最多 20 条）。
   计数归属到「分配发生时所在的用户定义」；运行时 helper（字符串拼接等）的分配也归到调用它的
   定义。归因构建会在每个分配入口多一次指针检查，普通构建不受影响。
-- 基线：`bench/baselines/programs.json` 一份（全部生成程序 × native/wasm × 三指标）；
-  `--check` 只比本次实际跑的 target / benchmark。重标：
-  `VUNA=$PWD/result/bin/vuna ./bench/run.sh --target all --runs 5 --warmup 2 --json bench/baselines/programs.json`
-  或 `bash bench/update-baselines.sh --only programs`。
+- 基线：上一版发布的 `programs.json`（全部生成程序 × native/wasm × 三指标，见
+  [读数与基线](#读数与基线)）；`--check` 只比本次实际跑的 target / benchmark。
+  录制本机读数：`bash bench/record.sh --only programs`（写 `~/.vuna/readings/local/`）。
 - 回归判断：`--target native --check` 对 ratio、`rss_ratio`、artifact 尺寸与
   `default_stack_ok` 的变化做提示；跨机器、跨负载不可比，只作提示。
 
@@ -83,22 +130,24 @@ bash bench/native.sh --full --growth
 - 两列读数由 `bench/lib/timestat` 一次采出（`fork` + `wait4` 的 `CLOCK_MONOTONIC` 与
   `rusage`），所以 `rss_mb` 是**进程树**内单个进程的最大峰值——`check .` 并行跑成员包时不会
   把多个成员的 RSS 相加。没有 `cc` 时退回 `date` 计时，RSS 列打印 `-`。
-- 基线 `bench/baselines/compiler.json`（机器相关，只做同机回归对比）：`meta` 记 arch / nproc /
-  编译器版本 / `runs`，`results` 是各 benchmark 的中位毫秒，`rss_kb` 是同一轮的中位峰值 RSS。
+- 基线是本机录制（`bash bench/record.sh --only compiler` → `~/.vuna/readings/local/compiler.json`；
+  机器相关，只做同机回归对比）：`meta` 记 arch / nproc / 编译器版本 / `runs`，`results` 是各
+  benchmark 的中位毫秒，`rss_kb` 是同一轮的中位峰值 RSS。
   `--check` 对两者都用 `--threshold`%（默认 20）打 WARN、`--fail-threshold`%（默认 50）exit 1；
   arch / nproc / 编译器版本不一致时只报告 delta，不计 WARN；基线没有 `rss_kb` 时跳过 RSS 对比。
-- `bench/native.sh --full --growth` 用 native 编译器跑同一批命令与增长率探针，基线
-  `bench/baselines/native.json`（只做同机对比）。
+- `bench/native.sh --full --growth` 用 native 编译器跑同一批命令与增长率探针，基线是本机录制
+  （`bench/record.sh --only native`，只做同机对比）。
 - 口径约束：编译器必须与被测源码同一棵树构建。Nix 派生天然满足；手工跑时先
   `nix build .#vunac-native`，不要拿旧二进制跑新源码。
 
 ## 产物规模：`bench/artifact.sh`
 
 ```console
-nix develop .#check -c bash bench/artifact.sh --json bench/baselines/artifacts.json
+nix develop .#check -c bash bench/artifact.sh --check          # 与上一版发布的读数比
+bash bench/record.sh --only artifacts                          # 录一份本机读数
 ```
 
-用固定输入测各后端产物，基线 `bench/baselines/artifacts.json`。用例按规模分档：`hello`（最小
+用固定输入测各后端产物，基线是上一版发布的 `artifacts.json`（或本机录制）。用例按规模分档：`hello`（最小
 hello world）、`defs-{10,100,1000}`（单文件顶层定义数）、`mods-{10,100}`（包内模块数）、
 `self`（`packages/compiler/vunac`；wasm 后端不支持编译器目标，基线里记 `skip_reason`）。
 
@@ -135,7 +184,7 @@ bash bench/compiler.sh --check          # 动 Core / elab / 派发时
   付 handler 派发。
 - 行条目、`EffLabel` / `MutOp` 的类型形状属于擦除层：不改变生成代码的控制流，
   不要求重标；`--check` 有波动时按[测量纪律](#测量纪律)用同一二进制复跑，先排除负载。
-- 读数与基线只以 `bench/baselines/programs.json` / `compiler.json` 为准，本页不记录数字。
+- 读数只以 Release 资产与 `bench/record.sh` 的本机录制为准，本页不记录数字。
 
 ## CI 里守住的增长率
 
@@ -163,11 +212,13 @@ codegen」的假门禁。
 
 | check | 判什么 | 硬门 |
 | --- | --- | --- |
-| `vuna-artifacts` | 中间文本 / 二进制大小 / 文件数 / 行数（跨机器可比） | 20% FAIL；构建耗时只报告 |
-| `vuna-perf-programs` | `vs_c` 的 RSS ratio 与产物字节；CPU ratio 只判灾难级 | RSS / 产物 50% FAIL；CPU 2× FAIL（<2ms 小项只报告）；墙钟只报告 |
+| `vuna-artifacts` | 中间文本 / 二进制大小 / 文件数 / 行数（对比上一版发布，跨机器可比） | 20% FAIL；构建耗时只报告 |
+| `vuna-perf-programs` | `vs_c` 的 RSS ratio 与产物字节（对比上一版发布）；CPU ratio 只判灾难级 | RSS / 产物 50% FAIL；CPU 2× FAIL（<2ms 小项只报告）；墙钟只报告 |
+| `vuna-cost-regression` | 共同定义上的界变差（对比上一版发布）；定义集合漂移只报告 | 任一未接受的变差（含 `concrete → ⊤` / fuel 耗尽）即失败 |
 
-两者都把 JSON 报告随 Release 留档；入库基线 `bench/baselines/*.json` 只在确认是生成质量
-的真实变化时重标（编译器身份变化也算——基线记录 `meta.compiler`，跨编译器不互比）。
+两者的参照都是**上一版发布**的读数（`readings-<version>-…`，随上一个 Release 留档）；
+`meta.compiler` 不同时绝对值不判，只比 ratio 与产物尺寸。回归要接受就在发布时用 `accept`
+输入显式记录，不靠改阈值或改仓库文件。
 
 容器复杂度契约见 [stdlib.md](../language/stdlib.md)「容器复杂度契约」；效应机器语义见
 [ir.md](../compiler/ir.md) 与 [effects.md](../language/effects.md)。
@@ -206,15 +257,14 @@ codegen」的假门禁。
 - **手动 perf / gdb**：`scripts/dev/obs.sh` 给配方；`perf` / `gdb` 不在默认 devShell，
   `perf record` 需要 `perf_event_open` 权限（Nix 沙箱常拒），只做手动验证。
 
-## 基线文件与产出位置
+## 读数与账本的位置
 
-| 文件 | 产出者 | 可比口径 |
+| 读数 / 账本 | 产出去向 | 可比口径 |
 | --- | --- | --- |
-| `bench/baselines/programs.json` | `bench/run.sh`（`nix develop .#check -c bash bench/run.sh`） | ratio 跨机器；绝对 ms / KB 只同机 |
-| `bench/baselines/compiler.json` | `bench/compiler.sh` | 只同机（`meta` 记 arch / nproc / 编译器版本；`results` 毫秒、`rss_kb` 峰值 RSS） |
-| `bench/baselines/native.json` | `bench/native.sh` | 只同机 |
-| `bench/baselines/artifacts.json` | `bench/artifact.sh`（`nix develop .#check -c bash bench/artifact.sh`） | 尺寸跨机器；时间只同机 |
-| `bench/baselines/bootstrap.json` | `nix develop .#check -c bash bench/bootstrap.sh` | 只同机 |
+| `programs.json` | Release 资产（release profile）+ `~/.vuna/readings/local/` 本机录制 | ratio 跨机器；绝对 ms / KB 只同机 |
+| `artifacts.json` | Release 资产（release profile）+ 本机录制 | 尺寸跨机器；时间只同机 |
+| `compiler.json` / `native.json` / `bootstrap.json` | 只在本机录制（`bench/record.sh`） | 只同机（`meta` 记 arch / nproc / 编译器版本） |
+| `cost-baseline.jsonl` / `cost-check.json` | Release 资产（nightly + release） | 同一分析器、不同源码/版本的差分 |
 | `checks/ledger/costs.baseline` + `.local/test-suite/costs.tsv` | 测试 runner | LPT 分片权重（不是性能门槛） |
 
 `checks/ledger/costs.baseline` 与 `.local/test-suite/costs.tsv`、`jitter`/`--timings` 输出属于测试调度，不进这里的性能判断。CI 的
