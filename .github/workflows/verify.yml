@@ -1,6 +1,7 @@
 name: verify
 
-# PR / merge_group / main push / 手动的唯一门禁入口（定时全量在 nightly.yml）。
+# PR / merge_group / main push / 手动的唯一门禁入口。`release/*` 的 PR 是 bump PR，
+# 走 `bump` 全量 profile（发布前的唯一全量门禁）。
 # 事件只决定 profile；检查的选择由 `vuna-dev verify plan` 计算，本地与 CI 共用同一份
 # 计划。这里只做三件事：算计划、按 matrix 执行、汇总成一个 required check。
 on:
@@ -14,7 +15,7 @@ on:
 
 concurrency:
   # 同一个 ref 上的运行串行（PR 仍是每个 PR 一组、可取消）：main push / 手动 dispatch /
-  # nightly 都是全量 profile，两条并发会把 growth、阈值类检查压出假回归
+  # bump 都是全量 profile，两条并发会把 growth、阈值类检查压出假回归
   # （实测 `vunac-growth` 在两条全量并发时 3.53 > 2.5 阈值，安静时 2.43）。
   group: verify-${{ github.event.pull_request.number || github.event.merge_group.head_sha || github.ref_name }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -30,6 +31,6 @@ jobs:
     uses: ./.github/workflows/_verify.yml
     secrets: inherit
     with:
-      profile: ${{ github.event_name == 'merge_group' && 'merge' || (github.event_name == 'push' && 'main') || (github.event_name == 'pull_request' && 'pr') || 'nightly' }}
-      # 每个事件只有一个 Cachix 写入者：同仓库 PR、合并队列、main push、定时 / 手动。
-      push: ${{ github.event_name == 'merge_group' || github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
+      profile: ${{ github.event_name == 'merge_group' && 'merge' || (github.event_name == 'push' && 'main') || (github.event_name == 'pull_request' && startsWith(github.head_ref, 'release/') && 'bump') || (github.event_name == 'pull_request' && 'pr') || 'bump' }}
+      # 每个事件只有一个 Cachix 写入者：同仓库 PR（含 bump）、合并队列、main push、手动。
+      push: ${{ github.event_name == 'merge_group' || github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}

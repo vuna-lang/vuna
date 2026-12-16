@@ -7,8 +7,8 @@ let
   srcRoot = self.outPath;
   inherit (nixpkgs) lib;
 
-  # 版本号与构建类别（`VERSION` 是唯一真源）。release / nightly 由 CI 用
-  # `VUNA_BUILD_KIND` / `VUNA_BUILD_DATE` 注入（`nix build --impure`）。
+  # 版本号与构建类别（`VERSION` 是唯一真源）。CI 用 `VUNA_BUILD_KIND=release` 注入发布口径；
+  # 本地可用 `VUNA_BUILD_DATE` 覆盖日期（`nix build --impure`）。
   buildInfo = import ./version.nix {
     inherit lib srcRoot;
     lastModified = self.lastModified or 0;

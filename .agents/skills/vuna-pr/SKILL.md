@@ -57,7 +57,7 @@ scripts/github/pr.sh wait <n>
 - 完整 PR 门禁由 CI 在开 PR 后执行；本地只做改动面验收，失败时再按失败项复现。
 - 必需检查是 `verify / gate`；`pr-triage` 自动维护 `type:*`、`kind` 与 `c:<pkg>`，
   门禁选择用 `--changed` 的包图，不看这些标签。
-- 不手工加 `main` / `nightly` profile；需要强制整组时才加标签并 `gh workflow run verify.yml --ref <branch>`。
+- 不手工加 `main` / `bump` profile；需要强制整组时才加标签并 `gh workflow run verify.yml --ref <branch>`。
 - `backend` / `native` 不进 PR 门禁；改后端时本地跑
   `nix develop .#check -c vuna-dev verify run --check vuna-tests-wasm` / `nix run .#vuna-dev -- verify run --check vuna-native-conformance`，
   并在 PR 描述里写清。

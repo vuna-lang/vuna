@@ -1,7 +1,7 @@
 [check]
 name = "vuna-native-alloc-size"
 cost = "standard"
-tags = ["kind:backend", "pkg:vunac-native", "pkg:vunac", "only:nightly"]
+tags = ["kind:backend", "pkg:vunac-native", "pkg:vunac", "only:bump"]
 weight = 11
 requires = ["alt-native", "vunac"]
 env = { VUNAC = "$VUNA_ALT_NATIVE" }

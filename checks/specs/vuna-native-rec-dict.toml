@@ -1,7 +1,7 @@
 [check]
 name = "vuna-native-rec-dict"
 cost = "fast"
-tags = ["kind:backend", "pkg:vunac-native", "only:pr", "only:merge", "only:nightly"]
+tags = ["kind:backend", "pkg:vunac-native", "only:pr", "only:merge", "only:bump"]
 weight = 6
 requires = ["alt-native"]
 subject = "stage1"

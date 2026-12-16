@@ -119,8 +119,8 @@ vuna version | -V | --version
 vuna help [<command>...]
 ```
 
-`version` 输出完整版本号：release 是 `<VERSION>+h<源摘要>`，nightly / local 额外带
-`.nightly.<北京日期>` / `.local.<北京日期>[.dirty]`。`<VERSION>` 来自仓库根 `vuna.toml` 的
+`version` 输出完整版本号：release 是 `<VERSION>+h<源摘要>`，local 额外带
+`.local.<北京日期>[.dirty]`。`<VERSION>` 来自仓库根 `vuna.toml` 的
 `[workspace] version`（唯一真源），`h…` 是影响产物的源码内容摘要而不是 commit hash。
 
 完整串写在二进制旁的 `build-version`（与 `bin/`、`build-id` 同级），由产品捆绑包与
@@ -374,7 +374,7 @@ error。调试与运行时错误的整体工作流见 [debugging.md](debugging.m
 
 `vuna check` 的 warning（`UN_` 域）默认静默：`-W`/`--warnings` 打开显示，`--deny-warnings`
 显示并把退出码提升为 1（源码检查本身仍成功）。`check` 默认只查 `--lib`；仓内门禁
-`checks.vuna-typecheck-all`（merge / nightly）跑 `vuna check --lib --app --deny-warnings .`
+`checks.vuna-typecheck-all`（merge / bump）跑 `vuna check --lib --app --deny-warnings .`
 （本地 `pre-commit` 只查 staged 源码，全仓口径由 CI `vuna-hygiene` 兜底）；
 PR 门禁按分区跑 `vuna-typecheck-compiler` / `vuna-typecheck-tools`（各自的包闭包），
 保持入口 + 库面覆盖（测试面的编译由 suite / `vuna test` 负责）。warning 与 error 同级。

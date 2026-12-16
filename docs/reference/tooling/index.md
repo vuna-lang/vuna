@@ -11,7 +11,7 @@
 | --- | --- |
 | [cli.md](cli.md) | 命令树、flag 词汇、帮助与建议、插件发现与 describe 协议、后端插件协议、`vuna run`、REPL 全部命令、诊断码与退出码、输出约定 |
 | [packages.md](packages.md) | `vuna.toml` 子集、workspace 两种根、依赖声明与作用域、`[export]` / `[layers]`、构建确定性与增量、项目内包 store（哈希命名 / 布局 / fetch / 清理 / 静态索引） |
-| [nix.md](nix.md) | flake 导出分类（用户面 / 开发面 / 内部）、源码构建与锚点、稳定与 nightly 通道、`nix profile install`、flake input 用法、三方 `lib.mkVunaPackage` |
+| [nix.md](nix.md) | flake 导出分类（用户面 / 开发面 / 内部）、源码构建与锚点、稳定通道、`nix profile install`、flake input 用法、三方 `lib.mkVunaPackage` |
 | [doc.md](doc.md) | docstring 语法与关联规则、`vuna doc` 单文件 HTML、`vuna-dev map search`、符号索引 v3、`vuna-dev api` |
 | [fmt.md](fmt.md) | `vuna fmt` 的规范形：执行与扫描、行宽与折行、注释归属、块结构括号、模式与语法糖、模板字面量 |
 | [lint.md](lint.md) | `vuna lint` 的规则、可修复判据、配置与源码抑制、语料 |

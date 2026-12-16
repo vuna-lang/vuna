@@ -8,7 +8,7 @@
 
 required check 覆盖两侧：编译器闭包（前端 / Core / IR / lowering / native / wasm / base /
 runtime / bootstrap）与工具包（fmt / lint / lsp / repl / test / dev / toolchain）。PR 按
-`side` 跑对应的类型检查与测试切片；全仓检查留在 merge / nightly。
+`side` 跑对应的类型检查与测试切片；全仓检查留在 merge / bump。
 
 ## 登记、计划与执行
 
@@ -39,7 +39,7 @@ profile / 预算 / 触发选择与环境适配。`checks/specs` 覆盖全部静�
   **`release` profile 的两档都跑在本版编译器上**：`release.yml` 用 `_verify.yml` 的
   `compiler-artifact: stage2` 把 `VUNA_BOOTSTRAP` / `VUNA_ALT_NATIVE` / `VUNA_EXEC_PATH` 指到
   这一版的 stage2（与 stage3 逐字节相同），所以发布门禁测的是要发货的编译器，而不是上一版
-  锚点；PR / merge / main / nightly 不传它，仍是锚点 + stage1。
+  锚点；PR / merge / main / bump 不传它，仍是锚点 + stage1。
 - 计划：`vuna-dev verify plan --profile <name> --label <l>...` 输出 `plan.json`；
   含切片时在 devShell 里执行（`vuna test --inventory` 提供对应 case 清单）；
 - 执行：`vuna-dev verify run` 用同一份选择在本地跑；CI 把 items 切成 matrix；
@@ -47,9 +47,9 @@ profile / 预算 / 触发选择与环境适配。`checks/specs` 覆盖全部静�
   这条校验本身是门禁检查 `vuna-verify-validate`（`fast` + `always`，~0.1 s）。
 
 CI 的 `.github/workflows/verify.yml` 只做事件 → profile、plan → matrix、结论汇总三件事；
-required check 是 **`verify / gate`**。main push 用 `main` profile，PR 用 `pr`，合并队列用
-`merge`；定时全量在 `nightly.yml`（`nightly`），版本发布在 `release.yml`（`release`），
-两者都复用 `_verify.yml`。`release` 与 nightly 的差别是**不看 `only:*`**（全部登记项）且
+required check 是 **`verify / gate`**。main push 用 `main` profile，PR 用 `pr`（`release/*` 的
+bump PR 用 `bump`），合并队列用 `merge`，手动全量用 `bump`；版本发布在 `release.yml`
+（`release`），复用 `_verify.yml`。`bump` 与 `release` 都**不看 `only:*`**（全部登记项）且
 `deferred` 必须在 `checks/data/release-omissions.toml` 里带 issue 登记；`verify validate`
 拒绝未登记的挂起与修好后没删的过期条目。
 
@@ -77,11 +77,11 @@ required check 是 **`verify / gate`**。main push 用 `main` profile，PR 用 `
 - `vuna-wasm-browser-smoke`：`checks/wasm-browser-smoke.sh`，Playwright 驱动 headless chromium 实跑；
 - `vuna-tests-gate` / `vuna-tests-pkg` / `vuna-tests-e2e`：完整层，分别是全部 suite 的
   `fast standard`、包内模块 case / sidecar 的 `fast standard`、包内 `slow`，只在受限 profile
-  （nightly / deferred）运行；
+  （bump / deferred）运行；
 - `vuna-tests-verify`：解释执行与 compile+run 的全量对拍；两个编译侧缺口（`--opt 2` 编译不收敛
   卡死 `@0/4` 的 gh#1214、`main : 非内建类型` 被后端拒绝的 gh#1215）使它当前 `deferred`
-  （分片侧跟踪 gh#1128），修好后回 nightly；
-- `vuna-native-conformance`：`checks/native-conformance.sh` 跑 `backend-check --scope all`，只在 nightly 运行；
+  （分片侧跟踪 gh#1128），修好后回 bump；
+- `vuna-native-conformance`：`checks/native-conformance.sh` 跑 `backend-check --scope all`，只在 bump 运行；
   合并队列与 PR 用窄档 `vuna-native-conformance-pr`（同一脚本，spec 里换 scope 与并发）。
 - `vuna-artifacts`：产物尺寸 / 行数 / 二进制大小，对比上一版发布的读数（跨机器可比，20% FAIL；
   构建耗时只报告），只进 release；
@@ -98,9 +98,9 @@ nix develop .#check -c vuna-dev verify run --profile edit --changed origin/main
 nix develop .#check -c vuna-dev verify plan --profile pr --changed origin/main
 nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main --host --jobs 4
 
-# 复现 main / nightly
+# 复现 main / bump
 nix develop .#check -c vuna-dev verify run --profile main
-nix develop .#check -c vuna-dev verify run --profile nightly --check vuna-tests-e2e@3/8
+nix develop .#check -c vuna-dev verify run --profile bump --check vuna-tests-e2e@3/8
 ```
 
 `vuna-dev verify run --profile` 是 verify 的本地入口；`vuna-dev verify plan` 只看计划；CI 仍直接调用

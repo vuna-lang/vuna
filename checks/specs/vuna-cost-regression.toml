@@ -1,7 +1,7 @@
 [check]
 name = "vuna-cost-regression"
 cost = "slow"
-tags = ["kind:test", "warm:tools", "pkg:vuna-cost", "only:nightly"]
+tags = ["kind:test", "warm:tools", "pkg:vuna-cost", "only:bump"]
 weight = 18
 requires = ["vuna-cost", "base"]
 description = "定义代价对比上一版发布的读数：只报共同定义上的变差（concrete→⊤ 与 fuel 耗尽算回归），定义集合漂移只报告"
