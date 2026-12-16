@@ -57,7 +57,8 @@ scripts/github/pr.sh wait <n>
 - 完整 PR 门禁由 CI 在开 PR 后执行；本地只做改动面验收，失败时再按失败项复现。
 - 必需检查是 `verify / gate`；`pr-triage` 自动维护 `type:*`、`kind` 与 `c:<pkg>`，
   门禁选择用 `--changed` 的包图，不看这些标签。
-- 不手工加 `main` / `bump` profile；需要强制整组时才加标签并 `gh workflow run verify.yml --ref <branch>`。
+- 不手工加 `main` / `bump` profile；手动 `gh workflow run verify.yml --ref <branch>` 等价于
+  `bump` 全量（不能选 `main`）。
 - `backend` / `native` 不进 PR 门禁；改后端时本地跑
   `nix develop .#check -c vuna-dev verify run --check vuna-tests-wasm` / `nix run .#vuna-dev -- verify run --check vuna-native-conformance`，
   并在 PR 描述里写清。
@@ -103,7 +104,7 @@ scripts/github/pr.sh wait <n>
 
 - `scripts/release/please.sh <version>` 开 **bump PR**（`vuna.toml` 版本 + PR 正文里的发布
   说明），等 `verify / gate` 绿后直接 rebase 合并（`--admin` 绕过队列：proof 要求再同一个
-  base 上合并）；`--no-merge` 保留人工合并。
+  base 上合并——这是唯一常规使用 `--admin` 的场景）；`--no-merge` 保留人工合并。
 - 合并后 `release.yml` 在这个合并提交上构建全部产物、打 tag `v<version>`、建 Release，再把只改
   `bootstrap.lock` 的提交直推 main。
 - 特性 PR 不动 `bootstrap.lock`；要用新语法 / 新 API 时等含它的版本发布、锚点直推后再改。
@@ -112,7 +113,7 @@ scripts/github/pr.sh wait <n>
 
 ## 8. break-glass
 
-ruleset 没有 bypass。CI 自身坏了导致无法合并时：确认不是代码问题 → 临时停用 ruleset /
+ruleset 保留 admin 角色 bypass（发布与 break-glass 用），普通改动没有 bypass。CI 自身坏了导致无法合并时：确认不是代码问题 → 临时停用 ruleset /
 移除 required check → 修复后立即恢复并重跑
 `scripts/github/github-branch-protection.sh` → 在 PR 描述里记录临时变更与恢复时间。
 不要用 `--admin` 合并作为常规手段。
@@ -125,6 +126,6 @@ ruleset 没有 bypass。CI 自身坏了导致无法合并时：确认不是代�
 - 分支 → main
 - 提交：<sha> <subject> …
 - 标签：type / kind / c:<pkg> / 手动 gate
-- 门禁：verify / gate 绿；verify / gate 绿或失败原因
+- 门禁：verify / gate 绿，或失败项与原因
 - 状态：auto-merge 已 arm / 队列 position N / 已合并 <sha> / 已 hold（原因）
 ```
