@@ -110,12 +110,14 @@ record SigScan where
   ssLower : List String
   ssArityList : List (String, Int)
   ssArgKindList : List (String, Expr)
+  ssRowTailList : List String
 
 -- | 扫描结果上按名字查的入口。
 record SigScanTbl where
   stLower : List String
   stArity : HashMap String Int
   stArgKind : HashMap String Expr
+  stRowTail : HashMap String Bool
 
 scanSigExprs : List (String, List Expr) -> List Expr -> SigScanTbl
 scanSigExprs paramKinds exprs =
@@ -126,7 +128,7 @@ foldExprList f acc [] = acc
 foldExprList f acc (e :: rest) = foldExprList f (foldExpr f acc e) rest
 
 emptySigScan : SigScan
-emptySigScan = SigScan [] [] []
+emptySigScan = SigScan [] [] [] []
 
 scanSigOne : List (String, List Expr) -> SigScan -> Expr -> SigScan
 scanSigOne paramKinds acc (EVar n _) =
@@ -136,7 +138,8 @@ scanSigOne paramKinds acc (EApp (EVar t _) args _) =
     kinds = zipArgKinds (lookupParamKinds paramKinds t) args
   in { acc
     | ssArityList = (t, natToInt (length args)) :: acc.ssArityList,
-    ssArgKindList = append kinds acc.ssArgKindList
+    ssArgKindList = append kinds acc.ssArgKindList,
+    ssRowTailList = append (arrowRowTailNames t args) acc.ssRowTailList
   }
 scanSigOne paramKinds acc (EInt _ _) = acc
 scanSigOne paramKinds acc (EStr _ _) = acc
@@ -153,6 +156,28 @@ scanSigOne paramKinds acc (EDo _ _) = acc
 scanSigOne paramKinds acc (EInterp _ _) = acc
 scanSigOne paramKinds acc (EApp _ _ _) = acc
 
+-- 箭头效应行 `->{F | r}` 的开行尾：尾名按 `Row` 量化（不按应用次数推成 `Type`）。
+arrowRowTailNames : String -> List Expr -> List String
+arrowRowTailNames t args =
+  if t == reservedText RsArrowRow then
+    case args of
+      row :: _rest => rowTailName row
+      [] => []
+  else
+    []
+
+-- | 行表达式的尾名：闭行（`Nil`）没有尾名，开行尾是尾变量。
+rowTailName : Expr -> List String
+rowTailName row =
+  case listLitParts row of
+    Just (_elems, tail) => if isNilListTail tail then [] else tailVarNames tail
+    Nothing => tailVarNames row
+
+-- | 行尾是变量名时给出名字；零条目开行 `{ | r}` 的行表达式就是尾变量本身。
+tailVarNames : Expr -> List String
+tailVarNames (EVar n _) = if isLowerVarName n then [n] else []
+tailVarNames _ = []
+
 -- 列表 → 表：应用次数取同键最大值；族实参 kind 取同键**首次出现**（与原
 -- `paramKindOf`「列表里第一个命中」一致；累积是逆序的，所以先 reverse 再建表）。
 sigScanTblOf : SigScan -> SigScanTbl
@@ -161,6 +186,7 @@ sigScanTblOf scan =
     (reverse scan.ssLower)
     (maxArityTblOf scan.ssArityList)
     (firstKindTblOf (reverse scan.ssArgKindList))
+    (HashMap.ofNames scan.ssRowTailList)
 
 maxArityTblOf : List (String, Int) -> HashMap String Int
 maxArityTblOf [] = HashMap.fromList []
@@ -326,14 +352,30 @@ qualifiedKey prefix name = "${prefix}\t${name}"
 -- | 签名的共享量化核心（顶层 / 局部 / 类方法共用）。
 -- 签名量化的共享核心：`bannedLocal` 判定「这个名字已在作用域里（不是待量化的类型变量）」。
 -- 扫描目标是**一组表达式**（ctx ++ 返回类型），kind 优先级：
--- `paramKinds` 给出的参数位置 kind > 按应用次数。
+-- `paramKinds` 给出的参数位置 kind > 箭头开行尾的 `Row` > 按应用次数。
 quantifySigGroup : (String -> Bool) -> List (String, List Expr) -> List Expr -> Expr -> Span -> Expr
 quantifySigGroup bannedLocal paramKinds ctx ty sp =
   let
     scan = scanSigExprs paramKinds (append ctx [ty])
     lower = nubNames scan.stLower
     names = keepOut bannedLocal $ dropPiBound lower $ piBoundNames ty
-  in quantifyTopKindsWith (sigArgKindOf scan) names scan ty sp
+  in quantifyTopKindsWith (sigKindOf scan sp) names scan ty sp
+
+-- | 待量化名字的 kind：`paramKinds` 给出的参数位置 kind > 箭头开行尾的 `Row` >
+-- `quantifyTopKindsWith` 里按应用次数的兜底。
+sigKindOf : SigScanTbl -> Span -> String -> Maybe Expr
+sigKindOf scan sp n =
+  case sigArgKindOf scan n of
+    Just d => Just d
+    Nothing => sigRowTailKind scan sp n
+
+-- | 箭头效应行的开行尾变量：kind 来自它在行里的位置，不参与应用次数推断。
+sigRowTailKind : SigScanTbl -> Span -> String -> Maybe Expr
+sigRowTailKind tbl sp n =
+  if HashMap.member n tbl.stRowTail then
+    Just $ EVar effRowFamilyName $ detachedNodeRef sp
+  else
+    Nothing
 
 -- 带 class 约束的顶层签名量化，用 data 声明的参数 kind 给「作为类型构造子
 -- 实参的自由名」定 kind（优先级：参数位置 kind > 按应用次数）。
