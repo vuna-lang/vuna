@@ -192,7 +192,7 @@ ctorOpaqueGo : List DtData -> List (String, Rig) -> Int -> Value -> List Int -> 
 ctorOpaqueGo datas [] lvl v famLevels acc = reverse acc
 ctorOpaqueGo datas ((name, rig) :: rest) lvl v famLevels acc =
   case v of
-    VPi pname _implicit _ dom clo =>
+    VPi pname _implicit _ _ dom clo =>
       let
         fieldOpaque =
           opaqueDeclFieldOf
@@ -264,7 +264,7 @@ collectUsedLevelsFuel fuel tps table datas lvl v =
     []
   else
     case v of
-      VPi name implicit _rig dom clo => if implicit then collectUsedLevelsFuel (fuel - 1) tps table datas (lvl + 1) $ applyClosure clo $ VNeutral $ NVar name lvl [] else append (collectUsedLevelsFuel (fuel - 1) tps table datas lvl dom) $ collectUsedLevelsFuel (fuel - 1) tps table datas (lvl + 1) $ applyClosure clo $ VNeutral $ NVar name lvl []
+      VPi name implicit _rig _row dom clo => if implicit then collectUsedLevelsFuel (fuel - 1) tps table datas (lvl + 1) $ applyClosure clo $ VNeutral $ NVar name lvl [] else append (collectUsedLevelsFuel (fuel - 1) tps table datas lvl dom) $ collectUsedLevelsFuel (fuel - 1) tps table datas (lvl + 1) $ applyClosure clo $ VNeutral $ NVar name lvl []
       VNeutral n =>
         case n of
           NVar _name lvl2 sp => append (if memIntIn lvl2 tps then [lvl2] else []) (collectUsedSpineFuel (fuel - 1) tps table datas lvl sp)
@@ -312,7 +312,7 @@ ctorUsedLevels : List Int -> List (String, List Int) -> List DtData -> List Int 
 ctorUsedLevels tps table datas famLevels [] lvl v = []
 ctorUsedLevels tps table datas famLevels ((name, rig) :: rest) lvl v =
   case v of
-    VPi pname _implicit _ dom clo =>
+    VPi pname _implicit _ _ dom clo =>
       let
         isOpq =
           valueOpaqueScoped

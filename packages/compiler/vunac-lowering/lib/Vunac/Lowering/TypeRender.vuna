@@ -136,7 +136,7 @@ renderPiTyFuel fuel levels table dataTbl lvl v =
     renderTyFuel fuel levels table dataTbl v
   else
     case v of
-      VPi name _implicit rig dom clo =>
+      VPi name _implicit rig _row dom clo =>
         let
           next = applyClosure clo $ VNeutral $ NVar name lvl []
         in if rigIsErased rig then renderPiTyFuel (fuel - 1) levels table dataTbl (lvl + 1) next else IrTyFun (renderPiTyFuel (fuel - 1) levels table dataTbl lvl dom) (renderPiTyFuel (fuel - 1) levels table dataTbl (lvl + 1) next)
@@ -146,7 +146,7 @@ renderPiTyFuel fuel levels table dataTbl lvl v =
 -- 只有「运行时隐式字段」会分配新槽；其余解析不到的形态一律报内部错——凭空造槽会让
 -- 声明的 arity 超过族真实参数个数（后端渲染成未绑定的 `'a<i>`）。
 renderFieldTy : List Int -> HashMap String (List Int) -> HashMap String DtData -> Int -> Value -> Int -> Check (IrTy, Int)
-renderFieldTy levels table dataTbl lvl (dom@(VPi name implicit rig d clo)) slot =
+renderFieldTy levels table dataTbl lvl (dom@(VPi name implicit rig _row d clo)) slot =
   if implicit then
     OkC (IrTyVar slot, slot + 1)
   else
@@ -210,7 +210,7 @@ ctorFieldTys levels table dataTbl (_ :: _) [] (_ :: _) lvl v slot =
 ctorFieldTys levels table dataTbl (keep :: flags) (opq :: opqs) ((name, rig) :: rest) lvl v slot =
   if flagMatchesRigIn keep rig then
     case v of
-      VPi pname _implicit _ dom clo =>
+      VPi pname _implicit _ _ dom clo =>
         let
           next = applyClosure clo $ VNeutral $ NVar pname lvl []
         in if keep then
@@ -307,7 +307,7 @@ annotTyOfFuel fuel dflt env binders t =
       TBool _ => Just IrTyBool
       TFloat _ => Just IrTyFloat
       TIf _ t _ => annotTyOfFuel (fuel - 1) dflt env binders t
-      TPi name _implicit rig dom cod =>
+      TPi name _implicit rig _row dom cod =>
         if rigIsErased rig then
           dflt
         else
@@ -519,7 +519,7 @@ effArityHeadTy (TRecord g _) = g == irEffTypeName
 effArityHeadTy _ = False
 
 effArityPeelTy : Int -> Term -> Maybe Int
-effArityPeelTy n (TPi _ _ rig _ cod) = effArityPeelTy (if rigIsErased rig then n else n + 1) cod
+effArityPeelTy n (TPi _ _ rig _ _ cod) = effArityPeelTy (if rigIsErased rig then n else n + 1) cod
 effArityPeelTy n t = if effArityHeadTy t then Just n else Nothing
 
 export effArityOfTy : Term -> Maybe Int
@@ -543,7 +543,7 @@ peelPiArgsTy fuel env v args =
     Nothing
   else
     case v of
-      VPi name _implicit rig _dom clo =>
+      VPi name _implicit rig _row _dom clo =>
         if rigIsErased rig then
           case args of
             (arg, arig) :: rest => if rigIsErased arig then peelPiArgsTy (fuel - 1) env (applyClosure clo (eval [] arg)) rest else peelPiArgsTy (fuel - 1) env (applyClosure clo $ VNeutral $ NVar name 0 []) args

@@ -31,11 +31,11 @@ checkFieldLinearity : Bool -> String -> Span -> Ec -> Int -> Term -> Check Int
 checkFieldLinearity famLin fam sp ec remaining ty =
   if remaining > 0 then
     case ty of
-      TPi _ _ _ _ cod => checkFieldLinearity famLin fam sp ec (remaining - 1) cod
+      TPi _ _ _ _ _ cod => checkFieldLinearity famLin fam sp ec (remaining - 1) cod
       _ => OkC 0
   else
     case ty of
-      TPi name _ rig _ cod =>
+      TPi name _ rig _ _ cod =>
         case rig of
           Rig1 => if famLin then checkFieldLinearity famLin fam sp ec 0 cod else tcErr2 sp (LinearFieldNeedsLinearFamily name fam) name fam
           RigAtMost1 => if famLin then checkFieldLinearity famLin fam sp ec 0 cod else tcErr2 sp (LinearFieldNeedsLinearFamily name fam) name fam
@@ -94,7 +94,7 @@ elabCtorsGo gl famKind fam arity famLin famLevel ec (c :: rest) =
 -- ---------------------------------------------------------------
 -- 族 kind 的结果层级（`... -> Type l` 的 l）。`kindWellFormed` 已保证该层存在。
 kindResultLevel : Term -> Maybe Level
-kindResultLevel (TPi _ _ _ _ cod) = kindResultLevel cod
+kindResultLevel (TPi _ _ _ _ _ cod) = kindResultLevel cod
 kindResultLevel (TType l) = Just l
 kindResultLevel _ = Nothing
 
@@ -121,7 +121,7 @@ kindResultLevel _ = Nothing
 
 -- | 字段域里是否有 Pi 的定义域以本族为头（`(D -> Void)`、`(D a -> b)`、`List (D -> Void)`）。
 famAsPiDomain : String -> Term -> Bool
-famAsPiDomain fam (TPi _ _ _ dom cod) =
+famAsPiDomain fam (TPi _ _ _ _ dom cod) =
   famSpineHead fam dom || famAsPiDomain fam dom || famAsPiDomain fam cod
 famAsPiDomain fam (TLam _ _ slot _ body) = famAsPiDomainSlot fam slot || famAsPiDomain fam body
 famAsPiDomain fam (TApp f a _ _sp) = famAsPiDomain fam f || famAsPiDomain fam a
@@ -187,7 +187,7 @@ countSurfacePis _ = 0
 
 -- 已精化构造子类型的 Pi 层数（与表面形态同构；见 checkCtorFieldSorts 的防御）。
 countTelePis : Term -> Int
-countTelePis (TPi _ _ _ _ cod) = 1 + countTelePis cod
+countTelePis (TPi _ _ _ _ _ cod) = 1 + countTelePis cod
 countTelePis _ = 0
 
 ctorFieldSortsGo : List (String, Term) -> Ctx -> Ec -> Int -> Int -> Level -> String -> String -> Span -> Expr -> Check Ec
@@ -316,7 +316,8 @@ dtFieldsOfRecord records dname arity ctors =
         _ => OkC []
 
 skipParamPis : Int -> Term -> Term
-skipParamPis n (t@(TPi name implicit rig dom cod)) = if n <= 0 then t else skipParamPis (n - 1) cod
+skipParamPis n (t@(TPi name implicit rig _row dom cod)) =
+  if n <= 0 then t else skipParamPis (n - 1) cod
 skipParamPis n t = t
 
 -- | 字段 `i` 的域是否只依赖族参数：`shift 0 (-i)` 去掉前序字段 binder 槽位后
@@ -326,7 +327,7 @@ recordFieldIndependent i dom = not $ hasNegativeVar $ shift 0 (0 - i) dom
 
 dtFieldsOfRecordGo : List RecordFieldMeta -> Int -> Term -> Check (List DtFieldMeta)
 dtFieldsOfRecordGo [] i ty = OkC []
-dtFieldsOfRecordGo (f :: rest) i (TPi name implicit rig dom cod) =
+dtFieldsOfRecordGo (f :: rest) i (TPi name implicit rig _row dom cod) =
   if not (recordFieldIndependent i dom) then
     icInternal "record field `${f.recordFieldName}` references a previous field"
   else

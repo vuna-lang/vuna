@@ -85,9 +85,10 @@ selectorType : DtData -> DtFieldMeta -> Term
 selectorType dd fm = selectorPiTail dd fm (dtDataKind dd)
 
 selectorPiTail : DtData -> DtFieldMeta -> Term -> Term
-selectorPiTail dd fm (TPi name implicit rig dom cod) =
-  TPi name True rig dom (selectorPiTail dd fm cod)
-selectorPiTail dd fm _ = TPi "p" False RigOmega (recordTypeApp dd) (shift 0 1 fm.dtFieldType)
+selectorPiTail dd fm (TPi name implicit rig _row dom cod) =
+  TPi name True rig emptyRowTerm dom (selectorPiTail dd fm cod)
+selectorPiTail dd fm _ =
+  TPi "p" False RigOmega emptyRowTerm (recordTypeApp dd) (shift 0 1 fm.dtFieldType)
 
 -- | 记录类型应用 `R p_0 .. p_{n-1}`（索引按当前 Pi 链的深度）。
 recordTypeApp : DtData -> Term
@@ -113,7 +114,7 @@ selectorParamLams ((paramName, paramRig) :: rest) body =
 
 -- 签名项是否以隐式 Pi 开头并最终落到值（{a : Type} -> Result a）；显式 Pi 不算。
 export allImplicitPrefix : Term -> Bool
-allImplicitPrefix (TPi n implicit rig dom cod) = implicit && allImplicitPrefix cod
+allImplicitPrefix (TPi n implicit rig _row dom cod) = implicit && allImplicitPrefix cod
 allImplicitPrefix _ = True
 
 -- 实例化全隐式前缀：逐个插元变量，得到「值 + 剩余值类型」。
@@ -126,7 +127,7 @@ instantiateAllImplicitFuel fuel ctx ec head ty acc =
     (foldAppTerms head (reverse acc), ty, ec)
   else
     case forceVal ec ty of
-      VPi _name implicit rig _dom clo =>
+      VPi _name implicit rig _row _dom clo =>
         if implicit then
           let
             m = ecNext ec

@@ -259,7 +259,7 @@ renderModule digest payload =
     ++ "-- | 语言内建层 `Core` 的精化产物（构建期生成，不要手改）。\n"
     ++ "-- 生成：`vunac builtin-artifact --pkg packages/shared/core --out packages/compiler/vunac-driver/lib/Vunac/Builtin/CoreState.vuna`。\n"
     ++ "export coreStateCodec : String\n"
-    ++ "coreStateCodec = \"elab-unit 1\"\n"
+    ++ "coreStateCodec = \"elab-unit 2\"\n"
     ++ "\n"
     ++ "export coreStateSrcDigest : String\n"
     ++ "coreStateSrcDigest = \"${digest}\"\n"

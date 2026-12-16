@@ -136,14 +136,14 @@ unknownVal : Value
 unknownVal = VNeutral (NGlobal "App.Unknown" [])
 
 implicitPiVal : Value
-implicitPiVal = VPi "x" True RigOmega typeVal (Closure [] (TType levelZero))
+implicitPiVal = VPi "x" True RigOmega emptyRowValue typeVal (Closure [] (TType levelZero))
 
 -- ---------------------------------------------------------------
 -- 构造子字段的不透明 flags（Lowering 的 datas 视图）
 -- ---------------------------------------------------------------
 fieldCtor : Term -> Rig -> DtCtor
 fieldCtor fieldTy rig =
-  DtCtor "MkBox" "Box" [("x", rig)] (TPi "x" False rig fieldTy (TGlobal "Box")) Nothing
+  DtCtor "MkBox" "Box" [("x", rig)] (TPi "x" False rig emptyRowTerm fieldTy (TGlobal "Box")) Nothing
 
 boxData : DtData
 boxData =

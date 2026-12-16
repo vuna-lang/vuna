@@ -6,7 +6,7 @@
 -- 它的文件最多成为孤儿，可直接删除（只影响命中率，见 docs/reference/cache.md）。
 --
 -- 内容寻址仍然保留，但从**文件名**搬到了**帧头**：文件是标准 `Store` framing，codec 写成
--- `elab-unit 2@<输入摘要>`。输入摘要就是 `ClosureMod.cmAddr`（包身份 / 模块名 / 源摘要 /
+-- `elab-unit 3@<输入摘要>`。输入摘要就是 `ClosureMod.cmAddr`（包身份 / 模块名 / 源摘要 /
 -- 包环境 / 直接依赖源摘要）。读侧只需一次有界前缀读拿到帧头，比对 codec 就知道这份产物
 -- 是不是当前输入的产物；不匹配按 miss 处理，绝不静默复用。
 --
@@ -49,9 +49,9 @@ import Base.Effect.CoreApi as EffTypes
 -- 对象族与路径
 -- ---------------------------------------------------------------
 export elabUnitObjectCodec : String
-elabUnitObjectCodec = "elab-unit 2"
+elabUnitObjectCodec = "elab-unit 3"
 
--- | 帧 codec：`elab-unit 2@<输入摘要>`。输入摘要 = `ClosureMod.cmAddr`。
+-- | 帧 codec：`elab-unit 3@<输入摘要>`。输入摘要 = `ClosureMod.cmAddr`。
 -- 分隔符不能是 `|`（`Store` 的帧头用它分段）。
 export elabUnitCodecOf : String -> String
 elabUnitCodecOf key = "${elabUnitObjectCodec}@${key}"

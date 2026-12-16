@@ -143,7 +143,7 @@ lowerTermFuel fuel env st binders t =
                     )
               )
           Nothing => lowerProjAsCaseFuel (fuel - 1) env st binders base c tele i fi
-      TPi _name _implicit _rig _dom _cod => cgErr0 TypeUsedAtRuntime
+      TPi _name _implicit _rig _row _dom _cod => cgErr0 TypeUsedAtRuntime
       TType _l => cgErr0 TypeUsedAtRuntime
       TMeta m => cgErr1 (UnsolvedMetavarRuntime (showMetaHint m)) (showMetaHint m)
 
@@ -1482,7 +1482,7 @@ lowerRecordUpdateFuel fuel env st outer base c tele fields idxs body =
                 TMeta _ => icInternal "record update body is not a constructor application"
                 TGlobal _ => icInternal "record update body is not a constructor application"
                 TType _ => icInternal "record update body is not a constructor application"
-                TPi _ _ _ _ _ => icInternal "record update body is not a constructor application"
+                TPi _ _ _ _ _ _ => icInternal "record update body is not a constructor application"
                 TLam _ _ _ _ _ => icInternal "record update body is not a constructor application"
                 TApp _ _ _ _sp => icInternal "record update body is not a constructor application"
                 TCase _ _ => icInternal "record update body is not a constructor application"

@@ -64,7 +64,7 @@ lowering 在 native 产码总耗时里占比很小，实测净收益为负；保
 - `<pkg>/.vuna/`：包状态（包目录不可写时根改到用户缓存，见下）。两个模块产物域（`<core>` =
   当前编译器的内建 `Core` 源摘要，见「编译器代际」）：
   - `<core>/elab/<pkgKey>/<模块名路径>.elab`：一个模块一个文件（覆盖写），帧头是
-    tag `vuna-object 1/elab-unit/<编译器身份摘要>` + codec `elab-unit 1@<输入摘要>`。
+    tag `vuna-object 1/elab-unit/<编译器身份摘要>` + codec `elab-unit 3@<输入摘要>`。
     输入摘要 = `ClosureMod.cmAddr`（包身份 / 模块名 / 源摘要 / 包环境 / 直接依赖源摘要）；
     编译器身份（`cache-tag`）只进 tag，不进输入摘要 / 载荷，因此同一份源码换二进制时输入
     摘要不变、tag 变 ⇒ miss。同一输入 + 同一身份的重复写是幂等的；输入或身份变化时帧头
@@ -149,7 +149,7 @@ lowering 在 native 产码总耗时里占比很小，实测净收益为负；保
 
 精化单元（`.elab`）同样按 `cache-tag` 换代：帧 tag 是
 `vuna-object 1/elab-unit/<身份摘要>`，身份摘要 = `SHA-256(cache-tag)`，只含十六进制，
-不写进载荷。`elabUnitObjectCodec`（`elab-unit 1`）与 `Iface.ifaceHashVersion` 因此只表达
+不写进载荷。`elabUnitObjectCodec`（`elab-unit 3`）与 `Iface.ifaceHashVersion` 因此只表达
 「载荷布局 / 摘要算法」的换代；「换编译器」由运行时身份自动兜住。改 codec 结构时仍要 bump
 `elabUnitObjectCodec`（读侧按它拒绝旧布局）。
 

@@ -243,7 +243,7 @@ ctorFieldDomsFor ec ctx ctor expected =
 
 -- | 内部：遍历构造子 telescope，收集显式字段域并返回扩展后的上下文。
 ctorTeleDomains : Ctx -> Term -> List Value -> (List Value, Ctx)
-ctorTeleDomains ctx (TPi name implicit rig dom cod) acc =
+ctorTeleDomains ctx (TPi name implicit rig _row dom cod) acc =
   let
     domVal = eval (ctxEnv CtxEnvDeclared ctx) dom
     ctx2 = ctxBindValue name domVal ctx
@@ -293,7 +293,7 @@ recordClauseArgs _ _ ec _ [] = OkC ec
 recordClauseArgs 0 _ ec _ _ = OkC ec
 recordClauseArgs (Succ fuel) ctx ec ty (p :: rest) =
   case forceVal ec ty of
-    VPi name implicit _rig dom clo =>
+    VPi name implicit _rig _row dom clo =>
       let
         v = VNeutral (NVar name (ctxDepth ctx) [])
         ctx2 = ctxBindValue name dom ctx
@@ -893,7 +893,7 @@ handleOpArity kind =
     Nothing => Nothing
 
 countOpArrows : Term -> Maybe Int
-countOpArrows (TPi name implicit rig dom cod) =
+countOpArrows (TPi name implicit rig _row dom cod) =
   if implicit then
     countOpArrows cod
   else if isUniverseTerm dom then
@@ -1546,7 +1546,7 @@ inferPiFuel fuel globals ctx ec name implicit qty dom cod sp =
                 Vunac.Base.Check.bind (checkTypeFuel (fuel - 1) globals ctx2 ec1 cod) (
                     \pc =>
                       case pc of
-                        (codTerm, codSort, ec2) => OkC (TPi name implicit (if isLinDom then Rig1 else if implicit then implicitBinderRig ec domVal else rigOfQty False isTypeDom qty) domTerm codTerm, VType (levelMax domSort codSort), ec2)
+                        (codTerm, codSort, ec2) => OkC (TPi name implicit (if isLinDom then Rig1 else if implicit then implicitBinderRig ec domVal else rigOfQty False isTypeDom qty) emptyRowTerm domTerm codTerm, VType (levelMax domSort codSort), ec2)
                   )
       )
 
@@ -1820,7 +1820,7 @@ inferArgsGo fuel globals ctx ec ty args sp hint =
     let
       forced = forceVal ec ty
     in case forced of
-      VPi name implicit rig dom clo =>
+      VPi name implicit rig _row dom clo =>
         if implicit then
           if isDictDomain ec dom then
             if dictArgUnsolvedMeta ec dom then
@@ -2310,7 +2310,7 @@ stripPiWithMetasFuel fuel ctx ec v =
     (v, ec)
   else
     case forceVal ec v of
-      VPi _ _ _ _ clo =>
+      VPi _ _ _ _ _ clo =>
         let
           m = ecNext ec
         in case newMeta ctx ec of
@@ -2327,7 +2327,7 @@ stripImplicitPisFuel fuel ctx ec v =
     Nothing
   else
     case forceVal ec v of
-      VPi _ implicit _ dom clo =>
+      VPi _ implicit _ _ dom clo =>
         if implicit then
           let
             m = ecNext ec
@@ -2426,7 +2426,7 @@ checkEFuelNoRowPlainGo fuel globals ctx ec expr expected =
             case literalClassLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
-          VPi _ _ _ _ _ =>
+          VPi _ _ _ _ _ _ =>
             case literalClassLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
@@ -2492,7 +2492,7 @@ checkEFuelNoRowPlainGo fuel globals ctx ec expr expected =
             case literalClassLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
-          VPi _ _ _ _ _ =>
+          VPi _ _ _ _ _ _ =>
             case literalClassLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
@@ -2558,7 +2558,7 @@ checkEFuelNoRowPlainGo fuel globals ctx ec expr expected =
             case literalClassLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
-          VPi _ _ _ _ _ =>
+          VPi _ _ _ _ _ _ =>
             case literalClassLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
@@ -2980,7 +2980,7 @@ stripPisWithMetas fuel ctx ec v =
     icFuel "inference"
   else
     case forceVal ec v of
-      VPi _ _ _ _ clo =>
+      VPi _ _ _ _ _ clo =>
         case newMeta ctx ec of
           (metaTerm, ec1) => stripPisWithMetas (fuel - 1) ctx ec1 $ applyClosure clo $ eval (ctxEnv CtxEnvDeclared ctx) metaTerm
       _ => OkC (v, ec)
@@ -3003,7 +3003,7 @@ isRigidHeadValue ec v =
     VNeutral (NVar _ _ _) => True
     VCon _ _ => True
     VType _ => False
-    VPi _ _ _ _ _ => False
+    VPi _ _ _ _ _ _ => False
     VLam _ _ _ => False
     VNeutral _ => False
     VMeta _ _ => False
@@ -3026,7 +3026,7 @@ remainingExplicitPis fuel ctx ec v =
     0
   else
     case forceVal ec v of
-      VPi name implicit _ _ clo =>
+      VPi name implicit _ _ _ clo =>
         let
           v2 = VNeutral (NVar name (ctxDepth ctx) [])
           rest = remainingExplicitPis (fuel - 1) ctx ec (applyClosure clo v2)
@@ -3273,7 +3273,7 @@ checkLamFuel fuel globals ctx ec ((name, nameSp) :: rest) body expected sp =
     let
       forced = forceVal ec expected
     in case forced of
-      VPi pname implicit rig dom clo =>
+      VPi pname implicit rig _row dom clo =>
         if implicit then
           if isDictDomain ec dom || isImplicitDomain ctx ec dom then
             let
@@ -3329,7 +3329,7 @@ checkLamFuel fuel globals ctx ec ((name, nameSp) :: rest) body expected sp =
             in case newMetaAt sp ctx ec1 of
               (codTerm, ec2) =>
                 let
-                  piVal = VPi "_" False RigOmega domVal (Closure [] codTerm)
+                  piVal = VPi "_" False RigOmega emptyRowValue domVal (Closure [] codTerm)
                 in case solveMeta (ecDefTbl ec2) (ecSolsP ec2) lvl m [] piVal of
                   OkC sols2 => checkLamFuel (fuel - 1) globals ctx (ecPutSolsOf ec2 sols2) ((name, nameSp) :: rest) body piVal sp
                   ErrC _ => tcErr0 sp LambdaTooManyParams
@@ -3830,7 +3830,7 @@ checkAppGeneralFuel fuel globals ctx ec fn args expected sp =
 -- （会把 `Cons` 的 n 喂成结果长度，导致 `Nil` 期望 1 得到 0）。
 -- 构造子类型末尾的族应用 `F r1..rk` 的实参（跳过 Pi 链）。
 ctorResultArgs : Term -> List Term
-ctorResultArgs (TPi _ _ _ _ cod) = ctorResultArgs cod
+ctorResultArgs (TPi _ _ _ _ _ cod) = ctorResultArgs cod
 ctorResultArgs ty = secondOf (ctorSpineOfType ty)
 
 ctorSpineOfType : Term -> (String, List Term)
@@ -3842,7 +3842,7 @@ ctorSpineOfType (TGlobal g) = (g, [])
 ctorSpineOfType _ = ("", [])
 
 dropPis : Term -> Term
-dropPis (TPi _ _ _ _ cod) = dropPis cod
+dropPis (TPi _ _ _ _ _ cod) = dropPis cod
 dropPis t = t
 
 identityArgs : Int -> Int -> List Term -> Bool
@@ -3894,7 +3894,7 @@ ctorFamilyArgsGo ec ty [] rigs depth acc = Just (reverse acc, ty, ec)
 ctorFamilyArgsGo ec ty (v :: vs) [] depth acc = Nothing
 ctorFamilyArgsGo ec ty (v :: vs) (r :: rs) depth acc =
   case forceVal ec ty of
-    VPi _ implicit _ _dom clo =>
+    VPi _ implicit _ _ _dom clo =>
       if implicit then
         ctorFamilyArgsGo ec (applyClosure clo v) vs rs depth ((quote depth v, r) :: acc)
       else
@@ -3957,7 +3957,7 @@ resolvePatArgsFuel (Succ k) ec ctx ty args =
     [] => OkC ([], ec)
     a :: rest =>
       case forceVal ec ty of
-        VPi name implicit _rig dom clo =>
+        VPi name implicit _rig _row dom clo =>
           let
             v = VNeutral (NVar name (ctxDepth ctx) [])
             ctx2 = ctxBindValue name dom ctx
@@ -4031,7 +4031,7 @@ resolveClausePatsFuel (Succ k) ec ctx ty pats =
     [] => OkC ([], ec)
     p :: rest =>
       case forceVal ec ty of
-        VPi name implicit _rig dom clo =>
+        VPi name implicit _rig _row dom clo =>
           let
             v = VNeutral (NVar name (ctxDepth ctx) [])
             ctx2 = ctxBindValue name dom ctx
@@ -4214,7 +4214,7 @@ record BindPi where
 
 -- | 按外层到内层拆开 Pi 望远镜；最终余域随 binder 列表返回。
 bindPiTele : Term -> (List BindPi, Term)
-bindPiTele (TPi _ im rig dom cod) =
+bindPiTele (TPi _ im rig _row dom cod) =
   case bindPiTele cod of
     (rest, final) => (BindPi im rig dom :: rest, final)
 bindPiTele t = ([], t)
@@ -4237,7 +4237,7 @@ isTypeDom0 _ = False
 
 -- | 域是 `Type -> Type`：class 参数按单次应用得到的 kind。
 isUnaryTypeFun : Term -> Bool
-isUnaryTypeFun (TPi _ _ _ dom cod) = isTypeDom0 dom && isTypeDom0 cod
+isUnaryTypeFun (TPi _ _ _ _ dom cod) = isTypeDom0 dom && isTypeDom0 cod
 isUnaryTypeFun _ = False
 
 -- | 字典域是某个全局类应用到望远镜位置 0（`m`）。
@@ -4258,7 +4258,7 @@ bindArgElementPos _ = Nothing
 
 -- | 第二个显式实参 `a -> m b`：返回函数 binder 的 rig。
 bindLambdaRig : Term -> Int -> Int -> Maybe Rig
-bindLambdaRig (TPi _ _ rig (TVar _ idom _) (TApp (TVar _ im _) (TVar _ ib _) _ _sp)) xPos yPos =
+bindLambdaRig (TPi _ _ rig _row (TVar _ idom _) (TApp (TVar _ im _) (TVar _ ib _) _ _sp)) xPos yPos =
   if bindPiRefers xPos 5 idom && bindPiRefers 0 6 im && bindPiRefers yPos 6 ib then
     Just rig
   else
@@ -4367,9 +4367,9 @@ planDoBlock fuel globals ctx ec sp bindName headTerm bindTyTerm shape mVal aVal 
     case shape of
       DoBindShape rigE rigL rigInner elemFirst =>
         case forceVal ec (eval [] bindTyTerm) of
-          VPi _ True _ _ cloM =>
+          VPi _ True _ _ _ cloM =>
             case forceVal ec (applyClosure cloM mVal) of
-              VPi _ True _ domD _ =>
+              VPi _ True _ _ domD _ =>
                 if isDictDomain ec domD then
                   Vunac.Base.Check.bind (doDictStep (fuel - 1) globals ctx ec sp domD) (
                       \dp =>

@@ -187,7 +187,7 @@ checkTerm ec sp env t =
     TGlobal _g => OkC (uZeroOf (natToInt (length env)), ec)
     TType _l => OkC (uZeroOf (natToInt (length env)), ec)
     -- 类型：0-fragment，里面的 binder 不产生运行时用量。
-    TPi _name _implicit _rig _dom _cod => OkC (uZeroOf (natToInt (length env)), ec)
+    TPi _name _implicit _rig _row _dom _cod => OkC (uZeroOf (natToInt (length env)), ec)
     TLam name rig _ binderSp body =>
       let
         bsp = resolvedBinderSpan binderSp sp
@@ -329,7 +329,7 @@ capCheckFuel fuel ec sp t allowed =
       TMeta _m => OkC 0
       TType _l => OkC 0
       -- 类型层项不产生运行时闭包（λ 只在值层出现）。
-      TPi _name _implicit _rig _dom _cod => OkC 0
+      TPi _name _implicit _rig _row _dom _cod => OkC 0
       TLam name _rig slot _ body =>
         case lamMarkOf slot of
           LamLinearClosure => if allowed then capCheckFuel (fuel - 1) ec sp body False else tcErr1 sp (LinearCaptureEscapes name) name

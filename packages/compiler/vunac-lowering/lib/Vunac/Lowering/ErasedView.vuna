@@ -104,7 +104,7 @@ eraseTermIn allowErased ctx t =
       Vunac.Base.Check.bind
         (eraseTermIn allowErased ctx scrut)
         (\scrut2 => Vunac.Base.Check.bind (eraseAlts allowErased ctx alts) (\alts2 => OkC (TCase scrut2 alts2)))
-    TPi name implicit rig dom cod => OkC (TPi name implicit rig dom cod)
+    TPi name implicit rig row dom cod => OkC (TPi name implicit rig row dom cod)
     TType l => OkC (TType l)
     TMeta m => OkC (TMeta m)
 
@@ -174,7 +174,7 @@ validateErasedIn ctx t =
     -- 体保持原始下标（见 `eraseTermIn` 的同名分支）。
     TCase scrut alts =>
       Vunac.Base.Check.bind (validateErasedIn ctx scrut) (\_ => validateErasedAlts ctx alts)
-    TPi _ _ _ _ _ => icInternal "erased core: Pi at runtime"
+    TPi _ _ _ _ _ _ => icInternal "erased core: Pi at runtime"
     TType _ => icInternal "erased core: Type at runtime"
     TMeta _ => icInternal "erased core: unsolved meta at runtime"
 

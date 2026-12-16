@@ -40,4 +40,6 @@ familyParamAccepted = recordFieldIndependent 2 (TVar "a" 2 spanEmpty)
 -- 字段类型自带 Pi：内层 binder 的 cutoff 递增，不被移动；自由变量照常减 i。
 innerBinderAccepted : Bool
 innerBinderAccepted =
-  recordFieldIndependent 2 (TPi "x" False RigOmega (TVar "a" 2 spanEmpty) (TVar "x" 0 spanEmpty))
+  recordFieldIndependent
+    2
+    (TPi "x" False RigOmega emptyRowTerm (TVar "a" 2 spanEmpty) (TVar "x" 0 spanEmpty))

@@ -150,8 +150,10 @@ export data Term(..) : Type where
   TMeta : Int -> Term
   TGlobal : String -> Term
   TType : Level -> Term
-  -- Pi：名字、是否隐式、binder 的 multiplicity、域、codomain。
-  TPi : String -> Bool -> Rig -> Term -> Term -> Term
+  -- Pi：名字、是否隐式、binder 的 multiplicity、效应行、域、codomain。
+  -- 行是擦除索引（kind `Row`），默认空行；它属于写出它的那一个箭头
+  -- （`A -> B ->{r} C` 的行在内层 Pi 上）。
+  TPi : String -> Bool -> Rig -> Term -> Term -> Term -> Term
   -- Lambda：名字、multiplicity、类型槽（派生信息，`Nothing` 表示未记录）、
   -- binder 自身的源码位置（合成 binder 用 `spanEmpty`）、体。
   -- 类型槽是 `Pair binderTy resultTy`：binder 类型在外层上下文里（不引用该 binder
@@ -233,7 +235,8 @@ export data Neutral(..) : Type where
 
 export data Value(..) : Type where
   VType : Level -> Value
-  VPi : String -> Bool -> Rig -> Value -> Closure -> Value
+  -- 行的位置与 `TPi` 一致（rig 之后、域之前），默认空行。
+  VPi : String -> Bool -> Rig -> Value -> Value -> Closure -> Value
   VLam : String -> Rig -> Closure -> Value
   VNeutral : Neutral -> Value
   VMeta : Int -> List Value -> Value
@@ -255,6 +258,14 @@ export data Value(..) : Type where
   VFloat : Float -> Value
   -- canonical Nat 字面量值：`0 <= n <= max_int`；`VCon Zero/Succ` 是它的视图。
   VNat : Int -> Value
+
+-- | 空效应行（项形态）：行族 `Nil` 构造子。Pi 的行字段唯一默认值来源。
+export emptyRowTerm : Term
+emptyRowTerm = TCon effRowNilCtor []
+
+-- | 空效应行（值形态）：与 `emptyRowTerm` 同一构造子。
+export emptyRowValue : Value
+emptyRowValue = VCon effRowNilCtor []
 
 -- case 分支的值形态：绑定子 + 悬挂在「绑定子入环境后」的闭包。
 export record VCaseAlt(..) where
@@ -285,7 +296,7 @@ spineOfType _ = ("", [])
 
 -- | 剥掉外层 Pi 后的结果脊（构造子族判定用）。
 export resultSpine : Term -> (String, List Term)
-resultSpine (TPi name implicit rig dom cod) = resultSpine cod
+resultSpine (TPi _name _implicit _rig _row _dom cod) = resultSpine cod
 resultSpine ty = spineOfType ty
 
 -- | 项的节点数（`TVar` / 字面量 / binder 各计 1，case 只数 scrutinee 与分支体），
@@ -319,7 +330,7 @@ termAllChildren (TInt _) = []
 termAllChildren (TStr _) = []
 termAllChildren (TFloat _) = []
 termAllChildren (TBool _) = []
-termAllChildren (TPi _ _ _ dom cod) = [dom, cod]
+termAllChildren (TPi _ _ _ row dom cod) = [row, dom, cod]
 termAllChildren (TLam _ _ slot _ body) = append (termSizeSlotTerms slot) [body]
 termAllChildren (TApp f a _ _sp) = [f, a]
 termAllChildren (TCon _ args) = termSizeArgTerms args
@@ -369,7 +380,7 @@ foldTermPlain f acc t =
     TFloat _ => acc1
     TBool _ => acc1
     TNat _ => acc1
-    TPi _ _ _ dom cod => foldTermPlain f (foldTermPlain f acc1 dom) cod
+    TPi _ _ _ row dom cod => foldTermPlain f (foldTermPlain f (foldTermPlain f acc1 row) dom) cod
     TLam _ _ _ _ body => foldTermPlain f acc1 body
     TApp fr a _ _sp => foldTermPlain f (foldTermPlain f acc1 fr) a
     TCon _ args => foldTermArgs f acc1 args
@@ -510,7 +521,7 @@ termHasUnsolvedMetaFuel fuel sols t =
       TVar _name _i _sp => False
       TGlobal _g => False
       TType _l => False
-      TPi _name _implicit _rig dom cod => termHasUnsolvedMetaFuel (fuel - 1) sols dom || termHasUnsolvedMetaFuel (fuel - 1) sols cod
+      TPi _name _implicit _rig row dom cod => termHasUnsolvedMetaFuel (fuel - 1) sols row || termHasUnsolvedMetaFuel (fuel - 1) sols dom || termHasUnsolvedMetaFuel (fuel - 1) sols cod
       TLam _name _rig slot _ body =>
         let
           tys =
@@ -565,7 +576,7 @@ usesFloatAt names (TGlobal n) = memName n names
 usesFloatAt names (TVar _ _ _) = False
 usesFloatAt names (TMeta _) = False
 usesFloatAt names (TType _) = False
-usesFloatAt names (TPi _ _ _ _ _) = False
+usesFloatAt names (TPi _ _ _ _ _ _) = False
 usesFloatAt names (TLam _ _ _ _ _) = False
 usesFloatAt names (TApp _ _ _ _sp) = False
 usesFloatAt names (TCon _ _) = False
@@ -607,8 +618,8 @@ termAnyScopedKids pred depth (TVar _ _ _) = False
 termAnyScopedKids pred depth (TMeta _) = False
 termAnyScopedKids pred depth (TGlobal _) = False
 termAnyScopedKids pred depth (TType _) = False
-termAnyScopedKids pred depth (TPi _ _ _ dom cod) =
-  termAnyScoped pred depth dom || termAnyScoped pred (depth + 1) cod
+termAnyScopedKids pred depth (TPi _ _ _ row dom cod) =
+  termAnyScoped pred depth row || termAnyScoped pred depth dom || termAnyScoped pred (depth + 1) cod
 termAnyScopedKids pred depth (TLam _ _ slot _ body) =
   termAnyScopedSlot pred depth slot || termAnyScoped pred (depth + 1) body
 termAnyScopedKids pred depth (TApp f a _ _sp) =
@@ -731,8 +742,14 @@ mapTermScoped (MapSubstVar idx arg) depth (TVar n i sp) =
 mapTermScoped mode depth (TMeta m) = TMeta m
 mapTermScoped mode depth (TGlobal g) = TGlobal g
 mapTermScoped mode depth (TType l) = TType l
-mapTermScoped mode depth (TPi n im r dom cod) =
-  TPi n im r (mapTermScoped mode depth dom) (mapTermScoped mode (depth + 1) cod)
+mapTermScoped mode depth (TPi n im r row dom cod) =
+  TPi
+    n
+    im
+    r
+    (mapTermScoped mode depth row)
+    (mapTermScoped mode depth dom)
+    (mapTermScoped mode (depth + 1) cod)
 mapTermScoped mode depth (TLam n r slot sp body) =
   let
     slot2 =
@@ -821,7 +838,7 @@ substMetasFuel fuel resolve depth t =
         case resolve depth m of
           Nothing => t
           Just q => substMetasFuel (fuel - 1) resolve depth q
-      TPi n i r d c => TPi n i r (substMetasFuel (fuel - 1) resolve depth d) (substMetasFuel (fuel - 1) resolve (depth + 1) c)
+      TPi n i r row d c => TPi n i r (substMetasFuel (fuel - 1) resolve depth row) (substMetasFuel (fuel - 1) resolve depth d) (substMetasFuel (fuel - 1) resolve (depth + 1) c)
       TLam n r slot sp b => TLam n r (substMetasSlot (fuel - 1) resolve depth slot) sp (substMetasFuel (fuel - 1) resolve (depth + 1) b)
       TApp f a r sp => TApp (substMetasFuel (fuel - 1) resolve depth f) (substMetasFuel (fuel - 1) resolve depth a) r sp
       TCon c args => TCon c (substMetasArgs (fuel - 1) resolve depth args)
@@ -878,11 +895,11 @@ insertDictBinder name idx dictDom t = insertDictBinderGo name idx dictDom 0 t
 -- 其中 0..idx 号索引都指向插入点之前的 binder，索引全部 +1；`shift 0 1` 在嵌套 binder
 -- 内会把 cutoff 自动抬高 1，正好让「插入点之后才绑定的变量」保持不变。
 export insertDictBinderGo : String -> Int -> Term -> Int -> Term -> Term
-insertDictBinderGo name idx dictDom depth (TPi n i r d c) =
+insertDictBinderGo name idx dictDom depth (TPi n i r row d c) =
   if depth == idx then
-    TPi n i r d $ TPi name True RigOmega dictDom $ shift 0 1 c
+    TPi n i r row d $ TPi name True RigOmega emptyRowTerm dictDom $ shift 0 1 c
   else
-    TPi n i r d (insertDictBinderGo name idx dictDom (depth + 1) c)
+    TPi n i r row d (insertDictBinderGo name idx dictDom (depth + 1) c)
 insertDictBinderGo name idx dictDom depth t = t
 
 -- 同 `insertDictBinder`，但 binder 的 rig 由调用方给。
@@ -890,11 +907,11 @@ export insertImplicitBinder : String -> Int -> Rig -> Term -> Term -> Term
 insertImplicitBinder name idx rig dom t = insertImplicitBinderGo name idx rig dom 0 t
 
 export insertImplicitBinderGo : String -> Int -> Rig -> Term -> Int -> Term -> Term
-insertImplicitBinderGo name idx rig dom depth (TPi n i r d c) =
+insertImplicitBinderGo name idx rig dom depth (TPi n i r row d c) =
   if depth == idx then
-    TPi n i r d $ TPi name True rig dom $ shift 0 1 c
+    TPi n i r row d $ TPi name True rig emptyRowTerm dom $ shift 0 1 c
   else
-    TPi n i r d (insertImplicitBinderGo name idx rig dom (depth + 1) c)
+    TPi n i r row d (insertImplicitBinderGo name idx rig dom (depth + 1) c)
 insertImplicitBinderGo name idx rig dom depth t = t
 
 -- 导出面快照仍引用该名字，故保留导出（本模块自己不用）。
@@ -902,7 +919,7 @@ export cutoffOf : Int -> Int -> Int
 cutoffOf total idx = if total - (idx + 1) <= 0 then 0 else total - (idx + 1)
 
 export countPis : Term -> Int
-countPis (TPi n i r d c) = 1 + countPis c
+countPis (TPi n i r _row d c) = 1 + countPis c
 countPis _ = 0
 
 -- 字典提升：在 `TLam` 链索引 `idx` 的绑定子后插入 `TLam d`。
@@ -975,7 +992,7 @@ hasUnsolvedMetaValueFuel fuel sols v =
         case n of
           NVar _name _lvl sp => hasUnsolvedMetaListFuel (fuel - 1) sols sp
           NGlobal _g sp => hasUnsolvedMetaListFuel (fuel - 1) sols sp
-      VPi _name _implicit _rig dom clo => hasUnsolvedMetaValueFuel (fuel - 1) sols dom || hasUnsolvedMetaCloFuel (fuel - 1) sols clo
+      VPi _name _implicit _rig row dom clo => hasUnsolvedMetaValueFuel (fuel - 1) sols row || hasUnsolvedMetaValueFuel (fuel - 1) sols dom || hasUnsolvedMetaCloFuel (fuel - 1) sols clo
       VLam _name _rig clo => hasUnsolvedMetaCloFuel (fuel - 1) sols clo
       VCon _c args => hasUnsolvedMetaListFuel (fuel - 1) sols args
       VNat _n => False
@@ -1044,8 +1061,8 @@ levelEscapes limit depth (VNeutral n) =
   case n of
     NVar _name lvl sp => lvl >= limit || levelEscapesList limit sp
     NGlobal _g sp => levelEscapesList limit sp
-levelEscapes limit depth (VPi name implicit rig dom clo) =
-  levelEscapes limit depth dom || levelEscapesClo limit clo
+levelEscapes limit depth (VPi name implicit rig row dom clo) =
+  levelEscapes limit depth row || levelEscapes limit depth dom || levelEscapesClo limit clo
 levelEscapes limit depth (VLam name rig clo) = levelEscapesClo limit clo
 levelEscapes limit depth (VMeta m sp) = levelEscapesList limit sp
 levelEscapes limit depth (VCon c args) = levelEscapesList limit args
@@ -1082,7 +1099,7 @@ showTerm (TVar name i _) = name
 showTerm (TMeta m) = "?${m}"
 showTerm (TGlobal g) = g
 showTerm (TType l) = if levelToInt l == 0 then "Type" else "Type ${levelToInt l}"
-showTerm (TPi name implicit rig dom cod) =
+showTerm (TPi name implicit rig _row dom cod) =
   if name == "_" then
     "${showTerm dom} -> ${showTerm cod}"
   else if implicit then
@@ -1120,7 +1137,7 @@ showPiSig name implicit dom cod =
     "(" ++ name ++ " : " ++ showTypeSig dom ++ ") -> " ++ showTypeSig cod
 
 export showTypeSig : Term -> String
-showTypeSig (TPi name implicit rig dom cod) = showPiSig name implicit dom cod
+showTypeSig (TPi name implicit rig _row dom cod) = showPiSig name implicit dom cod
 showTypeSig (TCon c []) = c
 showTypeSig (TApp f a rig _sp) = "(" ++ showSigParenIfPi f ++ " " ++ showSigParenIfPi a ++ ")"
 showTypeSig (TCon c args) = "(" ++ c ++ showSigArgs args ++ ")"
@@ -1128,7 +1145,8 @@ showTypeSig (TRecord name args) = showSigAppText name args
 showTypeSig t = showTerm t
 
 showSigParenIfPi : Term -> String
-showSigParenIfPi (TPi name implicit rig dom cod) = "(" ++ showPiSig name implicit dom cod ++ ")"
+showSigParenIfPi (TPi name implicit rig _row dom cod) =
+  "(" ++ showPiSig name implicit dom cod ++ ")"
 showSigParenIfPi t = showTypeSig t
 
 showSigArgs : List (Term, Rig) -> String

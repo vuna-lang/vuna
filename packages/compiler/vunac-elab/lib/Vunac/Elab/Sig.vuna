@@ -33,7 +33,8 @@ export methodSigExprs : ClassMethod -> List Expr
 methodSigExprs m = append m.classMethodCtx [m.classMethodType]
 
 export arityFun : Int -> Term -> Term
-arityFun n res = if n <= 0 then res else TPi "_" False Rig0 (TType levelZero) (arityFun (n - 1) res)
+arityFun n res =
+  if n <= 0 then res else TPi "_" False Rig0 emptyRowTerm (TType levelZero) (arityFun (n - 1) res)
 
 methodMaxAppArity : String -> List (String, Expr) -> Int
 methodMaxAppArity pname methods =
@@ -75,7 +76,7 @@ maxInt2 a b = if a >= b then a else b
 -- 方法的显式参数各自的 multiplicity：逐 binder 按域判断，判据由调用方传入
 -- （`Elab` 的 `piBinderRig`——`Elab.Sig` 不重复定义擦除规则，保持单一入口）。
 export methodArgRigsOf : Term -> List Rig
-methodArgRigsOf (TPi name implicit rigB dom cod) = rigB :: methodArgRigsOf cod
+methodArgRigsOf (TPi name implicit rigB _row dom cod) = rigB :: methodArgRigsOf cod
 methodArgRigsOf _ = []
 
 -- ---------------------------------------------------------------------------
