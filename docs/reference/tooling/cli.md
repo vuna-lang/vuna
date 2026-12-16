@@ -127,9 +127,18 @@ vuna help [<command>...]
 `vunac-native` 写入；单独安装的库包/插件没有这个文件时回退编译期的版本号。
 
 `vuna check` 的检查面：`--lib`（默认，库面）、`--app`（`app/Main.vuna` 入口）、`--tests`
-（`tests/` 用例，测试上下文）、`--all`（三者全开）；多个 flag 可叠加，例如
-`--lib --app` 只查库面 + 入口。没有 `[export]` 也没有 `lib/` 的纯入口包在未给 scope flag
-时回退到 `--app`。
+（`tests/` 下的全部模块，不只用例——`tests/Support/` 这类支持模块也算；测试上下文）、
+`--all`（三者全开）；多个 flag 可叠加，例如 `--lib --app` 只查库面 + 入口。没有 `[export]`
+也没有 `lib/` 的纯入口包在未给 scope flag 时回退到 `--app`。
+
+`check --tests` 在测试文件 ≥ 20 个时先按 lib 面 check 一次（缓存命中时只读对象库）把本包与
+测试依赖的接口落盘，再逐文件增量精化（只精化当前模块，接口按该文件的 import 闭包读）；
+更少的文件预热反而比逐文件全量贵，不走预热。
+
+文件 ≥ 8 个时按进程分片：按 import 闭包大小装箱，片数默认按核数、`VUNA_CHECK_SHARDS=N`
+可覆盖（`0` / `1` = 不分片）；workspace 根会按依赖层把核数均分给成员，避免同层成员各起满核
+分片。分片只读接口、不写对象库，父进程按片序拼接 stdout，所以输出顺序与是否分片无关。
+未预热的包在片内仍是逐文件全量路径。
 
 `vuna-dev`（仓库专用，默认帮助只列一行入口）：
 
@@ -160,7 +169,7 @@ family / cost / matrix 词汇、`VUNA_OBS` 自采样、错误码枚举文档生�
 | `--fix` + `--dry-run` | 应用 / 预览自动修复（`lint`）；`check --fix` 只应用 warning 的 machine-applicable suggestion（当前：未使用 import） |
 | `--json` | 单行 JSON 输出（`lint --format json`、`map search`、`errors`、`dev suite`、`dev obs summarize`） |
 | `--format text\|json\|github\|sarif` | 诊断渲染格式（`lint`） |
-| `--jobs auto\|N` | 并行度（`test`；未给出时用 `[test].jobs`，`auto` 强制探测） |
+| `--jobs auto\|N` | 并行度（`test`；未给出时用 `[test].jobs`，`auto` 强制探测）。进程内线程桶默认关（`VUNA_PAR_THREADS` 打开）；纯 Process 通道（子进程）仍按 `--jobs` 并行 |
 | `--timeout SECS` | 单个 case 预算的上限（`test`；更紧的 family `timeout` 仍生效；模块 case 只约束运行，wrapper 构建另有构建预算） |
 | `--shard i/N` | 把选中 case 按耗时均分成 N 份、只跑第 i 份（`test`；CI 并行分片） |
 | `--filter` / `--select` / `--ignore` / `--only` / `--cost` / `--matrix` / `--backend` | 可重复筛选（按命令声明） |
