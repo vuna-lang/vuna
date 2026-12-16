@@ -1,9 +1,7 @@
-# 构建图公共部分：支持的系统、按系统取 pkgs 与工具集。
-# 这里只放纯函数/常量，不放任何派生（packages/checks/devShells 各自负责）。
+# 构建图公共部分：支持的系统、按系统取 pkgs 与外部工具集。
+# 这里只放纯函数 / 常量，不放任何派生。
 { nixpkgs }:
 let
-  inherit (nixpkgs) lib;
-
   # 自举锚点只有 x86_64-linux 发布产物，且构建期要执行它（编译器 / 插件派生都靠锚点编），
   # 所以这里只声明能真正构建的系统；锚点出多架构产物后再加。
   systems = [ "x86_64-linux" ];
@@ -38,7 +36,6 @@ let
       # wasm 产物的执行宿主（`wasm-host/run.mjs`）用 Node。
       pkgs.nodejs
     ];
-
 in
 {
   inherit
@@ -47,8 +44,6 @@ in
     wasmTools
     e2eTools
     ;
-
-  forAllSystems = lib.genAttrs systems;
 
   pkgsFor = system: nixpkgs.legacyPackages.${system};
 }
