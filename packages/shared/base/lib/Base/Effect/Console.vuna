@@ -27,7 +27,7 @@ export consoleEprint : {r : Row} -> String -> Eff (EffLabel ConsoleOp :: r) Int
 consoleEprint s = sendCore (EffLabel ConsoleOp) "console" (EPrint s)
 
 -- | 一阶 handler：`ret` 处理正常返回、`opH` 解释每个操作，结果行删除 `Console n`。`(key, name)` 与对应的 send 匹配。
-export handleConsole : {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : ConsoleOp i) -> (Base.Effect.Core.resIdx i o -> b) -> b) -> Eff ((EffLabel ConsoleOp) :: r) a -> Eff r b
+export handleConsole : {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : ConsoleOp i) -> (i -> b) -> b) -> Eff ((EffLabel ConsoleOp) :: r) a -> Eff r b
 handleConsole ret opH comp = handleCoreAt (EffLabel ConsoleOp) "console" ret opH comp
 
 -- ---------------------------------------------------------------
@@ -35,14 +35,14 @@ handleConsole ret opH comp = handleCoreAt (EffLabel ConsoleOp) "console" ret opH
 -- ---------------------------------------------------------------
 -- | 直连路径的 op 解释：宿主原语同步执行，answer 是裸值（后端把 `HostDirect` 叶子
 -- 改写成 `runMain (opH op pureK)` 时需要这个形状）。
-consoleOpHIOHost : {a : Type} -> (i : Type) -> (o : ConsoleOp i) -> (Base.Effect.Core.resIdx i o -> a) -> a
+consoleOpHIOHost : {a : Type} -> (i : Type) -> (o : ConsoleOp i) -> (i -> a) -> a
 consoleOpHIOHost i op k =
   case op of
     Print s => k $ natFromInt $ runHost (@vuna@host@print s)
     EPrint s => k (runHost (@vuna@prim_eff_eprint s))
 
 -- | 库机器上的 op 解释：行是 `Eff [HostOp]`，原语直接在同一行里执行。
-consoleOpHILib : {a : Type} -> (i : Type) -> (o : ConsoleOp i) -> (Base.Effect.Core.resIdx i o -> Eff [HostOp] a) -> Eff [HostOp] a
+consoleOpHILib : {a : Type} -> (i : Type) -> (o : ConsoleOp i) -> (i -> Eff [HostOp] a) -> Eff [HostOp] a
 consoleOpHILib i op k =
   case op of
     Print s =>

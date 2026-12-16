@@ -14,7 +14,7 @@ prog = do
 ret : Int -> Eff [FsOp] Int
 ret a = pure a
 
-opH : (i : Type) -> (o : FsOp i) -> (Eff.resIdx i o -> Eff [FsOp] Int) -> Eff [FsOp] Int
+opH : (i : Type) -> (o : FsOp i) -> (i -> Eff [FsOp] Int) -> Eff [FsOp] Int
 opH i op k = case op of
   ReadFile p => do
     s <- fsReadFile p

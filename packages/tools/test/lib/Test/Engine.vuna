@@ -440,7 +440,7 @@ handleAction : Eff [TestActionOp, TestEnv] Unit -> Eff [TestEnv] Unit
 handleAction comp = handleCoreAt (EffLabel TestActionOp) "action" (\x => x) actionOpH comp
 
 -- | 内部：`RunAction` 在当前帧下运行子计算；其余效应由外层 handler 链解释。
-actionOpH : {b : Type} -> (i : Type) -> (o : TestActionOp i) -> (resIdx i o -> b) -> b
+actionOpH : {b : Type} -> (i : Type) -> (o : TestActionOp i) -> (i -> b) -> b
 actionOpH i (RunAction sub) k = k $ MkScopedValue $ handleScopedDirect sub
 
 -- | 内部：handler 的正常返回：读出累加后的 bundle。
@@ -451,7 +451,7 @@ bodyRet ref u =
     pure (b, u)
 
 -- | 内部：`TestEnv` 的 op 解释；bundle 原地累加（`MutRef`），`HostCall` 走宿主解释器。
-testOpHWith : {r : Row} -> ((i : Type) -> TestHostOp i -> Eff r i) -> Env -> MutRef.MutRef Bundle -> (i : Type) -> (o : TestEnv i) -> (resIdx i TestEnv -> Eff (MutOp :: r) (Bundle, Unit)) -> Eff (MutOp :: r) (Bundle, Unit)
+testOpHWith : {r : Row} -> ((i : Type) -> TestHostOp i -> Eff r i) -> Env -> MutRef.MutRef Bundle -> (i : Type) -> (o : TestEnv i) -> (i -> Eff (MutOp :: r) (Bundle, Unit)) -> Eff (MutOp :: r) (Bundle, Unit)
 testOpHWith host env ref i AskEnv k = k env
 testOpHWith host env ref i (Emit kind payload) k =
   do

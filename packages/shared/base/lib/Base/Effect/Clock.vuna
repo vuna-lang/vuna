@@ -24,7 +24,7 @@ export clockSleepMicros : {r : Row} -> Int -> Eff (EffLabel ClockOp :: r) Int
 clockSleepMicros us = sendCore (EffLabel ClockOp) "clock" (SleepMicros us)
 
 -- | 一阶 handler：`ret` / `opH` 由调用方给出，结果行删除 `ClockOp`。
-export handleClock : {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : ClockOp i) -> (Base.Effect.Core.resIdx i o -> b) -> b) -> Eff ((EffLabel ClockOp) :: r) a -> Eff r b
+export handleClock : {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : ClockOp i) -> (i -> b) -> b) -> Eff ((EffLabel ClockOp) :: r) a -> Eff r b
 handleClock ret opH comp = handleCoreAt (EffLabel ClockOp) "clock" ret opH comp
 
 -- ---------------------------------------------------------------
@@ -32,7 +32,7 @@ handleClock ret opH comp = handleCoreAt (EffLabel ClockOp) "clock" ret opH comp
 -- ---------------------------------------------------------------
 -- | 带 `ClockOp` 行的 op 解释：时间走 `effTimeUs_host`，睡眠走 `@vuna@host@sleep` 后写穿继续
 -- （answer 行是宿主行 `[HostOp]`）。
-clockOpHIOHost : {a : Type} -> (i : Type) -> (o : ClockOp i) -> (Base.Effect.Core.resIdx i o -> Eff [HostOp] a) -> Eff [HostOp] a
+clockOpHIOHost : {a : Type} -> (i : Type) -> (o : ClockOp i) -> (i -> Eff [HostOp] a) -> Eff [HostOp] a
 clockOpHIOHost i op k =
   case op of
     Now =>

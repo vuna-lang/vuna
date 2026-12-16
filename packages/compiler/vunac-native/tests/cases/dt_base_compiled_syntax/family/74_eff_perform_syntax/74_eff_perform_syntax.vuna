@@ -6,7 +6,7 @@ import Base.Data.List as List
 import Base.Class.Monad as Monad
 import Base.Data.Nat as Nat
 
-mockOpH : {a : Type} -> (i : Type) -> (o : ConsoleOp i) -> (Eff.resIdx i o -> a) -> a
+mockOpH : {a : Type} -> (i : Type) -> (o : ConsoleOp i) -> (i -> a) -> a
 mockOpH i op k = case op of
   Print s => k 5
   EPrint s => k 0

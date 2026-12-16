@@ -24,7 +24,7 @@ progReal =
 mret : Int -> Int
 mret a = a
 
-mopH : (i : Type) -> (o : EnvOp i) -> (Eff.resIdx i o -> Int) -> Int
+mopH : (i : Type) -> (o : EnvOp i) -> (i -> Int) -> Int
 mopH i op k =
   case op of
     GetEnv name => k ""

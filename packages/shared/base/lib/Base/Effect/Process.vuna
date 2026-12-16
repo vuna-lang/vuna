@@ -140,11 +140,11 @@ processErrorText (ProcessTooManyChildren p) = "process: ${p}: too many concurren
 processErrorText (ProcessHostIo p) = "process: ${p}: host I/O error"
 
 -- | 一阶 handler：`ret` / `opH` 由调用方给出，结果行删除 `ProcessOp`。
-export handleProcess : {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : ProcessOp i) -> (Base.Effect.Core.resIdx i o -> b) -> b) -> Eff ((EffLabel ProcessOp) :: r) a -> Eff r b
+export handleProcess : {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : ProcessOp i) -> (i -> b) -> b) -> Eff ((EffLabel ProcessOp) :: r) a -> Eff r b
 handleProcess ret opH comp = handleCoreAt (EffLabel ProcessOp) "process" ret opH comp
 
 -- | 内部：以 `onExit` 决定 `SelfExit c` 语义的宿主操作解释——真实路径传 `exit`（进程结束、不返回），观察路径传 `pure`（退出码交给续延）。answer 行是宿主行。
-processOpHIOWith : {a : Type} -> (i : Type) -> (o : ProcessOp i) -> (Base.Effect.Core.resIdx i o -> Eff [HostOp] a) -> Eff [HostOp] a
+processOpHIOWith : {a : Type} -> (i : Type) -> (o : ProcessOp i) -> (i -> Eff [HostOp] a) -> Eff [HostOp] a
 processOpHIOWith i op k =
   case op of
     SelfArgs =>
@@ -217,7 +217,7 @@ processHostStatus : {r : Row} -> Eff r Int
 processHostStatus = hostSync @vuna@prim_eff_hostStatus
 
 -- | 带 `ProcessOp` 行的 op 解释：启动失败读状态槽抛 typed error，答案行是 `[ProcessErrorOp]`。
-processOpHIOWithHost : {a : Type} -> (i : Type) -> (o : ProcessOp i) -> (Base.Effect.Core.resIdx i o -> Eff [ProcessErrorOp] a) -> Eff [ProcessErrorOp] a
+processOpHIOWithHost : {a : Type} -> (i : Type) -> (o : ProcessOp i) -> (i -> Eff [ProcessErrorOp] a) -> Eff [ProcessErrorOp] a
 processOpHIOWithHost i op k =
   case op of
     SelfArgs =>
@@ -292,7 +292,7 @@ processErrorRet : {a : Type} -> a -> Result a
 processErrorRet a = Ok a
 
 -- | 内部：`runProcessError` 的 op 解释——`ProcessFail e` 直接变 `Err (processErrorText e)`（不恢复续延）。
-processErrorOpHR : {a : Type} -> (i : Type) -> (o : ProcessErrorOp i) -> (Base.Effect.Core.resIdx i o -> Result a) -> Result a
+processErrorOpHR : {a : Type} -> (i : Type) -> (o : ProcessErrorOp i) -> (i -> Result a) -> Result a
 processErrorOpHR i op _ =
   case op of
     ProcessFail e => Err (processErrorText e)

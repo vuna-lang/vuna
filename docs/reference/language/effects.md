@@ -135,13 +135,13 @@ handle comp {
 ```
 
 - 合成 λ 的第一个参数是结果索引（隐式擦除），第二个是 op，第三个是续延 `k`：alt 的 pattern
-  **只含构造子实参**，不补通配；`k` 的类型是 `resIdx i (Ctor pats)`（归约到该构造子的结果
-  索引），依赖匹配下按构造子索引收窄。同一 handle 块的所有 op 子句共用一个续延 binder 名
+  **只含构造子实参**，不补通配；`k` 的类型就是该构造子的结果索引（`Ctor pats` 的索引），以
+  依赖匹配按构造子索引收窄。同一 handle 块的所有 op 子句共用一个续延 binder 名
   （`PS_HandleContinuationNameMismatch`），续延是 ω。
 - `handleWithLabel` / `handleWithAtLabel` 的 handler 类型显式写成
-  `(i : Type) -> (o : sigOf sig i) -> (resIdx i o -> b) -> b`，这是 `handleCore` 的裸
+  `(i : Type) -> (o : sigOf sig i) -> (i -> b) -> b`，这是 `handleCore` 的裸
   `h : Type` 做不到的（否则 clause 里的 `case o of ...` 拿不到族、`k` 拿不到续延域）。
-  `sig` 是**擦除量**（类型级函数不能作显式类型实参）；`resIdx` 是索引投影。
+  `sig` 是**擦除量**（类型级函数不能作显式类型实参）。
 - **参数化 op 族**（State / Reader 的 `k = 1`，Console 等 `k = 0`）：标签 =
   `EffLabel (<Op> <params…>)`，降级点按 `k` 给族参数补洞；结果索引由构造子匹配收窄。
 - **op 族从 clause 构造子推断**：所有 clause 头构造子必须同族（`TC_HandleClauseFamilyMismatch`），
@@ -250,8 +250,9 @@ effect console
 
 当前表示是**结果索引的效应行**：`Eff r a` 是擦除后的 thunk；op 族以结果类型为最后索引
 （`ConsoleOp : Type -> Type`），handler 形如
-`(i : Type) -> (o : f i) -> (resIdx i o -> b) -> b`。`resIdx` 让每个构造子拿到自己的续延域；
-否则 native / wasm 会把 `k` 单态化成第一个分支的域。
+`(i : Type) -> (o : f i) -> (i -> b) -> b`，续延域就是该 op 的结果索引。结果索引是擦除量，
+codegen 按类型头判定不透明（`Elab.Meta.valueOpaqueScoped`），所以 `k` 不会被单态化成
+某个分支的索引。
 
 运行时类型不可命名时用「不透明值 + 恒等 cast」表示：data 字段存后端的一个值槽，构造子实参与
 binder 使用点是恒等 `IrCast` / `prim_erase`。判据是 `Elab.Meta.valueOpaqueScoped`（精化与

@@ -61,7 +61,7 @@ handleProbe : {a : Type} -> {r : Row} -> Eff (EffLabel ProbeOp :: r) a -> Eff r 
 handleProbe comp = handleCoreAt (EffLabel ProbeOp) "probe" (\a => a) probeOpH comp
 
 -- | 内部：探针的 op 解释。
-probeOpH : {a : Type} -> (i : Type) -> (o : ProbeOp i) -> (resIdx i o -> a) -> a
+probeOpH : {a : Type} -> (i : Type) -> (o : ProbeOp i) -> (i -> a) -> a
 probeOpH i ProbeAsk k = k 7
 probeOpH i ProbeText k = k "seven"
 probeOpH i ProbeBig k = k bigText
