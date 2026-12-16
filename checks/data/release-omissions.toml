@@ -12,4 +12,4 @@ reason = "slow 包内 case 约 28 条长期红（steps_native 家族 + registry 
 [[omit]]
 name = "vuna-tests-verify"
 issue = "gh#1214"
-reason = "verify-compile 的编译侧缺口：classes_files/15_parametric_deriving 在 --opt 2 下不收敛（20 min / 13 GB）卡死 @0/4（gh#1214）；修好后放回 nightly（分片跟踪 gh#1128）"
+reason = "verify-compile 用锚点编译器编译每条 interp case；锚点还是修复前的 codegen，classes_files/15_parametric_deriving 在 --opt 2 下不收敛卡死 @0/4；锚点前进到含该修复的发布后放回 nightly（分片跟踪 gh#1128）"

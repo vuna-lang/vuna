@@ -1,8 +1,9 @@
 -- `Native.Devirt` 的单元测试：静态字典去虚化。
 --
--- 锁三件事：零参 CAF 定义体是构造子时，`(IrGlobal caf).field` 折成对应实参、
+-- 锁这几件事：零参 CAF 定义体是构造子时，`(IrGlobal caf).field` 折成对应实参、
 -- `case (IrGlobal caf) of MkDict …` 选中分支并代入；定义体不是构造子 / 字段未知 /
--- 非常量字段不折。`prim_erase` 包装也在这里折掉（字典字段经擦除 cast 使用）。
+-- 非常量字段不折；字典引用环上的 CAF 不折（递归字典每折一次都会在副本里重新制造同一
+-- 投影，规模跨遍相乘）。`prim_erase` 包装也在这里折掉（字典字段经擦除 cast 使用）。
 module Devirt where
 
 import Base
@@ -108,8 +109,112 @@ eraseDef =
     False
     Nothing
 
+-- 递归字典：方法字段引用字典自身（`Show (T a)` 展开后的形状）。折叠会把这个方法体
+-- 复制进调用点、并在副本里重新制造同一投影，规模不收敛，必须保留投影。
+recDictDef : IrDef
+recDictDef =
+  IrDef
+    "recDict"
+    0
+    []
+    Nothing
+    (IrCtor "Dict_Test" "Dict_Test.Mk" Nothing [IrLam [b0] (Just IrTyOpaque) (IrVar b0), IrGlobal "recDict"])
+    True
+    False
+    Nothing
+
+recProjDef : IrDef
+recProjDef =
+  IrDef
+    "recUser"
+    0
+    []
+    Nothing
+    (IrProj (IrGlobal "recDict") "Dict_Test" "meth" (Just IrTyOpaque))
+    True
+    False
+    Nothing
+
+-- 互引用的一对字典：同样在环上。
+pairADef : IrDef
+pairADef =
+  IrDef
+    "pairA"
+    0
+    []
+    Nothing
+    (IrCtor "Dict_Test" "Dict_Test.Mk" Nothing [IrLam [b0] (Just IrTyOpaque) (IrVar b0), IrGlobal "pairB"])
+    True
+    False
+    Nothing
+
+pairBDef : IrDef
+pairBDef =
+  IrDef
+    "pairB"
+    0
+    []
+    Nothing
+    (IrCtor "Dict_Test" "Dict_Test.Mk" Nothing [IrLam [b0] (Just IrTyOpaque) (IrVar b0), IrGlobal "pairA"])
+    True
+    False
+    Nothing
+
+pairProjDef : IrDef
+pairProjDef =
+  IrDef
+    "pairUser"
+    0
+    []
+    Nothing
+    (IrProj (IrGlobal "pairA") "Dict_Test" "meth" (Just IrTyOpaque))
+    True
+    False
+    Nothing
+
+-- 指向环、自己不在环上的字典：照常折叠（跳过整个环的上级会白丢优化）。
+feedDef : IrDef
+feedDef =
+  IrDef
+    "feed"
+    0
+    []
+    Nothing
+    (IrCtor "Dict_Test" "Dict_Test.Mk" Nothing [IrLam [b0] (Just IrTyOpaque) (IrVar b0), IrGlobal "pairA"])
+    True
+    False
+    Nothing
+
+feedProjDef : IrDef
+feedProjDef =
+  IrDef
+    "feedUser"
+    0
+    []
+    Nothing
+    (IrProj (IrGlobal "feed") "Dict_Test" "meth" (Just IrTyOpaque))
+    True
+    False
+    Nothing
+
 defs : List IrDef
-defs = [dictDef, nonCafDef, projDef, caseDef, unknownFieldDef, dynDef, eraseDef]
+defs =
+  [
+    dictDef,
+    nonCafDef,
+    projDef,
+    caseDef,
+    unknownFieldDef,
+    dynDef,
+    eraseDef,
+    recDictDef,
+    recProjDef,
+    pairADef,
+    pairBDef,
+    pairProjDef,
+    feedDef,
+    feedProjDef
+  ]
 
 out : List IrDef
 out = firstOf (devirtualizeDefs recs defs)
@@ -132,7 +237,7 @@ problems : List String
 problems =
   filter
     (\s => s /= "")
-    [check "projection resolves" True (bodyIs (IrGlobal "impl") (bodyOf "projUser" out)), check "case resolves" True (bodyIs (IrGlobal "impl") (bodyOf "caseUser" out)), check "unknown field kept" True (hasProjOf "dict" "nope" (bodyOf "unknownUser" out)), check "non-caf kept" True (hasProjOf "dyn" "meth" (bodyOf "dynUser" out)), check "erase wrapper gone" False (hasErase (bodyOf "eraseUser" out)), check "erase keeps application shape" True (isAppOf 3 (bodyOf "eraseUser" out)), check "only expected defs changed" True changedOut]
+    [check "projection resolves" True (bodyIs (IrGlobal "impl") (bodyOf "projUser" out)), check "case resolves" True (bodyIs (IrGlobal "impl") (bodyOf "caseUser" out)), check "unknown field kept" True (hasProjOf "dict" "nope" (bodyOf "unknownUser" out)), check "non-caf kept" True (hasProjOf "dyn" "meth" (bodyOf "dynUser" out)), check "erase wrapper gone" False (hasErase (bodyOf "eraseUser" out)), check "erase keeps application shape" True (isAppOf 3 (bodyOf "eraseUser" out)), check "recursive dict kept" True (hasProjOf "recDict" "meth" (bodyOf "recUser" out)), check "mutual dict kept" True (hasProjOf "pairA" "meth" (bodyOf "pairUser" out)), check "dict feeding a cycle folds" True (bodyIs (IrGlobal "pairA") (bodyOf "feedUser" out)), check "only expected defs changed" True changedOut]
 
 check : String -> Bool -> Bool -> String
 check label want got = if want == got then "" else label ++ ": drifted"
