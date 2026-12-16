@@ -5575,7 +5575,7 @@ buildWithDump level fullChecks cacheSalt cachedUnits program printResult dump =
                                         -- 碰 scratch 时这里会先炸，不会漏映射后带病出产物。
                                         drift = funcsScratchAccess keptFuncs /= needs.inScratch
                                         -- 观测的 bss / 只读片段只在程序真的引用 obs 原语时进产物：
-                                        -- 不分配、不观测的程序 runtime.s 逐字节不变（`vuna-native-artifact` 守）；
+                                        -- 不分配、不观测的程序不引入观测运行时；
                                         -- `alloc` 的采样本能引用 `obs_mem_tick`，分配型程序会把观测运行时装进来。
                                         usesObs = anyMem (map nativeFuncLabelOf keptFuncs) [nativeRtLabel "obs_level", nativeRtLabel "obs_mem_tick"]
                                         obsBssAll = if usesObs then obsBss else []

@@ -236,9 +236,8 @@ warning 不会被自动修。
   首行片段断言并存；`--bless-diag` 在 runner 内写盘。
 - `checks/lib/diag-located.sh`：结构化诊断必须有主 span，或带显式 `absent` 理由并逐码登记在
   `checks/data/diag-located.allow`（只减不增）。
-- `checks/lib/diag-coverage.sh`：目录码 vs 结构化夹具覆盖门禁（allowlist 记录缺口、基线
-  `checks/data/diag-coverage.min` 防回退；不可达码在 `checks/data/diag-unreachable.txt` 登记
-  原因）。
+- `checks/lib/diag-coverage.sh`：目录码 vs 结构化夹具覆盖门禁（allowlist 记录缺口、脚本内的
+  下限常量防回退；不可达码在 `checks/data/diag-unreachable.txt` 登记原因）。
 - `checks/lib/diag-style.sh`：文案规范（句号 / 大小写 / 空白 / 占位符），专有名词例外逐码
   allowlist。
 - `vuna check .`、全量 suite、`nix build .#vunac-native` 必须通过。

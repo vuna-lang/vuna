@@ -83,9 +83,8 @@ fi
 
 catalog_n=$(wc -l < "$tmp/catalog.txt" | tr -d " ")
 covered_n=$(wc -l < "$tmp/covered.txt" | tr -d ' ')
-minfile=checks/data/diag-coverage.min
-min=0
-if [ -f "$minfile" ]; then min=$(tr -d '[:space:]' < "$minfile"); fi
+# 覆盖下限：防回退的常量（新增结构化夹具后由维护者上调）。
+min=224
 if [ "$covered_n" -lt "$min" ]; then
   echo "diag-coverage: coverage regressed: ${covered_n}/${catalog_n} < baseline ${min}" >&2
   exit 1

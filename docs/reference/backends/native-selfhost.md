@@ -80,7 +80,6 @@ nix develop .#check-native -c bash checks/lib/backend-check.sh --compiler native
 - **内存与回收形状**：`VUNA_NATIVE_GC_LOG=1` 逐次打印 `live` / `gen`，以及归因用的 `span`
   （本次扫的栈字节）、`segs` / `mapped`、`objs`、`gcus`；`VUNA_NATIVE_MEM_LIMIT` 显式设成硬
   上限（整仓实验必须设，缺省会随 live 自动抬高）。开关语义见 [native-runtime.md](native-runtime.md)。
-- **产物尺寸漂移**：`checks.vuna-native-artifact`（`runtime.s` / `Main.s` 逐字节基线）。
 - **IR 稳定性 / 重放**：`VUNA_KEEP_PLUGIN_IR=1` 会把 `<out>/.vuna-ir-native` 载荷落盘，它是
   `checks.vuna-native-ir-stability` 的重放输入；native 的 pass 链也可以脱离整条编译命令单独
   重跑（`vuna-native-ir --after native.<pass> packages/compiler/vunac`，见

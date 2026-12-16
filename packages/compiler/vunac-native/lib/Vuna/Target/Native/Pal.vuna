@@ -16,8 +16,8 @@ import Base.Data.List as List
 -- ---------------------------------------------------------------
 -- syscall 号（x86-64，`arch/x86/entry/syscalls/syscall_64.tbl`）
 -- ---------------------------------------------------------------
--- | 名字 → syscall 号。未知名返回 -1：调用点只允许写常量名，写错会让产物与
---   `native-artifact` 基线不一致（构建期即失败），不会静默落到某个有效 syscall。
+-- | 名字 → syscall 号。未知名返回 -1：调用点只允许写常量名，写错会在
+--   `vuna-native-surface` 的基线 diff 里显形，不会静默落到某个有效 syscall。
 export sysNr : String -> Int
 sysNr "read" = 0
 sysNr "write" = 1
