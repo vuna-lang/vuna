@@ -169,7 +169,7 @@ grep '"name":"vuna.def.elab"' _scratch/trace/*.jsonl \                # level 2 
 - 真实阶段读数成对给。`vuna check .` 是**三段收敛**而非冷/热两档（实测空 store：
   21.2 s → 5.9 s → 5.8 s → 57 ms：冷精化 → 重写接口/单元 → 全命中），只报「热 57 ms」或
   「冷 21 s」都会误导；
-- 按面跑闸门：`nix run .#vuna-run-tests -- --only dt`、`nix run .#vuna -- check .`
+- 按面跑闸门：`nix develop .#check -c vuna-test --all --only dt`、`nix run .#vuna -- check .`
   （唯一 DT 自检）、必要时全量 + `checks` 门禁（CI 口径）；
 - 修好标准是**增长率变了**（例如 n²→线性），不是「这次快了几秒」。
 
@@ -185,7 +185,7 @@ grep '"name":"vuna.def.elab"' _scratch/trace/*.jsonl \                # level 2 
   154/164/187/254/397 ms；脏模块增量探针 1000/2000/4000/8000 = 231/435/1115/3116 ms；
   `map` 冷 2.2–2.5 s / 热 0.16–0.17 s。
 - 探针产物一律放 `_scratch/`（gitignored）；`git status` 里出现探针文件就是违反纪律。
-- 测试用 `nix run .#vuna-run-tests -- --only <章节>` 过滤，别为定位跑全量章节。
+- 测试用 `nix develop .#check -c vuna-test --all --only <章节>` 过滤，别为定位跑全量章节。
 - 大包（`compiler`）闭包远大于单模块探针；**不要拿单模块探针的绝对时间推断全包时间**，
   只比同 slug 修前/修后。
 - 探针 `rc=70` 是 `diagInternal`（内部错/不变式，例如 `IC_FuelExhausted`：实测 `case`
@@ -200,7 +200,7 @@ grep '"name":"vuna.def.elab"' _scratch/trace/*.jsonl \                # level 2 
 - **签名/告警不变式的验收方式**：这类「只改容器不改语义」的优化，除了增长率表，还要
   用 `check --warnings` 对比旧/新二进制的**逐字节输出**，以及整仓
   `pack --no-compile` 的 `diff -r`（本轮的四处改动两者都通过）。
-- `nix run .#vuna-run-tests` 默认用**测试专用根** `~/.vuna/test-state`（suite 会故意截断
+- `nix develop .#check -c vuna-test --all` 默认用**测试专用根** `~/.vuna/test-state`（suite 会故意截断
   store 里的对象，不能与开发缓存共用）。要量冷读数就直接
   `VUNA_PKG_STATE=$(mktemp -d) nix run .#vuna -- test --all`。
 

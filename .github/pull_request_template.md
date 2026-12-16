@@ -25,7 +25,7 @@ Closes #N / Refs #N（PR-only 改动写 `no issue` 并加 `no-issue` 标签）
 ## 验证（跑过 / 没跑）
 
 - [ ] `nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main`（CI 自动；必需检查 `verify / gate`）
-- [ ] 相关 suite：`nix run .#vuna-run-tests -- --only <owner/family>`
+- [ ] 相关 suite：`nix develop .#check -c vuna-test --all --only <owner/family>`
 - [ ] 按改动面跑过对应本地门禁（`vuna-dev verify run --profile pr|main|nightly`）
 - [ ] 未跑：
 

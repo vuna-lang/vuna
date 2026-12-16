@@ -67,7 +67,7 @@ needs() {
   return 1
 }
 
-# 仓库根：向上找 checks/ledger/features.toml（与 nix/build/run-tests.nix 同口径）。
+# 仓库根：向上找 checks/ledger/features.toml。
 repo=$PWD
 while [ ! -f "$repo/checks/ledger/features.toml" ]; do
   if [ "$repo" = / ]; then

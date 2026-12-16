@@ -9,7 +9,7 @@
 #   n/a         该后端没有读数（wasm 不插桩；或程序没有堆）
 #
 # 这只读报告、不起构建；生成报告用：
-#   nix run .#vuna-perf -- --target all --json /tmp/programs.json
+#   nix develop .#check -c bash bench/run.sh --target all --json /tmp/programs.json
 set -eu
 
 report=${1:?usage: zero-gc.sh REPORT.json [--json-out FILE]}

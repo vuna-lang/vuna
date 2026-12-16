@@ -295,7 +295,7 @@ obsSample     : String -> Int -> (Int -> a) -> a
 
 下面的命令固定用 `./result/bin/vuna`（同一个二进制反复采样，避免 `nix run` 的每次求值
 开销影响读数）；先 `nix build .#vuna --out-link result`——`result` 是共享 out-link，可能指向
-旧二进制或别的产物（例如 `vuna-wasm-browser-smoke`）：
+旧二进制或别的产物（例如上一次 `nix build .#vunac-native`）：
 
 ```console
 d=$(mktemp -d); VUNA_PKG_STATE="$d/store" nix run .#vuna-dev -- obs run --level 1 --sample cpu \
@@ -386,7 +386,7 @@ vuna-dev obs validate TRACE
 | `.cpuprofile` | `vuna-dev obs convert --to cpuprofile` → 拖进 Chrome DevTools / Perfetto 的 CPU Profile 视图 | 已实现（`nodes` 父链 + `samples`/`timeDeltas`，只吃 `vuna.sample.cpu`） |
 | speedscope | `vuna-dev obs convert --to speedscope` → <https://www.speedscope.app> 打开 | 已实现（evented profile，`unit:microseconds`） |
 | 火焰图 | `--to folded` + `flamegraph.pl`（nixpkgs `FlameGraph`） | 已实现（根在前、同名栈合并、按栈名排序） |
-| Linux perf | `perf record -g`（调用图）+ 符号归因；产物没有 `.debug_line` / `.vuna` 行表 | 手动，见 `nix/tools/obs.sh` |
+| Linux perf | `perf record -g`（调用图）+ 符号归因；产物没有 `.debug_line` / `.vuna` 行表 | 手动，见 `scripts/dev/obs.sh` |
 | gdb | 未 strip 的产物保留符号：`bt` 给出 mangled 值名，没有 `.vuna` 行 | 手动 |
 
 格式边界（改实现时同步改这里）：
@@ -401,7 +401,7 @@ vuna-dev obs validate TRACE
 - **`folded` 的行序**是栈名字典序（不是计数序），这是确定性要求；火焰图渲染器自己会按宽度
   排布，不依赖输入行序。
 
-`perf` / `gdb` / `valgrind` **不在**默认 devShell（避免构建图变重）；`nix/tools/obs.sh` 在缺工具时
+`perf` / `gdb` / `valgrind` **不在**默认 devShell（避免构建图变重）；`scripts/dev/obs.sh` 在缺工具时
 给出可操作提示，`perf record` 需要 `perf_event_open` 权限，Nix 沙箱常拒 ⇒ **perf 路径不进
 `checks` 门禁**，只做手动验证。
 

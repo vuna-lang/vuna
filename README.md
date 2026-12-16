@@ -32,7 +32,7 @@ vuna 是一个函数式编程语言，本仓库是它的编译器与工具链。
 
 ```console
 nix develop .#check                            # cc / 插件二进制 + VUNA_*（门禁与本地循环）
-nix run .#vuna -- help                         # 产品 CLI（stage 1，按当前源码构建）
+nix run .#vuna -- help                         # 产品 CLI（编译期用自举锚点，插件按当前源码构建）
 
 # ad-hoc 单文件：无 manifest 时只有 base 上下文，自动获得 Core 并注入 Base
 cat > hello.vuna <<'EOF'
@@ -58,9 +58,9 @@ nix run .#vuna -- pack hello-pkg --out hello-out   # 单包产物：hello-out/bi
 ./hello-out/bin/hello-pkg                          # -> 7
 
 # 测试 / 格式化 / 文档
-nix run .#vuna-run-tests                            # 原生 suite（vuna test --all）
-nix run .#vuna-run-tests -- --list                  # 列出章节/case（--only <章节>/--filter PAT）
-nix run .#backend-check -- --compiler native --scope parity  # 自举编译器跑 parity（CI 同款；见 `docs/reference/tooling/testing-gates.md`）
+nix develop .#check -c vuna-test --all             # 原生 suite（vuna test --all）
+nix develop .#check -c vuna-test --all --list      # 列出章节/case（--only <章节>/--filter PAT）
+nix develop .#check-native -c bash checks/lib/backend-check.sh --compiler native --scope parity  # 自举编译器跑 parity（CI 同款；见 `docs/reference/tooling/testing-gates.md`）
 nix run .#vuna -- fmt --check hello-pkg        # 格式化检查（也可逐个给文件/目录）
 nix run .#vuna -- lint packages/compiler/vunac-elab/lib/Vunac/Elab/Term.vuna   # 风格检查（文件或目录）
 nix run .#vuna -- doc                          # 生成 docs/api.html（gitignored）
@@ -69,11 +69,14 @@ nix run .#vuna -- doc                          # 生成 docs/api.html（gitignor
 自己新建包：`vuna.toml` + `app/Main.vuna`，入口 `main : Eff r a`，效果 API 是 `Base.Effect.*` 的标签 + handler（宿主原语是隐藏名，只有第一方包可引用）。
 格式（manifest、workspace、`[export]`）见 [packages.md](docs/reference/tooling/packages.md)。
 
-编译器选取：默认 `nix run .#vuna -- <subcommand>`（按当前源码构建）；需要固定二进制时先
-`nix build .#vuna --out-link result`，再用 `./result/bin/vuna`（`result` 是共享 out-link，可能
-指向别的产物或旧二进制）；远端稳定版是 `nix run vuna -- <subcommand>`（注册表别名）。
+编译器选取：默认 `nix run .#vuna -- <subcommand>`（编译期用自举锚点 + 当前源码构建的插件）；
+需要固定二进制时先 `nix build .#vuna --out-link result`，再用 `./result/bin/vuna`（`result` 是
+共享 out-link，可能指向别的产物或旧二进制）。安装与三方用法（`nix profile install`、flake input、
+`lib.mkVunaPackage`）见 [nix.md](docs/reference/tooling/nix.md)；
+`nix run vuna -- <subcommand>` 是注册表别名，需要先
+`nix registry add vuna github:vuna-lang/vuna`。
 改工具链 / 插件自身：`nix build .#vuna` 只重建改动的插件派生；不想经 Nix、直接用宿主对象库
-时用 `nix/tools/dev-loop.sh -p <pkg> -- <cmd>`（口径见 [tooling.md §0](docs/reference/tooling/index.md)）。
+时用 `scripts/dev/dev-loop.sh -p <pkg> -- <cmd>`（口径见 [tooling.md §0](docs/reference/tooling/index.md)）。
 
 提交门禁：`pre-commit` 只对 staged 的 `.vuna` / `.nix` 跑 fmt / lint / nixfmt——全仓口径由 CI 独占
 （`vuna-fmt` / `vuna-lint` / `vuna-typecheck-*`，gh#1094），本地需要时手动跑
@@ -160,10 +163,10 @@ manifest，不向上找。命令语义与包格式
 ├── bootstrap.lock    # 自举锚点：上一版发布产物的版本 / 地址 / sha256（由 pin-bootstrap.sh 生成）
 ├── wasm-host/ # wasm 产物的 WASI preview1 宿主（Node / 浏览器共用）+ Node loader
 ├── checks/ledger/ # 测试账本与 suite 全局名单（各包 tests/ 有自己的 suite）
-├── bench/     # 生成程序与编译器基准（nix run .#vuna-bench / .#vuna-perf / .#vuna-artifacts）
+├── bench/     # 生成程序与编译器基准（bash bench/bootstrap.sh / run.sh / artifact.sh，在 .#check 里跑）
 ├── .agents/   # AI 规则（rules/）与场景技能（skills/）
 ├── vscode/    # VSCode 扩展（语法高亮 + LSP 客户端 + lint/fmt/check/build；提交 dist/）
-├── nix/       # 构建图（build/）+ CI 门禁（checks/）+ 自举闭包断言 + 开发工具
+├── nix/       # 构建图（build/）+ 自举编译器闭包断言（bootstrap/）；仓库脚本在 checks/ 与 scripts/
 ├── docs/      # 分层文档（见 AGENTS.md 导航）
 ├── vuna.toml  # workspace 根（只有 [workspace] + 工具配置）；members 见文件
 └── flake.nix  # 输入与 outputs 委托（构建图在 nix/）

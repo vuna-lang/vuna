@@ -22,7 +22,7 @@ let
     pkgs.binaryen
   ];
 
-  # CI e2e / 本地 `nix run .#vuna-run-tests` 的 PATH：两个后端的外部工具
+  # CI e2e / 本地 `.#check` 的 PATH：两个后端的外部工具
   # （native 的 cc/as/ld、wasm 的 wasm-tools / Node）加上脚本用到的 git/jq。
   # devShell 与 checks 共用这一份，避免「本地能跑、CI 缺工具」。
   e2eTools =
