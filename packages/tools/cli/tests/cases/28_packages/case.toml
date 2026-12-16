@@ -41,7 +41,7 @@ exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/pkgs/01_workspace\" 2>&1"]
 merge = true
 timeout = 300
 exit = 0
-out-contains = ["1 case(s), 0 failed, 0 skipped"]
+out-contains = ["vuna tests passed (1 checks)"]
 
 [[observe]]
 exec = ["sh", "-c", "mkdir -p \"$TMPDIR/pkgs\"; dst=\"$TMPDIR/pkgs/02_abstract\"; rm -rf \"$dst\"; cp -R \"$VUNA_SUITE_ROOT/packages/tools/cli/tests/cases/packages/02_abstract\" \"$dst\"; find \"$dst\" -name vuna.toml -exec sed -i 's|^vuna-base = .*|vuna-base = \"'\"$VUNA_BASE\"'\"|; s|^vuna-test = .*|vuna-test = \"'\"$VUNA_SUITE_ROOT/packages/tools/test\"'\"|' {} +"]
@@ -74,7 +74,7 @@ exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/pkgs/02_abstract\" 2>&1"]
 merge = true
 timeout = 300
 exit = 0
-out-contains = ["1 case(s), 0 failed, 0 skipped"]
+out-contains = ["vuna tests passed (1 checks)"]
 
 [[observe]]
 exec = ["sh", "-c", "mkdir -p \"$TMPDIR/pkgs\"; dst=\"$TMPDIR/pkgs/03_reexport\"; rm -rf \"$dst\"; cp -R \"$VUNA_SUITE_ROOT/packages/tools/cli/tests/cases/packages/03_reexport\" \"$dst\"; find \"$dst\" -name vuna.toml -exec sed -i 's|^vuna-base = .*|vuna-base = \"'\"$VUNA_BASE\"'\"|; s|^vuna-test = .*|vuna-test = \"'\"$VUNA_SUITE_ROOT/packages/tools/test\"'\"|' {} +"]
@@ -107,7 +107,7 @@ exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/pkgs/03_reexport\" 2>&1"]
 merge = true
 timeout = 300
 exit = 0
-out-contains = ["1 case(s), 0 failed, 0 skipped"]
+out-contains = ["vuna tests passed (1 checks)"]
 
 [[observe]]
 exec = ["sh", "-c", "mkdir -p \"$TMPDIR/pkgs\"; dst=\"$TMPDIR/pkgs/04_prelude\"; rm -rf \"$dst\"; cp -R \"$VUNA_SUITE_ROOT/packages/tools/cli/tests/cases/packages/04_prelude\" \"$dst\"; find \"$dst\" -name vuna.toml -exec sed -i 's|^vuna-base = .*|vuna-base = \"'\"$VUNA_BASE\"'\"|; s|^vuna-test = .*|vuna-test = \"'\"$VUNA_SUITE_ROOT/packages/tools/test\"'\"|' {} +"]
@@ -140,7 +140,7 @@ exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/pkgs/04_prelude\" 2>&1"]
 merge = true
 timeout = 300
 exit = 0
-out-contains = ["1 case(s), 0 failed, 0 skipped"]
+out-contains = ["vuna tests passed (1 checks)"]
 
 [[observe]]
 exec = ["sh", "-c", "mkdir -p \"$TMPDIR/pkgs\"; dst=\"$TMPDIR/pkgs/05_entry_data\"; rm -rf \"$dst\"; cp -R \"$VUNA_SUITE_ROOT/packages/tools/cli/tests/cases/packages/05_entry_data\" \"$dst\"; find \"$dst\" -name vuna.toml -exec sed -i 's|^vuna-base = .*|vuna-base = \"'\"$VUNA_BASE\"'\"|; s|^vuna-test = .*|vuna-test = \"'\"$VUNA_SUITE_ROOT/packages/tools/test\"'\"|' {} +"]
@@ -173,7 +173,7 @@ exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/pkgs/05_entry_data\" 2>&1"]
 merge = true
 timeout = 300
 exit = 0
-out-contains = ["1 case(s), 0 failed, 0 skipped"]
+out-contains = ["vuna tests passed (1 checks)"]
 
 [[observe]]
 exec = ["sh", "-c", "mkdir -p \"$TMPDIR/pkgs\"; dst=\"$TMPDIR/pkgs/06_entry_class\"; rm -rf \"$dst\"; cp -R \"$VUNA_SUITE_ROOT/packages/tools/cli/tests/cases/packages/06_entry_class\" \"$dst\"; find \"$dst\" -name vuna.toml -exec sed -i 's|^vuna-base = .*|vuna-base = \"'\"$VUNA_BASE\"'\"|; s|^vuna-test = .*|vuna-test = \"'\"$VUNA_SUITE_ROOT/packages/tools/test\"'\"|' {} +"]
@@ -206,7 +206,7 @@ exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/pkgs/06_entry_class\" 2>&1"]
 merge = true
 timeout = 300
 exit = 0
-out-contains = ["1 case(s), 0 failed, 0 skipped"]
+out-contains = ["vuna tests passed (1 checks)"]
 
 [[observe]]
 exec = ["sh", "-c", "mkdir -p \"$TMPDIR/pkgs\"; dst=\"$TMPDIR/pkgs/07_prim_direct\"; rm -rf \"$dst\"; cp -R \"$VUNA_SUITE_ROOT/packages/tools/cli/tests/cases/packages/07_prim_direct\" \"$dst\"; find \"$dst\" -name vuna.toml -exec sed -i 's|^vuna-base = .*|vuna-base = \"'\"$VUNA_BASE\"'\"|; s|^vuna-test = .*|vuna-test = \"'\"$VUNA_SUITE_ROOT/packages/tools/test\"'\"|' {} +"]
@@ -239,4 +239,4 @@ exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/pkgs/07_prim_direct\" 2>&1"]
 merge = true
 timeout = 300
 exit = 0
-out-contains = ["1 case(s), 0 failed, 0 skipped"]
+out-contains = ["vuna tests passed (1 checks)"]

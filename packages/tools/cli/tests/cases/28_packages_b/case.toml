@@ -41,7 +41,7 @@ exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/pkgs/08_module_scope\" 2>&1"]
 merge = true
 timeout = 300
 exit = 0
-out-contains = ["1 case(s), 0 failed, 0 skipped"]
+out-contains = ["vuna tests passed (1 checks)"]
 
 [[observe]]
 exec = ["sh", "-c", "mkdir -p \"$TMPDIR/pkgs\"; dst=\"$TMPDIR/pkgs/10_prim_io\"; rm -rf \"$dst\"; cp -R \"$VUNA_SUITE_ROOT/packages/tools/cli/tests/cases/packages/10_prim_io\" \"$dst\"; find \"$dst\" -name vuna.toml -exec sed -i 's|^vuna-base = .*|vuna-base = \"'\"$VUNA_BASE\"'\"|; s|^vuna-test = .*|vuna-test = \"'\"$VUNA_SUITE_ROOT/packages/tools/test\"'\"|' {} +"]
@@ -74,7 +74,7 @@ exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/pkgs/10_prim_io\" 2>&1"]
 merge = true
 timeout = 300
 exit = 0
-out-contains = ["1 case(s), 0 failed, 0 skipped"]
+out-contains = ["vuna tests passed (1 checks)"]
 
 [[observe]]
 exec = ["sh", "-c", "mkdir -p \"$TMPDIR/pkgs\"; dst=\"$TMPDIR/pkgs/11_run_args\"; rm -rf \"$dst\"; cp -R \"$VUNA_SUITE_ROOT/packages/tools/cli/tests/cases/packages/11_run_args\" \"$dst\"; find \"$dst\" -name vuna.toml -exec sed -i 's|^vuna-base = .*|vuna-base = \"'\"$VUNA_BASE\"'\"|; s|^vuna-test = .*|vuna-test = \"'\"$VUNA_SUITE_ROOT/packages/tools/test\"'\"|' {} +"]
@@ -107,7 +107,7 @@ exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/pkgs/11_run_args\" 2>&1"]
 merge = true
 timeout = 300
 exit = 0
-out-contains = ["1 case(s), 0 failed, 0 skipped"]
+out-contains = ["vuna tests passed (1 checks)"]
 
 [[observe]]
 exec = ["sh", "-c", "mkdir -p \"$TMPDIR/pkgs\"; dst=\"$TMPDIR/pkgs/13_eff_main\"; rm -rf \"$dst\"; cp -R \"$VUNA_SUITE_ROOT/packages/tools/cli/tests/cases/packages/13_eff_main\" \"$dst\"; find \"$dst\" -name vuna.toml -exec sed -i 's|^vuna-base = .*|vuna-base = \"'\"$VUNA_BASE\"'\"|; s|^vuna-test = .*|vuna-test = \"'\"$VUNA_SUITE_ROOT/packages/tools/test\"'\"|' {} +"]
@@ -140,4 +140,4 @@ exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/pkgs/13_eff_main\" 2>&1"]
 merge = true
 timeout = 300
 exit = 0
-out-contains = ["1 case(s), 0 failed, 0 skipped"]
+out-contains = ["vuna tests passed (1 checks)"]
