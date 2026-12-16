@@ -608,9 +608,11 @@ not False = True
 -- 耗时表做 LPT 分桶：重 case 优先放到当前负载最小的 worker。
 -- worker 各自读同一份耗时表，确定性地算出同一组 bins，再取自己的 bin。
 --
--- 耗时表有两层：入库的 `checks/ledger/costs.baseline`（CI 与全新 checkout 的初值）与
--- `.local/test-suite/costs.tsv`（本机实测，覆盖基线）。写入时**按 case 名 合并**，
--- 不整文件覆盖——`--all` 依次跑各包 suite，覆盖写会让前面的 suite 丢掉权重。
+-- 耗时表有两层：入库的 `checks/ledger/costs.baseline`（CI 与全新 checkout 的初值，
+-- 按 `owner/family/` 给默认权重、少量重 case 用精确 id 覆盖）与
+-- `.local/test-suite/costs.tsv`（本机实测，只有精确 id，查表时优先于基线）。
+-- 写入时**按 case 名 合并**，不整文件覆盖——`--all` 依次跑各包 suite，覆盖写会让前面的
+-- suite 丢掉权重。
 -- ---------------------------------------------------------------
 -- | 内部：本机实测耗时表路径（`.local/test-suite/costs.tsv`）。
 costsPath : Env -> String
@@ -1007,13 +1009,13 @@ bucketEnvFor : VEnv.Env -> List VEnv.Env -> String -> VEnv.Env
 bucketEnvFor env0 [] _ = env0
 bucketEnvFor env0 (e :: rest) want = if e.envTmp == want then e else bucketEnvFor env0 rest want
 
--- | 内部：LPT 权重：发现时的默认权重，实测耗时表覆盖它。
+-- | 内部：LPT 权重：实测耗时表（精确 id 或 family 默认）覆盖发现时的默认权重。
 costOfCase : List (String, Int) -> TCase.Case -> Int
 costOfCase costs c =
   let
     hint = c.caseMeta.metaCostHint
     fallback = if hint > 0 then hint else 1
-  in case lookupPair c.caseName costs of
+  in case TSchedule.lookupCost costs c.caseName of
     Nothing => fallback
     Just ms => if ms > 0 then ms else fallback
 

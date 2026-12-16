@@ -9,6 +9,7 @@ import Base
 import Vuna.Dev.Verify.Catalog
 import Vunac.Base.Check
 import Vuna.Json
+import qualified Test.Schedule as Schedule
 import Base.Data.String as String
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
@@ -103,7 +104,7 @@ inventoryCaseOf json =
                               0
                               (inputsOf json)
 
--- | 内部：贴实测权重（`.local/test-suite/costs.tsv` 覆盖 `checks/ledger/costs.baseline`）。
+-- | 内部：贴实测权重（查表口径见 `Test.Schedule.lookupCost`）。
 attachWeights : {r : Row} -> Registry -> List InventoryCase -> Eff (EffLabel FsOp :: r) (List InventoryCase)
 attachWeights reg cases =
   do
@@ -114,7 +115,7 @@ attachWeights reg cases =
 
 -- | 内部：给一个 case 贴权重（缺省 0 = 回落 cost 层）。
 weightOfCase : List (String, Int) -> InventoryCase -> InventoryCase
-weightOfCase table c = { c | invWeight = fromMaybe 0 (lookupName c.invName table) }
+weightOfCase table c = { c | invWeight = fromMaybe 0 (Schedule.lookupCost table c.invName) }
 
 -- | 内部：一份 `id<TAB><ms>` 表；不存在时为空。
 readCostFile : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (List (String, Int))
