@@ -42,6 +42,8 @@ export record ChangedResult where
   crSide : ChangeSide
   -- | `crLibImpacted ∪ crAppImpacted` 的包目录（case owner 用目录名）。
   crCodeDirs : List String
+  -- | 直接改动的 `lib/` / `app/` 包的目录（不传播；本地开发循环用）。
+  crSeedDirs : List String
   -- | `crTestImpacted` 的包目录。
   crTestDirs : List String
   -- | 逐文件分类。
@@ -77,10 +79,11 @@ computeChanged root base =
               let toolSet = namesUnderDir nodes "packages/tools/"
               let side = sideOf toolSet changedPkgs
               let codeDirs = dirsOf nodes $ nubNames $ append libImpacted appImpacted
+              let seedDirs = dirsOf nodes $ nubNames $ append libPkgs appPkgs
               let testDirs = dirsOf nodes testImpacted
               let kinds = nubNames (map kindOfChange changes)
               let areas = areasOf changes
-              pure $ OkC $ ChangedResult kinds areas libPkgs appPkgs testPkgs libImpacted appImpacted testImpacted impacted side codeDirs testDirs changes
+              pure $ OkC $ ChangedResult kinds areas libPkgs appPkgs testPkgs libImpacted appImpacted testImpacted impacted side codeDirs seedDirs testDirs changes
 
 -- | 内部：改动包的归属。分区按包目录（`packages/tools/` = 工具侧，其余 = 编译器侧）；
 -- 空集按编译器侧（保守：只跑更省的一组预热）。
