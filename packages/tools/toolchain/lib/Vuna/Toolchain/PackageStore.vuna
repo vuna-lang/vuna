@@ -44,7 +44,7 @@ materializedDir root digest = "${root}/pkgs/${digest}"
 
 -- | 对象 tag（`pkg-source/1`）：管载荷 schema 版本，不含编译器指纹。
 packageTag : String
-packageTag = "pkg-source/1"
+packageTag = storeVersionedTag SDPkgSource 1
 
 -- | 对象 codec 名：`storeEncodeAs` / `storeReadAsEff` 的编解码器标识。
 packageCodec : String
