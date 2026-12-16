@@ -75,3 +75,4 @@ RN_SelectorConflict
 RN_SelectorNameTaken
 RN_SelectorNotRecord
 RN_SelectorShared
+LD_ModuleHeaderInEntryFile

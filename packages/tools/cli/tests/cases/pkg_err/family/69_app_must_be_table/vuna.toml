@@ -1,0 +1,5 @@
+[package]
+name = "p"
+
+[apps]
+tool = "Apps.Main"
