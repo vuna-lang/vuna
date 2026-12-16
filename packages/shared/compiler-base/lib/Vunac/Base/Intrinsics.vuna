@@ -509,7 +509,7 @@ export effRaiseName : String
 effRaiseName = langItemText LiEffRaiseName
 
 -- | 表现层 cast：精化器在「运行时位置出现不可命名的擦除依赖类型」时插入
--- （见 docs/reference/effects.md §5/§6）。隐藏 intrinsic：只供精化器引用，
+-- （见 docs/reference/language/effects.md §5/§6）。隐藏 intrinsic：只供精化器引用，
 -- 不对用户源码可见；求值期由 `IntrinsicOp.OpIdentity` 归约成参数本身。
 export primEraseName : String
 primEraseName = "prim_erase"
@@ -536,13 +536,13 @@ effMainRunName = langItemText LiEffMainRunName
 --   * `assert cond "msg" x`：debug-only；失败走 failwith（main 钩子渲染），release
 --     构建由 `Loader.Resolve` 拒绝；
 --   * `todo "msg"`：debug-only 的未实现占位，语义同 assert(False, msg)。
--- 用户面调试输出统一走内置宏 `log!`（见 `docs/reference/logging.md`）；`DebugShow` 在
+-- 用户面调试输出统一走内置宏 `log!`（见 `docs/reference/tooling/logging.md`）；`DebugShow` 在
 -- `Base.Class.Show`、`dbgShow` 在 `Base.Log`（基于 `log! "debug"` 的库层）。
 -- ---------------------------------------------------------------
 -- ---------------------------------------------------------------
 -- 文本日志（`log!`）隐藏原语
 -- ---------------------------------------------------------------
--- 规范见 `docs/reference/logging.md`。`log!` 只由 `Loader.Expand` 展开时引用：名字以
+-- 规范见 `docs/reference/tooling/logging.md`。`log!` 只由 `Loader.Expand` 展开时引用：名字以
 -- `@vuna@` 开头 ⇒ `Loader.Resolve` 直通、`Elab.BuiltinEnv` 只补签名、`Core.Eval` 归约成
 -- 静默、`Ir.Runtime` 契约与两个后端的实现表对齐。
 --
@@ -559,7 +559,7 @@ logEmitIntrinsicName = "@vuna@log@emit"
 -- ---------------------------------------------------------------
 -- 可观测性（`obs`）隐藏原语
 -- ---------------------------------------------------------------
--- 规范见 `docs/reference/observability.md`。与文本日志同一策略：`@vuna@` 前缀 ⇒
+-- 规范见 `docs/reference/tooling/observability.md`。与文本日志同一策略：`@vuna@` 前缀 ⇒
 -- `Loader.Resolve` 直通、`Elab.BuiltinEnv` 只补签名（用户源码写不出来）、`Core.Eval`
 -- 归约成 no-op、`Ir.Runtime` 契约与两个后端的实现表对齐（漏一处 `checkRuntimeContract`
 -- 直接报内部错）。
@@ -1047,7 +1047,7 @@ baseIntrinsics : List Intrinsic
 -- `prim_fail` 抛 Failure（报告器把它渲染成 "vuna: runtime error: ..."）。`@vuna@prim_eff_eprint`
 -- 供工具链的 stderr 报告使用；`prim_fail` 供工具链的 fuel 耗尽路径使用。
 -- 内部 cast（`visible = False`）：只由精化器插入，runtime 是恒等（不产生操作）；
--- 运行时位置的不透明擦除依赖值靠它进出（见 docs/reference/effects.md §5/§6）。
+-- 运行时位置的不透明擦除依赖值靠它进出（见 docs/reference/language/effects.md §5/§6）。
 -- 运行时续延：一次性 effect handler，只供 `Base.Effect.Core` 的包装使用；类型在源码层由 Base.Effect.Core 的 API 收紧，
 -- 运行时表达式经 `toObj` / `fromObj` 桥接（与不透明 cast 同一套表示）。
 -- 最小并发（native 线程；wasm 顺序退化）。只允许在主线程 fork/await；任务体应是
@@ -1347,7 +1347,7 @@ effIntrinsics =
 --
 -- 单独成表是为了让每段列表字面量留在锚点的 fuel 内（同 `floatIntrinsics`）。
 -- 每个原语都有可见名（宿主层逃生口）与 `@vuna@` 隐藏别名（base 库使用）。
--- 语义见 docs/reference/primitives.md；native 实现，wasm 在 IR 符号层拒绝。
+-- 语义见 docs/reference/language/primitives.md；native 实现，wasm 在 IR 符号层拒绝。
 threadIntrinsics : List Intrinsic
 threadIntrinsics =
   [

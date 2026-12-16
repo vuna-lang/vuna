@@ -2,7 +2,7 @@
 -- 内建效应家族的清单在 `Vunac.Base.Intrinsics`（`BuiltinEffectKind`）；这里只声明
 -- 目标对家族的可用性。粒度是**家族**：`CapUnavailable` 表示该家族的核心操作在目标上会
 -- 运行期 trap（或已被 IR 校验拒绝）；`CapAvailable` 表示核心可用，逐操作缺口
--- （例如 wasm 的 symlink / mtime / 阻塞 sleep）记在 `docs/reference/wasm.md` §8.1，不在
+-- （例如 wasm 的 symlink / mtime / 阻塞 sleep）记在 `docs/reference/backends/wasm.md` §8.1，不在
 -- 告警层重复。
 --
 -- 家族集合是闭合枚举：`wasmCapabilityOf` / `nativeCapabilityOf` 按构造子穷尽匹配，新增
@@ -50,7 +50,7 @@ wasmCapabilityOf BkStdin = CapUnavailable
 wasmCapabilityOf BkTty = CapAvailable
 
 -- native 满档：fs / clock / process / env / console / tty / stdin 都有宿主叶子
--- （`docs/reference/native-runtime.md` §1；缺口清单由 `RuntimeTable` 测试冻结）。
+-- （`docs/reference/backends/native-runtime.md` §1；缺口清单由 `RuntimeTable` 测试冻结）。
 nativeCapabilityOf : BuiltinEffectKind -> Capability
 nativeCapabilityOf BkConsole = CapAvailable
 nativeCapabilityOf BkFs = CapAvailable

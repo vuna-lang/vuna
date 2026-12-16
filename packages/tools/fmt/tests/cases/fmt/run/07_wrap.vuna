@@ -1,5 +1,5 @@
 -- 折行后的程序语义不变：超长列表 / 应用 / 中缀链会被 fmt 折行。
--- Prelude 自动注入 → 用 base 的 `List`（本地同名 data 的解析优先级见 docs/reference/type-system.md）。
+-- Prelude 自动注入 → 用 base 的 `List`（本地同名 data 的解析优先级见 docs/reference/language/types.md）。
 sumAll : List Int -> Int
 sumAll xs = case xs of
   [] => 0

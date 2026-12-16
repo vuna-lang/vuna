@@ -48,7 +48,7 @@ isInternalSyntaxName name = startsWith internalNamePrefix name
 -- 表面语法糖标记：线上字符串 ↔ `Reserved`
 -- ---------------------------------------------------------------
 -- 每个表面标记有一个构造子。`reservedText` / `classify` 是唯一一对编解码：
---   * AST / canonical hash / cache / iface 仍然只传字符串（跨进程与跨 seed 的格式）；
+--   * AST / canonical hash / cache / iface 仍然只传字符串（跨进程与跨编译器代际的格式）；
 --   * 两者都没有通配分支：新增构造子会让 `reservedText` **和** `classify` 同时编译失败，
 --     标记表不会只更新一半；
 --   * 载荷（宏名 / do 的 canonical bind / 重载候选）是构造子字段，调用方不再各自

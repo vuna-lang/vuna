@@ -9,7 +9,7 @@ import Base.Class.Ord
 import Base.Class.Show
 
 -- | `Int` 的最大值（64 位二进制补码：`2^63 - 1`）。
---   写成逻辑右移而不是字面量：本包会被当前 seed 编译，字面量 `2^63-1` 超出旧 63 位词法范围。
+--   写成逻辑右移而不是字面量：本包会被当前自举锚点编译，字面量 `2^63-1` 超出旧 63 位词法范围。
 export maxInt : Int
 maxInt = bitShr (0 - 1) 1
 

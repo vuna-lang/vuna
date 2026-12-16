@@ -5,7 +5,7 @@
 --
 -- **表示层定型**：擦除标志用四值 `Rig`（QTT 预留），宇宙层级用不透明
 -- `Level`。`Vunac.Core` 之外**禁止**解构 `Rig` / `Level`，只能走字段/访问器；
--- 详见 docs/reference/core.md 的映射表与不变量。
+-- 详见 docs/reference/compiler/elaboration.md 的映射表与不变量。
 --
 -- 本模块是 Core 的叶子，只依赖 Check。
 module Vunac.Core.Term where

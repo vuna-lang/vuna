@@ -4,4 +4,4 @@
 #
 # 现在为空：所有效应形态（宿主家族、用户 handler、作用域 handler）都走显式效应机器，
 # 产物不含 `cont` / `$eff`，在引擎默认配置下直接可编译。协议与边界见
-# docs/reference/effect-machine.md；这里再出现条目说明引入了新的未覆盖面。
+# docs/reference/language/effects.md；这里再出现条目说明引入了新的未覆盖面。

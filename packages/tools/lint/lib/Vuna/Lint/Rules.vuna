@@ -2552,7 +2552,7 @@ walkStmt allow fuel src stmt =
 -- 闭链判据：`::` 的右嵌套链，尾部是列表字面量保留名 `[]`。只认 parser 保留名：
 -- 裸 `Nil` / `Cons` 是普通构造子名（可能是用户 data 的构造子，或别的族），不当语法糖。
 -- 模板插值洞（`EInterp` 的 `IPHole`）跳过：lint 的顶层 token 列表不含洞内 token，
--- 无法用 `exprText` 可靠切片（已知边界，见 docs/reference/lint.md）。
+-- 无法用 `exprText` 可靠切片（已知边界，见 docs/reference/tooling/lint.md）。
 -- ---------------------------------------------------------------
 -- | 内部：去掉行首空白。
 trimStart : String -> String

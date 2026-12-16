@@ -15,7 +15,7 @@
 # 本模块重精化 + 收尾重跑，读数才随 N 增长
 # （同二进制实测 N=1000/2000/4000/8000 = 215/430/1120/3100 ms，逐档 ×2.0/×2.6/×2.8）；
 # 这一段的上界仍是已知边界（接口哈希的插入排序，见
-# docs/reference/performance-hotspots.md §2 / docs/reference/performance.md §5.2）。
+# docs/reference/tooling/performance.md §2 / docs/reference/tooling/performance.md §5.2）。
 #
 # 阈值默认 3.6×/翻倍（比单文件门槛的 2.5 宽）：增量 check 里有与 N 无关的固定成本
 # （接口读取/写回、依赖摘要校验），N 小时比值噪声更大。实测 N=8000 档开发机 3.17、

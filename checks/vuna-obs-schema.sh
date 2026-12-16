@@ -1,5 +1,5 @@
 #!/bin/sh
-# checks.vuna-obs-schema：可观测性的**结构**门禁（`docs/reference/observability.md` §9）。
+# checks.vuna-obs-schema：可观测性的**结构**门禁（`docs/reference/tooling/observability.md` §9）。
 #
 # 断言（任一失败即失败）：
 #   1. 关闭口径不产 trace：`VUNA_OBS=0` 的 check 不写任何 trace 文件；

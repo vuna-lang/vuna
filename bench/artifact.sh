@@ -244,7 +244,7 @@ target_requested() {
 
 # 直连左嵌套加法链：`f0 + f1 + f2 ...` 是源码里最自然的写法，`defs-N` 同时钉住
 # 精化入口按表达式规模派生的预算（长算子链不报 `IC_FuelExhausted`）。
-# deep 夹具：`packages/compiler/vunac/tests/cases/dt_deep`；case：`packages/compiler/vunac/tests/cases/103_ir_lowering`。
+# deep 夹具：`packages/compiler/vunac/tests/cases/dt_deep`。
 sum_chain() {
   local out="" t
   for t in "$@"; do
