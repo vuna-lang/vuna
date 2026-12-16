@@ -294,8 +294,7 @@ codegen**（同一 IR 的产物逐字节确定）。判定只看已发射的指�
 `checks.ir-boundary` 保留形状与正向断言（`Native.Module` 必须 import `Ir`）。
 
 平台面的守卫：`checks.vuna-native-surface` 把 `Runtime` 的 syscall 站点、`.bss` 宿主缓冲尺寸
-与内核路径摊平成 `checks/data/native-surface.baseline`；`checks.vuna-native-artifact` 锁定
-`runtime.s` / `Main.s` 的逐字节基线。前者让平台知识的变化显形，后者证明纯重构零行为变化。
+与内核路径摊平成 `checks/data/native-surface.baseline`，平台知识的变化在 diff 里显形。
 
 ## 验证
 
@@ -377,7 +376,7 @@ native 后端不依赖 libc：平台面（`Native.Pal`）的 syscall 号、站�
 - **不变量**：平台知识只允许出现在 `Native.Pal`；`Native.Runtime` 只按名字消费，不写字面量。
   失败口径：`try*` 符号可以静默返回默认值 + 状态码；**其余宿主符号的失败必须显式可见**
   （native 分类 trap 并 exit 2，wasm trap；形态各异但都不可静默）。
-  `checks.vuna-native-surface` 与 `checks.vuna-native-artifact` 守这两条。
+  `checks.vuna-native-surface` 守这两条。
 
 ## 相关阅读
 

@@ -68,7 +68,7 @@ bump PR 用 `bump`），合并队列用 `merge`，手动全量用 `bump`；版�
   各 stage 的编译器闭包黑名单（`nix/bootstrap/forbidden.txt` 施加在 `.s` 输出上）；`.s` 文件集只做
   审计，二进制不一致时用差异定位；`stage1 != stage2` 在改 codegen 时是正常的；
 - `vuna-tests-wasm`：各包 suite 在 `--backend wasm` 下跑 `fast standard`，只覆盖 matrix 允许 wasm 的 case；wasm 的执行宿主是 Node/V8
-  （`wasm-host/run.mjs`）。`checks/ledger/wasm-allow-fail.txt` 是允许失败清单。
+  （`wasm-host/run.mjs`）；没有允许失败清单。
 - `vuna-static`：结构守卫（诊断码 / IR 边界 / 进程绑定岛 / 隐藏效果 / 对象库域名 / suite 清单）；
 - `vuna-hygiene`：workspace 书写面（fmt / lib+app lint / nixfmt）；`vuna-cost-audit`：代价表
   条目解析与覆盖、容器度量探针、类别 1 重算 ratchet（纯表形状在 `Vuna.Cost.Table` 单测）；
