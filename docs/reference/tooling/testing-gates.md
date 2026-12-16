@@ -65,7 +65,7 @@ required check 是 **`verify / gate`**。main push 用 `main` profile，PR 用 `
 ## 各 check 的语义
 
 - `bootstrap-selfhost`：自举锚点 → stage1 → stage2 → stage3，`stage2 == stage3`（二进制 sha256）、
-  各 stage 的 TCB 黑名单（`nix/bootstrap/forbidden.txt` 施加在 `.s` 输出上）；`.s` 文件集只做
+  各 stage 的编译器闭包黑名单（`nix/bootstrap/forbidden.txt` 施加在 `.s` 输出上）；`.s` 文件集只做
   审计，二进制不一致时用差异定位；`stage1 != stage2` 在改 codegen 时是正常的；
 - `vuna-tests-wasm`：各包 suite 在 `--backend wasm` 下跑 `fast standard`，只覆盖 matrix 允许 wasm 的 case；wasm 的执行宿主是 Node/V8
   （`wasm-host/run.mjs`）。`checks/ledger/wasm-allow-fail.txt` 是允许失败清单。

@@ -63,7 +63,7 @@ nix run .#vuna-run-tests -- --only <owner/family>   # 按 owner/family 跑原生
 - **包方向**：包间依赖由各包 `vuna.toml` 的 `[dependencies]`、包内方向由 `[layers]` 声明，loader 在
   `vunac check --lib --app .` 时强制（越层报 `LD_LayerViolation`）；`checks.ir-boundary` 只留正向断言
   与 IR 形状断言。
-- **TCB 边界**：锚点只含 compiler 包入口闭包；工具链（整个 `packages/tools/`）不进编译器闭包，
+- **编译器闭包边界**：锚点只含 compiler 包入口闭包；工具链（整个 `packages/tools/`）不进编译器闭包，
   黑名单见 `nix/bootstrap/forbidden.txt`。
 
 ## 跨后端变更（原语 / 运行时）

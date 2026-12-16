@@ -10,7 +10,7 @@
 # `nix build --impure`）；裸 `nix build` 退回 local + 源树最后修改日期（UTC+8）。
 #
 # `h…` 是**影响产物的源码**的内容摘要（store 路径的 12 位 nix32 前缀，不是 commit hash）。
-# 摘要只覆盖包源码（`lib/` / `app/` / 包 manifest）、构建图（`nix/build/`）与自举 TCB 断言
+# 摘要只覆盖包源码（`lib/` / `app/` / 包 manifest）、构建图（`nix/build/`）与自举闭包断言
 # （`nix/bootstrap/`）、flake 锁与 wasm 宿主；文档、测试、`CHANGELOG.md` / `TODO.md`、
 # `checks/`、`scripts/` 与 `nix/` 下的其余文件（README、`tools/`）不参与——只改它们不应该
 # 产生新的版本号。
@@ -90,7 +90,7 @@ let
         "flake.lock"
       ]
     else if top == "nix" then
-      # 只算构建图与 TCB 断言；`nix/README.md`、`nix/tools/*.sh` 只服务本地开发，
+      # 只算构建图与闭包断言；`nix/README.md`、`nix/tools/*.sh` 只服务本地开发，
       # 不影响任何产物。
       n >= 2
       && lib.elem (builtins.elemAt segs 1) [

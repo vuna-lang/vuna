@@ -72,20 +72,20 @@ sha_of() { sha256sum "$1" | cut -d' ' -f1; }
 rm -rf "$out/compiler" "$out/audit" "$work"
 mkdir -p "$work"
 
-# TCB 黑名单：工具链与 wasm 插件永不进入编译器闭包。
-tcb_check() { sh nix/bootstrap/tcb-check.sh nix/bootstrap/forbidden.txt "$1"; }
+# 编译器闭包黑名单：工具链与 wasm 插件永不进入编译器闭包。
+closure_check() { sh nix/bootstrap/closure-check.sh nix/bootstrap/forbidden.txt "$1"; }
 
 say "stage1 ← 自举锚点 $(basename "$VUNA_BOOTSTRAP")（opt=$opt）"
 pack_stage "$VUNA_BOOTSTRAP" "$work/s1" "$work/state1"
-tcb_check "$work/s1"
+closure_check "$work/s1"
 
 say "stage2 ← stage1"
 pack_stage "$work/s1/bin/vunac" "$work/s2" "$work/state2"
-tcb_check "$work/s2"
+closure_check "$work/s2"
 
 say "stage3 ← stage2"
 pack_stage "$work/s2/bin/vunac" "$work/s3" "$work/state3"
-tcb_check "$work/s3"
+closure_check "$work/s3"
 
 if [ -z "$(find "$work/s3" -type f -name '*.s' -print -quit)" ]; then
   say "stage3 没有 .s 文件集"
