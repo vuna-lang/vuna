@@ -130,9 +130,10 @@ contextWithTestIfUnder target ctx =
     Nothing => pure (OkC ctx)
     Just pkg => if isTestPathOf pkg target then packageTestContext pkg else pure (OkC ctx)
 
--- | 测试上下文：正常包上下文 + `<pkg>/tests` 模块根（模块 case 的模块名从这里的路径派生）。
-export packageTestContext : {r : Row} -> Package -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check PackageContext)
-packageTestContext pkg =
+-- | 测试作用域的包：依赖表并入 `[app-dependencies]` 与 `[test-dependencies]`。
+-- 单独暴露是因为 `check --tests` 的接口预热（lib 面）也要用同一份依赖表。
+export packageTestScope : {r : Row} -> Package -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check Package)
+packageTestScope pkg =
   MutRef.withMutRef emptyPackageMemo (
       \memo =>
         do
@@ -145,13 +146,35 @@ packageTestContext pkg =
                 depsR <- loadDependencyList memo (pkgStoreRootOf project) 64 [] (packageDir pkg) pkg.packageTestDependencies
                 case depsR of
                   ErrC e => pure (ErrC e)
-                  OkC deps =>
-                    let
-                      testPkg = { pkg | packageDependencies = append pkg.packageDependencies (append appDeps deps) }
-                      ctx = packageContext testPkg
-                      testRoot = Root "${packageDir pkg}/tests" (packageDir pkg) (packageName pkg) Nothing (packageLayers pkg) RootLib
-                    in pure (OkC { ctx | contextRoots = append ctx.contextRoots [testRoot] })
+                  OkC deps => pure (OkC { pkg | packageDependencies = append pkg.packageDependencies (append appDeps deps) })
     )
+
+-- | 测试作用域的包上下文：`packageTestScope` + `<pkg>/tests` 模块根
+-- （模块 case 的模块名从这里的路径派生）。
+export testContextOf : Package -> PackageContext
+testContextOf testPkg =
+  let
+    ctx = packageContext testPkg
+    testRoot =
+      Root
+        "${packageDir testPkg}/tests"
+        (packageDir testPkg)
+        (packageName testPkg)
+        Nothing
+        (packageLayers testPkg)
+        RootLib
+  in { ctx | contextRoots = append ctx.contextRoots [testRoot] }
+
+-- | 测试上下文：正常包上下文 + `<pkg>/tests` 模块根（模块 case 的模块名从这里的路径派生）。
+export packageTestContext : {r : Row} -> Package -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check PackageContext)
+packageTestContext pkg =
+  do
+    scopeR <- packageTestScope pkg
+    pure (
+        case scopeR of
+          ErrC e => ErrC e
+          OkC testPkg => OkC (testContextOf testPkg)
+      )
 
 -- | 在已有上下文上设置 release 模式（CLI 构造上下文后调用）。
 export contextWithRelease : Bool -> PackageContext -> PackageContext

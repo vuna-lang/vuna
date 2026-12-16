@@ -30,6 +30,9 @@ import Vunac.Driver.NativeBuild
 import Vuna.Ir.PassTable as PassTable
 import Vunac.Base.Store
 import Vunac.Driver.Dt.Check
+import Vunac.Driver.Dt.SessionCache
+import Vunac.Driver.Iface
+import Vunac.Driver.Compile.ToolSession
 import Vunac.Base.BuildVersion
 import Vunac.Base.Version
 import Vunac.Base.Diagnostic
@@ -40,6 +43,7 @@ import Base.Data.Nat as Nat
 import Base.Container.MutRef
 import Base.Effect.MutOp
 import Base.Data.List as List
+import Base.Data.Sort as Sort
 import Base.Data.String as String
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
@@ -49,6 +53,7 @@ import Base.Effect.Process as EffProcess
 import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Host
 import Base.Effect.Tty as EffTty
+import Base.Thread as Thread
 
 -- | CLI 辅助：compilerUsageLines（参数/退出码约定见 tooling.md）。
 export compilerUsageLines : String -> String
@@ -57,7 +62,7 @@ compilerUsageLines prog = """  ${prog} compile [--no-print] [--release] [--opt N
   <file.vuna>            带 module 头时按库模块检查（包上下文），否则按入口文件
   --lib                  检查库面（[export].modules；无 [export] 的入口包检查 lib/ 全部模块；默认；纯入口包无 lib 时默认回退 --app）
   --app                  检查 app/Main.vuna 入口
-  --tests                检查 tests/ 用例（与 vuna test 同一发现口径，使用测试上下文）
+  --tests                检查 tests/ 下的全部模块（不只用例，如 tests/Support/；测试上下文）
   --all                  等价于 --lib --app --tests；多个 scope flag 可叠加
   --fix                  应用可安全自动修复的 warning suggestion（当前：未使用 import）
   ${prog} build [--release] [--continue-on-error] [--opt N] (<file.vuna> | <package-dir>)
@@ -109,6 +114,14 @@ record CliOpts where
   optCheckRules : List (String, String)
   -- | 归因构建：native 产物在分配入口按当前定义计数（`--obs-sample`，默认关）。
   optObsSample : Bool
+  -- | `check --tests` 的进程分片角色（内部标记；`Just (i, k)` = 第 i 片 / 共 k 片）。
+  optTestsShard : Maybe (Int, Int)
+  -- | 工作区调度给成员包的 `check --tests` 分片上限（内部标记；`Nothing` = 按 CPU 数）。
+  optTestsShardCap : Maybe Int
+  -- | 父进程算好的分片文件表（内部标记；子进程直接用，不再重算装箱）。
+  optTestsFiles : Maybe (List String)
+  -- | 父进程已预热接口（内部标记）：子进程走增量路径，不再回退全量。
+  optTestsWarm : Bool
 
 -- | 在已有 opts 上打开 release 模式（`--release`）。
 markRelease : CliOpts -> CliOpts
@@ -136,6 +149,22 @@ markCheckScope s o =
 -- | `--all`：一次打开 lib / app / tests。
 markCheckAll : CliOpts -> CliOpts
 markCheckAll o = { o | optCheckScopes = Just checkScopesAll }
+
+-- | `check --tests` 的分片角色（内部标记，父进程给子进程）。
+markTestsShard : Int -> Int -> CliOpts -> CliOpts
+markTestsShard idx count o = { o | optTestsShard = Just (idx, count) }
+
+-- | 工作区调度给成员包的分片上限（内部标记）。
+markTestsShardCap : Int -> CliOpts -> CliOpts
+markTestsShardCap cap o = { o | optTestsShardCap = Just cap }
+
+-- | 分片子进程拿到的文件表（内部标记；逗号分隔，父进程算好装箱）。
+markTestsFiles : String -> CliOpts -> CliOpts
+markTestsFiles spec o = { o | optTestsFiles = Just (split "," spec) }
+
+-- | 父进程已预热接口（内部标记）。
+markTestsWarm : CliOpts -> CliOpts
+markTestsWarm o = { o | optTestsWarm = True }
 
 -- | 设置 wasm 产物的 binaryen 优化级别（`--wasm-opt N`，0 表示不优化）。
 markWasmOpt : Int -> CliOpts -> CliOpts
@@ -179,6 +208,10 @@ markTarget t o =
     o.optCheckScopes
     o.optCheckRules
     o.optObsSample
+    o.optTestsShard
+    o.optTestsShardCap
+    o.optTestsFiles
+    o.optTestsWarm
 
 -- | 强制「格式由命令行显式给出」（机器格式的单文档契约用；成员 manifest 不得改格式）。
 -- 位构造而非记录更新：记录更新在该位置触发当前精化器的 erased binder 问题。
@@ -208,6 +241,10 @@ markFormatExplicit o =
     o.optCheckScopes
     o.optCheckRules
     o.optObsSample
+    o.optTestsShard
+    o.optTestsShardCap
+    o.optTestsFiles
+    o.optTestsWarm
 
 -- 显式 state 辅助：把不改 opts 的动作结果带回（退出码 + 当前 CliOpts）。
 withOpts : {r : Row} -> CliOpts -> Eff r Int -> Eff r (Int, CliOpts)
@@ -320,6 +357,10 @@ applyManifestOpts (Just pkg) o =
     o.optCheckScopes
     man.manifestCheckRules
     o.optObsSample
+    o.optTestsShard
+    o.optTestsShardCap
+    o.optTestsFiles
+    o.optTestsWarm
 
 -- --fail-fast：只显示首条诊断（与 --max-errors 取较小者语义）。
 maxErrorsOf : CliOpts -> Int
@@ -592,7 +633,7 @@ runCompilerCliFor prog args =
         case secondOf stripped of
           Just f => f
           Nothing => if detectedLang == "en" then if tty then "human" else "short" else "human"
-      opts = CliOpts fmt detectedLang (hasLangFlag args) (hasDenyWarnings args) (hasDenyWarnings args || hasShowWarnings args) (hasFormatFlag args) (hasDenyWarnings args || hasShowWarnings args) (hasDenyWarnings args) (secondOf strippedMax) (secondOf strippedContinue) [] False (hasShowCascade args) (hasWithSources args) (hasFailFast args) "native" 3 2 False False Nothing [] False
+      opts = CliOpts fmt detectedLang (hasLangFlag args) (hasDenyWarnings args) (hasDenyWarnings args || hasShowWarnings args) (hasFormatFlag args) (hasDenyWarnings args || hasShowWarnings args) (hasDenyWarnings args) (secondOf strippedMax) (secondOf strippedContinue) [] False (hasShowCascade args) (hasWithSources args) (hasFailFast args) "native" 3 2 False False Nothing [] False Nothing Nothing Nothing False
     in if anyHelp (firstOf strippedContinue) then
       helpFor prog
     else
@@ -997,6 +1038,13 @@ checkArgs prog ("--lib" :: rest) o = checkArgs prog rest (markCheckScope checkSc
 checkArgs prog ("--app" :: rest) o = checkArgs prog rest (markCheckScope checkScopesApp o)
 checkArgs prog ("--tests" :: rest) o = checkArgs prog rest (markCheckScope checkScopesTests o)
 checkArgs prog ("--all" :: rest) o = checkArgs prog rest (markCheckAll o)
+checkArgs prog ("--internal-tests-shard" :: idx :: count :: rest) o =
+  checkArgs prog rest (markTestsShard (parseIntOr idx 0) (parseIntOr count 1) o)
+checkArgs prog ("--internal-tests-shards" :: cap :: rest) o =
+  checkArgs prog rest (markTestsShardCap (parseIntOr cap 0) o)
+checkArgs prog ("--internal-tests-files" :: spec :: rest) o =
+  checkArgs prog rest (markTestsFiles spec o)
+checkArgs prog ("--internal-tests-warm" :: rest) o = checkArgs prog rest (markTestsWarm o)
 checkArgs prog (arg :: rest) o =
   if startsWith "-" arg then
     withOpts o (removedFlag prog arg)
@@ -1039,17 +1087,15 @@ checkScopeArgs (Just s) =
     (if s.csLib then ["--lib"] else [])
     (append (if s.csApp then ["--app"] else []) (if s.csTests then ["--tests"] else []))
 
-checkSpawnArgs : CliOpts -> String -> List String
-checkSpawnArgs o dir =
+-- `extra` 放在路径前（`checkArgs` 要求路径是最后一个位置参数），用于内部标记透传。
+checkSpawnArgs : CliOpts -> List String -> String -> List String
+checkSpawnArgs o extra dir =
   let
     head0 = if o.optRelease then ["check", "--release"] else ["check"]
     head1 = if o.optFix then append head0 ["--fix"] else head0
     base0 = append head1 (checkScopeArgs o.optCheckScopes)
     base =
-      if o.optDiagFormat == "short" then
-        append base0 [dir]
-      else
-        append base0 ["--error-format", o.optDiagFormat, dir]
+      if o.optDiagFormat == "short" then base0 else append base0 ["--error-format", o.optDiagFormat]
     base2 = if o.optShowWarnings then append base ["--warnings"] else base
     base3 = if o.optDenyWarnings then append base2 ["--deny-warnings"] else base2
     -- 诊断显示选项必须透传，否则成员包的输出与根包口径不一致（i18n / 上限）。
@@ -1061,7 +1107,7 @@ checkSpawnArgs o dir =
     maxArgs = if o.optMaxErrors > 0 then ["--max-errors", strFromInt o.optMaxErrors] else []
   in append
     base3
-    (append langArgs $ append maxArgs $ append cascadeArgs $ append sourceArgs $ append failFastArgs explainArgs)
+    (append langArgs $ append maxArgs $ append cascadeArgs $ append sourceArgs $ append failFastArgs (append explainArgs (append extra [dir])))
 
 -- 机器格式（json/sarif）的判定：这些格式要求 stdout **恰好一份**文档。
 isMachineFormat : String -> Bool
@@ -1117,8 +1163,23 @@ runMemberLayers : {r : Row} -> List (List Package) -> Int -> CliOpts -> Eff (Eff
 runMemberLayers [] code o = pure (code, o)
 runMemberLayers (layer :: rest) code o =
   do
-    r <- checkMembersParallel layer code o
+    cores <- Thread.parallelism
+    r <- checkMembersParallel (memberShardCap cores layer) layer code o
     runMemberLayers rest (firstOf r) (secondOf r)
+
+-- | 同层成员均分可用核数：一个成员拿 `cores/层大小` 片，避免 29 个成员各起满核分片。
+-- 单成员层不设上限（成员自己按 CPU 数分片）。
+memberShardCap : Int -> List Package -> Maybe Int
+memberShardCap cores layer =
+  let
+    n = natToInt (length layer)
+  in if n <= 1 then
+    Nothing
+  else
+    let
+      share = cores / n
+      bounded = if share < 1 then 1 else share
+    in Just bounded
 
 packageNameOf : Package -> String
 packageNameOf p = packageName p
@@ -1127,19 +1188,24 @@ packageDepsOf : Package -> List String
 packageDepsOf p = map packageName p.packageDependencies
 
 -- 依赖的成员包是否都已检查完；不在成员列表里的依赖（外部路径）视为已满足。
-checkMembersParallel : {r : Row} -> List Package -> Int -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
-checkMembersParallel [] code o = pure (code, o)
-checkMembersParallel members code o =
+checkMembersParallel : {r : Row} -> Maybe Int -> List Package -> Int -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
+checkMembersParallel _ [] code o = pure (code, o)
+checkMembersParallel cap members code o =
   do
     started <-
       mapEff (
           \pkg =>
             do
-              pid <- childSpawn $ checkSpawnArgs o $ packageDir pkg
+              pid <- childSpawn $ checkSpawnArgs o (shardCapArgs cap) (packageDir pkg)
               pure (pkg, pid)
         ) members
     codes <- mapEff (\pr => childWait (secondOf pr)) started
     pure (countFailures code codes, o)
+
+-- | 内部：工作区 → 成员的分片上限透传（`Nothing` = 不传，成员按 CPU 数自己决定）。
+shardCapArgs : Maybe Int -> List String
+shardCapArgs Nothing = []
+shardCapArgs (Just n) = ["--internal-tests-shards", strFromInt n]
 
 -- 机器格式的工作区检查：父进程内顺序检查每个包，共享同一份 CliOpts/SARIF 收集器。
 checkPkgsInProcess : {r : Row} -> List Package -> Int -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
@@ -1546,7 +1612,12 @@ collectCheckTestSources pkg =
     testDir = "${packageDir pkg}/tests"
   in do
     hasTest <- checkDirExists testDir
-    if not hasTest then pure [] else collectTestDir testDir testWalkFuel
+    if not hasTest then
+      pure []
+    else
+      do
+        found <- collectTestDir testDir testWalkFuel
+        pure (Sort.sortBy (\a, b => a <= b) found)
 
 -- | 内部：目录遍历燃料（与 `Vunac.Base.Walk` 同口径）。
 testWalkFuel : Int
@@ -1619,17 +1690,232 @@ checkTestSources ctx (path :: rest) code o =
     let next = if firstOf one > code then firstOf one else code
     checkTestSources ctx rest next (secondOf one)
 
-checkPackageTests : {r : Row} -> Package -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
+-- | `--tests` 的检查主体：每个模块文件只精化自己（+ 本包没有接口的同包模块）。
+--
+-- 依赖接口按**该文件的 import 闭包**按需补（`ensureIfacesForSource`，命中与不命中都记表，
+-- 跨文件复用），缓存（`AuxCache`）也跨文件传递；接口不全 / 路径不适用时逐文件回退
+-- `checkModuleFileEntry` 的全量路径，诊断口径与全量一致。
+checkTestSourcesIncremental : {r : Row} -> PackageContext -> List ClosureMod -> List (String, Maybe ElabUnit) -> Maybe AuxCache -> List String -> Int -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
+checkTestSourcesIncremental _ _ _ _ [] code o = pure (code, o)
+checkTestSourcesIncremental ctx mods table cache (path :: rest) code o =
+  do
+    text <- fsReadFile path
+    ensured <- ensureIfacesForSource ctx mods table path text
+    let
+      table1 = firstOf ensured
+      split = secondOf ensured
+      depCount = length (firstOf split)
+      cleanCount = length (secondOf split)
+      _ =
+        log!
+          "debug"
+          "tests-incremental path=${path} deps=${strFromInt depCount} clean=${strFromInt cleanCount}"
+    checked <- dtCheckSourceIncremental ctx path text (firstOf split) (secondOf split) cache False
+    case checked of
+      ErrC e =>
+        do
+          r <- printDiag o e
+          let next = if firstOf r > code then firstOf r else code
+          checkTestSourcesIncremental ctx mods table1 cache rest next (secondOf r)
+      OkC (applied, ws, _checkedPackage, cache1) =>
+        if applied then
+          do
+            one <- finishFileWarningsP path ws o
+            let next = if firstOf one > code then firstOf one else code
+            checkTestSourcesIncremental ctx mods table1 cache1 rest next (secondOf one)
+        else
+          do
+            one <- checkModuleFileEntry ctx path o
+            let next = if firstOf one > code then firstOf one else code
+            checkTestSourcesIncremental ctx mods table1 cache1 rest next (secondOf one)
+
+checkPackageTests : {r : Row} -> Package -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 checkPackageTests pkg o =
   do
-    ctxR <- packageTestContext pkg
-    case ctxR of
+    scopeR <- packageTestScope pkg
+    case scopeR of
       ErrC e => printDiag o e
-      OkC ctx0 =>
+      OkC testPkg =>
         do
-          sources <- collectCheckTestSources pkg
-          let ctx = contextWithRelease o.optRelease ctx0
-          checkTestSources ctx sources 0 o
+          let ctx = contextWithRelease o.optRelease (testContextOf testPkg)
+          case o.optTestsShard of
+            -- 子进程：父进程已预热接口并算好装箱，这里只跑自己那一片。
+            Just (idx, count) =>
+              do
+                mods <- ifaceModsEff ctx
+                mine <-
+                  case o.optTestsFiles of
+                    Just files => pure files
+                    Nothing =>
+                      do
+                        sources <- collectCheckTestSources pkg
+                        weights <- closureWeightsForSources ctx mods sources
+                        let plans = partitionByWeight count weights
+                        pure (planAt idx plans)
+                if o.optTestsWarm then checkTestSourcesIncremental ctx mods [] Nothing mine 0 o else checkTestSources ctx mine 0 o
+            Nothing =>
+              do
+                sources <- collectCheckTestSources pkg
+                if natToInt (length sources) == 0 then
+                  pure (0, o)
+                else
+                  do
+                    mods <- ifaceModsEff ctx
+                    weights <- closureWeightsForSources ctx mods sources
+                    count <- testsShardCount o $ natToInt $ length sources
+                    -- 文件少时不预热（见 `testsWarmMinFiles`）：仍按进程分片跑全量单文件路径。
+                    if o.optFix || o.optFailFast || isMachineFormat o.optDiagFormat then
+                      checkTestSources ctx sources 0 o
+                    else if natToInt (length sources) < testsWarmMinFiles then
+                      if count <= 1 then checkTestSources ctx sources 0 o else checkTestShards ctx mods sources weights (packageDir pkg) count False o
+                    else
+                      do
+                        -- 测试模块要读本包 lib 与测试依赖的接口：先用**同一上下文**按 lib 面 check
+                        -- 一次（缓存命中时只读对象库），接口落盘后各文件只精化自己。lib 有错时
+                        -- 测试拿不到类型，直接失败。
+                        memoW <- unitMemoFromEnvEff
+                        warmR <-
+                          MutRef.withMutRef memoW (
+                              \memo =>
+                                do
+                                  r <- checkPackageLibAt memo ctx testPkg
+                                  memoFinishEff memo
+                                  pure r
+                            )
+                        case warmR of
+                          ErrC e => printDiag o e
+                          OkC _ => if count <= 1 then checkTestSourcesIncremental ctx mods [] Nothing sources 0 o else checkTestShards ctx mods sources weights (packageDir pkg) count True o
+
+-- 分片数上限：与 `Base.Thread.Par` 的 worker 上限同量级；再多只是进程启动开销。
+testsShardMax : Int
+testsShardMax = 32
+
+-- 少于这么多测试文件时分片不划算：每片都要重新装载上下文 / 扫描闭包。
+testsShardMinFiles : Int
+testsShardMinFiles = 8
+
+-- 少于这么多测试文件时不预热：一次 lib 面 check 要把整条依赖导出面精化一遍，文件少时
+-- 比逐文件全量还贵（测试依赖里常带编译器，导出面很大）。
+testsWarmMinFiles : Int
+testsWarmMinFiles = 20
+
+-- | 分片数：内部标记（工作区均分）> `VUNA_CHECK_SHARDS` > CPU 数；收敛到 `[1, min 32 文件数]`。
+testsShardCount : {r : Row} -> CliOpts -> Int -> Eff (EffLabel EnvOp :: r) Int
+testsShardCount o files =
+  do
+    raw <- envGetEnv "VUNA_CHECK_SHARDS"
+    par <- Thread.parallelism
+    let
+      fromFlag =
+        case o.optTestsShardCap of
+          Just n => n
+          Nothing => 0
+      fromEnv = parseIntOr raw 0
+      wanted = if fromFlag > 0 then fromFlag else if fromEnv > 0 then fromEnv else par
+      capped = if wanted > testsShardMax then testsShardMax else wanted
+      bounded = if capped > files then files else capped
+    in if files < testsShardMinFiles then pure 1 else pure (if bounded < 1 then 1 else bounded)
+
+-- | 内部：取第 `idx` 片（越界给空片）。
+planAt : Int -> List (List String) -> List String
+planAt _ [] = []
+planAt idx (chunk :: rest) = if idx <= 0 then chunk else planAt (idx - 1) rest
+
+-- | 内部：按权重把连续块分给 `count` 片（`count <= 1` 时只有一整块）。
+partitionByWeight : Int -> List (Int, String) -> List (List String)
+partitionByWeight count sized =
+  partitionByWeightGo (if count < 1 then 1 else count) (sumWeights sized) sized
+
+-- | 内部：`partitionByWeight` 的主体（贪心：每片目标 = 剩余权重 / 剩余片数）。
+partitionByWeightGo : Int -> Int -> List (Int, String) -> List (List String)
+partitionByWeightGo _ _ [] = []
+partitionByWeightGo left remaining items =
+  if left <= 1 then
+    [map secondOf items]
+  else
+    let
+      target = remaining / left
+      taken = takeWeightBlock target (left - 1) 0 [] items
+      block = firstOf taken
+    in map secondOf block :: partitionByWeightGo (left - 1) (remaining - sumWeights block) (secondOf taken)
+
+-- | 内部：凑够 `target` 权重就切一块（`keep` 是后面还要留的片数，保证每片非空）。
+takeWeightBlock : Int -> Int -> Int -> List (Int, String) -> List (Int, String) -> (List (Int, String), List (Int, String))
+takeWeightBlock _ _ _ acc [] = (reverse acc, [])
+takeWeightBlock target keep accSum acc (item :: rest) =
+  if length acc > 0 && (accSum >= target || natToInt (length rest) < keep) then
+    (reverse acc, item :: rest)
+  else
+    takeWeightBlock target keep (accSum + firstOf item) (item :: acc) rest
+
+-- | 内部：权重合计。
+sumWeights : List (Int, String) -> Int
+sumWeights [] = 0
+sumWeights (item :: rest) = firstOf item + sumWeights rest
+
+-- | 父进程：起 `count` 个自身子进程（`--internal-tests-shard i count`），按片序拼接 stdout，
+-- 退出码取最大值。接口写入由调用方的预热完成，分片只读对象库。
+checkTestShards : {r : Row} -> PackageContext -> List ClosureMod -> List String -> List (Int, String) -> String -> Int -> Bool -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
+checkTestShards ctx mods sources weights dir count warm o =
+  do
+    exe <- envExecPath
+    usable <- fsFileExists exe
+    if not usable then
+      checkTestSourcesIncremental ctx mods [] Nothing sources 0 o
+    else
+      do
+        let plans = partitionByWeight count weights
+        handles <- mapEff (\idx => testsShardSpawn exe dir count (planAt idx plans) warm idx o) (List.range 0 count)
+        outs <- mapEff (\h => readShardAll h) handles
+        _ <- mapM (\h => childClose h) handles
+        codes <- mapEff (\h => childWait h) handles
+        _ <- mapM (\s => consolePrint s) outs
+        pure (maxCode 0 codes, o)
+
+-- | 内部：分片子进程 argv（`childSpawnPiped` 的 `args[0]` 是可执行文件）。
+--
+-- 文件表由父进程算好（逗号分隔）；路径里出现逗号时不传表，子进程按同一份输入自己装箱
+-- （结果一致，只是慢一点）。
+testsShardSpawn : {r : Row} -> String -> String -> Int -> List String -> Bool -> Int -> CliOpts -> Eff (EffLabel ProcessOp :: r) Int
+testsShardSpawn exe dir count chunk warm idx o =
+  let
+    filesArg = if anyComma chunk then [] else ["--internal-tests-files", join "," chunk]
+    warmArg = if warm then ["--internal-tests-warm"] else []
+    markers =
+      append ["--internal-tests-shard", strFromInt idx, strFromInt count] (append filesArg warmArg)
+  in childSpawnPiped $ append [exe] $ checkSpawnArgs o markers dir
+
+-- | 内部：文件表里是否有路径含逗号（逗号是内部标记的分隔符）。
+anyComma : List String -> Bool
+anyComma [] = False
+anyComma (path :: rest) =
+  case split "," path of
+    [_] => anyComma rest
+    _ => True
+
+-- | 内部：把一个分片的 stdout 读到底（`ChildTimeout` 不可能出现：`timeoutMicros < 0`）。
+readShardAll : {r : Row} -> Int -> Eff (EffLabel ProcessOp :: r) String
+readShardAll h = readShardAllGo 65536 h
+
+-- | 内部：分片读循环的燃料（每轮至少读一块；正常输出远小于这个量级）。
+readShardAllGo : {r : Row} -> Int -> Int -> Eff (EffLabel ProcessOp :: r) String
+readShardAllGo fuel h =
+  if fuel <= 0 then
+    pure ""
+  else
+    do
+      chunk <- childRead h (natFromInt 65536) (0 - 1)
+      case chunk of
+        ChildData s =>
+          do
+            rest <- readShardAllGo (fuel - 1) h
+            pure (s ++ rest)
+        _ => pure ""
+
+-- | 内部：退出码最大值（0 = 全成功）。
+maxCode : Int -> List Int -> Int
+maxCode acc [] = acc
+maxCode acc (c :: rest) = maxCode (if c > acc then c else acc) rest
 
 -- | 未显式给 scope flag 时的默认面：有库面的包用 `--lib`；纯入口包（没有 `[export]`、
 -- 也没有 `lib/`）回退 `--app`，避免默认 check 对可执行包变成空操作。

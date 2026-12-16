@@ -117,6 +117,18 @@ checkPackage release wantWarnings scopes pkg =
               pure r
         )
 
+-- | 用调用方给的上下文跑一次 lib 面 check（测试预热用）。
+--
+-- `check --tests` 的上下文带 `<pkg>/tests` 模块根，包环境指纹与 app 上下文不同；接口地址
+-- 编了 env，所以必须用**同一个上下文**写接口，测试文件才读得到。
+export checkPackageLibAt : {r : Row} -> MutRef UnitMemo -> PackageContext -> Package -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: MutOp :: r) (Check (List Diagnostic))
+checkPackageLibAt memo ctx pkg =
+  do
+    raw <- rawClosureModsEff ctx
+    r <- checkPackageAt memo ctx raw 64 False checkScopesLib pkg
+    memoSummaryLogEff memo
+    pure r
+
 -- | 会话级入口：同一次进程内（依赖递归、app/lib 两遍、`--fix` 各轮）共用一张精化单元表。
 export checkPackageInMemo : {r : Row} -> MutRef UnitMemo -> Bool -> Bool -> CheckScopes -> Package -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: MutOp :: r) (Check (List Diagnostic))
 checkPackageInMemo memo release wantWarnings scopes pkg =
