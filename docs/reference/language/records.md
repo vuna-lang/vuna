@@ -3,7 +3,7 @@
 本页写建立在类型系统之上的语言机制：记录与字段选择器、`newtype` 零成本表示、`deriving`、
 `HasField`、类型类（`class`）/ 实例 / 约束前缀，以及 `do` 与 Monad / Functor 族。宇宙、
 索引族、依赖匹配、相等证据与擦除见 [types.md](types.md)；模块与命名空间见
-[language.md](language.md)；标准库模块清单见 [stdlib.md](stdlib.md)。
+[language.md](language.md)；标准库模块清单见 [stdlib-data.md](stdlib-data.md)。
 
 ## 记录
 
@@ -72,36 +72,10 @@ onlyX p = case p of
 
 ### 字段表
 
-`record` 声明抽取成 `RecordMeta`（`Elab.Records`）：名字 / 参数 / 字段表
-（`RecordFieldMeta` = 名字 + 类型 + 声明序号）/ 派生 / 构造子 / 线性标记。它进
-`ElabUnit.euRecords`（精化单元载荷由 `elabUnitObjectCodec` 版本化），并参与 `euIfaceHash`：
-字段重排、改名、序号变化都会让依赖者失效；字段类型由 `hashDatas`（`DtData` 的 Marshal）
-覆盖。
-
-Core 侧每个 record 族的 `DtData.dtDataIsRecord = True`（`data` / 字典族为 `False`），
-`DtData.dtDataFields : List DtFieldMeta` 存（名字、序号、外层字段类型）；字段类型在精化 record
-体时取合成构造子 telescope 的域项并用 `shift 0 (-i)` 去掉前序字段 binder 槽位，因此投影只需
-`eval (reverse idxs) dtFieldType`。该「字段类型只依赖族参数」是硬不变量：
-`Elab.Data.recordFieldIndependent` 在构造 `DtData` 时检查（移位后出现负索引即内部错），
-`Driver.Cache` 读摘要时也按族参数个数校验。`EField` / `ERecUpdate` 在精化期消歧后，解析计划
-`FieldAccessPlan` / `UpdateAccessPlan` 显式携带（记录名，字段序号 / 被改字段序号）标注，供
-`TProj` 原语直接消费；AST 形状不变。
-
-Core 侧的记录原语（代码生成展开回普通 `case` / 构造子，产物逐字节一致）：
-`TProj base ctor fieldTele absIdx fieldIdx`（字段访问，`VProj` 是卡住形态，`force` 会先
-force base 再取字段）、`TRecUpd base ctor fieldTele updatedIdxs rebuiltBody`（更新，语义 =
-单分支 `TCase`）、`TMk ctor args`（记录构造，语义 = `TCon`）。
-
-record 是一等声明：`Elab.Records.recordsOfDecls` 只收集 `RecordMeta`，`prepareDecls*` 返回的
-decls **保留 `DRecord`**；`Elab.Data.elabDataHead` / `elabDataBodies` 直接处理 record（kind
-固定 `{params} -> Type`，body 阶段合成位置构造子 + 字段表）；`Elab.Derive` 直接从字段表展开
-`deriving`。`TRecord name args` 是 record 类型应用的前导（语义 = `TGlobal name` 的应用脊，
-只在精化期存在，代码生成展开回 `TApp` 链）。`data` 没有记录语义：`deriving via field` 与自动
-`HasField` 只服务对应声明；`newtype` 显式声明透明；`record` 恒装箱；普通 `data` 恒带 tag。
-
-字段表随 `euCached.cachedDatas` 跨包流动（普通 `data` 为空表），所以抽象记录也能字段访问 /
-更新；工具面（`vuna-dev api` / LSP hover）按 `euRecords` 渲染，不依赖前缀约定。字段名只存在
-于字段表。
+`record` 声明抽取成 `RecordMeta`（名字 / 参数 / 字段表 / 派生 / 构造子 / 线性标记），随精化
+单元跨包流动并参与接口摘要：字段重排、改名或类型变化都会让依赖者失效。字段类型只依赖族参数
+（硬不变量，构造 `DtData` 时检查），所以抽象记录也能字段访问 / 更新；工具面按 `euRecords`
+渲染，不依赖前缀约定。实现见 `Elab.Records` 与 `Elab.Data`。
 
 ### 零成本表示（`newtype`）
 
@@ -153,30 +127,13 @@ getUser (MkUserId n) = n
 ### `deriving via field`
 
 只有 `newtype` 可以写 `deriving via field (C1, C2, ...)`：包装必须实际透明。普通
-`data` / `record` 写 `via field` 报 `[TC_DerivingViaOnlyNewtype]`。实例不是逐方法生成的，
-而是在实例搜索期做 **字典委托**（GND）：
-
-```text
-搜索 Dict_C Wrapper
-  → 如果没有 Wrapper 的显式实例，搜索 Dict_C Field
-  → 复用底层类型的同一份字典
-```
-
-因此能委托的 class **完全由底层字段类型有没有该实例决定**，不是固定列表。括号里的类名是
-允许委托的集合（`via field ()` 表示不委托任何类）。
+`data` / `record` 写 `via field` 报 `[TC_DerivingViaOnlyNewtype]`。实例不是逐方法生成的，而是在实例搜索期做**字典委托**：`Dict_C Wrapper` 没有显式实例时，
+改查 `Dict_C Field` 并复用同一份字典。能委托的 class 完全由字段类型有没有该实例决定；括号里
+是允许委托的集合（`via field ()` 表示不委托）。
 
 ```vuna
 newtype UserId = MkUserId Int
 deriving via field (Show, Eq)
-
-class Pretty a where
-  pretty : a -> String
-
-instance Pretty Int where
-  pretty n = strFromInt n
-
-newtype Tagged = MkTagged Int
-deriving via field (Pretty)
 ```
 
 - **只允许 `newtype`**：`newtype` 形状不满足时报 `[TC_DerivingViaUnboxedRequired]`（多字段、
@@ -283,7 +240,7 @@ instance Pretty Color where          -- 实例按 head 唯一（无命名实例�
   ```
 
   base 的 `Base.Class.Convert` 是单方法形状（`Convert` / `ConvertMaybe`），不提供
-  `deriving` 或恒等实例；契约与实例见 [data.md](data.md)。
+  `deriving` 或恒等实例；契约与实例见 [stdlib-data.md](stdlib-data.md)。
 - **父类约束**：`class Functor f => Applicative f where ...`（多个用逗号）。父类字典**不嵌入**
   子类字典值；实例声明时逐个搜索直接父类实例（实例 ctx 或全局实例），缺失报
   `TC_SuperclassNotSatisfied`。泛型 body 使用父类方法时，刚性字典目标走既有提升规则，变成
@@ -391,7 +348,7 @@ checking 位置的 `"..."` / `42` / `1.5` 在期望类型不是对应内建类�
 `fromString "..."` / `fromInt 42` / `fromFloat 1.5`；三者都是单方法 class，声明在 `Core`。
 `deriving (FromString)` / `(FromInt)` / `(FromFloat)` 只接受单构造子、单字段、字段类型正好是
 对应内建类型的包装类型。完整规则（含 `Float` 字面量、`Show Float` 文本、核心求值）见
-[data.md](data.md)。
+[stdlib-data.md](stdlib-data.md)。
 
 ## do、Monad 与 Functor
 
@@ -462,6 +419,6 @@ checking 位置的 `"..."` / `42` / `1.5` 在期望类型不是对应内建类�
 - 类型规则与擦除：[types.md](types.md)
 - 运算符与实例落点：[operators.md](operators.md)
 - 效应与 `do` 在 `Eff` 上的用法：[effects.md](effects.md)
-- 标准库模块清单：[stdlib.md](stdlib.md)
-- 容器与 `Float` / 转换：[data.md](data.md)
+- 标准库模块清单：[stdlib-data.md](stdlib-data.md)
+- 容器与 `Float` / 转换：[stdlib-data.md](stdlib-data.md)
 - 字典编码与精化实现：[../compiler/elaboration.md](../compiler/elaboration.md)

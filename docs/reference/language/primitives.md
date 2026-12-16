@@ -6,7 +6,7 @@
 `Elab.BuiltinEnv`（签名）、`Ir.RuntimeContract`（契约符号）、各后端运行时表（`Native.Runtime` /
 `Wasm.Runtime`）、`Core.Eval`（核心求值）。
 语法见 [syntax.md](syntax.md)，类型规则见 [types.md](types.md)，库的分层见
-[stdlib.md](stdlib.md)，效应语义见 [effects.md](effects.md)。
+[stdlib-data.md](stdlib-data.md)，效应语义见 [effects.md](effects.md)。
 
 ## 术语
 
@@ -301,70 +301,21 @@ detach / yield / id / parallelism）是 `RtSupportAll`，wasm 上按单线程顺
 
 ## 效果原语与宿主层
 
-**动作类型**：唯一动作类型是 `Eff r a`（`Core`，装箱 data；行是擦除索引）。入口
-`main : Eff r a`：行里的内建宿主标签由 entry 自动预装 handler；自定义效应必须在入口前
-`handle` 成 `Nil`，否则是类型错误（`TC_UnhandledEffects`）。纯动作的执行入口是
-`Core.runPure : Eff [] a -> a`（`Base.Effect.Core` 重导出）。
-
-**宿主原语是隐藏名**：宿主叶子只有 `@vuna@prim_eff_*` / `@vuna@host@*` 两族，只有第一方包
-可引用（`Frontend/Lexer` 的 `@vuna@` 内部名规则 + 解析期按包归属放行），类型固定为
-`Eff [HostOp] a`。可见的效果内建只有 `effTimeUs`（同样是 `Eff [HostOp] Int`）。用户面只有
-`Base.Effect.*` 标签 + handler：
-
-| 模块 | 标签 | 用户面 sender | handler 内部的宿主符号 |
-| --- | --- | --- | --- |
-| `Base.Effect.Console` | `ConsoleOp` | `consolePrint`（结果 `Nat`）/ `consoleEprint` | `@vuna@host@print` / `@vuna@prim_eff_eprint` |
-| `Base.Effect.Fs` | `FsOp` | `fsReadFile` / `fsReadFileRange` / `fsWriteFile` / `fsWriteFileAtomic` / `fsReadDir` / `fsIsDirectory` / `fsMakeDir` / `fsRemoveFile` / `fsFileExists` / `fsFileMtime` / `fsFileSize` / `fsRemoveTree` / `fsRename` / `fsSymlink` / `fsMakeDirExclusive` | `@vuna@host@try*` + `@vuna@prim_eff_hostStatus` |
-| `Base.Effect.Clock` | `ClockOp` | `clockNow` / `clockSleepMicros` | `effTimeUs` / `@vuna@prim_eff_sleep` |
-| `Base.Effect.Env` | `EnvOp` | `envGetEnv` / `envGetCwd` / `envExecPath` / `envRealPath` | `@vuna@prim_eff_getenv` / `getcwd` / `execPath` / `realPath` |
-| `Base.Effect.Process` | `ProcessOp` | `childRunIn` / `childSpawn` / `childWait` / `childSpawnPiped` / `childSpawnPty` / `childWrite` / `childRead` / `childClose` / `childResize` / `selfArgs` / `selfExit` | `@vuna@prim_eff_runIn` / `spawn` / `wait` / `spawnPiped` / `spawnPty` / `childWrite` / `childRead` / `childClose` / `childResize` / `getArgs` / `exit`；宿主行变体 `@vuna@host@tryRunIn`、`@vuna@prim_eff_*_process_host` |
-| `Base.Effect.Stdin` | `StdinOp` | `stdinReadLine`（`Maybe String`）/ `stdinReadBytes` | `@vuna@host@readLine` / `readBytes`；无 handler 行的库路径回落到 `@vuna@prim_eff_readLine` / `readBytes` |
-| `Base.Effect.Tty` | `TtyOp` | `ttyIsTty`（结果 `Bool`） | `@vuna@host@isTty`（wasm 恒 `False`） |
-| （隐藏）`@vuna@Cell` | `Base.Container.MutRef` 句柄的内部表示 | — | `@vuna@prim_mrefNew` / `read` / `write` |
-
-**执行与求值**：宿主原语是 `Eff [HostOp]` 动作叶子（`Base.Effect.Host` 的 `runHost` /
-`hostSync` 是唯一关闭器）；代码生成按 arity 发成 `IrEffThunk`（零参原语是动作**值**，引用不执行、
-不重新求值）。`Int`/`Nat` 归一化只在 handler 的结果索引（`Print`、`WriteFile`、`FileSize`
-返回 `Nat`），宿主原语本身返回 `Int`。`@vuna@prim_eff_hostStatus` 是 try 变体的失败码状态槽
-（0 = 成功），base 的 handler 读它并收成 typed error（`FsErrorOp` / `ProcessErrorOp`）。
-
-**源码侧边界**：`prim_eff_print` 与 `@vuna@prim_eff_print` 都报 `RN_UnknownVariable`。strict
-非 try 的文件符号（`@vuna@prim_eff_{readFile,readFileRange,writeFile,writeFileAtomic,readDir,
-isDirectory,makeDir,removeFile}` 及其 `@vuna@host@*` 形式）没有源码入口，已从内建表、契约与
-两个后端的符号表删除；失败面统一走 `@vuna@host@try*` + 状态槽 + typed error（entry 收口成诊断 +
-exit 1）。`fsFileMtime` / `fsFileSize` 返回 `Maybe`，`fsRemoveFile` / `fsRemoveTree` 幂等。
-
-**运行时核心（隐藏）**：`prim_effectPerformId` / `prim_effectHandleId` / `prim_effectSelf` /
-`prim_cleanupPush` / `prim_cleanupPop` 是续延、scoped handler 重装与 bracket cleanup 的底层
-原语，常规只由 `Base.Effect.Core` 包装使用；`effectId : String -> Int` 是派发 id（FNV-1a 32
-位取低 30 位，两个后端的 runtime 与编译器折叠同一公式）。内部 cast `prim_erase`
-（`visible = False`）只由精化器插入；设计见 [effects.md](effects.md)。
-
-**调试 / 诊断**：`@vuna@prim_eff_eprint` 写 stderr 并 flush；`prim_fail` 抛 `Failure`，由生成
-的运行时报告器渲染成 `vuna: runtime error: ...` 并 exit 2。`assert` / `todo` 在 release 构建里
-由 `Loader.Resolve` 拒绝（`TC_DebugConstructInRelease`）。文本日志与观测原语
-（`@vuna@log@*` / `@vuna@obs@*`）同样隐藏，只由 `log!` / `mark!` 与 `Base.Log` / 生态包
-`vuna-obs`（模块 `Obs`）使用；编译器用自己的 `Vunac.Base.CompilerObs` 包装。
-
-**分组只是文档归类**（内建表不带能力位，也没有 manifest 门控）：
-
-| 分组 | 用户面入口 | 宿主符号（隐藏） |
-| --- | --- | --- |
-| `console` | `consolePrint` / `consoleEprint` | `@vuna@host@print`、`@vuna@prim_eff_eprint` |
-| `fs` | `fs*`（见上表） | `@vuna@host@try*` + `@vuna@prim_eff_hostStatus` |
-| `process` | `childRunIn` / `childSpawn` / `childWait` / `childSpawnPiped` / `childSpawnPty` / `childWrite` / `childRead` / `childClose` / `childResize` / `selfArgs` / `selfExit` | `@vuna@prim_eff_{runIn,spawn,wait,spawnPiped,spawnPty,childWrite,childRead,childClose,childResize,getArgs,exit}`、`@vuna@host@tryRunIn`、`@vuna@prim_eff_{exit,getArgs}_process_host` |
-| `env` | `envGetEnv` / `envGetCwd` / `envExecPath` / `envRealPath` | `@vuna@prim_eff_{getenv,getcwd,execPath,realPath}` |
-| `clock` | `clockNow` / `clockSleepMicros` | `effTimeUs`、`@vuna@prim_eff_sleep` |
-| `stdin` | `stdinReadLine` / `stdinReadBytes` | `@vuna@host@{readLine,readBytes}`、`@vuna@prim_eff_{readLine,readBytes}` |
-| `ref` | `Base.Container.MutRef`（`@vuna@Cell`，隐藏） | `@vuna@prim_mref*` |
-| 运行时核心 | — | `prim_effectPerformId` / `prim_effectHandleId` / `prim_effectSelf` / `prim_cleanupPush` / `prim_cleanupPop`、`effectId` |
-
-- **宿主原语不是用户 API**：这些名字只有第一方包可引用；用户面只有标签 + handler（`runPure`
-  执行已处理干净的动作）。
-- **`prim_*`（纯原语）仍可直接调用**：没有 manifest `[capabilities]` / `[trust]`、每包原语
+- 动作类型 `Eff r a`、入口 `main`、`runPure`、handler 与行语义见 [effects.md](effects.md)；
+  效应模块、用户面 sender 与对应宿主符号的对照表也在那页。
+- **宿主原语是隐藏名**：只有 `@vuna@prim_eff_*` / `@vuna@host@*` 两族，类型固定
+  `Eff [HostOp] a`，只有第一方包可引用；唯一可见的效果内建是 `effTimeUs`。关闭宿主行的只有
+  `Base.Effect.Host` 的 `runHost` / `hostSync`；`@vuna@prim_eff_hostStatus` 是 try 变体的失败
+  码状态槽（0 = 成功），base 的 handler 读它并收成 typed error。
+- **Int/Nat 归一化只在 handler 的结果索引**（`Print` / `WriteFile` / `FileSize` 返回 `Nat`），
+  宿主原语本身返回 `Int`。
+- **`prim_*`（纯原语）任何包可直调**：没有 manifest `[capabilities]` / `[trust]`，也没有每包
   白名单或 `unsafe` 审计。
-- `vuna repl` 能求值顶层类型为 `Eff r a` 的表达式：Nil 行直接跑；带行时先定义带显式签名的值
-  （`prog : Eff [ConsoleOp] Int`）再求值 `prog`。
+- 效果原语在 IR 里是 `IrEffThunk`（`Eff` 就是 `\_ => prim args`，arity 由 `irInlineArity`
+  定），零参原语是动作**值**：引用不执行、不重新求值。符号语义与各后端实现见
+  [native-runtime.md](../backends/native-runtime.md)「运行时符号」与
+  [wasm.md](../backends/wasm.md)「运行时符号」。
+- `vuna repl` 能求值 `Eff r a` 表达式：Nil 行直接跑；带行时先定义带显式签名的值再求值。
 
 ## 生成 runtime 的契约
 
@@ -452,6 +403,6 @@ exit 1）。`fsFileMtime` / `fsFileSize` 返回 `Maybe`，`fsRemoveFile` / `fsRe
 - 效率行、handler 与宿主失败收口：[effects.md](effects.md)
 - 类型、擦除与量词：[types.md](types.md)
 - 运算符与内建特化：[operators.md](operators.md)
-- 标准库模块与度量边界：[stdlib.md](stdlib.md)
-- 容器、`Float` 与转换：[data.md](data.md)
+- 标准库模块与度量边界：[stdlib-data.md](stdlib-data.md)
+- 容器、`Float` 与转换：[stdlib-data.md](stdlib-data.md)
 - 后端 runtime（wasm / native）：[../backends/index.md](../backends/index.md)

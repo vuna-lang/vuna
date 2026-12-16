@@ -2,7 +2,7 @@
 
 本页写 vuna 唯一的动作类型 `Eff r a`、行与标签、`perform` / `handle` 的降级、运行时续延、
 效应标签库、可变数据与宿主失败收口。纯效应 monad（`Base.Effect.Pure.*`）见
-[stdlib.md](stdlib.md)；宿主原语的逐条签名与核心求值边界见 [primitives.md](primitives.md)；
+[stdlib-data.md](stdlib-data.md)；宿主原语的逐条签名与核心求值边界见 [primitives.md](primitives.md)；
 线性续延的类型规则见 [types.md](types.md)。箭头行支持闭行与开行尾（见「箭头效应行」）；
 按箭头行的效应推断仍是已决取舍 [`DEC-koka-effects`](../../decisions.md) 的方向，尚未实现。
 
@@ -197,72 +197,28 @@ effect console
 
 ## 表示：不透明擦除值
 
-当前表示是**结果索引的效应行**：`Eff r a` 只是擦除后的 thunk；op 族以结果类型为最后索引
-（`ConsoleOp : Type -> Type`），`perform o` 的结果 = `o` 的索引；handler 形如
-`(i : Type) -> (o : f i) -> (resIdx i o -> b) -> b`。
+当前表示是**结果索引的效应行**：`Eff r a` 是擦除后的 thunk；op 族以结果类型为最后索引
+（`ConsoleOp : Type -> Type`），handler 形如
+`(i : Type) -> (o : f i) -> (resIdx i o -> b) -> b`。`resIdx` 让每个构造子拿到自己的续延域；
+否则 native / wasm 会把 `k` 单态化成第一个分支的域。
 
-**为什么需要 `resIdx`**：handler 对每个构造子要拿到不同的续延域（`Print` 是 `Nat`、`EPrint`
-是 `Int`）。直接写 `i -> b` 时，生成的 native / wasm 代码会把同一个 `k` 单态化成第一个分支的 `i`（普通变体
-没有 GADT 收窄），其它分支的续延域就错了。`resIdx i o`（`resIdx i o = i`）在类型层
-可归约到分支索引，但它的类型头是类型族定义 → 代码生成按「不可命名的运行时类型」处理。
-
-| 位置 | 表示 | 机制 |
-| --- | --- | --- |
-| data 构造子字段（声明位置） | 不透明值（后端各自的一个值槽：native 一个机器字、wasm `anyref`） | 字段类型里出现「不可命名的运行时类型」时，整个字段按不透明值处理 |
-| 构造子实参 | 恒等转换（`IrCast`） | `Lowering.Program` 在 kept 位置插 `IrCast`；运行时不产生操作 |
-| binder 使用（表达式位置） | `prim_erase`（隐藏 intrinsic，恒等） | 精化器在每个使用点包 cast；求值期直接消去 |
-
-**判据（elab 与代码生成同源，`Elab.Meta.valueOpaqueScoped`）**：运行时类型不可命名 ⇔ 类型头
-不可表示：
-
-- 全局类型头既不是数据族、也不是 `Int` / `String` / `Array`（即类型族定义 / axiom / 未知
-  全局；`resIdx`、`sigOf` 属于这一类）；
-- 或**类型族参数**：kind 的 Pi 链里出现非宇宙域（`m : Type -> Type` 这类普通类型构造子参数
-  **不算**，所以字典方法字段 / base 泛型代码不受影响）；
-- 数据族的**索引值实参**（`Vec (Succ n) a` 的 `Succ n`）是擦除后的索引，不参与判定；
-- 元变量：判据逐节点规范化（只解元变量、不做 delta），**已解**的按解判定；**仍未解**的在
-  表达式位置按保守方向算不可表示（多插的 cast 对语义透明），在声明位置按可表示处理
-  （那里必须与代码生成同源，代码生成看不到精化期解表）。
-
-`Elab.Meta.isOpaqueRuntimeTyIn`（表达式位置）与 `isOpaqueRuntimeTyDecl`（声明位置）是两侧的
-入口，`Lowering.Context.ctorOpaqueFlagsOf` 与后者同源。class 自动生成的 λ（方法投影）里的
-字典字段使用点由 `Elab.Class.projectionDefsOpaque` 按同一判据补 cast。
-
-**注意这不是 QTT 能解决的**：续延是**真的运行时函数**（要被 handler 以真实值调用），
-`resIdx i o` 是类型级、按擦除纪律 0 用量、在运行时不可命名；QTT 只把 0/1/ω 用量写精确，
-不会让后端写出它的静态类型。表示轴用「不透明值 + 恒等 cast」绕开它。cast 对语义透明：
-`prim_erase` 求值期归约为实参本身，对定义性相等 / 正规化 / 核心求值不可见；用量检查里 cast
-应用记 `Rig1`，不放大线性值的使用；终止性分析的输入翻译也看穿 cast。判据两侧缺一就会在
-`cc` 处错配。
+运行时类型不可命名时用「不透明值 + 恒等 cast」表示：data 字段存后端的一个值槽，构造子实参与
+binder 使用点是恒等 `IrCast` / `prim_erase`。判据是 `Elab.Meta.valueOpaqueScoped`（精化与
+代码生成同源），两侧入口与边界见 [elaboration.md](../compiler/elaboration.md)「擦除」。cast
+对定义性相等、正规化与核心求值透明，也不放大线性值的使用。
 
 ## 运行时核心
 
-**开放行 + 单实例效应族 + 一阶效应**。`Eff` 只是抽象动作；控制由运行时的续延捕获：
-native 走堆上 handler 帧（direct lowering），wasm 与 native 的回退路径走
-`Base.Effect.Core` 的库机器（`Control` 循环 + 帧链）。
+**开放行 + 单实例效应族 + 一阶效应**。`Eff` 是抽象动作，控制由续延捕获：native 走堆上 handler
+帧（direct lowering），wasm 与回退路径走 `Base.Effect.Core` 的库机器（`Control` 循环 + 帧链）。
+`perform` 按整数 keyId 找最近帧，`handle` 安装帧，`self` 在当前帧上重装同一层 handler
+（`handleScoped` / `handleSelf`）。opH 执行期间同 keyId 的 send 跳过当前帧（self-masking），
+resume 清掩码；非尾 resume 在子句余下部分重新戴上掩码。
 
-- 隐藏 intrinsic `prim_effectPerformId` / `prim_effectHandleId` / `prim_effectSelf`
-  （宿主层原语，常规只由 `Base.Effect.Core` 包装使用）：
-  - `perform` → 按单个整数 keyId 找最近的 handler 帧；
-  - `handle` → 安装帧（keyId、`ret`、`opH`、`comp`）；opH 执行期间帧带 busy 位；
-  - `self` → 在当前帧上重装同一层 handler，运行 `Scoped` 子计算。`Base.Effect.Core.Scoped a`
-    是 op 里的一等子计算值（行只在 `scope` 处检查一次，之后擦除），handler 用
-    `handleScoped` 运行它（`handleSelf` 是 `handleScoped ∘ scope`）。`ret` 是恒等的 handler
-    时用 `handleScopedDirect`：直接执行 thunk，不重装 handler、不应用 `ret`。
-- **self-masking（跳过自己）**：handler 的 opH 执行期间，同 keyId 的 send 跳过当前帧、交给
-  下一个外层帧（否则 clause 里再发同族操作会重入自己、覆盖 in-flight 的 op）。resume 清掉
-  掩码，续延里的 send 仍由本帧处理；非尾 resume 在子句余下部分重新戴上掩码。
-  `handleScoped` / `handleSelf` 不读掩码，显式重入当前帧。native direct 运行时用帧上的
-  busy 位，库机器用 frame-id mask。
-- cleanup 机制：`prim_cleanupPush` / `prim_cleanupPop`（隐藏）登记 / 弹出每纤程 cleanup 栈；
-  `Base.Effect.Core.bracket` / `finally` 用它保证非 `Exn` abort 也跑 release。
-- 语义是**一次性（one-shot）**：resume 两次被拒绝（运行期报 `continuation already resumed`）；
-  多射续延不做。
-- 未处理的操作由运行时报告器报 `vuna: runtime error: unhandled effect`（带 effect key /
-  name）并 exit 2。
-- 核心求值路径是纯求值器，不执行运行时效应；效果程序只能 `check` + `compile` + run。
-- `effectId : String -> Int` 是派发 id（FNV-1a 32 位取低 30 位，两个后端的 runtime 与编译器
-  折叠同一公式）。
+`bracket` / `finally` 的 release 登记在每纤程 cleanup 栈上，所以非 `Exn` abort 也会执行。
+续延是一次性（resume 两次运行期拒绝）；未处理操作报 `vuna: runtime error: unhandled effect`
+并 exit 2。核心求值路径不执行运行时效应。隐藏原语与 `effectId` 公式见
+`Base.Effect.Core` / `Ir.EffectDispatch`。
 
 ## 效应模块
 
@@ -407,7 +363,7 @@ withMutRefPure : a -> (MutRef a -> Eff (MutOp :: Nil) b) -> b
 | `MutBuffer` | `@vuna@MBuffer`（字节块 + `len` / `cap`，追加只改 `len`） | `new` / `append` / `appendChar` / `size` / `clear` / `toString` |
 
 作用域字节缓冲另走线性令牌 `Base.Container.Region`（`linear newtype`，payload 只含字节、
-GC 不扫描），API 与逃逸边界见 [data.md](data.md)。
+GC 不扫描），API 与逃逸边界见 [stdlib-data.md](stdlib-data.md)。
 
 ## 宿主失败：typed error
 
@@ -475,6 +431,6 @@ base 帧（用户 def 的帧不进栈）。收口只给操作上下文；崩溃�
 
 - 类型、QTT 与线性续延：[types.md](types.md)
 - 宿主原语签名与核心求值边界：[primitives.md](primitives.md)
-- 效应模块清单与门面：[stdlib.md](stdlib.md)
-- 容器与 `Region`：[data.md](data.md)
+- 效应模块清单与门面：[stdlib-data.md](stdlib-data.md)
+- 容器与 `Region`：[stdlib-data.md](stdlib-data.md)
 - 效应机器的后端实现：[../compiler/ir.md](../compiler/ir.md)、[../backends/index.md](../backends/index.md)

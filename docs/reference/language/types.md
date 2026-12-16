@@ -190,38 +190,11 @@ vuna 只有一套类型检查器：依赖类型（DT）的双向精化 + NbE 定
   外层定义的隐式参数。非 `Type` 的索引变量要显式写 binder。
 - class 方法签名也支持 `C a =>`：自由小写名按类参数之外量化，约束生成隐式字典 Pi。方法约束
   只承认先前声明的 class。
-- **终止性**：递归（含互递归组内调用）必须在某个固定测度位置上递减。测度可以是形参的真
-  子项（含嵌套构造子模式、`case` 分支、`let` / `do` 绑定的别名与解构、`f v` 形式的单 clause
-  投影 / accessor、非 `newtype` 的字段投影 `r.f`——`case r.f of` 的模式同样继承该路径；
-  `newtype` 的构造 / 模式是恒等，不计下降），或**带守卫的 Int**：`n - k`（k > 0）且能证明
-  `n > 0`——证据来自 `if n <= 0`（或 `n < 1`）的 else 区、`if n > 0` / `n >= 1` 的 then 区，
-  或 SCC 入口假设；阈值不限于 0/1。`&&` 的真分支合并两侧事实、`||` 的假分支合并两侧事实；
-  其余组合只保留两侧共有的结论。`n /= 0` 只给非零、不给非负，不能单独作证据。
-- **有界升序计数器**：单函数自递归里，counter 形参在每次自调用都写成 `counter + 1`，上界
-  形参原样传回，且调用点处于 `counter < 上界` 的严格上界分支。测度 `上界 - counter` 每次
-  递归严格下降。只认严格上界与步长 1：Int 固定宽度且 `+` 回绕，非严格上界 `i <= n` 在
-  `i = n = maxInt` 时会把 `i + 1` 回绕成负数；步长大于 1 也可能越过 maxInt。界参数必须原样
-  传回。
-- 检查按调用图 + SCC 进行，每个 SCC 的每个环都要有严格下降边；单测度位置覆盖不全时由
-  size-change termination 接管。递减要求覆盖所有调用形态：HOF 递归、`where` 绑定体里调外层
-  函数、`Cons x (f x)` 这类藏在实参里的递归同样检查。HOF 只按 base 的规范模块名识别
-  （`Base.Data.List.{map,filter,concatMap,mapMaybe,foldl,foldr}`、
-  `Base.Data.Result.traverse`、`Check.traverse`）：回调参数按容器的真子项计，折叠只有元素
-  参数是子项、累加器不带尺寸。只把形参当函数调用的转发器（`apply k x = k x`）按定义性归约
-  成直接调用后再分析。
-- **重建构造子不算下降**：实参 `Ctor x0..xn` 只有在某个 `xk` 是形参对应字段的**真**子项时
-  才严格下降。fuel 判据要么全组都带 `if fuel <= 0` 守卫，要么每个环都穿过一个守卫节点。
-- 识别不出的调用点按**弱边**计入调用图——不能把它丢掉，否则「弱环」会在图上消失、判据退化
-  成误判可终止。结构判据同样不能丢边：实参拿不到尺寸关系时按「实参真实依赖的形参位」落
-  弱边。这些边只可能阻止终止性证明，不会伪造严格下降。分析因未识别调用、正性事实不动点 /
-  弱环可达性步数上限、size-change 图数 / 轮数上限而**放弃**时报
-  `TC_TerminationBudgetExhausted`（明确不是证明不终止）；其余真正证不出的形状——无守卫的
-  `n - 1`、没有严格上界的升序 `i + 1` 与无下降的互递归——报 `TC_CannotProveTermination`，
-  失败时 `fields.call` 逐条给出被测的形参位置与原因。
-- 实例方法体同样参与检查：方法按短名在整个包内归为一组（覆盖 class dispatch 的任意实例
-  选择，派生实例也在内）。
-- **没有包级豁免**：依赖模块、入口模块与编译器包共用同一套终止性 / 覆盖率判据，不按包名
-  跳过检查。
+- **终止性**：递归（含互递归）必须在固定测度上递减——形参的真子项、带守卫的 `Int`
+  （`n - k` 且能证明 `n > 0`），或有界升序计数器（`counter + 1` 且调用点在严格上界分支）。
+  检查按调用图 + SCC 做，识别不出的调用点按弱边计入（只会阻止证明，不会伪造下降）；分析放弃
+  报 `TC_TerminationBudgetExhausted`，证不出报 `TC_CannotProveTermination`（`fields.call` 给出
+  形参位置与原因）。实例方法体同样参与检查，没有包级豁免。实现见 `Elab.Termination`。
 - **零参顶层定义求值一次**：生成 `let v_x = body`；递归组里的零参非构造子 RHS 报
   `CG_RecursiveValueDefinition`。
 - **`main`**：`check` 不要求 `main`，`compile` / `pack` 要求；`main` 可为 `Int` / `Nat` /
@@ -406,5 +379,5 @@ curried 多参数可以直接用嵌套 `LinFun`（`LinFun a (LinFun b c)`）。c
 - 记录、class 与 `do`：[records.md](records.md)
 - 运算符特化与实例落点：[operators.md](operators.md)
 - 效应行、handler 与 `MutOp`：[effects.md](effects.md)
-- 容器与 `Region` API：[data.md](data.md)
+- 容器与 `Region` API：[stdlib-data.md](stdlib-data.md)
 - 精化器与 Core 实现：[../compiler/elaboration.md](../compiler/elaboration.md)

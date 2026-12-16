@@ -220,7 +220,7 @@ bump 门禁除这些增长率 check 外还跑两条基线对比，口径见
 `meta.compiler` 不同时绝对值不判，只比 ratio 与产物尺寸。回归要接受就在发布时用 `accept`
 输入显式记录，不靠改阈值或改仓库文件。
 
-容器复杂度契约见 [stdlib.md](../language/stdlib.md)「容器复杂度契约」；效应机器语义见
+容器复杂度契约见 [stdlib.md](../language/stdlib-data.md)「成员」；效应机器语义见
 [ir.md](../compiler/ir.md) 与 [effects.md](../language/effects.md)。
 
 `vunac-growth` 的堆读数不需要额外工具：编译器自己就是 native 产物，`VUNA_NATIVE_GC_LOG=1`

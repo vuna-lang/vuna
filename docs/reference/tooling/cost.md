@@ -307,6 +307,6 @@ blocker<TAB>size-unknown<TAB>4<TAB>Vuna.Fmt.Cli.sentinelCounts<TAB>Base.Data.Str
 ## 相关阅读
 
 - 尺寸度量声明：[syntax.md](../language/syntax.md)「声明」、容器度量契约：
-  [stdlib.md](../language/stdlib.md)
-- 门禁模型与 profile：[verify.md](verify.md)、[verify.md](verify.md)
+  [stdlib-data.md](../language/stdlib-data.md)
+- 门禁模型与 profile：[verify.md](verify.md)
 - 已决取舍：[decisions.md](../../decisions.md)
