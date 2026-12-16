@@ -87,7 +87,7 @@ vuna-target-wasm --ir FILE --out DIR [--print] [--diag FILE] [--files FILE]
 发现规则与命令插件相同（`<exeDir>` → `$VUNA_EXEC_PATH`）：缺插件时 `--target wasm`
 报 `target backend plugin ... is not installed`，不静默回落到其它后端。
 
-产物不缓存：每次 `compile` / `pack` 都重新跑 codegen，IR 只经临时文件传给 wasm 子进程，
+产物不缓存：每次 `compile` / `pack` 都重新跑代码生成，IR 只经临时文件传给 wasm 子进程，
 不落对象库；插件写出的文件表与诊断直接消费。见 [cache.md](../compiler/cache.md) 的域表。
 
 插件调用有超时：默认 300s（`VUNA_PLUGIN_TIMEOUT` 覆盖，允许小数、`0` = 关闭；负数 / 非数字
@@ -273,7 +273,7 @@ preopen 根 = 包目录；宿主路径按 `VUNA_WASM_RUNNER` → `<vuna>/../shar
 签名，`u = Type 1` 自动推断为 `u : Type 2`。同名 `DFun` 再次输入即重定义
 （文本替换语义：后续定义重新绑定到新定义，不是 shadowing）。
 
-**效果表达式**：顶层类型是 `Eff r a` 的表达式编译成可执行文件运行（native codegen 出 `.s`
+**效果表达式**：顶层类型是 `Eff r a` 的表达式编译成可执行文件运行（native 代码生成出 `.s`
 文件集 + `build.sh`，链接出产物后执行），效果输出直接到终端、按进程退出码判定，因此需要
 PATH 里有 `cc`。入口源码在私有临时目录构建（不落对象库、无跨 run 产物缓存）。Nil 行可以直接
 求值；行里带标签时要先定义成带显式签名的值（`prog : Eff [ConsoleOp] Int`，再求值 `prog`），REPL
@@ -326,13 +326,13 @@ error。调试与运行时错误的整体工作流见 [debugging.md](debugging.m
 
 ## 诊断码
 
-诊断输出带**错误码**：Elab/Codegen 为 `文件:行:列: [CODE] 消息`（Codegen 无位置则无
+诊断输出带**错误码**：Elab/代码生成为 `文件:行:列: [CODE] 消息`（代码生成无位置则无
 `行:列:`），lint 为 `路径:行:列: [CODE] 规则: 消息`。域前缀：
 
 | 域 | 含义 | 真源 |
 | --- | --- | --- |
 | `TC_` | Elab 精化 / 终止性 / 覆盖性诊断 | `packages/shared/compiler-base/lib/Vunac/Base/ErrorCatalog/Elab.vuna` |
-| `CG_` | Codegen / Driver / Dt 诊断 | `Base/ErrorCatalog/Codegen.vuna` |
+| `CG_` | 代码生成 / Driver / Dt 诊断 | `Base/ErrorCatalog/Codegen.vuna` |
 | `LX_` | 词法诊断 | `Base/ErrorCatalog/LexParse.vuna` |
 | `PS_` | 语法诊断 | 同上 |
 | `RN_` | 名字解析（import/export/限定名/构造子/类型名） | `Base/ErrorCatalog/Resolve.vuna` |
@@ -348,7 +348,7 @@ error。调试与运行时错误的整体工作流见 [debugging.md](debugging.m
 「诊断码只增不删」约定：vuna 未发布、无兼容义务，允许删除/重命名码（同步目录与夹具）。
 
 内部不变量已收进 `IC_`（`icFuel`/`icInternal`）；**工具/构建/清单错误**用 `err`，码为
-`TOOL_Error`（phase = Tool，exit 2，无源码 span）。
+`TOOL_Error`（阶段 = Tool，exit 2，无源码 span）。
 **错误包装器**（给下层错误加上下文，如 `in \`<def>\`: <inner>`、`json: <inner>`）、
 **工具链 CLI 错误**（`no such symbol` / `file not found` / `json: ...` 等）不属编译器诊断。
 
@@ -361,7 +361,7 @@ error。调试与运行时错误的整体工作流见 [debugging.md](debugging.m
 
 **完整清单**由 `vuna-dev errors gen [ROOT]` 遍历上述枚举表生成到
 `ROOT/docs/.generated/errors.md` 与同源目录 JSON `ROOT/docs/.generated/errors.json`
-（code/severity/phase/category/message/desc；默认 ROOT=`.`）。生成物 gitignored、
+（code/severity/阶段/category/message/desc；默认 ROOT=`.`）。生成物 gitignored、
 **勿手改**；重跑幂等。
 
 ### `--explain`
@@ -415,10 +415,10 @@ warning 只报当前检查单元自己的文件（依赖包不重复刷屏）。
 | `TC_UnknownConstructorInCase` | 精化 | 分支构造子不属于该族 |
 | `TC_CtorDoesNotReturn` | 精化 | 构造子结果族不符 |
 | `TC_MainArity` | 精化 | `main` 带参数（入口必须零参） |
-| `CG_TypeLevelBindingRuntime` | codegen | 运行时用到被擦除绑定 |
-| `CG_TypeUsedAtRuntime` | codegen | 运行时出现类型项 |
-| `CG_AxiomAtRuntime` | codegen | 运行时使用 axiom |
-| `CG_InterpCannotExecuteEffects` | codegen | 核心求值路径遇到 `main : Eff [] a`（纯求值的库内守卫） |
+| `CG_TypeLevelBindingRuntime` | 代码生成 | 运行时用到被擦除绑定 |
+| `CG_TypeUsedAtRuntime` | 代码生成 | 运行时出现类型项 |
+| `CG_AxiomAtRuntime` | 代码生成 | 运行时使用 axiom |
+| `CG_InterpCannotExecuteEffects` | 代码生成 | 核心求值路径遇到 `main : Eff [] a`（纯求值的库内守卫） |
 
 ## 退出码
 
@@ -427,7 +427,7 @@ CLI 统一使用 0 / 1 / 2 三档（`vuna run` 另透传子进程退出码）：
 | 退出码 | 含义 | 典型来源 |
 | --- | --- | --- |
 | 0 | 成功 | 命令完成；`--check` 无差异；lint 无 finding 且 warning 未超限；测试全过 |
-| 1 | 源码 / 诊断错误或查询未命中 | `check` / `build` / `pack` / `compile` 的一切失败（解析、精化、覆盖性、终止性、codegen，以及入口路径不存在；**解析错误也是 1**）；`lint` 有 error finding 或 warning 超 `max-warnings`；`fmt --check` 有需重排文件；`doc --check` 缺 docstring；`test` 有失败；`map search` 无命中；`map find` 无命中；`check --deny-warnings` 触发提升；`dev obs summarize --baseline` 超 `--threshold` |
+| 1 | 源码 / 诊断错误或查询未命中 | `check` / `build` / `pack` / `compile` 的一切失败（解析、精化、覆盖性、终止性、代码生成，以及入口路径不存在；**解析错误也是 1**）；`lint` 有 error finding 或 warning 超 `max-warnings`；`fmt --check` 有需重排文件；`doc --check` 缺 docstring；`test` 有失败；`map search` 无命中；`map find` 无命中；`check --deny-warnings` 触发提升；`dev obs summarize --baseline` 超 `--threshold` |
 | 2 | 用法 / 工具错误 | 未知命令或 flag、缺值、参数个数不对；工具命令的宿主操作 / 上下文错误（`lint` / `fmt` / `test` / `doc` 的路径不存在、配置非法、非 workspace、包或依赖加载失败）；`map find` 多候选 |
 | 70 | 内部编译器错误（ICE） | 不变量破坏 / fuel 耗尽，见 [diagnostics.md](../compiler/diagnostics.md) |
 
@@ -440,7 +440,7 @@ CLI 统一使用 0 / 1 / 2 三档（`vuna run` 另透传子进程退出码）：
 ## 输出约定
 
 - stdout = 结果数据；stderr = 诊断与进度。诊断文本统一 `文件:行:列: [CODE] 消息`
-  （Codegen 无位置时省略 `行:列:`），由 `Base.Diagnostic.Render` 渲染。
+  （代码生成无位置时省略 `行:列:`），由 `Base.Diagnostic.Render` 渲染。
 - `--json` 是逐命令的稳定形状（`map search` 的结果数组、`errors` 的条目对象、lint 的
   findings、`dev obs summarize` 的 summary）。不是「所有命令都有
   JSON」——`check` / `build` / `pack` / `run` 的机器接口是退出码与结构化诊断通道。

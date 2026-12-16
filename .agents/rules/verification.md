@@ -32,7 +32,7 @@ nix develop .#check -c vuna-test --all --only <owner/family>   # 按 owner/famil
 ## 按改动面选验证
 
 完整矩阵在 [`docs/architecture.md`](../../docs/architecture.md)「改一处 → 跑什么」；按改动所在
-链路选 case（`--list` 看 owner/family/id）。
+链路选 case（`--list` 看负责人/family/id）。
 
 ## 硬门禁（改到相关面时必须确认）
 

@@ -232,7 +232,7 @@ metric opaque
 ## 模板字符串与多行字面量
 
 插值与多行都是**纯语法糖**：`Loader.Resolve` 在名字解析后把模板降级成普通表达式，
-Elab / codegen 看不到模板节点。
+Elab / 代码生成看不到模板节点。
 
 `"text ${e} rest"` 中每个 `${e}` 求值后拼进结果：文本块保持原样；洞是
 `Base.Class.Template.interp e`；整体用 `++` 左结合链起（空文本块跳过；只有洞时直接返回

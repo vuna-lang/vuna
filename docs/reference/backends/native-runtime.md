@@ -27,7 +27,7 @@ ABI、栈帧与优化 pass 见 [native.md](native.md)；IR 契约见 [../compile
 - 对象与分配：`alloc`（`rdi` = payload 字节数 → `rax` = 对象地址；尺寸类空闲链 → bump →
   新段，越界 trap OOM）；`alloc_fast` 是同一语义的叶子快入口；16 / 32 字节尺寸类由 `alloc16`
   / `alloc32` 两个**共享叶子**服务（检查 / 空闲链 / bump 只发射一次，分配点只留一条 `call`）；
-  `alloc_leaf`（字符串 / Float）在块头上打 `leaf` 标志。分配后 codegen 会把尺寸类末尾那几个
+  `alloc_leaf`（字符串 / Float）在块头上打 `leaf` 标志。分配后代码生成会把尺寸类末尾那几个
   不属于本对象的槽位清 0（见下文 GC）。所有 native 运行时失败都走同一个 `trap_report`：
 `kind`（闭合 `TrapKind`）+ `site`（定义名 / 子系统）+ 至多三个字段；报告首行是 kind 对应的
 错误文本，随后是 `site`、字段、`thread / pc / rsp / rbp`、GC 快照、`gc.bad` 与最多 8 帧
@@ -35,8 +35,8 @@ trace，最后 `exit_group(2)`。新增一种 trap 必须补 `TrapKind`、head/f
 case 无匹配臂（`TrapImpossible`）报定义名、tag、scrutinee 指针与块头（指针在堆内时）；
 OOM / 内存预算报 live / limit / requested；除零报 lhs / rhs；数组越界报 index / length / array；
 未处理 perform 报 effect_key / effect_name；线程 trap 报 limit / live 或 thread / state；
-路径 / 递归报 len / cap 或 path / stack_left；GC 等待超时报未确认 worker 的 wid / gen / ack
-或未停车线程的 slot / tid / rsp。
+路径 / 递归报 len / cap 或 path / stack_left；GC 等待超时报未确认工作线程的 wid / gen / ack
+或未停车线程的槽位 / tid / rsp。
 - 效应叶子：`@vuna@prim_mrefNew` / `_mrefRead` / `_mrefWrite`（`@vuna@Cell`，单槽对象）、
   `@vuna@prim_eff_print` / `_eprint`（写 fd 后返回字节数）、`@vuna@prim_eff_exit`；预装宿主
   handler 用到的 `@vuna@host@*` / `@vuna@prim_eff_*_host` 名字映射到同一批叶子。
@@ -119,7 +119,7 @@ OOM / 内存预算报 live / limit / requested；除零报 lhs / rhs；数组越
 ## 资源限制
 
 `_start` 在 `vuna_main` 之前按程序用到的子系统发初始化调用；配置全部来自 env，**不进
-codegen**（同一 IR 的产物逐字节确定）。判定只看已发射的指令：
+代码生成**（同一 IR 的产物逐字节确定）。判定只看已发射的指令：
 
 | 初始化 | 何时发 |
 | --- | --- |
@@ -216,7 +216,7 @@ codegen**（同一 IR 的产物逐字节确定）。判定只看已发射的指�
      推进 `rt_thread_event` → 复查 `rt_gc_requested`**；`block_begin` 先写 `saved_rsp` 再写
      `state = 1`。停车等待与 worker ack 等待都有上限（`VUNA_NATIVE_GC_WAIT_MS`，缺省
      30 s）：超时按 `TrapGcPark` / `TrapGcWorkerWait` 报告仍未停车的线程或仍未确认的
-     worker，不无限挂起。
+     工作线程，不无限挂起。
   4. **fiber 栈段与 handler 帧**：`rt_fiber_tab` 每槽 64 字节（4096 槽），只扫 `state = 1`
      （挂起）的 `[sp, hi)`，并扫槽里的 `handlers` / `cleanups` 两个堆链头；每个槽（含主
      fiber 的 `rt_fiber_main` 静态槽）都作为根扫。每个 handler 的子 fiber 栈固定 512 KiB +
@@ -281,7 +281,7 @@ codegen**（同一 IR 的产物逐字节确定）。判定只看已发射的指�
   模块内 `.L` label 编号、fuel）。
 - `Native.Render`：`NativeProgram` → `.s` 文件集（`runtime.s` + 每模块一个文件；固定段顺序、
   缩进、一条指令一行、八进制转义字节）。
-- `Native.Plugin`：入口能力告警（`entryCapabilityWarnings`）；`--target native` 的 codegen 由
+- `Native.Plugin`：入口能力告警（`entryCapabilityWarnings`）；`--target native` 的代码生成由
   `Native.Module` / `Native.Render` 在编译器进程内完成；不 import Core / Elab / Intrinsics。
 
 每个文件固定布局：`.intel_syntax noprefix` → `.rodata` → `.bss`（只在 runtime）→ `.text` →
@@ -360,15 +360,15 @@ native 后端不依赖 libc：平台面（`Native.Pal`）的 syscall 号、站�
   格式引擎（裸 `write` + 自己 itoa）；`errno` + 返回值换成线程块的宿主状态槽 + `try*`
   返回默认值；`memcpy` / `memcmp` 用 `rep movsb` / `repe cmpsb`；`abort()` 换成分类 trap。
   所以它是一个 **nolibc 级垫片**，不是「重写 libc」；缺的 libc 面（`printf` 格式引擎、locale、
-  浮点格式化、完整 math、`dlopen`、pthread / TLS、`getaddrinfo`）不需要——值表示由 codegen
+  浮点格式化、完整 math、`dlopen`、pthread / TLS、`getaddrinfo`）不需要——值表示由代码生成
   定义，格式化在 `Base.Data.*` 库里。
 - **买到的**：表示权归编译器（64-bit Int、长度头字符串、闭包布局、块头 + 段链表、保守 GC 的
-  死槽清零全部由 codegen 与运行时决定）；静态零依赖单文件 ELF
+  死槽清零全部由代码生成与运行时决定）；静态零依赖单文件 ELF
   （`cc -static -nostdlib -no-pie`）；依赖面收窄到内核与生成的 `.s`（静态链接、无 libc）；产物可审查
   （`.s` 文件集逐字节确定，是跨后端对拍与自举 fixed point 的前提）。
 - **付的代价**：平台矩阵自己承担（只消化了 x86-64 Linux 一个格子）；错误契约在包装层被重新
   决定；安全边界手写（读缓冲上界、目录项上限、路径长度、递归深度、argv 拼装、shell 转义）；
-  入口协议由 codegen 生成（`_start` 自己从初始栈搬 `argc` / `argv` / `envp`）。
+  入口协议由代码生成生成（`_start` 自己从初始栈搬 `argc` / `argv` / `envp`）。
 - **体积与性能**：静态 glibc 会把最小程序从几十 KB 拉到约 780 KB（`freestanding` 更小）；性能
   差距在噪声级，唯一测得出的差距在内存例程（`rep movsb` / `repe cmpsb`），而 `str_eq` /
   `str_compare` 已改为 8 字节字比较（`bytes_eq` / `bytes_cmp`）。所以体积维度自维护占优，

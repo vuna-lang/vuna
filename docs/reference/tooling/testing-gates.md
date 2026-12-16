@@ -36,7 +36,7 @@ profile / 预算 / 触发选择与环境适配。`checks/specs` 覆盖全部静�
 
 - 编译器输入由 `subject` 显式声明：`anchor`（缺省）由 runner 把 `$VUNAC` / `$VUNA_BOOTSTRAP`
   覆盖成 `bootstrap.lock` 锚点，`stage1` 把 `VUNAC` 绑到 `$VUNA_ALT_NATIVE`（当前源码由锚点
-  编译）。回归类 / 产物类 / 观测类检查都是 `stage1`，不再用锚点冒充当前 codegen 的门禁；
+  编译）。回归类 / 产物类 / 观测类检查都是 `stage1`，不再用锚点冒充当前代码生成的门禁；
   `verify validate` 断言 `stage1 ⇒ requires alt-native`、`anchor` 不得覆盖 `VUNAC`。
   **bump PR 的两档都跑在本版编译器上**：`release/*` 分支的 PR 由 `_verify.yml` 的
   `compiler-artifact: stage2` 把 `VUNA_BOOTSTRAP` / `VUNA_ALT_NATIVE` / `VUNA_EXEC_PATH` 指到
@@ -70,7 +70,7 @@ bump PR 用 `bump`），合并队列用 `merge`，手动全量用 `bump`。`rele
 
 - `bootstrap-selfhost`：自举锚点 → stage1 → stage2 → stage3，`stage2 == stage3`（二进制 sha256）、
   各 stage 的编译器闭包黑名单（`checks/data/forbidden.txt` 施加在 `.s` 输出上）；`.s` 文件集只做
-  审计，二进制不一致时用差异定位；`stage1 != stage2` 在改 codegen 时是正常的；
+  审计，二进制不一致时用差异定位；`stage1 != stage2` 在改代码生成时是正常的；
 - `vuna-tests-wasm`：各包 suite 在 `--backend wasm` 下跑 `fast standard`，只覆盖 matrix 允许 wasm 的 case；wasm 的执行宿主是 Node/V8
   （`wasm-host/run.mjs`）；没有允许失败清单。
 - `vuna-static`：结构守卫（诊断码 / IR 边界 / 进程绑定岛 / 隐藏效果 / 对象库域名 / suite 清单）；

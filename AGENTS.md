@@ -97,7 +97,7 @@ vuna 尚未发布任何版本：没有外部用户、下游生态与历史包袱
   （[workflow.md](.agents/rules/workflow.md)、技能 `vuna-pr`）。
 - **改动只在副 worktree**：主工作区只读（`git pull --ff-only`）；收尾 push → PR → 合并 → 拆除
   worktree，不 cherry-pick 回主仓。
-- **大任务拆 phase 用串行 PR**：2 个开发槽、远端写归编排者、不建 stack（技能 `vuna-phase`）。
+- **大任务拆阶段用串行 PR**：2 个开发槽、远端写归编排者、不建 stack（技能 `vuna-phase`）。
 - **禁止手改 `bootstrap.lock`**：发布后由 `release.yml` 直推 main；修复用
   `scripts/release/pin-bootstrap.sh`。
 - **删除与迁移排进版本**：`TODO.md` 的 `## <version>` 条目 + 代码点

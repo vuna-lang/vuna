@@ -37,7 +37,7 @@ onlyX p = case p of
 - 导出遵循模块规则：`T` 只导出记录类型（构造器隐藏，跨模块不能构造 / 模式匹配），`T(..)` 才
   公开记录构造器。
 - 实现上 `DRecord` **不降级成 `data`**：`Elab.Data` 直接精化 record 声明；内部保留一个
-  **合成位置构造子**（名字 = 记录名）服务 `TMk` / eval / codegen。构造 / 模式匹配在语法降级
+  **合成位置构造子**（名字 = 记录名）服务 `TMk` / eval / 代码生成。构造 / 模式匹配在语法降级
   后就是该构造子的应用，字段访问 / 更新在精化期按字段表生成 `TProj` / `TRecUpd`。
 - **字段身份是结构化元数据**：构造子字段 binder 只带位置信息（`@vuna@record@arg<i>`），字段名 /
   序号 / 类型由 `RecordMeta`（精化单元）与 `DtData.dtDataFields`（Core）承载。
@@ -62,7 +62,7 @@ onlyX p = case p of
 | 情形 | 行为 |
 |---|---|
 | 字段名在本模块唯一 | 生成、并随 record 类型一起导出（`export R` 与 `R(..)` 都算） |
-| 同名字段被 ≥2 个 record 共用 | **错误**（`RN_SelectorShared`），在唯一 owner 上写 `deriving (Selectors)` 认领 |
+| 同名字段被 ≥2 个 record 共用 | **错误**（`RN_SelectorShared`），在唯一负责人上写 `deriving (Selectors)` 认领 |
 | ≥2 个 record 都认领同一名字 | **错误**（`RN_SelectorConflict`） |
 | 与已有顶层声明同名 | **错误**（`RN_SelectorNameTaken`），删掉手写访问器或改名 |
 | `lin record` | 不生成；`R.f` 也报错（投影会丢弃其它线性字段） |
@@ -87,7 +87,7 @@ Core 侧每个 record 族的 `DtData.dtDataIsRecord = True`（`data` / 字典族
 `FieldAccessPlan` / `UpdateAccessPlan` 显式携带（记录名，字段序号 / 被改字段序号）标注，供
 `TProj` 原语直接消费；AST 形状不变。
 
-Core 侧的记录原语（codegen 展开回普通 `case` / 构造子，产物逐字节一致）：
+Core 侧的记录原语（代码生成展开回普通 `case` / 构造子，产物逐字节一致）：
 `TProj base ctor fieldTele absIdx fieldIdx`（字段访问，`VProj` 是卡住形态，`force` 会先
 force base 再取字段）、`TRecUpd base ctor fieldTele updatedIdxs rebuiltBody`（更新，语义 =
 单分支 `TCase`）、`TMk ctor args`（记录构造，语义 = `TCon`）。
@@ -96,7 +96,7 @@ record 是一等声明：`Elab.Records.recordsOfDecls` 只收集 `RecordMeta`，
 decls **保留 `DRecord`**；`Elab.Data.elabDataHead` / `elabDataBodies` 直接处理 record（kind
 固定 `{params} -> Type`，body 阶段合成位置构造子 + 字段表）；`Elab.Derive` 直接从字段表展开
 `deriving`。`TRecord name args` 是 record 类型应用的前导（语义 = `TGlobal name` 的应用脊，
-只在精化期存在，codegen 展开回 `TApp` 链）。`data` 没有记录语义：`deriving via field` 与自动
+只在精化期存在，代码生成展开回 `TApp` 链）。`data` 没有记录语义：`deriving via field` 与自动
 `HasField` 只服务对应声明；`newtype` 显式声明透明；`record` 恒装箱；普通 `data` 恒带 tag。
 
 字段表随 `euCached.cachedDatas` 跨包流动（普通 `data` 为空表），所以抽象记录也能字段访问 /
@@ -296,7 +296,7 @@ instance Pretty Color where          -- 实例按 head 唯一（无命名实例�
   `overlapping instance`（含 `deriving` 生成的实例）。**没有命名实例**：不存在
   `instance C T as name` 或 `@name` 选择，相干性只靠「同一 head 唯一」。实例的**身份**是
   `DtInst.dtInstKey`（完整类名 + 头在 telescope 变量归一后的规范摘要，span / 声明顺序无关）。
-  `dtInstSym` 是 codegen 的字典符号（类短名 + 完整类名的 16 位十六进制摘要（64 bit）+ head，
+  `dtInstSym` 是代码生成的字典符号（类短名 + 完整类名的 16 位十六进制摘要（64 bit）+ head，
   注入式转义）；`dtInstName` 是诊断 / 候选列表的显示名（类短名 + head）。`ecAddInst` 去重、
   coherence、iface 排序与缓存去重都用 key；符号撞名仍单独拒绝。
 - **blanket 实例是 fallback**：head 实参是裸类参数（全部 tele 都是类参数）的实例是兜底，例如
@@ -337,7 +337,7 @@ instance Pretty Color where          -- 实例按 head 唯一（无命名实例�
   静态派发；方法调用点类型是**裸类型变量**时做方法级字典穿参，支持跨函数传播、前向引用与
   递归。高阶 kind 与一般约束泛化可用（如 `Monad m` 的 `m a`）。
 - 命名空间与导出：class 名在类型命名空间、方法名在值命名空间；无模块头 = 全部导出（含
-  方法），显式导出列表需 `Class(..)` 才导出方法；实例按整个程序（flatten）参与搜索。
+  方法），显式导出列表需 `Class(..)` 才导出方法；实例按整个程序（展平）参与搜索。
 - 相等 / 比较的规则（证据驱动、无泛型兜底）见 [types.md](types.md)。
 
 ### 签名的 class 约束

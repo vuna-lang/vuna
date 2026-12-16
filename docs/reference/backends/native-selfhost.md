@@ -10,7 +10,7 @@
 
 | 层次 | 判据 | 入口 |
 | --- | --- | --- |
-| 产物自举 | 编译器源码由同一套 DT 检查器与 codegen 编到 native，链接出自带运行时的二进制，能启动并执行编译器命令 | `nix build .#vunac-native` |
+| 产物自举 | 编译器源码由同一套 DT 检查器与代码生成编到 native，链接出自带运行时的二进制，能启动并执行编译器命令 | `nix build .#vunac-native` |
 | conformance 自举 | 该二进制能自检整个 workspace，并在对拍 / 夹具上与引导编译器（`vunac-bootstrap`）给出相同结果 | `nix develop .#check-native -c bash checks/lib/backend-check.sh --compiler native` |
 
 产物自举只证明「编译器能被 native 目标编出来并启动」；conformance 才证明「它能承担编译器的
@@ -64,7 +64,7 @@ nix develop .#check-native -c bash checks/lib/backend-check.sh --compiler native
   的 JSON 输出（每个成员一个独立空 `VUNA_PKG_STATE`，冷 = 第一次 `check --lib --app`、
   热 = 同一 store 的第二次；同时采集 native 侧 GC 形状）。不维护独立基线文件。
 
-- **codegen 每步耗时**：`--target native` 在编译器进程内完成，
+- **代码生成每步耗时**：`--target native` 在编译器进程内完成，
   `VUNA_OBS=1 vuna pack --no-compile --target native packages/compiler/vunac` 的
   `vuna.pass.native.*` 跨度就是每步耗时：
 

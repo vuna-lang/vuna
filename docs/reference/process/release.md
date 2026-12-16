@@ -71,7 +71,7 @@
 这条比较。
 
 **每个条目都必须有允许版本**：`##` 标题只能是合法版本，没有「未排期」这种分区——还不知道
-要等哪个版本的工作留在 issue backlog（`status:todo` + `needs-refinement`），不写进 `TODO.md`。
+要等哪个版本的工作留在 issue 待办池（`status:todo` + `needs-refinement`），不写进 `TODO.md`。
 
 跨多个版本的 issue 打 `need-release` 标签，并在条目里用 `(#N)` 带上 issue 号。
 

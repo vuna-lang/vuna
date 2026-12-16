@@ -104,7 +104,7 @@ DEC-cost-no-sig）。分析粒度是 `(pkg, module, def)`，逐定义只比较 `
 
 - 只在**已加载模块**之间合成。依赖包没有一起给出（`PATH` 缺它）就没有摘要，边落 `⊤`。
 - 解析只走 `import` 声明：全限定名、`import … as` 的别名、以及 import 模块名末段
-  （`MutDynArray.raw` 里的 `MutDynArray`）。facade 重导出不解析——`import Base` 不提供
+  （`MutDynArray.raw` 里的 `MutDynArray`）。门面重导出不解析——`import Base` 不提供
   `Base.append` 的摘要。
 - 不可代入的一律 `⊤`：摘要里出现 `Iter` / `Fuel` 符号（定义内部的循环度量）、实参个数与
   形参个数不符（部分应用）、实参尺寸推不出、被调者自己放弃。

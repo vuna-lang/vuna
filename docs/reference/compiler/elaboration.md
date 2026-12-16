@@ -1,7 +1,7 @@
 # 精化：Core 类型论、NbE 与双向检查
 
 本页覆盖 Core 的表示、按值求值（NbE）与定义性相等、元变量求解、双向精化规则、擦除判据、
-case 可达性，以及 codegen 侧的决策护栏。**用户可见的类型规则**见
+case 可达性，以及代码生成侧的决策护栏。**用户可见的类型规则**见
 [../language/types.md](../language/types.md)（quantity / 线性同页）；编译链分层
 与输出模型见 [pipeline.md](pipeline.md)；擦除后的 IR 见 [ir.md](ir.md)。
 
@@ -53,7 +53,7 @@ data Term where
   其余没有 call-by-name 意义上的惰性。
 - `TIf` 先求条件到 WHNF；两支以闭包 thunk 保存在 `VIf` 里，只有条件落到 `Bool`
   后才求选中支。条件卡住时保持 stuck `VIf`，不擅自选支；`normalize` / `quote` 只在
-  选中形态下钻选中支，codegen 编译两支、运行期只执行选中支。
+  选中形态下钻选中支，代码生成编译两支、运行期只执行选中支。
 - `force`：展开已解元变量，并按需 **delta 展开**有定义的全局；步数上限
   `defaultFuel = 512`，到限返回 stuck（不 panic）。`primReduce` 在 force 内做内建归约
   （`IntrinsicOp` 分派）。delta 每次重新求值定义体，没有求值缓存（按定义记忆化的前置
@@ -170,7 +170,7 @@ data Term where
 保守判「可能非空」。空族判定的唯一实现是 `isEmptyFamilyValue` → `allCtorsUnsatisfiable`；
 可达性只对**没写出来**的构造子计算（写出的分支直接跳过，避免性能爆炸）。
 
-## 7. codegen 侧决策护栏
+## 7. 代码生成侧决策护栏
 
 决策在 `Lowering`（产出 `Ir`），渲染在 `Vuna.Target.Native.*` / `Vuna.Target.Wasm.*`（只消费 `Ir`）：
 

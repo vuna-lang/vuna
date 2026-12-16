@@ -143,7 +143,7 @@ timeout = 120
 interp 与 run 都跑时才比较两边输出（不再有 `compare_interp` 键）。
 
 **`.out` 的执行策略**：默认 `--exec=auto`，对 `interp = true` 的纯 case 只跑进程内解释，
-不再 `compile + build + run`；需要同时验证 codegen / runtime 时加 `--verify-compile`
+不再 `compile + build + run`；需要同时验证代码生成 / runtime 时加 `--verify-compile`
 （`checks.vuna-tests-verify`，当前 `deferred`，只能手动 `--check` 跑）。`.run.out` / `.run.err`
 仍然只走编译执行，`effect-*` 与跨后端矩阵也不受影响。暂时不能解释的 case 逐行列在
 `checks/ledger/interp-compile.txt`（case 名，不含 `.vuna`）；未登记的 interp 失败按用例失败处理，
@@ -278,7 +278,7 @@ vuna-test = "../test"
 ## 包内测试构建缓存（`--cache-dir`）
 
 模块 case 的 wrapper 第一次运行会在子进程里执行 `vuna compile --no-print --target native`
-（DT 全量精化 + native codegen），再由 `build.sh` 链接；成功后把二进制放到
+（DT 全量精化 + native 代码生成），再由 `build.sh` 链接；成功后把二进制放到
 `<cache-dir>/pkg-test/<owner>/<key>/bin/vuna-test`。wrapper 源码落在
 `<pkg>/tests/.case-tmp/<spec-id>-<tmp-hash>/Main.vuna`（已忽略），让子进程走测试上下文；
 宿主进程只保留调度 / 缓存状态，不累积每次产码的编译器堆。key 由模块 case 源码、wrapper
@@ -289,7 +289,7 @@ vuna-test = "../test"
 
 跨 run 的构建桶：native 文件集与 `build.sh` 留在
 `<cache-dir>/build/<owner>/<serial|par-i>`（并行桶用 `par-i`，串行用 `serial`）；同一桶的
-codegen / `build.sh` 由 `.lock` 串行化。二进制缓存 miss 时，`build.sh` 按内容哈希跳过没变的
+代码生成 / `build.sh` 由 `.lock` 串行化。二进制缓存 miss 时，`build.sh` 按内容哈希跳过没变的
 `.s`、复用 `build/<单元>.o`，只重编入口 `Main` + 链接。
 
 测试上下文（`packageTestContext`）的接口影子写允许按入口闭包**部分写入**：不再要求一次
@@ -360,7 +360,7 @@ property 用例属于模块 case / 包内测试，用 `vuna test <pkg>` 跑；�
 | matrix | 层 | 执行目标 | 内容 |
 | --- | --- | --- | --- |
 | `tool`（缺省） | 前端 / 工具 | native | lint / fix / type_* / term / 诊断；不产生目标代码 |
-| `pure` | L1 纯 | native | 单后端语义 / codegen 夹具 |
+| `pure` | L1 纯 | native | 单后端语义 / 代码生成夹具 |
 | `pure-cross` | L1 纯 | native + wasm | 跨后端差分精选集 |
 | `effect-common` | L2 副作用 | native + wasm | Console / 值句柄可变容器（`MutOp`）/ getenv / getArgs / exit / 经标签的相对路径 FS |
 | `effect-native` | L2 副作用 | native | process / sleep / mtime / 真实 cwd |
@@ -380,7 +380,7 @@ property 用例属于模块 case / 包内测试，用 `vuna test <pkg>` 跑；�
   （WASI preopen），native 直接跑静态产物，两者都以 case 私有目录为 cwd，FS 用例不污染源码树。
 - 期望文件按目标覆盖：`<base>.<backend>.out` 优先，否则共享 `<base>.out`——共享期望即两后端
   差分。没有 `--backend` 时只跑 native；`effect-*` 分类始终走私有包目录。
-  机制断言（trap 文本、WAT / ELF 形状、import 缺失、ABI）留在 模块 case / sidecar 的单后端用例，不进差分。
+  机制断言（trap 文本、WAT / ELF 形状、import 缺失、ABI）留在模块 case / sidecar 的单后端用例，不进差分。
 
 ## 影响面（area）
 
@@ -532,9 +532,9 @@ file-contains = ["<path> <fragment>"]
 
 ## family 的组织
 
-family 与共享 fixture 都按 owner 分布在 `packages/*/*/tests/cases/`：`packages/compiler/vunac` 是语言 / 精化 / DT / IR / 后端
+family 与共享 fixture 都按负责人分布在 `packages/*/*/tests/cases/`：`packages/compiler/vunac` 是语言 / 精化 / DT / IR / 后端
 主体，`packages/shared/base` 是 `Base.*` / `Core` 公开面，`lint` / `fmt` / `toolchain` / `toolkit` /
-`lsp` / `repl` / `cli` 各自的工具语料。case 名 是 `<owner>/<family>/<相对路径>`，完整清单用
+`lsp` / `repl` / `cli` 各自的工具语料。case 名是 `<owner>/<family>/<相对路径>`，完整清单用
 `vuna test --all --list`（或 `--inventory`）看，不在文档里手写。
 
 分类维度：
@@ -545,7 +545,7 @@ family 与共享 fixture 都按 owner 分布在 `packages/*/*/tests/cases/`：`p
 - 负例统一用 `<base>.diag.json`（结构化诊断），interp / compile 共用同一份。
 - `tests/cases/pure_cross/family/` 是 native / wasm **共享语义**的唯一来源：每份程序配一个
   `.out`，`--backend all` 时对拍 native / wasm 输出；新增共享能力先加夹具，再实现两个后端（一侧缺失即失败）。
-- native / wasm 的机制断言（产物形状、trap、ABI、WASM 拒绝面）留在 模块 case / sidecar 的单后端用例。
+- native / wasm 的机制断言（产物形状、trap、ABI、WASM 拒绝面）留在模块 case / sidecar 的单后端用例。
 - 需要跨模块 / 多包语义的目录各自带 `vuna.toml`；目录型负例把 `expected.*` 放在夹具目录里。
 
 ## 进程内断言（fixture 用例零子进程）
@@ -587,10 +587,10 @@ runner 直接调用编译器 / 工具链的导出函数，断言它们的**返�
 
 ## 增量构建桶（跨 run 持久）
 
-golden/runtime case 的 native codegen 产物按「生成文件集」分桶（`set-<key>`），桶放在
+golden/runtime case 的 native 代码生成产物按「生成文件集」分桶（`set-<key>`），桶放在
 `--cache-dir`（默认 `.local/test-cache`）下的 `build/<编译器身份>-<base 哈希>/`（**run 级共享**）：
 
-- 同 run 内：case 先把 `.s` 文件集与 `build.sh` codegen 到自己私有的 staging 目录；桶名按
+- 同 run 内：case 先把 `.s` 文件集与 `build.sh` 代码生成到自己私有的 staging 目录；桶名按
   staging 里 `.s` 文件的相对路径集合算（模块集相同 ⇒ 同一桶），桶里保留上回的 `build/`
   （`<单元>.o` + `<单元>.hash`）与上次链接出的 `prog`；
 - 增量判据在 `build.sh` 里：每个 `.s` 用 `cksum` 内容哈希与自己上回的 `build/<单元>.hash`
@@ -633,7 +633,7 @@ vuna test --all --repeat 5 --seed 1  # 每个 case 重复 5 次，打印抖动�
   `[dependencies]` 反向闭包；`app/`、`tests/` 只影响自己包；`[app-dependencies]` /
   `[test-dependencies]` 的依赖方只影响其 app / tests。只改注释或空白判 `docs`，不跑 case；
   夹具改动仍按 `caseInputs` 精确匹配。按影响面切子集用 `--area`。
-- `--last-failed`：失败 case 名 写到 `.local/test-suite/last-failed`，重跑时按 id 过滤；
+- `--last-failed`：失败 case 名写到 `.local/test-suite/last-failed`，重跑时按 id 过滤；
   空结果不会清空已有失败列表。
 - `--bless`：golden 失败时把实际输出写回对应 `.out`；`--bless-diag` 用 `check/compile --json`
   的实际聚合文档写回 `.diag.json`（源码路径相对 cwd；环境路径归一化为 `<ROOT>`/`<BASE>`，
@@ -661,7 +661,7 @@ discovery 里报 `__missing__`，也会让孤儿审计误报。
   `vuna test --all --audit-ledger` 校验：每个 discovery case 至少被一个 feature / aux 认领；
   每个选择器至少命中一个 case（stale selector 失败）；`checks/ledger/costs.baseline` 没有已删除的
   case 名。
-- 面积 / owner / case 数不落盘：planner 每次直接读 `vuna test --all --inventory`（suite）与
+- 面积 / 负责人 / case 数不落盘：planner 每次直接读 `vuna test --all --inventory`（suite）与
   `--pkg-tests-only --inventory`（包内）。case 由源码文件与 `tests/cases/<name>/` 目录直接决定，
   没有可以被改掉而整族静默消失的 `[test.family.*]`。`vuna test --all --list` 是两边之和。
 - inventory 每行是 `name` / `owner` / `family` / `cost` / `matrix` / `areas` / `backends` /

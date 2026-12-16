@@ -163,19 +163,19 @@ vuna 只有一套类型检查器：依赖类型（DT）的双向精化 + NbE 定
 - **例外**：编译器为 class 约束生成的隐式**字典** binder 是 `RigOmega`（字典是运行时值，
   `f : Eq a => τ` 与推断提升的 `{d : Dict_Eq a}` 同形），不适用「隐式 ⇒ `Rig0`」。
 - **用量检查**在 `Elab/Usage`：精化后、`DtProgram` 组装前对运行时定义体做一次结构遍历；rig
-  只由精化决定，codegen 不再推导。
+  只由精化决定，代码生成不再推导。
 - **类型族**（结果以 `Type` 收尾的 Pi 链，如 `sel : Nat -> Type`）整体擦除，不生成运行时
   定义；在运行时定义里把擦除参数当值用报错。
 - **擦除依赖类型的运行时表示**：类型族应用出现在**运行时位置**时（典型是续延的参数类型
   `resIdx i o -> ans`），该类型无法命名，按「不透明擦除值」处理：data 构造子字段按一个不透明
   值槽承载，构造子实参插恒等转换（`IrCast`），binder 的每个使用点插隐藏 cast `prim_erase`
-  （求值期恒等消去）。判据与 codegen 同源（`valueOpaqueScoped`），详见 [effects.md](effects.md)。
+  （求值期恒等消去）。判据与代码生成同源（`valueOpaqueScoped`），详见 [effects.md](effects.md)。
 - **零成本表示**：`newtype` 没有包装对象，运行时就是字段值本身。判据只看构造子形状
   （`ctorKeepFlags`）；构造应用变成恒等，构造子 `case` 变成 `let` 绑定；不改变类型检查、
   `deriving` 或语义。普通 `data` / `record` 恒装箱。用户视角与例子见 [records.md](records.md)。
 - `axiom name : Ty` 是无运行时定义的擦除 / 类型层声明；运行时（非擦除位置）使用报
   `CG_AxiomAtRuntime`。
-- 擦除相关实现与 codegen 不变量见 [../compiler/elaboration.md](../compiler/elaboration.md)。
+- 擦除相关实现与代码生成不变量见 [../compiler/elaboration.md](../compiler/elaboration.md)。
 
 ## 定义与终止性
 

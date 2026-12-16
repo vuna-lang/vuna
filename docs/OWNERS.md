@@ -1,12 +1,12 @@
 # 文档所有权
 
-每个域只有一个 owner，负责该域参考页的现状准确性。改动下表「代码路径」时必须复核对应
-「参考页」；review 时先看这一列，而不是靠记忆判断哪些页会过期。
+每个域只有一个负责人，负责该域参考页的现状准确性。改动下表「代码路径」时必须复核对应
+「参考页」；复核时先看这一列，而不是靠记忆判断哪些页会过期。
 
-owner 的机器可读版本在 [`.github/CODEOWNERS`](../.github/CODEOWNERS)。新增域或换 owner 时
+负责人的机器可读版本在 [`.github/CODEOWNERS`](../.github/CODEOWNERS)。新增域或换负责人时
 两处一起改。
 
-| 域 | 代码路径 | 参考页 | owner |
+| 域 | 代码路径 | 参考页 | 负责人 |
 | --- | --- | --- | --- |
 | 语言与类型 | `packages/shared/core/`、`packages/shared/base/` | [`reference/language/`](reference/language/index.md) | @running-grass |
 | 编译器与 IR | `packages/compiler/`、`packages/shared/compiler-base/`、`packages/shared/ir/`、`packages/shared/vunac-frontend/`、`packages/shared/vunac-loader/` | [`reference/compiler/`](reference/compiler/index.md) | @running-grass |
