@@ -7,7 +7,8 @@
 -- `auditLedger`（`vuna test --all --audit-ledger`）同时校验：
 --   * 每个 discovery case 至少被一个 feature 或 aux 认领；
 --   * 每个选择器至少命中一个 case（stale selector 会失败）；
---   * 耗时基线里的 id 仍在 discovery 里（stale cost id 会失败）。
+--   * 耗时基线的选择器仍命中 case（`owner/family/` 按前缀、精确 id 按存在性）；
+--   * 每个 discovery case 都有权重（精确行或所属 family 的默认值）。
 module Test.App.Features where
 
 import Base
@@ -16,7 +17,7 @@ import Vunac.Frontend.Toml
 import Vuna.Toolkit.SourceScan
 import Base.Effect.Fs as EffFs
 import Base.Effect.CoreApi as EffTypes
-import Base.Data.List as List
+import qualified Test.Schedule as Schedule
 
 -- | 一个 feature 及其 case 选择器。
 export record Feature(..) where
@@ -174,11 +175,25 @@ parseDigits (c :: rest) acc seen =
   else
     Just acc
 
--- | 耗时表里的 stale id（case 已删除）。
+-- | 耗时表里的 stale 选择器（case 已删除）：`owner/family/` 只要还有 case 落在该前缀下
+-- 就不算 stale，精确 id 按存在性判断。
 export staleCostIds : List (String, Int) -> List String -> List String
-staleCostIds costs names = map firstOf (filter (\pair => not (memName (firstOf pair) names)) costs)
+staleCostIds costs names =
+  map firstOf (filter (\pair => not (costSelectorLive names (firstOf pair))) costs)
 
--- | 耗时表未覆盖的 case 数。
-export unweightedCount : List (String, Int) -> List String -> Int
-unweightedCount costs names =
-  List.length (filter (\id => not (memName id (map firstOf costs))) names)
+-- | 内部：耗时表的 selector 是否仍有用例（family 前缀 / 精确 id 两种形态）。
+costSelectorLive : List String -> String -> Bool
+costSelectorLive names selector =
+  if endsWith "/" selector then
+    anyOf (\id => startsWith selector id) names
+  else
+    memName selector names
+
+-- | 内部：谓词在列表上是否存在命中。
+anyOf : (a -> Bool) -> List a -> Bool
+anyOf _ [] = False
+anyOf pred (x :: rest) = if pred x then True else anyOf pred rest
+
+-- | 耗时表未覆盖的 case：既没有精确行，也没有所属 family 的默认值。
+export unweightedCases : List (String, Int) -> List String -> List String
+unweightedCases costs names = filter (\id => not (isJust (Schedule.lookupCost costs id))) names
