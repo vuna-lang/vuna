@@ -733,7 +733,7 @@ closureArgLoad i =
 valueWrapperFunc : List String -> String -> Int -> String -> NativeFunc
 valueWrapperFunc modPath label arity target =
   if arity <= length closureArgRegs then
-    NativeFunc label 0 (append (wrapperShifts arity) [IJmp target]) modPath
+    NativeFunc label 0 (append (wrapperShifts arity) [IJmp target]) modPath $ funcKindOf 0 $ append (wrapperShifts arity) [IJmp target]
   else
     let
       -- 无栈帧 wrapper：闭包 ABI 的实参寄存器（`rsi..r9`）整体下移一格就是标准 ABI
@@ -743,7 +743,7 @@ valueWrapperFunc modPath label arity target =
       loads = concatMap (\i => append (closureArgLoad i) [IMov (OpMem $ PtrRef Rbp $ nativeSlotOff i) (OpReg Rax)]) slots
       frame = nativeFrameBytes arity
       body = append loads (tailCallSlotsInstrs target slots)
-    in NativeFunc label frame (append (nativePrologueOf frame (unwrittenSlots frame body)) body) modPath
+    in NativeFunc label frame (append (nativePrologueOf frame (unwrittenSlots frame body)) body) modPath FnFramed
 
 -- | 闭包 ABI → 标准 ABI 的实参搬运（`arity <= 5` 时全在寄存器里）。
 wrapperShifts : Int -> List Instr
@@ -1266,7 +1266,7 @@ staticPartialApply st keyBase target arity args =
           codeLabel = "vuna_partial_shim_" ++ key
           cloLabel = "vuna_static_partial_" ++ key
           body = append (receivedMoves (length args) (arity - length args)) (append (capturedMoves 0 imms) [IJmp target])
-          st1 = if hasFuncLabel codeLabel st.fgLams then st else { st | fgLams = append st.fgLams [NativeFunc codeLabel 0 body st.fgModule] }
+          st1 = if hasFuncLabel codeLabel st.fgLams then st else { st | fgLams = append st.fgLams [NativeFunc codeLabel 0 body st.fgModule FnLeaf] }
           st2 = if hasNativeClosure cloLabel st1.fgStatics then st1 else { st1 | fgStatics = append st1.fgStatics [NativeClosure cloLabel codeLabel (arity - length args)] }
         in Just ([ILea Rax cloLabel], st2)
       Nothing => Nothing
@@ -3091,7 +3091,7 @@ genLamValue fuel st bs body =
                         lamBody = append (firstOf cp) $ append (firstOf bp) $ firstOf q
                         lamPromo = Regs.promoteLoops stF.fgSlotCls $ clearDeadSlots stF.fgReenter stF.fgSlotCls $ peephole lamBody
                         lamInstrs = append (Regs.cacheSlotLoads $ Regs.retargetSetccPass $ cleanup lamPromo.rpBody) (Regs.epilogueOf lamPromo.rpSaved)
-                        lamFunc = NativeFunc lamName frame (append (Regs.prologueOf lamPromo.rpSaved) (append (nativePrologueOf frame (unwrittenSlots frame lamInstrs)) lamInstrs)) st.fgModule
+                        lamFunc = NativeFunc lamName frame (append (Regs.prologueOf lamPromo.rpSaved) (append (nativePrologueOf frame (unwrittenSlots frame lamInstrs)) lamInstrs)) st.fgModule FnFramed
                         lams = append st1.fgLams (append stF.fgLams [lamFunc])
                       in if ncap == 0 then
                         let
@@ -3965,7 +3965,7 @@ genDefFunc defs defTbl defIdx recSet pools floats allocSet fams nextLabel thread
                   instrs = Regs.optimizeDispatch $ cleanup $ append raw $ Regs.epilogueOf promo.rpSaved
                   holes = if HashMap.member name allocSet && frameReused st1.fgReenter instrs then unwrittenSlots frame instrs else []
                 in append ownerSet $ append (Regs.prologueOf promo.rpSaved) $ append (nativePrologueOf frame holes) instrs
-            mainF = NativeFunc (nativeFuncLabel name) (if frameless then 0 else frame) mainBody modPath
+            mainF = NativeFunc (nativeFuncLabel name) (if frameless then 0 else frame) mainBody modPath (funcKindOf (if frameless then 0 else frame) mainBody)
           in NOk (append st1.fgLams [mainF], st1.fgNextLabel, st1.fgStatics)
       )
   else
@@ -3998,7 +3998,7 @@ genDefFunc defs defTbl defIdx recSet pools floats allocSet fams nextLabel thread
                         instrs = Regs.optimizeDispatch $ cleanup $ append (Regs.cacheSlotLoads $ Regs.retargetSetccPass $ Regs.foldSlotRoundTrips $ Regs.hoistLoopConsts $ cleanup promo.rpBody) $ Regs.epilogueOf promo.rpSaved
                         holes = if HashMap.member name allocSet && frameReused st1.fgReenter instrs then unwrittenSlots frame instrs else []
                         ownerSet = if obsSites then [IMov (OpReg Rax) (OpImm ownerIdx), IMov (OpRip allocOwnerLabel) (OpReg Rax)] else []
-                        mainF = NativeFunc (nativeFuncLabel name) frame (append ownerSet $ append (Regs.prologueOf promo.rpSaved) $ append (nativePrologueOf frame holes) instrs) modPath
+                        mainF = NativeFunc (nativeFuncLabel name) frame (append ownerSet $ append (Regs.prologueOf promo.rpSaved) $ append (nativePrologueOf frame holes) instrs) modPath FnFramed
                       in NOk (append st1.fgLams [mainF], st1.fgNextLabel, st1.fgStatics)
                   )
             )
@@ -4832,6 +4832,7 @@ startFunc show mainName runMainM handlers cafs needs obsSites siteCount =
     0
     (append [IBinReg "xor" Rbp (OpReg Rbp)] $ append captureArgs $ append allocSitesSetup $ append initHeap $ append initLimits $ append allocFastSetup $ append callMain $ append printer $ append obsFlushInstrs $ append gcProbeEndInstrs exitInstrs)
     (modulePathOf mainName)
+    FnLeaf
 
 -- ---------------------------------------------------------------
 -- List 桥接：strUnpack / strPack / strConcatMany / strSubstTemplate
@@ -4883,6 +4884,7 @@ bridgeFn name slots body =
     frame
     (append (nativePrologueOf frame (unwrittenSlots frame instrs)) instrs)
     nativeRuntimeModule
+    (funcKindOf frame instrs)
 
 nlistCellBytes : NListDesc -> Int
 nlistCellBytes d = 8 * (1 + d.nlMaxArity)

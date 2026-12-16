@@ -567,6 +567,12 @@ mapRetTo label (i :: rest) =
     IRet => IJmp label :: mapRetTo label rest
     _ => i :: mapRetTo label rest
 
+-- | 帧与函数体决定栈约定：无帧是叶子；有帧且直接发 syscall 的运行时自带寄存器约定；
+--   其余有帧函数受 callee-saved 与单出口纪律约束。分类只在这里做。
+export funcKindOf : Int -> List Instr -> FnKind
+funcKindOf frame body =
+  if frame == 0 then FnLeaf else if hasSyscall body then FnSyscall else FnFramed
+
 -- | 有 prologue/epilogue 的运行时函数：**单出口**。`frame` 是调用方声明的槽区字节数；
 --   实际帧在槽区之上多一个机器字（`[rbp-8]` 帧头保留槽），再上取整到 16 —— 栈在
 --   `call` 前必须 16 对齐（SysV），帧大小是这条不变量的一半。
@@ -581,10 +587,11 @@ rtFunc name frame body =
     actual
     (append (nativePrologue actual) $ append (mapRetTo endLabel body) $ append [ILabel endLabel] nativeEpilogue)
     nativeRuntimeModule
+    (funcKindOf actual body)
 
 -- | 直接以 ret/exit 结束、无 prologue 的入口/陷阱。
 export rtRawFunc : String -> List Instr -> NativeFunc
-rtRawFunc name body = NativeFunc (nativeRtLabel name) 0 body nativeRuntimeModule
+rtRawFunc name body = NativeFunc (nativeRtLabel name) 0 body nativeRuntimeModule FnLeaf
 
 -- ---------------------------------------------------------------
 -- 稳定命名
