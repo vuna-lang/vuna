@@ -399,7 +399,8 @@ runTarget parsed passthrough dir target =
                 compilerEnv <- envGetEnv "VUNAC"
                 vunaEnv <- envGetEnv "VUNA"
                 let prog = if compilerEnv /= "" then compilerEnv else if vunaEnv == "" then "vuna" else vunaEnv
-                let appArgs = ["--app-name", app.appEntryName]
+                -- 只有一个 app 时没有选择歧义，不传 `--app-name`。
+                let appArgs = if length entries > 1 then ["--app-name", app.appEntryName] else []
                 -- 构建不是被运行程序的输出：pack 的 stdout 转到 stderr，`run` 的 stdout 只留程序自己的。
                 buildCode <- childRunIn "." $ append ["sh", "-c", "exec \"$@\" 1>&2", "sh", prog, "pack", dir] $ append appArgs $ append targetArgs $ append optFlag $ append releaseFlag $ append pkgFlag outFlag
                 if buildCode /= 0 then pure buildCode else execTarget prefix (targetNameOf parsed) passthrough target entries app (flagValue parsed "out")
