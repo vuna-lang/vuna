@@ -251,7 +251,6 @@ vunac/dt_base/78_eff_handle_state	2361
 vunac/dt_base/79_eff_handle_reader	2754
 vunac/dt_base/80_eff_handle_unknown_row	1276
 vunac/dt_base/81_eff_row_default	2627
-vunac/dt_base/82_eff_has_eff_sugar	900
 vunac/dt_base/84_first_success	1944
 vunac/dt_base/85_fs_error	3293
 vunac/dt_base/89_qualified_ctor_index	1592
