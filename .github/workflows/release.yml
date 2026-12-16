@@ -308,10 +308,10 @@ jobs:
       - name: 整理读数
         run: |
           version='${{ needs.preflight.outputs.version }}'
-          # 上传时保留工作树路径，所以文件在 `.ci/checks/<check>/<file>`；只要这一层，
-          # 子目录（如 cost 自测夹具）不进资产。
+          # `actions/download-artifact` 把上传路径的公共前缀 `.ci/checks` 去掉，文件落到
+          # `reports/<check>/<file>`；只取这一层，子目录（如 cost 自测夹具）不进资产。
           files=$(find reports -type f \( -name '*.json' -o -name '*.jsonl' \) |
-            grep -E '/\.ci/checks/[^/]+/[^/]+$' || true)
+            grep -E '^reports/[^/]+/[^/]+$' || true)
           found=$(printf '%s\n' "$files" | grep -c . || true)
           if [ "$found" -lt 4 ]; then
             echo "缺少读数（期望 programs / artifacts / cost-baseline / cost-check，实际 $found 个）" >&2
