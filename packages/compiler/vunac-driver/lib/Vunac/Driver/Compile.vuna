@@ -233,6 +233,7 @@ checkPackageAt memo ctx raw fuel wantWarnings scopes pkg =
                   libR <- checkUncachedAt memo raw fuel wantWarnings ctx (TargetModules names)
                   pure (dropSecondOk libR)
 
+-- | app 入口的检查目标：带库面时并入 `[export]`，否则只看入口面。
 appTargetOf : CheckScopes -> AppEntry -> CheckTarget
 appTargetOf scopes app =
   if scopes.csLib then TargetEntry app.appEntryPath else TargetEntryNoExports app.appEntryPath

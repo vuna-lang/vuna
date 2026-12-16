@@ -1079,6 +1079,7 @@ synthMainShow : Ec -> List (String, Term) -> Maybe String -> List DtDef -> Check
 synthMainShow _ec _globals Nothing defs = OkC defs
 synthMainShow ec globals (Just mainName) defs = synthMainShowFor ec globals mainName defs
 
+-- | 按入口绑定名合成 `@vuna@main_show`：入口不存在时原样返回。
 synthMainShowFor : Ec -> List (String, Term) -> String -> List DtDef -> Check (List DtDef)
 synthMainShowFor ec globals mainName defs =
   case findDefByName mainName defs of
