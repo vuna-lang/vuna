@@ -333,6 +333,10 @@ dtIncrementalSetup inp =
     _ = obsCounter "vuna.elab.incr.clean" (length cleanIfaces)
     _ = obsCounter "vuna.elab.incr.dirty" (length dirtyOurs)
     _ = obsCounter "vuna.elab.incr.decls" (length decls)
+    _ =
+      log!
+        "debug"
+        "incremental-setup ours=${strFromInt (length ours)} clean=${strFromInt (length cleanIfaces)} dirty=${strFromInt (length dirtyOurs)} decls=${strFromInt (length decls)}"
     termRecords = concatMap euRecordsOf $ append inp.diBuiltinIfaces $ append depIfaces cleanIfaces
     key = dtAuxKey pkgName depIfaces cleanIfaces
     cacheable = length depIfaces + length cleanIfaces > 0
