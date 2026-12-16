@@ -797,7 +797,8 @@ validPackageChars [] = True
 validPackageChars (c :: rest) =
   (isLowerAlphaChar c || isDigitChar c || c == 45) && validPackageChars rest
 
-validModuleName : String -> Bool
+-- | 模块名是否合法（每段 `[A-Z][A-Za-z0-9_]*`）。
+export validModuleName : String -> Bool
 validModuleName name = validModuleSegments (splitOnDot name)
 
 validModuleSegments : List String -> Bool
