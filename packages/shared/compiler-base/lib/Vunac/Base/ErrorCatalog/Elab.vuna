@@ -34,6 +34,8 @@ export data TcError(..) : Nat -> Type where
   DefMoreParams : TcError 0
   DefParamsMustBeVars : TcError 0
   DoUnsupported : TcError 0
+  -- 箭头效应行只能写在箭头链的最后一个箭头上（`A -> B ->{r} C`）。
+  EffectArrowPlacement : TcError 0
   FunctionNoClauses : TcError 0
   HoleNoExpectedType : TcError 0
   ImplicitParamKind : TcError 0
@@ -178,6 +180,7 @@ data TcCode : Type where
   TC_DefMoreParams : TcCode
   TC_DefParamsMustBeVars : TcCode
   TC_DoUnsupported : TcCode
+  TC_EffectArrowPlacement : TcCode
   TC_FunctionNoClauses : TcCode
   TC_HoleNoExpectedType : TcCode
   TC_ImplicitParamKind : TcCode
@@ -304,6 +307,7 @@ tcCodeOf DataKindArrows = TC_DataKindArrows
 tcCodeOf DefMoreParams = TC_DefMoreParams
 tcCodeOf DefParamsMustBeVars = TC_DefParamsMustBeVars
 tcCodeOf DoUnsupported = TC_DoUnsupported
+tcCodeOf EffectArrowPlacement = TC_EffectArrowPlacement
 tcCodeOf FunctionNoClauses = TC_FunctionNoClauses
 tcCodeOf HoleNoExpectedType = TC_HoleNoExpectedType
 tcCodeOf ImplicitParamKind = TC_ImplicitParamKind
@@ -429,6 +433,8 @@ tcTemplate TC_DataKindArrows = "data declaration kind must be a chain of arrows 
 tcTemplate TC_DefMoreParams = "definition has more parameters than its signature"
 tcTemplate TC_DefParamsMustBeVars = "definition parameters must be variables"
 tcTemplate TC_DoUnsupported = "do block must be lowered to bind applications before elaboration"
+tcTemplate TC_EffectArrowPlacement =
+  "effect row is only allowed on the last arrow; write `A -> B ->{r} C`"
 tcTemplate TC_FunctionNoClauses = "function has no clauses"
 tcTemplate TC_HoleNoExpectedType = "cannot infer the type of a hole without an expected type"
 tcTemplate TC_ImplicitParamKind = "implicit parameters must be types or inductive families"
@@ -579,6 +585,7 @@ tcDesc TC_DataKindArrows = "data 声明的 kind 必须是以 Type 结尾的箭�
 tcDesc TC_DefMoreParams = "定义的形参多于签名"
 tcDesc TC_DefParamsMustBeVars = "定义的形参必须是变量"
 tcDesc TC_DoUnsupported = "do 块未降级为 bind 应用就进入精化（内部不变量）"
+tcDesc TC_EffectArrowPlacement = "箭头效应行只能写在箭头链的最后一个箭头上"
 tcDesc TC_FunctionNoClauses = "函数没有子句"
 tcDesc TC_HoleNoExpectedType = "洞缺少期望类型"
 tcDesc TC_ImplicitParamKind = "隐式形参必须是类型或归纳族"

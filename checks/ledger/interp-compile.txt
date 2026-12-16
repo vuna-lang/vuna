@@ -10,3 +10,5 @@ base/stdlib/97_array_build
 base/stdlib/34_fin
 base/stdlib/98_mutvec_roundtrip
 vunac/dt_base/74_nat_index
+vunac/dt_base/28_arrow_row_effect_body
+vunac/dt_base/29_arrow_row_console

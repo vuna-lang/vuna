@@ -3,7 +3,8 @@ import Base.Effect.Core
 import Base.Effect.Console
 import Base.Effect.Clock
 
--- 箭头效应行是闭行；`{}` 是显式空行。
+-- 箭头效应行是闭行；`{}` 是显式空行。行写在最后一个箭头上，余域因此是 `Eff` 动作：
+-- 纯体由纯体提升包成动作，动作体按「实际行 ⊆ 声明行」检查。
 greet : String ->{ConsoleOp} Nat
 greet _ = 3
 
@@ -18,4 +19,4 @@ probeRev : Int ->{ClockOp, ConsoleOp} Int
 probeRev = probe
 
 main : Eff [] Int
-main = pure (natToInt (greet "hi") + probeRev 1 + pureFn 1)
+main = pure (natToInt (runEff (greet "hi")) + runEff (probeRev 1) + pureFn 1)

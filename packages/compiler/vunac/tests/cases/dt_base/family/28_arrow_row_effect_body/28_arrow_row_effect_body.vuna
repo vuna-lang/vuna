@@ -1,0 +1,29 @@
+import Base
+-- 行只写在最后一个箭头上：`Int -> Int ->{TickOp} Int` 的余域是 `Eff` 动作
+-- （`Int -> (Int -> Eff [TickOp] Int)`），体按「实际行 ⊆ 声明行」检查。
+import Base.Effect.Core as Eff
+
+data TickOp : Type -> Type where
+  TickNow : TickOp Int
+
+second : Int -> Int ->{TickOp} Int
+second a b =
+  do
+    _ <- perform TickNow
+    pure (a + b)
+
+-- 非空行下的纯体：纯体提升把值包成动作。
+plain : Int ->{TickOp} Int
+plain x = x + 1
+
+main : Int
+main =
+  runPure (
+      handle (
+          do
+            a <- plain 1
+            second a 2
+        ) {
+        TickNow k -> k 0
+      }
+    )

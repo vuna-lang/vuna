@@ -1,0 +1,9 @@
+import Base
+import Base.Effect.Core
+import Base.Effect.Console
+
+-- 行只能写在最后一个箭头上：括号不留 AST，`Int ->{r} (Int -> Int)` 与
+-- `Int ->{r} Int -> Int` 同树，行的余域本身还是箭头。
+bad : Int ->{ConsoleOp} (Int -> Int)
+bad x =
+  \y => x + y
