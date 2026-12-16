@@ -27,7 +27,7 @@ toolkit-semantic	12
 vunac-core	309
 vunac-driver	553
 vunac-elab	1648
-vunac-frontend	887
-vunac-loader	335
+vunac-frontend	886
+vunac-loader	332
 vunac-lowering	270
-vunac-native	1135
+vunac-native	1133

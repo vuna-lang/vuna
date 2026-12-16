@@ -307,9 +307,11 @@ selectRunApp pkg parsed =
               Just app => pure (OkC (entries, app))
               Nothing => pure (err "package ${packageLabel pkg} has multiple apps; choose one with --app-name (${join "," (map appEntryName entries)})")
 
+-- | 是否是 manifest 的 `default` app。
 isDefaultApp : AppEntry -> Bool
 isDefaultApp entry = entry.appEntryName == "default"
 
+-- | 默认 app：`default` 或唯一 app；多个 app 且没有 default 时是 `Nothing`。
 defaultAppOf : List AppEntry -> Maybe AppEntry
 defaultAppOf entries =
   case filter isDefaultApp entries of

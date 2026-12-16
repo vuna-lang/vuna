@@ -781,6 +781,7 @@ allowSelfAppOf ctx label =
         )
     )
 
+-- | 文件是否位于本包入口目录（`apps/` 或兼容期的 `app/`）。
 isAppPathOf : PackageContext -> String -> Bool
 isAppPathOf ctx label =
   case contextPackageOf ctx of
@@ -1343,6 +1344,7 @@ loadModuleSourceWithPreloadedRaw ctx label source preloaded =
     Nothing => loadProjectSourceWithPreloadedGo ctx label source preloaded
     Just (name, _) => loadNamedModuleSource ctx label name source preloaded
 
+-- | 以源码字符串给出一个具名模块：路径名 + 可选模块头。
 loadNamedModuleSource : {r : Row} -> PackageContext -> String -> String -> String -> List Module -> Eff (EffLabel FsOp :: r) (Check Project)
 loadNamedModuleSource ctx label name source preloaded =
   do
@@ -1399,6 +1401,7 @@ loadNamedModuleSource ctx label name source preloaded =
                                       visible = fixities
                                     in pure $ withLayerCheck (contextAllRoots ctx) $ Project [] [] implicit (Module name (contextPackageName ctx) imports2 implicit declsSel exports2 visible macros (reexportedImportNames imports2 (append (headerItemsOf hdr) reexports)) (opaqueNamesOf name opacity) (exportIndexOf exports2) surface (anyInstanceDecl declsSel) :: modules) (contextPackageName ctx) [] [] (contextPackageName ctx) "" entryMain emptyFixityFacts
 
+-- | 模块头里的导出条目（无头为空）。
 headerItemsOf : Maybe ModDecl -> List ExportItem
 headerItemsOf Nothing = []
 headerItemsOf (Just (ModDecl _ _ items _ _ _ _)) = items
