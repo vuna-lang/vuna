@@ -318,8 +318,7 @@ runtime app arity、多 binder `let`、effect bind），每类给计数与最多
 越界仍走 `trap_array_oob`）。日志 / 观测原语都走真实调用（scope 解析、行拼接与写不在内联
 计划里）。符号词表只有一份
 （`scalarPlanOf : IrRtSym -> Maybe ...`，按符号穷尽），`RuntimeTable` 单测校验它与
-`nativeRtTarget` 指向同一实现。内联计划只能经 `mkPlan` 构造：结果寄存器从空闲池剔除、
-池去重，父算子复用仍在结果位置的寄存器在构造点就被消掉；`tests/ScalarPlan.vuna` 锁定这条。
+`nativeRtTarget` 指向同一实现。
 
 - 算术直接发 64 位指令；Nat 饱和 / 夹取用 `cmov` 或一个异常分支（饱和常量从每个文件
   `.rodata` 的 `.Lnat_max` 装载）；比较结果固定在 `rax`。除零、移位计数越界与 `natDiv` 仍走运行时。
