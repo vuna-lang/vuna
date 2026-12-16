@@ -30,7 +30,9 @@ if (!pwDir) {
 }
 
 const here = new URL(".", import.meta.url).pathname;
-const root = process.env.VUNA_SUITE_ROOT ?? join(here, "../../../../..");
+// `here` 是 …/packages/compiler/vunac/tests/fixtures/wasm_js_host/：往上 6 层才是仓库根。
+// suite 里由 `VUNA_SUITE_ROOT` 直接给出仓库根。
+const root = process.env.VUNA_SUITE_ROOT ?? join(here, "../../../../../..");
 const wasmB64 = readFileSync(wasmPath).toString("base64");
 const hostSrc = readFileSync(join(root, "wasm-host/host.mjs"), "utf8").replace(/^export /gm, "");
 

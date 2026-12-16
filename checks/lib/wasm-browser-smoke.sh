@@ -1,11 +1,11 @@
 #!/bin/sh
-# 「浏览器可跑面」门禁（nix check，cwd = 仓库根）：
+# 「浏览器可跑面」门禁（cwd = 仓库根；由 `checks/wasm-browser-smoke.sh` 调用）：
 #   1) 纯程序 / 内建宿主效应 / 宿主效应 + 用户 handler 三种形态的产物，在默认特性
 #      （关掉 stack switching）下都必须 validate 通过——效应统一由显式效应机器执行，
 #      产物不再依赖 stack switching；
 #   2) 有 Chromium 时：headless Chromium（CDP）实跑宿主效应产物并比对 stdout。
 #
-# 用法：sh wasm-browser-smoke.sh <out-dir>（nix runCommand 传入 $out；本脚本不使用它）
+# 用法：sh wasm-browser-smoke.sh <out-dir>（本脚本不使用 out-dir；写盘由调用方负责）
 set -eu
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/wasmbr.XXXXXX")
@@ -73,9 +73,9 @@ if [ -n "${VUNA_PLAYWRIGHT:-}" ]; then
     fi
   else
     case "$browser_log" in
-      *"exited early"* | *"endpoint timeout"* | *"ENOENT"* | *"spawn"* | *"Executable doesn't exist"*)
-        # 构建沙箱里浏览器可能起不来（缺 /dev/shm、seccomp 等）：按 SKIP 处理，
-        # validate 那一半仍然是硬门。
+      *"exited early"* | *"endpoint timeout"* | *"spawn"* | *"Executable doesn't exist"*)
+        # 浏览器起不来（缺 /dev/shm、seccomp、容器限制）：按 SKIP 处理，
+        # validate 那一半仍然是硬门；路径 / 断言错误不在 SKIP 名单里，会直接失败。
         echo "SKIP chromium cannot start in this environment:"
         printf '%s\n' "$browser_log" | sed 's/^/     /' | head -14
         ;;
