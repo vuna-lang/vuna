@@ -25,7 +25,8 @@
 # 用法（仓库根目录）：
 #   sh bench/artifact.sh                          # 测全部用例 × native/wasm
 #   sh bench/artifact.sh --only hello --target all
-#   sh bench/artifact.sh --json bench/baselines/artifacts.json   # 重标
+#   sh bench/artifact.sh --check                                 # 与上一版发布的读数比
+#   bash bench/record.sh --only artifacts                         # 录一份本机读数
 #   sh bench/artifact.sh --check                  # 与基线比（尺寸 5% WARN / 20% FAIL）
 #   sh bench/artifact.sh --quick                  # 跳过 self
 #   sh bench/artifact.sh --keep                   # 保留临时构建目录（打印路径）
@@ -64,9 +65,10 @@ options:
   --compiler PATH           被测 vuna（默认 PATH 里的 vuna / $VUNA）
   --cc PATH                 native 链接器（默认 PATH 里的 cc / $CC）
   --json FILE|-             写出 JSON 报告；`-` 表示只输出 JSON
-  --baseline FILE           基线 JSON（默认 bench/baselines/artifacts.json）
+  --baseline FILE           基线 JSON（默认取「上一版发布」的读数：$VUNA_READINGS_DIR → 本机录制 → 入库快照）
   --check                   与基线对比；尺寸 5%/20%（FAIL 退出 1），时间 20%/50%
                             （软判定，只报告；耗时基线 <100ms 的行只报告）
+  --accept PATTERN          接受某项尺寸回归（glob，匹配 <case> 或 <case>:<target>；可重复，也可用 $VUNA_ACCEPT）
   --size-threshold N        尺寸 WARN 阈值（默认 5%）
   --size-fail-threshold N   尺寸 FAIL 阈值（默认 20%）
   --timing-threshold N      耗时 WARN 阈值（默认 20%，仅同机）
@@ -103,6 +105,8 @@ while [ $# -gt 0 ]; do
     --json=*|--save=*) JSON_OUT=${1#*=}; shift ;;
     --baseline) [ $# -ge 2 ] || die "--baseline needs a value"; BASELINE=$2; shift 2 ;;
     --baseline=*) BASELINE=${1#*=}; shift ;;
+    --accept) [ $# -ge 2 ] || die "--accept needs a value"; VUNA_ACCEPT="${VUNA_ACCEPT:-}${VUNA_ACCEPT:+,}$2"; shift 2 ;;
+    --accept=*) VUNA_ACCEPT="${VUNA_ACCEPT:-}${VUNA_ACCEPT:+,}${1#*=}"; shift ;;
     --check) CHECK=1; shift ;;
     --size-threshold) [ $# -ge 2 ] || die "--size-threshold needs a value"; SIZE_THRESHOLD=$2; shift 2 ;;
     --size-threshold=*) SIZE_THRESHOLD=${1#*=}; shift ;;
@@ -137,6 +141,9 @@ REPO=$PWD
 [ -d "$REPO/packages/shared/base" ] || die "run from the repo root (packages/shared/base not found)"
 
 . "$REPO/bench/lib/targets.sh"
+# 读数基线解析（上一版发布 / 本机录制 / 入库快照）。
+. "$REPO/bench/lib/readings.sh"
+READINGS_REPO=$REPO
 
 WASM_OPT_BIN=${WASM_OPT_BIN:-wasm-opt}
 WASM_OPT_FLAGS="--enable-gc --enable-bulk-memory --enable-tail-call --enable-reference-types"
@@ -582,11 +589,11 @@ compare_baseline() {
 
   note ""
   note "== 对比基线 =="
-  note "baseline: $BASELINE"
+  note "baseline: $BASELINE（$(readings_note_source "$BASELINE_SOURCE")）"
   note "size: WARN ${SIZE_THRESHOLD}% / FAIL ${SIZE_FAIL_THRESHOLD}%；timing: WARN ${TIMING_THRESHOLD}% / FAIL ${TIMING_FAIL_THRESHOLD}%（同机才判）"
   note "loadavg: 当前 ${LOADAVG} / 基线 ${base_load}"
 
-  local size_warn=0 size_fail=0 time_warn=0 time_fail=0 news=0 missing=0 ok=0
+  local size_warn=0 size_fail=0 time_warn=0 time_fail=0 news=0 missing=0 ok=0 accepts=0
   local c t key cur basev delta verdict
   local -a size_keys=(artifact.bytes artifact.files artifact.lines binary.bytes)
   local suffix cur_c cur_w base_c base_w cpu_key wall_key
@@ -612,7 +619,10 @@ compare_baseline() {
           continue
         fi
         read -r delta verdict <<<"$(judge_delta "$cur" "$basev" "$SIZE_THRESHOLD" "$SIZE_FAIL_THRESHOLD")"
-        case $verdict in WARN) size_warn=$((size_warn + 1)) ;; FAIL) size_fail=$((size_fail + 1)) ;; new) news=$((news + 1)) ;; *) ok=$((ok + 1)) ;; esac
+        if [ "$verdict" = WARN ] || [ "$verdict" = FAIL ]; then
+          if readings_accepted "$c" "$t"; then verdict=accepted; fi
+        fi
+        case $verdict in WARN) size_warn=$((size_warn + 1)) ;; FAIL) size_fail=$((size_fail + 1)) ;; new) news=$((news + 1)) ;; accepted) accepts=$((accepts + 1)) ;; *) ok=$((ok + 1)) ;; esac
         printf '  %-10s %-11s %-20s %12s %12s %8s%%  %s\n' "$c" "$t" "$key" "$cur" "$basev" "$delta" "$verdict"
       done
       for suffix in codegen toolchain postprocess toolchain_warm; do
@@ -672,7 +682,7 @@ compare_baseline() {
   fi
 
   note ""
-  note "summary: size ok=$ok warn=$size_warn fail=$size_fail; timing warn=$time_warn fail=$time_fail（软，不影响退出码）; new=$news missing=$missing"
+  note "summary: size ok=$ok warn=$size_warn fail=$size_fail accepted=$accepts; timing warn=$time_warn fail=$time_fail（软，不影响退出码）; new=$news missing=$missing"
   if [ "$size_fail" -gt 0 ]; then
     note "PERF-CHECK-FAIL（尺寸 $size_fail 项超过阈值）"
     return 1
@@ -687,13 +697,21 @@ compare_baseline() {
 
 # ---------------------------------------------------------------- 输出
 if [ -n "$CHECK" ] && [ -z "$BASELINE" ]; then
-  BASELINE=$REPO/bench/baselines/artifacts.json
+  if resolve_reading artifacts.json; then BASELINE=$READINGS_PATH; fi
+  BASELINE_SOURCE=${READINGS_SOURCE:-}
+else
+  BASELINE_SOURCE=explicit
+fi
+
+if [ "$CHECK" = 1 ] && [ -z "$BASELINE" ]; then
+  note "baseline: none（没有发布读数 / 本机录制 / 入库快照）"
+  note "PERF-CHECK-NO-BASELINE（只报告本次读数；建参照用 bench/record.sh 或 scripts/release/readings.sh fetch）"
 fi
 
 if [ "$JSON_OUT" = "-" ]; then
   emit_json
   rc=0
-  if [ "$CHECK" = 1 ]; then compare_baseline >&2 || rc=$?; fi
+  if [ "$CHECK" = 1 ] && [ -n "$BASELINE" ]; then compare_baseline >&2 || rc=$?; fi
   exit $rc
 fi
 
@@ -706,5 +724,5 @@ if [ -n "$JSON_OUT" ]; then
 fi
 
 rc=0
-if [ "$CHECK" = 1 ]; then compare_baseline || rc=$?; fi
+if [ "$CHECK" = 1 ] && [ -n "$BASELINE" ]; then compare_baseline || rc=$?; fi
 exit $rc
