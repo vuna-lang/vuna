@@ -184,7 +184,7 @@ manifest，不向上找。命令语义与包格式
 
 1. **自举锚点必须能编译当前源码**：stage 0 是 `bootstrap.lock` 指向的已发布二进制，只由
    `scripts/release/pin-bootstrap.sh` 更新；
-2. **锚点只含 vunac 包入口闭包**：工具链不进编译器闭包（`nix/bootstrap/forbidden.txt`）；
+2. **锚点只含 vunac 包入口闭包**：工具链不进编译器闭包（`checks/data/forbidden.txt`）；
    自举链 fixed point：stage2 == stage3（二进制；`.s` 只做审计）；
 3. **效果原语返回 `Eff []` 动作**：`prim_*`（纯原语）没有 manifest
    门控——任何包都可直接调用；宿主效应原语是隐藏名（只有第一方包可引用），用户面只有 `Base.Effect.*` +

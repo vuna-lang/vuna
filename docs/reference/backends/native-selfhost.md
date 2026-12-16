@@ -19,7 +19,7 @@
 
 ## 构建
 
-- `vunac-native` 派生（`nix/build/packages.nix`）：用 `vunac-bootstrap`（stage 0，`bootstrap.lock`
+- `vunac-native` 派生（`nix/build/compilers.nix`）：用 `vunac-bootstrap`（stage 0，`bootstrap.lock`
   固定的已发布编译器）把 `packages/compiler/vunac` 编到 native，产出 `bin/vunac`。
   `--target native` 在编译器进程内完成，产物只装二进制与身份文件；多个后端用
   `VUNA_EXEC_PATH` 组合（例如 parity 的 wasm 侧）。

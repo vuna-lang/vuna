@@ -35,7 +35,7 @@ IR 侧事实见 [../compiler/ir.md](../compiler/ir.md) 的「效应机器」一�
   即可直接运行。handler 运行时由显式效应机器的一个循环派发续延；尾位置 resume 不压
   `msCtx`。
 - 工具链是**构建期 / 测试期外部工具**，不在编译器闭包内（与 native 侧 `cc` 同构）：
-  `nix/build/common.nix` 的 `wasmTools`（`wasm-tools` + `binaryen`）；执行用的 Node 在
+  `nix/lib/systems.nix` 的 `wasmTools`（`wasm-tools` + `binaryen`）；执行用的 Node 在
   `e2eTools` 里。
 
 ### wasm-opt 阶段
