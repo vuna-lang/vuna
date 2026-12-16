@@ -13,5 +13,4 @@
 ## 0.1.0-alpha.6
 
 - [ ] (#1185) 统一编译器 / native 运行时的变量命名（单位后缀、默认开开关改 `*_OFF`、`VUNAC_TAG` → `VUNA_COMPILER_SRC_TAG`、IFACE 开关合并成 `VUNA_IFACE_MODE`）；需要先把名字收进 `Vunac.Base.EnvVar` 闭合枚举，旧名 `rg` 清零
-- [ ] (#1240) 删除 `checks/specs/vuna-perf-programs.toml` 里 `treeset` 的过渡 acceptance（`VUNA_ACCEPT`）；0.1.0-alpha.6 的发布读数替换基线后，treeset 的 C 参考应与当前 run 一致。验收：`rg -n 'VUNA_ACCEPT' checks/specs/vuna-perf-programs.toml` 为 0，且 `vuna-perf-programs` 在 reference 读数稳定的前提下不误报。
 
