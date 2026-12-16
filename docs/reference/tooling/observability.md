@@ -16,19 +16,12 @@ span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个�
 | # | 决策 | 理由 / 代价 |
 | --- | --- | --- |
 | O1 | **规范格式 = Chrome Trace Event JSONL**（schema `vuna-obs 1`）；`.cpuprofile` / speedscope / folded 都是它的**换算** | Perfetto / `chrome://tracing` 原生可开；每行一事件，崩溃可截断容忍 |
-| O2 | 观测是**运行时契约的一部分**（隐藏原语 `@vuna@obs@*`），不是工具链私有 hack | 与文本日志 `log!` 同策略：纯函数可调用（深部纯核心探针不需要把签名 effect 化，见 gh#140）、核心求值归约 no-op；编译器自带包装，应用经生态库使用 |
-| O3 | **默认关闭**，显式打开（`VUNA_OBS=1..3`） | 绝对性能读数必须来自关闭口径；关闭路径 = 一次整数比较 |
-| O4 | 分级：`0` 关；`1` 阶段 span + 计数；`2` 逐定义 span；`3` 采样（CPU/内存） | 每级成本有上界，见「成本纪律」 |
-| O5 | trace 是**普通文件**，绝不进对象库 / 缓存载荷 / 包产物 | 时间戳使产物非确定性；进缓存会污染命中 |
-| O6 | 生成产物**不注入** `#line`，也不产 DWARF；代码生成前用 `Ir.Synthetic` 剥掉位置标注 | 产物逐字节确定、不依赖源文件绝对路径；代价是 `gdb` / `perf` / 运行时报告拿不到 `.vuna` 行，报告只剩 `vuna: runtime error: <原因>` |
-| O7 | 产物里的路径一律**包相对**且规范化（当前 `.s` 不写任何源路径） | 跨机器、跨目录逐字节可复现（绝对路径会破坏 determinism 与快照） |
-| O8 | 文本日志走 `log!` + `VUNA_LOG`，不产出结构化日志事件 | 单一文本通道：级别阈值 + scope 过滤 + text/jsonl 两种输出；规范见 [logging.md](logging.md) |
-| O9 | 采样覆盖**所有 domain**：每个 domain 一条样本环（按线程 id 注册到全局表，信号处理器只写固定槽位），`ITIMER_PROF` + `SIGPROF` 由内核投递到正在消耗 CPU 的 domain，`args.domain` 记录来源，停止时合并所有环 | 信号投递由内核调度，短窗口内不保证每个 domain 都命中；阻塞 I/O 的归因靠 span 墙钟，不靠采样 |
-| O10 | 内存观测 = 堆计数器（live / 累计分配，便宜、确定）+ 可选的分配栈（level 3，按分配字节数抽样）+ 进程 RSS / 峰值 RSS（`${VUNA_OBS_PROC:-/proc}/self/status` 的 `VmRSS` / `VmHWM`） | 一次读 procfs 同时给当前与峰值，不额外引入 `getrusage`；非 Linux / procfs 读不到时写 `vuna.mark.mem.rss.unavailable`，不伪造读数 |
-| O11 | **不提供 live 调试服务**：trace 只经离线工具消费——`summarize` / `validate` / `convert`（含 `--to cpuprofile`，供 Chrome DevTools 之类的外部工具打开） | 观测面只维护一条离线 trace 通道，不引入第二套调试协议 |
-| O12 | **native 后端实现 level 1–2 的叶子事件**（mark / counter / span，含 label 与嵌套；`obsSpan` 应用 thunk 并包住事件）、**CPU / 内存采样**（样本带沿 `rbp` 链展开的栈）与 **GC / RSS 读数**：CPU 走 `ITIMER_PROF` + SIGPROF，内存走分配钩子按字节数抽样，`sampleStop` 写 `heap.words` / `alloc.words` / `rss_bytes` / `peak_rss_bytes`；入口的两条离开路径（`selfExit` / 正常返回）在结束时补一次 flush（采样仍在跑就走 `sampleStop`）；所有事件受 `VUNA_OBS_MAX_BYTES` 硬上限保护；wasm 的 **obs** 仍是全 no-op 桩（文本日志不受影响） | native 的 trace 走 `vuna-obs 1` schema；每事件一次 `write`、关闭路径一次整数比较。栈帧是 PC 字符串（叶在前，返回地址已 `-1` 指回 `call`），用 `addr2line -e <bin> <pc>` 归因（静态产物保留符号）。wasm 的 span 只透传 thunk，不写事件；wasm 的采样同样是 no-op 桩，退出 flush 没有可写的东西 |
-| O13 | 观测与日志的开关都只认 env（`VUNA_OBS*` / `VUNA_LOG*`），没有运行时 argv 开关 | ambient 配置是既定取舍（DEC-log-ambient）；子进程由 `vuna-dev obs run` 负责设 env |
-| O14 | 应用面库层放在生态包 `vuna-obs`（模块 `Obs`），**标准库不内置观测 API** | 标准库只留语言/运行时；运行时原语仍是契约，编译器用 `Vunac.Base.CompilerObs` 自带包装，不依赖生态包 |
+| O2 | 观测是**运行时契约的一部分**（隐藏原语 `@vuna@obs@*`），纯函数可调用、核心求值归约 no-op | 深部纯核心探针不必把签名 effect 化（gh#140）；编译器用 `Vunac.Base.CompilerObs` 包装，应用经生态包 `vuna-obs` 使用；标准库不内置观测 API |
+| O3 | **默认关闭**（`VUNA_OBS=0`）；级别 `1` 阶段 span + 计数、`2` 逐定义 span、`3` 采样 | 绝对性能读数必须来自关闭口径；关闭路径 = 一次整数比较 |
+| O4 | 生成产物**不注入** `#line` / DWARF，路径一律包相对且规范化（当前 `.s` 不写源路径） | 产物逐字节确定、不依赖绝对路径；代价是 `gdb` / `perf` 拿不到 `.vuna` 行 |
+| O5 | 采样覆盖每个 domain（样例环 + `ITIMER_PROF` / `SIGPROF`）；内存 = 堆计数器 + 可选分配栈 + 进程 RSS / 峰值（`${VUNA_OBS_PROC:-/proc}/self/status`） | 一次 procfs 读同时给当前与峰值；非 Linux 写 `mem.rss.unavailable`，不伪造读数 |
+| O6 | **不提供 live 调试服务**：trace 只经 `summarize` / `validate` / `convert` 离线消费；开关只认 env（`VUNA_OBS*` / `VUNA_LOG*`），没有 argv 开关 | 一条离线通道，不引入第二套协议；子进程的环境由 `vuna-dev obs run` 设（DEC-log-ambient） |
+| O7 | native 实现 level 1–2 叶子事件、CPU / 内存采样与 GC / RSS 读数；wasm 的 obs 是全 no-op 桩（文本日志不受影响） | native 的 trace 走 `vuna-obs 1`，每事件一次 `write`；栈帧是 PC 字符串，用 `addr2line` 归因 |
 
 ## 开关与级别
 

@@ -7,40 +7,23 @@
 
 ## 语义要点
 
-- 类型：`Int` / `String` / `Float` 是语言 primitive 类型；`Bool` / `List` / `Nat` / `Fin` /
-  `Unit` / `Vec` / `Ordering` 是 `Core` 的普通 `data` 声明（`Base.Data.*` 重导出）。类型签名
-  参与精化，运行时是否保留由擦除判据（`Rig`）决定。
-- **类型表达式里的字面量**：签名、族 kind、构造子索引里只放行 `Int` / `String` 字面量
-  （`Vec 3 a`、`Box "books"`）；其它字面量（包括浮点）报 `invalid type expression`。
-- **列表 / 行字面量与模板串**：列表字面量按**期望族**展开（`List` / `Vec` / `Row` / 用户
-  同形族），行位置的裸标签包成 `EffLabel`；模板串降级成
-  `Base.Class.Template.interp` 调用（见 [syntax.md](syntax.md)）。
-- **`record` 不降级成 `data`**：`Elab.Data` 直接精化 `DRecord`，内部保留合成位置构造子服务
-  构造 / 模式 / 字段投影；语义见 [records.md](records.md)。
-- **零成本表示**：`newtype`（单构造器单运行时字段）运行时就是它的字段值（不分配包装对象），
-  不改变类型检查与 `deriving` 语义；判据见 [records.md](records.md)。
-- `main` 必须是零参数定义；展示由编译器钩子完成（`Int` / `Nat` → 十进制、`String` →
-  `strShow`、`Bool` → `True` / `False`、`Float` → `floatRender`）。`show` 是 `Core` 的
-  `Show` class 方法，不是 `main` 的展示钩子；其它结果类型走 `Show` 实例合成的
-  `@vuna@main_show`，核心求值对 `main : Eff …` 报错。规则见 [primitives.md](primitives.md)。
-- 内建值（`Vunac.Base.Intrinsics.allIntrinsics` 里用户可见的项）：`++`、`strFromInt` /
-  `strUnpack` / `strPack` / `strLength` / `strConcatMany` / `strSubstTemplate` / `strHash` /
-  `strAt` / `strShow` 与位运算原语。`+ - * /` 是 `Num` 的方法（特化回 `bi_*`，对用户不可见），
-  `&&` / `||` 的短路在精化期处理；效果内建只有 `effTimeUs`。宽度、编码与核心求值边界见
+- **类型身份**：`Int` / `String` / `Float` 是语言 primitive 类型；`Bool` / `List` / `Nat` / `Fin` /
+  `Unit` / `Vec` / `Ordering` 是 `Core` 的普通 `data` 声明（`Base.Data.*` 重导出），构造子按声明
+  身份解析，用户写同名 `data` 也不冲突。运行时是否保留由擦除判据（`Rig`）决定；规则见
   [primitives.md](primitives.md)。
-- **运算符 = 方法名**：`==` / `/=` / `<` / `<=` / `>` / `>=` 是 `Core` 的 `Eq` / `Ord`
-  class 的方法，`+` / `-` / `*` / `/` 是 `Num` 的方法。`a == b` 与 `(==) a b` 同义；Int /
-  String 上由内建实例特化，其它类型走字典。落点规则见 [operators.md](operators.md)。
-- 效果入口**只有 `Base.Effect.*` 的标签 + handler**（`consolePrint` / `fsReadFile` /
-  `envGetEnv` / `selfExit` …）；宿主层原语是隐藏的 `@vuna@prim_eff_*` / `@vuna@host@*`
-  （只有第一方包可引用）；`effTimeUs` 是唯一可见的效果内建（`Eff [] Int`）。没有 manifest
-  门控；见 [effects.md](effects.md)。
-- `&&` / `||` 短路求值：先求左操作数，左侧能决定结果时不求值右侧；`if` 同样只求选中分支，
-  条件卡在变量上时保持 stuck。
-- **类型身份**：`Int` / `String` / `Float` 是语言 primitive 类型；`Bool` / `List` / `Nat` 是
-  `Core` 里的普通 `data` 声明（canonical 身份按声明处判定，`Base.Data.*` 重导出），`Core`
-  对每个模块自动可见。用户写同名 `data` 是普通声明，不与 canonical 冲突；`True` / `False` /
-  `(::)` / `Nil` 与其他构造子一样**按声明身份**解析。规则见 [primitives.md](primitives.md)。
+- **类型表达式里的字面量**：签名、族 kind、构造子索引里只放行 `Int` / `String` 字面量（`Vec 3 a`、
+  `Box "books"`）；其它字面量（包括浮点）报 `invalid type expression`。
+- **列表 / 行字面量与模板串**按**期望族**展开，模板串降级成 `Base.Class.Template.interp` 调用；
+  写法见 [syntax.md](syntax.md)。
+- **`record` / `newtype`**：`record` 不降级成 `data`（`Elab.Data` 直接精化 `DRecord`）；`newtype`
+  运行时就是它的字段值。判据与 `deriving` 语义见 [records.md](records.md)。
+- **`main` 必须是零参数定义**；展示由编译器钩子完成，`show` 是 `Core` 的 `Show` 方法而不是展示
+  钩子。规则见 [primitives.md](primitives.md)。
+- **内建值**只有 `Vunac.Base.Intrinsics.allIntrinsics` 里用户可见的那些（`++`、`str*`、位运算、
+  `effTimeUs`）；`+ - * /` 与比较运算符是 class 方法。宽度、编码与核心求值边界见
+  [primitives.md](primitives.md) 与 [operators.md](operators.md)。
+- **效果入口只有 `Base.Effect.*` 的标签 + handler**；宿主层原语（`@vuna@prim_eff_*` /
+  `@vuna@host@*`）是隐藏的，没有 manifest 门控。见 [effects.md](effects.md)。
 
 ## `let` / `where` 绑定块与显式签名
 
@@ -153,14 +136,12 @@ M = Int
 
 ## 签名的 class 约束
 
-约束前缀（`f : Eq a, Show a => a -> String`）允许在：顶层签名、`where` / `let`（含 do-let）
-绑定签名、class 方法签名，以及 class 头的父类前缀（`class Functor f => Applicative f where`）。
-语义、绑定顺序、诊断与边界见 [records.md](records.md)。`axiom` / 构造子 / 记录字段 /
-instance 方法签名写 `=>` 报 `[PS_ConstraintUnsupportedHere]`。
+约束前缀（`f : Eq a, Show a => a -> String`）允许在顶层签名、`where` / `let`（含 do-let）绑定
+签名、class 方法签名与 class 头的父类前缀；`axiom` / 构造子 / 记录字段 / instance 方法签名写 `=>`
+报 `[PS_ConstraintUnsupportedHere]`。语义、绑定顺序与边界见 [records.md](records.md)。
 
-显式隐式 binder 可以写在约束之前（`{a b : Type} -> Convert a b => a -> b`）：同一 binder
-组内的多个名字展开成嵌套 Pi，解析器把这段 Pi 前缀搬到返回类型上，约束本身仍是 `C a b`。
-多名字 binder 同样适用于普通 `(x y : T) -> ...` / `{x y : T} -> ...` 形态。
+显式隐式 binder 可以写在约束之前（`{a b : Type} -> Convert a b => a -> b`）：同一 binder 组内的
+多个名字展开成嵌套 Pi，约束本身仍是 `C a b`；多名字 binder 同样适用于 `(x y : T) -> ...`。
 
 ## 效应行
 

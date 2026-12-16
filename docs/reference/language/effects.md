@@ -52,11 +52,9 @@
   （宿主行）以 `EffLabel HostOp` 出现。二者都没有操作与 handler，不是用户可解释的效应族。
 - **op 族以结果类型收尾**：`<Op> : params… -> Type -> Type`，`perform o` 的结果类型就是
   op 的索引。scope 族的 `Try` 字段是 `Scoped a`（标签是普通 `EffLabel ExnOp`）。
-- **列表字面量通用展开**：parser 把 `[]` / `[e1, e2]` 解析成保留名
-  `@vuna@list@nil` / `@vuna@list@cons`，精化器按**期望族**的短名 `Nil` / `(::)` 展开。在
-  **期望 kind 为 `Row`** 的位置 `[Fetch]` 展开为 `EffLabel Fetch :: Nil`，`[]` 展开为
-  `Core.Row.Nil`；已写 `EffLabel f` 的条目原样使用，其它裸标签包成 `EffLabel`。模式同样按
-  scrutinee 族逐层展开。
+- **列表字面量**按期望族展开（规则见 [language.md](language.md)）；在**期望 kind 为 `Row`**
+  的位置 `[Fetch]` 展开为 `EffLabel Fetch :: Nil`，`[]` 展开为 `Core.Row.Nil`，裸标签包成
+  `EffLabel`。
 - **行字面量只写效应族**：`@` 在表达式位置没有实例名含义（只剩 pattern as-pattern）；行里只有效应族本身。
 
 ### 行的定义性相等
@@ -229,24 +227,21 @@ resume 清掩码；非尾 resume 在子句余下部分重新戴上掩码。
 
 ## 效应模块
 
-| 模块 | 标签与操作 | 用户面 sender | 真实 handler |
-| --- | --- | --- | --- |
-| `Base.Effect.Console` | `ConsoleOp`：`Print String` / `EPrint String` | `consolePrint`（结果 `Nat`）/ `consoleEprint`（`Int`）/ `handleConsole` | `runConsoleHost`（entry）→ `@vuna@prim_eff_print` / `@vuna@prim_eff_eprint`；`runConsoleEff`（worker）。写失败（EPIPE 等）返回 0、不崩进程 |
-| `Base.Effect.Fs` | `FsOp`：`ReadFile` / `ReadFileRange` / `WriteFile` / `WriteFileAtomic` / `ReadDir` / `IsDirectory` / `MakeDir` / `RemoveFile` / `FileExists` / `FileMtime` / `FileSize` | `fsReadFile` / `fsReadFileRange` / `fsFileCursor` / `fsWriteFile` / `fsWriteFileAtomic` / `fsReadDir` / `fsIsDirectory` / `fsMakeDir` / `fsRemoveFile` / `fsFileExists` / `fsFileMtime` / `fsFileSize` / `fsRemoveTree` / `fsRename` / `fsSymlink` / `fsMakeDirExclusive`；`handleFs` | `runFsHost`（entry）→ `@vuna@host@try*` + 状态槽；失败抛 `FsErrorOp`，`runFsError` 收成 `Result`；`runFsResult` 收 `Eff [] (Result a)`。`fsFileSize` / `fsFileMtime` 返回 `Maybe`；`WriteFile` 结果是 `Nat` |
-| `Base.Effect.Clock` | `ClockOp`：`Now`（微秒）/ `SleepMicros` | `clockNow` / `clockSleepMicros` / `handleClock` | `runClockHost`（entry）→ `effTimeUs` + `@vuna@prim_eff_sleep`；`runClockEff` |
-| `Base.Effect.Env` | `EnvOp`：`GetEnv` / `GetCwd` / `ExecPath` / `RealPath` | `envGetEnv` / `envGetEnvNonEmpty` / `envGetCwd` / `envExecPath` / `envRealPath` / `handleEnv` | `runEnvHost`（entry）→ `@vuna@prim_eff_{getenv,getcwd,execPath,realPath}`；`runEnvEff`。wasm 的 `realPath` 恒等 |
-| `Base.Effect.Process` | `ProcessOp`：`SelfArgs` / `SelfExit` / `ChildRunIn` / `ChildSpawn` / `ChildWait` / `ChildSpawnPiped` / `ChildSpawnPty` / `ChildWrite` / `ChildRead` / `ChildClose` / `ChildResize` | `selfArgs` / `selfExit` / `childRunIn` / `childSpawn` / `childWait` / `childSpawnPiped` / `childSpawnPty` / `childWrite` / `childRead` / `childClose` / `childResize` / `handleProcess` / `handleProcessHostWith` | `runProcessHost`（entry：`SelfExit` 真实退出）；启动失败抛 `ProcessErrorOp`，`runProcessResult` 收成 `Result`；子进程非零退出码仍是**值**。`ChildRead` 用 `ChildReadResult` 区分数据 / EOF / 超时 |
-| `Base.Effect.Stdin` | `StdinOp`：`ReadLine` / `ReadBytes` | `stdinReadLine` / `stdinReadBytes`（`Maybe String`，EOF = `Nothing`）/ `handleStdin` | `runStdinHost` → `@vuna@prim_eff_readLine` / `readBytes`；`runStdinEff` |
-| `Base.Effect.Tty` | `TtyOp`：`IsTty`（`Bool`） | `ttyIsTty` / `handleTty` | `runTtyHost` → `@vuna@host@isTty`（wasm 恒 `False`）；`runTtyEff` |
-| `Base.Effect.MutOp` | `MutOp : Type`（空 data 标记） | — | 无操作 / 无 handler；`with*` 用 `dropEffHead` 关闭 |
-| `Base.Container.Mut*` | 见「可变数据」 | `MutRef` / `MutArray` / `MutVec` / `MutDynArray` / `MutBuffer` | 分配与读写要求行里有 `MutOp`；`with*` / `with*Pure` |
-| `Base.Effect.Error` | `ErrorOp` | `throw` / `handleError` / `runError` / `catch` | 一阶 Error + 作用域 `catch` |
-| `Base.Effect.ScopedError` | `ExnOp : Type -> Type`，`Try` 携带 `Scoped a` | `tryWith` / `runExn` / `catchExn` / `bracketExn` | scoped handler；`handle` 语法可直接写 Exn（`Try sub k -> k (handleScoped sub)`） |
+每个族是一个模块：`Base.Effect.Console` / `Fs` / `Clock` / `Env` / `Process` / `Stdin` / `Tty`，
+外加标记 `MutOp`、错误族 `Error` / `ScopedError`，以及 `Base.Container.Mut*`（见「可变数据」）。
+标签、sender 与 handler 的全集用 `vuna-dev api Base.Effect.<模块>` 查；语义要点：
 
-- **每族一个实例**：console / clock / env / process / fs 的标签都是 op 族应用，行里每族出现
-  一次；sender 与 handler 用同一个 key 配对。需要多套同类 handler 时用不同的参数化族（或
-  类型级 tag），不能在同一行里放同一族的多个实例。fs 的入口是 `fsReadFile path`，handler 是
-  `handleFs`。
+| 模块 | 标签 | 收口与要点 |
+| --- | --- | --- |
+| Console | `ConsoleOp`（Print / EPrint） | `runConsoleHost`（entry）/ `runConsoleEff`；写失败（EPIPE 等）返回 0，不崩进程 |
+| Fs | `FsOp`（读写 / 目录 / 元数据） | entry → `@vuna@host@try*` + 状态槽；失败抛 `FsErrorOp`，`runFsError` 收 `Result`；`fsFileSize` / `fsFileMtime` 是 `Maybe` |
+| Clock | `ClockOp`（Now / SleepMicros） | `runClockHost` / `runClockEff` |
+| Env | `EnvOp`（GetEnv / GetCwd / ExecPath / RealPath） | `runEnvHost` / `runEnvEff`；wasm 的 `realPath` 恒等 |
+| Process | `ProcessOp`（Self* / Child*） | `runProcessHost`（`SelfExit` 真实退出）；启动失败抛 `ProcessErrorOp`，`runProcessResult` 收 `Result`；非零退出码是**值**，`ChildRead` 用 `ChildReadResult` 区分数据 / EOF / 超时 |
+| Stdin / Tty | `StdinOp` / `TtyOp` | `runStdinHost` / `runTtyHost`（wasm `isTty` 恒 False） |
+| MutOp | `MutOp`（空标记） | 无操作 / 无 handler；`with*` 用 `dropEffHead` 关闭 |
+| Error / ScopedError | `ErrorOp` / `ExnOp` | 一阶 `Error` + `catch`；`ExnOp` 是 scoped handler（`tryWith` / `bracketExn`） |
+
 - **宿主 handler 的形态**：`runXHost`（entry 预装）接受行首为 `EffLabel XOp` 的
   `Eff (EffLabel XOp :: r) a`，返回 `Eff (rowExtend r [HostOp]) a`（错误收口族把行尾接到
   `Err` 标签，原语经 `hostSync` 同步执行），由 `joinEff` 执行；非错误族的结果行尾是宿主行
@@ -339,27 +334,9 @@ withMutRefPure : a -> (MutRef a -> Eff (MutOp :: Nil) b) -> b
 - **嵌套作用域**：`MutOp` 是集合里的一个条目，嵌套 `with*` 不会产生第二个身份；`dropEffHead` 关闭一层标记。
 - **逃逸**：`Mut*` 允许（GC 所有权；长生命周期共享状态）。需要类型级生命周期时用
   `Scoped*` 变体 + `Scope`：线性句柄既不能直接返回，也不能被闭包捕获。
-- **作用域句柄**：`Scoped*` 与 `Mut*` 同表示，但带类型级作用域参数 `s`，且是**线性值**
-  （构造子不导出）：
-
-  ```vuna
-  Scoped s a
-  Scope.withScope   : ({s : Type} -> Scope s -> b) -> b
-  newScoped         : Scope s -> a -> Scoped s a
-  withScoped        : a -> ({s : Type} -> (1 h : Scoped s a) -> b) -> b
-  readScoped        : (1 h : Scoped s a) -> ScopedRead (Scoped s a) a
-  writeScoped       : (1 h : Scoped s a) -> a -> Scoped s a
-  releaseScoped     : (1 h : Scoped s a) -> Unit
-  ```
-
-  - `withScope` / `withScoped` 的 body 对 `s` 隐式全称量化，返回类型 `b` 不能提到 `s`，
-    句柄不能直接返回（`TC_TypeMismatch`）；
-  - 句柄是线性值，捕获它的闭包被拒（`TC_LinearCaptureEscapes`），所以也不能通过闭包逃逸；
-  - 操作消费句柄并返回新句柄；读 / size 返回 `ScopedRead`（句柄 + 值），解构后继续；
-  - 同一个 `Scope s` 可以铸造多个句柄（`newScoped`）；同时持有多个句柄时用 `withScope`
-    一次取到，不要再嵌套 `withScoped` 的 body 闭包（内层闭包会捕获外层的线性句柄）。
-  - `Scoped*` 是纯 API（`Eff []` 原语）：作用是局部的、不可观察的；需要与其它效应组合时
-    用 `Mut*`。
+- **作用域句柄**：`Scoped*` 是 `Mut*` 的线性变体（类型级作用域参数 `s`，构造子不导出），
+  封装与逃逸规则见 [stdlib-data.md](stdlib-data.md)「作用域句柄」；需要与其它效应组合时用
+  `Mut*`。
 
 | 类型 | 表示 | 操作 |
 | --- | --- | --- |
@@ -403,11 +380,8 @@ base 帧（用户 def 的帧不进栈）。收口只给操作上下文；崩溃�
 
 ## 边界与非目标
 
-- **多射续延不做**：`perform` / `handle` 只有 one-shot 续延；一次性续延由 `LinFun` 表达
-  （`handleCoreLin`，它是 `handleCoreId` 的薄别名，运行时只有一条路径）。通用 handler 的
-  续延仍是普通函数。**线性续延只能在 `opH` 体里直接消费**：`Eff` 的 thunk 字段在 ω 位置，
-  `do` 块 / 闭包捕获 `(1 k)` 报 `TC_LinearCaptureEscapes`；支持 `do` 需要线性动作类型，
-  见 gh#747。
+- **多射续延不做**：只有 one-shot；一次性续延由 `LinFun` 表达（`handleCoreLin`），它只能在
+  `opH` 体里直接消费，`do` 块 / 闭包捕获报 `TC_LinearCaptureEscapes`（细节见 [types.md](types.md)）。
 - **完整的 rank-2 高阶效应类型不做**（对子计算的行 / answer 做 rank-2 量化、multi-shot）：
   scope op 用 `Scoped a` 的一等擦除子计算 + `handleScoped`（行在 `scope` 处检查）；
   `handle` 语法支持结果索引族（含 scope 族），但显式参数不是类型的族仍报
