@@ -338,7 +338,7 @@ lookupPlanned name ((n, st) :: rest) = if n == name then st else lookupPlanned n
 
 -- 依赖面：all-or-nothing。先只读头；缺一个 / 不匹配就整批回退，不读任何载荷。
 -- | 当前包自己导出 `Core`（编译 `core` 包 / 生成内建产物）：它的状态必须走正常读路径。
-ctxOwnsBuiltin : PackageContext -> Bool
+export ctxOwnsBuiltin : PackageContext -> Bool
 ctxOwnsBuiltin ctx =
   case ctx.contextPackage of
     Nothing => False
