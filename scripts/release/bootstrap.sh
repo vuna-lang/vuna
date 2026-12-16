@@ -3,20 +3,21 @@
 #
 # 用法: scripts/release/bootstrap.sh OUT
 #
-# 在 `nix develop .#check-compiler` 里跑（需要 `cc`；shellHook 已生成内建 Core 产物）。
-# `VUNA_BOOTSTRAP` 是 `bootstrap.lock` 指向的发布编译器；每个 stage 使用各自全新的包状态
-# 目录，避免缓存影响文件集比较。`VUNA_BUILD_VERSION`（产物根 `build-version` 的完整版本串）必填。
+# 三跳都是 Nix 派生（`.#vunac-stage1/2/3`）：输入是上一跳的编译器与当前源码，`--opt 3`、
+# 全新包状态。同一份源码的构建走 store 缓存，bump / release / 门禁共用同一批产物。
+# `VUNA_BUILD_VERSION`（产物根 `build-version` 的完整版本串）必填。
 #
 # 发布（`release.yml`）与门禁（`checks/bootstrap-selfhost.sh`）共用这一份实现：门禁只是把
 # 这里的输出当断言用，不另写一条链。
 #
 # OUT 下生成：
-#   compiler/bin/vunac   stage 3 二进制（发布产物，`--opt 3`）
+#   compiler/bin/vunac   stage 3 二进制（发布产物）
 #   compiler/build-id    stage 3 的编译器闭包身份（`Vunac.Loader.CompilerId` 读它；消费方靠它分桶）
 #   compiler/meta.json   版本、opt 级别、stage0 身份与各跳摘要
 #   compiler/stage-hashes.txt  同一份摘要的 `key=value` 形式
+#   stages.env           stage1 / stage2 / stage3 的 store 路径（发布侧打包 stage2 用）
 #   audit/s/             stage 3 的 .s 文件集（与二进制同一次 pack 产出，只做审计）
-#   work/                s1 / s2 / s3 与各跳包状态（不随发布上传）
+#   work/                各跳 `.s` 清单与差异（不随发布上传）
 #
 # 硬校验（任一不满足退出 1）：
 #   * sha256(stage2/bin/vunac) == sha256(stage3/bin/vunac)（二进制 fixed point）
@@ -26,38 +27,25 @@
 set -eu
 
 out=${1:?usage: bootstrap.sh OUT}
-: "${VUNA_BOOTSTRAP:?VUNA_BOOTSTRAP 未设置（请在 nix develop .#check-compiler 里运行）}"
 : "${VUNA_BUILD_VERSION:?VUNA_BUILD_VERSION 未设置（产物根 build-version 的完整版本串）}"
 
 root=$(CDPATH='' cd -- "$(dirname "$0")/../.." && pwd)
 cd "$root"
 
-# 输出目录固定成绝对路径：审计文件集的复制在子 shell 里 `cd work/s3` 之后仍要用它，
-# 相对路径会把文件写进 `work/s3/<out>`（发布时产物目录空着）。
+# 输出目录固定成绝对路径：审计文件集的复制在子 shell 里 `cd` 之后仍要用它。
 case "$out" in
   /*) ;;
   *) out="$root/$out" ;;
 esac
 
 kind=${VUNA_BUILD_KIND:-local}
-opt=${VUNA_BOOTSTRAP_OPT:-3}
+opt=3
 version=${VUNA_BUILD_VERSION%%+*}
 work="$out/work"
 
-export VUNA_BASE="$root/packages/shared/base"
-export VUNA_ELAB_FULL=1
-export VUNA_IFACE_WRITE_OFF=1
-
 say() { printf 'bootstrap: %s\n' "$*" >&2; }
 
-# 单次 pack：$1 编译器，$2 输出目录，$3 包状态目录。
-pack_stage() {
-  rm -rf "$2" "$3"
-  mkdir -p "$3"
-  VUNA_PKG_STATE="$3" "$1" pack --target native --opt "$opt" --out "$2" packages/compiler/vunac
-}
-
-# .s 文件集的稳定清单：内容摘要 + 相对路径（不含 bin/ 与 build/）。
+# `.s` 文件集的稳定清单：内容摘要 + 相对路径（不含 bin/ 与 build/）。
 s_manifest() {
   (
     cd "$1"
@@ -69,40 +57,53 @@ s_manifest() {
 
 sha_of() { sha256sum "$1" | cut -d' ' -f1; }
 
-rm -rf "$out/compiler" "$out/audit" "$work"
-mkdir -p "$work"
-
 # 编译器闭包黑名单：工具链与 wasm 插件永不进入编译器闭包。
 closure_check() { sh nix/bootstrap/closure-check.sh nix/bootstrap/forbidden.txt "$1"; }
 
-say "stage1 ← 自举锚点 $(basename "$VUNA_BOOTSTRAP")（opt=$opt）"
-pack_stage "$VUNA_BOOTSTRAP" "$work/s1" "$work/state1"
-closure_check "$work/s1"
+rm -rf "$out/compiler" "$out/audit" "$work"
+mkdir -p "$work"
+
+build_stage() {
+  nix build --impure --no-link --print-out-paths ".#vunac-$1"
+}
+
+anchor=$(nix build --impure --no-link --print-out-paths .#vunac-bootstrap)
+anchor_bin="$anchor/bin/vunac"
+say "stage1 ← 自举锚点（bootstrap.lock，$(sha_of "$anchor_bin" | cut -c1-12)）（opt=$opt）"
+s1=$(build_stage stage1)
+closure_check "$s1"
 
 say "stage2 ← stage1"
-pack_stage "$work/s1/bin/vunac" "$work/s2" "$work/state2"
-closure_check "$work/s2"
+s2=$(build_stage stage2)
+closure_check "$s2"
 
 say "stage3 ← stage2"
-pack_stage "$work/s2/bin/vunac" "$work/s3" "$work/state3"
-closure_check "$work/s3"
+s3=$(build_stage stage3)
+closure_check "$s3"
 
-if [ -z "$(find "$work/s3" -type f -name '*.s' -print -quit)" ]; then
-  say "stage3 没有 .s 文件集"
+for d in "$s1" "$s2" "$s3"; do
+  [ -x "$d/bin/vunac" ] || {
+    say "$d 缺少 bin/vunac"
+    exit 1
+  }
+done
+
+if [ -z "$(find "$s3" -type f -name '*.s' -print -quit)" ]; then
+  say "stage3 没有 .s 产物，审计包会为空"
   exit 1
 fi
 
-s_manifest "$work/s1" >"$work/s1.manifest"
-s_manifest "$work/s2" >"$work/s2.manifest"
-s_manifest "$work/s3" >"$work/s3.manifest"
+s_manifest "$s1" >"$work/s1.manifest"
+s_manifest "$s2" >"$work/s2.manifest"
+s_manifest "$s3" >"$work/s3.manifest"
 
-h1=$(sha_of "$work/s1/bin/vunac")
-h2=$(sha_of "$work/s2/bin/vunac")
-h3=$(sha_of "$work/s3/bin/vunac")
+h1=$(sha_of "$s1/bin/vunac")
+h2=$(sha_of "$s2/bin/vunac")
+h3=$(sha_of "$s3/bin/vunac")
 m1=$(sha256sum <"$work/s1.manifest" | cut -d' ' -f1)
 m2=$(sha256sum <"$work/s2.manifest" | cut -d' ' -f1)
 m3=$(sha256sum <"$work/s3.manifest" | cut -d' ' -f1)
-s_files=$(find "$work/s3" -type f -name '*.s' | wc -l | tr -d ' ')
+s_files=$(find "$s3" -type f -name '*.s' | wc -l | tr -d ' ')
 
 # stage1 与 stage2 之差：编译器源码改动时允许不同，只报告数量。
 s12_line=$(diff "$work/s1.manifest" "$work/s2.manifest" 2>/dev/null | grep -c '^[<>]' || true)
@@ -117,16 +118,16 @@ if [ "$h2" != "$h3" ]; then
 fi
 
 mkdir -p "$out/compiler/bin" "$out/audit/s"
-cp "$work/s3/bin/vunac" "$out/compiler/bin/vunac"
+cp "$s3/bin/vunac" "$out/compiler/bin/vunac"
 chmod 0755 "$out/compiler/bin/vunac"
 # 编译器身份随产物一起发布：自举锚点被下游直接当 stage 0 用，身份不能退化成路径兜底。
 build_id=""
-if [ -f "$work/s3/build-id" ]; then
-  build_id=$(cat "$work/s3/build-id")
-  cp "$work/s3/build-id" "$out/compiler/build-id"
+if [ -f "$s3/build-id" ]; then
+  build_id=$(cat "$s3/build-id")
+  cp "$s3/build-id" "$out/compiler/build-id"
 fi
 (
-  cd "$work/s3"
+  cd "$s3"
   find . -type f -name '*.s' -print | while IFS= read -r f; do
     mkdir -p "$out/audit/s/$(dirname "$f")"
     cp "$f" "$out/audit/s/$f"
@@ -141,7 +142,13 @@ if [ "$audit_files" != "$s_files" ]; then
 fi
 
 {
-  printf 'stage0_binary_sha256=%s\n' "$(sha_of "$VUNA_BOOTSTRAP")"
+  printf 'STAGE1=%s\n' "$s1"
+  printf 'STAGE2=%s\n' "$s2"
+  printf 'STAGE3=%s\n' "$s3"
+} >"$out/stages.env"
+
+{
+  printf 'stage0_binary_sha256=%s\n' "$(sha_of "$anchor_bin")"
   printf 'stage1_binary_sha256=%s\n' "$h1"
   printf 'stage2_binary_sha256=%s\n' "$h2"
   printf 'stage3_binary_sha256=%s\n' "$h3"
@@ -160,7 +167,7 @@ cat >"$out/compiler/meta.json" <<EOF
   "kind": "$kind",
   "optLevel": $opt,
   "stage0": "bootstrap.lock",
-  "stage0BinarySha256": "$(sha_of "$VUNA_BOOTSTRAP")",
+  "stage0BinarySha256": "$(sha_of "$anchor_bin")",
   "stage1BinarySha256": "$h1",
   "stage2BinarySha256": "$h2",
   "stage3BinarySha256": "$h3",

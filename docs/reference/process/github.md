@@ -176,8 +176,8 @@ milestone，并按 draft / ready 推进关联 issue 的原生 status。关联 is
 | `pr` | `fast` + 命中改动面的 `standard` + 命中的 slow 样本；预算 8 分钟 | PR |
 | `merge` | `pr` + 命中改动面的其余 `standard` / `slow`；预算 18 分钟 | merge_group |
 | `main` | 全部 `fast` + `standard`（含完整 gate / 包内测试） | main push |
-| `bump` | 全部登记项（不受 `only:*` 限制；`deferred` 必须在 `checks/data/release-omissions.toml` 里带 issue 登记） | `release/*` 的 PR（bump PR）与手动全量 |
-| `release` | 全部登记项；被测编译器是本版 stage2（`compiler-artifact`） | `release.yml`（tag 之前） |
+| `bump` | 全部登记项（不受 `only:*` 限制；`deferred` 必须在 `checks/data/release-omissions.toml` 里带 issue 登记）；被测编译器是本版 stage2（`compiler-artifact`），成功后留 `proof-<digest>` | `release/*` 的 PR（bump PR）与手动全量 |
+| `release` | 全部登记项；本地复现发布全量 | 本地（`verify run --profile release`） |
 | `edit` | 改动面 `fast`；本地提交前 | 本地 |
 | `precommit` | 改动面 `fast` + `standard`；本地可选 | 本地 |
 
@@ -185,7 +185,8 @@ milestone，并按 draft / ready 推进关联 issue 的原生 status。关联 is
 `merge` → `main`），CI 的 plan 步骤会打印。`main` / `bump` / `release` 不设预算上限。
 
 `verify.yml` 是 PR / merge_group / main push / 手动全量的唯一入口（`release/*` 的 PR 走
-`bump`）；`release.yml` 用同一个可复用 workflow（`_verify.yml`）跑发布前的 `release` profile。`_verify.yml` 只做三件事：
+`bump`，并先构建自举链、把 stage2 交给门禁）。`release.yml` 不再跑门禁：它校验 bump 留下的
+`proof-<digest>` 后直接发布。`_verify.yml` 只做三件事：
 
 1. `plan`：labels、工具链构建与计划折叠在同一个 runner 里。
    - labels：PR 上从标题前缀（缺失时用关联 issue 的 issue type）得到 `type:*`，并从 diff
@@ -204,6 +205,7 @@ milestone，并按 draft / ready 推进关联 issue 的原生 status。关联 is
 2. `run`：按 matrix 执行，每项用自己的 `refs` 与片内并发；不重新选择。
 3. `gate`：不装 Nix、不跑检查，只聚合 `plan` / `run` 的结论。required check 是
    **`verify / gate`**；plan 失败、任一 run 失败都会让它失败，空计划允许 `run` skipped。
+   bump 运行时还在这里汇总读数并上传 `proof-<digest>`（digest / 锚点 / stage2 / 门禁登记指纹）。
 
 本地预览与执行（完整 PR 门禁由 CI 在开 PR 后跑；下面是预览 / 复现）：
 

@@ -1,37 +1,22 @@
 name: release
 
-# 版本发布：`vuna.toml` 的版本变更（bump PR）落到 main 之后，在**这个合并提交**上跑完整的
-# 发布门禁（`release` profile：全部 registration，唯一例外是 `checks/data/release-omissions.toml`
-# 里显式挂起并带 issue 的检查），通过后才构建这一版的全部产物、打 tag、发布 Release，最后
-# 把 `bootstrap.lock` 指到这一版。
+# 版本发布：`vuna.toml` 的版本变更（bump PR）落到 main 之后，在**这个合并提交**上校验
+# bump 门禁留下的 proof（同一 digest、锚点、stage2 与门禁登记），通过后才组装这一版的
+# 全部产物、打 tag、发布 Release，最后把 `bootstrap.lock` 指到这一版。
+# 门禁本身不在这里重跑：它已经在 bump PR 上用本版的 stage2 跑完（`verify.yml`）。
 #
 # 被测对象与 job 的排法（`docs/reference/process/release.md` §7）：
 #   * `chain` 跑自举链（stage0 → stage3）并断言 stage2 == stage3，同一份输出里同时给出
 #     发布资产（stage3）与「这一版自己的编译器」（stage2，与 stage3 逐字节相同）；
-#   * 门禁矩阵（`gate`）与 bundle 构建都用 stage2 起跑，与 `chain` 的产物打包并行；
-#   * 门禁矩阵的被测编译器由 `compiler-artifact: stage2` 换成这一版自己的编译器——发布 profile
-#     的 `anchor` 不再指上一版发布物，而是本版编译器（PR / merge / main / nightly 不变）。
+#   * `proof` 校验 bump 门禁的结论并取回当版读数；`bundle` 用 stage2 重建产品包，两者并行；
+#   * 门禁的被测编译器是 bump PR 上的 stage2（与这里 stage3 逐字节相同）；
 #
-# 门禁在 tag 之前：失败只消耗一个版本号，不会留下半个 tag/Release。产物级验证（解包 bundle、
-# 身份对齐、native/wasm hello）也在 tag 之前，测的是要发货的东西。
-#
-# `workflow_dispatch` 可以钉住提交：输入 SHA 或 `v<version>` tag 时，门禁与发布都在这一个
-# 提交上跑，不会漂到 dispatch 时的 main HEAD。
+# 任何一步失败都不会建 tag，只消耗一个版本号。产物级验证（解包 bundle、身份对齐、
+# native/wasm hello）也在 tag 之前，测的是要发货的东西。
 on:
   push:
     branches: [main]
     paths: ["vuna.toml"]
-  workflow_dispatch:
-    inputs:
-      ref:
-        description: "要发布的提交（SHA 或 v<version> tag）；空 = 当前 main"
-        required: false
-        default: ""
-      accept:
-        description: "显式接受的回归（逗号分隔 glob，如 eff_foo:native,cost:Base.Foo.bar）；空 = 不接受"
-        required: false
-        default: ""
-
 concurrency:
   group: release
   cancel-in-progress: false
@@ -40,12 +25,14 @@ permissions:
   contents: write
   issues: read
   pull-requests: read
+  actions: read
 
 jobs:
   preflight:
     # 合并队列会往 `gh-readonly-queue/main/...` 推临时分支，`push` 的 branches 过滤在这种
-    # 事件上也会命中；发布只认真正的 `refs/heads/main`。
-    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
+    # 事件上也会命中；发布只认真正的 `refs/heads/main`。没有手动入口：只有 bump 合并会改
+    # `vuna.toml`，所以发布提交永远是 bump 的合并提交。
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     outputs:
@@ -57,7 +44,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          ref: ${{ inputs.ref }}
       - uses: ./.github/actions/setup-nix
         with:
           push: false
@@ -74,25 +60,7 @@ jobs:
             *-*) echo "prerelease=true" >> "$GITHUB_OUTPUT" ;;
             *) echo "prerelease=false" >> "$GITHUB_OUTPUT" ;;
           esac
-          # 钉住 tag 时，tag 必须就是这一版：输入与 `vuna.toml` 任何一处不一致都不发布。
           tag="v$version"
-          input='${{ inputs.ref }}'
-          case "$GITHUB_REF_TYPE" in
-            tag)
-              if [ "${GITHUB_REF_NAME}" != "$tag" ]; then
-                echo "tag ${GITHUB_REF_NAME} 与 vuna.toml 版本 ${version} 不一致" >&2
-                exit 1
-              fi
-              ;;
-          esac
-          case "$input" in
-            v[0-9]*)
-              if [ "$input" != "$tag" ]; then
-                echo "输入 ref ${input} 与 vuna.toml 版本 ${version} 不一致" >&2
-                exit 1
-              fi
-              ;;
-          esac
           # 幂等：只有「Release 已存在」才跳过；tag 建好但发布没完成时重跑补发布。
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "published=true" >> "$GITHUB_OUTPUT"
@@ -134,10 +102,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          ref: ${{ inputs.ref }}
       - uses: ./.github/actions/setup-nix
         with:
-          push: false
+          push: true
           cache-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
 
       - name: 自举链（stage0 → stage3）
@@ -146,6 +113,14 @@ jobs:
           VUNA_BUILD_VERSION: ${{ needs.preflight.outputs.buildVersion }}
           BOOTSTRAP_OUT: bootstrap
         run: nix develop .#check-compiler -c sh scripts/release/bootstrap.sh "$BOOTSTRAP_OUT"
+
+      # 三跳派生推给门禁与下一次 bump 复用；同一 tree 下链的构建全是 cache hit。
+      - name: Cachix push（自举链）
+        run: |
+          set -a
+          . ./bootstrap/stages.env
+          set +a
+          cachix push vuna-lang "$STAGE1" "$STAGE2" "$STAGE3"
 
       - name: 打包自举产物
         env:
@@ -168,13 +143,16 @@ jobs:
         env:
           BUILD_VERSION: ${{ needs.preflight.outputs.buildVersion }}
         run: |
-          test -x bootstrap/work/s2/bin/vunac
-          test -f bootstrap/work/s2/build-id
+          set -a
+          . ./bootstrap/stages.env
+          set +a
+          test -x "$STAGE2/bin/vunac"
+          test -f "$STAGE2/build-id"
           mkdir -p stage2/bin
-          cp bootstrap/work/s2/bin/vunac stage2/bin/vunac
-          cp bootstrap/work/s2/build-id stage2/build-id
-          cp bootstrap/work/s2/build-meta.json stage2/build-meta.json
-          cp bootstrap/work/s2/build.sh stage2/build.sh
+          cp "$STAGE2/bin/vunac" stage2/bin/vunac
+          cp "$STAGE2/build-id" stage2/build-id
+          cp "$STAGE2/build-meta.json" stage2/build-meta.json
+          cp "$STAGE2/build.sh" stage2/build.sh
           printf '%s\n' "$BUILD_VERSION" > stage2/build-version
           tar --zstd -cf compiler.tar.zst -C stage2 .
 
@@ -212,7 +190,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          ref: ${{ inputs.ref }}
       - uses: ./.github/actions/setup-nix
         with:
           push: false
@@ -244,28 +221,68 @@ jobs:
           path: vuna-${{ needs.preflight.outputs.version }}-x86_64-linux.tar.zst
           retention-days: 3
 
-  # 发布 profile：全部登记项（含 `only:pr` / `only:nightly` 的切片）在**同一个提交**上、
-  # 用**这一版自己的编译器**跑。`only:deferred` 的项只能从 `checks/data/release-omissions.toml`
-  # 显式挂起。矩阵与 `bundle` 并行，是 tag 之前必须绿的部分。
-  gate:
+  # 发布的前提：bump 门禁对**同一个 digest** 给出过绿。proof 由 `verify.yml` 的 gate job
+  # 上传（`proof-<digest>`），这里按 digest 查找并逐项断言；拿不到或不一致就失败——这正是
+  # 「bump 之后源码又变了」的哨兵。读数也属于 bump 那次门禁，按 proof 的 run id 取回。
+  proof:
     needs: [preflight, chain]
     if: needs.preflight.outputs.published == 'false' && needs.chain.result == 'success'
-    uses: ./.github/workflows/_verify.yml
-    secrets: inherit
-    with:
-      profile: release
-      push: false
-      ref: ${{ inputs.ref }}
-      compiler-artifact: stage2
-      accept: ${{ inputs.accept }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: vunac-meta
+          path: meta
+
+      - name: 校验 bump proof
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_VERSION: ${{ needs.preflight.outputs.buildVersion }}
+        run: |
+          set -euo pipefail
+          digest=${BUILD_VERSION##*+h}
+          want0=$(sed -n 's/^stage0_binary_sha256=//p' meta/stage-hashes.txt)
+          want2=$(sed -n 's/^stage2_binary_sha256=//p' meta/stage-hashes.txt)
+          reg=$(find checks packages/tools/dev/lib/Vuna/Dev/Verify \
+            .github/workflows/verify.yml .github/workflows/_verify.yml \
+            -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=proof-$digest" \
+            --jq '[.artifacts[] | select(.expired == false)] | sort_by(.created_at) | last | .workflow_run.id // empty')
+          [ -n "$run" ] || {
+            echo "没有 digest $digest 的 proof：bump 之后源码变了，或 bump 门禁没有全绿" >&2
+            exit 1
+          }
+          gh run download "$run" -n "proof-$digest" -D proof
+          fail() { echo "proof 不一致：$*" >&2; exit 1; }
+          [ "$(jq -r .digest proof/proof.json)" = "$digest" ] || fail digest
+          [ "$(jq -r .stage0Sha256 proof/proof.json)" = "$want0" ] || fail stage0
+          [ "$(jq -r .stage2Sha256 proof/proof.json)" = "$want2" ] || fail stage2
+          [ "$(jq -r .registryDigest proof/proof.json)" = "$reg" ] || fail registry
+          echo "proof: run=$run digest=$digest" | tee proof/verified.txt
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
+      - name: 取回 bump 门禁的读数
+        run: gh run download "${{ steps.check.outputs.run }}" -n release-readings -D reports
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reports
+          path: reports
+          retention-days: 3
 
   # tag / Release：所有产物到齐后组装摘要清单、跑产物级验证，再打 tag 与发布。
   release:
-    needs: [preflight, chain, gate, bundle]
+    needs: [preflight, chain, proof, bundle]
     if: |
       needs.preflight.outputs.published == 'false' &&
       needs.chain.result == 'success' &&
-      needs.gate.result == 'success' &&
+      needs.proof.result == 'success' &&
       needs.bundle.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -273,7 +290,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          ref: ${{ inputs.ref }}
       - uses: ./.github/actions/setup-nix
         with:
           push: false
@@ -296,14 +312,13 @@ jobs:
           name: vunac-meta
           path: assets
 
-      # 带读数的 check 把报告写成 workflow artifact；发布要求它们都存在，否则说明 release
-      # profile 的某项被静默跳过。读数随 Release 一起留档，也是下一版回归对比的参照。
+      # bump 门禁的读数已经由 proof job 取回（`reports`）；发布要求它们都存在，否则说明
+      # 门禁的某项被静默跳过。读数随 Release 一起留档，也是下一版回归对比的参照。
       - name: 收集读数
         uses: actions/download-artifact@v4
         with:
-          pattern: readings-*
+          name: reports
           path: reports
-          merge-multiple: true
 
       - name: 整理读数
         run: |
@@ -329,18 +344,6 @@ jobs:
             test -f "assets/readings-$version-$want" || { echo "缺少读数 $want" >&2; exit 1; }
           done
           ls -1 "assets/readings-$version-"*
-
-      # 显式接受的回归记进当版读数：评审在看 Release 时就能看到这一版故意接受了什么，
-      # 仓库里不留任何「已接受」文件。
-      - name: 记录接受的回归
-        if: inputs.accept != ''
-        env:
-          ACCEPT: ${{ inputs.accept }}
-        run: |
-          version='${{ needs.preflight.outputs.version }}'
-          jq -n --arg accept "$ACCEPT" '{accept: ($accept | split(",") | map(gsub("^\\s+|\\s+$"; "")))}' \
-            > "assets/readings-$version-accepted.json"
-          cat "assets/readings-$version-accepted.json"
 
       - name: 组装摘要清单
         run: |

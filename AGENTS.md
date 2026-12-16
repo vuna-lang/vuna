@@ -147,8 +147,8 @@ Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户�
 - **改完代码跑 `nix develop .#check -c vuna-fmt <改动的文件/目录>`**（或 `nix run .#vuna-fmt -- …`）；
   验证按改动面选，别为自测跑全量
   `nix build` / `checks` 门禁（[verification.md](.agents/rules/verification.md)）。
-- **改 `packages/compiler/vunac/` 后先验证「锚点能编译新源码」**（`nix build .#vunac-native` 或 CI 的
-  `checks.bootstrap-selfhost`）；要用的新语法先以旧语法落地 → 发布、锚点前进 → 再用新语法
+- **改 `packages/compiler/vunac/` 后先验证「锚点能编译新源码」**（`nix build .#vunac-stage1
+  .#vunac-stage2 .#vunac-stage3` 或 CI 的 `checks.bootstrap-selfhost`）；要用的新语法先以旧语法落地 → 发布、锚点前进 → 再用新语法
   （[verification.md](.agents/rules/verification.md)）。
 - **探索按场景选工具**：要改的模块整篇 `read`；只引用的用 `vuna-dev map` / `vuna-dev api`，
   **不要 grep**；探索完把结论落盘（技能 `repo-navigation` + [docs.md](.agents/rules/docs.md)）。
@@ -182,6 +182,7 @@ nix develop .#check -c vuna-test --all --area compiler-frontend --cost fast # �
 nix develop .#check -c vuna-test --all --backend wasm # 后端矩阵：只跑 matrix 允许 wasm 的 case
 nix build .#vuna --out-link result        # 产品捆绑包（面向用户）；需要固定二进制时才构建
 nix build .#vunac-native --out-link result-compiler  # 构建用编译器
+nix build .#vunac-stage2 .#vunac-stage3                # 自举链第二、三跳（stage2 == stage3）
 scripts/release/pin-bootstrap.sh                        # 把 bootstrap.lock 指到最近一个已发布产物
 nix develop .#check -c vuna-toolchain deps prune --dry-run # 只报项目内未引用的包对象（不带 --dry-run 才真删）
                                           # 另有 deps clean 清整族；编译器包状态在 <pkg>/.vuna

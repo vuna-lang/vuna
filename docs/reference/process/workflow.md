@@ -146,9 +146,9 @@ git -C <MAIN_ROOT> pull --ff-only
   `scripts/release/pin-bootstrap.sh [VERSION]`（从该版本 Release 的 `SHA256SUMS` 取摘要）。
 - 普通 PR 不必动锚点：硬要求只有「锚点能编译当前源码」。要用新语法 / 新 API 时，等含它的
   版本发布、锚点直推后再改（在那之前用 `-- BOOTSTRAP-TODO(<version>): …` 或 `TODO.md` 排期）。
-- 版本发布分三段：`scripts/release/please.sh <version>` 只开 **bump PR**（可审核发布说明与
-  release 计划预览），合并后 `release.yml` 在**这个合并提交**上跑 `release` 门禁与产物级验证，
-  通过后才构建、打 tag、发布，再把锚点直推 main（口径见
+- 版本发布分三段：`scripts/release/please.sh <version>` 开 **bump PR**（可审核发布说明与
+  计划预览），门禁绿后直接 rebase 合并；`release.yml` 在**这个合并提交**上校验 bump proof、
+  跑产物级验证，通过后才打 tag、发布，再把锚点直推 main（口径见
   [release.md](release.md) §7）。
 - 合并用 rebase；锚点提交独立成一条 `chore(bootstrap): ...`。
 

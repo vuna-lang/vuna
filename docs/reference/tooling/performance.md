@@ -39,15 +39,15 @@ ratchet（`checks/data/doc-coverage.baseline`、`diag-coverage.min`）、逐字�
 
 | 读数 | 资产名 | 产出者 |
 | --- | --- | --- |
-| 生成程序运行时 | `readings-<version>-vuna-perf-programs-programs.json` | `bench/run.sh --json`（release profile） |
-| 产物尺寸 | `readings-<version>-vuna-artifacts-artifacts.json` | `bench/artifact.sh --json`（release profile） |
-| 定义代价差分基线 | `readings-<version>-vuna-cost-regression-cost-baseline.jsonl` | `vuna cost analyze --format jsonl`（bump / release） |
+| 生成程序运行时 | `readings-<version>-vuna-perf-programs-programs.json` | `bench/run.sh --json`（bump 门禁） |
+| 产物尺寸 | `readings-<version>-vuna-artifacts-artifacts.json` | `bench/artifact.sh --json`（bump 门禁） |
+| 定义代价差分基线 | `readings-<version>-vuna-cost-regression-cost-baseline.jsonl` | `vuna cost analyze --format jsonl`（bump 门禁） |
 | 代价差分判定明细 | `readings-<version>-vuna-cost-regression-cost-check.json` | `vuna cost check --format json` |
 
 Release 是**不可变**的：读数在 `gh release create` 之前备齐，之后不追加、不覆盖。
 
-**参照点 = 最近一个带该读数的发布**（不是某个固定版本）：`perf` 两条只在 release profile 跑，
-参照就是上一个 alpha / beta / rc；`cost` 差分 bump 也跑，参照是最近一次带读数的发布（日更发布下就是上一版）。
+**参照点 = 最近一个带该读数的发布**（不是某个固定版本）：`perf` 与 `cost` 都在 bump 门禁跑，
+参照是最近一次带读数的发布（日更发布下就是上一版）。
 解析与抓取走一个入口：
 
 ```console
@@ -64,10 +64,10 @@ scripts/release/readings.sh fetch  --tag v0.1.0-alpha.3 --into /tmp/old   # 指�
 3. `bench/baselines/<file>`（入库快照）。
 
 **没有基线时降级为只报告**：打印 `baseline: none` 与 `PERF-CHECK-NO-BASELINE`，退出码 0，
-不会静默当通过。release 门禁另有一条 workflow 断言——本版必须产出全部读数，缺任何一个都失败，
-所以「静默跳过」只可能发生在本地或 bump。
+不会静默当通过。发布 job 另有一条断言——bump 门禁必须产出全部读数，缺任何一个都让发布失败，
+所以「静默跳过」只可能发生在本地。
 
-**接受回归**：发布是人工动作，`workflow_dispatch` 的 `accept` 输入（逗号分隔 glob）把指定项
+**接受回归**：在 bump 分支上重跑门禁，`workflow_dispatch` 的 `accept` 输入（逗号分隔 glob）把指定项
 降级为 `accepted`；接受记录写进当版读数 `readings-<version>-accepted.json`，**仓库不留任何
 「已接受」文件**。本地用同名环境变量：
 
@@ -207,7 +207,7 @@ bash bench/compiler.sh --check          # 动 Core / elab / 派发时
 `vuna-native-alloc-size` / `vuna-metrics`）也走 stage1，避免出现「拿已发布锚点测当前
 codegen」的假门禁。
 
-发布（tag 之前）除这些增长率 check 外还跑两条基线对比，口径见
+bump 门禁除这些增长率 check 外还跑两条基线对比，口径见
 [release.md](../process/release.md) §7.1：
 
 | check | 判什么 | 硬门 |
@@ -261,10 +261,10 @@ codegen」的假门禁。
 
 | 读数 / 账本 | 产出去向 | 可比口径 |
 | --- | --- | --- |
-| `programs.json` | Release 资产（release profile）+ `~/.vuna/readings/local/` 本机录制 | ratio 跨机器；绝对 ms / KB 只同机 |
-| `artifacts.json` | Release 资产（release profile）+ 本机录制 | 尺寸跨机器；时间只同机 |
+| `programs.json` | Release 资产（bump 门禁产出）+ `~/.vuna/readings/local/` 本机录制 | ratio 跨机器；绝对 ms / KB 只同机 |
+| `artifacts.json` | Release 资产（bump 门禁产出）+ 本机录制 | 尺寸跨机器；时间只同机 |
 | `compiler.json` / `native.json` / `bootstrap.json` | 只在本机录制（`bench/record.sh`） | 只同机（`meta` 记 arch / nproc / 编译器版本） |
-| `cost-baseline.jsonl` / `cost-check.json` | Release 资产（release profile） | 同一分析器、不同源码/版本的差分 |
+| `cost-baseline.jsonl` / `cost-check.json` | Release 资产（bump 门禁产出） | 同一分析器、不同源码/版本的差分 |
 | `checks/ledger/costs.baseline` + `.local/test-suite/costs.tsv` | 测试 runner | LPT 分片权重（不是性能门槛） |
 
 `checks/ledger/costs.baseline` 与 `.local/test-suite/costs.tsv`、`jitter`/`--timings` 输出属于测试调度，不进这里的性能判断。CI 的

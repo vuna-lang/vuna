@@ -9,14 +9,17 @@
 bootstrap.lock（上一版发布的自举产物：bin/vunac + build-id + build-version）
   │  nix 解包并校验 sha256（vunac-bootstrap，stage 0）
   ▼
-stage1：stage 0 编译当前编译器源码（vunac-native）
+stage1：stage 0 编译当前编译器源码（.#vunac-stage1）
   │
   ▼
-stage2 ← stage1 编译同一份源码
+stage2 ← stage1 编译同一份源码（.#vunac-stage2）
   │
   ▼
-stage3 ← stage2 编译同一份源码      stage2 == stage3（fixed point）
+stage3 ← stage2 编译同一份源码（.#vunac-stage3）      stage2 == stage3（fixed point）
 ```
+
+三跳各是一个 Nix 派生：输入只有上一跳的编译器与当前源码，同一份源码在 bump / release /
+门禁之间共享 store 缓存。
 
 - 仓库里**没有**编译器源码的生成物：`bootstrap.lock` 指向 GitHub Release 的
   `vunac-<version>-x86_64-linux.tar.zst`，nix 只校验 `sha256` 后解包，不重新编译。
@@ -70,8 +73,8 @@ scripts/release/pin-bootstrap.sh 0.1.0-alpha.1
 
 ## 发布自举链
 
-`release.yml` 在 bump 的合并提交上由 `scripts/release/bootstrap.sh` 跑三跳；门禁
-`checks.bootstrap-selfhost` 复用同一份实现，所以两边不会漂移：
+`bump 与 `release.yml` 都通过 `scripts/release/bootstrap.sh` 组装 `.#vunac-stage1/2/3`
+（派生本身是缓存的单位）；门禁 `checks.bootstrap-selfhost` 复用同一份实现，所以两边不会漂移：
 
 ```text
 bootstrap.lock ──▶ stage1 ──▶ stage2 ──▶ stage3
