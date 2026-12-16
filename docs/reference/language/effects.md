@@ -121,6 +121,7 @@
 | `perform (Print s)` | `Base.Effect.Core.performCoreLabel "<op族规范名>" (sigFn (\i => ConsoleOp i)) (Print s)`；标签 = `EffLabel (sigOf sig)`，key = op 族规范名，结果类型 = op 的索引 |
 | `handle comp { return x -> e1  C p k -> e2 }` | `Base.Effect.Core.handleWithLabel "<op族规范名>" (sigFn (\i => <Op> <族参数洞…> i)) comp (\x => e1) (\i, o, k => case o of { C p => e2 })`；comp 的行首就是被处理条目，结果行是尾行 |
 | `handle`（comp 行多态） | `Base.Effect.Core.handleWithAtLabel "<op族规范名>" sig comp ret opH`；comp 的行首就是被处理的条目，结果行是剩下的 `er` |
+| `with` 子句块 | 同 `handle`：合成 `@vuna@with` 标记，Elab 重写成 `handle` 标记（`ret` 恒等）后按 comp 形态选 `handleWithLabel` / `handleWithAtLabel`；`body` 是同一 do 块的剩余语句 |
 | `[ConsoleOp]` | `EffLabel ConsoleOp :: Nil` |
 | `[FooOp Nat]` | `EffLabel (FooOp Nat) :: Nil` |
 
@@ -149,9 +150,10 @@ handle comp {
 - **行多态 comp**（`handle (pure e) { … }`、内联 do 块）：降级到
   `handleWithAtLabel` / `handleWithLabel`：comp 的行定成 `EffLabel e :: er`（集合语义下
   “行首”只是一种书写），结果行就是 `er`。
-- **语法编码**：`perform` / `handle` 不新增 `Expr` 构造子，用保留名标记
-  `EVar "@vuna@perform"` / `@vuna@handle@ret` / `@vuna@handle@op` 编码，Elab 按标记降级；
-  `exprSpan`、Fmt、Index、LSP 的结构遍历按标记处理。
+- **语法编码**：`perform` / `handle` / `with` 不新增 `Expr` 构造子，用保留名标记
+  `@vuna@perform` / `@vuna@handle` / `@vuna@with` 编码（`@vuna@handle@noret` 是「没有
+  return 子句」的 ret 位哨兵）；Elab 按标记降级，`exprSpan`、Fmt、Index、LSP 的结构遍历按
+  标记处理。
 - **`comp` 的形态**：`comp` 是裸标识符且紧跟 `{` 时按 handle 块解析；其它形态（应用、do 块、
   记录字面量）在源里建议加括号，`fmt` 回渲染时自动补（`renderHandleCompGo`）。`return` 不是
   全局关键字，只在 handle 子句头按标识符识别（位置 / 重复由 `PS_HandleReturnMisplaced` 覆盖）。
@@ -161,13 +163,57 @@ handle comp {
   先由 comp 解出 `a`，避免 handler 体里的字面量先默认成 `Int`。
 - **降级实现约束**：`perform` 的降级锁进 `inferEFuel`，不新增会调用它的顶层函数（给精化器
   的互递归 SCC 加节点会让终止性检查从秒级涨到分钟级）；纯辅助抽成**不递归**的顶层函数是安全
-  的。`inferEFuelHint` 有独立 `EApp` 分支，必须先拦标记。
+  的。`inferEFuelHint` 有独立 `EApp` 分支，必须先拦标记。`with` 的重写
+  （`withOperand`）同样内联在 `inferEFuel` / `checkEFuel` / `inferEFuelHint` 的标记分派之前，
+  改写后按 `fuel - 1` 回到同一个函数。
 - **base 的 key 配对**：`perform` 与 `handle` 的 key 都是 op 族规范名，二者配对；base 的
   sender / handler 用固定短 key（`"console"` / `"fs"` …）配对，不与语法交叉，所以参数化族的
   语法夹具用 `perform` 写程序。
 - **参数化族的字面量边界**：`perform Put 1` 里字面量先按 Numeric 默认成 `Int`，而行的标签是
   `FooOp Nat` 时行合一无法把 `?s` 解成 `Nat`；写 `oneN : Nat` 后
   `perform Put oneN` 正常。
+
+### `with` 作用域 handler
+
+`with` 是**do 块语句**：它处理同一 do 块里**它之后**的语句，作用域在块的末尾结束。
+写在其它位置报 `PS_WithOutsideDo`。
+
+```vuna
+prog : Eff [] Nat
+prog =
+  do
+    with
+      fun Print s -> natFromInt (strLength s)   -- 尾恢复：子句体是 op 的结果值
+      ctl EPrint s k -> k 4                     -- 显式续延
+    a <- perform (Print "abcd")
+    b <- perform (EPrint "oops")
+    pure (a + natFromInt b)
+```
+
+- **子句头写构造子**（`Print` / `EPrint` / `ThrowExn`），与 `handle` 一致：`effect` 声明的
+  op 名（`print`）与构造子（`Print`）是两个名字，`with` 认构造子。
+- 子句与 `with` **同行**写一条，或换行后**同列**写多条；子句块缩进不足报
+  `PS_WithClauseNotIndented`。`with` 之后块里没有语句报 `PS_WithNeedsBody`。
+- `fun` 子句体是 op 的**结果值**，降级成 `k expr`（续延由 `with` 合成，名字是
+  `@vuna@handle@k`）；要在恢复前再执行效应，写 `ctl`。
+- `fun` 的恢复值是**确定的**结果索引（`Print : String -> ConsoleOp Nat`）。结果索引是
+  构造子自己的类型变量时（`ThrowExn : {a} -> String -> ExnOp a`）没有确定的恢复值类型，
+  这类 op 只能用 `ctl`。
+- `ctl` 的续延名写在模式**末尾**（与 `handle` 的 `C p k ->` 同一写法）；同一个 `with` 的
+  所有 `ctl` 子句必须用同一个名字，否则 `PS_HandleContinuationNameMismatch`。子句体可以
+  不用续延名（不恢复 = 丢弃续延）。
+- 子句仍然**必须穷尽**该 op 族（`TC_NotExhaustive`）、**必须同族**
+  （`TC_HandleClauseFamilyMismatch`）：`with` 一次处理整个族。
+- **没有 `return` 子句**：v1 的 ret 是恒等（`\x => x`），正常返回的值原样进答案。
+- **降级**：parser 合成 `EApp (EVar "@vuna@with") [opH, body]`，`opH` 与 `handle` 的合成
+  op λ 完全同形，`body` 是剩余语句的 `EDo`；Elab 把整条标记重写成
+  `EApp (EVar "@vuna@handle") [body, @vuna@handle@noret, opH]` 后走现有 handle 路径，
+  名字解析 / 穷尽性 / 族一致性 / 行删除 / lowering / 运行时全部复用。
+- **key 配对**：与 `handle` 相同，`with` 的 key 是 op 族规范名，因此被 `with` 处理的动作要用
+  `perform` 发送；`consolePrint` 这类 base sender 用的是短 key（`"console"`），只与 base 的
+  handler 配对。
+- **边界**：`with` 是语句形态，不是一等 handler；`handler{...}` 值、`inject`、`finally`
+  表面与 per-op handler 记录都不在这里（[GitHub issues](https://github.com/vuna-lang/vuna/issues)）。
 
 ## `effect` 声明
 

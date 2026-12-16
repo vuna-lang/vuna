@@ -29,11 +29,19 @@ multilineExpr (ECase scrut alts _) = True
 multilineExpr (EDo stmts _) = True
 multilineExpr (EIf c t el _) = multilineExpr t || multilineExpr el
 multilineExpr (ELam ps body _) = multilineExpr body
-multilineExpr (EApp fn args _) = multilineExpr fn || anyMultiline args
+multilineExpr (EApp fn args _) = withMarkerHead fn || multilineExpr fn || anyMultiline args
 multilineExpr (EField base f _) = multilineExpr base
 multilineExpr (ERecord name fields _) = anyMultilineFields fields
 multilineExpr (ERecUpdate base fields _) = multilineExpr base || anyMultilineFields fields
 multilineExpr _ = False
+
+-- | 内部：应用头是 `with` 标记（`@vuna@with`）：body 必须是块布局。
+withMarkerHead : Expr -> Bool
+withMarkerHead (EVar name _) =
+  case classify name of
+    Just RsWith => True
+    _ => False
+withMarkerHead _ = False
 
 -- | 内部：表达式在源码里被几层括号包着（表面形状来自树，AST 里没有括号构造子）。
 parenDepth : FmtCtx -> Expr -> Int
@@ -690,36 +698,39 @@ inlineBareCore fuel env at minPrec e =
           Nothing => Nothing
           Just b => Just (wrapPrec (minPrec > 0) "\\${joinComma (map firstOf ps)} => ${b}")
       EApp fn args sp =>
-        case handleParts (EApp fn args sp) of
+        case withParts (EApp fn args sp) of
           Just _ => Nothing
           Nothing =>
-            case performOperand (EApp fn args sp) of
-              Just op =>
-                case inlineExprGo (fuel - 1) env at op of
-                  Nothing => Nothing
-                  Just os => Just (wrapPrec (minPrec > 0) "perform ${os}")
+            case handleParts (EApp fn args sp) of
+              Just _ => Nothing
               Nothing =>
-                case listExprElems (EApp fn args sp) of
-                  Just elems =>
-                    case mapMaybeStrings (\x => inlineExprGo (fuel - 1) env at x) elems of
+                case performOperand (EApp fn args sp) of
+                  Just op =>
+                    case inlineExprGo (fuel - 1) env at op of
                       Nothing => Nothing
-                      Just ss => Just "[${joinComma ss}]"
+                      Just os => Just (wrapPrec (minPrec > 0) "perform ${os}")
                   Nothing =>
-                    case tupleExprElems (EApp fn args sp) of
+                    case listExprElems (EApp fn args sp) of
                       Just elems =>
                         case mapMaybeStrings (\x => inlineExprGo (fuel - 1) env at x) elems of
                           Nothing => Nothing
-                          Just ss => Just "(${joinComma ss})"
+                          Just ss => Just "[${joinComma ss}]"
                       Nothing =>
-                        case ascribeParts (EApp fn args sp) of
-                          Just (v, t) =>
-                            case inlineExprGo (fuel - 1) env at v of
+                        case tupleExprElems (EApp fn args sp) of
+                          Just elems =>
+                            case mapMaybeStrings (\x => inlineExprGo (fuel - 1) env at x) elems of
                               Nothing => Nothing
-                              Just vs =>
-                                case inlineExprGo (fuel - 1) env at t of
+                              Just ss => Just "(${joinComma ss})"
+                          Nothing =>
+                            case ascribeParts (EApp fn args sp) of
+                              Just (v, t) =>
+                                case inlineExprGo (fuel - 1) env at v of
                                   Nothing => Nothing
-                                  Just ts => Just "(${vs} : ${ts})"
-                          Nothing => inlineAppGo (fuel - 1) env at minPrec (EApp fn args sp) fn args
+                                  Just vs =>
+                                    case inlineExprGo (fuel - 1) env at t of
+                                      Nothing => Nothing
+                                      Just ts => Just "(${vs} : ${ts})"
+                              Nothing => inlineAppGo (fuel - 1) env at minPrec (EApp fn args sp) fn args
       EPi name implicit qty dom cod _ => inlinePiGo (fuel - 1) env at minPrec qty name implicit dom cod
       ELet _binds _body _rec_ _ => Nothing
       ECase _scrut _alts _ => Nothing
@@ -1156,15 +1167,18 @@ appDoc fuel env at whole fn args =
   else if isInfixStep at whole then
     sourceInfixDoc (fuel - 1) env at whole
   else
-    case handleParts whole of
-      Just (comp, ret, opH) => handleDoc (fuel - 1) env at comp ret opH
+    case withParts whole of
+      Just (opH, body) => withDoc (fuel - 1) env at opH body
       Nothing =>
-        case performOperand whole of
-          Just op => group $ appendDoc (text "perform ") $ atomDoc (fuel - 1) env at op
+        case handleParts whole of
+          Just (comp, ret, opH) => handleDoc (fuel - 1) env at comp ret opH
           Nothing =>
-            case listExprElems whole of
-              Just elems => listDoc (fuel - 1) env at elems
-              Nothing => infixOrApply (fuel - 1) env at fn args
+            case performOperand whole of
+              Just op => group $ appendDoc (text "perform ") $ atomDoc (fuel - 1) env at op
+              Nothing =>
+                case listExprElems whole of
+                  Just elems => listDoc (fuel - 1) env at elems
+                  Nothing => infixOrApply (fuel - 1) env at fn args
 
 -- | 内部：两参符号名 / canonical 别名走中缀，其余走应用形式。
 infixOrApply : Int -> List FixityDecl -> FmtCtx -> Expr -> List Expr -> Doc
@@ -1528,6 +1542,67 @@ handleAltDoc fuel env at k alt =
       patsTxt = secondOf parts
       headText = if patsTxt == "" then "${cname} ${k} ->" else "${cname} ${patsTxt} ${k} ->"
     in attachAt at alt.altRef $ group $ appendDoc (text headText) $ nest 2 $ appendDoc line $ exprDoc (fuel - 1) env at alt.altBody
+
+-- | 内部：`with` 作用域 handler：子句块 + body（body 的语句与 `with` 同列）。
+withDoc : Int -> List FixityDecl -> FmtCtx -> Expr -> Expr -> Doc
+withDoc fuel env at op body =
+  if fuel <= 0 then
+    empty
+  else
+    let
+      clauseDs =
+        case op of
+          ELam (_ :: _ :: (k, _) :: _) (ECase _ alts _) _ => map (withAltDoc (fuel - 1) env at k) alts
+          _ => []
+      bodyD = withBodyDoc (fuel - 1) env at body
+    in case clauseDs of
+      [only] => appendDoc (appendDoc (text "with ") only) $ appendDoc hard bodyD
+      _ => appendDoc (text "with") $ appendDoc (nest 2 $ appendDoc hard $ vsep clauseDs) $ appendDoc hard bodyD
+
+-- | 内部：`with` 的 body：`do` 块直接铺语句（不再打 `do`），其它形态按普通表达式。
+withBodyDoc : Int -> List FixityDecl -> FmtCtx -> Expr -> Doc
+withBodyDoc fuel env at body =
+  if fuel <= 0 then
+    empty
+  else
+    case body of
+      EDo stmts _ => stmtsDoc (fuel - 1) env at stmts
+      _ => exprDoc (fuel - 1) env at body
+
+-- | 内部：`with` 子句；体是合成的 `k expr` 时打 `fun`（尾恢复），否则打 `ctl` 与续延名。
+withAltDoc : Int -> List FixityDecl -> FmtCtx -> String -> Alt -> Doc
+withAltDoc fuel env at k alt =
+  if fuel <= 0 then
+    empty
+  else
+    let
+      parts =
+        case alt.altPat of
+          PCon c ps _ => (c, renderHandlePats formatFuelBound ps)
+          _ => ("_", "")
+      cname = firstOf parts
+      patsTxt = secondOf parts
+      headD = text (withClauseHead cname patsTxt k alt.altBody)
+      clauseBody = withClauseBody k alt.altBody
+      bodyD = exprDoc (fuel - 1) env at clauseBody
+    in attachAt at alt.altRef $ group $ appendDoc headD $ nest 2 $ appendDoc (bodySep clauseBody) bodyD
+
+-- | 内部：`with` 子句头（`fun` 不带续延名，`ctl` 带）。
+withClauseHead : String -> String -> String -> Expr -> String
+withClauseHead cname patsTxt k body =
+  let
+    opTxt = if patsTxt == "" then cname else "${cname} ${patsTxt}"
+  in if withFunClause k body then "fun ${opTxt} ->" else "ctl ${opTxt} ${k} ->"
+
+-- | 内部：子句是不是 `fun` 形态（体正好是合成的续延应用 `k expr`）。
+withFunClause : String -> Expr -> Bool
+withFunClause k (EApp (EVar name _) [_] _) = name == k
+withFunClause _ _ = False
+
+-- | 内部：子句体；`fun` 形态剥掉合成续延应用，其余原样。
+withClauseBody : String -> Expr -> Expr
+withClauseBody k (e@(EApp (EVar name _) [arg] _)) = if name == k then arg else e
+withClauseBody _ body = body
 
 -- | 内部：Pi 类型 `(x : A) -> B` / 隐式 `{x : A} -> B`。
 piDoc : Int -> List FixityDecl -> FmtCtx -> Maybe Qty -> Bool -> String -> Expr -> Expr -> Doc

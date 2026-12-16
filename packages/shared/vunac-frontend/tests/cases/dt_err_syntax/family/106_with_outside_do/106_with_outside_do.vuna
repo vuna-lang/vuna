@@ -1,0 +1,7 @@
+-- 负例：`with` 只能作为 do 块语句，写在表达式位置报专用诊断。
+import Base
+import Base.Effect.Console as EffConsole
+import Base.Data.Nat as Nat
+
+f : Int
+f = with fun Print s -> 3
