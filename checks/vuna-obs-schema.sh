@@ -16,7 +16,8 @@
 #      `vuna.mark.obs.sample.window.*`、`heap.words` / `alloc.words` / RSS / 峰值 RSS；
 #      `VUNA_OBS_MAX_BYTES` 会把 trace 截断；关闭时不写 trace。
 #   7. GC 诊断行：`VUNA_NATIVE_GC_LOG=1` 的每行带 epoch 微秒前缀；`selfExit` 退出路径也写
-#      `gcend`（累计 total / n / gcus）。
+#      `gcend`（累计 total / n / gcus）；`VUNA_NATIVE_GC_QUARANTINE=N` 打开时每行带
+#      `quarantine=`（当前隔离块数，≤ N 向上取到的 2 的幂），关闭时字段不出现。
 #
 # 由 vuna-dev checks 调用：cwd 是已暂存的工作树，$1 是输出目录，
 # $VUNAC 由 Nix 注入。
@@ -254,5 +255,53 @@ VUNA_NATIVE_GC_LOG=1 "$OUT/gc-exit-out/bin/gc-exit" >/dev/null 2>"$OUT/gc-exit.l
 grep -Eq '^[0-9]+ gcstart total=' "$OUT/gc-exit.log" || fail "GC log has no timestamped gcstart"
 grep -Eq '^[0-9]+ gc n=' "$OUT/gc-exit.log" || fail "GC log has no timestamped gc line"
 grep -Eq '^[0-9]+ gcend total=' "$OUT/gc-exit.log" || fail "selfExit did not write gcend"
+
+# `VUNA_NATIVE_GC_QUARANTINE=N`：死块先进隔离表再延后挂回尺寸类链，诊断行的
+# `quarantine=` 是当前隔离块数（容量 = N 向上取到 2 的幂，缺省关时字段整个不出现）。
+if grep -q 'quarantine=' "$OUT/gc-exit.log"; then
+  fail "GC log has quarantine= while VUNA_NATIVE_GC_QUARANTINE is off"
+fi
+quarantine_run() { # N log
+  VUNA_NATIVE_GC_QUARANTINE="$1" VUNA_NATIVE_GC_LOG=1 "$OUT/gc-exit-out/bin/gc-exit" >/dev/null 2>"$2" ||
+    fail "quarantine probe app run failed (N=$1)"
+  grep -Eq ' gc n=.* quarantine=[0-9]+$' "$2" || fail "GC log has no quarantine= field (N=$1)"
+  qmax=$(sed -n 's/.* quarantine=\([0-9][0-9]*\)$/\1/p' "$2" | sort -n | tail -1)
+  [ -n "$qmax" ] || fail "GC log has no quarantine= value (N=$1)"
+  [ "$qmax" -gt 0 ] || fail "quarantine never held a block (N=$1)"
+  echo "$qmax"
+}
+qmax=$(quarantine_run 64 "$OUT/gc-quarantine.log")
+[ "$qmax" -le 64 ] || fail "quarantine=$qmax exceeds the configured 64"
+qmax=$(quarantine_run 999999 "$OUT/gc-quarantine-cap.log")
+[ "$qmax" -le 4096 ] || fail "quarantine=$qmax exceeds the 4096 clamp"
+
+# 并行清扫分片（`gc_sweep_slice`，堆 ≥ 32 段才启用）的死块同样进隔离表：夹具每步丢一个
+# ~560 KiB 数组，堆会撑到几十段。
+qpkg="$OUT/gc-quar-app"
+mkdir -p "$qpkg/app"
+printf '[package]\nname = "gc-quar"\n\n[dependencies]\nvuna-base = "%s"\n' \
+  "$PWD/packages/shared/base" >"$qpkg/vuna.toml"
+cat >"$qpkg/app/Main.vuna" <<'VEOF'
+import Base
+import Base.Container.Array as Array
+import Base.Data.Nat as Nat
+
+churn : Int -> Int -> Int
+churn n acc =
+  if n <= 0 then acc
+  else churn (n - 1) (acc + Nat.toInt (Array.length (Array.make (natFromInt 70000) 5)))
+
+main : Int
+main = churn 120 0
+VEOF
+"$VUNAC" pack --target native --out "$OUT/gc-quar-out" "$qpkg" >"$OUT/gc-quar-build.out" 2>&1 || {
+  cat "$OUT/gc-quar-build.out" >&2
+  fail "GC quarantine probe app build failed"
+}
+VUNA_NATIVE_GC_QUARANTINE=64 VUNA_NATIVE_GC_WORKERS=4 VUNA_NATIVE_GC_LOG=1 \
+  "$OUT/gc-quar-out/bin/gc-quar" >/dev/null 2>"$OUT/gc-quarantine-par.log" ||
+  fail "GC quarantine probe app run failed"
+grep -Eq ' gc n=.*sweep=par.*quarantine=[1-9][0-9]*$' "$OUT/gc-quarantine-par.log" ||
+  fail "parallel sweep did not quarantine any block"
 
 echo "vuna-obs-schema: ok (traces in $OUT/traces)"

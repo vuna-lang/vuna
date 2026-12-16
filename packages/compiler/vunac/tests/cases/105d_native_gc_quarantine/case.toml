@@ -1,0 +1,59 @@
+[case]
+name = "steps_native/105d_native_gc_quarantine"
+cost = "slow"
+matrix = "effect-native"
+areas = ["tests"]
+requires = ["cc"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNAC", "pack", "--target", "native", "--out", "$TMPDIR/out", "$WORK"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$TMPDIR/out/bin/gcquar"]
+merge = true
+exit = 0
+out-equals = "1"
+
+# 夹具真的驱动了多轮回收（否则下面的「行为不变」是空断言）。
+[[observe]]
+exec = ["sh", "-c", "VUNA_NATIVE_GC_QUARANTINE=64 VUNA_NATIVE_GC_LOG=1 \"$TMPDIR/out/bin/gcquar\" 2>&1 >/dev/null | awk '/ gc n=/{n++} END {exit !(n >= 3)}'"]
+merge = true
+exit = 0
+
+# 隔离打开后各种配置下程序输出不变：默认容量、远超上限的 N、并行清扫 + 自由链审计、
+# 采样回收（串行清扫）。
+[[observe]]
+exec = ["sh", "-c", "VUNA_NATIVE_GC_QUARANTINE=64 \"$TMPDIR/out/bin/gcquar\" 2>&1"]
+merge = true
+exit = 0
+out-equals = "1"
+
+[[observe]]
+exec = ["sh", "-c", "VUNA_NATIVE_GC_QUARANTINE=999999 \"$TMPDIR/out/bin/gcquar\" 2>&1"]
+merge = true
+exit = 0
+out-equals = "1"
+
+[[observe]]
+exec = ["sh", "-c", "VUNA_NATIVE_GC_QUARANTINE=64 VUNA_NATIVE_GC_WORKERS=4 VUNA_NATIVE_GC_CHECK=1 \"$TMPDIR/out/bin/gcquar\" 2>&1"]
+merge = true
+exit = 0
+out-equals = "1"
+
+[[observe]]
+exec = ["sh", "-c", "VUNA_NATIVE_GC_QUARANTINE=8 VUNA_NATIVE_GC_STRESS=1 \"$TMPDIR/out/bin/gcquar\" 2>&1"]
+merge = true
+exit = 0
+out-equals = "1"
+
+# 开关本身的行为（`quarantine=` 字段 / 容量上界 / 并行清扫分片 / 关闭时不出现）由
+# `checks.vuna-obs-schema` 在 stage1 口径下覆盖：这个 suite 跑的是 bootstrap 锚点，
+# 夹具的 runtime 由锚点生成，锚点前进之前看不到新开关。
