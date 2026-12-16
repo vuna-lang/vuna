@@ -3,7 +3,7 @@
 本页定义「一次验证跑什么、为什么是这些、谁来保证不漏」的统一模型：检查由
 `checks/specs/<name>.toml` 定义，由 planner 按 profile 选出计划，由统一的
 `Test.Driver` / `Test.Engine` 执行；CI 只在执行层加分片。用例怎么写见
-[testing.md](testing.md)，单条 check 的语义见 [testing-gates.md](testing-gates.md)。
+[testing.md](testing.md)；本页同时给出单条 check 的语义。
 
 ## 四层模型
 
@@ -201,6 +201,39 @@ nix develop .#check -c vuna-dev verify run --profile edit
 nix develop .#check -c vuna-dev verify plan --profile pr --json
 nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main --host
 ```
+
+## 登记与分片
+
+check 的唯一登记是 `checks/specs/<name>.toml`：`[check]` 写 `name` / `cost` / `tags` /
+`requires` / `weight`（CI 实测墙钟秒数）/ `description` / 可选 `env`，`[[observe]]` 写执行步骤
+（由 `Test.Exec` 执行，断言走 `Test.Expect` / `Test.Observe`）。suite / family / 包内切片的
+选择由 `[suite]` / `[pkg]` 的 `areas` / `costs` / `shards` / `verify-compile` / `dedupe` 描述，
+详见 [testing.md](testing.md)。
+
+分片是**完整集合的划分**而不是采样：`shards` 决定片数，planner 按实测权重（`checks/ledger/costs.baseline`，
+本地 `.local/test-suite/costs.tsv` 覆盖）做 LPT 划分（`id@i/N`），每片跑自己那份全部 case，
+并集覆盖全集。分片数写在 case 里，本地与 CI 用同一份计划。
+
+## 各 check 的语义
+
+- `bootstrap-selfhost`：锚点 → stage1 → stage2 → stage3，断言 `stage2 == stage3`（二进制），
+  各 stage 的编译器闭包黑名单；`.s` 只做审计。改代码生成时 stage1 != stage2 是正常的。
+- `vuna-tests-wasm`：各包 suite 在 `--backend wasm` 下跑 `fast standard`，只覆盖 matrix 允许
+  wasm 的 case（宿主 `wasm-host/run.mjs`），没有允许失败清单。
+- `vuna-static`：结构守卫（诊断码 / IR 边界 / 进程绑定岛 / 隐藏效果 / 对象库域名 / suite 清单）。
+- `vuna-hygiene`：workspace 书写面（fmt / lib+app lint / nixfmt）。
+- `vuna-cost-audit`：代价表解析与覆盖、容器度量探针、表侧重算 ratchet；
+  `vuna-cost-regression` 做基线差分。
+- `vuna-toolchain-smoke`：装到一起后的产品 CLI 功能冒烟（check / fmt / lint / dev / test / repl）。
+- `vuna-wasm-browser-smoke`：Playwright 驱动 headless chromium 实跑。
+- `vuna-tests-gate` / `vuna-tests-pkg` / `vuna-tests-e2e`：完整层，分别是全部 suite 的
+  `fast standard`（`only:main` + `only:bump`）、包内模块 case / sidecar（`only:bump`）、包内
+  `slow`（`deferred`，在 `release-omissions.toml` 登记）。
+- `vuna-tests-verify`：解释执行与 compile+run 的全量对拍；当前因两个编译侧缺口 `deferred`。
+- `vuna-native-conformance`：`backend-check --scope all`，只在 bump；PR 与合并队列用窄档
+  `vuna-native-conformance-pr`。
+- `vuna-artifacts` / `vuna-perf-programs`：产物尺寸与生成程序运行时对比上一版发布的读数，
+  在 bump / release 的全量 profile 里跑。
 
 ## 环境边界
 

@@ -3,7 +3,7 @@
 本页是仓库的 GitHub **参考**：issue 状态机、标签含义、按改动面与包图选择的 PR 门禁、
 合并队列机制、Actions 事件策略与故障排查。**怎么做**（分支、提交整理、开 PR、合并、自举锚点
 更新、阶段、break-glass）只在 [workflow.md](workflow.md)；门禁语义见
-[`../tooling/testing-gates.md`](../tooling/testing-gates.md)。
+[`../tooling/verify.md`](../tooling/verify.md)。
 
 ## 状态机
 

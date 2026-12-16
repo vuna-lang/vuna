@@ -5,7 +5,7 @@
 放跨 check 的全局名单与调度权重。选择与执行由 `vuna-dev verify` 完成。
 
 本页只讲**准入规则**——一道 check 怎么进来、留在哪个 profile、怎么退出。单条 check 的语义清单在
-[testing-gates.md](../docs/reference/tooling/testing-gates.md)，cost / profile / 预算模型在
+[verify.md](../docs/reference/tooling/verify.md)，cost / profile / 预算模型在
 [verify.md](../docs/reference/tooling/verify.md)，测试用例与切片的选择面在
 [testing.md](../docs/reference/tooling/testing.md)，性能与读数纪律在
 [performance.md](../docs/reference/tooling/performance.md)。
@@ -238,7 +238,7 @@ ratchet（只降不升）的现状：`checks/data/doc-coverage.baseline`（docst
 ## 相关阅读
 
 - 选择、预算与四层模型：[verify.md](../docs/reference/tooling/verify.md)
-- 各 check 的语义与 CI 分片：[testing-gates.md](../docs/reference/tooling/testing-gates.md)
+- 各 check 的语义与 CI 分片：[verify.md](../docs/reference/tooling/verify.md)
 - 测试形态、切片与 area：[testing.md](../docs/reference/tooling/testing.md)
 - 基准、读数与回退判定：[performance.md](../docs/reference/tooling/performance.md)
 - PR / 合并队列 / 发布流程：[process/index.md](../docs/reference/process/index.md)

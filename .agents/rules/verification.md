@@ -70,6 +70,6 @@ nix develop .#check-native -c vuna-dev verify run --profile bump       # 本地�
 - 本地要跑完整层用 `--profile main` / `--profile bump`（手动 `gh workflow run verify.yml` 等价于
   `bump`），没有 profile 标签。`backends` / `native` 不进 PR 门禁：wasm 矩阵在合并队列与 bump 跑，
   native conformance 只在 bump。
-- 分组与选择规则见 [`docs/reference/tooling/testing-gates.md`](../../docs/reference/tooling/testing-gates.md)
+- 分组与选择规则见 [`docs/reference/tooling/verify.md`](../../docs/reference/tooling/verify.md)
   与 [`docs/reference/process/github.md`](../../docs/reference/process/github.md)；性能问题按技能
   `perf-debug` 的增长率规程定位，不要用 CI 全量。
