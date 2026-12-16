@@ -5,6 +5,7 @@ areas = ["base", "compiler-core", "compiler-frontend", "compiler-frontend-syntax
 matrix = "pure"
 tags = ["dt", "base"]
 features = ["elaboration"]
+interp_compile = ["45_eff_row_sugar", "74_eff_perform_syntax", "81_eff_row_default"]
 
 [family]
 kind = "auto"
