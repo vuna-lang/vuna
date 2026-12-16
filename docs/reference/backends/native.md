@@ -52,6 +52,12 @@ IR 契约见 [../compiler/ir.md](../compiler/ir.md)。
   生成 `.s` 文件集，只有 `cc` 层按内容哈希增量。
 - 产物落盘后由 CLI 调 `cc` 链接；`VUNA_KEEP_PLUGIN_IR=1` 时仍写出 `.vuna-ir-native` 载荷，
   供调试重放与 `checks.vuna-native-ir-stability` 的稳定性探针使用。
+- **生成码结构校验**（`Native.Verify`）：每次 codegen 之后对产物做一次线性检查，违反即
+  `IC_InvariantViolated`（ICE），不写带病的 `.s`。检查项：帧 16 对齐与槽边界、`ArgRef` 序号、
+  callee-saved 先存后写（标签处回到 prologue 的保存集；无帧 / 换栈 / 直接发 syscall 的手写
+  运行时叶子豁免）、局部标签唯一与跳转目标存在、有帧函数不得提前 `ret`、函数 / `bss` / 数据
+  标签唯一、跨函数引用有定义、线程块字段在 `nativeThreadBlockBytes` 内。`tests/Verify.vuna`
+  锁定每一类拒绝形态。
 
 ## 值表示
 
@@ -90,6 +96,8 @@ IR 契约见 [../compiler/ir.md](../compiler/ir.md)。
 
 - 参数寄存器按序：`rdi, rsi, rdx, rcx, r8, r9`；返回值 `rax`。**第 7 个起走栈**（被调用方在
   `[rbp+16]`、`[rbp+24]`… 读；调用方按逆序压栈）。
+- 指令模型的内存基址是闭合的 `MemRef`（帧槽 / 帧头 / 走栈实参 / 普通指针），`fs` 访问用
+  `ThreadBlockField` 枚举；字节偏移只由 `Native.Abi` 的命名函数与字段表给出，发射代码不手写偏移。
 - 每个函数固定形态（零槽、体内无 `call` / `syscall` 的叶子函数不建帧）：
 
   ```text
@@ -309,7 +317,8 @@ runtime app arity、多 binder `let`、effect bind），每类给计数与最多
 越界仍走 `trap_array_oob`）。日志 / 观测原语都走真实调用（scope 解析、行拼接与写不在内联
 计划里）。符号词表只有一份
 （`scalarPlanOf : IrRtSym -> Maybe ...`，按符号穷尽），`RuntimeTable` 单测校验它与
-`nativeRtTarget` 指向同一实现。
+`nativeRtTarget` 指向同一实现。内联计划只能经 `mkPlan` 构造：结果寄存器从空闲池剔除、
+池去重，父算子复用仍在结果位置的寄存器在构造点就被消掉；`tests/ScalarPlan.vuna` 锁定这条。
 
 - 算术直接发 64 位指令；Nat 饱和 / 夹取用 `cmov` 或一个异常分支（饱和常量从每个文件
   `.rodata` 的 `.Lnat_max` 装载）；比较结果固定在 `rax`。除零、移位计数越界与 `natDiv` 仍走运行时。

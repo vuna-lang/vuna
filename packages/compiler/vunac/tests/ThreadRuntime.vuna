@@ -89,7 +89,7 @@ hasBlockEndStateGuard f =
   hasInstr isThreadBlockStateLoad f.nfBody && not (hasInstr isThreadCountLoad f.nfBody)
 
 isThreadBlockStateLoad : Instr -> Bool
-isThreadBlockStateLoad (IMovFsLoad Rax off) = off == nativeThreadBlockStateOff
+isThreadBlockStateLoad (IMovFsLoad Rax TbState) = True
 isThreadBlockStateLoad _ = False
 
 isThreadCountLoad : Instr -> Bool
