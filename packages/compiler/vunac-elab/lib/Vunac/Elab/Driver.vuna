@@ -689,7 +689,7 @@ dtEvalExprInInfo prog expr = dtEvalExprInInfoCore prog expr
 dtEvalExprInInfoCore : DtProgram -> Expr -> Check (String, String)
 dtEvalExprInInfoCore prog expr =
   case prog of
-    DtProgram datas defs _goals sols globals insts classes next _depths warnings =>
+    DtProgram datas defs _goals sols globals insts classes next _depths warnings _entryMain =>
       let
         -- axiom 无体，不进 delta 展开 / 求值环境（只剩 globals 里的类型）。
         bodies = defBodyPairs defs
@@ -839,7 +839,7 @@ elabProgramErrors decls =
                         in if nonEmpty errs then
                           OkC errs
                         else
-                          case finishCore [] ds2 core of
+                          case finishCore [] ds2 Nothing core of
                             ErrC d => OkC [d]
                             OkC _ => OkC []
                     )
@@ -870,7 +870,7 @@ elabProgramFullWithAux startEc startGlobals termAux decls =
                   Vunac.Base.Check.bind (obsCheck "vuna.elab.prepare" (\_ => prepareDecls termAux)) (
                       \ap =>
                         case ap of
-                          (_, ads) => Vunac.Base.Check.bind (obsCheck "vuna.elab.deriving" (\_ => expandDerivings ads)) (\ads2 => elabProgramGoWithAux startEc startGlobals records ads2 ds2)
+                          (_, ads) => Vunac.Base.Check.bind (obsCheck "vuna.elab.deriving" (\_ => expandDerivings ads)) (\ads2 => elabProgramGoWithAux startEc startGlobals records Nothing ads2 ds2)
                     )
               )
     )
@@ -879,7 +879,7 @@ elabProgramFullWithAux startEc startGlobals termAux decls =
 -- 「只精化本包 decls、复用依赖包摘要」的调用方注入。行为与 elabProgramGo 完全一致。
 export elabProgramGoWith : Ec -> List (String, Term) -> List RecordMeta -> List Decl -> Check DtProgram
 elabProgramGoWith startEc startGlobals records decls =
-  elabProgramGoWithAux startEc startGlobals records [] decls
+  elabProgramGoWithAux startEc startGlobals records Nothing [] decls
 
 -- 精化到「定义体 + 实例体」完成的状态。收尾校验（未解洞/用量/终止性）与工具查询
 -- （洞目标）都从这里分叉：未解洞只让 strict 收尾失败；`goalsOfProgramTolerant` 仍可读 goals。
@@ -1073,10 +1073,15 @@ mainArityErr sp ty =
   in tcErr1 sp (MainArity st) st
 
 -- 收尾阶段合成 `@vuna@main_show`（以及 `Eff []` main 的 `@vuna@main_run`）；
--- main 不存在、入口行、参数与 Show 的判断都在这里。
-synthMainShow : Ec -> List (String, Term) -> List DtDef -> Check (List DtDef)
-synthMainShow ec globals defs =
-  case findDefByName "main" defs of
+-- main 不存在、入口行、参数与 Show 的判断都在这里。`entryMain` 是入口绑定全名
+-- （`Nothing` = 本次精化没有入口，不合成）。
+synthMainShow : Ec -> List (String, Term) -> Maybe String -> List DtDef -> Check (List DtDef)
+synthMainShow _ec _globals Nothing defs = OkC defs
+synthMainShow ec globals (Just mainName) defs = synthMainShowFor ec globals mainName defs
+
+synthMainShowFor : Ec -> List (String, Term) -> String -> List DtDef -> Check (List DtDef)
+synthMainShowFor ec globals mainName defs =
+  case findDefByName mainName defs of
     Nothing => OkC defs
     Just mainDef =>
       let
@@ -1148,8 +1153,8 @@ mainShowMissing sp tyVal =
   in tcErr1 sp (NoInstanceFound st) st
 
 -- 严格收尾：依次校验未解元变量 / 洞 / 用量 / 终止性，全部通过才产出 DtProgram。
-finishCore : List Decl -> List Decl -> ElabCore -> Check DtProgram
-finishCore termAux decls core =
+finishCore : List Decl -> List Decl -> Maybe String -> ElabCore -> Check DtProgram
+finishCore termAux decls entryMain core =
   let
     ec4 = core.coreEc
     datas1 = core.coreDatas
@@ -1196,7 +1201,7 @@ finishCore termAux decls core =
               \extra =>
                 let
                   allDefs0 = obsPure "vuna.elab.rezonk" (\_ => rezonkDefs ec4 (append instDefs (append extra defs)))
-                in Vunac.Base.Check.bind (obsCheck "vuna.elab.main.show" (\_ => synthMainShow ec4 globals allDefs0)) (
+                in Vunac.Base.Check.bind (obsCheck "vuna.elab.main.show" (\_ => synthMainShow ec4 globals entryMain allDefs0)) (
                     \allDefs =>
                       let
                         -- 正文阶段不逐定义重建 globals（O(n²)）；这里用最终定义集一次性把签名类型
@@ -1220,17 +1225,17 @@ finishCore termAux decls core =
                                     -- 用量检查就地发射的 warning 经 checkProgramUsage 返回的新 Ec 线程到出口；
                                     -- 丢掉这个 Ec 会静默丢失全部 UN_* 告警（warning 由 Ec 显式线程，不是全局收集器）。
                                     _ = log! "info" "termination-done"
-                                  in OkC $ DtProgram datas1 allDefs (ecGoals ec5) (ecSols ec5) globalsOut (ecInstList ec5) (ecClasses ec5) (ecNext ec5) (ecDepthRuns ec5) $ ecWarnings ec5
+                                  in OkC $ DtProgram datas1 allDefs (ecGoals ec5) (ecSols ec5) globalsOut (ecInstList ec5) (ecClasses ec5) (ecNext ec5) (ecDepthRuns ec5) (ecWarnings ec5) entryMain
                               )
                         )
                   )
             )
 
-export elabProgramGoWithAux : Ec -> List (String, Term) -> List RecordMeta -> List Decl -> List Decl -> Check DtProgram
-elabProgramGoWithAux startEc startGlobals records termAux decls =
+export elabProgramGoWithAux : Ec -> List (String, Term) -> List RecordMeta -> Maybe String -> List Decl -> List Decl -> Check DtProgram
+elabProgramGoWithAux startEc startGlobals records entryMain termAux decls =
   Vunac.Base.Check.bind
     (elabProgramCoreWithAux False startEc startGlobals records decls)
-    (\core => obsCheck "vuna.elab.tail" (\_ => finishCore termAux decls core))
+    (\core => obsCheck "vuna.elab.tail" (\_ => finishCore termAux decls entryMain core))
 
 -- 用当前解重新 zonk 定义体（延迟字典元变量 → 实例项）；axiom 无体，原样保留。
 export rezonkDefs : Ec -> List DtDef -> List DtDef

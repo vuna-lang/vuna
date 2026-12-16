@@ -939,6 +939,10 @@ export record DtProgram(..) where
   dtProgDepths : List (Int, Int)
   -- 本次精化发射的 warning（诊断出口；驱动层按检查单元过滤）。
   dtProgWarnings : List Diagnostic
+  -- | 程序入口绑定名（`Nothing` = 本次精化没有入口：库面 / 单模块）。具名入口是
+  -- `mangle 入口模块 "main"`，匿名入口是 `"main"`；`main_show` 合成与 codegen 的
+  -- 入口定位都读这一项。
+  dtProgEntryMain : Maybe String
 
 -- 解表 → 索引（键 = 元变量编号的十进制串）。解表里每个元变量最多一条解，顺序无关。
 export solsToTbl : List (Int, Value) -> HashMap Int Value
