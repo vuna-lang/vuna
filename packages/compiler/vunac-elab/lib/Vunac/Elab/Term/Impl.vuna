@@ -883,7 +883,7 @@ handleClauseFamilies ec ((pat, _) :: rest) =
 
 -- | op 族 kind 的显式参数个数（链尾必须是 `Type`，且每个显式参数的域必须是宇宙）：
 -- `ConsoleOp : Type` → 0，`StateOp : Type -> Type` → 1；`ExnOp : Row -> Type -> Type`
--- 的 `Row` 域在此被拒（Nothing）→ TC_HandleFamilyUnsupported（规避 debt D54）。
+-- 的 `Row` 域在此被拒（Nothing）→ TC_HandleFamilyUnsupported。
 -- 显式宇宙域 Pi 的个数减去末尾的结果索引箭头：`<params…> -> Type -> Type` 的
 -- params 个数（Console = 0，State/Reader = 1）。至少要有结果箭头。
 handleOpArity : Term -> Maybe Int

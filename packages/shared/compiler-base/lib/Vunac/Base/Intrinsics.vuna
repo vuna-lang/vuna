@@ -565,7 +565,7 @@ logEmitIntrinsicName = "@vuna@log@emit"
 -- 直接报内部错）。
 --
 -- **所有原语返回 `Int`**（信息量靠 `0` 承载）：这样纯核心的深部探针不需要把签名
--- effect 化（debt D68），关闭时也只是 `Lazy.force` + 返回 0。
+-- effect 化，关闭时也只是 `Lazy.force` + 返回 0。
 -- `span` 是唯一高阶原语：`name -> cat -> (Int -> a) -> a`，关闭时直接 `f 0`。
 -- | 当前观测级别（`0`..`3`；哑 `Int` 实参承载开关查询）。
 export obsLevelIntrinsicName : String

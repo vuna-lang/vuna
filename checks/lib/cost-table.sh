@@ -6,7 +6,7 @@
 #   2. 覆盖：`packages/shared/base/lib` 的每个导出 data/record/newtype 要么有显式 metric，要么在
 #      `checks/data/vuna-cost-unmodeled.tsv` 里带 reason；新类型不许静默漏掉。
 #   3. 可证伪：每条带 Probe 的声明在 N/2N/4N 上实测（确定性计数，不看墙钟）。
-#      实测 < N → FAIL（度量低估）；实测 > N → WARN（精度债）。
+#      实测 < N → FAIL（度量低估）；实测 > N → WARN（度量偏高）。
 #
 # `--self-test` 额外把 `TreeMap.insert` 的计数改成不递增，要求探针报出低估，证明门禁能失败。
 set -eu
