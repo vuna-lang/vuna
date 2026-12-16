@@ -286,16 +286,19 @@ main = twice! 21
   单文件自动获得 `Core` 并注入 `Base`（显式 `import` 仍可用）。
 - 模块按可用根查找；同名模块出现在多个根时是硬错误（不静默覆盖）。
 - 路径段必须匹配 `[A-Z][A-Za-z0-9_]*`，路径 / 文件名与模块名**精确一致**，没有大小写映射。
-- 入口文件按路径得到模块名：包入口固定是 `app/Main.vuna` ⇒ 模块 `Main`（`module Main where`
-  可写、名字必须匹配；带导出面 / 重导出 / opacity 的头报 `LD_ModuleHeaderInEntryFile`）。
-  `Main` 是**普通模块**：写接口、参与 `[layers]`、可被同包 app / test 模块 import；顶层名
-  mangle 成 `Main.*`，但 `main` 是程序入口绑定，保持裸名且**永不出现在导出面**。依赖方与
-  `lib/` 模块看不到它（`LD_ReservedEntryModule`）。其它文件入口（ad-hoc 单文件、
-  `compile <file>`）没有模块名，等价匿名入口。目录入口（`check/build <dir>`）只认该目录
-  自己的 `vuna.toml`，**不向上找**。
+- **模块根带固定前缀**：`lib/` 无前缀（`lib/A/B.vuna` ⇒ `A.B`）、`apps/` 是 `Apps`
+  （`apps/Main.vuna` ⇒ `Apps.Main`）、`tests/` 是 `Tests`（测试模块）。前缀与目录一对一，
+  所以 `lib/` 不能占用 `Apps` / `Tests` 段；同一包内 `lib/Foo.vuna` 与 `apps/Foo.vuna`
+  是两个模块（`Foo` / `Apps.Foo`），不再互相冲突。`app/`（无前缀）是迁移窗口内的兼容目录。
+- **入口由 manifest 声明**（`[apps.<name>] entry = "Apps.X"`），不是路径约定；入口模块是
+  **普通模块**：`module` 头可选、按路径名校验，写接口、参与 `[layers]`、可被同包其它模块
+  import。`main` 是普通顶层名，按模块名 mangle（`Apps.Main.main`）；「入口」只是运行时
+  选择从这个模块的 `main` 进入（`IrEntry` 记全名）。ad-hoc 单文件 / REPL 源码是**匿名
+  入口**：没有模块名、不接受模块头，`main` 保持裸名。入口缺失时后端报「no main」。
+  目录入口（`check/build <dir>`）只认该目录自己的 `vuna.toml`，**不向上找**。
 - 包模式下模块根由 `vuna.toml` 解析：本包 `lib/` + 依赖包 `lib/`（按依赖 DAG 排序，跨包只
-  看得见依赖包 `[export]` 里的模块）。`app/` 是**本包模块根**：入口 / app / test 模块可以
-  import 它；依赖方与 `lib/` 模块看不见它（`lib/` → `app/` 的 import 报 `LD_ModuleNotFound`）。
+  看得见依赖包 `[export]` 里的模块）。`apps/` 是**本包模块根**：入口 / app / test 模块可以
+  import 它；依赖方与 `lib/` 模块看不见它（`lib/` → `apps/` 的 import 报 `LD_ModuleNotFound`）。
   app 文件按路径得到模块名，`module` 头可选（写了必须匹配）。
 - 每个模块（含入口 `Main`）自动获得 `Core`，没有开关可以关闭；`Base` 不自动注入，需要标准库
   时必须显式 `import Base`（或具体 `Base.*`）。显式 `import Core` 时不重复注入，`Core` 自身
