@@ -1167,18 +1167,24 @@ appDoc fuel env at whole fn args =
   else if isInfixStep at whole then
     sourceInfixDoc (fuel - 1) env at whole
   else
-    case withParts whole of
-      Just (opH, body) => withDoc (fuel - 1) env at opH body
+    case handlerParts whole of
+      Just (ret, opH) => handlerDoc (fuel - 1) env at ret opH
       Nothing =>
-        case handleParts whole of
-          Just (comp, ret, opH) => handleDoc (fuel - 1) env at comp ret opH
+        case withValueParts whole of
+          Just (h, body) => withValueDoc (fuel - 1) env at h body
           Nothing =>
-            case performOperand whole of
-              Just op => group $ appendDoc (text "perform ") $ atomDoc (fuel - 1) env at op
+            case withParts whole of
+              Just (opH, body) => withDoc (fuel - 1) env at opH body
               Nothing =>
-                case listExprElems whole of
-                  Just elems => listDoc (fuel - 1) env at elems
-                  Nothing => infixOrApply (fuel - 1) env at fn args
+                case handleParts whole of
+                  Just (comp, ret, opH) => handleDoc (fuel - 1) env at comp ret opH
+                  Nothing =>
+                    case performOperand whole of
+                      Just op => group $ appendDoc (text "perform ") $ atomDoc (fuel - 1) env at op
+                      Nothing =>
+                        case listExprElems whole of
+                          Just elems => listDoc (fuel - 1) env at elems
+                          Nothing => infixOrApply (fuel - 1) env at fn args
 
 -- | 内部：两参符号名 / canonical 别名走中缀，其余走应用形式。
 infixOrApply : Int -> List FixityDecl -> FmtCtx -> Expr -> List Expr -> Doc
@@ -1568,6 +1574,39 @@ withBodyDoc fuel env at body =
     case body of
       EDo stmts _ => stmtsDoc (fuel - 1) env at stmts
       _ => exprDoc (fuel - 1) env at body
+
+-- | 内部：`with <handler>`：被处理的 handler 值 + body（body 的语句与 `with` 同列）。
+-- handler 值的原子规则与 `handle` 的 comp 相同：原子原样，复杂表达式按需括号；
+-- `handler` 本身是块形态，直接铺子句块（`with` 之后按表达式解析，不需要括号）。
+withValueDoc : Int -> List FixityDecl -> FmtCtx -> Expr -> Expr -> Doc
+withValueDoc fuel env at h body =
+  if fuel <= 0 then
+    empty
+  else
+    let
+      bodyD = withBodyDoc (fuel - 1) env at body
+      hD =
+        case handlerParts h of
+          Just (ret, opH) => handlerDoc (fuel - 1) env at ret opH
+          Nothing => handleCompDoc (fuel - 1) env at h
+    in appendDoc (appendDoc (text "with ") hD) $ appendDoc hard bodyD
+
+-- | 内部：`handler` 一等值：`handler` + 缩进子句块，`return` 子句在前，op 子句用 `fun` / `ctl`。
+handlerDoc : Int -> List FixityDecl -> FmtCtx -> Expr -> Expr -> Doc
+handlerDoc fuel env at ret op =
+  if fuel <= 0 then
+    empty
+  else
+    let
+      retDs =
+        case ret of
+          ELam [(x, _)] body r => [handleRetDoc (fuel - 1) env at x body r]
+          _ => []
+      opDs =
+        case op of
+          ELam (_ :: _ :: (k, _) :: _) (ECase _ alts _) _ => map (withAltDoc (fuel - 1) env at k) alts
+          _ => []
+    in appendDoc (text "handler") $ nest 2 $ appendDoc hard $ vsep (append retDs opDs)
 
 -- | 内部：`with` 子句；体是合成的 `k expr` 时打 `fun`（尾恢复），否则打 `ctl` 与续延名。
 withAltDoc : Int -> List FixityDecl -> FmtCtx -> String -> Alt -> Doc

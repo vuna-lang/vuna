@@ -851,6 +851,27 @@ withOperand (EApp (EVar name ref) [opH, body] whole) =
     _ => Nothing
 withOperand _ = Nothing
 
+-- | 一等 handler 的两个糖标记（在 `with` / `handle` / `perform` 之前分派）：
+--   * `handler` 值 `@vuna@handler [ret, opH]` → `\comp -> @vuna@handle [comp, ret, opH]`：
+--     `handleWith*` 的部分应用，类型是普通函数值 `Eff (EffLabel F :: r) a -> Eff r b`，
+--     隐式 `r` / `a` / `b` 按使用点实例化，不需要 rank-2；
+--   * `with <handler>` `@vuna@with@h [h, body]` → `EApp h [body]`：普通应用。
+-- 两个产物都回到现有 handle / 应用路径，族 / 穷尽性 / 行删除 / 降级 / 运行时不变。
+handlerValueOperand : Expr -> Maybe Expr
+handlerValueOperand (EApp (EVar name ref) [first, second] whole) =
+  case classify name of
+    Just RsHandler =>
+      let
+        handled =
+          EApp
+            (EVar (reservedText RsHandle) ref)
+            [EVar handlerCompBinderName ref, first, second]
+            whole
+      in Just (ELam [(handlerCompBinderName, spanEmpty)] handled whole)
+    Just RsWithValue => Just (EApp first [second] whole)
+    _ => Nothing
+handlerValueOperand _ = Nothing
+
 -- | op 子句构造子 → op 族：Loader 已把 pattern 里的构造子名解析成规范名或 over 名。
 handleClauseFamily : Ec -> String -> Span -> Check String
 handleClauseFamily ec cname sp =
@@ -1061,23 +1082,26 @@ inferEFuel fuel globals ctx ec expr =
   if fuel <= 0 then
     icFuel "inference"
   else
-    case withOperand expr of
+    case handlerValueOperand expr of
       Just rewritten => inferEFuel (fuel - 1) globals ctx ec rewritten
       Nothing =>
-        case handleOperand expr of
-          Just _ => firstSuccessElseFirstError (handleInferCandidate fuel globals ctx ec expr) handleCandidatesHeadFirst
+        case withOperand expr of
+          Just rewritten => inferEFuel (fuel - 1) globals ctx ec rewritten
           Nothing =>
-            case performOperand expr of
-              Just (op, _) =>
-                Vunac.Base.Check.bind (inferEFuel (fuel - 1) globals ctx ec op) (
-                    \p =>
-                      case p of
-                        (_, opTy, ec1) => Vunac.Base.Check.bind (performCallExpr globals ec1 opTy op (exprSpan expr)) (\callExpr => inferEFuel (fuel - 1) globals ctx ec1 callExpr)
-                  )
+            case handleOperand expr of
+              Just _ => firstSuccessElseFirstError (handleInferCandidate fuel globals ctx ec expr) handleCandidatesHeadFirst
               Nothing =>
-                case listLitElems expr of
-                  Just elems => Vunac.Base.Check.bind (expandListLit ec listFamilyName elems (exprSpan expr)) (\e2 => inferEFuel (fuel - 1) globals ctx ec e2)
-                  Nothing => inferEFuelCore fuel globals ctx ec expr
+                case performOperand expr of
+                  Just (op, _) =>
+                    Vunac.Base.Check.bind (inferEFuel (fuel - 1) globals ctx ec op) (
+                        \p =>
+                          case p of
+                            (_, opTy, ec1) => Vunac.Base.Check.bind (performCallExpr globals ec1 opTy op (exprSpan expr)) (\callExpr => inferEFuel (fuel - 1) globals ctx ec1 callExpr)
+                      )
+                  Nothing =>
+                    case listLitElems expr of
+                      Just elems => Vunac.Base.Check.bind (expandListLit ec listFamilyName elems (exprSpan expr)) (\e2 => inferEFuel (fuel - 1) globals ctx ec e2)
+                      Nothing => inferEFuelCore fuel globals ctx ec expr
 
 -- | 推断方向的入口：先解释 do 标记链，其余形状交给 `inferEFuelCorePlain`。
 inferEFuelCore : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Check (Term, Value, Ec)
@@ -2297,20 +2321,23 @@ checkEFuel fuel globals ctx ec expr expected =
   if fuel <= 0 then
     icFuel "inference"
   else
-    case withOperand expr of
+    case handlerValueOperand expr of
       Just rewritten => checkEFuel (fuel - 1) globals ctx ec rewritten expected
       Nothing =>
-        case handleOperand expr of
-          -- 候选顺序见 `handleCandidateOrder`：裸变量 comp 先试 rowRestrict 版，行多态 comp 先试
-          -- 行首默认版；候选全失败时保留首个候选的错误（`firstSuccessElseFirstError`）。
-          Just (comp, _, _) => firstSuccessElseFirstError (handleCheckCandidate fuel globals ctx ec expr expected) $ handleCandidateOrder $ isSimpleComp comp
+        case withOperand expr of
+          Just rewritten => checkEFuel (fuel - 1) globals ctx ec rewritten expected
           Nothing =>
-            case performOperand expr of
-              Just _ => obsCheck "vuna.elab.term.infer" (\_ => checkByInferFuel (fuel - 1) globals ctx ec expr expected)
+            case handleOperand expr of
+              -- 候选顺序见 `handleCandidateOrder`：裸变量 comp 先试 rowRestrict 版，行多态 comp 先试
+              -- 行首默认版；候选全失败时保留首个候选的错误（`firstSuccessElseFirstError`）。
+              Just (comp, _, _) => firstSuccessElseFirstError (handleCheckCandidate fuel globals ctx ec expr expected) $ handleCandidateOrder $ isSimpleComp comp
               Nothing =>
-                case listLitElems expr of
-                  Just elems => Vunac.Base.Check.bind (expandListLit ec (listLitFamily ec (forceVal ec expected)) elems (exprSpan expr)) (\e2 => checkEFuel (fuel - 1) globals ctx ec e2 expected)
-                  Nothing => checkEffOrPureFuel fuel globals ctx ec expr expected
+                case performOperand expr of
+                  Just _ => obsCheck "vuna.elab.term.infer" (\_ => checkByInferFuel (fuel - 1) globals ctx ec expr expected)
+                  Nothing =>
+                    case listLitElems expr of
+                      Just elems => Vunac.Base.Check.bind (expandListLit ec (listLitFamily ec (forceVal ec expected)) elems (exprSpan expr)) (\e2 => checkEFuel (fuel - 1) globals ctx ec e2 expected)
+                      Nothing => checkEffOrPureFuel fuel globals ctx ec expr expected
 
 -- | 期望是 `Eff r a`：动作形态（do / perform / handle）直接按动作检查；纯值形态与
 -- 「结果类型由头部决定」的形态（变量 / 字段 / 应用）先按纯值 `a` 检查并包成
@@ -3257,20 +3284,23 @@ inferEFuelHint fuel globals ctx ec expr expected =
   if fuel <= 0 then
     icFuel "inference"
   else
-    case withOperand expr of
+    case handlerValueOperand expr of
       Just rewritten => inferEFuelHint (fuel - 1) globals ctx ec rewritten expected
       Nothing =>
-        case handleOperand expr of
-          -- handle 标记必须先于 perform/EApp 分解拦截（否则标记名会被当普通变量解析）。
-          Just _ => inferEFuel (fuel - 1) globals ctx ec expr
+        case withOperand expr of
+          Just rewritten => inferEFuelHint (fuel - 1) globals ctx ec rewritten expected
           Nothing =>
-            case performOperand expr of
-              -- perform 标记必须先于 EApp 分解拦截（否则会把标记名当普通变量解析）。
+            case handleOperand expr of
+              -- handle 标记必须先于 perform/EApp 分解拦截（否则标记名会被当普通变量解析）。
               Just _ => inferEFuel (fuel - 1) globals ctx ec expr
               Nothing =>
-                case expr of
-                  EApp fn args sp => inferAppFuel (fuel - 1) globals ctx ec fn args (nodeRefSpan sp) (Just expected)
-                  _ => inferEFuel fuel globals ctx ec expr
+                case performOperand expr of
+                  -- perform 标记必须先于 EApp 分解拦截（否则会把标记名当普通变量解析）。
+                  Just _ => inferEFuel (fuel - 1) globals ctx ec expr
+                  Nothing =>
+                    case expr of
+                      EApp fn args sp => inferAppFuel (fuel - 1) globals ctx ec fn args (nodeRefSpan sp) (Just expected)
+                      _ => inferEFuel fuel globals ctx ec expr
 
 -- ---------------------------------------------------------------
 -- 运行入口的未处理效应诊断

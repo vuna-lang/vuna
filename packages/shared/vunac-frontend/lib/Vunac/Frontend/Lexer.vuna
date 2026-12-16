@@ -242,7 +242,9 @@ isKeyword s =
     || s
     == "do"
     || s
-    == "perform" || s == "handle" || s == "with" || s == "infixl" || s == "infixr" || s == "infix"
+    == "perform"
+    || s
+    == "handle" || s == "with" || s == "handler" || s == "infixl" || s == "infixr" || s == "infix"
 
 export classifyIdent : String -> Tok
 classifyIdent s = if isKeyword s then TKw s else TIdent s
