@@ -7,12 +7,14 @@
 -- 折叠不改变求值次数（构造子值本来就在启动期建好）；被丢掉的其余字段也只是引用，
 -- 不会执行。其它形状原样保留。
 --
--- 边界：只 import Base 与 `Ir.*`；不改 ABI、运行时与栈帧布局。
+-- 边界：只 import Base、`Vunac.Base.Check`（`Ir.Analysis` 的分组结果）与 `Ir.*`；不改 ABI、
+-- 运行时与栈帧布局。
 module Vuna.Target.Native.Devirt where
 
 import Base
 import Base.Container.HashMap as HashMap
 import Base.Data.String as String
+import Vunac.Base.Check
 import Vuna.Ir.Analysis as Analysis
 import Vuna.Ir.Model
 import Vuna.Ir.Sym
@@ -20,11 +22,63 @@ import Vuna.Ir.FamilyShape as Layout
 import Vuna.Ir.Synthetic as Synthetic
 
 -- | 对定义表跑一遍去虚化；返回（新定义表、是否有改写）。
+--
+-- 折叠源表里**不含参与字典引用环的 CAF**：一次命中会把字典构造子的实参复制到命中点，
+-- 而递归字典（`Show (T a)` 的方法体引用 `Show (T a)` 自己的字典）复制出来的方法体里又
+-- 含有对同一个字典的投影，新位置仍然命中——单遍放大成 `devirtDepth` 层扇出，下一遍再从
+-- 上一遍的产物起算。深度上限拦不住它：放大是跨遍的乘积关系，规模不收敛。
 export devirtualizeDefs : List (String, List (Int, String)) -> List IrDef -> (List IrDef, Bool)
 devirtualizeDefs recs defs =
   let
     tbl = HashMap.insertAll (map (\d => (irDefName d, d)) defs) (HashMap.fromList [])
-  in devirtDefsGo tbl recs [] False defs
+    recDicts = HashMap.ofNames (cyclicDictNames tbl defs)
+    foldTbl =
+      HashMap.insertAll
+        (map (\d => (irDefName d, d)) (filter (\d => not (HashMap.member (irDefName d) recDicts)) defs))
+        (HashMap.fromList [])
+  in devirtDefsGo foldTbl recs [] False defs
+
+-- | 落在字典引用环上的定义名。字典 CAF 的构造子实参里引用的其它字典 CAF 连成有向图，
+-- 环上的节点（含自引用）折叠不收敛，见 `devirtualizeDefs`。
+cyclicDictNames : HashMap String IrDef -> List IrDef -> List String
+cyclicDictNames tbl defs =
+  let
+    dictDefs = filter (\d => isDictCaf tbl d) defs
+    names = map (\d => irDefName d) dictDefs
+    adj = map (\d => (irDefName d, dictEdges tbl d)) dictDefs
+    adjT = Analysis.adjTblOf adj
+  in case Analysis.groupNames adj names of
+    -- 分组内部错时保守处理：所有字典都不折（不折只多一次运行时读字段）。
+    ErrC _ => names
+    OkC groups => concatMap (cyclicGroup adjT) groups
+
+cyclicGroup : HashMap String (List String) -> List String -> List String
+cyclicGroup adjT group =
+  case group of
+    -- 单点 SCC 只有自引用时才是环。
+    [x] => if memName x (Analysis.neighborsOf adjT x) then [x] else []
+    _ => group
+
+-- | 字典 CAF 的折叠出边：构造子实参里出现的全局名（其它形状的边由 `groupNames` 按
+-- 「节点集合」过滤掉，这里不必预先裁剪）。
+dictEdges : HashMap String IrDef -> IrDef -> List String
+dictEdges tbl d =
+  case dictCafArgs tbl d of
+    Just args => concatMap (\a => Analysis.irGlobalsOf a) args
+    Nothing => []
+
+-- | 字典 CAF：零参、体（剥掉 cast / 空 λ）是 `Dict_*` 构造子；返回构造子实参。
+dictCafArgs : HashMap String IrDef -> IrDef -> Maybe (List Ir)
+dictCafArgs tbl d =
+  case cafCtorOf tbl (irDefName d) of
+    Just (fam, _ctor, args) => if isDictFam fam then Just args else Nothing
+    Nothing => Nothing
+
+isDictCaf : HashMap String IrDef -> IrDef -> Bool
+isDictCaf tbl d =
+  case dictCafArgs tbl d of
+    Just _ => True
+    Nothing => False
 
 devirtDefsGo : HashMap String IrDef -> List (String, List (Int, String)) -> List IrDef -> Bool -> List IrDef -> (List IrDef, Bool)
 devirtDefsGo _ _ acc changed [] = (reverse acc, changed)
@@ -385,6 +439,8 @@ usesAltMValue _ Nothing = 0
 usesAltMValue b (Just a) = usesBinderValue b a.irAltBody
 
 -- | CAF 定义体 → 构造子族与实参；只认零参定义、体剥掉 cast / 空 λ 后是构造子。
+--   `tbl` 由 `devirtualizeDefs` 建好：参与字典引用环的 CAF 不在表里，因此这里也拒绝
+--   折叠它们。
 cafCtorOf : HashMap String IrDef -> String -> Maybe (String, String, List Ir)
 cafCtorOf tbl g =
   case HashMap.lookup g tbl of
