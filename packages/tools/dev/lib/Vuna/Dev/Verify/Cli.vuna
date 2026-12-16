@@ -676,10 +676,12 @@ surfaceOf f =
 -- | 计划渲染：plain / `--json` / `--matrix`。
 renderPlan : Parsed -> Plan -> String
 renderPlan parsed plan =
-  if flagSet parsed "matrix" then
-    renderMatrix plan.planItems
+  let
+    maxJobs = maxInt 0 (flagInt 0 parsed "max-jobs")
+  in if flagSet parsed "matrix" then
+    renderMatrix maxJobs plan.planItems
   else if flagSet parsed "json" then
-    renderJson plan
+    renderJson maxJobs plan
   else if isEmpty plan.planItems then
     "(no checks)\n"
   else
@@ -712,11 +714,13 @@ omittedText xs = "\nomitted: " ++ join ", " (map renderOmitted xs)
 renderOmitted : (String, String) -> String
 renderOmitted (id, issue) = "${id}(${issue})"
 
--- | 内部：计划 JSON。
-renderJson : Plan -> String
-renderJson plan =
+-- | 内部：计划 JSON。`groups` 是 matrix 的输入（见 [groupJobs]）。
+renderJson : Int -> Plan -> String
+renderJson maxJobs plan =
   "{\"profile\":\"${plan.planProfile}\",\"side\":\"${plan.planSide}\",\"warm\":\"${plan.planWarm}\",\"estimatedSeconds\":${strOfInt plan.planEstimated},\"items\":["
     ++ join "," (map jsonItem plan.planItems)
+    ++ "],\"groups\":["
+    ++ join "," (matrixEntries maxJobs plan.planItems)
     ++ "],\"deferred\":["
     ++ join "," (map jsonDeferred plan.planDeferred)
     ++ "],\"omitted\":[" ++ join "," (map jsonOmitted plan.planOmitted) ++ "]}\n"
@@ -734,26 +738,31 @@ jsonDeferred (id, owner) = "{\"id\":\"${id}\",\"owner\":\"${owner}\"}"
 jsonOmitted : (String, String) -> String
 jsonOmitted (id, issue) = "{\"id\":\"${id}\",\"issue\":\"${issue}\"}"
 
--- | matrix：fast 合一个 core 项，其余按 1 个一组打包；每项自带并发度、
--- 编译器输入与完整计划顺序（执行层用它做跨项去重）。
-renderMatrix : List PlanItem -> String
-renderMatrix items =
-  let
-    order = join " " (map refOf items)
-    fast = filter isFastItem items
-    heavy = filter (\item => isSlowItem item) items
-    coreEntry =
-      if isEmpty fast then [] else [matrixEntry "core" (map refOf fast) 4 (anyStage1 fast) order]
-    heavyEntries = map (\item => heavyEntry item order) heavy
-    entries = append coreEntry heavyEntries
-  in if isEmpty entries then
-    "{\"item\":[{\"name\":\"none\",\"refs\":\"\",\"jobs\":1,\"native\":false,\"order\":\"\"}]}\n"
-  else
-    "{\"item\":[" ++ join "," entries ++ "]}\n"
+-- | matrix：`groupJobs` 装箱后的组；每组自带并发度、编译器输入与完整计划顺序
+-- （执行层用它做跨项去重）。
+renderMatrix : Int -> List PlanItem -> String
+renderMatrix maxJobs items = "{\"item\":[" ++ join "," (matrixEntries maxJobs items) ++ "]}\n"
 
--- | 内部：执行项的 ref（带分片）。
-refOf : PlanItem -> String
-refOf item = if item.itemShard == "" then item.itemId else "${item.itemId}@${item.itemShard}"
+-- | 内部：matrix 项（`--matrix` 与 plan JSON 的 `groups` 共用）。
+matrixEntries : Int -> List PlanItem -> List String
+matrixEntries maxJobs items =
+  let
+    groups = groupJobs maxJobs items
+    order = join " " (map planItemRef items)
+  in if isEmpty groups then
+    [matrixEntry "none" [] 1 False ""]
+  else
+    map (\group => groupEntry group order) groups
+
+-- | 内部：一组 → 一条 matrix 项。
+groupEntry : JobGroup -> String -> String
+groupEntry group order =
+  matrixEntry
+    group.jgName
+    (map planItemRef group.jgItems)
+    group.jgJobs
+    (anyStage1 group.jgItems)
+    order
 
 -- | 内部：任一项需要 stage1 编译器。
 anyStage1 : List PlanItem -> Bool
@@ -778,18 +787,6 @@ strOfInt n = strFromInt n
 unknownNeedsOf : CheckSpec -> List String
 unknownNeedsOf spec =
   map (\n => "${spec.checkName}:${n}") (filter (\n => not (memName n knownNeeds)) spec.checkNeeds)
-
--- | 内部：重件的 matrix 项。
-heavyEntry : PlanItem -> String -> String
-heavyEntry item order = matrixEntry (refOf item) [refOf item] 1 (item.itemSubject == "stage1") order
-
--- | 内部：是否 fast。
-isFastItem : PlanItem -> Bool
-isFastItem item = item.itemCost == "fast"
-
--- | 内部：是否非 fast。
-isSlowItem : PlanItem -> Bool
-isSlowItem item = item.itemCost /= "fast"
 
 -- | 内部：累加估算。
 addEstimate : Int -> PlanItem -> Int

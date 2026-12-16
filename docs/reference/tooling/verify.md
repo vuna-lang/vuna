@@ -118,6 +118,10 @@ exit = 0
     { "id": "vuna-tests-core", "cost": "standard", "shard": "0/2", "estimate": 250, "subject": "anchor" },
     { "id": "vuna-tests-e2e", "cost": "slow", "shard": "0/3", "estimate": 300, "subject": "anchor" }
   ],
+  "groups": [
+    { "name": "core", "refs": "vuna-hygiene vuna-typecheck-compiler", "jobs": 4, "native": false, "order": "..." },
+    { "name": "batch-1", "refs": "vuna-tests-core@0/2", "jobs": 4, "native": false, "order": "..." }
+  ],
   "deferred": [
     { "id": "vuna-native-conformance", "owner": "nightly" }
   ],
@@ -134,6 +138,10 @@ exit = 0
 - `estimatedSeconds`：计划内条目累计耗时估计，受 profile 预算约束。
 - `items[]`：实际要执行的检查；`shard` 为 `i/N` 的条目由执行层按切片选出本项 case；
   `subject` 是该条目的编译器输入（`anchor` / `stage1`），CI 用它决定 devShell 与 stage1 预热。
+- `groups[]`：执行 matrix 的组（`name` / `refs` / `jobs` / `native` / `order`）。`--max-jobs N`
+  是组数上限：fast 项仍合成 `core`，其余按估算 LPT 装箱成至多 `N-1` 组（0 = 不装箱，每项一组）。
+  每个 job 都要独立的 runner、checkout 与预热，超出并发额度只会排队，所以 CI 固定传
+  `--max-jobs 12`；组内由 `jobs` 个 check 并行。
 - `deferred[]`：因预算未进入本次计划、由 `owner` 指定的 profile 承接。
 - `omitted[]`：`release` profile 显式挂起的检查（`name` + `issue`），来自
   `checks/data/release-omissions.toml`；只有 `release` 会输出非空。
