@@ -9,25 +9,11 @@
 #   sha256   产物的 SRI 摘要（`sha256-<base64>`）
 #
 # 口径见 docs/reference/compiler/bootstrap.md；lock 由 `scripts/release/pin-bootstrap.sh` 更新。
-{ lib }:
+{ }:
 let
-  lines = lib.splitString "\n" (builtins.readFile ../../bootstrap.lock);
+  lock = builtins.fromTOML (builtins.readFile ../../bootstrap.lock);
 
-  field =
-    name:
-    let
-      prefix = name + " = ";
-      line = lib.findFirst (l: lib.hasPrefix prefix (lib.trim l)) null lines;
-      found =
-        if line == null then
-          throw "bootstrap.lock 缺少 ${name}"
-        else
-          lib.trim (lib.removePrefix prefix (lib.trim line));
-    in
-    if lib.hasPrefix "\"" found && lib.hasSuffix "\"" found then
-      lib.removeSuffix "\"" (lib.removePrefix "\"" found)
-    else
-      found;
+  field = name: lock.${name} or (throw "bootstrap.lock 缺少 ${name}");
 in
 {
   version = field "version";
