@@ -1733,17 +1733,17 @@ genDivInto bud st pool a (DivShift k) =
           if nonNeg then
             let
               instrs = if k == 0 then ins else append ins [IBinReg "shr" r (OpImm k)]
-            in mkPlan (r) (instrs) (s :: rest)
+            in Just (r, instrs, s :: rest)
           else if k <= 30 then
             let
               -- `(x + sign(x)*(2^k-1)) >> k`，向零截断；lea 位移是 imm32。
               instrs = append ins [ITest r r, ILeaMem s r (ipow2 k - 1), ICmov "cmovns" s (OpReg r), IBinReg "sar" s (OpImm k)]
-            in mkPlan (s) (instrs) (r :: rest)
+            in Just (s, instrs, r :: rest)
           else
             let
               -- k > 30 时偏置装不进 imm32：先取符号掩码 `sign>>(64-k) = 2^k-1`。
               instrs = append ins [IMov (OpReg s) (OpReg r), IBinReg "sar" s (OpImm 63), IBinReg "shr" s (OpImm (64 - k)), IBinReg "add" r (OpReg s), IBinReg "sar" r (OpImm k)]
-            in mkPlan (r) (instrs) (s :: rest)
+            in Just (r, instrs, s :: rest)
         [] => Nothing
 genDivInto bud st pool a (DivMagic _ m shift) =
   case genScalarIntoW (bud - 1) st pool a of
@@ -1768,7 +1768,7 @@ genDivInto bud st pool a (DivMagic _ m shift) =
                 :: filter
                   (\x => not (sameReg x s1) && not (sameReg x s2) && not (sameReg x s3) && not (sameReg x Rax))
                   poolAfter
-          in mkPlan (s1) (instrs) (outPool)
+          in Just (s1, instrs, outPool)
         _ => Nothing
 genDivInto bud st pool a (DivIdiv c) =
   if memReg Rax pool then
@@ -1781,7 +1781,7 @@ genDivInto bud st pool a (DivIdiv c) =
             let
               toRax = if sameReg r0 Rax then [] else [IMov (OpReg Rax) (OpReg r0)]
               instrs = append ins0 (append toRax [ICqo, IMov (OpReg s) (OpImm c), IDiv s])
-            in mkPlan (Rax) (instrs) (r0 :: s :: rest)
+            in Just (Rax, instrs, r0 :: s :: rest)
           [] => Nothing
   else
     Nothing
@@ -1799,17 +1799,6 @@ scalarRetryDepth = 5
 scalarDepthBudget : Int
 scalarDepthBudget = 24
 
--- | 标量计划的唯一构造点：**结果寄存器不留在空闲池里**，池里也没有重复项。
---   违反这两条时父节点会把还活着的结果寄存器当 scratch，输出静默错值（常量除法的
---   magic / idiv 路径踩过）。在这里归一，而不是让每个返回点各自维护池。
-export mkPlan : Reg -> List Instr -> List Reg -> Maybe (Reg, List Instr, List Reg)
-mkPlan r ins pool = Just (r, ins, dedupeRegs (filter (\x => not (sameReg x r)) pool))
-
--- | 去掉重复寄存器（保留首次出现）。
-dedupeRegs : List Reg -> List Reg
-dedupeRegs [] = []
-dedupeRegs (x :: rest) = if memReg x rest then dedupeRegs rest else x :: dedupeRegs rest
-
 -- | 把纯标量表达式选进寄存器：只接受字面量、槽变量、标量 cast 与白名单 `IrRtApp`；
 --   返回结果寄存器、指令与回收后的寄存器池。其它形态返回 Nothing（整棵子树回退）。
 --
@@ -1823,13 +1812,13 @@ genScalarIntoW fuel st pool ir = if fuel <= 0 then Nothing else genScalarIntoCor
 genScalarIntoCore : Int -> FGen -> List Reg -> Ir -> Maybe (Reg, List Instr, List Reg)
 genScalarIntoCore _ st pool (IrInt n) =
   case pool of
-    r :: rest => mkPlan (r) ([IMov (OpReg r) (OpImm n)]) (rest)
+    r :: rest => Just (r, [IMov (OpReg r) (OpImm n)], rest)
     [] => Nothing
 genScalarIntoCore _ st pool (IrVar b) =
   case lookupBinder b st.fgSlots of
     Just slot =>
       case pool of
-        r :: rest => mkPlan (r) ([IMov (OpReg r) (OpMem $ PtrRef Rbp $ nativeSlotOff slot)]) (rest)
+        r :: rest => Just (r, [IMov (OpReg r) (OpMem $ PtrRef Rbp $ nativeSlotOff slot)], rest)
         [] => Nothing
     Nothing => Nothing
 -- | 零参 CAF 单元里的标量：直接读槽，不再经由通用全局取值路径。
@@ -1838,7 +1827,7 @@ genScalarIntoCore _ st pool (IrGlobal name) =
     Just d =>
       if isCafDef d then
         case pool of
-          r :: rest => mkPlan (r) ([IMov (OpReg r) (OpRip (nativeCafCellLabel name))]) (rest)
+          r :: rest => Just (r, [IMov (OpReg r) (OpRip (nativeCafCellLabel name))], rest)
           [] => Nothing
       else
         Nothing
@@ -1886,7 +1875,7 @@ genScalarIntoCore bud st pool (IrIf c t e) =
   case boolSelectModeOf t e of
     Just mode =>
       case genScalarIntoCore bud st pool c of
-        Just (r, ins, restPool) => mkPlan (r) (append ins (boolSelectInstrs mode r)) (restPool)
+        Just (r, ins, restPool) => Just (r, append ins (boolSelectInstrs mode r), restPool)
         Nothing => Nothing
     Nothing => Nothing
 genScalarIntoCore _ _ _ _ = Nothing
@@ -1894,7 +1883,7 @@ genScalarIntoCore _ _ _ _ = Nothing
 genScalarOpW : Int -> FGen -> List Reg -> ScalarOp -> List Ir -> Maybe (Reg, List Instr, List Reg)
 genScalarOpW _ st pool (ScalarConst n) _ =
   case pool of
-    r :: rest => mkPlan (r) ([IMov (OpReg r) (OpImm n)]) (rest)
+    r :: rest => Just (r, [IMov (OpReg r) (OpImm n)], rest)
     [] => Nothing
 genScalarOpW bud st pool (ScalarCmp cc) args =
   if not (memReg Rax pool) then
@@ -1910,13 +1899,13 @@ genScalarOpW bud st pool (ScalarCmp cc) args =
               Just (rB, inB, rest) =>
                 let
                   res = scalarInstrs (ScalarCmp cc) rA rB
-                in mkPlan (firstOf res) (append inA $ append inB $ append [IBinReg "xor" Rax (OpReg Rax)] (secondOf res)) (rA :: rB :: rest)
+                in Just (firstOf res, append inA $ append inB $ append [IBinReg "xor" Rax (OpReg Rax)] (secondOf res), rA :: rB :: rest)
               Nothing => Nothing
           Nothing => Nothing
       _ => Nothing
 genScalarOpW _ st pool ScalarNatFromInt [IrInt n] =
   case pool of
-    r :: rest => mkPlan (r) ([IMov (OpReg r) (OpImm (if n < 0 then 0 else n))]) (rest)
+    r :: rest => Just (r, [IMov (OpReg r) (OpImm (if n < 0 then 0 else n))], rest)
     [] => Nothing
 genScalarOpW bud st pool ScalarNatFromInt args =
   case args of
@@ -1929,7 +1918,7 @@ genScalarOpW bud st pool ScalarNatFromInt args =
                 s :: rest2 =>
                   let
                     res = scalarInstrs ScalarNatFromInt r0 s
-                  in mkPlan (firstOf res) (append ins0 (secondOf res)) (s :: rest2)
+                  in Just (firstOf res, append ins0 (secondOf res), s :: rest2)
                 [] => Nothing
             Nothing => Nothing
         [] => Nothing
@@ -1948,7 +1937,7 @@ genScalarOpGeneric _ st pool op [] =
     r :: rest =>
       let
         res = scalarInstrs op r r
-      in mkPlan (firstOf res) (secondOf res) (r :: rest)
+      in Just (firstOf res, secondOf res, r :: rest)
     [] => Nothing
 genScalarOpGeneric bud st pool op [a] =
   case pool of
@@ -1957,7 +1946,7 @@ genScalarOpGeneric bud st pool op [a] =
         Just (r0, ins0, pool0) =>
           let
             res = resOf op r0 r0
-          in mkPlan (firstOf res) (append ins0 (secondOf res)) (pool0)
+          in Just (firstOf res, append ins0 (secondOf res), pool0)
         Nothing => Nothing
     [] => Nothing
 genScalarOpGeneric bud st pool op [a, b] =
@@ -1995,7 +1984,7 @@ genScalarBinLeftFirst bud st pool op a b =
           Just (rB, inB, restB) =>
             let
               res = resOf op rA rB
-            in mkPlan (firstOf res) (append inA $ append inB $ secondOf res) (rB :: restB)
+            in Just (firstOf res, append inA (append inB (secondOf res)), rB :: restB)
           Nothing => Nothing
     Nothing => Nothing
 
@@ -2011,7 +2000,7 @@ genScalarBinRightFirst bud st pool op a b =
           Just (rA, inA, restA) =>
             let
               res = resOf op rA rB
-            in mkPlan (firstOf res) (append inB $ append inA $ secondOf res) (rB :: restA)
+            in Just (firstOf res, append inB (append inA (secondOf res)), rB :: restA)
           Nothing => Nothing
     Nothing => Nothing
 
@@ -2072,7 +2061,7 @@ genScalarBinInto bud st pool a b mk =
         Just (rB, inB, restB) =>
           let
             res = mk rA rB
-          in mkPlan (firstOf res) (append inA $ append inB $ secondOf res) (rB :: restB)
+          in Just (firstOf res, append inA (append inB (secondOf res)), rB :: restB)
         Nothing => Nothing
     Nothing => Nothing
 
