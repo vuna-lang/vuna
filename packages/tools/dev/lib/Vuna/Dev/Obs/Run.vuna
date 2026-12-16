@@ -13,8 +13,7 @@
 -- `vuna-<pid>.jsonl`，互不截断）。`--out FILE` 是**最终产物**：只产出一份时逐字节写到
 -- FILE，多份时按成员合并成一份合法 trace 再写入；没有 `--out` 时逐行打印各分文件路径。
 --
--- 只覆盖 `VUNA_OBS*` 这组 env；`--obs` / `--obs-level` 是运行时 argv，由子命令自己读，
--- 这里不透传也不注入。子进程没产出 trace（level 0 / 忽略 env / 在开文件前失败退出）不是
+-- 只覆盖 `VUNA_OBS*` 这组 env；观测没有运行时 argv 开关，这里不透传也不注入。子进程没产出 trace（level 0 / 忽略 env / 在开文件前失败退出）不是
 -- 错误：打印 `no trace file produced` 后仍返回子命令退出码。规范见
 -- `docs/reference/tooling/observability.md` §2（开关）与 §7 `run`。
 module Vuna.Dev.Obs.Run where

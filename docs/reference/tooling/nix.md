@@ -87,7 +87,7 @@
 | --- | --- |
 | `main` | 最新提交（不稳定） |
 | `stable` / `latest` | 最近一次正式版；当前还没有正式版 |
-| `unstable` / `alpha` | 任何阶段的最近一次发布（当前 `0.1.0-alpha.4`） |
+| `unstable` / `alpha` | 任何阶段的最近一次发布（与 `bootstrap.lock` 同一版） |
 
 flake 里只声明 `x86_64-linux`：锚点是该架构的发布产物，且构建期要执行它。
 
@@ -97,7 +97,7 @@ profile 安装（`packages.<system>.default` = `vuna`）：
 
 ```console
 nix profile install github:vuna-lang/vuna                    # main
-nix profile install github:vuna-lang/vuna/v0.1.0-alpha.4      # 发布 tag
+nix profile install github:vuna-lang/vuna/v0.1.0-alpha.7      # 发布 tag
 nix profile install .#vuna                                    # 当前 checkout
 ```
 
@@ -128,7 +128,7 @@ flake 的 `nixConfig` 里声明了 cachix substituter；它只对**顶层** flak
 ```nix
 {
   inputs.vuna.url = "github:vuna-lang/vuna";                 # main
-  # inputs.vuna.url = "github:vuna-lang/vuna/v0.1.0-alpha.4"; # tag
+  # inputs.vuna.url = "github:vuna-lang/vuna/v0.1.0-alpha.7"; # tag
   # inputs.vuna.url = "github:vuna-lang/vuna?rev=<sha>";      # 精确 pin
   inputs.nixpkgs.follows = "vuna/nixpkgs";
 

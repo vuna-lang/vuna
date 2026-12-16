@@ -8,7 +8,7 @@
 ## 包元信息（`vuna.toml` 子集）
 
 包元信息用 `vuna.toml`（TOML 子集）：`[package]`（`name`）、`[workspace]`（members）、
-`[export]`（modules）、`[diagnostics]`（format / warnings / max-errors，见
+`[export]`（modules）、`[diagnostics]`（format / warnings / max-errors / lang / deny-warnings，见
 [diagnostics.md](../compiler/diagnostics.md)）、`[dependencies]`（依赖声明，见下）、
 `[app-dependencies]` / `[test-dependencies]`（只作用于 app / test 作用域）、`[layers]`
 （包内模块的依赖方向）、`[lint]`（lint 配置；编译器只做 TOML 结构放行，schema 由

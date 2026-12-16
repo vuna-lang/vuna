@@ -27,8 +27,8 @@ IR 视图见 [debugging.md](debugging.md)；门禁分组见 [testing-gates.md](t
   不用绝对墙钟。
 - 每个档位用**独立空 `VUNA_PKG_STATE`**（`VUNA_PKG_STATE=$(mktemp -d)`），否则上一档的缓存会
   混进读数。
-- `fmt --check` 省略 PATH 时会扫到 `packages/*/*/tests/fixtures` 并因夹具缺 manifest 以 exit 2 结束
-  （不是格式漂移）；测整仓格式化用 `checks.vuna-hygiene` 的口径（各包，含 `tests/fixtures` 夹具）。
+- `fmt --check` 省略 PATH 时跳过 `tests/fixtures/` 与 `tests/cases/`（夹具是故意的反例），
+  只扫 workspace 各包源码目录；整仓口径由 `checks.vuna-hygiene` 兜底。
 
 ## 读数与基线
 

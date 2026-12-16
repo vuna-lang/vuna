@@ -7,7 +7,7 @@
 
 ## 一句话
 
-生成代码里带一个**零成本默认**的观测运行时：打开 `VUNA_OBS=1..3` 或 `--obs` 后，它把
+生成代码里带一个**零成本默认**的观测运行时：打开 `VUNA_OBS=1..3` 后，它把
 span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个探针只付一次整数比较 +
 一个布尔分支（级别在模块初始化时读入）。文本日志（`log!` + `VUNA_LOG`）不进 trace。
 
@@ -17,7 +17,7 @@ span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个�
 | --- | --- | --- |
 | O1 | **规范格式 = Chrome Trace Event JSONL**（schema `vuna-obs 1`）；`.cpuprofile` / speedscope / folded 都是它的**换算** | Perfetto / `chrome://tracing` 原生可开；每行一事件，崩溃可截断容忍 |
 | O2 | 观测是**运行时契约的一部分**（隐藏原语 `@vuna@obs@*`），不是工具链私有 hack | 与文本日志 `log!` 同策略：纯函数可调用（深部纯核心探针不需要把签名 effect 化，见 gh#140）、核心求值归约 no-op；编译器自带包装，应用经生态库使用 |
-| O3 | **默认关闭**，显式打开（`VUNA_OBS=1..3` / `--obs` / `--obs-level N`） | 绝对性能读数必须来自关闭口径；关闭路径 = 一次整数比较 |
+| O3 | **默认关闭**，显式打开（`VUNA_OBS=1..3`） | 绝对性能读数必须来自关闭口径；关闭路径 = 一次整数比较 |
 | O4 | 分级：`0` 关；`1` 阶段 span + 计数；`2` 逐定义 span；`3` 采样（CPU/内存） | 每级成本有上界，见「成本纪律」 |
 | O5 | trace 是**普通文件**，绝不进对象库 / 缓存载荷 / 包产物 | 时间戳使产物非确定性；进缓存会污染命中 |
 | O6 | 生成产物**不注入** `#line`，也不产 DWARF；codegen 前用 `Ir.Synthetic` 剥掉位置标注 | 产物逐字节确定、不依赖源文件绝对路径；代价是 `gdb` / `perf` / 运行时报告拿不到 `.vuna` 行，报告只剩 `vuna: runtime error: <原因>` |
@@ -27,15 +27,13 @@ span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个�
 | O10 | 内存观测 = 堆计数器（live / 累计分配，便宜、确定）+ 可选的分配栈（level 3，按分配字节数抽样）+ 进程 RSS / 峰值 RSS（`${VUNA_OBS_PROC:-/proc}/self/status` 的 `VmRSS` / `VmHWM`） | 一次读 procfs 同时给当前与峰值，不额外引入 `getrusage`；非 Linux / procfs 读不到时写 `vuna.mark.mem.rss.unavailable`，不伪造读数 |
 | O11 | **不提供 live 调试服务**：trace 只经离线工具消费——`summarize` / `validate` / `convert`（含 `--to cpuprofile`，供 Chrome DevTools 之类的外部工具打开） | 观测面只维护一条离线 trace 通道，不引入第二套调试协议 |
 | O12 | **native 后端实现 level 1–2 的叶子事件**（mark / counter / span，含 label 与嵌套；`obsSpan` 应用 thunk 并包住事件）、**CPU / 内存采样**（样本带沿 `rbp` 链展开的栈）与 **GC / RSS 读数**：CPU 走 `ITIMER_PROF` + SIGPROF，内存走分配钩子按字节数抽样，`sampleStop` 写 `heap.words` / `alloc.words` / `rss_bytes` / `peak_rss_bytes`；入口的两条离开路径（`selfExit` / 正常返回）在结束时补一次 flush（采样仍在跑就走 `sampleStop`）；所有事件受 `VUNA_OBS_MAX_BYTES` 硬上限保护；wasm 的 **obs** 仍是全 no-op 桩（文本日志不受影响） | native 的 trace 走 `vuna-obs 1` schema；每事件一次 `write`、关闭路径一次整数比较。栈帧是 PC 字符串（叶在前，返回地址已 `-1` 指回 `call`），用 `addr2line -e <bin> <pc>` 归因（静态产物保留符号）。wasm 的 span 只透传 thunk，不写事件；wasm 的采样同样是 no-op 桩，退出 flush 没有可写的东西 |
-| O13 | `--obs` 系旗标由**运行时读原始 argv**；跨进程只认 env（`VUNA_OBS`）；文本日志只认 `VUNA_LOG*` env，没有 argv 开关 | ambient 配置是既定取舍（DEC-log-ambient）；子进程由 `vuna-dev obs run` 负责设 env |
+| O13 | 观测与日志的开关都只认 env（`VUNA_OBS*` / `VUNA_LOG*`），没有运行时 argv 开关 | ambient 配置是既定取舍（DEC-log-ambient）；子进程由 `vuna-dev obs run` 负责设 env |
 | O14 | 应用面库层放在生态包 `vuna-obs`（模块 `Obs`），**标准库不内置观测 API** | 标准库只留语言/运行时；运行时原语仍是契约，编译器用 `Vunac.Base.CompilerObs` 自带包装，不依赖生态包 |
 
 ## 开关与级别
 
 | 开关 | 作用域 | 语义 |
 | --- | --- | --- |
-| `--obs` | 运行时 argv | 等同 `--obs-level 2` |
-| `--obs-level N` / `--obs-level=N` | 运行时 argv | 显式级别 0..3（0 = 关，覆盖 env） |
 | `VUNA_OBS=N` | env | 默认级别（缺省 0） |
 | `VUNA_OBS_FILE` | env | 精确输出文件；**只适合单进程**（整棵进程树共用同一路径会互相截断），多进程用 `VUNA_OBS_DIR` |
 | `VUNA_OBS_DIR` | env | 目录；文件名 `vuna-<pid>.jsonl`。运行时没有缺省目录：`VUNA_OBS_DIR` 与 `VUNA_OBS_FILE` 都没设时观测不落盘（缺省目录只由 `vuna-dev obs run` 提供） |
@@ -337,8 +335,8 @@ vuna-dev obs validate TRACE
     子进程统一拿到本次运行专属的 `VUNA_OBS_DIR`，跑完后把其中的 `vuna-*.jsonl` 合并成
     一份写到 FILE（只有一份时逐字节拷贝；合并失败打印 `error:` 与分文件路径，退出码仍是
     子命令的）。没有 `--out` 时保留该目录并逐行列出 `vuna-*.jsonl`；
-  - 用户命令在 `--` 之后原样透传（不注入 argv、不拼 shell 片段）；`--obs` / `--obs-level`
-    是运行时 argv，由子命令自己读，`run` 不代设。
+  - 用户命令在 `--` 之后原样透传（不注入 argv、不拼 shell 片段）；观测没有运行时 argv
+    开关，只认 `VUNA_OBS*` env，`run` 不代设子命令之外的级别。
   - 子进程没产出 trace（level 0、或它不读 `VUNA_OBS*`）不算错误——打印
     `no trace file produced` 并仍返回子命令退出码；除 `--out` 的合并外，`run` 不做 trace
     后处理（不自动 validate / summarize），需要时组合子命令。

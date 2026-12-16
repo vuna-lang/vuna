@@ -47,12 +47,13 @@
 
 | 插件 | 域 | 提供 |
 | --- | --- | --- |
-| `vuna-toolchain` | `toolchain` | run / doc / search / deps / store |
+| `vuna-toolchain` | `toolchain` | run / doc / deps |
 | `vuna-fmt` | `fmt` | fmt |
 | `vuna-lint` | `lint` | lint |
 | `vuna-lsp` | `lsp` | lsp |
 | `vuna-repl` | `repl` | repl |
 | `vuna-test` | `test` | test |
+| `vuna-cost` | `cost` | cost report / analyze / frontier / check / recompute |
 | `vunac` | `compiler` | check / build / pack / compile；裸 flag（未知 flag 提示）也转给它（已删 flag 提示的真源） |
 | `vuna-dev` | `dev` | 仓库专用的 `vuna-dev …`（obs / errors gen / ir dump / `verify list\|validate\|plan\|run`；`map`/`api`/`errors` 共用 `Vuna.Inspect.*`）；独立包 `packages/tools/dev`，不随产品安装 |
 | `vuna-target-wasm` | `target-wasm` | `--target wasm` 的后端：读 IR 编码、写 `main.wat` + 能力告警 |
@@ -112,6 +113,8 @@ vuna deps pin [DIR]
 vuna deps clean [--dry-run] [DIR]
 vuna deps prune [--dry-run] [DIR]
 
+vuna cost report|analyze|frontier|check|recompute [...]
+
 vuna repl [--history PATH] [FILE|DIR|MODULE]
 vuna lsp [--stdio]
 
@@ -119,8 +122,8 @@ vuna version | -V | --version
 vuna help [<command>...]
 ```
 
-`version` 输出完整版本号：release 是 `<VERSION>+h<源摘要>`，local 额外带
-`.local.<北京日期>[.dirty]`。`<VERSION>` 来自仓库根 `vuna.toml` 的
+`version` 输出完整版本号：release 是 `<VERSION>+h<源摘要>`，local 是
+`<VERSION>.local.<北京日期>+h<源摘要>[.dirty]`。`<VERSION>` 来自仓库根 `vuna.toml` 的
 `[workspace] version`（唯一真源），`h…` 是影响产物的源码内容摘要而不是 commit hash。
 
 完整串写在二进制旁的 `build-version`（与 `bin/`、`build-id` 同级），由产品捆绑包与
@@ -143,7 +146,6 @@ vuna help [<command>...]
 `vuna-dev`（仓库专用，默认帮助只列一行入口）：
 
 ```text
-vuna test [DIR] [--all]         测试入口（包内模块 case / sidecar 与 family；--inventory 走 suite 清单，--pkg-tests-only --inventory 走包内清单）
 vuna-dev verify run --profile NAME [...]  仓库门禁入口；`verify plan` 只看计划（需要 VUNA_DEV）
 vuna-dev map | map find <M> | map impact <M>   源码符号索引（定义 / 引用 / 影响面）
                                                （实现 `Vuna.Toolchain.Inspect.Map`，`vuna run` 与 sidecar `run` 也用它）
@@ -167,9 +169,9 @@ family / cost / matrix 词汇、`VUNA_OBS` 自采样、错误码枚举文档生�
 | --- | --- |
 | `--check` | 只报告不改盘（`fmt` / `doc`） |
 | `--fix` + `--dry-run` | 应用 / 预览自动修复（`lint`）；`check --fix` 只应用 warning 的 machine-applicable suggestion（当前：未使用 import） |
-| `--json` | 单行 JSON 输出（`lint --format json`、`map search`、`errors`、`dev suite`、`dev obs summarize`） |
+| `--json` | 单行 JSON 输出（`lint --format json`、`map search`、`errors`、`dev obs summarize`） |
 | `--format text\|json\|github\|sarif` | 诊断渲染格式（`lint`） |
-| `--jobs auto\|N` | 并行度（`test`；未给出时用 `[test].jobs`，`auto` 强制探测）。进程内线程桶默认关（`VUNA_PAR_THREADS` 打开）；纯 Process 通道（子进程）仍按 `--jobs` 并行 |
+| `--jobs auto\|N` | 并行度（`test`；`vuna test <pkg>` 缺省 1，`--all` 未给出时用 `[test].jobs` 再探测可用核，`auto` 强制探测）。进程内线程桶默认关（`VUNA_PAR_THREADS` 打开）；纯 Process 通道（子进程）仍按 `--jobs` 并行 |
 | `--timeout SECS` | 单个 case 预算的上限（`test`；更紧的 family `timeout` 仍生效；模块 case 只约束运行，wrapper 构建另有构建预算） |
 | `--shard i/N` | 把选中 case 按耗时均分成 N 份、只跑第 i 份（`test`；CI 并行分片） |
 | `--filter` / `--select` / `--ignore` / `--only` / `--cost` / `--matrix` / `--backend` | 可重复筛选（按命令声明） |
@@ -181,9 +183,8 @@ family / cost / matrix 词汇、`VUNA_OBS` 自采样、错误码枚举文档生�
 | `--wasm-opt 0..3` | wasm 产物的 binaryen 优化级别（只对 `pack` 合法；默认 3，`0` = 只汇编不优化） |
 
 **没有第二条全局旗标通路**：每条命令在命令表里声明自己接受的 flag；不属于该命令的
-flag 是 exit 2 的用法错误（附带最近候选建议）。运行时的观测开关（`--obs` /
-`--obs-level`）不走命令表，由 runtime 读原始 argv；文本日志没有 argv 开关，只认
-`VUNA_LOG` 系列 env（见 [logging.md](logging.md)）。
+flag 是 exit 2 的用法错误（附带最近候选建议）。运行时观测与日志只认环境变量
+（`VUNA_OBS*` / `VUNA_LOG*`，见 [observability.md](observability.md) / [logging.md](logging.md)）。
 
 ## 帮助与建议
 
@@ -337,7 +338,7 @@ error。调试与运行时错误的整体工作流见 [debugging.md](debugging.m
 | `RN_` | 名字解析（import/export/限定名/构造子/类型名） | `Base/ErrorCatalog/Resolve.vuna` |
 | `PKG_` | `vuna.toml` 清单解析/校验、包图 | `Base/ErrorCatalog/Package.vuna` |
 | `LD_` | Loader / 包 / 加载诊断 | `Base/ErrorCatalog/Load.vuna` |
-| `IC_` | 编译器内部错误（不变量/燃料耗尽；internal compiler error，exit 2） | `Base/ErrorCatalog/Internal.vuna` |
+| `IC_` | 编译器内部错误（不变量/燃料耗尽；internal compiler error，exit 70） | `Base/ErrorCatalog/Internal.vuna` |
 | `TOOL_` | 工具命令失败（CLI / 插件参数、输入、环境；无源码 span，exit 2） | `Base/ErrorCatalog/Tool.vuna` |
 | `UN_` | 告警（未使用/冗余/遮蔽；severity = warning） | `Base/ErrorCatalog/Usage.vuna` |
 | `LN_` | lint 规则 | `packages/tools/lint/lib/Vuna/Lint/Diagnostics.vuna` |
@@ -441,9 +442,10 @@ CLI 统一使用 0 / 1 / 2 三档（`vuna run` 另透传子进程退出码）：
 - stdout = 结果数据；stderr = 诊断与进度。诊断文本统一 `文件:行:列: [CODE] 消息`
   （Codegen 无位置时省略 `行:列:`），由 `Base.Diagnostic.Render` 渲染。
 - `--json` 是逐命令的稳定形状（`map search` 的结果数组、`errors` 的条目对象、lint 的
-  findings、`dev suite` 的汇总、`dev obs summarize` 的 summary）。不是「所有命令都有
+  findings、`dev obs summarize` 的 summary）。不是「所有命令都有
   JSON」——`check` / `build` / `pack` / `run` 的机器接口是退出码与结构化诊断通道。
-- 无颜色输出（当前不写 ANSI），因此没有 `--color` / `--no-color`。
+- 编译器 / lint / fmt 的诊断不带颜色（不写 ANSI），因此没有 `--color`；REPL 另有
+  `:set color auto|on|off`。
 
 ## 相关阅读
 

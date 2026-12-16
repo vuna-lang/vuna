@@ -11,7 +11,7 @@
 #
 # bump PR 的门禁是 `bump` profile：构建这一版的 stage2（与 stage3 逐字节相同）并在它上面跑
 # 全部登记项，通过后留下 `proof-<digest>`。合并之后 `.github/workflows/release.yml` 只校验
-# proof、组装产物、打 tag、发布 Release，然后自动开一个只改 `bootstrap.lock` 的 PR 把锚点
+# proof、组装产物、打 tag、发布 Release，然后把只改 `bootstrap.lock` 的提交直推 main，把锚点
 # 指到这一版。门禁没过就不要合；失败只浪费一个版本号，修好后重新 bump 即可。
 #
 # 正式版要求 `CHANGELOG.md` 已有 `## [<version>]` 段；预览版不需要（notes 由 git log 生成）。
