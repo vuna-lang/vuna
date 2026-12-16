@@ -67,7 +67,7 @@ foldPiFieldTys fieldTys ty = foldPiFieldTysGo fieldTys 0 ty
 export foldPiFieldTysGo : List Term -> Int -> Term -> Term
 foldPiFieldTysGo [] n ty = ty
 foldPiFieldTysGo (f :: rest) n ty =
-  TPi "_" False RigOmega (shift 0 n f) (foldPiFieldTysGo rest (n + 1) ty)
+  TPi "_" False RigOmega emptyRowTerm (shift 0 n f) (foldPiFieldTysGo rest (n + 1) ty)
 
 -- 精化一个 class：字典 DtData + 方法投影（签名 + 定义体）+ 类表项。
 -- 额外返回「投影名 → 来源 span」表，供 `extraDefsOf` 给生成定义标来源；
@@ -167,7 +167,7 @@ classKindInfer globals ec pname rest methods =
 -- 类参数 binder 的 Pi 链（外到内 = 声明顺序）。binder 是隐式擦除的（字典的类参数）。
 foldParamPis : List (String, Term) -> Term -> Term
 foldParamPis [] body = body
-foldParamPis ((p, k) :: rest) body = TPi p True Rig0 k (foldParamPis rest body)
+foldParamPis ((p, k) :: rest) body = TPi p True Rig0 emptyRowTerm k (foldParamPis rest body)
 
 -- `Dict_C p1 .. pn`：实参 de Bruijn 索引按参数 binder 的声明顺序（pn = 0、p1 = n-1）。
 dictAppTermOf : String -> List String -> Term
@@ -204,7 +204,14 @@ methodProjZip tname params pKinds idx ((mname, mexpr) :: rest) (t :: rest2) =
 methodProjType : String -> List String -> List Term -> Term -> Term
 methodProjType tname params pKinds methodTy =
   let
-    dictPi = TPi "_" True RigOmega (dictAppTermOf (dictTypeName tname) params) (shift 0 1 methodTy)
+    dictPi =
+      TPi
+        "_"
+        True
+        RigOmega
+        emptyRowTerm
+        (dictAppTermOf (dictTypeName tname) params)
+        (shift 0 1 methodTy)
   in foldParamPis (zip params pKinds) dictPi
 
 -- 投影的定义体：`\p1 .. \pn => \d => \x0 .. \x(ar-1) => case d of MkDict_C f0..fn => f_k x0..`
@@ -732,11 +739,11 @@ instTypeOf info =
 instTypeCtx : Term -> List Term -> Int -> Term
 instTypeCtx body [] j = body
 instTypeCtx body (t :: rest) j =
-  instTypeCtx (TPi (ctxDictName j) True RigOmega (shift 0 j t) body) rest (j - 1)
+  instTypeCtx (TPi (ctxDictName j) True RigOmega emptyRowTerm (shift 0 j t) body) rest (j - 1)
 
 instTypeTele : Term -> List (String, Term) -> Term
 instTypeTele body [] = body
-instTypeTele body ((n, k) :: rest) = TPi n True Rig0 k (instTypeTele body rest)
+instTypeTele body ((n, k) :: rest) = TPi n True Rig0 emptyRowTerm k (instTypeTele body rest)
 
 -- 实例里出现 class 没声明的方法 ⇒ 硬错误（不得静默忽略多余方法）。
 -- 方法短名的规范形式：同一方法的两种写法（`eq` 与 `==`、`lt` 与 `<` …）视为同名。
@@ -883,10 +890,10 @@ substInstParamsGo n args depth (t@(TVar nm i sp)) =
       OkC t
   else
     OkC t
-substInstParamsGo n args depth (TPi nm i r dom cod) =
+substInstParamsGo n args depth (TPi nm i r row dom cod) =
   Check.bind
     (substInstParamsGo n args depth dom)
-    (\dom2 => Check.bind (substInstParamsGo n args (depth + 1) cod) (\cod2 => OkC (TPi nm i r dom2 cod2)))
+    (\dom2 => Check.bind (substInstParamsGo n args (depth + 1) cod) (\cod2 => OkC (TPi nm i r row dom2 cod2)))
 substInstParamsGo n args depth (TLam nm r slot sp body) =
   Check.bind
     (substInstParamsSlot n args depth slot)
@@ -1066,8 +1073,8 @@ substMetaTerm m rep t = substMetaTermGo m rep 0 t
 
 substMetaTermGo : Int -> Term -> Int -> Term -> Term
 substMetaTermGo m rep depth (t@(TMeta n)) = if n == m then shift 0 depth rep else t
-substMetaTermGo m rep depth (TPi n i r dom cod) =
-  TPi n i r (substMetaTermGo m rep depth dom) (substMetaTermGo m rep (depth + 1) cod)
+substMetaTermGo m rep depth (TPi n i r row dom cod) =
+  TPi n i r row (substMetaTermGo m rep depth dom) (substMetaTermGo m rep (depth + 1) cod)
 substMetaTermGo m rep depth (TLam n r slot sp b) =
   let
     slot2 =
@@ -1247,7 +1254,7 @@ insertPisAfter n dicts t =
     wrapDictPis dicts t
   else
     case t of
-      TPi name i r d c => TPi name i r d (insertPisAfter (n - 1) dicts c)
+      TPi name i r row d c => TPi name i r row d (insertPisAfter (n - 1) dicts c)
       _ => wrapDictPis dicts t
 
 -- 每个域已按自己的最终层级 quote，包进外层 binder **不再**移动它；只有原来的 codomain
@@ -1257,7 +1264,8 @@ wrapDictPis dicts t = wrapDictPisGo dicts (shift 0 (length dicts) t)
 
 wrapDictPisGo : List (String, Term) -> Term -> Term
 wrapDictPisGo [] t = t
-wrapDictPisGo ((name, dom) :: rest) t = TPi name True RigOmega dom (wrapDictPisGo rest t)
+wrapDictPisGo ((name, dom) :: rest) t =
+  TPi name True RigOmega emptyRowTerm dom (wrapDictPisGo rest t)
 
 -- λ 链同构：字典 binder 是 `RigOmega`（运行时保留，方法投影体要 case 它取字段）。
 insertDictLams : Int -> List DictPlan -> Term -> Term
@@ -1355,7 +1363,7 @@ injectDictGoFuel fuel defName dName appPos depth t =
                       Just t => Just (injectDictGoFuel (fuel - 1) defName dName appPos (depth + 1) t)
                 in Just (mark, bt2, rt2)
         in TLam n r slot2 sp (injectDictGoFuel (fuel - 1) defName dName appPos (depth + 1) b)
-      TPi n i r d c => TPi n i r (injectDictGoFuel (fuel - 1) defName dName appPos depth d) (injectDictGoFuel (fuel - 1) defName dName appPos (depth + 1) c)
+      TPi n i r row d c => TPi n i r row (injectDictGoFuel (fuel - 1) defName dName appPos depth d) (injectDictGoFuel (fuel - 1) defName dName appPos (depth + 1) c)
       TApp f a r sp =>
         case flattenTaggedApp t of
           Just (g, args) => rewriteTaggedSpineFuel (fuel - 1) defName dName appPos depth g args
@@ -1617,7 +1625,7 @@ checkBodyAtEndFuel fuel globals ctx ec body expected sp =
     icFuel "binder check"
   else
     case forceVal ec expected of
-      VPi name implicit rig dom clo => if implicit then if isDictDomain ec dom then bindDictBinderFuel (fuel - 1) globals ctx ec rig name dom clo [] body sp else if isImplicitDomain ctx ec dom then bindIndexBinderFuel (fuel - 1) globals ctx ec rig name dom clo [] body sp else tcErr0 sp ImplicitParamKind else Check.bind (checkE globals ctx ec body expected) (\p => Check.bind (resolveGoalsCtx globals ctx (secondOf p) sp) (\ec2 => OkC (firstOf p, ec2)))
+      VPi name implicit rig _row dom clo => if implicit then if isDictDomain ec dom then bindDictBinderFuel (fuel - 1) globals ctx ec rig name dom clo [] body sp else if isImplicitDomain ctx ec dom then bindIndexBinderFuel (fuel - 1) globals ctx ec rig name dom clo [] body sp else tcErr0 sp ImplicitParamKind else Check.bind (checkE globals ctx ec body expected) (\p => Check.bind (resolveGoalsCtx globals ctx (secondOf p) sp) (\ec2 => OkC (firstOf p, ec2)))
       _ => Check.bind (checkE globals ctx ec body expected) (\p => Check.bind (resolveGoalsCtx globals ctx (secondOf p) sp) (\ec2 => OkC (firstOf p, ec2)))
 
 checkBindersFuel : Int -> List (String, Term) -> Ctx -> Ec -> List Pat -> Expr -> Value -> Span -> Check (Term, Ec)
@@ -1628,7 +1636,7 @@ checkBindersFuel fuel globals ctx ec [] body expected sp =
     let
       forced = forceVal ec expected
     in case forced of
-      VPi name implicit rig dom clo => if implicit then if isDictDomain ec dom then bindDictBinderFuel (fuel - 1) globals ctx ec rig name dom clo [] body sp else if isImplicitDomain ctx ec dom then bindIndexBinderFuel (fuel - 1) globals ctx ec rig name dom clo [] body sp else tcErr0 sp ImplicitParamKind else Check.bind (obsCheck "vuna.elab.term.body" (\_ => checkBodyAtEndFuel (fuel - 1) globals ctx ec body expected sp)) (\p => Check.bind (obsCheck "vuna.elab.term.goals" (\_ => resolveGoalsCtx globals ctx (secondOf p) sp)) (\ec2 => OkC (firstOf p, ec2)))
+      VPi name implicit rig _row dom clo => if implicit then if isDictDomain ec dom then bindDictBinderFuel (fuel - 1) globals ctx ec rig name dom clo [] body sp else if isImplicitDomain ctx ec dom then bindIndexBinderFuel (fuel - 1) globals ctx ec rig name dom clo [] body sp else tcErr0 sp ImplicitParamKind else Check.bind (obsCheck "vuna.elab.term.body" (\_ => checkBodyAtEndFuel (fuel - 1) globals ctx ec body expected sp)) (\p => Check.bind (obsCheck "vuna.elab.term.goals" (\_ => resolveGoalsCtx globals ctx (secondOf p) sp)) (\ec2 => OkC (firstOf p, ec2)))
       _ => Check.bind (obsCheck "vuna.elab.term.body" (\_ => checkE globals ctx ec body expected)) (\p => Check.bind (obsCheck "vuna.elab.term.goals" (\_ => resolveGoalsCtx globals ctx (secondOf p) sp)) (\ec2 => OkC (firstOf p, ec2)))
 checkBindersFuel fuel globals ctx ec (pat :: rest) body expected sp =
   if fuel <= 0 then
@@ -1637,7 +1645,7 @@ checkBindersFuel fuel globals ctx ec (pat :: rest) body expected sp =
     let
       forced = forceVal ec expected
     in case forced of
-      VPi name implicit rig dom clo =>
+      VPi name implicit rig _row dom clo =>
         if implicit then
           if isDictDomain ec dom then bindDictBinderFuel (fuel - 1) globals ctx ec rig name dom clo (pat :: rest) body sp else if isImplicitDomain ctx ec dom then bindIndexBinderFuel (fuel - 1) globals ctx ec rig name dom clo (pat :: rest) body sp else tcErr0 sp ImplicitParamKind
         else

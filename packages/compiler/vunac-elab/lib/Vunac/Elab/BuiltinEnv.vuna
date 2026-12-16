@@ -40,7 +40,9 @@ boolTyValue = VNeutral (NGlobal boolTypeName [])
 
 -- `a -> b -> c` 的签名拼接（b/c 按外层 binder 深度移位）。
 export fun2 : Term -> Term -> Term -> Term
-fun2 a b c = TPi "_" False RigOmega a $ TPi "_" False RigOmega (shift 0 1 b) $ shift 0 2 c
+fun2 a b c =
+  TPi "_" False RigOmega emptyRowTerm a
+    $ TPi "_" False RigOmega emptyRowTerm (shift 0 1 b) $ shift 0 2 c
 
 -- ---------------------------------------------------------------
 -- `eq` / `neq` 的跨类型特化
@@ -110,8 +112,9 @@ ityToTermEnv env (IEffHost elem) =
 ityToTermEnv env (IGlobal n) = TGlobal n
 -- cod 在 binder 下：env 加匿名占位，保证外层 IVar 的 de Bruijn 索引随 Pi 深度 shift。
 ityToTermEnv env (IFun a b) =
-  TPi "_" False RigOmega (ityToTermEnv env a) (ityToTermEnv ("_" :: env) b)
-ityToTermEnv env (IFun1 a b) = TPi "_" False Rig1 (ityToTermEnv env a) (ityToTermEnv ("_" :: env) b)
+  TPi "_" False RigOmega emptyRowTerm (ityToTermEnv env a) (ityToTermEnv ("_" :: env) b)
+ityToTermEnv env (IFun1 a b) =
+  TPi "_" False Rig1 emptyRowTerm (ityToTermEnv env a) (ityToTermEnv ("_" :: env) b)
 ityToTermEnv env (ILinFun a b) =
   TApp
     (TApp (TGlobal linFunTypeName) (ityToTermEnv env a) Rig0 spanEmpty)
@@ -141,9 +144,9 @@ ityToTermEnv env IMutex = TGlobal mutexTypeName
 ityToTermEnv env ICondvar = TGlobal condvarTypeName
 ityToTermEnv env IAtomic = TGlobal atomicTypeName
 ityToTermEnv env (IPi name body) =
-  TPi name True Rig0 (TType levelZero) (ityToTermEnv (name :: env) body)
+  TPi name True Rig0 emptyRowTerm (TType levelZero) (ityToTermEnv (name :: env) body)
 ityToTermEnv env (IPiNat name body) =
-  TPi name True Rig0 (TGlobal natTypeName) (ityToTermEnv (name :: env) body)
+  TPi name True Rig0 emptyRowTerm (TGlobal natTypeName) (ityToTermEnv (name :: env) body)
 
 -- ---------------------------------------------------------------
 -- 内建 globals / 名字名单
@@ -154,7 +157,7 @@ typeCtorKindTerm arity =
   if arity <= 0 then
     TType levelZero
   else
-    TPi "_" False Rig0 (TType levelZero) (typeCtorKindTerm (arity - 1))
+    TPi "_" False Rig0 emptyRowTerm (TType levelZero) (typeCtorKindTerm (arity - 1))
 
 -- | 内建环境类型层全局：primitive 类型名 + 内建类型构造子的 kind。
 --
@@ -240,7 +243,7 @@ cmpBuiltinTyName v =
 export prependParams : List String -> Term -> Term
 prependParams [] kindTerm = kindTerm
 prependParams (p :: rest) kindTerm =
-  TPi p False Rig0 (TType levelZero) (prependParams rest kindTerm)
+  TPi p False Rig0 emptyRowTerm (TType levelZero) (prependParams rest kindTerm)
 
 -- ---------------------------------------------------------------
 -- 类/方法查找辅助（放在本模块以控制 Elab 模块的行数预算）

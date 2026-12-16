@@ -35,8 +35,8 @@ hasNoExplicitPiFuel fuel ec v =
     True
   else
     case forceVal ec v of
-      VPi _ True _ dom clo => hasNoExplicitPiFuel (fuel - 1) ec $ applyClosure clo $ forceVal ec dom
-      VPi _ False _ dom clo => False
+      VPi _ True _ _ dom clo => hasNoExplicitPiFuel (fuel - 1) ec $ applyClosure clo $ forceVal ec dom
+      VPi _ False _ _ dom clo => False
       _ => True
 
 -- 实例化零参构造子的隐式参数，返回「剩余类型 + 依次新建的元变量项」。
@@ -52,7 +52,7 @@ instantiateNullaryCtorFuel fuel ec ctx v =
     OkC (v, [], ec)
   else
     case forceVal ec v of
-      VPi _ True _ dom clo =>
+      VPi _ True _ _ dom clo =>
         if isImplicitDomain ctx ec dom then
           case newMeta ctx ec of
             (metaTerm, ec1) =>
@@ -166,7 +166,7 @@ termMetasRuntime (TMeta m) = [m]
 termMetasRuntime (TVar n i _) = []
 termMetasRuntime (TGlobal g) = []
 termMetasRuntime (TType l) = []
-termMetasRuntime (TPi n implicit rig dom cod) = append (termMetasAll dom) (termMetasAll cod)
+termMetasRuntime (TPi n implicit rig _row dom cod) = append (termMetasAll dom) (termMetasAll cod)
 termMetasRuntime (TLam n rig _ _ body) = termMetasRuntime body
 termMetasRuntime (TApp f a rig _sp) =
   if rigIsErased rig then termMetasRuntime f else append (termMetasRuntime f) (termMetasRuntime a)
@@ -195,7 +195,7 @@ termMetasAll (TMeta m) = [m]
 termMetasAll (TVar n i _) = []
 termMetasAll (TGlobal g) = []
 termMetasAll (TType l) = []
-termMetasAll (TPi n implicit rig dom cod) = append (termMetasAll dom) (termMetasAll cod)
+termMetasAll (TPi n implicit rig _row dom cod) = append (termMetasAll dom) (termMetasAll cod)
 termMetasAll (TLam n rig slot _ body) =
   let
     tys =
@@ -356,7 +356,7 @@ nonEmpty (_ :: _) = True
 --   结构里出现的宇宙层级非负——kind 会被存进 globals 并在别处按域求值，负层级是
 --   内部不变量被破坏的信号，必须就地拒绝。
 export kindWellFormed : Term -> Bool
-kindWellFormed (TPi name implicit rig dom cod) = kindDomainWellFormed dom && kindWellFormed cod
+kindWellFormed (TPi name implicit rig _row dom cod) = kindDomainWellFormed dom && kindWellFormed cod
 kindWellFormed (TType l) = levelToInt l >= 0
 kindWellFormed _ = False
 
@@ -364,12 +364,12 @@ kindWellFormed _ = False
 -- 归纳族 / 族应用）是索引域，类型正确性已由 checkType 保证。
 kindDomainWellFormed : Term -> Bool
 kindDomainWellFormed (TType l) = levelToInt l >= 0
-kindDomainWellFormed (TPi _ _ _ d c) = kindDomainWellFormed d && kindDomainWellFormed c
+kindDomainWellFormed (TPi _ _ _ _ d c) = kindDomainWellFormed d && kindDomainWellFormed c
 kindDomainWellFormed _ = True
 
 -- 族的参数/索引 telescope：binder 名 + 声明的 Rig（直接用 TPi 携带的量，不重算）。
 export splitKind : Term -> List (String, Rig)
-splitKind (TPi name implicit rig dom cod) = (name, rig) :: splitKind cod
+splitKind (TPi name implicit rig _row dom cod) = (name, rig) :: splitKind cod
 splitKind _ = []
 
 export dtDataLookup : String -> List DtData -> Maybe DtData
@@ -467,7 +467,7 @@ expectedFamilyOfFuel fuel ec v =
   else
     case forceVal ec v of
       VNeutral (NGlobal fam args) => Just fam
-      VPi name implicit rig dom clo => expectedFamilyOfFuel (fuel - 1) ec $ applyClosure clo $ VNeutral $ NVar "_over" 0 []
+      VPi name implicit rig _row dom clo => expectedFamilyOfFuel (fuel - 1) ec $ applyClosure clo $ VNeutral $ NVar "_over" 0 []
       VType _ => Nothing
       VLam _ _ _ => Nothing
       VNeutral _ => Nothing
@@ -580,7 +580,7 @@ export teleOfType : Term -> List (String, Rig)
 teleOfType ty = teleOf ty []
 
 export teleOf : Term -> List Value -> List (String, Rig)
-teleOf (TPi name implicit rig dom cod) env =
+teleOf (TPi name implicit rig _row dom cod) env =
   let
     v = VNeutral (NVar name (length env) [])
   in (name, rig) :: teleOf cod (v :: env)
@@ -631,7 +631,7 @@ hasOutOfScopeVarAlts alts = anyNegativeVarAlts alts
 -- 没有参数，它的 binder 全是索引，全补会给构造子凭空加一个域为 `Type` 的隐式 binder，
 -- 字段宇宙层级检查随后报「sorts into Type 1, above the family level」。
 export prependFamParams : Term -> Expr -> Span -> Expr
-prependFamParams (TPi n implicit rigB dom cod) tyExpr sp =
+prependFamParams (TPi n implicit rigB _row dom cod) tyExpr sp =
   case dom of
     TType _l =>
       EPi
@@ -646,7 +646,7 @@ prependFamParams _ tyExpr sp = tyExpr
 
 -- 剥掉外层 Pi（`resultSpine` 需要看返回类型）。
 export dropParams : Term -> Term
-dropParams (TPi n implicit rigB dom cod) = dropParams cod
+dropParams (TPi n implicit rigB _row dom cod) = dropParams cod
 dropParams t = t
 
 export ctorGlobals : List DtCtor -> List (String, Term)
@@ -684,7 +684,7 @@ dictCtorName cname = "MkDict_${cname}"
 -- | 签名前导隐式 Pi 的个数。
 -- 签名前导隐式 Pi 的个数（`{a} -> {b} -> ...`）；字典 binder 插在这段之后。
 export leadingImplicitCount : Term -> Int
-leadingImplicitCount (TPi n True rig dom cod) = 1 + leadingImplicitCount cod
+leadingImplicitCount (TPi n True rig _row dom cod) = 1 + leadingImplicitCount cod
 leadingImplicitCount _ = 0
 
 -- | 把字典域插到签名的前导隐式 binder 之后（顶层签名用 `_ctx<k>` 命名）。
@@ -721,6 +721,7 @@ prependSigDictsGo nameOf ty (dom :: rest) j k =
     (nameOf k)
     True
     RigOmega
+    emptyRowTerm
     (shift 0 j dom)
     (prependSigDictsGo nameOf (shift 0 1 ty) rest (j + 1) (k + 1))
 
@@ -744,7 +745,7 @@ localSigDictName base k = "_dctx${base + k}"
 -- 从外层 `ctx` 起步：局部签名的类型项在外层作用域里，字典域的 de Bruijn 索引正好落在
 -- 「外层 ctx ++ 前导隐式 binder」这一层，插入点与顶层一致。
 export leadingImplicitCtxGo : Ctx -> Term -> Ctx
-leadingImplicitCtxGo ctx (TPi n True rig dom cod) =
+leadingImplicitCtxGo ctx (TPi n True rig _row dom cod) =
   let
     domVal = eval (ctxEnv CtxEnvDeclared ctx) dom
   in leadingImplicitCtxGo (ctxBindValue n domVal ctx) cod
@@ -885,7 +886,7 @@ isImplicitDomain ctx ec dom =
           _ => False
       -- 高阶 kind 形态（`{p : a -> Type}`）：域本身是「类型构造子的 kind」也放行；
       -- 值层函数类型（`a -> b`，cod 不是宇宙）仍拒绝。
-      VPi _ _ _ d clo => isKindWithCtx ctx ec (forceVal ec dom)
+      VPi _ _ _ _ d clo => isKindWithCtx ctx ec (forceVal ec dom)
       VType _ => False
       VLam _ _ _ => False
       VApp _ _ => False
@@ -948,7 +949,7 @@ isKindWithCtxFuel fuel ctx ec v =
   else
     case forceVal ec v of
       VType _l => True
-      VPi _ _ _ d clo => isTypeLikeWithCtx fuel ctx ec d && isKindWithCtxFuel (fuel - 1) ctx ec (applyClosure clo $ VNeutral $ NVar "kind" 0 [])
+      VPi _ _ _ _ d clo => isTypeLikeWithCtx fuel ctx ec d && isKindWithCtxFuel (fuel - 1) ctx ec (applyClosure clo $ VNeutral $ NVar "kind" 0 [])
       VLam _ _ _ => False
       VNeutral _ => False
       VMeta _ _ => False
@@ -973,7 +974,7 @@ isTypeLikeWithCtx fuel ctx ec v =
   else
     case forceVal ec v of
       VType _l => True
-      VPi _ _ _ _d clo => isTypeLikeWithCtx (fuel - 1) ctx ec $ applyClosure clo $ VNeutral $ NVar "ty" 0 []
+      VPi _ _ _ _ _d clo => isTypeLikeWithCtx (fuel - 1) ctx ec $ applyClosure clo $ VNeutral $ NVar "ty" 0 []
       VNeutral n =>
         case n of
           NVar _name lvl _sp =>
@@ -1033,7 +1034,7 @@ isTypeLayerSignatureFuel fuel v =
   else
     case v of
       VType _l => True
-      VPi name _implicit _rig _dom clo => isTypeLayerSignatureFuel (fuel - 1) $ applyClosure clo $ VNeutral $ NVar name 0 []
+      VPi name _implicit _rig _row _dom clo => isTypeLayerSignatureFuel (fuel - 1) $ applyClosure clo $ VNeutral $ NVar name 0 []
       VLam _ _ _ => False
       VNeutral _ => False
       VMeta _ _ => False
@@ -1061,7 +1062,7 @@ isTypeDomainFuel fuel v =
   else
     case v of
       VType _l => True
-      VPi pname _implicit _rig dom clo => isTypeDomainFuel (fuel - 1) dom && isTypeDomainFuel (fuel - 1) (applyClosure clo $ VNeutral $ NVar pname 0 [])
+      VPi pname _implicit _rig _row dom clo => isTypeDomainFuel (fuel - 1) dom && isTypeDomainFuel (fuel - 1) (applyClosure clo $ VNeutral $ NVar pname 0 [])
       VLam _ _ _ => False
       VNeutral _ => False
       VMeta _ _ => False
@@ -1142,7 +1143,7 @@ instSignatureRigsIn g (i :: rest) =
     instSignatureRigsIn g rest
 
 piPrefixRigs : Term -> List Rig
-piPrefixRigs (TPi _n _i r _dom cod) = r :: piPrefixRigs cod
+piPrefixRigs (TPi _n _i r _row _dom cod) = r :: piPrefixRigs cod
 piPrefixRigs _ = []
 
 -- ---------------------------------------------------------------
@@ -1184,7 +1185,7 @@ isFamilyKindFuel fuel v =
     False
   else
     case v of
-      VPi name _implicit _rig dom clo => not (isUniverseValue dom) || isFamilyKindFuel (fuel - 1) (applyClosure clo $ VNeutral $ NVar name 0 [])
+      VPi name _implicit _rig _row dom clo => not (isUniverseValue dom) || isFamilyKindFuel (fuel - 1) (applyClosure clo $ VNeutral $ NVar name 0 [])
       _ => False
 
 isUniverseValue : Value -> Bool
@@ -1217,7 +1218,7 @@ valueHasImplicitPiFuel fuel v =
     False
   else
     case v of
-      VPi nm implicit _rig _dom clo => implicit || valueHasImplicitPiFuel (fuel - 1) (applyClosure clo $ VNeutral $ NVar nm 0 [])
+      VPi nm implicit _rig _row _dom clo => implicit || valueHasImplicitPiFuel (fuel - 1) (applyClosure clo $ VNeutral $ NVar nm 0 [])
       _ => False
 
 valueOpaqueGo : Int -> (Value -> Value) -> Bool -> (Int -> Bool) -> (String -> Bool) -> Int -> List Int -> Value -> Bool
@@ -1233,7 +1234,7 @@ valueOpaqueGo fuel forceV metaOpaque outerNVar headOpaque depth famLevels v =
         case n of
           NVar _name lvl _sp => if lvl < depth then outerNVar lvl else if memLevel lvl famLevels then True else False
           NGlobal g sp => headOpaque g || valueOpaqueTypeSpine fuel forceV metaOpaque outerNVar headOpaque depth famLevels sp
-      VPi name _implicit _rig dom clo =>
+      VPi name _implicit _rig _row dom clo =>
         let
           fam2 = if isFamilyKindValue (forceV dom) then (::) depth famLevels else famLevels
         in valueOpaqueGo (fuel - 1) forceV metaOpaque outerNVar headOpaque depth famLevels dom || valueOpaqueGo (fuel - 1) forceV metaOpaque outerNVar headOpaque (depth + 1) fam2 (applyClosure clo $ VNeutral $ NVar name depth [])
@@ -1264,7 +1265,7 @@ valueOpaqueTypeSpine fuel forceV metaOpaque outerNVar headOpaque depth famLevels
 -- `Succ n`）是擦除后的索引，不进运行时类型，不参与「不可命名」判定。
 isTypeishValue : Value -> Bool
 isTypeishValue (VType _) = True
-isTypeishValue (VPi _ _ _ _ _) = True
+isTypeishValue (VPi _ _ _ _ _ _) = True
 isTypeishValue (VNeutral _) = True
 isTypeishValue (VMeta _ _) = True
 isTypeishValue _ = False
@@ -1357,7 +1358,7 @@ wrapOpaqueUsesFuel fuel depth idxs t =
       TStr s => TStr s
       TFloat raw => TFloat raw
       TBool b => TBool b
-      TPi name implicit rig dom cod => TPi name implicit rig (wrapOpaqueUsesFuel (fuel - 1) depth idxs dom) (wrapOpaqueUsesFuel (fuel - 1) (depth + 1) idxs cod)
+      TPi name implicit rig row dom cod => TPi name implicit rig row (wrapOpaqueUsesFuel (fuel - 1) depth idxs dom) (wrapOpaqueUsesFuel (fuel - 1) (depth + 1) idxs cod)
       TLam name rig slot sp body =>
         let
           slot2 =
@@ -1421,7 +1422,7 @@ isLinearTypeFuel fuel ec v =
           NVar _name _lvl _sp => False
       VCon c _args => ctorLinearName ec c
       VType _ => False
-      VPi _ _ _ _ _ => False
+      VPi _ _ _ _ _ _ => False
       VLam _ _ _ => False
       VMeta _ _ => False
       VApp _ _ => False
@@ -1487,7 +1488,7 @@ containmentInTypeFuel fuel ec v =
     Nothing
   else
     case forceVal ec v of
-      VPi name _ _ dom clo =>
+      VPi name _ _ _ dom clo =>
         case linearContainmentOf ec dom of
           Just head => Just head
           Nothing => containmentInTypeFuel (fuel - 1) ec $ applyClosure clo $ VNeutral $ NVar name 0 []
@@ -1553,7 +1554,7 @@ outerScan ec ctx depth (TVar name i _) =
       Nothing => False
   else
     False
-outerScan ec ctx depth (TPi n i r dom cod) = False
+outerScan ec ctx depth (TPi n i r _row dom cod) = False
 outerScan ec ctx depth (TLam n r _ _ b) = outerScan ec ctx (depth + 1) b
 outerScan ec ctx depth (TApp f a r _sp) = outerScan ec ctx depth f || outerScan ec ctx depth a
 outerScan ec ctx depth (TCon c args) = outerScanArgs ec ctx depth args

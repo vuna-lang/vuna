@@ -92,7 +92,7 @@ type0 : Value
 type0 = VType levelZero
 
 arrow : Value -> Value
-arrow dom = VPi "x" False RigOmega dom (Closure [] (TType levelZero))
+arrow dom = VPi "x" False RigOmega emptyRowValue dom (Closure [] (TType levelZero))
 
 intVal : Value
 intVal = VNeutral (NGlobal "Int" [])

@@ -41,7 +41,7 @@ findArity name (d :: rest) =
 -- | 用匿名显式 binder 串起 `dom -> … -> result`。
 export buildPi : List Term -> Term -> Term
 buildPi [] result = result
-buildPi (dom :: rest) result = TPi "_" False RigOmega dom (buildPi rest result)
+buildPi (dom :: rest) result = TPi "_" False RigOmega emptyRowTerm dom (buildPi rest result)
 
 -- | 把类型项里残余的未解元变量泛化成隐式类型参数，并渲染成签名文本。
 export generalizeSignature : Term -> List String -> Check String
@@ -93,7 +93,8 @@ substGenMetas ty (g :: rest) i total =
 -- | 给类型项套上隐式 `{tN : kind}` binder。
 export wrapGenMetas : List GenMeta -> Term -> Term
 wrapGenMetas [] t = t
-wrapGenMetas (g :: rest) t = TPi g.genMetaName True RigOmega g.genMetaKind (wrapGenMetas rest t)
+wrapGenMetas (g :: rest) t =
+  TPi g.genMetaName True RigOmega emptyRowTerm g.genMetaKind (wrapGenMetas rest t)
 
 -- | n 元类型应用的 kind：`Type -> … -> Type`。
 export kindOfArity : Int -> Term
@@ -102,12 +103,12 @@ kindOfArity k = kindArrows (range 0 k)
 -- | `Type -> … -> Type`（n 个箭头）的 kind 项。
 export kindArrows : List Int -> Term
 kindArrows [] = TType levelZero
-kindArrows (_ :: rest) = TPi "_" False RigOmega (TType levelZero) (kindArrows rest)
+kindArrows (_ :: rest) = TPi "_" False RigOmega emptyRowTerm (TType levelZero) (kindArrows rest)
 
 -- | 类型项里残余的未解元变量编号（按遍历顺序）。
 export metaIdsOf : Term -> List Int
 metaIdsOf (TMeta m) = [m]
-metaIdsOf (TPi _ _ _ dom cod) = append (metaIdsOf dom) (metaIdsOf cod)
+metaIdsOf (TPi _ _ _ _ dom cod) = append (metaIdsOf dom) (metaIdsOf cod)
 metaIdsOf (TLam _ _ slot _ body) =
   let
     tys =
@@ -144,7 +145,7 @@ dedupInts (x :: rest) = if memMetaId x rest then dedupInts rest else (::) x (ded
 export maxMetaArity : Int -> Term -> Int
 maxMetaArity m (TApp f a r sp) =
   imax (applyArity m (TApp f a r sp)) $ imax (maxMetaArity m f) $ maxMetaArity m a
-maxMetaArity m (TPi _ _ _ dom cod) = imax (maxMetaArity m dom) (maxMetaArity m cod)
+maxMetaArity m (TPi _ _ _ _ dom cod) = imax (maxMetaArity m dom) (maxMetaArity m cod)
 maxMetaArity m (TLam _ _ slot _ body) =
   let
     tys =

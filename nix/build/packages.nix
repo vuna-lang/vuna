@@ -198,7 +198,7 @@ let
     module Vunac.Builtin.CoreState where
 
     export coreStateCodec : String
-    coreStateCodec = "elab-unit 1"
+    coreStateCodec = "elab-unit 2"
 
     export coreStateSrcDigest : String
     coreStateSrcDigest = ""

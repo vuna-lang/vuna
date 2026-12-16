@@ -107,7 +107,7 @@ occursLevel fuel depth lvl v =
         case n of
           NVar _name l sp => l == lvl || occursLevelList (fuel - 1) depth lvl sp
           NGlobal _g sp => occursLevelList (fuel - 1) depth lvl sp
-      VPi _name _implicit _rig dom clo => occursLevel (fuel - 1) depth lvl dom || occursLevel (fuel - 1) depth lvl (applyClosure clo $ VNeutral $ NVar "_occurs" (occursFreshLevel depth lvl) [])
+      VPi _name _implicit _rig _row dom clo => occursLevel (fuel - 1) depth lvl dom || occursLevel (fuel - 1) depth lvl (applyClosure clo $ VNeutral $ NVar "_occurs" (occursFreshLevel depth lvl) [])
       VLam _name _rig clo => occursLevel (fuel - 1) depth lvl $ applyClosure clo $ VNeutral $ NVar "_occurs" (occursFreshLevel depth lvl) []
       VMeta _m sp => occursLevelList (fuel - 1) depth lvl sp
       VCon _c args => occursLevelList (fuel - 1) depth lvl args
@@ -149,7 +149,7 @@ unifyNatLiteral ec acc depth fuel n other =
     VApp _ _ => unifyNatView ec acc depth fuel n other
     -- 其它类型形态不是 Nat 构造子；回落到 conv 只为让已解 meta / 卡住项给出常规失配。
     VType _ => unifyIdxConv ec acc depth (VNat n) other
-    VPi _ _ _ _ _ => unifyIdxConv ec acc depth (VNat n) other
+    VPi _ _ _ _ _ _ => unifyIdxConv ec acc depth (VNat n) other
     VLam _ _ _ => unifyIdxConv ec acc depth (VNat n) other
     VMeta _ _ => unifyIdxConv ec acc depth (VNat n) other
     VCase _ _ => unifyIdxConv ec acc depth (VNat n) other
@@ -179,7 +179,7 @@ unifyIdxRigid ec acc depth fuel a b =
           VCon c2 ys => if c == c2 then unifyIdxList ec acc depth (fuel - 1) xs ys else unifyErr
           VNat n => unifyNatLiteral ec acc depth (fuel - 1) n a
           VType _ => unifyErr
-          VPi _ _ _ _ _ => unifyErr
+          VPi _ _ _ _ _ _ => unifyErr
           VLam _ _ _ => unifyErr
           VNeutral _ => unifyErr
           VMeta _ _ => unifyErr
@@ -198,7 +198,7 @@ unifyIdxRigid ec acc depth fuel a b =
           VNat n => unifyNatLiteral ec acc depth (fuel - 1) n a
           VCon _ _ => unifyIdxConv ec acc depth a b
           VType _ => unifyIdxConv ec acc depth a b
-          VPi _ _ _ _ _ => unifyIdxConv ec acc depth a b
+          VPi _ _ _ _ _ _ => unifyIdxConv ec acc depth a b
           VLam _ _ _ => unifyIdxConv ec acc depth a b
           VMeta _ _ => unifyIdxConv ec acc depth a b
           VApp _ _ => unifyIdxConv ec acc depth a b
@@ -230,7 +230,7 @@ unifyIdxRigid ec acc depth fuel a b =
         case b of
           VBool y => if x == y then OkC acc else unifyErr
           _ => unifyErr
-      VPi _ _ _ _ _ => unifyIdxConv ec acc depth a b
+      VPi _ _ _ _ _ _ => unifyIdxConv ec acc depth a b
       VLam _ _ _ => unifyIdxConv ec acc depth a b
       VNeutral _ => unifyIdxConv ec acc depth a b
       VMeta _ _ => unifyIdxConv ec acc depth a b
@@ -306,7 +306,7 @@ firstColumnEnv : Nat -> Ec -> Ctx -> Value -> Maybe (Ctx, Value)
 firstColumnEnv 0 ec ctx ty = Nothing
 firstColumnEnv (Succ fuel2) ec ctx ty =
   case forceVal ec ty of
-    VPi name implicit _rig dom clo =>
+    VPi name implicit _rig _row dom clo =>
       if implicit then
         let
           ctx2 = ctxBindValue name dom ctx
@@ -380,7 +380,7 @@ wildArgs n = if n <= 0 then [] else (::) (PWild noNodeRef) (wildArgs (n - 1))
 
 -- 构造子类型的显式 binder 个数 = case 分支要写的模式个数（隐式 binder 由 bindCtorTele 自理）。
 export ctorExplicitArity : Term -> Int
-ctorExplicitArity (TPi n implicit rig dom cod) =
+ctorExplicitArity (TPi n implicit rig _row dom cod) =
   if implicit then ctorExplicitArity cod else 1 + ctorExplicitArity cod
 ctorExplicitArity _ = 0
 
@@ -450,7 +450,7 @@ bindCtorTele cname fields ctx ty subpats = bindCtorGo cname fields ctx ty subpat
 bindCtorGo : String -> List String -> Ctx -> Term -> List Pat -> List Binder -> Check (Ctx, List Binder, List Pat)
 bindCtorGo cname fields ctx ty subpats acc =
   case ty of
-    TPi name implicit rig dom cod =>
+    TPi name implicit rig _row dom cod =>
       let
         domVal = eval (ctxEnv CtxEnvDeclared ctx) dom
       in if implicit then
@@ -475,7 +475,7 @@ bindCtorGo cname fields ctx ty subpats acc =
 
 -- | 构造子 telescope 的显式字段名（隐式 binder 不算模式实参）。
 export ctorExplicitNames : Term -> List String
-ctorExplicitNames (TPi name implicit _ _ cod) =
+ctorExplicitNames (TPi name implicit _ _ _ cod) =
   if implicit then ctorExplicitNames cod else (::) name (ctorExplicitNames cod)
 ctorExplicitNames _ = []
 
