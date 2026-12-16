@@ -3,8 +3,3 @@
 # `only:deferred` 的登记项必须在这里列名，`vuna-dev verify validate` 拒绝两种漂移：
 # 挂起但未登记（静默漏检），以及修好后没删条目（清单过期）。
 # 每条都带 issue：挂起是可追踪的，不是发布口径的一部分。
-
-[[omit]]
-name = "vuna-tests-e2e"
-issue = "gh#1117"
-reason = "锚点 alpha.7 后剩 10 条包管理 / lint / runner 状态类用例在 CI 分片里红（单独跑为绿，疑似共享 store 根；清单见 spec 注释）"

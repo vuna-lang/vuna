@@ -127,9 +127,7 @@ exit = 0
   "deferred": [
     { "id": "vuna-native-conformance", "owner": "bump" }
   ],
-  "omitted": [
-    { "id": "vuna-tests-e2e", "issue": "gh#1117" }
-  ]
+  "omitted": []
 }
 ```
 
