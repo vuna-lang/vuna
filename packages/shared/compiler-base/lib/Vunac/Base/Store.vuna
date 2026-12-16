@@ -77,9 +77,35 @@ storeEncode tag codec payload =
 export storeEncodeAs : String -> String -> String -> String -> String
 storeEncodeAs tag codec digest payload = frameHeader tag codec (strLength payload) digest ++ payload
 
--- | 对象的 framing tag：kind 参与，使不同载荷族不可能互读。
-export storeObjectTag : String -> String
-storeObjectTag kind = "vuna-object 1/${kind}"
+-- | 对象库的域：`Store` framing 的 tag 族。闭合集合——新增域必须加构造子，
+-- 消费点按构造子取名字，漏接是编译错误。
+--
+-- 域名字文本是磁盘 ABI（tag 字节），与枚举放在一起；不要新增同义的名字表。
+-- 构造子带 `SD` 前缀：各阶段的记录类型已有 `ElabUnit` / `IrUnit` 同名构造子。
+export data StoreDomain(..) : Type where
+  -- | 精化单元（模块接口 + 依赖摘要）。
+  SDElabUnit : StoreDomain
+  -- | 模块级 IR 单元。
+  SDIrUnit : StoreDomain
+  -- | native 模块产物（`.s`）。
+  SDNativeUnit : StoreDomain
+  -- | 取包对象（源码字节，不含编译器指纹）。
+  SDPkgSource : StoreDomain
+
+-- | 域的 tag 族名（`vuna-object 1/<name>` 的后半段，或 `<name>/<版本>` 的前半段）。
+export storeDomainName : StoreDomain -> String
+storeDomainName SDElabUnit = "elab-unit"
+storeDomainName SDIrUnit = "ir-unit"
+storeDomainName SDNativeUnit = "native-unit"
+storeDomainName SDPkgSource = "pkg-source"
+
+-- | 对象的 framing tag：域参与，使不同载荷族不可能互读。
+export storeObjectTag : StoreDomain -> String
+storeObjectTag d = "vuna-object 1/${storeDomainName d}"
+
+-- | 带版本段的 tag（`<name>/<版本>`）：给不带 `vuna-object 1/` 前缀的族用。
+export storeVersionedTag : StoreDomain -> Int -> String
+storeVersionedTag d v = "${storeDomainName d}/${v}"
 
 -- 头行字段拆分：恰好 5 段（magic/tag/codec/len/digest）。多一段 / 少一段都拒绝。
 headerFields : String -> Maybe (String, String, String, String, String)

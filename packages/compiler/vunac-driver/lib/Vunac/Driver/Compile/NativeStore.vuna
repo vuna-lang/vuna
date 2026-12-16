@@ -33,7 +33,7 @@ nativeUnitCodecOf = nativeUnitObjectCodec
 
 -- | 对象族的 Store tag 域。
 export nativeUnitTagDomain : String
-nativeUnitTagDomain = storeObjectTag "native-unit"
+nativeUnitTagDomain = storeObjectTag SDNativeUnit
 
 -- | 当前编译器身份的帧 tag。
 export nativeUnitTagOf : String -> String

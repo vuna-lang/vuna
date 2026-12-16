@@ -7,6 +7,7 @@ module ElabUnitKey where
 
 import Base
 import Vunac.Base.Check
+import Vunac.Base.Store
 import Vunac.Driver.Compile.IfaceStore
 import Vunac.Loader.ClosureGraph
 import Test.Case
@@ -30,7 +31,7 @@ case_elab_unit_key_tag_distinct =
 export case_elab_unit_key_tag_domain : Test.Case.TestFn
 case_elab_unit_key_tag_domain =
   check
-    (expectTrue "tag-domain" (startsWith "vuna-object 1/elab-unit/" (elabUnitTagOf "compiler-a")) "")
+    (expectTrue "tag-domain" (startsWith "${storeObjectTag SDElabUnit}/" (elabUnitTagOf "compiler-a")) "")
 
 -- | @name elab-unit-key/hit-same
 export case_elab_unit_key_hit_same : Test.Case.TestFn
