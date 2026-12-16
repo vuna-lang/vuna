@@ -33,8 +33,8 @@ IR 视图见 [debugging.md](debugging.md)；门禁分组见 [testing-gates.md](t
 ## 读数与基线
 
 读数**不进仓库**。仓库只放「这次改动让数字变了，评审必须在 diff 里看见」的声明——allowlist、
-ratchet（`checks/data/doc-coverage.baseline`、`diag-coverage.min`）、逐字节摘要
-（`native-artifact.sha`、`vuna-metrics.sha`）、预算（`context.budget`）。跨版本对比用的读数
+ratchet（`checks/data/doc-coverage.baseline`、`diag-coverage.sh` 里的下限常量）、逐字节摘要
+（`vuna-metrics.sha`）、预算（`context.budget`）。跨版本对比用的读数
 属于「某次运行在某台机器上量出来的数字」，放在发布资产里：
 
 | 读数 | 资产名 | 产出者 |
@@ -203,8 +203,7 @@ bash bench/compiler.sh --check          # 动 Core / elab / 派发时
 
 编译器类 check 都是 `subject = "stage1"`：`VUNAC` 绑到当前源码由锚点编译出的编译器，
 度量的是本次改动；CI 只为这些 job 预热 `.#vunac-native`。`vuna-lint-growth`
-直接用当前源码构建的 `$VUNA_LINT`；产物基线（`vuna-native-artifact` /
-`vuna-native-alloc-size` / `vuna-metrics`）也走 stage1，避免出现「拿已发布锚点测当前
+直接用当前源码构建的 `$VUNA_LINT`；产物基线（`vuna-native-alloc-size` / `vuna-metrics`）也走 stage1，避免出现「拿已发布锚点测当前
 codegen」的假门禁。
 
 bump 门禁除这些增长率 check 外还跑两条基线对比，口径见
