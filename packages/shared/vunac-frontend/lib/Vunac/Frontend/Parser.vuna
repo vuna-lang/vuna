@@ -2304,24 +2304,27 @@ parseInfix fuel nid st lhs =
       _ => OkC (lhs, st)
 
 -- | 当前 `->` 之后是否紧跟效应行 `{`（lookahead，不消费）。
--- `A -> {x : T} -> B` 的 `{` 是隐式 Pi binder：只有 `{}` 或「点号名后接 `,` / `}`」
--- 才是行。
+-- `A -> {x : T} -> B` 的 `{` 是隐式 Pi binder：只有 `{}`、`{ | …}` 或「点号名后接
+-- `,` / `|` / `}`」才是行。
 arrowRowAhead : PState -> Bool
 arrowRowAhead st =
   case st.toksOf of
     _ :: (PTok (TSym "{") _) :: rest =>
       case rest of
         (PTok (TSym "}") _) :: _ => True
+        (PTok (TSym "|") _) :: _ => True
         (PTok (TIdent _) _) :: _ =>
           case skipDottedName rest of
             (PTok (TSym ",") _) :: _ => True
+            (PTok (TSym "|") _) :: _ => True
             (PTok (TSym "}") _) :: _ => True
             _ => False
         _ => False
     _ => False
 
--- 箭头效应行 `a ->{F, G} b`：codomain 写成 `@vuna@arrow@row [row, b]`，`row` 与列表字面量
--- 同形（`F :: G :: Nil`），精化器按 `Row` 期望族展开。没有独立的 AST 构造子。
+-- 箭头效应行 `a ->{F, G} b` / `a ->{F | r} b` / `a ->{ | r} b`：codomain 写成
+-- `@vuna@arrow@row [row, b]`，`row` 与列表字面量同形（`F :: G :: Nil`；开行尾的尾是尾变量），
+-- 精化器按 `Row` 期望族展开。没有独立的 AST 构造子。
 parseArrowRowCod : Int -> PState -> Check (Expr, PState)
 parseArrowRowCod fuel st =
   if fuel <= 0 then
@@ -2329,42 +2332,56 @@ parseArrowRowCod fuel st =
   else
     Vunac.Base.Check.bind (expectSym st "{") (
         \st1 =>
-          Vunac.Base.Check.step (parseArrowRowEntries (fuel - 1) st1 []) (
-              \entries, st2 =>
-                Vunac.Base.Check.bind (expectSym st2 "}") (
-                    \st3 =>
-                      Vunac.Base.Check.step (parseExpr (fuel - 1) st3) (
-                          \cod, st4 =>
-                            let
-                              ref = detachedNodeRef (spanOf st st3)
-                              row = arrowRowListExpr ref entries
-                              wrapped = EApp (EVar (reservedText RsArrowRow) ref) [row, cod] ref
-                            in OkC (wrapped, st4)
-                        )
-                  )
+          Vunac.Base.Check.bind (parseArrowRowEntries (fuel - 1) st1 []) (
+              \p =>
+                case p of
+                  (entries, tail, st2) =>
+                    Vunac.Base.Check.bind (expectSym st2 "}") (
+                        \st3 =>
+                          Vunac.Base.Check.step (parseExpr (fuel - 1) st3) (
+                              \cod, st4 =>
+                                let
+                                  ref = detachedNodeRef (spanOf st st3)
+                                  row = arrowRowListExpr ref entries tail
+                                  wrapped = EApp (EVar (reservedText RsArrowRow) ref) [row, cod] ref
+                                in OkC (wrapped, st4)
+                            )
+                      )
             )
       )
 
--- | 行条目：逗号分隔的类型名；空 `{}` 合法。
-parseArrowRowEntries : Int -> PState -> List Expr -> Check (List Expr, PState)
+-- | 行条目：逗号分隔的点号名，后面可跟开行尾 `| <尾变量>`；空 `{}` 与 `{ | r}` 合法。
+parseArrowRowEntries : Int -> PState -> List Expr -> Check (List Expr, Maybe Expr, PState)
 parseArrowRowEntries fuel st acc =
   if fuel <= 0 then
     icFuel "parser"
+  else if atSym st "|" then
+    parseArrowRowTail st acc
   else if atSym st "}" then
-    OkC (reverse acc, st)
+    OkC (reverse acc, Nothing, st)
   else
     Vunac.Base.Check.step (expectDottedIdent st) (
         \name, st1 =>
           let
             entry = EVar name $ detachedNodeRef $ spanOf st st1
-          in if atSym st1 "," then Vunac.Base.Check.bind (expectSym st1 ",") (\st2 => parseArrowRowEntries (fuel - 1) st2 (entry :: acc)) else OkC (reverse (entry :: acc), st1)
+          in if atSym st1 "," then Vunac.Base.Check.bind (expectSym st1 ",") (\st2 => parseArrowRowEntries (fuel - 1) st2 (entry :: acc)) else if atSym st1 "|" then parseArrowRowTail st1 (entry :: acc) else OkC (reverse (entry :: acc), Nothing, st1)
       )
 
--- | 与列表字面量同形的行表达式（`Nil` / `::` 保留名）。
-arrowRowListExpr : NodeRef -> List Expr -> Expr
-arrowRowListExpr ref [] = EVar (reservedText RsListNil) ref
-arrowRowListExpr ref (e :: rest) =
-  EApp (EVar (reservedText RsListCons) ref) [e, arrowRowListExpr ref rest] ref
+-- | 开行尾：`| <点号名>`（行变量）。
+parseArrowRowTail : PState -> List Expr -> Check (List Expr, Maybe Expr, PState)
+parseArrowRowTail st acc =
+  Vunac.Base.Check.bind
+    (expectSym st "|")
+    (\st1 => Vunac.Base.Check.step (expectDottedIdent st1) (\name, st2 => OkC (reverse acc, Just (EVar name $ detachedNodeRef $ spanOf st1 st2), st2)))
+
+-- | 与列表字面量同形的行表达式（`Nil` / `::` 保留名）；开行尾单列在 `tail`。
+arrowRowListExpr : NodeRef -> List Expr -> Maybe Expr -> Expr
+arrowRowListExpr ref [] tail =
+  case tail of
+    Just t => t
+    Nothing => EVar (reservedText RsListNil) ref
+arrowRowListExpr ref (e :: rest) tail =
+  EApp (EVar (reservedText RsListCons) ref) [e, arrowRowListExpr ref rest tail] ref
 
 parseLhs : Int -> PState -> Check (Expr, PState)
 parseLhs fuel st =

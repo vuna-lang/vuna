@@ -587,12 +587,47 @@ export effectCtorName : String -> String
 effectCtorName name = capitalizeFirst name
 
 -- | 箭头效应行标记的载荷：`a ->{F, G} b` 的 codomain 写成
--- `@vuna@arrow@row [row, b]`（`row` 与列表字面量同形）。返回行表达式与 codomain 实体；
--- 不是标记时返回 `Nothing`。
+-- `@vuna@arrow@row [row, b]`（`row` 与列表字面量同形；开行尾 `{F | e}` 的尾是尾变量而不是
+-- `Nil`）。返回行表达式与 codomain 实体；不是标记时返回 `Nothing`。
 export arrowRowParts : Expr -> Maybe (Expr, Expr)
 arrowRowParts (EApp (EVar name _) [row, body] _) =
   if name == reservedText RsArrowRow then Just (row, body) else Nothing
 arrowRowParts _ = Nothing
+
+-- | `Nil` / `::` 保留名编码的拆分：条目表 + 尾（闭集合的尾是 `Nil` 本身，开行尾是尾变量）。
+-- 首节点必须是 `Nil` / `::`：裸变量只在尾位置合法，所以 `EVar x` 不是字面量。
+-- 箭头效应行与列表字面量同形，共用这份拆分。
+export listLitParts : Expr -> Maybe (List Expr, Expr)
+listLitParts (EVar name sp) =
+  case classify name of
+    Just RsListNil => Just ([], EVar name sp)
+    _ => Nothing
+listLitParts (EApp (EVar cons _) [h, t] _) = listLitConsParts cons h t
+listLitParts _ = Nothing
+
+-- | `::` 链的一段：`cons` 是保留 cons 名时继续展开，直到尾变量。
+listLitConsParts : String -> Expr -> Expr -> Maybe (List Expr, Expr)
+listLitConsParts cons h t =
+  case classify cons of
+    Just RsListCons =>
+      case listLitTailParts t of
+        Just (rest, tail) => Just (h :: rest, tail)
+        Nothing => Nothing
+    _ => Nothing
+
+-- | `::` 链的余项：每一节都是 `::`，最后停在尾变量（`Nil` 或开行尾变量）上。
+listLitTailParts : Expr -> Maybe (List Expr, Expr)
+listLitTailParts (EVar name sp) = Just ([], EVar name sp)
+listLitTailParts (EApp (EVar cons _) [h, t] _) = listLitConsParts cons h t
+listLitTailParts _ = Nothing
+
+-- | 闭集合的尾：`Nil` 保留名。
+export isNilListTail : Expr -> Bool
+isNilListTail (EVar name _) =
+  case classify name of
+    Just RsListNil => True
+    _ => False
+isNilListTail _ = False
 
 export typeArity : Expr -> Int
 typeArity (EApp (EVar "->" _) [x, rest] _) =
