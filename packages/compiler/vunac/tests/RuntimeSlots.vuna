@@ -124,7 +124,7 @@ zeroedOffsets body = mapMaybe zeroedOne body
 zeroedOne : Instr -> Maybe Int
 zeroedOne i =
   case i of
-    IMov (OpMem _ off) (OpReg Rcx) => Just off
+    IMov (OpMem (PtrRef _ off)) (OpReg Rcx) => Just off
     _ => Nothing
 
 containsAll : List Int -> List Int -> Bool
@@ -284,7 +284,7 @@ segBumpRegs body = mapMaybe segBumpReg body
 segBumpReg : Instr -> Maybe Reg
 segBumpReg i =
   case i of
-    IMov (OpMem _ 16) (OpReg r) => Just r
+    IMov (OpMem (PtrRef _ 16)) (OpReg r) => Just r
     _ => Nothing
 
 mentionsCall : String -> List Instr -> Bool
