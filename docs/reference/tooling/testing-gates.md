@@ -38,11 +38,11 @@ profile / 预算 / 触发选择与环境适配。`checks/specs` 覆盖全部静�
   覆盖成 `bootstrap.lock` 锚点，`stage1` 把 `VUNAC` 绑到 `$VUNA_ALT_NATIVE`（当前源码由锚点
   编译）。回归类 / 产物类 / 观测类检查都是 `stage1`，不再用锚点冒充当前 codegen 的门禁；
   `verify validate` 断言 `stage1 ⇒ requires alt-native`、`anchor` 不得覆盖 `VUNAC`。
-  **`release` profile 的两档都跑在本版编译器上**：`release.yml` 用 `_verify.yml` 的
+  **bump PR 的两档都跑在本版编译器上**：`release/*` 分支的 PR 由 `_verify.yml` 的
   `compiler-artifact: stage2` 把 `VUNA_BOOTSTRAP` / `VUNA_ALT_NATIVE` / `VUNA_EXEC_PATH` 指到
   这一版的 stage2（与 stage3 逐字节相同），所以发布门禁测的是要发货的编译器，而不是上一版
-  锚点；bump PR 在 chain 成功后同样传 `stage2`（本版编译器）；PR / merge / main 不传它，仍是
-  锚点 + stage1。
+  锚点；发布流水线（`release.yml`）不再跑门禁，只校验 bump 留下的 proof。PR / merge / main
+  不传 `stage2`，仍是锚点 + stage1。
 - 计划：`vuna-dev verify plan --profile <name> --label <l>...` 输出 `plan.json`；
   含切片时在 devShell 里执行（`vuna test --inventory` 提供对应 case 清单）；
 - 执行：`vuna-dev verify run` 用同一份选择在本地跑；CI 把 items 切成 matrix；
@@ -51,8 +51,9 @@ profile / 预算 / 触发选择与环境适配。`checks/specs` 覆盖全部静�
 
 CI 的 `.github/workflows/verify.yml` 只做事件 → profile、plan → matrix、结论汇总三件事；
 required check 是 **`verify / gate`**。main push 用 `main` profile，PR 用 `pr`（`release/*` 的
-bump PR 用 `bump`），合并队列用 `merge`，手动全量用 `bump`；版本发布在 `release.yml`
-（`release`），复用 `_verify.yml`。`bump` 与 `release` 都**不看 `only:*`**（全部登记项）且
+bump PR 用 `bump`），合并队列用 `merge`，手动全量用 `bump`。`release` profile 只用于本地复现
+全量；版本发布不重跑门禁（`release.yml` 只校验 bump 留下的 proof）。`bump` 与 `release`
+都**不看 `only:*`**（全部登记项）且
 `deferred` 必须在 `checks/data/release-omissions.toml` 里带 issue 登记；`verify validate`
 拒绝未登记的挂起与修好后没删的过期条目。
 
@@ -79,17 +80,17 @@ bump PR 用 `bump`），合并队列用 `merge`，手动全量用 `bump`；版�
   native 构建本身由 Nix 派生负责，不再重复 `pack`；
 - `vuna-wasm-browser-smoke`：`checks/wasm-browser-smoke.sh`，Playwright 驱动 headless chromium 实跑；
 - `vuna-tests-gate` / `vuna-tests-pkg` / `vuna-tests-e2e`：完整层，分别是全部 suite 的
-  `fast standard`、包内模块 case / sidecar 的 `fast standard`、包内 `slow`，只在受限 profile
-  （bump / deferred）运行；
+  `fast standard`（`only:main` + `only:bump`）、包内模块 case / sidecar 的 `fast standard`
+  （`only:bump`）、包内 `slow`（`deferred`，在 `release-omissions.toml` 里登记）；
 - `vuna-tests-verify`：解释执行与 compile+run 的全量对拍；两个编译侧缺口（`--opt 2` 编译不收敛
   卡死 `@0/4` 的 gh#1214、`main : 非内建类型` 被后端拒绝的 gh#1215）使它当前 `deferred`
   （分片侧跟踪 gh#1128），修好后回 bump；
 - `vuna-native-conformance`：`checks/native-conformance.sh` 跑 `backend-check --scope all`，只在 bump 运行；
   合并队列与 PR 用窄档 `vuna-native-conformance-pr`（同一脚本，spec 里换 scope 与并发）。
 - `vuna-artifacts`：产物尺寸 / 行数 / 二进制大小，对比上一版发布的读数（跨机器可比，20% FAIL；
-  构建耗时只报告），只进 release；
+  构建耗时只报告），在 bump / release 的全量 profile 里跑；
 - `vuna-perf-programs`：生成程序运行时的 `vs_c` RSS ratio 与产物字节（50% FAIL）、CPU ratio
-  的灾难级回退（2×；<2ms 小项与墙钟只报告），只进 release。
+  的灾难级回退（2×；<2ms 小项与墙钟只报告），同样在 bump / release 跑。
 
 ## 本地命令
 

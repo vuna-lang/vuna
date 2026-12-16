@@ -128,7 +128,7 @@ debug builds; remove it before a release build (--release)
 
 | 命令 | 行为 |
 |---|---|
-| `vuna-dev ir dump [--after raw\|cps\|machine\|anf\|anf2\|repr\|repr-cps] [--only ir.<pass>]... [--out FILE] DIR` | 对包做检查 + lowering，输出确定性文本（默认 stdout）。`raw` = lowering 后；`cps` = 选择性 CPS；`machine` = handler/符号/trampoline 的机器化 lowering；`anf` / `anf2` = 对定义做 1 / 2 次 ANF（用于观察 ANF 的非幂等）；`repr` / `repr-cps` = binder 槽与值位置的运行时 kind 分布（ptr / static / scalar / unknown，未知按来源细分；缺类型的 binder 按绑定点推断），`repr-cps` 走 native 实际输入的 CPS 之后形态。`--after native.<pass>` / `--after wasm.<pass>` 同样输出后端 pass 之后（native 18 步 / wasm 5 步）；`native.*` / `repr` / `repr-cps` 由 `$VUNA_NATIVE_IR`（缺省按 PATH 找 `vuna-native-ir`）执行，其余模式仍在 `vuna-dev` 进程内。 |
+| `vuna-dev ir dump [--after raw\|cps\|machine\|anf\|anf2\|repr\|repr-cps] [--only ir.<pass>]... [--out FILE] DIR` | 对包做检查 + lowering，输出确定性文本（默认 stdout）。`raw` = lowering 后；`cps` = 选择性 CPS；`machine` = handler/符号/trampoline 的机器化 lowering；`anf` / `anf2` = 对定义做 1 / 2 次 ANF（用于观察 ANF 的非幂等）；`repr` / `repr-cps` = binder 槽与值位置的运行时 kind 分布（ptr / static / scalar / unknown，未知按来源细分；缺类型的 binder 按绑定点推断），`repr-cps` 走 native 实际输入的 CPS 之后形态。`--after native.<pass>` / `--after wasm.<pass>` 同样输出后端 pass 之后（native 19 次 pass 调用 / wasm 5 步）；`native.*` / `repr` / `repr-cps` 由 `$VUNA_NATIVE_IR`（缺省按 PATH 找 `vuna-native-ir`）执行，其余模式仍在 `vuna-dev` 进程内。 |
 | `--only <layer>.<pass>` | 可重复：**不跳过任何 pass**，整条链照常跑，只打印点名步骤之后的文本；它是 dump 选择器、不是执行器（每步输入形状由前一步输出产生，「单跑某步」不在支持面）；与 `--after` 互斥。 |
 
 只用于 diff / 观测，不是稳定 ABI，也不写构建产物。`--after native.<pass>` / `repr` /

@@ -52,12 +52,12 @@ profile 是一组预算内的选择规则，不是检查清单：
 | profile | 场景 | 包含 | 预算 |
 | --- | --- | --- | --- |
 | `edit` | 本地编辑循环 | `fast` | ≤ 2 min |
-| `precommit` | 提交前 | `fast` + `standard` | 预算内 |
+| `precommit` | 提交前 | `fast` + `standard` | ≤ 5 min（300 s） |
 | `pr` | PR 门禁 | `fast` + `standard` + `slow` 样本 | ≤ 8 min（480 s） |
 | `merge` | 合并队列 | `pr` + 命中的 `slow` | ≤ 18 min（1080 s） |
-| `main` | 主分支推送兜底 | 全部 `fast` + `standard` | 预算内 |
+| `main` | 主分支推送兜底 | 全部 `fast` + `standard`（`only:main`） | 不限 |
 | `bump` | bump PR（发布门禁；CI 的唯一全量门禁） | 全部登记项（不受 `only:*` 限制；挂起项走显式清单） | 不限 |
-| `release` | 发布流水线（本地可复现） | 全部登记项（不受 `only:*` 限制；挂起项走显式清单） | 不限 |
+| `release` | 本地复现发布全量（发布流水线不重跑门禁） | 全部登记项（不受 `only:*` 限制；挂起项走显式清单） | 不限 |
 
 预算由 planner 强制：选定条目累计的 `estimatedSeconds` 超出 profile 预算时，planner 把放不下的
 检查移入 `deferred[]`，并标注承接它下一个 profile。`main` 保底覆盖全部 `fast` + `standard`，
@@ -155,7 +155,7 @@ exit = 0
   （docs / CI / meta）按 `compiler`。
   `side:*` 只用于选择检查，不改变包图的传播（`pkg:*` 仍按反向闭包）。
 - **检查集合**：`vuna-typecheck-compiler` 查 `packages/compiler/vunac` 的闭包，`vuna-typecheck-tools`
-  查 cli / lsp / repl / cost / dev / test 的闭包；`vuna-typecheck-all` 只在 merge / bump
+  查 cli / lsp / repl / cost / dev / release 的闭包；`vuna-typecheck-all` 只在 merge / bump
   跑全仓 `.`。`verify validate` 会断言两个分区检查的根包闭包各自覆盖对应 side。
 - **预热**：`.#prewarm-compiler` = 编译器 + fmt / lint / doc / dev / test / release / 后端
   + 每个库包的 store（插件构建的输入，靠预热产物的引用进缓存）；`.#prewarm-tools` 再加

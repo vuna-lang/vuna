@@ -90,10 +90,9 @@ vuna doc --check <dir>
 
 ### docstring 覆盖门禁
 
-`check:vuna-doc-coverage` 在 `pr` / `deep` 组跑一整棵 workspace 树，把缺失数按
+`check:vuna-doc-coverage` 是 `fast` 且无 `only:*` 限制（`edit` 起的每个 profile 都跑），把缺失数按
 `packages/<包>` 与 `checks/data/doc-coverage.baseline` 比对，基线只降不增；基线由
-`sh checks/doc-coverage.sh --record` 重录（不手改）。范围、计数口径与
-复现命令见 [testing-gates.md](testing-gates.md)「docstring 覆盖」。
+`sh checks/doc-coverage.sh --record` 重录（不手改）。脚本是 `checks/doc-coverage.sh`。
 
 ## `vuna-dev map search`
 
@@ -196,5 +195,5 @@ vuna-dev map search --type "a -> a"
 - LSP 的 hover / completion / codeAction 行为：[lsp.md](lsp.md)
 - 命令树、flag 与退出码：[cli.md](cli.md)
 - 索引在测试里的覆盖口径：[testing.md](testing.md)
-- docstring 覆盖门禁：[testing-gates.md](testing-gates.md)
+- docstring 覆盖门禁：`checks/doc-coverage.sh`、基线 `checks/data/doc-coverage.baseline`
 - 对象库与接口缓存：[cache.md](../compiler/cache.md)
