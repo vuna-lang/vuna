@@ -350,8 +350,9 @@ runtime app arity、多 binder `let`、effect bind），每类给计数与最多
    其它线程的保存栈、保存帧链、帧链到纤维 hi 的补扫、挂起纤维的栈、纤维槽的 handler /
    cleanup 头、主纤维、CAF 区、当前线程 cleanup 链、线程表 cleanup 链、卡片表），
    `gcRootScanOf` 按构造子穷尽给出该段发射代码；每段自带模式门槛（STW / 单线程 / minor），
-   所以顺序不影响正确性。新增来源漏接会编译失败，`tests/GcRoots.vuna` 要求每段至少发一次
-   扫描调用。
+   所以顺序不影响正确性。片段类型是 `Code (Succ n)`（索引 = 调用数，只由 `CCall` 增加），
+   返回 `ScannedCode`：新增来源漏接分支、或片段里漏掉扫描调用，都是编译错误；
+   `tests/GcRoots.vuna` 另外断言每段的调用确实是 `gc_scan_words` / `gc_try`。
 
 ## 已知边界
 
