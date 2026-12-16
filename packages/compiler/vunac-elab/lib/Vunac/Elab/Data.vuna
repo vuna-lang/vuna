@@ -182,7 +182,11 @@ checkCtorFieldSorts globals ctx ec arity famLevel fam cname csp tyPis tyExpr =
 
 countSurfacePis : Expr -> Int
 countSurfacePis (EPi _ _ _ _ cod _) = 1 + countSurfacePis cod
-countSurfacePis (EApp (EVar "->" _) [_, b] _) = 1 + countSurfacePis b
+countSurfacePis (EApp (EVar "->" _) [_, b] _) =
+  case b of
+    EApp (EVar marker _) [_row, body] _ =>
+      if marker == reservedText RsArrowRow then 1 + countSurfacePis body else 1 + countSurfacePis b
+    _ => 1 + countSurfacePis b
 countSurfacePis _ = 0
 
 -- 已精化构造子类型的 Pi 层数（与表面形态同构；见 checkCtorFieldSorts 的防御）。
@@ -194,7 +198,13 @@ ctorFieldSortsGo : List (String, Term) -> Ctx -> Ec -> Int -> Int -> Level -> St
 ctorFieldSortsGo globals ctx ec pos arity famLevel fam cname csp (EPi name _ _ dom cod _) =
   ctorFieldSortsBinder globals ctx ec pos arity famLevel fam cname csp name dom cod
 ctorFieldSortsGo globals ctx ec pos arity famLevel fam cname csp (EApp (EVar "->" _) [a, b] _) =
-  ctorFieldSortsBinder globals ctx ec pos arity famLevel fam cname csp "_" a b
+  case b of
+    EApp (EVar marker _) [_row, body] _ =>
+      if marker == reservedText RsArrowRow then
+        ctorFieldSortsBinder globals ctx ec pos arity famLevel fam cname csp "_" a body
+      else
+        ctorFieldSortsBinder globals ctx ec pos arity famLevel fam cname csp "_" a b
+    _ => ctorFieldSortsBinder globals ctx ec pos arity famLevel fam cname csp "_" a b
 ctorFieldSortsGo globals ctx ec pos arity famLevel fam cname csp _ = OkC ec
 
 ctorFieldSortsBinder : List (String, Term) -> Ctx -> Ec -> Int -> Int -> Level -> String -> String -> Span -> String -> Expr -> Expr -> Check Ec

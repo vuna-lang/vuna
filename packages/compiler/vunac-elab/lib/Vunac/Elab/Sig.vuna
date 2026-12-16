@@ -251,7 +251,14 @@ kindDomains (EApp fn args sp) =
   case fn of
     EVar "->" _ =>
       case args of
-        dom :: cod :: rest => dom :: kindDomains cod
+        dom :: cod :: rest =>
+          case cod of
+            EApp (EVar marker _) [_row, body] _ =>
+              if marker == reservedText RsArrowRow then
+                dom :: kindDomains body
+              else
+                dom :: kindDomains cod
+            _ => dom :: kindDomains cod
         _ => []
     _ => []
 kindDomains _ = []

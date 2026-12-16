@@ -127,7 +127,11 @@ compactArgText env at e = "(" ++ renderTypeExpr env at e ++ ")"
 compactCtorArgs : Expr -> (List Expr, Expr)
 compactCtorArgs (EApp (EVar "->" _) [a, rest] _) =
   let
-    p = compactCtorArgs rest
+    p =
+      case rest of
+        EApp (EVar marker _) [_row, body] _ =>
+          if marker == reservedText RsArrowRow then compactCtorArgs body else compactCtorArgs rest
+        _ => compactCtorArgs rest
   in (a :: firstOf p, secondOf p)
 compactCtorArgs t = ([], t)
 

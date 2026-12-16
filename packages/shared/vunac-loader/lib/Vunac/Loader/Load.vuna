@@ -221,7 +221,11 @@ typeKindAxiom name (d :: rest) =
 -- | 类型表达式（Pi 链）的最终 codomain 是否是 `Type`。
 kindEndsInType : Expr -> Bool
 kindEndsInType (EPi _ _ _ _ cod _) = kindEndsInType cod
-kindEndsInType (EApp (EVar "->" _) [_, cod] _) = kindEndsInType cod
+kindEndsInType (EApp (EVar "->" _) [_, cod] _) =
+  case cod of
+    EApp (EVar marker _) [_row, body] _ =>
+      if marker == reservedText RsArrowRow then kindEndsInType body else kindEndsInType cod
+    _ => kindEndsInType cod
 kindEndsInType (EVar "Type" _) = True
 kindEndsInType _ = False
 

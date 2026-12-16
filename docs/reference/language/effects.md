@@ -3,8 +3,8 @@
 本页写 vuna 唯一的动作类型 `Eff r a`、行与标签、`perform` / `handle` 的降级、运行时续延、
 效应标签库、可变数据与宿主失败收口。纯效应 monad（`Base.Effect.Pure.*`）见
 [stdlib.md](stdlib.md)；宿主原语的逐条签名与核心求值边界见 [primitives.md](primitives.md)；
-线性续延的类型规则见 [types.md](types.md)。箭头行 + `effect` 声明 + 实例 tag 的替代方向是
-已决取舍 [`DEC-koka-effects`](../../decisions.md)，尚未实现；本页只描述当前成立的语义，落地时随之重写。
+线性续延的类型规则见 [types.md](types.md)。箭头行的闭行形式已经实现（见「箭头效应行」）；
+开行与按箭头行的效应推断仍是已决取舍 [`DEC-koka-effects`](../../decisions.md) 的方向，尚未实现。
 
 ## 动作类型与入口
 
@@ -78,6 +78,17 @@
 - **去重只在集合匹配路径做**：条目含未解 meta 时不参与去重（标签未定时不合并）。
 - 行仍是擦除索引；删除 / 拼接的归约在 `Core/Eval`（`rowRestrictReduce` / `extendReduce`），
   只决定类型层结果，不产生运行时值。
+
+### 箭头效应行
+
+类型位置可以给匿名箭头写**闭行**：`a ->{F, G} b` 精化到 Pi 的擦除 row 字段（`TPi` 的 row 位）；
+`a ->{} b` 是显式空行，与 `a -> b` 定义性相等。行表达式与行字面量同形：条目按 `Row` 展开，
+裸族名包成 `EffLabel f`。
+
+- 行只按定义性相等比较（集合语义）：两侧条目必须相同，不同行报 `TC_TypeMismatch`。
+- 只支持闭行。开行尾（`a ->{F | r} b`）、按箭头行的效应推断与子效应都没有语法与类型规则；
+  效应仍只经 `Eff r a` 传播（gh#1154）。
+- 具名 Pi binder（`(x : A) -> B`）不写行；返回值是函数时行绑定在对应的匿名箭头上。
 
 ### 效应成员
 
@@ -439,8 +450,9 @@ base 帧（用户 def 的帧不进栈）。收口只给操作上下文；崩溃�
 - **没有 `Base.ST`**：局部可变是 `Mut*` / `Scoped*` 值句柄 + `MutOp` 标记；`Mut*` 可逃逸
   （GC 所有权），`Scoped*` 是纯的线性句柄、由 `Scope` 封印生命周期，但不是行里的 region
   令牌，也不能与其它效应组合。句柄身份在值上。
-- **箭头类型没有效应域**：效应只进 `Eff r a`。箭头行 `a ->{r} b` 是已决的替代方向
-  （[`DEC-koka-effects`](../../decisions.md)、epic gh#1122），在当前实现里还不存在。
+- **箭头行只是闭行的擦除注解**：`a ->{F, G} b` 精化到 Pi 的擦除 row 字段，只参与定义性
+  相等，不改变调用点的行检查；效应仍只经 `Eff r a` 传播。开行、推断与子效应不存在
+  （[`DEC-koka-effects`](../../decisions.md)、epic gh#1122、gh#1154）。
 - **没有多线程之外的并行层**：多线程走 `Base.Thread`（OS 线程；wasm 单线程退化），线程体是
   `Eff [] a`、续延不跨线程；宿主效应要在任务体内显式安装真实 handler
   （`runFsError (runFsHost comp)`）。结构化并行入口是 `Base.Thread.Par`。没有取消

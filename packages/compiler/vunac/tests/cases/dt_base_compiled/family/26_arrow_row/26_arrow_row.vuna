@@ -1,0 +1,21 @@
+import Base
+import Base.Effect.Core
+import Base.Effect.Console
+import Base.Effect.Clock
+
+-- 箭头效应行是闭行；`{}` 是显式空行。
+greet : String ->{ConsoleOp} Nat
+greet _ = 3
+
+probe : Int ->{ConsoleOp, ClockOp} Int
+probe x = x + 1
+
+pureFn : Int ->{} Int
+pureFn x = x
+
+-- 行是集合：同一组条目按不同顺序写仍定义性相等。
+probeRev : Int ->{ClockOp, ConsoleOp} Int
+probeRev = probe
+
+main : Eff [] Int
+main = pure (natToInt (greet "hi") + probeRev 1 + pureFn 1)

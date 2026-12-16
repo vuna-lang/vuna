@@ -586,8 +586,20 @@ effectFamilyName name = capitalizeFirst name ++ "Op"
 export effectCtorName : String -> String
 effectCtorName name = capitalizeFirst name
 
+-- | 箭头效应行标记的载荷：`a ->{F, G} b` 的 codomain 写成
+-- `@vuna@arrow@row [row, b]`（`row` 与列表字面量同形）。返回行表达式与 codomain 实体；
+-- 不是标记时返回 `Nothing`。
+export arrowRowParts : Expr -> Maybe (Expr, Expr)
+arrowRowParts (EApp (EVar name _) [row, body] _) =
+  if name == reservedText RsArrowRow then Just (row, body) else Nothing
+arrowRowParts _ = Nothing
+
 export typeArity : Expr -> Int
-typeArity (EApp (EVar "->" _) [x, rest] _) = 1 + typeArity rest
+typeArity (EApp (EVar "->" _) [x, rest] _) =
+  case rest of
+    EApp (EVar marker _) [_row, body] _ =>
+      if marker == reservedText RsArrowRow then 1 + typeArity body else 1 + typeArity rest
+    _ => 1 + typeArity rest
 typeArity _ = 0
 
 export lookupCtorArity : String -> List Ctor -> Maybe Int
