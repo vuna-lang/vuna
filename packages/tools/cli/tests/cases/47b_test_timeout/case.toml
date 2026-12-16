@@ -15,4 +15,4 @@ exec = ["sh", "-c", "VUNA_TEST_TIMEOUT_SECS=8 \"$VUNA\" test $VUNA_SUITE_ROOT/pa
 merge = true
 timeout = 300
 exit = 1
-out-contains = ["pass timeout-hang/TimeoutQuick.vuna", "fail timeout-hang/TimeoutSleep.vuna", "timed out after 8s", "2 case(s), 1 failed, 0 skipped"]
+out-contains = ["pass timeout-hang/TimeoutQuick.vuna", "fail timeout-hang/TimeoutSleep.vuna", "timed out after 8s", "2 checks, 1 failed case(s): timeout-hang/TimeoutSleep.vuna"]
