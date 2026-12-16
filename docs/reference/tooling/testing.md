@@ -367,10 +367,18 @@ sidecar 用 `[case] areas` 声明 area tag。
 
 ## 执行模型
 
-- 发现 case 后按 `--jobs`（`vuna test <pkg>` 缺省 1；`--all` 未给出时用 `[test].jobs`，
-  再回落自动探测）建 N 个桶：按 `Test.Schedule` 的 LPT 把 case 分到桶里，桶体在
-  `parMapEffWith` 里顺序执行；`--fail-fast` 时单桶顺序跑，失败后不再启动后续 case。
-  结果按全局下标合并。
+- 并行度按 `--jobs`（`vuna test <pkg>` 缺省 1；`--all` 未给出时用 `[test].jobs`，再回落自动
+  探测）。`--jobs N`（N > 1）起 **N 个子进程**：每个 worker 重跑同一条命令加 `--shard i/N
+  --jobs 1` 与自己的 `--cache-dir`，选择 / 分片 / 报告都由 worker 自己做，父进程只收退出码
+  （任一个非零即非零）。缺省 / `auto` 时 worker 数封顶 8（每个 worker 一份编译器堆）。
+- 用子进程而不是线程：native 运行时的分配经进程级堆锁串行化、GC 回收要停车所有线程，线程
+  并行拿不到第二个核（实测同一份 suite `--jobs 1` 与 `--jobs 8` 墙钟相同）；独立 cache 根同时
+  避开构建桶 `.lock` 的串行化（共用 cache 根时 4 worker 与 1 worker 墙钟相同）。
+- worker 内部按 `--jobs 1` 顺序执行自己那份；不切 worker 的口径仍走单进程桶
+  （`Test.Schedule` 的 LPT + `parMapEffWith`）：`--json` / `--list` / `--inventory` /
+  `--explain` / `--audit` / `--audit-ledger` / `--fail-fast` / `--watch` / `--last-failed` /
+  显式 `--shard`。
+  `VUNA_TEST_WORKERS=0` 强制关掉 worker。
 - `--jobs N` 显式；suite 未给出时用包 `[test].jobs` / workspace `[test].jobs`，再回落探测到的
   全部可用核（`VUNA_TEST_JOBS` 可覆盖）；`--jobs auto` 强制自动探测。
 - `--shard i/N`：在 `--jobs` 分桶之前先按耗时把选中的 case 均分成 N 桶（每份 suite 独立分桶，
@@ -497,6 +505,8 @@ golden/runtime case 的 native 代码生成产物按「生成文件集」分桶�
   抢锁最多等 60s，超时后降级为不持锁运行，避免崩溃留下的锁永久阻塞。并发跑多个 suite
   时建议给其中一个传 `--cache-dir` 隔离，减少锁等待。
 - `--cache-dir` 放构建桶、包内测试二进制缓存与测试临时根（对象库另在 `VUNA_PKG_STATE`）。
+- 进程 worker 用 `<cache-dir>/worker-<i>`：构建桶按「模块集」分，共用 cache 根时同一 fixture
+  族会排队抢同一把桶锁，worker 之间只有独立根才真正并行（base 各编一次，之后逐 run 复用）。
 
 ## 过滤、更新与重复运行
 

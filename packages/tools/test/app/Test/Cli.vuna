@@ -175,6 +175,86 @@ allTests parsed jobs timeout exec =
         ErrC e => toolFailure (diagText e)
         OkC pkgs => runCombined parsed jobs timeout exec (flagSet parsed "pkg-tests-only") (skipPkgTests parsed) pkgs "."
 
+-- | 内部：`--jobs N` 的进程 worker；不适用时给 `Nothing`（走单进程）。
+--
+-- native 运行时的分配经进程级堆锁串行化、GC 回收要停车所有线程，线程并行拿不到第二个核
+-- （实测同一份 suite `--jobs 1` 32.2 s、`--jobs 8` 32.7 s）。子进程没有共享堆，才真正并行：
+-- 每个 worker 重跑同一条命令加 `--shard i/N --jobs 1`，选择 / 分片 / 报告都由 worker 自己做，
+-- 父进程只收退出码。`--jobs auto` 的 worker 数封顶 8（每个 worker 一份编译器堆）。
+--
+-- 报告口径或语义需要单进程时不切 worker：`--json`（JSONL 会交织、summary 重复）、
+-- `--list` / `--inventory` / `--explain`（不执行）、`--audit` / `--audit-ledger`（全量审计）、
+-- `--fail-fast`（跨 worker 的顺序没有意义）、`--watch`（父进程退出后 worker 无人收）、
+-- `--last-failed`（失败列表由各 worker 各写一份，合并会丢）、
+-- 以及调用方自己给了 `--shard`。`VUNA_TEST_WORKERS=0` 可强制关掉。
+processWorkers : {r : Row} -> Parsed -> Int -> Eff (EffLabel ProcessOp :: EffLabel EnvOp :: EffLabel FsOp :: r) (Maybe Int)
+processWorkers parsed jobs =
+  do
+    off <- envGetEnv "VUNA_TEST_WORKERS"
+    if off == "0" || not (workersApply parsed jobs) then
+      pure Nothing
+    else
+      do
+        exe <- EffEnv.envExecPath
+        args <- EffProcess.selfArgs
+        let
+          n = workerCount parsed jobs
+          cacheBase = fromMaybe ".local/test-cache" (flagValue parsed "cache-dir")
+        pids <- mapM (\i => spawnWorker exe args cacheBase i n) (range 0 n)
+        codes <- mapM EffProcess.childWait pids
+        pure $ Just $ worstRc 0 codes
+
+-- | 内部：worker 数。未显式给数字（缺省 / `auto`）时封顶 8：每个 worker 一份编译器堆。
+workerCount : Parsed -> Int -> Int
+workerCount parsed jobs = if explicitJobs parsed then jobs else if jobs > 8 then 8 else jobs
+
+-- | 内部：调用方给了数字 `--jobs N`（而不是缺省 / `auto`）。
+explicitJobs : Parsed -> Bool
+explicitJobs parsed =
+  case flagValue parsed "jobs" of
+    Just "auto" => False
+    Just _ => True
+    Nothing => False
+
+-- | 内部：本口径能否切 worker。
+workersApply : Parsed -> Int -> Bool
+workersApply parsed jobs =
+  jobs
+    > 1
+    && not (flagSet parsed "help")
+    && not
+      (anyFlag parsed ["json", "list", "inventory", "explain", "audit", "audit-ledger", "watch", "fail-fast", "last-failed"])
+    && case flagValue parsed "shard" of
+      Nothing => True
+      Just _ => False
+
+-- | 内部：任一名单里的开关出现过。
+anyFlag : Parsed -> List String -> Bool
+anyFlag parsed [] = False
+anyFlag parsed (name :: rest) = if flagSet parsed name then True else anyFlag parsed rest
+
+-- | 内部：起一个 worker 并返回句柄；`--jobs` 由父进程决定，worker 串行跑自己那份。
+--
+-- 构建桶按「模块集」分，同一份 base + 一个入口模块的夹具共用一个桶、由桶内 `.lock`
+-- 串行化；多个 worker 共用 cache 根时它们全在等同一把锁（实测 4 worker 与 1 worker
+-- 墙钟相同）。所以每个 worker 有自己的 cache 根：base 各编一次，之后逐 run 复用。
+spawnWorker : {r : Row} -> String -> List String -> String -> Int -> Int -> Eff (EffLabel ProcessOp :: r) Int
+spawnWorker exe args cacheBase i n =
+  EffProcess.childSpawn
+    (append [exe] (append (append (dropReplacedFlags args) ["--cache-dir", "${cacheBase}/worker-${strFromInt i}"]) ["--shard", "${strFromInt i}/${strFromInt n}", "--jobs", "1"]))
+
+-- | 内部：去掉调用方的 `--jobs` / `--cache-dir`（worker 用固定值）。
+dropReplacedFlags : List String -> List String
+dropReplacedFlags [] = []
+dropReplacedFlags ("--jobs" :: _ :: rest) = dropReplacedFlags rest
+dropReplacedFlags ("--cache-dir" :: _ :: rest) = dropReplacedFlags rest
+dropReplacedFlags (arg :: rest) = arg :: dropReplacedFlags rest
+
+-- | 内部：多个 worker 的退出码里取第一个非零。
+worstRc : Int -> List Int -> Int
+worstRc acc [] = acc
+worstRc acc (code :: rest) = worstRc (if code /= 0 then code else acc) rest
+
 -- | 内部：是否跳过包内测试阶段（显式 `--no-pkg-tests`、audit，或只读 suite inventory）。
 skipPkgTests : Parsed -> Bool
 skipPkgTests parsed =
@@ -185,6 +265,15 @@ skipPkgTests parsed =
 -- | 内部：包 / workspace 的统一入口：先跑包 manifest 的 family，再跑包内模块 case / sidecar。
 runCombined : {r : Row} -> Parsed -> Int -> Int -> String -> Bool -> Bool -> List Package -> String -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Int
 runCombined parsed jobs timeout exec pkgTestsOnly noPkgTests pkgs root =
+  do
+    workerRc <- processWorkers parsed jobs
+    case workerRc of
+      Just rc => pure rc
+      Nothing => runCombinedHere parsed jobs timeout exec pkgTestsOnly noPkgTests pkgs root
+
+-- | 内部：单进程执行（选择 / 分片 / 报告都在本进程内）。
+runCombinedHere : {r : Row} -> Parsed -> Int -> Int -> String -> Bool -> Bool -> List Package -> String -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Int
+runCombinedHere parsed jobs timeout exec pkgTestsOnly noPkgTests pkgs root =
   case suiteShardOf parsed of
     ErrC e => toolError (diagText e)
     OkC shard =>
