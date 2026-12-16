@@ -53,8 +53,8 @@ scripts/release/pin-bootstrap.sh 0.1.0-alpha.1
 ```
 
 - 锚点随**发布**前进：`release.yml` 发完 Release 后用 `AUTOMERGE_TOKEN` 把只改
-  `bootstrap.lock` 的提交直推 main（main 上的锚点 = 当前版本）。它只影响开发环境的下一次构建
-  ——`bootstrap.lock` 不参与产物 `+h` 摘要，所以可以在发布之后单独前进。
+  `bootstrap.lock` 的提交直推 main（main 上的锚点 = 当前版本）。它只影响开发环境的下一次构建，
+  且在 Release 之后发生，所以不参与那次发布的 proof（proof 认 bump 提交的 git tree）。
 - tag 指向的提交里锚点还是上一版，因此「在 tag 上重建」用上一版编译器（代码与版本串相同、
   字节不同）；需要逐字节复现时以 Release 里的 `vunac-<version>` 作 stage 0。见
   [release.md](../process/release.md) §7.1。

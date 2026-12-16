@@ -46,8 +46,8 @@ let
     sha256sum "$out/bin/vunac" | cut -d' ' -f1 > "$out/cache-tag"
   '';
 
-  # 编译派生：输入只有当前源码与自举锚点。完整构建串**不写在这里**——它带源摘要与构建
-  # 日期，写进 build script 会让任何 `nix/` 改动或跨天提交都把未变的编译器重编一遍。
+  # 编译派生：输入只有当前源码与自举锚点。完整构建串**不写在这里**——local 串带构建
+  # 日期，写进 build script 会让跨天提交把未变的编译器重编一遍。
   vunac-native-compiled = mkStage {
     name = "vunac-native-compiled-${version}";
     description = "vuna compiler built for x86-64 native (self-host checks)";

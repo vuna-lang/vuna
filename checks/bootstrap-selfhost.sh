@@ -13,7 +13,7 @@ set -eu
 
 OUT=${1:?usage: bootstrap-selfhost.sh OUT}
 
-VUNA_BUILD_VERSION=0.0.0-check+hcheck \
+VUNA_BUILD_VERSION=0.0.0-check \
   VUNA_BUILD_KIND=local \
   sh scripts/release/bootstrap.sh "$OUT/bootstrap"
 

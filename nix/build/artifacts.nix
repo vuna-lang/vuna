@@ -104,7 +104,7 @@ rec {
     fi
   '';
 
-  # 完整构建串（`<version>+h<源摘要>`）：发布流水线在小步骤里读它，不必为此构建整个
+  # 完整构建串（`<version>[.local.<日期>]`）：发布流水线在小步骤里读它，不必为此构建整个
   # `vuna` 捆绑包；`VUNA_BUILD_KIND` 与 bundle 用同一个（需要 `nix --impure`）。
   vuna-build-version = pkgs.writeText "vuna-build-version" "${buildInfo.full}\n";
 

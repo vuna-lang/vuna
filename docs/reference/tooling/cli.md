@@ -122,9 +122,9 @@ vuna version | -V | --version
 vuna help [<command>...]
 ```
 
-`version` 输出完整版本号：release 是 `<VERSION>+h<源摘要>`，local 是
-`<VERSION>.local.<北京日期>+h<源摘要>[.dirty]`。`<VERSION>` 来自仓库根 `vuna.toml` 的
-`[workspace] version`（唯一真源），`h…` 是影响产物的源码内容摘要而不是 commit hash。
+`version` 输出完整版本号：release 是 `<VERSION>`，local 额外带 `.local.<短 sha>[-dirty]`。
+`<VERSION>` 来自仓库根 `vuna.toml` 的 `[workspace] version`（唯一真源）；版本串不编码
+源码身份，产物的身份看 `build-id` 与 git 提交。
 
 完整串写在二进制旁的 `build-version`（与 `bin/`、`build-id` 同级），由产品捆绑包与
 `vunac-native` 写入；单独安装的库包/插件没有这个文件时回退编译期的版本号。

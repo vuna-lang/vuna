@@ -1,5 +1,4 @@
--- | 完整构建串：release / local 两种口径，带 `.kind.<北京日期>` 与
--- `+h<源摘要>`。
+-- | 完整构建串：release / local 两种口径；local 带 `.local.<短 sha>[-dirty]`。
 --
 -- 它**不编译进模块**：模块内容一变，所有库派生都会失效，跨 PR 的缓存会全部落空。
 -- 由产物根的 `build-version` 文件承载（与 `bin/`、`build-id`、`cache-tag` 同级），

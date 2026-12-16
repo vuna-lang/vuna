@@ -28,9 +28,9 @@ on:
         required: false
         type: string
         default: ""
-      # bump 门禁通过后写出 proof（`proof-<digest>`），release 只发布有 proof 的 tree。
+      # bump 门禁通过后写出 proof（`proof-<tree>`），release 只发布有 proof 的 tree。
       # 三项都由 bump 的 chain job 给出；空 = 本 profile 不产出 proof。
-      proof-digest:
+      proof-tree:
         required: false
         type: string
         default: ""
@@ -294,34 +294,34 @@ jobs:
       # bump 门禁的产物：读数（release 资产）与 proof（release 的发布前提）。
       # 只有 aggregate 通过才会走到这里。
       - name: 汇总读数
-        if: success() && inputs.proof-digest != ''
+        if: success() && inputs.proof-tree != ''
         uses: actions/download-artifact@v4
         with:
           pattern: readings-*
           path: .ci/release-readings
           merge-multiple: true
       - uses: actions/upload-artifact@v4
-        if: success() && inputs.proof-digest != ''
+        if: success() && inputs.proof-tree != ''
         with:
           name: release-readings
           path: .ci/release-readings
           retention-days: 30
           if-no-files-found: ignore
       - name: 写 proof
-        if: success() && inputs.proof-digest != ''
+        if: success() && inputs.proof-tree != ''
         env:
-          DIGEST: ${{ inputs.proof-digest }}
+          TREE: ${{ inputs.proof-tree }}
           STAGE0: ${{ inputs.proof-stage0-sha256 }}
           STAGE2: ${{ inputs.proof-stage2-sha256 }}
           REGISTRY: ${{ needs.plan.outputs.registry-digest }}
           RUN_ID: ${{ github.run_id }}
         run: |
-          jq -n --arg d "$DIGEST" --arg s0 "$STAGE0" --arg s2 "$STAGE2"             --arg r "$REGISTRY" --arg run "$RUN_ID" \
-            '{digest:$d, stage0Sha256:$s0, stage2Sha256:$s2, registryDigest:$r, runId:$run}' > proof.json
+          jq -n --arg t "$TREE" --arg s0 "$STAGE0" --arg s2 "$STAGE2"             --arg r "$REGISTRY" --arg run "$RUN_ID" \
+            '{tree:$t, stage0Sha256:$s0, stage2Sha256:$s2, registryDigest:$r, runId:$run}' > proof.json
           cat proof.json
       - uses: actions/upload-artifact@v4
-        if: success() && inputs.proof-digest != ''
+        if: success() && inputs.proof-tree != ''
         with:
-          name: proof-${{ inputs.proof-digest }}
+          name: proof-${{ inputs.proof-tree }}
           path: proof.json
           retention-days: 30

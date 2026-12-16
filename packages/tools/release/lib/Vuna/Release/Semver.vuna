@@ -3,8 +3,8 @@
 -- 版本串的三段：
 --
 --   release   `<core>[+<build>]`
---   nightly   `<core>.nightly.<北京日期>[+<build>]`
---   local     `<core>.local.<北京日期>[+<build>][.dirty]`
+--   nightly   `<core>.nightly.<北京日期>T<北京时间>[+<build>]`
+--   local     `<core>.local.<短 sha>[-dirty][+<build>]`
 --
 -- `core` 是 `major.minor.patch[-<prerelease>]`。比较只看 core + prerelease；
 -- build metadata（`+…`）不参与排序。
