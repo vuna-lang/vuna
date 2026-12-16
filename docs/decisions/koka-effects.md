@@ -148,5 +148,5 @@ effect ask(a)
 
 新语法只能在**锚点已经认识它**之后写进 TCB：实现与发布在前，`base` / `vunac-driver` /
 `tools` 的源码改写在后（至少两轮发布）。删除旧写法（`Eff` / `do`-for-Eff / `HasEff` /
-`Member` / `Scoped` / `runPure`）排进 `TODO.md` 的目标版本，并与实现 PR 分开。
+`Member` / `Scoped` / `runPure`）排进 `TODO.md` 的允许版本，并与实现 PR 分开。
 排期与验收在 epic gh#1122。

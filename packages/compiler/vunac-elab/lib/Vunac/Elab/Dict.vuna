@@ -606,7 +606,7 @@ ctorValue ec name vals =
     Just ctor => VCon (dtCtorName ctor) vals
     Nothing => VCon name vals
 
--- BOOTSTRAP-TODO(0.1.0-alpha.5): 行内核落地后删除 Member 证明搜索（#1152 删除清单）。
+-- BOOTSTRAP-TODO(0.1.0-alpha.4): 行内核落地后删除 Member 证明搜索（#1152 删除清单）。
 export memberLookup : Int -> Int -> Ec -> Value -> MemberLookup
 memberLookup fuel depth ec dom =
   if fuel <= 0 then

@@ -1,9 +1,9 @@
--- | `TODO.md`：按目标版本排期的待办，发布门禁按 `<= 发布版本` 强制完成。
+-- | `TODO.md`：按允许版本排期的待办；条目在对应版本发布之后才可以开始做。
 --
 -- 文件格式（每个 `##` 标题都必须是合法版本；没有「未排期」这种写法）：
 --
 -- ```markdown
--- ## 0.1.2-alpha.13
+-- ## 0.1.2-alpha.12
 --
 -- - [ ] (#812) 用新前端语法重写 Foo 的入口
 -- - [x] (#815) 删除旧入口
@@ -13,8 +13,9 @@
 -- - [ ] (#820) 评估 ...
 -- ```
 --
--- 条目的目标版本 = **必须在这次发布完成**（比较用 `<=`，中文「以下」含边界）；
--- 跳过中间版本发布时，被跳过版本的目标同样生效。
+-- 条目的版本 = **在该版本发布之后才允许开始做**。预览版发布只校验结构；正式版 R
+-- 发布时，允许版本严格小于 R 的条目必须全部完成并从文件删除（允许版本等于 R 的条目
+-- 要等 R 发布后才放开）。被跳过的中间版本不改变这条比较。
 module Vuna.Release.Todo where
 
 import Base
@@ -24,7 +25,7 @@ import Base.Data.Maybe as Maybe
 import Base.Data.String as String
 import Vuna.Release.Semver as Semver
 
--- | 一条待办：行号、目标版本、是否完成、关联 issue、正文。
+-- | 一条待办：行号、允许版本、是否完成、关联 issue、正文。
 export data Item : Type where
   MkItem : Int -> Semver.Version -> Bool -> Maybe Int -> String -> Item
 
@@ -32,7 +33,7 @@ export data Item : Type where
 export itemLine : Item -> Int
 itemLine (MkItem line _ _ _ _) = line
 
--- | 条目目标版本。
+-- | 条目允许版本。
 export itemTarget : Item -> Semver.Version
 itemTarget (MkItem _ target _ _ _) = target
 
@@ -177,22 +178,25 @@ finishItem marker body lineNo state =
   else
     addError "条目标记只能是 `- [ ]` 或 `- [x]`" lineNo state
 
--- | 发布门禁：`target <= release` 的条目必须全部完成且已从文件删除；结构错误一律失败。
+-- | 发布门禁：正式版 R 要求 `target < release` 的条目完成并删除；预览版只保留结构错误。
 export checkTodo : Semver.Version -> List Item -> List String -> List String
-checkTodo release items parseErrors = append parseErrors (List.concatMap (checkItem release) items)
+checkTodo release items parseErrors =
+  append
+    parseErrors
+    (if Semver.isStable release then List.concatMap (checkItem release) items else [])
 
--- | 内部：单条待办的发布门禁。
+-- | 内部：正式版发布时单条待办的门禁。
 checkItem : Semver.Version -> Item -> List String
 checkItem release item =
   let
     target = itemTarget item
-  in if Semver.compareVersion target release == GT then
-    []
-  else if itemDone item then
+  in if itemDone item then
     [
-      "TODO.md:${strFromInt (itemLine item)}: 已完成条目应从 TODO.md 删除（目标 ${Semver.render target}）"
+      "TODO.md:${strFromInt (itemLine item)}: 已完成条目应从 TODO.md 删除（允许版本 ${Semver.render target}）"
+    ]
+  else if Semver.compareVersion target release == LT then
+    [
+      "TODO.md:${strFromInt (itemLine item)}: 允许版本 ${Semver.render target} < 正式版 ${Semver.render release}，必须在本次发布完成"
     ]
   else
-    [
-      "TODO.md:${strFromInt (itemLine item)}: 目标 ${Semver.render target} <= ${Semver.render release}，必须在本次发布完成"
-    ]
+    []
