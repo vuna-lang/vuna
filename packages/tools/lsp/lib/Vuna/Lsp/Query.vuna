@@ -28,6 +28,7 @@ module Vuna.Lsp.Query where
 import Base
 import Vunac.Base.Check
 import Vunac.Base.Walk
+import Vunac.Builtin
 import Vunac.Frontend.Ast
 import Vunac.Frontend.Fixity
 import Vuna.Toolkit.FixityCache
@@ -860,24 +861,30 @@ binderSplitAction uri text sf roots preludeModules g (name, tyText) split =
                 in pure [splitActionJson uri line startCol endCol "case split on ${name}" (caseSplitNewText baseIndent name prefix tyName split2)]
 
 -- | 内部：按类型所在模块的导出面过滤 split（本模块 / 无模块前缀不过滤）。
+--
+-- 内建 `Core` 没有磁盘 root（源码由 loader 注入，`moduleSourceIn` 找不到），但它对每个模块
+-- 都完全可见，所以不参与导出面过滤——否则 `Bool` / `List` 这类 Core 数据的 case split 会被
+-- 误判成「构造子不可见」。
 filterSplitExport : {r : Row} -> List Root -> String -> String -> DtSplit -> Eff (EffLabel FsOp :: r) (Maybe DtSplit)
-filterSplitExport _ "" _ split = pure (Just split)
 filterSplitExport roots modName tyName split =
-  do
-    exported <- moduleTypeExport roots modName tyName
-    case exported of
-      Nothing => pure Nothing
-      Just TypeExportBare => pure Nothing
-      Just (TypeExportAll []) => pure (Just split)
-      Just (TypeExportAll members) =>
-        case split of
-          DtSplitData ctors =>
-            pure (
-                case filterExportedCtors (TypeExportAll members) ctors of
-                  Nothing => Nothing
-                  Just kept => Just (DtSplitData kept)
-              )
-          DtSplitRecord fields => pure $ Just $ DtSplitRecord $ filter (\f => memName (shortNameOf f) members) fields
+  if modName == "" || isBuiltinModule modName then
+    pure (Just split)
+  else
+    do
+      exported <- moduleTypeExport roots modName tyName
+      case exported of
+        Nothing => pure Nothing
+        Just TypeExportBare => pure Nothing
+        Just (TypeExportAll []) => pure (Just split)
+        Just (TypeExportAll members) =>
+          case split of
+            DtSplitData ctors =>
+              pure (
+                  case filterExportedCtors (TypeExportAll members) ctors of
+                    Nothing => Nothing
+                    Just kept => Just (DtSplitData kept)
+                )
+            DtSplitRecord fields => pure $ Just $ DtSplitRecord $ filter (\f => memName (shortNameOf f) members) fields
 
 -- | 内部：把 goal 的可 split binder 与上下文类型文本配对（同名取第一个）。
 splitEntries : DtGoalInfo -> List ((String, String), DtSplit)
