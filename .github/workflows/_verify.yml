@@ -178,7 +178,7 @@ jobs:
           if [ "$NATIVE" = "true" ]; then
             set -- "$@" .#vunac-native
           fi
-          if [ "$GITHUB_EVENT_NAME" = "schedule" ] || [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
             set -- "$@" .#vunac-native
           fi
           paths=$(nix build --no-link --print-out-paths "$@")

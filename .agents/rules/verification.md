@@ -83,8 +83,7 @@ nix develop .#check -c vuna-test --all --only <owner/family>   # 按 owner/famil
 ```console
 nix run .#vuna-dev -- verify plan --profile pr --changed origin/main  # 预览 CI 会选的增量检查（只读）
 nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main  # 复现 CI 的 PR 门禁
-nix develop .#check-native -c vuna-dev verify run --profile bump               # 完整便宜门禁（静态 / 诊断 / 增长 / bootstrap-selfhost，本地完整验收用）
-nix develop .#check -c vuna-dev verify run --profile nightly                   # 完整 suite + e2e（fast / standard / slow，本地完整验收用）
+nix develop .#check-native -c vuna-dev verify run --profile bump               # 完整门禁（全部登记项 + bootstrap-selfhost，本地完整验收用）
 nix develop .#check -c vuna-test --all             # 全量 suite（本地 runner）
 nix run .#vuna-dev -- verify list    # 查看登记与分组
 ```
@@ -95,10 +94,13 @@ nix run .#vuna-dev -- verify list    # 查看登记与分组
 - GitHub 上 PR 的**必需检查是 `verify / gate`**；`gates` 按 `type` 与 `--changed` 的包图
   自动选择检查（计划里的完整 gate / e2e 由 `suite` matrix 按 shard 并行，
   `verify / gate` 收齐结论），展示标签由 `pr-triage` 维护（技能 `vuna-pr`）。
-- `main` / `nightly` profile 标签仍可手动强制整组；`backends` / `native` 只在定时 /
-  手动（以及本地 `nix develop .#check -c vuna-dev verify run --check vuna-tests-wasm` / `nix run .#vuna-dev -- verify run --check vuna-native-conformance`）跑。
+- 需要强制整组时用 `--profile main` / `--profile bump`（或 `gh workflow run verify.yml --ref <branch>`），
+  没有 profile 标签；`backends` / `native` 不进 PR 门禁——wasm 矩阵在合并队列与 bump 跑，
+  native conformance 只在 bump（本地用 `nix develop .#check -c vuna-dev verify run --check vuna-tests-wasm` /
+  `nix run .#vuna-dev -- verify run --check vuna-native-conformance` 单跑）。
 - 清单、分组与选择规则见
   [`docs/reference/tooling/testing-gates.md`](../../docs/reference/tooling/testing-gates.md) 与
   [`docs/reference/process/github.md`](../../docs/reference/process/github.md)。
-- push 到 `main` 跑 `pr`；完整门禁在 PR 与 nightly。
+- PR 跑 `pr`；push 到 `main` 跑 `main`（全部 `fast` + `standard`）；完整门禁是 bump
+  （`release/*` 的 PR 用 `--profile bump`，在本版 stage2 上跑全部登记项）。
 - 性能问题不要用 CI 全量做定位——按技能 `perf-debug` 的增长率规程走。

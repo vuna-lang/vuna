@@ -345,7 +345,7 @@ wasm 插件在编译器闭包之外）。口径见 [bootstrap.md](reference/comp
 ## 改一处 → 跑什么
 
 测试按 `--area` 选影响面（family 的 `[case].areas` / `@tag area:`）；改到编译器闭包时再加
-`checks.bootstrap-selfhost`。默认先跑小范围，合并前再跑完整门禁。
+`checks.bootstrap-selfhost`。默认先跑小范围，合并队列跑 `merge`，全量门禁在 bump。
 
 | 你改了什么 | 最小验证 |
 | --- | --- |
