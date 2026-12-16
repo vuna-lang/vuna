@@ -19,6 +19,7 @@ let
   # 包图与源码输入：与系统无关，只做一次。
   graph = import ../lib/graph.nix { };
   source = import ../lib/source.nix { inherit lib srcRoot graph; };
+  policy = import ./plugin-policy.nix { inherit graph; };
 
   # 每个系统一份完整输出。
   perSystem =
@@ -57,6 +58,7 @@ let
           artifacts
           libs
           anchor
+          policy
           ;
       };
       compilers = import ./compilers.nix {
@@ -78,7 +80,9 @@ let
           pkgs
           lib
           buildInfo
+          graph
           plugins
+          policy
           source
           anchor
           ;
@@ -88,6 +92,7 @@ let
           buildInfo
           builders
           plugins
+          policy
           libs
           artifacts
           anchor
@@ -130,7 +135,13 @@ let
         inherit packages;
         libStores = libs.stores;
         devShells = import ./devshells.nix {
-          inherit pkgs lib packages;
+          inherit
+            pkgs
+            lib
+            packages
+            plugins
+            policy
+            ;
           e2eTools = systems.e2eTools pkgs;
         };
         formatter = pkgs.nixfmt-tree;
@@ -151,5 +162,8 @@ in
 
   devShells = forEach "devShells";
   formatter = forEach "formatter";
-  lib = import ./api.nix { inherit lib all; };
+  lib = import ./api.nix {
+    inherit lib all;
+    overlayNames = map (dir: "vuna-${dir}") (policy.select "overlay" true);
+  };
 }
