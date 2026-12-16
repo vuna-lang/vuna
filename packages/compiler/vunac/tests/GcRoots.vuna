@@ -40,15 +40,17 @@ checks =
     ("每个根来源都至少发一次扫描调用", allScans sources),
     ("拼接不丢片段", length gcRootScanAll == totalLength sources),
     ("当前栈段受 STW 门控",
-      mentionsRip nativeGcRequestedLabel (gcRootScanOf GcRootCurrentStack)),
+      mentionsRip nativeGcRequestedLabel (rootScanInstrs (gcRootScanOf GcRootCurrentStack))),
     ("线程表栈段受 STW 门控",
-      mentionsRip nativeGcRequestedLabel (gcRootScanOf GcRootThreadStacks)),
+      mentionsRip nativeGcRequestedLabel (rootScanInstrs (gcRootScanOf GcRootThreadStacks))),
     ("帧链段只在单线程模式跑",
-      jumpsOn "jnz" nativeGcRequestedLabel (gcRootScanOf GcRootFrameChain)),
+      jumpsOn "jnz" nativeGcRequestedLabel (rootScanInstrs (gcRootScanOf GcRootFrameChain))),
     ("补扫段只在单线程模式跑",
-      jumpsOn "jnz" nativeGcRequestedLabel (gcRootScanOf GcRootFrameGap)),
-    ("卡片表段受 minor 门控", jumpsOn "jz" gcMinorLabel (gcRootScanOf GcRootCards)),
-    ("cleanup 链走 gc_try", mentionsCall "gc_try" (gcRootScanOf GcRootCleanupSelf)),
+      jumpsOn "jnz" nativeGcRequestedLabel (rootScanInstrs (gcRootScanOf GcRootFrameGap))),
+    ("卡片表段受 minor 门控",
+      jumpsOn "jz" gcMinorLabel (rootScanInstrs (gcRootScanOf GcRootCards))),
+    ("cleanup 链走 gc_try",
+      mentionsCall "gc_try" (rootScanInstrs (gcRootScanOf GcRootCleanupSelf))),
     ("局部标签在片段之间不重号", noDupStr (concatMap labelsOf sources))
   ]
 
@@ -58,11 +60,11 @@ sources = allValues
 
 allNonEmpty : List GcRootSource -> Bool
 allNonEmpty [] = True
-allNonEmpty (s :: rest) = length (gcRootScanOf s) > 0 && allNonEmpty rest
+allNonEmpty (s :: rest) = length (rootScanInstrs (gcRootScanOf s)) > 0 && allNonEmpty rest
 
 allScans : List GcRootSource -> Bool
 allScans [] = True
-allScans (s :: rest) = scans (gcRootScanOf s) && allScans rest
+allScans (s :: rest) = scans (rootScanInstrs (gcRootScanOf s)) && allScans rest
 
 -- | 片段里出现了 `gc_scan_words` 或 `gc_try`：一条根来源最终必须喂给 mark。
 scans : List Instr -> Bool
@@ -101,7 +103,7 @@ hasCondJump cond (i :: rest) =
     _ => hasCondJump cond rest
 
 labelsOf : GcRootSource -> List String
-labelsOf s = concatMap labelOf (gcRootScanOf s)
+labelsOf s = concatMap labelOf $ rootScanInstrs $ gcRootScanOf s
 
 labelOf : Instr -> List String
 labelOf (ILabel lbl) = [lbl]
@@ -117,4 +119,4 @@ member x (y :: rest) = x == y || member x rest
 
 totalLength : List GcRootSource -> Int
 totalLength [] = 0
-totalLength (s :: rest) = length (gcRootScanOf s) + totalLength rest
+totalLength (s :: rest) = length (rootScanInstrs (gcRootScanOf s)) + totalLength rest

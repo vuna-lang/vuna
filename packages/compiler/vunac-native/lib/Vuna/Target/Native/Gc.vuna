@@ -999,273 +999,76 @@ export data GcRootSource(..) : Type where
 deriving (Enumerate)
 
 -- | 一段根扫描代码；每段自带模式门槛（STW / 单线程 / minor），所以拼接顺序不影响正确性。
-export gcRootScanOf : GcRootSource -> List Instr
+export gcRootScanOf : GcRootSource -> ScannedCode
+
 -- 当前线程栈：`[rsp, fs:TbStackTop)`。
+-- | 一段发射代码，索引 = 其中的调用数（扫描器调用只由 `CCall` 计数）。
+--   根扫描片段必须**至少调用一次**扫描器，所以它们的返回类型是 `ScannedCode`。
+export data Code : Nat -> Type where
+  CNil : Code 0
+  CBlock : {n : Nat} -> List Instr -> Code n -> Code n
+  CCall : {n : Nat} -> String -> Code n -> Code (Succ n)
+
+-- | 至少调用过一次的发射代码：根扫描片段的返回类型。缺一次扫描调用就构造不出来。
+export data ScannedCode : Type where
+  MkScannedCode : {n : Nat} -> Code (Succ n) -> ScannedCode
+
+-- | `Code` 展开成指令列表。
+export codeInstrs : {n : Nat} -> Code n -> List Instr
+codeInstrs CNil = []
+codeInstrs (CBlock is rest) = append is (codeInstrs rest)
+codeInstrs (CCall lbl rest) = ICall (nativeRtLabel lbl) :: codeInstrs rest
+
+-- | `ScannedCode` 展开成指令列表。
+export rootScanInstrs : ScannedCode -> List Instr
+rootScanInstrs (MkScannedCode c) = codeInstrs c
+
 gcRootScanOf GcRootCurrentStack =
-  [
-    IMov (OpReg R10) (OpRip nativeGcRequestedLabel),
-    ITest R10 R10,
-    IJcc "jz" ".Lgc_root_current_stack_done",
-    IMov (OpReg Rdi) (OpReg Rsp),
-    IMovFsLoad Rsi TbStackTop,
-    ICall (nativeRtLabel "gc_scan_words"),
-    ILabel ".Lgc_root_current_stack_done"
-  ]
+  MkScannedCode
+    (CBlock [IMov (OpReg R10) (OpRip nativeGcRequestedLabel), ITest R10 R10, IJcc "jz" ".Lgc_root_current_stack_done", IMov (OpReg Rdi) (OpReg Rsp), IMovFsLoad Rsi TbStackTop] $ CCall "gc_scan_words" $ CBlock [ILabel ".Lgc_root_current_stack_done"] (CNil))
 -- 线程表里其它线程的保存栈：`[saved_rsp, stack_top)`，先核 magic 与 retired。
 gcRootScanOf GcRootThreadStacks =
-  [
-    IMov (OpReg R10) (OpRip nativeGcRequestedLabel),
-    ITest R10 R10,
-    IJcc "jz" ".Lgc_root_thread_stacks_done",
-    IBinReg "xor" R9 (OpReg R9),
-    IMov (OpMem (SlotRef 16)) (OpReg R9),
-    ILabel ".Lgc_tab_loop",
-    IMov (OpReg R9) (OpMem (SlotRef 16)),
-    ICmp (OpReg R9) (OpRip nativeThreadHiLabel),
-    IJcc "jae" ".Lgc_tab_done",
-    ILea R8 nativeThreadTabLabel,
-    IMov (OpReg R10) (OpMemS R8 R9 8),
-    ITest R10 R10,
-    IJcc "jz" ".Lgc_tab_next",
-    ICmp (OpMem (PtrRef R10 nativeThreadBlockMagicOff)) (OpImm nativeThreadBlockMagic),
-    IJcc "jne" (nativeRtLabel "trap_thread_table"),
-    ICmp (OpMem (PtrRef R10 nativeThreadBlockStateOff)) (OpImm 3),
-    IJcc "je" ".Lgc_tab_next",
-    IMovFsLoad Rax TbSelf,
-    ICmp (OpReg Rax) (OpReg R10),
-    IJcc "je" ".Lgc_tab_next",
-    IMov (OpReg Rdi) (OpMem (PtrRef R10 nativeThreadBlockSavedRspOff)),
-    IMov (OpReg Rsi) (OpMem (PtrRef R10 nativeThreadBlockStackTopOff)),
-    ICmp (OpReg Rdi) (OpReg Rsi),
-    IJcc "jae" ".Lgc_tab_next",
-    ICall (nativeRtLabel "gc_scan_words"),
-    ILabel ".Lgc_tab_next",
-    IMov (OpReg R9) (OpMem (SlotRef 16)),
-    IBinReg "add" R9 (OpImm 1),
-    IMov (OpMem (SlotRef 16)) (OpReg R9),
-    IJmp ".Lgc_tab_loop",
-    ILabel ".Lgc_tab_done",
-    ILabel ".Lgc_root_thread_stacks_done"
-  ]
+  MkScannedCode
+    (CBlock [IMov (OpReg R10) (OpRip nativeGcRequestedLabel), ITest R10 R10, IJcc "jz" ".Lgc_root_thread_stacks_done", IBinReg "xor" R9 (OpReg R9), IMov (OpMem (SlotRef 16)) (OpReg R9), ILabel ".Lgc_tab_loop", IMov (OpReg R9) (OpMem (SlotRef 16)), ICmp (OpReg R9) (OpRip nativeThreadHiLabel), IJcc "jae" ".Lgc_tab_done", ILea R8 nativeThreadTabLabel, IMov (OpReg R10) (OpMemS R8 R9 8), ITest R10 R10, IJcc "jz" ".Lgc_tab_next", ICmp (OpMem (PtrRef R10 nativeThreadBlockMagicOff)) (OpImm nativeThreadBlockMagic), IJcc "jne" (nativeRtLabel "trap_thread_table"), ICmp (OpMem (PtrRef R10 nativeThreadBlockStateOff)) (OpImm 3), IJcc "je" ".Lgc_tab_next", IMovFsLoad Rax TbSelf, ICmp (OpReg Rax) (OpReg R10), IJcc "je" ".Lgc_tab_next", IMov (OpReg Rdi) (OpMem (PtrRef R10 nativeThreadBlockSavedRspOff)), IMov (OpReg Rsi) (OpMem (PtrRef R10 nativeThreadBlockStackTopOff)), ICmp (OpReg Rdi) (OpReg Rsi), IJcc "jae" ".Lgc_tab_next"] $ CCall "gc_scan_words" $ CBlock [ILabel ".Lgc_tab_next", IMov (OpReg R9) (OpMem (SlotRef 16)), IBinReg "add" R9 (OpImm 1), IMov (OpMem (SlotRef 16)) (OpReg R9), IJmp ".Lgc_tab_loop", ILabel ".Lgc_tab_done", ILabel ".Lgc_root_thread_stacks_done"] (CNil))
 -- 保存帧链：沿 `rt_gc_frame` 逐帧扫 `[gc_bound, frame+16)`（单线程模式）。
 gcRootScanOf GcRootFrameChain =
-  [
-    IMov (OpReg R10) (OpRip nativeGcRequestedLabel),
-    ITest R10 R10,
-    IJcc "jnz" ".Lgc_root_frame_done",
-    ILabel ".Lgc_rbp_scan",
-    IMov (OpRip gcFrameLabel) (OpReg Rbp),
-    IMov (OpRip gcBoundLabel) (OpReg Rsp),
-    ILabel ".Lgc_walk",
-    IMov (OpReg R10) (OpRip gcFrameLabel),
-    ITest R10 R10,
-    IJcc "jz" ".Lgc_walk_done",
-    IMov (OpReg Rdi) (OpRip gcBoundLabel),
-    IMov (OpReg Rsi) (OpReg R10),
-    IBinReg "add" Rsi (OpImm 16),
-    ICall (nativeRtLabel "gc_scan_words"),
-    ILabel ".Lgc_walk_next",
-    IMov (OpReg R10) (OpRip gcFrameLabel),
-    IBinReg "add" R10 (OpImm 16),
-    IMov (OpRip gcBoundLabel) (OpReg R10),
-    IMov (OpReg R10) (OpRip gcFrameLabel),
-    IMov (OpReg R10) (OpMem (PtrRef R10 0)),
-    IMov (OpRip gcFrameLabel) (OpReg R10),
-    IJmp ".Lgc_walk",
-    ILabel ".Lgc_walk_done",
-    ILabel ".Lgc_root_frame_done"
-  ]
+  MkScannedCode
+    (CBlock [IMov (OpReg R10) (OpRip nativeGcRequestedLabel), ITest R10 R10, IJcc "jnz" ".Lgc_root_frame_done", ILabel ".Lgc_rbp_scan", IMov (OpRip gcFrameLabel) (OpReg Rbp), IMov (OpRip gcBoundLabel) (OpReg Rsp), ILabel ".Lgc_walk", IMov (OpReg R10) (OpRip gcFrameLabel), ITest R10 R10, IJcc "jz" ".Lgc_walk_done", IMov (OpReg Rdi) (OpRip gcBoundLabel), IMov (OpReg Rsi) (OpReg R10), IBinReg "add" Rsi (OpImm 16)] $ CCall "gc_scan_words" $ CBlock [ILabel ".Lgc_walk_next", IMov (OpReg R10) (OpRip gcFrameLabel), IBinReg "add" R10 (OpImm 16), IMov (OpRip gcBoundLabel) (OpReg R10), IMov (OpReg R10) (OpRip gcFrameLabel), IMov (OpReg R10) (OpMem (PtrRef R10 0)), IMov (OpRip gcFrameLabel) (OpReg R10), IJmp ".Lgc_walk", ILabel ".Lgc_walk_done", ILabel ".Lgc_root_frame_done"] (CNil))
 -- 帧链末端到当前纤维 hi 的补扫（单线程模式）。
 gcRootScanOf GcRootFrameGap =
-  [
-    IMov (OpReg R10) (OpRip nativeGcRequestedLabel),
-    ITest R10 R10,
-    IJcc "jnz" ".Lgc_root_gap_done",
-    IMov (OpReg Rdi) (OpRip gcBoundLabel),
-    IMov (OpReg Rax) (OpRip fiberCurLabel),
-    IMov (OpReg Rsi) (OpMem (PtrRef Rax fiberHiOff)),
-    ICmp (OpReg Rdi) (OpReg Rsi),
-    IJcc "jae" ".Lgc_root_gap_done",
-    ICall (nativeRtLabel "gc_scan_words"),
-    ILabel ".Lgc_root_gap_done"
-  ]
+  MkScannedCode
+    (CBlock [IMov (OpReg R10) (OpRip nativeGcRequestedLabel), ITest R10 R10, IJcc "jnz" ".Lgc_root_gap_done", IMov (OpReg Rdi) (OpRip gcBoundLabel), IMov (OpReg Rax) (OpRip fiberCurLabel), IMov (OpReg Rsi) (OpMem (PtrRef Rax fiberHiOff)), ICmp (OpReg Rdi) (OpReg Rsi), IJcc "jae" ".Lgc_root_gap_done"] $ CCall "gc_scan_words" $ CBlock [ILabel ".Lgc_root_gap_done"] (CNil))
 -- 纤维表里挂起纤维的栈：`[sp, hi)`。
 gcRootScanOf GcRootFiberStacks =
-  [
-    IBinReg "xor" Rax (OpReg Rax),
-    IMov (OpRip fiberScanILabel) (OpReg Rax),
-    ILabel ".Lgc_fiber_loop",
-    IMov (OpReg Rax) (OpRip fiberScanILabel),
-    ICmp (OpReg Rax) (OpRip fiberNLabel),
-    IJcc "jae" ".Lgc_fiber_done",
-    IMov (OpReg Rdx) (OpReg Rax),
-    IBinReg "imul" Rdx (OpImm fiberSlotBytes),
-    ILea Rcx fiberTabLabel,
-    IBinReg "add" Rcx (OpReg Rdx),
-    ICmp (OpMem (PtrRef Rcx fiberStateOff)) (OpImm fiberStateSuspended),
-    IJcc "jne" ".Lgc_fiber_stack_next",
-    IMov (OpReg Rdi) (OpMem (PtrRef Rcx fiberSpOff)),
-    IMov (OpReg Rsi) (OpMem (PtrRef Rcx fiberHiOff)),
-    ITest Rdi Rdi,
-    IJcc "jz" ".Lgc_fiber_stack_next",
-    ICmp (OpReg Rdi) (OpReg Rsi),
-    IJcc "jae" ".Lgc_fiber_stack_next",
-    ICall (nativeRtLabel "gc_scan_words"),
-    ILabel ".Lgc_fiber_stack_next",
-    IMov (OpReg Rax) (OpRip fiberScanILabel),
-    IBinReg "add" Rax (OpImm 1),
-    IMov (OpRip fiberScanILabel) (OpReg Rax),
-    IJmp ".Lgc_fiber_loop",
-    ILabel ".Lgc_fiber_done"
-  ]
+  MkScannedCode
+    (CBlock [IBinReg "xor" Rax (OpReg Rax), IMov (OpRip fiberScanILabel) (OpReg Rax), ILabel ".Lgc_fiber_loop", IMov (OpReg Rax) (OpRip fiberScanILabel), ICmp (OpReg Rax) (OpRip fiberNLabel), IJcc "jae" ".Lgc_fiber_done", IMov (OpReg Rdx) (OpReg Rax), IBinReg "imul" Rdx (OpImm fiberSlotBytes), ILea Rcx fiberTabLabel, IBinReg "add" Rcx (OpReg Rdx), ICmp (OpMem (PtrRef Rcx fiberStateOff)) (OpImm fiberStateSuspended), IJcc "jne" ".Lgc_fiber_stack_next", IMov (OpReg Rdi) (OpMem (PtrRef Rcx fiberSpOff)), IMov (OpReg Rsi) (OpMem (PtrRef Rcx fiberHiOff)), ITest Rdi Rdi, IJcc "jz" ".Lgc_fiber_stack_next", ICmp (OpReg Rdi) (OpReg Rsi), IJcc "jae" ".Lgc_fiber_stack_next"] $ CCall "gc_scan_words" $ CBlock [ILabel ".Lgc_fiber_stack_next", IMov (OpReg Rax) (OpRip fiberScanILabel), IBinReg "add" Rax (OpImm 1), IMov (OpRip fiberScanILabel) (OpReg Rax), IJmp ".Lgc_fiber_loop", ILabel ".Lgc_fiber_done"] (CNil))
 -- 纤维槽的 handler / cleanup 头部两个字（每个槽都扫）。
 gcRootScanOf GcRootFiberHandlers =
-  [
-    IBinReg "xor" Rax (OpReg Rax),
-    IMov (OpRip fiberHandlerScanILabel) (OpReg Rax),
-    ILabel ".Lgc_fiber_h_loop",
-    IMov (OpReg Rax) (OpRip fiberHandlerScanILabel),
-    ICmp (OpReg Rax) (OpRip fiberNLabel),
-    IJcc "jae" ".Lgc_fiber_h_done",
-    IMov (OpReg Rdx) (OpReg Rax),
-    IBinReg "imul" Rdx (OpImm fiberSlotBytes),
-    ILea Rcx fiberTabLabel,
-    IBinReg "add" Rcx (OpReg Rdx),
-    IBinReg "add" Rcx (OpReg Rdx),
-    IMov (OpReg Rdi) (OpReg Rcx),
-    IBinReg "add" Rdi (OpImm fiberHandlersOff),
-    IMov (OpReg Rsi) (OpReg Rdi),
-    IBinReg "add" Rsi (OpImm (fiberSlotBytes - fiberHandlersOff)),
-    ICall (nativeRtLabel "gc_scan_words"),
-    IMov (OpReg Rax) (OpRip fiberHandlerScanILabel),
-    IBinReg "add" Rax (OpImm 1),
-    IMov (OpRip fiberHandlerScanILabel) (OpReg Rax),
-    IJmp ".Lgc_fiber_h_loop",
-    ILabel ".Lgc_fiber_h_done"
-  ]
+  MkScannedCode
+    (CBlock [IBinReg "xor" Rax (OpReg Rax), IMov (OpRip fiberHandlerScanILabel) (OpReg Rax), ILabel ".Lgc_fiber_h_loop", IMov (OpReg Rax) (OpRip fiberHandlerScanILabel), ICmp (OpReg Rax) (OpRip fiberNLabel), IJcc "jae" ".Lgc_fiber_h_done", IMov (OpReg Rdx) (OpReg Rax), IBinReg "imul" Rdx (OpImm fiberSlotBytes), ILea Rcx fiberTabLabel, IBinReg "add" Rcx (OpReg Rdx), IBinReg "add" Rcx (OpReg Rdx), IMov (OpReg Rdi) (OpReg Rcx), IBinReg "add" Rdi (OpImm fiberHandlersOff), IMov (OpReg Rsi) (OpReg Rdi), IBinReg "add" Rsi (OpImm (fiberSlotBytes - fiberHandlersOff))] $ CCall "gc_scan_words" $ CBlock [IMov (OpReg Rax) (OpRip fiberHandlerScanILabel), IBinReg "add" Rax (OpImm 1), IMov (OpRip fiberHandlerScanILabel) (OpReg Rax), IJmp ".Lgc_fiber_h_loop", ILabel ".Lgc_fiber_h_done"] (CNil))
 -- 主纤维：handler / cleanup 头部，挂起时再扫它的栈。
 gcRootScanOf GcRootMainFiber =
-  [
-    ILea Rcx fiberMainLabel,
-    IMov (OpReg Rdi) (OpReg Rcx),
-    IBinReg "add" Rdi (OpImm fiberHandlersOff),
-    IMov (OpReg Rsi) (OpReg Rdi),
-    IBinReg "add" Rsi (OpImm (fiberSlotBytes - fiberHandlersOff)),
-    ICall (nativeRtLabel "gc_scan_words"),
-    ILea Rcx fiberMainLabel,
-    ICmp (OpMem (PtrRef Rcx fiberStateOff)) (OpImm fiberStateSuspended),
-    IJcc "jne" ".Lgc_main_done",
-    IMov (OpReg Rdi) (OpMem (PtrRef Rcx fiberSpOff)),
-    IMov (OpReg Rsi) (OpMem (PtrRef Rcx fiberHiOff)),
-    ICmp (OpReg Rdi) (OpReg Rsi),
-    IJcc "jae" ".Lgc_main_done",
-    ICall (nativeRtLabel "gc_scan_words"),
-    ILabel ".Lgc_main_done"
-  ]
+  MkScannedCode
+    (CBlock [ILea Rcx fiberMainLabel, IMov (OpReg Rdi) (OpReg Rcx), IBinReg "add" Rdi (OpImm fiberHandlersOff), IMov (OpReg Rsi) (OpReg Rdi), IBinReg "add" Rsi (OpImm (fiberSlotBytes - fiberHandlersOff))] $ CCall "gc_scan_words" $ CBlock [ILea Rcx fiberMainLabel, ICmp (OpMem (PtrRef Rcx fiberStateOff)) (OpImm fiberStateSuspended), IJcc "jne" ".Lgc_main_done", IMov (OpReg Rdi) (OpMem (PtrRef Rcx fiberSpOff)), IMov (OpReg Rsi) (OpMem (PtrRef Rcx fiberHiOff)), ICmp (OpReg Rdi) (OpReg Rsi), IJcc "jae" ".Lgc_main_done"] $ CCall "gc_scan_words" $ CBlock [ILabel ".Lgc_main_done"] (CNil))
 -- CAF 区：`rt_caf_begin..rt_caf_end`。
 gcRootScanOf GcRootCaf =
-  [ILea Rdi nativeCafBeginLabel, ILea Rsi nativeCafEndLabel, ICall (nativeRtLabel "gc_scan_words")]
+  MkScannedCode
+    (CBlock [ILea Rdi nativeCafBeginLabel, ILea Rsi nativeCafEndLabel] $ CCall "gc_scan_words" (CNil))
 -- 当前线程的 cleanup 链头。
-gcRootScanOf GcRootCleanupSelf = [IMovFsLoad Rdi TbCleanup, ICall (nativeRtLabel "gc_try")]
+gcRootScanOf GcRootCleanupSelf =
+  MkScannedCode (CBlock [IMovFsLoad Rdi TbCleanup] $ CCall "gc_try" (CNil))
 -- 线程表里其它线程的 cleanup 链（单线程模式下这些线程不存在）。
 gcRootScanOf GcRootCleanupThreads =
-  [
-    IMov (OpReg R10) (OpRip nativeGcRequestedLabel),
-    ITest R10 R10,
-    IJcc "jz" ".Lgc_cleanup_done",
-    IBinReg "xor" R9 (OpReg R9),
-    IMov (OpMem (SlotRef 16)) (OpReg R9),
-    ILabel ".Lgc_cl_loop",
-    IMov (OpReg R9) (OpMem (SlotRef 16)),
-    ICmp (OpReg R9) (OpRip nativeThreadHiLabel),
-    IJcc "jae" ".Lgc_cleanup_done",
-    ILea R8 nativeThreadTabLabel,
-    IMov (OpReg R10) (OpMemS R8 R9 8),
-    ITest R10 R10,
-    IJcc "jz" ".Lgc_cl_next",
-    ICmp (OpMem (PtrRef R10 nativeThreadBlockMagicOff)) (OpImm nativeThreadBlockMagic),
-    IJcc "jne" (nativeRtLabel "trap_thread_table"),
-    ICmp (OpMem (PtrRef R10 nativeThreadBlockStateOff)) (OpImm 3),
-    IJcc "je" ".Lgc_cl_next",
-    IMov (OpReg Rdi) (OpMem (PtrRef R10 nativeThreadBlockCleanupOff)),
-    ICall (nativeRtLabel "gc_try"),
-    ILabel ".Lgc_cl_next",
-    IMov (OpReg R9) (OpMem (SlotRef 16)),
-    IBinReg "add" R9 (OpImm 1),
-    IMov (OpMem (SlotRef 16)) (OpReg R9),
-    IJmp ".Lgc_cl_loop",
-    ILabel ".Lgc_cleanup_done"
-  ]
+  MkScannedCode
+    (CBlock [IMov (OpReg R10) (OpRip nativeGcRequestedLabel), ITest R10 R10, IJcc "jz" ".Lgc_cleanup_done", IBinReg "xor" R9 (OpReg R9), IMov (OpMem (SlotRef 16)) (OpReg R9), ILabel ".Lgc_cl_loop", IMov (OpReg R9) (OpMem (SlotRef 16)), ICmp (OpReg R9) (OpRip nativeThreadHiLabel), IJcc "jae" ".Lgc_cleanup_done", ILea R8 nativeThreadTabLabel, IMov (OpReg R10) (OpMemS R8 R9 8), ITest R10 R10, IJcc "jz" ".Lgc_cl_next", ICmp (OpMem (PtrRef R10 nativeThreadBlockMagicOff)) (OpImm nativeThreadBlockMagic), IJcc "jne" (nativeRtLabel "trap_thread_table"), ICmp (OpMem (PtrRef R10 nativeThreadBlockStateOff)) (OpImm 3), IJcc "je" ".Lgc_cl_next", IMov (OpReg Rdi) (OpMem (PtrRef R10 nativeThreadBlockCleanupOff))] $ CCall "gc_try" $ CBlock [ILabel ".Lgc_cl_next", IMov (OpReg R9) (OpMem (SlotRef 16)), IBinReg "add" R9 (OpImm 1), IMov (OpMem (SlotRef 16)) (OpReg R9), IJmp ".Lgc_cl_loop", ILabel ".Lgc_cleanup_done"] (CNil))
 -- 卡片表：本轮脏卡片覆盖的字节范围（minor 回收）。
 gcRootScanOf GcRootCards =
-  [
-    IMov (OpReg R10) (OpRip gcMinorLabel),
-    ITest R10 R10,
-    IJcc "jz" ".Lgc_root_cards_done",
-    IMov (OpReg R10) (OpRip nativeSegsLabel),
-    IMov (OpMem (SlotRef 10)) (OpReg R10),
-    ILabel ".Lgc_card_seg",
-    IMov (OpReg R10) (OpMem (SlotRef 10)),
-    ITest R10 R10,
-    IJcc "jz" ".Lgc_root_cards_done",
-    IMov (OpReg R11) (OpReg R10),
-    IBinReg "add" R11 (OpImm nativeSegHeaderBytes),
-    IMov (OpMem (SlotRef 11)) (OpReg R11),
-    IMov (OpReg R9) (OpMem (PtrRef R10 8)),
-    IMov (OpMem (SlotRef 12)) (OpReg R9),
-    IMov (OpReg R8) (OpMem (PtrRef R10 32)),
-    IMov (OpMem (SlotRef 13)) (OpReg R8),
-    IMov (OpReg Rax) (OpReg R9),
-    IBinReg "sub" Rax (OpReg R11),
-    IBinReg "add" Rax (OpImm (nativeCardBytes - 1)),
-    IBinReg "shr" Rax (OpImm nativeCardShift),
-    IMov (OpMem (SlotRef 14)) (OpReg Rax),
-    IBinReg "xor" R10 (OpReg R10),
-    IMov (OpMem (SlotRef 15)) (OpReg R10),
-    ILabel ".Lgc_card_loop",
-    IMov (OpReg R10) (OpMem (SlotRef 15)),
-    IMov (OpReg R9) (OpMem (SlotRef 14)),
-    ICmp (OpReg R10) (OpReg R9),
-    IJcc "jae" ".Lgc_card_next_seg",
-    IMov (OpReg R8) (OpMem (SlotRef 13)),
-    IMov (OpReg Rax) (OpRip gcCardsAllLabel),
-    ITest Rax Rax,
-    IJcc "jnz" ".Lgc_card_dirty",
-    IMovzx Rax (OpMemX R8 R10 0),
-    ITest Rax Rax,
-    IJcc "jz" ".Lgc_card_adv",
-    ILabel ".Lgc_card_dirty",
-    IMovByteOp (OpMemX R8 R10 0) 0,
-    IMov (OpReg R9) (OpRip gcCardsLabel),
-    IBinReg "add" R9 (OpImm 1),
-    IMov (OpRip gcCardsLabel) (OpReg R9),
-    IMov (OpReg Rdi) (OpReg R10),
-    IBinReg "shl" Rdi (OpImm nativeCardShift),
-    IBinReg "add" Rdi (OpMem (SlotRef 11)),
-    IMov (OpReg Rsi) (OpReg Rdi),
-    IBinReg "add" Rsi (OpImm nativeCardBytes),
-    IMov (OpReg Rcx) (OpMem (SlotRef 12)),
-    ICmp (OpReg Rsi) (OpReg Rcx),
-    IJcc "jbe" ".Lgc_card_scan",
-    IMov (OpReg Rsi) (OpReg Rcx),
-    ILabel ".Lgc_card_scan",
-    ICall (nativeRtLabel "gc_scan_words"),
-    ILabel ".Lgc_card_adv",
-    IMov (OpReg R10) (OpMem (SlotRef 15)),
-    IBinReg "add" R10 (OpImm 1),
-    IMov (OpMem (SlotRef 15)) (OpReg R10),
-    IJmp ".Lgc_card_loop",
-    ILabel ".Lgc_card_next_seg",
-    IMov (OpReg R10) (OpMem (SlotRef 10)),
-    IMov (OpReg R10) (OpMem (PtrRef R10 0)),
-    IMov (OpMem (SlotRef 10)) (OpReg R10),
-    IJmp ".Lgc_card_seg",
-    ILabel ".Lgc_root_cards_done"
-  ]
+  MkScannedCode
+    (CBlock [IMov (OpReg R10) (OpRip gcMinorLabel), ITest R10 R10, IJcc "jz" ".Lgc_root_cards_done", IMov (OpReg R10) (OpRip nativeSegsLabel), IMov (OpMem (SlotRef 10)) (OpReg R10), ILabel ".Lgc_card_seg", IMov (OpReg R10) (OpMem (SlotRef 10)), ITest R10 R10, IJcc "jz" ".Lgc_root_cards_done", IMov (OpReg R11) (OpReg R10), IBinReg "add" R11 (OpImm nativeSegHeaderBytes), IMov (OpMem (SlotRef 11)) (OpReg R11), IMov (OpReg R9) (OpMem (PtrRef R10 8)), IMov (OpMem (SlotRef 12)) (OpReg R9), IMov (OpReg R8) (OpMem (PtrRef R10 32)), IMov (OpMem (SlotRef 13)) (OpReg R8), IMov (OpReg Rax) (OpReg R9), IBinReg "sub" Rax (OpReg R11), IBinReg "add" Rax (OpImm (nativeCardBytes - 1)), IBinReg "shr" Rax (OpImm nativeCardShift), IMov (OpMem (SlotRef 14)) (OpReg Rax), IBinReg "xor" R10 (OpReg R10), IMov (OpMem (SlotRef 15)) (OpReg R10), ILabel ".Lgc_card_loop", IMov (OpReg R10) (OpMem (SlotRef 15)), IMov (OpReg R9) (OpMem (SlotRef 14)), ICmp (OpReg R10) (OpReg R9), IJcc "jae" ".Lgc_card_next_seg", IMov (OpReg R8) (OpMem (SlotRef 13)), IMov (OpReg Rax) (OpRip gcCardsAllLabel), ITest Rax Rax, IJcc "jnz" ".Lgc_card_dirty", IMovzx Rax (OpMemX R8 R10 0), ITest Rax Rax, IJcc "jz" ".Lgc_card_adv", ILabel ".Lgc_card_dirty", IMovByteOp (OpMemX R8 R10 0) 0, IMov (OpReg R9) (OpRip gcCardsLabel), IBinReg "add" R9 (OpImm 1), IMov (OpRip gcCardsLabel) (OpReg R9), IMov (OpReg Rdi) (OpReg R10), IBinReg "shl" Rdi (OpImm nativeCardShift), IBinReg "add" Rdi (OpMem (SlotRef 11)), IMov (OpReg Rsi) (OpReg Rdi), IBinReg "add" Rsi (OpImm nativeCardBytes), IMov (OpReg Rcx) (OpMem (SlotRef 12)), ICmp (OpReg Rsi) (OpReg Rcx), IJcc "jbe" ".Lgc_card_scan", IMov (OpReg Rsi) (OpReg Rcx), ILabel ".Lgc_card_scan"] $ CCall "gc_scan_words" $ CBlock [ILabel ".Lgc_card_adv", IMov (OpReg R10) (OpMem (SlotRef 15)), IBinReg "add" R10 (OpImm 1), IMov (OpMem (SlotRef 15)) (OpReg R10), IJmp ".Lgc_card_loop", ILabel ".Lgc_card_next_seg", IMov (OpReg R10) (OpMem (SlotRef 10)), IMov (OpReg R10) (OpMem (PtrRef R10 0)), IMov (OpMem (SlotRef 10)) (OpReg R10), IJmp ".Lgc_card_seg", ILabel ".Lgc_root_cards_done"] (CNil))
 
 -- | 一次回收的全部根扫描（顺序 = 构造子声明顺序）。
 export gcRootScanAll : List Instr
-gcRootScanAll = concatMap gcRootScanOf allValues
+gcRootScanAll = concatMap (\s => rootScanInstrs (gcRootScanOf s)) allValues
 
 -- | `gc_collect` 的前半：清零诊断帧、STW 停车、选 minor / full、把 caller-saved
 --   寄存器溢出到帧槽、记下本次栈跨度。
