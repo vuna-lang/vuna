@@ -92,7 +92,7 @@ alt=$compiler_bin
 export VUNA_BASE="$base"
 
 # 单条夹具命令上限（秒，VUNA_BACKEND_TIMEOUT_SECS 覆盖，0 = 不限）：native 后端在部分夹具上
-# 会挂住（延迟 answer 的 handler，debt D101），没有超时整轮会被拖到 job 级 timeout，
+# 会挂住（延迟 answer 的 handler），没有超时整轮会被拖到 job 级 timeout，
 # 拿不到失败清单。超时的夹具按 FAIL 计，其它夹具继续跑。
 cmd_timeout=${VUNA_BACKEND_TIMEOUT_SECS:-240}
 # selfhost 每个成员一条命令：native 单包在慢机 / 大包上可到 ~8.5 min；默认给 1200 s。

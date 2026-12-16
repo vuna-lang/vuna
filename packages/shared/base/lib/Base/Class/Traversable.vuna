@@ -5,7 +5,7 @@ module Base.Class.Traversable where
 
 import Core
 
--- class 方法签名不能写 `Applicative f =>`（debt B29），因此把 `f` 提升为 class 的第二个参数，
+-- class 方法签名不能写 `Applicative f =>`，因此把 `f` 提升为 class 的第二个参数，
 -- 约束落在实例 ctx 上：`instance Applicative f => Traversable List f where ...`。调用点
 -- `mapM (\x => Ok x) xs` 由实参推出 `f = Result`，再按实例 ctx 求 `Applicative Result` 字典
 -- （两条 class 参数都由调用点解出）。

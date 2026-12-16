@@ -63,7 +63,7 @@ export record GateStep where
 
 -- | 发布 profile 显式不运行的检查（`checks/data/release-omissions.toml`）。
 --
--- 每条都必须带 issue：挂起是可追踪的债务，不是静默漏检。修好后必须删条目，
+-- 每条都必须带 issue：挂起是可追踪的，不是静默漏检。修好后必须删条目，
 -- `verify validate` 会拒绝过期登记。
 export record Omission where
   omitName : String
