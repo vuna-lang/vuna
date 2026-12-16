@@ -74,12 +74,29 @@ export record Layer(..) where
   layerUses : List String
   layerLine : Int
 
+-- | `[apps.<name>]` 的一条声明：**app 名就是可执行产物名**（`default` 例外：产物名 = 包名）；
+-- `appSpecEntry` 是入口模块名（`Nothing` 只允许出现在 `default` 上，表示主入口根下的 `Main`）。
+export record AppSpec(..) where
+  appSpecName : String
+  appSpecEntry : Maybe String
+  appSpecLine : Int
+
+-- | app 的可执行文件名：`default` 用包名，其余用 app 名。
+export appBinName : String -> String -> String
+appBinName packageName appName = if appName == "default" then packageName else appName
+
+-- | 默认 app 的名字（`[apps.default]`）。
+export defaultAppName : String
+defaultAppName = "default"
+
 export record Manifest(..) where
   manifestName : Maybe String
   manifestMembers : List String
   -- | 声明了 `[workspace]`：该目录是 workspace 根（可同时是包）。
   manifestIsWorkspace : Bool
   manifestExports : Maybe (List String)
+  -- | `[apps.<name>]`：包的可执行入口（名字 = 产物名，`default` 用包名）。
+  manifestApps : List AppSpec
   manifestDependencies : List Dependency
   -- | `[app-dependencies]`：只在 `app/`（入口）上下文加载；不参与 lib build，也不传递给依赖方。
   manifestAppDependencies : List Dependency
@@ -349,6 +366,51 @@ validateLayerTargets path (t :: rest) =
   else
     pkgPath1 path (LayerInvalidTarget t) t
 
+-- ---------------------------------------------------------------- apps
+-- `[apps.<name>]` 的每个子表是一个可执行入口：名字是产物名（`default` 用包名），
+-- `entry` 是入口模块名。名字从树视图枚举（空表也可见），值与行号从扁平条目取。
+isAppSection : List String -> Bool
+isAppSection ["apps", _] = True
+isAppSection _ = False
+
+appNamesOfDoc : List (String, TomlValue) -> List String
+appNamesOfDoc [] = []
+appNamesOfDoc ((key, value) :: rest) =
+  if key == "apps" then
+    case value of
+      TTable fields => map firstOf fields
+      _ => []
+  else
+    appNamesOfDoc rest
+
+appLineOf : List TomlEntry -> String -> Int
+appLineOf entries name =
+  case lookupEntryLine ["apps", name] "entry" entries of
+    Just line => line
+    Nothing => 1
+
+validAppName : String -> Bool
+validAppName name = name /= "" && validPackageChars (strUnpack name)
+
+-- | 入口必须是具名模块，且在 `Apps.` 命名空间下（`apps/` 根的模块名前缀）。
+-- 允许的形态见 [packages.md](../tooling/packages.md)「apps」。
+validAppEntry : String -> Bool
+validAppEntry entry = validModuleName entry && startsWith "Apps." entry
+
+collectApps : String -> List (String, TomlValue) -> List TomlEntry -> Check (List AppSpec)
+collectApps path doc entries = collectAppsGo path entries (appNamesOfDoc doc) []
+
+collectAppsGo : String -> List TomlEntry -> List String -> List AppSpec -> Check (List AppSpec)
+collectAppsGo path entries [] acc = OkC (reverse acc)
+collectAppsGo path entries (name :: rest) acc =
+  if not (validAppName name) then
+    pkgAt1 path 1 (InvalidAppName name) name
+  else
+    case lookupEntry ["apps", name] "entry" entries of
+      Nothing => if name == defaultAppName then collectAppsGo path entries rest (AppSpec name Nothing (appLineOf entries name) :: acc) else pkgAt1 path (appLineOf entries name) (MissingAppEntry name) name
+      Just (TStr entry) => if validAppEntry entry then collectAppsGo path entries rest (AppSpec name (Just entry) (appLineOf entries name) :: acc) else pkgAt1 path (appLineOf entries name) (InvalidAppEntry entry) entry
+      Just _ => pkgAt1 path (appLineOf entries name) (ExpectedString "entry") "entry"
+
 -- 依赖表 section：`[<name>.<alias>]`（长度恰为 2，首段固定）。
 isDepTableSectionFor : String -> List String -> Bool
 isDepTableSectionFor name [first, second] = first == name
@@ -389,6 +451,10 @@ checkOneEntry : String -> TomlEntry -> Check Int
 checkOneEntry path (TomlEntry section key value line) =
   if sameSection section [] then
     pkgAt1 path line (UnexpectedTopLevelKey key) key
+  else if isAppSection section then
+    if key == "entry" then OkC 0 else pkgAt2 path line (UnknownKey key (joinDots section)) key (joinDots section)
+  else if sameSection section ["apps"] then
+    pkgAt1 path line (AppMustBeTable key) key
   else if sameSection section ["layers"] then
     case value of
       TArray _ => OkC 0
@@ -668,7 +734,7 @@ validateRootShape path entries Nothing members =
     checkRootSections
       path
       entries
-      ["package", "export", "layers", "dependencies", "app-dependencies", "test-dependencies"]
+      ["package", "export", "layers", "dependencies", "app-dependencies", "test-dependencies", "apps"]
 
 checkRootSections : String -> List TomlEntry -> List String -> Check Int
 checkRootSections path entries [] = OkC 0
@@ -689,8 +755,8 @@ collectCheckRules ((TomlEntry section key value line) :: rest) =
   else
     collectCheckRules rest
 
-buildManifest : String -> List TomlEntry -> Check Manifest
-buildManifest path entries =
+buildManifest : String -> List TomlEntry -> List (String, TomlValue) -> Check Manifest
+buildManifest path entries doc =
   do
     _ <- checkEntries path entries
     layers <- collectLayers path entries []
@@ -699,6 +765,7 @@ buildManifest path entries =
     wsVersion <- stringField path ["workspace"] "version" entries
     _ <- validateRootShape path entries name (orEmptyList members)
     exports <- stringListField path ["export"] "modules" entries
+    apps <- collectApps path doc entries
     deps <- collectDependencies path entries
     appDeps <- collectAppDependencies path entries
     testDeps <- collectTestDependencies path entries
@@ -713,11 +780,13 @@ buildManifest path entries =
     _ <- validateDiagMax path diagMax
     _ <- validateDiagLang path diagLang
     pure
-      (Manifest name (orEmptyList members) (sectionPresent entries "workspace") exports deps appDeps testDeps path diagFmt diagWarns diagMax diagLang diagDeny regIndex layers checkRules wsVersion)
+      (Manifest name (orEmptyList members) (sectionPresent entries "workspace") exports apps deps appDeps testDeps path diagFmt diagWarns diagMax diagLang diagDeny regIndex layers checkRules wsVersion)
 
 export parseManifest : String -> String -> Check Manifest
 parseManifest path contents =
-  Vunac.Base.Check.bind (parseTomlAt path contents) (\entries => buildManifest path entries)
+  Vunac.Base.Check.bind
+    (parseTomlAndDoc path contents)
+    (\views => buildManifest path (firstOf views) (secondOf views))
 
 -- 结构校验（不检查文件存在性）。
 validPackageName : String -> Bool
@@ -778,7 +847,7 @@ validateExports path Nothing = OkC 0
 validateExports path (Just modules) = validateModules path modules
 
 export validateManifest : Manifest -> Check Manifest
-validateManifest (Manifest name members isWorkspace exports deps appDeps testDeps path diagFmt diagWarns diagMax diagLang diagDeny regIndex layers checkRules wsVersion) =
+validateManifest (Manifest name members isWorkspace exports apps deps appDeps testDeps path diagFmt diagWarns diagMax diagLang diagDeny regIndex layers checkRules wsVersion) =
   do
     _ <- validateName isWorkspace members path name
     _ <- validateMembers path members
@@ -786,7 +855,7 @@ validateManifest (Manifest name members isWorkspace exports deps appDeps testDep
     _ <- validateDependencies path (append deps appDeps)
     _ <- validateLayers path layers layers
     pure
-      (Manifest name members isWorkspace exports deps appDeps testDeps path diagFmt diagWarns diagMax diagLang diagDeny regIndex layers checkRules wsVersion)
+      (Manifest name members isWorkspace exports apps deps appDeps testDeps path diagFmt diagWarns diagMax diagLang diagDeny regIndex layers checkRules wsVersion)
 
 -- manifest 所在目录：`a/b/vuna.toml` -> `a/b`；没有目录成分 -> "."。
 export manifestDir : String -> String

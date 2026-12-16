@@ -977,22 +977,24 @@ parseBracketLine fuel path cs currentPath fields =
 export parseToml : String -> Check (List TomlEntry)
 parseToml source = parseTomlAt "" source
 
-export parseTomlAt : String -> String -> Check (List TomlEntry)
-parseTomlAt path source =
+-- | 扁平条目 + 树视图（**一次**解析）：需要看见空表（`[apps.x]` 没有 key）的调用方
+-- 用树视图枚举表名，再用扁平条目取值与行号。
+export parseTomlAndDoc : String -> String -> Check (List TomlEntry, TomlDoc)
+parseTomlAndDoc path source =
   let
     cs = TomlCursor (stripCR (strUnpack source)) 1 1
   in case parseTomlLoop (lineFuel cs) path cs [] [] of
     ErrC e => ErrC e
-    OkC fields => OkC (flattenFields [] fields)
+    OkC fields => OkC (flattenFields [] fields, rootValue fields)
+
+export parseTomlAt : String -> String -> Check (List TomlEntry)
+parseTomlAt path source =
+  Vunac.Base.Check.bind (parseTomlAndDoc path source) (\views => OkC (firstOf views))
 
 -- | 树视图（无行号）：顶层字段表。
 export parseTomlDoc : String -> String -> Check TomlDoc
 parseTomlDoc path source =
-  let
-    cs = TomlCursor (stripCR (strUnpack source)) 1 1
-  in case parseTomlLoop (lineFuel cs) path cs [] [] of
-    ErrC e => ErrC e
-    OkC fields => OkC (rootValue fields)
+  Vunac.Base.Check.bind (parseTomlAndDoc path source) (\views => OkC (secondOf views))
 
 -- | 数组值 → 字符串列表（元素全为 `TStr` 时成功，否则 `Nothing`）。
 export arrayStrings : List TomlValue -> Maybe (List String)
