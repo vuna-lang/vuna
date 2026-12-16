@@ -1,15 +1,16 @@
-# 插件派生：工具区里带 `app/Main.vuna` 的成员各编一个二进制。
+# 插件派生：集合与顺序由 `plugin-policy.nix` 决定，这里只描述「怎么编一个插件」。
 #
 # 每个插件一个派生、互不依赖（依赖的是库包 store），安装成 `$out/bin/<manifest 包名>`。
 {
   lib,
   buildInfo,
-  graph,
   builders,
   source,
   artifacts,
+  graph,
   libs,
   anchor,
+  policy,
 }:
 let
   inherit (builders) mkPlugin;
@@ -27,78 +28,47 @@ let
 
   compiler = anchor.pkg;
 
-  plugin =
-    { dir, description }:
-    mkPlugin {
-      name = "vuna-${dir}-${version}";
-      pkg = nameOf.${dir};
-      deps = closure.${dir};
-      stores = libStoresFor dir;
-      inherit
-        dir
-        description
-        srcFor
-        pkgPathOf
-        installBuiltinArtifacts
-        compiler
-        ;
-    };
+  # 派生的 description 是 `nix search` / `nix flake show` 的展示文案。
+  descriptionOf = {
+    cli = "vuna CLI entry (plugin discovery + routing)";
+    toolchain = "vuna product toolchain plugin";
+    fmt = "vuna fmt plugin";
+    lint = "vuna lint plugin";
+    cost = "vuna cost analysis plugin";
+    lsp = "vuna LSP plugin";
+    repl = "vuna REPL plugin";
+    test = "vuna test plugin";
+    target-wasm = "vuna wasm backend plugin";
+    dev = "vuna repository-only dev plugin";
+    release = "vuna release version + gate checker";
+  };
+
+  byDir = builtins.listToAttrs (
+    map (dir: {
+      name = dir;
+      value = mkPlugin {
+        name = "vuna-${dir}-${version}";
+        pkg = nameOf.${dir};
+        deps = closure.${dir};
+        stores = libStoresFor dir;
+        description = descriptionOf.${dir};
+        inherit
+          dir
+          srcFor
+          pkgPathOf
+          installBuiltinArtifacts
+          compiler
+          ;
+      };
+    }) policy.dirs
+  );
 in
 {
-  packages = {
-    vuna-cli = plugin {
-      dir = "cli";
-      description = "vuna CLI entry (plugin discovery + routing)";
-    };
+  inherit byDir;
 
-    vuna-toolchain = plugin {
-      dir = "toolchain";
-      description = "vuna product toolchain plugin";
-    };
-
-    vuna-fmt = plugin {
-      dir = "fmt";
-      description = "vuna fmt plugin";
-    };
-
-    vuna-lint = plugin {
-      dir = "lint";
-      description = "vuna lint plugin";
-    };
-
-    vuna-cost = plugin {
-      dir = "cost";
-      description = "vuna cost analysis plugin";
-    };
-
-    vuna-lsp = plugin {
-      dir = "lsp";
-      description = "vuna LSP plugin";
-    };
-
-    vuna-repl = plugin {
-      dir = "repl";
-      description = "vuna REPL plugin";
-    };
-
-    vuna-test = plugin {
-      dir = "test";
-      description = "vuna test plugin";
-    };
-
-    vuna-target-wasm = plugin {
-      dir = "target-wasm";
-      description = "vuna wasm backend plugin";
-    };
-
-    vuna-dev = plugin {
-      dir = "dev";
-      description = "vuna repository-only dev plugin";
-    };
-
-    vuna-release = plugin {
-      dir = "release";
-      description = "vuna release version + gate checker";
-    };
-  };
+  # 对外属性名 `vuna-<dir>`。
+  packages = lib.mapAttrs' (dir: drv: {
+    name = "vuna-${dir}";
+    value = drv;
+  }) byDir;
 }

@@ -4,11 +4,13 @@
 # 面向用户的产品捆绑包 `vuna` 不进预热。
 #
 # compiler 组：编译器 + 跨区仓库检查（fmt / lint / doc / obs / 测试引擎）与后端；
-# tools 组再加产品入口与 cost / lsp / repl（工具面 + 产品面测试）。
+# tools 组再加产品入口与 cost / lsp / repl（工具面 + 产品面测试）。分组由
+# `plugin-policy.nix` 的 `prewarm` 字段决定。
 {
   buildInfo,
   builders,
   plugins,
+  policy,
   libs,
   artifacts,
   anchor,
@@ -16,37 +18,26 @@
 let
   inherit (builders) mkPrewarm;
   inherit (buildInfo) version;
-  p = plugins.packages;
 
   # 预热集合里的库包 store：插件构建读它、但产物不引用它，所以只有显式列出才会进
   # 二进制缓存（`cachix push` 推的是产物的引用闭包）。漏掉时聚合产物一 miss，
   # 未改动的库包也要从源码重编。
   prewarmLibStores = libs.list;
 
+  # `vuna-builtin-artifact` / `vuna-core-state` / `vuna-native-ir` 是 check job 的调试入口，
+  # 不预热就由每个 job 各自重编一次。
   prewarmCompilerDeps = [
     anchor.pkg
-    p.vuna-fmt
-    p.vuna-lint
-    p.vuna-toolchain
-    p.vuna-test
-    p.vuna-dev
-    p.vuna-target-wasm
-    # release-gate 是 `always` 的 fast 检查，跑在 `core` job 里；`vuna-release` 不在预热集合
-    # 时就由每个 check job 各自重编一次。
-    p.vuna-release
-    # `devShells.check*` 的两个调试入口：每个 check job 都要用，不预热就各自重编一次。
+  ]
+  ++ map (dir: plugins.byDir.${dir}) (policy.select "prewarm" "compiler")
+  ++ [
     artifacts.packages.vuna-builtin-artifact
     artifacts.packages.vuna-core-state
     artifacts.packages.vuna-native-ir
   ]
   ++ prewarmLibStores;
 
-  prewarmToolsDeps = [
-    p.vuna-cli
-    p.vuna-cost
-    p.vuna-lsp
-    p.vuna-repl
-  ];
+  prewarmToolsDeps = map (dir: plugins.byDir.${dir}) (policy.select "prewarm" "tools");
 in
 {
   packages = {

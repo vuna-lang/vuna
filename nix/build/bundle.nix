@@ -1,12 +1,14 @@
 # 面向最终用户的完整捆绑包：入口 + 工具链 + 编译器 + 后端插件 + base / obs / wasm-host。
 #
-# nix 生态与自动化不依赖它（用 `VUNA_EXEC_PATH` 组合 CLI 与插件目录），只在用户安装 /
-# 手工跑产品时使用。
+# 装哪些插件由 `plugin-policy.nix` 的 `bundle` 字段决定；nix 生态与自动化不依赖它
+# （用 `VUNA_EXEC_PATH` 组合 CLI 与插件目录），只在用户安装 / 手工跑产品时使用。
 {
   pkgs,
   lib,
   buildInfo,
+  graph,
   plugins,
+  policy,
   source,
   anchor,
 }:
@@ -17,7 +19,15 @@ let
     vunaObs
     wasmHost
     ;
-  p = plugins.packages;
+  inherit (graph) nameOf;
+
+  bundleDirs = policy.select "bundle" true;
+
+  # 必须**拷贝**而不是符号链接：入口用可执行文件自身位置（/proc/self/exe）定位
+  # `<exeDir>` 做插件发现，链接会让 exeDir 指回插件派生的 bin（那里只有它自己）。
+  installPlugins = lib.concatMapStrings (dir: ''
+    cp ${plugins.byDir.${dir}}/bin/${nameOf.${dir}} "$out/bin/${nameOf.${dir}}"
+  '') bundleDirs;
 in
 {
   packages.vuna =
@@ -31,15 +41,7 @@ in
       }
       ''
         mkdir -p "$out/bin" "$out/share/vuna"
-        cp ${p.vuna-cli}/bin/vuna "$out/bin/vuna"
-        cp ${p.vuna-toolchain}/bin/vuna-toolchain "$out/bin/vuna-toolchain"
-        cp ${p.vuna-fmt}/bin/vuna-fmt "$out/bin/vuna-fmt"
-        cp ${p.vuna-lint}/bin/vuna-lint "$out/bin/vuna-lint"
-        cp ${p.vuna-cost}/bin/vuna-cost "$out/bin/vuna-cost"
-        cp ${p.vuna-lsp}/bin/vuna-lsp "$out/bin/vuna-lsp"
-        cp ${p.vuna-repl}/bin/vuna-repl "$out/bin/vuna-repl"
-        cp ${p.vuna-test}/bin/vuna-test "$out/bin/vuna-test"
-        cp ${p.vuna-target-wasm}/bin/vuna-target-wasm "$out/bin/vuna-target-wasm"
+        ${installPlugins}
         cp ${anchor.pkg}/bin/vunac "$out/bin/vunac"
         cp ${anchor.pkg}/cache-tag "$out/cache-tag"
         cp -r ${vunaBase} "$out/base"
