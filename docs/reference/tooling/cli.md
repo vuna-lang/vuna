@@ -152,6 +152,7 @@ vuna-dev macro FILE | ir dump DIR | obs run|summarize|validate|convert
 | `--shard i/N` | 把选中 case 按耗时均分成 N 份、只跑第 i 份（`test`；CI 并行分片） |
 | `--filter` / `--select` / `--ignore` / `--only` / `--cost` / `--matrix` / `--backend` | 可重复筛选（按命令声明） |
 | `--lib` / `--app` / `--tests` / `--all` | `check` 的检查面（默认 `--lib`；多个可叠加，`--all` = 三者全开） |
+| `--app-name NAME` | 多入口包选 app（匹配 app 名或产物名；`check` / `build` / `pack` / `compile` / `run`） |
 | `--release` | 发布构建；只对构建类命令合法 |
 | `--explain` | 逐模块输出 `hit` / `stale:<原因>`（`check` / `build` / `pack`；文本格式） |
 | `--opt 0..3` | vuna 侧 IR 优化级别（`compile` / `build` / `pack` / `run`；默认 2 = 既有链，见 [pipeline.md](../compiler/pipeline.md)「优化级别与作用域」） |
