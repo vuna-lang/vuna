@@ -45,15 +45,28 @@ importNameStr (Import n alias q sp) = n
 toolImportsOfSource : {r : Row} -> PackageContext -> String -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (List String)
 toolImportsOfSource ctx label source =
   do
+    pair <- toolHeaderOfSource ctx label source
+    pure (secondOf pair)
+
+-- | 源码头解析结果：`(模块名, 隐式补全后的 import 名)`；无 module 头时模块名为空串。
+toolHeaderOfSource : {r : Row} -> PackageContext -> String -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (String, List String)
+toolHeaderOfSource ctx label source =
+  do
     parsed <- parseHeaderWithPath label source
     case parsed of
-      ErrC _ => pure []
+      ErrC _ => pure ("", [])
       OkC hdr =>
         let
           imports = hdr.shImports
         in case hdr.shModDecl of
-          Just (ModDecl dname _ _ _ _ _ _) => toolImportNamesOf ctx dname imports
-          Nothing => toolImportNamesOf ctx "" imports
+          Just (ModDecl dname _ _ _ _ _ _) =>
+            do
+              names <- toolImportNamesOf ctx dname imports
+              pure (dname, names)
+          Nothing =>
+            do
+              names <- toolImportNamesOf ctx "" imports
+              pure ("", names)
 
 toolImportNamesOf : {r : Row} -> PackageContext -> String -> List Import -> Eff (EffLabel FsOp :: r) (List String)
 toolImportNamesOf ctx current imports =
@@ -104,6 +117,76 @@ depIfacesForToolSource ctx label source =
 -- REPL：program 是「imports + 定义」的源码，闭包同样从它的 import 算。
 export depIfacesForToolProgram : {r : Row} -> PackageContext -> String -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Maybe (List ElabUnit))
 depIfacesForToolProgram ctx program = depIfacesForToolSource ctx "<repl>" program
+
+-- | 按需补接口表：只读**本文件 import 闭包里**还没有探测过的模块，返回
+-- `(扩展后的表, (依赖包接口, 同包接口))`。
+--
+-- 整条闭包一次读全（测试上下文可到上千模块）会把没有接口的模块也逐个探测，逐文件读又会
+-- 重复解码同一批接口；按需补表只探测实际用到的模块，命中与否都记进表里跨文件复用。
+--
+-- 没有接口的模块不进预置（按源码精化，正确性不变）。被检查文件自己必须排除——它若命中
+-- 接口就不会再被精化，等于跳过这次检查。
+export ensureIfacesForSource : {r : Row} -> PackageContext -> List ClosureMod -> List (String, Maybe ElabUnit) -> String -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (List (String, Maybe ElabUnit), (List ElabUnit, List ElabUnit))
+ensureIfacesForSource ctx mods table label source =
+  do
+    header <- toolHeaderOfSource ctx label source
+    let
+      needed = importClosureOf mods (secondOf header)
+      ownName = firstOf header
+      probed = map firstOf table
+      missing = filter (\n => n /= ownName && memName n needed && not (memName n probed)) needed
+    table2 <- fillIfaces ctx mods table missing
+    let
+      pkgName = contextPackageName ctx
+      chosen = filter (pickIface needed ownName) table2
+      depIfaces = mapMaybe secondOf (filter (isDepIfaceOf pkgName) chosen)
+      cleanIfaces = mapMaybe secondOf (filter (isCleanIfaceOf pkgName) chosen)
+    pure (table2, (depIfaces, cleanIfaces))
+
+-- | 内部：逐个探测缺失模块的接口（头不匹配 / 没有接口也记 `Nothing`，避免下个文件重探）。
+fillIfaces : {r : Row} -> PackageContext -> List ClosureMod -> List (String, Maybe ElabUnit) -> List String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (List (String, Maybe ElabUnit))
+fillIfaces _ _ table [] = pure table
+fillIfaces ctx mods table (name :: rest) =
+  case findIfaceMod name mods of
+    Nothing => fillIfaces ctx mods ((name, Nothing) :: table) rest
+    Just m =>
+      do
+        probed <- readPlannedElabUnit ctx m
+        fillIfaces ctx mods ((name, secondOf probed) :: table) rest
+
+-- | 内部：按模块名在闭包里找模块。
+findIfaceMod : String -> List ClosureMod -> Maybe ClosureMod
+findIfaceMod _ [] = Nothing
+findIfaceMod name (m :: rest) = if modNameOf m == name then Just m else findIfaceMod name rest
+
+-- | 内部：接口表的筛选谓词（闭包内 + 不是被检查文件自己）。
+pickIface : List String -> String -> (String, Maybe ElabUnit) -> Bool
+pickIface needed ownName pair = firstOf pair /= ownName && memName (firstOf pair) needed
+
+-- | 内部：接口属于依赖包。
+isDepIfaceOf : String -> (String, Maybe ElabUnit) -> Bool
+isDepIfaceOf pkgName pair =
+  case secondOf pair of
+    Nothing => False
+    Just u => euPackageOf u /= pkgName
+
+-- | 内部：接口属于本包（clean 预置）。
+isCleanIfaceOf : String -> (String, Maybe ElabUnit) -> Bool
+isCleanIfaceOf pkgName pair =
+  case secondOf pair of
+    Nothing => False
+    Just u => euPackageOf u == pkgName
+
+-- | 单文件检查的分片权重：该文件 import 闭包的模块数 + 1（闭包越大，精化越贵）。
+-- 分片计划只用它做负载均衡，不参与正确性。
+export closureWeightsForSources : {r : Row} -> PackageContext -> List ClosureMod -> List String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (List (Int, String))
+closureWeightsForSources _ _ [] = pure []
+closureWeightsForSources ctx mods (path :: rest) =
+  do
+    text <- fsReadFile path
+    starts <- toolImportsOfSource ctx path text
+    more <- closureWeightsForSources ctx mods rest
+    pure ((1 + natToInt (length (importClosureOf mods starts)), path) :: more)
 
 -- ---------------------------------------------------------------
 -- 工具链（LSP / REPL）会话上下文
