@@ -29,7 +29,7 @@ exit = 0
 out-contains = ["已加载", "已重新加载", "42"]
 
 [[observe]]
-exec = ["sh", "-c", "printf \":load %s/../repl/lib/Vuna/Repl.vuna\\n:q\\n\" \"$VUNA_BASE\" | \"$VUNA\" repl 2>&1"]
+exec = ["sh", "-c", "printf \":load %s/packages/tools/repl/lib/Vuna/Repl.vuna\\n:q\\n\" \"$VUNA_SUITE_ROOT\" | \"$VUNA\" repl 2>&1"]
 merge = true
 exit = 0
 out-contains = ["是模块文件"]

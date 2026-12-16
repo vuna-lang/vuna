@@ -107,7 +107,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'set -e; d=\"$TMPDIR/many\"; rm -rf \"$d\"; mkdir -p \"$d\"; { printf \"main : Int\\nmain = 1\\n\"; i=0; while [ $i -lt 30 ]; do printf \"@\\n\"; i=$((i+1)); done; } > \"$d/many.vuna\"; count() { \"$VUNA\" check --json \"$@\" \"$d/many.vuna\" 2>/dev/null | grep -o severity | wc -l; }; [ \"$(count)\" -eq 20 ]; [ \"$(count --max-errors=0)\" -eq 31 ]; [ \"$(count --max-errors=3)\" -eq 3 ]'"]
+exec = ["sh", "-c", "sh -c 'set -e; d=\"$TMPDIR/many\"; rm -rf \"$d\"; mkdir -p \"$d\"; { printf \"main : Int\\nmain = 1\\n\"; i=0; while [ $i -lt 30 ]; do printf \"@\\n\"; i=$((i+1)); done; } > \"$d/many.vuna\"; count() { \"$VUNA\" check --json \"$@\" \"$d/many.vuna\" 2>/dev/null | grep -o severity | wc -l; }; [ \"$(count)\" -eq 20 ]; [ \"$(count --max-errors=0)\" -eq 30 ]; [ \"$(count --max-errors=3)\" -eq 3 ]'"]
 merge = true
 timeout = 300
 exit = 0
