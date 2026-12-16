@@ -940,7 +940,7 @@ loadModule fuel rset importerPkg allowApp modules cache stack imp =
                   fromApp = isAppRoot root || isSelfTestModule rset path
                   key = normalizePath path
                 in case HashMap.lookup key cache.parseCacheEntries of
-                  Just parsed => loadModuleFrom fuel rset fromApp modules cache stack name path root parsed
+                  Just parsed => loadModuleFrom fuel rset fromApp modules cache stack name root parsed
                   Nothing =>
                     do
                       -- `44b_summary_root` 用这行断言「不加载就不 parse」：只在真 parse 时打。
@@ -949,15 +949,15 @@ loadModule fuel rset importerPkg allowApp modules cache stack imp =
                       parsed <- parseFileWithPath path text
                       case parsed of
                         ErrC e => pure (ErrC e)
-                        OkC parsedFile => loadModuleFrom fuel rset fromApp modules (ParseCache (HashMap.insert key parsedFile cache.parseCacheEntries)) stack name path root parsedFile
+                        OkC parsedFile => loadModuleFrom fuel rset fromApp modules (ParseCache (HashMap.insert key parsedFile cache.parseCacheEntries)) stack name root parsedFile
         else
           pure $ onErrDiag (withImportSpan imp) $ ldErr1 (InvalidModuleName name) name
 
 -- | `loadModule` 拿到解析结果后的部分：模块头 / import 校验、import 闭包加载、导出表计算。
--- 解析结果可能来自 parse 缓存，所以 `path` / `root` 由调用方单独传入。入口模块也是普通模块：
+-- 解析结果可能来自 parse 缓存，所以 `root` 由调用方单独传入。入口模块也是普通模块：
 -- 模块头可选、按路径名校验，导出面按普通模块计算。
-loadModuleFrom : {r : Row} -> Int -> RootSet -> Bool -> List Module -> ParseCache -> List String -> String -> String -> Root -> (SourceFile, FixityFacts) -> Eff (EffLabel FsOp :: r) (Check (List Module, ParseCache))
-loadModuleFrom fuel rset fromApp modules cache stack name path root parsed =
+loadModuleFrom : {r : Row} -> Int -> RootSet -> Bool -> List Module -> ParseCache -> List String -> String -> Root -> (SourceFile, FixityFacts) -> Eff (EffLabel FsOp :: r) (Check (List Module, ParseCache))
+loadModuleFrom fuel rset fromApp modules cache stack name root parsed =
   let
     sf = firstOf parsed
     surface = secondOf parsed

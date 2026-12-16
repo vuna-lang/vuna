@@ -838,8 +838,8 @@ resolveTopName : String -> String -> String -> Check String
 resolveTopName label prefix name =
   Vunac.Base.Check.bind (checkTopName label name) (\_ => OkC (mangle prefix name))
 
-resolveTopValueName : Namespaces -> String -> String -> String -> Check String
-resolveTopValueName ns label prefix name =
+resolveTopValueName : String -> String -> String -> Check String
+resolveTopValueName label prefix name =
   Vunac.Base.Check.bind (checkTopName label name) (\_ => OkC (mangle prefix name))
 
 export resolvePattern : Int -> List Module -> String -> String -> Namespaces -> List Import -> Pat -> Check (Pat, List String)
@@ -1565,17 +1565,17 @@ resolveDecl modules label prefix ns imports d =
         (\ctx2 => Vunac.Base.Check.bind (resolveTypeExpr resolveFuelBound modules label prefix ns imports head) (\head2 => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (resolveInstanceMethod modules label prefix ns imports) methods) (\ms => OkC (DInstance ctx2 head2 ms sp))))
     DSig name ctx ty sp =>
       Vunac.Base.Check.bind
-        (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName ns label prefix name))
+        (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName label prefix name))
         (\n => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (\cx => resolveConstraintExpr modules label prefix ns imports cx) ctx) (\ctx2 => Vunac.Base.Check.bind (resolveTypeExpr resolveFuelBound modules label prefix ns imports ty) (\ty2 => OkC (DSig n ctx2 ty2 sp))))
     -- axiom 与签名一样解析类型表达式；名字按顶层名 mangle。
     DAxiom name ty mkind sp =>
       Vunac.Base.Check.bind
-        (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName ns label prefix name))
+        (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName label prefix name))
         (\n => Vunac.Base.Check.bind (resolveTypeExpr resolveFuelBound modules label prefix ns imports ty) (\ty2 => OkC (DAxiom n ty2 mkind sp)))
     DEffect _ _ _ _sp => icInternal "effect declaration reached resolution without expansion"
     DFun name pats body sp =>
       Vunac.Base.Check.bind
-        (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName ns label prefix name))
+        (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName label prefix name))
         (\n => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (resolvePattern resolveFuelBound modules label prefix ns imports) pats) (\parts => Vunac.Base.Check.bind (resolveExpr resolveFuelBound modules label prefix ns imports (concatMap secondOf parts) body) (\b => OkC (DFun n (map firstOf parts) b sp))))
 
 resolveRecordField : List Module -> String -> String -> Namespaces -> List Import -> Field -> Check Field
@@ -1652,7 +1652,7 @@ scopeNamesOf n ((k, v) :: rest) = if k == n then v else scopeNamesOf n rest
 resolveDeclWithImplicitScopes : List (String, List String) -> List Module -> String -> String -> Namespaces -> List Import -> Decl -> Check Decl
 resolveDeclWithImplicitScopes scopes modules label prefix ns imports (DFun name pats body sp) =
   Vunac.Base.Check.bind
-    (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName ns label prefix name))
+    (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName label prefix name))
     (\n => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (resolvePattern resolveFuelBound modules label prefix ns imports) pats) (\parts => Vunac.Base.Check.bind (resolveExpr resolveFuelBound modules label prefix ns imports (append (concatMap secondOf parts) (scopeNamesOf name scopes)) body) (\b => OkC (DFun n (map firstOf parts) b sp))))
 resolveDeclWithImplicitScopes scopes modules label prefix ns imports d =
   resolveDecl modules label prefix ns imports d
