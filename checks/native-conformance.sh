@@ -4,7 +4,7 @@
 # 两个登记项共用本脚本，档位只由 spec 的 `[check.env]` 决定：
 #   * `vuna-native-conformance`（bump / release）：
 #       VUNA_BACKEND_SCOPES=all、JOBS=8、MAX_FAILS=20、SELFHOST_JOBS=2
-#       `cases`（900+ 夹具的诊断对拍）整轮十几分钟，只在定时 / 发布跑。
+#       `cases`（900+ 夹具的诊断对拍）整轮十几分钟，只在 bump / 发布跑。
 #   * `vuna-native-conformance-pr`（PR / merge）：
 #       VUNA_BACKEND_SCOPES=selfhost,parity、JOBS=4、MAX_FAILS=10
 #       改了 native 后端就立刻知道自举还成立；`cases` 主要守前端，留在 bump。

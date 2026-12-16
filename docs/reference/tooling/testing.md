@@ -144,7 +144,7 @@ interp 与 run 都跑时才比较两边输出（不再有 `compare_interp` 键�
 
 **`.out` 的执行策略**：默认 `--exec=auto`，对 `interp = true` 的纯 case 只跑进程内解释，
 不再 `compile + build + run`；需要同时验证 codegen / runtime 时加 `--verify-compile`
-（夜间 `checks.vuna-tests-verify` / 发布前全量）。`.run.out` / `.run.err`
+（`checks.vuna-tests-verify`，当前 `deferred`，只能手动 `--check` 跑）。`.run.out` / `.run.err`
 仍然只走编译执行，`effect-*` 与跨后端矩阵也不受影响。暂时不能解释的 case 逐行列在
 `checks/ledger/interp-compile.txt`（case 名，不含 `.vuna`）；未登记的 interp 失败按用例失败处理，
 防止把真实回归静默降级成编译。`--exec=compile` 可对单次 run 强制编译执行。

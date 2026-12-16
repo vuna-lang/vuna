@@ -147,7 +147,7 @@
   description: "手动强制跑 suite 组"
 - name: "backend"
   color: "ededed"
-  description: "后端矩阵提示：先本地跑 nix run .#ci -- backends|native（定时 / 手动也会跑）"
+  description: "后端矩阵提示：wasm 在合并队列 / bump、native conformance 在 bump 跑；本地用 vuna-dev verify run --check 单跑"
 - name: "browser"
   color: "ededed"
   description: "手动强制跑 browser 组"

@@ -700,7 +700,7 @@ let
   };
 
   # CI 前置 build job 的预热集合：同一棵树的工具链只建一次，其余 job 从 Cachix 取。
-  # 只含 CI job 实际消费的包；native 编译器由定时 / 手动的 `native` job 单独推，
+  # 只含 CI job 实际消费的包；native 编译器由手动全量的 `native` job 单独推，
   # 面向用户的产品捆绑包 `vuna` 不进预热。
   #
   # compiler 组：编译器 + 跨区仓库检查（fmt / lint / doc / obs / 测试引擎）与后端；
