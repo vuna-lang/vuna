@@ -170,7 +170,7 @@ grep '"name":"vuna.def.elab"' _scratch/trace/*.jsonl \                # level 2 
 - 真实阶段读数成对给。`vuna check .` 是**三段收敛**而非冷/热两档（实测空 store：
   21.2 s → 5.9 s → 5.8 s → 57 ms：冷精化 → 重写接口/单元 → 全命中），只报「热 57 ms」或
   「冷 21 s」都会误导；
-- 按面跑闸门：`nix develop .#check -c vuna-test --all --only dt`、`nix run .#vuna -- check .`
+- 按面跑闸门：`nix develop .#check -c vuna-test --all --only dt`、`nix develop .#check -c vunac check --lib --app .`
   （唯一 DT 自检）、必要时全量 + `checks` 门禁（CI 口径）；
 - 修好标准是**增长率变了**（例如 n²→线性），不是「这次快了几秒」。
 

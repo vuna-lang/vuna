@@ -50,7 +50,7 @@
 
 新页必须在**域 `index.md`** 登记；域索引本身在
 [`docs/reference/README.md`](../../docs/reference/README.md) 登记。README / AGENTS 只链接
-域索引，不再逐页登记。`checks.docs-lint` 会检查：相对链接可解析、反引号里的仓库路径存在、
+域索引，不再逐页登记。`checks.vuna-docs-lint` 会检查：相对链接可解析、反引号里的仓库路径存在、
 每页能从域索引到达、顶层 `## N.` 编号连续。
 
 ## 生成物：不读、不手改

@@ -16,7 +16,7 @@ gh issue edit <n> --add-assignee @me                                  # 有关�
 scripts/github/issue.sh status <n> in-progress
 git fetch origin
 git switch -c <type>/<slug> origin/main   # 在副 worktree 内
-git config core.hooksPath .githooks       # devShell / direnv 会自动设置
+git config core.hooksPath .githooks       # 一次性；default shell 与 direnv 都不自动设置
 ```
 
 - 分支名用 `<type>/<slug>`：`feat/`、`fix/`、`docs/`、`chore/`、`refactor/`、`test/`；
@@ -95,8 +95,9 @@ scripts/github/pr.sh open --body-file <file> [--issue N | --no-issue]
 
 ## 5. 门禁
 
-必需检查是 `verify / gate`（fmt + lint + 自检）与 `verify / gate`（PR 上按 `type` 与
-`--changed` 的包图选择切片；`merge_group` 上跑完整 gate-shard + units + area）。
+必需检查是 `verify / gate`：PR 上按 `type` 与 `--changed` 的包图选择切片；合并队列
+（`merge_group`）与 `main` push 各按 profile 跑对应集合。哪些切片只在 `main` / `bump` 跑，
+见 [`testing-gates.md`](../tooling/testing-gates.md)。
 `pr-triage` 会自动维护 `type:*`、`kind` 与 `c:<pkg>` 标签，不需要手工加
 `main` / `bump` profile。
 
@@ -107,8 +108,8 @@ scripts/github/pr.sh wait <n>                             # 守候到合并或�
 scripts/github/merge-queue.sh status                      # 队列位置 / 状态 / ETA
 ```
 
-需要强制整组时再加 `main` / `bump` profile，并用 `gh workflow run verify.yml --ref <branch>`
-重跑。`backends` / `native` 不进 PR 门禁：wasm 矩阵在合并队列与 bump 跑，native conformance
+需要整组重跑时用 `gh workflow run verify.yml --ref <branch>`：手动 dispatch 执行 `bump` profile，
+不能选 `main`。`backends` / `native` 不进 PR 门禁：wasm 矩阵在合并队列与 bump 跑，native conformance
 只在 bump；改后端时本地先跑
 `nix develop .#check -c vuna-dev verify run --profile pr --check vuna-tests-wasm` / `nix develop .#check-native -c vuna-dev verify run --profile pr --check vuna-native-conformance`，
 并在 PR 描述里写清跑过哪些。分组与清单见
@@ -117,7 +118,7 @@ scripts/github/merge-queue.sh status                      # 队列位置 / 状�
 ## 6. 合并与收尾
 
 `main` 只允许 **rebase merge**（merge commit 与 squash 关闭）。非 draft、同仓库分支、无
-`blocked` / `needs-info` / `wontfix` 的 PR 会自动打开 auto-merge；required checks 全绿后
+`blocked` / `needs-info` 的 PR 会自动打开 auto-merge；required checks 全绿后
 进入合并队列，队列在最新 `main` + 队前 PR 的组合 head 上重跑完整 `verify / gate`，绿后自动
 落 `main`：
 
@@ -181,7 +182,7 @@ scripts/github/pr.sh open --body-file <body>          # 在 phase-1 worktree 内
 
 ## 9. main 红灯
 
-`main` push 的 `ci` 失败时，`main-red.yml` 会维护唯一的 `main-red` issue（失败追加、恢复绿
+`main` push 的 `verify` 失败时，`main-red.yml` 会维护唯一的 `main-red` issue（失败追加、恢复绿
 自动关闭）。
 
 - 开始修之前先 `gh issue list --label main-red --state open`。
@@ -202,7 +203,8 @@ scripts/github/github-branch-protection.sh
 ```
 
 脚本默认启用合并队列（REBASE / HEADGREEN / min 2 / max 6 / wait 5）并关闭 strict
-up-to-date；`--no-merge-queue` 回滚到 strict + 无队列。ruleset 没有 bypass。CI 自身坏了
+up-to-date；`--no-merge-queue` 回滚到 strict + 无队列。ruleset 保留 admin 角色 bypass（发布与
+break-glass 用），普通改动没有 bypass。CI 自身坏了
 导致无法合并时，临时停用 ruleset / 移除 required check，修复后立即恢复并重跑脚本；在 PR
 描述里记录临时变更与恢复时间。不要把 `--admin` 合并当作常规手段。
 

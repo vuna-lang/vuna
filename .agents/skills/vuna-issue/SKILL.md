@@ -36,7 +36,7 @@ gh issue list --state all --label c:vunac --search "<关键词>" --limit 20
 1. 在 issue 里和用户确认背景、目标 / 非目标、方案、验收标准。
 2. 补齐元信息：
    - issue type：`gh issue edit <n> --type Bug|Feature|Chore|Refactor|Perf|Docs|Test|Epic`
-   - `c:<pkg>`：涉及的 workspace 包，可多个（如 `c:vunac`、`c:toolkit`）
+   - `c:<pkg>`：涉及的 workspace 包，可多个（如 `c:vunac`、`c:toolkit-core`）
    - 优先级：`scripts/github/issue.sh priority <n> P0..P3`（字段里显示 Urgent / High / Medium / Low）
    - milestone：按需
 3. 建立关系（全部原生）：

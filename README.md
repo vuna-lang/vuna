@@ -34,7 +34,7 @@ vuna 是一个函数式编程语言，本仓库是它的编译器与工具链。
 nix develop .#check                            # cc / 插件二进制 + VUNA_*（门禁与本地循环）
 nix run .#vuna -- help                         # 产品 CLI（编译期用自举锚点，插件按当前源码构建）
 
-# ad-hoc 单文件：无 manifest 时只有 base 上下文，自动获得 Core 并注入 Base
+# ad-hoc 单文件：无 manifest 时只有 base 上下文，自动获得 Core（`Base` 需显式 import）
 cat > hello.vuna <<'EOF'
 main : Int
 main = 1 + 2 * 3
@@ -59,7 +59,7 @@ nix run .#vuna -- pack hello-pkg --out hello-out   # 单包产物：hello-out/bi
 
 # 测试 / 格式化 / 文档
 nix develop .#check -c vuna-test --all             # 原生 suite（vuna test --all）
-nix develop .#check -c vuna-test --all --list      # 列出章节/case（--only <章节>/--filter PAT）
+nix develop .#check -c vuna-test --all --list      # 列出 owner/family/case（--only <owner/family> / --filter PAT）
 nix develop .#check-native -c bash checks/lib/backend-check.sh --compiler native --scope parity  # 自举编译器跑 parity（CI 同款；见 `docs/reference/tooling/testing-gates.md`）
 nix run .#vuna -- fmt --check hello-pkg        # 格式化检查（也可逐个给文件/目录）
 nix run .#vuna -- lint packages/compiler/vunac-elab/lib/Vunac/Elab/Term.vuna   # 风格检查（文件或目录）
@@ -76,14 +76,13 @@ nix run .#vuna -- doc                          # 生成 docs/api.html（gitignor
 `nix run vuna -- <subcommand>` 是注册表别名，需要先
 `nix registry add vuna github:vuna-lang/vuna`。
 改工具链 / 插件自身：`nix build .#vuna` 只重建改动的插件派生；不想经 Nix、直接用宿主对象库
-时用 `scripts/dev/dev-loop.sh -p <pkg> -- <cmd>`（口径见 [tooling.md §0](docs/reference/tooling/index.md)）。
+时用 `scripts/dev/dev-loop.sh -p <pkg> -- <cmd>`（口径见 [tooling/index.md](docs/reference/tooling/index.md)）。
 
 提交门禁：`pre-commit` 只对 staged 的 `.vuna` / `.nix` 跑 fmt / lint / nixfmt——全仓口径由 CI 独占
 （`vuna-fmt` / `vuna-lint` / `vuna-typecheck-*`，gh#1094），本地需要时手动跑
 `nix develop .#check -c vuna-fmt --check .` 与 `vuna-lint --max-warnings 0 .`；
 `pre-push` 仍拒绝 merge commit 与直推 `main`。
-`nix develop` / direnv 进入仓库时会把 `core.hooksPath` 指向 `.githooks`，没走 devShell 的环境手动
-`git config core.hooksPath .githooks` 启用。
+`core.hooksPath` 不会自动设置：`git config core.hooksPath .githooks` 一次性启用 `pre-commit` / `pre-push`。
 
 贡献流程走 GitHub PR：从 `origin/main` 切 `<type>/<slug>` 分支，开 PR 前用
 `git rebase -i origin/main` 整理提交；`main` 只接受 rebase merge。完整口径见
@@ -94,40 +93,22 @@ nix run .#vuna -- doc                          # 生成 docs/api.html（gitignor
 | 工具 | 作用 |
 | --- | --- |
 | `vunac-bootstrap` | stage 0：`bootstrap.lock` 指向的已发布二进制（nix 解包 + sha256 校验） |
-| `vunac-native` | stage 1 编译器（自举 conformance 用）：`compile/check/build/pack` |
+| `vunac-native` | stage 0 编出的编译器（自举 conformance 用）：`compile/check/build/pack` |
 | `vunac-native-with-<backend>` | 编译器 + 选定后端插件（native 后端在进程内） |
 | `vuna` | 面向最终用户的完整捆绑包：工具链 + 编译器 + wasm 后端插件（native 后端在进程内）+ base / wasm-host |
 
 自举链：`bootstrap.lock` →（nix 解包 + sha256 校验）→ `vunac-bootstrap`（stage 0）→（`pack --target native`）
-→ stage1（`vunac-native`）→（同一份源码再编两跳）→ stage2 == stage3（二进制逐字节相等；`.s` 只做审计）；
-stage1 的 `vunac pack .` 产出 `.output/bin/vuna`。流程见 [bootstrap.md](docs/reference/compiler/bootstrap.md)。
+→ stage1（`.#vunac-stage1`）→（同一份源码再编两跳）→ stage2 == stage3（二进制逐字节相等；`.s` 只做审计）。
+流程见 [bootstrap.md](docs/reference/compiler/bootstrap.md)。
 
-命令一览（每个命令都必须显式书写，不再支持“无子命令 = compile”的旧式回退）：
-
-```console
-vuna compile [--no-print] (<entry.vuna> | <package-dir>) OUTDIR  # 逐模块 codegen 到目录；成功静默
-vuna check (<entry.vuna> | <package-dir>)
-vuna build [--release] [--continue-on-error] (<entry.vuna> | <package-dir>)  # 构建包的模块状态库（写接口 / 闭合载荷），不跑 codegen / 链接
-vuna pack [--no-compile] [--out DIR] [PKG-DIR]  # 默认 `<PKG-DIR>/.output`；跑 build.sh → 输出目录/bin/<包名>
-vuna lint [--fix] [--format text|json|github|sarif] [PATH]...
-vuna test [DIR] [--list|--filter PAT|--verbose|--fail-fast]  # 运行 tests/*.vuna
-vuna run [DIR] [--package NAME] [--no-build] [--release] [-- ARGS...]    # 增量 build + 执行 .output/bin/<包名>
-vuna fmt [--check] [PATH]...
-vuna repl [FILE|DIR|MODULE]               # 自动签名 / 行编辑（方向键/Ctrl-R）/ 颜色 / :load 文件|目录|模块
-vuna doc [--check] [--package NAME] [DIR [OUT]]  # 默认 DIR/docs/api.html
-vuna-dev map [...] | vuna-dev map search <query>... | vuna-dev api <Module.name>
-                                            # 模块总览 / 定位符号 / 改动影响面 / 名称检索 / 签名面
-vuna help, -h
-```
-
-`vunac` 是同一套编译器命令的独立 CLI（自举链的产物），参数与 `vuna` 的同名命令一致。
-`vuna` 的编译命令直接调用 `Vunac.Driver.CompilerCli` 的库实现（in-process 调库，不
-fork `vunac`）；`vuna pack` 在 codegen 后执行生成的 `build.sh`（经受限进程执行内建
-`Process.runIn` → 内部 `@vuna@prim_eff_runIn` 调 `cc`）产出 `DIR/bin/<包名>`，无额外运行时依赖。
+命令与 flag 以 `vuna help`（产品 CLI）和 `vunac` 的用法文本（编译器）为准，本文不手抄命令清单。
+`vuna` 的编译命令直接调用 `Vunac.Driver.CompilerCli` 的库实现（进程内调库，不 fork `vunac`）；
+`vuna pack` 在代码生成后执行生成的 `build.sh`（经受限进程执行内建 `Process.runIn`）产出
+`DIR/bin/<包名>`，无额外运行时依赖。
 
 **包上下文是唯一的加载语义**：每个源文件向上找最近的 `vuna.toml`（该包 + 依赖闭包解析
 import）；无 manifest 时只有 base 上下文（`VUNA_BASE` 覆盖，否则按可执行文件相对布局
-探测），ad-hoc 单文件自动获得 `Core` 并注入 `Base`。目录入口（`check/build <dir>`）只认该目录自己的
+探测），ad-hoc 单文件自动获得 `Core`；标准库要显式 `import Base`。目录入口（`check/build <dir>`）只认该目录自己的
 manifest，不向上找。命令语义与包格式
 见 [packages.md](docs/reference/tooling/packages.md)，语言语义见
 [language/index.md](docs/reference/language/index.md)。
@@ -145,7 +126,7 @@ manifest，不向上找。命令语义与包格式
 │   │   ├── plugin-kit/ # 命令面数据模型与 describe 协议
 │   │   ├── vunac-frontend/ # 词法 / 语法 / TOML / manifest / 包图
 │   │   └── vunac-loader/   # 模块图 / 名字解析 / flatten
-│   ├── compiler/       # 编译流水线 + 驱动 + 入口（= 编译器闭包）
+│   ├── compiler/       # 编译流水线 + 驱动 + 入口（随编译器进闭包）
 │   │   ├── vunac/      # 编译器包 vunac：app/Main.vuna + lib/Vunac/
 │   │   ├── vunac-driver/ vunac-core/ vunac-elab/ vunac-lowering/
 │   │   └── vunac-native/   # native 后端（随编译器进闭包）
@@ -192,7 +173,7 @@ manifest，不向上找。命令语义与包格式
    入口 `main : Eff r a`，内建宿主标签由 entry 预装 handler）；
 4. **唯一路径**：语言夹具、纯测试求值、包构建与自举产物全部走 DT；没有第二套
    checker/codegen；
-5. 编译器自检通过（`vuna check .`）。
+5. 编译器自检通过（`vuna check --lib --app .`）。
 
 完整不变量、纪律与自举锚点流程见 [AGENTS.md](AGENTS.md) 与
 [docs/reference/compiler/bootstrap.md](docs/reference/compiler/bootstrap.md)。
@@ -209,7 +190,7 @@ manifest，不向上找。命令语义与包格式
 | [docs/reference/language/](docs/reference/language/index.md) | 语法、模块、类型/QTT、效应、记录/类、运算符、原语、标准库、数据容器 |
 | [docs/reference/compiler/](docs/reference/compiler/index.md) | 编译流水线、精化、IR、诊断、缓存、自举 |
 | [docs/reference/backends/](docs/reference/backends/index.md) | wasm / native 后端与运行时 |
-| [docs/reference/tooling/](docs/reference/tooling/index.md) | CLI、包管理、doc/fmt/lint/lsp、测试、观测、性能 |
+| [docs/reference/tooling/](docs/reference/tooling/index.md) | CLI、包管理、doc/fmt/lint/lsp、测试、观测、性能、Nix 导出与安装 |
 | [docs/reference/process/](docs/reference/process/index.md) | 贡献流程、GitHub 标签/门禁/合并队列 |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | 人类贡献入口：最短路径 + 口径链接 |
 | [.agents/README.md](.agents/README.md) | AI 规则与场景技能索引 |
