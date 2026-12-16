@@ -13,10 +13,10 @@
 - **陷阱与破例后果**：不做某件事会怎样；某个参数为什么必须是这个值。
 - **性能口径**：可复现的复杂度/实测来源（写成「O(n²) 因为每次 X 都扫全表」这类**因果**，
   而不是「比上一版快」）。
-- **仍开放的限制**：只有指向开放 `label:debt` issue 的 `gh#N` 才允许出现，
-  且必须与「当下的限制」写在同一句；债务关闭时同步删掉引用。
+- **仍开放的限制**：只有指向开放 issue 的 `gh#N` 才允许出现，
+  且必须与「当下的限制」写在同一句；issue 关闭时同步删掉引用。
 
-## 不该写什么（写进注释就是债）
+## 不该写什么
 
 | 类别 | 例子 | 换成 |
 | --- | --- | --- |
@@ -45,7 +45,7 @@
   （「case on Bool accepts only True, False, or variable patterns」），不是「哪个里程碑还没做完」。
 - **`docs/reference/**/*.md` 主题页**：描述现状与不变量；**不写里程碑编号、不写「后续路线」**。
   不变量与非目标集中在 [`docs/architecture.md`](../../docs/architecture.md) 的「边界」一节，
-  未关闭缺口集中在 [债务清单](https://github.com/vuna-lang/vuna/issues?q=label%3Adebt)。
+  未关闭缺口集中在 [GitHub issues](https://github.com/vuna-lang/vuna/issues)。
 - **`.agents/`、`nix/`**：规则/脚本注释同样只写当下口径；门槛脚本的「标定历史」只保留
   方法与当前值，逐轮记录留在 git 历史。
 - **`checks/data/context.budget` 这类阈值文件**：写清指标定义与当前值即可，不要累积每轮改动的说明。
@@ -65,11 +65,14 @@ grep -rnE '"[^"]*\bM[0-9]' packages
 
 # 4) 文档侧：主题页不应有里程碑编号或「后续路线」
 grep -rnE '\bM[0-9]+(\.[0-9]+)?|后续路线|下一步|待实现' docs/*.md docs/reference/**/*.md README.md
+
+# 5) 旧债务编号与词（应为空）
+git grep -nE '\bdebt\b|债务' -- packages checks scripts .agents
 ```
 
-**允许保留的引用**：开放 `label:debt` issue 的 `gh#N`（如 `gh#82`），以及
+**允许保留的引用**：开放 issue 的 `gh#N`（如 `gh#82`），以及
 [`docs/decisions.md`](../../docs/decisions.md) 的已决取舍
-（它们描述长期成立的设计，不是阶段）。其余编号（已关闭的债务、里程碑、里程碑内的子任务）
+（它们描述长期成立的设计，不是阶段）。其余编号（已关闭 issue、里程碑、里程碑内的子任务）
 一律清掉。
 
 一次 grep 有命中不代表一定违规（比如 `-- 旧的 `Base.Effect.Pure.State` 保留给…` 这类**当下仍然成立**的

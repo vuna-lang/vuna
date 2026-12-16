@@ -213,10 +213,10 @@ manifest，不向上找。命令语义与包格式
 | [docs/reference/process/](docs/reference/process/index.md) | 贡献流程、GitHub 标签/门禁/合并队列 |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | 人类贡献入口：最短路径 + 口径链接 |
 | [.agents/README.md](.agents/README.md) | AI 规则与场景技能索引 |
-| [债务清单](https://github.com/vuna-lang/vuna/issues?q=label%3Adebt) | 唯一债务清单：未关闭的缺陷、能力缺口与实现债（按 `gh#N` 引用） |
+| [未关闭项](https://github.com/vuna-lang/vuna/issues) | 唯一未关闭项清单：缺陷与能力缺口（按 `gh#N` 引用） |
 
 文档分层规则：README 只保留定位/上手/目录/硬约束/导航；细节在 `docs/reference/` 的域目录；
-历史与里程碑在 git 历史；已决取舍在 `docs/decisions.md`；未关闭的缺陷与缺口归 `label:debt`。
+历史与里程碑在 git 历史；已决取舍在 `docs/decisions.md`；未关闭的缺陷与缺口开 issue 跟踪。
 
 ## 许可
 

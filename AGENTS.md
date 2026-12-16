@@ -12,7 +12,7 @@
 与历史细节在 git 历史。当前路线：**单一 DT 路径**（唯一检查器与 codegen）。
 
 当前基线：自举链（`bootstrap.lock` → stage1 → stage2 → stage3，stage2 == stage3）与编译器自检都已工作，
-编译器自身用 vuna 写成；性能的度量方式与读数位置见 [performance.md](docs/reference/tooling/performance.md)，未关闭的债务见 [债务清单](https://github.com/vuna-lang/vuna/issues?q=label%3Adebt)。
+编译器自身用 vuna 写成；性能的度量方式与读数位置见 [performance.md](docs/reference/tooling/performance.md)，未关闭项见 [GitHub issues](https://github.com/vuna-lang/vuna/issues)。
 
 ## 阅读顺序
 
@@ -20,7 +20,7 @@
 2. [`.agents/README.md`](.agents/README.md)——规则与技能索引（**按场景取用**，不要通读）；
 3. [`docs/architecture.md`](docs/architecture.md)——子系统地图：哪条链路、入口符号、连带改动、测试标签，以及「改一处 → 跑什么」；
 4. 需要时下钻 `docs/reference/`（语言 / 类型 / Core / 编译器 / 包 / 工具 / 测试参考页）与
-   [债务清单](https://github.com/vuna-lang/vuna/issues?q=label%3Adebt)。
+   [GitHub issues](https://github.com/vuna-lang/vuna/issues)。
 
 人类贡献者从 [CONTRIBUTING.md](CONTRIBUTING.md) 开始：分支、提交整理、PR 标签门禁与合并方式。
 
@@ -273,7 +273,7 @@ lint/fmt/check/build，`dist/` 提交）；`nix/` = 构建图（`build/`）与�
   - 流程 / GitHub：[`docs/reference/process/`](docs/reference/process/index.md)
 - 人类贡献入口：[`CONTRIBUTING.md`](CONTRIBUTING.md)
 - AI 规则与技能：[`.agents/README.md`](.agents/README.md)（规则 `rules/`、技能 `skills/`）
-- 债务清单：[债务清单](https://github.com/vuna-lang/vuna/issues?q=label%3Adebt)（唯一清单，只含开放项、带证据；文档引用写 `gh#N`）
+- 未关闭项：[GitHub issues](https://github.com/vuna-lang/vuna/issues)（唯一清单，只含开放项、带证据；文档引用写 `gh#N`）
 
 > 文档分层规则：`README.md` 只保留定位/上手/目录/硬约束/导航；细节在 `docs/reference/` 的域目录；
-> 已决取舍在 `docs/decisions.md`；历史在 git 历史；未关闭项归 `label:debt`。
+> 已决取舍在 `docs/decisions.md`；历史在 git 历史；未关闭项开 issue 跟踪。

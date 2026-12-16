@@ -62,8 +62,7 @@
   `vuna-dev api` / `vuna-dev map`，基准读数用上一版发布的 Release 资产
   （`readings-<version>-…`，取法见 `scripts/release/readings.sh`）与本机录制
   （`~/.vuna/readings/local/`）——这些都不在文档里手写。
-- **不写计划**：已决取舍在 [`../../decisions.md`](../../decisions.md)，未完成项进
-  `label:debt` issue。
+- **不写计划**：已决取舍在 [`../../decisions.md`](../../decisions.md)，未完成项开 issue。
 - 新增 / 删除页面同时改本页、[`../README.md`](../README.md) 与仓库导航。
 
 ## 相关阅读

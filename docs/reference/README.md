@@ -29,7 +29,7 @@
 - **单一真源**：同一事实只在一处完整说明，其他页只留一句 + 链接。
 - **不手写易漂移清单**：模块清单用 `vuna-dev map` / `vuna-dev api`，命令用 `vuna help`，
   测试清单用 `vuna test --all --list`，基准读数用发布资产（`readings-<version>-…`）。
-- **不写计划**：已决取舍进 [`../decisions.md`](../decisions.md)；未完成项进 `label:debt` issue。
+- **不写计划**：已决取舍进 [`../decisions.md`](../decisions.md)；未完成项开 issue。
 - **改动代码时复核**：按 [`../OWNERS.md`](../OWNERS.md) 的触发表更新对应域。
 - 新增 / 删除页面必须同时改域 `index.md`、本页、[`README.md`](../../README.md) 与
   [`AGENTS.md`](../../AGENTS.md) 的导航入口。

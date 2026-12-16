@@ -152,15 +152,7 @@ PR 上表示“这次实际改到了哪个包”，由路径自动派生；一�
 - `backend`：后端矩阵提示；wasm / native 矩阵只在定时 / 手动跑，本地先跑
   `nix develop .#check -c vuna-dev verify run --profile pr --check vuna-tests-wasm` / `nix develop .#check-native -c vuna-dev verify run --profile pr --check vuna-native-conformance`。
 
-### 债务
-
-- `debt`：从旧债务清单迁移的未关闭债务；
-- `debt:A` / `debt:B` / `debt:C` / `debt:D`：原分类（补丁 / 能力缺口 / 近似 / 结构妥协）；
-- `debt:silent`：后果是静默错误；
-- `debt:trigger`：触发条件型；
-- `debt:future`：长期能力缺口，当前不排期。
-
-文档和注释引用 issue 统一写 `gh#N`；issue 正文的 `Legacy-Debt: Dxx` 只用于迁移追溯。
+文档和注释引用 issue 统一写 `gh#N`。
 
 标签定义在 [`.github/labels.yml`](../../../.github/labels.yml)，由
 `scripts/github/github-labels.sh` 同步；未登记标签用 `--prune` 清理。issue status、issue type 与
