@@ -4,10 +4,7 @@ cost = "slow"
 tags = ["kind:perf", "only:release"]
 weight = 600
 requires = ["vuna", "wasm-runner"]
-# `treeset` 的过渡 acceptance：alpha.4 读数里它的 C 参考 CPU 是 39.79 ms，同一份 C 源
-# 现在是 7.29 ms（其余 103 项的 C 参考比值中位数 1.27×），把 CPU ratio 基线抬高了 5×，
-# 会把 +21% 的绝对差异判成 +557% FAIL（gh#1240）。alpha.6 的读数替换基线后删除。
-env = { VUNA_OBS = "0", VUNA_LOG = "off", VUNA_ACCEPT = "treeset" }
+env = { VUNA_OBS = "0", VUNA_LOG = "off" }
 description = "生成程序运行时对比上一版发布的读数：CPU ratio 只判 2× 灾难级（小项只报告），RSS ratio（同机时）与产物尺寸 50% FAIL，墙钟只报告"
 
 [[observe]]
