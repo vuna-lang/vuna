@@ -1827,12 +1827,15 @@ genDefsInits fuel st (d :: rest) =
           Err e => Err e
           Ok q => Ok (append (firstOf p) (firstOf q), secondOf q)
 
+-- | 入口结果的展示函数：内建展示类型走运行时函数，其它类型走 Elab 收尾合成的
+-- `@vuna@main_show : T -> String`（`Elab.Driver.synthMainShow`）；返回值按 `String` 打印。
 entryShowFunc : Ir -> Maybe String
 entryShowFunc (IrRt (RtC RtIrShowInt)) = Just "$rt_strFromInt"
 entryShowFunc (IrRt (RtC RtIrShowNat)) = Just "$rt_strFromInt"
 entryShowFunc (IrRt (RtC RtIrShowBool)) = Just "$rt_showBool"
 entryShowFunc (IrRt (RtC RtIrShowStr)) = Just "$rt_showStr"
 entryShowFunc (IrRt (RtC RtIrShowFloat)) = Just (watFuncNameOf floatRenderName)
+entryShowFunc (IrGlobal g) = if g == mainShowDefName then Just (watFuncNameOf g) else Nothing
 entryShowFunc _ = Nothing
 
 genStartBody : Int -> GenState -> Maybe IrEntry -> List IrDef -> Bool -> Result (List Instr, GenState)
@@ -2339,16 +2342,15 @@ buildWith program printResult dump =
             Just rm => if irEntryIsActionOf e then [rm] else []
             Nothing => []
         handlerSeeds = irEntryHandlersOf e
-        ordered =
+        -- 展示函数只被入口调用（不在任何定义体里），必须显式种进可达集：
+        -- `float` 走程序内的 `floatRender`，其它非内建类型走 `@vuna@main_show`。
+        showRoots =
           case irEntryShowOf e of
-            IrRt (RtC RtIrShowFloat) =>
-              reachableDefs
-                (append machineSeedRoots $ append [irEntryMainOf e, floatRenderName] $ append runSeeds handlerSeeds)
-                defs
-            _ =>
-              reachableDefs
-                (append machineSeedRoots $ append [irEntryMainOf e] $ append runSeeds handlerSeeds)
-                defs
+            IrRt (RtC RtIrShowFloat) => [floatRenderName]
+            IrGlobal g => if g == mainShowDefName then [g] else []
+            _ => []
+        roots = append machineSeedRoots $ append [irEntryMainOf e] $ append showRoots runSeeds
+        ordered = reachableDefs (append roots handlerSeeds) defs
         listShapeM =
           Layout.irListShapeOf (irProgSharedOf program).irSharedListFam unit.irUnitTyDecls
         listFamM = fmap wasmListFamOfShape listShapeM
@@ -2357,7 +2359,6 @@ buildWith program printResult dump =
           case irEntryRunMainOf e of
             Just rm => rm
             Nothing => ""
-        roots = append machineSeedRoots (append [irEntryMainOf e] runSeeds)
         rewrittenAll = PassTable.passSpan PassTable.wasmHostRewrite (\_ => map (rwDef runName) defs)
         tblAll = HashMap.fromList (map (\d => (irDefName d, d)) rewrittenAll)
         rewritten =

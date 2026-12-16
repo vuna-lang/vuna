@@ -21,7 +21,8 @@ IR 契约见 [../compiler/ir.md](../compiler/ir.md)。
   String 入口）；六种位运算；`assert` / `todo` / `prim_fail`；`log!` 的
   `@vuna@log@on` / `@vuna@log@emit`；**栈传参**（arity > 6）；用户 `data`（变体 tag 分派）、
   record 构造 / 投影 / 更新、通用 `case`、List 桥接、闭包与高阶应用、Float；`main : Eff r a`
-  与值句柄可变容器（`Base.Container.Mut*`）；多线程原语。未实现的宿主操作被明确拒绝
+  与值句柄可变容器（`Base.Container.Mut*`）；多线程原语。入口展示：内建展示类型走运行时打印
+  函数，其它类型走精化合成的 `@vuna@main_show`（普通函数调用）。未实现的宿主操作被明确拒绝
   （`NativeUnsupported`）。
 
 ## 产物与工具链
@@ -36,7 +37,8 @@ IR 契约见 [../compiler/ir.md](../compiler/ir.md)。
   的 `.s`、静态闭包与 runtime 片段，跳过 `genDefs`；入口 / 调用方变化不会使被调模块失效。
   产物落在 `<pkg>/.vuna/native/`，`VUNA_NATIVE_UNIT_CACHE=1` 可关闭。`checks.ir-module-audit`
   守「缓存冷 / 暖 / 关闭三种路径逐字节一致」。
-- 可达根 = 入口 `main` + 入口预装的 handler。`Base.Effect.Core.machineRun` 只在程序里出现
+- 可达根 = 入口 `main` + 入口展示函数（`float` 的 `floatRender` / 非内建类型的
+  `@vuna@main_show`）+ 入口预装的 handler。`Base.Effect.Core.machineRun` 只在程序里出现
   handler 组合子 / `runThunk` 跳板时才进根集（`Ir.Cps.usesMachineLoop`），纯程序不带机器。
 - `vuna compile <ENTRY|PKG> <OUT> --target native` → 写出上述 `.s` 文件集 + `build.sh`（只落盘，不调用 `cc`）。
 - `vuna pack <PKG> --target native [--out OUT] [--no-compile] [--entry FILE]`：入口默认
