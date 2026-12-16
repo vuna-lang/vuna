@@ -68,8 +68,10 @@ export record LwEnv where
   lwGlobals : HashMap String Term
   -- 定义名 → 使用事实（运行时依赖 + 隐藏原语旗标）；分组与 `IrDef` 都吃它。
   lwFacts : HashMap String TermUse
-  -- 当前单元名（`Main` 是入口单元；check 路径为 ""）。
+  -- 当前单元名（check 路径为 ""）。
   lwUnit : String
+  -- | 本程序的入口绑定全名（`Apps.Main.main` / 匿名入口的 `main`；"" = 没有入口）。
+  lwEntryMain : String
 
 -- | 定义体的 Core 项（未擦除前；delta 展开 / 字典字段内联用）。
 export lwDefBodyOf : String -> LwEnv -> Maybe Term
@@ -83,11 +85,11 @@ export lwGlobalTyOf : String -> LwEnv -> Maybe Term
 lwGlobalTyOf name env = HashMap.lookup name env.lwGlobals
 
 export lwEnvShared : LwEnv -> IrShared
-lwEnvShared (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl runtimeTbl globals facts unit) =
+lwEnvShared (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl runtimeTbl globals facts unit _entryMain) =
   shared
 
 export lwEnvWithUnit : String -> LwEnv -> LwEnv
-lwEnvWithUnit unit (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl runtimeTbl globals facts oldUnit) =
+lwEnvWithUnit unit (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl runtimeTbl globals facts _oldUnit entryMain) =
   LwEnv
     shared
     datas
@@ -106,6 +108,30 @@ lwEnvWithUnit unit (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxe
     globals
     facts
     unit
+    entryMain
+
+-- | 设置本程序的入口绑定全名（lowering 前由调用方给）。
+export lwEnvWithEntryMain : String -> LwEnv -> LwEnv
+lwEnvWithEntryMain entryMain (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl runtimeTbl globals facts unit _old) =
+  LwEnv
+    shared
+    datas
+    datatbl
+    typs
+    uinfo
+    recs
+    ctors
+    opqs
+    unboxed
+    hasList
+    defs
+    origDefs
+    tbl
+    runtimeTbl
+    globals
+    facts
+    unit
+    entryMain
 
 -- ---------------------------------------------------------------
 -- | 列表长度（`Base.Data.List.length` 的本地名，避免与 `Ir` 里的字段名混淆）。
@@ -543,6 +569,7 @@ mkLwEnvFromErased datas defs origDefs runtimeTbl globals unit =
     (strTblOf globals)
     facts
     unit
+    ""
 
 -- | 环境里的运行时定义（擦除后版本；按一次分好的名字集合过滤，保持程序顺序）。
 export runtimeDefsOf : LwEnv -> List DtDef

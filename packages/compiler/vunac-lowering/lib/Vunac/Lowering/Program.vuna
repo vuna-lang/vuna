@@ -1559,11 +1559,14 @@ recursiveValueAllowedIn (TLam n rig _ _ b) =
 recursiveValueAllowedIn (TCon c args) = True
 recursiveValueAllowedIn _ = False
 
--- 入口单元零参 `main`：模块初始化期求值，要套运行时报告器。
+-- 入口零参 `main`：模块初始化期求值，要套运行时报告器。
 initGuardOf : LwEnv -> Bool -> String -> Term -> Bool
 initGuardOf env True name body = False
 initGuardOf env False name body =
-  if env.lwUnit == "Main" && name == "main" && runtimeArityIn body == 0 then True else False
+  if env.lwEntryMain /= "" && name == env.lwEntryMain && runtimeArityIn body == 0 then
+    True
+  else
+    False
 
 -- 单个运行时定义 → `IrDef`。
 --
@@ -1999,32 +2002,29 @@ renumberMembers next (n :: rest) tbl =
 export lowerModulesProgramOf : LwEnv -> Check IrProgram
 lowerModulesProgramOf env =
   Vunac.Base.Check.bind
-    (lowerModulesOf env (moduleBucketsOf env.lwDatas env.lwDefs))
-    (\lowered => Vunac.Base.Check.bind (lowerEntryOf env.lwDefs) (\entry => assembleProgramOf (lwEnvShared env) (map dtDefName env.lwDefs) (map dtDataName env.lwDatas) (map secondOf lowered) entry))
+    (lowerModulesOf env (moduleBucketsOf (prefixOfName env.lwEntryMain) env.lwDatas env.lwDefs))
+    (\lowered => Vunac.Base.Check.bind (lowerEntryOf env.lwEntryMain env.lwDefs) (\entry => assembleProgramOf (lwEnvShared env) (map dtDefName env.lwDefs) (map dtDataName env.lwDatas) (map secondOf lowered) entry))
 
--- | 按名字里的模块前缀切运行时定义 / 数据族：有前缀的归该模块，裸名归 `Main`
--- （入口、入口合成名与无模块来源的实例符号）。单元边界只影响 lowering 的 `lwUnit`
--- 与类型声明分组；程序级 SCC 在装配时按全部定义重算。
-export moduleBucketsOf : List DtData -> List DtDef -> List (String, List DtData, List DtDef)
-moduleBucketsOf datas defs =
+-- | 按名字里的模块前缀切运行时定义 / 数据族：有前缀的归该模块，裸名归入口单元
+-- （入口绑定、入口合成名与无模块来源的实例符号）。匿名入口没有模块名时入口单元叫
+-- `Main`（合成单元名）。单元边界只影响 lowering 的 `lwUnit` 与类型声明分组；
+-- 程序级 SCC 在装配时按全部定义重算。
+export moduleBucketsOf : String -> List DtData -> List DtDef -> List (String, List DtData, List DtDef)
+moduleBucketsOf entryModule datas defs =
   let
-    defUnitNames = uniqueNames (map (\d => unitOfName (dtDefName d)) defs)
-    dataUnitNames = uniqueNames (map (\d => unitOfName (dtDataName d)) datas)
+    defUnitNames = uniqueNames (map (\d => unitOfName entryModule (dtDefName d)) defs)
+    dataUnitNames = uniqueNames (map (\d => unitOfName entryModule (dtDataName d)) datas)
     unitNames = append defUnitNames (filter (\n => not (memName n defUnitNames)) dataUnitNames)
   in map
-    (\n => (n, filter (\d => unitOfName (dtDataName d) == n) datas, filter (\d => unitOfName (dtDefName d) == n) defs))
+    (\n => (n, filter (\d => unitOfName entryModule (dtDataName d) == n) datas, filter (\d => unitOfName entryModule (dtDefName d) == n) defs))
     unitNames
 
--- | 名字所属的装配单元：模块前缀；裸名归 `Main`。
-unitOfName : String -> String
-unitOfName name =
+-- | 名字所属的装配单元：模块前缀；裸名归入口单元（匿名入口用合成名 `Main`）。
+unitOfName : String -> String -> String
+unitOfName entryModule name =
   let
     prefix = Loc.prefixOfName name
-  in if prefix == "" then entryOwnerName else prefix
-
--- | 入口单元的固定名。
-entryOwnerName : String
-entryOwnerName = "Main"
+  in if prefix /= "" then prefix else if entryModule == "" then "Main" else entryModule
 
 -- | 去重（保留首现顺序）。
 uniqueNames : List String -> List String
@@ -2047,17 +2047,20 @@ groupOfPair (isRec, ds) = IrGroup isRec ds
 -- 不跑程序级 IR 校验：单单元 / 整程序校验分别由 `lowerUnitCheckedFrom` 与
 -- `lowerProgramCheckedOf` 在 build 路径承担。`vuna check` 不走这里，见
 -- `checkProgramCodegenOf`。
-export lowerProgramOf : List DtData -> List DtDef -> List (String, Term) -> Check IrProgram
-lowerProgramOf datas defs globals =
-  Vunac.Base.Check.bind
-    (obsCheck "vuna.codegen.env" (\_ => mkLwEnv datas defs globals ""))
-    (\env => Vunac.Base.Check.bind (obsCheck "vuna.codegen.prepare" (\_ => checkProgramOf env)) (\_ => Vunac.Base.Check.bind (obsCheck "vuna.codegen.unit" (\_ => lowerUnitAfterChecks env (map dtDefName defs) (map dtDataName datas))) (\unitIr => Vunac.Base.Check.bind (obsCheck "vuna.codegen.entry" (\_ => lowerEntryOf env.lwDefs)) (\entry => OkC (IrProgram (lwEnvShared env) (IrUnit unitIr.irUnitTyDecls unitIr.irUnitGroups unitIr.irUnitHasListFamily unitIr.irUnitTypeRefs entry))))))
+export lowerProgramOf : List DtData -> List DtDef -> List (String, Term) -> String -> Check IrProgram
+lowerProgramOf datas defs globals entryMain =
+  Vunac.Base.Check.bind (obsCheck "vuna.codegen.env" (\_ => mkLwEnv datas defs globals "")) (
+      \env0 =>
+        let
+          env = lwEnvWithEntryMain entryMain env0
+        in Vunac.Base.Check.bind (obsCheck "vuna.codegen.prepare" (\_ => checkProgramOf env)) (\_ => Vunac.Base.Check.bind (obsCheck "vuna.codegen.unit" (\_ => lowerUnitAfterChecks env (map dtDefName defs) (map dtDataName datas))) (\unitIr => Vunac.Base.Check.bind (obsCheck "vuna.codegen.entry" (\_ => lowerEntryOf env.lwEntryMain env.lwDefs)) (\entry => OkC (IrProgram (lwEnvShared env) (IrUnit unitIr.irUnitTyDecls unitIr.irUnitGroups unitIr.irUnitHasListFamily unitIr.irUnitTypeRefs entry)))))
+    )
 
 -- | 整程序 lowering + 程序级校验（后端插件路径：IR 要交给别的进程消费）。
-export lowerProgramCheckedOf : List DtData -> List DtDef -> List (String, Term) -> Check IrProgram
-lowerProgramCheckedOf datas defs globals =
+export lowerProgramCheckedOf : List DtData -> List DtDef -> List (String, Term) -> String -> Check IrProgram
+lowerProgramCheckedOf datas defs globals entryMain =
   Vunac.Base.Check.bind
-    (lowerProgramOf datas defs globals)
+    (lowerProgramOf datas defs globals entryMain)
     (\program => Vunac.Base.Check.bind (validateProgram program) (\_ => OkC program))
 
 -- | 运行时定义分区（不跑检查；Split 的归属表与名字护栏只看运行时定义——axiom /
