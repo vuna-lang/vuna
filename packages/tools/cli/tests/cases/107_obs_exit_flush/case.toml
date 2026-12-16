@@ -1,0 +1,52 @@
+[case]
+name = "steps_native/107_obs_exit_flush"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+requires = ["cc"]
+requires-env = ["VUNA_DEV"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "native", "--out", "$TMPDIR/flush-out", "$WORK"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "VUNA_OBS=1 VUNA_OBS_DIR=\"$TMPDIR/trace-return\" \"$TMPDIR/flush-out/bin/obsflush\" >/dev/null"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "f=$(find \"$TMPDIR/trace-return\" -name \"*.jsonl\" | head -1); grep -q \"vuna[.]sample[.]mem\" \"$f\" && grep -q \"vuna[.]counter[.]sample[.]mem\" \"$f\" && echo return-flushed"]
+merge = true
+exit = 0
+out-contains = ["return-flushed"]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA_DEV\" obs validate \"$TMPDIR\"/trace-return/*.jsonl"]
+merge = true
+exit = 0
+out-contains = ["verified"]
+
+[[observe]]
+exec = ["sh", "-c", "VUNA_OBS=1 VUNA_OBS_DIR=\"$TMPDIR/trace-exit\" \"$TMPDIR/flush-out/bin/obsflush\" exit >/dev/null"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "f=$(find \"$TMPDIR/trace-exit\" -name \"*.jsonl\" | head -1); grep -q \"vuna[.]sample[.]mem\" \"$f\" && grep -q \"vuna[.]counter[.]sample[.]mem\" \"$f\" && echo exit-flushed"]
+merge = true
+exit = 0
+out-contains = ["exit-flushed"]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA_DEV\" obs validate \"$TMPDIR\"/trace-exit/*.jsonl"]
+merge = true
+exit = 0
+out-contains = ["verified"]

@@ -1,0 +1,23 @@
+-- 采样收尾夹具：同一条 `main` 分别走正常返回与 `selfExit`，两条路径都必须在离开
+-- 宿主层前把采样 flush 出去（参数 `exit` 选 `selfExit`）。
+import Base
+import Base.Data.List as List
+import Base.Effect.Core
+import Base.Effect.Process
+import Obs as Obs
+
+work : List Int -> Int
+work Nil = 0
+work (x :: xs) = x + work xs
+
+exitMode : List String -> Bool
+exitMode ("exit" :: _) = True
+exitMode _ = False
+
+main : Eff [ProcessOp] Int
+main =
+  do
+    args <- selfArgs
+    _ <- pure (Obs.obsSampleStart "mem" 1000)
+    n <- pure (work (range 0 200000))
+    if exitMode args then selfExit 0 else pure n
