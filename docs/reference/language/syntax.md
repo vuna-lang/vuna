@@ -122,7 +122,7 @@
 | --- | --- | --- | --- |
 | 宇宙 | `Type` | `Type : Type` 被拒绝；无累积性 | [types.md](types.md) |
 | Pi binder | `(x : T) -> U` / `{x : T} -> U` | 显式 / 隐式；同一组多名字展开成嵌套 Pi（`(x y : T) ->`） | `Frontend.Parser.parsePiBinder` |
-| 箭头效应行 | `Int ->{ConsoleOp} Int` / `Int ->{ConsoleOp \| e} Int` / `Int ->{ \| e} Int` / `Int ->{} Int` | 条目是效应族名，`\|` 后面是开行尾变量（签名自由名，隐式量化成 `Row`）；`{}` 是显式空行（与 `Int -> Int` 定义性相等），`{e}` 是单条目；具名 Pi binder 不写行 | `Frontend.Parser` 的箭头行分支（`RsArrowRow`）、`Elab.Term.Impl.arrowRowTermFuel` |
+| 箭头效应行 | `Int ->{ConsoleOp} Int` / `Int ->{ConsoleOp \| e} Int` / `Int ->{ \| e} Int` / `Int ->{} Int` | 条目是效应族名，`\|` 后面是开行尾变量（签名自由名，隐式量化成 `Row`）；`{}` 是显式空行（与 `Int -> Int` 定义性相等），`{e}` 是单条目；行只能写在最后一个箭头上（`Int -> Int ->{ConsoleOp} Int`），余域因此是 `Eff` 动作；具名 Pi binder 不写行 | `Frontend.Parser.parseArrowRowCod`、`Elab.Term.Impl.inferArrowFuel` |
 | QTT 量词 | `(0 x : T) -> U` / `(1 x : T) -> U` / `(? x : T) -> U` | 0 = 擦除，1 = 线性（恰好一次），`?` = 仿射（至多一次），缺省 = ω | [types.md](types.md) |
 | 自由小写名 | `vhead : Vec n a -> a` | 自动量化为隐式参数（`{a : Type}` 等），不需要显式 `forall` | `Elab.Driver`、[types.md](types.md) |
 | 约束前缀 | `f : Eq a, Show a => a -> String` | 允许顶层签名、`where` / `let` 绑定签名、class 方法与 class 头；`axiom` / 构造子 / 字段 / instance 方法报 `PS_ConstraintUnsupportedHere` | [records.md](records.md) |
@@ -132,8 +132,9 @@
 | unit 类型 | `()` | `Unit` | `Loader.Resolve` |
 
 不支持：类型层 lambda `\n => ...`、类型位置 `_` 洞、`f {e}` 隐式实参、`@T` 类型应用、
-`(n ** p)`。`Sigma (\n => ...)` 因类型 lambda 缺失写不出来。箭头行支持闭行与开行尾；
-按箭头行的效应推断 / 子效应还没有语法与类型规则（gh#1154）。
+`(n ** p)`。`Sigma (\n => ...)` 因类型 lambda 缺失写不出来。箭头行支持闭行与开行尾，
+行只能写在最后一个箭头上（写在前面的箭头上报 `TC_EffectArrowPlacement`）；按箭头行的
+调用点效应推断 / 子效应还没有语法与类型规则（gh#1154）。
 
 ## 声明
 
@@ -204,7 +205,7 @@ metric opaque
 | 行类型 | `Eff [ConsoleOp, FooOp Nat] Nat` | 行就是列表字面量，元素是效应族（裸标签自动包成 `EffLabel`） | [effects.md](effects.md) |
 | 显式标签条目 | `Eff [EffLabel ConsoleOp] Nat` | 与 `Eff [ConsoleOp]` 等价；每族只出现一次 | [effects.md](effects.md) |
 | 效应行 | `Eff (EffLabel ConsoleOp :: r) a` | 行是条目集合，`::` 是条目 + 尾；调用点按集合合一 | [effects.md](effects.md) |
-| 箭头行 | `a ->{ConsoleOp, ClockOp} b` / `a ->{ConsoleOp \| e} b` / `a ->{ \| e} b` / `a ->{} b` | 条目 + 可选的 `\|` 开行尾；`{}` 是显式空行（与 `a -> b` 定义性相等），尾变量隐式量化成 `Row` | `Frontend.Parser` 的箭头行分支、[effects.md](effects.md) |
+| 箭头行 | `a ->{ConsoleOp, ClockOp} b` / `a ->{ConsoleOp \| e} b` / `a ->{ \| e} b` / `a ->{} b` | 条目 + 可选的 `\|` 开行尾；`{}` 是显式空行（与 `a -> b` 定义性相等），尾变量隐式量化成 `Row`；行只能写在最后一个箭头上，余域是 `Eff` 动作 | `Frontend.Parser.parseArrowRowCod`、[effects.md](effects.md) |
 | `perform` | `perform (Print s)` | 结果类型 = op 的索引 | `Elab.Term.Impl` |
 | `handle` | `handle comp { return x -> pure x`，随后每个 `Print msg k -> ...` 一行，`}` 收尾 | 省略 `return` 时是 `\x => x` | `Elab.Term.Impl` |
 | `effect` 声明 | `effect console`，随后每行 `fun print : String -> Nat` | 生成 op 族 `ConsoleOp` 与 sender `print`（`ctl` / 类型参数暂不支持） | `Loader.Effects`、[effects.md](effects.md) |
