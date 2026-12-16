@@ -40,7 +40,7 @@
 | `anchor` | bootstrap 锚点（runner 固定 `$VUNAC` / `$VUNA_BOOTSTRAP`） | 不得 `requires = ["alt-native"]`，不得覆盖 `VUNAC` |
 | `stage1` | 当前源码由锚点编译出的编译器（`$VUNA_ALT_NATIVE`） | 必须 `requires = ["alt-native"]`；覆盖 `VUNAC` 时只能绑到 `$VUNA_ALT_NATIVE` |
 
-`stage1` 的检查在 CI 里单独预热 `.#vunac-native-with-native`，并用带 stage1 的 devShell
+`stage1` 的检查在 CI 里单独预热 `.#vunac-native`，并用带 stage1 的 devShell
 执行；`anchor` 检查只验证已发布套件的契约，不代表当前 codegen 的回归。
 
 `cost` 只描述耗时，不描述重要性；重要性由 profile 的选择规则与覆盖不变量保证。
@@ -152,7 +152,7 @@ exit = 0
   产品入口与 cost / lsp / repl。CI 的 plan job 先按编译器组预热
   （4 个 build 槽并行，`nix develop .#plan` 默认的串行建法不再走），算完计划后只在
   `warm=tools` 时补工具面增量。run job 用 `.#check-<warm>`；`subject = "stage1"` 的
-  job 先预热 `.#vunac-native-with-native`，`warm=tools` 时用 `.#check-native`，否则用
+  job 先预热 `.#vunac-native`，`warm=tools` 时用 `.#check-native`，否则用
   `.#check-native-compiler`。
 
 ## 本地与 CI

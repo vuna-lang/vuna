@@ -355,14 +355,14 @@ wasm 插件在编译器闭包之外）。口径见 [bootstrap.md](reference/comp
 | 观测 / 日志（`VUNA_OBS*` / `VUNA_LOG*`） | `--area obs` + `checks.vuna-obs-*` + `vuna check --lib --app .` |
 | 多线程原语（`Base.Thread` / native `clone` + futex） | `--area runtime` + `vuna test packages/shared/base` |
 | CLI 工具（`run` / `test` 选项 / REPL / LSP） | `--area toolchain` + `vuna test packages/tools/lsp --only lsp/` |
-| 工具链 / 插件自身（fmt/lint/dev/后端） | `nix/tools/dev-loop.sh -p <pkg> -- <cmd>` |
+| 工具链 / 插件自身（fmt/lint/dev/后端） | `scripts/dev/dev-loop.sh -p <pkg> -- <cmd>` |
 | 包构建产物 / `vuna.toml` | `--area tests` + `vuna check --lib --app .` |
 | Nix / checks | `checks` 门禁 + `nix build .#vunac-native` |
 | 文档 | `checks.vuna-docs-lint` + `check:context-budget` |
 
 ```console
-nix run .#vuna-run-tests -- --area toolchain --cost fast
-nix run .#vuna-run-tests -- --only <owner/family>
+nix develop .#check -c vuna-test --all --area toolchain --cost fast
+nix develop .#check -c vuna-test --all --only <owner/family>
 ```
 
 ## 边界：不变量与非目标

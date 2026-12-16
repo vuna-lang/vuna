@@ -37,7 +37,7 @@ git config core.hooksPath .githooks       # devShell / direnv 会自动设置
 ```console
 nix develop .#check -c vunac check --lib --app .
 nix develop .#check -c vuna-fmt <改动的文件/目录>
-nix run .#vuna-run-tests -- --only <owner/family>
+nix develop .#check -c vuna-test --all --only <owner/family>
 ```
 
 按改动面选测试，矩阵见 [`docs/architecture.md`](../../architecture.md) 的「改一处 → 跑什么」与

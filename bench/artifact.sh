@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# vuna-artifacts：产物基线（`nix run .#vuna-artifacts`）。
+# vuna-artifacts：产物基线（`nix develop .#check -c bash bench/artifact.sh`）。
 #
 # 与其它基准的分工：
 #   * bench/run.sh    —— 生成程序的运行时（native / wasm vs 手写 C）；
@@ -50,7 +50,7 @@ CC_BIN=${CC:-cc}
 
 usage() {
   cat <<'EOF'
-usage: vuna-artifacts [options]
+usage: bench/artifact.sh [options]
 
 在仓库根目录运行。产物指标（文件树/字节/行数/二进制）与构建时间，按规模分档。
 
@@ -567,7 +567,7 @@ base_value() { # case target jq-expression
 }
 
 compare_baseline() {
-  command -v jq >/dev/null 2>&1 || die "jq not found (use: nix run .#vuna-artifacts)"
+  command -v jq >/dev/null 2>&1 || die "jq not found (use: nix develop .#check -c bash bench/artifact.sh)"
   [ -f "$BASELINE" ] || die "baseline not found: $BASELINE"
   jq -e . "$BASELINE" >/dev/null 2>&1 || die "baseline is not valid JSON: $BASELINE"
 

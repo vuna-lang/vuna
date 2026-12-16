@@ -30,8 +30,8 @@ component 的后端执行模式：
 ```console
 nix run .#vuna -- test packages/tools/obs                        # 包内模块 case
 nix run .#vuna -- test packages/shared/ir --filter Codec
-nix run .#vuna-run-tests -- --only vunac/run/01_arithmetic   # component（与 CI 同口径）
-nix run .#vuna-run-tests -- --only cli/steps_native/48_run_cmd_args  # sidecar
+nix develop .#check -c vuna-test --all --only vunac/run/01_arithmetic   # component（与 CI 同口径）
+nix develop .#check -c vuna-test --all --only cli/steps_native/48_run_cmd_args  # sidecar
 nix run .#vuna -- test packages/compiler/vunac --only run/01        # 单个 suite 文件
 nix run .#vuna -- fmt <改动的文件或目录>                   # 写完格式化
 ```
@@ -501,7 +501,7 @@ file-contains = ["<path> <fragment>"]
 
 ## 共享对象库（`VUNA_PKG_STATE`）
 
-- 默认根：**测试专用** `~/.vuna/test-state`（`nix run .#vuna-run-tests` 导出；`VUNA_PKG_STATE`
+- 默认根：**测试专用** `~/.vuna/test-state`（`nix develop .#check -c vuna-test --all` 导出；`VUNA_PKG_STATE`
   可覆盖）。子进程 `TMPDIR` 仍按 worker/case 隔离，对象库共用；父进程只预热一次
   `vuna check packages/shared/base`（需要时 `check .`），桶不各自 warmIfaces。
 - 精化单元（`$VUNA_PKG_STATE/<core>/elab` 或各包 `.vuna/<core>/elab`）是固定路径 + 帧头输入摘要 +
@@ -509,8 +509,8 @@ file-contains = ["<path> <fragment>"]
   [cache.md](../compiler/cache.md)；断言缓存布局的 sidecar 用 `[policy] isolation = "private"`。
 - **warning 不持久化**：共享 store 命中会跳过精化。fixture 负例走进程内全量精化
   （`InProc.checkFile`），warning 必然重算，不需要 `-W` / 私有 store。
-- 会话必须真正命中：`nix/build/run-tests.nix` 与 verify 的 `[suite]` 切片都为整个 suite 导出
-  `VUNA_PKG_STATE`，`check-session` 用例把「命中会话」本身也作为断言。
+- 会话必须真正命中：`vuna-test` 的 suite 入口与 verify 的 `[suite]` 切片都为整个 suite 导出
+  `VUNA_PKG_STATE`（缺省 `$HOME/.vuna/test-state`），`check-session` 用例把「命中会话」本身也作为断言。
 
 ## family 的包上下文与 `VUNA_BASE`
 

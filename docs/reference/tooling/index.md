@@ -11,6 +11,7 @@
 | --- | --- |
 | [cli.md](cli.md) | 命令树、flag 词汇、帮助与建议、插件发现与 describe 协议、后端插件协议、`vuna run`、REPL 全部命令、诊断码与退出码、输出约定 |
 | [packages.md](packages.md) | `vuna.toml` 子集、workspace 两种根、依赖声明与作用域、`[export]` / `[layers]`、构建确定性与增量、项目内包 store（哈希命名 / 布局 / fetch / 清理 / 静态索引） |
+| [nix.md](nix.md) | flake 导出分类（用户面 / 开发面 / 内部）、源码构建与锚点、稳定与 nightly 通道、`nix profile install`、flake input 用法、三方 `lib.mkVunaPackage` |
 | [doc.md](doc.md) | docstring 语法与关联规则、`vuna doc` 单文件 HTML、`vuna-dev map search`、符号索引 v3、`vuna-dev api` |
 | [fmt.md](fmt.md) | `vuna fmt` 的规范形：执行与扫描、行宽与折行、注释归属、块结构括号、模式与语法糖、模板字面量 |
 | [lint.md](lint.md) | `vuna lint` 的规则、可修复判据、配置与源码抑制、语料 |
@@ -33,16 +34,16 @@
 
 - **Nix 侧**：每个插件一个派生，库包各自一个派生并接成 store 链；插件按 manifest 的直接
   依赖取库 store，所以 `nix build .#vuna` 只重建改动的插件与安装拷贝。
-- **树内**：`nix/tools/dev-loop.sh` 不经 Nix，直接用宿主对象库。它用当前工作树源码构建出的
+- **树内**：`scripts/dev/dev-loop.sh` 不经 Nix，直接用宿主对象库。它用当前工作树源码构建出的
   stage 1 编译器增量构建指定包，再按命令 exec 对应的插件二进制（编译器命令直接 exec
   编译器），并组装 `VUNA_BASE` / `VUNAC` / `VUNA_EXEC_PATH`（以及 `VUNA_WASM_RUNNER`）：
 
   ```console
-  $ nix/tools/dev-loop.sh -p fmt -- --check packages/tools/fmt
-  $ nix/tools/dev-loop.sh -p wasm -- compile bench/programs/t1/arith/arith.vuna /tmp/out --target wasm
-  $ nix/tools/dev-loop.sh -p compiler -- version      # 构建工作树编译器（不切换默认编译器）
-  $ nix/tools/dev-loop.sh --all -- version
-  $ eval "$(nix/tools/dev-loop.sh --print-env)"       # 进子 shell 手工反复跑
+  $ scripts/dev/dev-loop.sh -p fmt -- --check packages/tools/fmt
+  $ scripts/dev/dev-loop.sh -p wasm -- compile bench/programs/t1/arith/arith.vuna /tmp/out --target wasm
+  $ scripts/dev/dev-loop.sh -p compiler -- version      # 构建工作树编译器（不切换默认编译器）
+  $ scripts/dev/dev-loop.sh --all -- version
+  $ eval "$(scripts/dev/dev-loop.sh --print-env)"       # 进子 shell 手工反复跑
   ```
 
 - `-p/--pkg` 可重复；短名 `cli` / `toolchain` / `dev` / `wasm` / `compiler`。

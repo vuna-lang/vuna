@@ -8,5 +8,5 @@ workspace 根 `vuna.toml` 同时是包（`multi`，入口 `app/Main.vuna`），�
 改动夹具后跑：
 
 ```console
-nix run .#vuna-run-tests -- --only cli/steps_native/41_multi_example
+nix develop .#check -c vuna-test --all --only cli/steps_native/41_multi_example
 ```

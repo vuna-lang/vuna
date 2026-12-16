@@ -52,13 +52,14 @@
    （`packages/tools/cli/tests`、`checks/toolchain-smoke.sh` 的组装冒烟、e2e）。不写进门禁脚本与
    本地循环。
 3. `./result/bin/vuna` 只在刚跑过 `nix build .#vuna --out-link result` 之后用；`result` 是共享
-   out-link，可能指向别的产物或旧二进制，需要固定二进制时先显式重建；远端稳定版用
-   `nix run vuna -- <subcommand>`。
-4. 测试：`nix run .#vuna-run-tests`（= `vuna-test --all`；`--list` / `--only <owner/family>` 过滤，
-   `--jobs auto` 用全部可用核）。
+   out-link，可能指向别的产物或旧二进制，需要固定二进制时先显式重建；`nix run vuna -- <subcommand>`
+   是注册表别名（先 `nix registry add vuna github:vuna-lang/vuna`）。安装与三方用法见
+   [nix.md](docs/reference/tooling/nix.md)。
+4. 测试：`nix develop .#check -c vuna-test --all`（`--list` / `--only <owner/family>` 过滤，
+   `--jobs auto` 用全部可用核；包状态用 `~/.vuna/test-state`）。
 5. 改**工具链 / 插件**（`packages/tools/`）时有两种循环：`nix build .#vuna`
    已按插件拆分派生（只重建改动的插件 + 安装拷贝）；要绕开 Nix、直接用宿主对象库时用
-   `nix/tools/dev-loop.sh`。口径与读数见 [tooling.md §0](docs/reference/tooling/index.md)。
+   `scripts/dev/dev-loop.sh`。口径与读数见 [tooling.md §0](docs/reference/tooling/index.md)。
 
 `vunac-bootstrap`（stage 0）来自 `bootstrap.lock` 指向的发布产物（`nix build .#vunac-bootstrap`），
 stage 1 是 `nix build .#vunac-native`；需要同目录带后端插件时用 `vunac-native-with-<backend>`。
@@ -175,10 +176,10 @@ Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户�
 nix develop .#check -c vunac check --lib --app .   # 包级类型检查（自检）；check <pkg> 只查该包闭包
 nix develop .#check -c vuna-fmt <改动文件/目录>    # 格式化；--check 只检查
 nix develop .#check -c vuna-toolchain run <pkg> -- ARGS... # 增量 build + 执行入口（透传参数/退出码）
-nix/tools/dev-loop.sh -p toolchain -- fmt --check . # 树内增量循环（改工具/插件；tooling.md §0）
-nix run .#vuna-run-tests -- --only <owner/family> # 按 owner/family 跑 suite（--list 看 id；用 ~/.vuna/test-state）
-nix run .#vuna-run-tests -- --area compiler-frontend --cost fast # 只跑一个 area 影响面（PR 切片同口径）
-nix run .#vuna-run-tests -- --backend wasm # 后端矩阵：只跑 matrix 允许 wasm 的 case
+scripts/dev/dev-loop.sh -p toolchain -- fmt --check . # 树内增量循环（改工具/插件；tooling.md §0）
+nix develop .#check -c vuna-test --all --only <owner/family> # 按 owner/family 跑 suite（--list 看 id；用 ~/.vuna/test-state）
+nix develop .#check -c vuna-test --all --area compiler-frontend --cost fast # 只跑一个 area 影响面（PR 切片同口径）
+nix develop .#check -c vuna-test --all --backend wasm # 后端矩阵：只跑 matrix 允许 wasm 的 case
 nix build .#vuna --out-link result        # 产品捆绑包（面向用户）；需要固定二进制时才构建
 nix build .#vunac-native --out-link result-compiler  # 构建用编译器
 scripts/release/pin-bootstrap.sh                        # 把 bootstrap.lock 指到最近一个已发布产物
@@ -256,8 +257,8 @@ WASI preview1 宿主（Node / 浏览器共用）与 Node loader；`checks/` = �
 各包 `tests/` = 夹具与 `vuna test` 单元测试；family manifest 在
 `tests/cases/<family>/case.toml`（case 在其 `family/<case>/`）；`bench/`（仓库根）= 生成程序与编译器基准；
 `.agents/` = AI 规则与技能；`vscode/` = VSCode 扩展（高亮 + LSP +
-lint/fmt/check/build，`dist/` 提交）；`nix/` = 构建图（`build/`）+ CI 门禁实现（仓库根 `checks/` 的入口脚本）+
-自举编译器闭包断言（`nix/bootstrap/`）+ 开发工具（`tools/`）；`docs/` = 分层文档。
+lint/fmt/check/build，`dist/` 提交）；`nix/` = 构建图（`build/`）与自举编译器闭包断言（`bootstrap/`），
+仓库脚本不在这里（门禁在 `checks/`，开发工具在 `scripts/dev/`）；`docs/` = 分层文档。
 
 ## 文档导航
 

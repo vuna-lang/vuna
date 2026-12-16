@@ -214,7 +214,7 @@ let
     overlay =
       final: prev:
       let
-        system = prev.system;
+        system = prev.stdenv.hostPlatform.system;
         pick =
           name:
           if self.packages ? ${system} && self.packages.${system} ? ${name} then

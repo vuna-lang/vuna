@@ -74,15 +74,15 @@ required check 是 **`verify / gate`**。main push 用 `main` profile，PR 用 `
   条目解析与覆盖、容器度量探针、类别 1 重算 ratchet（纯表形状在 `Vuna.Cost.Table` 单测）；
 - `vuna-toolchain-smoke`：装到一起后的产品 CLI 功能冒烟（check / fmt / lint / dev / test / repl），
   native 构建本身由 Nix 派生负责，不再重复 `pack`；
-- `vuna-wasm-browser-smoke`（package）：Playwright 驱动 headless chromium 实跑；
+- `vuna-wasm-browser-smoke`：`checks/wasm-browser-smoke.sh`，Playwright 驱动 headless chromium 实跑；
 - `vuna-tests-gate` / `vuna-tests-pkg` / `vuna-tests-e2e`：完整层，分别是全部 suite 的
   `fast standard`、包内模块 case / sidecar 的 `fast standard`、包内 `slow`，只在受限 profile
   （nightly / deferred）运行；
 - `vuna-tests-verify`：解释执行与 compile+run 的全量对拍；两个编译侧缺口（`--opt 2` 编译不收敛
   卡死 `@0/4` 的 gh#1214、`main : 非内建类型` 被后端拒绝的 gh#1215）使它当前 `deferred`
   （分片侧跟踪 gh#1128），修好后回 nightly；
-- `vuna-native-conformance`（package）：`backend-check --scope all`，只在 nightly 运行；
-  合并队列与 PR 用窄档 `vuna-native-conformance-pr`。
+- `vuna-native-conformance`：`checks/native-conformance.sh` 跑 `backend-check --scope all`，只在 nightly 运行；
+  合并队列与 PR 用窄档 `vuna-native-conformance-pr`（同一脚本，spec 里换 scope 与并发）。
 - `vuna-artifacts`：产物尺寸 / 行数 / 二进制大小基线（跨机器可比，20% FAIL；构建耗时只报告），
   只进 release；
 - `vuna-perf-programs`：生成程序运行时的 `vs_c` RSS ratio 与产物字节（50% FAIL）、CPU ratio

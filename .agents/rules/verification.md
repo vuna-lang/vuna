@@ -9,7 +9,7 @@
 nix run .#vuna -- check --lib --app .                        # 自检（DT 单路径）
 nix run .#vuna -- check <pkg>                    # 只查该包入口 import 闭包
 nix run .#vuna -- fmt <改动的文件/目录>           # 代码改动后必跑
-nix run .#vuna-run-tests -- --only <owner/family>   # 按 owner/family 跑原生 suite（--list 看 id）
+nix develop .#check -c vuna-test --all --only <owner/family>   # 按 owner/family 跑原生 suite（--list 看 id）
 ```
 
 - 默认用 `nix run .#vuna -- <subcommand>`：按当前 worktree 的源码构建，永远对应当前代码。
@@ -85,7 +85,7 @@ nix run .#vuna-dev -- verify plan --profile pr --changed origin/main  # 预览 C
 nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main  # 复现 CI 的 PR 门禁
 nix develop .#check-native -c vuna-dev verify run --profile nightly            # 完整便宜门禁（静态 / 诊断 / 增长 / bootstrap-selfhost，本地完整验收用）
 nix develop .#check -c vuna-dev verify run --profile nightly                   # 完整 suite + e2e（fast / standard / slow，本地完整验收用）
-nix run .#vuna-run-tests             # 全量 suite（本地 runner）
+nix develop .#check -c vuna-test --all             # 全量 suite（本地 runner）
 nix run .#vuna-dev -- verify list    # 查看登记与分组
 ```
 

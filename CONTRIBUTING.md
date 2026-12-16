@@ -15,7 +15,7 @@ git fetch origin
 git switch -c <type>/<slug> origin/main     # 在副 worktree 内；issue 可选
 nix develop .#check -c vunac check --lib --app .
 nix develop .#check -c vuna-fmt <改动的文件/目录>
-nix run .#vuna-run-tests -- --only <owner/family>
+nix develop .#check -c vuna-test --all --only <owner/family>
 git rebase -i origin/main                   # 开 PR 前整理提交
 scripts/github/pr.sh open --body-file <file> [--issue N | --no-issue]
 ```
