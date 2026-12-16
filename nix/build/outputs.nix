@@ -205,6 +205,35 @@ let
   all = forAllSystems perSystem;
 
   forEach = attr: forAllSystems (system: all.${system}.${attr});
+
+  # 三方仓库的入口：构建 Vuna 包的派生（`mkVunaPackage`）与 nixpkgs overlay。
+  # 只列构建 / 组合需要的东西；不把内部派生名做成 API（那些走 `packages` / `internal`）。
+  vunaLib = (import ./mk-vuna-package.nix { inherit lib; }) // {
+    # overlay 的包来自本 flake 自己的 nixpkgs（构建图以它为输入），不是 `prev`；
+    # 对 NixOS 用户来说这是唯一需要知道的差别。
+    overlay =
+      final: prev:
+      let
+        system = prev.system;
+        pick =
+          name:
+          if self.packages ? ${system} && self.packages.${system} ? ${name} then
+            self.packages.${system}.${name}
+          else
+            throw "vuna overlay: ${name} 不支持 ${system}";
+      in
+      {
+        vuna = pick "vuna";
+        vuna-fmt = pick "vuna-fmt";
+        vuna-lint = pick "vuna-lint";
+        vuna-lsp = pick "vuna-lsp";
+        vuna-repl = pick "vuna-repl";
+        vuna-test = pick "vuna-test";
+        vuna-toolchain = pick "vuna-toolchain";
+        vunac-native = pick "vunac-native";
+        vunac-native-with-wasm = pick "vunac-native-with-wasm";
+      };
+  };
 in
 {
   # `internal`（库包 store）不是可安装产物，放在 `legacyPackages` 下。
@@ -212,6 +241,7 @@ in
   legacyPackages = forAllSystems (system: {
     internal = all.${system}.packages.internal;
   });
+  lib = vunaLib;
   devShells = forEach "devShells";
   formatter = forAllSystems (system: (pkgsFor system).nixfmt-tree);
 }

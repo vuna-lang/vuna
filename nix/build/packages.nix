@@ -138,8 +138,9 @@ let
       path = "${srcRootStr}/${rel}";
     };
 
-  baseSrc = dirSrc "vuna-base-src" "packages/shared/base";
-  obsSrc = dirSrc "vuna-obs-src" "packages/tools/obs";
+  # 生态包源码树（对外导出为 `.#vuna-base` / `.#vuna-obs`）：构建只取子树，与整棵树解耦。
+  vuna-base = dirSrc "vuna-base-src" "packages/shared/base";
+  vuna-obs = dirSrc "vuna-obs-src" "packages/tools/obs";
   wasmHostSrc = dirSrc "vuna-wasm-host-src" "wasm-host";
 
   # 自举锚点：`bootstrap.lock` 指向最近一次发布产出的 stage 3 编译器。nix 直接消费
@@ -546,9 +547,9 @@ let
         cp ${vuna-target-wasm}/bin/vuna-target-wasm "$out/bin/vuna-target-wasm"
         cp ${vunac-bootstrap}/bin/vunac "$out/bin/vunac"
         cp ${vunac-bootstrap}/cache-tag "$out/cache-tag"
-        cp -r ${baseSrc} "$out/base"
+        cp -r ${vuna-base} "$out/base"
         # 应用面观测库是生态包：随产品安装源码，用户显式写路径依赖后使用。
-        cp -r ${obsSrc} "$out/obs"
+        cp -r ${vuna-obs} "$out/obs"
         # `vuna run --target wasm` 的执行宿主（Node/V8，`Vuna.Toolchain.Run.wasmRunner` 按此布局查找）。
         cp -r ${wasmHostSrc} "$out/share/vuna/wasm-host"
         if [ -f ${vunac-bootstrap}/build-id ]; then cp ${vunac-bootstrap}/build-id "$out/build-id"; fi
@@ -730,6 +731,9 @@ in
     vunac-native-with-wasm
     prewarm-compiler
     prewarm-tools
+    # 生态包源码树：三方仓库按 path 依赖（或 `VUNA_BASE`）直接引用，不必从 bundle 里掏。
+    vuna-base
+    vuna-obs
     ;
   # 库包 store 是插件构建的接口缓存，不是可安装产物：对外只经 `legacyPackages.<sys>.internal`
   # 暴露，避免 `packages` 里出现「装了没用」的东西。
