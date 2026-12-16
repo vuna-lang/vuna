@@ -111,6 +111,7 @@ contextWithPackageName pkg ctx = { ctx | contextPackageName = pkg }
 export contextKey : PackageContext -> String
 contextKey ctx = join "|" (contextDir ctx :: map rootKeyOf (contextRoots ctx))
 
+-- | 上下文身份里的根键：目录 + 模块名前缀。
 rootKeyOf : Root -> String
 rootKeyOf root = "${rootDir root}|${root.rootPrefix}"
 
@@ -794,6 +795,7 @@ rootModulePath root name =
     Just "" => Nothing
     Just rel => Just "${rootDir root}/${joinSlashes (splitOnDot rel)}.vuna"
 
+-- | 去掉根的模块名前缀：不匹配（`Nothing`）表示该根里没有这个名字。
 export stripRootPrefix : String -> String -> Maybe String
 stripRootPrefix prefix name =
   if prefix == "" then
@@ -832,6 +834,7 @@ moduleNameOfPathIn roots path =
           name = if rootPrefix root == "" then base else "${rootPrefix root}.${base}"
         in if validModuleName name then Just (name, root) else Nothing
 
+-- | 命中的根里取最长目录（嵌套根时以更具体的根为准）。
 longestRootDir : List Root -> String -> Maybe Root -> Maybe Root
 longestRootDir [] _ best = best
 longestRootDir (r :: rest) bestDir best =
@@ -840,12 +843,15 @@ longestRootDir (r :: rest) bestDir best =
   else
     longestRootDir rest bestDir best
 
+-- | `/` 换成 `.`。
 slashesToDots : String -> String
 slashesToDots s = strPack $ map slashToDotChar $ strUnpack s
 
+-- | 单个字符的 `/` → `.`。
 slashToDotChar : Int -> Int
 slashToDotChar c = if c == 47 then 46 else c
 
+-- | 模块名各段用 `/` 拼成相对路径。
 joinSlashes : List String -> String
 joinSlashes [] = ""
 joinSlashes [seg] = seg
@@ -895,9 +901,11 @@ contextAppEntryOfPath ctx path =
     Nothing => pure (OkC Nothing)
     Just pkg => packageAppEntryOfPath pkg path
 
+-- | 路径恰好是入口文件时返回该入口。
 appEntryAtPath : String -> AppEntry -> Maybe AppEntry
 appEntryAtPath path entry = if entry.appEntryPath == path then Just entry else Nothing
 
+-- | 路径是否是本包的某个 app 入口文件。
 export packageAppEntryOfPath : {r : Row} -> Package -> String -> Eff (EffLabel FsOp :: r) (Check (Maybe AppEntry))
 packageAppEntryOfPath pkg path =
   do
@@ -913,6 +921,7 @@ export filterAppEntries : Maybe String -> List AppEntry -> List AppEntry
 filterAppEntries Nothing entries = entries
 filterAppEntries (Just name) entries = filter (appEntryMatches name) entries
 
+-- | app 名或产物名匹配。
 appEntryMatches : String -> AppEntry -> Bool
 appEntryMatches name entry = entry.appEntryName == name || entry.appEntryBin == name
 
@@ -925,7 +934,9 @@ selectAppEntries (Just name) entries =
   in if length picked > 0 then
     OkC picked
   else
-    err "no such app: ${name} (apps: ${join "," (map appEntryName entries)})"
+    let
+      detail = "no such app: ${name} (apps: ${join "," (map appEntryName entries)})"
+    in pkgNoLoc1 (Invalid detail) detail
 
 -- | 包的入口集合：manifest `[apps]` 的声明；没有 `[apps]` 时只有隐式默认 app。
 -- 默认 app 的入口模块 = `apps/` 根下的 `Apps.Main`，兼容期退回 `app/` 根下的 `Main`。
@@ -939,6 +950,7 @@ packageAppEntries package =
   else
     implicitDefaultAppEntry package
 
+-- | manifest `[apps]` 的逐项解析（默认 app 的入口可省略）。
 declaredAppEntries : {r : Row} -> Package -> List AppSpec -> Eff (EffLabel FsOp :: r) (Check (List AppEntry))
 declaredAppEntries package [] = pure (OkC [])
 declaredAppEntries package (spec :: rest) =
@@ -958,6 +970,7 @@ declaredAppEntries package (spec :: rest) =
                   ErrC e => pure (ErrC e)
                   OkC tail => pure (OkC (entry :: tail))
 
+-- | app 声明的入口模块：显式值优先，默认 app 可省略。
 entryModuleOfSpec : {r : Row} -> Package -> AppSpec -> Eff (EffLabel FsOp :: r) (Check String)
 entryModuleOfSpec package spec =
   case spec.appSpecEntry of
@@ -983,6 +996,7 @@ implicitAppModule package =
         legacyMain <- fsFileExists "${packageDir package}/app/Main.vuna"
         pure (OkC (if legacyMain then "Main" else ""))
 
+-- | 没有 `[apps]` 时的隐式默认 app（没有入口则是库包）。
 implicitDefaultAppEntry : {r : Row} -> Package -> Eff (EffLabel FsOp :: r) (Check (List AppEntry))
 implicitDefaultAppEntry package =
   do
@@ -997,6 +1011,7 @@ implicitDefaultAppEntry package =
             ErrC e => pure (ErrC e)
             OkC entry => pure (OkC [entry])
 
+-- | 入口模块 → `AppEntry`：确认文件存在并给出产物名。
 appEntryOfModule : {r : Row} -> Package -> AppSpec -> String -> Eff (EffLabel FsOp :: r) (Check AppEntry)
 appEntryOfModule package spec moduleName =
   do
