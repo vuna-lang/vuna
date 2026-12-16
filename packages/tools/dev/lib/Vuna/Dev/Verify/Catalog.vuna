@@ -52,6 +52,8 @@ export record InventoryCase where
   invAreas : List String
   invBackends : List String
   invWeight : Int
+  -- | case 认领的输入路径（仓库根相对）：夹具 / sidecar 目录。
+  invInputs : List String
 
 -- | 一条 case 声明的执行步骤。
 export record GateStep where
@@ -100,7 +102,29 @@ export record Registry where
   registryChecks : List CheckSpec
   registryOmissions : List Omission
 
--- | 一个执行档案：允许的 cost、预算（秒，0 = 不限）、是否全量、是否带 slow 样本。
+-- | `--changed` 的传播口径（闭合集合）。
+export data ChangedScope(..) : Type where
+  -- | 只认直接改动的 `lib/` / `app/` 包（本地开发循环）。
+  ScopeSeeds : ChangedScope
+  -- | 种子沿包依赖图取反向闭包（PR / 合并队列）。
+  ScopeClosure : ChangedScope
+  -- | 不做改动过滤（`main` 推送与全量 profile）。
+  ScopeAll : ChangedScope
+deriving (Eq)
+
+-- | 口径的对外名字（计划 JSON / 报告）。
+export changedScopeName : ChangedScope -> String
+changedScopeName ScopeSeeds = "seeds"
+changedScopeName ScopeClosure = "closure"
+changedScopeName ScopeAll = "all"
+
+-- | 是否只认直接改动的包。
+export scopeSeedsOnly : ChangedScope -> Bool
+scopeSeedsOnly ScopeSeeds = True
+scopeSeedsOnly ScopeClosure = False
+scopeSeedsOnly ScopeAll = False
+
+-- | 执行档案：允许的 cost、预算（秒，0 = 不限）、是否全量、是否带 slow 样本。
 --
 -- `profileAllChecks` 关掉 `only:*` 限制：发布是登记的并集，唯一的例外是显式挂起
 -- （`only:deferred` + `checks/data/release-omissions.toml`）。其余 profile 只跑
@@ -114,6 +138,9 @@ export record Profile where
   profileParallel : Int
   profileDeferTo : String
   profileAllChecks : Bool
+  -- | `--changed` 的传播口径：`seeds` 只认直接改动的包（本地循环）、
+  -- `closure` 沿包依赖图取反向闭包（PR / 合并队列）、`all` 不做改动过滤。
+  profileChangedScope : ChangedScope
 
 -- | 能提供符号能力的 devShell / 环境变量。`validate` 用它拒绝拼错的能力名。
 export knownNeeds : List String
@@ -170,13 +197,13 @@ needEnvName other = other
 export profiles : List Profile
 profiles =
   [
-    Profile "edit" ["fast"] 120 False False 4 "precommit" False,
-    Profile "precommit" ["fast", "standard"] 300 False False 4 "pr" False,
-    Profile "pr" ["fast", "standard"] 480 False True 4 "merge" False,
-    Profile "merge" ["fast", "standard", "slow"] 1080 False True 4 "main" False,
-    Profile "main" ["fast", "standard"] 0 True False 4 "bump" False,
-    Profile "bump" ["fast", "standard", "slow"] 0 True False 4 "" True,
-    Profile "release" ["fast", "standard", "slow"] 0 True False 4 "" True
+    Profile "edit" ["fast"] 120 False False 4 "precommit" False ScopeSeeds,
+    Profile "precommit" ["fast", "standard"] 300 False False 4 "pr" False ScopeSeeds,
+    Profile "pr" ["fast", "standard"] 480 False True 4 "merge" False ScopeClosure,
+    Profile "merge" ["fast", "standard", "slow"] 1080 False True 4 "main" False ScopeClosure,
+    Profile "main" ["fast", "standard"] 0 True False 4 "bump" False ScopeAll,
+    Profile "bump" ["fast", "standard", "slow"] 0 True False 4 "" True ScopeAll,
+    Profile "release" ["fast", "standard", "slow"] 0 True False 4 "" True ScopeAll
   ]
 
 -- | 按名字取 profile。
@@ -408,8 +435,8 @@ matchesSelect sel c =
     && (isEmpty sel.selBackends || anySelectBackend sel.selBackends c.invBackends)
     && (isEmpty sel.selOwners || memName (ownerOfName c.invName) sel.selOwners)
 
--- | 内部：case 名的 owner 段。
-ownerOfName : String -> String
+-- | case 名的 owner 段（包目录名）。
+export ownerOfName : String -> String
 ownerOfName name =
   case split "/" name of
     [] => name
