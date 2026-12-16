@@ -60,8 +60,7 @@ scripts/release/readings.sh fetch  --tag v0.1.0-alpha.3 --into /tmp/old   # 指�
 
 1. `$VUNA_READINGS_DIR/<file>`（CI 把上一版读数抓到这个目录；也可手工指定）；
 2. `$VUNA_READINGS_LOCAL_DIR`（默认 `~/.vuna/readings/local`，`bench/record.sh` 的产出；
-   同机绝对值可比，适合「和上次自己的读数比」）；
-3. `bench/baselines/<file>`（入库快照）。
+   同机绝对值可比，适合「和上次自己的读数比」）。
 
 **没有基线时降级为只报告**：打印 `baseline: none` 与 `PERF-CHECK-NO-BASELINE`，退出码 0，
 不会静默当通过。发布 job 另有一条断言——bump 门禁必须产出全部读数，缺任何一个都让发布失败，

@@ -125,11 +125,13 @@ VUNA=$PWD/result/bin/vuna ./bench/run.sh --runs 3
   回归对比的参照是「最近一个带该读数的发布」。取法与解析顺序见
   [performance.md](../docs/reference/tooling/performance.md#读数与基线)。
 - `--check` 的基线按顺序找：`$VUNA_READINGS_DIR`（CI 抓的上一版读数）→
-  `~/.vuna/readings/local/`（本机录制）→ `bench/baselines/`（入库快照）。
-  一个都没有时打印 `PERF-CHECK-NO-BASELINE` 并只报告，不会静默当通过。
+  `~/.vuna/readings/local/`（本机录制）。一个都没有时打印 `PERF-CHECK-NO-BASELINE`
+  并只报告，不会静默当通过。
 - 录本机读数：`bash bench/record.sh [--only programs|bootstrap|compiler|artifacts|native]`
   （先 `nix build .#vuna --out-link result`；native 项另需 `result-native`）。
-  `programs` 用 `--target all --runs 5 --warmup 2`；`--quick` 只做冒烟。
+  `programs` 用 `--target all --runs 5 --warmup 2`；`--quick` 只做冒烟。录制一律用仓库
+  构建的二进制（`bench/record.sh` 把 `result/bin/vuna` 传成 `--compiler`）：直接
+  `bash bench/artifact.sh` 会用 PATH 上的 `vuna`，可能命中 profile 里的旧编译器。
 - `--check` 只比本次实际跑的 target / benchmark（`--only eff_*` 就是效应子集）。wasm 一律比
   `net_*`（减 `meta.node_startup_{ms,cpu_ms}` 与 `meta.node_rss_kb`）。
 - 基线是**软门槛**：默认 WARN；`--strict` 把 WARN 变 exit 1，`--fail-threshold`（默认 50%）

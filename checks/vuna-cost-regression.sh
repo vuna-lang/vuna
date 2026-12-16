@@ -28,9 +28,8 @@ SELF=checks/fixtures/vuna-cost-regression
 
 mkdir -p "$OUT"
 
-# 读数基线解析（上一版发布 / 本机录制 / 入库快照）。
+# 读数基线解析（上一版发布 / 本机录制）。
 . "$(dirname "$0")/../bench/lib/readings.sh"
-READINGS_REPO=$(cd "$(dirname "$0")/.." && pwd)
 
 fail() {
   echo "vuna-cost-regression: $*" >&2
@@ -68,7 +67,7 @@ check_real() {
   if resolve_reading cost-baseline.jsonl; then base=$READINGS_PATH; else base=""; fi
   source=${READINGS_SOURCE:-}
   if [ -z "$base" ]; then
-    echo "baseline: none（没有发布读数 / 本机录制 / 入库快照）" >&2
+    echo "baseline: none（没有发布读数 / 本机录制）" >&2
     echo "PERF-CHECK-NO-BASELINE（只报告本版读数；建参照用 bench/record.sh 或 scripts/release/readings.sh fetch）" >&2
     echo "vuna-cost-regression: ok（no-baseline）"
     return 0

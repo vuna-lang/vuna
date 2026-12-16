@@ -4,10 +4,6 @@
 #
 # 读数由发布流水线产出并随 Release 一起挂上（immutable release：建 Release 前必须备齐）：
 #   readings-<version>-<check>-<file>    如 readings-0.1.0-alpha.5-vuna-perf-programs-programs.json
-# 0.1.0-alpha.4 及更早的发布只有旧的 `perf-<version>-<file>` 命名，两种前缀都接受。
-#
-# BOOTSTRAP-TODO(0.1.0-alpha.6): 第一个带 `readings-*` 资产的发布之后删掉 `perf-*` 前缀的匹配
-# （验收见 TODO.md）。
 #
 # 用法（仓库根目录）：
 #   scripts/release/readings.sh list   [--name NAME]...            每个发布里命中的资产
@@ -16,7 +12,7 @@
 #
 # `--name` 是读数文件名（programs.json / artifacts.json / cost-baseline.jsonl /
 # cost-check.json），资产名按后缀 `-<name>` 匹配。`fetch` 逐个名字各自找最近的发布
-# （perf 读数只由 release profile 产出、cost 读数 bump 也产出，两者的参照点不必同版）。
+# （不同读数可以来自不同版本）。
 #
 # 抓取后按该 Release 的 SHA256SUMS 校验；旧版本没有把读数写进 SHA256SUMS 时只告警。
 # 需要 `gh` 已认证（CI 用 `GH_TOKEN`）。
@@ -34,7 +30,7 @@ die() {
 }
 
 usage() {
-  sed -n '12,24p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '8,20p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 cmd=${1:-}
@@ -84,7 +80,7 @@ assets_of() {
 match_asset() {
   printf '%s\n' "$1" | while IFS= read -r a; do
     case $a in
-      readings-*"-$2"|perf-*"-$2") printf '%s\n' "$a" ;;
+      readings-*"-$2") printf '%s\n' "$a" ;;
     esac
   done
 }

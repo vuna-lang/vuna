@@ -248,8 +248,8 @@ blocker<TAB>size-unknown<TAB>4<TAB>Vuna.Fmt.Cli.sentinelCounts<TAB>Base.Data.Str
 
 - 参照是**上一版发布**的 `cost-baseline.jsonl`（Release 资产
   `readings-<version>-vuna-cost-regression-cost-baseline.jsonl`，由
-  `scripts/release/readings.sh` 抓取到 `$VUNA_READINGS_DIR`；没有发布读数时回退到入库快照
-  `checks/data/vuna-cost-baseline.jsonl`）；本版读数每次重新产出并随当版发布挂成资产；
+  `scripts/release/readings.sh` 抓取到 `$VUNA_READINGS_DIR`；没有发布读数时回退到本机录制
+  `~/.vuna/readings/local/`，两者都没有就只报告）；本版读数每次重新产出并随当版发布挂成资产；
 - `checks.vuna-cost-regression` 对 `packages/shared/base/lib` + `packages/tools/obs/lib` 跑
   `cost check --baseline <该读数>`；
 - 只在**共同定义**上判定：界变差报 `COST_INCREASE`（含 `concrete → ⊤`），当前分析预算
