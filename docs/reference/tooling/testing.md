@@ -2,7 +2,7 @@
 
 本页覆盖测试的**写法与运行口径**：形态怎么选、family 配置、期望文件、后端矩阵与 area、
 执行模型、构建缓存与共享对象库、断言口径。门禁分组、CI 分片、后端自举
-conformance 与本地 check 命令见 [testing-gates.md](testing-gates.md)；测试引擎的分层实现见
+conformance 与本地 check 命令见 [verify.md](verify.md)；测试引擎的分层实现见
 `packages/tools/test/`（模块清单用 `vuna-dev api Test.Engine` 查）。
 
 ## 选择测试形态
@@ -151,66 +151,31 @@ interp 与 run 都跑时才比较两边输出（不再有 `compare_interp` 键�
 
 ## 引擎分层与执行路径
 
-| 层 | 位置 | 职责 |
-| --- | --- | --- |
-| 通用测试库 | `packages/tools/test/lib/Test/*`（只依赖 `vuna-base`） | `Case` / `Source` / `Driver` / `Meta` / `Engine` / `Expect` / `Observe` / `Exec` / `Session` / `Bundle` / `Host` / `Schedule` / `Report` / `Property` |
-| 仓库测试适配器 | `packages/tools/test/app/Test/*`（插件 `vuna-test`） | 发现包内模块 case / family / sidecar，适配成 `Test.Case`，经 `Test.Driver` / `Test.Engine` 执行，维护构建桶 |
+- **通用测试库** `packages/tools/test/lib/Test/*`（只依赖 `vuna-base`）：`Case` / `Source` /
+  `Driver` / `Meta` / `Engine` / `Expect` / `Observe` / `Exec` / `Session` / `Bundle` / `Host` /
+  `Schedule` / `Report` / `Property`。
+- **仓库适配器** `packages/tools/test/app/Test/*`（插件 `vuna-test`）：发现包内模块 case /
+  family / sidecar，适配成 `Test.Case`，经 `Test.Driver` 执行并维护构建桶。
 
-两条执行路径：**suite**（`vuna test --all` → `Test.Cli` → `Test.Run.runSuite` → `Test.Driver`，
-单进程，`--jobs > 1` 且非 fail-fast 时按 LPT 分桶、桶体在 `parMapEffWith` 里顺序执行，每桶
-独立 `Env`）与 **module case wrapper**（生成 wrapper 调 `Test.Harness.runCaseModule`，内部
-`Test.Engine.runProjectMixed` + `Test.RealHost`，选择条件经环境注入）。报告都走 `Test.Report`。
+选择 / 分片 / LPT / 报告 / 退出码只在 `Test.Driver` 一处实现，suite、family / sidecar 与包内
+case 共用这条接缝。没有持久化的 verdict 缓存：golden / error / sidecar 每次都真正执行；可复用
+的只有输入寻址的精化单元与包内测试的二进制构建缓存（命中后仍执行二进制）。
 
-要点：
+case 模型：`caseName`（`<owner>/<family>/<name>`）、`caseMeta`（tag / cost / `layer:` /
+`matrix:` / `backend:` / lane / isolation / 超时）、`caseState`（`Ready` / `Skipped why` /
+`Broken why`）、`caseBody`（断言写进 `Bundle`）。过滤顺序：id → tag → cost → matrix → 子串。
 
-- suite 只有一个执行器：discovery 在 `Test.App.Suite` 从 `[test.family.*]` 为每个夹具构造
-  `Suite.Case`（元数据 + `caseBodyOf env`）；`Test.Run` 装成 `Test.Source`，
-  **选择 / 分片 / LPT / 报告 / 退出码全部交给 `Test.Driver`**（与 family / sidecar 同一条接缝）。
-- 没有持久化的 verdict 缓存：golden / error / sidecar 每次都真正执行；可复用的只有输入寻址的
-  精化单元（对象库）与包内测试的二进制构建缓存——命中缓存仍会真正执行二进制。
-- case 模型 `Test.Case`：`caseName`（`<owner>/<family>/<name>`）、`caseMeta`（tag / cost /
-  `layer:` / `matrix:` / `backend:` 标签 / lane / isolation / 超时预算）、`caseState`
-  （`Ready` / `Skipped why` / `Broken why`）、`caseBody : Eff [TestActionOp, TestEnv] Unit`
-  （断言写进 `Bundle`）。`Meta` 默认 `Meta [] "fast" [] InProc Shared 0 0`。
-- 过滤顺序：id → tag → cost → matrix → 子串（id 或任一 tag 含子串）。`Test.Driver.shardBy`
-  是 suite / 包内测试共用的**按耗时 LPT 分片**；LPT 权重由 `Test.Driver.withCost` 注入
-  （suite 用 `.local/test-suite/costs.tsv` 覆盖 `checks/ledger/costs.baseline`，包内测试用
-  `metaCostHint`，缺省 1）。
-- 断言与观测：family case body 的每段执行（interp / check / compile / build / run / lint / fix）
-  投影成 `Test.Observe.Stage`，由 `Test.App.Pipeline.Judge` 统一记录；`Pipeline.Diag` 把诊断
-  投影成 `severity|code|file|line|col` 规范行；sidecar 的 `[[observe]]` 投影成
-  `Observation` 后用 `checkObservation` 判期望（`Test.Runner`）；构建桶 `.lock` 协议在
-  `Test.App.Lock`。
-- 宿主：`Test.Host` 定义一阶 `HostOp`；`runHostReal` 翻译成 `Base.Effect.*`（`HostRun` 经捕获
-  helper 落 `procOutDir`，退出码 124/137 记超时），`runHostMock` 在 `MutRef HostMock` 上解释并
-  记录调用，`runHostPure` 只允许固定时钟，`runHostClock` 只允许时钟。`TestActionOp` + `scope`
-  把编译器动作切成子计算，经 `runScoped` 执行，其余效应由外层 handler 链解释。
-- 当前边界：`Test.Bundle` 的 stdout / stderr / artifacts / trace 字段还没有写入者；`caseMeta`
-  的 `isolation` 没有执行语义（隔离由 `store-isolated` 或显式私有目录完成）；`Lane = Process`
-  没有独立硬超时 / 崩溃隔离。
+当前边界：`Test.Bundle` 的 stdout / stderr / artifacts / trace 字段还没有写入者；`caseMeta`
+的 `isolation` 没有执行语义（隔离由 `store-isolated` 或私有目录完成）；`Lane = Process` 没有
+独立硬超时。字段与实现清单用 `vuna-dev api Test.Engine` 查。
 
 ## 实时进度与报告
 
-suite、包内模块 case / sidecar 与 `vuna-dev verify run` 共用同一套逐条报告：每条 case 完成时
-立即写一行（native 的 print 是单次 `write(2)`，没有用户态缓冲），不攒到结束：
-
-```text
-[23/2341] pass vunac/dt/03_lambda (123ms)
-[24/2341] fail cli/foo/bar (12ms)
-    expected: ...
-  [2/7] pass test/Progress.vuna::progress/pretty-line (3ms)   # wrapper 内层 case
-```
-
-- `done` / `total` 是**本次 run 内**的全局完成序号与选中总数；并行桶共享一个原子计数，
-  取号与写行在同一互斥内完成，因此按完成顺序输出且行本身原子。
-- `--quiet`：pretty 只保留失败行与汇总。
-- `--json`：JSONL，每条 case 一行，结束时一条汇总记录（三种记录用 `kind` 区分）：
-  - case：`{"kind":"case","done":N,"total":M,"name":…,"status":…,"pass":…,"fail":…,"checks":…,"ms":…,"runs":…,"minMs":…,"maxMs":…,"flips":…}`
-  - wrapper 内层：`{"kind":"inner","done":…,"total":…,"name":…,"status":…,"ms":…}`
-  - 汇总：`{"kind":"summary","suite":…,"total":…,"failed":…,"checks":…,"skipped":…}`
-- 模块 wrapper 的 inner 结果由 `Test.Harness` 每完成一条原子追加到 `inner.tsv`，并写
-  `<path>.total`；外层用 `childSpawn` 启动 wrapper、轮询该文件实时转发。`--json` 下不转发
-  子进程原始文本，stdout 保持纯 JSONL。
+suite、包内 case 与 verify 共用同一套逐条报告：每条 case 完成时立即写一行
+（`[done/total] pass|fail <id> (Nms)`，失败附带 expected / actual），行原子、按完成顺序输出。
+`--quiet` 只保留失败与汇总；`--json` 输出 JSONL，记录用 `kind` 区分 `case` / `inner` /
+`summary`，字段全集见 `Test.Report`。模块 wrapper 的 inner 结果由 `Test.Harness` 追加到
+`inner.tsv`，外层轮询该文件实时转发。
 
 ## 模块 case（`tests/**/*.vuna`）
 
@@ -277,44 +242,15 @@ vuna-test = "../test"
 
 ## 包内测试构建缓存（`--cache-dir`）
 
-模块 case 的 wrapper 第一次运行会在子进程里执行 `vuna compile --no-print --target native`
-（DT 全量精化 + native 代码生成），再由 `build.sh` 链接；成功后把二进制放到
-`<cache-dir>/pkg-test/<owner>/<key>/bin/vuna-test`。wrapper 源码落在
-`<pkg>/tests/.case-tmp/<spec-id>-<tmp-hash>/Main.vuna`（已忽略），让子进程走测试上下文；
-宿主进程只保留调度 / 缓存状态，不累积每次产码的编译器堆。key 由模块 case 源码、wrapper
-源码、模块 case 与 wrapper 固定 import 的传递闭包、测试上下文、manifest、编译器**二进制
-身份**（`cache-tag`，不是源码身份 `build-id`）与 `ffi` 摘要组成；`--filter` / `--case`
-等选择条件走运行时 env，不影响 key。命中后直接执行缓存二进制，跳过精化 / 产码 / 链接；
-`built` 标记只在链接成功后写入。
+模块 case 的 wrapper 首次运行会 compile + link 出 `vuna-test` 二进制，缓存在
+`<cache-dir>/pkg-test/<owner>/<key>/`；key = 源码 + import 闭包 + 测试上下文 + manifest +
+编译器**二进制身份**（`cache-tag`）+ `ffi` 摘要（`--filter` / `--case` 走运行时 env，不进 key）。
+命中后直接执行，跳过精化 / 产码 / 链接；`built` 标记只在链接成功后写。跨 run 的构建桶在
+`<cache-dir>/build/...`，同桶由 `.lock` 串行化，miss 时 `build.sh` 按内容哈希复用对象文件。
+测试上下文的接口影子写按入口闭包部分写入：后续入口只精化自己的新模块。
 
-跨 run 的构建桶：native 文件集与 `build.sh` 留在
-`<cache-dir>/build/<owner>/<serial|par-i>`（并行桶用 `par-i`，串行用 `serial`）；同一桶的
-代码生成 / `build.sh` 由 `.lock` 串行化。二进制缓存 miss 时，`build.sh` 按内容哈希跳过没变的
-`.s`、复用 `build/<单元>.o`，只重编入口 `Main` + 链接。
-
-测试上下文（`packageTestContext`）的接口影子写允许按入口闭包**部分写入**：不再要求一次
-覆盖全部 `[export].modules`。依赖接口热时，第一个入口写完后，后续入口只精化自己的新模块，
-非入口模块从接口复用。
-
-默认缓存根与 suite 相同（`--cache-dir` 覆盖，相对路径按项目根解析）；清空
-`<cache-dir>/pkg-test` 即可回收。
-
-### `--pkg-bundle`（冷缓存加速）
-
-同一包的 module case 默认一模块一个二进制。`--pkg-bundle` 改为整包共用一个 bundle 二进制：
-wrapper 导入包内全部 module case，运行时用 `VUNA_CASE_MODULE` 选模块；每个外层 case 仍在
-独立进程里执行，inner case 名、超时与失败归因不变。缓存键是整包闭包 + wrapper
-（`bundle-<hash>`），任一 module case 变化都会重建整包二进制。
-
-冷缓存的那次编译按 `<cache-dir>/pkg-test/<owner>/<key>/.lock` **单飞**：并行桶共享同一份
-产物，只有一个桶真正编译，其余等到 `built` 标记出现直接执行缓存二进制；等待上限是构建
-预算（`max(case 预算, 600s)`），不是默认的 60s 抢锁轮询上限。构建失败写同目录的 `failed`
-戳，同键的其余 module case 复用这条结论，不再各投一次编译。构建预算与 case 自身的运行
-预算分开：模块 case 的引擎墙钟预算为 0，运行超时与构建超时分别由 runner 记 `timeout` /
-`compile` / `build` 断言，冷包首个 case 不会因为「把一次性构建算进 case 墙钟」而误判超时。
-
-取舍：冷缓存一次编译覆盖全部模块；热缓存下每次启动的二进制更大。仓库 verify 的包内切片
-（每次用新的 `--cache-dir`）固定带 `--pkg-bundle`；本地 `vuna test` 默认仍按模块缓存。
+`--pkg-bundle` 让整包共用一个 bundle 二进制（`VUNA_CASE_MODULE` 选模块），冷缓存按 `.lock`
+单飞、失败写 `failed` 戳；仓库 verify 的包内切片固定带它，本地 `vuna test` 默认按模块缓存。
 
 ## 属性测试（`Test.Property`）
 
@@ -399,7 +335,7 @@ sidecar 用 `[case] areas` 声明 area tag。
 - suite 的 area 切片在 `[suite].areas` / family 的 `[case].areas`，只服务测试切片；PR 门禁触发词是
   `pkg:*` / `kind:*`。`audit/areas` 在全量
   运行时校验「每个 case 至少一个 area tag 且都在词表内」。切片与 `minCases` 下限见
-  [testing-gates.md](testing-gates.md)。
+  [verify.md](verify.md)。
 
 ## 声明式侧车（`tests/cases/<name>/case.toml`）
 
@@ -681,11 +617,11 @@ discovery 里报 `__missing__`，也会让孤儿审计误报。
   然后更新账本，最后 `vuna fmt` + 相关 suite 跑过。
 
 局部运行（`--only` / `--filter` / `--area` / `--cost`）会把审计 case 一起过滤掉，符合预期；
-切片按 inventory 选择，没有额外计数下限（见 [testing-gates.md](testing-gates.md)）。
+切片按 inventory 选择，没有额外计数下限（见 [verify.md](verify.md)）。
 
 ## 相关阅读
 
-- 门禁分组、CI 分片、native conformance、本地 check 命令：[testing-gates.md](testing-gates.md)
+- 门禁分组、CI 分片、native conformance、本地 check 命令：[verify.md](verify.md)
 - 测试命令的 flag、退出码与 `vuna-dev` 边界：[cli.md](cli.md)
 - 对象库与缓存布局：[cache.md](../compiler/cache.md)
 - 自举锚点不变量与 fixed point：[bootstrap.md](../compiler/bootstrap.md)

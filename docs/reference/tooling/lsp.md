@@ -74,46 +74,21 @@ span、目标类型文本、上下文条目与洞名），LSP 侧在 `Vunac.Driv
 
 ## 模块名与局部绑定的解析
 
-`hover` / `definition` 在洞与 Index 之间插了一步 `Vuna.Lsp.Bindings`（**parse 级**、不触发
-索引构建；Index 查询失败或未命中就退回原路径）：
+`hover` / `definition` 在洞与 Index 之间插了一步 `Vuna.Lsp.Bindings`（**parse 级**，不建索引；
+Index 未命中时退回）：
 
-- **模块引用**：`import` 的模块名 / alias、导出项 `module B`（全名或 alias）、模块头自身、
-  限定名的模块前缀（`Base.Data.List.map` 光标落在 `List` ⇒ 模块 `Base.Data.List`；落在 `map` ⇒ 不命中）。
-  token 本身也作为候选（`Base.Data.Maybe Int` 这种「token 就是模块名」的类型/值写法，光标落在
-  `Maybe` 也命中 `Base.Data.Maybe`）；但名字**外侧**的一格（`.` / 空格）不算模块名的一部分，
-  光标落在 `.` 分隔符上时 hover / definition 回空（不把完整限定名解析成符号）。
-  模块名 → 文件按**包上下文模块根**探测（`Pkg.contextForFile` 的 roots：本包 `lib/` 在前、
-  依赖闭包在后，`<pkg>/tests/` 下的路径额外带 test 根与 `[test-dependencies]`；workspace 外的
-  依赖包也能定位）；模块 docstring 走 `Doc.Comments.docTableOf`，
-  文本来源是**打开中的缓冲 > 磁盘**——服务器把 didOpen/didChange 维护的文档表交给 Bindings，
-  所以同一个模块的 docstring 在它自己的文件与引用它的文件里是同一版本；符号 hover 也按同一条
-  口径覆盖 Index 的 `symDoc`（Index 本身仍是磁盘快照）。找不到路径时 hover 只给
-  `module <全名>`，definition 为空。
-- **局部绑定**：顶层函数参数（类型按同名签名的箭头链）、λ 参数、`let` / `where`（签名行
-  `Binding.bindSig` 给出类型；值能单行打印时同时显示 `= 值`）、`case` 分支模式、`do` 绑定、`as` 模式、
-  记录模式字段。模式里的子 binder 按**声明**给类型：`data` 构造子取 `ctorType` 的箭头域、
-  record（含位置构造子）取字段声明、元组 / 列表模式从被匹配类型分解（`(a, b)` / `List a`）；
-  跨模块的构造子没有声明可查，子 binder 不给类型（不会退回被匹配值的类型）。作用域是**顺序**的
-  （之后的绑定可见前面的、不互递归，与精化器一致），最内层优先；局部名优先于同名顶层符号。
-- **推断类型**：精化器在绑定点记录源码 binder 的推断类型（`Elab.Driver.DtElabInfo` 的
-  `dtElabLocals`：span + 名字 + 类型），LSP 按**位置 + token 名**查询：λ 参数、`as` 模式名、
-  record pun、`case` / `let` 模式子 binder 都覆盖。`as` 模式由 `Elab.Records` 展开成 let，
-  绑定 span 保留整个模式，查询按 span 包含匹配；同名 binder 按 span 区分，不按名字全局匹配。
-  **语法可得的类型优先**：只有语法类型为空的 binder 才跑一次容错精化（`localsForDoc` /
-  `elabForDoc`），结果按 (uri, 内容) 缓存在 `DocCache.dcLocals`；精化失败或没有对应记录时
-  退回原来的名字 / 值显示，不给猜测类型。Pi / 类型级 binder 仍从签名语法取类型。
-- **Pi / 类型级 binder**：`walkExpr` 的 `EPi` 分支在光标落在 binder 名上时把该 binder 当
-  局部绑定返回，类型取 domain 的语法类型（`renderType dom`）；binder 名位置靠文本推导（Pi 的
-  span 覆盖整个表达式，不落在名字上，故从 domain 起点向左回扫跳过空格 / `:` 再比对名字，
-  `piNamePos` / `piNameStart`）。匿名箭头（`A -> B`，名字是 `_`）回落到 domain/codomain 遍历。
-  **可达性**：Pi 类型住在**签名 / 类型注解**里，而 `walkExpr` 只 walk 值 / 表达式位置——所以顶层
-  签名由 `findDeclBind` 额外把 `DSig` 的完整签名类型（`declSigType`，区别于丢 binder 名的
-  `arrowDomains`）经 `sigPiBind` 喂给 `walkExpr`，光标在签名 binder 上即命中（含带 `where` 的
-  签名）。**未覆盖**：`let` / `where` 局部绑定的类型注解里的 Pi binder（走 `walkBinds` /
-  `walkBindValue`，其 `arrowDomains` 不递归进 Pi binder 名），这类 hover 仍为 null。
-- **`references` 识别局部名**：光标落在局部绑定上时，返回该 binder 在当前文档作用域内的
-  全部出现位置（定义 + 使用，遮蔽同源，复用 rename 的 `bindingRenameOccurrences`），而不是按
-  名字全局匹配（那会把同名顶层符号 / 其它作用域的同名局部混进来）；局部未命中才回落 Index refs。
+- **模块引用**：`import` 模块名 / alias、导出项 `module B`、模块头、限定名的模块前缀；名字
+  外侧的分隔符不算模块名（光标在 `.` 上回空）。模块名 → 文件按包上下文模块根探测
+  （`Pkg.contextForFile`，`tests/` 带 test 根与 `[test-dependencies]`）。docstring 取
+  **打开中的缓冲 > 磁盘**，符号 hover 也覆盖 Index 的 `symDoc`。
+- **局部绑定**：顶层参数、λ、`let` / `where`、`case` 分支、`do` 绑定、`as` 模式、记录字段。
+  模式子 binder 按声明给类型（data 构造子 / record 字段 / 元组与列表分解；跨模块构造子不给
+  类型）。作用域是顺序的，最内层优先，局部名优先于同名顶层符号。
+- **推断类型**：精化器在绑定点记录 `dtElabLocals`（span + 名字 + 类型），按位置 + token 查；
+  语法可得的类型优先，只有语法类型为空才跑一次容错精化（结果按 (uri, 内容) 缓存）。Pi /
+  类型级 binder 从签名语法取类型；`let` / `where` 类型注解里的 Pi binder 仍不覆盖。
+- **`references`**：光标在局部绑定时返回该 binder 在当前文档作用域内的全部出现（复用 rename
+  的 `bindingRenameOccurrences`），未命中才回落 Index。
 
 ## 宏调用（`name!`）
 
@@ -271,24 +246,11 @@ nix run .#vuna -- test packages/tools/lsp --only lsp/ --jobs auto
 等价的全量入口是 `vuna test --all --only lsp/`。构建细节（固定二进制等）见
 [testing.md](testing.md)；逐项断言以各 `case.toml` 的 `[observe]` 与 `Transport.vuna` 为准。
 
-合起来的断言面覆盖：stdout 只含协议帧、每帧 `Content-Length` 与正文长度一致、诊断范围 0-based、
-shutdown/exit 退出码、**交互式帧读取**（body 后无换行时 `initialize` 也必须立刻响应）、传输层
-边界（坏 JSON 帧 / 无 `Content-Length` / 超大帧声明 / 半帧 EOF）。功能面覆盖：符号 hover 的
-`range` 落点与 docstring、模块名 hover/definition（import 名字、导出项 `module B`、模块头，
-同一模块在引用处与自身文件里取同一版本文档）、局部绑定 hover/definition 与遮蔽、未解 `_` 洞与
-命名洞 `?goal` 的目标+上下文+range、`documentSymbol` 的 `detail`、`completion` 的
-`documentation`（缓冲优先）与 `detail`、lint 诊断与 `UN_UnusedImport` 新鲜度、URI `%XX`、
-formatting、definition、references、workspace symbol；`codeAction` 的 quick fix（`kind` /
-`title` / `newText` / 0-based range / fix all 的 Command 形式 / `context.only` 过滤）与 **case split**
-（构造子顺序、`Box _` 参数通配、隐式构造子参数不进模式、分支缩进、base 类型经自动导入解析、
-多参数 data 的左结合类型文本、record 单分支、函数类型 binder 与无洞行不给动作、限定 import、
-索引族只给可达构造子、裸导出类型不给动作、类型位置的洞不给动作）；rename / prepareRename（顶层
-函数改名、遮蔽下的局部变量、记录字段、关键字/内建拒绝）；内置宏（`log!` / `mark!` 名字上的
-展开 hover、range 落在名字 token、definition 为空）；semanticTokens/full 的 5 元组与类型覆盖
-（构造子 / 函数 / 字段 / 关键字 / 宏 / 洞 modifier）、`documentHighlight` 的局部 binder 两处与
-关键字回空、`foldingRange` 的 `let` 块与顶层函数体范围。legend 与 `vscode/package.json` 的
-`contributes.semanticTokenScopes` 按名字对应，改 legend 顺序必须两边同步
-（`packages/tools/cli/tests/cases/83_vscode_grammar/case.toml` 锁关键字表同源，`cases/26g_semantic_tokens` 锁 legend 的形状与覆盖）。
+断言面分两层：传输层（协议帧、`Content-Length`、半帧 / 坏帧 / 超大帧、shutdown 退出码）与
+功能面（hover / definition / references / documentSymbol / completion / formatting /
+codeAction 与 case split / rename / 内置宏 / semanticTokens / highlight / folding）。逐项以各
+`case.toml` 的 `[observe]` 与 `Transport.vuna` 为准；legend 与 `vscode/package.json` 的
+`contributes.semanticTokenScopes` 按名字同步。
 
 ## 相关阅读
 

@@ -394,4 +394,4 @@ vuna-base = "packages/shared/base"
 - 对象库、接口哈希与编译器身份：[cache.md](../compiler/cache.md)
 - 层约束与 IR 边界断言：[ir.md](../compiler/ir.md)
 - 编译器闭包与自举锚点：[bootstrap.md](../compiler/bootstrap.md)
-- 包管理测试与门禁：[testing.md](testing.md)、[testing-gates.md](testing-gates.md)
+- 包管理测试与门禁：[testing.md](testing.md)、[verify.md](verify.md)

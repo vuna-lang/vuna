@@ -2,7 +2,7 @@
 
 本页只给 `vunac-native`（把编译器自身编到 native 的产物）的**操作口径**与读数位置：怎么构建、
 怎么跑 conformance、去哪读尺寸与耗时。门禁清单与 scope 语义在
-[../tooling/testing-gates.md](../tooling/testing-gates.md)「后端自举 conformance」；自举链与
+[../tooling/verify.md](../tooling/verify.md)「后端自举 conformance」；自举链与
 `bootstrap.lock` 在 [../compiler/bootstrap.md](../compiler/bootstrap.md)；后端实现见 [native.md](native.md)
 / [native-runtime.md](native-runtime.md)。
 
@@ -100,7 +100,7 @@ nix develop .#check-native -c bash checks/lib/backend-check.sh --compiler native
 
 ## 相关阅读
 
-- 门禁清单、scope 表与运行方式：[../tooling/testing-gates.md](../tooling/testing-gates.md)
+- 门禁清单、scope 表与运行方式：[../tooling/verify.md](../tooling/verify.md)
   「后端自举 conformance」
 - 自举链、`bootstrap.lock` 与 fixed point：[../compiler/bootstrap.md](../compiler/bootstrap.md)
 - 后端实现（IR 支持面、ABI、栈帧、优化 pass）：[native.md](native.md)

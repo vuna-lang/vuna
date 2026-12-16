@@ -273,7 +273,7 @@ futex 锁 / 64-bit 原子单元的句柄）；语言层类型安全仍由 prelud
   handler 栈；续延不跨线程恢复。线程内未捕获错误按运行时错误报告并 exit 2；`join` 不做
   `Result` 包装。宿主效应要在任务体内显式安装真实 handler，例如
   `runFsError (runFsHost comp)`；native 的宿主 scratch（路径 / stat / 读缓冲）按
-  线程隔离，多个工作线程 并行 fs 互不覆盖。
+  线程隔离，多个工作线程并行 fs 互不覆盖。
 - **同步**：`Atomic` 操作顺序一致（64-bit `Int`，按 2^64 回绕）；`Mutex` 非公平、非递归、无负责人
   检查；`Condvar` 允许虚假唤醒；`join` / `lock` / `wait` 建立 happens-before。
 - **可共享可变状态**只有这四类句柄。`MutRef` 单元与可变容器（`MArray` / `MDynArray` /
@@ -287,8 +287,8 @@ futex 锁 / 64-bit 原子单元的句柄）；语言层类型安全仍由 prelud
 
 **库面组合子**：`Base.Thread.Par` 的 `parMap` / `parMapWith` / `parFoldMap` 把列表切成连续
 块，每块一个 `spawn`，结果按输入顺序拼接；并行度收敛到 `1..min 32 parallelism n`，`k = 1` 时
-在调用线程顺序执行（不 spawn，也是 工作线程内不要再并行的逃生口）。纯 body 用这三个；
-effectful body 用 `parMapEff` / `parMapEffWith`，第一个参数是 工作线程内的收口 runner
+在调用线程顺序执行（不 spawn，也是工作线程内不要再并行的逃生口）。纯 body 用这三个；
+effectful body 用 `parMapEff` / `parMapEffWith`，第一个参数是工作线程内的收口 runner
 `Eff r b -> Eff [] c`。runner 在子线程里安装自己的 handler，父线程 handler 栈仍不继承；不
 提供取消；不可嵌套。
 
