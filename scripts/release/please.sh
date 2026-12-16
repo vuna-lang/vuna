@@ -4,8 +4,8 @@
 # 用法（在副 worktree 内、工作树干净）:
 #   scripts/release/please.sh <version> [--arm]
 #
-# 做的事：切 `release/<version>` → 改 workspace 版本 → 跑发布门禁（序列 / TODO / CHANGELOG /
-# BOOTSTRAP-TODO）→ 把这一版的发布说明写进 PR 正文（正式版取 `CHANGELOG.md` 段落，预览版取
+# 做的事：切 `release/<version>` → 改 workspace 版本 → 跑发布门禁（序列 / 正式版 TODO /
+# CHANGELOG / BOOTSTRAP-TODO）→ 把这一版的发布说明写进 PR 正文（正式版取 `CHANGELOG.md` 段落，预览版取
 # `git log`）→ 提交 → 用 `pr.sh open` 开 PR。
 #
 # 合并之后 `.github/workflows/release.yml` 在**这个合并提交**上构建全部产物、打 tag、发布
@@ -81,7 +81,7 @@ if ! grep -qx "version = \"$version\"" vuna.toml; then
   abort "vuna.toml 的版本行没改成功"
 fi
 
-say "发布门禁（序列 / TODO / CHANGELOG / BOOTSTRAP-TODO）"
+say "发布门禁（序列 / 正式版 TODO / CHANGELOG / BOOTSTRAP-TODO）"
 set --
 for tag in $(git tag -l 'v[0-9]*'); do set -- "$@" --tag "$tag"; done
 gate_status=0

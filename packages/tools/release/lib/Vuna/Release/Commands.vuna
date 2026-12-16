@@ -25,7 +25,7 @@ commands =
     topCmd
       ["check"]
       GMeta
-      "发布门禁：序列 / TODO / CHANGELOG / BOOTSTRAP-TODO"
+      "发布门禁：序列 / 正式版 TODO / CHANGELOG / BOOTSTRAP-TODO"
       "vuna-release check --release <version> [--tag T]... [--todo P] [--changelog P] [--source D]..."
       [multiFlag "tag" "T" "已发布的 tag（可重复；`git tag -l 'v*'`）", valueFlag "release" "V" "本次要发布的版本", valueFlag "todo" "P" "TODO.md 路径（缺省 TODO.md）", valueFlag "changelog" "P" "CHANGELOG.md 路径（缺省 CHANGELOG.md）", multiFlag "source" "D" "扫描 BOOTSTRAP-TODO 的目录（可重复；缺省 packages）", boolFlag "allow-published" "允许 --release 等于最近已发布版本（发布之间的常态）"]
       []

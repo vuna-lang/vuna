@@ -1,9 +1,10 @@
 #!/bin/sh
-# checks.release-gate：发布门禁（序列 / TODO / CHANGELOG / BOOTSTRAP-TODO）。
+# checks.release-gate：发布门禁（序列 / 正式版 TODO / CHANGELOG / BOOTSTRAP-TODO）。
 #
 # 用当前 `vuna.toml` 的 workspace 版本作为「本次发布」，已发布版本取 `git tag -l 'v[0-9]*'`。
 # 它是常驻检查，所以带 `--allow-published`：工作区版本等于最近一次发布是发布之间的常态，
 # 只有更低才是序列错误。发布 job 自己跑 `vuna-release check` 时不带这个开关（要真的新版本）。
+# TODO / BOOTSTRAP-TODO 只在正式版上拦截；预览版发布只校验结构。
 set -eu
 
 OUT=${1:?usage: release-gate.sh OUT}

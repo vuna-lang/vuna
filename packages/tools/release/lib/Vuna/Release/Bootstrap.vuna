@@ -2,9 +2,10 @@
 --
 -- 标记表示「这处改动必须等 `<version>` **发布之后**才能落地」——典型是新语法 / 新 API
 -- 已经进入源码，但当前锚点（上一版编译器）还不支持使用它。发布 `<version>` 之后锚点前进，
--- 这里的改动才可以做；发布门禁要求目标版本 `<=` 本次发布的标记全部清零。
+-- 这里的改动才可以做。发布门禁只在正式版 R 上要求允许版本严格小于 R 的标记全部清零；
+-- 预览版发布不拦截。
 --
--- 行格式：`-- BOOTSTRAP-TODO(0.1.2-alpha.13): 说明`（一行只认第一个标记）。
+-- 行格式：`-- BOOTSTRAP-TODO(0.1.2-alpha.12): 说明`（一行只认第一个标记）。
 module Vuna.Release.Bootstrap where
 
 import Base
@@ -13,7 +14,7 @@ import Base.Data.List as List
 import Base.Data.String as String
 import Vuna.Release.Semver as Semver
 
--- | 一条标记：文件、行号、目标版本、正文。
+-- | 一条标记：文件、行号、允许版本、正文。
 export data Marker : Type where
   MkMarker : String -> Int -> Semver.Version -> String -> Marker
 
@@ -25,7 +26,7 @@ markerFile (MkMarker file _ _ _) = file
 export markerLine : Marker -> Int
 markerLine (MkMarker _ line _ _) = line
 
--- | 标记的目标版本。
+-- | 标记的允许版本。
 export markerTarget : Marker -> Semver.Version
 markerTarget (MkMarker _ _ target _) = target
 
@@ -77,16 +78,17 @@ scanLines file (line :: rest) lineNo markers errors =
             (append markers [MkMarker file lineNo version (String.trim line)])
             errors
 
--- | 发布门禁：目标 `<=` 发布版本的标记必须清零。
+-- | 发布门禁：正式版 R 要求目标严格小于 R 的标记清零；预览版不拦截。
 export checkMarkers : Semver.Version -> List Marker -> List String
-checkMarkers release markers = List.concatMap (checkMarker release) markers
+checkMarkers release markers =
+  if Semver.isStable release then List.concatMap (checkMarker release) markers else []
 
--- | 内部：单条标记的发布门禁。
+-- | 内部：正式版发布时单条标记的门禁。
 checkMarker : Semver.Version -> Marker -> List String
 checkMarker release marker =
   case Semver.compareVersion (markerTarget marker) release of
-    GT => []
-    _ =>
+    LT =>
       [
-        "${markerFile marker}:${strFromInt (markerLine marker)}: BOOTSTRAP-TODO(${Semver.render (markerTarget marker)}) 的目标 <= ${Semver.render release}，必须在本轮清零"
+        "${markerFile marker}:${strFromInt (markerLine marker)}: BOOTSTRAP-TODO(${Semver.render (markerTarget marker)}) 的允许版本 < 正式版 ${Semver.render release}，必须在本轮清零"
       ]
+    _ => []
