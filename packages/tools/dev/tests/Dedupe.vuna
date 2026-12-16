@@ -20,7 +20,7 @@ item name = PlanItem name "fast" "" 1 True "anchor"
 
 -- | 一个 inventory case；选择只看名字的 owner 段。
 caseOf : String -> InventoryCase
-caseOf name = InventoryCase name "fast" [] 0 []
+caseOf name = InventoryCase name "fast" [] 0 [] Nothing
 
 -- | 内部：分配结果里的名字。
 namesOf : String -> List (String, List String) -> String

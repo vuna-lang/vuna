@@ -202,6 +202,10 @@ CI 仍直接调用 `vuna-dev verify`：plan 与 run 对同一 profile 产出同�
 拿到同一个 `--changed <base sha>`，所以两边选出同一组 case；没有 `--changed`（`main` /
 手动全量）时不过滤。
 
+有本机模块 trace（`.local/test-suite/trace/`，见 [testing.md](testing.md)「模块 trace」）时，
+选择面在 owner 包内再按「case 是否加载过改动模块」收紧；trace 缺失 / 过期 / 覆盖不到改动
+模块时退回 owner 包级。CI 从干净 checkout 起跑，没有 trace，仍是 owner 包 + 依赖闭包口径。
+
 | 场景 | 命令 |
 | --- | --- |
 | 本地开发验收（改动面） | `vuna-dev verify run --profile edit --changed origin/main` |

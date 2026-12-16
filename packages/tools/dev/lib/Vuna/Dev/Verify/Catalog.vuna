@@ -52,6 +52,8 @@ export record InventoryCase where
   invWeight : Int
   -- | case 认领的输入路径（仓库根相对）：夹具 / sidecar 目录。
   invInputs : List String
+  -- | 新鲜模块 trace（`Nothing` = 没有 / 过期，选择面按 owner 包保守匹配）。
+  invModules : Maybe (List String)
 
 -- | 一条 case 声明的执行步骤。
 export record GateStep where
