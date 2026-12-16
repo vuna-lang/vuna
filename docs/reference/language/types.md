@@ -225,8 +225,9 @@ vuna 只有一套类型检查器：依赖类型（DT）的双向精化 + NbE 定
 - **零参顶层定义求值一次**：生成 `let v_x = body`；递归组里的零参非构造子 RHS 报
   `CG_RecursiveValueDefinition`。
 - **`main`**：`check` 不要求 `main`，`compile` / `pack` 要求；`main` 可为 `Int` / `Nat` /
-  `String` / `Bool` / `Float` 或 `Eff [] a`（`Eff` 是 `Core` 的动作类型）。核心求值路径是纯
-  核心求值，只展示内建值，任何 `main : Eff [] a` 一律明确报错。
+  `String` / `Bool` / `Float`、带 `Show` 实例的其它类型，或 `Eff [] a`（`Eff` 是 `Core` 的动作
+  类型）。展示规则见 [primitives.md](primitives.md)「Show 与 main 展示」；核心求值路径对
+  `main : Eff [] a` 一律明确报错。
 - 洞 `_` / 命名洞 `?name` 未解时报 `TC_UnsolvedHole`；LSP hover 用**容错**目标查询
   （`goalsOfProgramTolerant` / `dtGoalsSourceTolerant`），未解的洞也能列出目标与上下文。
 

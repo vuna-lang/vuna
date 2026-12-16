@@ -103,8 +103,8 @@
 | `\|>` | 1 左 | `Core` | 正向管道：`x \|> f` ≡ `f x`；fixity 与定义都在 `Core` |
 
 `>>` 留在 Loader 的 do 派生里：它需要「丢弃第一个结果」的适配，且必须用**调用点可见**的
-`>>=`（模块内自定义 Monad class 时也要绑对）；`Core` 提供它的 fixity 声明与
-`(>>) : Monad m => m a -> m b -> m b` 的等价定义。`Core` 对每个模块恒可见，因此核心运算符
+`>>=`（模块内自定义 Monad class 时也要绑对）；`Core` 只提供它的 fixity 声明，没有 `(>>)`
+定义，把 `>>` 当值用会解析失败。`Core` 对每个模块恒可见，因此核心运算符
 （含 `++` / `$` / `|>`）都不需要额外 import。
 
 `$` / `|>` 是**表面语法**：Loader 在宏展开后、名字解析前把完全应用的 `f $ x` 还原成 `f x`、
@@ -127,7 +127,7 @@
   - 降级产物是 **lambda**，因此把 section 传给带签名的参数（`inc = (+ 3)`）正常；推断位置
     直接写 `(+ 3) 4` 时 `Frontend.Fixity` 把它折叠成 `3 + 4`（不生成 lambda），而当值传递且
     无期望类型时仍会命中 `TC_LambdaNoSignature`；
-  - section 的书写形态（op 值 / 左 / 右、op 拼写）记在 `Frontend.Cst.surfaceSections`，Fmt
+  - section 的书写形态（op 值 / 左 / 右、op 拼写）记在 `Frontend.Cst.CstSurface.cstSection`，Fmt
     据此打印，Fixity 据此排除链重排。
 - **用户符号名**：`<+> a b = ...` 与 `<+> : Int -> Int -> Int` 允许符号名 def / signature，可
   出现在中缀（需 `infix*` 声明）、反引号、section、导出列表；`->`、反引号与语法符号是保留

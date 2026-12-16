@@ -35,7 +35,8 @@ IR 契约见 [../compiler/ir.md](../compiler/ir.md)。
 - **模块产码缓存**：`Module.buildWithLevelCache` 在整程序 pass 链之后按模块计算 codegen
   键（post-pipeline IR / 可达闭包 / 形参事实 / 类型声明 / 全局旗标），命中时直接复用该模块
   的 `.s`、静态闭包与 runtime 片段，跳过 `genDefs`；入口 / 调用方变化不会使被调模块失效。
-  产物落在 `<pkg>/.vuna/native/`，`VUNA_NATIVE_UNIT_CACHE=1` 可关闭。`checks.ir-module-audit`
+  产物落在 `<包状态>/<内建 Core 摘要>/native/<pkgKey>/`，默认开启；
+  `VUNA_NATIVE_UNIT_CACHE=0` 关闭。`checks.ir-module-audit`
   守「缓存冷 / 暖 / 关闭三种路径逐字节一致」。
 - 可达根 = 入口 `main` + 入口展示函数（`float` 的 `floatRender` / 非内建类型的
   `@vuna@main_show`）+ 入口预装的 handler。`Base.Effect.Core.machineRun` 只在程序里出现
@@ -289,7 +290,7 @@ runtime app arity、多 binder `let`、effect bind），每类给计数与最多
 
 - 目标能力在 IR 校验阶段先判一次（`Ir.Validate.validateTarget`，按 `irRtSupports "native"`）：
   可达定义引用了 native 不可用的契约符号就直接拒绝；不可达定义不检查。
-- 入口行的家族能力另有一层告警（与 wasm 共用 `Compiler.Base.Capabilities` 的 `capabilityOf` +
+- 入口行的家族能力另有一层告警（与 wasm 共用 `Vunac.Base.Capabilities` 的 `capabilityOf` +
   `rowCapabilityWarnings`）：`main` 的效应行里出现 native 不可用的家族时，后端的成功路径写回
   `UN_TargetEffectUnavailable`（`vuna pack --target native -W` 显示，`--deny-warnings` 提升为
   失败）。这条只是行级后备；符号级校验会先拒绝入口预装的不可用 handler。

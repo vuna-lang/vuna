@@ -1,7 +1,7 @@
 # IR：擦除后的中间表示与运行时契约
 
 本页覆盖 `vuna-ir` 包：IR 数据模型、binder 身份与类型槽、运行时符号契约、SCC 分组、
-ANF / CPS / 尾标记 / 化简等共享 pass、效应机器落地后的 IR 契约，以及跨进程编码。
+CPS / 尾标记 / `Ir.Kinds` 等共享部分、效应机器落地后的 IR 契约，以及跨进程编码。
 `Core → IR` 的决策在 [elaboration.md](elaboration.md) 与 [pipeline.md](pipeline.md)；
 各后端如何消费 IR 见 [../backends/index.md](../backends/index.md)。
 
@@ -105,7 +105,7 @@ binder 的**身份**在 Lowering 分配，前缀与编号渲染属后端：
 | --- | --- | --- |
 | `1..` | Lowering（`LwSt.lwBinder`） | 每单元单调递增，跨定义不复用 |
 | `-1` | 类型注解遍历 | 不进 IR 的临时 binder 哨兵 |
-| `-(kind*10^15 + fuel*10^6 + i)` | CPS | kind 区分 fresh 前缀；fuel 沿作用域链严格递减 |
+| `-(1 + kind*10^15 + fuel*10^6 + i)` | CPS | kind 区分 fresh 前缀；fuel 沿作用域链严格递减 |
 | `-(10^17 + n)` | ANF | `__anf<n>` |
 | `-(2*10^17 + n)` | native / wasm 合成 | `effArg` / `eta` / 宿主包装 |
 | `0` | 全仓共享 | 擦除占位（不进运行时，`IrVar` 不得引用） |
@@ -158,17 +158,17 @@ binder 的**身份**在 Lowering 分配，前缀与编号渲染属后端：
 机器符号组成 `IrRtSym = RtC 契约符号 | RtM 机器符号` 并重导出契约集；名字文本只出现一次；
 符号到目标实现的映射属于后端表（`Wasm.Runtime` / `Native.Runtime`）。
 
-`irRtContract` 的组成（205 条，`Base.RuntimeSym` 的 `IrRtContractSym` 是唯一真源，
-声明顺序即契约顺序）：
+`irRtContract` 由 `Base.RuntimeSym` 的 `IrRtContractSym` 闭合声明（声明顺序即契约顺序；
+条数由枚举穷尽，本文不手写计数）：
 
-| 类别 | 条数 | 说明 |
-| --- | --- | --- |
-| 普通内建名 | 165 | `Intrinsics` 用 `intrinsicSym` 直接指向符号（名字 = `intrinsicName`） |
-| 线程 / 同步原语 | 20 | `@vuna@prim_eff_{thread,mutex,condvar,atomic}*`；wasm 只实现调度子集的顺序退化 |
-| 桥接内建名 | 14 | 运行时实现构造 / 消费 canonical List 族的元素：缺 List 族报 `CG_ListBridgeRequired`，跨单元按 List 族单元限定；`irRtBridgesList = True` |
-| 合成符号 | 6 | `@ir@natSucc`、`@ir@show{Int,Nat,Str,Float,Bool}`（入口展示 / Nat 后继，不对应内建） |
+| 类别 | 说明 |
+| --- | --- |
+| 普通内建名 | `Intrinsics` 用 `intrinsicSym` 直接指向符号（名字 = `intrinsicName`） |
+| 线程 / 同步原语 | `@vuna@prim_eff_{thread,mutex,condvar,atomic}*`；wasm 只实现调度子集的顺序退化 |
+| 桥接内建名 | 运行时实现构造 / 消费 canonical List 族的元素：缺 List 族报 `CG_ListBridgeRequired`，跨单元按 List 族单元限定；`irRtBridgesList = True` |
+| 合成符号 | `@ir@natSucc`、`@ir@show{Int,Nat,Str,Float,Bool}`、`@ir@at`（入口展示 / Nat 后继 / 位置标注，不对应内建） |
 
-另有 14 条机器符号（`@ir@cps@*` / `@ir@m@*` / `@ir@d@*`，`IrRtMachineSym`）：只有 IR pass
+另有机器符号（`IrRtMachineSym`，`@ir@cps@*` / `@ir@m@*` / `@ir@d@*`）：只有 IR pass
 （Cps / native direct lowering）产出，不在 `irRtContract` 里；`allValues`
 （`deriving (Enumerate)`）让覆盖检查与 codec 解码表都不再手写清单。
 
@@ -437,7 +437,8 @@ wasm 后端插件是独立进程，IR 必须能落成字节再读回（协议见
 - 两个消费者：wasm、native。各自覆盖白名单子集
   （Int / Nat / Bool + String + 用户 data / record / 通用 case；见
   [../backends/wasm.md](../backends/wasm.md)、[../backends/native.md](../backends/native.md)），
-  对未实现的符号在编译期报 `WasmUnsupported` / `NativeUnsupported`，不做 trap 兜底。
+  对未实现的符号在 IR 校验期报 `CG_RuntimeSymbolUnsupported`（后端内部构造子
+  `WasmUnsupported` / `NativeUnsupported` 对外统一映射为 `CG_BackendRejected`），不做 trap 兜底。
 - 运行时实现（GC / 字符串 / I/O / 一次性续延）各后端自带：native 是自带的两代标记-清扫 GC
   与 syscall 垫片，wasm 按 WASI 实现自己的子集。
 
