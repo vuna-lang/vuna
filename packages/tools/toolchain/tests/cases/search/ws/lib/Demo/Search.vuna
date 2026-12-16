@@ -34,6 +34,18 @@ data Maybe2 a : Type where
 -- | A row tag for list/row rendering.
 data Fetch : Type where
 
+-- | Op family for closed arrow-row signatures.
+data Tick : Type -> Type where
+  TickNow : Tick Int
+
+-- | Closed arrow row with one family.
+arrowRow : Int ->{Tick} Int
+arrowRow x = x
+
+-- | Explicit empty arrow row.
+arrowRowEmpty : Int ->{} Int
+arrowRowEmpty x = x
+
 -- | Empty-row effect runner (list-syntax nil).
 runPure2 : Eff [] a -> a
 runPure2 e = runPure e

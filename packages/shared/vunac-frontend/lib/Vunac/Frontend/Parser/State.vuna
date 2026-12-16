@@ -760,7 +760,11 @@ minusLiteralAt p st =
     _ => False
 
 export countArrows : Expr -> Int
-countArrows (EApp (EVar "->" _) [x, rest] _) = 1 + countArrows rest
+countArrows (EApp (EVar "->" _) [x, rest] _) =
+  case rest of
+    EApp (EVar marker _) [_row, body] _ =>
+      if marker == reservedText RsArrowRow then 1 + countArrows body else 1 + countArrows rest
+    _ => 1 + countArrows rest
 countArrows _ = 0
 
 -- | 分支块之后、比分支列更深的 token 是否是缩进错误。
