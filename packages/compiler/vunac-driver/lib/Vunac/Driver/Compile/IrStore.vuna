@@ -45,7 +45,7 @@ irUnitCodecOf key = "${irUnitObjectCodec}@${key}"
 -- | 帧 tag 的域前缀。
 -- | 对象族的 Store tag 域。
 export irUnitTagDomain : String
-irUnitTagDomain = storeObjectTag "ir-unit"
+irUnitTagDomain = storeObjectTag SDIrUnit
 
 -- | 当前编译器身份的帧 tag：`vuna-object 1/ir-unit/<身份摘要>`。
 export irUnitTagOf : String -> String

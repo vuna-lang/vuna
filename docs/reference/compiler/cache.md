@@ -20,11 +20,13 @@
 
 ## 域与准入
 
-**域 = `Base.Store` framing 的 tag 族**：`storeObjectTag "<kind>"` 的 kind，或独立 tag 常量
-去掉版本段（`packageTag = "pkg-source/1"` ⇒ `pkg-source`）。`checks/lib/store-domains.sh`
-（`vuna-static` 的一部分）扫这三处来源（另含直接以字面量传给 Store 读写 / 编解码函数的第一
-实参作兜底），与 `checks/data/store-domains.txt` 白名单比对；白名单外的域、白名单里扫不到的
-域、以及一条都扫不到都失败。
+**域 = `Base.Store` framing 的 tag 族**。域名的闭合集合是 `Vunac.Base.Store.StoreDomain`
+（`compiler-base` 的 enum）：新增域必须加构造子，消费点按构造子取名字，漏接是编译错误。
+tag 只能由 `Vunac.Base.Store` 的 `storeObjectTag`（`vuna-object 1/<域>`）与
+`storeVersionedTag`（`<域>/<版本>`，`pkg-source` 这类不带前缀的族）构造，域名字符串只作为
+磁盘 ABI 留在那个模块里。`checks/lib/store-domains.sh`（`vuna-static` 的一部分）守一条结构
+断言：`packages/` 的 `*.vuna` 里出现裸字面量 `"vuna-object 1/` 或 `"pkg-source/`，且不在
+`Vunac.Base.Store` 模块里，即失败。
 
 当前域：
 
@@ -45,7 +47,7 @@ lowering 在 native 产码总耗时里占比很小，实测净收益为负；保
 全局旗标；入口 `Main` 或调用方变化不会使被调模块失效。定义摘要与类型声明摘要都在进入产码前
 按程序算一次，逐单元只组合定长摘要，键成本随单元数增长而不重复编码闭包体。
 默认开启，`VUNA_NATIVE_UNIT_CACHE=0` 可关闭（对拍 / 排障）。`addrOf [kind, …]` 的**地址分段**是寻址规则，
-不是 Store tag 族，不进域名白名单。
+不是 Store tag 族，不进 `StoreDomain`。
 
 ## 存储布局
 
