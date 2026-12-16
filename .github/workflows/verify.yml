@@ -33,7 +33,7 @@ permissions:
 jobs:
   # bump PR 的自举链：stage0（bootstrap.lock）→ stage1 → stage2 → stage3，断言 fixed point。
   # 三跳是 Nix 派生，bump 与 release 在同一个 tree 上共享缓存；这里同时产出 stage2
-  # （门禁的被测编译器）与 proof 需要的 digest / 锚点身份。
+  # （门禁的被测编译器）与 proof 需要的 tree / 锚点身份。
   chain:
     # bump PR（pull_request）与手动重跑 bump 分支（workflow_dispatch）都走这条链。
     if: >-
@@ -43,7 +43,7 @@ jobs:
     timeout-minutes: 60
     outputs:
       build-version: ${{ steps.v.outputs.buildVersion }}
-      digest: ${{ steps.v.outputs.digest }}
+      tree: ${{ steps.t.outputs.tree }}
       stage0-sha256: ${{ steps.p.outputs.stage0 }}
       stage2-sha256: ${{ steps.p.outputs.stage2 }}
     steps:
@@ -55,15 +55,18 @@ jobs:
           push: true
           cache-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
 
+      # proof 的树身份：git tree sha 不随 rebase 变，所以 bump PR 与合并后的提交同树同号。
+      - name: 树身份
+        id: t
+        run: echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+
       - name: 构建版本串
         id: v
         env:
           VUNA_BUILD_KIND: release
         run: |
           out=$(nix build --impure --no-link --print-out-paths .#vuna-build-version | tail -1)
-          bv=$(cat "$out")
-          echo "buildVersion=$bv" >> "$GITHUB_OUTPUT"
-          echo "digest=${bv##*+h}" >> "$GITHUB_OUTPUT"
+          echo "buildVersion=$(cat "$out")" >> "$GITHUB_OUTPUT"
 
       - name: 自举链（stage0 → stage3）
         env:
@@ -114,7 +117,7 @@ jobs:
       # 每个事件只有一个 Cachix 写入者：同仓库 PR（含 bump）、合并队列、main push、手动。
       push: ${{ github.event_name == 'merge_group' || github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
       compiler-artifact: ${{ needs.chain.result == 'success' && 'stage2' || '' }}
-      proof-digest: ${{ needs.chain.outputs.digest }}
+      proof-tree: ${{ needs.chain.outputs.tree }}
       proof-stage0-sha256: ${{ needs.chain.outputs.stage0-sha256 }}
       proof-stage2-sha256: ${{ needs.chain.outputs.stage2-sha256 }}
       accept: ${{ inputs.accept || '' }}

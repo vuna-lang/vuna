@@ -91,7 +91,7 @@ payload=$(jq -n \
     enforcement: "active",
     conditions: {ref_name: {include: ["refs/heads/\($branch)"], exclude: []}},
     # 发布流水线用 `AUTOMERGE_TOKEN`（仓库管理员 PAT）直推 `bootstrap.lock`：锚点提交只改
-    # 锚点文件、不参与产物摘要，发布侧的门禁比 main 的 verify 更严（见 release.md §7）。
+    # 锚点文件，发布侧的门禁比 main 的 verify 更严（见 release.md §7）。
     bypass_actors: [{actor_id: 5, actor_type: "RepositoryRole", bypass_mode: "always"}],
     rules: ([
       {type: "deletion"},
