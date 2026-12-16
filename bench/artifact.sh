@@ -65,7 +65,7 @@ options:
   --compiler PATH           被测 vuna（默认 PATH 里的 vuna / $VUNA）
   --cc PATH                 native 链接器（默认 PATH 里的 cc / $CC）
   --json FILE|-             写出 JSON 报告；`-` 表示只输出 JSON
-  --baseline FILE           基线 JSON（默认取「上一版发布」的读数：$VUNA_READINGS_DIR → 本机录制 → 入库快照）
+  --baseline FILE           基线 JSON（默认取「上一版发布」的读数：$VUNA_READINGS_DIR → 本机录制）
   --check                   与基线对比；尺寸 5%/20%（FAIL 退出 1），时间 20%/50%
                             （软判定，只报告；耗时基线 <100ms 的行只报告）
   --accept PATTERN          接受某项尺寸回归（glob，匹配 <case> 或 <case>:<target>；可重复，也可用 $VUNA_ACCEPT）
@@ -141,9 +141,8 @@ REPO=$PWD
 [ -d "$REPO/packages/shared/base" ] || die "run from the repo root (packages/shared/base not found)"
 
 . "$REPO/bench/lib/targets.sh"
-# 读数基线解析（上一版发布 / 本机录制 / 入库快照）。
+# 读数基线解析（上一版发布 / 本机录制）。
 . "$REPO/bench/lib/readings.sh"
-READINGS_REPO=$REPO
 
 WASM_OPT_BIN=${WASM_OPT_BIN:-wasm-opt}
 WASM_OPT_FLAGS="--enable-gc --enable-bulk-memory --enable-tail-call --enable-reference-types"
@@ -704,7 +703,7 @@ else
 fi
 
 if [ "$CHECK" = 1 ] && [ -z "$BASELINE" ]; then
-  note "baseline: none（没有发布读数 / 本机录制 / 入库快照）"
+  note "baseline: none（没有发布读数 / 本机录制）"
   note "PERF-CHECK-NO-BASELINE（只报告本次读数；建参照用 bench/record.sh 或 scripts/release/readings.sh fetch）"
 fi
 

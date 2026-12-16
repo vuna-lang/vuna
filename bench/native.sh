@@ -15,9 +15,8 @@
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-# 读数基线解析（本机录制 / 入库快照）。
+# 读数基线解析（本机录制）。
 . "$ROOT/bench/lib/readings.sh"
-READINGS_REPO=$ROOT
 cd "$ROOT"
 
 RUNS=1
@@ -91,7 +90,7 @@ else
   BASELINE_SOURCE=explicit
 fi
 if [ "$CHECK" = 1 ] && [ -z "$BASELINE" ]; then
-  echo "baseline: none（没有本机录制 / 入库快照）" >&2
+  echo "baseline: none（没有本机录制）" >&2
   echo "PERF-CHECK-NO-BASELINE（只报告本次读数；建参照用 bench/record.sh --only native）" >&2
 fi
 if [ -n "$BASELINE" ] && [ "$CHECK" = 1 ]; then
