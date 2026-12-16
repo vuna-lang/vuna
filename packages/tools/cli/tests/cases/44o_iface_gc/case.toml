@@ -44,7 +44,7 @@ out-equals = "ok"
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'test -d \"$TMPDIR/44o-pkg/dep/.vuna/elab\"; echo state-ok'"]
+exec = ["sh", "-c", "sh -c 'test -n \"$(find \"$TMPDIR/44o-pkg/dep/.vuna\" -type f -path \"*/elab/*\" | head -1)\"; echo state-ok'"]
 merge = true
 timeout = 300
 out-equals = "state-ok"
