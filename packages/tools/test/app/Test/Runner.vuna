@@ -24,6 +24,7 @@ import Test.App.CaseToml as CaseToml
 import Test.App.Discovery as Discovery
 import Test.Exec as TExec
 import Test.Observe as TObserve
+import Test.Stage as TStage
 import Base.Data.Int
 import Base.Data.List
 import Base.Data.Maybe
@@ -450,7 +451,8 @@ inventoryArtifacts pkg testsDir (artifact :: rest) =
     here <-
       case artifact of
         Discovery.TaModule rel =>
-          pure [TInventory.inventoryJson "${ownerOf pkg}/${rel}" "fast" "tool" ["tests"] []]
+          pure
+            [TInventory.inventoryJson "${ownerOf pkg}/${rel}" "fast" "tool" ["tests"] [] (TStage.stageNames [TStage.StageCompile, TStage.StageRun, TStage.StageExec])]
         Discovery.TaManifest rel =>
           do
             let dir = "${testsDir}/${rel}"
@@ -473,6 +475,24 @@ sidecarInventoryLine sidecar =
     sidecar.scMatrix
     (append ["tests"] sidecar.scAreas)
     []
+    (TStage.stageNames (sidecarStages sidecar))
+
+-- | 内部：sidecar 的观测类型 → 声明阶段。
+--
+-- `run` 构建并运行被测程序（一次编译）；其余观测是子进程命令。自定义 executor 一律按
+-- 子进程算：它怎么准备输入只有执行器自己知道。
+sidecarStages : CaseToml.Sidecar -> List TStage.Stage
+sidecarStages sidecar =
+  if anyRunObserve sidecar.scObserves then
+    [TStage.StageCompile, TStage.StageRun, TStage.StageExec]
+  else
+    [TStage.StageExec]
+
+-- | 内部：是否有 `run` 观测（构建并运行被测程序）。
+anyRunObserve : List CaseToml.SidecarObserve -> Bool
+anyRunObserve [] = False
+anyRunObserve (o :: rest) =
+  if o.soExec.eoExecutor == TExec.executorRun then True else anyRunObserve rest
 
 -- | 内部：逐条进度 sink；空串表示当前报告口径不输出。
 progressSink : TDriver.Driver -> Int -> Int -> TReport.CaseResult -> Eff (EffLabel EffConsole.ConsoleOp :: Nil) Unit

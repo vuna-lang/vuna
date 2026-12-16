@@ -664,6 +664,14 @@ discovery 里报 `__missing__`，也会让孤儿审计误报。
 - 面积 / owner / case 数不落盘：planner 每次直接读 `vuna test --all --inventory`（suite）与
   `--pkg-tests-only --inventory`（包内）。case 由源码文件与 `tests/cases/<name>/` 目录直接决定，
   没有可以被改掉而整族静默消失的 `[test.family.*]`。`vuna test --all --list` 是两边之和。
+- inventory 每行是 `name` / `owner` / `family` / `cost` / `matrix` / `areas` / `backends` /
+  `stages`。`stages` 是该 case **声明**的执行阶段（`check` / `session` / `interp` / `compile` /
+  `run` / `lint` / `fix` / `exec`，闭合集合在 `Test.Stage`），由 family 旗标 + 期望文件后缀
+  推导：`.out` 在 `interp` 可用时只记 `interp`，`.run.out` 记 `compile` + `run`，负例记
+  `check`，sidecar 记 `exec`（带 `run` 观测的加 `compile` + `run`）。`--verify-compile` 与
+  `checks/ledger/interp-compile.txt` 的退回编译是运行期选择，不进 `stages`。
+  「编译执行次数」= `stages` 里含 `compile` 的 case 数，它是测试墙钟的主项：合并微程序降的是
+  它，加一条进程内断言不动它。
 - **默认护栏**（跑 suite 就生效，不依赖 `--audit` 开关）：
   - `audit/orphans`：已声明 family 目录里的每个夹具必须与某个 case 的 source 精确对应，
     否则注入一个失败 case。`--audit` 另有全 cases 的宽松报告，两者互不替代。

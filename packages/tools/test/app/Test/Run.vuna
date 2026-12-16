@@ -40,6 +40,7 @@ import qualified Test.RealHost as THostReal
 import qualified Test.Project as TProject
 import qualified Test.Report as TReport
 import qualified Test.Schedule as TSchedule
+import qualified Test.Stage as TStage
 import Test.App.Suite
 import Test.App.Matrix as Matrix
 import Test.Inventory as TInventory
@@ -1207,6 +1208,7 @@ inventoryLine c =
     c.caseMatrix
     (areasOfCase c)
     (Matrix.targetsOf c.caseMatrix)
+    (TStage.stageNames c.caseStages)
 
 -- | 内部：case 的 `area:<名>` tag → 名字。
 areasOfCase : Case -> List String

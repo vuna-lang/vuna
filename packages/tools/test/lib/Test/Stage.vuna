@@ -1,0 +1,66 @@
+-- | 用例声明的执行阶段（闭合集合）。
+--
+-- `--inventory` 的 `stages` 字段按它渲染。测试墙钟由「执行了什么」而不是「有多少 case」
+-- 决定：`compile` 出现一次就是一次 native 产码 + `build.sh`，合并微程序降的是它。
+--
+-- 这里记的是**声明形态**（family / sidecar 配置 + 期望文件后缀推导），不包含运行期的
+-- 额外路径：`--verify-compile` 给 interp case 加的编译、`checks/ledger/interp-compile.txt`
+-- 里退回编译的 case 都不体现在 `stages` 里。
+module Test.Stage where
+
+import Base
+import Base.Data.List
+import Base.Data.String
+
+-- | 一条用例会经过的执行阶段。
+export data Stage(..) : Type where
+  -- | 进程内精化 / 类型检查（负例诊断走同一路径）。
+  StageCheck : Stage
+  -- | 会话优先的 check（增量接口命中路径）。
+  StageSession : Stage
+  -- | 进程内核心求值。
+  StageInterp : Stage
+  -- | native 产码 + `build.sh`。
+  StageCompile : Stage
+  -- | 执行 native 产物。
+  StageRun : Stage
+  -- | lint 规则。
+  StageLint : Stage
+  -- | lint 自动修复。
+  StageFix : Stage
+  -- | 子进程工具链命令（sidecar 的 `exec` / 模块 case wrapper）。
+  StageExec : Stage
+deriving (Eq)
+
+-- | 序列化名（inventory / 报告里的 ABI）。
+export stageName : Stage -> String
+stageName StageCheck = "check"
+stageName StageSession = "session"
+stageName StageInterp = "interp"
+stageName StageCompile = "compile"
+stageName StageRun = "run"
+stageName StageLint = "lint"
+stageName StageFix = "fix"
+stageName StageExec = "exec"
+
+-- | 全部阶段（解析与遍历用；顺序即报告顺序）。
+export allStages : List Stage
+allStages =
+  [StageCheck, StageSession, StageInterp, StageCompile, StageRun, StageLint, StageFix, StageExec]
+
+-- | 解析序列化名；未知名字给 `Nothing`。
+export stageOfName : String -> Maybe Stage
+stageOfName text = firstJust (map (\s => if stageName s == text then Just s else Nothing) allStages)
+
+-- | 是否产码。用例的固定开销主要在这里，`run` 只在 `compile` 之后出现。
+export stageCompiles : Stage -> Bool
+stageCompiles StageCompile = True
+stageCompiles _ = False
+
+-- | 阶段列表里是否有产码。
+export stagesCompile : List Stage -> Bool
+stagesCompile stages = length (filter stageCompiles stages) > 0
+
+-- | 阶段名列表（inventory 的 `stages` 字段按它渲染）。
+export stageNames : List Stage -> List String
+stageNames stages = map stageName stages
