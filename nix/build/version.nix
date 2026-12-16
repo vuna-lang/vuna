@@ -9,10 +9,9 @@
 # `nix build --impure`）；裸 `nix build` 退回 local + 源树最后修改日期（UTC+8）。
 #
 # `h…` 是**影响产物的源码**的内容摘要（store 路径的 12 位 nix32 前缀，不是 commit hash）。
-# 摘要只覆盖包源码（`lib/` / `app/` / 包 manifest）、构建图（`nix/build/`）与自举闭包断言
-# （`nix/bootstrap/`）、flake 锁与 wasm 宿主；文档、测试、`CHANGELOG.md` / `TODO.md`、
-# `checks/`、`scripts/` 与 `nix/` 下的其余文件（README、`tools/`）不参与——只改它们不应该
-# 产生新的版本号。
+# 摘要只覆盖包源码（`lib/` / `app/` / 包 manifest）、整棵 `nix/`（除 `nix/README.md`）、
+# flake 锁与 wasm 宿主；文档、测试、`CHANGELOG.md` / `TODO.md`、`checks/` 与 `scripts/`
+# 不参与——只改它们不应该产生新的版本号。
 {
   lib,
   srcRoot,
@@ -20,20 +19,11 @@
   dirty ? false,
 }:
 let
-  manifestLines = lib.splitString "\n" (builtins.readFile ../../vuna.toml);
-
-  versionOfLine =
-    line:
-    let
-      matched = builtins.match ''version *= *"([^"]+)".*'' (lib.trim line);
-    in
-    if matched == null then null else builtins.head matched;
-
   version =
     let
-      found = lib.findFirst (line: versionOfLine line != null) null manifestLines;
+      manifest = builtins.fromTOML (builtins.readFile ../../vuna.toml);
     in
-    if found == null then throw "vuna.toml 缺少 [workspace] version" else versionOfLine found;
+    manifest.workspace.version or (throw "vuna.toml 缺少 [workspace] version");
 
   envOr =
     name: fallback:
@@ -92,12 +82,8 @@ let
         "flake.lock"
       ]
     else if top == "nix" then
-      # 只算构建图与闭包断言；`nix/README.md` 只服务本地开发，不影响任何产物。
-      n >= 2
-      && lib.elem (builtins.elemAt segs 1) [
-        "build"
-        "bootstrap"
-      ]
+      # 整个 `nix/` 都是构建图与闭包断言；只有 `nix/README.md` 服务本地阅读，不影响产物。
+      !(n == 2 && builtins.elemAt segs 1 == "README.md")
     else if top == "wasm-host" then
       true
     else if top != "packages" then
