@@ -70,24 +70,9 @@ let
   # 的旧形状，供 `srcFor` 过滤源码输入。
   pkgDeps = graph.closure;
 
-  # 预热 store 覆盖的包：所有「插件构建会当依赖读、但不作为插件单独构建」的库包。
-  # 顺序是调度选择（依赖在前）；集合必须与 manifest 派生的库包一致。
-  pluginDirs = [
-    "cli"
-    "toolchain"
-    "fmt"
-    "lint"
-    "cost"
-    "lsp"
-    "repl"
-    "test"
-    "dev"
-    "target-wasm"
-  ];
   # 每个包（含插件包）都有一个只构建 lib / 写包状态的派生；插件二进制派生只依赖它们，
   # 所以插件之间不再互相构建二进制。
   libDirs = graph.topo;
-  libPkgDirs = libDirs;
 
   # 去掉 store-path 字符串的 context：`builtins.path` 会把复制出来的子树作为依赖，
   # 原树不必再单独进 closure；带 context 的 store path 也不能用 `/. +` 拼接。
@@ -365,26 +350,23 @@ let
         dir = d;
         deps = pkgDeps.${d};
         # 库 store 只需要 `[dependencies]` 的接口；app-dependencies 只服务插件的 app 构建。
-        stores = map (x: libPkgs.${x}) (
-          builtins.filter (x: builtins.elem x libPkgDirs) graph.directLib.${d}
-        );
+        stores = map (x: libPkgs.${x}) (builtins.filter (x: builtins.elem x libDirs) graph.directLib.${d});
         description = "vuna library ${graph.nameOf.${d}} (package state for plugin builds)";
       };
-    }) libPkgDirs
+    }) libDirs
   );
   libOutputs = builtins.listToAttrs (
     map (d: {
       name = libAttrOf d;
       value = libPkgs.${d};
-    }) libPkgDirs
+    }) libDirs
   );
   # 一个包的构建只需直接依赖的库 store（每份 store 已含自己的闭包）。
   libStoresFor =
-    dir: map (x: libPkgs.${x}) (builtins.filter (x: builtins.elem x libPkgDirs) graph.direct.${dir});
+    dir: map (x: libPkgs.${x}) (builtins.filter (x: builtins.elem x libDirs) graph.direct.${dir});
 
   # 单个插件派生：拷贝工作树 + 直接依赖的库 store，只构建一个包，安装成
-  # `$out/bin/<installAs>`。`propagateStore` 把构建后的包状态留在 `$out/store`，供依赖它的
-  # 插件派生复用（直接依赖的 lib store）。
+  # `$out/bin/<pkg>`（manifest 的包名）。
   mkPlugin =
     {
       name,
@@ -393,7 +375,6 @@ let
       deps,
       installAs ? pkg,
       description,
-      propagateStore ? false,
     }:
     mkStage {
       inherit name description;
@@ -417,9 +398,7 @@ let
         # 否则编译器插件进程与工具进程各算一套 `pkgEnv`，跨进程的精化单元互相读不到。
         cp ${vunac-bootstrap}/cache-tag "$out/cache-tag"
         if [ -f ${vunac-bootstrap}/build-id ]; then cp ${vunac-bootstrap}/build-id "$out/build-id"; fi
-        ${lib.optionalString propagateStore ''
-          cp -a --reflink=auto "$TMPDIR/vuna-state" "$out/store"
-        ''}
+
       '';
     };
 
@@ -438,7 +417,6 @@ let
     dir = "toolchain";
     deps = pkgDeps.toolchain;
     description = "vuna product toolchain plugin";
-    propagateStore = true;
   };
 
   vuna-fmt = mkPlugin {
@@ -447,7 +425,6 @@ let
     dir = "fmt";
     deps = pkgDeps.fmt;
     description = "vuna fmt plugin";
-    propagateStore = true;
   };
 
   vuna-lint = mkPlugin {
@@ -456,7 +433,6 @@ let
     dir = "lint";
     deps = pkgDeps.lint;
     description = "vuna lint plugin";
-    propagateStore = true;
   };
 
   vuna-cost = mkPlugin {
@@ -465,7 +441,6 @@ let
     dir = "cost";
     deps = pkgDeps.cost;
     description = "vuna cost analysis plugin";
-    propagateStore = true;
   };
 
   vuna-lsp = mkPlugin {
@@ -474,7 +449,6 @@ let
     dir = "lsp";
     deps = pkgDeps.lsp;
     description = "vuna LSP plugin";
-    propagateStore = true;
   };
 
   vuna-repl = mkPlugin {
@@ -491,7 +465,6 @@ let
     dir = "test";
     deps = pkgDeps.test;
     description = "vuna test plugin";
-    propagateStore = true;
   };
 
   vuna-target-wasm = mkPlugin {
@@ -500,7 +473,6 @@ let
     dir = "target-wasm";
     deps = pkgDeps.target-wasm;
     description = "vuna wasm backend plugin";
-    propagateStore = true;
   };
 
   vuna-dev = mkPlugin {

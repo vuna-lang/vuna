@@ -15,10 +15,9 @@
   };
 
   # 构建图按职责拆在 nix/ 下：
-  #   build/   —— flake outputs：common / packages / run-tests / outputs
-  #   checks/  —— 门禁登记表 + 入口脚本 + lib/ 实现 + data/ 基线
+  #   build/     —— flake outputs：systems / packages / devshells / outputs
   #   bootstrap/ —— 自举闭包断言（forbidden.txt + closure-check.sh）
-  #   tools/   —— 独立开发工具（metrics / context-budget / obs）
+  # 仓库脚本不在这里：门禁在 checks/，开发工具在 scripts/。
   outputs =
     { self, nixpkgs, ... }:
     import ./nix/build/outputs.nix { inherit nixpkgs self; };

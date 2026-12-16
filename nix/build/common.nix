@@ -39,31 +39,11 @@ let
       pkgs.nodejs
     ];
 
-  # 测试/基准 runner 的 PATH：native 工具链 + 脚本用到的 coreutils 系。
-  # jq 供 bench.sh 解析基线 JSON（--baseline / --check）；sed 抠 JSON 字段不可靠。
-  # 顺序与历史列表保持一致（makeBinPath 的输出会进入派生，顺序影响哈希）。
-  shellTools =
-    pkgs:
-    nativeTools pkgs
-    ++ wasmTools pkgs
-    ++ [
-      pkgs.bash
-      pkgs.coreutils
-      pkgs.diffutils
-      pkgs.findutils
-      pkgs.gawk
-      pkgs.gnugrep
-      pkgs.gnused
-      pkgs.jq
-      pkgs.util-linux
-      pkgs.git
-    ];
 in
 {
   inherit
     systems
     nativeTools
-    shellTools
     wasmTools
     e2eTools
     ;
