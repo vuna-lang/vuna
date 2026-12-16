@@ -215,7 +215,8 @@ bootstrap.lock（发布产物 .tar.zst）→（解包 + sha256）→ stage 0（v
 
 ## 改一处 → 跑什么
 
-测试按 `--area` 选影响面（family 的 `[case].areas` / `@tag area:`）；改到编译器闭包时再加
+测试切片的单位是 owner 包：PR 门禁按 `vuna test --changed` 的依赖闭包选 case，需要人工
+缩小时再用 `--area`（family 的 `[case].areas` / `@tag area:`）。改到编译器闭包时再加
 `checks.bootstrap-selfhost`。默认先跑小范围，合并前再跑完整门禁。
 
 | 你改了什么 | 最小验证 |

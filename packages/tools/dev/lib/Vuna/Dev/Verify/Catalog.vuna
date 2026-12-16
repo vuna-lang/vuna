@@ -33,7 +33,6 @@ export data SelectSource(..) : Type where
 -- | 产品测试切片：按 owner / area / cost 选择 case。
 export record SelectSpec where
   selSource : SelectSource
-  selAreas : List String
   selCosts : List String
   selBackends : List String
   selOwners : List String
@@ -49,7 +48,6 @@ export record SelectSpec where
 export record InventoryCase where
   invName : String
   invCost : String
-  invAreas : List String
   invBackends : List String
   invWeight : Int
   -- | case 认领的输入路径（仓库根相对）：夹具 / sidecar 目录。
@@ -420,10 +418,10 @@ firstJust (Nothing :: rest) = firstJust rest
 parseSelect : SelectSource -> List (String, TomlValue) -> Check SelectSpec
 parseSelect source fields =
   bind
-    (optStrListField "areas" fields)
-    (\areas => bind (optStrListField "costs" fields) (\costs => bind (optStrListField "backends" fields) (\backends => bind (optStrListField "owners" fields) (\owners => bind (optIntField "shards" fields) (\shards => bind (optBoolField "verify-compile" fields) (\verifyCompile => bind (optBoolField "dedupe" fields) (\dedupe => if isEmpty costs then err "[suite].costs 不能为空" else if fromMaybe 1 shards <= 0 then err "[suite].shards 必须大于 0" else OkC (SelectSpec source areas costs backends owners (fromMaybe 1 shards) (fromMaybe False verifyCompile) (fromMaybe True dedupe)))))))))
+    (optStrListField "costs" fields)
+    (\costs => bind (optStrListField "backends" fields) (\backends => bind (optStrListField "owners" fields) (\owners => bind (optIntField "shards" fields) (\shards => bind (optBoolField "verify-compile" fields) (\verifyCompile => bind (optBoolField "dedupe" fields) (\dedupe => if isEmpty costs then err "[suite].costs 不能为空" else if fromMaybe 1 shards <= 0 then err "[suite].shards 必须大于 0" else OkC (SelectSpec source costs backends owners (fromMaybe 1 shards) (fromMaybe False verifyCompile) (fromMaybe True dedupe))))))))
 
--- | 按 owner / area / cost / backend 选 case。
+-- | 按 owner / cost / backend 选 case。
 export selectCases : SelectSpec -> List InventoryCase -> List InventoryCase
 selectCases sel cases = filter (matchesSelect sel) cases
 
@@ -431,7 +429,6 @@ selectCases sel cases = filter (matchesSelect sel) cases
 matchesSelect : SelectSpec -> InventoryCase -> Bool
 matchesSelect sel c =
   memName c.invCost sel.selCosts
-    && (isEmpty sel.selAreas || anySelectArea sel.selAreas c.invAreas)
     && (isEmpty sel.selBackends || anySelectBackend sel.selBackends c.invBackends)
     && (isEmpty sel.selOwners || memName (ownerOfName c.invName) sel.selOwners)
 
@@ -441,11 +438,6 @@ ownerOfName name =
   case split "/" name of
     [] => name
     x :: _ => x
-
--- | 内部：任一切片 area 命中。
-anySelectArea : List String -> List String -> Bool
-anySelectArea [] _ = False
-anySelectArea (a :: rest) areas = if memName a areas then True else anySelectArea rest areas
 
 -- | 内部：任一切片 backend 命中。
 anySelectBackend : List String -> List String -> Bool

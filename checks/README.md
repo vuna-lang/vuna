@@ -69,11 +69,11 @@ tag 同时承担三种职责：决定 check 的 `kind`、决定何时进入计�
   一条 `[[observe]]` 是一次执行；没写任何期望时默认断言 `exit = 0`。多条步骤串行执行，
   任一步失败即整条 check 失败。
 
-- `[suite]`：从 `vuna test --all --no-pkg-tests --inventory` 按 `areas` / `costs` / `backends`
+- `[suite]`：从 `vuna test --all --no-pkg-tests --inventory` 按 `owners` / `costs` / `backends`
   选 family / suite case。`costs` 必填非空；`shards` 默认 1 且必须大于 0；
   `verify-compile` 打开 compile+run 对拍；`dedupe` 默认 `true`，关掉它表示切片有自己的执行语义
   （`env` / `verify-compile` / `backends`），整份运行并优先认领 case。
-- `[pkg]`：从 `vuna test --all --pkg-tests-only --inventory` 按 `owners` / `areas` / `costs`
+- `[pkg]`：从 `vuna test --all --pkg-tests-only --inventory` 按 `owners` / `costs`
   选包内模块 case 与 sidecar，字段与 `[suite]` 相同。
 
 切片的进程由 runner 组装：`--names-file` 传入本桶的 case 清单，`TMPDIR` / `VUNA_PKG_STATE` /
