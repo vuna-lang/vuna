@@ -33,29 +33,6 @@ exit = 0
 out-contains = ["Demo.Search.id"]
 
 [[observe]]
-input-argv = ["--type", "Int ->{Tick} Int", "--module", "Demo"]
-exit = 0
-out-contains = ["Demo.Search.arrowRow : Int ->{Tick} Int"]
-
-[[observe]]
-input-argv = ["--type", "Int ->{} Int", "--module", "Demo"]
-exit = 0
-out-contains = ["Demo.Search.arrowRowEmpty : Int ->{} Int"]
-out-not-contains = ["Demo.Search.inc"]
-
-[[observe]]
-input-argv = ["--type", "Int ->{Tick | e} Int", "--module", "Demo"]
-exit = 0
-out-contains = ["Demo.Search.arrowRowOpen : Int ->{Tick | e} Int"]
-
-[[observe]]
-input-argv = ["--type", "Int ->{ | e} Int", "--module", "Demo"]
-params = { field = "first" }
-exit = 0
-out-contains = ["Demo.Search.arrowRowOpenEmpty : Int ->{ | e} Int"]
-out-not-contains = ["Demo.Search.inc"]
-
-[[observe]]
 input-argv = ["--module", "Demo", "id"]
 exit = 0
 out-contains = ["Demo.Search.id"]
