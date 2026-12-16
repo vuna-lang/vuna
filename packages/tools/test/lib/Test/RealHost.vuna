@@ -28,7 +28,7 @@ export runHostReal : {r : Row} -> (i : Type) -> TestHostOp i -> Eff (EffLabel Co
 runHostReal i op = hostRealOp i op (\v => pure v)
 
 -- | 内部：真实解释器的 op 解释；answer 由调用方给定（`runHostReal` 用恒等）。
-hostRealOp : {r : Row} -> {a : Type} -> (i : Type) -> (o : TestHostOp i) -> (resIdx i o -> Eff (EffLabel ConsoleOp :: EffLabel FsOp :: EffLabel ProcessOp :: EffLabel EnvOp :: EffLabel ClockOp :: r) a) -> Eff (EffLabel ConsoleOp :: EffLabel FsOp :: EffLabel ProcessOp :: EffLabel EnvOp :: EffLabel ClockOp :: r) a
+hostRealOp : {r : Row} -> {a : Type} -> (i : Type) -> (o : TestHostOp i) -> (i -> Eff (EffLabel ConsoleOp :: EffLabel FsOp :: EffLabel ProcessOp :: EffLabel EnvOp :: EffLabel ClockOp :: r) a) -> Eff (EffLabel ConsoleOp :: EffLabel FsOp :: EffLabel ProcessOp :: EffLabel EnvOp :: EffLabel ClockOp :: r) a
 hostRealOp i op k =
   case op of
     HostPrint s =>

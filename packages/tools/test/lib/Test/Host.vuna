@@ -140,7 +140,7 @@ export runHostMock : {r : Row} -> MutRef HostMock -> (i : Type) -> TestHostOp i 
 runHostMock ref i op = mockOp ref i op (\v => pure v)
 
 -- | 内部：mock 的 op 解释；answer 由调用方给定（`runHostMock` 用恒等）。
-mockOp : {r : Row} -> {a : Type} -> MutRef HostMock -> (i : Type) -> (o : TestHostOp i) -> (resIdx i o -> Eff (MutOp :: r) a) -> Eff (MutOp :: r) a
+mockOp : {r : Row} -> {a : Type} -> MutRef HostMock -> (i : Type) -> (o : TestHostOp i) -> (i -> Eff (MutOp :: r) a) -> Eff (MutOp :: r) a
 mockOp ref i op k =
   do
     st <- MutRef.read ref

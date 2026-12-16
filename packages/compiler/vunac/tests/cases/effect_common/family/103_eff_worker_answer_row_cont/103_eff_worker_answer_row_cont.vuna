@@ -15,7 +15,7 @@ prog =
 retInner : String -> Eff [FsOp] String
 retInner a = pure a
 
-opHInner : (i : Type) -> (o : FsOp i) -> (Eff.resIdx i o -> Eff [FsOp] String) -> Eff [FsOp] String
+opHInner : (i : Type) -> (o : FsOp i) -> (i -> Eff [FsOp] String) -> Eff [FsOp] String
 opHInner i op k =
   case op of
     ReadFile p =>
@@ -32,7 +32,7 @@ opHInner i op k =
 retOuter : String -> String
 retOuter a = a
 
-opHOuter : (i : Type) -> (o : FsOp i) -> (Eff.resIdx i o -> String) -> String
+opHOuter : (i : Type) -> (o : FsOp i) -> (i -> String) -> String
 opHOuter i op k =
   case op of
     ReadFile p => k "outer"

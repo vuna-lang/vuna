@@ -1316,7 +1316,7 @@ isFunTy : IrTy -> Bool
 isFunTy (IrTyFun _ _) = True
 isFunTy _ = False
 
--- opH clause 的运行时形状：`prefix… -> (o : Op i) -> (k : resIdx i o -> b) -> b`。
+-- opH clause 的运行时形状：`prefix… -> (o : Op i) -> (k : i -> b) -> b`。
 -- 前缀是调用方捕获（如 `testOpHWith host`），所以不能只看第 1、2 个参数；判据是
 -- **某个函数参数的最终结果等于整个 clause 的最终结果**（`k` 与 `b` 同型）。
 -- `ret`（`a -> b`，参数不是函数）与普通回调都不满足。

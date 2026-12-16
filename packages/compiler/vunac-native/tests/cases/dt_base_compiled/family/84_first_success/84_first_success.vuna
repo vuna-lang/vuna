@@ -24,7 +24,7 @@ picksNone = firstSuccess [pure Nothing, pure Nothing]
 mockEnv : List (String, String) -> String -> String
 mockEnv table name = fromMaybe "" (lookupPair name table)
 
-mockOpH : List (String, String) -> (i : Type) -> (o : EnvOp i) -> (Eff.resIdx i o -> Int) -> Int
+mockOpH : List (String, String) -> (i : Type) -> (o : EnvOp i) -> (i -> Int) -> Int
 mockOpH table i op k =
   case op of
     GetEnv name => k (mockEnv table name)

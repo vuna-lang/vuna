@@ -235,7 +235,7 @@ export fsMakeDirExclusive : {r : Row} -> String -> Eff (EffLabel FsOp :: r) Bool
 fsMakeDirExclusive p = sendCore (EffLabel FsOp) "fs" (MakeDirExclusive p)
 
 -- | 一阶 handler：`ret` / `opH` 由调用方给出，结果行删除 `FsOp`。
-export handleFs : {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : FsOp i) -> (Base.Effect.Core.resIdx i o -> b) -> b) -> Eff ((EffLabel FsOp) :: r) a -> Eff r b
+export handleFs : {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : FsOp i) -> (i -> b) -> b) -> Eff ((EffLabel FsOp) :: r) a -> Eff r b
 handleFs ret opH comp = handleCoreAt (EffLabel FsOp) "fs" ret opH comp
 
 -- ---------------------------------------------------------------
@@ -250,7 +250,7 @@ fsFailAt : {a : Type} -> FsError -> Eff [FsErrorOp] a
 fsFailAt e = sendCore (EffLabel FsErrorOp) "fs-error" (FsFail e)
 
 -- | 带 `FsOp` 行的 op 解释：try 原语失败时读状态槽抛 typed error，答案行是 `[FsErrorOp]`。
-fsOpHIOHost : {a : Type} -> (i : Type) -> (o : FsOp i) -> (Base.Effect.Core.resIdx i o -> Eff [FsErrorOp] a) -> Eff [FsErrorOp] a
+fsOpHIOHost : {a : Type} -> (i : Type) -> (o : FsOp i) -> (i -> Eff [FsErrorOp] a) -> Eff [FsErrorOp] a
 fsOpHIOHost i op k =
   case op of
     ReadFile p =>
@@ -351,7 +351,7 @@ fsErrorRet : {a : Type} -> a -> Result a
 fsErrorRet a = Ok a
 
 -- | 内部：`runFsError` 的 op 解释——`FsFail e` 直接变 `Err (fsErrorText e)`（不恢复续延）。
-fsErrorOpHR : {a : Type} -> (i : Type) -> (o : FsErrorOp i) -> (Base.Effect.Core.resIdx i o -> Result a) -> Result a
+fsErrorOpHR : {a : Type} -> (i : Type) -> (o : FsErrorOp i) -> (i -> Result a) -> Result a
 fsErrorOpHR i op _ =
   case op of
     FsFail e => Err (fsErrorText e)

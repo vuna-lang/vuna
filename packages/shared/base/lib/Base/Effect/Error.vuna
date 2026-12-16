@@ -16,7 +16,7 @@ export throw : {r : Row} -> String -> Eff (EffLabel ErrorOp :: r) a
 throw msg = sendCore (EffLabel ErrorOp) "error" (Throw msg)
 
 -- | 一阶 handler：`ret` / `opH` 由调用方给出，结果行删除 `ErrorOp`。
-export handleError : {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : ErrorOp i) -> (Base.Effect.Core.resIdx i o -> b) -> b) -> Eff (EffLabel ErrorOp :: r) a -> Eff r b
+export handleError : {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : ErrorOp i) -> (i -> b) -> b) -> Eff (EffLabel ErrorOp :: r) a -> Eff r b
 handleError ret opH comp = handleCoreAt (EffLabel ErrorOp) "error" ret opH comp
 
 -- | 内部：默认 `ret`——成功值包装成 `Ok`。
@@ -24,7 +24,7 @@ errorRet : {a : Type} -> a -> Result a
 errorRet a = Ok a
 
 -- | 内部：默认 `opH`——`Throw s` 直接变成 `Err s`（不恢复续延）。
-errorOpH : {a : Type} -> (i : Type) -> (o : ErrorOp i) -> (Base.Effect.Core.resIdx i o -> Result a) -> Result a
+errorOpH : {a : Type} -> (i : Type) -> (o : ErrorOp i) -> (i -> Result a) -> Result a
 errorOpH i op _k =
   case op of
     Throw s => Err s
