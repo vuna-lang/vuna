@@ -108,7 +108,7 @@ fi
 
 # 最小效应程序：两个后端各构建 + 运行一次，走产品 CLI 的插件发现、后端插件与 wasm 宿主。
 # 依赖指向 **bundle 自带的只读 `base/`**（安装布局里没有同级的 core，`Core` 由编译器内建注入，
-# gh#1166），并且不设 `VUNA_PKG_STATE`：包状态必须回退到用户缓存根（gh#1173）。
+# gh#1166），并且不设 `VUNA_PKG_STATE`：包状态只落根包自己的 `.vuna`，不写进依赖（gh#1173）。
 pkg=$work/hello
 mkdir -p "$pkg/app"
 cat >"$pkg/vuna.toml" <<EOF
@@ -141,9 +141,11 @@ for target in native wasm; do
   fi
 done
 
-if [ -z "$(find "$XDG_CACHE_HOME/vuna/pkg-state" -name '*.elab' -print -quit 2>/dev/null)" ] ||
-  [ -e "$bundle/base/.vuna" ]; then
-  echo "verify-artifact: 只读 base 的包状态没有落在用户缓存根（gh#1173）" >&2
+# 包状态只属于根包：`hello/.vuna` 有产物，只读的 `base/` 里不能出现 `.vuna`（gh#1173）。
+# 只读**根包**回退到用户缓存根是另一条路径（`vuna-pkg-state-readonly` 门禁用安装布局覆盖），
+# 这里跑不到：`run` 要往根包写 `.output`。
+if [ -e "$bundle/base/.vuna" ] || [ ! -d "$pkg/.vuna" ]; then
+  echo "verify-artifact: 只读 base 被写入包状态，或根包没有落状态（gh#1173）" >&2
   exit 1
 fi
 
