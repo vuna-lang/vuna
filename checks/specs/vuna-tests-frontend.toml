@@ -4,9 +4,9 @@ cost = "standard"
 tags = ["kind:test", "only:pr", "only:merge", "pkg:vunac-frontend", "pkg:vunac-loader"]
 weight = 250
 requires = ["vunac", "vuna-dev", "exec-path", "bootstrap"]
-description = "compiler-frontend suite（fast + standard）"
+description = "frontend / loader 包 suite 切片（fast + standard）"
 
 [suite]
-areas = ["compiler-frontend"]
+owners = ["vunac-frontend", "vunac-loader"]
 costs = ["fast", "standard"]
 shards = 2

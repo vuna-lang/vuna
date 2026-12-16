@@ -4,7 +4,7 @@
 #
 # 这里不跑 case，只校验结构：
 #   * 不允许残留 `packages/*/*/tests/suite.toml`；
-#   * 每个 family manifest 必须声明非空 `[case].areas`（PR 切片选择依据）；
+#   * 每个 family manifest 必须声明非空 `[case].areas`（`vuna test --area` 人工筛选依据）；
 #
 # 单趟扫描：一个 awk 顺序读完所有 manifest，按文件边界汇总 family 与 [case].areas。
 set -eu

@@ -24,7 +24,7 @@
 | --- | --- | --- |
 | `kind` | `static` / `test` / `bootstrap` / `perf` / `artifact` / `backend` / `package` / `build` | 检查的性质：静态分析、测试套件、自举、性能、产物、后端矩阵、包内测试（`build` 合法但当前无登记项使用） |
 | `cost` | `fast` / `standard` / `slow` | 单条检查的耗时档；profile 预算据此裁剪 |
-| `scope` | `changed` / `area` / `check` / `all` | 选择粒度：只跑改动命中、按 area、单条检查、全量 |
+| `scope` | `changed` / `check` / `all` | 选择粒度：只跑改动命中（`--changed` + profile 口径）、单条检查（`--check`）、全量（无 `--changed`） |
 
 另外两个 tag 只影响选择与预热，不改变检查的执行：
 
@@ -128,12 +128,12 @@ exit = 0
   "items": [
     { "id": "vuna-hygiene", "cost": "fast", "shard": "", "estimate": 95, "subject": "anchor" },
     { "id": "vuna-typecheck-compiler", "cost": "fast", "shard": "", "estimate": 60, "subject": "anchor" },
-    { "id": "vuna-tests-core", "cost": "standard", "shard": "0/2", "estimate": 250, "subject": "anchor" },
+    { "id": "vuna-tests-core", "cost": "standard", "shard": "0/3", "estimate": 250, "subject": "anchor" },
     { "id": "vuna-tests-e2e", "cost": "slow", "shard": "0/3", "estimate": 300, "subject": "anchor" }
   ],
   "groups": [
     { "name": "core", "refs": "vuna-hygiene vuna-typecheck-compiler", "jobs": 4, "native": false, "order": "..." },
-    { "name": "batch-1", "refs": "vuna-tests-core@0/2", "jobs": 4, "native": false, "order": "..." }
+    { "name": "batch-1", "refs": "vuna-tests-core@0/3", "jobs": 4, "native": false, "order": "..." }
   ],
   "deferred": [
     { "id": "vuna-native-conformance", "owner": "bump" }
@@ -185,8 +185,8 @@ CI 仍直接调用 `vuna-dev verify`：plan 与 run 对同一 profile 产出同�
 
 ## 切片去重
 
-产品测试切片按 area / 负责人 / backend 选择，case 可以同时属于多个 area（例如
-`compiler-core` 与 `compiler-frontend`）。执行层在同一份计划的范围内按 case 名去重：
+产品测试切片按负责人（owner 包）/ cost / backend 选择；不同切片可以选择同一批 case。
+执行层在同一份计划的范围内按 case 名去重：
 
 - `dedupe = false` 的切片（带 `env` / `verify-compile` / 自己的后端过滤）先认领，整份执行；
 - 其余切片按计划顺序认领剩余 case，同一个 case 只跑一次；
@@ -218,7 +218,7 @@ CI 仍直接调用 `vuna-dev verify`：plan 与 run 对同一 profile 产出同�
 check 的唯一登记是 `checks/specs/<name>.toml`：`[check]` 写 `name` / `cost` / `tags` /
 `requires` / `weight`（CI 实测墙钟秒数）/ `description` / 可选 `env`，`[[observe]]` 写执行步骤
 （由 `Test.Exec` 执行，断言走 `Test.Expect` / `Test.Observe`）。suite / family / 包内切片的
-选择由 `[suite]` / `[pkg]` 的 `areas` / `costs` / `shards` / `verify-compile` / `dedupe` 描述，
+选择由 `[suite]` / `[pkg]` 的 `owners` / `costs` / `backends` / `shards` / `verify-compile` / `dedupe` 描述，
 详见 [testing.md](testing.md)。
 
 分片是**完整集合的划分**而不是采样：`shards` 决定片数，planner 按实测权重（`checks/ledger/costs.baseline`

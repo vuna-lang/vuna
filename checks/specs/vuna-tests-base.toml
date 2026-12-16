@@ -4,9 +4,9 @@ cost = "standard"
 tags = ["kind:test", "pkg:vuna-base", "only:pr", "only:merge"]
 weight = 60
 requires = ["vunac", "vuna-dev", "exec-path", "bootstrap"]
-description = "base area 切片（fast+integration）"
+description = "base 包 suite 切片（fast+integration）"
 
 [suite]
-areas = ["base"]
+owners = ["base"]
 costs = ["fast", "standard"]
 shards = 1

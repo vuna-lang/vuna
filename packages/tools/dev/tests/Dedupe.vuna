@@ -10,17 +10,17 @@ import Vuna.Dev.Verify.Catalog
 import Vuna.Dev.Verify.Plan
 import Vuna.Dev.Verify.Run as VerifyRun
 
--- | 一个按 area 与 cost 选择的切片。
+-- | 一个按 owner 与 cost 选择的切片。
 slice : SelectSource -> List String -> Bool -> SelectSpec
-slice source areas dedupe = SelectSpec source areas ["fast"] [] [] 1 False dedupe
+slice source owners dedupe = SelectSpec source ["fast"] [] owners 1 False dedupe
 
 -- | 一个计划项。
 item : String -> PlanItem
 item name = PlanItem name "fast" "" 1 True "anchor"
 
--- | 一个 inventory case。
-caseOf : String -> List String -> InventoryCase
-caseOf name areas = InventoryCase name "fast" areas [] 0
+-- | 一个 inventory case；选择只看名字的 owner 段。
+caseOf : String -> InventoryCase
+caseOf name = InventoryCase name "fast" [] 0 []
 
 -- | 内部：分配结果里的名字。
 namesOf : String -> List (String, List String) -> String
@@ -31,7 +31,7 @@ namesOf key assigned = join " " (fromMaybe [] (lookupName key assigned))
 export case_plain_overlap : Test.Case.TestFn
 case_plain_overlap =
   let
-    cases = [caseOf "a" ["x"], caseOf "b" ["x", "y"], caseOf "c" ["y"]]
+    cases = [caseOf "x/a", caseOf "x/b", caseOf "y/c"]
     items = [item "A", item "B"]
     selectOf : String -> Maybe SelectSpec
     selectOf name =
@@ -43,41 +43,41 @@ case_plain_overlap =
         Nothing
     assigned = VerifyRun.assignWith selectOf FromSuite cases items
   in do
-    check (expectEq "A" "a b" (namesOf "A" assigned))
-    check (expectEq "B" "c" (namesOf "B" assigned))
+    check (expectEq "A" "x/a x/b" (namesOf "A" assigned))
+    check (expectEq "B" "y/c" (namesOf "B" assigned))
 
 -- | `dedupe = false` 的切片先整份认领，即使它在计划里排在后面。
 -- | @name dedupe/specialized-first
 export case_specialized_first : Test.Case.TestFn
 case_specialized_first =
   let
-    cases = [caseOf "a" ["x"], caseOf "b" ["x", "y"]]
+    cases = [caseOf "x/a", caseOf "y/b"]
     items = [item "P", item "S"]
     selectOf : String -> Maybe SelectSpec
     selectOf name =
       if name == "P" then
-        Just (slice FromSuite ["x"] True)
+        Just (slice FromSuite ["x", "y"] True)
       else if name == "S" then
         Just (slice FromSuite ["y"] False)
       else
         Nothing
     assigned = VerifyRun.assignWith selectOf FromSuite cases items
   in do
-    check (expectEq "S" "b" (namesOf "S" assigned))
-    check (expectEq "P" "a" (namesOf "P" assigned))
+    check (expectEq "S" "y/b" (namesOf "S" assigned))
+    check (expectEq "P" "x/a" (namesOf "P" assigned))
 
 -- | gate 项（没有切片）不参与分配，也不会吃掉 case。
 -- | @name dedupe/gate-ignored
 export case_gate_ignored : Test.Case.TestFn
 case_gate_ignored =
   let
-    cases = [caseOf "a" ["x"]]
+    cases = [caseOf "x/a"]
     items = [item "G", item "A"]
     selectOf : String -> Maybe SelectSpec
     selectOf name = if name == "A" then Just (slice FromSuite ["x"] True) else Nothing
     assigned = VerifyRun.assignWith selectOf FromSuite cases items
   in do
-    check (expectEq "A" "a" (namesOf "A" assigned))
+    check (expectEq "A" "x/a" (namesOf "A" assigned))
     check (expectEq "G" "" (namesOf "G" assigned))
 
 -- | 不同来源互不相减：suite 的分配不会影响 pkg。
@@ -85,7 +85,7 @@ case_gate_ignored =
 export case_source_isolation : Test.Case.TestFn
 case_source_isolation =
   let
-    cases = [caseOf "a" ["x"]]
+    cases = [caseOf "x/a"]
     items = [item "A"]
     suiteSelect : String -> Maybe SelectSpec
     suiteSelect _ = Just (slice FromSuite ["x"] True)
@@ -93,5 +93,5 @@ case_source_isolation =
     pkgSelect _ = Just (slice FromPkg ["x"] True)
   in do
     check
-      (expectEq "suite" "a" (namesOf "A" (VerifyRun.assignWith suiteSelect FromSuite cases items)))
-    check (expectEq "pkg" "a" (namesOf "A" (VerifyRun.assignWith pkgSelect FromPkg cases items)))
+      (expectEq "suite" "x/a" (namesOf "A" (VerifyRun.assignWith suiteSelect FromSuite cases items)))
+    check (expectEq "pkg" "x/a" (namesOf "A" (VerifyRun.assignWith pkgSelect FromPkg cases items)))

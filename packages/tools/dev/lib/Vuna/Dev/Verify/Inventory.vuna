@@ -70,7 +70,7 @@ parseCases (line :: rest) acc =
   bind (parseJson line) (
       \json =>
         case inventoryCaseOf json of
-          Nothing => err "inventory 行缺少 name / cost / areas：${line}"
+          Nothing => err "inventory 行缺少 name / cost：${line}"
           Just c => parseCases rest (c :: acc)
     )
 
@@ -88,21 +88,7 @@ inventoryCaseOf json =
             Just costJson =>
               case jsonAsStr costJson of
                 Nothing => Nothing
-                Just cost =>
-                  case jsonGet "areas" json of
-                    Nothing => Nothing
-                    Just areasJson =>
-                      case jsonAsArr areasJson of
-                        Nothing => Nothing
-                        Just areas =>
-                          Just
-                            $ InventoryCase
-                              id
-                              cost
-                              (mapMaybe jsonAsStr areas)
-                              (backendsOf json)
-                              0
-                              (inputsOf json)
+                Just cost => Just $ InventoryCase id cost (backendsOf json) 0 (inputsOf json)
 
 -- | 内部：贴实测权重（查表口径见 `Test.Schedule.lookupCost`）。
 attachWeights : {r : Row} -> Registry -> List InventoryCase -> Eff (EffLabel FsOp :: r) (List InventoryCase)

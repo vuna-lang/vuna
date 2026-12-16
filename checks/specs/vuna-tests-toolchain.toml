@@ -7,6 +7,6 @@ requires = ["vuna-test", "vuna-dev", "exec-path", "bootstrap"]
 description = "toolchain area 切片"
 
 [suite]
-areas = ["toolchain"]
+owners = ["cli", "lint", "lsp", "repl"]
 costs = ["fast", "standard"]
 shards = 1
