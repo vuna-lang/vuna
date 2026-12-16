@@ -13,7 +13,7 @@
 | 用户面动作类型 | `Eff : Row -> Type -> Type`（`Core` 的 data；行是 Type-1 擦除索引） |
 | 表示 | 运行时就是 thunk：`MkEff : (EffUnit -> a) -> Eff r a` 不分配包装（native / wasm 的构造子与 `case` 按恒等展开）；`MkEff` 不导出 |
 | main 入口 | `main : Eff r a`（内建宿主标签由 entry 预装 handler）；入口生成 `runMain` 调用（内建 handler 已折叠进行） |
-| 执行 | `runPure : Eff [] a -> a`（纯动作，行必须 Nil）；不导出的 `runMain` 执行折叠后带 `HostOp` 的动作。两者运行时都是 `runThunk` 应用 dummy 令牌 |
+| 执行 | `runPure : Eff [] a -> a`（纯动作，行必须 Nil）；`runMain`（`Core` 导出，只有 entry 生成的代码调用）执行折叠后带 `HostOp` 的动作。两者运行时都是 `runThunk` 应用 dummy 令牌 |
 | 行 | `Row` / `(::)` / `Nil`；条目身份是条目类型（`EffLabel f` 只是 kind-lift）；行是集合，`rowExtend` 是并集、`rowRestrict` 是集合差（`HostOp` 不归约），运行时按 key 路由（每族一个实例） |
 
 - **`main : Eff [] a` 的行检查在类型期**：entry 处仍有未处理行报 `TC_UnhandledEffects`；核心
@@ -299,9 +299,9 @@ native 走堆上 handler 帧（direct lowering），wasm 与 native 的回退路
 
 ## 高阶 / 作用域与线性续延
 
-- `Base.Effect.Error`：`catch` 在 comp 内安装临时 Error handler；Throw 丢弃一次性续延并返回
-  `Result`；fallback 在 handler **之外**执行，因此嵌套 catch 的 fallback 抛错可被外层 catch
-  捕获。
+- `Base.Effect.Error`：`catch` 在 comp 内安装临时 Error handler，丢弃 Throw 的一次性续延；
+  `throw` 本身返回 `a`，`Result` 只由 `runError` 收出来；fallback 在 handler **之外**执行，
+  因此嵌套 catch 的 fallback 抛错可被外层 catch 捕获。
 - `Base.Effect.ScopedError`：`ExnOp.Try` 携带一个 `Eff` 子计算；`handleExn` 的 op handler 用
   `runEff (runExn sub)` 在**嵌套 handler** 下运行子计算，外层运行时 handler 继续处理子计算里
   的其它效应；`catchExn` 在 `tryWith` 上组合。
@@ -318,7 +318,7 @@ native 走堆上 handler 帧（direct lowering），wasm 与 native 的回退路
   `weaken` / `weakenRow` / `raise`。
 - **长 do 链**：程序级字典目标求解是单趟 worklist（`Dict.resolveDictGoals` 每个目标每趟只
   处理一次），do 块按块共享一个 monad / 字典；行多态 `Eff r` 的 `do` 不受影响。编译器内部用
-  限定 `Base.Check.bind`（固定类型的内部选择）。
+  限定 `Vunac.Base.Check.bind`（固定类型的内部选择）。
 - **多深度 `::` 分支**：同一 `case` 里深 `::` 分支在前、浅 `::` 分支在后时，深分支部分匹配
   失败会回退到浅分支，浅分支的变量绑到自己那一层的元素。匹配器按 clause 各自改名
   （`Elab/Match.prepVarColumn`）。按实参个数分派的地方仍可写「`length` 判别 + 每臂单 `::`
