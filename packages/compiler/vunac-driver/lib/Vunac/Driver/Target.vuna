@@ -105,50 +105,61 @@ compileBackendWithObs level ctx target entry printResult outDir forceObs =
       OkC pair =>
         do
           let program = secondOf pair
-          lowered <- lowerProgramForCodegenEff ctx program.dtProgDatas program.dtProgDefs program.dtProgGlobals
+          let entryMain = fromMaybe "" program.dtProgEntryMain
+          lowered <- lowerProgramForCodegenEff ctx entryMain program.dtProgDatas program.dtProgDefs program.dtProgGlobals
           case lowered of
             ErrC e => pure (ErrC e)
             OkC loweredProgram => dispatch level ctx target (forceObsProgram forceObs loweredProgram) printResult outDir
 
 -- | codegen 的 lowering 入口：默认模块级装配，`useWhole` 保留整程序单单元路径作对拍开关。
-export lowerProgramForCodegen : Bool -> List DtData -> List DtDef -> List (String, Term) -> Check IrProgram
-lowerProgramForCodegen True datas defs globals = lowerProgramCheckedOf datas defs globals
-lowerProgramForCodegen False datas defs globals =
-  Vunac.Base.Check.bind (mkLwEnv datas defs globals "") (\env => lowerModulesProgramOf env)
+export lowerProgramForCodegen : Bool -> String -> List DtData -> List DtDef -> List (String, Term) -> Check IrProgram
+lowerProgramForCodegen True entryMain datas defs globals =
+  lowerProgramCheckedOf datas defs globals entryMain
+lowerProgramForCodegen False entryMain datas defs globals =
+  Vunac.Base.Check.bind
+    (mkLwEnv datas defs globals "")
+    (\env => lowerModulesProgramOf (lwEnvWithEntryMain entryMain env))
 
 -- | codegen 的 Eff 入口：读装配 / 缓存开关；`VUNA_IR_CACHE=1` 时启用模块 `IrUnit` 复用。
-export lowerProgramForCodegenEff : {r : Row} -> PackageContext -> List DtData -> List DtDef -> List (String, Term) -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check IrProgram)
-lowerProgramForCodegenEff ctx datas defs globals =
+export lowerProgramForCodegenEff : {r : Row} -> PackageContext -> String -> List DtData -> List DtDef -> List (String, Term) -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check IrProgram)
+lowerProgramForCodegenEff ctx entryMain datas defs globals =
   do
     assembly <- envGetEnv "VUNA_IR_ASSEMBLY"
     if assembly == "0" then
-      pure (lowerProgramForCodegen True datas defs globals)
+      pure (lowerProgramForCodegen True entryMain datas defs globals)
     else
       do
         cache <- envGetEnv "VUNA_IR_CACHE"
         if cache == "1" then
           do
             mods <- ifaceModsWithoutClockEff ctx
-            lowerProgramCachedEff ctx mods datas defs globals
+            lowerProgramCachedEff ctx entryMain mods datas defs globals
         else
-          pure (lowerProgramForCodegen False datas defs globals)
+          pure (lowerProgramForCodegen False entryMain datas defs globals)
 
 -- | 模块级 lowering + `IrUnit` 缓存：命中的单元直接复用，未命中的现场 lowering 后写回。
-lowerProgramCachedEff : {r : Row} -> PackageContext -> List ClosureMod -> List DtData -> List DtDef -> List (String, Term) -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check IrProgram)
-lowerProgramCachedEff ctx mods datas defs globals =
+lowerProgramCachedEff : {r : Row} -> PackageContext -> String -> List ClosureMod -> List DtData -> List DtDef -> List (String, Term) -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check IrProgram)
+lowerProgramCachedEff ctx entryMain mods datas defs globals =
   case mkLwEnv datas defs globals "" of
     ErrC e => pure (ErrC e)
-    OkC env =>
-      case checkProgramOf env of
+    OkC env0 =>
+      let
+        env = lwEnvWithEntryMain entryMain env0
+      in case checkProgramOf env of
         ErrC e => pure (ErrC e)
         OkC _ =>
           do
-            unitsR <- loadUnitsEff ctx mods env (moduleBucketsOf env.lwDatas env.lwDefs)
+            unitsR <-
+              loadUnitsEff
+                ctx
+                mods
+                env
+                (moduleBucketsOf (prefixOfName env.lwEntryMain) env.lwDatas env.lwDefs)
             pure (
                 case unitsR of
                   ErrC e => ErrC e
                   OkC units =>
-                    case lowerEntryOf env.lwDefs of
+                    case lowerEntryOf env.lwEntryMain env.lwDefs of
                       ErrC e => ErrC e
                       OkC entry => assembleProgramOf (lwEnvShared env) (map dtDefName env.lwDefs) (map dtDataName env.lwDatas) (map secondOf units) entry
               )

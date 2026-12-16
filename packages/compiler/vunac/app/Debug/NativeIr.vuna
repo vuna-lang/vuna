@@ -93,26 +93,32 @@ runDump mode onlys out quiet dir =
             ErrC e => toolError (diagText e)
             OkC ctx =>
               do
-                r <- dumpNative mode onlys ctx (packageEntry pkg)
-                case r of
+                appsR <- packageAppEntries pkg
+                case appsR of
                   ErrC e => toolError (diagText e)
-                  OkC text =>
-                    case out of
-                      Just path =>
-                        do
-                          _ <- fsWriteFile path text
-                          _ <-
-                            if quiet then
-                              pure 0
-                            else
+                  OkC [] => toolError "package has no app entry"
+                  OkC (app :: _) =>
+                    do
+                      r <- dumpNative mode onlys ctx app.appEntryPath
+                      case r of
+                        ErrC e => toolError (diagText e)
+                        OkC text =>
+                          case out of
+                            Just path =>
                               do
-                                _ <- consolePrint "wrote ${path}\n"
+                                _ <- fsWriteFile path text
+                                _ <-
+                                  if quiet then
+                                    pure 0
+                                  else
+                                    do
+                                      _ <- consolePrint "wrote ${path}\n"
+                                      pure 0
                                 pure 0
-                          pure 0
-                      Nothing =>
-                        do
-                          _ <- consolePrint (text ++ "\n")
-                          pure 0
+                            Nothing =>
+                              do
+                                _ <- consolePrint (text ++ "\n")
+                                pure 0
 
 dumpNative : {r : Row} -> String -> List String -> PackageContext -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check String)
 dumpNative mode onlys ctx entry =
@@ -124,7 +130,7 @@ dumpNative mode onlys ctx entry =
           OkC pair =>
             let
               pkg = secondOf pair
-            in case lowerProgramOf pkg.checkedProgram.dtProgDatas pkg.checkedProgram.dtProgDefs pkg.checkedProgram.dtProgGlobals of
+            in case lowerProgramOf pkg.checkedProgram.dtProgDatas pkg.checkedProgram.dtProgDefs pkg.checkedProgram.dtProgGlobals (fromMaybe "" pkg.checkedProgram.dtProgEntryMain) of
               ErrC e => ErrC e
               OkC program => if length onlys > 0 then OkC $ String.join "\n\n" $ map (\name => "== ${name} ==\n" ++ dumpOne name program) onlys else dumpAfter mode program
       )
