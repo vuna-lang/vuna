@@ -5,7 +5,7 @@ tags = ["kind:perf", "only:release"]
 weight = 600
 requires = ["vuna", "wasm-runner"]
 env = { VUNA_OBS = "0", VUNA_LOG = "off" }
-description = "生成程序运行时基线：CPU ratio 只判 2× 灾难级（小项只报告），RSS ratio（同机时）与产物尺寸 50% FAIL，墙钟只报告"
+description = "生成程序运行时对比上一版发布的读数：CPU ratio 只判 2× 灾难级（小项只报告），RSS ratio（同机时）与产物尺寸 50% FAIL，墙钟只报告"
 
 [[observe]]
 exec = ["sh", "bench/run.sh", "--target", "all", "--runs", "5", "--warmup", "2", "--check", "--ratio-only", "--json", "$OUT/programs.json"]

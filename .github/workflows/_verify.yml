@@ -22,6 +22,12 @@ on:
         required: false
         type: string
         default: ""
+      # 发布时显式接受的回归（逗号分隔的 glob，见 `bench/lib/readings.sh`）。接受记录随
+      # 当版读数留档，不写进仓库。
+      accept:
+        required: false
+        type: string
+        default: ""
     secrets:
       CACHIX_AUTH_TOKEN:
         required: false
@@ -214,12 +220,26 @@ jobs:
           tar --zstd -xf .ci/object/compiler.tar.zst -C .ci/compiler
           test -x .ci/compiler/bin/vunac
 
+      # 回归对比的参照是「上一版发布」的读数（Release 资产）。取不到就降级为只报告：
+      # 各 check 会打印 PERF-CHECK-NO-BASELINE，不会静默当通过。
+      - name: 取上一版读数
+        if: inputs.profile == 'release' || inputs.profile == 'nightly'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if sh scripts/release/readings.sh fetch --into .ci/readings; then
+            echo "VUNA_READINGS_DIR=$GITHUB_WORKSPACE/.ci/readings" >> "$GITHUB_ENV"
+          else
+            echo "::warning::没有可用的上一版读数，回归对比降级为只报告"
+          fi
+
       - name: ${{ matrix.item.name }}
         env:
           REFS: ${{ matrix.item.refs }}
           JOBS: ${{ matrix.item.jobs }}
           ORDER: ${{ matrix.item.order }}
           WARM: ${{ needs.plan.outputs.warm }}
+          VUNA_ACCEPT: ${{ inputs.accept }}
           OBJECT_DIR: ${{ inputs.compiler-artifact != '' && format('{0}/.ci/compiler', github.workspace) || '' }}
         run: |
           set -o pipefail
@@ -239,14 +259,16 @@ jobs:
           nix develop "$devshell" -c sh scripts/ci/verify-object.sh "$OBJECT_DIR" \
             vuna-dev verify run "$@" --order "$ORDER" --jobs "$JOBS" | tee .ci/run.log
 
-      # 发布门禁的两条性能 check 把 JSON 报告写进各自输出目录；发布 job 收集后随 Release
-      # 留档（也用它证明这两项没有静默跳过）。
-      - name: 上传性能报告
-        if: always() && inputs.profile == 'release'
+      # 带读数的 check 把 JSON / JSONL 报告写进各自输出目录（`$OUT`）；发布 job 收集后挂成
+      # `readings-<version>-<check>-<file>` 资产（也用它证明这些项没有静默跳过）。
+      - name: 上传读数
+        if: always() && (inputs.profile == 'release' || inputs.profile == 'nightly')
         uses: actions/upload-artifact@v4
         with:
-          name: perf-${{ strategy.job-index }}
-          path: .ci/checks/*/*.json
+          name: readings-${{ strategy.job-index }}
+          path: |
+            .ci/checks/*/*.json
+            .ci/checks/*/*.jsonl
           retention-days: 14
           if-no-files-found: ignore
 
