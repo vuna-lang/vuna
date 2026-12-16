@@ -5,7 +5,6 @@ areas = ["compiler-core", "compiler-frontend", "ir"]
 matrix = "pure"
 tags = ["dt"]
 features = ["elaboration"]
-interp_compile = ["26_builtin_poly"]
 
 [family]
 kind = "auto"
