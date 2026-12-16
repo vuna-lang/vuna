@@ -31,42 +31,48 @@ cls0 : List (Int, NCls)
 cls0 = [(0, NClsPtr)]
 
 clear0 : Instr
-clear0 = IMov (OpMem Rbp slot0) (OpImm 0)
+clear0 = IMov (OpMem (PtrRef Rbp slot0)) (OpImm 0)
 
 -- | 写一次、读一次、之后一个普通调用：读位置之后就死。
 straight : List Instr
-straight = [IMov (OpMem Rbp slot0) (OpReg Rax), IMov (OpReg Rdi) (OpMem Rbp slot0), ICall "f"]
+straight =
+  [
+    IMov (OpMem (PtrRef Rbp slot0)) (OpReg Rax),
+    IMov (OpReg Rdi) (OpMem (PtrRef Rbp slot0)),
+    ICall "f"
+  ]
 
 -- | 槽在循环体里被读：回边上仍然活跃，不能清。
 loopBody : List Instr
-loopBody = [ILabel ".L0", IMov (OpReg Rdi) (OpMem Rbp slot0), ICall "f", IJmp ".L0"]
+loopBody = [ILabel ".L0", IMov (OpReg Rdi) (OpMem (PtrRef Rbp slot0)), ICall "f", IJmp ".L0"]
 
 -- | 含 `rt_apply` 的块：整块不清（实参可能只在调用方槽里）。
 applyBody : List Instr
 applyBody =
   [
-    IMov (OpMem Rbp slot0) (OpReg Rax),
-    IMov (OpReg Rdi) (OpMem Rbp slot0),
+    IMov (OpMem (PtrRef Rbp slot0)) (OpReg Rax),
+    IMov (OpReg Rdi) (OpMem (PtrRef Rbp slot0)),
     ICall (nativeRtLabel "apply")
   ]
 
 -- | 写进槽 1，但整段都不读：死存储。
 writtenOnly : List Instr
-writtenOnly = [IMov (OpMem Rbp slot1) (OpReg Rax), IMov (OpReg Rax) (OpImm 5)]
+writtenOnly = [IMov (OpMem (PtrRef Rbp slot1)) (OpReg Rax), IMov (OpReg Rax) (OpImm 5)]
 
 -- | 帧 32 字节：只写 slot 0（偏移 -16），偏移 -24 / -32 是从不写的洞。
 holesBody : List Instr
-holesBody = [IMov (OpMem Rbp slot0) (OpReg Rax), IMov (OpReg Rax) (OpMem Rbp slot0)]
+holesBody =
+  [IMov (OpMem (PtrRef Rbp slot0)) (OpReg Rax), IMov (OpReg Rax) (OpMem (PtrRef Rbp slot0))]
 
 -- | 尾调用写回调用者的来参区：`[rbp+16]` 被本函数读过，`[rbp+24]` 只写不读，
 --   但它不是本帧槽，死存储删除不能碰。
 tailArgStores : List Instr
 tailArgStores =
   [
-    IMov (OpReg Rax) (OpMem Rbp (nativeStackArgOff 6)),
-    IMov (OpMem Rbp (nativeStackArgOff 6)) (OpReg Rax),
+    IMov (OpReg Rax) (OpMem (ArgRef 6)),
+    IMov (OpMem (ArgRef 6)) (OpReg Rax),
     IMov (OpReg Rax) (OpImm 7),
-    IMov (OpMem Rbp (nativeStackArgOff 7)) (OpReg Rax)
+    IMov (OpMem (ArgRef 7)) (OpReg Rax)
   ]
 
 -- | 跳转表：分派块读 slot0，arm1 不读、arm2 读。`IJmpMem` 必须算块尾且后继覆盖
@@ -74,11 +80,11 @@ tailArgStores =
 tableBody : List Instr
 tableBody =
   [
-    IMov (OpMem Rbp slot0) (OpReg Rax),
-    IMov (OpMem Rbp slot1) (OpReg Rbx),
+    IMov (OpMem (PtrRef Rbp slot0)) (OpReg Rax),
+    IMov (OpMem (PtrRef Rbp slot1)) (OpReg Rbx),
     ILabel ".Ld",
-    IMov (OpReg Rdi) (OpMem Rbp slot0),
-    IMov (OpReg Rcx) (OpMem Rbp slot1),
+    IMov (OpReg Rdi) (OpMem (PtrRef Rbp slot0)),
+    IMov (OpReg Rcx) (OpMem (PtrRef Rbp slot1)),
     ICmp (OpReg Rax) (OpImm 1),
     IJcc "ja" ".Lfb",
     ILea R11 ".Lt",
@@ -90,10 +96,10 @@ tableBody =
     ILabel ".L1",
     IRet,
     ILabel ".L2",
-    IMov (OpReg Rsi) (OpMem Rbp slot0),
+    IMov (OpReg Rsi) (OpMem (PtrRef Rbp slot0)),
     IRet,
     ILabel ".Lfb",
-    IMov (OpReg Rdx) (OpMem Rbp slot1),
+    IMov (OpReg Rdx) (OpMem (PtrRef Rbp slot1)),
     IRet
   ]
 
@@ -101,9 +107,9 @@ tableBody =
 holesWithTailArg : List Instr
 holesWithTailArg =
   [
-    IMov (OpMem Rbp slot0) (OpReg Rax),
-    IMov (OpReg Rax) (OpMem Rbp slot0),
-    IMov (OpMem Rbp (nativeStackArgOff 7)) (OpReg Rax)
+    IMov (OpMem (PtrRef Rbp slot0)) (OpReg Rax),
+    IMov (OpReg Rax) (OpMem (PtrRef Rbp slot0)),
+    IMov (OpMem (ArgRef 7)) (OpReg Rax)
   ]
 
 -- | @name live/problems
@@ -128,7 +134,7 @@ memIntT _ [] = False
 memIntT x (y :: rest) = if x == y then True else memIntT x rest
 
 hasClear : Int -> List Instr -> Bool
-hasClear slot instrs = memInstr (IMov (OpMem Rbp (nativeSlotOff slot)) (OpImm 0)) instrs
+hasClear slot instrs = memInstr (IMov (OpMem (SlotRef slot)) (OpImm 0)) instrs
 
 memInstr : Instr -> List Instr -> Bool
 memInstr _ [] = False
@@ -150,7 +156,11 @@ instrKey _ = "other"
 opKey : Operand -> String
 opKey (OpReg r) = regText r
 opKey (OpImm n) = strFromInt n
-opKey (OpMem base off) = "[${regText base}${strFromInt off}]"
+opKey (OpMem (PtrRef base off)) = "[${regText base}${strFromInt off}]"
+opKey (OpMem m) =
+  case nativeMemRefOff m of
+    Just off => "[rbp${strFromInt off}]"
+    Nothing => "[mem]"
 opKey (OpMemX base idx off) = "[${regText base}+${regText idx}${strFromInt off}]"
 opKey (OpMemS base idx scale) = "[${regText base}+${regText idx}*${strFromInt scale}]"
 opKey (OpRip l) = "[rip+${l}]"

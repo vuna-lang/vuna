@@ -28,6 +28,7 @@ export data NativeErr(..) : Type where
   -- | 失败发生在某个定义上：附该定义的源码位置与名字，文本分类不变。
   NativeAt : Maybe Span -> String -> NativeErr -> NativeErr
 
+-- | 后端错误的展示文本（不含源码位置）。
 export nativeErrText : NativeErr -> String
 nativeErrText (NativeUnsupported msg) = msg
 nativeErrText NativeNoMain = "native target: no main definition"
@@ -137,6 +138,7 @@ export data Reg(..) : Type where
   R14 : Reg
   R15 : Reg
 
+-- | 64 位寄存器名。
 export regText : Reg -> String
 regText Rax = "rax"
 regText Rcx = "rcx"
@@ -195,10 +197,44 @@ reg8Text R15 = "r15b"
 
 -- | 操作数：寄存器 / 立即数 / `[base + off]` / `[base + index + off]`（scale 1）/
 -- `[rip + label]`。`off` 可为负；索引只用于字节访问（字符串数据）。
+-- | 内存操作数的基址。帧槽 / 帧头 / 走栈实参 / 线程块字段各有命名来源，`PtrRef`
+-- 只承载普通指针（对象字段、数组、宿主缓冲）。字节偏移是这些来源的函数，不在
+-- 构造点上手写；`Native.Verify` 用同一份 `Abi` 偏移检查生成码。
+export data MemRef(..) : Type where
+  -- | 帧槽（0 起；偏移由 `nativeSlotOff` 定义）。
+  SlotRef : Int -> MemRef
+  -- | 帧头保留槽 `[rbp-8]`。
+  HdrRef : MemRef
+  -- | 走栈实参（第 i 个实参，i >= `nativeMaxArgs`；偏移由 `nativeStackArgOff` 定义）。
+  ArgRef : Int -> MemRef
+  -- | 普通指针 + 字节偏移（堆对象字段、数组元素、宿主缓冲）。
+  PtrRef : Reg -> Int -> MemRef
+
+-- | 当前线程块的字段（`fs:[off]`）。命名字段闭合；尺寸类分配缓存按类序号索引。
+export data ThreadBlockField(..) : Type where
+  TbSelf : ThreadBlockField
+  TbStackTop : ThreadBlockField
+  TbSavedRsp : ThreadBlockField
+  TbState : ThreadBlockField
+  TbHostStatus : ThreadBlockField
+  TbScratch : ThreadBlockField
+  TbCleanup : ThreadBlockField
+  TbId : ThreadBlockField
+  TbMagic : ThreadBlockField
+  TbRetired : ThreadBlockField
+  TbSince : ThreadBlockField
+  TbNurserySeg : ThreadBlockField
+  TbNurseryCur : ThreadBlockField
+  TbNurseryEnd : ThreadBlockField
+  -- | 尺寸类分配缓存的第 `i` 个槽（`i < nativeThreadBlockCacheClasses`）。
+  TbCacheSlot : Int -> ThreadBlockField
+deriving (Eq)
+
+-- | 操作数：寄存器 / 立即数 / 内存 / 索引寻址 / `rip` 相对。
 export data Operand(..) : Type where
   OpReg : Reg -> Operand
   OpImm : Int -> Operand
-  OpMem : Reg -> Int -> Operand
+  OpMem : MemRef -> Operand
   OpMemX : Reg -> Reg -> Int -> Operand
   -- | `[base + index*scale]`（跳转表用；scale 固定为 8）。
   OpMemS : Reg -> Reg -> Int -> Operand
@@ -234,10 +270,10 @@ export data Instr(..) : Type where
   ILockInc32 : Operand -> Instr
   ILockInc64 : Operand -> Instr
   ILockDec64 : Operand -> Instr
-  -- | `mov <reg>, qword ptr fs:[off]`（当前线程块）。
-  IMovFsLoad : Reg -> Int -> Instr
+  -- | `mov <reg>, qword ptr fs:[off]`（当前线程 线程块字段）。
+  IMovFsLoad : Reg -> ThreadBlockField -> Instr
   -- | `mov qword ptr fs:[off], <reg>`。
-  IMovFsStore : Int -> Reg -> Instr
+  IMovFsStore : ThreadBlockField -> Reg -> Instr
   -- | `mov byte ptr <op>, imm8`（字符串缓冲写入）。
   IMovByteOp : Operand -> Int -> Instr
   -- | `mov byte ptr <op>, r8`（字符串缓冲写入）。
@@ -339,6 +375,94 @@ export data Instr(..) : Type where
   IAlign : Int -> Instr
 
 -- ---------------------------------------------------------------
+-- 指令的读写集合（闭包 / 校验共用的唯一枚举）
+-- ---------------------------------------------------------------
+-- | 调用会改写全部 caller-saved；callee-saved 由被调方保存。
+export nativeCallerSavedRegs : List Reg
+nativeCallerSavedRegs = [Rax, Rcx, Rdx, Rsi, Rdi, R8, R9, R10, R11]
+
+-- | 跨调用由被调方保证不变的寄存器；生成代码只在显式 `push` / `pop` 之后使用。
+export nativeCalleeSavedRegs : List Reg
+nativeCalleeSavedRegs = [Rbx, R12, R13, R14, R15]
+
+-- | 指令写到的通用寄存器（含隐式写入：调用 / 除法 / `rep` / 原子操作）。
+export instrWrittenRegs : Instr -> List Reg
+instrWrittenRegs (IMov (OpReg d) _) = [d]
+instrWrittenRegs (IMov32 d _) = [d]
+instrWrittenRegs (IMovzx d _) = [d]
+instrWrittenRegs IMovzxAl = [Rax]
+instrWrittenRegs (ILeaMem d _ _) = [d]
+instrWrittenRegs (ILea d _) = [d]
+instrWrittenRegs (ILeaScale d _ _ _) = [d]
+instrWrittenRegs (IBin _ _) = [Rax]
+instrWrittenRegs (IBinReg _ d _) = [d]
+instrWrittenRegs (ICmov _ d _) = [d]
+instrWrittenRegs (ISetcc _ d) = [d]
+instrWrittenRegs (INeg d) = [d]
+instrWrittenRegs (IPop d) = [d]
+instrWrittenRegs (ITrunc32 d) = [d]
+instrWrittenRegs (IMovFsLoad d _) = [d]
+instrWrittenRegs (IXmmToReg d _) = [d]
+instrWrittenRegs (IXmmToInt d _) = [d]
+instrWrittenRegs (ICall _) = nativeCallerSavedRegs
+instrWrittenRegs (ICallReg _) = nativeCallerSavedRegs
+instrWrittenRegs ISyscall = nativeCallerSavedRegs
+instrWrittenRegs (IMulSigned _) = [Rax, Rdx]
+instrWrittenRegs (IDiv _) = [Rax, Rdx]
+instrWrittenRegs (IDivUnsigned _) = [Rax, Rdx]
+instrWrittenRegs ICqo = [Rdx]
+instrWrittenRegs IRepMovsb = [Rcx, Rsi, Rdi]
+instrWrittenRegs IRepeCmpsb = [Rcx, Rsi, Rdi]
+instrWrittenRegs (ILockCmpxchg32 _ _) = [Rax]
+instrWrittenRegs (ILockCmpxchg64 _ _) = [Rax]
+instrWrittenRegs (ILockXadd64 _ r) = [r]
+instrWrittenRegs (IXchg32 _ r) = [r]
+instrWrittenRegs (IXchg64 _ r) = [r]
+-- 其余指令不写通用寄存器。
+-- vuna-check: disable-next-line UN_CatchAllHidesCtor
+instrWrittenRegs _ = []
+
+-- | 指令里的操作数（内存基址、`rip` 目标都从这里取；含隐式操作数）。
+export instrOperands : Instr -> List Operand
+instrOperands (IMov a b) = [a, b]
+instrOperands (IMov32 _ op) = [op]
+instrOperands (IMov32Mem op _) = [op]
+instrOperands (ICmp32 op _) = [op]
+instrOperands (ILockCmpxchg32 op _) = [op]
+instrOperands (ILockCmpxchg64 op _) = [op]
+instrOperands (ILockXadd64 op _) = [op]
+instrOperands (IXchg32 op _) = [op]
+instrOperands (IXchg64 op _) = [op]
+instrOperands (ILockBts op _) = [op]
+instrOperands (ILockInc32 op) = [op]
+instrOperands (ILockInc64 op) = [op]
+instrOperands (ILockDec64 op) = [op]
+instrOperands (IMovByteOp op _) = [op]
+instrOperands (IMovByteRegOp op _) = [op]
+instrOperands (IMovzx _ src) = [src]
+instrOperands (IBin _ op) = [op]
+instrOperands (IBinReg _ _ op) = [op]
+instrOperands (ICmp a b) = [a, b]
+instrOperands (ICmov _ _ src) = [src]
+instrOperands (IJmpMem op) = [op]
+instrOperands (IXmmLoad _ op) = [op]
+instrOperands (IXmmStore op _) = [op]
+instrOperands (IXmmBinMem _ _ src) = [src]
+instrOperands (IXmmCmpMaskMem _ _ src) = [src]
+-- 其余指令没有内存 / `rip` 操作数（`fs` 字段访问走 `IMovFs*` 的 `ThreadBlockField`）。
+-- vuna-check: disable-next-line UN_CatchAllHidesCtor
+instrOperands _ = []
+
+-- | 指令的操作数里出现的内存基址。
+export instrMemRefs : Instr -> List MemRef
+instrMemRefs i = concatMap operandMemRef (instrOperands i)
+
+-- | 操作数里的内存基址（没有则空）。
+operandMemRef : Operand -> List MemRef
+operandMemRef (OpMem m) = [m]
+operandMemRef _ = []
+
+-- ---------------------------------------------------------------
 -- 程序
 -- ---------------------------------------------------------------
 -- | 一个函数：标签、帧大小（字节，16 倍数）、指令体、所属模块路径。
@@ -408,6 +532,7 @@ export record NativeProgram(..) where
   npCachedRuntimeLines : List (List String)
   npUnitWrites : List NativeUnitWrite
 
+-- | 后端结果：产物或可预期失败。
 export data NativeOutcome(..) : Type where
   NativeOk : NativeProgram -> NativeOutcome
   NativeRejected : NativeErr -> NativeOutcome

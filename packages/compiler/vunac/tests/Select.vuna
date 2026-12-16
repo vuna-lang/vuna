@@ -44,9 +44,9 @@ writeCases =
     (ILea Rdi "x", Rdi),
     (ILeaMem Rdi Rbp (0 - 16), Rdi),
     (ILeaScale Rdi Rbp 1 0, Rdi),
-    (IMovzx Rdi (OpMem Rbp (0 - 16)), Rdi),
+    (IMovzx Rdi (OpMem (PtrRef Rbp (0 - 16))), Rdi),
     (IMovzxAl, Rax),
-    (IMovFsLoad Rdi 0, Rdi),
+    (IMovFsLoad Rdi TbScratch, Rdi),
     (IBin "add" (OpImm 1), Rax),
     (IBinReg "add" Rdi (OpImm 1), Rdi),
     (ISetcc "e" Rdi, Rdi),
@@ -56,10 +56,10 @@ writeCases =
     (ITrunc32 Rdi, Rdi),
     (IXmmToInt Rdi 0, Rdi),
     (IXmmToReg Rdi 0, Rdi),
-    (IXchg32 (OpMem Rbp (0 - 16)) Rdi, Rdi),
-    (IXchg64 (OpMem Rbp (0 - 16)) R12, R12),
-    (ILockCmpxchg32 (OpMem Rbp (0 - 16)) Rdx, Rax),
-    (ILockCmpxchg64 (OpMem Rbp (0 - 16)) Rdx, Rax),
+    (IXchg32 (OpMem (PtrRef Rbp (0 - 16))) Rdi, Rdi),
+    (IXchg64 (OpMem (PtrRef Rbp (0 - 16))) R12, R12),
+    (ILockCmpxchg32 (OpMem (PtrRef Rbp (0 - 16))) Rdx, Rax),
+    (ILockCmpxchg64 (OpMem (PtrRef Rbp (0 - 16))) Rdx, Rax),
     (IMulSigned Rdi, Rax),
     (IMulSigned Rdi, Rdx),
     (IDiv Rdi, Rax),
@@ -79,10 +79,10 @@ readCases =
   [
     (IMov (OpReg Rdi) (OpReg Rsi), Rsi),
     (IMov32 Rdi (OpReg Rsi), Rsi),
-    (IMov32 Rdi (OpMem Rbp (0 - 16)), Rbp),
-    (IMov32Mem (OpMem Rbp (0 - 16)) Rdi, Rbp),
-    (IMov32Mem (OpMem Rbp (0 - 16)) Rdi, Rdi),
-    (ICmp32 (OpMem Rbp (0 - 16)) 0, Rbp),
+    (IMov32 Rdi (OpMem (PtrRef Rbp (0 - 16))), Rbp),
+    (IMov32Mem (OpMem (PtrRef Rbp (0 - 16))) Rdi, Rbp),
+    (IMov32Mem (OpMem (PtrRef Rbp (0 - 16))) Rdi, Rdi),
+    (ICmp32 (OpMem (PtrRef Rbp (0 - 16))) 0, Rbp),
     (ILeaMem Rdi Rbp (0 - 16), Rbp),
     (ILeaScale Rdi Rbp 2 0, Rbp),
     (IBin "add" (OpImm 1), Rax),
@@ -96,18 +96,18 @@ readCases =
     (IDivUnsigned Rdi, Rax),
     (IMulSigned Rdi, Rax),
     (IMulSigned Rdi, Rdi),
-    (ILockCmpxchg32 (OpMem Rbp (0 - 16)) Rdx, Rax),
-    (ILockCmpxchg32 (OpMem Rbp (0 - 16)) Rdx, Rdx),
-    (ILockCmpxchg32 (OpMem Rbp (0 - 16)) Rdx, Rbp),
-    (IXchg32 (OpMem Rbp (0 - 16)) Rdi, Rdi),
-    (IXchg32 (OpMem Rbp (0 - 16)) Rdi, Rbp),
-    (ILockBts (OpMem Rbp (0 - 16)) 1, Rbp),
-    (ILockInc64 (OpMem Rbp (0 - 16)), Rbp),
-    (ILockDec64 (OpMem Rbp (0 - 16)), Rbp),
-    (IMovFsStore 0 Rdi, Rdi),
-    (IMovByteOp (OpMem Rbp (0 - 16)) 0, Rbp),
-    (IMovByteRegOp (OpMem Rbp (0 - 16)) Rdi, Rbp),
-    (IMovByteRegOp (OpMem Rbp (0 - 16)) Rdi, Rdi),
+    (ILockCmpxchg32 (OpMem (PtrRef Rbp (0 - 16))) Rdx, Rax),
+    (ILockCmpxchg32 (OpMem (PtrRef Rbp (0 - 16))) Rdx, Rdx),
+    (ILockCmpxchg32 (OpMem (PtrRef Rbp (0 - 16))) Rdx, Rbp),
+    (IXchg32 (OpMem (PtrRef Rbp (0 - 16))) Rdi, Rdi),
+    (IXchg32 (OpMem (PtrRef Rbp (0 - 16))) Rdi, Rbp),
+    (ILockBts (OpMem (PtrRef Rbp (0 - 16))) 1, Rbp),
+    (ILockInc64 (OpMem (PtrRef Rbp (0 - 16))), Rbp),
+    (ILockDec64 (OpMem (PtrRef Rbp (0 - 16))), Rbp),
+    (IMovFsStore TbScratch Rdi, Rdi),
+    (IMovByteOp (OpMem (PtrRef Rbp (0 - 16))) 0, Rbp),
+    (IMovByteRegOp (OpMem (PtrRef Rbp (0 - 16))) Rdi, Rbp),
+    (IMovByteRegOp (OpMem (PtrRef Rbp (0 - 16))) Rdi, Rdi),
     (IRepMovsb, Rcx),
     (IRepMovsb, Rsi),
     (IRepMovsb, Rdi),
@@ -281,8 +281,8 @@ peepholeProblems =
 
 storeReloadProblems : List String
 storeReloadProblems =
-  case peephole [IMov (OpMem Rbp (0 - 16)) (OpReg Rax), IMov (OpReg Rax) (OpMem Rbp (0 - 16))] of
-    [IMov (OpMem _ _) (OpReg Rax)] => []
+  case peephole [IMov (OpMem (PtrRef Rbp (0 - 16))) (OpReg Rax), IMov (OpReg Rax) (OpMem (PtrRef Rbp (0 - 16)))] of
+    [IMov (OpMem _) (OpReg Rax)] => []
     is => ["store/reload: " ++ strFromInt (length is) ++ " instrs"]
 
 jmpNextProblems : List String
@@ -514,13 +514,13 @@ cleanupSlotProblems =
   let
     body =
       [
-        IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 0)),
+        IMov (OpReg Rax) (OpMem (SlotRef 0)),
         IMov (OpReg R11) (OpReg Rax),
         IBinReg "sar" R11 (OpImm 63),
         IBinReg "and" R11 (OpImm 1),
         IBinReg "add" Rax (OpReg R11),
         IBinReg "sar" Rax (OpImm 1),
-        IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg Rax)
+        IMov (OpMem (SlotRef 1)) (OpReg Rax)
       ]
     out = cleanup body
   in filter
@@ -540,22 +540,22 @@ cleanupImmKeepProblems =
 -- | rax 已死时折叠照旧发生：`mov rax, [slot]; mov r11, rax` → `mov r11, [slot]`。
 cleanupFoldProblems : List String
 cleanupFoldProblems =
-  case cleanup [IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 0)), IMov (OpReg R11) (OpReg Rax), IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg R11)] of
-    [IMov (OpReg R11) (OpMem Rbp o), IMov (OpMem Rbp _) (OpReg R11)] =>
+  case cleanup [IMov (OpReg Rax) (OpMem (SlotRef 0)), IMov (OpReg R11) (OpReg Rax), IMov (OpMem (SlotRef 1)) (OpReg R11)] of
+    [IMov (OpReg R11) (OpMem (PtrRef Rbp o)), IMov (OpMem (PtrRef Rbp _)) (OpReg R11)] =>
       if o == nativeSlotOff 0 then [] else ["cleanup fold: wrong slot " ++ strFromInt o]
     is => ["cleanup fold: " ++ strFromInt (length is) ++ " instrs"]
 
 cleanupImmFoldProblems : List String
 cleanupImmFoldProblems =
-  case cleanup [IMov (OpReg Rax) (OpImm 3), IMov (OpReg R11) (OpReg Rax), IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg R11)] of
-    [IMov (OpReg R11) (OpImm 3), IMov (OpMem Rbp _) (OpReg R11)] => []
+  case cleanup [IMov (OpReg Rax) (OpImm 3), IMov (OpReg R11) (OpReg Rax), IMov (OpMem (SlotRef 1)) (OpReg R11)] of
+    [IMov (OpReg R11) (OpImm 3), IMov (OpMem (PtrRef Rbp _)) (OpReg R11)] => []
     is => ["cleanup imm fold: " ++ strFromInt (length is) ++ " instrs"]
 
 hasRaxLoad : Int -> List Instr -> Bool
 hasRaxLoad off instrs = foldl (\acc, i => acc || isRaxLoad off i) False instrs
 
 isRaxLoad : Int -> Instr -> Bool
-isRaxLoad off (IMov (OpReg Rax) (OpMem Rbp o)) = o == off
+isRaxLoad off (IMov (OpReg Rax) (OpMem (PtrRef Rbp o))) = o == off
 isRaxLoad _ _ = False
 
 hasRaxImm : Int -> List Instr -> Bool

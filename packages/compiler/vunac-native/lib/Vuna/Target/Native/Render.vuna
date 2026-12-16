@@ -18,6 +18,7 @@ import Base.Data.Int as Int
 import Base.Data.List as List
 import Base.Data.String as String
 import Base.Data.Sort as Sort
+import Vuna.Target.Native.Abi
 import Vuna.Target.Native.Model
 
 -- ---------------------------------------------------------------
@@ -68,16 +69,23 @@ dispText : Int -> String
 dispText off =
   if off == 0 then "" else if off < 0 then "-${strFromInt (0 - off)}" else "+${strFromInt off}"
 
+-- | 内存操作数：帧槽 / 帧头 / 走栈实参的字节偏移都从 `Abi` 取。
+memRefText : MemRef -> String
+memRefText (SlotRef n) = memText Rbp (nativeSlotOff n)
+memRefText HdrRef = memText Rbp nativeDescriptorOff
+memRefText (ArgRef i) = memText Rbp (nativeStackArgOff i)
+memRefText (PtrRef base off) = memText base off
+
 renderOperand : Operand -> String
 renderOperand (OpReg r) = regText r
 renderOperand (OpImm n) = strFromInt n
-renderOperand (OpMem base off) = memText base off
+renderOperand (OpMem m) = memRefText m
 renderOperand (OpMemX base idx off) = memXText base idx off
 renderOperand (OpMemS base idx scale) = "[${regText base}+${regText idx}*${strFromInt scale}]"
 renderOperand (OpRip label) = "[rip + ${label}]"
 
 isMemOperand : Operand -> Bool
-isMemOperand (OpMem _ _) = True
+isMemOperand (OpMem _) = True
 isMemOperand (OpMemX _ _ _) = True
 isMemOperand (OpMemS _ _ _) = True
 isMemOperand _ = False
@@ -117,8 +125,10 @@ renderInstr (ILockBts op bit) = "lock bts qword ptr ${renderOperand op}, ${strFr
 renderInstr (ILockInc32 op) = "lock inc dword ptr ${renderOperand op}"
 renderInstr (ILockInc64 op) = "lock inc qword ptr ${renderOperand op}"
 renderInstr (ILockDec64 op) = "lock dec qword ptr ${renderOperand op}"
-renderInstr (IMovFsLoad r off) = "mov ${regText r}, qword ptr fs:[${strFromInt off}]"
-renderInstr (IMovFsStore off r) = "mov qword ptr fs:[${strFromInt off}], ${regText r}"
+renderInstr (IMovFsLoad r f) =
+  "mov ${regText r}, qword ptr fs:[${strFromInt (threadBlockFieldOff f)}]"
+renderInstr (IMovFsStore f r) =
+  "mov qword ptr fs:[${strFromInt (threadBlockFieldOff f)}], ${regText r}"
 renderInstr (IMovByteOp op imm) = "mov ${renderByteOp op}, ${strFromInt imm}"
 renderInstr (IMovByteRegOp op src) = "mov ${renderByteOp op}, ${reg8Text src}"
 renderInstr (IMovzx dst src) = "movzx ${regText dst}, ${renderByteOp src}"

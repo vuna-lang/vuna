@@ -1,0 +1,379 @@
+-- 生成码的结构校验（每次 codegen 都跑）。
+--
+-- 类型层表达「这是哪种基址」（`MemRef` / `ThreadBlockField`），但「槽在帧内、callee-saved
+-- 先存后写、局部标签存在、有帧的函数只有单出口」这些性质只能对着指令流判。这里做一次
+-- 线性扫描：违反即 `NativeInternal`（映射为 `IC_InvariantViolated`），不是运行期 trap。
+--
+-- 只 import Base 与 `Native.{Abi,Model}`；不 import IR，也不改产物。
+module Vuna.Target.Native.Verify where
+
+import Base
+import Base.Container.HashMap as HashMap
+import Base.Data.Int as Int
+import Base.Data.List as List
+import Base.Data.Maybe as Maybe
+import Base.Data.String as String
+import Vuna.Target.Native.Abi
+import Vuna.Target.Native.Model
+
+-- ---------------------------------------------------------------
+-- 列表 helper
+-- ---------------------------------------------------------------
+-- | 寄存器列表成员判断（`Reg` 没有 `Eq`）。
+elemReg : Reg -> List Reg -> Bool
+elemReg _ [] = False
+elemReg r (x :: rest) = sameReg r x || elemReg r rest
+
+-- | 文件局部标签（`gcc` 的 `.L` 前缀，跨文件可重号）。
+isLocalLabel : String -> Bool
+isLocalLabel l = startsWith "." l
+
+-- ---------------------------------------------------------------
+-- 单函数
+-- ---------------------------------------------------------------
+-- | 一个函数的全部结构违反（空 = 通过）。
+export verifyFunc : NativeFunc -> List String
+verifyFunc f =
+  append
+    (verifyFrame f)
+    (append (verifySlots f) $ append (verifyCalleeSaved f) $ append (verifyLocalLabels f) $ verifyExits f)
+
+-- | 把一条违反挂到函数标签上。
+funcErr : NativeFunc -> String -> String
+funcErr f msg = "${f.nfLabel}: ${msg}"
+
+-- | 帧大小必须非负且是 16 的倍数。
+verifyFrame : NativeFunc -> List String
+verifyFrame f =
+  if f.nfFrame < 0 then
+    [funcErr f "帧大小为负"]
+  else if f.nfFrame - (f.nfFrame / 16) * 16 /= 0 then
+    [funcErr f "帧大小不是 16 的倍数"]
+  else
+    []
+
+-- | `[rbp+off]` 在本帧内：帧头 `-8` 到最深的槽。
+-- | 本帧（`-8` 到 `-nfFrame`）或调用者一侧（`[rbp]` 旧 rbp、`[rbp+8]` 返回地址、
+-- `[rbp+16]` 起来参区；trap / 回溯会读）。
+fitsFrame : NativeFunc -> Int -> Bool
+fitsFrame f off = (off <= 0 - 8 && off >= 0 - f.nfFrame) || off >= 0
+
+-- | 一个内存基址的帧内 / 实参序号约束。
+checkMemRef : NativeFunc -> MemRef -> List String
+checkMemRef f (SlotRef n) =
+  if n < 0 then
+    [funcErr f "槽序号为负"]
+  else if f.nfFrame > 0 && not (fitsFrame f (nativeSlotOff n)) then
+    [funcErr f "槽越出帧（`nativeSlotOff ${strFromInt n}`）"]
+  else
+    []
+checkMemRef f (ArgRef i) =
+  if i < nativeMaxArgs then [funcErr f "走栈实参序号小于 `nativeMaxArgs`"] else []
+checkMemRef _ HdrRef = []
+checkMemRef f (PtrRef Rbp off) =
+  if f.nfFrame > 0 && not (fitsFrame f off) then
+    [funcErr f "`[rbp${strFromInt off}]` 越出帧"]
+  else
+    []
+checkMemRef _ (PtrRef _ _) = []
+
+-- | 函数体里所有内存基址的检查。
+verifySlots : NativeFunc -> List String
+verifySlots f = concatMap (verifyInstrSlots f) f.nfBody
+
+-- | 一条指令的操作数里出现的内存基址。
+verifyInstrSlots : NativeFunc -> Instr -> List String
+verifyInstrSlots f i = concatMap (checkMemRef f) (instrMemRefs i)
+
+-- ---------------------------------------------------------------
+-- callee-saved 纪律
+-- ---------------------------------------------------------------
+-- | callee-saved 纪律：先 push 后写。
+verifyCalleeSaved : NativeFunc -> List String
+verifyCalleeSaved f =
+  if f.nfFrame == 0 || switchesStack f.nfBody || hasSyscall f.nfBody then
+    []
+  else
+    let
+      -- 手写运行时叶子（无帧 / 换栈 / 直接发 syscall）自带寄存器约定：换栈时 push / pop
+      -- 跨上下文配对，clone 出来的子上下文也不回到本调用者。生成码从不发 syscall，
+      -- 所以这条豁免不影响被 `Native.Regs` 提升的那条路径。
+      entry = prologueSaved f.nfBody
+    in checkSaved f entry entry f.nfBody
+
+-- | prologue 里（第一个标签之前）保存的 callee-saved。标签处把它当作入口状态：
+--   标签可能从「已经 pop 过的尾调用路径」之外到达，线性扫描不能沿用那一段的栈。
+prologueSaved : List Instr -> List Reg
+prologueSaved body = prologueSavedGo [] body
+
+-- | 扫到第一个标签为止的 callee-saved push 集合。
+prologueSavedGo : List Reg -> List Instr -> List Reg
+prologueSavedGo acc [] = reverse acc
+prologueSavedGo acc ((ILabel _) :: _) = reverse acc
+prologueSavedGo acc ((IPush r) :: rest) =
+  if elemReg r nativeCalleeSavedRegs then
+    prologueSavedGo (r :: acc) rest
+  else
+    prologueSavedGo acc rest
+prologueSavedGo acc (_ :: rest) = prologueSavedGo acc rest
+
+-- | 函数体里是否直接发 syscall（手写运行时叶子）。
+hasSyscall : List Instr -> Bool
+hasSyscall [] = False
+hasSyscall (ISyscall :: _) = True
+hasSyscall (_ :: rest) = hasSyscall rest
+
+-- | 函数体是否换栈（fiber 切换）。
+switchesStack : List Instr -> Bool
+switchesStack [] = False
+switchesStack (i :: rest) = setsStackFromReg i || switchesStack rest
+
+-- | `mov rsp, <非 rbp 的寄存器/内存>`：换了一根栈。
+setsStackFromReg : Instr -> Bool
+setsStackFromReg (IMov (OpReg Rsp) (OpReg Rbp)) = False
+setsStackFromReg (IMov (OpReg Rsp) (OpReg Rsp)) = False
+setsStackFromReg (IMov (OpReg Rsp) (OpReg _)) = True
+setsStackFromReg (IMov (OpReg Rsp) (OpMem _)) = True
+setsStackFromReg _ = False
+
+-- | 沿指令流跟踪「已保存的 callee-saved」。
+checkSaved : NativeFunc -> List Reg -> List Reg -> List Instr -> List String
+checkSaved _ _ _ [] = []
+checkSaved f entry saved (i :: rest) =
+  case i of
+    ILabel _ => checkSaved f entry entry rest
+    IPush r =>
+      if elemReg r nativeCalleeSavedRegs then
+        checkSaved f entry (r :: saved) rest
+      else
+        checkSaved f entry saved rest
+    IPop r =>
+      if elemReg r nativeCalleeSavedRegs then
+        case saved of
+          s :: more => if sameReg s r then checkSaved f entry more rest else checkSaved f entry saved rest
+          [] => checkSaved f entry saved rest
+      else
+        checkSaved f entry saved rest
+    -- 其余指令：用 `instrWrittenRegs` 统一判写，不逐条展开 62 个构造子。
+    -- vuna-check: disable-next-line UN_CatchAllHidesCtor
+    _ =>
+      case firstUnsavedWrite saved (instrWrittenRegs i) of
+        Just r => [funcErr f ("写未保存的 callee-saved `" ++ regText r ++ "`")]
+        Nothing => checkSaved f entry saved rest
+
+-- | 本条指令写了哪些还没保存的 callee-saved。
+firstUnsavedWrite : List Reg -> List Reg -> Maybe Reg
+firstUnsavedWrite _ [] = Nothing
+firstUnsavedWrite saved (r :: rest) =
+  if elemReg r nativeCalleeSavedRegs && not (elemReg r saved) then
+    Just r
+  else
+    firstUnsavedWrite saved rest
+
+-- ---------------------------------------------------------------
+-- 局部标签
+-- ---------------------------------------------------------------
+-- | 标签指令的标签名。
+labelOf : Instr -> Maybe String
+labelOf (ILabel l) = Just l
+labelOf _ = Nothing
+
+-- | 局部标签：不得重号，跳转目标必须存在。
+verifyLocalLabels : NativeFunc -> List String
+verifyLocalLabels f =
+  let
+    labels = mapMaybe labelOf f.nfBody
+    labelSet = HashMap.ofNames labels
+    dups = duplicates labels
+    refs = concatMap localRefs f.nfBody
+    missing = filter (\l => not (HashMap.member l labelSet)) refs
+  in append
+    (map (\l => funcErr f ("局部标签重复定义 `" ++ l ++ "`")) dups)
+    (map (\l => funcErr f ("跳转到未定义的局部标签 `" ++ l ++ "`")) missing)
+
+-- | 指令里引用的局部标签（`jmp` / `jcc` / 跳转表条目）。
+localRefs : Instr -> List String
+localRefs (IJmp l) = if isLocalLabel l then [l] else []
+localRefs (IJcc _ l) = if isLocalLabel l then [l] else []
+localRefs (IQuadLabel l) = if isLocalLabel l then [l] else []
+localRefs _ = []
+
+-- | 重复出现的元素（保留首次重复）。
+duplicates : List String -> List String
+duplicates xs = dupGo (HashMap.fromList []) xs []
+
+-- | `duplicates` 的累加过程。
+dupGo : HashMap String Bool -> List String -> List String -> List String
+dupGo _ [] acc = reverse acc
+dupGo seen (x :: rest) acc =
+  if HashMap.member x seen then
+    dupGo seen rest (x :: acc)
+  else
+    dupGo (HashMap.insert x True seen) rest acc
+
+-- ---------------------------------------------------------------
+-- 出口形态
+-- ---------------------------------------------------------------
+-- | 有帧函数不得在 epilogue 之前 `ret`。
+verifyExits : NativeFunc -> List String
+verifyExits f =
+  if f.nfFrame == 0 then
+    []
+  else if retBeforeLast f.nfBody then
+    [funcErr f "有帧的函数体里提前 `ret`（单出口被绕过）"]
+  else
+    []
+
+-- | 除最后一条之外还有 `ret`：单出口被绕过。
+retBeforeLast : List Instr -> Bool
+retBeforeLast body = hasRet (initInstrs body)
+
+-- | 去掉最后一条指令。
+initInstrs : List Instr -> List Instr
+initInstrs [] = []
+initInstrs [_] = []
+initInstrs (x :: rest) = x :: initInstrs rest
+
+-- | 指令列表里是否有 `ret`。
+hasRet : List Instr -> Bool
+hasRet [] = False
+hasRet (IRet :: _) = True
+hasRet (_ :: rest) = hasRet rest
+
+-- ---------------------------------------------------------------
+-- 程序
+-- ---------------------------------------------------------------
+-- | 程序级校验：线程块字段、标签唯一、逐函数结构、跨函数引用。
+export verifyProgram : NativeProgram -> List String
+verifyProgram p =
+  concatMap
+    (\x => x)
+    [verifyThreadBlock, uniqueErrs "函数" (map funcLabelOf p.npFuncs), uniqueErrs "`bss`" (map bssLabelOf p.npBss), map bssNegErr (filter bssNegative p.npBss), concatMap verifyFunc p.npFuncs, verifyRefs p]
+
+-- | 函数的标签名。
+funcLabelOf : NativeFunc -> String
+funcLabelOf f = f.nfLabel
+
+-- | `.bss` 条目的标签。
+bssLabelOf : NativeBss -> String
+bssLabelOf b = b.nbLabel
+
+-- | `.bss` 尺寸为负。
+bssNegative : NativeBss -> Bool
+bssNegative b = b.nbSize < 0
+
+-- | `.bss` 尺寸为负的诊断文本。
+bssNegErr : NativeBss -> String
+bssNegErr b = "bss `${b.nbLabel}`: 负尺寸"
+
+-- | 一组标签里的重号报告。
+uniqueErrs : String -> List String -> List String
+uniqueErrs kind labels = map (\l => "${kind}标签重复定义 `${l}`") (duplicates labels)
+
+-- | 线程块字段与缓存槽必须落在线程块字节数内。
+verifyThreadBlock : List String
+verifyThreadBlock =
+  let
+    named = filter (\f => not (inThreadBlock (threadBlockFieldOff f))) threadBlockFields
+    slots =
+      filter
+        (\i => not (inThreadBlock (nativeThreadBlockCacheSlotOff i)))
+        (range 0 (nativeThreadBlockCacheClasses - 1))
+  in concatMap
+    (\x => x)
+    [map (\f => "线程块字段越界：`${strFromInt (threadBlockFieldOff f)}`") named, map (\i => "线程块缓存槽越界：`${strFromInt i}`") slots]
+
+-- | 偏移加一个机器字仍在给定字节数内。
+inThreadBlock : Int -> Bool
+inThreadBlock off = off >= 0 && off + 8 <= nativeThreadBlockBytes
+
+-- | 每个跨函数 / 数据引用都要有定义（模块内 `.L` 标签由 `verifyFunc` 单独判）。
+verifyRefs : NativeProgram -> List String
+verifyRefs p =
+  let
+    defined = HashMap.ofNames (definedLabels p)
+    missing = dedupe (concatMap (funcMissing defined) p.npFuncs)
+  in map (\l => "引用了未定义的标签 `${l}`") missing
+
+-- | 跨函数引用：同函数体内定义的标签（例如单出口的 `<label>_end`）不算缺失。
+--   只查 `rt_*` 运行时符号：用户定义可能来自包状态里复用的模块产物（不在本次 `npFuncs`
+--   里），把它们当缺失会误报。
+funcMissing : HashMap String Bool -> NativeFunc -> List String
+funcMissing defined f =
+  let
+    local = HashMap.ofNames (mapMaybe labelOf f.nfBody)
+  in filter
+    (\l => isRuntimeLabel l && not (HashMap.member l local) && not (HashMap.member l defined))
+    (funcRefsOf f)
+
+-- | 运行时符号（`rt_*`）：本次产物里一定有定义。
+isRuntimeLabel : String -> Bool
+isRuntimeLabel l = startsWith "rt_" l
+
+-- | 本次产物里定义的标签集合（含缓存模块片段）。
+definedLabels : NativeProgram -> List String
+definedLabels p =
+  concatMap
+    (\x => x)
+    [map funcLabelOf p.npFuncs, map bssLabelOf p.npBss, map rodataLabelOf p.npRodata, map closureLabelOf p.npClosures, concatMap strLitLabelsOf p.npModuleLits, concatMap floatLitLabelsOf p.npModuleFloats, p.npCachedRefs]
+
+-- | 运行时常量标签。
+rodataLabelOf : NativeRodata -> String
+rodataLabelOf d = d.nrLabel
+
+-- | 静态闭包标签。
+closureLabelOf : NativeClosure -> String
+closureLabelOf c = c.ncLabel
+
+-- | 一个模块的字符串字面量标签。
+strLitLabelsOf : (List String, List NativeStrLit) -> List String
+strLitLabelsOf q = map strLitLabelOf (secondOf q)
+
+-- | 字符串字面量标签。
+strLitLabelOf : NativeStrLit -> String
+strLitLabelOf l = l.nsLabel
+
+-- | 一个模块的浮点字面量标签。
+floatLitLabelsOf : (List String, List NativeFloatLit) -> List String
+floatLitLabelsOf q = map floatLitLabelOf (secondOf q)
+
+-- | 浮点字面量标签。
+floatLitLabelOf : NativeFloatLit -> String
+floatLitLabelOf l = l.nflLabel
+
+-- | 函数体里引用到的非局部标签。
+funcRefsOf : NativeFunc -> List String
+funcRefsOf f = concatMap funcRefs f.nfBody
+
+-- | 一条指令引用到的非局部标签。
+funcRefs : Instr -> List String
+funcRefs i =
+  filter
+    (\l => not (isLocalLabel l))
+    (concatMap (\x => x) [nonzeroRefs i, concatMap operandRip (instrOperands i)])
+
+-- | 调用 / 跳转 / `lea` 的目标标签。
+nonzeroRefs : Instr -> List String
+nonzeroRefs (ICall l) = [l]
+nonzeroRefs (IJmp l) = [l]
+nonzeroRefs (IJcc _ l) = [l]
+nonzeroRefs (ILea _ l) = [l]
+nonzeroRefs _ = []
+
+-- | `rip` 相对操作数指向的标签。
+operandRip : Operand -> List String
+operandRip (OpRip l) = [l]
+operandRip _ = []
+
+-- | 按首次出现去重。
+dedupe : List String -> List String
+dedupe xs = dedupeGo (HashMap.fromList []) xs []
+
+-- | `dedupe` 的累加过程。
+dedupeGo : HashMap String Bool -> List String -> List String -> List String
+dedupeGo _ [] acc = reverse acc
+dedupeGo seen (x :: rest) acc =
+  if HashMap.member x seen then
+    dedupeGo seen rest acc
+  else
+    dedupeGo (HashMap.insert x True seen) rest (x :: acc)

@@ -209,14 +209,14 @@ readsThreadBlockSelf : List Instr -> Bool
 readsThreadBlockSelf [] = False
 readsThreadBlockSelf (i :: rest) =
   case i of
-    IMovFsLoad _ off => off == nativeThreadBlockSelfOff || readsThreadBlockSelf rest
+    IMovFsLoad _ TbSelf => True
     _ => readsThreadBlockSelf rest
 
 readsCacheSlot : Int -> List Instr -> Bool
 readsCacheSlot idx [] = False
 readsCacheSlot idx (i :: rest) =
   case i of
-    IMovFsLoad _ off => off == nativeThreadBlockCacheSlotOff idx || readsCacheSlot idx rest
+    IMovFsLoad _ (TbCacheSlot i) => i == idx || readsCacheSlot idx rest
     _ => readsCacheSlot idx rest
 
 -- | 退出线程 flush 缓存必须紧接在 `rt_live_threads` 递减之前（两条退出路径各一次）：
@@ -275,7 +275,7 @@ nurseryCurStoreRegs body = mapMaybe nurseryCurStoreReg body
 nurseryCurStoreReg : Instr -> Maybe Reg
 nurseryCurStoreReg i =
   case i of
-    IMovFsStore off r => if off == nativeThreadBlockNurseryCurOff then Just r else Nothing
+    IMovFsStore TbNurseryCur r => Just r
     _ => Nothing
 
 segBumpRegs : List Instr -> List Reg
@@ -427,7 +427,7 @@ magicCheck i =
 magicDst : Operand -> Bool
 magicDst op =
   case op of
-    OpMem base off => regIsR10 base && off == nativeThreadBlockMagicOff
+    OpMem (PtrRef base off) => regIsR10 base && off == nativeThreadBlockMagicOff
     _ => False
 
 regIsR10 : Reg -> Bool

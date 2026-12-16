@@ -20,11 +20,11 @@ stackArgBody : List Instr
 stackArgBody =
   [
     ILabel ".L",
-    IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 0)),
+    IMov (OpReg Rax) (OpMem (SlotRef 0)),
     IBinReg "add" Rax (OpImm 1),
-    IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rax),
-    IMov (OpReg Rax) (OpMem Rbp 16),
-    IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg Rax),
+    IMov (OpMem (SlotRef 0)) (OpReg Rax),
+    IMov (OpReg Rax) (OpMem (PtrRef Rbp 16)),
+    IMov (OpMem (SlotRef 1)) (OpReg Rax),
     IJmp ".L"
   ]
 
@@ -38,21 +38,21 @@ loopBody : List Instr
 loopBody =
   [
     ILabel ".L",
-    IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 1)),
+    IMov (OpReg Rax) (OpMem (SlotRef 1)),
     ICmp (OpReg Rax) (OpImm 0),
     IJcc "jg" ".Lb",
-    IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 0)),
+    IMov (OpReg Rax) (OpMem (SlotRef 0)),
     IJmp ".Le",
     ILabel ".Lb",
-    IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 0)),
-    IMov (OpReg R11) (OpMem Rbp (nativeSlotOff 1)),
+    IMov (OpReg Rax) (OpMem (SlotRef 0)),
+    IMov (OpReg R11) (OpMem (SlotRef 1)),
     IBinReg "xor" Rax (OpReg R11),
-    IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rax),
-    IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 1)),
-    IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg Rax),
-    IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 2)),
-    IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg Rax),
-    IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 3)),
+    IMov (OpMem (SlotRef 0)) (OpReg Rax),
+    IMov (OpReg Rax) (OpMem (SlotRef 1)),
+    IMov (OpMem (SlotRef 1)) (OpReg Rax),
+    IMov (OpReg Rax) (OpMem (SlotRef 2)),
+    IMov (OpMem (SlotRef 3)) (OpReg Rax),
+    IMov (OpReg R10) (OpMem (SlotRef 3)),
     IJmp ".L",
     ILabel ".Le",
     IMov (OpReg Rsp) (OpReg Rbp),
@@ -62,16 +62,15 @@ loopBody =
 
 -- | 直线函数（没有回边）。
 straightBody : List Instr
-straightBody =
-  [IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 0)), IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rax)]
+straightBody = [IMov (OpReg Rax) (OpMem (SlotRef 0)), IMov (OpMem (SlotRef 0)) (OpReg Rax)]
 
 -- | 只有一个标量槽的循环（保存寄存器个数为奇数）。
 slimBody : List Instr
 slimBody =
   [
     ILabel ".L",
-    IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 0)),
-    IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rax),
+    IMov (OpReg Rax) (OpMem (SlotRef 0)),
+    IMov (OpMem (SlotRef 0)) (OpReg Rax),
     IJmp ".L"
   ]
 
@@ -92,16 +91,16 @@ fiveBody : List Instr
 fiveBody =
   [
     ILabel ".L",
-    IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 0)),
-    IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rax),
-    IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 1)),
-    IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg Rax),
-    IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 2)),
-    IMov (OpMem Rbp (nativeSlotOff 2)) (OpReg Rax),
-    IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 3)),
-    IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg Rax),
-    IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 4)),
-    IMov (OpMem Rbp (nativeSlotOff 4)) (OpReg Rax),
+    IMov (OpReg Rax) (OpMem (SlotRef 0)),
+    IMov (OpMem (SlotRef 0)) (OpReg Rax),
+    IMov (OpReg Rax) (OpMem (SlotRef 1)),
+    IMov (OpMem (SlotRef 1)) (OpReg Rax),
+    IMov (OpReg Rax) (OpMem (SlotRef 2)),
+    IMov (OpMem (SlotRef 2)) (OpReg Rax),
+    IMov (OpReg Rax) (OpMem (SlotRef 3)),
+    IMov (OpMem (SlotRef 3)) (OpReg Rax),
+    IMov (OpReg Rax) (OpMem (SlotRef 4)),
+    IMov (OpMem (SlotRef 4)) (OpReg Rax),
     IJmp ".L"
   ]
 
@@ -116,11 +115,11 @@ patternBody : List Instr
 patternBody =
   [
     ILabel ".L",
-    IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 0)),
-    IMov (OpReg R11) (OpMem Rbp (nativeSlotOff 1)),
+    IMov (OpReg Rax) (OpMem (SlotRef 0)),
+    IMov (OpReg R11) (OpMem (SlotRef 1)),
     IBinReg "shr" R11 (OpImm 1),
     IBinReg "xor" Rax (OpReg R11),
-    IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rax),
+    IMov (OpMem (SlotRef 0)) (OpReg Rax),
     IJmp ".L"
   ]
 
@@ -135,7 +134,7 @@ branchScratchBody =
     IMov (OpReg R11) (OpReg R12),
     ITest R11 R11,
     IJcc "jl" ".Ltrap",
-    ICmp (OpMem Rax 0) (OpReg R11),
+    ICmp (OpMem (PtrRef Rax 0)) (OpReg R11),
     ILabel ".Ltrap"
   ]
 
@@ -160,11 +159,11 @@ liveChainBody : List Instr
 liveChainBody =
   [
     ILabel ".L",
-    IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 0)),
-    IMov (OpReg R11) (OpMem Rbp (nativeSlotOff 1)),
+    IMov (OpReg Rax) (OpMem (SlotRef 0)),
+    IMov (OpReg R11) (OpMem (SlotRef 1)),
     IBinReg "shr" R11 (OpImm 1),
     IBinReg "xor" Rax (OpReg R11),
-    IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rax),
+    IMov (OpMem (SlotRef 0)) (OpReg Rax),
     IBinReg "add" Rax (OpReg Rbx),
     IJmp ".L"
   ]
@@ -178,9 +177,9 @@ hoistBody =
   [
     ILabel ".L",
     IMov (OpReg R9) (OpImm 2361183241434822607),
-    IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 0)),
+    IMov (OpReg Rax) (OpMem (SlotRef 0)),
     IBinReg "add" Rax (OpReg R9),
-    IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rax),
+    IMov (OpMem (SlotRef 0)) (OpReg Rax),
     IJmp ".L"
   ]
 
@@ -192,11 +191,11 @@ setccBody : List Instr
 setccBody =
   [
     ILabel ".L",
-    IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 0)),
+    IMov (OpReg Rax) (OpMem (SlotRef 0)),
     IBinReg "xor" Rax (OpReg Rax),
     ICmp (OpReg R9) (OpImm 5),
     ISetcc "setl" Rax,
-    IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rax),
+    IMov (OpMem (SlotRef 0)) (OpReg Rax),
     IJmp ".L"
   ]
 
@@ -208,11 +207,11 @@ setccPlan = promoteLoops [(0, NClsScalar)] setccBody
 foldBody : List Instr
 foldBody =
   [
-    IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg R12),
-    IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg Rbx),
-    IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 1)),
-    IMov (OpMem Rbp 32) (OpReg Rax),
-    IMov (OpReg R9) (OpMem Rbp (nativeSlotOff 0)),
+    IMov (OpMem (SlotRef 0)) (OpReg R12),
+    IMov (OpMem (SlotRef 1)) (OpReg Rbx),
+    IMov (OpReg Rax) (OpMem (SlotRef 1)),
+    IMov (OpMem (PtrRef Rbp 32)) (OpReg Rax),
+    IMov (OpReg R9) (OpMem (SlotRef 0)),
     IMov (OpReg Rsp) (OpReg Rbp),
     IPop Rbp,
     IJmp "vuna_target"
@@ -252,30 +251,21 @@ writesTempBeforeUse t dst (i :: rest) =
 cacheHitBody : List Instr
 cacheHitBody =
   [
-    IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff 0)),
-    IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 1)),
-    IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff 0))
+    IMov (OpReg Rdx) (OpMem (SlotRef 0)),
+    IMov (OpReg Rax) (OpMem (SlotRef 1)),
+    IMov (OpReg Rdx) (OpMem (SlotRef 0))
   ]
 
 cacheMoveBody : List Instr
-cacheMoveBody =
-  [IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff 0)), IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 0))]
+cacheMoveBody = [IMov (OpReg Rdx) (OpMem (SlotRef 0)), IMov (OpReg R10) (OpMem (SlotRef 0))]
 
 cacheCallKillBody : List Instr
 cacheCallKillBody =
-  [
-    IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff 0)),
-    ICall "f",
-    IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff 0))
-  ]
+  [IMov (OpReg Rdx) (OpMem (SlotRef 0)), ICall "f", IMov (OpReg Rdx) (OpMem (SlotRef 0))]
 
 cacheCallKeepBody : List Instr
 cacheCallKeepBody =
-  [
-    IMov (OpReg Rbx) (OpMem Rbp (nativeSlotOff 0)),
-    ICall "f",
-    IMov (OpReg Rbx) (OpMem Rbp (nativeSlotOff 0))
-  ]
+  [IMov (OpReg Rbx) (OpMem (SlotRef 0)), ICall "f", IMov (OpReg Rbx) (OpMem (SlotRef 0))]
 
 secondIsR10FromRdx : List Instr -> Bool
 secondIsR10FromRdx (_ :: (IMov (OpReg R10) (OpReg Rdx)) :: _) = True
@@ -397,7 +387,7 @@ instrMentionsOff off (IXmmStore op _) = operandIsOff off op
 instrMentionsOff _ _ = False
 
 operandIsOff : Int -> Operand -> Bool
-operandIsOff off (OpMem Rbp o) = o == off
+operandIsOff off (OpMem (PtrRef Rbp o)) = o == off
 operandIsOff _ _ = False
 
 mentionsPos : Int -> List Instr -> Bool
@@ -412,7 +402,7 @@ instrMentionsPos off (ICmov _ _ src) = operandIsPos off src
 instrMentionsPos _ _ = False
 
 operandIsPos : Int -> Operand -> Bool
-operandIsPos off (OpMem Rbp o) = o == off
+operandIsPos off (OpMem (PtrRef Rbp o)) = o == off
 operandIsPos _ _ = False
 
 -- | `sub n, 1; test n, n; jle`：`test` 冗余（`sub` 已置标志）。
