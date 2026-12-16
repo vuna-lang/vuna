@@ -46,6 +46,8 @@ pkgs.writeShellScriptBin "vuna-run-tests" ''
   fi
   export VUNA_BASE="$repo/packages/shared/base"
   export VUNA_OBS_PKG="$repo/packages/tools/obs"
+  # `vuna-dev verify` 按 `VUNA_REPO_ROOT` 找 `checks/specs`（devShell 也注入同一个值）。
+  export VUNA_REPO_ROOT="$repo"
   export VUNA="${vuna-cli}/bin/vuna"
   export VUNAC="${vunac-bootstrap}/bin/vunac"
   export VUNA_DEV="${vuna-dev}/bin/vuna-dev"
