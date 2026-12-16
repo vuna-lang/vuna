@@ -4,6 +4,7 @@ cost = "fast"
 areas = ["codegen-native", "codegen-wasm", "compiler-core", "runtime"]
 matrix = "effect-common"
 tags = ["effect", "perf"]
+features = ["effects"]
 
 [family]
 kind = "auto"

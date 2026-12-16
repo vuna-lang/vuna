@@ -4,6 +4,7 @@ cost = "fast"
 areas = ["compiler-core", "compiler-frontend"]
 matrix = "tool"
 tags = ["types"]
+features = ["elaboration"]
 
 [family]
 kind = "auto"

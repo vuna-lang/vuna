@@ -4,6 +4,7 @@ cost = "fast"
 areas = ["compiler-core", "compiler-frontend", "compiler-frontend-load", "compiler-frontend-syntax"]
 matrix = "pure"
 tags = ["modules"]
+features = ["modules"]
 
 [family]
 kind = "auto"

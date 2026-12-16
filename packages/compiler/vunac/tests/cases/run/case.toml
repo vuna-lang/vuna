@@ -4,6 +4,7 @@ cost = "fast"
 areas = ["compiler-core", "compiler-frontend", "ir"]
 matrix = "pure"
 tags = ["run"]
+features = ["codegen"]
 
 [family]
 kind = "auto"

@@ -4,6 +4,7 @@ cost = "fast"
 areas = ["compiler-core", "compiler-frontend"]
 matrix = "tool"
 tags = ["warning", "session"]
+features = ["elaboration"]
 
 [family]
 kind = "check-session"

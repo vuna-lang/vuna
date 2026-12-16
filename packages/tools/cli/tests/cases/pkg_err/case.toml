@@ -4,6 +4,7 @@ cost = "fast"
 areas = ["compiler-core", "toolchain"]
 matrix = "tool"
 tags = ["pkg", "error"]
+features = ["toolchain-packages"]
 
 [family]
 kind = "auto"

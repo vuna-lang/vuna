@@ -4,6 +4,7 @@ cost = "standard"
 areas = ["compiler-core", "compiler-frontend", "compiler-frontend-syntax"]
 matrix = "pure"
 tags = ["classes"]
+features = ["elaboration"]
 
 [family]
 kind = "auto"
