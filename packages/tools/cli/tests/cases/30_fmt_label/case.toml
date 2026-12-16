@@ -14,7 +14,7 @@ timeout = 300
 exec = ["$VUNA", "fmt", "$WORK/label.vuna"]
 merge = true
 exit = 0
-file-contains = ["$WORK/label.vuna FsErrorOp@\"fs-error\""]
+file-contains = ["$WORK/label.vuna r = [EffLabel FsErrorOp]"]
 
 [[observe]]
 exec = ["$VUNA", "check", "$WORK/label.vuna"]
