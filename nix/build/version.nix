@@ -90,8 +90,7 @@ let
         "flake.lock"
       ]
     else if top == "nix" then
-      # 只算构建图与闭包断言；`nix/README.md`、`nix/tools/*.sh` 只服务本地开发，
-      # 不影响任何产物。
+      # 只算构建图与闭包断言；`nix/README.md` 只服务本地开发，不影响任何产物。
       n >= 2
       && lib.elem (builtins.elemAt segs 1) [
         "build"
