@@ -4,10 +4,9 @@
 let
   inherit (nixpkgs) lib;
 
-  systems = [
-    "x86_64-linux"
-    "aarch64-linux"
-  ];
+  # 自举锚点只有 x86_64-linux 发布产物，且构建期要执行它（编译器 / 插件派生都靠锚点编），
+  # 所以这里只声明能真正构建的系统；锚点出多架构产物后再加。
+  systems = [ "x86_64-linux" ];
 
   # native 工具链：编译器与程序的产物都只经 cc 汇编链接。
   nativeTools = pkgs: [
