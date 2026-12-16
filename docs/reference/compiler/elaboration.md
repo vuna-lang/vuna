@@ -187,17 +187,10 @@ data Term where
   `Lowering.Program.checkProgramOf` → `Erase.checkAllDefScopes` 对运行时会生成的定义体做作用域
   校验，越界报内部错误。`IrVar` 携带 binder 身份（不是裸下标），所以「渲染出未绑定名字」
   在 IR 层不可表达。
-- **名字护栏**：`Ir.Analysis.checkUniqueDefNames` 在装配单元时按源码名去重；`v_*` / `t_*` /
-  `C_*` 这类渲染名由后端按「模块前缀 + 编码名」生成——名字只编码本地段，所以唯一性只需
-  保证在同一单元内。
-- **入口护栏**：`checkResolvedModules` 要求模块声明带模块前缀（入口单元只允许裸 `main`）；
-  匿名入口声明必须不带点、非空、不重复；每个运行时 `DtDef` / `DtData` 必须有归属。
-- **依赖分组**：Kosaraju SCC（`Ir.Analysis.assembleGroupNames`）在 Lowering 期算出，结果带
-  `irGroupIsRec`；自 / 互递归的分组由后端按自己的形态发递归定义；零参顶层定义是 CAF
-  （`_start` 求值一次写进缓存槽）。
-- **边界护栏**：包间依赖方向由各包 `vuna.toml` 的 `[dependencies]` 声明、loader 强制；`Ir`
-  只依赖 `Base`，见 [../tooling/packages.md](../tooling/packages.md)「层约束」。`checks.ir-boundary`
-  只留正向断言（必须 import 某模块）与 IR 形状断言。
+- **名字 / 入口 / 分组 / 边界护栏**：`checkUniqueDefNames`（单元内源码名去重）、
+  `checkResolvedModules`（模块前缀与非匿名入口）、Kosaraju SCC（`assembleGroupNames` +
+  `irGroupIsRec`，零参顶层定义是 CAF）与 `checks.ir-boundary` 的归属都在
+  [ir.md](ir.md)「三条硬边界」「分析与分组」；包间方向由 `[dependencies]` 声明、loader 强制。
 
 ## 8. 实现入口
 

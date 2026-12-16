@@ -168,18 +168,11 @@ LSP 直接复用这两份事实，不另建调用表或展开模板：
   `bindingRenameOccurrences` 路径上）；宏 `name!` 只覆盖紧邻 `!` 的调用形态；词法失败时
   返回空数组，编辑器继续用 TextMate 语法。语义 token 是**叠加**层：legend 改动必须同步
   `vscode/package.json` 的 `semanticTokenScopes`，否则非默认主题会退化成默认色。
-- case split 边界：只在请求 range 的行文本里有洞 token 时才取洞目标（目标按 (uri, 文本内容)
-  缓存，hover 与 codeAction 共用；同行有洞就会触发，列位置再由 goal span 精确判定）；构造子 /
-  record 字段来自精化器的洞上下文（索引族按目标上下文的约束过滤可达构造子）；依赖模块的导出面
-  每次读盘（未保存改动不反映）。洞在类型位置（签名 / 注解 / Pi / 字段类型）时不给动作；
-  `axiom` / 函数类型 / Pi binder 没有可枚举的构造子，同样不给动作（安全降级，不报错）。**没有可展开的类型别名**：类型文本是精化器 show 的规范全名
-  （`Dep.Point` / `B.Local`），`infix ... = x` 只是值层运算符别名（不产生类型声明），
-  `axiom` 是不透明类型（无右侧）；`import ... as` 的模块别名也不会出现在类型文本里。
-  构造子名 / record 类型名按作用域选短名 / `Mod.` 限定名，两者都不成立（类型只经函数签名
-  间接可见）也不给动作；隐式构造子参数（`{a: Type} ->`）不写进模式；record 分支字段全写
-  `_`；洞在**类型位置**时生成的 `case` 不是合法表达式（goal API 不区分表达式/类型位置，
-  action 只是建议）。`fix all` 的 command 形式依赖客户端支持 `workspace/applyEdit`
-  （不支持的客户端不会应用修正）。
+- case split 边界：洞目标按 (uri, 文本内容) 缓存（hover 与 codeAction 共用），列位置由 goal
+  span 精确判定；构造子 / record 字段来自精化器洞上下文，依赖模块的导出面每次读盘。洞在类型
+  位置、`axiom` / 函数类型 / Pi binder 上不给动作（安全降级）；类型文本是精化器 show 的规范
+  全名，`infix` 别名与 `import ... as` 不产生可展开的类型名；`fix all` 依赖客户端支持
+  `workspace/applyEdit`。
 - 模块 hover / 符号 hover 的 docstring 以**打开中的缓冲**为准，未打开的目标才读盘；判定仍然
   是每次请求重算（无进程内缓存）。Index 本身不随 didChange 刷新，所以「打开文件之外」的符号
   文档仍是磁盘版本；
