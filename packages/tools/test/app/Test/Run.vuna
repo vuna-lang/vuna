@@ -169,66 +169,7 @@ filterEff pred (x :: rest) =
 -- ---------------------------------------------------------------
 -- 临时目录与 helper
 -- ---------------------------------------------------------------
--- 临时根必须位于**任何 vuna.toml 之外**：「无 manifest → base-only」一类用例若把临时根
--- 落在包内（Nix 沙箱里 TMPDIR 可能就是工作树根），向上找 manifest 会命中仓库 workspace 根，
--- 上下文语义被悄悄改写。
--- | 内部：从 `dir` 起向上最多 `fuel` 层找 `vuna.toml`，找到即 True。
-hasManifestAncestorFuel : {r : Row} -> Int -> String -> Eff (EffLabel FsOp :: r) Bool
-hasManifestAncestorFuel fuel dir =
-  if fuel <= 0 then
-    pure False
-  else
-    do
-      exists <- pathExistsFile "${dir}/vuna.toml"
-      if exists then
-        pure True
-      else
-        let
-          parent = Vuna.Toolkit.Cli.Args.parentOf dir
-        in if parent == dir then pure False else hasManifestAncestorFuel (fuel - 1) parent
-
--- | 内部：`dir` 或其祖先里有 `vuna.toml` 吗（向上最多 64 层）。
-hasManifestAncestor : {r : Row} -> String -> Eff (EffLabel FsOp :: r) Bool
-hasManifestAncestor dir = hasManifestAncestorFuel 64 dir
-
--- | 内部：返回第一个存在、且祖先链上没有 `vuna.toml` 的候选目录。
-firstManifestFree : {r : Row} -> List String -> Eff (EffLabel FsOp :: r) (Maybe String)
-firstManifestFree [] = pure Nothing
-firstManifestFree (dir :: rest) =
-  do
-    isDir <- pathExistsDir dir
-    if isDir then
-      do
-        hasAncestor <- hasManifestAncestor dir
-        if not hasAncestor then pure (Just dir) else firstManifestFree rest
-    else
-      firstManifestFree rest
-
--- | 内部：临时根基线：取 `TMPDIR`，再按 manifest-free 规则修正。
-tempBase : {r : Row} -> Int -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) String
-tempBase _ =
-  do
-    value <- envVar "TMPDIR"
-    manifestFreeBase value
-
--- | 内部：优先 `TMPDIR`，其次 `/tmp`；两者都在 manifest 内时回落 primary（调用方的断言会暴露问题）。
-manifestFreeBase : {r : Row} -> String -> Eff (EffLabel FsOp :: r) String
-manifestFreeBase value =
-  let
-    primary =
-      if value == "" then
-        "/tmp"
-      else if endsWith "/" value then
-        substring 0 (byteLength value - 1) value
-      else
-        value
-  in do
-    found <- firstManifestFree [primary, "/tmp"]
-    pure (
-        case found of
-          Just dir => dir
-          Nothing => primary
-      )
+-- 临时根必须位于**任何 vuna.toml 之外**：判定与回落口径在 [Test.Env.tempBaseEff]。
 
 -- | 内部：在候选路径上找第一个不存在的名字并建目录（后缀带剩余次数，最多 1000 次）。
 freshTempRoot : {r : Row} -> Int -> String -> Eff (EffLabel FsOp :: EffLabel ProcessOp :: r) String
@@ -249,7 +190,7 @@ freshTempRoot fuel candidate =
 makeTempRoot : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) String
 makeTempRoot tag =
   do
-    base <- tempBase 0
+    base <- TEnv.tempBaseEff
     stamp <- clockNow
     freshTempRoot 1000 "${base}/vuna-suite-${strOfInt stamp}-${safeName tag}"
 
@@ -1513,7 +1454,7 @@ runSuiteOnce sess opts suite =
         Just dir => if startsWith "/" dir then dir else "${root}/${dir}"
         Nothing => "${root}/.local/test-cache"
   in do
-    tmpBase <- tempBase 0
+    tmpBase <- TEnv.tempBaseEff
     swept <- if opts.suiteListOnly || opts.suiteInventory then pure 0 else sweepStaleRuns tmpBase
     _ <-
       if swept > 0 && not opts.suiteJSON && not opts.suiteInventory then
