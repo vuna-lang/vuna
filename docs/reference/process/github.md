@@ -148,7 +148,7 @@ PR 上表示“这次实际改到了哪个包”，由路径自动派生；一�
 - `main-red`：main push 门禁失败事故单与修复 PR（由 `main-red.yml` 维护）。
 - `breaking`：破坏性改动。
 - `no-issue`：PR 不关联 issue（PR-only 改动的默认做法）。
-- `backend`：后端矩阵提示；wasm / native 矩阵只在定时 / 手动跑，本地先跑
+- `backend`：后端矩阵提示；wasm 矩阵在合并队列与 bump 跑、native conformance 只在 bump，本地先跑
   `nix develop .#check -c vuna-dev verify run --profile pr --check vuna-tests-wasm` / `nix develop .#check-native -c vuna-dev verify run --profile pr --check vuna-native-conformance`。
 
 文档和注释引用 issue 统一写 `gh#N`。
@@ -236,7 +236,7 @@ scripts/github/ci-scope.sh week --json     # 一行 JSON，贴进 issue / 决策
 公开 Cachix 缓存 `vuna-lang`（OSS 免费档 5 GB，满额按 LRU 淘汰旧代）。它只承担本仓的
 CI 产物：`.#prewarm-compiler`（编译器 + fmt / lint / doc / dev / test / release / 后端
 + 每个库包的 store）或 `.#prewarm-tools`（再加产品入口与 cost / lsp / repl）、
-`vuna-builtin-artifact` / `vuna-core-state` / `vuna-native-ir` 三个构建期入口（定时构建还推
+`vuna-builtin-artifact` / `vuna-core-state` / `vuna-native-ir` 三个构建期入口（手动全量还推
 native 编译器），写入者是 `plan` job（`_verify.yml`，所有事件）。
 面向用户的产品捆绑包 `vuna` 不预热：没有 CI job 消费它，本地 `nix build .#vuna` 直接构建。
 
@@ -245,7 +245,7 @@ native 编译器），写入者是 `plan` job（`_verify.yml`，所有事件）�
   （8–14s vs 9–12s），恢复还要多付解压与 store 注册，净亏约 7–10s/job。
 - 工具链每个事件只建一次：`plan` job 先用 4 个 build 槽并行建 `.#prewarm-compiler`，
   `warm=tools` 时再补 `.#prewarm-tools`，两者推 Cachix（PR / `merge_group` / main push /
-  定时 / 手动都在这里）；`run` 的每个 matrix job 都 `needs: plan`，用 `.#prewarm-<warm>`
+  手动都在这里）；`run` 的每个 matrix job 都 `needs: plan`，用 `.#prewarm-<warm>`
   从 substituter 取，不再各自预热。
 - fork PR 拿不到 secret，写不进缓存：`plan` 仍会建一次，`run` 的每个 job 也各自重编。
 - 本机不预热、不推缓存：写入者只有 CI 的 `plan` job。代价是每次 push 后第一个 run 在 `plan`
