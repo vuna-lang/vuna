@@ -1,9 +1,9 @@
 # 参考页索引
 
-参考页按域组织；每个域有自己的 `index.md`。页面只写**当前成立**的语义、契约与操作，
-不写设计过程、迁移阶段或未来计划。
+参考页按域组织；每个域有自己的 `index.md`。页面只写**当前成立**的语义、契约与操作，不写
+设计过程、迁移阶段或未来计划。
 
-| 域 | 覆盖 | owner |
+| 域 | 覆盖 | 负责人 |
 | --- | --- | --- |
 | [language/](language/index.md) | 语法、模块、类型/QTT、效应、记录/类、运算符、原语、标准库、数据容器 | @running-grass |
 | [compiler/](compiler/index.md) | 编译流水线、精化、IR、诊断、缓存、自举 | @running-grass |
@@ -21,15 +21,16 @@
 | 测试执行的耗时档 | `cost`（`fast` / `standard` / `slow`） | tier |
 | `checks/specs/` 里的一条登记检查，或 `checks/lib/` 下的一个子检查脚本 | `check` | gate（CI job 名 `verify / gate` 除外） |
 
-`checks.vuna-docs-lint` 对 `TCB` / 信任锚点 / 信任面做清零断言；`seed`（属性测试）与
-`tier` 是同形异义词，不在断言范围。
+`checks.vuna-docs-lint` 对 `TCB` / 信任锚点 / 信任面做清零断言；`seed`（属性测试）与 `tier`
+是同形异义词，不在断言范围。
 
-## 维护约定
+## 维护
 
-- **单一真源**：同一事实只在一处完整说明，其他页只留一句 + 链接。
-- **不手写易漂移清单**：模块清单用 `vuna-dev map` / `vuna-dev api`，命令用 `vuna help`，
-  测试清单用 `vuna test --all --list`，基准读数用发布资产（`readings-<version>-…`）。
-- **不写计划**：已决取舍进 [`../decisions.md`](../decisions.md)；未完成项开 issue。
-- **改动代码时复核**：按 [`../OWNERS.md`](../OWNERS.md) 的触发表更新对应域。
+- **单一真源**：同一事实只在一处完整说明，其他页只留一句 + 链接；
+- **不手写易漂移清单**：模块用 `vuna-dev map` / `vuna-dev api`，命令用 `vuna help`，测试清单用
+  `vuna-test --all --list`，读数用发布资产与本机录制（口径见
+  [`../../.agents/rules/docs.md`](../../.agents/rules/docs.md)）；
+- **不写计划**：已决取舍进 [`../decisions.md`](../decisions.md)，未完成项开 issue；代码改动按
+  [`../OWNERS.md`](../OWNERS.md) 的触发表复核；
 - 新增 / 删除页面必须同时改域 `index.md`、本页、[`README.md`](../../README.md) 与
   [`AGENTS.md`](../../AGENTS.md) 的导航入口。
