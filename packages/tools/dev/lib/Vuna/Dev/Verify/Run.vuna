@@ -37,8 +37,9 @@ runPlan reg suiteCases pkgCases host jobs timeout context items =
       OkC cases =>
         do
           tenv <- testEnvOf reg.registryRoot
+          threads <- TEngine.threadsEnabled
           let
-            engine = { TEngine.defaultOpts | optsJobs = jobs }
+            engine = { TEngine.defaultOpts | optsJobs = jobs, optsThreads = threads }
             dopts = { TDriver.defaultDriverOpts | driverEngine = engine }
             source = TSource.Source "verify" reg.registryRoot cases
             driver = TDriver.withCost costOfCase $ TDriver.withOpts dopts $ TDriver.addSource source TDriver.emptyDriver

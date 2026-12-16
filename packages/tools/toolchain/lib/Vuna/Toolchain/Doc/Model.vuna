@@ -123,15 +123,17 @@ export buildScopeModules : {r : Row} -> List DocScopeInput -> Eff (EffLabel FsOp
 buildScopeModules inputs =
   do
     targets <- resolveDocTargets (flattenDocInputs inputs)
+    par <- Par.jobsFromEnv
     let
+      workers = if par > docMaxWorkers then docMaxWorkers else par
       units = concatMap docUnitsOfGroup (docGroupTargets targets)
-      bins = docAssignUnits docMaxWorkers units
+      bins = docAssignUnits workers units
     in do
       if length bins == 0 then
         pure $ OkC $ map docEmptyGroup inputs
       else
         do
-          ran <- Par.parMapEff runFsResult docBin bins
+          ran <- Par.parMapEffWith workers runFsResult docBin bins
           case docJoinResults ran of
             ErrC e => pure (ErrC e)
             OkC rows => pure $ assembleDocGroups (map docCountOfInput inputs) $ Sort.sortBy docResultLe rows

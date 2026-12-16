@@ -277,7 +277,7 @@ explainPkg opts env pkg =
                           pure MkUnit
                       OkC src =>
                         do
-                          _ <- raise $ TDriver.runIO env $ driverOf opts [src]
+                          _ <- raise $ TDriver.runIO env $ driverOf False opts [src]
                           pure MkUnit
               _ <- printSidecars sidecars
               pure MkUnit
@@ -370,7 +370,7 @@ runPackagesGo opts pkgs root =
             explainPackages opts pkgs root
           else if opts.pkgListOnly then
             do
-              let driver = driverOf opts sources
+              let driver = driverOf False opts sources
               _ <- consolePrint "${TDriver.renderList driver}\n"
               pure (OkC 0)
           else
@@ -378,8 +378,9 @@ runPackagesGo opts pkgs root =
               start <- clockNow
               env <- makeEnv root pkgs
               _ <- warmBaseStore env
+              threads <- TEngine.threadsEnabled
               let
-                driver = driverOf opts sources
+                driver = driverOf threads opts sources
                 total = natToInt (length (TDriver.selectedOf driver).projectCases)
               results <- raise (TDriver.runIOWith (progressSink driver total) env driver)
               _ <- printResultSummary driver results
@@ -517,8 +518,8 @@ warmBaseStore env =
         pure MkUnit
 
 -- | 内部：构造驱动器选项。
-driverOf : PkgTestOpts -> List TSource.Source -> TDriver.Driver
-driverOf opts sources =
+driverOf : Bool -> PkgTestOpts -> List TSource.Source -> TDriver.Driver
+driverOf threads opts sources =
   let
     engine =
       TEngine.EngineOpts
@@ -531,6 +532,7 @@ driverOf opts sources =
         opts.pkgJobs
         opts.pkgFailFast
         opts.pkgStrictSkips
+        threads
     report = if opts.pkgJson then TDriver.ReportJsonl else TDriver.ReportPretty
     dopts = TDriver.DriverOpts engine opts.pkgShard report [] opts.pkgQuiet
     driver = TDriver.emptyDriver

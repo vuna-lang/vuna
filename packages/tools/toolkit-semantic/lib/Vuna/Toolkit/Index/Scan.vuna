@@ -796,16 +796,18 @@ export buildIndex : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp 
 buildIndex repo =
   do
     unitsR <- resolveIndexUnits repo
+    par <- Par.jobsFromEnv
     case unitsR of
       ErrC e => pure (ErrC e)
       OkC units =>
         let
-          bins = assignIndexBins indexMaxWorkers units
+          workers = if par > indexMaxWorkers then indexMaxWorkers else par
+          bins = assignIndexBins workers units
         in if length bins == 0 then
           pure $ OkC $ Index [] [] []
         else
           do
-            ran <- Par.parMapEff runFsResult indexBin bins
+            ran <- Par.parMapEffWith workers runFsResult indexBin bins
             case joinIndexBins ran of
               ErrC e => pure (ErrC e)
               OkC rows =>
