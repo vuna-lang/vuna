@@ -147,7 +147,7 @@ vuna-dev macro FILE | ir dump DIR | obs run|summarize|validate|convert
 | `--fix` + `--dry-run` | 应用 / 预览自动修复（`lint`）；`check --fix` 只应用 warning 的 machine-applicable suggestion（当前：未使用 import） |
 | `--json` | 单行 JSON 输出（`lint --format json`、`map search`、`errors`、`dev obs summarize`） |
 | `--format text\|json\|github\|sarif` | 诊断渲染格式（`lint`） |
-| `--jobs auto\|N` | 并行度（`test`；`vuna test <pkg>` 缺省 1，`--all` 未给出时用 `[test].jobs` 再探测可用核，`auto` 强制探测）。进程内线程桶默认关（`VUNA_PAR_THREADS` 打开）；纯 Process 通道（子进程）仍按 `--jobs` 并行 |
+| `--jobs auto\|N` | 并行度（`test`；`vuna test <pkg>` 缺省 1，`--all` 未给出时用 `[test].jobs` 再探测可用核，`auto` 强制探测）。N > 1 时起 N 个子进程（各跑一份 `--shard`，各用自己的 `--cache-dir/worker-<i>`），缺省 / `auto` 封顶 8；`VUNA_TEST_WORKERS=0` 关掉 worker。`--json` / `--list` / `--inventory` / `--explain` / `--audit` / `--fail-fast` / `--watch` / `--last-failed` / 显式 `--shard` 走单进程 |
 | `--timeout SECS` | 单个 case 预算的上限（`test`；更紧的 family `timeout` 仍生效；模块 case 只约束运行，wrapper 构建另有构建预算） |
 | `--shard i/N` | 把选中 case 按耗时均分成 N 份、只跑第 i 份（`test`；CI 并行分片） |
 | `--filter` / `--select` / `--ignore` / `--only` / `--cost` / `--matrix` / `--backend` | 可重复筛选（按命令声明） |
