@@ -270,7 +270,9 @@ vuna.toml → Frontend.{Toml.parseToml, Manifest.parseManifest/validateManifest}
   `Vuna.Cost.Frontier.frontierOfTexts` 从入口展开调用图并分类断点，
   `Vuna.Cost.Recompute.recomputeAll` 做表条目重算，表与偏序在
   `Vuna.Cost.Table` / `Vuna.Cost.Bound`。两道基线分别由 `checks.vuna-cost-audit`（表侧重算）与
-  `checks.vuna-cost-regression`（差分，nightly）守；覆盖与探针也在 `checks.vuna-cost-audit` 内。语义与已知边界见 [cost.md](reference/tooling/cost.md)。
+  `checks.vuna-cost-regression`（差分，nightly；参照是上一版发布的 `cost-baseline.jsonl`，
+  只判共同定义上的变差）守；覆盖与探针也在 `checks.vuna-cost-audit` 内。语义与已知边界见
+  [cost.md](reference/tooling/cost.md)。
 - 进程执行只在 `Driver.CompilerCli.runIn`（`@vuna@prim_eff_runIn`）。
 - **stdio / socket server 公共层**（工具链，不进编译器闭包）：`Vuna.Json.Frame`（字节级
   `Content-Length` 帧 + 16 MiB 上界）、`Vuna.Json.Rpc`（JSON-RPC 信封与错误码）、
