@@ -49,9 +49,11 @@ IR 契约见 [../compiler/ir.md](../compiler/ir.md)。
   供调试重放与 `checks.vuna-native-ir-stability` 的稳定性探针使用。
 - **生成码结构校验**（`Native.Verify`）：每次代码生成之后对产物做一次线性检查，违反即
   `IC_InvariantViolated`（ICE），不写带病的 `.s`。检查项：帧 16 对齐与槽边界、`ArgRef` 序号、
-  callee-saved 先存后写（标签处回到 prologue 的保存集；无帧 / 换栈 / 直接发 syscall 的手写
-  运行时叶子豁免）、局部标签唯一与跳转目标存在、有帧函数不得提前 `ret`、函数 / `bss` / 数据
-  标签唯一、跨函数引用有定义、线程块字段在 `nativeThreadBlockBytes` 内。`tests/Verify.vuna`
+  callee-saved 先存后写（标签处回到 prologue 的保存集；豁免按函数栈约定 `FnKind` 取，
+  分类只在 `Abi.funcKindOf` 一处做：`FnLeaf` = 无帧入口 / 陷阱 / 换栈，`FnSyscall` = 有帧但
+  直接发 syscall 的手写运行时）、栈约定与帧一致（叶子必 0 帧、有帧函数必声明帧、`FnSyscall`
+  体里必有 syscall）、局部标签唯一与跳转目标存在、`FnFramed` 不得提前 `ret`、函数 / `bss` /
+  数据标签唯一、跨函数引用有定义、线程块字段在 `nativeThreadBlockBytes` 内。`tests/Verify.vuna`
   锁定每一类拒绝形态。
 
 ## 值表示

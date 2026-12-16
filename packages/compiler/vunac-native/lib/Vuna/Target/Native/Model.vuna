@@ -465,7 +465,16 @@ operandMemRef _ = []
 -- ---------------------------------------------------------------
 -- 程序
 -- ---------------------------------------------------------------
--- | 一个函数：标签、帧大小（字节，16 倍数）、指令体、所属模块路径。
+-- | 函数的栈约定：决定帧检查、callee-saved 纪律与单出口要求。
+--   - `FnLeaf`：无帧叶子（入口 / trap / 换栈 / 纯跳转包装），自带寄存器约定；
+--   - `FnFramed`：有帧、单出口，prologue/epilogue 由 `rtFunc` 或生成器给出；
+--   - `FnSyscall`：有帧但直接发 syscall 的手写运行时（如 `gc_collect`），自带寄存器约定。
+export data FnKind(..) : Type where
+  FnLeaf : FnKind
+  FnFramed : FnKind
+  FnSyscall : FnKind
+
+-- | 一个函数：标签、帧大小（字节，16 倍数）、指令体、所属模块路径、栈约定。
 --   `nfModule` 是模块路径段（如 `["Vuna", "Compiler", "Native", "Render"]`）；
 --   `["runtime"]` 是运行时/桥接文件，`["Main"]` 是入口（含无模块头的 ad-hoc 文件）。
 export record NativeFunc(..) where
@@ -473,6 +482,13 @@ export record NativeFunc(..) where
   nfFrame : Int
   nfBody : List Instr
   nfModule : List String
+  nfKind : FnKind
+
+-- | 函数体里是否直接发 syscall（手写运行时叶子 / 自带寄存器约定）。
+export hasSyscall : List Instr -> Bool
+hasSyscall [] = False
+hasSyscall (ISyscall :: _) = True
+hasSyscall (_ :: rest) = hasSyscall rest
 
 -- | 只读数据：标签 + 原始文本（无长度头；只用于运行时常量）。
 export record NativeRodata(..) where
