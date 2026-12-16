@@ -47,13 +47,15 @@ slashesToDots s = strPack $ map slashToDot $ strUnpack s
 slashToDot : Int -> Int
 slashToDot c = if c == 47 then 46 else c
 
--- | 源文件路径 → 模块名：相对 root 去 `.vuna`、`/` 换成 `.`。跨机器稳定。
-export moduleNameOfPath : String -> String -> String
-moduleNameOfPath rootPath path =
+-- | 源文件路径 → 模块名：相对 root 去 `.vuna`、`/` 换成 `.`，再按根的前缀命名
+-- （`apps/` → `Apps.*`、`lib/` → 裸名）。跨机器稳定。
+export moduleNameOfPath : Root -> String -> String
+moduleNameOfPath root path =
   let
-    rel0 = dropPrefixMeta "${rootPath}/" path
+    rel0 = dropPrefixMeta "${rootDir root}/" path
     rel = if endsWith ".vuna" rel0 then substring 0 (byteLength rel0 - 5) rel0 else rel0
-  in slashesToDots rel
+    base = slashesToDots rel
+  in if root.rootPrefix == "" then base else "${root.rootPrefix}.${base}"
 
 findClosurePkg : String -> List ClosurePkg -> Maybe ClosurePkg
 findClosurePkg _ [] = Nothing
@@ -133,7 +135,7 @@ scanModEff mode pe root p =
   do
     raw <- fsReadFile p
     let
-      name = moduleNameOfPath (rootDir root) p
+      name = moduleNameOfPath root p
       -- 内容键与内容地址来自同一次预折叠：分别调 `contentKey` / `contentAddress`
       -- 会对每个源文件做两遍 O(n) 预折叠（热 check 的固定成本翻倍）。
       ka = contentKeyAndAddress raw
