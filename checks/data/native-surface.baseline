@@ -22,6 +22,8 @@ exitWithFn                       "exit_group"
 fiberEntryFn                     231
 fiberNewFn                       "mmap" "mprotect"
 fiberSelftestFn                  231 231 231 231
+forwardHandlerFn                 "kill" "wait4" "nanosleep" "kill" "rt_sigaction" "getpid" "kill"
+forwardInstallFn                 "rt_sigaction"
 futexAcquireFn                   "futex"
 futexReleaseFn                   "futex"
 gcWaitLoop                       "futex"
@@ -110,6 +112,10 @@ fiberOpLabel 8
 fiberPhaseLabel 8
 fiberResultLabel 8
 fiberStagesLabel 64
+forkBlockLabel 8
+forwardDflActLabel 32
+forwardOnLabel 8
+forwardTsLabel 16
 heapLockLabel 8
 memLimitLabel 8
 nativeAllocGateLabel 8
@@ -131,7 +137,6 @@ scratchNeededLabel 8
 sessionPidsLabel 512
 sessionRfdsLabel 512
 sessionWfdsLabel 512
-sigalrmSetLabel 8
 stackTopLabel 8
 threadStackBytesLabel 8
 timeoutArmedLabel 8
