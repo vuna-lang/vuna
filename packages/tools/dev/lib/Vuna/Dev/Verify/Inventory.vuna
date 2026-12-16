@@ -46,7 +46,21 @@ loadCases reg args file =
               OkC cases =>
                 do
                   weighted <- attachWeights reg cases
-                  pure (OkC weighted)
+                  pure $ OkC $ map (relativize reg.registryRoot) weighted
+
+-- | 内部：把绝对输入路径压成仓库根相对（suite 清单已经相对，绝对路径是包内清单的原样值）。
+relativize : String -> InventoryCase -> InventoryCase
+relativize root c = { c | invInputs = map (relativizePath root) c.invInputs }
+
+-- | 内部：去掉 `<root>/` 前缀；不以它开头时原样返回。
+relativizePath : String -> String -> String
+relativizePath root path =
+  let
+    prefix = "${root}/"
+  in if startsWith prefix path then
+    substring (byteLength prefix) (byteLength path - byteLength prefix) path
+  else
+    path
 
 -- | 内部：逐行解析 inventory JSON。
 parseCases : List String -> List InventoryCase -> Check (List InventoryCase)
@@ -81,7 +95,13 @@ inventoryCaseOf json =
                         Nothing => Nothing
                         Just areas =>
                           Just
-                            $ InventoryCase id cost (mapMaybe jsonAsStr areas) (backendsOf json) 0
+                            $ InventoryCase
+                              id
+                              cost
+                              (mapMaybe jsonAsStr areas)
+                              (backendsOf json)
+                              0
+                              (inputsOf json)
 
 -- | 内部：贴实测权重（`.local/test-suite/costs.tsv` 覆盖 `checks/ledger/costs.baseline`）。
 attachWeights : {r : Row} -> Registry -> List InventoryCase -> Eff (EffLabel FsOp :: r) (List InventoryCase)
@@ -115,6 +135,16 @@ parseCostLine line =
     id :: ms :: _ =>
       if startsWith "#" id then Nothing else Just (id, fromMaybe 100 (String.parseInt ms))
     _ => Nothing
+
+-- | 内部：inventory 的 inputs（仓库根相对的输入路径）；缺失时为空。
+inputsOf : Json -> List String
+inputsOf json =
+  case jsonGet "inputs" json of
+    Just value =>
+      case jsonAsArr value of
+        Just xs => mapMaybe jsonAsStr xs
+        Nothing => []
+    Nothing => []
 
 -- | 内部：inventory 的 backends；缺失时为空。
 backendsOf : Json -> List String
