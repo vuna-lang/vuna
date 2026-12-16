@@ -2055,7 +2055,12 @@ checkFileEntry path o =
           case appEntryR of
             ErrC e => printDiag o1 e
             OkC (Just _) => checkEntryFile ctx absolute o1
-            OkC Nothing => checkModuleFileEntry ctx absolute o1
+            OkC Nothing =>
+              do
+                -- 声明为 app 入口的文件即使写了模块头也保持入口语义；其余文件有
+                -- `module` 头才是库模块，无头文件是入口（`dtCheckModuleFile` 不报未使用定义）。
+                hasHeader <- dtFileHasModuleHeader absolute
+                if hasHeader then checkModuleFileEntry ctx absolute o1 else checkEntryFile ctx absolute o1
 
 -- | 单文件 check 的 warning 收尾：`--fix` 时仍显示剩余 warning。
 finishFileWarnings : {r : Row} -> String -> List Diagnostic -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: r) (Int, CliOpts)
