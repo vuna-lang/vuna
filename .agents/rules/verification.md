@@ -56,8 +56,8 @@ nix develop .#check -c vuna-test --all --only <owner/family>   # 按 owner/famil
 - **自举锚点**：改编译器闭包后先确认「锚点能编译新源码」——本地 `nix build .#vunac-native`
   或 `checks.bootstrap-selfhost`（stage2 == stage3）；要用的新语法先以旧语法落地 → 发布、锚点
   前进 → 再用新语法。
-- **隐藏效果守卫**：`sh checks/lib/eff-boundary.sh`（基线 `checks/data/eff-boundary.allowlist` 为空，
-  只允许减少、不允许新增）；编译器/工具链不得用 `runPure` 在纯签名里隐藏 Eff 执行。
+- **隐藏效果守卫**：`sh checks/lib/eff-boundary.sh`（零容忍：扫到任何违规即失败，无基线、无例外）；
+  编译器/工具链不得用 `runPure` 在纯签名里隐藏 Eff 执行。
 - **格式化**：`vuna-fmt --check <PATH>`；省略 PATH 时扫 workspace 各包 `lib/app/test`
   （`tests/cases/` 夹具跳过）。
 - **包方向**：包间依赖由各包 `vuna.toml` 的 `[dependencies]`、包内方向由 `[layers]` 声明，loader 在

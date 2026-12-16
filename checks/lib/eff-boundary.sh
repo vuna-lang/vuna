@@ -1,13 +1,9 @@
 #!/bin/sh
-# 隐藏效果守卫：编译器 / IR / 工具链 / 入口的 lib 不得用 `runPure` 在纯签名里隐藏 Eff 执行。
+# 隐藏效果守卫（零容忍）：编译器 / IR / 工具链 / 入口的 lib 不得用 `runPure` 在纯签名里隐藏 Eff 执行。
 #
-# 用户面已统一到 Eff（main : Eff [] a，由运行时执行）。本脚本统计两个目录下每个 .vuna
-# 文件中 `runPure` 后接 `(` 的调用点数，与基线 checks/data/eff-boundary.allowlist 比较：
-#   - allowlist 里没有的文件出现调用点 → 失败（基线当前为空，即零容忍）；
-#   - 某文件调用点数超过基线 → 失败；
-#   - 基线里的文件调用点变少 → 提示更新基线（不失败）；
-#   - 跨行调用也计数（fmt 可能把 `runPure` 与 `(` 拆成两行）；
-#   - nix/eff-boundary.exceptions（若存在）里的文件是显式 sanctioned 例外；当前为零例外。
+# 用户面已统一到 Eff（main : Eff [] a，由运行时执行）。本脚本扫 `scan_dirs` 里的每个 .vuna
+# 文件，统计 `runPure` 后接 `(` 的调用点：**出现任何调用点即失败**——没有基线文件，也没有
+# 例外清单。跨行调用也计数（fmt 可能把 `runPure` 与 `(` 拆成两行）。
 #
 # 另外检查 base 之外的宿主关闭入口（`runEff` / `runHost` / `hostSync` / `dropEffHead`）与
 # 隐藏宿主原语：它们只允许出现在 base 内部，见下方 hostClosers 段。`dropEffHead` 对任意
@@ -16,32 +12,22 @@
 # 扫描方式：每个检查一条流（awk 加 `@FILE@` 哨兵行保留文件归属，sed 剥字符串/注释，
 # grep 选行），不再逐文件起进程。
 #
-# 用法：sh checks/lib/eff-boundary.sh [--update]
+# 用法：sh checks/lib/eff-boundary.sh
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 if [ ! -d "$root/packages/compiler/vunac-driver/lib" ]; then root=$(pwd); fi
-allow="$root/checks/data/eff-boundary.allowlist"
-exc="$root/nix/eff-boundary.exceptions"
 tmp="${TMPDIR:-/tmp}/eff-boundary.$$"
-excTmp="${tmp}.exc"
-trap 'rm -f "$tmp" "$excTmp" "$tmp.old" "$tmp.host"' EXIT
+trap 'rm -f "$tmp" "$tmp.old" "$tmp.host"' EXIT
 : >"$tmp"
-: >"$excTmp"
 
 scan_dirs="packages/compiler/vunac/lib packages/compiler/vunac-driver/lib packages/shared/vunac-frontend/lib packages/compiler/vunac-core/lib packages/shared/vunac-loader/lib packages/compiler/vunac-elab/lib packages/compiler/vunac-lowering/lib packages/compiler/vunac-native/lib packages/shared/compiler-base/lib packages/shared/ir/lib packages/compiler/vunac/app packages/tools/target-wasm/lib packages/tools/dev/lib packages/tools/cli/lib packages/tools/toolchain/lib packages/tools/toolkit-core/lib packages/tools/toolkit-semantic/lib packages/tools/json/lib packages/tools/fmt/lib packages/tools/lint/lib packages/tools/lsp/lib packages/tools/repl/lib packages/shared/plugin-kit/lib"
 
 # 逐文件统计 `runPure` 后接 `(` 的调用点数；跨行（`runPure` 在行尾、`(` 在后续非空行）
 # 也算。前导字符不是 [A-Za-z0-9_] 才算独立调用（等价于 grep 的 `\b`）。
-excArg="$exc"
-[ -f "$excArg" ] || excArg=/dev/null
 (
   cd "$root" || exit 1
   find $scan_dirs -name '*.vuna' 2>/dev/null | sort |
-    xargs -s 1048576 awk -v excFile="$excArg" -v excOut="$excTmp" -v countsOut="$tmp" '
-      BEGIN {
-        while ((getline line < excFile) > 0) exempt[line] = 1
-        close(excFile)
-      }
+    xargs -s 1048576 awk -v countsOut="$tmp" '
       function countLine(line,   n, p, m, at, prevc) {
         n = 0
         p = 1
@@ -55,8 +41,7 @@ excArg="$exc"
       }
       function emit(f, n) {
         if (n == 0) return
-        if (f in exempt) print f, n >> excOut
-        else print f, n >> countsOut
+        print f, n >> countsOut
       }
       FNR == 1 {
         if (prev != "") emit(prev, n)
@@ -80,40 +65,10 @@ excArg="$exc"
       END { if (prev != "") emit(prev, n) }
     '
 )
-if [ "${1:-}" = "--update" ]; then
-  cp "$tmp" "$allow"
-  echo "eff-boundary: 已更新基线（$(wc -l <"$allow") 个文件）"
-  exit 0
-fi
 fail=0
-allowArg="$allow"
-[ -f "$allowArg" ] || allowArg=/dev/null
-if ! BASE="$allowArg" awk '
-  FILENAME == ENVIRON["BASE"] { base[$1] = $2; border[++bn] = $1; next }
-  { act[$1] = $2; aorder[++an] = $1 }
-  END {
-    for (i = 1; i <= an; i++) {
-      f = aorder[i]
-      n = act[f]
-      if (!(f in base)) {
-        printf "eff-boundary: 新增隐藏效果调用点：%s（%d 处）——请改成显式 Eff/EffCheck\n", f, n > "/dev/stderr"
-        fail = 1
-      } else if (n > base[f]) {
-        printf "eff-boundary: %s 基线 %d 处，实际 %d 处：不允许新增隐藏效果\n", f, base[f], n > "/dev/stderr"
-        fail = 1
-      } else if (n < base[f]) {
-        printf "eff-boundary: %s 已减少到 %d 处（基线 %d）：请运行 sh checks/lib/eff-boundary.sh --update\n", f, n, base[f] > "/dev/stderr"
-      }
-    }
-    for (i = 1; i <= bn; i++) {
-      f = border[i]
-      if (!(f in act)) {
-        printf "eff-boundary: %s 已无隐藏效果调用点：请运行 sh checks/lib/eff-boundary.sh --update\n", f > "/dev/stderr"
-      }
-    }
-    exit fail
-  }
-' "$allowArg" "$tmp"; then
+if [ -s "$tmp" ]; then
+  echo "eff-boundary: 发现隐藏效果调用点（不得用 runPure 在纯签名里隐藏 Eff 执行）：" >&2
+  awk '{ printf "  %s（%d 处）\n", $1, $2 }' "$tmp" >&2
   fail=1
 fi
 
@@ -167,12 +122,8 @@ if [ -n "$hostClosers" ]; then
   printf '%s\n' "$hostClosers" | head -10 | sed 's/^/  /' >&2
   fail=1
 fi
-if [ -s "$excTmp" ]; then
-  echo "eff-boundary: sanctioned exceptions（不计入基线）："
-  sed 's/^/  /' "$excTmp"
-fi
 if [ "$fail" -ne 0 ]; then
-  echo "eff-boundary: 失败（基线见 checks/data/eff-boundary.allowlist）" >&2
+  echo "eff-boundary: 失败（零容忍：不允许隐藏效果调用点、可见宿主原语名或 base 外的信任入口）" >&2
   exit 1
 fi
-echo "eff-boundary: ok（基线 $(wc -l <"$allow") 个文件，例外 $(wc -l <"$excTmp") 个文件）"
+echo "eff-boundary: ok（零容忍：无隐藏效果调用点、无可见宿主原语名、无 base 外信任入口）"
