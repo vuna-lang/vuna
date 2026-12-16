@@ -8,7 +8,9 @@ cost = "slow"
 #   路径：接口探测的源码修复要等下一次发布 + 锚点前进；
 # - `107_obs_native` / `107_obs_tool_run` 的采样事件由编译器在退出时 flush，
 #   `44l1_lsp_inc` 的会话复用要求 LSP 与 `vunac` 同源，同样卡在锚点代际；
-# - `114_plugin_timeout` 要求原生运行时把终止信号转发给插件子进程（当前只停路由层）。
+# - `114_plugin_timeout` 的 `plugin-kill` 子脚本要求原生运行时把终止信号转发给插件子进程：
+#   运行时侧已实现（原生运行时在第一次起子进程时装转发器），但夹具的 `$VUNA` 是锚点编译的
+#   路由层，要等下一次发布 + 锚点前进才带上；本地可用当前源码编译的 `vuna` 单独验。
 # 跟踪：gh#1117。修完并确认三片全绿后再改成 `only:nightly`。
 tags = ["kind:test", "warm:tools", "always", "only:deferred"]
 weight = 900
