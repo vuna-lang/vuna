@@ -43,7 +43,7 @@ isNil _ = False
 -- 函数夹具
 -- ---------------------------------------------------------------
 mkFunc : String -> Int -> List Instr -> NativeFunc
-mkFunc label frame body = NativeFunc label frame body ["t"]
+mkFunc label frame body = NativeFunc label frame body ["t"] (funcKindOf frame body)
 
 exitSeq : List Instr
 exitSeq = [IMov (OpReg Rsp) (OpReg Rbp), IPop Rbp, IRet]
@@ -86,4 +86,4 @@ prog : List NativeFunc -> NativeProgram
 prog funcs = NativeProgram [] [] [] funcs [] [] [] [] [] []
 
 caller : NativeFunc
-caller = mkFunc "f_caller" 16 (append [ICall "nope_missing"] exitSeq)
+caller = mkFunc "f_caller" 16 (append [ICall (nativeRtLabel "nope_missing")] exitSeq)

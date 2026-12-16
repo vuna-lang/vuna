@@ -36,7 +36,21 @@ export verifyFunc : NativeFunc -> List String
 verifyFunc f =
   append
     (verifyFrame f)
-    (append (verifySlots f) $ append (verifyCalleeSaved f) $ append (verifyLocalLabels f) $ verifyExits f)
+    (append (verifyKind f) $ append (verifySlots f) $ append (verifyCalleeSaved f) $ append (verifyLocalLabels f) $ verifyExits f)
+
+-- | 栈约定与帧 / 函数体一致：叶子无帧；有帧函数必须声明帧；`FnSyscall` 必须真发 syscall。
+export verifyKind : NativeFunc -> List String
+verifyKind f =
+  case f.nfKind of
+    FnLeaf => if f.nfFrame == 0 then [] else [funcErr f "叶子函数的帧大小必须为 0"]
+    FnFramed => if f.nfFrame > 0 then [] else [funcErr f "有帧函数必须声明帧大小"]
+    FnSyscall =>
+      if f.nfFrame <= 0 then
+        [funcErr f "syscall 函数必须声明帧大小"]
+      else if hasSyscall f.nfBody then
+        []
+      else
+        [funcErr f "`FnSyscall` 的函数体里没有 syscall"]
 
 -- | 把一条违反挂到函数标签上。
 funcErr : NativeFunc -> String -> String
@@ -91,15 +105,16 @@ verifyInstrSlots f i = concatMap (checkMemRef f) (instrMemRefs i)
 -- | callee-saved 纪律：先 push 后写。
 verifyCalleeSaved : NativeFunc -> List String
 verifyCalleeSaved f =
-  if f.nfFrame == 0 || switchesStack f.nfBody || hasSyscall f.nfBody then
-    []
-  else
-    let
-      -- 手写运行时叶子（无帧 / 换栈 / 直接发 syscall）自带寄存器约定：换栈时 push / pop
-      -- 跨上下文配对，clone 出来的子上下文也不回到本调用者。生成码从不发 syscall，
-      -- 所以这条豁免不影响被 `Native.Regs` 提升的那条路径。
-      entry = prologueSaved f.nfBody
-    in checkSaved f entry entry f.nfBody
+  case f.nfKind of
+    -- 手写叶子（入口 / trap / 换栈 / 纯跳转包装）与直接发 syscall 的运行时自带寄存器
+    -- 约定：换栈时 push / pop 跨上下文配对，clone 出来的子上下文也不回到本调用者。
+    -- 生成码从不发 syscall，所以这条豁免不影响被 `Native.Regs` 提升的那条路径。
+    FnLeaf => []
+    FnSyscall => []
+    FnFramed =>
+      let
+        entry = prologueSaved f.nfBody
+      in checkSaved f entry entry f.nfBody
 
 -- | prologue 里（第一个标签之前）保存的 callee-saved。标签处把它当作入口状态：
 --   标签可能从「已经 pop 过的尾调用路径」之外到达，线性扫描不能沿用那一段的栈。
@@ -116,25 +131,6 @@ prologueSavedGo acc ((IPush r) :: rest) =
   else
     prologueSavedGo acc rest
 prologueSavedGo acc (_ :: rest) = prologueSavedGo acc rest
-
--- | 函数体里是否直接发 syscall（手写运行时叶子）。
-hasSyscall : List Instr -> Bool
-hasSyscall [] = False
-hasSyscall (ISyscall :: _) = True
-hasSyscall (_ :: rest) = hasSyscall rest
-
--- | 函数体是否换栈（fiber 切换）。
-switchesStack : List Instr -> Bool
-switchesStack [] = False
-switchesStack (i :: rest) = setsStackFromReg i || switchesStack rest
-
--- | `mov rsp, <非 rbp 的寄存器/内存>`：换了一根栈。
-setsStackFromReg : Instr -> Bool
-setsStackFromReg (IMov (OpReg Rsp) (OpReg Rbp)) = False
-setsStackFromReg (IMov (OpReg Rsp) (OpReg Rsp)) = False
-setsStackFromReg (IMov (OpReg Rsp) (OpReg _)) = True
-setsStackFromReg (IMov (OpReg Rsp) (OpMem _)) = True
-setsStackFromReg _ = False
 
 -- | 沿指令流跟踪「已保存的 callee-saved」。
 checkSaved : NativeFunc -> List Reg -> List Reg -> List Instr -> List String
@@ -217,12 +213,13 @@ dupGo seen (x :: rest) acc =
 -- | 有帧函数不得在 epilogue 之前 `ret`。
 verifyExits : NativeFunc -> List String
 verifyExits f =
-  if f.nfFrame == 0 then
-    []
-  else if retBeforeLast f.nfBody then
-    [funcErr f "有帧的函数体里提前 `ret`（单出口被绕过）"]
-  else
-    []
+  case f.nfKind of
+    FnLeaf => []
+    _ =>
+      if retBeforeLast f.nfBody then
+        [funcErr f "有帧的函数体里提前 `ret`（单出口被绕过）"]
+      else
+        []
 
 -- | 除最后一条之外还有 `ret`：单出口被绕过。
 retBeforeLast : List Instr -> Bool
