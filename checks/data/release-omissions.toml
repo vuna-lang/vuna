@@ -4,12 +4,3 @@
 # 挂起但未登记（静默漏检），以及修好后没删条目（清单过期）。
 # 每条都带 issue：挂起是可追踪的，不是发布口径的一部分。
 
-[[omit]]
-name = "vuna-tests-e2e"
-issue = "gh#1117"
-reason = "slow 包内 case 约 28 条长期红（steps_native 家族 + registry 前置）；修绿后改回 bump"
-
-[[omit]]
-name = "vuna-tests-verify"
-issue = "gh#1214"
-reason = "verify-compile 用锚点编译器编译每条 interp case；锚点还是修复前的 codegen，classes_files/15_parametric_deriving 在 --opt 2 下不收敛卡死 @0/4；锚点前进到含该修复的发布后放回 bump（分片跟踪 gh#1128）"
