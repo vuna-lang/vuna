@@ -36,4 +36,4 @@ exec = ["sh", "-c", "\"$VUNA_DEV\" verify bogus 2>&1"]
 merge = true
 timeout = 300
 exit = 2
-out-contains = ["usage:"]
+out-contains = ["未登记的 check"]
