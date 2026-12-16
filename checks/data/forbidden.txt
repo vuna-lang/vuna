@@ -2,7 +2,7 @@
 # compiler 包，工具链与 wasm 后端插件永不进入。
 #
 # 每行一个模块名（不带 Vuna. 前缀），空行与 # 注释忽略；`_d` 表示模块段分隔。
-# nix/bootstrap/closure-check.sh 同时检查扁平产物（`<dir>/Vuna_d<name>*.s`）与目录布局
+# checks/lib/closure-check.sh 同时检查扁平产物（`<dir>/Vuna_d<name>*.s`）与目录布局
 # （`<dir>/Vuna/<name as path>`）。
 # 新增工具模块时必须追加到这里；删除模块后也同步移除，避免清单腐化。
 #
