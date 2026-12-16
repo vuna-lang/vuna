@@ -7,8 +7,6 @@
 #   跑测试、跑基准、跑门禁都不在这里：它们由 `checks/` 的脚本在 devShell env 里执行。
 {
   pkgs,
-  shellTools,
-  e2eTools,
   buildInfo,
   # flake 的 git 源（`self.outPath`）：源输入统一从这里取，未跟踪 / 被 .gitignore
   # 忽略的文件（`.vuna`、`.output`、`*.stamp`、`.git`）不进派生。
@@ -522,8 +520,8 @@ let
 
   # 面向最终用户的完整捆绑包：入口 + 工具链 + 编译器 + 两个后端插件
   # `vuna-dev` 是独立命令，不随产品安装。
-  # + base / wasm-host / 身份文件。nix 生态与自动化不依赖它（用 `automationPlugins` 组合
-  # CLI + `VUNA_EXEC_PATH`），只在用户安装 / 手工跑产品时使用。
+  # + base / wasm-host / 身份文件。nix 生态与自动化不依赖它（用 `VUNA_EXEC_PATH` 组合
+  # CLI 与插件目录），只在用户安装 / 手工跑产品时使用。
   # 必须**拷贝**而不是符号链接：入口用可执行文件自身位置（/proc/self/exe）定位
   # `<exeDir>` 做插件发现，链接会让 exeDir 指回插件派生的 bin（那里只有它自己）。
   vuna =
@@ -558,24 +556,6 @@ let
         # `Vunac.Base.Version.buildVersionEff`）。
         printf '%s\n' "${buildInfo.full}" > "$out/build-version"
       '';
-
-  # 自动化 / 工具面的默认组合：CLI + 插件目录，用 `VUNA_EXEC_PATH` 串联，不复制成产品包。
-  # 编译器插件与产品一致用**自举锚点**（`vunac-bootstrap`），不用 stage 1：
-  # 库包 store 由锚点构建，插件派生的 `cache-tag` / `build-id` 也是它的身份；
-  # exec path 上的编译器必须同身份，否则工具进程与编译器各算一套 `pkgEnv`，跨进程的模块
-  # 接口 / 依赖哈希必然失配（44p / 44l1 的 `iface-miss` 就是这条）。
-  automationPlugins = [
-    vuna-toolchain
-    vuna-fmt
-    vuna-lint
-    vuna-cost
-    vuna-lsp
-    vuna-repl
-    vuna-test
-    vunac-bootstrap
-    vuna-target-wasm
-  ];
-  automationExecPath = lib.concatMapStringsSep ":" (p: "${p}/bin") automationPlugins;
 
   # native 宿主编译器：由自举锚点（stage 0）把当前编译器源码编到 native。
   # 它是开发 / CI 产物（不进编译器闭包），口径见 docs/reference/backends/native-selfhost.md。
@@ -679,74 +659,6 @@ let
     backends = [ "wasm" ];
   };
 
-  vunac-native-with-native = vunac-native;
-
-  # 浏览器可跑面冒烟（e2e / 按需；**不进 `checks` 门禁**）：Playwright 驱动
-  # `pkgs.playwright-driver` 的 chromium（revision 与 `pkgs.playwright` 对齐），
-  # 在构建里跑默认特性 validate + headless 实跑（`chromium.launch` + `page.evaluate`）。
-  vuna-wasm-browser-smoke =
-    pkgs.runCommand "vuna-wasm-browser-smoke"
-      {
-        nativeBuildInputs = [ vuna-cli ] ++ e2eTools ++ [ pkgs.playwright-driver.browsers-chromium ];
-        VUNAC = "${vunac-bootstrap}/bin/vunac";
-        VUNA_EXEC_PATH = "${automationExecPath}";
-        VUNA_WASM_RUNNER = "${wasmHostSrc}/run.mjs";
-        VUNA_PLAYWRIGHT = "${pkgs.playwright}";
-        # checks 不进二进制缓存：同树命中会跳过实跑，掩盖抖动。
-        allowSubstitutes = false;
-        meta.description = "浏览器可跑面冒烟（默认特性 validate + Playwright chromium 实跑）";
-      }
-      ''
-        cp -r ${srcRoot} repo
-        cd repo
-        chmod -R u+w .
-        ${installBuiltinArtifacts}
-        export VUNA_BASE="$PWD/packages/shared/base"
-        export VUNA_CHROMIUM="$(ls -d ${pkgs.playwright-driver.browsers-chromium}/chromium-*/chrome-linux64/chrome)"
-        export TMPDIR="$PWD/.tmp"
-        # 浏览器需要可写的 HOME/XDG：崩溃上报器（crashpad）没有 database 目录会 SIGTRAP。
-        export HOME="$PWD/.home"
-        export XDG_CONFIG_HOME="$HOME/.config"
-        export XDG_CACHE_HOME="$HOME/.cache"
-        mkdir -p "$TMPDIR" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
-        sh checks/lib/wasm-browser-smoke.sh "$PWD/out"
-        touch "$out"
-      '';
-
-  # native 自举 conformance 的 CI 派生：构建即运行 `backend-check --scope all`。
-  # 放在 packages 而不是 checks：`checks` 门禁 不跑它（整轮成本高），
-  # `nix run .#ci -- native` 构建它。
-  vuna-native-conformance =
-    pkgs.runCommand "vuna-native-conformance"
-      {
-        nativeBuildInputs =
-          shellTools
-          ++ e2eTools
-          ++ [
-            pkgs.bash
-            pkgs.coreutils
-          ];
-        VUNA_ALT_NATIVE = "${vunac-native-with-native}/bin/vunac";
-        VUNA_EXEC_PATH = "${vuna-target-wasm}/bin";
-        # 编译器整体坏掉时跑完几百条夹具没有额外信息，20 条失败足以给出清单。
-        VUNA_BACKEND_MAX_FAILS = "20";
-        # 每成员一个编译器进程（峰值 5–6 GiB），runner 16 GiB 跑 2 路。
-        VUNA_BACKEND_SELFHOST_JOBS = "2";
-        # checks 不进二进制缓存：同树命中会跳过实跑，掩盖抖动。
-        allowSubstitutes = false;
-        meta.description = "native 自举 conformance（selfhost + parity + cases）";
-      }
-      ''
-        cp -r ${srcRoot} repo
-        cd repo
-        chmod -R u+w .
-        ${installBuiltinArtifacts}
-        export TMPDIR="$PWD/.tmp"
-        mkdir -p "$TMPDIR"
-        bash checks/backend-check.sh --compiler native --scope all --jobs 8
-        touch "$out"
-      '';
-
   # CI 前置 build job 的预热集合：同一棵树的工具链只建一次，其余 job 从 Cachix 取。
   # 只含 CI job 实际消费的包；native 编译器由定时 / 手动的 `native` job 单独推，
   # 面向用户的产品捆绑包 `vuna` 不进预热。
@@ -816,9 +728,6 @@ in
     vunac-native
     vunac-native-debug
     vunac-native-with-wasm
-    vunac-native-with-native
-    vuna-wasm-browser-smoke
-    vuna-native-conformance
     prewarm-compiler
     prewarm-tools
     ;
