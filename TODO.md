@@ -9,6 +9,10 @@
 
 跨多个版本的 issue 打 `need-release` 标签，并在这里用 `(#N)` 带上 issue 号。
 
+## 0.1.0-alpha.7
+
+- [ ] (#1240) 删除 `checks/specs/vuna-perf-programs.toml` 里 `treeset` 的过渡 acceptance（`VUNA_ACCEPT`）；alpha.6 的发布读数替换基线后，treeset 的 C 参考应与当前 run 一致。验收：`rg -n 'VUNA_ACCEPT' checks/specs/vuna-perf-programs.toml` 为 0，且 `vuna-perf-programs` 在 reference 读数稳定的前提下不误报。
+
 ## 0.1.0-alpha.6
 
 - [ ] (#1233) 删除读数迁移的过渡回退：`bench/lib/readings.sh` 的第三级（`bench/baselines/` 与 `checks/data/vuna-cost-baseline.jsonl`）、`scripts/release/readings.sh` 的 `perf-*` 旧资产名匹配；随后删除 `bench/baselines/*.json` 与 `checks/data/vuna-cost-baseline.jsonl`。验收：`rg -n 'bench/baselines' --glob '!docs/**'` 与 `rg -n 'vuna-cost-baseline' checks/ bench/` 为 0，且 `bench/*.sh --check` 在没有发布读数时只打印 `PERF-CHECK-NO-BASELINE`
