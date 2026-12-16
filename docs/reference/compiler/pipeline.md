@@ -62,8 +62,15 @@ wasm 后端插件在 `packages/tools/target-wasm`；两者都只消费 `vuna-ir`
 
 包级 check 的检查面由 `--lib` / `--app` / `--tests` 选择（默认 `--lib`，多个 flag 可叠加，
 `--all` 打开全部）：`--lib` 以 `[export].modules` 为根，没有 `[export]` 的入口包以 `lib/`
-全部模块为根；`--app` 检查 `app/Main.vuna`；`--tests` 用测试上下文检查 `tests/*.vuna`。
-未给 scope flag 时默认 `--lib`；纯入口包（没有 `[export]` 也没有 `lib/`）回退 `--app`。
+全部模块为根；`--app` 检查 `app/Main.vuna`；`--tests` 用测试上下文检查 `tests/` 下的全部模块
+（不只用例）。未给 scope flag 时默认 `--lib`；纯入口包（没有 `[export]` 也没有 `lib/`）
+回退 `--app`。
+
+`--tests` 在测试文件足够多（≥ 20）时先按 lib 面预热（本包导出面 + 测试依赖；缓存命中时只读
+对象库）：测试模块的类型来自这些接口，lib 有错就直接失败。之后每个测试文件只精化自己
+（同包没有接口的模块按源码精化）；接口按该文件的 import 闭包按需补表，`AuxCache` 跨文件
+传递。文件 ≥ 8 时按文件进程分片，分片只读接口、父进程按片序拼接输出（`VUNA_CHECK_SHARDS`
+覆盖片数）；文件更少或预热不划算时，片内走全量单文件路径。
 
 单文件夹具没有单独的加载路径：它按最近 `vuna.toml` 取包上下文（无 manifest 为 base-only），
 之后与包内模块走同一 flatten / 精化 / codegen——只有包上下文不同，没有第二套加载语义。
