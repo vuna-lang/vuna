@@ -78,8 +78,8 @@
 
 | 类别 | 版本串 | 谁产生 |
 | --- | --- | --- |
-| `release` | `<version>+h<源摘要>` | 发布 tag（CI 注入 `VUNA_BUILD_KIND=release`） |
-| `local` | `<version>.local.<北京日期>+h<源摘要>[.dirty]` | 本地 / 外部 `nix build`（缺省） |
+| `release` | `<version>` | 发布 tag（CI 注入 `VUNA_BUILD_KIND=release`） |
+| `local` | `<version>.local.<短 sha>[-dirty]` | 本地 / 外部 `nix build`（缺省） |
 
 `VUNA_BUILD_KIND` / `VUNA_BUILD_DATE` 只能由构建入口用 `nix build --impure` 注入，所以
 **外部从 tag 构建出来的是 `local` 串**：功能等价，但不是发布的那个 tarball。

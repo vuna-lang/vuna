@@ -1,7 +1,7 @@
 name: release
 
 # 版本发布：`vuna.toml` 的版本变更（bump PR）落到 main 之后，在**这个合并提交**上校验
-# bump 门禁留下的 proof（同一 digest、锚点、stage2 与门禁登记），通过后才组装这一版的
+# bump 门禁留下的 proof（同一 tree、锚点、stage2 与门禁登记），通过后才组装这一版的
 # 全部产物、打 tag、发布 Release，最后把 `bootstrap.lock` 指到这一版。
 # 门禁本身不在这里重跑：它已经在 bump PR 上用本版的 stage2 跑完（`verify.yml`）。
 #
@@ -223,9 +223,10 @@ jobs:
           path: vuna-${{ needs.preflight.outputs.version }}-x86_64-linux.tar.zst
           retention-days: 3
 
-  # 发布的前提：bump 门禁对**同一个 digest** 给出过绿。proof 由 `verify.yml` 的 gate job
-  # 上传（`proof-<digest>`），这里按 digest 查找并逐项断言；拿不到或不一致就失败——这正是
-  # 「bump 之后源码又变了」的哨兵。读数也属于 bump 那次门禁，按 proof 的 run id 取回。
+  # 发布的前提：bump 门禁对**同一棵树**给出过绿。proof 由 `verify.yml` 的 gate job 上传
+  # （`proof-<tree>`，tree 是 git tree sha：rebase 合并保留树号），这里按 tree 查找并逐项
+  # 断言；拿不到或不一致就失败——这正是「bump 之后源码又变了」的哨兵。读数也属于 bump
+  # 那次门禁，按 proof 的 run id 取回。
   proof:
     needs: [preflight, chain]
     if: needs.preflight.outputs.published == 'false' && needs.chain.result == 'success'
@@ -246,28 +247,27 @@ jobs:
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
-          BUILD_VERSION: ${{ needs.preflight.outputs.buildVersion }}
         run: |
           set -euo pipefail
-          digest=${BUILD_VERSION##*+h}
+          tree=$(git rev-parse 'HEAD^{tree}')
           want0=$(sed -n 's/^stage0_binary_sha256=//p' meta/stage-hashes.txt)
           want2=$(sed -n 's/^stage2_binary_sha256=//p' meta/stage-hashes.txt)
           reg=$(find checks packages/tools/dev/lib/Vuna/Dev/Verify \
             .github/workflows/verify.yml .github/workflows/_verify.yml \
             -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)
-          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=proof-$digest" \
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=proof-$tree" \
             --jq '[.artifacts[] | select(.expired == false)] | sort_by(.created_at) | last | .workflow_run.id // empty')
           [ -n "$run" ] || {
-            echo "没有 digest $digest 的 proof：bump 之后源码变了，或 bump 门禁没有全绿" >&2
+            echo "没有 tree $tree 的 proof：bump 之后源码变了，或 bump 门禁没有全绿" >&2
             exit 1
           }
-          gh run download "$run" -n "proof-$digest" -D proof
+          gh run download "$run" -n "proof-$tree" -D proof
           fail() { echo "proof 不一致：$*" >&2; exit 1; }
-          [ "$(jq -r .digest proof/proof.json)" = "$digest" ] || fail digest
+          [ "$(jq -r .tree proof/proof.json)" = "$tree" ] || fail tree
           [ "$(jq -r .stage0Sha256 proof/proof.json)" = "$want0" ] || fail stage0
           [ "$(jq -r .stage2Sha256 proof/proof.json)" = "$want2" ] || fail stage2
           [ "$(jq -r .registryDigest proof/proof.json)" = "$reg" ] || fail registry
-          echo "proof: run=$run digest=$digest" | tee proof/verified.txt
+          echo "proof: run=$run tree=$tree" | tee proof/verified.txt
           echo "run=$run" >> "$GITHUB_OUTPUT"
 
       - name: 取回 bump 门禁的读数
@@ -436,8 +436,8 @@ jobs:
           done
 
   # 锚点在任何开发环境的下一次构建生效：只改 `bootstrap.lock`，直推 main。
-  # `bootstrap.lock` 不参与产物摘要，发布侧的门禁（`release` profile + 自举链 + 产物级验证）
-  # 比 main 的 verify 更严；push 之后 `main` profile 的 verify 仍会作为事后验证跑一遍。
+  # 发布侧的门禁（`release` profile + 自举链 + 产物级验证）比 main 的 verify 更严；push 之后
+  # `main` profile 的 verify 仍会作为事后验证跑一遍。
   # 直推用 `AUTOMERGE_TOKEN`（管理员 PAT）过 ruleset（`github-branch-protection.sh` 里
   # 为 RepositoryRole admin 开了 bypass）。
   anchor:

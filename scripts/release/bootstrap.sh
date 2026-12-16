@@ -40,7 +40,7 @@ esac
 
 kind=${VUNA_BUILD_KIND:-local}
 opt=3
-version=${VUNA_BUILD_VERSION%%+*}
+version=$VUNA_BUILD_VERSION
 work="$out/work"
 
 say() { printf 'bootstrap: %s\n' "$*" >&2; }
