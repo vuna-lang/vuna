@@ -247,20 +247,11 @@ tag 则让 `--explain` 能直接区分 `stale:compiler-identity` 与 `stale:inpu
 
 ### 会话级 UnitMemo
 
-- **key**：`Hash.digestIntOf cmAddr`（62-bit），hex 只进日志；编译器身份不进 key（进程内是
-  常量，跨进程由帧 `tag` 负责）。命中顺序是 **memo → 帧头 → 重算**，memo 丢失只意味着多解码
-  一次。
-- **生命周期**：`UnitMemo` 在 `checkPackage` / `checkPackageCode` 的会话边界内创建；只在
-  **第一次写回**时激活（只读一轮的进程没有复用机会，热路径不为空表付簿记），激活后
-  app / lib 两遍、依赖递归与 `--fix` 各轮共享同一张表。
-- **淘汰**：依赖计数优先（本包模块写回后递减它依赖的 `remaining`，到 0 且未 pin 立即丢）；
-  顶层 scope 换代时淘汰两代前仍无人认领的条目；仍超预算按最久未用淘汰。取值期间访问到的
-  条目被 pin，淘汰只在安全点发生，从不删 pinned 条目。
-- **预算**：`VUNA_MEMO_MB`（MiB，缺省 64；`0` 关闭），`VUNA_MEMO=1` 总开关。条目的
-  `bytes` 先按载荷 × 4 估算，后续用 `VUNA_NATIVE_GC_LOG` 的 live 差值校准；这是与峰值 live
-  的显式交换，不是“免费的缓存”。
-- **失效归属**：memo 不判断输入是否变化——`cmAddr` 变化就是新 key；帧头、corrupt、写回
-  合并仍由对象库与 `IfaceStore` 负责。
+`UnitMemo` 是会话级优化：key 是 `Hash.digestIntOf cmAddr`，命中顺序 memo → 帧头 → 重算，
+丢失只意味着多解码一次；在 `checkPackage` / `checkPackageCode` 的会话边界内创建，第一次写回
+时激活，按依赖计数 + 顶层 scope 换代 + LRU 淘汰（取值期间 pin 的条目不删）。预算
+`VUNA_MEMO_MB`（缺省 64，`0` 关闭）与 `VUNA_MEMO=1` 总开关；memo 不判断输入变化，`cmAddr`
+变化就是新 key。
 
 ## 观测
 
