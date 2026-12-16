@@ -19,6 +19,7 @@ modules = [
   "Vuna.Toolkit.Changed.Graph",
   "Vuna.Toolkit.Changed.Compute",
   "Vuna.Toolkit.Changed.Area",
+  "Vuna.Toolkit.Changed.Case",
   "Vuna.Toolkit.Cli.Args",
   "Vuna.Toolkit.EffectExec",
   "Vuna.Toolkit.SourceScan",

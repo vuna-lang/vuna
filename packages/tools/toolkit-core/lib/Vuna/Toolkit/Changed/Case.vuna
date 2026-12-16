@@ -1,0 +1,42 @@
+-- | 改动 → case 的命中判定。
+--
+-- 契约只有一条：一个 case 被本次改动命中，当且仅当
+--   * 它的 owner（包目录）落在受影响的包集合里，或
+--   * 它的夹具输入路径与测试面改动（`tests/` / 夹具）相交。
+--
+-- 受影响集合由调用方给：本地开发循环用**直接改动的包**（不传播），PR 门禁用
+-- `crCodeDirs` / `crTestDirs`（沿依赖图的闭包）。判定本身与 profile 无关。
+module Vuna.Toolkit.Changed.Case where
+
+import Base
+import Base.Data.List
+import Base.Data.String
+import Vuna.Toolkit.Changed.Model
+
+-- | 路径是否互相沾到（相等、互为前缀）。
+export pathTouches : String -> String -> Bool
+pathTouches changed rel = changed == rel || startsWith changed rel || startsWith rel changed
+
+-- | 测试面改动的路径（`tests/` 与夹具）。
+export testChangePaths : List FileChange -> List String
+testChangePaths files = mapMaybe testPathOf files
+
+-- | 内部：一个改动的测试面路径（非测试面给 `Nothing`）。
+testPathOf : FileChange -> Maybe String
+testPathOf f = if kindEq f.fcKind CTest then Just f.fcPath else Nothing
+
+-- | case 是否被本次改动命中。
+export caseTouched : List String -> List String -> List FileChange -> String -> List String -> Bool
+caseTouched dirs testDirs files owner inputs =
+  memName owner dirs || memName owner testDirs || anyPathTouch (testChangePaths files) inputs
+
+-- | 两条路径列表里是否存在互相沾到的一对。
+anyPathTouch : List String -> List String -> Bool
+anyPathTouch [] _ = False
+anyPathTouch (changed :: rest) inputs =
+  if anyInput changed inputs then True else anyPathTouch rest inputs
+
+-- | 单个改动路径是否与任一 case 输入相交。
+anyInput : String -> List String -> Bool
+anyInput _ [] = False
+anyInput changed (input :: rest) = if pathTouches changed input then True else anyInput changed rest

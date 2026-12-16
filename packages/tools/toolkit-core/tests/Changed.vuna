@@ -10,6 +10,7 @@ import Base.Data.Tuple
 import Vuna.Toolkit.Changed.Model
 import Vuna.Toolkit.Changed.Code
 import Vuna.Toolkit.Changed.Area
+import Vuna.Toolkit.Changed.Case as Case
 
 -- | 包内 `lib/` 归 code，并带包名。
 -- | @name changed/classify-lib
@@ -99,6 +100,23 @@ export case_changed_area_base_ci : Test.Case.TestFn
 case_changed_area_base_ci =
   check
     (expectTrue "area-base-ci" (joinNames (areaOfPath "packages/shared/base/lib/Base/Data/Unit.vuna") == "base" && joinNames (areaOfPath "checks/specs/vuna-static.toml") == "ci") "")
+
+-- | case 的包归属命中：只看 owner 是否在受影响目录里。
+-- | @name changed/case-touch-owner
+export case_changed_case_touch_owner : Test.Case.TestFn
+case_changed_case_touch_owner =
+  check
+    (expectTrue "case-touch-owner" (Case.caseTouched ["packages/tools/lint"] [] [] "packages/tools/lint" [] && not (Case.caseTouched ["packages/compiler/vunac"] [] [] "packages/tools/lint" [])) "")
+
+-- | 夹具改动按输入路径精确命中：同包其它夹具不受影响。
+-- | @name changed/case-touch-input
+export case_changed_case_touch_input : Test.Case.TestFn
+case_changed_case_touch_input =
+  let
+    files = [FileChange "packages/x/tests/cases/a/a.vuna" CTest "x"]
+    hit = Case.caseTouched [] [] files "x" ["packages/x/tests/cases/a/a.vuna"]
+    miss = Case.caseTouched [] [] files "x" ["packages/x/tests/cases/b/b.vuna"]
+  in check (expectTrue "case-touch-input" (hit && not miss) "")
 
 -- | 内部：分类用的包目录表。
 testPkgs : List (String, String)
