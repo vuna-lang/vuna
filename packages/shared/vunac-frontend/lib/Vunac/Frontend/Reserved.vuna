@@ -76,6 +76,10 @@ export data Reserved(..) : Type where
   RsHandleNoRet : Reserved
   -- do 块里的 `with` 作用域 handler：`EApp [opH, body]`。
   RsWith : Reserved
+  -- 一等 handler 值 `handler <子句块>`：`EApp [ret, opH]`，Elab 重写成 `\comp -> handle`。
+  RsHandler : Reserved
+  -- do 块里的 `with <handler>`（handler 是表达式）：`EApp [handler, body]`，Elab 重写成应用。
+  RsWithValue : Reserved
   -- 箭头效应行 `a ->{F, G} b`：codomain 写成 `@vuna@arrow@row [row, b]`。
   RsArrowRow : Reserved
   -- 重载构造子标记：短名 + 候选 canonical target。
@@ -131,6 +135,14 @@ rsHandleNoRetText = "@vuna@handle@noret"
 rsWithText : String
 rsWithText = "@vuna@with"
 
+-- | `handler` 一等值的线上标记。
+rsHandlerText : String
+rsHandlerText = "@vuna@handler"
+
+-- | `with <handler>` 的线上标记。
+rsWithValueText : String
+rsWithValueText = "@vuna@with@h"
+
 rsArrowRowText : String
 rsArrowRowText = "@vuna@arrow@row"
 
@@ -169,6 +181,8 @@ reservedText RsPerform = rsPerformText
 reservedText RsHandle = rsHandleText
 reservedText RsHandleNoRet = rsHandleNoRetText
 reservedText RsWith = rsWithText
+reservedText RsHandler = rsHandlerText
+reservedText RsWithValue = rsWithValueText
 reservedText RsArrowRow = rsArrowRowText
 reservedText (RsOverCtor short targets) = "${rsOverCtorPrefix}${short}@${joinWithAt targets}"
 reservedText (RsOverValue short targets) = "${rsOverValuePrefix}${short}@${joinWithAt targets}"
@@ -205,6 +219,10 @@ classify name =
     Just RsHandleNoRet
   else if name == rsWithText then
     Just RsWith
+  else if name == rsHandlerText then
+    Just RsHandler
+  else if name == rsWithValueText then
+    Just RsWithValue
   else if name == rsArrowRowText then
     Just RsArrowRow
   else if startsWith rsOverCtorPrefix name then
@@ -258,6 +276,8 @@ isParserSurface RsPerform = True
 isParserSurface RsHandle = True
 isParserSurface RsHandleNoRet = True
 isParserSurface RsWith = True
+isParserSurface RsHandler = True
+isParserSurface RsWithValue = True
 isParserSurface RsArrowRow = True
 isParserSurface (RsOverCtor _ _) = False
 isParserSurface (RsOverValue _ _) = False
@@ -394,6 +414,10 @@ handleOpIndexBinderName = "@vuna@handle@ix"
 -- | `with` 的 `fun` 子句合成的续延 binder 名（子句体包成 `k expr`）。
 export handleContBinderName : String
 handleContBinderName = "@vuna@handle@k"
+
+-- | `handler` 一等值的被处理动作 binder 名（`\comp -> handle comp …`）。
+export handlerCompBinderName : String
+handlerCompBinderName = "@vuna@handler@comp"
 
 -- | handle 降级后效应签名的 binder 名。
 export handleSigBinderName : String

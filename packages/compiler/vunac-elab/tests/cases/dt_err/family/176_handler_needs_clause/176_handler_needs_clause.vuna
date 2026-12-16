@@ -1,0 +1,8 @@
+-- 负例：`handler` 后面没有 op 子句（与 `handle` 复用同一条检查）。
+import Base
+import Base.Effect.Core as Eff
+import Base.Effect.Console as EffConsole
+
+bad : {r : Row} -> {a : Type} -> Eff (EffLabel ConsoleOp :: r) a -> Eff r a
+bad =
+  handler

@@ -1074,7 +1074,10 @@ isParserSyntaxName name =
   case classify name of
     Just r => isParserSurface r
     Nothing =>
-      name == handleOpBinderName || name == handleOpIndexBinderName || name == handleContBinderName
+      name
+        == handleOpBinderName
+        || name
+        == handleOpIndexBinderName || name == handleContBinderName || name == handlerCompBinderName
 
 -- 宏展开产生的隐藏原语引用（`!name`）：剥前缀后必须是内建表里的名字（`visible`
 -- 与否都行）；否则是展开器自己拼错，报 internal error 而不是静默透传。

@@ -122,6 +122,8 @@
 | `handle comp { return x -> e1  C p k -> e2 }` | `Base.Effect.Core.handleWithLabel "<op族规范名>" (sigFn (\i => <Op> <族参数洞…> i)) comp (\x => e1) (\i, o, k => case o of { C p => e2 })`；comp 的行首就是被处理条目，结果行是尾行 |
 | `handle`（comp 行多态） | `Base.Effect.Core.handleWithAtLabel "<op族规范名>" sig comp ret opH`；comp 的行首就是被处理的条目，结果行是剩下的 `er` |
 | `with` 子句块 | 同 `handle`：合成 `@vuna@with` 标记，Elab 重写成 `handle` 标记（`ret` 恒等）后按 comp 形态选 `handleWithLabel` / `handleWithAtLabel`；`body` 是同一 do 块的剩余语句 |
+| `handler <子句块>` | `\comp -> handle comp { … }`：Elab 把 `@vuna@handler [ret, opH]` 重写成 `\comp -> @vuna@handle [comp, ret, opH]`，降级与 `handle` 相同 |
+| `with <handler>` | 普通应用 `handler body`：Elab 把 `@vuna@with@h [h, body]` 重写成 `EApp h [body]` |
 | `[ConsoleOp]` | `EffLabel ConsoleOp :: Nil` |
 | `[FooOp Nat]` | `EffLabel (FooOp Nat) :: Nil` |
 
@@ -212,8 +214,49 @@ prog =
 - **key 配对**：与 `handle` 相同，`with` 的 key 是 op 族规范名，因此被 `with` 处理的动作要用
   `perform` 发送；`consolePrint` 这类 base sender 用的是短 key（`"console"`），只与 base 的
   handler 配对。
-- **边界**：`with` 是语句形态，不是一等 handler；`handler{...}` 值、`inject`、`finally`
-  表面与 per-op handler 记录都不在这里（[GitHub issues](https://github.com/vuna-lang/vuna/issues)）。
+- **边界**：`with` 语句本身没有 `return` 子句，答案类型与 comp 的结果类型一致；需要改答案类型
+  或要把 handler 当值传出去时用 `handler` 一等值（见下节）。
+
+### `handler` 一等值
+
+`handler` 是**表达式**：它读一个子句块，产出一个 handler 值，可以绑定一次、多处使用。
+
+```vuna
+mockConsole : {r : Row} -> Eff (EffLabel ConsoleOp :: r) a -> Eff r a
+mockConsole =
+  handler
+    fun Print s -> natFromInt (strLength s)
+    fun EPrint s -> 0
+
+main : Eff [] Int
+main =
+  do
+    with mockConsole
+    n <- perform (Print "abcd")
+    pure (natToInt n)
+```
+
+- **子句语法与 `with` 相同**：`fun C p1 .. pn -> e` / `ctl C p1 .. pn k -> e`，子句头写构造子，
+  必须同族（`TC_HandleClauseFamilyMismatch`）且穷尽该族（`TC_NotExhaustive`）。子句块必须
+  换行，列上比所在块更深（与 `handle` 的 `{ … }` 同一口径）；`handler` 后没有 op 子句报
+  `PS_HandleNeedsOpClause`。
+- **可选 `return` 子句**写在子句块最前（`return x -> e`），与 `handle` 的 `return` 同一写法；
+  它决定答案类型，因此 handler 的答案类型可以不同于 comp 的结果类型
+  （例如 `Eff (EffLabel ExnOp :: r) a -> Eff r (Result a)`）。省略时 `ret` 是恒等。
+- **类型是普通函数类型** `Eff (EffLabel F :: r) a -> Eff r b`：隐式的 `r` / `a` / `b` 在
+  使用点（或签名）实例化，所以 handler 是**普通值**，不是 rank-2 多态值——传参、放进记录、
+  返回都给普通函数规则。行的类型变量与其它签名一样要写成 `{r : Row} ->`（自由小写名的
+  自动量化给 `Type` 种类）。
+- **表示**：parser 合成 `EApp (EVar "@vuna@handler") [ret, opH]`，`opH` 与 `handle` 的合成
+  op λ 同形；Elab 重写成 `\comp -> @vuna@handle [comp, ret, opH]`，即 `handleWith*` 的
+  部分应用。族 / 穷尽性 / 行删除 / lowering / 运行时全部复用 `handle` 路径。
+- **`with <handler>`**：`with` 之后不是 `fun` / `ctl` 时按**同一行的表达式**解析，body 仍是
+  同一 do 块里它之后的语句，语义就是 `handler body`（普通应用）。parser 合成
+  `EApp (EVar "@vuna@with@h") [h, body]`，Elab 重写成 `EApp h [body]`。作用域子句形式
+  `with fun …` 保持不变；`with handler` 直接跟子句块也成立（`handler` 是表达式）。
+- **签名边界**：`handler` 重写成 `\comp -> …`，在没有期望类型的位置与匿名 λ 同一限制：
+  `let` 绑定 / 无签名顶层绑定报 `TC_LambdaNoSignature`。给绑定写签名，或在使用点提供
+  期望类型（函数参数位置即可）。
 
 ## `effect` 声明
 

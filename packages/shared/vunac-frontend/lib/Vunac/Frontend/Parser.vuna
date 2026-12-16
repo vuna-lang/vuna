@@ -2396,6 +2396,7 @@ parseLhs fuel st =
       PTok (TKw "do") p => parseDo (fuel - 1) st
       PTok (TKw "perform") p => parsePerform (fuel - 1) st
       PTok (TKw "handle") p => parseHandle (fuel - 1) st
+      PTok (TKw "handler") p => parseHandlerExpr (fuel - 1) st
       -- `with` 是 do 块语句（见 `parseWithStmt`）；出现在其它表达式位置只可能是误用。
       PTok (TKw "with") p => ps0 st WithOutsideDo
       -- 一元负号：前缀位置才成立（表达式开头 / 运算符后 / `(` 等之后），所以 `f - 1`
@@ -3172,7 +3173,7 @@ data WithClauseKind : Type where
 data WithClause : Type where
   WithClause : WithClauseKind -> String -> List Pat -> NodeRef -> NodeRef -> String -> Expr -> WithClause
 
--- | `with` do 语句：子句块 + 同一 do 块的剩余语句（body）。
+-- | `with` do 语句：子句块 + 同一 do 块的剩余语句（body），或一等 handler 值 + body。
 parseWithStmt : Int -> PState -> Int -> Int -> Check (DoStmt, PState)
 parseWithStmt fuel st stmtCol nid =
   if fuel <= 0 then
@@ -3180,28 +3181,39 @@ parseWithStmt fuel st stmtCol nid =
   else
     Vunac.Base.Check.bind (expectKw st "with") (
         \st1 =>
-          Vunac.Base.Check.step (parseWithClauseBlock (fuel - 1) st1) (
-              \clauses, st2 =>
-                Vunac.Base.Check.step (parseDoStmts (fuel - 1) st2 stmtCol []) (
-                    \stmts, st3 =>
-                      case stmts of
-                        [] => ps0 st3 WithNeedsBody
-                        _ =>
-                          case reverse stmts of
-                            (DExpr _ _) :: _ =>
-                              Vunac.Base.Check.bind (withClauseOps clauses) (
-                                  \p =>
-                                    case p of
-                                      (kName, ops) =>
-                                        let
-                                          sp = detachedNodeRef (spanOf st st3)
-                                          body = EDo stmts $ detachedNodeRef $ spanOf st2 st3
-                                          withExpr = EApp (EVar (reservedText RsWith) sp) [handleOpLam ops kName sp, body] sp
-                                        in OkC (DExpr withExpr (NodeRef nid (spanOf st st3)), st3)
-                                )
-                            _ => ps0 st3 DoBlockMustEndWithExpr
-                  )
-            )
+          if atWithClauseHead st1 || isReturnClauseHead st1 || not (withClauseAfterWith st1) then
+            Vunac.Base.Check.step (parseWithClauseBlock (fuel - 1) st1) (
+                \clauses, st2 =>
+                  Vunac.Base.Check.bind (withClauseOps clauses) (
+                      \p =>
+                        case p of
+                          (kName, ops) => parseWithBody (fuel - 1) st st2 stmtCol nid (reservedText RsWith) (\sp => handleOpLam ops kName sp)
+                    )
+              )
+          else
+            Vunac.Base.Check.step (parseExpr (fuel - 1) st1) (\h, st2 => parseWithBody (fuel - 1) st st2 stmtCol nid (reservedText RsWithValue) (\_ => h))
+      )
+
+-- | `with` 的 body：同一 do 块里 `with` 之后的语句。`marker` 区分作用域子句与一等值两种形态，
+-- `operandOf` 用整条语句的区间构造要处理的表达式 / 合成 op λ。
+parseWithBody : Int -> PState -> PState -> Int -> Int -> String -> (NodeRef -> Expr) -> Check (DoStmt, PState)
+parseWithBody fuel st stAfter stmtCol nid marker operandOf =
+  if fuel <= 0 then
+    icFuel "parser"
+  else
+    Vunac.Base.Check.step (parseDoStmts (fuel - 1) stAfter stmtCol []) (
+        \stmts, st3 =>
+          case stmts of
+            [] => ps0 st3 WithNeedsBody
+            _ =>
+              case reverse stmts of
+                (DExpr _ _) :: _ =>
+                  let
+                    sp = detachedNodeRef (spanOf st st3)
+                    body = EDo stmts $ detachedNodeRef $ spanOf stAfter st3
+                    withExpr = EApp (EVar marker sp) [operandOf sp, body] sp
+                  in OkC (DExpr withExpr (NodeRef nid (spanOf st st3)), st3)
+                _ => ps0 st3 DoBlockMustEndWithExpr
       )
 
 -- | 子句块：与 `with` 同行的单条子句，或换行后同列的子句块。
@@ -3349,6 +3361,102 @@ withClauseOp kName (WithClause WithClauseFun cname pats psp ref _ body) =
     $ EApp (EVar kName (detachedNodeRef spanEmpty)) [body] $ detachedNodeRef $ nodeRefSpan ref
 withClauseOp kName (WithClause WithClauseCtl cname pats psp ref _ body) =
   HandleOp cname pats psp ref kName body
+
+-- ---------------------------------------------------------------
+-- `handler` 一等值（表达式）
+-- ---------------------------------------------------------------
+-- 表面语法：`handler` + 换行缩进的子句块，子句语法与 `with` 相同（`fun` / `ctl`），
+-- 可带一条写在前面的 `return x -> e`：
+--   handler
+--     return x -> <expr>
+--     fun C p1 .. pn -> <expr>
+--     ctl D p1 .. pn k -> <expr>
+-- 编码（不新增 Expr 构造子）：`EApp (EVar "@vuna@handler") [ret, opH]`；`opH` 与 `handle`
+-- 的合成 op λ 同形，`ret` 缺省时是 `@vuna@handle@noret` 哨兵。Elab 把它重写成
+-- `\comp -> @vuna@handle [comp, ret, opH]`，其余全部复用 handle 路径。
+-- | `handler` 的子句块：可选的 return 子句 + op 子句列表。
+data HandlerBlock : Type where
+  HandlerBlock : Maybe (String, Expr, NodeRef) -> List WithClause -> HandlerBlock
+
+-- | `handler` 表达式：子句块（可选的 return + op 子句）合成 `@vuna@handler [ret, opH]`。
+parseHandlerExpr : Int -> PState -> Check (Expr, PState)
+parseHandlerExpr fuel st =
+  if fuel <= 0 then
+    icFuel "parser"
+  else
+    Vunac.Base.Check.bind (expectKw st "handler") (
+        \st1 =>
+          if isEof st1 then
+            ps0 st1 HandleNeedsOpClause
+          else if withClauseAfterWith st1 then
+            ps0 st1 HandleClauseNotIndented
+          else
+            case peekPos st1 of
+              Pos _line col _ _ =>
+                if layoutAtOrBelow st1 col then
+                  ps0 st1 HandleClauseNotIndented
+                else
+                  withLayout (LayoutBlock col) st1 (
+                      \stH =>
+                        Vunac.Base.Check.step (parseHandlerClauses (fuel - 1) stH col Nothing []) (
+                            \blk, st2 =>
+                              case blk of
+                                HandlerBlock retOpt clauses =>
+                                  Vunac.Base.Check.bind (withClauseOps clauses) (
+                                      \p =>
+                                        case p of
+                                          (kName, ops) =>
+                                            case ops of
+                                              [] => ps0 st2 HandleNeedsOpClause
+                                              _ =>
+                                                let
+                                                  sp = detachedNodeRef (spanOf st st2)
+                                                  handlerExpr = EApp (EVar (reservedText RsHandler) sp) [handleRetExpr retOpt sp, handleOpLam ops kName sp] sp
+                                                in OkC (handlerExpr, st2)
+                                    )
+                          )
+                    )
+      )
+
+-- | `handler` 子句循环：首条可以是 `return`，其余与 `with` 子句同列。
+parseHandlerClauses : Int -> PState -> Int -> Maybe (String, Expr, NodeRef) -> List WithClause -> Check (HandlerBlock, PState)
+parseHandlerClauses fuel st clauseCol retOpt acc =
+  if fuel <= 0 then
+    icFuel "parser"
+  else if isEof st then
+    OkC (HandlerBlock retOpt (reverse acc), st)
+  else
+    case peekPos st of
+      Pos _line col _ _ =>
+        if col < clauseCol then
+          OkC (HandlerBlock retOpt (reverse acc), st)
+        else if col > clauseCol then
+          if clauseBlockEndsAt st then OkC (HandlerBlock retOpt (reverse acc), st) else ps0 st WithClauseNotIndented
+        else if isReturnClauseHead st then
+          case retOpt of
+            Just _ => ps0 st HandleReturnMisplaced
+            Nothing =>
+              case acc of
+                _ :: _ => ps0 st HandleReturnMisplaced
+                [] =>
+                  Vunac.Base.Check.step (parseHandleRetClause (fuel - 1) st) (
+                      \p, st2 =>
+                        case p of
+                          (x, body, rsp) => parseHandlerClauses (fuel - 1) st2 clauseCol (Just (x, body, rsp)) acc
+                    )
+        else if atWithClauseHead st then
+          Vunac.Base.Check.step (parseWithClause (fuel - 1) st) (\c, st2 => parseHandlerClauses (fuel - 1) st2 clauseCol retOpt (c :: acc))
+        else
+          OkC (HandlerBlock retOpt (reverse acc), st)
+
+-- | 子句块之后更深但仍属于外层收尾的 token：闭括号 / `,`（`handler` 是表达式，
+-- 子句块可以收在实参位置）。
+clauseBlockEndsAt : PState -> Bool
+clauseBlockEndsAt st =
+  case peekTok st of
+    PTok (TSym ",") _ => True
+    PTok tok _ => closesBracket tok
+    _ => False
 
 parseIf : Int -> PState -> Check (Expr, PState)
 parseIf fuel st =

@@ -1,0 +1,79 @@
+import Base
+-- `handler` 一等值：顶层绑定 + 签名后多处复用（不同 body、不同结果类型），`return` 子句
+-- 把答案类型改成 `Result a`，handler 作为普通参数传入再用 `with` 装上，并与作用域
+-- `with fun …` 混在同一程序里。
+import Base.Effect.Core as Eff
+import Base.Effect.Console as EffConsole
+import Base.Effect.Error as EffError
+import Base.Data.Nat as Nat
+import Base.Data.Result as Result
+
+-- 顶层 handler 值：签名给出被处理的行首与答案类型，使用点各自实例化 `r` / `a`。
+mockConsole : {r : Row} -> {a : Type} -> Eff (EffLabel ConsoleOp :: r) a -> Eff r a
+mockConsole =
+  handler
+    fun Print s -> natFromInt (strLength s)
+    fun EPrint s -> 0
+
+-- `return` 子句把答案类型改成 `Result a`：`Throw` 丢弃续延，正常返回包成 `Ok`。
+recover : {r : Row} -> {a : Type} -> Eff (EffLabel ErrorOp :: r) a -> Eff r (Result a)
+recover =
+  handler
+    return x -> Ok x
+    ctl Throw msg k -> Err msg
+
+-- handler 是普通值：可以作为参数传进来，再用 `with` 装上。
+runWith : {r : Row} -> {a : Type} -> (Eff (EffLabel ConsoleOp :: r) a -> Eff r a) -> Eff (EffLabel ConsoleOp :: r) a -> Eff r a
+runWith h comp =
+  do
+    with h
+    x <- comp
+    pure x
+
+-- 同一个 handler 值的第一处使用：答案是 `Nat`。
+first : Eff [] Nat
+first =
+  do
+    with mockConsole
+    a <- perform (Print "ab")
+    b <- perform (EPrint "ignored")
+    pure (a + natFromInt b)
+
+-- 第二处使用：答案是 `Int`（同一个值按使用点重新实例化）。
+second : Eff [] Int
+second =
+  do
+    with mockConsole
+    n <- perform (Print "abc")
+    pure (natToInt n * 10)
+
+-- `with` 装上一等值：答案类型由 handler 的 `return` 子句决定（`Result a`）。
+thrown : Eff [] (Result Int)
+thrown =
+  do
+    with recover
+    perform (Throw "with")
+
+-- 一等值与作用域子句形式混用：`with fun …` 一次处理整个 ConsoleOp 族。
+mixed : Eff [] Int
+mixed =
+  do
+    a <- first
+    b <- second
+    c <- runWith mockConsole (perform (Print "abcd"))
+    d <-
+      do
+        with
+          fun Print s -> 1
+          fun EPrint s -> 2
+        perform (Print "x")
+    e <- thrown
+    let boom = runPure (recover (perform (Throw "boom") : Eff (EffLabel ErrorOp :: Nil) Int))
+    let fine = runPure (recover (pure 7 : Eff (EffLabel ErrorOp :: Nil) Int))
+    let boomVal = Result.withDefault (0 - 1) boom
+    let fineVal = Result.withDefault (0 - 1) fine
+    let thrownVal = Result.withDefault (0 - 1) e
+    pure (natToInt a + b + natToInt c + natToInt d + boomVal + fineVal + thrownVal)
+
+main : Eff [] Int
+main = mixed
