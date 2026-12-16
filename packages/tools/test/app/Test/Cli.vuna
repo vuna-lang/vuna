@@ -306,6 +306,7 @@ suiteOptsOf parsed jobs timeout exec shard repeat seed names =
     exec
     (flagSet parsed "verify-compile")
     (flagSet parsed "explain")
+    (fromMaybe "closure" (flagValue parsed "changed-scope"))
 
 -- | 内部：`--repeat N`（缺省 1）。
 suiteRepeatOf : Parsed -> Check Int

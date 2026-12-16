@@ -48,6 +48,7 @@ import qualified Test.Source as TSource
 import Vuna.Toolkit.SourceScan
 import Vuna.Toolkit.Changed.Compute
 import Vuna.Toolkit.Changed.Model
+import Vuna.Toolkit.Changed.Case as TChanged
 import Vuna.Lint
 import Vuna.Fmt.Cli
 import Vuna.Toolchain.Inspect.Map as InspectIndex
@@ -852,10 +853,6 @@ stripRoot env path =
 isGlobalPath : String -> Bool
 isGlobalPath path = path == "vuna.toml" || startsWith "checks/ledger/" path
 
--- | 内部：两个路径是否互相沾到（相等、互为前缀）。
-pathTouches : String -> String -> Bool
-pathTouches changed rel = changed == rel || startsWith changed rel || startsWith rel changed
-
 -- | 内部：case 依赖的路径（相对仓库根）；`Broken` 没有路径。
 casePaths : Env -> Case -> List String
 casePaths env c = map (stripRoot env) c.caseInputs
@@ -872,33 +869,48 @@ ownerPackage : String -> String
 ownerPackage "vunac-base" = "compiler-base"
 ownerPackage owner = owner
 
--- | 内部：`lib` 闭包 / `app` 改动的包直接命中；`tests/` 夹具改动按输入路径精确匹配。
-caseAffected : Env -> ChangedResult -> Case -> Bool
-caseAffected env cr c =
-  let
-    owner = ownerPackage $ ownerOf $ caseNameOf c
-    paths = casePaths env c
-    testPaths = mapMaybe testChangePath cr.crFiles
-  in memName owner cr.crCodeDirs
-    || memName owner cr.crTestDirs || any (\rel => any (\p => pathTouches p rel) testPaths) paths
-
--- | 内部：测试面改动路径（`tests/` / 夹具）。
-testChangePath : FileChange -> Maybe String
-testChangePath f = if kindEq f.fcKind CTest then Just f.fcPath else Nothing
+-- | 内部：`--changed` 的传播口径 → 受影响的包目录与 test 一跳目录。
+--
+-- `seeds` 只认直接改动的 `lib/` / `app/` 包（本地开发循环），`closure` 沿包依赖图取
+-- 反向闭包（PR / 合并队列）。测试面改动两条口径都由输入路径精确匹配，不受影响。
+scopeDirs : String -> ChangedResult -> (List String, List String)
+scopeDirs scope cr =
+  if scope == "seeds" then (cr.crSeedDirs, []) else (cr.crCodeDirs, cr.crTestDirs)
 
 -- | 内部：谓词在列表上是否存在命中（本模块不用 base 的入口）。
 any : (a -> Bool) -> List a -> Bool
 any pred [] = False
 any pred (x :: rest) = if pred x then True else any pred rest
 
+-- | 内部：改动里是否有全局路径（影响所有 case）。
+anyGlobalChange : List FileChange -> Bool
+anyGlobalChange [] = False
+anyGlobalChange (f :: rest) = if isGlobalPath (fcPath f) then True else anyGlobalChange rest
+
 -- | 内部：`--changed <rev>` 过滤：只留下受改动影响的 case。git 失败时不过滤。
-changedFilter : {r : Row} -> Env -> String -> List Case -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (List Case)
-changedFilter env rev cases =
+changedFilter : {r : Row} -> Env -> String -> String -> List Case -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (List Case)
+changedFilter env rev scope cases =
   do
     result <- computeChanged env.envRoot rev
     case result of
       ErrC _ => pure cases
-      OkC cr => if any (\f => isGlobalPath (fcPath f)) cr.crFiles then pure cases else pure (filter (caseAffected env cr) cases)
+      OkC cr =>
+        if anyGlobalChange cr.crFiles then
+          pure cases
+        else
+          let
+            dirs = scopeDirs scope cr
+          in pure (filter (affectedBy env dirs cr) cases)
+
+-- | 内部：一个 case 是否落在 `(代码目录, test 目录)` 与测试面改动里。
+affectedBy : Env -> (List String, List String) -> ChangedResult -> Case -> Bool
+affectedBy env dirs cr c =
+  TChanged.caseTouched
+    (firstOf dirs)
+    (secondOf dirs)
+    cr.crFiles
+    (ownerPackage $ ownerOf $ caseNameOf c)
+    (casePaths env c)
 
 runNext : {r : Row} -> Env -> SuiteOpts -> Suite -> List String -> List Case -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: MutOp :: r) Int
 runNext env opts suite knownIds cases =
@@ -1132,17 +1144,17 @@ listSuiteNext env opts suite cases =
     _ <- printLine (TDriver.renderList driver)
     pure 0
 
--- | `--inventory`：每个 case 一行 JSON（id / owner / family / cost / matrix / areas / backends），
+-- | `--inventory`：每个 case 一行 JSON（id / owner / family / cost / matrix / areas / backends / stages / inputs），
 -- 不编译也不执行。`--all` 时各 suite 依次输出，供文档数字与切片下限生成器消费。
-printInventory : {r : Row} -> List Case -> Eff (EffLabel ConsoleOp :: r) Int
-printInventory cases =
+printInventory : {r : Row} -> Env -> List Case -> Eff (EffLabel ConsoleOp :: r) Int
+printInventory env cases =
   do
-    _ <- mapM (\c => printLine (inventoryLine c)) cases
+    _ <- mapM (\c => printLine (inventoryLine env c)) cases
     pure 0
 
 -- | 内部：inventory 的一行 JSON。
-inventoryLine : Case -> String
-inventoryLine c =
+inventoryLine : Env -> Case -> String
+inventoryLine env c =
   TInventory.inventoryJson
     c.caseName
     c.caseCost
@@ -1150,6 +1162,7 @@ inventoryLine c =
     (areasOfCase c)
     (Matrix.targetsOf c.caseMatrix)
     (TStage.stageNames c.caseStages)
+    (map (stripRoot env) c.caseInputs)
 
 -- | 内部：case 的 `area:<名>` tag → 名字。
 areasOfCase : Case -> List String
@@ -1497,10 +1510,10 @@ runSuiteOnce sess opts suite =
       _ <- if opts.suiteListOnly || opts.suiteExplain then pure 0 else if opts.suiteInventory then pure 0 else warmIfacesAt env storeRoot
       cases1 <-
         case opts.suiteChanged of
-          Just rev => changedFilter env rev cases0
+          Just rev => changedFilter env rev opts.suiteChangedScope cases0
           Nothing => pure cases0
       cases <- if opts.suiteLastFailed then filterLastFailed env cases1 else pure cases1
-      result <- if opts.suiteExplain then explainSuite env cases else if opts.suiteInventory then printInventory discovered else if opts.suiteListOnly then listSuiteNext env opts suite cases else runNext env opts suite (map caseNameOf discovered) cases
+      result <- if opts.suiteExplain then explainSuite env cases else if opts.suiteInventory then printInventory env discovered else if opts.suiteListOnly then listSuiteNext env opts suite cases else runNext env opts suite (map caseNameOf discovered) cases
       _ <- childRunIn "/" ["rm", "-rf", tmp]
       pure result
 
