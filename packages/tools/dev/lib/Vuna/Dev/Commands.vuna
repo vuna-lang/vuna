@@ -72,6 +72,20 @@ devCommands =
       []
       ["输出 `ROOT/docs/.generated/errors.md` 与同源 JSON；生成物不入 git。"],
     topCmd
+      ["env"]
+      GDev
+      "编译器与运行时读取的环境变量（名字 / 层 / 默认 / 语义）"
+      "vuna-dev env list"
+      []
+      [],
+    subCmd
+      ["env", "list"]
+      GDev
+      "环境变量名单；名字的唯一真源是 `Vunac.Base.EnvVar`"
+      "vuna-dev env list"
+      []
+      [],
+    topCmd
       ["changed"]
       GDev
       "按 git diff 分类改动并以包图计算受影响包"

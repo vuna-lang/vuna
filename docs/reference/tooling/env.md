@@ -4,14 +4,14 @@
 `checks/` 脚本都从这里读取开关。本页只写口径与边界；每个变量的取值语义归它所属的域页
 （[native 运行时](../backends/native-runtime.md)、[观测](observability.md)、
 [日志](logging.md)、[缓存](../compiler/cache.md)、[测试](testing.md)、
-[门禁](verify.md)），名单以读取点为准（`rg 'envGetEnv "'`）。
+[门禁](verify.md)）；变量名收在闭合枚举 `Vunac.Base.EnvVar` 里，名单用 `vuna-dev env list` 查看。
 
 ## 1. 分层
 
 | 层 | 谁读 | 在哪里注入 |
 | --- | --- | --- |
 | 编译器进程 | `Vunac.Driver.*` / `Vunac.Loader` / `Vunac.Frontend` | devShell、`checks/*.sh`、CI、调用方手动导出 |
-| 生成产物运行时 | `Vuna.Target.Native.*`（键在 `nativeGcRodata` / `Runtime` / `ObsRuntime` / `LogRuntime` 里） | 运行产物的进程环境；`spawn` / `runIn` 默认剔除 `VUNA_NATIVE_*`，除非 `VUNA_NATIVE_INHERIT=1` |
+| 生成产物运行时 | `Vuna.Target.Native.*`（rodata 键取自 `Vunac.Base.EnvVar` 的运行时层） | 运行产物的进程环境；`spawn` / `runIn` 默认剔除 `VUNA_NATIVE_*`，除非 `VUNA_NATIVE_INHERIT=1` |
 | 工具插件 | `Vuna.Fmt.*` / `Vuna.Lint.*` / `Vuna.Repl.*` / `Test.*` / `Vuna.Toolchain.*` | 同上；测试引擎另用 `VUNA_CASE_*` 给 case 子进程 |
 | 门禁脚本 | `checks/*.sh`、`bench/*.sh` | 脚本内部缺省值 + 调用方覆盖 |
 
@@ -35,6 +35,13 @@ Vuna 代码统一走 `Base.Effect.Env`：`envGetEnv` 读原始字符串，`envGe
 归成 `Nothing`。布尔 / 数值的解析就地在读取点完成（`v == "1"` / `parseIntOr`），不要在别处再包一层
 「非空即开」的约定。
 
+名字不从调用点拼字面量：读取点写 `envGetEnv (envVarName EVLog)`，native 运行时的 rodata 键同样
+`envVarName … ++ strPack [0]`。名字 / 层 / 默认值 / 语义的闭合集合是 `Vunac.Base.EnvVar`
+（`deriving (Enumerate)`），四个访问器按构造子穷尽匹配，改名只动那一处。名单用
+`vuna-dev env list` 查看，本页不维护第二份；该命令只列编译器与产物运行时的键，工具插件
+自己的 `VUNA_*` 键按 §1 的工具行归各工具。
+
+
 `sendCore` 之外的直接读原语（`@vuna@host@getenv`）只允许出现在 base 的 handler 与 native
 运行时内部。
 
@@ -44,6 +51,9 @@ stage 0 是 `bootstrap.lock` 指向的已发布二进制，它按**当时的名�
 设置的键（`VUNA_BASE` / `VUNA_PKG_STATE` / `VUNA_IFACE_WRITE_OFF` / `VUNA_ELAB_FULL` /
 `VUNA_BOOTSTRAP` / `VUNA_BUILD_*`）在锚点前进之前不能改名；要改的按仓库规则写进 `TODO.md`
 与代码点的 `-- BOOTSTRAP-TODO(<version>)`，等下一次发布后再删旧名。
+
+`VUNA_PAR_THREADS` 是基础层例外：它由 `Base.Thread.Par` 读，而 `Base` 在 compiler-base 之下，
+不能反向依赖 `Vunac.Base.EnvVar`；这一处名字仍写在读取点。
 
 同一条约束也管**产物的运行时键**（`VUNA_NATIVE_*` / `VUNA_OBS_*` / `VUNA_LOG*`）：门禁与测试用
 stage 0 编译夹具，产物的读取逻辑来自锚点，改名后新名字在锚点前进前不会生效。因此默认开开关

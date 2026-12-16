@@ -15,6 +15,7 @@ import Vuna.Target.Native.Render
 import Vuna.Ir.Codec
 import Vuna.Ir.Model
 import Vunac.Base.Capabilities
+import Vunac.Base.EnvVar
 import Vunac.Base.Diagnostic
 import Vunac.Base.ErrorCatalog.Codegen
 import Vunac.Base.Diagnostic.Codec
@@ -125,7 +126,7 @@ execute f program =
 stageChecksWanted : {r : Row} -> Eff (EffLabel EnvOp :: r) Bool
 stageChecksWanted =
   do
-    mode <- envGetEnv "VUNA_STAGE_CHECK"
+    mode <- envGetEnv (envVarName EVStageCheck)
     pure (mode == "all")
 
 -- | 写诊断回传文件（错误路径退出 2）。

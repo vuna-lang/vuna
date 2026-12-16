@@ -17,6 +17,7 @@ module Vunac.Frontend.Packages.Pkg where
 
 import Base
 import Vunac.Base.Check
+import Vunac.Base.EnvVar
 import Vunac.Base.ErrorCatalog.Package
 import Vunac.Frontend.Manifest
 import Vunac.Frontend.Canonical.Pkg
@@ -1156,7 +1157,7 @@ firstExistingBase original (dir :: rest) =
 export locateBase : {r : Row} -> Unit -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check String)
 locateBase _ =
   do
-    env <- envGetEnv "VUNA_BASE"
+    env <- envGetEnv (envVarName EVBase)
     if env == "" then
       do
         exe <- envExecPath

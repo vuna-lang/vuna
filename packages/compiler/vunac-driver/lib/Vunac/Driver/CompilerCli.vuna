@@ -20,6 +20,7 @@ import Vunac.Loader.Modules
 import Vunac.Loader.CompilerId
 import Vunac.Base.Diagnostic.Dedupe
 import Vunac.Base.ErrorCatalog.Usage
+import Vunac.Base.EnvVar
 import Vunac.Frontend.Packages.Pkg
 import Vunac.Frontend.Parser
 import Vunac.Base.Walk
@@ -1859,7 +1860,7 @@ testsWarmMinFiles = 20
 testsShardCount : {r : Row} -> CliOpts -> Int -> Eff (EffLabel EnvOp :: r) Int
 testsShardCount o files =
   do
-    raw <- envGetEnv "VUNA_CHECK_SHARDS"
+    raw <- envGetEnv (envVarName EVCheckShards)
     par <- Thread.parallelism
     let
       fromFlag =

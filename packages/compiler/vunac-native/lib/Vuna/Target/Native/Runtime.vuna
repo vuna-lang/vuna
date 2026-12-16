@@ -30,6 +30,7 @@ import Vuna.Target.Native.Model
 import Vuna.Target.Native.ObsRuntime
 import Vuna.Target.Native.Pal
 import Vuna.Target.Native.Select
+import Vunac.Base.EnvVar
 
 -- ---------------------------------------------------------------
 -- 常量与只读数据
@@ -61,19 +62,19 @@ nativeStackDefaultMb = 512
 
 -- | 限制相关的 env 键与路径（NUL 结尾；启动时直接在 `envp` 上扫描，不经过分配器）。
 memLimitKey : String
-memLimitKey = "VUNA_NATIVE_MEM_LIMIT" ++ strPack [0]
+memLimitKey = envVarName EVNativeMemLimit ++ strPack [0]
 
 stackKey : String
-stackKey = "VUNA_NATIVE_STACK_MB" ++ strPack [0]
+stackKey = envVarName EVNativeStackMb ++ strPack [0]
 
 timeoutKey : String
-timeoutKey = "VUNA_NATIVE_TIMEOUT_MS" ++ strPack [0]
+timeoutKey = envVarName EVNativeTimeoutMs ++ strPack [0]
 
 cpusKey : String
-cpusKey = "VUNA_NATIVE_CPUS" ++ strPack [0]
+cpusKey = envVarName EVNativeCpus ++ strPack [0]
 
 inheritKey : String
-inheritKey = "VUNA_NATIVE_INHERIT" ++ strPack [0]
+inheritKey = envVarName EVNativeInherit ++ strPack [0]
 
 -- | 子进程默认不继承的 env 前缀（`VUNA_NATIVE_INHERIT=1` 时原样传）。
 nativeEnvPrefix : String
@@ -242,7 +243,7 @@ nativeTrapRodata =
 export nativeRodata : List NativeRodata
 nativeRodata =
   append
-    [NativeRodata (nativeDataLabel "true") "True", NativeRodata (nativeDataLabel "false") "False", NativeRodata (nativeDataLabel "nl") "\n", NativeRodata (nativeDataLabel "divzero") divZeroMessage, NativeRodata (nativeDataLabel "oom") oomMessage, NativeRodata (nativeDataLabel "mem_limit") memLimitMessage, NativeRodata (nativeDataLabel "timeout") timeoutMessage, NativeRodata (nativeDataLabel "err_prefix") errPrefix, NativeRodata (nativeDataLabel "assert_prefix") assertPrefix, NativeRodata (nativeDataLabel "todo_prefix") todoPrefix, NativeRodata (nativeDataLabel "impossible") impossibleMessage, NativeRodata (nativeDataLabel "unhandled") unhandledMessage, NativeRodata (nativeDataLabel "array_oob") arrayOobMessage, NativeRodata (nativeDataLabel "path_long") pathTooLongMessage, NativeRodata (nativeDataLabel "thread_limit") threadLimitMessage, NativeRodata (nativeDataLabel "thread_table") threadTableMessage, NativeRodata (nativeDataLabel "join_after_detach") joinAfterDetachMessage, NativeRodata (nativeDataLabel "detach_after_join") detachAfterJoinMessage, NativeRodata (nativeDataLabel "thread_joining") threadJoiningMessage, NativeRodata (nativeDataLabel "rmtree_deep") rmtreeDeepMessage, NativeRodata (nativeDataLabel "proc_self_exe") ("/proc/self/exe" ++ strPack [0]), NativeRodata (nativeDataLabel "tmp_suffix") (".tmp" ++ strPack [0]), NativeRodata (nativeDataLabel "sh_path") ("/bin/sh" ++ strPack [0]), NativeRodata (nativeDataLabel "sh_dash_c") ("-c" ++ strPack [0]), NativeRodata (nativeDataLabel "dev_ptmx") ("/dev/ptmx" ++ strPack [0]), NativeRodata (nativeDataLabel "dev_pts") ("/dev/pts/" ++ strPack [0]), NativeRodata (nativeDataLabel "path_env") ("PATH" ++ strPack [0]), NativeRodata (nativeDataLabel "env_mem_limit") memLimitKey, NativeRodata (nativeDataLabel "env_stack") stackKey, NativeRodata (nativeDataLabel "env_timeout") timeoutKey, NativeRodata (nativeDataLabel "env_cpus") cpusKey, NativeRodata (nativeDataLabel "env_inherit") inheritKey, NativeRodata (nativeDataLabel "env_fiber_selftest") fiberEnvKey, NativeRodata (nativeDataLabel "env_prefix") nativeEnvPrefix, NativeRodata (nativeDataLabel "cg_cpu_max") cgroupCpuMaxPath, NativeRodata (nativeDataLabel "vdso_clock") ("clock_gettime" ++ strPack [0]), NativeRodata (nativeDataLabel "env_no_vdso") ("VUNA_NATIVE_NO_VDSO" ++ strPack [0])]
+    [NativeRodata (nativeDataLabel "true") "True", NativeRodata (nativeDataLabel "false") "False", NativeRodata (nativeDataLabel "nl") "\n", NativeRodata (nativeDataLabel "divzero") divZeroMessage, NativeRodata (nativeDataLabel "oom") oomMessage, NativeRodata (nativeDataLabel "mem_limit") memLimitMessage, NativeRodata (nativeDataLabel "timeout") timeoutMessage, NativeRodata (nativeDataLabel "err_prefix") errPrefix, NativeRodata (nativeDataLabel "assert_prefix") assertPrefix, NativeRodata (nativeDataLabel "todo_prefix") todoPrefix, NativeRodata (nativeDataLabel "impossible") impossibleMessage, NativeRodata (nativeDataLabel "unhandled") unhandledMessage, NativeRodata (nativeDataLabel "array_oob") arrayOobMessage, NativeRodata (nativeDataLabel "path_long") pathTooLongMessage, NativeRodata (nativeDataLabel "thread_limit") threadLimitMessage, NativeRodata (nativeDataLabel "thread_table") threadTableMessage, NativeRodata (nativeDataLabel "join_after_detach") joinAfterDetachMessage, NativeRodata (nativeDataLabel "detach_after_join") detachAfterJoinMessage, NativeRodata (nativeDataLabel "thread_joining") threadJoiningMessage, NativeRodata (nativeDataLabel "rmtree_deep") rmtreeDeepMessage, NativeRodata (nativeDataLabel "proc_self_exe") ("/proc/self/exe" ++ strPack [0]), NativeRodata (nativeDataLabel "tmp_suffix") (".tmp" ++ strPack [0]), NativeRodata (nativeDataLabel "sh_path") ("/bin/sh" ++ strPack [0]), NativeRodata (nativeDataLabel "sh_dash_c") ("-c" ++ strPack [0]), NativeRodata (nativeDataLabel "dev_ptmx") ("/dev/ptmx" ++ strPack [0]), NativeRodata (nativeDataLabel "dev_pts") ("/dev/pts/" ++ strPack [0]), NativeRodata (nativeDataLabel "path_env") ("PATH" ++ strPack [0]), NativeRodata (nativeDataLabel "env_mem_limit") memLimitKey, NativeRodata (nativeDataLabel "env_stack") stackKey, NativeRodata (nativeDataLabel "env_timeout") timeoutKey, NativeRodata (nativeDataLabel "env_cpus") cpusKey, NativeRodata (nativeDataLabel "env_inherit") inheritKey, NativeRodata (nativeDataLabel "env_fiber_selftest") fiberEnvKey, NativeRodata (nativeDataLabel "env_prefix") nativeEnvPrefix, NativeRodata (nativeDataLabel "cg_cpu_max") cgroupCpuMaxPath, NativeRodata (nativeDataLabel "vdso_clock") ("clock_gettime" ++ strPack [0]), NativeRodata (nativeDataLabel "env_no_vdso") (envVarName EVNativeNoVdso ++ strPack [0])]
     (append nativeGcRodata nativeTrapRodata)
 
 -- | `_start` 从初始栈拷下来的进程入参（`argc` / `argv` / `envp`）。
@@ -2668,7 +2669,7 @@ fiberPerfIters = 100000
 
 -- | 自检开关的 env 键（NUL 结尾）。
 fiberEnvKey : String
-fiberEnvKey = "VUNA_NATIVE_FIBER_SELFTEST" ++ strPack [0]
+fiberEnvKey = envVarName EVNativeFiberSelftest ++ strPack [0]
 
 -- | 每个 fiber 的栈容量（不含 4 KiB 护栏页）。
 --

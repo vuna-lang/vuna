@@ -19,6 +19,7 @@ import Base.Data.String as String
 import Vuna.Target.Native.Abi
 import Vuna.Target.Native.Model
 import Vuna.Target.Native.Pal
+import Vunac.Base.EnvVar
 
 -- ---------------------------------------------------------------
 -- 全局状态（`.bss`）
@@ -81,19 +82,19 @@ csv s = s ++ nul
 
 -- | `VUNA_LOG` 的 C 串键。
 envLevelKey : String
-envLevelKey = csv "VUNA_LOG"
+envLevelKey = csv (envVarName EVLog)
 
 -- | `VUNA_LOG_SCOPE` 的 C 串键。
 envScopeKey : String
-envScopeKey = csv "VUNA_LOG_SCOPE"
+envScopeKey = csv (envVarName EVLogScope)
 
 -- | `VUNA_LOG_FORMAT` 的 C 串键。
 envFormatKey : String
-envFormatKey = csv "VUNA_LOG_FORMAT"
+envFormatKey = csv (envVarName EVLogFormat)
 
 -- | `VUNA_LOG_FILE` 的 C 串键。
 envFileKey : String
-envFileKey = csv "VUNA_LOG_FILE"
+envFileKey = csv (envVarName EVLogFile)
 
 -- | 阈值名 `off`。
 nameOff : String
