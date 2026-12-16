@@ -25,7 +25,7 @@ exit = 0
 out-contains = ["iface-write="]
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'test -d \"$TMPDIR/44a-store/state/elab\" && test ! -d \"$TMPDIR/44a-store/objects/module-iface\" && test ! -d \"$TMPDIR/44a-store/objects/pkg-summary\"'"]
+exec = ["sh", "-c", "sh -c 'test -n \"$(find \"$TMPDIR/44a-store/state\" -type f -path \"*/elab/*\" | head -1)\" && test ! -d \"$TMPDIR/44a-store/objects/module-iface\" && test ! -d \"$TMPDIR/44a-store/objects/pkg-summary\"'"]
 merge = true
 timeout = 300
 exit = 0
