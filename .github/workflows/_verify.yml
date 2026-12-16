@@ -28,6 +28,20 @@ on:
         required: false
         type: string
         default: ""
+      # bump 门禁通过后写出 proof（`proof-<digest>`），release 只发布有 proof 的 tree。
+      # 三项都由 bump 的 chain job 给出；空 = 本 profile 不产出 proof。
+      proof-digest:
+        required: false
+        type: string
+        default: ""
+      proof-stage0-sha256:
+        required: false
+        type: string
+        default: ""
+      proof-stage2-sha256:
+        required: false
+        type: string
+        default: ""
     secrets:
       CACHIX_AUTH_TOKEN:
         required: false
@@ -47,11 +61,22 @@ jobs:
       warm: ${{ steps.plan.outputs.warm }}
       side: ${{ steps.plan.outputs.side }}
       native: ${{ steps.plan.outputs.native }}
+      registry-digest: ${{ steps.reg.outputs.digest }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
           ref: ${{ inputs.ref }}
+
+      # 门禁实现的指纹：登记项 + 规划 / 执行代码 + 两个 workflow。proof 绑定它，
+      # 防止「门禁登记变了但还复用旧绿」。
+      - name: registry digest
+        id: reg
+        run: |
+          digest=$(find checks packages/tools/dev/lib/Vuna/Dev/Verify \
+            .github/workflows/verify.yml .github/workflows/_verify.yml \
+            -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
 
       # `type:*` / `bootstrap` 是 plan 唯一的非路径输入；路径维度由 `--changed` 在 plan 里用包图
       # 计算。这里只做 git 与 gh 读操作，不装 Nix；`code` / `test` / `ci` / `docs` / `meta` /
@@ -258,10 +283,45 @@ jobs:
     needs: [plan, run]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: aggregate
         run: |
           echo "plan=${{ needs.plan.result }} run=${{ needs.run.result }}"
           test "${{ needs.plan.result }}" = success
           test "${{ needs.run.result }}" = success -o "${{ needs.run.result }}" = skipped
+
+      # bump 门禁的产物：读数（release 资产）与 proof（release 的发布前提）。
+      # 只有 aggregate 通过才会走到这里。
+      - name: 汇总读数
+        if: success() && inputs.proof-digest != ''
+        uses: actions/download-artifact@v4
+        with:
+          pattern: readings-*
+          path: .ci/release-readings
+          merge-multiple: true
+      - uses: actions/upload-artifact@v4
+        if: success() && inputs.proof-digest != ''
+        with:
+          name: release-readings
+          path: .ci/release-readings
+          retention-days: 30
+          if-no-files-found: ignore
+      - name: 写 proof
+        if: success() && inputs.proof-digest != ''
+        env:
+          DIGEST: ${{ inputs.proof-digest }}
+          STAGE0: ${{ inputs.proof-stage0-sha256 }}
+          STAGE2: ${{ inputs.proof-stage2-sha256 }}
+          REGISTRY: ${{ needs.plan.outputs.registry-digest }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          jq -n --arg d "$DIGEST" --arg s0 "$STAGE0" --arg s2 "$STAGE2"             --arg r "$REGISTRY" --arg run "$RUN_ID" \
+            '{digest:$d, stage0Sha256:$s0, stage2Sha256:$s2, registryDigest:$r, runId:$run}' > proof.json
+          cat proof.json
+      - uses: actions/upload-artifact@v4
+        if: success() && inputs.proof-digest != ''
+        with:
+          name: proof-${{ inputs.proof-digest }}
+          path: proof.json
+          retention-days: 30

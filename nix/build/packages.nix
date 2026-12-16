@@ -621,6 +621,45 @@ let
     strip = false;
   };
 
+  # 自举链的每一跳：上一跳的编译器用 `--opt 3` 与全新包状态编当前源码。口径与
+  # `scripts/release/bootstrap.sh` 相同；派生化让 bump / release / 门禁共享 store 缓存
+  # （输入只由源码与锚点决定）。保留 `pack` 的伴生文件与 `.s` 审计集，产物不 strip
+  # （发布资产就是 `pack` 的输出）。
+  chainStage =
+    { stage, compiler }:
+    mkStage {
+      name = "vunac-${stage}-${version}";
+      description = "vuna bootstrap ${stage} for x86-64 native";
+      mainProgram = "vunac";
+      strip = false;
+      build = ''
+        cp -r ${srcFor "native" pkgDeps.vunac}/packages packages
+        chmod -R u+w packages
+        ${installBuiltinArtifacts}
+        mkdir -p "$out" "$TMPDIR/state"
+        export VUNA_PKG_STATE="$TMPDIR/state"
+        export VUNA_ELAB_FULL=1
+        export VUNA_IFACE_WRITE_OFF=1
+        ${compiler}/bin/vunac pack --target native --opt 3 --out "$TMPDIR/stage" packages/compiler/vunac
+        cp -r "$TMPDIR/stage/." "$out/"
+      '';
+    };
+
+  vunac-stage1 = chainStage {
+    stage = "stage1";
+    compiler = vunac-bootstrap;
+  };
+
+  vunac-stage2 = chainStage {
+    stage = "stage2";
+    compiler = vunac-stage1;
+  };
+
+  vunac-stage3 = chainStage {
+    stage = "stage3";
+    compiler = vunac-stage2;
+  };
+
   # 编译器 + 选定后端插件：产物目录里装哪些 `vuna-target-*` 就是它能直接编哪些目标。
   # native 已内建在 `vunac` 里；wasm 仍是独立进程插件，组装只拷贝、不重编。
   compilerHosts = {
@@ -729,6 +768,9 @@ in
     vunac-native
     vunac-native-debug
     vunac-native-with-wasm
+    vunac-stage1
+    vunac-stage2
+    vunac-stage3
     prewarm-compiler
     prewarm-tools
     # 生态包源码树：三方仓库按 path 依赖（或 `VUNA_BASE`）直接引用，不必从 bundle 里掏。

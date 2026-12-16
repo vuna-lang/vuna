@@ -328,9 +328,10 @@ bootstrap.lock（发布产物 .tar.zst）→（nix 解包 + sha256 校验）→ 
 编译器是 `vunac-native`；`vunac-native-with-<backend>` 只把选定的 wasm 插件拷进同一个
 `bin/`（native 后端在进程内，`-with-native` 是宿主别名）。`vunac-native` 由
 `vunac-bootstrap`（stage 0）编出。开发 / 测试 exec path 与 PR 门禁的编译器都用锚点
-（`vunac-bootstrap`），stage 1 只用于自举门禁；**发布**在同一个 job 里跑完整条链，再用链里的
-stage2 跑 `release` profile 矩阵并重建产品 bundle（`VUNA_BOOTSTRAP_LOCAL`），它与发布资产的
-stage3 逐字节相同（[release.md](reference/process/release.md) §7）。`vuna` 是
+（`vunac-bootstrap`），stage 1 只用于自举门禁；三跳各是一个 Nix 派生
+（`.#vunac-stage1/2/3`），bump 门禁在 stage2 上跑全量并留下 proof，**发布**用同一批派生
+组装产物、重建产品 bundle（`VUNA_BOOTSTRAP_LOCAL`）；stage2 与发布资产的 stage3 逐字节相同
+（[release.md](reference/process/release.md) §7）。`vuna` 是
 面向最终用户的完整捆绑包，Nix 生态
 与自动化不依赖它。入口用可执行文件自身位置做插件发现，所以安装是拷贝而不是链接。改一个插件
 只重建它的派生；编译器身份 `cache-tag` 随每个产物安装
