@@ -1,0 +1,59 @@
+-- | 改动过滤：把 profile 的传播口径与 case 清单折成一份可复用的选择面。
+--
+-- 计划（`verify plan`）与执行（`verify run`）都按同一个口径过滤，所以本地与 CI 在
+-- 同一份 `--changed` 下得到同一组 case。口径只有两档：`seeds` 只认直接改动的包
+-- （本地开发循环），`closure` 沿包依赖图取反向闭包（PR / 合并队列）；`all` 不过滤。
+module Vuna.Dev.Verify.Scope where
+
+import Base
+import Base.Data.List
+import Base.Data.String
+import Vuna.Dev.Verify.Catalog
+import Vuna.Toolkit.Changed.Compute
+import Vuna.Toolkit.Changed.Model
+import Vuna.Toolkit.Changed.Case as TChanged
+
+-- | 一次改动的选择面：受影响包目录 + 测试面改动文件。
+export record CaseScope where
+  -- | 传播口径。
+  scopeMode : ChangedScope
+  -- | 受影响的代码包目录。
+  scopeDirs : List String
+  -- | 受影响包目录（`test-dependencies` 一跳）。
+  scopeTestDirs : List String
+  -- | 逐文件改动（测试面按输入路径精确匹配）。
+  scopeFiles : List FileChange
+
+-- | 不过滤（`main` / `bump` / `release`，或没有 `--changed`）。
+export noScope : CaseScope
+noScope = CaseScope ScopeAll [] [] []
+
+-- | 按 profile 的口径构造选择面。
+export scopeOf : ChangedScope -> ChangedResult -> CaseScope
+scopeOf ScopeSeeds cr = CaseScope ScopeSeeds cr.crSeedDirs [] cr.crFiles
+scopeOf ScopeClosure cr = CaseScope ScopeClosure cr.crCodeDirs cr.crTestDirs cr.crFiles
+scopeOf ScopeAll _ = noScope
+
+-- | 选择面是否生效。
+export scopeActive : CaseScope -> Bool
+scopeActive scope = not (scopeModeAll scope.scopeMode)
+
+-- | 内部：口径是否不做过滤。
+scopeModeAll : ChangedScope -> Bool
+scopeModeAll ScopeAll = True
+scopeModeAll ScopeSeeds = False
+scopeModeAll ScopeClosure = False
+
+-- | 过滤 case 清单；`all` 口径原样返回。
+export filterCases : CaseScope -> List InventoryCase -> List InventoryCase
+filterCases scope cases = if scopeActive scope then filter (scopeTouches scope) cases else cases
+
+-- | 单个 case 是否落在选择面里。
+export scopeTouches : CaseScope -> InventoryCase -> Bool
+scopeTouches scope c =
+  TChanged.caseTouched
+    scope.scopeDirs
+    scope.scopeTestDirs
+    scope.scopeFiles
+    (ownerOfName c.invName)
+    c.invInputs

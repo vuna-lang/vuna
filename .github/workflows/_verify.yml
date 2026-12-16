@@ -196,6 +196,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          # `--changed <base sha>` 在 run job 里复算 case 选择面，需要 base 提交在本地。
+          fetch-depth: 0
           ref: ${{ inputs.ref }}
       - uses: ./.github/actions/setup-nix
         with:
@@ -246,6 +248,7 @@ jobs:
           JOBS: ${{ matrix.item.jobs }}
           ORDER: ${{ matrix.item.order }}
           WARM: ${{ needs.plan.outputs.warm }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || '' }}
           VUNA_ACCEPT: ${{ inputs.accept }}
           OBJECT_DIR: ${{ inputs.compiler-artifact != '' && format('{0}/.ci/compiler', github.workspace) || '' }}
         run: |
@@ -253,6 +256,8 @@ jobs:
           set --
           # shellcheck disable=SC2086
           for ref in $REFS; do set -- "$@" --check "$ref"; done
+          # 与 plan 同一份 `--changed`：切片按改动的选择面过滤 case（profile 决定传播口径）。
+          if [ -n "${BASE_SHA:-}" ]; then set -- "$@" --changed "$BASE_SHA"; fi
           if [ "${{ matrix.item.native }}" = "true" ]; then
             if [ "$WARM" = "tools" ]; then
               devshell=.#check-native

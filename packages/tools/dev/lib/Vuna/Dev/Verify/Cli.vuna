@@ -14,6 +14,7 @@ import Vuna.Toolkit.Cli.Args
 import Vuna.Dev.Verify.Catalog
 import Vuna.Dev.Verify.Inventory
 import Vuna.Dev.Verify.Plan
+import Vuna.Dev.Verify.Scope
 import Vuna.Dev.Verify.Run as Run
 import Vuna.Toolkit.Changed.Compute
 import Vuna.Toolkit.Changed.Graph
@@ -226,7 +227,7 @@ checkCoverage spec =
     precommit =
       case profileOf "precommit" of
         Just p => p
-        Nothing => Profile "precommit" ["fast"] 0 False False 1 "" False
+        Nothing => Profile "precommit" ["fast"] 0 False False 1 "" False ScopeSeeds
     bumpMissing =
       if isJust spec.checkSelect then
         False
@@ -481,21 +482,25 @@ isNonPathLabel l = startsWith "type:" l || l == "bootstrap"
 -- 返回值最后一项是去重上下文（完整计划顺序），执行层按它分配 case。
 planFromArgs : {r : Row} -> Registry -> Parsed -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (Plan, List InventoryCase, List InventoryCase, List PlanItem))
 planFromArgs reg parsed =
-  do
-    changed <- changedLabels reg parsed
-    let
-      explicit =
-        if changed == [] then
-          flagValues parsed "label"
-        else
-          filter isNonPathLabel (flagValues parsed "label")
-      labels = nubNames $ append changed explicit
-      names = flagValues parsed "check"
-      profileName = fromMaybe "pr" (flagValue parsed "profile")
-    case profileOf profileName of
-      Nothing => pure (err "未知 --profile：${profileName}（可选 ${join " / " profileNames}）")
-      Just profile =>
+  let
+    profileName = fromMaybe "pr" (flagValue parsed "profile")
+  in case profileOf profileName of
+    Nothing => pure (err "未知 --profile：${profileName}（可选 ${join " / " profileNames}）")
+    Just profile =>
+      do
+        changedR <- changedResultOf reg parsed
         let
+          changed =
+            case changedR of
+              Nothing => []
+              Just cr => changedPlanLabels profile.profileChangedScope cr
+          explicit = if changed == [] then flagValues parsed "label" else filter isNonPathLabel (flagValues parsed "label")
+          labels = nubNames $ append changed explicit
+          names = flagValues parsed "check"
+          scope =
+            case changedR of
+              Nothing => noScope
+              Just cr => scopeOf profile.profileChangedScope cr
           selected = if names /= [] then mapMaybe (findCheck reg) (map refName names) else selectedSpecs profile labels reg.registryChecks
           needSuite = anySelectFrom FromSuite selected
           needPkg = anySelectFrom FromPkg selected
@@ -503,13 +508,16 @@ planFromArgs reg parsed =
           suiteR <- if needSuite then loadSuiteCases reg else pure (OkC [])
           case suiteR of
             ErrC e => pure (ErrC e)
-            OkC suiteCases =>
+            OkC suiteAll =>
               do
                 pkgR <- if needPkg then loadPkgCases reg else pure (OkC [])
                 case pkgR of
                   ErrC e => pure (ErrC e)
-                  OkC pkgCases =>
-                    if names /= [] then
+                  OkC pkgAll =>
+                    let
+                      suiteCases = filterCases scope suiteAll
+                      pkgCases = filterCases scope pkgAll
+                    in if names /= [] then
                       case namedPlan reg profile names of
                         ErrC e => pure (ErrC e)
                         OkC plan =>
@@ -618,27 +626,37 @@ concatMap2 f (x :: xs) (y :: ys) = f x y :: concatMap2 f xs ys
 maxInt : Int -> Int -> Int
 maxInt a b = if a > b then a else b
 
--- | 内部：`--changed REV` 用分类器派生包 / kind 触发标签（不读 GitHub label）。
-changedLabels : {r : Row} -> Registry -> Parsed -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (List String)
-changedLabels reg parsed =
+-- | 内部：`--changed REV` 的结构化改动结果；未给出或 git 失败时 `Nothing`（不过滤）。
+changedResultOf : {r : Row} -> Registry -> Parsed -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Maybe ChangedResult)
+changedResultOf reg parsed =
   case flagValue parsed "changed" of
-    Nothing => pure []
+    Nothing => pure Nothing
     Just rev =>
       if rev == "" then
-        pure []
+        pure Nothing
       else
         do
           result <- computeChanged reg.registryRoot rev
           case result of
-            ErrC _ => pure []
-            OkC changed => pure (changedPlanLabels changed)
+            ErrC _ => pure Nothing
+            OkC changed => pure (Just changed)
 
 -- | 内部：改动结果 → 计划标签（受影响包 + 非代码 kind + 非包代码面）。
-changedPlanLabels : ChangedResult -> List String
-changedPlanLabels changed =
-  append (map (\p => "pkg:${p}") changed.crImpacted)
+--
+-- `seeds` 口径只认直接改动的包（本地循环），`closure` 用反向闭包（PR / 合并队列）。
+changedPlanLabels : ChangedScope -> ChangedResult -> List String
+changedPlanLabels scope changed =
+  append (map (\p => "pkg:${p}") (impactedPackages scope changed))
     $ append (sideLabels changed.crSide)
     $ append (kindLabels changed.crKinds) (surfaceLabels changed.crFiles)
+
+-- | 内部：口径决定的受影响包集合。
+impactedPackages : ChangedScope -> ChangedResult -> List String
+impactedPackages scope changed =
+  if scopeSeedsOnly scope then
+    nubNames $ append changed.crLib $ append changed.crApp changed.crTest
+  else
+    changed.crImpacted
 
 -- | 内部：分区标签（both 展开成两侧，触发器只需做成员判断）。
 sideLabels : ChangeSide -> List String
