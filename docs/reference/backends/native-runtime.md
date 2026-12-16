@@ -270,6 +270,30 @@ OOM / 内存预算报 live / limit / requested；除零报 lhs / rhs；数组越
 `@vuna@obs@*` 的叶子和高阶 span 都由 `Vuna.Target.Native.ObsRuntime` 实现，见上节
 「观测」；native 产物上 `VUNA_OBS` 生效。
 
+## 线程并行的堆结构
+
+线程（`Base.Thread`）与共享堆 + 全停回收的交界：**work 按线程切，而堆和回收器是进程级单例且
+全停**，所以线程数只增加协调与并发存活集，不增加回收吞吐；进程分片能立即提速，是因为它把堆 /
+回收器 / 锁都变成每进程一份。同一份负载（lint 本仓 755 文件、热状态、12 核）实测：1 进程 1 线程
+18.1 s、4 线程 26.7 s、8 线程 34.7 s，4 进程 11.0 s；累计分配 15.3→20.9→25.2 GB，单轮回收
+13.0→26.0→44.9 ms。
+
+多线程存在时（`rt_thread_count != 0`）分配走线程本地缓冲区：线程块持有 nursery 段
+`[cur, end)`（偏移 160 / 168 / 176）；尺寸类链空时 `tlab_refill` 从本线程段切块，段用完用
+`tls_seg_take` 取 1 MiB 新段并登记到 `rt_segs`；>4 KiB 走共享尺寸类链，>64 MiB 走 huge 链；
+线程退出时 `thread_cache_flush` 把缓存倒回共享链、段留在 `rt_segs` 复用。单线程与 GC 期间
+（`rt_alloc_gate`）仍走全局 bump。
+
+回收仍是共享的两代 mark-sweep（见上）：任何线程触发都停掉所有线程，一轮成本是「所有线程栈 +
+全部存活对象」，没有「只收本线程段」的路径。跨线程边界只有 `spawn`（借用父线程只读图，父线程
+`join` 阻塞）、`join`（结果经线程对象返回，不搬段）、`detach`（退出走 cache flush）；工作线程
+不得把 nursery 指针写进共享可变对象（`MutRef` / 可变容器本来就不是线程安全的）。
+
+运行期机器码由**编译该程序的编译器**发射：插件与产品二进制用锚点的运行期，这层分配结构只在
+用本源码构建的编译器（stage1 及之后）编出的程序里；原生夹具（`105d_native_gc_threads_many`、
+`94_eff_par_map`）直接覆盖它。读数：`VUNA_LINT_WORKERS=N VUNA_NATIVE_GC_LOG=1 vuna-lint lint .`，
+进程分片对照按目录切四份、各 `VUNA_LINT_WORKERS=1`。
+
 ## 模块布局与确定性
 
 - `Native.Model`：寄存器 / 操作数 / 指令 / 函数 / 程序 + `NativeErr`。
@@ -343,46 +367,27 @@ List / record / 用户 `data` 共用同一套对象布局（`[tag]` + 8 字节�
 
 ## 平台层
 
-native 后端不依赖 libc：平台面（`Native.Pal`）的 syscall 号、站点、内核结构与 errno 码表摊平
-在 `checks/data/native-surface.baseline` 里，可直接读。
+native 不依赖 libc：平台面（`Native.Pal`）的 syscall 号、站点、内核结构与 errno 码表摊平在
+`checks/data/native-surface.baseline`，可直接读。
 
-- **依赖的内核面**：进程与入口（`exit` `fork` `execve` `wait4` `kill` `setpgid` `getpgid`
-  `getpid`）、文件系统（`openat` `read` `write` `close` `newfstatat` `getdents64` `mkdirat`
-  `unlinkat` `rename` `rmdir` `symlinkat` `readlink`）、进程环境（`getcwd` `chdir`）、内存与
-  时钟（`mmap`、vDSO `clock_gettime`，fallback syscall 228、`nanosleep`）、终端与信号
-  （`ioctl`(`TCGETS`) `rt_sigaction` `rt_sigprocmask` `rt_sigreturn` `setitimer`
-  `sched_getaffinity` `sched_setaffinity`）。
-- **内核布局知识**：`struct stat`（144 B，`st_mode`@24 / `st_size`@48 / `st_mtim`@88）、
-  `dirent64`、`PATH_MAX`（4096）、`cpu_set_t`（128 B）、`timespec` / `termios` / `itimerval`，
-  以及 errno 码表。
-- **等价于哪一块 libc**：syscall 包装在 `Native.Runtime` 的宿主层（汇编模板）；没有
-  `malloc` / `free`（段链表 + 尺寸类 + 两代标记-清扫，属表示层）；没有 stdio 缓冲 / `printf`
-  格式引擎（裸 `write` + 自己 itoa）；`errno` + 返回值换成线程块的宿主状态槽 + `try*`
-  返回默认值；`memcpy` / `memcmp` 用 `rep movsb` / `repe cmpsb`；`abort()` 换成分类 trap。
-  所以它是一个 **nolibc 级垫片**，不是「重写 libc」；缺的 libc 面（`printf` 格式引擎、locale、
-  浮点格式化、完整 math、`dlopen`、pthread / TLS、`getaddrinfo`）不需要——值表示由代码生成
-  定义，格式化在 `Base.Data.*` 库里。
-- **买到的**：表示权归编译器（64-bit Int、长度头字符串、闭包布局、块头 + 段链表、保守 GC 的
-  死槽清零全部由代码生成与运行时决定）；静态零依赖单文件 ELF
-  （`cc -static -nostdlib -no-pie`）；依赖面收窄到内核与生成的 `.s`（静态链接、无 libc）；产物可审查
-  （`.s` 文件集逐字节确定，是跨后端对拍与自举 fixed point 的前提）。
-- **付的代价**：平台矩阵自己承担（只消化了 x86-64 Linux 一个格子）；错误契约在包装层被重新
-  决定；安全边界手写（读缓冲上界、目录项上限、路径长度、递归深度、argv 拼装、shell 转义）；
-  入口协议由代码生成生成（`_start` 自己从初始栈搬 `argc` / `argv` / `envp`）。
-- **体积与性能**：静态 glibc 会把最小程序从几十 KB 拉到约 780 KB（`freestanding` 更小）；性能
-  差距在噪声级，唯一测得出的差距在内存例程（`rep movsb` / `repe cmpsb`），而 `str_eq` /
-  `str_compare` 已改为 8 字节字比较（`bytes_eq` / `bytes_cmp`）。所以体积维度自维护占优，
-  性能维度不构成选 libc 的依据。读数的量法与位置见
-  [../tooling/performance.md](../tooling/performance.md)。
-- **不变量**：平台知识只允许出现在 `Native.Pal`；`Native.Runtime` 只按名字消费，不写字面量。
-  失败口径：`try*` 符号可以静默返回默认值 + 状态码；**其余宿主符号的失败必须显式可见**
-  （native 分类 trap 并 exit 2，wasm trap；形态各异但都不可静默）。
+- **内核面**：进程与入口（`exit` `fork` `execve` `wait4` `kill` `setpgid`…）、文件系统
+  （`openat` `read` `write` `newfstatat` `getdents64` `mkdirat` `unlinkat` `rename`…）、环境
+  （`getcwd` `chdir`）、内存与时钟（`mmap`、vDSO `clock_gettime`、`nanosleep`）、终端与信号
+  （`ioctl` `rt_sigaction` `setitimer` `sched_getaffinity`…）。布局知识：`struct stat`（144 B）、
+  `dirent64`、`PATH_MAX` 4096、`cpu_set_t` 128 B、`timespec` / `termios` / `itimer` 与 errno 表。
+- **nolibc 级垫片**，不是重写 libc：没有 `malloc` / stdio / `printf` 格式引擎，`memcpy` 用
+  `rep movsb`，`abort()` 换分类 trap；`errno` + 返回值换成线程块状态槽 + `try*` 默认值。
+- **买到的**：表示权归编译器（Int 宽度、字符串长度头、闭包布局、GC 死槽清零），静态零依赖单
+  文件 ELF，`.s` 逐字节确定。**代价**：平台矩阵自己承担（只有 x86-64 Linux），错误契约与安全
+  边界手写，入口 `_start` 自己搬 `argc` / `argv` / `envp`。静态 glibc 会把最小程序拉到约
+  780 KB；性能差距在噪声级（只在内例程上可测，`bytes_eq` / `bytes_cmp` 已用 8 字节字比较）。
+- **不变量**：平台知识只出现在 `Native.Pal`，`Native.Runtime` 只按名字消费；`try*` 可静默返回
+  默认值 + 状态码，**其余宿主符号失败必须显式可见**（native trap + exit 2，wasm trap）。
   `checks.vuna-native-surface` 守这两条。
 
 ## 相关阅读
 
 - 产物、ABI、栈帧、优化 pass 与 IR 支持面：[native.md](native.md)
-- 线程并行的堆结构（每线程 nursery / minor / 老代根集）：[native-threads.md](native-threads.md)
 - `vunac-native` 构建与 conformance：[native-selfhost.md](native-selfhost.md)
 - IR 契约与效应机器：[../compiler/ir.md](../compiler/ir.md)
 - 原语语义：[../language/primitives.md](../language/primitives.md)
