@@ -30,8 +30,8 @@
 #     `binary_bytes`（wasm 是 `wasm_bytes`）、构建耗时 `build{codegen_ms,toolchain_ms,
 #     postprocess_ms}` 与对应的 `*_cpu_ms`（文本与二进制由 flake 固定工具链生成，大小跨机器
 #     可比；耗时只同机可比，负载波动时看 CPU）。
-#   * 基线只有一份 `bench/baselines/programs.json`（全部 target）；`--check` 只比本次
-#     实际跑的 target / benchmark，并报告 `new` / `missing`。
+#   * 基线是上一版发布的读数（`readings-<version>-…`，见 bench/lib/readings.sh 的解析顺序）；
+#     `--check` 只比本次实际跑的 target / benchmark，并报告 `new` / `missing`。
 #   * `--ratio-only`（发布门禁口径）：只判 `vs_c` 的 CPU / RSS ratio 与产物字节，墙钟与
 #     绝对毫秒只报告。
 set -euo pipefail
@@ -90,8 +90,9 @@ options:
   --compiler PATH        被测 vuna（默认 PATH 里的 vuna / $VUNA）
   --cc PATH              native 链接器（默认 PATH 里的 cc / $CC）
   --json FILE|-          写出 JSON 报告；`-` 表示只输出 JSON
-  --baseline FILE        基线 JSON（默认 bench/baselines/programs.json）
+  --baseline FILE        基线 JSON（默认取「上一版发布」的读数：$VUNA_READINGS_DIR → 本机录制 → 入库快照）
   --check                与基线对比；默认软告警（WARN），--strict 时 exit 1
+  --accept PATTERN       接受某项回归（glob，匹配 <name> 或 <name>:<target>；可重复，也可用 $VUNA_ACCEPT）
   --ratio-only           比 vs_c / 产物尺寸，不比绝对毫秒；CPU ratio 只判灾难级（默认 2×）
   --ratio-cpu-fail-threshold N  ratio-only 下 CPU ratio 的 FAIL 阈值（默认 200）
   --threshold N          WARN 阈值，百分比（默认 20）
@@ -151,6 +152,8 @@ while [ $# -gt 0 ]; do
     --json=*|--save=*) JSON_OUT=${1#*=}; shift ;;
     --baseline) [ $# -ge 2 ] || die "--baseline needs a value"; BASELINE=$2; shift 2 ;;
     --baseline=*) BASELINE=${1#*=}; shift ;;
+    --accept) [ $# -ge 2 ] || die "--accept needs a value"; VUNA_ACCEPT="${VUNA_ACCEPT:-}${VUNA_ACCEPT:+,}$2"; shift 2 ;;
+    --accept=*) VUNA_ACCEPT="${VUNA_ACCEPT:-}${VUNA_ACCEPT:+,}${1#*=}"; shift ;;
     --check) CHECK=1; shift ;;
     --ratio-only) RATIO_ONLY=1; shift ;;
     --ratio-cpu-fail-threshold) [ $# -ge 2 ] || die "--ratio-cpu-fail-threshold needs a value"; RATIO_CPU_FAIL_THRESHOLD=$2; shift 2 ;;
@@ -192,6 +195,9 @@ REPO=$PWD
 
 # 后端构建与产物度量（与 bench/artifact.sh 共用）。
 . "$REPO/bench/lib/targets.sh"
+# 读数基线解析（上一版发布 / 本机录制 / 入库快照）。
+. "$REPO/bench/lib/readings.sh"
+READINGS_REPO=$REPO
 
 # ---------------------------------------------------------------- 发现与 sidecar
 # 用例按机制分层：`bench/programs/t<N>/<name>/` 是单个用例目录，目录名同时是用例名
@@ -309,7 +315,10 @@ VUNA_BASE=${VUNA_BASE_OVERRIDE:-$REPO/packages/shared/base}
 export VUNA_BASE
 
 if [ "$CHECK" = 1 ] && [ -z "$BASELINE" ]; then
-  BASELINE=$REPO/bench/baselines/programs.json
+  if resolve_reading programs.json; then BASELINE=$READINGS_PATH; fi
+  BASELINE_SOURCE=${READINGS_SOURCE:-}
+else
+  BASELINE_SOURCE=explicit
 fi
 if [ -n "$BASELINE" ]; then
   [ -f "$BASELINE" ] || die "baseline not found: $BASELINE"
@@ -1328,7 +1337,7 @@ compare_baseline() {
   fi
   note ""
   note "== 对比基线 =="
-  note "baseline: $BASELINE"
+  note "baseline: $BASELINE（$(readings_note_source "$BASELINE_SOURCE")）"
   if [ "$RATIO_ONLY" = 1 ]; then
     note "ratio-only（--ratio-only）：判 vs_c CPU / RSS 与产物尺寸；墙钟与绝对毫秒只报告（RSS ratio 在 arch/nproc 不一致时也只报告）"
   elif [ "$same_machine" = 0 ]; then
@@ -1340,7 +1349,7 @@ compare_baseline() {
     note "ratio-only: CPU ratio FAIL ${RATIO_CPU_FAIL_THRESHOLD}%（灾难级；<2ms 或 net<2x 地板的小项只报告）"
   fi
   printf '  %-16s %-11s %-8s %10s %10s %10s  %s\n' benchmark backend metric cur base delta result
-  local warns=0 fails=0 ok=0 news=0 missing=0 name t cur basev delta verdict metric
+  local warns=0 fails=0 ok=0 news=0 missing=0 accepts=0 name t cur basev delta verdict metric
   for name in "${ORDER[@]}"; do
     for t in $TARGETS; do
       if [ -n "${SKIP["$name:$t"]:-}" ]; then
@@ -1379,7 +1388,10 @@ compare_baseline() {
             # 小项不判：见 cpu_ratio_skip 的下限。
             verdict=info
           fi
-          case $verdict in WARN) warns=$((warns + 1)) ;; FAIL) fails=$((fails + 1)) ;; new) news=$((news + 1)) ;; ok) ok=$((ok + 1)) ;; esac
+          if [ "$verdict" = WARN ] || [ "$verdict" = FAIL ]; then
+            if readings_accepted "$name" "$t"; then verdict=accepted; fi
+          fi
+          case $verdict in WARN) warns=$((warns + 1)) ;; FAIL) fails=$((fails + 1)) ;; new) news=$((news + 1)) ;; accepted) accepts=$((accepts + 1)) ;; ok) ok=$((ok + 1)) ;; esac
           printf '  %-16s %-11s %-8s %10s %10s %10s  %s\n' "$name" "$t" "$label" "${cur}x" "${basev}x" "${delta}%" "$verdict"
         done
       fi
@@ -1408,7 +1420,10 @@ compare_baseline() {
                 verdict=info
               fi
             fi
-            case $verdict in WARN) warns=$((warns + 1)) ;; FAIL) fails=$((fails + 1)) ;; new) news=$((news + 1)) ;; *) ok=$((ok + 1)) ;; esac
+            if [ "$verdict" = WARN ] || [ "$verdict" = FAIL ]; then
+              if readings_accepted "$name" "$t"; then verdict=accepted; fi
+            fi
+            case $verdict in WARN) warns=$((warns + 1)) ;; FAIL) fails=$((fails + 1)) ;; new) news=$((news + 1)) ;; accepted) accepts=$((accepts + 1)) ;; *) ok=$((ok + 1)) ;; esac
             printf '  %-16s %-11s %-8s %10s %10s %10s  %s\n' "$name" "$t" "abs_${metric}" "${curabs}${unit}" "${basev}${unit}" "${delta}%" "$verdict"
           fi
         done
@@ -1419,7 +1434,10 @@ compare_baseline() {
         basev=$(baseline_artifact "$name" "$t")
         if [ -n "$cur" ] && [ -n "$basev" ]; then
           read -r delta verdict <<<"$(judge_delta "$cur" "$basev" "$ARTIFACT_THRESHOLD" "$FAIL_THRESHOLD")"
-          case $verdict in WARN) warns=$((warns + 1)) ;; FAIL) fails=$((fails + 1)) ;; new) news=$((news + 1)) ;; *) ok=$((ok + 1)) ;; esac
+          if [ "$verdict" = WARN ] || [ "$verdict" = FAIL ]; then
+            if readings_accepted "$name" "$t"; then verdict=accepted; fi
+          fi
+          case $verdict in WARN) warns=$((warns + 1)) ;; FAIL) fails=$((fails + 1)) ;; new) news=$((news + 1)) ;; accepted) accepts=$((accepts + 1)) ;; *) ok=$((ok + 1)) ;; esac
           printf '  %-16s %-11s %-8s %10s %10s %10s  %s\n' "$name" "$t" artifact "${cur}B" "${basev}B" "${delta}%" "$verdict"
         elif [ -n "$cur" ]; then
           printf '  %-16s %-11s %-8s %10s %10s %10s  %s\n' "$name" "$t" artifact "${cur}B" "-" "-" "new"
@@ -1451,7 +1469,7 @@ compare_baseline() {
   fi
 
   note ""
-  note "summary: ok=$ok warn=$warns fail=$fails new=$news missing=$missing"
+  note "summary: ok=$ok warn=$warns fail=$fails new=$news missing=$missing accepted=$accepts"
   if [ "$fails" -gt 0 ]; then
     note "PERF-CHECK-FAIL（$fails 项超过 ${FAIL_THRESHOLD}%）"
     return 1
@@ -1464,6 +1482,11 @@ compare_baseline() {
   note "PERF-CHECK-OK"
   return 0
 }
+
+if [ "$CHECK" = 1 ] && [ -z "$BASELINE" ]; then
+  note "baseline: none（没有发布读数 / 本机录制 / 入库快照）"
+  note "PERF-CHECK-NO-BASELINE（只报告本次读数；建参照用 bench/record.sh 或 scripts/release/readings.sh fetch）"
+fi
 
 if [ "$JSON_OUT" = "-" ]; then
   emit_json

@@ -10,11 +10,14 @@
 #   sh bench/native.sh                                  # check packages/shared/base 冷/热
 #   sh bench/native.sh --full                           # 再加 check packages/compiler/vunac
 #   sh bench/native.sh --growth                         # check 增长率 + GC live/次数
-#   sh bench/native.sh --json bench/baselines/native.json
+#   sh bench/native.sh --json ~/.vuna/readings/local/native.json
 #   sh bench/native.sh --check                          # 与基线比绝对值
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
+# 读数基线解析（本机录制 / 入库快照）。
+. "$ROOT/bench/lib/readings.sh"
+READINGS_REPO=$ROOT
 cd "$ROOT"
 
 RUNS=1
@@ -37,7 +40,7 @@ options:
   --full            额外测 check packages/compiler/vunac
   --growth          测 check 增长率（500/1000/2000/4000 个定义）与 GC 计数
   --json FILE|-     写出 JSON 报告
-  --baseline FILE   基线 JSON（默认 bench/baselines/native.json）
+  --baseline FILE   基线 JSON（默认本机录制 ~/.vuna/readings/local/native.json）
   --check           与基线比绝对值（同机器）
   --threshold N     WARN 阈值，百分比（默认 20）
   --fail-threshold N FAIL 阈值，百分比（默认 50）
@@ -81,7 +84,16 @@ case $FAIL_THRESHOLD in ''|*[!0-9]*|0) die "--fail-threshold must be a positive 
 
 [ -x "$VUNA_NATIVE" ] || die "native compiler not found: $VUNA_NATIVE（先 nix build .#vunac-native --out-link result-native）"
 command -v jq >/dev/null 2>&1 || die "jq not found"
-if [ "$CHECK" = 1 ] && [ -z "$BASELINE" ]; then BASELINE=$ROOT/bench/baselines/native.json; fi
+if [ "$CHECK" = 1 ] && [ -z "$BASELINE" ]; then
+  if resolve_reading native.json; then BASELINE=$READINGS_PATH; fi
+  BASELINE_SOURCE=${READINGS_SOURCE:-}
+else
+  BASELINE_SOURCE=explicit
+fi
+if [ "$CHECK" = 1 ] && [ -z "$BASELINE" ]; then
+  echo "baseline: none（没有本机录制 / 入库快照）" >&2
+  echo "PERF-CHECK-NO-BASELINE（只报告本次读数；建参照用 bench/record.sh --only native）" >&2
+fi
 if [ -n "$BASELINE" ] && [ "$CHECK" = 1 ]; then
   [ -f "$BASELINE" ] || die "baseline not found: $BASELINE"
   jq -e . "$BASELINE" >/dev/null 2>&1 || die "baseline is not valid JSON: $BASELINE"
@@ -243,7 +255,7 @@ check_baseline() {
   base_nproc=$(jq -r '.meta.nproc // "unknown"' "$BASELINE")
   note ""
   note "== 对比基线 =="
-  note "baseline: $BASELINE"
+  note "baseline: $BASELINE（$(readings_note_source "$BASELINE_SOURCE")）"
   if [ "$base_arch" != "$ARCH" ] || [ "$base_nproc" != "$NPROC" ] || [ "$base_compiler" != "$VUNA_VERSION" ]; then
     note "跨口径基线（$base_arch/$base_nproc/$base_compiler）：只报告 delta，不计 WARN"
     return 0
@@ -285,7 +297,7 @@ check_baseline() {
 if [ "$JSON_OUT" = "-" ]; then
   emit_json
   rc=0
-  [ "$CHECK" = 1 ] && { check_baseline >&2 || rc=$?; }
+  [ "$CHECK" = 1 ] && [ -n "$BASELINE" ] && { check_baseline >&2 || rc=$?; }
   exit $rc
 else
   if [ -n "$JSON_OUT" ]; then
@@ -294,6 +306,6 @@ else
     note "json: $JSON_OUT"
   fi
   rc=0
-  [ "$CHECK" = 1 ] && { check_baseline || rc=$?; }
+  [ "$CHECK" = 1 ] && [ -n "$BASELINE" ] && { check_baseline || rc=$?; }
   exit $rc
 fi

@@ -1,10 +1,15 @@
 #!/usr/bin/env bash
-# 统一重标 bench/baselines/ 下的基线。
+# 录制本机读数（不进仓库）。
+#
+# 读数只用于与上一版发布对比；本机录制是「和上一次自己的读数比」的口径（同机绝对值可比），
+# 发布流水线产出的读数另走 Release 资产。录制结果写在 `~/.vuna/readings/local/`，
+# `bench/*.sh --check` 在没有发布读数时自动用它。
 #
 # 用法（仓库根目录）：
-#   sh bench/update-baselines.sh                 # programs + bootstrap + compiler + artifacts + native
-#   sh bench/update-baselines.sh --only programs
-#   sh bench/update-baselines.sh --quick         # programs 用 runs=1/warmup=0
+#   bash bench/record.sh                 # programs + bootstrap + compiler + artifacts + native
+#   bash bench/record.sh --only programs
+#   bash bench/record.sh --quick         # programs 用 runs=1/warmup=0
+#   bash bench/record.sh --out DIR       # 指定输出目录（默认 $VUNA_READINGS_LOCAL_DIR）
 #
 # 需要固定的 vuna 二进制（默认 ./result/bin/vuna；先 `nix build .#vuna --out-link result`）。
 set -euo pipefail
@@ -14,23 +19,25 @@ cd "$ROOT"
 
 VUNA_BIN=${VUNA:-$ROOT/result/bin/vuna}
 DEV_BIN=${VUNA_DEV:-}
+OUT=${VUNA_READINGS_LOCAL_DIR:-$HOME/.vuna/readings/local}
 ONLY=""
 QUICK=0
 
 usage() {
   cat <<'EOF'
-usage: update-baselines [options]
+usage: record [options]
 
 options:
   --vuna PATH      被测 vuna（默认 $VUNA 或 ./result/bin/vuna）
   --dev PATH       被测 vuna-dev（map 基准用；默认 ./result-dev/bin/vuna-dev 或 PATH）
-  --only NAME      只重标一项：programs / bootstrap / compiler / artifacts / native（可重复）
+  --only NAME      只录制一项：programs / bootstrap / compiler / artifacts / native（可重复）
+  --out DIR        输出目录（默认 $VUNA_READINGS_LOCAL_DIR 或 ~/.vuna/readings/local）
   --quick          programs 用 --runs 1 --warmup 0（只做冒烟）
   -h, --help       显示帮助
 EOF
 }
 
-die() { printf 'update-baselines: %s\n' "$*" >&2; exit 2; }
+die() { printf 'record: %s\n' "$*" >&2; exit 2; }
 
 while [ $# -gt 0 ]; do
   case $1 in
@@ -38,6 +45,8 @@ while [ $# -gt 0 ]; do
     --vuna=*) VUNA_BIN=${1#*=}; shift ;;
     --dev) [ $# -ge 2 ] || die "--dev needs a value"; DEV_BIN=$2; shift 2 ;;
     --dev=*) DEV_BIN=${1#*=}; shift ;;
+    --out) [ $# -ge 2 ] || die "--out needs a value"; OUT=$2; shift 2 ;;
+    --out=*) OUT=${1#*=}; shift ;;
     --only) [ $# -ge 2 ] || die "--only needs a value"; ONLY="$ONLY $2"; shift 2 ;;
     --only=*) ONLY="$ONLY ${1#*=}"; shift ;;
     --quick) QUICK=1; shift ;;
@@ -65,7 +74,8 @@ fi
 if [ -n "$DEV_BIN" ]; then
   DEV_BIN=$(cd "$(dirname "$DEV_BIN")" && pwd)/$(basename "$DEV_BIN")
 fi
-mkdir -p "$ROOT/bench/baselines"
+mkdir -p "$OUT"
+OUT=$(cd "$OUT" && pwd)
 
 # 编译编译器闭包时需要构建期生成的 CoreState / CoreSurface；优先复用调用方注入的路径。
 CORE_STATE=${VUNA_CORE_STATE:-}
@@ -77,40 +87,40 @@ if selected programs; then
   echo "== programs =="
   if [ "$QUICK" = 1 ]; then
     bash bench/run.sh --compiler "$VUNA_BIN" --target all --runs 1 --warmup 0 \
-      --json bench/baselines/programs.json
+      --json "$OUT/programs.json"
   else
     bash bench/run.sh --compiler "$VUNA_BIN" --target all --runs 5 --warmup 2 \
-      --json bench/baselines/programs.json
+      --json "$OUT/programs.json"
   fi
 fi
 
 if selected bootstrap; then
   echo "== bootstrap =="
   VUNA="$VUNA_BIN" VUNA_BOOTSTRAP="$VUNA_BIN" VUNA_CORE_STATE="$CORE_STATE" \
-    bash bench/bootstrap.sh --quick --json bench/baselines/bootstrap.json
+    bash bench/bootstrap.sh --quick --json "$OUT/bootstrap.json"
 fi
 
 if selected compiler; then
   echo "== compiler =="
   [ -n "$DEV_BIN" ] || die "vuna-dev not found（先 nix build .#vuna-dev --out-link result-dev，或 --dev PATH）"
   bash bench/compiler.sh --compiler "$VUNA_BIN" --dev "$DEV_BIN" --runs 3 --save-baseline \
-    --baseline bench/baselines/compiler.json
+    --baseline "$OUT/compiler.json"
 fi
 
 if selected artifacts; then
   echo "== artifacts =="
   VUNA_CORE_STATE="$CORE_STATE" bash bench/artifact.sh --compiler "$VUNA_BIN" --runs 3 \
-    --json bench/baselines/artifacts.json
+    --json "$OUT/artifacts.json"
 fi
 
 if selected native; then
   echo "== native =="
   if [ -x "${VUNA_NATIVE:-$ROOT/result-native/bin/vunac}" ]; then
-    bash bench/native.sh --full --growth --runs 3 --json bench/baselines/native.json
+    bash bench/native.sh --full --growth --runs 3 --json "$OUT/native.json"
   else
     echo "skip native: 先 nix build .#vunac-native --out-link result-native"
   fi
 fi
 
-echo "== baselines =="
-git status --short bench/baselines || true
+echo "== 录制到 $OUT =="
+ls -1 "$OUT"

@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
 # vuna-bench: 手动性能基准（构建 / 编译 / 产物尺寸）。
-# 由 `nix develop .#check -c bash bench/bootstrap.sh` 提供；默认不是 CI check，运行结果只在 --json/--save
-# 指定时写文件；入库的产物只有基线 bench/baselines/bootstrap.json（--check 的软对比对象）。
-#
-# 基线：`nix develop .#check -c bash bench/bootstrap.sh --quick --json bench/baselines/bootstrap.json` 生成
-# 提交入库的基线；之后用 `--check`（读基线、超阈值 WARN、退出 0）做软对比。
+# 由 `nix develop .#check -c bash bench/bootstrap.sh` 提供；默认不是 CI check，运行结果只在 --json
+# 指定时写文件。读数不进仓库：`bash bench/record.sh --only bootstrap` 录到
+# `~/.vuna/readings/local/`，`--check` 读它做软对比（跨机器或口径不同时只报告）。
 # 基线按机器记录 meta（arch/nproc/compiler/runs/warmup），跨机器或口径不同时
 # 只软告警、不阻断；--strict 也只把「同机器 + 同 compiler」的超阈值当失败。
 #
@@ -43,7 +41,7 @@ options:
   --json FILE|-              写出 JSON 报告；`-` 表示只输出 JSON
   --save FILE                与 --json 相同
   --baseline FILE            与之前的 JSON 报告对比，输出 delta（jq 解析）
-  --check                    读取基线（--baseline FILE，默认 bench/baselines/bootstrap.json），
+  --check                    读取基线（--baseline FILE，默认本机录制 bootstrap.json），
                              对超出 --threshold 的指标打印 WARN；软告警，退出 0
   --strict                   与 --check 连用：同机器、同 compiler 的 WARN 变为退出 1；
                              跨机器/口径不同以及 bench 状态失败仍只告警、不阻断
@@ -101,6 +99,9 @@ esac
 [ "$STRICT" = 1 ] && CHECK=1
 
 REPO=$PWD
+# 读数基线解析（本机录制 / 入库快照）。
+. "$REPO/bench/lib/readings.sh"
+READINGS_REPO=$REPO
 [ -f "$REPO/packages/tools/cli/app/Main.vuna" ] || die "run from the repo root (cli/app/Main.vuna not found)"
 [ -d "$REPO/packages/compiler/vunac" ] || die "run from the repo root (compiler/vunac not found)"
 [ -d "$REPO/packages/tools/cli/lib/Vuna" ] || die "run from the repo root (cli/lib/Vuna not found)"
@@ -114,7 +115,10 @@ abspath() {
 }
 
 if [ "$CHECK" = 1 ] && [ -z "$BASELINE" ]; then
-  BASELINE=$REPO/bench/baselines/bootstrap.json
+  if resolve_reading bootstrap.json; then BASELINE=$READINGS_PATH; fi
+  BASELINE_SOURCE=${READINGS_SOURCE:-}
+else
+  BASELINE_SOURCE=explicit
 fi
 if [ "$CHECK" = 1 ] && [ "$JSON_OUT" = "-" ]; then
   die "--check 不能与 --json - 组合（机器 JSON 与 WARN 行会混在一起）"
@@ -433,7 +437,7 @@ compare_baseline() {
   local warns=0 fails=0 ok=0 news=0
   note ""
   note "== 对比基线 =="
-  note "baseline: $BASELINE"
+  note "baseline: $BASELINE（$(readings_note_source "$BASELINE_SOURCE")）"
   note "threshold: WARN ${THRESHOLD}%$([ "$same_machine" = 1 ] && printf '（同机，--strict 生效）')"
   printf '  %-24s %10s %10s %10s  %s\n' metric cur base delta result
   local k cur basev delta verdict
@@ -474,10 +478,15 @@ compare_baseline() {
   return 0
 }
 
+if [ "$CHECK" = 1 ] && [ -z "$BASELINE" ]; then
+  note "baseline: none（没有本机录制 / 入库快照）"
+  note "PERF-CHECK-NO-BASELINE（只报告本次读数；建参照用 bench/record.sh --only bootstrap）"
+fi
+
 if [ "$JSON_OUT" = "-" ]; then
   emit_json
   rc=0
-  if [ "$CHECK" = 1 ]; then compare_baseline >&2 || rc=$?; fi
+  if [ "$CHECK" = 1 ] && [ -n "$BASELINE" ]; then compare_baseline >&2 || rc=$?; fi
   exit $rc
 fi
 
@@ -490,5 +499,5 @@ if [ -n "$JSON_OUT" ]; then
 fi
 
 rc=0
-if [ "$CHECK" = 1 ]; then compare_baseline || rc=$?; fi
+if [ "$CHECK" = 1 ] && [ -n "$BASELINE" ]; then compare_baseline || rc=$?; fi
 exit $rc
