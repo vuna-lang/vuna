@@ -25,7 +25,7 @@ Native.Runtime / Wasm.Runtime：符号 → 目标实现
   后端可以消掉每个动作的包装闭包。
 - **ANF（wasm 前置）**：`Ir.Anf` 把每条非简单表达式绑定到 `IrLet`，binder 用单调
   `next` 编号（不是路径深度）；它保持求值顺序与作用域，给效应 thunk 的 CPS 变换提供
-  一阶输入。wasm 在 codegen 前跑一次 ANF。
+  一阶输入。wasm 在代码生成前跑一次 ANF。
 - **派发 id（Lowering 内）**：`Ir.EffectDispatch` 在 lowering 之后把 `sendCore` /
   `performCoreLabel` / `handleCore*` / `handleWithLabel` / `handleWithAtLabel` 的调用换成
   `*Id` 变体，并在 key 后面插入一个 `effectId` 实参（字面量在编译期折成整数，其余留给
@@ -56,7 +56,7 @@ Native.Runtime / Wasm.Runtime：符号 → 目标实现
 | 边界 | 规则 | 守护 |
 | --- | --- | --- |
 | 依赖方向 | `Vuna.Ir.*` 是独立包 `vuna-ir`，只依赖 `vuna-base` 与 `vunac-base`（位置 / 诊断 / 内建符号表）；跨包可见性由 `[export]` 管，包内没有 `[layers]` 层表。native / wasm 只吃 IR；上游的唯一消费者是 `Lowering.Program`（Core → IR）与 `Lowering.Checks`（Core 侧检查） | `checks.ir-boundary`（正向断言与 IR 形状）+ `packages/shared/ir/vuna.toml` 的 `[dependencies]` |
-| 名字 | IR 节点里只有**源码名**与**闭合的运行时符号**（`IrRt` / `IrRtApp`；符号是 `Ir.Sym.IrRtSym`，节点里没有目标文本）；`v_` / `t_` / `C_` / `f_` 前缀、转义、`Unit.` 限定、运行时表达式都属于后端 | 同上 + review |
+| 名字 | IR 节点里只有**源码名**与**闭合的运行时符号**（`IrRt` / `IrRtApp`；符号是 `Ir.Sym.IrRtSym`，节点里没有目标文本）；`v_` / `t_` / `C_` / `f_` 前缀、转义、`Unit.` 限定、运行时表达式都属于后端 | 同上 + 复核 |
 | 数据 | IR 只有确定性纯数据（`String` / `Int` / `Bool` / `List` / `Pair` / `Maybe` / `Span` 与闭合符号枚举 `IrRtSym`）：不含闭包、`HashMap`、`Value`、`Term` | `Vuna.Ir.Model` 的 import 面 |
 | 编码 | 跨进程边界只用 `Vuna.Ir.Codec`（`Vunac.Base.Encoding` 的规范字节文法）；`encode` / `decode` 必须往返（`packages/shared/ir/tests/Codec.vuna`） | `vuna test packages/shared/ir` |
 
@@ -142,7 +142,7 @@ binder 的**身份**在 Lowering 分配，前缀与编号渲染属后端：
   约定里的运行时参数个数。`irDefDeps` 是运行时引用到的顶层定义（Core 遍历顺序的去重表），
   SCC 分组吃它。
 - `IrGroup`：`irGroupIsRec` + 成员（SCC 序）。`IrUnit`：类型声明 + 分组 + `hasListFamily` +
-  `typeRefs` + 可选 `IrEntry`。`IrProgram`：`IrShared` + 一个 `IrUnit`。codegen 默认先按
+  `typeRefs` + 可选 `IrEntry`。`IrProgram`：`IrShared` + 一个 `IrUnit`。代码生成默认先按
   模块 lowering 出 `List IrUnit`，`assembleProgramOf` 重算全局 SCC / 重编号 / 摊平成这个
   单单元形状；`vuna-dev ir` 与后端插件边界仍只看到摊平后的 `IrProgram`。
   `VUNA_IR_ASSEMBLY=0` 可退回整程序单单元 lowering（对拍 / 排障）；`VUNA_IR_CACHE=1` 可
@@ -268,7 +268,7 @@ CPS 之后的共享 pass，输出仍是同一个 `Ir`，只多一层注解：
   `return_call` / `return_call $rt_apply`。native 的来参区不够、闭包慢路径、wasm 的非法
   目标仍回退普通调用。wasm 的函数体还保留 blanket tail（效应机器的合成 lambda 依赖它）。
 - wasm 的零参定义在 `_start` 里内联求值，`genDefInit` 用 `stripTail` 去掉该上下文的标记；
-  codegen 合成的效应 thunk / eta wrapper body 不标记。
+  代码生成合成的效应 thunk / eta wrapper body 不标记。
 - `IrTail` 不是 `MkRestTail`：后者是续延 resume 的语义标记，`Ir.TailMark` 不改写它。
 
 ## 分析与分组（`Vuna.Ir.Analysis`）

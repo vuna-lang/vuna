@@ -153,12 +153,12 @@ import 同时绑定限定名与非限定名。
   class，Int / Nat / Float 实例由精化器特化回内建原语。`data Int` / `data String` 是重定义
   错误。
 - **`Bool` 声明在 `Core`**：`Base.Data.Bool` 重导出 `Bool` / `True` / `False` / 逻辑 helper 并
-  补 `Hashable` 等实例；`True` / `False` 精化为 `TBool`，codegen 表示是 0/1（native）或
+  补 `Hashable` 等实例；`True` / `False` 精化为 `TBool`，代码生成表示是 0/1（native）或
   `i31`（wasm），不生成变体。`if` / `case` / `main : Bool` 按 canonical 符号判定。用户写同名
   `data Bool` 是普通 data。
 - **`List` 是 `Core` 的普通 `data` 声明**：`Base.Data.List` 重导出 `List` 并补 append / map /
   fold 等操作与实例。返回或接收 `List` 的 10 个原语经 List 桥接 helper 落地，桥接只为 canonical
-  List 族生成；包内没有该族时 codegen 报 `CG_ListBridgeRequired`。
+  List 族生成；包内没有该族时代码生成报 `CG_ListBridgeRequired`。
 - **`Eff` 是唯一动作类型**：`Core` 的装箱 data（行擦除索引），运行时是一次性续延 + handler
   路由；入口 `main : Eff r a`，执行 `runPure`。细节见 [effects.md](effects.md)。
 - **`Show` / `Eq` / `Ord` / `Hashable` 在库（声明与实例分离）**：`Core` 承载

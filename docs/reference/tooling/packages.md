@@ -188,7 +188,7 @@ modules = ["My.Lib", "My.Lib.Internal"]
 - **workspace 单元**：`check` 是所有成员的检查单元；`build` 是全部可执行成员的构建单元
   （库成员 check + skip），`--package` 可只建一个包。
 - 每个命令都必须显式书写（没有「无子命令 = compile」的回退）；所有编译命令都走 DT 精化 +
-  擦除 codegen，纯测试求值总是 DT 精化 + 核心求值。产物统一按模块切分：native 每个模块一个
+  擦除代码生成，纯测试求值总是 DT 精化 + 核心求值。产物统一按模块切分：native 每个模块一个
   `.s`（另有运行时 `runtime.s`），wasm 是单个 `main.wat`；自举链每一跳用
   `pack --target native --out` 产出 `.s` + `build.sh` 并链接，发布审计的 `.s` 就是同一次 pack
   的产物（见 [bootstrap.md](../compiler/bootstrap.md)）。

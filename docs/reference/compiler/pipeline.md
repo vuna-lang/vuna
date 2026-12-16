@@ -29,7 +29,7 @@ wasm 后端插件在 `packages/tools/target-wasm`；两者都只消费 `vuna-ir`
 | 层 | 职责 | 入口符号 |
 | --- | --- | --- |
 | Frontend | 字符游标与 token、带 trivia 的无损 CST（`renderCst` 可逐字节还原）、offside layout parser 同时产出 AST 与建树事件、`vuna.toml` 语义模型、包图与文件级包上下文、AST / 包内容的规范编码 | `Frontend.Parser.parseSource` / `parseSourceDetailed` / `parseHeaderTokens`、`Frontend.Packages.Pkg.contextForFile`、`Frontend.Canonical.*` |
-| Loader | 模块根与 import 边、flatten（`Core` 恒可见，`Base` 必须显式 import）、内置宏展开、按可见表重排 fixity、把完全应用的 `$` / `|>` 还原成普通应用、名字解析、符号选择器生成、内容地址与编译器身份、层约束检查 | `Loader.Load.loadProject` / `loadProjectModules` / `loadProjectSource`、`Loader.Resolve.resolveProgram`、`Loader.Expand.expandDecls`、`Frontend.Fixity.reorderProgram`、`Loader.ContentAddress.addrOf`、`Loader.CompilerId.compilerIdOf` |
+| Loader | 模块根与 import 边、展平（`Core` 恒可见，`Base` 必须显式 import）、内置宏展开、按可见表重排 fixity、把完全应用的 `$` / `|>` 还原成普通应用、名字解析、符号选择器生成、内容地址与编译器身份、层约束检查 | `Loader.Load.loadProject` / `loadProjectModules` / `loadProjectSource`、`Loader.Resolve.resolveProgram`、`Loader.Expand.expandDecls`、`Frontend.Fixity.reorderProgram`、`Loader.ContentAddress.addrOf`、`Loader.CompilerId.compilerIdOf` |
 | Core | `Term` / `Value` / `Rig` / `Level` / `Sols` 的唯一数据定义；beta 求值、delta 展开、内建归约、quote / normalize；定义性相等与元变量求解；Core 规范编码 | `Core.Eval.eval` / `force` / `normalize` / `quote`、`Core.Conv.conv` / `solveMeta` |
 | Elab | 签名量化与约束拆分、data / record / class / instance / deriving 精化、双向 term 检查、case 索引合一与覆盖性、实例搜索、终止性、整程序用量检查 | `Elab.Driver.elabProgramFull` / `elabProgramFullWithAux` / `goalsOfProgram`、`Elab.Term.inferE` / `checkE`、`Elab.Case` / `Elab.Match` / `Elab.Data` / `Elab.Class` / `Elab.Termination` |
 | Lowering | **Core 的唯一消费者**：擦除（binder / 实参 / 分支）、表示决策（record 字段表、newtype、构造子对齐与不透明 cast、Nat 降级）、形态判定（内建饱和内联、`++` 展平）、入口分类（动作 vs 值、展示函数、宿主 handler）；Core 侧程序级检查 | `Lowering.Program.lowerUnitOf` / `lowerProgramOf` / `lowerEntryOf`、`checkProgramOf` / `checkProgramCodegenOf`、`Lowering.ErasedView.eraseTerm`、`Lowering.Checks.*` |
@@ -41,7 +41,7 @@ wasm 后端插件在 `packages/tools/target-wasm`；两者都只消费 `vuna-ir`
 
 1. `Frontend.Packages.Pkg.contextForFile` / `contextForDir` 给出唯一 `PackageContext`
    （最近 manifest + 依赖闭包；无 manifest 为 base-only）；
-2. `Loader.Load.loadProject*` 解析 import 图并 flatten（内部名字带模块前缀；包入口按路径
+2. `Loader.Load.loadProject*` 解析 import 图并展平（内部名字带模块前缀；包入口按路径
    得到普通模块 `Main`，`main` 保持裸名且不进导出面；匿名 ad-hoc 单文件没有前缀），
    随后 `Loader.Expand` 在名字解析前展开内置宏；
 3. `Loader.Resolve` 做名字解析；内建 arity 与签名全部来自 `Vunac.Base.Intrinsics`，
@@ -57,7 +57,7 @@ wasm 后端插件在 `packages/tools/target-wasm`；两者都只消费 `vuna-ir`
    入口）。`VUNA_IR_ASSEMBLY=0` 保留整程序单单元 lowering 作对拍开关；`VUNA_IR_CACHE=1`
    额外读写模块级 `IrUnit`（opt-in，见 [cache.md](cache.md)）。`checks.ir-module-audit`
    同时守模块切片、native 文本与缓存一致性。native / wasm 走
-   `Driver.Target.compileBackend`（native 进程内 codegen，wasm 编码 IR 后交
+   `Driver.Target.compileBackend`（native 进程内代码生成，wasm 编码 IR 后交
    `vuna-target-wasm` 插件进程）。
 
 包级 check 的检查面由 `--lib` / `--app` / `--tests` 选择（默认 `--lib`，多个 flag 可叠加，
@@ -73,7 +73,7 @@ wasm 后端插件在 `packages/tools/target-wasm`；两者都只消费 `vuna-ir`
 覆盖片数）；文件更少或预热不划算时，片内走全量单文件路径。
 
 单文件夹具没有单独的加载路径：它按最近 `vuna.toml` 取包上下文（无 manifest 为 base-only），
-之后与包内模块走同一 flatten / 精化 / codegen——只有包上下文不同，没有第二套加载语义。
+之后与包内模块走同一展平 / 精化 / 代码生成——只有包上下文不同，没有第二套加载语义。
 
 `check` / `build` 可以只精化本包声明、把依赖压成闭合的精化单元；命中判定与失效规则见
 [cache.md](cache.md)。
@@ -101,7 +101,7 @@ wasm 后端插件在 `packages/tools/target-wasm`；两者都只消费 `vuna-ir`
 | `Elab` | 类型驱动的项改写：比较运算符单态化、`&&`/`||` 降 `TIf`、Nat 字面量 case 降 `bi_eq_int` 链 | 项 | 否（语义/表示需要） |
 | `Lowering` | 擦除、表示决策、内建饱和内联、`++` 展平、已知字典投影、Nat 字面量折叠、effect 路由 id 化 | 项 / 函数体 | 否（产物形状） |
 | `vuna-ir` / native | `Ir.Simplify`（known-ctor / β / 平凡 let）与 native pass 链 | 函数体 / 调用点 / SCC / 整程序 | 是 |
-| wasm 后端 | host-rewrite / prune / CPS / ANF / 尾标记 | 整程序 | v1 接受但不改变（codegen 优化属于 `binaryen -O`） |
+| wasm 后端 | host-rewrite / prune / CPS / ANF / 尾标记 | 整程序 | v1 接受但不改变（代码生成优化属于 `binaryen -O`） |
 | 宿主 `cc` / `binaryen` | 小函数内联、常量折叠 / 传播、局部优化 | 单元 / 整模块 | 否（外部工具自己的级别） |
 
 **级别表**（`Vuna.Ir.PassTable` 的 `OptLevel` / `OptConfig`）：

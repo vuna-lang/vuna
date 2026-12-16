@@ -23,7 +23,7 @@ stage3 ← stage2 编译同一份源码（.#vunac-stage3）      stage2 == stage
 
 - 仓库里**没有**编译器源码的生成物：`bootstrap.lock` 指向 GitHub Release 的
   `vunac-<version>-x86_64-linux.tar.zst`，nix 只校验 `sha256` 后解包，不重新编译。
-- 链上有三跳而 fixed point 看第 2、3 跳：改了 codegen 时，旧锚点编出的 stage1 与新一代
+- 链上有三跳而 fixed point 看第 2、3 跳：改了代码生成时，旧锚点编出的 stage1 与新一代
   编译器编出的 stage2 必然不同，自洽性只能看「新编译器能否重现自己」。
 - 发布侧的 `.s` 文件集只做审计（`vunac-<version>-x86_64-linux.s.tar.zst`），不是任何构建的
   输入。

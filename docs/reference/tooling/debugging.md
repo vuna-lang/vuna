@@ -168,7 +168,7 @@ $ gdb -x scripts/gdb/vuna.py --args "$dbg" compile src.vuna out --target native
 | `vuna-heap-find ADDR` | 找堆里指向 `ADDR` 的字（所在块 / flags / 卡位） |
 | `vuna-watch-free ADDR` | 监视块头，free / promote 时打印栈 |
 | `vuna-fibers` | fiber 槽的 sp / hi / state |
-| `vuna-gc` | GC running / phase / worker ack / live / mapped / 段数，以及 `rt_gc_bad_head` 最近一次结构性损坏 |
+| `vuna-gc` | GC running / 阶段 / worker ack / live / mapped / 段数，以及 `rt_gc_bad_head` 最近一次结构性损坏 |
 
 `impossible branch` 的运行时报告本身已经不依赖未 strip 产物：`site`（定义名）、`tag`、
 `obj` / `header` / `flags`、线程、PC 与 GC 快照都在 stderr；`trace` 里的返回地址用

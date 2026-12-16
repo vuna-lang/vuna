@@ -200,12 +200,12 @@ bash bench/compiler.sh --check          # 动 Core / elab / 派发时
 | `vuna-lint-growth` | `dollar-application` 的右尾应用链 1000/2000/4000/8000 条定义，相邻档 ≤3.0×；探针同时校验 finding 数 |
 | `vunac-growth-ctor` | 构造子密集 + 反向依赖链的 `check` 增长率；补单形探针看不见的构造子表查找与组间定序 |
 | `vuna-resolve-chain-growth` | 单文件中缀链的 `vuna.resolve.warn` 分配字数，相邻档 ≤2.5× |
-| `vuna-native-codegen-growth` | native codegen 两类探针各 100/400/800 档，相邻档墙钟 ≤6×+5 s |
+| `vuna-native-codegen-growth` | native 代码生成两类探针各 100/400/800 档，相邻档墙钟 ≤6×+5 s |
 
 编译器类 check 都是 `subject = "stage1"`：`VUNAC` 绑到当前源码由锚点编译出的编译器，
 度量的是本次改动；CI 只为这些 job 预热 `.#vunac-native`。`vuna-lint-growth`
 直接用当前源码构建的 `$VUNA_LINT`；产物基线（`vuna-native-alloc-size` / `vuna-metrics`）也走 stage1，避免出现「拿已发布锚点测当前
-codegen」的假门禁。
+代码生成」的假门禁。
 
 bump 门禁除这些增长率 check 外还跑两条基线对比，口径见
 [release.md](../process/release.md) §7.1：
@@ -276,7 +276,7 @@ step summary；临时抖动探测用 `vuna-test --repeat N --seed S`，不把逐
 - `pack --no-compile` 的墙钟**极不稳定**：按直接依赖分层并行，且 `TMPDIR` 里的临时候选产物
   会让同一 `--out` 的第二次调用假快。只报 user+sys，或同时报 loadavg。
 - wasm 基线只与同 `meta.node` + `meta.wasm_host_runner` 版本可比；换 Node 要重标。
-- `wasm-opt -O3` 的内联会**掩盖**后端 codegen 的收益（binaryen 把闭包调用链与装箱内联掉）。
+- `wasm-opt -O3` 的内联会**掩盖**后端代码生成的收益（binaryen 把闭包调用链与装箱内联掉）。
   量后端自身的表示 / 调用形状要用 `--wasm-opt 0`（或 `-O3` 并关内联）作对照。
 - wasm 的绝对毫秒含 node 启动地板（`meta.node_startup_ms`），RSS 要先减 `meta.node_rss_kb`；
   V8 默认 wasm 栈约 1 MB，非尾深递归在默认栈上 trap（sidecar 用 `targets=native` 显式

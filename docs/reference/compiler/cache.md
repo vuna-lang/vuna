@@ -37,11 +37,11 @@
 
 准入要求：生产耗时 > 读取耗时、高频路径净省 ≥ 1 s、域名有对应阶段模型类型。
 **中间表示**（`Cst` / `Ast` / `Rast` / `Core` / `Ir` / 效应机器）默认不建域；唯一例外是
-模块级 `ir-unit`：它是 codegen 的稳定单元产物（已规范化 binder、与单元顺序无关），不是
+模块级 `ir-unit`：它是代码生成的稳定单元产物（已规范化 binder、与单元顺序无关），不是
 pass 快照。`ir-unit` 目前是 opt-in（`VUNA_IR_CACHE=1`），pack 的默认路径不读也不写它：
 lowering 在 native 产码总耗时里占比很小，实测净收益为负；保留它是为了验证跨进程复用，
 并给后续 native 侧单元复用提供稳定输入。`native-unit` 是默认开启的模块产码缓存：
-键覆盖模块自身的 post-pipeline IR、可达定义闭包、形参事实、类型声明与影响 codegen 的
+键覆盖模块自身的 post-pipeline IR、可达定义闭包、形参事实、类型声明与影响代码生成的
 全局旗标；入口 `Main` 或调用方变化不会使被调模块失效。定义摘要与类型声明摘要都在进入产码前
 按程序算一次，逐单元只组合定长摘要，键成本随单元数增长而不重复编码闭包体。
 默认开启，`VUNA_NATIVE_UNIT_CACHE=0` 可关闭（对拍 / 排障）。`addrOf [kind, …]` 的**地址分段**是寻址规则，
@@ -104,8 +104,8 @@ lowering 在 native 产码总耗时里占比很小，实测净收益为负；保
 | 场景 | 判据 | 未命中的代价 |
 | --- | --- | --- |
 | 包级 `check` | 读 `<包状态>/<core>/elab/<pkgKey>/<模块>.elab` 的帧头：tag 里的编译器身份 == 当前 `cache-tag`，且 codec 里的输入摘要 == 当前 `cmAddr`（本包与依赖各自的状态目录） | 精化脏模块；依赖导出面缺件 ⇒ 递归构建依赖，仍缺才回退全量；依赖闭包里两个包导出同名模块 ⇒ 直接回退全量（歧义由 loader 报 `RN_AmbiguousModule`） |
-| 包级 `build` | 先精化脏模块 → codegen → 链接，成功后写 `build-meta.json` | 冷构建的完整成本 |
-| 同树重复 `build` | `<pkg>/.output/build-meta.json` 与当前输入一致（含二进制身份 `cache-tag`） | 重跑 codegen + `cc` |
+| 包级 `build` | 先精化脏模块 → 代码生成 → 链接，成功后写 `build-meta.json` | 冷构建的完整成本 |
+| 同树重复 `build` | `<pkg>/.output/build-meta.json` 与当前输入一致（含二进制身份 `cache-tag`） | 重跑代码生成 + `cc` |
 | 依赖身份 | 不读缓存：`manifest:<归一后 toml 摘要>:<根源闭包摘要>`（源码 + manifest 现场算；依赖路径归一为 `<dep>`，与目录位置无关） | —（依赖源码变化即换输入摘要） |
 | 依赖 / 干净模块载荷 | 读同一 `.elab` 文件的载荷（帧头已命中才读）；缺失 / 损坏 ⇒ 按 miss 重算 | 重算该模块（依赖面缺件则整包回退） |
 | 依赖模块顺序 | 不读缓存：按（内容键, 模块名）确定性排序 | —（同一输入恒得同一顺序） |
@@ -294,7 +294,7 @@ tag 则让 `--explain` 能直接区分 `stale:compiler-identity` 与 `stale:inpu
   模块切分。跨模块 SCC 单独报告（这些模块不能独立成单元）。
   `checks.ir-module-audit` 对 `packages/shared/base` 守「无跨模块 SCC + 每模块一致」，并额外
   用同一份程序分别走模块装配与整程序路径生成 native 文本，要求逐字节一致。
-  codegen 默认走模块装配（`lowerModulesProgramOf`）：单元先规范化，装配时重算全局
+  代码生成默认走模块装配（`lowerModulesProgramOf`）：单元先规范化，装配时重算全局
   SCC、串好 binder 编号并摊平；`VUNA_IR_ASSEMBLY=0` 退回整程序单单元路径。
 
 `VUNA_OBS>=1` 时 `Driver/Compile` 与 `Driver/Dt` 的阶段跨度（`vuna.load` / `vuna.elab` /
@@ -306,13 +306,13 @@ tag 则让 `--explain` 能直接区分 `stale:compiler-identity` 与 `stale:inpu
 
 ## 已知边界
 
-- **精化单元不是 codegen 的等价输入**：`.elab` 里的闭合产物是**接口视图**
+- **精化单元不是代码生成的等价输入**：`.elab` 里的闭合产物是**接口视图**
   （`cachedOfProgramWithRigs` 做闭包化与实参 rig 归一）。同一程序「全量精化」与
   「依赖摘要 + 干净模块 + 本次精化」两条装配得到的 `DtProgram`，其 datas / insts /
   classes 一致，但 `dtProgDefs` 的规范编码仍有约 130 个定义不同（rig / 元变量解法的
   表示差异）。因此 `build` / `compile` / `pack` 的输入仍走 `dtCheckTargetParts` 全量
   精化，模块装配只发生在 lowering / IR 边界；增量装配继续只服务诊断与接口写回。
-  让 codegen 直接消费模块级 `ElabUnit` 仍是 gh#974 的后续步骤；`IrUnit` 落盘已经可用
+  让代码生成直接消费模块级 `ElabUnit` 仍是 gh#974 的后续步骤；`IrUnit` 落盘已经可用
   （opt-in），但 native 侧还没有按单元复用产码，pack 默认不经过它。
 - **warning 可能不完整**：`-W` / `--deny-warnings` 强制本包模块重新精化（依赖包仍复用接口），
   普通 `vuna check` 不显示 warning。
@@ -323,7 +323,7 @@ tag 则让 `--explain` 能直接区分 `stale:compiler-identity` 与 `stale:inpu
   warning 不会因为后续命中缓存而静默消失。
 - **没有 check 结果重放**：失败的 `check` 每次都重新精化（干净模块仍复用），不落盘 Pass / Fail。
 - **没有构建产物缓存**：默认 build 只在 `.output` 的 meta 与输入一致时跳过；显式
-  `--no-compile --out` 每次重跑 codegen。
+  `--no-compile --out` 每次重跑代码生成。
 - **没有工具会话持久化**：`vuna-dev map` / `api` 每次重建索引；LSP / REPL 只在进程内复用
   `ToolContext`。
 - 排障开关：`VUNA_MEMO=1` 关闭会话 memo，`VUNA_MEMO_MB=<N>` 设预算（MiB，`0` 关闭）；

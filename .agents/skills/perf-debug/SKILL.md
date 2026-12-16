@@ -137,7 +137,7 @@ grep '"name":"vuna.def.elab"' _scratch/trace/*.jsonl \                # level 2 
    `iface-skip partial ... missing=<模块>` ⇒ 导出面没进入口闭包，每轮都补一遍 lib check
    （包级入口自动并入 `[export].modules`，正常不出现；单文件入口或额外根失效时才会）；
    出现 `check-lib-skip covered=N` 说明第二遍已被省掉。
-2. **再区分精化 / 发射**：`check` = 精化 + codegen 自检（擦除/分组/文本生成后丢弃文本）；
+2. **再区分精化 / 发射**：`check` = 精化 + 代码生成自检（擦除/分组/文本生成后丢弃文本）；
    `pack --no-compile` = 只落后端文件集（native 的 `.s` 与 `build.sh`）不链接；完整 `pack`
    才跑 `cc` 把 `.s` 编成对象并链接出产物。
 3. **只在能完成的最大档**上二分：缩入口（更小包/更小 N），不要等大 case。
@@ -149,7 +149,7 @@ grep '"name":"vuna.def.elab"' _scratch/trace/*.jsonl \                # level 2 
    3. **元变量/字典回填的整表扫描**：`solveMeta`、`resolveDictGoals*`、`relevantMetas`
       一类「每次调用都扫全表」的函数，在 O(def 数) 层调用就是 n²。
    4. **按名字逐个线性查表**：`findDtDef` / `findDefByName` / `memName` / `memList` 放在
-      「每个 def 各调一次」的循环里就是 n²（codegen 分组 `Lowering.Program.appendGroups` 对每级 SCC
+      「每个 def 各调一次」的循环里就是 n²（代码生成分组 `Lowering.Program.appendGroups` 对每级 SCC
       线性过滤全体定义：同一探针 `termination-done → cg-typedecls-done` = 89/284/1083 ms
       （N=2000/4000/8000，逐档 ×3.2/×3.8），而 `bodies` 段是 75/89/127 ms 的线性）。
    5. **插入排序**：`Base.Data.Sort.sortBy` 与 `Driver.Iface.insertByText` 都是插入排序（DT 只接受

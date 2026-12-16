@@ -41,7 +41,7 @@
 | `stage1` | 当前源码由锚点编译出的编译器（`$VUNA_ALT_NATIVE`） | 必须 `requires = ["alt-native"]`；覆盖 `VUNAC` 时只能绑到 `$VUNA_ALT_NATIVE` |
 
 `stage1` 的检查在 CI 里单独预热 `.#vunac-native`，并用带 stage1 的 devShell
-执行；`anchor` 检查只验证已发布套件的契约，不代表当前 codegen 的回归。
+执行；`anchor` 检查只验证已发布套件的契约，不代表当前代码生成的回归。
 
 `cost` 只描述耗时，不描述重要性；重要性由 profile 的选择规则与覆盖不变量保证。
 
@@ -176,7 +176,7 @@ CI 仍直接调用 `vuna-dev verify`：plan 与 run 对同一 profile 产出同�
 
 ## 切片去重
 
-产品测试切片按 area / owner / backend 选择，case 可以同时属于多个 area（例如
+产品测试切片按 area / 负责人 / backend 选择，case 可以同时属于多个 area（例如
 `compiler-core` 与 `compiler-frontend`）。执行层在同一份计划的范围内按 case 名去重：
 
 - `dedupe = false` 的切片（带 `env` / `verify-compile` / 自己的后端过滤）先认领，整份执行；

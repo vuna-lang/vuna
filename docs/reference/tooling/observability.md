@@ -20,7 +20,7 @@ span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个�
 | O3 | **默认关闭**，显式打开（`VUNA_OBS=1..3`） | 绝对性能读数必须来自关闭口径；关闭路径 = 一次整数比较 |
 | O4 | 分级：`0` 关；`1` 阶段 span + 计数；`2` 逐定义 span；`3` 采样（CPU/内存） | 每级成本有上界，见「成本纪律」 |
 | O5 | trace 是**普通文件**，绝不进对象库 / 缓存载荷 / 包产物 | 时间戳使产物非确定性；进缓存会污染命中 |
-| O6 | 生成产物**不注入** `#line`，也不产 DWARF；codegen 前用 `Ir.Synthetic` 剥掉位置标注 | 产物逐字节确定、不依赖源文件绝对路径；代价是 `gdb` / `perf` / 运行时报告拿不到 `.vuna` 行，报告只剩 `vuna: runtime error: <原因>` |
+| O6 | 生成产物**不注入** `#line`，也不产 DWARF；代码生成前用 `Ir.Synthetic` 剥掉位置标注 | 产物逐字节确定、不依赖源文件绝对路径；代价是 `gdb` / `perf` / 运行时报告拿不到 `.vuna` 行，报告只剩 `vuna: runtime error: <原因>` |
 | O7 | 产物里的路径一律**包相对**且规范化（当前 `.s` 不写任何源路径） | 跨机器、跨目录逐字节可复现（绝对路径会破坏 determinism 与快照） |
 | O8 | 文本日志走 `log!` + `VUNA_LOG`，不产出结构化日志事件 | 单一文本通道：级别阈值 + scope 过滤 + text/jsonl 两种输出；规范见 [logging.md](logging.md) |
 | O9 | 采样覆盖**所有 domain**：每个 domain 一条样本环（按线程 id 注册到全局表，信号处理器只写固定槽位），`ITIMER_PROF` + `SIGPROF` 由内核投递到正在消耗 CPU 的 domain，`args.domain` 记录来源，停止时合并所有环 | 信号投递由内核调度，短窗口内不保证每个 domain 都命中；阻塞 I/O 的归因靠 span 墙钟，不靠采样 |
@@ -103,7 +103,7 @@ span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个�
   纯变换）、`vuna.elab.tail`（`finishCore` 整段，含 `main.show` / `usage` / `vuna.term` 子跨度）、
   `vuna.elab.main.show`（`main` 展示函数合成）、`vuna.elab.metrics`（metric 子句校验）、
   `vuna.elab.usage`（用量检查）、
-  `vuna.codegen.check`（程序级 codegen 检查：擦除 / axiom / 作用域 /
+  `vuna.codegen.check`（程序级代码生成检查：擦除 / axiom / 作用域 /
   运行时契约 + 分组护栏与 List 桥接判据，不装配 IR；整包检查、接口复用路径与增量收尾
   `dtCheckScoped` 各一处）、`vuna.codegen.lower` / `.env` / `.prepare` / `.unit` /
   `.entry`（build 的整程序 lowering 子段）、`vuna.parse.lex`（一次全文词法）、`vuna.parse.syntax`（token 流
@@ -260,7 +260,7 @@ obsSample     : String -> Int -> (Int -> a) -> a
 
 ## 位置信息
 
-- native 产物不注入 `#line`，也不产 DWARF：codegen 前用 `Vuna.Ir.Synthetic.stripRtLocsProgram` 剥掉位置标注。
+- native 产物不注入 `#line`，也不产 DWARF：代码生成前用 `Vuna.Ir.Synthetic.stripRtLocsProgram` 剥掉位置标注。
 - 运行时 trap 只向 stderr 写 `vuna: runtime error: <原因>`（除零 / 堆耗尽 / 数组越界等）并 `exit(2)`，
   不带 `.vuna` 文件 / 行。
 - 采样栈只有 PC 字符串（静态产物保留符号）；需要函数名时用 `addr2line -e <bin> <pc>`，
