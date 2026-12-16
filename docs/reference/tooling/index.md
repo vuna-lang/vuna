@@ -2,8 +2,8 @@
 
 本目录是按域组织的工具链参考：命令面、包管理、doc/fmt/lint/lsp、测试与门禁、观测与日志、
 调试、性能测量。每页只写当前成立的语义与操作，同一事实只在一处完整说明，其余页一句 +
-链接。命令与 flag 以 `vuna help` 为准，测试清单用 `vuna test --all --list`，基准读数在
-`bench/baselines/`。
+链接。命令与 flag 以 `vuna help` 为准，测试清单用 `vuna test --all --list`，基准读数是发布资产
+（`readings-<version>-…`），对比只和上一版发布比。
 
 ## 页面
 
@@ -24,8 +24,8 @@
 | [logging.md](logging.md) | `log!` 宏、`VUNA_LOG` 阈值与 scope 过滤、text / jsonl 输出、关闭路径成本、后端差异 |
 | [env.md](env.md) | `VUNA_*` 的分层、命名（布尔 / 单位 / 值枚举）、读取入口、bootstrap 窗口与边界 |
 | [debugging.md](debugging.md) | 诊断源码片段、运行期错误报告、`log!` / `dbgShow` / `assert` / `todo`、`vuna-dev ir dump` / `macro` |
-| [performance.md](performance.md) | 测量纪律、`vuna-perf`、`bench/compiler.sh` / `native.sh` / `artifact.sh`、基线文件、对比方式、增长率门槛、测量陷阱 |
-| [cost.md](cost.md) | `vuna cost` 的 sound / class-only / differential 口径、`Bound` 与偏序、求解规则 R1–R7、表的两个类别与覆盖、`analyze` / `check` / `recompute` 与两道基线门禁、`⊤` 计数与已知边界 |
+| [performance.md](performance.md) | 测量纪律、`vuna-perf`、`bench/compiler.sh` / `native.sh` / `artifact.sh`、读数位置（Release 资产 / 本机录制）、对比方式、增长率门槛、测量陷阱 |
+| [cost.md](cost.md) | `vuna cost` 的 sound / class-only / differential 口径、`Bound` 与偏序、求解规则 R1–R7、表的两个类别与覆盖、`analyze` / `check` / `recompute` 与两道基线门禁、`⊤` 与已知边界 |
 
 ## 树内开发循环
 
@@ -59,7 +59,9 @@
 ## 维护约定
 
 - **单一真源**：命令用 `vuna help`，测试清单用 `vuna test --all --list`，模块与签名用
-  `vuna-dev api` / `vuna-dev map`，基准读数用 `bench/baselines/`——这些都不在文档里手写。
+  `vuna-dev api` / `vuna-dev map`，基准读数用上一版发布的 Release 资产
+  （`readings-<version>-…`，取法见 `scripts/release/readings.sh`）与本机录制
+  （`~/.vuna/readings/local/`）——这些都不在文档里手写。
 - **不写计划**：已决取舍在 [`../../decisions.md`](../../decisions.md)，未完成项进
   `label:debt` issue。
 - 新增 / 删除页面同时改本页、[`../README.md`](../README.md) 与仓库导航。

@@ -56,8 +56,10 @@ nix develop .#check-native -c bash checks/lib/backend-check.sh --compiler native
 
 ## 读数在哪
 
-- **尺寸与产物**：`bench/baselines/artifacts.json` 的 `self` 用例；
-  `nix develop .#check -c bash bench/artifact.sh --target native --only self --check` 按基线判定尺寸漂移。
+- **尺寸与产物**：`self` 用例的读数取自上一版发布的 `artifacts.json`
+  （Release 资产 `readings-<version>-vuna-artifacts-artifacts.json`）；
+  `nix develop .#check -c bash bench/artifact.sh --target native --only self --check` 与它比较
+  判定尺寸漂移。
 - **逐成员冷 / 热耗时**：`nix develop .#check-native -c bash checks/lib/backend-check.sh --compiler native --scope selfhost`
   的 JSON 输出（每个成员一个独立空 `VUNA_PKG_STATE`，冷 = 第一次 `check --lib --app`、
   热 = 同一 store 的第二次；同时采集 native 侧 GC 形状）。不维护独立基线文件。
