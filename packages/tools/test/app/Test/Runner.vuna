@@ -497,7 +497,7 @@ printResultSummary driver results =
     _ <- consolePrint "${line}\n"
     pure MkUnit
 
--- | 内部：把 base 接口预热进包测试的对象库（与 suite 的 `warmIfaces` 同口径）。
+-- | 内部：把 base 接口预热进包测试的对象库（与 suite 的接口预热同口径）。
 --
 -- 没有这一步，每个 sidecar 子进程都要自己从源码装载 base；REPL 的类型打印会退化成
 -- `Core.Int` 之类的限定名，缓存命中用例也会全部显示 stale。

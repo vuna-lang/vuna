@@ -1,12 +1,10 @@
-# 自举链的构建产物与按需 / 开发用包装：
+# 自举链的构建产物：
 #   bootstrap.lock（发布产物）→ vunac-bootstrap（stage 0）→ vunac-native（stage 1）
 #   → 每库包一个派生（接口预热）→ 每插件一个派生
 #   → vunac-native-with-<backend>（编译器 + 选定后端插件）
 #   → vuna（面向最终用户的完整捆绑包；nix 生态与自动化不依赖它）
 #   native 后端内建在编译器里；派生只依赖自己用到的后端插件。
-#   vuna-wasm-browser-smoke 按需构建；vuna-run-tests / vuna-bench /
-#   vuna-perf / vuna-artifacts / backend-check / vuna-native-conformance 是开发用包装
-#   （nix run .#vuna-run-tests / .#vuna-bench / .#vuna-perf / .#vuna-artifacts）。
+#   跑测试、跑基准、跑门禁都不在这里：它们由 `checks/` 的脚本在 devShell env 里执行。
 {
   pkgs,
   shellTools,
@@ -579,77 +577,10 @@ let
   ];
   automationExecPath = lib.concatMapStringsSep ":" (p: "${p}/bin") automationPlugins;
 
-  # 手动性能基准与原生测试 runner；编译器在运行时解析，不在构建期绑定。
-  vuna-bench =
-    (pkgs.writeShellScriptBin "vuna-bench" ''
-      export PATH="${lib.makeBinPath shellTools}:$PATH"
-      export VUNA="${vunac-bootstrap}/bin/vunac"
-      export VUNA_BOOTSTRAP="${vunac-bootstrap}/bin/vunac"
-      export VUNA_CORE_STATE="${vuna-core-state}"
-      exec ${pkgs.bash}/bin/bash ${../../bench/bootstrap.sh} "$@"
-    '')
-    // {
-      meta.description = "手动 vuna 性能基准（构建/编译/产物尺寸）";
-    };
-
-  # 产物基线（bench/artifact.sh）：中间文本文件树 / 最终二进制 / 分段构建时间。
-  vuna-artifacts =
-    (pkgs.writeShellScriptBin "vuna-artifacts" ''
-      export PATH="${
-        lib.makeBinPath ([ vuna-cli ] ++ e2eTools ++ shellTools ++ [ pkgs.stdenv.cc ])
-      }:$PATH"
-      export VUNA_EXEC_PATH="${automationExecPath}"
-      export VUNA_WASM_RUNNER="${wasmHostSrc}/run.mjs"
-      export VUNA_CORE_STATE="${vuna-core-state}"
-      exec ${pkgs.bash}/bin/bash ${../../bench/artifact.sh} "$@"
-    '')
-    // {
-      meta.description = "三端产物基线（文本文件树 / 二进制大小 / 构建时间）";
-    };
-
-  # 生成程序运行时基准（bench/run.sh；vuna 用 nix 构建的产物）。
-  vuna-perf =
-    (pkgs.writeShellScriptBin "vuna-perf" ''
-      export PATH="${
-        lib.makeBinPath (
-          [ vuna-cli ]
-          ++ shellTools
-          ++ [
-            pkgs.time
-            pkgs.stdenv.cc
-          ]
-        )
-      }:$PATH"
-      export VUNA_EXEC_PATH="${automationExecPath}"
-      export VUNA_WASM_RUNNER="${wasmHostSrc}/run.mjs"
-      exec ${pkgs.bash}/bin/bash ${../../bench/run.sh} "$@"
-    '')
-    // {
-      meta.description = "生成程序与运行时性能基准（native / wasm 产物 vs 手写 C；wall / CPU / RSS 三口径）";
-    };
-
-  vuna-run-tests = import ./run-tests.nix {
-    inherit
-      pkgs
-      vunac-bootstrap
-      vuna-core-state
-      ;
-    vuna-cli = vuna-cli;
-    vuna-test = vuna-test;
-    vuna-toolchain = vuna-toolchain;
-    vuna-release = vuna-release;
-    vuna-dev = vuna-dev;
-    vuna-native-ir = vuna-native-ir;
-    vunaExecPath = automationExecPath;
-    # 与 checks 的 e2e 同一份 PATH：wasm-tools/cc/node 都在。
-    tools = e2eTools;
-  };
-
   # native 宿主编译器：由自举锚点（stage 0）把当前编译器源码编到 native。
   # 它是开发 / CI 产物（不进编译器闭包），口径见 docs/reference/backends/native-selfhost.md。
   #
-  # 只装二进制和身份文件：native 插件在 `vunac-native-with-native` 里，
-  # 需要它直接产 native 的消费者依赖那个组装产物；多个后端用 `VUNA_EXEC_PATH` 组合。
+  # 只装二进制和身份文件：`--target native` 在进程内完成，多个后端用 `VUNA_EXEC_PATH` 组合。
   # `build-id` 由 `pack` 写进产物目录（编译器源码闭包身份），`cache-tag` 是二进制摘要
   # （Loader.Fingerprint 分别读它们）。
   vunacNativeBuild = ''
@@ -782,28 +713,6 @@ let
         touch "$out"
       '';
 
-  # 跨编译器 conformance runner：在 native 自举编译器上跑 selfhost / parity / cases。
-  backend-check =
-    (pkgs.writeShellScriptBin "backend-check" ''
-      export PATH="${
-        lib.makeBinPath (
-          shellTools
-          ++ e2eTools
-          ++ [
-            pkgs.bash
-            pkgs.coreutils
-          ]
-        )
-      }:$PATH"
-      export VUNA_ALT_NATIVE="${vunac-native-with-native}/bin/vunac"
-      # parity 默认三个输出目标：native 插件在编译器 `<exeDir>` 里，wasm 插件从这里补。
-      export VUNA_EXEC_PATH="${vuna-target-wasm}/bin"
-      exec ${pkgs.bash}/bin/bash ${../../nix/tools/backend-check.sh} "$@"
-    '')
-    // {
-      meta.description = "跨编译器 conformance（native 自举；CI 与本地按需）";
-    };
-
   # native 自举 conformance 的 CI 派生：构建即运行 `backend-check --scope all`。
   # 放在 packages 而不是 checks：`checks` 门禁 不跑它（整轮成本高），
   # `nix run .#ci -- native` 构建它。
@@ -834,7 +743,7 @@ let
         ${installBuiltinArtifacts}
         export TMPDIR="$PWD/.tmp"
         mkdir -p "$TMPDIR"
-        bash nix/tools/backend-check.sh --compiler native --scope all --jobs 8
+        bash checks/backend-check.sh --compiler native --scope all --jobs 8
         touch "$out"
       '';
 
@@ -908,12 +817,7 @@ in
     vunac-native-debug
     vunac-native-with-wasm
     vunac-native-with-native
-    vuna-bench
-    vuna-artifacts
-    vuna-perf
-    vuna-run-tests
     vuna-wasm-browser-smoke
-    backend-check
     vuna-native-conformance
     prewarm-compiler
     prewarm-tools
