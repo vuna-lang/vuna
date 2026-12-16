@@ -1,0 +1,13 @@
+[check]
+name = "vuna-native-signal-forward"
+cost = "standard"
+tags = ["kind:backend", "pkg:vunac-native", "pkg:vuna-cli", "only:pr", "only:merge"]
+weight = 4
+requires = ["alt-native", "vuna-dev"]
+subject = "stage1"
+description = "路由层被终止时把信号转发给插件子进程（stage 1 产物）"
+
+[[observe]]
+exec = ["sh", "checks/native-signal-forward.sh", "$OUT"]
+merge = true
+exit = 0

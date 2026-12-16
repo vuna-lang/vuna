@@ -2221,8 +2221,8 @@ sigalrmFn =
     "sigalrm"
     [IMov (OpReg R8) (OpRip childCountLabel), ILea R9 childPidsLabel, IBinReg "xor" R10 (OpReg R10), ILabel ".Lrt_sa_loop", ICmp (OpReg R10) (OpReg R8), IJcc "jge" ".Lrt_sa_write", IMov (OpReg Rax) (OpReg R10), IBinReg "shl" Rax (OpImm 3), IMov (OpReg Rdi) (OpMemX R9 Rax 0), ICall (nativeRtLabel "kill_child_tree"), IBinReg "add" R10 (OpImm 1), IJmp ".Lrt_sa_loop", ILabel ".Lrt_sa_write", IMov (OpReg Rax) (OpImm (sysNr "write")), IMov (OpReg Rdi) (OpImm 2), ILea Rsi (nativeDataLabel "timeout"), IMov (OpReg Rdx) (OpImm (strLength timeoutMessage)), ISyscall, IMov (OpReg Rax) (OpImm (sysNr "exit_group")), IMov (OpReg Rdi) (OpImm 2), ISyscall]
 
--- | `rdi` = 信号号：给该信号装 `forward_handler`（act 写在共享的 `rt_sigact` 上，装完即用，
---   没有并发安装）。sa_mask 屏蔽全部转发信号，handler 不会重入。
+-- | `rdi` = 信号号：给该信号装 `forward_handler`。act 写在共享的 `rt_sigact` 上、装完即用；
+--   并发安装写进去的是同样的内容，无害。sa_mask 屏蔽全部转发信号，handler 不会重入。
 forwardInstallFn : NativeFunc
 forwardInstallFn =
   rtRawFunc
