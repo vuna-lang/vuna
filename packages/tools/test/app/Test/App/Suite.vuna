@@ -23,6 +23,7 @@ import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Core
 import Test.Case as TCase
 import Test.Env as TEnv
+import Test.Stage as TStage
 import Test.App.Matrix as Matrix
 import Test.App.Discovery as Discovery
 import Test.App.Pipeline.Check as TCheck
@@ -249,20 +250,38 @@ export record Case(..) where
   caseBodyOf : VEnv.Env -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
   -- | `--explain` 的静态计划：输入 / 动作 / 断言来源（一行一条）。
   caseExplain : List String
+  -- | 声明的执行阶段（`--inventory` 的 `stages`；见 `Test.Stage`）。
+  caseStages : List TStage.Stage
 
 -- | 普通 case 构造器。
 export mkCase : String -> List String -> Int -> String -> String -> TCase.Lane -> List String -> Int -> (VEnv.Env -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit) -> Case
 mkCase id tags timeout cost matrix lane inputs costHint body =
-  Case id tags timeout cost matrix lane TCase.Ready inputs costHint body []
+  Case id tags timeout cost matrix lane TCase.Ready inputs costHint body [] []
 
 -- | 换 `--explain` 计划。
 export withExplain : List String -> Case -> Case
 withExplain lines c = { c | caseExplain = lines }
 
+-- | 设置声明阶段。
+export withStages : List TStage.Stage -> Case -> Case
+withStages stages c = { c | caseStages = stages }
+
 -- | 发现失败 case。
 export brokenCase : String -> List String -> Int -> String -> String -> String -> Case
 brokenCase id tags timeout cost matrix msg =
-  Case id tags timeout cost matrix TCase.InProc (TCase.Broken msg) [] 100 (\_ => pure MkUnit) [msg]
+  Case
+    id
+    tags
+    timeout
+    cost
+    matrix
+    TCase.InProc
+    (TCase.Broken msg)
+    []
+    100
+    (\_ => pure MkUnit)
+    [msg]
+    []
 
 -- | 内部：读文本文件；文件不存在或是目录时返回 `ErrC`。
 readTextFile : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (Check String)
@@ -757,6 +776,38 @@ familyCaseCost : Family -> String -> String
 familyCaseCost family fallback = if family.familyCost == "" then fallback else family.familyCost
 
 -- | 内部：从唯一期望推导 case；阶段不允许时显式 `ErrC`（→ `Broken`）。
+-- | 内部：`[family]` 旗标 + 期望载体 → 声明阶段。
+--
+-- 口径是 `--exec=auto`：能解释的 `.out` 只记 `interp`，不记 `compile`（`--verify-compile`
+-- 会把编译加回来，那是运行期的选择，不进声明）。
+stagesOfWant : Family -> FixtureSuffix -> List TStage.Stage
+stagesOfWant family suffix =
+  let
+    checkPart = if family.familyCheck then [TStage.StageCheck] else []
+    runPart =
+      if family.familyCompile && family.familyRun then
+        [TStage.StageCompile, TStage.StageRun]
+      else
+        []
+  in case suffix of
+    SuffixDiag => [TStage.StageCheck]
+    SuffixRunErr => [TStage.StageCompile, TStage.StageRun]
+    SuffixRunOut => append checkPart [TStage.StageCompile, TStage.StageRun]
+    SuffixOut =>
+      if family.familyInterp then
+        append checkPart [TStage.StageInterp]
+      else
+        append checkPart runPart
+
+-- | 内部：固定 kind 的声明阶段（目录型夹具）。
+stagesOfKind : FamilyKind -> List TStage.Stage
+stagesOfKind KindLint = [TStage.StageLint]
+stagesOfKind KindFix = [TStage.StageFix]
+stagesOfKind KindCheckSession = [TStage.StageSession]
+stagesOfKind KindCheckOk = [TStage.StageCheck]
+stagesOfKind KindCheckError = [TStage.StageCheck]
+stagesOfKind KindAuto = []
+
 wantCase : Family -> String -> String -> FixtureWant -> Check Case
 wantCase family source id want =
   case want.fwError of
@@ -769,6 +820,7 @@ wantCase family source id want =
             interpOn = family.familyInterp
             lines = ["check ${source}", "expect ${diagPath}"]
           in OkC
+            $ withStages (stagesOfWant family want.fwSuffix)
             $ withExplain lines
             $ mkCase
               id
@@ -787,7 +839,7 @@ wantCase family source id want =
             let
               expect = want.fwPath
               lines = ["compile+run ${source}", "expect ${expect}"]
-            in OkC $ withExplain lines $ mkCase id family.familyTags family.familyTimeout (familyCaseCost family "standard") family.familyMatrix TCase.InProc [source, expect] 500 (\env => TRuntime.runtimeBody env family.familyTimeout id source expect 0)
+            in OkC $ withStages (stagesOfWant family want.fwSuffix) $ withExplain lines $ mkCase id family.familyTags family.familyTimeout (familyCaseCost family "standard") family.familyMatrix TCase.InProc [source, expect] 500 (\env => TRuntime.runtimeBody env family.familyTimeout id source expect 0)
         SuffixRunOut =>
           if not family.familyCompile || not family.familyRun then
             err "family does not allow compile+run"
@@ -795,7 +847,7 @@ wantCase family source id want =
             let
               out = want.fwPath
               lines = ["compile+run ${source}", "expect ${out}"]
-            in OkC $ withExplain lines $ mkCase id family.familyTags family.familyTimeout (familyCaseCost family "standard") family.familyMatrix TCase.InProc [source, out] 300 (\env => TGolden.dispatch env family.familyTimeout id source out False family.familyCheck True True False family.familyMatrix)
+            in OkC $ withStages (stagesOfWant family want.fwSuffix) $ withExplain lines $ mkCase id family.familyTags family.familyTimeout (familyCaseCost family "standard") family.familyMatrix TCase.InProc [source, out] 300 (\env => TGolden.dispatch env family.familyTimeout id source out False family.familyCheck True True False family.familyMatrix)
         SuffixOut =>
           let
             out = want.fwPath
@@ -804,6 +856,7 @@ wantCase family source id want =
               if family.familyCompile && family.familyRun then ["compile+run ${source}"] else []
             lines = append interpLine (append runLine ["expect ${out}"])
           in OkC
+            $ withStages (stagesOfWant family want.fwSuffix)
             $ withExplain lines
             $ mkCase
               id
@@ -876,6 +929,7 @@ dirCase family caseDir source name =
         if exists then
           pure
             $ OkC
+            $ withStages (stagesOfKind family.familyKind)
             $ withExplain ["lint ${source}", "expect ${expected}"]
             $ mkCase
               id
@@ -894,12 +948,13 @@ dirCase family caseDir source name =
         exists <- pathExistsFile fixed
         if exists then
           pure
-            (OkC (withExplain ["lint --fix ${source}", "expect ${fixed}"] (mkCase id family.familyTags family.familyTimeout (familyCaseCost family "fast") family.familyMatrix TCase.InProc [source, fixed] 100 (\env => TLint.fixBody env family.familyTimeout source fixed))))
+            (OkC (withStages (stagesOfKind family.familyKind) (withExplain ["lint --fix ${source}", "expect ${fixed}"] (mkCase id family.familyTags family.familyTimeout (familyCaseCost family "fast") family.familyMatrix TCase.InProc [source, fixed] 100 (\env => TLint.fixBody env family.familyTimeout source fixed)))))
         else
           pure (err "expected file not found: ${fixed}")
     KindCheckOk =>
       pure
         $ OkC
+        $ withStages (stagesOfKind family.familyKind)
         $ withExplain ["check ${source}"]
         $ mkCase
           id
@@ -917,6 +972,7 @@ dirCase family caseDir source name =
         if exists then
           pure
             $ OkC
+            $ withStages (stagesOfKind family.familyKind)
             $ withExplain ["check ${source}", "expect ${diag}"]
             $ mkCase
               id
@@ -935,7 +991,7 @@ dirCase family caseDir source name =
         exists <- pathExistsFile diag
         if exists then
           pure
-            (OkC (withExplain ["check --session ${source}", "expect ${diag}"] (mkCase id family.familyTags family.familyTimeout (familyCaseCost family "fast") family.familyMatrix TCase.InProc [source, diag] 100 (\env => TCheck.sessionCheckBody env source diag))))
+            (OkC (withStages (stagesOfKind family.familyKind) (withExplain ["check --session ${source}", "expect ${diag}"] (mkCase id family.familyTags family.familyTimeout (familyCaseCost family "fast") family.familyMatrix TCase.InProc [source, diag] 100 (\env => TCheck.sessionCheckBody env source diag)))))
         else
           pure (err "expected file not found: ${diag}")
     KindAuto =>
@@ -1098,6 +1154,7 @@ fileCase family source base rel =
         if exists then
           pure
             $ OkC
+            $ withStages (stagesOfKind family.familyKind)
             $ withExplain ["lint ${source}", "expect ${expected}"]
             $ mkCase
               id
@@ -1118,12 +1175,13 @@ fileCase family source base rel =
         exists <- pathExistsFile expected
         if exists then
           pure
-            (OkC (withExplain ["lint --fix ${source}", "expect ${expected}"] (mkCase id family.familyTags family.familyTimeout (familyCaseCost family "fast") family.familyMatrix TCase.InProc [source, expected] 100 (\env => TLint.fixBody env family.familyTimeout source expected))))
+            (OkC (withStages (stagesOfKind family.familyKind) (withExplain ["lint --fix ${source}", "expect ${expected}"] (mkCase id family.familyTags family.familyTimeout (familyCaseCost family "fast") family.familyMatrix TCase.InProc [source, expected] 100 (\env => TLint.fixBody env family.familyTimeout source expected)))))
         else
           pure (err "expected file not found: ${expected}")
     KindCheckOk =>
       pure
         $ OkC
+        $ withStages (stagesOfKind family.familyKind)
         $ withExplain ["check ${source}"]
         $ mkCase
           id
@@ -1142,6 +1200,7 @@ fileCase family source base rel =
         if exists then
           pure
             $ OkC
+            $ withStages (stagesOfKind family.familyKind)
             $ withExplain ["check ${source}", "expect ${expected}"]
             $ mkCase
               id
@@ -1161,7 +1220,7 @@ fileCase family source base rel =
         exists <- pathExistsFile expected
         if exists then
           pure
-            (OkC (withExplain ["check --session ${source}", "expect ${expected}"] (mkCase id family.familyTags family.familyTimeout (familyCaseCost family "fast") family.familyMatrix TCase.InProc [source, expected] 100 (\env => TCheck.sessionCheckBody env source expected))))
+            (OkC (withStages (stagesOfKind family.familyKind) (withExplain ["check --session ${source}", "expect ${expected}"] (mkCase id family.familyTags family.familyTimeout (familyCaseCost family "fast") family.familyMatrix TCase.InProc [source, expected] 100 (\env => TCheck.sessionCheckBody env source expected)))))
         else
           pure (err "expected file not found: ${expected}")
     KindAuto =>
@@ -1469,16 +1528,17 @@ discoverCases suite =
     bootstrapPath = "${suite.suiteTestRoot}/cases/run/family/12_fact/12_fact.vuna"
     bootstrapCase =
       [
-        mkCase
-          "${suite.suiteOwner}/bootstrap"
-          ["bootstrap", "area:bootstrap"]
-          900
-          "standard"
-          "tool"
-          TCase.InProc
-          [bootstrapPath, "${suite.suiteTestRoot}/cases/run/family/12_fact/expected.out"]
-          800
-          (\env => TBootstrap.bootstrapBody env 900 "${suite.suiteOwner}/bootstrap" bootstrapPath "${suite.suiteTestRoot}/cases/run/family/12_fact/expected.out")
+        withStages [TStage.StageCompile, TStage.StageRun]
+          $ mkCase
+            "${suite.suiteOwner}/bootstrap"
+            ["bootstrap", "area:bootstrap"]
+            900
+            "standard"
+            "tool"
+            TCase.InProc
+            [bootstrapPath, "${suite.suiteTestRoot}/cases/run/family/12_fact/expected.out"]
+            800
+            (\env => TBootstrap.bootstrapBody env 900 "${suite.suiteOwner}/bootstrap" bootstrapPath "${suite.suiteTestRoot}/cases/run/family/12_fact/expected.out")
       ]
   in do
     base <- concatMapEff (discoverFamily suite) suite.suiteFamilies
