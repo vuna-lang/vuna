@@ -2,8 +2,14 @@
 name = "vuna-tests-e2e"
 cost = "slow"
 # 暂挂（`only:deferred`，任何 profile 都不选，只能 `--check` 手动跑）：slow 成本的包内 case
-# 有约 28 条长期红（`steps_native` 家族 + registry 用的 `greet` 包需要 `vuna deps fetch`），
-# 逐条修完之前不进 nightly。
+# 还剩几条要求「工具与编译器是同一份构建」，而 checks 环境的 `$VUNAC` 固定为自举锚点：
+# - `cache-path=summary` / `dep-build=` 一组（`79_dep_state_cache`、`119_pkg_state_iface`、
+#   `44a_summary`、`44b_summary_root`、`44o_iface_gc`、`44p_tool_origin`）在锚点上仍走全量
+#   路径：接口探测的源码修复要等下一次发布 + 锚点前进；
+# - `107_obs_native` / `107_obs_tool_run` 的采样事件由编译器在退出时 flush，
+#   `44l1_lsp_inc` 的会话复用要求 LSP 与 `vunac` 同源，同样卡在锚点代际；
+# - `114_plugin_timeout` 要求原生运行时把终止信号转发给插件子进程（当前只停路由层）。
+# 跟踪：gh#1117。修完并确认三片全绿后再改成 `only:nightly`。
 tags = ["kind:test", "warm:tools", "always", "only:deferred"]
 weight = 900
 requires = ["vuna-test", "vuna", "vunac", "vuna-dev", "exec-path", "obs-pkg", "bootstrap"]
