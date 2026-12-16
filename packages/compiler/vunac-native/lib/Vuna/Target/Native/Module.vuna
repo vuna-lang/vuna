@@ -6,7 +6,7 @@
 -- 用户 `data`（变体对象 `[0]`=tag + 8 字节字段）、record（纯字段对象）、
 -- 通用 `IrCase`（tag 线性分派）、`IrProj` / `IrRecUpd`。
 --
--- 生成策略（见 docs/reference/native.md）：
+-- 生成策略（见 docs/reference/backends/native.md）：
 --   * 从 entry main 沿 `irDefDeps` 收集可达定义，只生成可达函数；不可达的 base
 --     定义不检查（与 wasm 的 `collectNeeded` 同策略）；
 --   * 不做寄存器分配：binder 与中间值都走 `[rbp - 8*(slot+1)]`；
@@ -3698,7 +3698,7 @@ bindArgsGo body (b :: rest) i st =
 -- ---------------------------------------------------------------
 -- | 零参运行时别名解析：`Nat.plus = natAdd` 这类零参别名在应用位置直接改写成运行时叶子应用，
 --   让标量树（以及后续内联）看到 `IrRtApp`；实参顺序与求值顺序保持原样。解析只读入参 defs
---   表，所以对合法输入重复跑与跑一次等价（门禁见 `packages/target-native/tests/Inline.vuna`）。
+--   表，所以对合法输入重复跑与跑一次等价（门禁见 `packages/compiler/vunac/tests/Inline.vuna`）。
 export resolveAliasDefs : List IrDef -> List IrDef
 resolveAliasDefs defs =
   let
@@ -4468,12 +4468,12 @@ instrIndirect _ = False
 funcLabelRefs : NativeFunc -> List String
 funcLabelRefs f = concatMap instrLabelRefs f.nfBody
 
--- | 当前线程的宿主 scratch 访问（`%fs` 相对）。只认 fs 形态：子线程 TCB 的
---   `[reg + nativeTcbScratchOff]` 字段写入是 `thread_spawn` 给新线程建块，不代表
+-- | 当前线程的宿主 scratch 访问（`%fs` 相对）。只认 fs 形态：子线程的线程块
+--   `[reg + nativeThreadBlockScratchOff]` 字段写入是 `thread_spawn` 给新线程建块，不代表
 --   当前线程要；堆对象在偏移 40 上也有字段，按偏移粗判会误开。
 instrScratchAccess : Instr -> Bool
-instrScratchAccess (IMovFsLoad _ off) = off == nativeTcbScratchOff
-instrScratchAccess (IMovFsStore off _) = off == nativeTcbScratchOff
+instrScratchAccess (IMovFsLoad _ off) = off == nativeThreadBlockScratchOff
+instrScratchAccess (IMovFsStore off _) = off == nativeThreadBlockScratchOff
 instrScratchAccess _ = False
 
 -- | 一个函数体的静态事实：可达性、调用环与入口初始化共用同一次扫描。
@@ -4731,8 +4731,8 @@ startFunc show mainName runMainM handlers cafs needs obsSites siteCount =
       concatMap
         (\n => [ICall (nativeFuncLabel n), IMov (OpRip (nativeCafCellLabel n)) (OpReg Rax)])
         cafs
-    tcbInit = if needs.inScratch then "init_tcb_scratch" else "init_tcb"
-    -- P0：栈切换自检放在 TCB / GC 初始化之后、CAF 之前（`gc_collect` 依赖 TCB）；
+    threadBlockInit = if needs.inScratch then "init_thread_block_scratch" else "init_thread_block"
+    -- P0：栈切换自检放在线程块 / GC 初始化之后、CAF 之前（`gc_collect` 依赖线程块）；
     -- 未设置 `VUNA_NATIVE_FIBER_SELFTEST` 时只有一次 `env_lookup`。
     -- 自检依赖堆（分配 + `gc_collect`）：只在程序本来就带堆时接入，避免把整条
     -- allocator/GC 拉进纯算术程序的可达集。
@@ -4761,7 +4761,7 @@ startFunc show mainName runMainM handlers cafs needs obsSites siteCount =
         []
     callMain =
       append
-        [IBinReg "and" Rsp (OpImm (0 - 16)), IMov (OpRip nativeStackTopLabel) (OpReg Rsp), ICall (nativeRtLabel tcbInit)]
+        [IBinReg "and" Rsp (OpImm (0 - 16)), IMov (OpRip nativeStackTopLabel) (OpReg Rsp), ICall (nativeRtLabel threadBlockInit)]
         (append (if needs.inThreads then [ICall (nativeRtLabel "init_threads")] else []) $ append selftest $ append cafInit $ append gcProbeStartInstrs $ append [ICall (nativeFuncLabel mainName)] $ append handlerPart $ append runPart dumpSites)
     printer =
       case show of
@@ -4894,7 +4894,7 @@ buildCmdFn d =
   bridgeFnExits
     "build_cmd"
     3
-    [IMovFsLoad Rax nativeTcbScratchOff, IBinReg "add" Rax (OpImm scratchCmdOff), IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rax), IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg Rdi), IMov (OpMem Rbp (nativeSlotOff 2)) (OpImm 1), ILabel ".Lrt_bc_loop", IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 1)), IMov (OpReg Rcx) (OpMem Rax 0), ICmp (OpReg Rcx) (OpImm d.nlNilTag), IJcc "je" ".Lrt_bc_done", IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 2)), ICmp (OpReg Rcx) (OpImm 1), IJcc "je" ".Lrt_bc_nosep", IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 0)), IMovByteOp (OpMem Rcx 0) 32, IBinReg "add" Rcx (OpImm 1), IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rcx), ILabel ".Lrt_bc_nosep", IMov (OpMem Rbp (nativeSlotOff 2)) (OpImm 0), IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 0)), IMovByteOp (OpMem Rcx 0) 39, IBinReg "add" Rcx (OpImm 1), IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rcx), IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 1)), IMov (OpReg R8) (OpMem Rax 8), IMov (OpReg R9) (OpMem R8 0), IBinReg "xor" R10 (OpReg R10), ILeaMem R11 R8 8, ILabel ".Lrt_bc_chars", ICmp (OpReg R10) (OpReg R9), IJcc "jge" ".Lrt_bc_chars_done", IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 0)), IMovzx Rax (OpMemX R11 R10 0), ICmp (OpReg Rax) (OpImm 39), IJcc "je" ".Lrt_bc_quote", IMovByteRegOp (OpMem Rcx 0) Rax, IBinReg "add" Rcx (OpImm 1), IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rcx), IJmp ".Lrt_bc_next", ILabel ".Lrt_bc_quote", IMovByteOp (OpMem Rcx 0) 39, IMovByteOp (OpMem Rcx 1) 92, IMovByteOp (OpMem Rcx 2) 39, IMovByteOp (OpMem Rcx 3) 39, IBinReg "add" Rcx (OpImm 4), IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rcx), ILabel ".Lrt_bc_next", IBinReg "add" R10 (OpImm 1), IJmp ".Lrt_bc_chars", ILabel ".Lrt_bc_chars_done", IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 0)), IMovByteOp (OpMem Rcx 0) 39, IBinReg "add" Rcx (OpImm 1), IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rcx), IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 1)), IMov (OpReg Rax) (OpMem Rax 16), IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg Rax), IJmp ".Lrt_bc_loop", ILabel ".Lrt_bc_done", IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 0)), IMovByteOp (OpMem Rcx 0) 0, IMovFsLoad Rax nativeTcbScratchOff, IBinReg "add" Rax (OpImm scratchCmdOff)]
+    [IMovFsLoad Rax nativeThreadBlockScratchOff, IBinReg "add" Rax (OpImm scratchCmdOff), IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rax), IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg Rdi), IMov (OpMem Rbp (nativeSlotOff 2)) (OpImm 1), ILabel ".Lrt_bc_loop", IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 1)), IMov (OpReg Rcx) (OpMem Rax 0), ICmp (OpReg Rcx) (OpImm d.nlNilTag), IJcc "je" ".Lrt_bc_done", IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 2)), ICmp (OpReg Rcx) (OpImm 1), IJcc "je" ".Lrt_bc_nosep", IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 0)), IMovByteOp (OpMem Rcx 0) 32, IBinReg "add" Rcx (OpImm 1), IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rcx), ILabel ".Lrt_bc_nosep", IMov (OpMem Rbp (nativeSlotOff 2)) (OpImm 0), IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 0)), IMovByteOp (OpMem Rcx 0) 39, IBinReg "add" Rcx (OpImm 1), IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rcx), IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 1)), IMov (OpReg R8) (OpMem Rax 8), IMov (OpReg R9) (OpMem R8 0), IBinReg "xor" R10 (OpReg R10), ILeaMem R11 R8 8, ILabel ".Lrt_bc_chars", ICmp (OpReg R10) (OpReg R9), IJcc "jge" ".Lrt_bc_chars_done", IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 0)), IMovzx Rax (OpMemX R11 R10 0), ICmp (OpReg Rax) (OpImm 39), IJcc "je" ".Lrt_bc_quote", IMovByteRegOp (OpMem Rcx 0) Rax, IBinReg "add" Rcx (OpImm 1), IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rcx), IJmp ".Lrt_bc_next", ILabel ".Lrt_bc_quote", IMovByteOp (OpMem Rcx 0) 39, IMovByteOp (OpMem Rcx 1) 92, IMovByteOp (OpMem Rcx 2) 39, IMovByteOp (OpMem Rcx 3) 39, IBinReg "add" Rcx (OpImm 4), IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rcx), ILabel ".Lrt_bc_next", IBinReg "add" R10 (OpImm 1), IJmp ".Lrt_bc_chars", ILabel ".Lrt_bc_chars_done", IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 0)), IMovByteOp (OpMem Rcx 0) 39, IBinReg "add" Rcx (OpImm 1), IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rcx), IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 1)), IMov (OpReg Rax) (OpMem Rax 16), IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg Rax), IJmp ".Lrt_bc_loop", ILabel ".Lrt_bc_done", IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 0)), IMovByteOp (OpMem Rcx 0) 0, IMovFsLoad Rax nativeThreadBlockScratchOff, IBinReg "add" Rax (OpImm scratchCmdOff)]
 
 -- | `tryRunIn` / `runIn`：`rdi` = dir、`rsi` = `List String` → rax = 退出码（-1 = 失败）。
 tryRunInFn : NListDesc -> NativeFunc
@@ -4902,7 +4902,7 @@ tryRunInFn _d =
   bridgeFnExits
     "tryRunIn"
     4
-    [IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rdi), IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg Rsi), IMov (OpReg Rdi) (OpMem Rbp (nativeSlotOff 1)), ICall (nativeRtLabel "build_cmd"), IMov (OpReg Rdi) (OpMem Rbp (nativeSlotOff 0)), ICall (nativeRtLabel "str_to_c"), IMov (OpReg Rdi) (OpReg Rax), IMovFsLoad Rsi nativeTcbScratchOff, IBinReg "add" Rsi (OpImm scratchCmdOff), ICall (nativeRtLabel "cmd_run_sh")]
+    [IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rdi), IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg Rsi), IMov (OpReg Rdi) (OpMem Rbp (nativeSlotOff 1)), ICall (nativeRtLabel "build_cmd"), IMov (OpReg Rdi) (OpMem Rbp (nativeSlotOff 0)), ICall (nativeRtLabel "str_to_c"), IMov (OpReg Rdi) (OpReg Rax), IMovFsLoad Rsi nativeThreadBlockScratchOff, IBinReg "add" Rsi (OpImm scratchCmdOff), ICall (nativeRtLabel "cmd_run_sh")]
 
 -- | 内部：spawn 的 argv arena——按列表实际长度与字符串总字节数分配一块 leaf 块，
 --   把指针数组（末尾 NULL）和各自 NUL 结尾的字符串写进去。`argc0` 是已占项数
@@ -4948,7 +4948,7 @@ tryReadDirFn d =
   in bridgeFnExits
     "tryReadDir"
     6
-    [IBinReg "xor" Rax (OpReg Rax), IMovFsStore nativeTcbHostStatusOff Rax, ICall (nativeRtLabel "str_to_c"), IMov (OpReg Rdi) (OpReg Rax), ICall (nativeRtLabel "dir_open"), ICmp (OpReg Rax) (OpImm 0), IJcc "jl" ".Lrt_rd_fail", IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg Rax), IMov (OpReg Rdi) (OpMem Rbp (nativeSlotOff 1)), ICall (nativeRtLabel "dir_names"), IMov (OpMem Rbp (nativeSlotOff 2)) (OpReg Rax), IMov (OpReg Rdi) (OpMem Rbp (nativeSlotOff 1)), ICall (nativeRtLabel "dir_close"), IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 2)), ICmp (OpReg Rax) (OpImm 0), IJcc "jl" ".Lrt_rd_fail", IMov (OpReg Rdi) (OpImm cell), ICall (nativeRtLabel "alloc"), IMov (OpMem Rax 0) (OpImm d.nlNilTag), IMov (OpMem Rbp (nativeSlotOff 4)) (OpReg Rax), IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 2)), IBinReg "sub" Rax (OpImm 1), IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg Rax), ILabel ".Lrt_rd_loop", IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 3)), ICmp (OpReg Rcx) (OpImm 0), IJcc "jl" ".Lrt_rd_built", IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 3)), IBinReg "shl" Rcx (OpImm 3), IMovFsLoad Rdx nativeTcbScratchOff, IBinReg "add" Rdx (OpImm scratchDirNamesOff), IBinReg "add" Rdx (OpReg Rcx), IMov (OpReg Rdi) (OpMem Rdx 0), ICall (nativeRtLabel "str_from_c"), IMov (OpMem Rbp (nativeSlotOff 5)) (OpReg Rax), IMov (OpReg Rdi) (OpImm cell), ICall (nativeRtLabel "alloc"), IMov (OpMem Rax 0) (OpImm d.nlConsTag), IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 5)), IMov (OpMem Rax 8) (OpReg Rcx), IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 4)), IMov (OpMem Rax 16) (OpReg Rcx), IMov (OpMem Rbp (nativeSlotOff 4)) (OpReg Rax), IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 3)), IBinReg "sub" Rcx (OpImm 1), IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg Rcx), IJmp ".Lrt_rd_loop", ILabel ".Lrt_rd_built", IMov (OpReg Rdi) (OpMem Rbp (nativeSlotOff 4)), ICall (nativeRtLabel "sort_list"), IRet, ILabel ".Lrt_rd_fail", IMov (OpReg Rdi) (OpReg Rax), ICall (nativeRtLabel "fs_fail"), IMov (OpReg Rdi) (OpImm cell), ICall (nativeRtLabel "alloc"), IMov (OpMem Rax 0) (OpImm d.nlNilTag)]
+    [IBinReg "xor" Rax (OpReg Rax), IMovFsStore nativeThreadBlockHostStatusOff Rax, ICall (nativeRtLabel "str_to_c"), IMov (OpReg Rdi) (OpReg Rax), ICall (nativeRtLabel "dir_open"), ICmp (OpReg Rax) (OpImm 0), IJcc "jl" ".Lrt_rd_fail", IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg Rax), IMov (OpReg Rdi) (OpMem Rbp (nativeSlotOff 1)), ICall (nativeRtLabel "dir_names"), IMov (OpMem Rbp (nativeSlotOff 2)) (OpReg Rax), IMov (OpReg Rdi) (OpMem Rbp (nativeSlotOff 1)), ICall (nativeRtLabel "dir_close"), IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 2)), ICmp (OpReg Rax) (OpImm 0), IJcc "jl" ".Lrt_rd_fail", IMov (OpReg Rdi) (OpImm cell), ICall (nativeRtLabel "alloc"), IMov (OpMem Rax 0) (OpImm d.nlNilTag), IMov (OpMem Rbp (nativeSlotOff 4)) (OpReg Rax), IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 2)), IBinReg "sub" Rax (OpImm 1), IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg Rax), ILabel ".Lrt_rd_loop", IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 3)), ICmp (OpReg Rcx) (OpImm 0), IJcc "jl" ".Lrt_rd_built", IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 3)), IBinReg "shl" Rcx (OpImm 3), IMovFsLoad Rdx nativeThreadBlockScratchOff, IBinReg "add" Rdx (OpImm scratchDirNamesOff), IBinReg "add" Rdx (OpReg Rcx), IMov (OpReg Rdi) (OpMem Rdx 0), ICall (nativeRtLabel "str_from_c"), IMov (OpMem Rbp (nativeSlotOff 5)) (OpReg Rax), IMov (OpReg Rdi) (OpImm cell), ICall (nativeRtLabel "alloc"), IMov (OpMem Rax 0) (OpImm d.nlConsTag), IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 5)), IMov (OpMem Rax 8) (OpReg Rcx), IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 4)), IMov (OpMem Rax 16) (OpReg Rcx), IMov (OpMem Rbp (nativeSlotOff 4)) (OpReg Rax), IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 3)), IBinReg "sub" Rcx (OpImm 1), IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg Rcx), IJmp ".Lrt_rd_loop", ILabel ".Lrt_rd_built", IMov (OpReg Rdi) (OpMem Rbp (nativeSlotOff 4)), ICall (nativeRtLabel "sort_list"), IRet, ILabel ".Lrt_rd_fail", IMov (OpReg Rdi) (OpReg Rax), ICall (nativeRtLabel "fs_fail"), IMov (OpReg Rdi) (OpImm cell), ICall (nativeRtLabel "alloc"), IMov (OpMem Rax 0) (OpImm d.nlNilTag)]
 
 -- | `strUnpack`：rdi = String -> rax = List Int（从末字节向前构造 cons）。
 strUnpackFn : NListDesc -> NativeFunc

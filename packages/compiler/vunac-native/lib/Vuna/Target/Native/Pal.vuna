@@ -3,7 +3,7 @@
 --
 -- 与 `Native.Abi` 的分层：Abi 是**架构**（寄存器、栈槽、frame、对象头），本模块是
 -- **平台**（内核接口）。换架构要动 Abi 与指令选择；换内核 ABI 版本只动这里。
--- 目标面仍是 x86-64 Linux（`docs/reference/native.md` §2）。
+-- 目标面仍是 x86-64 Linux（`docs/reference/backends/native.md` §2）。
 --
 -- 本模块只有数据与查表，不构造指令。`checks.vuna-native-surface` 把这里的取值与
 -- `Runtime` 的调用点摊平成 `checks/data/native-surface.baseline`，所以表与用法
@@ -113,7 +113,7 @@ futexWakePrivate = 129
 export cloneThreadFlags : Int
 cloneThreadFlags = 855808
 
--- | `arch_prctl` 的 `ARCH_SET_FS`（主线程建立 TCB 的 `%fs` 基址）。
+-- | `arch_prctl` 的 `ARCH_SET_FS`（主线程建立线程块的 `%fs` 基址）。
 export archSetFs : Int
 archSetFs = 4098
 

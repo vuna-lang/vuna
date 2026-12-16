@@ -47,19 +47,19 @@ OOM / 内存预算报 live / limit / requested；除零报 lhs / rhs；数组越
   原样返回入参。
 - 时钟与 tty：`effTimeUs`（vDSO `clock_gettime`；找不到退回 syscall 228）、
   `@vuna@prim_eff_sleep`（`nanosleep`）、`@vuna@host@isTty`（`ioctl(1, TCGETS)`，stdout）、
-  `@vuna@prim_eff_hostStatus`（读线程 TCB 的宿主状态槽）。
+  `@vuna@prim_eff_hostStatus`（读线程块的宿主状态槽）。
 - 文件系统：15 个 `@vuna@host@*` 叶子（`tryReadFile` / `tryReadFileRange` / `tryWriteFile` /
   `tryWriteFileAtomic` / `tryReadDir` / `tryIsDirectory` / `tryMakeDir` / `tryMakeDirExclusive` /
   `tryRemoveFile` / `tryRemoveTree` / `tryRename` / `trySymlink` / `fileExists` / `fileMtime` /
   `fileSize`）走 `openat` / `read` / `write` / `lseek` / `fstat` / `getdents64` / `mkdirat` /
-  `unlinkat` / `rmdir` / `rename` / `symlinkat`；失败写线程 TCB 的宿主状态槽（errno → 码表与
+  `unlinkat` / `rmdir` / `rename` / `symlinkat`；失败写线程块的宿主状态槽（errno → 码表与
   base 的 `FsError` 一致：ENOENT=1、EACCES/EPERM=2、ENOSPC=3、ENOTDIR=4、EISDIR=5、EEXIST=6、
   其它=9）。`tryReadDir` 返回**字典序** `List String`；`tryRemoveTree` 每层用 8 KiB
-  `getdents64` 缓冲，并在分配帧后按**当前线程** TCB 的栈顶检查余量（线程栈与主栈不在同一
+  `getdents64` 缓冲，并在分配帧后按**当前线程的**线程块的栈顶检查余量（线程栈与主栈不在同一
   段）——越界 trap `directory tree too deep` 而不是 SIGSEGV；路径拷贝按容量上界检查，超出 trap `path too long`；`tryWriteFileAtomic` 写
   `<path>.<pid>.tmp` 再 `rename`。
 - **失败面只有 try 家族**：契约里没有 strict 非 try 叶子。`try_*` 叶子失败时把 errno 直接映射
-  成状态码写进线程 TCB 的宿主状态槽并返回默认值（原始 errno 不保留，失败文本由状态码决定）；
+  成状态码写进线程块的宿主状态槽并返回默认值（原始 errno 不保留，失败文本由状态码决定）；
   库层 `Base.Effect.Fs` 读 `@vuna@prim_eff_hostStatus`，把失败收成 typed `FsError`，
   entry 打印 `vuna: fs: <op> …` 并以退出码 1 结束。
 - 进程：`@vuna@prim_eff_runIn` / `@vuna@host@tryRunIn`（父进程**不动 cwd**：子进程在 `execve`
@@ -124,7 +124,7 @@ codegen**（同一 IR 的产物逐字节确定）。判定只看已发射的指�
 | `init_stack`（自带栈） | 可达函数图里有**真递归**（`call` 边上的环）或间接调用 / 跳转（闭包调用、续延恢复）。尾调用是 `jmp`，不涨栈，不触发 |
 | 堆起点 + `init_mem` + `init_gc` | 可达代码引用 `alloc` / `alloc_leaf`，或读写堆指针 |
 | `init_cpus` | 可达代码引用子进程原语（`spawn` / `runIn` / `wait`）；子进程继承亲和性 |
-| `init_tcb` / `init_tcb_scratch` | `init_tcb` 总是发（`%fs` 基址 + TCB：宿主状态槽 / cleanup 链 / 线程 id）；可达代码出现 `%fs` 的 scratch 访问时改发 `init_tcb_scratch`，多一次 8.4 MiB `MAP_NORESERVE` mmap |
+| `init_thread_block` / `init_thread_block_scratch` | `init_thread_block` 总是发（`%fs` 基址 + 线程块：宿主状态槽 / cleanup 链 / 线程 id）；可达代码出现 `%fs` 的 scratch 访问时改发 `init_thread_block_scratch`，多一次 8.4 MiB `MAP_NORESERVE` mmap |
 | `init_vdso` | 可达代码引用 `rt_now_us`（Clock 族）：扫 auxv 的 `AT_SYSINFO_EHDR`，解析 vDSO 找 `clock_gettime`；找不到保留 syscall 路径 |
 | `init_timeout` | 总是发：`VUNA_NATIVE_TIMEOUT_MS` 对任何程序都成立 |
 
@@ -151,7 +151,7 @@ codegen**（同一 IR 的产物逐字节确定）。判定只看已发射的指�
 | `VUNA_NATIVE_GC_QUARANTINE` | `0`（关） | 死块的**复用延迟**：清扫放出的块先进隔离表，延后 `N`（向上取到 2 的幂，上限 4096）轮回收才挂回尺寸类链。默认关时清扫只多一条标志判断。用来把「块已被复用」型的悬空引用退化成「仍带 `free` 位的块」，让 `GC_CHECK` / trap 报告的 header / flags / 自由链审计命中；块在隔离期间第二个字是回收代数（`rt_gc_count`）。内存上界是 `N` 个死块（`N × 块字节`，大块场景把 `N` 调小），日志 `quarantine=` 报当前隔离块数。只做诊断，不是运行模式 |
 | `VUNA_NATIVE_NO_VDSO` | 关 | 跳过 vDSO 查找，`now_us` 走 `clock_gettime` syscall |
 | `VUNA_NATIVE_CPUS` | `auto` | `auto` = min(`sched_getaffinity` 计数, cgroup v2 `cpu.max` 的 `ceil(quota/period)`)，下限 1；`N` = 取前 N 个可用核；`0` = 不动亲和性；只缩小不放大 |
-| `VUNA_NATIVE_FIBER_SELFTEST` | 关 | 堆存在时在 TCB 初始化后跑栈切换自检（切换次数、堆增量、GC 扫挂起栈、槽复用、perform / resume、嵌套 handler 帧）；失败按阶段 exit 1/7/8。不参与用户程序语义 |
+| `VUNA_NATIVE_FIBER_SELFTEST` | 关 | 堆存在时在线程块初始化后跑栈切换自检（切换次数、堆增量、GC 扫挂起栈、槽复用、perform / resume、嵌套 handler 帧）；失败按阶段 exit 1/7/8。不参与用户程序语义 |
 | `VUNA_NATIVE_TIMEOUT_MS` | 不限 | wall-clock 总超时；`setitimer(ITIMER_REAL)` + SIGALRM；到点先收掉在跑的子进程组，再写 `vuna: runtime error: timeout exceeded` + exit 2；`0` = 不限 |
 
 - 预算检查在 `alloc` 里分配之前（`live + 已分配 + 本次 > limit` → 先强制整堆回收；GC 后仍超
@@ -347,14 +347,14 @@ native 后端不依赖 libc：平台面（`Native.Pal`）的 syscall 号、站�
   以及 errno 码表。
 - **等价于哪一块 libc**：syscall 包装在 `Native.Runtime` 的宿主层（汇编模板）；没有
   `malloc` / `free`（段链表 + 尺寸类 + 两代标记-清扫，属表示层）；没有 stdio 缓冲 / `printf`
-  格式引擎（裸 `write` + 自己 itoa）；`errno` + 返回值换成线程 TCB 的宿主状态槽 + `try*`
+  格式引擎（裸 `write` + 自己 itoa）；`errno` + 返回值换成线程块的宿主状态槽 + `try*`
   返回默认值；`memcpy` / `memcmp` 用 `rep movsb` / `repe cmpsb`；`abort()` 换成分类 trap。
   所以它是一个 **nolibc 级垫片**，不是「重写 libc」；缺的 libc 面（`printf` 格式引擎、locale、
   浮点格式化、完整 math、`dlopen`、pthread / TLS、`getaddrinfo`）不需要——值表示由 codegen
   定义，格式化在 `Base.Data.*` 库里。
 - **买到的**：表示权归编译器（64-bit Int、长度头字符串、闭包布局、块头 + 段链表、保守 GC 的
   死槽清零全部由 codegen 与运行时决定）；静态零依赖单文件 ELF
-  （`cc -static -nostdlib -no-pie`）；TCB 收窄（信任面 = 内核 + 生成的 `.s`）；产物可审查
+  （`cc -static -nostdlib -no-pie`）；依赖面收窄到内核与生成的 `.s`（静态链接、无 libc）；产物可审查
   （`.s` 文件集逐字节确定，是跨后端对拍与自举 fixed point 的前提）。
 - **付的代价**：平台矩阵自己承担（只消化了 x86-64 Linux 一个格子）；错误契约在包装层被重新
   决定；安全边界手写（读缓冲上界、目录项上限、路径长度、递归深度、argv 拼装、shell 转义）；

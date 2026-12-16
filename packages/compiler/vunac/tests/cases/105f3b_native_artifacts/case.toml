@@ -48,10 +48,10 @@ exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/noscratch\"; mkdir -p \"$d/app\"; printf
 merge = true
 timeout = 300
 exit = 0
-file-contains = ["$TMPDIR/noscratch-out/runtime.s rt_init_tcb"]
+file-contains = ["$TMPDIR/noscratch-out/runtime.s rt_init_thread_block"]
 
 [[observe]]
-exec = ["sh", "-c", "sh -c '! grep -q \"rt_init_tcb_scratch\" \"$TMPDIR/noscratch-out/runtime.s\"'"]
+exec = ["sh", "-c", "sh -c '! grep -q \"rt_init_thread_block_scratch\" \"$TMPDIR/noscratch-out/runtime.s\"'"]
 merge = true
 timeout = 300
 exit = 0
@@ -61,7 +61,7 @@ exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/scratchfs\"; mkdir -p \"$d/app\"; printf
 merge = true
 timeout = 300
 exit = 0
-file-contains = ["$TMPDIR/scratchfs-out/runtime.s rt_init_tcb_scratch"]
+file-contains = ["$TMPDIR/scratchfs-out/runtime.s rt_init_thread_block_scratch"]
 
 [[observe]]
 exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/nothreads\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"nothreads\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Data.String as String\\n\\nmain : Int\\nmain = strLength (strFromInt 42)\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNAC\" pack --target native --no-compile --out \"$TMPDIR/nothreads-out\" \"$d\"'"]
