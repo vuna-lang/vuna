@@ -33,7 +33,7 @@ wasm 后端插件在 `packages/tools/target-wasm`；两者都只消费 `vuna-ir`
 | Core | `Term` / `Value` / `Rig` / `Level` / `Sols` 的唯一数据定义；beta 求值、delta 展开、内建归约、quote / normalize；定义性相等与元变量求解；Core 规范编码 | `Core.Eval.eval` / `force` / `normalize` / `quote`、`Core.Conv.conv` / `solveMeta` |
 | Elab | 签名量化与约束拆分、data / record / class / instance / deriving 精化、双向 term 检查、case 索引合一与覆盖性、实例搜索、终止性、整程序用量检查 | `Elab.Driver.elabProgramFull` / `elabProgramFullWithAux` / `goalsOfProgram`、`Elab.Term.inferE` / `checkE`、`Elab.Case` / `Elab.Match` / `Elab.Data` / `Elab.Class` / `Elab.Termination` |
 | Lowering | **Core 的唯一消费者**：擦除（binder / 实参 / 分支）、表示决策（record 字段表、newtype、构造子对齐与不透明 cast、Nat 降级）、形态判定（内建饱和内联、`++` 展平）、入口分类（动作 vs 值、展示函数、宿主 handler）；Core 侧程序级检查 | `Lowering.Program.lowerUnitOf` / `lowerProgramOf` / `lowerEntryOf`、`checkProgramOf` / `checkProgramCodegenOf`、`Lowering.ErasedView.eraseTerm`、`Lowering.Checks.*` |
-| Driver | 包级 check / compile 入口、逐模块输出模型、声明归属、精化单元读写、DT 路径的阶段拆分、后端分派、`vunac` 自身 CLI | `Driver.Compile.checkPackage` / `compileToDir`、`Driver.Owner.splitMetaOf`、`Driver.Iface.elabUnitOfPackage`、`Driver.Target.compileBackend`、`Driver.CompilerCli.runCompilerCli` |
+| Driver | 包级 check / compile 入口、逐模块输出模型、声明归属、精化单元读写、DT 路径的阶段拆分、后端分派、`vunac` 自身 CLI | `Driver.Compile.checkPackage`、`Driver.Owner.splitMetaOf`、`Driver.Iface.elabUnitOfPackage`、`Driver.Target.compileBackend`、`Driver.CompilerCli.runCompilerCli` |
 
 ## 编译链数据流
 

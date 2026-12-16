@@ -44,7 +44,7 @@ lowering 在 native 产码总耗时里占比很小，实测净收益为负；保
 键覆盖模块自身的 post-pipeline IR、可达定义闭包、形参事实、类型声明与影响 codegen 的
 全局旗标；入口 `Main` 或调用方变化不会使被调模块失效。定义摘要与类型声明摘要都在进入产码前
 按程序算一次，逐单元只组合定长摘要，键成本随单元数增长而不重复编码闭包体。
-`VUNA_NATIVE_UNIT_CACHE=1` 可关闭（对拍 / 排障）。`addrOf [kind, …]` 的**地址分段**是寻址规则，
+默认开启，`VUNA_NATIVE_UNIT_CACHE=0` 可关闭（对拍 / 排障）。`addrOf [kind, …]` 的**地址分段**是寻址规则，
 不是 Store tag 族，不进域名白名单。
 
 ## 存储布局
@@ -81,7 +81,7 @@ lowering 在 native 产码总耗时里占比很小，实测净收益为负；保
   - `<core>/native/<pkgKey>/<模块名路径>.s`：模块级 native 产物。帧头 tag 带编译器身份；
     载荷是模块 `.s` 原文 + 静态闭包 + 运行时引用 + runtime 片段。模块键覆盖
     post-pipeline IR / 可达闭包 / 形参事实 / 类型声明 / 全局旗标；命中时跳过该模块的
-    `genDefs`，直接把 `.s` 与 runtime 片段拼回产物。`VUNA_NATIVE_UNIT_CACHE=1` 关闭。
+    `genDefs`，直接把 `.s` 与 runtime 片段拼回产物。默认开启，`VUNA_NATIVE_UNIT_CACHE=0` 关闭。
 
   包状态根按「包目录是否可写」解析，读写用同一个判定：
 

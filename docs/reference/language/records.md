@@ -211,8 +211,9 @@ getId p = p.id
   显式 `instance HasField ...` 也可用，两者混用时自动生成会跳过。
 - 具体 record 的 `p.f` 仍是内联投影（零字典）；只有 base 类型是刚性类型变量时，`p.f` 使用
   签名里的 `HasField` 约束字典。
-- 没有运行时按标签查找；没有行类型 / 结构子类型 / 字段重排。自动实例只生成在定义 record 的
-  模块且该模块需 `import Base.Class.Record`；其他模块的 record 需要显式实例。
+- 没有运行时按标签查找；没有行类型 / 结构子类型 / 字段重排。自动实例在 `getField` 可见
+  **或**本模块声明了 `HasField` class 时生成（前者通常来自 `import Base.Class.Record`）；
+  都不满足的模块要写显式实例。
 - `{ p | f = ... }` 更新仍要求具体 record 类型（未知行的更新没有 `SetField` 支持）。
 
 ### 写库时的三条形状限制
@@ -395,13 +396,13 @@ checking 位置的 `"..."` / `42` / `1.5` 在期望类型不是对应内建类�
 ## do、Monad 与 Functor
 
 - 语法：`do` 块，语句是 `let pat = e`、`pat <- expr` 或裸表达式，最后一条必须是裸表达式；
-  `a >>= f` 等价 `bind a f`，`a >> b` 等价 `bind a (\_ -> b)`（顺序执行）。
+  `a >>= f` 即 `(>>=) a f`；`a >> b` 走 `do` 派生（`>>` 只有 fixity，没有定义），语义是顺序执行。
 - **`do` 内 `let`** 是纯绑定（`let` + 绑定块，签名行 / 局部函数 / `let pat = e` 都可用），
   只对块内后续语句可见；需要包住整段表达式时仍可写 `let … in …` 作为语句。
 - **`do` 模式绑定**接受任意不可反驳模式（变量、`_`、元组、单构造子 / 单字段记录的构造子
-  模式），降级成 `bind e (\v -> case v of pat => 后续语句)`；可反驳模式（如 `Just x`）缺分支
+  模式），降级成 `(>>=) e (\v -> case v of pat => 后续语句)`；可反驳模式（如 `Just x`）缺分支
   时按普通 `case` 报 `TC_NotExhaustive`——没有 `MonadFail` 等价的运行期失败路径。
-- `do` 在 Loader 里 desugar 成 `bind` / lambda（Parser 保留 `EDo`，formatter 因此能还原 do
+- `do` 在 Loader 里展开成 `>>=` / lambda（Parser 保留 `EDo`，formatter 因此能还原 do
   语法）：
 
   ```vuna
@@ -427,13 +428,13 @@ checking 位置的 `"..."` / `42` / `1.5` 在期望类型不是对应内建类�
   个（实例声明检查父类实例存在）。泛型代码只写 `Monad m =>` 时，body 对 `pure` / `fmap` 的
   刚性字典需求由既有提升机制变成额外隐式字典参数。
 - **`Eff`** 是 `Core` 的抽象动作类型（构造子 `MkEff` 不导出）；组合统一用 class 的
-  `fmap` / `bind` / `pure` / `liftA2`、`>>=` 与 `do`。动作只在 `main` 由运行时经 `runPure`
+  `fmap` / `pure` / `liftA2`、`>>=` 与 `do`。动作只在 `main` 由运行时经 `runPure`
   执行。参数化效应 monad（`Base.Effect.Pure.*`）见 [effects.md](effects.md)。
-- **库内组合约定**：类型已有实例时，组合统一写 `do` / `>>=` / `>>` / `bind` / `pure` /
+- **库内组合约定**：类型已有实例时，组合统一写 `do` / `>>=` / `>>` / `pure` /
   `fmap` / `liftA2` / `ap` / `foldMap` / `mapM`，没有 `pureX` / `bindX` / `andThen` 这类重复
   入口（`Base.Data.Result.andThen`、`Base.Data.Maybe.mapJust`、
-  `Base.Data.List.flatMap` 不存在）。编译器内部 `Vunac.Base.Check.bind` 是固定类型的 `Result`
-  绑定（限定名调用，不是 base 公开 API）。
+  `Base.Data.List.flatMap` 不存在）。编译器内部 `Vunac.Base.Check.bind` 是 `Check`（`OkC a | ErrC Diagnostic`）的绑定
+  （限定名调用，不是 base 公开 API）。
 
 ### Applicative / Foldable / Traversable / Monoid / Hashable
 

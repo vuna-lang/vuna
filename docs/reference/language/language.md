@@ -21,12 +21,13 @@
   不改变类型检查与 `deriving` 语义；判据见 [records.md](records.md)。
 - `main` 必须是零参数定义；展示由编译器钩子完成（`Int` / `Nat` → 十进制、`String` →
   `strShow`、`Bool` → `True` / `False`、`Float` → `floatRender`）。`show` 是 `Core` 的
-  `Show` class 方法，不是 `main` 的展示钩子；核心求值路径只展示 `Int` / `Nat` / `String` /
-  `Bool`（`main : Float` 也支持），归约边界见 [primitives.md](primitives.md)。
-- 内建值（`Vunac.Base.Intrinsics.allIntrinsics` 里用户可见的项）：`+ - * /`、`&& ||`、`++`、
-  `strFromInt` / `strUnpack` / `strPack` / `strLength` / `strConcatMany` /
-  `strSubstTemplate` / `strHash` / `strAt` / `strShow`、`timeUs` 与位运算原语；宽度、编码与
-  核心求值边界见 [primitives.md](primitives.md)。
+  `Show` class 方法，不是 `main` 的展示钩子；其它结果类型走 `Show` 实例合成的
+  `@vuna@main_show`，核心求值对 `main : Eff …` 报错。规则见 [primitives.md](primitives.md)。
+- 内建值（`Vunac.Base.Intrinsics.allIntrinsics` 里用户可见的项）：`++`、`strFromInt` /
+  `strUnpack` / `strPack` / `strLength` / `strConcatMany` / `strSubstTemplate` / `strHash` /
+  `strAt` / `strShow` 与位运算原语。`+ - * /` 是 `Num` 的方法（特化回 `bi_*`，对用户不可见），
+  `&&` / `||` 的短路在精化期处理；效果内建只有 `effTimeUs`。宽度、编码与核心求值边界见
+  [primitives.md](primitives.md)。
 - **运算符 = 方法名**：`==` / `/=` / `<` / `<=` / `>` / `>=` 是 `Core` 的 `Eq` / `Ord`
   class 的方法，`+` / `-` / `*` / `/` 是 `Num` 的方法。`a == b` 与 `(==) a b` 同义；Int /
   String 上由内建实例特化，其它类型走字典。落点规则见 [operators.md](operators.md)。

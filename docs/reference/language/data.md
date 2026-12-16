@@ -163,7 +163,7 @@ releaseScoped      : (1 h : Scoped s a) -> Unit
 | --- | --- | --- |
 | `MutRef a`（`newtype`） | 隐藏 `@vuna@Cell a`（单槽堆对象）；`new` / `read` / `write` / `modify` O(1) | 跨线程共享（数据竞争）；离开 `MutOp` 作用域后读写；以为能在 `Eff []` 里直接读写；当长期全局缓存 |
 | `MutArray a`（`newtype`） | 隐藏 `@vuna@MArray a`；`new` O(容量)（填 `init`），`get` / `set` / `size` O(1)，`toArray` O(n)（复制快照） | 越界读写（宿主 trap）；跨线程共享；把句柄当不可变值传出去后假定内容不变；指望追加（定长，要变长用 `MutDynArray`） |
-| `MutVec n a`（`newtype MutVec : Nat -> Type -> Type`） | 隐藏 `@vuna@MArray a`；`n` 是 Rig0 擦除索引；`new : Vec n a -> Eff r (MutVec n a)` O(n)，`toVec` O(n)，`get` / `set` / `size` O(1) | 跨线程共享；把 `new` / `toVec` 放在热路径；用运行时 `Nat` 下标（只有 `Fin n`） |
+| `MutVec n a`（`newtype MutVec : Nat -> Type -> Type`） | 隐藏 `@vuna@MArray a`；`n` 是 Rig0 擦除索引；`new : Vec n a -> Eff (MutOp :: r) (MutVec n a)` O(n)，`toVec` O(n)，`get` / `set` / `size` O(1) | 跨线程共享；把 `new` / `toVec` 放在热路径；用运行时 `Nat` 下标（只有 `Fin n`） |
 | `MutDynArray a`（`newtype`） | 隐藏 `@vuna@MDynArray a`（数组 + 已用长度的可变句柄）；`new` O(1)，`push` O(1) 摊还，`get` / `set` O(1)，`size` / `clear` O(1)（保留容量），`toList` O(n)（复制前缀） | 把 `size` 当容量；按已用长度之外的 `Nat` 读写（trap）；跨线程共享；期望 `toArray`（冻结用 `Array.fromDynArray`） |
 | `MutBuffer`（`newtype`，无元素类型参数） | 隐藏 `@vuna@MBuffer`（`[data][len][cap]` 的可变字节缓冲）；`new` O(1)，`append` / `appendChar` O(1) 摊还，`size` / `clear` O(1)，`toString` **O(n) 复制** | 每次 append 后 `toString`（O(n²)）；当通用元素容器（只存字节）；跨线程共享 |
 

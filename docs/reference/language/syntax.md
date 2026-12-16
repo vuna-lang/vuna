@@ -17,7 +17,7 @@
   只按树节点的语义载荷与顺序重建；树是 parser 的唯一结构产物（区间 / 身份 / 表面形状 /
   载荷），不重读 token，也没有第二套文法。编译器路径（`parseSource`）只取 AST、不建主树。
 - **表面语法只活到 `Frontend.Ast`**：括号 / 中缀 / section 在 parser 里就降级成普通
-  `EVar` / `EApp` / 单 binder λ；section 的书写形态记在 `Frontend.Cst.surfaceSections`，
+  `EVar` / `EApp` / 单 binder λ；section 的书写形态记在 `Frontend.Cst.CstSurface.cstSection`，
   `Frontend.Fixity` 只按 fixity 重排并折叠立即应用，Elab 的输入里没有 section 构造子。
 - **纯书写形式不建 AST 节点**：括号（层数）与「哪些 token 是括号」由 parser 的建树事件
   按节点 id 记录在 `Frontend.Cst` 里；反引号链步同理（名字是普通标识符，形状认不出）。
@@ -40,7 +40,7 @@
 | 块注释 | `{- ... -}`，可嵌套 | `Frontend.Lexer` |
 | 标识符 | `[A-Za-z_][A-Za-z0-9_']*`，允许尾随 `'` | `Frontend.Lexer` |
 | 点号名 | 词法只产出独立的 `.` token；parser 把 `TIdent (. TIdent)*` 合并成一个点号名（`p.x`、`A.B.c`，段间允许空白 / 换行）。Loader 是唯一把点号名解释成模块限定名 / 字段访问的地方 | `Frontend.Parser.expectDottedIdent`、`Loader.Resolve` |
-| 内部名 | `@vuna@...`：parser / Loader 合成的标记；放行按**包归属**判定（`Frontend.Name.allowsInternalNames`，第一方包 `vuna-base` / `vunac-base` / `vunac` / `vuna-obs`），其它包只放行 `isParserSurface` 认出的 parser 产物。`#...` 是编译器合成名，源码写不出 | `Frontend.Reserved`、`Frontend.Name` |
+| 内部名 | `@vuna@...`：parser / Loader 合成的标记；放行按**包归属**判定（`Frontend.Name.allowsInternalNames`，第一方包 `vuna-base` / `core` / `vunac-base` / `vunac` / `vuna-obs`），其它包只放行 `isParserSurface` 认出的 parser 产物。`#...` 是编译器合成名，源码写不出 | `Frontend.Reserved`、`Frontend.Name` |
 | 整数 | 纯十进制，上限 `Int.maxInt`（64 位） | `Frontend.Lexer` |
 | 浮点 | 只有 `digits.digits`；无指数、无 `1.`、无前导 `.` | `Frontend.Lexer`、[data.md](data.md) |
 | 负号 | 不是字面量的一部分：`-1` 由 parser 折成负字面量，`-e` 展开成 `negate e` | `Frontend.Parser` |
@@ -122,7 +122,7 @@
 | --- | --- | --- | --- |
 | 宇宙 | `Type` | `Type : Type` 被拒绝；无累积性 | [types.md](types.md) |
 | Pi binder | `(x : T) -> U` / `{x : T} -> U` | 显式 / 隐式；同一组多名字展开成嵌套 Pi（`(x y : T) ->`） | `Frontend.Parser.parsePiBinder` |
-| 箭头效应行 | `Int ->{ConsoleOp} Int` / `Int ->{ConsoleOp \| e} Int` / `Int ->{ \| e} Int` / `Int ->{} Int` | 条目是效应族名，`\|` 后面是开行尾变量（签名自由名，隐式量化成 `Row`）；`{}` 是显式空行（与 `Int -> Int` 定义性相等），`{e}` 是单条目；具名 Pi binder 不写行 | `Frontend.Parser.parseArrowRowCod`、`Elab.Term.Impl.inferArrowFuel` |
+| 箭头效应行 | `Int ->{ConsoleOp} Int` / `Int ->{ConsoleOp \| e} Int` / `Int ->{ \| e} Int` / `Int ->{} Int` | 条目是效应族名，`\|` 后面是开行尾变量（签名自由名，隐式量化成 `Row`）；`{}` 是显式空行（与 `Int -> Int` 定义性相等），`{e}` 是单条目；具名 Pi binder 不写行 | `Frontend.Parser` 的箭头行分支（`RsArrowRow`）、`Elab.Term.Impl.arrowRowTermFuel` |
 | QTT 量词 | `(0 x : T) -> U` / `(1 x : T) -> U` / `(? x : T) -> U` | 0 = 擦除，1 = 线性（恰好一次），`?` = 仿射（至多一次），缺省 = ω | [types.md](types.md) |
 | 自由小写名 | `vhead : Vec n a -> a` | 自动量化为隐式参数（`{a : Type}` 等），不需要显式 `forall` | `Elab.Driver`、[types.md](types.md) |
 | 约束前缀 | `f : Eq a, Show a => a -> String` | 允许顶层签名、`where` / `let` 绑定签名、class 方法与 class 头；`axiom` / 构造子 / 字段 / instance 方法报 `PS_ConstraintUnsupportedHere` | [records.md](records.md) |
@@ -204,7 +204,7 @@ metric opaque
 | 行类型 | `Eff [ConsoleOp, FooOp Nat] Nat` | 行就是列表字面量，元素是效应族（裸标签自动包成 `EffLabel`） | [effects.md](effects.md) |
 | 显式标签条目 | `Eff [EffLabel ConsoleOp] Nat` | 与 `Eff [ConsoleOp]` 等价；每族只出现一次 | [effects.md](effects.md) |
 | 效应行 | `Eff (EffLabel ConsoleOp :: r) a` | 行是条目集合，`::` 是条目 + 尾；调用点按集合合一 | [effects.md](effects.md) |
-| 箭头行 | `a ->{ConsoleOp, ClockOp} b` / `a ->{ConsoleOp \| e} b` / `a ->{ \| e} b` / `a ->{} b` | 条目 + 可选的 `\|` 开行尾；`{}` 是显式空行（与 `a -> b` 定义性相等），尾变量隐式量化成 `Row` | `Frontend.Parser.parseArrowRowCod`、[effects.md](effects.md) |
+| 箭头行 | `a ->{ConsoleOp, ClockOp} b` / `a ->{ConsoleOp \| e} b` / `a ->{ \| e} b` / `a ->{} b` | 条目 + 可选的 `\|` 开行尾；`{}` 是显式空行（与 `a -> b` 定义性相等），尾变量隐式量化成 `Row` | `Frontend.Parser` 的箭头行分支、[effects.md](effects.md) |
 | `perform` | `perform (Print s)` | 结果类型 = op 的索引 | `Elab.Term.Impl` |
 | `handle` | `handle comp { return x -> pure x`，随后每个 `Print msg k -> ...` 一行，`}` 收尾 | 省略 `return` 时是 `\x => x` | `Elab.Term.Impl` |
 | `effect` 声明 | `effect console`，随后每行 `fun print : String -> Nat` | 生成 op 族 `ConsoleOp` 与 sender `print`（`ctl` / 类型参数暂不支持） | `Loader.Effects`、[effects.md](effects.md) |

@@ -73,7 +73,8 @@ nix develop .#check-native -c bash checks/lib/backend-check.sh --compiler native
   vuna-dev obs summarize <VUNA_OBS_DIR>/vuna-*.jsonl
   ```
 
-  `VUNA_OBS=1` 下每条 `vuna.pass.native.*` 是一段：18 步变换之外，可达性收尾
+  `VUNA_OBS=1` 下每条 `vuna.pass.native.*` 是一段：19 次 pass 调用（18 个不同名字，
+  `native.devirt` 跑两遍）之外，可达性收尾
   （`native.reach`）、形参区间不动点（`native.params`）、作用域校验（`native.validate`）、代码
   发射（`native.emit`）与入口装配（`native.init`）各占一段，份额能闭合到墙钟。校验缺省只跑
   首末两步；`VUNA_STAGE_CHECK=all` 打开全量（每步之后都跑 scoped 校验）。
@@ -93,8 +94,8 @@ nix develop .#check-native -c bash checks/lib/backend-check.sh --compiler native
 - 多线程：`clone` + futex 与 STW GC 可用；宿主持有态按线程隔离（状态槽 / cleanup 链在线程块，
   路径等固定缓冲在每线程 scratch）；线程体仍是 `Eff []`，宿主效应族要在 worker 体内显式装
   handler（`runFsHost`，见 [../language/primitives.md](../language/primitives.md)）。
-- 能力面：stdin 的 `readLine` / `readBytes`、net 不在支持面；native 目标没有 entry 能力检查
-  （gh#132）。
+- 能力面：stdin 的 `readLine` / `readBytes` 支持（见 [native.md](native.md) 的宿主能力表），net
+  不在支持面；入口行有 `UN_TargetEffectUnavailable` 告警（`entryCapabilityWarnings`）。
 - oracle：没有独立的语义 oracle，跨后端差分靠 suite 与 wasm 交叉（gh#145）。
 
 ## 相关阅读

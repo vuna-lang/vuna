@@ -35,8 +35,8 @@
 | --- | --- |
 | `Base.Data.Function` | 函数组合子：`id` / `const` / `flip` / `compose`；`$`（`infixr 0`）与 `\|>`（`infixl 1`）的定义与 fixity 都在 `Core` |
 | `Base.Data.Tuple` / `.Tuple.Ops` / `Base.Data.Bool` / `.List` / `.Maybe` / `.Result` | 代数数据类型与常用 helper（`Bool` / `List` 的声明在 `Core`，其余类型在这里）；`List` 另有 `firstJust`（首个 `Just`）与 `firstSuccess`（顺序尝试动作，命中即停）；`Result` / `Maybe` / `List` 带 `Functor` / `Applicative` / `Monad` 实例；容器带约束 `Show`，代数容器另带 `Eq`（List / Maybe / 元组还有 `Ord`） |
-| `Base.Class.Field` / `Base.Class.Record` | `FieldLabel` 类型级字段标签 + `HasField` class（声明在 `Core`）：nominal record 的泛型读访问；实例由编译器按 record 字段自动生成（仅导入 `Base.Class.Record` 的模块）。见 [records.md](records.md) |
-| `Base.Data.String` | split / join / lines / unlines / trim / contains / startsWith / endsWith / repeat / substring；`byteLength : String -> Nat`；十进制解析 `parseNat` / `parseInt` / `parseIntOr`（只接受 `[+-]?[0-9]+`，溢出 `Nothing`） |
+| `Base.Class.Field` / `Base.Class.Record` | `FieldLabel` 类型级字段标签 + `HasField` class（声明在 `Core`）：nominal record 的泛型读访问；实例由编译器按 record 字段自动生成（`getField` 可见或本模块声明了 `HasField` class 时）。见 [records.md](records.md) |
+| `Base.Data.String` | split / join / lines / unlines / trim / contains / startsWith / endsWith / repeat / substring；`byteLength : String -> Nat`；十进制解析 `parseNat`（只接受 `[+]?[0-9]+`）/ `parseInt` / `parseIntOr`（可带负号，溢出 `Nothing`） |
 | `Base.Data.Sort` | 稳定排序 `mergeSort` / `sortBy`：已有序输入直接返回，长度 ≤16 走插入排序，其余混合归并（O(n log n)，归并步尾递归） |
 | `Base.Container.HashMap` | 键与值都泛型的持久 HAMT 哈希映射（32 叉、bitmap + 紧凑子节点，深度 ≤13）；键需 `Eq` + `Hashable`；空表写 `fromList []` |
 | `Base.Container.HashSet` | 键泛型的集合（内部 `HashMap a Bool`） |
@@ -52,7 +52,7 @@
 | `Base.Data.Base64` | Base64（RFC 4648 标准字母表、带 padding）：`base64Encode` / `base64EncodeString` / `base64Decode`；解码严格，失败是 `Nothing` |
 | `Base.Container.Array` | 不可变数组（内建类型构造子 `Array`）：`fromList` / `toList` / `length` / `get` / `set` / `insertAt` / `removeAt` / `make` / `map` / `init` / `fromDynArray`，长度与下标是 `Nat`；`set` / `insertAt` / `removeAt` 返回新数组 |
 | `Base.Container.ArrayCore` | `Array` 的核心面（构造 / 下标 / 折叠 / `Eq` / `Show`）；`HashMap` 只依赖这一层，避免与 `MutDynArray` 形成模块环 |
-| `Base.Effect.Cursor` | 有界消费的**持久游标**（`Cursor r a` = 初始状态 + 一步函数 `s -> Eff r (Maybe a, s)`，状态类型对调用方隐藏）：`next` 返回「前进后的游标」，`mapC` / `ofList` / `takeC` / `foldC` 都返回剩余游标；状态是纯数据，只有带 `Int` 上界的消费者 |
+| `Base.Effect.Cursor` | 有界消费的**持久游标**（`Cursor r s a` = 初始状态 + 一步函数 `s -> Eff r (Maybe a, s)`，状态类型对调用方隐藏）：`next` 返回「前进后的游标」，`mapC` / `ofList` / `takeC` / `foldC` 都返回剩余游标；状态是纯数据，只有带 `Int` 上界的消费者 |
 | `Base.Thread` | 多线程：`spawn` / `join` / `detach` / `yieldNow` / `currentId` / `parallelism`，`Mutex`（`newMutex` / `lockMutex` / `tryLockMutex` / `unlockMutex` / `withMutex`），`Condvar`，`Atomic`；线程体是 `Eff [] a`，见 [primitives.md](primitives.md) |
 | `Base.Thread.Par` | 结构化并行：纯函数 `parMap` / `parMapWith` / `parFoldMap`；effectful `parMapEff` / `parMapEffWith`；连续分块、结果保序、并行度收敛到 `1..min 32 parallelism n`；wasm 上顺序退化 |
 | `Base.Effect.Pure.State` / `.Reader` / `.Error` | 库级效应 monad：纯函数表示 + `Functor` / `Applicative` / `Monad` 实例；`State` 是 `s -> (a, s)`、`Reader` 是 `e -> a`、`Error` 是泛型 `Ok`/`Err` 和；handler 是 `runState` / `evalState` / `execState`、`runReader` / `askPure` / `localPure`、`foldError` / `throwError` / `catchError`。通用运行时效应见 [effects.md](effects.md) |
@@ -82,10 +82,10 @@
 | `Base.Container.Region` | 作用域字节 region（`Region s`，`s` 是类型级 phantom、逃逸在类型层被拒）：`withRegion` 交出线性令牌，`appendByte` / `appendString` / `snapshot` / `clear` / `finish` / `release` 消费令牌；payload 只含字节、GC 不扫描。见 [data.md](data.md) |
 | `Base.Effect.Fs` / `.Console` / `.Clock` / `.Env` / `.Stdin` / `.Tty` / `.Process` | 宿主效应标签与 handler（每族一个实例）；entry 预装的 `runXHost`、worker 用的 `runXEff` / `runXResult`、失败收口。逐条语义与失败分类见 [effects.md](effects.md) |
 | `Base.Effect.Error` / `.ScopedError` | 一阶 Error 效应 + 作用域 `catch`；高阶 / 作用域 Error（`Try` 携带 `Eff` 子计算，`handleExn` / `runExn` / `catchExn` / `bracketExn`） |
-| `Base.Data` | 数据门面：扁平重导出元组 / `TupleOps` / `Bool` / `List` / `Maybe` / `Result` / `String` / `Unit` / `Fin` / `Vec` / `Nat` / `Int` / `Float` / `Bits` / `Sort` / `Log`；也可写路径（`import Base.Data.List as List`） |
-| `Base.Class` | class 门面：扁平重导出 `Eq` / `Ord` / `Show` / `Interp` / `Hashable` / `Monoid` / `Foldable` / `Traversable` / `Monad`（含 `Applicative` / `Functor`）/ `Record`（含 `FieldLabel` / `HasField`）/ `Num` / `Neg` / `FromInt` / `FromString` / `Convert`（含 `ConvertMaybe`） |
-| `Base.Container` | 容器门面（只提供路径）：`HashMap` / `HashSet` / `TreeMap` / `TreeSet` / `Queue` / `PriorityQueue` / `Array` / `Region` / `Sort`，用路径区分 `insert` / `fromList` / `toList` / `size` 等同名操作 |
-| `Base.Effect` | 效应门面（只提供路径）：`Core` / `CoreApi`（类型面）/ `Error` / `ScopedError` / `Ref` / `Fs` / `Console` / `Clock` / `Env` / `Stdin` / `Net` / `Process`，以及 `Pure` 子树 |
+| `Base.Data` | 数据门面：扁平重导出 `Core` / 元组 / `TupleOps` / `Function` / `Bool` / `List` / `Maybe` / `Result` / `String` / `Unit` / `Fin` / `Vec` / `Nat` / `Int` / `Float` / `Bits` / `Sha1` / `Base64` / `Sort` / `Stream` / `Log`；也可写路径（`import Base.Data.List as List`） |
+| `Base.Class` | class 门面：扁平重导出 `Core` / `Eq` / `Ord` / `Show` / `Template` / `Hashable` / `Monoid` / `Foldable` / `Traversable` / `Monad`（含 `Applicative` / `Functor`）/ `Field` / `Record`（含 `HasField`）/ `Num` / `Neg` / `FromInt` / `FromString` / `FromFloat` / `Convert`（含 `ConvertMaybe`）/ `Enumerate` |
+| `Base.Container` | 容器门面（只提供路径）：`MutArray` / `MutBuffer` / `MutDynArray` / `MutRef` / `MutVec` / `Scope` / `HashMap` / `HashSet` / `TreeMap` / `TreeSet` / `Queue` / `PriorityQueue` / `Array` / `Region` / `Sort`，用路径区分 `insert` / `fromList` / `toList` / `size` 等同名操作 |
+| `Base.Effect` | 效应门面（只提供路径）：`Core` / `Host` / `CoreApi`（类型面）/ `Error` / `ScopedError` / `MutOp` / `Cursor` / `Fs` / `Console` / `Clock` / `Env` / `Stdin` / `Tty` / `Process` / `Pure` |
 | `Base.Effect.Pure` | 纯效应表示门面（只提供路径，无运行时 handler） |
 | `Core` | 语言内建层（`packages/shared/core/lib/Core.vuna`，包 `core`）：`Int` / `String` / `Float` / `Array` / `LinFun`（`axiom` 声明类型身份）与 `Bool` / `Nat` / `List` / `Fin` / `Unit` / `Vec` / `Ordering` / `EffLabel` / `Row` / `Eff` / `HostOp` / `FieldLabel`，`Eq` / `Ord` / `Num` / `Neg` / `Show` / `Functor` / `Applicative` / `Monad` / `Interp` / `FromString` / `FromInt` / `FromFloat` / `HasField`，内置类型的 `Show` / `Eq` / `Ord` / `Num` / `Neg` 实例、`Monad (Eff r)`、`Interp` blanket、核心算子 fixity（含 `++` / `$` / `|>`）、`$` / `|>` 定义与 `Eff` 接口。对每个模块自动可见 |
 | `Base` | 包门面：整模块重导出核心模块（`Core` + `Base.Data.*` / `Base.Class.*` 等；核心类型含 `Vec` / `Fin`，不含哈希容器）；不自动注入，需要时显式 `import Base` |
