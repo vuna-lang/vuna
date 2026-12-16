@@ -1171,6 +1171,7 @@ checkPackages pkgs code o0 =
       ErrC e => printDiag o0 e
       OkC _ => checkPackagesGo pkgs code o0
 
+-- | 校验 app 选择后的 workspace 检查分发（单包 / 机器格式 / 并行）。
 checkPackagesGo : {r : Row} -> List Package -> Int -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 checkPackagesGo [pkg] code o = checkPackageSeq pkg code o
 checkPackagesGo pkgs code o =
@@ -2297,6 +2298,7 @@ validateAppName (Just name) pkgs =
     found <- anyAppNamed name pkgs
     if found then pure (OkC 0) else pure (err "no such app: ${name}")
 
+-- | 待处理包里是否有名字（app 名或产物名）匹配的 app。
 anyAppNamed : {r : Row} -> String -> List Package -> Eff (EffLabel FsOp :: r) Bool
 anyAppNamed _ [] = pure False
 anyAppNamed name (pkg :: rest) =
@@ -2499,6 +2501,7 @@ buildOneGo noCompile multiOut outM entryM pkg o =
             else
               buildApps noCompile multiOut outM pkg entries selected o
 
+-- | 逐个构建选中的 app，任一失败则整体失败。
 buildApps : {r : Row} -> Bool -> Bool -> Maybe String -> Package -> List AppEntry -> List AppEntry -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 buildApps _ _ _ _ _ [] o = pure (0, o)
 buildApps noCompile multiOut outM pkg all (app :: rest) o =

@@ -373,6 +373,7 @@ isAppSection : List String -> Bool
 isAppSection ["apps", _] = True
 isAppSection _ = False
 
+-- | 树视图里 `apps` 表的子表名（空表也可见）。
 appNamesOfDoc : List (String, TomlValue) -> List String
 appNamesOfDoc [] = []
 appNamesOfDoc ((key, value) :: rest) =
@@ -383,12 +384,14 @@ appNamesOfDoc ((key, value) :: rest) =
   else
     appNamesOfDoc rest
 
+-- | app 声明的行号（缺省 1：空表没有叶子条目）。
 appLineOf : List TomlEntry -> String -> Int
 appLineOf entries name =
   case lookupEntryLine ["apps", name] "entry" entries of
     Just line => line
     Nothing => 1
 
+-- | app 名只允许小写字母 / 数字 / 连字符（与包名同一字符集）。
 validAppName : String -> Bool
 validAppName name = name /= "" && validPackageChars (strUnpack name)
 
@@ -397,9 +400,11 @@ validAppName name = name /= "" && validPackageChars (strUnpack name)
 validAppEntry : String -> Bool
 validAppEntry entry = validModuleName entry && startsWith "Apps." entry
 
+-- | 读取 `[apps]`：名字来自树视图，`entry` 的值与行号来自扁平条目。
 collectApps : String -> List (String, TomlValue) -> List TomlEntry -> Check (List AppSpec)
 collectApps path doc entries = collectAppsGo path entries (appNamesOfDoc doc) []
 
+-- | `collectApps` 的累加器：逐 app 校验名字与入口。
 collectAppsGo : String -> List TomlEntry -> List String -> List AppSpec -> Check (List AppSpec)
 collectAppsGo path entries [] acc = OkC (reverse acc)
 collectAppsGo path entries (name :: rest) acc =
