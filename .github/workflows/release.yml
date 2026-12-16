@@ -27,6 +27,10 @@ on:
         description: "要发布的提交（SHA 或 v<version> tag）；空 = 当前 main"
         required: false
         default: ""
+      accept:
+        description: "显式接受的回归（逗号分隔 glob，如 eff_foo:native,cost:Base.Foo.bar）；空 = 不接受"
+        required: false
+        default: ""
 
 concurrency:
   group: release
@@ -253,6 +257,7 @@ jobs:
       push: false
       ref: ${{ inputs.ref }}
       compiler-artifact: stage2
+      accept: ${{ inputs.accept }}
 
   # tag / Release：所有产物到齐后组装摘要清单、跑产物级验证，再打 tag 与发布。
   release:
@@ -291,6 +296,52 @@ jobs:
           name: vunac-meta
           path: assets
 
+      # 带读数的 check 把报告写成 workflow artifact；发布要求它们都存在，否则说明 release
+      # profile 的某项被静默跳过。读数随 Release 一起留档，也是下一版回归对比的参照。
+      - name: 收集读数
+        uses: actions/download-artifact@v4
+        with:
+          pattern: readings-*
+          path: reports
+          merge-multiple: true
+
+      - name: 整理读数
+        run: |
+          version='${{ needs.preflight.outputs.version }}'
+          # 上传时保留工作树路径，所以文件在 `.ci/checks/<check>/<file>`；只要这一层，
+          # 子目录（如 cost 自测夹具）不进资产。
+          files=$(find reports -type f \( -name '*.json' -o -name '*.jsonl' \) |
+            grep -E '/\.ci/checks/[^/]+/[^/]+$' || true)
+          found=$(printf '%s\n' "$files" | grep -c . || true)
+          if [ "$found" -lt 4 ]; then
+            echo "缺少读数（期望 programs / artifacts / cost-baseline / cost-check，实际 $found 个）" >&2
+            find reports -type f >&2 || true
+            exit 1
+          fi
+          # 资产是扁平的：`readings-<version>-<check>-<file>`（目录名同时是 check 名）。
+          printf '%s\n' "$files" | while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            check=$(basename "$(dirname "$f")")
+            cp "$f" "assets/readings-$version-$check-$(basename "$f")"
+          done
+          for want in vuna-perf-programs-programs.json vuna-artifacts-artifacts.json \
+            vuna-cost-regression-cost-baseline.jsonl vuna-cost-regression-cost-check.json; do
+            test -f "assets/readings-$version-$want" || { echo "缺少读数 $want" >&2; exit 1; }
+          done
+          ls -1 "assets/readings-$version-"*
+
+      # 显式接受的回归记进当版读数：评审在看 Release 时就能看到这一版故意接受了什么，
+      # 仓库里不留任何「已接受」文件。
+      - name: 记录接受的回归
+        if: inputs.accept != ''
+        env:
+          ACCEPT: ${{ inputs.accept }}
+        run: |
+          version='${{ needs.preflight.outputs.version }}'
+          jq -n --arg accept "$ACCEPT" '{accept: ($accept | split(",") | map(gsub("^\\s+|\\s+$"; "")))}' \
+            > "assets/readings-$version-accepted.json"
+          cat "assets/readings-$version-accepted.json"
+
       - name: 组装摘要清单
         run: |
           version='${{ needs.preflight.outputs.version }}'
@@ -298,31 +349,9 @@ jobs:
           sha256sum \
             "vuna-$version-x86_64-linux.tar.zst" \
             "vunac-$version-x86_64-linux.tar.zst" \
-            "vunac-$version-x86_64-linux.s.tar.zst" > SHA256SUMS
+            "vunac-$version-x86_64-linux.s.tar.zst" \
+            "readings-$version-"*.json* > SHA256SUMS
           cat SHA256SUMS
-
-      # 门禁里两个性能 check 把 JSON 报告写成 workflow artifact；发布要求它们都存在，
-      # 否则说明 release profile 的某项被静默跳过。报告随 Release 一起留档。
-      - name: 收集性能报告
-        uses: actions/download-artifact@v4
-        with:
-          pattern: perf-*
-          path: perf
-          merge-multiple: true
-
-      - name: 整理性能报告
-        run: |
-          version='${{ needs.preflight.outputs.version }}'
-          found=$(find perf -name '*.json' -type f | wc -l | tr -d ' ')
-          if [ "$found" -lt 2 ]; then
-            echo "缺少性能报告（期望 artifacts.json + programs.json，实际 $found 个）" >&2
-            find perf -maxdepth 2 -type f >&2 || true
-            exit 1
-          fi
-          find perf -name '*.json' -type f | while IFS= read -r f; do
-            cp "$f" "perf-$version-$(basename "$f")"
-          done
-          ls -1 "perf-$version-"*.json
 
       # 身份对齐 + 解包 bundle + native/wasm hello。门禁矩阵已经用同一个二进制跑过全仓检查
       # （发布 profile 的 `anchor` = 本版编译器），这里断言 tarball 里的编译器就是它。
@@ -376,7 +405,7 @@ jobs:
             "assets/vunac-$VERSION-x86_64-linux.meta.json"
             "assets/SHA256SUMS"
           )
-          for f in "perf-$VERSION-"*.json; do assets+=("$f"); done
+          for f in "assets/readings-$VERSION-"*; do assets+=("$f"); done
           if [ '${{ needs.preflight.outputs.prerelease }}' = "true" ]; then
             gh release create "v$VERSION" "${assets[@]}" \
               --title "vuna $VERSION" --notes-file notes.md --prerelease
@@ -394,8 +423,10 @@ jobs:
           mkdir -p downloaded
           gh release download "v$VERSION" --dir downloaded
           ( cd downloaded && sha256sum -c SHA256SUMS )
-          test -f "downloaded/perf-$VERSION-artifacts.json"
-          test -f "downloaded/perf-$VERSION-programs.json"
+          for want in vuna-perf-programs-programs.json vuna-artifacts-artifacts.json \
+            vuna-cost-regression-cost-baseline.jsonl vuna-cost-regression-cost-check.json; do
+            test -f "downloaded/readings-$VERSION-$want"
+          done
 
   # 锚点在任何开发环境的下一次构建生效：只改 `bootstrap.lock`，直推 main。
   # `bootstrap.lock` 不参与产物摘要，发布侧的门禁（`release` profile + 自举链 + 产物级验证）
