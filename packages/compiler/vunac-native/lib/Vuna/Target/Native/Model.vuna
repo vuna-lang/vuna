@@ -234,7 +234,7 @@ export data Instr(..) : Type where
   ILockInc32 : Operand -> Instr
   ILockInc64 : Operand -> Instr
   ILockDec64 : Operand -> Instr
-  -- | `mov <reg>, qword ptr fs:[off]`（当前线程 TCB）。
+  -- | `mov <reg>, qword ptr fs:[off]`（当前线程块）。
   IMovFsLoad : Reg -> Int -> Instr
   -- | `mov qword ptr fs:[off], <reg>`。
   IMovFsStore : Int -> Reg -> Instr

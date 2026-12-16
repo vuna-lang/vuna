@@ -12,7 +12,7 @@ IR 契约见 [../compiler/ir.md](../compiler/ir.md)。
   `dirent` 布局、errno 码表、`PATH_MAX`）全在 `Native.Pal` 一张表里；架构约定（寄存器、
   栈槽、对象头）在 `Native.Abi`。
 - 后端内建在编译器里：模块 `Vuna.Target.Native.*` 位于 `packages/compiler/vunac-native/lib/Vuna/Target/Native/`，
-  **随编译器进入 TCB**。`--target native` 在编译器进程内跑
+  **随编译器进入编译器闭包**。`--target native` 在编译器进程内跑
   `Module.buildWith` → `Render.renderFiles`，不编码 IR、不起后端子进程。
 - 实现入口：`Vuna.Target.Native.{Model,Abi,Pal,Gc,Runtime,Module,Render}`，优化 pass 见
   `{Specialize,Inline,Regs,Range,Affine,Live,Select,Params,Repr,DirectEffect,Audit,Plugin}`。
@@ -47,7 +47,7 @@ IR 契约见 [../compiler/ir.md](../compiler/ir.md)。
   `<OUT>/bin/<pkg>`；`--no-compile` 只写文件集 + 脚本。
 - `build.sh` 逐文件 `cc -c` 到 `build/`，再链接（对象顺序由生成的文件列表固定）；按内容哈希
   （`cksum`）判增量，内容没变的 `.s` 不重编。依赖 `cc` / `as` / `ld`；它们是**构建期外部
-  工具，不进 TCB、不在编译器闭包内**，与 wasm 侧的 `wasm-tools` / `wasm-opt` 同构。
+  工具，不在编译器闭包内**，与 wasm 侧的 `wasm-tools` / `wasm-opt` 同构。
 - ELF 字节依赖链接工具版本，只保证**行为**；`.s` 文件集保证字节确定。不接对象库：每次重新
   生成 `.s` 文件集，只有 `cc` 层按内容哈希增量。
 - 产物落盘后由 CLI 调 `cc` 链接；`VUNA_KEEP_PLUGIN_IR=1` 时仍写出 `.vuna-ir-native` 载荷，
@@ -366,7 +366,7 @@ runtime app arity、多 binder `let`、effect bind），每类给计数与最多
   顺序 effect 的栈深是常量（direct 的 fiber 切换或库机器的 trampoline）。延迟 answer 的
   handler 走 `runDetached` + `MkSeed` 快照。
 - net 不在支持面。
-- **多线程**：`clone` + futex 已实现，并行区用 **STW + safepoint** 回收（TCB 在 `%fs`、线程
+- **多线程**：`clone` + futex 已实现，并行区用 **STW + safepoint** 回收（线程块在 `%fs`、线程
   表、`saved_rsp` / park 协议、循环头 `rt_safepoint`）。宿主态按线程隔离。线程体仍是
   `Eff []`，宿主效应族要在 worker 体内显式装 handler（`runFsHost`）。**detach 与 join 二选
   一**；线程表 4096 槽，槽满 trap `too many threads`。

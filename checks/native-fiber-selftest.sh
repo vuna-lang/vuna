@@ -1,7 +1,7 @@
 #!/bin/sh
 # checks.vuna-native-fiber-selftest：栈切换 + 挂起 fiber 的 GC 根 + 槽复用。
 #
-# `VUNA_NATIVE_FIBER_SELFTEST=1` 时运行时在 TCB 初始化后跑：
+# `VUNA_NATIVE_FIBER_SELFTEST=1` 时运行时在线程块初始化后跑：
 #   * 两个 fiber 来回切换 100000 次，堆指针增量必须为 0；
 #   * 两个挂起段各持有一个只被自己栈引用的对象，主栈 `gc_collect` 后哨兵都在；
 #   * `fiber_free` 后 `fiber_new` 复用同一槽；

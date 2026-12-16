@@ -2,7 +2,7 @@
 --
 -- 锁五件事：尾调用（`jmp`）不算递归，真递归（`call` 环）与间接调用才要自带栈；
 -- 分配器按可达引用传递（helper 调 alloc 也算）；子进程原语才要核数（亲和性）；
--- 宿主 scratch 只认 `%fs` 访问（子线程 TCB 字段写入不算）；`now_us` 才要 vDSO 初始化。
+-- 宿主 scratch 只认 `%fs` 访问（子线程的线程块字段写入不算）；`now_us` 才要 vDSO 初始化。
 module Init where
 
 import Base
@@ -95,12 +95,12 @@ cpuProblems =
     (expectInit "no spawn" False False False False (needsOf [fn "vuna_main" [ICall "rt_print_int"]] ["vuna_main"]))
 
 -- 宿主 scratch 只按当前线程的 `%fs` 访问判定：普通 `[reg + off]` 是别处的
--- 同偏移字段（子线程 TCB / 堆对象），不能拿来开主线程的 scratch。
+-- 同偏移字段（子线程的线程块 / 堆对象），不能拿来开主线程的 scratch。
 scratchProblems : List String
 scratchProblems =
   append
     (expectInit "print only" False False False False (needsOf [fn "vuna_main" [ICall "rt_print_int"]] ["vuna_main"]))
-    (append (expectInit "fs leaf" False False False True (needsOf [fn "vuna_main" [IMovFsLoad Rax nativeTcbScratchOff]] ["vuna_main"])) (append (expectInit "scratch store" False False False True (needsOf [fn "vuna_main" [IMovFsStore nativeTcbScratchOff Rax]] ["vuna_main"])) (append (expectInit "transitive scratch" False False False True (needsOf [fn "vuna_main" [ICall "rt_fs_leaf"], fn "rt_fs_leaf" [IMovFsLoad Rax nativeTcbScratchOff]] ["vuna_main"])) (append (expectInit "child tcb field" False False False False (needsOf [fn "vuna_main" [IMov (OpMem Rcx nativeTcbScratchOff) (OpReg Rax)]] ["vuna_main"])) (expectInit "threads without host leaves" False True False False (needsOf [fn "vuna_main" [ICall "rt_thread_spawn"], fn "rt_thread_spawn" [IMov (OpMem Rcx nativeTcbScratchOff) (OpReg Rax), ICallReg Rax]] ["vuna_main"]))))))
+    (append (expectInit "fs leaf" False False False True (needsOf [fn "vuna_main" [IMovFsLoad Rax nativeThreadBlockScratchOff]] ["vuna_main"])) (append (expectInit "scratch store" False False False True (needsOf [fn "vuna_main" [IMovFsStore nativeThreadBlockScratchOff Rax]] ["vuna_main"])) (append (expectInit "transitive scratch" False False False True (needsOf [fn "vuna_main" [ICall "rt_fs_leaf"], fn "rt_fs_leaf" [IMovFsLoad Rax nativeThreadBlockScratchOff]] ["vuna_main"])) (append (expectInit "child threadBlock field" False False False False (needsOf [fn "vuna_main" [IMov (OpMem Rcx nativeThreadBlockScratchOff) (OpReg Rax)]] ["vuna_main"])) (expectInit "threads without host leaves" False True False False (needsOf [fn "vuna_main" [ICall "rt_thread_spawn"], fn "rt_thread_spawn" [IMov (OpMem Rcx nativeThreadBlockScratchOff) (OpReg Rax), ICallReg Rax]] ["vuna_main"]))))))
 
 -- 线程运行时只看能创建 / 协调线程的原语；分配器经堆锁到达 `rt_safepoint` 不算。
 expectThreads : String -> Bool -> InitNeeds -> List String

@@ -373,11 +373,10 @@ exit 1）。`fsFileMtime` / `fsFileSize` 返回 `Maybe`，`fsRemoveFile` / `fsRe
 - **native**：运行时是文件集里的 `runtime.s`（`.rodata` 常量 / `.bss` / `rt_*` 函数），
   与各模块的 `.s` 一起由 `build.sh` 用 `cc -static -nostdlib -no-pie` 链接；不依赖 libc，
   平台面只有 syscall（见 [native-runtime.md](../backends/native-runtime.md)）。启动时的堆 /
-  GC / 栈 / TCB 初始化按程序实际用到的子系统发（同一页「资源限制」）。
+  GC / 栈 / 线程块初始化按程序实际用到的子系统发（同一页「资源限制」）。
 - **wasm**：运行时符号编在同一份 `main.wat` 里，宿主面只走 WASI preview1 import
   （见 [wasm.md](../backends/wasm.md)「运行时符号」）。
-- 构建期外部工具（`cc` / `as` / `ld`，wasm 侧的 `wasm-tools` / `wasm-opt`）不进 TCB、
-  不在编译器闭包内。
+- 构建期外部工具（`cc` / `as` / `ld`，wasm 侧的 `wasm-tools` / `wasm-opt`）不在编译器闭包内。
 
 契约里的符号都是隐藏名；下表的「用户面」列给出对应标签：
 
@@ -400,7 +399,7 @@ exit 1）。`fsFileMtime` / `fsFileSize` 返回 `Maybe`，`fsRemoveFile` / `fsRe
 | `@vuna@prim_eff_spawnPiped` / `spawnPty` | `args[0]` 是可执行文件（按 `PATH` 查找）；前者把子进程 stdin / stdout 接到管道（stderr 继承），后者把 0/1/2 接到 pty。返回的 pid 同时是会话句柄，登记在进程表里 | `childSpawnPiped` / `childSpawnPty` |
 | `@vuna@prim_eff_childWrite` / `childRead` / `childClose` / `childResize` | 向会话写全部字节；读最多 n 字节（`timeoutMicros < 0` 阻塞、`0` 只轮询；状态槽 0 = 数据、1 = EOF、2 = 超时，pty 对端关闭的 `EIO` 归 EOF）；关闭父进程端 fd；`ioctl(TIOCSWINSZ)` 设 pty 窗口尺寸。`wait` 之后未读完的缓冲仍可读 | `childWrite` / `childRead` / `childClose` / `childResize` |
 | `@vuna@prim_mrefNew` / `read` / `write` | 单槽堆对象（命名可变单元，原地读写） | `Base.Container.MutRef`（句柄由精化器合成） |
-| `@vuna@prim_eff_hostStatus` | 宿主 try 变体的失败码状态槽（0 = 成功；native 存在线程 TCB 的宿主状态槽） | 仅 base 的 handler 读取 |
+| `@vuna@prim_eff_hostStatus` | 宿主 try 变体的失败码状态槽（0 = 成功；native 存在线程块的宿主状态槽） | 仅 base 的 handler 读取 |
 
 效果原语在 IR 里是 `IrEffThunk`：`Eff` 直接就是 `\_ => prim args` 的 thunk，arity 由
 `irInlineArity` 定。因此零参原语（`@vuna@prim_eff_getArgs` / `readLine` / `getcwd` /
