@@ -12,15 +12,12 @@ import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
 import Base.Effect.CoreApi as EffTypes
 import Vunac.Base.Check
+import Vunac.Base.EnvVar
 import Vunac.Base.Hash
 
 -- | 状态目录名（与 `.output` 同级）。
 export pkgStateDirName : String
 pkgStateDirName = ".vuna"
-
--- | 状态目录重定向的环境变量（值为目录；相对值按进程 cwd 解析）。
-export pkgStateEnv : String
-pkgStateEnv = "VUNA_PKG_STATE"
 
 -- | 只读包目录的回退根在用户缓存里的子目录。
 pkgStateCacheDir : String
@@ -91,7 +88,7 @@ pkgDirWritableEff pkgDir =
 export pkgStateDirEff : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) String
 pkgStateDirEff pkgDir =
   do
-    override <- envGetEnv pkgStateEnv
+    override <- envGetEnv (envVarName EVPkgState)
     if override /= "" then
       pure override
     else

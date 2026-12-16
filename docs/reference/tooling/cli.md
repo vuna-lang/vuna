@@ -133,6 +133,7 @@ vuna help [<command>...]
 vuna-dev verify run|plan [...]        仓库门禁入口（需要 VUNA_DEV）
 vuna-dev map find|impact <M>          源码符号索引；vuna-dev api <Module.name> 模块签名面
 vuna-dev errors list|explain|gen      错误码查询 / 生成；vuna-dev changed 按 diff 算受影响包
+vuna-dev env list                    环境变量名单（名字来自 Vunac.Base.EnvVar）
 vuna-dev macro FILE | ir dump DIR | obs run|summarize|validate|convert
 ```
 

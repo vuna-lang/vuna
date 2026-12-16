@@ -14,6 +14,7 @@ module Vunac.Base.CompilerObs where
 import Base
 import Base.Data.List as List
 import Vunac.Base.Check
+import Vunac.Base.EnvVar
 import Base.Effect.Core
 import Base.Effect.Env
 import Base.Effect.CoreApi as EffTypes
@@ -58,7 +59,7 @@ obsSampleStop n = @vuna@obs@sampleStop n
 export withSample : {r : Row} -> Eff (EffLabel EnvOp :: r) a -> Eff (EffLabel EnvOp :: r) a
 withSample action =
   do
-    mode <- envGetEnv "VUNA_OBS_SAMPLE"
+    mode <- envGetEnv (envVarName EVObsSample)
     let wanted = mode /= ""
     _ <- if wanted then pure (obsSampleStart "" 0) else pure 0
     result <- action

@@ -23,6 +23,7 @@ import Vuna.Dev.Macro
 import Vunac.Frontend.Packages.Pkg
 import Vuna.Dev.GenErrors
 import Vuna.Dev.Obs
+import Vuna.Dev.EnvList
 import Vuna.Dev.Verify.Cli as VerifyCli
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
@@ -49,13 +50,16 @@ devArgs ("errors" :: "gen" :: genArgs) = genErrorsArgs genArgs
 devArgs ["errors"] = usageErrorForInAs "vuna-dev" DevSpec.commands ["errors"]
 devArgs ("errors" :: bad :: _) =
   unknownSubcommandAs "vuna-dev" ["errors"] bad ["list", "explain", "gen"]
+devArgs ("env" :: "list" :: more) = runEnvList more
+devArgs ["env"] = usageErrorForInAs "vuna-dev" DevSpec.commands ["env"]
+devArgs ("env" :: bad :: _) = unknownSubcommandAs "vuna-dev" ["env"] bad ["list"]
 devArgs [] = usageErrorForInAs "vuna-dev" DevSpec.commands []
 devArgs (bad :: _) =
   unknownSubcommandAs
     "vuna-dev"
     []
     bad
-    ["changed", "checks", "verify", "obs", "errors", "ir", "macro", "map", "api"]
+    ["changed", "checks", "verify", "obs", "errors", "env", "ir", "macro", "map", "api"]
 
 -- | `vuna-dev ir dump [--out FILE] DIR`：检查 + lowering 后打印确定性 IR。
 irDumpArgs : {r : Row} -> List String -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Int

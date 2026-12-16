@@ -17,6 +17,7 @@ import Base.Data.String as String
 import Vunac.Base.Check
 import Vunac.Base.Diagnostic
 import Vunac.Base.ErrorCatalog.Codegen
+import Vunac.Base.EnvVar
 import Vunac.Base.Diagnostic.Codec
 import Vunac.Base.Walk
 import Vunac.Driver.Compile
@@ -68,7 +69,7 @@ findBackend : {r : Row} -> String -> Eff (EffLabel EnvOp :: EffLabel FsOp :: r) 
 findBackend target =
   do
     exe <- envExecPath
-    execEnv <- envGetEnv "VUNA_EXEC_PATH"
+    execEnv <- envGetEnv (envVarName EVExecPath)
     searchBackend (append [dirOf exe] (execDirs execEnv)) target
 
 execDirs : String -> List String
@@ -120,12 +121,12 @@ lowerProgramForCodegen False datas defs globals =
 export lowerProgramForCodegenEff : {r : Row} -> PackageContext -> List DtData -> List DtDef -> List (String, Term) -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check IrProgram)
 lowerProgramForCodegenEff ctx datas defs globals =
   do
-    assembly <- envGetEnv "VUNA_IR_ASSEMBLY"
+    assembly <- envGetEnv (envVarName EVIrAssembly)
     if assembly == "0" then
       pure (lowerProgramForCodegen True datas defs globals)
     else
       do
-        cache <- envGetEnv "VUNA_IR_CACHE"
+        cache <- envGetEnv (envVarName EVIrCache)
         if cache == "1" then
           do
             mods <- ifaceModsWithoutClockEff ctx
@@ -252,8 +253,8 @@ nativeErrDiag err =
 emitNativeProgram : {r : Row} -> PassTable.OptLevel -> PackageContext -> IrProgram -> Bool -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List String, List Diagnostic))
 emitNativeProgram level ctx program printResult outDir =
   do
-    stage <- envGetEnv "VUNA_STAGE_CHECK"
-    cacheSwitch <- envGetEnv "VUNA_NATIVE_UNIT_CACHE"
+    stage <- envGetEnv (envVarName EVStageCheck)
+    cacheSwitch <- envGetEnv (envVarName EVNativeUnitCache)
     identity <- cacheTagEff
     let
       useCache = cacheSwitch /= "0"
@@ -313,7 +314,7 @@ writeNativeCachesEff ctx mods files (w :: rest) =
 keepPluginIr : {r : Row} -> String -> String -> IrProgram -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) Int
 keepPluginIr outDir target program =
   do
-    keepIr <- envGetEnv "VUNA_KEEP_PLUGIN_IR"
+    keepIr <- envGetEnv (envVarName EVKeepPluginIr)
     if keepIr /= "1" then
       pure 0
     else
@@ -344,7 +345,7 @@ dispatchWith target bin program printResult outDir =
 pluginTimeoutEff : {r : Row} -> Eff (EffLabel EnvOp :: r) String
 pluginTimeoutEff =
   do
-    env <- envGetEnv "VUNA_PLUGIN_TIMEOUT"
+    env <- envGetEnv (envVarName EVPluginTimeout)
     pure (if isDurationText env then env else "300")
 
 -- | 内部：`<digits>[.<digits>]` 形状（`timeout` 接受的秒数文本）。
@@ -418,7 +419,7 @@ runBackend target bin irText printResult outDir =
     filesPayload <- if hasFiles then fsReadFile (filesPathOf outDir target) else pure ""
     -- `VUNA_KEEP_PLUGIN_IR=1` 时保留载荷：后端插件的 pass 链可以脱离整条编译命令单独重跑
     -- （`vuna-target-<t> --ir <载荷> --out <目录>`），二分插件改动不必每次重建编译器。
-    keepIr <- envGetEnv "VUNA_KEEP_PLUGIN_IR"
+    keepIr <- envGetEnv (envVarName EVKeepPluginIr)
     _ <- if keepIr /= "1" then fsRemoveFile (irPathOf outDir target) else pure 0
     _ <- if hasFiles then fsRemoveFile (filesPathOf outDir target) else pure 0
     _ <- if hasDiag then fsRemoveFile (diagPathOf outDir target) else pure 0
