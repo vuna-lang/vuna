@@ -571,13 +571,21 @@ depPairsOfPkgAt memo raw fuel ctx mods p =
           built <- buildDepEffAt memo raw fuel ctx p
           if built then probeRequired memo ctx mods p else pure Nothing
 
+-- | 依赖包里**有持久接口**的模块：内建模块没有磁盘 root，也不由任何依赖写回，
+-- 读侧（`IfaceStore` 的 `elabUnitHeadersOkEff`）按同一规则跳过。当前包自己导出
+-- `Core`（生成内建产物）时走正常路径。
+probeableDepMods : PackageContext -> String -> List ClosureMod -> List ClosureMod
+probeableDepMods ctx p mods =
+  filter (\m => not (isBuiltinModule (modNameOf m)) || ctxOwnsBuiltin ctx) (filter (pkgEq p) mods)
+
 probeRequired : {r : Row} -> MutRef UnitMemo -> PackageContext -> List ClosureMod -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: MutOp :: r) (Maybe (List (ClosureMod, ElabUnit)))
 probeRequired memo ctx mods p =
   do
-    pairs <- probePairs memo ctx (filter (pkgEq p) mods)
+    let usable = probeableDepMods ctx p mods
+    pairs <- probePairs memo ctx usable
     let
       present = map (\pair => modNameOf (firstOf pair)) pairs
-      required = map modNameOf (exportedDepModsOf ctx p mods)
+      required = map modNameOf (exportedDepModsOf ctx p usable)
     in pure (if allNamesIn required present then Just (orderClosurePairs pairs) else Nothing)
 
 goPkgsAt : {r : Row} -> MutRef UnitMemo -> List ClosureMod -> Int -> PackageContext -> List ClosureMod -> List String -> List (ClosureMod, ElabUnit) -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: MutOp :: r) (Maybe (List (ClosureMod, ElabUnit)))
