@@ -634,10 +634,6 @@ readCostFile path =
         text <- fsReadFile path
         pure $ mapMaybe parseCostLine $ lines text
 
--- | 内部：只保留本次 discovery 仍存在的 case（删掉的 case 不再留在耗时表里）。
-pruneCosts : List String -> List (String, Int) -> List (String, Int)
-pruneCosts known = filter (\p => memName (firstOf p) known)
-
 -- | 内部：合并两份耗时表；`new` 里的同 id 行覆盖 `old`。
 mergeCosts : List (String, Int) -> List (String, Int) -> List (String, Int)
 mergeCosts old new =
@@ -666,9 +662,11 @@ isCostRow : TReport.CaseResult -> Bool
 isCostRow r = not (isSkipped r) && TReport.resultMsOf r > 0
 
 -- | 内部：把本次实测耗时**合并**写回耗时表（同 id 覆盖、其余保留）；没有可写的行时不动文件，
--- 返回写入字节数。
-recordCosts : {r : Row} -> Env -> List String -> List TReport.CaseResult -> Eff (EffLabel FsOp :: EffLabel ProcessOp :: r) Int
-recordCosts env knownIds results =
+-- 返回写入字节数。`vuna test --all` 逐包跑 suite，每次都读改写同一份表，所以不能按本次
+-- discovery 裁剪——那会让后面的 suite 丢掉前面各包的读数（已删除 case 的旧行留着无害，
+-- 下一次重录基线时由 `--audit-ledger` 的 stale 检查兜住）。
+recordCosts : {r : Row} -> Env -> List TReport.CaseResult -> Eff (EffLabel FsOp :: EffLabel ProcessOp :: r) Int
+recordCosts env results =
   let
     rows = filter isCostRow results
   in if listLength rows == 0 then
@@ -677,8 +675,7 @@ recordCosts env knownIds results =
     do
       old <- readCostFile (costsPath env)
       let
-        kept = pruneCosts knownIds old
-        merged = mergeCosts kept (map costPairOf rows)
+        merged = mergeCosts old (map costPairOf rows)
         text = join "\n" (map costPairText merged)
       in do
         _ <- ensureDirPath "${env.envRoot}/.local/test-suite"
@@ -755,8 +752,8 @@ splitOnChars c [] acc = [strPack (reverse acc)]
 splitOnChars c (x :: rest) acc =
   if x == c then strPack (reverse acc) :: splitOnChars c rest [] else splitOnChars c rest (x :: acc)
 
-finishResults : {r : Row} -> Env -> SuiteOpts -> Suite -> List String -> List String -> List TReport.CaseResult -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Int
-finishResults env opts suite knownIds _allowIds rawResults =
+finishResults : {r : Row} -> Env -> SuiteOpts -> Suite -> List String -> List TReport.CaseResult -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Int
+finishResults env opts suite _allowIds rawResults =
   let
     driver = suiteDriver opts suite rawResults
     skipped = listLength (filter isSkipped rawResults)
@@ -772,7 +769,7 @@ finishResults env opts suite knownIds _allowIds rawResults =
     _ <-
       case opts.suiteShard of
         Just _ => pure 0
-        Nothing => recordCosts env knownIds rawResults
+        Nothing => recordCosts env rawResults
     _ <- recordLastFailed env rawResults
     _ <- if opts.suiteTimings && not opts.suiteJSON then printTimings rawResults else pure 0
     _ <- if opts.suiteRepeat > 1 && not opts.suiteJSON then printJitter rawResults else pure 0
@@ -914,8 +911,8 @@ affectedBy env dirs cr c =
     (ownerPackage $ ownerOf $ caseNameOf c)
     (casePaths env c)
 
-runNext : {r : Row} -> Env -> SuiteOpts -> Suite -> List String -> List Case -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: MutOp :: r) Int
-runNext env opts suite knownIds cases =
+runNext : {r : Row} -> Env -> SuiteOpts -> Suite -> List Case -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: MutOp :: r) Int
+runNext env opts suite cases =
   do
     jobs <- resolveJobs env opts suite
     threads <- TEngine.threadsEnabled
@@ -930,7 +927,7 @@ runNext env opts suite knownIds cases =
       sinkIO : Int -> TReport.CaseResult -> Eff (EffLabel ConsoleOp :: Nil) Unit
       sinkIO = progressSink driver total
     results <- runDriverWith sink sinkIO env driver
-    finishResults env opts suite knownIds allowIds results
+    finishResults env opts suite allowIds results
 
 -- | 内部：逐条进度 sink；空串表示当前报告口径不输出。
 progressSink : {r : Row} -> TDriver.Driver -> Int -> Int -> TReport.CaseResult -> Eff (EffLabel ConsoleOp :: r) Unit
@@ -1500,7 +1497,7 @@ runSuiteOnce sess opts suite =
           Just rev => changedFilter env rev opts.suiteChangedScope cases0
           Nothing => pure cases0
       cases <- if opts.suiteLastFailed then filterLastFailed env cases1 else pure cases1
-      result <- if opts.suiteExplain then explainSuite env cases else if opts.suiteInventory then printInventory env discovered else if opts.suiteListOnly then listSuiteNext env opts suite cases else runNext env opts suite (map caseNameOf discovered) cases
+      result <- if opts.suiteExplain then explainSuite env cases else if opts.suiteInventory then printInventory env discovered else if opts.suiteListOnly then listSuiteNext env opts suite cases else runNext env opts suite cases
       _ <- childRunIn "/" ["rm", "-rf", tmp]
       pure result
 
