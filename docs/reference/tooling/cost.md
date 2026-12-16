@@ -6,9 +6,9 @@
 DEC-cost-no-sig）。分析粒度是 `(pkg, module, def)`，逐定义只比较 `time` 通道；表里的
 `alloc` 有条目，`live` 恒 `Top`，逐定义报告不产出这两个通道。
 
-本文的条数与计数取自 `vuna cost report --format json`（`entries` / `unmodeled`）、
-`checks/data/vuna-cost-baseline.jsonl`、`checks/data/cost-recompute-baseline.txt` 与
-`checks/data/vuna-cost-{metrics,unmodeled}.tsv`。
+本页不记具体条数：表与覆盖的计数以 `vuna cost report --format json`（`entries` /
+`unmodeled`）与 `checks/data/vuna-cost-{metrics,unmodeled}.tsv` 为准；差分基线取自上一版发布的
+`cost-baseline.jsonl`，表侧重算基线取自入库的 `checks/data/cost-recompute-baseline.txt`。
 
 ## 口径
 
@@ -70,19 +70,19 @@ DEC-cost-no-sig）。分析粒度是 `(pkg, module, def)`，逐定义只比较 `
 ## 表的两个类别
 
 [`Vuna.Cost.Table`](../../../packages/tools/cost/lib/Vuna/Cost/Table.vuna) 收录 `Base.*` 的公开
-操作与内建原语，共 **100** 条；按来源分两类：
+操作与内建原语，按来源分两类：
 
-- **类别 1（`SrcCached`，47 条）**：界可由源码结构推导，条目带 `(key, source)` 摘要。
+- **类别 1（`SrcCached`）**：界可由源码结构推导，条目带 `(key, source)` 摘要。
   重算必须与条目一致（`exact`），否则门禁失败。例：`List.length`、`List.append`、
   `ArrayCore.foldl`、`Queue.pushAll`。
-- **类别 2（`SrcMeasured`，53 条）**：界依赖源码最坏情况模型之外的事实。
-  - **带结构假设（41 条）**：假设进基线，改动即回归。闭合枚举
-    `Assumption` 与当前条数：`balanced-avl` 11、`expected-hash` 10、`output-size` 10、
-    `leftist-rank` 4、`amortized` 4、`divide-conquer` 1、`non-empty-separator` 1；
-  - **纯内建 / 表示层实测（12 条）**：不进入重算基线。
+- **类别 2（`SrcMeasured`）**：界依赖源码最坏情况模型之外的事实。
+  - **带结构假设**：假设进基线，改动即回归。闭合枚举 `Assumption`：
+    `balanced-avl`、`expected-hash`、`output-size`、`leftist-rank`、`amortized`、
+    `divide-conquer`、`non-empty-separator`；
+  - **纯内建 / 表示层实测**：不进入重算基线。
 
-没有进表、也不在 `unmodeled` 里的符号必须能被分析；`unmodeled` 当前 **66** 条，每条带
-非空 reason（宿主效应原语、可变容器内部原语、`Stream` 等）。调用点先查表，再查同模块
+没有进表、也不在 `unmodeled` 里的符号必须能被分析；`unmodeled` 每条带非空 reason
+（宿主效应原语、可变容器内部原语、`Stream` 等）。调用点先查表，再查同模块
 定义：**表里有的符号在调用点不再展开分析**；`vuna cost analyze` 仍会逐定义报告定义体
 自身。
 
@@ -91,9 +91,9 @@ DEC-cost-no-sig）。分析粒度是 `(pkg, module, def)`，逐定义只比较 `
 - `checks.vuna-cost-audit`（条目）：每个 `Base.*` key 能在源码找到 `export`，每个 `@vuna@prim_*`
   字面量都落在条目或 `unmodeled`；两边不重叠，条目数在脚本登记的范围；带探针的条目在
   N/2N/4N 上实测，实测大于声明（低估）失败，实测小于声明（高估）只告警。
-- `checks.vuna-cost-audit`（容器度量）：`checks/data/vuna-cost-metrics.tsv` 的 **7** 条容器 / 内建度量
+- `checks.vuna-cost-audit`（容器度量）：`checks/data/vuna-cost-metrics.tsv` 的容器 / 内建度量
   键可解析；base 的每个导出 `data` / `record` / `newtype` 要么有 `metric` 子句，要么在
-  `checks/data/vuna-cost-unmodeled.tsv`（**52** 条）里带 reason；`field` / `sum` 必须带探针。
+  `checks/data/vuna-cost-unmodeled.tsv` 里带 reason；`field` / `sum` 必须带探针。
 - `checks.vuna-cost-audit`（重算）：类别 1 必须 `exact`，类别 2 必须仍带同一假设。
 
 ## 跨模块摘要
@@ -152,11 +152,11 @@ nix run .#vuna -- cost recompute [--format text|json] [--check FILE] [--write FI
 - `frontier`：从入口定义展开调用图，逐定义给出既有分析的界，并把会让界断掉的边分类；
   见下节。深度上限缺省 6。
 - `check`：读 JSONL 基线并与当前分析比较，输出 `{findings, missing, stale}`；有发现或
-  基线漂移时退出码 1。基线必须显式给出。
+  定义集合漂移时退出码 1（门禁只把 `findings` 当失败，漂移只报告）。基线必须显式给出。
 - `recompute`：把表条目按源码重算，分类 `exact` / `looser` / `tighter` / `incomparable` /
   `gap` / `measured` / `parse-error` / `missing-def`；`--check` 与 `--write` 互斥。
 
-退出码统一为 0（成功）/ 1（语义失败：发现变差、基线漂移、解析失败、入口找不到或歧义）/
+退出码统一为 0（成功）/ 1（语义失败：发现变差、定义集合漂移、解析失败、入口找不到或歧义）/
 2（用法或前提不满足，例如缺少 `--baseline`、`--depth` 不是非负整数）。
 
 ### `frontier`：成本树的断点
@@ -240,31 +240,36 @@ blocker<TAB>size-unknown<TAB>4<TAB>Vuna.Fmt.Cli.sentinelCounts<TAB>Base.Data.Str
 
 **表侧 ratchet**（标准 cost 门禁）：
 
-- `checks.vuna-cost-audit` 守覆盖、键解析与探针，并跑 `recompute --check`；基线
-  `checks/data/cost-recompute-baseline.txt` 当前 **88** 条（类别 1 的 47 条全 `exact`，
-  类别 2 带假设的 41 条全 `measured`）；
+- `checks.vuna-cost-audit` 守覆盖、键解析与探针，并跑 `recompute --check`；基线是入库的
+  `checks/data/cost-recompute-baseline.txt`（类别 1 全 `exact`，类别 2 带假设的全 `measured`）；
 - `--self-test` 把一条基线 key 降级成 `looser` 或追加缺失 key，要求门禁能失败。
 
-**差分回归**（nightly）：
+**差分回归**（nightly / release）：
 
+- 参照是**上一版发布**的 `cost-baseline.jsonl`（Release 资产
+  `readings-<version>-vuna-cost-regression-cost-baseline.jsonl`，由
+  `scripts/release/readings.sh` 抓取到 `$VUNA_READINGS_DIR`；没有发布读数时回退到入库快照
+  `checks/data/vuna-cost-baseline.jsonl`）；本版读数每次重新产出并随当版发布挂成资产；
 - `checks.vuna-cost-regression` 对 `packages/shared/base/lib` + `packages/tools/obs/lib` 跑
-  `cost check --baseline checks/data/vuna-cost-baseline.jsonl`；基线当前 **822** 个定义；
-- 发现两类：`COST_INCREASE`（界变差，含 `concrete → ⊤`）与 `COST_FUEL_CAP`（当前分析
-  预算耗尽而基线不是）；基线漂移分别报 `COST_MISSING` / `COST_STALE`；
+  `cost check --baseline <该读数>`；
+- 只在**共同定义**上判定：界变差报 `COST_INCREASE`（含 `concrete → ⊤`），当前分析预算
+  耗尽而基线不是报 `COST_FUEL_CAP`，两者都失败；定义集合漂移（新增报 `COST_MISSING`、
+  删除报 `COST_STALE`）只报告，不失败；
 - `COST_OVER_BUDGET` 保留类别，当前没有预算输入，不会产生；
-- 只在 nightly 跑（case `only:nightly`、`cost = "slow"`），不进 PR 门禁；更新基线用
-  `checks/vuna-cost-regression.sh OUT --write`（或重跑 `cost analyze --format jsonl` 覆盖
-  `checks/data/vuna-cost-baseline.jsonl`），且与改动同提交。
+- 只在 nightly 与 release 跑（case `only:nightly`、`cost = "slow"`），不进 PR 门禁；
+- 接受一条回归用 `$VUNA_ACCEPT`（逗号分隔 glob，按 `module.def` / `pkg:module.def`）或发布
+  `workflow_dispatch` 的 `accept` 输入；接受记录写进当版读数
+  `readings-<version>-accepted.json`，仓库不留「已接受」文件。
 
-## `⊤` 的含义与计数
+## `⊤` 的含义
 
 `⊤`（`Top`）表示「没有证明出界」，不是「常数」。它始终是 sound 的结果，但不提供信息；
 差分把它当最差界，所以 `concrete → ⊤` 是回归。
 
-当前基线 `checks/data/vuna-cost-baseline.jsonl` 的 822 个定义中：
-
-- `⊤`（`time: "top"`）**496** 个，其余 326 个有具体界或空界；
-- reason 只在重算门禁的 `GapReason` 统计里出现，基线 JSONL 不保存逐条 reason。
+差分基线里每个定义只记 `time` 一个通道（`"top"` 或单项式数组）；`⊤` 与具体界 / 空界的
+条数随源码版本变化，以当版读数
+`readings-<version>-vuna-cost-regression-cost-baseline.jsonl` 为准。reason 只在重算门禁的
+`GapReason` 统计里出现，基线 JSONL 不保存逐条 reason。
 
 求解器的放弃原因是稳定字符串：`mutual-recursion`、`recursion-in-lambda`、
 `non-additive-metric`、`tree-metric`、`growing-arg`、`iter-non-monotone`、
