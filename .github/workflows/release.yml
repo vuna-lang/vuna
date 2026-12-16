@@ -16,7 +16,9 @@ name: release
 on:
   push:
     branches: [main]
-    paths: ["vuna.toml"]
+    # `vuna.toml` 是 bump；`release.yml` 本身也作为触发条件：发布流水线的修复落到 main
+    # 时可以在同一个未发布的版本上重跑（proof 不变，已发布则 preflight 直接跳过）。
+    paths: ["vuna.toml", ".github/workflows/release.yml"]
 concurrency:
   group: release
   cancel-in-progress: false
@@ -269,6 +271,8 @@ jobs:
           echo "run=$run" >> "$GITHUB_OUTPUT"
 
       - name: 取回 bump 门禁的读数
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: gh run download "${{ steps.check.outputs.run }}" -n release-readings -D reports
       - uses: actions/upload-artifact@v4
         with:
