@@ -11,6 +11,19 @@
 | [tooling/](tooling/index.md) | CLI、包管理、doc/fmt/lint/lsp、测试、观测、性能 | @running-grass |
 | [process/](process/index.md) | 贡献流程、GitHub 标签/门禁/队列 | @running-grass |
 
+## 术语口径
+
+| 概念 | 规范用词 | 不要用 |
+| --- | --- | --- |
+| `bootstrap.lock` 固定的已发布编译器与产物 | 自举锚点 | seed（自举义） |
+| 锚点内含的包集合 | 编译器闭包 | TCB、信任锚点、信任面 |
+| 每线程 `%fs` 指向的状态区 | 线程块（thread block） | TCB |
+| 测试执行的耗时档 | `cost`（`fast` / `standard` / `slow`） | tier |
+| `checks/specs/` 里的一条登记检查 | `check` | gate（CI job 名 `verify / gate` 除外） |
+
+`checks.docs-lint` 对前两行的旧词做清零断言；`tier` 与 `Loader.Macro` 的 tier、
+属性测试的 seed 是同形异义词，不在断言范围。
+
 ## 维护约定
 
 - **单一真源**：同一事实只在一处完整说明，其他页只留一句 + 链接。

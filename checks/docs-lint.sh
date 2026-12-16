@@ -1,14 +1,16 @@
 #!/bin/sh
-# checks.docs-lint：文档结构守卫（链接 / 仓库路径 / 导航 / 数字章节引用）。
+# checks.docs-lint：文档结构守卫（链接 / 仓库路径 / 源码注释的文档引用 / 术语 / 导航 / 数字章节引用）。
 #
 # 文档漂移的典型形态不是「写错一个字」，而是：链接指向已移动的页面、反引号里的
-# 仓库路径已不存在、新页没进导航、正文用「§8.5」「第 39 段」引用另一个页面却没有
-# 锚点。这四类都能在纯文本层判掉，所以放在 fast 门禁里。
+# 仓库路径已不存在、源码注释引用已移动的文档页、用已被取代的旧术语、新页没进导航、
+# 正文用「§8.5」「第 39 段」引用另一个页面却没有锚点。这些都能在纯文本层判掉，
+# 所以放在 fast 门禁里。
 #
 # 允许的例外只写在 `checks/data/docs-lint.allow`（一行一条，`kind<TAB>value`）：
 #   link  <源文件> -> <目标>   已知的生成物 / 站外占位链接
 #   path  <路径>               生成物路径或示意路径
 #   nav   <文件>               暂不登记的页面
+#   term  <词>                 确有必要保留的旧术语
 # 例外项一旦不再命中会报「stale allowlist」，防止清理后忘记删。
 set -eu
 export LC_ALL=C
@@ -170,7 +172,36 @@ $(find docs/reference -mindepth 1 -maxdepth 1 -type d | sort)
 EOF
 fi
 
-# ---- 5. allowlist 不得有失效条目 ----
+# ---- 5. 源码注释里的 docs 引用必须存在 ----
+# 只查 `docs/….md`：包内路径在夹具里可能是示意值，不适合全仓断言。
+grep -rhoE --include='*.vuna' --include='*.nix' --include='*.sh' --include='*.mjs' --include='*.yml' \
+  'docs/[A-Za-z0-9_./-]+\.md' packages nix checks scripts wasm-host |
+  grep -v '^docs/\.generated/' | sort -u >"$tmp/srcdocs" || true
+while IFS= read -r p; do
+  [ -n "$p" ] || continue
+  [ -e "$p" ] && continue
+  key=$p
+  if allow_has path "$key"; then mark_used path "$key"; else report "docs-lint: missing docs reference: $p"; fi
+done <"$tmp/srcdocs"
+
+# ---- 6. 禁用术语 ----
+# 术语口径见 docs/reference/README.md「术语口径」；只断言无歧义的旧词。
+grep -rnE --include='*.md' --include='*.vuna' --include='*.nix' --include='*.sh' \
+  --include='*.mjs' --include='*.yml' --include='*.toml' --exclude-dir=.generated \
+  '(^|[^A-Za-z0-9_])TCB([^A-Za-z0-9_]|$)|信任锚点|信任面' \
+  docs packages nix checks scripts wasm-host .agents README.md AGENTS.md CONTRIBUTING.md |
+  grep -v '^docs/reference/README.md:' | grep -v '^checks/docs-lint.sh:' >"$tmp/terms" || true
+while IFS= read -r line; do
+  [ -n "$line" ] || continue
+  value=TCB
+  case $line in
+    *信任锚点*) value=信任锚点 ;;
+    *信任面*) value=信任面 ;;
+  esac
+  if allow_has term "$value"; then mark_used term "$value"; else report "docs-lint: 旧术语: $line"; fi
+done <"$tmp/terms"
+
+# ---- 7. allowlist 不得有失效条目 ----
 if [ -s "$allow" ]; then
   while IFS= read -r line; do
     case "$line" in '' | '#'*) continue ;; esac
