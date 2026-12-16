@@ -67,11 +67,11 @@ needs() {
   return 1
 }
 
-# 仓库根：向上找 checks/ledger/features.toml。
+# 仓库根：向上找 checks/ledger/costs.baseline。
 repo=$PWD
-while [ ! -f "$repo/checks/ledger/features.toml" ]; do
+while [ ! -f "$repo/checks/ledger/costs.baseline" ]; do
   if [ "$repo" = / ]; then
-    printf 'backend-check: cannot find checks/ledger/features.toml (run from the vuna repo)\n' >&2
+    printf 'backend-check: cannot find checks/ledger/costs.baseline (run from the vuna repo)\n' >&2
     exit 2
   fi
   repo=$(dirname "$repo")

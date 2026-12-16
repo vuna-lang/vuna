@@ -1,7 +1,8 @@
 #!/bin/sh
-# checks.vuna-test-ledger：认领账本与 discovery 的一致性。
+# checks.vuna-test-ledger：feature 认领与 discovery 的一致性。
 #
-#   * `checks/ledger/features.toml` 覆盖全部 discovery case，且没有 stale 选择器 / stale 耗时 id。
+#   * 每个 discovery case 都在 family manifest 的 `[case].features` 认领了 feature；
+#     `checks/ledger/costs.baseline` 没有 stale id / 未覆盖的 case。
 #
 # 面积 / owner / case 数不在仓库里记账：planner 直接读 `vuna test --inventory`。
 set -eu

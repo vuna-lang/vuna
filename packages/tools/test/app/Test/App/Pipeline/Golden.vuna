@@ -48,7 +48,7 @@ matrixTargetsOf = Matrix.targetsOf
 matrixLayerOf : String -> String
 matrixLayerOf = Matrix.layerOf
 
--- | 单目标 golden：默认解释执行；`--verify-compile` / `interp-compile` 名单走编译。
+-- | 单目标 golden：默认解释执行；`--verify-compile` / `interp_compile` 名单走编译。
 export goldenBody : VEnv.Env -> Int -> String -> String -> String -> Bool -> Bool -> Bool -> Bool -> Bool -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
 goldenBody env timeout caseName source expected wantInterp wantCheck wantCompile wantRun wantCompare =
   let
@@ -181,7 +181,7 @@ goldenStages expectedText wantInterp wantCheck wantCompile wantCompare compileOk
       if wantInterp then
         [
           TObserve.withStageHint
-            (if Judge.checkPassed interpR then "" else "if this case needs compile+run, add its id to checks/ledger/interp-compile.txt")
+            (if Judge.checkPassed interpR then "" else "if this case cannot be interpreted yet, add it to `[case].interp_compile` in its family manifest")
             (TObserve.namedStage "interp" (Judge.observationOfEval interpR) [TExpect.EText expectedText])
         ]
       else

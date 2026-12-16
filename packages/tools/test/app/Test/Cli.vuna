@@ -436,7 +436,7 @@ suiteShardOf parsed =
 -- ---------------------------------------------------------------
 -- 账本校验（vuna test --audit-ledger）
 -- ---------------------------------------------------------------
--- | 内部：校验覆盖率账本与耗时基线；不执行 case。
+-- | 内部：校验 feature 认领与耗时基线；不执行 case。
 auditLedger : {r : Row} -> Parsed -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Int
 auditLedger _parsed =
   do
@@ -455,24 +455,36 @@ auditLedger _parsed =
                   ErrC e => toolFailure (diagText e)
                   OkC cases =>
                     do
-                      ledger <- Features.parseLedgerFile "checks/ledger/features.toml"
-                      case ledger of
-                        ErrC e => toolFailure (diagText e)
-                        OkC l =>
-                          do
-                            baselineText <- fsReadFile "checks/ledger/costs.baseline"
-                            let
-                              names = map caseNameOf cases
-                              problems = Features.ledgerProblems l names
-                              costs = Features.parseCosts baselineText
-                              stale = Features.staleCostIds costs names
-                              unweighted = Features.unweightedCases costs names
-                            _ <- mapM (\s => consolePrint "${s}\n") problems
-                            _ <- mapM (\selector => consolePrint "${staleCostHint selector}\n") stale
-                            _ <- mapM (\id => consolePrint "${unweightedHint id}\n") (takeFirst 10 unweighted)
-                            _ <- if List.length unweighted > 10 then consolePrint "... ${strFromInt (List.length unweighted - 10)} more unweighted case(s)\n" else pure 0
-                            _ <- consolePrint "ledger: ${strFromInt (List.length l.ledgerFeatures)} feature(s), ${strFromInt (List.length names)} case(s), ${strFromInt (List.length problems)} problem(s), ${strFromInt (List.length stale)} stale cost selector(s), ${strFromInt (List.length unweighted)} unweighted\n"
-                            pure (if List.length problems + List.length stale + List.length unweighted == 0 then 0 else 1)
+                      baselineText <- fsReadFile "checks/ledger/costs.baseline"
+                      let
+                        names = map caseNameOf cases
+                        problems = unclaimedProblems cases
+                        costs = Features.parseCosts baselineText
+                        stale = Features.staleCostIds costs names
+                        unweighted = Features.unweightedCases costs names
+                        features = nubNames (concatMap caseFeaturesOf cases)
+                      _ <- mapM (\s => consolePrint "${s}\n") problems
+                      _ <- mapM (\selector => consolePrint "${staleCostHint selector}\n") stale
+                      _ <- mapM (\id => consolePrint "${unweightedHint id}\n") (takeFirst 10 unweighted)
+                      _ <- if List.length unweighted > 10 then consolePrint "... ${strFromInt (List.length unweighted - 10)} more unweighted case(s)\n" else pure 0
+                      _ <- consolePrint "ledger: ${strFromInt (List.length features)} feature(s), ${strFromInt (List.length names)} case(s), ${strFromInt (List.length problems)} problem(s), ${strFromInt (List.length stale)} stale cost selector(s), ${strFromInt (List.length unweighted)} unweighted\n"
+                      pure (if List.length problems + List.length stale + List.length unweighted == 0 then 0 else 1)
+
+-- | 内部：未认领 feature 的 discovery case。
+unclaimedProblems : List Case -> List String
+unclaimedProblems cases = map unclaimedHint (filter caseUnclaimed cases)
+
+-- | 内部：case 是否还没有认领 feature。
+caseUnclaimed : Case -> Bool
+caseUnclaimed c = c.caseFeatures == []
+
+-- | 内部：未认领 case 的提示（认领写在定义它的 family manifest 的 `[case]`）。
+unclaimedHint : Case -> String
+unclaimedHint c =
+  if c.caseManifest == "" then
+    "unclaimed case: ${c.caseName} (add a feature where it is declared)"
+  else
+    "unclaimed case: ${c.caseName} (add a feature to ${c.caseManifest})"
 
 -- | 内部：stale 耗时选择器的提示（区分 family 默认与精确 id）。
 staleCostHint : String -> String
@@ -520,3 +532,7 @@ discoverAll (suite :: rest) =
 -- | 内部：case 名投影。
 caseNameOf : Case -> String
 caseNameOf c = c.caseName
+
+-- | 内部：case 的 feature 认领投影。
+caseFeaturesOf : Case -> List String
+caseFeaturesOf c = c.caseFeatures

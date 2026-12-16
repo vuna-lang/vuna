@@ -133,6 +133,8 @@ cost = "fast"
 areas = ["compiler-frontend", "compiler-core"]
 matrix = "pure"
 tags = ["dt"]
+features = ["elaboration"]    # 该 family 全部 case 认领的 feature
+interp_compile = ["26_builtin_poly"]   # 只能编译执行的 case（相对 family 的 case 名）
 
 [family]
 kind = "auto"
@@ -144,6 +146,10 @@ timeout = 120
 ```
 
 - `[case]` 是 family 内所有 case 共享的元信息；只有目录名（case_name）不同。
+- `[case].features` 声明该 family 全部 case 认领的产品 feature；`--audit-ledger` 要求每个
+  discovery case 至少有一个 feature，缺省空即失败。
+- `[case].interp_compile` 列出还不能解释、只能编译执行的 case（相对 family 的 case 名）；
+  `--exec=auto` 对它们直接走 `compile + run`。
 - `[family].entry` 支持 `${case_name}`；路径相对 case 目录。没有 `entry` 时默认
   `${case_name}.vuna`。
 - `[family]` 的 `kind` / `interp` / `check` / `compile` / `run` / `exclude` / `include`
@@ -162,9 +168,9 @@ interp 与 run 都跑时才比较两边输出（不再有 `compare_interp` 键�
 **`.out` 的执行策略**：默认 `--exec=auto`，对 `interp = true` 的纯 case 只跑进程内解释，
 不再 `compile + build + run`；需要同时验证代码生成 / runtime 时加 `--verify-compile`
 （`checks.vuna-tests-verify`，当前 `deferred`，只能手动 `--check` 跑）。`.run.out` / `.run.err`
-仍然只走编译执行，`effect-*` 与跨后端矩阵也不受影响。暂时不能解释的 case 逐行列在
-`checks/ledger/interp-compile.txt`（case 名，不含 `.vuna`）；未登记的 interp 失败按用例失败处理，
-防止把真实回归静默降级成编译。`--exec=compile` 可对单次 run 强制编译执行。
+仍然只走编译执行，`effect-*` 与跨后端矩阵也不受影响。暂时不能解释的 case 在所属 family
+manifest 的 `[case].interp_compile` 里登记（相对 family 的 case 名）；未登记的 interp 失败按用例
+失败处理，防止把真实回归静默降级成编译。`--exec=compile` 可对单次 run 强制编译执行。
 
 ## 引擎分层与执行路径
 
@@ -554,14 +560,14 @@ family discovery 对目录里每个夹具要求一个期望文件（阶段限定
 以 `.` 开头的隐藏项不算夹具：包状态目录 `.vuna` 同样以 `.vuna` 结尾，漏掉这条规则会在下次
 discovery 里报 `__missing__`，也会让孤儿审计误报。
 
-## 覆盖率账本、护栏与新增 case
+## 覆盖率护栏、权重与新增 case
 
-- `checks/ledger/features.toml`：feature → case 选择器的账本；选择器支持 `owner/family/` 前缀、
-  `owner/family/prefix*` 前缀与完整 id，`[aux]` 放刻意不认领的辅助 case。
-  `vuna test --all --audit-ledger` 校验：每个 discovery case 至少被一个 feature / aux 认领；
-  每个选择器至少命中一个 case（stale selector 失败）；`checks/ledger/costs.baseline` 的
-  `owner/family/` 默认值至少命中一个 case、精确 id 仍在 discovery 里，且每个 case 都有权重
-  （精确行或 family 默认，unweighted 也会失败）。`costs.baseline` 的重录用
+- feature 认领写在 family manifest 的 `[case].features`（一个 family 一个 feature，需要时
+  可多值）；`vuna test --all --audit-ledger` 校验：每个 discovery case 至少认领一个 feature，
+  否则点名 case 并要求补到它的 family manifest。
+- `checks/ledger/costs.baseline`：`owner/family/` 行是族默认权重、完整 id 行是重 case 例外。
+  同一审计校验它的 `owner/family/` 默认值至少命中一个 case、精确 id 仍在 discovery 里，且每个
+  case 都有权重（精确行或 family 默认，unweighted 也会失败）。重录用
   `sh scripts/dev/test-costs.sh`（按实测表聚合族默认 + 例外，见
   [performance.md](performance.md)）。
 - 面积 / 负责人 / case 数不落盘：planner 每次直接读 `vuna test --all --inventory`（suite）与
@@ -573,7 +579,7 @@ discovery 里报 `__missing__`，也会让孤儿审计误报。
   `run` / `lint` / `fix` / `exec`，闭合集合在 `Test.Stage`），由 family 旗标 + 期望文件后缀
   推导：`.out` 在 `interp` 可用时只记 `interp`，`.run.out` 记 `compile` + `run`，负例记
   `check`，sidecar 记 `exec`（带 `run` 观测的加 `compile` + `run`）。`--verify-compile` 与
-  `checks/ledger/interp-compile.txt` 的退回编译是运行期选择，不进 `stages`。
+  `[case].interp_compile` 的退回编译是运行期选择，不进 `stages`。
   「编译执行次数」= `stages` 里含 `compile` 的 case 数，它是测试墙钟的主项：合并微程序降的是
   它，加一条进程内断言不动它。
 - **默认护栏**（跑 suite 就生效，不依赖 `--audit` 开关）：
@@ -582,7 +588,8 @@ discovery 里报 `__missing__`，也会让孤儿审计误报。
 - **新增 case**：按被测对象选形态（上表），夹具放 `<pkg>/tests/cases/<family-dir>/`（正例
   `.out` / `.run.out`，负例 `.diag.json`，目录型给 `entry` + `expected.*`），用
   `vuna test <pkg> --only <family>/` 跑，`--bless` / `--bless-diag` 生成期望后人工检查；
-  然后更新账本，最后 `vuna fmt` + 相关 suite 跑过。
+  然后在新 family 的 `[case].features` 认领 feature（重 case 补 `checks/ledger/costs.baseline` 权重），
+  最后 `vuna fmt` + 相关 suite 跑过。
 
 局部运行（`--only` / `--filter` / `--area` / `--cost`）会把审计 case 一起过滤掉，符合预期；
 切片按 inventory 选择，没有额外计数下限（见 [verify.md](verify.md)）。
