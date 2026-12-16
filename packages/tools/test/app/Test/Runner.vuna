@@ -452,7 +452,7 @@ inventoryArtifacts pkg testsDir (artifact :: rest) =
       case artifact of
         Discovery.TaModule rel =>
           pure
-            [TInventory.inventoryJson "${ownerOf pkg}/${rel}" "fast" "tool" ["tests"] [] (TStage.stageNames [TStage.StageCompile, TStage.StageRun, TStage.StageExec])]
+            [TInventory.inventoryJson "${ownerOf pkg}/${rel}" "fast" "tool" ["tests"] [] (TStage.stageNames [TStage.StageCompile, TStage.StageRun, TStage.StageExec]) ["${testsDir}/${rel}"]]
         Discovery.TaManifest rel =>
           do
             let dir = "${testsDir}/${rel}"
@@ -462,13 +462,13 @@ inventoryArtifacts pkg testsDir (artifact :: rest) =
             else
               let
                 sidecar = scopeSidecar (ownerOf pkg) (CaseToml.parseSidecar dir (packageDir pkg) text)
-              in pure [sidecarInventoryLine sidecar]
+              in pure [sidecarInventoryLine dir sidecar]
     there <- inventoryArtifacts pkg testsDir rest
     pure (append here there)
 
 -- | 内部：一个 sidecar 的行。
-sidecarInventoryLine : CaseToml.Sidecar -> String
-sidecarInventoryLine sidecar =
+sidecarInventoryLine : String -> CaseToml.Sidecar -> String
+sidecarInventoryLine dir sidecar =
   TInventory.inventoryJson
     sidecar.scName
     sidecar.scCost
@@ -476,6 +476,7 @@ sidecarInventoryLine sidecar =
     (append ["tests"] sidecar.scAreas)
     []
     (TStage.stageNames (sidecarStages sidecar))
+    [dir]
 
 -- | 内部：sidecar 的观测类型 → 声明阶段。
 --

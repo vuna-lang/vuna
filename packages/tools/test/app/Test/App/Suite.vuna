@@ -97,6 +97,8 @@ export record SuiteOpts(..) where
   suiteVerifyCompile : Bool
   -- | `--explain`：只输出 case 的输入、动作序列与断言来源，不执行。
   suiteExplain : Bool
+  -- | `--changed-scope`：`--changed` 的传播口径（`seeds` 只认直接改动的包 / `closure` 沿依赖图）。
+  suiteChangedScope : String
 
 -- | 默认运行选项：全跑、串行、无过滤。
 export defaultSuiteOpts : SuiteOpts
@@ -132,6 +134,7 @@ defaultSuiteOpts =
     "auto"
     False
     False
+    "closure"
 
 -- | family 的 case 形态（闭合集合）；配置文本只作为 ABI 映射。
 export data FamilyKind(..) : Type where
