@@ -92,10 +92,11 @@ classifyPath pkgs path =
 
 -- | 内部：包内相对路径分类。
 classifyInPkg : String -> String -> (ChangeKind, String)
+-- BOOTSTRAP-TODO(0.1.0-alpha.8): `app/` 是迁移窗口内的兼容目录，随后从两个分支一起删。
 classifyInPkg name rel =
   if startsWith "lib/" rel then
     (CLib, name)
-  else if startsWith "app/" rel then
+  else if startsWith "apps/" rel || startsWith "app/" rel then
     (CApp, name)
   else if startsWith "tests/" rel then
     (CTest, name)

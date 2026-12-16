@@ -50,11 +50,11 @@ outsideLayers =
 
 deniedRoot : Root
 deniedRoot =
-  Root "/p/lib" "/p" "p" (Just ["L.A", "L.B"]) [Layer "L.A" [] 0, Layer "L.B" [] 0] RootLib
+  Root "/p/lib" "/p" "p" "" (Just ["L.A", "L.B"]) [Layer "L.A" [] 0, Layer "L.B" [] 0] RootLib
 
 allowedRoot : Root
 allowedRoot =
-  Root "/p/lib" "/p" "p" (Just ["L.A", "L.B"]) [Layer "L.A" ["L.B"] 0, Layer "L.B" [] 0] RootLib
+  Root "/p/lib" "/p" "p" "" (Just ["L.A", "L.B"]) [Layer "L.A" ["L.B"] 0, Layer "L.B" [] 0] RootLib
 
 emptyIndex : HashMap String (List ExportEntry)
 emptyIndex = HashMap.fromList []

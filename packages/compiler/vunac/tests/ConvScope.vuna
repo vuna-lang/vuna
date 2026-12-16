@@ -84,7 +84,7 @@ unregisteredRejected =
 restoredDepthsOk : Bool
 restoredDepthsOk =
   let
-    prog = DtProgram [] [] [] [] [] [] [] 0 [(0, 3)] []
+    prog = DtProgram [] [] [] [] [] [] [] 0 [(0, 3)] [] Nothing
     ec = firstOf (ecOfProgram prog)
   in case solsDepthAt 0 (ecSolsP ec) of
     Just d => d == 3

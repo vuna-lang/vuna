@@ -88,7 +88,8 @@ record IndexPackage where
   indexPackageName : String
   indexPackageScanApp : Bool
 
--- | 内部：包的索引范围——`<pkg>/lib`，`indexPackageScanApp` 为真时再加 `<pkg>/app`。
+-- | 内部：包的索引范围——`<pkg>/lib`，`indexPackageScanApp` 为真时再加 `<pkg>/apps`（兼容期
+-- 还有 `<pkg>/app`）。
 --
 -- 刻意不扫 `tests/`：夹具含故意不合法的语法，不是模块源码。
 packageSources : {r : Row} -> IndexPackage -> Eff (EffLabel FsOp :: r) (List String)
@@ -96,9 +97,13 @@ packageSources pkg =
   do
     hasLib <- dirExists "${pkg.indexPackageDir}/lib"
     libFiles <- if hasLib then collectVuna "${pkg.indexPackageDir}/lib" else pure []
+    hasApps <-
+      if pkg.indexPackageScanApp then dirExists "${pkg.indexPackageDir}/apps" else pure False
+    appsFiles <- if hasApps then collectVuna "${pkg.indexPackageDir}/apps" else pure []
+    -- BOOTSTRAP-TODO(0.1.0-alpha.8): `app/` 是迁移窗口内的兼容目录，随后删除。
     hasApp <- if pkg.indexPackageScanApp then dirExists "${pkg.indexPackageDir}/app" else pure False
     appFiles <- if hasApp then collectVuna "${pkg.indexPackageDir}/app" else pure []
-    pure (append libFiles appFiles)
+    pure (append libFiles $ append appsFiles appFiles)
 
 -- | 内部：包列表按规范化目录去重（保留首个），同时返回已见目录集合。
 dedupePackages : List String -> List Package -> (List String, List Package)

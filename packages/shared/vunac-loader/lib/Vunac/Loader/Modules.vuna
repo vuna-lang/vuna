@@ -68,9 +68,12 @@ export record Project(..) where
   -- | 入口文件名（文件入口取 basename 去掉 `.vuna`；纯库包没有入口文件，取包名）。
   -- 内置宏展开用它当 `log!` 的模块 scope。
   projectEntryName : String
-  -- | 入口模块名：包入口 `app/Main.vuna` 按路径得到 `Main`，并作为普通模块进图；
-  -- ad-hoc / REPL 入口没有模块名（空串）。只有匿名入口的声明按它 mangle。
+  -- | 入口模块名：入口文件按路径与模块根得到（`apps/` → `Apps.*`）；ad-hoc / REPL
+  -- 入口没有模块名（空串），它们的声明按裸名 mangle。
   projectEntryModule : String
+  -- | 程序入口绑定名（`Nothing` = 本次加载没有入口：库面 / 单模块）。具名入口是
+  -- `mangle 入口模块 "main"`，匿名入口是 `"main"`。
+  projectEntryMain : Maybe String
   -- | 入口文件的 fixity 事实（从树派生）：入口声明重排用它判定括号边界。
   projectEntryFacts : FixityFacts
 
@@ -78,7 +81,7 @@ export moduleAllImportsOf : Module -> List Import
 moduleAllImportsOf (Module n p is imps ds es fx _macros _ _ _ _ hasInst) = append is imps
 
 export projectEntryAllImports : Project -> List Import
-projectEntryAllImports (Project ds is imps ms pkg fx _macros entryName entryModule surface) =
+projectEntryAllImports (Project ds is imps ms pkg fx _macros entryName entryModule _entryMain surface) =
   append is imps
 
 -- 解析期的三个命名空间，与导出表 kind 一一对应，**不拍平**。
@@ -110,8 +113,6 @@ export record Namespaces(..) where
   nsRelease : Bool
   -- | 当前编译单元所属包（`Frontend.Name.allowsInternalNames` 的判据）。ad-hoc 文件为空串。
   nsPackage : String
-  -- | 当前编译单元是包入口时，入口模块名（`main` 保持裸名的唯一判据）；否则空串。
-  nsEntryModule : String
 
 -- 字段访问按全局唯一字段名解析（Elab 降级成模式绑定）；构造用命名字段。
 -- 模块导出表。每条是「本模块公开名 → 定义处带模块前缀的名字」。
@@ -156,35 +157,28 @@ validModuleName name =
     [] => False
     segs => allSegmentsValid segs
 
--- | 程序入口的模块名。包入口固定是 `app/Main.vuna`，模块名因此恒为 `Main`；
--- ad-hoc / REPL 入口没有模块名（空串）。
-export entryModuleName : String
-entryModuleName = "Main"
-
--- | 程序入口绑定的源码名。它只存在于入口模块，且永不出现在模块导出面。
+-- | 程序入口绑定的源码名：入口模块里的普通顶层名，按模块名 mangle
+-- （匿名入口模块名为空，`mangle "" "main"` 就是 `main`）。
 export entryMainName : String
 entryMainName = "main"
 
--- | 是否是包入口路径（`<dir>/app/Main.vuna`）。命名与入口判定都只看这条路径约定，
--- 与 header 是否书写无关。
-export isEntryModulePath : String -> Bool
-isEntryModulePath path = path == "app/Main.vuna" || endsWith "/app/Main.vuna" path
+-- | 入口绑定在入口模块里的全名（`Apps.Main` → `Apps.Main.main`）。
+export entryMainOf : String -> String
+entryMainOf moduleName = mangle moduleName entryMainName
 
--- | 入口路径对应的模块名（非入口路径给空串 = 匿名入口）。
-export entryModuleOfPath : String -> String
-entryModuleOfPath path = if isEntryModulePath path then entryModuleName else ""
-
--- | 该模块根是否本包的 `app/` 根（入口目录）。
+-- | 该模块根是否本包的入口目录（`apps/` 或兼容期的 `app/`）。
 export isAppRoot : Root -> Bool
 isAppRoot root =
   case rootKind root of
     RootApp => True
-    RootLib => False
+    _ => False
 
--- | 源码路径是否在包的 `app/` 目录下（入口或 app 模块）。`app/` 根只对这些文件的
--- import 可见：库模块看不到 app 模块（方向是 app → lib）。
-export isAppSourcePath : String -> Bool
-isAppSourcePath path = memName "app" (splitOnChar 47 path)
+-- | 该模块根是否是包的测试目录。
+export isTestRoot : Root -> Bool
+isTestRoot root =
+  case rootKind root of
+    RootTest => True
+    _ => False
 
 export mangle : String -> String -> String
 mangle prefix name = if prefix == "" then name else "${prefix}.${name}"
@@ -622,9 +616,6 @@ unifyEntryPairs label kindLabel name (p :: rest) =
       mods = _joinNames (map firstOf (p :: rest))
     in rnNoLoc3 (AmbiguousName kindLabel name mods) kindLabel name mods
 
-export modulePath : Root -> String -> String
-modulePath root name = "${rootDir root}/${joinSlashes (splitOnDot name)}.vuna"
-
 -- 当前导入方所在包能否看到该 root 中的模块：同包永远可见；跨包只认 [export] 列表。
 rootAllows : String -> Root -> String -> Bool
 rootAllows importerPkg root name =
@@ -651,17 +642,18 @@ moduleVisibleTo roots importerPkg m =
 export collectModuleFiles : {r : Row} -> List Root -> String -> String -> List (String, Root) -> List String -> Eff (EffLabel FsOp :: r) (List (String, Root), List String)
 collectModuleFiles [] name importerPkg allowed hidden = pure (reverse allowed, reverse hidden)
 collectModuleFiles (root :: rest) name importerPkg allowed hidden =
-  let
-    path = modulePath root name
-  in do
-    exists <- fsFileExists path
-    if exists then
-      if rootAllows importerPkg root name then
-        collectModuleFiles rest name importerPkg ((path, root) :: allowed) hidden
-      else
-        collectModuleFiles rest name importerPkg allowed (rootName root :: hidden)
-    else
-      collectModuleFiles rest name importerPkg allowed hidden
+  case rootModulePath root name of
+    Nothing => collectModuleFiles rest name importerPkg allowed hidden
+    Just path =>
+      do
+        exists <- fsFileExists path
+        if exists then
+          if rootAllows importerPkg root name then
+            collectModuleFiles rest name importerPkg ((path, root) :: allowed) hidden
+          else
+            collectModuleFiles rest name importerPkg allowed (rootName root :: hidden)
+        else
+          collectModuleFiles rest name importerPkg allowed hidden
 
 export joinRootDirs : List Root -> String
 joinRootDirs roots = _joinNames (map rootDir roots)

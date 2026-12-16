@@ -187,8 +187,7 @@ namespacesOfWithTbl release tbl decls imports =
     nsOpenNames = openNames,
     nsOpenIdx = openIndicesOf tbl openNames,
     nsRelease = release,
-    nsPackage = "",
-    nsEntryModule = ""
+    nsPackage = ""
   }
 
 -- 本模块内某个短名的构造子 canonical 目标（含 record）。
@@ -608,7 +607,7 @@ resolveDottedExpr modules label prefix ns imports scope name sp =
                     Just e => OkC e
                     Nothing =>
                       if HashMap.member head ns.nsValueSet then
-                        OkC (foldFieldChain (EVar (mangleEntryValue ns.nsEntryModule prefix head) sp) rest sp)
+                        OkC (foldFieldChain (EVar (mangle prefix head) sp) rest sp)
                       else if isBuiltinName head then
                         OkC (foldFieldChain (EVar head sp) rest sp)
                       else if startsUpperName head then
@@ -729,7 +728,7 @@ resolveGlobal modules label prefix ns imports scope name =
   if memName name scope then
     OkC name
   else if HashMap.member name ns.nsValueSet then
-    OkC (mangleEntryValue ns.nsEntryModule prefix name)
+    OkC (mangle prefix name)
   else
     case localCtorTargets prefix ns name of
       _t :: _rest => Vunac.Base.Check.bind (ctorCandidates modules prefix ns imports name) (\cands => OkC (pickCtorOrOver name cands))
@@ -839,18 +838,9 @@ resolveTopName : String -> String -> String -> Check String
 resolveTopName label prefix name =
   Vunac.Base.Check.bind (checkTopName label name) (\_ => OkC (mangle prefix name))
 
--- | 入口模块的顶层**值**名：`main` 是程序入口绑定，不进模块命名空间（保持裸名），
--- 其余名字按入口模块名 mangle。只有真正的入口模块（`nsEntryModule`）有这条例外；
--- 库包里的同名模块 `Main` 仍按普通模块 mangle。
-mangleEntryValue : String -> String -> String -> String
-mangleEntryValue entryModule prefix name =
-  if entryModule /= "" && prefix == entryModule && name == "main" then name else mangle prefix name
-
 resolveTopValueName : Namespaces -> String -> String -> String -> Check String
 resolveTopValueName ns label prefix name =
-  Vunac.Base.Check.bind
-    (checkTopName label name)
-    (\_ => OkC (mangleEntryValue ns.nsEntryModule prefix name))
+  Vunac.Base.Check.bind (checkTopName label name) (\_ => OkC (mangle prefix name))
 
 export resolvePattern : Int -> List Module -> String -> String -> Namespaces -> List Import -> Pat -> Check (Pat, List String)
 resolvePattern fuel modules label prefix ns imports pat =
@@ -1674,7 +1664,7 @@ resolveEntry release modules entryPkg entryModule imports decls =
     modules
     "<entry>"
     entryModule
-    ({ namespacesOfWith release modules decls imports | nsPackage = entryPkg, nsEntryModule = entryModule })
+    ({ namespacesOfWith release modules decls imports | nsPackage = entryPkg })
     imports
     decls
 
