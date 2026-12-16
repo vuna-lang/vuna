@@ -104,20 +104,10 @@ wasm 后端插件在 `packages/tools/target-wasm`；两者都只消费 `vuna-ir`
 | wasm 后端 | host-rewrite / prune / CPS / ANF / 尾标记 | 整程序 | v1 接受但不改变（代码生成优化属于 `binaryen -O`） |
 | 宿主 `cc` / `binaryen` | 小函数内联、常量折叠 / 传播、局部优化 | 单元 / 整模块 | 否（外部工具自己的级别） |
 
-**级别表**（`Vuna.Ir.PassTable` 的 `OptLevel` / `OptConfig`）：
-
-| 级别 | 含义 |
-| --- | --- |
-| `O0` | 不跑可选 IR pass；CPS / 表示决策 / 发射仍必须跑（语义所需） |
-| `O1` | 只做局部化简 / 折叠（`native.ir-simplify`、`native.simplify`、`native.float-lets`） |
-| `O2` | 默认；native 完整链（与引入级别前逐字节一致） |
-| `O3` | 与 O2 同集合，预算放大（`OptConfig`） |
-
-**作用域决定可缓存性**：`PassSpec.psScope` 是 `PsTerm` / `PsDef` / `PsGroup` / `PsUnit` /
-`PsProgram`，`psCache` 是 `PcModule` / `PcProgram`。整程序 pass（特化、整程序内联、DCE、
-effect 路径选择、CAF 序、形参区间）只能随整程序产物缓存；其余才可能按模块缓存。
-当前 `cache.md` 的「Core / Ir 不建域」政策不变——本页只把边界写成可执行的声明，
-`PcModule` 的 IR 缓存在接入前仍每次重算。
+级别的集合、预算与 pass 作用域（`Vuna.Ir.PassTable` 的 `OptLevel` / `OptConfig` /
+`PassSpec.psScope` / `psCache`）只在 [ir.md](ir.md) 定义；本页只保留「哪些位置受 `--opt`
+控制」这一层。整程序 pass 只能随整程序产物缓存，其余才可能按模块缓存；`cache.md` 的
+「Core / Ir 不建域」政策不变，`PcModule` 的 IR 缓存在接入前仍每次重算。
 
 ## 通常连带改动
 
