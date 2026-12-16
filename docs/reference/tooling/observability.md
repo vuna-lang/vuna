@@ -88,93 +88,19 @@ span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个�
 路径都写出结束事件（失败时带 `args.error`），失败照原样继续向上。**不用** `B`/`E` 配对——
 少一类不闭合故障。
 
-### 事件名（固定词汇表）
+### 事件名
 
-**已插桩**（本仓库代码真的会产出这些名字）：
+`vuna.*` 事件名是固定词汇表，真源是 `Vuna.Dev.Obs.Types.vunaEventVocabulary`，用
+`vuna-dev obs validate` 校验；本文不抄清单。分类只有五种：
 
-- `ph:"X"` 跨度：`vuna.elab`（整段精化的汇总跨度，不含 `vuna.codegen.check`）、
-  `vuna.elab.collectsigs`（签名收集）、
-  `vuna.elab.prepare` / `vuna.elab.deriving`
-  （record 降级与 `deriving` 展开）、`vuna.elab.datas` / `vuna.elab.classes` /
-  `vuna.elab.instheads` / `vuna.elab.sigs`（data / class / 实例头 / 签名四段）、
-  `vuna.elab.defined`（定义齐备性检查）、`vuna.elab.bodies`
-  （逐定义精化段，`vuna.elab` 的子区间）、`vuna.elab.instbodies`（实例体）、`vuna.elab.dictfix`
-  （`resolveDictGoalsFix` 收敛）、`vuna.elab.rezonk` / `vuna.elab.extra`（收尾 zonk 与生成定义的
-  纯变换）、`vuna.elab.tail`（`finishCore` 整段，含 `main.show` / `usage` / `vuna.term` 子跨度）、
-  `vuna.elab.main.show`（`main` 展示函数合成）、`vuna.elab.metrics`（metric 子句校验）、
-  `vuna.elab.usage`（用量检查）、
-  `vuna.codegen.check`（程序级代码生成检查：擦除 / axiom / 作用域 /
-  运行时契约 + 分组护栏与 List 桥接判据，不装配 IR；整包检查、接口复用路径与增量收尾
-  `dtCheckScoped` 各一处）、`vuna.codegen.lower` / `.env` / `.prepare` / `.unit` /
-  `.entry`（build 的整程序 lowering 子段）、`vuna.parse.lex`（一次全文词法）、`vuna.parse.syntax`（token 流
-  → AST 的语法分析）、`vuna.parse.header`（模块头 + import 区的 header-only 解析；词法按
-  预算早停、含翻倍重试）、`vuna.parse.cst`（无损 CST 组装，工具侧调用）、`vuna.cache.lookup` / `vuna.cache.write`
-  （对象库读写；`obsSpanEff` 的 begin/end token 对）、`vuna.cache.digest`（载荷内容地址重算，
-  热 check 的主要固定成本之一）、`vuna.cache.decode`（精化单元载荷的规范编码 → 内存结构：
-  热 check 里按「模块数 × 载荷大小」付出，是两个纯跨度）、`vuna.term`（终止性整段）、
-  `vuna.term.sct`（每个走 SCT 兜底的 SCC 一次）；
-  `vuna.resolve.macros` / `.reorder` / `.expand` / `.entry` / `.ns` / `.module` / `.warn`
-  （名字解析：宏定义期处理 / fixity 重排 / 宏展开 / 入口声明 / 命名空间建表 / 逐模块名字解析 /
-  未用 import 判定；逐模块四段同名按次聚合）与 `vuna.resolve.warn.names` / `.sources` /
-  `.imports`（未用 import 判定内部的两次名字收集与逐 import 检查）；
-- `ph:"X"` 后端优化链：`vuna.pass.ir.*` / `native.*` / `wasm.*`（IR 5 步、native 18 次
-  执行与 wasm 5 步逐步计时；同名多轮用 `native.inline` / `native.inline.again` 区分）。名字与顺序的唯一
-  真源是 `Vuna.Ir.PassTable.allPassNames`；`Vuna.Dev.Obs.Types.vunaEventVocabulary` 把
-  `passEventName` 并进词汇表，表外 `vuna.pass.*` 会被 `vuna-dev obs validate` 拒绝；
-- `ph:"X"` + `args.def`（level ≥ 2）：`vuna.def.elab`（逐定义）；
-- `ph:"X"` + `args.def`（level ≥ 3）：`vuna.elab.term.core`（逐表达式节点，`args.def` 是
-  形态名 `EVar` / `EApp` / …）；
-- `ph:"i"` 阶段标记（`Eff` 边界，零宽度）：`vuna.load`、`vuna.resolve`、`vuna.iface.compute`、
-  `vuna.iface.dep-build`、`vuna.iface.write`、`vuna.codegen.split`；
-- `ph:"C"` 计数：`vuna.counter.cache.hit`（接口对象 / 地址表 / check 结果命中）、
-  `vuna.counter.cache.miss`（未命中）、`vuna.counter.cache.write`（check 结果落盘）；
-  会话 memo：`vuna.counter.cache.memo.hit`（省掉一次载荷解码）、
-  `vuna.counter.cache.memo.miss`（实际解码一次）、
-  `vuna.counter.cache.memo.evict.{last_dependent,budget,generation}`（淘汰原因）与
-  `vuna.counter.cache.memo.bytes`（估算占用 gauge，取 `last`）；
-  精化规模：`vuna.counter.meta.solve`（元变量求解）、`vuna.counter.meta.zonk`（`zonkTerm`）；
-  高频三项 `vuna.counter.core.conv`（conv 调用）、`vuna.counter.conv.mismatch`（conv 失配）、
-  `vuna.counter.core.reduce`（`eval` 调用）**只在 level ≥ 3 发**；
-  同一档位还有 `vuna.counter.core.delta`（delta 展开次数），用于把分配归因到
-  「重算次数」而不是「表示重复」；
-  终止性 / SCT 规模：`vuna.counter.term.scc_size`、`vuna.counter.term.sites`、
-  `vuna.counter.term.graphs`、`vuna.counter.term.graphs_final`、
-  `vuna.counter.term.closure_rounds`；
-  增量装配 / 干净模块判定：`vuna.elab.incr.{clean,dirty,decls}`、
-  `vuna.tool.clean.{cands,read,kept}` 与 `vuna.tool.clean.reject.{self,fresh,cached,missingdep,deps}`
-  （每请求「预置了几个干净模块、要精化几个模块/多少条 decl、哪些模块为什么被拒」）；
-  LSP 会话：`vuna.lsp.session.{clean,ownNeeded}`；
-- `ph:"i"` 工具路径标记：`vuna.tool.ifaces.{lookup,ready,missing,disabled}` 与
-  `vuna.tool.iface.miss.<模块名>`（前缀放行，带模块名的接口失配归因）、
-  `vuna.lsp.goals.{incremental,local,full,fallback}`、`vuna.lsp.session.{unavailable,skipped}`；
-- `vuna.mark.*` / `vuna.sample.cpu` / `vuna.sample.mem` / `vuna.obs.schema`。
+- **跨度**（`ph:"X"`）：`vuna.elab.*` / `vuna.codegen.*` / `vuna.pass.*` / `vuna.pkg.*` 等，
+  每段对应一个工作单元，带 `args.def` 之类归因字段；
+- **计数**（`ph:"C"`）：`vuna.counter.*`，如 `mem.rss_bytes` / `mem.peak_rss_bytes`（单位字节，
+  `sampleStop` 读一次；读不到时发 `vuna.mark.mem.rss.unavailable`，不写零）；
+- **标记**（`ph:"i"`）：`vuna.mark.*` 与用户自定义名字；
+- **元数据**（`ph:"M"`，文件首行）与 **采样**（`ph:"S"` / `ph:"T"` 等，见「开关与级别」）。
 
-**保留名**（在词汇表里、`vuna-dev obs validate` 认，但**尚无插桩点**）：`vuna.parse`（伞名：
-前端整体阶段，实际耗时由三个子跨度承担）、`vuna.codegen.unit`、
-`vuna.check`、`vuna.build`、`vuna.link`、`vuna.def.lower`、`vuna.def.text`、
-`vuna.counter.core.force` / `vuna.counter.alloc.words` /
-`vuna.counter.heap.words` / `vuna.counter.steps`。加插桩时**不要**改名（工具/看板按名字聚合）。
-
-- 档次读数（在 `ph:"X"` 的 `args` 上，**不是**独立 count 事件）：`args.allocWords`
-  （整数，span 期间的分配字数增量）；`validate` 只校验它是整数。分配量按分配计数点上的
-  累计值求差（1 word = 8 字节）；不要用「回收后的 live 之差」代替——live 会被 GC 压回，
-  短 span 上恒为 0；
-  峰值内存不用 span 字段表达（进程高水位不是区间增量）：它作为进程级计数
-  `vuna.counter.mem.peak_rss_bytes` 在 `sampleStop` / 退出时写出；
-- 采样（`ph:"i"`，`args.stack` + `args.domain`）：`vuna.sample.cpu`、`vuna.sample.mem`；每个 domain 一条样本环，
-  停止时合并为同一份 trace，`args.domain` 是线程 id（线程结束后 id 可被复用）；停止时各发一条
-  `ph:"C"` `vuna.counter.sample.cpu` / `.mem`，`args.value` 是**所有 domain 合计**的样本数；每个 domain
-  的环只保留最后 4096 条，`vuna.mark.obs.sample.window.<kind>` 给出 `seen` / `kept` / `first` / `last`
-  覆盖窗口（不是全程均匀抽样）。**入口离开宿主层时（`selfExit` 与正常返回）若采样仍在跑，运行时
-  按同一条 `sampleStop` 路径停表并写出样本**——不需要应用自己再补一次停止；
-- 进程内存（`ph:"C"`）：`vuna.counter.mem.rss_bytes` / `vuna.counter.mem.peak_rss_bytes`，`args.value`
-  是字节数；在 `sampleStop` 读一次（入口退出时若采样仍在跑，同一条路径会补读）。
-  读不到（非 Linux / `VUNA_OBS_PROC` 指向的路径没有 `self/status`）时发 `ph:"i"` `vuna.mark.mem.rss.unavailable`，
-  不写零值；
-- 标记（`ph:"i"`）：用户/编译器自定义名字（`vuna.mark.*` 前缀可选）。
-
-用户程序的事件名不加 `vuna.` 前缀限制：写 `app.render` 之类即可（`validate` 只查 `vuna.*`
-事件的词汇表）。
+用户程序的事件名不受 `vuna.` 词汇表限制（写 `app.render` 即可）；`validate` 只校验 `vuna.*`。
 
 ## 语言层 API
 

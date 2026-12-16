@@ -70,7 +70,7 @@ scripts/github/pr.sh open --body-file <body>        # 在 phase-1 worktree 内�
   加 `no-issue`。一个 issue 只被关闭一次。
 - 冻结后改代码：重新整理、`push --force-with-lease`、重新开启自动合并；已在队列里的先由 automerge
   显式 dequeue（只 disable auto-merge 不够），改完再开启自动合并。
-- 冲突按 §9 的归属处理：作者 解冲突，编排者 push 并重新开启自动合并。
+- 冲突按 §9 的归属处理：作者解冲突，编排者 push 并重新开启自动合并。
 
 ## 5. 阶段台账
 
@@ -137,8 +137,8 @@ phase <N>：<一句话目标>
 
 | 情况 | 处理 |
 | --- | --- |
-| PR 冲突（`mergeable=CONFLICTING` / `mergeStateStatus=DIRTY`） | 创建该 PR 的 作者 在它的 worktree 里 `git rebase origin/main` → 按语义解决（双方改动都保留）→ `git add` → `git rebase --continue` → 跑 `fmt` + `check .` + 该 area 的 suite → commit；编排者 `push --force-with-lease` 并重新开启自动合并。要整体还原用 `--abort`。 |
-| 作者 已结束或 worktree 已拆除 | 编排者或新子代理拿 PR 描述 + 冲突文件清单接手；禁止靠猜，禁止 `-X ours` / `-X theirs`。 |
+| PR 冲突（`mergeable=CONFLICTING` / `mergeStateStatus=DIRTY`） | 创建该 PR 的作者在它的 worktree 里 `git rebase origin/main` → 按语义解决（双方改动都保留）→ `git add` → `git rebase --continue` → 跑 `fmt` + `check .` + 该 area 的 suite → commit；编排者 `push --force-with-lease` 并重新开启自动合并。要整体还原用 `--abort`。 |
+| 作者已结束或 worktree 已拆除 | 编排者或新子代理拿 PR 描述 + 冲突文件清单接手；禁止靠猜，禁止 `-X ours` / `-X theirs`。 |
 | `bootstrap.lock` 冲突 | 不手选两侧：回到最新 `origin/main` 重新跑 `scripts/release/pin-bootstrap.sh` 生成后重排提交。 |
 | 已冻结的阶段要改代码 | 已入队先 dequeue；改完重新整理、`push --force-with-lease`、重新开启自动合并。有硬依赖的下一阶段等它合并。 |
 | 队列把 PR 移出 | 看原因：冲突才动分支；检查失败就修；超时重新开启自动合并。 |

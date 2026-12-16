@@ -393,32 +393,9 @@ warning 只报当前检查单元自己的文件（依赖包不重复刷屏）。
 
 ### 代表性诊断
 
-下表只列常用码；完整清单见生成物。
-
-| code | 阶段 | 触发条件 |
-| --- | --- | --- |
-| `TC_HoleNoExpectedType` | 精化 | `_` 出现在推断位置 |
-| `TC_UnsolvedHole` | 精化 | 洞最终未被求解（带目标） |
-| `TC_UnsolvedMetavar` | 精化 | 非洞的元变量未解 |
-| `TC_CannotSolveOccurs` | 精化 | 解里出现自身 |
-| `TC_CannotSolveHigherOrder` | 精化 | 非 Miller pattern 的元变量应用 |
-| `TC_NoInstanceFound` | 精化 | 接口字典找不到实例 |
-| `TC_AmbiguousInstance` | 精化 | 多个 class 实例头部都能统一（行成员目标不再产生歧义候选；未解 meta 会推迟） |
-| `TC_UnknownClass` | 精化 | instance 头 / 签名约束头能解析成名字但不是已声明接口 |
-| `TC_InstanceHeadNotApp` | 精化 | instance 头形态不合法 |
-| `TC_ConstraintNotDict` | 精化 | 约束项不是 class 应用或参数个数不符 |
-| `TC_InstanceMissingMethod` | 精化 | 实例漏实现方法 |
-| `TC_CannotProveTermination` | 终止性 | 递归调用没有结构下降（`fields.call` 附被测位置与关系原因） |
-| `TC_NotExhaustive` | 覆盖性 | 漏写可达分支 |
-| `TC_ImpossibleBranchIndex` | 覆盖性 | 写了索引不可达分支 |
-| `TC_NotInductiveFamily` | 精化 | 对非归纳族做 case |
-| `TC_UnknownConstructorInCase` | 精化 | 分支构造子不属于该族 |
-| `TC_CtorDoesNotReturn` | 精化 | 构造子结果族不符 |
-| `TC_MainArity` | 精化 | `main` 带参数（入口必须零参） |
-| `CG_TypeLevelBindingRuntime` | 代码生成 | 运行时用到被擦除绑定 |
-| `CG_TypeUsedAtRuntime` | 代码生成 | 运行时出现类型项 |
-| `CG_AxiomAtRuntime` | 代码生成 | 运行时使用 axiom |
-| `CG_InterpCannotExecuteEffects` | 代码生成 | 核心求值路径遇到 `main : Eff [] a`（纯求值的库内守卫） |
+逐码说明由 `vuna-dev errors list|explain <CODE>` 与生成的 `errors.md` 提供（真源是各
+`ErrorCatalog` 的码枚举），本文只保留域前缀。未发布阶段允许删除 / 重命名码：符号语义稳定、
+同语义消息共享一个符号、一个码只承载一种语义。
 
 ## 退出码
 
@@ -450,7 +427,7 @@ CLI 统一使用 0 / 1 / 2 三档（`vuna run` 另透传子进程退出码）：
 ## 相关阅读
 
 - 包格式、依赖声明与项目内包 store：[packages.md](packages.md)
-- 测试命令与筛选 flag 的领域语义：[testing.md](testing.md)、门禁：[testing-gates.md](testing-gates.md)
+- 测试命令与筛选 flag 的领域语义：[testing.md](testing.md)、门禁：[verify.md](verify.md)
 - fmt / lint / doc / lsp：[fmt.md](fmt.md)、[lint.md](lint.md)、[doc.md](doc.md)、[lsp.md](lsp.md)
 - 诊断数据模型与渲染：[diagnostics.md](../compiler/diagnostics.md)
 - 观测与日志开关：[observability.md](observability.md)、[logging.md](logging.md)

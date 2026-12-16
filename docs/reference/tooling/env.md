@@ -4,7 +4,7 @@
 `checks/` 脚本都从这里读取开关。本页只写口径与边界；每个变量的取值语义归它所属的域页
 （[native 运行时](../backends/native-runtime.md)、[观测](observability.md)、
 [日志](logging.md)、[缓存](../compiler/cache.md)、[测试](testing.md)、
-[门禁](testing-gates.md)），名单以读取点为准（`rg 'envGetEnv "'`）。
+[门禁](verify.md)），名单以读取点为准（`rg 'envGetEnv "'`）。
 
 ## 1. 分层
 

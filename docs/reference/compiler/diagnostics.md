@@ -257,4 +257,4 @@ warning 不会被自动修。
 - 编译链分层与实现模块：[pipeline.md](pipeline.md)
 - 工具链命令、退出码消费与 `explain`：[../tooling/index.md](../tooling/index.md)
 - JSON / LSP 的传输层：[../tooling/lsp.md](../tooling/lsp.md)
-- 诊断相关门禁清单：[../tooling/testing-gates.md](../tooling/testing-gates.md)
+- 诊断相关门禁清单：[../tooling/verify.md](../tooling/verify.md)

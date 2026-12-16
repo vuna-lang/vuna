@@ -19,12 +19,12 @@
 | 锚点内含的包集合 | 编译器闭包 | TCB、信任锚点、信任面 |
 | 每线程 `%fs` 指向的状态区 | 线程块（thread block） | TCB |
 | 测试执行的耗时档 | `cost`（`fast` / `standard` / `slow`） | 档 |
-| 负责某域的维护者 | 负责人 | owner |
-| 大任务里的一个推进单元 | 阶段 | phase |
-| 检查器之后的发射阶段 | 代码生成 | codegen |
-| 流程角色 | 编排者 / 作者 / 子代理 | orchestrator / worker / subagent |
+| 负责某域的维护者 | 负责人 | 负责人 |
+| 大任务里的一个推进单元 | 阶段 | 阶段 |
+| 检查器之后的发射阶段 | 代码生成 | 代码生成 |
+| 流程角色 | 编排者 / 作者 / 子代理 | 编排者 / worker / 子代理 |
 | 把 PR 交给自动合并 | 开启自动合并 | arm（`merge-queue.sh arm` 子命令除外） |
-| 合并前的审阅 | 复核 | review |
+| 合并前的审阅 | 复核 | 复核 |
 | `checks/specs/` 里的一条登记检查，或 `checks/lib/` 下的一个子检查脚本 | `check` | gate（CI job 名 `verify / gate` 除外） |
 
 `checks.vuna-docs-lint` 对 `TCB` / 信任锚点 / 信任面做清零断言；`seed`（属性测试）与 `tier`

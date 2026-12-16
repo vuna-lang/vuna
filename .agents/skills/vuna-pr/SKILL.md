@@ -73,7 +73,7 @@ git push --force-with-lease
 ```
 
 - 本机不预热工具链、不推二进制缓存；push 后由 CI 的 plan job 建一次并写入缓存。
-- 冲突：作者 在它的 worktree 里按语义解，跑 `fmt` + `check --lib --app .` + area suite；
+- 冲突：作者在它的 worktree 里按语义解，跑 `fmt` + `check --lib --app .` + area suite；
   push / 重新开启自动合并 / 盯队列由编排者做。
 - 只有 `CONFLICTING` / `DIRTY` 才动分支；`BEHIND` 永远不 rebase。
 

@@ -3,7 +3,7 @@
 本页是性能测量的操作参考：测量纪律、`vuna-perf` / `bench/*.sh` 的跑法与 flag、读数的位置与
 取法、对比方式、CI 里守住的增长率门槛，以及已知的测量陷阱。观测装置本身（`VUNA_OBS` 级别、事件
 模型、`vuna-dev obs`）见 [observability.md](observability.md)；文本日志见 [logging.md](logging.md)；
-IR 视图见 [debugging.md](debugging.md)；门禁分组见 [testing-gates.md](testing-gates.md)。
+IR 视图见 [debugging.md](debugging.md)；门禁分组见 [verify.md](verify.md)。
 
 本页**不记录读数**：数字随机器与版本变化，读数在 Release 资产里（见[读数与基线](#读数与基线)）。
 
@@ -190,7 +190,7 @@ bash bench/compiler.sh --check          # 动 Core / elab / 派发时
 ## CI 里守住的增长率
 
 绝对读数不进 CI；CI 用**相邻档比值**（合成探针）挡复杂度回退。这些 check 的登记、分组与
-跑法见 [testing-gates.md](testing-gates.md)。
+跑法见 [verify.md](verify.md)。
 
 | check | 守什么 |
 | --- | --- |
@@ -293,6 +293,6 @@ step summary；临时抖动探测用 `vuna-test --repeat N --seed S`，不把逐
 - 观测装置、事件模型与 `vuna-dev obs`：[observability.md](observability.md)
 - 文本日志的阶段边界行：[logging.md](logging.md)
 - IR 视图、宏调用表与运行时报告：[debugging.md](debugging.md)
-- CI 门禁分组与增长率 check 的登记：[testing-gates.md](testing-gates.md)
+- CI 门禁分组与增长率 check 的登记：[verify.md](verify.md)
 - 基准夹具的机制分层与新增规则：[`bench/README.md`](../../../bench/README.md)、
   [`bench/programs/TIERS.md`](../../../bench/programs/TIERS.md)

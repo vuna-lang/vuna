@@ -188,139 +188,23 @@ dispatch 两条规则（`literal-if-chain` / `dispatch-lift`）共用同一套 l
 渲染，区别只在 dispatch 源（if 链 vs case / let）。`list-literal` / `pair-sugar` / `nat-literal`
 与 dispatch 同趟遍历，但判据独立（不是 dispatch 提升）。
 
-### `literal-if-chain`
+### 规则判据
 
-AST 条件：
+- `literal-if-chain`：`EIf` 链的条件是 `x == lit`（字符串 / 整数）且 else 仍对同一 scrutinee；
+  或 Bool 变量 if（`b` 是外层模式变量，else 可继续另一个变量；遇到非模式变量 / 重复
+  scrutinee / 非 if 的 else 即停止）。字面量链提升失败时改写为 case；Bool 变量提升不了就保留
+  （`if b then …` 本身更紧凑）。
+- `dispatch-lift`：case / let 在可提升位置；单 alt → 模式替换，多 alt → 拆 clause / alt
+  （要求函数只有一条 clause、该 alt 是外层 case 的最后一个）。
+- `list-literal`：表达式 / 类型位置的闭合 `::` 链（尾部是 `[]`，右嵌套）；模式匹配不动。
+- `pair-sugar`：表达式 / 类型 / 模式位置的显式 `Tuple2 a b` 应用。
+- `nat-literal`：表达式 / 类型 / 模式位置的闭合 `Zero` / `Succ` 链；开放链不动。
+- `dollar-application`：右尾嵌套应用（至少折出 2 个 `$`）写成 `$` 链；中缀操作数位置不动。
+- `todo-marker` / `redundant-if` 默认关闭，`--select` / all 预设启用。
 
-- 字面量链：`EIf` 链；条件形如 `EApp (EVar "==") [EVar x, lit]`，`lit` 为 `EStr` / `EInt`；
-  `else` 继续同 scrutinee 的 `EIf`；分支数 ≥2。
-- Bool 变量：`EIf (EVar b) A B`，`b` 是外层模式变量；`else` 可继续是另一个外层模式变量的
-  `EIf`（笛卡尔叶子）；遇到非模式变量 / 重复 scrutinee / 非 if 的 else 即停止，把剩余
-  if 作为叶子体保留。
-
-提升示例：
-
-```console
--- 字面量链
-sign name = if name == "a" then 1 else if name == "b" then 2 else 3
-# => sign "a" = 1
-#    sign "b" = 2
-#    sign _ = 3
-
--- Bool 变量（clause 体）
-not b = if b then False else True
-# => not True = False
-#    not False = True
-
--- Bool 变量（alt 体，外层 case 保留）
-h p = case firstOf p of
-  Other => 0
-  Wrap b n => if b then n else 0
-# => h p = case firstOf p of
-#      Other => 0
-#      Wrap True n => n
-#      Wrap False n => 0
-```
-
-可修复判据：lane head 单行；被替换行无 `--` / `{-` / tab / CR；每个叶子体单行且收束在自己
-的行片段末尾（同行后随 token 只允许 `else`）；scrutinee 在外层模式里恰好出现一次；所有
-替换 token 都能定位。body 引用 scrutinee 时生成 as-pattern（`b@True`、`label@"x"`）。
-
-提升失败时的 case 回退（`chainFindings`）只在整行可替换时给出修复：链的各 then 分支收束
-行片段，链尾（default 分支）**结束所在行**。链尾后还有外层 `else`
-（`if a then <链> else b`）时该链不报告也不修复——整行替换会丢掉那个 `else`；这类链保持
-原形，仍可由外层可提升的 shape 处理。
-
-### `dispatch-lift`
-
-- 单 alt case：`ECase (EVar x) [(pat, body)]`，`pat` 为 `PCon` / `PInt` / `PStr` /
-  `PRecord`；单绑定 let：`ELet [(pat, EVar x)] body`（`where` 的 `ELet` 不处理），`pat`
-  非 `PVar` / `PWild`。两者都要求 `x` 在外层模式里恰好出现一次、`body` 不引用 `x`、
-  内层模式变量与外层其它变量不冲突；改写把外层模式里的 `x` 换成 `(<pat 原文>)`。
-- 多 alt 顶层 case：`ECase (EVar x) alts`，`alts` ≥2，顶层单 clause 函数，`x` 是参数且
-  恰好出现一次；每个分支可提升。拆分后的 clause 顺序与分支顺序一致。
-
-可修复判据：外层是 clause 时该 DFun 是该名字的最后一条 clause（单 alt 替换）或唯一
-clause（多 alt 拆分）；外层是嵌套 alt 时该 alt 是父 case 的最后一个 alt；外层 head/alt
-单行；被替换行无注释 / tab / CR；单行体收束行片段，多行体从独立行开始。
-
-拆分「分支体引用 scrutinee」时用 as-pattern 保持绑定（见「as-pattern 生成」）。
-
-### `list-literal`
-
-- **触发**：表达式或类型位置的**闭合 `::` 链**：`a :: b :: []`（`::` 走 `Frontend.Fixity`
-  的 alias，lint 看到 `EApp (EVar "::")`；尾部必须是列表字面量保留名 `[]`）。
-- **不触发**：pattern（`PCon "::"` 不在表达式遍历内）、开放链 `a :: xs`（无法写成闭合
-  字面量）、裸 `Nil` / `Cons`（普通构造子名，可能是用户 `data` 的构造子或别的族；与 Fmt
-  同一口径，只从 parser 保留名识别语法糖）、已经是列表字面量的保留名、模板插值洞。
-- **可修复判据**：整个表达式单行；被替换行无 `--` / `{-` / tab / CR；每个元素能由
-  `exprText` 从源码切出。修复文本是 `[e1, e2, ...]` / `[]`，并剥离**紧邻**表达式的
-  成对括号（`f (a :: [])` → `f [a]`；只剥紧邻成对的一层/多层，不跨表达式贪心）。
-- **不可修复形态仍报告**（跨行、含注释 / tab），`--fix` 不写文件并在输出标
-  ` (not auto-fixable)`。
-- 语法等价性由「列表字面量按期望族展开」保证：`[..]` 与 `::` 链在 List / Vec / Row /
-  用户同形族上落到同一组构造子。`::` 仍是源码运算符名，规则不做作用域解析：同名自定义
-  `(::)` 由 `vuna check` 裁决。模式里的 `::` 保持原样。
-- 一个已知边界：仓库里 `packages/shared/vunac-frontend/lib/Vunac/Frontend/Parser.vuna` 的 4 处
-  `(name :: [])` 位于模板插值 `${...}` 内，规则跳过；这 4 处已手工改写为 `[name]`。
-- 显式 `Cons` / `Nil` 不属于本规则：它们是普通构造子名，`--fix` 在没有期望类型时会按
-  `Base.Data.List` 展开（换族）。语料中 `dt/67` / `dt_err/70` 的显式 `Cons`/`Nil` 与
-  `dt_base/53` 的裸 `Nil` 因此不在 lint 报告范围内；cases 也不在 `checks.vuna-hygiene` 门禁内。
-
-### `pair-sugar`
-
-- **触发**：表达式 / 类型位置的显式 `Tuple2` 应用 `EApp (EVar "Tuple2") [a, b]`，以及模式位置的
-  `PCon "Tuple2" [a, b]`（clause 头、case alt、let 绑定、do 绑定、局部函数 clause、`handle` op
-  子句）。嵌套链展平：`Tuple2 a (Tuple2 b c)` → `(a, b, c)`；左嵌套 `Tuple2 (Tuple2 a b) c` →
-  `((a, b), c)`（内层由下一轮修复处理）。历史名 `Pair` 不再按元组处理。
-- **不触发**：裸名 `Tuple2`（值传递 / 部分应用）、实参不是恰好两个、带模块前缀的名字
-  （`Base.Data.Tuple.Tuple2`）、记录字段模式、元组语法本身、模板插值洞；canonical 元组族
-  不在作用域（没有 `import Base` / `Base.Data.Tuple`）时整条规则不适用。
-- **为什么等价**：元组语法由 parser 编成 `@vuna@tuple@N` 保留名，`Loader.Resolve` 把它还原成
-  与显式写法相同的 `Tuple2` 应用 / 构造子模式；改写只换语法，不改名字解析结果（`Tuple2` 在显式
-  写法里可见，说明元组语法要求的作用域已经满足）。
-- **可修复判据**：整个应用 / 模式单行；被替换行无 `--` / `{-` / tab / CR；每个元素能按 span
-  切出原文。修复文本是 `(e1, e2, ...)`，并剥离**紧邻**的成对括号
-  （`first (Tuple2 a b)` → `first (a, b)`，不会写成双括号）。
-- **不可修复形态仍报告**（跨行、含注释 / tab），`--fix` 不写文件并在输出标
-  ` (not auto-fixable)`。
-- 名字门控：canonical `Base.Data.Tuple.Tuple2` 必须在作用域内；本地 / import 闭包里还有
-  同名 `Tuple2` 族时仍报告，但 `--fix` 不写（歧义）。元组语法本身由 parser 产生、不参与
-  这条判定；`list-literal` 只认保留名 `[]`，不认裸 `Nil` / `Cons`。
-
-### `nat-literal`
-
-- **触发**：表达式 / 类型 / 模式位置的**闭合** Nat 构造子链：`Zero`、`Succ (Succ Zero)`；
-  改写文本是按 `Succ` 层数的十进制字面量（`0` / `1` / `2` …），只报最外层。
-- **不触发**：开放链 `Succ n` / `Succ (f x)`；带模块前缀的名字（`Nat.Zero`）；裸 `Succ`
-  （值传递 / 部分应用）；注释（AST 遍历看不到）；模板插值洞。
-- **为什么等价**：期望类型是 Nat 时字面量精化成 canonical `TNat`（`Elab/Term/Impl`），
-  与 `Zero` / `Succ` 视图定义性相等；类型层字面量本来就是语言特性（`Vec 3 a`）。模式里的 Nat 字面量在
-  模式矩阵按 `Zero` / `Succ` 视图消费，与手写构造子模式落同一个矩阵，穷尽性、
-  可达性与匹配顺序都不变（见 [types.md](../language/types.md)）。
-- **名字门控**：`Zero` / `Succ` 的候选（本地 + 显式 import 闭包）里只要出现非 `Core.Nat`
-  的族，就视为歧义：仍报告，但不 autofix。
-- **可修复判据**：链单行；被替换行无 `--` / `{-` / tab / CR；切片走字节偏移并用末 token
-  补全、剥离**紧邻**的成对括号（`TcError (Succ Zero)` → `TcError 1`、`f (Succ Zero)` →
-  `f 1`、`x@(Succ Zero)` → `x@1`）。
-- **不可修复形态仍报告**（跨行、含注释 / tab），`--fix` 不写文件并在输出标
-  ` (not auto-fixable)`。
-- **表达式位置**：没有期望类型时字面量仍按 `Int` 推断，因此表达式级修复只发生在
-  「直接作为 `Nat` 签名绑定体」的位置；嵌套实参、局部 `let` 推断位置等只报告
-  （`not auto-fixable`）。模式 / 类型位置不受这条限制。
-
-### `dollar-application`
-
-- **触发**：表达式的**右尾应用脊柱**：`f a (g b (h c))`，每层嵌套应用都是该层最后一个实参；
-  至少折出 2 个 `$`（`f (g x)` 只有 1 个，不改），改写为 `f a $ g b $ h c`。
-- **不触发**：应用是别的中缀链的操作数（`f (g (h x)) + 1`、`1 + f (g (h x))`、`|>` 等），
-  因为 `$` 的 0 优先级会把链余项吞进来；被括号包住的中缀操作数仍可改；应用后面还有实参
-  （`f (g (h x)) y`）；跨行、含注释 / tab / CR。
-- **为什么等价**：Loader 在名字解析前把完全应用的 `$` / `|>` 还原成普通应用
-  （`Loader.Load.desugarApplyOps`），因此按元数消歧、Nat→Int 隐式提升与终止性分析都与
-  括号写法一致。
-- **可修复判据**：整段应用单行；被替换行无 `--` / `{-` / tab / CR；嵌套实参前的括号按边界
-  剥掉（`f ((g x))` → `f $ g x`）。
+提升只发生在 clause / alt 的**直接体**；嵌套 dispatch（`g (if b then A else B)`、let 值里的
+if）需要 case-of-case，会复制代码与求值结构，lint 不做。修复统一生成显式 **as-pattern**
+（`p@(Ctor …)`），规则表、判据与不可修复形态以 `Rules.vuna` / `Diagnostics.vuna` 为准。
 
 ## 语料与测试
 
@@ -336,25 +220,6 @@ clause（多 alt 拆分）；外层是嵌套 alt 时该 alt 是父 case 的最�
 - `checks.vuna-hygiene`：workspace 默认目标 + `--max-warnings 0`（零 finding）。
 
 具体 case 清单用 `vuna test --all --list` 查看；语料组织见 [testing.md](testing.md)。
-
-## as-pattern 生成
-
-拆分 / 替换后，如果叶子体仍然引用 scrutinee，用 as-pattern（`x@pat`）保留绑定：
-
-```console
-advance (PState file toks last count) = case toks of
-  t :: rest => ...
-  [] => ...
-# =>
-advance (PState file toks@(t :: rest) last count) = ...
-advance (PState file toks@[] last count) = ...
-```
-
-Bool / 字面量分派同样适用：`keep b = if b then b else b` → `keep b@True = b` /
-`keep b@False = b`；`mark label = if label == "x" then label else ...` →
-`mark label@"x" = label`。STR 把 as 绑定视作整个值（`patNames` / `pathInPat` /
-`patSizeStrict` 已支持），因此递归调用落在 as 模式的严格子项时仍能证明下降；但拆分本身
-不豁免终止性检查（见「已知边界」）。
 
 ## 已知边界
 
@@ -409,4 +274,4 @@ Bool / 字面量分派同样适用：`keep b = if b then b else b` → `keep b@T
 - 格式化规范形：[fmt.md](fmt.md)
 - 诊断码、`--fix` 与 warning 策略：[cli.md](cli.md)
 - lint 在编辑器里的诊断与 quick fix：[lsp.md](lsp.md)
-- 语料与 family 配置：[testing.md](testing.md)；`vuna-lint` 门禁：[testing-gates.md](testing-gates.md)
+- 语料与 family 配置：[testing.md](testing.md)；`vuna-lint` 门禁：[verify.md](verify.md)

@@ -97,7 +97,7 @@ scripts/github/pr.sh open --body-file <file> [--issue N | --no-issue]
 
 必需检查是 `verify / gate`：PR 上按 `type` 与 `--changed` 的包图选择切片；合并队列
 （`merge_group`）与 `main` push 各按 profile 跑对应集合。哪些切片只在 `main` / `bump` 跑，
-见 [`testing-gates.md`](../tooling/testing-gates.md)。
+见 [`verify.md`](../tooling/verify.md)。
 `pr-triage` 会自动维护 `type:*`、`kind` 与 `c:<pkg>` 标签，不需要手工加
 `main` / `bump` profile。
 
@@ -113,7 +113,7 @@ scripts/github/merge-queue.sh status                      # 队列位置 / 状�
 只在 bump；改后端时本地先跑
 `nix develop .#check -c vuna-dev verify run --profile pr --check vuna-tests-wasm` / `nix develop .#check-native -c vuna-dev verify run --profile pr --check vuna-native-conformance`，
 并在 PR 描述里写清跑过哪些。分组与清单见
-[`testing-gates.md`](../tooling/testing-gates.md)，选择规则见 [`github.md`](github.md)。
+[`verify.md`](../tooling/verify.md)，选择规则见 [`github.md`](github.md)。
 
 ## 6. 合并与收尾
 

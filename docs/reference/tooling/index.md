@@ -17,9 +17,8 @@
 | [lint.md](lint.md) | `vuna lint` 的规则、可修复判据、配置与源码抑制、语料 |
 | [lsp.md](lsp.md) | `vuna lsp` 的帧格式、方法表、洞 hover、符号解析与可见性、诊断通道、缓存与边界 |
 | [testing.md](testing.md) | 测试形态怎么选、family 配置、期望文件后缀、后端矩阵、area、执行模型、构建缓存、断言口径 |
-| [testing-gates.md](testing-gates.md) | `checks/specs` 与 runner、分组与 cost、CI 分片、area 切片、各 check 语义、native 自举 conformance、本地命令 |
 | [tool-api.md](tool-api.md) | 工具侧编译器投影 `Vunac.Tool.*`：allowlist 规则、覆盖的包、边界守卫、新增能力的步骤 |
-| [verify.md](verify.md) | 验证模型：case / planner / executor 四层、`kind` / `cost` / `scope` 三轴、profile 与预算、plan.json 契约、本地与 CI 同计划、环境边界、不变量与词汇表 |
+| [verify.md](verify.md) | 验证模型（四层、三轴、profile 与预算、plan.json、本地与 CI 同计划）、check 登记与分片、各 check 语义、环境边界与不变量 |
 | [observability.md](observability.md) | `VUNA_OBS` 分级、事件模型与词汇表、隐藏原语与 `Obs` 库、位置信息（不注入 `#line`）、`vuna-dev obs`、外部生态换算 |
 | [logging.md](logging.md) | `log!` 宏、`VUNA_LOG` 阈值与 scope 过滤、text / jsonl 输出、关闭路径成本、后端差异 |
 | [env.md](env.md) | `VUNA_*` 的分层、命名（布尔 / 单位 / 值枚举）、读取入口、bootstrap 窗口与边界 |

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 跨编译器 conformance：用自举出来的 native 编译器跑 check 与夹具。
 #
-# 四个 scope（口径见 docs/reference/tooling/testing-gates.md「后端自举 conformance」）：
+# 四个 scope（口径见 docs/reference/tooling/verify.md「后端自举 conformance」）：
 #   selfhost         逐成员 `check --lib --app <member> --error-format json`（整仓 = 所有成员各查一遍）
 #   selfhost-stress  整仓单进程 `check --lib --app . --error-format json`（堆规模读数，不阻塞：超时记 skip）
 #   parity           packages/compiler/vunac/tests/cases/pure_cross/family/*/*.vuna 在 native / wasm 两个输出目标上对拍

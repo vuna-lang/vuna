@@ -365,7 +365,7 @@ runtime app arity、多 binder `let`、effect bind），每类给计数与最多
    `sched_getaffinity` 取 `min(核数, 4)`，段数 ≥ 32 才启动 worker；显式 `0` / `1` 串行。
    并行标记默认关闭（`VUNA_NATIVE_GC_PAR=1` 显式打开）；`VUNA_NATIVE_GC_STRESS`
    打开时强制串行
-   （每次分配都回收，唤醒工作线程 不合算）。
+   （每次分配都回收，唤醒工作线程不合算）。
 10. **非 GC region**：`Region` 的 `data` 是匿名 `mmap` 页，不属于任何堆段；句柄是 `alloc_leaf`
     的 3 字块（不扫描、不写屏障）。
 
