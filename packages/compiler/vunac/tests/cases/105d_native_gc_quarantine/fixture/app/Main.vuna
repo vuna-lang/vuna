@@ -1,0 +1,16 @@
+import Base.Effect.Core as Eff
+import Base.Container.Array as Array
+import Base.Data.Int as Int
+import Base.Data.Nat as Nat
+
+-- 每步丢一个短命大数组：既批量放出死块（`VUNA_NATIVE_GC_QUARANTINE` 下它们先进隔离表），
+-- 也让堆长到几十个段，从而走到并行清扫分片（诊断行的 `sweep=par`）。
+churn : Int -> Int -> Int
+churn n acc = if n <= 0 then acc else churn (n - 1) (acc + Nat.toInt (Array.length (Array.make (natFromInt 70000) 5)))
+
+main : Eff [] Int
+main = do
+  keep <- pure (Array.make (natFromInt 2000) 7)
+  n <- pure (churn 120 0)
+  l <- pure (Array.length keep)
+  pure (if l == natFromInt 2000 && n > 0 then 1 else 0)
