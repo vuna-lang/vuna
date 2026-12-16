@@ -1,8 +1,10 @@
 # 测试门禁：verify 执行器与 check 语义
 
-本页是门禁的操作参考：登记、计划、执行、分片与各 check 的语义。验证模型（cost / profile /
-四层）见 [verify.md](verify.md)；用例怎么写、怎么分层见 [testing.md](testing.md)；基准与读数
-纪律见 [performance.md](performance.md)；PR / 队列流程见 [../process/index.md](../process/index.md)。
+本页是门禁的操作参考：登记、计划、执行、分片与各 check 的语义。**准入规则（一道 check 怎么
+进入 / 留在 / 退出门禁、脚本与基线放哪、本地怎么跑）见 [`checks/README.md`](../../../checks/README.md)**；
+验证模型（cost / profile / 四层）见 [verify.md](verify.md)；用例怎么写、怎么分层见
+[testing.md](testing.md)；基准与读数纪律见 [performance.md](performance.md)；PR / 队列流程见
+[../process/index.md](../process/index.md)。
 
 ## 当前范围
 
