@@ -731,5 +731,9 @@ in
     prewarm-compiler
     prewarm-tools
     ;
+  # 库包 store 是插件构建的接口缓存，不是可安装产物：对外只经 `legacyPackages.<sys>.internal`
+  # 暴露，避免 `packages` 里出现「装了没用」的东西。
+  internal = {
+    libStores = libOutputs;
+  };
 }
-// libOutputs
