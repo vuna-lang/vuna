@@ -2,7 +2,7 @@
 
 本目录是全部门禁的**登记与实现**：`checks/specs/<name>.toml` 是唯一登记，`checks/*.sh`
 是入口脚本，`checks/lib/` 是脚本共享实现，`checks/data/` 放单个 check 的基线，`checks/ledger/`
-放跨 check 的全局名单与调度权重。选择与执行由 `vuna-dev verify` 完成。
+放跨 check 的测试调度权重。选择与执行由 `vuna-dev verify` 完成。
 
 本页只讲**准入规则**——一道 check 怎么进来、留在哪个 profile、怎么退出。单条 check 的语义清单在
 [verify.md](../docs/reference/tooling/verify.md)，cost / profile / 预算模型在
@@ -122,7 +122,7 @@ runner（`Vuna.Dev.Verify.Run`）在执行前把下列占位符在 **argv 与 `e
 6. **失败时人该做什么？** 结论写进 `description` 与脚本输出：是让作者改代码、调参数，还是补基线。
    **失败不要靠抬阈值或放宽基线「修」**——`checks/data/` 的基线只往下降（§6）。
 7. **基线放哪？** 单个 check 自己的上限 / allowlist / 预算放 `checks/data/<check>.*`；跨 check
-   的全局名单与权重放 `checks/ledger/`。性能与体积读数不进仓库（§6）。
+   的全局权重放 `checks/ledger/`。性能与体积读数不进仓库（§6）。
 8. **长期红怎么处理？** 不改 `only:*` 去躲开它，也不要让它在计划里静默消失：标 `only:deferred`
    并在 `checks/data/release-omissions.toml` 带 issue 登记，spec 注释写清退出条件（§4）。
 
@@ -181,8 +181,7 @@ CI 的事件到 profile 的映射由 `.github/workflows/verify.yml` 固定：`pu
 
 **改名**等于「删旧名 + 加新名」：`name` 必须与文件名一致，改完跑 `verify validate`，
 再把 `--check` 引用与文档同步。check id 是 `verify plan` / `--order` / `--check` 的键，
-不是测试 case 名——`checks/ledger/features.toml` 与 `checks/ledger/costs.baseline` 用的是
-**case 名**，改名 check 不牵动这两份文件。
+不是测试 case 名——`checks/ledger/costs.baseline` 用的是 **case 名**，改名 check 不牵动它。
 
 **挂起**（`only:deferred`）：任何 profile 都不选它，只能 `--check` 手动跑。每一条都必须在
 `checks/data/release-omissions.toml` 里按 `[[omit]]` 列名，带 `issue` 与 `reason`；
@@ -223,7 +222,7 @@ nix develop .#check-native -c vuna-dev verify run --profile bump                
 | 位置 | 放什么 | 规则 |
 | --- | --- | --- |
 | `checks/data/<check>.*` | 单个 check 自己的上限、allowlist、预算、挂起清单 | 基线是**声明**：人写下的上限，不是某次运行的读数。只往下降；低于基线不自动改写（部分 ratchet 打印 WARN 提示重录） |
-| `checks/ledger/` | 跨 check 的全局名单与权重 | `features.toml` 认领账本（case → feature 选择器）、`costs.baseline` suite 调度权重（`owner/family/` 默认 + 重 case 例外，`sh scripts/dev/test-costs.sh` 重录）、`interp-compile.txt` 暂不能解释的 case |
+| `checks/ledger/` | 跨 check 的全局权重 | `costs.baseline` suite 调度权重（`owner/family/` 默认 + 重 case 例外，`sh scripts/dev/test-costs.sh` 重录）；feature 认领与 `interp_compile` 名单在 family manifest 的 `[case]` |
 | Release 读数 | 性能、产物、成本对比的参照 | **不进仓库**：读数随发布挂到 Release，对比参照是「最近一个带该读数的发布」；本机录制在 `~/.vuna/readings/local` |
 
 ratchet（只降不升）的现状：`checks/data/doc-coverage.baseline`（docstring 覆盖，按包）、

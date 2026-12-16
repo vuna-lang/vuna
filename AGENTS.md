@@ -162,7 +162,7 @@ scripts/github/merge-queue.sh status                    # 队列位置 / 状态 
 `vuna-dev api`；成员清单以 `vuna.toml` 的 `[workspace].members` 为准。
 
 根目录另有：`bootstrap.lock`（自举锚点）、`wasm-host/`（WASI 宿主与 Node 加载器）、
-`checks/`（specs / 脚本 / 基线 / 测试账本）、`bench/`（生成程序与编译器基准）、`nix/`（flake
+`checks/`（specs / 脚本 / 基线 / 测试权重）、`bench/`（生成程序与编译器基准）、`nix/`（flake
 构建图）、`scripts/`（开发与发布脚本）、`.agents/`（规则与技能）、`vscode/`（扩展）与 `docs/`。
 
 ## 文档

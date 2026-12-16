@@ -7,6 +7,9 @@
 --
 -- 本模块不做执行，只做「文件 / TOML → `List Case`」的数据转换：读盘经 Eff 效果，
 -- TOML 解析与 case 建模保持纯。对外入口是 `parsePackageTestFile` / `discoverCases`。
+--
+-- `[case]` 的 `features`（feature 认领）与 `interp_compile`（只能编译执行的 case 名）属于
+-- family 级声明：解析进 `Family`，discovery 时带到每个 `Case` 上。
 module Test.App.Suite where
 
 import Base
@@ -209,6 +212,10 @@ export record Family(..) where
   familyFromManifest : Bool
   -- | manifest 声明的共享 cost（空 = 按期望形态推导，兼容旧 `[test.family.*]`）。
   familyCost : String
+  -- | 该 family 全部 case 认领的 feature（`[case].features`；空 = 没人认领）。
+  familyFeatures : List String
+  -- | 只能编译执行的 case（`[case].interp_compile`；相对 family 的 case 名）。
+  familyInterpCompile : List String
 
 -- | suite 全局配置与解析出的 family 列表。
 export record Suite(..) where
@@ -255,11 +262,15 @@ export record Case(..) where
   caseExplain : List String
   -- | 声明的执行阶段（`--inventory` 的 `stages`；见 `Test.Stage`）。
   caseStages : List TStage.Stage
+  -- | 该 case 认领的 feature（family manifest 的 `[case].features`）。
+  caseFeatures : List String
+  -- | 定义该 case 的 family manifest（合成 case / 非 manifest family 为空）。
+  caseManifest : String
 
 -- | 普通 case 构造器。
 export mkCase : String -> List String -> Int -> String -> String -> TCase.Lane -> List String -> Int -> (VEnv.Env -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit) -> Case
 mkCase id tags timeout cost matrix lane inputs costHint body =
-  Case id tags timeout cost matrix lane TCase.Ready inputs costHint body [] []
+  Case id tags timeout cost matrix lane TCase.Ready inputs costHint body [] [] [] ""
 
 -- | 换 `--explain` 计划。
 export withExplain : List String -> Case -> Case
@@ -268,6 +279,10 @@ withExplain lines c = { c | caseExplain = lines }
 -- | 设置声明阶段。
 export withStages : List TStage.Stage -> Case -> Case
 withStages stages c = { c | caseStages = stages }
+
+-- | 设置 case 认领的 feature。
+export withFeatures : List String -> Case -> Case
+withFeatures features c = { c | caseFeatures = features }
 
 -- | 发现失败 case。
 export brokenCase : String -> List String -> Int -> String -> String -> String -> Case
@@ -285,6 +300,8 @@ brokenCase id tags timeout cost matrix msg =
     (\_ => pure MkUnit)
     [msg]
     []
+    []
+    ""
 
 -- | 内部：读文本文件；文件不存在或是目录时返回 `ErrC`。
 readTextFile : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (Check String)
@@ -603,7 +620,7 @@ buildFamily suite entries name =
                                 Nothing =>
                                   if memName matrix Matrix.classes then
                                     OkC
-                                      (Family name suite.suiteOwner dir kind opts.familyOptEntry interpOn (boolOr False flags.familyFlagCheck) compileOn runOn (interpOn && compileOn && runOn) tags (intOr suite.suiteDefaultTimeout flags.familyFlagTimeout) excludeList includeList matrix areas False "")
+                                      (Family name suite.suiteOwner dir kind opts.familyOptEntry interpOn (boolOr False flags.familyFlagCheck) compileOn runOn (interpOn && compileOn && runOn) tags (intOr suite.suiteDefaultTimeout flags.familyFlagTimeout) excludeList includeList matrix areas False "" [] [])
                                   else
                                     err
                                       (sectionText section ++ ": matrix must be tool/pure/pure-cross/effect-common/effect-native/effect-wasm, got `${matrix}`")
@@ -1242,15 +1259,41 @@ brokenFamilyCase family msg =
     family.familyMatrix
     msg
 
+-- | 内部：family manifest 路径（仓库根相对；非 manifest family 给空串）。
+manifestFileOf : Suite -> Family -> String
+manifestFileOf suite family =
+  if family.familyFromManifest then
+    repoRelative suite.suiteRepoRoot "${suite.suiteRoot}/${parentOf family.familyDir}/case.toml"
+  else
+    ""
+
+-- | 内部：仓库根相对路径（不在仓库根下时原样返回）。
+repoRelative : String -> String -> String
+repoRelative repoRoot path =
+  let
+    prefix = "${repoRoot}/"
+  in if startsWith prefix path then
+    substring (natFromInt (byteLength prefix)) (byteLength path - byteLength prefix) path
+  else
+    path
+
+-- | 内部：把 family 级的认领与 manifest 路径带到每个 case（`--audit-ledger` 的定位用）。
+withFamilyMeta : Suite -> Family -> Case -> Case
+withFamilyMeta suite family c =
+  { c | caseFeatures = family.familyFeatures, caseManifest = manifestFileOf suite family }
+
 -- | 内部：按 entry 选 discovery 方式（有 entry → 目录型；否则文件型）。
 discoverFamily : {r : Row} -> Suite -> Family -> Eff (EffLabel FsOp :: r) (List Case)
 discoverFamily suite family =
-  if family.familyFromManifest then
-    discoverDirFamily suite family (fromMaybe "\${case_name}.vuna" family.familyEntry)
-  else
-    case family.familyEntry of
-      Just entry => discoverDirFamily suite family entry
-      Nothing => discoverFileFamily suite family
+  do
+    cases <-
+      if family.familyFromManifest then
+        discoverDirFamily suite family (fromMaybe "\${case_name}.vuna" family.familyEntry)
+      else
+        case family.familyEntry of
+          Just entry => discoverDirFamily suite family entry
+          Nothing => discoverFileFamily suite family
+    pure (map (withFamilyMeta suite family) cases)
 
 -- ---------------------------------------------------------------
 -- 对外入口
@@ -1265,6 +1308,8 @@ record ManifestMeta where
   mmAreas : List String
   mmMatrix : String
   mmTags : List String
+  mmFeatures : List String
+  mmInterpCompile : List String
 
 -- | `[family]` 的执行形态。
 record ManifestStages where
@@ -1291,7 +1336,7 @@ anySection [] = False
 anySection (e :: rest) =
   if samePathText e.tomlEntrySection ["family"] then True else anySection rest
 
--- | 内部：读 `[case]` 共享元信息。
+-- | 内部：读 `[case]` 共享元信息（`features` / `interp_compile` 缺省为空）。
 parseManifestMeta : List TomlEntry -> Check ManifestMeta
 parseManifestMeta entries =
   bind (getStr ["case"] "name" entries) (
@@ -1304,9 +1349,15 @@ parseManifestMeta entries =
                         \matrix =>
                           bind (getList ["case"] "tags" entries) (
                               \tags =>
-                                case name of
-                                  Nothing => err "family manifest 缺少 [case].name"
-                                  Just name => OkC $ ManifestMeta name (strOr "fast" cost) (listOr [] areas) (strOr "tool" matrix) $ listOr [] tags
+                                bind (getList ["case"] "features" entries) (
+                                    \features =>
+                                      bind (getList ["case"] "interp_compile" entries) (
+                                          \interpCompile =>
+                                            case name of
+                                              Nothing => err "family manifest 缺少 [case].name"
+                                              Just n => OkC $ ManifestMeta n (strOr "fast" cost) (listOr [] areas) (strOr "tool" matrix) (listOr [] tags) (listOr [] features) (listOr [] interpCompile)
+                                        )
+                                  )
                             )
                       )
                 )
@@ -1363,7 +1414,7 @@ parseManifestFamily suite dirRel entries =
                             compileOn = boolOr True stages.msCompile
                             runOn = boolOr True stages.msRun
                             tags = append meta.mmTags $ append (matrixTags meta.mmMatrix) $ areaTags meta.mmAreas
-                          in OkC (Family meta.mmName suite.suiteOwner "${dirRel}/family" kind stages.msEntry interpOn checkOn compileOn runOn (interpOn && compileOn && runOn) tags (intOr suite.suiteDefaultTimeout policy.mpTimeout) policy.mpExclude policy.mpInclude meta.mmMatrix meta.mmAreas True meta.mmCost)
+                          in OkC (Family meta.mmName suite.suiteOwner "${dirRel}/family" kind stages.msEntry interpOn checkOn compileOn runOn (interpOn && compileOn && runOn) tags (intOr suite.suiteDefaultTimeout policy.mpTimeout) policy.mpExclude policy.mpInclude meta.mmMatrix meta.mmAreas True meta.mmCost meta.mmFeatures meta.mmInterpCompile)
                 )
           )
     )
@@ -1523,6 +1574,16 @@ lastSegment [] = ""
 lastSegment [x] = x
 lastSegment (x :: rest) = lastSegment rest
 
+-- | family manifest 里登记的「只能编译执行」case，展开成完整 case 名
+-- （`<owner>/<family>/<case>`）。
+export suiteInterpCompile : Suite -> List String
+suiteInterpCompile suite = concatMap familyInterpIds suite.suiteFamilies
+
+-- | 内部：一个 family 的 `interp_compile` 名单 → 完整 case 名。
+familyInterpIds : Family -> List String
+familyInterpIds family =
+  map (\name => "${family.familyOwner}/${family.familyName}/${name}") family.familyInterpCompile
+
 -- | 对外入口：把每个 family 展开成 case；`cases/run/family/12_fact/12_fact.vuna` 存在时追加
 -- 一个固定的自举冒烟 case（锚点编译夹具 → 链接 → 执行 → 对拍预期输出）。
 export discoverCases : {r : Row} -> Suite -> Eff (EffLabel FsOp :: r) (List Case)
@@ -1531,7 +1592,8 @@ discoverCases suite =
     bootstrapPath = "${suite.suiteTestRoot}/cases/run/family/12_fact/12_fact.vuna"
     bootstrapCase =
       [
-        withStages [TStage.StageCompile, TStage.StageRun]
+        withFeatures ["bootstrap-selfhost"]
+          $ withStages [TStage.StageCompile, TStage.StageRun]
           $ mkCase
             "${suite.suiteOwner}/bootstrap"
             ["bootstrap", "area:bootstrap"]
