@@ -47,6 +47,11 @@ export data PkgError(..) : Nat -> Type where
   IdentityMalformed : String -> PkgError 1
   MissingHash : String -> PkgError 1
   SourceConflict : String -> PkgError 1
+  InvalidAppName : String -> PkgError 1
+  MissingAppEntry : String -> PkgError 1
+  InvalidAppEntry : String -> PkgError 1
+  AppMustBeTable : String -> PkgError 1
+  AppEntryNotFound : String -> String -> PkgError 2
   NotMaterialized : String -> PkgError 1
   FetchFailed : String -> PkgError 1
   IndexMalformed : String -> PkgError 1
@@ -101,6 +106,11 @@ data PkgCode : Type where
   PKG_IdentityMalformed : PkgCode
   PKG_MissingHash : PkgCode
   PKG_SourceConflict : PkgCode
+  PKG_InvalidAppName : PkgCode
+  PKG_MissingAppEntry : PkgCode
+  PKG_InvalidAppEntry : PkgCode
+  PKG_AppMustBeTable : PkgCode
+  PKG_AppEntryNotFound : PkgCode
   PKG_NotMaterialized : PkgCode
   PKG_FetchFailed : PkgCode
   PKG_IndexMalformed : PkgCode
@@ -157,6 +167,11 @@ pkgCodeOf (HashMalformed _) = PKG_HashMalformed
 pkgCodeOf (IdentityMalformed _) = PKG_IdentityMalformed
 pkgCodeOf (MissingHash _) = PKG_MissingHash
 pkgCodeOf (SourceConflict _) = PKG_SourceConflict
+pkgCodeOf (InvalidAppName _) = PKG_InvalidAppName
+pkgCodeOf (MissingAppEntry _) = PKG_MissingAppEntry
+pkgCodeOf (InvalidAppEntry _) = PKG_InvalidAppEntry
+pkgCodeOf (AppMustBeTable _) = PKG_AppMustBeTable
+pkgCodeOf (AppEntryNotFound _ _) = PKG_AppEntryNotFound
 pkgCodeOf (NotMaterialized _) = PKG_NotMaterialized
 pkgCodeOf (FetchFailed _) = PKG_FetchFailed
 pkgCodeOf (IndexMalformed _) = PKG_IndexMalformed
@@ -235,6 +250,14 @@ pkgTemplate PKG_MissingHash =
   "dependency \"<0>\" must have a hash (only path dependencies may omit it)"
 pkgTemplate PKG_SourceConflict =
   "dependency \"<0>\" specifies more than one source (path / git / url)"
+pkgTemplate PKG_InvalidAppName = "invalid app name \"<0>\" (allowed characters: a-z, 0-9, '-')"
+pkgTemplate PKG_MissingAppEntry =
+  "app \"<0>\" must declare entry (only the default app may omit it)"
+pkgTemplate PKG_InvalidAppEntry =
+  "invalid app entry \"<0>\" (expected a named module under Apps., e.g. Apps.Debug.NativeIr)"
+pkgTemplate PKG_AppMustBeTable =
+  "app \"<0>\" must be declared as a [apps.<name>] table with an entry key"
+pkgTemplate PKG_AppEntryNotFound = "app entry module \"<0>\" not found (expected <1>)"
 pkgTemplate PKG_NotMaterialized = "package \"<0>\" is not in the local store (run: vuna deps fetch)"
 pkgTemplate PKG_FetchFailed = "cannot fetch package: <0>"
 pkgTemplate PKG_IndexMalformed = "invalid package index: <0>"
@@ -277,6 +300,11 @@ pkgDesc PKG_HashMalformed = "依赖哈希格式非法"
 pkgDesc PKG_IdentityMalformed = "依赖身份格式非法"
 pkgDesc PKG_MissingHash = "不可变源缺哈希"
 pkgDesc PKG_SourceConflict = "依赖源冲突"
+pkgDesc PKG_InvalidAppName = "app 名非法"
+pkgDesc PKG_MissingAppEntry = "app 缺入口模块"
+pkgDesc PKG_InvalidAppEntry = "app 入口模块非法"
+pkgDesc PKG_AppMustBeTable = "app 必须写成子表"
+pkgDesc PKG_AppEntryNotFound = "app 入口模块不存在"
 pkgDesc PKG_NotMaterialized = "包未物化"
 pkgDesc PKG_FetchFailed = "取包失败"
 pkgDesc PKG_IndexMalformed = "包索引格式非法"
