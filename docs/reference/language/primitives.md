@@ -50,7 +50,7 @@
 - `Eff`（`Core.Eff`）：`Row -> Type -> Type` 的语言内建 data，装箱表示 `MkEff`（不导出）；行
   是擦除索引。入口 `main : Eff r a`（内建宿主标签由 entry 预装 handler），执行 `runPure`
   （见 [effects.md](effects.md)）。
-- `True` / `False` 精化为核心 `TBool`，codegen 的运行时表示是 0/1（native）或 `i31`（wasm）：
+- `True` / `False` 精化为核心 `TBool`，代码生成的运行时表示是 0/1（native）或 `i31`（wasm）：
   canonical Bool 族
   **不生成变体声明**（`Lowering.Context.rtDatasOf` 按 canonical 族表剔除 `FamReprBool` /
   `FamReprNat`）。
@@ -89,7 +89,7 @@
 - 没有 `bitRor` 原语：32-bit 固定宽度算术（`mask8` / `mask32` / `add32` / `rotr32` /
   `rol32` / `shl32` / `shr32`）在 `Base.Data.Bits` 库层；宽度策略留在库里，不进原语。
 - 没有运算符形式（`&` / `|` / `^` / `<<` / `>>`）：需要时用命名函数，或自己声明 `infixl`。
-- 核心求值与 runtime 同语义（`Core.Eval.primReduce` 委托给同名原语；codegen 生成
+- 核心求值与 runtime 同语义（`Core.Eval.primReduce` 委托给同名原语；代码生成生成
   `bi_bit*` 或直接内联成目标指令）。所有后端都走 `IrRtApp`（`irInlineArity` 用内建名
   `bitAnd`…）。
 
@@ -99,7 +99,7 @@
   表示与 `Int` 相同的 64 位字，值域 `0..max_int`：`Zero = 0`、`Succ n = min(n + 1, max_int)`，
   **不生成变体类型**。
 - **字面量**：期望类型为 Nat 时 `3` 精化成 canonical `TNat 3`（类型层仍与
-  `Succ (Succ (Succ Zero))` 定义性相等，`Zero` / `Succ` 是它的构造子视图），codegen 直接得到
+  `Succ (Succ (Succ Zero))` 定义性相等，`Zero` / `Succ` 是它的构造子视图），代码生成直接得到
   整数字面量；推断位置仍默认 `Int`。超出可表示范围的字面量在词法期报
   `LX_IntLiteralOutOfRange`（`TC_NatLiteralOutOfRange` 仅作内部防御）。Nat 字面量模式
   （`case n of 0 => ...; 1 => ...`）在矩阵 / 覆盖率里按 `Zero` / `Succ` 视图消费，与构造子
@@ -273,8 +273,8 @@ futex 锁 / 64-bit 原子单元的句柄）；语言层类型安全仍由 prelud
   handler 栈；续延不跨线程恢复。线程内未捕获错误按运行时错误报告并 exit 2；`join` 不做
   `Result` 包装。宿主效应要在任务体内显式安装真实 handler，例如
   `runFsError (runFsHost comp)`；native 的宿主 scratch（路径 / stat / 读缓冲）按
-  线程隔离，多个 worker 并行 fs 互不覆盖。
-- **同步**：`Atomic` 操作顺序一致（64-bit `Int`，按 2^64 回绕）；`Mutex` 非公平、非递归、无 owner
+  线程隔离，多个工作线程 并行 fs 互不覆盖。
+- **同步**：`Atomic` 操作顺序一致（64-bit `Int`，按 2^64 回绕）；`Mutex` 非公平、非递归、无负责人
   检查；`Condvar` 允许虚假唤醒；`join` / `lock` / `wait` 建立 happens-before。
 - **可共享可变状态**只有这四类句柄。`MutRef` 单元与可变容器（`MArray` / `MDynArray` /
   `MBuffer`）不是线程安全的（跨线程访问属数据竞争）；`List` / `String` / record / 不可变
@@ -287,8 +287,8 @@ futex 锁 / 64-bit 原子单元的句柄）；语言层类型安全仍由 prelud
 
 **库面组合子**：`Base.Thread.Par` 的 `parMap` / `parMapWith` / `parFoldMap` 把列表切成连续
 块，每块一个 `spawn`，结果按输入顺序拼接；并行度收敛到 `1..min 32 parallelism n`，`k = 1` 时
-在调用线程顺序执行（不 spawn，也是 worker 内不要再并行的逃生口）。纯 body 用这三个；
-effectful body 用 `parMapEff` / `parMapEffWith`，第一个参数是 worker 内的收口 runner
+在调用线程顺序执行（不 spawn，也是 工作线程内不要再并行的逃生口）。纯 body 用这三个；
+effectful body 用 `parMapEff` / `parMapEffWith`，第一个参数是 工作线程内的收口 runner
 `Eff r b -> Eff [] c`。runner 在子线程里安装自己的 handler，父线程 handler 栈仍不继承；不
 提供取消；不可嵌套。
 
@@ -323,7 +323,7 @@ detach / yield / id / parallelism）是 `RtSupportAll`，wasm 上按单线程顺
 | （隐藏）`@vuna@Cell` | `Base.Container.MutRef` 句柄的内部表示 | — | `@vuna@prim_mrefNew` / `read` / `write` |
 
 **执行与求值**：宿主原语是 `Eff [HostOp]` 动作叶子（`Base.Effect.Host` 的 `runHost` /
-`hostSync` 是唯一关闭器）；codegen 按 arity 发成 `IrEffThunk`（零参原语是动作**值**，引用不执行、
+`hostSync` 是唯一关闭器）；代码生成按 arity 发成 `IrEffThunk`（零参原语是动作**值**，引用不执行、
 不重新求值）。`Int`/`Nat` 归一化只在 handler 的结果索引（`Print`、`WriteFile`、`FileSize`
 返回 `Nat`），宿主原语本身返回 `Int`。`@vuna@prim_eff_hostStatus` 是 try 变体的失败码状态槽
 （0 = 成功），base 的 handler 读它并收成 typed error（`FsErrorOp` / `ProcessErrorOp`）。
@@ -429,11 +429,11 @@ exit 1）。`fsFileMtime` / `fsFileSize` 返回 `Maybe`，`fsRemoveFile` / `fsRe
 - `main : Eff [] a` 一律报
   `[CG_InterpCannotExecuteEffects] interp cannot execute effects (main : Eff [] a), so compile and run the program instead`
   （无 `DT:` 前缀），不做「纯动作求值、效果丢弃」。
-- **List 桥接**：codegen 把返回或接收 `List` 的 10 个原语（`strUnpack` / `strPack` /
+- **List 桥接**：代码生成把返回或接收 `List` 的 10 个原语（`strUnpack` / `strPack` /
   `strConcatMany` / `strSubstTemplate`、`@vuna@prim_eff_getArgs` /
   `@vuna@host@tryReadDir` / `@vuna@prim_eff_runIn` / `@vuna@prim_eff_spawn`、`arrayFromList` /
   `arrayToList`）标记为桥接符号（契约里 `irRtBridgesList = True`），实现由各后端在自己的对象
-  表示上提供。桥接只为 canonical `Core.List` 声明生成；包内没有该族时 codegen 报
+  表示上提供。桥接只为 canonical `Core.List` 声明生成；包内没有该族时代码生成报
   ``[CG_ListBridgeRequired] builtin `<name>` requires the canonical Core.List declaration ...``。
 - 相关夹具关闭 interp 阶段，只做 `compile` + 运行产物。
 

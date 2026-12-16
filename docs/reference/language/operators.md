@@ -12,7 +12,7 @@
 
 比较 / 相等 `==` `/=` `<` `<=` `>` `>=` **就是** `Core` 的 `Eq` / `Ord` class 的方法名（经
 `Base.Class` / `Base` 门面可见）；算术 `+` / `-` / `*` / `/` **就是** `Core` 的 `Num` class
-的方法名（内建四则对用户不可见，codegen / 核心求值仍按 runtime 映射；用户实现 `Num` 配
+的方法名（内建四则对用户不可见，代码生成 / 核心求值仍按 runtime 映射；用户实现 `Num` 配
 `FromInt` 即可重载）。class 方法、instance 方法与 data 构造子都可以用符号名声明。
 
 **声明位带括号，使用位裸写**：`(==) : a -> a -> Bool`、`(<+>) x y = ...`、
@@ -33,7 +33,7 @@
 2. **Loader 在名字解析之前重排**：按模块可见 fixity 表做 precedence climbing，把链重排成
    `EApp` / `EPi`；section 已在 parser 降级成 `EVar` / 单 binder λ，Loader 只折叠「section
    立即应用」（`(+ e) a` ⇒ `a + e`）。
-3. **重排后 AST 里没有未展开的 section**：Elab / codegen 看到的是普通应用 / λ。
+3. **重排后 AST 里没有未展开的 section**：Elab / 代码生成看到的是普通应用 / λ。
 4. **fixity 唯一来源 = 源码里的 `infixl` / `infixr` / `infix` 声明**（库或用户）；核心运算符
    （`==` `/=` `<` `<=` `>` `>=` `+` `-` `*` `/` `::` `++` `>>=` `>>` `$` `|>`）的声明在
    `Core`，随每个模块自动可见；用户模块仍就地声明。编译器只为内建符号（`->`、`&&`、`||`）提供固定声明
@@ -131,7 +131,7 @@
     据此打印，Fixity 据此排除链重排。
 - **用户符号名**：`<+> a b = ...` 与 `<+> : Int -> Int -> Int` 允许符号名 def / signature，可
   出现在中缀（需 `infix*` 声明）、反引号、section、导出列表；`->`、反引号与语法符号是保留
-  集合，不能当可定义名。codegen 把非 `[A-Za-z0-9_]` 字符转义成 `_x<code>_`
+  集合，不能当可定义名。代码生成把非 `[A-Za-z0-9_]` 字符转义成 `_x<code>_`
   （`<+>` → `_x60__x43__x62_`）；native 的 `Native.Abi.nativeName` 与 wasm 的
   `Wasm.Types.watName` 用同一条规则，名字唯一性由单元内的 `Ir.Analysis.checkUniqueDefNames`
   保证。
@@ -176,7 +176,7 @@
   `(::)` / `Nil` 折叠（语法糖，不是运算符）。
 - **`&&` / `||`** 是短路内建（不是 class 方法），fixity 由编译器固定。
 - **`++`** 是 String 内建值，fixity 来自 `Core`；**`+` / `-` / `*` / `/`**
-  是 `Core` 的 `Num` 方法（fixity 也在 `Core`），内建名只保留给 codegen / 核心求值的
+  是 `Core` 的 `Num` 方法（fixity 也在 `Core`），内建名只保留给代码生成 / 核心求值的
   runtime 映射（`intrinsicVisible=False`）。
 
 ## 实例落点规则

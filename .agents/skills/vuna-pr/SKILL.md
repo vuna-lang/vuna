@@ -1,6 +1,6 @@
 ---
 name: vuna-pr
-description: 在 vuna 仓库开、更新、合并 GitHub PR 时使用——agent 侧的操作清单：rebase -i、pr.sh open/wait、gates 计划、auto-merge、串行 phase、自举锚点更新、冲突归属与 worktree 收尾。完整流程与门禁规则在 docs/reference/process/，本技能只列 agent 必须执行的命令与检查点。
+description: 在 vuna 仓库开、更新、合并 GitHub PR 时使用——agent 侧的操作清单：rebase -i、pr.sh open/wait、gates 计划、auto-merge、串行阶段、自举锚点更新、冲突归属与 worktree 收尾。完整流程与门禁规则在 docs/reference/process/，本技能只列 agent 必须执行的命令与检查点。
 ---
 
 # vuna PR：agent 操作清单
@@ -73,8 +73,8 @@ git push --force-with-lease
 ```
 
 - 本机不预热工具链、不推二进制缓存；push 后由 CI 的 plan job 建一次并写入缓存。
-- 冲突：worker 在它的 worktree 里按语义解，跑 `fmt` + `check --lib --app .` + area suite；
-  push / 重新 arm / 盯队列由 orchestrator 做。
+- 冲突：作者 在它的 worktree 里按语义解，跑 `fmt` + `check --lib --app .` + area suite；
+  push / 重新开启自动合并 / 盯队列由编排者做。
 - 只有 `CONFLICTING` / `DIRTY` 才动分支；`BEHIND` 永远不 rebase。
 
 ## 5. 合并
@@ -85,18 +85,18 @@ scripts/github/pr.sh wait <n>
 ```
 
 - 只允许 rebase merge；不要手动 `gh pr merge` 绕过队列。
-- hold 用 `blocked` / `needs-info` 或 draft；解除后重新 arm。
-- 队列移除先看原因：冲突才 rebase，检查失败就修，超时重新 arm。
+- 暂缓用 `blocked` / `needs-info` 或 draft；解除后重新开启自动合并。
+- 队列移除先看原因：冲突才 rebase，检查失败就修，超时重新开启自动合并。
 - `CLEAN` 但不入队：GitHub 回归，用 `merge-queue.sh sweep` / `enqueue`；
   `BLOCKED` + Expected：`gh workflow run verify.yml --ref <branch>`。
-- 合并后主仓 `git pull --ff-only`，再按技能 `worktree` **只做 teardown**（提交已随 PR 合并，
+- 合并后主仓 `git pull --ff-only`，再按技能 `worktree` **只做拆除**（提交已随 PR 合并，
   不 cherry-pick）。
 
 ## 6. 阶段流水线
 
-- 一个 phase 一个 worktree、一个 PR，一律 `--base main`；硬依赖等前一层合并，无依赖并行。
-- 2 个 dev 槽；远端写只由 orchestrator 做，phase agent 只改代码、跑验证、commit。
-- 冻结 = 提交整理完 + push + PR 打开 + arm；之后只等合并。
+- 一个阶段一个 worktree、一个 PR，一律 `--base main`；硬依赖等前一层合并，无依赖并行。
+- 2 个 dev 槽；远端写只由编排者做，阶段 agent 只改代码、跑验证、commit。
+- 冻结 = 提交整理完 + push + PR 打开 + 开启自动合并；之后只等合并。
 - `Closes #N` 只放在真正关闭 issue 的 PR；其余用 `Refs #N` / `no-issue`。
 - 不要给 PR 建 stack。排班与交接见技能 `vuna-phase`。
 
@@ -127,5 +127,5 @@ ruleset 保留 admin 角色 bypass（发布与 break-glass 用），普通改动
 - 提交：<sha> <subject> …
 - 标签：type / kind / c:<pkg> / 手动 gate
 - 门禁：verify / gate 绿，或失败项与原因
-- 状态：auto-merge 已 arm / 队列 position N / 已合并 <sha> / 已 hold（原因）
+- 状态：auto-merge 已开启自动合并 / 队列 position N / 已合并 <sha> / 已 hold（原因）
 ```

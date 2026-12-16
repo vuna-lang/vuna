@@ -32,7 +32,7 @@ IR 契约见 [../compiler/ir.md](../compiler/ir.md)。
   审查、可 diff，不嵌入时间戳 / 绝对路径；同一 IR 的文件集逐字节确定。
 - 渲染按模块一次分组：模块键只对每个函数 / 字面量算一次，写文件时直接取该模块的列表，
   不按模块重扫整份函数表。
-- **模块产码缓存**：`Module.buildWithLevelCache` 在整程序 pass 链之后按模块计算 codegen
+- **模块产码缓存**：`Module.buildWithLevelCache` 在整程序 pass 链之后按模块计算代码生成
   键（post-pipeline IR / 可达闭包 / 形参事实 / 类型声明 / 全局旗标），命中时直接复用该模块
   的 `.s`、静态闭包与 runtime 片段，跳过 `genDefs`；入口 / 调用方变化不会使被调模块失效。
   产物落在 `<包状态>/<内建 Core 摘要>/native/<pkgKey>/`，默认开启；
@@ -53,7 +53,7 @@ IR 契约见 [../compiler/ir.md](../compiler/ir.md)。
   生成 `.s` 文件集，只有 `cc` 层按内容哈希增量。
 - 产物落盘后由 CLI 调 `cc` 链接；`VUNA_KEEP_PLUGIN_IR=1` 时仍写出 `.vuna-ir-native` 载荷，
   供调试重放与 `checks.vuna-native-ir-stability` 的稳定性探针使用。
-- **生成码结构校验**（`Native.Verify`）：每次 codegen 之后对产物做一次线性检查，违反即
+- **生成码结构校验**（`Native.Verify`）：每次代码生成之后对产物做一次线性检查，违反即
   `IC_InvariantViolated`（ICE），不写带病的 `.s`。检查项：帧 16 对齐与槽边界、`ArgRef` 序号、
   callee-saved 先存后写（标签处回到 prologue 的保存集；无帧 / 换栈 / 直接发 syscall 的手写
   运行时叶子豁免）、局部标签唯一与跳转目标存在、有帧函数不得提前 `ret`、函数 / `bss` / 数据
@@ -167,7 +167,7 @@ IR 契约见 [../compiler/ir.md](../compiler/ir.md)。
   4. **函数值 wrapper**：wrapper 把闭包实参搬进本帧槽后直接 `jmp` 目标；
   5. **runtime 符号**：饱和 `IrRtApp` / `IrRt` / `genRtValueCall` / `nat_succ` 发 `jmp rt_*`。
 
-  源级 `let` 的立即 lambda 在 codegen 内联成 `IrLet` 形态，值位置的无捕获 lambda 直接静态化；
+  源级 `let` 的立即 lambda 在代码生成内联成 `IrLet` 形态，值位置的无捕获 lambda 直接静态化；
   仍不回退为尾调用的情况：未被尾位置内联消掉的窄调宽、`rt_apply` 慢路径、非尾递归。
 - **尾位置内联**：`Native.Inline.inlineTailDefs` 把互递归 SCC 沿定义序单向展开——只在尾位置、
   只把体代进 SCC 的入口成员。`even -> odd` / `narrow -> wide` 被代进来后，回边变成自调用，
@@ -346,7 +346,7 @@ runtime app arity、多 binder `let`、effect bind），每类给计数与最多
 [native-runtime.md](native-runtime.md)）：
 
 1. **非移动、不压缩**：保守根下移动不可能；非移动让「漏标的字」只多留垃圾，不会失效。
-   槽 kind 只用于 codegen（标量寄存器提升、死槽清零），不参与 GC 扫根；CPS 之后的 binder
+   槽 kind 只用于代码生成（标量寄存器提升、死槽清零），不参与 GC 扫根；CPS 之后的 binder
    kind 已完整（`Ir.Repr` 报 `missing=0`），剩余 `unknown` 来自擦除多态与依赖符号——
    那属于表示层还没有决策的部分，不是补注解能消掉的。
 2. **保守根**：逐帧扫 `rbp` 链，不生成栈图；寄存器不是根（跨调用的活值都在调用方栈槽里）。
@@ -366,7 +366,7 @@ runtime app arity、多 binder `let`、effect bind），每类给计数与最多
    `sched_getaffinity` 取 `min(核数, 4)`，段数 ≥ 32 才启动 worker；显式 `0` / `1` 串行。
    并行标记默认关闭（`VUNA_NATIVE_GC_PAR=1` 显式打开）；`VUNA_NATIVE_GC_STRESS`
    打开时强制串行
-   （每次分配都回收，唤醒 worker 不合算）。
+   （每次分配都回收，唤醒工作线程 不合算）。
 10. **非 GC region**：`Region` 的 `data` 是匿名 `mmap` 页，不属于任何堆段；句柄是 `alloc_leaf`
     的 3 字块（不扫描、不写屏障）。
 

@@ -204,7 +204,7 @@ effect console
 **为什么需要 `resIdx`**：handler 对每个构造子要拿到不同的续延域（`Print` 是 `Nat`、`EPrint`
 是 `Int`）。直接写 `i -> b` 时，生成的 native / wasm 代码会把同一个 `k` 单态化成第一个分支的 `i`（普通变体
 没有 GADT 收窄），其它分支的续延域就错了。`resIdx i o`（`resIdx i o = i`）在类型层
-可归约到分支索引，但它的类型头是类型族定义 → codegen 按「不可命名的运行时类型」处理。
+可归约到分支索引，但它的类型头是类型族定义 → 代码生成按「不可命名的运行时类型」处理。
 
 | 位置 | 表示 | 机制 |
 | --- | --- | --- |
@@ -212,7 +212,7 @@ effect console
 | 构造子实参 | 恒等转换（`IrCast`） | `Lowering.Program` 在 kept 位置插 `IrCast`；运行时不产生操作 |
 | binder 使用（表达式位置） | `prim_erase`（隐藏 intrinsic，恒等） | 精化器在每个使用点包 cast；求值期直接消去 |
 
-**判据（elab 与 codegen 同源，`Elab.Meta.valueOpaqueScoped`）**：运行时类型不可命名 ⇔ 类型头
+**判据（elab 与代码生成同源，`Elab.Meta.valueOpaqueScoped`）**：运行时类型不可命名 ⇔ 类型头
 不可表示：
 
 - 全局类型头既不是数据族、也不是 `Int` / `String` / `Array`（即类型族定义 / axiom / 未知
@@ -222,7 +222,7 @@ effect console
 - 数据族的**索引值实参**（`Vec (Succ n) a` 的 `Succ n`）是擦除后的索引，不参与判定；
 - 元变量：判据逐节点规范化（只解元变量、不做 delta），**已解**的按解判定；**仍未解**的在
   表达式位置按保守方向算不可表示（多插的 cast 对语义透明），在声明位置按可表示处理
-  （那里必须与 codegen 同源，codegen 看不到精化期解表）。
+  （那里必须与代码生成同源，代码生成看不到精化期解表）。
 
 `Elab.Meta.isOpaqueRuntimeTyIn`（表达式位置）与 `isOpaqueRuntimeTyDecl`（声明位置）是两侧的
 入口，`Lowering.Context.ctorOpaqueFlagsOf` 与后者同源。class 自动生成的 λ（方法投影）里的

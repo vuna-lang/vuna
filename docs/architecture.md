@@ -51,7 +51,7 @@ IR 形状断言。数据定义只在叶子（`Core.Term`、`Elab.Types` 等）�
 `vuna-base`、`core`）是编译器闭包；`packages/tools/` 与 `vuna-target-wasm` 在闭包之外
 （黑名单 `checks/data/forbidden.txt`）。
 
-## 1. 编译链：Frontend → Loader → Elab → Codegen
+## 1. 编译链：Frontend → Loader → Elab → 代码生成
 
 **何时该看这里**：改语法、import / 模块解析、DT 精化规则、索引合一、擦除代码生成。
 

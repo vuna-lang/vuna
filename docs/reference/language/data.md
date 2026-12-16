@@ -409,7 +409,7 @@ x = convert (Nat.Succ Nat.Zero)      -- 目标 Int 由签名给出
 有一个实例（coherence）；需要多套映射时写具名函数或函数记录。
 
 **核心求值与后端**：转换走普通 class 字典，不做精化特化；实例是普通 vuna 定义，两个后端走同一份
-codegen。核心求值器先 `force` 再做深度正规化，所以 `Nat` 结构递归（含 `finToNat` /
+代码生成。核心求值器先 `force` 再做深度正规化，所以 `Nat` 结构递归（含 `finToNat` /
 `finLast`）在 interp 路径可用；仍只做 compile + run 的夹具限于 interp 无法表达的原语（List
 桥接、宿主副作用等）。
 
@@ -421,7 +421,7 @@ Native）走同一组原语；只含原始字节 payload，**不承载 GC 指针
 设计边界：一块作用域内有效的字节缓冲，写路径**不建逐字节 cons**，也不产生每次操作的堆对象；
 消费令牌时整块交给运行时；GC **不扫描** payload；令牌用线性类型保证「写链恰好消费一次」，
 不能把区域带出普通数据路径。**不做**：含 GC 指针的 region 对象、注册根、作用域结束的自动
-drop / RAII、borrow checker、全语言零 GC。
+drop / RAII、borrow 检查器、全语言零 GC。
 
 ```vuna
 import Base.Container.Region as Region

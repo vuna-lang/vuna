@@ -94,8 +94,8 @@ workspace 整体耗时用基准量（见 [performance.md](performance.md)）。
 
 父线程先按文件所在目录解析一次 `PackageContext`（最近的 `vuna.toml`，目录级缓存），再按
 `contextDir` 把文件归到包组；每组按 `lintUnitFiles`（128）切块，块按源字节数（每个上下文
-再加一份固定开销）用 LPT 装进 worker。worker 数默认 **1**：native 运行时的分配串行化 +
-GC 全局 STW 让进程内线程并行是负收益（整仓实测 1 / 4 / 8 / 12 worker 为 15.8 / 21.7 /
+再加一份固定开销）用 LPT 装进工作线程。工作线程数默认 **1**：native 运行时的分配串行化 +
+GC 全局 STW 让进程内线程并行是负收益（整仓实测 1 / 4 / 8 / 12 个工作线程为 15.8 / 21.7 /
 28.9 / 37.3 s，见 gh#1120）；`VUNA_LINT_WORKERS=N` 或 `VUNA_PAR_THREADS` 是读数 / 排障旋钮。
 worker 内顺序处理自己那些块，块间共享 fixity 模块图与配置缓存；模块图仍按 `contextDir`
 缓存，fixity 声明表逐文件重算。包被切成多块时每块各自加载一次模块图——块上限远大于常见

@@ -121,7 +121,7 @@ idT : t -> t
 idT x = x
 ```
 
-- axiom 是**擦除 / 类型层**定义：只参与类型检查与类型层计算，codegen 不生成运行时定义
+- axiom 是**擦除 / 类型层**定义：只参与类型检查与类型层计算，代码生成不生成运行时定义
   （`DtAxiom`，没有定义体）；
 - 类型层引用合法（上面的 `t` 作类型常量、`step` 作类型层值）；签名里的自由小写名与普通
   签名一样量化为隐式类型参数（`axiom anyEq : a -> a` 等价 `{a : Type} -> a -> a`）；
@@ -376,7 +376,7 @@ main = twice! 21
   提供目标模块**导出集**中的名字。
 - **构造子身份是「数据类型 + 构造子」**：data 构造子的 canonical 名是 `Module.Data.Ctor`
   （包入口是 `Main.Data.Ctor`，匿名 ad-hoc 入口是 `Data.Ctor`），record / class 保持
-  `Module.Name`。因此不同数据类型可以有同名构造子（`List.Nil` 与 `Vec.Nil`）；codegen 按族
+  `Module.Name`。因此不同数据类型可以有同名构造子（`List.Nil` 与 `Vec.Nil`）；代码生成按族
   限定生成目标符号名，诊断显示族短名。
 - **构造子名重载**：裸构造子名在解析期收集候选（本模块 data/record 构造子 + 所有 open
   import 的 data/record 构造子），多于一个候选时交给精化器按**期望类型 / scrutinee 族**选
@@ -397,8 +397,8 @@ main = twice! 21
   直接依赖，**不传递**：A import B，C import A 看不到 B 的名字——除非 A 用
   `export module B [as X]` / `export import B (x)` 显式重导出；`export module B as X` 导出的
   命名空间路径可以继续向下重导出，形成 `A.X.Y.name`。
-- Loader 解析 import 图、做名字解析后 **flatten** 成一个 program（内部名字带模块前缀，如
-  `Vunac.Frontend.Parser.parseSource`），解释器与 codegen 复用同一份实现；`show` 只显示
+- Loader 解析 import 图、做名字解析后 **展平** 成一个 program（内部名字带模块前缀，如
+  `Vunac.Frontend.Parser.parseSource`），解释器与代码生成复用同一份实现；`show` 只显示
   最后一段。
 
 ## type / value 双命名空间
