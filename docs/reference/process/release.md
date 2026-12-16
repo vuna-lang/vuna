@@ -112,7 +112,7 @@ changelog：它们的发布说明由 `git log v<上一个发布>..HEAD` 现生�
 | 3. chain | `release.yml` | 自举链 stage0（`bootstrap.lock`）→ stage1 → stage2 → stage3，断言 stage2 == stage3；打包发布资产（`vunac-<version>` + `.s` 审计 + meta）与门禁用的本版编译器（stage2） |
 | 4. gate | `release.yml` → `_verify.yml` | 在**同一个提交**、**这一版自己的编译器**上跑 `release` profile：全部登记项（含 `only:pr` / `only:nightly` 的切片与两个性能 check）；`only:deferred` 只能从 `checks/data/release-omissions.toml` 显式挂起 |
 | 5. bundle | `release.yml` | 用本版编译器作锚点（`VUNA_BOOTSTRAP_LOCAL`）重建 `.#vuna`：编译器 / 插件 / 库包 store 三处同源 |
-| 6. tag / Release | `release.yml` | 组装 `SHA256SUMS` → **产物级验证**（解包 bundle、包里的编译器与 `stage3_binary_sha256` 身份对齐、native + wasm hello）→ 打 tag `v<version>`（指向该提交）→ 建 Release（含 bundle / 自举编译器 / `.s` / meta / 性能报告）→ 下载回来校验 `SHA256SUMS` |
+| 6. tag / Release | `release.yml` | 收集读数 → 组装 `SHA256SUMS` → **产物级验证**（解包 bundle、包里的编译器与 `stage3_binary_sha256` 身份对齐、native + wasm hello）→ 打 tag `v<version>`（指向该提交）→ 建 Release（含 bundle / 自举编译器 / `.s` / meta / 读数）→ 下载回来校验 `SHA256SUMS` |
 | 7. 锚点直推 | `release.yml` | 只改 `bootstrap.lock` 指向 `v<version>`，用 `AUTOMERGE_TOKEN`（管理员 PAT）直推 main |
 | `nightly.yml` | 每日 `0 19 * * *`（北京 03:00）/ 手动 | `nightly` profile 全量门禁 → 构建 `kind=nightly`（版本日期取北京日期）→ 当天 release 已存在则跳过 → 以 `nightly-<北京日期>` tag 建 prerelease（保留最近 14 个） |
 
@@ -145,9 +145,21 @@ changelog：它们的发布说明由 `git log v<上一个发布>..HEAD` 现生�
   | `vunac-<version>-x86_64-linux.tar.zst` | 自举编译器：`bin/vunac`（stage 3，`--opt 3`）+ `build-id` + `build-version` + `meta.json` |
   | `vunac-<version>-x86_64-linux.s.tar.zst` | 与自举编译器同一次 pack 产出的 `.s` 文件集（只做审计） |
   | `vunac-<version>-x86_64-linux.meta.json` | 自举链身份：版本、opt 级别、stage0 与各跳摘要 |
-  | `perf-<version>-artifacts.json` | `vuna-artifacts` 的产物尺寸基线读数（与入库基线对比后的本次值） |
-  | `perf-<version>-programs.json` | `vuna-perf-programs` 的运行时读数（ratio / 绝对耗时 / 产物字节） |
-  | `SHA256SUMS` | 三个 tarball 的 sha256 |
+  | `readings-<version>-<check>-<file>` | 带读数的 check 产出的原始报告（见下表）；下一版回归对比的参照 |
+  | `readings-<version>-accepted.json` | 这一版显式接受的回归（`accept` 输入；为空时不产出） |
+  | `SHA256SUMS` | 三个 tarball + 全部 `readings-*` 的 sha256 |
+
+  带读数的 check（`$OUT` 就是资产里的 `<check>/<file>`）：
+
+  | check | 文件 | 内容 |
+  | --- | --- | --- |
+  | `vuna-perf-programs` | `programs.json` | 运行时读数（ratio / 绝对耗时 / 产物字节） |
+  | `vuna-artifacts` | `artifacts.json` | 产物尺寸、文件数、行数与分段构建时间 |
+  | `vuna-cost-regression` | `cost-baseline.jsonl` | 本版定义代价基线（`cost analyze --format jsonl`） |
+  | `vuna-cost-regression` | `cost-check.json` | 与上一版对比的判定明细（`cost check --format json`） |
+
+  读数是**不可变资产**：必须在 `gh release create` 之前备齐，发布后不追加、不覆盖。仓库不存
+  读数；门禁的参照是「最近一个带该读数的发布」（`scripts/release/readings.sh`）。
 
 - 自举链由 `scripts/release/bootstrap.sh` 执行：stage0（`bootstrap.lock` 指向的上一版产物）→
   stage1 → stage2 → stage3，要求 `sha256(stage2) == sha256(stage3)`。发布消费的是 stage3
@@ -166,15 +178,23 @@ merge / main 出现的切片），以及必须显式挂起 `deferred`。挂起�
 `deferred` 与修好后仍留在清单里的条目。`vuna-dev verify plan --profile release --json` 的
 `omitted[]` 就是这次发布实际跳过的检查。
 
-性能门禁按「跨机器可比」分两档：
+性能门禁的比较对象是**上一版发布的读数**（`readings-<version>-…`）：`gate` job 起跑前用
+`scripts/release/readings.sh fetch` 把最近一个带这些读数的发布取到 `.ci/readings`，各 check 的
+`--check` 从 `$VUNA_READINGS_DIR` 取基线。取不到时降级为只报告（打印 `PERF-CHECK-NO-BASELINE`），
+但本版读数必须产出——收集步骤缺任何一个都让发布失败。
+
+按「跨机器可比」分两档：
 
 - **硬门（FAIL 阻止发布）**：产物尺寸 / 行数 / 二进制大小（`vuna-artifacts`，20% FAIL）、
   `vs_c` 的 RSS ratio 与产物字节（`vuna-perf-programs`，50% FAIL）、CPU ratio 的灾难级回退
-  （2×；CPU 时间随频率 / 宿主负载整体漂移，<2ms 的小项只报告）、以及 nightly 集合里的增长率
-  与 cost 回归。
+  （2×；CPU 时间随频率 / 宿主负载整体漂移，<2ms 的小项只报告）、cost 差分里未接受的界变差
+  （含 `concrete → ⊤` / fuel 耗尽；定义集合漂移只报告）、以及 nightly 集合里的增长率。
 - **只报告**：绝对墙钟、`ns/op`、构建耗时与 RSS 的绝对毫秒（共享 runner 上不可比）。
 
-两份 JSON 随 Release 留档，下一次发布用它看跨版本趋势。
+`workflow_dispatch` 的 `accept` 输入（逗号分隔 glob）把指定项降级为 `accepted` 并写进
+`readings-<version>-accepted.json`；**接受记录只在资产里，仓库不留「已接受」文件**，也不靠
+改阈值或改基线过关。
+
 
 ### 7.2 在 tag 上重建
 

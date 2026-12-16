@@ -83,8 +83,8 @@ required check 是 **`verify / gate`**。main push 用 `main` profile，PR 用 `
   （分片侧跟踪 gh#1128），修好后回 nightly；
 - `vuna-native-conformance`：`checks/native-conformance.sh` 跑 `backend-check --scope all`，只在 nightly 运行；
   合并队列与 PR 用窄档 `vuna-native-conformance-pr`（同一脚本，spec 里换 scope 与并发）。
-- `vuna-artifacts`：产物尺寸 / 行数 / 二进制大小基线（跨机器可比，20% FAIL；构建耗时只报告），
-  只进 release；
+- `vuna-artifacts`：产物尺寸 / 行数 / 二进制大小，对比上一版发布的读数（跨机器可比，20% FAIL；
+  构建耗时只报告），只进 release；
 - `vuna-perf-programs`：生成程序运行时的 `vs_c` RSS ratio 与产物字节（50% FAIL）、CPU ratio
   的灾难级回退（2×；<2ms 小项与墙钟只报告），只进 release。
 

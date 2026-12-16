@@ -29,7 +29,8 @@
 - 命令与 flag：`vuna help` / `vuna help <command>`；
 - 测试清单：`vuna-test --all --list`；
 - 错误码：`vuna-dev errors gen`；
-- 基准读数：`bench/baselines/*.json` 与 CI artifact；
+- 基准读数：Release 资产 `readings-<version>-…`（`scripts/release/readings.sh`）与本机录制
+  `~/.vuna/readings/local/`；
 - 包成员：`vuna.toml` 的 `[workspace].members`。
 
 可以写「怎么用 / 怎么读 / 边界是什么」，不要写会随每次提交漂移的表格。
