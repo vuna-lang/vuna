@@ -56,10 +56,22 @@ export record EngineOpts where
   optsFailFast : Bool
   -- | skip 计为失败（`--strict-skips`）。
   optsStrictSkips : Bool
+  -- | 进程内线程并行（`VUNA_PAR_THREADS`；默认关：分配密集型的线程并行当前是负收益）。
+  -- Process 通道（子进程）的并度不受这个开关影响。
+  optsThreads : Bool
 
--- | 默认条件：全跑、顺序执行、skip 不算失败。
+-- | 默认条件：全跑、顺序执行、skip 不算失败、不启线程并行。
 export defaultOpts : EngineOpts
-defaultOpts = EngineOpts [] [] [] [] [] [] 1 False False
+defaultOpts = EngineOpts [] [] [] [] [] [] 1 False False False
+
+-- | 进程内线程并行的实验开关：`VUNA_PAR_THREADS` 非空且非 `0` 才打开。
+export threadsEnabled : {r : Row} -> Eff (EffLabel EffEnv.EnvOp :: r) Bool
+threadsEnabled =
+  do
+    raw <- EffEnv.envGetEnv "VUNA_PAR_THREADS"
+    let
+      s = trim raw
+    in pure (s /= "" && s /= "0")
 
 -- | 按成本层选择。
 export selectCosts : List String -> CaseSet -> CaseSet
@@ -176,7 +188,7 @@ export runProjectParPure : EngineOpts -> Env -> CaseSet -> Eff [] (List CaseResu
 runProjectParPure opts env p =
   let
     selected = casesOf (selectProject opts p)
-    jobs = opts.optsJobs
+    jobs = if opts.optsThreads then opts.optsJobs else 1
   in if jobs <= 1 then
     runProjectWith runHostPure opts env p
   else
@@ -228,7 +240,7 @@ export runProjectMixedOn : {r : Row} -> (Int -> CaseResult -> Eff r Unit) -> ((i
 runProjectMixedOn sink host opts env p =
   let
     selected = casesOf (selectProject opts p)
-  in if opts.optsJobs <= 1 then
+  in if opts.optsJobs <= 1 || not opts.optsThreads then
     runProjectWithOn sink host opts env p
   else
     do
@@ -255,7 +267,10 @@ export runProjectParIOWith : (Int -> CaseResult -> Eff (EffLabel EffConsole.Cons
 runProjectParIOWith sink opts cost env p =
   let
     selected = casesOf (selectProject opts p)
-  in if opts.optsJobs <= 1 || opts.optsFailFast then
+    -- 线程并行只保留给「纯等子进程」的 Process 通道；选中列表里有进程内计算 lane 时线程是
+    -- 负收益（分配串行化 + GC STW），默认退回顺序。
+    sequentialCompute = not opts.optsThreads && hasInProcLane selected
+  in if opts.optsJobs <= 1 || opts.optsFailFast || sequentialCompute then
     do
       res <- runRowPure (runProjectWithOn (liftProgress sink) runHostReal opts env ({ p | projectCases = selected }))
       case res of
@@ -351,6 +366,11 @@ isPureInProc c = memName "matrix:pure" c.caseMeta.metaLabels && isInProcLane c.c
 isInProcLane : Lane -> Bool
 isInProcLane InProc = True
 isInProcLane _ = False
+
+-- | 内部：选中列表里是否有进程内计算 lane（线程桶会把它们变成计算线程）。
+hasInProcLane : List Case -> Bool
+hasInProcLane [] = False
+hasInProcLane (c :: rest) = if isInProcLane c.caseMeta.metaLane then True else hasInProcLane rest
 
 -- | 内部：按选中顺序合并两组结果（两组各自保持输入顺序）。
 mergeMixed : List Case -> List CaseResult -> List CaseResult -> List CaseResult

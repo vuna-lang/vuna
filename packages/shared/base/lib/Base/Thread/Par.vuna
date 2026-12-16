@@ -18,6 +18,8 @@ module Base.Thread.Par where
 
 import Core
 import Base.Effect.CoreApi
+import Base.Effect.Env as EffEnv
+import Base.Data.String
 import Base.Class.Monad
 import Base.Class.Monoid
 import Base.Class.Foldable
@@ -32,6 +34,20 @@ import Base.Thread as Thread
 -- | 并行度硬上限。native 每线程有 64 MiB 虚拟栈；请求超过这个上限按上限处理。
 maxJobs : Int
 maxJobs = 32
+
+-- | 进程内线程并行的默认并度：`VUNA_PAR_THREADS` 未设 / `0` = 1（默认顺序），正整数 = 原样，
+-- 其它非空值（如 `auto`）= CPU 数。
+--
+-- native 运行时的分配经进程级堆锁串行化、GC 回收要对所有 live 线程停车，分配密集型的
+-- 线程并行目前是负收益；工具链默认顺序执行，这个开关只用于实验与回切验证。
+export jobsFromEnv : {r : Row} -> Eff (EffLabel EffEnv.EnvOp :: r) Int
+jobsFromEnv =
+  do
+    raw <- EffEnv.envGetEnv "VUNA_PAR_THREADS"
+    let
+      s = trim raw
+      n = parseIntOr (-1) s
+    in if s == "" || s == "0" then pure 1 else if n > 0 then pure n else Thread.parallelism
 
 -- | 内部：把请求的并行度收敛到 `1 .. min maxJobs (min parallelism n)`。
 clampJobs : Int -> Int -> Int -> Int

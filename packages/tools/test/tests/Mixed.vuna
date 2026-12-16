@@ -28,7 +28,7 @@ checkCase =
     (four, fourMock) <-
       withMockHost
         mockSeed
-        (\ref => runProjectMixed (runHostMock ref) { defaultOpts | optsJobs = 4 } specEnv project)
+        (\ref => runProjectMixed (runHostMock ref) { defaultOpts | optsJobs = 4, optsThreads = True } specEnv project)
     check
       (expectTrue "mixed" (keys one == expected && keys four == expected && mockOk oneMock && mockOk fourMock) ("mixed smoke failed: " ++ join "," (keys four)))
 

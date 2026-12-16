@@ -20,8 +20,11 @@ checkCase : Eff [TestActionOp, TestEnv] Unit
 checkCase =
   do
     one <- raise (runProjectParPure { defaultOpts | optsJobs = 1 } specEnv project)
-    four <- raise (runProjectParPure { defaultOpts | optsJobs = 4 } specEnv project)
-    empty <- raise (runProjectParPure { defaultOpts | optsJobs = 4 } specEnv (CaseSet "empty" []))
+    four <-
+      raise (runProjectParPure { defaultOpts | optsJobs = 4, optsThreads = True } specEnv project)
+    empty <-
+      raise
+        (runProjectParPure { defaultOpts | optsJobs = 4, optsThreads = True } specEnv (CaseSet "empty" []))
     check
       (expectTrue "par" (keys one == expected && keys four == expected && keys empty == []) ("par smoke failed: " ++ join "," (keys four)))
 
