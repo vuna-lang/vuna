@@ -195,11 +195,11 @@ milestone，并按 draft / ready 推进关联 issue 的原生 status。关联 is
      plan 的 `--changed` 用包图派生 area 与受影响包。这一步只做 git 与 gh 读操作，不装 Nix。
    - build：先按编译器组用 4 个 build 槽并行预热 `.#prewarm-compiler`（`nix develop` 默认
      `max-jobs=1`，串行建同一批派生会把槽空出来），冷树上的 plan 步骤随后基本只查询缓存。
-   - plan：`verify plan --profile pr|merge|main|nightly|release --json` 写出 `plan.json`，CI 从
-     `plan.json` 派生执行 matrix；fast 项合成一个 `core` job，其余每项一个 job。`plan.json`
-     写进 step summary。这一步只读 git、`checks/` 登记表与 case 清单，用最小化的
-     `.#plan` devShell（`vuna-dev` + `vuna-test`）跑，不进 `.#check` 那个会拉
-     gdb / node 等工具闭包的 shell。
+   - plan：`verify plan --profile pr|merge|main|nightly|release --json --max-jobs 12` 写出
+     `plan.json`，CI 直接从 `plan.json` 的 `groups` 派生执行 matrix（fast 合成 `core`，其余按
+     估算装箱，组数上限 12）。`plan.json` 写进 step summary。这一步只读 git、`checks/` 登记表与
+     case 清单，用最小化的 `.#plan` devShell（`vuna-dev` + `vuna-test`）跑，不进 `.#check` 那个
+     会拉 gdb / node 等工具闭包的 shell。
    - 工具面增量：计划里 `warm=tools` 时再补 `.#prewarm-tools`（只多 cli / cost / lsp / repl）。
    - push：推 `.#prewarm-<warm>` 到 Cachix。
    - 统计：`side` / `warm` / 估算写进 step summary，并上传 `ci-scope` artifact。

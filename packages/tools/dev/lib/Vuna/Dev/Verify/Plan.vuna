@@ -6,6 +6,7 @@ module Vuna.Dev.Verify.Plan where
 import Base
 import Vuna.Dev.Verify.Catalog
 import Base.Data.List as List
+import Base.Data.Nat
 
 -- | 一个执行项；`itemShard` 是 `i/N`，非分片为空。
 export record PlanItem where
@@ -219,3 +220,130 @@ deferLoop budget parallel owner total (item :: rest) acc =
       (total - item.itemEstimate)
       rest
       (DeferAcc acc.deferKeptRev ((item.itemId, owner) :: acc.deferDeferredRev))
+
+-- | 执行项的引用名（带分片）：`vuna-tests-core@0/2`。
+export planItemRef : PlanItem -> String
+planItemRef item = if item.itemShard == "" then item.itemId else "${item.itemId}@${item.itemShard}"
+
+-- | 一个 matrix 组：CI 的一个 job（组内 `jgJobs` 个 check 并行）。
+export record JobGroup where
+  jgName : String
+  jgItems : List PlanItem
+  jgJobs : Int
+
+-- | 组内并行度：与 profile 的默认并行度一致。
+jobGroupParallel : Int
+jobGroupParallel = 4
+
+-- | 把执行项折叠成 CI matrix 组。
+--
+-- `maxJobs <= 0`：不装箱——fast 合成 `core`（共享一次预热），其余每项一组。
+-- `maxJobs == 1`：全部进一组。
+-- `maxJobs > 1`：fast 仍独占 `core`；非 fast 项按估算做 LPT 装箱（最长优先装进当前最轻
+-- 的组），总组数不超过 `maxJobs`。组内由 `jgJobs` 个 check 并行，开销大的检查不再各自
+-- 占用一个 runner，超出并发额度的排队被压成组内并行。
+export groupJobs : Int -> List PlanItem -> List JobGroup
+groupJobs maxJobs items =
+  if isEmpty items then
+    []
+  else if maxJobs <= 0 then
+    unboxedGroups items
+  else if maxJobs == 1 then
+    [JobGroup "all" items jobGroupParallel]
+  else
+    let
+      fast = filter fastItem items
+      heavy = filter (\item => not (fastItem item)) items
+      core = if isEmpty fast then [] else [JobGroup "core" fast jobGroupParallel]
+      rest = maxJobs - toInt (length core)
+      slots = if rest < 1 then 1 else rest
+    in append core (packHeavy slots heavy)
+
+-- | 内部：重件装箱；空列表没有组。
+packHeavy : Int -> List PlanItem -> List JobGroup
+packHeavy _ [] = []
+packHeavy slots items = batchGroups (clampInt 1 (toInt (length items)) slots) items
+
+-- | 内部：不装箱的组（fast → `core`，其余每项一组）。
+unboxedGroups : List PlanItem -> List JobGroup
+unboxedGroups items =
+  let
+    fast = filter fastItem items
+    heavy = filter (\item => not (fastItem item)) items
+    core = if isEmpty fast then [] else [JobGroup "core" fast jobGroupParallel]
+  in append core (map (\item => JobGroup (planItemRef item) [item] 1) heavy)
+
+-- | 内部：LPT 装箱；组名按装箱结果编号。
+batchGroups : Int -> List PlanItem -> List JobGroup
+batchGroups n items =
+  let
+    bins = foldl placeItem (emptyBins n) (sortByEstimate items)
+    used = filter usedBin bins
+  in nameBatches 1 (map toJobGroup used)
+
+-- | 内部：装箱里用过的组（LPT 可能留下空箱）。
+usedBin : Bin -> Bool
+usedBin bin = not (isEmpty bin.binItemsRev)
+
+-- | 内部：装箱累加器（只在组内追加，最后逆序还原计划顺序）。
+record Bin where
+  binEstimate : Int
+  binItemsRev : List PlanItem
+
+-- | 内部：`n` 个空箱。
+emptyBins : Int -> List Bin
+emptyBins n = if n <= 0 then [] else Bin 0 [] :: emptyBins (n - 1)
+
+-- | 内部：按估算从大到小排序（插入排序；同估算保持稳定）。
+sortByEstimate : List PlanItem -> List PlanItem
+sortByEstimate [] = []
+sortByEstimate (item :: rest) = insertByEstimate item (sortByEstimate rest)
+
+-- | 内部：插入到第一个不大于它的项之前。
+insertByEstimate : PlanItem -> List PlanItem -> List PlanItem
+insertByEstimate item [] = [item]
+insertByEstimate item (next :: rest) =
+  if item.itemEstimate >= next.itemEstimate then
+    item :: next :: rest
+  else
+    next :: insertByEstimate item rest
+
+-- | 内部：装进当前最轻的组。
+placeItem : List Bin -> PlanItem -> List Bin
+placeItem bins item = bumpAt (lightestIndex bins) item bins
+
+-- | 内部：最轻组的下标（并列取靠前的，保证确定性）。
+lightestIndex : List Bin -> Int
+lightestIndex bins = scanLightest bins 0 0 1000000000
+
+-- | 内部：扫描最轻组。
+scanLightest : List Bin -> Int -> Int -> Int -> Int
+scanLightest [] _ best _ = best
+scanLightest (bin :: rest) idx best bestEstimate =
+  if bin.binEstimate < bestEstimate then
+    scanLightest rest (idx + 1) idx bin.binEstimate
+  else
+    scanLightest rest (idx + 1) best bestEstimate
+
+-- | 内部：给第 `k` 组追加一项并累加估算。
+bumpAt : Int -> PlanItem -> List Bin -> List Bin
+bumpAt _ _ [] = []
+bumpAt k item (bin :: rest) =
+  if k <= 0 then
+    Bin (bin.binEstimate + item.itemEstimate) (item :: bin.binItemsRev) :: rest
+  else
+    bin :: bumpAt (k - 1) item rest
+
+-- | 内部：装箱结果 → 组。
+toJobGroup : Bin -> JobGroup
+toJobGroup bin = JobGroup "" (reverse bin.binItemsRev) jobGroupParallel
+
+-- | 内部：按顺序编号 `batch-1` / `batch-2` …
+nameBatches : Int -> List JobGroup -> List JobGroup
+nameBatches _ [] = []
+nameBatches i (group :: rest) =
+  JobGroup ("batch-${strFromInt i}") group.jgItems group.jgJobs :: nameBatches (i + 1) rest
+
+-- | 内部：是否 fast 项。
+fastItem : PlanItem -> Bool
+fastItem item = item.itemCost == "fast"
