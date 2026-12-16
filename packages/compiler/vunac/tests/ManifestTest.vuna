@@ -1,4 +1,5 @@
--- | 包 manifest 的 `[test.family.*]` 是工具配置：编译器只放行，不校验 family 语义。
+-- | 包 manifest 的 `[test.family.*]` 是工具配置：编译器只放行，不校验 family 语义；
+-- `[apps.<name>]` 是可执行入口声明：名字 = 产物名（`default` 用包名），`entry` = 入口模块名。
 module ManifestTest where
 
 import Vunac.Base.Check
@@ -21,3 +22,75 @@ checkCase =
   in case parseManifest "vuna.toml" text of
     OkC _ => check (expectTrue "manifest" True "")
     ErrC e => check (expectTrue "manifest" False (diagText e))
+
+-- | @name manifest/apps
+export case_manifest_apps : Test.Case.TestFn
+case_manifest_apps = check (expectEq "manifest/apps" "12" (strFromInt appScore))
+
+bit : Bool -> Int
+bit b = if b then 1 else 0
+
+parseOk : String -> Bool
+parseOk source =
+  case parseManifest "vuna.toml" source of
+    OkC _ => True
+    ErrC _ => False
+
+entryOfName : String -> List AppSpec -> Maybe (Maybe String)
+entryOfName name [] = Nothing
+entryOfName name (app :: rest) =
+  if app.appSpecName == name then Just app.appSpecEntry else entryOfName name rest
+
+appEntryIs : String -> String -> String -> Bool
+appEntryIs appName expected source =
+  case parseManifest "vuna.toml" source of
+    ErrC _ => False
+    OkC manifest =>
+      case entryOfName appName manifest.manifestApps of
+        Just (Just entry) => entry == expected
+        Just Nothing => expected == ""
+        Nothing => False
+
+appCountIs : Int -> String -> Bool
+appCountIs expected source =
+  case parseManifest "vuna.toml" source of
+    ErrC _ => False
+    OkC manifest => length manifest.manifestApps == expected
+
+pkgHeader : String
+pkgHeader = "[package]\nname = \"demo\"\n"
+
+twoApps : String
+twoApps = "${pkgHeader}\n[apps.default]\n\n[apps.tool]\nentry = \"Apps.Debug.Tool\"\n"
+
+badEntry : String
+badEntry = "${pkgHeader}\n[apps.tool]\nentry = \"Debug.Tool\"\n"
+
+missingEntry : String
+missingEntry = "${pkgHeader}\n[apps.tool]\n"
+
+badName : String
+badName = "${pkgHeader}\n[apps.\"Foo\"]\nentry = \"Apps.Main\"\n"
+
+bareApps : String
+bareApps = "${pkgHeader}\n[apps]\ntool = \"Apps.Main\"\n"
+
+unknownKey : String
+unknownKey = "${pkgHeader}\n[apps.tool]\nentry = \"Apps.Main\"\nbin = \"x\"\n"
+
+virtualRoot : String
+virtualRoot = "[workspace]\nmembers = [\"a\"]\n\n[apps.tool]\nentry = \"Apps.Main\"\n"
+
+appScore : Int
+appScore =
+  bit (appCountIs 0 pkgHeader)
+    + bit (appCountIs 2 twoApps)
+    + bit (appEntryIs "default" "" twoApps)
+    + bit (appEntryIs "tool" "Apps.Debug.Tool" twoApps)
+    + bit (not (parseOk badEntry))
+    + bit (not (parseOk missingEntry))
+    + bit (not (parseOk badName))
+    + bit (not (parseOk bareApps))
+    + bit (not (parseOk unknownKey))
+    + bit (not (parseOk virtualRoot))
+    + bit (appBinName "demo" "default" == "demo") + bit (appBinName "demo" "tool" == "tool")
