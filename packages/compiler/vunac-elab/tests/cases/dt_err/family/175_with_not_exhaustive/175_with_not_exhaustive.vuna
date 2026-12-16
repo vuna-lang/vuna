@@ -1,0 +1,11 @@
+-- 负例：`with` 的子句必须穷尽被处理 op 族（与 `handle` 复用同一条覆盖检查）。
+import Base
+import Base.Effect.Core as Eff
+import Base.Effect.Console as EffConsole
+import Base.Data.Nat as Nat
+
+prog : Eff [ConsoleOp] Nat
+prog =
+  do
+    with fun Print s -> 3
+    perform (Print "hello")

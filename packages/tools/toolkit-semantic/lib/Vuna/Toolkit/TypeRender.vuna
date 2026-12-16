@@ -86,6 +86,7 @@ reservedTypeAtomText RsLocalSig = reservedText RsLocalSig
 reservedTypeAtomText RsPerform = reservedText RsPerform
 reservedTypeAtomText RsHandle = reservedText RsHandle
 reservedTypeAtomText RsHandleNoRet = reservedText RsHandleNoRet
+reservedTypeAtomText RsWith = reservedText RsWith
 reservedTypeAtomText RsArrowRow = reservedText RsArrowRow
 reservedTypeAtomText (r@(RsOverCtor _ _)) = reservedText r
 reservedTypeAtomText (r@(RsOverValue _ _)) = reservedText r

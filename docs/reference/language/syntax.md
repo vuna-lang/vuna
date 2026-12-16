@@ -22,9 +22,9 @@
 - **纯书写形式不建 AST 节点**：括号（层数）与「哪些 token 是括号」由 parser 的建树事件
   按节点 id 记录在 `Frontend.Cst` 里；反引号链步同理（名字是普通标识符，形状认不出）。
   Fmt 打印与 fixity 重排的括号边界都读这份表面形状。
-- **部分糖用保留名编码**，不新增 AST 构造子：`@vuna@list@*` / `@vuna@handle` /
+- **部分糖用保留名编码**，不新增 AST 构造子：`@vuna@list@*` / `@vuna@handle` / `@vuna@with` /
   `@vuna@macro@*` / `@vuna@tuple@*` / `@vuna@ascribe` / `@vuna@do@*` / `?hole` 等覆盖
-  列表字面量、`perform` / `handle`、元组 / unit、类型标注、do 链与洞。
+  列表字面量、`perform` / `handle` / `with`、元组 / unit、类型标注、do 链与洞。
   前缀常量与编解码集中在 `Frontend.Reserved`（`data Reserved` + `classify` /
   `reservedText` 这一对线上字符串编解码）。
 - **工具面看 `Frontend.Ast` 原形**：`Fmt` 按源码顺序打印、`Index` / `Lsp` 扫 binder 与引用、
@@ -52,7 +52,7 @@
 | 运算符字符集 | `! $ % & * + - . / < = > ? @ \ ^ \| ~ :` 连续成一个符号 token | `Frontend.Lexer.isOpChar` |
 | 保留语法符号 | `->` `=` `\|` `,` `\` `=>` `:` `.` `` ` `` 与括号 / 方括号 / 花括号；不能当可定义名 | `Frontend.Parser.State.isSyntaxSym` |
 | layout | offside：顶层声明、`data` 构造子块、`case` 分支、`let`/`where` 绑定按块列对齐；跨行表达式必须缩进超过所在块列 | `Frontend.Parser`、`Frontend.Parser.State` |
-| 关键字 | 硬关键字表见 `Frontend.Lexer.isKeyword`；`export` / `abstract` 是软关键字（只在声明位置特定上下文生效） | `Frontend.Lexer` |
+| 关键字 | 硬关键字表见 `Frontend.Lexer.isKeyword`（`with` 是硬关键字，只在 do 块语句位置成立）；`export` / `abstract` 是软关键字（只在声明位置特定上下文生效） | `Frontend.Lexer` |
 | 私有构造子约定 | `_` 紧邻大写字母的标识符在模式里按构造子解析（`_C`）；单独 `_` 仍是通配，`_x` 是变量 | `Frontend.Parser.State` |
 
 - **布局帧栈**：解析状态保存显式的 `Layout` 栈。`LayoutBlock col` 要求跨行 token 的列大于
@@ -81,9 +81,10 @@
 | `let` | `let` + 绑定块 + `in body` | 顺序 let：`TApp (TLam x body) value` | `Elab.Term.Impl`、[language.md](language.md) |
 | `where` | `f x = e where` + 绑定块 | 函数体后的绑定块（每个绑定必须写签名） | `Elab.Term.Support`、[language.md](language.md) |
 | lambda | `\x, y => e` | `ELam`；参数只能是名字（逗号分隔，无 `->` 形式、无参数模式） | `Frontend.Parser` |
-| `do` | `let pat = e` / `pat <- e` / 裸表达式 | do 链（`@vuna@do@bind@*` 标记）；**最后一条必须是裸表达式**；`let` 是纯绑定；`pat <- e` 接受任意不可反驳模式，可反驳模式按普通 `case` 报穷尽性错误 | `Frontend.Parser`、`Loader.Resolve`、[records.md](records.md) |
+| `do` | `let pat = e` / `pat <- e` / 裸表达式 / `with` 子句块 | do 链（`@vuna@do@bind@*` 标记）；**最后一条必须是裸表达式**；`let` 是纯绑定；`pat <- e` 接受任意不可反驳模式，可反驳模式按普通 `case` 报穷尽性错误；`with` 之后同一块的剩余语句是被处理的动作（[effects.md](effects.md)） | `Frontend.Parser`、`Loader.Resolve`、[records.md](records.md) |
 | `perform` | `perform (Print s)` | `Base.Effect.Core.performCoreLabel` | `Elab.Term.Impl`、[effects.md](effects.md) |
 | `handle` | `handle c { return x -> e`，随后每个 `C p k -> e` 一行，`}` 收尾 | `handleWithLabel` / `handleWithAtLabel` | `Elab.Term.Impl`、[effects.md](effects.md) |
+| `with` | `with fun C p -> e`（单子句同行）或 `with` + 同列子句块，随后是同一 do 块的剩余语句 | 处理整个 op 族、无 `return` 子句；合成 `@vuna@handle` 标记 | `Elab.Term.Impl`、[effects.md](effects.md) |
 | 记录构造 | `Point { y = 2, x = 1 }` | 合成位置构造子应用；字段必须写全、必须写 `=` | `Elab.Records`、[records.md](records.md) |
 | 记录更新 | `{ p \| x = 3 }`；可直接作实参 `f { p \| x = 3 }` | `TRecUpd`（语义 = 单分支 case）。实参位置的 `{ name \|` 按更新解析，`{ field = …` 仍是记录字面量 | `Elab.Term.Impl` |
 | 字段访问 | `p.x` / `s.start.x` | `TProj`；刚性类型变量走 `HasField` | `Elab.Term.Impl`、[records.md](records.md) |

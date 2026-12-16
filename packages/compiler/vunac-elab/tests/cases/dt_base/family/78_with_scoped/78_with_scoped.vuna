@@ -1,0 +1,67 @@
+import Base
+-- `with` 作用域 handler：子句头写构造子，`fun` 的子句体是 op 的结果值（合成续延自动接上），
+-- `ctl` 把续延名写在模式末尾；`with` 之后同一 do 块的剩余语句是被处理的动作。
+import Base.Effect.Core as Eff
+import Base.Effect.Console as EffConsole
+import Base.Effect.Error as EffError
+import Base.Data.Nat as Nat
+
+-- 用户族：两个操作的结果索引不同（`Tick` 是 `Nat`，`Tock` 是 `Int`）。
+data TickerOp : Type -> Type where
+  Tick : String -> TickerOp Nat
+  Tock : TickerOp Int
+
+-- 多子句 `fun`：ConsoleOp 两个操作都恢复成结果值，答案类型由子句体定。
+console : Eff [] Nat
+console =
+  do
+    with
+      fun Print s -> 3
+      fun EPrint s -> 4
+    a <- perform (Print "x")
+    b <- perform (EPrint "y")
+    pure (a + natFromInt b)
+
+-- 单子句 `ctl`：抛出不恢复，答案直接由子句体给出。
+abort : Eff [] Int
+abort =
+  do
+    with ctl Throw msg k -> 9
+    n <- perform (Throw "boom")
+    pure (n + 1)
+
+-- 嵌套两个 `with`（不同族）：外层处理 ConsoleOp，内层处理 ErrorOp。
+nested : Eff [] Int
+nested =
+  do
+    with
+      fun Print s -> 3
+      fun EPrint s -> 4
+    with ctl Throw msg k -> 5
+    a <- perform (Print "x")
+    b <- perform (EPrint "y")
+    pure (natToInt a * 10 + b)
+
+-- 箭头行函数体里的 `with`：TickerOp 被删掉，ConsoleOp 留给调用方。
+mixed : String ->{ConsoleOp} Int
+mixed s =
+  do
+    with
+      fun Tick name -> natFromInt (strLength name)
+      fun Tock -> 3
+    a <- perform (Tick "abcd")
+    b <- perform Tock
+    c <- perform (Print s)
+    pure (natToInt a + b + natToInt c)
+
+main : Eff [] Int
+main =
+  do
+    a <- console
+    let c = runPure abort
+    let d = runPure nested
+    with
+      fun Print s -> 2
+      fun EPrint s -> 3
+    e <- mixed "m"
+    pure (natToInt a * 100 + c * 10 + d + e)
