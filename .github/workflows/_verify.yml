@@ -94,6 +94,9 @@ jobs:
           LABELS: ${{ steps.labels.outputs.labels }}
           PROFILE: ${{ inputs.profile }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || '' }}
+          # matrix 组上限：每个 job 都要独立的 runner、checkout 与预热；超出并发额度只会排队。
+          # 计划按估算 LPT 装箱，把 release 的 39 个 job 压到 ~12，组内并行由 `jobs` 控。
+          MAX_JOBS: "12"
         run: |
           set -euo pipefail
           read -r -a labels <<< "$LABELS"
@@ -104,30 +107,9 @@ jobs:
           mkdir -p .ci
           # plan 只读 git、checks/ 登记表与 case 清单：用最小化的 `.#plan`（vuna-dev + vuna-test），
           # 不进 `.#check` 那个会拉 gdb / node / 工具链闭包的 shell。
-          nix develop .#plan -c vuna-dev verify plan --profile "$PROFILE" "${args[@]}" "${changed[@]}" --json > .ci/plan.json
-          matrix=$(jq -c '
-            .items as $items
-            | ($items | map(select(.cost == "fast"))) as $fast
-            | ($items | map(select(.cost != "fast"))) as $heavy
-            | ($items | map(.id + (if .shard == "" then "" else "@" + .shard end)) | join(" ")) as $order
-            | ($fast | map(select(.subject == "stage1")) | length) as $fastNative
-            | {item:
-                (if ($fast | length) == 0 then []
-                 else [{name:"core",
-                        refs:($fast | map(.id + (if .shard == "" then "" else "@" + .shard end)) | join(" ")),
-                        jobs:4,
-                        native:($fastNative > 0),
-                        order:$order}]
-                 end)
-                + ($heavy | map({name:(.id + (if .shard == "" then "" else "@" + .shard end)),
-                                 refs:(.id + (if .shard == "" then "" else "@" + .shard end)),
-                                 jobs:1,
-                                 native:(.subject == "stage1"),
-                                 order:$order}))
-              }
-            | if (.item | length) == 0 then
-                {item:[{name:"none",refs:"",jobs:1,native:false,order:""}]}
-              else . end' .ci/plan.json)
+          nix develop .#plan -c vuna-dev verify plan --profile "$PROFILE" "${args[@]}" "${changed[@]}" --max-jobs "$MAX_JOBS" --json > .ci/plan.json
+          # 装箱结果由 planner 给出（`groups`），CI 不再复制一份分组逻辑。
+          matrix=$(jq -c '{item: .groups}' .ci/plan.json)
           warm=$(jq -r '.warm // "compiler"' .ci/plan.json)
           side=$(jq -r '.side // ""' .ci/plan.json)
           native=$(jq -r '[.items[] | select(.subject == "stage1")] | length > 0' .ci/plan.json)
@@ -135,7 +117,7 @@ jobs:
           echo "warm=$warm" >> "$GITHUB_OUTPUT"
           echo "side=$side" >> "$GITHUB_OUTPUT"
           echo "native=$native" >> "$GITHUB_OUTPUT"
-          jq -c '{profile,side,warm,estimatedSeconds,items:(.items|length)}' .ci/plan.json > .ci/ci-scope.json
+          jq -c '{profile,side,warm,estimatedSeconds,items:(.items|length),jobs:(.groups|length)}' .ci/plan.json > .ci/ci-scope.json
           echo "=== verify profile=$PROFILE side=$side warm=$warm" >> "$GITHUB_STEP_SUMMARY"
           cat .ci/plan.json >> "$GITHUB_STEP_SUMMARY"
           case "$matrix" in
