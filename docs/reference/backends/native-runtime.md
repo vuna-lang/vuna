@@ -66,7 +66,9 @@ OOM / 内存预算报 live / limit / requested；除零报 lhs / rhs；数组越
   前自己 `chdir(dir)`，失败经 `pipe2(O_CLOEXEC)` 把负 errno 回传；`fork` +
   `execve("/bin/sh", ["-c", cmd])` + `wait4`；实参按 shell 单引号转义）、
   `@vuna@prim_eff_spawn`（`fork` + `execve("/proc/self/exe", argv)`）、`@vuna@prim_eff_wait`
-  （`wait4` 取退出码，被信号杀死按 1）、`@vuna@host@exitOp`。
+  （`wait4` 取退出码，被信号杀死按 1）、`@vuna@host@exitOp`。在跑的子进程进 pid 槽表
+  （`rt_child_pids`），父进程被 TERM / HUP / QUIT / INT 时由运行时转发、宽限、KILL 后按原
+  信号退出（见「资源限制」）。
 - spawn 的 argv：先数实参个数与字符串字节总数，再分配一块 leaf arena（指针数组 + NUL 结尾
   字符串池）；`spawn` / `spawnPiped` / `spawnPty` 共用这条路径，不再受线程 scratch 固定容量
   限制，容量不足也不会退化成静默的 127。
@@ -162,8 +164,16 @@ codegen**（同一 IR 的产物逐字节确定）。判定只看已发射的指�
   的 pid 记进 pid 槽表（64 槽、一把 futex 锁）。到点 SIGALRM handler 只在
   `getpgid(child)` 等于该 pid 时 `kill(-child, SIGKILL)` 收整组，否则只 `kill(child,
   SIGKILL)`；handler 只用 async-signal-safe 的 `getpgid` / `kill` / `write` / `exit_group`，
-  不分配。fork 到子进程 `setpgid` 之间的窗口用 `rt_sigprocmask` 屏蔽 SIGALRM 关掉。
+  不分配。fork 到子进程进表之间的窗口用 `rt_sigprocmask` 屏蔽 `rt_fork_block` 关掉。
 - 未装定时器时子进程留在父进程组，Ctrl-C / 终端作业控制语义不变。
+- 第一次起子进程时装上**终止信号转发**（幂等；没有子进程的程序行为不变）：HUP / INT / QUIT /
+  TERM 的 handler 先把信号转给 pid 槽表里在跑的子进程（INT 转发 INT，其余转发 TERM），宽限
+  0.5 s（25 × 20 ms，每片用 `wait4(WNOHANG)` 收掉已退出的）后仍在的一律 SIGKILL，最后恢复
+  该信号的默认处置并重发 —— 进程按原信号结束（`128+sig`），不会留下还在监听的路由层 /
+  插件。转发信号与 SIGALRM 共用 `rt_fork_block`：fork 前后屏蔽、子进程 `execve` 前解掉；
+  子进程**不**进新进程组，交互插件的终端归属与 Ctrl-C（raw 模式下是字节而非信号）不变。
+  handler 只用 async-signal-safe 的 `kill` / `wait4` / `nanosleep` / `rt_sigaction` /
+  `getpid`，不分配、不拿锁。
 - 口径边界：核数限制**不是 CPU 配额**（要限速用超时）；cgroup 只读 v2 挂载根的 `cpu.max`；
   超时是启动快照。
 
