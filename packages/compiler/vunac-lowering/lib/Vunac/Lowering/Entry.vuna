@@ -90,25 +90,26 @@ mainShowRtIr g =
   else
     Nothing
 
--- | 入口 lowering：有运行时 `main` 才产出 `IrEntry`。
-export lowerEntryOf : List DtDef -> Check (Maybe IrEntry)
-lowerEntryOf defs =
+-- | 入口 lowering：`entryMain` 是入口绑定全名（空串 = 没有入口）；找到才产出 `IrEntry`。
+export lowerEntryOf : String -> List DtDef -> Check (Maybe IrEntry)
+lowerEntryOf entryMain defs =
   let
     defTbl = defTable defs
-  in case findDtDef "main" defs of
-    Nothing => OkC Nothing
-    Just mainDef =>
-      case actionResultTyIn (dtDefType mainDef) of
-        Just p =>
-          let
-            innerTy = secondOf p
-            tags = mainRowTags (dtDefType mainDef)
-            handlers = append (filterMapRunHost tags) (filterMapErrorRunHost tags)
-            runName = mainRunNameOf tags
-          in OkC
-            (Just (IrEntry (mainShowIr defTbl innerTy) "main" True (Just runName) handlers tags))
-        Nothing =>
-          OkC $ Just $ IrEntry (mainShowIr defTbl (dtDefType mainDef)) "main" False Nothing [] []
+  in if entryMain == "" then
+    OkC Nothing
+  else
+    case findDtDef entryMain defs of
+      Nothing => OkC Nothing
+      Just mainDef =>
+        case actionResultTyIn (dtDefType mainDef) of
+          Just p =>
+            let
+              innerTy = secondOf p
+              tags = mainRowTags (dtDefType mainDef)
+              handlers = append (filterMapRunHost tags) (filterMapErrorRunHost tags)
+              runName = mainRunNameOf tags
+            in OkC $ Just $ IrEntry (mainShowIr defTbl innerTy) entryMain True (Just runName) handlers tags
+          Nothing => OkC $ Just $ IrEntry (mainShowIr defTbl (dtDefType mainDef)) entryMain False Nothing [] []
 
 -- main 行没有内建宿主标签时是纯动作：`runPure` 只收 `Eff []`；否则 handler 折叠后行里
 -- 一定带 `HostOp`（真 handler 把宿主行接到结果行尾），由未导出的 `runMain` 关闭。
