@@ -827,10 +827,10 @@ moduleNameOfPathIn roots path =
         base = slashesToDots rel
       in if base == "" then
         Nothing
-      else if rootPrefix root == "" then
-        Just (base, root)
       else
-        Just ("${rootPrefix root}.${base}", root)
+        let
+          name = if rootPrefix root == "" then base else "${rootPrefix root}.${base}"
+        in if validModuleName name then Just (name, root) else Nothing
 
 longestRootDir : List Root -> String -> Maybe Root -> Maybe Root
 longestRootDir [] _ best = best
