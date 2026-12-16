@@ -40,6 +40,7 @@
 | attr | 用途 |
 | --- | --- |
 | `vunac-bootstrap` | 自举锚点（stage 0）：解包 `bootstrap.lock` 指向的已发布二进制，只校验 `sha256` |
+| `vunac-stage1` / `vunac-stage2` / `vunac-stage3` | 自举链的三跳派生（上一跳编译器编当前源码，`--opt 3`）；`stage2 == stage3`，bump / release / 门禁共享缓存 |
 | `vuna-core-state` | 从 `packages/shared/core` 生成的两份内建产物（`CoreState` + `CoreSurface`） |
 | `vuna-builtin-artifact` | 上面那份产物的生成器（devShell 用它刷工作树） |
 | `vuna-version-module` / `vuna-build-version` | 构建期版本模块 / 完整版本串文件 |

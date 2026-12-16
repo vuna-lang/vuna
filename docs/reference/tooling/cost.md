@@ -257,9 +257,9 @@ blocker<TAB>size-unknown<TAB>4<TAB>Vuna.Fmt.Cli.sentinelCounts<TAB>Base.Data.Str
   删除报 `COST_STALE`）只报告，不失败；
 - `COST_OVER_BUDGET` 保留类别，当前没有预算输入，不会产生；
 - 只在 bump 与 release 跑（case `only:bump`、`cost = "slow"`），不进 PR 门禁；
-- 接受一条回归用 `$VUNA_ACCEPT`（逗号分隔 glob，按 `module.def` / `pkg:module.def`）或发布
-  `workflow_dispatch` 的 `accept` 输入；接受记录写进当版读数
-  `readings-<version>-accepted.json`，仓库不留「已接受」文件。
+- 接受一条回归用 `$VUNA_ACCEPT`（逗号分隔 glob，按 `module.def` / `pkg:module.def`）或
+  `verify.yml` 的 `accept` 输入（在 bump 分支上重跑门禁）；接受记录体现在当版 cost 读数里，
+  仓库不留「已接受」文件。
 
 ## `⊤` 的含义
 

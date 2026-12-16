@@ -56,8 +56,8 @@ profile 是一组预算内的选择规则，不是检查清单：
 | `pr` | PR 门禁 | `fast` + `standard` + `slow` 样本 | ≤ 10 min |
 | `merge` | 合并队列 | `pr` + 本次改动命中的包 / kind | ≤ 20 min |
 | `main` | 主分支推送兜底 | 全部 `fast` + `standard` | 预算内 |
-| `bump` | bump PR（发布前） | 全部登记项（不受 `only:*` 限制；挂起项走显式清单） | 不限 |
-| `release` | 发布门禁（tag 之前） | 全部登记项（不受 `only:*` 限制；挂起项走显式清单） | ≤ 90 min |
+| `bump` | bump PR（发布门禁；CI 的唯一全量门禁） | 全部登记项（不受 `only:*` 限制；挂起项走显式清单） | 不限 |
+| `release` | 本地复现发布全量 | 全部登记项（不受 `only:*` 限制；挂起项走显式清单） | ≤ 90 min |
 
 预算由 planner 强制：选定条目累计的 `estimatedSeconds` 超出 profile 预算时，planner 把放不下的
 检查移入 `deferred[]`，并标注承接它下一个 profile。`main` 保底覆盖全部 `fast` + `standard`，
@@ -97,7 +97,7 @@ exit = 0
   `deferred`——后者任何 profile 都不选，只有 `--check` 能手动跑，用在「已知长期红、还没修完」
   的检查上。写错的名字不会被任何 profile 选中、检查会静默失效，`verify validate` 拒绝未知取值。
 - `bump` / `release` 是**不看 `only:*`** 的 profile：它们选择全部登记项，唯一的例外是
-  `deferred`。`bump` 是发布前在 bump PR 上跑的一次性全量门禁，`release` 是 tag 之前的兜底。
+  `deferred`。`bump` 是发布前在 bump PR 上跑的唯一全量门禁；`release` 保留为本地复现。
   每一条 `deferred` 都必须在 `checks/data/release-omissions.toml` 里带 issue 登记；漏登记
   （静默漏检）与修好后没删条目（清单过期）都会被 `verify validate` 拒绝。
 - `shard` / `sample` / `warm:*`：是否可切分、是否作为 `slow` 样本参与 `pr`、执行前预热组。
@@ -145,7 +145,7 @@ exit = 0
   每个 job 都要独立的 runner、checkout 与预热，超出并发额度只会排队，所以 CI 固定传
   `--max-jobs 12`；组内由 `jobs` 个 check 并行。
 - `deferred[]`：因预算未进入本次计划、由 `owner` 指定的 profile 承接。
-- `omitted[]`：`release` profile 显式挂起的检查（`name` + `issue`），来自
+- `omitted[]`：`bump` / `release` profile 显式挂起的检查（`name` + `issue`），来自
   `checks/data/release-omissions.toml`；只有 `release` 会输出非空。
 
 ## 分区与预热

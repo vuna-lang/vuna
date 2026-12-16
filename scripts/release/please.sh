@@ -2,15 +2,17 @@
 # 版本发布的第一步：生成 **bump PR**（只改 `vuna.toml` 的 workspace 版本）。
 #
 # 用法（在副 worktree 内、工作树干净）:
-#   scripts/release/please.sh <version> [--arm]
+#   scripts/release/please.sh <version> [--no-merge]
 #
 # 做的事：切 `release/<version>` → 改 workspace 版本 → 跑发布门禁（序列 / 正式版 TODO /
 # CHANGELOG / BOOTSTRAP-TODO）→ 把这一版的发布说明写进 PR 正文（正式版取 `CHANGELOG.md` 段落，预览版取
-# `git log`）→ 提交 → 用 `pr.sh open` 开 PR。
+# `git log`）→ 提交 → 用 `pr.sh open` 开 PR → 等 `verify / gate` 绿 → **直接 rebase 合并**
+# （`--admin` 绕过合并队列：bump 必须在同一 base 上合并，否则 release 的 proof 对不上）。
 #
-# 合并之后 `.github/workflows/release.yml` 在**这个合并提交**上构建全部产物、打 tag、发布
-# Release，然后自动开一个只改 `bootstrap.lock` 的 PR 把锚点指到这一版。构建失败只浪费一个
-# 版本号：修好后重新 bump 即可。
+# bump PR 的门禁是 `bump` profile：构建这一版的 stage2（与 stage3 逐字节相同）并在它上面跑
+# 全部登记项，通过后留下 `proof-<digest>`。合并之后 `.github/workflows/release.yml` 只校验
+# proof、组装产物、打 tag、发布 Release，然后自动开一个只改 `bootstrap.lock` 的 PR 把锚点
+# 指到这一版。门禁没过就不要合；失败只浪费一个版本号，修好后重新 bump 即可。
 #
 # 正式版要求 `CHANGELOG.md` 已有 `## [<version>]` 段；预览版不需要（notes 由 git log 生成）。
 set -eu
@@ -35,12 +37,10 @@ esac
 version=$1
 shift
 
-wait_args="--no-wait"
-arm=0
+merge=1
 for arg in "$@"; do
   case "$arg" in
-    --arm) arm=1 ;;
-    --wait) wait_args="" ;;
+    --no-merge) merge=0 ;;
     -h | --help)
       usage
       exit 0
@@ -64,6 +64,7 @@ prev_branch=$(git rev-parse --abbrev-ref HEAD)
 branch="release/$version"
 
 git switch -c "$branch" origin/main
+base_main=$(git rev-parse origin/main)
 
 abort() {
   say "$*；切回 $prev_branch"
@@ -98,9 +99,9 @@ case "$gate_status" in
     ;;
 esac
 
-say "发布计划预览（release profile）"
+say "发布计划预览（bump profile）"
 plan_status=0
-nix run .#vuna-dev -- verify plan --profile release >"$tmp/plan" 2>"$tmp/plan.err" || plan_status=$?
+nix run .#vuna-dev -- verify plan --profile bump >"$tmp/plan" 2>"$tmp/plan.err" || plan_status=$?
 if [ "$plan_status" -eq 0 ]; then
   say "发布计划：$(grep -c '^check:' "$tmp/plan" || true) 项，$(grep -c '^omitted:' "$tmp/plan" || true) 条挂起"
 else
@@ -143,9 +144,9 @@ git push -q origin "$branch"
   cat "$tmp/gate"
   echo '```'
   echo
-  echo "## 发布计划（release profile）"
+  echo "## 发布计划（bump profile）"
   echo
-  echo 'release.yml 在 tag 之前用这份计划跑全量门禁；omitted 是显式挂起（带 issue）。'
+  echo 'bump PR 用这份计划跑全量门禁；omitted 是显式挂起（带 issue）。'
   echo
   echo '```text'
   cat "$tmp/plan"
@@ -153,9 +154,35 @@ git push -q origin "$branch"
 } >"$tmp/body"
 
 say "开 PR"
-if [ "$arm" = 1 ]; then
-  scripts/github/pr.sh open --body-file "$tmp/body" --no-issue $wait_args
-else
-  # bump PR 默认不 arm：发布说明与版本号需要人审后再合。
-  scripts/github/pr.sh open --body-file "$tmp/body" --no-issue --no-arm $wait_args
+scripts/github/pr.sh open --body-file "$tmp/body" --no-issue --no-arm --no-wait
+
+if [ "$merge" = 0 ]; then
+  say "已开 PR（--no-merge：门禁绿后手动 rebase 合并）"
+  exit 0
 fi
+
+pr=$(gh pr view "$branch" --json number --jq .number)
+say "等 bump 门禁（verify / gate，PR #$pr）"
+# 新开的 PR 上 required check 还没注册时 `gh pr checks` 会直接报“没有检查”；
+# 这里只等它出现（最多两分钟），状态仍交给 --watch。
+n=0
+while [ "$(gh pr checks "$pr" --required --json name --jq 'length' 2>/dev/null || echo 0)" -eq 0 ]; do
+  n=$((n + 1))
+  if [ "$n" -ge 12 ]; then
+    say "required check 两分钟内没有注册；检查 verify.yml 是否触发"
+    exit 1
+  fi
+  sleep 10
+done
+if ! gh pr checks "$pr" --required --watch --interval 30; then
+  say "bump 门禁未通过；修好后重新运行本脚本（不要合入现在的 PR）"
+  exit 1
+fi
+
+say "门禁绿，直接 rebase 合并（绕过合并队列）"
+git fetch origin --quiet
+if [ "$(git rev-parse origin/main)" != "$base_main" ]; then
+  say "main 已前进（$base_main → $(git rev-parse --short origin/main)）：合并后的 tree 会变，proof 对不上；先 rebase bump 分支再重跑门禁"
+  exit 1
+fi
+gh pr merge "$pr" --rebase --admin
