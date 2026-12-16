@@ -19,6 +19,7 @@ import Vuna.Dev.Verify.Run as Run
 import Vuna.Toolkit.Changed.Compute
 import Vuna.Toolkit.Changed.Graph
 import Vuna.Toolkit.Changed.Model
+import Vuna.Toolkit.Changed.Trace as Trace
 import Vunac.Base.Check
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
@@ -497,14 +498,24 @@ planFromArgs reg parsed =
           explicit = if changed == [] then flagValues parsed "label" else filter isNonPathLabel (flagValues parsed "label")
           labels = nubNames $ append changed explicit
           names = flagValues parsed "check"
-          scope =
-            case changedR of
-              Nothing => noScope
-              Just cr => scopeOf profile.profileChangedScope cr
           selected = if names /= [] then mapMaybe (findCheck reg) (map refName names) else selectedSpecs profile labels reg.registryChecks
           needSuite = anySelectFrom FromSuite selected
           needPkg = anySelectFrom FromPkg selected
         in do
+          modsR <-
+            case changedR of
+              Nothing => pure ([], True)
+              Just cr => Trace.changedModulesOf reg.registryRoot cr.crFiles
+          traceTable <-
+            case changedR of
+              Nothing => pure []
+              Just _ => Trace.loadTrace reg.registryRoot
+          let
+            usable = secondOf modsR && Trace.modulesCovered (firstOf modsR) (Trace.coveredIn traceTable)
+            scope =
+              case changedR of
+                Nothing => noScope
+                Just cr => scopeOf profile.profileChangedScope (firstOf modsR, usable) cr
           suiteR <- if needSuite then loadSuiteCases reg else pure (OkC [])
           case suiteR of
             ErrC e => pure (ErrC e)

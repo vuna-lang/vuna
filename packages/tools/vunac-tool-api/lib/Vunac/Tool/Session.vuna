@@ -7,7 +7,7 @@ module Vunac.Tool.Session where
 export import Vunac.Driver.Compile.ToolSession (ToolContext(..), depIfacesForToolProgram, depIfacesForToolSource, depIfacesForToolSourceDetailed, sourceInfoForPath, toolNowSec, sourceFresh, toolSessionFresh, toolCleanOwnModules, toolWriteModuleState, toolWriteElabUnitCold)
 export import Vunac.Driver.Dt.Check (CheckedPackage(..), dtCheck, dtCheckEntrySourceIncremental, dtCheckModuleFile, dtCheckSource, dtCheckSourceChecked, dtCheckSourceIncremental, dtCheckTargetParts, dtElabSourceIncremental, dtFileHasModuleHeader, dtSourceHasModuleHeader)
 export import Vunac.Driver.Dt.ElabStart (depProgramsOf, depStartOf)
-export import Vunac.Driver.Dt.Load (CheckTarget(..))
+export import Vunac.Driver.Dt.Load (CheckTarget(..), ResolvedProject(..), dtLoadParts)
 export import Vunac.Driver.Dt.Eval (dtEvalExpr, dtEvalExprInfo, dtEvalExprInfoWithAuxCache, dtEvalFile, dtEvalSourceIncremental)
 export import Vunac.Driver.Dt.Repl (dtBindingTypes, dtElabSourceTolerant, dtInferDefTypes)
 export import Vunac.Driver.Dt.SessionCache (AuxCache(..))

@@ -7,6 +7,7 @@ module Vuna.Dev.Verify.Inventory where
 
 import Base
 import Vuna.Dev.Verify.Catalog
+import Vuna.Toolkit.Changed.Trace as Trace
 import Vunac.Base.Check
 import Vuna.Json
 import qualified Test.Schedule as Schedule
@@ -47,7 +48,8 @@ loadCases reg args file =
               OkC cases =>
                 do
                   weighted <- attachWeights reg cases
-                  pure $ OkC $ map (relativize reg.registryRoot) weighted
+                  traced <- attachTraces reg weighted
+                  pure $ OkC $ map (relativize reg.registryRoot) traced
 
 -- | 内部：把绝对输入路径压成仓库根相对（suite 清单已经相对，绝对路径是包内清单的原样值）。
 relativize : String -> InventoryCase -> InventoryCase
@@ -88,7 +90,8 @@ inventoryCaseOf json =
             Just costJson =>
               case jsonAsStr costJson of
                 Nothing => Nothing
-                Just cost => Just $ InventoryCase id cost (backendsOf json) 0 (inputsOf json)
+                Just cost =>
+                  Just $ InventoryCase id cost (backendsOf json) 0 (inputsOf json) Nothing
 
 -- | 内部：贴实测权重（查表口径见 `Test.Schedule.lookupCost`）。
 attachWeights : {r : Row} -> Registry -> List InventoryCase -> Eff (EffLabel FsOp :: r) (List InventoryCase)
@@ -98,6 +101,23 @@ attachWeights reg cases =
     baseline <- readCostFile "${reg.registryRoot}/checks/ledger/costs.baseline"
     let table = append local baseline
     pure (map (weightOfCase table) cases)
+
+-- | 内部：贴新鲜模块 trace；摘要对不上或没有 trace 时保持 `Nothing`（保守）。
+attachTraces : {r : Row} -> Registry -> List InventoryCase -> Eff (EffLabel FsOp :: r) (List InventoryCase)
+attachTraces reg cases =
+  do
+    table <- Trace.loadTrace reg.registryRoot
+    mapM (attachTrace reg table) cases
+
+-- | 内部：单条 case 的 trace 摘要核对。
+attachTrace : {r : Row} -> Registry -> List (String, Trace.TraceEntry) -> InventoryCase -> Eff (EffLabel FsOp :: r) InventoryCase
+attachTrace reg table c =
+  case Trace.lookupTrace c.invName table of
+    Nothing => pure c
+    Just entry =>
+      do
+        digest <- Trace.digestPaths (map (Trace.absPath reg.registryRoot) c.invInputs)
+        pure $ if digest == entry.teDigest then { c | invModules = Just entry.teModules } else c
 
 -- | 内部：给一个 case 贴权重（缺省 0 = 回落 cost 层）。
 weightOfCase : List (String, Int) -> InventoryCase -> InventoryCase

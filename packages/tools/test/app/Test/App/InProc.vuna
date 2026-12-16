@@ -25,6 +25,7 @@ import Vunac.Tool.Session
 import Vunac.Tool.Build
 import Vunac.Base.Diagnostic.Dedupe
 import Vunac.Frontend.Packages.Pkg
+import Vunac.Loader.Modules
 import Vunac.Frontend.Parser
 import Vuna.Toolkit.FixityCache
 import Vuna.Lint.Config
@@ -102,6 +103,38 @@ checkFile path =
                   case checked of
                     ErrC e => ErrC e
                     OkC ws => OkC (fileShown path ws)
+                )
+
+-- | case 的模块 trace：只加载（不精化）并取实际加载到的模块名。
+--
+-- 入口文件走 `dtLoadParts`（无模块头、允许 `main`）；带 `module` 头的库模块走
+-- `dtCheckSourceChecked`（与 `checkFile` 同一分派）。加载失败（语法错误夹具）时调用方
+-- 按「trace 不可信」保守处理。
+export modulesForFile : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List String))
+modulesForFile path =
+  do
+    ctxR <- contextForFile path
+    case ctxR of
+      ErrC e => pure (ErrC e)
+      OkC ctx =>
+        do
+          moduleFile <- dtFileHasModuleHeader path
+          if moduleFile then
+            do
+              text <- fsReadFile path
+              checked <- dtCheckSourceChecked ctx path text
+              pure (
+                  case checked of
+                    ErrC e => ErrC e
+                    OkC p => OkC (map moduleNameOf (secondOf p).checkedModules)
+                )
+          else
+            do
+              loaded <- dtLoadParts ctx (TargetEntry path)
+              pure (
+                  case loaded of
+                    ErrC e => ErrC e
+                    OkC p => OkC (map moduleNameOf p.rpModules)
                 )
 
 -- | 包目录 check：`vuna check <dir>` 的单包路径（workspace 展开由调用方决定）。

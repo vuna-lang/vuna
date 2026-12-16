@@ -33,6 +33,7 @@ import Test.App.Pipeline.Check as TCheck
 import Test.App.Pipeline.Env as VEnv
 import Test.App.Pipeline.Error as TError
 import Test.App.Pipeline.Golden as TGolden
+import Vuna.Toolkit.Changed.Trace as ChangedTrace
 import Test.App.Pipeline.Lint as TLint
 import Test.App.Pipeline.Runtime as TRuntime
 import Test.App.Pipeline.Bootstrap as TBootstrap
@@ -1527,4 +1528,21 @@ discoverCases suite =
   in do
     base <- concatMapEff (discoverFamily suite) suite.suiteFamilies
     hasBootstrap <- pathExistsFile bootstrapPath
-    pure (append base (if hasBootstrap then bootstrapCase else []))
+    pure $ map withCaseDirInput $ append base (if hasBootstrap then bootstrapCase else [])
+
+-- | 内部：把夹具所在目录也登记为输入——同目录的 `lib/` / `app/` / `vuna.toml` 变化必须
+-- 命中该 case（`--changed` 的路径匹配与模块 trace 的摘要都读这份输入）。
+withCaseDirInput : Case -> Case
+withCaseDirInput c =
+  case firstVunaInput c.caseInputs of
+    Nothing => c
+    Just src => { c | caseInputs = nubNames (ChangedTrace.dirOfPath src :: c.caseInputs) }
+
+-- | case 的源码入口：输入里的第一个 `.vuna` 文件。
+export caseSourceOf : Case -> Maybe String
+caseSourceOf c = firstVunaInput c.caseInputs
+
+-- | 内部：输入里的第一个 `.vuna` 文件。
+firstVunaInput : List String -> Maybe String
+firstVunaInput [] = Nothing
+firstVunaInput (p :: rest) = if endsWith ".vuna" p then Just p else firstVunaInput rest

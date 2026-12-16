@@ -25,7 +25,7 @@ testChangePaths files = mapMaybe testPathOf files
 testPathOf : FileChange -> Maybe String
 testPathOf f = if kindEq f.fcKind CTest then Just f.fcPath else Nothing
 
--- | case 是否被本次改动命中。
+-- | case 是否被本次改动命中（只看 owner 与输入路径）。
 export caseTouched : List String -> List String -> List FileChange -> String -> List String -> Bool
 caseTouched dirs testDirs files owner inputs =
   memName owner dirs || memName owner testDirs || anyPathTouch (testChangePaths files) inputs
@@ -40,3 +40,30 @@ anyPathTouch (changed :: rest) inputs =
 anyInput : String -> List String -> Bool
 anyInput _ [] = False
 anyInput changed (input :: rest) = if pathTouches changed input then True else anyInput changed rest
+
+-- | 模块 trace 参与后的命中判定。
+--
+-- `traceMods` 是调用方按输入摘要核对过的新鲜 trace：
+--   * `Nothing`（没有 / 过期）与空列表（加载失败，例如语法错误夹具）都保守命中；
+--   * `Just mods` 只在改动代码能映射到模块名时收紧到 `mods`。
+-- `traceUsable = False` 表示不能收紧：改动的代码文件映射不出模块名（入口文件、语法
+-- 错误等），或某个改动模块没有任何 trace 覆盖（编译器内部模块）。这时按包级跑。
+export caseTouchedTraced : List String -> List String -> List FileChange -> String -> List String -> Maybe (List String) -> List String -> Bool -> Bool
+caseTouchedTraced dirs testDirs files owner inputs traceMods changedMods traceUsable =
+  let
+    inOwnerScope = memName owner dirs || memName owner testDirs
+    pathHit = anyPathTouch (testChangePaths files) inputs
+  in if not (inOwnerScope || pathHit) then
+    False
+  else if pathHit then
+    True
+  else
+    case traceMods of
+      Nothing => True
+      Just [] => True
+      Just mods => if not traceUsable then True else anyModuleHit mods changedMods
+
+-- | 内部：trace 模块与改动模块是否有交集。
+anyModuleHit : List String -> List String -> Bool
+anyModuleHit [] _ = False
+anyModuleHit (m :: rest) changed = if memName m changed then True else anyModuleHit rest changed
