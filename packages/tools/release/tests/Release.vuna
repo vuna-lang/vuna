@@ -139,11 +139,23 @@ gateText release =
 countErrors : List String -> String
 countErrors errors = strFromInt (List.length errors)
 
--- | @name release/todo-skip-version
-export case_todo_skip_version : Test.Case.TestFn
-case_todo_skip_version =
+-- | @name release/todo-preview-not-gated
+export case_todo_preview_not_gated : Test.Case.TestFn
+case_todo_preview_not_gated =
   check
-    (expectContains "todo-skip-version" "0.1.2-alpha.13 <= 0.1.2-beta.1" (errorText (todoErrors "0.1.2-beta.1" "## 0.1.2-alpha.13\n\n- [ ] (#812) 用新语法重写入口\n")))
+    (expectEq "todo-preview-not-gated" "0" (countErrors (todoErrors "0.1.2-beta.1" "## 0.1.2-alpha.13\n\n- [ ] (#812) 用新语法重写入口\n")))
+
+-- | @name release/todo-stable-gates-earlier
+export case_todo_stable_gates_earlier : Test.Case.TestFn
+case_todo_stable_gates_earlier =
+  check
+    (expectContains "todo-stable-gates-earlier" "0.1.2-alpha.13 < 正式版 0.1.2" (errorText (todoErrors "0.1.2" "## 0.1.2-alpha.13\n\n- [ ] (#812) 用新语法重写入口\n")))
+
+-- | @name release/todo-stable-allows-same-version
+export case_todo_stable_allows_same_version : Test.Case.TestFn
+case_todo_stable_allows_same_version =
+  check
+    (expectEq "todo-stable-allows-same-version" "0" (countErrors (todoErrors "0.1.2" "## 0.1.2\n\n- [ ] (#812) 用新语法重写入口\n")))
 
 -- | @name release/todo-heading-must-be-version
 export case_todo_heading_must_be_version : Test.Case.TestFn
@@ -183,7 +195,13 @@ itemIssueText item =
 export case_bootstrap_marker : Test.Case.TestFn
 case_bootstrap_marker =
   check
-    (expectEq "bootstrap-marker" "1|0|0" "${countErrors (Bootstrap.checkMarkers (v "0.1.2-beta.1") (firstOf (Bootstrap.scanText "a.vuna" "-- BOOTSTRAP-TODO(0.1.2-alpha.13): x\n")))}|${countErrors (secondOf (Bootstrap.scanText "a.vuna" "-- BOOTSTRAP-TODO(0.1.2-alpha.13): x\n"))}|${countErrors (Bootstrap.checkMarkers (v "0.1.2-beta.1") (firstOf (Bootstrap.scanText "a.vuna" "-- BOOTSTRAP-TODO(0.1.3): x\n")))}")
+    (expectEq "bootstrap-marker" "0|1|0|0" "${countErrors (Bootstrap.checkMarkers (v "0.1.2-beta.1") (firstOf (Bootstrap.scanText "a.vuna" "-- BOOTSTRAP-TODO(0.1.2-alpha.13): x\n")))}|${countErrors (Bootstrap.checkMarkers (v "0.1.2") (firstOf (Bootstrap.scanText "a.vuna" "-- BOOTSTRAP-TODO(0.1.2-alpha.13): x\n")))}|${countErrors (Bootstrap.checkMarkers (v "0.1.2") (firstOf (Bootstrap.scanText "a.vuna" "-- BOOTSTRAP-TODO(0.1.3): x\n")))}|${countErrors (Bootstrap.checkMarkers (v "0.1.2") (firstOf (Bootstrap.scanText "a.vuna" "-- BOOTSTRAP-TODO(0.1.2): x\n")))}")
+
+-- | @name release/bootstrap-marker-format
+export case_bootstrap_marker_format : Test.Case.TestFn
+case_bootstrap_marker_format =
+  check
+    (expectEq "bootstrap-marker-format" "1" (countErrors (secondOf (Bootstrap.scanText "a.vuna" "-- BOOTSTRAP-TODO(nope): x\n"))))
 
 -- | @name release/workspace-version
 export case_workspace_version : Test.Case.TestFn

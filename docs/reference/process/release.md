@@ -67,24 +67,26 @@
 
 ## 5. 待办与 `BOOTSTRAP-TODO`
 
-`TODO.md` 按目标版本分组，条目的目标版本 = **必须在这次发布完成**（比较用 `≤`，中文
-「以下」含边界）；发布门禁要求目标版本 ≤ 本次发布版本的条目全部完成并从文件删除。
-跳过中间版本发布时（例如 `alpha.13` 跳到 `beta.1`），被跳过版本的目标同样生效。
+`TODO.md` 按允许版本分组，条目的允许版本 = **在该版本发布之后才可以开始做**。预览版
+（alpha / beta / rc）发布只校验结构；正式版 R 发布时，允许版本严格小于 R 的条目必须全部
+完成并从文件删除（允许版本等于 R 的条目要等 R 发布后才放开）。被跳过的中间版本不改变
+这条比较。
 
-**每个条目都必须有目标版本**：`##` 标题只能是合法版本，没有「未排期」这种分区——排不上
-版本的工作留在 issue backlog（`status:todo` + `needs-refinement`），不写进 `TODO.md`。
+**每个条目都必须有允许版本**：`##` 标题只能是合法版本，没有「未排期」这种分区——还不知道
+要等哪个版本的工作留在 issue backlog（`status:todo` + `needs-refinement`），不写进 `TODO.md`。
 
 跨多个版本的 issue 打 `need-release` 标签，并在条目里用 `(#N)` 带上 issue 号。
 
-源码里「等下一次发布才能做」的改动写成：
+源码里「等某个版本发布之后才能做」的改动写成：
 
 ```text
--- BOOTSTRAP-TODO(0.1.2-alpha.13): 用新语法重写入口（alpha.12 已支持解析）
+-- BOOTSTRAP-TODO(0.1.2-alpha.12): 用新语法重写入口
 ```
 
-它的目标版本语义与 `TODO.md` 相同。出现这种标记的典型场景：某个新语法在本次发布里只
-加了**解析与检查**，但源码自己还不能用——自举锚点（上一版发布的编译器）不认识它；等含解析器
-的版本发布、锚点前进之后，才能在后续 PR 里使用。
+它的允许版本语义与 `TODO.md` 相同：只有正式版按 `允许版本 < 发布版本` 清零，预览版不拦截。
+出现这种标记的典型场景：某个新语法在 `0.1.2-alpha.12` 里只加了**解析与检查**，但源码自己
+还不能用——自举锚点（上一版发布的编译器）不认识它；等含解析器的 `0.1.2-alpha.12` 发布、
+锚点前进之后，才能在后续 PR 里使用。
 
 ## 6. CHANGELOG
 
@@ -106,7 +108,7 @@ changelog：它们的发布说明由 `git log v<上一个发布>..HEAD` 现生�
 | 阶段 | 触发 | 做什么 |
 | --- | --- | --- |
 | 1. bump PR | `scripts/release/please.sh <version>` | 只改 `vuna.toml` 的 workspace 版本；PR 正文带这一版的发布说明（正式版取 `CHANGELOG.md` 段落，预览版取 `git log`）与 release 计划预览（条目数 / 挂起清单）供审核 |
-| 2. preflight | `release.yml` | 读版本、钉住发布提交、读构建版本串、跑 `vuna-release check`（序列 / TODO / CHANGELOG / BOOTSTRAP-TODO）；已发布的版本直接跳过 |
+| 2. preflight | `release.yml` | 读版本、钉住发布提交、读构建版本串、跑 `vuna-release check`（序列 / 正式版 TODO / CHANGELOG / BOOTSTRAP-TODO）；已发布的版本直接跳过 |
 | 3. chain | `release.yml` | 自举链 stage0（`bootstrap.lock`）→ stage1 → stage2 → stage3，断言 stage2 == stage3；打包发布资产（`vunac-<version>` + `.s` 审计 + meta）与门禁用的本版编译器（stage2） |
 | 4. gate | `release.yml` → `_verify.yml` | 在**同一个提交**、**这一版自己的编译器**上跑 `release` profile：全部登记项（含 `only:pr` / `only:nightly` 的切片与两个性能 check）；`only:deferred` 只能从 `checks/data/release-omissions.toml` 显式挂起 |
 | 5. bundle | `release.yml` | 用本版编译器作锚点（`VUNA_BOOTSTRAP_LOCAL`）重建 `.#vuna`：编译器 / 插件 / 库包 store 三处同源 |
@@ -189,9 +191,9 @@ tag 指向的提交里 `bootstrap.lock` 还是**上一版**（锚点直推在 ta
 | `vuna-release channel <name> <tag>...` | 由已发布 tag 解析通道指向 |
 | `vuna-release check --release <version> [--tag T]... [--todo P] [--changelog P] [--source D]... [--allow-published]` | 发布门禁 |
 
-`check` 一次跑完四类门禁：发布序列（严格递增）、`TODO.md`（结构 + 目标版本）、
-`CHANGELOG.md`（正式版必须成段）、源码 `BOOTSTRAP-TODO`（目标版本清零）。它不碰网络、
-不跑 git：已发布 tag 由调用方传入，源码目录缺省是 `packages`。
+`check` 一次跑完四类门禁：发布序列（严格递增）、`TODO.md`（结构 + 正式版允许版本）、
+`CHANGELOG.md`（正式版必须成段）、源码 `BOOTSTRAP-TODO`（正式版按 `允许版本 < 发布版本`
+清零）。它不碰网络、不跑 git：已发布 tag 由调用方传入，源码目录缺省是 `packages`。
 
 `--allow-published` 是常驻检查的口径：`--release` 等于最近一次发布时不算错（发布之间的
 常态），只有更低的版本才是序列错误。`checks.release-gate` 在每次门禁里用它；发布 job 与

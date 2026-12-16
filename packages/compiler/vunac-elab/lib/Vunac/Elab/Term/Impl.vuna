@@ -3256,7 +3256,7 @@ rowSubValue ec fuel actual expected =
 -- | 自动行 lift：`actual : Eff r a` 遇到期望 `Eff (Cons e r) a` 时返回插入
 -- `Base.Effect.Core.weaken` 的项与 conv 解出的 Ec；条件不满足 / weaken 不可见 / 期望为空行时
 -- 返回 Nothing。
--- BOOTSTRAP-TODO(0.1.0-alpha.5): 行合一接管后删除 tryEffLift 的 check 方向兜底（#1152 删除清单）。
+-- BOOTSTRAP-TODO(0.1.0-alpha.4): 行合一接管后删除 tryEffLift 的 check 方向兜底（#1152 删除清单）。
 tryEffLift : Ctx -> List (String, Term) -> Ec -> Value -> Value -> Term -> Maybe (Term, Ec)
 tryEffLift ctx globals ec expected actual term =
   case globalsLookup effWeakenName globals ec of
