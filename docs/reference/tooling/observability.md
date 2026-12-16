@@ -26,7 +26,7 @@ span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个�
 | O9 | 采样覆盖**所有 domain**：每个 domain 一条样本环（按线程 id 注册到全局表，信号处理器只写固定槽位），`ITIMER_PROF` + `SIGPROF` 由内核投递到正在消耗 CPU 的 domain，`args.domain` 记录来源，停止时合并所有环 | 信号投递由内核调度，短窗口内不保证每个 domain 都命中；阻塞 I/O 的归因靠 span 墙钟，不靠采样 |
 | O10 | 内存观测 = 堆计数器（live / 累计分配，便宜、确定）+ 可选的分配栈（level 3，按分配字节数抽样）+ 进程 RSS / 峰值 RSS（`${VUNA_OBS_PROC:-/proc}/self/status` 的 `VmRSS` / `VmHWM`） | 一次读 procfs 同时给当前与峰值，不额外引入 `getrusage`；非 Linux / procfs 读不到时写 `vuna.mark.mem.rss.unavailable`，不伪造读数 |
 | O11 | **不提供 live 调试服务**：trace 只经离线工具消费——`summarize` / `validate` / `convert`（含 `--to cpuprofile`，供 Chrome DevTools 之类的外部工具打开） | 观测面只维护一条离线 trace 通道，不引入第二套调试协议 |
-| O12 | **native 后端实现 level 1–2 的叶子事件**（mark / counter / span，含 label 与嵌套；`obsSpan` 应用 thunk 并包住事件）、**CPU / 内存采样**（样本带沿 `rbp` 链展开的栈）与 **GC / RSS 读数**：CPU 走 `ITIMER_PROF` + SIGPROF，内存走分配钩子按字节数抽样，`sampleStop` 写 `heap.words` / `alloc.words` / `rss_bytes` / `peak_rss_bytes`；所有事件受 `VUNA_OBS_MAX_BYTES` 硬上限保护；wasm 的 **obs** 仍是全 no-op 桩（文本日志不受影响） | native 的 trace 走 `vuna-obs 1` schema；每事件一次 `write`、关闭路径一次整数比较。栈帧是 PC 字符串（叶在前，返回地址已 `-1` 指回 `call`），用 `addr2line -e <bin> <pc>` 归因（静态产物保留符号）。wasm 的 span 只透传 thunk，不写事件 |
+| O12 | **native 后端实现 level 1–2 的叶子事件**（mark / counter / span，含 label 与嵌套；`obsSpan` 应用 thunk 并包住事件）、**CPU / 内存采样**（样本带沿 `rbp` 链展开的栈）与 **GC / RSS 读数**：CPU 走 `ITIMER_PROF` + SIGPROF，内存走分配钩子按字节数抽样，`sampleStop` 写 `heap.words` / `alloc.words` / `rss_bytes` / `peak_rss_bytes`；入口的两条离开路径（`selfExit` / 正常返回）在结束时补一次 flush（采样仍在跑就走 `sampleStop`）；所有事件受 `VUNA_OBS_MAX_BYTES` 硬上限保护；wasm 的 **obs** 仍是全 no-op 桩（文本日志不受影响） | native 的 trace 走 `vuna-obs 1` schema；每事件一次 `write`、关闭路径一次整数比较。栈帧是 PC 字符串（叶在前，返回地址已 `-1` 指回 `call`），用 `addr2line -e <bin> <pc>` 归因（静态产物保留符号）。wasm 的 span 只透传 thunk，不写事件；wasm 的采样同样是 no-op 桩，退出 flush 没有可写的东西 |
 | O13 | `--obs` 系旗标由**运行时读原始 argv**；跨进程只认 env（`VUNA_OBS`）；文本日志只认 `VUNA_LOG*` env，没有 argv 开关 | ambient 配置是既定取舍（DEC-log-ambient）；子进程由 `vuna-dev obs run` 负责设 env |
 | O14 | 应用面库层放在生态包 `vuna-obs`（模块 `Obs`），**标准库不内置观测 API** | 标准库只留语言/运行时；运行时原语仍是契约，编译器用 `Vunac.Base.CompilerObs` 自带包装，不依赖生态包 |
 
@@ -167,9 +167,10 @@ span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个�
   停止时合并为同一份 trace，`args.domain` 是线程 id（线程结束后 id 可被复用）；停止时各发一条
   `ph:"C"` `vuna.counter.sample.cpu` / `.mem`，`args.value` 是**所有 domain 合计**的样本数；每个 domain
   的环只保留最后 4096 条，`vuna.mark.obs.sample.window.<kind>` 给出 `seen` / `kept` / `first` / `last`
-  覆盖窗口（不是全程均匀抽样）；
+  覆盖窗口（不是全程均匀抽样）。**入口离开宿主层时（`selfExit` 与正常返回）若采样仍在跑，运行时
+  按同一条 `sampleStop` 路径停表并写出样本**——不需要应用自己再补一次停止；
 - 进程内存（`ph:"C"`）：`vuna.counter.mem.rss_bytes` / `vuna.counter.mem.peak_rss_bytes`，`args.value`
-  是字节数；在 `sampleStop` 读一次；若进程已有事件（trace 已启动）但没走过 `sampleStop`，退出时再读一次。
+  是字节数；在 `sampleStop` 读一次（入口退出时若采样仍在跑，同一条路径会补读）。
   读不到（非 Linux / `VUNA_OBS_PROC` 指向的路径没有 `self/status`）时发 `ph:"i"` `vuna.mark.mem.rss.unavailable`，
   不写零值；
 - 标记（`ph:"i"`）：用户/编译器自定义名字（`vuna.mark.*` 前缀可选）。
@@ -218,10 +219,14 @@ span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个�
   `vuna.counter.alloc.words`（启动以来累计分配字节 / 8）、
   `vuna.counter.mem.rss_bytes` / `.peak_rss_bytes`（读 `${VUNA_OBS_PROC}/self/status` 的
   `VmRSS` / `VmHWM`，读不到写 `vuna.mark.mem.rss.unavailable`）。
+  入口离开宿主层的两条路径（`selfExit` / 正常返回）在结束前调一次 `obs_exit_flush`：
+  采样仍在跑就调同一个 `sampleStop` 停表并写出；没开采样时只有两次 load + 一个分支
+  （不读 env、不建 trace 文件）。所以应用不需要在每条退出路径上自己补 `sampleStop`。
   所有事件都受 `VUNA_OBS_MAX_BYTES`（缺省 64 MiB）硬上限保护：超过后写一条
   `vuna.mark.obs.trace.truncated` 并停止继续写，采样槽数与单条栈深（16 帧）另有固定上限。
 - **wasm** 的 obs 仍是全 no-op：`span` / `spanLab` 应用 thunk 后返回结果，不写事件；
-  文本日志 `log@on` / `log@emit` 已按 `VUNA_LOG*` 实现（见 [logging.md](logging.md)）。
+  `sampleStart` / `sampleStop` 是返回 0 的桩（没有样本可 flush），退出 flush 因此也没有
+  可写的东西；文本日志 `log@on` / `log@emit` 已按 `VUNA_LOG*` 实现（见 [logging.md](logging.md)）。
 
 隐藏原语的源码级放行按包归属（第一方包清单），不看模块名前缀。
 
@@ -269,14 +274,14 @@ obsSample     : String -> Int -> (Int -> a) -> a
   高阶 `obs_span_run` 关闭时只调 thunk；`counter/mark` 关闭时直接 `0`。
   都不分配、不读时钟、不碰文件。文本日志的关闭路径另算（一次整数比较，阈值在首次门控时
   读入，见 [logging.md](logging.md)），不进 trace。
-- 打开时事件走 `Buffer`（256 事件或 `sampleStop` / `at_exit` flush），写失败只警告一次并降级
-  丢事件（**不中止程序**、不改退出码）。
+- 打开时每个事件一次 `write`（不经内存缓冲）；采样环与聚合计数在 `sampleStop` 与入口退出
+  flush 时归并写出。trace 写不出去时静默丢弃事件（**不中止程序**、不改退出码）。
 - 采样：native 的 `SIGPROF` handler 只取栈帧与一个 `clock_gettime` 时间戳，内存分配钩子只存
   `callstack`；两边按 domain 各用一个固定的 4096 槽环（写满覆盖最早的一条，只保留最后 4096 条
   样本），停止时按捕获 `ts` 归并序列化。handler 里不做 I/O、不做格式化，回调里不分配。trace
   体积因此有上限，但覆盖范围是**最后 N 条**而不是全程均匀；抽样前后的总数（所有 domain 合计）见
   `vuna.counter.sample.{cpu,mem}`，实际覆盖窗口见 `vuna.mark.obs.sample.window.{cpu,mem}`。
-- 进程内存：只在 `sampleStop` / `at_exit`（trace 已启动时）读一次 `${VUNA_OBS_PROC:-/proc}/self/status`，
+- 进程内存：只在 `sampleStop`（含入口退出时的采样收尾）读一次 `${VUNA_OBS_PROC:-/proc}/self/status`，
   不进探针热路径；读不到时不写读数、只写一条 `vuna.mark.mem.rss.unavailable`。
 - **关闭路径的实测口径**是 `checks/vuna-obs-overhead.sh`：`VUNA_OBS=0` 与不设观测的产物
   逐字节一致 + 关闭时不写 trace + 生成运行时的入口都以关闭快速路径开头。**不设墙钟阈值**
@@ -413,7 +418,7 @@ vuna-dev obs validate TRACE
 
 | `checks/vuna-obs-overhead.sh` | `VUNA_OBS=0` 与不设观测的产物**逐字节一致**（关闭路径不得改变任何输出）；关闭时不写 trace 文件；打开时必须产出（反证）；生成运行时的 `rt_obs_level` / `rt_obs_counter` / `rt_obs_mark` / `rt_obs_span_run` 都以关闭快速路径开头（不在关闭路径读时钟/分配）。**不设墙钟门槛**——绝对性能不可跨机器比，那属于 benchmark |
 | `checks.eff-boundary` | 新增探针全部走隐藏原语（`runPure` 基线仍为空） |
-| case 组 `packages/tools/cli/tests/cases/107_obs_*` | 关闭零输出、`mark!` 结构化事件、`validate` 拒绝倒挂、`VUNA_OBS=3` 的 cpu/mem 采样、每个采样事件带 `args.domain` 且多 domain 运行能看到 ≥2 个 domain、RSS / 峰值 RSS 正例（>0 且峰值 ≥ 当前）与 `VUNA_OBS_PROC` 指向不可读路径时的 `vuna.mark.mem.rss.unavailable` 降级、`summarize --json` 单行、`convert` 的确定性、产物不含绝对路径且两次编译逐字节一致、warm 状态与冷编译产物一致、wasm 的桩与 thunk 透传 |
+| case 组 `packages/tools/cli/tests/cases/107_obs_*` | 关闭零输出、`mark!` 结构化事件、`validate` 拒绝倒挂、`VUNA_OBS=3` 的 cpu/mem 采样、采样在 `selfExit` / 正常返回两条入口退出路径上都 flush（`107_obs_exit_flush`）、每个采样事件带 `args.domain` 且多 domain 运行能看到 ≥2 个 domain、RSS / 峰值 RSS 正例（>0 且峰值 ≥ 当前）与 `VUNA_OBS_PROC` 指向不可读路径时的 `vuna.mark.mem.rss.unavailable` 降级、`summarize --json` 单行、`convert` 的确定性、产物不含绝对路径且两次编译逐字节一致、warm 状态与冷编译产物一致、wasm 的桩与 thunk 透传 |
 
 回归面（每次改动后）：`vuna fmt <改动>`、`vuna check .`、`sh checks/lib/eff-boundary.sh`、
 `sh checks/lib/ir-boundary.sh`、`vuna test packages/tools/cli --filter 107_`；
