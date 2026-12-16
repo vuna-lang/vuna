@@ -79,9 +79,8 @@ obsSpanEff name cat action =
 export obsSampleStart : String -> Int -> Int
 obsSampleStart mode intervalUs = @vuna@obs@sampleStart mode intervalUs
 
--- | 停止采样并 flush trace；返回 0。与 `obsSampleStart` 配对使用。停止时同时读取进程
--- RSS / 峰值 RSS（Linux `/proc/self/status` 的 `VmRSS` / `VmHWM`，可用 `VUNA_OBS_PROC`
--- 指向别的 procfs；读不到时写 `vuna.mark.mem.rss.unavailable`）。
+-- | 停止采样并 flush trace；返回 0。与 `obsSampleStart` 配对使用；入口离开宿主层时
+-- （`selfExit` / 正常返回）运行时也会按同一条路径补一次，采样中退出不会丢样本。
 export obsSampleStop : Int -> Int
 obsSampleStop n = @vuna@obs@sampleStop n
 
