@@ -417,7 +417,7 @@ vuna-dev obs validate TRACE
 | `checks/vuna-obs-schema.sh` | `VUNA_OBS=0` 不产任何 trace；`VUNA_OBS=2` 的 `check packages/compiler/vunac-driver` 与 `check packages/shared/base` 各产出一份 trace：`vuna-dev obs validate` 通过、首行是 `ph:"M"` + `schema:"vuna-obs 1"`、`summarize --json` 单行且含 `spans`/`wallUs`；编译器 trace 必须含 `vuna.elab` / `vuna.codegen.check` 两个阶段跨度（插桩被搬掉会失败） |
 
 | `checks/vuna-obs-overhead.sh` | `VUNA_OBS=0` 与不设观测的产物**逐字节一致**（关闭路径不得改变任何输出）；关闭时不写 trace 文件；打开时必须产出（反证）；生成运行时的 `rt_obs_level` / `rt_obs_counter` / `rt_obs_mark` / `rt_obs_span_run` 都以关闭快速路径开头（不在关闭路径读时钟/分配）。**不设墙钟门槛**——绝对性能不可跨机器比，那属于 benchmark |
-| `checks.eff-boundary` | 新增探针全部走隐藏原语（`runPure` 基线仍为空） |
+| `checks.eff-boundary` | 新增探针全部走隐藏原语（零容忍：扫描面内没有 `runPure` 调用点） |
 | case 组 `packages/tools/cli/tests/cases/107_obs_*` | 关闭零输出、`mark!` 结构化事件、`validate` 拒绝倒挂、`VUNA_OBS=3` 的 cpu/mem 采样、采样在 `selfExit` / 正常返回两条入口退出路径上都 flush（`107_obs_exit_flush`）、每个采样事件带 `args.domain` 且多 domain 运行能看到 ≥2 个 domain、RSS / 峰值 RSS 正例（>0 且峰值 ≥ 当前）与 `VUNA_OBS_PROC` 指向不可读路径时的 `vuna.mark.mem.rss.unavailable` 降级、`summarize --json` 单行、`convert` 的确定性、产物不含绝对路径且两次编译逐字节一致、warm 状态与冷编译产物一致、wasm 的桩与 thunk 透传 |
 
 回归面（每次改动后）：`vuna fmt <改动>`、`vuna check .`、`sh checks/lib/eff-boundary.sh`、
