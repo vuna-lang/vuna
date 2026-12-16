@@ -125,7 +125,8 @@ anyref 局部，结果位置按未装箱整数生成、直接落在 `i64` 上；
 - 入口：`main` 必须是零参值；`main : Eff r a` 支持——入口按 `irEntryHandlersOf` 预装 base
   内建效应的 `run*Host`（清单见 `Vunac.Base.Intrinsics.builtinEffects`），再用 `runMain`
   执行后展示。入口 show 接受 `@ir@showInt` / `@ir@showNat` / `@ir@showBool` / `@ir@showStr` /
-  `@ir@showFloat`；其它自定义 Show 在生成期拒绝。`--no-print` 不打印，仍求值。
+  `@ir@showFloat` 与 `IrGlobal @vuna@main_show`（非内建结果类型的 `Show` 入口，普通函数调用，
+  返回值按 String 打印）；其它形态在生成期拒绝。`--no-print` 不打印，仍求值。
 - **零参定义**在 `_start` 里按依赖序初始化进全局；**饱和函数**（arity > 0）生成 `$f_<name>`
   并被 `call`。
 - **尾调用**：函数体统一按尾位置生成（效应机器合成的 lambda 依赖这一点）；结果位置直调发

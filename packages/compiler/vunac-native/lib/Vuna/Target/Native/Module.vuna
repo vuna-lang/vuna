@@ -16,7 +16,7 @@
 --   * 内部 label（`.L<n>`）是文件局部符号，编号在模块内跨定义累加；
 --   * 生成器带 fuel，越界报 `NativeInternal`，不 panic。
 --
--- 边界：只 import Base、`Vuna.Ir` 与 `Native.*`。
+-- 边界：只 import Base、`Vunac.Base`、`Vuna.Ir` 与 `Native.*`。
 module Vuna.Target.Native.Module where
 
 import Base
@@ -28,6 +28,7 @@ import Base.Data.String as String
 import Base.Container.HashMap as HashMap
 import Vunac.Base.Check
 import Vunac.Base.Hash
+import Vunac.Base.Intrinsics
 import Vuna.Ir.Model
 import Vuna.Ir.Codec
 import Vuna.Ir.Sym
@@ -4625,16 +4626,34 @@ initNeeds funcs live = initNeedsWith (funcFactsOf funcs) live
 -- ---------------------------------------------------------------
 -- 入口
 -- -----------------------------------------------------------
-entryShowKind : Ir -> Maybe String
-entryShowKind (IrRt (RtC RtIrShowInt)) = Just "int"
-entryShowKind (IrRt (RtC RtIrShowNat)) = Just "int"
-entryShowKind (IrRt (RtC RtIrShowBool)) = Just "bool"
-entryShowKind (IrRt (RtC RtIrShowStr)) = Just "str"
-entryShowKind (IrRt (RtC RtIrShowFloat)) = Just "float"
-entryShowKind _ = Nothing
+-- | 入口结果的展示方式：内建展示类型走运行时打印函数，其它类型走 Elab 收尾合成的
+-- `@vuna@main_show : T -> String`（`Elab.Driver.synthMainShow`），结果按 `String` 打印。
+data EntryShow : Type where
+  -- | 不展示（`--no-print`）。
+  EntryShowNone : EntryShow
+  EntryShowInt : EntryShow
+  EntryShowNat : EntryShow
+  EntryShowStr : EntryShow
+  EntryShowBool : EntryShow
+  EntryShowFloat : EntryShow
+  EntryShowMain : EntryShow
 
-startFunc : Bool -> String -> String -> Maybe String -> List String -> List String -> InitNeeds -> Bool -> Int -> NativeFunc
-startFunc printResult kind mainName runMainM handlers cafs needs obsSites siteCount =
+entryShowOf : Bool -> Ir -> Maybe EntryShow
+entryShowOf True ir = entryShowIr ir
+entryShowOf False _ = Just EntryShowNone
+
+-- | `IrEntry` 的展示字段：内建运行时展示符号或 `@vuna@main_show` 引用；其它形态拒绝。
+entryShowIr : Ir -> Maybe EntryShow
+entryShowIr (IrRt (RtC RtIrShowInt)) = Just EntryShowInt
+entryShowIr (IrRt (RtC RtIrShowNat)) = Just EntryShowNat
+entryShowIr (IrRt (RtC RtIrShowBool)) = Just EntryShowBool
+entryShowIr (IrRt (RtC RtIrShowStr)) = Just EntryShowStr
+entryShowIr (IrRt (RtC RtIrShowFloat)) = Just EntryShowFloat
+entryShowIr (IrGlobal g) = if g == mainShowDefName then Just EntryShowMain else Nothing
+entryShowIr _ = Nothing
+
+startFunc : EntryShow -> String -> Maybe String -> List String -> List String -> InitNeeds -> Bool -> Int -> NativeFunc
+startFunc show mainName runMainM handlers cafs needs obsSites siteCount =
   let
     -- 初始栈：`[rsp]=argc`、`[rsp+8]=argv[0]…`、`argv+8*(argc+1)=envp[0]…`。
     -- 必须在 `and rsp,-16` 之前取。
@@ -4745,14 +4764,33 @@ startFunc printResult kind mainName runMainM handlers cafs needs obsSites siteCo
         [IBinReg "and" Rsp (OpImm (0 - 16)), IMov (OpRip nativeStackTopLabel) (OpReg Rsp), ICall (nativeRtLabel tcbInit)]
         (append (if needs.inThreads then [ICall (nativeRtLabel "init_threads")] else []) $ append selftest $ append cafInit $ append gcProbeStartInstrs $ append [ICall (nativeFuncLabel mainName)] $ append handlerPart $ append runPart dumpSites)
     printer =
-      if printResult then
-        case kind of
-          "bool" => [IMov (OpReg Rdi) (OpReg Rax), ICall (nativeRtLabel "print_bool")]
-          "str" => [IMov (OpReg Rdi) (OpReg Rax), ICall (nativeRtLabel "show_str"), IMov (OpReg Rdi) (OpReg Rax), ICall (nativeRtLabel "print_str")]
-          "float" => [IMov (OpReg Rdi) (OpReg Rax), ICall (nativeFuncLabel floatRenderName), IMov (OpReg Rdi) (OpReg Rax), ICall (nativeRtLabel "print_str")]
-          _ => [IMov (OpReg Rdi) (OpReg Rax), ICall (nativeRtLabel "print_int")]
-      else
-        []
+      case show of
+        EntryShowNone => []
+        EntryShowBool => [IMov (OpReg Rdi) (OpReg Rax), ICall (nativeRtLabel "print_bool")]
+        EntryShowStr =>
+          [
+            IMov (OpReg Rdi) (OpReg Rax),
+            ICall (nativeRtLabel "show_str"),
+            IMov (OpReg Rdi) (OpReg Rax),
+            ICall (nativeRtLabel "print_str")
+          ]
+        EntryShowFloat =>
+          [
+            IMov (OpReg Rdi) (OpReg Rax),
+            ICall (nativeFuncLabel floatRenderName),
+            IMov (OpReg Rdi) (OpReg Rax),
+            ICall (nativeRtLabel "print_str")
+          ]
+        -- `@vuna@main_show` 的返回值已经是最终文本（不加引号），直接按 String 打印。
+        EntryShowMain =>
+          [
+            IMov (OpReg Rdi) (OpReg Rax),
+            ICall (nativeFuncLabel mainShowDefName),
+            IMov (OpReg Rdi) (OpReg Rax),
+            ICall (nativeRtLabel "print_str")
+          ]
+        EntryShowInt => [IMov (OpReg Rdi) (OpReg Rax), ICall (nativeRtLabel "print_int")]
+        EntryShowNat => [IMov (OpReg Rdi) (OpReg Rax), ICall (nativeRtLabel "print_int")]
     -- 退出用 `exit_group`（231），不是 `exit`（60）：后者只结束当前线程，
     -- 有任何常驻线程（GC worker）时进程会挂住。
     exitInstrs = [IMov (OpReg Rax) (OpImm 231), IMov (OpReg Rdi) (OpImm 0), ISyscall]
@@ -5391,10 +5429,10 @@ buildWithDump level fullChecks cacheSalt cachedUnits program printResult dump =
             NativeBuildOutcome $ NativeRejected $ NativeUnsupported "native target: main must be a zero-argument value"
           else
             let
-              kindM = if printResult then entryShowKind (irEntryShowOf e) else Just "none"
-            in case kindM of
+              showM = entryShowOf printResult (irEntryShowOf e)
+            in case showM of
               Nothing => NativeBuildOutcome $ NativeRejected $ NativeUnsupported "native target: custom Show entry is not supported yet"
-              Just kind =>
+              Just show =>
                 let
                   -- 机器循环只在 lowering 产出 `@ir@m@run` 时才需要：CPS 把它改写成
                   -- `machineRun`，而那条依赖是 CPS 之后才补的（可达性在 CPS 之前算）。
@@ -5403,7 +5441,15 @@ buildWithDump level fullChecks cacheSalt cachedUnits program printResult dump =
                     case runMainM of
                       Just rm => append [mainName, rm] (irEntryHandlersOf e)
                       Nothing => append [mainName] (irEntryHandlersOf e)
-                  seeds0 = if kind == "float" then floatRenderName :: baseSeeds else baseSeeds
+                  seeds0 =
+                    case show of
+                      EntryShowFloat => floatRenderName :: baseSeeds
+                      EntryShowMain => mainShowDefName :: baseSeeds
+                      EntryShowNone => baseSeeds
+                      EntryShowInt => baseSeeds
+                      EntryShowNat => baseSeeds
+                      EntryShowStr => baseSeeds
+                      EntryShowBool => baseSeeds
                   reachPre = reachableDefs seeds0 defs0
                   directOn = not (anyDefHasEffectOp reachPre)
                   -- 效应程序先尝试 native-only 的 tail-resumptive direct lowering；
@@ -5487,11 +5533,14 @@ buildWithDump level fullChecks cacheSalt cachedUnits program printResult dump =
                                         baseFuncs = dedupeFuncs $ append bridgeFuncs $ append nativeRtFuncs progFuncs
                                         -- 入口打印用到的运行时函数（float 的 render 是程序定义，已在 progFuncs 里）。
                                         printerSeeds =
-                                          case kind of
-                                            "bool" => ["rt_print_bool"]
-                                            "str" => ["rt_show_str", "rt_print_str"]
-                                            "float" => ["rt_print_str"]
-                                            _ => ["rt_print_int"]
+                                          case show of
+                                            EntryShowBool => ["rt_print_bool"]
+                                            EntryShowStr => ["rt_show_str", "rt_print_str"]
+                                            EntryShowFloat => ["rt_print_str"]
+                                            EntryShowMain => ["rt_print_str"]
+                                            EntryShowNone => []
+                                            EntryShowInt => ["rt_print_int"]
+                                            EntryShowNat => ["rt_print_int"]
                                         renderSeeds = append (append (map nativeFuncLabelOf progFuncs) cachedRefs) printerSeeds
                                         initRes =
                                           PassTable.passSpan PassTable.nativeInit (
@@ -5502,7 +5551,7 @@ buildWithDump level fullChecks cacheSalt cachedUnits program printResult dump =
                                             )
                                         facts = firstOf initRes
                                         needs = secondOf initRes
-                                        start = startFunc printResult kind mainName runMainM (irEntryHandlersOf e) (cafOrderOf mainName cpsOrdered) needs obsSites siteCount
+                                        start = startFunc show mainName runMainM (irEntryHandlersOf e) (cafOrderOf mainName cpsOrdered) needs obsSites siteCount
                                         -- 产物只保留 `_start` 与程序代码可达的运行时函数：未用的
                                         -- init_* / env 解析 / 文件 / spawn 等不再进二进制。
                                         liveFinal = reachFuncLabelsWith facts $ append renderSeeds $ funcLabelRefs start

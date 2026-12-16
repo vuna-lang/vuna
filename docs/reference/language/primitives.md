@@ -151,7 +151,8 @@
 - **其它类型走 `Show` 实例**：精化收尾（`Elab.Driver.finishCore`）对非内建的结果类型
   （`main : Eff [] a` 先剥掉动作层取 `a`）搜索 `Dict_Show a`，合成
   `@vuna@main_show : a -> String`（body 是方法投影）。入口 lowering 的 `mainShowRtIr` 对它
-  回退到这条定义名；核心求值对 main 值应用同一份定义后打印。找不到实例在**精化期**报
+  回退到这条定义名；两个后端的入口钩子把它当普通函数调用（结果按 `String` 打印），核心求值
+  对 main 值应用同一份定义后打印。找不到实例在**精化期**报
   `[TC_NoInstanceFound] no instance found for <T>`。
 - **`vuna test` 的 main 判据不变**：`packages/tools/test/app/Test/Runner.vuna` 只认 `Int` / `Nat` /
   `String` / `Bool`（按返回 0 / 空串 / True 判通过）与动作入口（退出码 0）；其它类型报
