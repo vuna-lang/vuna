@@ -49,15 +49,26 @@
 
 profile 是一组预算内的选择规则，不是检查清单：
 
-| profile | 场景 | 包含 | 预算 |
-| --- | --- | --- | --- |
-| `edit` | 本地编辑循环 | `fast` | ≤ 2 min |
-| `precommit` | 提交前 | `fast` + `standard` | ≤ 5 min（300 s） |
-| `pr` | PR 门禁 | `fast` + `standard` + `slow` 样本 | ≤ 8 min（480 s） |
-| `merge` | 合并队列 | `pr` + 命中的 `slow` | ≤ 18 min（1080 s） |
-| `main` | 主分支推送兜底 | 全部 `fast` + `standard`（`only:main`） | 不限 |
-| `bump` | bump PR（发布门禁；CI 的唯一全量门禁） | 全部登记项（不受 `only:*` 限制；挂起项走显式清单） | 不限 |
-| `release` | 本地复现发布全量（发布流水线不重跑门禁） | 全部登记项（不受 `only:*` 限制；挂起项走显式清单） | 不限 |
+| profile | 场景 | 包含 | 改动传播 | 预算 |
+| --- | --- | --- | --- | --- |
+| `edit` | 本地编辑循环 | `fast` | `seeds`（只认直接改动的包） | ≤ 2 min |
+| `precommit` | 提交前 | `fast` + `standard` | `seeds` | ≤ 5 min（300 s） |
+| `pr` | PR 门禁 | `fast` + `standard` + `slow` 样本 | `closure`（反向闭包） | ≤ 8 min（480 s） |
+| `merge` | 合并队列 | `pr` + 命中的 `slow` | `closure` | ≤ 18 min（1080 s） |
+| `main` | 主分支推送兜底 | 全部 `fast` + `standard`（`only:main`） | `all` | 不限 |
+| `bump` | bump PR（发布门禁；CI 的唯一全量门禁） | 全部登记项（不受 `only:*` 限制；挂起项走显式清单） | `all` | 不限 |
+| `release` | 本地复现发布全量（发布流水线不重跑门禁） | 全部登记项（不受 `only:*` 限制；挂起项走显式清单） | `all` | 不限 |
+
+**改动传播**是 `--changed REV` 的选择口径，计划与执行用同一份：
+
+- `seeds`：只把**直接改动**的 `lib/` / `app/` 包放进触发标签与 case 选择面（本地循环：
+  改了 `vunac-frontend` 就只跑前端自己的用例，不跑下游包）。
+- `closure`：种子沿包依赖图取**反向闭包**（PR / 合并队列：改了 `vunac-frontend` 会把
+  依赖它的包与用例一起跑）。
+- `all`：不做改动过滤（`main` 推送、`bump` / `release` 全量）。
+
+测试面改动（`tests/` 与夹具）不受传播口径影响：按 case 的输入路径精确匹配，只跑改到的那条。
+git 失败或改动里出现全局路径（根 `vuna.toml` / `checks/ledger/`）时不过滤。
 
 预算由 planner 强制：选定条目累计的 `estimatedSeconds` 超出 profile 预算时，planner 把放不下的
 检查移入 `deferred[]`，并标注承接它下一个 profile。`main` 保底覆盖全部 `fast` + `standard`，
@@ -184,6 +195,12 @@ CI 仍直接调用 `vuna-dev verify`：plan 与 run 对同一 profile 产出同�
 
 `verify validate` 要求带 `env` / `verify-compile` 的切片显式写 `dedupe = false`，反之
 `dedupe = false` 必须有自己的执行语义。
+
+切片先按 inventory 选择，再按 `--changed` 的**选择面**过滤：切片执行（`vuna test
+--names-file`）之前，planner 用 profile 的传播口径（`seeds` / `closure` / `all`）把 inventory
+折成「本次改动可能影响到的 case」，分配与分片都在这份集合上做。CI 的 plan job 与 run job
+拿到同一个 `--changed <base sha>`，所以两边选出同一组 case；没有 `--changed`（`main` /
+手动全量）时不过滤。
 
 | 场景 | 命令 |
 | --- | --- |
