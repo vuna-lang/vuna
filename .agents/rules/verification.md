@@ -64,7 +64,7 @@ nix develop .#check -c vuna-test --all --only <owner/family>   # 按 owner/famil
   `vunac check --lib --app .` 时强制（越层报 `LD_LayerViolation`）；`checks.ir-boundary` 只留正向断言
   与 IR 形状断言。
 - **编译器闭包边界**：锚点只含 compiler 包入口闭包；工具链（整个 `packages/tools/`）不进编译器闭包，
-  黑名单见 `nix/bootstrap/forbidden.txt`。
+  黑名单见 `checks/data/forbidden.txt`。
 
 ## 跨后端变更（原语 / 运行时）
 

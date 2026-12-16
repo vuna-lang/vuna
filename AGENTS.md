@@ -37,7 +37,7 @@
 | --- | --- | --- |
 | 语言 / 类型 / 编译器 / IR | `packages/compiler/vunac-*`、`packages/shared/`、`docs/reference/{language,compiler,backends}` | `fmt` / `lint` / `cost` / `lsp` / `repl` / `dev` / `toolchain` / `toolkit-*` |
 | 工具链 / 插件 | 目标包 + `Vunac.Tool.*` 投影面（[tool-api.md](docs/reference/tooling/tool-api.md)） | 编译器内部实现（按符号下钻，不通读） |
-| 门禁 / CI | `checks/`、`.github/workflows/`、`nix/build/`、`docs/reference/process/` | 语言与编译器实现 |
+| 门禁 / CI | `checks/`、`.github/workflows/`、`nix/`、`docs/reference/process/` | 语言与编译器实现 |
 | 文档 / 流程 | `docs/reference/`、`.agents/` | 源码 |
 | 测试语料 | `packages/<region>/<pkg>/tests/cases`（`rg --no-ignore`） | 其他包 |
 
@@ -67,8 +67,8 @@ stage 1 是 `nix build .#vunac-native`；需要同目录带后端插件时用 `v
 
 Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户的完整安装）：构建 Vuna 代码用
 `vunac-native*`，门禁直接调各插件二进制（`VUNA_*` 由 devShell 注入）；`VUNA_EXEC_PATH` 只给
-后端插件（`vuna-target-*`）与产品面路由使用（组合见 `nix/build/packages.nix` 的
-`automationPlugins`）。
+后端插件（`vuna-target-*`）与产品面路由使用（组合见 `nix/build/plugin-policy.nix` 的
+`automation` 字段）。
 
 ## 硬不变量（改坏了必须自己发现）
 
@@ -81,7 +81,7 @@ Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户�
    含它依赖的 `vuna-ir` / `vunac-base` 与内建的 native 后端；`vuna-target-wasm` 插件不在锚点）。
    路径口径：**编译器闭包 ⊆ `packages/{shared,compiler}`**，`packages/tools` 永不进入；
 4. **工具链不进编译器闭包**：整个 `packages/tools/` 永不进入编译器闭包（fmt/lint/repl/doc/test/Index/LSP/
-   obs/package manager 等都在 `packages/tools/`）；黑名单与路径断言见 `nix/bootstrap/forbidden.txt` 与
+   obs/package manager 等都在 `packages/tools/`）；黑名单与路径断言见 `checks/data/forbidden.txt` 与
    `checks/lib/tool-boundary.sh`；
 5. **动作入口与宿主层**：唯一动作类型是 `Eff r a`；用户面入口是 `main : Eff r a`（行里的内建宿主标签由
    entry 预装 handler；自定义效应必须在入口前 handle 成 `Nil`，未处理效应是类型错误）。
@@ -258,8 +258,9 @@ WASI preview1 宿主（Node / 浏览器共用）与 Node loader；`checks/` = �
 各包 `tests/` = 夹具与 `vuna test` 单元测试；family manifest 在
 `tests/cases/<family>/case.toml`（case 在其 `family/<case>/`）；`bench/`（仓库根）= 生成程序与编译器基准；
 `.agents/` = AI 规则与技能；`vscode/` = VSCode 扩展（高亮 + LSP +
-lint/fmt/check/build，`dist/` 提交）；`nix/` = 构建图（`build/`）与自举编译器闭包断言（`bootstrap/`），
-仓库脚本不在这里（门禁在 `checks/`，开发工具在 `scripts/dev/`）；`docs/` = 分层文档。
+lint/fmt/check/build，`dist/` 提交）；`nix/` = flake 的构建图（入口 `nix/outputs.nix`；导出面在 `flake.nix`，
+自举闭包断言在 `checks/{data,lib}`），仓库脚本不在这里（门禁在 `checks/`，开发工具在
+`scripts/dev/`）；`docs/` = 分层文档。
 
 ## 文档导航
 

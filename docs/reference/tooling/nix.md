@@ -3,15 +3,18 @@
 本页是 flake 导出的分类与使用口径：哪些是给用户装的、哪些只服务仓库开发、哪些是内部
 构建缓存；稳定通道怎么取；三方仓库怎么把 vuna 当 flake input 用。
 
-构建图本身在 `nix/build/`（入口 `outputs.nix`），一屏读完的目录约定见 [nix/README.md](../../../nix/README.md)。
+导出面的名字（包 / apps / devShells）逐条写在 `flake.nix`；每个名字怎么构建在 `nix/`
+（入口 `nix/outputs.nix`）。一屏读完的目录约定见 [nix/README.md](../../../nix/README.md)。
 
 ## 1. 导出总览
 
 | output | 内容 |
 | --- | --- |
 | `packages.<system>` | 见 §2。用户面 + 仓库构建产物；没有「跑测试 / 跑门禁」的派生 |
+| `apps.<system>` | `nix run .#<name>` 的入口：`vuna` / 各插件 / `vuna-dev` / `vuna-release` / `vunac` |
 | `devShells.<system>` | 见 §7。`default` 是空 shell，工具与 `VUNA_*` 都在 `check*` 里 |
 | `lib` | 见 §6。`mkVunaPackage` 与 `overlay`，三方仓库的入口 |
+| `overlays.<system>.default` | 与 `lib.overlay` 同一个函数，nixpkgs 惯例入口 |
 | `legacyPackages.<system>.internal.libStores` | 每个库包一份接口缓存（`$out/store`），插件构建读它；不是可安装产物 |
 | `formatter.<system>` | `nixfmt-tree` |
 
@@ -52,9 +55,9 @@
 
 ### 2.3 内部缓存
 
-`legacyPackages.<system>.internal.libStores.<name>` 是 29 个库包派生（`core-lib`、
-`vunac-lib`、`vunac-base-lib`、`vuna-lib-*`）：每个 `$out/store` 是包状态（接口 / 模块顺序 /
-包身份），供插件派生复用。它们和锚点编译器同身份，对外没有语义，不要当 API 用。
+`legacyPackages.<system>.internal.libStores.<name>` 是 29 个库包派生，键就是包目录名
+（`core` / `vunac` / `compiler-base` / `vuna-frontend` …）：每个 `$out/store` 是包状态（接口 /
+模块顺序 / 包身份），供插件派生复用。它们和锚点编译器同身份，对外没有语义，不要当 API 用。
 
 ## 3. 哪些是源码构建
 
@@ -110,6 +113,8 @@ base 在 `$out/base`，`vuna <cmd>` 直接可用。单装插件也可以（`nix 
 ```console
 nix run github:vuna-lang/vuna -- check hello.vuna
 nix build .#vuna --out-link result && ./result/bin/vuna help
+nix run .#vuna-fmt -- --check .            # apps 入口：等价于包里的 vuna-fmt
+nix run .#vunac -- version                 # 自举锚点编译器
 ```
 
 `nix run vuna -- <cmd>` 是注册表别名，仓库无法自注册，需要一次：
@@ -183,7 +188,8 @@ vuna.lib.mkVunaPackage {
 
 ```nix
 {
-  nixpkgs.overlays = [ inputs.vuna.lib.overlay ];
+  # 两种写法等价：`overlays.default` 是 nixpkgs 惯例入口，`lib.overlay` 保留。
+  nixpkgs.overlays = [ inputs.vuna.overlays.default ];
   environment.systemPackages = [ pkgs.vuna ];
 }
 ```
@@ -219,3 +225,5 @@ nix develop .#check-native -c vuna-dev verify run --profile bump
   `legacyPackages.<system>.internal` 或留在 `packages` 但按 §2.2 标注；不要为了一行脚本
   造派生。
 - 跑测试的派生不允许存在：`checks/specs` 的 `[[observe]]` 指向脚本，参数走 `[check.env]`。
+- **插件集合只有一份**：`nix/build/plugin-policy.nix`。加插件时策略行漏写、或表里留着已
+  删除的包，求值直接失败；bundle / `VUNA_EXEC_PATH` / devShell / 预热 / overlay 都由它派生。

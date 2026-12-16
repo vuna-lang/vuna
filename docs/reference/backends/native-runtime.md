@@ -324,7 +324,7 @@ codegen**（同一 IR 的产物逐字节确定）。判定只看已发射的指�
 - 指令选择与窥孔：`packages/compiler/vunac/tests/Select.vuna` 锁序列形状与边界；
   `RuntimeTable` 锁内联计划与 `nativeRtTarget` 的标签一致。
 - 工具链：`cc` 缺失时 case 的第一条观测明确失败；e2e 的工具集
-  （`nix/build/common.nix` 的 `nativeTools`）提供 `cc` 与 binutils。
+  （`nix/lib/systems.nix` 的 `nativeTools`）提供 `cc` 与 binutils。
 
 ## 对象表示与 List 桥接
 
