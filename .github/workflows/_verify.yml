@@ -163,7 +163,7 @@ jobs:
         run: |
           set -- ".#prewarm-${WARM:-compiler}"
           if [ "$NATIVE" = "true" ]; then
-            set -- "$@" .#vunac-native-with-native
+            set -- "$@" .#vunac-native
           fi
           if [ "$GITHUB_EVENT_NAME" = "schedule" ] || [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
             set -- "$@" .#vunac-native
@@ -197,7 +197,7 @@ jobs:
       # codegen / 后端，而不是已发布锚点的行为。
       - name: 预热 stage1
         if: matrix.item.native
-        run: nix build --max-jobs 4 --cores 1 --no-link .#vunac-native-with-native
+        run: nix build --max-jobs 4 --cores 1 --no-link .#vunac-native
 
       # 发布流水线的被测对象：这一版自己的编译器（stage2 == stage3）。解包后由
       # `verify-object.sh` 把它装成 `VUNA_BOOTSTRAP` / `VUNA_ALT_NATIVE` / `VUNA_EXEC_PATH`。

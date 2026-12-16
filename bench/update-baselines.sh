@@ -108,7 +108,7 @@ if selected native; then
   if [ -x "${VUNA_NATIVE:-$ROOT/result-native/bin/vunac}" ]; then
     bash bench/native.sh --full --growth --runs 3 --json bench/baselines/native.json
   else
-    echo "skip native: 先 nix build .#vunac-native-with-native --out-link result-native"
+    echo "skip native: 先 nix build .#vunac-native --out-link result-native"
   fi
 fi
 
