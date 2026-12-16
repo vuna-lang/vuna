@@ -541,8 +541,16 @@ flag 全集（`--filter` / `--shard` / `--area` / `--matrix` / `--backend` / `--
 - `--changed REV`：`git diff REV` 经 `Vuna.Toolkit.Changed` 分类。`lib/` 改动沿
   `[dependencies]` 反向闭包；`app/`、`tests/` 只影响自己包；`[app-dependencies]` /
   `[test-dependencies]` 的依赖方只影响其 app / tests。只改注释或空白判 `docs`，不跑 case；
-  夹具改动仍按 `caseInputs` 精确匹配。`--changed-scope seeds` 关掉反向闭包（只看直接改动的
+  夹具改动按 `caseInputs` 精确匹配（每个 case 的输入包含夹具目录，同目录的 `lib/` /
+  `app/` / `vuna.toml` 都算）。`--changed-scope seeds` 关掉反向闭包（只看直接改动的
   包，本地循环用；verify 的 `edit` / `precommit` 就是这个口径）。按影响面切子集用 `--area`。
+- **模块 trace**：suite case 正常跑完会把「实际加载到的模块名」写进
+  `.local/test-suite/trace/<owner>__<family>__<name>`（本机产物，不入库；首行
+  `case-id<TAB>输入摘要`，其余行是模块全名）。选择面因此细化到模块：改一个 `lib/` 模块时，
+  owner 在闭包里、但 trace 里没有该模块的 case 不跑。保守回退三档——没有 trace / 摘要过期
+  （夹具改过）、trace 为空（语法错误等加载失败）、改动模块没有任何 trace 覆盖（编译器内部
+  模块）：都退回 owner 包级匹配。一个 case 一个文件，`--jobs N` 的 worker 各写各的，不需要
+  跨进程合并；摘要一致时跳过写回，夹具没变的常态运行没有额外加载。
 - `--last-failed`：失败 case 名写到 `.local/test-suite/last-failed`，重跑时按 id 过滤；
   空结果不会清空已有失败列表。
 - `--bless`：golden 失败时把实际输出写回对应 `.out`；`--bless-diag` 用 `check/compile --json`

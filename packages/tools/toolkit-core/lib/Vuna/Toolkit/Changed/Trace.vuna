@@ -1,0 +1,217 @@
+-- | 逐 case 的模块 trace：记录每个 suite case 实际加载到的模块集合。
+--
+-- 选择面从「owner 包」细化到模块：改动一个 `lib/` 模块时，只有 trace 里出现过该模块的
+-- case 需要重跑。trace 是本机产物（`.local/test-suite/trace/`，不入库），按 case 的输入
+-- 摘要判新鲜度：摘要对不上（夹具改过）或没有 trace 时保守地按 owner 全跑。
+--
+-- 一个 case 一个文件而不是单张表：`--jobs N` 的 worker 各跑一个分片，同一 case 只由
+-- 一个进程执行，按 case 写文件不需要跨进程合并。
+module Vuna.Toolkit.Changed.Trace where
+
+import Base
+import Base.Data.Sha1
+import Base.Data.Sort
+import Vunac.Base.Check
+import Vunac.Base.Walk
+import Vunac.Frontend.Parser
+import Vunac.Frontend.Ast
+import Vuna.Toolkit.Changed.Model
+import Vuna.Toolkit.Cli.Args as Args
+import Base.Effect.Fs as EffFs
+import Base.Effect.Process as EffProcess
+import Base.Effect.CoreApi as EffTypes
+
+-- | 一条 trace：输入摘要 + 模块名（全名，`Base.Data.List` 形式）。
+export record TraceEntry(..) where
+  teDigest : String
+  teModules : List String
+
+-- | trace 目录（仓库根相对 `.local/test-suite/trace`）。
+export traceRoot : String -> String
+traceRoot root = "${root}/.local/test-suite/trace"
+
+-- | case id → 文件名（`/` 换成 `__`；id 的其余字符都是文件系统安全字符）。
+export traceFileName : String -> String
+traceFileName id = join "__" (split "/" id)
+
+-- | 一个 case 的 trace 文件路径。
+export traceFileOf : String -> String -> String
+traceFileOf root id = "${traceRoot root}/${traceFileName id}"
+
+-- | 路径的父目录；`a.vuna` 这种没有 `/` 的输入返回 `.`。
+export dirOfPath : String -> String
+dirOfPath path =
+  let
+    segs = split "/" path
+    n = lengthInt segs
+  in if n <= 1 then "." else join "/" (take (n - 1) segs)
+
+-- | 内部：列表长度（Int）。
+lengthInt : List a -> Int
+lengthInt [] = 0
+lengthInt (_ :: rest) = 1 + lengthInt rest
+
+-- | 输入路径集合 → 摘要：目录递归展开、同路径去重，按路径排序后把「路径 + 内容」拼起来
+-- 做 SHA-1。夹具目录里的任何文件（含同目录的 `lib/` / `app/` / `vuna.toml`）变化都会
+-- 让摘要失效。
+export digestPaths : {r : Row} -> List String -> Eff (EffLabel FsOp :: r) String
+digestPaths paths =
+  do
+    files <- concatMapEff expand paths
+    pairs <- mapM readPair $ dedupe $ sortBy (\a, b => a <= b) files
+    pure $ sha1 (join "" (map pairText pairs))
+
+-- | 内部：一个输入 → 文件列表（目录递归，文件直取，不存在给空）。
+expand : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (List String)
+expand path =
+  do
+    exists <- fsFileExists path
+    if not exists then
+      pure []
+    else
+      do
+        isDir <- fsIsDirectory path
+        if isDir then collectFilesEff (\_ => False) (\_ => True) path else pure [path]
+
+-- | 内部：读一个文件成 `(路径, 内容)`。
+readPair : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (String, String)
+readPair path =
+  do
+    text <- fsReadFile path
+    pure (path, text)
+
+-- | 内部：摘要的一段（路径与内容用 NUL 分隔，避免拼接歧义）。
+pairText : (String, String) -> String
+pairText p = "${firstOf p}${nul}${secondOf p}${nul}"
+
+-- | 摘要分隔符：NUL 不会出现在源码文本里。
+nul : String
+nul = strPack [0]
+
+-- | 内部：去重（已排序输入）。
+dedupe : List String -> List String
+dedupe [] = []
+dedupe (x :: rest) =
+  case rest of
+    y :: _ => if x == y then dedupe rest else x :: dedupe rest
+    [] => [x]
+
+-- | 读整张 trace 表：case id → entry。目录不存在 / 单条解析失败都跳过。
+export loadTrace : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (List (String, TraceEntry))
+loadTrace root =
+  do
+    let dir = traceRoot root
+    exists <- fsFileExists dir
+    if not exists then
+      pure []
+    else
+      do
+        isDir <- fsIsDirectory dir
+        if not isDir then
+          pure []
+        else
+          do
+            names <- fsReadDir dir
+            entries <- mapM (readEntry dir) names
+            pure (mapMaybe id entries)
+
+-- | 内部：读一个 trace 文件；首行 `id<TAB>digest`，其余行是模块名。
+readEntry : {r : Row} -> String -> String -> Eff (EffLabel FsOp :: r) (Maybe (String, TraceEntry))
+readEntry dir name =
+  do
+    text <- fsReadFile "${dir}/${name}"
+    pure (
+        case lines text of
+          [] => Nothing
+          header :: mods =>
+            case split "\t" header of
+              [id, digest] => Just (id, TraceEntry digest (filter (\m => m /= "") mods))
+              _ => Nothing
+      )
+
+-- | 写一条 trace（覆盖同一 case 的旧读数）。
+export writeTrace : {r : Row} -> String -> String -> String -> List String -> Eff (EffLabel FsOp :: EffLabel ProcessOp :: r) Unit
+writeTrace root id digest modules =
+  do
+    _ <- Args.ensureDirPath (traceRoot root)
+    _ <- fsWriteFile (traceFileOf root id) ("${id}\t${digest}\n${join "\n" modules}\n")
+    pure MkUnit
+
+-- | 文件的模块名（`module X where` 头）；没有头或解析失败给 `Nothing`。
+--
+-- 只用于把「改动的 `lib/` 文件」映射回 trace 里的模块名；没有头的入口文件由调用方按
+-- 包级保守处理（trace 不参与收紧）。
+export moduleNameOfFile : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (Maybe String)
+moduleNameOfFile path =
+  do
+    text <- fsReadFile path
+    pure (
+        case parseHeaderSource path text of
+          ErrC _ => Nothing
+          OkC header =>
+            case header.shModDecl of
+              Nothing => Nothing
+              Just modDecl => Just modDecl.modDeclName
+      )
+
+-- | 所有 case trace 里出现过的模块：用来判断「改动的模块有没有任何夹具覆盖」。
+export coveredModules : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (List String)
+coveredModules root =
+  do
+    table <- loadTrace root
+    pure (coveredIn table)
+
+-- | 已加载的 trace 表里出现过的模块（避免为覆盖检查再读一遍目录）。
+export coveredIn : List (String, TraceEntry) -> List String
+coveredIn table = nubNames (concatMap entryModules table)
+
+-- | 内部：一条 trace 的模块列表。
+entryModules : (String, TraceEntry) -> List String
+entryModules p = (secondOf p).teModules
+
+-- | 改动模块是否全部在 trace 里出现过。出现不了（例如编译器内部模块）时不能收紧。
+export modulesCovered : List String -> List String -> Bool
+modulesCovered changed covered = allCovered changed covered
+
+-- | 内部：每个改动模块都被某个 trace 覆盖。
+allCovered : List String -> List String -> Bool
+allCovered [] _ = True
+allCovered (m :: rest) covered = if memName m covered then allCovered rest covered else False
+
+-- | 按 key 查关联表。
+export lookupTrace : String -> List (String, a) -> Maybe a
+lookupTrace _ [] = Nothing
+lookupTrace key ((k, v) :: rest) = if key == k then Just v else lookupTrace key rest
+
+-- | 绝对化（仓库根相对输入不变）。
+export absPath : String -> String -> String
+absPath root path = if startsWith "/" path then path else "${root}/${path}"
+
+-- | 本次改动的代码文件（`lib/` / `app/`）→ 模块名。
+--
+-- 第二个分量是「是否全部映射成功」：有入口文件（无 `module` 头）或语法错误的改动时
+-- 为 `False`，调用方据此关掉 trace 收紧、按包级保守跑。
+export changedModulesOf : {r : Row} -> String -> List FileChange -> Eff (EffLabel FsOp :: r) (List String, Bool)
+changedModulesOf root files =
+  do
+    pairs <- mapM (moduleOfChange root) (filter isCodeFile files)
+    pure (nubNames (mapMaybe firstOf pairs), allMapped (map secondOf pairs))
+
+-- | 内部：一个代码文件 → 模块名；非 `.vuna` 或没有模块头算映射失败。
+moduleOfChange : {r : Row} -> String -> FileChange -> Eff (EffLabel FsOp :: r) (Maybe String, Bool)
+moduleOfChange root f =
+  if endsWith ".vuna" (fcPath f) then
+    do
+      name <- moduleNameOfFile $ absPath root $ fcPath f
+      pure (name, isJust name)
+  else
+    pure (Nothing, False)
+
+-- | 内部：代码类改动（`lib/` / `app/`）。
+isCodeFile : FileChange -> Bool
+isCodeFile f = kindEq (fcKind f) CLib || kindEq (fcKind f) CApp
+
+-- | 内部：布尔表是否全真。
+allMapped : List Bool -> Bool
+allMapped [] = True
+allMapped (b :: rest) = if b then allMapped rest else False

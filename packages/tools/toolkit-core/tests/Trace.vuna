@@ -1,0 +1,75 @@
+-- 模块 trace 的纯部分：文件名编码、路径父目录、trace 参与后的命中判定。
+module Trace where
+
+import Base
+import Test.Case
+import Test.Env
+import Test.Expect
+import Base.Effect.Core
+import Vuna.Toolkit.Changed.Model
+import Vuna.Toolkit.Changed.Case as Changed
+import Vuna.Toolkit.Changed.Trace as ChangedTrace
+
+-- | trace 文件名把 `/` 换成 `__`，其余字符原样保留。
+-- | @name trace/file-name
+export case_file_name : Test.Case.TestFn
+case_file_name =
+  check
+    (expectEq "file-name" "vunac__pure_cross__01_arith" (ChangedTrace.traceFileName "vunac/pure_cross/01_arith"))
+
+-- | 父目录推导。
+-- | @name trace/dir-of-path
+export case_dir_of_path : Test.Case.TestFn
+case_dir_of_path =
+  check (expectEq "dir-of-path" "packages/x/lib" (ChangedTrace.dirOfPath "packages/x/lib/A.vuna"))
+
+-- | owner 不在选择面、也没有输入命中时不跑。
+-- | @name trace/owner-out-of-scope
+export case_owner_out : Test.Case.TestFn
+case_owner_out =
+  check
+    (expectTrue "out" (not (Changed.caseTouchedTraced ["other"] [] [] "mine" ["a/b.vuna"] Nothing [] True)) "")
+
+-- | 没有 trace 或 trace 为空时保守命中。
+-- | @name trace/missing-is-conservative
+export case_missing : Test.Case.TestFn
+case_missing =
+  do
+    check
+      (expectTrue "missing" (Changed.caseTouchedTraced ["mine"] [] [] "mine" ["a/b.vuna"] Nothing [] True) "")
+    check
+      (expectTrue "empty" (Changed.caseTouchedTraced ["mine"] [] [] "mine" ["a/b.vuna"] (Just []) [] True) "")
+
+-- | 新鲜 trace 按模块交集收紧。
+-- | @name trace/module-hit
+export case_module_hit : Test.Case.TestFn
+case_module_hit =
+  do
+    check
+      (expectTrue "hit" (Changed.caseTouchedTraced ["mine"] [] [] "mine" ["a/b.vuna"] (Just ["M"]) ["M"] True) "")
+    check
+      (expectTrue "miss" (not (Changed.caseTouchedTraced ["mine"] [] [] "mine" ["a/b.vuna"] (Just ["N"]) ["M"] True)) "")
+
+-- | 不能收紧时（模块没有覆盖）回到 owner 级。
+-- | @name trace/unusable-is-conservative
+export case_unusable : Test.Case.TestFn
+case_unusable =
+  check
+    (expectTrue "unusable" (Changed.caseTouchedTraced ["mine"] [] [] "mine" ["a/b.vuna"] (Just ["N"]) ["M"] False) "")
+
+-- | 测试面路径命中优先于 trace（夹具 / 同目录 `lib/` 改动）。
+-- | @name trace/path-hit
+export case_path_hit : Test.Case.TestFn
+case_path_hit =
+  let
+    files = [FileChange "packages/x/tests/a/b.vuna" CTest "x"]
+  in check
+    (expectTrue "path" (Changed.caseTouchedTraced ["mine"] [] files "mine" ["packages/x/tests/a/b.vuna"] (Just ["N"]) ["M"] True) "")
+
+-- | 覆盖检查只看「改动模块是否在任一 trace 里出现过」。
+-- | @name trace/covered
+export case_covered : Test.Case.TestFn
+case_covered =
+  do
+    check (expectTrue "covered" (ChangedTrace.modulesCovered ["M"] ["M", "N"]) "")
+    check (expectTrue "uncovered" (not (ChangedTrace.modulesCovered ["X"] ["M", "N"])) "")

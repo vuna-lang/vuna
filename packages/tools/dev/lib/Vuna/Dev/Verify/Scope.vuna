@@ -23,16 +23,23 @@ export record CaseScope where
   scopeTestDirs : List String
   -- | 逐文件改动（测试面按输入路径精确匹配）。
   scopeFiles : List FileChange
+  -- | 改动代码文件映射出的模块名。
+  scopeModules : List String
+  -- | trace 能否参与收紧（代码文件都映射出模块名，且模块有 trace 覆盖）。
+  scopeTraceUsable : Bool
 
 -- | 不过滤（`main` / `bump` / `release`，或没有 `--changed`）。
 export noScope : CaseScope
-noScope = CaseScope ScopeAll [] [] []
+noScope = CaseScope ScopeAll [] [] [] [] True
 
--- | 按 profile 的口径构造选择面。
-export scopeOf : ChangedScope -> ChangedResult -> CaseScope
-scopeOf ScopeSeeds cr = CaseScope ScopeSeeds cr.crSeedDirs [] cr.crFiles
-scopeOf ScopeClosure cr = CaseScope ScopeClosure cr.crCodeDirs cr.crTestDirs cr.crFiles
-scopeOf ScopeAll _ = noScope
+-- | 按 profile 的口径构造选择面；`mods` / `usable` 来自改动文件的模块映射与 trace
+-- 覆盖检查（见 `Vuna.Toolkit.Changed.Trace`）。
+export scopeOf : ChangedScope -> (List String, Bool) -> ChangedResult -> CaseScope
+scopeOf ScopeSeeds mods cr =
+  CaseScope ScopeSeeds cr.crSeedDirs [] cr.crFiles (firstOf mods) (secondOf mods)
+scopeOf ScopeClosure mods cr =
+  CaseScope ScopeClosure cr.crCodeDirs cr.crTestDirs cr.crFiles (firstOf mods) (secondOf mods)
+scopeOf ScopeAll _ _ = noScope
 
 -- | 选择面是否生效。
 export scopeActive : CaseScope -> Bool
@@ -51,9 +58,12 @@ filterCases scope cases = if scopeActive scope then filter (scopeTouches scope) 
 -- | 单个 case 是否落在选择面里。
 export scopeTouches : CaseScope -> InventoryCase -> Bool
 scopeTouches scope c =
-  TChanged.caseTouched
+  TChanged.caseTouchedTraced
     scope.scopeDirs
     scope.scopeTestDirs
     scope.scopeFiles
     (ownerOfName c.invName)
     c.invInputs
+    c.invModules
+    scope.scopeModules
+    scope.scopeTraceUsable

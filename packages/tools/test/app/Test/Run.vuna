@@ -42,6 +42,7 @@ import qualified Test.Report as TReport
 import qualified Test.Schedule as TSchedule
 import qualified Test.Stage as TStage
 import Test.App.Suite
+import Test.App.InProc as TInProc
 import Test.App.Matrix as Matrix
 import Test.Inventory as TInventory
 import qualified Test.Source as TSource
@@ -49,6 +50,7 @@ import Vuna.Toolkit.SourceScan
 import Vuna.Toolkit.Changed.Compute
 import Vuna.Toolkit.Changed.Model
 import Vuna.Toolkit.Changed.Case as TChanged
+import Vuna.Toolkit.Changed.Trace as TTrace
 import Vuna.Lint
 import Vuna.Fmt.Cli
 import Vuna.Toolchain.Inspect.Map as InspectIndex
@@ -887,6 +889,9 @@ anyGlobalChange [] = False
 anyGlobalChange (f :: rest) = if isGlobalPath (fcPath f) then True else anyGlobalChange rest
 
 -- | 内部：`--changed <rev>` 过滤：只留下受改动影响的 case。git 失败时不过滤。
+--
+-- 有模块 trace 时收紧到「trace 里出现过改动模块」的 case；trace 缺失 / 过期、
+-- 或改动映射不出模块名时按 owner 包保守匹配。
 changedFilter : {r : Row} -> Env -> String -> String -> List Case -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (List Case)
 changedFilter env rev scope cases =
   do
@@ -897,19 +902,38 @@ changedFilter env rev scope cases =
         if anyGlobalChange cr.crFiles then
           pure cases
         else
-          let
-            dirs = scopeDirs scope cr
-          in pure (filter (affectedBy env dirs cr) cases)
+          do
+            table <- TTrace.loadTrace env.envRoot
+            fresh <- mapM (freshModules table) cases
+            changed <- TTrace.changedModulesOf env.envRoot cr.crFiles
+            let covered = TTrace.coveredIn table
+            let
+              dirs = scopeDirs scope cr
+              usable = secondOf changed && TTrace.modulesCovered (firstOf changed) covered
+            pure (filter (affectedBy env dirs cr fresh (firstOf changed, usable)) cases)
 
--- | 内部：一个 case 是否落在 `(代码目录, test 目录)` 与测试面改动里。
-affectedBy : Env -> (List String, List String) -> ChangedResult -> Case -> Bool
-affectedBy env dirs cr c =
-  TChanged.caseTouched
+-- | 内部：一个 case 的新鲜 trace 模块（`Nothing` = 没有 / 过期）。
+freshModules : {r : Row} -> List (String, TTrace.TraceEntry) -> Case -> Eff (EffLabel FsOp :: r) (String, Maybe (List String))
+freshModules table c =
+  case TTrace.lookupTrace (caseNameOf c) table of
+    Nothing => pure (caseNameOf c, Nothing)
+    Just entry =>
+      do
+        digest <- TTrace.digestPaths (caseInputs c)
+        pure (caseNameOf c, if digest == entry.teDigest then Just entry.teModules else Nothing)
+
+-- | 内部：一个 case 是否落在 `(代码目录, test 目录)`、测试面改动或模块 trace 里。
+affectedBy : Env -> (List String, List String) -> ChangedResult -> List (String, Maybe (List String)) -> (List String, Bool) -> Case -> Bool
+affectedBy env dirs cr fresh changed c =
+  TChanged.caseTouchedTraced
     (firstOf dirs)
     (secondOf dirs)
     cr.crFiles
     (ownerPackage $ ownerOf $ caseNameOf c)
     (casePaths env c)
+    (fromMaybe Nothing (TTrace.lookupTrace (caseNameOf c) fresh))
+    (firstOf changed)
+    (secondOf changed)
 
 runNext : {r : Row} -> Env -> SuiteOpts -> Suite -> List Case -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: MutOp :: r) Int
 runNext env opts suite cases =
@@ -927,7 +951,56 @@ runNext env opts suite cases =
       sinkIO : Int -> TReport.CaseResult -> Eff (EffLabel ConsoleOp :: Nil) Unit
       sinkIO = progressSink driver total
     results <- runDriverWith sink sinkIO env driver
+    _ <- recordTraces env cases results
     finishResults env opts suite allowIds results
+
+-- | 内部：给本次跑过的 case 写模块 trace（每条一个文件，见 `Vuna.Toolkit.Changed.Trace`）。
+--
+-- 摘要与旧 trace 一致时跳过：常态运行不额外加载；夹具改过的那一批各补一次
+-- `modulesForFile`（一次加载、不精化）。trace 缺失 / 加载失败时写空模块列表，选择面按
+-- 「trace 不可信」保守处理。
+recordTraces : {r : Row} -> Env -> List Case -> List TReport.CaseResult -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Unit
+recordTraces env cases results =
+  do
+    table <- TTrace.loadTrace env.envRoot
+    _ <- mapM (recordTrace env table cases) results
+    pure MkUnit
+
+-- | 内部：一条结果 → trace 更新。
+recordTrace : {r : Row} -> Env -> List (String, TTrace.TraceEntry) -> List Case -> TReport.CaseResult -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Unit
+recordTrace env table cases r =
+  if isSkipped r then
+    pure MkUnit
+  else
+    case findCase (TReport.resultNameOf r) cases of
+      Nothing => pure MkUnit
+      Just c =>
+        case caseSourceOf c of
+          Nothing => pure MkUnit
+          Just src =>
+            do
+              digest <- TTrace.digestPaths c.caseInputs
+              let
+                id = TReport.resultNameOf r
+                fresh =
+                  case TTrace.lookupTrace id table of
+                    Just entry => entry.teDigest == digest
+                    Nothing => False
+              if fresh then
+                pure MkUnit
+              else
+                do
+                  mods <- TInProc.modulesForFile src
+                  TTrace.writeTrace env.envRoot id digest (
+                      case mods of
+                        ErrC _ => []
+                        OkC ms => ms
+                    )
+
+-- | 内部：按 case 名找 case。
+findCase : String -> List Case -> Maybe Case
+findCase _ [] = Nothing
+findCase name (c :: rest) = if caseNameOf c == name then Just c else findCase name rest
 
 -- | 内部：逐条进度 sink；空串表示当前报告口径不输出。
 progressSink : {r : Row} -> TDriver.Driver -> Int -> Int -> TReport.CaseResult -> Eff (EffLabel ConsoleOp :: r) Unit
