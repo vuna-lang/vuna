@@ -1,6 +1,6 @@
 -- 线程表 / 子进程表的容量在运行时里有多处读者：`.bss` 尺寸、`thread_register` 的
 -- 登记上界、GC 的三个扫描循环（poll / 栈根 / cleanup 链）、`child_push` 的槽上限。
--- 漏改一处会让扫描越界（把别的 `.bss` 当 TCB）或漏扫根（少回收栈根），两者都是静默的。
+-- 漏改一处会让扫描越界（把别的 `.bss` 当线程块）或漏扫根（少回收栈根），两者都是静默的。
 -- 本测试把它们锁在同一个常量上：容量只有 `Abi.threadSlots` / `Runtime.childSlots` 两个源。
 module RuntimeSlots where
 
@@ -37,10 +37,11 @@ problems = concatMap (\p => problem (firstOf p) (secondOf p)) checks
 checks : List (String, Bool)
 checks =
   [
-    ("rt_main_tcb 的 .bss 尺寸", bssSize nativeMainTcbLabel == Just nativeTcbBytes),
-    ("TCB 缓存布局", tcbLayoutOk),
+    ("rt_main_thread_block 的 .bss 尺寸",
+      bssSize nativeMainThreadBlockLabel == Just nativeThreadBlockBytes),
+    ("线程块缓存布局", threadBlockLayoutOk),
     ("thread_spawn 清零缓存区与 nursery 字段", spawnClearsCache threadSpawnFnBody),
-    ("thread_spawn 的 TCB / 入口 rsp 偏移", spawnOffsetsOk threadSpawnFnBody),
+    ("thread_spawn 的线程块 / 入口 rsp 偏移", spawnOffsetsOk threadSpawnFnBody),
     ("分配快路径检查 GC 停车请求", allocParkChecksOk),
     ("分配快路径读本线程缓存", allocCacheOk),
     ("快路径计数前缀在线程化且门置位时让位给慢路径", fastHookGatesOk),
@@ -54,7 +55,7 @@ checks =
     ("rt_child_pids 的 .bss 尺寸", bssSize childPidsLabel == Just (childSlots * 8)),
     ("thread_register 的登记上界", onlyBound threadRegisterFn threadSlots),
     ("gc_collect 的三处扫描上界读高水位", scanBoundsOk gcCollectFn),
-    ("gc_collect 的三处 TCB magic 校验", magicChecks gcCollectFn),
+    ("gc_collect 的三处线程块 magic 校验", magicChecks gcCollectFn),
     ("rt_thread_hi 的 .bss 槽", bssSize nativeThreadHiLabel == Just 8),
     ("child_push 的槽上限", onlyBound childPushFn childSlots)
   ]
@@ -83,21 +84,21 @@ bssEntrySize : NativeBss -> Int
 bssEntrySize e = e.nbSize
 
 -- | 每线程分配缓存的布局：字段 0..72 与 `retired` 之后是缓存区，
---   `since` 紧接最后一个槽，整段落在 TCB 内。任何一个偏移漂移都会让快路径
+--   `since` 紧接最后一个槽，整段落在线程块内。任何一个偏移漂移都会让快路径
 --   读到别的字段（静默），所以钉在常量上。
-tcbLayoutOk : Bool
-tcbLayoutOk =
-  nativeTcbBytes
+threadBlockLayoutOk : Bool
+threadBlockLayoutOk =
+  nativeThreadBlockBytes
     == 256
-    && nativeTcbCacheOff
-    == nativeTcbRetiredOff
+    && nativeThreadBlockCacheOff
+    == nativeThreadBlockRetiredOff
     + 8
-    && nativeTcbSinceOff
-    == nativeTcbCacheOff
+    && nativeThreadBlockSinceOff
+    == nativeThreadBlockCacheOff
     + 8
-    * nativeTcbCacheClasses
-    && nativeTcbCacheSlotOff (nativeTcbCacheClasses - 1)
-    + 8 == nativeTcbSinceOff && nativeTcbSinceOff + 8 <= nativeTcbBytes
+    * nativeThreadBlockCacheClasses
+    && nativeThreadBlockCacheSlotOff (nativeThreadBlockCacheClasses - 1)
+    + 8 == nativeThreadBlockSinceOff && nativeThreadBlockSinceOff + 8 <= nativeThreadBlockBytes
 
 -- | `thread_spawn` 必须在登记线程之前把缓存区（含 `since`）与 nursery 段指针 / 游标清零：
 --   线程栈可能来自 `dead_stack` 复用，上一任租户的链头或段指针就留在同一块内存里。
@@ -105,12 +106,13 @@ spawnClearsCache : List Instr -> Bool
 spawnClearsCache body =
   let
     offs = zeroedOffsets body
-    slots = map (\i => nativeTcbCacheSlotOff i) (range 0 nativeTcbCacheClasses)
-  in containsAll offs (append slots (append [nativeTcbSinceOff] nurseryFields))
+    slots = map (\i => nativeThreadBlockCacheSlotOff i) (range 0 nativeThreadBlockCacheClasses)
+  in containsAll offs (append slots (append [nativeThreadBlockSinceOff] nurseryFields))
 
--- | TCB 里 nursery 段 / bump 游标 / 段尾三个字段。
+-- | 线程块里 nursery 段 / bump 游标 / 段尾三个字段。
 nurseryFields : List Int
-nurseryFields = [nativeTcbNurserySegOff, nativeTcbNurseryCurOff, nativeTcbNurseryEndOff]
+nurseryFields =
+  [nativeThreadBlockNurserySegOff, nativeThreadBlockNurseryCurOff, nativeThreadBlockNurseryEndOff]
 
 -- | 退出 flush 在放回缓存块之后清空 nursery 三字段；段本身留在 `rt_segs` 里复用。
 flushClearsNursery : List Instr -> Bool
@@ -133,13 +135,13 @@ contains : List Int -> Int -> Bool
 contains [] _ = False
 contains (x :: rest) want = x == want || contains rest want
 
--- | 子线程 TCB 起点在栈顶下 `nativeTcbBytes`、入口 `rsp` 再低 `nativeTcbBytes`：
---   TCB 只有落在入口栈顶**之上**才不会被踩。
+-- | 子线程的线程块起点在栈顶下 `nativeThreadBlockBytes`、入口 `rsp` 再低 `nativeThreadBlockBytes`：
+--   线程块只有落在入口栈顶**之上**才不会被踩。
 spawnOffsetsOk : List Instr -> Bool
 spawnOffsetsOk body =
   let
     subs = mapMaybe subImm body
-  in contains subs nativeTcbBytes && contains subs (nativeTcbBytes * 2)
+  in contains subs nativeThreadBlockBytes && contains subs (nativeThreadBlockBytes * 2)
 
 subImm : Instr -> Maybe Int
 subImm i =
@@ -195,26 +197,26 @@ fastHookGatesOk =
     && not (mentionsRipLabel nativeAllocGateLabel (allocSiteHookAt "slow"))
     && not (mentionsRipLabel nativeThreadCountLabel (allocSiteHookAt "slow"))
 
--- | 快路径必须真的从本线程缓存弹出：通用叶子读 TCB 基址，固定类叶子直接读自己的槽。
+-- | 快路径必须真的从本线程缓存弹出：通用叶子读线程块基址，固定类叶子直接读自己的槽。
 allocCacheOk : Bool
 allocCacheOk =
-  readsTcbSelf (funcBody (nativeRtLabel "alloc_any") nativeRtFuncs)
-    && readsTcbSelf (funcBody (nativeRtLabel "alloc_fast") nativeRtFuncs)
+  readsThreadBlockSelf (funcBody (nativeRtLabel "alloc_any") nativeRtFuncs)
+    && readsThreadBlockSelf (funcBody (nativeRtLabel "alloc_fast") nativeRtFuncs)
     && readsCacheSlot 0 (funcBody (nativeAllocClassLabel 16) nativeRtFuncs)
     && readsCacheSlot 1 (funcBody (nativeAllocClassLabel 32) nativeRtFuncs)
 
-readsTcbSelf : List Instr -> Bool
-readsTcbSelf [] = False
-readsTcbSelf (i :: rest) =
+readsThreadBlockSelf : List Instr -> Bool
+readsThreadBlockSelf [] = False
+readsThreadBlockSelf (i :: rest) =
   case i of
-    IMovFsLoad _ off => off == nativeTcbSelfOff || readsTcbSelf rest
-    _ => readsTcbSelf rest
+    IMovFsLoad _ off => off == nativeThreadBlockSelfOff || readsThreadBlockSelf rest
+    _ => readsThreadBlockSelf rest
 
 readsCacheSlot : Int -> List Instr -> Bool
 readsCacheSlot idx [] = False
 readsCacheSlot idx (i :: rest) =
   case i of
-    IMovFsLoad _ off => off == nativeTcbCacheSlotOff idx || readsCacheSlot idx rest
+    IMovFsLoad _ off => off == nativeThreadBlockCacheSlotOff idx || readsCacheSlot idx rest
     _ => readsCacheSlot idx rest
 
 -- | 退出线程 flush 缓存必须紧接在 `rt_live_threads` 递减之前（两条退出路径各一次）：
@@ -244,7 +246,7 @@ isLiveDec i =
     _ => False
 
 -- | refill 从本线程 nursery 段切出来的空闲块必须整片写成合法块头
---   （`size | nativeFreeFlag`），且 TCB 的 nursery 游标与段头 `[seg + 16]` 由同一个
+--   （`size | nativeFreeFlag`），且线程块的 nursery 游标与段头 `[seg + 16]` 由同一个
 --   游标寄存器推进；段切完时必须换新段。漏任一条，`gc_sweep` 会按错误的尺寸走到
 --   未初始化内存（或整段没登记）。
 refillCarveOk : Bool
@@ -263,7 +265,7 @@ isFreeOr i =
     IBinReg "or" _ (OpImm n) => n == nativeFreeFlag
     _ => False
 
--- | TCB 游标与段头由同一寄存器（`R11`）推进。
+-- | 线程块游标与段头由同一寄存器（`R11`）推进。
 hasNurseryAdvance : List Instr -> Bool
 hasNurseryAdvance body = memberR11 (nurseryCurStoreRegs body) && memberR11 (segBumpRegs body)
 
@@ -273,7 +275,7 @@ nurseryCurStoreRegs body = mapMaybe nurseryCurStoreReg body
 nurseryCurStoreReg : Instr -> Maybe Reg
 nurseryCurStoreReg i =
   case i of
-    IMovFsStore off r => if off == nativeTcbNurseryCurOff then Just r else Nothing
+    IMovFsStore off r => if off == nativeThreadBlockNurseryCurOff then Just r else Nothing
     _ => Nothing
 
 segBumpRegs : List Instr -> List Reg
@@ -412,20 +414,20 @@ ripLabel op =
     OpRip lbl => Just lbl
     _ => Nothing
 
--- | GC 沿线程表解引用 TCB 的三处都要先核对 magic（否则越界扫描会把任意内存当 TCB）。
+-- | GC 沿线程表解引用线程块的三处都要先核对 magic（否则越界扫描会把任意内存当线程块）。
 magicChecks : List Instr -> Bool
 magicChecks body = length (List.filter magicCheck body) == 3
 
 magicCheck : Instr -> Bool
 magicCheck i =
   case i of
-    ICmp dst src => magicDst dst && immIs src nativeTcbMagic
+    ICmp dst src => magicDst dst && immIs src nativeThreadBlockMagic
     _ => False
 
 magicDst : Operand -> Bool
 magicDst op =
   case op of
-    OpMem base off => regIsR10 base && off == nativeTcbMagicOff
+    OpMem base off => regIsR10 base && off == nativeThreadBlockMagicOff
     _ => False
 
 regIsR10 : Reg -> Bool

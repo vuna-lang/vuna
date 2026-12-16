@@ -14,7 +14,7 @@
 | conformance 自举 | 该二进制能自检整个 workspace，并在对拍 / 夹具上与引导编译器（`vunac-bootstrap`）给出相同结果 | `nix run .#backend-check -- --compiler native` |
 
 产物自举只证明「编译器能被 native 目标编出来并启动」；conformance 才证明「它能承担编译器的
-工作」。信任锚点是 `bootstrap.lock` 固定的已发布 stage-3 编译器（`vunac-bootstrap`，stage 0）：
+工作」。自举锚点是 `bootstrap.lock` 固定的已发布 stage-3 编译器（`vunac-bootstrap`，stage 0）：
 `checks.bootstrap-selfhost` 从 stage1 跑到 stage3，守 `stage2 == stage3`（二进制）；`.s` 文件集只做审计。
 
 ## 构建
@@ -29,7 +29,7 @@
 - 编译器派生都不带 `base`：无 manifest 的单文件由调用方设 `VUNA_BASE`（runner 自己设），
   面向最终用户的 `vuna` 才按可执行文件相对布局安装 `base/`。
 - 平台是 x86-64 Linux（SysV AMD64），静态链接、无 libc。构建期只需要 `cc` / `as` / `ld`；
-  它们与 wasm 侧的 `wasm-tools` / `wasm-opt` 同属**构建期外部工具，不进 TCB、不在编译器闭包内**。
+  它们与 wasm 侧的 `wasm-tools` / `wasm-opt` 同属**构建期外部工具，不在编译器闭包内**。
 - 同一 IR 的 `.s` 文件集逐字节确定；ELF 字节只保证行为（依赖链接工具版本）。
 
 ## 跑 conformance
@@ -90,7 +90,7 @@ nix run .#backend-check -- --compiler native --scope cases --jobs 8
 
 ## 运行前提与边界
 
-- 多线程：`clone` + futex 与 STW GC 可用；宿主持有态按线程隔离（状态槽 / cleanup 链在 TCB，
+- 多线程：`clone` + futex 与 STW GC 可用；宿主持有态按线程隔离（状态槽 / cleanup 链在线程块，
   路径等固定缓冲在每线程 scratch）；线程体仍是 `Eff []`，宿主效应族要在 worker 体内显式装
   handler（`runFsHost`，见 [../language/primitives.md](../language/primitives.md)）。
 - 能力面：stdin 的 `readLine` / `readBytes`、net 不在支持面；native 目标没有 entry 能力检查

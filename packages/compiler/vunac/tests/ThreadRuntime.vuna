@@ -31,13 +31,13 @@ reportProblems (p :: rest) =
 problems : List String
 problems = append (concatMap expectationProblems expectations) gatingProblems
 
--- 宿主 scratch 只在可达代码用得到时映射：`init_tcb` 不动标志，`init_tcb_scratch`
+-- 宿主 scratch 只在可达代码用得到时映射：`init_thread_block` 不动标志，`init_thread_block_scratch`
 -- 置位，`thread_spawn` 读它。死线程的栈与 scratch 归缓存，join / detach 都压回缓存。
 gatingProblems : List String
 gatingProblems =
   append
-    (checkFunc "init_tcb keeps scratch unmapped" "rt_init_tcb" (\f => not (hasFlagWrite f)))
-    (append (checkFunc "init_tcb_scratch sets flag" "rt_init_tcb_scratch" hasFlagWrite) (append (checkFunc "thread_spawn reads flag" "rt_thread_spawn" hasFlagRead) (append (checkFunc "thread_spawn pops dead stacks" "rt_thread_spawn" (hasCall "rt_dead_stack_pop")) (append (checkFunc "thread_join waits on TCB" "rt_thread_join" (hasCall "rt_thread_wait_dead")) (append (checkFunc "thread_join publishes dead stacks" "rt_thread_join" (hasCall "rt_dead_stack_push")) (append (checkFunc "thread_detach publishes dead stacks" "rt_thread_detach" (hasCall "rt_dead_stack_push")) (append (checkFunc "thread_wait_dead reads target TCB state" "rt_thread_wait_dead" readsTcbState) (checkFunc "block_end guard is per-thread" "rt_block_end_if_parallel" hasBlockEndStateGuard))))))))
+    (checkFunc "init_thread_block keeps scratch unmapped" "rt_init_thread_block" (\f => not (hasFlagWrite f)))
+    (append (checkFunc "init_thread_block_scratch sets flag" "rt_init_thread_block_scratch" hasFlagWrite) (append (checkFunc "thread_spawn reads flag" "rt_thread_spawn" hasFlagRead) (append (checkFunc "thread_spawn pops dead stacks" "rt_thread_spawn" (hasCall "rt_dead_stack_pop")) (append (checkFunc "thread_join waits on thread block" "rt_thread_join" (hasCall "rt_thread_wait_dead")) (append (checkFunc "thread_join publishes dead stacks" "rt_thread_join" (hasCall "rt_dead_stack_push")) (append (checkFunc "thread_detach publishes dead stacks" "rt_thread_detach" (hasCall "rt_dead_stack_push")) (append (checkFunc "thread_wait_dead reads target thread block state" "rt_thread_wait_dead" readsThreadBlockState) (checkFunc "block_end guard is per-thread" "rt_block_end_if_parallel" hasBlockEndStateGuard))))))))
 
 checkFunc : String -> String -> (NativeFunc -> Bool) -> List String
 checkFunc label fnLabel p =
@@ -74,23 +74,23 @@ isCall : String -> Instr -> Bool
 isCall callee (ICall l) = l == callee
 isCall _ _ = False
 
--- 目标线程的完成信号是 TCB state（而不是可能已被回收的 Thread 对象字段）。
-readsTcbState : NativeFunc -> Bool
-readsTcbState f = hasInstr isTcbDwordLoad f.nfBody
+-- 目标线程的完成信号是线程块 state（而不是可能已被回收的 Thread 对象字段）。
+readsThreadBlockState : NativeFunc -> Bool
+readsThreadBlockState f = hasInstr isThreadBlockDwordLoad f.nfBody
 
-isTcbDwordLoad : Instr -> Bool
-isTcbDwordLoad (IMov32 Rax (OpMem _ off)) = off == nativeTcbStateOff
-isTcbDwordLoad _ = False
+isThreadBlockDwordLoad : Instr -> Bool
+isThreadBlockDwordLoad (IMov32 Rax (OpMem _ off)) = off == nativeThreadBlockStateOff
+isThreadBlockDwordLoad _ = False
 
--- `block_end` 必须按本线程是否真的进入过 block（TCB state）收尾；不能用阻塞期间会变的
+-- `block_end` 必须按本线程是否真的进入过 block（线程块 state）收尾；不能用阻塞期间会变的
 -- `rt_thread_count`：最后一个子线程退出会让计数归零。
 hasBlockEndStateGuard : NativeFunc -> Bool
 hasBlockEndStateGuard f =
-  hasInstr isTcbStateLoad f.nfBody && not (hasInstr isThreadCountLoad f.nfBody)
+  hasInstr isThreadBlockStateLoad f.nfBody && not (hasInstr isThreadCountLoad f.nfBody)
 
-isTcbStateLoad : Instr -> Bool
-isTcbStateLoad (IMovFsLoad Rax off) = off == nativeTcbStateOff
-isTcbStateLoad _ = False
+isThreadBlockStateLoad : Instr -> Bool
+isThreadBlockStateLoad (IMovFsLoad Rax off) = off == nativeThreadBlockStateOff
+isThreadBlockStateLoad _ = False
 
 isThreadCountLoad : Instr -> Bool
 isThreadCountLoad (IMov (OpReg Rax) (OpRip l)) = l == nativeThreadCountLabel
