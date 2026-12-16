@@ -415,6 +415,10 @@ cases_skip_family() {
 cases_roots() {
   printf '%s\n' \
     "$repo/packages/compiler/vunac/tests/cases" \
+    "$repo/packages/compiler/vunac-elab/tests/cases" \
+    "$repo/packages/compiler/vunac-native/tests/cases" \
+    "$repo/packages/shared/vunac-frontend/tests/cases" \
+    "$repo/packages/shared/vunac-loader/tests/cases" \
     "$repo/packages/shared/base/tests/cases" \
     "$repo/packages/tools/cli/tests/cases"
 }
