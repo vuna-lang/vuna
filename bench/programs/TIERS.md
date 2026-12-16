@@ -175,10 +175,6 @@ bench/programs/
 
 ## 已知未覆盖（有意）
 
-- **单线程 fiber 调度器 / cooperative channel**：`Base.EffSched` / `Base.EffChannel` /
-  `Base.EffMutex` 当前没有库面（debt D41），不给不存在的 API 建基准。
-- **`handleState`**：answer 是函数的库 handler 在 native / wasm 运行期不一致（debt D114），
-  关闭前不加 `eff_state`。
 - **Process / Stdin / Tty / Net / Exit**：耗时或输出由 OS / 终端 / 网络环境决定，runner
   没有 per-case stdin/env 隔离；Console 已由 t8 覆盖。
 - **Fs 的 wasm 目标**：bench 的 wasm 宿主默认 preopen 当前工作目录（仓库根），绝对
