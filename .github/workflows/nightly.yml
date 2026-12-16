@@ -75,12 +75,45 @@ jobs:
         run: |
           version='${{ steps.n.outputs.version }}'
           tar --zstd -cf "vuna-nightly-${{ steps.n.outputs.date }}-x86_64-linux.tar.zst" -C result .
-          sha256sum "vuna-nightly-${{ steps.n.outputs.date }}-x86_64-linux.tar.zst" > SHA256SUMS
           {
             echo "$version"
             echo
             git log --no-merges --pretty='- %s' -n 50
           } > notes.md
+
+      # 门禁里带读数的 check 把报告写成 workflow artifact；nightly 挂上它们，跨版本的
+      # 趋势与「和昨天的自己比」都从 Release 资产里取（仓库不存读数）。
+      - name: 收集读数
+        if: steps.prev.outputs.skip == 'false'
+        uses: actions/download-artifact@v4
+        with:
+          pattern: readings-*
+          path: reports
+          merge-multiple: true
+
+      - name: 整理读数
+        if: steps.prev.outputs.skip == 'false'
+        run: |
+          date='${{ steps.n.outputs.date }}'
+          # 上传保留工作树路径：只取 `.ci/checks/<check>/<file>` 这一层。
+          files=$(find reports -type f \( -name '*.json' -o -name '*.jsonl' \) |
+            grep -E '/\.ci/checks/[^/]+/[^/]+$' || true)
+          printf '%s\n' "$files" | while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            check=$(basename "$(dirname "$f")")
+            cp "$f" "readings-nightly-$date-$check-$(basename "$f")"
+          done
+          ls -1 "readings-nightly-$date-"* || {
+            echo "nightly 没有产出读数（cost 差分基线应当每次都写）" >&2
+            exit 1
+          }
+
+      - name: 组装摘要清单
+        if: steps.prev.outputs.skip == 'false'
+        run: |
+          date='${{ steps.n.outputs.date }}'
+          sha256sum "vuna-nightly-$date-x86_64-linux.tar.zst" "readings-nightly-$date-"* > SHA256SUMS
+          cat SHA256SUMS
 
       - name: 发布 nightly release
         if: steps.prev.outputs.skip == 'false'
@@ -89,8 +122,10 @@ jobs:
         run: |
           date='${{ steps.n.outputs.date }}'
           asset="vuna-nightly-$date-x86_64-linux.tar.zst"
+          assets=("$asset" SHA256SUMS)
+          for f in "readings-nightly-$date-"*; do assets+=("$f"); done
           # 资产在建 release 的同一步挂上：发布即不可变，之后不能再补。
-          gh release create "nightly-$date" "$asset" SHA256SUMS \
+          gh release create "nightly-$date" "${assets[@]}" \
             --title "nightly $date" --notes-file notes.md \
             --target "$GITHUB_SHA" --prerelease
 
