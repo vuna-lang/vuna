@@ -172,18 +172,10 @@ vuna-dev map search --type "a -> a"
 
 ## 实现导航
 
-| 模块 | 职责 |
-| --- | --- |
-| `Vunac.Frontend.DocComments` | 识别 `-- |` / `{- | -}` / 同行尾随 `-- ^`、关联声明、普通注释排除 |
-| `Vunac.Frontend.DocTypes` | DocBlock / DocTable 数据模型 |
-| `Vuna.Toolchain.Doc.Model` | AST + DocTable → DocBook（模块/条目/成员） |
-| `Vuna.Toolchain.Doc.Prose` | docstring 受限 Markdown → HTML |
-| `Vuna.Toolchain.Doc.Html` | 单文件 HTML（内联 CSS/JS + 搜索 JSON） |
-| `Vuna.Toolchain.Doc.Run` | 参数、包发现、`[export]`、`--check`、写出 |
-| `Vuna.Toolkit.TypeRender` | 类型打印单一真源（api / doc / search 共用） |
-| `Vuna.Toolchain.Search.Query` | 名称/doc/类型匹配纯函数 |
-| `Vuna.Toolchain.Search.Run` | `vuna-dev map search` 参数与输出 |
-| `Vuna.Toolkit.Index.*` | 符号索引 v3、`symDoc` / `symType` / `modDoc`（模块文档） |
+生成链路是 `Vunac.Frontend.DocComments`（识别 docstring 与关联）→ `Frontend.DocTypes`（模型）→
+`Vuna.Toolchain.Doc.Model`（DocBook）→ `Doc.Prose` / `Doc.Html`（渲染），入口 `Doc.Run`；类型打印
+的唯一真源是 `Vuna.Toolkit.TypeRender`，搜索与索引在 `Toolchain.Search.*` / `Toolkit.Index.*`。
+模块清单用 `vuna-dev api` 查。
 
 语料：`packages/tools/cli/tests/Exec/Doc.vuna`（`cases/31_doc_exec`）、`packages/tools/cli/tests/Exec/Search.vuna`
 （`cases/40_search`）、`packages/tools/toolkit-semantic/tests/Index.vuna`；LSP hover 见

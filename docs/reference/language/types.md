@@ -254,20 +254,12 @@ linear data Token : Type where
 
 ### binder quantity 判定
 
-`Elab/Meta` 集中实现：`rigOfQty` 是「源码 quantity → `Rig`」的唯一映射；`binderRig` 是未带
-标注时的默认入口（隐式 / 类型层域 ⇒ 0，显式未标注 ⇒ ω）；线性类型域另有
-`rigForLinearDomain`（强制 1）、`rigOfLinearValue`（值类型线性 ⇒ 1）与 `implicitBinderRig`
-（隐式 `String` binder ⇒ ω）。所有 binder 构造点（`inferPi`、`checkLam`、`checkBinders`、
-`inferArgsGo`、`TCon` 构造、case 分支、记录投影、eta、`let`）都走同一入口：
-
-1. 隐式或类型层域 ⇒ 0；显式非 0 标注报 `TC_MultiplicityImplicit` /
-   `TC_MultiplicityTypeDomain`。
-2. 域是线性类型 ⇒ 1；显式 0 / `?` / ω 报 `TC_LinearTypeNeedsOne`。
-3. 其它 ⇒ 标注 0 / 1 / `?`；未标注 ω。
-4. `let` binder：值类型线性 ⇒ 1，否则 ω。
-
-线性值传给非 1 形参报 `TC_LinearValueNeedsLinearBinder`；顶层定义本身是线性类型报
-`TC_LinearTopLevel`（全局值可被任意复制）。
+`Elab/Meta` 是唯一入口：`rigOfQty` 把源码 quantity 映到 `Rig`，`binderRig` 补默认值（隐式 / 类型层
+域 ⇒ 0，显式未标注 ⇒ ω），线性域另走 `rigForLinearDomain` / `rigOfLinearValue`（强制 1），隐式
+`String` binder 走 `implicitBinderRig`（ω）。所有 binder 构造点（Pi、λ、case 分支、记录投影、eta、
+`let`）都走同一入口；`let` binder 的值类型线性 ⇒ 1。违规诊断：`TC_MultiplicityImplicit` /
+`TC_MultiplicityTypeDomain` / `TC_LinearTypeNeedsOne` / `TC_LinearValueNeedsLinearBinder`；顶层
+定义本身是线性类型报 `TC_LinearTopLevel`（全局值可被任意复制）。
 
 ### 用量检查
 
@@ -340,38 +332,22 @@ curried 多参数可以直接用嵌套 `LinFun`（`LinFun a (LinFun b c)`）。c
 
 ## 线性值的释放与非 GC 堆
 
-- **运行时不做所有权检查**：线性是静态纪律；擦除只按 `rigIsErased`（0 擦除，1/ω 保留）。
-  运行时没有引用计数，也没有析构器。
-- 当前 base 里的线性值有 `Base.Container.Region`（作用域字节缓冲）和它配套的
-  `Snapshot`，以及各 `Mut*` 模块的 `Scoped*` 句柄（`ScopedRead` 是线性读结果）。编译器
-  内建的 `LinFun a b` 是一次性闭包类型，但它是函数值，不是待释放资源。`MutRef` /
-  `MutArray` / `MutBuffer` 等非 `Scoped` 的句柄是 ω 值，靠 `MutOp` 行标记 + `with*` 关闭，
-  不是所有权。见 [effects.md](effects.md)。
-- **drop 是显式函数**：`Region.release : (1 r : Region) -> Unit` 消费令牌、丢弃内容（不付
-  `finish` 的拷贝）。drop 不能做成类型类（实例方法的形参默认 ω，线性值传不进去；擦除后也
-  没有运行时字典可选析构），释放函数按具体资源类型定义。
-- 释放的语义统一为：**内容不再可读，资源可以在这一点回收**；不承诺立即把页还给 OS
-  （allocator 可以缓存）。
-- **逃逸在类型层被封印**：`withRegion : {a : Type} -> ({s : Type} -> (1 r : Region s) -> a) -> a`
-  的 body 对类型级参数 `s` 隐式全称量化，elaborator 把隐式 lambda binder 当刚性类型变量
-  检查，因此返回类型 `a` 不能提到 `s`：令牌既不能直接返回，也不能经 helper / 线性包装返回
-  （`TC_TypeMismatch`）。这是 ST 风格的生成性参数，用现有的依赖 Pi + 隐式 binder 实现，
-  不需要新的类型系统原语；`s` 运行时 0 擦除。回归锁 `vunac/RegionSeal.vuna`。
-  `Mut*` 的 `Scoped*` 变体与 `Scope.withScope` 用同一机制封印生命周期（回归锁
-  `vunac/ScopedHandles.vuna`）：`Scoped*` 句柄是线性值，所以闭包捕获也会被
-  `TC_LinearCaptureEscapes` 拒绝，逃逸有两个出口都被堵住。`Region` 是纯线性缓冲，
-  `Scoped*` 是纯线性容器句柄；两者都不与 `Eff` 的捕获环境组合。
-- **非 GC 堆按后端**：`Region` 的 payload 在两个后端都**不被 GC 扫描**。WASM 是 WasmGC
-  `array i8`（无引用，不被 tracing 扫描）；Native 是 `mmap` 的匿名页（不在 GC 段内），句柄是
-  3 字 GC 块（leaf，不扫描 payload 指针、不写屏障），增长时 mmap 新块 + 复制 + munmap 旧块，
-  `finish` 复制出串后立即 `munmap`，`release` 直接 `munmap`。确定性只体现在**释放点**：
-  WASM 的 payload 仍由 GC 回收，回收时机不确定。
-- 除释放点之外还有一层确定性退出机制：Eff 的 `bracket` / `bracketExn` 把 release 注册到
-  handler 的 cleanup 栈，**use 里任意效应 abort 都会执行 release**。它作用于效应动作，不
-  作用于纯值。
-- **线性值不产生环**：线性值必须恰好消费一次，用线性类型构造环要么在某处复制（被线性规则
-  拒绝），要么要求无限次消费（不可能）。可成环的是 ω 值句柄（`MutRef` 之间互指），它们仍归
-  GC；region payload 只含字节、无指针，也没有环。
+- **运行时不做所有权检查**：线性是静态纪律；擦除只按 `rigIsErased`（0 擦除，1/ω 保留）。运行时
+  没有引用计数，也没有析构器。
+- 当前 base 里的线性值有 `Base.Container.Region` 与其 `Snapshot`，以及各 `Mut*` 模块的
+  `Scoped*` 句柄（`ScopedRead` 是线性读结果）；编译器内建的 `LinFun a b` 是一次性闭包类型，不是
+  待释放资源。`MutRef` / `MutArray` / `MutBuffer` 等非 `Scoped` 句柄是 ω 值，靠 `MutOp` 行标记 +
+  `with*` 关闭，不是所有权（见 [effects.md](effects.md)）。
+- **drop 是显式函数**：`Region.release : (1 r : Region) -> Unit` 消费令牌、丢弃内容。drop 不能做成
+  类型类（实例方法形参默认 ω，线性值传不进去；擦除后也没有运行时字典可选析构），释放函数按具体
+  资源类型定义。
+- 释放的语义统一为：**内容不再可读，资源可以在这一点回收**；不承诺立即把页还给 OS（allocator
+  可以缓存）。区域 API、逃逸封印与两后端表示见 [stdlib-data.md](stdlib-data.md)「Region」。
+- 除释放点之外还有一层确定性退出机制：`bracket` / `bracketExn` 把 release 注册到 handler 的
+  cleanup 栈，**use 里任意效应 abort 都会执行 release**；它作用于效应动作，不作用于纯值。
+- **线性值不产生环**：线性值必须恰好消费一次，用线性类型构造环要么在某处复制（被线性规则拒
+  绝），要么要求无限次消费（不可能）。可成环的是 ω 值句柄（`MutRef` 之间互指），它们仍归 GC；
+  region payload 只含字节、无指针，也没有环。
 
 ## 相关阅读
 

@@ -39,12 +39,12 @@ ratchet（`checks/data/doc-coverage.baseline`、`diag-coverage.sh` 里的下限�
 `sh checks/native-surface.sh --record`；按当前实测原子写回，评审看 diff。
 跨版本对比用的读数属于「某次运行在某台机器上量出来的数字」，放在发布资产里：
 
-| 读数 | 资产名 | 产出者 |
-| --- | --- | --- |
-| 生成程序运行时 | `readings-<version>-vuna-perf-programs-programs.json` | `bench/run.sh --json`（bump 门禁） |
-| 产物尺寸 | `readings-<version>-vuna-artifacts-artifacts.json` | `bench/artifact.sh --json`（bump 门禁） |
-| 定义代价差分基线 | `readings-<version>-vuna-cost-regression-cost-baseline.jsonl` | `vuna cost analyze --format jsonl`（bump 门禁） |
-| 代价差分判定明细 | `readings-<version>-vuna-cost-regression-cost-check.json` | `vuna cost check --format json` |
+| 读数 | 资产名 | 产出者 | 可比口径 |
+| --- | --- | --- | --- |
+| 生成程序运行时 | `readings-<version>-vuna-perf-programs-programs.json` | `bench/run.sh --json`（bump 门禁） | ratio 跨机器；绝对 ms / KB 只同机 |
+| 产物尺寸 | `readings-<version>-vuna-artifacts-artifacts.json` | `bench/artifact.sh --json`（bump 门禁） | 尺寸跨机器；时间只同机 |
+| 定义代价差分基线 | `readings-<version>-vuna-cost-regression-cost-baseline.jsonl` | `vuna cost analyze --format jsonl`（bump 门禁） | 同一分析器的差分 |
+| 代价差分判定明细 | `readings-<version>-vuna-cost-regression-cost-check.json` | `vuna cost check --format json` | 同上 |
 
 Release 是**不可变**的：读数在 `gh release create` 之前备齐，之后不追加、不覆盖。
 
@@ -259,17 +259,12 @@ bump 门禁除这些增长率 check 外还跑两条基线对比，口径见
 
 ## 读数与账本的位置
 
-| 读数 / 账本 | 产出去向 | 可比口径 |
-| --- | --- | --- |
-| `programs.json` | Release 资产（bump 门禁产出）+ `~/.vuna/readings/local/` 本机录制 | ratio 跨机器；绝对 ms / KB 只同机 |
-| `artifacts.json` | Release 资产（bump 门禁产出）+ 本机录制 | 尺寸跨机器；时间只同机 |
-| `compiler.json` / `native.json` / `bootstrap.json` | 只在本机录制（`bench/record.sh`） | 只同机（`meta` 记 arch / nproc / 编译器版本） |
-| `cost-baseline.jsonl` / `cost-check.json` | Release 资产（bump 门禁产出） | 同一分析器、不同源码/版本的差分 |
-| `checks/ledger/costs.baseline` + `.local/test-suite/costs.tsv` | 测试 runner | LPT 分片权重（不是性能门槛）：baseline 是 `owner/family/` 默认值 + 重 case 例外，本地表按精确 id 覆盖 |
-
-`checks/ledger/costs.baseline` 与 `.local/test-suite/costs.tsv`、`jitter`/`--timings` 输出属于测试调度，不进这里的性能判断。CI 的
-每个 check 打 `=== check-timing name=<name> ms=<n>`、suite 打 `=== suite-timing`，都进
-step summary；临时抖动探测用 `vuna-test --repeat N --seed S`，不把逐次读数做成门禁。
+`compiler.json` / `native.json` / `bootstrap.json` 只在本机录制（`bench/record.sh`，`meta` 记
+arch / nproc / 编译器版本），只同机可比。`checks/ledger/costs.baseline` 与
+`.local/test-suite/costs.tsv`、`jitter` / `--timings` 属于测试调度，不进性能判断：baseline 是
+`owner/family/` 默认值 + 重 case 例外，本地表按精确 id 覆盖。CI 的每个 check 打
+`=== check-timing name=<name> ms=<n>`、suite 打 `=== suite-timing`，都进 step summary；临时抖动
+探测用 `vuna-test --repeat N --seed S`，不把逐次读数做成门禁。
 
 ## 已知测量陷阱
 

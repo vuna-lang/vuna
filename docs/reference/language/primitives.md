@@ -249,23 +249,15 @@
 这些类型在 IR 里统一落 `IrTyOpaque`（擦除值），运行时由各后端的宿主句柄承载（native 是线程表 /
 futex 锁 / 64-bit 原子单元的句柄）；语言层类型安全仍由 prelude 类型保证。`Atomic` 只承载 `Int`。
 
-**原语**（全部返回 `Eff []`、`OpNone`；可见名 + `@vuna@` 隐藏别名，基库用隐藏名）：
+**原语**（全部返回 `Eff []`、`OpNone`；可见名 + `@vuna@` 隐藏别名，基库用隐藏名；完整签名见
+`vuna-dev api Base.Thread`）：
 
-| 原语 | 签名 |
-| --- | --- |
-| `prim_eff_threadSpawn` | `{a} -> (Int -> a) -> Eff [] (Thread a)` |
-| `prim_eff_threadJoin` | `{a} -> Thread a -> Eff [] a` |
-| `prim_eff_threadDetach` | `{a} -> Thread a -> Eff [] Int` |
-| `prim_eff_threadYield` / `threadId` / `threadParallelism` | `Eff [] Int` |
-| `prim_eff_mutexNew` | `Eff [] Mutex` |
-| `prim_eff_mutexLock` / `TryLock` / `Unlock` | `Mutex -> Eff [] Int` / `Eff [] Bool` / `Eff [] Int` |
-| `prim_eff_condvarNew` | `Eff [] Condvar` |
-| `prim_eff_condvarWait` | `Condvar -> Mutex -> Eff [] Int` |
-| `prim_eff_condvarSignal` / `Broadcast` | `Condvar -> Eff [] Int` |
-| `prim_eff_atomicNew` | `Int -> Eff [] Atomic` |
-| `prim_eff_atomicLoad` / `Store` | `Atomic -> Eff [] Int` / `Atomic -> Int -> Eff [] Int` |
-| `prim_eff_atomicFetchAdd` / `Exchange` | `Atomic -> Int -> Eff [] Int`（返回旧值） |
-| `prim_eff_atomicCompareExchange` | `Atomic -> Int -> Int -> Eff [] Int`（返回旧值） |
+- `threadSpawn (Int -> a) -> Thread a` / `threadJoin` / `threadDetach`；`threadYield` /
+  `threadId` / `threadParallelism` 返回 `Int`。
+- `mutexNew` / `mutexLock` / `mutexTryLock` / `mutexUnlock`；`condvarNew` / `condvarWait` /
+  `condvarSignal` / `condvarBroadcast`。
+- `atomicNew` / `atomicLoad` / `atomicStore` / `atomicFetchAdd` / `atomicExchange` /
+  `atomicCompareExchange`（读改写返回旧值）。
 
 语义：
 
@@ -302,7 +294,7 @@ detach / yield / id / parallelism）是 `RtSupportAll`，wasm 上按单线程顺
 ## 效果原语与宿主层
 
 - 动作类型 `Eff r a`、入口 `main`、`runPure`、handler 与行语义见 [effects.md](effects.md)；
-  效应模块、用户面 sender 与对应宿主符号的对照表也在那页。
+  效应模块与标签也在那页。
 - **宿主原语是隐藏名**：只有 `@vuna@prim_eff_*` / `@vuna@host@*` 两族，类型固定
   `Eff [HostOp] a`，只有第一方包可引用；唯一可见的效果内建是 `effTimeUs`。关闭宿主行的只有
   `Base.Effect.Host` 的 `runHost` / `hostSync`；`@vuna@prim_eff_hostStatus` 是 try 变体的失败
@@ -352,11 +344,7 @@ detach / yield / id / parallelism）是 `RtSupportAll`，wasm 上按单线程顺
 | `@vuna@prim_mrefNew` / `read` / `write` | 单槽堆对象（命名可变单元，原地读写） | `Base.Container.MutRef`（句柄由精化器合成） |
 | `@vuna@prim_eff_hostStatus` | 宿主 try 变体的失败码状态槽（0 = 成功；native 存在线程块的宿主状态槽） | 仅 base 的 handler 读取 |
 
-效果原语在 IR 里是 `IrEffThunk`：`Eff` 直接就是 `\_ => prim args` 的 thunk，arity 由
-`irInlineArity` 定。因此零参原语（`@vuna@prim_eff_getArgs` / `readLine` / `getcwd` /
-`effTimeUs`）是动作**值**：引用不执行、不重新求值。各后端的符号表与契约 arity 由测试
-（`packages/compiler/vunac/tests/RuntimeTable.vuna`、
-`packages/tools/target-wasm/tests/RuntimeTable.vuna`）逐条对拍。
+各后端的符号表与契约 arity 由两端的 `RuntimeTable.vuna` 逐条对拍。
 
 ## 核心求值归约边界
 
