@@ -28,7 +28,7 @@ exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/m38-test-m30\" --filter Pure 2>&1"
 merge = true
 timeout = 300
 exit = 0
-out-contains = ["4 case(s), 0 failed, 0 skipped"]
+out-contains = ["vuna tests passed (4 checks)"]
 out-not-contains = ["IoPass.vuna"]
 
 [[observe]]
@@ -36,14 +36,14 @@ exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/m38-test-m30\" --filter IoPass --f
 merge = true
 timeout = 300
 exit = 0
-out-contains = ["2 case(s), 0 failed, 0 skipped"]
+out-contains = ["vuna tests passed (2 checks)"]
 
 [[observe]]
 exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/m38-test-m30\" --filter zzz-nomatch 2>&1"]
 merge = true
 timeout = 300
 exit = 0
-out-contains = ["0 case(s), 0 failed, 0 skipped"]
+out-contains = ["vuna tests passed (0 checks)"]
 
 [[observe]]
 exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/m38-test-m30\" --filter IoPass --verbose 2>&1"]
@@ -69,12 +69,12 @@ exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/m38-ff\" 2>&1"]
 merge = true
 timeout = 300
 exit = 1
-out-contains = ["m38-ff-member/Pass.vuna", "2 case(s), 1 failed, 0 skipped"]
+out-contains = ["m38-ff-member/Pass.vuna", "3 checks, 1 failed case(s): m38-ff/Fail.vuna"]
 
 [[observe]]
 exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/m38-ff\" --fail-fast 2>&1"]
 merge = true
 timeout = 300
 exit = 1
-out-contains = ["2 case(s), 1 failed, 1 skipped"]
+out-contains = ["skip m38-ff-member/Pass.vuna"]
 out-not-contains = ["pass m38-ff-member/Pass.vuna"]
