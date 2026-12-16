@@ -34,8 +34,10 @@ IR 视图见 [debugging.md](debugging.md)；门禁分组见 [testing-gates.md](t
 
 读数**不进仓库**。仓库只放「这次改动让数字变了，评审必须在 diff 里看见」的声明——allowlist、
 ratchet（`checks/data/doc-coverage.baseline`、`diag-coverage.sh` 里的下限常量）、逐字节摘要
-（`vuna-metrics.sha`）、预算（`context.budget`）。跨版本对比用的读数
-属于「某次运行在某台机器上量出来的数字」，放在发布资产里：
+（`vuna-metrics.sha`）、预算（`context.budget`）。这些基线不手改，重录用各脚本的 `--record`：
+`sh checks/doc-coverage.sh --record`、`sh checks/context-budget.sh --record`、
+`sh checks/native-surface.sh --record`；按当前实测原子写回，评审看 diff。
+跨版本对比用的读数属于「某次运行在某台机器上量出来的数字」，放在发布资产里：
 
 | 读数 | 资产名 | 产出者 |
 | --- | --- | --- |
