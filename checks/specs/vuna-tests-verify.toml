@@ -2,12 +2,11 @@
 name = "vuna-tests-verify"
 cost = "slow"
 # 暂挂（`only:deferred`，任何 profile 都不选，只能 `--check vuna-tests-verify` 手动跑）：
-# `verify-compile` 要编译每条 interp case，当前有一个编译侧缺口：
-#   * `vunac/classes_files/15_parametric_deriving`（递归参数化 data 上的字典递归 `Show`）在
-#     `--opt 2` 下 native 编译不收敛（20 min / 13 GB）；它在 LPT 的第 0 桶，`@0/4` 整片被
-#     runner 回收（exit 143）——gh#1214。
-# 分桶本身是均衡的（四桶权重相同，来自 `checks/ledger/costs.baseline` 的条目）；
-# 缺口修好后放回 nightly。
+# `verify-compile` 要编译每条 interp case，当前卡在锚点：suite 的 `$VUNAC` 是自举发布产物，
+# 还没有源码里的修复。`vunac/classes_files/15_parametric_deriving`（递归参数化 data 上的字典
+# 递归 `Show`）在锚点的 `--opt 2` 下不收敛（20 min / 13 GB），它在 LPT 的第 0 桶，`@0/4` 整片
+# 被 runner 回收（exit 143）；锚点前进到含该修复的发布后放回 nightly。
+# 分桶本身是均衡的（四桶权重相同，来自 `checks/ledger/costs.baseline` 的条目）。
 tags = ["kind:test", "warm:tools", "always", "only:deferred"]
 weight = 1200
 requires = ["vuna-test", "vunac", "vuna-dev", "exec-path", "bootstrap"]
