@@ -90,13 +90,6 @@ isPureTestKind kind = kind == "String" || kind == "Int" || kind == "Nat" || kind
 export evalDtMain : DtProgram -> Check String
 evalDtMain program = evalDtMainCore program
 
--- | 程序的入口绑定名：没有入口时 `NoMain`（与后端「没有 main 定义」同一诊断）。
-entryMainOfProgram : String -> DtProgram -> Check String
-entryMainOfProgram spanFile program =
-  case program.dtProgEntryMain of
-    Nothing => cgErr0At (Span spanFile 1 1 1 1 0 0) NoMain
-    Just name => OkC name
-
 -- 核心求值器对 `main` 的求值边界（含 Float）：
 --   - 纯 `main : Int/Nat/String/Bool/Float`：核心求值并展示值（Float 用
 --     `string_of_float` 规范文本，与产物一致）；

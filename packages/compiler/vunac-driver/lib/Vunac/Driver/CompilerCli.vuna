@@ -2621,7 +2621,6 @@ checkPackageErr pkg e o =
     printDiagWithPrefix o "[${packageName pkg}] " e
 
 -- | 包检查恢复入口：可执行包走入口文件，库包走 [export].modules。
--- | 包检查恢复入口：可执行包走入口文件，库包走导出模块。
 packageRecover : {r : Row} -> Package -> Diagnostic -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 packageRecover pkg e o =
   do
@@ -2642,18 +2641,10 @@ packageRecoverExe pkg entry e o =
       ErrC e2 => printDiagWithPrefix o "[${packageName pkg}] " e2
       OkC ctx =>
         do
-          entriesR <- packageAppEntries pkg
-          case entriesR of
+          recovered <- dtCheckRecovering ctx entry
+          case recovered of
+            OkC ds => printRecovered pkg e ds o
             ErrC e2 => printDiagWithPrefix o "[${packageName pkg}] " e2
-            OkC entries =>
-              case filterAppEntries o.optAppName entries of
-                [] => printDiagWithPrefix o "[${packageName pkg}] " e
-                app :: _ =>
-                  do
-                    recovered <- dtCheckRecovering ctx app.appEntryPath
-                    case recovered of
-                      OkC ds => printRecovered pkg e ds o
-                      ErrC e2 => printDiagWithPrefix o "[${packageName pkg}] " e2
 
 -- | 库包（[export].modules）的恢复式检查。
 packageRecoverLib : {r : Row} -> Package -> Diagnostic -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
