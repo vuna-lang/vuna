@@ -61,3 +61,17 @@ indexOf all id = indexOfGo all id 0
 indexOfGo : List (Job Case) -> String -> Int -> Int
 indexOfGo [] id i = 0
 indexOfGo (j :: rest) id i = if jobIdOf j == id then i else indexOfGo rest id (i + 1)
+
+-- | @name schedule/lookup-cost
+export case_schedule_lookup_cost : Test.Case.TestFn
+case_schedule_lookup_cost = checkLookupCost
+
+checkLookupCost : Eff [TestActionOp, TestEnv] Unit
+checkLookupCost =
+  check
+    (expectTrue "lookup-cost" (lookupCost weights "base/stdlib/09_io" == Just 1155 && lookupCost weights "base/stdlib/03_do_io" == Just 30 && lookupCost weights "vunac/bootstrap" == Just 596 && lookupCost weights "vunac/root" == Nothing && lookupCost weights "base/other/01_x" == Nothing) "exact=1155 family=30 two-seg=596 two-seg-no-family=None miss=None")
+
+-- | 内部：测试用权重表；`vunac/root/` 是两段 id 的陷阱行（不得被当成 family 默认）。
+weights : List (String, Int)
+weights =
+  [("base/stdlib/", 30), ("base/stdlib/09_io", 1155), ("vunac/bootstrap", 596), ("vunac/root/", 7)]

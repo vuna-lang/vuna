@@ -223,7 +223,7 @@ nix develop .#check-native -c vuna-dev verify run --profile bump                
 | 位置 | 放什么 | 规则 |
 | --- | --- | --- |
 | `checks/data/<check>.*` | 单个 check 自己的上限、allowlist、预算、挂起清单 | 基线是**声明**：人写下的上限，不是某次运行的读数。只往下降；低于基线不自动改写（部分 ratchet 打印 WARN 提示重录） |
-| `checks/ledger/` | 跨 check 的全局名单与权重 | `features.toml` 认领账本（case → feature 选择器）、`costs.baseline` suite 调度权重、`interp-compile.txt` 暂不能解释的 case |
+| `checks/ledger/` | 跨 check 的全局名单与权重 | `features.toml` 认领账本（case → feature 选择器）、`costs.baseline` suite 调度权重（`owner/family/` 默认 + 重 case 例外，`sh scripts/dev/test-costs.sh` 重录）、`interp-compile.txt` 暂不能解释的 case |
 | Release 读数 | 性能、产物、成本对比的参照 | **不进仓库**：读数随发布挂到 Release，对比参照是「最近一个带该读数的发布」；本机录制在 `~/.vuna/readings/local` |
 
 ratchet（只降不升）的现状：`checks/data/doc-coverage.baseline`（docstring 覆盖，按包）、

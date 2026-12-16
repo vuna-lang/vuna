@@ -376,11 +376,43 @@ auditLedger _parsed =
                               problems = Features.ledgerProblems l names
                               costs = Features.parseCosts baselineText
                               stale = Features.staleCostIds costs names
-                              unweighted = Features.unweightedCount costs names
+                              unweighted = Features.unweightedCases costs names
                             _ <- mapM (\s => consolePrint "${s}\n") problems
-                            _ <- mapM (\name => consolePrint "stale cost name: ${name}\n") stale
-                            _ <- consolePrint "ledger: ${strFromInt (List.length l.ledgerFeatures)} feature(s), ${strFromInt (List.length names)} case(s), ${strFromInt (List.length problems)} problem(s), ${strFromInt (List.length stale)} stale cost name(s), ${strFromInt unweighted} unweighted\n"
-                            pure (if List.length problems + List.length stale == 0 then 0 else 1)
+                            _ <- mapM (\selector => consolePrint "${staleCostHint selector}\n") stale
+                            _ <- mapM (\id => consolePrint "${unweightedHint id}\n") (takeFirst 10 unweighted)
+                            _ <- if List.length unweighted > 10 then consolePrint "... ${strFromInt (List.length unweighted - 10)} more unweighted case(s)\n" else pure 0
+                            _ <- consolePrint "ledger: ${strFromInt (List.length l.ledgerFeatures)} feature(s), ${strFromInt (List.length names)} case(s), ${strFromInt (List.length problems)} problem(s), ${strFromInt (List.length stale)} stale cost selector(s), ${strFromInt (List.length unweighted)} unweighted\n"
+                            pure (if List.length problems + List.length stale + List.length unweighted == 0 then 0 else 1)
+
+-- | 内部：stale 耗时选择器的提示（区分 family 默认与精确 id）。
+staleCostHint : String -> String
+staleCostHint selector =
+  if endsWith "/" selector then
+    "stale cost family: ${selector} (no case starts with it; fix the `owner/family/` or drop the default)"
+  else
+    "stale cost name: ${selector} (case removed; fix the id or drop the line)"
+
+-- | 内部：没有权重的 case 的提示（补 `owner/family/` 默认值即可覆盖整族）。
+unweightedHint : String -> String
+unweightedHint id =
+  "unweighted case: ${id} (add `${familySelectorOf id}` to checks/ledger/costs.baseline)"
+
+-- | 内部：case id → `owner/family/`；不足三段时给空串（只能在基线里写精确行）。
+familySelectorOf : String -> String
+familySelectorOf id =
+  case split "/" id of
+    owner :: family :: _ :: _ => "${owner}/${family}/"
+    _ => ""
+
+-- | 内部：取前 `n` 个元素。
+takeFirst : Int -> List a -> List a
+takeFirst n xs =
+  if n <= 0 then
+    []
+  else
+    case xs of
+      [] => []
+      x :: rest => x :: takeFirst (n - 1) rest
 
 -- | 内部：逐个 suite discovery。
 discoverAll : {r : Row} -> List Suite -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check (List Case))

@@ -265,7 +265,7 @@ bump 门禁除这些增长率 check 外还跑两条基线对比，口径见
 | `artifacts.json` | Release 资产（bump 门禁产出）+ 本机录制 | 尺寸跨机器；时间只同机 |
 | `compiler.json` / `native.json` / `bootstrap.json` | 只在本机录制（`bench/record.sh`） | 只同机（`meta` 记 arch / nproc / 编译器版本） |
 | `cost-baseline.jsonl` / `cost-check.json` | Release 资产（bump 门禁产出） | 同一分析器、不同源码/版本的差分 |
-| `checks/ledger/costs.baseline` + `.local/test-suite/costs.tsv` | 测试 runner | LPT 分片权重（不是性能门槛） |
+| `checks/ledger/costs.baseline` + `.local/test-suite/costs.tsv` | 测试 runner | LPT 分片权重（不是性能门槛）：baseline 是 `owner/family/` 默认值 + 重 case 例外，本地表按精确 id 覆盖 |
 
 `checks/ledger/costs.baseline` 与 `.local/test-suite/costs.tsv`、`jitter`/`--timings` 输出属于测试调度，不进这里的性能判断。CI 的
 每个 check 打 `=== check-timing name=<name> ms=<n>`、suite 打 `=== suite-timing`，都进

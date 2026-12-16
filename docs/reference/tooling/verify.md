@@ -210,8 +210,9 @@ check 的唯一登记是 `checks/specs/<name>.toml`：`[check]` 写 `name` / `co
 选择由 `[suite]` / `[pkg]` 的 `areas` / `costs` / `shards` / `verify-compile` / `dedupe` 描述，
 详见 [testing.md](testing.md)。
 
-分片是**完整集合的划分**而不是采样：`shards` 决定片数，planner 按实测权重（`checks/ledger/costs.baseline`，
-本地 `.local/test-suite/costs.tsv` 覆盖）做 LPT 划分（`id@i/N`），每片跑自己那份全部 case，
+分片是**完整集合的划分**而不是采样：`shards` 决定片数，planner 按实测权重（`checks/ledger/costs.baseline`
+给 `owner/family/` 整族默认值、少量重 case 用精确 id 覆盖；本地 `.local/test-suite/costs.tsv`
+的精确读数优先）做 LPT 划分（`id@i/N`），每片跑自己那份全部 case，
 并集覆盖全集。分片数写在 case 里，本地与 CI 用同一份计划。
 
 ## 各 check 的语义

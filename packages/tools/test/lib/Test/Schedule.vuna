@@ -24,6 +24,24 @@ export record Job a where
 export costOf : {a : Type} -> Job a -> Int
 costOf j = if j.jobCostMs <= 0 then 1 else j.jobCostMs
 
+-- | 权重表查表：精确 id 优先，其次该 case 所属 family 的默认权重（`owner/family/`）；
+-- 两者都没有时 `Nothing`（调用方决定回落值）。
+export lookupCost : List (String, Int) -> String -> Maybe Int
+lookupCost table id =
+  case lookupPair id table of
+    Just ms => Just ms
+    Nothing =>
+      case familySelectorOf id of
+        Nothing => Nothing
+        Just selector => lookupPair selector table
+
+-- | 内部：`owner/family/name` → `owner/family/`；不足三段时没有 family（`Nothing`）。
+familySelectorOf : String -> Maybe String
+familySelectorOf id =
+  case split "/" id of
+    owner :: family :: _ :: _ => Just "${owner}/${family}/"
+    _ => Nothing
+
 -- | LPT 分桶：`k <= 0` 时返回空列表；桶内保持「先放的在前」。
 export lpt : {a : Type} -> Int -> List (Job a) -> List (List (Job a))
 lpt k jobs =

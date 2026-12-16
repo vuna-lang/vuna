@@ -599,8 +599,11 @@ discovery 里报 `__missing__`，也会让孤儿审计误报。
 - `checks/ledger/features.toml`：feature → case 选择器的账本；选择器支持 `owner/family/` 前缀、
   `owner/family/prefix*` 前缀与完整 id，`[aux]` 放刻意不认领的辅助 case。
   `vuna test --all --audit-ledger` 校验：每个 discovery case 至少被一个 feature / aux 认领；
-  每个选择器至少命中一个 case（stale selector 失败）；`checks/ledger/costs.baseline` 没有已删除的
-  case 名。
+  每个选择器至少命中一个 case（stale selector 失败）；`checks/ledger/costs.baseline` 的
+  `owner/family/` 默认值至少命中一个 case、精确 id 仍在 discovery 里，且每个 case 都有权重
+  （精确行或 family 默认，unweighted 也会失败）。`costs.baseline` 的重录用
+  `sh scripts/dev/test-costs.sh`（按实测表聚合族默认 + 例外，见
+  [performance.md](performance.md)）。
 - 面积 / 负责人 / case 数不落盘：planner 每次直接读 `vuna test --all --inventory`（suite）与
   `--pkg-tests-only --inventory`（包内）。case 由源码文件与 `tests/cases/<name>/` 目录直接决定，
   没有可以被改掉而整族静默消失的 `[test.family.*]`。`vuna test --all --list` 是两边之和。
