@@ -105,4 +105,4 @@ nix develop .#check-native -c bash checks/lib/backend-check.sh --compiler native
 - 自举链、`bootstrap.lock` 与 fixed point：[../compiler/bootstrap.md](../compiler/bootstrap.md)
 - 后端实现（IR 支持面、ABI、栈帧、优化 pass）：[native.md](native.md)
 - 运行时（符号表、资源限制、两代 GC）：[native-runtime.md](native-runtime.md)
-- 未关闭的缺陷与缺口：[债务清单](https://github.com/vuna-lang/vuna/issues?q=label%3Adebt)
+- 未关闭的缺陷与缺口：[GitHub issues](https://github.com/vuna-lang/vuna/issues)

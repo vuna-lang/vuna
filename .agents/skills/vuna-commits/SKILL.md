@@ -13,7 +13,7 @@ type(scope): 中文描述
 
 - `type` 用小写：`feat` / `fix` / `docs` / `chore` / `refactor` / `test` / `perf` / `build` / `ci` / `style` / `revert`。
 - `scope` 用受影响的包或子系统短名，例如 `compiler` / `elab` / `ir` / `base` / `cli` /
-  `toolchain` / `store` / `ci` / `bootstrap` / `docs` / `debt` / `bench`。
+  `toolchain` / `store` / `ci` / `bootstrap` / `docs` / `bench`。
 - 描述用中文，写清「改了什么、为什么」；不要写 `update`、`fix bug`、`wip`。
 - 一次提交只做一件事；格式化、重命名、行为变更分开。
 - 这条只管提交粒度；PR 的粒度是「完整交付单元」，不要把一件工作拆成单提交 PR
@@ -41,7 +41,7 @@ PR 后执行。
 ```
 feat(store): 对象库按输入摘要复用视图
 fix(elab): 实例头实参取尽时不再伪造 Int 类型
-docs(debt): 同步 gh#100 的现状
+docs(reference): 同步 gh#100 的现状
 test(store): 锁定精简后的对象库布局
 chore(bootstrap): 锚点指向 v0.1.0-alpha.1 的发布产物
 ```

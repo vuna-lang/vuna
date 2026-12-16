@@ -370,7 +370,7 @@ nix develop .#check -c vuna-test --all --only <owner/family>
 ## 边界：不变量与非目标
 
 判断「某需求该不该进核心」先看这一节，再看对应域参考页。这里只留当前成立的边界；
-设计论证与历史决策进 [`decisions.md`](decisions.md) 或 `label:debt` issue。
+设计论证与历史决策进 [`decisions.md`](decisions.md) 或 issue。
 
 ### 不变量
 
