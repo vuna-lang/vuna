@@ -356,6 +356,12 @@ runtime app arity、多 binder `let`、effect bind），每类给计数与最多
    启动，`VUNA_NATIVE_GC_PAR=1` 打开并行标记，`VUNA_NATIVE_GC_STRESS` 强制串行。
 5. **非 GC region**：`Region.data` 是匿名 `mmap` 页，句柄是 `alloc_leaf` 的 3 字块（不扫描、
    不写屏障）。
+6. **根来源是闭合清单**：`Gc.GcRootSource` 逐项列出一次回收喂给 mark 的每一处（当前线程栈、
+   其它线程的保存栈、保存帧链、帧链到纤维 hi 的补扫、挂起纤维的栈、纤维槽的 handler /
+   cleanup 头、主纤维、CAF 区、当前线程 cleanup 链、线程表 cleanup 链、卡片表），
+   `gcRootScanOf` 按构造子穷尽给出该段发射代码；每段自带模式门槛（STW / 单线程 / minor），
+   所以顺序不影响正确性。新增来源漏接会编译失败，`tests/GcRoots.vuna` 要求每段至少发一次
+   扫描调用。
 
 ## 已知边界
 
