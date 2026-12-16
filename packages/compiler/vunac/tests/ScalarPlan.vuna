@@ -1,0 +1,67 @@
+-- 标量计划构造器：结果寄存器不留在空闲池，池无重复。
+module ScalarPlan where
+
+import Base
+import Base.Data.Int as Int
+import Base.Data.List as List
+import Vuna.Target.Native.Abi
+import Vuna.Target.Native.Model
+import Vuna.Target.Native.Module
+import Test.Case
+import Test.Env
+import Test.Expect
+
+problem : String -> Bool -> List String
+problem label True = []
+problem label False = [label ++ ": drifted"]
+
+-- | @name scalar-plan/problems
+export case_scalar_plan_problems : Test.Case.TestFn
+case_scalar_plan_problems = reportProblems problems
+
+reportProblems : List String -> Eff [TestActionOp, TestEnv] Unit
+reportProblems [] = pure MkUnit
+reportProblems (p :: rest) =
+  do
+    Test.Env.check (Test.Expect.expectTrue p False "")
+    reportProblems rest
+
+problems : List String
+problems = concatMap (\p => problem (firstOf p) (secondOf p)) checks
+
+-- ---------------------------------------------------------------
+-- 夹具
+-- ---------------------------------------------------------------
+mk : Reg -> List Reg -> Maybe (Reg, List Instr, List Reg)
+mk r pool = mkPlan r [] pool
+
+resultOf : Maybe (Reg, List Instr, List Reg) -> Maybe Reg
+resultOf Nothing = Nothing
+resultOf (Just (r, _, _)) = Just r
+
+poolOf : Maybe (Reg, List Instr, List Reg) -> List Reg
+poolOf Nothing = []
+poolOf (Just (_, _, pool)) = pool
+
+-- | 结果寄存器不在池里、池无重复。
+wellFormed : Maybe (Reg, List Instr, List Reg) -> Bool
+wellFormed Nothing = False
+wellFormed (Just (r, _, pool)) = not (memReg r pool) && noDup pool
+
+memReg : Reg -> List Reg -> Bool
+memReg _ [] = False
+memReg r (x :: rest) = sameReg r x || memReg r rest
+
+noDup : List Reg -> Bool
+noDup [] = True
+noDup (x :: rest) = not (memReg x rest) && noDup rest
+
+checks : List (String, Bool)
+checks =
+  [
+    ("结果寄存器从池里剔除", wellFormed (mk Rax [Rcx, Rax, Rdx])),
+    ("池去重", noDup (poolOf (mk Rax [Rcx, Rcx, Rdx]))),
+    ("合规池保持内容", noDup (poolOf (mk Rax [Rcx, Rdx, R8]))),
+    ("剔除结果后仍无重复", wellFormed (mk Rcx [Rcx, Rcx, Rax, Rax])),
+    ("结果在池里不泄漏", not (memReg Rax $ poolOf $ mk Rax [Rax]))
+  ]
