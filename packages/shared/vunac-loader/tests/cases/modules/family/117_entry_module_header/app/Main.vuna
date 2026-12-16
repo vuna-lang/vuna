@@ -1,4 +1,0 @@
-module Main (main) where
-
-main : Int
-main = 1
