@@ -13,6 +13,7 @@ module Vunac.Driver.Compile.UnitMemo where
 
 import Base
 import Vunac.Base.CompilerObs
+import Vunac.Base.EnvVar
 import Vunac.Base.Hash
 import Vunac.Driver.Graph
 import Vunac.Driver.Iface
@@ -25,14 +26,6 @@ import Base.Effect.Env as EffEnv
 import Base.Effect.MutOp
 
 -- | 预算上限（MiB）；缺省 64，`0` 关闭。
-memoBudgetEnv : String
-memoBudgetEnv = "VUNA_MEMO_MB"
-
--- | 总开关：`VUNA_MEMO=1` 关闭 memo（未设 = 开）。
-memoEnableEnv : String
-memoEnableEnv = "VUNA_MEMO"
-
--- | 缺省预算（MiB）。
 memoDefaultBudgetMb : Int
 memoDefaultBudgetMb = 64
 
@@ -115,8 +108,8 @@ memoKeyOf addr = digestIntOf addr
 export unitMemoFromEnvEff : {r : Row} -> Eff (EffLabel EnvOp :: r) UnitMemo
 unitMemoFromEnvEff =
   do
-    off <- envGetEnv memoEnableEnv
-    rawMb <- envGetEnv memoBudgetEnv
+    off <- envGetEnv (envVarName EVMemo)
+    rawMb <- envGetEnv (envVarName EVMemoMb)
     let
       mb = String.parseIntOr memoDefaultBudgetMb rawMb
       enabled = off /= "0" && mb > 0

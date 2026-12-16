@@ -44,6 +44,7 @@ import Vunac.Loader.Load
 import Vunac.Loader.Modules
 import Vunac.Frontend.Manifest
 import Vunac.Base.CompilerObs
+import Vunac.Base.EnvVar
 import Base.Data.List as List
 import Base.Data.Sort as Sort
 import Base.Data.Nat as Nat
@@ -822,7 +823,7 @@ auditCheckAt memo raw fuel wantWarnings ctx mods target =
 elabFullRequested : {r : Row} -> Eff (EffLabel EnvOp :: r) Bool
 elabFullRequested =
   do
-    v <- envGetEnv "VUNA_ELAB_FULL"
+    v <- envGetEnv (envVarName EVElabFull)
     pure (v == "1")
 
 -- `VUNA_IFACE_AUDIT=1`：排障开关——摘要路径与全量路径在同一进程各跑一次并逐字节比较
@@ -830,7 +831,7 @@ elabFullRequested =
 ifaceAuditRequested : {r : Row} -> Eff (EffLabel EnvOp :: r) Bool
 ifaceAuditRequested =
   do
-    v <- envGetEnv "VUNA_IFACE_AUDIT"
+    v <- envGetEnv (envVarName EVIfaceAudit)
     pure (v == "1")
 
 -- 诊断签名：`Ok`/`Err` 都参与比较（顺序敏感，逐字节）。
@@ -1138,7 +1139,7 @@ exportedOwnOf ctx checkedNames own =
 ifaceWriteEnabled : {r : Row} -> Eff (EffLabel EnvOp :: r) Bool
 ifaceWriteEnabled =
   do
-    v <- envGetEnv "VUNA_IFACE_WRITE_OFF"
+    v <- envGetEnv (envVarName EVIfaceWriteOff)
     pure (v /= "1")
 
 -- | `clean` = 调用方已读出的同包干净接口：记录直接复用，只在写回时编码脏模块。
@@ -1282,7 +1283,7 @@ ifaceSelfCheckGo broken (m :: rest) =
 ifaceSelfTestRequested : {r : Row} -> Eff (EffLabel EnvOp :: r) Bool
 ifaceSelfTestRequested =
   do
-    v <- envGetEnv "VUNA_IFACE_SELFTEST"
+    v <- envGetEnv (envVarName EVIfaceSelfTest)
     pure (v == "1")
 
 -- | 负向控制（`VUNA_IFACE_SELFTEST_BREAK=1`）：把重算哈希故意改错，门禁必须报
@@ -1290,7 +1291,7 @@ ifaceSelfTestRequested =
 ifaceSelfTestBreakRequested : {r : Row} -> Eff (EffLabel EnvOp :: r) Bool
 ifaceSelfTestBreakRequested =
   do
-    v <- envGetEnv "VUNA_IFACE_SELFTEST_BREAK"
+    v <- envGetEnv (envVarName EVIfaceSelfTestBreak)
     pure (v == "1")
 
 checkAndShadowWith : {r : Row} -> MutRef UnitMemo -> PackageContext -> Maybe (List ClosureMod) -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: MutOp :: r) (Check (List Diagnostic, CheckedPackage)) -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: MutOp :: r) (Check (List Diagnostic, List ElabUnit))

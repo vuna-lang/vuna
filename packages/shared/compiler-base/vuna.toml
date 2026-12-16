@@ -15,6 +15,7 @@ modules = [
   "Vunac.Base.Check",
   "Vunac.Base.Diagnostic",
   "Vunac.Base.Diagnostic.Codec",
+  "Vunac.Base.EnvVar",
   "Vunac.Base.Diagnostic.Render",
   "Vunac.Base.ErrorCatalog",
   "Vunac.Base.ErrorCatalog.Codegen",

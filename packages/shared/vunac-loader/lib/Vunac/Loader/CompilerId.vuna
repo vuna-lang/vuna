@@ -30,6 +30,7 @@ import Base.Data.Sort as Sort
 import Base.Data.String as String
 import Vunac.Loader.ContentAddress
 import Vunac.Base.Hash
+import Vunac.Base.EnvVar
 import Vunac.Base.Loc
 import Vunac.Base.Version
 
@@ -63,7 +64,7 @@ textHashOf s = Vunac.Base.Hash.contentKey s
 export compilerTagEff : {r : Row} -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) String
 compilerTagEff =
   do
-    override <- envGetEnv "VUNAC_TAG"
+    override <- envGetEnv (envVarName EVCompileTag)
     if override /= "" then
       pure override
     else
@@ -88,7 +89,7 @@ compilerTagEff =
 export cacheTagEff : {r : Row} -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) String
 cacheTagEff =
   do
-    override <- envGetEnv "VUNA_CACHE_TAG"
+    override <- envGetEnv (envVarName EVCacheTag)
     if override /= "" then
       pure override
     else

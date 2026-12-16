@@ -24,6 +24,7 @@ vuna-test = "../../tools/test"
 modules = [
   "Vuna.Dev.Cli",
   "Vuna.Dev.Changed",
+  "Vuna.Dev.EnvList",
   "Vuna.Dev.Ir.Dump",
   "Vuna.Dev.Macro",
   "Vuna.Dev.Wiring",
