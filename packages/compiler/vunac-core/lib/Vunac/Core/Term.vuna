@@ -151,8 +151,8 @@ export data Term(..) : Type where
   TGlobal : String -> Term
   TType : Level -> Term
   -- Pi：名字、是否隐式、binder 的 multiplicity、效应行、域、codomain。
-  -- 行是擦除索引（kind `Row`），默认空行；它属于写出它的那一个箭头
-  -- （`A -> B ->{r} C` 的行在内层 Pi 上）。
+  -- 行是擦除索引（kind `Row`）；箭头行当前改写成 `Eff` 余域，这个字段保持空行
+  -- （保留给「行属于箭头本身」的表示）。
   TPi : String -> Bool -> Rig -> Term -> Term -> Term -> Term
   -- Lambda：名字、multiplicity、类型槽（派生信息，`Nothing` 表示未记录）、
   -- binder 自身的源码位置（合成 binder 用 `spanEmpty`）、体。

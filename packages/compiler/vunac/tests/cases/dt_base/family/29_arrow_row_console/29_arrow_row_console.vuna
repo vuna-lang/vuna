@@ -1,0 +1,21 @@
+import Base
+-- 箭头行的过渡语义：`String ->{ConsoleOp} Nat` 的余域是 `Eff` 动作，体执行 ConsoleOp；
+-- 入口自动预装 console handler。非空行下的纯体由纯体提升包成动作。
+import Base.Effect.Core as Eff
+import Base.Effect.Console as EffConsole
+
+greet : String ->{ConsoleOp} Nat
+greet name =
+  do
+    _ <- consolePrint name
+    pure 3
+
+pureBody : String ->{ConsoleOp} Nat
+pureBody _ = 4
+
+main : Eff [ConsoleOp] Int
+main =
+  do
+    a <- greet "arrow\n"
+    b <- pureBody "x"
+    pure (natToInt (a + b))

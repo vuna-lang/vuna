@@ -4,7 +4,8 @@ import Base.Effect.Console
 import Base.Effect.Clock
 
 -- 开行：条目后面跟 `| e`，条目为空时写 `{ | e }`。尾变量由签名里的自由名隐式量化成
--- `Row`，调用点把它实例化成具体行（这里先 `Nil`、再剩余条目）。
+-- `Row`，调用点把它实例化成具体行（这里先 `Nil`、再剩余条目）。行写在最后一个箭头上，
+-- 余域是 `Eff` 动作，开行尾因此是动作行的一部分。
 probe : Int ->{ConsoleOp | e} Int
 probe x = x + 1
 
@@ -19,12 +20,12 @@ narrow = probe
 wide : Int ->{ConsoleOp, ClockOp} Int
 wide = probe
 
--- 同一个值按闭行使用：尾解成 `Nil`。
-pureNarrow : Int ->{} Int
+-- 同一个动作按空行 / 单条目行使用：尾分别解成 `Nil` 和 `ClockOp`。
+pureNarrow : Int -> Eff [] Int
 pureNarrow = identity
 
-pureWide : Int ->{ClockOp} Int
+pureWide : Int -> Eff [ClockOp] Int
 pureWide = identity
 
 main : Eff [] Int
-main = pure (narrow 1 + wide 2 + pureNarrow 3 + pureWide 4)
+main = pure (runEff (narrow 1) + runEff (wide 2) + runEff (pureNarrow 3) + runEff (pureWide 4))

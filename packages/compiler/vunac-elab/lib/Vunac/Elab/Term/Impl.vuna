@@ -1517,12 +1517,12 @@ elabSigDictDomains fuel globals ctx ec (cx :: rest) sp =
 
 export inferPiFuel : Int -> List (String, Term) -> Ctx -> Ec -> String -> Bool -> Maybe Qty -> Expr -> Expr -> Span -> Check (Term, Value, Ec)
 inferPiFuel fuel globals ctx ec name implicit qty dom cod sp =
-  inferPiRowFuel fuel globals ctx ec name implicit qty emptyRowTerm dom cod sp
+  inferPiRowFuel fuel globals ctx ec name implicit qty emptyRowTerm Nothing dom cod sp
 
--- | 带效应行的 Pi：`row` 进 `TPi` 的 row 字段（rig 之后、域之前）；匿名箭头的空行由
--- `inferPiFuel` 给出。
-export inferPiRowFuel : Int -> List (String, Term) -> Ctx -> Ec -> String -> Bool -> Maybe Qty -> Term -> Expr -> Expr -> Span -> Check (Term, Value, Ec)
-inferPiRowFuel fuel globals ctx ec name implicit qty rowTerm dom cod sp =
+-- | Pi 精化。`rowTerm` 是 `TPi` 的擦除 row 字段（过渡语义下恒为空行）；
+-- `effRow` 给出箭头行的**余域改写**：`Just r` 时余域精化成 `Eff r cod`。
+export inferPiRowFuel : Int -> List (String, Term) -> Ctx -> Ec -> String -> Bool -> Maybe Qty -> Term -> Maybe Term -> Expr -> Expr -> Span -> Check (Term, Value, Ec)
+inferPiRowFuel fuel globals ctx ec name implicit qty rowTerm effRow dom cod sp =
   if fuel <= 0 then
     icFuel "inference"
   else
@@ -1552,21 +1552,67 @@ inferPiRowFuel fuel globals ctx ec name implicit qty rowTerm dom cod sp =
                 Vunac.Base.Check.bind (checkTypeFuel (fuel - 1) globals ctx2 ec1 cod) (
                     \pc =>
                       case pc of
-                        (codTerm, codSort, ec2) => OkC (TPi name implicit (if isLinDom then Rig1 else if implicit then implicitBinderRig ec domVal else rigOfQty False isTypeDom qty) rowTerm domTerm codTerm, VType (levelMax domSort codSort), ec2)
+                        (codTerm, codSort, ec2) =>
+                          let
+                            piRig = if isLinDom then Rig1 else if implicit then implicitBinderRig ec domVal else rigOfQty False isTypeDom qty
+                          in case effRow of
+                            Nothing => OkC (TPi name implicit piRig rowTerm domTerm codTerm, VType (levelMax domSort codSort), ec2)
+                            -- `Eff : Row -> Type -> Type` 落在 `Type 0`；行项在 binder 内要下移一位。
+                            Just r =>
+                              if levelEq codSort levelZero then
+                                OkC (TPi name implicit piRig rowTerm domTerm (effCodomainTerm r codTerm sp), VType (levelMax domSort levelZero), ec2)
+                              else
+                                let
+                                  expectedSort = showValue (VType levelZero)
+                                  actualSort = showValue (VType codSort)
+                                in tcTypeMismatch sp expectedSort actualSort
                   )
       )
 
--- | 匿名箭头：codomain 上的 `@vuna@arrow@row` 标记给出效应行；没有标记时是空行。
+-- | 箭头行的过渡语义：行搬到余域——`A ->{r} B` 精化成 `A -> Eff r B`，行的约束由动作体
+-- 检查承担（实际行闭合且是声明行的子集）。
+effCodomainTerm : Term -> Term -> Span -> Term
+effCodomainTerm rowTerm codTerm sp =
+  TApp (TApp (TGlobal effTypeName) (shift 0 1 rowTerm) Rig0 sp) codTerm Rig0 sp
+
+-- | 匿名箭头：codomain 上的 `@vuna@arrow@row` 标记给出效应行；没有标记时是普通 Pi。
+-- 显式空行 `{}` 与不写行等价（余域不加 `Eff` 层），也不参与位置检查。
 inferArrowFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Expr -> Span -> Check (Term, Value, Ec)
 inferArrowFuel fuel globals ctx ec dom cod sp =
   case arrowRowParts cod of
-    Nothing => inferPiRowFuel (fuel - 1) globals ctx ec "_" False Nothing emptyRowTerm dom cod sp
+    Nothing =>
+      inferPiRowFuel (fuel - 1) globals ctx ec "_" False Nothing emptyRowTerm Nothing dom cod sp
     Just (rowExpr, body) =>
-      Vunac.Base.Check.bind (arrowRowTermFuel (fuel - 1) globals ctx ec rowExpr) (
-          \p =>
-            case p of
-              (rowTerm, ec1) => inferPiRowFuel (fuel - 1) globals ctx ec1 "_" False Nothing rowTerm dom body sp
-        )
+      if emptyRowSurface rowExpr then
+        inferPiRowFuel (fuel - 1) globals ctx ec "_" False Nothing emptyRowTerm Nothing dom body sp
+      else
+        Vunac.Base.Check.bind (elabArrowRowFuel (fuel - 1) globals ctx ec rowExpr body) (
+            \p =>
+              case p of
+                (rowTerm, ec1) => inferPiRowFuel (fuel - 1) globals ctx ec1 "_" False Nothing emptyRowTerm (Just rowTerm) dom body sp
+          )
+
+-- | 行表达式是否是显式空行（`{}`；闭集合的空尾）。
+emptyRowSurface : Expr -> Bool
+emptyRowSurface e =
+  case listLitParts e of
+    Just ([], tail) => isNilListTail tail
+    _ => False
+
+-- | 表面箭头（匿名 `->` 与具名 Pi binder）：括号不留 AST，`A ->{r} (B -> C)` 与
+-- `A ->{r} B -> C` 同树，行的余域本身还是箭头就不是最后一个箭头。
+isArrowSurface : Expr -> Bool
+isArrowSurface (EApp (EVar "->" _) _ _) = True
+isArrowSurface (EPi _ _ _ _ _ _) = True
+isArrowSurface _ = False
+
+-- | 箭头效应行的共同入口：先查位置（行只能写在最后一个箭头上），再按 `Row` 展开行表达式。
+elabArrowRowFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Expr -> Check (Term, Ec)
+elabArrowRowFuel fuel globals ctx ec rowExpr body =
+  if isArrowSurface body then
+    tcErr0 (exprSpan rowExpr) EffectArrowPlacement
+  else
+    arrowRowTermFuel fuel globals ctx ec rowExpr
 
 -- | 箭头效应行的精化：按 `Row` 期望族展开行表达式（裸标签包成 `EffLabel`），
 -- 再按 `Row` 检查。开行尾的尾变量同样按 `Row` 检查（kind 不对报现有不匹配诊断）；
@@ -2246,7 +2292,100 @@ checkEFuel fuel globals ctx ec expr expected =
           Nothing =>
             case listLitElems expr of
               Just elems => Vunac.Base.Check.bind (expandListLit ec (listLitFamily ec (forceVal ec expected)) elems (exprSpan expr)) (\e2 => checkEFuel (fuel - 1) globals ctx ec e2 expected)
-              Nothing => obsDefCheckAt 3 "vuna.elab.term.core" (exprFormName expr) (\_ => checkEFuelNoRow fuel globals ctx ec expr expected)
+              Nothing => checkEffOrPureFuel fuel globals ctx ec expr expected
+
+-- | 期望是 `Eff r a`：动作形态（do / perform / handle）直接按动作检查；纯值形态与
+-- 「结果类型由头部决定」的形态（变量 / 字段 / 应用）先按纯值 `a` 检查并包成
+-- `MkEff (\_ => 项)`（运行时即 `pure`）；其余形态（`if` / `case` / `let`）按动作分派，
+-- 由子表达式各自完成纯体提升。箭头行的过渡语义让纯体落到 `Eff` 动作位置。
+checkEffOrPureFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Value -> Check (Term, Ec)
+checkEffOrPureFuel fuel globals ctx ec expr expected =
+  let
+    asAction =
+      obsDefCheckAt
+        3
+        "vuna.elab.term.core"
+        (exprFormName expr)
+        (\_ => checkEFuelNoRow fuel globals ctx ec expr expected)
+  in case effRowAndResult (forceVal ec expected) of
+    Nothing => asAction
+    Just p =>
+      if isActionSurface expr then
+        asAction
+      else if isPureValueSurface expr then
+        pureBodyOrAction fuel globals ctx ec expr expected p
+      else if not (isInferDecidedSurface expr) then
+        asAction
+      else if hasUnsolvedMetaValue (ecSolsP ec) (secondOf p) then
+        asAction
+      else
+        case inferEFuel (fuel - 1) globals ctx ec expr of
+          ErrC _ => pureBodyOrAction fuel globals ctx ec expr expected p
+          OkC (_, actualTy, _) =>
+            case effRowAndResult (forceVal ec actualTy) of
+              Just _ => asAction
+              Nothing => pureBodyOrAction fuel globals ctx ec expr expected p
+
+-- | 纯体：按 `Eff r a` 的结果类型 `a` 检查表达式并包成动作；纯体检查失败按动作检查。
+pureBodyOrAction : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Value -> (Value, Value) -> Check (Term, Ec)
+pureBodyOrAction fuel globals ctx ec expr expected p =
+  let
+    asAction =
+      obsDefCheckAt
+        3
+        "vuna.elab.term.core"
+        (exprFormName expr)
+        (\_ => checkEFuelNoRow fuel globals ctx ec expr expected)
+  in case tryPureBody fuel globals ctx ec expr p of
+    Just r => OkC r
+    Nothing => asAction
+
+-- | 按纯值检查并包成 `MkEff (\_ => 项)`；检查失败返回 `Nothing`。
+tryPureBody : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> (Value, Value) -> Maybe (Term, Ec)
+tryPureBody fuel globals ctx ec expr p =
+  case checkEFuel (fuel - 1) globals ctx ec expr (secondOf p) of
+    ErrC _ => Nothing
+    OkC q =>
+      case dtCtorLookupEc (secondOf q) effMkCtor of
+        Nothing => Nothing
+        Just ctor =>
+          let
+            lvl = ctxDepth ctx
+            rowTerm = quote lvl (firstOf p)
+            resTerm = quote lvl (secondOf p)
+            inner = shift 0 1 (firstOf q)
+            thunk = TLam "_" RigOmega Nothing spanEmpty inner
+          in Just
+            (TCon effMkCtor (zipTeleRigs [rowTerm, resTerm, thunk] (dtCtorTelescope ctor)), secondOf q)
+
+-- | 只可能是动作的表面形态：`do` 块、`perform`、`handle`。
+isActionSurface : Expr -> Bool
+isActionSurface expr =
+  case handleOperand expr of
+    Just _ => True
+    Nothing =>
+      case performOperand expr of
+        Just _ => True
+        Nothing => doMarkerHead expr
+
+-- | 只可能是纯值的表面形态：字面量、λ、记录、插值。
+isPureValueSurface : Expr -> Bool
+isPureValueSurface (EInt _ _) = True
+isPureValueSurface (EStr _ _) = True
+isPureValueSurface (EFloat _ _) = True
+isPureValueSurface (ELam _ _ _) = True
+isPureValueSurface (ERecord _ _ _) = True
+isPureValueSurface (ERecUpdate _ _ _) = True
+isPureValueSurface (EInterp _ _) = True
+isPureValueSurface _ = False
+
+-- | 结果类型由头部决定的形态：先推断一次就能判断它是不是动作（不必对同一条
+-- `if` / `case` 树先推断再检查，那会按嵌套深度翻倍）。
+isInferDecidedSurface : Expr -> Bool
+isInferDecidedSurface (EVar _ _) = True
+isInferDecidedSurface (EApp _ _ _) = True
+isInferDecidedSurface (EField _ _ _) = True
+isInferDecidedSurface _ = False
 
 -- 字面量转换（FromString / FromInt）：期望类型不是内建字面量类型时，若期望类型上存在
 -- 对应 class 的实例，就把字面量降级成 class 方法应用（`fromString "s"` / `fromInt n`），
