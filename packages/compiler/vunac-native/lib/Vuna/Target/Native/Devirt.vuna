@@ -52,12 +52,11 @@ cyclicDictNames tbl defs =
     ErrC _ => names
     OkC groups => concatMap (cyclicGroup adjT) groups
 
+-- | 单点 SCC 只有自引用时才算环；多点 SCC 恒为环。
 cyclicGroup : HashMap String (List String) -> List String -> List String
-cyclicGroup adjT group =
-  case group of
-    -- 单点 SCC 只有自引用时才是环。
-    [x] => if memName x (Analysis.neighborsOf adjT x) then [x] else []
-    _ => group
+cyclicGroup _ [] = []
+cyclicGroup adjT [x] = if memName x (Analysis.neighborsOf adjT x) then [x] else []
+cyclicGroup _ group = group
 
 -- | 字典 CAF 的折叠出边：构造子实参里出现的全局名（其它形状的边由 `groupNames` 按
 -- 「节点集合」过滤掉，这里不必预先裁剪）。
@@ -74,6 +73,7 @@ dictCafArgs tbl d =
     Just (fam, _ctor, args) => if isDictFam fam then Just args else Nothing
     Nothing => Nothing
 
+-- | 是否是字典 CAF（判据与 `dictCafArgs` 同源，这里只要真假）。
 isDictCaf : HashMap String IrDef -> IrDef -> Bool
 isDictCaf tbl d =
   case dictCafArgs tbl d of
