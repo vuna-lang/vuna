@@ -243,9 +243,9 @@ pkgGolden =
   addrOf ["probe", "x"]
     == "3c493721c06369c776469b60bef0288f4e31b100a21c4b6267b527bc0a6f17ba"
     && contentHashOf goldenSource
-    == "bf65a68d17c1f6f628ed7c54d7656d188d9b8e3d7edeafb3e3258022b00156e3"
+    == "44e55407362da332310baf1a23985c68ef32615fbe279856550c0ef43979143b"
     && identityHashOf goldenSource
-    == "467b5763eff1f6d1914cda856b5985264d5bab96543c1eeee292ed40b67791b7"
+    == "4722b583f5c45ce0c1198d0356164206084da32f3c94591111bd00671127880c"
 
 -- | 80 个 'a'（跨两个 SHA-256 块，覆盖填充的 r > 56 分支）。
 repeatA : Int -> String
@@ -354,6 +354,7 @@ declFixtures =
       DataPlain
       DataFull
       False
+      Nothing
       (detachedNodeRef spA),
     DRecord
       "Point"
@@ -362,6 +363,7 @@ declFixtures =
       []
       False
       False
+      Nothing
       (detachedNodeRef spA),
     DClass
       "Show"
@@ -374,7 +376,7 @@ declFixtures =
       (EApp (EVar "Dict_Show" (detachedNodeRef spA)) [EVar "Color" (detachedNodeRef spA)] (detachedNodeRef spA))
       [DFun "show" [PWild (detachedNodeRef spA)] (EStr "c" (detachedNodeRef spA)) (detachedNodeRef spA)]
       (detachedNodeRef spA),
-    DAxiom "ax" (EVar "Int" (detachedNodeRef spA)) (detachedNodeRef spA),
+    DAxiom "ax" (EVar "Int" (detachedNodeRef spA)) Nothing (detachedNodeRef spA),
     DFun "exprs" [] exprFixture (detachedNodeRef spA)
   ]
 

@@ -42,7 +42,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'dep_abs=$(cd $VUNA_SUITE_ROOT/packages/tools/cli/tests/cases/packages/m34_summary/dep && pwd); sed \"s|\\.\\./dep|$dep_abs|; s|\\.\\./\\.\\./\\.\\./\\.\\./\\.\\./\\.\\./\\.\\./packages/shared/base|$VUNA_BASE|\" $VUNA_SUITE_ROOT/packages/tools/cli/tests/cases/packages/m34_summary/root/vuna.toml > \"$TMPDIR/summary-bad/vuna.toml\"'"]
+exec = ["sh", "-c", "sh -c 'dep_abs=$(cd $VUNA_SUITE_ROOT/packages/tools/cli/tests/cases/packages/m34_summary/dep && pwd); sed \"s|\\.\\./dep|$dep_abs|; s|^vuna-base = .*|vuna-base = \\\"$VUNA_BASE\\\"|\" $VUNA_SUITE_ROOT/packages/tools/cli/tests/cases/packages/m34_summary/root/vuna.toml > \"$TMPDIR/summary-bad/vuna.toml\"'"]
 merge = true
 timeout = 300
 exit = 0

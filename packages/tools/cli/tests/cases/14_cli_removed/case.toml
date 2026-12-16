@@ -46,12 +46,12 @@ exec = ["sh", "-c", "\"$VUNA\" seed \"$TMPDIR/removed-4\" $VUNA_SUITE_ROOT/packa
 merge = true
 timeout = 300
 exit = 2
-out-contains = ["removed"]
+out-contains = ["unknown command"]
 
 [[observe]]
 exec = ["sh", "-c", "\"$VUNA\" seed 2>&1"]
 merge = true
 timeout = 300
 exit = 2
-out-contains = ["removed"]
+out-contains = ["unknown command"]
 
