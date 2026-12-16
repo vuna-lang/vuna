@@ -25,11 +25,11 @@ export tryWith : {a : Type} -> {r : Row} -> Eff (EffLabel ExnOp :: r) a -> Eff (
 tryWith comp = sendCore (EffLabel ExnOp) "exn" $ Try $ scope comp
 
 -- | 一阶 handler：`ret` / `opH` 由调用方给出；结果行删除 `ExnOp`。
-export handleExn : {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : ExnOp i) -> (Base.Effect.Core.resIdx i o -> b) -> b) -> Eff (EffLabel ExnOp :: r) a -> Eff r b
+export handleExn : {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : ExnOp i) -> (i -> b) -> b) -> Eff (EffLabel ExnOp :: r) a -> Eff r b
 handleExn ret opH comp = handleCoreAt (EffLabel ExnOp) "exn" ret opH comp
 
 -- | 内部：handler 的操作解释——`ThrowExn` 变 `Err`；`Try` 用 `handleScoped` 在同一 handler 下运行子计算。
-exnOpH : {a : Type} -> (i : Type) -> (o : ExnOp i) -> (Base.Effect.Core.resIdx i o -> Result a) -> Result a
+exnOpH : {a : Type} -> (i : Type) -> (o : ExnOp i) -> (i -> Result a) -> Result a
 exnOpH i op k =
   case op of
     ThrowExn s => Err s

@@ -28,14 +28,14 @@ export stdinReadBytes : {r : Row} -> Nat -> Eff (EffLabel StdinOp :: r) (Maybe S
 stdinReadBytes k = sendCore (EffLabel StdinOp) "stdin" (ReadBytes k)
 
 -- | 一阶 handler：结果行删除 `StdinOp`。
-export handleStdin : {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : StdinOp i) -> (Base.Effect.Core.resIdx i o -> b) -> b) -> Eff ((EffLabel StdinOp) :: r) a -> Eff r b
+export handleStdin : {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : StdinOp i) -> (i -> b) -> b) -> Eff ((EffLabel StdinOp) :: r) a -> Eff r b
 handleStdin ret opH comp = handleCoreAt (EffLabel StdinOp) "stdin" ret opH comp
 
 -- ---------------------------------------------------------------
 -- 带行 handler（entry 自动预装用；不导出）
 -- ---------------------------------------------------------------
 -- | 带 `StdinOp` 行的 op 解释：宿主原语读入后按状态槽区分 EOF，再写穿继续（answer 行是宿主行 `[HostOp]`）。
-stdinOpHIOHost : {a : Type} -> (i : Type) -> (o : StdinOp i) -> (Base.Effect.Core.resIdx i o -> Eff [HostOp] a) -> Eff [HostOp] a
+stdinOpHIOHost : {a : Type} -> (i : Type) -> (o : StdinOp i) -> (i -> Eff [HostOp] a) -> Eff [HostOp] a
 stdinOpHIOHost i op k =
   case op of
     ReadLine =>

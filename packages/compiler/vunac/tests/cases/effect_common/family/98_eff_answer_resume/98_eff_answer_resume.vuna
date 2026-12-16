@@ -12,7 +12,7 @@ prog = do
 ret : Int -> Eff [ConsoleOp] Int
 ret a = pure a
 
-opH : (i : Type) -> (o : ConsoleOp i) -> (Eff.resIdx i o -> Eff [ConsoleOp] Int) -> Eff [ConsoleOp] Int
+opH : (i : Type) -> (o : ConsoleOp i) -> (i -> Eff [ConsoleOp] Int) -> Eff [ConsoleOp] Int
 opH i op k = case op of
   Print s => do
     _ <- consolePrint ("log:" ++ s ++ "\n")

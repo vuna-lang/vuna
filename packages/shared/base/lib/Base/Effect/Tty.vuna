@@ -22,14 +22,14 @@ export ttyIsTty : {r : Row} -> Eff (EffLabel TtyOp :: r) Bool
 ttyIsTty = sendCore (EffLabel TtyOp) "tty" IsTty
 
 -- | 一阶 handler：`ret` / `opH` 由调用方给出，结果行删除 `TtyOp`。
-export handleTty : {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : TtyOp i) -> (Base.Effect.Core.resIdx i o -> b) -> b) -> Eff ((EffLabel TtyOp) :: r) a -> Eff r b
+export handleTty : {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : TtyOp i) -> (i -> b) -> b) -> Eff ((EffLabel TtyOp) :: r) a -> Eff r b
 handleTty ret opH comp = handleCoreAt (EffLabel TtyOp) "tty" ret opH comp
 
 -- ---------------------------------------------------------------
 -- 带行 handler（entry 自动预装用；不导出）
 -- ---------------------------------------------------------------
 -- | 带 `TtyOp` 行的 op 解释：宿主原语取值后写穿继续（answer 行是宿主行 `[HostOp]`）。
-ttyOpHIOHost : {a : Type} -> (i : Type) -> (o : TtyOp i) -> (Base.Effect.Core.resIdx i o -> Eff [HostOp] a) -> Eff [HostOp] a
+ttyOpHIOHost : {a : Type} -> (i : Type) -> (o : TtyOp i) -> (i -> Eff [HostOp] a) -> Eff [HostOp] a
 ttyOpHIOHost i op k =
   case op of
     IsTty =>

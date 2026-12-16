@@ -23,7 +23,7 @@ progReal =
 mret : String -> String
 mret a = a
 
-mopH : (i : Type) -> (o : ProcessOp i) -> (Eff.resIdx i o -> String) -> String
+mopH : (i : Type) -> (o : ProcessOp i) -> (i -> String) -> String
 mopH i op k =
   case op of
     SelfArgs => k ("a" :: "b" :: [])

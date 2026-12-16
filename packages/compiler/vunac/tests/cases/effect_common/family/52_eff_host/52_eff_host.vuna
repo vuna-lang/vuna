@@ -20,7 +20,7 @@ loop n =
 ret : Int -> Eff [TickOp] Int
 ret a = pure a
 
-opH : (i : Type) -> (o : ConsoleOp i) -> (Eff.resIdx i o -> Eff [TickOp] Int) -> Eff [TickOp] Int
+opH : (i : Type) -> (o : ConsoleOp i) -> (i -> Eff [TickOp] Int) -> Eff [TickOp] Int
 opH i op k =
   case op of
     Print s =>

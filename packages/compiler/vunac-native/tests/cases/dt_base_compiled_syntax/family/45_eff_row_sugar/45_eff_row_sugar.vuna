@@ -39,10 +39,10 @@ xs = [1, 2, 3]
 getPage : String -> Eff [Fetch] String
 getPage url = fetch url
 
-handleFetch : {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : Fetch i) -> (Eff.resIdx i o -> b) -> b) -> Eff (EffLabel Fetch :: r) a -> Eff r b
+handleFetch : {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : Fetch i) -> (i -> b) -> b) -> Eff (EffLabel Fetch :: r) a -> Eff r b
 handleFetch ret opH comp = handleCore (EffLabel Fetch) "fetch" ret opH comp
 
-opH : (i : Type) -> (o : Fetch i) -> (Eff.resIdx i o -> String) -> String
+opH : (i : Type) -> (o : Fetch i) -> (i -> String) -> String
 opH i op k = case op of
   FetchUrl url => k ("body of " ++ url)
 

@@ -15,7 +15,7 @@ get s = sendCore (EffLabel (StateOp s)) "state" Get
 put : (s : Type) -> s -> {r : Row} -> Eff ((EffLabel (StateOp s)) :: r) Int
 put s x = sendCore (EffLabel (StateOp s)) "state" (Put x)
 
-handleState : {a : Type} -> {b : Type} -> {r : Row} -> (s : Type) -> (a -> b) -> ((i : Type) -> (o : StateOp s i) -> (Base.Effect.Core.resIdx i o -> b) -> b) -> Eff r a -> Eff (rowRestrict (EffLabel (StateOp s)) r) b
+handleState : {a : Type} -> {b : Type} -> {r : Row} -> (s : Type) -> (a -> b) -> ((i : Type) -> (o : StateOp s i) -> (i -> b) -> b) -> Eff r a -> Eff (rowRestrict (EffLabel (StateOp s)) r) b
 handleState s ret opH comp = handleCore (EffLabel (StateOp s)) "state" ret opH comp
 
 
@@ -28,7 +28,7 @@ prog = do
 ret : Int -> Int -> (Int, Int)
 ret a s = (a, s)
 
-opH : (i : Type) -> (o : StateOp Int i) -> (Eff.resIdx i o -> Int -> (Int, Int)) -> Int -> (Int, Int)
+opH : (i : Type) -> (o : StateOp Int i) -> (i -> Int -> (Int, Int)) -> Int -> (Int, Int)
 opH i op k s = case op of
   Get => k s s
   Put x => k 0 x

@@ -72,12 +72,6 @@ export data EffSig : Type 1 where
 export sigFn : (f : Type -> Type) -> EffSig
 sigFn f = MkEffSig f
 
--- | handler 续延域的索引投影：`resIdx i o = i`。它让「按构造子变化的续延域」在类型层
--- 可归约，同时保持续延域的类型头是类型族（codegen 把它当不透明值，不在运行时把
--- 秩二的 `i -> b` 单态化成某个分支的索引）。
-export resIdx : (i : Type) -> {f : Type -> Type} -> f i -> Type
-resIdx i o = i
-
 -- | 从包装里取出签名族：`sigOf sig i` 在类型位置按 `sig` 的族求值（NbE 归约）。
 export sigOf : (0 sig : EffSig) -> Type -> Type
 sigOf (MkEffSig f) = f
@@ -138,19 +132,19 @@ handleCoreLinId e key keyId ret opH comp = handleCoreId e key keyId ret opH comp
 -- `handle` 的降级点（`Elab/Term/Impl.handleCallExpr`）把效应签名 `Type -> Type` 当**值**传：类型级函数不能作显式实参（不标擦除则族名会进运行时），所以用 `EffSig` 包装 + 显式擦除量，由 `sigFn` 构造。
 -- 参数顺序是求解顺序的一部分：`comp` 在 `ret` 之前，先由 comp 解出 `a`，ret 体才不会被 Numeric 默认成 `Int`；`{w}` 放最后，`r` 已由 comp 解出，`rowRestrict` 的归约需要 label 当场解掉（`Core.Eval.rowRestrictReduce`）。
 -- | 无实例名的 `handleWith`：被处理条目是 `EffLabel (sigOf sig)`。
-export handleWithLabel : (key : String) -> (0 sig : EffSig) -> {r : Row} -> {a : Type} -> {b : Type} -> Eff (EffLabel (sigOf sig) :: r) a -> (a -> b) -> ((i : Type) -> (o : sigOf sig i) -> (resIdx i o -> b) -> b) -> Eff r b
+export handleWithLabel : (key : String) -> (0 sig : EffSig) -> {r : Row} -> {a : Type} -> {b : Type} -> Eff (EffLabel (sigOf sig) :: r) a -> (a -> b) -> ((i : Type) -> (o : sigOf sig i) -> (i -> b) -> b) -> Eff r b
 handleWithLabel key sig comp ret opH = handleWithAtLabel key sig comp ret opH
 
 -- | 派发 id 版 `handleWithLabel`。
-export handleWithLabelId : (key : String) -> (keyId : Int) -> (0 sig : EffSig) -> {r : Row} -> {a : Type} -> {b : Type} -> Eff (EffLabel (sigOf sig) :: r) a -> (a -> b) -> ((i : Type) -> (o : sigOf sig i) -> (resIdx i o -> b) -> b) -> Eff r b
+export handleWithLabelId : (key : String) -> (keyId : Int) -> (0 sig : EffSig) -> {r : Row} -> {a : Type} -> {b : Type} -> Eff (EffLabel (sigOf sig) :: r) a -> (a -> b) -> ((i : Type) -> (o : sigOf sig i) -> (i -> b) -> b) -> Eff r b
 handleWithLabelId key keyId sig comp ret opH = handleWithAtLabelId key keyId sig comp ret opH
 
 -- | 无实例名的行首 `handle`：`comp : Eff (EffLabel (sigOf sig) :: er) a`。
-export handleWithAtLabel : (key : String) -> (0 sig : EffSig) -> {er : Row} -> {a : Type} -> {b : Type} -> Eff (EffLabel (sigOf sig) :: er) a -> (a -> b) -> ((i : Type) -> (o : sigOf sig i) -> (resIdx i o -> b) -> b) -> Eff er b
+export handleWithAtLabel : (key : String) -> (0 sig : EffSig) -> {er : Row} -> {a : Type} -> {b : Type} -> Eff (EffLabel (sigOf sig) :: er) a -> (a -> b) -> ((i : Type) -> (o : sigOf sig i) -> (i -> b) -> b) -> Eff er b
 handleWithAtLabel key sig comp ret opH = handleWithAtLabelId key (effectId key) sig comp ret opH
 
 -- | 派发 id 版 `handleWithAtLabel`。
-export handleWithAtLabelId : (key : String) -> (keyId : Int) -> (0 sig : EffSig) -> {er : Row} -> {a : Type} -> {b : Type} -> Eff (EffLabel (sigOf sig) :: er) a -> (a -> b) -> ((i : Type) -> (o : sigOf sig i) -> (resIdx i o -> b) -> b) -> Eff er b
+export handleWithAtLabelId : (key : String) -> (keyId : Int) -> (0 sig : EffSig) -> {er : Row} -> {a : Type} -> {b : Type} -> Eff (EffLabel (sigOf sig) :: er) a -> (a -> b) -> ((i : Type) -> (o : sigOf sig i) -> (i -> b) -> b) -> Eff er b
 handleWithAtLabelId key keyId sig comp ret opH =
   handleCoreAtId (EffLabel (sigOf sig)) key keyId ret opH comp
 

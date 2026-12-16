@@ -21,7 +21,7 @@ progReal = do
 mret : Int -> (Int, String)
 mret a = (a, "")
 
-mopH : (i : Type) -> (o : ConsoleOp i) -> (Eff.resIdx i o -> (Int, String)) -> (Int, String)
+mopH : (i : Type) -> (o : ConsoleOp i) -> (i -> (Int, String)) -> (Int, String)
 mopH i op k = case op of
   Print s => case k 0 of
     (a, log) => (a, ("out:" ++ s ++ ";") ++ log)

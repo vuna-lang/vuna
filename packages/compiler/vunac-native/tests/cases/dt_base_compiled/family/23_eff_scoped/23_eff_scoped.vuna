@@ -11,7 +11,7 @@ data ReaderOp : Type -> Type -> Type where
 ask : (s : Type) -> {r : Row} -> Eff ((EffLabel (ReaderOp s)) :: r) s
 ask s = sendCore (EffLabel (ReaderOp s)) "reader" Ask
 
-handleReader : {a : Type} -> {b : Type} -> {r : Row} -> (s : Type) -> (a -> b) -> ((i : Type) -> (o : ReaderOp s i) -> (Base.Effect.Core.resIdx i o -> b) -> b) -> Eff r a -> Eff (rowRestrict (EffLabel (ReaderOp s)) r) b
+handleReader : {a : Type} -> {b : Type} -> {r : Row} -> (s : Type) -> (a -> b) -> ((i : Type) -> (o : ReaderOp s i) -> (i -> b) -> b) -> Eff r a -> Eff (rowRestrict (EffLabel (ReaderOp s)) r) b
 handleReader s ret opH comp = handleCore (EffLabel (ReaderOp s)) "reader" ret opH comp
 
 
@@ -28,7 +28,7 @@ prog = do
       x <- ask Int
       pure (x + 100)
 
-opH : (i : Type) -> (o : ReaderOp Int i) -> (Eff.resIdx i o -> Int) -> Int
+opH : (i : Type) -> (o : ReaderOp Int i) -> (i -> Int) -> Int
 opH i op k = case op of
   Ask => k 7
 
