@@ -15,7 +15,7 @@ import Test.Env
 import Test.Expect
 
 fn : String -> List Instr -> NativeFunc
-fn label body = NativeFunc label 0 body ["test"]
+fn label body = NativeFunc label 0 body ["test"] FnLeaf
 
 needsOf : List NativeFunc -> List String -> InitNeeds
 needsOf funcs seeds = initNeeds funcs (reachFuncLabels funcs seeds)
