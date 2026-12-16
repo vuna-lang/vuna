@@ -4,6 +4,8 @@ cost = "fast"
 areas = ["base", "compiler-core", "compiler-frontend", "ir"]
 matrix = "pure"
 tags = ["dt", "base"]
+features = ["elaboration"]
+interp_compile = ["28_arrow_row_effect_body", "29_arrow_row_console", "74_nat_index"]
 
 [family]
 kind = "auto"

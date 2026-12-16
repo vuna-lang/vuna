@@ -4,6 +4,7 @@ cost = "standard"
 areas = ["base", "codegen-native", "codegen-wasm", "ir", "runtime"]
 matrix = "pure-cross"
 tags = ["stdlib"]
+features = ["stdlib-base"]
 
 [family]
 kind = "auto"

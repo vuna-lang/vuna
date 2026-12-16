@@ -4,6 +4,8 @@ cost = "fast"
 areas = ["base", "codegen-native", "codegen-wasm", "ir", "runtime"]
 matrix = "pure-cross"
 tags = ["stdlib"]
+features = ["stdlib-base"]
+interp_compile = ["34_fin", "96_container_family", "97_array_build", "98_mutvec_roundtrip"]
 
 [family]
 kind = "auto"

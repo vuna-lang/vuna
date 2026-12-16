@@ -4,6 +4,7 @@ cost = "fast"
 areas = ["toolchain"]
 matrix = "tool"
 tags = ["lint"]
+features = ["toolchain-fmt-lint-fix"]
 
 [family]
 kind = "lint"

@@ -4,6 +4,7 @@ cost = "fast"
 areas = ["codegen-native", "compiler-core", "ir", "runtime"]
 matrix = "effect-native"
 tags = ["effect"]
+features = ["effects"]
 
 [family]
 kind = "auto"

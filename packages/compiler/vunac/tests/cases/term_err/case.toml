@@ -4,6 +4,7 @@ cost = "fast"
 areas = ["compiler-core", "compiler-frontend"]
 matrix = "tool"
 tags = ["term", "error"]
+features = ["frontend"]
 
 [family]
 kind = "check-error"
