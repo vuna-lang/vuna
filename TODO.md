@@ -10,6 +10,10 @@
 
 跨多个版本的 issue 打 `need-release` 标签，并在这里用 `(#N)` 带上 issue 号。
 
+## 0.1.0-alpha.9
+
+- [ ] (#984) 删除入口目录迁移窗口：`app/`（无前缀）兼容根的读取路径。验收：`Pkg.packageAppRoots` 只保留 `apps/`、`Content.packageFilesEff` 不再收集 `app/`、`CompilerCli.moduleOfRel` / `Toolkit.Changed.Model` / `isUnderAppDir` / `implicitAppModule` 的 `app/` 分支全部删除；`rg -n '"app/"|/app/|app/Main\.vuna' packages docs checks bench --glob '!**/tests/cases/**'` 只剩迁移说明，且 `BOOTSTRAP-TODO(0.1.0-alpha.8)` 清零
+
 ## 0.1.0-alpha.6
 
 - [ ] (#1185) 统一编译器 / native 运行时的变量命名（单位后缀、默认开开关改 `*_OFF`、`VUNAC_TAG` → `VUNA_COMPILER_SRC_TAG`、IFACE 开关合并成 `VUNA_IFACE_MODE`）；需要先把名字收进 `Vunac.Base.EnvVar` 闭合枚举，旧名 `rg` 清零

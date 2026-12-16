@@ -88,8 +88,8 @@ vuna-target-wasm --ir FILE --out DIR [--print] [--diag FILE] [--files FILE]
 ```text
 vuna check [--fix] [--lib|--app|--tests|--all] ...  检查（默认 --lib；--fix 应用可安全自动修复的 warning suggestion）
 vuna build|compile ...              构建 Core 库 / 编译到目录（flag 由编译器包解析）
-vuna pack ...                       构建可执行产物（codegen + build.sh + 链接；--entry 指定入口，默认 app/Main.vuna）
-vuna run [DIR] [-- ARG]...          构建并运行包入口
+vuna pack ...                       构建可执行产物（codegen + build.sh + 链接；--app-name 选 app，--entry 指定一次性文件入口）
+vuna run [--app-name NAME] [DIR] [-- ARG]...  构建并运行包入口（默认 app 或唯一 app）
 vuna test [DIR]                     family + 包内模块 case（--case 选模块 case 内部 case）
 vuna fmt [--check] [PATH]...
 vuna lint [--fix] [--format FORMAT] [PATH]...

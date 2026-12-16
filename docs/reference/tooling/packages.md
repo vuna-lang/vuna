@@ -44,11 +44,14 @@ TOML 子集支持子表、引号段名（`[releases."1.2.0"]`）、点键、内�
   [architecture.md](../../architecture.md)「仓库分层」）；新增包 = 在对应区域下建目录并在
   `[workspace].members` 加一行。区域是目录事实：`packages/tools/` 永不进编译器闭包，区域依赖方向由
   `checks/lib/tool-boundary.sh` 断言，不需要另行登记。
-- **每包固定三目录**：`lib/`（库模块根）、`app/`（本包模块根，入口恒为 `app/Main.vuna`）、
-  `tests/`（测试模块）。依赖只向下流：`app`/`test` 可用本包 `lib` + 依赖包 `lib`；
-  `lib/` 不能 import 本包 `app/`（`LD_ModuleNotFound`，消息只列库根）；可执行包里模块名
-  `Main` 保留给入口（`LD_ReservedEntryModule`）。入口 `Main` 是普通模块：写接口、参与
-  `[layers]`、可被同包 `app/` 与 `tests/` import；`main` 是私有程序入口绑定，不在导出面。
+- **每包固定三目录**：`lib/`（库模块根）、`apps/`（本包入口模块根，模块名带 `Apps.` 前缀）、
+  `tests/`（测试模块）。依赖只向下流：`apps`/`test` 可用本包 `lib` + 依赖包 `lib`；
+  `lib/` 不能 import 本包 `apps/` 模块（`LD_ModuleNotFound`，消息只列库根）。入口模块是
+  **普通模块**：写接口、参与 `[layers]`、可被同包 `apps/` 与 `tests/` 模块 import；
+  `main` 是普通顶层名（按模块名 mangle），入口绑定只是「这个模块的 `main` 被选为本包的
+  可执行入口」。一个包可以有多个入口，名字与产物名由 `[apps]` 声明（见下）。
+  `app/`（无前缀）是**迁移窗口内**的兼容目录，语义与 `apps/` 相同（模块名不带前缀）；
+  新代码只用 `apps/`。
   依赖包之间是 DAG（循环依赖报错）。包内容收集（`check` / 内容摘要 / 语义身份）遵守
   `.gitignore`，并跳过生成物目录（`.output`、`.vuna`、`node_modules` 等）：被忽略的源文件
   不进入包内容，生成物与包状态不会改变包摘要。
@@ -77,6 +80,31 @@ TOML 子集支持子表、引号段名（`[releases."1.2.0"]`）、点键、内�
   也不参与语义身份（`identityHash` 只算 `[dependencies]`）。
 - 典型用法：包的可执行入口需要编译器/工具链，而库面（导出给下游的模块）只依赖 base——
   把前者写进 `[app-dependencies]`，依赖方就不会被拖进编译器闭包。
+
+## 入口声明（`[apps]`）
+
+每个可执行入口是一个 `[apps.<name>]` 表，`name` 就是**可执行文件名**：
+
+```toml
+[apps.default]                       # bin = 包名；entry 可省 = "Apps.Main"
+[apps.vuna-native-ir]                # bin = vuna-native-ir
+entry = "Apps.Debug.NativeIr"        # 入口模块名（apps/ 根下的具名模块）
+```
+
+- **没有 `[apps]`** 时只有隐式默认 app：入口模块 = `apps/Main.vuna`（`Apps.Main`），
+  兼容窗口内也可以是 `app/Main.vuna`（`Main`）；产物名 = 包名。所以 hello-world 不用写
+  manifest。
+- `default` 是保留 app 名：产物名取包名，`entry` 可省略（省略 = `Apps.Main`）。
+  其它 app 的 `entry` 必填，值必须是 `Apps.` 命名空间下的具名模块
+  （`PKG_InvalidAppEntry` / `PKG_MissingAppEntry` / `PKG_AppEntryNotFound`）。
+- 入口模块文件不存在、app 名非法、`[apps]` 不是子表写法、未知 key 都是清单错误；
+  `[apps]` 出现在虚拟 workspace 根是结构错误。
+- 产物布局：单 app 包沿用包输出目录（`bin/<产物名>`、wasm `main.wasm`）；多 app 包每个
+  app 一个 `<包输出目录>/<产物名>/` 子目录（构建脚本 / 元数据 / 产物互不覆盖）。
+- 选择：`check/build/pack/compile` 与 `run` 都支持 `--app-name NAME`（匹配 app 名或产物名）；
+  `build`/`pack` 不带时构建全部 app，`run` 不带时用 `default` 或唯一 app，多个 app 又
+  没有 default 时报错。
+- `[app-dependencies]` 是**包级**的：所有 app 共享同一组 app 作用域依赖。
 
 ## 依赖声明（源 + 摘要）
 
@@ -117,9 +145,9 @@ path = "../greet"
 `b` 同形），因此缓存键 / 身份按字符串比较也不会因拼写分叉。manifest 只被解析与校验
 （`Vunac.Frontend.Manifest`），文件 I/O 由调用方负责。
 
-可执行包的入口加载（`app/Main.vuna`）自动把**本包** `[export].modules` 并成入口闭包的额外根
-（按 lib 语义加载，依赖包的 `[export]` 不参与），所以新增导出模块不需要改 `app/Main.vuna`；
-库包（没有 `app/Main.vuna`）以 `[export].modules` 本身为加载根。
+可执行包的入口加载（`[apps]` 声明的入口文件；没有 `[apps]` 时是 `apps/Main.vuna`）自动把
+**本包** `[export].modules` 并成入口闭包的额外根（按 lib 语义加载，依赖包的 `[export]` 不参与），
+所以新增导出模块不需要改入口文件；库包（没有任何 app）以 `[export].modules` 本身为加载根。
 
 ```toml
 # 成员包（库包）：用 [export] 列出跨包可见的模块
@@ -210,7 +238,7 @@ modules = ["My.Lib", "My.Lib.Internal"]
 
 | 名称 | 输入 | 用途 | 何时变 |
 | --- | --- | --- | --- |
-| **内容摘要** `contentHash` | `vuna.toml` + `lib/**/*.vuna` + `app/**/*.vuna` + `tests/**/*.vuna` 的 `(相对路径, 字节)`，按路径升序 | 不可变源的完整性校验（manifest 的 `hash`）、包对象地址 | 任何文件字节变化（含注释、测试） |
+| **内容摘要** `contentHash` | `vuna.toml` + `lib/**/*.vuna` + `apps/**/*.vuna`（迁移窗口内还有 `app/**/*.vuna`）+ `tests/**/*.vuna` 的 `(相对路径, 字节)`，按路径升序 | 不可变源的完整性校验（manifest 的 `hash`）、包对象地址 | 任何文件字节变化（含注释、测试） |
 | **语义身份** `identityHash` | 包名 + `[export]` + 各依赖的 `(别名, 摘要)` + 每个文件的 `(路径, 内容摘要)` | 分发/pin 身份：manifest `identity`、registry 条目、`vuna deps pin` 写回、fetch/check 校验；**不参与缓存失效** | 声明面或任何源码语义变化 |
 
 规范编码在 `Vunac.Frontend.Canonical.Pkg`（codec `pkg-source 1`，原子文法同
