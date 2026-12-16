@@ -1,0 +1,24 @@
+-- | `Test.Env` 的临时根选择：命中的候选优先，都不满足时才回落 primary。
+--
+-- 临时根落到 manifest 里会让「向上找 manifest」的解析（项目根 / 对象 store / 忽略规则
+-- 基准）命中仓库 workspace 根，case 的私有目录被改写成跨 case 共享的仓库状态。接线由
+-- e2e 覆盖：`68_pkg_fetch` / `39_lint_ignore_scan` / `70_run_sweep` 在共享根下会红。
+module TempBase where
+
+import Base
+import Test.Case
+import Test.Env
+import Test.Expect
+
+-- | @name env/temp-base-pick
+export case_temp_base_pick : Test.Case.TestFn
+case_temp_base_pick =
+  do
+    _ <-
+      check
+        (expectEq "temp-base/first" "/tmp" (pickFirstFree [True, True] "/repo/.ci/tmp" ["/tmp", "/repo/.ci/tmp"]))
+    _ <-
+      check
+        (expectEq "temp-base/second" "/tmp" (pickFirstFree [False, True] "/repo/.ci/tmp" ["/repo/.ci/tmp", "/tmp"]))
+    check
+      (expectEq "temp-base/fallback" "/repo/.ci/tmp" (pickFirstFree [False, False] "/repo/.ci/tmp" ["/repo/.ci/tmp", "/tmp"]))

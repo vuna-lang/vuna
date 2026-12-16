@@ -66,12 +66,17 @@ costOfCase : TCase.Case -> Int
 costOfCase c = if c.caseMeta.metaCostHint > 0 then c.caseMeta.metaCostHint else 1
 
 -- | 内部：测试运行环境快照。
-testEnvOf : {r : Row} -> String -> Eff (EffLabel EnvOp :: r) TEnv.Env
+--
+-- 临时根按 manifest-free 口径修正：`<repo>/.ci/tmp` 在仓库内，向上找 manifest 的解析
+-- （项目根 / 对象 store / 忽略规则基准）会命中仓库 workspace 根。
+testEnvOf : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: r) TEnv.Env
 testEnvOf root =
   do
+    tmpBase <- TEnv.manifestFreeBaseEff "${root}/.ci/tmp"
+    now <- clockNow
     store <- envGetEnv "VUNA_PKG_STATE"
     base <- envGetEnv "VUNA_BASE"
-    let tmp = "${root}/.ci/tmp"
+    let tmp = "${tmpBase}/vuna-verify-${strFromInt now}"
     let storePath = if store == "" then "${root}/.ci/state" else store
     let basePath = if base == "" then "${root}/packages/shared/base" else base
     pure (TEnv.mkEnv tmp storePath basePath root)
