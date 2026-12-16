@@ -40,16 +40,8 @@ nix develop .#check -c vuna-test --all --only <owner/family>   # 按 owner/famil
 
 ## 按改动面选验证
 
-完整矩阵在 [`docs/architecture.md`](../../docs/architecture.md) 的「改一处 → 跑什么」，
-按其所在链路选 case（--list 看 owner/family/id）。常用对应关系：
-
-| 你改了什么 | 至少跑 |
-| --- | --- |
-| `packages/tools/cli/`（工具链）/ `docs`/`nix` | 相关 family + `vunac check --lib --app .` |
-| `packages/shared/base/`（含效应 monad、`dbgShow`/`assert`） | `--only dt` / `dt_base` / `dt_err` + `vunac check --lib --app .` |
-| `packages/compiler/vunac*/`（语法 / 类型 / 精化 / 擦除 / 后端） | 相关 family + `vunac check --lib --app .`；合并前 `checks.bootstrap-selfhost` |
-| codegen / 运行时 / `#line` / 观测 | 相关 family + `checks.vuna-obs-*` + `vunac check --lib --app .` |
-| CLI（`run`/`test`/REPL/LSP） | `--only cli/steps_native/14_cli` 这类具体 case（`42_repl` / `47_*` / `48_run_cmd` / `49_repl_debug` / `54_*` 同理）+ `vuna-test packages/tools/lsp --only lsp/` |
+完整矩阵在 [`docs/architecture.md`](../../docs/architecture.md) 的「改一处 → 跑什么」；按改动
+所在链路选 case（`--list` 看 owner/family/id）。
 
 ## 硬门禁（改到相关面时必须确认）
 
@@ -72,7 +64,7 @@ nix develop .#check -c vuna-test --all --only <owner/family>   # 按 owner/famil
   `chore(bootstrap)`；命令见 [bootstrap.md](../../docs/reference/compiler/bootstrap.md)）→ WASM；
   两端在同一轮内验收。
 - **验收**：native / wasm 各自的 effect/run 章节 + 对拍；只落一个后端不算完成。
-- 原语登记点：`Base/Intrinsics.vuna`、`Ir/RuntimeContract.vuna`、`Wasm/Runtime.vuna`
+- 原语登记点：`packages/shared/compiler-base/lib/Vunac/Base/Intrinsics.vuna`、`Vuna/Ir/RuntimeContract.vuna`、`Wasm/Runtime.vuna`
   （`rtImplOf`）、`Native/Runtime.vuna`（`nativeRtTarget` / `nativeRtValueArity`）。
 
 ## CI 口径（PR）
@@ -91,12 +83,13 @@ nix run .#vuna-dev -- verify list    # 查看登记与分组
 - 本地验收按改动面选（[`docs/architecture.md`](../../docs/architecture.md) 的「改一处 → 跑什么」）；
   **不要用全量 PR 门禁代替 CI**，也不要为自测跑全量 `nix build` / `checks`。
 
-- GitHub 上 PR 的**必需检查是 `verify / gate`**；`gates` 按 `type` 与 `--changed` 的包图
-  自动选择检查（计划里的完整 gate / e2e 由 `suite` matrix 按 shard 并行，
-  `verify / gate` 收齐结论），展示标签由 `pr-triage` 维护（技能 `vuna-pr`）。
-- 需要强制整组时用 `--profile main` / `--profile bump`（或 `gh workflow run verify.yml --ref <branch>`），
-  没有 profile 标签；`backends` / `native` 不进 PR 门禁——wasm 矩阵在合并队列与 bump 跑，
-  native conformance 只在 bump（本地用 `nix develop .#check -c vuna-dev verify run --check vuna-tests-wasm` /
+- GitHub 上 PR 的**必需检查是 `verify / gate`**；计划器按 `type` 与 `--changed` 的包图
+  自动选择检查（切片由 matrix 按分片并行，`verify / gate` 收齐结论），展示标签由 `pr-triage`
+  维护（技能 `vuna-pr`）。
+- 本地要跑完整层时用 `--profile main` / `--profile bump`（手动 `gh workflow run verify.yml`
+  等价于 `bump`），没有 profile 标签；`backends` / `native` 不进 PR 门禁——wasm 矩阵在合并队列
+  与 bump 跑，native conformance 只在 bump（本地用
+  `nix develop .#check -c vuna-dev verify run --check vuna-tests-wasm` /
   `nix run .#vuna-dev -- verify run --check vuna-native-conformance` 单跑）。
 - 清单、分组与选择规则见
   [`docs/reference/tooling/testing-gates.md`](../../docs/reference/tooling/testing-gates.md) 与

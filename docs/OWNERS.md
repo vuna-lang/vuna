@@ -9,7 +9,7 @@ owner 的机器可读版本在 [`.github/CODEOWNERS`](../.github/CODEOWNERS)。�
 | 域 | 代码路径 | 参考页 | owner |
 | --- | --- | --- | --- |
 | 语言与类型 | `packages/shared/core/`、`packages/shared/base/` | [`reference/language/`](reference/language/index.md) | @running-grass |
-| 编译器与 IR | `packages/compiler/vunac*/`、`packages/shared/compiler-base/`、`packages/shared/ir/` | [`reference/compiler/`](reference/compiler/index.md) | @running-grass |
+| 编译器与 IR | `packages/compiler/`、`packages/shared/compiler-base/`、`packages/shared/ir/`、`packages/shared/vunac-frontend/`、`packages/shared/vunac-loader/` | [`reference/compiler/`](reference/compiler/index.md) | @running-grass |
 | 后端 | `packages/tools/target-wasm/`、`packages/compiler/vunac-native/` | [`reference/backends/`](reference/backends/index.md) | @running-grass |
 | 工具链 | `packages/tools/`、`packages/shared/plugin-kit/` | [`reference/tooling/`](reference/tooling/index.md) | @running-grass |
 | 流程与门禁 | `checks/`、`nix/`、`scripts/`、`.github/`、`.agents/` | [`reference/process/`](reference/process/index.md)、[CONTRIBUTING](../CONTRIBUTING.md) | @running-grass |

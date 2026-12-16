@@ -16,11 +16,12 @@
   worker 做，push / arm / 队列由 orchestrator 做。
 - **提交聚焦，PR 完整**：一个提交只做一件事；PR 要能独立 review / 验证 / 回滚。不要把一件
   完整工作按提交拆成串行小 PR，也不要给 PR 建 stack。
-- **开 PR 前 `rebase -i`**：不留 `fixup!` / `squash!` / `WIP`；`chore(bootstrap):` 独立提交。
+- **开 PR 前 `rebase -i` 整理本分支提交**：不留 `fixup!` / `squash!` / `WIP`；`chore(bootstrap):`
+  独立提交。这是在整理自己的提交，不是追 `main`（`BEHIND` 仍不 rebase）。
 - **不要手改 `bootstrap.lock`**：它由 `release.yml` 在发布之后直推 main 前进；发布流程之外只能
   用 `scripts/release/pin-bootstrap.sh` 修，且锚点只能指向已发布的产物。
 - **不要用主仓的编译器验证副 worktree**：版本不匹配会静默跑旧编译器；副 worktree 里用
-  `nix run .#vuna --`。
+  `nix develop .#check -c vunac` / `vuna-fmt` / `vuna-test` 这些原始二进制。
 - **不要伪造验证**：「CI 绿了 / 这次没超时」不等于验证完成；本地能跑的检查先跑，跑不了的
   要明说。
 - **不要绕过门禁**：不手动 `gh pr merge --rebase`，不在 `main` 红灯时给无关 PR arm

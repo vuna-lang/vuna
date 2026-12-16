@@ -91,7 +91,7 @@ Agent 在开发、评审或门禁失败时发现问题：
 
 Issue 的类型是 org 级 issue type：`Bug`、`Feature`、`Chore`、`Refactor`、`Perf`、`Docs`、
 `Test`、`Epic`，不是标签。`type:*` 标签只出现在 PR 上，由 `pr-triage` 从标题前缀和关联
-issue 的 issue type 派生，`gates` 用它选检查；`type:*` 与 issue type 一一对应
+issue 的 issue type 派生，`verify` 的计划器用它选检查；`type:*` 与 issue type 一一对应
 （`Chore` 对应 `type:chore`）。
 
 ### priority（原生字段）
@@ -128,10 +128,8 @@ gh api "repos/vuna-lang/vuna/issues?issue_field_values=priority:High" --jq '.[].
 
 ### c:<pkg>（工作区包归属）
 
-`c:<pkg>` 对应 `vuna.toml` 的成员包：`c:vunac`、`c:compiler-base`、`c:ir`、
-`c:target-wasm`、`c:dev`、`c:base`、`c:core`、`c:plugin-kit`、`c:toolchain`、
-`c:cli`、`c:obs`、`c:test`、`c:toolkit`、`c:json`、`c:fmt`、`c:lint`、`c:lsp`、
-`c:repl`。
+`c:<pkg>` 与 `vuna.toml` 的成员包一一对应，清单只存在于
+[`.github/labels.yml`](../../../.github/labels.yml)（新增成员时同步补条目）。
 
 PR 上表示“这次实际改到了哪个包”，由路径自动派生；一个 PR 可以有多个 `c:*`。
 关联 issue 的 `c:*` 不复制到 PR：issue 的包归属描述问题面，PR 只看本次改动面。
@@ -175,7 +173,7 @@ milestone，并按 draft / ready 推进关联 issue 的原生 status。关联 is
 | --- | --- | --- |
 | `pr` | `fast` + 命中改动面的 `standard` + 命中的 slow 样本；预算 8 分钟 | PR |
 | `merge` | `pr` + 命中改动面的其余 `standard` / `slow`；预算 18 分钟 | merge_group |
-| `main` | 全部 `fast` + `standard`（含完整 gate / 包内测试） | main push |
+| `main` | 全部 `fast` + `standard`（`only:main` 的切片） | main push |
 | `bump` | 全部登记项（不受 `only:*` 限制；`deferred` 必须在 `checks/data/release-omissions.toml` 里带 issue 登记）；被测编译器是本版 stage2（`compiler-artifact`），成功后留 `proof-<digest>` | `release/*` 的 PR（bump PR）与手动全量 |
 | `release` | 全部登记项；本地复现发布全量 | 本地（`verify run --profile release`） |
 | `edit` | 改动面 `fast`；本地提交前 | 本地 |
@@ -215,8 +213,8 @@ nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main
 nix develop .#check -c vuna-dev verify run --profile merge --changed origin/main --label type:perf
 ```
 
-需要强制完整层时用 `--profile main` / `--profile bump`，或 `gh workflow run verify.yml --ref <branch>`；
-不再有人工 `main` / `bump` profile 标签。
+需要本地跑完整层时用 `--profile main` / `--profile bump`；手动 `gh workflow run verify.yml`
+等价于 `bump` 全量，不能选 `main`，也没有 profile 标签。
 
 ## 分区统计
 
@@ -260,7 +258,7 @@ native 编译器），写入者是 `plan` job（`_verify.yml`，所有事件）�
 
 ## 合并队列
 
-`automerge.yml` 对非 draft、同仓库分支、没有 `blocked` / `needs-info` / `wontfix`
+`automerge.yml` 对非 draft、同仓库分支、没有 `blocked` / `needs-info`
 标签的 PR 打开 GitHub auto-merge；draft 或 hold 标签出现时先把已在队列里的 PR
 `dequeuePullRequest`，再关闭 auto-merge。PR 落后于 main 不需要处理——队列会基于最新
 `main` + 队前 PR 建临时组合分支并重跑 required checks。
@@ -269,16 +267,16 @@ native 编译器），写入者是 `plan` job（`_verify.yml`，所有事件）�
 （[community#209348](https://github.com/orgs/community/discussions/209348)，2026-09 起）后，
 已 arm 的 PR 在 required checks 变绿时不再自动进入规则集合并队列，会停在 `CLEAN`；
 `autoMergeRequest.mergeMethod` 恒为 `SQUASH`，显式设 `REBASE` 也会被改回，不是原因。
-[merge-queue-sweep.yml](../../../.github/workflows/merge-queue-sweep.yml) 在 `ci` / `gates`
+[merge-queue-sweep.yml](../../../.github/workflows/merge-queue-sweep.yml) 在 `verify`
 完成时**扫描全部 open PR**，把「已 arm、无 hold、`CLEAN`、不在队列」的 PR 补 enqueue；
 `automerge.yml` 只负责 arm / disarm。`schedule` 仍保留，但 GitHub 会大幅延后（实测
 5–22 小时一次），不能当作主路径依赖。
 
 对 `BLOCKED` 且 required check 停在 Expected 的 PR（最新 check suite 被取消，gh#399），
-sweep 会重跑该 head 上最新的 cancelled `gates` / `ci` run；重跑完成后的 `workflow_run`
+sweep 会重跑该 head 上最新被取消的 `verify` run；重跑完成后的 `workflow_run`
 再负责入队。失败重跑需要 `actions: write`。
 
-启用顺序：先合并 workflow 改动（`verify.yml` / `verify.yml` 的 `merge_group` 支持），再跑
+启用顺序：先合并 workflow 改动（`verify.yml` 调用 `_verify.yml` 的 `merge_group` 支持），再跑
 [scripts/github/github-branch-protection.sh](../../../scripts/github/github-branch-protection.sh) 打开
 队列；反过来的话 required checks 在 `merge_group` 上还没有报告者。
 
@@ -315,14 +313,15 @@ scripts/github/merge-queue.sh sweep [--dry-run]
 （默认 10 秒），**遇到无法自行推进的状态立即退出**，后台会话才不会
 永久挂住：`0` 已合并、`1` 关闭未合并、`2` 冲突、`3` 检查失败、`4` changes requested、
 `5` 被移出合并队列、`6` draft、`7` 未 arm（宽限期 60 秒，`PR_WATCH_ARM_GRACE` 可调）、
-`8` 带 `blocked`/`needs-info`/`wontfix` 标签、`124` 超时。`BEHIND` 与 pending checks
+`8` 带 `blocked`/`needs-info` 标签、`124` 超时。`BEHIND` 与 pending checks
 继续等；脚本不 rebase、不改分支，退出码 `3` 会带上失败的 check 名，`2` 给出解冲突命令；
 被取消 / 跳过的检查视为等待重跑。后台守候 PR 用它，不要另写 `sleep` 循环。
 
 需要 hold 时加 `blocked` / `needs-info` 或转 draft；只 `--disable-auto` 不会把已经在队列里的
 PR 拿掉。手动 `gh pr merge --rebase` 只用于 break-glass。
 
-main push 仍跑完整 `gate-shards` + `pkg-tests` 作为合并后兜底。合并由 GitHub 队列执行；
+main push 仍跑 `only:main` 的切片（`vuna-tests-gate`）作为合并后兜底；`vuna-tests-pkg` 只在
+`bump` 跑。合并由 GitHub 队列执行；
 `AUTOMERGE_TOKEN` 仍用于 automerge 的入队身份（细粒度 PAT，仓库 secret，不是 org
 secret）：
 
@@ -335,7 +334,8 @@ secret）：
 token 不适合当长期 secret。
 
 `main` 的 ruleset 由 [scripts/github/github-branch-protection.sh](../../../scripts/github/github-branch-protection.sh)
-管理，required checks 是 `verify / gate`。没有 bypass；break-glass 流程见
+管理，required checks 是 `verify / gate`。ruleset 保留 admin 角色 bypass（发布与 break-glass
+用），普通改动没有 bypass；break-glass 流程见
 [workflow.md](workflow.md) §10。
 
 ### 开 PR 脚本的失败码
@@ -388,17 +388,17 @@ scripts/github/merge-queue.sh status
 
 - `verify / gate` 一直 Expected：确认 `verify.yml` 在当前分支已生效，且
   `plan` / `run` job 有结论；首次上线时先在测试 PR 上确认实际 check 名，再写进 ruleset。
-- `gates` 选错检查：先在本地跑 `nix develop .#check -c vuna-dev verify plan --profile pr --changed origin/main`，
+- 切片选错检查：先在本地跑 `nix develop .#check -c vuna-dev verify plan --profile pr --changed origin/main`，
   再看 `type:*` 与 diff 是否符合作者意图；`code` / `c:<pkg>` 等展示标签不参与选择。
 - PR 一直 `BEHIND`：正常；合并队列会在最新 main 上重新验证，不要 rebase。
 - PR 全绿（`CLEAN`）但一直不进队列：GitHub 回归（community#209348），armed PR
-  不再自动入队。`merge-queue-sweep.yml` 在每次 `ci` / `gates` 完成时扫描全部 open PR；
+  不再自动入队。`merge-queue-sweep.yml` 在每次 `verify` 完成时扫描全部 open PR；
   手动用 `scripts/github/merge-queue.sh sweep [--dry-run]` 或 `enqueue <n>`。`mergeMethod`
   恒为 `SQUASH` 是已知表现，不是原因。
 - PR 是 `BLOCKED` 且 `verify / gate` 显示 Expected：通常是 triage 标签事件导致最新
-  suite 被取消（gh#399）。`gates` 不再由 `labeled` / `unlabeled` 触发；sweep 会重跑最新
+  suite 被取消（gh#399）。`verify` 不再由 `labeled` / `unlabeled` 触发；sweep 会重跑最新
   被取消的 run。仍不恢复时用 `gh workflow run verify.yml --ref <branch>` 手动重跑。
-- 队列一直等 check：确认 `verify.yml` 有 `merge_group` 触发器，且 `verify / gate` / `verify / gate`
+- 队列一直等 check：确认 `verify.yml` 有 `merge_group` 触发器，且 `verify / gate`
   在组合 head 上有结论；检查 `merge_group.head_ref` 是否能解析出 PR 号。
 - PR 被移出队列：看 PR 时间线的原因；冲突才 rebase，检查失败就修，超时重新 arm。
 - PR 冲突：解冲突由创建该 PR 的作者在它的 worktree 里做，`push --force-with-lease` 与重新

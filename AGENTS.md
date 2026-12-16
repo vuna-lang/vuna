@@ -45,7 +45,7 @@
 
 1. **门禁与本地循环用原始二进制**（`nix develop .#check` 注入 `VUNA_*` 环境）：
    `vunac`（check / build / compile / pack）、`vuna-fmt`、`vuna-lint`、`vuna-test`、
-   `vuna-toolchain`（doc / run / deps / search / inspect）、`vuna-cost`、`vuna-lsp`、
+   `vuna-toolchain`（doc / run / deps）、`vuna-cost`、`vuna-lsp`、
    `vuna-repl`、`vuna-dev`（obs / errors / ir / map）。单命令插件可省略命令名：
    `vuna-fmt --check .` ≡ `vuna-fmt fmt --check .`。
 2. **产品面 `vuna` 只用于产品行为**：安装布局、CLI 路由 / 插件发现、产品面测试
@@ -59,10 +59,11 @@
    `--jobs auto` 用全部可用核；包状态用 `~/.vuna/test-state`）。
 5. 改**工具链 / 插件**（`packages/tools/`）时有两种循环：`nix build .#vuna`
    已按插件拆分派生（只重建改动的插件 + 安装拷贝）；要绕开 Nix、直接用宿主对象库时用
-   `scripts/dev/dev-loop.sh`。口径与读数见 [tooling.md §0](docs/reference/tooling/index.md)。
+   `scripts/dev/dev-loop.sh`。口径与读数见 [tooling/index.md](docs/reference/tooling/index.md)。
 
 `vunac-bootstrap`（stage 0）来自 `bootstrap.lock` 指向的发布产物（`nix build .#vunac-bootstrap`），
-stage 1 是 `nix build .#vunac-native`；需要同目录带后端插件时用 `vunac-native-with-<backend>`。
+stage1 派生是 `.#vunac-stage1`；`vunac-native` 是由 stage 0 编出的宿主编译器（不参与自举链）。
+需要同目录带后端插件时用 `vunac-native-with-<backend>`。
 `cc` 由 `nix develop .#check` 提供（`default` shell 不注入任何工具或变量）。
 
 Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户的完整安装）：构建 Vuna 代码用
@@ -85,7 +86,7 @@ Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户�
    `checks/lib/tool-boundary.sh`；
 5. **动作入口与宿主层**：唯一动作类型是 `Eff r a`；用户面入口是 `main : Eff r a`（行里的内建宿主标签由
    entry 预装 handler；自定义效应必须在入口前 handle 成 `Nil`，未处理效应是类型错误）。
-   执行入口两个：`Base.Effect.Core.runPure : Eff [] a -> a`（纯动作）与不导出的 `runMain`
+   执行入口两个：`Base.Effect.Core.runPure : Eff [] a -> a`（纯动作）与 `runMain`
    （entry 折完 handler、行里带 `HostOp` 的动作）。
    **`Eff []` 就是纯**（不观察也不改变外部世界；发散与不变式破坏不计）。确定性的内部可变状态经
    `Base.Effect.MutOp.MutOp` 标记行表达（空 data、无操作 / 无 handler，`with*` 在作用域结束时
@@ -155,7 +156,7 @@ Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户�
 - **Monad/Functor 组合**：类型有实例时统一用 `do` / `>>=` / `bind` / `pure` / `fmap` /
   `liftA2` / `ap` / `foldMap` / `mapM`（`pure` 在 `Base.Class.Applicative`，`Base.Class.Monad` 重导出），
   不新增 `pureX` / `bindX` / `andThen` 这类重复入口；例外与长 do 链性能边界见
-  [records.md](docs/reference/language/records.md)、[effects.md](docs/reference/language/effects.md) §8.4。
+  [records.md](docs/reference/language/records.md)、[performance.md](docs/reference/tooling/performance.md)「效应行改动的性能预算」。
 - **注释与说明文字只写当下**：源码 / 夹具 / 脚本 / 主题页的注释不写阶段编号、里程碑、
   实现史（「旧实现如何」）与未来计划；能靠测试锁行为就不靠注释叙述
   （[comments.md](.agents/rules/comments.md)）。
@@ -176,7 +177,7 @@ Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户�
 nix develop .#check -c vunac check --lib --app .   # 包级类型检查（自检）；check <pkg> 只查该包闭包
 nix develop .#check -c vuna-fmt <改动文件/目录>    # 格式化；--check 只检查
 nix develop .#check -c vuna-toolchain run <pkg> -- ARGS... # 增量 build + 执行入口（透传参数/退出码）
-scripts/dev/dev-loop.sh -p toolchain -- fmt --check . # 树内增量循环（改工具/插件；tooling.md §0）
+scripts/dev/dev-loop.sh -p toolchain -- fmt --check . # 树内增量循环（改工具/插件；tooling/index.md）
 nix develop .#check -c vuna-test --all --only <owner/family> # 按 owner/family 跑 suite（--list 看 id；用 ~/.vuna/test-state）
 nix develop .#check -c vuna-test --all --area compiler-frontend --cost fast # 只跑一个 area 影响面（PR 切片同口径）
 nix develop .#check -c vuna-test --all --backend wasm # 后端矩阵：只跑 matrix 允许 wasm 的 case
@@ -206,7 +207,7 @@ nix run .#vuna-dev -- map find <Module.name> # 定位符号；另有 map impact 
 
 产品 CLI 的 flag 以 `nix run .#vuna -- help` 为准；编译器 flag 以 `vunac` 的用法文本为准。
 完整清单见 [README.md](README.md) 的「工具与自举链」、[tooling.md](docs/reference/tooling/index.md)、
-[packages.md](docs/reference/tooling/packages.md)。编译后端用 `compile/build --target native|wasm`。
+[packages.md](docs/reference/tooling/packages.md)。编译后端用 `compile/pack/run --target native|wasm`。
 
 ## 目录速览
 
@@ -216,7 +217,7 @@ nix run .#vuna-dev -- map find <Module.name> # 定位符号；另有 map impact 
 | --- | --- | --- |
 | `packages/shared/` | 编译器与工具都直接消费的基础层 | `base` `core` `compiler-base` `ir` `plugin-kit` `vunac-frontend` `vunac-loader` |
 | `packages/compiler/` | 编译流水线、驱动与入口（`side=compiler` 的编译器闭包） | `vunac` `vunac-core` `vunac-driver` `vunac-elab` `vunac-lowering` `vunac-native` |
-| `packages/tools/` | 插件、产品入口与工具库（`side=tools`，永不进编译器闭包） | `vunac-tool-api` `fmt` `lint` `lsp` `repl` `cost` `test` `toolchain` `toolkit-core` `toolkit-semantic` `dev` `cli` `json` `obs` `target-wasm` |
+| `packages/tools/` | 插件、产品入口与工具库（`side=tools`，永不进编译器闭包） | `vunac-tool-api` `fmt` `lint` `lsp` `repl` `cost` `test` `toolchain` `toolkit-core` `toolkit-semantic` `dev` `cli` `json` `obs` `target-wasm` `release` |
 
 方向：`shared` 只依赖 `shared`；`compiler` 依赖 `shared ∪ compiler`；`tools` 依赖 `shared ∪ tools`。
 `tools` 的源码只经 `Vunac.Tool.*` 投影使用编译器内部（`vunac-tool-api` 是桥、`dev` 是仓库调试，

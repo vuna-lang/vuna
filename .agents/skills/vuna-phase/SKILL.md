@@ -111,8 +111,8 @@ phase <N>：<一句话目标>
 不要改：bootstrap.lock、.github/workflows/、scripts/github/、nix/tools/、其他 worktree、其他 phase 的文件。
 
 ## 验收
-- nix run .#vuna -- fmt <改动路径>
-- nix run .#vuna -- check --lib --app .
+- nix develop .#check -c vuna-fmt <改动路径>
+- nix develop .#check -c vunac check --lib --app .
 - nix develop .#check -c vuna-test --all --only <owner/family>
 - <本 phase 特有的命令>
 
@@ -126,7 +126,7 @@ phase <N>：<一句话目标>
 
 - [ ] `git status --short` 只有预期改动，没有 `result*` / `.output` / `_scratch/` / 生成物。
 - [ ] 无 `fixup!` / `squash!` / `WIP`，无 merge commit；提交按逻辑整理过。
-- [ ] `nix run .#vuna -- fmt --check <改动路径>`、`check .`、相关 suite 通过；没跑的要写明。
+- [ ] `nix develop .#check -c vuna-fmt --check <改动路径>`、`vunac check --lib --app .`、相关 suite 通过；没跑的要写明。
 - [ ] 只动了 ledger 里列出的文件边界；需要锚点前进时另开 `chore(bootstrap)`，不推到后续
       phase。
 - [ ] 分支从 `origin/main` 切出，且没有 base 到别的 phase 分支。

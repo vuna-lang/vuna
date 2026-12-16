@@ -2,7 +2,7 @@
 
 本文是 vuna 仓库的**子系统地图**：回答“改一个功能要在哪些模块动手、该跑哪段测试”。逐模块
 职责见 [pipeline.md](reference/compiler/pipeline.md)，Core / 精化器见 [elaboration.md](reference/compiler/elaboration.md)，
-语义见 [language.md](reference/language/language.md) / [types.md](reference/language/types.md) / [types.md](reference/language/types.md)，
+语义见 [language.md](reference/language/language.md) / [types.md](reference/language/types.md)，
 自举 / 内建原语与宿主层见 [bootstrap.md](reference/compiler/bootstrap.md) / [primitives.md](reference/language/primitives.md)，
 模块级接口缓存与输入寻址对象库存取见 [cache.md](reference/compiler/cache.md)（域表 / 命中判据 /
 roots 与 GC / 编译器身份；排障用 `VUNA_IFACE_AUDIT=1` 双路径对拍）。
@@ -15,7 +15,7 @@ roots 与 GC / 编译器身份；排障用 `VUNA_IFACE_AUDIT=1` 双路径对拍�
 
 - `packages/shared/`：编译器与工具都直接消费的基础层（`base` / `core` / `compiler-base` / `ir` /
   `plugin-kit` / `vunac-frontend` / `vunac-loader`），只依赖自身；
-- `packages/compiler/`：编译流水线、驱动与入口（`vunac*` 六个包），依赖 shared ∪ compiler，**= 编译器闭包**；
+- `packages/compiler/`：编译流水线、驱动与入口（`vunac*` 六个包），依赖 shared ∪ compiler，**属于编译器闭包**；
 - `packages/tools/`：插件、产品入口与工具库（含 `vunac-tool-api`），依赖 shared ∪ tools，永不进编译器闭包。
 
 ```text
@@ -231,7 +231,7 @@ vuna.toml → Frontend.{Toml.parseToml, Manifest.parseManifest/validateManifest}
 `contextForFile` / `contextForDir` / `locateBase`
 （`PackageContext` 抽象 + `contextPackage` / `contextRoots` / `contextDir`）；
 `Loader.Load.loadProject*` / `resolveProject`；CLI 在
-`Driver.Compile.checkPackage` / `compileToDir`。
+`Driver.Compile.checkPackage`，codegen 由 `Driver.Target.compileBackend` 驱动。
 
 **约束**：Toml/Manifest 不碰 I/O，Pkg 只做 lexical 规范化；**每个源文件唯一包上下文**，
 目录入口 `check/build <dir>` 直接 `loadPackage` 只认该目录 manifest（不向上找）；跨包只认
@@ -240,7 +240,7 @@ vuna.toml → Frontend.{Toml.parseToml, Manifest.parseManifest/validateManifest}
 **依赖定位**：`path` 依赖 = 工作树目录（可变输入）；`git`/`url` 依赖 = 项目内物化视图
 `<项目根>/.vuna/packages/pkgs/<内容摘要>`（`vuna deps fetch` 写入，check/build 只读）。
 摘要规则与布局见 [packages.md](reference/tooling/packages.md)，已决取舍见 [decisions.md](decisions.md)。
-测试：`--area tests` + 对应的 sidecar / 模块 case case。
+测试：`--area tests` + 对应的 sidecar / 模块用例。
 
 ## 3. 产品 CLI 工具链（`packages/tools/` 与 `packages/shared/plugin-kit/`）与编译器闭包边界
 

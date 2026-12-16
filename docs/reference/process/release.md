@@ -116,7 +116,8 @@ changelog：它们的发布说明由 `git log v<上一个发布>..HEAD` 现生�
 | 7. 锚点直推 | `release.yml` | 只改 `bootstrap.lock` 指向 `v<version>`，用 `AUTOMERGE_TOKEN`（管理员 PAT）直推 main |
 
 - **门禁在 bump PR 上**：`bump` profile 用这一版的 stage2（与 stage3 逐字节相同）跑全部登记项，
-  失败发生在**合并之前**，不会消耗版本号。`release.yml` 只校验 proof、组装产物；chain / proof /
+  失败发生在**合并之前**，不会消耗版本号。`please.sh` 只在序列错误（版本号未前进 / 已发布）时
+  中止；其它门禁失败只提示，需要人确认后重新整理 PR。`release.yml` 只校验 proof、组装产物；chain / proof /
   产物级验证任何一步失败都不会建 tag。
 - **发布门禁的被测对象是本版编译器**：bump 的 `_verify.yml` 用 `compiler-artifact: stage2` 把
   `VUNA_BOOTSTRAP` / `VUNA_ALT_NATIVE` / `VUNA_EXEC_PATH` 指向这一版自己的编译器，所以
@@ -125,13 +126,13 @@ changelog：它们的发布说明由 `git log v<上一个发布>..HEAD` 现生�
   跑过 `vuna-typecheck-all`，所以这一步改为断言身份对齐（`stage3_binary_sha256`），再跑
   native / wasm hello 与安装布局 / 版本串断言。
 - **tag 打在本次构建的提交**（`$GITHUB_SHA`），不是构建期间可能前进后的 main HEAD：构建期间合并
-  其它 PR 不影响这次发布。没有手动入口：发布只由 `vuna.toml` 的合并提交触发；失败用同一个
+  其它 PR 不影响这次发布。发布由 `vuna.toml` 或 `release.yml` 自身落到 main 触发；失败用同一个
   运行的 re-run 重试（不会换提交），Release 已存在时整个发布跳过。
 - 锚点提交只影响开发环境的下一次构建：`bootstrap.lock` 不参与产物 `+h` 摘要，所以它可以在发布
   之后单独前进；稳定后 main 上的锚点始终等于当前版本。
 - 锚点提交**直推 main**（不经过 PR/队列）：`AUTOMERGE_TOKEN` 是仓库管理员 PAT，
   `scripts/github/github-branch-protection.sh` 为 `RepositoryRole: admin` 开了 ruleset bypass。
-  发布 job 里的门禁（`release` profile + 自举链）比 main 的 verify 更严，锚点文件又不参与产物
+  发布 job 里的门禁只有 `bump` profile 留下的 proof 与自举链，`release.yml` 不重跑门禁；锚点文件又不参与产物
   摘要；直推之后 `main` profile 的 verify 仍会作为事后验证跑一遍（失败由 `main-red` 兜底）。
 - 产物只提供 `x86_64-linux`（单平台，不做多平台矩阵）；要加平台时同时定命名与校验口径。
 - Release 每次上传的资产：
