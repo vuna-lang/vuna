@@ -678,6 +678,16 @@ obsReadRssFn =
     48
     [ILea Rdi (nativeDataLabel "obs.env.proc"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jnz" ".Lrt_obs_rss_root", ILea Rax (nativeDataLabel "obs.proc.default"), ILabel ".Lrt_obs_rss_root", IMov (OpReg Rdi) (OpReg Rax), ILea Rsi obsProcPathLabel, IMov (OpReg Rdx) (OpImm 256), ICall (nativeRtLabel "c_strcpy"), IMov (OpReg Rsi) (OpReg Rax), ILea Rdi (nativeDataLabel "obs.proc.status"), IMov (OpReg Rdx) (OpImm 256), ICall (nativeRtLabel "c_strcpy"), IMov (OpReg Rdi) (OpImm atFdCwd), ILea Rsi obsProcPathLabel, IMov (OpReg Rdx) (OpImm oCloexec), IBinReg "xor" R10 (OpReg R10), IMov (OpReg Rax) (OpImm (sysNr "openat")), ISyscall, ICmp (OpReg Rax) (OpImm 0), IJcc "jl" ".Lrt_obs_rss_na", IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rax), IMov (OpReg Rdi) (OpMem Rbp (nativeSlotOff 0)), ILea Rsi obsStatusBufLabel, IMov (OpReg Rdx) (OpImm 4095), IMov (OpReg Rax) (OpImm (sysNr "read")), ISyscall, IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg Rax), IMov (OpReg Rdi) (OpMem Rbp (nativeSlotOff 0)), IMov (OpReg Rax) (OpImm (sysNr "close")), ISyscall, IMov (OpReg R8) (OpMem Rbp (nativeSlotOff 1)), ICmp (OpReg R8) (OpImm 0), IJcc "jle" ".Lrt_obs_rss_na", ILea Rdi obsStatusBufLabel, IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff 1)), ILea Rdx (nativeDataLabel "obs.needle.rss"), ICall (nativeRtLabel "obs_status_metric"), IMov (OpMem Rbp (nativeSlotOff 2)) (OpReg Rax), ILea Rdi obsStatusBufLabel, IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff 1)), ILea Rdx (nativeDataLabel "obs.needle.hwm"), ICall (nativeRtLabel "obs_status_metric"), IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg Rax), IMov (OpReg R8) (OpMem Rbp (nativeSlotOff 2)), IBinReg "or" R8 (OpMem Rbp (nativeSlotOff 3)), ITest R8 R8, IJcc "jz" ".Lrt_obs_rss_na", IMov (OpReg R8) (OpMem Rbp (nativeSlotOff 2)), IBinReg "shl" R8 (OpImm 10), IMov (OpReg R9) (OpMem Rbp (nativeSlotOff 3)), IBinReg "shl" R9 (OpImm 10), ICmp (OpReg R9) (OpReg R8), IJcc "jge" ".Lrt_obs_peak_ge_rss", IMov (OpReg R9) (OpReg R8), ILabel ".Lrt_obs_peak_ge_rss", IMov (OpReg R10) (OpRip obsPeakRssLabel), ICmp (OpReg R9) (OpReg R10), IJcc "jge" ".Lrt_obs_peak_ge_prev", IMov (OpReg R9) (OpReg R10), ILabel ".Lrt_obs_peak_ge_prev", IMov (OpRip obsPeakRssLabel) (OpReg R9), IMov (OpMem Rbp (nativeSlotOff 4)) (OpReg R9), ITest R8 R8, IJcc "jz" ".Lrt_obs_rss_skip", ILea Rdi (nativeDataLabel "obs.counter.rss"), IMov (OpReg Rsi) (OpReg R8), ICall (nativeRtLabel "obs_sample_counter"), ILabel ".Lrt_obs_rss_skip", ILea Rdi (nativeDataLabel "obs.counter.peak.rss"), IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff 4)), ICall (nativeRtLabel "obs_sample_counter"), IBinReg "xor" Rax (OpReg Rax), IRet, ILabel ".Lrt_obs_rss_na", ILea Rdi (nativeDataLabel "obs.rss.na"), ICall (nativeRtLabel "obs_fixed_mark"), IBinReg "xor" Rax (OpReg Rax)]
 
+-- | `obs_exit_flush`：进程离开宿主层之前的收尾。开过采样就走与显式 `sampleStop`
+--   相同的停表 / 归并 / 写出路径；没开采样时只做两次 load + 一个分支，不读 env、
+--   不建 trace 文件。入口的两条离开路径（`selfExit` / 正常返回）都调它。
+obsExitFlushFn : NativeFunc
+obsExitFlushFn =
+  rtFunc
+    "obs_exit_flush"
+    8
+    [IMov (OpReg Rax) (OpRip obsSampleOnLabel), IBinReg "or" Rax (OpRip obsSampleMemLabel), ITest Rax Rax, IJcc "jz" ".Lrt_obs_ef_done", IBinReg "xor" Rdi (OpReg Rdi), ICall (nativeRtLabel "obs_sample_stop"), ILabel ".Lrt_obs_ef_done", IMov (OpReg Rax) (OpImm 0)]
+
 -- | 写 native GC 的进程级读数（words）：`heap.words` = 当前 live、`alloc.words` = 累计分配。
 obsGcCountersFn : NativeFunc
 obsGcCountersFn =
@@ -711,6 +721,7 @@ obsRuntimeFuncs =
     obsMemTickFn,
     obsSampleStartFn,
     obsSampleStopFn,
+    obsExitFlushFn,
     obsBytesLimitFn,
     obsStatusMetricFn,
     obsFixedMarkFn,

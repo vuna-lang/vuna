@@ -4368,7 +4368,10 @@ dedupeClosuresGo seen (c :: rest) =
 --     线程并行度的固定缓冲）；
 --   * 线程运行时：可达代码里出现**能创建或协调线程**的原语时才有。`rt_safepoint` 是
 --     停车原语，`alloc` → `heap_lock_acquire` 让每个分配型程序都能到达它，不能把它当成
---     “程序用了线程”的证据。
+--     “程序用了线程”的证据；
+--   * 观测收尾（`obs_exit_flush`）：可达代码里有 obs 原语或退出原语时才有——两者都会把
+--     `rt_obs_level`（obs 路径的公共入口）带进可达集；分配器引用的 `obs_mem_tick` 只写
+--     样本环，不意味着程序开过采样，不单独接入。
 --
 -- `init_timeout` 总是发：`VUNA_NATIVE_TIMEOUT_MS` 是对任何程序的兜底。
 -- 判定只看已发射的指令：运行时函数若新增分配 / spawn 调用，会被自动算进来。
@@ -4380,6 +4383,8 @@ export record InitNeeds(..) where
   inThreads : Bool
   inScratch : Bool
   inClock : Bool
+  -- | 观测路径可达（`rt_obs_level`）：入口的退出 flush 按它接入。
+  inObs : Bool
 
 -- | 操作数里的标签引用（`[rip + label]`）。
 operandLabelRefs : Operand -> List String
@@ -4616,6 +4621,7 @@ initNeedsWith facts live =
     (anyInSet liveSet ["rt_thread_spawn", "rt_thread_join", "rt_mutex_lock", "rt_condvar_wait"])
     (anyFacts ffScratchOf liveFacts)
     (anyInSet liveSet ["rt_now_us"])
+    (anyInSet liveSet [nativeRtLabel "obs_level"])
 
 funcsScratchAccess : List NativeFunc -> Bool
 funcsScratchAccess funcs = anyFacts ffScratchOf (funcFactsOf funcs)
@@ -4792,12 +4798,13 @@ startFunc show mainName runMainM handlers cafs needs obsSites siteCount =
         EntryShowInt => [IMov (OpReg Rdi) (OpReg Rax), ICall (nativeRtLabel "print_int")]
         EntryShowNat => [IMov (OpReg Rdi) (OpReg Rax), ICall (nativeRtLabel "print_int")]
     -- 退出用 `exit_group`（231），不是 `exit`（60）：后者只结束当前线程，
-    -- 有任何常驻线程（GC worker）时进程会挂住。
+    -- 有任何常驻线程（GC worker）时进程会挂住。正常返回与 `selfExit` 一样先 flush 采样。
     exitInstrs = [IMov (OpReg Rax) (OpImm 231), IMov (OpReg Rdi) (OpImm 0), ISyscall]
+    obsFlushInstrs = if needs.inObs then [ICall (nativeRtLabel "obs_exit_flush")] else []
   in NativeFunc
     nativeEntryLabel
     0
-    (append [IBinReg "xor" Rbp (OpReg Rbp)] $ append captureArgs $ append allocSitesSetup $ append initHeap $ append initLimits $ append allocFastSetup $ append callMain $ append printer $ append gcProbeEndInstrs exitInstrs)
+    (append [IBinReg "xor" Rbp (OpReg Rbp)] $ append captureArgs $ append allocSitesSetup $ append initHeap $ append initLimits $ append allocFastSetup $ append callMain $ append printer $ append obsFlushInstrs $ append gcProbeEndInstrs exitInstrs)
     (modulePathOf mainName)
 
 -- ---------------------------------------------------------------

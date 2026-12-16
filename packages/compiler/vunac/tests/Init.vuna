@@ -60,7 +60,7 @@ problems : List String
 problems =
   append
     (append (append (append tailProblems stackProblems) (append heapProblems cpuProblems)) scratchProblems)
-    (append threadProblems clockProblems)
+    (append (append threadProblems clockProblems) obsProblems)
 
 -- 尾递归是函数内回边：不涨栈，不需要自带栈。
 tailProblems : List String
@@ -115,6 +115,21 @@ threadProblems =
   append
     (expectThreads "alloc via heap lock" False (needsOf [fn "vuna_main" [ICall "rt_alloc"], fn "rt_alloc" [ICall "rt_heap_lock_acquire"], fn "rt_heap_lock_acquire" [ICall "rt_safepoint"]] ["vuna_main"]))
     (append (expectThreads "spawn" True (needsOf [fn "vuna_main" [ICall "rt_thread_spawn"]] ["vuna_main"])) (append (expectThreads "join" True (needsOf [fn "vuna_main" [ICall "rt_thread_join"]] ["vuna_main"])) (expectThreads "mutex" True (needsOf [fn "vuna_main" [ICall "rt_mutex_lock"]] ["vuna_main"]))))
+
+-- | 观测路径可达（`rt_obs_level`）才需要入口的退出 flush；分配器的 `obs_mem_tick`
+-- 只写样本环，不意味着程序开过采样，不单独接入。
+expectObs : String -> Bool -> InitNeeds -> List String
+expectObs label want n =
+  if n.inObs == want then
+    []
+  else
+    [label ++ ": expected obs=" ++ flag want ++ ", got " ++ flag n.inObs]
+
+obsProblems : List String
+obsProblems =
+  append
+    (expectObs "obs level" True (needsOf [fn "vuna_main" [ICall "rt_obs_level"]] ["vuna_main"]))
+    (append (expectObs "alloc mem hook" False (needsOf [fn "vuna_main" [ICall "rt_obs_mem_tick"]] ["vuna_main"])) (expectObs "no obs" False (needsOf [fn "vuna_main" [ICall "rt_print_int"]] ["vuna_main"])))
 
 -- 只有可达的 `rt_now_us` 才需要 vDSO 初始化（否则入口不碰 auxv / ELF）。
 expectClock : String -> Bool -> InitNeeds -> List String
