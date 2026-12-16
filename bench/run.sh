@@ -90,7 +90,7 @@ options:
   --compiler PATH        被测 vuna（默认 PATH 里的 vuna / $VUNA）
   --cc PATH              native 链接器（默认 PATH 里的 cc / $CC）
   --json FILE|-          写出 JSON 报告；`-` 表示只输出 JSON
-  --baseline FILE        基线 JSON（默认取「上一版发布」的读数：$VUNA_READINGS_DIR → 本机录制 → 入库快照）
+  --baseline FILE        基线 JSON（默认取「上一版发布」的读数：$VUNA_READINGS_DIR → 本机录制）
   --check                与基线对比；默认软告警（WARN），--strict 时 exit 1
   --accept PATTERN       接受某项回归（glob，匹配 <name> 或 <name>:<target>；可重复，也可用 $VUNA_ACCEPT）
   --ratio-only           比 vs_c / 产物尺寸，不比绝对毫秒；CPU ratio 只判灾难级（默认 2×）
@@ -195,9 +195,8 @@ REPO=$PWD
 
 # 后端构建与产物度量（与 bench/artifact.sh 共用）。
 . "$REPO/bench/lib/targets.sh"
-# 读数基线解析（上一版发布 / 本机录制 / 入库快照）。
+# 读数基线解析（上一版发布 / 本机录制）。
 . "$REPO/bench/lib/readings.sh"
-READINGS_REPO=$REPO
 
 # ---------------------------------------------------------------- 发现与 sidecar
 # 用例按机制分层：`bench/programs/t<N>/<name>/` 是单个用例目录，目录名同时是用例名
@@ -1484,7 +1483,7 @@ compare_baseline() {
 }
 
 if [ "$CHECK" = 1 ] && [ -z "$BASELINE" ]; then
-  note "baseline: none（没有发布读数 / 本机录制 / 入库快照）"
+  note "baseline: none（没有发布读数 / 本机录制）"
   note "PERF-CHECK-NO-BASELINE（只报告本次读数；建参照用 bench/record.sh 或 scripts/release/readings.sh fetch）"
 fi
 

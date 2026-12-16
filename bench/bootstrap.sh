@@ -99,9 +99,8 @@ esac
 [ "$STRICT" = 1 ] && CHECK=1
 
 REPO=$PWD
-# 读数基线解析（本机录制 / 入库快照）。
+# 读数基线解析（本机录制）。
 . "$REPO/bench/lib/readings.sh"
-READINGS_REPO=$REPO
 [ -f "$REPO/packages/tools/cli/app/Main.vuna" ] || die "run from the repo root (cli/app/Main.vuna not found)"
 [ -d "$REPO/packages/compiler/vunac" ] || die "run from the repo root (compiler/vunac not found)"
 [ -d "$REPO/packages/tools/cli/lib/Vuna" ] || die "run from the repo root (cli/lib/Vuna not found)"
@@ -479,7 +478,7 @@ compare_baseline() {
 }
 
 if [ "$CHECK" = 1 ] && [ -z "$BASELINE" ]; then
-  note "baseline: none（没有本机录制 / 入库快照）"
+  note "baseline: none（没有本机录制）"
   note "PERF-CHECK-NO-BASELINE（只报告本次读数；建参照用 bench/record.sh --only bootstrap）"
 fi
 

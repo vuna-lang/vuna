@@ -50,9 +50,8 @@ ONLY=""
 VUNA_BIN=${VUNA:-vuna}
 DEV_BIN=${VUNA_DEV:-vuna-dev}
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-# 读数基线解析（本机录制 / 入库快照）。
+# 读数基线解析（本机录制）。
 . "$ROOT/bench/lib/readings.sh"
-READINGS_REPO=$ROOT
 BASELINE=""
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/vuna-cperf.XXXXXX")
 trap 'rm -rf "$WORK"' EXIT INT TERM
@@ -349,7 +348,7 @@ if [ "$CHECK" -eq 1 ] && [ -z "$BASELINE" ]; then
   if resolve_reading compiler.json; then BASELINE=$READINGS_PATH; fi
   BASELINE_SOURCE=${READINGS_SOURCE:-}
   if [ -z "$BASELINE" ]; then
-    echo "baseline: none（没有本机录制 / 入库快照）" >&2
+    echo "baseline: none（没有本机录制）" >&2
     echo "PERF-CHECK-NO-BASELINE（只报告本次读数；建参照用 bench/record.sh --only compiler）" >&2
     CHECK=0
   fi
