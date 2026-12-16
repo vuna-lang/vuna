@@ -306,27 +306,13 @@ shim**：它描述的是浏览器平台能提供什么，不是实现路径。�
 stdin / terminal。浏览器宿主层在 `wasm-host/`；Chromium 实跑由 `checks.vuna-wasm-browser-smoke`
 （`checks/wasm-browser-smoke.sh`）提供。
 
-### 能力表
+能力表在 `Vunac.Base.Capabilities`（粒度是效应家族），与上表的「Vuna 效应 / 原语」列同源。
+入口行的能力检查在构建期给出（`vuna pack --target wasm -W` 显示 `UN_TargetEffectUnavailable`，
+`--deny-warnings` 提升为失败）；声明了不可用效应但从不执行的程序仍可跑，执行到对应叶子才
+exit 2，不返回伪造结果。
 
-| 能力 | 状态 | 构建期 / 运行期 |
-| --- | --- | --- |
-| 纯计算、WasmGC 值、结构化比较 | 支持 | — |
-| `Eff` 的 handler | 全部走显式效应机器（`@ir@m@*`），宿主家族与用户 / 作用域 handler 同一套帧 | 产物默认引擎可跑；`bracket` / `finally` 的 cleanup 由机器弹帧前按深度执行 |
-| `FsOp` 核心（经 `@vuna@host@try*` + fd 3 preopen） | 支持 | 需 preopen + mutate 权限；失败经 errno 走 `FsOp` 错误通道 |
-| `ConsoleOp` / `ProcessOp` / `EnvOp` | 支持 | `getcwd` 恒 `/`、`execPath` 空串、`realPath` 恒等、`isTty` 恒 `False` |
-| `ClockOp.Now` | 支持 | monotonic clock |
-| `ClockOp.SleepMicros` | 不支持 | 运行期 trap（浏览器不能阻塞事件循环） |
-| `ProcessOp` | 部分 | `SelfArgs` / `SelfExit` 可用；`ChildSpawn` / `ChildWait` / `ChildRunIn` trap；家族告警 |
-| `StdinOp` | 不支持 | 构建期告警；执行到叶子 trap（exit 2） |
-| `FsOp.Symlink` / `FsOp.FileMtime` / `FsOp.FileReadRange` | 降级 | symlink 与 readFileRange trap；mtime 得 `Nothing` |
-
-入口行的能力检查在构建期给出：`vuna pack --target wasm -W` 显示
-`UN_TargetEffectUnavailable`，`--deny-warnings` 提升为失败（不留产物）。产物本身仍然生成
-——**声明了不可用效应但从不执行**的程序可以正常跑；执行到对应叶子时失败退出（exit 2），
-不返回伪造结果。能力表在 `Vunac.Base.Capabilities`，粒度是效应家族。
-
-宿主 scratch 的边界：路径复制按目标区容量（`wasiPath1` 4096 字节 / `wasiPath2` 至 `wasiAux`）
-检查，超长路径 trap；原子写的临时名是 `<path>.tmp<µs><seq>`，同进程并发写不会互相覆盖。
+宿主 scratch 的边界：路径复制按目标区容量检查，超长 trap；原子写的临时名是
+`<path>.tmp<µs><seq>`，同进程并发写不互相覆盖。
 
 ## 引擎支持矩阵
 

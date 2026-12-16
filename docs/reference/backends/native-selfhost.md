@@ -56,37 +56,19 @@ nix develop .#check-native -c bash checks/lib/backend-check.sh --compiler native
 
 ## 读数在哪
 
-- **尺寸与产物**：`self` 用例的读数取自上一版发布的 `artifacts.json`
-  （Release 资产 `readings-<version>-vuna-artifacts-artifacts.json`）；
-  `nix develop .#check -c bash bench/artifact.sh --target native --only self --check` 与它比较
-  判定尺寸漂移。
-- **逐成员冷 / 热耗时**：`nix develop .#check-native -c bash checks/lib/backend-check.sh --compiler native --scope selfhost`
-  的 JSON 输出（每个成员一个独立空 `VUNA_PKG_STATE`，冷 = 第一次 `check --lib --app`、
-  热 = 同一 store 的第二次；同时采集 native 侧 GC 形状）。不维护独立基线文件。
+- **尺寸**：`bench/artifact.sh --target native --only self --check` 与上一版 Release 的
+  `readings-<version>-vuna-artifacts-artifacts.json` 比较。
+- **逐成员冷 / 热耗时**：`checks/lib/backend-check.sh --compiler native --scope selfhost` 的
+  JSON 输出（每成员独立空 `VUNA_PKG_STATE`，冷 / 热各一次）；不维护独立基线。
+- **每步耗时**：`VUNA_OBS=1 vuna pack --no-compile --target native packages/compiler/vunac` 的
+  `vuna.pass.native.*` 跨度（19 次 pass 调用 = 18 个名字，`native.devirt` 两遍；另有
+  reach / params / validate / emit / init 各一段）；`VUNA_STAGE_CHECK=all` 打开每步全量校验。
+- **GC 形状**：`VUNA_NATIVE_GC_LOG=1` 打印 `live` / `gen` / `span` / `segs` / `mapped` /
+  `objs` / `gcus`；整仓实验必须设 `VUNA_NATIVE_MEM_LIMIT`。
+- **IR 稳定性**：`VUNA_KEEP_PLUGIN_IR=1` 把 `.vuna-ir-native` 落盘，作
+  `checks.vuna-native-ir-stability` 的重放输入。
 
-- **代码生成每步耗时**：`--target native` 在编译器进程内完成，
-  `VUNA_OBS=1 vuna pack --no-compile --target native packages/compiler/vunac` 的
-  `vuna.pass.native.*` 跨度就是每步耗时：
-
-  ```console
-  VUNA_OBS=1 vuna pack --no-compile --target native packages/compiler/vunac --out OUT
-  vuna-dev obs summarize <VUNA_OBS_DIR>/vuna-*.jsonl
-  ```
-
-  `VUNA_OBS=1` 下每条 `vuna.pass.native.*` 是一段：19 次 pass 调用（18 个不同名字，
-  `native.devirt` 跑两遍）之外，可达性收尾
-  （`native.reach`）、形参区间不动点（`native.params`）、作用域校验（`native.validate`）、代码
-  发射（`native.emit`）与入口装配（`native.init`）各占一段，份额能闭合到墙钟。校验缺省只跑
-  首末两步；`VUNA_STAGE_CHECK=all` 打开全量（每步之后都跑 scoped 校验）。
-- **内存与回收形状**：`VUNA_NATIVE_GC_LOG=1` 逐次打印 `live` / `gen`，以及归因用的 `span`
-  （本次扫的栈字节）、`segs` / `mapped`、`objs`、`gcus`；`VUNA_NATIVE_MEM_LIMIT` 显式设成硬
-  上限（整仓实验必须设，缺省会随 live 自动抬高）。开关语义见 [native-runtime.md](native-runtime.md)。
-- **IR 稳定性 / 重放**：`VUNA_KEEP_PLUGIN_IR=1` 会把 `<out>/.vuna-ir-native` 载荷落盘，它是
-  `checks.vuna-native-ir-stability` 的重放输入；native 的 pass 链也可以脱离整条编译命令单独
-  重跑（`vuna-native-ir --after native.<pass> packages/compiler/vunac`，见
-  [../tooling/index.md](../tooling/index.md)）。
-
-读数口径的通用约定（冷 / 热、二进制身份核对、`VUNA_PKG_STATE` 隔离、跨机器只比比值）见
+口径约定（冷 / 热、二进制身份、`VUNA_PKG_STATE` 隔离、跨机器只比比值）见
 [../tooling/performance.md](../tooling/performance.md)。
 
 ## 运行前提与边界

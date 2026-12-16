@@ -228,48 +228,23 @@ CPS 之后与 `native.simplify` 之后各跑一遍。
 
 ## 运行时 kind（`Vuna.Ir.Kinds` + `Vuna.Ir.Repr`）
 
-IR 的类型槽是选择性填充的，因此「这条 binder / 这个值位置落在哪种机器表示」需要一层
-显式分析：`Ir.Kinds` 是唯一一份**判据**（表在下面），`Ir.Repr` 是唯一一份**遍历**
-（沿作用域线程化 binder 环境，统计槽 / 值分布并把缺 kind 按绑定点与节点形状拆开）。
-后端只做目标投影：native 的 `Target.Native.Repr` 把 `IrKind` 映到槽分类，wasm 用它选
-local 值类型；没有任何后端再写一份判据或遍历。
+IR 的类型槽是选择性填充的，因此「binder / 值位置落在哪种机器表示」需要显式分析：`Ir.Kinds`
+是唯一判据（`irKindOfTy` / `irRtKindOf` / `irKindOfValue` / `irBinderKind` /
+`irAltBinderKindFallback`），`Ir.Repr` 是唯一遍历（线程化 binder 环境、统计槽 / 值分布）。
+后端只做目标投影（native `Target.Native.Repr`、wasm 的 local 值类型）。
 
-| 判据 | 入口 | 说明 |
-| --- | --- | --- |
-| 运行时类型 → kind | `irKindOfTy` | 走 `IrTy`；`IrTyData` 落在去装箱族时按保留字段继续递归 |
-| 运行时符号 → 结果 kind | `irRtKindOf`（按 `IrRtSym` 穷尽）/ `irRtKind`（文本薄壳）/ `irRtKindToValue` / `irRtKindToTy` | 符号只说「调什么」，这张表补「回什么」；`irRtKindToTy` 把确定结果写成 `IrTyInt` / `IrTyBool` / `IrTyFloat`，堆引用写 `IrTyBoxed`；`IrRtKind` 同样 `deriving (Enumerate)`，新增符号必须显式给出决策（含 `RtKUnknown`） |
-| 值位置 → kind | `irKindOfValue` | 读节点自带类型槽；`IrVar` 缺类型时回落到 binder 环境 |
-| binder → kind | `irBinderKind` | 声明类型优先，缺类型时用绑定点的推断值 |
-| case 分支 binder → kind | `irAltBinderKindFallback` | 按构造子字段类型（代入 scrutinee 的运行时类型实参） |
-
-kind 是**目标中立**的：`KInt` / `KFloat` / `KBool` / `KStr` / `KRef`，加四个互不合并的
-未知类——`KOpaque`（`IrTyOpaque`）、`KMissing`（类型槽缺失且推不出来）、`KVar`（类型参数
-或结果随实参而定的符号）、`KSymbol`（符号没登记结果 kind）。合并它们会把「缺类型」误记成
-「不可命名」，而 native 的换根集评估正需要这个区分。
-
-`irKindIsScalar` 只认 `KInt` / `KBool`：**Float 不在其中**——native 把 Float 装箱在堆上，
-wasm 用原始 `f64`，这是各后端的表示决策，不写进共享判据。`IrTyBoxed` 映射为 `KRef`：
-它与 `IrTyOpaque` 的差别只在表示层，前者一定是堆值。
-
-native 侧由 `Target.Native.Repr` 的 `nClsOfKind` 把 kind 映成自己的槽分类，并把
-「`IrRt sym` 作为值是 `.rodata` 静态闭包」这条 native 独有的事实留在 `nValueCls`。
-消费方：native 的槽 kind 表（GC 栈图输入）、wasm 的 local 值类型选择、
-`vuna-dev ir dump --after repr|repr-cps` 的槽 kind 统计。
+kind 是目标中立的：`KInt` / `KFloat` / `KBool` / `KStr` / `KRef`，加四个互不合并的未知类
+`KOpaque` / `KMissing` / `KVar` / `KSymbol`（合并会把「缺类型」误记成「不可命名」）。
+`irKindIsScalar` 只认 `KInt` / `KBool`——Float 是否装箱是各后端的表示决策。消费方：native
+槽 kind 表（GC 栈图）、wasm local 值类型、`vuna-dev ir dump --after repr|repr-cps`。
 
 ## 尾位置标记（`Vuna.Ir.TailMark`）
 
-CPS 之后的共享 pass，输出仍是同一个 `Ir`，只多一层注解：
-
-- 规则：`IrDef` body、每个 `IrLam` body 是尾位置；`IrLet` body、`IrIf` 两支、`IrCase` /
-  `IrNatCase` 各臂、`IrCast` 内层继承外层；实参、构造字段、record 字段、scrutinee、
-  `IrConcatMany` parts 都不是。标记只包调用形状：`IrApp` / `IrRtApp` / `IrRt` / 零参
-  `IrGlobal`。
-- native / wasm 在 `cpsDefsMachine` 之后消费标记：native 发 `jmp` / `jmp r11`，wasm 发
-  `return_call` / `return_call $rt_apply`。native 的来参区不够、闭包慢路径、wasm 的非法
-  目标仍回退普通调用。wasm 的函数体还保留 blanket tail（效应机器的合成 lambda 依赖它）。
-- wasm 的零参定义在 `_start` 里内联求值，`genDefInit` 用 `stripTail` 去掉该上下文的标记；
-  代码生成合成的效应 thunk / eta wrapper body 不标记。
-- `IrTail` 不是 `MkRestTail`：后者是续延 resume 的语义标记，`Ir.TailMark` 不改写它。
+CPS 之后的共享 pass，输出仍是同一个 `Ir`：定义体 / `IrLam` 体是尾位置，`IrLet` 体、`If` 两支、
+`Case` 各臂、`IrCast` 内层继承；实参、构造 / record 字段、scrutinee 不是。标记只包调用形状
+（`IrApp` / `IrRtApp` / `IrRt` / 零参 `IrGlobal`）。native 发 `jmp`，wasm 发 `return_call`；
+来参区不够、闭包慢路径与非法目标回退普通调用，wasm 零参定义在 `_start` 内联并用 `stripTail`
+去掉标记。`IrTail` 与续延的 `MkRestTail` 无关。
 
 ## 分析与分组（`Vuna.Ir.Analysis`）
 
@@ -428,19 +403,12 @@ wasm 后端插件是独立进程，IR 必须能落成字节再读回（协议见
   `IrTyFun dom ans`，值 binder 取绑定点的运行时类型（`let` / `case` / 实参 / 应用结果）；
   机器级对象（`Control` / 步进 / 续延恢复产物）无法命名但表示确定，落 `IrTyBoxed`；
   只有擦除多态与依赖符号仍落 `IrTyOpaque`。`Ir.Validate` 拒绝空的节点类型槽。
-- binder 类型走**两种口径**：`annotTyOfTotal` 保留结构（`a -> b` 是 `Opaque -> Opaque`，
-  不是整体未知），写入 `IrBinder`；是否可作为显式注解由 `irTyAnnotatable` 判定，含
-  `IrTyOpaque` / 类型变量 / `IrTyBoxed` 的类型不带注解（那会固定多态性或表示）。顶层 λ 链
-  优先用定义签名的域回填，再按 Core 的类型槽。
-- IR 没有 fuel：需要「结构上限」的地方改成按项规模派生（与 `Core.termSize` 同思路）。
-- IR 不做内容寻址：`Canonical.Ir` 不存在，节点集变化不需要迁移哈希。
-- 两个消费者：wasm、native。各自覆盖白名单子集
-  （Int / Nat / Bool + String + 用户 data / record / 通用 case；见
-  [../backends/wasm.md](../backends/wasm.md)、[../backends/native.md](../backends/native.md)），
-  对未实现的符号在 IR 校验期报 `CG_RuntimeSymbolUnsupported`（后端内部构造子
-  `WasmUnsupported` / `NativeUnsupported` 对外统一映射为 `CG_BackendRejected`），不做 trap 兜底。
-- 运行时实现（GC / 字符串 / I/O / 一次性续延）各后端自带：native 是自带的两代标记-清扫 GC
-  与 syscall 垫片，wasm 按 WASI 实现自己的子集。
+- binder 类型有两种口径：`annotTyOfTotal` 保留结构（`a -> b` 是 `Opaque -> Opaque`），是否
+  可作为显式注解由 `irTyAnnotatable` 判定（含 `IrTyOpaque` / 类型变量 / `IrTyBoxed` 的不带
+  注解）；顶层 λ 链优先用定义签名回填。IR 没有 fuel（结构上限按项规模派生）也不做内容寻址。
+- 两个消费者 wasm / native 各自覆盖白名单子集；未实现的符号在 IR 校验期报
+  `CG_RuntimeSymbolUnsupported`（后端构造子对外映射为 `CG_BackendRejected`），不做 trap 兜底。
+  运行时（GC / 字符串 / I/O / 一次性续延）各后端自带。
 
 ## 相关阅读
 
