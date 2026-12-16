@@ -2,7 +2,7 @@
 name = "vuna-tests-cross"
 cost = "standard"
 tags = ["kind:test", "pkg:vunac", "only:pr", "only:merge"]
-weight = 300
+weight = 520
 requires = ["vunac", "vuna-dev", "exec-path", "bootstrap"]
 description = "vunac 跨后端共享语料切片（按耗时自动分片）"
 
