@@ -281,38 +281,26 @@ shim**：它描述的是浏览器平台能提供什么，不是实现路径。�
 | process spawn / exec | 无 | `ProcessOp.ChildSpawn` / `ChildWait` / `ChildRunIn` / `ChildSpawnPiped` / `ChildSpawnPty` / `ChildWrite` / `ChildRead` / `ChildClose` / `ChildResize` | 不支持（trap） |
 | threads / signals | 无 | `Base.Thread` | 调度子集顺序退化；Mutex / Condvar / Atomic 与信号在 IR 校验拒绝 |
 
-已砍 / 降级的能力：
+已砍 / 降级（能力矩阵的补充细节）：
 
-- **符号链接**：`path_symlink` import 移除，`@vuna@host@trySymlink` 运行期 trap；
-  `path_open` / `path_filestat_get` 都关闭 symlink follow。`FsOp.Symlink` 运行期失败。
-- **mtime**：`@vuna@host@fileMtime` 置不可用状态，`FsOp.FileMtime` 得到 `Nothing`。
-- **阻塞 sleep**：`SleepMicros` 及所有 `*_sleep*` 符号映射到 trap；`clockNow`（monotonic）保留。
-- **线程调度子集**：`spawn` 立即执行任务体并把结果装进 cell、`join` 读回、`detach` 丢弃句柄、
-  `yield` / `id` 恒 0、`parallelism` 恒 1；Mutex / Condvar / Atomic 按引用点拒绝。
-- **cwd / execPath / realPath**：`getcwd` 返回 `/`，不读 `PWD`；`execPath` 返回空串；
-  `realPath` 恒等（没有符号链接可解，项目身份只由词法归一保证）。
-- **fd 3 主机根**：fd 3 只是 preview1 的 preopen 约定，不是主机 `/`；多 preopen 不支持。
-- **原子写**：`WriteFileAtomic` 保留「写临时文件 + rename」的 best-effort 语义；浏览器 adapter
-  不承诺 rename 的原子性。
-- **递归删除**：`RemoveTree` 在 guest 侧用 `fd_readdir` 逐条递归（深度上限 512，超出按 `FsIo`
-  失败收口）；宿主 `path_unlink_file` 用 `lstat` 判定，不跟随链接。
-- **进程**：`ProcessOp.SelfArgs` / `SelfExit` 可用；`Child*`（含管道 / pty 会话）运行期
-  trap。家族整体仍按不可用告警。
-- **stdin / raw 网络**：stdin 运行期 trap；raw 网络在 IR 校验阶段拒绝。
-- **文件系统失败面**：`FsOp` handler 走 `@vuna@host@try*`，是可用路径；`tryReadFileRange` /
-  `trySymlink` 与 `FsOp.ReadFileRange` 运行期 trap（宿主把整文件读进内存，按偏移读没有收益）。
+- **符号链接**：`path_symlink` import 移除，`trySymlink` 运行期 trap，`path_open` /
+  `path_filestat_get` 不跟随链接；**mtime** 置不可用，`FileMtime` 得 `Nothing`；**阻塞 sleep**
+  与所有 `*_sleep*` 符号 trap（`clockNow` 保留）。
+- **线程**：`spawn` 立即执行、`join` 读回、`detach` 丢弃句柄、`yield` / `id` 恒 0、
+  `parallelism` 恒 1；Mutex / Condvar / Atomic 按引用点拒绝。
+- **环境**：`getcwd` 恒 `/`（不读 `PWD`），`execPath` 空串，`realPath` 恒等；fd 3 只是 preview1
+  的 preopen 约定，不是主机 `/`，不支持多 preopen。
+- **fs 失败面**：`FsOp` 走 `@vuna@host@try*`（可用路径）；`tryReadFileRange` / `trySymlink` 与
+  `ReadFileRange` trap。`WriteFileAtomic` 是 best-effort（浏览器不承诺 rename 原子性）；
+  `RemoveTree` 在 guest 侧用 `fd_readdir` 递归（深度上限 512）。
+- **进程 / stdin / 网络**：`SelfArgs` / `SelfExit` 可用，`Child*`（含管道 / pty）trap；stdin
+  trap；raw 网络在 IR 校验拒绝。浏览器允许但未实现的还有 `wasi:random`、wall clock、outbound
+  HTTP、持久文件系统与可注入 stdin / terminal。
 
-浏览器允许但当前未实现：`wasi:random`、wall clock、outbound HTTP、持久文件系统、可注入
-stdin / terminal。浏览器宿主层在 `wasm-host/`；Chromium 实跑由 `checks.vuna-wasm-browser-smoke`
-（`checks/wasm-browser-smoke.sh`）提供。
-
-能力表在 `Vunac.Base.Capabilities`（粒度是效应家族），与上表的「Vuna 效应 / 原语」列同源。
-入口行的能力检查在构建期给出（`vuna pack --target wasm -W` 显示 `UN_TargetEffectUnavailable`，
-`--deny-warnings` 提升为失败）；声明了不可用效应但从不执行的程序仍可跑，执行到对应叶子才
-exit 2，不返回伪造结果。
-
-宿主 scratch 的边界：路径复制按目标区容量检查，超长 trap；原子写的临时名是
-`<path>.tmp<µs><seq>`，同进程并发写不互相覆盖。
+能力约束有两个出口：`Vunac.Base.Capabilities` 是家族粒度的唯一表；构建期由
+`vuna pack --target wasm -W` 报 `UN_TargetEffectUnavailable`（`--deny-warnings` 提升为失败），
+声明了不可用效应但从不执行的程序仍可跑，执行到对应叶子才 exit 2。宿主 scratch 按目标区容量
+检查，超长 trap；原子写临时名是 `<path>.tmp<µs><seq>`。
 
 ## 引擎支持矩阵
 
