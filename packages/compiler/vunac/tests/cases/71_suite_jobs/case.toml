@@ -15,12 +15,12 @@ exec = ["sh", "-c", "rm -rf \"$TMPDIR/jobs\" \"$TMPDIR/jobs-base\"\nmkdir -p \"$
 merge = true
 timeout = 300
 [[observe]]
-exec = ["sh", "-c", "rm -f \"$TMPDIR/jobs/pkg/marks\"/*; TMPDIR=\"$TMPDIR/jobs-base\" \"$VUNAC\" test \"$TMPDIR/jobs/pkg\" 2>&1"]
+exec = ["sh", "-c", "rm -f \"$TMPDIR/jobs/pkg/marks\"/*; TMPDIR=\"$TMPDIR/jobs-base\" \"$VUNA\" test \"$TMPDIR/jobs/pkg\" 2>&1"]
 merge = true
 timeout = 300
 exit = 1
 [[observe]]
-exec = ["sh", "-c", "rm -f \"$TMPDIR/jobs/pkg/marks\"/*; TMPDIR=\"$TMPDIR/jobs-base\" \"$VUNAC\" test \"$TMPDIR/jobs/pkg\" --jobs auto 2>&1"]
+exec = ["sh", "-c", "rm -f \"$TMPDIR/jobs/pkg/marks\"/*; TMPDIR=\"$TMPDIR/jobs-base\" \"$VUNA\" test \"$TMPDIR/jobs/pkg\" --jobs auto 2>&1"]
 merge = true
 timeout = 300
 exit = 0
@@ -29,31 +29,31 @@ exec = ["sh", "-c", "rm -rf \"$TMPDIR/shard\" \"$TMPDIR/shard-base\"\nmkdir -p \
 merge = true
 timeout = 300
 [[observe]]
-exec = ["sh", "-c", "TMPDIR=\"$TMPDIR/shard-base\" \"$VUNAC\" test \"$TMPDIR/shard/pkg\" --list | grep -c \"^shard/cases/\""]
+exec = ["sh", "-c", "TMPDIR=\"$TMPDIR/shard-base\" \"$VUNA\" test \"$TMPDIR/shard/pkg\" --list | grep -c \"^shard/cases/\""]
 merge = true
 timeout = 300
 exit = 0
 out-equals = "4"
 [[observe]]
-exec = ["sh", "-c", "TMPDIR=\"$TMPDIR/shard-base\" \"$VUNAC\" test \"$TMPDIR/shard/pkg\" --list --shard 0/2 | grep -c \"^shard/cases/\""]
+exec = ["sh", "-c", "TMPDIR=\"$TMPDIR/shard-base\" \"$VUNA\" test \"$TMPDIR/shard/pkg\" --list --shard 0/2 | grep -c \"^shard/cases/\""]
 merge = true
 timeout = 300
 exit = 0
 out-equals = "2"
 [[observe]]
-exec = ["sh", "-c", "{ TMPDIR=\"$TMPDIR/shard-base\" \"$VUNAC\" test \"$TMPDIR/shard/pkg\" --list --shard 0/2; TMPDIR=\"$TMPDIR/shard-base\" \"$VUNAC\" test \"$TMPDIR/shard/pkg\" --list --shard 1/2; } | grep \"^shard/cases/\" | sort -u | wc -l"]
+exec = ["sh", "-c", "{ TMPDIR=\"$TMPDIR/shard-base\" \"$VUNA\" test \"$TMPDIR/shard/pkg\" --list --shard 0/2; TMPDIR=\"$TMPDIR/shard-base\" \"$VUNA\" test \"$TMPDIR/shard/pkg\" --list --shard 1/2; } | grep \"^shard/cases/\" | sort -u | wc -l"]
 merge = true
 timeout = 300
 exit = 0
 out-equals = "4"
 [[observe]]
-exec = ["sh", "-c", "TMPDIR=\"$TMPDIR/shard-base\" \"$VUNAC\" test \"$TMPDIR/shard/pkg\" --jobs 1 --shard 0/2 2>&1 | grep -c \"\\] pass \""]
+exec = ["sh", "-c", "TMPDIR=\"$TMPDIR/shard-base\" \"$VUNA\" test \"$TMPDIR/shard/pkg\" --jobs 1 --shard 0/2 2>&1 | grep -c \"\\] pass \""]
 merge = true
 timeout = 300
 exit = 0
 out-equals = "2"
 [[observe]]
-exec = ["sh", "-c", "TMPDIR=\"$TMPDIR/shard-base\" \"$VUNAC\" test \"$TMPDIR/shard/pkg\" --shard 2/2 2>&1"]
+exec = ["sh", "-c", "TMPDIR=\"$TMPDIR/shard-base\" \"$VUNA\" test \"$TMPDIR/shard/pkg\" --shard 2/2 2>&1"]
 merge = true
 timeout = 300
 exit = 2
