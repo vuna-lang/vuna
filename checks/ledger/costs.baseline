@@ -606,6 +606,8 @@ vunac/pure_cross/08_record	1073
 vunac/pure_cross/08_scoped_exn	2849
 vunac/pure_cross/09_handle_exn	1698
 vunac/pure_cross/09_list_join	2217
+vunac/pure_cross/101_main_show_record	1153
+vunac/pure_cross/102_main_show_record_action	1397
 vunac/pure_cross/10_subst_template	2105
 vunac/pure_cross/11_closures	2016
 vunac/pure_cross/12_string_api	2138
