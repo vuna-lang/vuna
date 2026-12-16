@@ -1888,8 +1888,17 @@ runTestProcess cache caseDir shared outDir timeout argv =
     out <- readHostText outPath
     err <- readHostText errPath
     let run = THost.ProcResult code out err (code == 124 || code == 137)
-    -- 成功时 wrapper 不再打印整份报告（进度已实时转发）；超时输出在 JSON 下并入失败详情。
-    _ <- if run.procTimedOut && not cache.pcJson then forward run else pure MkUnit
+    -- 成功时 wrapper 不再打印整份报告（进度已实时转发），但 stderr 上的告警（例如
+    -- `--case` 没匹配到模块）必须透传；超时输出在 JSON 下并入失败详情。
+    _ <-
+      if cache.pcJson then
+        pure MkUnit
+      else if run.procTimedOut then
+        forward run
+      else if run.procExit == 0 && not (run.procStderr == "") then
+        TEnv.hostEprint run.procStderr
+      else
+        pure MkUnit
     innerFound <- reportInnerResults resultsPath
     _ <- TEnv.hostRemoveTree caseDir
     if run.procTimedOut then
