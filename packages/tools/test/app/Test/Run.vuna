@@ -843,7 +843,7 @@ suiteDriver : SuiteOpts -> Suite -> List TReport.CaseResult -> TDriver.Driver
 suiteDriver opts suite _results =
   let
     engine : TEngine.EngineOpts
-    engine = TEngine.EngineOpts [] [] [] [] [] [] 1 opts.suiteFailFast opts.suiteStrictSkips
+    engine = TEngine.EngineOpts [] [] [] [] [] [] 1 opts.suiteFailFast opts.suiteStrictSkips False
     report : TDriver.ReportKind
     report = if opts.suiteJSON then TDriver.ReportJsonl else TDriver.ReportPretty
     dopts : TDriver.DriverOpts
@@ -962,11 +962,12 @@ runNext : {r : Row} -> Env -> SuiteOpts -> Suite -> List String -> List Case -> 
 runNext env opts suite knownIds cases =
   do
     jobs <- resolveJobs env opts suite
+    threads <- TEngine.threadsEnabled
     allowIds <- allowFailIds env
     costs <- loadCosts env
     buckets <- if jobs > 1 && not opts.suiteFailFast then makeBucketEnvs env jobs else pure []
     let
-      driver = driverOf env opts suite jobs allowIds costs buckets cases
+      driver = driverOf env opts suite jobs threads allowIds costs buckets cases
       total = listLength (TDriver.selectedOf driver).projectCases
       sink : Int -> TReport.CaseResult -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: MutOp :: r) Unit
       sink = progressSink driver total
@@ -988,8 +989,8 @@ progressSink driver total done r =
       pure MkUnit
 
 -- | 内部：把 suite 的选择 / 并行 / 报告口径翻译成 `Test.Driver`。
-driverOf : Env -> SuiteOpts -> Suite -> Int -> List String -> List (String, Int) -> List VEnv.Env -> List Case -> TDriver.Driver
-driverOf env0 opts suite jobs allowIds costs buckets cases =
+driverOf : Env -> SuiteOpts -> Suite -> Int -> Bool -> List String -> List (String, Int) -> List VEnv.Env -> List Case -> TDriver.Driver
+driverOf env0 opts suite jobs threads allowIds costs buckets cases =
   let
     engine : TEngine.EngineOpts
     engine =
@@ -1003,6 +1004,7 @@ driverOf env0 opts suite jobs allowIds costs buckets cases =
         jobs
         opts.suiteFailFast
         opts.suiteStrictSkips
+        threads
     report : TDriver.ReportKind
     report = if opts.suiteJSON then TDriver.ReportJsonl else TDriver.ReportPretty
     shard : Maybe (Int, Int)
@@ -1184,7 +1186,7 @@ listSuiteNext env opts suite cases =
   do
     _ <- printCompiler env
     costs <- loadCosts env
-    let driver = driverOf env opts suite 1 [] costs [] cases
+    let driver = driverOf env opts suite 1 False [] costs [] cases
     _ <- printLine (TDriver.renderList driver)
     pure 0
 
