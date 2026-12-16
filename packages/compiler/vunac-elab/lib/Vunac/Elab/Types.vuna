@@ -649,7 +649,7 @@ ecRemoveDefTbl name ec =
 
 -- | 构造子的显式 Pi binder 数（模式子模式 / 穷尽性见证用）。
 export explicitPiArity : Term -> Int
-explicitPiArity (TPi n implicit rig dom cod) =
+explicitPiArity (TPi n implicit rig _row dom cod) =
   if implicit then explicitPiArity cod else 1 + explicitPiArity cod
 explicitPiArity _ = 0
 
@@ -855,7 +855,7 @@ refineValue refs fuel v =
       VIf c th el => VIf (refineValue refs (fuel - 1) c) (refineClo refs (fuel - 1) th) (refineClo refs (fuel - 1) el)
       VMeta m sp => VMeta m (map (refineValue refs (fuel - 1)) sp)
       VType _ => v
-      VPi _ _ _ _ _ => v
+      VPi _ _ _ _ _ _ => v
       VLam _ _ _ => v
       VInt _ => v
       VNat _ => v

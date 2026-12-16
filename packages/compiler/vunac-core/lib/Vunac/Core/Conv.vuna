@@ -73,7 +73,7 @@ fastSame a b =
       case b of
         VApp _f2 _x2 => if isNatLikeValue a && isNatLikeValue b then sameNatValue a b else False
         _ => False
-    VPi _ _ _ _ _ => False
+    VPi _ _ _ _ _ _ => False
     VLam _ _ _ => False
     VMeta _ _ => False
     VCase _ _ => False
@@ -266,15 +266,18 @@ convBothFuel fuel defs sols depth a b =
         case b of
           VType j => if levelEq i j then OkC sols else mismatchAt depth a b
           _ => mismatchAt depth a b
-      VPi name implicit _rig dom cod =>
+      VPi name implicit _rig row dom cod =>
         case b of
-          VPi _name2 implicit2 _rig2 dom2 cod2 =>
+          VPi _name2 implicit2 _rig2 row2 dom2 cod2 =>
             if implicit == implicit2 then
-              Vunac.Base.Check.bind (convFuel (fuel - 1) defs sols depth dom dom2) (
-                  \sols2 =>
-                    let
-                      v = freshVar name depth
-                    in convFuel (fuel - 1) defs sols2 (depth + 1) (applyClosure cod v) (applyClosure cod2 v)
+              Vunac.Base.Check.bind (convFuel (fuel - 1) defs sols depth row row2) (
+                  \solsR =>
+                    Vunac.Base.Check.bind (convFuel (fuel - 1) defs solsR depth dom dom2) (
+                        \sols2 =>
+                          let
+                            v = freshVar name depth
+                          in convFuel (fuel - 1) defs sols2 (depth + 1) (applyClosure cod v) (applyClosure cod2 v)
+                      )
                 )
             else
               mismatchAt depth a b
@@ -292,7 +295,7 @@ convBothFuel fuel defs sols depth a b =
           VNat m => convNatLiteral fuel defs sols depth m a
           VLam name2 _rig2 clo2 => etaLeftFuel (fuel - 1) defs sols depth a name2 clo2
           VType _ => mismatchAt depth a b
-          VPi _ _ _ _ _ => mismatchAt depth a b
+          VPi _ _ _ _ _ _ => mismatchAt depth a b
           VMeta _ _ => mismatchAt depth a b
           VApp _ _ => mismatchAt depth a b
           VCon _ _ => mismatchAt depth a b
@@ -326,7 +329,7 @@ convBothFuel fuel defs sols depth a b =
           VNat n => convNatLiteral fuel defs sols depth n a
           -- R3：卡住的投影与构造子不判等（与卡住的 case 同等保守）。
           VType _ => mismatchAt depth a b
-          VPi _ _ _ _ _ => mismatchAt depth a b
+          VPi _ _ _ _ _ _ => mismatchAt depth a b
           VLam _ _ _ => mismatchAt depth a b
           VNeutral _ => mismatchAt depth a b
           VMeta _ _ => mismatchAt depth a b
@@ -718,7 +721,7 @@ convBranchFuel fuel pairs defs sols depth a b =
           VMeta m sp => solveMetaFuel (fuel - 1) defs sols depth m sp a2
           VCase scrut2 alts2 => convCasePairFuel (fuel - 1) (stuckPairCons depth sols a b pairs) defs sols depth scrut alts scrut2 alts2
           VType _ => mismatchAt depth a2 b2
-          VPi _ _ _ _ _ => mismatchAt depth a2 b2
+          VPi _ _ _ _ _ _ => mismatchAt depth a2 b2
           VLam _ _ _ => mismatchAt depth a2 b2
           VNeutral _ => mismatchAt depth a2 b2
           VApp _ _ => mismatchAt depth a2 b2
@@ -734,7 +737,7 @@ convBranchFuel fuel pairs defs sols depth a b =
         case b2 of
           VMeta m sp => solveMetaFuel (fuel - 1) defs sols depth m sp a2
           _ => convBothFuel (fuel - 1) defs sols depth a2 b2
-      VPi _ _ _ _ _ =>
+      VPi _ _ _ _ _ _ =>
         case b2 of
           VMeta m sp => solveMetaFuel (fuel - 1) defs sols depth m sp a2
           _ => convBothFuel (fuel - 1) defs sols depth a2 b2
@@ -830,8 +833,10 @@ termScopedTo created depth extra levels (TVar name i _) =
 termScopedTo created depth extra levels (TMeta m) = True
 termScopedTo created depth extra levels (TGlobal g) = True
 termScopedTo created depth extra levels (TType l) = True
-termScopedTo created depth extra levels (TPi name implicit rig dom cod) =
-  termScopedTo created depth extra levels dom && termScopedTo created depth (extra + 1) levels cod
+termScopedTo created depth extra levels (TPi name implicit rig row dom cod) =
+  termScopedTo created depth extra levels row
+    && termScopedTo created depth extra levels dom
+    && termScopedTo created depth (extra + 1) levels cod
 termScopedTo created depth extra levels (TLam name rig slot _ body) =
   let
     slotOk =
@@ -925,11 +930,12 @@ absPatternBody n created depth extra levels (t@(TVar name i sp)) =
     in case levelPos level levels of
       Just pos => TVar name (extra + n - 1 - pos) sp
       Nothing => TVar name (i + n) sp
-absPatternBody n created depth extra levels (TPi name implicit rig dom cod) =
+absPatternBody n created depth extra levels (TPi name implicit rig row dom cod) =
   TPi
     name
     implicit
     rig
+    (absPatternBody n created depth extra levels row)
     (absPatternBody n created depth extra levels dom)
     (absPatternBody n created depth (extra + 1) levels cod)
 absPatternBody n created depth extra levels (TLam name rig slot sp body) =
@@ -1042,7 +1048,7 @@ solveMetaHoLegacyFuel fuel defs sols depth m sp rhs =
           NVar name level args => solveMetaHeadLegacyFuel (fuel - 1) defs sols depth m sp (VNeutral n) (VNeutral (NVar name level [])) args
           _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
       VType _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
-      VPi _ _ _ _ _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
+      VPi _ _ _ _ _ _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
       VLam _ _ _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
       VApp _ _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
       VCon _ _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)

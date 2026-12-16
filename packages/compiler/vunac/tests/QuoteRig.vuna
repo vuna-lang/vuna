@@ -79,7 +79,13 @@ quoteWithCtorRigs =
 -- 实例签名：`Π a(Rig0). Π d(Rig1). Type`。字典解形如 `demoInst 3 4`。
 demoInstTy : Term
 demoInstTy =
-  TPi "a" True Rig0 (TType levelZero) (TPi "d" True Rig1 (TType levelZero) (TType levelZero))
+  TPi
+    "a"
+    True
+    Rig0
+    emptyRowTerm
+    (TType levelZero)
+    (TPi "d" True Rig1 emptyRowTerm (TType levelZero) (TType levelZero))
 
 demoValue : Value
 demoValue = VNeutral (NGlobal "demoInst" [VInt 3, VInt 4])

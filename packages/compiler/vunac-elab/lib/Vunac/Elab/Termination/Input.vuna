@@ -248,7 +248,7 @@ shapeOfTy : Term -> (Int, Int)
 shapeOfTy ty = shapeGo ty 0 0
 
 shapeGo : Term -> Int -> Int -> (Int, Int)
-shapeGo (TPi _ implicit rig _ cod) prefix arity =
+shapeGo (TPi _ implicit rig _ _ cod) prefix arity =
   if implicit then
     shapeGo cod (if rigIsErased rig then prefix else prefix + 1) arity
   else
@@ -262,7 +262,7 @@ stripLeading : Term -> Term -> (List String, Term)
 stripLeading ty body = stripGo ty body []
 
 stripGo : Term -> Term -> List String -> (List String, Term)
-stripGo (TPi _ implicit rig _ cod) body acc =
+stripGo (TPi _ implicit rig _ _ cod) body acc =
   case body of
     TLam name lamRig _ _ inner =>
       let
@@ -316,7 +316,7 @@ convGo cc t acc =
     TMeta _ => convLeaf cc t acc
     TGlobal _ => convLeaf cc t acc
     TType _ => convLeaf cc t acc
-    TPi _ _ _ _ _ => convLeaf cc t acc
+    TPi _ _ _ _ _ _ => convLeaf cc t acc
     TCon _ _ => convLeaf cc t acc
     TMk _ _ => convLeaf cc t acc
     TCase _ _ => convLeaf cc t acc
@@ -369,7 +369,7 @@ convLeaf cc t acc =
     -- 类型 / 元变量 / 布尔字面量：分析视角下是惰性常量。
     TMeta _ => applyAcc cc (EInt 0 (detachedNodeRef cc.ccSpan)) acc
     TType _ => applyAcc cc (EInt 0 (detachedNodeRef cc.ccSpan)) acc
-    TPi _ _ _ _ _ => applyAcc cc (EInt 0 (detachedNodeRef cc.ccSpan)) acc
+    TPi _ _ _ _ _ _ => applyAcc cc (EInt 0 (detachedNodeRef cc.ccSpan)) acc
     TLam _ _ _ _ _ => applyAcc cc (EInt 0 (detachedNodeRef cc.ccSpan)) acc
     TApp _ _ _ _sp => applyAcc cc (EInt 0 (detachedNodeRef cc.ccSpan)) acc
 

@@ -144,7 +144,7 @@ declaredDictBinders : Ec -> Term -> List DeclDictBinder
 declaredDictBinders ec ty = declaredDictBindersGo ec emptyCtx ty []
 
 declaredDictBindersGo : Ec -> Ctx -> Term -> List DeclDictBinder -> List DeclDictBinder
-declaredDictBindersGo ec ctx (TPi n True rig dom cod) acc =
+declaredDictBindersGo ec ctx (TPi n True rig _row dom cod) acc =
   let
     domVal = eval (ctxEnv CtxEnvDeclared ctx) dom
     acc2 = if isDictDomain ec domVal then (::) (DeclDictBinder n (ctxDepth ctx) domVal) acc else acc
@@ -450,7 +450,7 @@ renderReplTerm fuel ctors t =
       TApp f a r _sp => renderReplApp (fuel - 1) ctors (TApp f a r spanEmpty)
       TVar _ _ _ => showTerm t
       TType _ => showTerm t
-      TPi _ _ _ _ _ => showTerm t
+      TPi _ _ _ _ _ _ => showTerm t
       TMk _ _ => showTerm t
       TCase _ _ => showTerm t
       TProj _ _ _ _ _ => showTerm t
@@ -1061,7 +1061,7 @@ mainShowBuiltinTy _ = False
 -- main 不能带显式/隐式参数：入口 `main` 是零参的；结果类型（拆掉动作层之后）出现
 -- 函数类型就说明 main 带参数，这是 arity 错误、不是 `Show` 缺失。
 mainHasParams : Term -> Bool
-mainHasParams (TPi _ _ _ _ _) = True
+mainHasParams (TPi _ _ _ _ _ _) = True
 mainHasParams _ = False
 
 -- | `TC_MainArity`：main 带参数。`main : Int -> Int` 与 `main : Eff [] (Int -> Int)` 都命中
@@ -1134,7 +1134,11 @@ synthMainShowGo ec globals defs sp tyVal =
                 spanEmpty
                 (TApp (TApp (TApp (TGlobal mname) tyTerm Rig0 spanEmpty) dictTerm RigOmega spanEmpty) (TVar "x" 0 (Span "" 0 0 0 0 0 0)) Rig1 spanEmpty)
             def =
-              DtDef mainShowDefName (TPi "x" False Rig1 tyTerm (TGlobal strTypeName)) body (Just sp)
+              DtDef
+                mainShowDefName
+                (TPi "x" False Rig1 emptyRowTerm tyTerm (TGlobal strTypeName))
+                body
+                (Just sp)
           in OkC $ rezonkDefs ec $ append defs [def]
 
 mainShowMissing : Span -> Value -> Check a
@@ -1302,7 +1306,7 @@ termHasMeta m (TMeta k) = k == m
 termHasMeta m (TVar n i _) = False
 termHasMeta m (TGlobal n) = False
 termHasMeta m (TType l) = False
-termHasMeta m (TPi n implicit rig dom cod) = termHasMeta m dom || termHasMeta m cod
+termHasMeta m (TPi n implicit rig _row dom cod) = termHasMeta m dom || termHasMeta m cod
 termHasMeta m (TLam n rig slot _ body) =
   let
     tys =
@@ -1343,7 +1347,7 @@ termHasAnyMeta (TMeta k) = True
 termHasAnyMeta (TVar n i _) = False
 termHasAnyMeta (TGlobal n) = False
 termHasAnyMeta (TType l) = False
-termHasAnyMeta (TPi n implicit rig dom cod) = termHasAnyMeta dom || termHasAnyMeta cod
+termHasAnyMeta (TPi n implicit rig _row dom cod) = termHasAnyMeta dom || termHasAnyMeta cod
 termHasAnyMeta (TLam n rig slot _ body) =
   let
     tys =

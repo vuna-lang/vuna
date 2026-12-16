@@ -303,7 +303,7 @@ termFixtures =
     TMeta 12,
     TGlobal "Base.Data.Int",
     TType (levelOfInt 2),
-    TPi "a" True RigOmega (TType (levelOfInt 0)) (TLam "x" Rig1 Nothing spB (TVar "x" 0 spB)),
+    TPi "a" True RigOmega emptyRowTerm (TType (levelOfInt 0)) (TLam "x" Rig1 Nothing spB (TVar "x" 0 spB)),
     TApp (TGlobal "f") (TInt 7) Rig1 sp0,
     TCon "Cons" [(TInt 1, RigOmega), (TStr "s", Rig1)],
     TMk "Point" [(TInt 1, RigOmega)],
@@ -397,7 +397,7 @@ declsRT ds =
 defFixtures : List DtDef
 defFixtures =
   [
-    DtDef "f" (TPi "x" False RigOmega (TGlobal "Int") (TGlobal "Int")) (TInt 1) (Just spA),
+    DtDef "f" (TPi "x" False RigOmega emptyRowTerm (TGlobal "Int") (TGlobal "Int")) (TInt 1) (Just spA),
     DtAxiom "ax" (TGlobal "Int") (Just spB)
   ]
 

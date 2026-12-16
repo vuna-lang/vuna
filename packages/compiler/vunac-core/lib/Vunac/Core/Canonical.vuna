@@ -80,7 +80,8 @@ encTerm (TVar n i _) acc = encTag 0 $ encStr n $ encInt i acc
 encTerm (TMeta m) acc = encTag 1 (encInt m acc)
 encTerm (TGlobal g) acc = encTag 2 (encStr g acc)
 encTerm (TType l) acc = encTag 3 (encInt (levelToInt l) acc)
-encTerm (TPi n i r d c) acc = encTag 4 $ encStr n $ encBool i $ encRig r $ encTerm d $ encTerm c acc
+encTerm (TPi n i r row d c) acc =
+  encTag 4 $ encStr n $ encBool i $ encRig r $ encTerm row $ encTerm d $ encTerm c acc
 encTerm (TLam n r _ _ b) acc = encTag 5 $ encStr n $ encRig r $ encTerm b acc
 encTerm (TApp f a r _sp) acc = encTag 6 $ encTerm f $ encTerm a $ encRig r acc
 encTerm (TCon c args) acc = encTag 7 $ encStr c $ encArgs args acc
@@ -205,10 +206,13 @@ decTerm fuel bytes =
                       Just (r, b4) =>
                         case decTerm (fuel - 1) b4 of
                           Nothing => Nothing
-                          Just (d, b5) =>
+                          Just (row, b5) =>
                             case decTerm (fuel - 1) b5 of
                               Nothing => Nothing
-                              Just (c, b6) => Just (TPi n i r d c, b6)
+                              Just (d, b6) =>
+                                case decTerm (fuel - 1) b6 of
+                                  Nothing => Nothing
+                                  Just (c, b7) => Just (TPi n i r row d c, b7)
           5 =>
             case decStr (fuel - 1) b1 of
               Nothing => Nothing
