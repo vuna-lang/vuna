@@ -433,71 +433,10 @@ main = twice! 21
 - **同名声明**：三套命名空间互不遮蔽；同模块 `data T` 与值 `T` 同名也可用——类型位置取族
   kind（`DtData.dtDataKind`），值位置取值签名；与数据族同名的值定义不做 delta 展开。
 
-## 包 → 模块根、模块与类型命名契约
+## 命名契约
 
-命名契约约束**包 → 模块根、模块名、类型名、跨包同名**四件事；新增包或新增公开模块前先核对。
-
-**包拥有唯一模块根**：模块名由路径决定；每个包必须把所有 `[export].modules` 放在自己的根
-下，跨包只通过依赖包的根引用。一个模块名只能属于一个包；层包可以共享顶层前缀（如
-`Vunac.Frontend.*` 在 `vunac-frontend`，`Vunac.Driver.*` 在 `vunac`）。
-
-| 目录 | `[package] name` | 模块根 |
-|---|---|---|
-| `packages/shared/core` | `core` | `Core` |
-| `packages/shared/base` | `vuna-base` | `Base.*` |
-| `packages/shared/vunac-frontend` | `vunac-frontend` | `Vunac.Frontend.*` |
-| `packages/compiler/vunac-core` | `vunac-core` | `Vunac.Core.*` |
-| `packages/shared/vunac-loader` | `vunac-loader` | `Vunac.Loader.*` |
-| `packages/compiler/vunac-elab` | `vunac-elab` | `Vunac.Elab.*` |
-| `packages/compiler/vunac-lowering` | `vunac-lowering` | `Vunac.Lowering.*` |
-| `packages/compiler/vunac` | `vunac` | `Vunac.Driver.*` / `Vunac.Builtin.CoreState` |
-| `packages/shared/compiler-base` | `vunac-base` | `Vunac.Base.*` / `Vunac.Builtin` |
-| `packages/shared/ir` | `vuna-ir` | `Vuna.Ir.*` |
-| `packages/compiler/vunac-native` | `vunac-native` | `Vuna.Target.Native.*` |
-| `packages/tools/target-wasm` | `vuna-target-wasm` | `Vuna.Target.Wasm.*` |
-| `packages/tools/cli` | `vuna` | `Vuna.Cli.*`（入口独占） |
-| `packages/tools/toolchain` | `vuna-toolchain` | `Vuna.Toolchain.*` |
-| `packages/tools/toolkit-core` | `vuna-toolkit-core` | `Vuna.Toolkit.*`（SourceScan / FixityCache / Changed / EffectExec / Cli） |
-| `packages/tools/toolkit-semantic` | `vuna-toolkit-semantic` | `Vuna.Toolkit.*`（Index / Interp / TypeRender） |
-| `packages/shared/plugin-kit` | `vuna-plugin-kit` | `Vuna.Plugin.*` |
-| `packages/tools/dev` | `vuna-dev` | `Vuna.Dev.*` |
-| `packages/tools/fmt` | `vuna-fmt` | `Vuna.Fmt.*`（引擎 + 命令层同包） |
-| `packages/tools/lint` | `vuna-lint` | `Vuna.Lint.*`（命令层 `Vuna.Lint.Plugin` / `Spec`） |
-| `packages/tools/lsp` | `vuna-lsp` | `Vuna.Lsp.*`（命令层 `Vuna.Lsp.Plugin` / `Spec`） |
-| `packages/tools/repl` | `vuna-repl` | `Vuna.Repl.*`（命令层 `Vuna.Repl.Cli` / `Plugin` / `Spec`） |
-| `packages/tools/test` | `vuna-test` | `Test.*`（app 用 `Test.App.*` / `Test.Cli.*` / `Test.Runner`） |
-| `packages/tools/json` | `vuna-json` | `Vuna.Json.*` |
-| `packages/tools/obs` | `vuna-obs` | `Obs` |
-
-**命令插件三段式**：每个命令插件 `<Root>`（Fmt/Lint/Lsp/Repl/Dev/Test）用同一组模块名——
-`<Root>.Cli`（命令分发入口，有独立分发壳时才拆出）、`<Root>.Spec`（命令表）、
-`<Root>.Plugin`（describe / dispatch 注册，插件入口的唯一名字）。产品工具链没有独立插件根，
-命令面放在 `Vuna.Toolchain.Commands`（命令表）与 `Vuna.Toolchain.Wiring`（接线）。
-
-**模块命名**：
-
-1. 模块名 = 主类型名或明确角色：`List` / `Maybe` / `Render` / `Codec` / `Load` / `Emit`。
-2. 数据叶子可以用 `Model` / `Types`，但只放数据定义；状态、上下文、求值搬到独立模块。
-3. 禁止无信息模块名：`Common` / `Aux` / `Support` / `Util` / `Misc`。门面命名为主类型
-   （如 `Check`）或包根门面。
-4. `Elab.BuiltinEnv` 专指编译器的内建签名 / 类型头翻译模块；不要把 `Prelude` 用作门面名。
-   `Core` 恒注入，`Base` 必须显式 `import Base`。
-5. 模块名必须覆盖其主要导出：加载主体不叫 `Flatten`，插值模块不叫 `Interp`，构建元数据不叫
-   `Meta`，包内容不叫 `Source`。
-
-**类型命名**：
-
-1. 闭合集合（符号集、码集、规则集）用 enum + `deriving (Enumerate)`，消费点穷尽匹配；名字
-   文本只作为显式 ABI / 展示映射保留在 enum 旁。
-2. 错误码载荷类型统一 `*Error`（`TcError` / `LdError` / …），模块名取语义域（`Elab` /
-   `Resolve` / `Codegen` / `Load` / `Package` / `LexParse` / `Usage` / `Internal`）。
-3. 跨包核心类型必须加限定，禁止裸 `HostOp` / `Frame` / `Project` / `Spec` / `Registry` 在
-   不同包指不同东西；重名时按所属包或领域加前缀（`TestHostOp` / `WsFrame` / `CaseSet` /
-   `DescribeManifest` / `Catalog`）。
-4. 类型名与模块名同时出现时，模块名应落在主类型或主职责上。
-
-**改名**：改包名 / 模块根时，在同一 PR 内更新本表与目录图；模块清单与行数以 `vuna-dev map`
-为准，不在文档里手写。
+包 → 模块根、模块 / 类型命名与命令插件布局的规则见
+[packages.md](../tooling/packages.md)「命名契约」。
 
 ## 相关阅读
 

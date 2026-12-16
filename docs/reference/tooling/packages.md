@@ -25,7 +25,7 @@ TOML 子集支持子表、引号段名（`[releases."1.2.0"]`）、点键、内�
 
 **自动导入没有开关**：`Core` 对每个模块（含入口文件 `app/Main.vuna` 与 ad-hoc 单文件）
 恒注入且不能关闭；`Base` 不自动注入，需要标准库时必须显式 `import Base`（或具体
-`Base.*` 模块）。规则见 [stdlib.md](../language/stdlib.md)「自动导入」。
+`Base.*` 模块）。规则见 [stdlib.md](../language/stdlib-data.md)「自动导入（Core / Base）」。
 
 ## workspace 与包的目录结构
 
@@ -131,7 +131,7 @@ modules = ["My.Lib", "My.Lib.Internal"]
 ```
 
 （`vuna-base` 的名单同样列出全部 `Base.*` 模块——标准库叶子模块也是公开面；见
-[stdlib.md](../language/stdlib.md)「模块」一节。`Core` 恒注入；`Base` 门面需要显式 import。）
+[stdlib.md](../language/stdlib-data.md)「模块与门面」一节。`Core` 恒注入；`Base` 门面需要显式 import。）
 
 ## 层约束（`[layers]`）
 
@@ -367,6 +367,27 @@ vuna deps add greet@1.2.0 [DIR] [--dry-run] [--no-fetch]
 回归由 `vuna test` 的包管理 case（`cli/steps_native/67`–`70`、`81`、`64`）覆盖，
 `vuna test --all --list` 可列出全部 case。
 
+## 命名契约
+
+**包拥有唯一模块根**：模块名由路径决定，每个包把自己的 `[export].modules` 放在自己的根下，
+跨包只经依赖包的根引用；一个模块名只属于一个包（层包可共享顶层前缀，如 `Vunac.Frontend.*`
+在 `vunac-frontend`）。目录与成员清单以 `vuna.toml` 为准，不在文档里手写。
+
+**模块命名**：模块名 = 主类型名或明确角色（`List` / `Maybe` / `Render` / `Codec` / `Load`）；
+数据叶子可用 `Model` / `Types`，只放数据定义；禁止 `Common` / `Aux` / `Support` / `Util` /
+`Misc`；门面取主类型或包根；模块名必须覆盖其主要导出（加载主体不叫 `Flatten`，包内容不叫
+`Source`）。`Core` 恒注入，`Base` 必须显式 `import Base`。
+
+**类型命名**：闭合集合用 enum + `deriving (Enumerate)`，消费点穷尽匹配；错误码载荷统一
+`*Error`；跨包核心类型必须加限定，禁止裸 `HostOp` / `Frame` / `Project` / `Spec` / `Registry`
+在不同包指不同东西（重名按所属包或领域加前缀）。
+
+**命令插件三段式**：`<Root>.Cli`（命令分发）、`<Root>.Spec`（命令表）、`<Root>.Plugin`
+（describe / dispatch 注册，插件入口的唯一名字）。产品工具链没有独立插件根，命令面在
+`Vuna.Toolchain.Commands` 与 `Vuna.Toolchain.Wiring`。
+
+改名时在同一 PR 内更新本页与目录图；模块清单与行数以 `vuna-dev map` 为准。
+
 ## 包格式速查
 
 ```toml
@@ -390,7 +411,7 @@ vuna-base = "packages/shared/base"
 ## 相关阅读
 
 - 命令树、flag、退出码：[cli.md](cli.md)
-- 模块解析、`Core` 自动导入与门面：[language.md](../language/language.md)、[stdlib.md](../language/stdlib.md)
+- 模块解析、`Core` 自动导入与门面：[language.md](../language/language.md)、[stdlib.md](../language/stdlib-data.md)
 - 对象库、接口哈希与编译器身份：[cache.md](../compiler/cache.md)
 - 层约束与 IR 边界断言：[ir.md](../compiler/ir.md)
 - 编译器闭包与自举锚点：[bootstrap.md](../compiler/bootstrap.md)

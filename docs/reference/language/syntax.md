@@ -42,7 +42,7 @@
 | 点号名 | 词法只产出独立的 `.` token；parser 把 `TIdent (. TIdent)*` 合并成一个点号名（`p.x`、`A.B.c`，段间允许空白 / 换行）。Loader 是唯一把点号名解释成模块限定名 / 字段访问的地方 | `Frontend.Parser.expectDottedIdent`、`Loader.Resolve` |
 | 内部名 | `@vuna@...`：parser / Loader 合成的标记；放行按**包归属**判定（`Frontend.Name.allowsInternalNames`，第一方包 `vuna-base` / `core` / `vunac-base` / `vunac` / `vuna-obs`），其它包只放行 `isParserSurface` 认出的 parser 产物。`#...` 是编译器合成名，源码写不出 | `Frontend.Reserved`、`Frontend.Name` |
 | 整数 | 纯十进制，上限 `Int.maxInt`（64 位） | `Frontend.Lexer` |
-| 浮点 | 只有 `digits.digits`；无指数、无 `1.`、无前导 `.` | `Frontend.Lexer`、[data.md](data.md) |
+| 浮点 | 只有 `digits.digits`；无指数、无 `1.`、无前导 `.` | `Frontend.Lexer`、[stdlib-data.md](stdlib-data.md) |
 | 负号 | 不是字面量的一部分：`-1` 由 parser 折成负字面量，`-e` 展开成 `negate e` | `Frontend.Parser` |
 | 十六进制 / 下划线数字 | **不支持** | — |
 | 单行字符串 | `"..."` | `Frontend.Lexer` |
@@ -231,88 +231,31 @@ metric opaque
 
 ## 模板字符串与多行字面量
 
-插值与多行都是**纯语法糖**：`Loader.Resolve` 在名字解析后把模板降级成普通表达式，
-Elab / 代码生成看不到模板节点。
+插值与多行都是**纯语法糖**：`Loader.Resolve` 在名字解析后把 `"text ${e} rest"` 降级成
+`Base.Class.Template.interp e` 与 `++` 链（空文本块跳过）；Elab / 代码生成看不到模板节点。
+转换由 base 的 `Interp` 实例决定：`Show a => Interp a` 是兜底，`Interp String` 是具体实例
+（原样输出，不加引号）；具体实例之间仍禁止重叠。缺实例报 `TC_InterpNoInstance`，不提供
+`deriving (Interp)`。
 
-`"text ${e} rest"` 中每个 `${e}` 求值后拼进结果：文本块保持原样；洞是
-`Base.Class.Template.interp e`；整体用 `++` 左结合链起（空文本块跳过；只有洞时直接返回
-该洞）。转换语义**完全由 base 的 `Interp` 实例决定**
-（`packages/shared/base/lib/Base/Class/Template.vuna`）：
-
-```vuna
-class Interp a where
-  interp : a -> String
-
-instance Show a => Interp a where   -- blanket：有 Show 就免费可插值，默认 = show
-  interp x = show x
-
-instance Interp String where        -- 具体实例覆盖 blanket：String 原样输出
-  interp s = s
-```
-
-- `"${interp 42}"` → `"42"`；`"${interp "hi"}"` → `"hi"`（不加引号）；`"${interp True}"` → `"True"`；
-- 任意 `deriving (Show)` 的 ADT 直接可插值；自定义输出写 `instance Interp T`（具体实例优先于
-  blanket），具体实例之间仍禁止重叠（`TC_OverlappingInstances`）；
-- 泛型函数里的洞需要 `Interp`（或 `Show`）约束；推断类型可能因此多一个隐式 `Interp` 字典
-  参数，需要稳定接口时显式写约束；
-- 缺实例报 `TC_InterpNoInstance`；刻意**不提供** `deriving (Interp)`。
-
-洞内是任意表达式（支持嵌套字符串 / 模板、`let` / `case` / `do`）；`${}` 为空报
-`PS_TemplateHoleEmpty`，`${...` 未闭合报 `LX_UnterminatedInterpolation`。插值**不支持**
-模式（`PS_TemplateInPattern`）。
-
-`""" ... """`：内容**逐字保留**（原始换行 / tab / `"` / `""` 都可以），只丢掉**紧跟开引号的
-那一个换行**；遇 `"""` 结束；转义与插值同样生效。缩进是内容的一部分，**不做 dedent**。
-`fmt` 的规范形就是这个规则的正向写法：开引号后直接跟内容；内容以换行开头时先补一个换行；
-单行且无洞的字面量仍按 `"..."` 输出。洞内表达式需要多行布局时，换行只出现在 `${...}`
-内部（续行按当前缩进 + 2），字面量文本内容不变。
-
-单行与多行共用的转义：`\n` `\t` `\r` `\"` `\\` `\'`，以及 **`\$`**（写一个字面 `${`；
-不带 `\` 的 `${` 会被解析成插值洞）。文本块里的 `$` 后紧跟 `{` 时 `fmt` 自动写成 `\$`。
-
-**源码书写约定**：仓库源码用模板字面量表达「字面量 + 值」的拼接，`++` 只保留两类用途——
-纯值拼接（两侧都不是字面量），以及语义上就是逐段构造 / 递归拼接字符串的算法（优先
-`strConcatMany`）。
-
-- 单行消息写 `"prefix ${e} suffix"`；洞里的 `strFromInt e` 直接写成 `${e}`（`Show Int`
-  输出相同），`show e` 保持原样（`Show String` 会加引号，语义不同）。
-- 固定多行文本（usage / 生成的 shell 头 / 错误码文档头）用 `"""..."""`；只在该链是
-  定义 / 绑定的整个 RHS 时使用，避免嵌套块布局把内容行顶到第 0 列。
-- 文本里的 `$` 紧跟 `{` 写成 `\$`（如 `"插值 \${...} 需要表达式"`）；生成 shell 源码的块
-  尤其注意。
-- 链内 / 洞内有注释时把注释移到链外，不丢注释。
-- base 模块用模板要显式 `import Base.Class.Template as Template`：`check` 能过，但产物
-  依赖序需要这条 import。
-
-洞内表达式类型必须有 `Interp`（或 `Show`）实例。编译器对 **String / Int / Nat / Float**
-洞有静态快捷路径（`Elab.Term.Impl.specializeInterpPrimApp`：恒等 / `strFromInt` /
-`strFromInt (toInt ...)` / `strFromFloat`），不建字典；String 由 base 的具体实例固定为
-恒等，Int / Nat / Float 在快捷降级前**检查是否存在具体的 `Interp Int` / `Interp Nat` /
-`Interp Float` 实例**，存在则回退字典路径。其它类型走 blanket 实例；容器（`List` /
-`Maybe` / `Pair` / `Result`）在各自类型模块带约束 `Show` 实例，参数化实例的 tele 实参按
-擦除 rig 落地。
-
-已知边界：`${...}` 里的注释由词法跳过、不进 AST，`fmt` 会丢失它们；插值要求 base 在包依赖
-里（`Base.Class.Template` 随 `import Base` 可见；`Interp` class 本身在 `Core`）；模板节点
-只活到 `Loader.Resolve`，Lint / Index / Doc / LSP 看到的是 `EInterp`，`vuna lint` 照常
-遍历洞内表达式。
+- 洞内是任意表达式（可嵌套模板 / `let` / `case` / `do`），**不支持**模式；
+  `${}` 空洞报 `PS_TemplateHoleEmpty`，未闭合报 `LX_UnterminatedInterpolation`。
+- `""" ... """` 逐字保留内容（换行 / tab / 引号都算），只丢掉紧跟开引号的那一个换行；
+  不做 dedent；`fmt` 的规范形与这条规则一致。
+- 共用转义 `\n \t \r \" \\ \'` 与 `\$`（字面 `${`）；文本里 `$` 紧跟 `{` 时 `fmt`
+  自动写成 `\$`。
+- 洞内类型必须有 `Interp`（或 `Show`）；String / Int / Nat / Float 洞有静态快捷路径，
+  其它类型走兜底实例。`${...}` 里的注释会被词法跳过、不进 AST（`fmt` 会丢失）。
+- 仓库源码约定：字面量 + 值的拼接用模板，`++` 只用于纯值拼接或逐段构造字符串（优先
+  `strConcatMany`）；固定多行文本用 `"""` 且只作为整个 RHS；base 模块用模板要显式
+  `import Base.Class.Template`。
 
 ## 工具面约定
 
-- **Fmt**：`parse → 规范打印`，按源码顺序与源码括号输出，不按 fixity 重排；因此不需要
-  程序级 fixity 闭包。新增表面形式必须能原样打印回可重新 parse 的源码（幂等）；元组本来
-  就是扁平 n 元应用，打印与解析逐位往返。
-- **Lint**：`vuna lint --fix` 的 `list-literal` 规则把表达式 / 类型位置的闭合 `::` 链
-  归一成 `[..]`；裸 `Nil` / `Cons` 是普通构造子名，不当语法糖，模式里的 `::` 保持原样。
-  `pair-sugar` 把表达式 / 类型 / 模式位置的显式 `Tuple2 a b` 应用归一成 `(a, b)`。
-  `nat-literal` 把闭合 `Zero` / `Succ` 链归一成十进制字面量；开放链 `Succ n` 不动。
-- **Index / Lsp**：洞名与宏标记不算引用；`@` 在模式里是 as-pattern 绑定（不是引用）；
-  行字面量只写效应族（`X@name` 不是合法语法）；任何引入新 binder 的形式（tuple 模式、类型层
-  binder 等）都要在绑定扫描与 rename 里有对应分支。
-- **Parser 工具模式**：`PmTool` 跳过部分严格检查（如重复 binder），供 fmt / lint / index /
-  doc / LSP 在源码有错时仍能工作；编译器路径（`PmStrict`）仍然拒绝。**例外是子句块规则**
-  （`PS_ClauseNotAdjacent` / `PS_DefinitionDuplicate` / `PS_ClauseShadowed`）：那是语法形状，
-  两种模式同判。
+Fmt 按源码顺序与括号打印（不按 fixity 重排，新增表面形式必须能幂等打印回去）；Lint 的
+`list-literal` / `pair-sugar` / `nat-literal` 只归一闭合链，模式里的 `::` 与裸构造子名不动；
+Index / LSP 不把洞名、宏标记、as-pattern 绑定当引用；工具用的 `PmTool` 跳过部分严格检查，
+但子句块规则（`PS_ClauseNotAdjacent` / `PS_DefinitionDuplicate` / `PS_ClauseShadowed`）两种模式
+同判。规则细节见 [fmt.md](../tooling/fmt.md) 与 [lint.md](../tooling/lint.md)。
 
 ## 已决边界（不做）
 

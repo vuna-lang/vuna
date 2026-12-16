@@ -157,7 +157,7 @@
   错误；
 - 期望类型是其它类型（用户 `Num` 实例）→ 不特化，走普通 class 方法应用；字面量实参按
   `FromInt` 在该类型下降级（期望结果类型 hint）；
-- Float 的特化到 IEEE 语义（除零不失败，见 [data.md](data.md)），与 Int 的除零检查不同。
+- Float 的特化到 IEEE 语义（除零不失败，见 [stdlib-data.md](stdlib-data.md)），与 Int 的除零检查不同。
 
 实现入口：`Elab/Dict.numMethodOpName` + `Elab/Term/Impl.specializeArith*`（与 `==` / 比较
 特化同一层）；到后端只剩符号：native 把 Int 运算与 `natAdd` / `natSub` / `natFromInt` /
@@ -202,18 +202,8 @@
 
 ## 实现落点
 
-| 关注点 | 位置 |
-| --- | --- |
-| 中缀重排 / section 立即应用折叠 / keep 模式 | `Frontend.Fixity`（`reorderProgram` / `lookupFixity` / `lookupFixityDecl` / `syntaxFixityDecls` / `tableOf` / `tableOfKeepOps`） |
-| fixity 声明语法与收集 | `Frontend.Parser`（`parseFixityDecl` / `parseSectionAtom` / `parseInfix`）+ `Frontend.Ast`（`FixityDecl` / `Source.fixities`） |
-| 可见 fixity 闭包与去重 | `Loader.Modules.Module.fixities` + `Loader.Load.fixitiesVisibleFrom` / `moduleFixitiesVisible` / `dedupeFixitiesOf` |
-| 文件可见 fixity（lint / index / doc / 符号排序） | `Loader.Load.fixitiesForSource` + `Frontend.Fixity.reorderProgram` |
-| 方法投影判定 / 特化 | `Elab.Dict.isEqMethod` / `isCmpMethod` / `specializeEqTy` / `specializeCmpTy` |
-| 内建 runtime 名 | `Vunac.Base.Intrinsics.allIntrinsics`（`bi_*` 仅内部可见） |
-| 核心 class 声明 | `packages/shared/core/lib/Core.vuna` |
-| 核心 fixity | `packages/shared/core/lib/Core.vuna`（含 `++` / `$` / `|>`） |
-| `>>` 的展开 | `Frontend.Fixity.infixTerm`（`bind a (\_ -> b)`） |
-| 终止性守卫识别 | `Elab.Termination.Measure.guardPosVar`（按 `Ord` 方法短名；实现也接受 `lt` / `le` / `ge` 形状） |
+中缀重排、可见 fixity 闭包与特化的入口用 `vuna-dev map find` 查：`Frontend.Fixity`、
+`Loader.Load.fixitiesVisibleFrom`、`Elab.Dict` 与 `Vunac.Base.Intrinsics`。
 
 ## 相关阅读
 
