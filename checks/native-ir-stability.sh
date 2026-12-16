@@ -52,7 +52,7 @@ while [ "$i" -le "$RUNS" ]; do
   log="$work/log-$i"
   rc=0
   VUNA_ALT_NATIVE="$VUNA_ALT_NATIVE" VUNA_PKG_STATE="$VUNA_PKG_STATE" \
-    bash "$repo/nix/tools/backend-check.sh" --compiler native --scope parity \
+    bash "$repo/checks/backend-check.sh" --compiler native --scope parity \
     --target native --filter "$FIXTURE" --keep >"$log" 2>&1 || rc=$?
   kept=$(sed -n 's/^backend-check: work dir kept at //p' "$log" | tail -1)
   payload=""

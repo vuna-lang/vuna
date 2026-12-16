@@ -7,7 +7,7 @@
 # 判定：超过预算 ⇒ REGRESSION（退出 1）；达到预算 70% ⇒ WARN（只提示，退出 0）。
 # 预算本身按「实测 × 1.5」留余量标定（见 checks/data/context.budget 头部策略）。
 #
-# 用法: sh nix/tools/context-budget.sh [REPO] [BUDGET]
+# 用法: sh checks/context-budget.sh [REPO] [BUDGET]
 #   REPO    仓库根，默认当前目录
 #   BUDGET  预算文件，默认 <repo>/checks/data/context.budget
 #

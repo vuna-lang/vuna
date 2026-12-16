@@ -424,12 +424,8 @@ withEnv env argv =
 
 -- 对象库是输入寻址的：同一输入同一路径、原子写，日常 check/build 与测试共用同一根
 -- 不会互相覆盖；只有断言缓存布局/GC/冷命中的 `store-isolated` case 才用私有 store。
--- | 内部：family / tools case 的进程环境：TMPDIR 按 worker 隔离，对象库与整个 suite 共用。
-withEnvIface : Env -> List String -> List String
-withEnvIface env argv = withEnvIfaceAt env "" argv
-
--- | 内部：同上，但可显式覆盖包状态目录；空串 = 继承父进程的 `VUNA_PKG_STATE`
--- （与进程内会话读同一份接口）。
+-- | 内部：family / tools case 的进程环境：TMPDIR 按 worker 隔离，显式给出包状态目录
+-- （空串 = 继承父进程的 `VUNA_PKG_STATE`）。
 withEnvIfaceAt : Env -> String -> List String -> List String
 withEnvIfaceAt env storeOverride argv =
   if storeOverride == "" then
@@ -440,8 +436,8 @@ withEnvIfaceAt env storeOverride argv =
 -- | 预热依赖接口：`vuna check <base>` 把 base 的模块接口写进包状态
 -- （`VUNA_PKG_STATE/iface`），worker 共用同一根，因此后续 check/interp 只精化自己的
 -- 入口。只在父进程跑一次；失败只降级（会话回退 CLI），不影响用例结果。返回退出码。
-warmIfaces : {r : Row} -> Env -> Eff (EffLabel FsOp :: EffLabel ProcessOp :: r) Int
-warmIfaces env =
+warmIfacesAt : {r : Row} -> Env -> String -> Eff (EffLabel FsOp :: EffLabel ProcessOp :: r) Int
+warmIfacesAt env store =
   do
     r <-
       runCmdMerged
@@ -449,7 +445,7 @@ warmIfaces env =
         "iface-warmup"
         env.envCwd
         300
-        (withEnvIface env [env.envVunac, "check", env.envBase])
+        (withEnvIfaceAt env store [env.envVunac, "check", env.envBase])
     pure r.cmdCode
 
 -- ---------------------------------------------------------------
@@ -1078,8 +1074,21 @@ runDriverWith sink sinkIO env driver =
       raise (TDriver.runIOWith sinkIO tenv driver)
 
 -- | 内部：Driver 行里的对象库根（与子进程同口径：尊重 `VUNA_PKG_STATE`）。
+--
+-- suite 用**测试专用根**（`$HOME/.vuna/test-state`）：`52_cache_framing` 会故意破坏接口
+-- 对象，与日常 check/build 的缓存共用会把所有 worktree 的重建成本一次性打回冷态。持久根
+-- 让 `--only <owner/family>` 反复跑仍有命中；`VUNA_PKG_STATE` 显式设置时以它为准，
+-- 没有 `HOME` 时退回本次 run 的临时根。
 driverStore : {r : Row} -> Env -> Eff (EffLabel EnvOp :: r) String
-driverStore env = envOr "VUNA_PKG_STATE" "${env.envTmp}/store"
+driverStore env =
+  do
+    explicit <- envVar "VUNA_PKG_STATE"
+    if explicit /= "" then
+      pure explicit
+    else
+      do
+        home <- envVar "HOME"
+        pure (if home == "" then "${env.envTmp}/store" else "${home}/.vuna/test-state")
 
 -- | 内部：Driver 看到的根 `Env`（每个 case 在桶 `Env` 下物化）。
 mkDriverEnv : Env -> String -> TEnv.Env
@@ -1514,8 +1523,6 @@ runSuiteOnce sess opts suite =
     baseHash <- hashTree baseDir
     cacheExists <- pathExistsDir cacheDir
     _ <- if cacheExists then pure 0 else ensureDirPath cacheDir
-    -- 包状态目录由父进程环境决定（`VUNA_PKG_STATE`）；子进程默认继承同一份，
-    -- 未设置时各包写自己的 `.vuna`。
     vunaSelf <- envExecPath
     vuna <- envOr "VUNA" "${Vuna.Toolkit.Cli.Args.parentOf vunaSelf}/vuna"
     vunac <- envOr "VUNAC" vuna
@@ -1537,8 +1544,12 @@ runSuiteOnce sess opts suite =
       -- 默认护栏：已声明 family 目录里的孤儿夹具（精确 source 认领）。
       cases0 = filterCases opts $ append discovered $ auditCases orphans
     in do
+      -- 包状态目录由父进程环境决定（`VUNA_PKG_STATE`），缺省是 suite 专用根
+      -- `$HOME/.vuna/test-state`；子进程默认继承同一份。
+      storeRoot <- driverStore env
+      _ <- ensureDirPath storeRoot
       -- 预热依赖接口（仅真正跑 case 时）：共享 store 只需预热一次。
-      _ <- if opts.suiteListOnly || opts.suiteExplain then pure 0 else if opts.suiteInventory then pure 0 else warmIfaces env
+      _ <- if opts.suiteListOnly || opts.suiteExplain then pure 0 else if opts.suiteInventory then pure 0 else warmIfacesAt env storeRoot
       cases1 <-
         case opts.suiteChanged of
           Just rev => changedFilter env rev cases0

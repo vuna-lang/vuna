@@ -13,7 +13,7 @@
 #
 # 超时与并发按 CI runner（16 GiB）标定：单成员峰值 RSS 5–6 GiB，所以 selfhost 2 路；
 # parity 每条命令只编一个小程序，4 路。可用 env 覆盖。这里的缺省值是 PR 档策略：
-# `nix/tools/backend-check.sh` 的缺省值对应独立整轮，PR 档在这里覆盖。
+# `checks/backend-check.sh` 的缺省值对应独立整轮，PR 档在这里覆盖。
 set -eu
 
 OUT=${1:?usage: native-conformance.sh OUT}
@@ -35,7 +35,7 @@ export VUNA_BACKEND_MAX_FAILS="$MAX_FAILS"
 # 多约 2–4 %（读数见 docs/reference/backends/native-selfhost.md），换来每一步的形状回归当场报出。
 export VUNA_STAGE_CHECK=all
 
-bash nix/tools/backend-check.sh \
+bash checks/backend-check.sh \
   --compiler native \
   --scope "$SCOPES" \
   --target "$TARGETS" \

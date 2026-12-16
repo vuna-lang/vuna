@@ -8,7 +8,7 @@
 # 同机读数与口径见 docs/reference/tooling/index.md「树内开发循环」。
 #
 # 用法:
-#   nix/tools/dev-loop.sh [-p PKG]... [--all] [--no-build] [--no-cache] [--print-env] [--compiler PATH] -- ARGS...
+#   scripts/dev/dev-loop.sh [-p PKG]... [--all] [--no-build] [--no-cache] [--print-env] [--compiler PATH] -- ARGS...
 #
 #   -p, --pkg PKG    构建该包（可重复）。短名: cli / toolchain / fmt / lint / lsp / repl / test / cost / dev / native / wasm / compiler
 #       --all        构建全部插件（cli / toolchain / dev / native / wasm；不含 compiler）
@@ -19,14 +19,14 @@
 #   --               之后的参数原样交给目标二进制
 #
 # 例:
-#   nix/tools/dev-loop.sh -p fmt -- --check packages/tools/fmt
-#   nix/tools/dev-loop.sh -p lint -- --max-warnings 0 packages/tools/lint
-#   nix/tools/dev-loop.sh -p toolchain -- run bench/programs/t1/arith
-#   nix/tools/dev-loop.sh -p wasm -- compile bench/programs/t1/arith/arith.vuna /tmp/out --target wasm
-#   nix/tools/dev-loop.sh -p compiler -- version        # 构建工作树编译器
-#   nix/tools/dev-loop.sh --compiler packages/compiler/vunac/.output/bin/vunac -- check .
-#   nix/tools/dev-loop.sh --all -- version
-#   eval "$(nix/tools/dev-loop.sh --print-env)"
+#   scripts/dev/dev-loop.sh -p fmt -- --check packages/tools/fmt
+#   scripts/dev/dev-loop.sh -p lint -- --max-warnings 0 packages/tools/lint
+#   scripts/dev/dev-loop.sh -p toolchain -- run bench/programs/t1/arith
+#   scripts/dev/dev-loop.sh -p wasm -- compile bench/programs/t1/arith/arith.vuna /tmp/out --target wasm
+#   scripts/dev/dev-loop.sh -p compiler -- version        # 构建工作树编译器
+#   scripts/dev/dev-loop.sh --compiler packages/compiler/vunac/.output/bin/vunac -- check .
+#   scripts/dev/dev-loop.sh --all -- version
+#   eval "$(scripts/dev/dev-loop.sh --print-env)"
 #
 # 构建与执行用同一个编译器（默认 stage 1，路径缓存在 .local/dev-loop/compiler）：
 # 两处用不同身份会让包状态互相 miss。要试刚构建出的工作树编译器，用
