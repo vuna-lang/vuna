@@ -1,7 +1,7 @@
 # 自举与锚点
 
 本页说明 vuna 的自举链、`bootstrap.lock` 的边界与更新方式。语言层的效应边界见
-[effects.md](../language/effects.md)；编译器闭包黑名单与断言脚本在 `nix/bootstrap/`。
+[effects.md](../language/effects.md)；编译器闭包黑名单与断言脚本在 `checks/{data,lib}/`。
 
 ## 自举链
 
@@ -40,7 +40,7 @@ stage3 ← stage2 编译同一份源码（.#vunac-stage3）      stage2 == stage
 编译器闭包边界不变：编译器入口闭包（`packages/compiler/vunac/app/Main.vuna` 的 import 闭包，
 含它依赖的 `vuna-ir` / `vunac-base` / `vuna-base`、内建模块 `Core` 与内建 native 后端）可以进锚点；
 工具链（fmt / lint / lsp / repl / test / dev / toolchain / release）与 `vuna-target-wasm`
-插件永不进入。`nix/bootstrap/forbidden.txt` 是黑名单，`nix/bootstrap/closure-check.sh` 在自举链
+插件永不进入。`checks/data/forbidden.txt` 是黑名单，`checks/lib/closure-check.sh` 在自举链
 每一跳的 `.s` 产物上断言它。
 
 ## 更新锚点
@@ -94,7 +94,7 @@ bootstrap.lock ──▶ stage1 ──▶ stage2 ──▶ stage3
 
 1. `bootstrap.lock` 指向的二进制必须能编译当前源码；
 2. 自举链 fixed point：stage2 与 stage3 的二进制逐字节一致；`.s` 文件集只做审计；
-3. 编译器闭包不含工具链与 wasm 插件（`nix/bootstrap/forbidden.txt`）；
+3. 编译器闭包不含工具链与 wasm 插件（`checks/data/forbidden.txt`）；
 4. 编译器自检通过：`vuna check --lib --app .` 能检查自身源码。
 
 ## 相关阅读

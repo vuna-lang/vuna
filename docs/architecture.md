@@ -99,7 +99,7 @@ packages/compiler/vunac/app/Main.vuna   薄入口（自举链每一跳共用）
 `packages/compiler/vunac/app/Main.vuna` 的 import 闭包（含 `vunac-driver` / `vunac-frontend` /
 `vunac-core` / `vunac-loader` / `vunac-elab` / `vunac-lowering` / `vunac-native` / `vuna-ir` /
 `vunac-base` / `vuna-base` / `core`）是编译器闭包；`packages/tools/` 工具链与
-`vuna-target-wasm` 在编译器闭包之外（黑名单 `nix/bootstrap/forbidden.txt`）；
+`vuna-target-wasm` 在编译器闭包之外（黑名单 `checks/data/forbidden.txt`）；
 `packages/shared/base/` 模块名即 API。
 
 ## 1. 编译链：Frontend → Loader → Elab → Codegen
@@ -287,7 +287,7 @@ vuna.toml → Frontend.{Toml.parseToml, Manifest.parseManifest/validateManifest}
   main 钩子把 main 跑成 fiber 0；不暴露用户可写的 `prim_sched*`（`Base.EffSched` 已删除）。
   核心求值路径不执行运行时效应（见 [effects.md](reference/language/effects.md) §8）。
 - **闭包边界**：工具链永不进编译器闭包（`packages/compiler/vunac/app/Main.vuna` 闭包不含 `Vuna.*`
-  工具模块；`nix/bootstrap/forbidden.txt` 黑名单）；效应边界**不由 manifest 门控**：没有
+  工具模块；`checks/data/forbidden.txt` 黑名单）；效应边界**不由 manifest 门控**：没有
   `[capabilities]` / `[trust]` / `[privileged]`，`prim_*`（纯原语）对任何包可见
   （用户包/ad-hoc 也可直调）。宿主层原语是隐藏的 `@vuna@prim_eff_*` / `@vuna@host@*`
   （只有第一方包可引用，只由 base 的 handler 与编译器/工具链内部使用）；用户面的唯一入口是
@@ -380,7 +380,7 @@ nix develop .#check -c vuna-test --all --only <owner/family>
 3. **只有一个输入寻址对象库**：CLI、LSP、REPL、测试、文档都是它的客户端。
 4. **语法是数据且作用域化**：宏、DSL、运算符优先级共用同一套可见表。
 5. **工具链不进编译器闭包**：`bootstrap.lock` 指向的产物只含编译器入口闭包，工具链与
-   wasm 插件不进编译器闭包（`nix/bootstrap/forbidden.txt`）。
+   wasm 插件不进编译器闭包（`checks/data/forbidden.txt`）。
 6. **一份 IR 驱动所有后端**：后端之间只差运行时契约，不差语义。
 7. **工具从编译器派生，不从文本模式派生**。
 8. **自举闭环**：当前锚点是上一版发布的自举产物（`bootstrap.lock`）；细节见
