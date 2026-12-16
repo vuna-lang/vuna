@@ -2,7 +2,7 @@
 name = "vuna-tests-core"
 cost = "standard"
 tags = ["kind:test", "pkg:vunac-elab", "only:pr", "only:merge"]
-weight = 300
+weight = 145
 requires = ["vunac", "vuna-dev", "exec-path", "bootstrap"]
 description = "elab 包 suite 切片（按耗时自动分片）"
 
