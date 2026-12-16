@@ -30,7 +30,7 @@ component 的后端执行模式：
 ```console
 nix run .#vuna -- test packages/tools/obs                        # 包内模块 case
 nix run .#vuna -- test packages/shared/ir --filter Codec
-nix develop .#check -c vuna-test --all --only vunac/run/01_arithmetic   # component（与 CI 同口径）
+nix develop .#check -c vuna-test --all --only vunac-elab/run/01_arithmetic  # component（与 CI 同口径）
 nix develop .#check -c vuna-test --all --only cli/steps_native/48_run_cmd_args  # sidecar
 nix run .#vuna -- test packages/compiler/vunac --only run/01        # 单个 suite 文件
 nix run .#vuna -- fmt <改动的文件或目录>                   # 写完格式化
@@ -427,11 +427,21 @@ sidecar 用 `[case] areas` 声明 area tag。
 
 ## family 的组织与包上下文
 
-family 与共享 fixture 按负责人分布在 `packages/*/*/tests/cases/`：`packages/compiler/vunac` 是语言 /
-精化 / DT / IR / 后端主体，`packages/shared/base` 是 `Base.*` / `Core` 公开面，`lint` / `fmt` /
-`toolchain` / `toolkit` / `lsp` / `repl` / `cli` 各自的工具语料。case 名是
-`<owner>/<family>/<相对路径>`，完整清单用 `vuna test --all --list`（或 `--inventory`）看，不在文档
-里手写。
+family 与共享 fixture 按负责人分布在 `packages/*/*/tests/cases/`，**owner 是用例所在的包**：
+
+| owner | 放什么 |
+| --- | --- |
+| `vunac-frontend` | 解析 / 词法 / 缩进与语法错误的负例 |
+| `vunac-loader` | 模块图、可见性、包布局、导入解析 |
+| `vunac-elab` | 精化、定义性相等、线性 / 效果检查、扩展性与终止性、核心求值 golden |
+| `vunac-native` | 只走产码 + 运行的 golden / 运行期错误 / 基础程序 |
+| `vunac` | native / wasm **共享语料**（`pure_cross` / `effect_*`）：同一份程序要在两个后端各跑一遍，没有单一被测包 |
+| `base` | `Base.*` / `Core` 公开面 |
+| `lint` / `fmt` / `cli` / `lsp` / `repl` / `toolchain` | 各自的工具语料 |
+
+owner 只表达负责人（谁维护这条用例），不是被测对象。case 名是 `<owner>/<family>/<相对路径>`，
+完整清单用 `vuna test --all --list`（或 `--inventory`）看，不在文档里手写。
+
 
 分类维度：
 

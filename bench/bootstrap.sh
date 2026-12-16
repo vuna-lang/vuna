@@ -284,7 +284,7 @@ measure self_compile compile_link packages/tools/cli "$SELF_SRC"
 
 printf 'main : Int\nmain = 40 + 2\n' >tiny.vuna
 measure tiny_compile compile_link tiny.vuna "$TINY_SRC"
-measure dt_elab compile_link packages/compiler/vunac/tests/cases/dt/family/03_compose/03_compose.vuna "$DT_SRC"
+measure dt_elab compile_link packages/compiler/vunac-elab/tests/cases/dt/family/03_compose/03_compose.vuna "$DT_SRC"
 
 # family 批量编译（单次计时，内部循环；只编译不链接）。
 cat >"$WORK/family.sh" <<'EOS'
@@ -293,7 +293,7 @@ set -u
 rm -rf "$FAMILY_OUT"
 mkdir -p "$FAMILY_OUT"
 : >"$FAMILY_FAIL"
-for f in packages/compiler/vunac/tests/cases/dt/family/*/*.vuna; do
+for f in packages/compiler/vunac-elab/tests/cases/dt/family/*/*.vuna; do
   out="$FAMILY_OUT/$(basename "$f" .vuna)"
   if ! "$FAMILY_BIN" compile --no-print "$f" "$out" >>"$FAMILY_LOG" 2>&1; then
     printf '%s\n' "$f" >>"$FAMILY_FAIL"
@@ -310,7 +310,7 @@ export FAMILY_FAIL=$WORK/family.fail
 : >"$WORK/family.fail"
 measure family_compile bash "$WORK/family.sh"
 
-FAMILY_TOTAL=$(printf '%s\n' packages/compiler/vunac/tests/cases/dt/family/*/*.vuna | wc -l | tr -d ' ')
+FAMILY_TOTAL=$(printf '%s\n' packages/compiler/vunac-elab/tests/cases/dt/family/*/*.vuna | wc -l | tr -d ' ')
 FAMILY_FAILS=$(wc -l <"$WORK/family.fail" | tr -d ' ')
 FAMILY_OK=$((FAMILY_TOTAL - FAMILY_FAILS))
 
