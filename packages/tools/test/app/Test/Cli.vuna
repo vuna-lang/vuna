@@ -195,12 +195,11 @@ processWorkers parsed jobs =
       pure Nothing
     else
       do
-        exe <- EffEnv.envExecPath
         args <- EffProcess.selfArgs
         let
           n = workerCount parsed jobs
           cacheBase = fromMaybe ".local/test-cache" (flagValue parsed "cache-dir")
-        pids <- mapM (\i => spawnWorker exe args cacheBase i n) (range 0 n)
+        pids <- mapM (\i => spawnWorker args cacheBase i n) (range 0 n)
         codes <- mapM EffProcess.childWait pids
         pure $ Just $ worstRc 0 codes
 
@@ -238,10 +237,13 @@ anyFlag parsed (name :: rest) = if flagSet parsed name then True else anyFlag pa
 -- 构建桶按「模块集」分，同一份 base + 一个入口模块的夹具共用一个桶、由桶内 `.lock`
 -- 串行化；多个 worker 共用 cache 根时它们全在等同一把锁（实测 4 worker 与 1 worker
 -- 墙钟相同）。所以每个 worker 有自己的 cache 根：base 各编一次，之后逐 run 复用。
-spawnWorker : {r : Row} -> String -> List String -> String -> Int -> Int -> Eff (EffLabel ProcessOp :: r) Int
-spawnWorker exe args cacheBase i n =
+--
+-- `spawn_exec` 用 `proc_self_exe` 做 execve 的路径、把列表原样当子进程的 argv，所以列表里
+-- 不能再塞可执行文件（多一个位置参数会让子进程报 usage 并退出 0）。
+spawnWorker : {r : Row} -> List String -> String -> Int -> Int -> Eff (EffLabel ProcessOp :: r) Int
+spawnWorker args cacheBase i n =
   EffProcess.childSpawn
-    (append [exe] (append (append (dropReplacedFlags args) ["--cache-dir", "${cacheBase}/worker-${strFromInt i}"]) ["--shard", "${strFromInt i}/${strFromInt n}", "--jobs", "1"]))
+    (append (append (dropReplacedFlags args) ["--cache-dir", "${cacheBase}/worker-${strFromInt i}"]) ["--shard", "${strFromInt i}/${strFromInt n}", "--jobs", "1"])
 
 -- | 内部：去掉调用方的 `--jobs` / `--cache-dir`（worker 用固定值）。
 dropReplacedFlags : List String -> List String
