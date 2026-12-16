@@ -58,7 +58,7 @@ s_manifest() {
 sha_of() { sha256sum "$1" | cut -d' ' -f1; }
 
 # 编译器闭包黑名单：工具链与 wasm 插件永不进入编译器闭包。
-closure_check() { sh nix/bootstrap/closure-check.sh nix/bootstrap/forbidden.txt "$1"; }
+closure_check() { sh checks/lib/closure-check.sh checks/data/forbidden.txt "$1"; }
 
 rm -rf "$out/compiler" "$out/audit" "$work"
 mkdir -p "$work"

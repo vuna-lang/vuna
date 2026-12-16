@@ -1,7 +1,7 @@
 #!/bin/sh
 # 编译器闭包黑名单断言：检查给定目录里是否出现禁止进入编译器闭包的模块。
 #
-# 用法: sh nix/bootstrap/closure-check.sh LIST DIR...
+# 用法: sh checks/lib/closure-check.sh LIST DIR...
 #   LIST  黑名单文件（每行一个模块名，忽略空行与 # 注释）
 #   DIR   要检查的目录（自举链每一跳的 `.s` 产物目录）
 #
