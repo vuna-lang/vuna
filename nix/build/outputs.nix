@@ -207,7 +207,11 @@ let
   forEach = attr: forAllSystems (system: all.${system}.${attr});
 in
 {
-  packages = forEach "packages";
+  # `internal`（库包 store）不是可安装产物，放在 `legacyPackages` 下。
+  packages = forAllSystems (system: removeAttrs all.${system}.packages [ "internal" ]);
+  legacyPackages = forAllSystems (system: {
+    internal = all.${system}.packages.internal;
+  });
   devShells = forEach "devShells";
   formatter = forAllSystems (system: (pkgsFor system).nixfmt-tree);
 }
