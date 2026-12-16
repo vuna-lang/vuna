@@ -20,12 +20,9 @@ let
     system:
     let
       pkgs = pkgsFor system;
-      wasmTools = common.wasmTools pkgs;
       e2eTools = common.e2eTools pkgs;
       packages = import ./packages.nix {
         inherit pkgs srcRoot buildInfo;
-        shellTools = common.shellTools pkgs;
-        e2eTools = common.e2eTools pkgs;
       };
       # 自动化工具面：CLI + 插件目录，用 VUNA_EXEC_PATH 组合；不依赖产品捆绑包 `vuna`。
       # 编译器用自举锚点（与库包 store、插件 identity 文件同源），理由见
@@ -119,7 +116,12 @@ let
                 pkgs.gdb
               ]
               ++ pluginPackages
-              ++ extraPackages;
+              ++ extraPackages
+              # 浏览器可跑面冒烟（`checks.vuna-wasm-browser-smoke`）只在 tools 侧跑。
+              ++ lib.optionals toolsScope [
+                pkgs.playwright
+                pkgs.playwright-driver.browsers-chromium
+              ];
             shellHook = ''
               root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
               export VUNA_REPO_ROOT="$root"
@@ -133,6 +135,10 @@ let
               ${lib.optionalString toolsScope ''export VUNA_COST="${packages.vuna-cost}/bin/vuna-cost"''}
               ${lib.optionalString toolsScope ''export VUNA_LSP="${packages.vuna-lsp}/bin/vuna-lsp"''}
               ${lib.optionalString toolsScope ''export VUNA_REPL="${packages.vuna-repl}/bin/vuna-repl"''}
+              ${lib.optionalString toolsScope ''export VUNA_PLAYWRIGHT="${pkgs.playwright}"''}
+              ${lib.optionalString toolsScope ''
+                export VUNA_CHROMIUM="$(ls -d ${pkgs.playwright-driver.browsers-chromium}/chromium-*/chrome-linux64/chrome | head -1)"
+              ''}
               export VUNA_RELEASE="${packages.vuna-release}/bin/vuna-release"
               export VUNA_BUILTIN_ARTIFACT="${packages.vuna-builtin-artifact}/bin/vunac"
               export VUNA_CORE_STATE="${packages.vuna-core-state}"
@@ -181,16 +187,16 @@ let
           check-compiler = checkShellOf { toolsScope = false; };
           check-native = checkShellOf {
             toolsScope = true;
-            extraPackages = [ packages.vunac-native-with-native ];
+            extraPackages = [ packages.vunac-native ];
             extraHook = ''
-              export VUNA_ALT_NATIVE="${packages.vunac-native-with-native}/bin/vunac"
+              export VUNA_ALT_NATIVE="${packages.vunac-native}/bin/vunac"
             '';
           };
           check-native-compiler = checkShellOf {
             toolsScope = false;
-            extraPackages = [ packages.vunac-native-with-native ];
+            extraPackages = [ packages.vunac-native ];
             extraHook = ''
-              export VUNA_ALT_NATIVE="${packages.vunac-native-with-native}/bin/vunac"
+              export VUNA_ALT_NATIVE="${packages.vunac-native}/bin/vunac"
             '';
           };
         };

@@ -135,6 +135,7 @@ knownNeeds =
     "wasm-runner",
     "bootstrap",
     "alt-native",
+    "playwright",
     "base",
     "obs-pkg"
   ]
@@ -157,6 +158,7 @@ needEnvName "exec-path" = "VUNA_EXEC_PATH"
 needEnvName "wasm-runner" = "VUNA_WASM_RUNNER"
 needEnvName "bootstrap" = "VUNA_BOOTSTRAP"
 needEnvName "alt-native" = "VUNA_ALT_NATIVE"
+needEnvName "playwright" = "VUNA_PLAYWRIGHT"
 needEnvName "base" = "VUNA_BASE"
 needEnvName "obs-pkg" = "VUNA_OBS_PKG"
 needEnvName other = other
