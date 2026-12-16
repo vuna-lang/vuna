@@ -122,6 +122,7 @@
 | --- | --- | --- | --- |
 | 宇宙 | `Type` | `Type : Type` 被拒绝；无累积性 | [types.md](types.md) |
 | Pi binder | `(x : T) -> U` / `{x : T} -> U` | 显式 / 隐式；同一组多名字展开成嵌套 Pi（`(x y : T) ->`） | `Frontend.Parser.parsePiBinder` |
+| 箭头效应行 | `Int ->{ConsoleOp} Int` / `Int ->{ConsoleOp, ClockOp} Int` / `Int ->{} Int` | 只支持闭行：条目是效应族名，`{}` 是显式空行（与 `Int -> Int` 定义性相等）；具名 Pi binder 不写行 | `Frontend.Parser.parseArrowRowCod`、`Elab.Term.Impl.inferArrowFuel` |
 | QTT 量词 | `(0 x : T) -> U` / `(1 x : T) -> U` / `(? x : T) -> U` | 0 = 擦除，1 = 线性（恰好一次），`?` = 仿射（至多一次），缺省 = ω | [types.md](types.md) |
 | 自由小写名 | `vhead : Vec n a -> a` | 自动量化为隐式参数（`{a : Type}` 等），不需要显式 `forall` | `Elab.Driver`、[types.md](types.md) |
 | 约束前缀 | `f : Eq a, Show a => a -> String` | 允许顶层签名、`where` / `let` 绑定签名、class 方法与 class 头；`axiom` / 构造子 / 字段 / instance 方法报 `PS_ConstraintUnsupportedHere` | [records.md](records.md) |
@@ -131,7 +132,8 @@
 | unit 类型 | `()` | `Unit` | `Loader.Resolve` |
 
 不支持：类型层 lambda `\n => ...`、类型位置 `_` 洞、`f {e}` 隐式实参、`@T` 类型应用、
-`(n ** p)`。`Sigma (\n => ...)` 因类型 lambda 缺失写不出来。
+`(n ** p)`。`Sigma (\n => ...)` 因类型 lambda 缺失写不出来。箭头行只支持闭行：
+开行尾（`a ->{F | r} b`）与按箭头行的效应推断 / 子效应还没有语法与类型规则（gh#1154）。
 
 ## 声明
 
@@ -202,12 +204,13 @@ metric opaque
 | 行类型 | `Eff [ConsoleOp, FooOp Nat] Nat` | 行就是列表字面量，元素是效应族（裸标签自动包成 `EffLabel`） | [effects.md](effects.md) |
 | 显式标签条目 | `Eff [EffLabel ConsoleOp] Nat` | 与 `Eff [ConsoleOp]` 等价；每族只出现一次 | [effects.md](effects.md) |
 | 效应行 | `Eff (EffLabel ConsoleOp :: r) a` | 行是条目集合，`::` 是条目 + 尾；调用点按集合合一 | [effects.md](effects.md) |
+| 箭头行 | `a ->{ConsoleOp, ClockOp} b` / `a ->{} b` | 只支持闭行；`{}` 是显式空行（与 `a -> b` 定义性相等） | `Frontend.Parser.parseArrowRowCod`、[effects.md](effects.md) |
 | `perform` | `perform (Print s)` | 结果类型 = op 的索引 | `Elab.Term.Impl` |
 | `handle` | `handle comp { return x -> pure x`，随后每个 `Print msg k -> ...` 一行，`}` 收尾 | 省略 `return` 时是 `\x => x` | `Elab.Term.Impl` |
 | `effect` 声明 | `effect console`，随后每行 `fun print : String -> Nat` | 生成 op 族 `ConsoleOp` 与 sender `print`（`ctl` / 类型参数暂不支持） | `Loader.Effects`、[effects.md](effects.md) |
 
 不支持：`Op@name` / `f@name` 实例名（表达式位置没有 `@` 实例名语法；`@` 只剩 pattern as-pattern）、`consolePrintAt` 形式的具名调用、
-`Defaulted` / `:=` 默认参数、`a ->{r} b` 箭头效应。
+`Defaulted` / `:=` 默认参数。
 
 ## 洞与宏
 

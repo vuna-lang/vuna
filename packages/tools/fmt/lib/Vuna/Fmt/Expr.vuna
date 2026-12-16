@@ -597,6 +597,22 @@ listExprCons a rest =
     Just elems => Just (a :: elems)
     Nothing => Nothing
 
+-- | 内部：箭头效应行的标记文本。`a ->{F, G} b` 的 codomain 是
+-- `@vuna@arrow@row [row, b]`；把行元素拼进运算符标签（`->{F, G}`）。
+arrowRowLabelText : String -> Expr -> String
+arrowRowLabelText label row =
+  case listExprElems row of
+    Just elems => label ++ "{" ++ joinComma (map rowEntryText elems) ++ "}"
+    Nothing => label
+
+-- | 内部：行条目文本（parser 只产生名字；保留标记按原子文本还原）。
+rowEntryText : Expr -> String
+rowEntryText (EVar name _) =
+  case classify name of
+    Just r => reservedAtomText r
+    Nothing => name
+rowEntryText _ = "_"
+
 -- 元组语法（parser 保留名）：扁平 n 元应用，实参个数必须等于 arity。
 tupleExprElems : Expr -> Maybe (List Expr)
 tupleExprElems (EApp (EVar name _) args _) =
@@ -1193,10 +1209,23 @@ sourceInfixParts : FmtCtx -> Expr -> (List Expr, List String)
 sourceInfixParts at (e@(EApp (EVar op _) [l, r] _)) =
   if isInfixStep at e then
     let
+      label0 = if infixBacktick at e then "`" ++ op ++ "`" else op
       lp = infixPartsOperand at l
-      rp = infixPartsOperand at r
-      label = if infixBacktick at e then "`" ++ op ++ "`" else op
-    in (append (firstOf lp) (firstOf rp), append (secondOf lp) (append [label] (secondOf rp)))
+    in case r of
+      EApp (EVar marker _) [row, body] _ =>
+        if marker == reservedText RsArrowRow then
+          let
+            rp = infixPartsOperand at body
+            label = arrowRowLabelText label0 row
+          in (append (firstOf lp) (firstOf rp), append (secondOf lp) (append [label] (secondOf rp)))
+        else
+          let
+            rp = infixPartsOperand at r
+          in (append (firstOf lp) (firstOf rp), append (secondOf lp) (append [label0] (secondOf rp)))
+      _ =>
+        let
+          rp = infixPartsOperand at r
+        in (append (firstOf lp) (firstOf rp), append (secondOf lp) (append [label0] (secondOf rp)))
   else
     ([e], [])
 sourceInfixParts at e = ([e], [])

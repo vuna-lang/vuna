@@ -108,9 +108,20 @@ ctorApp name names r = EApp (EVar name r) (map (\n => EVar n r) names) r
 -- | 拆开类型里的前导箭头：返回参数表与最终结果类型。
 splitArrows : Expr -> (List Expr, Expr)
 splitArrows (EApp (EVar "->" _) [arg, rest] _) =
-  let
-    parts = splitArrows rest
-  in (arg :: firstOf parts, secondOf parts)
+  case rest of
+    EApp (EVar marker _) [_row, body] _ =>
+      if marker == reservedText RsArrowRow then
+        let
+          parts = splitArrows body
+        in (arg :: firstOf parts, secondOf parts)
+      else
+        let
+          parts = splitArrows rest
+        in (arg :: firstOf parts, secondOf parts)
+    _ =>
+      let
+        parts = splitArrows rest
+      in (arg :: firstOf parts, secondOf parts)
 splitArrows ty = ([], ty)
 
 -- | 用右结合箭头重建类型链；空参数表时结果类型原样返回。

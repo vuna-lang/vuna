@@ -54,7 +54,7 @@ case_reserved_names_reserved_not_intrinsic =
 export case_reserved_names_parser_surface_narrow : Test.Case.TestFn
 case_reserved_names_parser_surface_narrow =
   check
-    (expectTrue "parser-surface-narrow" ((isParserSurface RsListNil && isParserSurface RsPerform && isParserSurface RsHandle && not (isParserSurface (RsOverCtor "X" ["A.B.C"])) && not (isParserSurface (RsOverValue "f" ["A.B.g"])) && not (isParserSurface (RsMacro "dbg")) && not (isParserSurface RsLocalSig) && not (isParserSurface (RsDoBind "Base.Class.Monad.bind")) && not (isParserSurface (RsFieldSel "A.B" "f")))) "")
+    (expectTrue "parser-surface-narrow" ((isParserSurface RsListNil && isParserSurface RsPerform && isParserSurface RsHandle && isParserSurface RsArrowRow && not (isParserSurface (RsOverCtor "X" ["A.B.C"])) && not (isParserSurface (RsOverValue "f" ["A.B.g"])) && not (isParserSurface (RsMacro "dbg")) && not (isParserSurface RsLocalSig) && not (isParserSurface (RsDoBind "Base.Class.Monad.bind")) && not (isParserSurface (RsFieldSel "A.B" "f")))) "")
 
 -- | @name reserved-names/hash-not-ident-start
 export case_reserved_names_hash_not_ident_start : Test.Case.TestFn
@@ -133,6 +133,7 @@ allReserved =
     RsPerform,
     RsHandle,
     RsHandleNoRet,
+    RsArrowRow,
     RsOverCtor "Foo" ["A.B.C", "D.E.F"],
     RsOverCtor "Foo" [],
     RsOverValue "f" ["A.B.g", "C.D.h"],
