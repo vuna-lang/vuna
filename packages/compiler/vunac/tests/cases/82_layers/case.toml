@@ -44,7 +44,7 @@ exit = 1
 out-contains = ["LD_LayerViolation"]
 
 [[observe]]
-exec = ["$VUNAC", "fmt", "$TMPDIR/lay/lay1"]
+exec = ["$VUNA", "fmt", "$TMPDIR/lay/lay1"]
 merge = true
 timeout = 300
 exit = 0

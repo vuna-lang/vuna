@@ -72,7 +72,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "cd \"$TMPDIR/iface-k-root\" && printf 'import KOuter\\nouterVal\\n:q\\n' | VUNA_LOG=debug \"$VUNAC\" repl 2>&1"]
+exec = ["sh", "-c", "cd \"$TMPDIR/iface-k-root\" && printf 'import KOuter\\nouterVal\\n:q\\n' | VUNA_LOG=debug \"$VUNA\" repl 2>&1"]
 merge = true
 timeout = 300
 exit = 0
@@ -80,14 +80,14 @@ out-contains = ["tool-closure modules=", "43"]
 out-not-contains = ["TC_UnknownName"]
 
 [[observe]]
-exec = ["sh", "-c", "cd \"$TMPDIR/iface-k-root\" && printf 'import KOuter\\nouterVal\\n:q\\n' | VUNA_IFACE_TOOL=0 \"$VUNAC\" repl 2>&1"]
+exec = ["sh", "-c", "cd \"$TMPDIR/iface-k-root\" && printf 'import KOuter\\nouterVal\\n:q\\n' | VUNA_IFACE_TOOL=0 \"$VUNA\" repl 2>&1"]
 merge = true
 timeout = 300
 exit = 0
 out-contains = ["43"]
 
 [[observe]]
-exec = ["sh", "-c", "cd \"$TMPDIR/iface-k-root\" && printf 'import KDep\\nunKBox (MkKBox 7)\\n:q\\n' | \"$VUNAC\" repl 2>&1"]
+exec = ["sh", "-c", "cd \"$TMPDIR/iface-k-root\" && printf 'import KDep\\nunKBox (MkKBox 7)\\n:q\\n' | \"$VUNA\" repl 2>&1"]
 merge = true
 timeout = 300
 exit = 0
@@ -101,7 +101,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "cd \"$TMPDIR/iface-k-root\" && printf 'import KNew\\nnewVal\\n:q\\n' | VUNA_LOG=debug \"$VUNAC\" repl 2>&1"]
+exec = ["sh", "-c", "cd \"$TMPDIR/iface-k-root\" && printf 'import KNew\\nnewVal\\n:q\\n' | VUNA_LOG=debug \"$VUNA\" repl 2>&1"]
 merge = true
 timeout = 300
 exit = 0
