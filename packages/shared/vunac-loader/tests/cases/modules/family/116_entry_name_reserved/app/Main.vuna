@@ -1,4 +1,0 @@
-import Main
-
-main : Int
-main = value

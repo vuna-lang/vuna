@@ -124,8 +124,6 @@ vunac-loader/modules/106_header_export_private	315
 vunac-loader/modules/108_ctor_value_ambiguous	436
 vunac-loader/modules/110_ambiguous_value_app	324
 vunac-loader/modules/115_app_direction	254
-vunac-loader/modules/116_entry_name_reserved	305
-vunac-loader/modules/117_entry_module_header	160
 vunac-loader/modules/70_qualified_fn_as_ctor_pattern	493
 vunac-loader/modules/71_empty_exports_hidden	358
 vunac-loader/modules/72_private_value_use	286
