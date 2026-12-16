@@ -203,7 +203,7 @@ if [ "$dry_run" = false ] && [ "$allow_main_red" = false ]; then
   case "$red" in
     '' | *[!0-9]*) echo "pr.sh: 无法检查 main-red issue，继续" >&2 ;;
     0) ;;
-    *) die 16 "main 红灯（main-red issue 开放）：先按 workflow.md §6 处理，或用 --allow-main-red" ;;
+    *) die 16 "main 红灯（main-red issue 开放）：先按 workflow.md §8 处理，或用 --allow-main-red" ;;
   esac
 fi
 
