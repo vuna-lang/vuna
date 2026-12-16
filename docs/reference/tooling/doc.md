@@ -91,7 +91,8 @@ vuna doc --check <dir>
 ### docstring 覆盖门禁
 
 `check:vuna-doc-coverage` 在 `pr` / `deep` 组跑一整棵 workspace 树，把缺失数按
-`packages/<包>` 与 `checks/data/doc-coverage.baseline` 比对，基线只降不增。范围、计数口径与
+`packages/<包>` 与 `checks/data/doc-coverage.baseline` 比对，基线只降不增；基线由
+`sh checks/doc-coverage.sh --record` 重录（不手改）。范围、计数口径与
 复现命令见 [testing-gates.md](testing-gates.md)「docstring 覆盖」。
 
 ## `vuna-dev map search`
