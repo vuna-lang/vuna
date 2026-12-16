@@ -140,7 +140,7 @@ codegen**（同一 IR 的产物逐字节确定）。判定只看已发射的指�
 | `VUNA_NATIVE_GC_MIN` | `4194304`（4 MiB） | 回收阈值的下限：回收后阈值 = `max(GC_MIN, live, 上次扫到的栈字节数)`。清扫按 `mapped` 走，下限太小会让每个分配字节被扫多次；4 MiB 下小存活集程序的回收 CPU 时间降 30–40%，RSS 不变 |
 | `VUNA_NATIVE_GC_PAR` | `0` | 并行标记：`1` 时 full 回收的整堆标记按 worker 分片；缺省串行 |
 | `VUNA_NATIVE_GC_PACE` | `1`（`mapped / 2`） | 年轻代回收节奏：回收后阈值 = `max(live, mapped >> n, GC_MIN, 栈字节数)`，`mapped >> n` 封顶 256 MiB；`0` = 关 |
-| `VUNA_NATIVE_GC_LOG` | 关 | `1` 时向 stderr 打诊断行 `<epoch-us> gc n=… live=… alloc=… cards=… gen=… span=… segs=… mapped=… objs=… gcus=… workers=… sweep=… mark=…`：时间戳与 `VUNA_LOG` 的阶段行同一时钟；`sweep` / `mark` 是本轮的分片方式（`par` 或 `serial_stress` / `serial_workers` / `serial_segs` / `serial_minor` / `serial_paroff`），`workers` 是 worker 数；程序入口（CAF 求值之后、`vuna_main` 之前）与退出各再打一行 `<epoch-us> gcstart total=… n=… gcus=…` / `<epoch-us> gcend total=… n=… gcus=…`，字段是进程累计分配字节 / 回收次数 / 累计回收微秒，两行之差即入口期间的稳态读数（`selfExit` / 退出原语也会写 `gcend`）。`bench/compiler-phases.sh` 按 `VUNA_LOG=info` 的阶段边界给这些读数分桶。用 `--obs-sample` 编译的归因产物另在退出时打印 `alloc <定义>=<次数>`（按分配发生时的当前定义计数） |
+| `VUNA_NATIVE_GC_LOG` | 关 | `1` 时向 stderr 打诊断行 `<epoch-us> gc n=… live=… alloc=… cards=… gen=… span=… segs=… mapped=… objs=… gcus=… workers=… sweep=… mark=…`：时间戳与 `VUNA_LOG` 的阶段行同一时钟；`sweep` / `mark` 是本轮的分片方式（`par` 或 `serial_stress` / `serial_workers` / `serial_segs` / `serial_minor` / `serial_paroff`），`workers` 是 worker 数；打开 `VUNA_NATIVE_GC_QUARANTINE` 时行尾另带 `quarantine=<当前隔离块数>`；程序入口（CAF 求值之后、`vuna_main` 之前）与退出各再打一行 `<epoch-us> gcstart total=… n=… gcus=…` / `<epoch-us> gcend total=… n=… gcus=…`，字段是进程累计分配字节 / 回收次数 / 累计回收微秒，两行之差即入口期间的稳态读数（`selfExit` / 退出原语也会写 `gcend`）。`bench/compiler-phases.sh` 按 `VUNA_LOG=info` 的阶段边界给这些读数分桶。用 `--obs-sample` 编译的归因产物另在退出时打印 `alloc <定义>=<次数>`（按分配发生时的当前定义计数） |
 | `VUNA_NATIVE_GC_STRESS` | 关 | 采样回收探针：`1` = 每次分配前都回收；`N > 1` = 每 ~N 次分配抽样一次、间隔按固定种子 LCG 抖动；`0` = 关。采样模式停用阈值触发。抓漏根 / 漏屏障的调试开关，不是运行模式 |
 | `VUNA_NATIVE_GC_NOFREE` | 关 | 清扫**不回收**任何块（只标记 / 晋升），区分「过早回收」与「漏标记」 |
 | `VUNA_NATIVE_GC_NOPROMOTE` | 关 | 年轻代回收不晋升，判定缺陷是否依赖「老代 + 卡片覆盖」 |
@@ -148,6 +148,7 @@ codegen**（同一 IR 的产物逐字节确定）。判定只看已发射的指�
 | `VUNA_NATIVE_GC_WORKERS` | `auto` | 清扫 / 标记的 worker 数（上限 64）。`auto` = `min(sched_getaffinity 核数, 4)`；`0` / `1` = 串行。worker 常驻，主线程是 0 号分片；段数 < max(2×worker, 32) 或 `GC_STRESS` 打开时自动走串行 |
 | `VUNA_NATIVE_GC_WAIT_MS` | `30000` | worker ack / STW 停车等待的上限（毫秒）；超时按 `TrapGcWorkerWait` / `TrapGcPark` 报告并 exit 2。`0` = 不限（只用于确知不会挂起的场景） |
 | `VUNA_NATIVE_GC_CHECK` | 关 | 清扫后线性审计全局自由链（O(free blocks)）：对齐 / 段边界 / `free` 标志 / 尺寸类 / 2 的幂 / 环；清扫遇到非法块头立即报告。默认关，只用于诊断；合并点的 head/tail 一致性检查不受它控制 |
+| `VUNA_NATIVE_GC_QUARANTINE` | `0`（关） | 死块的**复用延迟**：清扫放出的块先进隔离表，延后 `N`（向上取到 2 的幂，上限 4096）轮回收才挂回尺寸类链。默认关时清扫只多一条标志判断。用来把「块已被复用」型的悬空引用退化成「仍带 `free` 位的块」，让 `GC_CHECK` / trap 报告的 header / flags / 自由链审计命中；块在隔离期间第二个字是回收代数（`rt_gc_count`）。内存上界是 `N` 个死块（`N × 块字节`，大块场景把 `N` 调小），日志 `quarantine=` 报当前隔离块数。只做诊断，不是运行模式 |
 | `VUNA_NATIVE_NO_VDSO` | 关 | 跳过 vDSO 查找，`now_us` 走 `clock_gettime` syscall |
 | `VUNA_NATIVE_CPUS` | `auto` | `auto` = min(`sched_getaffinity` 计数, cgroup v2 `cpu.max` 的 `ceil(quota/period)`)，下限 1；`N` = 取前 N 个可用核；`0` = 不动亲和性；只缩小不放大 |
 | `VUNA_NATIVE_FIBER_SELFTEST` | 关 | 堆存在时在 TCB 初始化后跑栈切换自检（切换次数、堆增量、GC 扫挂起栈、槽复用、perform / resume、嵌套 handler 帧）；失败按阶段 exit 1/7/8。不参与用户程序语义 |
@@ -182,6 +183,14 @@ codegen**（同一 IR 的产物逐字节确定）。判定只看已发射的指�
 - **尺寸类**：块大小向上取整到 2 的幂（16 B … 64 MiB），清扫把死块挂回对应类的链表，分配先
   弹表再 bump。大于 64 MiB 的块单独占一个段，死块进 `rt_huge_free` 首次适配链。小对象的专用
   叶子（`alloc16` / `alloc32`）同样先弹同尺寸类链表，表空才 bump。
+- **隔离（`VUNA_NATIVE_GC_QUARANTINE=N`，只做诊断）**：清扫放出的死块不直接挂回尺寸类链，
+  而是按插入序号 `& (N - 1)` 记进 `rt_gc_quarantine_tab`（`N` 向上取到 2 的幂、封顶 4096），
+  第二个字写当前回收代数；环满时 `xchg` 挤出的最早条目就地放回（worker 私有链 / 全局表）。
+  每轮 `gc_collect` 在清扫之后把「代数 + `N` ≤ `rt_gc_count`」的块挂回全局尺寸类链——块在
+  之后 `N - 1` 次回收内不会被复用。所以悬空引用读到的是**带 `free` 位的真块**（而不是
+  「已被别的对象复用」的块），`trap_report` 的 `header` / `size` / `flags free`、`GC_CHECK`
+  的自由链审计都能定位；块头 + 8 处的第二个字是它被回收时的 `rt_gc_count`（回收代数）——
+  块仍在隔离表里时可读，复用后随分配被改写。默认关时清扫只多一条 `rt_gc_quarantine` 判断。
 - **尺寸类尾部清零**：对象自己的槽位到块尾还留着几个槽（16 B 类 1 个、32 B 类 3 个、64 B 类
   7 个）。复用空闲块时它们带着上一任租户的机器字，保守扫描会把这些字当指针。所以**分配点**
   （`genAlloc`）在拿到对象后立刻把这些槽清 0；bump 出来的内存是 `mmap` 零页，不必清。
@@ -287,7 +296,9 @@ codegen**（同一 IR 的产物逐字节确定）。判定只看已发射的指�
   大块 / 卡片表）、`105e_native_tco`（尾调用 / 闭包 / 标量 / 浮点）、`105f1a`–`105f3b_native_artifacts`
   （文件集 / 增量 / 失败面）。
 - GC：9y 高 churn 低存活集在 1 MiB live 预算下跑完、9z `GC_STRESS` 下续延 + List + 字符串输出
-  不变、9aa GC 的 env 开关不影响产物；9t 锁「live 超限才 trap」。
+  不变、9aa GC 的 env 开关不影响产物；9t 锁「live 超限才 trap」；
+  `105d_native_gc_quarantine` 锁隔离开关（`quarantine=` 字段 / 容量上界 / 并行清扫分片 /
+  采样回收下行为不变），`checks.vuna-obs-schema` 在 PR 口径下用当前源码的编译器跑同一组断言。
 - 尾调用：9ab 互递归 400 万层、9ac 9 参自递归 100 万层、9ad 三种尾位置各 30 万层，都在默认
   8 MiB 栈上跑完；9ae 断言「来参区不够」时是 `call` 而不是 `jmp`；9ag 带尾调用的产物两次
   编译逐字节一致。
