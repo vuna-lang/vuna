@@ -8,15 +8,14 @@
 
 | 产物 | 版本串 | 触发 | dirty |
 | --- | --- | --- | --- |
-| release | `<version>+h<源摘要>` | 发布 PR 合并后打 tag | 不允许 |
-| local | `<version>.local.<北京日期>+h<源摘要>[.dirty]` | 本地 `nix build` | 允许 |
+| release | `<version>` | 发布 PR 合并后打 tag | 不允许 |
+| local | `<version>.local.<北京日期>T<北京时间>[.dirty]` | 本地 `nix build` | 允许 |
 
 - `<version>` 是仓库根 `vuna.toml` 的 `[workspace] version`，值为**最近一次已发布的版本**。
-- `h<源摘要>` 是**影响产物的源码**的内容摘要（store 路径的 12 位 nix32 前缀），**不是
-  commit hash**：只覆盖包源码（`lib/` / `app/` / 包 manifest）、整棵 `nix/`（除
-  `nix/README.md`）、flake 锁与 wasm 宿主；文档、测试、`CHANGELOG.md` / `TODO.md`、
-  `checks/` 与 `scripts/` 不参与，只改它们不会产生新版本号。
-- `.local` 放在预发布段（参与排序），`+…` 是 build metadata（不参与排序）。
+- 版本串不带源码摘要：产物的身份由派生哈希、`build-id`（编译器闭包）与 git 提交给出；
+  跨 workflow 的「同一棵树」用 git tree sha（§7.1），不在 Nix 里维护第二套「哪些文件影响
+  产物」的投影。
+- `.local` 放在预发布段（参与排序）；版本串没有 build metadata 段。
 - 两种口径由 `nix/lib/version.nix` 生成，构建入口用 `VUNA_BUILD_KIND` /
   `VUNA_BUILD_DATE` 注入（需要 `nix build --impure`）；裸 `nix build` 退回 local +
   源树最后修改日期（UTC+8）。release 在 dirty 树上直接失败。
@@ -106,10 +105,10 @@ changelog：它们的发布说明由 `git log v<上一个发布>..HEAD` 现生�
 
 | 阶段 | 触发 | 做什么 |
 | --- | --- | --- |
-| 1. bump PR | `scripts/release/please.sh <version>` | 只改 `vuna.toml` 的 workspace 版本；PR 正文带这一版的发布说明（正式版取 `CHANGELOG.md` 段落，预览版取 `git log`）与计划预览（条目数 / 挂起清单）；门禁在 PR 上走 `bump` profile（本版 stage2 + 全部登记项），通过后留下 `proof-<digest>`；`please.sh` 等绿后直接 rebase 合并（绕过队列） |
+| 1. bump PR | `scripts/release/please.sh <version>` | 只改 `vuna.toml` 的 workspace 版本；PR 正文带这一版的发布说明（正式版取 `CHANGELOG.md` 段落，预览版取 `git log`）与计划预览（条目数 / 挂起清单）；门禁在 PR 上走 `bump` profile（本版 stage2 + 全部登记项），通过后留下 `proof-<tree>`；`please.sh` 等绿后直接 rebase 合并（绕过队列） |
 | 2. preflight | `release.yml` | 读版本、钉住发布提交、读构建版本串、跑 `vuna-release check`（序列 / 正式版 TODO / CHANGELOG / BOOTSTRAP-TODO）；已发布的版本直接跳过 |
 | 3. chain | `release.yml` | 自举链 stage0（`bootstrap.lock`）→ stage1 → stage2 → stage3 的派生（与 bump 共享缓存），断言 stage2 == stage3；打包发布资产（`vunac-<version>` + `.s` 审计 + meta） |
-| 4. proof | `release.yml` | 校验 bump 的 `proof-<digest>`（digest / 锚点 / stage2 / 门禁登记指纹），并取回 bump 门禁的读数；不再重跑门禁 |
+| 4. proof | `release.yml` | 校验 bump 的 `proof-<tree>`（tree / 锚点 / stage2 / 门禁登记指纹），并取回 bump 门禁的读数；不再重跑门禁 |
 | 5. bundle | `release.yml` | 用本版编译器作锚点（`VUNA_BOOTSTRAP_LOCAL`）重建 `.#vuna`：编译器 / 插件 / 库包 store 三处同源 |
 | 6. tag / Release | `release.yml` | 组装 `SHA256SUMS` → **产物级验证**（解包 bundle、包里的编译器与 `stage3_binary_sha256` 身份对齐、native + wasm hello）→ 打 tag `v<version>`（指向该提交）→ 建 Release（含 bundle / 自举编译器 / `.s` / meta / 读数）→ 下载回来校验 `SHA256SUMS` |
 | 7. 锚点直推 | `release.yml` | 只改 `bootstrap.lock` 指向 `v<version>`，用 `AUTOMERGE_TOKEN`（管理员 PAT）直推 main |
@@ -127,12 +126,12 @@ changelog：它们的发布说明由 `git log v<上一个发布>..HEAD` 现生�
 - **tag 打在本次构建的提交**（`$GITHUB_SHA`），不是构建期间可能前进后的 main HEAD：构建期间合并
   其它 PR 不影响这次发布。发布由 `vuna.toml` 或 `release.yml` 自身落到 main 触发；失败用同一个
   运行的 re-run 重试（不会换提交），Release 已存在时整个发布跳过。
-- 锚点提交只影响开发环境的下一次构建：`bootstrap.lock` 不参与产物 `+h` 摘要，所以它可以在发布
-  之后单独前进；稳定后 main 上的锚点始终等于当前版本。
+- 锚点提交发生在 Release 之后，不参与这次发布的 proof（proof 认的是 bump 提交的 tree）；
+  它只影响开发环境的下一次构建，稳定后 main 上的锚点始终等于当前版本。
 - 锚点提交**直推 main**（不经过 PR/队列）：`AUTOMERGE_TOKEN` 是仓库管理员 PAT，
   `scripts/github/github-branch-protection.sh` 为 `RepositoryRole: admin` 开了 ruleset bypass。
-  发布 job 里的门禁只有 `bump` profile 留下的 proof 与自举链，`release.yml` 不重跑门禁；锚点文件又不参与产物
-  摘要；直推之后 `main` profile 的 verify 仍会作为事后验证跑一遍（失败由 `main-red` 兜底）。
+  发布 job 里的门禁只有 `bump` profile 留下的 proof 与自举链，`release.yml` 不重跑门禁；直推
+  之后 `main` profile 的 verify 仍会作为事后验证跑一遍（失败由 `main-red` 兜底）。
 - 产物只提供 `x86_64-linux`（单平台，不做多平台矩阵）；要加平台时同时定命名与校验口径。
 - Release 每次上传的资产：
 
@@ -168,10 +167,11 @@ changelog：它们的发布说明由 `git log v<上一个发布>..HEAD` 现生�
 
 ### 7.1 发布前提：bump proof
 
-bump 门禁（`bump` profile，本版 stage2）通过后上传 `proof-<digest>`：
-`{digest, stage0Sha256, stage2Sha256, registryDigest, runId}`。`release.yml` 在 chain 之后按
-`digest`（`+h` 的 12 位）查找最近一份未过期的 proof，四项全部相等才继续；否则失败并指出是
-哪一项不一致——「bump 之后源码变了」就落在这里。`registryDigest` 覆盖 `checks/`、
+bump 门禁（`bump` profile，本版 stage2）通过后上传 `proof-<tree>`：
+`{tree, stage0Sha256, stage2Sha256, registryDigest, runId}`。`release.yml` 在 chain 之后按
+`tree`（git tree sha；rebase 合并不改树号，所以 bump PR 与合并后的提交同号）查找最近一份
+未过期的 proof，四项全部相等才继续；否则失败并指出是哪一项不一致——「bump 之后源码变了」
+就落在这里。`registryDigest` 覆盖 `checks/`、
 `Vuna.Dev.Verify` 与两个 workflow，门禁登记变了也不会复用旧绿。
 
 `bump` 仍然是**不看 `only:*`** 的 profile（所有登记项都跑），挂起清单在
@@ -181,7 +181,7 @@ bump 门禁（`bump` profile，本版 stage2）通过后上传 `proof-<digest>`�
 
 读数由 bump 门禁产出（`release-readings`），release 按 proof 的 `runId` 取回；接受回归用
 `gh workflow run verify.yml --ref release/<version> -f accept=...` 重跑 bump 门禁（会重新产出
-proof，digest 不变）。
+proof，tree 不变）。
 
 性能门禁的比较对象是**上一版发布的读数**（`readings-<version>-…`）：bump 门禁起跑前用
 `scripts/release/readings.sh fetch` 把最近一个带这些读数的发布取到 `.ci/readings`，各 check 的

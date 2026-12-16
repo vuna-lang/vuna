@@ -2,19 +2,17 @@
 # 版本）。
 #
 # 两种构建共用同一份版本号，只靠后缀区分：
-#   release  <version>+h<源摘要>
-#   local    <version>.local.<北京日期>+h<源摘要>[.dirty]
+#   release  <version>
+#   local    <version>.local.<北京日期>T<北京时间>[.dirty]
 #
-# build kind / 日期由构建入口显式注入（`VUNA_BUILD_KIND` / `VUNA_BUILD_DATE`，需要
-# `nix build --impure`）；裸 `nix build` 退回 local + 源树最后修改日期（UTC+8）。
+# build kind / 时刻由构建入口显式注入（`VUNA_BUILD_KIND` / `VUNA_BUILD_DATE`，需要
+# `nix build --impure`）；裸 `nix build` 退回 local + 源树最后修改时刻（UTC+8）。时刻取源树
+# （提交）的时间，不取构建时的墙钟：同一份源码必须得到同一个版本串。
 #
-# `h…` 是**影响产物的源码**的内容摘要（store 路径的 12 位 nix32 前缀，不是 commit hash）。
-# 摘要只覆盖包源码（`lib/` / `app/` / 包 manifest）、整棵 `nix/`（除 `nix/README.md`）、
-# flake 锁与 wasm 宿主；文档、测试、`CHANGELOG.md` / `TODO.md`、`checks/` 与 `scripts/`
-# 不参与——只改它们不应该产生新的版本号。
+# 版本串不带源码摘要：产物的真实身份是派生哈希、`build-id`（编译器闭包）与 git 提交；
+# 跨 workflow 的「同一棵树」由 git tree sha 判定（`.github/workflows/`），不在 Nix 里重复
+# 维护第二套「哪些文件影响产物」的投影。
 {
-  lib,
-  srcRoot,
   lastModified ? 0,
   dirty ? false,
 }:
@@ -36,11 +34,13 @@ let
 
   pad2 = n: if n < 10 then "0" + toString n else toString n;
 
-  # epoch 秒 → 北京日期（UTC+8）：civil_from_days。
-  dateOf =
+  # epoch 秒 → 北京时间（UTC+8）的 `YYYYMMDDTHHMMSS`：civil_from_days + 当日秒数。
+  stampOf =
     epoch:
     let
-      days = builtins.div (epoch + 28800) 86400;
+      secs = epoch + 28800;
+      days = builtins.div secs 86400;
+      tod = secs - days * 86400;
       z = days + 719468;
       era = builtins.div z 146097;
       doe = z - era * 146097;
@@ -53,65 +53,13 @@ let
       day = doy - builtins.div (153 * mp + 2) 5 + 1;
       month = mp + (if mp < 10 then 3 else -9);
       year = yearOfEra + (if month <= 2 then 1 else 0);
+      hour = builtins.div tod 3600;
+      minute = builtins.div (tod - hour * 3600) 60;
+      second = tod - hour * 3600 - minute * 60;
     in
-    "${toString year}${pad2 month}${pad2 day}";
+    "${toString year}${pad2 month}${pad2 day}T${pad2 hour}${pad2 minute}${pad2 second}";
 
-  date = envOr "VUNA_BUILD_DATE" (dateOf lastModified);
-
-  srcRootStr = builtins.unsafeDiscardStringContext (toString srcRoot);
-
-  # 只保留影响产物的路径（见文件头）。
-  codeFilter =
-    p: _type:
-    let
-      rel = lib.removePrefix (srcRootStr + "/") (toString p);
-      segs = if rel == "" then [ ] else lib.splitString "/" rel;
-      n = builtins.length segs;
-      top = if n == 0 then "" else builtins.head segs;
-    in
-    if n == 0 then
-      true
-    else if n == 1 then
-      # `packages` 必须在这里放行：目录本身被滤掉时，后面的 `top == "packages"` 分支永远
-      # 到不了，整棵包源码会从摘要里消失。
-      lib.elem top [
-        "packages"
-        "nix"
-        "wasm-host"
-        "flake.nix"
-        "flake.lock"
-      ]
-    else if top == "nix" then
-      # 整个 `nix/` 都是构建图与闭包断言；只有 `nix/README.md` 服务本地阅读，不影响产物。
-      !(n == 2 && builtins.elemAt segs 1 == "README.md")
-    else if top == "wasm-host" then
-      true
-    else if top != "packages" then
-      false
-    else if n <= 3 then
-      true
-    else if n == 4 then
-      lib.elem (builtins.elemAt segs 3) [
-        "lib"
-        "app"
-        "vuna.toml"
-      ]
-    else
-      lib.elem (builtins.elemAt segs 3) [
-        "lib"
-        "app"
-      ];
-
-  codeSrc = builtins.path {
-    name = "vuna-code";
-    path = srcRootStr;
-    filter = codeFilter;
-  };
-
-  digest = builtins.substring 0 12 (builtins.head (lib.splitString "-" (baseNameOf codeSrc)));
-
-  # 产物身份只由源码内容决定；release 构建不接受 dirty 源树。
-  dirty' = dirty;
+  stamp = envOr "VUNA_BUILD_DATE" (stampOf lastModified);
 in
 if
   !(builtins.elem kind [
@@ -120,27 +68,23 @@ if
   ])
 then
   throw "VUNA_BUILD_KIND 只能是 release / local（当前：${kind}）"
-else if kind != "local" && dirty' then
+else if kind != "local" && dirty then
   throw "${kind} 构建不接受 dirty 源树：先提交或清理工作区"
 else
   let
-    suffix = if kind == "release" then "" else ".${kind}.${date}";
-    full = "${version}${suffix}+h${digest}" + (if dirty' then ".dirty" else "");
+    suffix = if kind == "release" then "" else ".${kind}.${stamp}";
+    full = "${version}${suffix}" + (if dirty then ".dirty" else "");
   in
   {
     inherit
       version
-      kind
-      date
       full
       ;
-    dirty = dirty';
-    sourceHash = "h${digest}";
 
     # 构建期生成的 `Vunac.Base.Version`：只带发布序列上的 `VERSION`。
     #
-    # 完整版本串（`.local.<日期>+h<摘要>`）写进产物旁的 `build-version` 文件，
-    # 不编译进模块：模块内容一变，所有库派生都会失效，跨 PR 的缓存会全部落空。
+    # 完整版本串（`.local.<日期>T<时刻>`）写进产物旁的 `build-version` 文件，不编译进模块：
+    # 模块内容一变，所有库派生都会失效，跨 PR 的缓存会全部落空。
     module = ''
       -- | 构建期生成的版本号：仓库根 `vuna.toml` 的 `[workspace] version`。
       module Vunac.Base.Version where

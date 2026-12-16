@@ -9,9 +9,8 @@ let
   srcRoot = self.outPath;
 
   # 版本号与构建类别（`VERSION` 是唯一真源）。CI 用 `VUNA_BUILD_KIND=release` 注入发布口径；
-  # 本地可用 `VUNA_BUILD_DATE` 覆盖日期（`nix build --impure`）。
+  # 本地可用 `VUNA_BUILD_DATE` 覆盖时刻（`nix build --impure`）。
   buildInfo = import ./lib/version.nix {
-    inherit lib srcRoot;
     lastModified = self.lastModified or 0;
     dirty = self ? dirtyRev;
   };

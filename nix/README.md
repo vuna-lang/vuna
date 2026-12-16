@@ -8,7 +8,7 @@
 | `outputs.nix` | 每系统组装一份派生集合（`packages` / `libStores` / `devShells` / `formatter`），并接上 `lib`（`mkVunaPackage` + overlay） |
 | `lib/systems.nix` | 支持的系统、`pkgsFor`、外部工具集（cc / binutils / wasm-tools / Node） |
 | `lib/graph.nix` | 从 `vuna.toml` 派生包图：成员、依赖闭包、拓扑序、是否有入口 |
-| `lib/version.nix` | 版本串（`[workspace] version` 是唯一真源）与 `+h` 源摘要 |
+| `lib/version.nix` | 版本串（`[workspace] version` 是唯一真源）与构建类别 / 日期 |
 | `lib/source.nix` | `srcFor` / `dirSrc`：每个派生只拿自己闭包的源码 |
 | `anchor.nix` | `bootstrap.lock` → stage 0（已发布二进制，不重编） |
 | `build/plugin-policy.nix` | 插件集合的唯一真源：bundle / automation / checkShell / prewarm / overlay |
@@ -33,7 +33,8 @@
 - **新增导出**：先判断它是不是「装了能跑」的东西。是 → 在 `flake.nix` 的 `packages` /
   `apps` 里显式写一行；不是 → 放 `legacyPackages.<sys>.internal`，或留在 `packages`
   但按 [nix.md §2.2](../../docs/reference/tooling/nix.md) 标注。
-- **`+h` 摘要**覆盖包源码与整棵 `nix/`（本文件除外）：改构建图会换版本串，改文档、
-  测试与 `checks/` 不会。
+- **版本串**只含 `[workspace] version` 与（本地的）源树时刻（`YYYYMMDDTHHMMSS`，UTC+8）。产物身份由派生哈希、
+  `build-id` 与 git 提交给出；跨 workflow 的「同一棵树」用 git tree sha（`.github/workflows/`），
+  不要在 Nix 里加第二套「哪些文件影响产物」的摘要。
 - 门禁数据（黑名单 / allowlist / 基线）在 `checks/data/`，共享脚本在 `checks/lib/`。
 - 改 Nix 文件后跑 `nix fmt`；`vuna-hygiene` 在 CI 校验格式。
