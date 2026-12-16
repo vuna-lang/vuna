@@ -646,7 +646,7 @@ let
   };
 
   # native 宿主编译器：由自举锚点（stage 0）把当前编译器源码编到 native。
-  # 它是开发 / CI 产物（不进 TCB），口径见 docs/reference/native-selfhost.md。
+  # 它是开发 / CI 产物（不进编译器闭包），口径见 docs/reference/backends/native-selfhost.md。
   #
   # 只装二进制和身份文件：native 插件在 `vunac-native-with-native` 里，
   # 需要它直接产 native 的消费者依赖那个组装产物；多个后端用 `VUNA_EXEC_PATH` 组合。
@@ -700,7 +700,7 @@ let
         printf '%s\n' "${buildInfo.full}" > "$out/build-version"
       '';
 
-  # 未 strip 的同源编译器：只给 gdb / DWARF 级调试（不进 TCB，也不参与门禁）。
+  # 未 strip 的同源编译器：只给 gdb / DWARF 级调试（不进编译器闭包，也不参与门禁）。
   vunac-native-debug = mkStage {
     name = "vunac-native-debug-${version}";
     description = "vuna compiler built for x86-64 native, unstripped (gdb)";

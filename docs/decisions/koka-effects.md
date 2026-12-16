@@ -146,7 +146,7 @@ effect ask(a)
 
 ## 11. 迁移节奏
 
-新语法只能在**锚点已经认识它**之后写进 TCB：实现与发布在前，`base` / `vunac-driver` /
+新语法只能在**锚点已经认识它**之后写进编译器闭包：实现与发布在前，`base` / `vunac-driver` /
 `tools` 的源码改写在后（至少两轮发布）。删除旧写法（`Eff` / `do`-for-Eff /
 `Scoped` / `runPure`）排进 `TODO.md` 的允许版本，并与实现 PR 分开。
 排期与验收在 epic gh#1122。

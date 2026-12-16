@@ -5,7 +5,7 @@
 | 路径 | 职责 |
 | --- | --- |
 | `build/` | flake outputs 组装：`common.nix`（系统 / 工具集）、`version.nix`（版本 / 构建类别）、`packages.nix`（自举链、自举后端编译器、开发 runner）、`run-tests.nix`、`outputs.nix` |
-| `nix/bootstrap/` | 自举 TCB 断言：`tcb-check.sh`（链上每一跳的 `.s` 产物）与 `forbidden.txt`（禁止进入编译器闭包的模块） |
+| `nix/bootstrap/` | 自举闭包断言：`closure-check.sh`（链上每一跳的 `.s` 产物）与 `forbidden.txt`（禁止进入编译器闭包的模块） |
 | `tools/` | 非门禁的开发工具：`context-budget.sh`、`obs.sh`、`backend-check.sh`（跨编译器 conformance，`nix run .#backend-check`） |
 
 ## 约定

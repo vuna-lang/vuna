@@ -847,6 +847,6 @@ loadOrBuildCheap repo =
           buildIndex repo
 
 -- | 工具链侧的 debug 行：与编译器探针共用内置宏 `log!`（`VUNA_LOG` 门控，stderr，
--- 带时间戳与模块 scope）；工具链不进 TCB，但宏展开不需要 import。
+-- 带时间戳与模块 scope）；工具链不进编译器闭包，但宏展开不需要 import。
 indexNote : {r : Row} -> String -> Eff r Int
 indexNote msg = pure (log! "debug" msg)
