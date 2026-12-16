@@ -3,7 +3,7 @@
 -- 物理路径由**包身份 + 模块名**决定：`<包状态>/<内建 Core 摘要>/elab/<pkgKey>/<模块名路径>.elab`。
 -- 命名空间把内建 `Core` 不同的编译器代际分开（见 `Vunac.Driver.StoreNs`）。
 -- 同一模块只有一个文件（覆盖写），不会因为输入变化无限积累旧世代；删除一个模块的源码后
--- 它的文件最多成为孤儿，可直接删除（只影响命中率，见 docs/reference/cache.md）。
+-- 它的文件最多成为孤儿，可直接删除（只影响命中率，见 docs/reference/compiler/cache.md）。
 --
 -- 内容寻址仍然保留，但从**文件名**搬到了**帧头**：文件是标准 `Store` framing，codec 写成
 -- `elab-unit 3@<输入摘要>`。输入摘要就是 `ClosureMod.cmAddr`（包身份 / 模块名 / 源摘要 /
@@ -56,7 +56,7 @@ elabUnitObjectCodec = "elab-unit 3"
 export elabUnitCodecOf : String -> String
 elabUnitCodecOf key = "${elabUnitObjectCodec}@${key}"
 
--- | 帧 tag 的域前缀（`Base.Store` 的 tag 族，见 docs/reference/cache.md「域与准入」）。
+-- | 帧 tag 的域前缀（`Base.Store` 的 tag 族，见 docs/reference/compiler/cache.md「域与准入」）。
 export elabUnitTagDomain : String
 elabUnitTagDomain = storeObjectTag "elab-unit"
 
@@ -68,7 +68,7 @@ elabUnitIdentityOf identity = hashHex identity
 -- | 当前编译器身份的帧 tag：`vuna-object 1/elab-unit/<身份摘要>`。
 --
 -- 身份进 tag 而不是 codec（输入摘要）：输入摘要仍只由**源码级**输入决定（`cmAddr` 与
--- `euDepHashes` 不掺二进制身份，见 docs/reference/cache.md）；但读侧比对 tag + codec，
+-- `euDepHashes` 不掺二进制身份，见 docs/reference/compiler/cache.md）；但读侧比对 tag + codec，
 -- 换编译器（`cache-tag` 变）时 tag 不符 ⇒ miss，`--explain` 也能据此报
 -- `stale:compiler-identity`。
 export elabUnitTagOf : String -> String

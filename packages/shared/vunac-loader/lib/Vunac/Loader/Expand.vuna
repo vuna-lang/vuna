@@ -8,8 +8,8 @@
 -- `Ast.synthNodeRef`（由调用点区间起点决定，见 `Ast.synthNodeIdBase`），实参保留自身
 -- span / id。于是任何生成节点都能按 id 反查到它是从哪个宏调用展开的（source map）。
 --
--- 内置宏（文本日志规范见 `docs/reference/logging.md`，事件规范见
--- `docs/reference/observability.md` §4.3）：
+-- 内置宏（文本日志规范见 `docs/reference/tooling/logging.md`，事件规范见
+-- `docs/reference/tooling/observability.md` §4.3）：
 --   * `log! "level" msg` → `if @vuna@log@on level scope then @vuna@log@emit level scope msg else 0`
 --     （`scope` 是本模块名，展开期烘入；关闭或被 `VUNA_LOG_SCOPE` 过滤时 `msg` 不求值）；
 --   * `mark! name` → `@vuna@obs@mark name`：瞬时标记事件（`VUNA_OBS` 分级开关；

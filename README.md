@@ -21,7 +21,7 @@ vuna 是一个函数式编程语言，本仓库是它的编译器与工具链。
 + 成员包 `packages/shared/plugin-kit/`（命令面协议与纯参数解析，包名 `vuna-plugin-kit`）
 + 成员包 `packages/tools/toolchain/`（产品工具链实现与命令接线表，二进制 `vuna-toolchain`）+ 语言内建层
 `packages/shared/core/`（`core`，源码 `Core`）+ 成员包 `packages/shared/base/`（`vuna-base`）。
-`bootstrap.lock` 指向上一版发布的自举产物（打包好的 stage3 编译器）——**信任锚点与产品工具链
+`bootstrap.lock` 指向上一版发布的自举产物（打包好的 stage3 编译器）——**自举锚点与产品工具链
 明确分开**；仓库不提交编译器源码的生成物，也不依赖外部编译器。
 
 > **AI agent 请先读 [AGENTS.md](AGENTS.md)**；架构与改动定位见
@@ -127,7 +127,7 @@ import）；无 manifest 时只有 base 上下文（`VUNA_BASE` 覆盖，否则�
 探测），ad-hoc 单文件自动获得 `Core` 并注入 `Base`。目录入口（`check/build <dir>`）只认该目录自己的
 manifest，不向上找。命令语义与包格式
 见 [packages.md](docs/reference/tooling/packages.md)，语言语义见
-[language.md](docs/reference/language.md)。
+[language/index.md](docs/reference/language/index.md)。
 
 ## 目录结构
 
@@ -150,19 +150,20 @@ manifest，不向上找。命令语义与包格式
 │       ├── cli/        # 入口包 vuna：只做插件发现与路由
 │       ├── toolchain/  # 产品工具链实现与命令接线表
 │       ├── toolkit-core/ toolkit-semantic/  # 共享工具库
-│       ├── fmt/ lint/ lsp/ repl/ cost/ gate/  # 命令插件与门禁执行器
+│       ├── fmt/ lint/ lsp/ repl/ cost/  # 命令插件
 │       ├── test/       # 测试引擎通用层
 │       ├── dev/        # vuna-dev：测试账本 / obs / 错误码 / IR dump
 │       ├── vunac-tool-api/  # 工具侧编译器投影 Vunac.Tool.*
 │       ├── target-wasm/     # wasm 后端插件
-│       └── json/ obs/
+│       ├── json/ obs/
+│       └── release/  # 发布检查
 ├── bootstrap.lock    # 自举锚点：上一版发布产物的版本 / 地址 / sha256（由 pin-bootstrap.sh 生成）
 ├── wasm-host/ # wasm 产物的 WASI preview1 宿主（Node / 浏览器共用）+ Node loader
 ├── checks/ledger/ # 测试账本与 suite 全局名单（各包 tests/ 有自己的 suite）
 ├── bench/     # 生成程序与编译器基准（nix run .#vuna-bench / .#vuna-perf / .#vuna-artifacts）
 ├── .agents/   # AI 规则（rules/）与场景技能（skills/）
 ├── vscode/    # VSCode 扩展（语法高亮 + LSP 客户端 + lint/fmt/check/build；提交 dist/）
-├── nix/       # 构建图（build/）+ CI 门禁（checks/）+ 自举 TCB 断言 + 开发工具
+├── nix/       # 构建图（build/）+ CI 门禁（checks/）+ 自举闭包断言 + 开发工具
 ├── docs/      # 分层文档（见 AGENTS.md 导航）
 ├── vuna.toml  # workspace 根（只有 [workspace] + 工具配置）；members 见文件
 └── flake.nix  # 输入与 outputs 委托（构建图在 nix/）
@@ -180,7 +181,7 @@ manifest，不向上找。命令语义与包格式
 
 1. **自举锚点必须能编译当前源码**：stage 0 是 `bootstrap.lock` 指向的已发布二进制，只由
    `scripts/release/pin-bootstrap.sh` 更新；
-2. **锚点只含 vunac 包入口闭包**：工具链不进 TCB（`nix/bootstrap/forbidden.txt`）；
+2. **锚点只含 vunac 包入口闭包**：工具链不进编译器闭包（`nix/bootstrap/forbidden.txt`）；
    自举链 fixed point：stage2 == stage3（二进制；`.s` 只做审计）；
 3. **效果原语返回 `Eff []` 动作**：`prim_*`（纯原语）没有 manifest
    门控——任何包都可直接调用；宿主效应原语是隐藏名（只有第一方包可引用），用户面只有 `Base.Effect.*` +

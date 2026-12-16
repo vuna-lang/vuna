@@ -211,7 +211,7 @@ diagnosticJson label lines d =
       if startsWith "LN_" d.diagCode then
         append
           withCode
-          [("codeDescription", JObj [("href", JStr "https://github.com/vuna-lang/vuna/blob/main/docs/reference/lint.md")])]
+          [("codeDescription", JObj [("href", JStr "https://github.com/vuna-lang/vuna/blob/main/docs/reference/tooling/lint.md")])]
       else
         withCode
     tags = lspTagsOf d.diagCode
@@ -573,7 +573,7 @@ findingDiagJson f =
         LintWarn => 2
         LintOff => 2
   in JObj
-    (append [("range", lspRange f.findingLine f.findingCol f.findingEndLine f.findingEndCol), ("severity", JNum sev), ("source", JStr "vuna")] $ append (if f.findingCode == "" then [] else [("code", JStr f.findingCode)]) $ append [("message", JStr f.findingMessage)] (if f.findingCode == "" then [] else [("codeDescription", JObj [("href", JStr "https://github.com/vuna-lang/vuna/blob/main/docs/reference/lint.md")])]))
+    (append [("range", lspRange f.findingLine f.findingCol f.findingEndLine f.findingEndCol), ("severity", JNum sev), ("source", JStr "vuna")] $ append (if f.findingCode == "" then [] else [("code", JStr f.findingCode)]) $ append [("message", JStr f.findingMessage)] (if f.findingCode == "" then [] else [("codeDescription", JObj [("href", JStr "https://github.com/vuna-lang/vuna/blob/main/docs/reference/tooling/lint.md")])]))
 
 -- ---------------------------------------------------------------
 -- 一次请求的完整诊断链

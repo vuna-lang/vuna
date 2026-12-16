@@ -217,7 +217,7 @@ cleanError e =
     pure 2
 
 -- | 内部：遍历时跳过的目录名：构建与仓库元数据（`.git` / `.direnv` / `node_modules` /
--- `result*` / `seed` 等）。名单真源在 `Vunac.Base.SkipDir`（清理角色），
+-- `result*` 等）。名单真源在 `Vunac.Base.SkipDir`（清理角色），
 -- `result-*` 兄弟目录按前缀再剪一次。
 skipCleanDir : String -> Bool
 skipCleanDir name = skipDirIn SRClean name || isResultSibling name

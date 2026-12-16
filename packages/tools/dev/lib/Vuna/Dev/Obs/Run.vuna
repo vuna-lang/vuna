@@ -16,7 +16,7 @@
 -- 只覆盖 `VUNA_OBS*` 这组 env；`--obs` / `--obs-level` 是运行时 argv，由子命令自己读，
 -- 这里不透传也不注入。子进程没产出 trace（level 0 / 忽略 env / 在开文件前失败退出）不是
 -- 错误：打印 `no trace file produced` 后仍返回子命令退出码。规范见
--- `docs/reference/observability.md` §2（开关）与 §7 `run`。
+-- `docs/reference/tooling/observability.md` §2（开关）与 §7 `run`。
 module Vuna.Dev.Obs.Run where
 
 import Base

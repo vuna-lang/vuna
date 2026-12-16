@@ -11,7 +11,7 @@
 --
 -- `cat` 只作信息字段不校验；时间戳单调只看同一 `pid` / `tid`，跨进程不比较；span 嵌套是否
 -- 与 `args.parent` 一致留给 summarize 的折叠规则，这里不重复判定。规范见
--- `docs/reference/observability.md` §3（事件模型）与 §7 `validate`。
+-- `docs/reference/tooling/observability.md` §3（事件模型）与 §7 `validate`。
 module Vuna.Dev.Obs.Validate where
 
 import Base
@@ -249,7 +249,7 @@ checkNames ((line, ev) :: rest) =
   let
     name = eventName ev
   in append
-    (if isKnownVunaEventName name then [] else [errorAt line "unknown vuna.* event name `${name}` (not in docs/reference/observability.md §3.3 vocabulary)"])
+    (if isKnownVunaEventName name then [] else [errorAt line "unknown vuna.* event name `${name}` (not in docs/reference/tooling/observability.md §3.3 vocabulary)"])
     (checkNames rest)
 
 -- ---------------------------------------------------------------

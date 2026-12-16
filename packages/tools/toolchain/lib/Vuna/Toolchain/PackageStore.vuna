@@ -13,7 +13,7 @@
 -- 清理才能只作用在包对象族上，不会误删其它状态。
 -- 对象 framing 复用 [Vunac.Base.Store]（同样的 magic / codec / 长度 / 内容地址校验），
 -- 但 tag 不含编译器指纹：包对象跨编译器版本复用（它们只是源码字节）。本模块只做读写与
--- 物化；**取包**（git / url）在 [Vuna.Toolchain.Fetch]，两者都不进 seed。
+-- 物化；**取包**（git / url）在 [Vuna.Toolchain.Fetch]，两者都不进编译器闭包。
 module Vuna.Toolchain.PackageStore where
 
 import Base

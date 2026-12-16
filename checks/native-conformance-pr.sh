@@ -32,7 +32,7 @@ export VUNA_BACKEND_TIMEOUT_SECS="${VUNA_BACKEND_TIMEOUT_SECS:-240}"
 export VUNA_BACKEND_SELFHOST_TIMEOUT_SECS="${VUNA_BACKEND_SELFHOST_TIMEOUT_SECS:-600}"
 export VUNA_BACKEND_MAX_FAILS="$MAX_FAILS"
 # 全量 stage 校验（`vuna.pass.native.validate`）：缺省只查首末两步；全量在插件墙钟上
-# 多约 2–4 %（读数见 docs/reference/native-selfhost.md），换来每一步的形状回归当场报出。
+# 多约 2–4 %（读数见 docs/reference/backends/native-selfhost.md），换来每一步的形状回归当场报出。
 export VUNA_STAGE_CHECK=all
 
 bash nix/tools/backend-check.sh \

@@ -19,7 +19,7 @@
 -- `--baseline` 的摘要是纯函数比较（`diffSummaries`），CI 用 `--threshold PCT`（缺省 10）判
 -- 回归，只看阶段表 `total`（含子）的差值与百分比。边界：不排序 `pid` / `tid`（按文件首现
 -- 顺序处理），不做跨进程合并，缺失 `ts` / `dur` 的事件被跳过（validate 已把它们报成 error，
--- 这里保持 best-effort）。规范见 `docs/reference/observability.md` §7 `summarize`。
+-- 这里保持 best-effort）。规范见 `docs/reference/tooling/observability.md` §7 `summarize`。
 module Vuna.Dev.Obs.Summarize where
 
 import Base

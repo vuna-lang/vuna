@@ -1,2 +1,2 @@
--- | 编译器入口标记：seed 身份按本包源闭包 + 依赖身份计算。
+-- | 编译器入口标记：编译器身份（`build-id`）按本包源闭包 + 依赖身份计算。
 module Vunac.Driver.Entry where

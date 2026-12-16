@@ -718,7 +718,7 @@ export ecPutCtorTbl : Ec -> HashMap String DtCtor -> Ec
 ecPutCtorTbl ec ctortbl2 = { ec | ecCtorTbl = ctortbl2 }
 
 -- 定义体求值结果没有缓存：按定义记忆化的前置安全检查比命中收益更贵（A/B −2~3%，
--- 见 docs/reference/performance.md），因此 `force` 每次 delta 展开都重新求值。
+-- 见 docs/reference/tooling/performance.md），因此 `force` 每次 delta 展开都重新求值。
 
 -- 元变量创建点登记表的读写（纯状态；调用方通过 Ec 线程）。
 
@@ -887,7 +887,7 @@ export refineLookup : Int -> List (Int, Value) -> Maybe Value
 refineLookup lvl [] = Nothing
 refineLookup lvl ((l, v) :: rest) = if l == lvl then Just v else refineLookup lvl rest
 
--- 在取用点把精化代入求值环境再 eval（闭包捕获环境，域/余域递归精化）。见 docs/reference/core.md。
+-- 在取用点把精化代入求值环境再 eval（闭包捕获环境，域/余域递归精化）。见 docs/reference/compiler/elaboration.md。
 export evalCtx : Ctx -> Term -> Value
 evalCtx ctx ty = eval (ctxEnv CtxEnvRefined ctx) ty
 

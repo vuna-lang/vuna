@@ -6,7 +6,7 @@
 --      （`nativeRtValueArity`，缺省回落到契约）必须一致；不一致会静默错配寄存器。
 --   2. 内联计划（`scalarPlanOf`）选中的标签必须与 `nativeRtTarget` 一致。
 --
--- 缺口语义与理由见 docs/reference/native.md。
+-- 缺口语义与理由见 docs/reference/backends/native.md。
 module RuntimeTable where
 
 import Base

@@ -1,4 +1,4 @@
--- | 文本日志的库层入口（规范见 `docs/reference/logging.md`）。
+-- | 文本日志的库层入口（规范见 `docs/reference/tooling/logging.md`）。
 --
 -- 这里是隐藏原语 `@vuna@log@*` 的薄包装：**纯函数、无 `Eff`**，深部纯函数照样能记录。
 -- 推荐在热路径用内置宏 `log! "level" msg`：宏带布尔门控，关闭或被 `VUNA_LOG_SCOPE`
@@ -49,7 +49,7 @@ logTrace scope text = logAt 4 scope text
 -- `VUNA_LOG_SCOPE` 门控，带时间戳写 stderr）后返回 `x`；值语义不变，只用于调试。
 -- 放在本模块而不是 `Base.Class.Show`：`dbgShow` 引用文本日志 runtime，而 `Base`
 -- 会导入 `Show`——放在 `Show` 会让每个程序（含纯程序）都链接日志 runtime。
--- 见 docs/reference/debugging.md §3。
+-- 见 docs/reference/tooling/debugging.md §3。
 export dbgShow : DebugShow a => a -> a
 dbgShow x =
   let
