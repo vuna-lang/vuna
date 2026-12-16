@@ -131,7 +131,7 @@ let
   # 自举锚点：`bootstrap.lock` 指向最近一次发布产出的 stage 3 编译器。nix 直接消费
   # 打包好的二进制（只校验 sha256），不重编编译器；`.s` 文件集只在发布侧做审计。
   # 口径见 docs/reference/compiler/bootstrap.md。
-  bootstrap = import ./bootstrap.nix { inherit lib; };
+  bootstrap = import ./bootstrap.nix { };
 
   bootstrapTarball =
     if bootstrap.local != "" then
