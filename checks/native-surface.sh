@@ -10,13 +10,30 @@
 #   2. `nativeBss` 里的宿主缓冲尺寸（路径/读/目录/栈下界等上限）；
 #   3. 内核路径与 `VUNA_NATIVE_*` env 键（`/proc/self/exe`、`/bin/sh`、cgroup 等）。
 #
+# 用法: sh checks/native-surface.sh OUT
+#       sh checks/native-surface.sh --record
+#   OUT       输出目录（由 vuna-dev checks 传入）
+#   --record  确认漂移后把当前平台面原子写回 checks/data/native-surface.baseline（在仓库根执行）
+#
 # 由 vuna-dev checks 调用：cwd 是已暂存的工作树，$1 是输出目录。
 set -eu
 
 # 基线必须与宿主 locale 无关（排序 / 字符类）。
 export LC_ALL=C
 
-OUT=${1:?usage: vuna-native-surface.sh OUT}
+usage() {
+  echo "usage: native-surface.sh OUT | native-surface.sh --record" >&2
+  exit 2
+}
+
+RECORD=0
+if [ "${1:-}" = --record ]; then
+  [ "$#" -eq 1 ] || usage
+  RECORD=1
+else
+  [ "$#" -eq 1 ] || usage
+  OUT=$1
+fi
 SRC=packages/compiler/vunac-native/lib/Vuna/Target/Native/Runtime.vuna
 LOG_SRC=packages/compiler/vunac-native/lib/Vuna/Target/Native/LogRuntime.vuna
 BASE=checks/data/native-surface.baseline
@@ -91,6 +108,29 @@ gen() {
     | sort -u
 }
 
+# 确认漂移后重录基线：同目录临时文件 + mv，中途失败不留半份基线。
+record_baseline() {
+  rec=$(mktemp "$(dirname "$BASE")/.native-surface.baseline.XXXXXX")
+  trap 'rm -f "$rec"' EXIT
+  gen >"$rec"
+  added=$(diff "$BASE" "$rec" | awk '/^> / { n++ } END { print n + 0 }')
+  removed=$(diff "$BASE" "$rec" | awk '/^< / { n++ } END { print n + 0 }')
+  keys=$(diff "$BASE" "$rec" | sed -n 's/^[<>] \([^ ][^ ]*\).*/\1/p' | sort -u | awk '
+    { if (NR <= 6) out = out (NR == 1 ? "" : ", ") $0; else if (NR == 7) out = out ", …" }
+    END { print out }')
+  cmp -s "$BASE" "$rec" || mv "$rec" "$BASE"
+  if [ "$added" -eq 0 ] && [ "$removed" -eq 0 ]; then
+    echo "native-surface: recorded $BASE (no changes)"
+  else
+    echo "native-surface: recorded $BASE (+$added -$removed lines; changed: $keys)"
+  fi
+}
+
+if [ "$RECORD" -eq 1 ]; then
+  record_baseline
+  exit 0
+fi
+
 mkdir -p "$OUT"
 gen > "$OUT/actual"
 
@@ -98,6 +138,6 @@ if diff -u "$BASE" "$OUT/actual" > "$OUT/diff"; then
   echo "native-surface: ok"
 else
   cat "$OUT/diff" >&2
-  echo "native-surface: 平台面基线漂移（确认改动后更新 $BASE）" >&2
+  echo "native-surface: 平台面基线漂移（确认改动后跑 sh checks/native-surface.sh --record 重录 $BASE）" >&2
   exit 1
 fi

@@ -3,27 +3,20 @@
 # 动机：AI agent 的改动成本 ≈ 必须读进上下文的字节数。代码可以按需读
 # （`vuna map find` + span 区间），但入口文档每轮对话都要读，所以单立预算。
 #
-# 指标定义见 checks/context-budget.sh。策略是「实测 × 1.5 余量」：
-# 预算按当时实测值上浮 50% 标定，用法是
-#   - 超过预算 ⇒ REGRESSION，CI 失败；
-#   - 达到预算的 70% ⇒ 打印 WARN（早期信号，不失败）。
-# 这样常规的文档/模块增长不触发复标定；压缩文档后仍按实测**下调**预算
-# （ratchet 只在下调方向约束）。
-
-# 文档类预算按当前实测复标定（2026-12 文档重构后）：AGENTS 227 / architecture 388 /
-# README 203 行、冷启动 65559 字节。入口文档只在必要时增长；超过预算先合并/删页，
-# 不要直接放宽。
+# 判定与指标定义见 `checks/context-budget.sh`：超过预算 ⇒ REGRESSION；达到预算的
+# 70% ⇒ WARN（早期信号，不失败）。
+#
+# 取值由 `sh checks/context-budget.sh --record` 按当前实测重录：每个指标取
+# min(现有预算, ceil(实测 × 1.5))，只收紧不抬高。预算不够时先合并 / 删页 / 拆模块，
+# 不要手改放宽；本文件的头部与取值都由该命令写出。
 coldstart_bytes 98000
 agents_lines 340
 arch_lines 580
 readme_lines 300
-# 参考页上限不再上浮：当前最大篇 tooling/testing.md 597 行；超过 900 行应拆分
-# 而不是继续放宽。
+# 单篇参考页上限：越界先拆分该页。
 max_ref_lines 900
-# 参考页总量只降不升：重建后的域目录用 find 统计，避免 `docs/reference/*.md`
-# glob 在子目录下静默失效。当前 40 页 / 805910 字节；新增页先合并旧页。
+# 参考页总量（find 统计 docs/reference/**/*.md，含子目录）：新增页先合并旧页。
 reference_bytes 1200000
 reference_pages 58
-# 单模块上限保持：当前最大 native `Module.vuna`（vunac/app）4975 行已接近单点阅读上限，
-# 再涨到 ~9900 行不可接受；继续增长应拆分模块而不是扩预算。
+# 单模块上限（各包 lib/ 与 vunac/app/Vuna 下的 .vuna）：越界先拆模块。
 max_module_lines 6594

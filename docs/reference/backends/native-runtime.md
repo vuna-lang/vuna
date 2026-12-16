@@ -294,7 +294,8 @@ codegen**（同一 IR 的产物逐字节确定）。判定只看已发射的指�
 `checks.ir-boundary` 保留形状与正向断言（`Native.Module` 必须 import `Ir`）。
 
 平台面的守卫：`checks.vuna-native-surface` 把 `Runtime` 的 syscall 站点、`.bss` 宿主缓冲尺寸
-与内核路径摊平成 `checks/data/native-surface.baseline`，平台知识的变化在 diff 里显形。
+与内核路径摊平成 `checks/data/native-surface.baseline`，平台知识的变化在 diff 里显形；
+确认改动后用 `sh checks/native-surface.sh --record` 重录基线（不手改）。
 
 ## 验证
 
