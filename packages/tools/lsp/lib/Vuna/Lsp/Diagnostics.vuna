@@ -605,19 +605,16 @@ diagnosticsForCached cache uri text =
           ErrC e => pure (cache, label, [e])
           OkC parsed =>
             case parsed.parsedFile of
-              SourceFile hdr imports _ _ _ _ _ _ =>
-                let
-                  -- 包入口路径（`<pkg>/app/Main.vuna`）按入口语义检查：即使写了
-                  -- `module Main where`，也不当库模块（入口是模块 `Main`，但 LSP 单文件
-                  -- 检查不写回它的接口）。
-                  modName =
-                    if isEntryModulePath label then
-                      Nothing
-                    else
-                      case hdr of
-                        Just (ModDecl n hasList items _ _ _ sp) => Just n
-                        Nothing => Nothing
-                in do
+              SourceFile _hdr imports _ _ _ _ _ _ =>
+                do
+                  -- 包内文件按路径与模块根得到模块名（`apps/` → `Apps.*`、`lib/` → 裸名）；
+                  -- app 入口仍走入口语义（不写回它的接口）。
+                  appEntryR <- contextAppEntryOfPath ctx label
+                  let
+                    modName =
+                      case appEntryR of
+                        OkC (Just _) => Nothing
+                        _ => fmap firstOf (moduleNameOfPathIn (contextScanRoots ctx) label)
                   checked <- checkDiagnostics cache label ctx text modName imports
                   case checked of
                     (cache2, warns, errs) =>

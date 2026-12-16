@@ -50,7 +50,7 @@ dtEvalFile ctx entry =
               ownDecls = resolved.rpDecls
               ownModules = resolved.rpModules
               decls = sealOpaqueDecls ownModules ownDecls
-            in Vunac.Base.Check.bind (elabProgramWithBuiltin ctx decls) evalDtMain
+            in Vunac.Base.Check.bind (elabProgramWithBuiltin ctx resolved.rpEntryMain decls) evalDtMain
       )
 
 -- REPL 的表达式求值：上下文 + program 源码 + 表达式源码。
@@ -148,7 +148,7 @@ dtEvalSourceIncremental ctx label source depIfaces cache =
 -- 测试判据：类别决定是否求值；纯 main 的值文本由 `evalDtMain` 渲染。
 testEntryOutcome : String -> DtProgram -> Check (String, String)
 testEntryOutcome entry prog =
-  case mainInfoOfDefs entry (dtProgDefs prog) of
+  case mainInfoOfProgram entry prog of
     ErrC e => ErrC e
     OkC info =>
       if isPureTestKind info.miKind then
@@ -172,7 +172,7 @@ dtEvalTestEntryFull ctx entry =
               loaderWarns = resolvedWarns resolved
               modules = moduleTopoOrder (secondOf parts)
               decls = append (concatMap moduleDeclsOf modules) (firstOf parts)
-            in Vunac.Base.Check.bind (elabProgramWithBuiltin ctx decls) (
+            in Vunac.Base.Check.bind (elabProgramWithBuiltin ctx resolved.rpEntryMain decls) (
                 \prog =>
                   let
                     checked = CheckedPackage prog (secondOf parts) (firstOf parts) [] $ append loaderWarns $ dtProgWarnings prog

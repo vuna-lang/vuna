@@ -53,10 +53,10 @@ mainInfoForName g =
     ErrC e => ErrC e
     OkC k => OkC (MainInfo k [])
 
--- | 从已精化的定义表判 main 的类别。
-export mainInfoOfDefs : String -> List DtDef -> Check MainInfo
-mainInfoOfDefs entry defs =
-  case findMainDef defs of
+-- | 从已精化的定义表判入口 main 的类别（`entryMain` 是入口绑定全名）。
+export mainInfoOfDefs : String -> String -> List DtDef -> Check MainInfo
+mainInfoOfDefs entry entryMain defs =
+  case findMainDef entryMain defs of
     Nothing => cgErr0At (Span entry 1 1 1 1 0 0) NoMain
     Just mainDef =>
       if mainActionKind (dtDefType mainDef) == "Eff" then
@@ -72,6 +72,13 @@ mainInfoOfDefs entry defs =
               _ => OkC (MainInfo "Other" [])
           _ => OkC (MainInfo "Other" [])
 
+-- | 从一个程序判入口 main 的类别（入口名来自 `dtProgEntryMain`）。
+export mainInfoOfProgram : String -> DtProgram -> Check MainInfo
+mainInfoOfProgram spanFile program =
+  case program.dtProgEntryMain of
+    Nothing => cgErr0At (Span spanFile 1 1 1 1 0 0) NoMain
+    Just entryMain => mainInfoOfDefs spanFile entryMain (dtProgDefs program)
+
 -- | 纯测试 main 的类别（结果值可直接比较）。
 export isPureTestKind : String -> Bool
 isPureTestKind kind = kind == "String" || kind == "Int" || kind == "Nat" || kind == "Bool"
@@ -83,42 +90,53 @@ isPureTestKind kind = kind == "String" || kind == "Int" || kind == "Nat" || kind
 export evalDtMain : DtProgram -> Check String
 evalDtMain program = evalDtMainCore program
 
+-- | 程序的入口绑定名：没有入口时 `NoMain`（与后端「没有 main 定义」同一诊断）。
+entryMainOfProgram : String -> DtProgram -> Check String
+entryMainOfProgram spanFile program =
+  case program.dtProgEntryMain of
+    Nothing => cgErr0At (Span spanFile 1 1 1 1 0 0) NoMain
+    Just name => OkC name
+
 -- 核心求值器对 `main` 的求值边界（含 Float）：
 --   - 纯 `main : Int/Nat/String/Bool/Float`：核心求值并展示值（Float 用
 --     `string_of_float` 规范文本，与产物一致）；
 --   - `main : Eff [] a`：**一律报错**。效果程序只走 compile + 运行。
 evalDtMainCore : DtProgram -> Check String
 evalDtMainCore program =
-  case findMainDef (dtProgDefs program) of
+  case program.dtProgEntryMain of
     Nothing => cgErr0 NoMain
-    Just mainDef =>
-      let
-        table = defTableOf (dtProgDefs program)
-        sols = solsEmpty
-        mainVal =
-          normalize (HashMap.fromList table) sols normalizeFuelBound $ VNeutral $ NGlobal "main" []
-      in if not (mainActionKind (dtDefType mainDef) == "") then
-        cgErr0 InterpCannotExecuteEffects
-      else
-        case mainVal of
-          VInt n => OkC (strFromInt n)
-          VNat n => OkC (strFromInt n)
-          VStr _s => OkC (showValue mainVal)
-          VBool _b => OkC (showValue mainVal)
-          VFloat x => OkC (showFloatOf x)
-          VCon _c _args =>
-            case natValueToInt mainVal of
-              Just n => OkC (strFromInt n)
-              Nothing => interpMainShow table sols mainVal
-          VType _ => interpMainShow table sols mainVal
-          VPi _ _ _ _ _ _ => interpMainShow table sols mainVal
-          VLam _ _ _ => interpMainShow table sols mainVal
-          VNeutral _ => interpMainShow table sols mainVal
-          VMeta _ _ => interpMainShow table sols mainVal
-          VApp _ _ => interpMainShow table sols mainVal
-          VCase _ _ => interpMainShow table sols mainVal
-          VProj _ _ _ _ _ => interpMainShow table sols mainVal
-          VIf _ _ _ => interpMainShow table sols mainVal
+    Just entryMain =>
+      case findMainDef entryMain (dtProgDefs program) of
+        Nothing => cgErr0 NoMain
+        Just mainDef =>
+          let
+            table = defTableOf (dtProgDefs program)
+            sols = solsEmpty
+            mainVal =
+              normalize (HashMap.fromList table) sols normalizeFuelBound
+                $ VNeutral $ NGlobal entryMain []
+          in if not (mainActionKind (dtDefType mainDef) == "") then
+            cgErr0 InterpCannotExecuteEffects
+          else
+            case mainVal of
+              VInt n => OkC (strFromInt n)
+              VNat n => OkC (strFromInt n)
+              VStr _s => OkC (showValue mainVal)
+              VBool _b => OkC (showValue mainVal)
+              VFloat x => OkC (showFloatOf x)
+              VCon _c _args =>
+                case natValueToInt mainVal of
+                  Just n => OkC (strFromInt n)
+                  Nothing => interpMainShow table sols mainVal
+              VType _ => interpMainShow table sols mainVal
+              VPi _ _ _ _ _ _ => interpMainShow table sols mainVal
+              VLam _ _ _ => interpMainShow table sols mainVal
+              VNeutral _ => interpMainShow table sols mainVal
+              VMeta _ _ => interpMainShow table sols mainVal
+              VApp _ _ => interpMainShow table sols mainVal
+              VCase _ _ => interpMainShow table sols mainVal
+              VProj _ _ _ _ _ => interpMainShow table sols mainVal
+              VIf _ _ _ => interpMainShow table sols mainVal
 
 -- 非内建 main 类型的展示。Elab 收尾已合成 `@vuna@main_show : T -> String`
 -- （`Elab.Driver.synthMainShow`），这里对 main 值应用它并打印结果字符串；与编译产物的
@@ -146,9 +164,10 @@ mainActionKind (TApp (TApp fn row _ _sp) _ _ _sp2) =
     _ => ""
 mainActionKind _ = ""
 
-findMainDef : List DtDef -> Maybe DtDef
-findMainDef [] = Nothing
-findMainDef (d :: rest) = if dtDefName d == "main" then Just d else findMainDef rest
+findMainDef : String -> List DtDef -> Maybe DtDef
+findMainDef _ [] = Nothing
+findMainDef entryMain (d :: rest) =
+  if dtDefName d == entryMain then Just d else findMainDef entryMain rest
 
 -- | 定义名 → 体（无体的定义不进表）。求值器与 `mainInfoOfDefs` 共用。
 export defTableOf : List DtDef -> List (String, Term)

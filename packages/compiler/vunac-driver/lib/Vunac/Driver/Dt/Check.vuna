@@ -48,11 +48,11 @@ export record CheckedPackage(..) where
 
 -- 未使用定义的豁免口径：入口包与库包同一条规则——`[export].modules` 的导出面不是
 -- 「未使用」；入口包里同样会声明导出模块（插件包既是可执行包又导出库模块）。
-checkDeclsWithWarns : PackageContext -> List Module -> List Diagnostic -> List Decl -> Check (List Diagnostic)
-checkDeclsWithWarns ctx modules loaderWarns decls =
+checkDeclsWithWarns : PackageContext -> List Module -> List Diagnostic -> Maybe String -> List Decl -> Check (List Diagnostic)
+checkDeclsWithWarns ctx modules loaderWarns entryMain decls =
   let
     _ = log! "info" "decls-ready"
-  in case obsCheck "vuna.elab" (\_ => elabProgramWithBuiltin ctx (obsPure "vuna.elab.rast" (\_ => decls))) of
+  in case obsCheck "vuna.elab" (\_ => elabProgramWithBuiltin ctx entryMain (obsPure "vuna.elab.rast" (\_ => decls))) of
     ErrC e => ErrC e
     OkC program =>
       let
@@ -109,7 +109,7 @@ dtCheckPartsWithProgram _pkg builtin loaded =
               ownDecls = resolved.rpDecls
               ownModules = resolved.rpModules
               decls = sealOpaqueDecls ownModules ownDecls
-            in case obsCheck "vuna.elab" (\_ => elabProgramWithIfaces builtin (obsPure "vuna.elab.rast" (\_ => decls))) of
+            in case obsCheck "vuna.elab" (\_ => elabProgramWithIfaces builtin resolved.rpEntryMain (obsPure "vuna.elab.rast" (\_ => decls))) of
               ErrC e => ErrC e
               OkC program =>
                 let
@@ -141,7 +141,7 @@ dtCheck ctx entry =
               ownModules = resolved.rpModules
               modules = ownModules
               decls = sealOpaqueDecls ownModules ownDecls
-            in checkDeclsWithWarns ctx modules loaderWarns decls
+            in checkDeclsWithWarns ctx modules loaderWarns resolved.rpEntryMain decls
       )
 
 -- 单文件检查的两个入口（`vuna check <file.vuna>`）。
@@ -243,14 +243,14 @@ dtCheckOursParts ctx resolved deps ifaces =
     preparedAux = concatMap euPreparedOf ifaces
     start = depStartOf deps
   in Vunac.Base.Check.bind
-    (dtElabFullWithPrepared (firstOf start) (secondOf start) termRecords preparedAux (decls))
+    (dtElabFullWithPrepared (firstOf start) (secondOf start) termRecords preparedAux resolved.rpEntryMain (decls))
     (
       \prog =>
         let
           -- 与 `assembleWithIfaces` / `dtFinishPackageScoped` 同一装配口径：依赖（含内建）
           -- 的 datas / defs / globals / insts / classes 全部并入，codegen 才能消费。
           assembledGlobals = dedupGlobals $ append (concatMap cachedGlobals deps) $ dtProgGlobals prog
-          assembled = DtProgram (append (concatMap cachedDatas deps) (dtProgDatas prog)) (append (concatMap cachedDefs deps) (dtProgDefs prog)) (dtProgGoals prog) (dtProgSols prog) assembledGlobals (append (concatMap cachedInsts deps) (dtProgInsts prog)) (append (concatMap cachedClasses deps) (dtProgClasses prog)) prog.dtProgNext prog.dtProgDepths (dtProgWarnings prog)
+          assembled = DtProgram (append (concatMap cachedDatas deps) (dtProgDatas prog)) (append (concatMap cachedDefs deps) (dtProgDefs prog)) (dtProgGoals prog) (dtProgSols prog) assembledGlobals (append (concatMap cachedInsts deps) (dtProgInsts prog)) (append (concatMap cachedClasses deps) (dtProgClasses prog)) prog.dtProgNext prog.dtProgDepths (dtProgWarnings prog) (dtProgEntryMain prog)
           -- codegen 的 check（擦除/名字/构造子护栏）需要依赖包的 datas（构造子与标签信息）；
           -- 只生成本包 defs（依赖包 body 不重精化、不重新生成）。
           allDatas = dtProgDatas assembled
@@ -378,7 +378,7 @@ dtIncrementalCheckedCore inp needPackage unusedFile =
     resolved = inp.diResolved
   in Vunac.Base.Check.bind (dtIncrementalSetup inp) (
       \s =>
-        Vunac.Base.Check.bind (dtElabFullWithPrepared s.dsStartEc s.dsStartGlobals s.dsTermRecords s.dsPrepared s.dsDecls) (
+        Vunac.Base.Check.bind (dtElabFullWithPrepared s.dsStartEc s.dsStartGlobals s.dsTermRecords s.dsPrepared (resolved.rpEntryMain) s.dsDecls) (
             \prog =>
               let
                 warns = append s.dsWarns $ append (dtProgWarnings prog) $ incrementalUnusedWarns ctx (resolvedModules resolved) (instSymsOf prog) (dtProgDatas prog) unusedFile $ dtProgDefs prog
@@ -431,6 +431,7 @@ dtFinishPackageScoped loaderWarns depCps cleanCps prog parts next =
         prog.dtProgNext
         prog.dtProgDepths
         (dtProgWarnings prog)
+        (dtProgEntryMain prog)
     warns = append loaderWarns (dtProgWarnings prog)
     checked = CheckedPackage assembled (secondOf parts) (firstOf parts) (cachedNamesOf depCps) warns
     allDatas =

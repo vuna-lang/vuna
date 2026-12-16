@@ -273,13 +273,51 @@ selectExecutable dir pkgs =
     pure (
         case executables of
           [only] => OkC only
-          [] => err "no executable package in workspace ${dir} (packages need app/Main.vuna): ${packageLabels pkgs}"
+          [] => err "no executable package in workspace ${dir} (packages need an app declaration): ${packageLabels pkgs}"
           many => err "multiple executable packages in workspace ${dir}: ${packageLabels many}; choose one with --package"
       )
 
--- | 内部：包是否可执行：入口 `app/Main.vuna` 是否存在。
+-- | 内部：包是否可执行：声明了至少一个 app（或存在隐式默认入口）。
 isExecutable : {r : Row} -> Package -> Eff (EffLabel FsOp :: r) Bool
-isExecutable pkg = pathExistsFile (packageEntry pkg)
+isExecutable pkg =
+  do
+    entriesR <- packageAppEntries pkg
+    pure (
+        case entriesR of
+          ErrC _ => False
+          OkC entries => length entries > 0
+      )
+
+-- | 内部：要运行/构建的 app：`--app-name` 优先，否则默认 app（`default`）或唯一 app。
+selectRunApp : {r : Row} -> Package -> Parsed -> Eff (EffLabel FsOp :: r) (Check (List AppEntry, AppEntry))
+selectRunApp pkg parsed =
+  do
+    entriesR <- packageAppEntries pkg
+    case entriesR of
+      ErrC e => pure (ErrC e)
+      OkC [] => pure (err "package ${packageLabel pkg} has no executable entry (declare [apps] or use app/Main.vuna)")
+      OkC entries =>
+        case flagValue parsed "app-name" of
+          Just name =>
+            case filterAppEntries (Just name) entries of
+              app :: _ => pure (OkC (entries, app))
+              [] => pure (err "no such app: ${name} (package ${packageLabel pkg})")
+          Nothing =>
+            case defaultAppOf entries of
+              Just app => pure (OkC (entries, app))
+              Nothing => pure (err "package ${packageLabel pkg} has multiple apps; choose one with --app-name (${join "," (map appEntryName entries)})")
+
+isDefaultApp : AppEntry -> Bool
+isDefaultApp entry = entry.appEntryName == "default"
+
+defaultAppOf : List AppEntry -> Maybe AppEntry
+defaultAppOf entries =
+  case filter isDefaultApp entries of
+    app :: _ => Just app
+    [] =>
+      case entries of
+        [only] => Just only
+        _ => Nothing
 
 -- | 内部：按效应谓词过滤列表（保持顺序）。
 filterEff : {r : Row} -> (a -> Eff r Bool) -> List a -> Eff r (List a)
@@ -347,22 +385,24 @@ runTarget parsed passthrough dir target =
     Just f => runError "${f} is only supported with --target native"
     Nothing =>
       do
-        executable <- isExecutable target
-        if not executable then
-          runError "package ${packageLabel target} has no executable entry (app/Main.vuna)"
-        else if flagSet parsed "no-build" then
-          execTarget prefix (targetNameOf parsed) passthrough target (flagValue parsed "out")
-        else
-          do
-            -- 编译器：`VUNAC` 优先（门禁 / 本地循环直接调编译器），其次产品 CLI `VUNA`，
-            -- 最后按 PATH 找 `vuna`。不能用 `envExecPath`：`run` 本身是 `vuna-toolchain`
-            -- 插件进程。
-            compilerEnv <- envGetEnv "VUNAC"
-            vunaEnv <- envGetEnv "VUNA"
-            let prog = if compilerEnv /= "" then compilerEnv else if vunaEnv == "" then "vuna" else vunaEnv
-            -- 构建不是被运行程序的输出：pack 的 stdout 转到 stderr，`run` 的 stdout 只留程序自己的。
-            buildCode <- childRunIn "." $ append ["sh", "-c", "exec \"$@\" 1>&2", "sh", prog, "pack", dir] $ append targetArgs $ append optFlag $ append releaseFlag $ append pkgFlag outFlag
-            if buildCode /= 0 then pure buildCode else execTarget prefix (targetNameOf parsed) passthrough target (flagValue parsed "out")
+        appR <- selectRunApp target parsed
+        case appR of
+          ErrC e => runError (diagText e)
+          OkC (entries, app) =>
+            if flagSet parsed "no-build" then
+              execTarget prefix (targetNameOf parsed) passthrough target entries app (flagValue parsed "out")
+            else
+              do
+                -- 编译器：`VUNAC` 优先（门禁 / 本地循环直接调编译器），其次产品 CLI `VUNA`，
+                -- 最后按 PATH 找 `vuna`。不能用 `envExecPath`：`run` 本身是 `vuna-toolchain`
+                -- 插件进程。
+                compilerEnv <- envGetEnv "VUNAC"
+                vunaEnv <- envGetEnv "VUNA"
+                let prog = if compilerEnv /= "" then compilerEnv else if vunaEnv == "" then "vuna" else vunaEnv
+                let appArgs = ["--app-name", app.appEntryName]
+                -- 构建不是被运行程序的输出：pack 的 stdout 转到 stderr，`run` 的 stdout 只留程序自己的。
+                buildCode <- childRunIn "." $ append ["sh", "-c", "exec \"$@\" 1>&2", "sh", prog, "pack", dir] $ append appArgs $ append targetArgs $ append optFlag $ append releaseFlag $ append pkgFlag outFlag
+                if buildCode /= 0 then pure buildCode else execTarget prefix (targetNameOf parsed) passthrough target entries app (flagValue parsed "out")
 
 -- | 内部：`--target` 的值，缺省为 `native`。
 targetNameOf : Parsed -> String
@@ -375,13 +415,13 @@ targetNameOf parsed =
 -- 再执行，传 `packageDir ++ "/.output/bin/..."` 会在相对 DIR 下被拼成两遍）。
 -- `--out DIR` 时产物在 DIR 下；相对 DIR 按调用方 cwd 解析成绝对路径
 -- （`childRunIn` 会 chdir 到包目录，绝对路径不受影响）。
-execTarget : {r : Row} -> List String -> String -> List String -> Package -> Maybe String -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Int
-execTarget prefix targetName passthrough target outM =
+execTarget : {r : Row} -> List String -> String -> List String -> Package -> List AppEntry -> AppEntry -> Maybe String -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Int
+execTarget prefix targetName passthrough target entries app outM =
   let
     pkgDir = packageDir target
-    name = packageName target
   in case outM of
-    Nothing => execArtifact prefix targetName passthrough pkgDir name ".output" "${pkgDir}/.output"
+    Nothing =>
+      execArtifact prefix targetName passthrough pkgDir entries app ".output" "${pkgDir}/.output"
     Just out =>
       do
         cwd <- envGetCwd
@@ -390,7 +430,8 @@ execTarget prefix targetName passthrough target outM =
           targetName
           passthrough
           pkgDir
-          name
+          entries
+          app
           (resolveOut cwd out)
           (resolveOut cwd out)
 
@@ -467,9 +508,13 @@ wasmEnvArgsGo (k :: rest) acc =
 -- | 内部：执行产物 —— wasm 目标跑 `node wasm-host/run.mjs <OUT>/main.wasm`（preopen 根是
 -- 进程 cwd，即包目录）；native 跑 `<OUT>/bin/<包名>`。产物或宿主缺失时打印
 -- 提示（先构建或去掉 `--no-build`）并返回 2。
-execArtifact : {r : Row} -> List String -> String -> List String -> String -> String -> String -> String -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Int
-execArtifact prefix targetName passthrough pkgDir name relOut absOut =
-  if targetName == "wasm" then
+execArtifact : {r : Row} -> List String -> String -> List String -> String -> List AppEntry -> AppEntry -> String -> String -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Int
+execArtifact prefix targetName passthrough pkgDir entries app relBase absBase =
+  let
+    relOut = appOutDirOf relBase entries app
+    absOut = appOutDirOf absBase entries app
+    name = app.appEntryBin
+  in if targetName == "wasm" then
     do
       exists <- pathExistsFile "${absOut}/main.wasm"
       if exists then
