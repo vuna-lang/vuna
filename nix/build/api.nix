@@ -1,7 +1,11 @@
 # 三方仓库的入口：构建 Vuna 包的派生（`mkVunaPackage`）与 nixpkgs overlay。
 #
 # 只列构建 / 组合需要的东西；不把内部派生名做成 API（那些走 `packages` / `internal`）。
-{ lib, all }:
+{
+  lib,
+  all,
+  overlayNames,
+}:
 let
   mkVunaPackage = (import ./mk-vuna-package.nix { inherit lib; }).mkVunaPackage;
 
@@ -21,15 +25,15 @@ let
     in
     {
       vuna = pick system "vuna";
-      vuna-fmt = pick system "vuna-fmt";
-      vuna-lint = pick system "vuna-lint";
-      vuna-lsp = pick system "vuna-lsp";
-      vuna-repl = pick system "vuna-repl";
-      vuna-test = pick system "vuna-test";
-      vuna-toolchain = pick system "vuna-toolchain";
       vunac-native = pick system "vunac-native";
       vunac-native-with-wasm = pick system "vunac-native-with-wasm";
-    };
+    }
+    // builtins.listToAttrs (
+      map (name: {
+        inherit name;
+        value = pick system name;
+      }) overlayNames
+    );
 in
 {
   inherit

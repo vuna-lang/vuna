@@ -7,27 +7,16 @@
   lib,
   e2eTools,
   packages,
+  plugins,
+  policy,
 }:
 let
-  # 自动化工具面：CLI + 插件目录，用 `VUNA_EXEC_PATH` 组合；不依赖产品捆绑包 `vuna`。
-  # 编译器用自举锚点（与库包 store、插件 identity 文件同源）。
-  automationPlugins = [
-    packages.vuna-toolchain
-    packages.vuna-fmt
-    packages.vuna-lint
-    packages.vuna-cost
-    packages.vuna-lsp
-    packages.vuna-repl
-    packages.vuna-test
-    packages.vunac-bootstrap
-    packages.vuna-target-wasm
-  ];
-
-  automation = {
-    cli = packages.vuna-cli;
-    dev = packages.vuna-dev;
-    execPath = lib.concatMapStringsSep ":" (p: "${p}/bin") automationPlugins;
-  };
+  # 自动化工具面：自举锚点编译器 + 策略表里 `automation = true` 的插件，用
+  # `VUNA_EXEC_PATH` 组合；不依赖产品捆绑包 `vuna`。编译器用锚点，与库包 store、
+  # 插件 identity 文件同源。
+  automationExecPath = lib.concatMapStringsSep ":" (p: "${p}/bin") (
+    [ packages.vunac-bootstrap ] ++ map (dir: plugins.byDir.${dir}) (policy.select "automation" true)
+  );
 
   # 工作树里的内建 `Core` 产物是构建输出（不入库）：一份完整精化接口、一份表面投影
   # （导出表 + fixity）。进入 devShell 时刷一遍，保证自检 / 工具面读到的包源码完整；
@@ -49,30 +38,17 @@ let
     let
       pluginPackages = [
         packages.vunac-bootstrap
-        packages.vuna-fmt
-        packages.vuna-lint
-        packages.vuna-test
-        packages.vuna-toolchain
-        packages.vuna-dev
-        packages.vuna-target-wasm
+      ]
+      ++ map (dir: plugins.byDir.${dir}) (policy.select "checkShell" "always")
+      ++ lib.optionals toolsScope (map (dir: plugins.byDir.${dir}) (policy.select "checkShell" "tools"))
+      ++ [
         packages.vuna-builtin-artifact
         packages.vuna-native-ir
-        packages.vuna-release
-      ]
-      ++ (
-        if toolsScope then
-          [
-            automation.cli
-            packages.vuna-cost
-            packages.vuna-lsp
-            packages.vuna-repl
-          ]
-        else
-          [ ]
-      );
+      ];
+      # 编译器侧的 shell 只给自己选定的后端插件（tools 侧拿全量）。
       execPath =
         if toolsScope then
-          automation.execPath
+          automationExecPath
         else
           lib.concatMapStringsSep ":" (p: "${p}/bin") [ packages.vuna-target-wasm ];
     in
@@ -99,7 +75,7 @@ let
         export VUNA_LINT="${packages.vuna-lint}/bin/vuna-lint"
         export VUNA_TEST="${packages.vuna-test}/bin/vuna-test"
         export VUNA_TOOLCHAIN="${packages.vuna-toolchain}/bin/vuna-toolchain"
-        ${lib.optionalString toolsScope ''export VUNA="${automation.cli}/bin/vuna"''}
+        ${lib.optionalString toolsScope ''export VUNA="${packages.vuna-cli}/bin/vuna"''}
         ${lib.optionalString toolsScope ''export VUNA_COST="${packages.vuna-cost}/bin/vuna-cost"''}
         ${lib.optionalString toolsScope ''export VUNA_LSP="${packages.vuna-lsp}/bin/vuna-lsp"''}
         ${lib.optionalString toolsScope ''export VUNA_REPL="${packages.vuna-repl}/bin/vuna-repl"''}
