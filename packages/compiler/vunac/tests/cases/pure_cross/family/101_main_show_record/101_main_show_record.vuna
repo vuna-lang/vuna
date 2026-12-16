@@ -1,0 +1,10 @@
+import Base
+-- main 的结果类型不是内建展示类型：入口展示走 Elab 收尾合成的 `@vuna@main_show`
+-- （Show 字典投影），native 与 wasm 产物都打印这条路径的文本。
+record Point where
+  x : Int
+  y : Int
+deriving (Show)
+
+main : Point
+main = Point { x = 3, y = 4 }
