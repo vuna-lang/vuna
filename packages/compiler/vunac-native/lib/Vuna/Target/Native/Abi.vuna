@@ -343,7 +343,7 @@ export nativeThreadBlockSinceOff : Int
 nativeThreadBlockSinceOff = nativeThreadBlockCacheOff + 8 * nativeThreadBlockCacheClasses
 
 -- | 本线程 nursery 的当前段、bump 指针与段尾。分配从 `[cur, end)` 里按块切；
---   段满后换新段（见 `native-threads.md`「分配」）。
+--   段满后换新段（见 `native-runtime.md`「线程并行的堆结构」）。
 export nativeThreadBlockNurserySegOff : Int
 nativeThreadBlockNurserySegOff = 160
 
