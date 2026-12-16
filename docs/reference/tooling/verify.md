@@ -213,12 +213,6 @@ CI 仍直接调用 `vuna-dev verify`：plan 与 run 对同一 profile 产出同�
 | CI 合并队列 | `vuna-dev verify run --profile merge` |
 | CI bump 全量 | `vuna-dev verify run --profile bump --check <ref>` |
 
-```console
-nix develop .#check -c vuna-dev verify run --profile edit
-nix develop .#check -c vuna-dev verify plan --profile pr --json
-nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main --host
-```
-
 ## 登记与分片
 
 check 的唯一登记是 `checks/specs/<name>.toml`：`[check]` 写 `name` / `cost` / `tags` /
@@ -274,16 +268,3 @@ CI 不得用 `--host` 把缺依赖降级为跳过。
 3. **唯一性**：同一 profile + 同一改动得到同一份计划；检查 id 唯一，不重复执行。
 4. **无静默漏检**：未被选中、被 `deferred` 或被 `skip(env)` 的检查都显式记录，不因过滤、
    分片或环境缺失而无声消失。
-
-## 词汇表
-
-| 旧词 | 新词 | 说明 |
-| --- | --- | --- |
-| `tier` | `cost` | 按耗时分为 `fast` / `standard` / `slow` |
-| `smoke` | `样本`（`sample`） | `pr` 中抽取的 `slow` 子集，不是独立层级 |
-| `slices` | `slow` / 包选择 | 由 cost 与 `triggers.packages` / `triggers.kinds` 表达 |
-| `gate` | `check` | 单条登记检查 |
-| `suite 组` | `profile` | 选择规则与预算的集合 |
-| `pr 组` | `profile pr` | 由 profile 选择，而非固定分组 |
-
-`suite` 只保留「测试套件」这一含义，不再指门禁分组。profile 取代按固定分组枚举执行的做法。

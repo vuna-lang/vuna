@@ -7,26 +7,15 @@
 
 ## 命令面的分层
 
-命令面按「入口 / 协议 / 工具链」三层分布：
+入口 `Vuna.Cli`（发现 / 帮助 / 路由）只带 `help` / `version`；产品命令表
+`Vuna.Toolchain.Commands` 是**单一真源**（路径、分组、用法、flag 表），`Vuna.Toolchain.Wiring`
+做路径 → 实现接线。`Vuna.Plugin.*`（`plugin-kit`）提供纯参数解析、近邻建议、错误出口、帮助
+渲染与 describe v1；`Vuna.Toolkit.Cli.Args` 是工具侧门面。
 
-| 模块 | 所属 | 职责 |
-| --- | --- | --- |
-| `Vuna.Plugin.Command` | `plugin-kit` | 命令面数据模型（`Cmd` / `Group` / `FlagDoc` / `ArgSpec`）与表查询 |
-| `Vuna.Plugin.Args` / `Parse` / `Suggest` | `plugin-kit` | 纯参数解析与近邻建议（不认识「已删 flag」，提示由调用方注入） |
-| `Vuna.Plugin.Err` / `Help` | `plugin-kit` | 错误出口与帮助渲染（表由调用方传入） |
-| `Vuna.Plugin.Describe` | `plugin-kit` | describe 协议 v1 的渲染与解析 |
-| `Vuna.Cli` / `Vuna.Cli.Discover` | `cli`（入口） | 命令发现、帮助总览、路由；只带 `help` / `version` |
-| `Vuna.Toolchain.Commands` | `toolchain` | 产品命令表（路径、分组、摘要、用法、flag 表）——**单一真源** |
-| `Vuna.Toolchain.Wiring` | `toolchain` | 路径 → 实现接线表；插件入口（describe / help / dispatch） |
-| `Vuna.Toolchain.Help` | `toolchain` | 工具链侧帮助（`Spec` + 编译器命令转发） |
-| `Vuna.Toolkit.Cli.Args` | `toolkit` | 门面：解析失败转 `Check` 文案、工具侧已删 flag 提示、读盘守卫 |
-| `Vuna.Toolchain.Err` | `toolchain` | 工具命令错误出口 |
-| `Vuna.Cli.<Cmd>` | 各命令包 | 各命令族的参数校验与目录展开 |
-| `Vuna.Fmt` / `Vuna.Lint` / `Vuna.Toolchain.Doc` / … | `fmt` / `lint` / `toolchain` | 工具实现 |
-
-命令实现只调用 `Vuna.Toolchain.Commands.parseCmdArgs`：flag 表来自命令表，未知 flag 的校验与
-帮助文本不会各写一份。新增命令 = 命令表一条 + Registry 一条；`packages/tools/cli/tests/cases/14_cli_*/case.toml`
-逐条跑 `vuna help <path>` 与分组命令，漏接线会红。
+命令实现只调 `Vuna.Toolchain.Commands.parseCmdArgs`：flag 表与未知 flag 校验不会各写一份。
+新增命令 = 命令表一条 + Registry 一条，
+`packages/tools/cli/tests/cases/14_cli_*/case.toml` 逐条跑 `vuna help <path>` 与分组命令，漏
+接线会红。
 
 ## 插件发现
 
@@ -134,34 +123,21 @@ vuna help [<command>...]
 `--all`（三者全开）；多个 flag 可叠加，例如 `--lib --app` 只查库面 + 入口。没有 `[export]`
 也没有 `lib/` 的纯入口包在未给 scope flag 时回退到 `--app`。
 
-`check --tests` 在测试文件 ≥ 20 个时先按 lib 面 check 一次（缓存命中时只读对象库）把本包与
-测试依赖的接口落盘，再逐文件增量精化（只精化当前模块，接口按该文件的 import 闭包读）；
-更少的文件预热反而比逐文件全量贵，不走预热。
-
-文件 ≥ 8 个时按进程分片：按 import 闭包大小装箱，片数默认按核数、`VUNA_CHECK_SHARDS=N`
-可覆盖（`0` / `1` = 不分片）；workspace 根会按依赖层把核数均分给成员，避免同层成员各起满核
-分片。分片只读接口、不写对象库，父进程按片序拼接 stdout，所以输出顺序与是否分片无关。
-未预热的包在片内仍是逐文件全量路径。
+`check --tests` 在测试文件 ≥ 20 个时先按 lib 面把接口落盘，再逐文件增量精化（更少的文件预热
+反而更贵）。文件 ≥ 8 个时按 import 闭包装箱做进程分片，片数默认按核数、`VUNA_CHECK_SHARDS=N`
+覆盖（`0` / `1` = 不分片）；分片只读接口、按片序拼 stdout，输出顺序与是否分片无关。
 
 `vuna-dev`（仓库专用，默认帮助只列一行入口）：
 
 ```text
-vuna-dev verify run --profile NAME [...]  仓库门禁入口；`verify plan` 只看计划（需要 VUNA_DEV）
-vuna-dev map | map find <M> | map impact <M>   源码符号索引（定义 / 引用 / 影响面）
-                                               （实现 `Vuna.Toolchain.Inspect.Map`，`vuna run` 与 sidecar `run` 也用它）
-vuna-dev api <Module.name>          模块签名面
-
-vuna-dev errors list [PREFIX] | errors explain <CODE> | errors gen [ROOT]   错误码查询 / 文档生成
-vuna-dev macro FILE [--json]        内置宏调用表 / 展开合成 id
-vuna-dev ir dump [--after …] DIR    IR 调试视图
-vuna-dev changed [--base REV] [--json]  按 git diff 分类改动（code/test/ci/docs/…）并用包图算受影响包
-vuna-dev obs run|summarize|validate|convert
+vuna-dev verify run|plan [...]        仓库门禁入口（需要 VUNA_DEV）
+vuna-dev map find|impact <M>          源码符号索引；vuna-dev api <Module.name> 模块签名面
+vuna-dev errors list|explain|gen      错误码查询 / 生成；vuna-dev changed 按 diff 算受影响包
+vuna-dev macro FILE | ir dump DIR | obs run|summarize|validate|convert
 ```
 
-**为什么这样分组**：顶层只放「用户在自己项目上会跑的命令」。conformance suite 的
-family / cost / matrix 词汇、`VUNA_OBS` 自采样、错误码枚举文档生成都只对 vuna 仓库成立，
-放进 `dev` 后产品帮助只有十几行。边界由 `checks/lib/product-boundary.sh` 守卫：
-产品侧模块不得 import `Vuna.Dev.Cli`，顶层分发表是唯一同时接两侧的地方。
+顶层只放用户在自己项目上跑的命令；conformance 词汇、自采样与错误码生成只对 vuna 仓库成立。
+边界由 `checks/lib/product-boundary.sh` 守卫（产品侧不得 import `Vuna.Dev.Cli`）。
 
 ## flag 词汇
 
@@ -326,43 +302,15 @@ error。调试与运行时错误的整体工作流见 [debugging.md](debugging.m
 
 ## 诊断码
 
-诊断输出带**错误码**：Elab/代码生成为 `文件:行:列: [CODE] 消息`（代码生成无位置则无
-`行:列:`），lint 为 `路径:行:列: [CODE] 规则: 消息`。域前缀：
+诊断输出带**错误码**：Elab / 代码生成为 `文件:行:列: [CODE] 消息`（无位置则略），lint 为
+`路径:行:列: [CODE] 规则: 消息`。域前缀：`TC_`（精化 / 终止性 / 覆盖性）、`CG_`（代码生成 /
+Driver）、`LX_` / `PS_`（词法 / 语法）、`RN_`（名字解析）、`PKG_`（清单 / 包图）、`LD_`
+（Loader）、`IC_`（编译器内部错误，exit 70）、`TOOL_`（工具失败，无 span，exit 2）、`UN_`
+（warning）、`LN_` / `FX_`（lint 规则与修复）。逐码说明、真源与当前全集用
+`vuna-dev errors list|explain` 查（生成物 `errors.md`）。
 
-| 域 | 含义 | 真源 |
-| --- | --- | --- |
-| `TC_` | Elab 精化 / 终止性 / 覆盖性诊断 | `packages/shared/compiler-base/lib/Vunac/Base/ErrorCatalog/Elab.vuna` |
-| `CG_` | 代码生成 / Driver / Dt 诊断 | `Base/ErrorCatalog/Codegen.vuna` |
-| `LX_` | 词法诊断 | `Base/ErrorCatalog/LexParse.vuna` |
-| `PS_` | 语法诊断 | 同上 |
-| `RN_` | 名字解析（import/export/限定名/构造子/类型名） | `Base/ErrorCatalog/Resolve.vuna` |
-| `PKG_` | `vuna.toml` 清单解析/校验、包图 | `Base/ErrorCatalog/Package.vuna` |
-| `LD_` | Loader / 包 / 加载诊断 | `Base/ErrorCatalog/Load.vuna` |
-| `IC_` | 编译器内部错误（不变量/燃料耗尽；internal compiler error，exit 70） | `Base/ErrorCatalog/Internal.vuna` |
-| `TOOL_` | 工具命令失败（CLI / 插件参数、输入、环境；无源码 span，exit 2） | `Base/ErrorCatalog/Tool.vuna` |
-| `UN_` | 告警（未使用/冗余/遮蔽；severity = warning） | `Base/ErrorCatalog/Usage.vuna` |
-| `LN_` | lint 规则 | `packages/tools/lint/lib/Vuna/Lint/Diagnostics.vuna` |
-| `FX_` | 错误修复规则（从可修复 `LN_` 推导，`FX_` + 规则名去 `-`） | `packages/tools/lint/lib/Vuna/Lint/Diagnostics.vuna` |
-
-约定：符号**语义稳定**；同语义消息**共享**一个符号；**一个码只承载一种语义**。没有
-「诊断码只增不删」约定：vuna 未发布、无兼容义务，允许删除/重命名码（同步目录与夹具）。
-
-内部不变量已收进 `IC_`（`icFuel`/`icInternal`）；**工具/构建/清单错误**用 `err`，码为
-`TOOL_Error`（阶段 = Tool，exit 2，无源码 span）。
-**错误包装器**（给下层错误加上下文，如 `in \`<def>\`: <inner>`、`json: <inner>`）、
-**工具链 CLI 错误**（`no such symbol` / `file not found` / `json: ...` 等）不属编译器诊断。
-
-**真源是域枚举**：`Base.ErrorCatalog.Elab` / `Base.ErrorCatalog.Codegen` 的 `TcError` / `CgError` 是 `Nat` 索引
-族（构造子 payload 是诊断的实际值），**arity 由类型索引在编译期锁定**；每个域另有闭合码枚举
-（`TcCode` / `CgCode` …，`deriving (Show, Enumerate)`，构造子名就是码文本），模板与说明按码
-穷尽匹配，`tcAll` / `cgAll` 由 `allValues` 推导。报错点统一用 `tcErr0/1/2`、`cgErr0/1`、
-`lexErr0`、`psErr0/1` 抛出。诊断的数据模型、结构化通道、渲染视图与 LSP 映射见
-[diagnostics.md](../compiler/diagnostics.md)。
-
-**完整清单**由 `vuna-dev errors gen [ROOT]` 遍历上述枚举表生成到
-`ROOT/docs/.generated/errors.md` 与同源目录 JSON `ROOT/docs/.generated/errors.json`
-（code/severity/阶段/category/message/desc；默认 ROOT=`.`）。生成物 gitignored、
-**勿手改**；重跑幂等。
+约定：符号**语义稳定**，同语义消息共享一个符号，一个码只承载一种语义。没有「只增不删」约定：
+vuna 未发布，允许删除 / 重命名码（同步目录与夹具）。
 
 ### `--explain`
 
@@ -374,11 +322,9 @@ error。调试与运行时错误的整体工作流见 [debugging.md](debugging.m
 ### warning 与 `check --fix`
 
 `vuna check` 的 warning（`UN_` 域）默认静默：`-W`/`--warnings` 打开显示，`--deny-warnings`
-显示并把退出码提升为 1（源码检查本身仍成功）。`check` 默认只查 `--lib`；仓内门禁
-`checks.vuna-typecheck-all`（merge / bump）跑 `vuna check --lib --app --deny-warnings .`
-（本地 `pre-commit` 只查 staged 源码，全仓口径由 CI `vuna-hygiene` 兜底）；
-PR 门禁按分区跑 `vuna-typecheck-compiler` / `vuna-typecheck-tools`（各自的包闭包），
-保持入口 + 库面覆盖（测试面的编译由 suite / `vuna test` 负责）。warning 与 error 同级。
+显示并把退出码提升为 1（源码检查本身仍成功）。`check` 默认只查 `--lib`；仓内门禁在 merge /
+bump 跑 `vuna check --lib --app --deny-warnings .`，PR 门禁按分区跑 `vuna-typecheck-compiler` /
+`vuna-typecheck-tools`（见 [verify.md](verify.md)）。warning 与 error 同级。
 
 `vuna check --fix` 应用 warning 的 machine-applicable suggestion，放行 `UN_UnusedImport`
 （删 import，独占一行时连行删除）、`UN_UnusedBinder`（binder 改名加 `_`）、
