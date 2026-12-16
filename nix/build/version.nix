@@ -82,7 +82,10 @@ let
     if n == 0 then
       true
     else if n == 1 then
+      # `packages` 必须在这里放行：目录本身被滤掉时，后面的 `top == "packages"` 分支永远
+      # 到不了，整棵包源码会从摘要里消失。
       lib.elem top [
+        "packages"
         "nix"
         "wasm-host"
         "flake.nix"
