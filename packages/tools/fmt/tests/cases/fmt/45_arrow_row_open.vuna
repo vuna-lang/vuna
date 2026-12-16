@@ -1,0 +1,17 @@
+-- 箭头效应行：开行尾 `{F | e}` / `{ | e}` 与单条目 `{e}` 是三种不同写法。
+open : Int ->{ConsoleOp | e} Int
+open x = x
+
+openMany : Int ->{ConsoleOp, ClockOp | e} Int
+openMany x = x
+
+-- 零条目开行：`{ | e}` 是尾变量，`{e}` 是名叫 `e` 的单个条目。
+openEmpty : Int ->{ | e} Int
+openEmpty x = x
+
+entryOnly : Int ->{e} Int
+entryOnly x = x
+
+-- 开行与闭行在同一条箭头链上不互相影响。
+chain : Int ->{ConsoleOp | e} Int ->{} Int -> Int
+chain x = open

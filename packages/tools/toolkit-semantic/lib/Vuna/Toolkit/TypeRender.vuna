@@ -53,9 +53,10 @@ renderTypeAppFuel fuel (ty@(EApp (EVar op _) [a, b] _)) =
     case b of
       EApp (EVar marker _) [row, body] _ =>
         if marker == reservedText RsArrowRow then
-          case listElems row of
-            Just elems => "${renderTypeArgFuel (fuel - 1) a} ->{${join ", " (map (renderTypeFuel (fuel - 1)) elems)}} ${renderTypeFuel (fuel - 1) body}"
-            Nothing => "${renderTypeArgFuel (fuel - 1) a} -> ${renderTypeFuel (fuel - 1) b}"
+          case listLitParts row of
+            Just (elems, tail) => if isNilListTail tail then "${renderTypeArgFuel (fuel - 1) a} ->{${join ", " (map (renderTypeFuel (fuel - 1)) elems)}} ${renderTypeFuel (fuel - 1) body}" else "${renderTypeArgFuel (fuel - 1) a} ->{${join ", " (map (renderTypeFuel (fuel - 1)) elems)} | ${renderTypeFuel (fuel - 1) tail}} ${renderTypeFuel (fuel - 1) body}"
+            -- 零条目开行 `{ | e}` 的行表达式就是尾变量本身。
+            Nothing => "${renderTypeArgFuel (fuel - 1) a} ->{ | ${renderTypeFuel (fuel - 1) row}} ${renderTypeFuel (fuel - 1) body}"
         else
           "${renderTypeArgFuel (fuel - 1) a} -> ${renderTypeFuel (fuel - 1) b}"
       _ => "${renderTypeArgFuel (fuel - 1) a} -> ${renderTypeFuel (fuel - 1) b}"
@@ -94,22 +95,7 @@ reservedTypeAtomText (r@(RsDoBind _)) = reservedText r
 reservedTypeAtomText (r@(RsDoIgnore _)) = reservedText r
 reservedTypeAtomText (r@(RsFieldSel _ _)) = reservedText r
 
--- | 内部：列表字面量的元素表（只认保留名；`::` 中缀链不走这里）。
-listElems : Expr -> Maybe (List Expr)
-listElems (EVar name _) =
-  case classify name of
-    Just RsListNil => Just []
-    _ => Nothing
-listElems (EApp (EVar cons _) [h, t] _) =
-  case classify cons of
-    Just RsListCons =>
-      case listElems t of
-        Just rest => Just (h :: rest)
-        Nothing => Nothing
-    _ => Nothing
-listElems _ = Nothing
-
--- | 内部：列表字面量的尾段——`Nil` 结尾给 `"]"`，每个 cons 头给 `", <元素>"`。只认保留名
+-- | 内部：列表 / 行字面量的尾段——`Nil` 结尾给 `"]"`，每个 cons 头给 `", <元素>"`。只认保留名
 -- （parser 的 `[..]` 形状）；`::` 链不走这里，保持中缀。
 listTailTextFuel : Int -> Expr -> Maybe String
 listTailTextFuel fuel expr =

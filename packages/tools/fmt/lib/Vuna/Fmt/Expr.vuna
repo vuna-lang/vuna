@@ -580,30 +580,24 @@ renderHandlePatsTail fuel [] = ""
 renderHandlePatsTail fuel (p :: rest) = " ${renderPatGo fuel p}${renderHandlePatsTail fuel rest}"
 
 listExprElems : Expr -> Maybe (List Expr)
-listExprElems (EVar name _) =
-  case classify name of
-    Just RsListNil => Just []
-    _ => Nothing
-listExprElems (EApp (EVar name _) [a, rest] _) =
-  case classify name of
-    Just RsListCons => listExprCons a rest
-    _ => Nothing
-listExprElems _ = Nothing
-
--- | 内部：cons 链展开的辅助：把 `a : rest` 接在 `rest` 展开出的元素前面。
-listExprCons : Expr -> Expr -> Maybe (List Expr)
-listExprCons a rest =
-  case listExprElems rest of
-    Just elems => Just (a :: elems)
+listExprElems e =
+  case listLitParts e of
+    Just (elems, tail) => if isNilListTail tail then Just elems else Nothing
     Nothing => Nothing
 
 -- | 内部：箭头效应行的标记文本。`a ->{F, G} b` 的 codomain 是
--- `@vuna@arrow@row [row, b]`；把行元素拼进运算符标签（`->{F, G}`）。
+-- `@vuna@arrow@row [row, b]`；把行元素与开行尾拼进运算符标签
+-- （`->{F, G}` / `->{F | e}` / `->{ | e}`）。
 arrowRowLabelText : String -> Expr -> String
 arrowRowLabelText label row =
-  case listExprElems row of
-    Just elems => label ++ "{" ++ joinComma (map rowEntryText elems) ++ "}"
-    Nothing => label
+  case listLitParts row of
+    Just (elems, tail) =>
+      if isNilListTail tail then
+        label ++ "{" ++ joinComma (map rowEntryText elems) ++ "}"
+      else
+        label ++ "{" ++ joinComma (map rowEntryText elems) ++ " | " ++ rowEntryText tail ++ "}"
+    -- 零条目开行 `{ | e}` 的行表达式就是尾变量本身。
+    Nothing => label ++ "{ | " ++ rowEntryText row ++ "}"
 
 -- | 内部：行条目文本（parser 只产生名字；保留标记按原子文本还原）。
 rowEntryText : Expr -> String

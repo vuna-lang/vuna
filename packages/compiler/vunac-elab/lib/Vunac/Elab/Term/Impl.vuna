@@ -1569,15 +1569,16 @@ inferArrowFuel fuel globals ctx ec dom cod sp =
         )
 
 -- | 箭头效应行的精化：按 `Row` 期望族展开行表达式（裸标签包成 `EffLabel`），
--- 再按 `Row` 检查。行里的名字已由 Loader 解析，未知名沿用其诊断。
+-- 再按 `Row` 检查。开行尾的尾变量同样按 `Row` 检查（kind 不对报现有不匹配诊断）；
+-- 行里的名字已由 Loader 解析，未知名沿用其诊断。
 arrowRowTermFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Check (Term, Ec)
 arrowRowTermFuel fuel globals ctx ec rowExpr =
   if fuel <= 0 then
     icFuel "inference"
   else
     Vunac.Base.Check.bind (
-        case listLitElems rowExpr of
-          Just elems => expandListLit ec effRowFamilyName elems (exprSpan rowExpr)
+        case listLitParts rowExpr of
+          Just (elems, tail) => expandRowLit ec elems (openRowTail tail) (exprSpan rowExpr)
           Nothing => OkC rowExpr
       ) (\rowE => checkEFuel (fuel - 1) globals ctx ec rowE (eval [] (TGlobal effRowFamilyName)))
 
@@ -1742,24 +1743,16 @@ inferArgsFuel fuel globals ctx ec ty args sp hint =
 
 -- 列表字面量（parser 保留名）按期望族的 Nil/cons 通用展开；期望未知时默认
 -- `Base.Data.List.List`。族内按短名 `Nil` / `::` 找构造子，`Cons` 作为同形用户族的拼写。
--- | 把列表字面量语法（`[]` / `[h, ..]` 的 Nil/cons 编码）拆成元素列表；不是列表字面量时返回 Nothing。
+-- | 把列表字面量语法（`[]` / `[h, ..]` 的 Nil/cons 编码）拆成元素列表；开行尾不算列表字面量。
 listLitElems : Expr -> Maybe (List Expr)
-listLitElems (EVar name sp) =
-  case classify (name) of
-    Just RsListNil => Just []
-    _ => Nothing
-listLitElems (EApp (EVar name csp) [h, t] sp) =
-  case classify (name) of
-    Just RsListCons => listLitConsTail h t
-    _ => Nothing
-listLitElems _ = Nothing
-
--- | 在元素列表前插入一个元素（列表字面量拆解用）。
-listLitConsTail : Expr -> Expr -> Maybe (List Expr)
-listLitConsTail h t =
-  case listLitElems t of
-    Just rest => Just (h :: rest)
+listLitElems e =
+  case listLitParts e of
+    Just (elems, tail) => if isNilListTail tail then Just elems else Nothing
     Nothing => Nothing
+
+-- | 开行尾：闭行（`Nil`）给 `Nothing`，尾变量给 `Just 变量`。
+openRowTail : Expr -> Maybe Expr
+openRowTail tail = if isNilListTail tail then Nothing else Just tail
 
 -- | 在构造子列表里按短名查构造子。
 findCtorByShort : String -> List DtCtor -> Maybe DtCtor
@@ -1782,11 +1775,11 @@ expandListLitGo nilName consName (e :: rest) sp =
     (expandListLitGo nilName consName rest sp)
     (\t => OkC (EApp (EVar (consName) (detachedNodeRef sp)) [e, t] (detachedNodeRef sp)))
 
-expandRowListLitGo : String -> String -> List Expr -> Span -> Check Expr
-expandRowListLitGo nilName consName [] sp = OkC $ EVar (nilName) $ detachedNodeRef sp
-expandRowListLitGo nilName consName (e :: rest) sp =
+expandRowListLitGo : String -> List Expr -> Expr -> Span -> Check Expr
+expandRowListLitGo consName [] tail _ = OkC tail
+expandRowListLitGo consName (e :: rest) tail sp =
   Vunac.Base.Check.bind
-    (expandRowListLitGo nilName consName rest sp)
+    (expandRowListLitGo consName rest tail sp)
     (\t => OkC (EApp (EVar (consName) (detachedNodeRef sp)) (rowConsArgs e t sp) (detachedNodeRef sp)))
 
 -- | 行 cons 的实参：显式写的 `EffLabel f` 原样使用，其余裸标签包成 `EffLabel`。
@@ -1815,12 +1808,7 @@ firstCtorOf ec fam (n :: rest) =
 expandListLit : Ec -> String -> List Expr -> Span -> Check Expr
 expandListLit ec fam elems sp =
   if fam == effRowFamilyName then
-    case litFamilyCtor ec fam "Nil" of
-      Nothing => tcErr1 sp (UnknownName fam) fam
-      Just nilC =>
-        case litFamilyCons ec fam of
-          Nothing => tcErr1 sp (UnknownName fam) fam
-          Just consC => expandRowListLitGo (dtCtorName nilC) (dtCtorName consC) elems sp
+    expandRowLit ec elems Nothing sp
   else
     case litFamilyCtor ec fam "Nil" of
       Nothing => tcErr1 sp (UnknownName fam) fam
@@ -1828,6 +1816,21 @@ expandListLit ec fam elems sp =
         case litFamilyCons ec fam of
           Nothing => tcErr1 sp (UnknownName fam) fam
           Just consC => expandListLitGo (dtCtorName nilC) (dtCtorName consC) elems sp
+
+-- | 行字面量按 `Row` 族展开：条目裸名包成 `EffLabel`，尾巴是闭行的 `Nil` 或开行尾变量。
+expandRowLit : Ec -> List Expr -> Maybe Expr -> Span -> Check Expr
+expandRowLit ec elems tailOpt sp =
+  case litFamilyCtor ec effRowFamilyName "Nil" of
+    Nothing => tcErr1 sp (UnknownName effRowFamilyName) effRowFamilyName
+    Just nilC =>
+      case litFamilyCons ec effRowFamilyName of
+        Nothing => tcErr1 sp (UnknownName effRowFamilyName) effRowFamilyName
+        Just consC => expandRowListLitGo (dtCtorName consC) elems (rowTailTerm nilC tailOpt sp) sp
+
+-- | 行字面量的尾项：闭行用目标族的 `Nil` 全名，开行尾用源码里的尾变量。
+rowTailTerm : DtCtor -> Maybe Expr -> Span -> Expr
+rowTailTerm nilC Nothing sp = EVar (dtCtorName nilC) (detachedNodeRef sp)
+rowTailTerm _ (Just tail) _ = tail
 
 -- | 列表字面量的目标族：期望类型能推出族名就用它，否则默认 `Base.Data.List.List`。
 listLitFamily : Ec -> Value -> String

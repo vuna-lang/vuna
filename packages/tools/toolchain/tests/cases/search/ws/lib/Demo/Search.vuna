@@ -46,6 +46,14 @@ arrowRow x = x
 arrowRowEmpty : Int ->{} Int
 arrowRowEmpty x = x
 
+-- | Open arrow row: entries plus a tail variable.
+arrowRowOpen : Int ->{Tick | e} Int
+arrowRowOpen x = x
+
+-- | Open arrow row with no entries.
+arrowRowOpenEmpty : Int ->{ | e} Int
+arrowRowOpenEmpty x = x
+
 -- | Empty-row effect runner (list-syntax nil).
 runPure2 : Eff [] a -> a
 runPure2 e = runPure e

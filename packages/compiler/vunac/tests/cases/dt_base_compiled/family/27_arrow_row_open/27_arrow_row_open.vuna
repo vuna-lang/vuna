@@ -1,0 +1,30 @@
+import Base
+import Base.Effect.Core
+import Base.Effect.Console
+import Base.Effect.Clock
+
+-- 开行：条目后面跟 `| e`，条目为空时写 `{ | e }`。尾变量由签名里的自由名隐式量化成
+-- `Row`，调用点把它实例化成具体行（这里先 `Nil`、再剩余条目）。
+probe : Int ->{ConsoleOp | e} Int
+probe x = x + 1
+
+identity : Int ->{ | e} Int
+identity x = x
+
+-- 同一个值按更窄的闭行使用：尾解成 `Nil`。
+narrow : Int ->{ConsoleOp} Int
+narrow = probe
+
+-- 也可以按更宽的行使用：尾解成剩余条目。
+wide : Int ->{ConsoleOp, ClockOp} Int
+wide = probe
+
+-- 同一个值按闭行使用：尾解成 `Nil`。
+pureNarrow : Int ->{} Int
+pureNarrow = identity
+
+pureWide : Int ->{ClockOp} Int
+pureWide = identity
+
+main : Eff [] Int
+main = pure (narrow 1 + wide 2 + pureNarrow 3 + pureWide 4)
