@@ -1,0 +1,2 @@
+export dummy : Int
+dummy = 0
