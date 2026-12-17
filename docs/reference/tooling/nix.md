@@ -8,15 +8,15 @@
 
 ## 1. 导出总览
 
-| output | 内容 |
-| --- | --- |
-| `packages.<system>` | 见 §2。用户面 + 仓库构建产物；没有「跑测试 / 跑门禁」的派生 |
-| `apps.<system>` | 只登记「命令名 ≠ 包名」的入口：`vuna` / `vunac`（+ `default`）；其余 `nix run .#<name>` 回退到 `packages.<system>` |
-| `devShells.<system>` | 见 §7。`default` 是空 shell，工具与 `VUNA_*` 都在 `check*` 里 |
-| `lib` | 见 §6。`mkVunaPackage` 与 `overlay`，三方仓库的入口 |
-| `overlays.<system>.default` | 与 `lib.overlay` 同一个函数，nixpkgs 惯例入口 |
-| `legacyPackages.<system>.internal.libStores` | 每个库包一份接口缓存（`$out/store`），插件构建读它；不是可安装产物 |
-| `formatter.<system>` | `treefmt`（配置在根 `treefmt.toml`：vuna / nix / toml / sh / json / md / yml / py） |
+| output                                       | 内容                                                                                                               |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `packages.<system>`                          | 见 §2。用户面 + 仓库构建产物；没有「跑测试 / 跑门禁」的派生                                                        |
+| `apps.<system>`                              | 只登记「命令名 ≠ 包名」的入口：`vuna` / `vunac`（+ `default`）；其余 `nix run .#<name>` 回退到 `packages.<system>` |
+| `devShells.<system>`                         | 见 §7。`default` 是空 shell，工具与 `VUNA_*` 都在 `check*` 里                                                      |
+| `lib`                                        | 见 §6。`mkVunaPackage` 与 `overlay`，三方仓库的入口                                                                |
+| `overlays.<system>.default`                  | 与 `lib.overlay` 同一个函数，nixpkgs 惯例入口                                                                      |
+| `legacyPackages.<system>.internal.libStores` | 每个库包一份接口缓存（`$out/store`），插件构建读它；不是可安装产物                                                 |
+| `formatter.<system>`                         | `treefmt`（配置在根 `treefmt.toml`：vuna / nix / toml / sh / json / md / yml / py）                                |
 
 仓库脚本不在导出里：门禁是 `checks/specs` + `checks/*.sh`，开发工具在 `scripts/`，
 由 devShell 注入 `VUNA_*` 后直接跑原始二进制（口径见 [verify.md](verify.md)、
@@ -26,32 +26,32 @@
 
 ### 2.1 用户面（装了能跑）
 
-| attr | 是什么 |
-| --- | --- |
-| `default` = `vuna` | 完整捆绑包：`vuna` 入口 + toolchain / fmt / lint / lsp / repl / cost / test / wasm 后端 + `vunac` + `base/` + `obs/` + `share/vuna/wasm-host` |
-| `vuna-fmt` `vuna-lint` `vuna-lsp` `vuna-repl` `vuna-cost` `vuna-test` `vuna-toolchain` | 单个插件二进制（编辑器 / 脚本按需取） |
-| `vuna-target-wasm` | wasm 后端插件（编译器按 `VUNA_EXEC_PATH` 找它） |
-| `src-vunac` | 用当前源码编出的 native 编译器，只含 `bin/vunac`；`--target native` 在进程内 |
-| `src-vunac-wasm` | 上面的编译器 + wasm 后端插件，同目录组装 |
-| `src-vuna-base` / `src-vuna-obs` | 生态包源码树（含 `vuna.toml`），给三方按 path 依赖或 `VUNA_BASE` 用；不是可执行 |
+| attr                                                                                   | 是什么                                                                                                                                        |
+| -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `default` = `vuna`                                                                     | 完整捆绑包：`vuna` 入口 + toolchain / fmt / lint / lsp / repl / cost / test / wasm 后端 + `vunac` + `base/` + `obs/` + `share/vuna/wasm-host` |
+| `vuna-fmt` `vuna-lint` `vuna-lsp` `vuna-repl` `vuna-cost` `vuna-test` `vuna-toolchain` | 单个插件二进制（编辑器 / 脚本按需取）                                                                                                         |
+| `vuna-target-wasm`                                                                     | wasm 后端插件（编译器按 `VUNA_EXEC_PATH` 找它）                                                                                               |
+| `src-vunac`                                                                            | 用当前源码编出的 native 编译器，只含 `bin/vunac`；`--target native` 在进程内                                                                  |
+| `src-vunac-wasm`                                                                       | 上面的编译器 + wasm 后端插件，同目录组装                                                                                                      |
+| `src-vuna-base` / `src-vuna-obs`                                                       | 生态包源码树（含 `vuna.toml`），给三方按 path 依赖或 `VUNA_BASE` 用；不是可执行                                                               |
 
 `vuna` 是唯一自带 `base/` 的产物：编译器按可执行文件相对布局（`<exeDir>/../base`）找
 标准库；单装 `src-vunac` 时没有 base，ad-hoc 文件会报 `PKG_MissingBase`。
 
 ### 2.2 仓库构建产物（内部语义）
 
-| attr | 用途 |
-| --- | --- |
-| `release-vunac` | 自举锚点（stage0）：解包 `bootstrap.lock` 指向的已发布二进制，只校验 `sha256` |
+| attr                                                         | 用途                                                                                                     |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| `release-vunac`                                              | 自举锚点（stage0）：解包 `bootstrap.lock` 指向的已发布二进制，只校验 `sha256`                            |
 | `src-vunac-stage1` / `src-vunac-stage2` / `src-vunac-stage3` | 自举链的三跳派生（上一跳编译器编当前源码，`--opt 3`）；`stage2 == stage3`，bump / release / 门禁共享缓存 |
-| `src-vuna-core-state` | 从 `packages/shared/core` 生成的两份内建产物（`CoreState` + `CoreSurface`） |
-| `src-vuna-builtin-artifact` | 上面那份产物的生成器（devShell 用它刷工作树） |
-| `src-vuna-version-module` / `src-vuna-build-version` | 构建期版本模块 / 完整版本串文件 |
-| `src-vuna-native-ir` | native 后端 IR dump 调试入口 |
-| `src-vunac-debug` | 未 strip 的同源编译器（只给 gdb / DWARF） |
-| `vuna-cli` | 只有入口路由、没有插件目录；`vuna` 捆绑包用它组装 |
-| `vuna-dev` / `vuna-release` | 仓库专用工具（`vuna-dev verify`、发布门禁） |
-| `prewarm-compiler` / `prewarm-tools` | CI 预热集合的符号链接聚合（推 Cachix 用） |
+| `src-vuna-core-state`                                        | 从 `packages/shared/core` 生成的两份内建产物（`CoreState` + `CoreSurface`）                              |
+| `src-vuna-builtin-artifact`                                  | 上面那份产物的生成器（devShell 用它刷工作树）                                                            |
+| `src-vuna-version-module` / `src-vuna-build-version`         | 构建期版本模块 / 完整版本串文件                                                                          |
+| `src-vuna-native-ir`                                         | native 后端 IR dump 调试入口                                                                             |
+| `src-vunac-debug`                                            | 未 strip 的同源编译器（只给 gdb / DWARF）                                                                |
+| `vuna-cli`                                                   | 只有入口路由、没有插件目录；`vuna` 捆绑包用它组装                                                        |
+| `vuna-dev` / `vuna-release`                                  | 仓库专用工具（`vuna-dev verify`、发布门禁）                                                              |
+| `prewarm-compiler` / `prewarm-tools`                         | CI 预热集合的符号链接聚合（推 Cachix 用）                                                                |
 
 ### 2.3 内部缓存
 
@@ -61,12 +61,12 @@
 
 ## 3. 哪些是源码构建
 
-| 类别 | 来源 |
-| --- | --- |
-| `release-vunac` | **不是源码构建**：`bootstrap.lock` → GitHub Release 的 `vunac-<version>-x86_64-linux.tar.zst`，`sha256` 校验 |
-| `vuna` 捆绑包的 `bin/vunac` | 就是 `release-vunac`；插件 / base / obs / wasm-host 由当前源码构建 |
-| `src-vunac` / `src-vunac-wasm` | 当前源码，用锚点编出来 |
-| 插件、库包 store、`src-vuna-core-state` 等 | 当前源码，用锚点编 |
+| 类别                                       | 来源                                                                                                         |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| `release-vunac`                            | **不是源码构建**：`bootstrap.lock` → GitHub Release 的 `vunac-<version>-x86_64-linux.tar.zst`，`sha256` 校验 |
+| `vuna` 捆绑包的 `bin/vunac`                | 就是 `release-vunac`；插件 / base / obs / wasm-host 由当前源码构建                                           |
+| `src-vunac` / `src-vunac-wasm`             | 当前源码，用锚点编出来                                                                                       |
+| 插件、库包 store、`src-vuna-core-state` 等 | 当前源码，用锚点编                                                                                           |
 
 发布流水线是唯一的例外：`bundle` job 用 `VUNA_ANCHOR_ARTIFACT` 把锚点换成同一提交的 stage2，
 所以发布的 tarball 里编译器、插件、库包 store 全部同源。外部用 flake 从同一个 tag 构建时
@@ -76,20 +76,20 @@
 
 版本串由 `[workspace] version`（仓库根 `vuna.toml`，值为最近一次已发布的版本）与构建类别决定：
 
-| 类别 | 版本串 | 谁产生 |
-| --- | --- | --- |
-| `release` | `<version>` | 发布 tag（CI 注入 `VUNA_BUILD_KIND=release`） |
-| `local` | `<version>.local.<短 sha>[-dirty]` | 本地 / 外部 `nix build`（缺省） |
+| 类别      | 版本串                             | 谁产生                                        |
+| --------- | ---------------------------------- | --------------------------------------------- |
+| `release` | `<version>`                        | 发布 tag（CI 注入 `VUNA_BUILD_KIND=release`） |
+| `local`   | `<version>.local.<短 sha>[-dirty]` | 本地 / 外部 `nix build`（缺省）               |
 
 `VUNA_BUILD_KIND` / `VUNA_BUILD_DATE` 只能由构建入口用 `nix build --impure` 注入，所以
 **外部从 tag 构建出来的是 `local` 串**：功能等价，但不是发布的那个 tarball。
 
 通道不是文件，而是已发布版本的投影（解析在 `vuna-release channel`）：
 
-| 通道 | 指向 |
-| --- | --- |
-| `main` | 最新提交（不稳定） |
-| `stable` / `latest` | 最近一次正式版；当前还没有正式版 |
+| 通道                 | 指向                                                 |
+| -------------------- | ---------------------------------------------------- |
+| `main`               | 最新提交（不稳定）                                   |
+| `stable` / `latest`  | 最近一次正式版；当前还没有正式版                     |
 | `unstable` / `alpha` | 任何阶段的最近一次发布（与 `bootstrap.lock` 同一版） |
 
 flake 里只声明 `x86_64-linux`：锚点是该架构的发布产物，且构建期要执行它。
@@ -200,14 +200,14 @@ overlay 提供 `vuna` / 各插件 / `vunac` / `vunac-wasm`（面向用户的命�
 
 ## 7. devShells
 
-| shell | 内容 |
-| --- | --- |
-| `default` | 空 shell（不注入任何工具 / 变量） |
-| `plan` | `vuna-dev` + `vuna-test`（CI plan 步骤） |
+| shell                   | 内容                                                            |
+| ----------------------- | --------------------------------------------------------------- |
+| `default`               | 空 shell（不注入任何工具 / 变量）                               |
+| `plan`                  | `vuna-dev` + `vuna-test`（CI plan 步骤）                        |
 | `check` / `check-tools` | 工具面全量：编译器、插件、`cc`、wasm 工具、Playwright、`VUNA_*` |
-| `check-compiler` | 只装编译器侧需要的插件（不含 cli / cost / lsp / repl） |
-| `check-native` | `check` + native 编译器（`VUNA_ALT_NATIVE`） |
-| `check-native-compiler` | `check-compiler` + native 编译器 |
+| `check-compiler`        | 只装编译器侧需要的插件（不含 cli / cost / lsp / repl）          |
+| `check-native`          | `check` + native 编译器（`VUNA_ALT_NATIVE`）                    |
+| `check-native-compiler` | `check-compiler` + native 编译器                                |
 
 本地循环、门禁与基准都在这些 shell 里跑：
 

@@ -13,11 +13,11 @@
 
 包按**区域**分布（目录即区域，依赖方向由 `checks/lib/tool-boundary.sh` 断言）：
 
-| 区域 | 含义 |
-| --- | --- |
-| `packages/shared/` | 编译器与工具都直接消费的基础层，只依赖自身 |
+| 区域                 | 含义                                                           |
+| -------------------- | -------------------------------------------------------------- |
+| `packages/shared/`   | 编译器与工具都直接消费的基础层，只依赖自身                     |
 | `packages/compiler/` | 编译流水线、驱动与入口，依赖 shared ∪ compiler，属于编译器闭包 |
-| `packages/tools/` | 插件、产品入口与工具库，依赖 shared ∪ tools，永不进编译器闭包 |
+| `packages/tools/`    | 插件、产品入口与工具库，依赖 shared ∪ tools，永不进编译器闭包  |
 
 ```text
 shared    core（Core.vuna，构建期生成 CoreState / CoreSurface，不入库）
@@ -221,21 +221,21 @@ trace 时再收紧到「加载过改动模块」的 case（见
 （family 的 `[case].areas` / `@tag area:`）。改到编译器闭包时再加
 `checks.bootstrap-selfhost`。默认先跑小范围，合并前再跑完整门禁。
 
-| 你改了什么 | 最小验证 |
-| --- | --- |
-| `packages/tools/cli/` / `toolchain/` / `toolkit-*` | `--area toolchain` + `vuna check --lib --app .` |
-| `packages/shared/base/`（含效应 monad / `log!` / `dbgShow` / `assert`） | `--area base` + `vuna check --lib --app .` |
-| `packages/compiler/vunac*/` 语法 / 类型 / 精化 / 擦除 | `--area compiler-frontend*` / `compiler-core` + `checks.bootstrap-selfhost` |
-| `packages/shared/ir/` | `--area ir` + `checks.ir-boundary` |
-| 代价分析（`packages/tools/cost/`、表 / 基线） | `--area cost` + `checks.vuna-cost-*` |
-| 代码生成运行时 / main 钩子 / 位置表 | `--area codegen-native` / `runtime` + `checks.bootstrap-selfhost` |
-| 观测 / 日志（`VUNA_OBS*` / `VUNA_LOG*`） | `--area obs` + `checks.vuna-obs-*` + `vuna check --lib --app .` |
-| 多线程原语（`Base.Thread` / native `clone` + futex） | `--area runtime` + `vuna test packages/shared/base` |
-| CLI 工具（`run` / `test` 选项 / REPL / LSP） | `--area toolchain` + `vuna test packages/tools/lsp --only lsp/` |
-| 工具链 / 插件自身（fmt/lint/dev/后端） | `scripts/dev/dev-loop.sh -p <pkg> -- <cmd>` |
-| 包构建产物 / `vuna.toml` | `--area tests` + `vuna check --lib --app .` |
-| Nix / checks | `checks` 门禁 + `nix build .#src-vunac` |
-| 文档 | `checks.vuna-docs-lint` + `checks.context-budget` |
+| 你改了什么                                                              | 最小验证                                                                    |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `packages/tools/cli/` / `toolchain/` / `toolkit-*`                      | `--area toolchain` + `vuna check --lib --app .`                             |
+| `packages/shared/base/`（含效应 monad / `log!` / `dbgShow` / `assert`） | `--area base` + `vuna check --lib --app .`                                  |
+| `packages/compiler/vunac*/` 语法 / 类型 / 精化 / 擦除                   | `--area compiler-frontend*` / `compiler-core` + `checks.bootstrap-selfhost` |
+| `packages/shared/ir/`                                                   | `--area ir` + `checks.ir-boundary`                                          |
+| 代价分析（`packages/tools/cost/`、表 / 基线）                           | `--area cost` + `checks.vuna-cost-*`                                        |
+| 代码生成运行时 / main 钩子 / 位置表                                     | `--area codegen-native` / `runtime` + `checks.bootstrap-selfhost`           |
+| 观测 / 日志（`VUNA_OBS*` / `VUNA_LOG*`）                                | `--area obs` + `checks.vuna-obs-*` + `vuna check --lib --app .`             |
+| 多线程原语（`Base.Thread` / native `clone` + futex）                    | `--area runtime` + `vuna test packages/shared/base`                         |
+| CLI 工具（`run` / `test` 选项 / REPL / LSP）                            | `--area toolchain` + `vuna test packages/tools/lsp --only lsp/`             |
+| 工具链 / 插件自身（fmt/lint/dev/后端）                                  | `scripts/dev/dev-loop.sh -p <pkg> -- <cmd>`                                 |
+| 包构建产物 / `vuna.toml`                                                | `--area tests` + `vuna check --lib --app .`                                 |
+| Nix / checks                                                            | `checks` 门禁 + `nix build .#src-vunac`                                     |
+| 文档                                                                    | `checks.vuna-docs-lint` + `checks.context-budget`                           |
 
 ```console
 nix develop .#check -c vuna-test --all --area toolchain --cost fast

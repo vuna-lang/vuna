@@ -73,12 +73,12 @@ nix run .#vuna -- fmt --check hello-pkg
 
 ## 工具与自举链
 
-| 工具 | 作用 |
-| --- | --- |
-| `release-vunac` | 自举锚点（stage0）：`bootstrap.lock` 指向的已发布二进制（解包 + sha256 校验） |
-| `src-vunac` | 锚点编当前源码得到的 native 编译器（自举 conformance 用） |
-| `src-vunac-wasm` | 上面的编译器 + wasm 后端插件（native 后端在进程内） |
-| `vuna` | 面向最终用户的完整捆绑包：工具链 + 编译器 + wasm 后端插件 + base / wasm-host |
+| 工具             | 作用                                                                          |
+| ---------------- | ----------------------------------------------------------------------------- |
+| `release-vunac`  | 自举锚点（stage0）：`bootstrap.lock` 指向的已发布二进制（解包 + sha256 校验） |
+| `src-vunac`      | 锚点编当前源码得到的 native 编译器（自举 conformance 用）                     |
+| `src-vunac-wasm` | 上面的编译器 + wasm 后端插件（native 后端在进程内）                           |
+| `vuna`           | 面向最终用户的完整捆绑包：工具链 + 编译器 + wasm 后端插件 + base / wasm-host  |
 
 自举链：`bootstrap.lock` → `release-vunac`（自举锚点，stage0）→ stage1（`.#src-vunac-stage1`）
 → 同一份源码再编两跳 → `stage2 == stage3`（二进制逐字节相等；`.s` 只做审计）。流程见
@@ -142,4 +142,5 @@ nix run .#vuna -- fmt --check hello-pkg
 ## 许可
 
 MIT（见 [LICENSE](LICENSE)）。
+
 # probe

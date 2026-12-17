@@ -16,16 +16,16 @@
 
 ### `[check]` 字段
 
-| 字段 | 必填 | 含义 |
-| --- | --- | --- |
-| `name` | 是 | check id；解析期强制**等于文件名**（`checks/specs/<name>.toml`） |
-| `description` | 是 | 一句话判据；为空时 `verify validate` 拒绝 |
-| `cost` | 否 | `fast` / `standard` / `slow`；缺省：有 `[sidecar]` / `[module]` 取 `standard`，否则 `fast` |
-| `weight` | 否 | 这条检查在 CI 上的**墙钟秒数**，缺省 60。消费点：profile 预算的 `estimatedSeconds`（选中项之和 ÷ 并行度）与同一个 job 内的 LPT 装箱。估法见 [verify.md](../docs/reference/tooling/verify.md#单条-check-示例) |
-| `timeout` | 否 | 每条 `[[observe]]` 的硬超时（秒）；省略时用 `--timeout`，都没有则不设 |
-| `requires` | 否 | 执行前必须存在的能力名（取值见 `Vuna.Dev.Verify.Catalog.knownNeeds`）；nix 环境缺失即失败，`--host` 记 `skip(env)` |
-| `env` | 否 | `K = "V"` 形式的环境前缀，值走与 argv 相同的占位符展开 |
-| `subject` | 否 | 检查消费的编译器输入：`anchor`（缺省，自举锚点）或 `native`（当前源码由锚点编译的 `src-vunac`） |
+| 字段          | 必填 | 含义                                                                                                                                                                                                         |
+| ------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `name`        | 是   | check id；解析期强制**等于文件名**（`checks/specs/<name>.toml`）                                                                                                                                             |
+| `description` | 是   | 一句话判据；为空时 `verify validate` 拒绝                                                                                                                                                                    |
+| `cost`        | 否   | `fast` / `standard` / `slow`；缺省：有 `[sidecar]` / `[module]` 取 `standard`，否则 `fast`                                                                                                                   |
+| `weight`      | 否   | 这条检查在 CI 上的**墙钟秒数**，缺省 60。消费点：profile 预算的 `estimatedSeconds`（选中项之和 ÷ 并行度）与同一个 job 内的 LPT 装箱。估法见 [verify.md](../docs/reference/tooling/verify.md#单条-check-示例) |
+| `timeout`     | 否   | 每条 `[[observe]]` 的硬超时（秒）；省略时用 `--timeout`，都没有则不设                                                                                                                                        |
+| `requires`    | 否   | 执行前必须存在的能力名（取值见 `Vuna.Dev.Verify.Catalog.knownNeeds`）；nix 环境缺失即失败，`--host` 记 `skip(env)`                                                                                           |
+| `env`         | 否   | `K = "V"` 形式的环境前缀，值走与 argv 相同的占位符展开                                                                                                                                                       |
+| `subject`     | 否   | 检查消费的编译器输入：`anchor`（缺省，自举锚点）或 `native`（当前源码由锚点编译的 `src-vunac`）                                                                                                              |
 
 `subject = "native"` 必须同时满足两条，`verify validate` 强制：`requires` 含 `alt-native`，
 `env` 里的 `VUNAC` 只能绑到 `$VUNA_ALT_NATIVE`。`subject = "anchor"` 不得 `requires alt-native`，
@@ -35,16 +35,16 @@
 
 tag 同时承担三种职责：决定 check 的 `kind`、决定何时进入计划、给报告加标签。
 
-| tag | 含义 |
-| --- | --- |
-| `kind:<值>` | **第一个** `kind:` 值是 check 的 kind（`static` / `test` / `bootstrap` / `perf` / `artifact` / `backend` / `package` / `build`）；其余 `kind:` 值只是触发词 |
-| `always` | 不看改动，任何非受限 profile 都选它 |
-| `pkg:<包名>` | 该包（或经 `lib` 依赖反向闭包命中它的包）改动时进入 |
-| `kind:test` / `kind:ci` / `kind:docs` / `kind:meta` / `kind:editor` / `kind:web` | 非包代码面改动时进入（`kind:test` 同时是测试类检查自身的 kind） |
-| `side:compiler` / `side:tools` | 改动落在该侧时进入；两侧都写表示两侧都进 |
-| `bootstrap` | `bootstrap.lock` 改动时进入 |
-| `only:<profile>` | 只在这些 profile 里跑，可重复；取值必须是存在的 profile 名或挂起标记 `deferred` |
-| `shard` / `warm:tools` | 是否可自动切分、执行前是否需要工具面预热 |
+| tag                                                                              | 含义                                                                                                                                                        |
+| -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kind:<值>`                                                                      | **第一个** `kind:` 值是 check 的 kind（`static` / `test` / `bootstrap` / `perf` / `artifact` / `backend` / `package` / `build`）；其余 `kind:` 值只是触发词 |
+| `always`                                                                         | 不看改动，任何非受限 profile 都选它                                                                                                                         |
+| `pkg:<包名>`                                                                     | 该包（或经 `lib` 依赖反向闭包命中它的包）改动时进入                                                                                                         |
+| `kind:test` / `kind:ci` / `kind:docs` / `kind:meta` / `kind:editor` / `kind:web` | 非包代码面改动时进入（`kind:test` 同时是测试类检查自身的 kind）                                                                                             |
+| `side:compiler` / `side:tools`                                                   | 改动落在该侧时进入；两侧都写表示两侧都进                                                                                                                    |
+| `bootstrap`                                                                      | `bootstrap.lock` 改动时进入                                                                                                                                 |
+| `only:<profile>`                                                                 | 只在这些 profile 里跑，可重复；取值必须是存在的 profile 名或挂起标记 `deferred`                                                                             |
+| `shard` / `warm:tools`                                                           | 是否可自动切分、执行前是否需要工具面预热                                                                                                                    |
 
 触发词之间是**并集**：任一命中即进入计划。条目的成本档还要落在 profile 的 `cost` 允许集里
 （见 §3），两者都满足才真正执行。当前登记里没有条目使用 `shard`，分片一律由
@@ -56,14 +56,14 @@ tag 同时承担三种职责：决定 check 的 `kind`、决定何时进入计�
 
 - `[[observe]]`：脚本 / 命令步骤，适合静态守卫、性能、产物、后端契约类检查。
 
-  | 键 | 含义 |
-  | --- | --- |
-  | `exec` | argv（必填，数组） |
-  | `merge` | 是否把 stdout / stderr 合并后再断言 |
-  | `timeout` | 本步超时（秒），优先于 `[check].timeout` 与 `--timeout` |
-  | `exit` | 退出码期望：整数或 `"nonzero"` |
-  | `out-equals` / `out-equals-file` / `out-contains` / `out-not-contains` | 文本断言 |
-  | `file-exists` / `file-absent` | 产物断言 |
+  | 键                                                                     | 含义                                                    |
+  | ---------------------------------------------------------------------- | ------------------------------------------------------- |
+  | `exec`                                                                 | argv（必填，数组）                                      |
+  | `merge`                                                                | 是否把 stdout / stderr 合并后再断言                     |
+  | `timeout`                                                              | 本步超时（秒），优先于 `[check].timeout` 与 `--timeout` |
+  | `exit`                                                                 | 退出码期望：整数或 `"nonzero"`                          |
+  | `out-equals` / `out-equals-file` / `out-contains` / `out-not-contains` | 文本断言                                                |
+  | `file-exists` / `file-absent`                                          | 产物断言                                                |
 
   一条 `[[observe]]` 是一次执行；没写任何期望时默认断言 `exit = 0`。多条步骤串行执行，
   任一步失败即整条 check 失败。
@@ -93,13 +93,13 @@ tag 同时承担三种职责：决定 check 的 `kind`、决定何时进入计�
 runner（`Vuna.Dev.Verify.Run`）在执行前把下列占位符在 **argv 与 `env` 值**里做文本展开，
 最长 token 优先：
 
-| 占位符 | 值 |
-| --- | --- |
-| `$ROOT` | 仓库根（`VUNA_REPO_ROOT`，未设时用 cwd） |
-| `$OUT` | `<repo>/.ci/checks/<id>`（分片是 `<id>@i-N`），执行前已建好 |
-| `$VUNA_BASE` | base 包目录 |
-| `$VUNAC` / `$VUNA_BOOTSTRAP` | 一律覆盖成 `bootstrap.lock` 锚点（`subject = "anchor"` 时不允许改） |
-| `$<能力名>`（`$VUNA_FMT` 等） | 当前环境里该变量的值 |
+| 占位符                        | 值                                                                  |
+| ----------------------------- | ------------------------------------------------------------------- |
+| `$ROOT`                       | 仓库根（`VUNA_REPO_ROOT`，未设时用 cwd）                            |
+| `$OUT`                        | `<repo>/.ci/checks/<id>`（分片是 `<id>@i-N`），执行前已建好         |
+| `$VUNA_BASE`                  | base 包目录                                                         |
+| `$VUNAC` / `$VUNA_BOOTSTRAP`  | 一律覆盖成 `bootstrap.lock` 锚点（`subject = "anchor"` 时不允许改） |
+| `$<能力名>`（`$VUNA_FMT` 等） | 当前环境里该变量的值                                                |
 
 `requires` 的能力名只做「变量非空」探测，**不注入**：真正的变量由 devShell 导出、子进程继承，
 所以脚本里可以直接用 `$VUNA_TOOLCHAIN` 这类变量，而 spec 里写 `$VUNA_LINT` 会被展开成绝对路径。
@@ -140,14 +140,14 @@ nix develop .#check -c vuna-fmt <改动文件>
 profile 是「预算内的选择规则」，不是检查清单。预算与选择的不变量见
 [verify.md](../docs/reference/tooling/verify.md)；下表是与准入相关的部分。
 
-| profile | 场景 | cost 范围 | 是否忽略触发词 | 预算 | 超预算承接 |
-| --- | --- | --- | --- | --- | --- |
-| `edit` | 本地编辑循环 | `fast` | 否 | 120 s | `precommit` |
-| `precommit` | 本地提交前 | `fast` + `standard` | 否 | 300 s | `pr` |
-| `pr` | PR 门禁 | `fast` + `standard` | 否 | 480 s | `merge` |
-| `merge` | 合并队列 | `fast` + `standard` + `slow` | 否 | 900 s | `main` |
-| `main` | 主分支兜底 | `fast` + `standard` | 是（全选，仍看 `only:*`） | 不限 | `bump` |
-| `bump` | bump PR / 手动的全量门禁 | 全部 | 是（不看 `only:*`） | 不限 | — |
+| profile     | 场景                     | cost 范围                    | 是否忽略触发词            | 预算  | 超预算承接  |
+| ----------- | ------------------------ | ---------------------------- | ------------------------- | ----- | ----------- |
+| `edit`      | 本地编辑循环             | `fast`                       | 否                        | 120 s | `precommit` |
+| `precommit` | 本地提交前               | `fast` + `standard`          | 否                        | 300 s | `pr`        |
+| `pr`        | PR 门禁                  | `fast` + `standard`          | 否                        | 480 s | `merge`     |
+| `merge`     | 合并队列                 | `fast` + `standard` + `slow` | 否                        | 900 s | `main`      |
+| `main`      | 主分支兜底               | `fast` + `standard`          | 是（全选，仍看 `only:*`） | 不限  | `bump`      |
+| `bump`      | bump PR / 手动的全量门禁 | 全部                         | 是（不看 `only:*`）       | 不限  | —           |
 
 CI 的事件到 profile 的映射由 `.github/workflows/verify.yml` 固定：`pull_request` → `pr`，
 `release/*` 的 PR → `bump`，`merge_group` → `merge`，push 到 `main` → `main`，
@@ -216,11 +216,11 @@ nix develop .#check-native -c vuna-dev verify run --profile bump                
 
 ## 6. 基线与数据的边界
 
-| 位置 | 放什么 | 规则 |
-| --- | --- | --- |
-| `checks/data/<check>.*` | 单个 check 自己的上限、allowlist、预算、挂起清单 | 基线是**声明**：人写下的上限，不是某次运行的读数。只往下降；低于基线不自动改写（部分 ratchet 打印 WARN 提示重录） |
-| `checks/ledger/` | 跨 check 的全局权重 | `costs.baseline` suite 调度权重（`owner/family/` 默认 + 重 case 例外，`sh scripts/dev/test-costs.sh` 重录）；feature 认领与 `interp_compile` 名单在 family manifest 的 `[case]` |
-| Release 读数 | 性能、产物、成本对比的参照 | **不进仓库**：读数随发布挂到 Release，对比参照是「最近一个带该读数的发布」；本机录制在 `~/.vuna/readings/local` |
+| 位置                    | 放什么                                           | 规则                                                                                                                                                                            |
+| ----------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `checks/data/<check>.*` | 单个 check 自己的上限、allowlist、预算、挂起清单 | 基线是**声明**：人写下的上限，不是某次运行的读数。只往下降；低于基线不自动改写（部分 ratchet 打印 WARN 提示重录）                                                               |
+| `checks/ledger/`        | 跨 check 的全局权重                              | `costs.baseline` suite 调度权重（`owner/family/` 默认 + 重 case 例外，`sh scripts/dev/test-costs.sh` 重录）；feature 认领与 `interp_compile` 名单在 family manifest 的 `[case]` |
+| Release 读数            | 性能、产物、成本对比的参照                       | **不进仓库**：读数随发布挂到 Release，对比参照是「最近一个带该读数的发布」；本机录制在 `~/.vuna/readings/local`                                                                 |
 
 ratchet（只降不升）的现状：`checks/data/doc-coverage.baseline`（docstring 覆盖，按包）、
 `checks/data/context.budget`（入口文档行数 / 冷启动字节 / 参考页总量）、

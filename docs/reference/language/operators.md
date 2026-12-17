@@ -7,7 +7,7 @@
 
 ## 运算符即名字
 
-**运算符 = 有 fixity 的普通名字**：`a op b` 与 `op a b` 同义；`` a `f` b `` 与 `f a b` 同义。
+**运算符 = 有 fixity 的普通名字**：`a op b` 与 `op a b` 同义；``a `f` b`` 与 `f a b` 同义。
 运算符不拥有独立语义，也不存在「只有编译器能定义运算符」的第二套命名空间。
 
 比较 / 相等 `==` `/=` `<` `<=` `>` `>=` **就是** `Core` 的 `Eq` / `Ord` class 的方法名（经
@@ -87,20 +87,20 @@
 之前（fmt 的规范位置），每条一行。`->` / `&&` / `||` 的 fixity 由编译器固定
 （`Frontend.Fixity.builtinFixityDecls`），不在源码声明里。
 
-| 符号 | 优先级 / 结合 | 定义所在模块 | 说明 |
-| --- | --- | --- | --- |
-| `==` | 4 左 | `Core` | `Eq` 方法（`(==)`；经门面可见） |
-| `/=` | 4 左 | `Core` | `Eq` 方法（`(/=)`；经门面可见） |
-| `<` `<=` `>` `>=` | 4 左 | `Core` | `Ord` 方法（经门面可见） |
-| `&&` `\|\|` | 3 / 2 左 | 编译器内建 | 短路内建（不是 class 方法） |
-| `+` `-` | 6 左 | `Core` | `Num` 方法（实例由精化器特化回内建原语） |
-| `*` `/` | 7 左 | `Core` | `Num` 方法 |
-| `++` | 5 右 | `Core` | String 内建值；fixity 在 `Core` |
-| `::` | 5 右 | `Core` | `List` 与 `Row` 两个族各自的 cons 构造子（同名，按期望族定向解析） |
-| `>>=` | 1 右 | `Core` | `Monad` 方法（经门面可见） |
-| `>>` | 1 左 | `Core` | `a >> b` 展开为 `(>>=) a (\_ => b)`（Loader 的 do 派生，用调用点可见的 `>>=`） |
-| `$` | 0 右 | `Core` | 低优先级应用：`f $ x` ≡ `f x`；fixity 与定义都在 `Core` |
-| `\|>` | 1 左 | `Core` | 正向管道：`x \|> f` ≡ `f x`；fixity 与定义都在 `Core` |
+| 符号              | 优先级 / 结合 | 定义所在模块 | 说明                                                                           |
+| ----------------- | ------------- | ------------ | ------------------------------------------------------------------------------ |
+| `==`              | 4 左          | `Core`       | `Eq` 方法（`(==)`；经门面可见）                                                |
+| `/=`              | 4 左          | `Core`       | `Eq` 方法（`(/=)`；经门面可见）                                                |
+| `<` `<=` `>` `>=` | 4 左          | `Core`       | `Ord` 方法（经门面可见）                                                       |
+| `&&` `\|\|`       | 3 / 2 左      | 编译器内建   | 短路内建（不是 class 方法）                                                    |
+| `+` `-`           | 6 左          | `Core`       | `Num` 方法（实例由精化器特化回内建原语）                                       |
+| `*` `/`           | 7 左          | `Core`       | `Num` 方法                                                                     |
+| `++`              | 5 右          | `Core`       | String 内建值；fixity 在 `Core`                                                |
+| `::`              | 5 右          | `Core`       | `List` 与 `Row` 两个族各自的 cons 构造子（同名，按期望族定向解析）             |
+| `>>=`             | 1 右          | `Core`       | `Monad` 方法（经门面可见）                                                     |
+| `>>`              | 1 左          | `Core`       | `a >> b` 展开为 `(>>=) a (\_ => b)`（Loader 的 do 派生，用调用点可见的 `>>=`） |
+| `$`               | 0 右          | `Core`       | 低优先级应用：`f $ x` ≡ `f x`；fixity 与定义都在 `Core`                        |
+| `\|>`             | 1 左          | `Core`       | 正向管道：`x \|> f` ≡ `f x`；fixity 与定义都在 `Core`                          |
 
 `>>` 留在 Loader 的 do 派生里：它需要「丢弃第一个结果」的适配，且必须用**调用点可见**的
 `>>=`（模块内自定义 Monad class 时也要绑对）；`Core` 只提供它的 fixity 声明，没有 `(>>)`
@@ -117,7 +117,7 @@
 
 ## 反引号中缀、section、用户符号名
 
-- **反引号中缀**：`` a `f` b `` ≡ `f a b`。`f` 可以是标识符或符号名；fixity 按名字查表，没有
+- **反引号中缀**：``a `f` b`` ≡ `f a b`。`f` 可以是标识符或符号名；fixity 按名字查表，没有
   声明时按 9 左结合（Haskell 默认），**不报错**（前缀形式本身无歧义）。
 - **section**（语法糖，parser 在解析时降级，Loader 只折叠立即应用）：
   - `(+)` ≡ 运算符作为值（`(==)` / `(::)` / `(>>=)` 就是方法 / 构造子本身）；
@@ -184,16 +184,16 @@
 **实例优先放类型模块**（类型模块 import class 模块，依赖单向）；**仅当 class 签名直接依赖该
 类型、放类型模块会成环时，才放 class 模块**。
 
-| 类型 | 实例落点 | 原因 |
-| --- | --- | --- |
-| `Bool` | `Show` → `Core`；`Eq` / `Ord` → `Base.Class.Eq` / `Base.Class.Ord` | `Show` 与类型同模块（`Core`）；`eq : a -> a -> Bool` 的返回类型是 Bool，放 `Core` 会形成 `Core ↔ Base.Class.Eq` 的 import 环 |
-| `Int` | `Core`（`Eq` / `Ord` / `Show` / `Num` / `Neg`）；`Hashable` → `Base.Data.Int` | primitive 类型；实例体走 Int 内建特化 |
-| `Float` | `Base.Data.Float` | primitive 类型模块；`Show` 在这里，`Eq` / `Ord` / `Num` / `Neg` 在 `Core` |
-| `String` | `Eq` / `Ord` → `Base.Data.String`；`Show` → `Core` | String 是 primitive；`Show String` 与 `Interp` 同在内建层，不引入库环 |
-| `List` / `Maybe` / 元组 / `Result` | `List` / `Vec` 的核心 `Show` → `Core`；其余实例在各自模块 | 另有 `Eq`、`Ord`（List/Maybe/元组）、`Hashable`、`Applicative` / `Foldable` / `Traversable` |
-| `Ordering` / `Unit` | `Ordering` 的 Eq/Ord → `Base.Class.Ord`；`Unit` 的 `Show` → `Core`，其余 → `Base.Data.Unit` | 两个类型都声明在 `Core`；`compare` 依赖 `Ordering` |
-| `Array` | 内建类型，实例可放任意模块（约定 `Base.Container.Array`） | 没有定义模块；孤儿规则对它们放行。`Show` / `Eq (Array a)` 落在 `Base.Container.Array`（经 `toList` 复用 List） |
-| `HashMap` / `HashSet` | 各自模块 | 抽象类型，构造器不导出；`Show` 实例经 `toList` |
+| 类型                               | 实例落点                                                                                    | 原因                                                                                                                         |
+| ---------------------------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `Bool`                             | `Show` → `Core`；`Eq` / `Ord` → `Base.Class.Eq` / `Base.Class.Ord`                          | `Show` 与类型同模块（`Core`）；`eq : a -> a -> Bool` 的返回类型是 Bool，放 `Core` 会形成 `Core ↔ Base.Class.Eq` 的 import 环 |
+| `Int`                              | `Core`（`Eq` / `Ord` / `Show` / `Num` / `Neg`）；`Hashable` → `Base.Data.Int`               | primitive 类型；实例体走 Int 内建特化                                                                                        |
+| `Float`                            | `Base.Data.Float`                                                                           | primitive 类型模块；`Show` 在这里，`Eq` / `Ord` / `Num` / `Neg` 在 `Core`                                                    |
+| `String`                           | `Eq` / `Ord` → `Base.Data.String`；`Show` → `Core`                                          | String 是 primitive；`Show String` 与 `Interp` 同在内建层，不引入库环                                                        |
+| `List` / `Maybe` / 元组 / `Result` | `List` / `Vec` 的核心 `Show` → `Core`；其余实例在各自模块                                   | 另有 `Eq`、`Ord`（List/Maybe/元组）、`Hashable`、`Applicative` / `Foldable` / `Traversable`                                  |
+| `Ordering` / `Unit`                | `Ordering` 的 Eq/Ord → `Base.Class.Ord`；`Unit` 的 `Show` → `Core`，其余 → `Base.Data.Unit` | 两个类型都声明在 `Core`；`compare` 依赖 `Ordering`                                                                           |
+| `Array`                            | 内建类型，实例可放任意模块（约定 `Base.Container.Array`）                                   | 没有定义模块；孤儿规则对它们放行。`Show` / `Eq (Array a)` 落在 `Base.Container.Array`（经 `toList` 复用 List）               |
+| `HashMap` / `HashSet`              | 各自模块                                                                                    | 抽象类型，构造器不导出；`Show` 实例经 `toList`                                                                               |
 
 实例实现：data 类型用模式匹配（`Bool` 按 `True` / `False` 穷尽；`deriving (Eq)` 生成同形
 实例）；primitive 没有构造子，`Int` / `String` 的实例体写 `==` / `<`，命中内建特化，不自

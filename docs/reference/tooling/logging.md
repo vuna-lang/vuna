@@ -52,20 +52,20 @@ log! "level" msg
 
 级别是整数，`0..4`：
 
-| 级别 | 名字 |
-| --- | --- |
-| 0 | `error` |
-| 1 | `warn` |
-| 2 | `info` |
-| 3 | `debug` |
-| 4 | `trace` |
+| 级别 | 名字    |
+| ---- | ------- |
+| 0    | `error` |
+| 1    | `warn`  |
+| 2    | `info`  |
+| 3    | `debug` |
+| 4    | `trace` |
 
-| 开关 | 语义 |
-| --- | --- |
-| `VUNA_LOG` | 阈值：`off`（别名 `none`）/ `error` / `warn` / `info` / `debug` / `trace`，也接受整数（按原值当阈值）。缺省 `warn`；空串与未知值回落 `warn`。级别 ≤ 阈值即输出 |
-| `VUNA_LOG_SCOPE` | 逗号分隔的 scope 过滤器；未设或空串 = 全开（见下节） |
-| `VUNA_LOG_FORMAT` | `text`（缺省）/ `jsonl` |
-| `VUNA_LOG_FILE` | 输出文件；缺省 stderr。文件打不开时退回 stderr |
+| 开关              | 语义                                                                                                                                                           |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VUNA_LOG`        | 阈值：`off`（别名 `none`）/ `error` / `warn` / `info` / `debug` / `trace`，也接受整数（按原值当阈值）。缺省 `warn`；空串与未知值回落 `warn`。级别 ≤ 阈值即输出 |
+| `VUNA_LOG_SCOPE`  | 逗号分隔的 scope 过滤器；未设或空串 = 全开（见下节）                                                                                                           |
+| `VUNA_LOG_FORMAT` | `text`（缺省）/ `jsonl`                                                                                                                                        |
+| `VUNA_LOG_FILE`   | 输出文件；缺省 stderr。文件打不开时退回 stderr                                                                                                                 |
 
 阈值与 scope 在**首次门控**时读一次（native / wasm 都是惰性初始化），所以进程内改环境变量对已启动的进程无效。
 
@@ -73,12 +73,12 @@ log! "level" msg
 
 逗号分隔，逐项 `trim`，空项忽略。每个模式按形态选择匹配方式：
 
-| 模式形态 | 匹配 |
-| --- | --- |
-| 不含 `*` / `?` 且不含 `.` | **原始前缀**：`Vuna` 命中 `Vunac`，也命中 `VunaX` |
-| 含 `.` 且不含通配符 | **点边界前缀**：`Lib.A` 命中 `Lib.A` 与 `Lib.A.B`，不命中 `Lib.AB` |
-| 含 `*` / `?` | glob：`*` 匹配任意长度（含空），`?` 匹配单个字符 |
-| `!pat` | 否定：`pat` 按上面三条匹配后**排除** |
+| 模式形态                  | 匹配                                                               |
+| ------------------------- | ------------------------------------------------------------------ |
+| 不含 `*` / `?` 且不含 `.` | **原始前缀**：`Vuna` 命中 `Vunac`，也命中 `VunaX`                  |
+| 含 `.` 且不含通配符       | **点边界前缀**：`Lib.A` 命中 `Lib.A` 与 `Lib.A.B`，不命中 `Lib.AB` |
+| 含 `*` / `?`              | glob：`*` 匹配任意长度（含空），`?` 匹配单个字符                   |
+| `!pat`                    | 否定：`pat` 按上面三条匹配后**排除**                               |
 
 组合规则：先算「包含」——没有非否定模式时从全开起算，否则任一非否定模式命中即包含；
 再减去任一否定模式的命中。例：
@@ -107,7 +107,13 @@ VUNA_LOG_SCOPE='Vuna.*.Dt,Main'      # glob + 点边界前缀
 - `VUNA_LOG_FORMAT=jsonl`：
 
   ```json
-  {"ts":1794470874925810,"pid":123,"level":"debug","scope":"Main","text":"starting"}
+  {
+    "ts": 1794470874925810,
+    "pid": 123,
+    "level": "debug",
+    "scope": "Main",
+    "text": "starting"
+  }
   ```
 
   键序固定为 `ts` / `pid` / `level` / `scope` / `text`；`level` 是小写名字；字符串按 JSON
@@ -145,9 +151,9 @@ logTrace : String -> String -> Int          -- 级别 4
 
 ## 与结构化观测的分工
 
-| 通道 | 开关 | 形态 | 消费方 |
-| --- | --- | --- | --- |
-| 文本日志（本页） | `VUNA_LOG*` | 行文本 / JSONL（`ts`/`pid`/`level`/`scope`/`text`） | 人、`grep`、日志收集器 |
+| 通道                                               | 开关            | 形态                                                       | 消费方                                                       |
+| -------------------------------------------------- | --------------- | ---------------------------------------------------------- | ------------------------------------------------------------ |
+| 文本日志（本页）                                   | `VUNA_LOG*`     | 行文本 / JSONL（`ts`/`pid`/`level`/`scope`/`text`）        | 人、`grep`、日志收集器                                       |
 | 结构化观测（[observability.md](observability.md)） | `VUNA_OBS=0..3` | Chrome Trace Event JSONL（span / counter / mark / sample） | `vuna-dev obs summarize/validate/convert`、Chrome / Perfetto |
 
 - `vuna-dev obs` **不解析**日志文件：没有 span、没有 `args`、没有事件名；要把日志与时间轴
@@ -160,11 +166,11 @@ logTrace : String -> String -> Int          -- 级别 4
 
 ## 后端
 
-| 后端 | `log@on` | `log@emit` |
-| --- | --- | --- |
-| native | 按 `VUNA_LOG*` 计算 | 写一行（text / jsonl），单次 `write` |
-| wasm | 按 `VUNA_LOG*` 计算 | 写一行（text / jsonl） |
-| 核心求值（`vuna test` 纯测试 / REPL） | 归约成 `False` | 归约成 `0` |
+| 后端                                  | `log@on`            | `log@emit`                           |
+| ------------------------------------- | ------------------- | ------------------------------------ |
+| native                                | 按 `VUNA_LOG*` 计算 | 写一行（text / jsonl），单次 `write` |
+| wasm                                  | 按 `VUNA_LOG*` 计算 | 写一行（text / jsonl）               |
+| 核心求值（`vuna test` 纯测试 / REPL） | 归约成 `False`      | 归约成 `0`                           |
 
 native / wasm 都输出到 stderr 或 `VUNA_LOG_FILE`。平台差异：
 

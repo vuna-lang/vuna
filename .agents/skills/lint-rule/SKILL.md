@@ -10,20 +10,20 @@ description: 在 vuna 仓库新增或修改 `vuna lint` 规则（含自动修复
 
 ## 0. 三个真源（先读这三处，不要通读全仓）
 
-| 内容 | 位置 |
-| --- | --- |
-| 机制、可修复判据、既有规则边界 | [docs/reference/tooling/lint.md](../../../docs/reference/tooling/lint.md)（§2 实现模型、§3 规则） |
-| 规则枚举 / code / 消息 / 修复描述 | `packages/tools/lint/lib/Vuna/Lint/Diagnostics.vuna` |
-| 检测、源码切片、Edit 生成 | `packages/tools/lint/lib/Vuna/Lint/Rules.vuna` |
+| 内容                              | 位置                                                                                              |
+| --------------------------------- | ------------------------------------------------------------------------------------------------- |
+| 机制、可修复判据、既有规则边界    | [docs/reference/tooling/lint.md](../../../docs/reference/tooling/lint.md)（§2 实现模型、§3 规则） |
+| 规则枚举 / code / 消息 / 修复描述 | `packages/tools/lint/lib/Vuna/Lint/Diagnostics.vuna`                                              |
+| 检测、源码切片、Edit 生成         | `packages/tools/lint/lib/Vuna/Lint/Rules.vuna`                                                    |
 
 lint 属于 `packages/tools/toolchain`（**不进编译器闭包**）；改它不影响自举链。
 
 ## 1. 先定性：规则属于哪一类
 
-| 类型 | 形态 | 接线位置 | 例子 |
-| --- | --- | --- | --- |
-| dispatch 提升 | `if` / `case` / `let` 分派折进外层模式 | `scanBodyPos` / `Lane` / `liftFindings` | `literal-if-chain`、`dispatch-lift` |
-| 语法归一 | 某种写法改写成等价写法 | `walkExprGo`（表达式）+ `walkTypeSyntax*`（类型）+ 模式 walker | `list-literal`、`pair-sugar` |
+| 类型          | 形态                                   | 接线位置                                                       | 例子                                |
+| ------------- | -------------------------------------- | -------------------------------------------------------------- | ----------------------------------- |
+| dispatch 提升 | `if` / `case` / `let` 分派折进外层模式 | `scanBodyPos` / `Lane` / `liftFindings`                        | `literal-if-chain`、`dispatch-lift` |
+| 语法归一      | 某种写法改写成等价写法                 | `walkExprGo`（表达式）+ `walkTypeSyntax*`（类型）+ 模式 walker | `list-literal`、`pair-sugar`        |
 
 语法归一型规则**不改 clause 结构**，因此不受「隐式 Pi 签名的函数跳过 clause 级改写」限制，
 但要注意下面第 3 节的接线缺口。
@@ -90,28 +90,28 @@ lint 属于 `packages/tools/toolchain`（**不进编译器闭包**）；改它�
 
 踩过的坑（每条都实际出现过）：
 
-| 现象 | 原因与处理 |
-| --- | --- |
-| 切片少一个字符（`""` → `"`、`[]` → `[`） | 空字符串 / 空列表字面量的 span 末尾可能短一位；用 `tokenEndCovering (raw - 1) src.lintSrcToks` 把末 token 补全 |
-| 切片多一个 `)` 或 `,` | `exprText` / `spanTextLine` 会把紧贴的下一个 token 卷进来；用 `widenStart` / `widenEnd`（括号净差）补回，方括号另需 `widenBracketEnd` |
-| 起点从运算符开始 | 中缀表达式的 span 从运算符起；起点用 `exprStartLine/Col`（`startExpr`），不要用 `spanStartOffset` |
-| 取不到括号 | `lintParsedWithConfig` 会先 `reorderProgram`，AST 里**没有** `EInfix`，括号也不在 AST 里；切片只能按 token 净差重建 |
-| 非 ASCII 行修完语法错 | `prefixBeforeCol` / `tailFromCol` 用**字符**列，`Span` 列是 **UTF-8 字节**；这类行用字节偏移切片（`offsetOfLineCol` + `sliceOffsets`） |
-| 明明可修却标 not auto-fixable | `hasComment` 把字符串里的 `--` 也当注释；含 `--` / `{-` / tab / CR 的行只报告 |
-| 元组/自带括号的模式被写成 `((a, b))` | `patNeedsParen` 要认识自带括号的语法（元组），否则 `asPatText` / clause 参数位置多包一层 |
-| `parse failed after fix` | `applyFixes` 解析复验失败会**整体拒绝写回**；按报错行列回到切片逻辑，不要绕过 |
+| 现象                                     | 原因与处理                                                                                                                             |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| 切片少一个字符（`""` → `"`、`[]` → `[`） | 空字符串 / 空列表字面量的 span 末尾可能短一位；用 `tokenEndCovering (raw - 1) src.lintSrcToks` 把末 token 补全                         |
+| 切片多一个 `)` 或 `,`                    | `exprText` / `spanTextLine` 会把紧贴的下一个 token 卷进来；用 `widenStart` / `widenEnd`（括号净差）补回，方括号另需 `widenBracketEnd`  |
+| 起点从运算符开始                         | 中缀表达式的 span 从运算符起；起点用 `exprStartLine/Col`（`startExpr`），不要用 `spanStartOffset`                                      |
+| 取不到括号                               | `lintParsedWithConfig` 会先 `reorderProgram`，AST 里**没有** `EInfix`，括号也不在 AST 里；切片只能按 token 净差重建                    |
+| 非 ASCII 行修完语法错                    | `prefixBeforeCol` / `tailFromCol` 用**字符**列，`Span` 列是 **UTF-8 字节**；这类行用字节偏移切片（`offsetOfLineCol` + `sliceOffsets`） |
+| 明明可修却标 not auto-fixable            | `hasComment` 把字符串里的 `--` 也当注释；含 `--` / `{-` / tab / CR 的行只报告                                                          |
+| 元组/自带括号的模式被写成 `((a, b))`     | `patNeedsParen` 要认识自带括号的语法（元组），否则 `asPatText` / clause 参数位置多包一层                                               |
+| `parse failed after fix`                 | `applyFixes` 解析复验失败会**整体拒绝写回**；按报错行列回到切片逻辑，不要绕过                                                          |
 
 其余约定：多行 / 含注释只报告、消息里用 `(...)` 占位；`stripParens` 只剥**紧邻**的成对括号；
 finding 的位置用子树真实起点（`mkFindingAt`）。
 
 ## 5. 测试
 
-| 夹具 | 何时 | 生成/断言方式 |
-| --- | --- | --- |
-| `packages/tools/lint/tests/cases/lint/NN_*.vuna` + `.out` | 规则默认开启，或想锁报告形态 | runner 用默认配置跑 in-process lint，逐字比对 `.out`；`.out` 可用 `nix run .#vuna -- lint --no-config <file> \| sed 's#packages/tools/lint/tests/##'` 生成（runner 与 CLI 共用 `renderFinding`，路径前缀是 `packages/tools/lint/tests/`） |
-| `packages/tools/lint/tests/cases/fix/NN_*.vuna` + `.expected` | 自动修复 | runner 跑两遍：第一遍等于 `.expected`，第二遍无改动（幂等）。`--select` 单规则修复不适用这里（runner 用默认配置） |
-| `packages/tools/cli/tests/cases/39_lint_*/case.toml` | 规则默认关闭，或要测 CLI 面 | `--select <rule>` 报告 → `--fix` → 再 lint 为 0 → `check` 通过 |
-| `packages/tools/cli/tests/cases/39_lint_*/diagcodes` | 默认关闭且没有 family `expected.out` | 每个 `LN_` 码必须至少有一个夹具，否则 `diag-coverage` 失败 |
+| 夹具                                                          | 何时                                 | 生成/断言方式                                                                                                                                                                                                                             |
+| ------------------------------------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/tools/lint/tests/cases/lint/NN_*.vuna` + `.out`     | 规则默认开启，或想锁报告形态         | runner 用默认配置跑 in-process lint，逐字比对 `.out`；`.out` 可用 `nix run .#vuna -- lint --no-config <file> \| sed 's#packages/tools/lint/tests/##'` 生成（runner 与 CLI 共用 `renderFinding`，路径前缀是 `packages/tools/lint/tests/`） |
+| `packages/tools/lint/tests/cases/fix/NN_*.vuna` + `.expected` | 自动修复                             | runner 跑两遍：第一遍等于 `.expected`，第二遍无改动（幂等）。`--select` 单规则修复不适用这里（runner 用默认配置）                                                                                                                         |
+| `packages/tools/cli/tests/cases/39_lint_*/case.toml`          | 规则默认关闭，或要测 CLI 面          | `--select <rule>` 报告 → `--fix` → 再 lint 为 0 → `check` 通过                                                                                                                                                                            |
+| `packages/tools/cli/tests/cases/39_lint_*/diagcodes`          | 默认关闭且没有 family `expected.out` | 每个 `LN_` 码必须至少有一个夹具，否则 `diag-coverage` 失败                                                                                                                                                                                |
 
 语料约定：文件可以没有 `module` 头（lint 只 parse，不做类型检查）；`.out` 的行列必须精确；
 显式点名的文件不受 `exclude` 影响；目录扫描 `packages/*/*/tests/**` 这类被排除的对象时用

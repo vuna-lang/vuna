@@ -8,10 +8,10 @@
 
 ## 两个层次
 
-| 层次 | 判据 | 入口 |
-| --- | --- | --- |
-| 产物自举 | 编译器源码由同一套 DT 检查器与代码生成编到 native，链接出自带运行时的二进制，能启动并执行编译器命令 | `nix build .#src-vunac` |
-| conformance 自举 | 该二进制能自检整个 workspace，并在对拍 / 夹具上与自举锚点（`release-vunac`）给出相同结果 | `nix develop .#check-native -c bash checks/lib/backend-check.sh --compiler native` |
+| 层次             | 判据                                                                                                | 入口                                                                               |
+| ---------------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| 产物自举         | 编译器源码由同一套 DT 检查器与代码生成编到 native，链接出自带运行时的二进制，能启动并执行编译器命令 | `nix build .#src-vunac`                                                            |
+| conformance 自举 | 该二进制能自检整个 workspace，并在对拍 / 夹具上与自举锚点（`release-vunac`）给出相同结果            | `nix develop .#check-native -c bash checks/lib/backend-check.sh --compiler native` |
 
 产物自举只证明「编译器能被 native 目标编出来并启动」；conformance 才证明「它能承担编译器的
 工作」。自举锚点（stage0）是 `bootstrap.lock` 固定的已发布 stage3 编译器（`release-vunac`）：

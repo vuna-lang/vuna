@@ -321,6 +321,7 @@ main = twice! 21
   时按类型选唯一可检查者，无期望类型或仍不唯一时报 `TC_AmbiguousName`。命名空间路径也可以
   直接作为 import：`import A.X as Y`（必须写 `as`）等价于按 A 导出的命名空间路径 X 找到
   目标模块并以 Y 限定使用；目标模块可以不在依赖包的 `[export]` 里。
+
 - **逐定义导出**：模块默认 **module-private**，只有 `export` 标在定义前的名字对下游可见。
 
   ```vuna
@@ -347,8 +348,9 @@ main = twice! 21
   `export module C` 与 `export module C as X` 是两种模式：不带 alias 时把 C 的导出项**平铺**
   进本模块；带 alias 时**只导出命名空间路径**（下游 `A.X.insert`，同时保留完整路径
   `A.C.insert`），不平铺。路径条目按最长点号前缀匹配；符号的 canonical 身份仍是定义处。
+
 - **私有性只看 `export`**：模块默认 module-private；`_` 前缀没有特殊私有含义，`export
-  _helper` 是合法的。裸 `_` 仍不能作顶层名。
+_helper` 是合法的。裸 `_` 仍不能作顶层名。
 - **抽象类型**：导出项 `T` 只导出类型、不导出构造器，跨模块既不能构造也不能模式匹配。
 - **模块路径不变式**：模块路径的最后一段是文件名、中间段是目录，目录本身不是模块。因此
   `packages/shared/base/lib/Base.vuna`（模块 `Base`）与 `packages/shared/base/lib/Base/Data/List.vuna`
@@ -389,11 +391,11 @@ main = twice! 21
 
 解析层有三个命名空间，与导出表的 kind 一一对应，**不存在一张拍平的总表**：
 
-| 命名空间 | 内容 | 导出 kind |
-| --- | --- | --- |
-| 值 | 定义（DFun / 签名 / 实例名） | `val` |
-| 构造子 | data 构造子、record 名、class 方法 | `ctor` |
-| 类型 | data / record / class 的类型名 | `type` |
+| 命名空间 | 内容                               | 导出 kind |
+| -------- | ---------------------------------- | --------- |
+| 值       | 定义（DFun / 签名 / 实例名）       | `val`     |
+| 构造子   | data 构造子、record 名、class 方法 | `ctor`    |
+| 类型     | data / record / class 的类型名     | `type`    |
 
 - **类型位置只查类型命名空间**：先本模块声明的类型名（**优先于内建名**——`Base.Data.Bool`
   重新声明 `Bool` 就靠这条），再内建类型名；小写名保持为隐式类型变量（未被本模块值定义占用

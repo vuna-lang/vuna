@@ -27,7 +27,7 @@ excludes = ["**/tests/cases/**", "**/tests/fixtures/**"]
 [formatter.prettier]
 command = "prettier"
 options = ["--write", "--log-level", "warn"]
-includes = ["*.json", "*.yml", "*.yaml"]
+includes = ["*.json", "*.md", "*.yml", "*.yaml"]
 excludes = [
   "**/tests/cases/**",
   "**/tests/fixtures/**",

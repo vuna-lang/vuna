@@ -64,13 +64,13 @@
 
 ### 值 vs 句柄
 
-| | 值 | 句柄 |
-| --- | --- | --- |
-| 成员 | `List` / `Array` / `Vec` / `Stream` / `Cursor` / `Queue` / `PriorityQueue` / `HashMap` / `TreeMap` / `HashSet` / `TreeSet` | `MutRef` / `MutArray` / `MutVec` / `MutDynArray` / `MutBuffer` |
-| 变更 | 返回新值，入参不变（结构共享） | 原地写穿同一块存储 |
-| 类型 | `T a`，操作是纯函数 | `MutX a` 的操作是 `Eff (MutOp :: r)`；`ScopedX s a` 是线性值，操作是纯函数 |
-| 生命周期 | 不受作用域约束 | `with*` 打开 `MutOp` 标记、结束时关闭；`Scoped*` 由 `Scope s` 封印在作用域内 |
-| 共享 | 共享读安全 | 非线程安全；`MutX` 可逃逸（GC 所有权），`ScopedX` 线性且不能逃逸 |
+|          | 值                                                                                                                         | 句柄                                                                         |
+| -------- | -------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| 成员     | `List` / `Array` / `Vec` / `Stream` / `Cursor` / `Queue` / `PriorityQueue` / `HashMap` / `TreeMap` / `HashSet` / `TreeSet` | `MutRef` / `MutArray` / `MutVec` / `MutDynArray` / `MutBuffer`               |
+| 变更     | 返回新值，入参不变（结构共享）                                                                                             | 原地写穿同一块存储                                                           |
+| 类型     | `T a`，操作是纯函数                                                                                                        | `MutX a` 的操作是 `Eff (MutOp :: r)`；`ScopedX s a` 是线性值，操作是纯函数   |
+| 生命周期 | 不受作用域约束                                                                                                             | `with*` 打开 `MutOp` 标记、结束时关闭；`Scoped*` 由 `Scope s` 封印在作用域内 |
+| 共享     | 共享读安全                                                                                                                 | 非线程安全；`MutX` 可逃逸（GC 所有权），`ScopedX` 线性且不能逃逸             |
 
 `MutOp` 是空标记，没有操作与 handler。按构造，`Eff []` 的行里没有 `MutOp`，所以纯签名里读不到
 任何可变句柄；句柄可以存进 record、从函数返回、被闭包捕获，但读写都要求某个 `MutOp` 作用域。
@@ -97,42 +97,42 @@ releaseScoped      : (1 h : Scoped s a) -> Unit
 
 ### 形状
 
-| 形状 | 成员 | 结构 |
-| --- | --- | --- |
-| cons 链 | `List` | 头 + 尾；头插 O(1)、结构共享 |
-| 平坦块 | `Array`、`Vec`、`MutArray`、`MutVec` | 一段连续存储；`Array` 不暴露原地写；`Vec` 只把长度放进类型索引 |
-| 可增长块 | `MutDynArray` | 平坦块 + 已用长度，容量按倍数增长 |
-| 字节缓冲 | `MutBuffer` | 字节存储 + 已用长度，没有元素类型参数 |
-| 单元 | `MutRef` | 一个隐藏的 `@vuna@Cell` |
-| 双列表 | `Queue` | `front`（出队序）+ `back`（逆序）+ 计数 |
-| 左偏堆 | `PriorityQueue` | rank 平衡的 min-heap + 计数 |
-| HAMT | `HashMap`、`HashSet` | 小表扁平桶 → 32 叉 trie（5 bit/层，≤13 层）；计数 |
-| AVL | `TreeMap`、`TreeSet` | 高度平衡二叉搜索树；计数 |
-| 拉式 | `Stream` | 一步一个 `MkStream (Unit -> StreamStep a)`，无 memo |
-| 状态机 | `Cursor` | 纯状态 `s` + 一步函数 `s -> Eff r (Maybe a, s)` |
+| 形状     | 成员                                 | 结构                                                           |
+| -------- | ------------------------------------ | -------------------------------------------------------------- |
+| cons 链  | `List`                               | 头 + 尾；头插 O(1)、结构共享                                   |
+| 平坦块   | `Array`、`Vec`、`MutArray`、`MutVec` | 一段连续存储；`Array` 不暴露原地写；`Vec` 只把长度放进类型索引 |
+| 可增长块 | `MutDynArray`                        | 平坦块 + 已用长度，容量按倍数增长                              |
+| 字节缓冲 | `MutBuffer`                          | 字节存储 + 已用长度，没有元素类型参数                          |
+| 单元     | `MutRef`                             | 一个隐藏的 `@vuna@Cell`                                        |
+| 双列表   | `Queue`                              | `front`（出队序）+ `back`（逆序）+ 计数                        |
+| 左偏堆   | `PriorityQueue`                      | rank 平衡的 min-heap + 计数                                    |
+| HAMT     | `HashMap`、`HashSet`                 | 小表扁平桶 → 32 叉 trie（5 bit/层，≤13 层）；计数              |
+| AVL      | `TreeMap`、`TreeSet`                 | 高度平衡二叉搜索树；计数                                       |
+| 拉式     | `Stream`                             | 一步一个 `MkStream (Unit -> StreamStep a)`，无 memo            |
+| 状态机   | `Cursor`                             | 纯状态 `s` + 一步函数 `s -> Eff r (Maybe a, s)`                |
 
 ### 访问模式
 
-| 访问 | 成员 | 代价 |
-| --- | --- | --- |
-| 顺序（头 / 尾） | `List` | 头 O(1)；尾与长度 O(n) |
-| 惰性顺序 | `Stream` | 每次推进触发一次计算，重算不缓存 |
-| 效应顺序 | `Cursor` | 每步一次 `Eff r`；续读靠接住 `next` 返回的新游标 |
-| 下标 | `Array`、`MutArray`、`MutDynArray` | O(1) |
-| 类型安全下标 | `Vec` / `MutVec`（`Fin n`） | O(1)；`Vec` 的表示是元素数组 |
-| FIFO | `Queue` | 摊还 O(1) |
-| 优先（min） | `PriorityQueue` | O(log n) 进出 |
-| 键 | `HashMap` / `HashSet`（无序）、`TreeMap` / `TreeSet`（有序） | 哈希 O(1) 期望；AVL O(log n) |
-| 有序遍历 / 区间 | `TreeMap`（`toAscList` / `range`）、`TreeSet`（`toAscList`） | O(n) / O(log n + k) |
+| 访问            | 成员                                                         | 代价                                             |
+| --------------- | ------------------------------------------------------------ | ------------------------------------------------ |
+| 顺序（头 / 尾） | `List`                                                       | 头 O(1)；尾与长度 O(n)                           |
+| 惰性顺序        | `Stream`                                                     | 每次推进触发一次计算，重算不缓存                 |
+| 效应顺序        | `Cursor`                                                     | 每步一次 `Eff r`；续读靠接住 `next` 返回的新游标 |
+| 下标            | `Array`、`MutArray`、`MutDynArray`                           | O(1)                                             |
+| 类型安全下标    | `Vec` / `MutVec`（`Fin n`）                                  | O(1)；`Vec` 的表示是元素数组                     |
+| FIFO            | `Queue`                                                      | 摊还 O(1)                                        |
+| 优先（min）     | `PriorityQueue`                                              | O(log n) 进出                                    |
+| 键              | `HashMap` / `HashSet`（无序）、`TreeMap` / `TreeSet`（有序） | 哈希 O(1) 期望；AVL O(log n)                     |
+| 有序遍历 / 区间 | `TreeMap`（`toAscList` / `range`）、`TreeSet`（`toAscList`） | O(n) / O(log n + k)                              |
 
 ### 索引安全
 
-| 级别 | 成员 | 越界行为 |
-| --- | --- | --- |
-| 无下标 | `List`、`Stream`、`Queue`、`PriorityQueue`、maps / sets | 不存在越界 |
-| 类型层 `Fin n` | `Vec.get`、`MutVec.get` / `set` | 编译期排除 |
-| 运行时界 | `Array`、`MutArray`、`MutDynArray` | 宿主 `Invalid_argument` / trap，无语言层诊断 |
-| 运行时界 + `Maybe` | `Vec.getMaybe` | 越界返回 `Nothing` |
+| 级别               | 成员                                                    | 越界行为                                     |
+| ------------------ | ------------------------------------------------------- | -------------------------------------------- |
+| 无下标             | `List`、`Stream`、`Queue`、`PriorityQueue`、maps / sets | 不存在越界                                   |
+| 类型层 `Fin n`     | `Vec.get`、`MutVec.get` / `set`                         | 编译期排除                                   |
+| 运行时界           | `Array`、`MutArray`、`MutDynArray`                      | 宿主 `Invalid_argument` / trap，无语言层诊断 |
+| 运行时界 + `Maybe` | `Vec.getMaybe`                                          | 越界返回 `Nothing`                           |
 
 `MutBuffer.appendChar` 只取低 8 位、不做 UTF-8 校验；`String` 本身是字节串。
 
@@ -166,65 +166,65 @@ releaseScoped      : (1 h : Scoped s a) -> Unit
 
 ### 顺序与惰性
 
-| 类型 | 表示与复杂度 | 禁用方式 |
-| --- | --- | --- |
-| `List a`（构造子 `Nil` / `(::)` 导出） | 单链表；头插 / 模式匹配 / `foldl` 单步 O(1)，`append` O(xs 长度)，`length`、尾访问 O(n) | 按下标访问（用 `Array`）；循环里对累加器反复 `append`（O(n²)）；在循环条件里重算 `length`；对长列表用非尾递归的 `foldr` / `map` / `append` |
-| `Stream a`（`MkStream (Unit -> StreamStep a)`） | 惰性链，**没有 memo**；`uncons` / `cons` O(1) 一次推进，`map` / `filter` 惰性，`take` / `toList` / `foldl` O(消费步数 + 跳过步数) | 当缓存或共享结果（消费两次就重算两次）；构造无限流（无界余递归过不了终止性判据）；指望 `Traversable` |
-| `Cursor r s a`（`MkCursor s (s -> Eff r (Maybe a, s))`，状态隐藏） | 纯状态 + 一步函数；`next` O(1) + 一步效应代价；`takeC` / `foldC` 每元素一次 `next`；`fsFileCursor` 按预读窗口均摊（`max chunk 64 KiB`） | 把游标当共享位置（`next` 返回前进后的**新**游标）；无界消费；期望纯 `Foldable` |
+| 类型                                                               | 表示与复杂度                                                                                                                            | 禁用方式                                                                                                                                   |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `List a`（构造子 `Nil` / `(::)` 导出）                             | 单链表；头插 / 模式匹配 / `foldl` 单步 O(1)，`append` O(xs 长度)，`length`、尾访问 O(n)                                                 | 按下标访问（用 `Array`）；循环里对累加器反复 `append`（O(n²)）；在循环条件里重算 `length`；对长列表用非尾递归的 `foldr` / `map` / `append` |
+| `Stream a`（`MkStream (Unit -> StreamStep a)`）                    | 惰性链，**没有 memo**；`uncons` / `cons` O(1) 一次推进，`map` / `filter` 惰性，`take` / `toList` / `foldl` O(消费步数 + 跳过步数)       | 当缓存或共享结果（消费两次就重算两次）；构造无限流（无界余递归过不了终止性判据）；指望 `Traversable`                                       |
+| `Cursor r s a`（`MkCursor s (s -> Eff r (Maybe a, s))`，状态隐藏） | 纯状态 + 一步函数；`next` O(1) + 一步效应代价；`takeC` / `foldC` 每元素一次 `next`；`fsFileCursor` 按预读窗口均摊（`max chunk 64 KiB`） | 把游标当共享位置（`next` 返回前进后的**新**游标）；无界消费；期望纯 `Foldable`                                                             |
 
 ### 下标
 
-| 类型 | 表示与复杂度 | 禁用方式 |
-| --- | --- | --- |
-| `Array a`（内建类型构造子） | 不可变数组（native 布局 = 长度 + 元素）；`get` / `length` O(1)；`set` / `insertAt` / `removeAt` 复制整块 O(n)；`map` / `init` O(n)（经 `MutDynArray`，含一次额外拷贝）；核心下标 / 折叠在 `ArrayCore` | 循环里 `set` 累加（O(n²)，构建期用 `MutArray` / `MutDynArray`）；把 `set` 当原地写；假定越界返回 `Maybe`；指望 `map` / `init` 零额外拷贝 |
-| `Vec n a`（构造子 `Nil` / `(::)`，`n` 与 `a` 都是 Rig0 擦除） | 元素数组；`vhead` / `get` / `vlen` / `getMaybe` O(1)，`vtail` O(n)，`tabulate` O(n)，`vecToList` O(n)；结构 `case` 的 `(::)` 分支尾是 O(n) 复制。实例：`Functor` / `Foldable` / `Eq` / `Show` | 围绕 `(::)` 写长链结构递归（O(n²)）；把 `tabulate` 用在需要随机读源数据的算法里；假定 `Eq` / `Show` 是 O(1) |
+| 类型                                                          | 表示与复杂度                                                                                                                                                                                          | 禁用方式                                                                                                                                 |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `Array a`（内建类型构造子）                                   | 不可变数组（native 布局 = 长度 + 元素）；`get` / `length` O(1)；`set` / `insertAt` / `removeAt` 复制整块 O(n)；`map` / `init` O(n)（经 `MutDynArray`，含一次额外拷贝）；核心下标 / 折叠在 `ArrayCore` | 循环里 `set` 累加（O(n²)，构建期用 `MutArray` / `MutDynArray`）；把 `set` 当原地写；假定越界返回 `Maybe`；指望 `map` / `init` 零额外拷贝 |
+| `Vec n a`（构造子 `Nil` / `(::)`，`n` 与 `a` 都是 Rig0 擦除） | 元素数组；`vhead` / `get` / `vlen` / `getMaybe` O(1)，`vtail` O(n)，`tabulate` O(n)，`vecToList` O(n)；结构 `case` 的 `(::)` 分支尾是 O(n) 复制。实例：`Functor` / `Foldable` / `Eq` / `Show`         | 围绕 `(::)` 写长链结构递归（O(n²)）；把 `tabulate` 用在需要随机读源数据的算法里；假定 `Eq` / `Show` 是 O(1)                              |
 
 ### FIFO 与优先
 
-| 类型 | 表示与复杂度 | 禁用方式 |
-| --- | --- | --- |
-| `Queue a`（record，构造器不导出） | `(front, back)` 双列表 + 计数；`push` O(1)、`pushAll` O(列表长度)、`pop` O(1) 摊还；`peek` 在 `front` 非空时 O(1)，为空时反转 `back`（O(n)，不缓存）；`size` / `isEmpty` O(1) | 在 `front` 常空的队列上反复 `peek`；用 `toList` 再取头代替 `peek`；假定 `pop` 最坏 O(1)；指望 `Eq`（无实例） |
-| `PriorityQueue a`（record，构造器不导出） | 左偏堆（rank = 右脊长度）+ 计数；`push` / `pop` O(log n)，`peek` / `size` / `isEmpty` O(1)，`toAscList` / `fromList` O(n log n) | 当 FIFO（同优先级不是插入序）；依赖稳定排序；期望 `Functor` / `Foldable`（用 `toAscList`） |
+| 类型                                      | 表示与复杂度                                                                                                                                                                  | 禁用方式                                                                                                     |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `Queue a`（record，构造器不导出）         | `(front, back)` 双列表 + 计数；`push` O(1)、`pushAll` O(列表长度)、`pop` O(1) 摊还；`peek` 在 `front` 非空时 O(1)，为空时反转 `back`（O(n)，不缓存）；`size` / `isEmpty` O(1) | 在 `front` 常空的队列上反复 `peek`；用 `toList` 再取头代替 `peek`；假定 `pop` 最坏 O(1)；指望 `Eq`（无实例） |
+| `PriorityQueue a`（record，构造器不导出） | 左偏堆（rank = 右脊长度）+ 计数；`push` / `pop` O(log n)，`peek` / `size` / `isEmpty` O(1)，`toAscList` / `fromList` O(n log n)                                               | 当 FIFO（同优先级不是插入序）；依赖稳定排序；期望 `Functor` / `Foldable`（用 `toAscList`）                   |
 
 ### 键
 
-| 类型 | 表示与复杂度 | 禁用方式 |
-| --- | --- | --- |
-| `HashMap k v`（构造器不导出，**没有 `empty`**） | 小表（≤16 条）扁平桶 → 32 叉 HAMT（≤13 层，bitmap + 紧凑子节点）；降到 8 条收回；同哈希键在桶内链表；`insert` / `insertIfAbsent` / `lookup` / `member` / `remove` O(1) 期望，`size` O(1) | 依赖 `toList` 顺序（fragment 序）；混用 `fromList` 与 `insertAll`；写 `HashMap.empty`；键缺 `Eq` + `Hashable`；以为 `insert` 保留旧值 |
-| `TreeMap k v`（构造器不导出） | AVL（节点存高度）+ 计数；`insert` / `insertIfAbsent` / `remove` / `lookup` / `member` O(log n)，`size` / `height` O(1)，`toAscList` / `toDescList` O(n)，`range lo hi` O(log n + k)，`fromList` O(n log n) | 拿它替代 `HashMap` 做纯查找；期望批量 union / 区间删除；`fromList` 同键优先级搞反；键缺 `Ord` |
-| `HashSet a`（`newtype`） | `HashMap a Bool`；`insert` / `member` / `remove` O(1) 期望，`size` O(1) | 依赖 `toList` 顺序；`Eq`（无实例）；键缺 `Eq` + `Hashable` |
-| `TreeSet a`（`newtype`） | `TreeMap a Unit`；`insert` / `remove` / `member` O(log n)，`size` O(1)，`toAscList` / `toDescList` O(n)，`fromList` O(n log n) | 找 `range`（经 `treeSetMap` 用 `TreeMap.range`）；`Eq`（无实例）；批量 union / 区间删除 |
+| 类型                                            | 表示与复杂度                                                                                                                                                                                               | 禁用方式                                                                                                                              |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `HashMap k v`（构造器不导出，**没有 `empty`**） | 小表（≤16 条）扁平桶 → 32 叉 HAMT（≤13 层，bitmap + 紧凑子节点）；降到 8 条收回；同哈希键在桶内链表；`insert` / `insertIfAbsent` / `lookup` / `member` / `remove` O(1) 期望，`size` O(1)                   | 依赖 `toList` 顺序（fragment 序）；混用 `fromList` 与 `insertAll`；写 `HashMap.empty`；键缺 `Eq` + `Hashable`；以为 `insert` 保留旧值 |
+| `TreeMap k v`（构造器不导出）                   | AVL（节点存高度）+ 计数；`insert` / `insertIfAbsent` / `remove` / `lookup` / `member` O(log n)，`size` / `height` O(1)，`toAscList` / `toDescList` O(n)，`range lo hi` O(log n + k)，`fromList` O(n log n) | 拿它替代 `HashMap` 做纯查找；期望批量 union / 区间删除；`fromList` 同键优先级搞反；键缺 `Ord`                                         |
+| `HashSet a`（`newtype`）                        | `HashMap a Bool`；`insert` / `member` / `remove` O(1) 期望，`size` O(1)                                                                                                                                    | 依赖 `toList` 顺序；`Eq`（无实例）；键缺 `Eq` + `Hashable`                                                                            |
+| `TreeSet a`（`newtype`）                        | `TreeMap a Unit`；`insert` / `remove` / `member` O(log n)，`size` O(1)，`toAscList` / `toDescList` O(n)，`fromList` O(n log n)                                                                             | 找 `range`（经 `treeSetMap` 用 `TreeMap.range`）；`Eq`（无实例）；批量 union / 区间删除                                               |
 
 ### 可变句柄
 
 句柄操作全部要求行里有 `MutOp`。`raw` / `cell` 是内部表示的恒等投影，不是冻结 API。
 
-| 类型 | 表示与复杂度 | 禁用方式 |
-| --- | --- | --- |
-| `MutRef a`（`newtype`） | 隐藏 `@vuna@Cell a`（单槽堆对象）；`new` / `read` / `write` / `modify` O(1) | 跨线程共享；离开 `MutOp` 作用域后读写；以为能在 `Eff []` 里直接读写；当长期全局缓存 |
-| `MutArray a`（`newtype`） | 隐藏 `@vuna@MArray a`；`new` O(容量)，`get` / `set` / `size` O(1)，`toArray` O(n)（复制快照） | 越界读写（宿主 trap）；跨线程共享；把句柄当不可变值传出去后假定内容不变；指望追加 |
-| `MutVec n a`（`newtype`） | 隐藏 `@vuna@MArray a`；`n` 是 Rig0 擦除索引；`new : Vec n a -> Eff (MutOp :: r) (MutVec n a)` O(n)，`toVec` O(n)，`get` / `set` / `size` O(1) | 跨线程共享；把 `new` / `toVec` 放在热路径；用运行时 `Nat` 下标（只有 `Fin n`） |
-| `MutDynArray a`（`newtype`） | 隐藏 `@vuna@MDynArray a`（数组 + 已用长度）；`new` O(1)，`push` O(1) 摊还，`get` / `set` O(1)，`size` / `clear` O(1)，`toList` O(n) | 把 `size` 当容量；按已用长度之外的 `Nat` 读写（trap）；跨线程共享；期望 `toArray`（用 `Array.fromDynArray`） |
-| `MutBuffer`（`newtype`） | 隐藏 `@vuna@MBuffer`（`[data][len][cap]` 字节缓冲）；`new` O(1)，`append` / `appendChar` O(1) 摊还，`size` / `clear` O(1)，`toString` **O(n) 复制** | 每次 append 后 `toString`（O(n²)）；当通用元素容器；跨线程共享 |
+| 类型                         | 表示与复杂度                                                                                                                                        | 禁用方式                                                                                                     |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `MutRef a`（`newtype`）      | 隐藏 `@vuna@Cell a`（单槽堆对象）；`new` / `read` / `write` / `modify` O(1)                                                                         | 跨线程共享；离开 `MutOp` 作用域后读写；以为能在 `Eff []` 里直接读写；当长期全局缓存                          |
+| `MutArray a`（`newtype`）    | 隐藏 `@vuna@MArray a`；`new` O(容量)，`get` / `set` / `size` O(1)，`toArray` O(n)（复制快照）                                                       | 越界读写（宿主 trap）；跨线程共享；把句柄当不可变值传出去后假定内容不变；指望追加                            |
+| `MutVec n a`（`newtype`）    | 隐藏 `@vuna@MArray a`；`n` 是 Rig0 擦除索引；`new : Vec n a -> Eff (MutOp :: r) (MutVec n a)` O(n)，`toVec` O(n)，`get` / `set` / `size` O(1)       | 跨线程共享；把 `new` / `toVec` 放在热路径；用运行时 `Nat` 下标（只有 `Fin n`）                               |
+| `MutDynArray a`（`newtype`） | 隐藏 `@vuna@MDynArray a`（数组 + 已用长度）；`new` O(1)，`push` O(1) 摊还，`get` / `set` O(1)，`size` / `clear` O(1)，`toList` O(n)                 | 把 `size` 当容量；按已用长度之外的 `Nat` 读写（trap）；跨线程共享；期望 `toArray`（用 `Array.fromDynArray`） |
+| `MutBuffer`（`newtype`）     | 隐藏 `@vuna@MBuffer`（`[data][len][cap]` 字节缓冲）；`new` O(1)，`append` / `appendChar` O(1) 摊还，`size` / `clear` O(1)，`toString` **O(n) 复制** | 每次 append 后 `toString`（O(n²)）；当通用元素容器；跨线程共享                                               |
 
 ## 类型类矩阵
 
 `✓` = 有实例；`—` = 没有且不在补充范围（不要依赖，也不要为对称补）。
 
-| 容器 | `Functor` | `Foldable` | `Traversable` | `Eq` | `Show` | `Ord` | `Hashable` |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `List` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `Array` | ✓ | ✓ | — | ✓ | ✓ | — | — |
-| `Vec` | ✓ | ✓ | — | ✓ | ✓ | — | — |
-| `Stream` | ✓ | ✓ | — | — | — | — | — |
-| `Cursor` | ✓ | — | — | — | — | — | — |
-| `Queue` | ✓ | ✓ | — | — | ✓ | — | — |
-| `PriorityQueue` | — | — | — | — | ✓ | — | — |
-| `HashMap` | ✓ | ✓ | — | — | ✓ | — | — |
-| `TreeMap` | ✓ | ✓ | — | — | ✓ | — | — |
-| `HashSet` | — | — | — | — | ✓ | — | — |
-| `TreeSet` | — | — | — | — | ✓ | — | — |
-| `Mut*` | — | — | — | — | — | — | — |
+| 容器            | `Functor` | `Foldable` | `Traversable` | `Eq` | `Show` | `Ord` | `Hashable` |
+| --------------- | --------- | ---------- | ------------- | ---- | ------ | ----- | ---------- |
+| `List`          | ✓         | ✓          | ✓             | ✓    | ✓      | ✓     | ✓          |
+| `Array`         | ✓         | ✓          | —             | ✓    | ✓      | —     | —          |
+| `Vec`           | ✓         | ✓          | —             | ✓    | ✓      | —     | —          |
+| `Stream`        | ✓         | ✓          | —             | —    | —      | —     | —          |
+| `Cursor`        | ✓         | —          | —             | —    | —      | —     | —          |
+| `Queue`         | ✓         | ✓          | —             | —    | ✓      | —     | —          |
+| `PriorityQueue` | —         | —          | —             | —    | ✓      | —     | —          |
+| `HashMap`       | ✓         | ✓          | —             | —    | ✓      | —     | —          |
+| `TreeMap`       | ✓         | ✓          | —             | —    | ✓      | —     | —          |
+| `HashSet`       | —         | —          | —             | —    | ✓      | —     | —          |
+| `TreeSet`       | —         | —          | —             | —    | ✓      | —     | —          |
+| `Mut*`          | —         | —          | —             | —    | —      | —     | —          |
 
 `Traversable` 是双参数 class；`Show` 一律要求元素侧（maps 是键与值两侧）也有 `Show`；
 `PriorityQueue` 的 `Show` 还要求 `Ord`。
@@ -237,7 +237,7 @@ releaseScoped      : (1 h : Scoped s a) -> Unit
 - maps 的值侧 `Functor` / `Foldable` 顺序 = `toList` 契约（`HashMap` 是 fragment 序，`TreeMap`
   是键序）；sets 一律不做 `Functor` / `Foldable`（映射会改基数）。
 - 明确不提供：`Applicative` / `Monad` 于 `Array` / `Vec`（笛卡尔积反直觉）、`Functor
-  PriorityQueue`（任意映射不保堆序）、`Functor Mut*`（句柄不是容器）、`Semigroup` / `Monoid`
+PriorityQueue`（任意映射不保堆序）、`Functor Mut*`（句柄不是容器）、`Semigroup` / `Monoid`
   `Array` / `Vec`（拼接语义不唯一）。
 
 ## 构建期原地 → 冻结
@@ -246,13 +246,13 @@ releaseScoped      : (1 h : Scoped s a) -> Unit
 `withMutDynArray` / `withMutDynArrayPure`。冻结必须发生在 `MutOp` 作用域**之内**，出了 `with*`
 读写都不再类型正确。
 
-| 目标值 | 构建期句柄 | 冻结入口 |
-| --- | --- | --- |
-| `List a` | `MutDynArray a` | `toList` |
+| 目标值    | 构建期句柄      | 冻结入口             |
+| --------- | --------------- | -------------------- |
+| `List a`  | `MutDynArray a` | `toList`             |
 | `Array a` | `MutDynArray a` | `Array.fromDynArray` |
-| `Array a` | `MutArray a` | `toArray` |
-| `Vec n a` | `MutVec n a` | `toVec` |
-| `String` | `MutBuffer` | `toString` |
+| `Array a` | `MutArray a`    | `toArray`            |
+| `Vec n a` | `MutVec n a`    | `toVec`              |
+| `String`  | `MutBuffer`     | `toString`           |
 
 `MutArray.toArray` / `MutVec.toVec` 与其它 `Mut*` 操作一样要求 `MutOp`，都是单次 O(n) 拷贝，
 快照与后续写入互不影响。`MutVec.new` 从种子数组单次拷贝；「`Vec` → 改 → 回 `Vec`」是两次
@@ -302,14 +302,14 @@ class FromFloat a where fromFloat : Float -> a
 
 有损转换不进这两个 class，保留具名函数，损失写在名字上：
 
-| 后缀 | 语义 | 例子 |
-| --- | --- | --- |
-| 裸名 | 无损，或该类型的规范算术语义 | `Nat.toInt` |
-| `Clamp` | 夹到目标区间 | `Nat.fromIntClamp` |
-| `Sat` | 饱和到极值 | `floatToIntSat` |
-| `Trunc` | 向零截断 | `floatToIntTrunc` |
-| `Maybe` | 不可表示 → `Nothing` | `Nat.fromIntMaybe` |
-| `Or` | 解析失败 → 调用方给默认值 | `String.parseIntOr` |
+| 后缀    | 语义                         | 例子                |
+| ------- | ---------------------------- | ------------------- |
+| 裸名    | 无损，或该类型的规范算术语义 | `Nat.toInt`         |
+| `Clamp` | 夹到目标区间                 | `Nat.fromIntClamp`  |
+| `Sat`   | 饱和到极值                   | `floatToIntSat`     |
+| `Trunc` | 向零截断                     | `floatToIntTrunc`   |
+| `Maybe` | 不可表示 → `Nothing`         | `Nat.fromIntMaybe`  |
+| `Or`    | 解析失败 → 调用方给默认值    | `String.parseIntOr` |
 
 base 实例：`Convert Nat Int`、`Convert (Fin n) Nat`、`Convert (Fin n) Int`、
 `ConvertMaybe Int Nat`。`Fin` 的索引在值上擦除，进 `Fin` 必须把界当运行时值传入
@@ -340,15 +340,15 @@ build =
     )
 ```
 
-| 入口 | 语义 |
-| --- | --- |
+| 入口                                                                    | 语义                                                          |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------- |
 | `withRegion : {a : Type} -> ({s : Type} -> (1 r : Region s) -> a) -> a` | 分配空缓冲，交出线性令牌；body 必须恰好消费令牌且不能返回令牌 |
-| `appendByte : (1 r : Region) -> Int -> Region` | 追加一个字节（取低 8 位），返回同一令牌 |
-| `appendString : (1 r : Region) -> String -> Region` | 追加字节串，返回同一令牌 |
-| `snapshot : (1 r : Region) -> Snapshot` | 取快照（`String`）并保留令牌 |
-| `clear : (1 r : Region) -> Region` | 清空内容（容量保留），复用 scratch |
-| `finish : (1 r : Region) -> String` | 消费令牌，返回最终串 |
-| `release : (1 r : Region) -> Unit` | 显式 drop：消费令牌、丢弃内容 |
+| `appendByte : (1 r : Region) -> Int -> Region`                          | 追加一个字节（取低 8 位），返回同一令牌                       |
+| `appendString : (1 r : Region) -> String -> Region`                     | 追加字节串，返回同一令牌                                      |
+| `snapshot : (1 r : Region) -> Snapshot`                                 | 取快照（`String`）并保留令牌                                  |
+| `clear : (1 r : Region) -> Region`                                      | 清空内容（容量保留），复用 scratch                            |
+| `finish : (1 r : Region) -> String`                                     | 消费令牌，返回最终串                                          |
+| `release : (1 r : Region) -> Unit`                                      | 显式 drop：消费令牌、丢弃内容                                 |
 
 每个入口都带隐式 `{s : Type}`（签名省略）；`Region s` 的 `s` 是 phantom，运行时 0 擦除。
 `Region` 是 `linear newtype` 包住隐藏的 `@vuna@MBuffer`，每次写操作不分配包装对象；`Snapshot`

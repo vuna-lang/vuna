@@ -53,12 +53,12 @@ Native.Runtime / Wasm.Runtime：符号 → 目标实现
 
 ## 三条硬边界
 
-| 边界 | 规则 | 守护 |
-| --- | --- | --- |
+| 边界     | 规则                                                                                                                                                                                                                                                               | 守护                                                                                           |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
 | 依赖方向 | `Vuna.Ir.*` 是独立包 `vuna-ir`，只依赖 `vuna-base` 与 `vunac-base`（位置 / 诊断 / 内建符号表）；跨包可见性由 `[export]` 管，包内没有 `[layers]` 层表。native / wasm 只吃 IR；上游的唯一消费者是 `Lowering.Program`（Core → IR）与 `Lowering.Checks`（Core 侧检查） | `checks.ir-boundary`（正向断言与 IR 形状）+ `packages/shared/ir/vuna.toml` 的 `[dependencies]` |
-| 名字 | IR 节点里只有**源码名**与**闭合的运行时符号**（`IrRt` / `IrRtApp`；符号是 `Ir.Sym.IrRtSym`，节点里没有目标文本）；`v_` / `t_` / `C_` / `f_` 前缀、转义、`Unit.` 限定、运行时表达式都属于后端 | 同上 + 复核 |
-| 数据 | IR 只有确定性纯数据（`String` / `Int` / `Bool` / `List` / `Pair` / `Maybe` / `Span` 与闭合符号枚举 `IrRtSym`）：不含闭包、`HashMap`、`Value`、`Term` | `Vuna.Ir.Model` 的 import 面 |
-| 编码 | 跨进程边界只用 `Vuna.Ir.Codec`（`Vunac.Base.Encoding` 的规范字节文法）；`encode` / `decode` 必须往返（`packages/shared/ir/tests/Codec.vuna`） | `vuna test packages/shared/ir` |
+| 名字     | IR 节点里只有**源码名**与**闭合的运行时符号**（`IrRt` / `IrRtApp`；符号是 `Ir.Sym.IrRtSym`，节点里没有目标文本）；`v_` / `t_` / `C_` / `f_` 前缀、转义、`Unit.` 限定、运行时表达式都属于后端                                                                       | 同上 + 复核                                                                                    |
+| 数据     | IR 只有确定性纯数据（`String` / `Int` / `Bool` / `List` / `Pair` / `Maybe` / `Span` 与闭合符号枚举 `IrRtSym`）：不含闭包、`HashMap`、`Value`、`Term`                                                                                                               | `Vuna.Ir.Model` 的 import 面                                                                   |
+| 编码     | 跨进程边界只用 `Vuna.Ir.Codec`（`Vunac.Base.Encoding` 的规范字节文法）；`encode` / `decode` 必须往返（`packages/shared/ir/tests/Codec.vuna`）                                                                                                                      | `vuna test packages/shared/ir`                                                                 |
 
 ## 数据模型（`Vuna.Ir.Model`）
 
@@ -66,49 +66,49 @@ Native.Runtime / Wasm.Runtime：符号 → 目标实现
 
 只保留运行时形状；被擦除的实参不产生节点。
 
-| 节点 | 含义 | 备注 |
-| --- | --- | --- |
-| `IrVar binder` | 运行时 binder 引用 | 携带 binder **身份**（Lowering 已解析 de Bruijn 下标）；擦除 binder 不进 IR |
-| `IrGlobal name` | 顶层运行时定义引用 | 跨单元限定时由后端加前缀并记依赖 |
-| `IrCtor family ctor typeArgs args` | 构造子应用 | `typeArgs` 是族的运行时类型实参（未知时 `Nothing`）；实参已按 keep 形状对齐；不可命名字段已包 `IrCast`；record 族的构造也走这里，字段名与槽位顺序由族声明给出 |
-| `IrProj base family field resultTy` | record 投影 | `resultTy` 是字段的运行时类型（未知时 `Nothing`）；非 record 族的投影由 Lowering 降成 `IrCase` |
-| `IrRecUpd base family fields resultTy` | record 更新 | `resultTy` 是更新结果的运行时类型；只含被改字段 |
-| `IrRt sym` | 运行时符号引用 | `sym : IrRtSym`（契约符号 `RtC` / 机器符号 `RtM`）；目标文本由后端映射（不记依赖） |
-| `IrRtApp sym args` | 运行时符号的饱和应用 | 符号 + 实参；实现（运算符 / 运行时函数）在后端；arity 由 `irInlineArity` 定 |
-| `IrCast from to ir` | 表现层转换 | 表示改变、运行时不产生操作；`from` / `to` 是可选运行时类型，后端渲染成自己的转换形式 |
-| `IrInt` / `IrStr` / `IrBool` / `IrFloatLit` | 字面量 | `IrInt` 也承载 canonical Nat 字面量与折叠后的开放链；`IrStr` 未转义 |
-| `IrLet binders e body` | `let` | unboxed case 降级用；binder 表是完整 telescope（含擦除占位） |
-| `IrLam binders resultTy body` | lambda 链 | 擦除 binder 占位不渲染；无运行时 binder 时退化成体；`resultTy` 是体的运行时类型 |
-| `IrApp ty f a` | 应用 | `ty` 是函数类型与结果类型（`Pair`；未知时 `Nothing`）；擦除实参已丢弃 |
-| `IrTail inner` | 尾位置标记 | 求值与 inner 相同；只用于结果位置的调用；后端可回退 |
-| `IrIf c t e` | `if` | |
-| `IrCase scrutTy resultTy scrut alts` | 通用 `match` | 分支 binder 带按构造子字段实例化的类型；无 catch-all 时后端补不可达兜底臂 |
-| `IrNatCase scrut fresh zero succ catch` | Nat case 降级 | Nat 运行时是整数机器字，不能生成变体 match；`fresh` 是 `dtnat__<n>` 的编号 |
-| `IrConcatMany parts` | `++` 链展平 | `String.concat "" [a; b; c]` |
-| `IrEffThunk family ctor unitTy arity prim` | 动作 thunk 构造 | 原语运行时仍是 eager 函数，`Eff` 直接就是 `\_ => prim args`（不分配 `MkEff`） |
+| 节点                                        | 含义                 | 备注                                                                                                                                                          |
+| ------------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `IrVar binder`                              | 运行时 binder 引用   | 携带 binder **身份**（Lowering 已解析 de Bruijn 下标）；擦除 binder 不进 IR                                                                                   |
+| `IrGlobal name`                             | 顶层运行时定义引用   | 跨单元限定时由后端加前缀并记依赖                                                                                                                              |
+| `IrCtor family ctor typeArgs args`          | 构造子应用           | `typeArgs` 是族的运行时类型实参（未知时 `Nothing`）；实参已按 keep 形状对齐；不可命名字段已包 `IrCast`；record 族的构造也走这里，字段名与槽位顺序由族声明给出 |
+| `IrProj base family field resultTy`         | record 投影          | `resultTy` 是字段的运行时类型（未知时 `Nothing`）；非 record 族的投影由 Lowering 降成 `IrCase`                                                                |
+| `IrRecUpd base family fields resultTy`      | record 更新          | `resultTy` 是更新结果的运行时类型；只含被改字段                                                                                                               |
+| `IrRt sym`                                  | 运行时符号引用       | `sym : IrRtSym`（契约符号 `RtC` / 机器符号 `RtM`）；目标文本由后端映射（不记依赖）                                                                            |
+| `IrRtApp sym args`                          | 运行时符号的饱和应用 | 符号 + 实参；实现（运算符 / 运行时函数）在后端；arity 由 `irInlineArity` 定                                                                                   |
+| `IrCast from to ir`                         | 表现层转换           | 表示改变、运行时不产生操作；`from` / `to` 是可选运行时类型，后端渲染成自己的转换形式                                                                          |
+| `IrInt` / `IrStr` / `IrBool` / `IrFloatLit` | 字面量               | `IrInt` 也承载 canonical Nat 字面量与折叠后的开放链；`IrStr` 未转义                                                                                           |
+| `IrLet binders e body`                      | `let`                | unboxed case 降级用；binder 表是完整 telescope（含擦除占位）                                                                                                  |
+| `IrLam binders resultTy body`               | lambda 链            | 擦除 binder 占位不渲染；无运行时 binder 时退化成体；`resultTy` 是体的运行时类型                                                                               |
+| `IrApp ty f a`                              | 应用                 | `ty` 是函数类型与结果类型（`Pair`；未知时 `Nothing`）；擦除实参已丢弃                                                                                         |
+| `IrTail inner`                              | 尾位置标记           | 求值与 inner 相同；只用于结果位置的调用；后端可回退                                                                                                           |
+| `IrIf c t e`                                | `if`                 |                                                                                                                                                               |
+| `IrCase scrutTy resultTy scrut alts`        | 通用 `match`         | 分支 binder 带按构造子字段实例化的类型；无 catch-all 时后端补不可达兜底臂                                                                                     |
+| `IrNatCase scrut fresh zero succ catch`     | Nat case 降级        | Nat 运行时是整数机器字，不能生成变体 match；`fresh` 是 `dtnat__<n>` 的编号                                                                                    |
+| `IrConcatMany parts`                        | `++` 链展平          | `String.concat "" [a; b; c]`                                                                                                                                  |
+| `IrEffThunk family ctor unitTy arity prim`  | 动作 thunk 构造      | 原语运行时仍是 eager 函数，`Eff` 直接就是 `\_ => prim args`（不分配 `MkEff`）                                                                                 |
 
 ### binder 身份 `IrBName`
 
 binder 的**身份**在 Lowering 分配，前缀与编号渲染属后端：
 
-| 构造子 | 渲染 | 用途 |
-| --- | --- | --- |
-| `IrBUser name` | 源码名转义（保留字加 `_`） | lambda 参数 |
-| `IrBArm n` | `dtb__<n>` | case 分支 binder（按生成顺序编号） |
-| `IrBNat n` | `dtnat__<n>` | Nat case 的 scrutinee binder |
-| `IrBWild` | `_` | 丢弃 |
+| 构造子         | 渲染                       | 用途                               |
+| -------------- | -------------------------- | ---------------------------------- |
+| `IrBUser name` | 源码名转义（保留字加 `_`） | lambda 参数                        |
+| `IrBArm n`     | `dtb__<n>`                 | case 分支 binder（按生成顺序编号） |
+| `IrBNat n`     | `dtnat__<n>`               | Nat case 的 scrutinee binder       |
+| `IrBWild`      | `_`                        | 丢弃                               |
 
 `IrBName` 只负责渲染；binder 的**身份**是 `IrBinder` 的 `irBinderId`（`sameBinderId`
 只比这个值，名字与类型不参与比较）：
 
-| id 区间 | 分配者 | 说明 |
-| --- | --- | --- |
-| `1..` | Lowering（`LwSt.lwBinder`） | 每单元单调递增，跨定义不复用 |
-| `-1` | 类型注解遍历 | 不进 IR 的临时 binder 哨兵 |
-| `-(1 + kind*10^15 + fuel*10^6 + i)` | CPS | kind 区分 fresh 前缀；fuel 沿作用域链严格递减 |
-| `-(10^17 + n)` | ANF | `__anf<n>` |
-| `-(2*10^17 + n)` | native / wasm 合成 | `effArg` / `eta` / 宿主包装 |
-| `0` | 全仓共享 | 擦除占位（不进运行时，`IrVar` 不得引用） |
+| id 区间                             | 分配者                      | 说明                                          |
+| ----------------------------------- | --------------------------- | --------------------------------------------- |
+| `1..`                               | Lowering（`LwSt.lwBinder`） | 每单元单调递增，跨定义不复用                  |
+| `-1`                                | 类型注解遍历                | 不进 IR 的临时 binder 哨兵                    |
+| `-(1 + kind*10^15 + fuel*10^6 + i)` | CPS                         | kind 区分 fresh 前缀；fuel 沿作用域链严格递减 |
+| `-(10^17 + n)`                      | ANF                         | `__anf<n>`                                    |
+| `-(2*10^17 + n)`                    | native / wasm 合成          | `effArg` / `eta` / 宿主包装                   |
+| `0`                                 | 全仓共享                    | 擦除占位（不进运行时，`IrVar` 不得引用）      |
 
 单个定义内 id 只需沿作用域链唯一。Pass 里的合成 binder 区间互不相交。
 `Ir.Validate` 校验运行时 binder 的 id 非 0、同一 telescope 内不重复。
@@ -161,12 +161,12 @@ binder 的**身份**在 Lowering 分配，前缀与编号渲染属后端：
 `irRtContract` 由 `Base.RuntimeSym` 的 `IrRtContractSym` 闭合声明（声明顺序即契约顺序；
 条数由枚举穷尽，本文不手写计数）：
 
-| 类别 | 说明 |
-| --- | --- |
-| 普通内建名 | `Intrinsics` 用 `intrinsicSym` 直接指向符号（名字 = `intrinsicName`） |
-| 线程 / 同步原语 | `@vuna@prim_eff_{thread,mutex,condvar,atomic}*`；wasm 只实现调度子集的顺序退化 |
-| 桥接内建名 | 运行时实现构造 / 消费 canonical List 族的元素：缺 List 族报 `CG_ListBridgeRequired`，跨单元按 List 族单元限定；`irRtBridgesList = True` |
-| 合成符号 | `@ir@natSucc`、`@ir@show{Int,Nat,Str,Float,Bool}`、`@ir@at`（入口展示 / Nat 后继 / 位置标注，不对应内建） |
+| 类别            | 说明                                                                                                                                    |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| 普通内建名      | `Intrinsics` 用 `intrinsicSym` 直接指向符号（名字 = `intrinsicName`）                                                                   |
+| 线程 / 同步原语 | `@vuna@prim_eff_{thread,mutex,condvar,atomic}*`；wasm 只实现调度子集的顺序退化                                                          |
+| 桥接内建名      | 运行时实现构造 / 消费 canonical List 族的元素：缺 List 族报 `CG_ListBridgeRequired`，跨单元按 List 族单元限定；`irRtBridgesList = True` |
+| 合成符号        | `@ir@natSucc`、`@ir@show{Int,Nat,Str,Float,Bool}`、`@ir@at`（入口展示 / Nat 后继 / 位置标注，不对应内建）                               |
 
 另有机器符号（`IrRtMachineSym`，`@ir@cps@*` / `@ir@m@*` / `@ir@d@*`）：只有 IR pass
 （Cps / native direct lowering）产出，不在 `irRtContract` 里；`allValues`
@@ -293,21 +293,21 @@ native 另有一条 direct 路径（见本节末）。IR 侧只有一处 CPS，�
 
 ## 责任分界
 
-| 决策 | 归属 |
-| --- | --- |
-| 只有运行时定义进 IR；类型级定义 / axiom 分区 | Lowering（复用 Core 侧分区与擦除检查） |
-| 擦除（binder / 实参 / 分支 binder）、de Bruijn 槽位占位 | Lowering |
-| Nat 字面量 / 开放链折叠、Nat case 降级 | Lowering（`IrInt` / `IrNatCase`） |
-| record 表示 / 构造 / 投影 / 更新 / pattern | Lowering（决策）+ 后端（字段槽位与布局） |
-| 构造子实参对齐、不透明 cast | Lowering |
-| 内建饱和内联、`++` 链展平 | Lowering 判定（`IrRtApp` / `IrConcatMany`），实现文本在后端 |
-| 入口分类（动作 vs 值）、展示函数、handler 列表 | Lowering（`IrEntry`） |
-| SCC 分组 | `Ir.Analysis`（Lowering 调用） |
-| 尾位置判定（CPS 之后） | `Ir.TailMark`（native / wasm 共享） |
-| 局部项重写（known-ctor / β / 平凡 let） | `Ir.Simplify`（共享；native 链调用） |
-| 尾调用发射 / 回退 | 后端（native `jmp`，wasm `return_call`） |
-| 名字编码 / 保留字 / 跨单元限定 / fresh 编号前缀 | 后端 |
-| 布局 / 对象与栈帧 / 运行时实现 | 后端 |
+| 决策                                                    | 归属                                                        |
+| ------------------------------------------------------- | ----------------------------------------------------------- |
+| 只有运行时定义进 IR；类型级定义 / axiom 分区            | Lowering（复用 Core 侧分区与擦除检查）                      |
+| 擦除（binder / 实参 / 分支 binder）、de Bruijn 槽位占位 | Lowering                                                    |
+| Nat 字面量 / 开放链折叠、Nat case 降级                  | Lowering（`IrInt` / `IrNatCase`）                           |
+| record 表示 / 构造 / 投影 / 更新 / pattern              | Lowering（决策）+ 后端（字段槽位与布局）                    |
+| 构造子实参对齐、不透明 cast                             | Lowering                                                    |
+| 内建饱和内联、`++` 链展平                               | Lowering 判定（`IrRtApp` / `IrConcatMany`），实现文本在后端 |
+| 入口分类（动作 vs 值）、展示函数、handler 列表          | Lowering（`IrEntry`）                                       |
+| SCC 分组                                                | `Ir.Analysis`（Lowering 调用）                              |
+| 尾位置判定（CPS 之后）                                  | `Ir.TailMark`（native / wasm 共享）                         |
+| 局部项重写（known-ctor / β / 平凡 let）                 | `Ir.Simplify`（共享；native 链调用）                        |
+| 尾调用发射 / 回退                                       | 后端（native `jmp`，wasm `return_call`）                    |
+| 名字编码 / 保留字 / 跨单元限定 / fresh 编号前缀         | 后端                                                        |
+| 布局 / 对象与栈帧 / 运行时实现                          | 后端                                                        |
 
 ## 校验入口
 

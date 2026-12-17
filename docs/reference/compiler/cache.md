@@ -30,12 +30,12 @@ tag 只能由 `Vunac.Base.Store` 的 `storeObjectTag`（`vuna-object 1/<域>`）
 
 当前域：
 
-| 域 | 落盘位置 | 类型 |
-| --- | --- | --- |
-| `elab-unit` | `<pkg>/.vuna/<core>/elab/<pkgKey>/<模块名路径>.elab` | `Driver.Iface.ElabUnit` |
-| `ir-unit` | `<pkg>/.vuna/<core>/ir/<pkgKey>/<模块名路径>.ir` | `Vuna.Ir.Model.IrUnit` |
-| `native-unit` | `<pkg>/.vuna/<core>/native/<pkgKey>/<模块名路径>.s` | `Vuna.Target.Native.UnitCache.NativeUnitCache` |
-| `pkg-source` | `<项目根>/.vuna/packages/objects/pkg/<64hex>` | `Frontend.Packages.Pkg.PackageFile` 列表 |
+| 域            | 落盘位置                                             | 类型                                           |
+| ------------- | ---------------------------------------------------- | ---------------------------------------------- |
+| `elab-unit`   | `<pkg>/.vuna/<core>/elab/<pkgKey>/<模块名路径>.elab` | `Driver.Iface.ElabUnit`                        |
+| `ir-unit`     | `<pkg>/.vuna/<core>/ir/<pkgKey>/<模块名路径>.ir`     | `Vuna.Ir.Model.IrUnit`                         |
+| `native-unit` | `<pkg>/.vuna/<core>/native/<pkgKey>/<模块名路径>.s`  | `Vuna.Target.Native.UnitCache.NativeUnitCache` |
+| `pkg-source`  | `<项目根>/.vuna/packages/objects/pkg/<64hex>`        | `Frontend.Packages.Pkg.PackageFile` 列表       |
 
 准入要求：生产耗时 > 读取耗时、高频路径净省 ≥ 1 s、域名有对应阶段模型类型。
 **中间表示**（`Cst` / `Ast` / `Rast` / `Core` / `Ir` / 效应机器）默认不建域；唯一例外是
@@ -103,14 +103,14 @@ lowering 在 native 产码总耗时里占比很小，实测净收益为负；保
 
 ## 命中判定
 
-| 场景 | 判据 | 未命中的代价 |
-| --- | --- | --- |
-| 包级 `check` | 读 `<包状态>/<core>/elab/<pkgKey>/<模块>.elab` 的帧头：tag 里的编译器身份 == 当前 `cache-tag`，且 codec 里的输入摘要 == 当前 `cmAddr`（本包与依赖各自的状态目录） | 精化脏模块；依赖导出面缺件 ⇒ 递归构建依赖，仍缺才回退全量；依赖闭包里两个包导出同名模块 ⇒ 直接回退全量（歧义由 loader 报 `RN_AmbiguousModule`） |
-| 包级 `build` | 先精化脏模块 → 代码生成 → 链接，成功后写 `build-meta.json` | 冷构建的完整成本 |
-| 同树重复 `build` | `<pkg>/.output/build-meta.json` 与当前输入一致（含二进制身份 `cache-tag`） | 重跑代码生成 + `cc` |
-| 依赖身份 | 不读缓存：`manifest:<归一后 toml 摘要>:<根源闭包摘要>`（源码 + manifest 现场算；依赖路径归一为 `<dep>`，与目录位置无关） | —（依赖源码变化即换输入摘要） |
-| 依赖 / 干净模块载荷 | 读同一 `.elab` 文件的载荷（帧头已命中才读）；缺失 / 损坏 ⇒ 按 miss 重算 | 重算该模块（依赖面缺件则整包回退） |
-| 依赖模块顺序 | 不读缓存：按（内容键, 模块名）确定性排序 | —（同一输入恒得同一顺序） |
+| 场景                | 判据                                                                                                                                                              | 未命中的代价                                                                                                                                    |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| 包级 `check`        | 读 `<包状态>/<core>/elab/<pkgKey>/<模块>.elab` 的帧头：tag 里的编译器身份 == 当前 `cache-tag`，且 codec 里的输入摘要 == 当前 `cmAddr`（本包与依赖各自的状态目录） | 精化脏模块；依赖导出面缺件 ⇒ 递归构建依赖，仍缺才回退全量；依赖闭包里两个包导出同名模块 ⇒ 直接回退全量（歧义由 loader 报 `RN_AmbiguousModule`） |
+| 包级 `build`        | 先精化脏模块 → 代码生成 → 链接，成功后写 `build-meta.json`                                                                                                        | 冷构建的完整成本                                                                                                                                |
+| 同树重复 `build`    | `<pkg>/.output/build-meta.json` 与当前输入一致（含二进制身份 `cache-tag`）                                                                                        | 重跑代码生成 + `cc`                                                                                                                             |
+| 依赖身份            | 不读缓存：`manifest:<归一后 toml 摘要>:<根源闭包摘要>`（源码 + manifest 现场算；依赖路径归一为 `<dep>`，与目录位置无关）                                          | —（依赖源码变化即换输入摘要）                                                                                                                   |
+| 依赖 / 干净模块载荷 | 读同一 `.elab` 文件的载荷（帧头已命中才读）；缺失 / 损坏 ⇒ 按 miss 重算                                                                                           | 重算该模块（依赖面缺件则整包回退）                                                                                                              |
+| 依赖模块顺序        | 不读缓存：按（内容键, 模块名）确定性排序                                                                                                                          | —（同一输入恒得同一顺序）                                                                                                                       |
 
 ## 编译器身份
 
@@ -180,21 +180,21 @@ tag 则让 `--explain` 能直接区分 `stale:compiler-identity` 与 `stale:inpu
 
 必须隔离的几类（理由都不是权限，而是判据 / 口径）：
 
-| 场景 | 状态目录 | 为什么 |
-| --- | --- | --- |
-| 自举链各跳（stage1 → stage2 → stage3） | 各自全新的 `VUNA_PKG_STATE` | 共享缓存会让 runtime 位置表路径归一不同、fixed point 假失败 |
-| growth / bench 探针 | 每档空 `VUNA_PKG_STATE` | 预热状态会把读数磨平 |
-| suite（`vuna-test --all`） | `~/.vuna/test-state` | `52_cache_framing` 会故意截断精化单元；共用会打回所有开发缓存 |
-| nix 沙箱（checks / packages） | `$TMPDIR/vuna-state` | 沙箱里 HOME / XDG 不可用；显式固定状态根，构建不落进用户缓存 |
-| 安装布局里的只读包（store / 解包 bundle 的 base） | `<XDG_CACHE_HOME>/vuna/pkg-state/<包目录摘要>` | 包目录不可写；回退根跨项目共享，正确性由帧头身份保证 |
+| 场景                                              | 状态目录                                       | 为什么                                                        |
+| ------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------- |
+| 自举链各跳（stage1 → stage2 → stage3）            | 各自全新的 `VUNA_PKG_STATE`                    | 共享缓存会让 runtime 位置表路径归一不同、fixed point 假失败   |
+| growth / bench 探针                               | 每档空 `VUNA_PKG_STATE`                        | 预热状态会把读数磨平                                          |
+| suite（`vuna-test --all`）                        | `~/.vuna/test-state`                           | `52_cache_framing` 会故意截断精化单元；共用会打回所有开发缓存 |
+| nix 沙箱（checks / packages）                     | `$TMPDIR/vuna-state`                           | 沙箱里 HOME / XDG 不可用；显式固定状态根，构建不落进用户缓存  |
+| 安装布局里的只读包（store / 解包 bundle 的 base） | `<XDG_CACHE_HOME>/vuna/pkg-state/<包目录摘要>` | 包目录不可写；回退根跨项目共享，正确性由帧头身份保证          |
 
 ## 哈希命名
 
-| 名称 | 输入面 | 角色 |
-| --- | --- | --- |
-| `contentHash` | 文件 `(相对路径, 字节)` | 完整性、包对象地址、manifest `hash` |
-| `ifaceHash` / `euIfaceHash` / `hashOfIface` | 下游可见语义面（span / path、`opaque` / `abstract` 体排除） | 逻辑指纹：依赖失效 |
-| `identityHash` | 包名 + `[export]` + 依赖摘要 + 文件内容摘要 | 分发 / pin 身份（manifest `identity` / registry / `vuna deps pin`；不参与缓存失效） |
+| 名称                                        | 输入面                                                      | 角色                                                                                |
+| ------------------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `contentHash`                               | 文件 `(相对路径, 字节)`                                     | 完整性、包对象地址、manifest `hash`                                                 |
+| `ifaceHash` / `euIfaceHash` / `hashOfIface` | 下游可见语义面（span / path、`opaque` / `abstract` 体排除） | 逻辑指纹：依赖失效                                                                  |
+| `identityHash`                              | 包名 + `[export]` + 依赖摘要 + 文件内容摘要                 | 分发 / pin 身份（manifest `identity` / registry / `vuna deps pin`；不参与缓存失效） |
 
 ## 正确性
 
@@ -255,21 +255,21 @@ tag 则让 `--explain` 能直接区分 `stale:compiler-identity` 与 `stale:inpu
 
 ## 观测
 
-| 标签 | 含义 |
-| --- | --- |
-| `cache-path=full` / `cache-path=summary` | 本次 check 走全量还是接口摘要路径 |
-| `cache-own-clean=N` | 本包可复用的干净模块数 |
-| `iface-write=N/M` | 本次真的写盘的接口对象数（内容未变的写入不计） |
-| `iface-skip partial` | 非测试上下文：这次 check 没覆盖 `[export].modules` 的全部模块（日志带 `closure=` / `required=` / `covered=` / `missing=`） |
-| `check-lib-skip covered=N` | 入口闭包已写全 N 个导出模块 ⇒ 不再补跑第二遍 lib check |
-| `iface-reject=dep-iface-missing` | 依赖包的导出面接口没读全 ⇒ 回退全量 |
-| `dep-identity=<pkg> verdict=manifest` | 依赖身份由源码 + manifest 现场算 |
-| `dep-build=<pkg>` | 依赖导出面缺件 ⇒ 递归 check 该依赖 |
-| `store-gc candidates=… delete=… total=…` | GC 决策 |
-| `iface-memo enabled=… entries=… bytes=…` | 会话 memo 收尾读数（条目数 / 估算字节） |
-| `vuna.counter.cache.memo.{hit,miss}` | 省掉 / 付出一次载荷解码（miss 隐含实际解码） |
-| `vuna.counter.cache.memo.evict.{last_dependent,budget,generation}` | 淘汰原因计数 |
-| `vuna.counter.cache.memo.bytes` | 当前估算占用（gauge，看 `last`） |
+| 标签                                                               | 含义                                                                                                                       |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| `cache-path=full` / `cache-path=summary`                           | 本次 check 走全量还是接口摘要路径                                                                                          |
+| `cache-own-clean=N`                                                | 本包可复用的干净模块数                                                                                                     |
+| `iface-write=N/M`                                                  | 本次真的写盘的接口对象数（内容未变的写入不计）                                                                             |
+| `iface-skip partial`                                               | 非测试上下文：这次 check 没覆盖 `[export].modules` 的全部模块（日志带 `closure=` / `required=` / `covered=` / `missing=`） |
+| `check-lib-skip covered=N`                                         | 入口闭包已写全 N 个导出模块 ⇒ 不再补跑第二遍 lib check                                                                     |
+| `iface-reject=dep-iface-missing`                                   | 依赖包的导出面接口没读全 ⇒ 回退全量                                                                                        |
+| `dep-identity=<pkg> verdict=manifest`                              | 依赖身份由源码 + manifest 现场算                                                                                           |
+| `dep-build=<pkg>`                                                  | 依赖导出面缺件 ⇒ 递归 check 该依赖                                                                                         |
+| `store-gc candidates=… delete=… total=…`                           | GC 决策                                                                                                                    |
+| `iface-memo enabled=… entries=… bytes=…`                           | 会话 memo 收尾读数（条目数 / 估算字节）                                                                                    |
+| `vuna.counter.cache.memo.{hit,miss}`                               | 省掉 / 付出一次载荷解码（miss 隐含实际解码）                                                                               |
+| `vuna.counter.cache.memo.evict.{last_dependent,budget,generation}` | 淘汰原因计数                                                                                                               |
+| `vuna.counter.cache.memo.bytes`                                    | 当前估算占用（gauge，看 `last`）                                                                                           |
 
 `VUNA_LOG=debug` 打开。结构化观测里递归构建发 `vuna.iface.dep-build` 标记。
 `vuna check --explain` / `vuna pack --explain` 逐模块打印

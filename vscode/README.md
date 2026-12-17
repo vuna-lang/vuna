@@ -5,14 +5,14 @@ Vuna 语言的 VS Code 支持：TextMate 语法高亮、语言配置、代码片
 
 ## 功能
 
-| 能力 | 说明 |
-| --- | --- |
-| 语法高亮 | `source.vuna`：注释（`--` / 可嵌套 `{- -}`）、字符串与转义、模板插值、整数/浮点、全部硬/软关键字（含 `export` / `opaque` / `perform` / `handle` / `infixl` …）、洞（`_` / `?name`）、宏（`name!`）、类型/构造子/字段、运算符、模块/import 名、定义名；语言服务器另外提供语义高亮（类型 / 构造子 / 函数 / 字段 / 参数 / 洞 / 宏） |
-| LSP | 诊断、hover（DT 洞目标）、formatting、documentSymbol、definition、references、completion、documentHighlight、foldingRange、semanticTokens 全部由 `vuna lsp` 服务器提供；扩展只转发服务器在 `initialize` 中声明的能力，不硬编码 capability |
-| 状态栏 | 显示语言服务器状态（启动中 / 运行中 + 版本 / 出错），点击运行 `Vuna: Show Version` |
-| 命令 | restartServer、formatDocument、lintFile、checkFile、buildPackage、showVersion |
-| 保存时 lint | 保存 `.vuna` 文件时运行 `vuna lint <file>`，结果作为诊断进 Problems 面板（`vuna.diagnostics.onSave`） |
-| 片段 | data / record / class / instance / 函数 / case / do / where / let / module / import / axiom |
+| 能力        | 说明                                                                                                                                                                                                                                                                                                                             |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 语法高亮    | `source.vuna`：注释（`--` / 可嵌套 `{- -}`）、字符串与转义、模板插值、整数/浮点、全部硬/软关键字（含 `export` / `opaque` / `perform` / `handle` / `infixl` …）、洞（`_` / `?name`）、宏（`name!`）、类型/构造子/字段、运算符、模块/import 名、定义名；语言服务器另外提供语义高亮（类型 / 构造子 / 函数 / 字段 / 参数 / 洞 / 宏） |
+| LSP         | 诊断、hover（DT 洞目标）、formatting、documentSymbol、definition、references、completion、documentHighlight、foldingRange、semanticTokens 全部由 `vuna lsp` 服务器提供；扩展只转发服务器在 `initialize` 中声明的能力，不硬编码 capability                                                                                        |
+| 状态栏      | 显示语言服务器状态（启动中 / 运行中 + 版本 / 出错），点击运行 `Vuna: Show Version`                                                                                                                                                                                                                                               |
+| 命令        | restartServer、formatDocument、lintFile、checkFile、buildPackage、showVersion                                                                                                                                                                                                                                                    |
+| 保存时 lint | 保存 `.vuna` 文件时运行 `vuna lint <file>`，结果作为诊断进 Problems 面板（`vuna.diagnostics.onSave`）                                                                                                                                                                                                                            |
+| 片段        | data / record / class / instance / 函数 / case / do / where / let / module / import / axiom                                                                                                                                                                                                                                      |
 
 ## 运行要求
 
@@ -32,25 +32,25 @@ Vuna 语言的 VS Code 支持：TextMate 语法高亮、语言配置、代码片
 
 ## 设置
 
-| 设置 | 默认值 | 说明 |
-| --- | --- | --- |
-| `vuna.server.path` | `""` | `vuna` 可执行文件路径；空 = 按上面的顺序自动探测 |
-| `vuna.basePath` | `""` | 传给子进程的 `VUNA_BASE`；空 = workspace 下有 `packages/shared/base/` 时用它，否则交给服务器自己探测 |
-| `vuna.trace.server` | `"off"` | LSP 通信跟踪（`off` / `messages` / `verbose`），输出到 **Vuna Language Server Trace** 通道 |
-| `vuna.diagnostics.onSave` | `true` | 保存时运行 `vuna lint` 并发布诊断（与服务器的 parse/type 诊断相互独立；lint 太慢可关掉） |
+| 设置                      | 默认值  | 说明                                                                                                 |
+| ------------------------- | ------- | ---------------------------------------------------------------------------------------------------- |
+| `vuna.server.path`        | `""`    | `vuna` 可执行文件路径；空 = 按上面的顺序自动探测                                                     |
+| `vuna.basePath`           | `""`    | 传给子进程的 `VUNA_BASE`；空 = workspace 下有 `packages/shared/base/` 时用它，否则交给服务器自己探测 |
+| `vuna.trace.server`       | `"off"` | LSP 通信跟踪（`off` / `messages` / `verbose`），输出到 **Vuna Language Server Trace** 通道           |
+| `vuna.diagnostics.onSave` | `true`  | 保存时运行 `vuna lint` 并发布诊断（与服务器的 parse/type 诊断相互独立；lint 太慢可关掉）             |
 
 ## 命令
 
-| 命令 | 行为 |
-| --- | --- |
-| `Vuna: Restart Language Server` | 重启 `vuna lsp` |
-| `Vuna: Format Document` | 优先用服务器的 `textDocument/formatting`；服务器未声明该能力或返回空编辑时，回退到已保存文件的 `vuna fmt <file>`，以可撤销的 WorkspaceEdit 应用 |
-| `Vuna: Lint File` | 运行 `vuna lint <file>`，输出到 **Vuna** 通道，并把 `[LN_*]` 诊断发布到 Problems |
-| `Vuna: Check File` | 运行 `vuna check <file>`（注意：`check` 的入口语义是「入口文件或包目录」，模块文件带 `module` 头会报 `LD_ModuleHeaderInEntryFile`） |
-| `Vuna: Build Package` | 在终端运行 `vuna pack <pkg>`，`<pkg>` 是从当前文件向上找到的最近 `vuna.toml` 所在目录 |
-| `Vuna: Run Package` | 在终端运行 `vuna run <pkg>`（增量 build + 执行 `.output/bin/<pkg>`；无参数透传，需要参数时在终端自行加 `-- ...`） |
-| `Vuna: Run Tests` | 在终端运行 `vuna test <pkg>`；当前文件在包的 `tests/` 下时附加 `--filter <文件名>` 只跑该测试文件 |
-| `Vuna: Show Version` | 显示服务器路径、版本、`VUNA_BASE` 与 trace 设置，并写入 **Vuna** 通道 |
+| 命令                            | 行为                                                                                                                                            |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Vuna: Restart Language Server` | 重启 `vuna lsp`                                                                                                                                 |
+| `Vuna: Format Document`         | 优先用服务器的 `textDocument/formatting`；服务器未声明该能力或返回空编辑时，回退到已保存文件的 `vuna fmt <file>`，以可撤销的 WorkspaceEdit 应用 |
+| `Vuna: Lint File`               | 运行 `vuna lint <file>`，输出到 **Vuna** 通道，并把 `[LN_*]` 诊断发布到 Problems                                                                |
+| `Vuna: Check File`              | 运行 `vuna check <file>`（注意：`check` 的入口语义是「入口文件或包目录」，模块文件带 `module` 头会报 `LD_ModuleHeaderInEntryFile`）             |
+| `Vuna: Build Package`           | 在终端运行 `vuna pack <pkg>`，`<pkg>` 是从当前文件向上找到的最近 `vuna.toml` 所在目录                                                           |
+| `Vuna: Run Package`             | 在终端运行 `vuna run <pkg>`（增量 build + 执行 `.output/bin/<pkg>`；无参数透传，需要参数时在终端自行加 `-- ...`）                               |
+| `Vuna: Run Tests`               | 在终端运行 `vuna test <pkg>`；当前文件在包的 `tests/` 下时附加 `--filter <文件名>` 只跑该测试文件                                               |
+| `Vuna: Show Version`            | 显示服务器路径、版本、`VUNA_BASE` 与 trace 设置，并写入 **Vuna** 通道                                                                           |
 
 所有命令都在命令面板可用；`.vuna` 编辑器右键菜单包含 format/lint/check/build/run，资源管理器右键菜单包含 build/run/tests。
 

@@ -10,11 +10,11 @@ conformance 与本地 check 命令见 [verify.md](verify.md)；测试引擎的�
 包内 case 只有两种形态；**family 是 sidecar 的属性，不是第三种形态**。它们共用对象库与
 `Test.Expect` 断言；`matrix` 不是独立形态，是 component 的后端执行模式：
 
-| 形态 | 放哪 | 入口 | 断言 / 期望 |
-| --- | --- | --- | --- |
-| **sidecar** | `<pkg>/tests/` 下任意目录的 `case.toml` | `vuna test <pkg>` | 目录即 case（`run` / `exec` + `exit` / `out-equals`）；带 `[family]` 的是 family sidecar（成员是子目录，期望按后缀读），没有 `[family]` 的是独立 sidecar |
-| **module** | `<pkg>/tests/` 下路径各段为大写模块名的 `.vuna` | `vuna test <pkg>` | 导出 `case_<binding> : TCase.TestFn`，docstring 的 `@name` / `@cost`（`fast` / `standard` / `slow`）/ `@area` 等给元数据；没有 family |
-| **matrix** | 仍是 component 夹具，family `matrix = "pure-cross"` / `effect-*` | `vuna test --backend …` | 同一份 `.out` 在 native / wasm 逐字一致 |
+| 形态        | 放哪                                                             | 入口                    | 断言 / 期望                                                                                                                                              |
+| ----------- | ---------------------------------------------------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **sidecar** | `<pkg>/tests/` 下任意目录的 `case.toml`                          | `vuna test <pkg>`       | 目录即 case（`run` / `exec` + `exit` / `out-equals`）；带 `[family]` 的是 family sidecar（成员是子目录，期望按后缀读），没有 `[family]` 的是独立 sidecar |
+| **module**  | `<pkg>/tests/` 下路径各段为大写模块名的 `.vuna`                  | `vuna test <pkg>`       | 导出 `case_<binding> : TCase.TestFn`，docstring 的 `@name` / `@cost`（`fast` / `standard` / `slow`）/ `@area` 等给元数据；没有 family                    |
+| **matrix**  | 仍是 component 夹具，family `matrix = "pure-cross"` / `effect-*` | `vuna test --backend …` | 同一份 `.out` 在 native / wasm 逐字一致                                                                                                                  |
 
 发现规则：从 `<pkg>/tests/` 递归；目录里有 `case.toml` → 它是一个 case，整棵子树不再扫描；
 目录里有 `vuna.toml` → 嵌套夹具包，不进入（`tests/cases/` 的共享上下文除外）；小写开头的
@@ -299,14 +299,14 @@ property 用例属于模块 case / 包内测试，用 `vuna test <pkg>` 跑；�
 各阶段的上限（关掉即不跑）。文件型夹具的 base 是 `*.vuna` 去掉扩展名；目录型夹具用
 `expected.*`：
 
-| 期望文件 | 语义 |
-| --- | --- |
-| `<base>.diag.json` | **负例的唯一期望载体**：结构化诊断（`check --json` 聚合文档）。断言 `(severity, code, file, line, col)` 多重集 + 条数，**不比对文案**；`--bless-diag` 生成 |
-| `<base>.run.out` | 只做 compile+build+run golden |
-| `<base>.run.err` | 产物运行期错误片段；退出码断言非 0 |
-| `<base>.out` | **共享** golden：interp 与 compile+run 都开，断言输出一致 |
-| `expected.diag.json` | 目录型夹具的负例期望（同上，路径相对夹具目录） |
-| `expected.out` / `expected.run.*` | 目录型夹具的正例期望 |
+| 期望文件                          | 语义                                                                                                                                                       |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<base>.diag.json`                | **负例的唯一期望载体**：结构化诊断（`check --json` 聚合文档）。断言 `(severity, code, file, line, col)` 多重集 + 条数，**不比对文案**；`--bless-diag` 生成 |
+| `<base>.run.out`                  | 只做 compile+build+run golden                                                                                                                              |
+| `<base>.run.err`                  | 产物运行期错误片段；退出码断言非 0                                                                                                                         |
+| `<base>.out`                      | **共享** golden：interp 与 compile+run 都开，断言输出一致                                                                                                  |
+| `expected.diag.json`              | 目录型夹具的负例期望（同上，路径相对夹具目录）                                                                                                             |
+| `expected.out` / `expected.run.*` | 目录型夹具的正例期望                                                                                                                                       |
 
 一个夹具只能有一种期望文件；多个并存、family 关掉某阶段但夹具带该阶段期望、没有任何
 期望文件都进入 `Broken`，不静默取优先级。「只跑 compile+run、不跑 interp」由 `run.out` /
@@ -319,14 +319,14 @@ property 用例属于模块 case / 包内测试，用 `vuna test <pkg>` 跑；�
 两个后端的能力面不同，suite 用 family 的 `matrix` 键把用例分成
 两层六类；分类决定该 case 参与哪些目标：
 
-| matrix | 层 | 执行目标 | 内容 |
-| --- | --- | --- | --- |
-| `tool`（缺省） | 前端 / 工具 | native | lint / fix / type_* / term / 诊断；不产生目标代码 |
-| `pure` | L1 纯 | native | 单后端语义 / 代码生成夹具 |
-| `pure-cross` | L1 纯 | native + wasm | 跨后端差分精选集 |
-| `effect-common` | L2 副作用 | native + wasm | Console / 值句柄可变容器（`MutOp`）/ getenv / getArgs / exit / 经标签的相对路径 FS |
-| `effect-native` | L2 副作用 | native | process / sleep / mtime / 真实 cwd |
-| `effect-wasm` | L2 副作用 | wasm | preopen 根、cwd=`/`、execPath=`""`、mtime=`Nothing` |
+| matrix          | 层          | 执行目标      | 内容                                                                               |
+| --------------- | ----------- | ------------- | ---------------------------------------------------------------------------------- |
+| `tool`（缺省）  | 前端 / 工具 | native        | lint / fix / type_* / term / 诊断；不产生目标代码                                  |
+| `pure`          | L1 纯       | native        | 单后端语义 / 代码生成夹具                                                          |
+| `pure-cross`    | L1 纯       | native + wasm | 跨后端差分精选集                                                                   |
+| `effect-common` | L2 副作用   | native + wasm | Console / 值句柄可变容器（`MutOp`）/ getenv / getArgs / exit / 经标签的相对路径 FS |
+| `effect-native` | L2 副作用   | native        | process / sleep / mtime / 真实 cwd                                                 |
+| `effect-wasm`   | L2 副作用   | wasm          | preopen 根、cwd=`/`、execPath=`""`、mtime=`Nothing`                                |
 
 - 取值在 `[test.family.<name>]` 的 `matrix` 键；sidecar 用 `[case] matrix` 覆盖
   family 默认。未知取值是配置错误。
@@ -359,21 +359,21 @@ sidecar 用同名字段声明 area tag。
 
 ## case 类型
 
-| family `kind` | body / 语义 |
-| --- | --- |
-| `auto` | 按期望文件后缀推导 golden / 诊断 / 运行期错误（见阶段矩阵）；缺期望文件进入 `Broken` |
-| `check-ok` / `check-error` | `Test.App.Pipeline.Check`：只跑 `vuna check`，必须 exit 0 / 必须 fail |
-| `check-session` | `Test.App.Pipeline.Check`：单文件会话（`InProc.checkFileSessioned`）的诊断 vs `.diag.json`；会话不可用即失败 |
-| `lint` / `fix` | `Test.App.Pipeline.Lint`：`vuna lint` 输出 vs `.out` + 期望退出码；`--fix` 后内容 vs `.expected` 并验证幂等 |
-| 运行期错误（`.run.err`） | `Test.App.Pipeline.Runtime`：compile+build+run；输出片段 + 退出码非 0 |
-| bootstrap | `discoverCases` 固定追加的冒烟 case（`Test.App.Pipeline.Bootstrap`），不是 family kind |
-| discovery 失败 | `Case.caseState = Broken`，显式失败而不是静默跳过 |
+| family `kind`              | body / 语义                                                                                                  |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `auto`                     | 按期望文件后缀推导 golden / 诊断 / 运行期错误（见阶段矩阵）；缺期望文件进入 `Broken`                         |
+| `check-ok` / `check-error` | `Test.App.Pipeline.Check`：只跑 `vuna check`，必须 exit 0 / 必须 fail                                        |
+| `check-session`            | `Test.App.Pipeline.Check`：单文件会话（`InProc.checkFileSessioned`）的诊断 vs `.diag.json`；会话不可用即失败 |
+| `lint` / `fix`             | `Test.App.Pipeline.Lint`：`vuna lint` 输出 vs `.out` + 期望退出码；`--fix` 后内容 vs `.expected` 并验证幂等  |
+| 运行期错误（`.run.err`）   | `Test.App.Pipeline.Runtime`：compile+build+run；输出片段 + 退出码非 0                                        |
+| bootstrap                  | `discoverCases` 固定追加的冒烟 case（`Test.App.Pipeline.Bootstrap`），不是 family kind                       |
+| discovery 失败             | `Case.caseState = Broken`，显式失败而不是静默跳过                                                            |
 
 ## 执行模型
 
 - 并行度按 `--jobs`（`vuna test <pkg>` 缺省 1；`--all` 未给出时用 `[test].jobs`，再回落自动
   探测）。`--jobs N`（N > 1）起 **N 个子进程**：每个 worker 重跑同一条命令加 `--shard i/N
-  --jobs 1` 与自己的 `--cache-dir`，选择 / 分片 / 报告都由 worker 自己做，父进程只收退出码
+--jobs 1` 与自己的 `--cache-dir`，选择 / 分片 / 报告都由 worker 自己做，父进程只收退出码
   （任一个非零即非零）。缺省 / `auto` 时 worker 数封顶 8（每个 worker 一份编译器堆）。
 - 用子进程而不是线程：native 运行时的分配经进程级堆锁串行化、GC 回收要停车所有线程，线程
   并行拿不到第二个核（实测同一份 suite `--jobs 1` 与 `--jobs 8` 墙钟相同）；独立 cache 根同时
@@ -403,8 +403,8 @@ sidecar 用同名字段声明 area tag。
 
 超时：
 
-| 层 | 控制 | 默认 | 行为 |
-| --- | --- | --- | --- |
+| 层   | 控制                           | 默认 | 行为                                                                                                                                                                               |
+| ---- | ------------------------------ | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | case | `--timeout` / family `timeout` | 300s | 预算是「declared 与 flag 取小」：family `timeout` 声明更紧的值，`--timeout` 只能把它压得更低；未声明时回落 `[test].timeout`。超时计 FAIL 并继续其余 case；`timeout` 缺失时降级直跑 |
 
 ## 共享对象库（`VUNA_PKG_STATE`）
@@ -427,19 +427,18 @@ sidecar 用同名字段声明 area tag。
 
 family 与共享 fixture 按负责人分布在 `packages/*/*/tests/cases/`，**owner 是用例所在的包**：
 
-| owner | 放什么 |
-| --- | --- |
-| `vunac-frontend` | 解析 / 词法 / 缩进与语法错误的负例 |
-| `vunac-loader` | 模块图、可见性、包布局、导入解析 |
-| `vunac-elab` | 精化、定义性相等、线性 / 效果检查、扩展性与终止性、核心求值 golden |
-| `src-vunac` | 只走产码 + 运行的 golden / 运行期错误 / 基础程序 |
-| `vunac` | native / wasm **共享语料**（`pure_cross` / `effect_*`）：同一份程序要在两个后端各跑一遍，没有单一被测包 |
-| `base` | `Base.*` / `Core` 公开面 |
-| `lint` / `fmt` / `cli` / `lsp` / `repl` / `toolchain` | 各自的工具语料 |
+| owner                                                 | 放什么                                                                                                  |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `vunac-frontend`                                      | 解析 / 词法 / 缩进与语法错误的负例                                                                      |
+| `vunac-loader`                                        | 模块图、可见性、包布局、导入解析                                                                        |
+| `vunac-elab`                                          | 精化、定义性相等、线性 / 效果检查、扩展性与终止性、核心求值 golden                                      |
+| `src-vunac`                                           | 只走产码 + 运行的 golden / 运行期错误 / 基础程序                                                        |
+| `vunac`                                               | native / wasm **共享语料**（`pure_cross` / `effect_*`）：同一份程序要在两个后端各跑一遍，没有单一被测包 |
+| `base`                                                | `Base.*` / `Core` 公开面                                                                                |
+| `lint` / `fmt` / `cli` / `lsp` / `repl` / `toolchain` | 各自的工具语料                                                                                          |
 
 owner 只表达负责人（谁维护这条用例），不是被测对象。case 名是 `<owner>/<family>/<相对路径>`，
 完整清单用 `vuna test --all --list`（或 `--inventory`）看，不在文档里手写。
-
 
 分类维度：
 
@@ -472,15 +471,15 @@ owner 只表达负责人（谁维护这条用例），不是被测对象。case 
 **fixture 用例（golden / error / check / check-session / lint / fix）不 spawn `vuna`**：
 runner 直接调用编译器 / 工具链的导出函数，断言它们的**返回值**。
 
-| 用例 | 进程内调用 | 断言 |
-| --- | --- | --- |
-| golden interp | `Interp.interpretFile`（或 `Dt.Eval.dtEvalFile` / 增量版） | 输出文本 == `.out` |
-| golden check | `Dt.dtCheck` / `Dt.dtCheckModuleFile` | `OkC` 且无 error 级诊断（warning 允许） |
-| golden compile | `Build.writeNativeToDir` | `OkC`；随后 `sh build.sh` + 跑 `prog` 仍子进程（执行产物无法替代） |
-| 负例 check / compile | 同上 | `ErrC`（或 `OkC` 里的 error 级条目）→ 投影成 `.diag.json` 的键序列；compile 另断言输出目录未创建 |
-| 包目录负例 | `Compile.checkPackage release True pkg` | 同上（`wantWarnings=True` 直接拿 warning） |
-| 会话 check | `InProc.checkFileSessioned`（会话优先） | 诊断 == `.diag.json`；会话未命中即失败 |
-| lint / fix | `Lint.Rules.lintSourceWith`（fixities 经 `FixityEnv.fixitiesForFile`）/ `Lint.Fix.fixLoop` | 文本 == `.out`；fix 后源码 == `.expected` 且再跑一遍幂等 |
+| 用例                 | 进程内调用                                                                                 | 断言                                                                                             |
+| -------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| golden interp        | `Interp.interpretFile`（或 `Dt.Eval.dtEvalFile` / 增量版）                                 | 输出文本 == `.out`                                                                               |
+| golden check         | `Dt.dtCheck` / `Dt.dtCheckModuleFile`                                                      | `OkC` 且无 error 级诊断（warning 允许）                                                          |
+| golden compile       | `Build.writeNativeToDir`                                                                   | `OkC`；随后 `sh build.sh` + 跑 `prog` 仍子进程（执行产物无法替代）                               |
+| 负例 check / compile | 同上                                                                                       | `ErrC`（或 `OkC` 里的 error 级条目）→ 投影成 `.diag.json` 的键序列；compile 另断言输出目录未创建 |
+| 包目录负例           | `Compile.checkPackage release True pkg`                                                    | 同上（`wantWarnings=True` 直接拿 warning）                                                       |
+| 会话 check           | `InProc.checkFileSessioned`（会话优先）                                                    | 诊断 == `.diag.json`；会话未命中即失败                                                           |
+| lint / fix           | `Lint.Rules.lintSourceWith`（fixities 经 `FixityEnv.fixitiesForFile`）/ `Lint.Fix.fixLoop` | 文本 == `.out`；fix 后源码 == `.expected` 且再跑一遍幂等                                         |
 
 **断言口径**（`packages/tools/test/apps/Test/App/Expect.vuna`）：负例只比
 `(severity, code, file, line, col)` 的**多重集** + 条数，不比 `message` / `fields` /

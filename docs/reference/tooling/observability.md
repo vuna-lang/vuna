@@ -13,39 +13,39 @@ span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个�
 
 ## 设计决策
 
-| # | 决策 | 理由 / 代价 |
-| --- | --- | --- |
-| O1 | **规范格式 = Chrome Trace Event JSONL**（schema `vuna-obs 1`）；`.cpuprofile` / speedscope / folded 都是它的**换算** | Perfetto / `chrome://tracing` 原生可开；每行一事件，崩溃可截断容忍 |
-| O2 | 观测是**运行时契约的一部分**（隐藏原语 `@vuna@obs@*`），纯函数可调用、核心求值归约 no-op | 深部纯核心探针不必把签名 effect 化（gh#140）；编译器用 `Vunac.Base.CompilerObs` 包装，应用经生态包 `vuna-obs` 使用；标准库不内置观测 API |
-| O3 | **默认关闭**（`VUNA_OBS=0`）；级别 `1` 阶段 span + 计数、`2` 逐定义 span、`3` 采样 | 绝对性能读数必须来自关闭口径；关闭路径 = 一次整数比较 |
-| O4 | 生成产物**不注入** `#line` / DWARF，路径一律包相对且规范化（当前 `.s` 不写源路径） | 产物逐字节确定、不依赖绝对路径；代价是 `gdb` / `perf` 拿不到 `.vuna` 行 |
-| O5 | 采样覆盖每个 domain（样例环 + `ITIMER_PROF` / `SIGPROF`）；内存 = 堆计数器 + 可选分配栈 + 进程 RSS / 峰值（`${VUNA_OBS_PROC:-/proc}/self/status`） | 一次 procfs 读同时给当前与峰值；非 Linux 写 `mem.rss.unavailable`，不伪造读数 |
-| O6 | **不提供 live 调试服务**：trace 只经 `summarize` / `validate` / `convert` 离线消费；开关只认 env（`VUNA_OBS*` / `VUNA_LOG*`），没有 argv 开关 | 一条离线通道，不引入第二套协议；子进程的环境由 `vuna-dev obs run` 设（DEC-log-ambient） |
-| O7 | native 实现 level 1–2 叶子事件、CPU / 内存采样与 GC / RSS 读数；wasm 的 obs 是全 no-op 桩（文本日志不受影响） | native 的 trace 走 `vuna-obs 1`，每事件一次 `write`；栈帧是 PC 字符串，用 `addr2line` 归因 |
+| #   | 决策                                                                                                                                               | 理由 / 代价                                                                                                                              |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| O1  | **规范格式 = Chrome Trace Event JSONL**（schema `vuna-obs 1`）；`.cpuprofile` / speedscope / folded 都是它的**换算**                               | Perfetto / `chrome://tracing` 原生可开；每行一事件，崩溃可截断容忍                                                                       |
+| O2  | 观测是**运行时契约的一部分**（隐藏原语 `@vuna@obs@*`），纯函数可调用、核心求值归约 no-op                                                           | 深部纯核心探针不必把签名 effect 化（gh#140）；编译器用 `Vunac.Base.CompilerObs` 包装，应用经生态包 `vuna-obs` 使用；标准库不内置观测 API |
+| O3  | **默认关闭**（`VUNA_OBS=0`）；级别 `1` 阶段 span + 计数、`2` 逐定义 span、`3` 采样                                                                 | 绝对性能读数必须来自关闭口径；关闭路径 = 一次整数比较                                                                                    |
+| O4  | 生成产物**不注入** `#line` / DWARF，路径一律包相对且规范化（当前 `.s` 不写源路径）                                                                 | 产物逐字节确定、不依赖绝对路径；代价是 `gdb` / `perf` 拿不到 `.vuna` 行                                                                  |
+| O5  | 采样覆盖每个 domain（样例环 + `ITIMER_PROF` / `SIGPROF`）；内存 = 堆计数器 + 可选分配栈 + 进程 RSS / 峰值（`${VUNA_OBS_PROC:-/proc}/self/status`） | 一次 procfs 读同时给当前与峰值；非 Linux 写 `mem.rss.unavailable`，不伪造读数                                                            |
+| O6  | **不提供 live 调试服务**：trace 只经 `summarize` / `validate` / `convert` 离线消费；开关只认 env（`VUNA_OBS*` / `VUNA_LOG*`），没有 argv 开关      | 一条离线通道，不引入第二套协议；子进程的环境由 `vuna-dev obs run` 设（DEC-log-ambient）                                                  |
+| O7  | native 实现 level 1–2 叶子事件、CPU / 内存采样与 GC / RSS 读数；wasm 的 obs 是全 no-op 桩（文本日志不受影响）                                      | native 的 trace 走 `vuna-obs 1`，每事件一次 `write`；栈帧是 PC 字符串，用 `addr2line` 归因                                               |
 
 ## 开关与级别
 
-| 开关 | 作用域 | 语义 |
-| --- | --- | --- |
-| `VUNA_OBS=N` | env | 默认级别（缺省 0） |
-| `VUNA_OBS_FILE` | env | 精确输出文件；**只适合单进程**（整棵进程树共用同一路径会互相截断），多进程用 `VUNA_OBS_DIR` |
-| `VUNA_OBS_DIR` | env | 目录；文件名 `vuna-<pid>.jsonl`。运行时没有缺省目录：`VUNA_OBS_DIR` 与 `VUNA_OBS_FILE` 都没设时观测不落盘（缺省目录只由 `vuna-dev obs run` 提供） |
-| `VUNA_OBS_INTERVAL_US` | env | 采样间隔 µs（缺省 1000） |
-| `VUNA_OBS_SAMPLE` | env | 采样种类 `cpu` / `mem` / `both`（缺省 `cpu`）：运行时在 `sampleStart` 的 `mode` 为空串时读它；`vuna-dev obs run --sample` 把它写进子进程 env |
-| `VUNA_OBS_PROC` | env | procfs 根（缺省 `/proc`）：RSS / 峰值的读取路径是 `${VUNA_OBS_PROC}/self/status`；指向不可读目录时按「不可用」降级 |
-| `VUNA_OBS_MAX_BYTES` | env | trace 文件字节上限（缺省 **64 MiB**，`0` = 不再写事件）；超过后只写一条 `vuna.mark.obs.trace.truncated`，防止采样 / 高频事件把磁盘写爆 |
+| 开关                   | 作用域 | 语义                                                                                                                                              |
+| ---------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VUNA_OBS=N`           | env    | 默认级别（缺省 0）                                                                                                                                |
+| `VUNA_OBS_FILE`        | env    | 精确输出文件；**只适合单进程**（整棵进程树共用同一路径会互相截断），多进程用 `VUNA_OBS_DIR`                                                       |
+| `VUNA_OBS_DIR`         | env    | 目录；文件名 `vuna-<pid>.jsonl`。运行时没有缺省目录：`VUNA_OBS_DIR` 与 `VUNA_OBS_FILE` 都没设时观测不落盘（缺省目录只由 `vuna-dev obs run` 提供） |
+| `VUNA_OBS_INTERVAL_US` | env    | 采样间隔 µs（缺省 1000）                                                                                                                          |
+| `VUNA_OBS_SAMPLE`      | env    | 采样种类 `cpu` / `mem` / `both`（缺省 `cpu`）：运行时在 `sampleStart` 的 `mode` 为空串时读它；`vuna-dev obs run --sample` 把它写进子进程 env      |
+| `VUNA_OBS_PROC`        | env    | procfs 根（缺省 `/proc`）：RSS / 峰值的读取路径是 `${VUNA_OBS_PROC}/self/status`；指向不可读目录时按「不可用」降级                                |
+| `VUNA_OBS_MAX_BYTES`   | env    | trace 文件字节上限（缺省 **64 MiB**，`0` = 不再写事件）；超过后只写一条 `vuna.mark.obs.trace.truncated`，防止采样 / 高频事件把磁盘写爆            |
 
 文本日志（`log!`）的开关是 `VUNA_LOG` / `VUNA_LOG_SCOPE` / `VUNA_LOG_FORMAT` /
 `VUNA_LOG_FILE`，与上表**完全独立**，见 [logging.md](logging.md)。
 
 级别含义与成本（关闭 = 一次整数比较 + 分支）：
 
-| level | 打开什么 | 主要成本 |
-| --- | --- | --- |
-| 0 | 无 | 每次探针一次整数比较（无分配、无 I/O） |
-| 1 | 阶段 span + 计数器 | 每 span 两次时钟读 + 一行 JSON |
-| 2 | + 逐定义 span | 每定义两次时钟读 |
-| 3 | + 逐表达式节点 span（`vuna.elab.term.core`）+ 高频计数器 + CPU/内存采样 | 每表达式节点一次时钟读；采样 1%/默认 1 ms、每个 domain 一条固定 4096 槽环（只保留最后 4096 条样本，样本带捕获时刻） |
+| level | 打开什么                                                                | 主要成本                                                                                                            |
+| ----- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| 0     | 无                                                                      | 每次探针一次整数比较（无分配、无 I/O）                                                                              |
+| 1     | 阶段 span + 计数器                                                      | 每 span 两次时钟读 + 一行 JSON                                                                                      |
+| 2     | + 逐定义 span                                                           | 每定义两次时钟读                                                                                                    |
+| 3     | + 逐表达式节点 span（`vuna.elab.term.core`）+ 高频计数器 + CPU/内存采样 | 每表达式节点一次时钟读；采样 1%/默认 1 ms、每个 domain 一条固定 4096 槽环（只保留最后 4096 条样本，样本带捕获时刻） |
 
 级差是**探针侧**的（`VUNA_OBS` 只被运行时读一次）：level 1 不发逐定义事件、level 1/2 不
 启采样。逐表达式节点与高频计数放 level 3 是因为量级比逐定义再大一个数量级，放 level 2
@@ -58,20 +58,33 @@ span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个�
 ### 元数据事件（必为文件首行）
 
 ```json
-{"ph":"M","name":"vuna.obs.schema","pid":123,"tid":0,"args":{"schema":"vuna-obs 1","version":"0.1.0","level":2,"exec":"/abs/bin/vuna","argv":["check","compiler"],"t0":1794624080641857}}
+{
+  "ph": "M",
+  "name": "vuna.obs.schema",
+  "pid": 123,
+  "tid": 0,
+  "args": {
+    "schema": "vuna-obs 1",
+    "version": "0.1.0",
+    "level": 2,
+    "exec": "/abs/bin/vuna",
+    "argv": ["check", "compiler"],
+    "t0": 1794624080641857
+  }
+}
 ```
 
 ### 事件字段
 
-| 字段 | 必填 | 约束 |
-| --- | --- | --- |
-| `ph` | 是 | `M` / `X` / `C` / `i` |
-| `ts` | `X`/`C`/`i` | epoch 微秒（整数）；**同一 `pid`/`tid` 内单调不减**，例外是**嵌套 span**（见下）与 `sampleStop` 批量写出的采样事件（`ts` 是各自捕获时刻） |
-| `dur` | `X` | 微秒；`ts + dur` 不得倒挂同一 `tid` 的后续 `ts`（允许重叠嵌套） |
-| `pid` / `tid` | 是 | `pid` = 进程 id；`tid` = fiber id（无调度器时 0） |
-| `name` | 是 | `vuna.*`，小写点分；见下面的词汇表 |
-| `cat` | 否 | `vuna.phase` / `vuna.def` / `vuna.cache` / `vuna.io` / `vuna.user` / `vuna.sample` |
-| `args` | 否 | 扁平对象：`value`（计数器）、`stack`（采样，叶在前）、`domain`（采样来源 domain 下标）、`error`（span 失败原因）、`def`/`module`/`file`/`line`（逐定义定位） |
+| 字段          | 必填        | 约束                                                                                                                                                         |
+| ------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ph`          | 是          | `M` / `X` / `C` / `i`                                                                                                                                        |
+| `ts`          | `X`/`C`/`i` | epoch 微秒（整数）；**同一 `pid`/`tid` 内单调不减**，例外是**嵌套 span**（见下）与 `sampleStop` 批量写出的采样事件（`ts` 是各自捕获时刻）                    |
+| `dur`         | `X`         | 微秒；`ts + dur` 不得倒挂同一 `tid` 的后续 `ts`（允许重叠嵌套）                                                                                              |
+| `pid` / `tid` | 是          | `pid` = 进程 id；`tid` = fiber id（无调度器时 0）                                                                                                            |
+| `name`        | 是          | `vuna.*`，小写点分；见下面的词汇表                                                                                                                           |
+| `cat`         | 否          | `vuna.phase` / `vuna.def` / `vuna.cache` / `vuna.io` / `vuna.user` / `vuna.sample`                                                                           |
+| `args`        | 否          | 扁平对象：`value`（计数器）、`stack`（采样，叶在前）、`domain`（采样来源 domain 下标）、`error`（span 失败原因）、`def`/`module`/`file`/`line`（逐定义定位） |
 
 **嵌套 span 的写序**：跨度原语在**完成时**写出事件（内层 span 先落盘），因此
 内层 `ts` 可以早于前一条事件。`validate` 的时序检查据此放行「落在上一条 span 的
@@ -99,18 +112,18 @@ span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个�
 
 ### 隐藏原语（`Vunac.Base.Intrinsics` / `Ir.RuntimeContract` / `Vunac.Base.RuntimeSym` 三处对齐）
 
-| 名字 | 签名 | 语义（各后端 runtime 一致；核心求值静默） |
-| --- | --- | --- |
-| `@vuna@log@on` | `Int -> String -> Bool` | 文本日志门控：级别 ≤ `VUNA_LOG` 阈值且 scope 通过 `VUNA_LOG_SCOPE` |
-| `@vuna@log@emit` | `Int -> String -> String -> Int` | `(level, scope, text)`：写一行 text/jsonl，返回 `0` |
-| `@vuna@obs@level` | `Int -> Int` | 当前级别 0..3（哑 `Int` 实参，避免「纯值读进程配置」形态） |
-| `@vuna@obs@span` | `String -> String -> (Int -> a) -> a` | 名字 + 分类的高阶跨度；关闭时直接 `f 0` |
-| `@vuna@obs@spanBegin` | `String -> String -> Int` | 开始一个 `Eff` 跨度，返回 token（关闭时 0） |
-| `@vuna@obs@spanEnd` | `Int -> Int` | 按 token 结束 `Eff` 跨度并写事件 |
-| `@vuna@obs@counter` | `String -> Int -> Int` | 计数器事件（`args.value`） |
-| `@vuna@obs@mark` | `String -> Int` | 瞬时标记（`ph:"i"`） |
-| `@vuna@obs@sampleStart` | `String -> Int -> Int` | `"cpu"`/`"mem"`/`"both"` + 间隔 µs；每个 domain 一条样本环 |
-| `@vuna@obs@sampleStop` | `Int -> Int` | 停止采样、合并所有 domain 的样本、读 RSS/峰值并 flush |
+| 名字                    | 签名                                  | 语义（各后端 runtime 一致；核心求值静默）                          |
+| ----------------------- | ------------------------------------- | ------------------------------------------------------------------ |
+| `@vuna@log@on`          | `Int -> String -> Bool`               | 文本日志门控：级别 ≤ `VUNA_LOG` 阈值且 scope 通过 `VUNA_LOG_SCOPE` |
+| `@vuna@log@emit`        | `Int -> String -> String -> Int`      | `(level, scope, text)`：写一行 text/jsonl，返回 `0`                |
+| `@vuna@obs@level`       | `Int -> Int`                          | 当前级别 0..3（哑 `Int` 实参，避免「纯值读进程配置」形态）         |
+| `@vuna@obs@span`        | `String -> String -> (Int -> a) -> a` | 名字 + 分类的高阶跨度；关闭时直接 `f 0`                            |
+| `@vuna@obs@spanBegin`   | `String -> String -> Int`             | 开始一个 `Eff` 跨度，返回 token（关闭时 0）                        |
+| `@vuna@obs@spanEnd`     | `Int -> Int`                          | 按 token 结束 `Eff` 跨度并写事件                                   |
+| `@vuna@obs@counter`     | `String -> Int -> Int`                | 计数器事件（`args.value`）                                         |
+| `@vuna@obs@mark`        | `String -> Int`                       | 瞬时标记（`ph:"i"`）                                               |
+| `@vuna@obs@sampleStart` | `String -> Int -> Int`                | `"cpu"`/`"mem"`/`"both"` + 间隔 µs；每个 domain 一条样本环         |
+| `@vuna@obs@sampleStop`  | `Int -> Int`                          | 停止采样、合并所有 domain 的样本、读 RSS/峰值并 flush              |
 
 核心求值（`Core.Eval`）把 `level`/`counter`/`mark`/`sampleStart`/`sampleStop` 归约成
 `VInt 0`，`span` 归约成「把 thunk 应用到 0」，`log@on` 归约成 `VBool False`、`log@emit`
@@ -172,10 +185,10 @@ obsSample     : String -> Int -> (Int -> a) -> a
 
 ### 内置宏（无需 import）
 
-| 宏 | 展开 | 用途 |
-| --- | --- | --- |
+| 宏                 | 展开                                                                     | 用途                                                             |
+| ------------------ | ------------------------------------------------------------------------ | ---------------------------------------------------------------- |
 | `log! "level" msg` | `if @vuna@log@on level scope then @vuna@log@emit level scope msg else 0` | 文本日志（关闭时 `msg` 不求值）；规范见 [logging.md](logging.md) |
-| `mark! name` | `@vuna@obs@mark name` | 一个瞬时标记事件（`ph:"i"`） |
+| `mark! name`       | `@vuna@obs@mark name`                                                    | 一个瞬时标记事件（`ph:"i"`）                                     |
 
 ## 位置信息
 
@@ -302,14 +315,14 @@ vuna-dev obs validate TRACE
 
 ## 外部生态
 
-| 生态 | 接入 | 状态 |
-| --- | --- | --- |
-| Chrome / Perfetto | `vuna-dev obs run` 产出的 JSONL 直接拖入 | 规范格式 |
-| `.cpuprofile` | `vuna-dev obs convert --to cpuprofile` → 拖进 Chrome DevTools / Perfetto 的 CPU Profile 视图 | 已实现（`nodes` 父链 + `samples`/`timeDeltas`，只吃 `vuna.sample.cpu`） |
-| speedscope | `vuna-dev obs convert --to speedscope` → <https://www.speedscope.app> 打开 | 已实现（evented profile，`unit:microseconds`） |
-| 火焰图 | `--to folded` + `flamegraph.pl`（nixpkgs `FlameGraph`） | 已实现（根在前、同名栈合并、按栈名排序） |
-| Linux perf | `perf record -g`（调用图）+ 符号归因；产物没有 `.debug_line` / `.vuna` 行表 | 手动，见 `scripts/dev/obs.sh` |
-| gdb | 未 strip 的产物保留符号：`bt` 给出 mangled 值名，没有 `.vuna` 行 | 手动 |
+| 生态              | 接入                                                                                         | 状态                                                                    |
+| ----------------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Chrome / Perfetto | `vuna-dev obs run` 产出的 JSONL 直接拖入                                                     | 规范格式                                                                |
+| `.cpuprofile`     | `vuna-dev obs convert --to cpuprofile` → 拖进 Chrome DevTools / Perfetto 的 CPU Profile 视图 | 已实现（`nodes` 父链 + `samples`/`timeDeltas`，只吃 `vuna.sample.cpu`） |
+| speedscope        | `vuna-dev obs convert --to speedscope` → <https://www.speedscope.app> 打开                   | 已实现（evented profile，`unit:microseconds`）                          |
+| 火焰图            | `--to folded` + `flamegraph.pl`（nixpkgs `FlameGraph`）                                      | 已实现（根在前、同名栈合并、按栈名排序）                                |
+| Linux perf        | `perf record -g`（调用图）+ 符号归因；产物没有 `.debug_line` / `.vuna` 行表                  | 手动，见 `scripts/dev/obs.sh`                                           |
+| gdb               | 未 strip 的产物保留符号：`bt` 给出 mangled 值名，没有 `.vuna` 行                             | 手动                                                                    |
 
 格式边界（改实现时同步改这里）：
 
@@ -329,8 +342,8 @@ vuna-dev obs validate TRACE
 
 ## 门禁与测试
 
-| 位置 | 断言 |
-| --- | --- |
+| 位置                        | 断言                                                                                                                                                                                                                                                                                                                                               |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `checks/vuna-obs-schema.sh` | `VUNA_OBS=0` 不产任何 trace；`VUNA_OBS=2` 的 `check packages/compiler/vunac-driver` 与 `check packages/shared/base` 各产出一份 trace：`vuna-dev obs validate` 通过、首行是 `ph:"M"` + `schema:"vuna-obs 1"`、`summarize --json` 单行且含 `spans`/`wallUs`；编译器 trace 必须含 `vuna.elab` / `vuna.codegen.check` 两个阶段跨度（插桩被搬掉会失败） |
 
 | `checks/vuna-obs-overhead.sh` | `VUNA_OBS=0` 与不设观测的产物**逐字节一致**（关闭路径不得改变任何输出）；关闭时不写 trace 文件；打开时必须产出（反证）；生成运行时的 `rt_obs_level` / `rt_obs_counter` / `rt_obs_mark` / `rt_obs_span_run` 都以关闭快速路径开头（不在关闭路径读时钟/分配）。**不设墙钟门槛**——绝对性能不可跨机器比，那属于 benchmark |

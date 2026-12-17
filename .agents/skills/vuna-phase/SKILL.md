@@ -15,9 +15,9 @@ PR 一律 `--base main`。有硬代码依赖的阶段串行——等前一个合
 
 ## 1. 并发上限（硬约束）
 
-| 项 | 上限 |
-| --- | --- |
-| 正在开发的 agent（dev 槽） | 2 |
+| 项                         | 上限 |
+| -------------------------- | ---- |
+| 正在开发的 agent（dev 槽） | 2    |
 
 - 槽满就排队，不要压缩验证步骤来提速。
 - 两个槽可以给两个独立（无依赖）的阶段，或一个写代码的阶段加一个复核 / 验证；
@@ -26,14 +26,14 @@ PR 一律 `--base main`。有硬代码依赖的阶段串行——等前一个合
 
 ## 2. 阶段生命周期
 
-| 阶段 | 谁做 | 完成判据 |
-| --- | --- | --- |
-| 规划 | 编排者 | 台账里有阶段、branch、worktree、文件边界、验收命令 |
-| 开发 | 阶段 agent（占 dev 槽） | 改动在指定 worktree 内，验证命令跑过并记录 |
-| 代码冻结 | 编排者 | 提交整理完、push、PR 打开（`--base main`）、已开启自动合并 |
-| 队列 | GitHub | required checks 全绿后进合并队列，在组合 head 上重跑门禁 |
-| 合并 | GitHub | rebase 落 `main`；有硬依赖的下一阶段这时才开工 |
-| 收尾 | 编排者 | 主仓 `pull --ff-only`，拆除该阶段的 worktree 与本地分支 |
+| 阶段     | 谁做                    | 完成判据                                                   |
+| -------- | ----------------------- | ---------------------------------------------------------- |
+| 规划     | 编排者                  | 台账里有阶段、branch、worktree、文件边界、验收命令         |
+| 开发     | 阶段 agent（占 dev 槽） | 改动在指定 worktree 内，验证命令跑过并记录                 |
+| 代码冻结 | 编排者                  | 提交整理完、push、PR 打开（`--base main`）、已开启自动合并 |
+| 队列     | GitHub                  | required checks 全绿后进合并队列，在组合 head 上重跑门禁   |
+| 合并     | GitHub                  | rebase 落 `main`；有硬依赖的下一阶段这时才开工             |
+| 收尾     | 编排者                  | 主仓 `pull --ff-only`，拆除该阶段的 worktree 与本地分支    |
 
 ## 3. 什么时候拆阶段、串行还是并行
 
@@ -76,10 +76,10 @@ scripts/github/pr.sh open --body-file <body>        # 在 phase-1 worktree 内�
 
 编排者维护一张表，会话内与每个阶段的 PR 描述里保持同一行信息：
 
-| 阶段 | issue | branch | worktree | PR | 状态 | 锚点 |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 | #123 | `feat/123-phase-1` | `…/phase-1` | #201 | frozen | pin |
-| 2 | #123 | `feat/123-phase-2` | `…/phase-2` | — | planned | 禁止 |
+| 阶段 | issue | branch             | worktree    | PR   | 状态    | 锚点 |
+| ---- | ----- | ------------------ | ----------- | ---- | ------- | ---- |
+| 1    | #123  | `feat/123-phase-1` | `…/phase-1` | #201 | frozen  | pin  |
+| 2    | #123  | `feat/123-phase-2` | `…/phase-2` | —    | planned | 禁止 |
 
 状态只用 `planned` / `dev` / `frozen` / `queued` / `merged` / `abandoned`；`frozen` 之后不再接受
 代码改动。要改就回到 `dev`：已入队先 dequeue，改完重新整理、push、arm。
@@ -97,26 +97,32 @@ scripts/github/pr.sh open --body-file <body>        # 在 phase-1 worktree 内�
 
 ```markdown
 ## 任务
+
 phase <N>：<一句话目标>
 
 ## 工作区
+
 - worktree：/absolute/path/to/worktree
 - 分支：feat/<n>-phase-<N>（已存在，不要新建、不要切换）
 - 基线：origin/main
 
 ## 文件边界
+
 只改：
+
 - <path/glob>
 - <path/glob>
-不要改：bootstrap.lock、.github/workflows/、scripts/github/、nix/tools/、其他 worktree、其他 phase 的文件。
+  不要改：bootstrap.lock、.github/workflows/、scripts/github/、nix/tools/、其他 worktree、其他 phase 的文件。
 
 ## 验收
+
 - nix develop .#check -c vuna-fmt <改动路径>
 - nix develop .#check -c vunac check --lib --app .
 - nix develop .#check -c vuna-test --all --only <owner/family>
 - <本 phase 特有的命令>
 
 ## 纪律
+
 - commit 用 `type(scope): 中文描述`，一次提交只做一件事；不产生 merge commit。
 - 不 push、不开/改 PR、不加 label、不跑 merge-queue.sh、不 teardown。
 - 结束时返回：HEAD SHA、`git status --short`、跑过的命令与结果、没跑的项与原因。
@@ -135,16 +141,16 @@ phase <N>：<一句话目标>
 
 ## 9. 失败与回滚
 
-| 情况 | 处理 |
-| --- | --- |
+| 情况                                                          | 处理                                                                                                                                                                                                                                                              |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | PR 冲突（`mergeable=CONFLICTING` / `mergeStateStatus=DIRTY`） | 创建该 PR 的作者在它的 worktree 里 `git rebase origin/main` → 按语义解决（双方改动都保留）→ `git add` → `git rebase --continue` → 跑 `fmt` + `check .` + 该 area 的 suite → commit；编排者 `push --force-with-lease` 并重新开启自动合并。要整体还原用 `--abort`。 |
-| 作者已结束或 worktree 已拆除 | 编排者或新子代理拿 PR 描述 + 冲突文件清单接手；禁止靠猜，禁止 `-X ours` / `-X theirs`。 |
-| `bootstrap.lock` 冲突 | 不手选两侧：回到最新 `origin/main` 重新跑 `scripts/release/pin-bootstrap.sh` 生成后重排提交。 |
-| 已冻结的阶段要改代码 | 已入队先 dequeue；改完重新整理、`push --force-with-lease`、重新开启自动合并。有硬依赖的下一阶段等它合并。 |
-| 队列把 PR 移出 | 看原因：冲突才动分支；检查失败就修；超时重新开启自动合并。 |
-| PR 一直 `BEHIND` | 正常，不动分支；队列会在最新 `main` 上重新验证。 |
-| 某阶段要撤掉 | 关掉该阶段的 PR；worktree 保留到确认无未保存改动，再拆除。 |
-| 整个阶段放弃 | 关 PR、按需清理 worktree；不要把未完成的部分塞进别的阶段。 |
+| 作者已结束或 worktree 已拆除                                  | 编排者或新子代理拿 PR 描述 + 冲突文件清单接手；禁止靠猜，禁止 `-X ours` / `-X theirs`。                                                                                                                                                                           |
+| `bootstrap.lock` 冲突                                         | 不手选两侧：回到最新 `origin/main` 重新跑 `scripts/release/pin-bootstrap.sh` 生成后重排提交。                                                                                                                                                                     |
+| 已冻结的阶段要改代码                                          | 已入队先 dequeue；改完重新整理、`push --force-with-lease`、重新开启自动合并。有硬依赖的下一阶段等它合并。                                                                                                                                                         |
+| 队列把 PR 移出                                                | 看原因：冲突才动分支；检查失败就修；超时重新开启自动合并。                                                                                                                                                                                                        |
+| PR 一直 `BEHIND`                                              | 正常，不动分支；队列会在最新 `main` 上重新验证。                                                                                                                                                                                                                  |
+| 某阶段要撤掉                                                  | 关掉该阶段的 PR；worktree 保留到确认无未保存改动，再拆除。                                                                                                                                                                                                        |
+| 整个阶段放弃                                                  | 关 PR、按需清理 worktree；不要把未完成的部分塞进别的阶段。                                                                                                                                                                                                        |
 
 ## 不要做的事
 

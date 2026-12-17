@@ -21,7 +21,7 @@
   - effect：`Effect name tag`，tag 是类型级实例标签；
   - record：`Field label Type`；
   - 标记：`st` / `io` 之类的擦除标记。
-  内核只按 entry 相等做集合运算，不认识 effect 语义。
+    内核只按 entry 相等做集合运算，不认识 effect 语义。
 - **唯一性在消费层**：行合一按集合（重复折叠），但 handler 安装与 record 声明拒绝重复
   `(name, tag)` / label（`TC_DuplicateEffectInstance` / `TC_DuplicateField`）。因此用户面不会
   出现重复 entry，**不需要多重集**。
@@ -125,14 +125,14 @@ effect ask(a)
 
 ## 9. 与 Koka 的差异
 
-| 维度 | Koka | vuna |
-| --- | --- | --- |
-| 实例编码 | 重复 label / scoped rows | 命名 instance tag，行是唯一 entry 的集合 |
-| `mask` | 注入一个重复 label 跳过最内层 | 作用域行减法（去掉该 tag） |
-| 发散 | `div` 效应 | SCT 终止检查，没有 `div` |
-| 内存 | Perceus RC | 现有 GC |
-| wasm | 直接后端 | v1 CPS |
-| 派发 | evidence passing | v1 动态 frame 查找 |
+| 维度     | Koka                          | vuna                                     |
+| -------- | ----------------------------- | ---------------------------------------- |
+| 实例编码 | 重复 label / scoped rows      | 命名 instance tag，行是唯一 entry 的集合 |
+| `mask`   | 注入一个重复 label 跳过最内层 | 作用域行减法（去掉该 tag）               |
+| 发散     | `div` 效应                    | SCT 终止检查，没有 `div`                 |
+| 内存     | Perceus RC                    | 现有 GC                                  |
+| wasm     | 直接后端                      | v1 CPS                                   |
+| 派发     | evidence passing              | v1 动态 frame 查找                       |
 
 ## 10. 回退条件
 
