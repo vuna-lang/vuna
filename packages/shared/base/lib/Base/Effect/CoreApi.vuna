@@ -7,4 +7,4 @@
 module Base.Effect.CoreApi where
 
 export import Core (Eff(..), Row(..), EffLabel(..), rowRestrict, rowExtend, effPrim, weaken, runPure, runEff)
-export import Base.Effect.Core (weakenRow, raise, raiseTo, Scoped, scope, handleScoped, handleSelf, sendCore, performCoreLabel, handleCore, handleCoreLin, discardLinFun, EffSig, sigFn, sigOf, handleWithLabel, handleWithAtLabel, bracket, finally, joinEff, joinEffNilOuter)
+export import Base.Effect.Core (weakenRow, raise, raiseTo, Scoped, scope, handleScoped, handleSelf, sendCore, performCoreLabel, performCoreTagged, EffTagged, handleCore, handleCoreLin, discardLinFun, EffSig, sigFn, sigOf, handleWithLabel, handleWithAtLabel, handleWithTagged, handleWithAtTagged, bracket, finally, joinEff, joinEffNilOuter)

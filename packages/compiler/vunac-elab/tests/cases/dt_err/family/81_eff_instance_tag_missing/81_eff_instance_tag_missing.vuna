@@ -1,0 +1,10 @@
+-- 负例：`@` 之后必须是实例 tag（小写标识符）。
+import Base
+import Base.Effect.Core as Eff
+import Base.Effect.Console as EffConsole
+import Base.Data.Nat as Nat
+
+prog : Eff [] Nat
+prog =
+  do
+    perform @ (Print "x")
