@@ -304,25 +304,24 @@ run_sweep() {
       branch=$(jq -r '.data.repository.pullRequest.headRefName // empty' <<<"$s")
       reran=0
       if [ -n "$head" ] && [ -n "$branch" ]; then
-        for wf in verify; do
-          run=$(latest_pr_run "$wf" "$branch" "$head")
-          [ -n "$run" ] || continue
+        run=$(latest_pr_run verify "$branch" "$head")
+        if [ -n "$run" ]; then
           rid=${run%%$'\t'*}
           rest=${run#*$'\t'}
           conclusion=${rest%%$'\t'*}
           status=${rest#*$'\t'}
           if [ "$conclusion" = "cancelled" ] && [ "$status" = "completed" ]; then
             if [ "$dry_run" = "true" ]; then
-              echo "sweep: #$pr 需要重跑被取消的 $wf run $rid（--dry-run）"
+              echo "sweep: #$pr 需要重跑被取消的 verify run $rid（--dry-run）"
               reran=1
             elif GH_TOKEN="${ACTIONS_TOKEN:-$GH_TOKEN}" gh run rerun "$rid" --repo "$repo" >/dev/null 2>&1; then
-              echo "sweep: #$pr 重跑最新被取消的 $wf run $rid（Expected 自愈）"
+              echo "sweep: #$pr 重跑最新被取消的 verify run $rid（Expected 自愈）"
               reran=1
             else
-              echo "sweep: #$pr 重跑 $wf run $rid 失败（留给人工）" >&2
+              echo "sweep: #$pr 重跑 verify run $rid 失败（留给人工）" >&2
             fi
           fi
-        done
+        fi
       fi
       if [ "$reran" = "1" ]; then
         healed=$((healed + 1))
@@ -518,7 +517,6 @@ case "$cmd" in
             ($p.autoMergeRequest != null | tostring),
             ($p.isDraft // false | tostring),
             ($p.mergeQueueEntry.position // "-" | tostring),
-            ($p.mergeQueueEntry.state // "-"),
             ($p.mergeQueueEntry.estimatedTimeToMerge // "-" | tostring),
             ([ $p.labels.nodes[].name
                | select(. == "blocked" or . == "needs-info") ] | join(",")),
@@ -534,7 +532,7 @@ case "$cmd" in
              ] | join(", "))
           ] | join("\u001f")' <<<"$json")
       IFS=$'\x1f' read -r state merged_at oid merge_state mergeable review checks \
-        in_queue armed draft pos qstate eta holds failed <<<"$tsv"
+        in_queue armed draft pos eta holds failed <<<"$tsv"
       if [ -n "$merged_at" ] || [ "$state" = "MERGED" ]; then
         echo "merge-queue: PR #$pr 已合并（${oid}）"
         exit 0
