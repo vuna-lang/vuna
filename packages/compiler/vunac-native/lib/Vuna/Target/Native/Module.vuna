@@ -48,6 +48,7 @@ import Vuna.Target.Native.Abi
 import Vuna.Target.Native.Audit
 import Vuna.Target.Native.Devirt as Devirt
 import Vuna.Target.Native.DirectEffect as DirectEffect
+import Vuna.Target.Native.Frame
 import Vuna.Target.Native.LogRuntime
 import Vuna.Target.Native.Model
 import Vuna.Target.Native.ObsRuntime
@@ -134,17 +135,13 @@ record FGen where
   -- | 本模块的浮点字面量池（原文 → `.Lflt_<n>`）；与 `fgPool` 同一切分口径。
   fgFloats : List (String, String)
   fgSlots : List (IrBinder, Int)
-  -- | 槽序号 → 运行时 kind（捕获槽继承父帧的 kind；GC 不用它）。
-  --   槽不复用，所以这张表只增不减。
-  fgSlotCls : List (Int, NCls)
+  -- | 本函数的栈帧：槽数、槽类、来参区间、保存寄存器与 xmm 常驻槽。发射只往这个
+  --   值里追加，封帧之后后段 pass、栈图与 `nfFrame` 都从这里读。
+  fgFrame : Frame
   fgFams : List IrTyDecl
-  fgNextSlot : Int
   fgNextLabel : Int
   -- | 本次生成中遇到的闭包函数（每个 `IrLam` 值一个），最后并入 `npFuncs`。
   fgLams : List NativeFunc
-  -- | 本函数**来参区**可复用的字节数（调用方压的栈实参 + 对齐洞）。
-  --   尾调用把新实参写回 `[rbp+16...]`，超过这段就会踩调用者的帧，只能回退普通调用。
-  fgTailRoom : Int
   -- | 当前生成所属的模块路径（闭包函数继承它）。
   fgModule : List String
   -- | 当前定义的全限定名（闭包标签由它派生，跨定义稳定）。
@@ -172,8 +169,6 @@ record FGen where
   -- | 常驻 xmm 的拆箱形参（binder id → xmm 编号，`xmm8` 起）。浮点运算读点直接
   --   `movapd`，不再每轮从帧槽 load；槽仍是权威副本（调用前后溢出 / 重载）。
   fgFloatRegs : List (Int, Int)
-  -- | 常驻 xmm 的拆箱形参槽（槽序号 → xmm 编号）：写点与调用前后的溢出 / 重载用。
-  fgFloatSlotRegs : List (Int, Int)
   -- | 程序使用了线程原语：在函数循环头注入 `rt_safepoint`。
   fgThreaded : Bool
   -- | 当前函数体里所有 `IrVar` 的 binder id（含嵌套 lambda / case 臂）。
@@ -191,9 +186,8 @@ record FGen where
 freshSlot : FGen -> (Int, FGen)
 freshSlot st =
   let
-    slot = st.fgNextSlot
-    st1 = { st | fgNextSlot = st.fgNextSlot + 1 }
-  in (slot, st1)
+    p = pushSlot st.fgFrame
+  in (firstOf p, { st | fgFrame = secondOf p })
 
 freshSlotCls : NCls -> FGen -> (Int, FGen)
 freshSlotCls cls st =
@@ -238,14 +232,10 @@ pushBinder b slot st = { st | fgSlots = (b, slot) :: st.fgSlots }
 --   绑定点的值（字面量 / 已绑定 binder / 结果类型已知的符号），推不出来就记
 --   `NClsMissing`——按「可能是指针」处理，照样进栈图。
 setSlotCls : Int -> NCls -> FGen -> FGen
-setSlotCls slot cls st = { st | fgSlotCls = (slot, cls) :: st.fgSlotCls }
+setSlotCls slot cls st = { st | fgFrame = noteSlotCls slot cls st.fgFrame }
 
 pushBinderCls : IrBinder -> Int -> NCls -> FGen -> FGen
 pushBinderCls b slot cls st = setSlotCls slot cls (pushBinder b slot st)
-
-slotClsAt : Int -> List (Int, NCls) -> NCls
-slotClsAt _ [] = NClsMissing
-slotClsAt slot (p :: rest) = if firstOf p == slot then secondOf p else slotClsAt slot rest
 
 isScalarCls : NCls -> Bool
 isScalarCls NClsScalar = True
@@ -268,7 +258,7 @@ floatRegOf st b = lookupIntPair (binderIdOf b) st.fgFloatRegs
 
 -- | 槽里的拆箱形参常驻在哪个 xmm。
 floatSlotRegOf : FGen -> Int -> Maybe Int
-floatSlotRegOf st slot = lookupIntPair slot st.fgFloatSlotRegs
+floatSlotRegOf st slot = lookupIntPair slot st.fgFrame.frSpills
 
 lookupIntPair : Int -> List (Int, Int) -> Maybe Int
 lookupIntPair _ [] = Nothing
@@ -685,10 +675,10 @@ pushOne slot = [IMov (OpReg Rax) (OpMem $ PtrRef Rbp $ nativeSlotOff slot), IPus
 -- ---------------------------------------------------------------
 -- 尾调用
 -- ---------------------------------------------------------------
--- | 空间判据：把 `kOut` 个栈实参写回调用者来参区所需的字节数不超过 `fgTailRoom`。
+-- | 空间判据：把 `kOut` 个栈实参写回调用者来参区所需的字节数不超过帧的来参区间。
 --   不满足时回退普通调用（语义不变，只丢优化）。
 tailCallFits : FGen -> Int -> Bool
-tailCallFits st kOut = 8 * kOut <= st.fgTailRoom
+tailCallFits st kOut = 8 * kOut <= st.fgFrame.frArgRoom
 
 -- | 第 `i`（从 0 起）个实参的栈槽 → 调用者来参区的第 `i-6` 个槽位。
 --   源全在 `rbp` 以下、目标在 `rbp+16` 以上，两者不重叠，拷贝顺序无关。
@@ -714,6 +704,16 @@ tailCallSlotsInstrs label slots =
 -- ---------------------------------------------------------------
 -- 函数值（顶层函数 / 运行时符号）
 -- ---------------------------------------------------------------
+-- | 帧里**从不被写**的槽（死存储删除留下的洞）。保守扫根会把洞里的陈旧值当指针，
+--   所以 prologue 要把它们清 0。
+holesOf : Frame -> List Instr -> List Int
+holesOf f body = unwrittenSlots (frameBytes f) body
+
+-- | 封帧之后的完整函数体：保存 callee-saved、建帧（含清洞）、体。
+frameBodyOf : Frame -> List Int -> List Instr -> List Instr
+frameBodyOf f holes body =
+  append (Regs.prologueOf f.frSaved) (append (nativePrologueOf (frameBytes f) holes) body)
+
 nativeFuncLabelOf : NativeFunc -> String
 nativeFuncLabelOf f = f.nfLabel
 
@@ -741,9 +741,9 @@ valueWrapperFunc modPath label arity target =
       -- 少掉 `push rbp` + 槽往返，HOF 的每次间接调用只剩「搬实参 + `jmp`」。
       slots = range 0 arity
       loads = concatMap (\i => append (closureArgLoad i) [IMov (OpMem $ PtrRef Rbp $ nativeSlotOff i) (OpReg Rax)]) slots
-      frame = nativeFrameBytes arity
+      frame = frameWithSlots arity 0
       body = append loads (tailCallSlotsInstrs target slots)
-    in NativeFunc label frame (append (nativePrologueOf frame (unwrittenSlots frame body)) body) modPath FnFramed
+    in NativeFunc label (frameBytes frame) (frameBodyOf frame (holesOf frame body) body) modPath FnFramed
 
 -- | 闭包 ABI → 标准 ABI 的实参搬运（`arity <= 5` 时全在寄存器里）。
 wrapperShifts : Int -> List Instr
@@ -3024,21 +3024,21 @@ memBinderId _ [] = False
 memBinderId id (x :: rest) = if id == x then True else memBinderId id rest
 
 -- | 闭包函数入口：把捕获值从 `[rdi + 8 + 8*i]` 拷进本帧槽并绑定 binder。
---   `parentCls` 是创建处（父帧）的槽 kind 表：捕获值搬过来，kind 也跟过来。
-bindCaptures : FGen -> List (Int, NCls) -> List (IrBinder, Int) -> Int -> NRes (List Instr, FGen)
+--   `parentFrame` 是创建处（父帧）的布局：捕获值搬过来，kind 也跟过来。
+bindCaptures : FGen -> Frame -> List (IrBinder, Int) -> Int -> NRes (List Instr, FGen)
 bindCaptures st _ [] _ = NOk ([], st)
-bindCaptures st parentCls ((b, src) :: rest) i =
+bindCaptures st parentFrame ((b, src) :: rest) i =
   let
     slotP = freshSlot st
     slot = firstOf slotP
-    st1 = pushBinderCls b slot (slotClsAt src parentCls) (secondOf slotP)
+    st1 = pushBinderCls b slot (slotClsAt src parentFrame.frKinds) (secondOf slotP)
     ins =
       [
         IMov (OpReg Rax) (OpMem (PtrRef Rdi (16 + 8 * i))),
         IMov (OpMem $ PtrRef Rbp $ nativeSlotOff slot) (OpReg Rax)
       ]
   in nbind
-    (bindCaptures st1 parentCls rest (i + 1))
+    (bindCaptures st1 parentFrame rest (i + 1))
     (\q => NOk (append ins (firstOf q), secondOf q))
 
 storeCloCode : Int -> String -> List Instr
@@ -3078,8 +3078,8 @@ genLamValue fuel st bs body =
       st1 = { st | fgNextLabel = idx + 1 }
       -- 闭包体自己的来参区由闭包 ABI 决定（`rdi` 是闭包自身，实参从 `rsi` 起）。
       lamRoom = nativeTailRoomBytes $ nativeStackArgCount arity $ length closureArgRegs
-      stBody = FGen st1.fgDefs st1.fgPool st1.fgFloats [] [] st1.fgFams 0 st1.fgNextLabel [] lamRoom st1.fgModule st1.fgOwner "" "" [] [] [] [] (filterKnown caps st.fgKnown) st1.fgReenter [] [] [] st1.fgThreaded (binderRefsOf body) st1.fgObsSites st1.fgOwnerIdx st1.fgDefTbl st1.fgDefIdx
-    in nbind (bindCaptures stBody st.fgSlotCls caps 0) (
+      stBody = FGen st1.fgDefs st1.fgPool st1.fgFloats [] (emptyFrame lamRoom) st1.fgFams st1.fgNextLabel [] st1.fgModule st1.fgOwner "" "" [] [] [] [] (filterKnown caps st.fgKnown) st1.fgReenter [] [] st1.fgThreaded (binderRefsOf body) st1.fgObsSites st1.fgOwnerIdx st1.fgDefTbl st1.fgDefIdx
+    in nbind (bindCaptures stBody st.fgFrame caps 0) (
         \cp =>
           nbind (bindArgsGo body rbs 1 (secondOf cp)) (
               \bp =>
@@ -3087,11 +3087,11 @@ genLamValue fuel st bs body =
                     \q =>
                       let
                         stF = secondOf q
-                        frame = nativeFrameBytes stF.fgNextSlot
                         lamBody = append (firstOf cp) $ append (firstOf bp) $ firstOf q
-                        lamPromo = Regs.promoteLoops stF.fgSlotCls $ clearDeadSlots stF.fgReenter stF.fgSlotCls $ peephole lamBody
+                        lamPromo = Regs.promoteLoops stF.fgFrame.frKinds $ clearDeadSlots stF.fgReenter stF.fgFrame.frKinds $ peephole lamBody
                         lamInstrs = append (Regs.cacheSlotLoads $ Regs.retargetSetccPass $ cleanup lamPromo.rpBody) (Regs.epilogueOf lamPromo.rpSaved)
-                        lamFunc = NativeFunc lamName frame (append (Regs.prologueOf lamPromo.rpSaved) (append (nativePrologueOf frame (unwrittenSlots frame lamInstrs)) lamInstrs)) st.fgModule FnFramed
+                        frame = frameWithSaved lamPromo.rpSaved stF.fgFrame
+                        lamFunc = NativeFunc lamName (frameBytes frame) (frameBodyOf frame (holesOf frame lamInstrs) lamInstrs) st.fgModule FnFramed
                         lams = append st1.fgLams (append stF.fgLams [lamFunc])
                       in if ncap == 0 then
                         let
@@ -3476,7 +3476,7 @@ genArm fuel st isTail sc alt =
         let
           slotP = freshSlot st
           slot = firstOf slotP
-        in nbind (genExprAt (fuel - 1) (pushBinderCls b slot (slotClsAt sc st.fgSlotCls) (secondOf slotP)) isTail (irAltBodyOf alt)) (\q => NOk (cat [getLocal sc, setLocal slot, firstOf q], restoreBinderScope (secondOf q) st.fgSlots))
+        in nbind (genExprAt (fuel - 1) (pushBinderCls b slot (slotClsAt sc st.fgFrame.frKinds) (secondOf slotP)) isTail (irAltBodyOf alt)) (\q => NOk (cat [getLocal sc, setLocal slot, firstOf q], restoreBinderScope (secondOf q) st.fgSlots))
       _ => internal "case arm has more than one runtime binder"
 
 -- | 变体分支链：跳过 catch-all（它只作默认臂），其余按 tag 线性比较。
@@ -3705,7 +3705,7 @@ bindArgsGo body (b :: rest) i st =
           (append
               src
               [IXmmLoad reg (OpMem (PtrRef Rax 0)), IXmmStore (OpMem $ PtrRef Rbp $ nativeSlotOff slot) reg],
-            { st1 | fgFloatSlotRegs = (slot, reg) :: st1.fgFloatSlotRegs })
+            { st1 | fgFrame = noteFloatSlotReg slot reg st1.fgFrame })
         Nothing =>
           if isFloatBindBinder st b then
             (append
@@ -3918,12 +3918,10 @@ genDefFunc defs defTbl defIdx recSet pools floats allocSet fams nextLabel thread
         pool
         fpool
         []
-        []
+        (emptyFrame room)
         fams
-        0
         nextLabel
         []
-        room
         modPath
         name
         ""
@@ -3934,7 +3932,6 @@ genDefFunc defs defTbl defIdx recSet pools floats allocSet fams nextLabel thread
         []
         []
         (HashMap.member name recSet)
-        []
         []
         []
         threaded
@@ -3948,12 +3945,13 @@ genDefFunc defs defTbl defIdx recSet pools floats allocSet fams nextLabel thread
         \p =>
           let
             st1 = secondOf p
-            frame = nativeFrameBytes st1.fgNextSlot
-            promo = Regs.promoteLoops st1.fgSlotCls $ clearDeadSlots st1.fgReenter st1.fgSlotCls $ peephole $ firstOf p
+            promo = Regs.promoteLoops st1.fgFrame.frKinds $ clearDeadSlots st1.fgReenter st1.fgFrame.frKinds $ peephole $ firstOf p
             raw = Regs.cacheSlotLoads $ Regs.retargetSetccPass $ Regs.foldSlotRoundTrips $ Regs.hoistLoopConsts $ cleanup promo.rpBody
             -- 零槽、无调用 / syscall 的叶子函数不建帧：GC 在分配点才发生，这种函数
             -- 既无栈根也没有需要扫描的帧。两条路径各自只计算自己用得到的收尾。
-            frameless = st1.fgNextSlot == 0 && listLengthI promo.rpSaved == 0 && not (hasCallInstr promo.rpBody)
+            frameless = st1.fgFrame.frSlots == 0 && listLengthI promo.rpSaved == 0 && not (hasCallInstr promo.rpBody)
+            frame = frameWithSaved promo.rpSaved st1.fgFrame
+            frameBytesV = if frameless then 0 else frameBytes frame
             ownerSet = if obsSites then [IMov (OpReg Rax) (OpImm ownerIdx), IMov (OpRip allocOwnerLabel) (OpReg Rax)] else []
             mainBody =
               if frameless then
@@ -3963,9 +3961,9 @@ genDefFunc defs defTbl defIdx recSet pools floats allocSet fams nextLabel thread
               else
                 let
                   instrs = Regs.optimizeDispatch $ cleanup $ append raw $ Regs.epilogueOf promo.rpSaved
-                  holes = if HashMap.member name allocSet && frameReused st1.fgReenter instrs then unwrittenSlots frame instrs else []
-                in append ownerSet $ append (Regs.prologueOf promo.rpSaved) $ append (nativePrologueOf frame holes) instrs
-            mainF = NativeFunc (nativeFuncLabel name) (if frameless then 0 else frame) mainBody modPath (funcKindOf (if frameless then 0 else frame) mainBody)
+                  holes = if HashMap.member name allocSet && frameReused st1.fgReenter instrs then holesOf frame instrs else []
+                in append ownerSet $ frameBodyOf frame holes instrs
+            mainF = NativeFunc (nativeFuncLabel name) frameBytesV mainBody modPath (funcKindOf frameBytesV mainBody)
           in NOk (append st1.fgLams [mainF], st1.fgNextLabel, st1.fgStatics)
       )
   else
@@ -3990,15 +3988,15 @@ genDefFunc defs defTbl defIdx recSet pools floats allocSet fams nextLabel thread
                     \q =>
                       let
                         st1 = secondOf q
-                        frame = nativeFrameBytes st1.fgNextSlot
                         body0 = append (firstOf bp) $ append (alignSmallLoop (firstOf q)) $ append (if threaded then [ILabel loopLabel, ICall (nativeRtLabel "safepoint")] else [ILabel loopLabel]) $ firstOf q
                         -- 常驻 xmm 的浮点形参在调用前后溢出/重载（槽是权威副本）；要在死槽清零之前。
-                        bodySpill = spillReloadFloatRegs st1.fgFloatSlotRegs body0
-                        promo = Regs.promoteLoops st1.fgSlotCls $ clearDeadSlots st1.fgReenter st1.fgSlotCls $ peephole bodySpill
+                        bodySpill = spillReloadFloatRegs st1.fgFrame.frSpills body0
+                        promo = Regs.promoteLoops st1.fgFrame.frKinds $ clearDeadSlots st1.fgReenter st1.fgFrame.frKinds $ peephole bodySpill
                         instrs = Regs.optimizeDispatch $ cleanup $ append (Regs.cacheSlotLoads $ Regs.retargetSetccPass $ Regs.foldSlotRoundTrips $ Regs.hoistLoopConsts $ cleanup promo.rpBody) $ Regs.epilogueOf promo.rpSaved
-                        holes = if HashMap.member name allocSet && frameReused st1.fgReenter instrs then unwrittenSlots frame instrs else []
+                        frame = frameWithSaved promo.rpSaved st1.fgFrame
+                        holes = if HashMap.member name allocSet && frameReused st1.fgReenter instrs then holesOf frame instrs else []
                         ownerSet = if obsSites then [IMov (OpReg Rax) (OpImm ownerIdx), IMov (OpRip allocOwnerLabel) (OpReg Rax)] else []
-                        mainF = NativeFunc (nativeFuncLabel name) frame (append ownerSet $ append (Regs.prologueOf promo.rpSaved) $ append (nativePrologueOf frame holes) instrs) modPath FnFramed
+                        mainF = NativeFunc (nativeFuncLabel name) (frameBytes frame) (append ownerSet $ frameBodyOf frame holes instrs) modPath FnFramed
                       in NOk (append st1.fgLams [mainF], st1.fgNextLabel, st1.fgStatics)
                   )
             )
@@ -4877,14 +4875,14 @@ mapRetToLocal label (i :: rest) = i :: mapRetToLocal label rest
 bridgeFn : String -> Int -> List Instr -> NativeFunc
 bridgeFn name slots body =
   let
-    frame = nativeFrameBytes slots
+    frame = frameWithSlots slots 0
     instrs = append body nativeEpilogue
   in NativeFunc
     (nativeRtLabel name)
-    frame
-    (append (nativePrologueOf frame (unwrittenSlots frame instrs)) instrs)
+    (frameBytes frame)
+    (frameBodyOf frame (holesOf frame instrs) instrs)
     nativeRuntimeModule
-    (funcKindOf frame instrs)
+    (funcKindOf (frameBytes frame) instrs)
 
 nlistCellBytes : NListDesc -> Int
 nlistCellBytes d = 8 * (1 + d.nlMaxArity)
