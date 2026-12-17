@@ -49,15 +49,15 @@ DEC-cost-no-sig）。分析粒度是 `(pkg, module, def)`，逐定义只比较 `
 [`Vuna.Cost.Solve`](../../../packages/tools/cost/lib/Vuna/Cost/Solve.vuna) 把一条定义的递归形状
 化成「每层非递归代价 `a` + 递归调用」的方程，只推渐进类：
 
-| 规则 | 形状 | 结果 |
-| --- | --- | --- |
-| R1 | `C(n) = a + C(n-1)` | `n·a` |
-| R2 | `C(n) = a + C(n-k)`（`k >= 1`，守卫减法已证） | `n·a` |
-| R3 | `C(n) = a + C(n/2)`（只认语法上的 `n/2`） | `a·log n` |
-| R4 | 累积器 `|acc_i| ≤ |acc_0| + i·g` | `n·(a + n·g)`；`g > 0` 即 `n²` |
-| R5 | 树式递归 + 分割证据 `Σ n_j ≤ n-1` | `n·a` |
-| R6 | 树式递归 + 重叠 / 未知 | `⊤`（`overlap-recursion`） |
-| R7 | 同一路径 ≥2 个 `n/2` 调用且无 `splitHalves` 拆分证据（平衡分治） | `⊤`（`balanced-divide`） |
+| 规则 | 形状                                                             | 结果                       |
+| ---- | ---------------------------------------------------------------- | -------------------------- |
+| R1   | `C(n) = a + C(n-1)`                                              | `n·a`                      |
+| R2   | `C(n) = a + C(n-k)`（`k >= 1`，守卫减法已证）                    | `n·a`                      |
+| R3   | `C(n) = a + C(n/2)`（只认语法上的 `n/2`）                        | `a·log n`                  |
+| R4   | 累积器 `                                                         | acc_i                      | ≤   | acc_0 | + i·g` | `n·(a + n·g)`；`g > 0` 即 `n²` |
+| R5   | 树式递归 + 分割证据 `Σ n_j ≤ n-1`                                | `n·a`                      |
+| R6   | 树式递归 + 重叠 / 未知                                           | `⊤`（`overlap-recursion`） |
+| R7   | 同一路径 ≥2 个 `n/2` 调用且无 `splitHalves` 拆分证据（平衡分治） | `⊤`（`balanced-divide`）   |
 
 求解前先看事实标记：互递归、递归出现在 lambda 内、非加性度量、树形度量、增长实参、
 迭代不单调都直接 `GaveUp`。分支互斥时取 max，同一路径顺序相加；递归站点的最贵路径
@@ -183,17 +183,17 @@ blocker<TAB>size-unknown<TAB>4<TAB>Vuna.Fmt.Cli.sentinelCounts<TAB>Base.Data.Str
 
 类别（闭合集合，`Vuna.Cost.Frontier.BlockerKind`）：
 
-| 类别 | 含义 / 下一步 |
-| --- | --- |
-| `cross-module` | 被调定义在另一个已加载模块，但没有可用摘要（自身放弃 / 形参个数不符 / 尺寸未知） |
-| `cycle` | 跨模块环：被调链能沿展开图回到调用者（SCC 未联立） |
-| `mutual-recursion` | 与调用者同一模块内 SCC（`scc=N` 是组大小）：求解器整体给 `⊤` |
-| `unmodeled` | 符号在 `unmodeled` 清单里，说明列原因 |
-| `prim` | `@vuna@…` 运行时 / 宿主原语：没有源码级尺寸 |
-| `size-unknown` | 表条目依赖形参，而实参尺寸推不出（`arg<i>=⊤(原因)`） |
-| `unloaded` | 名字来自没加载的 import 模块：把该包加进 `PATH` |
-| `no-source` | 名字没有可解析的源码定义 |
-| `ambiguous` | 多个 import 模块都定义了这个名字 |
+| 类别               | 含义 / 下一步                                                                    |
+| ------------------ | -------------------------------------------------------------------------------- |
+| `cross-module`     | 被调定义在另一个已加载模块，但没有可用摘要（自身放弃 / 形参个数不符 / 尺寸未知） |
+| `cycle`            | 跨模块环：被调链能沿展开图回到调用者（SCC 未联立）                               |
+| `mutual-recursion` | 与调用者同一模块内 SCC（`scc=N` 是组大小）：求解器整体给 `⊤`                     |
+| `unmodeled`        | 符号在 `unmodeled` 清单里，说明列原因                                            |
+| `prim`             | `@vuna@…` 运行时 / 宿主原语：没有源码级尺寸                                      |
+| `size-unknown`     | 表条目依赖形参，而实参尺寸推不出（`arg<i>=⊤(原因)`）                             |
+| `unloaded`         | 名字来自没加载的 import 模块：把该包加进 `PATH`                                  |
+| `no-source`        | 名字没有可解析的源码定义                                                         |
+| `ambiguous`        | 多个 import 模块都定义了这个名字                                                 |
 
 判定顺序与 `Vuna.Cost.Analyze` 的调用点解析一致：局部绑定 / 自递归 → 互递归组 → 字段选择 /
 构造子 / 语言内建 → 代价表 → 同模块定义 → 跨模块摘要 → 未建模 / 原语。补充口径：
@@ -215,7 +215,14 @@ blocker<TAB>size-unknown<TAB>4<TAB>Vuna.Fmt.Cli.sentinelCounts<TAB>Base.Data.Str
 `vuna cost analyze --format jsonl` 的输出就是基线格式。每行一个定义：
 
 ```json
-{"pkg":"base","module":"Base.Class.Eq","def":"==","vars":[],"monos":{"time":[],"alloc":null},"witness":null}
+{
+  "pkg": "base",
+  "module": "Base.Class.Eq",
+  "def": "==",
+  "vars": [],
+  "monos": { "time": [], "alloc": null },
+  "witness": null
+}
 ```
 
 - `monos.time` 是 `"top"` 或单项式数组；每个幂次是

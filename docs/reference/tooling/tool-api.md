@@ -6,11 +6,11 @@ import 编译器内部模块（`Vunac.Driver.*` / `Vunac.Elab.*` / `Vunac.Core.*
 
 ## 包与模块
 
-| 模块 | 覆盖 |
-| --- | --- |
-| `Vunac.Tool.Session` | 检查（`dtCheck*`）、求值（`dtEval*`）、REPL 类型助手、会话缓存（`AuxCache`）、工具会话（`ToolContext` / `tool*`）、依赖起始状态（`depStartOf` / `depProgramsOf`）、`CheckTarget` |
-| `Vunac.Tool.Build` | 编译 / 接口 / 原生构建（`checkPackage`、`SplitInputs`、`splitInputsOf`、`ifacesForContextEff`、`ifaceModsEff`、`ensureDirPath`、`writeNativeToDir`）、内建 Core 接口（`builtinIfacesFor` / `builtinModulesFor` / `withBuiltinIfaces`）、接口访问器（`ElabUnit`、`SourceInfo`、`eu*`、`hashTextStrong`、`payloadDigest`）、`depPackageList` |
-| `Vunac.Tool.Elab` | 精化数据（`DtGoalInfo` / `DtElabInfo` / `DtLocalBindInfo`、`dtElabInfoEmpty`、`elabInfoWithPrepared`、`elabOfProgramTolerant`）、终止性访问器（`Measure.*`）与调用点（`Site` / `siteCallee` / `siteCollect`）、`DtSplit` |
+| 模块                 | 覆盖                                                                                                                                                                                                                                                                                                                                       |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Vunac.Tool.Session` | 检查（`dtCheck*`）、求值（`dtEval*`）、REPL 类型助手、会话缓存（`AuxCache`）、工具会话（`ToolContext` / `tool*`）、依赖起始状态（`depStartOf` / `depProgramsOf`）、`CheckTarget`                                                                                                                                                           |
+| `Vunac.Tool.Build`   | 编译 / 接口 / 原生构建（`checkPackage`、`SplitInputs`、`splitInputsOf`、`ifacesForContextEff`、`ifaceModsEff`、`ensureDirPath`、`writeNativeToDir`）、内建 Core 接口（`builtinIfacesFor` / `builtinModulesFor` / `withBuiltinIfaces`）、接口访问器（`ElabUnit`、`SourceInfo`、`eu*`、`hashTextStrong`、`payloadDigest`）、`depPackageList` |
+| `Vunac.Tool.Elab`    | 精化数据（`DtGoalInfo` / `DtElabInfo` / `DtLocalBindInfo`、`dtElabInfoEmpty`、`elabInfoWithPrepared`、`elabOfProgramTolerant`）、终止性访问器（`Measure.*`）与调用点（`Site` / `siteCallee` / `siteCollect`）、`DtSplit`                                                                                                                   |
 
 投影是**显式 allowlist**：每个模块用 `export import M (names...)` 逐项列名，不做整模块
 re-export，也不把 `ElabUnit` / `BuiltinState` 整体下沉。`Vunac.Tool.Build.depPackageList`
@@ -33,5 +33,5 @@ re-export，也不把 `ElabUnit` / `BuiltinState` 整体下沉。`Vunac.Tool.Bui
 1. 在对应 `Vunac.Tool.*` 模块加一行 `export import`（或薄包装）。
 2. 工具包改从投影取入口，并在 manifest 里删掉不再需要的 `vunac-*` 依赖。
 3. `sh checks/lib/tool-boundary.sh` 与 `nix develop .#check -c vuna-dev verify run
-   --profile pr --check vuna-typecheck-tools --check vuna-static` 必须通过。
+--profile pr --check vuna-typecheck-tools --check vuna-static` 必须通过。
 4. 新插件包放进 `packages/tools/` 即自动纳入扫描（区域是目录事实）。

@@ -10,13 +10,13 @@
 
 ## 术语
 
-| 术语 | 含义 |
-| --- | --- |
-| primitive 类型 | `Int` / `String` / `Float`：没有 `data` 声明，表示与字面量由编译器提供 |
-| intrinsic | `Base.Intrinsics.allIntrinsics` 的一条：名字、签名形状（`BuiltinTy`）、核心求值归约标签（`IntrinsicOp`）、契约符号、是否对源码可见 |
-| runtime helper | 后端运行时里实现契约符号的函数（`bi_*` 这类符号名是跨后端共享的 ABI 名）；`bi_*` 不对用户源码可见 |
-| 效果原语 | `intrinsicReturnsEff` 的 intrinsic：隐藏的 `@vuna@prim_eff_*`（`Eff []` 动作叶子）；可见的只有 `effTimeUs` |
-| 宿主层 | 用户面经 `Base.Effect.*` 标签 + handler；宿主原语（`@vuna@prim_eff_*` / `@vuna@host@*`）只有第一方包可引用，只由 base handler 使用 |
+| 术语           | 含义                                                                                                                               |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| primitive 类型 | `Int` / `String` / `Float`：没有 `data` 声明，表示与字面量由编译器提供                                                             |
+| intrinsic      | `Base.Intrinsics.allIntrinsics` 的一条：名字、签名形状（`BuiltinTy`）、核心求值归约标签（`IntrinsicOp`）、契约符号、是否对源码可见 |
+| runtime helper | 后端运行时里实现契约符号的函数（`bi_*` 这类符号名是跨后端共享的 ABI 名）；`bi_*` 不对用户源码可见                                  |
+| 效果原语       | `intrinsicReturnsEff` 的 intrinsic：隐藏的 `@vuna@prim_eff_*`（`Eff []` 动作叶子）；可见的只有 `effTimeUs`                         |
+| 宿主层         | 用户面经 `Base.Effect.*` 标签 + handler；宿主原语（`@vuna@prim_eff_*` / `@vuna@host@*`）只有第一方包可引用，只由 base handler 使用 |
 
 ## 身份与常量
 
@@ -36,17 +36,18 @@
 - **`Eff` 是唯一动作类型**，`Bool` / `List` / `Nat` / `Fin` 是 `Core` 的普通 `data` 声明
   （`Base.Data.*` 重导出）：内建类型按名字恒可见；族身份是完整符号而不是短名：
 
-  | 声明 | canonical 符号 | 来源 | 常量 |
-  | --- | --- | --- | --- |
-  | `Bool` | `Core.Bool` | `packages/shared/core/lib/Core.vuna` | `Base.Intrinsics.boolTypeName` |
-  | `True` / `False` | `Core.Bool.True` / `Core.Bool.False` | 同上 | `boolTrueCtor` / `boolFalseCtor` |
-  | `List` | `Core.List`（`(::)` / `Nil`） | 同上 | `listFamilyName` / `listConsCtor` / `listNilCtor` |
-  | `Nat` | `Core.Nat`（`Zero` / `Succ`） | 同上 | `natTypeName` / `natZeroCtor` / `natSuccCtor` |
-  | `Fin` | `Core.Fin`（`FZero` / `FSucc`） | 同上 | `finTypeName` / `finZeroCtor` / `finSuccCtor` |
+  | 声明             | canonical 符号                       | 来源                                 | 常量                                              |
+  | ---------------- | ------------------------------------ | ------------------------------------ | ------------------------------------------------- |
+  | `Bool`           | `Core.Bool`                          | `packages/shared/core/lib/Core.vuna` | `Base.Intrinsics.boolTypeName`                    |
+  | `True` / `False` | `Core.Bool.True` / `Core.Bool.False` | 同上                                 | `boolTrueCtor` / `boolFalseCtor`                  |
+  | `List`           | `Core.List`（`(::)` / `Nil`）        | 同上                                 | `listFamilyName` / `listConsCtor` / `listNilCtor` |
+  | `Nat`            | `Core.Nat`（`Zero` / `Succ`）        | 同上                                 | `natTypeName` / `natZeroCtor` / `natSuccCtor`     |
+  | `Fin`            | `Core.Fin`（`FZero` / `FSucc`）      | 同上                                 | `finTypeName` / `finZeroCtor` / `finSuccCtor`     |
 
   四族的身份、固定构造子与运行时表示类别在 `Base.Intrinsics.canonicalFamilies` 单点声明
   （`FamilyRepr` = `FamReprBool` / `FamReprNat` / `FamReprBoxed`）：表示判定、IR 类型、展示与
   白名单都查这张表，新增 canonical 族只改这里。
+
 - `Eff`（`Core.Eff`）：`Row -> Type -> Type` 的语言内建 data，装箱表示 `MkEff`（不导出）；行
   是擦除索引。入口 `main : Eff r a`（内建宿主标签由 entry 预装 handler），执行 `runPure`
   （见 [effects.md](effects.md)）。
@@ -166,16 +167,16 @@
 
 ## 其它纯原语
 
-| 原语 | 签名 | 语义 |
-| --- | --- | --- |
-| `strFromInt` | `Int -> String` | 十进制，负数带 `-` |
-| `strHash` | `String -> Int` | 64-bit 多项式：`h` 初值 0，逐字节 `h = h*131 + byte`（按 2^64 回绕）；结果可为负 |
-| `strAt` | `String -> Int -> Int` | 越界 `-1` |
-| `strSubstring` | `Int -> Int -> String -> String` | 字节切片：start/len 按字节 clamp——负 start 视为 0、负 len 视为 0、越界截断到末尾；与 `Base.Data.String.substring` 同语义 |
-| `strConcatMany` | `List String -> String` | 一次性拼接（空分隔，等价 `String.concat ""`） |
-| `strSubstTemplate` | `String -> List String -> String` | `<N>` 占位符按序号替换；非数字 `<`、越界序号原样保留 |
-| `effTimeUs` | `Eff [] Int` | 微秒时间戳（native 走 vDSO `clock_gettime`，wasm 走 WASI `clock_time_get`）；效果原语（clock 组） |
-| `@vuna@prim_eff_sleep` | `Int -> Eff [] Int` | 阻塞睡眠 n 微秒（native `nanosleep`，wasm 上运行期 trap；n <= 0 立即返回 0）；核心求值不归约 |
+| 原语                   | 签名                              | 语义                                                                                                                     |
+| ---------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `strFromInt`           | `Int -> String`                   | 十进制，负数带 `-`                                                                                                       |
+| `strHash`              | `String -> Int`                   | 64-bit 多项式：`h` 初值 0，逐字节 `h = h*131 + byte`（按 2^64 回绕）；结果可为负                                         |
+| `strAt`                | `String -> Int -> Int`            | 越界 `-1`                                                                                                                |
+| `strSubstring`         | `Int -> Int -> String -> String`  | 字节切片：start/len 按字节 clamp——负 start 视为 0、负 len 视为 0、越界截断到末尾；与 `Base.Data.String.substring` 同语义 |
+| `strConcatMany`        | `List String -> String`           | 一次性拼接（空分隔，等价 `String.concat ""`）                                                                            |
+| `strSubstTemplate`     | `String -> List String -> String` | `<N>` 占位符按序号替换；非数字 `<`、越界序号原样保留                                                                     |
+| `effTimeUs`            | `Eff [] Int`                      | 微秒时间戳（native 走 vDSO `clock_gettime`，wasm 走 WASI `clock_time_get`）；效果原语（clock 组）                        |
+| `@vuna@prim_eff_sleep` | `Int -> Eff [] Int`               | 阻塞睡眠 n 微秒（native `nanosleep`，wasm 上运行期 trap；n <= 0 立即返回 0）；核心求值不归约                             |
 
 `strHash` 的核心求值实现（`Core.Eval.strHashOf`）与两个后端的 runtime 是同一公式；
 `Base.Class.Hashable.hashStr` 在其结果上再做 avalanche。
@@ -185,8 +186,8 @@
 **内建类型构造子**（名字恒可见，与 `Int` / `String` 一样不能被用户重定义；参数个数唯一真源
 是 `Base.Intrinsics.typeIntrinsicArities`，运行时表示由各后端决定）：
 
-| 类型 | kind | 运行时表示 |
-| --- | --- | --- |
+| 类型      | kind           | 运行时表示                 |
+| --------- | -------------- | -------------------------- |
 | `Array a` | `Type -> Type` | 不可变数组（不暴露原地写） |
 
 隐藏的可变容器类型（`@vuna@Cell a` / `@vuna@MArray a` / `@vuna@MDynArray a` /
@@ -200,16 +201,16 @@
 
 **纯原语**（直接返回值）：
 
-| 原语 | 签名 | 语义 |
-| --- | --- | --- |
-| `arrayLength` | `Array a -> Int` | 读长度头，O(1) |
-| `arrayGet` | `Array a -> Int -> a` | 按下标读；越界 trap |
-| `arraySet` | `Array a -> Int -> a -> Array a` | 复制整块后写（copy-on-write） |
+| 原语            | 签名                             | 语义                                    |
+| --------------- | -------------------------------- | --------------------------------------- |
+| `arrayLength`   | `Array a -> Int`                 | 读长度头，O(1)                          |
+| `arrayGet`      | `Array a -> Int -> a`            | 按下标读；越界 trap                     |
+| `arraySet`      | `Array a -> Int -> a -> Array a` | 复制整块后写（copy-on-write）           |
 | `arrayInsertAt` | `Array a -> Int -> a -> Array a` | 复制后插入；`i` 允许等于长度，越界 trap |
-| `arrayRemoveAt` | `Array a -> Int -> Array a` | 复制后删除；越界 trap |
-| `arrayMake` | `Int -> a -> Array a` | 分配并填满 `init` |
-| `arrayFromList` | `List a -> Array a` | 经 List 桥接 |
-| `arrayToList` | `Array a -> List a` | 经 List 桥接 |
+| `arrayRemoveAt` | `Array a -> Int -> Array a`      | 复制后删除；越界 trap                   |
+| `arrayMake`     | `Int -> a -> Array a`            | 分配并填满 `init`                       |
+| `arrayFromList` | `List a -> Array a`              | 经 List 桥接                            |
+| `arrayToList`   | `Array a -> List a`              | 经 List 桥接                            |
 
 **可变数据原语**（`Eff []`；不触碰外部世界）：用户面是 `Base.Container.Mut*` 的值句柄，库
 函数直接调用隐藏原语 `@vuna@prim_mrefNew` / `@vuna@prim_mrefRead` / `@vuna@prim_mrefWrite`
@@ -241,10 +242,10 @@
 **内建类型构造子**（与 `Array` / `@vuna@Cell` 同层；名字恒可见、不可重定义，参数个数真源是
 `Base.Intrinsics.typeIntrinsicArities`）：
 
-| 类型 | kind | 运行时承载 |
-| --- | --- | --- |
-| `Thread a` | `Type -> Type` | 并行执行流的句柄 |
-| `Mutex` / `Condvar` / `Atomic` | `Type` | 互斥 / 条件变量 / 64-bit 原子单元 |
+| 类型                           | kind           | 运行时承载                        |
+| ------------------------------ | -------------- | --------------------------------- |
+| `Thread a`                     | `Type -> Type` | 并行执行流的句柄                  |
+| `Mutex` / `Condvar` / `Atomic` | `Type`         | 互斥 / 条件变量 / 64-bit 原子单元 |
 
 这些类型在 IR 里统一落 `IrTyOpaque`（擦除值），运行时由各后端的宿主句柄承载（native 是线程表 /
 futex 锁 / 64-bit 原子单元的句柄）；语言层类型安全仍由 prelude 类型保证。`Atomic` 只承载 `Int`。
@@ -323,26 +324,26 @@ detach / yield / id / parallelism）是 `RtSupportAll`，wasm 上按单线程顺
 
 契约里的符号都是隐藏名；下表的「用户面」列给出对应标签：
 
-| 内部符号 | runtime 契约 | 用户面 |
-| --- | --- | --- |
-| `@vuna@host@print` / `@vuna@prim_eff_eprint` | 写 stdout / stderr 并 flush，返回**字节数** | `consolePrint`（`Nat`）/ `consoleEprint` |
-| `@vuna@host@{fileExists,fileMtime,fileSize,isTty}` | 路径不存在给 `False`；mtime / size 取不到给状态（`Maybe` 在 base 侧）；isTty 探测 stdout | `fsFileExists` / `fsFileMtime` / `fsFileSize` / REPL 行编辑 |
-| `@vuna@prim_eff_readLine` / `@vuna@host@readLine` | 读一行；EOF 返回 `""`（与空行不可区分） | `stdinReadLine`（`Maybe`） |
-| `@vuna@prim_eff_readBytes` / `@vuna@host@readBytes` | 最多读 n 字节，**有数据就立即返回**；EOF 返回 `""` | `stdinReadBytes` |
-| `@vuna@prim_eff_getenv` | 未设置或空串都返回 `""` | `envGetEnv`（`envGetEnvNonEmpty` 给 `Maybe`） |
-| `@vuna@prim_eff_getcwd` | 失败时返回 `"."` | `envGetCwd` |
-| `@vuna@prim_eff_execPath` | 读 `/proc/self/exe`（**Linux 假设**），失败返回空串 | `envExecPath` |
-| `@vuna@prim_eff_realPath` | 解析符号链接与 `..`：native 用 `readlink` 逐段展开（链接深度上限 40）；**解析失败（不存在 / 无权限 / 链接成环）原样返回入参** | `envRealPath`；`Pkg.absolutePath` 折绝对后调它 |
-| `@vuna@prim_eff_getArgs` | 排除 `argv[0]` 的其余参数 | `selfArgs` |
-| `@vuna@prim_eff_exit` | 立即退出进程（执行即退出、**不返回**） | `selfExit` |
-| `@vuna@prim_eff_sleep` | 阻塞睡眠 `us` 微秒（native `nanosleep`，wasm 上运行期 trap）；`us <= 0` 立即返回 0（真实睡眠，非忙等） | `clockSleepMicros` |
-| `effTimeUs` | 微秒时间戳（native 走 vDSO `clock_gettime`，wasm 走 WASI `clock_time_get`；可见内建，唯一例外） | `clockNow` |
-| `@vuna@prim_eff_runIn` / `@vuna@host@tryRunIn` | 在给定目录执行 `sh` 命令并返回退出码（被信号终止给 255）；cwd 只切在子进程里（父进程 cwd 不动），目录不存在给状态槽 1、存在但不可进入给 2，都不 spawn、不打印。子进程登记在进程表里，父进程收到 TERM / HUP / QUIT / INT 时先收掉子进程再按原信号退出（INT 先发 INT，其余先发 TERM） | `childRunIn` |
-| `@vuna@prim_eff_spawn` / `wait` | 异步启动子进程（argv 列表，继承 stdio）返回 pid；等待返回退出码（signal / stopped 归 1）；同样登记在进程表里，随父进程的终止信号一起收掉 | `childSpawn` / `childWait` |
-| `@vuna@prim_eff_spawnPiped` / `spawnPty` | `args[0]` 是可执行文件（按 `PATH` 查找）；前者把子进程 stdin / stdout 接到管道（stderr 继承），后者把 0/1/2 接到 pty。返回的 pid 同时是会话句柄，登记在进程表里 | `childSpawnPiped` / `childSpawnPty` |
-| `@vuna@prim_eff_childWrite` / `childRead` / `childClose` / `childResize` | 向会话写全部字节；读最多 n 字节（`timeoutMicros < 0` 阻塞、`0` 只轮询；状态槽 0 = 数据、1 = EOF、2 = 超时，pty 对端关闭的 `EIO` 归 EOF）；关闭父进程端 fd；`ioctl(TIOCSWINSZ)` 设 pty 窗口尺寸。`wait` 之后未读完的缓冲仍可读 | `childWrite` / `childRead` / `childClose` / `childResize` |
-| `@vuna@prim_mrefNew` / `read` / `write` | 单槽堆对象（命名可变单元，原地读写） | `Base.Container.MutRef`（句柄由精化器合成） |
-| `@vuna@prim_eff_hostStatus` | 宿主 try 变体的失败码状态槽（0 = 成功；native 存在线程块的宿主状态槽） | 仅 base 的 handler 读取 |
+| 内部符号                                                                 | runtime 契约                                                                                                                                                                                                                                                                        | 用户面                                                      |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `@vuna@host@print` / `@vuna@prim_eff_eprint`                             | 写 stdout / stderr 并 flush，返回**字节数**                                                                                                                                                                                                                                         | `consolePrint`（`Nat`）/ `consoleEprint`                    |
+| `@vuna@host@{fileExists,fileMtime,fileSize,isTty}`                       | 路径不存在给 `False`；mtime / size 取不到给状态（`Maybe` 在 base 侧）；isTty 探测 stdout                                                                                                                                                                                            | `fsFileExists` / `fsFileMtime` / `fsFileSize` / REPL 行编辑 |
+| `@vuna@prim_eff_readLine` / `@vuna@host@readLine`                        | 读一行；EOF 返回 `""`（与空行不可区分）                                                                                                                                                                                                                                             | `stdinReadLine`（`Maybe`）                                  |
+| `@vuna@prim_eff_readBytes` / `@vuna@host@readBytes`                      | 最多读 n 字节，**有数据就立即返回**；EOF 返回 `""`                                                                                                                                                                                                                                  | `stdinReadBytes`                                            |
+| `@vuna@prim_eff_getenv`                                                  | 未设置或空串都返回 `""`                                                                                                                                                                                                                                                             | `envGetEnv`（`envGetEnvNonEmpty` 给 `Maybe`）               |
+| `@vuna@prim_eff_getcwd`                                                  | 失败时返回 `"."`                                                                                                                                                                                                                                                                    | `envGetCwd`                                                 |
+| `@vuna@prim_eff_execPath`                                                | 读 `/proc/self/exe`（**Linux 假设**），失败返回空串                                                                                                                                                                                                                                 | `envExecPath`                                               |
+| `@vuna@prim_eff_realPath`                                                | 解析符号链接与 `..`：native 用 `readlink` 逐段展开（链接深度上限 40）；**解析失败（不存在 / 无权限 / 链接成环）原样返回入参**                                                                                                                                                       | `envRealPath`；`Pkg.absolutePath` 折绝对后调它              |
+| `@vuna@prim_eff_getArgs`                                                 | 排除 `argv[0]` 的其余参数                                                                                                                                                                                                                                                           | `selfArgs`                                                  |
+| `@vuna@prim_eff_exit`                                                    | 立即退出进程（执行即退出、**不返回**）                                                                                                                                                                                                                                              | `selfExit`                                                  |
+| `@vuna@prim_eff_sleep`                                                   | 阻塞睡眠 `us` 微秒（native `nanosleep`，wasm 上运行期 trap）；`us <= 0` 立即返回 0（真实睡眠，非忙等）                                                                                                                                                                              | `clockSleepMicros`                                          |
+| `effTimeUs`                                                              | 微秒时间戳（native 走 vDSO `clock_gettime`，wasm 走 WASI `clock_time_get`；可见内建，唯一例外）                                                                                                                                                                                     | `clockNow`                                                  |
+| `@vuna@prim_eff_runIn` / `@vuna@host@tryRunIn`                           | 在给定目录执行 `sh` 命令并返回退出码（被信号终止给 255）；cwd 只切在子进程里（父进程 cwd 不动），目录不存在给状态槽 1、存在但不可进入给 2，都不 spawn、不打印。子进程登记在进程表里，父进程收到 TERM / HUP / QUIT / INT 时先收掉子进程再按原信号退出（INT 先发 INT，其余先发 TERM） | `childRunIn`                                                |
+| `@vuna@prim_eff_spawn` / `wait`                                          | 异步启动子进程（argv 列表，继承 stdio）返回 pid；等待返回退出码（signal / stopped 归 1）；同样登记在进程表里，随父进程的终止信号一起收掉                                                                                                                                            | `childSpawn` / `childWait`                                  |
+| `@vuna@prim_eff_spawnPiped` / `spawnPty`                                 | `args[0]` 是可执行文件（按 `PATH` 查找）；前者把子进程 stdin / stdout 接到管道（stderr 继承），后者把 0/1/2 接到 pty。返回的 pid 同时是会话句柄，登记在进程表里                                                                                                                     | `childSpawnPiped` / `childSpawnPty`                         |
+| `@vuna@prim_eff_childWrite` / `childRead` / `childClose` / `childResize` | 向会话写全部字节；读最多 n 字节（`timeoutMicros < 0` 阻塞、`0` 只轮询；状态槽 0 = 数据、1 = EOF、2 = 超时，pty 对端关闭的 `EIO` 归 EOF）；关闭父进程端 fd；`ioctl(TIOCSWINSZ)` 设 pty 窗口尺寸。`wait` 之后未读完的缓冲仍可读                                                       | `childWrite` / `childRead` / `childClose` / `childResize`   |
+| `@vuna@prim_mrefNew` / `read` / `write`                                  | 单槽堆对象（命名可变单元，原地读写）                                                                                                                                                                                                                                                | `Base.Container.MutRef`（句柄由精化器合成）                 |
+| `@vuna@prim_eff_hostStatus`                                              | 宿主 try 变体的失败码状态槽（0 = 成功；native 存在线程块的宿主状态槽）                                                                                                                                                                                                              | 仅 base 的 handler 读取                                     |
 
 各后端的符号表与契约 arity 由两端的 `RuntimeTable.vuna` 逐条对拍。
 
@@ -352,15 +353,15 @@ detach / yield / id / parallelism）是 `RtSupportAll`，wasm 上按单线程顺
 `+ - * /`、`== /= < <= > >=`、`++`、`&&`、`||` 全部归约（`/` 除零例外）。边界按**显式分类**
 处理，不是静默错值：
 
-| 类别 | 归约 | 说明 |
-| --- | --- | --- |
-| 上述运算符 | 是 | `/` 在除数为 0 时**不归约** |
-| `bitAnd` / `bitOr` / `bitXor` / `bitNot` / `bitShl` / `bitShr` | 是 | 64-bit 补码语义，与 runtime 同符号同公式（移位越界 = 0） |
-| `strFromInt` / `strLength` / `strHash` / `strAt` / `strSubstring` / `strShow` | 是 | 与 runtime **同语义同公式** |
-| `natAdd` / `natSub` / `natMul` / `natDiv` / `natToInt` / `natFromInt` | 是 | 与 runtime 同饱和 / 截断语义 |
-| `strUnpack` / `strPack` / `strConcatMany` / `strSubstTemplate` | **否** | 结果依赖 `Core.List` 的构造子表示（List 桥接），核心求值器不构造该表示 |
-| 全部 `OpNone` 原语：效果原语（`@vuna@prim_eff_*`）、容器原语、`prim_fail` | **否** | 纯求值器不执行效果 / 不构造内建容器表示 |
-| `a / 0` | **否** | 核心求值器表达不了运行期异常；显式分类，不返回 0 |
+| 类别                                                                          | 归约   | 说明                                                                   |
+| ----------------------------------------------------------------------------- | ------ | ---------------------------------------------------------------------- |
+| 上述运算符                                                                    | 是     | `/` 在除数为 0 时**不归约**                                            |
+| `bitAnd` / `bitOr` / `bitXor` / `bitNot` / `bitShl` / `bitShr`                | 是     | 64-bit 补码语义，与 runtime 同符号同公式（移位越界 = 0）               |
+| `strFromInt` / `strLength` / `strHash` / `strAt` / `strSubstring` / `strShow` | 是     | 与 runtime **同语义同公式**                                            |
+| `natAdd` / `natSub` / `natMul` / `natDiv` / `natToInt` / `natFromInt`         | 是     | 与 runtime 同饱和 / 截断语义                                           |
+| `strUnpack` / `strPack` / `strConcatMany` / `strSubstTemplate`                | **否** | 结果依赖 `Core.List` 的构造子表示（List 桥接），核心求值器不构造该表示 |
+| 全部 `OpNone` 原语：效果原语（`@vuna@prim_eff_*`）、容器原语、`prim_fail`     | **否** | 纯求值器不执行效果 / 不构造内建容器表示                                |
+| `a / 0`                                                                       | **否** | 核心求值器表达不了运行期异常；显式分类，不返回 0                       |
 
 - 不可归约时 `main` 报
   `[CG_MainNotValue] main does not reduce to a value (stuck at <卡住的值>)`；括号里是卡住的值

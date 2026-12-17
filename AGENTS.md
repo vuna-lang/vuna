@@ -30,13 +30,13 @@ vuna 尚未发布任何版本：没有外部用户、下游生态与历史包袱
 `rg --no-ignore <PAT> packages/<region>/<pkg>/tests/cases`。构建产物（`.vuna` / `result*` /
 `.output` / `docs/api.html`）已由 `.gitignore` 排除。
 
-| 任务 | 先读 | 默认跳过 |
-| --- | --- | --- |
+| 任务                      | 先读                                                                                           | 默认跳过                                                                     |
+| ------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | 语言 / 类型 / 编译器 / IR | `packages/compiler/vunac-*`、`packages/shared/`、`docs/reference/{language,compiler,backends}` | `fmt` / `lint` / `cost` / `lsp` / `repl` / `dev` / `toolchain` / `toolkit-*` |
-| 工具链 / 插件 | 目标包 + `Vunac.Tool.*` 投影面（[tool-api.md](docs/reference/tooling/tool-api.md)） | 编译器内部实现（按符号下钻） |
-| 门禁 / CI | `checks/`、`.github/workflows/`、`nix/`、`docs/reference/process/` | 语言与编译器实现 |
-| 文档 / 流程 | `docs/reference/`、`.agents/` | 源码 |
-| 测试语料 | `packages/<region>/<pkg>/tests/cases`（`rg --no-ignore`） | 其他包 |
+| 工具链 / 插件             | 目标包 + `Vunac.Tool.*` 投影面（[tool-api.md](docs/reference/tooling/tool-api.md)）            | 编译器内部实现（按符号下钻）                                                 |
+| 门禁 / CI                 | `checks/`、`.github/workflows/`、`nix/`、`docs/reference/process/`                             | 语言与编译器实现                                                             |
+| 文档 / 流程               | `docs/reference/`、`.agents/`                                                                  | 源码                                                                         |
+| 测试语料                  | `packages/<region>/<pkg>/tests/cases`（`rg --no-ignore`）                                      | 其他包                                                                       |
 
 ## 命令选取
 
@@ -107,7 +107,7 @@ vuna 尚未发布任何版本：没有外部用户、下游生态与历史包袱
 - **改完代码跑 `nix develop .#check -c vuna-fmt <路径>`**；验证按改动面选，别为自测跑全量
   `nix build` / `checks`（[verification.md](.agents/rules/verification.md)）。
 - **改 `packages/compiler/vunac/` 后先验证「锚点能编译新源码」**（`nix build .#src-vunac-stage1
-  .#src-vunac-stage2 .#src-vunac-stage3` 或 `checks.bootstrap-selfhost`）；新语法先以旧语法落地，等锚点
+.#src-vunac-stage2 .#src-vunac-stage3` 或 `checks.bootstrap-selfhost`）；新语法先以旧语法落地，等锚点
   前进后再用。
 - **探索按场景选工具**：要改的模块整篇读；只引用的查 `vuna-dev map` / `vuna-dev api`，不要
   grep；结论落盘（技能 `repo-navigation` + [docs.md](.agents/rules/docs.md)）。
@@ -152,11 +152,11 @@ scripts/github/merge-queue.sh status                    # 队列位置 / 状态 
 
 三个区域是**目录事实**（`checks/lib/tool-boundary.sh` 断言依赖方向）：
 
-| 区域 | 含义 |
-| --- | --- |
-| `packages/shared/` | 编译器与工具都直接消费的基础层（只依赖自身） |
+| 区域                 | 含义                                                      |
+| -------------------- | --------------------------------------------------------- |
+| `packages/shared/`   | 编译器与工具都直接消费的基础层（只依赖自身）              |
 | `packages/compiler/` | 编译流水线、驱动与入口（`side=compiler`，属于编译器闭包） |
-| `packages/tools/` | 插件、产品入口与工具库（`side=tools`，永不进编译器闭包） |
+| `packages/tools/`    | 插件、产品入口与工具库（`side=tools`，永不进编译器闭包）  |
 
 方向：`shared` 只依赖 `shared`；`compiler` 依赖 `shared ∪ compiler`；`tools` 依赖 `shared ∪ tools`。
 `tools` 只经 `Vunac.Tool.*` 投影使用编译器内部（`vunac-tool-api` 是桥，`dev` 是仓库调试）。

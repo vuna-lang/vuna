@@ -69,10 +69,10 @@ TOML 子集支持子表、引号段名（`[releases."1.2.0"]`）、点键、内�
 
 包内三个目录的可见依赖逐层累加：
 
-| 目录 | 可见依赖 |
-| --- | --- |
-| `lib/` | `[dependencies]` |
-| `apps/` | `[dependencies]` + `[app-dependencies]` |
+| 目录     | 可见依赖                                                        |
+| -------- | --------------------------------------------------------------- |
+| `lib/`   | `[dependencies]`                                                |
+| `apps/`  | `[dependencies]` + `[app-dependencies]`                         |
 | `tests/` | `[dependencies]` + `[app-dependencies]` + `[test-dependencies]` |
 
 - `apps/` 模块与入口额外可见本包 `apps/` 根；库模块看不到 `apps/` 与 `[app-dependencies]`。
@@ -119,13 +119,13 @@ mathlib = { git = "https://...", rev = "<commit>", hash = "sha256:<64hex>", iden
 path = "../greet"
 ```
 
-| 源 | 必填 | 语义 |
-| --- | --- | --- |
-| `path = "相对路径"` | 无 `hash`（可写，写了就校验） | 工作树共变的**可变输入**；不复制、不写 store |
-| `git = url` + `rev = commit` | `hash = "sha256:<64hex>"` | 不可变源；`vuna deps fetch` 物化到项目内 `.vuna/packages` |
-| `url = "..."` | `hash = ...` | URL 直指 `pkg-source 1` 对象文件（不是 tarball） |
-| 任意源 | 可选 `identity = "sha256:<64hex>"` | 语义身份（`identityHash`）；fetch/check 校验，不替代内容完整性 |
-| 任意源 | — | 出处：声明的源文本（`git:<url>@<rev>` / `url:<u>`）必须出现在 store 物化视图的 `.origin` 里，否则 `PKG_ProvenanceMismatch` |
+| 源                           | 必填                               | 语义                                                                                                                       |
+| ---------------------------- | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `path = "相对路径"`          | 无 `hash`（可写，写了就校验）      | 工作树共变的**可变输入**；不复制、不写 store                                                                               |
+| `git = url` + `rev = commit` | `hash = "sha256:<64hex>"`          | 不可变源；`vuna deps fetch` 物化到项目内 `.vuna/packages`                                                                  |
+| `url = "..."`                | `hash = ...`                       | URL 直指 `pkg-source 1` 对象文件（不是 tarball）                                                                           |
+| 任意源                       | 可选 `identity = "sha256:<64hex>"` | 语义身份（`identityHash`）；fetch/check 校验，不替代内容完整性                                                             |
+| 任意源                       | —                                  | 出处：声明的源文本（`git:<url>@<rev>` / `url:<u>`）必须出现在 store 物化视图的 `.origin` 里，否则 `PKG_ProvenanceMismatch` |
 
 - 摘要只固定**不可变源**：改 `path` 依赖的源码**不需要**改任何 manifest（新鲜度由 iface
   接口哈希链负责；回归见 `cli/steps_native/67_pkg_deps`）。
@@ -236,10 +236,10 @@ modules = ["My.Lib", "My.Lib.Internal"]
 
 ### 哈希命名与输入面
 
-| 名称 | 输入 | 用途 | 何时变 |
-| --- | --- | --- | --- |
-| **内容摘要** `contentHash` | `vuna.toml` + `lib/**/*.vuna` + `apps/**/*.vuna`（迁移窗口内还有 `app/**/*.vuna`）+ `tests/**/*.vuna` 的 `(相对路径, 字节)`，按路径升序 | 不可变源的完整性校验（manifest 的 `hash`）、包对象地址 | 任何文件字节变化（含注释、测试） |
-| **语义身份** `identityHash` | 包名 + `[export]` + 各依赖的 `(别名, 摘要)` + 每个文件的 `(路径, 内容摘要)` | 分发/pin 身份：manifest `identity`、registry 条目、`vuna deps pin` 写回、fetch/check 校验；**不参与缓存失效** | 声明面或任何源码语义变化 |
+| 名称                        | 输入                                                                                                                                    | 用途                                                                                                          | 何时变                           |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| **内容摘要** `contentHash`  | `vuna.toml` + `lib/**/*.vuna` + `apps/**/*.vuna`（迁移窗口内还有 `app/**/*.vuna`）+ `tests/**/*.vuna` 的 `(相对路径, 字节)`，按路径升序 | 不可变源的完整性校验（manifest 的 `hash`）、包对象地址                                                        | 任何文件字节变化（含注释、测试） |
+| **语义身份** `identityHash` | 包名 + `[export]` + 各依赖的 `(别名, 摘要)` + 每个文件的 `(路径, 内容摘要)`                                                             | 分发/pin 身份：manifest `identity`、registry 条目、`vuna deps pin` 写回、fetch/check 校验；**不参与缓存失效** | 声明面或任何源码语义变化         |
 
 规范编码在 `Vunac.Frontend.Canonical.Pkg`（codec `pkg-source 1`，原子文法同
 `Base.Encoding`：`#tag;` / `i<n>;` / `s<len>:<bytes>` / `b0|b1` / `[<n>:…]`）。
@@ -280,11 +280,11 @@ roundtrip 自检：`cli/steps_native/64_infra` 的 `pkg-canon-rt` / `pkg-identit
 vuna deps fetch [--locked] [DIR]
 ```
 
-| 源 | 行为 |
-| --- | --- |
-| `path` | 不复制、不物化；声明了 `hash` 就校验（不符报 `PKG_HashMismatch`），声明了 `identity` 就校验语义身份（不符报 `PKG_IdentityMismatch`）；没写则打印当前摘要 |
+| 源                     | 行为                                                                                                                                                                                                                   |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `path`                 | 不复制、不物化；声明了 `hash` 就校验（不符报 `PKG_HashMismatch`），声明了 `identity` 就校验语义身份（不符报 `PKG_IdentityMismatch`）；没写则打印当前摘要                                                               |
 | `git` + `rev` + `hash` | 已物化且声明来源在 `.origin` 里 ⇒ `cached`（缓存命中也会复验 `identity`）；来源没登记 ⇒ 重新克隆并校验（摘要一致就登记出处）；否则克隆到 `tmp/` → checkout `rev` → 收集内容 → 校验摘要/身份 → 写对象 + 物化 + 登记出处 |
-| `url` + `hash` | URL 直指 **`pkg-source 1` 对象文件**（不是 tar/压缩包；vuna 没有解压原语），下载后按 framing + 内容地址校验；声明 `identity` 时物化后复验；缓存命中的出处规则同上 |
+| `url` + `hash`         | URL 直指 **`pkg-source 1` 对象文件**（不是 tar/压缩包；vuna 没有解压原语），下载后按 framing + 内容地址校验；声明 `identity` 时物化后复验；缓存命中的出处规则同上                                                      |
 
 - **只有 fetch 联网**：`check` / `build` / `test` 只读项目内物化视图，缺对象报
   `PKG_NotMaterialized`（消息里带 `vuna deps fetch` 提示），绝不隐式取包。

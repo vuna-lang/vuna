@@ -7,12 +7,12 @@
 
 ## 四层模型
 
-| 层 | 职责 | 唯一真源 |
-| --- | --- | --- |
-| **定义**（check） | 登记每条检查与它的轴、依赖、触发条件 | `checks/specs/*.toml` |
-| **选择**（planner） | 把 profile + 本次改动投影成一份确定的计划，并强制时间预算 | `vuna-dev verify plan` |
-| **执行**（executor） | 按计划逐条跑检查，汇总结果与 `skip(env)` | `vuna-dev verify run` |
-| **分发**（仅 CI） | 把同一份计划切成并行 job | CI 的 `--check id@i/N` + `--order` |
+| 层                   | 职责                                                      | 唯一真源                           |
+| -------------------- | --------------------------------------------------------- | ---------------------------------- |
+| **定义**（check）    | 登记每条检查与它的轴、依赖、触发条件                      | `checks/specs/*.toml`              |
+| **选择**（planner）  | 把 profile + 本次改动投影成一份确定的计划，并强制时间预算 | `vuna-dev verify plan`             |
+| **执行**（executor） | 按计划逐条跑检查，汇总结果与 `skip(env)`                  | `vuna-dev verify run`              |
+| **分发**（仅 CI）    | 把同一份计划切成并行 job                                  | CI 的 `--check id@i/N` + `--order` |
 
 计划和执行共用一份真源：本地与 CI 对同一 profile 得到**同一个计划**，差别只在执行层是否分片。
 
@@ -20,24 +20,24 @@
 
 每条检查用三个正交的轴描述，planner 只根据轴与改动选择：
 
-| 轴 | 取值 | 含义 |
-| --- | --- | --- |
-| `kind` | `static` / `test` / `bootstrap` / `perf` / `artifact` / `backend` / `package` / `build` | 检查的性质：静态分析、测试套件、自举、性能、产物、后端矩阵、包内测试（`build` 合法但当前无登记项使用） |
-| `cost` | `fast` / `standard` / `slow` | 单条检查的耗时档；profile 预算据此裁剪 |
-| `scope` | `changed` / `check` / `all` | 选择粒度：只跑改动命中（`--changed` + profile 口径）、单条检查（`--check`）、全量（无 `--changed`） |
+| 轴      | 取值                                                                                    | 含义                                                                                                   |
+| ------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `kind`  | `static` / `test` / `bootstrap` / `perf` / `artifact` / `backend` / `package` / `build` | 检查的性质：静态分析、测试套件、自举、性能、产物、后端矩阵、包内测试（`build` 合法但当前无登记项使用） |
+| `cost`  | `fast` / `standard` / `slow`                                                            | 单条检查的耗时档；profile 预算据此裁剪                                                                 |
+| `scope` | `changed` / `check` / `all`                                                             | 选择粒度：只跑改动命中（`--changed` + profile 口径）、单条检查（`--check`）、全量（无 `--changed`）    |
 
 另外两个 tag 只影响选择与预热，不改变检查的执行：
 
-| tag | 取值 | 含义 |
-| --- | --- | --- |
-| `side:*` | `compiler` / `tools` | 改动分区触发：`packages/tools/` 之外的包改动只进 `side:compiler`，`packages/tools/` 里的进 `side:tools`，跨区两侧都进 |
-| `warm:*` | `compiler`（默认）/ `tools` | 执行前需要的预热组：`tools` 额外要产品入口与 cost / lsp / repl |
+| tag      | 取值                        | 含义                                                                                                                  |
+| -------- | --------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `side:*` | `compiler` / `tools`        | 改动分区触发：`packages/tools/` 之外的包改动只进 `side:compiler`，`packages/tools/` 里的进 `side:tools`，跨区两侧都进 |
+| `warm:*` | `compiler`（默认）/ `tools` | 执行前需要的预热组：`tools` 额外要产品入口与 cost / lsp / repl                                                        |
 
 `subject` 声明检查消费的编译器输入（缺省 `anchor`）：
 
-| 取值 | 含义 | 约束 |
-| --- | --- | --- |
-| `anchor` | 自举锚点（runner 固定 `$VUNAC` / `$VUNA_BOOTSTRAP`） | 不得 `requires = ["alt-native"]`，不得覆盖 `VUNAC` |
+| 取值     | 含义                                                       | 约束                                                                         |
+| -------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `anchor` | 自举锚点（runner 固定 `$VUNAC` / `$VUNA_BOOTSTRAP`）       | 不得 `requires = ["alt-native"]`，不得覆盖 `VUNAC`                           |
 | `native` | 当前源码由锚点编译出的 native 编译器（`$VUNA_ALT_NATIVE`） | 必须 `requires = ["alt-native"]`；覆盖 `VUNAC` 时只能绑到 `$VUNA_ALT_NATIVE` |
 
 `native` 的检查在 CI 里单独预热 `.#src-vunac`，并用带 native 编译器的 devShell
@@ -49,14 +49,14 @@
 
 profile 是一组预算内的选择规则，不是检查清单：
 
-| profile | 场景 | 包含 | 改动传播 | 预算 |
-| --- | --- | --- | --- | --- |
-| `edit` | 本地编辑循环 | `fast` | `seeds`（只认直接改动的包） | ≤ 2 min |
-| `precommit` | 提交前 | `fast` + `standard` | `seeds` | ≤ 5 min（300 s） |
-| `pr` | PR 门禁 | `fast` + `standard` | `closure`（反向闭包） | ≤ 8 min（480 s） |
-| `merge` | 合并队列 | `pr` + 命中的 `slow` | `closure` | ≤ 15 min（900 s） |
-| `main` | 主分支推送兜底 | 全部 `fast` + `standard`（`only:main`） | `all` | 不限 |
-| `bump` | bump PR（发布门禁；CI 的唯一全量门禁） | 全部登记项（不受 `only:*` 限制；挂起项走显式清单） | `all` | 不限 |
+| profile     | 场景                                   | 包含                                               | 改动传播                    | 预算              |
+| ----------- | -------------------------------------- | -------------------------------------------------- | --------------------------- | ----------------- |
+| `edit`      | 本地编辑循环                           | `fast`                                             | `seeds`（只认直接改动的包） | ≤ 2 min           |
+| `precommit` | 提交前                                 | `fast` + `standard`                                | `seeds`                     | ≤ 5 min（300 s）  |
+| `pr`        | PR 门禁                                | `fast` + `standard`                                | `closure`（反向闭包）       | ≤ 8 min（480 s）  |
+| `merge`     | 合并队列                               | `pr` + 命中的 `slow`                               | `closure`                   | ≤ 15 min（900 s） |
+| `main`      | 主分支推送兜底                         | 全部 `fast` + `standard`（`only:main`）            | `all`                       | 不限              |
+| `bump`      | bump PR（发布门禁；CI 的唯一全量门禁） | 全部登记项（不受 `only:*` 限制；挂起项走显式清单） | `all`                       | 不限              |
 
 **改动传播**是 `--changed REV` 的选择口径，计划与执行用同一份：
 
@@ -124,18 +124,52 @@ exit = 0
   "warm": "compiler",
   "estimatedSeconds": 540,
   "items": [
-    { "id": "vuna-hygiene", "cost": "fast", "shard": "", "estimate": 95, "subject": "anchor" },
-    { "id": "vuna-typecheck-compiler", "cost": "fast", "shard": "", "estimate": 60, "subject": "anchor" },
-    { "id": "vuna-tests-core", "cost": "standard", "shard": "0/3", "estimate": 250, "subject": "anchor" },
-    { "id": "vuna-tests-e2e", "cost": "slow", "shard": "0/3", "estimate": 300, "subject": "anchor" }
+    {
+      "id": "vuna-hygiene",
+      "cost": "fast",
+      "shard": "",
+      "estimate": 95,
+      "subject": "anchor"
+    },
+    {
+      "id": "vuna-typecheck-compiler",
+      "cost": "fast",
+      "shard": "",
+      "estimate": 60,
+      "subject": "anchor"
+    },
+    {
+      "id": "vuna-tests-core",
+      "cost": "standard",
+      "shard": "0/3",
+      "estimate": 250,
+      "subject": "anchor"
+    },
+    {
+      "id": "vuna-tests-e2e",
+      "cost": "slow",
+      "shard": "0/3",
+      "estimate": 300,
+      "subject": "anchor"
+    }
   ],
   "groups": [
-    { "name": "core", "refs": "vuna-hygiene vuna-typecheck-compiler", "jobs": 4, "native": false, "order": "..." },
-    { "name": "batch-1", "refs": "vuna-tests-core@0/3", "jobs": 4, "native": false, "order": "..." }
+    {
+      "name": "core",
+      "refs": "vuna-hygiene vuna-typecheck-compiler",
+      "jobs": 4,
+      "native": false,
+      "order": "..."
+    },
+    {
+      "name": "batch-1",
+      "refs": "vuna-tests-core@0/3",
+      "jobs": 4,
+      "native": false,
+      "order": "..."
+    }
   ],
-  "deferred": [
-    { "id": "vuna-native-conformance", "owner": "bump" }
-  ],
+  "deferred": [{ "id": "vuna-native-conformance", "owner": "bump" }],
   "omitted": []
 }
 ```
@@ -211,16 +245,16 @@ meta 输出（sidecar 的 `[case] tags` 同样在 `tags` 里）；执行时 id �
 选择面在 owner 包内再按「case 是否加载过改动模块」收紧；trace 缺失 / 过期 / 覆盖不到改动
 模块时退回 owner 包级。CI 从干净 checkout 起跑，没有 trace，仍是 owner 包 + 依赖闭包口径。
 
-| 场景 | 命令 |
-| --- | --- |
-| 本地开发验收（改动面） | `vuna-dev verify run --profile edit --changed origin/main` |
-| 本地快循环 | `vuna-dev verify run --profile edit --host` |
-| 本地提交前 | `vuna-dev verify run --profile precommit --host` |
-| 本地预览 CI | `vuna-dev verify plan --profile pr` |
-| 本地复现 CI | `vuna-dev verify run --profile pr --changed origin/main` |
-| CI PR 门禁（开 PR 后自动） | `vuna-dev verify run --profile pr --check <ref>` |
-| CI 合并队列 | `vuna-dev verify run --profile merge` |
-| CI bump 全量 | `vuna-dev verify run --profile bump --check <ref>` |
+| 场景                       | 命令                                                       |
+| -------------------------- | ---------------------------------------------------------- |
+| 本地开发验收（改动面）     | `vuna-dev verify run --profile edit --changed origin/main` |
+| 本地快循环                 | `vuna-dev verify run --profile edit --host`                |
+| 本地提交前                 | `vuna-dev verify run --profile precommit --host`           |
+| 本地预览 CI                | `vuna-dev verify plan --profile pr`                        |
+| 本地复现 CI                | `vuna-dev verify run --profile pr --changed origin/main`   |
+| CI PR 门禁（开 PR 后自动） | `vuna-dev verify run --profile pr --check <ref>`           |
+| CI 合并队列                | `vuna-dev verify run --profile merge`                      |
+| CI bump 全量               | `vuna-dev verify run --profile bump --check <ref>`         |
 
 ## 登记与分片
 
@@ -230,11 +264,11 @@ check 的唯一登记是 `checks/specs/<name>.toml`：`[check]` 写 `name` / `co
 `[sidecar]` 或 `[module]`。两者都用 `owners` / `costs` / `backends` / `shards` / `verify-compile` /
 `dedupe` 选择；`[sidecar]` 另有 `families`：
 
-| `families` | 选中的 sidecar |
-| --- | --- |
-| `["*"]`（缺省） | 全部 family sidecar |
-| `["none"]` | 只要没有 `[family]` 的独立 sidecar |
-| 其余取值 | 按 family 名匹配的 family sidecar |
+| `families`      | 选中的 sidecar                     |
+| --------------- | ---------------------------------- |
+| `["*"]`（缺省） | 全部 family sidecar                |
+| `["none"]`      | 只要没有 `[family]` 的独立 sidecar |
+| 其余取值        | 按 family 名匹配的 family sidecar  |
 
 family 是 sidecar 的属性，module 没有 family，`[module].families` 是登记错误。选择面与 case 形态
 详见 [testing.md](testing.md)。
@@ -270,10 +304,10 @@ family 是 sidecar 的属性，module 没有 family，`[module].families` 是登
 
 默认按 nix devShell 的能力执行；`--host` 表示本地快循环，不强制能力检查：
 
-| 模式 | 用途 | 行为 |
-| --- | --- | --- |
-| 默认 | CI / 本地可复现 | 在 devShell 能力下执行，缺 `needs` 即失败 |
-| `--host` | 本地快循环 | 缺能力记 `skip(env)`，其余照常执行 |
+| 模式     | 用途            | 行为                                      |
+| -------- | --------------- | ----------------------------------------- |
+| 默认     | CI / 本地可复现 | 在 devShell 能力下执行，缺 `needs` 即失败 |
+| `--host` | 本地快循环      | 缺能力记 `skip(env)`，其余照常执行        |
 
 `skip(env)` 表示「本环境不具备运行条件」，必须在报告中单列并计入跳过数，**不得显示为通过**；
 CI 不得用 `--host` 把缺依赖降级为跳过。

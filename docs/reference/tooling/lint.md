@@ -152,12 +152,12 @@ Nat 字面量模式按 `Zero` / `Succ` 视图参与模式矩阵（[types.md](../
 
 lint 的 dispatch 类改写统一是：**识别一个 dispatch，把它提升进外层的 clause / alt 模式**。
 
-| dispatch 源 | 形态 | 叶子 |
-| --- | --- | --- |
-| if（字面量链） | `if x == lit then A else if x == lit then B else C` | `lit => A`、…、默认 `_ => C` |
+| dispatch 源     | 形态                                                          | 叶子                                               |
+| --------------- | ------------------------------------------------------------- | -------------------------------------------------- |
+| if（字面量链）  | `if x == lit then A else if x == lit then B else C`           | `lit => A`、…、默认 `_ => C`                       |
 | if（Bool 变量） | `if b then A else if c then B else C`，`b`/`c` 是外层模式变量 | `True => A`、`False/True => B`、`False/False => C` |
-| case | `case x of p1 => e1; ...` | 每个 alt 一个叶子 |
-| let | `let p = x in body` | 一个叶子（单 alt） |
+| case            | `case x of p1 => e1; ...`                                     | 每个 alt 一个叶子                                  |
+| let             | `let p = x in body`                                           | 一个叶子（单 alt）                                 |
 
 提升目标：
 
@@ -173,16 +173,16 @@ let 值里的 if）需要上下文分发（case-of-case），会复制代码与�
 
 规则按 dispatch 源划分：
 
-| code | rule | 可修复 | 触发 |
-| --- | --- | --- | --- |
-| `LN_LiteralIfChain` | `literal-if-chain` | 是 | if dispatch（`x == lit` 链 / Bool 变量）在可提升位置；字面量链提升失败时改写为 case |
-| `LN_DispatchLift` | `dispatch-lift` | 是 | case / let dispatch 在可提升位置（单 alt 替换、多 alt 拆 clause / alt） |
-| `LN_ListLiteral` | `list-literal` | 是 | 表达式/类型位置的闭合 `::` 链（尾部是 `[]` 保留名，右嵌套）；**模式匹配不动** |
-| `LN_PairSugar` | `pair-sugar` | 是 | 表达式/类型/模式位置的显式 `Tuple2 a b` 应用（展开成元组语法） |
-| `LN_NatLiteral` | `nat-literal` | 是 | 表达式/类型/模式位置的闭合 `Zero` / `Succ` 链（`Succ k` 等开放链不动） |
-| `LN_TodoMarker` | `todo-marker` | 否 | 注释里的 `TODO` / `FIXME` / `XXX`；默认关闭，`--select` / all 预设启用 |
-| `LN_RedundantIf` | `redundant-if` | 是 | `if True/False then a else b` 的常量条件；默认关闭，`--select` / all 预设启用 |
-| `LN_DollarApplication` | `dollar-application` | 是 | 右尾嵌套应用（每层都是最后一个实参，至少折出 2 个 `$`）应写成 `$` 链；中缀操作数位置不动 |
+| code                   | rule                 | 可修复 | 触发                                                                                     |
+| ---------------------- | -------------------- | ------ | ---------------------------------------------------------------------------------------- |
+| `LN_LiteralIfChain`    | `literal-if-chain`   | 是     | if dispatch（`x == lit` 链 / Bool 变量）在可提升位置；字面量链提升失败时改写为 case      |
+| `LN_DispatchLift`      | `dispatch-lift`      | 是     | case / let dispatch 在可提升位置（单 alt 替换、多 alt 拆 clause / alt）                  |
+| `LN_ListLiteral`       | `list-literal`       | 是     | 表达式/类型位置的闭合 `::` 链（尾部是 `[]` 保留名，右嵌套）；**模式匹配不动**            |
+| `LN_PairSugar`         | `pair-sugar`         | 是     | 表达式/类型/模式位置的显式 `Tuple2 a b` 应用（展开成元组语法）                           |
+| `LN_NatLiteral`        | `nat-literal`        | 是     | 表达式/类型/模式位置的闭合 `Zero` / `Succ` 链（`Succ k` 等开放链不动）                   |
+| `LN_TodoMarker`        | `todo-marker`        | 否     | 注释里的 `TODO` / `FIXME` / `XXX`；默认关闭，`--select` / all 预设启用                   |
+| `LN_RedundantIf`       | `redundant-if`       | 是     | `if True/False then a else b` 的常量条件；默认关闭，`--select` / all 预设启用            |
+| `LN_DollarApplication` | `dollar-application` | 是     | 右尾嵌套应用（每层都是最后一个实参，至少折出 2 个 `$`）应写成 `$` 链；中缀操作数位置不动 |
 
 dispatch 两条规则（`literal-if-chain` / `dispatch-lift`）共用同一套 lane 判定与 as-pattern
 渲染，区别只在 dispatch 源（if 链 vs case / let）。`list-literal` / `pair-sugar` / `nat-literal`

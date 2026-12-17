@@ -2,14 +2,14 @@
 
 本目录是生成程序、工具链与产物的测量设施。各脚本分工：
 
-| 设施 | 测什么 | 入口 |
-| --- | --- | --- |
-| `bench/bootstrap.sh` | 构建链（锚点 → stage1 → product / self）墙钟、`.s` 文本尺寸、codegen 计数 | `nix develop .#check -c bash bench/bootstrap.sh` |
-| `bench/run.sh` | **生成程序运行时**（native / wasm vs 手写 C）；另记每个后端的产物文件数 / 二进制大小 / 构建耗时 | `nix develop .#check -c bash bench/run.sh` |
-| `bench/artifact.sh` | **产物基线**：`.s` / `.wat` 的文件树、字节、行数，最终二进制大小，分段构建时间；按 `minimal` / `hello` / `defs-N` / `mods-N` / `self` 分档 | `nix develop .#check -c bash bench/artifact.sh` |
-| `bench/compiler.sh` | **工具链命令**墙钟（单文件 / 整包 check、build、map、fmt，冷/热） | `bash bench/compiler.sh` |
-| `bench/compiler-phases.sh` | 把 `VUNA_NATIVE_GC_LOG` 的 `live` / `mapped` 按 `VUNA_LOG=info` 的阶段边界分桶 | `sh bench/compiler-phases.sh -- <vuna args...>` |
-| `bench/native.sh` | 编译器编到 **native** 后的端到端（`check packages/shared/base` / `--full` 加 compiler / `--growth`） | `bash bench/native.sh`（需 `result-native`） |
+| 设施                       | 测什么                                                                                                                                     | 入口                                             |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------ |
+| `bench/bootstrap.sh`       | 构建链（锚点 → stage1 → product / self）墙钟、`.s` 文本尺寸、codegen 计数                                                                  | `nix develop .#check -c bash bench/bootstrap.sh` |
+| `bench/run.sh`             | **生成程序运行时**（native / wasm vs 手写 C）；另记每个后端的产物文件数 / 二进制大小 / 构建耗时                                            | `nix develop .#check -c bash bench/run.sh`       |
+| `bench/artifact.sh`        | **产物基线**：`.s` / `.wat` 的文件树、字节、行数，最终二进制大小，分段构建时间；按 `minimal` / `hello` / `defs-N` / `mods-N` / `self` 分档 | `nix develop .#check -c bash bench/artifact.sh`  |
+| `bench/compiler.sh`        | **工具链命令**墙钟（单文件 / 整包 check、build、map、fmt，冷/热）                                                                          | `bash bench/compiler.sh`                         |
+| `bench/compiler-phases.sh` | 把 `VUNA_NATIVE_GC_LOG` 的 `live` / `mapped` 按 `VUNA_LOG=info` 的阶段边界分桶                                                             | `sh bench/compiler-phases.sh -- <vuna args...>`  |
+| `bench/native.sh`          | 编译器编到 **native** 后的端到端（`check packages/shared/base` / `--full` 加 compiler / `--growth`）                                       | `bash bench/native.sh`（需 `result-native`）     |
 
 ## 口径
 
@@ -68,6 +68,7 @@
   就有了可比的单位；没有声明则显示 `-`。
 
 读数与解读见 [performance.md](../docs/reference/tooling/performance.md)。
+
 - 每项先 `--warmup` 次预热，再跑 `--runs` 个样本：墙钟与 CPU 取**中位数**，峰值 RSS 取
   **最大值**；每个样本都同时产三个指标，GC 诊断行来自同一样本。
 - native 只有**直接饱和尾调用**复用栈帧（[native.md](../docs/reference/backends/native.md) §3），

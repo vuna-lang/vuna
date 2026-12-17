@@ -68,19 +68,19 @@ Resolver 在 `EVar` / 模式 / 限定名 / 类型表达式边界 `withFallbackSp
 
 ## 错误码域
 
-| 域 | 含义 | 真源 |
-| --- | --- | --- |
-| `LX_` | 词法 | `Base/ErrorCatalog/LexParse.vuna` |
-| `PS_` | 语法 | 同上 |
-| `RN_` | 名字解析（import / export / 限定名 / 构造子）与内置宏展开 | `Base/ErrorCatalog/Resolve.vuna` |
-| `PKG_` | `vuna.toml` 清单 / 包图 | `Base/ErrorCatalog/Package.vuna` |
-| `LD_` | 模块 / 包加载 | `Base/ErrorCatalog/Load.vuna` |
-| `TC_` | 精化 / 覆盖性 / 终止性 / 用量 | `Base/ErrorCatalog/Elab.vuna` |
-| `CG_` | 代码生成 / 驱动 | `Base/ErrorCatalog/Codegen.vuna` |
-| `IC_` | 编译器内部错误 | `Base/ErrorCatalog/Internal.vuna` |
-| `TOOL_` | 工具命令失败（CLI / 插件，无源码 span） | `Base/ErrorCatalog/Tool.vuna` |
-| `UN_` | 告警（未使用 / 冗余 / 遮蔽），severity = warning | `Base/ErrorCatalog/Usage.vuna` |
-| `LN_` / `FX_` | lint 规则 / 修复 | `packages/tools/lint/lib/Vuna/Lint/Diagnostics.vuna` |
+| 域            | 含义                                                      | 真源                                                 |
+| ------------- | --------------------------------------------------------- | ---------------------------------------------------- |
+| `LX_`         | 词法                                                      | `Base/ErrorCatalog/LexParse.vuna`                    |
+| `PS_`         | 语法                                                      | 同上                                                 |
+| `RN_`         | 名字解析（import / export / 限定名 / 构造子）与内置宏展开 | `Base/ErrorCatalog/Resolve.vuna`                     |
+| `PKG_`        | `vuna.toml` 清单 / 包图                                   | `Base/ErrorCatalog/Package.vuna`                     |
+| `LD_`         | 模块 / 包加载                                             | `Base/ErrorCatalog/Load.vuna`                        |
+| `TC_`         | 精化 / 覆盖性 / 终止性 / 用量                             | `Base/ErrorCatalog/Elab.vuna`                        |
+| `CG_`         | 代码生成 / 驱动                                           | `Base/ErrorCatalog/Codegen.vuna`                     |
+| `IC_`         | 编译器内部错误                                            | `Base/ErrorCatalog/Internal.vuna`                    |
+| `TOOL_`       | 工具命令失败（CLI / 插件，无源码 span）                   | `Base/ErrorCatalog/Tool.vuna`                        |
+| `UN_`         | 告警（未使用 / 冗余 / 遮蔽），severity = warning          | `Base/ErrorCatalog/Usage.vuna`                       |
+| `LN_` / `FX_` | lint 规则 / 修复                                          | `packages/tools/lint/lib/Vuna/Lint/Diagnostics.vuna` |
 
 约定：符号语义稳定；一个码一种语义。**没有「诊断码只增不删」的约定**：vuna 未发布、
 无兼容义务，删改码允许（同步目录、`explain` 与夹具）。`vuna-dev errors explain CODE` 与
@@ -124,13 +124,13 @@ Resolver 在 `EVar` / 模式 / 限定名 / 类型表达式边界 `withFallbackSp
 
 实现：`packages/shared/compiler-base/lib/Vunac/Base/Diagnostic/Render.vuna`。
 
-| 视图 | 入口 | 形态 |
-| --- | --- | --- |
-| short | `renderShort` / `diagText` | `file:line:col: [CODE] 消息`；CLI 片段由 `renderShortSnippetEff` 从 label 结构化追加 |
-| human | `renderHuman` | 交互终端默认：首行 + 主 / 相关 label 片段（context 标签输出 `= in ...`）+ note / 建议 / 目录说明 |
-| github | `renderGithub` | GitHub Actions annotation：`::error file=…,line=…,col=…::[CODE] 消息` |
-| JSON | `renderJsonList` | `{version,tool,diagnostics[]}`，含 labels / fields / trace / notes / suggestions / origin / internal / ice |
-| SARIF | `renderSarif` | SARIF 2.1.0 单 run：ruleId / level / message / locations / relatedLocations |
+| 视图   | 入口                       | 形态                                                                                                       |
+| ------ | -------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| short  | `renderShort` / `diagText` | `file:line:col: [CODE] 消息`；CLI 片段由 `renderShortSnippetEff` 从 label 结构化追加                       |
+| human  | `renderHuman`              | 交互终端默认：首行 + 主 / 相关 label 片段（context 标签输出 `= in ...`）+ note / 建议 / 目录说明           |
+| github | `renderGithub`             | GitHub Actions annotation：`::error file=…,line=…,col=…::[CODE] 消息`                                      |
+| JSON   | `renderJsonList`           | `{version,tool,diagnostics[]}`，含 labels / fields / trace / notes / suggestions / origin / internal / ice |
+| SARIF  | `renderSarif`              | SARIF 2.1.0 单 run：ruleId / level / message / locations / relatedLocations                                |
 
 CLI 开关：`--error-format=short|human|json|sarif|github`、`--with-sources`（JSON 附源文件
 内容摘要）、`--json`、`--message-format=...`、`--lang en|zh`（zh 时 human 消息本地化）、
@@ -158,14 +158,14 @@ JSON 字段是机器契约：`code/severity/phase/category/message/labels[]/fiel
 
 可选 section；命令行显式 flag 优先：
 
-| key | 值 | 语义 |
-| --- | --- | --- |
-| `format` | `short`/`human`/`json`/`sarif`/`github` | 默认渲染格式（等价 `--error-format`）；未显式指定时按消费端选：TTY → `human`，管道 / CI → `short`（`lang=zh` 时 human） |
-| `warnings` | bool | 是否默认显示 `UN_` 告警（等价 `-W`；`--deny-warnings` 仍提升退出码） |
-| `max-errors` | 正整数 | 一次检查最多显示 / 序列化多少条诊断（缺省 20；0 = 不限） |
-| `lang` | `en`/`zh` | human 视图语言；`zh` 追加目录中文说明并默认切 human（命令行 `--lang` 优先） |
-| `deny-warnings` | bool | 等价 `--deny-warnings`：warning 提升为失败（同时显示 warning） |
-| 缓存 | — | 整个 `[diagnostics]` section 是**纯显示配置**，不进 check / build 的语义身份 |
+| key             | 值                                      | 语义                                                                                                                    |
+| --------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `format`        | `short`/`human`/`json`/`sarif`/`github` | 默认渲染格式（等价 `--error-format`）；未显式指定时按消费端选：TTY → `human`，管道 / CI → `short`（`lang=zh` 时 human） |
+| `warnings`      | bool                                    | 是否默认显示 `UN_` 告警（等价 `-W`；`--deny-warnings` 仍提升退出码）                                                    |
+| `max-errors`    | 正整数                                  | 一次检查最多显示 / 序列化多少条诊断（缺省 20；0 = 不限）                                                                |
+| `lang`          | `en`/`zh`                               | human 视图语言；`zh` 追加目录中文说明并默认切 human（命令行 `--lang` 优先）                                             |
+| `deny-warnings` | bool                                    | 等价 `--deny-warnings`：warning 提升为失败（同时显示 warning）                                                          |
+| 缓存            | —                                       | 整个 `[diagnostics]` section 是**纯显示配置**，不进 check / build 的语义身份                                            |
 
 非法值是该清单的结构诊断（`PKG_InvalidDiagFormat` / `PKG_InvalidDiagMaxErrors`）；未知 key 报
 `PKG_UnknownKey`。
@@ -217,12 +217,12 @@ warning 不会被自动修。
 
 ## 退出码
 
-| 码 | 含义 |
-| --- | --- |
-| 0 | 成功 |
-| 1 | 源码诊断错误 |
-| 2 | 用法 / 工具错误（未知命令 / flag、缺值、参数个数不对） |
-| 70 | 内部编译器错误（ICE）：`diagInternal = True` 的诊断；输出仍带 `internal compiler error` / ICE 载荷 |
+| 码  | 含义                                                                                               |
+| --- | -------------------------------------------------------------------------------------------------- |
+| 0   | 成功                                                                                               |
+| 1   | 源码诊断错误                                                                                       |
+| 2   | 用法 / 工具错误（未知命令 / flag、缺值、参数个数不对）                                             |
+| 70  | 内部编译器错误（ICE）：`diagInternal = True` 的诊断；输出仍带 `internal compiler error` / ICE 载荷 |
 
 ## 测试与门禁
 

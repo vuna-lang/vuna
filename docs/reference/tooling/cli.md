@@ -21,31 +21,31 @@
 
 `vuna` 二进制只做发现与路由，工具实现都在 `vuna-toolchain` 进程里：
 
-| 契约 | 说明 |
-| --- | --- |
-| 搜索目录 | `<exeDir>` → `$VUNA_EXEC_PATH`（冒号分隔）。**不扫 `PATH`**：那里可能有别的 `vuna-*` 工具（`release-vunac` / `vunac`），不是插件 |
-| 候选 | 文件名 `vuna-<domain>`（无点、非 `vuna` 自身） |
-| `vuna-<domain> --vuna-describe` | 打印命令表（stdout） |
-| `vuna-<domain> --vuna-describe FILE` | 把命令表写到 FILE（入口用这个形态收集，子进程 stdout/stderr 被丢弃） |
-| 路由 | `vuna <path> ...` 原样把 argv 交给拥有该路径的插件；stdio 继承、退出码透传 |
-| 终止信号 | 收到 TERM / HUP / QUIT / INT 时先转给在跑的插件子进程、再按原信号退出（INT 先发 INT，其余先发 TERM；宽限 0.5 s 后 KILL）。Ctrl-C 停掉整棵命令树（exit 130），不会让插件循环接着跑下一项。子进程不进新进程组，杀路由层不会留下仍在监听的孤儿插件 |
-| `vuna-<domain> --vuna-describe` 的 `req\t<domain>` 行 | 声明的依赖域；未满足（没有提供该域的插件）时整个插件被丢弃 |
-| 缺失 | 插件不在 → 它的命令从帮助里消失，调用报 exit 2；入口其余功能不受影响 |
+| 契约                                                  | 说明                                                                                                                                                                                                                                            |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 搜索目录                                              | `<exeDir>` → `$VUNA_EXEC_PATH`（冒号分隔）。**不扫 `PATH`**：那里可能有别的 `vuna-*` 工具（`release-vunac` / `vunac`），不是插件                                                                                                                |
+| 候选                                                  | 文件名 `vuna-<domain>`（无点、非 `vuna` 自身）                                                                                                                                                                                                  |
+| `vuna-<domain> --vuna-describe`                       | 打印命令表（stdout）                                                                                                                                                                                                                            |
+| `vuna-<domain> --vuna-describe FILE`                  | 把命令表写到 FILE（入口用这个形态收集，子进程 stdout/stderr 被丢弃）                                                                                                                                                                            |
+| 路由                                                  | `vuna <path> ...` 原样把 argv 交给拥有该路径的插件；stdio 继承、退出码透传                                                                                                                                                                      |
+| 终止信号                                              | 收到 TERM / HUP / QUIT / INT 时先转给在跑的插件子进程、再按原信号退出（INT 先发 INT，其余先发 TERM；宽限 0.5 s 后 KILL）。Ctrl-C 停掉整棵命令树（exit 130），不会让插件循环接着跑下一项。子进程不进新进程组，杀路由层不会留下仍在监听的孤儿插件 |
+| `vuna-<domain> --vuna-describe` 的 `req\t<domain>` 行 | 声明的依赖域；未满足（没有提供该域的插件）时整个插件被丢弃                                                                                                                                                                                      |
+| 缺失                                                  | 插件不在 → 它的命令从帮助里消失，调用报 exit 2；入口其余功能不受影响                                                                                                                                                                            |
 
 插件集合（默认安装）：
 
-| 插件 | 域 | 提供 |
-| --- | --- | --- |
-| `vuna-toolchain` | `toolchain` | run / doc / deps |
-| `vuna-fmt` | `fmt` | fmt |
-| `vuna-lint` | `lint` | lint |
-| `vuna-lsp` | `lsp` | lsp |
-| `vuna-repl` | `repl` | repl |
-| `vuna-test` | `test` | test |
-| `vuna-cost` | `cost` | cost report / analyze / frontier / check / recompute |
-| `vunac` | `compiler` | check / build / pack / compile；裸 flag（未知 flag 提示）也转给它（已删 flag 提示的真源） |
-| `vuna-dev` | `dev` | 仓库专用的 `vuna-dev …`（obs / errors gen / ir dump / `verify list\|validate\|plan\|run`；`map`/`api`/`errors` 共用 `Vuna.Toolchain.Inspect.*`）；独立包 `packages/tools/dev`，不随产品安装 |
-| `vuna-target-wasm` | `target-wasm` | `--target wasm` 的后端：读 IR 编码、写 `main.wat` + 能力告警 |
+| 插件               | 域            | 提供                                                                                                                                                                                        |
+| ------------------ | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `vuna-toolchain`   | `toolchain`   | run / doc / deps                                                                                                                                                                            |
+| `vuna-fmt`         | `fmt`         | fmt                                                                                                                                                                                         |
+| `vuna-lint`        | `lint`        | lint                                                                                                                                                                                        |
+| `vuna-lsp`         | `lsp`         | lsp                                                                                                                                                                                         |
+| `vuna-repl`        | `repl`        | repl                                                                                                                                                                                        |
+| `vuna-test`        | `test`        | test                                                                                                                                                                                        |
+| `vuna-cost`        | `cost`        | cost report / analyze / frontier / check / recompute                                                                                                                                        |
+| `vunac`            | `compiler`    | check / build / pack / compile；裸 flag（未知 flag 提示）也转给它（已删 flag 提示的真源）                                                                                                   |
+| `vuna-dev`         | `dev`         | 仓库专用的 `vuna-dev …`（obs / errors gen / ir dump / `verify list\|validate\|plan\|run`；`map`/`api`/`errors` 共用 `Vuna.Toolchain.Inspect.*`）；独立包 `packages/tools/dev`，不随产品安装 |
+| `vuna-target-wasm` | `target-wasm` | `--target wasm` 的后端：读 IR 编码、写 `main.wat` + 能力告警                                                                                                                                |
 
 `--target native` 在 `vunac` 进程内完成（`Vuna.Target.Native.Module` + `Render.renderFiles`），
 没有独立插件、也不编码 IR；native 的 IR 调试入口是 `packages/compiler/vunac/apps/Debug/NativeIr.vuna`
@@ -142,23 +142,23 @@ vuna-dev macro FILE | ir dump DIR | obs run|summarize|validate|convert
 
 ## flag 词汇
 
-| 词汇 | 含义 |
-| --- | --- |
-| `--check` | 只报告不改盘（`fmt` / `doc`） |
-| `--fix` + `--dry-run` | 应用 / 预览自动修复（`lint`）；`check --fix` 只应用 warning 的 machine-applicable suggestion（当前：未使用 import） |
-| `--json` | 单行 JSON 输出（`lint --format json`、`map search`、`errors`、`dev obs summarize`） |
-| `--format text\|json\|github\|sarif` | 诊断渲染格式（`lint`） |
-| `--jobs auto\|N` | 并行度（`test`；`vuna test <pkg>` 缺省 1，`--all` 未给出时用 `[test].jobs` 再探测可用核，`auto` 强制探测）。N > 1 时起 N 个子进程（各跑一份 `--shard`，各用自己的 `--cache-dir/worker-<i>`），缺省 / `auto` 封顶 8；`VUNA_TEST_WORKERS=0` 关掉 worker。`--json` / `--list` / `--inventory` / `--explain` / `--audit` / `--fail-fast` / `--watch` / `--last-failed` / 显式 `--shard` 走单进程 |
-| `--timeout SECS` | 单个 case 预算的上限（`test`；更紧的 family `timeout` 仍生效；模块 case 只约束运行，wrapper 构建另有构建预算） |
-| `--shard i/N` | 把选中 case 按耗时均分成 N 份、只跑第 i 份（`test`；CI 并行分片） |
-| `--filter` / `--select` / `--ignore` / `--only` / `--cost` / `--matrix` / `--backend` | 可重复筛选（按命令声明） |
-| `--lib` / `--app` / `--tests` / `--all` | `check` 的检查面（默认 `--lib`；多个可叠加，`--all` = 三者全开） |
-| `--app-name NAME` | 多入口包选 app（匹配 app 名或产物名；`check` / `build` / `pack` / `compile` / `run`） |
-| `--release` | 发布构建；只对构建类命令合法 |
-| `--explain` | 逐模块输出 `hit` / `stale:<原因>`（`check` / `build` / `pack`；文本格式） |
-| `--opt 0..3` | vuna 侧 IR 优化级别（`compile` / `build` / `pack` / `run`；默认 2 = 既有链，见 [pipeline.md](../compiler/pipeline.md)「优化级别与作用域」） |
-| `--obs-sample` | 归因构建（`compile` / `build` / `pack`）：native 产物在分配入口按当前定义计数，退出时打印 `alloc <定义>=<次数>`；只用于 `bench/run.sh --alloc-top`，默认关 |
-| `--wasm-opt 0..3` | wasm 产物的 binaryen 优化级别（只对 `pack` 合法；默认 3，`0` = 只汇编不优化） |
+| 词汇                                                                                  | 含义                                                                                                                                                                                                                                                                                                                                                                                         |
+| ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--check`                                                                             | 只报告不改盘（`fmt` / `doc`）                                                                                                                                                                                                                                                                                                                                                                |
+| `--fix` + `--dry-run`                                                                 | 应用 / 预览自动修复（`lint`）；`check --fix` 只应用 warning 的 machine-applicable suggestion（当前：未使用 import）                                                                                                                                                                                                                                                                          |
+| `--json`                                                                              | 单行 JSON 输出（`lint --format json`、`map search`、`errors`、`dev obs summarize`）                                                                                                                                                                                                                                                                                                          |
+| `--format text\|json\|github\|sarif`                                                  | 诊断渲染格式（`lint`）                                                                                                                                                                                                                                                                                                                                                                       |
+| `--jobs auto\|N`                                                                      | 并行度（`test`；`vuna test <pkg>` 缺省 1，`--all` 未给出时用 `[test].jobs` 再探测可用核，`auto` 强制探测）。N > 1 时起 N 个子进程（各跑一份 `--shard`，各用自己的 `--cache-dir/worker-<i>`），缺省 / `auto` 封顶 8；`VUNA_TEST_WORKERS=0` 关掉 worker。`--json` / `--list` / `--inventory` / `--explain` / `--audit` / `--fail-fast` / `--watch` / `--last-failed` / 显式 `--shard` 走单进程 |
+| `--timeout SECS`                                                                      | 单个 case 预算的上限（`test`；更紧的 family `timeout` 仍生效；模块 case 只约束运行，wrapper 构建另有构建预算）                                                                                                                                                                                                                                                                               |
+| `--shard i/N`                                                                         | 把选中 case 按耗时均分成 N 份、只跑第 i 份（`test`；CI 并行分片）                                                                                                                                                                                                                                                                                                                            |
+| `--filter` / `--select` / `--ignore` / `--only` / `--cost` / `--matrix` / `--backend` | 可重复筛选（按命令声明）                                                                                                                                                                                                                                                                                                                                                                     |
+| `--lib` / `--app` / `--tests` / `--all`                                               | `check` 的检查面（默认 `--lib`；多个可叠加，`--all` = 三者全开）                                                                                                                                                                                                                                                                                                                             |
+| `--app-name NAME`                                                                     | 多入口包选 app（匹配 app 名或产物名；`check` / `build` / `pack` / `compile` / `run`）                                                                                                                                                                                                                                                                                                        |
+| `--release`                                                                           | 发布构建；只对构建类命令合法                                                                                                                                                                                                                                                                                                                                                                 |
+| `--explain`                                                                           | 逐模块输出 `hit` / `stale:<原因>`（`check` / `build` / `pack`；文本格式）                                                                                                                                                                                                                                                                                                                    |
+| `--opt 0..3`                                                                          | vuna 侧 IR 优化级别（`compile` / `build` / `pack` / `run`；默认 2 = 既有链，见 [pipeline.md](../compiler/pipeline.md)「优化级别与作用域」）                                                                                                                                                                                                                                                  |
+| `--obs-sample`                                                                        | 归因构建（`compile` / `build` / `pack`）：native 产物在分配入口按当前定义计数，退出时打印 `alloc <定义>=<次数>`；只用于 `bench/run.sh --alloc-top`，默认关                                                                                                                                                                                                                                   |
+| `--wasm-opt 0..3`                                                                     | wasm 产物的 binaryen 优化级别（只对 `pack` 合法；默认 3，`0` = 只汇编不优化）                                                                                                                                                                                                                                                                                                                |
 
 **没有第二条全局旗标通路**：每条命令在命令表里声明自己接受的 flag；不属于该命令的
 flag 是 exit 2 的用法错误（附带最近候选建议）。运行时观测与日志只认环境变量
@@ -213,24 +213,24 @@ preopen 根 = 包目录；宿主路径按 `VUNA_WASM_RUNNER` → `<vuna>/../shar
 没有单一包身份）；没有 manifest → base-only。因此仓库根可以直接 `vuna repl`，`import`
 解析到全部成员包。
 
-| 命令 | 行为 |
-| --- | --- |
-| `:type EXPR` | 精化表达式或类型表达式并打印 zonk 后的类型（类型构造子打印 kind；不求值、不执行效果；类型文本按 token 着色） |
-| `:typeinfo EXPR` | 主行只显示显式类型，隐式 binder 单独列出；工作区内附 docstring（别名 `:ti`） |
-| `:info NAME` | 先查 REPL 缓冲（精化后的类型），再查 `Vuna.Toolkit.Index`：全名 / kind / 签名 / 文档 / 位置 |
-| `:search [--type\|--name\|--doc] QUERY` | 复用 `vuna-dev map search` 的检索；含 `->` / `=>` 自动类型检索；最多 20 条 |
-| `:load TARGET` | 见下方加载矩阵；成功才改变状态，失败保持缓冲 |
-| `:reload` | 上次是文件则重读；是模块则重新校验导入；都没有给可操作提示 |
-| `:browse [MODULE]` | 惰性构建 `Vuna.Toolkit.Index`（进程内，不落对象库）后打印模块接口；无参列出模块。会话内后续 `:browse`/`:info`/`:search` 直接用 `stateBrowseIndex` 的内存索引，不再逐条比较。索引覆盖 workspace 包与 `[dependencies]` 依赖闭包的 `lib/` 源码（按包目录去重；依赖包不扫 `apps/`）；git / url 依赖须先 `vuna deps fetch` 物化，缺 `.complete` 时索引构建报 `PKG_NotMaterialized`，不静默跳过 |
-| `:defs` | 缓冲区定义的名字 + zonk 后类型；`:load` 文件来源标 `(文件)` |
-| `:imports` | 当前显式 import 行 + 恒注入的 `Core`（标「隐式自动导入」）；`Base` 需要显式 import 才会出现 |
-| `:delete NAME` | 删除 REPL 内定义（含同名签名块）；文件来源报错，提示改文件后 `:reload` |
-| `:set …` | `+t/-t`（求值后打印类型）、`+s/-s`（耗时）、`editing auto\|on\|off`、`color auto\|on\|off`、`prompt TEXT`（保留尾随空格）；无参列出 |
-| `:history` / `:again N` | 编号列出历史 / 把第 N 条完整输入重新提交（命令与定义都可以） |
-| `:! CMD` | `sh -c` 执行；非 0 打印退出码 |
-| `:abandon` | 放弃当前待续输入 / `:{ ... :}` 块 |
-| `:{` … `:}` | 多行块输入：原样收集、块内空行保留、提交前去掉公共缩进 |
-| `:reset` / `:quit` / `:help` | `:reset` 清缓冲与加载目标（保留设置/历史）；`:quit` 同 Ctrl-D |
+| 命令                                    | 行为                                                                                                                                                                                                                                                                                                                                                                                      |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `:type EXPR`                            | 精化表达式或类型表达式并打印 zonk 后的类型（类型构造子打印 kind；不求值、不执行效果；类型文本按 token 着色）                                                                                                                                                                                                                                                                              |
+| `:typeinfo EXPR`                        | 主行只显示显式类型，隐式 binder 单独列出；工作区内附 docstring（别名 `:ti`）                                                                                                                                                                                                                                                                                                              |
+| `:info NAME`                            | 先查 REPL 缓冲（精化后的类型），再查 `Vuna.Toolkit.Index`：全名 / kind / 签名 / 文档 / 位置                                                                                                                                                                                                                                                                                               |
+| `:search [--type\|--name\|--doc] QUERY` | 复用 `vuna-dev map search` 的检索；含 `->` / `=>` 自动类型检索；最多 20 条                                                                                                                                                                                                                                                                                                                |
+| `:load TARGET`                          | 见下方加载矩阵；成功才改变状态，失败保持缓冲                                                                                                                                                                                                                                                                                                                                              |
+| `:reload`                               | 上次是文件则重读；是模块则重新校验导入；都没有给可操作提示                                                                                                                                                                                                                                                                                                                                |
+| `:browse [MODULE]`                      | 惰性构建 `Vuna.Toolkit.Index`（进程内，不落对象库）后打印模块接口；无参列出模块。会话内后续 `:browse`/`:info`/`:search` 直接用 `stateBrowseIndex` 的内存索引，不再逐条比较。索引覆盖 workspace 包与 `[dependencies]` 依赖闭包的 `lib/` 源码（按包目录去重；依赖包不扫 `apps/`）；git / url 依赖须先 `vuna deps fetch` 物化，缺 `.complete` 时索引构建报 `PKG_NotMaterialized`，不静默跳过 |
+| `:defs`                                 | 缓冲区定义的名字 + zonk 后类型；`:load` 文件来源标 `(文件)`                                                                                                                                                                                                                                                                                                                               |
+| `:imports`                              | 当前显式 import 行 + 恒注入的 `Core`（标「隐式自动导入」）；`Base` 需要显式 import 才会出现                                                                                                                                                                                                                                                                                               |
+| `:delete NAME`                          | 删除 REPL 内定义（含同名签名块）；文件来源报错，提示改文件后 `:reload`                                                                                                                                                                                                                                                                                                                    |
+| `:set …`                                | `+t/-t`（求值后打印类型）、`+s/-s`（耗时）、`editing auto\|on\|off`、`color auto\|on\|off`、`prompt TEXT`（保留尾随空格）；无参列出                                                                                                                                                                                                                                                       |
+| `:history` / `:again N`                 | 编号列出历史 / 把第 N 条完整输入重新提交（命令与定义都可以）                                                                                                                                                                                                                                                                                                                              |
+| `:! CMD`                                | `sh -c` 执行；非 0 打印退出码                                                                                                                                                                                                                                                                                                                                                             |
+| `:abandon`                              | 放弃当前待续输入 / `:{ ... :}` 块                                                                                                                                                                                                                                                                                                                                                         |
+| `:{` … `:}`                             | 多行块输入：原样收集、块内空行保留、提交前去掉公共缩进                                                                                                                                                                                                                                                                                                                                    |
+| `:reset` / `:quit` / `:help`            | `:reset` 清缓冲与加载目标（保留设置/历史）；`:quit` 同 Ctrl-D                                                                                                                                                                                                                                                                                                                             |
 
 **名字作用域**：REPL 与普通源文件共用同一套 Loader 语义——`Core` 恒自动可见
 （`:imports` 会标为隐式，显式 `import Core` 时不再重复）；`Base` 必须显式 `import Base`；
@@ -262,13 +262,13 @@ PATH 里有 `cc`。入口源码在私有临时目录构建（不落对象库、�
 
 **加载矩阵**（`:load` 与 CLI 位置参数同一套解析）：
 
-| 目标 | 行为 | 输出片段 |
-| --- | --- | --- |
-| `path/to/entry.vuna` | 整段源码替换 imports/defs | `已加载 …（N 个定义）` |
-| `path/to/module.vuna`（含 `module` 头） | 拒绝，提示用模块名 | `是模块文件` |
-| `Base.Data.Nat`（模块名） | 立即校验后追加 `import` | `已导入模块 Base.Data.Nat` |
-| `path/to/pkg`（目录） | 切换包上下文并重置缓冲/索引（保留设置/历史） | `已切换包 …` |
-| `vuna repl FILE` / `vuna repl DIR` / `vuna repl MODULE` | 启动即加载 / 切换上下文 / 导入；加载失败报错退出（exit 2） | 同上 |
+| 目标                                                    | 行为                                                       | 输出片段                   |
+| ------------------------------------------------------- | ---------------------------------------------------------- | -------------------------- |
+| `path/to/entry.vuna`                                    | 整段源码替换 imports/defs                                  | `已加载 …（N 个定义）`     |
+| `path/to/module.vuna`（含 `module` 头）                 | 拒绝，提示用模块名                                         | `是模块文件`               |
+| `Base.Data.Nat`（模块名）                               | 立即校验后追加 `import`                                    | `已导入模块 Base.Data.Nat` |
+| `path/to/pkg`（目录）                                   | 切换包上下文并重置缓冲/索引（保留设置/历史）               | `已切换包 …`               |
+| `vuna repl FILE` / `vuna repl DIR` / `vuna repl MODULE` | 启动即加载 / 切换上下文 / 导入；加载失败报错退出（exit 2） | 同上                       |
 
 **行编辑（tty）**：←/→ 码点移动、Home/End、Backspace/Delete、↑/↓ 历史（多行单元
 原样回填，换行显示为 `↵`）、Ctrl-R 反向增量历史搜索（再按 Ctrl-R 找更早、Enter 接受、
@@ -349,12 +349,12 @@ warning 只报当前检查单元自己的文件（依赖包不重复刷屏）。
 
 CLI 统一使用 0 / 1 / 2 三档（`vuna run` 另透传子进程退出码）：
 
-| 退出码 | 含义 | 典型来源 |
-| --- | --- | --- |
-| 0 | 成功 | 命令完成；`--check` 无差异；lint 无 finding 且 warning 未超限；测试全过 |
-| 1 | 源码 / 诊断错误或查询未命中 | `check` / `build` / `pack` / `compile` 的一切失败（解析、精化、覆盖性、终止性、代码生成，以及入口路径不存在；**解析错误也是 1**）；`lint` 有 error finding 或 warning 超 `max-warnings`；`fmt --check` 有需重排文件；`doc --check` 缺 docstring；`test` 有失败；`map search` 无命中；`map find` 无命中；`check --deny-warnings` 触发提升；`dev obs summarize --baseline` 超 `--threshold` |
-| 2 | 用法 / 工具错误 | 未知命令或 flag、缺值、参数个数不对；工具命令的宿主操作 / 上下文错误（`lint` / `fmt` / `test` / `doc` 的路径不存在、配置非法、非 workspace、包或依赖加载失败）；`map find` 多候选 |
-| 70 | 内部编译器错误（ICE） | 不变量破坏 / fuel 耗尽，见 [diagnostics.md](../compiler/diagnostics.md) |
+| 退出码 | 含义                        | 典型来源                                                                                                                                                                                                                                                                                                                                                                                  |
+| ------ | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0      | 成功                        | 命令完成；`--check` 无差异；lint 无 finding 且 warning 未超限；测试全过                                                                                                                                                                                                                                                                                                                   |
+| 1      | 源码 / 诊断错误或查询未命中 | `check` / `build` / `pack` / `compile` 的一切失败（解析、精化、覆盖性、终止性、代码生成，以及入口路径不存在；**解析错误也是 1**）；`lint` 有 error finding 或 warning 超 `max-warnings`；`fmt --check` 有需重排文件；`doc --check` 缺 docstring；`test` 有失败；`map search` 无命中；`map find` 无命中；`check --deny-warnings` 触发提升；`dev obs summarize --baseline` 超 `--threshold` |
+| 2      | 用法 / 工具错误             | 未知命令或 flag、缺值、参数个数不对；工具命令的宿主操作 / 上下文错误（`lint` / `fmt` / `test` / `doc` 的路径不存在、配置非法、非 workspace、包或依赖加载失败）；`map find` 多候选                                                                                                                                                                                                         |
+| 70     | 内部编译器错误（ICE）       | 不变量破坏 / fuel 耗尽，见 [diagnostics.md](../compiler/diagnostics.md)                                                                                                                                                                                                                                                                                                                   |
 
 约定之外：`vuna repl` 的启动目标既不存在也不是模块名时 exit 1、加载失败 exit 2；
 `vuna run` 透传子进程退出码；产物运行期失败（运行时 trap / `prim_fail` / `assert` …）由运行时

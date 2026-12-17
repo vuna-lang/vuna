@@ -52,12 +52,19 @@ gh api "repos/vuna-lang/vuna/issues?issue_field_values=Package:vunac&state=open"
 
 ```markdown
 ## 背景 / 问题
+
 ## 目标
+
 ## 非目标
+
 ## 方案要点
+
 ## 验收标准
+
 ## 影响面
+
 - Package:
+
 ## 来源
 ```
 
