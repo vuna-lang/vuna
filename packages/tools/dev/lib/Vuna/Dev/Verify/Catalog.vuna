@@ -58,6 +58,9 @@ export record SelectSpec where
   selCosts : List String
   selBackends : List String
   selOwners : List String
+  -- | 只取带 `core` tag 的 case（精选集合）。`[sidecar]` 上它忽略 `families`：
+  -- core 横跨 family sidecar 与独立 sidecar，按 tag 选。
+  selCore : Bool
   selShards : Int
   selVerifyCompile : Bool
   -- | 同一个 plan 里与其它切片重叠的 case 是否只跑一次（默认开）。
@@ -461,7 +464,7 @@ parseSelect : String -> SelectSource -> List (String, TomlValue) -> Check Select
 parseSelect section source fields =
   bind
     (parseFamilies section source fields)
-    (\families => bind (optStrListField "costs" fields) (\costs => bind (optStrListField "backends" fields) (\backends => bind (optStrListField "owners" fields) (\owners => bind (optIntField "shards" fields) (\shards => bind (optBoolField "verify-compile" fields) (\verifyCompile => bind (optBoolField "dedupe" fields) (\dedupe => if isEmpty costs then err "[${section}].costs 不能为空" else if fromMaybe 1 shards <= 0 then err "[${section}].shards 必须大于 0" else OkC (SelectSpec source families costs backends owners (fromMaybe 1 shards) (fromMaybe False verifyCompile) (fromMaybe True dedupe)))))))))
+    (\families => bind (optStrListField "costs" fields) (\costs => bind (optStrListField "backends" fields) (\backends => bind (optStrListField "owners" fields) (\owners => bind (optBoolField "core" fields) (\core => bind (optIntField "shards" fields) (\shards => bind (optBoolField "verify-compile" fields) (\verifyCompile => bind (optBoolField "dedupe" fields) (\dedupe => if isEmpty costs then err "[${section}].costs 不能为空" else if fromMaybe 1 shards <= 0 then err "[${section}].shards 必须大于 0" else OkC (SelectSpec source families costs backends owners (fromMaybe False core) (fromMaybe 1 shards) (fromMaybe False verifyCompile) (fromMaybe True dedupe))))))))))
 
 -- | 内部：`[sidecar].families`（缺省 `["*"]`）；`[module]` 没有 family，不接受这个字段。
 parseFamilies : String -> SelectSource -> List (String, TomlValue) -> Check (Maybe FamilyScope)
@@ -493,28 +496,65 @@ arrayStringsOf : TomlValue -> Maybe (List String)
 arrayStringsOf (TArray xs) = arrayStrings xs
 arrayStringsOf _ = Nothing
 
+-- | 切片可选的 case 池。
+--
+-- 普通切片只看受 `--changed` 过滤的清单；`core = true` 的切片永远看完整清单（core 是常态
+-- 集合，不是改动集合）。
+export record CasePool where
+  poolSidecar : List InventoryCase
+  poolCoreSidecar : List InventoryCase
+  poolModule : List InventoryCase
+  poolCoreModule : List InventoryCase
+
+-- | 由两份完整清单构造 case 池：普通切片只保留 `keep` 命中的 case，`core` 切片永远看
+-- 带 `core` tag 的完整清单。
+export casePoolOf : (InventoryCase -> Bool) -> List InventoryCase -> List InventoryCase -> CasePool
+casePoolOf keep sidecarCases moduleCases =
+  CasePool
+    (filter keep sidecarCases)
+    (filter isCoreCase sidecarCases)
+    (filter keep moduleCases)
+    (filter isCoreCase moduleCases)
+
+-- | 切片对应的 case 池。
+export poolFor : CasePool -> SelectSpec -> List InventoryCase
+poolFor pool sel =
+  case sel.selSource of
+    FromSidecar => if sel.selCore then pool.poolCoreSidecar else pool.poolSidecar
+    FromModule => if sel.selCore then pool.poolCoreModule else pool.poolModule
+
 -- | 按 owner / cost / backend 选 case。
 export selectCases : SelectSpec -> List InventoryCase -> List InventoryCase
 selectCases sel cases = filter (matchesSelect sel) cases
+
+-- | case 是否带 `core` tag（精选集合）。
+export isCoreCase : InventoryCase -> Bool
+isCoreCase c = memName "core" c.invTags
 
 -- | 内部：单个 case 是否命中切片。
 matchesSelect : SelectSpec -> InventoryCase -> Bool
 matchesSelect sel c =
   memName c.invCost sel.selCosts
     && (isEmpty sel.selBackends || anySelectBackend sel.selBackends c.invBackends)
-    && (isEmpty sel.selOwners || memName (ownerOfName c.invName) sel.selOwners) && formMatches sel c
+    && (isEmpty sel.selOwners || memName (ownerOfName c.invName) sel.selOwners)
+    && (not sel.selCore || isCoreCase c) && formMatches sel c
 
 -- | 内部：形态与 `families` 是否命中。
+--
+-- `core = true` 的 sidecar 切片不按 family 选：精选集合横跨 family 与独立 sidecar。
 formMatches : SelectSpec -> InventoryCase -> Bool
 formMatches sel c =
   case sel.selSource of
     FromModule => c.invForm == FormModule
     FromSidecar =>
-      case sel.selFamilies of
-        Nothing => c.invForm == FormFamily || c.invForm == FormSidecar
-        Just FamiliesAll => c.invForm == FormFamily
-        Just FamiliesNone => c.invForm == FormSidecar
-        Just (FamiliesNamed names) => c.invForm == FormFamily && memName c.invFamily names
+      if sel.selCore then
+        c.invForm == FormFamily || c.invForm == FormSidecar
+      else
+        case sel.selFamilies of
+          Nothing => c.invForm == FormFamily || c.invForm == FormSidecar
+          Just FamiliesAll => c.invForm == FormFamily
+          Just FamiliesNone => c.invForm == FormSidecar
+          Just (FamiliesNamed names) => c.invForm == FormFamily && memName c.invFamily names
 
 -- | case 名的 owner 段（包目录名）。
 export ownerOfName : String -> String
