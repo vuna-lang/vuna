@@ -24,6 +24,10 @@ on:
     # `vuna.toml` 是 bump；`release.yml` 本身也作为触发条件：发布流水线的修复落到 main
     # 时可以在同一个未发布的版本上重跑（proof 不变，已发布则 preflight 直接跳过）。
     paths: ["vuna.toml", ".github/workflows/release.yml"]
+  # 手动恢复：bump 已经落到 main、但那时没有留下 proof（比如 bump 绕过了队列），
+  # 在 main 上补跑 `verify.yml`（`release/<version>` 分支的 dispatch）拿到同一 tree 的 proof
+  # 后，再 dispatch 这个 workflow。proof 校验照旧，已发布的版本由 preflight 跳过。
+  workflow_dispatch:
 concurrency:
   group: release
   cancel-in-progress: false
@@ -36,8 +40,8 @@ permissions:
 jobs:
   preflight:
     # 合并队列会往 `gh-readonly-queue/main/...` 推临时分支，`push` 的 branches 过滤在这种
-    # 事件上也会命中；发布只认真正的 `refs/heads/main`。没有手动入口：只有 bump 合并会改
-    # `vuna.toml`，所以发布提交永远是 bump 的合并提交。
+    # 事件上也会命中；发布只认真正的 `refs/heads/main`。手动入口也只在 main 上、且照样过
+    # proof 校验，只用于补发漏跑的版本。
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
