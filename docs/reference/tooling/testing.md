@@ -53,6 +53,7 @@ sidecar。module case wrapper 注入 `VUNA` / `VUNA_SUITE_ROOT` /
 name = "steps_native/48_run_cmd_args"   # 保留的 id 前缀；owner 由包派生
 matrix = "tool"
 areas = ["toolchain", "tests"]
+tags = ["toolchain"]             # 可选：附加 tag，`--filter` 可命中
 requires = ["node"]              # PATH 上必须存在；缺项 skip
 requires-env = ["NODE"]          # 环境变量必须非空
 # executor = "Exec.X"            # 包内执行器，见下
@@ -98,7 +99,8 @@ of = [0, 1]                      # 多个观测的输出一致
   与 `--timeout` / `VUNA_TEST_TIMEOUT_SECS` 的较小非零值。
 - `requires` / `requires-env` 在 discovery 阶段探针，缺项记 skip（`--strict-skips` 仍算失败）；未知键
   （拼错或已删除的字段）是 discovery 失败（`Broken`），不静默忽略；`--filter` / `--only` 同时作用于
-  模块 case 与 sidecar（sidecar 的相对 id 是 `<scope>/<[case].name>`）。
+  模块 case 与 sidecar（sidecar 的相对 id 是 `<scope>/<[case].name>`）。`[case].tags` 是 sidecar 的
+  附加 tag：进 meta（`--inventory` 的 `tags`）并参与 `--filter` 匹配，与 family case 的 tag 同口径。
 - **包内执行器**：`[case].executor = "Exec.X"` 时，`tests/Exec/<Name>.vuna` 必须导出
   `run : Test.Exec.ExecCase -> Eff [TestActionOp, TestEnv] (List Observation)`；`[[observe]]` 用
   `input-argv` / `input-file` / `input-package` / `input-text` 加 `params` 描述一步，执行器返回同序
@@ -143,6 +145,9 @@ check = true
 
 [family.policy]
 timeout = 120
+
+[family.members.34_io_do]      # 成员级元数据：匹配键是 case 名的最后一段
+tags = ["core"]                # 与 family 级 tag 取并集（去重）
 ```
 
 - `[case]` 是 family 内所有 case 共享的元信息；只有目录名（case_name）不同。
@@ -152,6 +157,12 @@ timeout = 120
   `--exec=auto` 对它们直接走 `compile + run`。
 - `[family].entry` 支持 `${case_name}`；路径相对 case 目录。没有 `entry` 时默认
   `${case_name}.vuna`。
+- `[family.members.<member>]` 是单个成员的元数据，目前只接受 `tags`。成员名的匹配键是 case 名的
+  最后一段（`<owner>/<case.name>/<member>` 的 `<member>`，即 case 目录名或夹具文件名主干），
+  声明只作用于它所在的 family manifest。成员的最终 tag = family 级 tag（`[case].tags` +
+  `area:` + `matrix:`）∪ 该成员的 `tags`（并集去重，不是覆盖），所以成员只能加 tag，不能去掉
+  family 级 tag。未知键、`[family.members]` 下直接写标量键、成员名在 discovery 里找不到（拼错）
+  都是配置错误。
 - `[family]` 的 `kind` / `interp` / `check` / `compile` / `run` / `exclude` / `include`
   与旧配置同义；`[family.policy].timeout` 是 case 超时（缺省取 `[test].timeout`）。
 - 每个 case 目录的期望文件固定为 `expected.out` / `expected.run.out` /
