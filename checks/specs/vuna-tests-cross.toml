@@ -6,7 +6,8 @@ weight = 520
 requires = ["vunac", "vuna-dev", "exec-path", "bootstrap"]
 description = "vunac 跨后端共享语料切片（按耗时自动分片）"
 
-[suite]
+[sidecar]
+families = ["*"]
 owners = ["vunac"]
 costs = ["fast", "standard"]
 shards = 3

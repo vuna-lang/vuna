@@ -20,7 +20,7 @@
 | --- | --- | --- |
 | `name` | 是 | check id；解析期强制**等于文件名**（`checks/specs/<name>.toml`） |
 | `description` | 是 | 一句话判据；为空时 `verify validate` 拒绝 |
-| `cost` | 否 | `fast` / `standard` / `slow`；缺省：有 `[suite]` / `[pkg]` 取 `standard`，否则 `fast` |
+| `cost` | 否 | `fast` / `standard` / `slow`；缺省：有 `[sidecar]` / `[module]` 取 `standard`，否则 `fast` |
 | `weight` | 否 | 这条检查在 CI 上的**墙钟秒数**，缺省 60。消费点：profile 预算的 `estimatedSeconds`（选中项之和 ÷ 并行度）与同一个 job 内的 LPT 装箱。估法见 [verify.md](../docs/reference/tooling/verify.md#单条-check-示例) |
 | `timeout` | 否 | 每条 `[[observe]]` 的硬超时（秒）；省略时用 `--timeout`，都没有则不设 |
 | `requires` | 否 | 执行前必须存在的能力名（取值见 `Vuna.Dev.Verify.Catalog.knownNeeds`）；nix 环境缺失即失败，`--host` 记 `skip(env)` |
@@ -49,7 +49,7 @@ tag 同时承担三种职责：决定 check 的 `kind`、决定何时进入计�
 
 触发词之间是**并集**：任一命中即进入计划。条目的成本档还要落在 profile 的 `cost` 允许集里
 （见 §3），两者都满足才真正执行。当前登记里没有条目使用 `shard` / `sample`，分片一律由
-`[suite].shards` / `[pkg].shards` 给出。
+`[sidecar].shards` / `[module].shards` 给出。
 
 ### 执行面三选一
 
@@ -69,12 +69,14 @@ tag 同时承担三种职责：决定 check 的 `kind`、决定何时进入计�
   一条 `[[observe]]` 是一次执行；没写任何期望时默认断言 `exit = 0`。多条步骤串行执行，
   任一步失败即整条 check 失败。
 
-- `[suite]`：从 `vuna test --all --no-pkg-tests --inventory` 按 `owners` / `costs` / `backends`
-  选 family / suite case。`costs` 必填非空；`shards` 默认 1 且必须大于 0；
-  `verify-compile` 打开 compile+run 对拍；`dedupe` 默认 `true`，关掉它表示切片有自己的执行语义
-  （`env` / `verify-compile` / `backends`），整份运行并优先认领 case。
-- `[pkg]`：从 `vuna test --all --pkg-tests-only --inventory` 按 `owners` / `costs`
-  选包内模块 case 与 sidecar，字段与 `[suite]` 相同。
+- `[sidecar]`：从 `vuna test --all --family-only --inventory`（family sidecar）与
+  `--no-family --inventory`（独立 sidecar）按 `owners` / `costs` / `backends` 选 case；`families`
+  选哪些 sidecar（`["*"]` 全部 family（缺省）、`["none"]` 只要独立 sidecar、其余按 family 名）。
+  `costs` 必填非空；`shards` 默认 1 且必须大于 0；`verify-compile` 打开 compile+run 对拍；
+  `dedupe` 默认 `true`，关掉它表示切片有自己的执行语义（`env` / `verify-compile` / `backends`），
+  整份运行并优先认领 case。
+- `[module]`：从 `vuna test --all --no-family --inventory` 按 `owners` / `costs` 选包内模块 case，
+  字段与 `[sidecar]` 相同（没有 `families`）。一个 check 只声明一种形态。
 
 切片的进程由 runner 组装：`--names-file` 传入本桶的 case 清单，`TMPDIR` / `VUNA_PKG_STATE` /
 `XDG_CACHE_HOME` 落在 `$OUT` 下，`VUNA_NATIVE_CPUS=1` 单核运行。
@@ -85,7 +87,7 @@ tag 同时承担三种职责：决定 check 的 `kind`、决定何时进入计�
   多个 check 共用逻辑时抽到 `checks/lib/<topic>.sh`，由入口脚本 `sh checks/lib/… "$OUT"` 调用。
 - **顶层 `checks/*.sh` 必须被至少一个 `[[observe]]` 引用**：`verify validate` 把没有引用的
   `.sh` 报成「未被任何登记项引用」。`checks/lib/` 下的脚本不参与这条断言。
-- `[suite]` / `[pkg]` 类检查不写脚本；它们通过测试引擎执行，`verify validate` 只校验选择面。
+- `[sidecar]` / `[module]` 类检查不写脚本；它们通过测试引擎执行，`verify validate` 只校验选择面。
 
 ### `$OUT` 与 `VUNA_*` 来自哪里
 
