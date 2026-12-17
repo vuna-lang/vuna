@@ -1064,17 +1064,79 @@ mainHasParams : Term -> Bool
 mainHasParams (TPi _ _ _ _ _ _) = True
 mainHasParams _ = False
 
--- | `TC_MainArity`：main 带参数。`main : Int -> Int` 与 `main : Eff [] (Int -> Int)` 都命中
--- （`mainActionOf` 先剥动作层，再看内层类型）。
+-- | `TC_MainArity`：结果类型（剥掉动作层之后）是函数类型，即 `main : Eff r (a -> b)`。
+-- 「入口自身是箭头」的形状由 `synthMainEntry` 按 `MainEntryShape` 判定。
 mainArityErr : Span -> Term -> Check a
 mainArityErr sp ty =
   let
     st = showTerm ty
   in tcErr1 sp (MainArity st) st
 
+-- ---------------------------------------------------------------
+-- `() ->{r} a` 形状入口的零参 wrapper
+-- ---------------------------------------------------------------
+-- | 入口形状。入口既可以是零参的 `Eff r a` 值（普通值同理），也可以是单参数 `Unit`
+-- 函数：箭头行落在余域上，`() ->{r} a` 就是 `() -> Eff r a`，`() ->{} a` 就是 `() -> a`。
+-- 后者的定义 arity 是 1，而 IR 入口与 native / wasm 都只接受零参入口，所以收尾阶段
+-- 合成零参定义 `@vuna@main_entry = main MkUnit` 并把入口名指向它：`IrEntry`、IR
+-- codec 与两个后端看到的仍是「零参、类型是入口结果类型」的定义。
+data MainEntryShape : Type where
+  -- | 入口本身零参（`Eff r a` 或普通值）。
+  MeValue : MainEntryShape
+  -- | 单参数 `Unit` 函数：携带余域项，它就是 wrapper 的类型。
+  MeUnitFn : Term -> MainEntryShape
+  -- | 其它 Pi 形状（多个参数、domain 不是 `Unit`、隐式 binder）。
+  MeUnsupported : MainEntryShape
+
+-- | 入口类型 → 形状。只接受显式、单个、domain 是内建 `Unit`、余域不再是 Pi 的箭头。
+mainEntryShapeOf : Term -> MainEntryShape
+mainEntryShapeOf (TPi _ implicit _ _row dom cod) =
+  if implicit || not (isUnitDomain dom) || mainHasParams cod then MeUnsupported else MeUnitFn cod
+mainEntryShapeOf _ = MeValue
+
+-- | 内建 `Unit` 类型项（`()` 在类型位置的归一结果）。
+isUnitDomain : Term -> Bool
+isUnitDomain (TGlobal g) = g == unitTypeName
+isUnitDomain _ = False
+
+-- | 收尾阶段的入口形状判定与 wrapper 合成：返回（入口绑定名，定义表）。
+-- `MeValue` 原样返回；`MeUnitFn` 追加 wrapper 并返回它的名字；其它 Pi 形状报
+-- `TC_MainEntryUnsupported`（入口不存在时不做任何判断）。
+synthMainEntry : Maybe String -> List DtDef -> Check (Maybe String, List DtDef)
+synthMainEntry Nothing defs = OkC (Nothing, defs)
+synthMainEntry (Just mainName) defs =
+  case findDefByName mainName defs of
+    Nothing => OkC (Just mainName, defs)
+    Just mainDef =>
+      let
+        sp = fromMaybe spanEmpty (dtDefSpan mainDef)
+        ty = dtDefType mainDef
+      in case mainEntryShapeOf ty of
+        MeValue => OkC (Just mainName, defs)
+        MeUnsupported => mainEntryUnsupported sp ty
+        MeUnitFn cod =>
+          let
+            unitTerm = TGlobal unitCtorName
+            -- wrapper 的类型是余域项代入入口实参：依赖 `Unit` 的余域也保持良构。
+            wrapper =
+              DtDef
+                mainEntryDefName
+                (substVarAt 0 unitTerm cod)
+                (TApp (TGlobal mainName) unitTerm RigOmega sp)
+                (Just sp)
+          in OkC (Just mainEntryDefName, append defs [wrapper])
+
+-- | `TC_MainEntryUnsupported`：入口是 Pi，但不是单参数 `Unit` 函数。
+mainEntryUnsupported : Span -> Term -> Check a
+mainEntryUnsupported sp ty =
+  let
+    st = showTerm ty
+  in tcErr1 sp (MainEntryUnsupported st) st
+
 -- 收尾阶段合成 `@vuna@main_show`（以及 `Eff []` main 的 `@vuna@main_run`）；
 -- main 不存在、入口行、参数与 Show 的判断都在这里。`entryMain` 是入口绑定全名
--- （`Nothing` = 本次精化没有入口，不合成）。
+-- （`Nothing` = 本次精化没有入口，不合成）；`synthMainEntry` 合成 wrapper 后传进来的
+-- 是这个 wrapper 的名字，所以下面的判断都按「零参、类型是入口结果类型」进行。
 synthMainShow : Ec -> List (String, Term) -> Maybe String -> List DtDef -> Check (List DtDef)
 synthMainShow _ec _globals Nothing defs = OkC defs
 synthMainShow ec globals (Just mainName) defs = synthMainShowFor ec globals mainName defs
@@ -1202,33 +1264,38 @@ finishCore termAux decls entryMain core =
               \extra =>
                 let
                   allDefs0 = obsPure "vuna.elab.rezonk" (\_ => rezonkDefs ec4 (append instDefs (append extra defs)))
-                in Vunac.Base.Check.bind (obsCheck "vuna.elab.main.show" (\_ => synthMainShow ec4 globals entryMain allDefs0)) (
-                    \allDefs =>
-                      let
-                        -- 正文阶段不逐定义重建 globals（O(n²)）；这里用最终定义集一次性把签名类型
-                        -- 换成提升后的类型（O(n)）。
-                        defsTblOut = HashMap.insertAll (map (\x => (dtDefName x, dtDefType x)) allDefs) (HashMap.fromList [])
-                        globalsOut =
-                          map (
-                              \g =>
-                                case HashMap.lookup (firstOf g) defsTblOut of
-                                  Just ty => (firstOf g, ty)
-                                  Nothing => g
-                            ) globals
-                        _ = log! "info" "extradefs-done"
-                      in Vunac.Base.Check.bind (obsCheck "vuna.elab.usage" (\_ => checkProgramUsage ec4 allDefs)) (
-                          \ec5 =>
-                            let
-                              termInput = elabTermInput datas1 (ecClasses ec5) allDefs
-                            in Vunac.Base.Check.bind (obsCheck "vuna.term" (\_ => checkTerminationGroups (firstOf termInput) (secondOf termInput) termAux decls)) (
-                                \_ =>
-                                  let
-                                    -- 用量检查就地发射的 warning 经 checkProgramUsage 返回的新 Ec 线程到出口；
-                                    -- 丢掉这个 Ec 会静默丢失全部 UN_* 告警（warning 由 Ec 显式线程，不是全局收集器）。
-                                    _ = log! "info" "termination-done"
-                                  in OkC $ DtProgram datas1 allDefs (ecGoals ec5) (ecSols ec5) globalsOut (ecInstList ec5) (ecClasses ec5) (ecNext ec5) (ecDepthRuns ec5) (ecWarnings ec5) entryMain
-                              )
-                        )
+                in Vunac.Base.Check.bind (obsCheck "vuna.elab.main.entry" (\_ => synthMainEntry entryMain allDefs0)) (
+                    \p =>
+                      case p of
+                        (entryName, entryDefs) =>
+                          Vunac.Base.Check.bind (obsCheck "vuna.elab.main.show" (\_ => synthMainShow ec4 globals entryName entryDefs)) (
+                              \allDefs =>
+                                let
+                                  -- 正文阶段不逐定义重建 globals（O(n²)）；这里用最终定义集一次性把签名类型
+                                  -- 换成提升后的类型（O(n)）。
+                                  defsTblOut = HashMap.insertAll (map (\x => (dtDefName x, dtDefType x)) allDefs) (HashMap.fromList [])
+                                  globalsOut =
+                                    map (
+                                        \g =>
+                                          case HashMap.lookup (firstOf g) defsTblOut of
+                                            Just ty => (firstOf g, ty)
+                                            Nothing => g
+                                      ) globals
+                                  _ = log! "info" "extradefs-done"
+                                in Vunac.Base.Check.bind (obsCheck "vuna.elab.usage" (\_ => checkProgramUsage ec4 allDefs)) (
+                                    \ec5 =>
+                                      let
+                                        termInput = elabTermInput datas1 (ecClasses ec5) allDefs
+                                      in Vunac.Base.Check.bind (obsCheck "vuna.term" (\_ => checkTerminationGroups (firstOf termInput) (secondOf termInput) termAux decls)) (
+                                          \_ =>
+                                            let
+                                              -- 用量检查就地发射的 warning 经 checkProgramUsage 返回的新 Ec 线程到出口；
+                                              -- 丢掉这个 Ec 会静默丢失全部 UN_* 告警（warning 由 Ec 显式线程，不是全局收集器）。
+                                              _ = log! "info" "termination-done"
+                                            in OkC $ DtProgram datas1 allDefs (ecGoals ec5) (ecSols ec5) globalsOut (ecInstList ec5) (ecClasses ec5) (ecNext ec5) (ecDepthRuns ec5) (ecWarnings ec5) entryName
+                                        )
+                                  )
+                            )
                   )
             )
 

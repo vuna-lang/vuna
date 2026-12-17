@@ -13,12 +13,20 @@
 | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 用户面动作类型 | `Eff : Row -> Type -> Type`（`Core` 的 data；行是 Type-1 擦除索引）                                                                                                                                                                                                           |
 | 表示           | 运行时就是 thunk：`MkEff : (EffUnit -> a) -> Eff r a` 不分配包装（native / wasm 的构造子与 `case` 按恒等展开）；`MkEff` 不导出                                                                                                                                                |
-| main 入口      | `main : Eff r a`（内建宿主标签由 entry 预装 handler）；入口生成 `runMain` 调用（内建 handler 已折叠进行）                                                                                                                                                                     |
+| main 入口      | `main : Eff r a`，或单参数 `Unit` 函数 `main : () ->{r} a`（内建宿主标签由 entry 预装 handler）；入口生成 `runMain` 调用（内建 handler 已折叠进行）                                                                                                                           |
 | 执行           | `runPure : Eff [] a -> a`（纯动作，行必须 Nil）；`runMain`（`Core` 导出，只有 entry 生成的代码调用）执行折叠后带 `HostOp` 的动作。两者运行时都是 `runThunk` 应用 dummy 令牌                                                                                                   |
 | 行             | `Row` / `(::)` / `Nil`；条目身份是条目类型（`EffLabel f` 是默认实例的 kind-lift，`EffTagged f "tag"` 是带实例 tag 的条目）；行是集合，`rowExtend` 是并集、`rowRestrict` 是集合差（`HostOp` 不归约），运行时按 key 路由（默认实例 key = op 族规范名，带 tag 的是 `canon@tag`） |
 
 - **`main : Eff [] a` 的行检查在类型期**：entry 处仍有未处理行报 `TC_UnhandledEffects`；核心
   求值路径遇到动作入口报 `[CG_InterpCannotExecuteEffects]`（纯核心求值器只跑纯 main）。
+- **入口形状**：`main : Eff r a` 与单参数 `Unit` 函数 `() ->{r} a` 都是入口。箭头行落在余域上
+  （`() -> Eff r a`；显式空行 `() ->{} a` 就是普通箭头 `() -> a`），所以行检查与结果展示都落在
+  余域。函数的定义 arity 是 1，而 IR 入口与 native / wasm 只接受零参入口：Elab 收尾合成零参
+  定义 `@vuna@main_entry = main MkUnit` 并把入口名指向它，下游看到的仍是「零参、类型是入口结果
+  类型」的定义。其它 Pi 形状（多个参数、domain 不是 `Unit`）报 `TC_MainEntryUnsupported`；
+  剥掉动作层后余域仍是函数类型（`main : Eff r (a -> b)`）报 `TC_MainArity`。
+- **`io` 是行别名**（`alias io = <console, fs, …>`），别名机制尚未实现，所以行位置写不出 `io`：
+  入口按具体标签写，如 `main : () ->{ConsoleOp} ()`。
 - **`Eff []` 表示纯**：求值不观察也不改变外部世界（发散与不变式破坏不计）。宿主交互只能出现
   在 `HostOp` 行里（`HostOp` 在 `Core`，关闭器在 `Base.Effect.Host`），宿主原语的类型固定为
   `Eff [HostOp] a`，`rowRestrict` 不对 `HostOp` 归约；确定性的内部可变状态经 `MutOp` 标记行表达

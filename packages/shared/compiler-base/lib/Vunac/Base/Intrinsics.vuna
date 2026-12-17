@@ -318,10 +318,13 @@ builtinKindOfTagRest tag (kind :: rest) =
 
 -- | 运行时契约名：entry 重写与后端 codegen 按**字符串**引用这些定义，源码里没有引用点。
 -- `init` / 入口 `main : Eff r a` 的展开走 `Core.runMain`；handler 实现名
--- 来自 `builtinEffects` 表。`UN_UnusedDefinition` 用这份名单豁免（删掉它们会让
--- 可执行包在运行期找不到入口）。
+-- 来自 `builtinEffects` 表；收尾合成的入口展示 / wrapper（`@vuna@main_show`、
+-- `@vuna@main_entry`）只被 main 钩子与 `IrEntry` 引用。`UN_UnusedDefinition` 用这份
+-- 名单豁免（删掉它们会让可执行包在运行期找不到入口）。
 export runtimeContractNames : List String
-runtimeContractNames = "Core.runMain" :: concatMap effectRuntimeNames builtinEffects
+runtimeContractNames =
+  "Core.runMain"
+    :: append [mainShowDefName, mainEntryDefName] (concatMap effectRuntimeNames builtinEffects)
 
 effectRuntimeNames : BuiltinEffect -> List String
 effectRuntimeNames e =
@@ -535,6 +538,12 @@ primEraseName = "prim_erase"
 -- 名字里的 `@` 不在用户标识符语法里，不会与用户定义冲突。
 export mainShowDefName : String
 mainShowDefName = "@vuna@main_show"
+
+-- | 入口 wrapper 名：`main` 是单参数 `Unit` 函数（`() ->{r} a` / `() ->{} a`）时，
+-- Elab 收尾合成 `@vuna@main_entry = main MkUnit` 这个零参定义并把入口名指向它；
+-- IR 与后端因此只看到零参入口。`@` 不在用户标识符语法里，不会与用户定义冲突。
+export mainEntryDefName : String
+mainEntryDefName = "@vuna@main_entry"
 
 -- | 关闭动作入口（`Base.Effect.Core.runPure : Eff [] a -> a`）的 canonical 名（协议常量）。
 export effRunName : String
