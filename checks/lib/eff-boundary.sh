@@ -20,7 +20,7 @@ tmp="${TMPDIR:-/tmp}/eff-boundary.$$"
 trap 'rm -f "$tmp" "$tmp.old" "$tmp.host"' EXIT
 : >"$tmp"
 
-scan_dirs="packages/compiler/vunac/lib packages/compiler/vunac-driver/lib packages/shared/vunac-frontend/lib packages/compiler/vunac-core/lib packages/shared/vunac-loader/lib packages/compiler/vunac-elab/lib packages/compiler/vunac-lowering/lib packages/compiler/vunac-native/lib packages/shared/compiler-base/lib packages/shared/ir/lib packages/compiler/vunac/app packages/tools/target-wasm/lib packages/tools/dev/lib packages/tools/cli/lib packages/tools/toolchain/lib packages/tools/toolkit-core/lib packages/tools/toolkit-semantic/lib packages/tools/json/lib packages/tools/fmt/lib packages/tools/lint/lib packages/tools/lsp/lib packages/tools/repl/lib packages/shared/plugin-kit/lib"
+scan_dirs="packages/compiler/vunac/lib packages/compiler/vunac-driver/lib packages/shared/vunac-frontend/lib packages/compiler/vunac-core/lib packages/shared/vunac-loader/lib packages/compiler/vunac-elab/lib packages/compiler/vunac-lowering/lib packages/compiler/vunac-native/lib packages/shared/compiler-base/lib packages/shared/ir/lib packages/compiler/vunac/apps packages/tools/target-wasm/lib packages/tools/dev/lib packages/tools/cli/lib packages/tools/toolchain/lib packages/tools/toolkit-core/lib packages/tools/toolkit-semantic/lib packages/tools/json/lib packages/tools/fmt/lib packages/tools/lint/lib packages/tools/lsp/lib packages/tools/repl/lib packages/shared/plugin-kit/lib"
 
 # 逐文件统计 `runPure` 后接 `(` 的调用点数；跨行（`runPure` 在行尾、`(` 在后续非空行）
 # 也算。前导字符不是 [A-Za-z0-9_] 才算独立调用（等价于 grep 的 `\b`）。
