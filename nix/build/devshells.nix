@@ -76,6 +76,8 @@ let
         export VUNA_FMT="${packages.vuna-fmt}/bin/vuna-fmt"
         export VUNA_LINT="${packages.vuna-lint}/bin/vuna-lint"
         export VUNA_TREEFMT="${treefmt}/bin/treefmt"
+        export VUNA_ACTIONLINT="${pkgs.actionlint}/bin/actionlint"
+        export VUNA_SHELLCHECK="${pkgs.shellcheck}/bin/shellcheck"
         export VUNA_TEST="${packages.vuna-test}/bin/vuna-test"
         export VUNA_TOOLCHAIN="${packages.vuna-toolchain}/bin/vuna-toolchain"
         ${lib.optionalString toolsScope ''export VUNA="${packages.vuna-cli}/bin/vuna"''}
