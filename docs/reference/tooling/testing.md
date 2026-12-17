@@ -240,6 +240,10 @@ jobs=1；外层 `Test.Driver` 仍按 `--jobs` 在模块之间并行）。每条 
 没有命中的模块只告警、不算失败。文件级 `--filter` / `--only` 也会转发给 wrapper；
 选择条件走环境变量，不改变 wrapper 源码或缓存键。
 
+`--inventory` 对模块 case 每个 binding 出一行：name 是 `<owner>/<模块路径>#<@name>`，cost 与
+`tags` 取该 binding 的 docstring 元数据（模块 docstring 作默认）。`--names-file` 里写这个 id
+只跑该 binding，只写 `<owner>/<模块路径>`（不带 `#`）仍跑整个模块。
+
 需要跑编译器进程内路径（parser / elab / check / interp）时用 `runScoped (scope …)` 包住
 `Eff [FsOp, EnvOp, ProcessOp]` 的调用（示例见 `packages/compiler/vunac/tests/PackageFilesSkip.vuna`）。
 模块要 import `Test.*` 时在包 manifest 里声明 test-only 依赖：
