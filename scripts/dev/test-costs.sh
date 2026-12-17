@@ -66,7 +66,7 @@ cat >"$tmp" <<'EOF'
 #   * `owner/family/name`（精确 id）= 逐 case 例外，优先于 family 默认；
 #   * 不足三段的 id（如 `vunac/bootstrap`）没有 family，只保留精确行。
 # 注释行不得含制表符——解析器按制表符切分，带制表符的注释会被当成一条权重。
-# 口径 = 本机单核顺序实测（`vuna test --all --no-pkg-tests --jobs 1`，三轮取中位数；
+# 口径 = 本机单核顺序实测（`vuna test --all --family-only --jobs 1`，三轮取中位数；
 # warm 对象库，机器静置）。族默认值 = 该族实测耗时的中位数（四舍五入到整数 ms）；
 # 例外 = 耗时 >= 4 x 族中位数且 >= 150ms 的 case。
 # 重录：先让 `.local/test-suite/costs.tsv`（`vuna test` 每次运行按 id 合并写出的实测表）

@@ -6,7 +6,8 @@ weight = 190
 requires = ["vunac", "vuna-dev", "exec-path", "bootstrap"]
 description = "wasm 后端矩阵"
 
-[suite]
+[sidecar]
+families = ["*"]
 dedupe = false
 costs = ["fast", "standard"]
 backends = ["wasm"]

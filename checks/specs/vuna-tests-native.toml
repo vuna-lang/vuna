@@ -6,7 +6,8 @@ weight = 170
 requires = ["vunac", "vuna-dev", "exec-path", "bootstrap"]
 description = "native 后端 suite 切片"
 
-[suite]
+[sidecar]
+families = ["*"]
 owners = ["vunac-native"]
 costs = ["fast", "standard"]
 shards = 2

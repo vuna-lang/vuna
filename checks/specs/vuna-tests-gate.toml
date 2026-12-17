@@ -6,6 +6,7 @@ weight = 260
 requires = ["vuna-test", "vunac", "vuna-dev", "exec-path", "bootstrap"]
 description = "完整 fast+integration（main push / 本地）"
 
-[suite]
+[sidecar]
+families = ["*"]
 costs = ["fast", "standard"]
 shards = 2

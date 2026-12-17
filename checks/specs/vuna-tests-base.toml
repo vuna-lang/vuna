@@ -6,7 +6,8 @@ weight = 115
 requires = ["vunac", "vuna-dev", "exec-path", "bootstrap"]
 description = "base 包 suite 切片（fast+integration）"
 
-[suite]
+[sidecar]
+families = ["*"]
 owners = ["base"]
 costs = ["fast", "standard"]
 shards = 1
