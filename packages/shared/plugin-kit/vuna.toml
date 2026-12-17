@@ -17,7 +17,7 @@ modules = [
   "Vuna.Plugin.Args",
   "Vuna.Plugin.Err",
   "Vuna.Plugin.Help",
-  "Vuna.Plugin.Describe"
+  "Vuna.Plugin.Describe",
 ]
 
 [test-dependencies]

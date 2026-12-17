@@ -12,5 +12,6 @@ pkgs.treefmt.withConfig {
   runtimeInputs = [
     packages.vuna-fmt
     pkgs.nixfmt
+    pkgs.taplo
   ];
 }

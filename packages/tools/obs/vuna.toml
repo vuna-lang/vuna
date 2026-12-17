@@ -6,8 +6,6 @@ name = "vuna-obs"
 vuna-base = "../../shared/base"
 
 [export]
-modules = [
-  "Obs"
-]
+modules = ["Obs"]
 [test-dependencies]
 vuna-test = "../../tools/test"

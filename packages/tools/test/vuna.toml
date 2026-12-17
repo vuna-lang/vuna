@@ -44,5 +44,5 @@ modules = [
   "Test.Schedule",
   "Test.Session",
   "Test.Source",
-  "Test.Stage"
+  "Test.Stage",
 ]

@@ -1,7 +1,14 @@
 [check]
 name = "vuna-native-conformance-pr"
 cost = "standard"
-tags = ["kind:backend", "pkg:vunac-native", "pkg:vunac", "pkg:vuna-ir", "only:pr", "only:merge"]
+tags = [
+  "kind:backend",
+  "pkg:vunac-native",
+  "pkg:vunac",
+  "pkg:vuna-ir",
+  "only:pr",
+  "only:merge",
+]
 requires = ["exec-path", "alt-native"]
 subject = "native"
 weight = 160

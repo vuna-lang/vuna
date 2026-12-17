@@ -11,3 +11,9 @@ excludes = ["**/tests/cases/**", "**/tests/fixtures/**"]
 [formatter.nixfmt]
 command = "nixfmt"
 includes = ["*.nix"]
+
+[formatter.taplo]
+command = "taplo"
+options = ["fmt"]
+includes = ["*.toml"]
+excludes = ["**/tests/cases/**", "**/tests/fixtures/**"]

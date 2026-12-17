@@ -1,7 +1,14 @@
 [check]
 name = "vuna-tests-wasm"
 cost = "standard"
-tags = ["kind:backend", "pkg:vuna-target-wasm", "pkg:vuna-ir", "kind:web", "only:merge", "only:bump"]
+tags = [
+  "kind:backend",
+  "pkg:vuna-target-wasm",
+  "pkg:vuna-ir",
+  "kind:web",
+  "only:merge",
+  "only:bump",
+]
 weight = 190
 requires = ["vunac", "vuna-dev", "exec-path", "bootstrap"]
 description = "wasm 后端矩阵"
