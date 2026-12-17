@@ -64,18 +64,45 @@
       {
         "language": "vuna",
         "scopes": {
-          "namespace": ["entity.name.namespace.vuna"],
-          "type": ["entity.name.type.vuna"],
-          "enumMember": ["entity.name.type.constructor.vuna"],
-          "function": ["entity.name.function.vuna"],
-          "method": ["entity.name.function.member.vuna"],
-          "property": ["variable.other.property.vuna"],
-          "parameter": ["variable.parameter.vuna"],
-          "variable": ["variable.other.vuna"],
-          "variable.hole": ["variable.parameter.hole.vuna"],
-          "keyword": ["keyword.control.vuna", "keyword.declaration.vuna", "storage.type.vuna"],
-          "number": ["constant.numeric.integer.vuna", "constant.numeric.float.vuna"],
-          "macro": ["support.function.macro.vuna"]
+          "namespace": [
+            "entity.name.namespace.vuna"
+          ],
+          "type": [
+            "entity.name.type.vuna"
+          ],
+          "enumMember": [
+            "entity.name.type.constructor.vuna"
+          ],
+          "function": [
+            "entity.name.function.vuna"
+          ],
+          "method": [
+            "entity.name.function.member.vuna"
+          ],
+          "property": [
+            "variable.other.property.vuna"
+          ],
+          "parameter": [
+            "variable.parameter.vuna"
+          ],
+          "variable": [
+            "variable.other.vuna"
+          ],
+          "variable.hole": [
+            "variable.parameter.hole.vuna"
+          ],
+          "keyword": [
+            "keyword.control.vuna",
+            "keyword.declaration.vuna",
+            "storage.type.vuna"
+          ],
+          "number": [
+            "constant.numeric.integer.vuna",
+            "constant.numeric.float.vuna"
+          ],
+          "macro": [
+            "support.function.macro.vuna"
+          ]
         }
       }
     ],

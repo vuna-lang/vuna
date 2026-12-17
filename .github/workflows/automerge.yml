@@ -9,7 +9,16 @@ name: automerge
 # merge-queue-sweep.yml 在 ci / gates 完成时和 cron 兜底补齐。
 on:
   pull_request_target:
-    types: [opened, reopened, ready_for_review, converted_to_draft, labeled, unlabeled, synchronize]
+    types:
+      [
+        opened,
+        reopened,
+        ready_for_review,
+        converted_to_draft,
+        labeled,
+        unlabeled,
+        synchronize,
+      ]
 
 concurrency:
   group: automerge-${{ github.event.pull_request.number }}
