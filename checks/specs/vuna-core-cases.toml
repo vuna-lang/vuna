@@ -1,0 +1,12 @@
+[check]
+name = "vuna-core-cases"
+cost = "fast"
+tags = ["kind:static", "always"]
+weight = 12
+requires = ["vuna-test"]
+description = "core 精选集合的覆盖（逐 family / 逐 owner）与上限 100"
+
+[[observe]]
+exec = ["sh", "checks/core-cases.sh", "$OUT"]
+merge = true
+exit = 0
