@@ -51,6 +51,10 @@ export data RootKind(..) : Type where
 export appModulesPrefix : String
 appModulesPrefix = "Apps"
 
+-- | `tests/` 根下模块名的固定前缀。
+export testModulesPrefix : String
+testModulesPrefix = "Tests"
+
 -- 抽象性：导出表只写 `Root`（不含 `(..)`）——record 的裸导出隐藏构造子，
 -- 外部只能读字段、不能构造。
 export record Root where
@@ -181,7 +185,7 @@ testContextOf testPkg =
         "${packageDir testPkg}/tests"
         (packageDir testPkg)
         (packageName testPkg)
-        ""
+        testModulesPrefix
         Nothing
         (packageLayers testPkg)
         RootTest
