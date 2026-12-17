@@ -6,16 +6,23 @@
 #   readings-<version>-<check>-<file>    如 readings-0.1.0-alpha.5-vuna-perf-programs-programs.json
 #
 # 用法（仓库根目录）：
-#   scripts/release/readings.sh list   [--name NAME]...            每个发布里命中的资产
-#   scripts/release/readings.sh latest --name NAME [--exclude TAG] 打印最近一个带它的 tag
-#   scripts/release/readings.sh fetch  --into DIR [--name NAME]... [--tag TAG] [--exclude TAG]
+#   scripts/release/readings.sh list    [--name NAME]...            每个发布里命中的资产
+#   scripts/release/readings.sh latest  --name NAME [--exclude TAG] 打印最近一个带它的 tag
+#   scripts/release/readings.sh fetch   --into DIR [--name NAME]... [--tag TAG] [--exclude TAG]
+#   scripts/release/readings.sh collect --from DIR --into DIR --version V
+#   scripts/release/readings.sh verify  --dir DIR --version V
 #
 # `--name` 是读数文件名（programs.json / artifacts.json / cost-baseline.jsonl /
 # cost-check.json），资产名按后缀 `-<name>` 匹配。`fetch` 逐个名字各自找最近的发布
 # （不同读数可以来自不同版本）。
 #
 # 抓取后按该 Release 的 SHA256SUMS 校验；旧版本没有把读数写进 SHA256SUMS 时只告警。
-# 需要 `gh` 已认证（CI 用 `GH_TOKEN`）。
+# `gh` 已认证（CI 用 `GH_TOKEN`）只有 list / latest / fetch 需要。
+#
+# collect 把门禁上传的读数整理成发布资产。`actions/download-artifact` 去掉了上传路径的
+# 公共前缀 `.ci/checks`，文件落在 `<from>/<check>/<file>`；只取这一层，子目录（如 cost
+# 自测夹具）不进资产。少于四个读数、或缺少必需读数，都是错误。
+# verify 用同一条必需清单校验下载回来的资产。
 #
 # 口径见 docs/reference/tooling/performance.md「读数与基线」。
 set -eu
@@ -23,14 +30,23 @@ set -eu
 export LC_ALL=C
 
 NAMES_DEFAULT="programs.json artifacts.json cost-baseline.jsonl cost-check.json"
+# 发布前必须备齐的读数；`collect` 与 `verify` 共用这一条清单。
+REQUIRED="vuna-perf-programs-programs.json \
+vuna-artifacts-artifacts.json \
+vuna-cost-regression-cost-baseline.jsonl \
+vuna-cost-regression-cost-check.json"
 
 die() {
   printf 'readings: %s\n' "$*" >&2
   exit 1
 }
 
+need_gh() {
+  command -v gh >/dev/null 2>&1 || die "gh not found（需要读取 Release 资产）"
+}
+
 usage() {
-  sed -n '8,20p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '8,27p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 cmd=${1:-}
@@ -40,6 +56,9 @@ NAMES=""
 TAG=""
 EXCLUDE=""
 INTO=""
+FROM=""
+DIR=""
+VERSION=""
 
 while [ $# -gt 0 ]; do
   case $1 in
@@ -51,14 +70,18 @@ while [ $# -gt 0 ]; do
     --exclude=*) EXCLUDE=${1#*=}; shift ;;
     --into) [ $# -ge 2 ] || die "--into needs a value"; INTO=$2; shift 2 ;;
     --into=*) INTO=${1#*=}; shift ;;
+    --from) [ $# -ge 2 ] || die "--from needs a value"; FROM=$2; shift 2 ;;
+    --from=*) FROM=${1#*=}; shift ;;
+    --dir) [ $# -ge 2 ] || die "--dir needs a value"; DIR=$2; shift 2 ;;
+    --dir=*) DIR=${1#*=}; shift ;;
+    --version) [ $# -ge 2 ] || die "--version needs a value"; VERSION=$2; shift 2 ;;
+    --version=*) VERSION=${1#*=}; shift ;;
     -h|--help) usage; exit 0 ;;
     *) die "unknown argument: $1" ;;
   esac
 done
 
 [ -n "$NAMES" ] || NAMES=$NAMES_DEFAULT
-
-command -v gh >/dev/null 2>&1 || die "gh not found（需要读取 Release 资产）"
 
 # 新→旧：gh 的 --json 不带排序保证，这里按 createdAt 显式排序。
 release_tags() {
@@ -103,6 +126,7 @@ find_release() {
 
 case $cmd in
   list)
+    need_gh
     for name in $NAMES; do
       for tag in $(release_tags); do
         assets=$(assets_of "$tag") || continue
@@ -114,6 +138,7 @@ case $cmd in
     ;;
 
   latest)
+    need_gh
     for name in $NAMES; do
       line=$(find_release "$name") || die "没有发布带 -$name（先行一次带读数的发布）"
       printf '%s\n' "$line" | cut -f1
@@ -121,6 +146,7 @@ case $cmd in
     ;;
 
   fetch)
+    need_gh
     [ -n "$INTO" ] || die "fetch 需要 --into DIR"
     mkdir -p "$INTO"
     manifest="$INTO/.sources"
@@ -170,6 +196,40 @@ case $cmd in
     echo "readings: $INTO（$(wc -l <"$manifest" | tr -d ' ') 项）" >&2
     # 一项都没找到时给调用方一个失败信号（CI 据此把回归对比降级为只报告）。
     [ -s "$manifest" ] || exit 1
+    ;;
+
+  collect)
+    [ -n "$FROM" ] || die "collect 需要 --from DIR"
+    [ -n "$INTO" ] || die "collect 需要 --into DIR"
+    [ -n "$VERSION" ] || die "collect 需要 --version V"
+    mkdir -p "$INTO"
+    # `$FROM/<check>/<file>` 是上传路径去掉公共前缀后的形状；更深的是夹具，不进资产。
+    files=$(find "$FROM" -mindepth 2 -maxdepth 2 -type f \
+      \( -name '*.json' -o -name '*.jsonl' \) || true)
+    found=$(printf '%s\n' "$files" | grep -c . || true)
+    if [ "$found" -lt 4 ]; then
+      echo "缺少读数（期望 programs / artifacts / cost-baseline / cost-check，实际 $found 个）" >&2
+      find "$FROM" -type f >&2 || true
+      exit 1
+    fi
+    # 资产是扁平的：`readings-<version>-<check>-<file>`（目录名同时是 check 名）。
+    printf '%s\n' "$files" | while IFS= read -r f; do
+      [ -n "$f" ] || continue
+      check=$(basename "$(dirname "$f")")
+      cp "$f" "$INTO/readings-$VERSION-$check-$(basename "$f")"
+    done
+    for want in $REQUIRED; do
+      test -f "$INTO/readings-$VERSION-$want" || die "缺少读数 $want"
+    done
+    ls -1 "$INTO/readings-$VERSION-"*
+    ;;
+
+  verify)
+    [ -n "$DIR" ] || die "verify 需要 --dir DIR"
+    [ -n "$VERSION" ] || die "verify 需要 --version V"
+    for want in $REQUIRED; do
+      test -f "$DIR/readings-$VERSION-$want" || die "缺少读数 readings-$VERSION-$want（$DIR）"
+    done
     ;;
 
   ""|-h|--help)
