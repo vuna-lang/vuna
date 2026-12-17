@@ -28,7 +28,7 @@ loadSidecarCases reg =
           scopedR <- loadNonFamilyCases reg
           case scopedR of
             ErrC e => pure (ErrC e)
-            OkC scoped => pure (OkC (append family (filter independentSidecar scoped)))
+            OkC scoped => pure $ OkC $ append family $ filter independentSidecar scoped
 
 -- | 读取模块 case 清单（`--no-family` 里 `form = "module"` 的行）。
 export loadModuleCases : {r : Row} -> Registry -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List InventoryCase))
@@ -37,7 +37,7 @@ loadModuleCases reg =
     scopedR <- loadNonFamilyCases reg
     case scopedR of
       ErrC e => pure (ErrC e)
-      OkC scoped => pure (OkC (filter moduleCase scoped))
+      OkC scoped => pure $ OkC $ filter moduleCase scoped
 
 -- | 内部：`--no-family` 的清单（独立 sidecar + 模块 case）。
 loadNonFamilyCases : {r : Row} -> Registry -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List InventoryCase))
