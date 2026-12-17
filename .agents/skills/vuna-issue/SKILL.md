@@ -6,7 +6,7 @@ description: 创建、精炼、领取或收尾 vuna 的 GitHub issue 时使用�
 # vuna 的 issue 流程
 
 issue 是任务、bug 与方向的载体；PR 通过 `Closes #N` / `Refs #N` 与它联动。
-进度、类型、优先级、关系都是 GitHub 原生字段；标签只用于 `pkg` / `area` 与流程控制。
+进度、类型、优先级、包归属（`Package` 字段）、关系都是 GitHub 原生字段；标签只用于流程控制。
 完整状态机与标签表见 [docs/reference/process/github.md](../../../docs/reference/process/github.md)。
 
 ## 1. 两类待办池
@@ -22,7 +22,7 @@ issue 是任务、bug 与方向的载体；PR 通过 `Closes #N` / `Refs #N` 与
 
 ```console
 gh issue list --state all --search "<关键词> in:title,body" --limit 20
-gh issue list --state all --label c:vunac --search "<关键词>" --limit 20
+gh api "repos/vuna-lang/vuna/issues?issue_field_values=Package:vunac&state=open" --jq '.[].number'
 ```
 
 - 已有相同 issue：评论补充信息，不新建。
@@ -36,7 +36,8 @@ gh issue list --state all --label c:vunac --search "<关键词>" --limit 20
 1. 在 issue 里和用户确认背景、目标 / 非目标、方案、验收标准。
 2. 补齐元信息：
    - issue type：`gh issue edit <n> --type Bug|Feature|Chore|Refactor|Perf|Docs|Test|Epic`
-   - `c:<pkg>`：涉及的 workspace 包，可多个（如 `c:vunac`、`c:toolkit-core`）
+   - Package 字段：`scripts/github/issue.sh package <n> <pkg>[,<pkg>...]`（涉及的 workspace 包，
+     可多个，如 `vunac,toolkit-core`）
    - 优先级：`scripts/github/issue.sh priority <n> P0..P3`（字段里显示 Urgent / High / Medium / Low）
    - milestone：按需
 3. 建立关系（全部原生）：
@@ -56,7 +57,7 @@ gh issue list --state all --label c:vunac --search "<关键词>" --limit 20
 ## 方案要点
 ## 验收标准
 ## 影响面
-- c:<pkg>:
+- Package:
 ## 来源
 ```
 
@@ -99,7 +100,7 @@ gh issue list --search 'status:todo'
 gh issue list --type Epic
 gh issue list --label needs-refinement --state open
 gh issue list --milestone "native 自举"
-gh issue list --label c:vunac --state all --search "elab in:title,body"
+gh api "repos/vuna-lang/vuna/issues?issue_field_values=Package:vunac&state=open" --jq '.[].number'
 scripts/github/issue.sh show <n>
 gh issue view <n> --comments
 ```

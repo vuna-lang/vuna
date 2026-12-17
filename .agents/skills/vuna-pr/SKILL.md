@@ -55,8 +55,8 @@ scripts/github/pr.sh wait <n>
 ```
 
 - 完整 PR 门禁由 CI 在开 PR 后执行；本地只做改动面验收，失败时再按失败项复现。
-- 必需检查是 `verify / gate`；`pr-triage` 自动维护 `type:*`、`kind` 与 `c:<pkg>`，
-  门禁选择用 `--changed` 的包图，不看这些标签。
+- 必需检查是 `verify / gate`；门禁选择只用 `--changed` 的包图与 profile，PR 不带类型 / kind /
+  包归属标签。
 - 不手工加 `main` / `bump` profile；手动 `gh workflow run verify.yml --ref <branch>` 等价于
   `bump` 全量（不能选 `main`）。
 - `backend` / `native` 不进 PR 门禁；改后端时本地跑
@@ -126,7 +126,7 @@ ruleset 保留 admin 角色 bypass（发布与 break-glass 用），普通改动
 - 编号 / 链接：
 - 分支 → main
 - 提交：<sha> <subject> …
-- 标签：type / kind / c:<pkg> / 手动 gate
+- 标签：no-issue / blocked / …（人工）
 - 门禁：verify / gate 绿，或失败项与原因
 - 状态：auto-merge 已开启自动合并 / 队列 position N / 已合并 <sha> / 已 hold（原因）
 ```

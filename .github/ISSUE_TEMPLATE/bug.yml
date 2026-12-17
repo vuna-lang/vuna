@@ -37,6 +37,6 @@ body:
     id: scope
     attributes:
       label: 影响面
-      description: 涉及的 `c:<pkg>`；不确定可以留空，triage 时补。
+      description: 涉及的 workspace 包（如 `vunac`、`toolkit-core`）与路径；精炼时写进原生 `Package` 字段。不确定可以留空，triage 时补。
     validations:
       required: false
