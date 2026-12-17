@@ -510,7 +510,7 @@ sidecarInventoryLine dir sidecar =
     ""
     sidecar.scCost
     sidecar.scMatrix
-    []
+    sidecar.scTags
     (append ["tests"] sidecar.scAreas)
     []
     (TStage.stageNames (sidecarStages sidecar))
@@ -814,7 +814,7 @@ discoverSidecar opts pkg testsDir rel =
         do
           skip <- probeSidecar sidecar
           let scoped = { sidecar | scSkip = skip }
-          pure (if matchesSidecarFilter opts.pkgFilters scoped.scName then Just scoped else Nothing)
+          pure (if matchesSidecarFilter opts.pkgFilters scoped then Just scoped else Nothing)
 
 -- | 内部：sidecar 名归到 owner 下（`[case].name` 已带 owner 前缀时原样保留）。
 scopeSidecar : String -> CaseToml.Sidecar -> CaseToml.Sidecar
@@ -824,11 +824,14 @@ scopeSidecar owner sidecar =
   else
     { sidecar | scName = "${owner}/${sidecar.scName}" }
 
--- | 内部：sidecar 过滤（空 = 全部；非空对完整 case 名 做子串匹配）。
-matchesSidecarFilter : List String -> String -> Bool
+-- | 内部：sidecar 过滤（空 = 全部；非空对完整 case 名与 `[case] tags` 做子串匹配）。
+matchesSidecarFilter : List String -> CaseToml.Sidecar -> Bool
 matchesSidecarFilter [] _ = True
-matchesSidecarFilter (pat :: rest) id =
-  if contains pat id then True else matchesSidecarFilter rest id
+matchesSidecarFilter (pat :: rest) sidecar =
+  if contains pat "${sidecar.scName} ${join " " sidecar.scTags}" then
+    True
+  else
+    matchesSidecarFilter rest sidecar
 
 -- | 内部：`requires` / `requires-env` 探针；缺任一项给 skip 原因。
 probeSidecar : {r : Row} -> CaseToml.Sidecar -> Eff (EffLabel EnvOp :: EffLabel ProcessOp :: r) (Maybe String)
@@ -995,7 +998,10 @@ record SideCtx where
 sidecarCase : SideCtx -> Int -> CaseToml.Sidecar -> TCase.Case
 sidecarCase sctx cap sidecar =
   let
-    tags = append ["sidecar", "area:tests"] (map (\a => "area:${a}") sidecar.scAreas)
+    tags =
+      append
+        ["sidecar", "area:tests"]
+        (append sidecar.scTags (map (\a => "area:${a}") sidecar.scAreas))
     meta =
       TCase.Meta
         tags

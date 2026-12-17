@@ -47,6 +47,8 @@ export record Sidecar where
   scSkip : Maybe String
   -- | 成本层（缺省 `fast`）。
   scCost : String
+  -- | 额外 tag（`[case].tags`）。
+  scTags : List String
   -- | 额外 tag（写成 `area:<名>` 进 meta）。
   scAreas : List String
   -- | 矩阵分类（缺省 `tool`）。
@@ -89,6 +91,7 @@ brokenAt id dir pkg cwd msg =
     Nothing
     "fast"
     []
+    []
     "tool"
     []
     []
@@ -115,6 +118,7 @@ parseSidecar caseDir pkgDir text =
         (Just msg)
         Nothing
         "fast"
+        []
         []
         "tool"
         []
@@ -143,6 +147,7 @@ buildSidecar caseDir pkgDir entries =
         Nothing => target
     timeout = fromMaybe 0 (entryInt ["policy"] "timeout" entries)
     cost = fromMaybe "fast" (entryStr ["case"] "cost" entries)
+    tags = entryStrs ["case"] "tags" entries
     areas = entryStrs ["case"] "areas" entries
     matrix = fromMaybe "tool" (entryStr ["case"] "matrix" entries)
     requires = entryStrs ["case"] "requires" entries
@@ -170,6 +175,7 @@ buildSidecar caseDir pkgDir entries =
     err
     Nothing
     cost
+    tags
     areas
     matrix
     requires
@@ -213,7 +219,7 @@ unknownKeyErrors ((TomlEntry sec key _ line) :: rest) =
 -- | 内部：各段允许的键。
 allowedKey : List String -> String -> Bool
 allowedKey ["case"] key =
-  member key ["name", "executor", "cost", "areas", "matrix", "requires", "requires-env"]
+  member key ["name", "executor", "cost", "tags", "areas", "matrix", "requires", "requires-env"]
 allowedKey ["input"] key = member key ["package", "cwd", "root", "fixture"]
 allowedKey ["policy"] key = member key ["timeout", "isolation"]
 allowedKey ["cross"] key = key == "of"
