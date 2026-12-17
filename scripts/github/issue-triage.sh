@@ -2,12 +2,15 @@
 # issue 打开时的原生元数据同步：标题前缀 -> issue type；epic 进入 Todo；
 # 没有类型且未标记的 issue 补 needs-refinement。
 #
+# 标题前缀：`[bug]` / `[feat]` 等方括号写法，或 `fix(native):` / `perf(cost):` 等
+# Conventional Commits 写法。
+#
 # 用法:
 #   scripts/github/issue-triage.sh <owner/repo> <issue-number> <action>
 set -euo pipefail
 
 usage() {
-  sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
@@ -42,11 +45,21 @@ type=$(jq -r .type <<<"$meta")
 status=$(jq -r .status <<<"$meta")
 
 type_for_title() {
-  case "$1" in
-    "[bug]"*) echo "Bug" ;;
-    "[feat]"* | "[feature]"*) echo "Feature" ;;
-    "[chore]"*) echo "Chore" ;;
-    "[epic]"*) echo "Epic" ;;
+  local prefix
+  prefix=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')
+  case "$prefix" in
+    "["*) prefix=${prefix%%"]"*} prefix=${prefix#"["} ;;
+    *) prefix=${prefix%%:*} prefix=${prefix%%(*} ;;
+  esac
+  case "$prefix" in
+    bug | fix) echo "Bug" ;;
+    feat | feature) echo "Feature" ;;
+    chore | ci | build | style) echo "Chore" ;;
+    refactor) echo "Refactor" ;;
+    perf) echo "Perf" ;;
+    docs) echo "Docs" ;;
+    test) echo "Test" ;;
+    epic) echo "Epic" ;;
     *) return 1 ;;
   esac
 }

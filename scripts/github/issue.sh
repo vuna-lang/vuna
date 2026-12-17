@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # issue 原生元数据的统一入口。
 #
-# status / priority / relates-to 没有 gh 原生 flag，走 REST；其余关系直接用 gh：
+# status / priority / package / relates-to 没有 gh 原生 flag，走 REST；其余关系直接用 gh：
 #   gh issue edit <n> --type Epic | --parent <p> | --add-sub-issue <c> | --add-blocked-by <m>
 #   gh issue close <n> --reason duplicate --duplicate-of <m>
 #
@@ -9,14 +9,16 @@
 #   scripts/github/issue.sh [--repo OWNER/REPO] show <n>
 #   scripts/github/issue.sh [--repo OWNER/REPO] status <n> <状态> [--duplicate-of <m>]
 #   scripts/github/issue.sh [--repo OWNER/REPO] priority <n> <级别>
+#   scripts/github/issue.sh [--repo OWNER/REPO] package <n> <pkg>[,<pkg>...]
 #   scripts/github/issue.sh [--repo OWNER/REPO] relate <n> <m>
 #
 # 状态: backlog | todo | in-progress | in-review | done | not-planned | duplicate
 # 优先级: P0..P3 或 Urgent | High | Medium | Low（Priority 字段里显示为后者）
+# 包: workspace 成员包名，写进原生 Package 多选字段（逗号分隔，整体替换）
 set -euo pipefail
 
 usage() {
-  sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 die() {
@@ -83,6 +85,12 @@ priority_field_id() {
       jq -r '.[] | select(.name == "Priority") | .id'
 }
 
+# 原生 Package 多选字段的完整定义（含 options），org 与 user 两种归属都试。
+package_field() {
+  gh api "orgs/$owner/issue-fields" 2>/dev/null ||
+    gh api "users/$owner/issue-fields"
+}
+
 issue_id() {
   gh api "repos/$repo/issues/$1" --jq .id
 }
@@ -115,6 +123,7 @@ cmd_show() {
     status: (.status.name // "-"),
     type: (.type.name // "-"),
     priority: ([.issue_field_values[]? | select(.issue_field_name == "Priority") | (.single_select_option.name // (.value | tostring))] | first // "-"),
+    package: (([.issue_field_values[]? | select(.issue_field_name == "Package") | .multi_select_options[]?.name] | join(", ")) | if . == "" then "-" else . end),
     subs: (.sub_issues_summary.completed | tostring) + "/" + (.sub_issues_summary.total | tostring)
   }')
   relations=$(gh issue view "$n" --repo "$repo" --json parent,blockedBy,blocking)
@@ -126,6 +135,7 @@ cmd_show() {
     "$(jq -r .status <<<"$issue")" \
     "$(jq -r .type <<<"$issue")" \
     "$(jq -r .priority <<<"$issue")"
+  echo "package: $(jq -r .package <<<"$issue")"
   parent=$(jq -r '.parent.number // 0' <<<"$relations")
   [ "$parent" != "0" ] && echo "parent: #$parent"
   echo "sub-issues: $(jq -r .subs <<<"$issue")"
@@ -189,6 +199,34 @@ cmd_priority() {
   echo "#$n priority -> $name"
 }
 
+cmd_package() {
+  local n=${1:?package 需要 issue 号} list=${2:?package 需要至少一个包名}
+  local fields field valid valid_list names=() name joined payload value
+  fields=$(package_field)
+  field=$(jq -r '.[] | select(.name == "Package") | .id' <<<"$fields")
+  [ -n "$field" ] || die "找不到 Package 字段；先跑 scripts/github/issue-fields.sh --sync"
+  valid=$(jq -r '[.[] | select(.name == "Package") | .options[].name] | join(", ")' <<<"$fields")
+  valid_list=$(jq -r '.[] | select(.name == "Package") | .options[].name' <<<"$fields")
+
+  IFS=',' read -r -a names <<<"$list"
+  for name in "${names[@]}"; do
+    name=${name//[[:space:]]/}
+    [ -n "$name" ] || die "包名不能为空：$list"
+    printf '%s\n' "$valid_list" | grep -qxF "$name" || die "未知包 $name；可选: $valid"
+  done
+
+  value=$(printf '%s\n' "${names[@]}" | jq -R . | jq -s -c .)
+  payload=$(jq -n --argjson field "$field" --argjson value "$value" \
+    '{issue_field_values: [{field_id: $field, value: $value}]}')
+  # 多选字段只能整体替换：先删旧值（没有值时为 404），再 POST 新数组。
+  gh api -X DELETE "repos/$repo/issues/$n/issue-field-values/$field" >/dev/null 2>&1 || true
+  printf '%s' "$payload" |
+    gh api -X POST "repos/$repo/issues/$n/issue-field-values" --input - >/dev/null
+
+  joined=$(printf ', %s' "${names[@]}")
+  echo "#$n package -> ${joined#, }"
+}
+
 cmd_relate() {
   local n=${1:?relate 需要 issue 号} m=${2:?relate 需要目标 issue 号} id
   id=$(issue_id "$m")
@@ -200,6 +238,7 @@ case "$cmd" in
   show) cmd_show "$@" ;;
   status) cmd_status "$@" ;;
   priority) cmd_priority "$@" ;;
+  package) cmd_package "$@" ;;
   relate) cmd_relate "$@" ;;
   *)
     die "未知子命令 $cmd"
