@@ -15,9 +15,7 @@ entry = "Apps.Debug.BuiltinArtifact"
 entry = "Apps.Debug.NativeIr"
 
 [export]
-modules = [
-  "Vunac.Driver.Entry",
-]
+modules = ["Vunac.Driver.Entry"]
 
 [app-dependencies]
 vuna-base = "../../shared/base"

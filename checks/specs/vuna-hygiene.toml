@@ -1,7 +1,14 @@
 [check]
 name = "vuna-hygiene"
 cost = "fast"
-tags = ["kind:static", "side:compiler", "side:tools", "kind:ci", "kind:meta", "kind:test"]
+tags = [
+  "kind:static",
+  "side:compiler",
+  "side:tools",
+  "kind:ci",
+  "kind:meta",
+  "kind:test",
+]
 weight = 95
 timeout = 300
 requires = ["treefmt", "vuna-lint"]

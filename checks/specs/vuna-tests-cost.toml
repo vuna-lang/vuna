@@ -3,7 +3,14 @@ name = "vuna-tests-cost"
 cost = "fast"
 tags = ["kind:test", "warm:tools", "pkg:vuna-cost", "only:pr", "only:merge"]
 weight = 75
-requires = ["vuna-test", "vuna", "vuna-cost", "vuna-dev", "exec-path", "bootstrap"]
+requires = [
+  "vuna-test",
+  "vuna",
+  "vuna-cost",
+  "vuna-dev",
+  "exec-path",
+  "bootstrap",
+]
 description = "cost area 切片（模块 case；该包没有独立 sidecar）"
 
 [module]

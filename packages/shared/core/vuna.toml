@@ -7,6 +7,4 @@
 name = "core"
 
 [export]
-modules = [
-  "Core",
-]
+modules = ["Core"]

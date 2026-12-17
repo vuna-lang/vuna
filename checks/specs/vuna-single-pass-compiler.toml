@@ -8,6 +8,11 @@ requires = ["vunac"]
 description = "compiler 侧：带导出面的包一遍精化"
 
 [[observe]]
-exec = ["sh", "checks/vuna-single-pass.sh", "$OUT", "packages/compiler/vunac-driver"]
+exec = [
+  "sh",
+  "checks/vuna-single-pass.sh",
+  "$OUT",
+  "packages/compiler/vunac-driver",
+]
 merge = true
 exit = 0

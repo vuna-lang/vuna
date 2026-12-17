@@ -1,9 +1,32 @@
 [check]
 name = "vuna-toolchain-smoke"
 cost = "standard"
-tags = ["kind:package", "warm:tools", "pkg:vuna-toolkit-core", "pkg:vuna-toolkit-semantic", "pkg:vuna-toolchain", "pkg:vuna-cli", "pkg:vuna-fmt", "pkg:vuna-lint", "pkg:vuna-lsp", "pkg:vuna-repl", "pkg:vuna-test", "pkg:vuna-dev", "pkg:vuna-json", "pkg:vuna-plugin-kit"]
+tags = [
+  "kind:package",
+  "warm:tools",
+  "pkg:vuna-toolkit-core",
+  "pkg:vuna-toolkit-semantic",
+  "pkg:vuna-toolchain",
+  "pkg:vuna-cli",
+  "pkg:vuna-fmt",
+  "pkg:vuna-lint",
+  "pkg:vuna-lsp",
+  "pkg:vuna-repl",
+  "pkg:vuna-test",
+  "pkg:vuna-dev",
+  "pkg:vuna-json",
+  "pkg:vuna-plugin-kit",
+]
 weight = 70
-requires = ["vuna", "vuna-fmt", "vuna-lint", "vuna-test", "vuna-dev", "vuna-repl", "exec-path"]
+requires = [
+  "vuna",
+  "vuna-fmt",
+  "vuna-lint",
+  "vuna-test",
+  "vuna-dev",
+  "vuna-repl",
+  "exec-path",
+]
 description = "工具链 native 产物组装冒烟（7 条功能路径，不重复 pack）"
 
 [[observe]]

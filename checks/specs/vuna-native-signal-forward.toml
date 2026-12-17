@@ -1,7 +1,13 @@
 [check]
 name = "vuna-native-signal-forward"
 cost = "standard"
-tags = ["kind:backend", "pkg:vunac-native", "pkg:vuna-cli", "only:pr", "only:merge"]
+tags = [
+  "kind:backend",
+  "pkg:vunac-native",
+  "pkg:vuna-cli",
+  "only:pr",
+  "only:merge",
+]
 weight = 4
 requires = ["alt-native", "vuna-dev"]
 subject = "native"
