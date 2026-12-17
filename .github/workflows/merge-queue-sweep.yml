@@ -40,22 +40,4 @@ jobs:
           # 重跑被取消的 suite 用仓库 token（带 actions: write），入队仍用 AUTOMERGE_TOKEN。
           ACTIONS_TOKEN: ${{ github.token }}
           TRIGGER_PRS: ${{ join(github.event.workflow_run.pull_requests.*.number, ' ') }}
-        run: |
-          set -euo pipefail
-          # 最后一个 required check 刚完成时 mergeStateStatus 可能仍是 UNKNOWN；等触发
-          # 运行的 PR 落定再扫，否则会被当成“未绿”跳过（#220/#221/#222 的实际问题）。
-          for _ in 1 2 3 4 5 6 7 8 9; do
-            unknown=0
-            for pr in ${TRIGGER_PRS:-}; do
-              ms=$(gh pr view "$pr" --repo "$GITHUB_REPOSITORY" \
-                --json mergeStateStatus --jq .mergeStateStatus)
-              if [ "$ms" = "UNKNOWN" ]; then
-                unknown=1
-              fi
-            done
-            if [ "$unknown" -eq 0 ]; then
-              break
-            fi
-            sleep 10
-          done
-          scripts/github/merge-queue.sh sweep
+        run: scripts/github/merge-queue.sh sweep-with-wait
