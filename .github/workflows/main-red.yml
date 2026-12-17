@@ -23,6 +23,7 @@ jobs:
     # PR 的 ci 运行 head_branch 是特性分支；这里只处理落到 main 的 push / 手动运行。
     if: github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event != 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: update main-red issue
         env:
@@ -106,15 +107,15 @@ jobs:
               --label "$label" --label ci)
             issue=${url##*/}
             priority_field=$(gh api "orgs/${REPO%%/*}/issue-fields" \
-              --jq '.[] | select(.name == "Priority") | .id')
+              --jq '.[] | select(.name == "Priority") | .id' 2>/dev/null || true)
             if [ -z "$priority_field" ]; then
               priority_field=$(gh api "users/${REPO%%/*}/issue-fields" \
-                --jq '.[] | select(.name == "Priority") | .id')
+                --jq '.[] | select(.name == "Priority") | .id' 2>/dev/null || true)
             fi
-            payload=$(jq -n --argjson field "$priority_field" '{
+            payload=$(jq -n --argjson field "${priority_field:-null}" '{
               status: "Todo",
               type: "Bug",
-              issue_field_values: [{field_id: $field, value: "Urgent"}]
+              issue_field_values: (if $field == null then [] else [{field_id: $field, value: "Urgent"}] end)
             }')
             printf '%s' "$payload" |
               gh api -X PATCH "repos/$REPO/issues/$issue" --input - >/dev/null
