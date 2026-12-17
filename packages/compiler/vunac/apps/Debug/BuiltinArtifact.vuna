@@ -1,8 +1,8 @@
--- | `vunac` 的备用入口：把 `packages/shared/core` 的精化产物生成为 Vuna 模块。
+-- | `vunac` 的备用入口：把 `packages/shared/prelude` 的精化产物生成为 Vuna 模块。
 --
 -- 产物是 `ElabUnit` 的规范编码（`encElabUnit`）：它随编译器二进制分发，冷启动时
 -- 直接解码成已精化的内建模块，不再 parse / resolve / elab `Core.vuna`。产物是构建
--- 输出（不入库）；`packages/shared/core/lib/Core.vuna` 是唯一真源，`checks.vuna-builtin-artifact`
+-- 输出（不入库）；`packages/shared/prelude/lib/Core.vuna` 是唯一真源，`checks.vuna-builtin-artifact`
 -- 守生成器的可重复性与载荷卫生。
 --
 -- 入口与 `Main` 分开：`vunac pack --entry apps/Debug/BuiltinArtifact.vuna` 走同一条
@@ -216,8 +216,8 @@ renderSurfaceModule exports fixities =
     ++ "import Base\n"
     ++ "\n"
     ++ "-- | `Core` 的工具侧表面投影（构建期生成，不要手改）：导出表 + fixity。\n"
-    ++ "-- 真源：`packages/shared/core/lib/Core.vuna`；生成：\n"
-    ++ "-- `vunac builtin-artifact --pkg packages/shared/core --out <CoreState> --surface-out <本文件>`。\n"
+    ++ "-- 真源：`packages/shared/prelude/lib/Core.vuna`；生成：\n"
+    ++ "-- `vunac builtin-artifact --pkg packages/shared/prelude --out <CoreState> --surface-out <本文件>`。\n"
     ++ "export coreExports : List (String, String, String, String)\n"
     ++ "coreExports =\n"
     ++ renderExports exports
@@ -257,7 +257,7 @@ renderModule digest payload =
   "module Vunac.Builtin.CoreState where\n"
     ++ "\n"
     ++ "-- | 语言内建层 `Core` 的精化产物（构建期生成，不要手改）。\n"
-    ++ "-- 生成：`vunac builtin-artifact --pkg packages/shared/core --out packages/compiler/vunac-driver/lib/Vunac/Builtin/CoreState.vuna`。\n"
+    ++ "-- 生成：`vunac builtin-artifact --pkg packages/shared/prelude --out packages/compiler/vunac-driver/lib/Vunac/Builtin/CoreState.vuna`。\n"
     ++ "export coreStateCodec : String\n"
     ++ "coreStateCodec = \"elab-unit 2\"\n"
     ++ "\n"

@@ -21,7 +21,7 @@ fi
 : "${VUNA_TOOLCHAIN:?VUNA_TOOLCHAIN 未设置}"
 
 BASE=${VUNA_BASE:-$PWD/packages/shared/base}
-CORE=$PWD/packages/shared/core/lib/Core.vuna
+CORE=$PWD/packages/shared/prelude/lib/Core.vuna
 METRICS=checks/data/vuna-cost-metrics.tsv
 UNMODELED=checks/data/vuna-cost-unmodeled.tsv
 PROBE_SRC=checks/fixtures/vuna-cost-probe/apps/Main.vuna
@@ -84,7 +84,7 @@ check_keys() {
         case "$form" in
           *:*)
             acc=${form#*:}
-            grep -rqE "^export ${acc} :" "$BASE/lib" packages/shared/core/lib ||
+            grep -rqE "^export ${acc} :" "$BASE/lib" packages/shared/prelude/lib ||
               fail "$type: builtin accessor not found: $acc"
             ;;
           *)

@@ -19,9 +19,9 @@ exec = [
 merge = true
 exit = 0
 
-# `core` 是编译器侧的内建层真源：没有任何包声明 `core` 依赖
+# `vuna-prelude` 是编译器侧的内建层真源：没有任何包声明它的依赖
 # （`Core` 由 Loader 内建注入），所以它不在 vunac 的依赖闭包里，必须单列。
 [[observe]]
-exec = ["$VUNAC", "check", "--lib", "--deny-warnings", "packages/shared/core"]
+exec = ["$VUNAC", "check", "--lib", "--deny-warnings", "packages/shared/prelude"]
 merge = true
 exit = 0

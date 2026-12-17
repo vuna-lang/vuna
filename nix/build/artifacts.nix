@@ -19,7 +19,7 @@ let
 in
 rec {
   # 生成器自身的构建占位：`BuiltinArtifact` 静态 import 驱动，驱动又 import
-  # `Vunac.Builtin.CoreState`。生成器只编译 `packages/shared/core`（`packageOwnsBuiltin` 为真），
+  # `Vunac.Builtin.CoreState`。生成器只编译 `packages/shared/prelude`（`packageOwnsBuiltin` 为真），
   # 不会读 payload，所以占位模块足以打破「生成器依赖自己的产物」这个环。
   coreStateStub = pkgs.writeText "Vunac-Builtin-CoreState-stub.vuna" ''
     module Vunac.Builtin.CoreState where
@@ -38,7 +38,7 @@ rec {
   # `$out/bin/vunac`；`src-vuna-core-state` 与 devShell / 构建派生在仓库根布局里运行它生成真实产物。
   src-vuna-builtin-artifact = mkStage {
     name = "src-vuna-builtin-artifact-${version}";
-    description = "generate Vunac.Builtin.CoreState from packages/shared/core";
+    description = "generate Vunac.Builtin.CoreState from packages/shared/prelude";
     mainProgram = "vunac";
     build = ''
       mkdir -p "$out/bin"
@@ -56,22 +56,22 @@ rec {
     '';
   };
 
-  # 真正的内建 `Core` 产物：构建期从 `packages/shared/core` 生成，不入库。
+  # 真正的内建 `Core` 产物：构建期从 `packages/shared/prelude` 生成，不入库。
   # 一份完整精化接口（编译器用），一份表面投影（导出表 + fixity，工具链用）；同一次精化、
   # 同一份真源。
   src-vuna-core-state =
     pkgs.runCommand "src-vuna-core-state-${version}"
       {
-        meta.description = "generated Core artifacts from packages/shared/core (elab unit + tool surface)";
+        meta.description = "generated Core artifacts from packages/shared/prelude (elab unit + tool surface)";
       }
       ''
         mkdir -p "$out"
-        cp -r ${srcFor "core" closure.core}/packages packages
+        cp -r ${srcFor "prelude" closure.prelude}/packages packages
         chmod -R u+w packages
         export VUNA_ELAB_FULL=1
         export VUNA_PKG_STATE="$TMPDIR/state"
         mkdir -p "$VUNA_PKG_STATE"
-        ${src-vuna-builtin-artifact}/bin/vunac --pkg packages/shared/core \
+        ${src-vuna-builtin-artifact}/bin/vunac --pkg packages/shared/prelude \
           --out "$out/CoreState.vuna" \
           --surface-out "$out/CoreSurface.vuna"
       '';
