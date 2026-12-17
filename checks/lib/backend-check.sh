@@ -187,9 +187,12 @@ matches_filter() {
 # 会让所有成员的接口与中间态留在同一个堆里（native 侧 live 集到 10 GB 量级），见
 # docs/reference/backends/native-selfhost.md「跑 conformance」。
 workspace_members() {
-  sed -n 's/^[[:space:]]*members[[:space:]]*=[[:space:]]*\[\(.*\)\].*/\1/p' "$repo/vuna.toml" |
+  # 兼容单行与多行两种 `members = [...]` 写法。
+  sed -n '/^[[:space:]]*members[[:space:]]*=[[:space:]]*\[/,/\]/p' "$repo/vuna.toml" |
     tr ',' '\n' |
-    sed -e 's/^[[:space:]]*"//' -e 's/"[[:space:]]*$//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' |
+    sed -e 's/.*members[[:space:]]*=[[:space:]]*\[//' -e 's/\].*//' \
+      -e 's/^[[:space:]]*"//' -e 's/"[[:space:]]*$//' \
+      -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' |
     sed '/^$/d'
 }
 
