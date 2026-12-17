@@ -83,7 +83,7 @@ jobs:
           fi
 
           hold=""
-          if printf '%s\n' "$labels" | grep -Eq '^(blocked|needs-info|wontfix)$'; then
+          if printf '%s\n' "$labels" | grep -Eq '^(blocked|needs-info)$'; then
             hold=yes
           fi
 

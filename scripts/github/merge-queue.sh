@@ -353,7 +353,7 @@ case "$cmd" in
             ($p.mergeQueueEntry.state // "-"),
             ($p.mergeQueueEntry.estimatedTimeToMerge // "-" | tostring),
             ([ $p.labels.nodes[].name
-               | select(. == "blocked" or . == "needs-info" or . == "wontfix") ] | join(",")),
+               | select(. == "blocked" or . == "needs-info") ] | join(",")),
             ([ $p.commits.nodes[0].commit.statusCheckRollup.contexts.nodes[]?
                | if .__typename == "CheckRun"
                  then select(.conclusion != null and .conclusion != "SUCCESS"
@@ -463,7 +463,7 @@ case "$cmd" in
             ($p.autoMergeRequest != null | tostring),
             ($p.mergeStateStatus // "UNKNOWN"),
             ([ $p.labels.nodes[].name
-               | select(. == "blocked" or . == "needs-info" or . == "wontfix") ] | first // ""),
+               | select(. == "blocked" or . == "needs-info") ] | first // ""),
             ($p.headRefName // "")
           ] | join("\u001f")' <<<"$s")
       IFS=$'\x1f' read -r state draft in_queue armed ms hold head_ref <<<"$row"
