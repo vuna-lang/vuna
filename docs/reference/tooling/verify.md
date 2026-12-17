@@ -49,14 +49,14 @@
 
 profile 是一组预算内的选择规则，不是检查清单：
 
-| profile     | 场景                                   | 包含                                               | 改动传播                    | 预算              |
-| ----------- | -------------------------------------- | -------------------------------------------------- | --------------------------- | ----------------- |
-| `edit`      | 本地编辑循环                           | `fast`                                             | `seeds`（只认直接改动的包） | ≤ 2 min           |
-| `precommit` | 提交前                                 | `fast` + `standard`                                | `seeds`                     | ≤ 5 min（300 s）  |
-| `pr`        | PR 门禁                                | `fast` + `standard`                                | `closure`（反向闭包）       | ≤ 8 min（480 s）  |
-| `merge`     | 合并队列                               | `pr` + 命中的 `slow`                               | `closure`                   | ≤ 15 min（900 s） |
-| `main`      | 主分支推送兜底                         | 全部 `fast` + `standard`（`only:main`）            | `all`                       | 不限              |
-| `bump`      | bump PR（发布门禁；CI 的唯一全量门禁） | 全部登记项（不受 `only:*` 限制；挂起项走显式清单） | `all`                       | 不限              |
+| profile     | 场景                                        | 包含                                               | 改动传播                    | 预算              |
+| ----------- | ------------------------------------------- | -------------------------------------------------- | --------------------------- | ----------------- |
+| `edit`      | 本地编辑循环                                | `fast`                                             | `seeds`（只认直接改动的包） | ≤ 2 min           |
+| `precommit` | 提交前                                      | `fast` + `standard`                                | `seeds`                     | ≤ 5 min（300 s）  |
+| `pr`        | PR 门禁                                     | `fast` + `standard`                                | `closure`（反向闭包）       | ≤ 8 min（480 s）  |
+| `merge`     | 合并队列                                    | `pr` + 命中的 `slow`                               | `closure`                   | ≤ 15 min（900 s） |
+| `main`      | 主分支推送兜底                              | 全部 `fast` + `standard`（`only:main`）            | `all`                       | 不限              |
+| `bump`      | bump 批次（merge_group；CI 的唯一全量门禁） | 全部登记项（不受 `only:*` 限制；挂起项走显式清单） | `all`                       | 不限              |
 
 **改动传播**是 `--changed REV` 的选择口径，计划与执行用同一份：
 
@@ -106,7 +106,7 @@ exit = 0
   `deferred`——后者任何 profile 都不选，只有 `--check` 能手动跑，用在「已知长期红、还没修完」
   的检查上。写错的名字不会被任何 profile 选中、检查会静默失效，`verify validate` 拒绝未知取值。
 - `bump` 是**不看 `only:*`** 的全量 profile：它选择全部登记项，唯一的例外是 `deferred`，
-  也是发布前在 bump PR 上跑的唯一全量门禁。每一条 `deferred` 都必须在
+  也是发布前在 merge_group 的 bump 批次上跑的唯一全量门禁。每一条 `deferred` 都必须在
   `checks/data/release-omissions.toml` 里带 issue 登记；漏登记（静默漏检）与修好后没删条目
   （清单过期）都会被 `verify validate` 拒绝。
 - `shard` / `warm:*`：是否可切分、执行前预热组。
