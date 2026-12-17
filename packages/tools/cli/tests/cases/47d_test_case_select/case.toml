@@ -60,7 +60,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/m38-backedge/root\" --pkg-tests-only --cache-dir \"$TMPDIR/backedge-cache\" 2>&1"]
+exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/m38-backedge/root\" --no-family --cache-dir \"$TMPDIR/backedge-cache\" 2>&1"]
 merge = true
 timeout = 300
 exit = 0

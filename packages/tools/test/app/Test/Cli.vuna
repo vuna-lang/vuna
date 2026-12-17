@@ -154,14 +154,14 @@ testRun parsed jobs timeout exec dir =
                 Just pkg =>
                   do
                     hasTest <- pathExistsDir "${packageDir pkg}/tests"
-                    if hasTest || List.length workspace.workspaceMembers > 0 then runCombined parsed jobs timeout exec (flagSet parsed "pkg-tests-only") (skipPkgTests parsed) (pkg :: workspace.workspaceMembers) dir else toolError "test directory not found: ${packageDir pkg}/tests"
+                    if hasTest || List.length workspace.workspaceMembers > 0 then runCombined parsed jobs timeout exec (flagSet parsed "no-family") (skipNonFamilyPhase parsed) (pkg :: workspace.workspaceMembers) dir else toolError "test directory not found: ${packageDir pkg}/tests"
                 Nothing =>
                   case workspace.workspaceMembers of
                     [] => toolFailure "workspace has no packages"
-                    pkgs => runCombined parsed jobs timeout exec (flagSet parsed "pkg-tests-only") (skipPkgTests parsed) pkgs dir
+                    pkgs => runCombined parsed jobs timeout exec (flagSet parsed "no-family") (skipNonFamilyPhase parsed) pkgs dir
 
 -- ---------------------------------------------------------------
--- `--all`：workspace 成员（family + 包内模块 case / sidecar）
+-- `--all`：workspace 成员（family sidecar + 独立 sidecar + 模块 case）
 -- ---------------------------------------------------------------
 -- | 内部：`--all` 入口。
 allTests : {r : Row} -> Parsed -> Int -> Int -> String -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Int
@@ -173,7 +173,7 @@ allTests parsed jobs timeout exec =
       pkgsR <- workspacePackages "."
       case pkgsR of
         ErrC e => toolFailure (diagText e)
-        OkC pkgs => runCombined parsed jobs timeout exec (flagSet parsed "pkg-tests-only") (skipPkgTests parsed) pkgs "."
+        OkC pkgs => runCombined parsed jobs timeout exec (flagSet parsed "no-family") (skipNonFamilyPhase parsed) pkgs "."
 
 -- | 内部：`--jobs N` 的进程 worker；不适用时给 `Nothing`（走单进程）。
 --
@@ -257,25 +257,24 @@ worstRc : Int -> List Int -> Int
 worstRc acc [] = acc
 worstRc acc (code :: rest) = worstRc (if code /= 0 then code else acc) rest
 
--- | 内部：是否跳过包内测试阶段（显式 `--no-pkg-tests`、audit，或只读 suite inventory）。
-skipPkgTests : Parsed -> Bool
-skipPkgTests parsed =
-  flagSet parsed "no-pkg-tests"
-    || flagSet parsed "audit"
-    || (flagSet parsed "inventory" && not (flagSet parsed "pkg-tests-only"))
+-- | 内部：是否跳过非 family 阶段（显式 `--family-only`、audit，或只读 family inventory）。
+skipNonFamilyPhase : Parsed -> Bool
+skipNonFamilyPhase parsed =
+  flagSet parsed "family-only"
+    || flagSet parsed "audit" || (flagSet parsed "inventory" && not (flagSet parsed "no-family"))
 
--- | 内部：包 / workspace 的统一入口：先跑包 manifest 的 family，再跑包内模块 case / sidecar。
+-- | 内部：包 / workspace 的统一入口：先跑包 manifest 的 family sidecar，再跑独立 sidecar 与模块 case。
 runCombined : {r : Row} -> Parsed -> Int -> Int -> String -> Bool -> Bool -> List Package -> String -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Int
-runCombined parsed jobs timeout exec pkgTestsOnly noPkgTests pkgs root =
+runCombined parsed jobs timeout exec noFamily skipCasesPhase pkgs root =
   do
     workerRc <- processWorkers parsed jobs
     case workerRc of
       Just rc => pure rc
-      Nothing => runCombinedHere parsed jobs timeout exec pkgTestsOnly noPkgTests pkgs root
+      Nothing => runCombinedHere parsed jobs timeout exec noFamily skipCasesPhase pkgs root
 
 -- | 内部：单进程执行（选择 / 分片 / 报告都在本进程内）。
 runCombinedHere : {r : Row} -> Parsed -> Int -> Int -> String -> Bool -> Bool -> List Package -> String -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Int
-runCombinedHere parsed jobs timeout exec pkgTestsOnly noPkgTests pkgs root =
+runCombinedHere parsed jobs timeout exec noFamily skipCasesPhase pkgs root =
   case suiteShardOf parsed of
     ErrC e => toolError (diagText e)
     OkC shard =>
@@ -292,7 +291,7 @@ runCombinedHere parsed jobs timeout exec pkgTestsOnly noPkgTests pkgs root =
                   OkC names =>
                     do
                       suiteRc <-
-                        if pkgTestsOnly then
+                        if noFamily then
                           pure 0
                         else
                           do
@@ -300,7 +299,7 @@ runCombinedHere parsed jobs timeout exec pkgTestsOnly noPkgTests pkgs root =
                             case suitesR of
                               ErrC e => toolError (diagText e)
                               OkC suites => runSuites parsed jobs timeout exec shard repeat seed names suites 0
-                      if noPkgTests then
+                      if skipCasesPhase then
                         pure suiteRc
                       else
                         do
