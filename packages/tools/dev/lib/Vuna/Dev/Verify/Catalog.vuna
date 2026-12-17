@@ -109,7 +109,6 @@ export record CheckSpec where
   checkEnv : List (String, String)
   checkEstimate : Int
   checkShard : Bool
-  checkSample : Bool
   -- | 预热组：`compiler`（默认）或 `tools`（需要 cost / lsp / repl / 产品面）。
   checkWarm : String
   checkOnly : List String
@@ -152,7 +151,7 @@ scopeSeedsOnly ScopeSeeds = True
 scopeSeedsOnly ScopeClosure = False
 scopeSeedsOnly ScopeAll = False
 
--- | 执行档案：允许的 cost、预算（秒，0 = 不限）、是否全量、是否带 slow 样本。
+-- | 执行档案：允许的 cost、预算（秒，0 = 不限）、是否全量。
 --
 -- `profileAllChecks` 关掉 `only:*` 限制：发布是登记的并集，唯一的例外是显式挂起
 -- （`only:deferred` + `checks/data/release-omissions.toml`）。其余 profile 只跑
@@ -162,7 +161,6 @@ export record Profile where
   profileCosts : List String
   profileBudget : Int
   profileScopeAll : Bool
-  profileSample : Bool
   profileParallel : Int
   profileDeferTo : String
   profileAllChecks : Bool
@@ -225,13 +223,13 @@ needEnvName other = other
 export profiles : List Profile
 profiles =
   [
-    Profile "edit" ["fast"] 120 False False 4 "precommit" False ScopeSeeds,
-    Profile "precommit" ["fast", "standard"] 300 False False 4 "pr" False ScopeSeeds,
-    Profile "pr" ["fast", "standard"] 480 False True 4 "merge" False ScopeClosure,
-    Profile "merge" ["fast", "standard", "slow"] 1080 False True 4 "main" False ScopeClosure,
-    Profile "main" ["fast", "standard"] 0 True False 4 "bump" False ScopeAll,
-    Profile "bump" ["fast", "standard", "slow"] 0 True False 4 "" True ScopeAll,
-    Profile "release" ["fast", "standard", "slow"] 0 True False 4 "" True ScopeAll
+    Profile "edit" ["fast"] 120 False 4 "precommit" False ScopeSeeds,
+    Profile "precommit" ["fast", "standard"] 300 False 4 "pr" False ScopeSeeds,
+    Profile "pr" ["fast", "standard"] 480 False 4 "merge" False ScopeClosure,
+    Profile "merge" ["fast", "standard", "slow"] 1080 False 4 "main" False ScopeClosure,
+    Profile "main" ["fast", "standard"] 0 True 4 "bump" False ScopeAll,
+    Profile "bump" ["fast", "standard", "slow"] 0 True 4 "" True ScopeAll,
+    Profile "release" ["fast", "standard", "slow"] 0 True 4 "" True ScopeAll
   ]
 
 -- | 按名字取 profile。
@@ -405,7 +403,7 @@ gateSpecOf dir fields select steps =
                                               let
                                                 kind = if isJust select then "test" else "static"
                                                 defaultCost = if isJust select then "standard" else "fast"
-                                              in OkC $ CheckSpec id (fromMaybe kind (tagValue "kind:" tags)) (fromMaybe defaultCost cost) requires (envPairsOf fields) (fromMaybe 60 weight) (memName "shard" tags) (memName "sample" tags) (fromMaybe "compiler" (tagValue "warm:" tags)) (tagValues "only:" tags) (triggersOfTags tags) "checks/specs/${dir}.toml" steps description select $ fromMaybe "anchor" subject
+                                              in OkC $ CheckSpec id (fromMaybe kind (tagValue "kind:" tags)) (fromMaybe defaultCost cost) requires (envPairsOf fields) (fromMaybe 60 weight) (memName "shard" tags) (fromMaybe "compiler" (tagValue "warm:" tags)) (tagValues "only:" tags) (triggersOfTags tags) "checks/specs/${dir}.toml" steps description select $ fromMaybe "anchor" subject
                                         )
                                   )
                             )

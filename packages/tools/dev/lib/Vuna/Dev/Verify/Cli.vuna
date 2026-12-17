@@ -226,7 +226,7 @@ checkCoverage spec =
     precommit =
       case profileOf "precommit" of
         Just p => p
-        Nothing => Profile "precommit" ["fast"] 0 False False 1 "" False ScopeSeeds
+        Nothing => Profile "precommit" ["fast"] 0 False 1 "" False ScopeSeeds
     bumpMissing =
       if isJust spec.checkSelect then
         False

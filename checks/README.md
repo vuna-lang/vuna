@@ -44,10 +44,10 @@ tag 同时承担三种职责：决定 check 的 `kind`、决定何时进入计�
 | `side:compiler` / `side:tools` | 改动落在该侧时进入；两侧都写表示两侧都进 |
 | `bootstrap` | `bootstrap.lock` 改动时进入 |
 | `only:<profile>` | 只在这些 profile 里跑，可重复；取值必须是存在的 profile 名或挂起标记 `deferred` |
-| `shard` / `sample` / `warm:tools` | 是否可自动切分、是否作为 `slow` 样本进 `pr` / `merge`、执行前是否需要工具面预热 |
+| `shard` / `warm:tools` | 是否可自动切分、执行前是否需要工具面预热 |
 
 触发词之间是**并集**：任一命中即进入计划。条目的成本档还要落在 profile 的 `cost` 允许集里
-（见 §3），两者都满足才真正执行。当前登记里没有条目使用 `shard` / `sample`，分片一律由
+（见 §3），两者都满足才真正执行。当前登记里没有条目使用 `shard`，分片一律由
 `[sidecar].shards` / `[module].shards` 给出。
 
 ### 执行面三选一
@@ -144,7 +144,7 @@ profile 是「预算内的选择规则」，不是检查清单。预算与选择
 | --- | --- | --- | --- | --- | --- |
 | `edit` | 本地编辑循环 | `fast` | 否 | 120 s | `precommit` |
 | `precommit` | 本地提交前 | `fast` + `standard` | 否 | 300 s | `pr` |
-| `pr` | PR 门禁 | `fast` + `standard`（+ `sample`） | 否 | 480 s | `merge` |
+| `pr` | PR 门禁 | `fast` + `standard` | 否 | 480 s | `merge` |
 | `merge` | 合并队列 | `fast` + `standard` + `slow` | 否 | 1080 s | `main` |
 | `main` | 主分支兜底 | `fast` + `standard` | 是（全选，仍看 `only:*`） | 不限 | `bump` |
 | `bump` | bump PR / 手动的全量门禁 | 全部 | 是（不看 `only:*`） | 不限 | — |
@@ -156,8 +156,7 @@ CI 的事件到 profile 的映射由 `.github/workflows/verify.yml` 固定：`pu
 
 现状口径：
 
-- **正确性优先**：`pr` 只跑 `fast` + `standard`（`slow` 仅按 `sample` 抽取，当前没有登记样本）；
-  `merge` 再加上 `slow` 与 `only:merge` 的全量项。
+- **正确性优先**：`pr` 只跑 `fast` + `standard`；`merge` 再加上 `slow` 与 `only:merge` 的全量项。
 - **非正确性检查降频**：性能、增长、成本模型、后端矩阵、产物与全量套件都在 `only:bump`
   或 `only:merge`；`vuna-perf-programs` / `vuna-artifacts` 是 `only:release`。
 - **perf / cost / growth 不进 PR**：所有 `kind:perf` 条目都在 `bump` 或 `release`；
@@ -166,8 +165,7 @@ CI 的事件到 profile 的映射由 `.github/workflows/verify.yml` 固定：`pu
 - **本地全量**用 `bump`（完整门禁；含 native 自举要用 `nix develop .#check-native`）与
   `release`（发布口径）。
 
-预算裁剪只推迟「非 essential」项：`fast` 条目、`kind:bootstrap`、未标 `sample` 的 `test`
-永远不会被预算挤掉。
+预算裁剪只推迟「非 essential」项：`fast` 条目、`kind:bootstrap` 与 `test` 永远不会被预算挤掉。
 
 ## 4. 退出与改名
 

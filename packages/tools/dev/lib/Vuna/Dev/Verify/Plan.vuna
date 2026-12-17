@@ -90,9 +90,7 @@ anyHasSelect (spec :: rest) = if isJust spec.checkSelect then True else anyHasSe
 export selectedBy : Profile -> List String -> CheckSpec -> Bool
 selectedBy profile labels spec =
   allowedByOnly profile spec
-    && allowedByCost profile spec
-    && (spec.checkSample == False || profile.profileSample || memName "slow" profile.profileCosts)
-    && (profile.profileScopeAll || triggersMatch labels spec)
+    && allowedByCost profile spec && (profile.profileScopeAll || triggersMatch labels spec)
 
 -- | 内部：profile 的 only 限制。发布是登记的并集，唯一例外是显式挂起。
 allowedByOnly : Profile -> CheckSpec -> Bool
@@ -104,8 +102,7 @@ allowedByOnly profile spec =
 
 -- | 内部：profile 的 cost 限制。
 allowedByCost : Profile -> CheckSpec -> Bool
-allowedByCost profile spec =
-  memName spec.checkCost profile.profileCosts || (spec.checkSample && profile.profileSample)
+allowedByCost profile spec = memName spec.checkCost profile.profileCosts
 
 -- | 内部：触发条件是否命中。
 triggersMatch : List String -> CheckSpec -> Bool
@@ -154,9 +151,7 @@ expandSelect spec sel =
 -- | 内部：是否不可被预算推迟。
 itemEssentialOf : CheckSpec -> Bool
 itemEssentialOf spec =
-  spec.checkCost
-    == "fast"
-    || spec.checkKind == "bootstrap" || (spec.checkKind == "test" && spec.checkSample == False)
+  spec.checkCost == "fast" || spec.checkKind == "bootstrap" || spec.checkKind == "test"
 
 -- | 内部：向上取整除法。
 ceilDiv : Int -> Int -> Int
