@@ -265,10 +265,10 @@ emitNativeProgram : {r : Row} -> PassTable.OptLevel -> PackageContext -> IrProgr
 emitNativeProgram level ctx program printResult outDir =
   do
     stage <- envGetEnv (envVarName EVStageCheck)
-    cacheSwitch <- envGetEnv (envVarName EVNativeUnitCache)
+    cacheSwitch <- envGetEnv (envVarName EVNativeUnitCacheOff)
     identity <- cacheTagEff
     let
-      useCache = cacheSwitch /= "0"
+      useCache = cacheSwitch /= "1"
     in do
       mods <- if useCache then ifaceModsWithoutClockEff ctx else pure []
       cached <- if useCache then readNativeCachesEff ctx mods else pure []
@@ -351,12 +351,12 @@ dispatchWith : {r : Row} -> String -> String -> IrProgram -> Bool -> String -> E
 dispatchWith target bin program printResult outDir =
   runBackend target bin (encodeProgram program) printResult outDir
 
--- | 内部：插件调用的超时（秒，允许小数）：`VUNA_PLUGIN_TIMEOUT`（缺省 `300`；`0` = 关闭；
+-- | 内部：插件调用的超时（秒，允许小数）：`VUNA_PLUGIN_TIMEOUT_SECS`（缺省 `300`；`0` = 关闭；
 -- 其它解析不了的值回落缺省）。小数用于短超时的回归（`0.001`）。插件挂死时不再静默卡住整条命令。
 pluginTimeoutEff : {r : Row} -> Eff (EffLabel EnvOp :: r) String
 pluginTimeoutEff =
   do
-    env <- envGetEnv (envVarName EVPluginTimeout)
+    env <- envGetEnv (envVarName EVPluginTimeoutSecs)
     pure (if isDurationText env then env else "300")
 
 -- | 内部：`<digits>[.<digits>]` 形状（`timeout` 接受的秒数文本）。
@@ -387,7 +387,7 @@ pluginTimedOutDiag target duration =
     PhCodegen
     CatCodegen
     ""
-    "target backend `${backendBinaryName target}` timed out after ${duration}s (raise or disable with VUNA_PLUGIN_TIMEOUT)"
+    "target backend `${backendBinaryName target}` timed out after ${duration}s (raise or disable with VUNA_PLUGIN_TIMEOUT_SECS)"
 
 pluginArgv : String -> String -> String -> Bool -> List String
 pluginArgv bin target outDir printResult =

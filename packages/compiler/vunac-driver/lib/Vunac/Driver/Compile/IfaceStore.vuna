@@ -60,7 +60,7 @@ elabUnitCodecOf key = "${elabUnitObjectCodec}@${key}"
 export elabUnitTagDomain : String
 elabUnitTagDomain = storeObjectTag SDElabUnit
 
--- | 编译器身份在帧 tag 里的摘要（SHA-256 十六进制）。不写身份原文：`VUNA_CACHE_TAG` /
+-- | 编译器身份在帧 tag 里的摘要（SHA-256 十六进制）。不写身份原文：`VUNA_COMPILER_BIN_TAG` /
 -- `stat:` 兜底里可能带路径或其它字符，摘要保证 tag 只含 `[0-9a-f]`、跨机器稳定。
 export elabUnitIdentityOf : String -> String
 elabUnitIdentityOf identity = hashHex identity

@@ -131,15 +131,15 @@ OOM / 内存预算报 live / limit / requested；除零报 lhs / rhs；数组越
 | `init_timeout` | 总是发：`VUNA_NATIVE_TIMEOUT_MS` 对任何程序都成立 |
 
 未用到的运行时函数同样不进产物（从 `_start` 做标签可达性裁剪）：纯算术程序的 `runtime.s`
-只剩入口用到的打印 / 退出叶子。因此 `VUNA_NATIVE_STACK_MB` 与 `VUNA_NATIVE_CPUS` 只在对应
+只剩入口用到的打印 / 退出叶子。因此 `VUNA_NATIVE_STACK_MIB` 与 `VUNA_NATIVE_CPUS` 只在对应
 初始化发出时生效。宿主 scratch 是**整程序**属性：纯算术 / print-only 程序既不做主线程的
 一次 mmap，子线程也不做。
 
 | env | 缺省 | 语义 |
 | --- | --- | --- |
-| `VUNA_NATIVE_STACK_MB` | `512`（线程栈 `64`） | 自带栈容量（MiB）：启动时 mmap 的私有匿名区，与 `RLIMIT_STACK` 无关；`MAP_NORESERVE`，RSS 只随实际递归深度增长。`0` = 不切换、沿用进程栈；mmap 失败也回落进程栈。子线程栈同一口径，下限 1 MiB |
-| `VUNA_NATIVE_MEM_LIMIT` | 自动：`max(1 GiB, 2 × live(full) + 256 MiB)`，每次整堆回收后按 live 抬高 | **live 堆**上限：分配的预留超过它时先做一次整堆回收，GC 后仍超限才 `memory limit exceeded` + exit 2。显式设置时是硬上限，`0` = 不限 |
-| `VUNA_NATIVE_GC_MIN` | `4194304`（4 MiB） | 回收阈值的下限：回收后阈值 = `max(GC_MIN, live, 上次扫到的栈字节数)`。清扫按 `mapped` 走，下限太小会让每个分配字节被扫多次；4 MiB 下小存活集程序的回收 CPU 时间降 30–40%，RSS 不变 |
+| `VUNA_NATIVE_STACK_MIB` | `512`（线程栈 `64`） | 自带栈容量（MiB）：启动时 mmap 的私有匿名区，与 `RLIMIT_STACK` 无关；`MAP_NORESERVE`，RSS 只随实际递归深度增长。`0` = 不切换、沿用进程栈；mmap 失败也回落进程栈。子线程栈同一口径，下限 1 MiB |
+| `VUNA_NATIVE_MEM_LIMIT_BYTES` | 自动：`max(1 GiB, 2 × live(full) + 256 MiB)`，每次整堆回收后按 live 抬高 | **live 堆**上限：分配的预留超过它时先做一次整堆回收，GC 后仍超限才 `memory limit exceeded` + exit 2。显式设置时是硬上限，`0` = 不限 |
+| `VUNA_NATIVE_GC_MIN_BYTES` | `4194304`（4 MiB） | 回收阈值的下限：回收后阈值 = `max(GC_MIN, live, 上次扫到的栈字节数)`。清扫按 `mapped` 走，下限太小会让每个分配字节被扫多次；4 MiB 下小存活集程序的回收 CPU 时间降 30–40%，RSS 不变 |
 | `VUNA_NATIVE_GC_PAR` | `0` | 并行标记：`1` 时 full 回收的整堆标记按 worker 分片；缺省串行 |
 | `VUNA_NATIVE_GC_PACE` | `1`（`mapped / 2`） | 年轻代回收节奏：回收后阈值 = `max(live, mapped >> n, GC_MIN, 栈字节数)`，`mapped >> n` 封顶 256 MiB；`0` = 关 |
 | `VUNA_NATIVE_GC_LOG` | 关 | `1` 时向 stderr 打诊断行 `<epoch-us> gc n=… live=… alloc=… cards=… gen=… span=… segs=… mapped=… objs=… gcus=… workers=… sweep=… mark=…`：时间戳与 `VUNA_LOG` 的阶段行同一时钟；`sweep` / `mark` 是本轮的分片方式（`par` 或 `serial_stress` / `serial_workers` / `serial_segs` / `serial_minor` / `serial_paroff`），`workers` 是 worker 数；打开 `VUNA_NATIVE_GC_QUARANTINE` 时行尾另带 `quarantine=<当前隔离块数>`；程序入口（CAF 求值之后、`vuna_main` 之前）与退出各再打一行 `<epoch-us> gcstart total=… n=… gcus=…` / `<epoch-us> gcend total=… n=… gcus=…`，字段是进程累计分配字节 / 回收次数 / 累计回收微秒，两行之差即入口期间的稳态读数（`selfExit` / 退出原语也会写 `gcend`）。`bench/compiler-phases.sh` 按 `VUNA_LOG=info` 的阶段边界给这些读数分桶。用 `--obs-sample` 编译的归因产物另在退出时打印 `alloc <定义>=<次数>`（按分配发生时的当前定义计数） |

@@ -214,7 +214,7 @@ nativeHugeFreeLabel = "rt_huge_free"
 export nativeGcMinDefaultBytes : Int
 nativeGcMinDefaultBytes = 4194304
 
--- | live 堆预算（`VUNA_NATIVE_MEM_LIMIT`；0 = 不限）。`alloc` 与 `gc_collect` 都读它。
+-- | live 堆预算（`VUNA_NATIVE_MEM_LIMIT_BYTES`；0 = 不限）。`alloc` 与 `gc_collect` 都读它。
 export nativeMemLimitLabel : String
 nativeMemLimitLabel = "rt_mem_limit"
 

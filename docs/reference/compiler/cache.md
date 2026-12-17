@@ -46,7 +46,7 @@ lowering 在 native 产码总耗时里占比很小，实测净收益为负；保
 键覆盖模块自身的 post-pipeline IR、可达定义闭包、形参事实、类型声明与影响代码生成的
 全局旗标；入口 `Main` 或调用方变化不会使被调模块失效。定义摘要与类型声明摘要都在进入产码前
 按程序算一次，逐单元只组合定长摘要，键成本随单元数增长而不重复编码闭包体。
-默认开启，`VUNA_NATIVE_UNIT_CACHE=0` 可关闭（对拍 / 排障）。`addrOf [kind, …]` 的**地址分段**是寻址规则，
+默认开启，`VUNA_NATIVE_UNIT_CACHE_OFF=1` 可关闭（对拍 / 排障）。`addrOf [kind, …]` 的**地址分段**是寻址规则，
 不是 Store tag 族，不进 `StoreDomain`。
 
 ## 存储布局
@@ -83,7 +83,7 @@ lowering 在 native 产码总耗时里占比很小，实测净收益为负；保
   - `<core>/native/<pkgKey>/<模块名路径>.s`：模块级 native 产物。帧头 tag 带编译器身份；
     载荷是模块 `.s` 原文 + 静态闭包 + 运行时引用 + runtime 片段。模块键覆盖
     post-pipeline IR / 可达闭包 / 形参事实 / 类型声明 / 全局旗标；命中时跳过该模块的
-    `genDefs`，直接把 `.s` 与 runtime 片段拼回产物。默认开启，`VUNA_NATIVE_UNIT_CACHE=0` 关闭。
+    `genDefs`，直接把 `.s` 与 runtime 片段拼回产物。默认开启，`VUNA_NATIVE_UNIT_CACHE_OFF=1` 关闭。
 
   包状态根按「包目录是否可写」解析，读写用同一个判定：
 
@@ -128,7 +128,7 @@ lowering 在 native 产码总耗时里占比很小，实测净收益为负；保
 `build-meta.json` 的 `compiler` 段记录的是**二进制身份** `cache-tag`（不是 `vunaVersion`），
 所以同版本不同二进制不会命中旧产物。`nix/build/compilers.nix` / `nix/anchor.nix` 装到 `$out/build-id`；
 自举锚点的 `build-id` 随发布产物（`vunac-<version>-x86_64-linux.tar.zst`）分发，`vunac-bootstrap`
-解包后装到 `$out/build-id`。运行时读取顺序：`VUNAC_TAG`
+解包后装到 `$out/build-id`。运行时读取顺序：`VUNA_COMPILER_SRC_TAG`
 （排障 / 测试）→ `$out/build-id`（回退 `$out/bin/build-id`；构建布局读 `DIR/build-id`）→
 路径 + 大小 + mtime 兜底（未安装的临时产物）。
 
@@ -144,7 +144,7 @@ lowering 在 native 产码总耗时里占比很小，实测净收益为负；保
 每个插件派生装到自己 `$out/` 的 `cache-tag` / `build-id` 都来自**构建它的编译器**：产品与
 自动化工具面的编译器插件就是自举锚点（`vunac-bootstrap`），三处的编译器身份必须同源，否则
 编译器插件进程与 LSP / REPL 进程各算一套 `pkgEnv`，精化单元地址随进程分叉。运行时读取顺序：
-`VUNA_CACHE_TAG` → `$out/cache-tag` → 回退 `build-id`（开发构建与旧安装）。
+`VUNA_COMPILER_BIN_TAG` → `$out/cache-tag` → 回退 `build-id`（开发构建与旧安装）。
 
 它只参与缓存 key，不写进产物、不参与自举链的 fixed point（`build-id` 仍是源码身份）。
 代价是同一源码的两次字节不同构建会各自冷一次缓存。
@@ -250,7 +250,7 @@ tag 则让 `--explain` 能直接区分 `stale:compiler-identity` 与 `stale:inpu
 `UnitMemo` 是会话级优化：key 是 `Hash.digestIntOf cmAddr`，命中顺序 memo → 帧头 → 重算，
 丢失只意味着多解码一次；在 `checkPackage` / `checkPackageCode` 的会话边界内创建，第一次写回
 时激活，按依赖计数 + 顶层 scope 换代 + LRU 淘汰（取值期间 pin 的条目不删）。预算
-`VUNA_MEMO_MB`（缺省 64，`0` 关闭）与 `VUNA_MEMO=1` 总开关；memo 不判断输入变化，`cmAddr`
+`VUNA_MEMO_MIB`（缺省 64，`0` 关闭）与 `VUNA_MEMO_OFF=1` 总开关；memo 不判断输入变化，`cmAddr`
 变化就是新 key。
 
 ## 观测
@@ -319,9 +319,9 @@ tag 则让 `--explain` 能直接区分 `stale:compiler-identity` 与 `stale:inpu
   `--no-compile --out` 每次重跑代码生成。
 - **没有工具会话持久化**：`vuna-dev map` / `api` 每次重建索引；LSP / REPL 只在进程内复用
   `ToolContext`。
-- 排障开关：`VUNA_MEMO=1` 关闭会话 memo，`VUNA_MEMO_MB=<N>` 设预算（MiB，`0` 关闭）；
-  `VUNA_ELAB_FULL=1` 强制全量精化；`VUNA_IFACE_AUDIT=1` 在同一进程跑摘要与全量两条
-  路径并逐字节比较诊断与产物；`VUNAC_TAG=<tag>` 覆盖编译器身份；`VUNA_IFACE_WRITE_OFF=1` 跳过
+- 排障开关：`VUNA_MEMO_OFF=1` 关闭会话 memo，`VUNA_MEMO_MIB=<N>` 设预算（MiB，`0` 关闭）；
+  `VUNA_ELAB_FULL=1` 强制全量精化；`VUNA_IFACE_MODE=audit` 在同一进程跑摘要与全量两条
+  路径并逐字节比较诊断与产物；`VUNA_COMPILER_SRC_TAG=<tag>` 覆盖编译器身份；`VUNA_IFACE_WRITE_OFF=1` 跳过
   接口影子写与包状态目录创建（一次性构建 / 自举每级新对象库用）。
 
 ## 相关阅读

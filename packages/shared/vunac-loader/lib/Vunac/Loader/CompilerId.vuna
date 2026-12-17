@@ -11,7 +11,7 @@
 --     `vuna build` 把它写进产物目录；发布自举产物时 `build-id` 随 `bin/vunac` 一起打包。
 --   * 其他包的 `build-id` = 构建它的编译器的身份（继承）。
 --
--- 运行时读取顺序：`VUNAC_TAG`（排障/测试）→ 可执行文件旁的 `build-id`
+-- 运行时读取顺序：`VUNA_COMPILER_SRC_TAG`（排障/测试）→ 可执行文件旁的 `build-id`
 -- （`$out/build-id`，回退 `$out/bin/build-id`）→ 路径 + 大小 + mtime 兜底
 -- （未安装的临时产物；保守，但换目录/重建就会换代）。
 --
@@ -64,7 +64,7 @@ textHashOf s = Vunac.Base.Hash.contentKey s
 export compilerTagEff : {r : Row} -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) String
 compilerTagEff =
   do
-    override <- envGetEnv (envVarName EVCompileTag)
+    override <- envGetEnv (envVarName EVCompilerSrcTag)
     if override /= "" then
       pure override
     else
@@ -89,7 +89,7 @@ compilerTagEff =
 export cacheTagEff : {r : Row} -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) String
 cacheTagEff =
   do
-    override <- envGetEnv (envVarName EVCacheTag)
+    override <- envGetEnv (envVarName EVCompilerBinTag)
     if override /= "" then
       pure override
     else
