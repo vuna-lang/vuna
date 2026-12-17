@@ -311,9 +311,10 @@ tag 则让 `--explain` 能直接区分 `stale:compiler-identity` 与 `stale:inpu
   普通 `vuna check` 不显示 warning。
 - **依赖源码变化（含注释）会让依赖方多一次未命中**：依赖身份是
   `manifest:<归一后 toml 摘要>:<根源闭包摘要>`，没有 `ifaceHash` 快照来吸收注释 / opaque 体变化。
-- **无 manifest 的单文件不写接口**：没有可判定的「本包」边界。有 manifest 的包（包括入口-only
-  包）写 `Apps.Main` 与 app 模块的接口；`-W` / `--deny-warnings` / `--fix` 会强制本包重算，因此
-  warning 不会因为后续命中缓存而静默消失。
+- **无 manifest 的单文件不写自己的接口**：没有可判定的「本包」边界；但会按入口 import 闭包
+  复用并写回依赖包（base）的接口——只写这次精化用到的模块，第一次付它们的精化，之后
+  同一状态根直接命中。有 manifest 的包（包括入口-only 包）写 `Apps.Main` 与 app 模块的接口；
+  `-W` / `--deny-warnings` / `--fix` 会强制本包重算，因此 warning 不会因为后续命中缓存而静默消失。
 - **没有 check 结果重放**：失败的 `check` 每次都重新精化（干净模块仍复用），不落盘 Pass / Fail。
 - **没有构建产物缓存**：默认 build 只在 `.output` 的 meta 与输入一致时跳过；显式
   `--no-compile --out` 每次重跑代码生成。
